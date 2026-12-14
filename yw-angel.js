@@ -1,0 +1,817 @@
+/* ANGEL.NET 2（yw-angel.js）：餘溫裡的角色社群引擎
+ *
+ * 誰在用：index.app.js 的 ywAnApp（/api/an/*）把資料庫和幾個小幫手交給這裡（D，見下），畫面在 os/Angel.html。
+ * 這個檔不碰網路、不碰 DOM，Node 也載得進來（tools/device-test/angel.test.js 用 node:sqlite 測）。
+ *
+ * 原則
+ * - 每個帳號都標明身分：除了使用者自己（me），全部是 AI 角色帳號（ai=1），畫面上一律顯示「AI」；系統整理的內容（gen='sys'）
+ *   標「依資料整理」，模型寫的（gen='ai'）標「AI 生成」，並附上它根據的事實（basis）。不冒充真實使用者。
+ * - 內容只從真的資料長出來：角色的作息快取、世界頻道的組隊結果與好友、使用者發的貼文和活動、帳號之間的關係。
+ *   沒有事實就不發；沒有模型時只出「依資料整理」的城市新聞與作息動態，不用範本句假裝角色說話。
+ * - 按讚、留言都是某個帳號真的做的事（有紀錄、有理由：關係夠熟、醒著），沒有亂數灌的數字。
+ * - 角色不提沒發生過的、和使用者的共同經歷；不談戀愛、親密、性；家人角色只有親情（內容過濾由 D.bad 把關）。
+ * - 使用者可以：關掉主動通知、調生成頻率（暫停／少／一般／多）、設安靜時段、預設貼文可見範圍、關掉模型、
+ *   不讓聊天裡的角色知道這裡的動態、封鎖或靜音帳號。
+ * - 世界只在打開 ANGEL.NET 時往前走（POST /api/an/tick），一次 tick 最多一次模型呼叫，每天有上限。
+ *
+ * 資料表（全部 an_ 開頭，第一次用到時 CREATE IF NOT EXISTS；舊版 ANGEL.NET 的 angel_* 不動）
+ *   an_accounts 帳號｜an_ties 關係（a 怎麼看 b：熟悉 fam、信任 trust、合作 coop、分歧 friction，0～1）｜an_posts 貼文
+ *   （kind：post 動態、quote 引用、story 限時動態、news 城市新聞）｜an_reacts 讚與收藏｜an_comments 留言｜an_events 公共事件
+ *   an_communities／an_members 主題社群｜an_blocks 封鎖與靜音｜an_log 活動紀錄｜an_notes 通知
+ * 遷移：SCHEMA 版本記在設定 an:schema；回滾：rollback(db) 只刪 an_* 資料表與 an:* 設定，其他資料都不碰。
+ *
+ * D（由 index.app.js 準備）
+ *   db：all／get／run／raw.exec／getSetting／setSetting｜now()：毫秒｜id(prefix)｜cast()：[{id,name,avatar,mine,kind,tag,job,persona,cp,family,sleep,likes}]
+ *   me()：{name, call, avatar}｜awake(a, t)｜schedule(id)：目前作息（只讀快取，不會叫模型）或 null
+ *   rels()：[{a,b,desc}]（a 對 b 的描述）｜bond(id)：0～1（使用者和自己角色的關係深淺）｜worldFriends()：[{a,b,points}]
+ *   worldTeams(since)：[{id,zone,members,ok,finds,at}]｜llm()：可用的模型或 null｜bad(text)：true＝不能用｜crisis(text)
+ */
+(function (G) {
+  'use strict';
+
+  var SCHEMA = 1;
+  var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema' };
+  var ME = 'me', NEWS = 'news';
+  var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes'];
+  var DDL = [
+    'CREATE TABLE IF NOT EXISTS an_accounts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, tag TEXT NOT NULL DEFAULT \'\', name TEXT NOT NULL, handle TEXT NOT NULL, avatar TEXT, bio TEXT NOT NULL DEFAULT \'\', interests TEXT NOT NULL DEFAULT \'[]\', style TEXT NOT NULL DEFAULT \'\', habit TEXT NOT NULL DEFAULT \'{}\', ai INTEGER NOT NULL DEFAULT 1, mine INTEGER NOT NULL DEFAULT 0, family INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);',
+    'CREATE TABLE IF NOT EXISTS an_ties (a TEXT NOT NULL, b TEXT NOT NULL, follow INTEGER NOT NULL DEFAULT 0, fam REAL NOT NULL DEFAULT 0, trust REAL NOT NULL DEFAULT 0, coop REAL NOT NULL DEFAULT 0, friction REAL NOT NULL DEFAULT 0, src TEXT NOT NULL DEFAULT \'\', note TEXT NOT NULL DEFAULT \'\', updated_at INTEGER NOT NULL, PRIMARY KEY (a, b));',
+    'CREATE INDEX IF NOT EXISTS idx_an_ties_b ON an_ties(b);',
+    'CREATE TABLE IF NOT EXISTS an_posts (id TEXT PRIMARY KEY, author TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, ref TEXT, community TEXT, event TEXT, gen TEXT NOT NULL, basis TEXT NOT NULL DEFAULT \'{}\', vis TEXT NOT NULL DEFAULT \'public\', expires_at INTEGER, deleted INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);',
+    'CREATE INDEX IF NOT EXISTS idx_an_posts_at ON an_posts(created_at);',
+    'CREATE INDEX IF NOT EXISTS idx_an_posts_author ON an_posts(author, created_at);',
+    'CREATE TABLE IF NOT EXISTS an_reacts (post TEXT NOT NULL, actor TEXT NOT NULL, kind TEXT NOT NULL, why TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL, PRIMARY KEY (post, actor, kind));',
+    'CREATE TABLE IF NOT EXISTS an_comments (id TEXT PRIMARY KEY, post TEXT NOT NULL, author TEXT NOT NULL, reply_to TEXT, text TEXT NOT NULL, gen TEXT NOT NULL, stance TEXT NOT NULL DEFAULT \'\', deleted INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);',
+    'CREATE INDEX IF NOT EXISTS idx_an_comments_post ON an_comments(post, created_at);',
+    'CREATE TABLE IF NOT EXISTS an_events (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT \'\', src TEXT NOT NULL, ref TEXT, actors TEXT NOT NULL DEFAULT \'[]\', spread INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);',
+    'CREATE TABLE IF NOT EXISTS an_communities (id TEXT PRIMARY KEY, name TEXT NOT NULL, topic TEXT NOT NULL, about TEXT NOT NULL DEFAULT \'\', last_thread INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);',
+    'CREATE TABLE IF NOT EXISTS an_members (community TEXT NOT NULL, account TEXT NOT NULL, how TEXT NOT NULL DEFAULT \'auto\', created_at INTEGER NOT NULL, PRIMARY KEY (community, account));',
+    'CREATE TABLE IF NOT EXISTS an_blocks (target TEXT PRIMARY KEY, kind TEXT NOT NULL, created_at INTEGER NOT NULL);',
+    'CREATE TABLE IF NOT EXISTS an_log (id TEXT PRIMARY KEY, actor TEXT NOT NULL, act TEXT NOT NULL, target TEXT, note TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL);',
+    'CREATE INDEX IF NOT EXISTS idx_an_log_actor ON an_log(actor, created_at);',
+    'CREATE TABLE IF NOT EXISTS an_notes (id TEXT PRIMARY KEY, kind TEXT NOT NULL, actor TEXT, post TEXT, text TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);'
+  ].join('\n');
+
+  // 生成頻率：calls＝一天最多幾次模型呼叫、gap＝兩次之間至少隔多久、posts＝每個帳號一天最多幾則模型寫的動態
+  var FREQ = {
+    off: { calls: 0, gap: 0, posts: 0 },
+    low: { calls: 2, gap: 90 * 6e4, posts: 1 },
+    normal: { calls: 6, gap: 30 * 6e4, posts: 2 },
+    high: { calls: 12, gap: 15 * 6e4, posts: 4 }
+  };
+  var DEF_CFG = { notify: true, freq: 'normal', quiet: { on: false, from: '23:00', to: '08:00' }, vis: 'public', ai: true, ctx: true };
+  var H = 36e5, DAY = 864e5, STORY_TTL = DAY, STORY_GAP = 3 * H, POST_GAP = 4 * H, SLOTS = 8;
+
+  // 主題：從職業、介紹、喜好裡認出來；兩個以上帳號有同一個主題才會有那個社群
+  var TOPICS = [
+    ['photo', '攝影', /攝影|相機|拍照|鏡頭|照相|底片/],
+    ['music', '音樂', /音樂|樂團|主唱|吉他|鋼琴|作曲|唱歌|歌手|調音|製作人|DJ|樂手|爵士/],
+    ['food', '料理', /料理|廚|烘焙|甜點|美食|食譜|咖哩|油豆腐|做菜/],
+    ['art', '插畫與設計', /插畫|畫家|畫師|繪畫|設計師|美術|畫室|視覺|品牌/],
+    ['stars', '觀星', /天文|星空|觀星|星軌|宇宙|軌道站|領航/],
+    ['green', '植物', /植物|園藝|老樹|森林|花店|保育/],
+    ['tech', '科技', /工程師|程式|機器人|科技|維修|技師|機體|駭客/],
+    ['books', '閱讀與寫作', /文學|作家|寫作|詩人|讀書|古籍|書店|山長/],
+    ['stage', '戲劇', /戲曲|劇場|演員|青衣|舞台|戲班/],
+    ['coffee', '咖啡', /咖啡|拿鐵|手沖/],
+    ['games', '遊戲', /遊戲|電玩|桌遊|電競/],
+    ['pets', '動物', /貓|狗|寵物|動物/],
+    ['city', '城市探索', /探索|冒險|老街|巷弄|廢線|霧港/]
+  ];
+  var FRICTION = /吵|火大|不爽|別靠近|敵意|煩躁|不合|討厭|摸不透|掉以輕心|不快|對手|囉嗦|看了就/;
+  var TRUST = /信任|信得過|可靠|最重要|家人|尊敬|照顧|恩人|師父|搭檔/;
+
+  // ---------- 小工具 ----------
+  function J(s, d) { if (s == null || s === '') return d; if (typeof s !== 'string') return s; try { var v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } }
+  function clip(s, n) { var a = Array.from(String(s == null ? '' : s).replace(/\s+/g, ' ').trim()); return a.length > n ? a.slice(0, n).join('') : a.join(''); }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function mins(hm) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(hm || '')); return m ? (+m[1] % 24) * 60 + (+m[2] % 60) : null; }
+  function inWindow(t, from, to) {   // from～to（可以跨午夜）
+    var d = new Date(t), m = d.getHours() * 60 + d.getMinutes(), a = mins(from), b = mins(to);
+    if (a == null || b == null || a === b) return false;
+    return a < b ? m >= a && m < b : m >= a || m < b;
+  }
+  function dayKey(t) { var d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function handleOf(id) {
+    var h = String(id).replace(/^official_|^npc:/, '').replace(/[^a-z0-9_]/gi, '').toLowerCase().slice(0, 16);
+    if (h.length >= 3 && !/^c[0-9a-f]{6,}/.test(h)) return h;
+    var x = 0, s = String(id); for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0;
+    return 'u' + x.toString(36).slice(0, 7);
+  }
+  function grams(s) { var a = Array.from(String(s).replace(/[\s，。、！？!?,.「」『』…~～]/g, '')), g = new Set(); for (var i = 0; i < a.length - 1; i++) g.add(a[i] + a[i + 1]); return g; }
+  function similar(a, b) {   // 兩句話的字對重疊程度（0～1）：用來擋掉跟別人太像的句子
+    var x = grams(a), y = grams(b); if (!x.size || !y.size) return 0;
+    var n = 0; x.forEach(function (g) { if (y.has(g)) n++; });
+    return n / Math.min(x.size, y.size);
+  }
+  function topicsOf(text) { var out = []; TOPICS.forEach(function (t) { if (t[2].test(text)) out.push(t[0]); }); return out; }
+  function topicName(k) { var t = TOPICS.find(function (x) { return x[0] === k; }); return t ? t[1] : k; }
+  function qa(db, sql, args) { return db.all.apply(db, [sql].concat(args || [])); }   // 資料庫包裝的參數要一個一個傳
+  function qg(db, sql, args) { return db.get.apply(db, [sql].concat(args || [])); }
+  function pickJson(raw) {
+    var s = String(raw || ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a < 0 || b <= a) return null;
+    try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+  }
+
+  // ---------- 遷移與回滾 ----------
+  var ready = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function migrate(db) {
+    if (ready && ready.has(db)) return db;
+    db.raw.exec(DDL);
+    var v = +db.getSetting(K.schema, 0) || 0;
+    if (v < SCHEMA) db.setSetting(K.schema, SCHEMA);   // 之後的版本在這裡一步一步往上加欄位（ALTER TABLE ADD COLUMN），不改舊資料
+    if (ready) ready.add(db);
+    return db;
+  }
+  function rollback(db) {
+    TABLES.forEach(function (t) { db.raw.exec('DROP TABLE IF EXISTS ' + t); });
+    db.run("DELETE FROM settings WHERE key LIKE 'an:%'");
+    if (ready) ready.delete(db);
+    return { dropped: TABLES.slice() };
+  }
+
+  // ---------- 設定與狀態 ----------
+  function cfg(db) {
+    var c = db.getSetting(K.cfg, {}) || {}, q = c.quiet || {};
+    return {
+      notify: c.notify !== false,
+      freq: FREQ[c.freq] ? c.freq : DEF_CFG.freq,
+      quiet: { on: q.on === true, from: mins(q.from) != null ? q.from : DEF_CFG.quiet.from, to: mins(q.to) != null ? q.to : DEF_CFG.quiet.to },
+      vis: /^(public|friends|private)$/.test(c.vis) ? c.vis : DEF_CFG.vis,
+      ai: c.ai !== false,
+      ctx: c.ctx !== false
+    };
+  }
+  function setCfg(db, p) {
+    var c = cfg(db), n = JSON.parse(JSON.stringify(c));
+    p = p || {};
+    if (typeof p.notify === 'boolean') n.notify = p.notify;
+    if (FREQ[p.freq]) n.freq = p.freq;
+    if (/^(public|friends|private)$/.test(p.vis)) n.vis = p.vis;
+    if (typeof p.ai === 'boolean') n.ai = p.ai;
+    if (typeof p.ctx === 'boolean') n.ctx = p.ctx;
+    if (p.quiet && typeof p.quiet === 'object') {
+      if (typeof p.quiet.on === 'boolean') n.quiet.on = p.quiet.on;
+      if (mins(p.quiet.from) != null) n.quiet.from = p.quiet.from;
+      if (mins(p.quiet.to) != null) n.quiet.to = p.quiet.to;
+    }
+    db.setSetting(K.cfg, n);
+    return n;
+  }
+  function quietNow(c, t) { return !!(c.quiet && c.quiet.on && inWindow(t, c.quiet.from, c.quiet.to)); }
+  function st(db, t) {
+    var s = db.getSetting(K.st, {}) || {}, d = dayKey(t);
+    if (s.day !== d) { s.day = d; s.calls = 0; }
+    return s;
+  }
+  function putSt(db, s) { db.setSetting(K.st, s); }
+
+  // ---------- 帳號 ----------
+  function log(D, actor, act, target, note) {
+    D.db.run('INSERT INTO an_log(id, actor, act, target, note, created_at) VALUES(?,?,?,?,?,?)', D.id('al_'), actor, act, target || null, clip(note || '', 80), D.now());
+  }
+  function sync(D) {
+    var db = migrate(D.db), now = D.now(), cast = D.cast() || [], me = D.me() || {}, seen = {};
+    var up = function (a) {
+      seen[a.id] = 1;
+      var cur = db.get('SELECT id, habit FROM an_accounts WHERE id = ?', a.id);
+      var text = [a.job, a.persona, (a.likes || []).join(' ')].join(' ');
+      var interests = topicsOf(text);
+      (a.likes || []).slice(0, 4).forEach(function (l) { var c = clip(l, 8); if (c && interests.indexOf(c) < 0) interests.push(c); });
+      var bio = clip([a.job, a.persona].filter(Boolean).join('｜'), 80);
+      var style = a.cp && a.cp.length ? '口頭禪：' + a.cp.slice(0, 2).join('、') : '';
+      var habit = J(cur && cur.habit, {});
+      habit.perDay = a.kind === 'me' ? 0 : a.mine ? 2 : 1;
+      habit.sleep = a.sleep || habit.sleep || null;
+      if (cur) {
+        db.run('UPDATE an_accounts SET kind = ?, tag = ?, name = ?, avatar = ?, bio = ?, interests = ?, style = ?, habit = ?, ai = ?, mine = ?, family = ?, active = 1, updated_at = ? WHERE id = ?',
+          a.kind, a.tag || '', a.name, a.avatar || null, bio, JSON.stringify(interests), style, JSON.stringify(habit), a.kind === 'me' ? 0 : 1, a.mine ? 1 : 0, a.family ? 1 : 0, now, a.id);
+      } else {
+        db.run('INSERT INTO an_accounts(id, kind, tag, name, handle, avatar, bio, interests, style, habit, ai, mine, family, active, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
+          a.id, a.kind, a.tag || '', a.name, handleOf(a.id), a.avatar || null, bio, JSON.stringify(interests), style, JSON.stringify(habit), a.kind === 'me' ? 0 : 1, a.mine ? 1 : 0, a.family ? 1 : 0, now, now);
+        if (a.kind !== 'me' && a.kind !== 'news') log(D, a.id, 'join', null, '加入 ANGEL.NET');
+      }
+    };
+    up({ id: ME, kind: 'me', tag: '你', name: me.name || '我', avatar: me.avatar || null });
+    up({ id: NEWS, kind: 'news', tag: '系統帳號', name: '新霓市城市新聞', job: '把世界頻道、活動和大家的動態整理成新聞', persona: '只報導真的發生過的事' });
+    cast.forEach(function (a) { if (a && a.id && a.id !== ME && a.id !== NEWS && a.name) up(a); });
+    // 不在名單裡的帳號只是停用（資料留著，角色回來就恢復）
+    db.all('SELECT id FROM an_accounts WHERE active = 1').forEach(function (r) { if (!seen[r.id]) db.run('UPDATE an_accounts SET active = 0, updated_at = ? WHERE id = ?', now, r.id); });
+    seedTies(D);
+    syncCommunities(D);
+    var s = st(db, now); s.syncAt = now; putSt(db, s);
+    return Object.keys(seen).length;
+  }
+  function accounts(db, all) {
+    var m = new Map();
+    db.all('SELECT * FROM an_accounts' + (all ? '' : ' WHERE active = 1')).forEach(function (r) { m.set(r.id, r); });
+    return m;
+  }
+  function view(a, extra) {
+    if (!a) return { id: '', name: '已停用的帳號', handle: '', ai: true, tag: '', gone: true };
+    var v = { id: a.id, name: a.name, handle: '@' + a.handle, avatar: a.avatar || null, tag: a.tag, kind: a.kind, ai: !!a.ai, mine: !!a.mine, sys: a.kind === 'news', gone: !a.active };
+    if (extra) { v.bio = a.bio; v.interests = J(a.interests, []).map(topicName); v.style = a.style; }
+    return v;
+  }
+
+  // ---------- 關係 ----------
+  function tie(db, a, b) { return db.get('SELECT * FROM an_ties WHERE a = ? AND b = ?', a, b) || null; }
+  function putTie(D, a, b, p, src) {
+    var db = D.db, cur = tie(db, a, b), now = D.now();
+    if (!cur) {
+      db.run('INSERT INTO an_ties(a, b, follow, fam, trust, coop, friction, src, note, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', a, b, p.follow ? 1 : 0, clamp01(p.fam || 0), clamp01(p.trust || 0), clamp01(p.coop || 0), clamp01(p.friction || 0), src || '', clip(p.note || '', 70), now);
+      return;
+    }
+    db.run('UPDATE an_ties SET follow = ?, fam = ?, trust = ?, coop = ?, friction = ?, note = ?, updated_at = ? WHERE a = ? AND b = ?',
+      p.follow == null ? cur.follow : (p.follow ? 1 : 0), clamp01(p.fam == null ? cur.fam : p.fam), clamp01(p.trust == null ? cur.trust : p.trust),
+      clamp01(p.coop == null ? cur.coop : p.coop), clamp01(p.friction == null ? cur.friction : p.friction), p.note == null ? cur.note : clip(p.note, 70), now, a, b);
+  }
+  function bump(D, a, b, k) {   // 互動讓關係往前走一點（k：{fam, trust, coop, friction} 的增量）
+    if (a === b) return;
+    var c = tie(D.db, a, b) || { fam: 0, trust: 0, coop: 0, friction: 0 };
+    putTie(D, a, b, { fam: c.fam + (k.fam || 0), trust: c.trust + (k.trust || 0), coop: c.coop + (k.coop || 0), friction: c.friction + (k.friction || 0) }, 'interact');
+  }
+  function seedTies(D) {
+    var db = D.db, acc = accounts(db);
+    (D.rels() || []).forEach(function (r) {
+      if (!acc.has(r.a) || !acc.has(r.b) || r.a === r.b || tie(db, r.a, r.b)) return;
+      var d = String(r.desc || '');
+      putTie(D, r.a, r.b, { follow: 1, fam: 0.6, trust: TRUST.test(d) ? 0.75 : 0.5, coop: 0.2, friction: FRICTION.test(d) ? 0.3 : 0, note: d }, 'relations');
+    });
+    (D.worldFriends() || []).forEach(function (f) {
+      if (!acc.has(f.a) || !acc.has(f.b)) return;
+      var fam = Math.min(0.75, 0.3 + (Number(f.points) || 0) / 50);
+      [[f.a, f.b], [f.b, f.a]].forEach(function (p) {
+        var c = tie(db, p[0], p[1]);
+        if (!c) putTie(D, p[0], p[1], { follow: 1, fam: fam, trust: 0.4, coop: 0.3, note: '在世界頻道認識的朋友' }, 'world');
+        else if (c.fam < fam) putTie(D, p[0], p[1], { fam: fam, follow: 1 }, 'world');
+      });
+    });
+    acc.forEach(function (a) {
+      if (!a.mine) return;
+      var b = clamp01(Number(D.bond(a.id)) || 0);
+      if (!tie(db, a.id, ME)) putTie(D, a.id, ME, { follow: 1, fam: 0.4 + 0.5 * b, trust: 0.5 + 0.4 * b, note: '你的角色' }, 'bond');
+      if (!tie(db, ME, a.id)) putTie(D, ME, a.id, { follow: 1, fam: 0.4 + 0.5 * b, trust: 0.5 }, 'seed');   // 一開始就追蹤自己的角色；可以取消
+    });
+  }
+
+  // ---------- 主題社群 ----------
+  function syncCommunities(D) {
+    var db = D.db, now = D.now(), by = {};
+    accounts(db).forEach(function (a) {
+      if (a.kind === 'me' || a.kind === 'news') return;
+      J(a.interests, []).forEach(function (k) { if (TOPICS.some(function (t) { return t[0] === k; })) (by[k] = by[k] || []).push(a.id); });
+    });
+    Object.keys(by).forEach(function (k) {
+      if (by[k].length < 2) return;
+      var id = 'cm_' + k;
+      if (!db.get('SELECT id FROM an_communities WHERE id = ?', id)) {
+        db.run('INSERT INTO an_communities(id, name, topic, about, last_thread, created_at) VALUES(?,?,?,?,0,?)', id, topicName(k) + '同好', k, '依帳號的職業、介紹和喜好整理出來的「' + topicName(k) + '」主題社群', now);
+      }
+      by[k].forEach(function (aid) { db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'auto',?)", id, aid, now); });
+    });
+  }
+  function communities(D) {
+    var db = migrate(D.db), acc = accounts(db);
+    return db.all('SELECT * FROM an_communities ORDER BY name').map(function (c) {
+      var mem = db.all('SELECT account FROM an_members WHERE community = ?', c.id).map(function (r) { return r.account; }).filter(function (x) { return acc.has(x); });
+      var n = db.get('SELECT COUNT(*) n, MAX(created_at) t FROM an_posts WHERE community = ? AND deleted = 0', c.id) || {};
+      return { id: c.id, name: c.name, topic: topicName(c.topic), about: c.about, members: mem.length, joined: mem.indexOf(ME) >= 0, posts: Number(n.n) || 0, last: Number(n.t) || 0, faces: mem.filter(function (x) { return x !== ME; }).slice(0, 4).map(function (x) { return view(acc.get(x)); }) };
+    }).filter(function (c) { return c.members >= 2; });
+  }
+  function community(D, id, q) {
+    var db = migrate(D.db), c = db.get('SELECT * FROM an_communities WHERE id = ?', id);
+    if (!c) return null;
+    var acc = accounts(db), mem = db.all('SELECT account, how FROM an_members WHERE community = ?', id).filter(function (r) { return acc.has(r.account); });
+    return {
+      id: c.id, name: c.name, topic: topicName(c.topic), about: c.about, joined: mem.some(function (r) { return r.account === ME; }),
+      members: mem.map(function (r) { return view(acc.get(r.account)); }),
+      posts: feed(D, { community: id, before: q && q.before, limit: 20 }).posts
+    };
+  }
+  function join(D, id, on) {
+    var db = migrate(D.db);
+    if (!db.get('SELECT id FROM an_communities WHERE id = ?', id)) return null;
+    if (on) db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'user',?)", id, ME, D.now());
+    else db.run('DELETE FROM an_members WHERE community = ? AND account = ?', id, ME);
+    log(D, ME, on ? 'join' : 'leave', id, '');
+    return { joined: !!on };
+  }
+
+  // ---------- 封鎖、靜音、追蹤 ----------
+  function blocks(db) { var m = {}; db.all('SELECT target, kind FROM an_blocks').forEach(function (r) { m[r.target] = r.kind; }); return m; }
+  function block(D, target, kind) {
+    var db = migrate(D.db);
+    if (!target || target === ME || !db.get('SELECT id FROM an_accounts WHERE id = ?', target)) return null;
+    if (kind === 'none') db.run('DELETE FROM an_blocks WHERE target = ?', target);
+    else if (kind === 'block' || kind === 'mute') {
+      db.run('INSERT INTO an_blocks(target, kind, created_at) VALUES(?,?,?) ON CONFLICT(target) DO UPDATE SET kind = excluded.kind', target, kind, D.now());
+      if (kind === 'block') { putTie(D, ME, target, { follow: 0 }, 'block'); if (tie(db, target, ME)) putTie(D, target, ME, { follow: 0 }, 'block'); }
+    } else return null;
+    return { target: target, kind: kind };
+  }
+  function follow(D, target, on) {
+    var db = migrate(D.db);
+    if (!target || target === ME || !db.get('SELECT id FROM an_accounts WHERE id = ?', target)) return null;
+    var b = blocks(db);
+    if (on && b[target] === 'block') return { error: '這個帳號被你封鎖了，先解除封鎖才能追蹤' };
+    putTie(D, ME, target, { follow: on ? 1 : 0 }, 'user');
+    log(D, ME, on ? 'follow' : 'unfollow', target, '');
+    return { follow: !!on };
+  }
+
+  // ---------- 讀取 ----------
+  function canSee(p, b, myFollows) {
+    if (p.deleted) return false;
+    if (b[p.author] === 'block') return false;
+    if (p.author === ME) return true;
+    if (p.vis === 'private') return false;
+    return true;
+  }
+  function counts(db, ids) {
+    var out = {};
+    if (!ids.length) return out;
+    var q = ids.map(function () { return '?'; }).join(',');
+    qa(db, 'SELECT post, kind, COUNT(*) n FROM an_reacts WHERE post IN (' + q + ') GROUP BY post, kind', ids).forEach(function (r) { (out[r.post] = out[r.post] || {})[r.kind] = Number(r.n); });
+    qa(db, 'SELECT post, COUNT(*) n FROM an_comments WHERE deleted = 0 AND post IN (' + q + ') GROUP BY post', ids).forEach(function (r) { (out[r.post] = out[r.post] || {}).comments = Number(r.n); });
+    qa(db, "SELECT post, kind FROM an_reacts WHERE actor = 'me' AND post IN (" + q + ')', ids).forEach(function (r) { (out[r.post] = out[r.post] || {})['my_' + r.kind] = true; });
+    return out;
+  }
+  function genLabel(g) { return g === 'ai' ? 'AI 生成' : g === 'sys' ? '依資料整理' : ''; }
+  function basisText(p) {
+    var b = J(p.basis, {}), f = (b.facts || []).filter(Boolean);
+    return f.length ? '根據：' + f.join('；') : '';
+  }
+  function postView(db, p, acc, cnt, deep) {
+    var c = cnt[p.id] || {}, v = {
+      id: p.id, kind: p.kind, text: p.text, at: Number(p.created_at), author: view(acc.get(p.author)), gen: p.gen, genLabel: genLabel(p.gen), basis: basisText(p),
+      vis: p.vis, community: p.community || null, event: p.event || null, expires: p.expires_at ? Number(p.expires_at) : null,
+      likes: c.like || 0, favs: c.fav || 0, comments: c.comments || 0, liked: !!c.my_like, faved: !!c.my_fav, mine: p.author === ME
+    };
+    if (p.ref && p.kind === 'quote') {
+      var q = db.get('SELECT * FROM an_posts WHERE id = ?', p.ref);
+      v.quote = q && !q.deleted ? { id: q.id, text: clip(q.text, 120), author: view(acc.get(q.author)), genLabel: genLabel(q.gen), at: Number(q.created_at) } : { gone: true };
+    }
+    if (p.community) { var cm = db.get('SELECT name FROM an_communities WHERE id = ?', p.community); v.communityName = cm ? cm.name : ''; }
+    if (deep) v.likers = db.all("SELECT actor, why FROM an_reacts WHERE post = ? AND kind = 'like' ORDER BY created_at DESC LIMIT 30", p.id).map(function (r) { return { who: view(acc.get(r.actor)), why: r.why }; });
+    return v;
+  }
+  function feed(D, q) {
+    var db = migrate(D.db), now = D.now(), acc = accounts(db, true), b = blocks(db);
+    q = q || {};
+    var lim = Math.max(1, Math.min(40, +q.limit || 20)), before = +q.before || now + 1, args = [before], where = "created_at < ? AND deleted = 0 AND kind <> 'story'";
+    if (q.community) { where += ' AND community = ?'; args.push(q.community); }
+    if (q.author) { where += ' AND author = ?'; args.push(q.author); }
+    var fol = {};
+    db.all("SELECT b FROM an_ties WHERE a = 'me' AND follow = 1").forEach(function (r) { fol[r.b] = 1; });
+    var rows = qa(db, 'SELECT * FROM an_posts WHERE ' + where + ' ORDER BY created_at DESC LIMIT ?', args.concat([lim * 3])).filter(function (p) {
+      if (!canSee(p, b)) return false;
+      if (!q.author && b[p.author] === 'mute') return false;
+      if (q.tab === 'follow' && p.author !== ME && !fol[p.author]) return false;
+      var a = acc.get(p.author); if (!a || (!a.active && p.author !== ME)) return !!q.author;
+      return true;
+    }).slice(0, lim);
+    var cnt = counts(db, rows.map(function (p) { return p.id; }));
+    var posts = rows.map(function (p) { return postView(db, p, acc, cnt); });
+    return { posts: posts, more: rows.length === lim ? Number(rows[rows.length - 1].created_at) : null };
+  }
+  function stories(D) {
+    var db = migrate(D.db), now = D.now(), acc = accounts(db), b = blocks(db), by = {};
+    db.all("SELECT * FROM an_posts WHERE kind = 'story' AND deleted = 0 AND expires_at > ? ORDER BY created_at", now).forEach(function (p) {
+      if (b[p.author] || !acc.has(p.author)) return;
+      (by[p.author] = by[p.author] || []).push({ id: p.id, text: p.text, at: Number(p.created_at), gen: p.gen, genLabel: genLabel(p.gen), basis: basisText(p) });
+    });
+    return Object.keys(by).map(function (k) { return { who: view(acc.get(k)), items: by[k], last: by[k][by[k].length - 1].at }; }).sort(function (x, y) { return (x.who.id === ME ? -1 : 0) - (y.who.id === ME ? -1 : 0) || y.last - x.last; });
+  }
+  function post(D, id) {
+    var db = migrate(D.db), p = db.get('SELECT * FROM an_posts WHERE id = ?', id), b = blocks(db);
+    if (!p || !canSee(p, b)) return null;
+    var acc = accounts(db, true), cnt = counts(db, [id]), v = postView(db, p, acc, cnt, true);
+    v.thread = db.all('SELECT * FROM an_comments WHERE post = ? AND deleted = 0 ORDER BY created_at', id).filter(function (c) { return b[c.author] !== 'block'; }).map(function (c) {
+      return { id: c.id, text: c.text, at: Number(c.created_at), author: view(acc.get(c.author)), gen: c.gen, genLabel: genLabel(c.gen), replyTo: c.reply_to || null, mine: c.author === ME, stance: c.stance || '' };
+    });
+    return v;
+  }
+  function account(D, id) {
+    var db = migrate(D.db), a = db.get('SELECT * FROM an_accounts WHERE id = ?', id);
+    if (!a) return null;
+    var acc = accounts(db, true), b = blocks(db), v = view(a, true);
+    v.followers = Number((db.get('SELECT COUNT(*) n FROM an_ties WHERE b = ? AND follow = 1', id) || {}).n) || 0;
+    v.following = Number((db.get('SELECT COUNT(*) n FROM an_ties WHERE a = ? AND follow = 1', id) || {}).n) || 0;
+    v.posts = Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE author = ? AND deleted = 0 AND kind <> 'story'", id) || {}).n) || 0;
+    var my = tie(db, ME, id);
+    v.followed = !!(my && my.follow);
+    v.block = b[id] || '';
+    v.ties = db.all('SELECT * FROM an_ties WHERE a = ? AND b <> ? ORDER BY fam DESC LIMIT 8', id, ME).filter(function (t) { return acc.has(t.b); }).map(function (t) {
+      return { who: view(acc.get(t.b)), fam: +t.fam.toFixed(2), trust: +t.trust.toFixed(2), coop: +t.coop.toFixed(2), friction: +t.friction.toFixed(2), note: t.note, follow: !!t.follow };
+    });
+    var toMe = tie(db, id, ME);
+    v.toMe = toMe ? { fam: +toMe.fam.toFixed(2), trust: +toMe.trust.toFixed(2), follow: !!toMe.follow } : null;
+    v.log = db.all('SELECT act, target, note, created_at FROM an_log WHERE actor = ? ORDER BY created_at DESC LIMIT 12', id).map(function (r) {
+      var t = r.target && acc.get(r.target);
+      return { act: r.act, note: r.note, at: Number(r.created_at), target: t ? view(t) : null };
+    });
+    var h = J(a.habit, {});
+    v.habit = { perDay: h.perDay || 0, sleep: h.sleep || null, lastAct: h.lastAct || '' };
+    v.feed = feed(D, { author: id, limit: 20 }).posts;
+    return v;
+  }
+  function notes(D) {
+    var db = migrate(D.db), acc = accounts(db, true);
+    return db.all('SELECT * FROM an_notes ORDER BY created_at DESC LIMIT 60').map(function (n) { return { id: n.id, kind: n.kind, text: n.text, post: n.post, read: !!n.read, at: Number(n.created_at), who: n.actor ? view(acc.get(n.actor)) : null }; });
+  }
+  function unread(db) { return Number((db.get('SELECT COUNT(*) n FROM an_notes WHERE read = 0') || {}).n) || 0; }
+  function readNotes(D) { migrate(D.db).run('UPDATE an_notes SET read = 1 WHERE read = 0'); return { ok: true }; }
+  function note(D, kind, actor, postId, text) {
+    var c = cfg(D.db);
+    if (!c.notify || quietNow(c, D.now())) return;
+    D.db.run('INSERT INTO an_notes(id, kind, actor, post, text, read, created_at) VALUES(?,?,?,?,?,0,?)', D.id('an_'), kind, actor || null, postId || null, clip(text, 90), D.now());
+  }
+  function events(D) {
+    var db = migrate(D.db), acc = accounts(db, true);
+    return db.all('SELECT * FROM an_events ORDER BY created_at DESC LIMIT 30').map(function (e) {
+      var np = db.get("SELECT id FROM an_posts WHERE event = ? AND kind = 'news' AND deleted = 0", e.id);
+      return { id: e.id, title: e.title, body: e.body, src: e.src, at: Number(e.created_at), actors: J(e.actors, []).map(function (x) { return view(acc.get(x)); }), news: np ? np.id : null, srcLabel: e.src === 'world' ? '世界頻道' : e.src === 'user' ? '你發起的活動' : '社群' };
+    });
+  }
+
+  // ---------- 使用者的動作 ----------
+  function write(D, body) {
+    var db = migrate(D.db), c = cfg(db), now = D.now(), text = clip(body && body.text, 500);
+    if (!text) return { error: '寫點什麼再發布' };
+    var vis = /^(public|friends|private)$/.test(body.vis) ? body.vis : c.vis, kind = 'post', ref = null, community = null, ev = null;
+    if (body.quote) { var q = db.get('SELECT id, deleted FROM an_posts WHERE id = ?', body.quote); if (!q || q.deleted) return { error: '要引用的貼文已經不在了' }; kind = 'quote'; ref = q.id; }
+    if (body.community) { if (!db.get('SELECT id FROM an_communities WHERE id = ?', body.community)) return { error: '找不到這個社群' }; community = body.community; }
+    var id = D.id('ap_');
+    if (body.event) {
+      var title = clip(body.title || text, 40);
+      ev = D.id('ev_');
+      db.run("INSERT INTO an_events(id, title, body, src, ref, actors, spread, created_at) VALUES(?,?,?,'user',?,?,0,?)", ev, title, clip(text, 200), id, JSON.stringify([ME]), now);
+      vis = 'public';
+    }
+    // 說到很難受的貼文：不拿去給角色接話、不按讚（畫面上會給專線），只是好好留著
+    var hurt = D.crisis ? D.crisis(text) : '';
+    db.run("INSERT INTO an_posts(id, author, kind, text, ref, community, event, gen, basis, vis, created_at) VALUES(?,?,?,?,?,?,?,'user',?,?,?)", id, ME, kind, text, ref, community, ev, hurt ? '{"crisis":1}' : '{}', vis, now);
+    log(D, ME, ev ? 'event' : kind === 'quote' ? 'quote' : 'post', ref || community || null, clip(text, 40));
+    return { id: id, event: ev, crisis: hurt || '' };
+  }
+  function remove(D, id) {
+    var db = migrate(D.db), p = db.get('SELECT author FROM an_posts WHERE id = ?', id);
+    if (!p) return { error: '找不到這則貼文' };
+    if (p.author !== ME) return { error: '只能刪除自己的貼文', status: 403 };
+    db.run('UPDATE an_posts SET deleted = 1 WHERE id = ?', id);
+    return { ok: true };
+  }
+  function react(D, id, kind, on) {
+    var db = migrate(D.db), p = db.get('SELECT * FROM an_posts WHERE id = ?', id);
+    if (!p || p.deleted) return { error: '這則貼文已經不在了' };
+    if (kind !== 'like' && kind !== 'fav') return { error: '不支援的操作' };
+    if (on) db.run("INSERT OR IGNORE INTO an_reacts(post, actor, kind, why, created_at) VALUES(?,'me',?,'',?)", id, kind, D.now());
+    else db.run("DELETE FROM an_reacts WHERE post = ? AND actor = 'me' AND kind = ?", id, kind);
+    if (on && kind === 'like') { bump(D, ME, p.author, { fam: 0.01 }); log(D, ME, 'like', p.author, ''); }
+    var c = counts(db, [id])[id] || {};
+    return { likes: c.like || 0, favs: c.fav || 0, liked: !!c.my_like, faved: !!c.my_fav };
+  }
+  function comment(D, id, body) {
+    var db = migrate(D.db), p = db.get('SELECT * FROM an_posts WHERE id = ?', id), text = clip(body && body.text, 300);
+    if (!p || p.deleted) return { error: '這則貼文已經不在了' };
+    if (!text) return { error: '寫點什麼再送出' };
+    var rt = body.replyTo && db.get('SELECT id FROM an_comments WHERE id = ? AND post = ?', body.replyTo, id) ? body.replyTo : null;
+    var cid = D.id('ac_');
+    db.run("INSERT INTO an_comments(id, post, author, reply_to, text, gen, created_at) VALUES(?,?,?,?,?,'user',?)", cid, id, ME, rt, text, D.now());
+    bump(D, ME, p.author, { fam: 0.02 });
+    log(D, ME, 'comment', p.author, clip(text, 40));
+    return { id: cid };
+  }
+  function favs(D) {
+    var db = migrate(D.db), acc = accounts(db, true), b = blocks(db);
+    var rows = db.all("SELECT p.* FROM an_reacts r JOIN an_posts p ON p.id = r.post WHERE r.actor = 'me' AND r.kind = 'fav' AND p.deleted = 0 ORDER BY r.created_at DESC LIMIT 60").filter(function (p) { return canSee(p, b); });
+    var cnt = counts(db, rows.map(function (p) { return p.id; }));
+    return rows.map(function (p) { return postView(db, p, acc, cnt); });
+  }
+
+  // ---------- 生成：先把事實收集成「要寫的格子」，一次 tick 最多一次模型呼叫 ----------
+  function recentTexts(db, n) {
+    return db.all('SELECT text FROM an_posts WHERE gen = \'ai\' ORDER BY created_at DESC LIMIT ?', n).concat(db.all("SELECT text FROM an_comments WHERE gen = 'ai' ORDER BY created_at DESC LIMIT ?", n)).map(function (r) { return r.text; });
+  }
+  function aiPostsToday(db, id, now) {
+    var d0 = new Date(now); d0.setHours(0, 0, 0, 0);
+    return Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE author = ? AND gen = 'ai' AND kind IN ('post','quote') AND created_at >= ?", id, d0.getTime()) || {}).n) || 0;
+  }
+  function lastPostAt(db, id, kinds) {
+    var r = qg(db, 'SELECT MAX(created_at) t FROM an_posts WHERE author = ? AND kind IN (' + kinds.map(function () { return '?'; }).join(',') + ')', [id].concat(kinds));
+    return r && r.t ? Number(r.t) : 0;
+  }
+  function harvestWorld(D, s) {   // 世界頻道的組隊結果 → 公共事件
+    var db = D.db, acc = accounts(db), n = 0, since = s.worldAt || D.now() - 2 * DAY;
+    (D.worldTeams(since) || []).forEach(function (t) {
+      var id = 'ev_w_' + t.id;
+      if (db.get('SELECT id FROM an_events WHERE id = ?', id)) return;
+      var who = (t.members || []).filter(function (x) { return acc.has(x); });
+      if (!who.length) return;
+      var names = who.map(function (x) { return acc.get(x).name; }).join('、');
+      var title = clip(names + (t.ok ? '組隊去了' : '組隊挑戰') + (t.zone || '城市邊緣'), 40);
+      var body = t.ok ? (t.finds && t.finds.length ? '帶回了' + t.finds.slice(0, 3).join('、') : '平安回來了') : '這次沒能走到最深處，大家都平安';
+      db.run("INSERT INTO an_events(id, title, body, src, ref, actors, spread, created_at) VALUES(?,?,?,'world',?,?,0,?)", id, title, body, t.id, JSON.stringify(who), Math.round(t.at || D.now()));
+      for (var i = 0; i < who.length; i++) for (var j = 0; j < who.length; j++) if (i !== j) bump(D, who[i], who[j], { coop: 0.06, fam: 0.03 });
+      n++;
+    });
+    s.worldAt = D.now();
+    return n;
+  }
+  function spreadNews(D) {   // 還沒播過的事件：城市新聞帳號發一則（依資料整理，不需要模型）
+    var db = D.db, out = [];
+    db.all('SELECT * FROM an_events WHERE spread = 0 ORDER BY created_at LIMIT 6').forEach(function (e) {
+      var id = D.id('ap_'), at = Math.max(Number(e.created_at), D.now() - 6 * H);
+      db.run("INSERT INTO an_posts(id, author, kind, text, ref, event, gen, basis, vis, created_at) VALUES(?,?,'news',?,?,?,'sys',?,'public',?)", id, NEWS, clip('【' + e.title + '】' + (e.body || ''), 160), null, e.id,
+        JSON.stringify({ src: e.src, facts: [e.src === 'world' ? '世界頻道的組隊紀錄' : e.src === 'user' ? '你發起的活動' : '社群動態'] }), at);
+      db.run('UPDATE an_events SET spread = 1 WHERE id = ?', e.id);
+      log(D, NEWS, 'news', e.id, e.title);
+      out.push({ news: id, ev: e });
+    });
+    return out;
+  }
+  async function scheduleFacts(D, acc, now, c) {   // 作息 → 限時動態（依資料整理）；也給模型當發文的事實
+    var out = [];
+    var mine = []; acc.forEach(function (a) { if (a.mine && a.active) mine.push(a); });
+    for (var i = 0; i < mine.length && i < 12; i++) {
+      var a = mine[i], h = J(a.habit, {});
+      if (h.sleep && D.awake && !D.awake({ sleep: h.sleep }, now)) continue;
+      var act = null;
+      try { act = await D.schedule(a.id); } catch (e) { act = null; }
+      if (!act) continue;
+      act = clip(act, 40);
+      out.push({ id: a.id, act: act });
+      if (c.freq === 'off') continue;
+      if (act !== h.lastAct && now - lastPostAt(D.db, a.id, ['story']) >= STORY_GAP) {
+        D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, expires_at, created_at) VALUES(?,?,'story',?,'sys',?,'public',?,?)", D.id('ap_'), a.id, '現在：' + act,
+          JSON.stringify({ src: 'schedule', facts: [a.name + '的作息'] }), now + STORY_TTL, now);
+        h.lastAct = act;
+        D.db.run('UPDATE an_accounts SET habit = ? WHERE id = ?', JSON.stringify(h), a.id);
+      }
+    }
+    return out;
+  }
+  function likesFor(D, postId, c) {   // 真的會按讚的人：追蹤作者、夠熟、醒著、沒被封鎖；使用者的貼文照可見範圍
+    var db = D.db, p = db.get('SELECT * FROM an_posts WHERE id = ?', postId), now = D.now();
+    if (!p || p.deleted || p.vis === 'private' || J(p.basis, {}).crisis) return 0;
+    var b = blocks(db), acc = accounts(db), myFol = {}, n = 0;
+    if (p.author === ME && p.vis === 'friends') db.all("SELECT b FROM an_ties WHERE a = 'me' AND follow = 1").forEach(function (r) { myFol[r.b] = 1; });
+    var cand = db.all('SELECT * FROM an_ties WHERE b = ? AND follow = 1 AND fam >= 0.35 ORDER BY fam DESC LIMIT 12', p.author);
+    if (p.kind === 'news' && p.event) {   // 新聞寫到的當事人
+      var ev = db.get('SELECT actors FROM an_events WHERE id = ?', p.event);
+      J(ev && ev.actors, []).forEach(function (x) { if (x !== ME) cand.push({ a: x, note: '', fam: 1, why: '新聞寫到自己' }); });
+    }
+    cand.forEach(function (t) {
+      var a = acc.get(t.a);
+      if (!a || t.a === ME || b[t.a] === 'block' || (p.author === ME && p.vis === 'friends' && !myFol[t.a])) return;
+      var h = J(a.habit, {});
+      if (h.sleep && D.awake && !D.awake({ sleep: h.sleep }, now)) return;
+      var why = t.why || (t.note ? '關係：' + clip(t.note, 24) : '熟悉度 ' + Math.round(t.fam * 100));
+      if (db.get('SELECT 1 x FROM an_reacts WHERE post = ? AND actor = ? AND kind = ?', postId, t.a, 'like')) return;
+      db.run("INSERT INTO an_reacts(post, actor, kind, why, created_at) VALUES(?,?,'like',?,?)", postId, t.a, why, now);
+      log(D, t.a, 'like', p.author, '');
+      n++;
+    });
+    if (n && p.author === ME) note(D, 'like', null, postId, n + ' 個帳號按了讚：' + clip(p.text, 20));
+    return n;
+  }
+  function stanceHint(t) {
+    if (!t) return '';
+    if (t.friction >= 0.25) return '你們常有不同意見，可以直接說出不同的看法，但不要人身攻擊';
+    if (t.trust >= 0.7) return '你很信任對方';
+    return '';
+  }
+  function planSlots(D, ctx) {
+    var db = D.db, now = D.now(), acc = ctx.acc, b = ctx.b, slots = [], c = ctx.cfg, F = FREQ[c.freq], used = {};
+    var awake = function (a) { var h = J(a.habit, {}); return !h.sleep || !D.awake || D.awake({ sleep: h.sleep }, now); };
+    var ok = function (id) { var a = acc.get(id); return a && a.active && a.ai && a.kind !== 'news' && !b[id] && awake(a); };
+    var name = function (id) { return acc.get(id).name; };
+    var push = function (s) { if (slots.length < SLOTS) { s.id = 's' + (slots.length + 1); slots.push(s); s.who.forEach(function (w) { used[w] = (used[w] || 0) + 1; }); } };
+    // 1) 使用者的貼文：自己的角色（關係夠、有追蹤你）留言
+    db.all("SELECT * FROM an_posts WHERE author = 'me' AND deleted = 0 AND vis <> 'private' AND kind IN ('post','quote') AND created_at >= ? ORDER BY created_at DESC LIMIT 4", now - 2 * DAY).forEach(function (p) {
+      if (J(p.basis, {}).crisis) return;
+      var done = {}; db.all("SELECT author FROM an_comments WHERE post = ? AND gen = 'ai'", p.id).forEach(function (r) { done[r.author] = 1; });
+      if (Object.keys(done).length >= 2) return;
+      var myFol = {}; db.all("SELECT b FROM an_ties WHERE a = 'me' AND follow = 1").forEach(function (r) { myFol[r.b] = 1; });
+      db.all("SELECT * FROM an_ties WHERE b = 'me' AND follow = 1 AND fam >= 0.4 ORDER BY fam DESC LIMIT 6").filter(function (t) {
+        return ok(t.a) && !done[t.a] && (used[t.a] || 0) < 2 && (p.vis !== 'friends' || myFol[t.a]);
+      }).slice(0, 2 - Object.keys(done).length).forEach(function (t) {
+        push({ kind: 'reply_me', who: [t.a], post: p.id, max: 50, desc: name(t.a) + ' 在使用者的貼文下留言。貼文：「' + clip(D.userText ? D.userText(p.text) : p.text, 120) + '」。只回應貼文本身；你們之間的共同經歷，只能說貼文裡提到的', facts: ['你的貼文'] });
+      });
+    });
+    // 2) 公共事件：參與者發一則心得（引用新聞），熟人留言
+    (ctx.spread || []).forEach(function (x) {
+      var who = J(x.ev.actors, []).filter(function (id) { return id !== ME && ok(id) && (used[id] || 0) < 1; });
+      if (x.ev.src === 'user') {   // 你發起的活動：追蹤你、關係夠的角色在新聞下回應
+        db.all("SELECT a FROM an_ties WHERE b = 'me' AND follow = 1 AND fam >= 0.45 ORDER BY fam DESC LIMIT 3").filter(function (t) { return ok(t.a) && (used[t.a] || 0) < 2; }).slice(0, 2).forEach(function (t) {
+          push({ kind: 'comment', who: [t.a], post: x.news, max: 40, desc: name(t.a) + ' 在城市新聞「' + x.ev.title + '」下留言（這是使用者發起的活動：' + clip(x.ev.body, 80) + '）。可以說要不要參加、或給點建議；不要假裝已經參加過', facts: ['活動：' + x.ev.title] });
+        });
+        return;
+      }
+      if (who.length) push({ kind: 'quote', who: [who[0]], ref: x.news, max: 70, desc: name(who[0]) + ' 引用城市新聞「' + x.ev.title + '（' + x.ev.body + '）」發一則動態，說說這次的經歷；只能寫新聞裡有的事' + (who.length > 1 ? '，同行的人：' + who.slice(1).map(name).join('、') : ''), facts: ['世界頻道：' + x.ev.title] });
+    });
+    // 3) 熟人的新貼文：留言（有分歧的可以唱反調）
+    db.all("SELECT * FROM an_posts WHERE gen = 'ai' AND deleted = 0 AND kind IN ('post','quote') AND created_at >= ? ORDER BY created_at DESC LIMIT 8", now - DAY).forEach(function (p) {
+      if (slots.length >= SLOTS - 1) return;
+      var n = Number((db.get('SELECT COUNT(*) n FROM an_comments WHERE post = ?', p.id) || {}).n) || 0;
+      if (n >= 2 || !acc.has(p.author)) return;
+      var t = db.all('SELECT * FROM an_ties WHERE b = ? AND fam >= 0.45 ORDER BY fam DESC LIMIT 6', p.author).find(function (t) {
+        return t.a !== ME && ok(t.a) && (used[t.a] || 0) < 2 && !db.get('SELECT id FROM an_comments WHERE post = ? AND author = ?', p.id, t.a);
+      });
+      if (!t) return;
+      push({ kind: 'comment', who: [t.a], post: p.id, max: 40, desc: name(t.a) + ' 在 ' + name(p.author) + ' 的貼文下留言。貼文：「' + clip(p.text, 100) + '」。' + name(t.a) + ' 怎麼看 ' + name(p.author) + '：' + (t.note ? clip(t.note, 50) : '認識的朋友') + '。' + stanceHint(t), facts: [name(t.a) + '和' + name(p.author) + '的關係'], stance: true });
+    });
+    // 4) 作息：自己的角色發一則近況（一天有上限、兩則之間至少 4 小時）
+    (ctx.sched || []).slice().sort(function (x, y) { return aiPostsToday(db, x.id, now) - aiPostsToday(db, y.id, now); }).forEach(function (x) {
+      if (!ok(x.id) || (used[x.id] || 0) >= 1 || aiPostsToday(db, x.id, now) >= F.posts || now - lastPostAt(db, x.id, ['post', 'quote']) < POST_GAP) return;
+      push({ kind: 'post', who: [x.id], max: 70, desc: name(x.id) + ' 發一則動態，內容圍繞他現在的作息：「' + x.act + '」；不要寫成行程表，像隨手分享', facts: [name(x.id) + '的作息：' + x.act] });
+    });
+    // 5) 主題社群：一天一串，兩位成員聊這個主題
+    if (slots.length < SLOTS) {
+      db.all('SELECT * FROM an_communities WHERE last_thread < ? ORDER BY last_thread LIMIT 3', now - DAY).some(function (cm) {
+        var mem = db.all('SELECT account FROM an_members WHERE community = ?', cm.id).map(function (r) { return r.account; }).filter(function (id) { return ok(id) && (used[id] || 0) < 2; });
+        if (mem.length < 2) return false;
+        mem.sort(function (x, y) { return (used[x] || 0) - (used[y] || 0); });
+        var a = mem[0], bb = mem[1], t = tie(db, bb, a);
+        push({ kind: 'thread', who: [a, bb], community: cm.id, max: 60, desc: '主題社群「' + cm.name + '」：' + name(a) + ' 開一串跟「' + topicName(cm.topic) + '」有關的話題（從自己的職業或喜好出發），' + name(bb) + ' 接著回一句' + (t && t.note ? '（' + name(bb) + ' 怎麼看 ' + name(a) + '：' + clip(t.note, 40) + '）' : ''), facts: ['社群主題：' + topicName(cm.topic)] });
+        db.run('UPDATE an_communities SET last_thread = ? WHERE id = ?', now, cm.id);
+        return true;
+      });
+    }
+    return slots;
+  }
+  function promptFor(acc, slots, me) {
+    var ids = []; slots.forEach(function (s) { s.who.forEach(function (w) { if (ids.indexOf(w) < 0) ids.push(w); }); });
+    var who = ids.map(function (id) {
+      var a = acc.get(id);
+      return '- ' + a.name + '（' + (a.tag || 'AI 角色') + '）：' + (a.bio || '個性溫和') + (a.style ? '；' + a.style : '') + (a.family ? '；是使用者的家人，對使用者只有親情' : '');
+    }).join('\n');
+    var want = slots.map(function (s) { return s.id + '｜' + s.desc + '（共 ' + s.who.length + ' 句，依序由 ' + s.who.map(function (w) { return acc.get(w).name; }).join('→') + ' 說，每句不超過 ' + s.max + ' 個字）'; }).join('\n');
+    var sys = '你在替「ANGEL.NET」寫貼文和留言。ANGEL.NET 是餘溫 App 裡的角色社群：除了使用者本人，所有帳號都是虛構的 AI 角色，畫面上會標明「AI」。\n' +
+      '規則：\n- 只根據每一格給的事實寫，不要編造沒給的事件、地點、人物、數字或約定。\n- 不知道使用者的事就不要假裝知道；不提沒寫在事實裡、和使用者的共同經歷。\n' +
+      '- 不談戀愛、親密、性；不寫血腥暴力；家人角色只有親情。\n- 每個帳號用自己的口吻、職業和用詞，不要和別的帳號用一樣的開頭或句型；不要堆 emoji 或 hashtag。\n' +
+      '- 角色是虛構的，不要自稱真人，也不要提「模型」「設定」「提示」。\n' +
+      (me && me.call ? '- 使用者在 ANGEL.NET 上叫「' + clip(me.call, 12) + '」。\n' : '') +
+      '\n帳號：\n' + who + '\n\n要寫的：\n' + want + '\n\n只輸出 JSON：{' + slots.map(function (s) { return '"' + s.id + '":[{"who":"名字","text":"…"' + (s.stance ? ',"stance":"agree|disagree|neutral"' : '') + '}]'; }).join(',') + '}\n每一格照句數與說話順序；who 只能用上面的名字；text 只寫貼文或留言本身，不加引號、動作或旁白。';
+    return sys;
+  }
+  function accept(D, slots, raw, acc) {
+    var j = pickJson(raw), out = [], recent = recentTexts(D.db, 40);
+    if (!j || typeof j !== 'object') return out;
+    slots.forEach(function (s) {
+      var lines = Array.isArray(j[s.id]) ? j[s.id] : null;
+      if (!lines || lines.length < s.who.length) return;
+      var got = [];
+      for (var i = 0; i < s.who.length; i++) {
+        var l = lines[i], nm = acc.get(s.who[i]).name;
+        var txt = l && typeof l.text === 'string' ? clip(l.text.replace(/^["「『]+|["」』]+$/g, ''), s.max + 12) : '';
+        if (!l || String(l.who || '').trim() !== nm || !txt || D.bad(txt)) return;
+        if (recent.some(function (r) { return similar(r, txt) >= 0.6; })) return;   // 跟最近的句子太像：不要
+        got.push({ who: s.who[i], text: txt, stance: /^(agree|disagree|neutral)$/.test(l.stance) ? l.stance : '' });
+      }
+      got.forEach(function (g) { recent.push(g.text); });
+      out.push({ slot: s, lines: got });
+    });
+    return out;
+  }
+  function put(D, x) {
+    var db = D.db, s = x.slot, now = D.now(), made = [];
+    var basis = JSON.stringify({ src: s.kind, facts: s.facts || [] });
+    if (s.kind === 'post' || s.kind === 'quote') {
+      var id = D.id('ap_');
+      db.run("INSERT INTO an_posts(id, author, kind, text, ref, gen, basis, vis, created_at) VALUES(?,?,?,?,?,'ai',?,'public',?)", id, s.who[0], s.kind, x.lines[0].text, s.ref || null, basis, now);
+      log(D, s.who[0], s.kind, s.ref || null, clip(x.lines[0].text, 40));
+      made.push(id);
+    } else if (s.kind === 'thread') {
+      var tid = D.id('ap_');
+      db.run("INSERT INTO an_posts(id, author, kind, text, community, gen, basis, vis, created_at) VALUES(?,?,'post',?,?,'ai',?,'public',?)", tid, s.who[0], x.lines[0].text, s.community, basis, now);
+      log(D, s.who[0], 'post', s.community, clip(x.lines[0].text, 40));
+      for (var i = 1; i < x.lines.length; i++) {
+        db.run("INSERT INTO an_comments(id, post, author, text, gen, created_at) VALUES(?,?,?,?,'ai',?)", D.id('ac_'), tid, s.who[i], x.lines[i].text, now + i);
+        bump(D, s.who[i], s.who[0], { fam: 0.02 });
+        log(D, s.who[i], 'comment', s.who[0], clip(x.lines[i].text, 40));
+      }
+      made.push(tid);
+    } else if (s.kind === 'comment' || s.kind === 'reply_me') {
+      var p = db.get('SELECT author, text FROM an_posts WHERE id = ?', s.post), l = x.lines[0];
+      if (!p) return made;
+      db.run("INSERT INTO an_comments(id, post, author, text, gen, stance, created_at) VALUES(?,?,?,?,'ai',?,?)", D.id('ac_'), s.post, s.who[0], l.text, l.stance || '', now);
+      bump(D, s.who[0], p.author, { fam: 0.02, trust: l.stance === 'agree' ? 0.02 : 0, friction: l.stance === 'disagree' ? 0.04 : 0 });
+      log(D, s.who[0], 'comment', p.author, clip(l.text, 40));
+      if (p.author === ME) note(D, 'comment', s.who[0], s.post, l.text);
+    }
+    return made;
+  }
+  function prune(D) {
+    var db = D.db, now = D.now();
+    db.run("DELETE FROM an_posts WHERE kind = 'story' AND expires_at < ?", now - 7 * DAY);
+    db.run("DELETE FROM an_posts WHERE author <> 'me' AND id NOT IN (SELECT id FROM an_posts WHERE author <> 'me' ORDER BY created_at DESC LIMIT 800)");
+    db.run('DELETE FROM an_comments WHERE post NOT IN (SELECT id FROM an_posts)');
+    db.run('DELETE FROM an_reacts WHERE post NOT IN (SELECT id FROM an_posts)');
+    db.run('DELETE FROM an_log WHERE id NOT IN (SELECT id FROM an_log ORDER BY created_at DESC LIMIT 2000)');
+    db.run('DELETE FROM an_notes WHERE id NOT IN (SELECT id FROM an_notes ORDER BY created_at DESC LIMIT 200)');
+  }
+  var busy = typeof WeakSet === 'function' ? new WeakSet() : null;
+  async function tick(D, o) {
+    o = o || {};
+    var db = migrate(D.db), now = D.now(), c = cfg(db), s = st(db, now), res = { made: 0, news: 0, likes: 0, ai: 0, stories: 0 };
+    if (busy && busy.has(db)) return Object.assign(res, { busy: true });
+    if (busy) busy.add(db);
+    try {
+      if (!s.syncAt || now - s.syncAt > 10 * 6e4 || o.sync) { sync(D); s.syncAt = now; }   // 下面最後寫回狀態時才不會蓋回舊的時間
+      if (o.syncOnly) { res.synced = true; return res; }   // 第一次打開：只整理帳號，不寫內容（很快，畫面先出來）
+      if (c.freq === 'off') { res.paused = true; return res; }
+      if (quietNow(c, now)) { res.quiet = true; return res; }
+      var acc = accounts(db), b = blocks(db);
+      var nStory0 = Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE kind = 'story'") || {}).n) || 0;
+      res.events = harvestWorld(D, s);
+      var spread = spreadNews(D);
+      res.news = spread.length;
+      var sched = await scheduleFacts(D, acc, now, c);
+      res.stories = (Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE kind = 'story'") || {}).n) || 0) - nStory0;
+      var made = spread.map(function (x) { return x.news; });
+      // 模型：設定允許、今天還有次數、離上次夠久，才呼叫一次
+      var F = FREQ[c.freq], llm = c.ai && D.llm ? D.llm() : null;
+      res.why = !c.ai ? 'ai-off' : !llm ? 'no-model' : s.calls >= F.calls ? 'cap' : (s.lastCall && now - s.lastCall < F.gap && !o.force) ? 'gap' : '';
+      if (!res.why) {
+        var slots = planSlots(D, { acc: acc, b: b, cfg: c, spread: spread, sched: sched });
+        if (slots.length) {
+          s.calls = (s.calls || 0) + 1; s.lastCall = now; putSt(db, s);
+          var raw = '';
+          try {
+            raw = await Promise.race([
+              llm.stream({ purpose: 'task', tag: 'angel', maxTokens: 1400, system: promptFor(acc, slots, D.me()), messages: [{ role: 'user', content: '照上面的格式寫。' }], mock: { kind: 'extract' } }),
+              new Promise(function (r) { setTimeout(function () { r(''); }, o.timeout || 3e4); })
+            ]);
+          } catch (e) { raw = ''; res.err = String(e && e.message || e).slice(0, 80); }
+          var got = accept(D, slots, raw, acc);
+          res.ai = got.length;
+          res.asked = slots.length;
+          got.forEach(function (x) { made = made.concat(put(D, x)); });
+        } else res.why = 'nothing';
+      }
+      // 按讚：新貼文（含使用者最近的貼文）由真的有關係的帳號按
+      var fresh = db.all("SELECT id FROM an_posts WHERE deleted = 0 AND kind IN ('post','quote','news') AND created_at >= ? AND created_at <= ?", now - DAY, now).map(function (r) { return r.id; });
+      fresh.concat(made).filter(function (v, i, a) { return a.indexOf(v) === i; }).forEach(function (id) { res.likes += likesFor(D, id, c); });
+      res.made = made.length;
+      putSt(db, Object.assign(st(db, now), { calls: s.calls, lastCall: s.lastCall, worldAt: s.worldAt, syncAt: s.syncAt || now, tickAt: now }));
+      prune(D);
+      return res;
+    } finally { if (busy) busy.delete(db); }
+  }
+
+  // ---------- 給聊天用：這位角色最近在 ANGEL.NET 上看得到的事（L8 場景事件，最多三行） ----------
+  function ctxFor(db, charId, now) {
+    try {
+      if (!db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_posts'")) return '';
+      var c = cfg(db);
+      if (!c.ctx || c.freq === 'off') return '';
+      var a = db.get('SELECT id FROM an_accounts WHERE id = ? AND active = 1', charId);
+      if (!a) return '';
+      var lines = [];
+      db.all('SELECT title, body, actors, created_at FROM an_events WHERE created_at >= ? ORDER BY created_at DESC LIMIT 6', now - 2 * DAY).some(function (e) {
+        var act = J(e.actors, []), me = act.indexOf(charId) >= 0, fr = !me && act.some(function (x) { var t = db.get('SELECT fam FROM an_ties WHERE a = ? AND b = ?', charId, x); return t && t.fam >= 0.45; });
+        if (act.indexOf(ME) >= 0) lines.push('使用者在 ANGEL.NET 發起了活動「' + clip(e.title, 30) + '」');
+        else if (me) lines.push('你參加了：' + clip(e.title + '，' + e.body, 50));
+        else if (fr) lines.push('你朋友的消息：' + clip(e.title, 40));
+        return lines.length >= 2;
+      });
+      var own = db.get("SELECT text FROM an_posts WHERE author = ? AND gen = 'ai' AND kind IN ('post','quote') AND deleted = 0 AND created_at >= ? ORDER BY created_at DESC LIMIT 1", charId, now - DAY);
+      if (own) lines.push('你在 ANGEL.NET 發過：「' + clip(own.text, 40) + '」');
+      if (!lines.length) return '';
+      return '\nANGEL.NET（餘溫裡的角色社群）最近：\n- ' + lines.slice(0, 3).join('\n- ') + '\n（對方不一定看過；想到再自然帶一句，不用每次提）';
+    } catch (e) { return ''; }
+  }
+
+  function home(D, q) {
+    var db = migrate(D.db), c = cfg(db), s = st(db, D.now()), F = FREQ[c.freq], llm = c.ai && D.llm ? D.llm() : null, me = db.get("SELECT * FROM an_accounts WHERE id = 'me'");
+    var f = feed(D, { tab: q && q.tab, before: q && q.before, limit: 20 });
+    return {
+      cfg: c, me: view(me), feed: f.posts, more: f.more, stories: q && q.before ? [] : stories(D), unread: unread(db), quiet: quietNow(c, D.now()),
+      model: { ready: !!llm, used: s.calls || 0, cap: F.calls }, seeded: !!s.syncAt, accounts: Number((db.get("SELECT COUNT(*) n FROM an_accounts WHERE active = 1 AND kind NOT IN ('me','news')") || {}).n) || 0
+    };
+  }
+  function people(D) {
+    var db = migrate(D.db), b = blocks(db), fol = {};
+    db.all("SELECT b FROM an_ties WHERE a = 'me' AND follow = 1").forEach(function (r) { fol[r.b] = 1; });
+    return db.all("SELECT * FROM an_accounts WHERE active = 1 AND id <> 'me' ORDER BY mine DESC, kind = 'news' DESC, name").map(function (a) { var v = view(a, true); v.followed = !!fol[a.id]; v.block = b[a.id] || ''; return v; });
+  }
+  function exportAll(db) {
+    migrate(db);
+    var o = { app: 'ANGEL.NET 2', schema: SCHEMA, cfg: cfg(db) };
+    TABLES.forEach(function (t) { o[t] = db.all('SELECT * FROM ' + t); });
+    return o;
+  }
+
+  var API = {
+    SCHEMA: SCHEMA, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
+    sync: sync, tick: tick, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
+    events: events, communities: communities, community: community, join: join, write: write, remove: remove, react: react, comment: comment, favs: favs,
+    follow: follow, block: block, exportAll: exportAll, ctxFor: ctxFor,
+    _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf }
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  if (G) G.YWAngel = API;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

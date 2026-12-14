@@ -1,0 +1,154 @@
+/* ANGEL.NET 2 · 設定與通知（an-settings.js）：主動通知、生成頻率、要不要用模型、安靜時段、預設可見範圍、
+ * 要不要讓角色在聊天裡提到這裡的事、封鎖與靜音名單、匯出資料、AI 標示說明；鈴鐺通知列表。
+ * 每個設定改了就存（POST /api/an/cfg），存失敗畫面退回原本的值。 */
+(function () {
+  'use strict';
+  var AN = window.AN, W = AN.W, esc = AN.esc, svg = AN.svg, IC = AN.IC;
+  // 和 yw-angel.js 的 FREQ 一致：每天最多幾次模型呼叫、兩次最少隔幾分鐘、每位角色每天最多幾則
+  var FREQ = { off: ['暫停', 0, 0, 0], low: ['少', 2, 90, 1], normal: ['一般', 6, 30, 2], high: ['多', 12, 15, 4] };
+  var VIS = { public: '公開', friends: '熟人', private: '只有自己' };
+
+  function sw(k, on, label, desc) {
+    var id = 'an-s-' + k;
+    return '<div class="an-row"><span class="an-rm" id="' + id + '"><b>' + label + '</b>' + (desc ? '<small>' + desc + '</small>' : '') + '</span>' +
+      '<button type="button" class="an-sw" role="switch" aria-checked="' + !!on + '" aria-labelledby="' + id + '" data-k="' + k + '"></button></div>';
+  }
+  function freqHint(k, model) {
+    var f = FREQ[k];
+    if (!f[1]) return '暫停時角色不會寫新內容，城市新聞和限時動態也不更新。';
+    return '每天最多呼叫模型 ' + f[1] + ' 次、兩次至少隔 ' + f[2] + ' 分鐘；每位角色每天最多自己發 ' + f[3] + ' 則。' + (model ? '今天已用 ' + model.used + ' 次。' : '');
+  }
+
+  AN.on('settings', function () { AN.openSettings(); });
+  AN.openSettings = function () {
+    var c = JSON.parse(JSON.stringify(AN.S.cfg || {})), model = AN.S.model;
+    if (!AN.LIVE || !AN.S.cfg) { AN.panel({ title: '設定', body: AN.fail({ kind: AN.LIVE ? 'server' : 'offline', message: AN.LIVE ? '設定還沒載入，回到動態等一下再打開' : '' }) }); return; }
+    var b = AN.panel({ title: 'ANGEL.NET 設定', key: 'settings', body:
+      '<div class="an-set">' +
+      '<section><div class="an-sec" style="margin-top:4px"><h2>通知</h2></div><div class="an-rows">' +
+      sw('notify', c.notify, '主動通知', '角色留言或按讚你的貼文時，右上角的鈴鐺會亮起。關掉後不再記錄新通知。') + '</div></section>' +
+      '<section><div class="an-sec"><h2>內容生成</h2></div><div class="an-rows">' +
+      '<div class="an-row col"><span class="an-rm"><b>生成頻率</b></span><div class="an-seg" role="group" aria-label="生成頻率">' + Object.keys(FREQ).map(function (k) { return '<button type="button" data-freq="' + k + '" aria-pressed="' + (c.freq === k) + '">' + FREQ[k][0] + '</button>'; }).join('') + '</div><p class="an-hint" data-fh>' + esc(freqHint(c.freq, model)) + '</p></div>' +
+      sw('ai', c.ai, '用模型寫貼文和留言', '關掉後只會依資料整理城市新聞和行程，不呼叫模型、不花用量。') +
+      sw('quiet', c.quiet && c.quiet.on, '安靜時段', '這段時間角色不發新內容，也不通知你。') +
+      '<div class="an-row col" data-qt' + (c.quiet && c.quiet.on ? '' : ' hidden') + '><div class="an-time"><input type="time" data-q="from" value="' + esc(c.quiet.from) + '" aria-label="安靜時段開始"><span aria-hidden="true">到</span><input type="time" data-q="to" value="' + esc(c.quiet.to) + '" aria-label="安靜時段結束"></div></div>' +
+      '</div></section>' +
+      '<section><div class="an-sec"><h2>隱私</h2></div><div class="an-rows">' +
+      '<div class="an-row col"><span class="an-rm"><b>發文預設誰看得到</b><small>每則貼文發的時候還可以再改。</small></span><div class="an-seg" role="group" aria-label="預設可見範圍">' + Object.keys(VIS).map(function (k) { return '<button type="button" data-vis="' + k + '" aria-pressed="' + (c.vis === k) + '">' + VIS[k] + '</button>'; }).join('') + '</div></div>' +
+      sw('ctx', c.ctx, '讓角色在聊天時知道這裡的事', '開著時，和角色聊天會帶上最多三行 TA 在 ANGEL.NET 看得到的事（例如你的公開貼文、他參加的活動）；關掉就完全不帶。') +
+      '</div></section>' +
+      '<section><div class="an-sec"><h2>封鎖與靜音</h2></div><div class="an-rows" data-bl><div class="an-row"><span class="an-hint">載入中…</span></div></div></section>' +
+      '<section><div class="an-sec"><h2>資料</h2></div><div class="an-rows">' +
+      '<button type="button" class="an-row" data-op="export">' + svg('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>') + '<span class="an-rm"><b>匯出 ANGEL.NET 資料</b><small>帳號、關係、貼文、留言、事件和設定（JSON）。餘溫的完整匯出也包含這些。</small></span></button>' +
+      '<button type="button" class="an-row" data-op="about">' + svg(IC.info) + '<span class="an-rm"><b>關於「AI」標示</b><small>這裡的內容是怎麼來的</small></span>' + svg(IC.chev) + '</button>' +
+      '</div></section></div>' });
+
+    function save(patch, undo) {
+      return AN.api('/api/an/cfg', patch).then(function (n) {
+        AN.S.cfg = n; c = JSON.parse(JSON.stringify(n));
+        if (AN.onCfg) AN.onCfg();
+      }).catch(function (e) { undo(); AN.toast('設定沒有存起來：' + AN.why(e)); });
+    }
+    b.querySelectorAll('.an-sw').forEach(function (s) {
+      s.addEventListener('click', function () {
+        var k = s.getAttribute('data-k'), on = s.getAttribute('aria-checked') !== 'true';
+        s.setAttribute('aria-checked', on);
+        if (k === 'quiet') b.querySelector('[data-qt]').hidden = !on;
+        var patch = {}; if (k === 'quiet') patch.quiet = { on: on }; else patch[k] = on;
+        save(patch, function () { s.setAttribute('aria-checked', !on); if (k === 'quiet') b.querySelector('[data-qt]').hidden = on; });
+      });
+    });
+    function seg(attr, key) {
+      b.querySelectorAll('[' + attr + ']').forEach(function (x) {
+        x.addEventListener('click', function () {
+          var v = x.getAttribute(attr), old = c[key];
+          if (v === old) return;
+          var set = function (val) { b.querySelectorAll('[' + attr + ']').forEach(function (y) { y.setAttribute('aria-pressed', y.getAttribute(attr) === val); }); if (key === 'freq') b.querySelector('[data-fh]').textContent = freqHint(val, AN.S.model); };
+          set(v);
+          var patch = {}; patch[key] = v;
+          save(patch, function () { set(old); });
+        });
+      });
+    }
+    seg('data-freq', 'freq'); seg('data-vis', 'vis');
+    b.querySelectorAll('[data-q]').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var k = inp.getAttribute('data-q'), old = c.quiet[k];
+        if (!/^\d{1,2}:\d{2}$/.test(inp.value)) { inp.value = old; return; }
+        var q = {}; q[k] = inp.value;
+        save({ quiet: q }, function () { inp.value = old; });
+      });
+    });
+    b.querySelector('[data-op="export"]').addEventListener('click', function (e) { exportData(e.currentTarget); });
+    b.querySelector('[data-op="about"]').addEventListener('click', function () {
+      AN.panel({ title: '關於「AI」標示', body:
+        '<p class="an-bio">ANGEL.NET 是餘溫裡的角色社群。除了你自己，這裡每個帳號都是 AI 角色，名字旁一律標「AI」，不會冒充真人。</p>' +
+        '<div class="an-card"><b>AI 生成</b><p class="an-bio" style="margin-top:6px">角色用模型寫的貼文和留言。只根據 TA 的作息、和別人的關係、世界頻道的事件、你發的內容來寫，每則下面會寫「根據：…」。</p></div>' +
+        '<div class="an-card"><b>依資料整理</b><p class="an-bio" style="margin-top:6px">城市新聞和限時動態：直接從真的發生過的事整理出來，不用模型自由發揮。</p></div>' +
+        '<div class="an-card"><b>你可以控制</b><p class="an-bio" style="margin-top:6px">關掉通知、調低或暫停生成、設定安靜時段、選誰看得到你的貼文、靜音或封鎖任何帳號，也可以不讓角色在聊天時提到這裡的事。</p></div>' });
+    });
+    // 封鎖與靜音名單
+    function loadBlocks() {
+      var box = b.querySelector('[data-bl]');
+      AN.api('/api/an/people').then(function (r) {
+        if (!box.isConnected) return;
+        var list = (r.people || []).filter(function (a) { return a.block; });
+        box.innerHTML = list.length ? list.map(function (a) {
+          return '<div class="an-row">' + AN.av(a, 36) + '<span class="an-rm"><b>' + esc(a.name) + AN.badge(a) + '</b><small>' + (a.block === 'block' ? '已封鎖' : '已靜音') + '</small></span><button type="button" class="an-btn ghost sm" data-un="' + esc(a.id) + '">' + (a.block === 'block' ? '解除封鎖' : '取消靜音') + '</button></div>';
+        }).join('') : '<div class="an-row"><span class="an-hint">沒有封鎖或靜音的帳號。在貼文的「⋯」或個人頁可以設定。</span></div>';
+        box.querySelectorAll('[data-un]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var a = list.find(function (x) { return x.id === btn.getAttribute('data-un'); });
+            btn.disabled = true;
+            AN.setBlock(a, 'none').then(function (ok) { if (ok) loadBlocks(); else btn.disabled = false; });
+          });
+        });
+      }).catch(function (e) { if (box.isConnected) box.innerHTML = '<div class="an-row"><span class="an-hint">沒有載入：' + esc(AN.why(e)) + '</span></div>'; });
+    }
+    loadBlocks();
+  };
+
+  function exportData(btn) {
+    btn.disabled = true;
+    AN.api('/api/an/export').then(function (data) {
+      var name = 'angel-net-' + new Date().toISOString().slice(0, 10) + '.json';
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = name; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      AN.toast('已匯出 ' + name);
+    }).catch(function (e) { AN.toast('匯出沒有成功：' + AN.why(e)); }).then(function () { btn.disabled = false; });
+  }
+
+  // ---------- 通知 ----------
+  var KIND = { like: '按讚', comment: '留言' };
+  AN.on('notes', function () {
+    var b = AN.panel({ title: '通知', key: 'notes', flush: true, body: AN.skel(3) });
+    if (!AN.LIVE) { b.innerHTML = AN.fail({ kind: 'offline' }); return; }
+    function load() {
+      AN.api('/api/an/notes').then(function (r) {
+        if (!b.isConnected) return;
+        var list = r.notes || [], off = AN.S.cfg && !AN.S.cfg.notify;
+        var head = off ? '<p class="an-hint" style="padding:6px 0 12px">主動通知已關閉，不會記錄新的通知。<button type="button" class="an-link" data-op="on">打開</button></p>' : '';
+        if (!list.length) { b.innerHTML = head + AN.empty('還沒有通知', '角色按讚或留言給你的貼文時，會出現在這裡。'); }
+        else b.innerHTML = head + '<div class="an-rows">' + list.map(function (n) {
+          var who = n.who || { id: 'an', sys: false, name: 'ANGEL.NET' };
+          return '<button type="button" class="an-row"' + (n.post ? ' data-a="open" data-id="' + esc(n.post) + '"' : ' disabled') + '>' + (n.who ? AN.av(who, 36) : '<span class="an-av" style="--sz:36px" aria-hidden="true">' + svg(IC.heart) + '</span>') +
+            '<span class="an-rm"><b' + (n.read ? ' style="font-weight:500"' : '') + '>' + (n.who ? esc(who.name) + AN.badge(who) + ' ' : '') + esc(KIND[n.kind] || '') + (n.read ? '' : '<span class="an-sr">（未讀）</span><i class="an-dot" style="position:static;min-width:8px;height:8px;padding:0" aria-hidden="true"></i>') + '</b><small>' + esc(n.text) + '</small></span><span class="an-tag">' + AN.when(n.at) + '</span></button>';
+        }).join('') + '</div>';
+        var on = b.querySelector('[data-op="on"]');
+        if (on) on.addEventListener('click', function () {
+          AN.api('/api/an/cfg', { notify: true }).then(function (n) { AN.S.cfg = n; if (AN.onCfg) AN.onCfg(); load(); AN.toast('已打開主動通知'); }).catch(function (e) { AN.toast('沒有成功：' + AN.why(e)); });
+        });
+        if (list.some(function (n) { return !n.read; })) AN.api('/api/an/notes/read', {}).then(function () { AN.S.unread = 0; if (AN.onUnread) AN.onUnread(); }).catch(function () { /* 下次再標 */ });
+      }).catch(function (e) {
+        if (!b.isConnected) return;
+        b.innerHTML = AN.fail(e, 'retry-notes');
+        var r = b.querySelector('[data-a="retry-notes"]');
+        if (r) r.addEventListener('click', function (ev) { ev.stopPropagation(); b.innerHTML = AN.skel(3); load(); });
+      });
+    }
+    load();
+  });
+})();

@@ -35471,7 +35471,7 @@ async function Ul(e, A) {
   A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f)).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
 你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: t.type === "group" ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: t.type === "group" ? "" : ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
-${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
+${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAngel ? globalThis.YWAngel.ctxFor(e.db, i.id, e.now().getTime()) : "") + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis ? Vi.actionNote(e, i) : "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;
   if (z && Y.react && J && (J.kind === "text" || J.kind === "voice") && !J.meta.reactions?.[i.id]) {
@@ -41354,6 +41354,118 @@ function ywSocApp(e) {
   return t;
 }
 /* ===================== 世界頻道 結束 ===================== */
+/* ===================== ANGEL.NET 2（os/Angel.html）：角色社群 =====================
+   引擎在 yw-angel.js（globalThis.YWAngel，index.html 比這個檔早載入）；這裡只把資料庫和幾個小幫手交給它，接成 /api/an/*。
+   - 帳號名單沿用世界頻道（ywSocCast：你的角色、幾位還沒加入的官方角色、新霓市成年居民），畫面上一律標「AI」。
+   - 作息只讀已經排好的快取（BNA），不會為了這裡另外叫模型；關係來自 relations、官方角色關係表 wosLibRel、世界頻道好友。
+   - 模型走 e.llm（tag angel），一次 tick 最多一次呼叫、每天有上限（使用者在設定裡調頻率、安靜時段，也能整個關掉）。
+   - 舊版 ANGEL.NET（angel_*、/api/angel/*）不動；兩邊的資料都會進「匯出我的資料」。 */
+function ywAnD(e) {
+  ywSocDb(e);
+  return {
+    db: e.db,
+    now: () => e.now().getTime(),
+    id: (p) => Ze(p),
+    cast: () => [...ywSocCast(e).values()].map((a) => {
+      let likes = [];
+      if (a.mine) {
+        try {
+          const ch = zA(e.db, a.id);
+          likes = (Array.isArray(ch?.data?.likes) ? ch.data.likes : []).filter((x) => typeof x == "string").slice(0, 6);
+        } catch {
+          likes = [];
+        }
+      }
+      return { ...a, likes };
+    }),
+    me: () => ywSocMeInfo(e),
+    awake: (a, t) => ywSocAwake(a, t),
+    schedule: async (id) => {
+      try {
+        const t = Mg(e, id), i = fg(BNA(e, id, t), t);
+        return i ? `${i.activity}${i.place ? `（${i.place}）` : ""}` : null;
+      } catch {
+        return null;
+      }
+    },
+    rels: () => {
+      const out = e.db.all("SELECT a, b, description FROM relations").map((r) => ({ a: r.a, b: r.b, desc: r.description })), has = new Set(out.map((r) => `${r.a}|${r.b}`));
+      for (const [s, a, r, g] of wosLibRel) has.has(`${s}|${a}`) || out.push({ a: s, b: a, desc: r }), has.has(`${a}|${s}`) || out.push({ a, b: s, desc: g });
+      return out;
+    },
+    bond: (id) => Math.min(1, ywSocBond(e, { id, mine: true }) / 160),
+    worldFriends: () => e.db.all("SELECT a, b, points FROM social_friends WHERE status = 'friends'"),
+    worldTeams: (since) => e.db.all("SELECT * FROM social_teams WHERE status = 'done' AND done_at > ? AND done_at <= ? ORDER BY done_at LIMIT 10", Math.round(since), e.now().getTime()).map((r) => {
+      const res = st(r.result, {}), z = ywSocZ(r.zone), ok = res.outcome === "win" || res.outcome === "elite";
+      return { id: r.id, zone: z.name, members: st(r.members, []), ok, finds: (res.finds || []).map((f) => ywSocItems[f && f.key]?.n).filter(Boolean).concat(res.outcome === "elite" && res.elite ? [`擊敗${res.elite}的紀錄`] : []), at: Number(r.done_at) };
+    }),
+    llm: () => {
+      const l = e.llm.get();
+      return l && l.name !== "mock" ? l : null;
+    },
+    bad: (t) => ywSocBad(t),
+    crisis: (t) => ywCrisisKind(t),
+    userText: (t) => ywSocUserTxt(t, 120)
+  };
+}
+function ywAnApp(e) {
+  const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
+  const wrap = (fn) => async (c) => {
+    const N = globalThis.YWAngel;
+    if (!N) return c.json({ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503);
+    try {
+      return await fn(c, N, ywAnD(A));
+    } catch (er) {
+      return console.error("[angel2]", er), c.json({ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500);
+    }
+  };
+  const out = (c, r) => r == null ? c.json({ error: "找不到，可能已經被刪除了" }, 404) : r.error ? c.json({ error: r.error }, r.status || 400) : c.json(r);
+  t.get("/api/an/home", wrap((c, N, D) => c.json(N.home(D, { tab: c.req.query("tab") || "", before: Number(c.req.query("before")) || 0 }))));
+  t.post("/api/an/tick", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return c.json(await N.tick(D, { force: b.force === true, sync: b.sync === true, syncOnly: b.syncOnly === true }));
+  }));
+  t.get("/api/an/feed", wrap((c, N, D) => c.json(N.feed(D, { tab: c.req.query("tab") || "", before: Number(c.req.query("before")) || 0, author: c.req.query("author") || "" }))));
+  t.get("/api/an/post/:id", wrap((c, N, D) => out(c, N.post(D, c.req.param("id")))));
+  t.post("/api/an/post", wrap(async (c, N, D) => {
+    const r = N.write(D, await body(c));
+    return r.error ? out(c, r) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
+  }));
+  t.delete("/api/an/post/:id", wrap((c, N, D) => out(c, N.remove(D, c.req.param("id")))));
+  t.post("/api/an/post/:id/react", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return out(c, N.react(D, c.req.param("id"), b.kind, b.on !== false));
+  }));
+  t.post("/api/an/post/:id/comment", wrap(async (c, N, D) => {
+    const b = await body(c), r = N.comment(D, c.req.param("id"), b), k = r.error ? "" : ywCrisisKind(b.text);
+    return r.error ? out(c, r) : c.json(k ? { ...r, crisis: k, help: ywCrisisRes(k) } : r);
+  }));
+  t.get("/api/an/account/:id", wrap((c, N, D) => out(c, N.account(D, c.req.param("id")))));
+  t.get("/api/an/people", wrap((c, N, D) => c.json({ people: N.people(D) })));
+  t.post("/api/an/follow", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return out(c, N.follow(D, String(b.target || ""), b.on !== false));
+  }));
+  t.post("/api/an/block", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return out(c, N.block(D, String(b.target || ""), String(b.kind || "")));
+  }));
+  t.get("/api/an/events", wrap((c, N, D) => c.json({ events: N.events(D) })));
+  t.get("/api/an/communities", wrap((c, N, D) => c.json({ communities: N.communities(D) })));
+  t.get("/api/an/community/:id", wrap((c, N, D) => out(c, N.community(D, c.req.param("id"), { before: Number(c.req.query("before")) || 0 }))));
+  t.post("/api/an/community/:id/join", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return out(c, N.join(D, c.req.param("id"), b.on !== false));
+  }));
+  t.get("/api/an/notes", wrap((c, N, D) => c.json({ notes: N.notes(D) })));
+  t.post("/api/an/notes/read", wrap((c, N, D) => c.json(N.readNotes(D))));
+  t.get("/api/an/favs", wrap((c, N, D) => c.json({ posts: N.favs(D) })));
+  t.get("/api/an/cfg", wrap((c, N, D) => (N.migrate(D.db), c.json(N.cfg(D.db)))));
+  t.post("/api/an/cfg", wrap(async (c, N, D) => (N.migrate(D.db), c.json(N.setCfg(D.db, await body(c))))));
+  t.get("/api/an/export", wrap((c, N, D) => (c.header("content-disposition", `attachment; filename="angel-net-${new Date().toISOString().slice(0, 10)}.json"`), c.json(N.exportAll(D.db)))));
+  return t;
+}
+/* ===================== ANGEL.NET 2 結束 ===================== */
 // ===== 情侶空間（Couple Space）：/api/couple… =====
 // 由 TA 發邀請、你在 os/Couple.html 接受。三件事：一起存回憶（相簿）、用抽到的貼紙布置你們的房間、換上一對情頭（空間頭像、論壇情頭分開設）。
 // 門檻只沿用 App 既有的戀愛判斷，不另開後門、不降低：
@@ -42416,7 +42528,7 @@ function zUA(e) {
     const E = A.data.dressup, d = [...E.frames, ...E.bubbles, ...E.backgrounds].find((f) => f.id === c);
     return !!d && (!!d.starter || !!d.signin) && !mx(A).includes(c);
   };
-  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywSocApp(e)), i.route("/", ywCoupleApi(e)), i.post("/api/login", async (c) => {
+  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywSocApp(e)), i.route("/", ywAnApp(e)), i.route("/", ywCoupleApi(e)), i.post("/api/login", async (c) => {
     const { password: E } = await c.req.json();
     if (!a) return c.json({ ok: true });
     const d = Buffer.from(Lo.createHash("sha256").update(`yuwen|${E ?? ""}`).digest("hex"));
@@ -43970,7 +44082,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.get("/api/export", (c) => {
     const E = {};
     for (const d of ["characters", "relations", "conversations", "messages", "turns", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);
-    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_")) && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
+    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_")) && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
     E.sticker_cats = A.db.all("SELECT * FROM sticker_cats");
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
   }), i.get("/api/events", (c) => cGA(c, async (E) => {

@@ -1,0 +1,197 @@
+/* ANGEL.NET 2 · 共用（an-core.js）：小工具、呼叫後端與錯誤分類、六種狀態（正常、載入、空白、失敗、離線、權限不足）、
+ * 抽屜／側欄、頭像與「AI」標示、動作分派。其他模組都掛在 window.AN 上。 */
+(function () {
+  'use strict';
+  var W = window.WOS || {};
+  var root = document.getElementById('anroot');
+  var AN = window.AN = {
+    W: W, root: root, LIVE: !!(W.live && W.api),
+    main: document.getElementById('anmain'), aside: document.getElementById('anaside'),
+    sheetEl: document.getElementById('ansheet'), scrim: document.getElementById('anscrim'),
+    S: { tab: 'feed', cfg: null, me: null, unread: 0, model: null, quiet: false }
+  };
+
+  // ---------- 小工具 ----------
+  AN.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  AN.svg = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
+  AN.IC = {
+    heart: '<path d="M12 19.5s-7-4.3-7-9.4A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.1c0 5.1-7 9.4-7 9.4z"/>',
+    chat: '<path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4 3.5v-3.5h-1a2 2 0 0 1-2-2z"/>',
+    quote: '<path d="M7 7h6M7 11h10M7 15h4"/><path d="M4.5 5.5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z"/>',
+    star: '<path d="M12 4l2.4 5 5.4.7-4 3.7 1 5.4L12 16.2 7.2 18.8l1-5.4-4-3.7 5.4-.7z"/>',
+    more: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>', chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 5l-7 7 7 7"/>',
+    feed: '<path d="M5 5.5h14M5 10h14M5 14.5h9M5 19h6"/>', follow: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.7-3.2 3-5 5.5-5s4.8 1.8 5.5 5M16 8h5M18.5 5.5v5"/>',
+    comm: '<circle cx="8" cy="9" r="2.6"/><circle cx="16" cy="9" r="2.6"/><path d="M3 18.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4M11 18.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>',
+    event: '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+    people: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
+    news: '<path d="M5 5.5h11v13H6.5A1.5 1.5 0 0 1 5 17zM16 9h3v8.5a1 1 0 0 1-1 1H16M8 9h5M8 12.5h5M8 16h3"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.1"/>', wifi: '<path d="M3.5 9.5a12 12 0 0 1 17 0M6.5 12.8a7.5 7.5 0 0 1 11 0M9.6 16a3 3 0 0 1 4.8 0"/><path d="M3 3l18 18"/>',
+    moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>', lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+    send: '<path d="M20.5 3.5 10.2 13.8M20.5 3.5l-6.2 17-4.1-6.7-6.7-4.1z"/>', trash: '<path d="M5 7h14M9.5 7V5h5v2M7 7l1 12.5h8L17 7"/>'
+  };
+  function pad(n) { return ('0' + n).slice(-2); }
+  AN.when = function (t) {
+    var d = new Date(t), n = new Date(), m = Math.round((n - d) / 60000);
+    if (m < 1) return '剛剛';
+    if (m < 60) return m + ' 分鐘前';
+    if (d.toDateString() === n.toDateString()) return pad(d.getHours()) + ':' + pad(d.getMinutes());
+    var y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return '昨天 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  };
+  AN.full = function (t) { var d = new Date(t); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  function hue(id) { var h = 0, s = String(id || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
+  AN.av = function (v, sz) {
+    v = v || {};
+    var st = 'style="--h:' + hue(v.id) + (sz ? ';--sz:' + sz + 'px' : '') + '"';
+    if (v.sys) return '<span class="an-av sys" ' + st + ' aria-hidden="true">' + AN.svg(AN.IC.news) + '</span>';
+    if (v.avatar && /^(https?:|data:image\/|blob:|\/|\.\.?\/)/.test(v.avatar)) return '<span class="an-av" ' + st + ' aria-hidden="true"><img alt="" loading="lazy" decoding="async" src="' + AN.esc(v.avatar) + '"></span>';
+    return '<span class="an-av" ' + st + ' aria-hidden="true">' + AN.esc(Array.from(String(v.name || '?'))[0] || '?') + '</span>';
+  };
+  // 「AI」標示：除了你自己，每個帳號都有；城市新聞是系統帳號
+  AN.badge = function (v) {
+    if (!v || v.id === 'me') return '';
+    return v.sys ? '<span class="an-ai sys" title="系統帳號：只整理真的發生過的事">系統</span>' : '<span class="an-ai" title="AI 角色帳號，不是真人">AI</span><span class="an-sr">（AI 角色帳號）</span>';
+  };
+  AN.name = function (v) { return '<b>' + AN.esc(v ? v.name : '') + '</b>' + AN.badge(v); };
+
+  // ---------- 呼叫後端 ----------
+  // 錯誤分類：offline（沒有接上餘溫）／denied（403）／missing（404）／busy（503）／bad（400）／server（其他）
+  AN.api = function (path, body, method) {
+    if (!AN.LIVE) { var e0 = new Error('沒有接上餘溫'); e0.kind = 'offline'; return Promise.reject(e0); }
+    var opt = body === undefined ? (method ? { method: method } : {}) : { method: method || 'POST', body: body };
+    return W.api(path, opt).catch(function (e) {
+      var s = e && e.status;
+      e.kind = s === 403 ? 'denied' : s === 404 ? 'missing' : s === 503 ? 'busy' : s === 400 ? 'bad' : !s && /offline|Failed to fetch|NetworkError/i.test(String(e && e.message)) ? 'offline' : 'server';
+      throw e;
+    });
+  };
+  AN.why = function (e) {
+    var k = e && e.kind, m = e && e.message || '';
+    if (k === 'offline') return '沒有接上餘溫：請從餘溫主畫面打開 ANGEL.NET。';
+    if (k === 'denied') return '沒有權限：' + (m || '這個動作只有帳號本人能做');
+    if (k === 'missing') return m || '找不到，可能已經被刪除了';
+    if (k === 'busy') return m || 'ANGEL.NET 還沒載入完成，等一下再試';
+    return m || '出了點問題，等一下再試';
+  };
+
+  // ---------- 六種狀態 ----------
+  AN.skel = function (n) {
+    var h = '<div class="an-skel" role="status" aria-label="載入中">';
+    for (var i = 0; i < (n || 3); i++) h += '<div><i class="c"></i><span><i style="height:12px;width:40%"></i><i style="height:12px"></i><i style="height:12px;width:70%"></i></span></div>';
+    return h + '</div>';
+  };
+  AN.empty = function (title, desc, act) {
+    return '<div class="an-state"><h3>' + AN.esc(title) + '</h3>' + (desc ? '<p>' + AN.esc(desc) + '</p>' : '') + (act || '') + '</div>';
+  };
+  AN.fail = function (e, retry) {
+    var k = e && e.kind;
+    if (k === 'offline') return '<div class="an-state"><h3>現在打不開</h3><p>' + AN.esc(AN.why(e)) + '</p><button type="button" class="an-btn ghost sm" data-a="home">回主畫面</button></div>';
+    if (k === 'denied') return '<div class="an-state err"><h3>沒有權限</h3><p>' + AN.esc(AN.why(e)) + '</p></div>';
+    if (k === 'missing') return '<div class="an-state"><h3>找不到</h3><p>' + AN.esc(AN.why(e)) + '</p></div>';
+    return '<div class="an-state err"><h3>沒有載入成功</h3><p>' + AN.esc(AN.why(e)) + (navigator.onLine === false ? '（裝置目前離線）' : '') + '</p>' + (retry ? '<button type="button" class="an-btn ghost sm" data-a="' + retry + '">重試</button>' : '') + '</div>';
+  };
+
+  // ---------- 提示 ----------
+  var toastEl = document.getElementById('antoast'), tT = 0;
+  AN.toast = function (m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600); };
+
+  // ---------- 抽屜（手機、平板）與右側欄（電腦） ----------
+  // 抽屜可以疊：在個人頁裡按封鎖、在社群裡發文，關掉後回到原本那一層（不重新載入）
+  var sheetOn = null, lastFocus = null, stack = [];
+  function wideAside() { return window.matchMedia && window.matchMedia('(min-width: 1180px)').matches; }
+  AN.reduce = function () { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+  // AN.panel({ title, body, aside: 寬螢幕可以放右側欄, key, flush })：回傳裝內容的元素
+  AN.panel = function (o) {
+    var head = '<div class="an-sh-h"><h2>' + AN.esc(o.title || '') + '</h2><button type="button" class="an-ic" data-a="close" aria-label="' + (stack.length || sheetOn ? '返回' : '關閉') + '">' + AN.svg(sheetOn ? AN.IC.back : AN.IC.close) + '</button></div>';
+    var inner = '<div class="an-sh-b' + (o.flush ? ' flush' : '') + '">' + (o.body || '') + '</div>';
+    if (o.aside && wideAside()) {
+      closeSheet(true, true);
+      AN.aside.innerHTML = head.replace(AN.IC.back, AN.IC.close) + inner;
+      AN.aside.hidden = false; AN.aside.__key = o.key || '';
+      return AN.aside.querySelector('.an-sh-b');
+    }
+    if (sheetOn) {
+      var frag = document.createDocumentFragment();
+      while (AN.sheetEl.firstChild) frag.appendChild(AN.sheetEl.firstChild);
+      stack.push({ frag: frag, key: sheetOn, label: AN.sheetEl.getAttribute('aria-label') || '', focus: document.activeElement });
+    } else lastFocus = document.activeElement;
+    AN.sheetEl.innerHTML = '<span class="an-grab" aria-hidden="true"></span>' + head + inner;
+    AN.sheetEl.setAttribute('aria-label', o.title || '');
+    var was = !AN.sheetEl.hidden && AN.sheetEl.classList.contains('on');
+    AN.sheetEl.hidden = false; AN.scrim.hidden = false;
+    sheetOn = o.key || 'sheet';
+    if (!was) requestAnimationFrame(function () { requestAnimationFrame(function () { if (sheetOn) { AN.sheetEl.classList.add('on'); AN.scrim.classList.add('on'); } }); });
+    setTimeout(function () { var f = AN.sheetEl.querySelector('[data-focus]') || AN.sheetEl.querySelector('.an-sh-h button'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 80);
+    return AN.sheetEl.querySelector('.an-sh-b');
+  };
+  // closeSheet()：關掉最上面一層（下面還有就回到那一層）；all＝全部關掉；now＝不等動畫
+  function closeSheet(now, all) {
+    if (!sheetOn) return false;
+    if (stack.length && !all) {
+      var prev = stack.pop();
+      AN.sheetEl.innerHTML = '';
+      AN.sheetEl.appendChild(prev.frag);
+      AN.sheetEl.setAttribute('aria-label', prev.label);
+      sheetOn = prev.key;
+      if (prev.focus && prev.focus.isConnected) try { prev.focus.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
+      return true;
+    }
+    stack = [];
+    sheetOn = null;
+    AN.sheetEl.classList.remove('on'); AN.scrim.classList.remove('on');
+    var done = function () { if (!sheetOn) { AN.sheetEl.hidden = true; AN.scrim.hidden = true; AN.sheetEl.innerHTML = ''; } };
+    if (now || AN.reduce()) done(); else setTimeout(done, 360);
+    if (lastFocus && lastFocus.isConnected && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
+    return true;
+  }
+  AN.closeSheet = closeSheet;
+  AN.closeAside = function () { if (AN.aside.hidden) return false; AN.aside.hidden = true; AN.aside.innerHTML = ''; AN.aside.__key = ''; return true; };
+  AN.sheetOpen = function () { return !!sheetOn; };
+  AN.scrim.addEventListener('click', function () { closeSheet(false, true); });
+  // 往下拉抽屜關閉（只在頂端握把那一列）
+  (function () {
+    var y0 = null, dy = 0;
+    AN.sheetEl.addEventListener('pointerdown', function (e) {
+      // 平板、電腦上抽屜是置中的對話框，不用拉
+      if (!e.target.closest('.an-sh-h, .an-grab') || e.target.closest('button') || (window.matchMedia && window.matchMedia('(min-width: 760px)').matches)) return;
+      y0 = e.clientY; dy = 0; AN.sheetEl.style.transition = 'none'; });
+    AN.sheetEl.addEventListener('pointermove', function (e) { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); AN.sheetEl.style.transform = 'translateY(' + dy + 'px)'; });
+    var end = function () { if (y0 == null) return; y0 = null; AN.sheetEl.style.transition = ''; AN.sheetEl.style.transform = ''; if (dy > 90) closeSheet(); };
+    AN.sheetEl.addEventListener('pointerup', end); AN.sheetEl.addEventListener('pointercancel', end);
+  })();
+
+  // ---------- 動作分派：data-a="名字" ----------
+  var acts = {};
+  AN.on = function (name, fn) { acts[name] = fn; };
+  root.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-a]');
+    if (!el || !root.contains(el) || el.disabled) return;
+    var a = el.getAttribute('data-a');
+    if (a === 'close') { if (AN.aside.contains(el)) AN.closeAside(); else closeSheet(); return; }
+    if (acts[a]) { e.preventDefault(); acts[a](el, e); }
+  });
+  root.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { if (closeSheet()) e.preventDefault(); else if (AN.closeAside()) e.preventDefault(); }
+  });
+  AN.on('home', function () { if (W.back) W.back(); else location.href = 'Home.dc.html'; });
+
+  // 確認框（刪除、封鎖這種收不回來的動作）
+  AN.confirm = function (title, desc, yes, danger) {
+    return new Promise(function (res) {
+      var b = AN.panel({ title: title, body: '<p class="an-bio">' + AN.esc(desc) + '</p><div class="an-btns"><button type="button" class="an-btn ' + (danger ? 'danger' : '') + '" data-ok data-focus>' + AN.esc(yes) + '</button><button type="button" class="an-btn ghost" data-no>取消</button></div>' });
+      var done = false, fin = function (v) { if (done) return; done = true; if (AN.sheetEl.contains(b)) closeSheet(); res(v); };
+      b.querySelector('[data-ok]').addEventListener('click', function () { fin(true); });
+      b.querySelector('[data-no]').addEventListener('click', function () { fin(false); });
+      var obs = new MutationObserver(function () { if (!AN.sheetEl.contains(b)) { obs.disconnect(); fin(false); } });
+      obs.observe(AN.sheetEl, { childList: true });
+    });
+  };
+  // 說到很難受時：給專線（後端回 help）
+  AN.help = function (list) {
+    if (!list || !list.length) return;
+    AN.panel({ title: '你不是一個人', body: '<p class="an-bio">你剛剛寫的內容聽起來很不好受。這則貼文會好好留著，但不會拿去給角色接話。如果現在很難熬，可以找真人聊聊：</p><ul class="an-help">' +
+      list.map(function (r) { return '<li><span><b>' + AN.esc(r.name) + '</b><br><small class="an-hint">' + AN.esc(r.note || '') + '</small></span><a href="tel:' + AN.esc(String(r.phone).split(/[／/]/)[0]) + '">' + AN.esc(r.phone) + '</a></li>'; }).join('') + '</ul>' });
+  };
+})();

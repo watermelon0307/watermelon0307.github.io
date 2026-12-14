@@ -1,0 +1,151 @@
+/* ANGEL.NET 2 · 啟動與分頁（an-main.js）：分頁（動態／追蹤／社群／事件／帳號）、載入首頁、背景更新（POST /api/an/tick，
+ * 看得到這一頁時每 5 分鐘一次；一次最多一個模型呼叫，由後端照頻率和安靜時段把關）、頂部狀態、橫幅（離線、暫停、安靜時段、沒有模型）、未讀數、返回。 */
+(function () {
+  'use strict';
+  var AN = window.AN, W = AN.W, esc = AN.esc, svg = AN.svg, IC = AN.IC, S = AN.S;
+  var TABS = [['feed', '動態', IC.feed], ['follow', '追蹤', IC.follow], ['comm', '社群', IC.comm], ['events', '事件', IC.event], ['people', '帳號', IC.people]];
+  var nav = document.getElementById('annav'), banner = document.getElementById('anbanner'), stat = document.getElementById('anstat'), dot = document.getElementById('andot');
+  var fab = AN.root.querySelector('.an-fab'), bell = AN.root.querySelector('[data-a="notes"]');
+  var noop = function () {};
+  try { var t0 = sessionStorage.getItem('an:tab'); if (TABS.some(function (t) { return t[0] === t0; })) S.tab = t0; } catch (e) { /* 略過 */ }
+
+  // ---------- 分頁 ----------
+  function paintNav() {
+    nav.innerHTML = TABS.map(function (t) {
+      var on = S.tab === t[0];
+      return '<button type="button" role="tab" id="an-tab-' + t[0] + '" aria-controls="anmain" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-a="tab" data-tab="' + t[0] + '">' + svg(t[2]) + '<span>' + t[1] + '</span></button>';
+    }).join('');
+    AN.main.setAttribute('aria-labelledby', 'an-tab-' + S.tab);
+  }
+  function setTab(t) {
+    if (!TABS.some(function (x) { return x[0] === t; })) return;
+    S.tab = t;
+    try { sessionStorage.setItem('an:tab', t); } catch (e) { /* 略過 */ }
+    nav.querySelectorAll('[role="tab"]').forEach(function (b) { var on = b.getAttribute('data-tab') === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+    AN.main.setAttribute('aria-labelledby', 'an-tab-' + t);
+    AN.main.scrollTop = 0;
+    render(t);
+  }
+  AN.on('tab', function (el) { setTab(el.getAttribute('data-tab')); });
+  nav.addEventListener('keydown', function (e) {
+    var k = e.key, i = TABS.findIndex(function (t) { return t[0] === S.tab; }), n = TABS.length;
+    var j = k === 'ArrowRight' || k === 'ArrowDown' ? (i + 1) % n : k === 'ArrowLeft' || k === 'ArrowUp' ? (i + n - 1) % n : k === 'Home' ? 0 : k === 'End' ? n - 1 : -1;
+    if (j < 0) return;
+    e.preventDefault(); setTab(TABS[j][0]);
+    var b = nav.querySelector('[data-tab="' + TABS[j][0] + '"]'); if (b) b.focus();
+  });
+
+  // ---------- 畫內容：先畫在畫面外，畫好才換上（不閃、切太快時只留最後一次） ----------
+  var seq = 0;
+  function refreshHome() {
+    return AN.api('/api/an/home').then(function (h) {
+      S.home = h; S.cfg = h.cfg; S.me = h.me; S.unread = h.unread; S.model = h.model; S.quiet = h.quiet; S.accounts = h.accounts;
+      chrome();
+      return h;
+    });
+  }
+  function render(tab, quiet) {
+    var my = ++seq, el = AN.main, tmp = document.createElement('div'), top = el.scrollTop;
+    if (!quiet || !el.firstChild) el.innerHTML = AN.skel(3);
+    var p = tab === 'feed' ? refreshHome().then(function (h) { AN.renderFeed(tmp, h, 'feed'); })
+      : tab === 'follow' ? AN.api('/api/an/feed?tab=follow').then(function (r) { AN.renderFeed(tmp, { feed: r.posts, more: r.more, accounts: S.accounts }, 'follow'); })
+      : tab === 'comm' ? AN.renderComms(tmp)
+      : tab === 'events' ? AN.renderEvents(tmp)
+      : AN.renderPeople(tmp);
+    return p.then(function () {
+      if (my !== seq) return;
+      el.replaceChildren.apply(el, Array.prototype.slice.call(tmp.childNodes));
+      if (quiet) el.scrollTop = top;
+    }).catch(function (e) {
+      if (my !== seq) return;
+      if (quiet && el.firstChild && !el.querySelector('.an-skel, .an-state')) { AN.toast('沒有更新成功：' + AN.why(e)); return; }
+      el.innerHTML = AN.fail(e, 'reload');
+    });
+  }
+  AN.reload = function (quiet) {
+    var p = S.tab === 'feed' ? Promise.resolve() : refreshHome().catch(noop);
+    return p.then(function () { return render(S.tab, quiet); });
+  };
+  AN.on('reload', function () { render(S.tab); });
+  AN.on('fresh', function () { render(S.tab, true).then(function () { AN.main.scrollTo({ top: 0, behavior: AN.reduce() ? 'auto' : 'smooth' }); }); });
+
+  // ---------- 狀態、橫幅、未讀 ----------
+  function chrome() {
+    var c = S.cfg || {}, m = S.model || {}, h = '', btn = '';
+    // 頂部小字
+    if (!AN.LIVE) stat.textContent = '沒有接上餘溫';
+    else if (S.syncing) stat.textContent = '正在整理角色帳號…';
+    else if (S.ticking && S.firstTick) stat.textContent = '正在看看大家在做什麼…';
+    else if (S.home) stat.textContent = (S.accounts || 0) + ' 個 AI 角色帳號' + (c.freq === 'off' ? ' · 生成暫停' : m.ready && m.cap ? ' · 今天生成 ' + m.used + '/' + m.cap + ' 次' : '');
+    // 橫幅（一次只放最要緊的一個）
+    if (navigator.onLine === false) { h = svg(IC.wifi) + '<span>目前離線：可以瀏覽和發文，角色要等連上網才會寫新內容。</span>'; }
+    else if (AN.LIVE && S.home) {
+      if (c.freq === 'off') { h = svg(IC.info) + '<span>生成已暫停：角色不會寫新內容，城市新聞和限時動態也不更新。</span>'; btn = '<button type="button" data-a="settings">設定</button>'; }
+      else if (S.quiet) { h = svg(IC.moon) + '<span>安靜時段（' + esc(c.quiet.from) + '–' + esc(c.quiet.to) + '）：角色先不發新內容，也不通知你。</span>'; btn = '<button type="button" data-a="settings">設定</button>'; }
+      else if (c.ai === false) { h = svg(IC.info) + '<span>模型生成已關閉：只會依資料整理城市新聞和限時動態。</span>'; btn = '<button type="button" data-a="settings">設定</button>'; }
+      else if (!m.ready) { h = svg(IC.info) + '<span>還沒有可用的模型：城市新聞和限時動態照常整理，角色要等設定好模型才會寫貼文和留言。</span>'; btn = W.go ? '<button type="button" data-a="model">設定模型</button>' : ''; }
+      else if (S.tickErr) { h = svg(IC.info) + '<span>剛剛沒有更新成功：' + esc(AN.why(S.tickErr)) + '</span>'; btn = '<button type="button" data-a="tick">重試</button>'; }
+    }
+    banner.innerHTML = h + btn; banner.hidden = !h;
+    // 未讀
+    var n = S.unread || 0;
+    dot.hidden = !n; dot.textContent = n > 99 ? '99+' : n ? String(n) : '';
+    bell.setAttribute('aria-label', n ? '通知（' + n + ' 則未讀）' : '通知');
+    fab.hidden = !AN.LIVE;
+  }
+  AN.onUnread = chrome;
+  AN.onCfg = function () { chrome(); refreshHome().then(function () { if (S.tab === 'feed') render('feed', true); }).catch(noop); };
+  AN.on('model', function () { try { W.go('Settings'); } catch (e) { AN.toast('到餘溫的「設定」裡選一個模型'); } });
+  window.addEventListener('online', function () { chrome(); tick(); });
+  window.addEventListener('offline', chrome);
+
+  // ---------- 背景更新 ----------
+  var lastTick = 0;
+  function tick(o) {
+    if (!AN.LIVE || S.ticking || document.hidden) return Promise.resolve(null);
+    S.ticking = true; lastTick = Date.now(); chrome();
+    return AN.api('/api/an/tick', o || {}).then(function (r) {
+      S.tickErr = null; S.lastTick = r;
+      var changed = r && (r.made || r.stories || r.likes || r.ai || r.news);
+      if (!changed) return refreshHome().catch(noop).then(function () { return r; });
+      // 正在往下看時不要把內容換掉：顯示「有新動態」讓使用者自己點
+      if (S.tab === 'feed' && AN.main.scrollTop > 160 && !AN.sheetOpen()) {
+        if (!AN.main.querySelector('.an-new')) AN.main.insertAdjacentHTML('afterbegin', '<button type="button" class="an-new" data-a="fresh">有新動態</button>');
+        return refreshHome().catch(noop).then(function () { return r; });
+      }
+      return AN.reload(true).then(function () { return r; });
+    }).catch(function (e) { S.tickErr = e; return null; }).then(function (r) { S.ticking = false; S.firstTick = false; chrome(); return r; });
+  }
+  AN.on('tick', function () { S.tickErr = null; tick({ force: true }); });
+  setInterval(function () { if (!document.hidden && Date.now() - lastTick > 5 * 6e4) tick(); }, 6e4);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && lastTick && Date.now() - lastTick > 5 * 6e4) tick(); });
+
+  // ---------- 返回：先收起最上面的抽屜、側欄，再離開 ----------
+  AN.on('back', function () { if (AN.closeSheet()) return; if (AN.closeAside()) return; if (W.back) W.back(); else history.back(); });
+  if (W && typeof W.handleBack === 'function') {
+    var hb = W.handleBack;
+    W.handleBack = function () { if (AN.closeSheet()) return true; if (AN.closeAside()) return true; return hb.apply(this, arguments); };
+  }
+
+  // ---------- 啟動 ----------
+  paintNav();
+  chrome();
+  if (!AN.LIVE) {
+    AN.main.innerHTML = '<div class="an-state"><h3>請從餘溫打開</h3><p>ANGEL.NET 要在餘溫裡打開，才連得到你的角色和資料。現在是單獨打開這一頁，所以沒有內容可以顯示。</p><button type="button" class="an-btn ghost sm" data-a="home">回主畫面</button></div>';
+    nav.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    AN.root.querySelectorAll('[data-a="notes"], [data-a="settings"]').forEach(function (b) { b.disabled = true; });
+    return;
+  }
+  AN.main.innerHTML = AN.skel(3);
+  S.firstTick = true;
+  refreshHome().then(function (h) {
+    if (h.seeded) { render(S.tab, true); setTimeout(tick, 600); return; }
+    // 第一次打開：先把角色整理成帳號（不呼叫模型，很快），畫出來，再在背景寫第一批內容
+    S.syncing = true; chrome();
+    AN.main.innerHTML = '<div class="an-state"><h3>正在建立角色帳號</h3><p>第一次打開：把你的角色、他們之間的關係和興趣整理成帳號，幾秒就好。</p></div>' + AN.skel(2);
+    return AN.api('/api/an/tick', { sync: true, syncOnly: true }).catch(noop).then(function () { S.syncing = false; return render(S.tab, true); }).then(function () { setTimeout(tick, 300); });
+  }).catch(function (e) {
+    AN.main.innerHTML = AN.fail(e, 'reload');
+    stat.textContent = '沒有載入成功';
+  });
+})();

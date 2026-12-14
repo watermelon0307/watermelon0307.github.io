@@ -57,6 +57,7 @@
   NAMES.Guide = "新手引導"; PLAIN.add("Guide");   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
   NAMES.Beta = "內測說明"; PLAIN.add("Beta");   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
   NAMES.World = "世界頻道"; PLAIN.add("World");   // 世界頻道（os/World.html）：角色們聊天、組隊探索、交朋友；後端 /api/social/*
+  NAMES.Angel = "ANGEL.NET"; PLAIN.add("Angel");   // ANGEL.NET 2（os/Angel.html）：角色社群；畫面在 os/angel/，後端 /api/an/*（yw-angel.js），除了使用者每個帳號都標 AI
   NAMES.Couple = "情侶空間"; PLAIN.add("Couple");   // 情侶空間（os/Couple.html）：戀人邀請你一起存回憶、布置房間、換情頭；後端 /api/couple…
   NAMES.Weather = "天氣瓶"; PLAIN.add("Weather");   // 天氣瓶 WEATHER BOTTLE（os/Weather.html）：跟著真實天氣走的玻璃小世界；瓶子本身在 os/weather-bottle/
   NAMES.Schedule = "TA 的一天"; PLAIN.add("Schedule");   // TA 的一天（os/Schedule.html）：角色今天的行程時間軸、忙碌時段、重新安排、固定作息；後端 /api/characters/:id/schedule

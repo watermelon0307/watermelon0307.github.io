@@ -1,0 +1,282 @@
+/* ANGEL.NET 2 引擎（yw-angel.js）：用 Node 內建的 SQLite 跑一個真的資料庫。
+   角色、關係、世界頻道紀錄、作息、模型回覆都是測試自己編的；不碰網路。 */
+'use strict';
+const path = require('path');
+
+module.exports = async function (t) {
+  let Sqlite = null;
+  try { Sqlite = require('node:sqlite'); } catch (e) { Sqlite = null; }
+  if (!Sqlite || !Sqlite.DatabaseSync) { t.section('ANGEL.NET 2（這版 Node 沒有 node:sqlite，略過）'); t.ok(true, '略過'); return; }
+  const A = require(path.join(t.root, 'yw-angel.js'));
+
+  function mkDb() {
+    const raw = new Sqlite.DatabaseSync(':memory:');
+    raw.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE posts (id TEXT PRIMARY KEY, text TEXT);');
+    return {
+      raw,
+      all: (s, ...a) => raw.prepare(s).all(...a),
+      get: (s, ...a) => raw.prepare(s).get(...a),
+      run: (s, ...a) => { raw.prepare(s).run(...a); },
+      getSetting(k, d) { const r = raw.prepare('SELECT value FROM settings WHERE key = ?').get(k); return r ? JSON.parse(r.value) : d; },
+      setSetting(k, v) { raw.prepare('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, JSON.stringify(v)); }
+    };
+  }
+  const T0 = new Date(2026, 11, 14, 14, 0, 0).getTime();
+  function mkD(o = {}) {
+    let now = o.now || T0, n = 0;
+    const cast = [
+      { id: 'c_a', name: '江嶼', mine: true, kind: 'char', tag: '你的角色', job: '攝影師', persona: '嘴硬心軟，喜歡夜景', cp: ['別想太多'], sleep: ['01:00', '08:00'], likes: ['咖啡'] },
+      { id: 'c_b', name: '沈霖', mine: true, kind: 'char', tag: '你的角色', job: '樂團主唱、插畫', persona: '安靜，音樂很吵', cp: [], sleep: ['02:00', '09:00'], likes: [] },
+      { id: 'official_xiatang', name: '夏棠', mine: false, kind: 'official', tag: '官方角色', job: '料理教室老師、攝影愛好者', persona: '開朗', cp: [], sleep: ['23:00', '07:00'] },
+      { id: 'npc:lin', name: '林叔', mine: false, kind: 'npc', tag: '新霓市居民', job: '咖啡店老闆', persona: '話少', cp: [], sleep: ['00:30', '06:30'] }
+    ];
+    const D = {
+      db: o.db || mkDb(),
+      now: () => now, set: (t) => { now = t; },
+      id: (p) => p + (++n).toString(36).padStart(4, '0'),
+      cast: () => (o.cast || cast),
+      me: () => ({ name: '小雨', call: '小雨', avatar: null }),
+      awake: (a, t) => { const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(), f = (x) => { const [h, mm] = x.split(':').map(Number); return h * 60 + mm; }, s = f(a.sleep[0]), w = f(a.sleep[1]); return s < w ? !(m >= s && m < w) : !(m >= s || m < w); },
+      schedule: async (id) => ({ c_a: '在暗房沖洗底片（工作室）', c_b: '練團（地下室）' }[id] || null),
+      rels: () => [{ a: 'c_a', b: 'c_b', desc: '吵得最兇、也最信得過的合作夥伴' }, { a: 'c_b', b: 'c_a', desc: '幫他的樂團拍過照的攝影師' }, { a: 'official_xiatang', b: 'c_a', desc: '攝影同好，常交流構圖' }],
+      bond: (id) => (id === 'c_a' ? 0.8 : 0.3),
+      worldFriends: () => [{ a: 'npc:lin', b: 'c_a', points: 10 }],
+      worldTeams: (since) => (o.teams || []).filter((x) => x.at > since),
+      llm: () => o.llm || null,
+      bad: (s) => /戀愛|親密|血/.test(s),
+      crisis: (s) => (/不想活/.test(s) ? 'self' : ''),
+      userText: (s) => String(s).replace(/https?:\/\/\S+/g, '（連結）')
+    };
+    return D;
+  }
+  // 假模型：照 prompt 裡的格子回 JSON；可以指定每一格的內容
+  function mkLlm(fill) {
+    const calls = [];
+    return {
+      calls,
+      stream: async (req) => {
+        calls.push(req);
+        const ids = [...req.system.matchAll(/^(s\d+)｜(.+?)（共 (\d+) 句，依序由 (.+?) 說/mg)].map((m) => ({ id: m[1], desc: m[2], n: +m[3], who: m[4].split('→') }));
+        const out = {};
+        ids.forEach((s, i) => { out[s.id] = s.who.map((w, k) => ({ who: w, text: fill ? fill(s, w, k, i) : `${w}的第${i + 1}格第${k + 1}句：${['今天的光線剛好', '這首歌的鼓點很穩', '火候要再小一點', '老街的招牌又換了'][(i + k) % 4]}${i}${k}`, stance: 'neutral' })); });
+        return JSON.stringify(out);
+      }
+    };
+  }
+  const cnt = (db, sql, ...a) => Number(db.get(sql, ...a).n);
+
+  t.section('遷移：建立 an_* 資料表、記下版本、可以重複執行');
+  {
+    const D = mkD();
+    A.migrate(D.db); A.migrate(D.db);
+    const tabs = D.db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'an_%'").map((r) => r.name).sort();
+    t.eq(tabs.length, A.TABLES.length, '資料表 ' + A.TABLES.length + ' 張');
+    t.eq(D.db.getSetting('an:schema', 0), A.SCHEMA, '版本 ' + A.SCHEMA);
+  }
+
+  t.section('帳號：每位角色一個帳號，除了你全部標成 AI；關係從真的資料來');
+  {
+    const D = mkD();
+    A.sync(D);
+    const acc = D.db.all('SELECT * FROM an_accounts');
+    t.eq(acc.length, 6, '你、城市新聞、4 位角色');
+    t.ok(acc.filter((a) => a.id !== 'me').every((a) => a.ai === 1), '除了你，每個帳號都是 AI');
+    t.eq(acc.find((a) => a.id === 'me').ai, 0, '你不是 AI');
+    t.eq(acc.find((a) => a.id === 'official_xiatang').handle, 'xiatang', '官方角色的帳號名稱');
+    const ab = D.db.get("SELECT * FROM an_ties WHERE a = 'c_a' AND b = 'c_b'");
+    t.ok(ab && ab.friction > 0 && ab.trust >= 0.7, '「吵得最兇、也最信得過」→ 有分歧也有信任');
+    const lin = D.db.get("SELECT * FROM an_ties WHERE a = 'npc:lin' AND b = 'c_a'");
+    t.ok(lin && lin.follow === 1 && lin.fam > 0.3, '世界頻道的好友 → 互相追蹤');
+    t.ok(D.db.get("SELECT fam FROM an_ties WHERE a = 'c_a' AND b = 'me'").fam > D.db.get("SELECT fam FROM an_ties WHERE a = 'c_b' AND b = 'me'").fam, '跟你比較親的角色，熟悉度比較高');
+    t.ok(!D.db.get("SELECT * FROM an_ties WHERE a = 'official_xiatang' AND b = 'me'"), '還沒加入的官方角色不認識你');
+    const cms = A.communities(D).map((c) => c.name);
+    t.ok(cms.includes('攝影同好'), '兩位以上帳號喜歡攝影 → 有攝影社群（' + cms.join('、') + '）');
+    t.ok(!cms.includes('戲劇同好'), '沒人有的主題不會憑空出現');
+  }
+
+  t.section('第一次打開：只整理帳號（syncOnly），不寫內容、不呼叫模型');
+  {
+    let calls = 0;
+    const D = mkD({ llm: { stream: async () => { calls++; return '{}'; } }, teams: [{ id: 't0', zone: '霧港禁區', members: ['c_a'], ok: true, finds: [], at: T0 - 3600e3 }] });
+    t.eq(A.home(D).seeded, false, '還沒整理過：seeded = false');
+    const r = await A.tick(D, { sync: true, syncOnly: true });
+    t.ok(r.synced && r.made === 0, '只整理帳號');
+    t.eq(calls, 0, '沒有呼叫模型');
+    t.eq(cnt(D.db, 'SELECT COUNT(*) n FROM an_posts'), 0, '沒有寫任何貼文');
+    t.ok(A.home(D).seeded && A.home(D).accounts === 4, '整理好了：4 個角色帳號');
+    const s0 = D.db.getSetting('an:st', {}).syncAt;
+    D.set(T0 + 11 * 6e4); await A.tick(D);
+    const s1 = D.db.getSetting('an:st', {}).syncAt;
+    t.ok(s1 > s0, '超過 10 分鐘會重新整理，而且記下新的時間（不會每次都整理）');
+    D.set(T0 + 12 * 6e4); await A.tick(D);
+    t.eq(D.db.getSetting('an:st', {}).syncAt, s1, '1 分鐘後再跑不會又整理一次');
+  }
+
+  t.section('沒有模型：只出依資料整理的新聞和作息，不用範本假裝角色說話');
+  {
+    const D = mkD({ teams: [{ id: 't1', zone: '霧港禁區', members: ['c_a', 'npc:lin'], ok: true, finds: ['霧燈芯'], at: T0 - 3600e3 }] });
+    const r = await A.tick(D);
+    t.eq(r.why, 'no-model', '說明為什麼沒寫：沒有模型');
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_posts WHERE gen = 'ai'"), 0, '沒有 AI 生成的貼文');
+    const news = D.db.get("SELECT * FROM an_posts WHERE kind = 'news'");
+    t.ok(news && /霧港禁區/.test(news.text) && /霧燈芯/.test(news.text) && news.gen === 'sys', '城市新聞照世界頻道紀錄寫：' + (news && news.text));
+    const st = D.db.all("SELECT * FROM an_posts WHERE kind = 'story'");
+    t.eq(st.length, 2, '兩位醒著的角色各一則作息動態');
+    t.ok(st.every((s) => s.gen === 'sys' && /^現在：/.test(s.text) && s.expires_at > T0), '限時動態標「依資料整理」、24 小時後消失');
+    const likes = D.db.all("SELECT * FROM an_reacts WHERE post = ? AND kind = 'like'", news.id);
+    t.ok(likes.length >= 1 && likes.every((l) => l.why), '每個讚都有理由（' + likes.map((l) => l.actor + '：' + l.why).join('；') + '）');
+    const r2 = await A.tick(D);
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_posts WHERE kind = 'story'"), 2, '作息沒變就不重發');
+    t.eq(r2.news, 0, '同一則事件不重播');
+    t.ok(cnt(D.db, "SELECT COUNT(*) n FROM an_reacts WHERE post = ?", news.id) === likes.length, '讚的數量就是真的按讚紀錄，不會一直長');
+  }
+
+  t.section('有模型：一次 tick 一次呼叫，照事實寫，擋掉不合規、太像、名字不對的句子');
+  {
+    let bad = 0;
+    const llm = mkLlm((s, w, k, i) => {
+      if (i === 0 && k === 0) { bad++; return '這是戀愛的話題'; }            // 過濾掉
+      return `${w}：${['今天的光線剛好，暗房裡的底片顯得很清楚', '這首歌的鼓點很穩', '火候要再小一點', '老街的招牌又換了'][(i + k) % 4]}（第${i}格）`;
+    });
+    const D = mkD({ llm, teams: [{ id: 't2', zone: '海堤礁岸', members: ['c_a', 'c_b'], ok: true, finds: ['藍貝殼'], at: T0 - 600e3 }] });
+    A.write(D, { text: '今天終於把作品集交出去了 https://example.com/x', vis: 'public' });
+    const r = await A.tick(D);
+    t.eq(llm.calls.length, 1, '只呼叫一次模型');
+    t.ok(r.asked >= 3, '一次寫好幾格（' + r.asked + ' 格）');
+    t.ok(!/example\.com/.test(llm.calls[0].system), '你的網址不送進模型');
+    t.ok(/只根據每一格給的事實寫/.test(llm.calls[0].system) && /不提沒寫在事實裡、和使用者的共同經歷/.test(llm.calls[0].system), '提示詞要求只照事實寫、不編共同經歷');
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_posts WHERE text LIKE '%戀愛%'") + cnt(D.db, "SELECT COUNT(*) n FROM an_comments WHERE text LIKE '%戀愛%'"), 0, '碰到過濾字的句子被丟掉');
+    const ai = D.db.all("SELECT * FROM an_posts WHERE gen = 'ai'");
+    t.ok(ai.length >= 1 && ai.every((p) => JSON.parse(p.basis).facts.length > 0), 'AI 貼文都附上根據的事實');
+    const mine = D.db.get("SELECT id FROM an_posts WHERE author = 'me'");
+    const cm = D.db.all("SELECT * FROM an_comments WHERE post = ? AND gen = 'ai'", mine.id);
+    t.ok(cm.length >= 1 && cm.every((c) => ['c_a', 'c_b'].includes(c.author)), '你的貼文由你的角色留言（' + cm.map((c) => c.author).join('、') + '）');
+    t.ok(cnt(D.db, "SELECT COUNT(*) n FROM an_notes WHERE kind = 'comment'") >= 1, '有人留言 → 通知');
+    const r2 = await A.tick(D);
+    t.eq(r2.why, 'gap', '離上次太近：不呼叫（' + r2.why + '）');
+    t.eq(llm.calls.length, 1, '還是只有一次');
+  }
+
+  t.section('太像的句子、名字對不上：不收');
+  {
+    const D = mkD();
+    A.sync(D);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('p0','c_b','post','今天的光線剛好，暗房裡的底片顯得很清楚','ai','{}','public',?)", T0 - 1000);
+    const acc = new Map(D.db.all('SELECT * FROM an_accounts').map((a) => [a.id, a]));
+    const slots = [{ id: 's1', kind: 'post', who: ['c_a'], max: 70 }, { id: 's2', kind: 'post', who: ['c_b'], max: 70 }, { id: 's3', kind: 'post', who: ['official_xiatang'], max: 70 }];
+    const got = A._.accept(D, slots, JSON.stringify({ s1: [{ who: '江嶼', text: '今天的光線剛好，暗房裡的底片顯得很清楚！' }], s2: [{ who: '江嶼', text: '名字不對' }], s3: [{ who: '夏棠', text: '下午試了新的醬汁，酸一點比較好' }] }), acc);
+    t.eq(got.map((g) => g.slot.id).join(','), 's3', '只收 s3（s1 跟別人太像、s2 名字不對）');
+  }
+
+  t.section('頻率、安靜時段、關掉模型');
+  {
+    const llm = mkLlm();
+    const D = mkD({ llm });
+    A.setCfg(D.db, { freq: 'off' });
+    const r = await A.tick(D);
+    t.ok(r.paused && llm.calls.length === 0 && cnt(D.db, "SELECT COUNT(*) n FROM an_posts") === 0, '暫停：什麼都不產生');
+    A.setCfg(D.db, { freq: 'low', quiet: { on: true, from: '13:00', to: '15:00' } });
+    const q = await A.tick(D);
+    t.ok(q.quiet && llm.calls.length === 0, '安靜時段：不產生、不通知');
+    A.setCfg(D.db, { quiet: { on: false } });
+    await A.tick(D);
+    D.set(T0 + 2 * 3600e3); await A.tick(D);
+    D.set(T0 + 4 * 3600e3); const r3 = await A.tick(D);
+    t.eq(llm.calls.length, 2, '「少」：一天最多兩次（第三次：' + r3.why + '）');
+    A.setCfg(D.db, { ai: false });
+    D.set(T0 + 30 * 3600e3); const r4 = await A.tick(D);
+    t.eq(r4.why, 'ai-off', '關掉模型就不呼叫');
+    t.eq(A.cfg(D.db).freq, 'low', '設定存得住');
+  }
+
+  t.section('你的動作：發文、可見範圍、讚、收藏、留言、引用、刪除');
+  {
+    const D = mkD();
+    A.sync(D);
+    const p1 = A.write(D, { text: '只給自己看', vis: 'private' }).id;
+    const p2 = A.write(D, { text: '給朋友看', vis: 'friends' }).id;
+    A.follow(D, 'c_b', false);
+    await A.tick(D);
+    t.eq(cnt(D.db, 'SELECT COUNT(*) n FROM an_reacts WHERE post = ?', p1), 0, '只給自己看：沒有任何帳號按讚');
+    const lk = D.db.all('SELECT actor FROM an_reacts WHERE post = ?', p2).map((r) => r.actor);
+    t.ok(!lk.includes('c_b'), '只給朋友看：你沒追蹤的帳號不會按讚（' + lk.join('、') + '）');
+    const n = A.react(D, p2, 'fav', true);
+    t.ok(n.faved && A.favs(D).length === 1, '收藏');
+    const c = A.comment(D, p2, { text: '補充一下' });
+    t.ok(c.id && A.post(D, p2).thread.length === 1, '留言');
+    const qt = A.write(D, { text: '轉一下', quote: p2 });
+    t.eq(A.post(D, qt.id).quote.text, '給朋友看', '引用帶出原文');
+    const news = D.db.get("SELECT id FROM an_accounts WHERE id = 'news'");
+    t.ok(news, '城市新聞帳號存在');
+    t.ok(A.remove(D, p2).ok && !A.post(D, p2), '刪除自己的貼文');
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('px','c_a','post','別人的','ai','{}','public',?)", T0);
+    t.ok(A.remove(D, 'px').error, '不能刪別人的貼文');
+    t.eq(A.write(D, { text: '' }).error, '寫點什麼再發布', '空白不能發');
+    const hurt = A.write(D, { text: '最近真的不想活了' });
+    t.eq(hurt.crisis, 'self', '說到很難受：回報給畫面（畫面會給專線）');
+    await A.tick(D);
+    t.eq(cnt(D.db, 'SELECT COUNT(*) n FROM an_reacts WHERE post = ?', hurt.id) + cnt(D.db, "SELECT COUNT(*) n FROM an_comments WHERE post = ? AND gen = 'ai'", hurt.id), 0, '那則貼文不會被按讚，也不拿去給角色接話');
+  }
+
+  t.section('封鎖與靜音');
+  {
+    const D = mkD();
+    A.sync(D);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('pa','c_a','post','江嶼的貼文','ai','{}','public',?)", T0 - 10);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('pb','c_b','post','沈霖的貼文','ai','{}','public',?)", T0 - 20);
+    A.block(D, 'c_a', 'mute');
+    t.ok(!A.feed(D, {}).posts.some((p) => p.id === 'pa') && A.account(D, 'c_a').feed.some((p) => p.id === 'pa'), '靜音：動態牆看不到，個人頁還看得到');
+    A.block(D, 'c_b', 'block');
+    t.ok(!A.feed(D, {}).posts.some((p) => p.id === 'pb') && !A.post(D, 'pb'), '封鎖：哪裡都看不到');
+    const mp = A.write(D, { text: '測試封鎖' }).id;
+    await A.tick(D);
+    t.ok(!D.db.get("SELECT 1 x FROM an_reacts WHERE post = ? AND actor = 'c_b'", mp), '被封鎖的帳號不會對你的貼文按讚');
+    t.ok(A.follow(D, 'c_b', true).error, '封鎖中不能追蹤');
+    A.block(D, 'c_b', 'none');
+    t.ok(A.post(D, 'pb'), '解除封鎖');
+    t.eq(A.block(D, 'me', 'block'), null, '不能封鎖自己');
+  }
+
+  t.section('公共事件會傳開：新聞、角色回應、聊天裡知道');
+  {
+    const llm = mkLlm((s, w, k, i) => `${w}說第${i}格：${['想參加，我負責帶相機', '晚上要練團，結束了過去看看', '這次的光很漂亮', '大家都平安就好'][(i + k) % 4]}`);
+    const D = mkD({ llm });
+    const ev = A.write(D, { text: '週六晚上在海堤辦小型放映會', event: true, title: '海堤放映會' });
+    t.ok(ev.event, '你發起活動');
+    await A.tick(D);
+    const news = D.db.get("SELECT * FROM an_posts WHERE kind = 'news' AND event = ?", ev.event);
+    t.ok(news && /海堤放映會/.test(news.text), '城市新聞播出你的活動');
+    const re = D.db.all("SELECT author FROM an_comments WHERE post = ? AND gen = 'ai'", news.id).map((r) => r.author);
+    t.ok(re.length >= 1 && re.every((x) => ['c_a', 'c_b'].includes(x)), '你的角色在新聞下回應（' + re.join('、') + '）');
+    const ctx = A.ctxFor(D.db, 'c_a', D.now());
+    t.ok(/海堤放映會/.test(ctx), '聊天時角色知道這件事：' + ctx.replace(/\n/g, ' / '));
+    t.ok(ctx.length < 260, '只佔一小段（' + ctx.length + ' 字）');
+    A.setCfg(D.db, { ctx: false });
+    t.eq(A.ctxFor(D.db, 'c_a', D.now()), '', '關掉「讓角色在聊天裡知道」就不帶');
+    t.eq(A.ctxFor(mkDb(), 'c_a', D.now()), '', '沒用過 ANGEL.NET 的資料庫：什麼都不帶、不會出錯');
+  }
+
+  t.section('匯出與回滾：只動 an_* 和 an:*');
+  {
+    const D = mkD();
+    await A.tick(D);
+    D.db.setSetting('other:key', 1);
+    D.db.run("INSERT INTO posts(id, text) VALUES('moment1', '朋友圈')");
+    const ex = A.exportAll(D.db);
+    t.ok(A.TABLES.every((k) => Array.isArray(ex[k])) && ex.an_accounts.length === 6, '匯出每張表');
+    A.rollback(D.db);
+    t.eq(D.db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'an_%'").length, 0, 'an_* 都刪了');
+    t.eq(D.db.getSetting('an:cfg', null), null, 'an:* 設定清掉');
+    t.eq(D.db.getSetting('other:key', 0), 1, '其他設定還在');
+    t.eq(D.db.get('SELECT COUNT(*) n FROM posts').n, 1, '朋友圈資料還在');
+    A.migrate(D.db);
+    t.eq(D.db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'an_%'").length, A.TABLES.length, '回滾後可以重新建立');
+  }
+
+  t.section('小工具');
+  {
+    t.ok(A._.inWindow(new Date(2026, 0, 1, 23, 30).getTime(), '23:00', '08:00') && !A._.inWindow(new Date(2026, 0, 1, 12, 0).getTime(), '23:00', '08:00'), '安靜時段可以跨午夜');
+    t.ok(A._.similar('今天天氣很好', '今天天氣很好呀') > 0.8 && A._.similar('今天天氣很好', '晚上去練團') < 0.2, '相似度');
+    t.eq(A._.pickJson('前言 {"a":1} 後記').a, 1, '從模型回覆裡挑出 JSON');
+  }
+};
