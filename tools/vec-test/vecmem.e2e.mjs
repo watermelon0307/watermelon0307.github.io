@@ -292,6 +292,20 @@ async function run(BR) {
   await draft.fill('明天');
   await draft.dispatchEvent('keydown', {key:'Enter',keyCode:229,bubbles:true,cancelable:true});
   ok(await draft.inputValue()==='明天','輸入法確認候選字時保留私聊草稿');
+  for (const word of ['明天','明日','내일']) {
+    await draft.fill(word);
+    const flags=await draft.evaluate(box=>{
+      const key=()=>box.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+      box.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+      const native=key();
+      box.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:box.value}));
+      const trailing=key();
+      box.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',bubbles:true}));
+      return native && !trailing;
+    });
+    ok(flags && await draft.inputValue()===word,'組字中與結束時 Enter 不送出 '+word);
+  }
+  await draft.fill('明天');
   await draft.press('End');
   await draft.press('Shift+Enter');
   ok(await draft.inputValue()==='明天\n','私聊 Shift+Enter 保留換行');
@@ -346,6 +360,11 @@ async function run(BR) {
       openGroup(gid);
       await tick();
       type('第一則草稿');
+      const box=document.querySelector('#gdraft');
+      box.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
+      const enter=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});
+      box.dispatchEvent(enter);
+      if (!enter.defaultPrevented || box.value!=='第一則草稿') throw Error('群聊選字誤送');
       const sent=send();
       const input=document.querySelector('[data-in="t-file"]'), dt = new DataTransfer();
       dt.items.add(new File(['sample'],'image.png',{type:'image/png'}));
