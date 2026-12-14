@@ -1213,6 +1213,20 @@
     };
     win.el.append(b);
   }
+  function switchRecent(target){
+    const index=wins.indexOf(target);
+    if(busy||index<1||target===topW())return;
+    if(tiles.includes(target)){
+      activateTile(target);
+      return;
+    }
+    leaveTiles();
+    hideWin(topW());
+    wins.splice(index,1);
+    wins.push(target);
+    wake(target); resetWin(target); showWin(target);
+    markTop(); relabel(); trimDeep();
+  }
   function tileButton(w){
     freeControl(w,false); freeControl(w,true);
     const button=document.createElement('button');
@@ -1232,6 +1246,24 @@
         b.onclick=()=>{ dialog.close(); if(mode) tileWindows(mode); };
         dialog.append(b);
       }
+      const recent=document.createElement('div');
+      recent.textContent='最近使用';
+      for(const target of wins.slice(1,-1).reverse()){
+        const item=document.createElement('button');
+        item.type='button'; item.dataset.recent=target.page;
+        item.textContent=target.frame.title;
+        item.onclick=()=>{dialog.close();switchRecent(target);};
+        recent.append(item);
+      }
+      if(recent.childElementCount)dialog.append(recent);
+      const close=document.createElement('button');
+      close.type='button'; close.dataset.closeWindow='';
+      close.textContent='關閉「'+w.frame.title+'」';
+      close.onclick=()=>{
+        dialog.close();
+        if(!busy&&w===topW()&&wins.length>1)popTo(wins.length-2,{instant:true});
+      };
+      dialog.append(close);
       const apps=document.createElement('div');
       apps.textContent='加入應用';
       for(const [page,label] of [['Main','聊天'],['Notes','備忘錄'],['WorldBook','世界書'],['Album','相簿']]){
@@ -1242,7 +1274,7 @@
         apps.append(add);
       }
       if(apps.childElementCount)dialog.append(apps);
-      dialog.onclose=()=>{dialog.remove();if(!busy)button.focus({preventScroll:true});};
+      dialog.onclose=()=>{dialog.remove();if(!busy)topW()?.el.querySelector('.wos-tile-button')?.focus({preventScroll:true});};
       layer.append(dialog); dialog.showModal();
     };
     w.frame.addEventListener('load',()=>{
