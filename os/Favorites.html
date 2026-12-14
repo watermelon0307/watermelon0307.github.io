@@ -13,6 +13,7 @@
 <script src="forum-api.js"></script>
 <script src="favorites.js"></script>
 <script src="archive-card.js"></script>
+<script src="archive-lock.js"></script>
 <script src="slash.js"></script>
 <style>
   :root{ box-sizing:border-box; --bg:#060912; --ink:#ECF1F8; --mut:#8D9AB4; --dim:#56627C; --ac:#A7B8D0; --me:#D1B991; --line:rgba(167,184,208,.14);
@@ -284,6 +285,15 @@
 #ar-card p {font-size:14px;line-height:1.6}
 #ar-card footer {display:flex;justify-content:space-between}
 #ar-card a,#ar-card button {padding:12px 16px;border-radius:12px;background:#554552;color:white;text-decoration:none;font:inherit}
+body.archive-locked > :not(#ar-gate) {display:none!important}
+#ar-gate {box-sizing:border-box;margin:auto;width:min(90vw,380px);padding:24px;background:#faf7ef;color:#443341;border:none;border-radius:20px;overflow:auto}
+#ar-gate::backdrop {background:#171523}
+#ar-gate h2 {margin:0 0 16px}
+#ar-gate p {font:14px/1.6 sans-serif}
+#ar-gate input {box-sizing:border-box;width:100%;margin:6px 0 16px;border:1px solid #cebcae;border-radius:10px;padding:12px;background:white;color:#2a2130;font:16px sans-serif}
+#ar-gate footer {display:flex;justify-content:space-between;gap:6px}
+#ar-gate button {padding:12px;border-radius:12px;background:#554552;color:white;font:inherit}
+#ar-gate output {display:block;min-height:26px;color:#982e44}
 #ar-list p:empty {display:none}
 #archive input[type=checkbox] {width:22px;height:22px;min-width:22px;min-height:22px;margin:0;accent-color:#554552}
 #archive .ar-row strong {flex:1;min-width:0}
@@ -295,9 +305,21 @@
 </style>
 </head>
 <body>
+<dialog id="ar-gate" aria-labelledby="gate-title">
+<form>
+<h2 id="gate-title">收藏夾已鎖定</h2>
+<label>隱私密碼（至少 6 字）<input name="pin" type="password" autocomplete="off" minlength="6" maxlength="128" required></label>
+<label>再次輸入密碼<input name="again" type="password" autocomplete="off" minlength="6" maxlength="128" required></label>
+<p>切到背景會自動鎖定收藏夾和資料館。這是本機介面鎖，不加密資料或匯出檔。請記住密碼，無法在這裡找回。</p>
+<output role="alert"></output>
+<footer><button type="button" data-cancel>取消</button><button type="submit">解鎖</button></footer>
+</form>
+</dialog>
 <div id="fav" data-wos-root>
   <header class="fv-top">
     <button type="button" class="fv-ib" id="fv-back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" class="fv-clr" id="ar-security">設定鎖</button>
+    <button type="button" class="fv-clr" id="ar-lock" hidden>鎖定</button>
     <button type="button" class="fv-clr" id="ar-open">珍藏資料館</button>
     <button type="button" class="fv-clr" id="fv-clear" hidden>清空</button>
   </header>
@@ -807,6 +829,7 @@
   }
 
   function render(keep) {
+    if (document.body.classList.contains('archive-locked')) return;
     $('#fv-back').setAttribute('aria-label', T('common.back', '返回'));
     document.title = T('fav.title', '收藏夾');
     var clr = $('#fv-clear'), stat = $('#fv-stat'), rule = $('#fv-rule'), emp = $('#fv-empty'), hint = $('#fx-hint');
@@ -913,7 +936,20 @@
 
   document.addEventListener('warmth:favorites', function () { if (!editing && !busy) render(true); });
   document.addEventListener('warmth:lang', function () { $('#dk-pos').removeAttribute('data-t'); render(true); });
-  render();
+  window.installArchiveLock(()=>{
+    stopV();
+    $('#ar-card')?.close();
+    archive.close();
+    visibleArchive=[];
+    search.value='';
+    folder.replaceChildren();
+    results.replaceChildren();
+    refreshThumbs();
+    open=editing=month=sig='';
+    dg=dg2=null;
+    ring.replaceChildren();
+    rig.replaceChildren();
+  },()=>render());
   setTimeout(function () { setOpen(true); }, still ? 0 : 450);   // 進來自己打開一次
 })();
 </script>
