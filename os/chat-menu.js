@@ -286,6 +286,7 @@
       if (X) acts.push(act('shot', '聊天截圖', IC.shot));
       if (txt) acts.push(act('rel', '搜尋相關', IC.search));
       if (sid && txt) acts.push(act('book', '摘句本', IC.book));
+      if (sid && plainText && !m.recalled && convOf(who)?.type==='direct') acts.push(act('branch','建立分支',IC.fwd));
       if (sid) acts.push(act('back', '回溯到這裡', IC.back));
       // 其他模組加的格子（封檔線、補記一則……chat-tidy.js）：inst.__xmExt＝[{ key, icon, cls, label(c) → 文字或空字串, run(c) }]
       var head = [];   // top＝排在最前面（語音訊息的從頭播放、轉成文字……voice-skin.js）
@@ -385,6 +386,19 @@
     }
     function run(k, b, who, m, sid, txt, ch) {
       var mid = sid ? encodeURIComponent(sid) : '';
+      if (k === 'branch') {
+        var source = convOf(who);
+        var name = prompt('分支名稱（最多 48 字）\n複製封存線後到此處的可見文字，保留原對話。共用角色記憶，副本不重複納入記憶。');
+        if (!name?.trim()) return;
+        closeSheet();
+        api('/api/conversations/'+encodeURIComponent(source.id)+'/branches',{method:'POST',body:{title:name,messageId:sid}})
+          .then(async function (result) {
+            await live().reload();
+            if (inst.state.who===who) inst.__openConv(result.id);
+            flash('已建立分支 · '+result.count+' 則文字');
+          }).catch(function (err) { flash(err.message); });
+        return;
+      }
       if (k === 'react') {
         var r = b.getAttribute('data-r'), cur = m.reacts && m.reacts.user;
         closeSheet();

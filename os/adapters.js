@@ -2634,9 +2634,11 @@
           if (!ch) return;
           var rl = (ch.data && ch.data.rel) || {};
           if (rl.hidden || rl.unfriend) return;   // 隱藏角色、刪除好友：不在聊天列表裡（設定 → 黑名單管理 可以找回）
-          var key = slotKey(ch);
+          var branch = c.settings && c.settings.branchOf;
+          var key = branch ? 'branch_'+c.id : slotKey(ch);
           if (convOf[key] && convOf[key].id !== c.id) return;
           ensureSlot(key, ch, i++);
+          if (branch) inst.CH[key].name = ch.name + ' · ' + c.title;
           // 響鈴卡片上用 TA 真正的頭像（網址或內嵌圖片；/uploads 的要經過後端，先不放）
           if (inst.CH[key]) inst.CH[key].pic = typeof ch.avatar === 'string' && /^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(ch.avatar.trim()) ? new URL(ch.avatar.trim(), window.top.location.href).href : '';
           convOf[key] = c; charOf[key] = ch; keyOfConv[c.id] = key;

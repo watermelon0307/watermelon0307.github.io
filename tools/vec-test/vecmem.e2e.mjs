@@ -593,6 +593,36 @@ async function run(BR) {
     return writes;
   });
   ok(mutations===0, '尺寸未變，20 次 resize 不重寫根元素尺寸與樣式', mutations);
+  const branchSource=await api(p,'/api/characters',{body:{name:'分支測試',data:{age:25}}});
+  const branchConv=branchSource.body.conversationId;
+  await p.evaluate(id=>{
+    const db=YWVecMem._app().db, now=Date.now();
+    for(const key of ['first','recalled','point','later'])db.run(
+      'INSERT INTO messages(id,conversation_id,sender,content,created_at,meta) VALUES(?,?,?,?,?,?)',
+      'm_branch_'+key,id,'user',key,now,JSON.stringify({recalled:key==='recalled'}));
+  },branchConv);
+  await dm.evaluate(async id=>{
+    const i=WOS.instance();await i.__live.reload();i.__openConv(id);
+    window.prompt=()=> '新路線';
+  },branchConv);
+  const pivot=dm.locator('.cr-room .xp-bub[data-xmid]').filter({hasText:'point'}).first();
+  await pivot.waitFor({timeout:5000});
+  await pivot.dispatchEvent('contextmenu');
+  await dm.locator('.xm-sheet:not(.out) [data-xm=branch]').click({timeout:4000});
+  await dm.waitForFunction(()=>WOS.instance().state.who.startsWith('branch_'),null,{timeout:6000});
+  const branchId=await dm.evaluate(()=>{
+    const i=WOS.instance();delete window.prompt;return i.__live.convOf[i.state.who].id;
+  });
+  const fork=await p.evaluate(([src,id])=>{
+    const db=YWVecMem._app().db;
+    return [db.all('SELECT id,content,meta FROM messages WHERE conversation_id=? ORDER BY rowid',id),
+      db.get('SELECT COUNT(*) n FROM messages WHERE conversation_id=?',src).n,
+      db.get('SELECT title FROM conversations WHERE id=?',id).title];
+  },[branchConv,branchId]);
+  ok(fork[0].map(m=>m.content).join('|')==='first|point' && fork[0].every(m=>!m.id.startsWith('m_branch_')&&JSON.parse(m.meta).noMem)
+    &&fork[1]===4&&fork[2]==='新路線','分支只含起點以前可見文字，獨立識別、保留原對話',fork);
+  const wrong=await api(p,'/api/conversations/'+branchId+'/branches',{body:{title:'錯誤起點',messageId:'m_branch_point'}});
+  ok(wrong.status===404,'拒絕跨對話分支起點',wrong.status);
   const room = await page(p, 'Group.html');
   await room.waitForFunction(()=>window.GR && !GR.S.loading);
   const rooms = await room.evaluate(async gid=>{

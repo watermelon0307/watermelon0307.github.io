@@ -43227,6 +43227,31 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.get("/api/conversations/:id", (c) => {
     const E = Xn(A.db, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
+  }), i.post("/api/conversations/:id/branches", async c => {
+    const {messageId,title}=await c.req.json();
+    const source=Xn(A.db,c.req.param("id"));
+    const name=typeof title==="string"?title.trim():"";
+    if(source?.type!=="direct"||!name||name.length>48||typeof messageId!=="string")
+      return c.json({error:"請選擇私聊訊息並輸入 1 至 48 字的分支名稱"},400);
+    const rows=A.db.all(`SELECT m.id,m.sender,m.content,m.created_at FROM messages m
+      JOIN messages pivot ON pivot.id=? AND pivot.conversation_id=m.conversation_id
+      LEFT JOIN turns t ON t.id=m.turn_id
+      WHERE m.conversation_id=? AND m.kind='text' AND m.deleted_at IS NULL
+      AND m.created_at>? AND (m.created_at,m.rowid)<=(pivot.created_at,pivot.rowid)
+      AND (m.turn_id IS NULL OR m.variant=t.active_variant)
+      AND m.sender IN ('user',?) AND json_extract(m.meta,'$.visit') IS NULL
+      AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0 AND COALESCE(json_extract(m.meta,'$.error'),0)=0
+      ORDER BY m.created_at,m.rowid`,messageId,source.id,Number(source.settings?.sealAt)||0,source.members[0]);
+    if(rows.at(-1)?.id!==messageId)return c.json({error:"找不到可用的分支起點"},404);
+    const id=Ze("c_"),now=A.now().getTime(),last=rows.at(-1).created_at;
+    const settings={branchOf:source.id,branchPoint:messageId,quiet:!!source.settings?.quiet};
+    A.db.tx(()=>{
+      A.db.run("INSERT INTO conversations(id,type,title,members,settings,created_at,last_message_at,last_read_at) VALUES(?,'direct',?,?,?,?,?,?)",
+        id,name,JSON.stringify(source.members),JSON.stringify(settings),now,last,last);
+      for(const row of rows)A.db.run("INSERT INTO messages(id,conversation_id,sender,content,created_at,meta) VALUES(?,?,?,?,?,?)",
+        Ze("m_"),id,row.sender,row.content,row.created_at,JSON.stringify({noMem:now,branchCopy:true}));
+    });
+    return c.json({id,count:rows.length});
   }), i.put("/api/conversations/:id", async (c) => {
     const E = c.req.param("id"), d = await c.req.json(), f = Xn(A.db, E);
     return f ? (d.title !== void 0 && A.db.run("UPDATE conversations SET title = ? WHERE id = ?", d.title, E), d.settings && (I(d.settings.background) && delete d.settings.background, I(d.settings.bubbleMine?.preset) && delete d.settings.bubbleMine, I(d.settings.bubbleTheirs?.preset) && delete d.settings.bubbleTheirs, d.settings.style !== void 0 && !fb(d.settings.style) && delete d.settings.style, d.settings.styleScan !== void 0 && (d.settings.styleScan = !!d.settings.styleScan), A.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify({ ...f.settings, ...d.settings }), E)), d.pinned !== void 0 && A.db.run("UPDATE conversations SET pinned = ? WHERE id = ?", d.pinned ? 1 : 0, E), d.members && f.type === "group" && A.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(d.members.filter((m) => zA(A.db, m))), E), c.json(Xn(A.db, E))) : c.json({ error: "not found" }, 404);
