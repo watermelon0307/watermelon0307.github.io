@@ -465,5 +465,36 @@
         "cast": "鳥海浩輔"
       }
     }
+  },
+  "lxh": {
+    "title": "羅小黑戰記",
+    "en": "The Legend of Hei",
+    "author": "木頭（MTJJ）",
+    "credit": "木頭（MTJJ）執導的動畫電影",
+    "count": 2,
+    "chapters": true,
+    "world": "fantasy",
+    "portraitSide": {},
+    "portraitFocus": {
+      "hei": 57,
+      "wuxian": 45
+    },
+    "imageCredit": "人物介紹、日語配音及劇照參照第一部電影日本官網。小黑採官網所列六歲，其他角色未確認的年齡與生日暫不填",
+    "labels": {
+      "c01_2": "小黑・角色頁第 2 張",
+      "c02_1": "無限・角色頁第 1 張"
+    },
+    "sources": {
+      "c01_2": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_01-2.jpg",
+      "c02_1": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_02-1.jpg"
+    },
+    "profiles": {
+      "hei": {
+        "cast": "花澤香菜"
+      },
+      "wuxian": {
+        "cast": "宮野真守"
+      }
+    }
   }
 }
