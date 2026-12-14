@@ -428,6 +428,33 @@ try {
   assert.equal(await frame.locator('#lab-answer-B').inputValue(), '新回答');
   const stored = await page.evaluate(async () => (await fetch('/api/ooc-lab/templates')).json());
   assert.deepEqual(stored.items[1], { ...template, name: '重新匯入' });
+  await frame.getByText('測試題變數', { exact: true }).click();
+  await frame.locator('#lab-expand').check();
+  await frame.locator('#lab-question').fill('{{character}} {{date}} {{user}} {{world}} {{scene}} {{language}} {{mode}}');
+  await preview.click();
+  await frame.getByText('請確認變數名稱並填寫引用的欄位').waitFor();
+  for (const [key, value] of Object.entries({user:'旅人', world:'小島', scene:'碼頭', language:'繁中', mode:'簡答'})) {
+    await frame.locator('#lab-var-' + key).fill(value);
+  }
+  await preview.click();
+  await frame.getByText('旅人 小島 碼頭 繁中 簡答', { exact: false }).waitFor();
+  const text55 = await context.textContent();
+  assert.match(text55, /小澄 \d{4}-\d{2}-\d{2} 旅人 小島 碼頭 繁中 簡答/);
+  await page.evaluate(() => { labCalls.length = 0; });
+  page.once('dialog', d => d.accept());
+  await runB.click();
+  await memory.waitForFunction(() => document.querySelector('#lab-answer-B').value === '我不確定，能提醒我嗎？');
+  const sent = await page.evaluate(() => labCalls[0].input.messages[0].content);
+  assert.ok(text55.endsWith(sent));
+  await frame.locator('#lab-answer-A').fill('');
+  await frame.locator('#lab-answer-A').fill('再確認時間');
+  const resolvedDownload = page.waitForEvent('download');
+  await frame.locator('#lab-export').click();
+  const resolved = JSON.parse(await readFile(await (await resolvedDownload).path(), 'utf8'));
+  assert.equal(resolved.question, sent);
+  await frame.locator('#lab-var-scene').fill('山頂');
+  await frame.locator('#lab-export').click();
+  await frame.getByText('A、B 的題目已變更', { exact: false }).waitFor();
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {

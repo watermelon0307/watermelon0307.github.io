@@ -765,6 +765,12 @@
     html += '<label class="mm-field"><span>檢查項目</span><select id="lab-case">' + labCases.map(function (row, i) {
       return '<option value="' + i + '">' + row[0] + '</option>';
     }).join('') + '</select></label><label class="mm-field"><span>測試場景（可自訂）</span><textarea id="lab-question" maxlength="2000"></textarea></label><p id="lab-help"></p><button class="mm-btn sm" id="lab-preview">預覽 A</button> <button class="mm-btn sm" id="lab-preview-B">預覽 B</button><div id="lab-context" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
+    var variables = { user: '虛擬身份', world: '世界名稱', scene: '虛構場景', language: '語言', mode: '回覆模式' };
+    html += '<details><summary>測試題變數</summary><label><input type="checkbox" id="lab-expand"> 啟用變數替換</label>' +
+      '<p>在題目中輸入 {{character}} 或 {{date}} 帶入角色名或本機日期。下列欄位只使用你填入的內容。報告會保存替換後的題目，請勿填入私人資料。</p>' +
+      Object.keys(variables).map(function (key) {
+        return '<label class="mm-field"><span>' + variables[key] + ' {{' + key + '}}</span><input maxlength="300" id="lab-var-' + key + '"></label>';
+      }).join('') + '</details>';
     html += '<details><summary>配置範本庫</summary><p>只儲存名稱、排序、權重和開關，供本機其他角色使用。</p>' +
       '<select id="lab-templates" aria-label="配置範本"></select>' +
       ['save-A','save-B','apply-A','apply-B','duplicate','remove','download-template'].map(function (action, i) {
@@ -801,6 +807,26 @@
       previewId++;
       field('context').textContent = '';
     }
+    function resolveQuestion(silent) {
+      var text = field('question').value;
+      if (!field('expand').checked) return text;
+      var missing = false, today = new Date();
+      var values = { character: S.ch.name, date: [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-') };
+      Object.keys(variables).forEach(function (key) { values[key] = field('var-' + key).value.trim(); });
+      var result = text.replace(/\{\{([^{}]*)\}\}/g, function (_, name) {
+        var key = name.trim();
+        if (Object.prototype.hasOwnProperty.call(values, key) && values[key]) return values[key];
+        missing = true;
+        return '';
+      });
+      if (missing || result.length > 2000) {
+        if (!silent) toast(missing ? '請確認變數名稱並填寫引用的欄位' : '替換後的場景超過 2000 字');
+        return null;
+      }
+      return result;
+    }
+    field('expand').onchange = resetPreview;
+    Object.keys(variables).forEach(function (key) { field('var-' + key).oninput = resetPreview; });
     field('question').addEventListener('input', resetPreview);
     field('case').addEventListener('change', resetPreview);
     function blockWeights(side) {
@@ -904,7 +930,8 @@
     });
     field('preview').onclick = field('preview-B').onclick = async function () {
       var side = this.id === 'lab-preview' ? 'A' : 'B';
-      var target = field('context'), question = field('question').value;
+      var target = field('context'), question = resolveQuestion();
+      if (question === null) return;
       var ticket = ++previewId;
       if (!question.trim()) return toast('請填寫測試場景');
       target.textContent = '正在整理預覽…';
@@ -923,7 +950,7 @@
     };
     var origins = {};
     function bindAnswer(side, source, settings) {
-      origins[side] = { question: field('question').value, source: source, settings: settings };
+      origins[side] = { question: resolveQuestion(true), source: source, settings: settings };
     }
     ['A', 'B'].forEach(function (side) {
       field('answer-' + side).oninput = function () {
@@ -973,7 +1000,8 @@
     }
     ['A', 'B'].forEach(function (side) {
       field('run-' + side).onclick = async function () {
-        var question = field('question').value;
+        var question = resolveQuestion();
+        if (question === null) return;
         if (!question.trim()) return toast('請填寫測試場景');
         var provider = field('provider-' + side);
         if (!confirm('將角色名稱、啟用的設定和題目送至「' + provider.selectedOptions[0].textContent + '」，可能扣除額度。成功後會替換 ' + side + ' 的回答、版本和審核。繼續嗎？')) return;
@@ -993,6 +1021,7 @@
           if (!result || !result.answer) throw Error();
           field('answer-' + side).value = result.answer;
           bindAnswer(side, 'model', snapshot(result.profile));
+          origins[side].question = question;
           origins[side].omitted = result.omitted;
           origins[side].order = result.order;
           origins[side].weights = result.weights;
@@ -1031,6 +1060,7 @@
         field('case').value = field('case').dataset.last = String(index);
         update();
         resetPreview();
+        field('expand').checked = false;
         field('question').value = report.question;
         field('version-A').value = prev.version;
         field('answer-A').value = prev.answer;
@@ -1064,7 +1094,8 @@
     };
     field('export').onclick = function () {
       if (S.cid !== owner) return toast('角色已切換，請重新開啟');
-      var row = labCases[field('case').value], question = field('question').value;
+      var row = labCases[field('case').value], question = resolveQuestion();
+      if (question === null) return;
       var stale = ['A', 'B'].filter(function (s) { return origins[s] && origins[s].question !== question; });
       if (stale.length) return toast(stale.join('、') + ' 的題目已變更，請還原題目、重新測試或清空後重填回答');
       var responses = ['A', 'B'].map(function (s) {
