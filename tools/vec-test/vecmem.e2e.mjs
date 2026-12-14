@@ -226,7 +226,7 @@ async function run(BR) {
       },{row,useStill});
       ok(!info.error&&info.profile&&info.intro&&info.story&&info.dialogue&&info.shown&&info.checked&&info.fit,row.name+' 原卡試讀、雙頭像與預設選取',info);
       if(info.error)continue;
-      if(i<2)await shot(p,'avatars-'+row.id);
+      await shot(p,'avatars-'+row.id);
       // 保留真實的加入請求，只略過跳轉到聊天頁，讓測試能連續選取不同角色。
       await hf.evaluate(()=>{window.WOS.go=()=>{};document.querySelector('[data-a="pre-go"]').click();});
       await hf.waitForFunction(id=>window.YWHub.S.byId['off:'+id].added && !document.querySelector('.lb-avatar-pick'),row.id,{timeout:12000});

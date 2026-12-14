@@ -440,3 +440,12 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 陸光 | /avatars/lc-luguang.jpg | [英都篇第 2 集・1](https://link-click.jp/story/SYS/CONTENTS/story_4383_photo_1770113252238334551) |
 | 程小時 | /avatars/lc-chengxiaoshi.jpg | [第二季第 3 集・3](https://link-click.jp/2nd/story/SYS/CONTENTS/story_3433_photo_1713572184981533569) |
 | 喬苓 | /avatars/lc-qiaoling.jpg | [英都篇第 4 集・3](https://link-click.jp/story/SYS/CONTENTS/story_4403_photo_1771244930273645547) |
+
+## 時光代理人（LINK CLICK）李家兄妹的自選劇照角色頭像
+
+配音及兄妹關係參考[第二季人物頁](https://link-click.jp/2nd/character/)。兩份劇照為動畫官網原檔，©bilibili/BeDream，角色庫中仍保留專案擁有者提供的插畫。圖片權利歸原權利人，不適用本專案授權，另行公開再散布權利未核實。圖書車和手作繪本故事、台詞、延伸標籤為二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 李天辰 | /avatars/lc-litianchen.jpg | [第二季第 9 集・4](https://link-click.jp/2nd/story/SYS/CONTENTS/story_3488_photo_1717254823801499486) |
+| 李天希 | /avatars/lc-litianxi.jpg | [第二季第 11 集・1](https://link-click.jp/2nd/story/SYS/CONTENTS/story_3507_photo_1718364134365386005) |
