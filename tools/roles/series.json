@@ -921,5 +921,48 @@
         "blood": "B"
       }
     }
+  },
+  "feiren": {
+    "labels": {
+      "ep108": "第 1 集・九月",
+      "c006": "第 3 集・敖烈",
+      "c005": "第 3 集・哪吒"
+    },
+    "profiles": {
+      "jiuyue": {
+        "zhCast": "楊凝（咩咩）",
+        "cast": "内田真礼",
+        "birthday": "11-30"
+      },
+      "aolie": {
+        "zhCast": "寶木中陽",
+        "cast": "杉田智和"
+      },
+      "nezha": {
+        "zhCast": "山新",
+        "cast": "中村嶺亜"
+      }
+    },
+    "sources": {
+      "ep108": "https://chanime.net/wp-content/uploads/2018/03/feirenzai108.jpg",
+      "c006": "https://chanime.net/wp-content/uploads/2018/05/feiren006.jpg",
+      "c005": "https://chanime.net/wp-content/uploads/2018/05/feiren005.jpg"
+    },
+    "count": 3,
+    "chapters": true,
+    "students": [
+      "nezha"
+    ],
+    "title": "非人哉",
+    "en": "Fei Ren Zai",
+    "author": "一汪空氣",
+    "world": "urban",
+    "category": "fantasy",
+    "portraitFocus": {
+      "jiuyue": 44,
+      "aolie": 1,
+      "nezha": 47
+    },
+    "imageCredit": "頭像採用動畫分集截圖，集數依中國網路版。中文配音與日本播出版分列"
   }
 }

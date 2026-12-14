@@ -703,3 +703,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 羅莉 | /avatars/herox-loli.jpg | [第 13 集・羅莉](https://static.tvmaze.com/uploads/images/original_untouched/576/1440737.jpg) |
 | 阿虎 | /avatars/herox-ahu.jpg | [第 23 集・第 1 張](https://tbhx.net/story/SYS/CONTENTS/story_4164_photo_1756791940446580574) |
 | 梁龍 | /avatars/herox-dragon.jpg | [第 22 集・梁龍](https://artworks.thetvdb.com/banners/v4/episode/11069551/screencap/68b3b620767c8.jpg) |
+
+## 《非人哉》九月、敖烈、哪吒角色頭像
+
+一汪空氣原作。人物與中文配音依 [Bangumi](https://bgm.tv/subject/233593/characters)、[九月資料](https://bgm.tv/character/62361)與[非人哉人物表](https://zh.moegirl.org.cn/非人哉)，日本播出版依[動畫新聞](https://www.animatetimes.com/news/details.php?id=1687156581)及[配音表](https://ja.wikipedia.org/wiki/フェ～レンザイ_-神さまの日常-)。分集及截圖來自中國アニメブログ ちゃにめ！的[第一集](https://chanime.net/feirenzai-episode1)與[第二、三集](https://chanime.net/feirenzai-episode2)介紹。原動畫由分子互動、企鵝影視等出品，著作權歸原權利人，未核實公開再散布許可，圖片不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 九月 | /avatars/feiren-jiuyue.jpg | [第 1 集・九月](https://chanime.net/wp-content/uploads/2018/03/feirenzai108.jpg) |
+| 敖烈 | /avatars/feiren-aolie.jpg | [第 3 集・敖烈](https://chanime.net/wp-content/uploads/2018/05/feiren006.jpg) |
+| 哪吒 | /avatars/feiren-nezha.jpg | [第 3 集・哪吒](https://chanime.net/wp-content/uploads/2018/05/feiren005.jpg) |
