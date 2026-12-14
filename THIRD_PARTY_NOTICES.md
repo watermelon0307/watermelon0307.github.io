@@ -660,3 +660,15 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 阿育婭 | /avatars/biao-ayuya.jpg | [動畫第一季第 8 集](https://artworks.thetvdb.com/banners/v4/episode/9822399/screencap/64b251a907122.jpg) |
 | 小七 | /avatars/biao-xiaoqi.jpg | [小七角色頁](https://lain.bgm.tv/pic/crt/l/de/7a/130878_crt_OEdeK.jpg) |
 | 知世郎 | /avatars/biao-shilang.jpg | [動畫第一季第 3 集](https://artworks.thetvdb.com/banners/v4/episode/9822394/screencap/64b250d9c2ce8.jpg) |
+
+## 斬神・林七夜、安卿魚、曹淵、百里胖胖、沈青竹角色頭像
+
+三九音域原作《我在精神病院學斬神》。林七夜採用 TheTVDB 收錄的[第一季第 15 集](https://thetvdb.com/series/zhan-shen-zhi-fan-chen-shen-yu/episodes/10715409)畫面。另四張出自 Bangumi 的[安卿魚](https://bgm.tv/character/203250)、[曹淵](https://bgm.tv/character/219976)、[百里塗明](https://bgm.tv/character/203251)與[沈青竹](https://bgm.tv/character/203252)動畫角色條目，未核實截圖集數。中文配音及林七夜生日對照[人物表](https://bgm.tv/subject/398799/characters)與[角色條目](https://bgm.tv/character/203249)。心理、對話及日常短篇為二創。角色與圖片權利歸原權利人，未核實公開再散布權利，圖片不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 林七夜 | /avatars/zhanshen-qiye.jpg | [第一季第 15 集](https://artworks.thetvdb.com/banners/v4/episode/10715409/screencap/694c2827416a1.jpg) |
+| 安卿魚 | /avatars/zhanshen-qingyu.jpg | [Bangumi 動畫角色圖（集數待核對）](https://lain.bgm.tv/pic/crt/l/d5/0f/203250_crt_47L60.jpg) |
+| 曹淵 | /avatars/zhanshen-yuan.jpg | [Bangumi 動畫角色圖（集數待核對）](https://lain.bgm.tv/pic/crt/l/74/40/219976_crt_z6Db2.jpg) |
+| 百里胖胖 | /avatars/zhanshen-pang.jpg | [Bangumi 動畫角色圖（集數待核對）](https://lain.bgm.tv/pic/crt/l/89/08/203251_crt_pPOTp.jpg) |
+| 沈青竹 | /avatars/zhanshen-qingzhu.jpg | [Bangumi 動畫角色圖（集數待核對）](https://lain.bgm.tv/pic/crt/l/1a/3d/203252_crt_qqgWP.jpg) |

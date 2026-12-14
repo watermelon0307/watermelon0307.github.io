@@ -749,5 +749,58 @@
         "zhCast": "趙乾景（第一季）"
       }
     }
+  },
+  "zhanshen": {
+    "title": "斬神",
+    "en": "Slay the Gods",
+    "author": "三九音域",
+    "count": 5,
+    "chapters": true,
+    "world": "urban",
+    "category": "fantasy",
+    "students": [
+      "qiye",
+      "qingyu",
+      "yuan",
+      "pang",
+      "qingzhu"
+    ],
+    "imageCredit": "林七夜採動畫《斬神之凡塵神域》第一季第 15 集畫面，其餘四位採 Bangumi 動畫角色圖，集數待核對",
+    "labels": {
+      "tdS01E15": "第一季第 15 集",
+      "bg203250": "Bangumi 動畫角色圖（集數待核對）",
+      "bg219976": "Bangumi 動畫角色圖（集數待核對）",
+      "bg203251": "Bangumi 動畫角色圖（集數待核對）",
+      "bg203252": "Bangumi 動畫角色圖（集數待核對）"
+    },
+    "sources": {
+      "tdS01E15": "https://artworks.thetvdb.com/banners/v4/episode/10715409/screencap/694c2827416a1.jpg",
+      "bg203250": "https://lain.bgm.tv/pic/crt/l/d5/0f/203250_crt_47L60.jpg",
+      "bg219976": "https://lain.bgm.tv/pic/crt/l/74/40/219976_crt_z6Db2.jpg",
+      "bg203251": "https://lain.bgm.tv/pic/crt/l/89/08/203251_crt_pPOTp.jpg",
+      "bg203252": "https://lain.bgm.tv/pic/crt/l/1a/3d/203252_crt_qqgWP.jpg"
+    },
+    "profiles": {
+      "qiye": {
+        "zhCast": "馬正陽",
+        "birthday": "10-05"
+      },
+      "qingyu": {
+        "zhCast": "胡良偉",
+        "portraitNote": "Bangumi 動畫角色圖，集數待核對"
+      },
+      "yuan": {
+        "zhCast": "袁銘喆",
+        "portraitNote": "Bangumi 動畫角色圖，集數待核對"
+      },
+      "pang": {
+        "zhCast": "Y（楊知名）",
+        "portraitNote": "Bangumi 動畫角色圖，集數待核對"
+      },
+      "qingzhu": {
+        "zhCast": "三石（張磊）",
+        "portraitNote": "Bangumi 動畫角色圖，集數待核對"
+      }
+    }
   }
 }
