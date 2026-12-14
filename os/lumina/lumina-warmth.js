@@ -49,7 +49,7 @@
   let exiting = false;
   function leave(){
     if (exiting) return; exiting = true; setTimeout(() => { exiting = false; }, 2000);
-    flushSave().then(() => { const w = wos(); if (w && w.back) w.back(); else history.back(); });
+    flushSave().then(ok => { if (ok === false) { exiting = false; return; } const w = wos(); if (w && w.back) w.back(); else history.back(); });
   }
   const BACKBTN = { studio: "pe-home", pixel: "px-home", atx: "at-home", puri: "pk-home", journal: "jn-back", bookv: "bk-back", goods: "gd-back" };
   /* 往回一層；回到最外層（桌面）時回傳 false */
@@ -184,7 +184,7 @@
       const cv = document.createElement("canvas"); cv.className = "wm-big" + (id === "glow" ? " night" : ""); body.appendChild(cv);
       const pr = el("div", "wm-price"); pr.append(el("b", null, "¥" + b.price), el("span", null, "永久解鎖 · " + (b.price * 500).toLocaleString("en-US") + " 虹幣")); body.appendChild(pr);
       const box = el("div", "wm-trial"); box.appendChild(el("p", "wm-wait", "看看你能怎麼試用…")); body.appendChild(box);
-      pmBtn(body, "購買 ¥" + b.price + " · 永久解鎖", () => { api.close(); flushSave().then(() => { const w = wos(); if (w && w.go) w.go("Store.html#item=" + b.sku); }); }, "btn go wm-buy");
+      pmBtn(body, "購買 ¥" + b.price + " · 永久解鎖", () => { api.close(); flushSave().then(ok => { if (ok === false) { exiting = false; return; } const w = wos(); if (w && w.go) w.go("Store.html#item=" + b.sku); }); }, "btn go wm-buy");
       const ol = el("ol", "wm-rules"); ["試用 24 小時，期間可以正常畫、存檔、匯出。", "到期後筆刷鎖回去，已經畫好的作品不受影響。", "不會自動扣款，也不強制購買。"].forEach(t => ol.appendChild(el("li", null, t))); body.appendChild(ol);
       requestAnimationFrame(() => requestAnimationFrame(() => { try { const dark = /^#(0|1|2|3)/i.test(W.color); WB.swatch(cv, id, id === "glow" && dark ? "#FFE3A0" : W.color, id === "glow" ? "night" : "cream"); } catch (e) { /* 預覽畫不出來就空著 */ } }));
       const how = TR ? TR.how() : Promise.resolve("none");

@@ -12,8 +12,8 @@
 <meta name="application-name" content="流光畫室">
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Paint" data-fit="flex"></script>
-<link rel="stylesheet" href="lumina/lumina.css?v=20261206a">
-<link rel="stylesheet" href="lumina/lumina-warmth.css?v=20261206a">
+<link rel="stylesheet" href="lumina/lumina.css?v=20261214fy">
+<link rel="stylesheet" href="lumina/lumina-warmth.css?v=20261214fy">
 </head>
 <body data-theme="midnight">
 <div id="app" data-wos-root data-no-press>
@@ -62,6 +62,12 @@
     <nav class="rail" id="rail" role="toolbar" aria-label="工具"></nav>
     <div class="stagewrap" id="stagewrap">
       <div class="stage checker" id="wstage"><canvas id="wc" width="900" height="900" aria-label="畫布：用筆或手指畫畫。兩指捏合縮放旋轉，兩指點一下復原。"></canvas><canvas id="rpc" aria-hidden="true" hidden></canvas></div>
+      <div id="pe-save" class="glass nodraw" data-state="waiting">
+        <span role="status" id="pe-state" aria-live="polite"></span>
+        <button class="chip" id="pe-retry" type="button" hidden>重試</button>
+        <button class="chip" id="pe-backup" type="button" hidden>備份畫布</button>
+        <button class="chip" id="pe-leave" type="button" hidden>放棄變更</button>
+      </div>
       <div class="toast" id="wtoast" role="status" aria-live="polite"></div>
       <div class="vhud" id="vhud"><span id="vzoom">100%</span><button class="chip" id="vflip" type="button" aria-pressed="false" title="畫面左右翻轉（只是檢視）">翻轉</button><button class="chip" id="vreset" type="button" title="縮放和旋轉回到原位">重設</button></div>
       <div class="ftool" id="ftool" role="group" aria-label="筆刷大小、不透明度、復原">
@@ -581,7 +587,7 @@
 <!-- 商城筆刷（粉彩、奶油水彩、星塵光筆、厚塗油彩）的畫法與試用／購買狀態：和商城共用 -->
 <script src="brush-engine.js?v=20261202b"></script>
 <script src="brush-trial.js?v=20261202a"></script>
-<script src="lumina/lumina.js?v=20261206a"></script>
-<script src="lumina/lumina-warmth.js?v=20261206a"></script>
+<script src="lumina/lumina.js?v=20261214fy"></script>
+<script src="lumina/lumina-warmth.js?v=20261214fy"></script>
 </body>
 </html>

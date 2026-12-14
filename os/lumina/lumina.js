@@ -100,6 +100,26 @@ const STORE = (() => {
   async function db(){ try { return await open(); } catch (e) { STORE.mem = true; return null; } }
   const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   return {
+    // Resolve only on transaction completion. Aborting a metadata or canvas
+    // request must roll back the other writes, including the previous version.
+    async paintTransaction(task){
+      const d = await db();
+      if (!d) throw new Error("memory");
+      const t = d.transaction(["meta", "data"], "readwrite");
+      const done = new Promise((resolve, reject) => {
+        t.oncomplete = resolve;
+        t.onabort = () => reject(t.error || new Error("aborted"));
+      });
+      try {
+        const result = await task(t.objectStore("meta"), t.objectStore("data"), req);
+        await done;
+        return result;
+      } catch (err) {
+        try { t.abort(); } catch (_) {}
+        await done.catch(() => {});
+        throw err;
+      }
+    },
     mem: false,
     async all(){ const d = await db(); if (!d) return [...memStore().meta.values()]; return req(d.transaction("meta").objectStore("meta").getAll()); },
     async meta(id){ const d = await db(); if (!d) return memStore().meta.get(id) || null; return (await req(d.transaction("meta").objectStore("meta").get(id))) || null; },
@@ -109,8 +129,8 @@ const STORE = (() => {
       await new Promise((res, rej) => { const t = d.transaction(["meta", "data"], "readwrite"); t.objectStore("meta").put(meta); if (data !== undefined) t.objectStore("data").put(data, meta.id); t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
     },
     async del(id){
-      const d = await db(); if (!d) { const m = memStore(); m.meta.delete(id); m.data.delete(id); return; }
-      await new Promise((res, rej) => { const t = d.transaction(["meta", "data"], "readwrite"); t.objectStore("meta").delete(id); t.objectStore("data").delete(id); t.oncomplete = res; t.onerror = () => rej(t.error); });
+      const d = await db(); if (!d) { const m = memStore(); m.meta.delete(id); m.data.delete(id); m.data.delete(id + ":paint-prev"); return; }
+      await new Promise((res, rej) => { const t = d.transaction(["meta", "data"], "readwrite"); t.objectStore("meta").delete(id); t.objectStore("data").delete(id); t.objectStore("data").delete(id + ":paint-prev"); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error); });
     },
     /* PAPER MOTION: raw keys in the data store (media assets, previews, revisions, fonts) */
     async put(key, val){ const d = await db(); if (!d) { memStore().data.set(key, val); return; } await new Promise((res, rej) => { const t = d.transaction("data", "readwrite"); t.objectStore("data").put(val, key); t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); },
@@ -2000,7 +2020,7 @@ function buildSettings(){
   $("wpenonly").addEventListener("click", () => { W.penOnly = !W.penOnly; W.penOnlySet = true; syncPenUI(); savePrefs(); });
   $("wgifhq").addEventListener("click", () => { W.gifHQ = !W.gifHQ; syncToggles(); savePrefs(); });
   let armed = 0;
-  $("wnew").addEventListener("click", () => { closeDlg("setd"); goHome().then(() => openNew()); });
+  $("wnew").addEventListener("click", () => { closeDlg("setd"); goHome().then(ok => { if (ok) openNew(); }); });
   $("setok").addEventListener("click", () => closeDlg("setd"));
   $("xgif").addEventListener("click", exportGif); $("xpng").addEventListener("click", exportPng); $("xclose").addEventListener("click", () => closeDlg("expd"));
 }
@@ -2238,9 +2258,16 @@ function loadDoc(d){
   } catch (e) { return false; }
 }
 let saveT = 0, saveWarned = false;
-function saveSoon(){ clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); }
+function saveSoon(){
+  if (!PCUR || SCREEN !== "studio") return;
+  clearTimeout(saveT);
+  if (saving) { saveAgain = true; return; }
+  if (STORE.mem) paintStatus("memory", "僅暫存於此頁，關閉前請備份");
+  else if (!["failed", "conflict"].includes($("pe-save").dataset.state)) paintStatus("waiting", "等待儲存");
+  saveT = setTimeout(saveNow, 1200);
+}
 function saveNow_v0(){ if (W.demo) return; try { localStorage.setItem(DOCKEY, JSON.stringify(serialize())); } catch (e) { if (!saveWarned) { saveWarned = true; flash("作品太大，這台裝置存不下自動備份"); } } }
-document.addEventListener("visibilitychange", () => { if (document.hidden) { clearTimeout(saveT); saveNow(); } });
+/* Visibility and pagehide share flushSave at boot. */
 
 /* ---------- demo: three layers — colour, line art, stickers (with a soft shadow filter) — a bouncing heart ---------- */
 function demoDoc(){
@@ -2496,15 +2523,19 @@ function renderGallery(){
       { label: "打開", ic: "draw", fn: () => openWork(m.id) },
       { label: "重新命名", ic: "text", fn: () => renameWork(m) },
       { label: "複製一份", ic: "dup", fn: async () => { const n = await duplicateWork(m.id); if (n) { renderGallery(); gflash("複製成「" + n.name + "」"); } } },
-      { label: "下載作品檔 .lumina", ic: "import", fn: () => exportWorkFile(m.id) }, "-",
+      ...paintRecoveryMenu(m), { label: "下載作品檔 .lumina", ic: "import", fn: () => exportWorkFile(m.id) }, "-",
       { label: "刪除", ic: "del", danger: true, fn: () => deleteWork(m) }]); });
     card.append(open, badge, more); grid.appendChild(card);
   });
 }
 async function openWork(id){
-  const meta = G.list.find(m => m.id === id) || await STORE.meta(id);
-  if (!meta) { gflash("找不到這個作品"); return; }
-  let data = null; try { data = await STORE.data(id); } catch (e) { data = null; }
+  let meta = G.list.find(m => m.id === id);
+  try { if (!meta || meta.mode === "paint") meta = await STORE.meta(id); }
+  catch (_) { gflash("暫時讀不到作品，請稍後再試"); return; }
+  if (!meta || meta.trash) { gflash("找不到這個作品"); return; }
+  let data;
+  try { data = await STORE.data(id); }
+  catch (e) { gflash("暫時讀不到作品，請稍後再試"); return; }
   if (meta.mode === "pixel") pxOpen(meta, data); else if (meta.mode === "puri") puriOpen(meta, data); else if (meta.mode === "text") atOpen(meta, data); else paintOpen(meta, data);
 }
 async function renameWork(m){ const v = await ask("作品名稱", { value: m.name, max: 30 }); if (!v) return; m.name = v.slice(0, 30); await STORE.save(m); renderGallery(); }
@@ -2512,6 +2543,12 @@ async function deleteWork(m){ const ok = await ask("刪除「" + m.name + "」�
 async function duplicateWork(id){
   const meta = G.list.find(m => m.id === id) || await STORE.meta(id); if (!meta) return null;
   const data = await STORE.data(id), now = Date.now(), m = Object.assign({}, meta, { id: uid(), name: (meta.name + " 拷貝").slice(0, 30), created: now, updated: now });
+  if (meta.mode === "paint") {
+    if (data || meta.paintHash != null) checkPaint(meta, data);
+    delete m.paintPrevious;
+    delete m.recoveredFrom;
+    m.paintRev = uid();
+  }
   await STORE.save(m, data == null ? undefined : data); galleryTouch(m); return m;
 }
 async function exportWorkFile(id){
@@ -2853,10 +2890,19 @@ function paintInit(){
 const KINDS = { illust: { name: "插畫", still: true, bg: "white", cat: "pro", brush: "pb_gpen", tl: false }, anim: { name: "抖抖動畫", still: false, bg: "white", cat: "px", brush: "pxfelt", tl: true }, journal: { name: "手帳", still: true, bg: "grid", cat: "stamp", brush: null, tl: false } };
 function paintOpen(meta, data){
   paintInit(); stopReplay(); closeQW(); if (W.playing) stopPlay(); W.sel = null; W.cur = null; W.act = null;
-  PCUR = meta; const K = KINDS[meta.kind] || KINDS.illust;
-  HIST.u = []; HIST.r = []; doc.idx = 0;
-  let ok = false; if (data) { try { ok = loadDoc(data); } catch (e) { ok = false; } }
-  if (!ok) { freshDoc(); setDocSize(meta.w || 1200, meta.h || 1200); if (data) gflash("作品內容讀不到，先給你一張空白畫布"); }
+  try {
+    if (data != null || meta.paintHash != null || meta.frames) {
+      checkPaint(meta, data);
+      if (!loadDoc(data)) throw new Error("invalid");
+    } else { freshDoc(); setDocSize(meta.w || 1200, meta.h || 1200); }
+  } catch (_) {
+    gflash(meta.paintPrevious ? "畫布校驗失敗，可從作品選單復原上一版" : "畫布讀取失敗，已保留原檔");
+    return false;
+  }
+  PCUR = { ...meta }; meta = PCUR;
+  paintStatus("waiting", "等待儲存");
+  const K = KINDS[meta.kind] || KINDS.illust;
+  HIST.u = []; HIST.r = [];
   SEQ = 0; doc.frames.forEach(f => Object.values(f.cels).forEach(a => a.forEach(st => { if (st.sq > SEQ) SEQ = st.sq; })));
   W.bg = meta.bg || K.bg; W.still = meta.still != null ? !!meta.still : K.still; W.demo = false;
   if (!meta.opened) { meta.opened = 1; if (K.brush && BR[K.brush]) selectBrush(K.brush); if (K.cat) setCat(K.cat, true); }
@@ -2865,19 +2911,155 @@ function paintOpen(meta, data){
   showScreen("studio"); sideTab(narrow() ? null : (UI.side || "brush")); setTimeline(meta.tl != null ? !!meta.tl : K.tl || doc.frames.length > 1);
   layersChanged(); docChanged(); refreshLayers(); syncCur(); markPaper(); updHist(); layoutStudio(); requestPaint();
 }
+// Keep a single preceding drawing in the same database as the editor.
+// Changing the selected layer/frame or renaming a work must not evict it.
+function paintDigest(meta, data){
+  const { idx, cur, ...content } = data;
+  return crc32(new TextEncoder().encode(JSON.stringify([meta.bg, meta.still, content])));
+}
+function checkPaint(meta, data){
+  if (!data || ![2, 3].includes(data.v) || !Array.isArray(data.frames) || !data.frames.length ||
+      !Array.isArray(data.strokes) || data.frames.length > MAXF ||
+      (data.v === 3 && (!Array.isArray(data.layers) || !data.layers.length || data.layers.length > MAXL)) ||
+      !(data.w >= 200 && data.w <= 2000 && data.h >= 200 && data.h <= 2000 && data.w * data.h <= MAXAREA * 1.02))
+    throw new Error("invalid");
+  if (meta.paintHash != null && meta.paintHash !== paintDigest(meta, data)) throw new Error("invalid");
+  const checkCel = a => Array.isArray(a) && a.every(i => Number.isInteger(i) && i >= 0 && i < data.strokes.length);
+  if (!data.frames.every(f => data.v === 2 ? checkCel(f) :
+      Array.isArray(f) && f.length === data.layers.length && f.every(checkCel))) throw new Error("invalid");
+}
+async function commitPaint(meta, data){
+  const next = { ...meta, paintRev: uid(), paintHash: paintDigest(meta, data) };
+  if (STORE.mem) {
+    await STORE.save(next, data);
+    return next;
+  }
+  return STORE.paintTransaction(async (ms, ds, get) => {
+    const old = await get(ms.get(meta.id));
+    if (!old || old.trash || old.paintRev !== meta.paintRev) throw new Error("conflict");
+    const before = await get(ds.get(meta.id));
+    if (before != null) {
+      checkPaint(old, before);
+      const hash = old.paintHash ?? paintDigest(old, before);
+      if (old.paintHash === next.paintHash && old.name === meta.name && old.tl === meta.tl &&
+          data.idx === before.idx && data.cur === before.cur) return old;
+      if (hash !== next.paintHash) {
+        next.paintPrevious = uid();
+        ds.put({ token: next.paintPrevious, meta: { ...old, paintHash: hash }, data: before }, meta.id + ":paint-prev");
+      }
+    } else if (old.paintHash != null) throw new Error("invalid");
+    ms.put(next);
+    ds.put(data, meta.id);
+    return next;
+  });
+}
+function paintRecoveryMenu(m){
+  return m.mode === "paint" && m.paintPrevious ? [
+    { label: "復原上一版畫布", ic: "restore", fn: () => recoverPainting(m) }
+  ] : [];
+}
+async function recoverPainting(m){
+  try {
+    const key = m.id + ":paint-prev";
+    const show = await STORE.get(key);
+    if (!show || !show.token || show.token !== m.paintPrevious) throw new Error("conflict");
+    checkPaint(show.meta, show.data);
+    const ok = await ask("復原「" + m.name + "」的上一版畫布？", {
+      msg: fmtDate(show.meta.updated) + " · " + show.data.frames.length + " 幀。將畫布和圖層另存成一份副本，保留原作。音軌留在原作。", input: false, ok: "復原副本"
+    });
+    if (!ok) return;
+    const copy = await STORE.paintTransaction(async (ms, ds, get) => {
+      const current = await get(ms.get(m.id)), prev = await get(ds.get(key));
+      if (!current || current.trash || !prev || prev.token !== show.token ||
+          current.paintPrevious !== prev.token || prev.meta.id !== m.id) throw new Error("conflict");
+      checkPaint(prev.meta, prev.data);
+      const existing = prev.copyId && await get(ms.get(prev.copyId));
+      if (existing && existing.recoveredFrom === prev.token) return existing;
+      const now = Date.now();
+      const out = { ...prev.meta, id: uid(), name: String(prev.meta.name).slice(0, 25) + "（復原）",
+        created: now, updated: now, paintRev: uid(), recoveredFrom: prev.token };
+      delete out.paintPrevious;
+      ms.add(out);
+      ds.add(prev.data, out.id);
+      ds.put({ ...prev, copyId: out.id }, key);
+      return out;
+    });
+    galleryTouch(copy);
+    renderGallery();
+    gflash(copy.trash ? "復原副本已在廢紙簍，可從那裡還原" : "作品庫已有「" + copy.name + "」，原作已保留");
+    return copy.id;
+  } catch (err) {
+    gflash(err.message === "invalid" ? "上一版畫布校驗失敗，已保留原作" :
+      err.message === "conflict" ? "作品版本已變動，請重整作品庫" : "無法存入復原副本，原作已保留");
+  }
+}
 let saving = null, saveAgain = false;
+function paintStatus(state, text){
+  const box = $("pe-save");
+  box.dataset.state = state;
+  $("pe-state").textContent = text;
+  $("pe-retry").hidden = state !== "failed";
+  $("pe-leave").hidden = state !== "failed" && state !== "conflict";
+  $("pe-backup").hidden = !["failed", "memory", "conflict"].includes(state);
+}
+$("pe-retry").addEventListener("click", () => saveNow());
+$("pe-leave").addEventListener("click", async () => {
+  const target = PCUR;
+  const ok = await ask("放棄尚未儲存的變更？", {
+    msg: "離開後無法取回這些筆跡。需要保留時，請先取消並下載畫布備份。",
+    input: false, ok: "放棄並離開", danger: true
+  });
+  if (!ok || saving || target !== PCUR || $("pe-leave").hidden) return;
+  clearTimeout(saveT);
+  mtAudioStop(); mtMonitor(false, true);
+  if (W.playing) stopPlay();
+  stopReplay(); closeQW();
+  PCUR = null;
+  document.title = "流光畫室 LUMINA ART STUDIO";
+  showScreen("gallery");
+  await loadGallery();
+});
+$("pe-backup").addEventListener("click", async () => {
+  if (!PCUR) return;
+  try {
+    const data = serialize(), meta = { name: PCUR.name, mode: "paint", kind: PCUR.kind,
+      w: data.w, h: data.h, bg: W.bg, still: W.still, tl: UI.tl };
+    const out = { format: "lumina-art-studio", version: 2, meta, data };
+    openViewer(new Blob([JSON.stringify(out)], { type: "application/json" }), safeName(meta.name) + ".lumina", "畫布備份（不含音軌）");
+  } catch (_) { flash("暫時無法備份，請保留此頁並重試"); }
+});
 function saveNow(){
-  if (!PCUR || SCREEN !== "studio" && !saving) return Promise.resolve();
+  clearTimeout(saveT); saveT = 0;
+  if (!PCUR || SCREEN !== "studio") return Promise.resolve(true);
   if (saving) { saveAgain = true; return saving; }
-  saving = (async () => {
-    do { saveAgain = false;
+  // Defer serialization until the lock exists so a synchronous throw is retryable.
+  saving = Promise.resolve().then(async () => {
+    do {
+      saveAgain = false;
+      const target = PCUR;
+      paintStatus("saving", "正在儲存到本機");
       try {
-        const data = serialize(); PCUR.w = doc.w; PCUR.h = doc.h; PCUR.frames = doc.frames.length; PCUR.layers = doc.layers.length; PCUR.updated = Date.now(); PCUR.tl = UI.tl;
-        PCUR.thumb = paintThumb(); await STORE.save(PCUR, data); galleryTouch(PCUR);
-      } catch (e) { if (!saveWarned) { saveWarned = true; flash("存檔失敗：裝置空間可能不夠"); } }
+        const data = serialize();
+        const meta = { ...target, w: doc.w, h: doc.h, frames: doc.frames.length, layers: doc.layers.length,
+          updated: Date.now(), tl: UI.tl, bg: W.bg, still: W.still, thumb: paintThumb() };
+        const result = await commitPaint(meta, data);
+        if (PCUR !== target) return false;
+        // A rename or stroke may already be queued. Only advance the revision
+        // until we have also written those changes.
+        Object.assign(target, { paintRev: result.paintRev, paintHash: result.paintHash, paintPrevious: result.paintPrevious });
+        galleryTouch(result);
+        if (!saveAgain) Object.assign(target, result);
+      } catch (err) {
+        if (err.message === "conflict") paintStatus("conflict", "原作已變動，請備份目前畫布");
+        else if (err.message === "invalid") paintStatus("conflict", "原作校驗失敗，請備份目前畫布");
+        else paintStatus("failed", "本機儲存失敗，畫布仍在此頁");
+        return false;
+      }
     } while (saveAgain);
-    saving = null;
-  })();
+    if (STORE.mem) paintStatus("memory", "僅暫存於此頁，關閉前請備份");
+    else paintStatus("saved", "已存於本機");
+    return true;
+  }).finally(() => { saving = null; });
   return saving;
 }
 function paintThumb(){
@@ -2885,10 +3067,20 @@ function paintThumb(){
 }
 async function goHome(){
   applySel(); if (W.playing) stopPlay(); stopReplay(); closeQW(); clearTimeout(saveT);
-  if (PCUR) { PCUR.still = W.still; PCUR.bg = W.bg; await saveNow(); }
-  PCUR = null; document.title = "流光畫室 LUMINA ART STUDIO"; showScreen("gallery"); renderGallery();
+  if (PCUR && !(await saveNow())) return false;
+  PCUR = null; document.title = "流光畫室 LUMINA ART STUDIO"; showScreen("gallery"); renderGallery(); return true;
 }
-async function dupCurrentWork(){ if (!PCUR) return; await saveNow(); const m = await duplicateWork(PCUR.id); if (m) { gflash("已另存成「" + m.name + "」"); await openWork(m.id); } }
+async function dupCurrentWork(){
+  const target = PCUR;
+  if (!target || !(await saveNow()) || target !== PCUR) return;
+  try {
+    const m = await duplicateWork(target.id);
+    if (m) {
+      gflash((STORE.mem ? "已暫存副本「" : "已另存成「") + m.name + "」");
+      if (target === PCUR && !saving && !saveT) await openWork(m.id);
+    }
+  } catch (_) { flash("無法另存副本，請保留此頁並重試"); }
+}
 
 /* ---------- tiny ZIP writer (stored, no compression) ---------- */
 const CRCT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -4936,7 +5128,7 @@ renderGallery = function(){
       kind === "book" ? { label: "封面工作室", ic: "cover", fn: () => coverOpen(m.id) } : { label: "加進畫冊…", ic: "book", fn: () => pmAddToBook([m.id]) },
       { label: "重新命名", ic: "text", fn: () => renameWork(m) },
       { label: "複製一份", ic: "dup", fn: async () => { const n = await duplicateWork(m.id); if (n) { renderGallery(); gflash("複製成「" + n.name + "」"); } } },
-      { label: "下載作品檔 .lumina", ic: "import", fn: () => exportWorkFile(m.id) }, "-",
+      ...paintRecoveryMenu(m), { label: "下載作品檔 .lumina", ic: "import", fn: () => exportWorkFile(m.id) }, "-",
       { label: "移到廢紙簍", ic: "del", danger: true, fn: () => deleteWork(m) }]); });
     card.append(open, badge, more); grid.appendChild(card);
   });
@@ -9592,7 +9784,7 @@ function shelfItem(m, i){
   const lab = el("span", "lab", m.name); b.appendChild(lab); b.style.setProperty("--i", i);
   let lp = 0, dragging = false; b.addEventListener("pointerdown", e => { if (SHELF.mode === "ring" || e.button > 0) return; const sx = e.clientX, sy = e.clientY; lp = setTimeout(() => { dragging = true; shelfDragStart(b, m, e, sx, sy); }, 480); const cancel = ev => { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) clearTimeout(lp); }; b.addEventListener("pointermove", cancel); b.addEventListener("pointerup", () => { clearTimeout(lp); b.removeEventListener("pointermove", cancel); }, { once: true }); });
   b.addEventListener("click", e => { if (dragging) { dragging = false; e.preventDefault(); return; } openWork(m.id); });
-  b.addEventListener("contextmenu", e => { e.preventDefault(); popMenu(b, [{ label: "打開", ic: "draw", fn: () => openWork(m.id) }, isBook ? { label: "封面工作室", ic: "cover", fn: () => coverOpen(m.id) } : { label: "加進畫冊…", ic: "book", fn: () => pmAddToBook([m.id]) }, { label: "重新命名", ic: "text", fn: () => renameWork(m) }, { label: "下載作品檔 .lumina", ic: "import", fn: () => exportWorkFile(m.id) }, "-", { label: "移到廢紙簍", ic: "del", danger: true, fn: () => deleteWork(m) }]); });
+  b.addEventListener("contextmenu", e => { e.preventDefault(); popMenu(b, [{ label: "打開", ic: "draw", fn: () => openWork(m.id) }, isBook ? { label: "封面工作室", ic: "cover", fn: () => coverOpen(m.id) } : { label: "加進畫冊…", ic: "book", fn: () => pmAddToBook([m.id]) }, { label: "重新命名", ic: "text", fn: () => renameWork(m) }, ...paintRecoveryMenu(m), { label: "下載作品檔 .lumina", ic: "import", fn: () => exportWorkFile(m.id) }, "-", { label: "移到廢紙簍", ic: "del", danger: true, fn: () => deleteWork(m) }]); });
   return b;
 }
 function shelfDragStart(node, m, e, sx, sy){
@@ -10041,7 +10233,7 @@ serialize = function(){ const o = _mtSer(); if (doc.frames.some(f => mtHold(f) >
 const _mtLoad = loadDoc;
 loadDoc = function(d){ const ok = _mtLoad(d); if (ok && d) { if (Array.isArray(d.holds)) doc.frames.forEach((f, i) => { f.hold = clamp(d.holds[i] | 0 || 1, 1, 60); }); if (Array.isArray(d.layers)) doc.layers.forEach((L, i) => { const z = d.layers[i] && +d.layers[i].z; if (z) L.z = clamp(z, -1, 1); }); if (d.mo && SCREEN === "studio") { if (["loop", "ping", "once"].includes(d.mo.loop)) MT.loop = d.mo.loop; MT.cam = d.mo.cam || null; if (d.mo.fps) W.animFps = clamp(d.mo.fps | 0, 1, 60); } } return ok; };
 const _mtOpen = paintOpen;
-paintOpen = function(meta, data){ MT.cam = null; mtAudioStop(); _mtOpen(meta, data); if (data && data.mo) { if (["loop", "ping", "once"].includes(data.mo.loop)) MT.loop = data.mo.loop; MT.cam = data.mo.cam || null; if (data.mo.fps) setAnimFps(data.mo.fps); } MT.au = null; MT.auId = meta.id; STORE.get(meta.id + ":au").then(a => { if (MT.auId === meta.id) { MT.au = a && Array.isArray(a.tracks) ? a : { tracks: [], bpm: 0 }; mtDecodeAll(); } }).catch(() => { MT.au = { tracks: [], bpm: 0 }; }); mtStripBadges(); if (MT.monOn) mtMonitor(true); };
+paintOpen = function(meta, data){ MT.cam = null; mtAudioStop(); if (_mtOpen(meta, data) === false) return false; if (data && data.mo) { if (["loop", "ping", "once"].includes(data.mo.loop)) MT.loop = data.mo.loop; MT.cam = data.mo.cam || null; if (data.mo.fps) setAnimFps(data.mo.fps); } MT.au = null; MT.auId = meta.id; STORE.get(meta.id + ":au").then(a => { if (MT.auId === meta.id) { MT.au = a && Array.isArray(a.tracks) ? a : { tracks: [], bpm: 0 }; mtDecodeAll(); } }).catch(() => { MT.au = { tracks: [], bpm: 0 }; }); mtStripBadges(); if (MT.monOn) mtMonitor(true); };
 const _mtStart = startPlay, _mtStop = stopPlay;
 startPlay = function(){ _mtStart(); if (W.playing) { MT.lastCycle = 0; mtAudioStart(mtTickOf(W.playBase) / W.animFps); } };
 stopPlay = function(){ _mtStop(); mtAudioStop(); };
@@ -13851,7 +14043,7 @@ const flushSave = () => Promise.resolve().then(() => {
   if (SCREEN === "journal" && typeof jnSaveNow === "function") return jnSaveNow();
   if (SCREEN === "bookv" && typeof bkSaveNow === "function") return bkSaveNow();
   if (SCREEN === "goods" && typeof gdSaveNow === "function") return gdSaveNow();
-}).catch(e => { console.warn(e); });
+}).catch(e => { console.warn(e); return false; });
 function luminaBoot(){
   Object.assign(ICON, XICON);
   document.querySelectorAll("[data-ic]").forEach(b => { if (ICON[b.dataset.ic] && !b.querySelector("svg")) b.insertAdjacentHTML("afterbegin", ICON[b.dataset.ic]); });
