@@ -1374,6 +1374,44 @@
       await restoreDesktop(state);
     }catch{ /* 儲存不可用時維持普通啟動 */ }
   }
+  // 兩個即時桌面共用應用文件，切換時各自更新布局。
+  const liveDesktops=[null,null];
+  let activeDesktop=0;
+  function virtualDesktopControls(dialog,group){
+    const bar=document.createElement('div');
+    bar.className='wos-desktop-switch';
+    bar.setAttribute('role','group');
+    bar.setAttribute('aria-label','虛擬桌面');
+    liveDesktops.forEach((snapshot,index)=>{
+      const b=document.createElement('button');
+      b.type='button';
+      b.textContent='桌面 '+(index+1);
+      b.setAttribute('aria-pressed',String(index===activeDesktop));
+      b.disabled=index===activeDesktop;
+      b.onclick=async()=>{
+        if(busy||index===activeDesktop)return;
+        const valid=snapshot&&snapshot.items.every(i=>wins.includes(i.win)&&i.win.page===i.page);
+        if(valid&&['grid','rows'].includes(snapshot.mode)&&layer.clientHeight<680){
+          toast('請先增加畫面高度再切換');return;
+        }
+        const win=topW();
+        const target=valid?snapshot:{items:[{win}],mode:'',active:win};
+        liveDesktops[activeDesktop]={
+          items:currentDesktopItems().map(i=>({...i,page:i.win.page})),
+          mode:tileMode,active:win
+        };
+        dialog.close();
+        if(await restoreDesktop(target)){
+          activeDesktop=index;
+          liveDesktops[index]=null;
+          topW().layoutButton?.focus({preventScroll:true});
+          toast(b.textContent+(snapshot&&!valid?'・先前的應用已關閉，改用目前視窗':''));
+        }
+      };
+      bar.append(b);
+    });
+    group.append(bar);
+  }
   function desktopControls(dialog){
     for(const [name,state] of desktops){
       if(state.persistent||state.items.some(item=>!wins.includes(item.win)))desktops.delete(name);
@@ -1392,6 +1430,7 @@
     }
     const group=document.createElement('details');
     group.innerHTML='<summary>工作區</summary><form><input required maxlength="32" aria-label="工作區名稱" placeholder="工作區名稱"><label><input type="checkbox">在此瀏覽器保留範本與位置</label><button>儲存目前布局</button></form>';
+    virtualDesktopControls(dialog,group);
     const form=group.querySelector('form'),input=form.querySelector('input');
     form.oninput=()=>input.setCustomValidity('');
     form.onsubmit=e=>{

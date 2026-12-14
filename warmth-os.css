@@ -465,3 +465,4 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-tile-dialog summary {padding:14px 0;cursor:pointer}
 .wos-tile-dialog input:not([type=checkbox]) {width:100%;box-sizing:border-box;padding:10px;font:inherit}
 .wos-tile-dialog details>div {display:grid;grid-template-columns:1fr 64px;gap:6px;overflow-wrap:anywhere}
+.wos-tile-dialog details>.wos-desktop-switch {grid-template-columns:1fr 1fr}
