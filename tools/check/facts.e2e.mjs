@@ -622,6 +622,29 @@ try {
   const voiceExample = await editor.evaluate(() => YWCreate.S.ds.d.distilled);
   assert.match(voiceExample, /電話略/);
   assert.doesNotMatch(voiceExample, /TestCredential|0912345678/);
+  const cards = [{ name: '甲', personality: '安靜' }, { spec: 'chara_card_v2', data: {
+    name: '乙', personality: '善於觀察', creator: '小樹', character_version: '2.4',
+    first_mes: '{{user}}好', scenario: '山中', system_prompt: '未套用指令', post_history_instructions: '未套用提醒',
+    character_book: { entries: [{ content: '原始設定' }] }, customField: '保留內容'
+  } }];
+  await editor.evaluate(() => { YWCreate.S.view = 'import'; YWCreate.S.imp = null; YWCreate.render(); });
+  await creator.locator('[data-imp]').fill(JSON.stringify(cards));
+  await creator.locator('[data-act="imptext"]').click();
+  await creator.locator('[data-card-index]').selectOption('1');
+  await creator.getByText('欄位對照與來源').click();
+  await creator.getByText('作者 · 小樹').waitFor();
+  const mapped = await editor.evaluate(() => YWCreate.S.imp.parsed);
+  assert.equal(mapped.name, '乙');
+  assert.equal(mapped.opening, '你好');
+  assert.match(mapped.background, /山中/);
+  assert.doesNotMatch(JSON.stringify(mapped), /未套用|原始設定|保留內容/);
+  const cardDownload = page.waitForEvent('download');
+  await creator.locator('[data-act="impsource"]').click();
+  assert.deepEqual(JSON.parse(await readFile(await (await cardDownload).path(), 'utf8')), cards);
+  await creator.locator('[data-imp]').fill('{"name":');
+  await creator.locator('[data-act="imptext"]').click();
+  assert.equal(await creator.locator('[data-act="impgo"]').count(), 0);
+  assert.equal(await page.evaluate(() => distillCalls.length), 1);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {

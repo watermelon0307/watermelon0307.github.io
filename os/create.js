@@ -837,7 +837,7 @@
     if (I.parsed) {
       var p = I.parsed;
       h += '<div class="cr-card">' + sec('讀到的角色') + '<div class="cr-pc"><span class="av" data-img="' + esc(p.avatar) + '"><span class="mono">' + mono(p.name) + '</span></span><span style="flex:1;min-width:0"><b>' + esc(p.name || '（沒有名字）') + '</b><small>' + esc(I.note || '') + '</small></span></div>' +
-        (p.intro ? '<p style="margin:10px 2px 0;font-size:13px;line-height:20px;color:#D5DDF5">' + esc(clip(p.intro, 160)) + '</p>' : '') +
+        cardMapping(p) + (p.intro ? '<p style="margin:10px 2px 0;font-size:13px;line-height:20px;color:#D5DDF5">' + esc(clip(p.intro, 160)) + '</p>' : '') +
         '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button type="button" class="cr-btn" data-act="impedit">用詳細創建檢查</button><button type="button" class="cr-btn p" data-act="impgo">直接建立</button></div></div>' + shareCard(true);
     }
     main.innerHTML = h + '</div>';
@@ -1310,6 +1310,38 @@
 
   // ---------- 匯入 ----------
   function str(x) { return typeof x === 'string' ? x.trim() : ''; }
+  var cardSources = new WeakMap();
+  function readCards(input, image, selected) {
+    var cards = Array.isArray(input) ? input : [input], index = selected || 0;
+    var card = cards[index];
+    if (!card || typeof card !== 'object' || Array.isArray(card)) throw Error('角色卡格式有誤');
+    var draft = fromCard(card, image);
+    cardSources.set(draft, { input: input, cards: cards, index: index, image: image });
+    return draft;
+  }
+  function cardMapping(p) {
+    var source = cardSources.get(p);
+    if (!source) return '';
+    var j = source.cards[source.index], data = j.data && (j.spec || j.spec_version) ? j.data : j;
+    var rows = [['名稱', p.name], ['人格', p.intro], ['背景與場景', p.background], ['開場白', p.opening],
+      ['示例', (p.examples || []).length + ' 組'], ['作者', data.creator], ['版本', data.character_version || j.spec_version]];
+    var selection = source.cards.length > 1 ? '<label>選擇要建立的角色<select data-card-index>' + source.cards.map(function (card, i) {
+      var raw = card && (card.data || card.draft || card);
+      return '<option value="' + i + '"' + (i === source.index ? ' selected' : '') + '>' + (i + 1) + ' · ' + esc(raw && raw.name || '未命名') + '</option>';
+    }).join('') + '</select></label>' : '';
+    var inactive = ['system_prompt', 'post_history_instructions', 'character_book', 'alternate_greetings', 'extensions'].filter(function (key) { return data[key]; });
+    return selection + '<details><summary>欄位對照與來源</summary>' + rows.map(function (row) {
+      return '<p>' + row[0] + ' · ' + esc(clip(String(row[1] || '未提供'), 180)) + '</p>';
+    }).join('') + '</details>' + (inactive.length ? '<p class="cr-warn">未自動套用 ' + inactive.join('、') + '</p>' : '') +
+      '<p class="cr-hint">未對應或超長欄位僅保留於原檔。離開前可下載完整來源，可能包含私人資料。</p><button type="button" class="cr-btn" data-act="impsource">下載原始 JSON</button>';
+  }
+  main.addEventListener('change', function (ev) {
+    if (!ev.target.matches('[data-card-index]')) return;
+    var source = cardSources.get(S.imp.parsed);
+    try { S.imp.parsed = readCards(source.input, source.image, Number(ev.target.value)); }
+    catch (err) { toast('這一筆格式有誤，請選擇其他角色'); }
+    render();
+  });
   function fromCard(j, img) {
     var d = blank(); d.mode = 'adv'; d.imported = true;
     if (j && j.app === 'warmth' && j.draft) { d = normalize(Object.assign({}, j.draft, { id: blank().id })); d.imported = true; if (img) d.avatar = img; return d; }   // 角色卡 PNG：圖片當頭像
@@ -1332,16 +1364,7 @@
         if (q && a) d.examples.push({ ctx: '', q: q.trim().slice(0, 120), a: a.trim().slice(0, 240), bad: false });
       });
     }
-    // system_prompt：角色卡常見的英文通用指令（「Write {{char}}'s next reply…」這類）不當成角色的核心規則，只留跟角色有關的
-    // post_history_instructions：照原本的用法，放在聊天紀錄之後的「回覆前提醒」（speech.post），不是放進核心規則
-    // （和 yw-mind.js 的 boiler() 同一套判斷：大多是英文、而且是寫給模型的通用格式指令）
-    var boiler = function (t) {
-      var latin = (t.match(/[A-Za-z]/g) || []).length, han = (t.match(/[\u3400-\u9fff]/g) || []).length;
-      return latin > han * 2 && /(\{\{\s*(char|user|original)\s*\}\}|\bnext reply\b|\bfictional (chat|roleplay)\b|\brole-?play\b|\bin character\b|\basterisks?\b|\bnarrat|\bitalics?\b|\bwrite (in|at least|one reply|\w+'s)|\bavoid repetition\b|\bnsfw\b|\bparagraphs?\b|\bdo not (write|speak|decide) (for|as)\b|\bdescriptive\b|\bdrive the (plot|story)\b)/i.test(t);
-    };
-    var sys = str(c.system_prompt), post = str(c.post_history_instructions);
-    if (sys && !boiler(sys)) d.rules.push(clip(swap(sys).replace(/\s+/g, ' '), 300));
-    if (post && !boiler(post)) d.post = clip(swap(post).replace(/\s+/g, ' '), 300);
+    // 第三方指令只留在來源檔，不自動升為角色規則或回覆提醒。
     // 標籤：中文的當性格標籤；英文分類標籤（fantasy、elf、female…）不是性格，放進世界設定當參考
     var tg = Array.isArray(c.tags) ? c.tags.map(function (t) { return String(t || '').trim(); }).filter(Boolean) : [];
     if (tg.length) {
@@ -1432,7 +1455,7 @@
         if (!j) { toast('這張圖裡沒有角色卡資料（不是角色卡 PNG）'); return; }
         S.busy = 'imp'; render();
         return shrinkImg(f, 640).then(function (blob) { return upload(blob, 'avatar.jpg'); }).catch(function () { return ''; }).then(function (url) {
-          I.parsed = fromCard(j, url); I.note = '角色卡 PNG' + (j.spec ? ' · ' + j.spec : '') + (url ? ' · 圖片當頭像' : '');
+          I.parsed = readCards(j, url); I.note = '角色卡 PNG' + (j.spec ? ' · ' + j.spec : '') + (url ? ' · 圖片當頭像' : '');
         });
       }).catch(function (e) { toast(e && e.message ? e.message : '讀不出這個檔案'); }).then(function () { S.busy = ''; render(); });
       return;
@@ -1449,15 +1472,19 @@
     }
     (D ? D.text(f).then(function (r) { return r.text; }) : f.text()).then(function (t) {
       var j = null; if (/^\s*[{[]/.test(t)) { try { j = JSON.parse(t); } catch (e) { j = null; } }
-      if (Array.isArray(j)) j = j[0];
-      if (j && typeof j === 'object') { I.parsed = fromCard(j); I.note = 'JSON' + (j.spec ? ' · ' + j.spec : j.app === 'warmth' ? ' · 餘溫角色' : ''); render(); return; }
+      if (!j && (/\.json$/i.test(f.name) || /^\s*(?:\{|\[\s*[\{\]])/.test(t))) { toast('JSON 格式有誤，請檢查括號與引號'); return; }
+      if (j && typeof j === 'object') { I.parsed = readCards(j); I.note = 'JSON' + (j.spec ? ' · ' + j.spec : j.app === 'warmth' ? ' · 餘溫角色' : ''); render(); return; }
       I.text = t.slice(0, 20000); I.from = ''; render(); toast('讀到文字設定了，按「整理成角色設定」');
     }).catch(function () { toast('讀不出這個檔案'); });
   }
   function importText() {
     var I = S.imp, t = String(I.text || '').trim();
     if (!t) { toast('先貼上角色設定的文字'); return; }
-    if (/^\s*[{[]/.test(t)) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } if (j) { if (Array.isArray(j)) j = j[0]; I.parsed = fromCard(j); I.note = 'JSON'; render(); return; } }
+    if (/^\s*(?:\{|\[\s*[\{\]])/.test(t)) {
+      try { I.parsed = readCards(JSON.parse(t)); I.note = 'JSON'; }
+      catch (err) { I.parsed = null; toast('JSON 或角色卡格式有誤，請檢查後重試'); }
+      render(); return;
+    }
     S.busy = 'imp'; render();
     var sys = '你是角色設定整理師。把使用者貼的角色設定（可能很亂、可能是別的 App 的格式）整理成 JSON，只用原文裡有的內容，沒寫的欄位留空字串或空陣列。只輸出 JSON：' +
       '{"name":"","gender":"男|女|其他|","age":"","occupation":"","persona":"性格與為人","background":"背景","appearance":"外貌","tags":{"core":[],"contrast":""},"likes":[],"dislikes":[],"speech":{"catchphrases":[],"callUser":""},"opening":"第一句話","relation":"和使用者的關係"}';
@@ -1586,6 +1613,15 @@
       case 'sugapply': { var n = 0; S.sheet.rows.forEach(function (rw) { if (!rw.on) return; n++; if (rw.k === 'secrets') { var s3 = rw.v.slice(0, 3); while (s3.length < 3) s3.push(''); d.secrets = s3.concat(d.secrets.slice(3)); } else d[rw.k] = JSON.parse(JSON.stringify(rw.v)); }); saveDraft(); closeSheet(); render(); toast(n ? '填好了 ' + n + ' 項，還是可以自己改' : '沒有勾選任何一項'); break; }
       case 'preview': openSheet('<h3 id="sh-title">角色預覽</h3><p class="sub">建立前看看 TA 的樣子。</p><div class="cr-card">' + charCard() + '</div><div class="cr-card">' + chatPreview() + '</div><div style="margin-top:12px">' + socialCard() + '</div><div style="margin-top:12px">' + shareCard() + '</div><button type="button" class="cr-btn p" style="width:100%;margin-top:14px" data-act="create">' + svg(IC.spark) + '建立角色</button>'); break;
       case 'create': if (!sheet.hidden) closeSheet(); create(); break;
+      case 'impsource': {
+        var source = cardSources.get(S.imp.parsed);
+        if (!source) return;
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(source.input, null, 2)], { type: 'application/json' }));
+        link.download = 'character-source.json'; link.click();
+        setTimeout(function () { URL.revokeObjectURL(link.href); }, 2000);
+        break;
+      }
       case 'impfile': pickImport(); break;
       case 'imptext': importText(); break;
       case 'impedit': if (S.imp && S.imp.parsed) { var pd = normalize(S.imp.parsed); pd.mode = 'adv'; pd.sec = 'basic'; S.d = pd; S.view = 'adv'; saveDraft(); render(); } break;
