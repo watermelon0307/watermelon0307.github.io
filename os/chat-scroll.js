@@ -253,11 +253,11 @@
     function threadLen() { var s = inst.state || {}; return ((s.threads || {})[s.who] || []).length; }
     function mark() {
       var el = listEl(), f = el && firstMsg(el);
-      older.anchor = f ? { el: el, id: f.getAttribute('data-xmid'), y: f.getBoundingClientRect().top - el.getBoundingClientRect().top } : null;
+      older.anchor = f ? { who:inst.state.who, el: el, id: f.getAttribute('data-xmid'), y: f.getBoundingClientRect().top - el.getBoundingClientRect().top } : null;
     }
     function settle() {
       var a = older.anchor; if (!a) return;
-      var el = listEl(); if (el !== a.el) { older.anchor = null; return; }
+      var el = listEl(); if (inst.state.who !== a.who || el !== a.el) { older.anchor = null; return; }
       var f = null, l = el.querySelectorAll('[data-xmid]');
       for (var i = 0; i < l.length; i++) { if (l[i].getAttribute('data-xmid') === a.id && l[i].getClientRects().length) { f = l[i]; break; } }
       if (!f) return;
@@ -265,14 +265,16 @@
       if (Math.abs(d) >= 1) el.scrollTop += d;
     }
     function busyUi() { var r = W.root(); return !!(r && r.classList && r.classList.contains('xo-multi')); }
-    function wantOlder() {
+    inst.__retryOlder = () => wantOlder(true);
+    function wantOlder(retry) {
       var el = listEl(), s = inst.state || {};
-      if (!el || older.busy || !inChat() || !inst.__loadOlder || S.state().stick) return;
-      if (el.scrollTop > Math.max(700, el.clientHeight * 1.5)) return;
+      if (!el || older.busy || !inChat() || !inst.__loadOlder) return;
+      if (!retry && (S.state().stick || inst.__threadStatus?.(s.who)==='older')) return;
+      if (!retry && el.scrollTop > Math.max(700, el.clientHeight * 1.5)) return;
       if (inst.__olderEnd && inst.__olderEnd(s.who)) return;
       var who = s.who;
       older.busy = true;
-      inst.__loadOlder(who, { before: mark }).then(function (n) {
+      inst.__loadOlder(who, { before: () => { if (inst.state.who === who) mark(); } }).then(function (n) {
         if (!n) { older.anchor = null; older.busy = false; return; }
         // 位置是在 componentDidUpdate 裡對的（下面，畫面更新的同一格、還沒畫出來之前）。
         // React 可能晚一點才真的更新畫面，所以這裡等到新的那一頁出現在最上面，再對一次（圖片還沒有高度時會差幾 px）才放手。

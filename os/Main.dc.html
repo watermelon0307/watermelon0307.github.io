@@ -2554,9 +2554,9 @@ class Component extends DCLogic {
       chv: { t: s.view === 'chat' ? 'none' : 'translateX(104%)', vis: s.view === 'chat' ? 'visible' : 'hidden', shift: (s.side ? -60 : (s.sdrag ? s.sdx * 0.18 : 0)).toFixed(1), shTr: s.sdrag ? 'none' : 'transform .45s cubic-bezier(.2,.9,.2,1)', tabOp: s.side ? 0 : 1, hintOp: s.hint && !s.call && s.view === 'chat' && !s.side ? 1 : 0 },
       toInbox: () => this.setState({ view: 'inbox', side: false, sheet: '' }),
       threadStatus: {
-        visible: !!threadStatus, failed: threadStatus === 'failed',
-        label: threadStatus === 'failed' ? '無法更新聊天紀錄' : '正在載入聊天紀錄…',
-        retry: () => this.__loadThread?.(s.who).catch(() => {})
+        visible: !!threadStatus, failed: threadStatus === 'failed' || threadStatus === 'older',
+        label: threadStatus === 'older' ? '無法載入更早的訊息' : threadStatus === 'failed' ? '無法更新聊天紀錄' : '正在載入聊天紀錄…',
+        retry: () => threadStatus === 'older' ? this.__retryOlder?.() : this.__loadThread?.(s.who).catch(() => {})
       },
       cs: { id: csId, shape: LK.shape === 'soft' ? 'def' : 'custom', dark: thK === 'mist' ? '' : 'cs-dark', form: window.YWCharacterTheme?.className(this.__live?.charOf?.[s.who]?.id) || '' },
       fm: { on: false, label: '', to: '', aria: '', go: () => {} },

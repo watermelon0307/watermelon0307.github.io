@@ -529,6 +529,26 @@ async function run(BR) {
   await status.waitFor({state:'detached',timeout:4000});
   ok(await dm.evaluate(()=>{WOS.api=retryApi;return retryAttempts>=2 && !WOS.instance().__threadStatus(pendingKey);}),
     '回到原對話可重試並清除提示');
+  const older=await dm.evaluate(async()=>{
+    const i=WOS.instance(), key=i.state.who, original=WOS.api;
+    const ids=()=>i.state.threads[key].map(m=>m.id).join(',');
+    const before=ids();
+    WOS.api=(path,opt)=>path.includes('?limit=41&before=') ? Promise.reject(Error('offline')) : original(path,opt);
+    try { await i.__loadOlder(key); } finally { WOS.api=original; }
+    return before===ids() && !i.__olderEnd(key);
+  });
+  ok(older && (await status.innerText()).includes('更早'),'歷史分頁失敗保留原訊息並可重試');
+  await status.locator('button').evaluate(el=>el.click());
+  await status.waitFor({state:'detached',timeout:4000});
+  const deep=await dm.evaluate(async()=>{
+    const i=WOS.instance(), key=i.state.who, original=WOS.api;
+    const prior=i.state.threads[key];
+    WOS.api=(path,opt)=>path.includes('?limit=100&before=') ? Promise.reject(Error('offline')) : original(path,opt);
+    try { await i.__loadThread(key); } catch {} finally { WOS.api=original; }
+    return [prior.length,i.state.threads[key]===prior,i.__threadStatus(key)];
+  });
+  ok(deep[0]>60 && deep[1] && deep[2]==='failed','重試可讀取更早訊息，深層重新整理失敗不截短紀錄',deep);
+  await dm.evaluate(()=>{const i=WOS.instance();i.__trimThread(i.state.who,60);});
   const race = await dm.evaluate(async () => {
     const i = WOS.instance(), key = i.state.who;
     const old = WOS.api, waits=[];

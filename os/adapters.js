@@ -2481,7 +2481,8 @@
     var loadRound = 0, threadRound = Object.create(null);
     inst.__threadStatus = function (key) {
       const active = threadRound[key];
-      return active && active.conv === convOf[key] ? active.status : '';
+      if (active && active.conv === convOf[key] && active.status) return active.status;
+      return convOf[key] && olderFailed[key] === convOf[key] ? 'older' : '';
     };
     function loadThread(key) {
       var conv = convOf[key];
@@ -2505,12 +2506,13 @@
           var first = rows.length ? Number(rows[0].createdAt) || 0 : 0;
           if (deepTs == null || !first || first <= deepTs || pages++ >= 40) return rows;
           return W.api(base + '?limit=100&before=' + (first + 1)).then(function (r2) {
-            r2 = (Array.isArray(r2) ? r2 : []).filter(function (m) { return m && !have[m.id]; });
+            if (!Array.isArray(r2)) throw new Error('歷史訊息格式錯誤');
+            r2 = r2.filter(function (m) { return m && !have[m.id]; });
             if (!r2.length) return rows;
             r2.forEach(function (m) { have[m.id] = true; });
             rows = r2.concat(rows);
             return more();
-          }, function () { return rows; });
+          });
         }
         return more();
       }).then(function (rows) {
@@ -2567,7 +2569,7 @@
 
     // 往上翻再補（os/chat-scroll.js 快滑到頂時叫）：一次補一頁更早的，沒有更早的就記下來不再問。
     // 進聊天室只裝最新 60 則（loadThread），所以幾千則的對話打開也一樣快；看完舊的回到最新或離開時再收回（__trimThread）。
-    var OLDER_PAGE = 40, olderBusy = {}, olderEnd = {}, olderCur = {};
+    var olderFailed = Object.create(null), OLDER_PAGE = 40, olderBusy = {}, olderEnd = {}, olderCur = {};
     inst.__loadOlder = function (key, hooks) {
       var conv = convOf[key];
       if (!conv || olderBusy[key] || olderEnd[conv.id]) return Promise.resolve(0);
@@ -2576,10 +2578,21 @@
       cur().forEach(function (m) { if (m.srv && m.ts && (oldest == null || m.ts < oldest)) oldest = m.ts; });
       if (oldest == null) return Promise.resolve(0);
       olderBusy[key] = true;
+      const round = threadRound[key];
+      function failed() {
+        olderBusy[key] = false;
+        if (convOf[key] === conv && threadRound[key] === round) {
+          olderFailed[key] = conv;
+          if (inst.state.who === key) inst.setState({});
+        }
+        return 0;
+      }
       // before 是「早於」：同一毫秒寫進去的幾則可能被切在兩頁中間，所以多問 1 毫秒（也就多要 1 則），已經有的再濾掉
       return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + (OLDER_PAGE + 1) + '&before=' + (oldest + 1)).then(function (rows) {
         olderBusy[key] = false;
-        if (convOf[key] !== conv) return 0;
+        if (convOf[key] !== conv || threadRound[key] !== round) return 0;
+        if (!Array.isArray(rows)) return failed();
+        if (olderFailed[key]) { delete olderFailed[key]; inst.setState({}); }
         var have = {}; cur().forEach(function (m) { if (m.sid) have[m.sid] = true; });
         var all = Array.isArray(rows) ? rows : [];
         rows = all.filter(function (m) { return m && !have[m.id]; });
@@ -2592,7 +2605,7 @@
         var th = Object.assign({}, inst.state.threads); th[key] = add.concat(cur());
         inst.setState({ threads: th });
         return add.length;
-      }, function () { olderBusy[key] = false; return 0; });
+      }, failed);
     };
     inst.__olderEnd = function (key) { var conv = convOf[key]; return !conv || !!olderEnd[conv.id]; };
     // 收回：只留最新 keep 則（翻過很多舊訊息之後，畫面上的元素不會一直留著拖慢打字和捲動）
