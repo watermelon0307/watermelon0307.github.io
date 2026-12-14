@@ -559,8 +559,7 @@
         { id: 'counter', n: '郵務櫃檯', k: 'counter', x: 20, w: 140, code: 'PO-001', c: '#9A7050', c2: '#E6C36A', desc: '櫃檯上擺著膠帶、紙箱和印泥。',
           acts: [
             { t: '打包包裹', m: 15, cost: 40, give: { 'ce.parcel': 1 }, skill: { craft: 1 }, msg: ['紙箱四個角都貼得好好的。'] },
-            { t: '寄出包裹', m: 10, need: { item: { 'ce.parcel': 1 } }, take: { 'ce.parcel': 1 }, cost: 120, fx: { mood: 6 }, msg: ['包裹貼上條碼，明天就到。'] },
-            { t: '寄信通知失主', m: 15, need: { flag: 'ce_tag_handed', noflag: 'ce_tag_letter' }, cost: 30, flag: { ce_tag_letter: 1 }, fx: { mood: 6 }, msg: ['老吳查了吊牌上的地址，幫你把信寄出去：「好心會有好報的。」'] }
+            { t: '寄出包裹', m: 10, need: { item: { 'ce.parcel': 1 } }, take: { 'ce.parcel': 1 }, cost: 120, fx: { mood: 6 }, msg: ['包裹貼上條碼，明天就到。'] }
           ] },
         { id: 'scale', n: '包裹磅秤', k: 'crate', x: 180, w: 50, code: 'PO-002', c: '#8A8A90', desc: '指針會晃，要等它停下來。',
           acts: [
@@ -624,10 +623,10 @@
             { t: '刷市民卡進站', m: 2, need: { item: { 'ce.citizen_card': 1 } }, go: 'transit', msg: ['嗶，九折。'] },
             { t: '幫旅客指路', m: 10, skill: { work: 1 }, fx: { mood: 5 }, msg: ['你幫一位阿嬤找到第二月台。'] }
           ] },
-        { id: 'bench', n: '月台長椅', k: 'bench', x: 170, code: 'CS-004', c: '#FFB000', desc: '等車的人坐在這裡，椅子下面好像有東西。',
+        { id: 'bench', n: '月台長椅', k: 'bench', x: 170, code: 'CS-004', c: '#FFB000', desc: '等車的人坐在這裡。椅子底下偶爾會有人掉東西。',
           acts: [
             { t: '坐著等車', m: 15, fx: { energy: 5 }, msg: ['列車進站的風吹亂了頭髮。'] },
-            { t: '撿起椅下的吊牌', m: 3, need: { noflag: 'ce_tag_found' }, give: { 'ce.lost_tag': 1 }, flag: { ce_tag_found: 1 }, daily: 1, ex: 'think', msg: ['是一個手縫的行李吊牌，上面繡著一隻小鯨魚和地址。'] }
+            { t: '看人來人往', m: 10, fx: { mood: 4 }, msg: ['趕車的、送行的、剛到的。每個人都拖著一段你不知道的故事。'] }
           ] },
         { id: 'bento', n: '鐵路便當攤', k: 'counter', x: 290, code: 'CS-005', c: '#C8A070', c2: '#8A2A1A', desc: '排骨便當的香味飄滿大廳。',
           acts: [
@@ -646,8 +645,7 @@
           ] },
         { id: 'lost', n: '失物招領處', k: 'counter', x: 560, w: 120, code: 'CS-008', c: '#5A6070', c2: '#FFB000', desc: '架上排著雨傘、玩偶、手套，每一件都有編號。',
           acts: [
-            { t: '交出行李吊牌', m: 10, need: { item: { 'ce.lost_tag': 1 } }, take: { 'ce.lost_tag': 1 }, flag: { ce_tag_handed: 1 }, fx: { mood: 6 }, msg: ['林姐登記好說：「有地址，你可以去郵局寄信通知失主喔。」'] },
-            { t: '領取失主謝禮', m: 10, need: { flag: 'ce_tag_letter', noflag: 'ce_tag_reward' }, give: { 'ce.thanks_card': 1, 'ce.keychain': 1 }, flag: { ce_tag_reward: 1 }, daily: 1, fx: { mood: 20 }, ex: 'happy', msg: ['失主寄來一張謝卡和一個小鯨魚鑰匙圈：「那是奶奶縫給我的，謝謝你。」'] },
+            { t: '問有沒有我掉的東西', m: 5, msg: ['林姐翻了翻登記簿：「今天沒有你的東西。這算好消息。」'] },
             { t: '幫忙整理失物', m: 60, earn: 280, daily: 1, skill: { work: 1 }, game: { id: 'sort', bins: ['雨具', '衣物配件', '玩偶', '文具'], n: 10, items: [['折疊傘', 0], ['長柄傘', 0], ['雨衣', 0], ['毛線手套', 1], ['圍巾', 1], ['帽子', 1], ['小熊玩偶', 2], ['兔子吊飾', 2], ['恐龍娃娃', 2], ['原子筆', 3], ['筆記本', 3], ['鉛筆盒', 3]] }, msg: ['架子分得清清楚楚，林姐請你吃便當的錢。'] }
           ] },
         { id: 'clock', n: '大廳四面鐘', k: 'clock', x: 440, y: 14, w: 44, h: 44, code: 'CS-009', desc: '車站的地標，大家都約在這裡見面。',
