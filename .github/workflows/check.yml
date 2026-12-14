@@ -50,6 +50,7 @@ jobs:
           node tools/cloud-save-test/chat-queue.test.mjs
           node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy
           node tools/check/offline.test.mjs
+          node tools/check/diagnostics.test.mjs
       - name: 安裝 Playwright（Chromium）
         run: |
           npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
