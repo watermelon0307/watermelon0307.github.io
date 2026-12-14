@@ -6,7 +6,10 @@ process.chdir(fileURLToPath(new URL('../../',import.meta.url)));
 const read=p=>fs.readFileSync(p,'utf8');
 const series=JSON.parse(read('tools/roles/series.json'));
 const db=JSON.parse(Buffer.from(read('index.app.js').match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1],'base64'));
-const aliases=new Map([['主播女孩重度依賴|超絕最可愛天使醬','official_kangel']]);
+const aliases=new Map([
+  ['凸變英雄X|洛璃','official_herox_loli'],
+  ['凸變英雄X|龍少','official_herox_dragon'],
+  ['主播女孩重度依賴|超絕最可愛天使醬','official_kangel']]);
 const rows=read('tools/roles/roster.txt').trim().split('\n');
 const used=new Set(),titles=new Set(),pending=[],done=[],review=[],expanded=[];
 const waiting=[],unconfirmed=[];
@@ -38,7 +41,7 @@ for(const [i,row] of rows.entries()){
       }else assert(card.avatar?.startsWith('/avatars/') && fs.existsSync('.'+card.avatar),name);
       const note=card.showcase?.profile?.find(([key])=>key==='頭像來源')?.[1];
       if(note && note.includes('待核對'))unconfirmed.push('- 《'+title+'》'+name+'　'+note+'。');
-      added.push(name);
+      added.push(name===card.name?name:name+'（庫名「'+card.name+'」）');
     }else if(Object.values(series[pack]?.reviewed||{}).some(r=>r.id===card.id)){
       assert(card.showcase?.chapter?.dialogue?.length===3 && fs.existsSync('.'+card.showcase.still),card.name);
       updated.push(card.name);

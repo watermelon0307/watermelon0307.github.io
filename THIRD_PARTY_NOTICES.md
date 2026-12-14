@@ -692,3 +692,14 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 魂電 | /avatars/herox-soul.jpg | [第 6 集・楊澄](https://static.tvmaze.com/uploads/images/original_untouched/568/1420381.jpg) |
 | 幸運青 | /avatars/herox-cyan.jpg | [第 8 集・青](https://static.tvmaze.com/uploads/images/original_untouched/570/1426098.jpg) |
 | 女王 | /avatars/herox-queen.jpg | [第 12 集・女王](https://artworks.thetvdb.com/banners/v4/episode/11055685/screencap/6856d38a868eb.jpg) |
+
+## 《凸變英雄X》默殺、羅莉、阿虎、梁龍角色頭像
+
+李豪凌原作。[動畫官網人物表](https://tbhx.net/character/)與 [Bangumi 中文配音](https://bgm.tv/subject/405212/characters)。資料參考 [默殺](https://bgm.tv/character/161134)、[羅莉](https://bgm.tv/character/161136)、[阿虎](https://bgm.tv/character/161138)、[梁龍](https://bgm.tv/character/161133)。分集依 TVmaze [第 13 集](https://www.tvmaze.com/episodes/3285962/to-be-hero-x-1x13-tough-girl)、TheTVDB 第 [15](https://thetvdb.com/series/to-be-hero-x/episodes/11069544)、[22](https://thetvdb.com/series/to-be-hero-x/episodes/11069551) 集與[官網分集](https://tbhx.net/story/)第 23 集。© bilibili/BeDream, Aniplex。官網註明禁止未經授權使用。未核實公開再散布許可，圖片不適用專案授權，未部署。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 默殺 | /avatars/herox-blade.jpg | [第 15 集・王一](https://artworks.thetvdb.com/banners/v4/episode/11069544/screencap/687127e6aa343.jpg) |
+| 羅莉 | /avatars/herox-loli.jpg | [第 13 集・羅莉](https://static.tvmaze.com/uploads/images/original_untouched/576/1440737.jpg) |
+| 阿虎 | /avatars/herox-ahu.jpg | [第 23 集・第 1 張](https://tbhx.net/story/SYS/CONTENTS/story_4164_photo_1756791940446580574) |
+| 梁龍 | /avatars/herox-dragon.jpg | [第 22 集・梁龍](https://artworks.thetvdb.com/banners/v4/episode/11069551/screencap/68b3b620767c8.jpg) |

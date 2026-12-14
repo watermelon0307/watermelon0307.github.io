@@ -807,20 +807,23 @@
     "title": "凸變英雄X",
     "en": "TO BE HERO X",
     "author": "李豪凌",
-    "count": 6,
+    "count": 10,
     "chapters": true,
     "world": "urban",
     "category": "fantasy",
     "students": [
       "soul",
       "cyan",
-      "queen"
+      "queen",
+      "loli"
     ],
     "portraitFocus": {
       "nice": 75,
       "soul": 55,
       "cyan": 28,
-      "queen": 28
+      "queen": 28,
+      "loli": 64,
+      "ahu": 45
     },
     "imageCredit": "頭像採用動畫分集畫面，含 TVmaze 和作品官網的分集劇照",
     "labels": {
@@ -829,7 +832,11 @@
       "s1_4": "第 1 集・第 5 張",
       "tv06": "第 6 集・楊澄",
       "tv08": "第 8 集・青",
-      "tdS01E12": "第 12 集・女王"
+      "tdS01E12": "第 12 集・女王",
+      "tdS01E15": "第 15 集・王一",
+      "tv13": "第 13 集・羅莉",
+      "s23_0": "第 23 集・第 1 張",
+      "tdS01E22": "第 22 集・梁龍"
     },
     "sources": {
       "tv24": "https://static.tvmaze.com/uploads/images/original_untouched/644/1611100.jpg",
@@ -837,7 +844,11 @@
       "s1_4": "https://tbhx.net/story/SYS/CONTENTS/story_4001_photo_1743576582053456363",
       "tv06": "https://static.tvmaze.com/uploads/images/original_untouched/568/1420381.jpg",
       "tv08": "https://static.tvmaze.com/uploads/images/original_untouched/570/1426098.jpg",
-      "tdS01E12": "https://artworks.thetvdb.com/banners/v4/episode/11055685/screencap/6856d38a868eb.jpg"
+      "tdS01E12": "https://artworks.thetvdb.com/banners/v4/episode/11055685/screencap/6856d38a868eb.jpg",
+      "tdS01E15": "https://artworks.thetvdb.com/banners/v4/episode/11069544/screencap/687127e6aa343.jpg",
+      "tv13": "https://static.tvmaze.com/uploads/images/original_untouched/576/1440737.jpg",
+      "s23_0": "https://tbhx.net/story/SYS/CONTENTS/story_4164_photo_1756791940446580574",
+      "tdS01E22": "https://artworks.thetvdb.com/banners/v4/episode/11069551/screencap/68b3b620767c8.jpg"
     },
     "profiles": {
       "x": {
@@ -881,6 +892,33 @@
         "blood": "O",
         "zhCast": "劉校妤",
         "cast": "花澤香菜"
+      },
+      "blade": {
+        "zhCast": "魅影之聲",
+        "cast": "中村悠一",
+        "birthday": "08-28",
+        "height": "180 cm",
+        "blood": "AB"
+      },
+      "loli": {
+        "zhCast": "錢琛",
+        "cast": "佐倉綾音",
+        "birthday": "12-01",
+        "height": "160 cm",
+        "blood": "O"
+      },
+      "ahu": {
+        "zhCast": "張福正",
+        "cast": "山寺宏一",
+        "birthday": "05-04",
+        "height": "30 cm"
+      },
+      "dragon": {
+        "zhCast": "陳張太康",
+        "cast": "内山昂輝",
+        "birthday": "02-14",
+        "height": "178 cm",
+        "blood": "B"
       }
     }
   }
