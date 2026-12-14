@@ -499,8 +499,19 @@ try {
   });
   const draftCheck = await editor.evaluate(() => {
     const C = YWCreate, key = 'warmth.create.drafts';
+    C.S.d.history = [
+      { from: 'user', text: '週末去散步', at: 1234, extra: 'TestCredential' },
+      { from: 'char', text: 'api_key=TestCredential0123456789', at: 1235 },
+      { from: 'char', text: '電話 0912345678', at: 1236 }
+    ];
+    C.S.d.historyNote = 'password=TestCredential';
+    C.S.d.historySource = 'paste';
     C.saveDraft(true);
     const saved = JSON.parse(localStorage.getItem(key)).find(d => d.id === C.S.d.id);
+    const liveHistory = C.S.d.history[1].text;
+    delete C.S.d.history;
+    delete C.S.d.historyNote;
+    delete C.S.d.historySource;
     const label = document.querySelector('[data-saved]').textContent;
     const setItem = Storage.prototype.setItem;
     try {
@@ -509,10 +520,16 @@ try {
         return setItem.call(this, k, v);
       };
       C.goBack();
-      return { saved: saved.memories, label, live: C.S.d.memories[1], view: C.S.view,
+      return { history: saved.history, note: saved.historyNote, liveHistory, saved: saved.memories, label, live: C.S.d.memories[1], view: C.S.view,
         failed: document.querySelector('[data-saved]').textContent };
     } finally { Storage.prototype.setItem = setItem; }
   });
+  assert.deepEqual(draftCheck.history, [
+    { from: 'user', text: '週末去散步', at: 1234 },
+    { from: 'char', text: '電話 （電話略）', at: 1236 }
+  ]);
+  assert.equal(draftCheck.note, '');
+  assert.match(draftCheck.liveHistory, /TestCredential/);
   assert.deepEqual(draftCheck.saved, ['喜歡在公園散步', '']);
   assert.match(draftCheck.label, /遮蔽或略過/);
   assert.match(draftCheck.live, /TestCredential/);

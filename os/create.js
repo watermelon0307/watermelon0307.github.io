@@ -170,7 +170,7 @@
   }
   function draftCopy(d) {
     var changed = false;
-    var memories = d.memories.map(function (text) {
+    function cleanText(text) {
       if (!text) return '';
       try {
         var check = window.parent.ywMind.pm.secrets(String(text));
@@ -178,11 +178,24 @@
           if (check.clean !== text) changed = true;
           return check.clean;
         }
-      } catch (e) { /* 無法檢查時不把這條記憶寫入草稿 */ }
+      } catch (e) { /* 無法檢查時不把原文寫入草稿 */ }
       changed = true;
       return '';
-    });
-    return { value: Object.assign({}, d, { memories: memories }), changed: changed };
+    }
+    var value = Object.assign({}, d, { memories: d.memories.map(cleanText) });
+    if (Array.isArray(d.history)) {
+      value.history = [];
+      d.history.forEach(function (message) {
+        if (!message || typeof message.text !== 'string') { changed = true; return; }
+        var text = cleanText(message.text);
+        if (!text.trim()) return;
+        value.history.push({ from: message.from === 'user' ? 'user' : 'char', text: text,
+          at: Number.isFinite(message.at) ? message.at : 0 });
+      });
+    }
+    if (d.historyNote) value.historyNote = cleanText(d.historyNote);
+    if (d.historySource && !['paste', 'deepseek', 'import'].includes(d.historySource)) value.historySource = 'import';
+    return { value: value, changed: changed };
   }
   function saveDraft(now) {
     // 角色設定（改已經建好的角色）：不存進「我的草稿」，交給 create-edit.js 記「還沒儲存」
@@ -197,7 +210,7 @@
       if (saved) L.unshift(saved.value);
       var ok = lsSet(DKEY, L.slice(0, 20));
       var label = !ok ? '草稿未儲存，請檢查裝置空間' : !saved ? '' :
-        saved.changed ? '草稿已存，部分記憶已遮蔽或略過' : '草稿已儲存';
+        saved.changed ? '草稿已存，部分記憶或聊天已遮蔽或略過' : '草稿已儲存';
       if ((!ok || (saved && saved.changed)) && label !== draftLabel(d)) toast(label);
       draftStatus.set(d, label);
       var s = $('[data-saved]'); if (s) s.textContent = label;
