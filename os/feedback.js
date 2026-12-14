@@ -41,7 +41,14 @@
   var FROM = DIAG?.pageName?.(H.from) || '';
   function pageName(p) { try { var O = TOP.WarmthOS; return (O && O.pageName && O.pageName(p)) || p; } catch (e) { return p; } }
   var S = { tab: 'write', kind: KINDS.filter(function (k) { return H[k[0]] === true; }).map(function (k) { return k[0]; })[0] || (/pay/.test(location.hash) ? 'pay' : 'bug'), title: '', body: '', contact: '', shot: null, diagOn: false, diag: null, list: null, sending: false };
-  var queueKey = 'warmth.feedback.queue';
+  var owner = OF?.accountId || '';
+  var legacyKey = 'warmth.feedback.queue';
+  var queueKey = owner ? legacyKey + '.' + owner : legacyKey;
+  function sameOwner() { return owner === (OF?.accountId || ''); }
+  function unassigned() {
+    try { return JSON.parse(localStorage.getItem(legacyKey) || '[]').length || 0; }
+    catch { return 0; }
+  }
   function readQueue() {
     var rows = JSON.parse(localStorage.getItem(queueKey) || '[]');
     if (!Array.isArray(rows)) throw new Error('回報紀錄格式錯誤');
@@ -57,7 +64,7 @@
     localStorage.setItem(queueKey, JSON.stringify(rows));
   }
   function seen() { try { return JSON.parse(lsGet('warmth.feedback.seen', '{}')) || {}; } catch (e) { return {}; } }
-  function canSend() { return !!(OF && OF.base && OF.signedIn && OF.feedback); }
+  function canSend() { return !!(owner && sameOwner() && OF && OF.base && OF.signedIn && OF.feedback); }
   // 從哪個畫面來的（診斷資訊裡最近開過的畫面，跳過這一頁）
   function lastPage(d) { if (FROM) return FROM; var ps = (d && d.pages) || []; for (var i = ps.length - 1; i >= 0; i--) if (ps[i] !== 'Feedback') return ps[i]; return ''; }
 
@@ -82,7 +89,7 @@
       '<div class="fb-diag"><button type="button" class="fb-row" role="switch" data-f="diag" aria-checked="' + S.diagOn + '"><span><b>附上診斷資訊</b><small>版本、裝置、最近的程式錯誤、模型連線類型' + (FROM ? '，和你剛剛在的畫面（' + esc(pageName(FROM)) + '）' : '') + '。不含金鑰和聊天內容。</small></span><i class="fb-sw" aria-hidden="true"></i></button>' +
         '<details id="fbdet"><summary>看看會附上什麼</summary><pre id="fbpre">讀取中…</pre></details></div>' +
       '<button type="button" class="fb-go" data-f="send">' + svg('<path d="M4 12l16-7-6 16-2.5-6.5z"/>') + '送出</button>' +
-      '<p class="fb-note">' + (canSend() ? '送出後可以在「我的回報」看到處理進度和回覆。' : '<b>現在連不到官方後端</b>（還沒登入，或後端還沒部署）：會先存在這台裝置，之後自動補送。') + '</p></div>';
+      '<p class="fb-note">' + (canSend() ? '送出後可以在「我的回報」看到處理進度和回覆。' : '<b>現在連不到官方後端</b>（還沒登入，或後端還沒部署）：會先存在這台裝置。未登入時建立的回報需登入後到「我的回報」確認補送。') + '</p></div>';
     var ti = document.getElementById('fbtitle'), bd = document.getElementById('fbbody'), ct = document.getElementById('fbcontact');
     ti.addEventListener('input', function () { S.title = ti.value; });
     ct.addEventListener('input', function () { S.contact = ct.value; });
@@ -118,6 +125,7 @@
   function send(btn) {
     var body = S.body.trim();
     if (body.length < 4) { toast('內容寫多一點點，我們才看得懂'); document.getElementById('fbbody').focus(); return; }
+    if (!sameOwner()) { toast('帳號已變更，請重新開啟回報頁。'); return; }
     if (S.sending) return;
     S.sending = true; btn.disabled = true; btn.textContent = '送出中…';
     var consent = view.querySelector('[data-f="diag"]');
@@ -146,7 +154,7 @@
   function done(queued) {
     S.sending = false; S.title = ''; S.body = ''; S.shot = null; S.diagOn = false; S.diag = null; S.list = null;
     view.innerHTML = '<div class="fb-done"><span class="fb-seal">' + svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '</span><b>' + (queued ? '先存在這台裝置了' : '收到了，謝謝你') + '</b>' +
-      '<p>' + (queued ? '現在連不到官方後端，等可以連上的時候會自動送出。' : '我們會一則一則看。處理的進度和回覆，<br>都會出現在「我的回報」。') + '</p>' +
+      '<p>' + (queued ? (owner ? '下次用同一帳號開啟回報頁會自動補送。' : '請登入後到「我的回報」確認補送。') : '我們會一則一則看。處理的進度和回覆，<br>都會出現在「我的回報」。') + '</p>' +
       '<div><button type="button" class="fb-btn" data-f="tab" data-t="mine">看我的回報</button> <button type="button" class="fb-btn" data-f="again">再寫一則</button></div></div>';
   }
   // 存在這台裝置、還沒送出的
@@ -190,7 +198,8 @@
   // ---------- 我的回報 ----------
   function renderMine() {
     var q = queue();
-    view.innerHTML = '<div>' + (q.length ? '<div class="fb-queue">還有 ' + q.length + ' 則存在這台裝置、還沒送出。<button type="button" class="fb-btn" data-f="flush" style="height:32px;margin:6px 0 0">現在送出</button></div>' : '') + '<div id="fblist"><p class="fb-empty">讀取中…</p></div></div>';
+    var legacy = canSend() && unassigned() ? '<div class="fb-queue">這台裝置有未綁定帳號的待送回報。<button type="button" class="fb-btn" data-f="adopt">確認歸屬並補送</button></div>' : '';
+    view.innerHTML = '<div>' + legacy + (q.length && canSend() ? '<div class="fb-queue">還有 ' + q.length + ' 則存在這台裝置、還沒送出。<button type="button" class="fb-btn" data-f="flush" style="height:32px;margin:6px 0 0">現在送出</button></div>' : '') + '<div id="fblist"><p class="fb-empty">讀取中…</p></div></div>';
     if (!canSend()) { document.getElementById('fblist').innerHTML = '<p class="fb-empty"><b>Not yet.</b>登入餘溫、連上官方後端之後，送出的回報和回覆會顯示在這裡。</p>'; return; }
     OF.myFeedback().then(function (r) {
       var list = (r && r.list) || [], sn = seen(), el = document.getElementById('fblist'); if (!el) return;
@@ -222,6 +231,19 @@
     else if (a === 'diag') { S.diagOn = !S.diagOn; b.setAttribute('aria-checked', String(S.diagOn)); }
     else if (a === 'send') send(b);
     else if (a === 'again') setTab('write');
+    else if (a === 'adopt' && canSend()) {
+      if (!window.confirm('舊版或未登入時的回報可能含有私人內容。確定這些回報都屬於你，並要用目前帳號補送嗎？')) return;
+      try {
+        var items = JSON.parse(localStorage.getItem(legacyKey) || '[]');
+        var current = readQueue();
+        if (!Array.isArray(items) || !sameOwner() || current.length + items.length > 10) {
+          toast('請先補送目前帳號的回報，再試一次。'); return;
+        }
+        localStorage.setItem(queueKey, JSON.stringify(current.concat(items)));
+        localStorage.removeItem(legacyKey);
+      } catch { toast('無法更新待送回報。'); return; }
+      flush().then(renderMine);
+    }
     else if (a === 'flush') flush().then(function () { renderMine(); });
   });
 

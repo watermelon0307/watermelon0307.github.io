@@ -441,17 +441,19 @@
             body: '原因：' + lab + (note ? '\n補充：' + note : '') + '\n角色：' + ((ch && ch.name) || 'TA') + (m.sid ? '（' + m.sid + '）' : '') + '\n內容：' + String(txt || '').slice(0, 1500) };
           var T = window; try { if (window.top && window.top.document) T = window.top; } catch (e) { T = window; }
           var OF = T.YWOfficial;
+          var reportOwner = OF?.accountId;
+          var reportQueue = 'warmth.feedback.queue' + (reportOwner ? '.' + reportOwner : '');
           function keep() {
             try {
-              var q = JSON.parse(localStorage.getItem('warmth.feedback.queue') || '[]');
+              var q = JSON.parse(localStorage.getItem(reportQueue) || '[]');
               if (!Array.isArray(q) || q.length >= 10) throw new Error('待送回報已滿');
               q.push(Object.assign({ at: Date.now() }, payload));
-              localStorage.setItem('warmth.feedback.queue', JSON.stringify(q));
+              localStorage.setItem(reportQueue, JSON.stringify(q));
             } catch {
               flash('檢舉未送出，也無法存入本機，請稍後重試。');
               return;
             }
-            after('檢舉已存在這台裝置，登入並開啟回報頁後會補送。');
+            after(reportOwner ? '下次用同一帳號開啟回報頁會補送。' : '已存在這台裝置，請登入後到「我的回報」確認補送。');
           }
           if (m.sid) api('/api/messages/' + encodeURIComponent(m.sid) + '/ooc', { body: { reason: 'other', note: '［檢舉］' + why + (note ? '：' + note : '') } }).catch(function () {});
           var after = function (msg) {

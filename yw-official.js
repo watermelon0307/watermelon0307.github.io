@@ -480,6 +480,7 @@
     tierCached: function () { return membership().tier || ''; },
     get usage() { checkAccount(); return state.usage; },
     consent: { has: consented, ask: askConsent, reset: function () { try { localStorage.removeItem(CK); } catch (e) { /* 略過 */ } } },
+    get accountId() { return storedAuth().userId; },
     get signedIn() { return !!storedToken(); }
   };
 })();
