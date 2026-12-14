@@ -796,7 +796,7 @@
         api('/api/characters/' + encodeURIComponent(S.cid) + '/episodes', { method: 'DELETE' }).then(function () { toast('清掉了'); return reload(); }, function () { toast('沒有成功'); });
         return;
       case 'archive':
-        api('/api/memories/' + encodeURIComponent(m.id), { method: 'DELETE' }).then(function () { m.retracted = true; split(); closeSheet(); render(); toast('封存了：' + S.ch.name + ' 不會再提起'); });
+        api('/api/memories/' + encodeURIComponent(m.id) + '?characterId=' + encodeURIComponent(S.cid), { method: 'DELETE' }).then(function (r) { m.retracted = true; split(); closeSheet(); render(); toast(r.indexed ? '封存了' : '已封存，搜尋索引未確認清除'); }, function () { toast('無法確認封存結果，請重新整理後檢查'); });
         return;
       case 'restore': case 'approve': case 'restore-id': case 'approve-id':
         var rid = id || m.id;
@@ -805,7 +805,7 @@
       case 'harddel': case 'harddel-id':
         var did = id || m.id;
         if (!confirm(a === 'harddel-id' || (m && status(m) === 'pending') ? '不保存這段內容？' : '永久刪除這段記憶（包含舊版本）？刪掉就找不回來了。')) return;
-        api('/api/memories/' + encodeURIComponent(did) + '?hard=1', { method: 'DELETE' }).then(function () { closeSheet(); toast('刪除了'); return reload(); });
+        api('/api/memories/' + encodeURIComponent(did) + '?hard=1&characterId=' + encodeURIComponent(S.cid), { method: 'DELETE' }).then(function (r) { closeSheet(); toast(r.indexed ? '刪除了' : '已刪除，搜尋索引未確認清除'); return reload(); }, function () { toast('無法確認刪除結果，請重新整理後檢查'); });
         return;
       case 'export': exportOne(m); return;
       case 'card': saveCard(KIND[m.kind] || '一段記憶', [m]); return;

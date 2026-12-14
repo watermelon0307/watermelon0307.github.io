@@ -179,8 +179,29 @@ try {
   await wipe.click();
   await frame.getByText('清空了', { exact: true }).waitFor({ timeout: 4000 });
   assert.deepEqual(await page.evaluate(() => wipeState()), [0, 1, false, true]);
+  const chain = await page.evaluate(async ({ firstId, secondId }) => {
+    const db = YWVecMem._app().db;
+    db.tx(() => {
+      for (let i = 0; i < 75; i++) db.run("INSERT INTO memories(id,character_id,content,superseded_by,created_at) VALUES(?,?,?,?,1)",
+        'ver' + i, firstId, '記憶' + i, 'ver' + ((i + 74) % 75));
+      db.run("UPDATE memories SET superseded_by = 'ver0' WHERE character_id = ?", secondId);
+    });
+    const remove = (id, hard = 1) => fetch('/api/memories/ver0?hard=' + hard + '&characterId=' + id, { method: 'DELETE' });
+    const wrong = (await remove(secondId)).status;
+    const archive = await (await remove(firstId, 0)).json();
+    const archived = !!db.get("SELECT retracted_at FROM memories WHERE id = 'ver0'").retracted_at;
+    db.raw.exec("CREATE TRIGGER fail_version BEFORE DELETE ON memories WHEN OLD.id = 'ver40' BEGIN SELECT RAISE(ABORT,'test'); END");
+    const failed = (await remove(firstId)).status, before = wipeState();
+    db.raw.exec('DROP TRIGGER fail_version');
+    const deleted = await (await remove(firstId)).json();
+    return { wrong, archive, archived, failed, before, deleted, after: wipeState() };
+  }, result);
+  assert.deepEqual(chain, {
+    wrong: 404, archive: { ok: true, affected: 1, indexed: true }, archived: true, failed: 500,
+    before: [75, 1, false, true], deleted: { ok: true, affected: 75, indexed: true }, after: [0, 1, false, true]
+  });
   assert.deepEqual(errors, []);
-  console.log('聊天建議隔離、略過、確認、提示詞及變更歷史通過');
+  console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {
   await browser.close();
 }

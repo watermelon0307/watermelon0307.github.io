@@ -26011,12 +26011,19 @@ function ywClearDirectEpisodes(db, id) {
     db.run("DELETE FROM threads WHERE conversation_id = ?", row.id);
   }
 }
-function ywMemHard(e, A) {
-  const ids = [String(A)];
-  for (let k = 0; k < ids.length && k < 60; k++) for (const r of e.db.all("SELECT id FROM memories WHERE superseded_by = ?", ids[k])) ids.push(String(r.id));
-  const ywG = ids.map((id) => e.db.get("SELECT character_id, content FROM memories WHERE id = ?", id)).filter(Boolean);
-  for (const id of ids) e.db.run("DELETE FROM memories WHERE id = ?", id);
-  return ywG.length && ywPMForget(e, String(ywG[0].character_id), ywG.map((r) => String(r.content))), ids.length;
+function ywMemHard(e, id, owner) {
+  return e.db.tx(() => {
+    // UNION 去重，損壞的循環連結也會結束。
+    const rows = e.db.all(`WITH RECURSIVE versions(id, content) AS (
+      SELECT id, content FROM memories WHERE id = ? AND character_id = ?
+      UNION
+      SELECT m.id, m.content FROM memories m JOIN versions v ON m.superseded_by = v.id
+      WHERE m.character_id = ?
+    ) SELECT * FROM versions`, id, owner, owner);
+    for (const row of rows) e.db.run("DELETE FROM memories WHERE id = ? AND character_id = ?", row.id, owner);
+    ywPMForget(e, owner, [...new Set(rows.map(r => r.content).filter(Boolean))]);
+    return rows.map(r => r.id);
+  });
 }
 function $s(e, A, t) {
   if (!Of(t.kind)) throw new ZE("夢不會寫進記憶");
@@ -26477,20 +26484,16 @@ function ywPMProfile(e, A, o = {}) {
 }
 function ywPMForget(e, A, list) {
   const P = ywPM(), M = ywMindOn();
-  if (!P || !M || !list.length) return;
-  try {
-    const cs = e.db.all("SELECT id FROM conversations WHERE members LIKE ?", `%"${A}"%`);
-    for (const c of list) {
-      e.db.run("UPDATE footprints SET detail = REPLACE(detail, ?, '（已忘記的事）') WHERE character_id = ? AND kind = 'memory'", c, A);
-      for (const v of cs) {
-        const k = `mind:ep:${v.id}`, L = ywPMEpisodeList(e, v.id), N = P.epForget(L, c);
-        N.length !== L.length && e.db.setSetting(k, N);
-        const r = e.db.get("SELECT summary FROM threads WHERE conversation_id = ?", v.id);
-        r && M.dependsOn(r.summary, c, "") && e.db.run("DELETE FROM threads WHERE conversation_id = ?", v.id);
-      }
+  const cs = e.db.all("SELECT id FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([A]));
+  for (const c of list) {
+    e.db.run("UPDATE footprints SET detail = REPLACE(detail, ?, '（已忘記的事）') WHERE character_id = ? AND kind = 'memory'", c, A);
+    if (!P || !M) continue;
+    for (const v of cs) {
+      const k = `mind:ep:${v.id}`, L = ywPMEpisodeList(e, v.id), N = P.epForget(L, c);
+      N.length !== L.length && e.db.setSetting(k, N);
+      const r = e.db.get("SELECT summary FROM threads WHERE conversation_id = ?", v.id);
+      r && M.dependsOn(r.summary, c, "") && e.db.run("DELETE FROM threads WHERE conversation_id = ?", v.id);
     }
-  } catch (x) {
-    console.error("[pm] forget", x);
   }
 }
 /* ===================== ywPM 黏合區塊結束 ===================== */
@@ -43061,7 +43064,22 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.get("/api/memories/:id/detail", (c) => {
     const E = r$(A, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
-  }), i.delete("/api/memories/:id", (c) => (globalThis.YWVecMem?.forget?.("mem", c.req.param("id")), c.req.query("hard") === "1" ? ywMemHard(A, c.req.param("id")) : l$(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/memories/:id/restore", async (c) => {
+  }), i.delete("/api/memories/:id", async (c) => {
+    const id = c.req.param("id"), owner = A.db.get("SELECT character_id FROM memories WHERE id = ?", id)?.character_id;
+    const expected = c.req.query("characterId");
+    if (!owner || (expected !== undefined && expected !== owner)) return c.json({ error: "找不到記憶" }, 404);
+    let ids = [id], indexed = false;
+    try {
+      if (c.req.query("hard") === "1") ids = ywMemHard(A, id, owner);
+      else l$(A, id);
+    } catch {
+      return c.json({ error: "記憶未更新" }, 500);
+    }
+    if (ywPMLast?.id === owner) ywPMLast = null;
+    if (ywMemLast?.id === owner) ywMemLast = null;
+    try { indexed = await globalThis.YWVecMem.forgetMemories(owner, ids); } catch {}
+    return c.json({ ok: true, affected: ids.length, indexed });
+  }), i.post("/api/memories/:id/restore", async (c) => {
     const E = c.req.param("id"), d = A.db.get("SELECT * FROM memories WHERE id = ?", E);
     if (!d) return c.json({ error: "not found" }, 404);
     if (d.superseded_by) return c.json({ error: "這一條已經被更新過，取回最新的那一條就好" }, 400);
