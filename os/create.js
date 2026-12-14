@@ -670,6 +670,8 @@
     if (cur) { try { nav.scrollLeft = Math.max(0, cur.offsetLeft - 140); } catch (e) { /* 略過 */ } }
     var h = '<div><div class="cr-step-h"><small>' + (i + 1) + ' / ' + SECS.length + '</small><h2>' + S0[1] + '</h2>' + '<p><span data-saved>' + (ED ? ED.state : draftLabel(d)) + '</span></p></div>';
     if (!ED) h += historyPreview(d);
+    var pending = pendingBooks.get(d);
+    if (!ED && pending) h += '<div class="cr-card"><label><input type="checkbox" data-pending-book' + (pending.enabled ? ' checked' : '') + '> 建立時匯入世界書為停用草稿</label><p class="cr-hint">世界書只保留在本次編輯中，不寫入角色草稿。離開後請重新選取來源卡。</p></div>';
     h += advSection(d.sec);
     if (ED && ED.after) h += ED.after(d.sec);
     if (i === SECS.length - 1 && !ED) h += shareCard();
@@ -1211,6 +1213,8 @@
     var p = toPayload(d);
     if (!reviewCharacter(p.data)) return;
     var source = S.view === 'import' && cardSources.get(S.imp.parsed);
+    var pending = pendingBooks.get(d);
+    if (pending && pending.enabled) p.cardBook = pending.book;
     if (source && main.querySelector('[data-import-books]:checked')) {
       var book = embeddedBook(source.cards[source.index]);
       if (book) p.cardBook = book;
@@ -1350,7 +1354,10 @@
       node.textContent = count ? '已有 ' + count + ' 位同名角色。建立會新增一位，原角色不變。' : '';
     }, function () { node.textContent = '目前無法核對既有角色名稱'; });
   }
-  var cardSources = new WeakMap();
+  var cardSources = new WeakMap(), pendingBooks = new WeakMap();
+  main.addEventListener('change', function (ev) {
+    if (ev.target.matches('[data-pending-book]') && pendingBooks.has(S.d)) pendingBooks.get(S.d).enabled = ev.target.checked;
+  });
   function readCards(input, image, selected) {
     var cards = Array.isArray(input) ? input : [input], index = selected || 0;
     if (selected === undefined && Array.isArray(input)) {
@@ -1435,7 +1442,7 @@
       if (i !== source.index && nameKey(p.name) && nameKey(cardName(card)) === nameKey(p.name)) matches.push(i + 1);
       return matches;
     }, []);
-    if (source.cards.some(embeddedBook)) selection += '<p><label><input type="checkbox" data-import-books> 直接或批次建立時，匯入對應世界書為停用草稿</label></p><p class="cr-hint">只取名稱、內容、關鍵詞與常駐標記。請到世界書檢查後再啟用書本與詞條。</p>';
+    if (source.cards.some(embeddedBook)) selection += '<p><label><input type="checkbox" data-import-books> 建立時匯入對應世界書為停用草稿</label></p><p class="cr-hint">只取名稱、內容、關鍵詞與常駐標記。請到世界書檢查後再啟用書本與詞條。</p>';
     if (source.cards.length > 1) selection += '<button type="button" class="cr-btn" data-act="impbatch">批次私人建立 · 略過同名</button><div role="status" data-batch-results></div>';
     return selection + '<p role="status" class="cr-warn" data-card-duplicate></p>' +
       (same.length ? '<p class="cr-warn">同一檔案的第 ' + same.join('、') + ' 張卡也使用這個名稱。</p>' : '') + '<details><summary>欄位對照與來源</summary>' + rows.map(function (row) {
@@ -1733,7 +1740,11 @@
       }
       case 'impfile': pickImport(); break;
       case 'imptext': importText(); break;
-      case 'impedit': if (S.imp && S.imp.parsed) { var pd = normalize(S.imp.parsed); pd.mode = 'adv'; pd.sec = 'basic'; S.d = pd; S.view = 'adv'; saveDraft(); render(); } break;
+      case 'impedit': if (S.imp && S.imp.parsed) { var pd = normalize(S.imp.parsed);
+        var originalCard = cardSources.get(S.imp.parsed);
+        var includedBook = originalCard && embeddedBook(originalCard.cards[originalCard.index]);
+        if (includedBook) pendingBooks.set(pd, { book: includedBook, enabled: !!main.querySelector('[data-import-books]:checked') });
+        pd.mode = 'adv'; pd.sec = 'basic'; S.d = pd; S.view = 'adv'; saveDraft(); render(); } break;
       case 'impgo': if (S.imp && S.imp.parsed) { S.d = normalize(S.imp.parsed); S.d.mode = 'adv'; create(); } break;
       default: if (EXT.acts[a]) EXT.acts[a](b, e); break;
     }

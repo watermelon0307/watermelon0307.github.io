@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { crc32 } from 'node:zlib';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -704,6 +705,38 @@ try {
   assert.ok(bookResult.every(b => !b.enabled && !b.entry.enabled && !b.entry.regex && b.entry.imported));
   assert.equal(bookResult[0].entry.keys, '山,河');
   assert.equal(bookResult[1].entry.constant, true);
+  const pngCard = { spec: 'chara_card_v2', data: { name: '星野', personality: '喜歡散步',
+    character_book: { name: '星空', entries: [{ content: '星河映在湖面上', keys: ['湖面'] }] } } };
+  const base = Buffer.from(await editor.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    return canvas.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  const textChunk = Buffer.from('tEXtchara\0' + Buffer.from(JSON.stringify(pngCard)).toString('base64'));
+  const uint = n => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
+  const png = Buffer.concat([base.subarray(0,-12), uint(textChunk.length - 4), textChunk, uint(crc32(textChunk)), base.subarray(-12)]);
+  const chooser = page.waitForEvent('filechooser');
+  await creator.locator('[data-act="impfile"]').click();
+  await (await chooser).setFiles({ name: '星野.png', mimeType: 'image/png', buffer: png });
+  await creator.getByText('角色卡 PNG', { exact: false }).last().waitFor();
+  await editor.waitForFunction(() => YWCreate.S.imp.parsed?.name === '星野' && !YWCreate.S.busy);
+  await creator.locator('[data-import-books]').check();
+  await creator.locator('[data-act="impedit"]').click();
+  const pendingBook = creator.locator('[data-pending-book]');
+  assert.equal(await pendingBook.isChecked(), true);
+  await pendingBook.uncheck();
+  await editor.evaluate(() => YWCreate.render());
+  assert.equal(await pendingBook.isChecked(), false);
+  await pendingBook.check();
+  await editor.evaluate(() => YWCreate.saveDraft(true));
+  assert.doesNotMatch(await editor.evaluate(() => localStorage.getItem('warmth.create.drafts')), /星河映在湖面上/);
+  await createButton.evaluate(el => el.click());
+  await creator.getByText('已匯入世界書草稿 1 條', { exact: false }).waitFor();
+  const pngId = await editor.evaluate(() => YWCreate.S.done.id);
+  const pngBook = await page.evaluate(async id => (await (await fetch('/api/world-studio')).json()).books.find(b => b.character === id), pngId);
+  assert.equal(pngBook.title, '星空');
+  assert.equal(pngBook.enabled, false);
+  assert.equal(pngBook.entries[0].content, '星河映在湖面上');
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {
