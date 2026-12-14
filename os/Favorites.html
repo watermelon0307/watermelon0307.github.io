@@ -263,6 +263,17 @@
 #archive .ar-meta {color:#75533b;font-size:14px}
 #archive form {padding-top:12px}
 #ar-list {margin-top:10px}
+#ar-views {display:flex;gap:4px;margin:12px 0;background:#eee7de;border-radius:14px;padding:4px}
+#archive #ar-views button {flex:1;min-height:42px;padding:6px;color:#554552;background:transparent}
+#archive #ar-views [aria-pressed=true] {background:white;box-shadow:0 2px 6px #56413420}
+#ar-list[data-view=cards] {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px;align-items:start}
+#archive #ar-list[data-view=cards] article {min-width:0;padding:16px;border-radius:16px;background:#fffdfa;border:1px solid #eaded1;box-shadow:0 4px 12px #66513f10}
+#ar-list[data-view=cards] article p:first-of-type {font:18px/1.7 Georgia,serif;padding:8px 0}
+#ar-list[data-view=timeline] {padding-left:10px}
+#ar-list h3 {position:relative;font:600 15px/1.6 system-ui;color:#764925;margin:18px 0 0;padding-left:18px}
+#ar-list h3::before {content:'';position:absolute;left:-5px;top:6px;width:12px;height:12px;border-radius:50%;background:#a27049}
+#archive #ar-list[data-view=timeline] article {border:0;border-left:2px solid #d9c6ad;padding:12px 0 12px 16px}
+#ar-list p:empty {display:none}
 #archive input[type=checkbox] {width:22px;height:22px;min-width:22px;min-height:22px;margin:0;accent-color:#554552}
 #archive .ar-row strong {flex:1;min-width:0}
 #archive .ar-row button {flex:none}
@@ -304,6 +315,11 @@
 </div>
 <dialog id="archive" aria-labelledby="ar-title">
   <header><div><small>WARMTH ARCHIVE</small><h2 id="ar-title">珍藏資料館</h2></div><button id="ar-close">關閉</button></header>
+  <div id="ar-views" role="group" aria-label="檢視模式">
+    <button data-view="list" aria-pressed="true">清單</button>
+    <button data-view="timeline" aria-pressed="false">時間軸</button>
+    <button data-view="cards" aria-pressed="false">卡片</button>
+  </div>
   <input type="search" id="ar-search" aria-label="搜尋珍藏" placeholder="搜尋內容、角色、標籤、日期或備註">
   <select id="ar-folder" aria-label="篩選資料夾"></select>
   <output id="ar-count"></output>
@@ -374,6 +390,39 @@
     $('#ar-status').textContent=(action==='remove'?'已刪除':'已移動')+selected.length+' 項';
   }
   for (const action of ['move','export','remove']) $('#ar-'+action).onclick=()=>archiveBatch(action);
+  function archiveDay(item) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(item.date)) return item.date;
+    const d = new Date(+item.at || +item.savedAt || NaN);
+    if (!Number.isFinite(d.getTime())) return '';
+    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  }
+  function layoutArchive(view) {
+    results.dataset.view = view;
+    for (const b of $('#ar-views').children) b.setAttribute('aria-pressed',String(b.dataset.view===view));
+    results.querySelectorAll('h3').forEach(h=>h.remove());
+    // 只移動現有節點，保留勾選、未儲存的備註與原始資料索引。
+    const rows = Array.from(results.querySelectorAll('article'), node=>{
+      const index = Number(node.querySelector('[data-index]').dataset.index);
+      return {node,index,day:archiveDay(visibleArchive[index])};
+    });
+    rows.sort((a,b)=>view==='timeline' ? b.day.localeCompare(a.day) || a.index-b.index : a.index-b.index);
+    const fragment = document.createDocumentFragment();
+    let previous;
+    for (const {node,day} of rows) {
+      if (view==='timeline' && day!==previous) {
+        const heading = document.createElement('h3');
+        heading.textContent = day || '日期不詳';
+        fragment.append(heading);
+        previous = day;
+      }
+      fragment.append(node);
+    }
+    results.append(fragment);
+  }
+  $('#ar-views').onclick=e=>{
+    const button=e.target.closest('button[data-view]');
+    if (button) layoutArchive(button.dataset.view);
+  };
   function listArchive() {
     const items = F.list(), current = folder.value;
     const names = [...new Set(items.map(x=>x.folder).filter(Boolean))].sort();
@@ -381,13 +430,14 @@
     if (names.includes(current)) folder.value = current;
     const q = search.value.trim().toLowerCase();
     const shown = items.filter(x=>(!folder.value || x.folder===folder.value) &&
-      [x.text,x.charName,x.folder,x.note,x.date,when(x.at),...(x.tags||[])].some(v=>String(v||'').toLowerCase().includes(q)));
+      [x.text,x.charName,x.folder,x.note,archiveDay(x),when(x.at || x.savedAt),...(x.tags||[])].some(v=>String(v||'').toLowerCase().includes(q)));
     $('#ar-count').textContent = shown.length+' / '+items.length+' 項珍藏';
     visibleArchive = shown;
     results.innerHTML = shown.map((x,i)=>'<article data-id="'+esc(x.id)+'"><div class="ar-row"><input type="checkbox" data-index="'+i+'" aria-label="選取第 '+(i+1)+' 項"><strong>'+
       esc(x.charName || '聊天')+' · '+(x.kind==='voice'?'語音':'訊息')+'</strong><button type="button">整理</button></div><small>'+
-      esc(when(x.at))+'</small><p>'+esc(x.text)+'</p><p class="ar-meta">'+esc([x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
+      esc(x.at || x.savedAt ? when(x.at || x.savedAt) : '日期不詳')+'</small><p>'+esc(x.text)+'</p><p class="ar-meta">'+esc([x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
       '</p><p>'+esc(x.note)+'</p></article>').join('') || '<p>沒有符合的珍藏。</p>';
+    layoutArchive(results.dataset.view || 'list');
     syncSelection();
   }
   $('#ar-open').onclick=()=>{stopV();listArchive();archive.showModal();search.focus();};
