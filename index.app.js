@@ -2549,6 +2549,8 @@ function ywSearchFold(value) {
 }
 class FIA {
   db;
+  // 同一個 SQLite 實例才共用原始列。交易、回滾和寫入都會經過 dirty。
+  characterRows = new Map();
   key;
   timer = null;
   inTx = 0;
@@ -2579,6 +2581,7 @@ class FIA {
     return new RIA(this, A);
   }
   dirty() {
+    this.characterRows.clear();
     !this.key || this.inTx || gF || this.timer || (this.timer = window.setTimeout(() => {
       this.flush();
     }, kIA));
@@ -2593,7 +2596,7 @@ class FIA {
     zs.set(this.key, A), await AS(this.key, A);
   }
   close() {
-    this.flush(), DD.delete(this), this.db.close();
+    this.characterRows.clear(), this.flush(), DD.delete(this), this.db.close();
   }
 }
 var tk = { exports: {} }, Bt = {};
@@ -24119,8 +24122,21 @@ function ot(e) {
   return { ...d7, ...e.getSetting("user", {}) };
 }
 function zA(e, A) {
-  const t = e.get("SELECT * FROM characters WHERE id = ?", A);
-  return t ? Q7(t) : null;
+  const cache = typeof A === "string" && e.raw?.characterRows;
+  const hit = cache && cache.get(A);
+  if (hit) {
+    cache.delete(A);
+    cache.set(A, hit);
+    return Q7(hit);
+  }
+  const row = e.get("SELECT * FROM characters WHERE id = ?", A);
+  if (!row) return null;
+  // 不保留大型內嵌圖像，且每次都重新解析，避免呼叫端修改共用物件。
+  if (cache && (row.data?.length || 0) + (row.avatar?.length || 0) < 65536) {
+    if (cache.size >= 32) cache.delete(cache.keys().next().value);
+    cache.set(A, row);
+  }
+  return Q7(row);
 }
 function En(e, A = {}) {
   const t = A.includeNpc ? "" : "WHERE kind <> 'npc' ";

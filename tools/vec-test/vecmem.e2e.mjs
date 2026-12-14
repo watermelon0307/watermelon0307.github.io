@@ -113,6 +113,59 @@ async function run(BR) {
   ok(made.status === 200 && made.body && made.body.character, '建立角色', made);
   const cid = made.body.character.id, conv = made.body.conversationId;
 
+  if (process.env.CHAR_CACHE_ONLY) {
+    const path='/api/characters/'+encodeURIComponent(cid);
+    const sample=await p.evaluate(async path=>{
+      const db=YWVecMem._app().db;
+      let queries=0;
+      const orig=db.get;
+      db.get=function(sql,...args){
+        if(sql==='SELECT * FROM characters WHERE id = ?') queries++;
+        return orig.call(this,sql,...args);
+      };
+      const start=performance.now();
+      try{
+        for(let i=0;i<20;i++){
+          const ch=await (await fetch(path)).json();
+          if(ch.name!=='小澄') throw Error('unexpected character');
+        }
+        return {queries,ms:performance.now()-start};
+      } finally {db.get=orig}
+    },path);
+    console.log('character sample',sample);
+    ok(sample.queries <= (process.env.CHAR_BASELINE ? 20 : 1),'20 次讀取的角色 SQL 次數',sample);
+    if(!process.env.CHAR_BASELINE){
+      const limits=await p.evaluate(async ([cid,path])=>{
+        const db=YWVecMem._app().db, cache=db.raw.characterRows;
+        const original=db.get('SELECT data FROM characters WHERE id=?',cid).data;
+        db.run('UPDATE characters SET data=? WHERE id=?',JSON.stringify({persona:'花'.repeat(65536)}),cid);
+        const big=await (await fetch(path)).json();
+        const skipped=!cache.has(cid);
+        db.run('UPDATE characters SET data=? WHERE id=?',original,cid);
+        await fetch(path);
+        const restored=cache.has(cid);
+        db.run('UPDATE characters SET name=name WHERE id=?',cid);
+        return skipped && big.data.persona.length===65536 && restored && !cache.has(cid);
+      },[cid,path]);
+      ok(limits,'大型資料仍完整讀取但不常駐，一般列寫入即失效');
+    }
+    const changed=await api(p,path,{method:'PUT',body:{name:'新名字'}});
+    ok(changed.status===200 && (await api(p,path)).body.name==='新名字','編輯後即時讀新資料',changed.status);
+    const rollback=await p.evaluate(async ([cid,path])=>{
+      const db=YWVecMem._app().db;
+      db.raw.exec('BEGIN');
+      try{
+        db.run('UPDATE characters SET name=? WHERE id=?','暫時',cid);
+        return (await (await fetch(path)).json()).name;
+      }finally{db.raw.exec('ROLLBACK')}
+    },[cid,path]);
+    ok(rollback==='暫時' && (await api(p,path)).body.name==='新名字','回滾後不沿用未提交資料',rollback);
+    await p.evaluate(cid=>YWVecMem._app().db.run('DELETE FROM characters WHERE id=?',cid),cid);
+    ok((await api(p,path)).status===404,'刪除後不返回快取');
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();
+    return;
+  }
   if (process.env.SEARCH_LANG_ONLY) {
     const raw='餘溫 🌸 ｶﾞｯｺｳ 한글 ＡＢＣ <img> %_';
     await p.evaluate(([id,text])=>{
