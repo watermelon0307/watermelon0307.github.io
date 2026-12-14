@@ -299,6 +299,10 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
 #events header,#events footer,#events .month {display:flex;justify-content:space-between;align-items:center;gap:8px}
 #events h2 {margin:0;font-size:21px}
 #events button {padding:10px 12px;border-radius:12px;font:inherit;background:#594459;color:white;min-height:40px}
+.gift-display {display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0;font-size:14px;line-height:1.75}
+.gift-display svg {width:90px;height:90px;flex:none}
+.gift-display b {font-size:17px}
+#events #gift-collect {background:#406354;margin-bottom:12px}
 #greeting {margin:16px 0;padding:12px;background:#f6eee3;border-radius:12px}
 #greeting summary {cursor:pointer;font-weight:600}
 #greeting canvas {display:block;width:100%;max-width:300px;height:auto;margin:12px auto}
@@ -399,6 +403,9 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
     <label>類別<select name="kind"></select></label>
     <label>首次日期<input name="date" type="date" min="1000-01-01" max="9999-12-31" required></label>
     <label><input name="yearly" type="checkbox">每年同日（2 月 29 日只在閏年出現）</label>
+    <label>虛擬禮物（免費，選填）<select name="gift"><option value="">不附禮物</option></select></label>
+    <div id="gift-preview"></div>
+    <button type="button" id="gift-collect" hidden>加入珍藏</button>
     <details id="greeting">
       <summary>編輯節日賀卡</summary>
       <label>節日主題<select name="theme"></select></label>
@@ -413,6 +420,7 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
   <output role="alert"></output>
   <label><input type="checkbox" id="event-remind">開啟資料館時提醒今天的活動</label>
 </dialog>
+<script src="event-gifts.js"></script>
 <script src="event-card.js"></script>
 <script src="archive-events.js"></script>
 <script>
@@ -427,7 +435,7 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
     return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' · ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   const archive = $('#archive'), results = $('#ar-list'), folder = $('#ar-folder'), search = $('#ar-search');
-  const archiveKind = x => ({forum:'社交貼文',moment:'社交貼文',scene:'虛構劇情片段',character:'角色卡',worldEntry:'世界書詞條',image:'圖片',voice:'語音'})[x.kind] || '訊息';
+  const archiveKind = x => ({gift:'虛擬禮物',forum:'社交貼文',moment:'社交貼文',scene:'虛構劇情片段',character:'角色卡',worldEntry:'世界書詞條',image:'圖片',voice:'語音'})[x.kind] || '訊息';
   let visibleArchive = [];
   function checkedItems() {
     return Array.from(results.querySelectorAll('input[data-index]:checked'), box=>visibleArchive[Number(box.dataset.index)]);
@@ -553,13 +561,17 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
     visibleArchive = shown;
     results.innerHTML = shown.map((x,i)=>'<article data-id="'+esc(x.id)+'"><div class="ar-row"><input type="checkbox" data-index="'+i+'" aria-label="選取第 '+(i+1)+' 項"><strong>'+
       (x.kind==='character'?'':esc(x.charName || '聊天')+' · ')+esc(archiveKind(x))+'</strong><button type="button">整理</button></div><small>'+
-      esc(x.at || x.savedAt ? when(x.at || x.savedAt) : '日期不詳')+'</small>'+(x.kind==='image'?'<div class="ar-photo" data-photo="'+esc(x.photoId)+'"></div>':'<p>'+esc(x.text)+'</p>')+'<p class="ar-meta">'+esc([x.sourceDeleted?'原訊息已刪除 · 私人快照':'',x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
+      esc(x.at || x.savedAt ? when(x.at || x.savedAt) : '日期不詳')+'</small>'+(x.kind==='gift' && EventGifts.get(x.resourceId)?EventGifts.display(x.resourceId):x.kind==='image'?'<div class="ar-photo" data-photo="'+esc(x.photoId)+'"></div>':'<p>'+esc(x.text)+'</p>')+'<p class="ar-meta">'+esc([x.sourceDeleted?'原訊息已刪除 · 私人快照':'',x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
       '</p><p>'+esc(x.note)+'</p>'+(window.WarmthArchiveCard?.eligible(x)?'<button data-scene>製作紀念卡</button>':'')+(['forum','moment'].includes(x.kind)?'<button data-source>查看原文</button><p class="ar-source" role="status"></p>':'')+'</article>').join('') || '<p>沒有符合的珍藏。</p>';
     layoutArchive(results.dataset.view || 'list');
     refreshThumbs();
     syncSelection();
   }
   $('#ar-open').onclick=()=>{stopV();archive.showModal();window.archiveReminder();listArchive();search.focus();};
+  $('#events').addEventListener('close',()=>{
+    if (archive.open && !results.querySelector('form') && $('#events').dataset.collected) listArchive();
+    delete $('#events').dataset.collected;
+  });
   $('#ar-close').onclick=()=>archive.close();
   archive.onclose=()=>{window.archiveReminder();visibleArchive=[];results.replaceChildren();refreshThumbs();render(true);};
   search.oninput=folder.onchange=listArchive;

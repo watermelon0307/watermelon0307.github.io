@@ -46,7 +46,7 @@
       savedAt: Date.now(),
       note: String(rec.note || '').slice(0, 300)
     };
-    if (['character','worldEntry','moment','forum','scene'].includes(rec.kind)) {
+    if (['character','worldEntry','moment','forum','scene','gift'].includes(rec.kind)) {
       if (!rec.resourceId || (rec.kind === 'worldEntry' && !rec.bookId)) return null;
       item.kind = rec.kind;
       item.resourceId = String(rec.resourceId);

@@ -28,6 +28,25 @@
   const dialog=document.querySelector('#events');
   const find=s=>dialog.querySelector(s), form=find('form'), error=find('output');
   const greeting=window.eventCard(form);
+  const gifts=window.EventGifts, collect=find('#gift-collect');
+  for(const g of gifts.all) form.elements.gift.add(new Option(g.name+' · '+g.category,g.id));
+  function previewGift(){
+    const id=form.elements.gift.value;
+    find('#gift-preview').innerHTML=gifts.display(id);
+    collect.hidden=!id;
+    collect.disabled=window.WarmthFavorites.list().some(x=>x.kind==='gift' && x.resourceId===id);
+    collect.textContent=collect.disabled?'已在珍藏資料館':'加入珍藏';
+  }
+  form.elements.gift.onchange=previewGift;
+  collect.onclick=()=>{
+    const gift=gifts.get(form.elements.gift.value);
+    if(!gift) return;
+    const f=window.WarmthFavorites;
+    const added=f.add({kind:'gift',resourceId:gift.id,charName:gift.category,text:gift.name+' · '+gift.source+' · '+gift.method});
+    if(added) dialog.dataset.collected='1';
+    error.textContent=f.lastError||'';
+    previewGift();
+  };
   let day,editing;
   for(const name of kinds) form.elements.kind.add(new Option(name,name));
   function write(change){
@@ -46,6 +65,8 @@
     form.elements.kind.value=item?.kind||'自訂活動';
     form.elements.date.value=item?.date||day;
     form.elements.yearly.checked=!!item?.yearly;
+    form.elements.gift.value=item?.gift||'';
+    previewGift();
     greeting.load(item,day);
     find('[data-delete]').hidden=!item;
     form.hidden=false;
@@ -82,7 +103,7 @@
     for(const item of data.events.filter(x=>matches(x,day))){
       const b=document.createElement('button');
       b.type='button';
-      b.textContent=item.kind+' · '+item.title+(item.yearly?'　每年':'')+(item.card?'　✉ 賀卡':'');
+      b.textContent=item.kind+' · '+item.title+(item.yearly?'　每年':'')+(item.card?'　✉ 賀卡':'')+(gifts.get(item.gift)?'　'+gifts.get(item.gift).name:'');
       b.onclick=()=>edit(item);
       list.append(b);
     }
@@ -115,7 +136,7 @@
     const card=greeting.value();
     if(card && !greeting.draw()){error.textContent='請減少賀卡換行';return;}
     if(editing?.card && !card && !confirm('移除此活動的賀卡？')) return;
-    change({...editing,card,id:editing?.id||crypto.randomUUID(),title,kind:fields.kind.value,date:fields.date.value,yearly:fields.yearly.checked});
+    change({...editing,card,gift:fields.gift.value,id:editing?.id||crypto.randomUUID(),title,kind:fields.kind.value,date:fields.date.value,yearly:fields.yearly.checked});
   };
   find('[data-delete]').onclick=()=>{
     if(editing && confirm('刪除「'+editing.title+'」及其重複活動和賀卡？無法復原。')) change(null);
