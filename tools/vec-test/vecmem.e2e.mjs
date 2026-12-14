@@ -118,7 +118,7 @@ async function run(BR) {
     ok(group.length===spec.count && new Set(group.map(c=>c.name)).size===spec.count,spec.count+' 位獨立角色');
     const hf=await page(p,'Library.html');
     await hf.waitForFunction(()=>window.YWHub?.S.st.off==='ready',null,{timeout:15000});
-    const ui=await hf.evaluate(({ids,chapters,world})=>{
+    const ui=await hf.evaluate(({ids,chapters,world,sides,key})=>{
       const H=window.YWHub,S=H.S,errors=[];
       const active=()=>document.querySelector('.hb-page .hb-dpane');
       const click=sel=>document.querySelector('.hb-page '+sel).click();
@@ -136,9 +136,17 @@ async function run(BR) {
           if(!document.querySelector('.hb-page .hb-dcov .mono') || r.avatar)errors.push(id+' 缺圖顯示');
         }
         if(world && c.worlds[0]!==world)errors.push(id+' 世界觀');
-        if(id.endsWith('aot_reiner')){
-          const portrait=document.querySelector('.hb-page img.fg[src$="/avatars/aot-reiner.jpg"]');
-          if(!portrait || !getComputedStyle(portrait).objectPosition.startsWith('0%'))errors.push('萊納取景');
+        const side=id.endsWith('aot_reiner')?'left':sides?.[id.slice(('off:official_'+key+'_').length)];
+        if(side){
+          const portrait=document.querySelector('.hb-page img.fg');
+          if(!portrait || !portrait.src.endsWith(r.avatar) || !getComputedStyle(portrait).objectPosition.startsWith(side==='left'?'0%':'100%'))errors.push(id+' 取景');
+          const before=S.viewOpt;
+          S.viewOpt={id};
+          const graph=document.createElement('template');
+          graph.innerHTML=H.views.graph();
+          S.viewOpt=before;
+          const face=graph.content.querySelector('.nd.c image');
+          if(!face || new URL(face.getAttribute('href'),document.baseURI).href!==portrait.src || face.getAttribute('preserveAspectRatio')!==(side==='left'?'xMinYMid':'xMaxYMid')+' slice')errors.push(id+' 關係圖取景 '+face?.outerHTML);
         }
         tab('persona');
         contains(r.tags.core[1],id+' 標籤');
@@ -160,10 +168,16 @@ async function run(BR) {
       }
       S.list.shift(); delete S.byId[alias.id];
       return errors;
-    },{ids:group.map(c=>'off:'+c.id),chapters:spec.chapters,world:spec.world});
+    },{ids:group.map(c=>'off:'+c.id),chapters:spec.chapters,world:spec.world,sides:spec.portraitSide,key});
     ok(ui.length===0,'手機角色頁喜好、標籤、同作連結與故事試讀',ui);
     if(spec.chapters)await hf.evaluate(()=>{document.querySelector('[data-v="chapter"]').closest('.hb-blk').scrollIntoView();});
     await shot(p,'roles-'+key);
+    if(spec.portraitSide)for(const c of group.filter(c=>c.avatar)){
+      await hf.evaluate(id=>window.YWHub.openDetail(id),'off:'+c.id);
+      const fg=hf.locator('.hb-page .hb-dcov .fg');
+      await fg.evaluate(img=>img.decode());
+      await fg.screenshot({path:join(SHOTS,c.id+'.png')});
+    }
     for(const c of group){
       const missing=spec.pending?.[c.id.slice(('official_'+key+'_').length)];
       const imageOK=missing ? !c.avatar && c.showcase?.pendingAvatar===missing : await p.evaluate(async src=>{ const img=new Image(); img.src=src; await img.decode(); return img.naturalWidth>0; },c.avatar);

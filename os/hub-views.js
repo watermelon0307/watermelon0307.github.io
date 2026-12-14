@@ -465,6 +465,12 @@
   };
 
   // ---------- 關係圖譜 ----------
+  function portraitAlign(url) {
+    if (url.endsWith('/avatars/aot-reiner.jpg')) return 'xMinYMid';
+    var match = /\/avatars\/[^/]+-(left|right)\.(webp|jpg|png)$/.exec(url);
+    if (!match) return 'xMidYMid';
+    return match[1] === 'left' ? 'xMinYMid' : 'xMaxYMid';
+  }
   function relGraph(center) {
     var nodes = [{ c: center, name: center.name, role: '', main: true }], seen = {}; seen[center.name] = 1;
     var raw = S.raw[center.id] || {};
@@ -477,7 +483,7 @@
     nodes.forEach(function (nd, i) {
       var r = nd.main ? 30 : 22, s = nd.c ? H.srcOf(nd.c) : {};
       g += '<g class="nd' + (nd.main ? ' c' : '') + (nd.c ? '' : ' out') + '"' + (nd.c ? ' data-a="gnode" data-id="' + esc(nd.c.id) + '" role="button" tabindex="0" aria-label="' + esc(nd.name) + '"' : '') + '><clipPath id="gcp' + i + '"><circle cx="' + nd.x + '" cy="' + nd.y + '" r="' + r + '"/></clipPath><circle class="r" cx="' + nd.x + '" cy="' + nd.y + '" r="' + r + '"/>' +
-        (s.u ? '<image href="' + esc(s.u) + '" x="' + (nd.x - r) + '" y="' + (nd.y - r) + '" width="' + (2 * r) + '" height="' + (2 * r) + '" clip-path="url(#gcp' + i + ')" preserveAspectRatio="' + (s.u.endsWith('/avatars/aot-reiner.jpg') ? 'xMinYMid' : 'xMidYMid') + ' slice"/>' : '<text x="' + nd.x + '" y="' + (nd.y + 5) + '" style="font-size:16px">' + H.mono(nd.name) + '</text>') +
+        (s.u ? '<image href="' + esc(s.u) + '" x="' + (nd.x - r) + '" y="' + (nd.y - r) + '" width="' + (2 * r) + '" height="' + (2 * r) + '" clip-path="url(#gcp' + i + ')" preserveAspectRatio="' + portraitAlign(s.u) + ' slice"/>' : '<text x="' + nd.x + '" y="' + (nd.y + 5) + '" style="font-size:16px">' + H.mono(nd.name) + '</text>') +
         '<text x="' + nd.x + '" y="' + (nd.y + r + 15) + '">' + esc(clip(nd.name, 6)) + '</text></g>';
     });
     return { svg: '<svg viewBox="0 0 ' + W0 + ' ' + (H0 + 10) + '" role="img" aria-label="' + esc(center.name) + ' 的關係圖">' + g + '</svg>', n: n, nodes: nodes };

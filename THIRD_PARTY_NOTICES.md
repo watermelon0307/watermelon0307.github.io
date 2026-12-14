@@ -353,3 +353,13 @@ SOFTWARE.
 | 蕾塞 | /avatars/csm-reze.jpg | [劇場版〈蕾塞篇〉本預告劇照 2](https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg) |
 | 東山小紅 | /avatars/csm-kobeni.jpg | [第 5 集・5](https://chainsawman.dog/tvseries/episodes/img/05_5.jpg) |
 | 天使惡魔 | /avatars/csm-angel.jpg | [第 12 集・4](https://chainsawman.dog/tvseries/episodes/img/12_4.jpg) |
+
+## 元氣少女緣結神（Kamisama Kiss）角色頭像
+
+人物與故事時間點參考東京電視台[人物介紹](https://www.tv-tokyo.co.jp/anime/kamisama/chara/)與[第一季各話](https://www.tv-tokyo.co.jp/anime/kamisama2012/episodes/episodes01/index.html)。劇照取自動畫製作公司 [TMS Entertainment 作品頁](https://tmsanime.com/project/kamisama-kiss)，保留該站傳回的 WebP 原檔，巴衛與瑞希均取畫面左側。© 鈴木ジュリエッタ／白泉社・神様はじめました製作委員会。劇照不適用本專案授權，尚未核實另行公開再散布的權利。錄音帶系列故事、心理詮釋與角色對話均為非官方二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 巴衛 | /avatars/kami-tomoe-left.webp | [TMS 作品頁・劇照 04](https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492288585-476MSH9WDD8N4IUFMCBX/kamisamakiss04.jpg) |
+| 桃園奈奈生 | /avatars/kami-nanami.webp | [TMS 作品頁・劇照 02](https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492273797-ZKZ5FW2XP7UUYFVFJ6QW/kamisamakiss02.jpg) |
+| 瑞希 | /avatars/kami-mizuki-left.webp | [TMS 作品頁・劇照 05](https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492292880-T75JUTFGTW4QL4RYJNJ8/kamisamakiss05.jpg) |

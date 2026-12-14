@@ -23,5 +23,33 @@
     },
     "students": ["denji", "yoshida", "asa", "reze"],
     "origins": {"asa": "manga"}
+  },
+  "kami": {
+    "title": "元氣少女緣結神",
+    "en": "Kamisama Kiss",
+    "author": "鈴木JULIETTA",
+    "count": 3,
+    "world": "weird",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "chapters": true,
+    "students": [
+      "nanami"
+    ],
+    "imageFormat": "webp",
+    "portraitSide": {
+      "tomoe": "left",
+      "mizuki": "left"
+    },
+    "sources": {
+      "tms2": "https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492273797-ZKZ5FW2XP7UUYFVFJ6QW/kamisamakiss02.jpg",
+      "tms4": "https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492288585-476MSH9WDD8N4IUFMCBX/kamisamakiss04.jpg",
+      "tms5": "https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492292880-T75JUTFGTW4QL4RYJNJ8/kamisamakiss05.jpg"
+    },
+    "labels": {
+      "tms2": "TMS 作品頁・劇照 02",
+      "tms4": "TMS 作品頁・劇照 04",
+      "tms5": "TMS 作品頁・劇照 05"
+    }
   }
 }

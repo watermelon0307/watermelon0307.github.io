@@ -41,13 +41,19 @@ function buildPack(series,pack) {
     const [ep,num]=pic.split('_').map(Number);
     const missing=pack.pending?.[key];
     assert.equal(pic==='-',!!missing,'請明確登記缺圖狀態 '+key);
-    const avatar=missing?'':'/avatars/'+series+'-'+key+'.jpg';
+    const side=pack.portraitSide?.[key],format=pack.imageFormat||'jpg';
+    assert(!side || ['left','right'].includes(side));
+    const avatar=missing?'':'/avatars/'+series+'-'+key+(side?'-'+side:'')+'.'+format;
     if(!missing){
       const source=pack.sources?.[pic] || pack.images.replaceAll('{episode}',ep).replaceAll('{number}',num)
         .replaceAll('{ep}',String(ep).padStart(2,'0')).replaceAll('{no}',String(num).padStart(2,'0'));
       const label=pack.labels?.[pic] || '第 '+ep+' 集・'+num;
       assert(!/NaN/.test(source+label) && source.startsWith('https://'));
-      assert.equal(fs.readFileSync('.'+avatar).readUInt16BE(),0xffd8);
+      const image=fs.readFileSync('.'+avatar);
+      const actual=image.readUInt16BE()===0xffd8?'jpg':
+        image.toString('ascii',0,4)==='RIFF' && image.toString('ascii',8,12)==='WEBP'?'webp':
+        image.subarray(0,8).toString('hex')==='89504e470d0a1a0a'?'png':null;
+      assert.equal(actual,format,avatar);
       images.push('| '+name+' | '+avatar+' | ['+label+']('+source+') |');
     }
     const lexicon=terms.split('/').map(t=>t.split('='));

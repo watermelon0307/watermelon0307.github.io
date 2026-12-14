@@ -55,5 +55,7 @@ html.wos-flex .wos-fit {
 .wos-fit input, .wos-fit textarea, .wos-fit select, .wos-fit button { font-family: inherit; }
 .wos-fit :focus-visible { outline: 2px solid var(--wk-acc, #557DA6); outline-offset: 2px; }
 
-/* 第 52 話的雙人劇照，萊納在左側。僅調整頭像取景，保留原圖。 */
-img[src$="/avatars/aot-reiner.jpg"] { object-position: left center; }
+/* 多人劇照以檔名標記取景方向，保留原始圖片。 */
+img[src$="/avatars/aot-reiner.jpg"],
+img[src*="/avatars/"]:is([src$="-left.webp"], [src$="-left.jpg"], [src$="-left.png"]) { object-position: left center; }
+img[src*="/avatars/"]:is([src$="-right.webp"], [src$="-right.jpg"], [src$="-right.png"]) { object-position: right center; }
