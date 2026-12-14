@@ -12,6 +12,7 @@ export function select(data,ctx,state={},random=Math.random){
       const row={id:e.id,title:e.title,reason:'未命中',cost:0}
       rows.push(row)
       const prev=Object.hasOwn(state,e.id)?state[e.id]:{}
+      if(ctx.debug)Object.assign(row,{priority:Number(e.priority)||0,matched:[],remaining:prev.left||0,cooling:prev.cool||0})
       const deny=reason=>row.reason=reason
       if(!b.enabled||!e.enabled){deny('未啟用');continue}
       if((b.character&&b.character!==ctx.character)||(e.character&&e.character!==ctx.character)){deny('角色權限不足');continue}
@@ -57,6 +58,13 @@ export function select(data,ctx,state={},random=Math.random){
       if(item.done||level&&e.noIncoming)continue
       const reason=level?hit(links):sticky?'持續生效 · '+prev.left:e.constant?'常駐':e.conditional?'情境成立':hit(history)
       if(!reason)continue
+      if(ctx.debug){
+        row.level=level
+        if(level||(!sticky&&!e.constant&&!e.conditional)){
+          const candidates=level?links:history
+          row.matched=e.regex?[e.keys]:[...new Set(words(e.keys).filter(k=>candidates.some(m=>e.sensitive?m.text.includes(k):m.text.toLowerCase().includes(k.toLowerCase()))))]
+        }
+      }
       item.done=true
       if(!sticky&&random()*100>=bound(e.prob,100,100)){row.reason='機率未通過';continue}
       if(e.group&&groups.has(e.group)){row.reason='同組互斥';continue}
@@ -78,6 +86,16 @@ export function select(data,ctx,state={},random=Math.random){
     links=future
   }
   const active=rows.filter(r=>r.cost).sort((a,b)=>a.position-b.position||a.order-b.order)
+  if(ctx.debug){
+    const counts=new Map()
+    for(const row of rows){
+      row.nextLeft=next[row.id]?.left||0
+      row.nextCool=next[row.id]?.cool||0
+      for(const word of row.matched)counts.set(word,(counts.get(word)||0)+1)
+    }
+    const warnings=[...counts].filter(([,n])=>n>=3).map(([word,count])=>({word,count}))
+    return {active,rows,next,used,budget,warnings}
+  }
   return {active,rows,next,used,budget}
 }
 export function insert(messages,active){

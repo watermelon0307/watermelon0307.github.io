@@ -36,3 +36,20 @@ assert.deepEqual(messages.map(m=>m.role),['user','assistant','user','user'])
 assert.equal(messages.at(-1).content,'now')
 assert.equal(run([{...A,keys:'(',regex:true}],'星港').rows[0].reason,'正則格式錯誤')
 console.log('World Book · isolation, time, recursion, secondary, budget, cooldown, positions passed')
+
+const debugData={books:[{enabled:true,entries:[
+  entry('studio','照片,照相館,照片',{priority:8,sticky:3,recursive:true,content:'顯影'}),
+  entry('film','照片',{cooldown:2}),entry('other','照片',{prob:0}),
+  entry('linked','顯影'),entry('hidden','照片',{character:'different'})
+]}]}
+const sample={character:'speaker',messages:[{text:'照相館的照片',source:'使用者'}]}
+const traced=select(debugData,{...sample,debug:true})
+assert.deepEqual(traced.rows[0].matched,['照片','照相館'])
+assert.equal(traced.rows[0].nextLeft,2)
+assert.equal(traced.rows[1].nextCool,2)
+assert.equal(traced.rows[3].level,1)
+assert.deepEqual(traced.warnings,[{word:'照片',count:3}])
+assert.deepEqual(traced.rows[4].matched,[])
+assert.deepEqual(ids(traced),ids(select(debugData,sample)))
+assert.equal(select(debugData,sample).warnings,undefined)
+console.log('世界書命中詞、過度觸發、權限與輪次追蹤通過')
