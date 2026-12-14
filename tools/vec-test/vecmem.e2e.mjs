@@ -330,6 +330,18 @@ async function run(BR) {
   await draft.press('Shift+Enter');
   ok(await draft.inputValue()==='明天\n','私聊 Shift+Enter 保留換行');
   await draft.fill('');
+  await draft.fill('保留草稿');
+  await draft.evaluate(async box=>{
+    const dt=new DataTransfer();
+    const blob=await new Promise(resolve=>document.createElement('canvas').toBlob(resolve));
+    dt.items.add(new File([blob],'paste.png',{type:'image/png'}));
+    box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));
+  });
+  const preview=dm.locator('.xp-pick');
+  await preview.locator('[data-x="send"]:enabled').waitFor({timeout:5000});
+  await preview.locator('[data-x="close"]').first().evaluate(el=>el.click());
+  ok(await draft.inputValue()==='保留草稿','私聊貼上 PNG 可預覽及取消，保留草稿');
+  await draft.fill('');
   const race = await dm.evaluate(async () => {
     const i = WOS.instance(), key = i.state.who;
     const old = WOS.api, waits=[];
@@ -391,9 +403,14 @@ async function run(BR) {
       box.dispatchEvent(enter);
       if (!enter.defaultPrevented || box.value!=='第一則草稿') throw Error('群聊選字誤送');
       const sent=send();
-      const input=document.querySelector('[data-in="t-file"]'), dt = new DataTransfer();
-      dt.items.add(new File(['sample'],'image.png',{type:'image/png'}));
-      input.files=dt.files; input.dispatchEvent(new Event('change',{bubbles:true}));
+      const dt = new DataTransfer();
+      const blob=await new Promise(resolve=>document.createElement('canvas').toBlob(resolve));
+      dt.items.add(new File([blob],'image.png',{type:'image/png'}));
+      box.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));
+      await document.querySelector('#gsheet img').decode();
+      await tick();
+      if (uploaded) throw Error('群聊未確認就上傳');
+      document.querySelector('[data-sx="confirm-photo"]').click();
       openGroup(second);
       type('乙群打到一半');
       fail(new Error('離線'));

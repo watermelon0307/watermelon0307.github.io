@@ -505,7 +505,10 @@
       });
     }
     var OCR_ASK = '請把這張圖片裡的文字完整讀出來（照原本的段落和換行，看不清楚的地方標「？」），讀完再告訴我你的想法。';
-    function picSheet(who, mode, src) {
+    window.ywDraftImage?.('draft', function (image) {
+      picSheet(inst.state.who, 'look', '', image);
+    }, flash);
+    function picSheet(who, mode, src, image) {
       var nm = nameOf(who), file = null, blobURL = '', seq = 0;
       var el = overlay('xp-sheet xp-pick', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document">' +
         '<div class="xp-grab" aria-hidden="true"></div><h3>傳照片給 ' + esc(nm) + '</h3>' +
@@ -535,7 +538,10 @@
       // 選好就先轉好（長邊 2400 的 JPEG、拿掉 EXIF）：HEIC 在這台解不開時，當場講真話，不要等按了傳送才失敗
       Array.prototype.forEach.call(el.querySelectorAll('input[type=file]'), function (inp) {
         inp.addEventListener('change', function () {
-          var f = inp.files && inp.files[0]; if (!f) return;
+          if (inp.files[0]) prepare(inp.files[0]);
+        });
+      });
+      function prepare(f) {
           var my = ++seq;
           file = null; sendB.disabled = true; note.hidden = false;
           if (blobURL) { URL.revokeObjectURL(blobURL); blobURL = ''; }
@@ -553,8 +559,8 @@
             pv.innerHTML = '<img alt="要傳的照片" src="' + esc(blobURL) + '"><button type="button" class="xp-pv-x" data-x="clear" aria-label="換一張">' + svgI('M6 6l12 12M18 6L6 18', 16) + '</button>';
             pv.classList.add('xp-has'); sendB.disabled = false;
           });
-        });
-      });
+      }
+      if (image) prepare(image);
       el.__esc = function () { closeOv(el, function () { if (blobURL && !el.__sent) URL.revokeObjectURL(blobURL); }); };
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-x]'); if (!b) return;
@@ -563,7 +569,9 @@
         else if (x === 'mode') setMode(b.getAttribute('data-v'));
         else if (x === 'album' || x === 'camera') { if (x === 'album' && file && b.classList.contains('xp-pv')) return; pick(x); }
         else if (x === 'clear') { file = null; seq++; note.hidden = false; pv.classList.remove('xp-has', 'xp-bad'); pv.innerHTML = '<div class="xp-pv-empty">' + svgI('M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8', 30) + '<b>選一張照片</b><small>從相簿選，或用相機拍</small></div>'; sendB.disabled = true; }
-        else if (x === 'send' && file) { el.__sent = true; sendPic(who, file, blobURL, cap.value.trim(), mode); closeOv(el); }
+        else if (x === 'send' && file && !el.__sent) {
+          if (inst.state.who !== who) { el.__esc(); flash('聊天已切換，照片未送出'); return; }
+          el.__sent = true; sendPic(who, file, blobURL, cap.value.trim(), mode); closeOv(el); }
       });
       if (src === 'camera') pick('camera');
     }

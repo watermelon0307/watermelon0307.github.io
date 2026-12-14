@@ -487,6 +487,29 @@
       repaintMsgs();
     });
   }
+  window.ywDraftImage?.('gdraft', function (file) {
+    if (file.size > 5 * 1024 * 1024) return toast('請選 5MB 以內的圖片');
+    if (!S.conv) return;
+    const id = S.conv.id;
+    const panel = sheet(sheetHead('傳照片給 ' + S.conv.title, '送出後也會加入群組相簿') +
+      '<div class="g-sbody"><img alt="照片預覽" style="display:block;width:100%;height:35vh;object-fit:contain;margin-bottom:16px">' +
+      '<button type="button" class="g-btn p g-wide" data-sx="confirm-photo" disabled>傳送照片</button></div>',
+      '預覽群組照片', function (action) {
+        if (action !== 'confirm-photo') return;
+        closeSheet();
+        if (!active(id)) return toast('群組已切換，照片未送出');
+        sendImage(file);
+      });
+    const img = panel.querySelector('img');
+    const sendButton = panel.querySelector('[data-sx="confirm-photo"]');
+    const url = URL.createObjectURL(file);
+    img.onload = () => { URL.revokeObjectURL(url); sendButton.disabled = false; };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      if (img.isConnected) img.replaceWith('這張照片無法預覽，請換一張');
+    };
+    img.src = url;
+  }, toast);
   function sendImage(file) {
     // 固定按送出時的群組。上傳、訊息和相簿寫入都可能在切換群組之後才完成。
     var target = S.conv;

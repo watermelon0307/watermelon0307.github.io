@@ -35,3 +35,21 @@
     } catch { /* 無儲存權限時沿用預設鍵 */ }
   }, true);
 })();
+
+// 只接收聊天文字框上的檔案，純文字貼上和拖曳沿用瀏覽器行為。
+window.ywDraftImage = function (id, preview, warn) {
+  function receive(e) {
+    if (e.target.id !== id || e.defaultPrevented) return;
+    const data = e.clipboardData || e.dataTransfer;
+    if (!data || !Array.from(data.types).includes('Files')) return;
+    e.preventDefault();
+    if (e.type === 'dragover') return;
+    const file = data.files[0];
+    if (data.files.length !== 1 || !file || !/^image\/(jpeg|png|gif|webp|avif|heic|heif)$/i.test(file.type)) {
+      warn('請一次貼上或拖入一張照片');
+      return;
+    }
+    preview(file);
+  }
+  for (const type of ['paste', 'dragover', 'drop']) document.addEventListener(type, receive);
+};
