@@ -544,6 +544,16 @@
 
   /* ================= 對外：刪、清、數、重建 ================= */
   // 頁內後端刪記憶／封存時呼叫（type 'mem'），也可以刪單一訊息（type 'msg'）
+  async function forgetMemories(cid, ids) {
+    if (!ids.length) return true;
+    invalidateNote(cid, ids);
+    var keys = ids.map(function (id) { return key(cid, 'mem', id); });
+    if (queue[cid]) keys.forEach(function (k) { delete queue[cid][k]; });
+    var cache = await load(cid);
+    keys.forEach(function (k) { cache.delete(k); });
+    await tx('readwrite', function (store) { keys.forEach(function (k) { store.delete(k); }); });
+    return true;
+  }
   function forget(type, id) {
     id = String(id || ''); if (!id) return Promise.resolve(0);
     var cid = null;
@@ -797,7 +807,7 @@
 
   var api2 = {
     v: 1, D: D, TL: TL, TA: TA,
-    attach: attach, note: note, forget: forget, clear: clear,
+    attach: attach, note: note, forget: forget, forgetMemories: forgetMemories, clear: clear,
     enabled: enabled, setEnabled: setEnabled, allowed: allowed, cfg: cfg, setCfg: setCfg, source: source,
     count: count, pending: pending, rebuild: rebuild, building: isBuilding, search: search, sync: syncMem, lastNote: lastNote, prune: prune,
     embedLocal: embedLocal, cos: cos, mix: mix, feats: feats, rankRecs: rankRecs, shares: shares,

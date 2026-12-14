@@ -26005,6 +26005,12 @@ function ywTidyApply(e, cid, planId, accept) {
   }
   return ywTidyPlans.delete(String(planId)), done.length && e.bus.publish({ type: "refresh", scope: "memories" }), { done: done.length, skipped };
 }
+function ywClearDirectEpisodes(db, id) {
+  for (const row of db.all("SELECT id FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([id]))) {
+    db.run("DELETE FROM settings WHERE key = ?", `mind:ep:${row.id}`);
+    db.run("DELETE FROM threads WHERE conversation_id = ?", row.id);
+  }
+}
 function ywMemHard(e, A) {
   const ids = [String(A)];
   for (let k = 0; k < ids.length && k < 60; k++) for (const r of e.db.all("SELECT id FROM memories WHERE superseded_by = ?", ids[k])) ids.push(String(r.id));
@@ -42999,8 +43005,27 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     return c.json({ thread: DS(A, d.id), threadStale: DS(A, d.id) != null && ywMindThread(A, d.id) == null, memories: Kl(A, E, c.req.query("all") === "1"), rules: KD(A, E), unresolved: ywMindLoopView(A, E), bond: ywMindBondView(A, E), profile: ywPMProfile(A, E, { all: true }) || [], episodes: ywPMEpisodeList(A, d.id).slice(-14) });
   }), i.delete("/api/characters/:id/episodes", (c) => {
     const E = c.req.param("id");
-    for (const v of A.db.all("SELECT id FROM conversations WHERE members LIKE ?", `%"${E}"%`)) A.db.run("DELETE FROM settings WHERE key = ?", `mind:ep:${v.id}`), A.db.run("DELETE FROM threads WHERE conversation_id = ?", v.id);
+    A.db.tx(() => ywClearDirectEpisodes(A.db, E));
     return c.json({ ok: true });
+  }), i.post("/api/characters/:id/memories/wipe", async (c) => {
+    const id = c.req.param("id"), body = await c.req.json().catch(() => null);
+    if (!body?.name?.trim?.() || zA(A.db, id)?.name !== body.name) return c.json({ error: "角色名字不符" }, 400);
+    let ids;
+    try {
+      A.db.tx(() => {
+        ids = A.db.all("SELECT id FROM memories WHERE character_id = ? AND kind <> 'dream'", id).map(r => r.id);
+        A.db.run("DELETE FROM memories WHERE character_id = ? AND kind <> 'dream'", id);
+        A.db.run("UPDATE footprints SET detail = '（已忘記的事）' WHERE character_id = ? AND kind = 'memory'", id);
+        ywClearDirectEpisodes(A.db, id);
+      });
+    } catch {
+      return c.json({ error: "清空失敗" }, 500);
+    }
+    if (ywPMLast?.id === id) ywPMLast = null;
+    if (ywMemLast?.id === id) ywMemLast = null;
+    let indexed = false;
+    try { indexed = await globalThis.YWVecMem.forgetMemories(id, ids); } catch {}
+    return c.json({ ok: true, deleted: ids.length, indexed });
   }), i.post("/api/characters/:id/memories/tidy", async (c) => {
     // 記憶整理：先給建議（不改任何東西）
     try {

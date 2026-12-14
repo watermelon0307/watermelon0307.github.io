@@ -147,6 +147,38 @@ try {
   await permission.click();
   await memory.waitForFunction(() => document.querySelector('[data-v="longTerm"]').getAttribute('aria-checked') === 'true');
   assert.deepEqual(await page.evaluate(id => factProbe.extract(YWVecMem._app(), { job: '花藝師' }, id), result.firstId), ['job']);
+  const setup = await page.evaluate(async ({ firstId, secondId }) => {
+    const db = YWVecMem._app().db;
+    for (const id of [firstId, secondId]) {
+      const response = await fetch('/api/characters/' + id + '/memories', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ kind: 'event', content: '散步' })
+      });
+      if (!response.ok) throw Error('seed');
+    }
+    db.run("UPDATE memories SET superseded_by = 'missing' WHERE character_id = ?", firstId);
+    const direct = db.get("SELECT id FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([firstId])).id;
+    db.run("INSERT INTO conversations(id,type,members,created_at) VALUES('test-group','group',?,1)", JSON.stringify([firstId, secondId]));
+    for (const id of [direct, 'test-group']) db.run("INSERT OR REPLACE INTO settings(key,value) VALUES(?, '[]')", 'mind:ep:' + id);
+    window.wipeState = () => [firstId, secondId].map(id => db.all("SELECT id FROM memories WHERE character_id = ?", id).length)
+      .concat([direct, 'test-group'].map(id => !!db.get("SELECT key FROM settings WHERE key = ?", 'mind:ep:' + id)));
+    const wrong = await fetch('/api/characters/' + firstId + '/memories/wipe', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '小海' })
+    });
+    db.raw.exec("CREATE TRIGGER fail_wipe BEFORE DELETE ON settings WHEN OLD.key LIKE 'mind:ep:%' BEGIN SELECT RAISE(ABORT,'test'); END");
+    return [wrong.status, wipeState()];
+  }, result);
+  assert.deepEqual(setup, [400, [1, 1, true, true]]);
+  const wipe = frame.locator('[data-m="wipe"]');
+  page.once('dialog', d => d.accept('小澄'));
+  await wipe.click();
+  await frame.getByText('無法確認清空結果，請重新整理後檢查').waitFor({ timeout: 4000 });
+  assert.deepEqual(await page.evaluate(() => wipeState()), setup[1]);
+  await page.evaluate(() => { YWVecMem._app().db.raw.exec('DROP TRIGGER fail_wipe'); });
+  page.once('dialog', d => d.accept('小澄'));
+  await wipe.click();
+  await frame.getByText('清空了', { exact: true }).waitFor({ timeout: 4000 });
+  assert.deepEqual(await page.evaluate(() => wipeState()), [0, 1, false, true]);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞及變更歷史通過');
 } finally {

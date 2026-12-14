@@ -725,7 +725,7 @@
     if (S.archived.length) h += '<section class="mm-panel"><h3>封存庫</h3>' + S.archived.slice(0, 30).map(function (m) {
       return '<div class="mm-line"><span class="tx">' + esc(m.content) + '<small>' + fmtD(m.createdAt) + '</small></span><button class="mm-btn sm" data-m="restore-id" data-id="' + esc(m.id) + '">取回</button></div>';
     }).join('') + '</section>';
-    h += '<section class="mm-panel"><h3>清空</h3><div class="mm-line"><span class="tx">清空 ' + esc(S.ch.name) + ' 的所有記憶<small>永久刪除，包含封存與舊版本，無法復原</small></span><button class="mm-btn sm warn" data-m="wipe">清空</button></div></section>';
+    h += '<section class="mm-panel"><h3>清空</h3><div class="mm-line"><span class="tx">清空 ' + esc(S.ch.name) + ' 的記憶<small>永久刪除記憶、封存、舊版本和私聊摘要。保留聊天、群組摘要、夢與近況</small></span><button class="mm-btn sm warn" data-m="wipe">清空</button></div></section>';
     h += '<p class="mm-note">記憶是依角色分開保存的。每段記憶都可以查看、修改、收藏、封存、刪除、停止引用（封存）、分享給指定角色、設定保存期限。</p>';
     return h;
   };
@@ -878,11 +878,14 @@
       case 'exp-json': exportAll('json'); return;
       case 'exp-md': exportAll('md'); return;
       case 'wipe':
-        var name = prompt('這會永久刪除 ' + S.ch.name + ' 的所有記憶。確定的話，請輸入角色名字：');
+        var name = prompt('這會永久刪除 ' + S.ch.name + ' 的記憶與私聊摘要，無法復原。確定的話，請輸入角色名字：');
         if (name == null) return;
         if (name.trim() !== S.ch.name) { toast('名字不對，沒有刪除'); return; }
-        var all = S.list.filter(function (x) { return !x.supersededBy; });
-        Promise.all(all.map(function (x) { return api('/api/memories/' + encodeURIComponent(x.id) + '?hard=1', { method: 'DELETE' }).catch(function () {}); }).concat([api('/api/characters/' + encodeURIComponent(S.cid) + '/episodes', { method: 'DELETE' }).catch(function () {})])).then(function () { toast('清空了'); return reload(); });
+        api('/api/characters/' + encodeURIComponent(S.cid) + '/memories/wipe', { method: 'POST', body: { name: S.ch.name } }).then(function (r) {
+          if (!r || !r.ok) throw new Error();
+          toast(r.indexed ? '清空了' : '已刪除記憶，搜尋索引未確認清除');
+          return reload();
+        }).catch(function () { toast('無法確認清空結果，請重新整理後檢查'); });
         return;
     }
     if (window.MMX && window.MMX.act && window.MMX.act(a, b, sheetCtx)) return;
