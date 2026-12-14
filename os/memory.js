@@ -768,10 +768,11 @@
     var optional = { background: '背景', relation: '關係', speech: '說話方式' };
     ['A', 'B'].forEach(function (side) {
       html += '<fieldset><legend>回答 ' + side + '</legend>' +
-        '<p>固定載入名稱、人設、個性與職業。勾選其他設定</p>' +
+        '<p>固定載入名稱、人設、個性與職業。勾選其他設定，拖曳或用箭頭排序。</p><div id="lab-order-' + side + '">' +
         Object.keys(optional).map(function (key) {
-          return '<label><input type="checkbox" checked id="lab-' + key + '-' + side + '"> ' + optional[key] + '</label> ';
-        }).join('') +
+          return '<div class="mm-line" draggable="true" data-block="' + key + '"><label class="tx"><input type="checkbox" checked id="lab-' + key + '-' + side + '"> ' + optional[key] + '</label>' +
+            '<button class="mm-btn sm" aria-label="上移' + optional[key] + '">↑</button><button class="mm-btn sm" aria-label="下移' + optional[key] + '">↓</button></div>';
+        }).join('') + '</div>' +
         '<label class="mm-field"><span>模型、角色與提示詞版本</span><input id="lab-version-' + side + '" maxlength="160"></label>' +
         '<label class="mm-field"><span>測試服務</span><select id="lab-provider-' + side + '"><option value="">角色目前的模型</option></select></label>' +
         '<button class="mm-btn sm" id="lab-run-' + side + '">執行測試 ' + side + '</button>' +
@@ -796,6 +797,27 @@
     }
     field('question').addEventListener('input', resetPreview);
     field('case').addEventListener('change', resetPreview);
+    function blockOrder(side) {
+      return Array.from(field('order-' + side).children, function (row) { return row.dataset.block; });
+    }
+    ['A', 'B'].forEach(function (side) {
+      var list = field('order-' + side), dragged;
+      function move(row, target) {
+        if (!target || target === row || field('run-' + side).disabled) return;
+        var after = row.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING;
+        list.insertBefore(row, after ? target.nextElementSibling : target);
+        resetPreview();
+      }
+      Array.from(list.children).forEach(function (row) {
+        var buttons = row.querySelectorAll('button');
+        buttons[0].onclick = function () { move(row, row.previousElementSibling); this.focus(); };
+        buttons[1].onclick = function () { move(row, row.nextElementSibling); this.focus(); };
+        row.ondragstart = function (ev) { dragged = row; ev.dataTransfer.setData('text/plain', row.dataset.block); };
+        row.ondragover = function (ev) { if (dragged) ev.preventDefault(); };
+        row.ondrop = function (ev) { ev.preventDefault(); if (dragged) move(dragged, row); dragged = null; };
+        row.ondragend = function () { dragged = null; };
+      });
+    });
     function omitted(side) {
       return Object.keys(optional).filter(function (key) { return !field(key + '-' + side).checked; });
     }
@@ -810,7 +832,7 @@
       target.textContent = '正在整理預覽…';
       try {
         var result = await api('/api/characters/' + encodeURIComponent(owner) + '/ooc-lab', {
-          method: 'POST', body: { preview: true, question: question, omitted: omitted(side) }
+          method: 'POST', body: { preview: true, question: question, omitted: omitted(side), order: blockOrder(side) }
         });
         if (!target.isConnected || ticket !== previewId || owner !== S.cid) return;
         target.textContent = side + ' · ' + (result.blocked ? result.blocked + '\n' : '') + '本機預覽 · 偵測到敏感資料時會停止測試。Token 為估算值，不含服務額外規則。\n\n' +
@@ -882,7 +904,7 @@
         this.textContent = '等待模型回答…';
         try {
           var result = await api('/api/characters/' + encodeURIComponent(owner) + '/ooc-lab', {
-            method: 'POST', body: { confirmed: true, question: question, providerId: provider.value, omitted: omitted(side) }
+            method: 'POST', body: { confirmed: true, question: question, providerId: provider.value, omitted: omitted(side), order: blockOrder(side) }
           });
           if (!this.isConnected || S.cid !== owner) return;
           if (result && result.blocked) {
@@ -894,6 +916,7 @@
           field('answer-' + side).value = result.answer;
           bindAnswer(side, 'model', snapshot(result.profile));
           origins[side].omitted = result.omitted;
+          origins[side].order = result.order;
           field('version-' + side).value = result.version;
           field('verdict-' + side).selectedIndex = 0;
           field('note-' + side).value = '';
@@ -934,6 +957,13 @@
         field('answer-A').value = prev.answer;
         origins = {};
         bindAnswer('A', 'import', old ? Object.fromEntries(Object.keys(labels).map(function (k) { return [k, old[k]]; })) : null);
+        var keys = Object.keys(optional);
+        if (Array.isArray(prev.order) && prev.order.length === keys.length && keys.every(function (key) { return prev.order.includes(key); })) {
+          origins.A.order = prev.order;
+        }
+        (origins.A.order || keys).forEach(function (key) {
+          field('order-A').appendChild(field(key + '-A').closest('[data-block]'));
+        });
         if (Array.isArray(prev.omitted)) {
           origins.A.omitted = Object.keys(optional).filter(function (key) { return prev.omitted.includes(key); });
         }
@@ -955,7 +985,7 @@
       if (stale.length) return toast(stale.join('、') + ' 的題目已變更，請還原題目、重新測試或清空後重填回答');
       var responses = ['A', 'B'].map(function (s) {
         var origin = origins[s] || { source: 'manual' };
-        return { side: s, source: origin.source, omitted: origin.omitted,
+        return { side: s, source: origin.source, omitted: origin.omitted, order: origin.order,
           settingsSnapshot: field('snapshot').checked ? (origin.settings === undefined ? snapshot() : origin.settings) : undefined,
           version: field('version-' + s).value, answer: field('answer-' + s).value,
           review: field('verdict-' + s).value, notes: field('note-' + s).value };

@@ -36,7 +36,7 @@ try {
     async function create(name) {
       const response = await fetch('/api/characters', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name, data: { age: 24, persona: '咖啡店店員' } })
+        body: JSON.stringify({ name, data: { age: 24, persona: '咖啡店店員', background: '在海邊長大', relation: '老同學' } })
       });
       return (await response.json()).character.id;
     }
@@ -330,12 +330,21 @@ try {
   await preview.click();
   await frame.getByText('目前角色卡 · 提供人設', { exact: false }).waitFor();
   assert.match(await context.textContent(), /"speech"/);
+  const listB = frame.locator('#lab-order-B');
+  const background = listB.locator('[data-block="background"]');
+  await background.dragTo(listB.locator('[data-block="relation"]'));
+  assert.equal(await listB.locator('[data-block]').first().getAttribute('data-block'), 'relation');
+  await listB.getByRole('button', { name: '上移背景' }).click();
+  assert.equal(await listB.locator('[data-block]').first().getAttribute('data-block'), 'background');
+  await listB.getByRole('button', { name: '上移關係' }).click();
+  assert.equal(await listB.locator('[data-block]').first().getAttribute('data-block'), 'relation');
   await frame.locator('#lab-speech-B').uncheck();
   assert.equal(await frame.locator('#lab-speech-A').isChecked(), true);
   await frame.locator('#lab-preview-B').click();
   await frame.getByText('B · 本機預覽', { exact: false }).waitFor();
   const previewText = await context.textContent();
   assert.doesNotMatch(previewText, /"speech"/);
+  assert.match(previewText, /老同學.*在海邊長大/);
   assert.equal(previewText.match(/約 [1-9]\d* tokens/g).length, 3);
   assert.ok(previewText.includes(report.question));
   assert.match(previewText, /咖啡店店員/);
@@ -370,6 +379,13 @@ try {
   const comparison = page.waitForEvent('download');
   await frame.locator('#lab-export').click();
   const rerun = JSON.parse(await readFile(await (await comparison).path(), 'utf8'));
+  assert.deepEqual(rerun.responses[1].order, ['relation', 'background', 'speech']);
+  page.once('dialog', d => d.accept());
+  await loadReport(rerun);
+  await memory.waitForFunction(() => document.querySelector('#lab-order-A').firstChild.dataset.block === 'relation');
+  assert.equal(await frame.locator('#lab-speech-A').isChecked(), false);
+  await frame.locator('#lab-answer-B').fill('新回答');
+  await frame.locator('#lab-version-B').fill('新版');
   assert.deepEqual(rerun.responses[1].omitted, ['speech']);
   assert.deepEqual(rerun.responses.map(r => r.source), ['import', 'model']);
   assert.deepEqual(rerun.responses.map(r => r.settingsSnapshot.persona), ['<b>舊人設</b>', '咖啡店店員']);
