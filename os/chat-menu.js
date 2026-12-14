@@ -908,6 +908,7 @@
         const result = window.ywChatCommand?.(String(s.draft || ''), {
           search: q => openSearch(q, s.who),
           memory: () => openMemory(s.who),
+          worldbook: () => window.ywWorldBooks([ch?.id], () => inst.state.who === s.who),
           model: () => W.go('AI.html')
         }, flash);
         if (result) {

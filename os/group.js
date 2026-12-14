@@ -461,6 +461,7 @@
     const command = typed && window.ywChatCommand?.(t, {
       search: q => openSearch(q),
       memory: () => !!window.GR?.onClick?.('mem'),
+      worldbook: () => window.ywWorldBooks(S.conv.members || [], () => active(id)),
       model: () => W.go('AI.html')
     }, toast);
     if (command === 'keep') return;

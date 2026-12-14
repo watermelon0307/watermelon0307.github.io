@@ -59,6 +59,7 @@ window.ywDraftImage = function (id, preview, warn) {
     ['search', '搜尋目前對話', '關鍵字（選填）'],
     ['note', '建立備忘錄筆記', '筆記內容（未上鎖）'],
     ['memory', '管理記憶', ''],
+    ['worldbook', '查看已啟用世界書', ''],
     ['model', '查看與設定對話模型', '']
   ];
   const key = 'warmth.chat.recentCommands';
@@ -225,3 +226,34 @@ window.ywDraftImage = function (id, preview, warn) {
   document.addEventListener('pointerdown', e => { if (!menu?.contains(e.target)) close(); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 })();
+
+// 只顯示角色範圍內的書名與詞條數，不執行命中判定或改寫回合狀態。
+window.ywWorldBooks = function (members, current) {
+  const ids = new Set(members.filter(Boolean));
+  if (!ids.size) return false;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'yw-worldbooks';
+  dialog.setAttribute('aria-label','已啟用世界書');
+  dialog.style.cssText='width:min(82%,380px);border:0;border-radius:18px;padding:20px;background:#fffaf5;color:#423742;box-shadow:0 8px 40px #291e3544';
+  dialog.innerHTML='<b>已啟用世界書</b><p>世界設定工作室 · 依目前對話角色篩選。啟用的詞條仍須符合觸發條件。</p><div role="status">讀取中…</div><button style="margin-top:12px;padding:10px 20px;border:0;border-radius:12px;background:#ede4f3;color:inherit">關閉</button>';
+  const list=dialog.querySelector('div');
+  dialog.querySelector('button').onclick=()=>dialog.close();
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+  window.WOS.api('/api/world-studio').then(data=>{
+    if (!dialog.open) return;
+    if (!current()) { dialog.close(); return; }
+    list.replaceChildren();
+    for (const book of data.books) {
+      if (!book?.enabled || (book.character && !ids.has(book.character))) continue;
+      const count = book.entries.filter(e => e?.enabled && !e.deleted &&
+        (!e.character || (book.character ? e.character === book.character : ids.has(e.character)))).length;
+      const row=document.createElement('p');
+      row.textContent=(book.title || '未命名') + ' · ' + (book.character ? '角色限定' : '共用') + ' · ' + count + ' 條';
+      list.append(row);
+    }
+    if (!list.childElementCount) list.textContent='目前沒有已啟用的世界書';
+  }).catch(()=>{ list.textContent='無法讀取世界書，請稍後再試'; });
+  return true;
+};
