@@ -619,3 +619,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 白月初 | /avatars/foxmatch-bai.jpg | [王權篇先行畫面・左側](https://img.animatetimes.com/news/visual/2017/1501749472_1_19_d09ef128df55c700f53e114ff9d034c6.jpg) |
 | 塗山蘇蘇 | /avatars/foxmatch-susu.jpg | [王權篇先行畫面・回望](https://img.animatetimes.com/news/visual/2017/1501749472_1_10_89b0f0e3272b9a7ec3edf77a31a65449.jpg) |
 | 塗山雅雅 | /avatars/foxmatch-yaya.jpg | [日語版第 12 集中間](https://i0.hdslb.com/bfs/archive/82431e2457bc9c34dfe4fafd0292d30f0b8b26ac.jpg) |
+
+## 狐妖小紅娘・塗山紅紅、東方月初、王權富貴角色頭像
+
+庹小新原作。頭像取自 B 站《狐妖小紅娘》動畫日語版[第 14 集](https://www.bilibili.com/bangumi/play/ep114864)、[第 11 集](https://www.bilibili.com/bangumi/play/ep114463)、[第 21 集](https://www.bilibili.com/bangumi/play/ep116202)分集圖，保留既有文字。中文配音依[原版演員表](https://www.bilibili.com/bangumi/play/ss2543)，日語配音參照 [Animate Times 報導](https://www.animatetimes.com/news/details.php?id=1501749472)與[日文](https://ja.wikipedia.org/wiki/縁結びの妖狐ちゃん)、[中文](https://zh.wikipedia.org/wiki/狐妖小红娘)條目，僅標本卡時期，未逐一核對片尾。角色與影像權利歸原權利人，公開再散布權利未核實，圖片不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 塗山紅紅 | /avatars/foxmatch-honghong.jpg | [日語版第 14 集](https://i2.hdslb.com/bfs/archive/3be9b39a0fb40058839e380b12d2caddfd3fc69d.jpg) |
+| 東方月初 | /avatars/foxmatch-dongfang.jpg | [日語版第 11 集右側](https://i1.hdslb.com/bfs/archive/91ade35484f121348430eecc00a465927431f90f.jpg) |
+| 王權富貴 | /avatars/foxmatch-fugui.jpg | [日語版第 21 集左側](https://i2.hdslb.com/bfs/archive/430279f252eecca0e5e0f0848c6d9a5d99f2983d.jpg) |

@@ -575,13 +575,16 @@
     "title": "狐妖小紅娘",
     "en": "Fox Spirit Matchmaker",
     "author": "庹小新",
-    "count": 3,
+    "count": 6,
     "chapters": true,
     "world": "fantasy",
     "portraitFocus": {
       "bai": 21,
       "susu": 19,
-      "yaya": 52
+      "yaya": 52,
+      "honghong": 36,
+      "dongfang": 90,
+      "fugui": 13
     },
     "students": [
       "bai",
@@ -592,12 +595,18 @@
     "labels": {
       "at4": "王權篇先行畫面・回望",
       "at7": "王權篇先行畫面・左側",
-      "b2_12": "日語版第 12 集中間"
+      "b2_12": "日語版第 12 集中間",
+      "b2_14": "日語版第 14 集",
+      "b2_11": "日語版第 11 集右側",
+      "b2_21": "日語版第 21 集左側"
     },
     "sources": {
       "at4": "https://img.animatetimes.com/news/visual/2017/1501749472_1_10_89b0f0e3272b9a7ec3edf77a31a65449.jpg",
       "at7": "https://img.animatetimes.com/news/visual/2017/1501749472_1_19_d09ef128df55c700f53e114ff9d034c6.jpg",
-      "b2_12": "https://i0.hdslb.com/bfs/archive/82431e2457bc9c34dfe4fafd0292d30f0b8b26ac.jpg"
+      "b2_12": "https://i0.hdslb.com/bfs/archive/82431e2457bc9c34dfe4fafd0292d30f0b8b26ac.jpg",
+      "b2_14": "https://i2.hdslb.com/bfs/archive/3be9b39a0fb40058839e380b12d2caddfd3fc69d.jpg",
+      "b2_11": "https://i1.hdslb.com/bfs/archive/91ade35484f121348430eecc00a465927431f90f.jpg",
+      "b2_21": "https://i2.hdslb.com/bfs/archive/430279f252eecca0e5e0f0848c6d9a5d99f2983d.jpg"
     },
     "profiles": {
       "bai": {
@@ -611,6 +620,18 @@
       "yaya": {
         "zhCast": "張凱",
         "cast": "米澤円"
+      },
+      "honghong": {
+        "zhCast": "劉校妤",
+        "cast": "阿澄佳奈"
+      },
+      "dongfang": {
+        "zhCast": "張杰",
+        "cast": "羽多野渉"
+      },
+      "fugui": {
+        "zhCast": "魏超",
+        "cast": "桐井大介"
       }
     }
   }
