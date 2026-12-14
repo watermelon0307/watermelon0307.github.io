@@ -713,3 +713,12 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 九月 | /avatars/feiren-jiuyue.jpg | [第 1 集・九月](https://chanime.net/wp-content/uploads/2018/03/feirenzai108.jpg) |
 | 敖烈 | /avatars/feiren-aolie.jpg | [第 3 集・敖烈](https://chanime.net/wp-content/uploads/2018/05/feiren006.jpg) |
 | 哪吒 | /avatars/feiren-nezha.jpg | [第 3 集・哪吒](https://chanime.net/wp-content/uploads/2018/05/feiren005.jpg) |
+
+## 《非人哉》哮天、十一月角色頭像
+
+一汪空氣原作。角色資料及暫用桌布參考萌娘百科[哮天](https://zh.moegirl.org.cn/非人哉:哮天)與[十一月](https://zh.moegirl.org.cn/非人哉:十一月)。中文及日語配音另查[原作及動畫人物表](https://zh.wikipedia.org/wiki/非人哉)、[播出版資料](https://www.animatetimes.com/news/details.php?id=1687156581)與[日語版名單](https://ja.wikipedia.org/wiki/フェ～レンザイ_-神さまの日常-)。這兩張是人物桌布，仍待補動畫截圖。圖片權利歸原權利人，未核實公開再散布許可，圖片不適用專案授權。
+
+| 角色 | 檔案 | 角色桌布來源 |
+|---|---|---|
+| 哮天 | /avatars/feiren-xiaotian.jpg | [哮天角色桌布（動畫截圖待核對）](https://storage.moegirl.org.cn/moegirl/commons/1/13/%E5%93%AE%E5%A4%A9%E5%A3%81%E7%BA%B8.jpg) |
+| 十一月 | /avatars/feiren-shiyi.jpg | [十一月角色桌布（動畫截圖待核對）](https://storage.moegirl.org.cn/moegirl/commons/c/cc/%E5%8D%81%E4%B8%80%E6%9C%88%E5%A3%81%E7%BA%B8.jpg) |

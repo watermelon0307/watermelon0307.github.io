@@ -926,7 +926,9 @@
     "labels": {
       "ep108": "第 1 集・九月",
       "c006": "第 3 集・敖烈",
-      "c005": "第 3 集・哪吒"
+      "c005": "第 3 集・哪吒",
+      "main0": "哮天角色桌布（動畫截圖待核對）",
+      "main1": "十一月角色桌布（動畫截圖待核對）"
     },
     "profiles": {
       "jiuyue": {
@@ -941,14 +943,26 @@
       "nezha": {
         "zhCast": "山新",
         "cast": "中村嶺亜"
+      },
+      "xiaotian": {
+        "zhCast": "蘇尚卿",
+        "cast": "髙橋優斗",
+        "portraitNote": "萌娘百科收錄角色桌布，動畫截圖待核對"
+      },
+      "shiyi": {
+        "zhCast": "李蘭陵",
+        "cast": "岡本信彦",
+        "portraitNote": "萌娘百科收錄角色桌布，動畫截圖待核對"
       }
     },
     "sources": {
       "ep108": "https://chanime.net/wp-content/uploads/2018/03/feirenzai108.jpg",
       "c006": "https://chanime.net/wp-content/uploads/2018/05/feiren006.jpg",
-      "c005": "https://chanime.net/wp-content/uploads/2018/05/feiren005.jpg"
+      "c005": "https://chanime.net/wp-content/uploads/2018/05/feiren005.jpg",
+      "main0": "https://storage.moegirl.org.cn/moegirl/commons/1/13/%E5%93%AE%E5%A4%A9%E5%A3%81%E7%BA%B8.jpg",
+      "main1": "https://storage.moegirl.org.cn/moegirl/commons/c/cc/%E5%8D%81%E4%B8%80%E6%9C%88%E5%A3%81%E7%BA%B8.jpg"
     },
-    "count": 3,
+    "count": 5,
     "chapters": true,
     "students": [
       "nezha"
@@ -963,6 +977,6 @@
       "aolie": 1,
       "nezha": 47
     },
-    "imageCredit": "頭像採用動畫分集截圖，集數依中國網路版。中文配音與日本播出版分列"
+    "imageCredit": "九月、敖烈、哪吒採中國網路版分集截圖。哮天與十一月暫用角色桌布，待補可核實的動畫截圖。中文配音與日本播出版分列"
   }
 }
