@@ -760,7 +760,7 @@
   ];
   function openLab() {
     var owner = S.cid;
-    var html = '<p class="mm-st">防 OOC 實驗室 · ' + esc(S.ch.name) + '</p><p>請在相同情境下取得兩組回答，再貼回人工比對。這裡不呼叫模型。關閉前請匯出，內容不會自動儲存。</p>';
+    var html = '<p class="mm-st">防 OOC 實驗室 · ' + esc(S.ch.name) + '</p><p>可貼入回答，或用角色目前的模型單次測試。測試提示只含角色名稱、九項設定與題目，未載入世界書、聊天或記憶。關閉前請匯出，內容不會自動儲存。</p>';
     html += '<label class="mm-field"><span>載入同角色的上次報告，用 B 回答作為新基準</span><input id="lab-import" type="file" accept=".json"></label><div id="lab-diff" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
     html += '<label class="mm-field"><span>檢查項目</span><select id="lab-case">' + labCases.map(function (row, i) {
       return '<option value="' + i + '">' + row[0] + '</option>';
@@ -768,6 +768,7 @@
     ['A', 'B'].forEach(function (side) {
       html += '<fieldset><legend>回答 ' + side + '</legend>' +
         '<label class="mm-field"><span>模型、角色與提示詞版本</span><input id="lab-version-' + side + '" maxlength="160"></label>' +
+        '<button class="mm-btn sm" id="lab-run-' + side + '">使用目前模型測試 ' + side + '</button>' +
         '<label class="mm-field"><span>原始回答</span><textarea id="lab-answer-' + side + '"></textarea></label>' +
         '<label class="mm-field"><span>人工審核</span><select id="lab-verdict-' + side + '"><option>待審核</option><option>符合</option><option>偏離</option></select></label>' +
         '<label class="mm-field"><span>判斷原因與改善建議</span><textarea id="lab-note-' + side + '"></textarea></label></fieldset>';
@@ -805,6 +806,32 @@
       });
       return values;
     }
+    ['A', 'B'].forEach(function (side) {
+      field('run-' + side).onclick = async function () {
+        var question = field('question').value;
+        if (!question.trim()) return toast('請填寫測試場景');
+        if (!confirm('將角色名稱、九項設定和題目送至目前的角色模型，可能扣除額度。成功後會替換 ' + side + ' 的回答、版本和審核。繼續嗎？')) return;
+        var controls = Array.from(sheetWrap.querySelectorAll('[id^="lab-"]')).filter(function (el) { return 'disabled' in el; });
+        controls.forEach(function (el) { el.disabled = true; });
+        this.textContent = '等待模型回答…';
+        try {
+          var result = await api('/api/characters/' + encodeURIComponent(owner) + '/ooc-lab', {
+            method: 'POST', body: { confirmed: true, question: question }
+          });
+          if (!this.isConnected || S.cid !== owner) return;
+          if (!result || !result.answer) throw Error();
+          field('answer-' + side).value = result.answer;
+          field('version-' + side).value = result.version;
+          field('verdict-' + side).selectedIndex = 0;
+          field('note-' + side).value = '';
+        } catch (err) {
+          if (this.isConnected) toast('未取得回答，請檢查角色模型、連線與用量');
+        } finally {
+          controls.forEach(function (el) { el.disabled = false; });
+          this.textContent = '使用目前模型測試 ' + side;
+        }
+      };
+    });
     var picker = field('import');
     picker.onchange = async function () {
       var file = picker.files[0];
@@ -813,7 +840,7 @@
       if (file.size > 2097152) return toast('請選擇 2 MB 以內的比較報告');
       try {
         var report = JSON.parse(await file.text());
-        if (!picker.isConnected || owner !== S.cid) return;
+        if (!picker.isConnected || picker.disabled || owner !== S.cid) return;
         if (report.characterId !== owner) return toast('只能載入這位角色的報告');
         var index = labCases.findIndex(function (row) { return row[0] === report.dimension; });
         var prev = report.responses[1];

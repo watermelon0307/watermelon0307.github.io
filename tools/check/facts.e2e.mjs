@@ -263,6 +263,36 @@ try {
   assert.equal(await frame.locator('#lab-answer-A').inputValue(), '公園');
   assert.equal(await frame.locator('#lab-answer-B').inputValue(), '');
   assert.equal(await frame.locator('#lab-question').inputValue(), report.question);
+  const beforeLab = await page.evaluate(() => {
+    const app = YWVecMem._app();
+    window.labState = () => ['messages', 'memories', 'conversations'].map(t => app.db.get('SELECT COUNT(*) AS n FROM ' + t).n);
+    window.labCalls = [];
+    app.llm.get = options => ({ name: 'offline', model: 'test', stream: async input => {
+      labCalls.push({ options, input });
+      if (labCalls.length > 1) throw Error('offline');
+      return '我不確定，能提醒我嗎？';
+    } });
+    return labState();
+  });
+  const runB = frame.locator('#lab-run-B');
+  page.once('dialog', d => d.dismiss());
+  await runB.click();
+  assert.equal(await page.evaluate(() => labCalls.length), 0);
+  page.once('dialog', d => d.accept());
+  await runB.click();
+  await memory.waitForFunction(() => document.querySelector('#lab-answer-B').value === '我不確定，能提醒我嗎？');
+  assert.match(await frame.locator('#lab-version-B').inputValue(), /offline · test · Lab v1/);
+  page.once('dialog', d => d.accept());
+  await runB.click();
+  await frame.getByText('未取得回答，請檢查角色模型、連線與用量').waitFor();
+  assert.equal(await frame.locator('#lab-answer-B').inputValue(), '我不確定，能提醒我嗎？');
+  const calls = await page.evaluate(() => labCalls);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].options.characterId, result.firstId);
+  assert.deepEqual(calls[0].input.messages, [{ role: 'user', content: report.question }]);
+  assert.match(calls[0].input.system, /咖啡店店員/);
+  assert.doesNotMatch(calls[0].input.system, /嘉義|教師|台南|小海/);
+  assert.deepEqual(await page.evaluate(() => labState()), beforeLab);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {
