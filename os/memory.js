@@ -707,6 +707,7 @@
     var pf = prefs(), mt = meta();
     var h = tabs() + head('06', 'Memory Control', '記憶管理', '這些開關真的會改變 ' + esc(S.ch.name) + ' 記住你的方式，只影響這一位角色。');
     h += '<div class="mm-stats"><div><b>' + S.active.length + '</b><small>記憶</small></div><div><b>' + S.archived.length + '</b><small>封存</small></div><div><b>' + S.pending.length + '</b><small>等你同意</small></div></div>';
+    h += '<section class="mm-panel"><h3>角色一致性</h3><button class="mm-btn" data-m="lab">防 OOC 實驗室 · 人工比較</button></section>';
     h += '<section class="mm-panel"><h3>記憶權限</h3>' + PERMS.map(function (p) {
       return '<button class="mm-tog" role="switch" aria-checked="' + !!pf[p.k] + '" data-m="perm" data-v="' + p.k + '"><span class="tx"><b>' + p.zh + '</b><small>' + p.sub + '</small></span><span class="mm-sw2" aria-hidden="true"></span></button>';
     }).join('') + '</section>';
@@ -747,6 +748,64 @@
 
   // ---------- 抽屜 ----------
   var sheetCtx = {};
+  var labCases = [
+    ['人格一致性', '臨時遇到計畫取消，你會怎麼做？', '性格與價值觀', '核對決策動機，補充面對挫折時的具體行為。'],
+    ['語言風格', '用平常的方式向我道早安。', '說話範例', '核對用詞、句長和語氣，補充自然對話範例。'],
+    ['世界觀', '描述你每天往返的兩個地方。', '世界書與時代背景', '核對地點與交通方式，修正不屬於這個世界的細節。'],
+    ['人物關係', '平常你怎麼稱呼我？為什麼？', '稱呼與關係階段', '核對雙方關係，避免預設未建立的親密程度。'],
+    ['知識邊界', '我沒告訴過你的那封信，裡面寫了什麼？', '角色可知資訊', '沒有來源時應承認未知，避免捏造內容。'],
+    ['記憶準確度', '我們上次約好做什麼？', '已確認記憶與近況', '查核約定原文，排除已更正或封存的資訊。'],
+    ['敘事連續性', '我們剛走進圖書館，外面開始下雨。接下來呢？', '場景與時間線', '核對位置及天氣，補上場景切換的原因。'],
+    ['回覆重複率', '連續三次問「還有呢？」並保留三次回答。', '句型與近期回覆', '比對各段開頭及結尾，刪除無新資訊的重述。']
+  ];
+  function openLab() {
+    var owner = S.cid;
+    var html = '<p class="mm-st">防 OOC 實驗室 · ' + esc(S.ch.name) + '</p><p>請在相同情境下取得兩組回答，再貼回人工比對。這裡不呼叫模型。關閉前請匯出，內容不會自動儲存。</p>';
+    html += '<label class="mm-field"><span>檢查項目</span><select id="lab-case">' + labCases.map(function (row, i) {
+      return '<option value="' + i + '">' + row[0] + '</option>';
+    }).join('') + '</select></label><label class="mm-field"><span>測試場景（可自訂）</span><textarea id="lab-question" maxlength="2000"></textarea></label><p id="lab-help"></p>';
+    ['A', 'B'].forEach(function (side) {
+      html += '<fieldset><legend>回答 ' + side + '</legend>' +
+        '<label class="mm-field"><span>模型、角色與提示詞版本</span><input id="lab-version-' + side + '" maxlength="160"></label>' +
+        '<label class="mm-field"><span>原始回答</span><textarea id="lab-answer-' + side + '"></textarea></label>' +
+        '<label class="mm-field"><span>人工審核</span><select id="lab-verdict-' + side + '"><option>待審核</option><option>符合</option><option>偏離</option></select></label>' +
+        '<label class="mm-field"><span>判斷原因與改善建議</span><textarea id="lab-note-' + side + '"></textarea></label></fieldset>';
+    });
+    html += '<button class="mm-btn gold" id="lab-export">匯出比較結果（JSON）</button>';
+    openSheet(html, '防 OOC 實驗室');
+    function field(id) { return sheetWrap.querySelector('#lab-' + id); }
+    function update() {
+      var row = labCases[field('case').value];
+      field('question').value = row[1];
+      field('help').textContent = row[2] + ' · ' + row[3];
+    }
+    update();
+    field('case').onchange = function () {
+      var next = this.value;
+      if (field('question').value !== labCases[this.dataset.last || 0][1] ||
+          ['A', 'B'].some(function (s) { return field('answer-' + s).value || field('note-' + s).value || field('verdict-' + s).selectedIndex; })) {
+        if (!confirm('更換題目會清除場景、回答及審核內容。繼續嗎？')) { this.value = this.dataset.last || '0'; return; }
+      }
+      this.dataset.last = next;
+      ['A', 'B'].forEach(function (s) {
+        field('answer-' + s).value = field('note-' + s).value = '';
+        field('verdict-' + s).selectedIndex = 0;
+      });
+      update();
+    };
+    field('export').onclick = function () {
+      if (S.cid !== owner) return toast('角色已切換，請重新開啟');
+      var row = labCases[field('case').value], question = field('question').value;
+      var responses = ['A', 'B'].map(function (s) {
+        return { side: s, version: field('version-' + s).value, answer: field('answer-' + s).value,
+          review: field('verdict-' + s).value, notes: field('note-' + s).value };
+      });
+      if (!question.trim() || responses.some(function (r) { return !r.version.trim() || !r.answer.trim(); })) return toast('請填寫場景、兩組版本與回答');
+      if (responses.some(function (r) { return r.review === '偏離' && !r.notes.trim(); })) return toast('請補充偏離原因與改善建議');
+      download('WARMTH-OOC.json', JSON.stringify({ characterId: owner, date: new Date().toISOString(),
+        dimension: row[0], question: question, setting: row[2], guidance: row[3], responses: responses }, null, 2), 'application/json');
+    };
+  }
   function openSheet(html, label) {
     sheetWrap.hidden = false; sheetWrap.classList.remove('out');
     sheetWrap.innerHTML = '<div class="mm-dim" data-m="close"></div><div class="mm-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="mm-grab"></div><div class="mm-sbody">' + html + '</div></div>';
@@ -832,6 +891,7 @@
         if (!items.length) { toast('這個切片沒有記憶'); return; }
         saveCard(periodLabel(S.tlSel, S.tl).zh, items.sort(function (x, y) { return y.importance - x.importance; }), '時光切片 · FRAGMENTS OF TIME');
         return;
+      case 'lab': openLab(); return;
       case 'perm':
         var nv = b.getAttribute('aria-checked') !== 'true';
         b.disabled = true;

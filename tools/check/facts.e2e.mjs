@@ -220,6 +220,27 @@ try {
   assert.deepEqual(changes.resolved, [{ id: 'shared' }]);
   assert.match(changes.own, /嘉義/);
   assert.match(changes.shared, /高雄/);
+  await frame.locator('[data-m="lab"]').click();
+  assert.equal(await frame.locator('#lab-case option').count(), 8);
+  await frame.locator('#lab-case').selectOption('5');
+  await frame.locator('#lab-question').fill('我們上次約在哪裡？');
+  for (const side of ['A', 'B']) {
+    await frame.locator('#lab-version-' + side).fill('模型 ' + side + ' v1');
+    await frame.locator('#lab-answer-' + side).fill(side === 'A' ? '書店' : '公園');
+  }
+  await frame.locator('#lab-verdict-B').selectOption({ label: '偏離' });
+  await frame.locator('#lab-export').click();
+  await frame.getByText('請補充偏離原因與改善建議').waitFor();
+  await frame.locator('#lab-note-B').fill('地點錯誤，應核對原始約定。');
+  const reportDownload = page.waitForEvent('download');
+  await frame.locator('#lab-export').click();
+  const report = JSON.parse(await readFile(await (await reportDownload).path(), 'utf8'));
+  assert.equal(report.characterId, result.firstId);
+  assert.equal(report.dimension, '記憶準確度');
+  assert.equal(report.question, '我們上次約在哪裡？');
+  assert.deepEqual(report.responses.map(r => r.answer), ['書店', '公園']);
+  assert.equal(report.responses[1].review, '偏離');
+  assert.match(report.responses[1].notes, /地點錯誤/);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {
