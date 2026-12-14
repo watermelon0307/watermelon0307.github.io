@@ -24988,7 +24988,11 @@ function rmA(e, A) {
 }
 function gmA(e, A, t, i) {
   if (!t) return 0;
-  const n = e.data.tuning.facts, s = e.now().getTime(), a = e.db.all("SELECT id, content, state FROM memories WHERE retracted_at IS NULL AND resolved_at IS NULL AND pinned = 0 AND card IS NULL");
+  const n = e.data.tuning.facts, s = e.now().getTime(), a = e.db.all(
+    `SELECT id, content, state FROM memories AS m
+     WHERE retracted_at IS NULL AND resolved_at IS NULL AND pinned = 0 AND card IS NULL
+       AND superseded_by IS NULL AND kind <> 'dream' AND state <> '待你同意'
+       AND NOT EXISTS (SELECT 1 FROM character_facts AS f WHERE f.character_id = m.character_id AND f.slot = ?)`, A);
   let r = 0;
   for (const g of a) nmA(`${g.content}。${g.state ?? ""}`, A, t, i, n) && (e.db.run("UPDATE memories SET resolved_at = ? WHERE id = ?", s, g.id), r++);
   return r;

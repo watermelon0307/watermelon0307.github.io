@@ -200,6 +200,26 @@ try {
     wrong: 404, archive: { ok: true, affected: 1, indexed: true }, archived: true, failed: 500,
     before: [75, 1, false, true], deleted: { ok: true, affected: 75, indexed: true }, after: [0, 1, false, true]
   });
+  const changes = await page.evaluate(async ({ firstId, secondId }) => {
+    const app = YWVecMem._app(), db = app.db;
+    for (const [key, owner, state, prior] of [
+      ['private', firstId, '', null], ['shared', secondId, '', null],
+      ['pending', secondId, '待你同意', null], ['old', secondId, '', 'shared']
+    ]) {
+      db.run("INSERT INTO memories(id,character_id,content,state,superseded_by,created_at) VALUES(?,?,?,?,?,1)",
+        key, owner, '我現在住在台南', state, prior);
+    }
+    const response = await fetch('/api/facts/location?characterId=' + secondId, {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ value: '高雄', scope: 'shared' })
+    });
+    return { status: response.status, resolved: db.all("SELECT id FROM memories WHERE resolved_at IS NOT NULL"),
+      own: factProbe.prompt(app, firstId), shared: factProbe.prompt(app, secondId) };
+  }, result);
+  assert.equal(changes.status, 200);
+  assert.deepEqual(changes.resolved, [{ id: 'shared' }]);
+  assert.match(changes.own, /嘉義/);
+  assert.match(changes.shared, /高雄/);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {
