@@ -418,6 +418,12 @@ async function run(BR) {
     });
     ok(actual===value && await draft.inputValue()==='', '私聊場景'+(value?'套用':'清除'));
   }
+  await draft.fill('/game');
+  await draft.press('Enter');
+  const games=dm.locator('#yw-games');
+  ok(await games.locator('button').count()===4 && await draft.inputValue()==='' &&
+    await dm.evaluate(()=>!trCalls.length),'私聊遊戲選單不傳訊或呼叫 AI');
+  await games.locator('button').last().evaluate(el=>el.click());
   await draft.fill('/translate Good afternoon');
   await draft.press('Enter');
   const tr=dm.locator('#yw-translate');
@@ -577,6 +583,17 @@ async function run(BR) {
   ok(rooms.other.join('|')==='true|乙群打到一半|0' && rooms.second==='乙群打到一半', '晚到的回應不切換群組、不污染其他對話',rooms);
   ok(rooms.restored==='第一則草稿' && rooms.late==='新的草稿', '離線失敗可恢復文字，後續新草稿優先',rooms);
 
+  await room.evaluate(()=>{
+    const box=document.querySelector('#gdraft');
+    box.value='/game';
+    box.dispatchEvent(new Event('input',{bubbles:true}));
+    GR.send();
+    document.querySelector('#yw-games button').click();
+  });
+  for(let i=0;i<60 && !frameOf(p,'ChessClub.html');i++) await sleep(100);
+  const chess=frameOf(p,'ChessClub.html');
+  await chess?.waitForSelector('.cc-lobby',{timeout:6000});
+  ok(!!chess && (await chess.innerText('body')).includes('西洋棋'),'群聊遊戲選單開啟西洋棋大廳');
   const notesPage=await page(p,'Notes.dc.html');
   await notesPage.evaluate(()=>WOS.instance().goFolder('all'));
   await notesPage.waitForFunction(()=>document.body.innerText.includes('群聊備忘'),null,{timeout:5000});

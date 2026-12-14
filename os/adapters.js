@@ -2650,7 +2650,7 @@
     inst.send = function (override, cmd) {
       var s0 = inst.state, who = s0.who, conv = convOf[who];
       // 指令面板尚未載入時，保留草稿，避免把查詢傳給角色。
-      if (!cmd && typeof override !== 'string' && (/^\/(?:search|model|memory|note|worldbook|translate|scene)(?:\s|$)/i.test(String(s0.draft || '').trim()) || window.ywIsAlias?.(s0.draft || ''))) {
+      if (!cmd && typeof override !== 'string' && (/^\/(?:search|model|memory|note|worldbook|translate|scene|game)(?:\s|$)/i.test(String(s0.draft || '').trim()) || window.ywIsAlias?.(s0.draft || ''))) {
         W.toast('指令尚未就緒，請稍後再試');
         return { localCommand: true };
       }

@@ -60,6 +60,7 @@ window.ywDraftImage = function (id, preview, warn) {
     ['scene', '切換虛構場景', '場景描述（選填）'],
     ['translate', '翻譯草稿', '要翻譯的文字'],
     ['note', '建立備忘錄筆記', '筆記內容（未上鎖）'],
+    ['game', '開啟遊戲選單', ''],
     ['memory', '管理記憶', ''],
     ['worldbook', '查看已啟用世界書', ''],
     ['model', '查看與設定對話模型', '']
@@ -173,6 +174,7 @@ window.ywDraftImage = function (id, preview, warn) {
     } else if (name === 'note') {
       if (!saveNote(arg, warn)) return 'keep';
     } else if (arg && name !== 'search' && name !== 'scene') { warn('這個指令不需要參數'); return 'keep'; }
+    else if (name === 'game') window.ywGameMenu();
     else if (!actions[name] || actions[name](arg) === false) { warn('功能尚未就緒'); return 'keep'; }
     close();
     try { localStorage.setItem(key, JSON.stringify([name, ...recent().filter(n => n !== name)].slice(0, 5))); } catch {}
@@ -374,4 +376,38 @@ window.ywSceneEditor = function (id, source, current, saved) {
     clear.onclick=()=>update('');
   }).catch(()=>{status.textContent='無法讀取目前場景，請關閉後重試';});
   return true;
+};
+
+window.ywGameMenu = function () {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'yw-games';
+  dialog.setAttribute('aria-label','遊戲選單');
+  dialog.style.cssText='width:min(82%,380px);border:0;border-radius:20px;padding:20px;background:#fffaf5;color:#423742;box-shadow:0 8px 40px #291e3544';
+  dialog.innerHTML='<b>遊戲選單</b><p>先選遊戲，再到遊戲內設定玩家。這裡不會傳送邀請。</p>';
+  const games = [
+    ['西洋棋','選擇對手或繼續棋局','ChessClub.html'],
+    ['西洋棋練習','解題與棋藝訓練','ChessClub.html#train'],
+    ['誰是臥底','輪流描述詞語，找出不同的玩家','Undercover.html'],
+    ['關閉','','']
+  ];
+  for (const [name,hint,path] of games) {
+    const button=document.createElement('button');
+    button.type='button';
+    button.style.cssText='display:block;text-align:left;width:100%;margin:8px 0;padding:13px;border:0;border-radius:14px;color:inherit;background:#efe6f3;font:inherit;cursor:pointer';
+    button.textContent=name;
+    if (hint) {
+      const detail=document.createElement('small');
+      detail.style.cssText='display:block;margin-top:4px';
+      detail.textContent=hint;
+      button.append(detail);
+    }
+    button.onclick=()=>{
+      dialog.close();
+      if (path) window.WOS.go(path);
+    };
+    dialog.append(button);
+  }
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
 };
