@@ -26,7 +26,7 @@
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
   var BY_ID = { frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
-    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion',
+    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
     install: 'device', device: 'device', backup: 'device', restore: 'device', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
@@ -237,6 +237,7 @@
     }
     // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；系統配色那一列放在「外觀」卡片最上面
     // 陪伴與聊天：「誰可以主動找你」（os/Proactive.html），放在「角色之間會私下聊天」前面；副標寫現在選的是哪一種、幾位角色可以主動找你
+    var sendRow, sendDv;
     var initRow = null, initDv = null, initSub = '';
     var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要' };
     function initPaint() {
@@ -269,6 +270,32 @@
       if (initRow.nextElementSibling !== initDv || initDv.nextElementSibling !== pv) {
         pv.parentNode.insertBefore(initRow, pv);
         pv.parentNode.insertBefore(initDv, pv);
+      }
+      if (!sendRow) {
+        sendDv = initDv.cloneNode(false);
+        sendRow = document.createElement('button');
+        sendRow.type = 'button';
+        sendRow.className = 'row';
+        sendRow.dataset.wos = 'sendkey';
+        sendRow.dataset.shKeys = '快捷鍵 鍵盤 Enter Ctrl Command 換行 傳送';
+        sendRow.innerHTML = '<span class="tile">↵</span><span style="flex:1;min-width:0"><span class="rt">聊天送出快捷鍵</span><span class="rs"></span></span>';
+        const hint = sendRow.querySelector('.rs');
+        const paint = mod => {
+          sendRow.setAttribute('aria-pressed', String(mod));
+          hint.textContent = mod ? 'Ctrl 或 ⌘ + Enter 送出，Enter 換行' : 'Enter 送出，Shift + Enter 換行';
+        };
+        const key = 'warmth.chat.sendKey';
+        try { paint(localStorage.getItem(key) === 'mod'); } catch { paint(false); }
+        sendRow.onclick = () => {
+          try {
+            const mod = localStorage.getItem(key) !== 'mod';
+            localStorage.setItem(key, mod ? 'mod' : 'enter');
+            paint(mod);
+          } catch { hint.textContent = '無法儲存，請檢查瀏覽器儲存權限'; }
+        };
+      }
+      if (sendRow.nextElementSibling !== sendDv || sendDv.nextElementSibling !== initRow) {
+        initRow.before(sendRow, sendDv);
       }
     }
     ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (initRow) initLoad(); }); });

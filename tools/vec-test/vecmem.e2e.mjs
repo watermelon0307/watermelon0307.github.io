@@ -270,6 +270,10 @@ async function run(BR) {
   await fr.click('[data-vm="rebuild"]');
   await fr.waitForFunction(() => /對話 [1-9]/.test(document.getElementById('mv-count').textContent), null, { timeout: 30000 });
   console.log('\n切換對話與延遲回應');
+  const settings = await page(p, 'Settings.dc.html');
+  const toggle = settings.locator('[data-wos="sendkey"]');
+  await toggle.evaluate(el=>el.click());
+  ok(await toggle.getAttribute('aria-pressed')==='true','設定切換組合鍵送出');
   const dm = await page(p, 'Main.dc.html');
   await dm.waitForFunction(()=>Object.keys(WOS.instance()?.__live?.convOf || {}).length >= 2);
   const direct = await dm.evaluate(() => {
@@ -289,6 +293,22 @@ async function run(BR) {
   });
   ok(direct.join('|') === '|下午見|明天見|', '切換私聊各自保留草稿、清空後不再恢復', direct);
   const draft = dm.locator('#draft');
+  await draft.fill('測試');
+  await draft.press('End');
+  await draft.press('Enter');
+  ok(await draft.inputValue()==='測試\n','組合鍵模式 Enter 換行');
+  const sends=await dm.evaluate(()=>{
+    const i=WOS.instance(), saved=i.send, box=document.querySelector('#draft');
+    let count=0;
+    i.send=()=>count++;
+    try {
+      for(const opts of [{ctrlKey:true},{metaKey:true},{ctrlKey:true,isComposing:true}])
+        box.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true,...opts}));
+      return count;
+    } finally { i.send=saved; }
+  });
+  ok(sends===2,'Ctrl 和 Command 各送出一次，組字不送出',sends);
+  await dm.evaluate(()=>localStorage.removeItem('warmth.chat.sendKey'));
   await draft.fill('明天');
   await draft.dispatchEvent('keydown', {key:'Enter',keyCode:229,bubbles:true,cancelable:true});
   ok(await draft.inputValue()==='明天','輸入法確認候選字時保留私聊草稿');
@@ -361,6 +381,11 @@ async function run(BR) {
       await tick();
       type('第一則草稿');
       const box=document.querySelector('#gdraft');
+      localStorage.setItem('warmth.chat.sendKey','mod');
+      const plain=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});
+      box.dispatchEvent(plain);
+      localStorage.removeItem('warmth.chat.sendKey');
+      if (plain.defaultPrevented || box.value!=='第一則草稿') throw Error('群聊快捷鍵誤送');
       box.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
       const enter=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});
       box.dispatchEvent(enter);
