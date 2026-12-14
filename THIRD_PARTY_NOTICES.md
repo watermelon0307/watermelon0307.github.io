@@ -542,3 +542,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 卡米爾 | /avatars/aotu-camil-left.jpg | [第三季第 24 集《破局》左側](https://i0.hdslb.com/bfs/archive/4909e165002cbff074a48146b488e8551187b99f.jpg) |
 | 帕洛斯 | /avatars/aotu-palos.jpg | [第三季第 12 集《隱藏賽制》](https://i0.hdslb.com/bfs/archive/a79187fe576a1ecb1f4c03b9e53c713b29350a2d.jpg) |
 | 佩利 | /avatars/aotu-pelley.jpg | [第三季第 17 集《狂犬佩利》](https://i0.hdslb.com/bfs/archive/981b0ab4c3f15ba22e4a5e976d8fe45338d8db23.jpg) |
+
+## 凹凸世界・安迷修、凱莉、安莉潔角色頭像
+
+[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話及短篇為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 安迷修 | /avatars/aotu-anmicius.jpg | [第三季第 9 集《無色雪原》](https://i0.hdslb.com/bfs/archive/7b6382acaaab62e9835cf9bb2861cd954e56a28b.jpg) |
+| 凱莉 | /avatars/aotu-kalie.jpg | [第一季第 30 集](https://i0.hdslb.com/bfs/archive/782682ca3099d942bc3bf4b220d5ed99ab5034ff.jpg) |
+| 安莉潔 | /avatars/aotu-lemon.jpg | [第三季第 8 集《聖女與魔女》](https://i0.hdslb.com/bfs/archive/42b051d58f5b76dad400ef544a64a0293cd91fa8.jpg) |

@@ -317,7 +317,7 @@
     "en": "AOTU World",
     "author": "七創社",
     "credit": "七創社原創動畫",
-    "count": 7,
+    "count": 10,
     "chapters": true,
     "world": "scifi",
     "portraitSide": {
@@ -327,7 +327,9 @@
       "grey": 85,
       "godrose": 86,
       "palos": 98,
-      "pelley": 76
+      "pelley": 76,
+      "anmicius": 77,
+      "lemon": 82
     },
     "imageCredit": "頭像採用 B 站《凹凸世界》動畫分集圖片，日語配音依朝日放送節目表，年齡、生日、身高與血型參考日語維基百科人物表，尚未逐項核實設定集",
     "labels": {
@@ -337,7 +339,10 @@
       "s1_27": "第一季第 27 集",
       "s3_26": "第三季第 24 集《破局》左側",
       "s3_14": "第三季第 12 集《隱藏賽制》",
-      "s3_19": "第三季第 17 集《狂犬佩利》"
+      "s3_19": "第三季第 17 集《狂犬佩利》",
+      "s3_11": "第三季第 9 集《無色雪原》",
+      "s1_30": "第一季第 30 集",
+      "s3_10": "第三季第 8 集《聖女與魔女》"
     },
     "sources": {
       "s1_12": "https://i2.hdslb.com/bfs/archive/c43e0bc0c2556430a68bb34121b400c3830c56f1.jpg",
@@ -346,7 +351,10 @@
       "s1_27": "https://i1.hdslb.com/bfs/archive/2597b21805208300c309ec80daba9ab8b336b7cd.jpg",
       "s3_26": "https://i0.hdslb.com/bfs/archive/4909e165002cbff074a48146b488e8551187b99f.jpg",
       "s3_14": "https://i0.hdslb.com/bfs/archive/a79187fe576a1ecb1f4c03b9e53c713b29350a2d.jpg",
-      "s3_19": "https://i0.hdslb.com/bfs/archive/981b0ab4c3f15ba22e4a5e976d8fe45338d8db23.jpg"
+      "s3_19": "https://i0.hdslb.com/bfs/archive/981b0ab4c3f15ba22e4a5e976d8fe45338d8db23.jpg",
+      "s3_11": "https://i0.hdslb.com/bfs/archive/7b6382acaaab62e9835cf9bb2861cd954e56a28b.jpg",
+      "s1_30": "https://i0.hdslb.com/bfs/archive/782682ca3099d942bc3bf4b220d5ed99ab5034ff.jpg",
+      "s3_10": "https://i0.hdslb.com/bfs/archive/42b051d58f5b76dad400ef544a64a0293cd91fa8.jpg"
     },
     "profiles": {
       "king": {
@@ -390,6 +398,24 @@
         "birthday": "01-07",
         "height": "192 cm",
         "blood": "O"
+      },
+      "anmicius": {
+        "cast": "小野友樹",
+        "birthday": "05-13",
+        "height": "179 cm",
+        "blood": "AB"
+      },
+      "kalie": {
+        "cast": "芝崎典子",
+        "birthday": "10-24",
+        "height": "156 cm",
+        "blood": "O"
+      },
+      "lemon": {
+        "cast": "伊藤美来",
+        "birthday": "03-19",
+        "height": "160 cm",
+        "blood": "AB"
       }
     }
   }
