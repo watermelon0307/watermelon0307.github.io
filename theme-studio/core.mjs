@@ -440,9 +440,15 @@ export function renameToken(document, oldPath, newPath, { expectedRevision = nul
   assertValidDocument(copy, { themes });
   return copy;
 }
-export function setOverride(document, scope, key, path, entry, { mode = null, expectedRevision = null, themes = null } = {}) {
-  if (!SCOPE_NAMES.includes(scope) || !parsePath(path)) throw new ThemeValidationError([diagnostic('INVALID_OVERRIDE', path, 'override scope 或 token path 無效')]);
-  const copy = nextRevision(document, expectedRevision), parsed = parsePath(path);
+export function setOverride(document, scope, key, path, entry, options = {}) {
+  return setOverrides(document, scope, key, [{ path, entry }], options);
+}
+
+// One history entry for a coordinated set of token overrides.
+export function setOverrides(document, scope, key, updates, { mode = null, expectedRevision = null, themes = null } = {}) {
+  if (!SCOPE_NAMES.includes(scope) || ![null, 'light', 'dark'].includes(mode) || !Array.isArray(updates) || !updates.length)
+    throw new ThemeValidationError([diagnostic('INVALID_OVERRIDE', scope, '覆蓋範圍、模式或清單無效')]);
+  const copy = nextRevision(document, expectedRevision);
   copy.overrides ||= {};
   let layer;
   if (scope === 'global') layer = copy.overrides.global ||= {};
@@ -452,11 +458,15 @@ export function setOverride(document, scope, key, path, entry, { mode = null, ex
     layer = copy.overrides[scope][key] ||= {};
   }
   const tokens = mode ? ((layer.modes ||= {})[mode] ||= {}).tokens ||= {} : layer.tokens ||= {};
-  tokens[parsed.tier] ||= {};
-  if (entry === undefined) {
-    delete tokens[parsed.tier][parsed.key];
-    if (!Object.keys(tokens[parsed.tier]).length) delete tokens[parsed.tier];
-  } else tokens[parsed.tier][parsed.key] = safeClone(entry);
+  for (const { path, entry } of updates) {
+    const parsed = parsePath(path);
+    if (!parsed) throw new ThemeValidationError([diagnostic('INVALID_OVERRIDE', path, '覆蓋的 token 路徑無效')]);
+    tokens[parsed.tier] ||= {};
+    if (entry === undefined) {
+      delete tokens[parsed.tier][parsed.key];
+      if (!Object.keys(tokens[parsed.tier]).length) delete tokens[parsed.tier];
+    } else tokens[parsed.tier][parsed.key] = safeClone(entry);
+  }
   assertValidDocument(copy, { themes });
   return copy;
 }

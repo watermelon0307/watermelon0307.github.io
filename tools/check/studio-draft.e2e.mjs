@@ -1,3 +1,4 @@
+import { checkTokenPreview } from './token-preview.mjs';
 // 用實際的 Studio 路由模組、編輯控制項與 IndexedDB 驗證草稿切換。
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -26,6 +27,7 @@ try {
   const ready = () => page.waitForFunction(() => window.__warmthThemeStudio?.draft);
   await page.goto('https://studio.test/#/studio');
   await ready();
+  await checkTokenPreview(page);
   const draftId = await page.evaluate(() => window.__warmthThemeStudio.draft.id);
   const tintSelector = '[data-material-hex="tint"]';
   async function editTint(value) {

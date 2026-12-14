@@ -1,3 +1,4 @@
+import { openTokenPreview } from './token-preview.mjs';
 import { createOfficialThemes, forkTheme, updateToken, resolveTheme, compileTheme, DEFAULT_MATERIAL, safeClone, hexToRgb } from './core.mjs';
 import { OwnedCanvasSceneProvider } from './materials/scene-provider.mjs';
 import { GlassRuntime } from './glass-runtime.mjs';
@@ -237,7 +238,8 @@ class ThemeStudio {
   tokensMarkup() {
     const doc = this.transientDraft || this.draft, resolved = resolveTheme(doc, this.context, { themes: this.official });
     const fields = [['primitive.color.bg', 'Background'], ['primitive.color.surface', 'Surface'], ['primitive.color.accent', 'Accent'], ['primitive.color.text', 'Text'], ['primitive.color.muted', 'Muted']];
-    return `<details open><summary>Primitive color tokens</summary>${fields.map(([path, label]) => { const value = doc.tokens.primitive[path.replace('primitive.', '')].value; return `<div class="ts-control"><div class="ts-control-label"><span>${label}</span><code>${path}</code></div><div class="ts-control-row color"><input type="color" value="${value}" data-token-color="${path}" aria-label="${label}"><input type="text" value="${value}" data-token-hex="${path}" aria-label="${label} HEX"></div></div>`; }).join('')}</details>
+    return `<button class="ts-tool ts-lab-entry" data-action="token-preview" aria-haspopup="dialog">組件展示台</button>
+      <details open><summary>Primitive color tokens</summary>${fields.map(([path, label]) => { const value = doc.tokens.primitive[path.replace('primitive.', '')].value; return `<div class="ts-control"><div class="ts-control-label"><span>${label}</span><code>${path}</code></div><div class="ts-control-row color"><input type="color" value="${value}" data-token-color="${path}" aria-label="${label}"><input type="text" value="${value}" data-token-hex="${path}" aria-label="${label} HEX"></div></div>`; }).join('')}</details>
     <details open><summary>Spacing & shape</summary>${['radius.sm', 'radius.md', 'radius.lg', 'space.1', 'space.2', 'space.3'].map(key => { const value = doc.tokens.primitive[key].value; return `<div class="ts-control"><div class="ts-control-label"><span>${key}</span><code>px</code></div><input type="number" min="0" max="128" step="1" value="${value}" data-dimension="primitive.${key}"></div>`; }).join('')}</details>
     <details><summary>Resolved aliases</summary><div class="ts-control"><label class="ts-control-label">Source token</label><select data-source-token>${Object.keys(resolved.tokens).filter(path => /button|chatBubble|card|material/.test(path)).map(path => `<option${path === this.selectedPath ? ' selected' : ''}>${path}</option>`).join('')}</select></div><p style="color:var(--ts-muted);font-size:10px">三層 alias 會保留；重新命名與缺值診斷可在 Source map 查看。</p></details>`;
   }
@@ -288,7 +290,8 @@ class ThemeStudio {
     this.root.classList.remove('show-actions');
     this.root.querySelector('[data-action="toggle-actions"]')?.setAttribute('aria-expanded', 'false');
     try {
-      if (action === 'close') location.hash = '#/me';
+      if (action === 'token-preview') openTokenPreview(this);
+      else if (action === 'close') location.hash = '#/me';
       else if (action === 'undo' && this.history.canUndo) { this.draft = this.history.undo(); this.transientDraft = null; this.autosaver.schedule(this.draft); this.refreshPreview(); this.renderInspector(); this.renderBottom(); }
       else if (action === 'redo' && this.history.canRedo) { this.draft = this.history.redo(); this.transientDraft = null; this.autosaver.schedule(this.draft); this.refreshPreview(); this.renderInspector(); this.renderBottom(); }
       else if (action === 'save') { await this.autosaver.flush(); this.projects = await this.repository.listProjects(); await this.renderLibrary(); this.toast('草稿已保存到本機 IndexedDB'); }
@@ -389,13 +392,14 @@ class ThemeStudio {
   showModal(content) { this.root.querySelector('[data-modal]').innerHTML = `<div class="ts-modal-backdrop" role="presentation"><section class="ts-modal ts-chrome" role="dialog" aria-modal="true">${content}</section></div>`; this.root.querySelector('.ts-modal button')?.focus(); }
   closeModal() { this.root.querySelector('[data-modal]').innerHTML = ''; this.pendingImport = null; }
   onKey(event) {
-    if (this.switching || this.disposed) return;
+    if (this.switching || this.disposed || this.root.querySelector('.ts-lab[open]')) return;
     if (event.key === 'Escape') { if (this.root.querySelector('.ts-modal-backdrop')) this.closeModal(); else { this.transientDraft = null; this.root.classList.remove('show-library', 'show-inspector', 'show-actions'); this.root.querySelector('[data-action="toggle-actions"]')?.setAttribute('aria-expanded', 'false'); this.refreshPreview(); } return; }
     const editing = /INPUT|TEXTAREA|SELECT/.test(event.target.tagName); if (editing) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); this.root.querySelector(`[data-action="${event.shiftKey ? 'redo' : 'undo'}"]`)?.click(); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); this.root.querySelector('[data-action="save"]')?.click(); }
   }
   async dispose() {
+    this.root?.querySelector('.ts-lab[open]')?.close();
     window.removeEventListener('pagehide', this.flushHidden);
     document.removeEventListener('visibilitychange', this.visibility);
     if (this.disposed) return; this.disposed = true; clearTimeout(this.toastTimer); this.unsubscribe?.(); await this.autosaver?.flush().catch(() => {}); await this.autosaver?.dispose();
