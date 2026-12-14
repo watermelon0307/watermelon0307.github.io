@@ -78,5 +78,30 @@
       "tv1_15": "TVmaze 第 15 集",
       "tv1_17": "TVmaze 第 17 集"
     }
+  },
+  "dr": {
+    "title": "彈丸論破系列",
+    "en": "Danganronpa",
+    "author": "Spike Chunsoft",
+    "count": 4,
+    "world": "detective",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "chapters": true,
+    "students": [
+      "junko"
+    ],
+    "sources": {
+      "future12_5": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000182/block/00000180/00000351.jpg?1580269867",
+      "future01_5": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000049/block/00000019/00000013.jpg?1580269844",
+      "despair08_1": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000175/block/00000166/00000291.jpg?1580269866",
+      "future06_7": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000139/block/00000153/00000250.jpg?1580269861"
+    },
+    "labels": {
+      "future12_5": "未來篇第 12 集・5",
+      "future01_5": "未來篇第 1 集・5",
+      "despair08_1": "絕望篇第 8 集・1",
+      "future06_7": "未來篇第 6 集・7"
+    }
   }
 }

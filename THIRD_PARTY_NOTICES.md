@@ -373,3 +373,14 @@ SOFTWARE.
 | 夜神月 | /avatars/dn-light.jpg | [TVmaze 第 1 集](https://static.tvmaze.com/uploads/images/original_untouched/535/1338363.jpg) |
 | L | /avatars/dn-l.jpg | [TVmaze 第 15 集](https://static.tvmaze.com/uploads/images/original_untouched/535/1339317.jpg) |
 | 彌海砂 | /avatars/dn-misa-left.jpg | [TVmaze 第 17 集](https://static.tvmaze.com/uploads/images/original_untouched/535/1339555.jpg) |
+
+## 彈丸論破系列（Danganronpa）角色頭像
+
+人物及劇照分別來自 NBCUniversal [動畫人物頁](https://www.nbcuni.co.jp/anime/danganronpa3/character/index.html)及[動畫各話頁](https://www.nbcuni.co.jp/anime/danganronpa3/story/index.html)。© Spike Chunsoft Co., Ltd./希望ヶ峰学園第3映像部。各圖保留下載原檔，劇照取自不同話數，不代表角色在對話中預知後續情節。劇照不適用專案授權，未核實另行公開再散布權利。人物心理、關係獨白、試讀與短篇皆為非官方二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 苗木誠 | /avatars/dr-makoto.jpg | [未來篇第 12 集・5](https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000182/block/00000180/00000351.jpg?1580269867) |
+| 霧切響子 | /avatars/dr-kyoko.jpg | [未來篇第 1 集・5](https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000049/block/00000019/00000013.jpg?1580269844) |
+| 江之島盾子 | /avatars/dr-junko.jpg | [絕望篇第 8 集・1](https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000175/block/00000166/00000291.jpg?1580269866) |
+| 十神白夜 | /avatars/dr-byakuya.jpg | [未來篇第 6 集・7](https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000139/block/00000153/00000250.jpg?1580269861) |
