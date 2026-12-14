@@ -77,15 +77,23 @@ let weather=weatherNow();
 let visible=true,viewer,loading;
 async function showInterior(node,step){
   if(!node){viewer?.detach();return;}
+  const stage=$('#render-state');
+  stage.textContent='載入 3D…';
   try{
     loading??=import('./rooms-3d.js').then(m=>m.roomStage());
     viewer=await loading;
     if(!node.isConnected||node.closest('[inert]'))return;
     viewer.pause(!visible);
     await viewer.mount(node,house.id,night,quiet(),step);
+    if(node.isConnected&&!node.closest('[inert]')){
+      stage.textContent=node.querySelector('.room-view:not([hidden])')?'即時 3D':'平面預覽 · 3D 暫不可用';
+    }
   }catch(error){
     // The original art and real links stay usable without WebGL.
-    if(error.name!=='AbortError')console.warn('無法啟動立體場景',error);
+    if(error.name!=='AbortError'&&node.isConnected&&!node.closest('[inert]')){
+      stage.textContent='平面預覽 · 無法載入 3D';
+      console.warn('無法啟動立體場景',error);
+    }
   }
 }
 
@@ -173,6 +181,16 @@ function changeBoard(direction){
     animate(next,[{transform:offset+' translateX('+direction*100+'%)'},{transform:'translateX(0px)'}],460);
   }else animate(next,[{opacity:0,transform:'translateX('+direction*25+'%)'},{opacity:1,transform:'none'}],380);
 }
+board.addEventListener('webglcontextlost',()=>{
+  $('#render-state').textContent='平面預覽 · 3D 已中斷';
+},true);
+board.addEventListener('webglcontextrestored',()=>{
+  requestAnimationFrame(()=>{
+    if(board.querySelector('.frame:not([inert]) .room-view:not([hidden])')){
+      $('#render-state').textContent='即時 3D';
+    }
+  });
+},true);
 function paint(direction=0){
   const relight=floor===SALON&&root.dataset.room===house.id&&board.lastElementChild?.querySelector('.portrait .room-view');
   root.dataset.room=house.id;
@@ -181,9 +199,6 @@ function paint(direction=0){
   root.classList.toggle('immersive',floor===SALON);
   $('#name').textContent=house.name;
   $('#edition').textContent=house.en.toUpperCase();
-  $('#overview').setAttribute('aria-current',floor===HOUSE);
-  $('#overview').setAttribute('aria-label',floor===HOUSE?'返回房間':'整棟剖面');
-  $('#view-label').textContent=floor===HOUSE?'房間':'剖面';
   $('#clock').innerHTML=svg(night?'night':'clear')+(night?'夜間':'日間');
   $('#clock').setAttribute('aria-label',night?'切換日間模式':'切換夜間模式');
   $('#weather').innerHTML=svg(weather==='clear'?'fair':weather);
@@ -291,17 +306,11 @@ root.addEventListener('click',e=>{
   else if(el.id==='defaults'){persistLinks({});options('shortcuts');}
   else if(el.id==='close')panel.close();
   else if(el.id==='leave')closeOrBack();
-  else if(el.id==='overview'){
-    floor=floor===HOUSE?SALON:HOUSE;paint();
-  }else if(el.id==='clock'){
+  else if(el.id==='clock'){
     night=!night;save({time:night?'night':'day'});paint();
   }else if(el.id==='labels'){
     const show=root.classList.contains('bare');
     showLabels(show);save({atlasLabels:show});
-  }else if('floor' in d){
-    const f=Number(d.floor);
-    const direction=floor<0?0:Math.sign(f-floor);
-    floor=f;paint(direction);
   }else if('step' in d)move(Number(d.step));
   else if('themeIndex' in d){
     if(panel.open)panel.close();

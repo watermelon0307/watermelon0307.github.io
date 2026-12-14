@@ -313,3 +313,9 @@
 #atlas .map-buttons {display:flex;gap:10px;margin:18px 0 0;}
 #atlas .map-buttons button {flex:1;min-height:44px;font-size:14px;background:var(--glass);border-radius:15px;border:1px solid var(--edge);}
 #atlas .map-buttons button:last-child {background:var(--accent);color:white;}
+
+#atlas #render-state {font-size:11px;color:inherit;text-align:center;}
+#atlas .room-view[hidden] {display:none;}
+#atlas.immersive #render-state {grid-area:1/1;}
+#atlas.immersive #line {grid-area:2/1;}
+#atlas.immersive :is(#positions,#tray) {grid-area:3/1;}

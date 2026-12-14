@@ -88,15 +88,9 @@ try {
   await atlas.locator('[data-pref="start"][data-value="atlas"]').click();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.space.v1')).start),'atlas');
   await atlas.locator('#close').click();
-  await atlas.locator('#overview').click();
-  await atlas.locator('.storey[data-floor="1"]').click();
-  await page.evaluate(()=>WarmthOS.back());
-  await atlas.locator('.stack').waitFor();
-  await atlas.locator('#leave').click();
-  await atlas.locator('.portrait').waitFor();
   await atlas.locator('#leave').click();
   await settle(0);
-  console.log('Home → Atlas → Chat → floor → house → Home passed');
+  console.log('Home → Atlas → Chat → Home passed');
   // The shell can release the animation frame immediately in reduced motion.
   // Use a minimal opening to exercise the real shell's arrival handler.
   await page.route('**/os/Abyss.html*',r=>r.fulfill({contentType:'text/html',body:'<body>開場</body>'}));
@@ -138,11 +132,6 @@ try {
   await map.locator('.frame:not([inert]) .room-view').waitFor();
   assert.ok((await map.locator('.frame:not([inert]) .portrait img').getAttribute('src')).endsWith('/vapor.webp'));
   assert.equal(await map.locator('.room-view').count(),1);
-  await map.locator('#overview').tap();
-  await map.locator('.frame:not([inert]) [data-floor="0"]').tap();
-  await swipe(365);
-  assert.equal(await map.locator('.level[aria-current=true]').innerText(),'主屋');
-  await map.locator('#leave').tap();
   await map.reload();
   await checkRoom('vapor');
   await map.goto(url+'?room=valentine');
@@ -172,22 +161,6 @@ try {
   await map.locator('#positions [data-theme-index="1"]').tap();
   assert.equal(await seat.getAttribute('href'),'Main.dc.html');
   await map.locator('#positions [data-theme-index="0"]').tap();
-  await map.locator('#overview').tap();
-  await map.locator('.storey[data-floor="1"]').tap();
-  await edit();
-  assert.equal(await choices.inputValue(),'Main.dc');
-  await choices.selectOption('TimeLab');
-  await map.locator('#close').tap();
-  for(const type of ['.spot','.actions a']){
-    assert.equal(await map.locator(type+'[data-source="Main.dc"]').getAttribute('href'),'TimeLab.html');
-  }
-  await edit();
-  await map.locator('#defaults').tap();
-  assert.equal(await choices.inputValue(),'Main.dc');
-  await map.locator('#close').tap();
-  await map.locator('#leave').tap();
-  await map.locator('#leave').tap();
-  assert.equal(await seat.getAttribute('href'),'Notes.dc.html');
   await edit();
   await map.locator('#defaults').tap();
   await map.locator('#close').tap();
@@ -229,38 +202,15 @@ try {
     await map.locator('.room-view').waitFor({timeout:12000});
     assert.ok(await map.locator('.room-view').evaluate(c=>c.getContext('webgl2') && c.width>180));
     await map.locator('.portrait img').evaluate(im=>im.decode());
-    let loads=0;
-    const count=r=>{if(r.url().endsWith('.bin'))loads++;};
-    map.on('request',count);
     await testLayout('.jewel,#positions button,#tray button:visible,#weather,#title,#leave');
     for(const href of await map.locator('.jewel').evaluateAll(els=>els.map(a=>a.href)))links.add(href);
-    await map.locator('#overview').tap();
-    for (let i=0;i<2;i++){
-      await map.locator('.stack canvas.room-view').waitFor();
-      const images=await map.locator('.stack img').evaluateAll(els=>Promise.all(els.map(async im=>{
-        await im.decode();
-        return im.src.endsWith('-night.webp');
-      })));
-      assert.deepEqual(images,Array(4).fill(!i));
-      await testLayout('.storey,#tray button,#weather,#title,#leave');
-      await map.locator('#clock').tap();
-    }
-    for(let f=0;f<4;f++){
-      await map.locator('.storey[data-floor="'+f+'"]').tap();
-      await map.locator('.mini canvas.room-view').waitFor();
-      await map.locator('.mini img').evaluate(im=>im.decode());
-      await testLayout('.spot,.actions a,.level,#tray button,#weather,#title,#leave');
-      const targets=await map.locator('.actions a').evaluateAll(els=>els.map(a=>a.href));
-      assert.equal(targets.length,3);
-      for(const href of targets)links.add(href);
-      await map.locator('#overview').tap();
-    }
-    assert.equal(await map.evaluate(()=>JSON.parse(localStorage.getItem('warmth.space.v1')).rooms.ocean.layout.sofa.x),1);
-    map.off('request',count);
-    assert.equal(loads,4,'reuse floor buffers between overview, night mode and closeups');
-    console.log(id, width, height, 'day/night & 4 floors passed');
+    await map.locator('#clock').tap();
+    assert.equal(await map.locator('#atlas').getAttribute('data-night'),'false');
+    await map.locator('#clock').tap();
+    assert.equal(await map.locator('#atlas').getAttribute('data-night'),'true');
+    assert.equal(await map.locator('#render-state').innerText(),'即時 3D');
+    console.log(id, width, height, 'immersive WebGL and day/night passed');
   }
-  await map.locator('#overview').tap();
   const canvas=map.locator('.room-view');
   await canvas.waitFor();
   const oldCanvas=await canvas.elementHandle();
@@ -275,5 +225,6 @@ try {
   await testLayout('.jewel');
   console.log('WebGL interruption, fallback navigation and recovery passed');
   for(const link of links)assert.equal((await fetch(link)).status,200,link);
+  assert.equal(await map.locator(".stack,.storey,#overview").count(),0);
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); srv.close(); }
