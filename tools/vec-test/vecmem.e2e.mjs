@@ -355,6 +355,20 @@ async function run(BR) {
       const i=WOS.instance(), other=Object.keys(i.__live.charOf).find(k=>k!==i.state.who);
       return [style.backgroundColor,style.color,YWCharacterTheme.className(i.__live.charOf[other]?.id),room.querySelector('#draft').clientWidth];
     });
+    if (code) {
+      await dm.evaluate(()=>{
+        const i=WOS.instance();
+        i.setState({call:{who:i.state.who,phase:'ring',dir:'in'}});
+      });
+      await dm.waitForFunction(c=>document.querySelector('.ct-ring.ct-'+c+' [aria-label="接聽"]'),code,{timeout:3500});
+      const ring=await dm.evaluate(()=>{
+        const i=WOS.instance(), card=document.querySelector('.ct-ring');
+        const result=[getComputedStyle(card).backgroundColor,card.querySelectorAll('button[aria-label]').length];
+        i.setState({call:null});
+        return result;
+      });
+      ok(ring[0]===papers[code] && ring[1]>=2,'模擬來電主題與接聽控制 '+code,ring);
+    }
     const menuOK=await dm.evaluate(([code,paper])=>{
       const trigger=document.querySelector('.cr-room .cr-mine .xp-bub[data-xmid]');
       if (!trigger) return false;

@@ -50,4 +50,19 @@ try {
       console.log('✓',theme,width);
     }
   }
+  await page.setContent('<!doctype html><main class="call"><div class="top"><h2>來電</h2></div><div class="ctrls"><div class="typebox"><input></div><div class="row3"><button class="cbtn"><span class="c red"></span>掛斷</button><button class="cbtn"><span class="c green"></span>接聽</button></div></div></main>');
+  await page.addStyleTag({path:asset('character-theme.css')});
+  await page.addStyleTag({path:asset('../index.app.css')});
+  await page.setViewportSize({width:320,height:680});
+  for (const theme of ['letter','velvet','trial','film','campus','y2k','metro']) {
+    const state=await page.evaluate(theme=>{
+      const call=document.querySelector('.call');
+      call.className='call ct-active ct-'+theme;
+      const style=q=>getComputedStyle(call.querySelector(q));
+      return [style('.red').backgroundColor,style('.green').backgroundColor,
+        style('input').color===style('.top').color,call.querySelector('.ctrls').scrollWidth<=320];
+    },theme);
+    assert.deepEqual(state,['rgb(229, 72, 77)','rgb(48, 164, 108)',true,true],theme);
+    console.log('✓ 通話控制',theme);
+  }
 } finally { await browser.close(); }

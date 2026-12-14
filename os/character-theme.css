@@ -1,12 +1,12 @@
 #ct-picker {width:min(80%,360px);background:#fffaf2;color:#352b32;border:0;border-radius:20px;padding:20px}
 #ct-picker button {display:block;width:100%;min-height:48px;margin:8px 0;border:0;border-radius:12px;background:#eee6f1;color:#372c40;font:inherit}
 #ct-picker button[aria-pressed=true]::before {content:'✓  '}
-#ct-picker [data-theme=letter], .cr-room.ct-active.ct-letter {
+#ct-picker [data-theme=letter], :is(.cr-room,.ct-ring,.call).ct-active.ct-letter {
   --ct-paper:#fff8e5;--ct-ink:#362b23;--ct-edge:#87624a;--ct-own:#e9eed8;--ct-radius:3px;
   background:repeating-linear-gradient(0deg,#83643412 0 1px,transparent 1px 27px),#efe4cd!important;
   color:#362b23!important;font-family:serif!important
 }
-#ct-picker [data-theme=velvet], .cr-room.ct-active.ct-velvet {
+#ct-picker [data-theme=velvet], :is(.cr-room,.ct-ring,.call).ct-active.ct-velvet {
   --ct-paper:#291b31;--ct-ink:#fff2d3;--ct-edge:#d0ac68;--ct-own:#47324c;--ct-radius:18px 4px;
   background:repeating-linear-gradient(110deg,#ffffff04 0 2px,transparent 2px 5px),radial-gradient(ellipse at top,#55243c,#1d1524)!important;
   color:#fff2d3!important;font-family:Georgia,serif!important
@@ -34,7 +34,7 @@ html body .cr-room.ct-velvet .xp-bub {box-shadow:inset 0 0 0 3px var(--ct-paper)
 }
 @keyframes ct-unfold {from{transform:translateY(-6px);opacity:.3}}
 @keyframes ct-reveal {from{opacity:0;transform:scale(.97)}}
-#ct-picker [data-theme=trial], .cr-room.ct-active.ct-trial {
+#ct-picker [data-theme=trial], :is(.cr-room,.ct-ring,.call).ct-active.ct-trial {
   --ct-paper:#171626;--ct-ink:#fffce9;--ct-edge:#ffdb37;--ct-own:#502249;--ct-radius:0;
   background:repeating-linear-gradient(135deg,#171626 0 16px,#221f32 16px 18px)!important;
   color:#fffce9!important;font-family:system-ui,sans-serif!important
@@ -44,7 +44,7 @@ html body .ct-trial .cr-div {align-self:flex-end!important;font:bold 13px monosp
 html body .ct-trial .xp-bub {box-shadow:4px 4px #ef4086!important;border-width:2px!important}
 html body .ct-trial .cr-inbar {border-left-width:8px!important}
 html body .ct-trial .cr-who-av {clip-path:polygon(20% 0,100% 0,100% 80%,80% 100%,0 100%,0 20%)}
-#ct-picker [data-theme=film], .cr-room.ct-active.ct-film {
+#ct-picker [data-theme=film], :is(.cr-room,.ct-ring,.call).ct-active.ct-film {
   --ct-paper:#fffaf0;--ct-ink:#222d2d;--ct-edge:#847462;--ct-own:#f6e6ce;--ct-radius:2px;
   background:linear-gradient(110deg,#303e40,#162326)!important;color:#fffaf0!important;font-family:monospace!important
 }
@@ -64,7 +64,7 @@ html body .ct-active .xp-voice {background:var(--ct-paper)!important;color:var(-
 @keyframes ct-slide {from{transform:translateX(-12px);opacity:.2}}
 @keyframes ct-develop {from{filter:brightness(1.8) blur(2px)}}
 #ct-picker {max-height:80dvh;overflow:auto;overscroll-behavior:contain}
-#ct-picker [data-theme=campus], .cr-room.ct-active.ct-campus {
+#ct-picker [data-theme=campus], :is(.cr-room,.ct-ring,.call).ct-active.ct-campus {
   --ct-paper:#fffef6;--ct-ink:#183c38;--ct-edge:#457167;--ct-own:#def4e4;--ct-radius:3px 3px 14px 3px;
   background:linear-gradient(90deg,transparent 23px,#de828277 23px 24px,transparent 24px),
     repeating-linear-gradient(#fffdf1 0 25px,#c9ded8 25px 26px)!important;color:#183c38!important
@@ -73,7 +73,7 @@ html body .ct-campus .cr-top {margin:10px 8px 0 24px!important;border-bottom:3px
 html body .ct-campus .cr-div {align-self:flex-start!important;margin-left:24px!important;background:#fff1ac!important;transform:rotate(-2deg)}
 html body .ct-campus .cr-inbar {border-style:dashed!important}
 html body .ct-campus .xp-bub {box-shadow:2px 3px #36574225!important;line-height:1.65!important}
-#ct-picker [data-theme=y2k], .cr-room.ct-active.ct-y2k {
+#ct-picker [data-theme=y2k], :is(.cr-room,.ct-ring,.call).ct-active.ct-y2k {
   --ct-paper:#fff5ff;--ct-ink:#442061;--ct-edge:#8f58ba;--ct-own:#d6f4ff;--ct-radius:22px;
   background:radial-gradient(circle at 15% 25%,#fff8fc 0,transparent 30%),linear-gradient(150deg,#bdefff,#edcaff 50%,#ffdceb)!important;
   color:#442061!important;font-family:system-ui,sans-serif!important
@@ -82,7 +82,7 @@ html body .ct-y2k .cr-top {margin:12px 14px 6px!important;border-radius:40px!imp
 html body .ct-y2k .cr-div::before,html body .ct-y2k .cr-div::after {content:' ✧ '}
 html body .ct-y2k .xp-bub {box-shadow:inset 0 3px white,0 3px 0 #a673bf!important}
 html body .ct-y2k .cr-inbar {border:3px double #8f58ba!important;border-radius:32px!important}
-#ct-picker [data-theme=metro], .cr-room.ct-active.ct-metro {
+#ct-picker [data-theme=metro], :is(.cr-room,.ct-ring,.call).ct-active.ct-metro {
   --ct-paper:#0c2032;--ct-ink:#d6fff8;--ct-edge:#42dacc;--ct-own:#302359;--ct-radius:0 12px;
   background:linear-gradient(90deg,#4aaec512 1px,transparent 1px) 0 0/24px 24px,
     linear-gradient(#4aaec512 1px,transparent 1px) 0 0/24px 24px,#070e20!important;
@@ -120,3 +120,21 @@ html body .ct-metro .cr-inbar {border-bottom-width:3px!important}
 .xm-sheet.ct-menu :focus-visible {outline:2px solid var(--ct-ink)}
 @media (max-width:350px){.xm-sheet.ct-menu .xm-acts {grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.xm-sheet.ct-menu * {transition:none!important}}
+html body .ct-ring.ct-active[role="dialog"] {
+  --c-ink:var(--ct-ink);--c-ink-2:var(--ct-ink);--c-acc:var(--ct-ink);
+  background:var(--ct-paper)!important;color:var(--ct-ink)!important;
+  border-radius:var(--ct-radius)!important;box-shadow:inset 0 0 0 3px var(--ct-edge)!important
+}
+.ct-ring.ct-active .gbtn {background:var(--ct-own)!important;color:var(--ct-ink)!important}
+.call.ct-active .blur-bg {opacity:.28}
+.call.ct-active .top,.call.ct-active .ctrls {
+  background:var(--ct-paper);color:var(--ct-ink);border-block:1px solid var(--ct-edge);
+  border-radius:var(--ct-radius);text-shadow:none
+}
+.call.ct-active :is(.st,.cbtn) {color:var(--ct-ink)!important}
+.call.ct-active .cbtn .c:not(.red,.green) {background:var(--ct-own);color:var(--ct-ink)}
+.call.ct-active .subs {color:white;text-shadow:0 1px 3px black;background:#101526de;border-radius:var(--ct-radius)}
+@media(prefers-reduced-motion:reduce){.ct-ring.ct-active .rip {animation:none!important}}
+.call.ct-active .typebox input {min-width:0;background:var(--ct-own);color:var(--ct-ink);box-shadow:inset 0 0 0 1px var(--ct-edge)}
+.call.ct-active .typebox input::placeholder {color:var(--ct-ink);opacity:.8}
+.call.ct-active .typebox input:focus-visible {outline:2px solid var(--ct-ink)}
