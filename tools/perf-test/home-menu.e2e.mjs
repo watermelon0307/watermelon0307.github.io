@@ -105,7 +105,7 @@ try {
   await page.locator('.wos-win.top.ready[data-page=Main]').waitFor()
   const character=await page.evaluate(async()=>{
     const res=await fetch('/api/characters',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name:'測試角色',data:{age:25}})})
+      body:JSON.stringify({name:'測試角色',data:{age:25,opening:'初次見面，今天好嗎？'}})})
     return (await res.json()).character
   })
   await page.evaluate(()=>WarmthOS.nav('Library.html#my'))
@@ -138,6 +138,52 @@ try {
     data.items['me:'+id]={f:['other'],note:'保留備註'}
     localStorage.setItem('warmth.hub.fav',JSON.stringify(data))
   },character.id)
+  if(process.argv.includes('--vn')){
+    await avatar.evaluate(async el=>{
+      const w=el.ownerDocument.defaultView
+      for(let i=0;i<60&&!w.WarmthVN?.active;i++){
+        w.WarmthVN?.open()
+        await new Promise(resolve=>setTimeout(resolve,100))
+      }
+    })
+    await dm.locator('.vn-menu [data-a=load]').first().click()
+    const save=dm.locator('[data-p=savenow]')
+    await save.click()
+    const cards=dm.locator('.vn-save')
+    await cards.first().press('Shift+F10')
+    const before=await cards.first().innerText()
+    page.once('dialog',d=>d.dismiss())
+    await quick.getByText('命名').click()
+    assert.equal(await cards.first().innerText(),before)
+    await cards.first().press('Shift+F10')
+    page.once('dialog', d=>d.accept('第一幕'))
+    await quick.getByText('命名').click()
+    await cards.getByText('第一幕',{exact:true}).waitFor()
+    const open=()=>cards.first().dispatchEvent('contextmenu')
+    await open()
+    await quick.getByText('複製').click()
+    await cards.getByText('第一幕（副本）').waitFor()
+    const copy=await cards.first().getAttribute('data-bookmark')
+    await open()
+    const download=page.waitForEvent('download')
+    await quick.getByText('匯出書籤').click()
+    const data=JSON.parse(await readFile(await (await download).path(),'utf8'))
+    assert.deepEqual(Object.keys(data).sort(),['bookmark','conversationId','format'])
+    assert.equal(data.format,'warmth-vn-bookmark-1')
+    assert.ok(Object.keys(data.bookmark).every(k=>['id','title','sid','part','at','ts','who','sp','text','scene','emo'].includes(k)))
+    assert.equal(data.bookmark.id,copy)
+    assert.equal(data.bookmark.title,'第一幕（副本）')
+    assert.ok(data.conversationId && data.bookmark.sid)
+    await save.click()
+    await cards.first().getByText('第一幕',{exact:true}).waitFor()
+    assert.equal(await cards.count(),2)
+    assert.equal(await cards.last().getAttribute('data-bookmark'),copy)
+    await open()
+    await quick.getByText('讀取').click()
+    assert.ok(await avatar.evaluate(el=>el.ownerDocument.defaultView.WarmthVN.state.review))
+    await avatar.evaluate(el=>el.ownerDocument.defaultView.WarmthVN.close())
+    console.log('✓ bookmark rename, copy, export, resave and non-destructive review')
+  }
   await avatar.press('Shift+F10')
   await quick.getByText('收藏角色').click()
   assert.deepEqual(await fav(),['other','fav'])

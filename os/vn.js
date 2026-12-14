@@ -2338,8 +2338,10 @@
     var v = V; if (!v) return;
     var line = v.mode === 'play' ? v.lines[v.idx] : v.lines[v.lines.length - 1];
     if (!line || !line.sid) { toast('這一句還在送出，等一下再存'); return; }
-    var list = saves().filter(function (x) { return !(x.sid === line.sid && (x.part || 0) === (line.part || 0)); });
-    list.unshift({ id: 'v' + Date.now().toString(36), sid: line.sid, part: line.part || 0, at: Date.now(), ts: line.ts, who: line.kind === 'say' || line.kind === 'voice' ? (line.from === 'me' ? v.src.meName() : v.src.nameOf(line.speaker)) : '', sp: line.speaker || '', text: plain(line.text).slice(0, 80), scene: v.sceneKind || (v.pick ? v.pick.kind : ''), emo: line.emo || '' });
+    var list = saves(), prev = list.find(x => !x.copy && x.sid === line.sid && (x.part || 0) === (line.part || 0));
+    if (prev) list.splice(list.indexOf(prev), 1);
+    if (list.length >= 40) return toast('書籤已滿，請先刪除不需要的書籤');
+    list.unshift({ id: prev ? prev.id : 'v' + Date.now().toString(36), title: prev?.title || '', sid: line.sid, part: line.part || 0, at: Date.now(), ts: line.ts, who: line.kind === 'say' || line.kind === 'voice' ? (line.from === 'me' ? v.src.meName() : v.src.nameOf(line.speaker)) : '', sp: line.speaker || '', text: plain(line.text).slice(0, 80), scene: v.sceneKind || (v.pick ? v.pick.kind : ''), emo: line.emo || '' });
     v.src.saveSettings({ vnSaves: list.slice(0, 40) }).then(function () { if (after) after(); toast('已存檔：「' + plain(line.text).slice(0, 14) + (plain(line.text).length > 14 ? '…' : '') + '」'); }, function (e) { toast('沒有存成功：' + ((e && e.message) || '')); });
   }
   function rollbackTo(line) {
@@ -2396,7 +2398,7 @@
     });
     v.el.appendChild(el); v.panel = el; v.el.classList.add('paneled');
     if (oldTop) el.querySelector('.vn-pb').scrollTop = oldTop;
-    setTimeout(function () { var c = el.querySelector('[data-p="close"]'); if (c && FINE) c.focus(); }, 40);
+    setTimeout(function () { var c = el.querySelector('[data-p="close"]'); if (c && FINE && V === v && v.panel === el && !el.contains(document.activeElement) && !document.querySelector(".warmth-context[open]")) c.focus(); }, 40);
     return el;
   }
   function closePanel(instant) {
@@ -2462,6 +2464,52 @@
 
   // 讀檔：存檔格（場景縮圖＋肖像字＋日期＋那一句）
   function saveIdx(s) { var v = V, i = -1, any = -1; v.lines.forEach(function (l, j) { if (l.sid === s.sid) { if (any < 0) any = j; if ((l.part || 0) === (s.part || 0)) i = j; } }); return i >= 0 ? i : any; }
+  import('./context-menu.js').then(({registerMenu}) => {
+    registerMenu('.vn-save[data-bookmark]', node => {
+      const v = V, panel = v?.panel;
+      if (!panel?.contains(node)) return [];
+      const list = saves(), s = list.find(x => x.id === node.dataset.bookmark);
+      if (!s) return [];
+      const valid = () => V === v && v.panel === panel && node.isConnected && !v.savingBookmark;
+      async function write(next) {
+        if (!valid()) return;
+        v.savingBookmark = true;
+        try {
+          await v.src.saveSettings({vnSaves:next});
+          if (V === v && v.panel === panel) openSaves(true);
+        } catch { if (V === v) toast('未能儲存書籤，請重試'); }
+        finally { v.savingBookmark = false; }
+      }
+      return [
+        {label:'讀取',icon:'▷',disabled:saveIdx(s)<0 ? '請先在回想載入這段對話' : '',run:()=>{
+          if (valid()) node.querySelector('[data-p="go"]').click();
+        }},
+        {label:'複製',icon:'⧉',disabled:list.length>=40 ? '書籤已滿' : '',run:()=>{
+          const title = (s.title || '書籤') + '（副本）';
+          return write([{...s,id:'v'+crypto.randomUUID(),copy:true,title,at:Date.now()},...list]);
+        }},
+        {label:'命名',icon:'✎',run:()=>{
+          if (!valid()) return;
+          const name = window.prompt('書籤名稱（最多 40 字）',s.title || '');
+          if (name === null) return;
+          const title = name.trim();
+          if (!title || Array.from(title).length>40) return toast('請輸入 1 至 40 字');
+          return write(list.map(x=>x===s ? {...x,title} : x));
+        }},
+        {label:'匯出書籤',icon:'↓',run:()=>{
+          if (!valid()) return;
+          const bookmark = {};
+          for (const k of ['id','title','sid','part','at','ts','who','sp','text','scene','emo']) bookmark[k]=s[k];
+          const data = {format:'warmth-vn-bookmark-1',conversationId:v.src.convId(),bookmark};
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+          a.download = 'warmth-bookmark-'+s.at+'.json';
+          a.click();
+          setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+        }}
+      ];
+    });
+  });
   function openSaves(keep) {
     var v = V; if (!v) return;
     var list = saves(), pal = v.pal, A = v.A;
@@ -2469,7 +2517,7 @@
       (list.length ? list.map(function (s) {
         var ch = s.sp ? v.src.char(s.sp) : v.src.chars()[0], g = ch ? ((badgeCache[avatarKind(ch).url] || {}).glyph || Array.from(ch.name || '').slice(-1)[0] || '') : '';
         var th = A.thumb(s.scene && A.kinds.indexOf(s.scene) >= 0 ? s.scene : 'night', pal);
-        return '<div class="vn-save"><span class="th" aria-hidden="true" style="background-image:' + esc(th) + '"><b>' + esc(g) + '</b></span><div class="sv"><span class="when"><b>' + esc(s.who || '旁白') + '</b>' + md(s.ts || s.at) + '　' + hm(s.ts || s.at) + '</span><p>' + esc(s.text || '') + '</p>' +
+        return '<div class="vn-save" tabindex="0" data-bookmark="' + esc(s.id) + '"><span class="th" aria-hidden="true" style="background-image:' + esc(th) + '"><b>' + esc(g) + '</b></span><div class="sv"><span class="when"><b>' + esc(s.title || s.who || '旁白') + '</b>' + md(s.ts || s.at) + '　' + hm(s.ts || s.at) + '</span><p>' + esc(s.text || '') + '</p>' +
           '<div class="row"><button type="button" class="vn-btn" data-p="go" data-id="' + esc(s.id) + '">從這裡重看</button><button type="button" class="vn-btn warn" data-p="rb" data-id="' + esc(s.id) + '">回檔到這裡</button><button type="button" class="vn-btn q" data-p="del" data-id="' + esc(s.id) + '">刪除書籤</button></div></div></div>';
       }).join('') : '<p class="vn-empty">還沒有存檔。看到想留下的一句，按框裡的「存檔」，之後就能從這裡回來重看。</p>');
     openPanel('讀檔', 'Bookmarks', html, function (k, b) {
@@ -2986,7 +3034,7 @@
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); }
     });
     var onKey = function (e) {
-      if (V !== v) return;
+      if (V !== v || e.target.closest?.('.warmth-context')) return;
       if (e.key === 'Escape') {
         if (v.dlg) { v.dlg(); return; }
         if (v.pop) { closePop(); return; }
