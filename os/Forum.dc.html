@@ -111,8 +111,9 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       </div>
     </sc-if>
     <div style="padding: 0 18px 20px">
+      <button style="padding: 8px 0; color: {{T.accent}}" sc-camel-on-click="{{toggleSaved}}" aria-pressed="{{savedOn}}">{{savedLabel}}</button>
       <sc-for list="{{posts}}" as="p" hint-placeholder-count="0">
-        <article class="in" style="padding: 16px 0 10px; border-bottom: 1px solid {{T.line}}">
+        <article class="in" tabindex="0" data-forum-post="{{p.pid}}" style="padding: 16px 0 10px; border-bottom: 1px solid {{T.line}}">
           <div style="display: flex; align-items: center; gap: 12px">
             <span style="width: 40px; height: 40px; flex: none; border-radius: {{T.avR}}; background: {{p.c}}; color: {{p.i}}; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800">{{p.m}}</span>
             <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
@@ -595,6 +596,7 @@ class Component extends DCLogic {
       open: null, det: null, detErr: null, csort: 'old', cdraft: '', canon: false, cchar: null, cgen: false, sending: false,
       compose: false, cmode: 'me', pchar: null, cboard: 'daily', ctitle: '', cbody: '', cimg: null, cimgBusy: false, canonPost: false, cprev: false, bpick: false, emo: false, pub: false, gen: false,
       inbox: null, inboxErr: null, seen: Number(ls('warmth.forum.seen', 0)) || 0, signed: false,
+      savedOnly: false, saved: ls('warmth.forum.saved', {}) || {},
       sheet: null, lst: null, blocked: ls('warmth.forum.blocked', {}) || {}, hidden: ls('warmth.forum.hidden', {}) || {},
       toast: { text: '', on: false }
     };
@@ -717,6 +719,35 @@ class Component extends DCLogic {
   }
   // ---------- 生命週期 ----------
   componentDidMount() {
+    import(new URL('context-menu.js', document.baseURI).href).then(({registerMenu}) => {
+      if (this.unmounted) return;
+      this.removeMenu = registerMenu('article[data-forum-post]', node => {
+        const s = this.state, p = s.posts.find(row => String(row.id) === node.dataset.forumPost);
+        if (!p || s.sheet || s.open != null || s.hidden[p.id] || !this.shown(p)) return [];
+        const saved = !!s.saved[p.id], text = [p.title, p.excerpt].filter(Boolean).join('\n');
+        const valid = () => node.isConnected && this.state.posts.includes(p) && !this.state.hidden[p.id] && this.shown(p);
+        return [
+          {label:saved ? '取消收藏' : '收藏', icon:'☆', run:()=>{
+            if (!valid()) return;
+            const next = {...this.state.saved};
+            if (saved) delete next[p.id]; else next[p.id] = true;
+            try { localStorage.setItem('warmth.forum.saved', JSON.stringify(next)); }
+            catch { return this.flash('無法儲存收藏'); }
+            this.setState({saved:next});
+            this.flash(saved ? '已取消收藏' : '已收藏在本機');
+          }},
+          {label:'分享摘要', icon:'↗', disabled:(p.status || 'visible') !== 'visible' ? '僅限公開貼文' : !text ? '沒有可分享的文字' : '', run:async()=>{
+            if (!valid()) return;
+            try {
+              if (navigator.share) await navigator.share({text});
+              else { await navigator.clipboard.writeText(text); this.flash('已複製貼文摘要'); }
+            } catch (e) { if (e.name !== 'AbortError') this.flash('無法分享摘要'); }
+          }},
+          {label:'隱藏',icon:'−',disabled:p.mine ? '自己的貼文' : '',run:()=>{if(valid()) this.hidePost(p);}},
+          {label:'回報',icon:'⚑',disabled:p.mine ? '自己的貼文' : !s.signed ? '請先登入' : '',run:()=>{if(valid()) this.reportSheet({post:p.id});}}
+        ];
+      });
+    });
     this.bootStart();
     this.tick = setInterval(() => this.setState({ now: Date.now() }), 30000);
     this.heroT = setInterval(() => {
@@ -732,6 +763,8 @@ class Component extends DCLogic {
     document.addEventListener('visibilitychange', this.onVis);
   }
   componentWillUnmount() {
+    this.unmounted = true;
+    if (this.removeMenu) this.removeMenu();
     clearInterval(this.tick); clearInterval(this.heroT); clearInterval(this.bootI); (this.bootT || []).forEach(clearTimeout);
     if (this.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.raf);
     this.timers.forEach(clearTimeout); clearTimeout(this.toastT);
@@ -993,12 +1026,20 @@ class Component extends DCLogic {
     }, (e) => { this.setState({ pub: false }); this.flash(e.message); });
   };
   // ---------- 選單：不想看、封鎖、檢舉、刪除 ----------
+  hidePost(p) {
+    if (p.mine) return;
+    const hidden = {...this.state.hidden, [p.id]:true};
+    try { localStorage.setItem('warmth.forum.hidden', JSON.stringify(hidden)); }
+    catch { return this.flash('無法儲存隱藏設定'); }
+    this.setState({hidden, sheet:null, open:this.state.open === p.id ? null : this.state.open});
+    this.flash('已在本機隱藏');
+  }
   menuPost(p) {
     if (!p) return;
     const a = this.who(p), items = [];
     if (p.mine) items.push({ t: '刪除這篇', ink: '#E5546D', run: () => this.confirmDel({ post: p.id }) });
     else {
-      items.push({ t: '不想看這篇', sub: '只在這台裝置上藏起來', run: () => { const h = Object.assign({}, this.state.hidden, { [p.id]: true }); this.lsSet('warmth.forum.hidden', h); this.setState({ hidden: h, sheet: null, open: this.state.open === p.id ? null : this.state.open }); this.flash('這篇不會再出現'); } });
+      items.push({ t: '不想看這篇', sub: '只在這台裝置上藏起來', run: () => this.hidePost(p) });
       items.push({ t: '封鎖「' + a.name + '」', sub: a.isChar ? '會連同這位玩家的角色一起封鎖' : '對方不會知道', run: () => this.block(p.author_tag, a.isChar ? a.player + '（' + a.name + '）' : a.name) });
       items.push({ t: '檢舉這篇', ink: '#E5546D', run: () => this.reportSheet({ post: p.id }) });
     }
@@ -1068,7 +1109,7 @@ class Component extends DCLogic {
       };
     };
     const vis = s.posts.filter((p) => !s.hidden[p.id] && this.shown(p));
-    const posts = vis.map(card);
+    const posts = vis.filter(p=>!s.savedOnly || s.saved[p.id]).map(p=>({...card(p),pid:String(p.id)}));
     const hot = s.hot.filter((p) => (p.status || 'visible') === 'visible' && !s.hidden[p.id] && this.shown(p));
     const bInfo = s.mine ? { n: '我的貼文（包括審核中、被隱藏的）', ic: 'doc' } : (s.board ? this.boardOf(s.board) : null);
     const note = s.err ? this.errNote(s.err, () => { this.load(true); this.loadHot(); }) : null;
@@ -1164,8 +1205,10 @@ class Component extends DCLogic {
       reload: () => { this.load(true); this.loadHot(); this.refreshAuth(); this.flash('重新整理'); },
       boardOn: !!bInfo, boardName: bInfo ? bInfo.n : '', boardIcon: bInfo ? I[bInfo.ic] : '', clearBoard: () => this.setFeed({ board: null, mine: false }),
       noteOn: !!note, note: note || { t: '', d: '', hasBtn: false, btn: '', run: () => {} },
+      savedLabel:s.savedOnly ? '顯示全部貼文' : '只看已載入的收藏', savedOn:String(s.savedOnly),
+      toggleSaved:()=>this.setState({savedOnly:!s.savedOnly}),
       posts, feedEmpty: !note && !s.loading && posts.length === 0,
-      emptyTxt: s.mine ? '你還沒有發過文，按下方的 ＋ 寫第一篇吧。' : (s.feed === 'character' ? '還沒有角色發文。發文時選「讓 TA 發一篇」，讓你的角色來打個招呼。' : (s.board ? '這個版還沒有貼文，來發第一篇吧。' : '還沒有貼文，來發第一篇吧。')),
+      emptyTxt: s.savedOnly ? '目前載入的貼文中沒有收藏。' : s.mine ? '你還沒有發過文，按下方的 ＋ 寫第一篇吧。' : (s.feed === 'character' ? '還沒有角色發文。發文時選「讓 TA 發一篇」，讓你的角色來打個招呼。' : (s.board ? '這個版還沒有貼文，來發第一篇吧。' : '還沒有貼文，來發第一篇吧。')),
       moreOn: !note && (s.more || (s.loading && !posts.length)), moreTxt: s.loading ? '讀取中…' : '看更多', loadMore: () => { if (!s.loading) this.load(false); },
       q: s.q, onQ: (e) => this.setState({ q: e.target.value.slice(0, 40) }), onQKey: (e) => { if (e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); this.search(); } },
       clearQ: () => this.setState({ q: '', qres: null }), qOn: s.qres !== null, qOff: s.qres === null,
