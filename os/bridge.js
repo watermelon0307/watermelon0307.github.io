@@ -819,7 +819,50 @@
   }
   document.addEventListener('wos:mounted', function () { setTimeout(runAdapters, 0); });
 
-  // 私聊和群聊的未送出文字只留在當前分頁，不寫入聊天、雲端備份或 AI 記憶。
+  // 私聊和群聊的未送出文字：不寫入聊天、雲端備份或 AI 記憶。
+  // 當前分頁用 sessionStorage；另外存一份在這台裝置的 IndexedDB（yw-drafts，雲端存檔不同步 IndexedDB），
+  // App 被系統關掉、重新打開也還在；七天沒動的草稿自動丟掉。
+  var draftDisk = (function () {
+    var dbp = null, KEEP = 7 * 864e5;
+    function open() {
+      if (dbp) return dbp;
+      dbp = new Promise(function (res) {
+        try {
+          var r = indexedDB.open('yw-drafts', 1);
+          r.onupgradeneeded = function () { try { r.result.createObjectStore('d'); } catch (e) { /* 已經有了 */ } };
+          r.onsuccess = function () { res(r.result); };
+          r.onerror = r.onblocked = function () { res(null); };
+        } catch (e) { res(null); }
+      });
+      return dbp;
+    }
+    var mem = {}, ready = open().then(function (db) {
+      if (!db) return;
+      return new Promise(function (res) {
+        try {
+          var st = db.transaction('d', 'readwrite').objectStore('d'), c = st.openCursor(), now = Date.now();
+          c.onsuccess = function () {
+            var cur = c.result; if (!cur) { res(); return; }
+            var x = cur.value;
+            if (x && typeof x.v === 'string' && x.v && now - (+x.at || 0) < KEEP) mem[cur.key] = x.v; else cur.delete();
+            cur.continue();
+          };
+          c.onerror = function () { res(); };
+        } catch (e) { res(); }
+      });
+    }).catch(function () { /* 沒有 IndexedDB（無痕模式）就只留在分頁 */ });
+    return {
+      ready: ready,
+      get: function (k) { return mem[k] || ''; },
+      put: function (k, v) {
+        if (v) mem[k] = v; else delete mem[k];
+        open().then(function (db) {
+          if (!db) return;
+          try { var st = db.transaction('d', 'readwrite').objectStore('d'); if (v) st.put({ v: v, at: Date.now() }, k); else st.delete(k); } catch (e) { /* 略過 */ }
+        });
+      }
+    };
+  })();
   function draftStore(kind, max) {
     var pending = new Map(), timer, fallback = new Map();
     function key(id) {
@@ -835,6 +878,7 @@
           else sessionStorage.removeItem(k);
           fallback.delete(k);
         } catch (e) { fallback.set(k, value); }
+        draftDisk.put(k, value);
       });
       pending.clear();
     }
@@ -847,8 +891,11 @@
         var k = key(id);
         if (pending.has(k)) return pending.get(k);
         if (fallback.has(k)) return fallback.get(k);
-        try { return (sessionStorage.getItem(k) || '').slice(0, max); } catch (e) { return ''; }
+        var v = '';
+        try { v = sessionStorage.getItem(k); } catch (e) { v = null; }
+        return (v != null ? v : draftDisk.get(k)).slice(0, max);
       },
+      ready: draftDisk.ready,
       set: function (id, text) {
         if (!id) return;
         var value = String(text || '').slice(0, max);

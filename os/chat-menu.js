@@ -952,26 +952,37 @@
       var kb = sheet.querySelector('[data-xm="kind"][aria-pressed="true"]'), kind = kb ? kb.getAttribute('data-v') : '';
       if (!q && !d && !kind) { box.innerHTML = '<p class="xm-wait">輸入關鍵字、選一個日期，或選一種訊息類型</p>'; return; }
       box.innerHTML = '<p class="xm-wait">搜尋中…</p>';
-      var me = sheet, ks = keys();
+      var me = sheet, ks = keys(), failed = 0;
       var jobs = ks.map(function (k) {
         var conv = convOf(k); if (!conv) return Promise.resolve([]);
         if (d) {
           var start = new Date(d + 'T00:00:00').getTime(), end = start + 864e5;
-          return api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=100&before=' + end).then(function (rows) {
-            return (Array.isArray(rows) ? rows : []).filter(function (m) { return m.createdAt >= start && m.createdAt < end && kindOk(m, kind) && (!q || String(m.content).indexOf(q) >= 0); }).map(function (m) { return { k: k, m: m.kind === 'image' ? Object.assign({}, m, { content: '［圖片］' + ((m.meta && m.meta.caption) || '') }) : m }; });
-          }, function () { return []; });
+          // 一天超過 100 則時往前多翻幾頁（以前只看最後 100 則，早上的訊息會漏掉）；同一毫秒的訊息用 id 去重
+          var seen = {}, acc = [];
+          var page = function (before, n) {
+            return api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=100&before=' + before).then(function (rows) {
+              rows = Array.isArray(rows) ? rows : [];
+              var oldest = before;
+              rows.forEach(function (m) { if (!m || seen[m.id]) return; seen[m.id] = 1; if (m.createdAt < oldest) oldest = m.createdAt; acc.push(m); });
+              if (rows.length >= 100 && oldest >= start && oldest < before && n < 30) return page(oldest + 1, n + 1);
+              return acc.filter(function (m) { return m.createdAt >= start && m.createdAt < end && kindOk(m, kind) && (!q || String(m.content).indexOf(q) >= 0); }).map(function (m) { return { k: k, m: m.kind === 'image' ? Object.assign({}, m, { content: '［圖片］' + ((m.meta && m.meta.caption) || '') }) : m }; });
+            });
+          };
+          return page(end, 0).catch(function () { failed++; return []; });
         }
         return api('/api/conversations/' + encodeURIComponent(conv.id) + '/search?q=' + encodeURIComponent(q) + (kind ? '&kind=' + encodeURIComponent(kind) : '')).then(function (r) {
           var arr = Array.isArray(r) ? r : (r && (r.results || r.messages || r.hits)) || [];
           // 後端搜尋回 { id, sender, text, createdAt }，統一成 content
           return arr.map(function (m) { var x = m.message || m; return { k: k, m: { id: x.id, sender: x.sender, content: x.content != null ? x.content : x.text, createdAt: x.createdAt } }; });
-        }, function () { return []; });
+        }, function () { failed++; return []; });
       });
       Promise.all(jobs).then(function (all) {
         if (sheet !== me) return;
         var hits = [].concat.apply([], all).filter(function (h) { return h.m && h.m.content; }).sort(function (a, b) { return (b.m.createdAt || 0) - (a.m.createdAt || 0); }).slice(0, 60);
+        // 搜尋失敗和「沒有找到」分開說；失敗的可以重試
+        if (!hits.length && failed) { box.innerHTML = '<p class="xm-wait">' + (!navigator.onLine ? '這台裝置現在沒有網路，' : '') + '搜尋沒有完成（' + failed + ' 段對話讀取失敗）。<button type="button" class="xm-retry" data-xm="research">重試</button></p>'; var rb = box.querySelector('[data-xm="research"]'); if (rb) rb.onclick = function (e) { e.stopPropagation(); doSearch(); }; return; }
         if (!hits.length) { box.innerHTML = '<p class="xm-wait">沒有找到' + (q ? '「' + esc(q) + '」' : '') + (d ? '（' + esc(d) + '）' : '') + '</p>'; return; }
-        box.innerHTML = '<p class="xm-count">找到 ' + hits.length + ' 則</p>' + hits.map(function (h) {
+        box.innerHTML = '<p class="xm-count">找到 ' + hits.length + ' 則' + (failed ? '（另有 ' + failed + ' 段對話讀取失敗，結果可能不完整）' : '') + '</p>' + hits.map(function (h) {
           var t = String(h.m.content), when = new Date(h.m.createdAt || Date.now()), ws = (when.getMonth() + 1) + '/' + when.getDate() + ' ' + when.getHours() + ':' + String(when.getMinutes()).padStart(2, '0');
           var hl = q ? esc(t).split(esc(q)).join('<mark>' + esc(q) + '</mark>') : esc(t);
           return '<button type="button" class="xm-hit" data-xm="hit" data-sid="' + esc(h.m.id || '') + '" data-who="' + esc(h.k) + '" data-when="' + esc(nameOfKey(h.k) + ' · ' + ws) + '"><span><b>' + esc(h.m.sender === 'user' ? '你' : nameOfKey(h.k)) + '</b><em>' + esc(nameOfKey(h.k)) + ' · ' + esc(ws) + '</em></span><p>' + hl + '</p></button>';

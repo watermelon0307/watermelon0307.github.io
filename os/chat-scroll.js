@@ -265,14 +265,47 @@
       if (Math.abs(d) >= 1) el.scrollTop += d;
     }
     function busyUi() { var r = W.root(); return !!(r && r.classList && r.classList.contains('xo-multi')); }
-    function wantOlder() {
+    // 頂端的小提示：載入中／已經是最早的訊息／載入失敗＋重試（以前失敗不出聲，看起來像「沒有更早的」）
+    var tip = null, tipT = 0;
+    function showTip(kind, text) {
+      var r = W.root(); if (!r) return;
+      clearTimeout(tipT);
+      if (!tip || tip.parentNode !== r) {
+        tip = document.createElement('div'); tip.className = 'yw-older'; tip.setAttribute('role', 'status');
+        tip.style.cssText = 'position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);z-index:30;transform:translateX(-50%);display:flex;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;padding:5px 5px 5px 14px;border-radius:17px;font-size:12.5px;line-height:18px;background:rgba(26,30,44,.9);color:#F2F5FF;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 22px -12px rgba(0,0,0,.55);opacity:0;transition:opacity .16s;pointer-events:none';
+        r.appendChild(tip);
+      }
+      if (!kind) { tip.style.opacity = '0'; tip.style.pointerEvents = 'none'; return; }
+      // 放在訊息列表頂端下面一點；頂上還蓋著別的東西（示範模式的提醒條、通話膠囊…）就再往下
+      try {
+        var L = listEl(), rr = r.getBoundingClientRect(), k = (r.offsetHeight && rr.height / r.offsetHeight) || 1;
+        if (L) {
+          var lr = L.getBoundingClientRect(), y = lr.top + 10 * k, cx = lr.left + lr.width / 2;
+          var over = document.elementsFromPoint ? document.elementsFromPoint(cx, y + 4) : [];
+          for (var i = 0; i < over.length; i++) { var o = over[i]; if (o === tip || tip.contains(o) || L.contains(o) || o === L || o.contains(L)) continue; var ob = o.getBoundingClientRect(); if (ob.bottom > y && ob.height < lr.height / 2) y = ob.bottom + 8 * k; }
+          tip.style.top = Math.round((y - rr.top) / k) + 'px';
+        }
+      } catch (e) { /* 用預設位置 */ }
+      tip.innerHTML = '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px ' + (kind === 'err' ? '4px' : '9px') + ' 2px 0">' + String(text).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }) + '</span>' +
+        (kind === 'err' ? '<button type="button" style="flex:none;height:28px;padding:0 13px;border-radius:14px;font-weight:700;font-size:12.5px;white-space:nowrap;background:#F2F5FF;color:#1A1E2C">重試</button>' : '');
+      tip.style.opacity = '1'; tip.style.pointerEvents = kind === 'err' ? 'auto' : 'none';
+      var b = tip.querySelector('button'); if (b) b.onclick = function () { showTip(''); wantOlder(true); };
+      if (kind === 'end') tipT = setTimeout(function () { showTip(''); }, 1600);
+    }
+    var endShown = '';
+    function wantOlder(manual) {
       var el = listEl(), s = inst.state || {};
       if (!el || older.busy || !inChat() || !inst.__loadOlder || S.state().stick) return;
-      if (el.scrollTop > Math.max(700, el.clientHeight * 1.5)) return;
-      if (inst.__olderEnd && inst.__olderEnd(s.who)) return;
+      if (!manual && el.scrollTop > Math.max(700, el.clientHeight * 1.5)) return;
+      if (inst.__olderEnd && inst.__olderEnd(s.who)) {
+        if (el.scrollTop < 4 && endShown !== s.who) { endShown = s.who; showTip('end', '已經是最早的訊息'); }
+        return;
+      }
       var who = s.who;
       older.busy = true;
+      var slow = setTimeout(function () { if (older.busy) showTip('load', '正在載入更早的訊息…'); }, 260);
       inst.__loadOlder(who, { before: mark }).then(function (n) {
+        clearTimeout(slow); showTip('');
         if (!n) { older.anchor = null; older.busy = false; return; }
         // 位置是在 componentDidUpdate 裡對的（下面，畫面更新的同一格、還沒畫出來之前）。
         // React 可能晚一點才真的更新畫面，所以這裡等到新的那一頁出現在最上面，再對一次（圖片還沒有高度時會差幾 px）才放手。
@@ -283,7 +316,10 @@
           if (drawn || ++tries > 30) { settle(); requestAnimationFrame(function () { settle(); older.anchor = null; older.busy = false; if (inst.state.who === who) wantOlder(); }); }
           else { settle(); requestAnimationFrame(wait); }
         })();
-      }, function () { older.anchor = null; older.busy = false; });
+      }, function (e) {
+        clearTimeout(slow); older.anchor = null; older.busy = false;
+        showTip('err', !navigator.onLine ? '沒有網路，載不到更早的訊息' : '載不到更早的訊息：' + ((e && e.message) || '不明原因'));
+      });
     }
     function wantTrim() {
       clearTimeout(older.trimT);
@@ -308,6 +344,7 @@
         if (s.who !== lastWho || s.view !== lastView) {
           // 離開聊天室、換人：把剛剛那一個對話收回最新 60 則
           var prev = lastWho, was = lastView; lastWho = s.who; lastView = s.view;
+          showTip(''); endShown = '';
           if (was === 'chat' && inst.__trimThread && !older.busy && ((s.threads || {})[prev] || []).length >= TRIM_AT) setTimeout(function () { var n = inst.state || {}; if (!(n.view === 'chat' && n.who === prev)) inst.__trimThread(prev, KEEP); }, 600);
         }
       } catch (e) { console.warn('[聊天捲動]', e); }

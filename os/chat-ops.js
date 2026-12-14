@@ -110,7 +110,10 @@
         if (sid) jump(sid);
       }, true);
       function findSid(key, sid) { var l = X.thread(key); for (var i = 0; i < l.length; i++) if (String(l[i].sid) === String(sid)) return l[i]; return null; }
+      // 要捲到某一則之前先解除「停在最新」，不然約半秒後會被拉回最新（搜尋結果、聊天日曆、引用原文都走這裡）
+      function unstick() { try { if (W.chatScroll && W.chatScroll.release) W.chatScroll.release(); } catch (e) { /* 略過 */ } }
       function scrollToEl(el) {
+        unstick();
         var list = document.getElementById('msglist'); if (!list) { el.scrollIntoView({ block: 'center' }); return; }
         var k = scale(), r = el.getBoundingClientRect(), lr = list.getBoundingClientRect();
         var to = list.scrollTop + ((r.top - lr.top) - (lr.height / 2 - r.height / 2)) / k;
@@ -134,6 +137,7 @@
         };
         if (hit) { if (hit.from === 'sys' && hit.recalled) { flash('原訊息已撤回'); return; } go(hit); return; }
         if (!inst.__loadUntil) { peek(sid); return; }
+        unstick();
         flash('往前找原訊息…');
         inst.__loadUntil(key, sid, 40).then(function (ok) { var m = findSid(key, sid); if (ok && m) go(m); else peek(sid); }, function () { peek(sid); });
       }

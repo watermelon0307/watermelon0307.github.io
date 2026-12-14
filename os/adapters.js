@@ -2575,7 +2575,7 @@
         var th = Object.assign({}, inst.state.threads); th[key] = add.concat(cur());
         inst.setState({ threads: th });
         return add.length;
-      }, function () { olderBusy[key] = false; return 0; });
+      }, function (e) { olderBusy[key] = false; throw e; });   // 失敗要讓 chat-scroll.js 知道（頂端顯示原因＋重試），不能當成「沒有更早的」
     };
     inst.__olderEnd = function (key) { var conv = convOf[key]; return !conv || !!olderEnd[conv.id]; };
     // 收回：只留最新 keep 則（翻過很多舊訊息之後，畫面上的元素不會一直留著拖慢打字和捲動）
@@ -3012,7 +3012,27 @@
 
     // 一起聽的紀錄（外殼的 yw-listen-log.js）要知道聊天室的代號是哪個角色
     function listenMap() { try { var L = window.top.YWListenLog, o = {}; if (!L) return; Object.keys(charOf).forEach(function (k) { if (charOf[k] && charOf[k].id) o[k] = charOf[k].id; }); L.map(o); } catch (e) { /* 略過 */ } }
-    load().then(function () { listenMap(); openPending(); listenSync(); listenGo(); }).catch(function (e) { console.warn('[WOS] chat live data', e); W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); });
+    // 第一次載入失敗：畫面上留一條說明原因＋「重試」（以前只跳一下 toast，錯過就只能整頁重開）
+    function loadErr(e) {
+      console.warn('[WOS] chat live data', e);
+      var r = W.root(); if (!r) { W.toast('聊天資料載入失敗：' + (e && e.message ? e.message : '')); return; }
+      var bar = document.getElementById('yw-loaderr');
+      if (!bar) {
+        bar = document.createElement('div'); bar.id = 'yw-loaderr'; bar.setAttribute('role', 'alert');
+        bar.style.cssText = 'position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 64px);z-index:40;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;border-radius:16px;background:rgba(40,30,44,.92);color:#FFE9EE;font-size:13px;line-height:18px;box-shadow:0 10px 30px -12px rgba(0,0,0,.5);transition:opacity .16s';
+        r.appendChild(bar);
+      }
+      var why = !navigator.onLine ? '這台裝置現在沒有網路' : (e && e.message ? e.message : '不明原因');
+      bar.innerHTML = '<span style="flex:1;min-width:0">聊天資料載入失敗：' + String(why).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }) + '</span><button type="button" style="flex:none;height:32px;padding:0 14px;border-radius:16px;background:#FFE9EE;color:#3A2430;font-weight:700;font-size:13px">重試</button>';
+      bar.querySelector('button').onclick = function () { bar.style.opacity = '.5'; startLoad(); };
+    }
+    function startLoad() {
+      return load().then(function () {
+        var bar = document.getElementById('yw-loaderr'); if (bar) bar.remove();
+        listenMap(); openPending(); listenSync(); listenGo();
+      }).catch(loadErr);
+    }
+    startLoad();
   });
 
   // ============================================================
@@ -3074,6 +3094,8 @@
     // 《鬼滅之刃》角色的私聊換成「大正通信帖」：和紙、木框、印章、紋樣、場景、音效（chat-taisho.js）
     var l14 = document.createElement('link'); l14.rel = 'stylesheet'; l14.href = 'chat-taisho.css'; document.head.appendChild(l14);
     loadScript('chat-taisho.js');
+    // 正式模式拿掉原型的假資料與死按鈕：快捷鈕、名字下面的「在線」、心情面板（chat-real.js）
+    loadScript('chat-real.js');
     // 通話卡片與通話記錄（chat-call.js）：聊天裡的「通話 mm:ss」畫成卡片，點開看說了什麼、再打一次
     var l12 = document.createElement('link'); l12.rel = 'stylesheet'; l12.href = 'chat-call.css'; document.head.appendChild(l12);
     loadScript('chat-call.js');
