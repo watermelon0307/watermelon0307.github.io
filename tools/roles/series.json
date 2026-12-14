@@ -265,5 +265,43 @@
         "cast": "小林千晃"
       }
     }
+  },
+  "svsss": {
+    "title": "人渣反派自救系統",
+    "en": "The Scum Villain’s Self-Saving System",
+    "author": "墨香銅臭",
+    "count": 3,
+    "world": "xianxia",
+    "chapters": true,
+    "students": [
+      "binghe"
+    ],
+    "imageCredit": "頭像採 WeTV《穿書自救指南》的分集與精彩片段劇照",
+    "portraitSide": {},
+    "portraitFocus": {
+      "qingqiu": 40,
+      "qingge": 34
+    },
+    "labels": {
+      "09_1": "第 9 集",
+      "08_5": "第 8 集精彩片段 4",
+      "06_4": "第 6 集精彩片段 3"
+    },
+    "sources": {
+      "09_1": "https://newpic.wetvinfo.com/vpic_cover/z00348ifdti/z00348ifdti_hz.jpg/1280",
+      "08_5": "https://newpic.wetvinfo.com/vpic_cover/i00348r1ndf/i00348r1ndf_hz.jpg/1280",
+      "06_4": "https://newpic.wetvinfo.com/vpic_cover/b0034zqfdsh/b0034zqfdsh_hz.jpg/1280"
+    },
+    "profiles": {
+      "qingqiu": {
+        "cast": "浪川大輔"
+      },
+      "binghe": {
+        "cast": "梶裕貴"
+      },
+      "qingge": {
+        "cast": "梅原裕一郎"
+      }
+    }
   }
 }

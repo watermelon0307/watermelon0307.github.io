@@ -511,3 +511,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 君吾 | /avatars/tgcf-junwu.jpg | [第二季第 5 集・3](https://tgcf-anime.com/story/SYS/CONTENTS/story_3156_photo_1699842383503223881) |
 | 風信 | /avatars/tgcf-fengxin.jpg | [第二季第 6 集・2](https://tgcf-anime.com/story/SYS/CONTENTS/story_3173_photo_170143202206822347) |
 | 慕情 | /avatars/tgcf-muqing.jpg | [第二季第 6 集・4](https://tgcf-anime.com/story/SYS/CONTENTS/story_3173_photo_1701432022656776917) |
+
+## 人渣反派自救系統・清靜峰與百戰峰角色頭像
+
+三張圖片採自 WeTV [《穿書自救指南》](https://wetv.vip/en/play/m2c25jodoyslvyv)第九集與第八、六集精彩片段的動畫截圖，保留平台提供的原檔。權利歸原權利人，未核實公開再散布權利，不適用專案授權。原作為墨香銅臭《人渣反派自救系統》。[日語配音資料](https://ja.wikipedia.org/wiki/クズ悪役の自己救済システム)採二手資料，日版官網本次回應 503，未按片尾逐人複核。短篇及試讀為二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 沈清秋 | /avatars/svsss-qingqiu.jpg | [第 9 集](https://newpic.wetvinfo.com/vpic_cover/z00348ifdti/z00348ifdti_hz.jpg/1280) |
+| 洛冰河 | /avatars/svsss-binghe.jpg | [第 8 集精彩片段 4](https://newpic.wetvinfo.com/vpic_cover/i00348r1ndf/i00348r1ndf_hz.jpg/1280) |
+| 柳清歌 | /avatars/svsss-qingge.jpg | [第 6 集精彩片段 3](https://newpic.wetvinfo.com/vpic_cover/b0034zqfdsh/b0034zqfdsh_hz.jpg/1280) |
