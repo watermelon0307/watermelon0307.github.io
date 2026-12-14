@@ -10,7 +10,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-14es";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-14et";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -67,6 +67,12 @@ const SHELL_LIST = [
   "os/badge.js",
 ].map((p) => new URL(p, SCOPE).href);
 const IN_SHELL = new Set(SHELL_LIST);
+// 莊園的佈景、樓層與 3D 引擎在實際使用時才下載，保留離線快取資格（包括 .bin）。
+const WARM_LIST = SHELL_LIST.filter(url => {
+  const path = url.slice(SCOPE.length);
+  return !path.startsWith("os/manor/") && !path.startsWith("vendor/three/") &&
+    path !== "os/Manor.html" && path !== "os/Atlas.html";
+});
 const cacheableAsset = (url) => KEEP.test(url.pathname) || IN_SHELL.has(url.href);
 const ROOT_DOC = new URL("index.html", SCOPE).href;
 
@@ -120,8 +126,8 @@ async function warm() {
   const cache = await shellCache();
   let i = 0;
   const one = async () => {
-    while (i < SHELL_LIST.length) {
-      const url = SHELL_LIST[i++];
+    while (i < WARM_LIST.length) {
+      const url = WARM_LIST[i++];
       try {
         const hit = await cache.match(url, { ignoreVary: true });
         if (hit && fresh(hit, 60 * 60 * 1000)) continue;   // 一小時內確認過的不再問
