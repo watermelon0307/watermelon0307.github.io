@@ -2,7 +2,7 @@
  * 網址的 # 後面可以帶（用 & 隔開）：bug｜idea｜pay｜other＝先選好類型；mine＝直接開「我的回報」；from=頁名＝是在哪個畫面遇到的
  * （設定最上面的「回報問題」、內測說明會帶，例如 Feedback.html#bug&from=Main；送出時當作「畫面」，診斷資訊裡也記一份）。
  * 送到官方後端（/llm/feedback，存在 Supabase 的 warmth_feedback），營運方在營運後台看、回覆；回覆會出現在「我的回報」。
- * 可以附截圖（壓縮過）、經同意附上診斷資訊（版本、裝置、最近的程式錯誤、用哪一家模型；不含金鑰與聊天內容，見 yw-diag.js）。
+ * 可以附截圖（壓縮過）、經同意附上診斷資訊（版本、裝置、最近的程式錯誤、模型連線類型；不含金鑰與聊天內容，見 yw-diag.js）。
  * 沒登入或連不到後端：先存在這台裝置（warmth.feedback.queue），下次打開會自動補送。
  */
 (function () {
@@ -38,9 +38,9 @@
     String(location.hash || '').replace(/^#/, '').split('&').forEach(function (p) { var i = p.indexOf('='); if (!p) return; if (i < 0) o[p] = true; else { try { o[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); } catch (e) { /* 略過 */ } } });
     return o;
   })();
-  var FROM = /^[A-Za-z0-9_-]{1,40}$/.test(H.from || '') ? H.from : '';
+  var FROM = DIAG?.pageName?.(H.from) || '';
   function pageName(p) { try { var O = TOP.WarmthOS; return (O && O.pageName && O.pageName(p)) || p; } catch (e) { return p; } }
-  var S = { tab: 'write', kind: KINDS.filter(function (k) { return H[k[0]] === true; }).map(function (k) { return k[0]; })[0] || (/pay/.test(location.hash) ? 'pay' : 'bug'), title: '', body: '', contact: '', shot: null, diagOn: true, diag: null, list: null, sending: false };
+  var S = { tab: 'write', kind: KINDS.filter(function (k) { return H[k[0]] === true; }).map(function (k) { return k[0]; })[0] || (/pay/.test(location.hash) ? 'pay' : 'bug'), title: '', body: '', contact: '', shot: null, diagOn: false, diag: null, list: null, sending: false };
   function queue() { try { return JSON.parse(lsGet('warmth.feedback.queue', '[]')) || []; } catch (e) { return []; } }
   function setQueue(q) { lsSet('warmth.feedback.queue', JSON.stringify(q.slice(-10))); }
   function seen() { try { return JSON.parse(lsGet('warmth.feedback.seen', '{}')) || {}; } catch (e) { return {}; } }
@@ -66,7 +66,7 @@
       '<div class="fb-lab">截圖<em>可以不附</em></div><div class="fb-shot">' + (S.shot ? '<span class="fb-thumb" style="background-image:url(' + S.shot + ')"><button type="button" data-f="noshot" aria-label="拿掉截圖">' + svg('<path d="M6 6l12 12M18 6L6 18"/>') + '</button></span>' : '') +
         '<label class="fb-pick">' + svg('<path d="M4 7.5h3l1.5-2h7l1.5 2h3v11H4z"/><path d="M12 15.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>') + (S.shot ? '換一張' : '選一張截圖') + '<input type="file" id="fbfile" accept="image/*"></label></div>' +
       '<div class="fb-lab">聯絡方式<em>可以不填</em></div><input class="fb-in" id="fbcontact" maxlength="120" placeholder="郵箱或微信，需要時方便找你" value="' + esc(S.contact) + '">' +
-      '<div class="fb-diag"><button type="button" class="fb-row" role="switch" data-f="diag" aria-checked="' + S.diagOn + '"><span><b>附上診斷資訊</b><small>版本、裝置、最近的程式錯誤、用哪一家模型' + (FROM ? '，和你剛剛在的畫面（' + esc(pageName(FROM)) + '）' : '') + '。不含金鑰和聊天內容。</small></span><i class="fb-sw" aria-hidden="true"></i></button>' +
+      '<div class="fb-diag"><button type="button" class="fb-row" role="switch" data-f="diag" aria-checked="' + S.diagOn + '"><span><b>附上診斷資訊</b><small>版本、裝置、最近的程式錯誤、模型連線類型' + (FROM ? '，和你剛剛在的畫面（' + esc(pageName(FROM)) + '）' : '') + '。不含金鑰和聊天內容。</small></span><i class="fb-sw" aria-hidden="true"></i></button>' +
         '<details id="fbdet"><summary>看看會附上什麼</summary><pre id="fbpre">讀取中…</pre></details></div>' +
       '<button type="button" class="fb-go" data-f="send">' + svg('<path d="M4 12l16-7-6 16-2.5-6.5z"/>') + '送出</button>' +
       '<p class="fb-note">' + (canSend() ? '送出後可以在「我的回報」看到處理進度和回覆。' : '<b>現在連不到官方後端</b>（還沒登入，或後端還沒部署）：會先存在這台裝置，之後自動補送。') + '</p></div>';
@@ -80,9 +80,9 @@
   function getDiag() {
     if (S.diag) return Promise.resolve(S.diag);
     if (!DIAG) return Promise.resolve({ note: '診斷資訊模組沒有載入' });
-    return DIAG.snapshot().then(function (d) { if (FROM) d.from = FROM; S.diag = d; return d; });
+    return Promise.resolve().then(function () { return DIAG.snapshot(); }).then(function (d) { if (FROM) d.from = FROM; S.diag = d; return d; });
   }
-  function showDiag() { getDiag().then(function (d) { var p = document.getElementById('fbpre'); if (p) p.textContent = JSON.stringify(d, null, 2); }); }
+  function showDiag() { getDiag().then(function (d) { var p = document.getElementById('fbpre'); if (p) p.textContent = JSON.stringify(d, null, 2); }, function () { toast('無法讀取診斷資訊'); }); }
   // 截圖：縮到長邊 1280、轉 JPEG（太大就再縮）
   function shrink(file) {
     var img = new Image(), u = URL.createObjectURL(file);
@@ -107,18 +107,27 @@
     if (body.length < 4) { toast('內容寫多一點點，我們才看得懂'); document.getElementById('fbbody').focus(); return; }
     if (S.sending) return;
     S.sending = true; btn.disabled = true; btn.textContent = '送出中…';
+    var consent = view.querySelector('[data-f="diag"]');
+    consent.disabled = true;
+    function failed(message) {
+      S.sending = false;
+      consent.disabled = false;
+      btn.disabled = false;
+      btn.textContent = '送出';
+      toast(message);
+    }
     (S.diagOn ? getDiag() : Promise.resolve(null)).then(function (d) {
-      var payload = { kind: S.kind, title: S.title.trim(), body: body, contact: S.contact.trim(), page: lastPage(d), diag: d, shot: S.shot };
+      var payload = { kind: S.kind, title: S.title.trim(), body: body, contact: S.contact.trim(), page: d ? lastPage(d) : '', diag: d, shot: S.shot };
       var keep = function () { var q = queue(); q.push(Object.assign({ at: Date.now() }, payload, { shot: null })); setQueue(q); done(true); };
       if (!canSend()) { keep(); return; }
       OF.feedback(payload).then(function () { done(false); }, function (e) {
         if (!e || !e.status || e.status >= 500) { keep(); return; }        // 連不到或後端壞了：先存起來
-        S.sending = false; btn.disabled = false; btn.textContent = '送出'; toast(e.message || '沒有送出');
+        failed(e.message || '沒有送出');
       });
-    });
+    }, function () { failed('無法讀取診斷資訊，請重試或關閉附加診斷。'); });
   }
   function done(queued) {
-    S.sending = false; S.title = ''; S.body = ''; S.shot = null; S.diag = null; S.list = null;
+    S.sending = false; S.title = ''; S.body = ''; S.shot = null; S.diagOn = false; S.diag = null; S.list = null;
     view.innerHTML = '<div class="fb-done"><span class="fb-seal">' + svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '</span><b>' + (queued ? '先存在這台裝置了' : '收到了，謝謝你') + '</b>' +
       '<p>' + (queued ? '現在連不到官方後端，等可以連上的時候會自動送出。' : '我們會一則一則看。處理的進度和回覆，<br>都會出現在「我的回報」。') + '</p>' +
       '<div><button type="button" class="fb-btn" data-f="tab" data-t="mine">看我的回報</button> <button type="button" class="fb-btn" data-f="again">再寫一則</button></div></div>';
@@ -158,6 +167,7 @@
 
   root.addEventListener('click', function (e) {
     var b = e.target.closest('[data-f]'); if (!b || !root.contains(b)) return;
+    if (S.sending) return;
     var a = b.getAttribute('data-f');
     if (a === 'back') W.back();
     else if (a === 'tab') setTab(b.getAttribute('data-t'));
