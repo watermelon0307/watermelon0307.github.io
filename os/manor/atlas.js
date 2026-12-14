@@ -2,7 +2,8 @@
 // tools/blender/space/panels.py. Coordinates are percentages of that cutaway.
 import * as store from '../space-store.js';
 import {createSky} from './sky.js';
-import {portrait,portraitURL} from './portraits.js';
+import {portrait,portraitURL,portraitSpots} from './portraits.js';
+import {shortcut,editor,updateLinks} from './shortcuts.js';
 
 const houses = [
   {id:'ocean', dir:'ocean', name:'深海夢遊', en:'Ocean Dream', intro:'深藍夢境',
@@ -88,28 +89,39 @@ async function showInterior(node,step){
   }
 }
 
-// Furniture shortcuts are independent of the camera, so links stay usable offline
-// and at both sizes of the map. Only existing WOS destinations are listed here.
-function links(){
+// Profile keys keep a user's mappings separate by house and by floor.
+function sceneKey(h=house){
+  return h.id+'/'+(floors[floor]||'salon');
+}
+function choicesFor(h=house){
+  return store.get().atlasLinks?.[sceneKey(h)];
+}
+function spotsForScene(){
+  if(floor<0)return portraitSpots(house);
   const rooms=[
     house.attic,
     house.main,
     [[16,43,'寵物屋'],[43,50,'庭院鐘'],[72,27,'長椅']],
     [[22,36,'木梯'],[44,64,'寶箱'],[75,35,'收藏櫃']]
   ];
-  const apps=[
-    [['一起看書','Read'],['相簿','Album'],['夢境','Dream']],
-    [['手帳','Diary.dc'],['聊天','Main.dc'],['音樂','Music.dc']],
-    [['桌寵小屋','Pet'],['時鐘','Clock.dc'],['心情日曆','Mood.dc']],
-    [['記憶館','Memory'],['信箱','Letters.dc'],['收藏','Favorites']]
+  const sources=[
+    [house.id==='gothic'?'Music.dc':'Read',house.id==='valentine'?'Letters.dc':'Album','Dream'],
+    [house.main[0][2]==='畫架'?'Paint':'Diary.dc','Main.dc','Music.dc'],
+    ['Pet','Clock.dc','Mood.dc'],
+    ['Memory','Letters.dc','Favorites']
   ];
-  if(house.id==='valentine')apps[0][1]=['信箱','Letters.dc'];
-  if(house.id==='gothic')apps[0][0]=['音樂','Music.dc'];
-  if(house.main[0][2]==='畫架')apps[1][0]=['畫室','Paint'];
-  return rooms[floor].map(([x,y,object],i)=>{
-    const [name,path]=apps[floor][i];
-    return {x,y,object,name,href:path+'.html'};
-  });
+  return rooms[floor].map(([x,y,object],i)=>({x,y,object,source:sources[floor][i]}));
+}
+function persistLinks(mapping){
+  const profiles={...store.get().atlasLinks};
+  if(Object.keys(mapping).length)profiles[sceneKey()]=mapping;
+  else delete profiles[sceneKey()];
+  save({atlasLinks:profiles});
+  updateLinks(board.lastElementChild,mapping);
+}
+function showLabels(show){
+  root.classList.toggle('bare',!show);
+  $('#labels').setAttribute('aria-pressed',show);
 }
 function stairs(){
   let treads='',rails='';
@@ -129,12 +141,13 @@ function overview(){
     '<span class="tag"><b>'+title+'</b><small>'+house.titles[i]+'</small></span></button>').join('')+'</div>';
 }
 function room(){
-  const spots=links();
+  const choices=choicesFor();
+  const spots=spotsForScene().map(spot=>({...spot,...shortcut(spot.source,choices)}));
   return '<div class="focus"><h2>'+house.titles[floor]+'</h2><div class="mini" style="--ratio:'+(1000/house.size[floor])+'">'+
     '<img draggable="false" src="'+art(house,floor,night)+'" alt="'+labels[floor]+'">'+
-    spots.map(({x,y,object,href,name},i)=>'<a class="spot" href="'+href+'" style="top:'+y+'%;left:'+x+'%" aria-label="'+object+'，開啟'+name+'"><i>'+(i+1)+'</i></a>').join('')+
-    '</div><nav class="actions" aria-label="家具功能">'+spots.map(({href,object,name},i)=>
-      '<a href="'+href+'"><i>'+(i+1)+'</i><small>'+object+'</small><b>'+name+'</b></a>').join('')+'</nav></div>';
+    spots.map(({x,y,object,href,name,source},i)=>'<a class="spot" data-source="'+source+'" data-object="'+object+'" href="'+href+'" style="top:'+y+'%;left:'+x+'%" aria-label="'+object+'，開啟'+name+'"><i>'+(i+1)+'</i></a>').join('')+
+    '</div><nav class="actions" aria-label="家具功能">'+spots.map(({href,object,name,source},i)=>
+      '<a data-source="'+source+'" data-object="'+object+'" href="'+href+'"><i>'+(i+1)+'</i><small>'+object+'</small><b>'+name+'</b></a>').join('')+'</nav></div>';
 }
 function animate(el,frames,duration){
   if(!quiet()&&el.animate)return el.animate(frames,{duration,easing:'cubic-bezier(.2,.76,.16,1)'});
@@ -143,7 +156,7 @@ function changeBoard(direction){
   const old=board.lastElementChild;
   const next=document.createElement('div');
   next.className='frame';
-  next.innerHTML=floor===SALON?portrait(house):floor===HOUSE?overview():room();
+  next.innerHTML=floor===SALON?portrait(house,choicesFor()):floor===HOUSE?overview():room();
   const slide=direction&&next.querySelector('.salon')&&old?.querySelector('.salon');
   if(old){
     old.inert=true;
@@ -197,7 +210,14 @@ function move(step){
   else {floor=cycle(floor+step,floors.length);paint(step);}
 }
 function choose(h,dir=0,follow=false){
-  requested=null;
+  // A deep link sets the initial room. Retire it once the user chooses a
+  // different source so refreshing won't undo their choice.
+  if(requested){
+    const url=new URL(location.href);
+    url.searchParams.delete('room');
+    history.replaceState(history.state,'',url);
+    requested=null;
+  }
   house=h;save({atlasRoom:follow?'':h.id});
   paint(dir);
 }
@@ -214,7 +234,7 @@ function segments(key,items,mode=''){
 }
 function options(kind){
   panelKind=kind;
-  $('#panel-title').textContent={themes:'地圖主題',weather:'天氣與時間',more:'地圖設定'}[kind];
+  $('#panel-title').textContent={themes:'地圖主題',weather:'天氣與時間',more:'地圖設定',shortcuts:'家具捷徑'}[kind];
   const s=store.get(),following=!s.atlasRoom&&!requested;
   let html='';
   if(kind==='themes'){
@@ -222,18 +242,35 @@ function options(kind){
       '<span><b>跟隨開場主題</b><small>目前對應 '+introHouse().name+'</small></span></button>'+
       houses.map((h,i)=>'<button class="option" data-theme-index="'+i+'" aria-pressed="'+(h===house&&!following)+'">'+
         '<img src="'+portraitURL(h)+'" alt=""><span><b>'+h.name+'</b><small>'+h.intro+' · '+h.en+'</small></span></button>').join('');
+  }else if(kind==='shortcuts'){
+    const scope=floor<0?'全景房間':labels[floor];
+    html='<p class="map-scope">'+house.name+' · '+scope+'</p><p>選擇點按每件家具時要開啟的功能。變更會自動儲存。</p>'+
+      editor(spotsForScene(),choicesFor())+
+      '<div class="map-buttons"><button id="defaults">還原此景預設</button><button data-panel="more">完成</button></div>';
   }else if(kind==='weather'){
     html='<p>天氣</p>'+segments('weather',weathers,'weather')+'<p>時間</p>'+segments('time',{auto:'隨本地時間',day:'日間',night:'夜間'})+
       '<p>時間與天氣也會套用到裝修模式。</p>';
   }else{
     html='<p>'+(floor!==SALON?'樓層剖面':board.querySelector('.room-view:not([hidden])')?'即時 3D 房間':'靜態場景')+' · 左右滑動切換</p><p>開場動畫結束後前往</p>'+segments('start',{phone:'主畫面',atlas:'主題地圖',room:'自由裝修'})+
+      '<button class="option" data-panel="shortcuts">'+svg('follow')+'<span><b>家具捷徑</b><small>自訂'+(floor<0?'全景房間':labels[floor])+'的功能入口</small></span></button>'+
       '<button data-follow class="option" aria-pressed="'+following+'"><span><b>跟隨開場主題</b><small>滑到其他地圖時會記住新的選擇</small></span></button>'+
       '<a class="option" href="Manor.html"><span><b>餘溫宅邸 ↗</b><small>探索其他可走動的房間</small></span></a>'+
       '<a class="option" href="Space.html?room='+house.id+'"><span><b>自由裝修 ↗</b><small>旋轉視角、擺放家具</small></span></a>';
   }
   $('#choices').innerHTML=html;
   if(!panel.open)panel.showModal();
+  if(kind==='shortcuts')panel.scrollTop=0;
 }
+
+panel.addEventListener('change',e=>{
+  const select=e.target.closest('select[data-source]');
+  if(!select)return;
+  const {source}=select.dataset;
+  const next={...choicesFor()};
+  const {app}=shortcut(source,{[source]:select.value});
+  if(app===source)delete next[source];else next[source]=app;
+  persistLinks(next);
+});
 
 root.addEventListener('click',e=>{
   const el=e.target.closest('button,a');
@@ -251,6 +288,7 @@ root.addEventListener('click',e=>{
   const d=el.dataset;
   if(el.matches('a')){if(panel.open)panel.close();return;}
   if(d.panel)options(d.panel);
+  else if(el.id==='defaults'){persistLinks({});options('shortcuts');}
   else if(el.id==='close')panel.close();
   else if(el.id==='leave')closeOrBack();
   else if(el.id==='overview'){
@@ -258,8 +296,8 @@ root.addEventListener('click',e=>{
   }else if(el.id==='clock'){
     night=!night;save({time:night?'night':'day'});paint();
   }else if(el.id==='labels'){
-    const hidden=root.classList.toggle('bare');
-    el.setAttribute('aria-pressed',!hidden);
+    const show=root.classList.contains('bare');
+    showLabels(show);save({atlasLabels:show});
   }else if('floor' in d){
     const f=Number(d.floor);
     const direction=floor<0?0:Math.sign(f-floor);
@@ -312,7 +350,8 @@ stage.addEventListener('pointermove',e=>{
         board.prepend(drag.peek);
       }
       drag.peek.style.transform='translateX('+step*100+'%)';
-      drag.peek.innerHTML=portrait(houses[cycle(houses.indexOf(house)+step,houses.length)]);
+      const neighbor=houses[cycle(houses.indexOf(house)+step,houses.length)];
+      drag.peek.innerHTML=portrait(neighbor,choicesFor(neighbor));
     }
   }
   board.style.transform='translateX('+(floor===SALON?dx:Math.max(-120,Math.min(120,dx*.56)))+'px)';
@@ -357,6 +396,8 @@ function resume(){
   if(current!==house||night!==darkNow()||weatherNow()!==weather){
     house=current;night=darkNow();weather=weatherNow();paint();
   }
+  showLabels(settings.atlasLabels!==false);
+  updateLinks(board.lastElementChild,choicesFor());
   sky.pause(false);viewer?.pause(false);
 }
 function suspend(){visible=false;sky.pause(true);viewer?.pause(true);}
@@ -367,4 +408,5 @@ window.addEventListener('pagehide',e=>{suspend();if(!e.persisted)viewer?.dispose
 window.addEventListener('pageshow',resume);
 reduced.addEventListener('change',()=>{sky.set(house.id,night,weather,quiet());viewer?.reduce(quiet());});
 setInterval(()=>{if(visible&&night!==darkNow()){night=darkNow();paint();}},60000);
+showLabels(store.get().atlasLabels!==false);
 paint();

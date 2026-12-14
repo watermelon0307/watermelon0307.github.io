@@ -74,7 +74,17 @@ try {
   await settle(1);
   assert.equal(await atlas.locator('#name').innerText(),'薔薇夜宴');
   await atlas.locator('#labels').click();
-  await atlas.locator('[data-panel=more]').click();
+  await atlas.locator('#tray [data-panel=more]').click();
+  await atlas.locator('[data-panel=shortcuts]').click();
+  await atlas.locator('select[data-source="Main.dc"]').selectOption('Album');
+  await atlas.locator('#close').click();
+  assert.equal(await atlas.locator('.jewel[data-source="Main.dc"] b').innerText(),'相簿');
+  await page.mouse.click(rect.x+rect.width*.801,rect.y+rect.height*.542);
+  await page.locator('.wos-win.ready iframe[src*="Album.html"]').waitFor();
+  await settle(2);
+  await page.evaluate(()=>WarmthOS.back());
+  await settle(1);
+  await atlas.locator('#tray [data-panel=more]').click();
   await atlas.locator('[data-pref="start"][data-value="atlas"]').click();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.space.v1')).start),'atlas');
   await atlas.locator('#close').click();
@@ -142,6 +152,48 @@ try {
   await checkRoom('ocean');
   console.log('Touch swipe, saved choice, explicit room and follow passed');
   await map.emulateMedia({reducedMotion:'reduce'});
+  const edit=async()=>{
+    await map.locator('#tray [data-panel=more]').tap();
+    await map.locator('[data-panel=shortcuts]').tap();
+  };
+  await edit();
+  const choices=map.locator('select[data-source="Main.dc"]');
+  const apps=await choices.locator('option').evaluateAll(opts=>opts.map(o=>o.value));
+  for(const app of apps)assert.equal((await fetch(base+'/os/'+app+'.html')).status,200,app);
+  await choices.selectOption('Notes.dc');
+  await map.locator('#close').tap();
+  await map.locator('#labels').tap();
+  await map.reload();
+  await checkRoom('ocean');
+  assert.equal(await map.locator('#labels').getAttribute('aria-pressed'),'false');
+  await map.locator('#labels').tap();
+  const seat=map.locator('.jewel[data-source="Main.dc"]');
+  assert.equal(await seat.getAttribute('href'),'Notes.dc.html');
+  await map.locator('#positions [data-theme-index="1"]').tap();
+  assert.equal(await seat.getAttribute('href'),'Main.dc.html');
+  await map.locator('#positions [data-theme-index="0"]').tap();
+  await map.locator('#overview').tap();
+  await map.locator('.storey[data-floor="1"]').tap();
+  await edit();
+  assert.equal(await choices.inputValue(),'Main.dc');
+  await choices.selectOption('TimeLab');
+  await map.locator('#close').tap();
+  for(const type of ['.spot','.actions a']){
+    assert.equal(await map.locator(type+'[data-source="Main.dc"]').getAttribute('href'),'TimeLab.html');
+  }
+  await edit();
+  await map.locator('#defaults').tap();
+  assert.equal(await choices.inputValue(),'Main.dc');
+  await map.locator('#close').tap();
+  await map.locator('#leave').tap();
+  await map.locator('#leave').tap();
+  assert.equal(await seat.getAttribute('href'),'Notes.dc.html');
+  await edit();
+  await map.locator('#defaults').tap();
+  await map.locator('#close').tap();
+  await map.locator('#title').tap();
+  await map.locator('[data-follow]').tap();
+  console.log(apps.length,'custom destinations, reset, persisted labels and isolated mappings passed');
   await map.locator('#weather').tap();
   for(const k of ['rain','snow','fog','clear','storm']){
     await map.locator('[data-pref=weather][data-value='+k+']').tap();
@@ -177,6 +229,9 @@ try {
     await map.locator('.room-view').waitFor({timeout:12000});
     assert.ok(await map.locator('.room-view').evaluate(c=>c.getContext('webgl2') && c.width>180));
     await map.locator('.portrait img').evaluate(im=>im.decode());
+    let loads=0;
+    const count=r=>{if(r.url().endsWith('.bin'))loads++;};
+    map.on('request',count);
     await testLayout('.jewel,#positions button,#tray button:visible,#weather,#title,#leave');
     for(const href of await map.locator('.jewel').evaluateAll(els=>els.map(a=>a.href)))links.add(href);
     await map.locator('#overview').tap();
@@ -201,6 +256,8 @@ try {
       await map.locator('#overview').tap();
     }
     assert.equal(await map.evaluate(()=>JSON.parse(localStorage.getItem('warmth.space.v1')).rooms.ocean.layout.sofa.x),1);
+    map.off('request',count);
+    assert.equal(loads,4,'reuse floor buffers between overview, night mode and closeups');
     console.log(id, width, height, 'day/night & 4 floors passed');
   }
   await map.locator('#overview').tap();

@@ -293,3 +293,23 @@
 #atlas :is(.mini,.stack):has(.room-view:not([hidden])) img {opacity:0;}
 #atlas .stack .room-view {z-index:1;}
 #atlas .ladder {z-index:0;}
+
+#atlas #choices .map-scope {font:600 16px/1.5 "Songti TC",serif;letter-spacing:.08em;color:inherit;margin-bottom:0;}
+#atlas .map-scope+p {margin:4px 4px 14px;}
+#atlas .mapping {
+  display:grid;grid-template-columns:24px auto minmax(0,1fr);gap:10px;align-items:center;
+  min-height:58px;border-bottom:1px solid #8296b830;padding:5px 2px;
+}
+#atlas .mapping i {
+  font:italic 15px Georgia,serif;display:grid;place-items:center;aspect-ratio:1;border-radius:50%;
+  background:var(--glass);border:1px solid var(--edge);
+}
+#atlas .mapping b {font-size:14px;font-weight:550;}
+#atlas .mapping select {
+  justify-self:end;max-width:100%;width:160px;min-height:43px;font-size:16px;color:inherit;
+  padding-inline:8px 3px;border:1px solid #8296b845;border-radius:13px;background:var(--glass);
+}
+#atlas[data-night=true] .mapping select {color-scheme:dark;}
+#atlas .map-buttons {display:flex;gap:10px;margin:18px 0 0;}
+#atlas .map-buttons button {flex:1;min-height:44px;font-size:14px;background:var(--glass);border-radius:15px;border:1px solid var(--edge);}
+#atlas .map-buttons button:last-child {background:var(--accent);color:white;}

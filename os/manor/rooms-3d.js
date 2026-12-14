@@ -83,7 +83,7 @@ export function roomStage(){
     ray.setFromCamera(pointer,camera);
     const hit=ray.intersectObjects(world.targets,false)[0];
     const app=hit?.object.userData.app;
-    return app&&view.querySelector('a[href="'+app+'.html"]');
+    return app&&view.querySelector('a[data-source="'+app+'"]');
   }
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();lost=true;stop();canvas.hidden=true;

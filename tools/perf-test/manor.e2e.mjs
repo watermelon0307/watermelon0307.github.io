@@ -202,6 +202,7 @@ try {
   await home.locator('[data-id="manor"]').click();
   await settle(1);
   await room.locator('#manor[data-room="hall"]').waitFor();
+  assert.equal(await page.locator('iframe[src*="Manor.html"]').count(),1);
   // A lost GPU context must still expose every route through the static view.
   await canvas.evaluate(c=>c.dispatchEvent(new Event('webglcontextlost')));
   for(const [id,sections] of suites){

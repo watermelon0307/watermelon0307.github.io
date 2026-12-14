@@ -1,12 +1,12 @@
 /* WARMTH 3D SPACE · 房間存檔（localStorage 'warmth.space.v1'）。
    {
-     v: 1, room: 'ocean', atlasRoom: '', time: 'auto' | 'day' | 'night', weather: 'clear' | 'rain' | 'snow' | 'storm' | 'fog',
+     v: 1, room: 'ocean', atlasRoom: '', atlasLabels: true, atlasLinks: {}, time: 'auto' | 'day' | 'night', weather: 'clear' | 'rain' | 'snow' | 'storm' | 'fog',
      roof: false, sound: true, start: 'phone' | 'room' | 'atlas'（開機後先進哪裡）,
      rooms: { ocean: { layout: { 家具id: { x, z, y, ry, on } }, wall: '色票id', floor: '色票id', frame: '窗框id', light: true, fed: 次數 } },
      collect: [ 解鎖的特殊家具／擺件 id ]
    } */
 const KEY = 'warmth.space.v1';
-const DEF = { v: 1, room: 'ocean', atlasRoom: '', time: 'auto', weather: 'clear', roof: false, sound: true, start: 'phone', rooms: {}, collect: [] };
+const DEF = { v: 1, room: 'ocean', atlasRoom: '', atlasLabels: true, atlasLinks: {}, time: 'auto', weather: 'clear', roof: false, sound: true, start: 'phone', rooms: {}, collect: [] };
 let state = null, timer = 0;
 
 function read() {

@@ -1,8 +1,17 @@
 // Same model for both light settings. See save_mesh in panels.py.
 import * as T from '../../vendor/three/three.min.js';
 
+// Reuse decoded geometry across lighting changes and zooming into a floor.
+// Limit the retained arrays to two houses. No textures or DOM nodes are kept.
+const meshes=new Map();
 export async function floorData(img,signal){
   const url=img.src.replace(/(-night)?\.webp$/,'.bin');
+  const cached=meshes.get(url);
+  if(cached){
+    meshes.delete(url);
+    meshes.set(url,cached);
+    return {...cached,img};
+  }
   const response=await fetch(url,{signal});
   if(!response.ok)throw Error('Missing floor '+url);
   const buffer=await response.arrayBuffer();
@@ -14,6 +23,8 @@ export async function floorData(img,signal){
     uv[i*2]=xyz[i*3]+.5;
     uv[i*2+1]=xyz[i*3+1]*img.naturalWidth/img.naturalHeight+.5;
   }
+  meshes.set(url,{xyz,uv,triangles});
+  if(meshes.size>8)meshes.delete(meshes.keys().next().value);
   return {xyz,uv,triangles,img};
 }
 

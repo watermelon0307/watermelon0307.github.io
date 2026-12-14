@@ -1070,7 +1070,20 @@
   }
   // 畫面自己說「我在背景還有事（例如正在放歌）」：window.__wosKeep() 回 true 就先不收
   function keepsAlive(w) { try { const f = w && !w.unloaded && w.frame.contentWindow; return !!(f && typeof f.__wosKeep === "function" && f.__wosKeep()); } catch { return false; } }
+  // If an app is opened again during the post-transition delay, finish parking
+  // that exact window first. Otherwise two frames (and two 3D contexts) coexist.
+  const closing = new Map();
+  function parkAfterTransition(w) {
+    const finish = () => {
+      clearTimeout(timer);
+      closing.delete(w);
+      if (!wins.includes(w)) park(w);
+    };
+    const timer = setTimeout(finish, 260);
+    closing.set(w, finish);
+  }
   function unpark(page, url) {
+    for (const [pending, finish] of closing) if (pending.page === page) finish();
     const w = warm.get(page);
     if (!w) return null;
     warm.delete(page);
@@ -1349,7 +1362,7 @@
       wins.pop();
       cur.el.classList.remove("top");
       cur.el.style.visibility = "hidden";
-      setTimeout(() => { if (!wins.includes(cur)) park(cur); }, 260);   // 動畫結束後的第一幀先畫主畫面，關掉的 App 晚一點再收起來
+      parkAfterTransition(cur);   // 動畫結束後的第一幀先畫主畫面，關掉的 App 晚一點再收起來
       resetWin(target); showWin(target);
       markTop(); relabel();
       if (!opt.noHistory) syncHistory();

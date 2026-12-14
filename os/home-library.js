@@ -43,7 +43,7 @@
     btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>';
     root.appendChild(btn);
     // 打開電話、App、資料夾或來電時，放大鏡不要浮在那些畫面上面
-    function sync() { var st = inst.state || {}; var hide = !!(st.phone || st.aon || st.fo != null || st.call); if (btn.hidden !== hide) btn.hidden = map.hidden = hide; }
+    function sync() { var st = inst.state || {}; var hide = !!(st.phone || st.aon || st.fo != null || st.call); if (btn.hidden !== hide) btn.hidden = map.hidden = themes.hidden = hide; }
     setInterval(sync, 300);
 
     var pane = document.createElement('div');
@@ -101,7 +101,7 @@
       ' background:var(--hglass,var(--wk-glass));-webkit-backdrop-filter:var(--wk-glass-blur);backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge,var(--wk-edge)),0 6px 16px -10px var(--hsc,rgba(30,44,62,.4))}',
       '.hl-atlas{right:62px}',
       '.hl-btn.hl-manor{left:18px;right:auto;width:78px;gap:5px;font-size:13px;font-weight:600;letter-spacing:1px}',
-      '.hl-btn[hidden]{display:none}',
+      '.hl-atlas[hidden],.hl-btn[hidden]{display:none}',
       '.hl-pane{position:absolute;left:0;top:0;width:100%;height:100%;z-index:60;box-sizing:border-box;padding:52px 20px 24px;display:flex;flex-direction:column;color:var(--wk-ink);opacity:0;transform:translateY(16px);transition:opacity .24s var(--wk-ease),transform .26s var(--wk-ease);',
       ' background:color-mix(in srgb,var(--wk-bg1) 97%,transparent)}',  // 整頁面板不做背景模糊（裡面的清單會捲動）
       '.hl-pane.on{opacity:1;transform:none}.hl-pane[hidden]{display:none}',

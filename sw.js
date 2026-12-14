@@ -40,7 +40,7 @@ const SHELL_LIST = [
   // 開場（App 裡的那一份）
   "os/Abyss.html", "os/abyss-bridge.js",
   // 主畫面
-  "os/Atlas.html", "os/manor/atlas.css", "os/manor/atlas.js", "os/manor/sky.js", "os/manor/portraits.js", "os/manor/rooms-models.js", "os/manor/rooms-3d.js", "os/manor/cutaway.js", "os/space-store.js",
+  "os/Atlas.html", "os/manor/atlas.css", "os/manor/atlas.js", "os/manor/sky.js", "os/manor/portraits.js", "os/manor/shortcuts.js", "os/manor/rooms-models.js", "os/manor/rooms-3d.js", "os/manor/cutaway.js", "os/space-store.js",
   ...["ocean","vapor","christmas","chocolate","rose"].flatMap(theme =>
     ["os/manor/houses/" + theme + ".webp", ...["attic","main","garden","cellar"].flatMap(level =>
       [".webp","-night.webp",".bin"].map(ext => "os/manor/houses/" + theme + "-" + level + ext))]),
