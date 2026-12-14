@@ -12,7 +12,8 @@ try {
   let conversations = 0;
   let health = { status: 503, body: { message: 'busy' } }, probes = 0, quotaCalls = 0;
   let providers = [], defaultId = 'user-choice', creates = 0, failCreate = false, confirmDefault = false, listStatus = 200;
-  const quota = { tier: 'free', limits: { chat: 27 }, used: { chat: 4 }, items: [] };
+  // 測手動切換模型的帳號可自接 API，避免免費帳號的背景強制切換同時操作測試清單。
+  const quota = { tier: 'lite', limits: { chat: 27, ownApi: true }, used: { chat: 4 }, items: [] };
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();

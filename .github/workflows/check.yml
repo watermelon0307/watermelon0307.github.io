@@ -53,8 +53,10 @@ jobs:
         run: |
           npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
-      - name: 官方服務健康狀態、商城額度與重試
-        run: node tools/relay-test/official-status.e2e.mjs
+      - name: 官方服務健康狀態、商城額度、登入換證與重試
+        run: |
+          node tools/relay-test/official-status.e2e.mjs
+          node tools/relay-test/official-auth.e2e.mjs
       - name: 存檔還原與中斷回滾
         run: node tools/cloud-save-test/restore.e2e.mjs
       - name: Theme Studio 切換草稿、儲存與衝突

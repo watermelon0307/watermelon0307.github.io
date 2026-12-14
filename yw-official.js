@@ -15,8 +15,18 @@
   var state = { quota: null, quotaAt: 0, plans: null, usage: null, ready: null, warnedAt: 0 };
 
   function is(u) { return !!BASE && typeof u === 'string' && (u === BASE || u.startsWith(BASE + '/') || u.startsWith(BASE + '?')); }
-  function storedToken() {
-    try { var s = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null'); var t = s && (s.access_token || (s.currentSession && s.currentSession.access_token)); return t ? String(t) : ''; } catch (e) { return ''; }
+  function storedAuth() {
+    try {
+      var record = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1'));
+      var s = record?.currentSession || record;
+      if (s?.access_token) return { token: String(s.access_token), userId: String(s.user?.id || '') };
+    } catch { /* 儲存空間無法讀取 */ }
+    return { token: '', userId: '' };
+  }
+  function storedToken() { return storedAuth().token; }
+  function sameSession(before, after) {
+    if (before.userId && after.userId) return before.userId === after.userId;
+    return before.token === after.token;
   }
   function token() {
     try { var Y = window.YowenID; if (Y && typeof Y.accessToken === 'function') return Promise.resolve(Y.accessToken()).then(function (t) { return t || storedToken(); }, storedToken); } catch (e) { /* 略過 */ }
@@ -28,12 +38,32 @@
     if (Date.now() - authWarnAt < 120000) return; authWarnAt = Date.now();
     try { if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast('這台裝置的登入過期了：到「設定 → 帳號與身分」重新登入一次就好，虹幣都還在'); } catch (e) { /* 略過 */ }
   });
-  // 強制跟登入服務換一張新的憑證（refresh token 還有效才換得到）；換不到回空字串
-  function refreshToken() {
-    try {
-      var Y = window.YowenID; if (!Y || typeof Y.provider !== 'function') return Promise.resolve('');
-      return Promise.resolve(Y.provider()).then(function (p) { return p && typeof p.refresh === 'function' ? p.refresh() : ''; }).then(function (t) { return t ? String(t) : ''; }, function () { return ''; });
-    } catch (e) { return Promise.resolve(''); }
+  var pendingRefresh = new Map();
+  function refreshToken(rejected) {
+    if (!pendingRefresh.has(rejected)) {
+      var job = Promise.resolve().then(async function () {
+        var provider = await window.YowenID?.provider?.();
+        if (provider?.refreshSessionResult) return provider.refreshSessionResult();
+        var t = await provider?.refresh?.();
+        return t ? { status: 'ready', token: t } : { status: 'unavailable' };
+      }).catch(function () { return { status: 'unavailable' }; }).finally(function () { pendingRefresh.delete(rejected); });
+      pendingRefresh.set(rejected, job);
+    }
+    return pendingRefresh.get(rejected);
+  }
+  function authProblem(status, code, message) {
+    return Response.json({ error: { code: code, message: message } }, { status: status });
+  }
+  function sessionChanged() {
+    return authProblem(409, 'session_changed', '帳號已變更，請確認目前帳號後重新送出。');
+  }
+  function waitForRefresh(token, signal) {
+    signal.throwIfAborted();
+    return new Promise(function (resolve, reject) {
+      function abort() { reject(signal.reason); }
+      signal.addEventListener('abort', abort, { once: true });
+      refreshToken(token).then(resolve, reject).finally(function () { signal.removeEventListener('abort', abort); });
+    });
   }
   function emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) { /* 略過 */ } }
 
@@ -134,31 +164,59 @@
     try { url = new URL(typeof input === 'string' ? input : input.url || input.href, location.href); }
     catch { return nativeFetch(input, init); }
     if (!is(url.href)) return nativeFetch(input, init);
+    var account = storedAuth();
     var method = String(init?.method || input?.method || 'GET').toUpperCase();
     if (method === 'POST' && /\/chat\/completions\/?$/.test(url.pathname) && !consented()) {
       return askConsent().then(function (ok) {
-        if (ok) return officialFetch(input, init, url.href);
+        if (ok) return officialFetch(input, init, url.href, account);
         return new Response(JSON.stringify({ error: { code: 'consent', message: '已取消傳送這次聊天。' } }), { status: 403, headers: { 'content-type': 'application/json' } });
       });
     }
-    return officialFetch(input, init, url.href);
+    return officialFetch(input, init, url.href, account);
   };
-  function officialFetch(input, init, url) {
+  function officialFetch(input, init, url, account) {
     return token().then(function (t) {
-      var h = new Headers((init && init.headers) || (typeof input !== 'string' && input.headers) || {});
-      if (t) h.set('authorization', 'Bearer ' + t); else h['delete']('authorization');
-      if (APIKEY) h.set('apikey', APIKEY);
-      function send(ini) { return typeof input === 'string' ? nativeFetch(input, Object.assign({}, ini, { headers: h })) : nativeFetch(new Request(input, Object.assign({}, ini, { headers: h }))); }
-      function handle(r, again) {
-        // 官方回 401（登入憑證過期，常見於手機放著好幾天、背景沒能自動換新）：先強制換一次新憑證、同一個請求重送一次；
-        // 換不到就通知畫面「登入過期了，請重新登入」（yw-official-auth），不要讓人以為是虹幣或金鑰的問題
-        if (r.status === 401 && !again && !r.__ywAuth) {
-          return refreshToken().then(function (t2) {
-            if (!t2 || t2 === t) { emit('yw-official-auth', { path: url }); return r; }
-            h.set('authorization', 'Bearer ' + t2); t = t2;
-            return send(tune(init)).then(function (r2) { r2.__ywAuth = 1; if (r2.status === 401) emit('yw-official-auth', { path: url }); return handle(r2, false); });
-          }, function () { emit('yw-official-auth', { path: url }); return r; });
+      var current = storedAuth();
+      if (!sameSession(account, current) || (current.token && current.token !== t)) return sessionChanged();
+      var initial = tune(init), refreshed = false;
+      async function send(ini) {
+        var latest = storedAuth();
+        if (!sameSession(account, latest)) return sessionChanged();
+        if (latest.token) t = latest.token;
+        var request = new Request(input, ini);
+        if (t) request.headers.set('authorization', 'Bearer ' + t); else request.headers.delete('authorization');
+        if (APIKEY) request.headers.set('apikey', APIKEY);
+        // 保留原始請求的一份可重送內容，同一句的長度、付款選擇及請求編號沿用原值。
+        var replayable = !(typeof ReadableStream !== 'undefined' && ini?.body instanceof ReadableStream);
+        try {
+          var response = await nativeFetch(replayable && request.body ? request.clone() : request);
+          if (response.status !== 401 || !t || !replayable) return response;
+          if (refreshed) return authProblem(503, 'gateway_auth', '官方服務未接受更新後的登入憑證，請稍後再試。');
+          refreshed = true;
+          var now = storedAuth();
+          if (!sameSession(account, now)) return sessionChanged();
+          var result = now.token && now.token !== t ? { status: 'ready', token: now.token, userId: now.userId } : await waitForRefresh(t, request.signal);
+          request.signal.throwIfAborted();
+          now = storedAuth();
+          if (result.status === 'expired' && (!now.token || sameSession(account, now))) {
+            emit('yw-official-auth', { path: url });
+            return response;
+          }
+          if (!sameSession(account, now) || (account.userId && result.userId && account.userId !== result.userId)) return sessionChanged();
+          if (result.status !== 'ready' || !result.token || result.token === t) {
+            return authProblem(503, 'auth_unavailable', '登入服務暫時無法更新憑證，請稍後再試。');
+          }
+          // 舊版供應者可能只回傳字串，這時用已保存的帳號與新憑證核對身分。
+          if (!account.userId || (!result.userId && now.token !== result.token)) return sessionChanged();
+          t = result.token;
+          request.headers.set('authorization', 'Bearer ' + t);
+          var retry = await nativeFetch(request);
+          return retry.status === 401 ? authProblem(503, 'gateway_auth', '官方服務未接受更新後的登入憑證，請稍後再試。') : retry;
+        } finally {
+          if (request.body && !request.bodyUsed) request.body.cancel().catch(function () {});
         }
+      }
+      function handle(r, again) {
         var vc = r.headers.get('x-warmth-voice-coins');
         if (vc != null && vc !== '') { try { window.YWLen && window.YWLen.paid(+(r.headers.get('x-warmth-voice-rc') || 250), +vc); } catch (e) { /* 略過 */ } }   // 官方語音：這句扣了虹幣，更新餘額
         var used = r.headers.get('x-warmth-used');
@@ -180,13 +238,13 @@
           // 免費額度用完、但可以用虹幣：問使用者；同意就把同一句帶著 pay 重送一次，聊天不中斷
           if (offer && !again && window.YWLen && typeof init === 'object' && init && typeof init.body === 'string' && (j.error && (j.error.code === 'quota' || j.error.code === 'coins'))) {
             emit('yw-official-quota', j.warmth);
-            return window.YWLen.ask(offer).then(function (c) { return c ? send(tune(init, 'once')).then(function (r2) { return handle(r2, true); }) : r; });
+            return window.YWLen.ask(offer).then(function (c) { return c ? send(tune(initial, 'once')).then(function (r2) { return handle(r2, true); }) : r; });
           }
           outOfQuota(j);
           return r;
         }, function () { return r; });
       }
-      return send(tune(init)).then(function (r) { return handle(r, false); });
+      return send(initial).then(function (r) { return handle(r, false); });
     });
   }
   function outOfQuota(j) {
