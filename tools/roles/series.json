@@ -1054,5 +1054,52 @@
       "abu": 54
     },
     "imageCredit": "頭像採 TheTVDB 收錄劇照與日本播出版官網的分集截圖。EP 為短篇編號，配音依中文原版與日語播出版分列"
+  },
+  "youshou": {
+    "labels": {
+      "e02": "第 2 話《四不像下凡》・動畫分集封面",
+      "e36": "第 25 話《辟邪登場》・動畫分集封面",
+      "e127": "第 72 話《貔貅心鎖》・動畫分集封面",
+      "e13": "第 13 話《洞中的秘密》・動畫分集封面"
+    },
+    "profiles": {
+      "tianlu": {
+        "zhCast": "楊凝（咩咩）",
+        "portraitNote": "B 站動畫分集封面，正片對應畫格待核對"
+      },
+      "bixie": {
+        "zhCast": "山新",
+        "portraitNote": "B 站動畫分集封面，正片對應畫格待核對"
+      },
+      "sibuxiang": {
+        "zhCast": "阿傑",
+        "portraitNote": "B 站動畫分集封面，正片對應畫格待核對"
+      },
+      "tuye": {
+        "zhCast": "塗鴉（塗小鴉）",
+        "portraitNote": "B 站動畫分集封面，正片對應畫格待核對"
+      }
+    },
+    "sources": {
+      "e02": "https://i0.hdslb.com/bfs/archive/daad124f2d497c8224a93a89c1667a54928a214a.jpg",
+      "e36": "https://i0.hdslb.com/bfs/archive/32fba50c68df553caebd8fb06e621e5fdfb65060.jpg",
+      "e127": "https://i0.hdslb.com/bfs/archive/39a35b648fe7bfb8c636af634170b84af5b42166.jpg",
+      "e13": "https://i0.hdslb.com/bfs/archive/813ba132d277cdf3dcf1acbc4b7687cedf3bdcd8.jpg"
+    },
+    "count": 4,
+    "chapters": true,
+    "students": [],
+    "title": "有獸焉",
+    "en": "Fabulous Beasts",
+    "author": "靴下貓腰子",
+    "world": "fantasy",
+    "category": "fantasy",
+    "portraitFocus": {
+      "tianlu": 20,
+      "bixie": 5,
+      "sibuxiang": 49,
+      "tuye": 24
+    },
+    "imageCredit": "頭像取自嗶哩嗶哩《有獸焉》官方動畫的分集封面，保留原有片名字樣。配音採用動畫版名單"
   }
 }

@@ -742,3 +742,14 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 莉莉 | /avatars/wansheng-lily.jpg | [日本播出版第 2 集・EP10](https://banseigai.com/assets/img/story/No02-ep10.jpg) |
 | 大毛 | /avatars/wansheng-damao.jpg | [日本播出版第 2 集・第 1 張](https://banseigai.com/story/SYS/CONTENTS/story_2416_photo_166790562121356243) |
 | 阿布 | /avatars/wansheng-abu.jpg | [日本播出版第 6 集・EP32](https://banseigai.com/assets/img/story/No06-ep32.jpg) |
+
+## 《有獸焉》天祿、辟邪、四不像、兔爺角色頭像
+
+靴下貓腰子原作，非人哉工作室製作。[嗶哩嗶哩《有獸焉》](https://www.bilibili.com/bangumi/play/ss39947)與[分集資料](https://api.bilibili.com/pgc/view/web/season?season_id=39947)列出原作、動畫配音與封面。另參考[角色資料與有聲漫畫配音差異](https://zh.moegirl.org.cn/有兽焉)。天祿、辟邪、四不像、兔爺分別採用[第 2 話](https://www.bilibili.com/bangumi/play/ep742223)、[第 25 話](https://www.bilibili.com/bangumi/play/ep818670)、[第 72 話](https://www.bilibili.com/bangumi/play/ep4407945)、[第 13 話](https://www.bilibili.com/bangumi/play/ep755553)的公開封面。分集原圖帶有作品標題，未確認是否與正片畫格完全一致。圖像權利歸原權利人，不適用專案授權，公開再散布許可待核實。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 天祿 | /avatars/youshou-tianlu.jpg | [第 2 話《四不像下凡》・動畫分集封面](https://i0.hdslb.com/bfs/archive/daad124f2d497c8224a93a89c1667a54928a214a.jpg) |
+| 辟邪 | /avatars/youshou-bixie.jpg | [第 25 話《辟邪登場》・動畫分集封面](https://i0.hdslb.com/bfs/archive/32fba50c68df553caebd8fb06e621e5fdfb65060.jpg) |
+| 四不像 | /avatars/youshou-sibuxiang.jpg | [第 72 話《貔貅心鎖》・動畫分集封面](https://i0.hdslb.com/bfs/archive/39a35b648fe7bfb8c636af634170b84af5b42166.jpg) |
+| 兔爺 | /avatars/youshou-tuye.jpg | [第 13 話《洞中的秘密》・動畫分集封面](https://i0.hdslb.com/bfs/archive/813ba132d277cdf3dcf1acbc4b7687cedf3bdcd8.jpg) |
