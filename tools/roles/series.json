@@ -703,5 +703,51 @@
         "portraitNote": "MyAnimeList 角色圖，集數待核對"
       }
     }
+  },
+  "biao": {
+    "title": "鏢人",
+    "en": "Blades of the Guardians",
+    "author": "許先哲",
+    "count": 4,
+    "chapters": true,
+    "world": "ancient",
+    "category": "ancient",
+    "portraitFocus": {
+      "daoma": 56,
+      "ayuya": 47,
+      "shilang": 31
+    },
+    "students": [
+      "xiaoqi",
+      "ayuya"
+    ],
+    "imageCredit": "第一季中文配音對照 Bangumi 演員表。分集畫面由 TheTVDB 收錄，小七採 Bangumi 角色圖，集數待核對。對話從大業三年啟程前後延伸，與畫面集數分開標示",
+    "labels": {
+      "tdS01E01": "動畫第一季第 1 集",
+      "tdS01E08": "動畫第一季第 8 集",
+      "act130878": "小七角色頁",
+      "tdS01E03": "動畫第一季第 3 集"
+    },
+    "sources": {
+      "tdS01E01": "https://artworks.thetvdb.com/banners/v4/episode/9822378/screencap/647b3adbf1f38.jpg",
+      "tdS01E08": "https://artworks.thetvdb.com/banners/v4/episode/9822399/screencap/64b251a907122.jpg",
+      "act130878": "https://lain.bgm.tv/pic/crt/l/de/7a/130878_crt_OEdeK.jpg",
+      "tdS01E03": "https://artworks.thetvdb.com/banners/v4/episode/9822394/screencap/64b250d9c2ce8.jpg"
+    },
+    "profiles": {
+      "daoma": {
+        "zhCast": "劉北辰（第一季）"
+      },
+      "ayuya": {
+        "zhCast": "萬茜（第一季）"
+      },
+      "xiaoqi": {
+        "zhCast": "宴寧（第一季）",
+        "portraitNote": "Bangumi 動畫角色圖，集數待核對"
+      },
+      "shilang": {
+        "zhCast": "趙乾景（第一季）"
+      }
+    }
   }
 }

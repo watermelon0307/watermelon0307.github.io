@@ -649,3 +649,14 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 蘇沐橙 | /avatars/kavatar-mucheng.jpg | [蘇沐橙角色頁](https://cdn.myanimelist.net/images/characters/12/327707.jpg) |
 | 周澤楷 | /avatars/kavatar-zekai.jpg | [周澤楷角色頁](https://cdn.myanimelist.net/images/characters/10/332777.jpg) |
 | 王杰希 | /avatars/kavatar-jiexi.jpg | [王杰希角色頁](https://cdn.myanimelist.net/images/characters/9/329867.jpg) |
+
+## 鏢人・刀馬、阿育婭、小七、知世郎角色頭像
+
+許先哲原作。刀馬、阿育婭與知世郎採用 TheTVDB 收錄的 2023 年動畫[第 1 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822378)、[第 8 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822399)、[第 3 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822394)畫面。小七使用 [Bangumi 角色圖](https://bgm.tv/character/130878)，集數待核對。中文配音對照 [第一季角色表](https://bgm.tv/subject/311673/characters)。人物心理、對話和短篇為二創。角色與圖片權利歸原權利人，未核實公開再散布權利，圖像不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 刀馬 | /avatars/biao-daoma.jpg | [動畫第一季第 1 集](https://artworks.thetvdb.com/banners/v4/episode/9822378/screencap/647b3adbf1f38.jpg) |
+| 阿育婭 | /avatars/biao-ayuya.jpg | [動畫第一季第 8 集](https://artworks.thetvdb.com/banners/v4/episode/9822399/screencap/64b251a907122.jpg) |
+| 小七 | /avatars/biao-xiaoqi.jpg | [小七角色頁](https://lain.bgm.tv/pic/crt/l/de/7a/130878_crt_OEdeK.jpg) |
+| 知世郎 | /avatars/biao-shilang.jpg | [動畫第一季第 3 集](https://artworks.thetvdb.com/banners/v4/episode/9822394/screencap/64b250d9c2ce8.jpg) |

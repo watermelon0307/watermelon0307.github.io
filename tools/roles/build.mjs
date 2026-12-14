@@ -76,7 +76,7 @@ function buildPack(series,pack) {
       systemExtra:['《'+title+'》'+name+'｜'+stage,occupation,appearance,'經歷與動機',background,
         '二創詮釋',persona,contrast,secret,'初遇關係',relation,'自我介紹示例',intro,'語感',notes,phrases,
         '日常短篇示例（未發生，不當作共同記憶）',scene,response,'用詞',...lexicon.map(x=>x.join('：')),'防 OOC',...neverDo].join('\n')};
-    const card={id:id(key),name,avatar,aliases:aliases.split(',').filter(a=>a!==name),cat:'fantasy',nation:pack.nation||'',library:true,fan:true,
+    const card={id:id(key),name,avatar,aliases:aliases.split(',').filter(a=>a!==name),cat:pack.category||'fantasy',nation:pack.nation||'',library:true,fan:true,
       fanNote:name+'出自'+(pack.credit||author+'原作')+'《'+title+'》。本卡為非官方二創，含劇情資訊。心理詮釋、數值、喜好延伸、與使用者的關係及台詞均為創作。劇照權利歸原權利人。',
       source:{type:pack.origins?.[key]||'anime',work:title,en},showcase:{traits:[['理性',rational],['幽默',humor],['共情',empathy],['直率',candor]],lexicon},data};
     Object.assign(card.showcase,{world:pack.world,selfIntro:intro,speaking:notes,boundary:guard});

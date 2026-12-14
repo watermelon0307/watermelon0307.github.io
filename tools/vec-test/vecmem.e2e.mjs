@@ -205,7 +205,7 @@ async function run(BR) {
         creditOK('頭像來源',profile.portraitNote) &&
         (!profile.birthNote||d.systemExtra.includes(profile.birthNote)) && (!profile.height||d.systemExtra.includes(profile.height)),
         c.name+' 官方資料與配音分離');
-      ok(imageOK&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!protectedRole||d.schoolLock===true),c.name+(missing?' 缺圖標記':' 頭像')+'、標籤、關係、加入及設定',added.status);
+      ok(imageOK&&(!spec.category||c.cat===spec.category)&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!protectedRole||d.schoolLock===true),c.name+(missing?' 缺圖標記':' 頭像')+'、標籤、關係、加入及設定',added.status);
     }
     for(const [i,row] of Object.values(spec.reviewed||{}).entries()){
       const useStill=i%2===0;
