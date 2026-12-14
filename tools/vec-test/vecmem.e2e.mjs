@@ -185,7 +185,7 @@ async function run(BR) {
     ok(ui.length===0,'手機角色頁喜好、標籤、同作連結與故事試讀',ui);
     if(spec.chapters)await hf.evaluate(()=>{document.querySelector('[data-v="chapter"]').closest('.hb-blk').scrollIntoView();});
     await shot(p,'roles-'+key);
-    if(spec.portraitSide)for(const c of group.filter(c=>c.avatar)){
+    if(spec.portraitSide || spec.portraitFocus)for(const c of group.filter(c=>c.avatar)){
       await hf.evaluate(id=>window.YWHub.openDetail(id),'off:'+c.id);
       const fg=hf.locator('.hb-page .hb-dcov .fg');
       await fg.evaluate(img=>img.decode());

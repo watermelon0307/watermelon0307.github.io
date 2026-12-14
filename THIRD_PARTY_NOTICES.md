@@ -609,3 +609,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 |---|---|---|
 | 赤牙 | /avatars/sseven-redtooth.jpg | [第五季第 3 集《小雞島代理主任》左側](https://i0.hdslb.com/bfs/archive/131db303a1b739f6487496a9edcc3074f57241ec.jpg) |
 | 青鳳 | /avatars/sseven-greenphoenix.jpg | [第二季第 8 集《雙雄》右側](https://i0.hdslb.com/bfs/archive/f1159cc8c4ee38da9067ab892c7ce5576d426dff.jpg) |
+
+## 狐妖小紅娘・白月初、塗山蘇蘇、塗山雅雅角色頭像
+
+庹小新原作。白月初、蘇蘇使用 Animate Times 公開的王權篇動畫先行畫面，雅雅使用 B 站日語版[第 12 集](https://www.bilibili.com/bangumi/play/ep114464)分集圖，保留圖上既有文字。中文配音依[原版演員表](https://www.bilibili.com/bangumi/play/ss2543)，日語配音依[日語版演員表](https://www.bilibili.com/bangumi/play/ss6353)和 [Animate Times 報導](https://www.animatetimes.com/news/details.php?id=1501749472)。故事、對話與內心詮釋為二創。角色與圖像權利歸原權利人，公開再散布權利未核實，圖片不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 白月初 | /avatars/foxmatch-bai.jpg | [王權篇先行畫面・左側](https://img.animatetimes.com/news/visual/2017/1501749472_1_19_d09ef128df55c700f53e114ff9d034c6.jpg) |
+| 塗山蘇蘇 | /avatars/foxmatch-susu.jpg | [王權篇先行畫面・回望](https://img.animatetimes.com/news/visual/2017/1501749472_1_10_89b0f0e3272b9a7ec3edf77a31a65449.jpg) |
+| 塗山雅雅 | /avatars/foxmatch-yaya.jpg | [日語版第 12 集中間](https://i0.hdslb.com/bfs/archive/82431e2457bc9c34dfe4fafd0292d30f0b8b26ac.jpg) |
