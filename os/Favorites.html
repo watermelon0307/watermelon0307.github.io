@@ -250,11 +250,26 @@
   .dk-pos small{ display:block; margin-top:6px; font-family:"Noto Sans TC",sans-serif; font-style:normal; font-size:11px; letter-spacing:.2em; color:rgba(236,241,248,.55); }
   @media (prefers-reduced-motion: reduce){ *{ animation-duration:.01s!important; animation-delay:0s!important; transition-duration:.01s!important; } }
 </style>
+<style>
+#archive {box-sizing:border-box;width:min(94vw,640px);height:86dvh;margin:auto;border:0;border-radius:22px;background:#faf7ef;color:#332f38;padding:18px;overflow:auto;overscroll-behavior:contain}
+#archive::backdrop {background:#16132499}
+#archive header,#archive .ar-row {display:flex;gap:10px;align-items:center;justify-content:space-between}
+#archive h2 {margin:0;font-size:22px}
+#archive small {font-size:11px;letter-spacing:.12em;color:#735344}
+#archive input,#archive select,#archive textarea {box-sizing:border-box;display:block;width:100%;min-width:0;min-height:42px;font:inherit;color:inherit;background:white;padding:9px;border:1px solid #dcd2c6;border-radius:10px;margin:6px 0 12px}
+#archive button {padding:10px 14px;background:#554552;color:white;border-radius:14px;font:inherit;cursor:pointer}
+#archive article {border-top:1px solid #d8caba;padding:14px 0;overflow-wrap:anywhere}
+#archive p {margin:8px 0;white-space:pre-wrap}
+#archive .ar-meta {color:#75533b;font-size:14px}
+#archive form {padding-top:12px}
+#ar-list {margin-top:10px}
+</style>
 </head>
 <body>
 <div id="fav" data-wos-root>
   <header class="fv-top">
     <button type="button" class="fv-ib" id="fv-back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" class="fv-clr" id="ar-open">珍藏資料館</button>
     <button type="button" class="fv-clr" id="fv-clear" hidden>清空</button>
   </header>
   <section class="fv-hero">
@@ -280,6 +295,12 @@
     </div>
   </main>
 </div>
+<dialog id="archive" aria-labelledby="ar-title">
+  <header><div><small>WARMTH ARCHIVE</small><h2 id="ar-title">珍藏資料館</h2></div><button id="ar-close">關閉</button></header>
+  <input type="search" id="ar-search" aria-label="搜尋珍藏" placeholder="搜尋內容、角色、標籤、日期或備註">
+  <select id="ar-folder" aria-label="篩選資料夾"></select>
+  <output id="ar-count"></output><section id="ar-list"></section>
+</dialog>
 <script>
 (function () {
   'use strict';
@@ -291,6 +312,45 @@
     var d = new Date(+ts || Date.now()), p = function (n) { return (n < 10 ? '0' : '') + n; };
     return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' · ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
+  const archive = $('#archive'), results = $('#ar-list'), folder = $('#ar-folder'), search = $('#ar-search');
+  function listArchive() {
+    const items = F.list(), current = folder.value;
+    const names = [...new Set(items.map(x=>x.folder).filter(Boolean))].sort();
+    folder.replaceChildren(new Option('全部資料夾',''),...names.map(n=>new Option(n,n)));
+    if (names.includes(current)) folder.value = current;
+    const q = search.value.trim().toLowerCase();
+    const shown = items.filter(x=>(!folder.value || x.folder===folder.value) &&
+      [x.text,x.charName,x.folder,x.note,x.date,when(x.at),...(x.tags||[])].some(v=>String(v||'').toLowerCase().includes(q)));
+    $('#ar-count').textContent = shown.length+' / '+items.length+' 項珍藏';
+    results.innerHTML = shown.map(x=>'<article data-id="'+esc(x.id)+'"><div class="ar-row"><strong>'+
+      esc(x.charName || '聊天')+' · '+(x.kind==='voice'?'語音':'訊息')+'</strong><button type="button">整理</button></div><small>'+
+      esc(when(x.at))+'</small><p>'+esc(x.text)+'</p><p class="ar-meta">'+esc([x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
+      '</p><p>'+esc(x.note)+'</p></article>').join('') || '<p>沒有符合的珍藏。</p>';
+  }
+  $('#ar-open').onclick=()=>{stopV();listArchive();archive.showModal();search.focus();};
+  $('#ar-close').onclick=()=>archive.close();
+  archive.onclose=()=>{results.replaceChildren();render(true);};
+  search.oninput=folder.onchange=listArchive;
+  results.onclick=e=>{
+    if (!e.target.matches('article > .ar-row button')) return;
+    const row=e.target.closest('article'), x=F.list().find(item=>item.id===row.dataset.id);
+    if (!x) return listArchive();
+    const form=document.createElement('form');
+    form.innerHTML='<label>資料夾<input name="folder" maxlength="60"></label><label>標籤（逗號分隔）<input name="tags" maxlength="300"></label>'+
+      '<label>自訂日期<input name="date" type="date"></label><label>備註<textarea name="note" maxlength="300"></textarea></label>'+
+      '<div class="ar-row"><button type="button">取消</button><button type="submit">儲存</button></div><output role="alert"></output>';
+    for(const key of ['folder','date','note']) form.elements[key].value=x[key]||'';
+    form.elements.tags.value=(x.tags||[]).join('，');
+    form.querySelector('button').onclick=()=>{form.remove();e.target.hidden=false;};
+    form.onsubmit=ev=>{
+      ev.preventDefault();
+      if (F.organize(x.id,Object.fromEntries(new FormData(form)))) listArchive();
+      else form.querySelector('output').textContent='無法儲存，請確認日期、剩餘空間及收藏是否仍存在。';
+    };
+    e.target.hidden=true;
+    row.append(form);
+    form.elements.folder.focus();
+  };
   function roman(n) {
     var m = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']], s = '';
     for (var i = 0; i < m.length; i++) while (n >= m[i][0]) { s += m[i][1]; n -= m[i][0]; }

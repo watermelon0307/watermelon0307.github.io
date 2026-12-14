@@ -615,7 +615,7 @@
     if (k === 'copy') { closeSheet(); copy(txt); return; }
     if (k === 'fav') {
       closeSheet();
-      loadFav().then(function (F) { var ok = F && F.add({ text: txt, from: m.sender === 'user' ? 'me' : 'char', charId: m.sender === 'user' ? '' : m.sender, charName: m.sender === 'user' ? '' : realName(m.sender) + '（' + (S.conv.title || '群組') + '）', at: m.createdAt }); toast(ok ? '已收藏，在「收藏夾」可以看到' : F ? '這則已經收藏過了' : '收藏夾還沒載入'); });
+      loadFav().then(function (F) { var ok = F && F.add({ messageId:m.id, text: txt, from: m.sender === 'user' ? 'me' : 'char', charId: m.sender === 'user' ? '' : m.sender, charName: m.sender === 'user' ? '' : realName(m.sender) + '（' + (S.conv.title || '群組') + '）', at: m.createdAt }); toast(ok ? '已收藏，在「收藏夾」可以看到' : F ? F.lastError || '這則已經收藏過了' : '收藏夾還沒載入'); });
       return;
     }
     if (k === 'pin') {

@@ -353,8 +353,8 @@
         }
         if (k === 'fav') {
           var F = window.WarmthFavorites, ok = 0;
-          ms.forEach(function (m) { var t = labelOf(m); if (F && t && F.add({ text: m.sub ? t + '\n（' + m.sub + '）' : t, from: m.from === 'me' ? 'me' : 'char', charId: ch && ch.id, charName: nm, at: m.ts })) ok++; if (m.sid && m.from !== 'me') api('/api/messages/' + encodeURIComponent(m.sid) + '/keep', { body: {} }).catch(function () {}); });
-          endMulti(); flash(F ? '收藏了 ' + ok + ' 則' + (ok < ms.length ? '（' + (ms.length - ok) + ' 則之前就收藏過）' : '') : '收藏夾還沒載入，再試一次');
+          ms.forEach(function (m) { var t = labelOf(m); if (F && t && F.add({ messageId:m.sid, text: m.sub ? t + '\n（' + m.sub + '）' : t, from: m.from === 'me' ? 'me' : 'char', charId: ch && ch.id, charName: nm, at: m.ts })) ok++; if (m.sid && m.from !== 'me') api('/api/messages/' + encodeURIComponent(m.sid) + '/keep', { body: {} }).catch(function () {}); });
+          endMulti(); flash(F ? '收藏了 ' + ok + ' 則' + (ok < ms.length ? '（' + (ms.length - ok) + ' 則重複或未儲存）' : '') : '收藏夾還沒載入，再試一次');
           if (ok) tut('message_favorited');
           return;
         }

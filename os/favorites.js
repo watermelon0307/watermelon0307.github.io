@@ -19,10 +19,11 @@
     return mem;
   }
   function read() { try { var a = JSON.parse(store().getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-  function write(a) { try { store().setItem(KEY, JSON.stringify(a.slice(0, MAX))); return true; } catch (e) { return false; } }
+  function write(a) { try { store().setItem(KEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
   function uid() { return 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   function add(rec) {
+    API.lastError = '';
     rec = rec || {};
     var item = {
       id: uid(),
@@ -34,6 +35,7 @@
       savedAt: Date.now(),
       note: String(rec.note || '').slice(0, 300)
     };
+    if (rec.messageId) item.messageId = String(rec.messageId);
     if (rec.kind === 'voice') {
       item.kind = 'voice';
       item.dur = Math.max(1, Math.min(60, Math.round(+rec.dur) || Math.ceil(Array.from(item.text).length / 4) || 1));
@@ -41,8 +43,10 @@
     }
     if (!item.text.trim()) return null;   // 純空白不收
     var a = read();
-    if (a.some(function (x) { return x.text === item.text && x.charId === item.charId && x.at === item.at; })) return null; // 同一則不重複收
-    a.unshift(item); write(a);
+    if (a.some(function (x) { return item.messageId && x.messageId ? item.messageId === x.messageId : x.text === item.text && x.charId === item.charId && x.at === item.at; })) return null; // 同一則不重複收
+    if (a.length >= MAX) { API.lastError = '收藏已滿 500 筆，請先整理'; return null; }
+    a.unshift(item);
+    if (!write(a)) { API.lastError = '無法儲存收藏，請檢查裝置空間'; return null; }
     try { document.dispatchEvent(new CustomEvent('warmth:favorites', { detail: { action: 'add', id: item.id } })); } catch (e) { /* 略過 */ }
     return item;
   }
@@ -59,10 +63,21 @@
   function setNote(id, note) {
     var a = read(); a.forEach(function (x) { if (x.id === id) x.note = String(note || '').slice(0, 300); }); write(a); return a;
   }
+  function organize(id, fields) {
+    var rows = read(), item = rows.find(x => x.id === id);
+    if (!item) return false;
+    item.folder = String(fields.folder || '').trim().slice(0,60);
+    item.tags = [...new Set(String(fields.tags || '').split(/[,，、]/).map(x => x.trim()).filter(Boolean))];
+    item.note = String(fields.note || '').trim().slice(0,300);
+    item.date = fields.date || '';
+    if (item.date && (!/^\d{4}-\d{2}-\d{2}$/.test(item.date) || !Number.isFinite(Date.parse(item.date)) ||
+      new Date(item.date).toISOString().slice(0,10) !== item.date)) return false;
+    return write(rows);
+  }
   function clear() { write([]); try { document.dispatchEvent(new CustomEvent('warmth:favorites', { detail: { action: 'clear' } })); } catch (e) { /* 略過 */ } return []; }
   function count() { return read().length; }
 
-  var API = { add: add, list: list, remove: remove, setNote: setNote, clear: clear, count: count, KEY: KEY };
+  var API = { organize: organize, add: add, list: list, remove: remove, setNote: setNote, clear: clear, count: count, KEY: KEY };
   root.WarmthFavorites = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
