@@ -978,5 +978,53 @@
       "nezha": 47
     },
     "imageCredit": "九月、敖烈、哪吒採中國網路版分集截圖。哮天與十一月暫用角色桌布，待補可核實的動畫截圖。中文配音與日本播出版分列"
+  },
+  "wansheng": {
+    "labels": {
+      "tdS01E01": "TheTVDB 第一季第 1 集・尼爾",
+      "ep33": "日本播出版第 6 集・EP33",
+      "ep17": "日本播出版第 3 集・EP17"
+    },
+    "profiles": {
+      "neil": {
+        "zhCast": "夏海青（童年為史菲）",
+        "cast": "山下大輝",
+        "birthday": "03-06",
+        "height": "172 cm"
+      },
+      "lynn": {
+        "zhCast": "郝祥海（幼年為施燕燕）",
+        "cast": "石川界人",
+        "birthday": "09-10",
+        "height": "178 cm"
+      },
+      "ira": {
+        "zhCast": "藤新",
+        "cast": "福山潤",
+        "birthday": "05-30",
+        "height": "172 cm"
+      }
+    },
+    "sources": {
+      "tdS01E01": "https://artworks.thetvdb.com/banners/v4/episode/7687159/screencap/637def1f83cb4.jpg",
+      "ep33": "https://banseigai.com/assets/img/story/No06-ep33.jpg",
+      "ep17": "https://banseigai.com/assets/img/story/No03-ep17.jpg"
+    },
+    "count": 3,
+    "chapters": true,
+    "students": [
+      "neil"
+    ],
+    "title": "萬聖街",
+    "en": "All Saints Street",
+    "author": "零子還有鈔",
+    "world": "urban",
+    "category": "fantasy",
+    "portraitFocus": {
+      "neil": 48,
+      "lynn": 57,
+      "ira": 44
+    },
+    "imageCredit": "頭像採 TheTVDB 收錄劇照與日本播出版官網的分集截圖。EP 為短篇編號，配音依中文原版與日語播出版分列"
   }
 }

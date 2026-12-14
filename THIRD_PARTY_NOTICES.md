@@ -722,3 +722,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 |---|---|---|
 | 哮天 | /avatars/feiren-xiaotian.jpg | [哮天角色桌布（動畫截圖待核對）](https://storage.moegirl.org.cn/moegirl/commons/1/13/%E5%93%AE%E5%A4%A9%E5%A3%81%E7%BA%B8.jpg) |
 | 十一月 | /avatars/feiren-shiyi.jpg | [十一月角色桌布（動畫截圖待核對）](https://storage.moegirl.org.cn/moegirl/commons/c/cc/%E5%8D%81%E4%B8%80%E6%9C%88%E5%A3%81%E7%BA%B8.jpg) |
+
+## 《萬聖街》尼尼、林恩、艾勒角色頭像
+
+零子還有鈔原作。[日本播出版官網與配音](https://banseigai.com/)及[中文配音表](https://zh.moegirl.org.cn/万圣街)。生日與身高參考 [尼爾](https://bgm.tv/character/119456)、[林恩](https://bgm.tv/character/119458)、[艾勒](https://bgm.tv/character/119457)。尼爾年齡依[官網人物介紹](https://banseigai.com/character/)，清單沿用尼尼並收錄包泥泥和尼爾別名。截圖來自 TheTVDB [第一季第 1 集](https://thetvdb.com/series/all-saints-street/episodes/7687159)、日本播出版[第 6 集 EP33](https://banseigai.com/story/?id=6)、[第 3 集 EP17](https://banseigai.com/story/?id=3)。© FENZ, Inc. / Tencent / TIANWEN KADOKAWA。官網註明禁止未經授權使用，未核實公開再散布許可，圖片不適用專案授權，未部署。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 尼尼 | /avatars/wansheng-neil.jpg | [TheTVDB 第一季第 1 集・尼爾](https://artworks.thetvdb.com/banners/v4/episode/7687159/screencap/637def1f83cb4.jpg) |
+| 林恩 | /avatars/wansheng-lynn.jpg | [日本播出版第 6 集・EP33](https://banseigai.com/assets/img/story/No06-ep33.jpg) |
+| 艾勒 | /avatars/wansheng-ira.jpg | [日本播出版第 3 集・EP17](https://banseigai.com/assets/img/story/No03-ep17.jpg) |
