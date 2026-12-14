@@ -2,7 +2,9 @@
   const themes = new Map([
     ['', '沿用原有主題'],
     ['letter', '和紙書信'],
-    ['velvet', '古典金框']
+    ['velvet', '古典金框'],
+    ['trial', '幾何審判'],
+    ['film', '底片攝影']
   ]);
   const key = id => 'warmth.chat.look.character.' + id;
   function read(id) {

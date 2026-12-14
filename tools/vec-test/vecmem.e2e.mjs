@@ -344,7 +344,8 @@ async function run(BR) {
       return preSearchApi(path,opts);
     };
   });
-  for (const code of ['letter','velvet','']) {
+  const papers={letter:'rgb(255, 248, 229)',velvet:'rgb(41, 27, 49)',trial:'rgb(23, 22, 38)',film:'rgb(255, 250, 240)'};
+  for (const code of [...Object.keys(papers),'']) {
     await draft.fill('/');
     await dm.locator('#yw-theme-picker').evaluate(el=>el.click(),null,{timeout:4000});
     await dm.locator('#ct-picker [data-theme="'+code+'"]').evaluate(el=>el.click());
@@ -354,7 +355,7 @@ async function run(BR) {
       const i=WOS.instance(), other=Object.keys(i.__live.charOf).find(k=>k!==i.state.who);
       return [style.backgroundColor,style.color,YWCharacterTheme.className(i.__live.charOf[other]?.id),room.querySelector('#draft').clientWidth];
     });
-    ok(!visual[2] && visual[3]>0 && (!code || visual[0]===(code==='letter'?'rgb(255, 248, 229)':'rgb(41, 27, 49)')), '角色主題隔離與輸入列 '+(code||'還原'),visual);
+    ok(!visual[2] && visual[3]>0 && (!code || visual[0]===papers[code]), '角色主題隔離與輸入列 '+(code||'還原'),visual);
   }
   await draft.fill('/搜');
   const choice=dm.locator('#yw-commands [data-command="search"]');
