@@ -59,6 +59,7 @@ html.wos-flex .wos-fit {
 img[src$="/avatars/aot-reiner.jpg"],
 img[src*="/avatars/"]:is([src$="-left.webp"], [src$="-left.jpg"], [src$="-left.png"]) { object-position: left center; }
 img[src*="/avatars/"]:is([src$="-right.webp"], [src$="-right.jpg"], [src$="-right.png"]) { object-position: right center; }
+img[src$="/avatars/mdzs-wuxian.jpg"] { object-position: 28% center; }
 /* 直式封面依人物眼睛所在位置微調，讓橫幅劇照中的五官留在畫面內。 */
 .hb-dcov img.fg[src$="/avatars/dn-light.jpg"] { object-position: 26% center; }
 .hb-dcov img.fg[src$="/avatars/kami-nanami.webp"] { object-position: 72% center; }

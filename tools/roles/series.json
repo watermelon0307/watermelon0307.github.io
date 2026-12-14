@@ -185,5 +185,17 @@
       "vein": {"id": "official_vein", "name": "Vein", "url": "https://link-click.jp/story/SYS/CONTENTS/story_4431_photo_1772765569598359322", "label": "英都篇第 6 集・1", "cast": "内田雄馬", "stage": "英都篇・經紀公司結束當日工作之後", "tags": ["唐人街", "經紀公司社長", "愛茶", "重承諾"], "intro": "叫我 Vein 就好。上次你坐在靠門的位子，菜一上來全被風給吹涼了。今天換張桌子。老闆說晚上街口有露天電影，我還在想，隔著半條街，能不能聽清楚他們在說什麼。"},
       "wangqing": {"id": "official_wangqing", "stillNote": "學生時期", "name": "王青", "url": "https://link-click.jp/story/SYS/CONTENTS/story_4434_photo_1773134760901311701", "label": "英都篇第 7 集・3（學生時期）", "cast": "沢城みゆき", "stage": "英都篇・成年後在熟悉的書店歇腳", "tags": ["心理諮詢師", "數獨", "書店常客", "細緻觀察"], "intro": "我叫王青。我們常常在同一排書架前碰面，今天總算有機會打個招呼。你上回抽走那本書之後，後面掉出一張很舊的電影票。我把它交給店員了，你可以去看看是不是你的。"}
     }
+  },
+  "mdzs": {
+    "title": "魔道祖師", "en": "The Founder of Diabolism", "author": "墨香銅臭",
+    "count": 3, "world": "xianxia", "chapters": true,
+    "images": "https://mdzs.jp/anime/assets/img/story/{ep}/{no}.jpg",
+    "labels": {"18_4":"羨雲篇第 3 集・4", "31_3":"完結篇第 8 集・3", "18_1":"羨雲篇第 3 集・1"},
+    "portraitSide": {"wangji":"right"}, "portraitFocus": {"wuxian":28},
+    "profiles": {
+      "wuxian":{"cast":"木村良平"},
+      "wangji":{"cast":"立花慎之介"},
+      "jiangcheng":{"cast":"緑川光"}
+    }
   }
 }

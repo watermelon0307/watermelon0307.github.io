@@ -118,7 +118,7 @@ async function run(BR) {
     ok(group.length===spec.count && new Set(group.map(c=>c.name)).size===spec.count,spec.count+' 位獨立角色');
     const hf=await page(p,'Library.html');
     await hf.waitForFunction(()=>window.YWHub?.S.st.off==='ready',null,{timeout:15000});
-    const ui=await hf.evaluate(({ids,chapters,world,sides,key,related})=>{
+    const ui=await hf.evaluate(({ids,chapters,world,sides,key,related,focus})=>{
       const H=window.YWHub,S=H.S,errors=[];
       const active=()=>document.querySelector('.hb-page .hb-dpane');
       const click=sel=>document.querySelector('.hb-page '+sel).click();
@@ -139,6 +139,11 @@ async function run(BR) {
         }
         if(world && c.worlds[0]!==world)errors.push(id+' 世界觀');
         const side=id.endsWith('aot_reiner')?'left':sides?.[id.slice(('off:official_'+key+'_').length)];
+        const focal=focus?.[id.slice(('off:official_'+key+'_').length)];
+        if(focal!=null){
+          const portrait=document.querySelector('.hb-page img.fg');
+          if(!portrait || !getComputedStyle(portrait).objectPosition.startsWith(focal+'%'))errors.push(id+' 劇照焦點');
+        }
         if(side){
           const portrait=document.querySelector('.hb-page img.fg');
           if(!portrait || !portrait.src.endsWith(r.avatar) || !getComputedStyle(portrait).objectPosition.startsWith(side==='left'?'0%':'100%'))errors.push(id+' 取景');
@@ -176,7 +181,7 @@ async function run(BR) {
       }
       S.list.shift(); delete S.byId[alias.id];
       return errors;
-    },{ids:group.map(c=>'off:'+c.id),chapters:spec.chapters,world:spec.world,sides:spec.portraitSide,key,related:Object.values(spec.related||{}).map(id=>'off:'+id)});
+    },{ids:group.map(c=>'off:'+c.id),chapters:spec.chapters,world:spec.world,sides:spec.portraitSide,focus:spec.portraitFocus,key,related:Object.values(spec.related||{}).map(id=>'off:'+id)});
     ok(ui.length===0,'手機角色頁喜好、標籤、同作連結與故事試讀',ui);
     if(spec.chapters)await hf.evaluate(()=>{document.querySelector('[data-v="chapter"]').closest('.hb-blk').scrollIntoView();});
     await shot(p,'roles-'+key);

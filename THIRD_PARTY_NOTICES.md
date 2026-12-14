@@ -460,3 +460,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 夏斐 | /avatars/lc-xiafei.jpg | [英都篇第 5 集・3](https://link-click.jp/story/SYS/CONTENTS/story_4419_photo_1772095546998165793) |
 | Vein | /avatars/lc-vein.jpg | [英都篇第 6 集・1](https://link-click.jp/story/SYS/CONTENTS/story_4431_photo_1772765569598359322) |
 | 王青 | /avatars/lc-wangqing.jpg | [英都篇第 7 集・3（學生時期）](https://link-click.jp/story/SYS/CONTENTS/story_4434_photo_1773134760901311701) |
+
+## 魔道祖師（The Founder of Diabolism）雲夢渡口三人角色頭像
+
+作品與配音參考[動畫製作名單](https://mdzs.jp/anime/staffcast/)、[魏無羨](https://mdzs.jp/anime/character/wei.html)、[藍忘機](https://mdzs.jp/anime/character/lan.html)及[完結篇最終話](https://mdzs.jp/anime/story/35.html)。©2020 Shenzhen Tencent Computer Systems Company Limited。三張劇照保留日版動畫官網原檔。官網註明禁止未經授權使用，未核實另行使用及公開再散布的權利，圖片不適用本專案授權。渡頭系列故事、人物心理、語氣與台詞為二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 魏無羨 | /avatars/mdzs-wuxian.jpg | [羨雲篇第 3 集・4](https://mdzs.jp/anime/assets/img/story/18/04.jpg) |
+| 藍忘機 | /avatars/mdzs-wangji-right.jpg | [完結篇第 8 集・3](https://mdzs.jp/anime/assets/img/story/31/03.jpg) |
+| 江澄 | /avatars/mdzs-jiangcheng.jpg | [羨雲篇第 3 集・1](https://mdzs.jp/anime/assets/img/story/18/01.jpg) |
