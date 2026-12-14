@@ -37710,7 +37710,7 @@ const Vi = { onUserText: (e, A, t, i) => {
 }, afterTurn: (e, A, t) => {
 }, turnNote: (e, A, t, i) => "", afterDateTurn: async (e, A) => null, actionNote: (e, A) => "", personaTail: (e, A) => "", afterReply: async (e, A, t, i, n, s, a) => [], busyDelay: async (e, A, t, i, n) => false };
 const ywGT = { private: "普通群聊（好友日常交流）", community: "興趣交流群", classroom: "班級群聊", family: "家庭群聊", game: "遊戲群聊", story: "劇情群聊（群像故事）", work: "工作群聊", secret: "秘密小屋（私人小型交流）" };
-function ywGI(A, n, r) {
+function ywGI(A, n, r, db) {
   const S = A.settings || {}, o10 = [];
   S.type && ywGT[S.type] && o10.push(`群組類型：${ywGT[S.type]}`);
   S.intro && o10.push(`群組簡介：${String(S.intro).slice(0, 200)}`);
@@ -37728,7 +37728,15 @@ function ywGI(A, n, r) {
   }).filter(Boolean);
   nm2.length && o10.push(`成員在群裡的名牌：${nm2.join("；")}（${r} 是群主）`);
   if (S.sharedMemory !== false) {
-    const gm2 = (Array.isArray(S.groupMemory) ? S.groupMemory : []).filter((x) => x && x.text && !x.archived).slice(-14);
+    const candidates = (Array.isArray(S.groupMemory) ? S.groupMemory : []).slice(-200)
+      .filter(x => typeof x?.text === "string" && x.text.trim() && !x.archived && !x.deleted && !x.private);
+    const ids = [...new Set(candidates.map(x => x.mid).filter(id => typeof id === "string" && id))];
+    const visibleIds = new Set(ids.length ? db.all(`SELECT m.id FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
+      WHERE m.conversation_id=? AND m.created_at>? AND m.deleted_at IS NULL
+      AND (m.turn_id IS NULL OR m.variant=t.active_variant)
+      AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0 AND json_extract(m.meta,'$.visit') IS NULL
+      AND m.id IN (${ids.map(()=>"?").join(",")})`,A.id,Number(S.sealAt)||0,...ids).map(row=>row.id) : []);
+    const gm2 = candidates.filter(x => x.src === "message" || x.mid != null ? visibleIds.has(x.mid) : true).slice(-14);
     gm2.length && o10.push(`這個群的共同記憶（群裡每個人都知道）：
 ${gm2.map((x) => `- ${String(x.text).slice(0, 140)}`).join("\n")}`);
   }
@@ -37759,7 +37767,7 @@ async function bQ(e, A, t, i = {}) {
   if (!n.length) return [];
   const s = e.data.tuning.group, a = ot(e.db), r = A.settings && A.settings.myNick || a.nickname || a.name || "我", g = ywSealCut(A, ta(e.db, A.id, i.historyBefore ?? null, Math.max(6, Math.min(120, Number(A.settings?.contextSize) || e.data.tuning.chat.historyMessages)))), I = [...g].reverse().find((_) => _.sender === "user"), C = I?.content ?? "", B = !!I?.meta.crisis && !i.directorNote, ywGk = I?.meta?.crisisKind, c = ywPick(e, A, n, C, ONA(n.filter((_) => !(Array.isArray(A.settings?.muted) ? A.settings.muted : []).includes(_.id)).map((_) => ({ id: _.id, name: _.name, humor: _.data.personality.humor, candor: _.data.personality.candor, clingy: _.data.personality.clingy })), C, s.maxResponders, e.rand)), E = A.settings.chapterId ? e.data.story.chapters.find((_) => _.id === A.settings.chapterId) : null, d = TpA(s.personaBudgetChars, s.personaMaxChars, n.length), f = n.map((_) => OpA({ character: _, callUser: _.data.speech.callUser || r, rules: mr(e, _.id).filter((nA) => !nA.global).map((nA) => nA.content), relations: dc(e.db, _.id).filter((nA) => A.members.includes(nA.id)), distilledBudget: d, stageLines: QY(e, _), oocNotes: yS(e, _.id) })).join(`
 
-`), m = [...new Set(n.flatMap((_) => mr(e, _.id).filter((nA) => nA.global).map((nA) => nA.content)))], p = `你在扮演一個群組聊天裡的多位成員。群組名稱：「${A.title}」。成員：${n.map((_) => _.name).join("、")}，以及使用者（${r}）。${ywGI(A, n, r)}
+`), m = [...new Set(n.flatMap((_) => mr(e, _.id).filter((nA) => nA.global).map((nA) => nA.content)))], p = `你在扮演一個群組聊天裡的多位成員。群組名稱：「${A.title}」。成員：${n.map((_) => _.name).join("、")}，以及使用者（${r}）。${ywGI(A, n, r, e.db)}
 
 ## 成員設定
 ${f}

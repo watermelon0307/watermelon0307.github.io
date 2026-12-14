@@ -66,7 +66,8 @@ async function routes(ctx) {
       if (!/\/chat\/completions$/.test(u.pathname)) return route.fulfill({ status: 404, headers: cors, body: '{}' });
       const msgs = body.messages || [], sys = msgs.filter((m) => m.role === 'system').map((m) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n');
       const wantsJson = !!body.response_format || /JSON/.test(sys.slice(0, 400));
-      LLM.calls.push({ sys, json: wantsJson, scene:msgs.some(m=>m.role==='user' && JSON.stringify(m.content).includes('紫藤車站')) });
+      LLM.calls.push({ sys, groupMatches:/群組名稱：「讀書群」/.test(sys)
+        ? JSON.stringify(msgs).match(/讀書群集合地點在白塔|舊地點在紅塔|對方下個月要考期末考|我家的貓咪麻糬/g)||[] : null, json: wantsJson, scene:msgs.some(m=>m.role==='user' && JSON.stringify(m.content).includes('紫藤車站')) });
       const text = wantsJson ? '{}' : '嗯，我記得。';
       if (body.stream) {
         const sse = 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: text }, finish_reason: null }] }) + '\n\n' +
@@ -208,18 +209,29 @@ async function run(BR) {
   const group = await api(p, '/api/conversations', { body: { title: '讀書群', members: [cid, other.body.character.id] } });
   const gid = group.body.id;
   ok(!!gid, '建立測試群聊', group.status);
+  await p.evaluate(gid=>YWVecMem._app().db.run(
+    "INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,NULL,0,'user','text',?,'{}',?)",
+    'm_group_public',gid,'白塔集合',Date.now()-1000),gid);
   await api(p, '/api/conversations/' + gid, { method: 'PUT', body: { settings: { sharedMemory: true,
-    groupMemory: [{text:'讀書群集合地點在白塔'}, {text:'舊地點在紅塔',archived:true}] } } });
-  const testGroup = async () => {
+    groupMemory: [{text:'讀書群集合地點在白塔',src:'message',mid:'m_group_public'}, {text:'舊地點在紅塔',archived:true},
+      {src:'message',mid:'m_vt_cat1',text:'我家的貓咪麻糬'},
+      {src:'message',mid:'missing',text:'舊地點在紅塔'},
+      {private:true,text:'對方下個月要考期末考'}] } } });
+  const testGroup = async (shared) => {
     LLM.calls.length = 0;
     await api(p, '/api/conversations/' + gid + '/messages', { body: { text: '期末考和集合地點還記得嗎？' } });
     for (let i=0; i<60 && !promptsWith(/讀書群/).length; i++) await sleep(150);
+    const calls=LLM.calls.filter(c=>c.groupMatches!==null && Array.isArray(c.groupMatches));
+    const matches=calls.flatMap(c=>c.groupMatches);
+    ok(calls.length>0 && calls.every(c=>c.groupMatches.length===Number(shared) &&
+      (!shared || c.groupMatches[0]==='讀書群集合地點在白塔')),
+      shared?'完整群聊請求只含指定公開記憶':'關閉共享後完整群聊請求不含記憶',{calls:calls.length,matches});
     return promptsWith(/讀書群/).map(c=>c.sys).join('\n');
   };
-  const groupPrompt = await testGroup();
+  const groupPrompt = await testGroup(true);
   ok(groupPrompt.includes('白塔') && !/紅塔|期末考|麻糬/.test(groupPrompt), '群組只收到本群公開的記憶，沒有私聊或已封存內容', {matches:groupPrompt.match(/.{0,20}(白塔|紅塔|期末考|麻糬).{0,20}/g)});
   await api(p, '/api/conversations/' + gid, { method:'PUT', body:{settings:{sharedMemory:false}} });
-  const offPrompt = await testGroup();
+  const offPrompt = await testGroup(false);
   ok(!!offPrompt && !/白塔|紅塔|期末考|麻糬/.test(offPrompt), '關閉共享後不附加記憶', offPrompt.slice(-240));
   const groupNote = await p.evaluate(([cid,gid])=>YWVecMem.note(YWVecMem._app(),{id:cid},{type:'group',id:gid},[{sender:'user',content:'貓咪生病去看獸醫'}]),[cid,gid]);
   ok(groupNote === '', '群聊不會叫用私聊的向量回憶');
