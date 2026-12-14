@@ -172,7 +172,7 @@
     S.history.forEach(function (h) { if (h.supersededBy && FIX[h.fixKind] && FIX[h.fixKind].fix) S.fixedTo[h.supersededBy] = h.fixKind; });
   }
   function expireDue() {
-    var mt = meta(), now = Date.now(), due = S.active.filter(function (m) { return mt.exp && mt.exp[m.id] && mt.exp[m.id] < now; });
+    var mt = meta(), now = Date.now(), due = S.active.filter(function (m) { return !mt.locks?.[m.id] && mt.exp && mt.exp[m.id] && mt.exp[m.id] < now; });
     if (!due.length) return;
     Promise.all(due.map(function (m) { return api('/api/memories/' + encodeURIComponent(m.id), { method: 'DELETE' }).catch(function () {}); })).then(function () {
       due.forEach(function (m) { m.retracted = true; delete mt.exp[m.id]; });
@@ -377,10 +377,40 @@
   };
 
   // ---------- 展品詳情 ----------
+  function locked(m) { return !!(m && meta().locks?.[m.id]); }
+  function toggleLock(m) {
+    var mt = meta(), next = !mt.locks?.[m.id];
+    mt.locks = mt.locks || {};
+    if (next) mt.locks[m.id] = true;
+    else delete mt.locks[m.id];
+    saveMeta(mt);
+    if (locked(m) !== next) return toast('無法儲存鎖定狀態');
+    closeSheet();
+    toast(next ? '本機記憶頁已鎖定，暫停到期封存' : '已解除鎖定');
+  }
+  import('./context-menu.js').then(({registerMenu}) => {
+    registerMenu('[data-m="mem"][data-id]', node => {
+      const m = byId(node.dataset.id);
+      if (!m) return [];
+      const active = status(m) === 'active', lock = locked(m);
+      const guard = fn => () => {
+        if (node.isConnected && byId(m.id) === m && locked(m) === lock) fn();
+        else toast('記憶狀態已變更，請重新開啟選單');
+      };
+      return [
+        {label:'查看來源', icon:'ⓘ', disabled:prefs().trace ? '' : '請先開啟來源追溯', run:guard(()=>openMem(m.id))},
+        {label:'修改', icon:'✎', disabled:lock ? '請先解鎖' : !active ? '僅限使用中的記憶' : '', run:guard(()=>openEdit(m))},
+        {label:lock ? '解除本機鎖定' : '本機鎖定', icon:lock ? '🔓' : '🔒', disabled:active ? '' : '僅限使用中的記憶', run:guard(()=>toggleLock(m))},
+        {label:'刪除', icon:'×', disabled:lock ? '請先解鎖' : '', run:guard(()=>act2('harddel',node))}
+      ];
+    });
+  });
   function openMem(id) {
     var m = byId(id); if (!m) return;
     openSheet('<div class="mm-sk">' + esc(KIND[m.kind] || '記憶') + ' · ' + MAT[material(m)].zh + '</div><div class="mm-big">' + esc(m.content) + '</div><div id="mdet"><p class="mm-note" style="margin:16px 0">讀取來源…</p></div>', '記憶詳情');
-    api('/api/memories/' + encodeURIComponent(id) + '/detail').then(function (d) { fillDetail(m, d || {}); }, function () { fillDetail(m, {}); });
+    var target = document.getElementById('mdet');
+    function show(d) { if (target && target.isConnected) fillDetail(m, d || {}); }
+    api('/api/memories/' + encodeURIComponent(id) + '/detail').then(show, function () { show({}); });
   }
   function fillDetail(m, d) {
     var box = document.getElementById('mdet'); if (!box) return;
@@ -417,7 +447,8 @@
     } else if (st === 'archived') {
       h += act('restore', '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/>', '取回') + act('export', '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/>', '匯出') + act('harddel', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', '永久刪除', 'warn');
     } else {
-      h += act('edit', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', '修改') +
+      h += act('lock', '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', locked(m) ? '解除本機鎖定' : '本機鎖定') +
+        act('edit', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', '修改') +
         act('pin', '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z"/>', m.pinned ? '已收藏' : '收藏', m.pinned ? 'on' : '') +
         act('past', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l-2.5 2.5"/>', m.resolved ? '其實還是這樣' : '已經不是這樣了', m.resolved ? 'on' : '') +
         act('archive', '<rect x="3.5" y="4" width="17" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>', '封存') +
@@ -1141,6 +1172,10 @@
   function act2(a, b) {
     var factOwner = S.cid;
     var m = sheetCtx.mem, id = b.getAttribute('data-id'), v = b.getAttribute('data-v');
+    if (a === 'lock') return toggleLock(m);
+    if (['edit','save-mem','archive','harddel','harddel-id','past','expiry','exp-set'].includes(a) && locked(id ? byId(id) : m)) {
+      return toast('請先解除本機鎖定');
+    }
     switch (a) {
       case 'back': back(); return;
       case 'prev': step(-1); return;
@@ -1176,7 +1211,7 @@
         return;
       case 'harddel': case 'harddel-id':
         var did = id || m.id;
-        if (!confirm(a === 'harddel-id' || (m && status(m) === 'pending') ? '不保存這段內容？' : '永久刪除這段記憶（包含舊版本）？刪掉就找不回來了。')) return;
+        if (!confirm(a === 'harddel-id' || status(byId(did) || m) === 'pending' ? '不保存這段內容？' : '永久刪除這段記憶（包含舊版本）？刪掉就找不回來了。')) return;
         api('/api/memories/' + encodeURIComponent(did) + '?hard=1&characterId=' + encodeURIComponent(S.cid), { method: 'DELETE' }).then(function (r) { closeSheet(); toast(r.indexed ? '刪除了' : '已刪除，搜尋索引未確認清除'); return reload(); }, function () { toast('無法確認刪除結果，請重新整理後檢查'); });
         return;
       case 'export': exportOne(m); return;
