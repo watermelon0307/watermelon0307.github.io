@@ -12524,6 +12524,12 @@ CREATE TABLE IF NOT EXISTS relationship (
 );
 
 -- v0.4 B5：使用者現況槽（所有角色共用；history 是舊值的 JSON 陣列）
+CREATE TABLE IF NOT EXISTS user_fact_suggestions (
+  slot TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  suggested_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS user_facts (
   slot TEXT PRIMARY KEY,                        -- location | job | living | health | relationship
   value TEXT NOT NULL,
@@ -24964,10 +24970,40 @@ function J7(e, A, t) {
   const i = omA(e, A, t), n = i.changed && i.previous ? gmA(e, A, i.previous, t) : 0;
   return { ...i, resolved: n };
 }
-function lmA(e, A) {
-  const t = [];
-  for (const { slot: i, value: n } of AmA(A, e.data.tuning.facts)) J7(e, i, n).changed && t.push(i);
-  return t;
+// 聊天解析只能提出建議。使用者儲存以前，不參與提示詞、記憶清理或有效期限更新。
+function lmA(e, extracted) {
+  const changed = [];
+  e.db.tx(() => {
+    for (const { slot, value } of AmA(extracted, e.data.tuning.facts)) {
+      const current = amA(e, slot);
+      if (current && LC(current.value) === LC(value)) continue;
+      e.db.run("INSERT OR REPLACE INTO user_fact_suggestions(slot,value,suggested_at) VALUES(?,?,?)", slot, value, e.now().getTime());
+      changed.push(slot);
+    }
+  });
+  return changed;
+}
+function ywFactEditorRows(e) {
+  const rows = of(e);
+  for (const item of e.db.all("SELECT * FROM user_fact_suggestions")) {
+    if (!_D(item.slot)) continue;
+    let row = rows.find(entry => entry.slot === item.slot);
+    if (!row) {
+      row = { slot: item.slot, label: e.data.tuning.facts.labels[item.slot], value: "", history: [] };
+      rows.push(row);
+    }
+    row.suggestion = item.value;
+    row.suggestedAt = item.suggested_at;
+  }
+  return rows;
+}
+function ywEditFact(e, slot, value) {
+  e.db.tx(() => {
+    if (value === null) rmA(e, slot);
+    else if (value !== undefined) J7(e, slot, value);
+    e.db.run("DELETE FROM user_fact_suggestions WHERE slot = ?", slot);
+  });
+  return ywFactEditorRows(e);
 }
 function QJ(e) {
   return tmA(of(e), e.now().getTime(), e.data.tuning.facts);
@@ -44079,12 +44115,16 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/characters/:id/phone/mutual", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = tvA(A, c.req.param("id"), E.on === true);
     return d ? d.available ? c.json({ available: d.available, on: d.on }) : c.json({ error: d.hint ?? "還不能開", available: false, on: false }, 403) : c.json({ error: "not found" }, 404);
-  }), i.get("/api/facts", (c) => c.json(of(A))), i.put("/api/facts/:slot", async (c) => {
-    const E = c.req.param("slot"), d = await c.req.json().catch(() => null) ?? {};
-    return _D(E) ? typeof d.value != "string" || !d.value.trim() ? c.json({ error: "請填內容" }, 400) : (J7(A, E, d.value), c.json(of(A))) : c.json({ error: "沒有這個欄位" }, 400);
+  }), i.get("/api/facts", (c) => c.json(ywFactEditorRows(A))), i.put("/api/facts/:slot", async (c) => {
+    const slot = c.req.param("slot"), input = await c.req.json().catch(() => null);
+    if (!_D(slot)) return c.json({ error: "沒有這個欄位" }, 400);
+    const value = U7(input?.value, A.data.tuning.facts);
+    if (!value) return c.json({ error: "請填寫有效的近況" }, 400);
+    return c.json(ywEditFact(A, slot, value));
   }), i.delete("/api/facts/:slot", (c) => {
-    const E = c.req.param("slot");
-    return _D(E) ? (rmA(A, E), c.json(of(A))) : c.json({ error: "沒有這個欄位" }, 400);
+    const slot = c.req.param("slot");
+    if (!_D(slot)) return c.json({ error: "沒有這個欄位" }, 400);
+    return c.json(ywEditFact(A, slot, c.req.query("suggestion") === "1" ? undefined : null));
   }), i.get("/api/characters/:id/lore", (c) => {
     const E = c.req.param("id");
     return zA(A.db, E) ? c.json(StA(A, E)) : c.json({ error: "not found" }, 404);
@@ -50027,9 +50067,9 @@ function bHA() {
     r.type === "refresh" && r.scope === "all" && n();
   })), [n]), !e) return null;
   const s = t ? e.find((r) => r.slot === t) : void 0, a = e.length;
-  return o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "section-title", children: "TA 們知道的近況" }), o.jsxs("p", { className: "facts-lead", children: ["每個 TA 都把這裡當成你現在的狀況，聊天時說到就會自動更新。", a === 0 && "目前還沒有記下任何近況，可以先自己填。"] }), o.jsx("div", { className: "list", children: foA.map((r) => {
+  return o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "section-title", children: "TA 們知道的近況" }), o.jsxs("p", { className: "facts-lead", children: ["儲存的近況會提供給所有 TA。聊天整理出的建議，等你確認儲存後才會生效。", a === 0 && "目前還沒有記下任何近況，可以先自己填。"] }), o.jsx("div", { className: "list", children: foA.map((r) => {
     const g = e.find((I) => I.slot === r.slot);
-    return o.jsx(Ut, { icon: r.icon, color: r.color, title: r.label, desc: g ? o.jsxs("span", { className: "facts-value", children: [o.jsx("span", { className: g.expired ? "facts-old" : "", children: g.value }), o.jsx("span", { className: "facts-meta", children: g.expired ? o.jsx("span", { className: "facts-tag", children: "已過期" }) : DHA(g.updatedAt) })] }) : "還不知道", right: o.jsx(Ft, { size: 18, className: "chev", "aria-hidden": true }), onClick: () => i(r.slot) }, r.slot);
+    return o.jsx(Ut, { icon: r.icon, color: r.color, title: r.label, desc: g ? o.jsxs("span", { className: "facts-value", children: [o.jsx("span", { className: g.expired ? "facts-old" : "", children: g.value || "尚未設定" }), o.jsx("span", { className: "facts-meta", children: g.suggestion ? "待確認" : g.expired ? o.jsx("span", { className: "facts-tag", children: "已過期" }) : DHA(g.updatedAt) })] }) : "還不知道", right: o.jsx(Ft, { size: 18, className: "chev", "aria-hidden": true }), onClick: () => i(r.slot) }, r.slot);
   }) }), o.jsx(SHA, { slot: t, fact: s, onClose: () => i(null), onSaved: (r) => {
     A(r), i(null);
   } }, t ?? "none")] });
@@ -50058,7 +50098,24 @@ function SHA({ slot: e, fact: A, onClose: t, onSaved: i }) {
       }
     }
   };
-  return o.jsxs(Ot, { open: !!e, onClose: t, title: n?.label, children: [o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["現在的狀況", o.jsx("em", { children: "一句話就好" })] }), o.jsx("input", { className: "input", value: s, maxLength: 60, placeholder: n?.example, onChange: (E) => a(E.target.value), onKeyDown: (E) => E.key === "Enter" && void B(), autoFocus: true })] }), A?.expired && o.jsx("p", { className: "facts-note", children: "這一格很久沒更新了，目前不會告訴 TA 們。按「儲存」就會重新生效。" }), A && A.history.length > 0 && o.jsxs("div", { className: "facts-history", children: [o.jsx("div", { className: "small muted", children: "之前是" }), o.jsx("ul", { children: A.history.map((E, d) => o.jsx("li", { children: E.value }, `${E.at}-${d}`)) })] }), I && o.jsx("p", { className: "facts-err", role: "alert", children: I }), o.jsxs("div", { className: "facts-actions", children: [A && o.jsx("button", { className: "btn ghost danger", disabled: r, onClick: () => {
+  const dismiss = async () => {
+    g(true);
+    try {
+      i(await oA.del(`/api/facts/${e}?suggestion=1`));
+    } catch {
+      C("無法略過建議，請重試。");
+      g(false);
+    }
+  };
+  const suggestion = A?.suggestion && o.jsxs("div", { className: "facts-history", children: [
+    o.jsx("div", { className: "small muted", children: "聊天整理 · 待確認" }),
+    o.jsx("p", { children: A.suggestion }),
+    o.jsxs("div", { className: "facts-actions", children: [
+      o.jsx("button", { className: "btn ghost", disabled: r, onClick: dismiss, children: "略過建議" }),
+      o.jsx("button", { className: "btn", disabled: r, onClick: () => a(A.suggestion), children: "填入建議" })
+    ] })
+  ] });
+  return o.jsxs(Ot, { open: !!e, onClose: t, title: n?.label, children: [suggestion, o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["現在的狀況", o.jsx("em", { children: "一句話就好" })] }), o.jsx("input", { className: "input", value: s, maxLength: 60, placeholder: n?.example, onChange: (E) => a(E.target.value), onKeyDown: (E) => E.key === "Enter" && void B(), autoFocus: true })] }), A?.expired && o.jsx("p", { className: "facts-note", children: "這一格很久沒更新了，目前不會告訴 TA 們。按「儲存」就會重新生效。" }), A && A.history.length > 0 && o.jsxs("div", { className: "facts-history", children: [o.jsx("div", { className: "small muted", children: "之前是" }), o.jsx("ul", { children: A.history.map((E, d) => o.jsx("li", { children: E.value }, `${E.at}-${d}`)) })] }), I && o.jsx("p", { className: "facts-err", role: "alert", children: I }), o.jsxs("div", { className: "facts-actions", children: [A?.value && o.jsx("button", { className: "btn ghost danger", disabled: r, onClick: () => {
     c();
   }, children: "刪除" }), o.jsx("button", { className: "btn primary", disabled: r, onClick: () => {
     B();

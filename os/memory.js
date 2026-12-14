@@ -702,7 +702,7 @@
     var FACT_SLOTS = [['location', '住在哪裡'], ['job', '工作／學業'], ['living', '生活狀況'], ['health', '健康'], ['relationship', '感情狀況']];
     h += FACT_SLOTS.map(function (fs) {
       var f = S.facts.filter(function (x) { return x.slot === fs[0]; })[0];
-      return '<div class="mm-line"><span class="tx">' + esc(f ? f.label || fs[1] : fs[1]) + '<small>' + (f ? esc(f.value) + (f.expired ? '（可能已過時）' : '') : '還沒有寫') + '</small></span><button class="mm-btn sm" data-m="fact" data-v="' + fs[0] + '">' + (f ? '修改' : '填寫') + '</button></div>';
+      return '<div class="mm-line"><span class="tx">' + esc(f ? f.label || fs[1] : fs[1]) + '<small>' + (f && f.value ? esc(f.value) + (f.expired ? '（可能已過時）' : '') : '還沒有寫') + (f && f.suggestion ? ' · 待確認' : '') + '</small></span><button class="mm-btn sm" data-m="fact" data-v="' + fs[0] + '">' + (f && f.suggestion ? '查看建議' : f ? '修改' : '填寫') + '</button></div>';
     }).join('') + '<p class="mm-note" style="margin:0 0 12px">這幾項所有角色共用，是你親口確認的事實。</p></section>';
     h += '<section class="mm-panel"><h3>匯出與備份</h3><div class="mm-line"><span class="tx">完整記憶館<small>包含封存、版本紀錄、未結事項與提醒</small></span><button class="mm-btn sm" data-m="exp-json">JSON</button><button class="mm-btn sm" data-m="exp-md">Markdown</button></div></section>';
     if (S.archived.length) h += '<section class="mm-panel"><h3>封存庫</h3>' + S.archived.slice(0, 30).map(function (m) {
@@ -715,7 +715,9 @@
   function editFact(slot) {
     var f = S.facts.filter(function (x) { return x.slot === slot; })[0];
     var h = '<p class="mm-st">' + esc(f ? f.label : '你親自告訴角色們的事') + '</p><label class="mm-field"><span>內容</span><input id="mf-v" maxlength="80" value="' + esc(f ? f.value : '') + '"></label>' +
-      '<div class="mm-sfoot">' + (f ? '<button class="mm-btn warn" data-m="fact-del" data-v="' + esc(slot) + '">刪除</button>' : '<button class="mm-btn" data-m="close">取消</button>') + '<button class="mm-btn pri" data-m="fact-save" data-v="' + esc(slot) + '">儲存</button></div>';
+      (f && f.suggestion ? '<p class="mm-note">聊天整理 · 待確認：' + esc(f.suggestion) + '。儲存後所有角色都能讀取。</p>' +
+        '<button class="mm-btn" data-m="fact-fill" data-v="' + esc(slot) + '">填入建議</button> <button class="mm-btn" data-m="fact-dismiss" data-v="' + esc(slot) + '">略過建議</button>' : '') +
+      '<div class="mm-sfoot">' + (f && f.value ? '<button class="mm-btn warn" data-m="fact-del" data-v="' + esc(slot) + '">刪除</button>' : '<button class="mm-btn" data-m="close">取消</button>') + '<button class="mm-btn pri" data-m="fact-save" data-v="' + esc(slot) + '">儲存</button></div>';
     openSheet(h, '你的資料');
   }
 
@@ -812,6 +814,16 @@
         return;
       case 'defexp': var mt2 = meta(); mt2.defExp = +v; saveMeta(mt2); render(); toast(+v ? '新記憶會保存 ' + v + ' 天' : '新記憶永久保存'); return;
       case 'fact': editFact(v); return;
+      case 'fact-fill': {
+        var proposed = S.facts.find(function (item) { return item.slot === v; });
+        if (proposed && proposed.suggestion) document.getElementById('mf-v').value = proposed.suggestion;
+        return;
+      }
+      case 'fact-dismiss':
+        api('/api/facts/' + encodeURIComponent(v) + '?suggestion=1', { method: 'DELETE' }).then(function (rows) {
+          S.facts = rows; closeSheet(); render(); toast('已略過建議');
+        }, function () { toast('無法略過建議，請重試。'); });
+        return;
       case 'fact-save':
         var val = (document.getElementById('mf-v').value || '').trim();
         if (!val) { toast('請填內容'); return; }

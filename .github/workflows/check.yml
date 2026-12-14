@@ -63,6 +63,7 @@ jobs:
           node tools/relay-test/login-tabs.e2e.mjs
           node tools/check/feedback.e2e.mjs
           node tools/check/diagnostics.e2e.mjs
+          node tools/check/facts.e2e.mjs
           node tools/check/feedback-sql.test.mjs
       - name: 存檔還原與中斷回滾
         run: node tools/cloud-save-test/restore.e2e.mjs
