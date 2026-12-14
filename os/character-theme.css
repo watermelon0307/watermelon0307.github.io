@@ -138,3 +138,14 @@ html body .ct-ring.ct-active[role="dialog"] {
 .call.ct-active .typebox input {min-width:0;background:var(--ct-own);color:var(--ct-ink);box-shadow:inset 0 0 0 1px var(--ct-edge)}
 .call.ct-active .typebox input::placeholder {color:var(--ct-ink);opacity:.8}
 .call.ct-active .typebox input:focus-visible {outline:2px solid var(--ct-ink)}
+.ct-thread-status {
+  position:relative;align-self:center;display:flex;align-items:center;gap:8px;
+  margin:6px 8px 0;padding:6px 12px;font-size:14px;line-height:1.5;
+  background:var(--ct-paper,#22293b);color:var(--ct-ink,#fff);
+  border:1px solid var(--ct-edge,#8894b3);border-radius:var(--ct-radius,14px)
+}
+.ct-thread-status button {background:var(--ct-own,#364265);color:inherit;min-height:44px;border:1px solid currentColor;border-radius:inherit;padding:0 10px}
+@media(prefers-reduced-motion:no-preference){
+  .ct-thread-status:not(:has(button))::before {content:'';width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ct-turn 1s linear infinite}
+}
+@keyframes ct-turn {to{transform:rotate(360deg)}}

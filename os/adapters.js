@@ -2479,16 +2479,26 @@
     }
 
     var loadRound = 0, threadRound = Object.create(null);
+    inst.__threadStatus = function (key) {
+      const active = threadRound[key];
+      return active && active.conv === convOf[key] ? active.status : '';
+    };
     function loadThread(key) {
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
-      var token = threadRound[key] = {};
+      var token = threadRound[key] = {conv:conv,status:''};
+      function status(value) {
+        if (threadRound[key] !== token || convOf[key] !== conv) return;
+        token.status=value;
+        if (inst.state.who === key && inst.state.view === 'chat') inst.setState({});
+      }
+      const indicator = setTimeout(()=>status('loading'),250);
       var base = '/api/conversations/' + encodeURIComponent(conv.id) + '/messages';
       // 已經往上翻過（手上比最新 60 則多）：重新載入時載到一樣深。不然在舊訊息那邊刪一則、撤回一則，整個列表會縮回最新 60 則、畫面跳走。
       var had = (inst.state.threads && inst.state.threads[key]) || [], deepTs = null;
       if (had.length > 60) had.forEach(function (m) { if (m.srv && m.ts && (deepTs == null || m.ts < deepTs)) deepTs = m.ts; });
       return W.api(base + '?limit=60').then(function (rows) {
-        rows = Array.isArray(rows) ? rows : [];
+        if (!Array.isArray(rows)) throw new Error('訊息資料格式錯誤');
         var pages = 0, have = {};
         rows.forEach(function (m) { if (m) have[m.id] = true; });
         function more() {
@@ -2522,6 +2532,13 @@
         if (olderEnd) { olderEnd[conv.id] = false; olderCur[conv.id] = 0; }
         var th = Object.assign({}, inst.state.threads); th[key] = list;
         inst.setState({ threads: th, seq: Math.max(inst.state.seq || 0, seq + 1) });
+      }).then(function () {
+        clearTimeout(indicator);
+        status('');
+      },function (error) {
+        clearTimeout(indicator);
+        status('failed');
+        throw error;
       });
     }
     inst.__loadThread = loadThread;   // 長按選單（chat-menu.js）切換版本、回溯之後重新載入
@@ -2624,7 +2641,7 @@
         patch.threads = th;
         if (keys.indexOf(inst.state.who) < 0 && keys.length) patch.who = keys[0];
         inst.setState(patch);
-        return Promise.all(keys.map(loadThread)).then(function () { orderKeys(); W.refresh(); });
+        return Promise.allSettled(keys.map(loadThread)).then(function () { orderKeys(); W.refresh(); });
       });
     }
 
@@ -2804,7 +2821,7 @@
         else if (inst.state.typing === key3) inst.setState({ typing: null });
       } else if (ev.type === 'messages_removed') {
         var key4 = keyOfConv[ev.conversationId];
-        if (key4) loadThread(key4);
+        if (key4) loadThread(key4).catch(function () {});
       } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations')) {
         load();
       }

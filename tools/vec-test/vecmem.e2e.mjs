@@ -502,6 +502,33 @@ async function run(BR) {
   await preview.locator('[data-x="close"]').first().evaluate(el=>el.click());
   ok(await draft.inputValue()==='保留草稿','私聊貼上 PNG 可預覽及取消，保留草稿');
   await draft.fill('');
+  await dm.evaluate(()=>{
+    const i=WOS.instance(), key=i.state.who;
+    window.retryApi=WOS.api;
+    window.retryAttempts=0;
+    WOS.api=(path,opt)=>{
+      if (path.endsWith('/messages?limit=60') && !retryAttempts++)
+        return new Promise((_,reject)=>{window.failPending=()=>reject(new Error('offline'));});
+      return retryApi(path,opt);
+    };
+    window.pendingKey=key;
+    i.__loadThread(key).catch(()=>{});
+  });
+  const status=dm.locator('.ct-thread-status');
+  await status.waitFor({timeout:4000});
+  ok((await status.innerText()).includes('正在載入'),'慢速載入提示');
+  await dm.evaluate(()=>{
+    const i=WOS.instance();
+    i.openChat(Object.keys(i.__live.convOf).find(k=>k!==pendingKey));
+    failPending();
+  });
+  await status.waitFor({state:'detached',timeout:4000});
+  ok(await dm.evaluate(()=>WOS.instance().state.who!==pendingKey),'切換後舊對話的錯誤不顯示在新對話');
+  await dm.evaluate(()=>WOS.instance().openChat(pendingKey));
+  await status.locator('button').evaluate(el=>el.click(),null,{timeout:4000});
+  await status.waitFor({state:'detached',timeout:4000});
+  ok(await dm.evaluate(()=>{WOS.api=retryApi;return retryAttempts>=2 && !WOS.instance().__threadStatus(pendingKey);}),
+    '回到原對話可重試並清除提示');
   const race = await dm.evaluate(async () => {
     const i = WOS.instance(), key = i.state.who;
     const old = WOS.api, waits=[];
