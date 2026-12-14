@@ -192,6 +192,107 @@ try {
     await cards.first().getByText('第一幕',{exact:true}).waitFor()
     assert.equal(await cards.count(),2)
     assert.equal(await cards.last().getAttribute('data-bookmark'),copy)
+    // Keep the actual settings endpoint. Inject failures on either side of
+    // the commit and simulate a conflicting writer using the same route.
+    const recover = dm.locator('.vn-recover')
+    const retry = recover.locator('[data-p=retry]')
+    const journal = () => avatar.evaluate(el=>{
+      const w=el.ownerDocument.defaultView
+      return Object.keys(w.sessionStorage).filter(k=>k.startsWith('yw.tabDraft.') && k.includes('vn-bookmark'))
+    })
+    await avatar.evaluate(el=>{
+      const w=el.ownerDocument.defaultView, api=w.WOS.api
+      w.vnCheck={mode:'offline',calls:[],events:[],undo:()=>w.WOS.api=api}
+      w.WOS.api=async(path,opts)=>{
+        const run=w.vnCheck
+        if (/rollback|\/send|\/event|\/api\/ai\//.test(path)) run.events.push(path)
+        if (!opts?.body?.settings?.vnSaves) return api(path,opts)
+        run.calls.push(path)
+        if (run.mode==='offline') throw Error('offline')
+        if (run.mode==='lost') {
+          await api(path,opts)
+          run.mode='normal'
+          throw Error('lost')
+        }
+        if (run.mode==='race') {
+          const prior=opts.body.ifVnSaves
+          const updated=prior.map((b,i)=>i===0 ? {...b,title:'另一分頁'} : b)
+          await api(path,{method:'PUT',body:{settings:{vnSaves:updated}}})
+          run.mode='normal'
+        }
+        return api(path,opts)
+      }
+    })
+    const mode=m=>avatar.evaluate((el,x)=>{el.ownerDocument.defaultView.vnCheck.mode=x},m)
+    await save.click()
+    await retry.waitFor()
+    assert.equal((await journal()).length,1)
+    assert.equal(await cards.count(),2)
+    await dm.locator('.vn-panel [data-p=close]').click()
+    await dm.locator('.vn-menu [data-a=load]').first().click()
+    await retry.waitFor()
+    await mode('normal')
+    await retry.click()
+    await recover.waitFor({state:'detached'})
+    assert.equal((await journal()).length,0)
+    assert.equal(await cards.count(),2)
+    console.log('✓ interrupted save survives panel reopen, retry clears journal')
+    await mode('lost')
+    await open()
+    await quick.getByText('複製').click()
+    await retry.click()
+    await recover.getByText('確認存檔').waitFor()
+    assert.equal(await cards.count(),3)
+    await retry.click()
+    await recover.waitFor({state:'detached'})
+    assert.equal(await cards.count(),3)
+    console.log('✓ lost reply and stale list cannot duplicate a bookmark')
+    await mode('race')
+    await open()
+    page.once('dialog', d=>d.accept('本頁改名'))
+    await quick.getByText('命名').click()
+    await recover.locator('[data-p=fork]').waitFor()
+    assert.equal(await cards.getByText('另一分頁',{exact:true}).count(),1)
+    await recover.locator('[data-p=fork]').click()
+    await recover.waitFor({state:'detached'})
+    assert.equal(await cards.count(),4)
+    assert.equal(await cards.getByText('另一分頁',{exact:true}).count(),1)
+    assert.equal(await cards.getByText('本頁改名',{exact:true}).count(),1)
+    console.log('✓ competing rename preserved and pending edit saved separately')
+    await mode('offline')
+    await cards.first().locator('[data-p=del]').click()
+    await cards.first().locator('[data-p=del]').click()
+    await retry.waitFor()
+    assert.equal(await cards.count(),4)
+    await mode('normal')
+    await retry.click()
+    await recover.waitFor({state:'detached'})
+    assert.equal(await cards.count(),3)
+    await mode('offline')
+    await save.click()
+    await retry.waitFor()
+    const [key] = await journal()
+    await avatar.evaluate((el,k)=>{
+      const w=el.ownerDocument.defaultView, record=JSON.parse(w.sessionStorage.getItem(k))
+      record.job.row.title='changed'
+      w.sessionStorage.setItem(k,JSON.stringify(record))
+    },key)
+    await dm.locator('.vn-panel [data-p=close]').click()
+    await dm.locator('.vn-menu [data-a=load]').first().click()
+    await recover.getByText('書籤校驗失敗').waitFor()
+    assert.equal(await retry.count(),0)
+    await recover.locator('[data-p=discard]').click()
+    await recover.locator('[data-p=discard]').click()
+    await recover.waitFor({state:'detached'})
+    assert.equal((await journal()).length,0)
+    const traces=await avatar.evaluate(el=>{
+      const w=el.ownerDocument.defaultView, run=w.vnCheck
+      run.undo()
+      return {calls:run.calls,events:run.events}
+    })
+    assert.ok(traces.calls.every(path=>path==='/api/conversations/'+data.conversationId))
+    assert.deepEqual(traces.events,[])
+    console.log('✓ delete retry, damaged journal rejection, no AI, events, rollback or send')
     await open()
     await quick.getByText('讀取').click()
     assert.ok(await avatar.evaluate(el=>el.ownerDocument.defaultView.WarmthVN.state.review))
@@ -211,6 +312,53 @@ try {
   await quick.getByText('管理角色').click()
   await page.locator('.wos-win.top iframe[src*="Create.html"]').waitFor()
   console.log('✓ character avatar favourite, unfavourite and settings')
+  if (process.argv.includes('--vn')) {
+    const groupId = await page.evaluate(async who=>{
+      const post=async(path,body)=>(await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json()
+      const other=await post('/api/characters',{name:'同學',data:{age:21}})
+      const g=await post('/api/conversations',{title:'測試閱讀小組',members:[who,other.character.id]})
+      sessionStorage.setItem('warmth.group.open',g.id)
+      WarmthOS.nav('Group.html')
+      return g.id
+    },character.id)
+    const group=page.frameLocator('.wos-win.top iframe[src*="Group.html"]')
+    const bar=group.locator('.g-roombar')
+    await bar.waitFor({timeout:15000})
+    await bar.evaluate(async(el,id)=>{
+      const w=el.ownerDocument.defaultView
+      await w.GR.loadMsgs()
+      w.GR.S.msgs.push({id:'test-group-line',kind:'text',sender:id,content:'這次讀到哪一頁？',createdAt:Date.now()})
+      w.GR.repaintMsgs()
+      w.WOS.localDrafts(true)
+      const api=w.WOS.api
+      w.WOS.api=(path,opts)=>{
+        if (opts?.body?.settings?.vnSaves) {
+          w.WOS.api=api
+          throw Error('interrupted group bookmark')
+        }
+        return api(path,opts)
+      }
+      w.WarmthVN.open()
+    },character.id)
+    await group.locator('.vn-menu [data-a=load]').first().click()
+    await group.locator('[data-p=savenow]').click()
+    const retry=group.locator('.vn-recover [data-p=retry]')
+    await retry.waitFor()
+    const inspect=()=>bar.evaluate((el,id)=>{
+      const w=el.ownerDocument.defaultView
+      const journal=w.WOS.draftStore('vn-bookmark',16384)
+      return ['group','main'].map(k=>!!journal.get(JSON.stringify([k,id])))
+    },groupId)
+    assert.deepEqual(await inspect(),[true,false])
+    await retry.click()
+    await group.locator('.vn-save').waitFor()
+    assert.deepEqual(await inspect(),[false,false])
+    const groupSaves=await page.evaluate(async id=>(await (await fetch('/api/conversations/'+id)).json()).settings.vnSaves,groupId)
+    assert.equal(groupSaves.length,1)
+    assert.ok(groupSaves[0].sid)
+    await bar.evaluate(el=>el.ownerDocument.defaultView.WOS.localDrafts(false))
+    console.log('✓ group retry, local draft opt-in and separate conversation scope')
+  }
   assert.deepEqual(errors,[])
   console.log('✓ desktop icon rename, move, cancel and remove to library')
 }finally{await browser.close();srv.close()}

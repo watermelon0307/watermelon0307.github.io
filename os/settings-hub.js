@@ -306,7 +306,7 @@
           try {
             let enabled = W.localDrafts();
             if (toggle && enabled !== null) {
-              if (!confirm(enabled ? '關閉並清除此帳號的本機草稿？目前分頁的文字仍保留。' : '之後編輯的私聊與群聊文字會以明文保留在此瀏覽器，登出後仍保留。共用裝置請勿開啟。')) return;
+              if (!confirm(enabled ? '關閉並清除此帳號的本機草稿？目前分頁的文字仍保留。' : '之後編輯的私聊、群聊草稿與待存的劇情書籤會以明文保留在此瀏覽器，登出後仍保留。共用裝置請勿開啟。')) return;
               enabled = W.localDrafts(!enabled);
             }
             draftRow.setAttribute('aria-pressed', String(!!enabled));

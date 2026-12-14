@@ -887,6 +887,7 @@
     document.addEventListener('wos:hidden', flush);
     document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
     return {
+      flush: flush,
       get: function (id) {
         if (!id) return '';
         var k = key(id);

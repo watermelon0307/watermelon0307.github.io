@@ -43333,6 +43333,11 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     return c.json({id,count:rows.length});
   }), i.put("/api/conversations/:id", async (c) => {
     const E = c.req.param("id"), d = await c.req.json(), f = Xn(A.db, E);
+    if (f && d.settings?.vnSaves && d.ifVnSaves !== void 0) {
+      const current = Array.isArray(f.settings?.vnSaves) ? f.settings.vnSaves : [];
+      if (JSON.stringify(current) !== JSON.stringify(d.ifVnSaves))
+        return c.json({error:"劇情書籤已有更新",vnSaves:current}, 409);
+    }
     return f ? (d.title !== void 0 && A.db.run("UPDATE conversations SET title = ? WHERE id = ?", d.title, E), d.settings && (I(d.settings.background) && delete d.settings.background, I(d.settings.bubbleMine?.preset) && delete d.settings.bubbleMine, I(d.settings.bubbleTheirs?.preset) && delete d.settings.bubbleTheirs, d.settings.style !== void 0 && !fb(d.settings.style) && delete d.settings.style, d.settings.styleScan !== void 0 && (d.settings.styleScan = !!d.settings.styleScan), A.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify({ ...f.settings, ...d.settings }), E)), d.pinned !== void 0 && A.db.run("UPDATE conversations SET pinned = ? WHERE id = ?", d.pinned ? 1 : 0, E), d.members && f.type === "group" && A.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(d.members.filter((m) => zA(A.db, m))), E), c.json(Xn(A.db, E))) : c.json({ error: "not found" }, 404);
   }), i.delete("/api/conversations/:id", async (c) => {
     const E = c.req.param("id");
