@@ -82,10 +82,33 @@ try {
   await frame.locator('[data-m="fact"][data-v="location"]').click();
   await frame.getByRole('button', { name: '填入建議' }).click();
   assert.match(await page.evaluate(() => factProbe.prompt(YWVecMem._app())), /高雄/);
+  assert.equal(await frame.locator('#mf-scope').inputValue(), 'character');
   await frame.locator('[data-m="fact-save"]').click();
-  await page.waitForFunction(() => factProbe.prompt(YWVecMem._app())?.includes('台北'));
+  await page.waitForFunction(id => factProbe.prompt(YWVecMem._app(), id)?.includes('台北'), result.firstId);
   const saved = await page.evaluate(async id => (await (await fetch('/api/facts?characterId=' + id)).json())[0], result.firstId);
-  assert.equal(saved.history[0].value, '高雄');
+  assert.equal(saved.scope, 'character');
+  const scoped = await page.evaluate(async ({ firstId, secondId }) => {
+    const app = YWVecMem._app();
+    const other = factProbe.prompt(app, secondId);
+    const shared = factProbe.prompt(app);
+    const path = '/api/facts/location?characterId=' + firstId;
+    const change = async (value, scope) => (await (await fetch(path, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value, scope })
+    })).json())[0];
+    const revised = await change('新竹', 'character');
+    await fetch(path + '&scope=character', { method: 'DELETE' });
+    const restored = factProbe.prompt(app, firstId);
+    const updated = await change('台中', 'shared');
+    return { other, shared, revised, restored, updated, after: factProbe.prompt(app, secondId) };
+  }, result);
+  assert.match(scoped.other, /高雄/);
+  assert.doesNotMatch(scoped.other, /台北/);
+  assert.equal(scoped.other, scoped.shared);
+  assert.equal(scoped.revised.history[0].value, '台北');
+  assert.match(scoped.restored, /高雄/);
+  assert.equal(scoped.updated.history[0].value, '高雄');
+  assert.doesNotMatch(JSON.stringify(scoped.updated), /新竹|台北/);
+  assert.match(scoped.after, /台中/);
   assert.equal(saved.suggestion, undefined);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞及變更歷史通過');

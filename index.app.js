@@ -12524,6 +12524,16 @@ CREATE TABLE IF NOT EXISTS relationship (
 );
 
 -- v0.4 B5：使用者現況槽（所有角色共用；history 是舊值的 JSON 陣列）
+CREATE TABLE IF NOT EXISTS character_facts (
+  character_id TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  ttl_days INTEGER NOT NULL,
+  history TEXT NOT NULL DEFAULT '[]',
+  PRIMARY KEY(character_id, slot)
+);
+
 CREATE TABLE IF NOT EXISTS character_fact_suggestions (
   character_id TEXT NOT NULL,
   slot TEXT NOT NULL,
@@ -24945,13 +24955,15 @@ const smA = `- facts：對方「自己」明確說出的目前狀況或狀況的
 function amA(e, A) {
   return e.db.get("SELECT * FROM user_facts WHERE slot = ?", A);
 }
-function of(e) {
+function of(e, characterId) {
   const A = e.data.tuning.facts, t = e.now().getTime(), i = e.db.all("SELECT * FROM user_facts"), n = [];
+  const personal = characterId ? e.db.all("SELECT * FROM character_facts WHERE character_id = ?", characterId) : [];
   for (const s of dS) {
-    const a = i.find((g) => g.slot === s);
+    const own = personal.find(row => row.slot === s);
+    const a = own || i.find((g) => g.slot === s);
     if (!a || !a.value) continue;
     const r = a.ttl_days > 0 ? a.ttl_days : A.ttlDays[s];
-    n.push({ slot: s, label: A.labels[s], value: a.value, updatedAt: a.updated_at, ttlDays: r, expired: j7({ slot: s, updatedAt: a.updated_at, ttlDays: r }, t, A), history: st(a.history, []).filter((g) => g && typeof g.value == "string") });
+    n.push({ slot: s, scope: own ? "character" : "shared", label: A.labels[s], value: a.value, updatedAt: a.updated_at, ttlDays: r, expired: j7({ slot: s, updatedAt: a.updated_at, ttlDays: r }, t, A), history: st(a.history, []).filter((g) => g && typeof g.value == "string") });
   }
   return n;
 }
@@ -24984,7 +24996,7 @@ function lmA(e, extracted, characterId) {
   const changed = [];
   e.db.tx(() => {
     for (const { slot, value } of AmA(extracted, e.data.tuning.facts)) {
-      const current = amA(e, slot);
+      const current = e.db.get("SELECT value FROM character_facts WHERE character_id = ? AND slot = ?", characterId, slot) || amA(e, slot);
       if (current && LC(current.value) === LC(value)) continue;
       e.db.run("INSERT OR REPLACE INTO character_fact_suggestions(character_id,slot,value,suggested_at) VALUES(?,?,?,?)", characterId, slot, value, e.now().getTime());
       changed.push(slot);
@@ -24993,7 +25005,7 @@ function lmA(e, extracted, characterId) {
   return changed;
 }
 function ywFactEditorRows(e, characterId) {
-  const rows = of(e);
+  const rows = of(e, characterId);
   const pending = characterId
     ? e.db.all("SELECT * FROM character_fact_suggestions WHERE character_id = ?", characterId)
     : e.db.all("SELECT * FROM user_fact_suggestions");
@@ -25009,17 +25021,31 @@ function ywFactEditorRows(e, characterId) {
   }
   return rows;
 }
-function ywEditFact(e, slot, value, characterId) {
+function ywEditFact(e, slot, value, characterId, scope) {
   e.db.tx(() => {
-    if (value === null) rmA(e, slot);
-    else if (value !== undefined) J7(e, slot, value);
+    if (value !== undefined && characterId && scope === "character") {
+      const previous = e.db.get("SELECT * FROM character_facts WHERE character_id = ? AND slot = ?", characterId, slot);
+      if (value === null) {
+        e.db.run("DELETE FROM character_facts WHERE character_id = ? AND slot = ?", characterId, slot);
+      } else {
+        const config = e.data.tuning.facts;
+        const history = previous ? st(previous.history, []) : [];
+        if (previous && LC(previous.value) !== LC(value)) history.unshift({ value: previous.value, at: previous.updated_at });
+        e.db.run("INSERT OR REPLACE INTO character_facts(character_id,slot,value,updated_at,ttl_days,history) VALUES(?,?,?,?,?,?)",
+          characterId, slot, value, e.now().getTime(), config.ttlDays[slot], JSON.stringify(history.slice(0, config.historyKeep)));
+      }
+    } else if (value === null) rmA(e, slot);
+    else if (value !== undefined) {
+      J7(e, slot, value);
+      if (characterId && scope === "shared") e.db.run("DELETE FROM character_facts WHERE character_id = ? AND slot = ?", characterId, slot);
+    }
     if (characterId) e.db.run("DELETE FROM character_fact_suggestions WHERE character_id = ? AND slot = ?", characterId, slot);
     else e.db.run("DELETE FROM user_fact_suggestions WHERE slot = ?", slot);
   });
   return ywFactEditorRows(e, characterId);
 }
-function QJ(e) {
-  return tmA(of(e), e.now().getTime(), e.data.tuning.facts);
+function QJ(e, characterId) {
+  return tmA(of(e, characterId), e.now().getTime(), e.data.tuning.facts);
 }
 function Wi(e, A, t, i, n = "", s = {}) {
   e.db.run("INSERT OR IGNORE INTO footprints(id, character_id, kind, title, detail, created_at) VALUES(?,?,?,?,?,?)", s.id || Ze("fp_"), A, t, i.slice(0, 80), n.slice(0, 300), typeof s.at == "number" && Number.isFinite(s.at) ? s.at : e.now().getTime());
@@ -26403,7 +26429,7 @@ function ywPMProfile(e, A, o = {}) {
   try {
     let f = "";
     try {
-      f = QJ(e);
+      f = QJ(e, A);
     } catch {
     }
     const L = Kl(e, A).filter((m) => Of(m.kind));
@@ -28734,7 +28760,7 @@ async function OJ(e, A, t, ywO) {
     if (ywSee) g[g.length - 1] = { role: "user", content: [{ type: "image", mime: ywSee.mime, data: ywSee.data }, { type: "text", text: g[g.length - 1].content + "\n（對方開著鏡頭，上面那張是對方這一刻的畫面。可以自然地提一句你看到的，不用每句都提；看不清楚就別亂猜。）" }] };
     else ywK && ywK.on && !ywK.sees && ywK.id === A.id && ywK.track?.readyState !== "ended" && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + (globalThis.ywCamBlindNote || "\n（對方開著鏡頭，但你看不到畫面。不用主動提；對方問你看不看得到、看到什麼，就老實說你看不到，不要假裝看得到，也不要描述畫面。）") });
   }
-  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4), facts: QJ(e), careHints: CiA(e, i.id) });
+  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4), facts: QJ(e, i.id), careHints: CiA(e, i.id) });
   try {
     const ywB = new Set(globalThis.__ywGen || []), ywP = e.llm.get({ characterId: A.characterId }).stream({ system: s + ywCallRules(e, i, ywO, A), context: C, messages: g, maxTokens: 320, fast: true, signal: ywO?.ac?.signal, purpose: "chat", mock: { nl: ywNL.code(i), kind: "call", name: i.name, catchphrases: i.data.speech.catchphrases, emojis: [], callUser: i.data.speech.callUser || n.nickname, lastUser: t ?? "", extra: { opening: !t, callKind: A.kind } } }, ywO?.on), ywM = [...globalThis.__ywGen || []].filter((a10) => !ywB.has(a10));
     ywO && (ywO.abort = () => {
@@ -32180,7 +32206,7 @@ function CMA(e, A) {
       n.includes(A) && (n.length === 1 ? (e.db.run("DELETE FROM quotes WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM messages WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM conversations WHERE id = ?", i.id)) : e.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(n.filter((s) => s !== A)), i.id));
     }
     for (const i of ["memories", "unresolved", "rules", "plans", "char_state", "relationship", "inner_state"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
-    for (const i of ["stickers_ai", "ai_photos", "letters", "footprints", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
+    for (const i of ["stickers_ai", "ai_photos", "letters", "footprints", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A),
       // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
       e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
@@ -35602,7 +35628,7 @@ async function Ul(e, A) {
   c && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）；群聊也會，每位角色只想起自己在的群聊
   A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f)).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
-你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: t.type === "group" ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: t.type === "group" ? "" : ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
+你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: t.type === "group" ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: t.type === "group" ? "" : ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c && t.type === "direct" ? QJ(e, i.id) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis ? Vi.actionNote(e, i) : "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;
@@ -44133,11 +44159,16 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     if (!_D(slot)) return c.json({ error: "沒有這個欄位" }, 400);
     const value = U7(input?.value, A.data.tuning.facts);
     if (!value) return c.json({ error: "請填寫有效的近況" }, 400);
-    return c.json(ywEditFact(A, slot, value, c.req.query("characterId")));
+    const characterId = c.req.query("characterId");
+    if (input.scope != null && !["character", "shared"].includes(input.scope)) return c.json({ error: "未知分享範圍" }, 400);
+    if (input.scope === "character" && !characterId) return c.json({ error: "請指定角色" }, 400);
+    return c.json(ywEditFact(A, slot, value, characterId, input.scope));
   }), i.delete("/api/facts/:slot", (c) => {
     const slot = c.req.param("slot");
     if (!_D(slot)) return c.json({ error: "沒有這個欄位" }, 400);
-    return c.json(ywEditFact(A, slot, c.req.query("suggestion") === "1" ? undefined : null, c.req.query("characterId")));
+    const scope = c.req.query("scope"), characterId = c.req.query("characterId");
+    if (scope && !["character", "shared"].includes(scope) || scope === "character" && !characterId) return c.json({ error: "請確認角色及分享範圍" }, 400);
+    return c.json(ywEditFact(A, slot, c.req.query("suggestion") === "1" ? undefined : null, characterId, scope));
   }), i.get("/api/characters/:id/lore", (c) => {
     const E = c.req.param("id");
     return zA(A.db, E) ? c.json(StA(A, E)) : c.json({ error: "not found" }, 404);

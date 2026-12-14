@@ -711,8 +711,8 @@
     var FACT_SLOTS = [['location', '住在哪裡'], ['job', '工作／學業'], ['living', '生活狀況'], ['health', '健康'], ['relationship', '感情狀況']];
     h += FACT_SLOTS.map(function (fs) {
       var f = S.facts.filter(function (x) { return x.slot === fs[0]; })[0];
-      return '<div class="mm-line"><span class="tx">' + esc(f ? f.label || fs[1] : fs[1]) + '<small>' + (f && f.value ? esc(f.value) + (f.expired ? '（可能已過時）' : '') : '還沒有寫') + (f && f.suggestion ? ' · 待確認' : '') + '</small></span><button class="mm-btn sm" data-m="fact" data-v="' + fs[0] + '">' + (f && f.suggestion ? '查看建議' : f ? '修改' : '填寫') + '</button></div>';
-    }).join('') + '<p class="mm-note" style="margin:0 0 12px">這幾項所有角色共用，是你親口確認的事實。</p></section>';
+      return '<div class="mm-line"><span class="tx">' + esc(f ? f.label || fs[1] : fs[1]) + '<small>' + (f && f.value ? esc(f.value) + (f.scope === 'character' ? ' · 僅此角色' : ' · 共用') + (f.expired ? '（可能已過時）' : '') : '還沒有寫') + (f && f.suggestion ? ' · 待確認' : '') + '</small></span><button class="mm-btn sm" data-m="fact" data-v="' + fs[0] + '">' + (f && f.suggestion ? '查看建議' : f ? '修改' : '填寫') + '</button></div>';
+    }).join('') + '<p class="mm-note" style="margin:0 0 12px">新近況預設只給目前角色。專屬近況會優先於共用內容，刪除後恢復共用內容。</p></section>';
     h += '<section class="mm-panel"><h3>匯出與備份</h3><div class="mm-line"><span class="tx">完整記憶館<small>包含封存、版本紀錄、未結事項與提醒</small></span><button class="mm-btn sm" data-m="exp-json">JSON</button><button class="mm-btn sm" data-m="exp-md">Markdown</button></div></section>';
     if (S.archived.length) h += '<section class="mm-panel"><h3>封存庫</h3>' + S.archived.slice(0, 30).map(function (m) {
       return '<div class="mm-line"><span class="tx">' + esc(m.content) + '<small>' + fmtD(m.createdAt) + '</small></span><button class="mm-btn sm" data-m="restore-id" data-id="' + esc(m.id) + '">取回</button></div>';
@@ -724,7 +724,10 @@
   function editFact(slot) {
     var f = S.facts.filter(function (x) { return x.slot === slot; })[0];
     var h = '<p class="mm-st">' + esc(f ? f.label : '你親自告訴角色們的事') + '</p><label class="mm-field"><span>內容</span><input id="mf-v" maxlength="80" value="' + esc(f ? f.value : '') + '"></label>' +
-      (f && f.suggestion ? '<p class="mm-note">聊天整理 · 待確認：' + esc(f.suggestion) + '。儲存後所有角色都能讀取。</p>' +
+      '<label class="mm-field"><span>分享範圍</span><select id="mf-scope"><option value="character">僅此角色</option><option value="shared"' +
+        (f && f.scope === 'shared' && !f.suggestion ? ' selected' : '') + '>所有角色共用</option></select></label>' +
+      (f && f.scope === 'shared' ? '<p class="mm-note">選擇僅此角色時，其他角色仍使用原共用內容。</p>' : '') +
+      (f && f.suggestion ? '<p class="mm-note">聊天整理 · 待確認：' + esc(f.suggestion) + '。填入後請確認分享範圍。</p>' +
         '<button class="mm-btn" data-m="fact-fill" data-v="' + esc(slot) + '">填入建議</button> <button class="mm-btn" data-m="fact-dismiss" data-v="' + esc(slot) + '">略過建議</button>' : '') +
       '<div class="mm-sfoot">' + (f && f.value ? '<button class="mm-btn warn" data-m="fact-del" data-v="' + esc(slot) + '">刪除</button>' : '<button class="mm-btn" data-m="close">取消</button>') + '<button class="mm-btn pri" data-m="fact-save" data-v="' + esc(slot) + '">儲存</button></div>';
     openSheet(h, '你的資料');
@@ -838,10 +841,12 @@
       case 'fact-save':
         var val = (document.getElementById('mf-v').value || '').trim();
         if (!val) { toast('請填內容'); return; }
-        api('/api/facts/' + encodeURIComponent(v) + '?characterId=' + encodeURIComponent(factOwner), { method: 'PUT', body: { value: val } }).then(function (r) { if (factOwner !== S.cid) return; S.facts = r || S.facts; closeSheet(); render(); toast('記下了，所有角色都知道'); }, function (e) { toast(e && e.message ? e.message : '沒有存成功'); });
+        api('/api/facts/' + encodeURIComponent(v) + '?characterId=' + encodeURIComponent(factOwner), { method: 'PUT', body: { value: val, scope: document.getElementById('mf-scope').value } }).then(function (r) { if (factOwner !== S.cid) return; S.facts = r || S.facts; closeSheet(); render(); toast('近況已儲存'); }, function (e) { toast(e && e.message ? e.message : '沒有存成功'); });
         return;
       case 'fact-del':
-        api('/api/facts/' + encodeURIComponent(v) + '?characterId=' + encodeURIComponent(factOwner), { method: 'DELETE' }).then(function (r) { if (factOwner !== S.cid) return; S.facts = r || []; closeSheet(); render(); toast('刪除了'); });
+        var currentFact = S.facts.find(function (item) { return item.slot === v; });
+        if (!currentFact || !confirm(currentFact.scope === 'character' ? '刪除這位角色的專屬近況？若有共用內容，將恢復使用。' : '刪除所有角色共用的這項近況？')) return;
+        api('/api/facts/' + encodeURIComponent(v) + '?characterId=' + encodeURIComponent(factOwner) + '&scope=' + currentFact.scope, { method: 'DELETE' }).then(function (r) { if (factOwner !== S.cid) return; S.facts = r || []; closeSheet(); render(); toast('刪除了'); });
         return;
       case 'exp-json': exportAll('json'); return;
       case 'exp-md': exportAll('md'); return;
