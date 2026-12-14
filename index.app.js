@@ -35736,7 +35736,7 @@ async function Ul(e, A) {
   if (!A.crisis && !A.ywVisit && r === "chat") try {
     const data = e.db.getSetting("world.studio", null);
     if (data?.books.some(book => book.enabled)) {
-      const { evaluate, insert } = await import("./os/world-engine.js");
+      const { evaluate, insert, recordHits } = await import("./os/world-engine.js");
       const key = "world.turn:" + JSON.stringify([t.id, i.id]);
       const saved = e.db.getSetting(key, {});
       // 世界書只在本機查閱可見訊息；模型的歷史視窗仍由 contextSize 控制。
@@ -35753,7 +35753,13 @@ async function Ul(e, A) {
       const result = await evaluate(data, {character:i.id,messages}, before || {});
       insert(m,result.active);
       importedWorld = result.active.some(row => row.imported);
-      if (!A.turnId) commitWorld = () => e.db.setSetting(key,{turn:I,seal,before:before || {},next:result.next});
+      if (!A.turnId) commitWorld = () => {
+        e.db.setSetting(key,{turn:I,seal,before:before || {},next:result.next});
+        if (result.active.length) try {
+          const historyKey = "world.hits.v1";
+          e.db.setSetting(historyKey,recordHits(e.db.getSetting(historyKey,[]),result.active,I));
+        } catch (err) { console.warn("[世界書紀錄]",err.message); }
+      };
     }
   } catch (err) { console.warn("[世界書]", err.message); }
   if (r === "chat" && !A.crisis && !A.ywVisit && typeof t.settings?.fictionScene === "string" && t.settings.fictionScene.trim()) {
@@ -44467,6 +44473,19 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const E = c.req.param("id");
     return zA(A.db, E) ? c.json(StA(A, E)) : c.json({ error: "not found" }, 404);
   }), i.get("/api/world-studio", c => c.json(A.db.getSetting("world.studio", {revision:0,books:[],budget:2048}))),
+  i.get("/api/world-studio/hits", c => {
+    const id = c.req.query("entry");
+    const rows = A.db.getSetting("world.hits.v1",[]);
+    if (!id || !Array.isArray(rows)) return c.json([]);
+    const hits = rows.filter(r=>r?.id===id && Number.isFinite(r.at));
+    if (!hits.length) return c.json([]);
+    const visible = new Set(A.db.all(`SELECT DISTINCT m.turn_id FROM messages m
+      JOIN conversations c ON c.id=m.conversation_id JOIN turns t ON t.id=m.turn_id
+      WHERE m.turn_id IN (${hits.map(()=>"?").join(",")}) AND m.deleted_at IS NULL
+      AND m.variant=t.active_variant AND m.created_at>COALESCE(json_extract(c.settings,'$.sealAt'),0)
+      AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0`,...hits.map(r=>r.turn)).map(r=>r.turn_id));
+    return c.json(hits.filter(r=>visible.has(r.turn)).map(({at,cost,position})=>({at,cost,position})));
+  }),
   i.put("/api/world-studio", async c => {
     const data = await c.req.json();
     if (!Array.isArray(data?.books) || data.books.some(b => !Array.isArray(b?.entries)) || JSON.stringify(data).length > 8000000)

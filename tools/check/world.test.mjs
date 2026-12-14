@@ -68,3 +68,8 @@ assert.equal(semanticScores(testResult.rows,items,[],vectors).size,0)
 assert.equal(semanticScores(testResult.rows,items,context.messages,null).size,0)
 assert.equal(JSON.stringify(testResult),before)
 console.log('本機語義分數、來源與角色隔離、唯讀預覽通過')
+import {recordHits} from '../../os/world-engine.js'
+const history=recordHits([],run([A],'星港').active,'turn-1',123)
+assert.deepEqual(Object.keys(history[0]).sort(),['at','cost','id','position','turn'])
+assert.equal(recordHits(history,run([A],'星港').active,'turn-1').length,1)
+assert.equal(recordHits(Array(201).fill(history[0]),[],'turn-2').length,200)

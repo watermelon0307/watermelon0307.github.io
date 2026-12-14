@@ -154,3 +154,10 @@ export function semanticScores(rows,entries,messages,vectors){
   }
   return scores
 }
+
+// Only committed chat turns call this helper. Do not retain prompt text or matched words.
+export function recordHits(previous,active,turn,at=Date.now()){
+  const rows=active.filter(r=>typeof r.id==='string'&&r.id).map(({id,cost,position})=>({id,cost,position,turn,at}))
+  const prior=Array.isArray(previous)?previous.filter(r=>r&&r.turn!==turn):[]
+  return rows.concat(prior).slice(0,200)
+}

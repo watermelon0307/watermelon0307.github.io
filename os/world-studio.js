@@ -355,8 +355,31 @@ registerMenu('[data-action="edit"].item',node=>{
       view='edit';tab=0;pane='detail'
     })},
     {label:item.enabled?'停用':'啟用',run:()=>update(()=>{item.enabled=!item.enabled})},
+    {label:'查看觸發紀錄',run:()=>showHits(item)},
     {label:'測試觸發',run:()=>{e=item;view='edit';tab=4;pane='detail';render()}},
     {label:'管理詞條',children:[{label:'移到回收站',confirm:'將「'+item.title+'」移到回收站？',
       run:()=>update(()=>{item.deleted=true;folder='';pane='list'})}]}
   ]
 })
+
+async function showHits(item){
+  const dialog=document.createElement('dialog')
+  dialog.setAttribute('aria-label','觸發紀錄')
+  dialog.style.cssText='width:min(380px,88vw);max-height:80dvh;border:0;border-radius:16px;overflow:auto'
+  dialog.innerHTML='<h2></h2><p>僅列出最近 200 筆聊天注入中的可見紀錄，不包含模擬測試。</p><div role="status">讀取中…</div><button>關閉</button>'
+  dialog.querySelector('h2').textContent=item.title+' · 觸發紀錄'
+  dialog.querySelector('button').onclick=()=>dialog.close()
+  dialog.onclose=()=>dialog.remove()
+  document.body.append(dialog)
+  dialog.showModal()
+  const out=dialog.querySelector('[role=status]')
+  try{
+    const rows=await W.api('/api/world-studio/hits?entry='+encodeURIComponent(item.id))
+    out.textContent=rows.length?'':'尚無可見的聊天觸發紀錄'
+    for(const row of rows){
+      const p=document.createElement('p')
+      p.textContent=new Date(row.at).toLocaleString()+' · '+positions[row.position]+' · 約 '+row.cost+' T'
+      out.append(p)
+    }
+  }catch{out.textContent='無法取得觸發紀錄，請稍後再試。'}
+}
