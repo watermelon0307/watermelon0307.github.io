@@ -412,3 +412,12 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 艾迪 | /avatars/aod-eddie.jpg | [第 3 集・5](https://satsuriku.com/images/story/003/p_005.jpg) |
 | 凱西 | /avatars/aod-cathy.jpg | [第 5 集・2](https://satsuriku.com/images/story/005/p_002.jpg) |
 | 葛雷 | /avatars/aod-gray.jpg | [第 7 集・5](https://satsuriku.com/images/story/007/p_005.jpg) |
+
+## Happy Sugar Life角色頭像
+
+姓名與配音參考 [MBS 動畫節目頁](https://www.mbs.jp/happysugarlife/)。原作及動畫 © 鍵空とみやき/SQUARE ENIX・ハッピーシュガーライフ製作委員会。頭像採 [TVmaze 收錄的分集劇照](https://www.tvmaze.com/shows/36827/happy-sugar-life/episodes)，保留原檔。圖片權利歸原權利人，不適用本專案授權，未核實另行公開再散布的權利。雨天故事、心理詮釋、初遇場景與對話均為非官方二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 松坂砂糖 | /avatars/hsl-satou.jpg | [TVmaze 第 1 集](https://static.tvmaze.com/uploads/images/original_untouched/200/500671.jpg) |
+| 神戶鹽 | /avatars/hsl-shio.jpg | [TVmaze 第 2 集](https://static.tvmaze.com/uploads/images/original_untouched/200/500672.jpg) |

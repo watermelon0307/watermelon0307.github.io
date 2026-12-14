@@ -181,15 +181,17 @@ async function run(BR) {
       await fg.screenshot({path:join(SHOTS,c.id+'.png')});
     }
     for(const c of group){
-      const missing=spec.pending?.[c.id.slice(('official_'+key+'_').length)];
+      const roleKey=c.id.slice(('official_'+key+'_').length);
+      const protectedRole=spec.students?.includes(roleKey)||(c.age&&+c.age<18);
+      const missing=spec.pending?.[roleKey];
       const imageOK=missing ? !c.avatar && c.showcase?.pendingAvatar===missing : await p.evaluate(async src=>{ const img=new Image(); img.src=src; await img.decode(); return img.naturalWidth>0; },c.avatar);
       const added=await api(p,'/api/officials/'+c.id+'/add',{body:{}});
       const d=added.body.character?.data;
-      const profile=spec.profiles?.[c.id.slice(('official_'+key+'_').length)];
+      const profile=spec.profiles?.[roleKey];
       if(profile)ok((d?.birthday||'')===(profile.birthday||'') && (!profile.cast||!d.systemExtra.includes(profile.cast)) &&
         (!profile.birthNote||d.systemExtra.includes(profile.birthNote)) && (!profile.height||d.systemExtra.includes(profile.height)),
         c.name+' 官方資料與配音分離');
-      ok(imageOK&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!c.age||+c.age>=18||d.schoolLock),c.name+(missing?' 缺圖標記':' 頭像')+'、標籤、關係、加入及設定',added.status);
+      ok(imageOK&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!protectedRole||d.schoolLock===true),c.name+(missing?' 缺圖標記':' 頭像')+'、標籤、關係、加入及設定',added.status);
     }
     ok(!errs.length,'無頁面錯誤',errs);
     await ctx.close();return;

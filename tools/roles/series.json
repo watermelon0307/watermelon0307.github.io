@@ -147,5 +147,17 @@
       "cathy": {"birthday":"10-25", "height":"174 公分（穿靴時）", "blood":"O", "cast":"伊瀬茉莉也"},
       "gray": {"cast":"大塚芳忠"}
     }
+  },
+  "hsl": {
+    "title": "Happy Sugar Life", "en": "Happy Sugar Life", "author": "鍵空とみやき",
+    "count": 2, "world": "urban", "nation": "日本", "homeStyle": "japanese",
+    "chapters": true, "students": ["satou", "shio"],
+    "imageCredit": "頭像採 TVmaze 收錄的電視動畫分集劇照",
+    "sources": {
+      "01_1": "https://static.tvmaze.com/uploads/images/original_untouched/200/500671.jpg",
+      "02_1": "https://static.tvmaze.com/uploads/images/original_untouched/200/500672.jpg"
+    },
+    "labels": {"01_1":"TVmaze 第 1 集", "02_1":"TVmaze 第 2 集"},
+    "profiles": {"satou":{"cast":"花澤香菜"}, "shio":{"cast":"久野美咲"}}
   }
 }
