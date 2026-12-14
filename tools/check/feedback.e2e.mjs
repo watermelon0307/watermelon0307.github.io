@@ -1,3 +1,4 @@
+import { respondDialog } from './respond-dialog.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
@@ -95,11 +96,9 @@ try {
   await page.evaluate(() => __fb.flush());
   assert.equal(await page.evaluate(() => sent.length), 0);
   await page.evaluate(() => __fb.setTab('mine'));
-  page.once('dialog', dialog => dialog.dismiss());
-  await page.locator('[data-f=adopt]').click();
+  await respondDialog(page, () => page.locator('[data-f=adopt]').click(), false);
   assert.equal(await page.evaluate(() => sent.length), 0);
-  page.once('dialog', dialog => dialog.accept());
-  await page.locator('[data-f=adopt]').click();
+  await respondDialog(page, () => page.locator('[data-f=adopt]').click());
   await page.waitForFunction(() => sent.length === 1);
   assert.equal(await page.evaluate(() => sent[0].body), 'legacy');
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('warmth.feedback.queue.b'))[0].body), 'private');

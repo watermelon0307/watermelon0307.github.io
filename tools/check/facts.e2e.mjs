@@ -1,3 +1,4 @@
+import { respondDialog } from './respond-dialog.mjs';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { crc32 } from 'node:zlib';
@@ -171,13 +172,11 @@ try {
   }, result);
   assert.deepEqual(setup, [400, [1, 1, true, true]]);
   const wipe = frame.locator('[data-m="wipe"]');
-  page.once('dialog', d => d.accept('小澄'));
-  await wipe.click();
+  await respondDialog(page, () => wipe.click(), '小澄');
   await frame.getByText('無法確認清空結果，請重新整理後檢查').waitFor({ timeout: 4000 });
   assert.deepEqual(await page.evaluate(() => wipeState()), setup[1]);
   await page.evaluate(() => { YWVecMem._app().db.raw.exec('DROP TRIGGER fail_wipe'); });
-  page.once('dialog', d => d.accept('小澄'));
-  await wipe.click();
+  await respondDialog(page, () => wipe.click(), '小澄');
   await frame.getByText('清空了', { exact: true }).waitFor({ timeout: 4000 });
   assert.deepEqual(await page.evaluate(() => wipeState()), [0, 1, false, true]);
   const chain = await page.evaluate(async ({ firstId, secondId }) => {
@@ -281,8 +280,7 @@ try {
   await frame.getByText('只能載入這位角色的報告').waitFor();
   assert.equal(await frame.locator('#lab-answer-A').inputValue(), '書店');
   baseline.responses[1].settingsSnapshot.persona = '<b>舊人設</b>';
-  page.once('dialog', d => d.accept());
-  await loadReport(baseline);
+  await respondDialog(page, () => loadReport(baseline));
   await frame.getByText('人設（上次 → 目前）', { exact: false }).waitFor();
   assert.match(await frame.locator('#lab-diff').textContent(), /<b>舊人設<\/b> → 咖啡店店員/);
   assert.equal(await frame.locator('#lab-diff b').count(), 0);
@@ -305,8 +303,7 @@ try {
   await preview.click();
   await frame.getByText('含敏感內容，已隱藏整段', { exact: false }).waitFor();
   assert.doesNotMatch(await context.textContent(), /TestCredential/);
-  page.once('dialog', d => d.accept());
-  await frame.locator('#lab-run-A').click();
+  await respondDialog(page, () => frame.locator('#lab-run-A').click());
   await memory.waitForFunction(() => document.querySelector('#lab-context').textContent === '「測試場景」含敏感資料，未送出。請移除後重試。');
   assert.equal(await frame.locator('#lab-answer-A').inputValue(), '公園');
   const blocked = await page.evaluate(async id => {
@@ -357,15 +354,12 @@ try {
   assert.match(previewText, /咖啡店店員/);
   assert.equal(await page.evaluate(() => labCalls.length), 0);
   const runB = frame.locator('#lab-run-B');
-  page.once('dialog', d => d.dismiss());
-  await runB.click();
+  await respondDialog(page, () => runB.click(), false);
   assert.equal(await page.evaluate(() => labCalls.length), 0);
-  page.once('dialog', d => d.accept());
-  await runB.click();
+  await respondDialog(page, () => runB.click());
   await memory.waitForFunction(() => document.querySelector('#lab-answer-B').value === '我不確定，能提醒我嗎？');
   assert.match(await frame.locator('#lab-version-B').inputValue(), /offline · test · Lab v1/);
-  page.once('dialog', d => d.accept());
-  await runB.click();
+  await respondDialog(page, () => runB.click());
   await frame.getByText('未取得回答，請檢查角色模型、連線與用量').waitFor();
   assert.equal(await frame.locator('#lab-answer-B').inputValue(), '我不確定，能提醒我嗎？');
   const calls = await page.evaluate(() => labCalls);
@@ -388,8 +382,7 @@ try {
   const rerun = JSON.parse(await readFile(await (await comparison).path(), 'utf8'));
   assert.deepEqual(rerun.responses[1].weights, { relation: 'high', background: 'low', speech: 'high' });
   assert.deepEqual(rerun.responses[1].order, ['relation', 'background', 'speech']);
-  page.once('dialog', d => d.accept());
-  await loadReport(rerun);
+  await respondDialog(page, () => loadReport(rerun));
   await memory.waitForFunction(() => document.querySelector('#lab-order-A').firstChild.dataset.block === 'relation');
   assert.equal(await frame.locator('#lab-weight-relation-A').inputValue(), 'high');
   assert.equal(await frame.locator('#lab-speech-A').isChecked(), false);
@@ -405,24 +398,20 @@ try {
   assert.doesNotMatch(JSON.stringify(privateReport), /settingsSnapshot|舊人設|咖啡店店員/);
   await frame.getByText('配置範本庫', { exact: true }).click();
   const selected = name => memory.waitForFunction(n => document.querySelector('#lab-templates').value === n, name);
-  page.once('dialog', d => d.accept('關係優先'));
-  await frame.locator('#lab-save-A').click();
+  await respondDialog(page, () => frame.locator('#lab-save-A').click(), '關係優先');
   await selected('關係優先');
-  page.once('dialog', d => d.accept('複製版'));
-  await frame.locator('#lab-duplicate').click();
+  await respondDialog(page, () => frame.locator('#lab-duplicate').click(), '複製版');
   await selected('複製版');
   const templateFile = page.waitForEvent('download');
   await frame.locator('#lab-download-template').click();
   const template = JSON.parse(await readFile(await (await templateFile).path(), 'utf8'));
   assert.deepEqual(template, { format: 'warmth-lab-1', name: '複製版', order: rerun.responses[1].order,
     weights: rerun.responses[1].weights, omitted: ['speech'] });
-  page.once('dialog', d => d.accept());
-  await frame.locator('#lab-remove').click();
+  await respondDialog(page, () => frame.locator('#lab-remove').click());
   await selected('');
   assert.equal(await frame.locator('#lab-templates option').count(), 2);
-  page.once('dialog', d => d.accept('重新匯入'));
-  await frame.locator('#lab-upload-template').setInputFiles({ name: 'template.json', mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({ ...template, answer: '不應儲存' })) });
+  await respondDialog(page, () => frame.locator('#lab-upload-template').setInputFiles({ name: 'template.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...template, answer: '不應儲存' })) }), '重新匯入');
   await selected('重新匯入');
   await frame.locator('#lab-apply-B').click();
   assert.equal(await frame.locator('#lab-speech-B').isChecked(), false);
@@ -442,8 +431,7 @@ try {
   const text55 = await context.textContent();
   assert.match(text55, /小澄 \d{4}-\d{2}-\d{2} 旅人 小島 碼頭 繁中 簡答/);
   await page.evaluate(() => { labCalls.length = 0; });
-  page.once('dialog', d => d.accept());
-  await runB.click();
+  await respondDialog(page, () => runB.click());
   await memory.waitForFunction(() => document.querySelector('#lab-answer-B').value === '我不確定，能提醒我嗎？');
   const sent = await page.evaluate(() => labCalls[0].input.messages[0].content);
   assert.ok(text55.endsWith(sent));
@@ -477,15 +465,15 @@ try {
   const contradictory = '性格內向。個性外向。故事發生在1990年。現在是2026年。';
   const storedBackground = () => page.evaluate(id => JSON.parse(YWVecMem._app().db.get('SELECT data FROM characters WHERE id = ?', id).data).background, result.firstId);
   const previous = await storedBackground();
-  let warning;
-  page.once('dialog', async d => { warning = d.message(); await d.dismiss(); });
-  await editor.evaluate(value => { YWCreate.S.edit.d.background = value; YWCreate.EXT.editSave(); }, contradictory);
+  const warning = await respondDialog(page, () => editor.evaluate(value => {
+    YWCreate.S.edit.d.background = value;
+    YWCreate.EXT.editSave();
+  }, contradictory), false);
   assert.match(warning, /性格可能衝突/);
   assert.match(warning, /時間線可能衝突/);
   assert.equal(await storedBackground(), previous);
   assert.equal(await editor.evaluate(() => YWCreate.S.edit.d.background), contradictory);
-  page.once('dialog', d => d.accept());
-  await editor.evaluate(() => YWCreate.EXT.editSave());
+  await respondDialog(page, () => editor.evaluate(() => YWCreate.EXT.editSave()));
   await page.waitForFunction(id => JSON.parse(YWVecMem._app().db.get('SELECT data FROM characters WHERE id = ?', id).data).background.includes('性格內向'), result.firstId);
   await editor.waitForFunction(() => !YWCreate.S.busy && YWCreate.S.view === "cset");
   await editor.evaluate(() => {
@@ -549,14 +537,11 @@ try {
   assert.doesNotMatch(planText, /TestCredential|0912345678/);
   const initial = await counts();
   const createButton = creator.locator('[data-act="create"]:visible').first();
-  let createWarning;
-  page.once('dialog', async d => { createWarning = d.message(); await d.dismiss(); });
-  await createButton.evaluate(el => el.click());
+  const createWarning = await respondDialog(page, () => createButton.evaluate(el => el.click()), false);
   assert.match(createWarning, /性格可能衝突/);
   assert.deepEqual(await counts(), initial);
   assert.equal(await editor.evaluate(() => YWCreate.S.d.name), '測試小青');
-  page.once('dialog', d => d.accept());
-  await createButton.evaluate(el => el.click());
+  await respondDialog(page, () => createButton.evaluate(el => el.click()));
   await creator.getByText('有 1 則初始記憶未確認寫入', { exact: false }).waitFor();
   assert.deepEqual(await counts(), initial.map(n => n + 1));
   assert.doesNotMatch(await creator.locator('.cr-done').textContent(), /TestCredential/);
@@ -610,11 +595,11 @@ try {
     C.render();
   });
   const distill = creator.locator('[data-act="dsgo"]');
-  page.once('dialog', d => d.dismiss());
-  await distill.click();
+  const distillWarning = /處理後的節錄送給 AI 整理/;
+  assert.match(await respondDialog(page, () => distill.click(), false), distillWarning);
+  assert.equal(await editor.evaluate(() => YWCreate.S.ds.step), 'conf');
   assert.equal(await page.evaluate(() => distillCalls.length), 0);
-  page.once('dialog', d => d.accept());
-  await distill.click();
+  assert.match(await respondDialog(page, () => distill.click()), distillWarning);
   await editor.waitForFunction(() => YWCreate.S.ds.step === 'done');
   const distillInputs = await page.evaluate(() => distillCalls);
   assert.equal(distillInputs.length, 1);
@@ -655,16 +640,10 @@ try {
   const originalData = () => page.evaluate(id => YWVecMem._app().db.get('SELECT * FROM characters WHERE id = ?', id), result.firstId);
   const originalRow = await originalData(), originalCounts = await counts();
   const direct = creator.locator('[data-act="impgo"]');
-  const cancelDuplicate = page.waitForEvent('dialog').then(async d => {
-    const msg = d.message();
-    await d.dismiss();
-    return msg;
-  });
-  await direct.click();
-  assert.match(await cancelDuplicate, /原角色不會被覆蓋/);
+  assert.match(await respondDialog(page, () => direct.click(), false), /原角色不會被覆蓋/);
+  await editor.waitForFunction(() => !YWCreate.S.busy);
   assert.deepEqual(await counts(), originalCounts);
-  page.once('dialog', d => d.accept());
-  await direct.click();
+  assert.match(await respondDialog(page, () => direct.click()), /原角色不會被覆蓋/);
   await editor.waitForFunction(() => YWCreate.S.view === 'done');
   assert.equal((await counts())[0], originalCounts[0] + 1);
   assert.deepEqual(await originalData(), originalRow);
@@ -680,15 +659,7 @@ try {
   const runBatch = creator.locator('[data-act="impbatch"]'), priorBatch = await counts();
   // 批次需先取得鎖、計算摘要才會 confirm。不能用 click 完成或資料列未變當作已取消。
   async function confirmBatch(accept) {
-    const [message] = await Promise.all([
-      page.waitForEvent('dialog').then(async dialog => {
-        const text = dialog.message();
-        if (accept) await dialog.accept();
-        else await dialog.dismiss();
-        return text;
-      }),
-      runBatch.click()
-    ]);
+    const message = await respondDialog(page, () => runBatch.click(), accept);
     assert.match(message, /將逐張私人建立 5 張卡中的新角色/);
     assert.match(message, /世界書為停用草稿/);
     await editor.waitForFunction(() => !YWCreate.S.busy);
@@ -754,9 +725,10 @@ try {
   for (const format of ['v2', 'warmth']) {
     const button = creator.locator('[data-act="cs-' + format + '"]');
     await button.waitFor();
-    if (format === 'warmth') page.once('dialog', d => d.accept());
     const file = page.waitForEvent('download');
-    await button.click();
+    if (format === 'warmth') {
+      assert.match(await respondDialog(page, () => button.click()), /角色秘密/);
+    } else await button.click();
     const card = JSON.parse(await readFile(await (await file).path(), 'utf8'));
     assert.doesNotMatch(JSON.stringify(card), /星河映在湖面上|TestCredential|data:image|warmth.chat/);
     if (format === 'v2') {

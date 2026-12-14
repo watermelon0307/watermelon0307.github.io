@@ -1,4 +1,5 @@
 // World Book Studio · 主畫面、手機編輯、觸發、資料庫持久化
+import { respondDialog } from '../check/respond-dialog.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -77,8 +78,7 @@ try {
   assert.equal(await text('#status'),'已儲存')
   await click('[data-action=tab][data-i="4"]')
   await studio.locator('.hit').nth(4).waitFor()
-  page.once('dialog',dialog=>dialog.accept('星港規則'))
-  await click('[data-action=save-case]')
+  await respondDialog(page, () => click('[data-action=save-case]'), '星港規則')
   await studio.locator('#results').getByText(/命中結果相符/).waitFor()
   await studio.locator('#sample').fill('無關的情境')
   await click('[data-action=run-case]')
@@ -86,8 +86,7 @@ try {
   assert.match(await studio.locator('#sample').inputValue(),/星港/)
   await studio.locator('#sample').fill('沒有關鍵詞')
   await studio.locator('#results').getByText(/1 \/ 5 命中/).waitFor()
-  page.once('dialog',dialog=>dialog.accept('無關訊息'))
-  await click('[data-action=save-case]')
+  await respondDialog(page, () => click('[data-action=save-case]'), '無關訊息')
   await click('[data-action=batch-cases]')
   await studio.locator('#batch-results').getByText('星港規則 · 命中結果相符').waitFor()
   await studio.locator('#batch-results').getByText('無關訊息 · 命中結果相符').waitFor()
@@ -98,10 +97,9 @@ try {
   await click('[data-action=home]')
   const data=await page.evaluate(()=>fetch('/api/world-studio').then(r=>r.json()))
   assert.equal(data.books[0].entries[0].title,'測試世界')
-  page.once('dialog',dialog=>dialog.accept())
-  await studio.locator('#file').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
+  await respondDialog(page, () => studio.locator('#file').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
     name:'外部資料',entries:[{keys:['星港'],content:'<img src=x onerror=alert(1)>',constant:true,enabled:true}]
-  }))})
+  }))}))
   await studio.locator('[data-field=title]').waitFor()
   assert.equal(await studio.locator('[data-field=enabled]').isChecked(),false)
   await click('aside [data-action=test]')

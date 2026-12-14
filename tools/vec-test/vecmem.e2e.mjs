@@ -10,6 +10,7 @@
      新訊息自動進索引 → 「餘溫記憶」MCP 的 memory.search 也用向量找到 → 刪訊息、刪記憶、清除時索引跟著刪 →
      換成 /embeddings 能用 → 重建後搜尋走「你的 AI」的向量。
    需要 Playwright（Chromium）。 */
+import { respondDialog } from '../check/respond-dialog.mjs';
 import { readdirSync, readFileSync, statSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
@@ -289,8 +290,7 @@ async function run(BR) {
     const settings = await page(p, 'Settings.dc.html');
     const row = settings.locator('[data-wos="localdraft"]');
     ok(await row.getAttribute('aria-pressed')==='false','本機草稿預設關閉');
-    p.once('dialog',d=>d.accept());
-    await row.evaluate(el=>el.click());
+    await respondDialog(p, () => row.evaluate(el => el.click()));
     ok(await row.getAttribute('aria-pressed')==='true','確認後開啟本機草稿');
     const results=await settings.evaluate(()=>{
       const direct=()=>WOS.draftStore('direct',300);
@@ -313,8 +313,7 @@ async function run(BR) {
       return [restored, conflict, isolated, a.get('two')==='保留'&&!direct().get('two')];
     });
     results.forEach((r,i)=>ok(r,['重建草稿並隔離對話與類型','清空後舊編輯不覆寫','帳號隔離','寫入失敗保留記憶體文字'][i]));
-    p.once('dialog',d=>d.accept());
-    await row.evaluate(el=>el.click());
+    await respondDialog(p, () => row.evaluate(el => el.click()));
     ok(await settings.evaluate(()=>!Object.keys(localStorage).some(k=>k.startsWith('yw.localDraft.'))),'關閉並移除本機草稿');
     ok(!errs.length,'無頁面錯誤',errs);
     await ctx.close(); return;
@@ -606,11 +605,9 @@ async function run(BR) {
     const row=fr.locator('#ar-list article').filter({hasText:'m_vt_cat1'});
     await row.getByText('整理').click();
     await row.locator('[name=onDelete]').selectOption('remove');
-    p.once('dialog',d=>d.dismiss());
-    await row.locator('[type=submit]').click();
+    await respondDialog(p, () => row.locator('[type=submit]').click(), false);
     ok(!(await saved()).find(x=>x.messageId==='m_vt_cat1').onDelete,'取消不更改原設定');
-    p.once('dialog',d=>d.accept());
-    await row.locator('[type=submit]').click();
+    await respondDialog(p, () => row.locator('[type=submit]').click());
     ok((await saved()).find(x=>x.messageId==='m_vt_cat1').onDelete==='remove','確認同步刪除');
     await p.evaluate(()=>YWVecMem._app().bus.publish({type:'messages_removed',ids:['m_vt_cat1']}));
     ok((await saved()).length===5,'沒有刪除標記的通知不影響珍藏');
@@ -670,9 +667,7 @@ async function run(BR) {
   await fr.locator('#mdet [data-m="lock"]').click();
   await fr.locator('#mdet').waitFor({state:'detached'});
   await exhibit.dispatchEvent('contextmenu');
-  let question = '';
-  p.once('dialog', d => { question = d.message(); return d.dismiss(); });
-  await menu.getByText('刪除').click();
+  const question = await respondDialog(p, () => menu.getByText('刪除').click(), false);
   ok(question.includes('永久刪除') && await exhibit.isVisible(), '取消永久刪除保留記憶');
   await exhibit.dispatchEvent('contextmenu');
   await menu.getByText('修改').click();
@@ -752,9 +747,18 @@ async function run(BR) {
 
   console.log('\n私聊與群聊的記憶隔離');
   const other = await api(p, '/api/characters', { body: { name: '小晴', data: { age: 23 } } });
+  // 建群會非同步發出開場白。先獨立檢查這個請求，避免算進開啟共享後的第一則訊息。
+  LLM.calls.length = 0;
   const group = await api(p, '/api/conversations', { body: { title: '讀書群', members: [cid, other.body.character.id] } });
   const gid = group.body.id;
   ok(!!gid, '建立測試群聊', group.status);
+  const groupCalls = () => LLM.calls.filter(c => Array.isArray(c.groupMatches));
+  async function waitForGroup() {
+    for (let i = 0; i < 60 && !groupCalls().length; i++) await sleep(150);
+    return groupCalls();
+  }
+  const greeting = await waitForGroup();
+  ok(greeting.length === 1 && !greeting[0].groupMatches.length, '建群開場白不讀取私聊記憶');
   await p.evaluate(gid=>YWVecMem._app().db.run(
     "INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,NULL,0,'user','text',?,'{}',?)",
     'm_group_public',gid,'白塔集合',Date.now()-1000),gid);
@@ -766,8 +770,7 @@ async function run(BR) {
   const testGroup = async (shared) => {
     LLM.calls.length = 0;
     await api(p, '/api/conversations/' + gid + '/messages', { body: { text: '期末考和集合地點還記得嗎？' } });
-    for (let i=0; i<60 && !promptsWith(/讀書群/).length; i++) await sleep(150);
-    const calls=LLM.calls.filter(c=>c.groupMatches!==null && Array.isArray(c.groupMatches));
+    const calls = await waitForGroup();
     const matches=calls.flatMap(c=>c.groupMatches);
     ok(calls.length>0 && calls.every(c=>c.groupMatches.length===Number(shared) &&
       (!shared || c.groupMatches[0]==='讀書群集合地點在白塔')),
@@ -820,8 +823,7 @@ async function run(BR) {
   ok(promptsWith(/小澄/).length && !promptsWith(/【隱約想起的舊事】/).length, '關掉之後，聊天不再塞想起的舊事');
   await fr.evaluate(() => window.MM.render()); await sleep(500);
   await fr.click('[data-vm="on"]'); await sleep(300);
-  p.once('dialog', (d) => d.accept());
-  await fr.click('[data-vm="clear"]'); await sleep(1200);
+  await respondDialog(p, () => fr.click('[data-vm="clear"]')); await sleep(1200);
   const cnt4 = await p.evaluate((cid) => window.YWVecMem.count(cid), cid);
   ok(cnt4.total === 0, '按「清除」：這位角色的索引清空', cnt4);
   await fr.evaluate(() => document.getElementById('mvec').scrollIntoView({ block: 'start' }));
