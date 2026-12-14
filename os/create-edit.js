@@ -424,6 +424,8 @@
       row('cs-chatset', '聊天設定', chatSetSum(ch)) +
       row('cs-look', '聊天背景與氣泡', '進聊天室後，按右上角的「快速美化」') + '</div>';
     if (!E.locked) {
+      h += '<div class="cr-card"><h3 class="ce-h">匯出已儲存的角色設定</h3><p>兩種 JSON 都不附聊天、記憶、圖片、語音或世界書。V2 僅含名稱、背景、人格、場景、開場白、標籤與正向對話示例。</p>' +
+        '<div class="ce-two"><button class="cr-btn ce-b" data-act="cs-warmth">餘溫角色設定</button><button class="cr-btn ce-b" data-act="cs-v2">角色卡 V2</button></div></div>';
       h += libCard(cs, E);
       if (E.undo) h += '<div class="cr-card ce-undo"><h3 class="ce-h">上一次儲存</h3><p>' + esc(when(E.savedAt)) + ' 存的。如果改完覺得不對，可以回到那次儲存之前的內容。</p><button type="button" class="cr-btn ce-b" data-act="cs-undo">' + svg(IC_UNDO) + '回到這次儲存之前的內容</button></div>';
     }
@@ -894,6 +896,41 @@
     C.openSheet('<h3 id="sh-title">回到這次儲存之前的內容？</h3><p class="sub">' + esc(when(E.savedAt)) + ' 那次儲存改到的項目，會變回改之前的樣子。' + (E.dirty ? '現在還沒儲存的修改也會一起放棄。' : '') + '</p>' +
       '<div class="ce-two" style="margin-top:14px"><button type="button" class="cr-btn ce-b" data-act="cs-close">先不要</button><button type="button" class="cr-btn p ce-b" data-act="cs-undo-yes">回到之前的內容</button></div>', '[data-act="cs-close"]');
   };
+  function exportSavedCard(format) {
+    var E = S.edit;
+    if (!E || E.locked || !E.base || S.busy) return;
+    var d = clone(E.base), card;
+    if (format === 'v2') {
+      var examples = (d.examples || []).filter(function (r) { return r && !r.bad && r.q && r.a; });
+      card = { spec: 'chara_card_v2', spec_version: '2.0', data: {
+        name: d.name, description: d.background || '', personality: d.intro || '',
+        scenario: d.worldNote || '', first_mes: d.opening || '',
+        mes_example: examples.map(function (r) { return '<START>\n{{user}}: ' + r.q + '\n{{char}}: ' + r.a; }).join('\n'),
+        creator_notes: '', system_prompt: '', post_history_instructions: '', alternate_greetings: [],
+        tags: (d.tags || []).filter(function (t) { return typeof t === 'string'; }), creator: '', character_version: '1.0', extensions: {}
+      } };
+    } else {
+      var keys = Object.keys(C.blank()).concat(['distilled', 'post', 'xKeep', 'xMode', 'xBase']);
+      var exclude = ['id', 'at', 'memories', 'avatar', 'voice', 'voicePreset', 'voiceLang', 'rate', 'pitch', 'vsel', 'vt', 'social'];
+      d = Object.fromEntries(keys.filter(function (k) { return exclude.indexOf(k) < 0; }).map(function (k) { return [k, d[k]]; }));
+      d.pub = false;
+      d.share = 'private';
+      card = { app: 'warmth', version: 1, draft: d };
+      if (!confirm('餘溫角色設定包含角色秘密、關係與補充規則。請妥善保管，確定要下載嗎？')) return;
+    }
+    try {
+      var json = JSON.stringify(card, null, 2);
+      var checked = window.parent.ywMind.pm.secrets(json);
+      if (checked.hard || checked.kinds.length) return C.toast('設定含疑似敏感資料，請檢查後再匯出');
+      var link = document.createElement('a');
+      link.download = 'WARMTH-' + format + '.json';
+      link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      link.click();
+      setTimeout(function () { URL.revokeObjectURL(link.href); }, 2000);
+    } catch (err) { C.toast('無法檢查或下載角色卡，請重試'); }
+  }
+  A['cs-v2'] = function () { exportSavedCard('v2'); };
+  A['cs-warmth'] = function () { exportSavedCard('warmth'); };
   A['cs-undo-yes'] = undoLast;
   A['cs-close'] = function () { C.closeSheet(); };
   Object.keys(A_VER).forEach(function (k) { A[k] = A_VER[k]; });

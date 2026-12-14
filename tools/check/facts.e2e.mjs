@@ -737,6 +737,28 @@ try {
   assert.equal(pngBook.title, '星空');
   assert.equal(pngBook.enabled, false);
   assert.equal(pngBook.entries[0].content, '星河映在湖面上');
+  await creator.locator('.cr-done [data-act="cset"]').click();
+  for (const format of ['v2', 'warmth']) {
+    const button = creator.locator('[data-act="cs-' + format + '"]');
+    await button.waitFor();
+    if (format === 'warmth') page.once('dialog', d => d.accept());
+    const file = page.waitForEvent('download');
+    await button.click();
+    const card = JSON.parse(await readFile(await (await file).path(), 'utf8'));
+    assert.doesNotMatch(JSON.stringify(card), /星河映在湖面上|TestCredential|data:image|warmth.chat/);
+    if (format === 'v2') {
+      assert.equal(card.spec, 'chara_card_v2');
+      assert.equal(card.data.system_prompt, '');
+      assert.deepEqual(card.data.extensions, {});
+    } else {
+      assert.equal(card.draft.pub, false);
+      assert.equal(card.draft.memories, undefined);
+      assert.equal(card.draft.prefs, undefined);
+    }
+    const roundTrip = await editor.evaluate(input => YWCreate.fromCard(input), card);
+    assert.equal(roundTrip.name, '星野');
+    assert.match(roundTrip.intro, /喜歡散步/);
+  }
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {
