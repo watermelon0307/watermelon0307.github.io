@@ -152,21 +152,47 @@
   }
   function dsDistill() {
     var X = dsState(), CI = window.YWChatImport, c = X.conv;
-    var name = X.name.trim(), excerpt = c ? CI.excerpt(c, { me: '我', ai: name || (c.names && c.names[0]) || 'TA', limit: 24000 }) : clip(X.raw || '', 24000);
-    var prompt = (c ? '對話標題：' + c.title + '\n共 ' + c.messages.length + ' 則訊息' + (c.model ? '（模型：' + c.model + '）' : '') + '\n' : '這是一段沒有對話格式的角色設定或文字：\n') +
-      (name ? '使用者說這個角色叫：' + name + '\n' : '') + '\n' + excerpt;
+    if (S.busy) return;
+    var prompt, safe = null, changed = false;
+    try {
+      var scan = window.parent.ywMind.pm.secrets;
+      function clean(text) {
+        var result = scan(String(text || ''));
+        if (result.hard) { changed = true; return ''; }
+        if (result.clean !== text) changed = true;
+        return result.clean;
+      }
+      var name = X.name.trim();
+      if (name && clean(name) !== name) return toast('角色名稱含敏感資料，請修改後再試');
+      if (c) {
+        safe = { messages: [], title: clean(c.title || ''), model: clean(c.model || '') };
+        c.messages.forEach(function (m) {
+          var text = clean(m.text);
+          if (text.trim()) safe.messages.push({ role: m.role, text: text });
+        });
+        if (!safe.messages.length) return toast('沒有可安全整理的聊天，未送出');
+      }
+      var excerpt = safe ? CI.excerpt(safe, { me: '我', ai: name || clean(c.names && c.names[0] || '') || 'TA', limit: 24000 }) : clip(clean(X.raw || ''), 24000);
+      if (!excerpt.trim()) return toast('沒有可安全整理的內容，未送出');
+      prompt = (safe ? '對話標題：' + safe.title + '\n共 ' + safe.messages.length + ' 則訊息' + (safe.model ? '（模型：' + safe.model + '）' : '') + '\n' : '這是一段沒有對話格式的角色設定或文字：\n') +
+        (name ? '使用者說這個角色叫：' + name + '\n' : '') + '\n' + excerpt;
+      var check = scan(prompt);
+      if (check.hard) return toast('節錄含敏感內容，未送出');
+      if ((changed || check.clean !== prompt) && !confirm('已略過或遮蔽偵測到的敏感內容。要將處理後的節錄送給 AI 整理嗎？')) return;
+      prompt = check.clean;
+    } catch (err) { return toast('無法檢查聊天內容，未送出'); }
     S.busy = 'dsai'; render();
     ai(DS_SYS, prompt, 5000).then(function (t) {
       var j = pickJSON(t);
       if (!j) throw new Error('AI 回的內容讀不懂，再試一次');
-      X.d = dsDraft(j, c); X.note = (j.isRoleplay === false ? '這段比較像一般問答：把 DeepSeek 的說話方式整理成一位 AI 朋友。' : '從 ' + (c ? c.messages.length + ' 則聊天' : '你貼的設定') + '裡整理出 TA。') + '可以先用詳細創建檢查，再建立。';
+      X.d = dsDraft(j, c, safe); X.note = (j.isRoleplay === false ? '這段比較像一般問答：把 DeepSeek 的說話方式整理成一位 AI 朋友。' : '從 ' + (c ? c.messages.length + ' 則聊天' : '你貼的設定') + '裡整理出 TA。') + '可以先用詳細創建檢查，再建立。';
       X.step = 'done';
     }).catch(function (e) {
       toast(aiErr(e));
-      if (c) { X.d = dsDraft({}, c); X.note = 'AI 沒有整理成功，先用聊天記錄裡的原話做了一份基本設定，可以到詳細創建補完。'; X.step = 'done'; }
+      if (c) { X.d = dsDraft({}, c, safe); X.note = 'AI 沒有整理成功，先用聊天記錄裡的原話做了一份基本設定，可以到詳細創建補完。'; X.step = 'done'; }
     }).then(function () { S.busy = ''; render(); });
   }
-  function dsDraft(j, c) {
+  function dsDraft(j, c, safe) {
     var X = dsState(), d = C.blank();
     d.mode = 'adv'; d.sec = 'basic'; d.imported = true;
     d.name = str(X.name || j.name, 40);
@@ -187,7 +213,7 @@
     d.memories = arr(j.memories, 12, 200); if (!d.memories.length) d.memories = [''];
     d.rules = arr(j.rules, 6, 300);
     d.distilled = typeof j.distilled === 'string' ? j.distilled.trim().slice(0, 8000) : '';
-    var aiMsgs = c ? c.messages.filter(function (m) { return m.role === 'ai'; }) : [];
+    var aiMsgs = safe ? safe.messages.filter(function (m) { return m.role === 'ai'; }) : [];
     var avg = aiMsgs.length ? aiMsgs.reduce(function (n, m) { return n + m.text.length; }, 0) / aiMsgs.length : 0;
     d.length = avg > 160 ? 'long' : avg > 50 ? 'medium' : 'short';
     if (avg > 160) d.msgForm = '單則';

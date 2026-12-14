@@ -592,6 +592,36 @@ try {
   assert.equal(historyResult.success.count, 2);
   assert.deepEqual(historyResult.after.slice(3), historyResult.before);
   assert.equal(historyResult.duplicate, 400);
+  await page.evaluate(() => {
+    window.distillCalls = [];
+    YWVecMem._app().llm.get = () => ({ stream: async input => {
+      distillCalls.push(input.messages);
+      return '{"name":"小秋"}';
+    } });
+  });
+  await editor.evaluate(() => {
+    const C = YWCreate;
+    C.EXT.acts.ds();
+    Object.assign(C.S.ds, { step: 'conf', conv: {
+      title: 'api_key=TestCredential0123456789', model: 'offline', names: ['小秋'],
+      messages: [{ role: 'ai', text: '電話 0912345678' }, { role: 'ai', text: 'password=TestCredential' },
+        { role: 'user', text: '下次公園見' }] } });
+    C.render();
+  });
+  const distill = creator.locator('[data-act="dsgo"]');
+  page.once('dialog', d => d.dismiss());
+  await distill.click();
+  assert.equal(await page.evaluate(() => distillCalls.length), 0);
+  page.once('dialog', d => d.accept());
+  await distill.click();
+  await editor.waitForFunction(() => YWCreate.S.ds.step === 'done');
+  const distillInputs = await page.evaluate(() => distillCalls);
+  assert.equal(distillInputs.length, 1);
+  assert.match(JSON.stringify(distillInputs), /下次公園見/);
+  assert.doesNotMatch(JSON.stringify(distillInputs), /TestCredential|0912345678/);
+  const voiceExample = await editor.evaluate(() => YWCreate.S.ds.d.distilled);
+  assert.match(voiceExample, /電話略/);
+  assert.doesNotMatch(voiceExample, /TestCredential|0912345678/);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {
