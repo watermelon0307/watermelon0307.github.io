@@ -90,6 +90,10 @@ class ThemeStudio {
     this.container.innerHTML = templateMarkup(); this.root = this.container.querySelector('[data-theme-studio]');
     this.root.addEventListener('click', this.handleClick); this.root.addEventListener('input', this.handleInput); this.root.addEventListener('change', this.handleChange);
     this.root.querySelector('[data-file]').addEventListener('change', this.handleFile); window.addEventListener('resize', this.handleResize); window.addEventListener('keydown', this.handleKey);
+    this.flushHidden = () => this.autosaver?.flush().catch(() => {});
+    this.visibility = () => { if (window.document.hidden) this.flushHidden(); };
+    window.addEventListener('pagehide', this.flushHidden);
+    window.document.addEventListener('visibilitychange', this.visibility);
     this.projects = await this.repository.listProjects(); let document = null;
     const latest = [...this.projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]; if (latest) document = await this.repository.getDraft(latest.id);
     this.setDocument(document || forkTheme(this.official['liquid-aurora'], `my-theme-${Date.now().toString(36)}`, '我的 Liquid Aurora'), { save: !document });
@@ -178,6 +182,7 @@ class ThemeStudio {
   setSaveStatus(status, detail) {
     const labels = { unsaved: 'UNSAVED', saving: 'SAVING…', saved: 'SAVED / LOCAL', error: 'SAVE ERROR', conflict: 'CONFLICT' }, text = labels[status] || status.toUpperCase();
     const draft = this.root?.querySelector('[data-draft-status]'), save = this.root?.querySelector('[data-save-state]'); if (draft) draft.textContent = text; if (save) { save.textContent = text; save.className = status === 'error' || status === 'conflict' ? 'error' : status === 'saved' ? 'live' : ''; }
+    if (status === 'error') this.renderLibrary();
     if (status === 'error') this.toast(`保存失敗：${detail?.message || '未知錯誤'}；已嘗試保留救援副本。`, true);
   }
   renderStatus() {
@@ -192,7 +197,33 @@ class ThemeStudio {
     const library = this.root?.querySelector('[data-library]'); if (!library) return;
     const officialRows = Object.values(this.official).map(doc => `<button class="ts-template${this.draft?.parent?.id === doc.id && !this.projects.some(p => p.id === this.draft?.id) ? ' active' : ''}" data-official="${doc.id}"><span class="ts-swatch" style="background:${doc.tokens.primitive['color.bg'].value}"><i style="background:${doc.tokens.primitive['color.accent'].value}"></i></span><span><strong>${esc(doc.name)}</strong><code>${doc.id}</code></span><span class="ts-mode">${doc.defaultMode}</span></button>`).join('');
     const drafts = [...this.projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(project => `<button class="ts-template${project.id === this.draft?.id ? ' active' : ''}" data-draft="${esc(project.id)}"><span class="ts-swatch" style="background:#1e1e24"><i style="background:#00aaff"></i></span><span><strong>${esc(project.name)}</strong><code>rev ${project.revision} · ${esc(project.id)}</code></span><span class="ts-mode">draft</span></button>`).join('');
-    library.innerHTML = `<div class="ts-section-label">Official templates · 8</div>${officialRows}<div class="ts-section-label">Private drafts · ${drafts.length}</div>${drafts || '<div class="ts-empty">編輯官方模板會建立私人草稿。</div>'}`;
+    library.innerHTML = `<div data-rescues></div><div class="ts-section-label">Official templates · 8</div>${officialRows}<div class="ts-section-label">Private drafts · ${drafts.length}</div>${drafts || '<div class="ts-empty">編輯官方模板會建立私人草稿。</div>'}`;
+    const panel = library.querySelector('[data-rescues]');
+    try {
+      const rows = await this.repository.listRescues();
+      if (!rows.length || !panel.isConnected) return;
+      panel.innerHTML = '<div class="ts-section-label">救援副本 · 另存新草稿</div>';
+      for (const row of rows) {
+        const button = document.createElement('button');
+        button.className = 'ts-template';
+        button.type = 'button';
+        button.textContent = '恢復 · ' + (row.document?.name || '未命名') + ' · ' + new Date(row.updatedAt).toLocaleString();
+        button.onclick = async () => {
+          button.disabled = true;
+          try {
+            const copy = await this.repository.recoverCopy(row);
+            this.projects = await this.repository.listProjects();
+            await this.renderLibrary();
+            this.toast('已新增本機草稿「' + copy.name + '」，未套用');
+          } catch (error) {
+            this.toast(error.message, true);
+            await this.renderLibrary();
+          }
+        };
+        panel.append(button);
+      }
+    } catch { panel.textContent = '暫時無法讀取救援副本'; }
+
   }
   renderInspector() {
     if (!this.root || !this.draft) return;
@@ -365,6 +396,8 @@ class ThemeStudio {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); this.root.querySelector('[data-action="save"]')?.click(); }
   }
   async dispose() {
+    window.removeEventListener('pagehide', this.flushHidden);
+    document.removeEventListener('visibilitychange', this.visibility);
     if (this.disposed) return; this.disposed = true; clearTimeout(this.toastTimer); this.unsubscribe?.(); await this.autosaver?.flush().catch(() => {}); await this.autosaver?.dispose();
     this.runtime?.dispose(); this.root?.removeEventListener('click', this.handleClick); this.root?.removeEventListener('input', this.handleInput); this.root?.removeEventListener('change', this.handleChange); window.removeEventListener('resize', this.handleResize); window.removeEventListener('keydown', this.handleKey);
     this.activation.controller?.abort(); this.repository.dispose(); this.container.innerHTML = ''; this.root = null;

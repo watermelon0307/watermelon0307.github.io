@@ -84,6 +84,35 @@ export class ThemeRepository {
   async saveSetting(key, value) { await this.tx(['settings'], 'readwrite', '保存設定', tx => request(tx.objectStore('settings').put({ key, value: safeClone(value), updatedAt: new Date().toISOString() }))); }
   async getSetting(key) { const record = await this.tx(['settings'], 'readonly', '讀取設定', tx => request(tx.objectStore('settings').get(key))); return record?.value ?? null; }
   async saveRecovery(key, document, reason) { await this.tx(['recovery'], 'readwrite', '保存救援副本', tx => request(tx.objectStore('recovery').put({ key, document: safeClone(document), reason, updatedAt: new Date().toISOString() }))); }
+  async listRescues() {
+    const rows = await this.tx(['recovery'], 'readonly', '讀取救援列表', tx => request(tx.objectStore('recovery').getAll()));
+    return rows.filter(row => typeof row.key === 'string' && row.key.startsWith('rescue:'))
+      .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  }
+  async recoverCopy(snapshot) {
+    return this.tx(['recovery', 'drafts', 'projects', 'settings'], 'readwrite', '恢復主題草稿', async tx => {
+      const rescue = tx.objectStore('recovery');
+      const row = await request(rescue.get(snapshot.key));
+      if (!row || !row.key.startsWith('rescue:') || JSON.stringify(row) !== JSON.stringify(snapshot))
+        throw new ThemeStorageError('CONFLICT', '副本已變更或已恢復，請重新查看列表');
+      const doc = row.document;
+      if (!doc || doc.official || !validateDocument(doc).valid)
+        throw new ThemeStorageError('VALIDATION', '救援副本驗證失敗，已保留原資料');
+      const original = doc.id;
+      doc.id = 'restored-' + crypto.randomUUID();
+      doc.name = '恢復 · ' + doc.name;
+      doc.revision = 1;
+      if (!validateDocument(doc).valid) throw new ThemeStorageError('VALIDATION', '無法建立有效草稿');
+      const updatedAt = new Date().toISOString();
+      await request(tx.objectStore('drafts').add({ projectId: doc.id, document: doc, updatedAt }));
+      await request(tx.objectStore('projects').add({ id: doc.id, name: doc.name, revision: doc.revision, updatedAt, schemaVersion: doc.schemaVersion }));
+      const settings = tx.objectStore('settings');
+      const meta = await request(settings.get('package:' + original));
+      if (meta) await request(settings.add({ ...meta, key: 'package:' + doc.id, updatedAt }));
+      await request(rescue.delete(row.key));
+      return doc;
+    });
+  }
   async getRecovery(key) { return this.tx(['recovery'], 'readonly', '讀取救援副本', tx => request(tx.objectStore('recovery').get(key))); }
   async saveVersion(projectId, version) {
     if (!version?.versionId || !version?.hash || !version?.document) throw new ThemeStorageError('VALIDATION', '版本快照資料不完整');
@@ -171,7 +200,7 @@ export class DraftAutosaver {
         clearTimeout(this.timer);
         this.timer = null;
         this.pending ??= document;
-        await this.repository.saveRecovery(`rescue:${document.id}`, this.pending, error.code).catch(() => {});
+        await this.repository.saveRecovery(`rescue:${document.id}:${this.source}`, this.pending, error.code).catch(() => {});
         this.onStatus('error', error);
         throw error;
       }
