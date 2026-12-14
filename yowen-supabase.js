@@ -437,17 +437,20 @@
         const work = (async () => (await client()).auth.getSession())();
         work.catch(() => {});   // 超過時間之後才失敗的那一次：已經處理過了，不要變成沒人接的錯誤
         try { result = await Promise.race([work, late]); } finally { clearTimeout(timer); }
+        if (result?.error) throw result.error;
+        return accountFrom(result?.data?.session?.user);
       } catch (error) {
-        const e = translated(error), stored = storedSession();
-        if ((e.kind === "network" || e.kind === "library") && stored) return { ...accountFrom(stored.user), offline: true, reason: e.kind };
-        throw e;
+        const status = Number(error?.status ?? error?.statusCode);
+        // 服務故障的訊息也可能提及 refresh token，不能據此判定帳號失效。
+        const failure = status >= 500 || status === 408
+          ? kindError("server", "登入服務暫時無法使用，請稍後再試。")
+          : translated(error);
+        if (["network", "library", "server", "rate"].includes(failure.kind)) {
+          const account = accountFrom(storedSession()?.user);
+          if (account) return { ...account, offline: true, reason: failure.kind };
+        }
+        throw failure;
       }
-      if (result?.error) {
-        const e = translated(result.error), stored = storedSession();
-        if (e.kind === "network" && stored) return { ...accountFrom(stored.user), offline: true, reason: "network" };
-        throw e;
-      }
-      return accountFrom(result?.data?.session?.user);
     }
 
     async function subscribe(callback) {

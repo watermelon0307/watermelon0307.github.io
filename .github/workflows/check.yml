@@ -44,6 +44,7 @@ jobs:
         run: |
           node tools/relay-test/yw-relay.test.mjs
           node tools/relay-test/messages.test.mjs
+          node tools/relay-test/restore-login.test.mjs
           node tools/cloud-save-test/cloud-save.test.mjs
           node tools/cloud-save-test/transfer.test.mjs
           node tools/cloud-save-test/chat-queue.test.mjs
