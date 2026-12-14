@@ -672,16 +672,27 @@
   var TL = [['zh-Hant', '繁體中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文']];
   function translate(txt) {
     var src = /[぀-ヿ]/.test(txt) ? 'ja' : /[가-힯]/.test(txt) ? 'ko' : /[一-鿿]/.test(txt) ? 'zh' : 'en', def = src === 'zh' ? 'en' : 'zh-Hant', result = '';
+    var sequence = 0;
     def = window.WarmthLanguages?.get('target') || def;
     var go = function (to) {
       var box = $('.g-trres'); if (!box) return;
       $$('[data-sx="to"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === to)); });
+      var request = ++sequence;
+      result = '';
+      var name = (TL.find(function (l) { return l[0] === to; }) || TL[0])[1];
+      box.lang = to;
+      box.previousElementSibling.textContent = '譯文 · ' + name;
       if (S.mock) { box.innerHTML = '<span class="g-hint">翻譯要用 AI。到「設定 → AI 服務」設好就能翻譯。</span>'; return; }
       box.innerHTML = '<span class="g-hint">翻譯中…</span>';
-      var name = (TL.filter(function (l) { return l[0] === to; })[0] || TL[0])[1];
-      api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣與表情符號。只輸出譯文。', prompt: txt.slice(0, 2000), maxTokens: 900 } }).then(function (r) { result = String(r && r.text || '').trim(); var bx = $('.g-trres'); if (bx) bx.textContent = result || '（沒有翻出來）'; }, function (e) { var bx = $('.g-trres'); if (bx) bx.textContent = '翻譯失敗：' + e.message; });
+      api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣與表情符號。只輸出譯文。', prompt: Array.from(txt).slice(0, 2000).join(''), maxTokens: 900 } }).then(function (r) {
+        if (request !== sequence || box !== $('.g-trres')) return;
+        result = String(r && r.text || '').trim();
+        box.textContent = result || '（沒有翻出來）';
+      }, function (e) {
+        if (request === sequence && box === $('.g-trres')) box.textContent = '翻譯失敗：' + e.message;
+      });
     };
-    sheet(sheetHead('翻譯') + '<div class="g-sbody"><p class="g-src">' + esc(txt.slice(0, 300)) + '</p><div class="g-chips">' + TL.map(function (l) { return '<button type="button" class="g-chip" data-sx="to" data-v="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '</div><div class="g-trres"></div><div class="g-row2"><button type="button" class="g-btn" data-sx="close">關閉</button><button type="button" class="g-btn p" data-sx="cp">複製譯文</button></div></div>', '翻譯', function (k, b) {
+    sheet(sheetHead('翻譯') + '<div class="g-sbody"><b>原文</b>' + (Array.from(txt).length > 2000 ? '（AI 僅翻譯前 2000 字）' : '') + '<p class="g-src" style="max-height:22vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere" tabindex="0" dir="auto">' + esc(txt) + '</p><div class="g-chips">' + TL.map(function (l) { return '<button type="button" class="g-chip" data-sx="to" data-v="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '</div><b data-tr-label>譯文</b><div class="g-trres" aria-live="polite" dir="auto"></div><div class="g-row2"><button type="button" class="g-btn" data-sx="close">關閉</button><button type="button" class="g-btn p" data-sx="cp">複製譯文</button></div></div>', '翻譯', function (k, b) {
       if (k === 'to') go(b.getAttribute('data-v')); else if (k === 'cp') { if (result) copy(result); else toast('還沒有譯文'); }
     });
     go(def);

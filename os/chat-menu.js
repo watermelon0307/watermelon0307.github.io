@@ -719,24 +719,32 @@
     function translate(txt, sub) {
       var src = guessLang(txt), ui = uiLang(), def = (src === 'zh' && /^zh/.test(ui)) || src === ui ? 'en' : ui;
       if (src === 'en' && def === 'en') def = 'zh-Hant';
-    def = window.WarmthLanguages?.get('target') || def;
+      var sequence = 0;
+      def = window.WarmthLanguages?.get('target') || def;
       var paint = function (target, body) {
-        return '<div class="xm-peek"><b>翻譯</b><p>' + esc(txt).slice(0, 300) + '</p></div><div class="xm-chips">' + TL.map(function (l) { return '<button type="button" class="xm-chip" data-xm="to" data-v="' + l[0] + '" aria-pressed="' + (l[0] === target) + '">' + l[1] + '</button>'; }).join('') + '</div>' +
-          '<div class="xm-tr" aria-live="polite">' + body + '</div><div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button><button type="button" class="xm-btn p" data-xm="cp">複製譯文</button></div>';
+        return '<div class="xm-peek"><b>原文</b>' + (Array.from(txt).length > 2000 ? '（AI 僅翻譯前 2000 字）' : '') + '<p style="max-height:22vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere" tabindex="0" dir="auto">' + esc(txt) + '</p></div><div class="xm-chips">' + TL.map(function (l) { return '<button type="button" class="xm-chip" data-xm="to" data-v="' + l[0] + '" aria-pressed="' + (l[0] === target) + '">' + l[1] + '</button>'; }).join('') + '</div>' +
+          '<b data-tr-label>譯文</b><div dir="auto" class="xm-tr" aria-live="polite">' + body + '</div><div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button><button type="button" class="xm-btn p" data-xm="cp">複製譯文</button></div>';
       };
       var result = '';
       var go = function (target) {
         sheet.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯中…</span>';
         sheet.querySelectorAll('[data-xm="to"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === target)); });
         var me = sheet, name = (TL.filter(function (l) { return l[0] === target; })[0] || TL[0])[1];
+        var request = ++sequence, box = me.querySelector('.xm-tr');
+        result = '';
+        box.lang = target;
+        box.previousElementSibling.textContent = (sub && target === 'zh-Hant' ? '現有字幕 · ' : '譯文 · ') + name;
+        function active() { return sheet === me && request === sequence && box === me.querySelector('.xm-tr'); }
         if (sub && target === 'zh-Hant') { result = String(sub); me.querySelector('.xm-tr').textContent = result; return; }   // 已經有中文字幕：不用再花一次翻譯
         noAI().then(function (mock) {
-          if (mock) { if (sheet === me) me.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯要用 AI。目前還沒設定 AI，到「設定 → AI 服務」設好就能翻譯。</span>'; return; }
-          return api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣、表情符號與口語感。只輸出譯文，不要解釋，不要加引號。', prompt: txt.slice(0, 2000), maxTokens: 900 } }).then(function (r) {
+          if (!active()) return;
+          if (mock) { me.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯要用 AI。目前還沒設定 AI，到「設定 → AI 服務」設好就能翻譯。</span>'; return; }
+          return api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣、表情符號與口語感。只輸出譯文，不要解釋，不要加引號。', prompt: Array.from(txt).slice(0, 2000).join(''), maxTokens: 900 } }).then(function (r) {
+            if (!active()) return;
             result = String(r && r.text || '').trim();
-            if (sheet === me) me.querySelector('.xm-tr').textContent = result || '（沒有翻出來，再試一次）';
+            box.textContent = result || '（沒有翻出來，再試一次）';
           });
-        }).catch(function (e) { if (sheet === me) me.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯失敗：' + esc(e.message) + '</span>'; });
+        }).catch(function (e) { if (active()) box.innerHTML = '<span class="xm-wait">翻譯失敗：' + esc(e.message) + '</span>'; });
       };
       openSheet(paint(def, ''), '翻譯', function (k, b) {
         if (k === 'to') go(b.getAttribute('data-v'));
