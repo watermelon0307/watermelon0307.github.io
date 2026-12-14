@@ -629,3 +629,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 塗山紅紅 | /avatars/foxmatch-honghong.jpg | [日語版第 14 集](https://i2.hdslb.com/bfs/archive/3be9b39a0fb40058839e380b12d2caddfd3fc69d.jpg) |
 | 東方月初 | /avatars/foxmatch-dongfang.jpg | [日語版第 11 集右側](https://i1.hdslb.com/bfs/archive/91ade35484f121348430eecc00a465927431f90f.jpg) |
 | 王權富貴 | /avatars/foxmatch-fugui.jpg | [日語版第 21 集左側](https://i2.hdslb.com/bfs/archive/430279f252eecca0e5e0f0848c6d9a5d99f2983d.jpg) |
+
+## 全職高手・葉修、黃少天、喻文州角色頭像
+
+蝴蝶藍原作。頭像採 TVmaze 收錄的《全職高手》動畫第一季[第 9 集](https://www.tvmaze.com/episodes/1170505/the-kings-avatar-1x09-public-enemy)、[第 6 集](https://www.tvmaze.com/episodes/1152011/the-kings-avatar-1x06-blade-master)、[第 10 集](https://www.tvmaze.com/episodes/1170506/the-kings-avatar-1x10-master-tacticians-strategy)分集圖。第一季中文配音與選手資料參考 [Bangumi 角色頁](https://bgm.tv/subject/153196/characters)及其人物條目，未逐項核對原作附錄與動畫片尾。個人心境、故事與對話為二創。角色及圖片權利歸原權利人，未核實公開再散布權利，圖片不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 葉修 | /avatars/kavatar-yexiu.jpg | [第一季第 9 集左側](https://static.tvmaze.com/uploads/images/original_untouched/114/285269.jpg) |
+| 黃少天 | /avatars/kavatar-shaotian.jpg | [第一季第 6 集](https://static.tvmaze.com/uploads/images/original_untouched/576/1441445.jpg) |
+| 喻文州 | /avatars/kavatar-wenzhou.jpg | [第一季第 10 集左側](https://static.tvmaze.com/uploads/images/original_untouched/115/288021.jpg) |

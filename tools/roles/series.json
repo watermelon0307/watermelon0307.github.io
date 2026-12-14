@@ -634,5 +634,48 @@
         "cast": "桐井大介"
       }
     }
+  },
+  "kavatar": {
+    "title": "全職高手",
+    "en": "The King's Avatar",
+    "author": "蝴蝶藍",
+    "count": 3,
+    "chapters": true,
+    "world": "urban",
+    "portraitFocus": {
+      "yexiu": 19,
+      "shaotian": 50,
+      "wenzhou": 19
+    },
+    "imageCredit": "使用 TVmaze 收錄的動畫分集畫面。第一季中文配音依 Bangumi 作品資料，選手資料參考其人物條目，尚未逐一核實原著附錄及片尾",
+    "labels": {
+      "tv1_09": "第一季第 9 集左側",
+      "tv1_06": "第一季第 6 集",
+      "tv1_10": "第一季第 10 集左側"
+    },
+    "sources": {
+      "tv1_09": "https://static.tvmaze.com/uploads/images/original_untouched/114/285269.jpg",
+      "tv1_06": "https://static.tvmaze.com/uploads/images/original_untouched/576/1441445.jpg",
+      "tv1_10": "https://static.tvmaze.com/uploads/images/original_untouched/115/288021.jpg"
+    },
+    "profiles": {
+      "yexiu": {
+        "zhCast": "阿杰（第一季）",
+        "birthday": "05-29",
+        "height": "178 cm",
+        "blood": "AB"
+      },
+      "shaotian": {
+        "zhCast": "葉清（第一季）",
+        "birthday": "08-10",
+        "height": "176 cm"
+      },
+      "wenzhou": {
+        "zhCast": "夏磊（第一季）",
+        "birthday": "02-10",
+        "height": "178 cm",
+        "blood": "O"
+      }
+    }
   }
 }
