@@ -470,3 +470,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 魏無羨 | /avatars/mdzs-wuxian.jpg | [羨雲篇第 3 集・4](https://mdzs.jp/anime/assets/img/story/18/04.jpg) |
 | 藍忘機 | /avatars/mdzs-wangji-right.jpg | [完結篇第 8 集・3](https://mdzs.jp/anime/assets/img/story/31/03.jpg) |
 | 江澄 | /avatars/mdzs-jiangcheng.jpg | [羨雲篇第 3 集・1](https://mdzs.jp/anime/assets/img/story/18/01.jpg) |
+
+## 魔道祖師・藍曦臣、金光瑤、聶懷桑角色頭像
+
+人物與聲優參考[動畫人物關係圖](https://mdzs.jp/anime/character/)、[製作名單](https://mdzs.jp/anime/staffcast/)與[完結篇第八話](https://mdzs.jp/anime/story/31.html)。三張日版官網分集劇照保留原檔，©2020 Shenzhen Tencent Computer Systems Company Limited。官網註明禁止未經授權使用，未核實另行使用和再散布權利，圖片不適用本專案授權。舊譜、名冊與扇面的故事及對話均為二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 藍曦臣 | /avatars/mdzs-xichen.jpg | [完結篇第 6 集・3](https://mdzs.jp/anime/assets/img/story/29/03.jpg) |
+| 金光瑤 | /avatars/mdzs-guangyao.jpg | [完結篇第 10 集・5](https://mdzs.jp/anime/assets/img/story/33/05.jpg) |
+| 聶懷桑 | /avatars/mdzs-huaisang.jpg | [羨雲篇第 3 集・5](https://mdzs.jp/anime/assets/img/story/18/05.jpg) |
