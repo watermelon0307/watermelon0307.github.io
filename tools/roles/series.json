@@ -1101,5 +1101,53 @@
       "tuye": 24
     },
     "imageCredit": "頭像取自嗶哩嗶哩《有獸焉》官方動畫的分集封面，保留原有片名字樣。配音採用動畫版名單"
+  },
+  "baiyao": {
+    "labels": {
+      "2_2": "《京師篇》第 2 話〈拈花（下）〉第 2 張",
+      "1_2": "《京師篇》第 1 話〈拈花（上）〉第 2 張",
+      "9_3": "《京師篇》第 9 話〈龍雀（上）〉第 3 張"
+    },
+    "profiles": {
+      "taoyao": {
+        "zhCast": "趙小雙",
+        "cast": "東山奈央"
+      },
+      "moya": {
+        "zhCast": "常蓉珊",
+        "cast": "村瀨步"
+      },
+      "liu": {
+        "zhCast": "曹雲圖",
+        "cast": "河西健吾"
+      }
+    },
+    "sources": {
+      "2_2": "https://b8station.tv/hyakuyoufu/3assets/images/story/story2_2.webp",
+      "1_2": "https://b8station.tv/hyakuyoufu/3assets/images/story/story1_2.webp",
+      "9_3": "https://b8station.tv/hyakuyoufu/3assets/images/story/story9_3.webp"
+    },
+    "count": 3,
+    "chapters": true,
+    "students": [
+      "taoyao",
+      "moya"
+    ],
+    "title": "百妖譜",
+    "author": "裟欏雙樹",
+    "en": "Fairies Albums",
+    "world": "ancient",
+    "category": "fantasy",
+    "portraitFocus": {
+      "taoyao": 49,
+      "moya": 46,
+      "liu": 46
+    },
+    "imageFormats": {
+      "taoyao": "webp",
+      "moya": "webp",
+      "liu": "webp"
+    },
+    "imageCredit": "頭像取自日本播出版 B8station《百妖譜 京師篇》分集劇照，配音採動畫中日版本"
   }
 }

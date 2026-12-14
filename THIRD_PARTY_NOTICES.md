@@ -753,3 +753,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 辟邪 | /avatars/youshou-bixie.jpg | [第 25 話《辟邪登場》・動畫分集封面](https://i0.hdslb.com/bfs/archive/32fba50c68df553caebd8fb06e621e5fdfb65060.jpg) |
 | 四不像 | /avatars/youshou-sibuxiang.jpg | [第 72 話《貔貅心鎖》・動畫分集封面](https://i0.hdslb.com/bfs/archive/39a35b648fe7bfb8c636af634170b84af5b42166.jpg) |
 | 兔爺 | /avatars/youshou-tuye.jpg | [第 13 話《洞中的秘密》・動畫分集封面](https://i0.hdslb.com/bfs/archive/813ba132d277cdf3dcf1acbc4b7687cedf3bdcd8.jpg) |
+
+## 《百妖譜》桃夭、磨牙、柳公子角色頭像
+
+裟欏雙樹原作。[B8station《百妖譜 第３期京師篇》官網](https://b8station.tv/hyakuyoufu/)、[人物與日語配音](https://b8station.tv/hyakuyoufu/3assets/js/characters.js)、[劇情與劇照清單](https://b8station.tv/hyakuyoufu/3assets/js/story.js)，另參考[中配動畫與廣播劇名單](https://zh.moegirl.org.cn/百妖谱)。© bilibili。劇照保留原始 WebP，權利歸原權利人，圖片不適用專案授權，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 桃夭 | /avatars/baiyao-taoyao.webp | [《京師篇》第 2 話〈拈花（下）〉第 2 張](https://b8station.tv/hyakuyoufu/3assets/images/story/story2_2.webp) |
+| 磨牙 | /avatars/baiyao-moya.webp | [《京師篇》第 1 話〈拈花（上）〉第 2 張](https://b8station.tv/hyakuyoufu/3assets/images/story/story1_2.webp) |
+| 柳公子 | /avatars/baiyao-liu.webp | [《京師篇》第 9 話〈龍雀（上）〉第 3 張](https://b8station.tv/hyakuyoufu/3assets/images/story/story9_3.webp) |
