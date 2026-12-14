@@ -110,6 +110,26 @@ try {
     document.querySelector('#lbsheet .lb-dim').click();
     return [lib.sheetWrap.hidden,lib.sheetWrap.childElementCount,lib.close()];
   }),[true,0,false]);
+  // 讓 close() 和下一次右鍵在同一個工作中發生，確實走到舊 close 事件尚未派送的情形。
+  const reopened=await page.evaluate(async()=>{
+    const {registerMenu}=await import('./context-menu.js');
+    const item=document.createElement('button');
+    item.id='quick-reopen'; document.body.appendChild(item);
+    let value=0;
+    const off=registerMenu('#quick-reopen',()=>[{label:'次數'+value,run:()=>value++}]);
+    const open=()=>item.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    open();
+    document.querySelector('.warmth-context[open] button').click();
+    open();
+    const current=document.querySelector('.warmth-context[open]');
+    const count=document.querySelectorAll('.warmth-context').length;
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+    const result=[value,count,current?.textContent.trim(),current?.open,current?.contains(document.activeElement)];
+    current?.close(); off(); item.remove();
+    return result;
+  });
+  assert.deepEqual(reopened,[1,1,'次數1',true,true]);
+  console.log('✓ 同步重開快捷選單，舊視窗關閉事件沒有移走新焦點');
   assert.deepEqual(errors,[]);
   assert.deepEqual(writes,[]);
   console.log('✓ 角色庫連續關閉與重開、標題轉義、鍵盤與遮罩、減少動態、未寫入外部服務');

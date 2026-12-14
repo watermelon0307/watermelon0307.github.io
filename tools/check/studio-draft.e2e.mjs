@@ -83,7 +83,11 @@ try {
   assert.equal(await page.locator(tintSelector).inputValue(), '#556677');
   const conflict = await page.evaluate(async () => {
     const studio = window.__warmthThemeStudio;
-    const record = await studio.repository.getRecovery('rescue:' + studio.draft.id);
+    // 同一草稿可同時存有不同分頁的救援版本，只讀取發生衝突的這一份。
+    const key = 'rescue:' + studio.draft.id + ':' + studio.autosaver.source;
+    const record = await studio.repository.getRecovery(key);
+    if (!record || record.document.id !== studio.draft.id) throw Error('衝突分頁的救援副本遺失');
+    if (!(await studio.repository.listRescues()).some(row => row.key === key)) throw Error('復原面板找不到衝突副本');
     const durable = await studio.repository.getDraft(studio.draft.id);
     return [studio.draft.id, record.reason, studio.material(record.document).tint, studio.material(durable).tint];
   });

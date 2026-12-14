@@ -15,7 +15,9 @@ function show({node,resolve},x,y){
   const actions=resolve(node)
   if(actions?.present)return actions.present(node)
   if(!actions?.length)return
+  // close 事件延至下一幀才派送。重新開啟時移除舊節點，避免殘留兩份選單。
   active?.close()
+  active?.remove()
   const menu=document.createElement('dialog')
   active=menu
   menu.className='warmth-context'
@@ -81,7 +83,7 @@ document.addEventListener('contextmenu',e=>{
   if(!target||e.defaultPrevented)return
   e.preventDefault();cancel()
   if(suppress?.node===target.node&&performance.now()<suppress.until)return
-  if(!active)show(target,e.clientX,e.clientY)
+  if(!active?.open)show(target,e.clientX,e.clientY)
 })
 document.addEventListener('keydown',e=>{
   if(e.key!=='ContextMenu'&&!(e.shiftKey&&e.key==='F10'))return

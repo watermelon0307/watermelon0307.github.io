@@ -678,18 +678,31 @@ try {
   assert.equal(await creator.locator('[data-import-books]').isChecked(), false);
   await creator.locator('[data-import-books]').check();
   const runBatch = creator.locator('[data-act="impbatch"]'), priorBatch = await counts();
-  page.once('dialog', d => d.dismiss());
-  await runBatch.click();
+  // 批次需先取得鎖、計算摘要才會 confirm。不能用 click 完成或資料列未變當作已取消。
+  async function confirmBatch(accept) {
+    const [message] = await Promise.all([
+      page.waitForEvent('dialog').then(async dialog => {
+        const text = dialog.message();
+        if (accept) await dialog.accept();
+        else await dialog.dismiss();
+        return text;
+      }),
+      runBatch.click()
+    ]);
+    assert.match(message, /將逐張私人建立 5 張卡中的新角色/);
+    assert.match(message, /世界書為停用草稿/);
+    await editor.waitForFunction(() => !YWCreate.S.busy);
+    assert.ok(await runBatch.isEnabled());
+  }
+  await confirmBatch(false);
   assert.deepEqual(await counts(), priorBatch);
-  page.once('dialog', d => d.accept());
-  await runBatch.click();
+  await confirmBatch(true);
   await creator.getByText('5 · 晴空 · 已建立，世界書草稿 1 條').waitFor();
   assert.equal((await counts())[0], priorBatch[0] + 2);
   const batchRows = creator.locator('[data-batch-results]');
   assert.equal(await batchRows.getByText('略過，同名角色', {exact:false}).count(), 2);
   assert.match(await batchRows.textContent(), /缺少名稱/);
-  page.once('dialog', d => d.accept());
-  await runBatch.click();
+  await confirmBatch(true);
   await creator.getByText('5 · 晴空 · 略過，同名角色').waitFor();
   assert.equal((await counts())[0], priorBatch[0] + 2);
   assert.deepEqual(await originalData(), originalRow);
