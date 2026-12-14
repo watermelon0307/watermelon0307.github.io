@@ -642,6 +642,16 @@ async function run(BR) {
   ok(await dm.evaluate(id=>Object.values(WOS.instance().__live.convOf).some(c=>c.id===id&&c.title==='改名 <分支>'),branchId),'重新命名後保留名稱並以鍵盤切回原對話');
   const wrong=await api(p,'/api/conversations/'+branchId+'/branches',{body:{title:'錯誤起點',messageId:'m_branch_point'}});
   ok(wrong.status===404,'拒絕跨對話分支起點',wrong.status);
+  const editText=(id,text)=>api(p,'/api/messages/m_branch_'+id,{method:'PUT',body:{text}});
+  const edited=await editText('point','新版');
+  ok(edited.status===200&&!!edited.body.branchId,'編輯舊訊息自動保存分支',edited.status);
+  const preserved=await p.evaluate(([id,src])=>{
+    const db=YWVecMem._app().db;
+    return [id,src].map(k=>db.all('SELECT content FROM messages WHERE conversation_id=? ORDER BY rowid',k).map(r=>r.content).join('|'));
+  },[edited.body.branchId,branchConv]);
+  ok(preserved[0]==='first|point|later'&&preserved[1]==='first|recalled|新版|later','保留原文與後續可見文字，不包含收回訊息',preserved);
+  const same=await editText('point','新版'), latest=await editText('later','最末修訂');
+  ok(same.status===200&&latest.status===200&&!same.body.branchId&&!latest.body.branchId,'相同文字與最後一則不建立多餘分支');
   const room = await page(p, 'Group.html');
   await room.waitForFunction(()=>window.GR && !GR.S.loading);
   const rooms = await room.evaluate(async gid=>{

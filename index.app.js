@@ -24146,6 +24146,17 @@ function ywBranchRows(db,source,messageId=null) {
       AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0 AND COALESCE(json_extract(m.meta,'$.error'),0)=0
       ORDER BY m.created_at,m.rowid`,messageId,source.id,Number(source.settings?.sealAt)||0,messageId,source.members[0]);
  }
+function ywSaveBranch(A,source,rows,messageId,name) {
+    const id=Ze("c_"),now=A.now().getTime(),last=rows.at(-1).created_at;
+    const settings={branchOf:source.id,branchPoint:messageId,quiet:!!source.settings?.quiet};
+    A.db.tx(()=>{
+      A.db.run("INSERT INTO conversations(id,type,title,members,settings,created_at,last_message_at,last_read_at) VALUES(?,'direct',?,?,?,?,?,?)",
+        id,name,JSON.stringify(source.members),JSON.stringify(settings),now,last,last);
+      for(const row of rows)A.db.run("INSERT INTO messages(id,conversation_id,sender,content,created_at,meta) VALUES(?,?,?,?,?,?)",
+        Ze("m_"),id,row.sender,row.content,row.created_at,JSON.stringify({noMem:now,branchCopy:true}));
+    });
+    return id;
+}
 function ywBranchRoot(db,conv) {
   const seen=new Set();
   while(conv?.settings?.branchOf) {
@@ -43269,14 +43280,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
       return c.json({error:"請選擇私聊訊息並輸入 1 至 48 字的分支名稱"},400);
     const rows=ywBranchRows(A.db,source,messageId);
     if(rows.at(-1)?.id!==messageId)return c.json({error:"找不到可用的分支起點"},404);
-    const id=Ze("c_"),now=A.now().getTime(),last=rows.at(-1).created_at;
-    const settings={branchOf:source.id,branchPoint:messageId,quiet:!!source.settings?.quiet};
-    A.db.tx(()=>{
-      A.db.run("INSERT INTO conversations(id,type,title,members,settings,created_at,last_message_at,last_read_at) VALUES(?,'direct',?,?,?,?,?,?)",
-        id,name,JSON.stringify(source.members),JSON.stringify(settings),now,last,last);
-      for(const row of rows)A.db.run("INSERT INTO messages(id,conversation_id,sender,content,created_at,meta) VALUES(?,?,?,?,?,?)",
-        Ze("m_"),id,row.sender,row.content,row.created_at,JSON.stringify({noMem:now,branchCopy:true}));
-    });
+    const id=ywSaveBranch(A,source,rows,messageId,name);
     return c.json({id,count:rows.length});
   }), i.put("/api/conversations/:id", async (c) => {
     const E = c.req.param("id"), d = await c.req.json(), f = Xn(A.db, E);
@@ -43470,6 +43474,21 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     if (typeof E.whisper == "string") {   // 悄悄話一起改：清空就拿掉
       const ywW = ywWhOf(E.whisper);
       ywW ? ywEm.whisper = { ...f.meta.whisper || {}, t: ywW } : delete ywEm.whisper;
+    }
+    if(m!==f.content){
+      const source=Xn(A.db,d.conversation_id);
+      if(source?.type==="direct"){
+        const rows=ywBranchRows(A.db,source);
+        const pivot=rows.findIndex(row=>row.id===f.id);
+        if(pivot>=0&&pivot<rows.length-1){
+          const result=A.db.tx(()=>{
+            const name="編輯前 · "+A.now().toLocaleString("zh-TW");
+            const branchId=ywSaveBranch(A,source,rows,f.id,name);
+            return {...pa(A,f.id,m,ywEm),branchId};
+          });
+          return c.json(result);
+        }
+      }
     }
     return c.json(pa(A, f.id, m, ywEm));
   }), i.post("/api/messages/:id/recall", async (c) => {
