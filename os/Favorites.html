@@ -345,6 +345,7 @@
     return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' · ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   const archive = $('#archive'), results = $('#ar-list'), folder = $('#ar-folder'), search = $('#ar-search');
+  const archiveKind = x => ({character:'角色卡',worldEntry:'世界書詞條',image:'圖片',voice:'語音'})[x.kind] || '訊息';
   let visibleArchive = [];
   function checkedItems() {
     return Array.from(results.querySelectorAll('input[data-index]:checked'), box=>visibleArchive[Number(box.dataset.index)]);
@@ -465,11 +466,11 @@
     if (names.includes(current)) folder.value = current;
     const q = search.value.trim().toLowerCase();
     const shown = items.filter(x=>(results.dataset.view!=='album' || x.kind==='image') && (!folder.value || x.folder===folder.value) &&
-      [x.text,x.charName,x.folder,x.note,archiveDay(x),when(x.at || x.savedAt),...(x.tags||[])].some(v=>String(v||'').toLowerCase().includes(q)));
+      [archiveKind(x),x.text,x.charName,x.folder,x.note,archiveDay(x),when(x.at || x.savedAt),...(x.tags||[])].some(v=>String(v||'').toLowerCase().includes(q)));
     $('#ar-count').textContent = shown.length+' / '+items.length+' 項珍藏';
     visibleArchive = shown;
     results.innerHTML = shown.map((x,i)=>'<article data-id="'+esc(x.id)+'"><div class="ar-row"><input type="checkbox" data-index="'+i+'" aria-label="選取第 '+(i+1)+' 項"><strong>'+
-      esc(x.charName || '聊天')+' · '+(x.kind==='image'?'圖片':x.kind==='voice'?'語音':'訊息')+'</strong><button type="button">整理</button></div><small>'+
+      (x.kind==='character'?'':esc(x.charName || '聊天')+' · ')+esc(archiveKind(x))+'</strong><button type="button">整理</button></div><small>'+
       esc(x.at || x.savedAt ? when(x.at || x.savedAt) : '日期不詳')+'</small>'+(x.kind==='image'?'<div class="ar-photo" data-photo="'+esc(x.photoId)+'"></div>':'<p>'+esc(x.text)+'</p>')+'<p class="ar-meta">'+esc([x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
       '</p><p>'+esc(x.note)+'</p></article>').join('') || '<p>沒有符合的珍藏。</p>';
     layoutArchive(results.dataset.view || 'list');

@@ -355,6 +355,11 @@ registerMenu('[data-action="edit"].item',node=>{
       view='edit';tab=0;pane='detail'
     })},
     {label:item.enabled?'停用':'啟用',run:()=>update(()=>{item.enabled=!item.enabled})},
+    window.WarmthFavorites.archiveAction({kind:'worldEntry',resourceId:item.id,bookId:b.id,
+      charName:b.title || '世界書',text:item.title || '未命名詞條'},status,async()=>{
+      if ((dirty || pending) && !await flush()) return false
+      return node.isConnected && b?.entries.includes(item) && !item.deleted
+    }),
     {label:'查看觸發紀錄',run:()=>showHits(item)},
     {label:'測試觸發',run:()=>{e=item;view='edit';tab=4;pane='detail';render()}},
     {label:'管理詞條',children:[{label:'移到回收站',confirm:'將「'+item.title+'」移到回收站？',

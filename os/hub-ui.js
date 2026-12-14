@@ -804,6 +804,8 @@
           disabled:S.live?'':'請在 WARMTH OS 開啟',run:()=>enter(id,null)},
         {label:isFav(id)?'取消收藏':'收藏角色',icon:'☆',disabled:star?'':'無法收藏',
           run:()=>star.click()},
+        window.WarmthFavorites.archiveAction({kind:'character',resourceId:id,charName:'角色卡',text:c.name || '未命名角色'},
+          msg=>toast(msg),()=>root.contains(node) && S.byId[id]===c),
         {label:'收藏到資料夾',run:()=>H.favEdit(id),disabled:H.favEdit?'':'載入中'},
         {label:'管理角色',icon:'✎',disabled:!S.live?'請在 WARMTH OS 開啟':
           editable?'':c.src==='community'?'社群角色請至創作者頁':'請先認識角色',

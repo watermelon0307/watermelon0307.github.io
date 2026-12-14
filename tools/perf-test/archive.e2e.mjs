@@ -122,6 +122,20 @@ try {
   await page.click('#ar-remove')
   assert.deepEqual(await page.evaluate(()=>WarmthFavorites.list()),[stored.at(-1)])
   console.log('✓ scoped selection, move, JSON download, cancel, stale rejection, remove')
+  await page.click('#ar-close')
+  const refs=await page.evaluate(()=>{
+    const f=WarmthFavorites
+    const make=bookId=>f.add({kind:'worldEntry',resourceId:'same',bookId,text:'港口',charName:'世界書',content:'私人正文',keys:'秘密條件'})
+    const a=make('one'),b=make('two')
+    return [!!a,!!b,!!make('one'),f.batch([a,b],'export')]
+  })
+  assert.deepEqual(refs.slice(0,3),[true,true,false])
+  assert.deepEqual(refs[3].items.map(x=>[x.bookId,x.resourceId]),[['two','same'],['one','same']])
+  assert.doesNotMatch(JSON.stringify(refs),/私人正文|秘密條件/)
+  await page.click('#ar-open')
+  await page.fill('#ar-search','世界書詞條')
+  assert.equal(await rows.count(),2)
+  console.log('✓ distinct book IDs, duplicate protection, type filter, reference-only export')
   assert.ok(await page.evaluate(()=>{
     const f=WarmthFavorites, full=JSON.stringify(Array.from({length:500},(_,i)=>({id:String(i),text:'舊資料'})))
     localStorage.setItem(f.KEY,full)

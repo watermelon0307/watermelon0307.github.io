@@ -22,6 +22,17 @@
   function write(a) { try { store().setItem(KEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
   function uid() { return 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
+  function sameResource(x,y) {
+    return x.kind === y.kind && x.resourceId === y.resourceId && x.bookId === y.bookId;
+  }
+  function archiveAction(ref, notify, ready) {
+    const saved = read().some(x=>sameResource(x,ref));
+    return {label:saved?'已加入珍藏':'加入珍藏', icon:'◇', disabled:saved?'已收藏':'', run:async()=>{
+      if (ready && !await ready()) return;
+      const item = add(ref);
+      notify(item?'已加入珍藏資料館':API.lastError || '已收藏', !!API.lastError);
+    }};
+  }
   function add(rec) {
     API.lastError = '';
     rec = rec || {};
@@ -35,6 +46,12 @@
       savedAt: Date.now(),
       note: String(rec.note || '').slice(0, 300)
     };
+    if (rec.kind === 'character' || rec.kind === 'worldEntry') {
+      if (!rec.resourceId || (rec.kind === 'worldEntry' && !rec.bookId)) return null;
+      item.kind = rec.kind;
+      item.resourceId = String(rec.resourceId);
+      if (item.kind === 'worldEntry') item.bookId = String(rec.bookId);
+    }
     if (rec.kind === 'image' && rec.photoId) {
       item.kind = 'image';
       item.photoId = String(rec.photoId);
@@ -47,7 +64,12 @@
     }
     if (!item.text.trim()) return null;   // 純空白不收
     var a = read();
-    if (a.some(function (x) { return item.photoId || x.photoId ? item.photoId === x.photoId : item.messageId && x.messageId ? item.messageId === x.messageId : x.text === item.text && x.charId === item.charId && x.at === item.at; })) return null; // 同一則不重複收
+    if (a.some(x => {
+      if (item.resourceId || x.resourceId) return sameResource(x,item);
+      if (item.photoId || x.photoId) return item.photoId === x.photoId;
+      if (item.messageId && x.messageId) return item.messageId === x.messageId;
+      return x.text === item.text && x.charId === item.charId && x.at === item.at;
+    })) return null;
     if (a.length >= MAX) { API.lastError = '收藏已滿 500 筆，請先整理'; return null; }
     a.unshift(item);
     if (!write(a)) { API.lastError = '無法儲存收藏，請檢查裝置空間'; return null; }
@@ -75,7 +97,7 @@
     if (selected.length !== selection.length || new Set(selected.map(x=>x.id)).size !== selection.length ||
         selected.some(x=>expected.get(x.id)!==JSON.stringify(x))) return null;
     if (action === 'export') {
-      const fields = ['id','messageId','photoId','kind','text','from','charId','charName','at','savedAt','note','folder','tags','date','dur','raw'];
+      const fields = ['id','messageId','photoId','resourceId','bookId','kind','text','from','charId','charName','at','savedAt','note','folder','tags','date','dur','raw'];
       return {format:'warmth-archive-1', exportedAt:Date.now(), items:selected.map(x=>
         Object.fromEntries(fields.filter(k=>Object.hasOwn(x,k)).map(k=>[k,x[k]])))};
     }
@@ -98,7 +120,7 @@
   function clear() { write([]); try { document.dispatchEvent(new CustomEvent('warmth:favorites', { detail: { action: 'clear' } })); } catch (e) { /* 略過 */ } return []; }
   function count() { return read().length; }
 
-  var API = { batch: batch, organize: organize, add: add, list: list, remove: remove, setNote: setNote, clear: clear, count: count, KEY: KEY };
+  var API = { archiveAction: archiveAction, batch: batch, organize: organize, add: add, list: list, remove: remove, setNote: setNote, clear: clear, count: count, KEY: KEY };
   root.WarmthFavorites = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
