@@ -344,7 +344,7 @@ async function run(BR) {
       return preSearchApi(path,opts);
     };
   });
-  const papers={letter:'rgb(255, 248, 229)',velvet:'rgb(41, 27, 49)',trial:'rgb(23, 22, 38)',film:'rgb(255, 250, 240)'};
+  const papers={campus:'rgb(255, 254, 246)',y2k:'rgb(255, 245, 255)',metro:'rgb(12, 32, 50)',letter:'rgb(255, 248, 229)',velvet:'rgb(41, 27, 49)',trial:'rgb(23, 22, 38)',film:'rgb(255, 250, 240)'};
   for (const code of [...Object.keys(papers),'']) {
     await draft.fill('/');
     await dm.locator('#yw-theme-picker').evaluate(el=>el.click(),null,{timeout:4000});

@@ -63,3 +63,41 @@ html body .ct-active .xp-voice {background:var(--ct-paper)!important;color:var(-
 }
 @keyframes ct-slide {from{transform:translateX(-12px);opacity:.2}}
 @keyframes ct-develop {from{filter:brightness(1.8) blur(2px)}}
+#ct-picker {max-height:80dvh;overflow:auto;overscroll-behavior:contain}
+#ct-picker [data-theme=campus], .cr-room.ct-active.ct-campus {
+  --ct-paper:#fffef6;--ct-ink:#183c38;--ct-edge:#457167;--ct-own:#def4e4;--ct-radius:3px 3px 14px 3px;
+  background:linear-gradient(90deg,transparent 23px,#de828277 23px 24px,transparent 24px),
+    repeating-linear-gradient(#fffdf1 0 25px,#c9ded8 25px 26px)!important;color:#183c38!important
+}
+html body .ct-campus .cr-top {margin:10px 8px 0 24px!important;border-bottom:3px double #457167!important}
+html body .ct-campus .cr-div {align-self:flex-start!important;margin-left:24px!important;background:#fff1ac!important;transform:rotate(-2deg)}
+html body .ct-campus .cr-inbar {border-style:dashed!important}
+html body .ct-campus .xp-bub {box-shadow:2px 3px #36574225!important;line-height:1.65!important}
+#ct-picker [data-theme=y2k], .cr-room.ct-active.ct-y2k {
+  --ct-paper:#fff5ff;--ct-ink:#442061;--ct-edge:#8f58ba;--ct-own:#d6f4ff;--ct-radius:22px;
+  background:radial-gradient(circle at 15% 25%,#fff8fc 0,transparent 30%),linear-gradient(150deg,#bdefff,#edcaff 50%,#ffdceb)!important;
+  color:#442061!important;font-family:system-ui,sans-serif!important
+}
+html body .ct-y2k .cr-top {margin:12px 14px 6px!important;border-radius:40px!important;box-shadow:0 4px 0 #9768c6!important}
+html body .ct-y2k .cr-div::before,html body .ct-y2k .cr-div::after {content:' ✧ '}
+html body .ct-y2k .xp-bub {box-shadow:inset 0 3px white,0 3px 0 #a673bf!important}
+html body .ct-y2k .cr-inbar {border:3px double #8f58ba!important;border-radius:32px!important}
+#ct-picker [data-theme=metro], .cr-room.ct-active.ct-metro {
+  --ct-paper:#0c2032;--ct-ink:#d6fff8;--ct-edge:#42dacc;--ct-own:#302359;--ct-radius:0 12px;
+  background:linear-gradient(90deg,#4aaec512 1px,transparent 1px) 0 0/24px 24px,
+    linear-gradient(#4aaec512 1px,transparent 1px) 0 0/24px 24px,#070e20!important;
+  color:#d6fff8!important;font-family:monospace!important
+}
+html body .ct-metro .cr-top {margin:0 0 6px!important;border-width:0 0 2px!important;box-shadow:0 3px 12px #42dacc38!important}
+html body .ct-metro .cr-div {align-self:flex-end!important;letter-spacing:.12em;font-family:monospace}
+html body .ct-metro .cr-div::before {content:'// '}
+html body .ct-metro .cr-mine .xp-bub {border-right:4px solid #ce97ff!important}
+html body .ct-metro .cr-inbar {border-bottom-width:3px!important}
+@media(prefers-reduced-motion:no-preference){
+  .ct-campus .cr-top {animation:ct-tab .25s ease-out}
+  .ct-y2k .cr-top {animation:ct-pop .36s cubic-bezier(.2,.7,.4,1.35)}
+  .ct-metro .cr-top {animation:ct-scan .28s linear}
+}
+@keyframes ct-tab {from{transform:translateX(8px) rotate(1deg);opacity:.4}}
+@keyframes ct-pop {from{transform:scale(.9);opacity:.5}}
+@keyframes ct-scan {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}

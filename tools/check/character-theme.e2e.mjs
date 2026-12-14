@@ -20,16 +20,21 @@ try {
     const img=document.querySelector('img');
     img.src=document.createElement('canvas').toDataURL();
     await img.decode();
+    const sent=document.querySelector('.cr-row').cloneNode(true);
+    sent.classList.replace('cr-their','cr-mine');
+    document.querySelector('.cr-list').append(sent);
+    await sent.querySelector('img').decode();
   });
   for(const width of [320,390,768]) {
     await page.setViewportSize({width,height:844});
-    for(const theme of ['letter','velvet','trial','film']) {
+    for(const theme of ['letter','velvet','trial','film','campus','y2k','metro']) {
       const errors=await page.evaluate(theme=>{
         document.querySelector('main').className='cr-room ct-active ct-'+theme;
         const errors=[];
         const lum=rgb=>rgb.match(/\d+/g).slice(0,3).map(n=>n/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
-        const edge=document.querySelector('.cr-row').getBoundingClientRect().right;
+
         for(const button of document.querySelectorAll('button,img')){
+          const edge=button.closest('.cr-row').getBoundingClientRect().right;
           const rect=button.getBoundingClientRect();
           if (!rect.width || !rect.height || rect.right>edge+1 || button.scrollWidth>button.clientWidth+1) errors.push(button.className||'image');
           if(button.matches('.xp-bub,.xp-voice')){

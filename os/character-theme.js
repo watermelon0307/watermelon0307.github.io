@@ -4,7 +4,10 @@
     ['letter', '和紙書信'],
     ['velvet', '古典金框'],
     ['trial', '幾何審判'],
-    ['film', '底片攝影']
+    ['film', '底片攝影'],
+    ['campus', '校園手帳'],
+    ['y2k', 'Y2K 星泡'],
+    ['metro', '賽博都市']
   ]);
   const key = id => 'warmth.chat.look.character.' + id;
   function read(id) {
