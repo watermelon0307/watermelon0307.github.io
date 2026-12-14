@@ -480,3 +480,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 藍曦臣 | /avatars/mdzs-xichen.jpg | [完結篇第 6 集・3](https://mdzs.jp/anime/assets/img/story/29/03.jpg) |
 | 金光瑤 | /avatars/mdzs-guangyao.jpg | [完結篇第 10 集・5](https://mdzs.jp/anime/assets/img/story/33/05.jpg) |
 | 聶懷桑 | /avatars/mdzs-huaisang.jpg | [羨雲篇第 3 集・5](https://mdzs.jp/anime/assets/img/story/18/05.jpg) |
+
+## 魔道祖師・義城三人角色頭像
+
+人物與聲優參考[動畫人物關係圖](https://mdzs.jp/anime/character/)、[製作名單](https://mdzs.jp/anime/staffcast/)、[完結篇第三話](https://mdzs.jp/anime/story/26.html)與[回顧劇照圖庫](https://mdzs.jp/anime/special/hurikaeri/)。©2020 Shenzhen Tencent Computer Systems Company Limited。三張劇照保留原檔，官網註明禁止未經授權使用，未核實另行使用和公開再散布權利。圖片不適用本專案授權。義城短篇、心理詮釋及台詞為二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 薛洋 | /avatars/mdzs-xueyang.jpg | [完結篇第 3 集・2](https://mdzs.jp/anime/assets/img/story/26/02.jpg) |
+| 曉星塵 | /avatars/mdzs-xingchen-left.jpg | [完結篇第 3 集・1](https://mdzs.jp/anime/assets/img/story/26/01.jpg) |
+| 宋嵐 | /avatars/mdzs-songlan.png | [完結篇第 3 集・回顧圖庫 153](https://mdzs.jp/anime/assets/img/special/tw/153.png) |

@@ -48,7 +48,7 @@ function buildPack(series,pack) {
     const [ep,num]=pic.split('_').map(Number);
     const missing=pack.pending?.[key];
     assert.equal(pic==='-',!!missing,'請明確登記缺圖狀態 '+key);
-    const side=pack.portraitSide?.[key],format=pack.imageFormat||'jpg';
+    const side=pack.portraitSide?.[key],format=pack.imageFormats?.[key]||pack.imageFormat||'jpg';
     assert(!side || ['left','right'].includes(side));
     const avatar=missing?'':'/avatars/'+series+'-'+key+(side?'-'+side:'')+'.'+format;
     if(!missing){
@@ -110,6 +110,7 @@ function buildPack(series,pack) {
     assert(!cards.has(key) && !related.has(key)); cards.set(key,card);
   }
   assert.equal(cards.size,pack.count);
+  assert(Object.keys(pack.imageFormats||{}).every(k=>cards.has(k)));
   assert(Object.keys(pack.profiles||{}).every(k=>cards.has(k)));
   assert(Object.keys(pack.pending||{}).every(k=>cards.has(k)));
   if(pack.chapters)assert.equal(chapters.size,cards.size+Object.keys(pack.reviewed||{}).length);

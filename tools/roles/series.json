@@ -188,18 +188,24 @@
   },
   "mdzs": {
     "title": "魔道祖師", "en": "The Founder of Diabolism", "author": "墨香銅臭",
-    "count": 6, "world": "xianxia", "chapters": true,
+    "count": 9, "world": "xianxia", "chapters": true,
     "images": "https://mdzs.jp/anime/assets/img/story/{ep}/{no}.jpg",
     "labels": {"18_4":"羨雲篇第 3 集・4", "31_3":"完結篇第 8 集・3", "18_1":"羨雲篇第 3 集・1",
-      "29_3":"完結篇第 6 集・3", "33_5":"完結篇第 10 集・5", "18_5":"羨雲篇第 3 集・5"},
-    "portraitSide": {"wangji":"right"}, "portraitFocus": {"wuxian":28,"xichen":74,"huaisang":36},
+      "29_3":"完結篇第 6 集・3", "33_5":"完結篇第 10 集・5", "18_5":"羨雲篇第 3 集・5",
+      "26_1":"完結篇第 3 集・1", "26_2":"完結篇第 3 集・2", "scene153":"完結篇第 3 集・回顧圖庫 153"},
+    "sources": {"scene153":"https://mdzs.jp/anime/assets/img/special/tw/153.png"},
+    "imageFormats": {"songlan":"png"},
+    "portraitSide": {"wangji":"right","xingchen":"left"}, "portraitFocus": {"wuxian":28,"xichen":74,"huaisang":36,"songlan":78},
     "profiles": {
       "wuxian":{"cast":"木村良平"},
       "wangji":{"cast":"立花慎之介"},
       "jiangcheng":{"cast":"緑川光"},
       "xichen":{"cast":"森川智之"},
       "guangyao":{"cast":"石田彰"},
-      "huaisang":{"cast":"花江夏樹"}
+      "huaisang":{"cast":"花江夏樹"},
+      "xueyang":{"cast":"内山昂輝"},
+      "xingchen":{"cast":"石川界人"},
+      "songlan":{"cast":"江口拓也"}
     }
   }
 }
