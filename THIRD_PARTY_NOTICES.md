@@ -289,10 +289,10 @@ SOFTWARE.
 
 ## 鬼滅之刃（Demon Slayer）角色頭像
 
-- 位置：`avatars/tanjiro.jpg`、`nezuko.jpg`、`zenitsu.jpg`、`inosuke.jpg`、`kanao.jpg`、`genya.jpg`、`muichiro.jpg`、`giyu.jpg`、`rengoku.jpg`、`shinobu.jpg`、`tengen.jpg`、`mitsuri.jpg`、`obanai.jpg`、`sanemi.jpg`、`gyomei.jpg`
+- 位置：`avatars/tanjiro.jpg`、`nezuko.jpg`、`zenitsu.jpg`、`inosuke.jpg`、`kanao.jpg`、`genya.jpg`、`muichiro.jpg`、`giyu.jpg`、`rengoku.jpg`、`shinobu.jpg`、`tengen.jpg`、`mitsuri.jpg`、`obanai.jpg`、`sanemi.jpg`、`gyomei.jpg`、`muzan.jpg`、`akaza.jpg`、`kokushibo.jpg`、`doma.jpg`、`gyutaro.jpg`、`daki.jpg`、`kaigaku.jpg`
 - 來源：目前是本專案自己畫的純色暫代圖；專案擁有者的圖片到了會換掉（只做裁切、縮成 640 方形、去掉 EXIF），換掉後改寫這一行
-- 使用：角色庫裡十五位二創角色的頭像；角色資料都標明是二創、和原作（吾峠呼世晴）與製作方沒有關係。換成擁有者的圖片後，著作權屬原作與圖片作者，不適用本專案的授權條款
-- 如果權利人不同意，刪掉這十五張圖並把對應角色的 `avatar` 留空即可，其他功能不受影響
+- 使用：角色庫裡二十二位二創角色的頭像；角色資料都標明是二創、和原作（吾峠呼世晴）與製作方沒有關係。換成擁有者的圖片後，著作權屬原作與圖片作者，不適用本專案的授權條款
+- 如果權利人不同意，刪掉這二十二張圖並把對應角色的 `avatar` 留空即可，其他功能不受影響
 
 ## 主播女孩重度依賴（NEEDY GIRL OVERDOSE）角色頭像
 
