@@ -237,7 +237,7 @@
     }
     // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；系統配色那一列放在「外觀」卡片最上面
     // 陪伴與聊天：「誰可以主動找你」（os/Proactive.html），放在「角色之間會私下聊天」前面；副標寫現在選的是哪一種、幾位角色可以主動找你
-    var sendRow, sendDv;
+    var sendRow, sendDv, draftRow, draftDv;
     var initRow = null, initDv = null, initSub = '';
     var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要' };
     function initPaint() {
@@ -294,9 +294,33 @@
           } catch { hint.textContent = '無法儲存，請檢查瀏覽器儲存權限'; }
         };
       }
+      if (!draftRow) {
+        draftRow = sendRow.cloneNode(true);
+        draftDv = sendDv.cloneNode(false);
+        draftRow.dataset.wos = 'localdraft';
+        draftRow.dataset.shKeys = '聊天 草稿 恢復 本機 保存';
+        draftRow.querySelector('.tile').textContent = '✎';
+        draftRow.querySelector('.rt').textContent = '跨分頁保留聊天草稿';
+        const paintDraft = toggle => {
+          const hint = draftRow.querySelector('.rs');
+          try {
+            let enabled = W.localDrafts();
+            if (toggle && enabled !== null) {
+              if (!confirm(enabled ? '關閉並清除此帳號的本機草稿？目前分頁的文字仍保留。' : '之後編輯的私聊與群聊文字會以明文保留在此瀏覽器，登出後仍保留。共用裝置請勿開啟。')) return;
+              enabled = W.localDrafts(!enabled);
+            }
+            draftRow.setAttribute('aria-pressed', String(!!enabled));
+            hint.textContent = enabled === null ? '登入後可啟用' : enabled ? '已開啟 · 僅本機，不同步至雲端' : '已關閉 · 只保留在目前分頁';
+          } catch { hint.textContent = '無法更新，請檢查瀏覽器儲存權限'; }
+        };
+        draftRow.onclick = () => paintDraft(true);
+        document.addEventListener('wos:shown', () => paintDraft(false));
+        paintDraft(false);
+      }
       if (sendRow.nextElementSibling !== sendDv || sendDv.nextElementSibling !== initRow) {
         initRow.before(sendRow, sendDv);
       }
+      if (draftRow.nextElementSibling !== draftDv || draftDv.nextElementSibling !== sendRow) sendRow.before(draftRow, draftDv);
     }
     ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (initRow) initLoad(); }); });
     // 「角色之間會私下聊天」那個開關原本只存在這一頁：按了之後也寫進真正的開關（使用者資料 aiChats，打開 TA 的手機時看這個）

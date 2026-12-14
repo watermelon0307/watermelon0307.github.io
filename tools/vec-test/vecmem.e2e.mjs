@@ -116,6 +116,41 @@ async function run(BR) {
   ok(made.status === 200 && made.body && made.body.character, '建立角色', made);
   const cid = made.body.character.id, conv = made.body.conversationId;
 
+  if(process.env.DRAFT_ONLY){
+    const settings = await page(p, 'Settings.dc.html');
+    const row = settings.locator('[data-wos="localdraft"]');
+    ok(await row.getAttribute('aria-pressed')==='false','本機草稿預設關閉');
+    p.once('dialog',d=>d.accept());
+    await row.evaluate(el=>el.click());
+    ok(await row.getAttribute('aria-pressed')==='true','確認後開啟本機草稿');
+    const results=await settings.evaluate(()=>{
+      const direct=()=>WOS.draftStore('direct',300);
+      const a=direct(), b=direct(), group=WOS.draftStore('group',2000);
+      a.set('one','早安');
+      const restored=b.get('one')==='早安'&&!b.get('two')&&!group.get('one');
+      a.set('one','');
+      b.set('one','晚上');
+      const conflict=!direct().get('one')&&b.get('one')==='晚上';
+      group.set('one','群組');
+      const session=localStorage.yowen_session;
+      localStorage.yowen_session=JSON.stringify({id:'other'});
+      const isolated=!WOS.localDrafts()&&!group.get('one');
+      localStorage.yowen_session=session;
+      const original=Storage.prototype.setItem;
+      try {
+        Storage.prototype.setItem=function(){throw Error('quota')};
+        a.set('two','保留');
+      } finally { Storage.prototype.setItem=original; }
+      return [restored, conflict, isolated, a.get('two')==='保留'&&!direct().get('two')];
+    });
+    results.forEach((r,i)=>ok(r,['重建草稿並隔離對話與類型','清空後舊編輯不覆寫','帳號隔離','寫入失敗保留記憶體文字'][i]));
+    p.once('dialog',d=>d.accept());
+    await row.evaluate(el=>el.click());
+    ok(await settings.evaluate(()=>!Object.keys(localStorage).some(k=>k.startsWith('yw.localDraft.'))),'關閉並移除本機草稿');
+    ok(!errs.length,'無頁面錯誤',errs);
+    await ctx.close(); return;
+  }
+
   if(process.env.JOBS_ONLY){
     const report=await p.evaluate(async ([cid,conv])=>{
       const {scheduler:s,enqueue}=window.testJobs, ctx=s.ctx,db=ctx.db;
