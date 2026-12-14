@@ -166,6 +166,8 @@ function buildPack(series,pack) {
       '### 世界觀詞條',c.showcase.lexicon.map(([term,body])=>'- **'+term+'**　'+body).join('\n'),
       '**防 OOC**　'+d.neverDo.join(''));
   }
+  if(additions.length)book.push('---');
+  if(additions.length)book.splice(2,0,'**原有角色增補說明**　設有兩種頭像的角色沿用原卡的時間線、背景與人物關係。原卡中的生日、年齡、身高等細節未逐項獲官方確認。');
   book.push(...additions);
   const md=book.join('\n\n')+'\n', path='docs/characters-'+series+'.md';
   if(check) assert.equal(fs.readFileSync(path,'utf8'),md);

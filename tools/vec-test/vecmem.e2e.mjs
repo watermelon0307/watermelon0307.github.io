@@ -219,7 +219,7 @@ async function run(BR) {
         if(!field)return {profile,intro,story,dialogue,error:'沒有劇照選項'};
         const images=field.querySelectorAll('img');
         await Promise.all([...images].map(el=>el.decode()));
-        const shown=images.length===2 && images[0].src.endsWith(r.showcase.still) && images[1].src.endsWith(r.avatar);
+        const shown=(!row.stillNote||field.textContent.includes(row.stillNote)) && images.length===2 && images[0].src.endsWith(r.showcase.still) && images[1].src.endsWith(r.avatar);
         const checked=field.querySelector(':checked').value==='still';
         field.querySelector('[value="'+(useStill?'still':'original')+'"]').click();
         return {profile,intro,story,dialogue,shown,checked,fit:field.scrollWidth<=field.clientWidth+1,expected:useStill?r.showcase.still:r.avatar};

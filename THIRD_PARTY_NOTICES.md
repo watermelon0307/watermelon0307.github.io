@@ -449,3 +449,14 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 |---|---|---|
 | 李天辰 | /avatars/lc-litianchen.jpg | [第二季第 9 集・4](https://link-click.jp/2nd/story/SYS/CONTENTS/story_3488_photo_1717254823801499486) |
 | 李天希 | /avatars/lc-litianxi.jpg | [第二季第 11 集・1](https://link-click.jp/2nd/story/SYS/CONTENTS/story_3507_photo_1718364134365386005) |
+
+## 時光代理人（LINK CLICK）英都篇四人的自選劇照角色頭像
+
+角色身分與配音參考[英都篇人物頁](https://link-click.jp/character/)與[各話介紹](https://link-click.jp/story/)。四張圖片取自動畫官網原檔，©bilibili/BeDream。王青取學生時期的畫面，卡片沿用成年時期的設定。原有插畫和新增劇照權利歸原權利人，不適用本專案授權，公開再散布權利未核實。露天影展系列、延伸標籤、角色自介與問答為非官方二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 劉梟 | /avatars/lc-liuxiao.jpg | [英都篇第 4 集・1](https://link-click.jp/story/SYS/CONTENTS/story_4403_photo_1771244929610358117) |
+| 夏斐 | /avatars/lc-xiafei.jpg | [英都篇第 5 集・3](https://link-click.jp/story/SYS/CONTENTS/story_4419_photo_1772095546998165793) |
+| Vein | /avatars/lc-vein.jpg | [英都篇第 6 集・1](https://link-click.jp/story/SYS/CONTENTS/story_4431_photo_1772765569598359322) |
+| 王青 | /avatars/lc-wangqing.jpg | [英都篇第 7 集・3（學生時期）](https://link-click.jp/story/SYS/CONTENTS/story_4434_photo_1773134760901311701) |

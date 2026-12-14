@@ -653,9 +653,9 @@
   function avatarOptions(o) {
     if (!o.still || !o.avatar) return '';
     return '<fieldset class="lb-avatar-pick"><legend>聊天頭像</legend>' +
-      [['still', o.still, '動畫劇照'], ['original', o.avatar, '原本頭像']].map(function (opt) {
+      [['still', o.still, o.stillNote ? o.stillNote + '劇照' : '動畫劇照'], ['original', o.avatar, '原本頭像']].map(function (opt) {
         return '<label><input type="radio" name="lb-avatar" value="' + opt[0] + '"' + (opt[0] === 'still' ? ' checked' : '') +
-          '><span><img src="' + esc(opt[1]) + '" alt="">' + opt[2] + '</span></label>';
+          '><span><img src="' + esc(opt[1]) + '" alt="">' + esc(opt[2]) + '</span></label>';
       }).join('') + '</fieldset>';
   }
   // 認識之前：可以照原樣，也可以改開場白、TA 怎麼叫你（官方、社群角色共用）
@@ -719,7 +719,7 @@
     }
     var sc = (S.raw[id] || {}).showcase;
     var still = c.src === 'fan' && sc && sc.still;
-    preAdd({ name: c.name, opening: c.opening, avatar: c.avatar, still: still && '..' + still,
+    preAdd({ name: c.name, opening: c.opening, avatar: c.avatar, still: still && '..' + still, stillNote: sc && sc.stillNote,
       color: '#A9D8F5', back: function () { sheetClose(); } }, function (ed, b2) {
       var lab = b2.lastChild, body = {};
       if (ed.still) body.useStill = true;
