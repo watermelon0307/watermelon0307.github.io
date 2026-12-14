@@ -905,10 +905,13 @@
     if (typeof oSend === 'function') inst.send = function (override, cmd) {
       var s = inst.state || {}, ch = chOf(s.who);
       if (!cmd && typeof override !== 'string') {
-        const search = /^\/search(?:\s+([\s\S]*))?$/i.exec(String(s.draft || '').trim());
-        if (search) {
-          openSearch(search[1] || '', s.who);
-          inst.setState({ draft: '' });
+        const result = window.ywChatCommand?.(String(s.draft || ''), {
+          search: q => openSearch(q, s.who),
+          memory: () => openMemory(s.who),
+          model: () => W.go('AI.html')
+        }, flash);
+        if (result) {
+          if (result === true) inst.setState({ draft: '' });
           return { localCommand: true };
         }
       }

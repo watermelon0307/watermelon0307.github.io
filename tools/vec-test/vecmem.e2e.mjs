@@ -341,6 +341,11 @@ async function run(BR) {
       return preSearchApi(path,opts);
     };
   });
+  await draft.fill('/搜');
+  const choice=dm.locator('#yw-commands [data-command="search"]');
+  await choice.evaluate(el=>el.click());
+  ok(await draft.inputValue()==='/search ','中文篩選與填入指令');
+  await draft.pressSequentially('abc');
   await draft.fill('/search 下午 & 茶');
   await draft.press('Enter');
   await dm.waitForFunction(()=>window.searchPaths.length>0,null,{timeout:5000});
@@ -353,6 +358,10 @@ async function run(BR) {
       searchPaths[0]==='/api/conversations/'+encodeURIComponent(id)+'/search?q='+encodeURIComponent(query);
   });
   ok(scoped,'私聊 /search 僅查當前對話，不發送訊息');
+  await draft.fill('/');
+  ok(await dm.evaluate(()=>localStorage.getItem('warmth.chat.recentCommands')==='["search"]'
+    && document.querySelector('#yw-commands button').textContent.includes('最近使用')),
+    '最近使用只儲存指令名稱');
   await draft.fill('保留草稿');
   await draft.evaluate(async box=>{
     const dt=new DataTransfer();
@@ -414,6 +423,10 @@ async function run(BR) {
     try {
       openGroup(gid);
       await tick();
+      type('/memory');
+      send();
+      if (fail || S.draft || !document.querySelector('#gsheet [data-in="mt"]')) throw Error('未開啟群組記憶');
+      document.querySelector('#gsheet [data-sx="close"]').click();
       type('/search 下午茶');
       send();
       if (fail || S.draft || document.querySelector('[data-in="sq"]')?.value!=='下午茶')
