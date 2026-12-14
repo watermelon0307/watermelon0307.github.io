@@ -451,3 +451,10 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-tile-dialog::backdrop {background:#17142b66}
 .wos-tile-dialog button {display:block;width:100%;min-height:44px;margin-top:10px;background:#ece8f6;border:0;border-radius:12px;color:inherit;font:inherit;cursor:pointer}
 .wos-tile-dialog button:disabled {opacity:.5;cursor:default}
+.wos-grip,.wos-drag {display:none}
+.wos-free>.wos-body {top:44px;bottom:32px}
+.wos-win.wos-free>.wos-tile-button {top:2px;right:4px}
+.wos-free>:is(.wos-grip,.wos-drag) {display:block;position:absolute;touch-action:none;user-select:none;background:#39344f;color:white;border:0;font:15px system-ui;z-index:10}
+.wos-free>.wos-drag {top:0;left:0;width:100%;height:44px;text-align:left;padding-left:16px;cursor:move}
+.wos-free>.wos-grip {bottom:0;right:0;width:44px;height:32px;cursor:nwse-resize}
+.wos-free>button:focus-visible {outline:2px solid #ffc978;outline-offset:-3px}

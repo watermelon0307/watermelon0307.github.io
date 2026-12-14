@@ -1121,7 +1121,7 @@
   let tiles=[], tileMode='';
   function leaveTiles(){
     for(const w of tiles){
-      w.el.classList.remove('wos-tiled');
+      w.el.classList.remove('wos-tiled','wos-free');
       for(const prop of ['x','y','w','h']) w.el.style.removeProperty('--tile-'+prop);
       if(w!==topW()) hideWin(w);
     }
@@ -1129,6 +1129,19 @@
   }
   function fitTiles(){
     if(!tiles.length)return;
+    if(tileMode==='free'){
+      const W=layer.clientWidth,H=layer.clientHeight;
+      if(W<640 || H<340)return leaveTiles();
+      tiles.forEach((win,i)=>{
+        const box=win.freeBox ||= {x:16+i*64,y:12+i*48,w:W*.57,h:H*.7};
+        box.w=Math.max(320,Math.min(W,box.w));
+        box.h=Math.max(340,Math.min(H,box.h));
+        box.x=Math.max(0,Math.min(W-box.w,box.x));
+        box.y=Math.max(0,Math.min(H-box.h,box.y));
+        for(const [k,v] of Object.entries(box))win.el.style.setProperty('--tile-'+k,v+'px');
+      });
+      return;
+    }
     const cols=tileMode==='rows'?1:2, rows=tileMode==='cols'?1:2;
     const width=layer.clientWidth/cols, height=layer.clientHeight/rows;
     if(width<320 || height<340 || layer.clientWidth<640){ leaveTiles(); return; }
@@ -1140,13 +1153,13 @@
   function tileWindows(mode){
     if(busy)return;
     if(mode==='single'){ leaveTiles(); return; }
-    const count=mode==='grid'?4:2;
+    const count=mode==='free'?Math.min(4,Math.max(1,wins.length-1)):mode==='grid'?4:2;
     if(wins.length<=count){ toast('請先開啟 '+count+' 個應用'); return; }
-    if(mode!=='cols' && layer.clientHeight<680){ toast('視窗高度不足，請改用左右分割'); return; }
+    if(mode!=='free' && mode!=='cols' && layer.clientHeight<680){ toast('視窗高度不足，請改用左右分割'); return; }
     leaveTiles();
     tiles=wins.slice(-count); tileMode=mode;
     for(const w of tiles){
-      wake(w); showWin(w); w.el.classList.add('wos-tiled');
+      wake(w); showWin(w); w.el.classList.add('wos-tiled'); w.el.classList.toggle('wos-free',mode==='free');
     }
     fitTiles();
   }
@@ -1156,7 +1169,52 @@
     if(index<1)return;
     wins.splice(index,1); wins.push(w); markTop(); relabel();
   }
+  function freeControl(win,resize){
+    const b=document.createElement('button');
+    b.type='button';
+    b.className=resize?'wos-grip':'wos-drag';
+
+    b.title=(resize?'調整大小':'移動視窗')+'（拖曳或方向鍵）';
+    function label(){
+      b.textContent=resize?'◢':'⠿  '+win.frame.title;
+      b.setAttribute('aria-label',win.frame.title+' '+b.title);
+    }
+    label();
+    win.frame.addEventListener('load',()=>queueMicrotask(label));
+    b.onfocus=()=>activateTile(win);
+    function adjust(start,dx,dy){
+      if(tileMode!=='free'||!tiles.includes(win))return;
+      const box=win.freeBox;
+      if(resize){
+        box.w=Math.min(layer.clientWidth-box.x,start.w+dx);
+        box.h=Math.min(layer.clientHeight-box.y,start.h+dy);
+      }else{
+        box.x=start.x+dx; box.y=start.y+dy;
+      }
+      fitTiles();
+    }
+    let start;
+    b.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary)return;
+      activateTile(win);
+      b.setPointerCapture(e.pointerId);
+      start={...win.freeBox,left:e.clientX,top:e.clientY};
+    };
+    b.onpointermove=e=>{
+      if(start&&b.hasPointerCapture(e.pointerId))adjust(start,e.clientX-start.left,e.clientY-start.top);
+    };
+    b.onlostpointercapture=()=>{start=null;};
+    b.onkeydown=e=>{
+      const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+      if(!delta)return;
+      e.preventDefault(); e.stopPropagation();
+      const step=e.shiftKey?1:12;
+      adjust(win.freeBox,delta[0]*step,delta[1]*step);
+    };
+    win.el.append(b);
+  }
   function tileButton(w){
+    freeControl(w,false); freeControl(w,true);
     const button=document.createElement('button');
     button.type='button'; button.className='wos-tile-button';
     button.textContent='◫'; button.setAttribute('aria-label','視窗布局');
@@ -1167,10 +1225,10 @@
       dialog.className='wos-tile-dialog';
       dialog.setAttribute('aria-label','視窗布局');
       dialog.innerHTML='<b>排列最近開啟的應用</b>';
-      for(const [mode,label] of [['cols','左右分割'],['rows','上下分割'],['grid','四分區'],['single','單一視窗'],['','取消']]){
+      for(const [mode,label] of [['cols','左右分割'],['rows','上下分割'],['grid','四分區'],['free','自由視窗'],['single','單一視窗'],['','取消']]){
         const b=document.createElement('button');
         b.type='button'; b.textContent=label; b.dataset.layout=mode;
-        b.disabled=!!mode && mode!=='single' && wins.length<=(mode==='grid'?4:2);
+        b.disabled=!!mode && mode!=='single' && wins.length<=(mode==='free'?1:mode==='grid'?4:2);
         b.onclick=()=>{ dialog.close(); if(mode) tileWindows(mode); };
         dialog.append(b);
       }
