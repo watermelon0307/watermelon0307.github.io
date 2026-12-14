@@ -22808,6 +22808,32 @@ function ywKinCtx(e) {
   return `（${ywKinTag}提醒：${e}和對方只有家人之間的親情；上面的情境若帶到戀愛、曖昧、吃醋或親密的方向，一律改成家人之間的版本。）`;
 }
 // 自接 API 只給微光（含）以上的會員：沒資格又登入了官方時，不管預設或角色指定哪個服務商，都改用「餘溫官方」（yw-official.js 的 locked()）
+function ywLabConflicts(profile, question) {
+  const warnings = [];
+  const fields = [
+    ["人設", profile.persona], ["個性", profile.personality], ["背景", profile.background],
+    ["關係", profile.relation], ["說話方式", profile.speech?.notes], ["測試場景", question]
+  ];
+  function compare(title, pattern, normalize, advice) {
+    const hits = new Map();
+    for (const [label, value] of fields) {
+      if (typeof value !== "string") continue;
+      for (const m of value.matchAll(pattern)) {
+        const key = normalize(m[1]);
+        if (!hits.has(key)) hits.set(key, label);
+      }
+    }
+    if (hits.has("繁中") || hits.has("簡中")) hits.delete("中文");
+    if (hits.size > 1) warnings.push(title + "可能衝突（" + [...new Set(hits.values())].join("、") + "）。" + advice);
+  }
+  compare("回覆語言", /(?:只用|僅用|只能使用|一律使用|必須用|請用|回覆語言[：:])\s*(繁體中文|簡體中文|繁中|簡中|中文|英文|英語|日文|日語|韓文|韓語)/gu,
+    v => v.replace("體中文", "中").replace("語", "文"), "請統一指定語言，或註明何時允許切換。");
+  compare("性格", /(?:性格|個性|天生|一向|始終)(?:是|為|偏|非常|[：:])?\s*(內向|外向)/gu,
+    v => v, "請區分平常表現與特定情境下的反應。");
+  compare("時間線", /(?:現在是|當前年份[：:]|故事發生在|時間設定[：:])\s*(?:西元)?(\d{4})年/gu,
+    v => v, "請確認故事當前年份，並標明回憶或跳時。");
+  return warnings;
+}
 function ywLabProviders(llm) {
   const official = globalThis.YWOfficial;
   const restricted = typeof official?.locked !== "function" || official.locked();
@@ -43913,7 +43939,8 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const sensitive = blocks.filter(b => b.status === "sensitive").map(b => b.title);
     const blocked = blocks.some(b => b.status === "unavailable") ? "無法檢查敏感資料，未送出。請重新載入後再試。"
       : sensitive.length ? `「${sensitive.join("、")}」含敏感資料，未送出。請移除後重試。` : "";
-    if (body.preview === true) return c.json({ blocks, blocked });
+    const conflicts = blocked ? [] : ywLabConflicts(profile, body.question);
+    if (body.preview === true) return c.json({ blocks, blocked, conflicts });
     if (blocked) return c.json({ ok: false, blocked });
     const labProviderId = body.providerId ?? "";
     if (labProviderId !== "" && !ywLabProviders(A.llm).some(p => p.id === labProviderId))
@@ -43927,7 +43954,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
         messages: [{ role: "user", content: body.question }]
       });
       if (typeof answer !== "string" || !answer.trim()) throw Error();
-      return c.json({ answer, profile, omitted, order, weights, version: [client.name, client.model, "Lab v1"].join(" · ").slice(0, 160) });
+      return c.json({ answer, profile, omitted, order, weights, conflicts, version: [client.name, client.model, "Lab v1"].join(" · ").slice(0, 160) });
     } catch {
       return c.json({ error: "未取得回答，請檢查模型連線與用量後再試" }, 502);
     }

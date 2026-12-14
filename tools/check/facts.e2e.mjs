@@ -455,6 +455,16 @@ try {
   await frame.locator('#lab-var-scene').fill('山頂');
   await frame.locator('#lab-export').click();
   await frame.getByText('A、B 的題目已變更', { exact: false }).waitFor();
+  await frame.locator('#lab-question').fill('只用繁中。請用英文。個性內向，性格外向。現在是2020年，故事發生在2025年。');
+  await preview.click();
+  await frame.getByText('時間線可能衝突', { exact: false }).waitFor();
+  assert.match(await context.textContent(), /回覆語言可能衝突.*測試場景/);
+  assert.match(await context.textContent(), /性格可能衝突/);
+  await frame.locator('#lab-question').fill('只用繁中。請用繁體中文。請用中文。現在是2020年，回想2019年。');
+  await preview.click();
+  await frame.getByText('回想2019年', { exact: false }).waitFor();
+  assert.doesNotMatch(await context.textContent(), /可能衝突/);
+  assert.equal(await page.evaluate(() => labCalls.length), 1);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {

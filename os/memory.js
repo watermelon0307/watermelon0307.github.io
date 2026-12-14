@@ -941,6 +941,7 @@
         });
         if (!target.isConnected || ticket !== previewId || owner !== S.cid) return;
         target.textContent = side + ' · ' + (result.blocked ? result.blocked + '\n' : '') + '本機預覽 · 偵測到敏感資料時會停止測試。Token 為估算值，不含服務額外規則。\n\n' +
+          (result.conflicts.length ? '請人工核對\n' + result.conflicts.join('\n') + '\n\n' : '') +
           result.blocks.map(function (block) {
             return block.title + ' · 約 ' + block.tokens + ' tokens\n' + block.source + ' · ' + block.reason + '\n' + block.content;
           }).join('\n\n');
@@ -1025,6 +1026,12 @@
           origins[side].omitted = result.omitted;
           origins[side].order = result.order;
           origins[side].weights = result.weights;
+          origins[side].conflicts = result.conflicts;
+          if (result.conflicts.length) {
+            resetPreview();
+            field('context').textContent = side + ' · 請人工核對\n' + result.conflicts.join('\n');
+            toast('發現可能衝突的設定，請查看題目下方的提示');
+          }
           field('version-' + side).value = result.version;
           field('verdict-' + side).selectedIndex = 0;
           field('note-' + side).value = '';
@@ -1100,7 +1107,7 @@
       if (stale.length) return toast(stale.join('、') + ' 的題目已變更，請還原題目、重新測試或清空後重填回答');
       var responses = ['A', 'B'].map(function (s) {
         var origin = origins[s] || { source: 'manual' };
-        return { side: s, source: origin.source, omitted: origin.omitted, order: origin.order, weights: origin.weights,
+        return { side: s, source: origin.source, omitted: origin.omitted, order: origin.order, weights: origin.weights, conflicts: origin.conflicts,
           settingsSnapshot: field('snapshot').checked ? (origin.settings === undefined ? snapshot() : origin.settings) : undefined,
           version: field('version-' + s).value, answer: field('answer-' + s).value,
           review: field('verdict-' + s).value, notes: field('note-' + s).value };
