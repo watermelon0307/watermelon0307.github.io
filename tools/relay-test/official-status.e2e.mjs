@@ -13,13 +13,13 @@ try {
   let health = { status: 503, body: { message: 'busy' } }, probes = 0, quotaCalls = 0;
   let providers = [], defaultId = 'user-choice', creates = 0, failCreate = false, confirmDefault = false, listStatus = 200;
   // 測手動切換模型的帳號可自接 API，避免免費帳號的背景強制切換同時操作測試清單。
-  const quota = { tier: 'lite', limits: { chat: 27, ownApi: true }, used: { chat: 4 }, items: [] };
+  let quota = { tier: 'lite', limits: { chat: 27, ownApi: true }, used: { chat: 4 }, items: [] };
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body:
       `<!doctype html><meta charset="utf-8"><script>window.YOWEN_AUTH_CONFIG = { supabaseUrl: location.origin, supabasePublishableKey: 'test' };
-      localStorage.setItem('yowen_supabase_auth_v1', JSON.stringify({access_token:'test'}));</script>
+      localStorage.setItem('yowen_supabase_auth_v1', JSON.stringify({access_token:'test',user:{id:'a'}}));</script>
       <script src="/yw-official.js"></script><iframe src="/os/Store.html"></iframe>` });
     if (url.pathname === '/functions/v1/llm/v1/chat/completions') {
       conversations++;
@@ -175,6 +175,18 @@ try {
   assert.equal(conversations, 3);
   assert.deepEqual(errors, []);
   console.log('可保存時後續請求沿用同意，撤回後再次詢問');
+  assert.equal(await page.evaluate(() => YWOfficial.ownApi()), true);
+  quota = { tier: 'free', limits: { chat: 12 }, used: { chat: 3 }, items: [] };
+  const switched = await page.evaluate(() => {
+    localStorage.setItem('yowen_supabase_auth_v1', JSON.stringify({ access_token: 'other', user: { id: 'b' } }));
+    document.dispatchEvent(new CustomEvent('yowen:authenticated'));
+    return [YWOfficial.tierCached(), YWOfficial.ownApi(), YWOfficial.locked()];
+  });
+  assert.deepEqual(switched, ['', false, true]);
+  await panel.getByText(/基礎聊天剩餘\s+9\s*\/\s*12/).waitFor();
+  assert.equal(await page.evaluate(() => YWOfficial.tierCached()), 'free');
+  assert.deepEqual(errors, []);
+  console.log('換帳號後清除前一位會員權限並在原商城顯示新額度');
 } finally {
   await browser.close();
 }

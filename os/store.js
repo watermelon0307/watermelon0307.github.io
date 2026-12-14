@@ -1428,6 +1428,10 @@
     OF.plans().then(function (d) { if (d && d.plans) { DATA = noChat(d); LIVE = true; if (S.tab === 'member' || S.tab === 'shop') setTab(S.tab); } }).catch(function () { /* 用備份 */ });
     loadAccountStatus(false);
   }
+  // 切換帳號時一併重建錢包、訂單及已開啟的商品畫面。
+  function reloadAccount() { location.reload(); }
+  TOP.addEventListener('yw-official-account', reloadAccount);
+  window.addEventListener('pagehide', function () { TOP.removeEventListener('yw-official-account', reloadAccount); });
   var accountLoad;
   function loadAccountStatus(force) {
     if (accountLoad) return accountLoad;
