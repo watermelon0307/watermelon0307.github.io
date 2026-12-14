@@ -159,5 +159,20 @@
     },
     "labels": {"01_1":"TVmaze 第 1 集", "02_1":"TVmaze 第 2 集"},
     "profiles": {"satou":{"cast":"花澤香菜"}, "shio":{"cast":"久野美咲"}}
+  },
+  "lc": {
+    "title": "時光代理人", "en": "Link Click", "author": "李豪凌", "credit": "李豪凌執導的動畫",
+    "unresolved": {"李子": "尚未從第一季、第二季與英都篇人物頁或第二季分集介紹確認身分，待核對別名或出場集數"},
+    "count": 2, "world": "detective", "chapters": true,
+    "related": {
+      "chengxiaoshi":"official_chengxiaoshi", "luguang":"official_luguang", "qiaoling":"official_qiaoling",
+      "litianchen":"official_litianchen", "litianxi":"official_litianxi"
+    },
+    "sources": {
+      "02_1": "https://link-click.jp/2nd/story/SYS/CONTENTS/story_3413_photo_1712996813981303752",
+      "07_3": "https://link-click.jp/2nd/story/SYS/CONTENTS/story_3472_photo_1715958684065799261"
+    },
+    "labels": {"02_1":"第二季第 2 集・1", "07_3":"第二季第 7 集・3"},
+    "profiles": {"qianjin":{"cast":"中村悠一"}}
   }
 }

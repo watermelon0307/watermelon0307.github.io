@@ -25,7 +25,9 @@ for(const [i,row] of rows.entries()){
     assert(cards.length<=1,'角色重複 '+title+name);
     count++;
     const card=cards[0];
-    if(!card){missing.push(name);continue;}
+    const issue=series[pack]?.unresolved?.[name];
+    assert(!card || !issue,'已建卡但仍標記未核實 '+name);
+    if(!card){missing.push(issue?name+'（'+issue+'）':name);continue;}
     assert(!used.has(card.id),card.id);
     used.add(card.id);
     if(pack && card.id.startsWith('official_'+pack+'_')){

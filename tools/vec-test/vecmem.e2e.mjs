@@ -114,11 +114,11 @@ async function run(BR) {
     const key=process.env.ROLE_SERIES||'jjk';
     const spec=JSON.parse(readFileSync(join(ROOT,'tools/roles/series.json'),'utf8'))[key];
     const all=await api(p,'/api/officials');
-    const group=all.body.filter(c=>c.source?.work===spec.title);
+    const group=all.body.filter(c=>c.source?.work===spec.title && c.id.startsWith('official_'+key+'_'));
     ok(group.length===spec.count && new Set(group.map(c=>c.name)).size===spec.count,spec.count+' 位獨立角色');
     const hf=await page(p,'Library.html');
     await hf.waitForFunction(()=>window.YWHub?.S.st.off==='ready',null,{timeout:15000});
-    const ui=await hf.evaluate(({ids,chapters,world,sides,key})=>{
+    const ui=await hf.evaluate(({ids,chapters,world,sides,key,related})=>{
       const H=window.YWHub,S=H.S,errors=[];
       const active=()=>document.querySelector('.hb-page .hb-dpane');
       const click=sel=>document.querySelector('.hb-page '+sel).click();
@@ -154,7 +154,13 @@ async function run(BR) {
         contains(r.tags.core[1],id+' 標籤');
         tab('rel');
         const people=[...active().querySelectorAll('[data-a="open"]')].map(b=>S.byId[b.dataset.id]);
-        if(people.length!==r.circle.length || people.some(x=>x.workName!==c.workName))errors.push(id+' 關係');
+        if(people.length!==r.circle.length || people.some(x=>x.workName!==c.workName || !r.circle.some(row=>row.name===x.name)))errors.push(id+' 關係');
+        for(const old of people.filter(x=>related.includes(x.id))){
+          H.openDetail(old.id);
+          tab('rel');
+          if(!active().querySelector('[data-a="open"][data-id="'+id+'"]'))errors.push(old.id+' 缺少反向關係 '+id);
+        }
+        H.openDetail(id);
         tab('talk');
         contains(r.showcase.selfIntro,id+' 自介');
         if(!chapters)continue;
@@ -170,7 +176,7 @@ async function run(BR) {
       }
       S.list.shift(); delete S.byId[alias.id];
       return errors;
-    },{ids:group.map(c=>'off:'+c.id),chapters:spec.chapters,world:spec.world,sides:spec.portraitSide,key});
+    },{ids:group.map(c=>'off:'+c.id),chapters:spec.chapters,world:spec.world,sides:spec.portraitSide,key,related:Object.values(spec.related||{}).map(id=>'off:'+id)});
     ok(ui.length===0,'手機角色頁喜好、標籤、同作連結與故事試讀',ui);
     if(spec.chapters)await hf.evaluate(()=>{document.querySelector('[data-v="chapter"]').closest('.hb-blk').scrollIntoView();});
     await shot(p,'roles-'+key);

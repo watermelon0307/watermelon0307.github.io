@@ -421,3 +421,12 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 |---|---|---|
 | 松坂砂糖 | /avatars/hsl-satou.jpg | [TVmaze 第 1 集](https://static.tvmaze.com/uploads/images/original_untouched/200/500671.jpg) |
 | 神戶鹽 | /avatars/hsl-shio.jpg | [TVmaze 第 2 集](https://static.tvmaze.com/uploads/images/original_untouched/200/500672.jpg) |
+
+## 時光代理人（LINK CLICK）第二季角色頭像
+
+錢進與肖力的身分與故事時間點參考[第二季人物頁](https://link-click.jp/2nd/character/)、[第 4 集](https://link-click.jp/2nd/story/?id=04)、[第 8 集](https://link-click.jp/2nd/story/?id=08)、[第 9 集](https://link-click.jp/2nd/story/?id=09)與[製作及配音名單](https://link-click.jp/2nd/staffcast/)。劇照採日版動畫官網原檔，©bilibili/BeDream。圖片權利歸原權利人，不適用本專案授權，未核實另行公開再散布權利。同窗演出系列、心理詮釋、初遇與對話為二創。原有九張頭像另見上方記載。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 錢進 | /avatars/lc-qianjin.jpg | [第二季第 2 集・1](https://link-click.jp/2nd/story/SYS/CONTENTS/story_3413_photo_1712996813981303752) |
+| 肖力 | /avatars/lc-xiaoli.jpg | [第二季第 7 集・3](https://link-click.jp/2nd/story/SYS/CONTENTS/story_3472_photo_1715958684065799261) |

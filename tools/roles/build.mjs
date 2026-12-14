@@ -18,7 +18,13 @@ function buildPack(series,pack) {
   const existing=src.match(/const wosLibRel = (.*);/)[1];
   const rel=JSON.parse(existing);
   const links=read(input+'-rel.txt').split('\n').map(s=>s.split('|'));
-  const id=k=>'official_'+series+'_'+k;
+  const related=new Map();
+  for(const [key,oldId] of Object.entries(pack.related||{})){
+    const old=list.find(c=>c.id===oldId);
+    assert(old && old.source?.work===title && !oldId.startsWith('official_'+series+'_'),oldId);
+    related.set(key,old);
+  }
+  const id=k=>related.get(k)?.id || 'official_'+series+'_'+k;
   const cards=new Map(), images=[];
   const chapters=new Map();
   if(pack.chapters)for(const block of read(input+'-stories.txt').slice(1).split('\n@')){
@@ -70,7 +76,7 @@ function buildPack(series,pack) {
         '二創詮釋',persona,contrast,secret,'初遇關係',relation,'自我介紹示例',intro,'語感',notes,phrases,
         '日常短篇示例（未發生，不當作共同記憶）',scene,response,'用詞',...lexicon.map(x=>x.join('：')),'防 OOC',...neverDo].join('\n')};
     const card={id:id(key),name,avatar,aliases:aliases.split(',').filter(a=>a!==name),cat:'fantasy',nation:pack.nation||'',library:true,fan:true,
-      fanNote:name+'出自'+author+'原作《'+title+'》。本卡為非官方二創，含劇情資訊。心理詮釋、數值、喜好延伸、與使用者的關係及台詞均為創作。劇照權利歸原權利人。',
+      fanNote:name+'出自'+(pack.credit||author+'原作')+'《'+title+'》。本卡為非官方二創，含劇情資訊。心理詮釋、數值、喜好延伸、與使用者的關係及台詞均為創作。劇照權利歸原權利人。',
       source:{type:pack.origins?.[key]||'anime',work:title,en},showcase:{traits:[['理性',rational],['幽默',humor],['共情',empathy],['直率',candor]],lexicon},data};
     Object.assign(card.showcase,{world:pack.world,selfIntro:intro,speaking:notes,boundary:guard});
     const profile=pack.profiles?.[key];
@@ -100,7 +106,7 @@ function buildPack(series,pack) {
       data.systemExtra+='\n以下為二創語氣示範，並非已發生的記憶。請理解用意後自然回應，不照抄。\n'+chapter.dialogue.map(([q,a])=>'問：'+q+'\n答：'+a).join('\n');
     }
     assert(stats.split(',').length===5 && Object.values(data.personality).every(n=>Number.isInteger(n)&&n>=0&&n<=100));
-    assert(!cards.has(key)); cards.set(key,card);
+    assert(!cards.has(key) && !related.has(key)); cards.set(key,card);
   }
   assert.equal(cards.size,pack.count);
   assert(Object.keys(pack.profiles||{}).every(k=>cards.has(k)));
@@ -109,10 +115,12 @@ function buildPack(series,pack) {
   const pairs=new Set();
   for(const [a,b,role,x,y] of links){
     const pair=[a,b].sort().join(':');
-    assert(a!==b && cards.has(a) && cards.has(b) && x && y && role && !pairs.has(pair),pair);
+    assert(a!==b && cards.has(a) && (cards.has(b)||related.has(b)) && x && y && role && !pairs.has(pair),pair);
     pairs.add(pair);
     for(const [self,other,line] of [[a,b,x],[b,a,y]]){
-      const d=cards.get(self).data, name=cards.get(other).name;
+      // 舊卡由關係頁顯示反向連結，不改寫原作者的人物圈或對話指令。
+      if(related.has(self))continue;
+      const d=cards.get(self).data, name=(cards.get(other)||related.get(other)).name;
       d.circle.push({name,role,personaLine:line});
       d.systemExtra+='\n'+name+'（'+role+'）｜'+line;
     }
@@ -127,8 +135,10 @@ function buildPack(series,pack) {
     byId.delete(old.id);
     return card;
   }).concat([...byId.values()]);
-  const first=rel.findIndex(([a,b])=>ids.has(a)&&ids.has(b));
-  const relations=rel.filter(([a,b])=>!ids.has(a)||!ids.has(b));
+  const refersTo=new Set([...related.values()].map(c=>c.id));
+  const managed=([a,b])=>ids.has(a)&&(ids.has(b)||refersTo.has(b));
+  const first=rel.findIndex(managed);
+  const relations=rel.filter(pair=>!managed(pair));
   relations.splice(first<0?relations.length:first,0,...links.map(([a,b,,x,y])=>[id(a),id(b),x,y]));
   const next=src.replace(encoded,()=>Buffer.from(JSON.stringify(merged)).toString('base64')).replace(existing,()=>JSON.stringify(relations));
   if(check)assert(next===src,title+'角色庫未更新');
