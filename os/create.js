@@ -1229,6 +1229,7 @@
       if (count !== 0 && !confirm((count === null ? '無法核對同名角色。' : '已有 ' + count + ' 位名為「' + p.name + '」的角色。') +
         '要另外建立一位嗎？原角色不會被覆蓋。')) return;
     }
+    if (EXT.beforeImportCreate && !EXT.beforeImportCreate(d)) return;
     var failedMemories = 0, bookCount = 0;
     S.busy = 'create'; render();
     api('/api/characters', { body: p }).then(function (r) {
@@ -1271,6 +1272,7 @@
       H.unshift({ id: x.ch.id, name: d.name.trim(), avatar: d.avatar || '', conv: x.conv || '', at: Date.now(), how: d.mode === 'adv' ? '詳細創建' : d.imported ? '匯入' : '快速創建', sid: d.social.id || '' });
       lsSet(HKEY, H.slice(0, 50));
       dropDraft(d.id);
+      if (EXT.afterImportCreate) EXT.afterImportCreate(d, x, failedMemories);
       try { localStorage.setItem('warmth.create.done', '1'); } catch (e) { /* 略過 */ }
       if (EXT.created) { try { EXT.created(x.ch, d); } catch (e) { /* 略過：沒記到建立時的內容，角色設定會從角色資料讀回來 */ } }
       S.done = { bookCount: bookCount, failedMemories: failedMemories, id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, skipped: x.skipped, truncated: x.truncated, redacted: x.redacted, histErr: x.histErr || '' };
@@ -1920,6 +1922,7 @@
   // ---------- 給 create-more.js 用 ----------
   window.YWCreate = {
     S: S, EXT: EXT, render: render, start: start, blank: blank, normalize: normalize, fromGen: fromGen, fromLines: fromLines, fromCard: fromCard,
+    batchCheck: batchCheck, batchDigest: batchDigest,
     api: api, toast: toast, esc: esc, svg: svg, IC: IC, topBar: topBar, backBtn: backBtn, filePick: filePick, upload: upload, shrinkImg: shrinkImg,
     openChat: openChat, create: create, saveDraft: saveDraft, openSheet: openSheet, closeSheet: closeSheet, clip: clip, mono: mono, F: F, sec: sec,
     main: main, foot: foot, RT: RT, REL: REL, RELS: RELS, TAGS: TAGS, WORLDS: WORLDS, lsGet: lsGet, lsSet: lsSet, paintImgs: paintImgs, imgURL: imgURL, HKEY: HKEY,

@@ -825,7 +825,7 @@
     catch (_) { return ''; }
   }
   function draftPrefix(uid) { return 'yw.localDraft.' + JSON.stringify(uid) + '.'; }
-  var draftLimits = { direct:300, group:2000, 'vn-bookmark':16384, 'card-import':2048 };
+  var draftLimits = { direct:300, group:2000, 'vn-bookmark':16384, 'card-import':2048, 'chat-import':2048 };
   var clashPrefix = 'yw.draftConflict.', tabPrefix = 'yw.tabDraft.';
   function tabStamp(k) { return 'yw.draftTime.' + k; }
   // 偵測意外截斷或放錯位置。既有 v1 草稿在下次寫入時補上校驗碼。

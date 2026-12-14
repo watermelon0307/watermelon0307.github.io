@@ -38,6 +38,7 @@ try {
     store.set('private-id','我想留下 <img src=x>');
     const job = WOS.draftStore('card-import',2048);
     job.set('current','不顯示進度原文');
+    WOS.draftStore('chat-import',2048).set('current','不顯示聊天進度原文');
     WOS.draftStore('vn-bookmark',16384).set('another','不要顯示書籤原文');
   });
   assert.equal(await a.evaluate(()=>WOS.draftRecovery().items.some(r=>r.conflict)),false);
@@ -48,7 +49,8 @@ try {
   await entry.click();
   const btn = name => dialog.getByRole('button',{name,exact:true});
   const contents = () => dialog.innerText();
-  assert.equal(await dialog.locator('article').count(),3);
+  assert.equal(await dialog.locator('article').count(),4);
+  assert.match(await contents(),/未完成的 DeepSeek 匯入/);
   assert.match(await contents(),/版本衝突/);
   assert.doesNotMatch(await contents(),/private-id|本機已變動|留下|原文/);
   assert.doesNotMatch(await b.evaluate(()=>JSON.stringify(WOS.draftRecovery())),/private-id|留下|原文/);
@@ -93,7 +95,9 @@ try {
     window.g = WOS.draftStore('group',2000);
     g.set('g1','舊的群聊內容');
   });
+  await a.waitForFunction(()=>WOS.draftStore('group',2000).get('g1')==='舊的群聊內容');
   await a.evaluate(()=>WOS.draftStore('group',2000).set('g1',''));
+  await b.waitForFunction(()=>!WOS.draftStore('group',2000).get('g1'));
   await b.evaluate(()=>g.set('g1','待捨棄的群聊'));
   await entry.click();
   await btn('比對版本').click();

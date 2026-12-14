@@ -2,7 +2,7 @@
 (function (W) {
   'use strict';
   if (!W || !W.draftRecovery) return;
-  const titles = { direct:'私聊草稿', group:'群聊草稿', 'vn-bookmark':'待存的劇情書籤', 'card-import':'未完成的角色匯入' };
+  const titles = { direct:'私聊草稿', group:'群聊草稿', 'vn-bookmark':'待存的劇情書籤', 'card-import':'未完成的角色匯入', 'chat-import':'未完成的 DeepSeek 匯入' };
   const date = time => time ? new Date(time).toLocaleString() : '時間不詳';
   let dialog;
   function close() {
@@ -49,7 +49,7 @@
     }
     for (const row of data.items) {
       const article = append(main,'article');
-      const task = row.kind === 'vn-bookmark' || row.kind === 'card-import';
+      const task = row.kind !== 'direct' && row.kind !== 'group';
       const tag = row.damaged ? '校驗失敗' : row.conflict ? '版本衝突' : row.shared ? '本機' : '分頁';
       const line = append(article,'div',null,'rec-line');
       append(line,'strong',titles[row.kind]);
@@ -60,7 +60,9 @@
         continue;
       }
       if (task) {
-        append(article,'p',row.kind === 'vn-bookmark' ? '請回到原對話的劇情書籤核對存檔。' : '請到角色匯入重新選擇原檔，核對已建立的角色後再接續。');
+        append(article,'p',row.kind === 'vn-bookmark' ? '請回到原對話的劇情書籤核對存檔。' :
+          row.kind === 'chat-import' ? '請到「從 DeepSeek 匯入」選回同一段聊天，核對進度。接續時不會呼叫 AI。' :
+          '請到角色匯入重新選擇原檔，核對已建立的角色後再接續。');
         if (row.conflict) button(article,'捨棄衝突副本',()=>resolve(row,'local'));
         continue;
       }
