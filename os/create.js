@@ -841,6 +841,7 @@
         '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button type="button" class="cr-btn" data-act="impedit">用詳細創建檢查</button><button type="button" class="cr-btn p" data-act="impgo">直接建立</button></div></div>' + shareCard(true);
     }
     main.innerHTML = h + '</div>';
+    if (I.parsed) checkCardName(I.parsed);
     foot.innerHTML = '';
   }
 
@@ -1201,13 +1202,24 @@
   }
 
   // ---------- 建立 ----------
-  function create() {
+  async function create() {
     if (S.edit) { if (EXT.editSave) EXT.editSave(); return; }   // 角色設定：這顆鍵是「儲存修改」
     if (S.busy) { if (S.busy === 'avatar') toast('頭像還在上傳，等一下下'); return; }
     var d = S.d, err = validate(d);
     if (err) { toast(err); if (!d.name.trim()) { if (S.view === 'quick') d.step = 0; else d.sec = 'basic'; render(); } return; }
     var p = toPayload(d);
     if (!reviewCharacter(p.data)) return;
+    if (d.imported) {
+      var view = S.view, count, original = S.imp && S.imp.parsed;
+      S.busy = 'checking';
+      try { count = await duplicateCount(p.name); }
+      catch (err) { count = null; }
+      finally { S.busy = ''; }
+      if (S.d !== d || S.view !== view || (view === 'import' && S.imp.parsed !== original)) return;
+      if (d.name.trim() !== p.name) return toast('角色名稱已變更，請重新建立');
+      if (count !== 0 && !confirm((count === null ? '無法核對同名角色。' : '已有 ' + count + ' 位名為「' + p.name + '」的角色。') +
+        '要另外建立一位嗎？原角色不會被覆蓋。')) return;
+    }
     var failedMemories = 0;
     S.busy = 'create'; render();
     api('/api/characters', { body: p }).then(function (r) {
@@ -1310,12 +1322,35 @@
 
   // ---------- 匯入 ----------
   function str(x) { return typeof x === 'string' ? x.trim() : ''; }
+  function cardName(card) {
+    if (!card) return '';
+    var raw = card.app === 'warmth' && card.draft || ((card.spec || card.spec_version) && card.data) || card;
+    return str(raw.name || raw.char_name || raw.characterName);
+  }
+  function nameKey(name) {
+    return str(name).normalize('NFKC').replace(/\s+/g, ' ').toLowerCase();
+  }
+  async function duplicateCount(name) {
+    var list = await api('/api/characters');
+    if (!Array.isArray(list)) throw Error();
+    return list.filter(function (ch) { return nameKey(ch.name) === nameKey(name); }).length;
+  }
+  function checkCardName(p) {
+    var node = main.querySelector('[data-card-duplicate]');
+    if (!node || !nameKey(p.name)) return;
+    duplicateCount(p.name).then(function (count) {
+      if (!node.isConnected) return;
+      node.textContent = count ? '已有 ' + count + ' 位同名角色。建立會新增一位，原角色不變。' : '';
+    }, function () { node.textContent = '目前無法核對既有角色名稱'; });
+  }
   var cardSources = new WeakMap();
   function readCards(input, image, selected) {
     var cards = Array.isArray(input) ? input : [input], index = selected || 0;
     var card = cards[index];
     if (!card || typeof card !== 'object' || Array.isArray(card)) throw Error('角色卡格式有誤');
     var draft = fromCard(card, image);
+    draft.pub = false;
+    draft.share = 'private';
     cardSources.set(draft, { input: input, cards: cards, index: index, image: image });
     return draft;
   }
@@ -1326,11 +1361,16 @@
     var rows = [['名稱', p.name], ['人格', p.intro], ['背景與場景', p.background], ['開場白', p.opening],
       ['示例', (p.examples || []).length + ' 組'], ['作者', data.creator], ['版本', data.character_version || j.spec_version]];
     var selection = source.cards.length > 1 ? '<label>選擇要建立的角色<select data-card-index>' + source.cards.map(function (card, i) {
-      var raw = card && (card.data || card.draft || card);
-      return '<option value="' + i + '"' + (i === source.index ? ' selected' : '') + '>' + (i + 1) + ' · ' + esc(raw && raw.name || '未命名') + '</option>';
+      var label = cardName(card);
+      return '<option value="' + i + '"' + (i === source.index ? ' selected' : '') + '>' + (i + 1) + ' · ' + esc(label || '未命名') + '</option>';
     }).join('') + '</select></label>' : '';
     var inactive = ['system_prompt', 'post_history_instructions', 'character_book', 'alternate_greetings', 'extensions'].filter(function (key) { return data[key]; });
-    return selection + '<details><summary>欄位對照與來源</summary>' + rows.map(function (row) {
+    var same = source.cards.reduce(function (matches, card, i) {
+      if (i !== source.index && nameKey(p.name) && nameKey(cardName(card)) === nameKey(p.name)) matches.push(i + 1);
+      return matches;
+    }, []);
+    return selection + '<p role="status" class="cr-warn" data-card-duplicate></p>' +
+      (same.length ? '<p class="cr-warn">同一檔案的第 ' + same.join('、') + ' 張卡也使用這個名稱。</p>' : '') + '<details><summary>欄位對照與來源</summary>' + rows.map(function (row) {
       return '<p>' + row[0] + ' · ' + esc(clip(String(row[1] || '未提供'), 180)) + '</p>';
     }).join('') + '</details>' + (inactive.length ? '<p class="cr-warn">未自動套用 ' + inactive.join('、') + '</p>' : '') +
       '<p class="cr-hint">未對應或超長欄位僅保留於原檔。離開前可下載完整來源，可能包含私人資料。</p><button type="button" class="cr-btn" data-act="impsource">下載原始 JSON</button>';

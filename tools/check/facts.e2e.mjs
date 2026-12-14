@@ -645,6 +645,28 @@ try {
   await creator.locator('[data-act="imptext"]').click();
   assert.equal(await creator.locator('[data-act="impgo"]').count(), 0);
   assert.equal(await page.evaluate(() => distillCalls.length), 1);
+  const duplicates = [{ name: '小澄', personality: '喜歡閱讀' }, { char_name: ' 小澄 ' }];
+  await creator.locator('[data-imp]').fill(JSON.stringify(duplicates));
+  await creator.locator('[data-act="imptext"]').click();
+  await creator.getByText('同一檔案的第 2 張卡也使用這個名稱。').waitFor();
+  await creator.getByText('已有 1 位同名角色。', { exact: false }).waitFor();
+  assert.equal(await editor.evaluate(() => YWCreate.S.imp.parsed.pub), false);
+  const originalData = () => page.evaluate(id => YWVecMem._app().db.get('SELECT * FROM characters WHERE id = ?', id), result.firstId);
+  const originalRow = await originalData(), originalCounts = await counts();
+  const direct = creator.locator('[data-act="impgo"]');
+  const cancelDuplicate = page.waitForEvent('dialog').then(async d => {
+    const msg = d.message();
+    await d.dismiss();
+    return msg;
+  });
+  await direct.click();
+  assert.match(await cancelDuplicate, /原角色不會被覆蓋/);
+  assert.deepEqual(await counts(), originalCounts);
+  page.once('dialog', d => d.accept());
+  await direct.click();
+  await editor.waitForFunction(() => YWCreate.S.view === 'done');
+  assert.equal((await counts())[0], originalCounts[0] + 1);
+  assert.deepEqual(await originalData(), originalRow);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {
