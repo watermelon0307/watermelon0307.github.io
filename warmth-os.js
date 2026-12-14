@@ -1095,9 +1095,21 @@
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
     return w;
   }
+  function labelWindow(w){
+    if(!w.layoutButton)return;
+    const classes=w.el.classList;
+    const labels=[w.frame.title];
+    if(classes.contains('top'))labels.push('目前視窗');
+    if(classes.contains('wos-pinned'))labels.push('已置頂');
+    if(classes.contains('wos-max'))labels.push('已最大化');
+    const name=labels.join('，');
+    w.el.setAttribute('aria-label',name);
+    w.layoutButton.setAttribute('aria-label',name+'，視窗布局');
+  }
   function markTop() {
     wins.forEach((w,i)=>{
       w.el.classList.toggle('top',i===wins.length-1);
+      labelWindow(w);
       w.el.style.zIndex=String(w.el.classList.contains('wos-pinned')?wins.length+1:i+1);
     });
     syncDream();
@@ -1126,6 +1138,7 @@
     for(const w of tiles){
       if(w.el.classList.contains('wos-pinned'))w.el.style.zIndex=String(wins.indexOf(w)+1);
       w.el.classList.remove('wos-tiled','wos-free','wos-pinned','wos-max','wos-min');
+      labelWindow(w);
       if(w===topW())showWin(w);
       for(const prop of ['x','y','w','h']) w.el.style.removeProperty('--tile-'+prop);
       if(w!==topW()) hideWin(w);
@@ -1246,6 +1259,7 @@
   function maximizeFree(target){
     for(const item of tiles){
       item.el.classList.toggle('wos-max',item===target);
+      labelWindow(item);
       if((target&&item!==target)||item.el.classList.contains('wos-min'))hideWin(item);
       else showWin(item);
     }
@@ -1452,13 +1466,19 @@
     freeControl(w,false); freeControl(w,true);
     const button=document.createElement('button');
     button.type='button'; button.className='wos-tile-button';
-    button.textContent='◫'; button.setAttribute('aria-label','視窗布局');
+    button.textContent='◫';
+    w.layoutButton=button;
+    w.el.setAttribute('role','group');
+    button.setAttribute('aria-haspopup','dialog');
+    button.onfocus=()=>activateTile(w);
+    labelWindow(w);
+    w.frame.addEventListener('load',()=>queueMicrotask(()=>labelWindow(w)));
     button.onclick=()=>{
       if(busy)return;
       activateTile(w);
       const dialog=document.createElement('dialog');
       dialog.className='wos-tile-dialog';
-      dialog.setAttribute('aria-label','視窗布局');
+      dialog.setAttribute('aria-label',w.frame.title+'，視窗布局');
       dialog.innerHTML='<b>排列最近開啟的應用</b>';
       for(const [mode,label] of [['cols','左右分割'],['rows','上下分割'],['grid','四分區'],['free','自由視窗'],['single','單一視窗'],['','取消']]){
         const b=document.createElement('button');
