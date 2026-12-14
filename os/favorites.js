@@ -63,6 +63,23 @@
   function setNote(id, note) {
     var a = read(); a.forEach(function (x) { if (x.id === id) x.note = String(note || '').slice(0, 300); }); write(a); return a;
   }
+  // 只處理仍與畫面相符的項目，避免跨視窗更新後誤刪或匯出。
+  function batch(selection, action, folder) {
+    if (!Array.isArray(selection) || !selection.length) return null;
+    const expected = new Map(selection.map(x=>[x.id,JSON.stringify(x)]));
+    const rows = read(), selected = rows.filter(x=>expected.has(x.id));
+    if (selected.length !== selection.length || new Set(selected.map(x=>x.id)).size !== selection.length ||
+        selected.some(x=>expected.get(x.id)!==JSON.stringify(x))) return null;
+    if (action === 'export') {
+      const fields = ['id','messageId','kind','text','from','charId','charName','at','savedAt','note','folder','tags','date','dur','raw'];
+      return {format:'warmth-archive-1', exportedAt:Date.now(), items:selected.map(x=>
+        Object.fromEntries(fields.filter(k=>Object.hasOwn(x,k)).map(k=>[k,x[k]])))};
+    }
+    if (action === 'remove') return write(rows.filter(x=>!expected.has(x.id)));
+    if (action !== 'move' || typeof folder !== 'string' || folder.trim().length>60) return null;
+    for (const row of selected) row.folder = folder.trim();
+    return write(rows);
+  }
   function organize(id, fields) {
     var rows = read(), item = rows.find(x => x.id === id);
     if (!item) return false;
@@ -77,7 +94,7 @@
   function clear() { write([]); try { document.dispatchEvent(new CustomEvent('warmth:favorites', { detail: { action: 'clear' } })); } catch (e) { /* 略過 */ } return []; }
   function count() { return read().length; }
 
-  var API = { organize: organize, add: add, list: list, remove: remove, setNote: setNote, clear: clear, count: count, KEY: KEY };
+  var API = { batch: batch, organize: organize, add: add, list: list, remove: remove, setNote: setNote, clear: clear, count: count, KEY: KEY };
   root.WarmthFavorites = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

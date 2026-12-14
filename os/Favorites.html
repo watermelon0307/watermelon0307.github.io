@@ -263,6 +263,13 @@
 #archive .ar-meta {color:#75533b;font-size:14px}
 #archive form {padding-top:12px}
 #ar-list {margin-top:10px}
+#archive input[type=checkbox] {width:22px;height:22px;min-width:22px;min-height:22px;margin:0;accent-color:#554552}
+#archive .ar-row strong {flex:1;min-width:0}
+#archive .ar-row button {flex:none}
+#archive #ar-actions {display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#archive #ar-actions button {font-size:14px;padding:10px}
+#archive #ar-remove {background:#8e3843}
+#archive button:disabled {opacity:.45;cursor:default}
 </style>
 </head>
 <body>
@@ -299,7 +306,12 @@
   <header><div><small>WARMTH ARCHIVE</small><h2 id="ar-title">珍藏資料館</h2></div><button id="ar-close">關閉</button></header>
   <input type="search" id="ar-search" aria-label="搜尋珍藏" placeholder="搜尋內容、角色、標籤、日期或備註">
   <select id="ar-folder" aria-label="篩選資料夾"></select>
-  <output id="ar-count"></output><section id="ar-list"></section>
+  <output id="ar-count"></output>
+  <div id="ar-actions">
+    <button id="ar-all">全選結果</button><button id="ar-move">移動</button>
+    <button id="ar-export">匯出</button><button id="ar-remove">刪除</button>
+  </div>
+  <output id="ar-status" role="status"></output><section id="ar-list"></section>
 </dialog>
 <script>
 (function () {
@@ -313,6 +325,55 @@
     return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' · ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   const archive = $('#archive'), results = $('#ar-list'), folder = $('#ar-folder'), search = $('#ar-search');
+  let visibleArchive = [];
+  function checkedItems() {
+    return Array.from(results.querySelectorAll('input[data-index]:checked'), box=>visibleArchive[Number(box.dataset.index)]);
+  }
+  function syncSelection() {
+    const n = checkedItems().length;
+    $('#ar-status').textContent = n ? '已選取 '+n+' 項' : '';
+    $('#ar-all').disabled = !visibleArchive.length;
+    $('#ar-all').textContent = n && n===visibleArchive.length ? '取消全選' : '全選結果';
+    for (const id of ['move','export','remove']) $('#ar-'+id).disabled = !n;
+  }
+  results.onchange = e=>{ if(e.target.matches('[data-index]')) syncSelection(); };
+  $('#ar-all').onclick = ()=>{
+    const all = checkedItems().length !== visibleArchive.length;
+    results.querySelectorAll('input[data-index]').forEach(box=>box.checked=all);
+    syncSelection();
+  };
+  function archiveBatch(action) {
+    const selected = checkedItems();
+    if (!selected.length) return;
+    if (results.querySelector('form')) {
+      $('#ar-status').textContent='請先儲存或取消正在編輯的項目。';
+      return;
+    }
+    let dest;
+    if (action==='move') {
+      dest = window.prompt('移動 '+selected.length+' 項至資料夾（最多 60 字，留空移出資料夾）');
+      if (dest===null) return;
+      if (dest.trim().length>60) { $('#ar-status').textContent='資料夾名稱過長'; return; }
+    }
+    if (action==='remove' && !window.confirm('永久刪除選取的 '+selected.length+' 項珍藏及備註？無法復原，原始聊天不受影響。')) return;
+    if (action==='export' && !window.confirm('匯出 '+selected.length+' 項至未加密的 JSON 檔？檔案包含私人訊息、語音文字與備註。')) return;
+    const result = F.batch(selected, action, dest);
+    if (!result) {
+      $('#ar-status').textContent='資料已變更或無法儲存，請重新開啟資料館再試。';
+      return;
+    }
+    if (action==='export') {
+      const link=document.createElement('a');
+      link.download='warmth-archive-'+Date.now()+'.json';
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+      return;
+    }
+    listArchive();
+    $('#ar-status').textContent=(action==='remove'?'已刪除':'已移動')+selected.length+' 項';
+  }
+  for (const action of ['move','export','remove']) $('#ar-'+action).onclick=()=>archiveBatch(action);
   function listArchive() {
     const items = F.list(), current = folder.value;
     const names = [...new Set(items.map(x=>x.folder).filter(Boolean))].sort();
@@ -322,14 +383,16 @@
     const shown = items.filter(x=>(!folder.value || x.folder===folder.value) &&
       [x.text,x.charName,x.folder,x.note,x.date,when(x.at),...(x.tags||[])].some(v=>String(v||'').toLowerCase().includes(q)));
     $('#ar-count').textContent = shown.length+' / '+items.length+' 項珍藏';
-    results.innerHTML = shown.map(x=>'<article data-id="'+esc(x.id)+'"><div class="ar-row"><strong>'+
+    visibleArchive = shown;
+    results.innerHTML = shown.map((x,i)=>'<article data-id="'+esc(x.id)+'"><div class="ar-row"><input type="checkbox" data-index="'+i+'" aria-label="選取第 '+(i+1)+' 項"><strong>'+
       esc(x.charName || '聊天')+' · '+(x.kind==='voice'?'語音':'訊息')+'</strong><button type="button">整理</button></div><small>'+
       esc(when(x.at))+'</small><p>'+esc(x.text)+'</p><p class="ar-meta">'+esc([x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
       '</p><p>'+esc(x.note)+'</p></article>').join('') || '<p>沒有符合的珍藏。</p>';
+    syncSelection();
   }
   $('#ar-open').onclick=()=>{stopV();listArchive();archive.showModal();search.focus();};
   $('#ar-close').onclick=()=>archive.close();
-  archive.onclose=()=>{results.replaceChildren();render(true);};
+  archive.onclose=()=>{visibleArchive=[];results.replaceChildren();render(true);};
   search.oninput=folder.onchange=listArchive;
   results.onclick=e=>{
     if (!e.target.matches('article > .ar-row button')) return;
