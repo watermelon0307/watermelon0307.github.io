@@ -54,13 +54,31 @@
     });
     return dbP;
   }
+  function cacheScope() {
+    try {
+      var session = JSON.parse(localStorage.getItem('yowen_session') || 'null');
+      var auth = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null');
+      var account = auth?.user?.id || session?.id;
+      if (!account) return '';
+      return JSON.stringify([account, session?.id, window.YWIdn?.scope || session?.identity || '']);
+    } catch { return ''; }
+  }
+  async function clipKey(scope, id, voice, text) {
+    if (!scope || !id) return '';
+    try {
+      var bytes = new TextEncoder().encode(JSON.stringify([scope,id,voice,text]));
+      var digest = await crypto.subtle.digest('SHA-256', bytes);
+      return 'v2:' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+    } catch { return ''; } // 無法區隔身分時仍可朗讀，但不重用音檔
+  }
   function cacheGet(k) {
+    if (!k) return Promise.resolve(null);
     return db().then(function (d) {
       if (!d) return null;
       return new Promise(function (res) {
         try {
           var tx = d.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE), rq = st.get(k);
-          rq.onsuccess = function () { var v = rq.result || null; if (v) { v.at = Date.now(); try { st.put(v); } catch (e) { /* 略過 */ } } res(v); };
+          rq.onsuccess = function () { var v = rq.result || null; if (v && Date.now() - v.at >= 300000) { v.at = Date.now(); try { st.put(v); } catch (e) { /* 略過 */ } } res(v); };
           rq.onerror = function () { res(null); };
         } catch (e) { res(null); }
       });
@@ -186,26 +204,39 @@
       refresh();
       var lang = stillZh(n, hit.m, text) ? (vo.language && /^zh/i.test(vo.language) ? vo.language : 'zh-TW') : ((n && n.bcp) || vo.language || 'zh-TW');
       if (!ch || vo.provider === 'browser' || !host || !host.fetch) { browserSay(ch, text, lang, tok); return; }
-      cacheGet(k).then(function (rec) {
-        if (!cur || cur.tok !== tok) return;
+      var scope = cacheScope(), clip = '', voice = JSON.stringify(vo), characterId = ch.id;
+      function active() {
+        if (!cur || cur.tok !== tok) return false;
+        var current = chOf(hit.who);
+        if (scope === cacheScope() && inst.state.who === hit.who && current?.id === characterId &&
+            JSON.stringify(voiceCfg(current)) === voice) return true;
+        done(tok);
+        return false;
+      }
+      clipKey(scope, characterId, voice, text).then(function (key) {
+        clip = key;
+        return active() ? cacheGet(key) : null;
+      }).then(function (rec) {
+        if (!active()) return;
         if (rec && rec.blob) { playBlob(rec.blob, k, tok); return; }
         var ctl = cur.ctl = window.AbortController ? new AbortController() : null;
         var stream = !!(ctl && window.YWVoiceStream && window.YWVoiceStream.supported());
         var cached = false;
         function cache(b) {
-          if (cached) return;
+          if (cached || !clip || !active() || !b?.size || b.size > 4 * 1024 * 1024) return;
           cached = true;
-          cachePut({ k: k, blob: b, at: Date.now(), ch: String(ch.id) });
+          cachePut({ k: clip, blob: b, at: Date.now(), ch: String(ch.id) });
         }
         function fallback(b) {
-          if (!cur || cur.tok !== tok) return;
+          if (!active()) return;
           if (!b || !b.size) { flash(T('cv.cloudfail', '雲端語音沒有成功，這一則先用瀏覽器朗讀')); browserSay(ch, text, lang, tok); return; }
           cache(b); playBlob(b, k, tok);
         }
         return host.fetch('/api/tts', { method: 'POST', signal: ctl ? ctl.signal : undefined, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, characterId: ch.id, stream: stream }) })
           .then(function (r) {
-            if (!cur || cur.tok !== tok) return;
+            if (!active()) return;
             if (!r || r.status !== 200) return fallback(null);
+            if (/\bno-store\b/i.test(r.headers.get('cache-control') || '')) clip = '';
             if (!stream || !window.YWVoiceStream.streamed(r)) return r.blob().then(fallback);
             aud = new Audio();
             window.YWVoiceStream.play(aud, r, {
@@ -222,7 +253,7 @@
               }
             });
           });
-      }).catch(function () { if (cur && cur.tok === tok) browserSay(ch, text, lang, tok); });
+      }).catch(function () { if (active()) browserSay(ch, text, lang, tok); });
     }
     function next() {
       if (cur || !queue.length) return;
