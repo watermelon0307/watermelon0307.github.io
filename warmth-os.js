@@ -47,6 +47,7 @@
   PLAIN.add("Device").add("Shortcuts"); NAMES.Device = "這台手機"; PLAIN.add("Percept"); NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
   NAMES.SingLab = "試唱實驗"; PLAIN.add("SingLab");
+  NAMES.WorldBook = "世界書"; PLAIN.add("WorldBook");
   NAMES.Atlas = "主題地圖"; PLAIN.add("Atlas");
   NAMES.Manor = "餘溫宅邸"; PLAIN.add("Manor");
   NAMES.Wander = "平行漫遊"; PLAIN.add("Wander");   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行

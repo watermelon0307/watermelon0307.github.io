@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>世界書 · World Book Studio</title>
+<script src="../yw-idn.js"></script>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="WorldBook" data-fit="flex"></script>
+<link rel="stylesheet" href="world-studio.css">
+</head>
+<body>
+<div data-wos-root id="studio">
+<header><button id="back" aria-label="返回">‹</button><strong>World Book Studio</strong><span id="status" role="status"></span><button id="mode" aria-label="切換明暗">◐</button></header>
+<main>正在讀取世界書…</main>
+<input hidden type="file" id="file" accept=".json,.md,.txt">
+</div>
+<script type="module" src="world-studio.js"></script>
+</body></html>

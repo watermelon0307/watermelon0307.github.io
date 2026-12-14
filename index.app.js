@@ -35448,12 +35448,29 @@ async function Ul(e, A) {
   const ywWh = c && !A.ywVisit && !A.crisis ? ywWhisperNote(d) : "";
   A.directorNote && m.push({ role: "user", content: `${Eq}${A.directorNote}` }), (!m.length || m[m.length - 1].role !== "user") && m.push({ role: "user", content: `${Eq}自然地接著聊。` });
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
+  // World Studio uses unprivileged messages only. Keep state per conversation and speaker.
+  let commitWorld, importedWorld = false;
+  if (!A.crisis && !A.ywVisit && r === "chat") try {
+    const data = e.db.getSetting("world.studio", null);
+    if (data?.books.some(book => book.enabled)) {
+      const { evaluate, insert } = await import("./os/world-engine.js");
+      const key = "world.turn:" + JSON.stringify([t.id, i.id]);
+      const saved = e.db.getSetting(key, {});
+      const messages = d.filter(msg => ["text","image","voice"].includes(msg.kind)).slice(-40)
+        .map(msg => ({source:msg.sender === "user" ? "使用者" : "AI",text:String(msg.kind === "image" ? msg.meta?.caption ?? "" : msg.content ?? "")}));
+      const before = saved.turn === I ? saved.before : saved.next;
+      const result = await evaluate(data, {character:i.id,messages}, before || {});
+      insert(m,result.active);
+      importedWorld = result.active.some(row => row.imported);
+      if (!A.turnId) commitWorld = () => e.db.setSetting(key,{turn:I,before:before || {},next:result.next});
+    }
+  } catch (err) { console.warn("[世界書]", err.message); }
   ywPMAnchorPush(m, ywAn);
   c && r === "chat" && !A.crisis && ywListenSwapNote(e, t, m);
   c && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）；群聊也會，每位角色只想起自己在的群聊
   A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f)).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
-你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: t.type === "group" ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: t.type === "group" ? "" : ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
+你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: t.type === "group" ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: t.type === "group" ? "" : ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis ? Vi.actionNote(e, i) : "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;
@@ -35513,6 +35530,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + ywQuoteCtx(e, t, i, d, a, c && r ==
         ywFin = vA;
       };
       rA = await f.stream({ system: E, context: x, messages: m, maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, tools: b, deepThinking: i.data.deepThinking, ywWid }, ywJoinFeed ? ywJoinFeed.push : ywOnTxt, V);
+      commitWorld?.();
       ywJoinFeed && ywJoinFeed.end();
       // 被長度上限切斷：接著寫完（最多 2 次）；接上的字直接接在還沒送出的那一行後面，不會變成另一個氣泡
       for (let ywK = 0; ywK < ywContMax && ywFin?.truncated && String(rA ?? "").trim() && !ywTool; ywK++) {
@@ -43904,6 +43922,16 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.get("/api/characters/:id/lore", (c) => {
     const E = c.req.param("id");
     return zA(A.db, E) ? c.json(StA(A, E)) : c.json({ error: "not found" }, 404);
+  }), i.get("/api/world-studio", c => c.json(A.db.getSetting("world.studio", {revision:0,books:[],budget:2048}))),
+  i.put("/api/world-studio", async c => {
+    const data = await c.req.json();
+    if (!Array.isArray(data?.books) || data.books.some(b => !Array.isArray(b?.entries)) || JSON.stringify(data).length > 8000000)
+      return c.json({error:"世界書格式錯誤或容量過大"},400);
+    if (data.revision !== A.db.getSetting("world.studio", {revision:0}).revision)
+      return c.json({error:"其他視窗已更新，請先匯出備份再重新開啟"},409);
+    data.revision++;
+    A.db.setSetting("world.studio", data);
+    return c.json({revision:data.revision});
   }), i.post("/api/lore", async (c) => {
     try {
       return c.json(FZ(A, await c.req.json().catch(() => null)));

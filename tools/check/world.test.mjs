@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict'
+import {select,insert} from '../../os/world-engine.js'
+const entry=(id,keys,opts={})=>({id,title:id,content:id,enabled:true,keys,...opts})
+function run(entries,text,opts={},state={}){
+  return select({books:[{enabled:true,entries,...opts}],budget:opts.budget},{character:'speaker',messages:[{source:'使用者',text}]},state)
+}
+const ids=r=>r.active.map(x=>x.id)
+const A=entry('a','星港',{content:'劇院',recursive:true})
+const B=entry('b','劇院',{content:'星港',recursive:true})
+const hidden=entry('secret','',{constant:true,character:'other'})
+assert.deepEqual(ids(run([A,B,hidden],'星港')),['a','b'])
+assert.deepEqual(ids(run([A,B],'星港',{enabled:false})),[])
+assert.deepEqual(ids(run([A,{...B,noIncoming:true}],'星港')),['a'])
+assert.deepEqual(ids(run([A,B],'星港',{budget:1})),[])
+assert.deepEqual(ids(run([A,{...A,id:'duplicate'}],'星港')),['a'])
+assert.deepEqual(ids(run([{...A,exclude:'劇院'}],'星港劇院')),[])
+for(const [logic,count] of [['AND ANY',1],['AND ALL',0],['NOT ANY',0],['NOT ALL',1]]){
+  assert.equal(run([{...A,secondary:'今天,明天',logic}],'今天星港').active.length,count)
+}
+const scene=entry('rain','',{conditional:true,weather:'雨',line:'main',chapter:2,after:'18:00'})
+const opts={weather:'雨',line:'main',chapter:2,time:'18:30'}
+assert.deepEqual(ids(run([scene],'',opts)),['rain'])
+for(const change of [{line:'AU'},{weather:'晴'},{chapter:1},{time:'17:30'}]){
+  assert.deepEqual(ids(run([scene],'',{...opts,...change})),[])
+}
+const timer={...A,sticky:2,cooldown:1}
+let state={}
+for(const [text,count] of [['星港',1],['',1],['星港',0],['星港',1]]){
+  const turn=run([timer],text,{},state)
+  assert.equal(turn.active.length,count)
+  state=turn.next
+}
+const messages=[{role:'assistant',content:'history'},{role:'user',content:'now'}]
+insert(messages,run([A,{...B,position:1}],'星港').active)
+assert.deepEqual(messages.map(m=>m.role),['user','assistant','user','user'])
+assert.equal(messages.at(-1).content,'now')
+assert.equal(run([{...A,keys:'(',regex:true}],'星港').rows[0].reason,'正則格式錯誤')
+console.log('World Book · isolation, time, recursion, secondary, budget, cooldown, positions passed')

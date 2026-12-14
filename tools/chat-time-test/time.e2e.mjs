@@ -118,11 +118,17 @@ async function main() {
     const mf = await waitFrame(p, 'Main.dc.html'); await sleep(2000);
     await waitThread(mf, (t) => t.some((x) => x.from === 'npc' && /下班/.test(x.text)), '開場白出現');
 
+    const scenario = await api(p, '/api/world-studio', {method:'PUT',body:{revision:0,budget:2048,books:[{enabled:true,entries:[
+      {id:'wb-a',enabled:true,title:'季節',content:'十月初霜',keys:'感冒',scan:1},
+      {id:'wb-b',enabled:true,title:'秘密',content:'絕密資料',character:'other',constant:true}
+    ]}]}});
+    ok(scenario.status===200,'準備角色隔離世界書');
     LLM.reply = '那你早點睡。';
     await sendText(mf, '我好像感冒了，好難受');
     await waitThread(mf, (t) => t.some((x) => x.from === 'npc' && /早點睡/.test(x.text)), 'TA 回了昨晚那句');
     const R0 = lastCall('我好像感冒了');
     const all0 = R0 ? R0.msgs.filter((x) => x.role !== 'system').map((x) => str(x.content)).join('\n') : '';
+    ok(all0.includes('十月初霜') && !all0.includes('絕密資料') && !R0.sys.includes('十月初霜'),'世界書命中並排除其他角色，資料不進系統層',all0);
     ok(R0 && (all0.match(/〔/g) || []).length === 1 && all0.indexOf('〔今天 22:0') >= 0, '同一段對話只在開頭標一次時間（〔今天 22:0x〕）', all0.slice(0, 400));
 
     // 撥到今天早上 08:29
@@ -132,6 +138,7 @@ async function main() {
     await sendText(mf, '早安');
     const t2 = await waitThread(mf, (t) => t.some((x) => x.from === 'npc' && /好點沒/.test(x.text)), 'TA 回了今天早上那句');
     const R1 = lastCall('早安');
+    ok(!JSON.stringify(R1).includes('十月初霜'),'超過掃描範圍不注入');
     const ms = R1 ? R1.msgs.filter((x) => x.role !== 'system') : [];
     const joined = ms.map((x) => x.role + '｜' + str(x.content)).join('\n');
     const iY = joined.indexOf('〔昨天 22:0'), iCold = joined.indexOf('我好像感冒了'), iT = joined.indexOf('〔今天 08:29〕'), iMorning = joined.lastIndexOf('早安');
@@ -140,7 +147,8 @@ async function main() {
     ok((joined.match(/〔/g) || []).length === 2, '總共只有兩個標記（同一段不重複標）', (joined.match(/〔[^〕]*〕/g) || []));
     ok(ms.filter((x) => x.role === 'assistant').every((x) => !/〔/.test(str(x.content))), '標記都在對方（user）那一側，不在 TA 自己的話裡', ms.filter((x) => x.role === 'assistant').map((x) => str(x.content)));
     ok(R1 && /系統標的傳送時間/.test(R1.sys) && /不要寫出這種標記/.test(R1.sys), '情境裡說明了時間標記，也叫 TA 不要寫出來');
-    const npcLast = t2.filter((x) => x.from === 'npc').pop();
+    // 隨機貼圖可能緊接在回覆之後，核對最後一則有文字或語音轉錄的回覆。
+    const npcLast = t2.filter((x) => x.from === 'npc' && x.text).pop();
     ok(npcLast && !/〔/.test(npcLast.text) && /早安，好點沒/.test(npcLast.text), 'TA 照抄了標記：畫面上拿掉了', npcLast);
     await p.screenshot({ path: join(SHOTS, 'chat.png') });
     ok(!errs.length, '沒有程式錯誤', errs);

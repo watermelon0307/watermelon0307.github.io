@@ -1,0 +1,238 @@
+import {tokens,positions,evaluate,insert} from './world-engine.js'
+const $=s=>document.querySelector(s), main=$('main'), W=window.WOS
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const city=new URLSearchParams(location.search)
+const uid=()=>crypto.randomUUID()
+const colors=['#8ca9de','#c5b9e8','#a9cabb','#e9d5b9','#e6b9c3']
+const categories='世界觀 人物 地理 人際關係 歷史 事件 道具 能力 世界線 秘密 語言習慣 防OOC 環境 組織 系統規則 劇情'.split(' ')
+const types=['原創世界','動漫世界','平行世界','劇情世界']
+const tabs=['基本設定','觸發規則','注入配置','進階設定','測試']
+const entry=(title='新詞條',keys='',content='')=>({id:uid(),title,keys,content,category:categories[0],enabled:true,constant:false,scan:4,prob:100,priority:50,order:0,position:1,depth:3,limit:2048,sticky:0,cooldown:0})
+const book=title=>({id:uid(),title,type:types[0],enabled:false,entries:[]})
+let data,chars=[],b,e,folder='',q='',tab=0,pane='list',view='edit',test='今天想去新霓市的星港看演唱會。',speaker='',serial=0
+let simulation={},future=null,round=1
+function resetSimulation(){simulation={};future=null;round=1}
+const status=(text,bad=false)=>{$('#status').textContent=text;$('#status').classList.toggle('fail',bad)}
+let dirty=false,pending,timer
+function change(){
+  dirty=true
+  status('尚未儲存')
+  clearTimeout(timer)
+  timer=setTimeout(flush,360)
+}
+async function flush(){
+  if(pending)return pending
+  pending=(async()=>{
+    while(dirty){
+      dirty=false
+      try{
+        const result=await W.api('/api/world-studio',{method:'PUT',body:data})
+        data.revision=result.revision
+      }catch(err){dirty=true;status(err.message,true);return false}
+    }
+    status('已儲存')
+    return true
+  })()
+  try{return await pending}finally{pending=null}
+}
+const btn=(action,label,cl='',i='')=>`<button data-action="${action}" data-i="${i}" class="${cl}">${label}</button>`
+const opt=(value,label,current)=>`<option value="${esc(value)}" ${String(current)===String(value)?'selected':''}>${esc(label)}</option>`
+function field(k,label,kind='text',obj=e){
+  const v=obj[k]??'',attr=`data-field="${k}" data-owner="${obj===b?'book':obj===data?'data':'entry'}"`
+  if(kind==='check')return `<label><input type="checkbox" ${attr} ${v?'checked':''}>${label}</label>`
+  let html
+  if(Array.isArray(kind))html=`<select ${attr}>${kind.map(x=>opt(x,x,v)).join('')}</select>`
+  else if(kind==='area')html=`<textarea ${attr}>${esc(v)}</textarea>`
+  else if(kind==='char')html=`<select ${attr}>${opt('','不限定角色',v)}${chars.map(c=>opt(c.id,c.name,v)).join('')}${v&&!chars.some(c=>c.id===v)?opt(v,'角色不存在 · 禁止載入',v):''}</select>`
+  else html=`<input ${attr} type="${typeof kind==='number'?'number" min="0" max="'+kind:kind}" value="${esc(v)}">`
+  return `<label>${label}${html}</label>`
+}
+const search=()=>`<input type="search" id="query" aria-label="搜尋" placeholder="搜尋${b?'詞條、標籤或內容':'世界書或分類'}" value="${esc(q)}">`
+const match=(...values)=>values.join(' ').toLowerCase().includes(q.trim().toLowerCase())
+function cards(){
+  return data.books.map((x,i)=>match(x.title,x.type,x.description)?btn('open',`<small>VOL. ${String(i+1).padStart(2,'0')}　·　${esc(x.type)}</small><h2>${esc(x.title)}</h2>${x.entries.filter(r=>!r.deleted).length} 個詞條　·　${x.enabled?'● 已啟用':'○ 草稿／停用'}`,'card',i).replace('class="card"',`class="card" style="--tint:${colors[i%5]}"`):'').join('')||'<p>沒有符合的世界書。</p>'
+}
+function library(){
+  return `<div class="library"><div class="hero"><small>YOUR UNIVERSE　 /　世界書</small><h1>World Library</h1>每個世界，都有自己的故事。<p class="fine">${data.books.length} 本世界書　·　${data.books.reduce((n,x)=>n+x.entries.filter(r=>!r.deleted).length,0)} 個詞條</p></div>
+  <div class="bar">${btn('create','＋ 新建世界書','primary')}${btn('import','匯入 JSON／長文')}${btn('legacy','角色舊詞條')}${search()}</div>
+  <nav>${['全部',...types].map((x,i)=>btn('filter',x,'',i)).join('')}</nav>
+  <div class="cards">${cards()}</div>
+  <p class="fine">新建與匯入的書預設停用。請先檢查內容、設定角色，再到世界設定啟用。未綁定的書會套用到所有角色。</p></div>`
+}
+function list(){
+  return b.entries.map((x,i)=>{
+    if(!match(x.title,x.content,x.tags,x.keys)||(folder==='回收站'?!x.deleted:x.deleted||folder&&folder!==x.category))return ''
+    return btn('edit',`<b style="--tint:${colors[categories.indexOf(x.category)%5]}">${esc(x.title)}</b><small>${!x.enabled?'停用':x.constant?'常駐':x.regex?'正則':'動態'} · ${tokens(x.content)} T</small>`,'item '+(x===e?'selected':''),i)
+  }).join('')||'<p class="fine">這裡還沒有詞條。</p>'
+}
+function editor(){
+  if(view==='settings')return `<small>WORLD OVERVIEW</small><h2>世界設定</h2>${field('title','書名','text',b)}${field('type','分類',types,b)}${field('description','簡介（不注入）','text',b)}${field('character','綁定角色','char',b)}${field('enabled','啟用這本書','check',b)}<p class="fine">未綁定時所有角色皆可使用。詞條限制會再縮小範圍。</p><h3>目前情境</h3><p class="fine">以下狀態只影響本書的檢索，不會修改遊戲存檔。</p>${city.has('place')?btn('scene','帶入新霓市當前場景'):''}<div class="fields">${field('line','世界線','text',b)}${field('chapter','章節',9999,b)}${field('weather','天氣','text',b)}${field('time','遊戲時間','time',b)}${field('place','所在地','text',b)}</div>${field('budget','所有工作室世界書共用預算 · T',[1024,2048,4096,8192],data)}${btn('drop','刪除整本書')}`
+  if(tab===4)return `<small>TRIGGER PLAYGROUND</small><h2>觸發測試</h2><label>模擬發言角色<select id="speaker">${opt('','未指定',speaker)}${chars.map(c=>opt(c.id,c.name,speaker)).join('')}</select></label><label>測試對話（每行一則，角色訊息以 AI: 開頭）<textarea id="sample">${esc(test)}</textarea></label>${field('budget','工作室共用預算 · T',[1024,2048,4096,8192],data)}<div class="bar">${btn('advance','模擬下一輪')}${btn('reset','重置輪數')}</div><div id="results"></div>`
+  if(!e)return '<p>選擇或新增詞條開始編輯。</p>'
+  if(e.deleted)return esc(e.title)+'　'+btn('restore','復原詞條')
+  const fields=[
+    field('title','詞條名稱')+field('category','分類',categories)+field('keys',e.regex?'正則表達式':'主要觸發詞（逗號分隔）')+field('content','注入內容','area')+field('constant','常駐載入','check')+field('tags','標籤')+field('note','管理備註（不注入）'),
+    field('keys','主要觸發詞或單一正則')+field('regex','使用正則表達式','check')+field('sensitive','區分大小寫','check')+field('secondary','次級詞')+field('logic','次級邏輯',['AND ANY','AND ALL','NOT ANY','NOT ALL'])+field('exclude','排除詞')+field('source','掃描來源',['全部','使用者','AI'])+field('scan','最近訊息數',40)+field('prob','觸發機率 %',100),
+    `<label>插入位置<select data-field="position">${positions.map((x,i)=>opt(i,x,e.position)).join('')}</select></label>`+field('depth','指定深度（往前幾則）',40)+field('priority','優先級',999)+field('order','同位置排序',999)+field('limit','詞條上限 · T',8192)+'<p class="fine">按優先級分配預算，超限整條略過。只作為對話背景資料。</p>',
+    field('character','限定角色','char')+field('line','限定世界線')+field('chapter','最低章節',9999)+field('weather','限定天氣')+field('after','時間不早於','time')+field('place','限定所在地')+field('conditional','符合狀態即可觸發（免主詞）','check')+field('sticky','持續輪數（含首輪）',100)+field('cooldown','冷卻輪數',100)+field('group','互斥組')+field('recursive','內容可再觸發其他詞條','check')+field('noIncoming','拒絕遞迴觸發','check')+`<small>ID · ${esc(e.id)}</small>`
+  ]
+  return `<div class="bar"><small>ENTRY EDITOR ${e.imported?'· 匯入資料，命中時暫停模型工具':''}</small>${field('enabled','啟用詞條','check')}</div>${fields[tab]}<div class="bar">${btn('save','儲存','primary')}${btn('trash','移至回收站')}<small id="count">${tokens(e.content)} T 預估</small></div>`
+}
+function render(){
+  serial++
+  if(!b){main.innerHTML=library();return}
+  const folders=['全部詞條',...new Set(b.entries.filter(x=>!x.deleted).map(x=>x.category)),'回收站']
+  main.innerHTML=`<div class="bar"><h2>${esc(b.title)}　<small style="display:inline">${b.enabled?'已啟用':'尚未啟用'}</small></h2>${btn('home','書庫')}${btn('settings','世界設定')}${btn('export','匯出')}${btn('new','＋ 詞條','primary')}</div>
+  <nav class="mobile">${btn('tree','分類')}${btn('list','詞條')}${btn('test','測試')}</nav>
+  <div class="workspace"><aside class="${pane==='tree'?'open':''}"><small>EXPLORER</small>${folders.map((x,i)=>btn('folder',esc(x),folder===(i?x:'')?'selected':'',i)).join('')}${btn('test','◇ 觸發測試')}</aside>
+  <section class="${pane==='list'?'open':''}">${search()}<div id="items">${list()}</div></section>
+  <article class="${pane==='detail'?'open':''}">${view==='edit'?`<nav>${tabs.map((x,i)=>btn('tab',x,i===tab?'selected':'',i)).join('')}</nav>`:''}${editor()}</article></div>`
+  if($('#sample'))preview()
+  main.scrollTop=0
+}
+async function preview(){
+  const id=++serial
+  future=null
+  const messages=test.split('\n').map(text=>({text:text.replace(/^AI[:：]/,''),source:/^AI[:：]/.test(text)?'AI':'使用者'}))
+  try{
+    const result=await evaluate({...data,books:[{...b,enabled:true}]},{character:speaker,messages},simulation)
+    if(id!==serial)return
+    future=result.next
+    const {active,rows,used,budget}=result
+    const prompt=messages.map(m=>({role:m.source==='AI'?'assistant':'user',content:m.text}))
+    insert(prompt,active)
+    $('#results').innerHTML=`<small>本書${b.enabled?"":"（模擬啟用）"} · 第 ${round} 輪 · ${active.length} / ${rows.length} 命中</small><progress max="${budget}" value="${used}"></progress>預估 ${used} / ${budget} T${rows.map(r=>`<div class="row ${r.cost?'hit':''}"><b>${esc(r.title)}</b><small>${esc(r.reason)} · ${r.cost} T</small></div>`).join('')}<details><summary>對話與注入預覽</summary><pre>${esc(JSON.stringify(prompt,null,2))}</pre></details>`
+  }catch(err){if(id===serial)$('#results').textContent=err.message}
+}
+function open(x,settings=false){
+  resetSimulation()
+  b=x;e=b?.entries.find(r=>!r.deleted);folder=q='';tab=0;view=settings?'settings':'edit';pane=settings?'detail':'list';speaker=b?.character||''
+}
+function add(x){data.books.push(x);open(x,true);change()}
+function exportBook(){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({...b,format:'warmth-world-1'},null,2)],{type:'application/json'}))
+  a.download=b.title+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+function draft(src,name){
+  const raw=src.data?.character_book||src.character_book||src
+  const rows=Array.isArray(raw)?raw:Object.values(raw.entries||{})
+  if(!rows.length||rows.length>10000)throw Error('找不到可匯入的詞條，或超過一萬條')
+  const x=book(String(raw.title||raw.name||name))
+  const native=raw.format==='warmth-world-1'
+  if(native){
+    for(const k of ['character','line','weather','time','place'])x[k]=String(raw[k]||'')
+    x.chapter=Number(raw.chapter)||0
+    x.description=String(raw.description||'')
+    if(types.includes(raw.type))x.type=raw.type
+  }
+  x.entries=rows.map(r=>{
+    if(typeof r?.content!=='string')throw Error('有詞條缺少文字內容')
+    const item=entry(String(r.title||r.comment||r.name||r.content.slice(0,16)),String(r.keys||r.key||r.keywords||''),r.content)
+    if(native){
+      for(const key of ['secondary','exclude','logic','source','group','note','tags','character','line','weather','after','place'])item[key]=String(r[key]??'')
+      for(const key of ['chapter','priority','order','position','depth','limit','scan','prob','sticky','cooldown'])if(Number.isFinite(r[key]))item[key]=r[key]
+      for(const key of ['conditional','sensitive','recursive','noIncoming','deleted','regex'])item[key]=r[key]===true
+      if(categories.includes(r.category))item.category=r.category
+    }
+    item.imported=true
+    item.constant=r.constant===true
+    item.enabled=native&&r.enabled===true
+    return item
+  })
+  if(confirm(`匯入「${x.title}」的 ${rows.length} 條設定為停用草稿？${native?'':'外部格式只提取名稱、內容、主詞與常駐標記。每一條都需重新確認權限並啟用。'}`)){
+    add(x);render()
+  }
+}
+$('#file').onchange=async ev=>{
+  const f=ev.target.files[0];ev.target.value=''
+  if(!f)return
+  try{
+    if(f.size>5000000)throw Error('檔案請控制在 5 MB 內')
+    const text=await f.text()
+    draft(/\.json$/i.test(f.name)?JSON.parse(text):text.split(/\n\s*\n|\n(?=#)/).filter(x=>x.trim()).flatMap(x=>x.match(/[\s\S]{1,800}/gu).map(content=>({content,keys:content.split('\n')[0].replace(/^#+\s*/,'').slice(0,12)}))),f.name)
+  }catch(err){alert(err.message)}
+}
+async function legacy(){
+  const id=prompt('輸入角色編號，查看現有角色與共用設定\n'+chars.map((x,i)=>(i+1)+'　'+x.name).join('\n'))
+  const ch=chars[Number(id)-1]
+  if(!ch)return
+  const entries=await W.api('/api/characters/'+encodeURIComponent(ch.id)+'/lore')
+  main.innerHTML=`<div class="library">${btn('home','返回書庫')}<h2>${esc(ch.name)} · 舊版世界書</h2><p>舊設定仍由原角色頁管理，使用原本的觸發與預算。</p>${entries.map(x=>`<section><small>${x.characterId?'角色':'共用'} · ${x.enabled?'啟用':'停用'}</small><b>${esc(x.title)}</b><p>${esc(x.content)}</p></section>`).join('')||'尚無設定'}</div>`
+}
+main.onclick=async ev=>{
+  const target=ev.target.closest('button')
+  if(!target)return
+  const {action,i}=target.dataset
+  try{
+    switch(action){
+      case 'advance':if(future){simulation=future;round++;preview()}return
+      case 'reset':resetSimulation();preview();return
+      case 'create':add(book('未命名世界'));break
+      case 'legacy':await legacy();return
+      case 'filter':q=i==='0'?'':types[i-1];break
+      case 'open':open(data.books[i]);break
+      case 'home':open(null);break
+      case 'scene':for(const k of ['place','weather','time'])b[k]=city.get(k)||'';change();break
+      case 'settings':view='settings';pane='detail';break
+      case 'new':
+        e=entry();if(categories.includes(folder))e.category=folder
+        folder=q='';b.entries.unshift(e);change();tab=0;view='edit';pane='detail';break
+      case 'folder':folder=i==='0'?'':target.textContent;q='';pane='list';break
+      case 'edit':e=b.entries[i];view='edit';tab=0;pane='detail';break
+      case 'tab':tab=Number(i);break
+      case 'test':view='edit';tab=4;pane='detail';break
+      case 'list':case 'tree':pane=action;break
+      case 'save':await flush();break
+      case 'import':$('#file').click();return
+      case 'export':exportBook();return
+      case 'restore':case 'trash':
+        e.deleted=action==='trash';folder='';pane='list';change();break
+      case 'drop':
+        if(!confirm('永久刪除整本「'+b.title+'」和所有詞條？'))return
+        data.books.splice(data.books.indexOf(b),1);open(null);change();break
+    }
+    render()
+  }catch(err){alert(err.message)}
+}
+let debounce
+main.oninput=ev=>{
+  const el=ev.target,{field:k,owner}=el.dataset
+  if(el.id==='query'){q=el.value;if(b)$('#items').innerHTML=list();else $('.cards').innerHTML=cards();return}
+  if(el.id==='sample')test=el.value
+  if(el.id==='speaker'){speaker=el.value;resetSimulation()}
+  if(k){
+    resetSimulation()
+    const obj=owner==='book'?b:owner==='data'?data:e
+    obj[k]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(0,Math.min(Number(el.max),Math.floor(Number(el.value)))):['position','budget'].includes(k)?Number(el.value):el.value
+    if(owner==='book'){
+      $('.bar h2').innerHTML=esc(b.title)+'　<small style="display:inline">'+(b.enabled?'已啟用':'尚未啟用')+'</small>'
+      speaker=b.character||''
+    }
+    if($('#count'))$('#count').textContent=tokens(e.content)+' T 預估'
+    if($('#items')&&owner==='entry'&&['title','content','constant','enabled'].includes(k))$('#items').innerHTML=list()
+    change()
+    if(k==='category'||k==='regex')render()
+  }
+  if($('#sample')){future=null;serial++;clearTimeout(debounce);debounce=setTimeout(()=>{if($('#sample'))preview()},180)}
+}
+$('#mode').onclick=()=>$('#studio').classList.toggle('dark')
+$('#studio').classList.toggle('dark',matchMedia('(prefers-color-scheme: dark)').matches)
+$('#back').onclick=async()=>{
+  if(b){if(pane==='detail'&&matchMedia('(max-width:840px)').matches)pane='list';else open(null);render()}
+  else if(!dirty&&!pending||await flush())W.back()
+}
+addEventListener('pagehide',()=>{if(dirty)flush()})
+try{
+  if(!W.live)throw Error('請從餘溫主畫面的 App 資料庫開啟世界書。')
+  ;[data,chars]=await Promise.all([W.api('/api/world-studio'),W.api('/api/characters')])
+  if(!data.books.length&&!data.revision){
+    const x=book('新霓市')
+    x.entries=[{...entry('新霓市基礎世界觀','','新霓市由六大行政區組成，市民有各自的生活日程與職業。'),constant:true,priority:100},
+      {...entry('星港娛樂區','星港','星港劇院臨海而建，演出結束時可沿棧道步行至車站。'),category:'地理',recursive:true},
+      {...entry('星港劇院','星港劇院','劇院入口有一面展示歷年演出的照片牆。'),category:'地理'},
+      {...entry('演唱會','演唱會,巡演','開場前半小時，廣場亮起引導觀眾入場的燈帶。'),category:'事件'}]
+    data.books.push(x)
+  }
+  render()
+}catch(err){main.textContent=err.message}

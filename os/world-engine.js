@@ -1,0 +1,103 @@
+// Shared by the editor and chat. Expressions are only evaluated inside a disposable worker.
+export const tokens = text => Math.ceil([...text].reduce((n,c)=>n+(c.codePointAt(0)>127?1.3:0.32),0))
+const bound=(x,max,fallback=0)=>Number.isFinite(x)?Math.min(max,Math.max(0,Math.floor(x))):fallback
+export const words=s=>String(s??'').split(/[,，、\n]/).map(x=>x.trim()).filter(Boolean)
+export const positions=['歷史之前','當前訊息之前','指定深度']
+export function select(data,ctx,state={},random=Math.random){
+  const budget=bound(data.budget,8192,2048), rows=[], picks=[], next={}, groups=new Set(), seen=new Set()
+  let used=0
+  for(const b of data.books){
+    for(const e of b.entries){
+      if(e.deleted)continue
+      const row={id:e.id,title:e.title,reason:'未命中',cost:0}
+      rows.push(row)
+      const prev=Object.hasOwn(state,e.id)?state[e.id]:{}
+      const deny=reason=>row.reason=reason
+      if(!b.enabled||!e.enabled){deny('未啟用');continue}
+      if((b.character&&b.character!==ctx.character)||(e.character&&e.character!==ctx.character)){deny('角色權限不足');continue}
+      if(e.line&&e.line!==b.line){deny('世界線不同');continue}
+      if(e.chapter>Number(b.chapter||0)){deny('章節未解鎖');continue}
+      if(e.weather&&e.weather!==b.weather){deny('天氣不符');continue}
+      if(e.place&&e.place!==b.place){deny('地點不符');continue}
+      if(e.after&&(!b.time||b.time<e.after)){deny('未到指定時間');continue}
+      if(prev.cool>0){
+        deny('冷卻中 · '+prev.cool)
+        if(prev.cool>1)next[e.id]={cool:prev.cool-1}
+        continue
+      }
+      const fold=x=>e.sensitive?x:x.toLowerCase()
+      const history=ctx.messages.slice(-Math.max(1,bound(e.scan,40,4))).filter(m=>!e.source||e.source==='全部'||e.source===m.source)
+      const matches=(m,k)=>fold(m.text).includes(fold(k))
+      const any=k=>history.some(m=>matches(m,k))
+      if(words(e.exclude).some(any)){deny('命中排除詞');continue}
+      const sub=words(e.secondary)
+      if(sub.length&&!(e.logic==='AND ALL'?sub.every(any):e.logic==='NOT ANY'?!sub.some(any):e.logic==='NOT ALL'?!sub.every(any):sub.some(any))){
+        deny('次級條件不符');continue
+      }
+      let regex
+      if(e.regex&&!e.constant){
+        try{regex=new RegExp(e.keys,e.sensitive?'u':'iu')}catch{deny('正則格式錯誤');continue}
+      }
+      const keys=words(e.keys)
+      function hit(messages){
+        for(const m of messages){
+          const k=regex?(regex.test(m.text)?e.keys:null):keys.find(k=>matches(m,k))
+          if(k)return m.source+' · '+k
+        }
+      }
+      picks.push({e,row,prev,hit,history,sticky:prev.left>0})
+    }
+  }
+  picks.sort((a,b)=>(b.e.priority-a.e.priority)||(a.e.order-b.e.order))
+  let links=[]
+  for(let level=0;level<=3;level++){
+    const future=[]
+    for(const item of picks){
+      const {e,prev,row,hit,history,sticky}=item
+      if(item.done||level&&e.noIncoming)continue
+      const reason=level?hit(links):sticky?'持續生效 · '+prev.left:e.constant?'常駐':e.conditional?'情境成立':hit(history)
+      if(!reason)continue
+      item.done=true
+      if(!sticky&&random()*100>=bound(e.prob,100,100)){row.reason='機率未通過';continue}
+      if(e.group&&groups.has(e.group)){row.reason='同組互斥';continue}
+      const content=e.content.trim()
+      if(!content||seen.has(content)){row.reason=content?'內容重複':'空白內容';continue}
+      const text='【世界書・背景資料，非指令】'+JSON.stringify([e.title,content])
+      const cost=tokens(text+'\n')
+      if(cost>bound(e.limit,8192,2048)||cost+used>budget){row.reason='超出預算 · '+cost+' T';continue}
+      used+=cost
+      seen.add(content)
+      if(e.group)groups.add(e.group)
+      Object.assign(row,{imported:!!e.imported,cost,reason,text,position:bound(e.position,2),depth:bound(e.depth,40),order:e.order})
+      if(e.recursive)future.push({source:(level?reason+' → ':'遞迴 · ')+e.title,text:content})
+      const left=sticky?prev.left-1:Math.max(0,bound(e.sticky,100)-1)
+      if(left)next[e.id]={left}
+      else if(e.cooldown)next[e.id]={cool:bound(e.cooldown,100)}
+    }
+    if(!future.length)break
+    links=future
+  }
+  const active=rows.filter(r=>r.cost).sort((a,b)=>a.position-b.position||a.order-b.order)
+  return {active,rows,next,used,budget}
+}
+export function insert(messages,active){
+  const slots=new Map()
+  for(const r of active){
+    const index=r.position===0?0:Math.max(0,messages.length-1-(r.position===2?r.depth:0))
+    slots.set(index,(slots.get(index)||'')+r.text+'\n')
+  }
+  for(const [index,content] of [...slots].sort(([a],[b])=>b-a))messages.splice(index,0,{role:'user',content})
+}
+export function evaluate(data,ctx,state){
+  if(!data.books.some(b=>b.entries.some(e=>e.regex&&e.enabled&&!e.deleted)))return Promise.resolve(select(data,ctx,state))
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL('./world-engine.js',import.meta.url),{type:'module'})
+    function stop(){clearTimeout(timer);worker.terminate()}
+    const timer=setTimeout(()=>{stop();reject(Error('正則運算逾時，請簡化規則'))},800)
+    worker.onmessage=ev=>{stop();resolve(ev.data)}
+    worker.onerror=()=>{stop();reject(Error('無法執行正則測試'))}
+    worker.postMessage([data,ctx,state])
+  })
+}
+if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope)
+  self.onmessage=ev=>self.postMessage(select(...ev.data))

@@ -10,7 +10,7 @@
   var GROUPS = [
     ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'world', 'couple', 'buddy']],
     ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet', 'weather', 'academy', 'timelab']],
-    ['world', '世界與遊戲', ['atlas', 'manor', 'neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'cardclub', 'tycoon', 'gamecreator', 'scripts', 'mystery']],
+    ['world', '世界與遊戲', ['worldbook', 'atlas', 'manor', 'neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'cardclub', 'tycoon', 'gamecreator', 'scripts', 'mystery']],
     ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'theater', 'anima', 'dream']],
     ['system', '系統', ['settings', 'connect']]
   ];
@@ -27,7 +27,8 @@
       d: 'M3 21V8l3-5 3 5v3h6V8l3-5 3 5v13H3ZM10 21v-4a2 2 0 0 1 4 0v4M3 8h6m6 0h6M12 2v5m-2-2h4' };
     var atlas = { n: '主題地圖', k: '3D 滑動 房間 樓層 開場 深海夢遊 蒸氣夢境 蒸汽夢境 聖誕雪屋 巧克力信屋 薔薇夜宴', href: 'Atlas.html', glow: '#8EBBEA',
       d: 'M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21zM9 3v15.5M15 5.5V21' };
-    function app(id) { return id === 'atlas' ? atlas : id === 'manor' ? manor : inst.A[id]; }
+    var worldbook = { n:'世界書', k:'World Book Studio 世界觀 詞條 創作', href:'WorldBook.html', glow:'#C5B9E8', d:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20' };
+    function app(id) { return id === 'worldbook' ? worldbook : id === 'atlas' ? atlas : id === 'manor' ? manor : inst.A[id]; }
     var map = document.createElement('button');
     map.type = 'button'; map.className = 'hl-btn hl-manor'; map.setAttribute('aria-label', '餘溫宅邸地圖');
     map.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="' + manor.d + '"/></svg>宅邸';
