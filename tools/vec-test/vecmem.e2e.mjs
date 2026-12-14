@@ -330,6 +330,29 @@ async function run(BR) {
   await draft.press('Shift+Enter');
   ok(await draft.inputValue()==='明天\n','私聊 Shift+Enter 保留換行');
   await draft.fill('');
+  await dm.evaluate(()=>{
+    window.searchPaths=[];
+    window.preSearchApi=WOS.api;
+    WOS.api=(path,opts)=>{
+      if (path.includes('/search?') || path.endsWith('/messages')) {
+        searchPaths.push(path);
+        return Promise.resolve([]);
+      }
+      return preSearchApi(path,opts);
+    };
+  });
+  await draft.fill('/search 下午 & 茶');
+  await draft.press('Enter');
+  await dm.waitForFunction(()=>window.searchPaths.length>0,null,{timeout:5000});
+  const scoped=await dm.evaluate(()=>{
+    WOS.api=preSearchApi;
+    const i=WOS.instance(), id=i.__live.convOf[i.state.who].id;
+    const query=document.querySelector('.xm-sheet [data-in="q"]')?.value;
+    document.querySelector('.xm-sheet [data-xm="close"]')?.click();
+    return query==='下午 & 茶' && !i.state.draft && searchPaths.length===1 &&
+      searchPaths[0]==='/api/conversations/'+encodeURIComponent(id)+'/search?q='+encodeURIComponent(query);
+  });
+  ok(scoped,'私聊 /search 僅查當前對話，不發送訊息');
   await draft.fill('保留草稿');
   await draft.evaluate(async box=>{
     const dt=new DataTransfer();
@@ -391,6 +414,11 @@ async function run(BR) {
     try {
       openGroup(gid);
       await tick();
+      type('/search 下午茶');
+      send();
+      if (fail || S.draft || document.querySelector('[data-in="sq"]')?.value!=='下午茶')
+        throw Error('群聊搜尋指令誤送');
+      document.querySelector('#gsheet [data-sx="close"]').click();
       type('第一則草稿');
       const box=document.querySelector('#gdraft');
       localStorage.setItem('warmth.chat.sendKey','mod');

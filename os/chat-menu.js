@@ -904,6 +904,14 @@
     var oSend = inst.send;
     if (typeof oSend === 'function') inst.send = function (override, cmd) {
       var s = inst.state || {}, ch = chOf(s.who);
+      if (!cmd && typeof override !== 'string') {
+        const search = /^\/search(?:\s+([\s\S]*))?$/i.exec(String(s.draft || '').trim());
+        if (search) {
+          openSearch(search[1] || '', s.who);
+          inst.setState({ draft: '' });
+          return { localCommand: true };
+        }
+      }
       if (!cmd && ch && ch.data && ch.data.blocked) { flash('你已經把 ' + ch.name + ' 拉黑了，解除拉黑後才能傳訊息'); return; }
       if (!cmd && ch && (pauseOn(ch) || relOf(ch).unfriend)) { flash(relOf(ch).unfriend ? '已經刪除好友了，加回好友才能聊天' : '暫停互動中，恢復後才能聊天'); return; }
       return oSend.apply(inst, arguments);
@@ -930,9 +938,10 @@
 
     // ---------- 搜尋：關鍵字（全部聊天）＋日期 ----------
     function keys() { var L = live(); return L && L.convOf ? Object.keys(L.convOf) : []; }
-    function openSearch(q0) {
+    function openSearch(q0, scope) {
+      const who = typeof scope === "string" ? scope : "";
       var today = new Date(), iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
-      var el = openSheet('<div class="xm-peek"><b>搜尋聊天紀錄</b><p>用關鍵字找全部聊天，或選一天看那天聊了什麼。</p></div>' +
+      var el = openSheet('<div class="xm-peek"><b>搜尋聊天紀錄</b><p>' + (who ? '只搜尋目前這段聊天。' : '用關鍵字找全部聊天，或選一天看那天聊了什麼。') + '</p></div>' +
         '<label class="xm-fld"><span>關鍵字</span><input type="search" data-in="q" placeholder="例如：生日、那家咖啡店" enterkeyhint="search" value="' + esc(typeof q0 === 'string' ? q0 : '') + '"></label>' +
         '<label class="xm-fld"><span>或選日期</span><input type="date" data-in="d" max="' + iso + '"></label>' +
         '<div class="xm-chips xm-kinds" role="group" aria-label="訊息類型">' + KINDS.map(function (x, i) { return '<button type="button" class="xm-chip" data-xm="kind" data-v="' + x[0] + '" aria-pressed="' + (i === 0) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
@@ -946,8 +955,9 @@
             else flash(b.getAttribute('data-when') || '');
           }
         });
+      el.searchWho = who;
       el.querySelector('[data-in="q"]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
-      setTimeout(function () { var q = el.querySelector('[data-in="q"]'); if (q) q.focus(); if (typeof q0 === 'string' && q0) doSearch(); }, 120);
+      setTimeout(function () { if (sheet !== el) return; var q = el.querySelector('[data-in="q"]'); if (q) q.focus(); if (typeof q0 === 'string' && q0) doSearch(); }, 120);
     }
     var KINDS = [['', '全部'], ['text', '文字'], ['image', '圖片'], ['voice', '語音'], ['sticker', '表情'], ['money', '紅包轉帳'], ['quote', '引用過的'], ['link', '連結']];
     function nameOfKey(k) { var c = chOf(k); return (c && c.name) || 'TA'; }
@@ -967,7 +977,8 @@
       var kb = sheet.querySelector('[data-xm="kind"][aria-pressed="true"]'), kind = kb ? kb.getAttribute('data-v') : '';
       if (!q && !d && !kind) { box.innerHTML = '<p class="xm-wait">輸入關鍵字、選一個日期，或選一種訊息類型</p>'; return; }
       box.innerHTML = '<p class="xm-wait">搜尋中…</p>';
-      var me = sheet, ks = keys();
+      var me = sheet, ks = me.searchWho ? [me.searchWho] : keys();
+      const request = me.searchRequest = {};
       var jobs = ks.map(function (k) {
         var conv = convOf(k); if (!conv) return Promise.resolve([]);
         if (d) {
@@ -983,7 +994,7 @@
         }, function () { return []; });
       });
       Promise.all(jobs).then(function (all) {
-        if (sheet !== me) return;
+        if (sheet !== me || me.searchRequest !== request) return;
         var hits = [].concat.apply([], all).filter(function (h) { return h.m && h.m.content; }).sort(function (a, b) { return (b.m.createdAt || 0) - (a.m.createdAt || 0); }).slice(0, 60);
         if (!hits.length) { box.innerHTML = '<p class="xm-wait">沒有找到' + (q ? '「' + esc(q) + '」' : '') + (d ? '（' + esc(d) + '）' : '') + '</p>'; return; }
         box.innerHTML = '<p class="xm-count">找到 ' + hits.length + ' 則</p>' + hits.map(function (h) {

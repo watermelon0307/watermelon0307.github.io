@@ -597,7 +597,7 @@
       inst.send = function (override, cmd) {
         var r = inst.state.replyTo, had = typeof override === 'string' ? override : String(inst.state.draft || '').trim();
         var out = origSend.apply(this, arguments);
-        if (!cmd && had) { tut('message_sent'); if (r) tut('quoted_message_sent', { multi: !!(r.sids && r.sids.length > 1), part: !!r.part }); }
+        if (!cmd && had && !out?.localCommand) { tut('message_sent'); if (r) tut('quoted_message_sent', { multi: !!(r.sids && r.sids.length > 1), part: !!r.part }); }
         return out;
       };
       if (typeof inst.stkSend === 'function') { var os = inst.stkSend; inst.stkSend = function () { var o = os.apply(this, arguments); tut('sticker_sent'); return o; }; }

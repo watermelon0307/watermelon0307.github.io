@@ -2649,6 +2649,11 @@
     var origSend = inst.send;
     inst.send = function (override, cmd) {
       var s0 = inst.state, who = s0.who, conv = convOf[who];
+      // 指令面板尚未載入時，保留草稿，避免把查詢傳給角色。
+      if (!cmd && typeof override !== 'string' && /^\/search(?:\s|$)/i.test(String(s0.draft || '').trim())) {
+        W.toast('搜尋尚未就緒，請稍後再試');
+        return { localCommand: true };
+      }
       if (cmd || !conv) return origSend(override, cmd);
       var text = typeof override === 'string' ? override : String(s0.draft || '').trim();
       if (!text) return;

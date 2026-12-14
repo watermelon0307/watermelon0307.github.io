@@ -459,6 +459,8 @@
     var t = typeof textOverride === 'string' ? textOverride : (ta ? ta.value.trim() : '');
     if (!t) return;
     if (ta && typed) { ta.value = ''; S.draft = ''; drafts.set(id, ''); autosize(ta); }
+    const search = typed && /^\/search(?:\s+([\s\S]*))?$/i.exec(t);
+    if (search) { openSearch(search[1] || ''); return; }
     var body = { text: t };
     if (S.reply && S.reply.id && /^m_/.test(S.reply.id)) body.quoteId = S.reply.id;
     var local = { id: 'local_' + Date.now(), sender: 'user', kind: 'text', content: t, meta: S.reply ? { quote: { text: S.reply.text } } : {}, createdAt: Date.now(), local: true };
