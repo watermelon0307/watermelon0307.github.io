@@ -1141,14 +1141,21 @@
     return '';
   }
 
+  function reviewCharacter(data) {
+    var review;
+    try { review = window.parent.ywReviewCharacter; } catch (err) {}
+    return typeof review !== 'function' || review(data);
+  }
+
   // ---------- 建立 ----------
   function create() {
     if (S.edit) { if (EXT.editSave) EXT.editSave(); return; }   // 角色設定：這顆鍵是「儲存修改」
     if (S.busy) { if (S.busy === 'avatar') toast('頭像還在上傳，等一下下'); return; }
     var d = S.d, err = validate(d);
     if (err) { toast(err); if (!d.name.trim()) { if (S.view === 'quick') d.step = 0; else d.sec = 'basic'; render(); } return; }
-    S.busy = 'create'; render();
     var p = toPayload(d);
+    if (!reviewCharacter(p.data)) return;
+    S.busy = 'create'; render();
     api('/api/characters', { body: p }).then(function (r) {
       var ch = r && r.character, conv = r && r.conversationId;
       if (!ch || !ch.id) throw new Error('沒有建立成功');
@@ -1598,7 +1605,7 @@
     openChat: openChat, create: create, saveDraft: saveDraft, openSheet: openSheet, closeSheet: closeSheet, clip: clip, mono: mono, F: F, sec: sec,
     main: main, foot: foot, RT: RT, REL: REL, RELS: RELS, TAGS: TAGS, WORLDS: WORLDS, lsGet: lsGet, lsSet: lsSet, paintImgs: paintImgs, imgURL: imgURL, HKEY: HKEY,
     // 角色設定（create-edit.js）用
-    toPayload: toPayload, validate: validate, extraList: extraList, EXTRA_HEAD: EXTRA_HEAD, SECS: SECS, DIMS: DIMS, MOODS: MOODS, AUTO: AUTO, GENDERS: GENDERS, STYLES: STYLES,
+    reviewCharacter: reviewCharacter, toPayload: toPayload, validate: validate, extraList: extraList, EXTRA_HEAD: EXTRA_HEAD, SECS: SECS, DIMS: DIMS, MOODS: MOODS, AUTO: AUTO, GENDERS: GENDERS, STYLES: STYLES,
     publishLib: publishLib, goBack: goBack, leave: leave, chars: chars, ageNum: ageNum, voicePick: VP, hostFetch: hostFetch,
     TAG_MAX: TAG_MAX, SECRET_MAX: SECRET_MAX, SECRET_LEN: SECRET_LEN, HIGH_CAP: HIGH_CAP, FREE_PRO_MAX: FREE_PRO_MAX, isMember: isMember
   };

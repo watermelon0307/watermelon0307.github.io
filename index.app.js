@@ -22834,6 +22834,11 @@ function ywLabConflicts(profile, question) {
     v => v, "請確認故事當前年份，並標明回憶或跳時。");
   return warnings;
 }
+function ywReviewCharacter(profile) {
+  const warnings = ywLabConflicts(profile, "");
+  return !warnings.length || globalThis.confirm("請核對角色設定\n\n" + warnings.join("\n") + "\n\n確定要保留這些設定並儲存嗎？取消可返回修改。");
+}
+globalThis.ywReviewCharacter = ywReviewCharacter;
 function ywLabProviders(llm) {
   const official = globalThis.YWOfficial;
   const restricted = typeof official?.locked !== "function" || official.locked();
@@ -48519,6 +48524,7 @@ function _8() {
     try {
       let eA = e;
       const k = o5A(c);
+      if (!ywReviewCharacter(k)) { p(false); return; }
       if (i ? await oA.put(`/api/characters/${e}`, { name: n.trim(), avatar: a, data: k, kind: gA }) : eA = (await oA.post("/api/characters", { name: n.trim(), avatar: a, kind: gA, data: k })).character.id, y && eA) {
         if (!b) throw new Error("請先勾選聲音使用確認");
         const v = new FormData();

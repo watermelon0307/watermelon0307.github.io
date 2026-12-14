@@ -553,6 +553,7 @@
       if (S.cs) S.cs.flash = '已儲存。';
       S.view = 'cset'; C.render(); C.toast('已儲存'); return;
     }
+    if (patch.data && !C.reviewCharacter(Object.assign({}, E.ch.data, patch.data))) return;
     S.busy = 'esave'; C.render();
     var before = E.ch, undo = { at: Date.now(), d: slim(E.base), data: {} };
     if (patch.name !== undefined) undo.name = before.name;

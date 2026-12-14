@@ -465,6 +465,27 @@ try {
   await frame.getByText('回想2019年', { exact: false }).waitFor();
   assert.doesNotMatch(await context.textContent(), /可能衝突/);
   assert.equal(await page.evaluate(() => labCalls.length), 1);
+  await page.evaluate(id => {
+    sessionStorage.setItem('warmth.charset.open', JSON.stringify({ id, t: Date.now() }));
+    WarmthOS.nav('Create.html', {});
+  }, result.firstId);
+  const creator = page.frameLocator('iframe[src*="Create.html"]').first();
+  await creator.locator('body').waitFor();
+  const editor = page.frames().find(f => f.url().includes('/os/Create.html'));
+  await editor.waitForFunction(() => window.YWCreate?.S.edit?.d);
+  const contradictory = '性格內向。個性外向。故事發生在1990年。現在是2026年。';
+  const storedBackground = () => page.evaluate(id => JSON.parse(YWVecMem._app().db.get('SELECT data FROM characters WHERE id = ?', id).data).background, result.firstId);
+  const previous = await storedBackground();
+  let warning;
+  page.once('dialog', async d => { warning = d.message(); await d.dismiss(); });
+  await editor.evaluate(value => { YWCreate.S.edit.d.background = value; YWCreate.EXT.editSave(); }, contradictory);
+  assert.match(warning, /性格可能衝突/);
+  assert.match(warning, /時間線可能衝突/);
+  assert.equal(await storedBackground(), previous);
+  assert.equal(await editor.evaluate(() => YWCreate.S.edit.d.background), contradictory);
+  page.once('dialog', d => d.accept());
+  await editor.evaluate(() => YWCreate.EXT.editSave());
+  await page.waitForFunction(id => JSON.parse(YWVecMem._app().db.get('SELECT data FROM characters WHERE id = ?', id).data).background.includes('性格內向'), result.firstId);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {
