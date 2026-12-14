@@ -21976,6 +21976,7 @@ class wdA {
     this.rand = A;
   }
   async stream(A, t, i) {
+    globalThis.__ywMockLast = { purpose: A.purpose, tag: A.tag, system: A.system, context: A.context, messages: A.messages };   // 離線示範模型：留下最後一次請求，測試用來檢查提示詞（例如 system 每輪是否一樣、快取才命中）
     const s = [A.tools?.length ? await this.simulateTools(A, i) : "", this.generate(A.mock ?? { kind: "chat" }, A)].filter(Boolean).join(`
 `);
     return t?.(s), s;
@@ -24035,7 +24036,9 @@ function Et(e, A) {
     return ea(e.db.get("SELECT * FROM messages WHERE id = ?", t2));
   }
   // 靜默模式（12/13）：這段聊天開著的時候，新的訊息都不納入記憶
-  (A.kind ?? "text") !== "system" && A.kind !== "tool" && A.kind !== "thinking" && !(A.meta && A.meta.noMem) && ywQuietOn(e, A.conversationId) && (A = { ...A, meta: { ...A.meta ?? {}, noMem: e.now().getTime(), quiet: true } });
+  // 虛構（12/14）：故事對話、小說模式裡的訊息是戲，也不納入記憶（標 fiction；訊息選單可以「恢復記憶使用」）
+  const ywNM = (A.kind ?? "text") !== "system" && A.kind !== "tool" && A.kind !== "thinking" && !(A.meta && A.meta.noMem) ? ywNoMemWhy(e, A.conversationId) : "";
+  ywNM && (A = { ...A, meta: { ...A.meta ?? {}, noMem: e.now().getTime(), [ywNM]: true } });
   const t = Ze("m_"), i = e.db.get("SELECT MAX(created_at) t FROM messages WHERE conversation_id = ?", A.conversationId)?.t ?? 0, n = Math.max(A.at ?? e.now().getTime(), i + 1);
   e.db.run("INSERT INTO messages(id, conversation_id, turn_id, variant, sender, kind, content, meta, created_at) VALUES(?,?,?,?,?,?,?,?,?)", t, A.conversationId, A.turnId ?? null, A.variant ?? 0, A.sender, A.kind ?? "text", A.content, JSON.stringify(A.meta ?? {}), n), e.db.run("UPDATE conversations SET last_message_at = ? WHERE id = ?", n, A.conversationId), A.sender === "user" && e.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", n, A.conversationId);
   const s = ea(e.db.get("SELECT * FROM messages WHERE id = ?", t));
@@ -25661,6 +25664,15 @@ function ywMP(e, A) {
   return { longTerm: d.longTerm !== false, prefs: d.prefs !== false, sensitive: d.sensitive !== false };
 }
 const ywSens = /(健康|生病|病史|疾病|看醫生|看診|吃藥|藥物|診斷|憂鬱|抑鬱|焦慮症|恐慌|自殘|輕生|懷孕|流產|性向|出櫃|宗教|信仰|政治|薪水|月薪|年薪|存款|負債|欠債|貸款|身分證|身份證|護照|住址|地址|電話號碼|手機號碼|密碼)/;
+// 「敏感資訊需要同意」開著（12/14）：記憶本身會放進「等你同意」；未完的事不另外記、對話摘要（上次聊到、每日摘要）去掉提到這些的句子，
+// 不然 TA 會從摘要裡提起你還沒同意的事。關掉這個設定就照原本整理。危機的那一段不刪（安全的延續比較重要，u$ 判斷）。
+function ywSensHold(e, cid, text) {
+  return ywMP(e, cid).sensitive && ywSens.test(String(text ?? ""));
+}
+function ywSensCut(e, cid, text) {
+  if (typeof text != "string" || !ywSensHold(e, cid, text)) return text;
+  return (text.match(/[^。！？!?；;\n]+[。！？!?；;]*\n?/g) || []).filter((x) => !ywSens.test(x)).join("").trim();
+}
 function ywMemPut(e, A, t, i) {
   const P = ywMP(e, A);
   if (!P.longTerm) return "off";
@@ -25856,9 +25868,28 @@ function ywTidyApply(e, cid, planId, accept) {
 function ywMemHard(e, A) {
   const ids = [String(A)];
   for (let k = 0; k < ids.length && k < 60; k++) for (const r of e.db.all("SELECT id FROM memories WHERE superseded_by = ?", ids[k])) ids.push(String(r.id));
-  const ywG = ids.map((id) => e.db.get("SELECT character_id, content FROM memories WHERE id = ?", id)).filter(Boolean);
+  const ywG = ids.map((id) => e.db.get("SELECT character_id, content, source_message_id FROM memories WHERE id = ?", id)).filter(Boolean);
   for (const id of ids) e.db.run("DELETE FROM memories WHERE id = ?", id);
+  ywG.length && ywMemForgetSrc(e, ywG.map((r) => r.source_message_id));
   return ywG.length && ywPMForget(e, String(ywG[0].character_id), ywG.map((r) => String(r.content))), ids.length;
+}
+// 永久刪除（忘記）一條記憶時，它出處的那則訊息也不再被「想起」（12/14）：
+// 從向量記憶刪掉那則訊息、標成「不納入記憶」（forgot），TA 不會再從語意檢索或引用裡翻出來。
+// 訊息本身留在聊天裡（那是你自己的對話）；訊息選單可以「恢復記憶使用」。
+function ywMemForgetSrc(e, srcIds) {
+  const now = e.now().getTime(), convs = new Set();
+  for (const sid of [...new Set(srcIds.filter(Boolean).map(String))]) {
+    try {
+      globalThis.YWVecMem?.forget?.("msg", sid);
+      const m = e.db.get("SELECT conversation_id, meta FROM messages WHERE id = ?", sid);
+      if (!m) continue;
+      const meta = st(m.meta, {}) || {};
+      if (!meta.noMem) e.db.run("UPDATE messages SET meta = ? WHERE id = ?", JSON.stringify({ ...meta, noMem: now, forgot: true }), sid), convs.add(m.conversation_id);
+    } catch (x) {
+      console.warn("[forget] 出處訊息", x && x.message);
+    }
+  }
+  for (const c of convs) e.bus.publish({ type: "refresh", scope: `conversation:${c}` });
 }
 function $s(e, A, t) {
   if (!Of(t.kind)) throw new ZE("夢不會寫進記憶");
@@ -26099,7 +26130,8 @@ function ywMindBondView(e, A) {
  *   y$（長期輪廓、最近幾天）、記憶路由（輪廓與每日摘要給記憶館看）。
  * yw-mind.js 沒載入（或版本沒有 pm）時，每個函式都退回原本的行為。
  * 「忘記」（記憶館的永久刪除）會清掉：那一條與被它取代的舊版本、提到它的每日摘要、用到它的「上次聊到」、
- *   記憶足跡裡的那段文字。聊天紀錄本身不動（那是使用者自己的對話，要刪請在聊天裡刪訊息）。
+ *   記憶足跡裡的那段文字、向量記憶裡它和它出處那則訊息（出處訊息標成不納入記憶，ywMemForgetSrc）。
+ *   聊天紀錄本身不動（那是使用者自己的對話，要刪請在聊天裡刪訊息）。
  * ============================================================================== */
 const ywPM = () => {
   const M = ywMindOn();
@@ -26442,7 +26474,7 @@ ${QpA}${t.length ? `,${t.join(",")}` : ""}}`;
 async function u$(e, A, t, i) {
   i = (i || []).filter((L) => !L.meta?.noMem);   // 標了「不納入記憶」的訊息不整理成記憶
   const n = zA(e.db, t);
-  if (!n || !i.length) return 0;
+  if (!n || !i.length || Xn(e.db, A)?.type === "story") return 0;   // 故事對話整段是戲，不整理成記憶（12/14）
   const s = ot(e.db), a = s.nickname || s.name || "對方", r = i.filter((L) => L.kind === "text" || L.kind === "voice" || L.kind === "call" || L.kind === "action").map((L) => `${L.sender === "user" ? a : L.meta?.visit ? ywVisitWho(L) : L.sender === t ? n.name : "其他人"}：${ywNL.txt(L)}`).join(`
 `), g = [...i].reverse().find((L) => L.sender === "user")?.id ?? null, I = Xn(e.db, A)?.type === "direct", C = i.some((L) => L.sender === "user" && L.meta.crisis), B = e.llm.get({ characterId: t });
   if (B.name === "mock") {
@@ -26481,16 +26513,17 @@ ${r}` }], mock: { kind: "extract" } }), p = ms(m);
     return q ? { source: "chat", sourceMessageId: q.id, sourceQuote: q.quote } : { source: "chat", sourceMessageId: g };
   };
   const S = $fA((p.memories ?? []).filter((L) => L && typeof L.content == "string" && L.content.trim()), e.data.tuning.dedup);
+  const ywAdd = [];
   for (const L of S) {
     const x = ywMemPut(e, t, L, ywS(L));
-    (x === "added" || x === "updated") && y++;
+    (x === "added" || x === "updated") && (y++, ywAdd.push(L.content));
   }
   for (const L of p.unresolved_add ?? []) {
     const u = ywM ? ywM.parseLoop(L, e.now().getTime()) : typeof L == "string" && L.trim() ? { content: L } : L && typeof L.content == "string" && L.content.trim() ? { content: L.content.trim() } : null, q = u && ywM && u.quote ? ywM.findQuote(u.quote, i, { min: 0.6 }) : null;
-    u && Um(e, t, u.content, u.dueAt ?? null, { importance: u.importance ?? null, arousal: u.arousal ?? null, sourceMessageId: q ? q.id : g });
+    u && (C || !ywSensHold(e, t, u.content)) && Um(e, t, u.content, u.dueAt ?? null, { importance: u.importance ?? null, arousal: u.arousal ?? null, sourceMessageId: q ? q.id : g });
   }
   for (const L of p.unresolved_close ?? []) jm(e, L);
-  p.thread && (KF(e, A, p.thread), I && ywPMEpisodeAdd(e, A, t, p.thread)), y && Wi(e, t, "memory", `記下了 ${y} 件事`, ywPMScrub(S.map((L) => L.content).join("；"))), ywF && Wi(e, t, "memory", `更正了 ${ywF} 件事`, "舊的版本留在記憶館裡，標成已更正"), I && ZD(e, t);
+  (p.thread = C ? p.thread : ywSensCut(e, t, p.thread)) && (KF(e, A, p.thread), I && ywPMEpisodeAdd(e, A, t, p.thread)), y && Wi(e, t, "memory", `記下了 ${y} 件事`, ywPMScrub(ywAdd.join("；"))), ywF && Wi(e, t, "memory", `更正了 ${ywF} 件事`, "舊的版本留在記憶館裡，標成已更正"), I && ZD(e, t);
   const b = Ye(e.now());
   for (const L of I ? (p.milestones ?? []).slice(0, 2) : []) {
     const x = String(L?.title ?? "").trim().slice(0, 30), J = String(L?.line ?? "").trim().slice(0, 40);
@@ -26807,7 +26840,7 @@ ${r.join(`
   const g = ywKinTone(p$(i.personality), i);
   g.length && s.push(`## Layer 3｜情緒邏輯與相處方式
 ${g.map((E) => `- ${E}`).join(`
-`)}`), i.distilled && s.push(`## 完整人設（使用者親自寫的或從真實聊天記錄整理的；與上面衝突時以這裡為準）
+`)}`), i.distilled && s.push(`## 完整人設（使用者親自寫的或從真實聊天記錄整理的；和上面的身分、性格、說話方式衝突時以這裡為準，但最前面的核心規則與安全規則永遠優先）
 ${i.distilled.slice(0, 3e4)}`);
   const ywEx = ywPMExamples(ywSh, e.pmKeep, A.name);
   ywSh?.rest && s.push(ywSh.rest), ywEx && s.push(ywEx);
@@ -26897,7 +26930,7 @@ function OpA(e) {
     e.rules.length ? `- 使用者只對${A.name}定下的規則（必須遵守）：${e.rules.join("；")}` : null
   ].filter(Boolean), n = t.distilled && e.distilledBudget > 0 ? `
 
-#### ${A.name}的完整人設（與上面衝突時以這裡為準）
+#### ${A.name}的完整人設（和上面的描述衝突時以這裡為準；核心規則與安全規則永遠優先）
 ${t.distilled.slice(0, e.distilledBudget)}` : "";
   const ywPz = (() => { try { const x = globalThis.YWPersona && globalThis.YWPersona.prompt(A.id, { short: true }); return x ? `
 
@@ -35450,7 +35483,8 @@ async function Ul(e, A) {
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
   // World Studio uses unprivileged messages only. Keep state per conversation and speaker.
   let commitWorld, importedWorld = false;
-  if (!A.crisis && !A.ywVisit && r === "chat") try {
+  // 世界書在每種模式都生效（聊天、小說、面對面；12/14）；危機和串門不用
+  if (!A.crisis && !A.ywVisit) try {
     const data = e.db.getSetting("world.studio", null);
     if (data?.books.some(book => book.enabled)) {
       const { evaluate, insert } = await import("./os/world-engine.js");
@@ -35468,9 +35502,9 @@ async function Ul(e, A) {
   ywPMAnchorPush(m, ywAn);
   c && r === "chat" && !A.crisis && ywListenSwapNote(e, t, m);
   c && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）；群聊也會，每位角色只想起自己在的群聊
-  A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f)).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
+  A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f) + (c && r === "chat" && !A.crisis && !A.ywVisit ? ywRepeatNote(d, i.id) : "")).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
-你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))] : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: t.type === "group" ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: t.type === "group" ? "" : ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
+你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))].filter((ywT) => ywT.name !== "remember" || !ywNoMemWhy(e, t.id)) : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: t.type === "group" ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: t.type === "group" ? "" : ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c ? QJ(e) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAngel ? globalThis.YWAngel.ctxFor(e.db, i.id, e.now().getTime()) : "") + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis ? Vi.actionNote(e, i) : "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;
@@ -35544,11 +35578,11 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
       }
       ywCut = ywFin?.truncated ? String(ywFin.reason || "length") : "";
       if (ywHold) {
-        const ywBad = ywTool ? [] : ywPMCheck(ywSt, IA);
+        const ywRS = ywRepSaid(d, i.id), ywBadOf = (ywX) => [...ywPMCheck(ywSt, ywX), ...ywRepHit(ywRS, ywX) ? ["repeat"] : []], ywBad = ywTool ? [] : ywBadOf(IA);
         if (ywBad.length) try {
           const ywR = await f.stream({ system: E, context: x, messages: [...m, { role: "user", content: ywPMRedo(ywBad, ywAn || ywPMAnchor(e, i, { stageLines: QY(e, i), callUser: a }), i.name) }], maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, ywWid }, () => {
           });
-          ywR && ywR.trim() && ywPMCheck(ywSt, ywR).length < ywBad.length && (rA = ywR, IA = ywR);
+          ywR && ywR.trim() && ywBadOf(ywR).length < ywBad.length && (rA = ywR, IA = ywR);
         } catch (ywE) {
           console.error("[pm] redo", ywE);
         }
@@ -35808,6 +35842,14 @@ function ywQuietOn(e, convId) {
   const r = e.db.get("SELECT settings FROM conversations WHERE id = ?", convId);
   return !!r && typeof r.settings == "string" && r.settings.includes('"quiet":true');
 }
+// 這段聊天的新訊息為什麼不納入記憶（12/14）："quiet" 靜默模式、"fiction" 虛構（故事對話、小說模式）、"" 照常
+// 面對面（約會）不算虛構：那是你們在餘溫裡真的一起去的地方
+function ywNoMemWhy(e, convId) {
+  const r = e.db.get("SELECT type, settings FROM conversations WHERE id = ?", convId);
+  if (!r) return "";
+  const s = typeof r.settings == "string" ? r.settings : "";
+  return s.includes('"quiet":true') ? "quiet" : r.type === "story" || s.includes('"mode":"novel"') ? "fiction" : "";
+}
 // ───────── 悄悄話（12/12）：隨訊息悄悄遞給 TA 一句話 ─────────
 // 存在你那則訊息的 meta.whisper＝{ t, keep }。預設只影響 TA 回這一則（以及跟它一起連發的幾則）的那一次：
 // 不進之後的對話紀錄、不進整理記憶、不拿來想起記憶。那一次的請求在最後面多接一則（前面的內容一個字都不變，提示快取照樣命中）。
@@ -35920,8 +35962,8 @@ function ywVisitWho(L) {
 function ywVisitNorm(s) {
   return String(s || "").replace(/[\s\p{P}\p{S}]/gu, "").toLowerCase();
 }
-// 說話開始重複：跟最近幾句一模一樣，或幾乎一樣（兩字一組的重疊 ≥ 80%）
-function ywVisitLoop(said, t) {
+// 說話開始重複：跟最近幾句（win，預設 4 句）一模一樣，或幾乎一樣（兩字一組的重疊 ≥ 80%）
+function ywVisitLoop(said, t, win = 4) {
   const a = ywVisitNorm(t);
   if (!a) return false;
   const bi = (s) => {
@@ -35929,7 +35971,7 @@ function ywVisitLoop(said, t) {
     for (let k = 0; k < c.length - 1; k++) o.add(c[k] + c[k + 1]);
     return o;
   }, A2 = bi(a);
-  return said.slice(-4).some((p) => {
+  return said.slice(-win).some((p) => {
     const b = ywVisitNorm(p);
     if (b === a) return true;
     const B2 = bi(b);
@@ -35937,6 +35979,22 @@ function ywVisitLoop(said, t) {
     let n = 0;
     return A2.forEach((x) => B2.has(x) && n++), n / (A2.size + B2.size - n) >= 0.8;
   });
+}
+// ───────── 私聊回覆的重複檢查（12/14） ─────────
+// TA 最近的回覆裡，跟更早說過的話一模一樣或幾乎一樣的句子。短句（嗯嗯、好啦、口頭禪）本來就會重複，不算：整理後至少 8 個字才比。
+// 一般模式：回覆前把重複的那幾句放進這一輪的情境（context，不進 system，提示快取照樣命中），不多打一次 API。
+// 嚴格模式：回覆先扣著，和最近說過的話幾乎一樣就算一個問題，跟其他人設問題一起最多重寫一次。
+function ywRepSaid(d, cid) {
+  return d.filter((x) => x.sender === cid && (x.kind === "text" || x.kind === "voice") && !x.meta?.recalled && !x.meta?.error).slice(-30).map((x) => String(x.content || "")).filter((x) => ywVisitNorm(x).length >= 8);
+}
+function ywRepHit(said, text) {
+  return String(text || "").split("\n").some((x) => ywVisitNorm(x).length >= 8 && ywVisitLoop(said, x, 24));
+}
+function ywRepeatNote(d, cid) {
+  const said = ywRepSaid(d, cid), hit = [];
+  for (let k = Math.max(1, said.length - 6); k < said.length; k++) ywVisitLoop(said.slice(0, k), said[k], 24) && !hit.includes(said[k]) && hit.push(said[k]);
+  return hit.length ? `
+你最近有幾句和之前說過的幾乎一樣：${hit.slice(-3).map((x) => `「${x.replace(/\s+/g, " ").slice(0, 40)}」`).join("")}。這次換個說法、換個切入點，不要再用同樣的句子（口頭禪照常用）。` : "";
 }
 function ywVisitNote(e, me, other, k, note, why) {
   const u = ot(e.db), you = u.nickname || u.name || "對方", rel = dc(e.db, me.id).find((x) => x.id === other.id)?.description || "";
@@ -39075,6 +39133,11 @@ function oGA(e, A = {}) {
     }
     return r10;
   }, Vi.busyDelay = _FA, Vi.afterTurn = (I, C, B) => {
+    // 靜默、虛構的這一輪訊息都標了不納入記憶：不累計、不排整理（之前累計的照樣留著，回到一般聊天後一起整理）
+    if (ywNoMemWhy(I, C)) {
+      LY(I, B);
+      return;
+    }
     const c = `extract:${C}`, E = I.db.getSetting(c, { count: 0, since: 0 });
     if (E.count += 1, E.count >= I.data.tuning.chat.extractEveryUserMessages) {
       const d = I.db.get("SELECT MAX(created_at) t FROM messages WHERE conversation_id = ?", C)?.t ?? I.now().getTime();

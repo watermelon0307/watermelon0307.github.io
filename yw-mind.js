@@ -880,7 +880,7 @@
     if (Array.from(body.replace(/\s/g, '')).length > (MAXC[st.length] || 180) * 2) out.push('long');
     return out;
   }
-  var CHECK_WORD = { english: '突然整段用英文', assistant: '像客服或 AI 助手在說話', markdown: '用了條列或標題', narrate: '替對方寫了動作', long: '太長了' };
+  var CHECK_WORD = { english: '突然整段用英文', assistant: '像客服或 AI 助手在說話', markdown: '用了條列或標題', narrate: '替對方寫了動作', long: '太長了', repeat: '和你最近說過的話幾乎一樣' };
   function checkNote(list) { return (list || []).map(function (k) { return CHECK_WORD[k] || k; }).join('、'); }
 
   var pm = {
