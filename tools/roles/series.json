@@ -212,23 +212,35 @@
     "title": "天官賜福",
     "en": "Heaven Official’s Blessing",
     "author": "墨香銅臭",
-    "count": 3,
+    "count": 7,
     "world": "xianxia",
     "chapters": true,
     "labels": {
       "01_4": "第二季第 1 集・4",
       "01_5": "第二季第 1 集・5",
-      "01_3": "第二季第 1 集・3"
+      "01_3": "第二季第 1 集・3",
+      "s1-11_5": "第一季第 11 集・5，左側地師女相",
+      "05_3": "第二季第 5 集・3",
+      "06_2": "第二季第 6 集・2",
+      "06_4": "第二季第 6 集・4"
     },
     "sources": {
       "01_4": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734337258812",
       "01_5": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734686962326",
-      "01_3": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734004623876"
+      "01_3": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734004623876",
+      "s1-11_5": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2073_photo_1631159165385294148",
+      "05_3": "https://tgcf-anime.com/story/SYS/CONTENTS/story_3156_photo_1699842383503223881",
+      "06_2": "https://tgcf-anime.com/story/SYS/CONTENTS/story_3173_photo_170143202206822347",
+      "06_4": "https://tgcf-anime.com/story/SYS/CONTENTS/story_3173_photo_1701432022656776917"
     },
-    "portraitSide": {},
+    "portraitSide": {
+      "hexuan": "left"
+    },
     "portraitFocus": {
       "xielian": 65,
-      "qingxuan": 34
+      "qingxuan": 34,
+      "fengxin": 17,
+      "muqing": 39
     },
     "profiles": {
       "xielian": {
@@ -239,6 +251,18 @@
       },
       "qingxuan": {
         "cast": "島﨑信長（男相）／川澄綾子（女相）"
+      },
+      "hexuan": {
+        "cast": "明儀形貌由内山昂輝（男相）／森なな子（女相）配音"
+      },
+      "junwu": {
+        "cast": "子安武人"
+      },
+      "fengxin": {
+        "cast": "古川慎"
+      },
+      "muqing": {
+        "cast": "小林千晃"
       }
     }
   }

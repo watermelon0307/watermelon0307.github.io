@@ -500,3 +500,14 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 謝憐 | /avatars/tgcf-xielian.jpg | [第二季第 1 集・4](https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734337258812) |
 | 花城 | /avatars/tgcf-huacheng.jpg | [第二季第 1 集・5](https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734686962326) |
 | 師青玄 | /avatars/tgcf-qingxuan.jpg | [第二季第 1 集・3](https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734004623876) |
+
+## 天官賜福・賀玄、君吾、風信、慕情角色頭像
+
+人物與日語配音參考動畫官網[人物介紹](https://tgcf-anime.com/chara/)、[明儀](https://tgcf-anime.com/chara/?chara=14)、[製作名單](https://tgcf-anime.com/staffcast/)、[第一季第十一話](https://tgcf-anime.com/story/1st.html?id=11)、[第二季第五話](https://tgcf-anime.com/story/?id=5)和[第六話](https://tgcf-anime.com/story/?id=6)。©天官賜福製作委員会。賀玄的身分揭示出自原著，畫面及配音取其以地師明儀身分登場時的形貌，並非賀玄本相。四張劇照保留原檔，公開再散布權利未核實，不適用專案授權。短篇與試讀台詞為二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 賀玄 | /avatars/tgcf-hexuan-left.jpg | [第一季第 11 集・5，左側地師女相](https://tgcf-anime.com/story/SYS/CONTENTS/story_2073_photo_1631159165385294148) |
+| 君吾 | /avatars/tgcf-junwu.jpg | [第二季第 5 集・3](https://tgcf-anime.com/story/SYS/CONTENTS/story_3156_photo_1699842383503223881) |
+| 風信 | /avatars/tgcf-fengxin.jpg | [第二季第 6 集・2](https://tgcf-anime.com/story/SYS/CONTENTS/story_3173_photo_170143202206822347) |
+| 慕情 | /avatars/tgcf-muqing.jpg | [第二季第 6 集・4](https://tgcf-anime.com/story/SYS/CONTENTS/story_3173_photo_1701432022656776917) |
