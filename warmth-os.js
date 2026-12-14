@@ -1268,6 +1268,66 @@
     wake(target); resetWin(target); showWin(target);
     markTop(); relabel(); trimDeep();
   }
+  // 同一工作階段的桌面共用現有應用，避免複製文件或重載草稿。
+  const desktops=new Map();
+  function desktopControls(dialog){
+    for(const [name,state] of desktops){
+      if(state.items.some(item=>!wins.includes(item.win)))desktops.delete(name);
+    }
+    const group=document.createElement('details');
+    group.innerHTML='<summary>工作區（本次使用）</summary><form><input required maxlength="32" aria-label="工作區名稱" placeholder="工作區名稱"><button>儲存目前布局</button></form>';
+    const form=group.querySelector('form'),input=form.querySelector('input');
+    input.oninput=()=>input.setCustomValidity('');
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const name=input.value.trim();
+      if(!name||desktops.has(name)){
+        input.setCustomValidity(name?'工作區已存在':'請輸入工作區名稱');
+        input.reportValidity();return;
+      }
+      const items=(tiles.length?tiles:[topW()]).map(win=>({
+        win,box:tileMode==='free'?{...win.freeBox}:null,
+        pinned:win.el.classList.contains('wos-pinned'),
+        minimized:win.el.classList.contains('wos-min'),
+        maximized:win.el.classList.contains('wos-max')
+      }));
+      desktops.set(name,{items,mode:tileMode,active:topW()});
+      dialog.close();toast('已儲存工作區');
+    };
+    for(const [name,state] of desktops){
+      const row=document.createElement('div');
+      const open=document.createElement('button'),del=document.createElement('button');
+      open.textContent=name;open.dataset.desktop=name;
+      open.onclick=()=>{
+        if(busy||state.items.some(item=>!wins.includes(item.win)))return;
+        if(['grid','rows'].includes(state.mode)&&layer.clientHeight<680){
+          toast('視窗高度不足');return;
+        }
+        dialog.close();
+        leaveTiles();
+        switchRecent(state.active);
+        if(!state.mode)return;
+        tiles=state.items.map(item=>item.win);
+        tileMode=state.mode;
+        for(const {win,box,pinned,minimized} of state.items){
+          wake(win);showWin(win);
+          win.el.classList.add('wos-tiled');
+          if(box){
+            win.freeBox={...box};
+            win.el.classList.add('wos-free');
+            win.el.classList.toggle('wos-pinned',pinned);
+            win.el.classList.toggle('wos-min',minimized);
+          }
+        }
+        if(tileMode==='free')maximizeFree(state.items.find(item=>item.maximized)?.win);
+        fitTiles();markTop();
+      };
+      del.textContent='移除';del.setAttribute('aria-label','移除工作區 '+name);
+      del.onclick=()=>{desktops.delete(name);row.remove();input.focus();};
+      row.append(open,del);group.append(row);
+    }
+    dialog.append(group);
+  }
   function tileButton(w){
     freeControl(w,false); freeControl(w,true);
     const button=document.createElement('button');
@@ -1332,6 +1392,7 @@
         };
         dialog.append(pin);
       }
+      desktopControls(dialog);
       const recent=document.createElement('div');
       recent.textContent='最近使用';
       for(const target of wins.slice(1,-1).reverse()){

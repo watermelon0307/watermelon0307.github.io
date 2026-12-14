@@ -462,3 +462,6 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-win.wos-free.wos-max {left:0;top:0;width:100%;height:100%;border-radius:0}
 .wos-max>.wos-body {bottom:0}
 .wos-max>.wos-grip,.wos-max>.wos-drag {display:none}
+.wos-tile-dialog summary {padding:14px 0;cursor:pointer}
+.wos-tile-dialog input {width:100%;box-sizing:border-box;padding:10px;font:inherit}
+.wos-tile-dialog details>div {display:grid;grid-template-columns:1fr 64px;gap:6px;overflow-wrap:anywhere}
