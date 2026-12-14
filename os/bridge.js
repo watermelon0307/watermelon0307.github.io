@@ -513,7 +513,7 @@
     return b.bottom > rr.bottom - (rr.height * 0.16);
   }
   function go(target, from) {
-    var href = /\.html(\?|#|$)/.test(target) ? target : target + (PLAIN_PG && PLAIN_PG[target] ? '.html' : '.dc.html');
+    var href = pageFile(target);
     var url = pageURL(href);
     if (host && host.nav && url) {
       host.nav(url, { from: from ? topRect(from) : null });
@@ -539,7 +539,14 @@
   // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈、錢包），不用跳出 App；返回就收起來 ----------
   // （錢包 2026-12 起不在主畫面，住在聊天的「我」分頁裡；預熱只載第一個，也就是朋友圈）
   var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
-  var PLAIN_PG = { WorldBook: 1, Atlas: 1, Manor: 1, IconStudio: 1, Anima: 1, AI: 1, Abyss: 1, Frames: 1, Pet: 1, NeonEntry: 1, Gashapon: 1, OST: 1, Create: 1, Camera: 1, Favorites: 1, Read: 1, Pay: 1 };   // 不是 .dc.html 的畫面
+  // 獨立開頁或舊版外殼沒有 pageFile 時，使用同一批檔名產生的相容清單。
+  var PLAIN_PG = new Set(["AI","Abyss","Academy","Album","Alts","Amethyst","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","Dream","Eats","EternalNight","Favorites","Feedback","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","IconStudio","Identity","Ledger","LiarManor","Library","Link","MCP","Manor","Market","Memory","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Store","TaPhone","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Voice","Wander","Watch","Weather","Werewolf","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  function pageFile(target) {
+    if (host && typeof host.pageFile === 'function') return host.pageFile(target);
+    var text = String(target || ''), match = /^([a-zA-Z0-9_-]+)([?#].*)?$/.exec(text);
+    if (!match) return text;
+    return match[1] + (PLAIN_PG.has(match[1]) ? '.html' : '.dc.html') + (match[2] || '');
+  }
   function canNest(pg) { return !!(host && !NEST && NESTABLE[PAGE] && NESTABLE[PAGE].indexOf(pg) >= 0); }
   function nestCSS() {
     if (document.getElementById('wos-nest-css')) return;
@@ -569,7 +576,7 @@
     var me = nest;
     me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); nestCrumb(); setTimeout(nestCrumb, 900); } };
     fr.addEventListener('load', function () { me.cov = false; me.park = false; if (nest === me) nestSync(); setTimeout(me.markReady, 1500); });   // 新載入的頁面從「看得見」開始算，再照現況補發   // 畫面沒回報也一定顯示
-    fr.src = pg + (PLAIN_PG[pg] ? '.html' : '.dc.html');
+    fr.src = pageFile(pg);
     // 從左邊緣往右滑：收起來
     var sx = 0, sw = 1, st0 = 0, pid = null, dx = 0;
     edge.addEventListener('pointerdown', function (e) { if (!me.open) return; pid = e.pointerId; sx = e.clientX; dx = 0; st0 = performance.now(); sw = layer.getBoundingClientRect().width || 1; layer.classList.add('drag'); try { edge.setPointerCapture(pid); } catch (er) {} });
@@ -1042,6 +1049,7 @@
   }
 
   window.WOS = {
+    pageFile:pageFile,
     draftRecovery: draftRecovery,
     draftStore: draftStore,
     draftOwner: draftOwner,

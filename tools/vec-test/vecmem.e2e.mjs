@@ -10,7 +10,7 @@
      新訊息自動進索引 → 「餘溫記憶」MCP 的 memory.search 也用向量找到 → 刪訊息、刪記憶、清除時索引跟著刪 →
      換成 /embeddings 能用 → 重建後搜尋走「你的 AI」的向量。
    需要 Playwright（Chromium）。 */
-import { readFileSync, statSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -110,6 +110,40 @@ async function run(BR) {
 
   console.log('\n準備');
   ok(await p.evaluate(() => !!(window.YWVecMem && window.YWVecMem._app())), '外殼載入了向量記憶，也接上了頁內後端');
+  if(process.env.ROUTES_ONLY){
+    const names=readdirSync(join(ROOT,'os')).filter(f=>f.endsWith('.html')).sort();
+    const cases=names.map(name=>[name.replace(/(?:\.dc)?\.html$/,''),name]);
+    cases.push(['Proactive?check=1#abc','Proactive.html?check=1#abc'],['Settings#notify','Settings.dc.html#notify'],['Pay.html?one=2','Pay.html?one=2']);
+    const wrong = await p.evaluate(rows=>rows.filter(([name,file])=>WarmthOS.pageFile(name)!==file),cases);
+    ok(!wrong.length,'外殼解析 '+names.length+' 個檔名與查詢、分頁',wrong);
+    const separate = await ctx.newPage();
+    separate.on('pageerror',e=>errs.push(e.message));
+    await separate.goto(BASE+'/os/Settings.dc.html');
+    const bad = await separate.evaluate(rows=>rows.filter(([name,file])=>WOS.pageFile(name)!==file),cases);
+    ok(!bad.length,'獨立畫面相容清單',bad);
+    await separate.close();
+    const sf = await page(p,'Settings.dc.html#notify');
+    const throughBridge = await sf.evaluate(rows=>rows.every(([name,file])=>WOS.pageFile(name)===file),cases);
+    ok(throughBridge,'頁內路由與外殼一致');
+    await sf.evaluate(()=>WOS.go('Settings#companion'));
+    await sf.waitForFunction(()=>location.hash==='#companion',null,{timeout:6500});
+    ok(p.frames().filter(f=>f.url().includes('/os/Settings.dc.html')).length===1,'重用已開啟的設定頁並切換分類');
+    await sf.evaluate(()=>WOS.go('Proactive'));
+    await p.waitForFunction(()=>WarmthOS.current==='Proactive',null,{timeout:9000});
+    const pr = frameOf(p,'Proactive.html');
+    await pr.waitForSelector('[data-b="ai"]');
+    ok(!/\.dc\.html/.test(pr.url()),'以名稱打開主動聯繫');
+    for(const [input,target,hash] of [['Photos.dc.html','Album.html',''],['MCP.html#mcp','Connect.html','#mcp'],['Eats.html?from=old#test','Connect.html','#food'],['NeonCity.dc.html','NeonEntry.html','']]){
+      await p.evaluate(x=>WarmthOS.nav(x),input);
+      const path='/os/'+target+hash;
+      await p.waitForFunction(x=>Array.from(document.querySelectorAll('iframe')).some(f=>{
+        try {const u=f.contentWindow.location; return u.pathname+u.search+u.hash===x;} catch{return false;}
+      }),path,{timeout:15000});
+      ok(p.frames().filter(f=>f.url().endsWith(path)).length===1,input+' 轉到 '+target+hash);
+    }
+    ok(!errs.length,'路由驗證無頁面錯誤',errs);
+    await ctx.close();return;
+  }
   if(process.env.JJK_ONLY || process.env.ROLE_SERIES){
     const key=process.env.ROLE_SERIES||'jjk';
     const spec=JSON.parse(readFileSync(join(ROOT,'tools/roles/series.json'),'utf8'))[key];

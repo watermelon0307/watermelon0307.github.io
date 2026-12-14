@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera", "Favorites", "Read", "Memory", "Group", "Voice", "Gallery", "Debate", "Library", "Tycoon", "GameCreator", "Watch", "RoundTable", "Werewolf", "Ledger", "PhoneAgent", "Space", "BoardClub", "BoardWorkshop", "Buddy", "CharPhone", "Store", "Paint", "Feedback", "Connect", "MCP"]);   // 不是 .dc.html 的畫面
+  const PLAIN = new Set(["AI","Abyss","Academy","Album","Alts","Amethyst","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","Dream","Eats","EternalNight","Favorites","Feedback","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","IconStudio","Identity","Ledger","LiarManor","Library","Link","MCP","Manor","Market","Memory","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Store","TaPhone","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Voice","Wander","Watch","Weather","Werewolf","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -43,45 +43,47 @@
     StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
     Abyss: "開場",
   };
-  NAMES.Amethyst = "開場"; PLAIN.add("Amethyst");   // 紫晶之心（os/Amethyst.html）：第六個開場主題，自己一頁（水晶心、十張卡片、碎玻璃光環），和 Abyss.html 用同一套 abyss-bridge.js
-  PLAIN.add("Device").add("Shortcuts"); NAMES.Device = "這台手機"; PLAIN.add("Percept"); NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
+  NAMES.Amethyst = "開場";   // 紫晶之心（os/Amethyst.html）：第六個開場主題，自己一頁（水晶心、十張卡片、碎玻璃光環），和 Abyss.html 用同一套 abyss-bridge.js
+  NAMES.Device = "這台手機"; NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
-  NAMES.SingLab = "試唱實驗"; PLAIN.add("SingLab");
-  NAMES.WorldBook = "世界書"; PLAIN.add("WorldBook");
-  NAMES.Atlas = "主題地圖"; PLAIN.add("Atlas");
-  NAMES.Manor = "餘溫宅邸"; PLAIN.add("Manor");
-  NAMES.Wander = "平行漫遊"; PLAIN.add("Wander");   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
-  NAMES.Identity = "身分中心"; PLAIN.add("Identity");   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
-  NAMES.Creator = "創作者收益"; PLAIN.add("Creator");   // 創作者收益（os/Creator.html）：創作者商城的分潤明細、結算、提現；規則見 os/market-settle.js
-  NAMES.Help = "使用指南與幫助"; PLAIN.add("Help");   // 使用指南與幫助（os/Help.html）：新手教學（yw-tutorial.js）的章節、清單、搜尋、小幫手、獎勵紀錄
-  NAMES.Guide = "新手引導"; PLAIN.add("Guide");   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
-  NAMES.Beta = "內測說明"; PLAIN.add("Beta");   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
-  NAMES.World = "世界頻道"; PLAIN.add("World");   // 世界頻道（os/World.html）：角色們聊天、組隊探索、交朋友；後端 /api/social/*
-  NAMES.Couple = "情侶空間"; PLAIN.add("Couple");   // 情侶空間（os/Couple.html）：戀人邀請你一起存回憶、布置房間、換情頭；後端 /api/couple…
-  NAMES.Weather = "天氣瓶"; PLAIN.add("Weather");   // 天氣瓶 WEATHER BOTTLE（os/Weather.html）：跟著真實天氣走的玻璃小世界；瓶子本身在 os/weather-bottle/
-  NAMES.Schedule = "TA 的一天"; PLAIN.add("Schedule");   // TA 的一天（os/Schedule.html）：角色今天的行程時間軸、忙碌時段、重新安排、固定作息；後端 /api/characters/:id/schedule
-  NAMES.Theater = "小劇場"; PLAIN.add("Theater");   // 小劇場（os/Theater.html）：照角色和你們的聊天寫番外短篇；存在 localStorage 的 warmth.theater.v1，後端 /api/theater/gate＋/api/ai/design
-  NAMES.TaPhone = "TA 的手機"; PLAIN.add("TaPhone");   // TA 的手機（os/TaPhone.html）：從聊天室資料卡進來，看角色手機裡的日程、聊天、相簿、軌跡；後端 /api/characters/:id/phone*
-  NAMES.Alts = "TA 的小號"; PLAIN.add("Alts");   // TA 的小號（os/Alts.html）：角色的分身帳號（朋友圈、論壇出沒、「我知道是你」）；資料 os/char-alts.js（localStorage warmth.charalts）
-  NAMES.AppLab = "APP 工坊"; PLAIN.add("AppLab"); NAMES.MyApp = "我的 App"; PLAIN.add("MyApp");   // APP 工坊（os/AppLab.html）：請 AI 做單檔小 App；做好的 App 用 os/MyApp.html#<id> 在沙盒裡跑
-  NAMES.Dream = "夢境"; PLAIN.add("Dream");   // 夢境（os/Dream.html）：和角色進入 IF 線／AU 的互動劇情；存在 localStorage 的 warmth.dream.v1（os/dream-store.js），後端 /api/theater/gate＋/api/ai/design
-  NAMES.Shadow = "病嬌模式"; PLAIN.add("Shadow");   // 病嬌模式 V2 WARMTH SHADOW（os/Shadow.html）：自己選擇進入的虛構心理驚悚劇情；資料與提示詞 yw-shadow.js（localStorage warmth.shadow.v1）
-  NAMES.TimeLab = "時光研究所"; PLAIN.add("TimeLab");   // 時光研究所 TIME LAB（os/TimeLab.html）：專注計時、任務、音境工作室、花園、挑戰、手帳；資料 yw-timelab.js（localStorage warmth.timelab.v1），從應用市場取得
-  NAMES.CardClub = "卡牌俱樂部"; PLAIN.add("CardClub");   // 卡牌俱樂部 WARMTH CARD CLUB（os/CardClub.html）：C01 虹色失序；規則 os/chroma-engine.js、AI os/chroma-ai.js，存檔 localStorage warmth.cardclub.*
-  NAMES.CatPanic = "失控貓咪"; PLAIN.add("CatPanic");   // 卡牌俱樂部 C05 失控貓咪 CAT PANIC!（os/CatPanic.html）：規則 os/panic-engine.js、AI os/panic-ai.js，存檔 localStorage warmth.catpanic.*
-  NAMES.Undercover = "誰是臥底"; PLAIN.add("Undercover");   // 桌遊俱樂部・誰是臥底 UNDERCOVER（os/Undercover.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/undercover-engine.js、AI os/undercover-ai.js，存檔 localStorage warmth.undercover.*
-  NAMES.EternalNight = "永夜圓桌"; PLAIN.add("EternalNight");   // 桌遊俱樂部・永夜圓桌 ETERNAL NIGHT（os/EternalNight.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/eternal-engine.js、AI os/eternal-ai.js，存檔 localStorage warmth.eternal.*
-  NAMES.HeartPanic = "大心臟"; PLAIN.add("HeartPanic");   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
-  NAMES.TrpgClub = "跑團大廳"; PLAIN.add("TrpgClub");   // 桌遊俱樂部・TRPG 跑團大廳（os/TrpgClub.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/trpg-rules.js、原創模組 os/trpg-modules.js、AI 主持 os/trpg-gm.js，存檔 localStorage warmth.trpg.*
-  NAMES.Link = "聯機好友"; PLAIN.add("Link");   // 聯機好友（os/Link.html，從聊天的通訊錄、發現進去）：用好友碼加真人朋友、聯機聊天與群；資料層 os/link-api.js，伺服器 supabase/migrations/20270104_warmth_link.sql
-  NAMES.Persona = "人格調配"; PLAIN.add("Persona");   // PERSONA STUDIO（os/Persona.html）：性格包混合、人格存檔；資料與提示詞 yw-persona.js（localStorage warmth.persona.v1）
-  NAMES.Avatar = "形象"; PLAIN.add("Avatar");   // 形象（os/Avatar.html）：視訊通話時角色用內建、我自己導入的 Live2D 或 VRM；資料 os/avatar-store.js（IndexedDB），通話套用 yw-call-avatar.js
-  NAMES.PetMaker = "桌寵捏人"; PLAIN.add("PetMaker");   // 桌寵捏人（os/PetMaker.html）：把精靈捏成 Q 版小人（臉、髮、服裝、上傳圖片、AI 照角色捏）；造型存在 localStorage 的 warmth.pet2.looks，畫法 os/pet-look.js
-  NAMES.Market = "應用市場"; PLAIN.add("Market");   // 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示、聊天氣泡的倉庫（官方精選離線可裝＋玩家分享連 llm 的 /market/*）
-  NAMES.Academy = "語伴學院"; PLAIN.add("Academy");   // 語伴學院（os/Academy.html）：語言學習；題庫 os/academy/<語言>.json（tools/academy/convert.py 轉出），進度在 localStorage 的 warmth.academy.v1；買斷 sku academy-full
-  NAMES.Mystery = "迷霧劇場"; PLAIN.add("Mystery");   // 迷霧劇場（os/Mystery.html）：AI 劇本殺館（原創劇本、AI 主持與 AI 玩家、搜證投票多結局、創作者工作室）；3D 場景 os/mystery-3d.js 沒有時用 2.5D／純文字；存檔 localStorage warmth.mystery.*
-  NAMES.Scripts = "劇本庫"; PLAIN.add("Scripts");
-  NAMES.Album = "相簿"; PLAIN.add("Album");   // 相簿（os/Album.html）：真的照片、相冊、角色相冊、回憶時間軸、電子相冊書、編輯器、桌面小工具、AI 相簿助手；資料 os/album-store.js（IndexedDB warmth-album）   // 劇本庫（os/Scripts.html）：大家寫的 AI 互動劇本，上傳送審（Supabase warmth_script_library）、AI 說書遊玩；進度存在 localStorage 的 warmth.scripts.play.v1
+  NAMES.SingLab = "試唱實驗";
+  NAMES.WorldBook = "世界書";
+  NAMES.Atlas = "主題地圖";
+  NAMES.Manor = "餘溫宅邸";
+  NAMES.Wander = "平行漫遊";   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
+  NAMES.Identity = "身分中心";   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
+  NAMES.Creator = "創作者收益";   // 創作者收益（os/Creator.html）：創作者商城的分潤明細、結算、提現；規則見 os/market-settle.js
+  NAMES.Help = "使用指南與幫助";   // 使用指南與幫助（os/Help.html）：新手教學（yw-tutorial.js）的章節、清單、搜尋、小幫手、獎勵紀錄
+  NAMES.Guide = "新手引導";   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
+  NAMES.Beta = "內測說明";   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
+  NAMES.World = "世界頻道";   // 世界頻道（os/World.html）：角色們聊天、組隊探索、交朋友；後端 /api/social/*
+  NAMES.Couple = "情侶空間";   // 情侶空間（os/Couple.html）：戀人邀請你一起存回憶、布置房間、換情頭；後端 /api/couple…
+  NAMES.Weather = "天氣瓶";   // 天氣瓶 WEATHER BOTTLE（os/Weather.html）：跟著真實天氣走的玻璃小世界；瓶子本身在 os/weather-bottle/
+  NAMES.Schedule = "TA 的一天";   // TA 的一天（os/Schedule.html）：角色今天的行程時間軸、忙碌時段、重新安排、固定作息；後端 /api/characters/:id/schedule
+  NAMES.Theater = "小劇場";   // 小劇場（os/Theater.html）：照角色和你們的聊天寫番外短篇；存在 localStorage 的 warmth.theater.v1，後端 /api/theater/gate＋/api/ai/design
+  NAMES.TaPhone = "TA 的手機";   // TA 的手機（os/TaPhone.html）：從聊天室資料卡進來，看角色手機裡的日程、聊天、相簿、軌跡；後端 /api/characters/:id/phone*
+  NAMES.Alts = "TA 的小號";   // TA 的小號（os/Alts.html）：角色的分身帳號（朋友圈、論壇出沒、「我知道是你」）；資料 os/char-alts.js（localStorage warmth.charalts）
+  NAMES.AppLab = "APP 工坊"; NAMES.MyApp = "我的 App";   // APP 工坊（os/AppLab.html）：請 AI 做單檔小 App；做好的 App 用 os/MyApp.html#<id> 在沙盒裡跑
+  NAMES.Dream = "夢境";   // 夢境（os/Dream.html）：和角色進入 IF 線／AU 的互動劇情；存在 localStorage 的 warmth.dream.v1（os/dream-store.js），後端 /api/theater/gate＋/api/ai/design
+  NAMES.Shadow = "病嬌模式";   // 病嬌模式 V2 WARMTH SHADOW（os/Shadow.html）：自己選擇進入的虛構心理驚悚劇情；資料與提示詞 yw-shadow.js（localStorage warmth.shadow.v1）
+  NAMES.TimeLab = "時光研究所";   // 時光研究所 TIME LAB（os/TimeLab.html）：專注計時、任務、音境工作室、花園、挑戰、手帳；資料 yw-timelab.js（localStorage warmth.timelab.v1），從應用市場取得
+  NAMES.CardClub = "卡牌俱樂部";   // 卡牌俱樂部 WARMTH CARD CLUB（os/CardClub.html）：C01 虹色失序；規則 os/chroma-engine.js、AI os/chroma-ai.js，存檔 localStorage warmth.cardclub.*
+  NAMES.CatPanic = "失控貓咪";   // 卡牌俱樂部 C05 失控貓咪 CAT PANIC!（os/CatPanic.html）：規則 os/panic-engine.js、AI os/panic-ai.js，存檔 localStorage warmth.catpanic.*
+  NAMES.Undercover = "誰是臥底";   // 桌遊俱樂部・誰是臥底 UNDERCOVER（os/Undercover.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/undercover-engine.js、AI os/undercover-ai.js，存檔 localStorage warmth.undercover.*
+  NAMES.EternalNight = "永夜圓桌";   // 桌遊俱樂部・永夜圓桌 ETERNAL NIGHT（os/EternalNight.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/eternal-engine.js、AI os/eternal-ai.js，存檔 localStorage warmth.eternal.*
+  NAMES.HeartPanic = "大心臟";   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
+  NAMES.TrpgClub = "跑團大廳";   // 桌遊俱樂部・TRPG 跑團大廳（os/TrpgClub.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/trpg-rules.js、原創模組 os/trpg-modules.js、AI 主持 os/trpg-gm.js，存檔 localStorage warmth.trpg.*
+  NAMES.Link = "聯機好友";   // 聯機好友（os/Link.html，從聊天的通訊錄、發現進去）：用好友碼加真人朋友、聯機聊天與群；資料層 os/link-api.js，伺服器 supabase/migrations/20270104_warmth_link.sql
+  NAMES.Persona = "人格調配";   // PERSONA STUDIO（os/Persona.html）：性格包混合、人格存檔；資料與提示詞 yw-persona.js（localStorage warmth.persona.v1）
+  NAMES.Avatar = "形象";   // 形象（os/Avatar.html）：視訊通話時角色用內建、我自己導入的 Live2D 或 VRM；資料 os/avatar-store.js（IndexedDB），通話套用 yw-call-avatar.js
+  NAMES.PetMaker = "桌寵捏人";   // 桌寵捏人（os/PetMaker.html）：把精靈捏成 Q 版小人（臉、髮、服裝、上傳圖片、AI 照角色捏）；造型存在 localStorage 的 warmth.pet2.looks，畫法 os/pet-look.js
+  NAMES.Market = "應用市場";   // 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示、聊天氣泡的倉庫（官方精選離線可裝＋玩家分享連 llm 的 /market/*）
+  NAMES.Academy = "語伴學院";   // 語伴學院（os/Academy.html）：語言學習；題庫 os/academy/<語言>.json（tools/academy/convert.py 轉出），進度在 localStorage 的 warmth.academy.v1；買斷 sku academy-full
+  NAMES.Mystery = "迷霧劇場";   // 迷霧劇場（os/Mystery.html）：AI 劇本殺館（原創劇本、AI 主持與 AI 玩家、搜證投票多結局、創作者工作室）；3D 場景 os/mystery-3d.js 沒有時用 2.5D／純文字；存檔 localStorage warmth.mystery.*
+  NAMES.Scripts = "劇本庫";
+  NAMES.Album = "相簿";   // 相簿（os/Album.html）：真的照片、相冊、角色相冊、回憶時間軸、電子相冊書、編輯器、桌面小工具、AI 相簿助手；資料 os/album-store.js（IndexedDB warmth-album）   // 劇本庫（os/Scripts.html）：大家寫的 AI 互動劇本，上傳送審（Supabase warmth_script_library）、AI 說書遊玩；進度存在 localStorage 的 warmth.scripts.play.v1
+  NAMES.Blocklist = "黑名單"; NAMES.ChessClub = "西洋棋"; NAMES.XiangqiClub = "象棋";
+  NAMES.Proactive = "誰可以主動找你"; NAMES.Sing = "唱歌服務"; NAMES.Pay = "餘溫錢包"; NAMES.LiarManor = "謊言公館";
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
   const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -109,7 +111,12 @@
     } catch { return ""; }
   }
   const BOOT_T0 = Date.now() - Math.round(performance.now());   // 頁面開始載入的時間
-  const urlOf = (page) => OS_BASE + page + (PLAIN.has(page) ? ".html" : ".dc.html");
+  function pageFile(target) {
+    const text = String(target || ""), match = /^([a-zA-Z0-9_-]+)([?#].*)?$/.exec(text);
+    if (!match) return text;
+    return match[1] + (PLAIN.has(match[1]) ? ".html" : ".dc.html") + (match[2] || "");
+  }
+  const urlOf = (page) => OS_BASE + pageFile(page);
 
   // ---------- 開機遮罩：index.html 開頭的小腳本先加上 html.wos-boot，主畫面畫好才拿掉，不會先露出舊介面 ----------
   function cover() {
@@ -475,7 +482,7 @@
     const hs = html.style;
     hs.setProperty("--wos-x", g.x + "px"); hs.setProperty("--wos-y", g.y + "px");
     hs.setProperty("--wos-w", g.w + "px"); hs.setProperty("--wos-s", String(g.s));
- 
+
     wins.forEach(sizeWin);
   }
 
@@ -1681,7 +1688,7 @@
     try {
       const h = wins[0], doc = h.frame.contentDocument, G = geom();
       if (!doc) return null;
-      const file = page + (PLAIN.has(page) ? ".html" : ".dc.html");
+      const file = pageFile(page);
       for (const a of doc.querySelectorAll(`a[href="${file}"]`)) {
         const t = a.querySelector(".tile") || a, r = t.getBoundingClientRect();
         if (r.width < 12 || r.left < 0 || r.top < 0 || r.right > G.w || r.bottom > G.h) continue;
@@ -1891,13 +1898,15 @@
   function nav(url, opts = {}) {
     let page = pageOf(url), into = "";
     if (!page) return false;
-    if (MERGED[page]) {
+    // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
+    if (busy) { queued = () => nav(url, opts); return true; }
+    if (page === "Settings") into = new URL(url, OS_BASE).hash;
+    if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
-      u.pathname = u.pathname.replace(/[^/]*$/, to + (PLAIN.has(to) ? ".html" : ".dc.html"));
+      u.pathname = u.pathname.replace(/[^/]*$/, pageFile(to));
       if (hash) { u.search = ""; u.hash = hash; }   // 外賣頁原本的 #分頁、?查詢 在這裡沒有意義
       url = u.href; page = to; into = u.hash;
     }
-    if (busy) { queued = () => nav(url, opts); return true; }
     if (!visible) show();
     if (!wins.length) return false;
     if (page === wins[0].page) { home(); return true; }
@@ -3027,6 +3036,7 @@
     get current() { return topW()?.page || homeName(); },
     get homePage() { return homeName(); },
     /** 畫面的中文名字（Main → 聊天）；不認得就回原本的代號（錯誤回報、內測說明用） */
+    pageFile,
     pageName: (p) => NAMES[p] || String(p || ""),
     /** 開場主題：abyss｜vapor｜christmas｜valentine｜gothic｜amethyst（auto＝依節日，這裡回傳實際套用的）與名字；設定值另見 themeSetting */
     get dreamTheme() { return dreamTheme(); },
