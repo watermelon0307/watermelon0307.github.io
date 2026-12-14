@@ -86,6 +86,27 @@ try {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
   assert.equal(await page.getByText(/連線成功（0.1 秒）/).isVisible(), true);
+  await page.evaluate(() => {
+    window.YWOfficial.base = "https://warmth.test";
+    window.YWOfficial.status = async () => {
+      Object.defineProperty(window.YWOfficial, 'health', { configurable: true, value: { at: Date.now(), ready: false, status: 503, problem: 'unavailable' } });
+    };
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async text => {
+        if (!window.allowCopy) throw new Error('fixture');
+        window.copiedReport = JSON.parse(text);
+      }
+    } });
+  });
+  await page.getByRole('button', { name: '重新檢查服務' }).click();
+  await page.getByText(/暫時無法使用 · HTTP 503/).waitFor();
+  const copy = page.getByRole('button', { name: '複製診斷報告' });
+  await copy.click();
+  await page.getByText(/無法複製報告/).waitFor();
+  await page.evaluate(() => { window.allowCopy = true; });
+  await copy.click();
+  await page.getByText('已複製診斷報告').waitFor();
+  assert.ok(await page.evaluate(() => copiedReport.build && copiedReport.services.cache));
   assert.deepEqual(errors, []);
   console.log('連線診斷載入失敗、無效回應、本機資料重讀、模型測試失敗與重試通過');
 } finally {

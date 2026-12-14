@@ -50669,6 +50669,56 @@ function VHA(e) {
   }
   return A[0] ?? e[0] ?? "";
 }
+function WarmthServiceDiagnostics() {
+  const [report, setReport] = M.useState(null);
+  const [busy, setBusy] = M.useState(false);
+  const [message, setMessage] = M.useState("");
+  const refresh = async (probe) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      if (probe) await window.YWOfficial?.status(true);
+      setReport(await window.YWDiag.services());
+    } catch {
+      setMessage("無法讀取服務狀態，請重新檢查。");
+    } finally {
+      setBusy(false);
+    }
+  };
+  M.useEffect(() => { refresh(false); }, []);
+  async function copy() {
+    setBusy(true);
+    try {
+      const snapshot = await window.YWDiag.snapshot();
+      await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
+      setMessage("已複製診斷報告");
+    } catch {
+      setMessage("無法複製報告，請檢查剪貼簿權限。");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const gateway = { config: "未設定", ready: "已就緒", not_ready: "模型未就緒", missing: "找不到端點", access: "存取遭拒", rate: "請求過於頻繁", timeout: "連線逾時", unavailable: "暫時無法使用", invalid: "回應格式異常", network: "連線失敗" };
+  const sync = { idle: "閒置", off: "未啟用", signedout: "未登入", unavailable: "無法使用", syncing: "同步中", error: "同步失敗", wait: "等待處理" };
+  const rows = report ? [
+    ["官方 Gateway", (gateway[report.gateway] || "尚未檢查") + (report.http ? " · HTTP " + report.http : "")],
+    ["官方語音", { configured: "已設定", unconfigured: "未設定" }[report.voice] || "尚未確認"],
+    ["雲端存檔", sync[report.sync] || "尚未確認"],
+    ["本版外殼快取", { present: "已建立", missing: "尚未建立", timeout: "讀取逾時" }[report.cache] || "無法讀取"]
+  ] : [];
+  return o.jsxs("div", { className: "card", children: [
+    o.jsx("h3", { children: "服務與儲存" }),
+    rows.map(([name, value]) => o.jsxs("div", { className: "row small", children: [
+      o.jsx("span", { className: "grow", children: name }), o.jsx("span", { children: value })
+    ] }, name)),
+    report?.checkedAt && o.jsx("p", { className: "small muted", children: "上次檢查官方服務 " + new Date(report.checkedAt).toLocaleString() }),
+    o.jsxs("div", { className: "row", style: { marginTop: 12 }, children: [
+      o.jsx("button", { className: "btn sm", disabled: busy, onClick: () => refresh(true), children: "重新檢查服務" }),
+      o.jsx("button", { className: "btn sm ghost", disabled: busy, onClick: copy, children: "複製診斷報告" })
+    ] }),
+    o.jsx("div", { role: "status", className: "small muted", children: busy ? "處理中…" : message })
+  ] });
+}
 function PHA() {
   const e = Lt((r) => r.boot?.characters ?? NQ), [A, t] = M.useState(null), [i, n] = M.useState({});
   const [attempt, retry] = M.useState(0);
@@ -50696,7 +50746,7 @@ function PHA() {
     ] })
   ] });
   const s = (r) => e.find((g) => g.id === r)?.name ?? "", a = Math.round((Date.now() - A.serverTime) / 1e3);
-  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "連線診斷", meta: "哨兵：確認每個環節都通" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(aQ, { size: 16 }), " AI 服務"] }), o.jsxs("div", { className: "small muted", children: ["目前預設：", A.active.provider === "mock" ? "離線示範模式" : `${A.active.provider}・${A.active.model}`] }), A.providers.map((r) => o.jsxs("div", { style: { marginTop: 10 }, children: [o.jsxs("div", { className: "row", children: [o.jsxs("span", { className: "grow", children: [r.name, " ", o.jsx("span", { className: "muted small mono", children: r.model })] }), o.jsx("button", { className: "btn sm", disabled: i[r.id] === "…", onClick: async () => {
+  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "連線診斷", meta: "服務狀態與模型測試" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsx(WarmthServiceDiagnostics, {}), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(aQ, { size: 16 }), " AI 服務"] }), o.jsxs("div", { className: "small muted", children: ["目前預設：", A.active.provider === "mock" ? "離線示範模式" : `${A.active.provider}・${A.active.model}`] }), A.providers.map((r) => o.jsxs("div", { style: { marginTop: 10 }, children: [o.jsxs("div", { className: "row", children: [o.jsxs("span", { className: "grow", children: [r.name, " ", o.jsx("span", { className: "muted small mono", children: r.model })] }), o.jsx("button", { className: "btn sm", disabled: i[r.id] === "…", onClick: async () => {
     n(previous => ({ ...previous, [r.id]: "…" }));
     const result = await ywTestProvider({ id: r.id });
     n(previous => ({ ...previous, [r.id]: result }));
