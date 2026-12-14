@@ -639,3 +639,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 葉修 | /avatars/kavatar-yexiu.jpg | [第一季第 9 集左側](https://static.tvmaze.com/uploads/images/original_untouched/114/285269.jpg) |
 | 黃少天 | /avatars/kavatar-shaotian.jpg | [第一季第 6 集](https://static.tvmaze.com/uploads/images/original_untouched/576/1441445.jpg) |
 | 喻文州 | /avatars/kavatar-wenzhou.jpg | [第一季第 10 集左側](https://static.tvmaze.com/uploads/images/original_untouched/115/288021.jpg) |
+
+## 全職高手・蘇沐橙、周澤楷、王杰希角色頭像
+
+蝴蝶藍原作。圖像來自 MyAnimeList 動畫人物頁 [蘇沐橙](https://myanimelist.net/character/149967/Mucheng_Su/pictures)、[周澤楷](https://myanimelist.net/character/145801/Zekai_Zhou/pictures)、[王杰希](https://myanimelist.net/character/150880/Jiexi_Wang/pictures)，頁面未標示畫面集數，周澤楷的造型仍需對照正片。中文配音依 [Bangumi 第一季演員表](https://bgm.tv/subject/153196/characters)，生日月日與身高等資料據各人物條目，未逐一核實原作附錄及片尾。角色及影像權利歸原權利人，圖片公開再散布權利未核實，不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 蘇沐橙 | /avatars/kavatar-mucheng.jpg | [蘇沐橙角色頁](https://cdn.myanimelist.net/images/characters/12/327707.jpg) |
+| 周澤楷 | /avatars/kavatar-zekai.jpg | [周澤楷角色頁](https://cdn.myanimelist.net/images/characters/10/332777.jpg) |
+| 王杰希 | /avatars/kavatar-jiexi.jpg | [王杰希角色頁](https://cdn.myanimelist.net/images/characters/9/329867.jpg) |

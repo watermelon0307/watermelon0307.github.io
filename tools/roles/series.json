@@ -639,7 +639,7 @@
     "title": "全職高手",
     "en": "The King's Avatar",
     "author": "蝴蝶藍",
-    "count": 3,
+    "count": 6,
     "chapters": true,
     "world": "urban",
     "portraitFocus": {
@@ -647,16 +647,22 @@
       "shaotian": 50,
       "wenzhou": 19
     },
-    "imageCredit": "使用 TVmaze 收錄的動畫分集畫面。第一季中文配音依 Bangumi 作品資料，選手資料參考其人物條目，尚未逐一核實原著附錄及片尾",
+    "imageCredit": "使用 TVmaze 收錄的動畫分集畫面與 MyAnimeList 動畫角色圖，後三張的集數待確認。第一季中文配音依 Bangumi 作品資料，選手資料參考其人物條目，尚未逐一核實原著附錄及片尾",
     "labels": {
       "tv1_09": "第一季第 9 集左側",
       "tv1_06": "第一季第 6 集",
-      "tv1_10": "第一季第 10 集左側"
+      "tv1_10": "第一季第 10 集左側",
+      "su327707": "蘇沐橙角色頁",
+      "malZhou": "周澤楷角色頁",
+      "malWang": "王杰希角色頁"
     },
     "sources": {
       "tv1_09": "https://static.tvmaze.com/uploads/images/original_untouched/114/285269.jpg",
       "tv1_06": "https://static.tvmaze.com/uploads/images/original_untouched/576/1441445.jpg",
-      "tv1_10": "https://static.tvmaze.com/uploads/images/original_untouched/115/288021.jpg"
+      "tv1_10": "https://static.tvmaze.com/uploads/images/original_untouched/115/288021.jpg",
+      "su327707": "https://cdn.myanimelist.net/images/characters/12/327707.jpg",
+      "malZhou": "https://cdn.myanimelist.net/images/characters/10/332777.jpg",
+      "malWang": "https://cdn.myanimelist.net/images/characters/9/329867.jpg"
     },
     "profiles": {
       "yexiu": {
@@ -675,6 +681,26 @@
         "birthday": "02-10",
         "height": "178 cm",
         "blood": "O"
+      },
+      "mucheng": {
+        "zhCast": "佟心竹（第一季）",
+        "birthday": "02-18",
+        "height": "167 cm",
+        "blood": "B",
+        "portraitNote": "MyAnimeList 角色圖，集數待核對"
+      },
+      "zekai": {
+        "zhCast": "金弦（第一季）",
+        "birthday": "11-24",
+        "height": "181 cm",
+        "blood": "A",
+        "portraitNote": "MyAnimeList 周澤楷角色圖，造型與集數待核對"
+      },
+      "jiexi": {
+        "zhCast": "魏超（第一季）",
+        "birthday": "07-06",
+        "height": "181 cm",
+        "portraitNote": "MyAnimeList 角色圖，集數待核對"
       }
     }
   }

@@ -96,6 +96,10 @@ function buildPack(series,pack) {
       card.showcase.profile=[...facts];
       if(zhCast)card.showcase.profile.push(['中文配音',zhCast]);
       if(cast)card.showcase.profile.push(['日語配音',cast]);
+      if(profile.portraitNote) {
+        assert(!missing && !data.systemExtra.includes(profile.portraitNote),key);
+        card.showcase.profile.push(['頭像來源',profile.portraitNote]);
+      }
     }
     if(missing){
       card.fanNote=card.fanNote.replace('劇照權利歸原權利人。',missing+'。');
@@ -154,7 +158,7 @@ function buildPack(series,pack) {
   for(const c of cards.values()){
     const d=c.data;
     assert(d.circle.length>0,c.name);
-    book.push('## '+c.name,c.avatar?'![劇照](..'+c.avatar+')':'**待補頭像**　'+c.showcase.pendingAvatar+'。',d.tags.core.map(t=>'「'+t+'」').join(' ')+' · '+d.tags.contrast,
+    book.push('## '+c.name,c.avatar?(c.showcase.profile?.some(([label])=>label==='頭像來源')?'![角色圖](..':'![劇照](..')+c.avatar+')':'**待補頭像**　'+c.showcase.pendingAvatar+'。',d.tags.core.map(t=>'「'+t+'」').join(' ')+' · '+d.tags.contrast,
       [d.gender,d.age&&d.age+' 歲',d.occupation,d.district].filter(Boolean).join(' · '),
       ...(c.showcase.profile?['**動畫人物資料**　'+[...(d.birthday?[['生日',d.birthday.split('-').map(Number).join(' 月 ')+' 日']]:[]),...c.showcase.profile].map(x=>x.join(' ')).join(' · ')]:[]),
       d.appearance,
