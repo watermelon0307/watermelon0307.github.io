@@ -682,3 +682,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | X | /avatars/herox-x.jpg | [第 24 集](https://static.tvmaze.com/uploads/images/original_untouched/644/1611100.jpg) |
 | 奈斯 | /avatars/herox-nice.jpg | [第 22 集](https://static.tvmaze.com/uploads/images/original_untouched/585/1463740.jpg) |
 | 林凌 | /avatars/herox-lin.jpg | [第 1 集・第 5 張](https://tbhx.net/story/SYS/CONTENTS/story_4001_photo_1743576582053456363) |
+
+## 《凸變英雄X》魂電、幸運青、女王角色頭像
+
+李豪凌原作。[動畫官網人物表](https://tbhx.net/character/)與 [Bangumi 配音](https://bgm.tv/subject/405212/characters)。生日、身高、血型參考 [楊澄](https://bgm.tv/character/161139)、[青](https://bgm.tv/character/161137)、[劉宇唯](https://bgm.tv/character/161132)。魂電採楊澄的版本，中文配音依角色表合列楊凱祺與錢琛，分工待核實。劇照依 TVmaze 第 [6](https://www.tvmaze.com/episodes/3198319/to-be-hero-x-1x06-two-e-souls)、[8](https://www.tvmaze.com/episodes/3198321/to-be-hero-x-1x08-the-cyan-girl) 集及 TheTVDB [第 12 集](https://thetvdb.com/series/to-be-hero-x/episodes/11055685)。© bilibili/BeDream, Aniplex。未核實圖片公開再散布權利，圖片不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 魂電 | /avatars/herox-soul.jpg | [第 6 集・楊澄](https://static.tvmaze.com/uploads/images/original_untouched/568/1420381.jpg) |
+| 幸運青 | /avatars/herox-cyan.jpg | [第 8 集・青](https://static.tvmaze.com/uploads/images/original_untouched/570/1426098.jpg) |
+| 女王 | /avatars/herox-queen.jpg | [第 12 集・女王](https://artworks.thetvdb.com/banners/v4/episode/11055685/screencap/6856d38a868eb.jpg) |
