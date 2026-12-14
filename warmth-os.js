@@ -1096,7 +1096,10 @@
     return w;
   }
   function markTop() {
-    wins.forEach((w, i) => { w.el.classList.toggle("top", i === wins.length - 1); w.el.style.zIndex = String(i + 1); });
+    wins.forEach((w,i)=>{
+      w.el.classList.toggle('top',i===wins.length-1);
+      w.el.style.zIndex=String(w.el.classList.contains('wos-pinned')?wins.length+1:i+1);
+    });
     syncDream();
     try { window.WarmthIsland && window.WarmthIsland.refresh(); } catch { /* 略過 */ }   // 換畫面：靈動島重新判斷要不要顯示（例如回到時鐘時藏起計時器）
     try { window.WarmthOST && window.WarmthOST.sync(); } catch { /* 略過 */ }   // 換畫面：App 配樂換成這個畫面的那首
@@ -1121,7 +1124,8 @@
   let tiles=[], tileMode='';
   function leaveTiles(){
     for(const w of tiles){
-      w.el.classList.remove('wos-tiled','wos-free');
+      if(w.el.classList.contains('wos-pinned'))w.el.style.zIndex=String(wins.indexOf(w)+1);
+      w.el.classList.remove('wos-tiled','wos-free','wos-pinned');
       for(const prop of ['x','y','w','h']) w.el.style.removeProperty('--tile-'+prop);
       if(w!==topW()) hideWin(w);
     }
@@ -1245,6 +1249,19 @@
         b.disabled=!!mode && mode!=='single' && wins.length<=(mode==='free'?1:mode==='grid'?4:2);
         b.onclick=()=>{ dialog.close(); if(mode) tileWindows(mode); };
         dialog.append(b);
+      }
+      if(tileMode==='free'){
+        const pin=document.createElement('button');
+        const pinned=w.el.classList.contains('wos-pinned');
+        pin.type='button'; pin.dataset.pinWindow='';
+        pin.textContent=pinned?'取消置頂':'置頂此視窗';
+        pin.onclick=()=>{
+          dialog.close();
+          if(busy||tileMode!=='free'||!tiles.includes(w))return;
+          for(const item of tiles)item.el.classList.toggle('wos-pinned',item===w&&!pinned);
+          markTop();
+        };
+        dialog.append(pin);
       }
       const recent=document.createElement('div');
       recent.textContent='最近使用';

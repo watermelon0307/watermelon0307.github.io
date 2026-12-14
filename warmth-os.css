@@ -458,3 +458,4 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-free>.wos-drag {top:0;left:0;width:100%;height:44px;text-align:left;padding-left:16px;cursor:move}
 .wos-free>.wos-grip {bottom:0;right:0;width:44px;height:32px;cursor:nwse-resize}
 .wos-free>button:focus-visible {outline:2px solid #ffc978;outline-offset:-3px}
+.wos-free.wos-pinned>.wos-drag::after {content:"置頂";margin-left:12px;color:#ffe5a3;font-size:13px}
