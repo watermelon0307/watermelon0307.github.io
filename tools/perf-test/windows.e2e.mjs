@@ -124,8 +124,29 @@ try {
   await menu.click()
   await page.locator('[data-min-window]').click()
   await page.locator('.wos-min.hid[data-page=Notes]').waitFor({state:'attached'})
+  const notesFrame=page.locator('.wos-win[data-page=Notes] iframe')
+  const probe=await notesFrame.evaluateHandle(async iframe=>{
+    const w=iframe.contentWindow,d=w.document
+    const style=d.createElement('style')
+    style.textContent='@keyframes testPulse{from{opacity:0}to{opacity:1}}'
+    const node=d.createElement('i')
+    node.style.cssText='position:absolute;pointer-events:none;animation:testPulse 1s infinite'
+    d.head.append(style)
+    d.body.append(node)
+    const probe={node,style,frames:0,cancelled:0}
+    w.requestAnimationFrame(()=>probe.frames++)
+    w.cancelAnimationFrame(w.requestAnimationFrame(()=>probe.cancelled++))
+    await new Promise(resolve=>w.setTimeout(resolve,80))
+    return probe
+  })
+  const playback=()=>probe.evaluate(p=>[p.frames,p.cancelled,p.node.ownerDocument.defaultView.getComputedStyle(p.node).animationPlayState])
+  assert.deepEqual(await playback(),[0,0,'paused'])
   await menu.click()
   await page.locator('[data-recent=Notes]').press('Enter')
+  await page.waitForFunction(p=>p.frames>0,probe)
+  assert.deepEqual(await playback(),[1,0,'running'])
+  await probe.evaluate(p=>{p.node.remove();p.style.remove()})
+  console.log('✓ minimized CSS and frame callbacks pause, timer runs, resume once')
   assert.equal(await pinned.getAttribute('data-page'),'Notes')
   assert.deepEqual(await front.boundingBox(),initial)
   assert.equal(await page.locator('.wos-free.hid').count(),0)
