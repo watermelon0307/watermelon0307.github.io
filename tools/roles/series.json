@@ -51,5 +51,32 @@
       "tms4": "TMS 作品頁・劇照 04",
       "tms5": "TMS 作品頁・劇照 05"
     }
+  },
+  "dn": {
+    "title": "死亡筆記",
+    "en": "Death Note",
+    "author": "大場鶇與小畑健",
+    "count": 3,
+    "world": "detective",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "chapters": true,
+    "students": [
+      "light"
+    ],
+    "portraitSide": {
+      "misa": "left"
+    },
+    "imageCredit": "頭像採 TVmaze 收錄的電視動畫各話劇照",
+    "sources": {
+      "tv1_01": "https://static.tvmaze.com/uploads/images/original_untouched/535/1338363.jpg",
+      "tv1_15": "https://static.tvmaze.com/uploads/images/original_untouched/535/1339317.jpg",
+      "tv1_17": "https://static.tvmaze.com/uploads/images/original_untouched/535/1339555.jpg"
+    },
+    "labels": {
+      "tv1_01": "TVmaze 第 1 集",
+      "tv1_15": "TVmaze 第 15 集",
+      "tv1_17": "TVmaze 第 17 集"
+    }
   }
 }

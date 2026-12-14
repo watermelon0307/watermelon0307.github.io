@@ -118,7 +118,7 @@ function buildPack(series,pack) {
   if(check)assert(next===src,title+'角色庫未更新');
   src=next;
   console.log(images.join('\n'));
-  const book=['# '+title+'｜餘溫角色設定集','本集含原作劇透。故事依各卡標示時間點撰寫。性格分析、初遇、獨白、日常短篇與對話為二創，並非原作台詞。頭像採動畫官網劇照，來源見 [第三方資料說明](../THIRD_PARTY_NOTICES.md)。'];
+  const book=['# '+title+'｜餘溫角色設定集','本集含原作劇透。故事依各卡標示時間點撰寫。性格分析、初遇、獨白、日常短篇與對話為二創，並非原作台詞。'+(pack.imageCredit||'頭像採動畫官網劇照')+'，來源見 [第三方資料說明](../THIRD_PARTY_NOTICES.md)。'];
   for(const c of cards.values()){
     const d=c.data;
     assert(d.circle.length>0,c.name);

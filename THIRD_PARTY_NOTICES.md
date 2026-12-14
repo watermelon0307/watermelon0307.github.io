@@ -363,3 +363,13 @@ SOFTWARE.
 | 巴衛 | /avatars/kami-tomoe-left.webp | [TMS 作品頁・劇照 04](https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492288585-476MSH9WDD8N4IUFMCBX/kamisamakiss04.jpg) |
 | 桃園奈奈生 | /avatars/kami-nanami.webp | [TMS 作品頁・劇照 02](https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492273797-ZKZ5FW2XP7UUYFVFJ6QW/kamisamakiss02.jpg) |
 | 瑞希 | /avatars/kami-mizuki-left.webp | [TMS 作品頁・劇照 05](https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492292880-T75JUTFGTW4QL4RYJNJ8/kamisamakiss05.jpg) |
+
+## 死亡筆記（Death Note）角色頭像
+
+人物設定與時間點參考[日本電視台各話介紹](https://www.ntv.co.jp/deathnote/static/story.html)。三張圖片為 [TVmaze 所收錄的電視動畫各話劇照](https://www.tvmaze.com/shows/40/death-note/episodes)，保留下載原檔。彌海砂取第 17 話畫面左側。原作大場鶇、小畑健，動畫及劇照權利歸原權利人，不適用本專案授權，未核實另行公開再散布權利。校刊系列故事、角色試讀和心理活動為非官方二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 夜神月 | /avatars/dn-light.jpg | [TVmaze 第 1 集](https://static.tvmaze.com/uploads/images/original_untouched/535/1338363.jpg) |
+| L | /avatars/dn-l.jpg | [TVmaze 第 15 集](https://static.tvmaze.com/uploads/images/original_untouched/535/1339317.jpg) |
+| 彌海砂 | /avatars/dn-misa-left.jpg | [TVmaze 第 17 集](https://static.tvmaze.com/uploads/images/original_untouched/535/1339555.jpg) |
