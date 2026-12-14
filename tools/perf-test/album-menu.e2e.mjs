@@ -20,7 +20,8 @@ const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
 await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
 try {
   const base = 'http://127.0.0.1:' + srv.address().port;
-  const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const page=await context.newPage()
   page.setDefaultTimeout(5500)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -44,6 +45,27 @@ try {
   await page.getByText(/春日（封面）/).waitFor()
   await page.locator('.sheet.on button').click()
   const open=()=>tile.dispatchEvent('contextmenu')
+  await open()
+  await menu.getByText('加入珍藏').click()
+  await page.waitForFunction(()=>WarmthFavorites.count()===1)
+  const saved=await page.evaluate(()=>WarmthFavorites.list()[0])
+  assert.equal(saved.photoId,id)
+  assert.doesNotMatch(JSON.stringify(saved),/spring.png|data:image|blob:/)
+  const archive=await page.context().newPage()
+  archive.setDefaultTimeout(6000)
+  archive.on('pageerror',e=>errors.push(e.message))
+  await archive.goto(base+'/os/Favorites.html')
+  await archive.evaluate(()=>WarmthFavorites.add({text:'一般訊息'}))
+  await archive.click('#ar-open')
+  await archive.click('#ar-views [data-view=album]')
+  assert.equal(await archive.locator('#ar-list article').count(),1)
+  const thumb=archive.locator('.ar-photo img')
+  await thumb.waitFor()
+  const landscape=wide=>archive.waitForFunction(wide=>{
+    const img=document.querySelector('.ar-photo img')
+    return img?.naturalWidth && (img.naturalWidth>img.naturalHeight)===wide
+  },wide)
+  await landscape(true)
   const replace=async()=>{
     await open()
     const chooser=page.waitForEvent('filechooser')
@@ -56,6 +78,18 @@ try {
   await replace()
   await page.locator('.sheet.on [data-x="1"]').click()
   await page.waitForFunction(id=>WarmthAlbum.byId(id).edited===1,id)
+  await landscape(false)
+  await page.evaluate(id=>WarmthAlbum.patch(id,p=>p.priv=true),id)
+  await thumb.waitFor({state:'detached'})
+  await archive.getByText('圖片暫時無法顯示').waitFor()
+  await page.evaluate(id=>WarmthAlbum.patch(id,p=>p.priv=false),id)
+  await landscape(false)
+  await page.evaluate(id=>WarmthAlbum.trash([id]),id)
+  await thumb.waitFor({state:'detached'})
+  await page.evaluate(id=>WarmthAlbum.restore([id]),id)
+  await landscape(false)
+  await archive.close()
+  console.log('✓ archive reference, album filter, replacement, private, trash and restore')
   await page.reload()
   await tile.waitFor()
   assert.deepEqual(await page.evaluate(async id=>{

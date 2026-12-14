@@ -67,7 +67,11 @@
     p.stars = Math.max(0, Math.min(5, +p.stars || 0));
     return p;
   }
-  function emit(what) { listeners.slice().forEach(function (f) { try { f(what); } catch (e) { /* 略過 */ } }); }
+  function emit(what) {
+    if (what === 'photos') {
+      try { localStorage.setItem('warmth.album.changed', Date.now()+'-'+Math.random()); } catch {}
+    }
+    listeners.slice().forEach(function (f) { try { f(what); } catch (e) { /* 略過 */ } }); }
   function on(f) { listeners.push(f); return function () { var i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; }
   function byId(id) { return (cache || []).find(function (p) { return p.id === id; }) || null; }
 
@@ -339,8 +343,23 @@
     });
   }
 
+  // 用同一筆交易讀取最新權限及縮圖，不採用相簿頁快取。
+  async function archiveThumb(id) {
+    let thumb = null;
+    await tx(['photos','blobs'],'readonly', t=>{
+      const req = t.objectStore('photos').get(id);
+      req.onsuccess = ()=>{
+        const p = req.result;
+        if (!p || p.priv || p.del || p.video) return;
+        const image = t.objectStore('blobs').get('t:'+id);
+        image.onsuccess = ()=>{ thumb = image.result || null; };
+      };
+    });
+    return thumb;
+  }
+
   window.WarmthAlbum = {
-    all: all, byId: byId, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, replaceImage: replaceImage, revert: revert,
+    archiveThumb: archiveThumb, all: all, byId: byId, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, replaceImage: replaceImage, revert: revert,
     trash: trash, restore: restore, destroy: destroy, albums: albums, saveAlbums: saveAlbums, mkAlbum: mkAlbum, prefs: prefs, setPrefs: setPrefs,
     hasLock: hasLock, setLock: setLock, unlock: unlock, lock: lock, isUnlocked: function () { return unlocked; },
     addRemote: addRemote, kv: kv, bioAvailable: bioAvailable, bioOn: bioOn, bioEnroll: bioEnroll, bioOff: bioOff, bioUnlock: bioUnlock,

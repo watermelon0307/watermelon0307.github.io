@@ -35,6 +35,10 @@
       savedAt: Date.now(),
       note: String(rec.note || '').slice(0, 300)
     };
+    if (rec.kind === 'image' && rec.photoId) {
+      item.kind = 'image';
+      item.photoId = String(rec.photoId);
+    }
     if (rec.messageId) item.messageId = String(rec.messageId);
     if (rec.kind === 'voice') {
       item.kind = 'voice';
@@ -43,7 +47,7 @@
     }
     if (!item.text.trim()) return null;   // 純空白不收
     var a = read();
-    if (a.some(function (x) { return item.messageId && x.messageId ? item.messageId === x.messageId : x.text === item.text && x.charId === item.charId && x.at === item.at; })) return null; // 同一則不重複收
+    if (a.some(function (x) { return item.photoId || x.photoId ? item.photoId === x.photoId : item.messageId && x.messageId ? item.messageId === x.messageId : x.text === item.text && x.charId === item.charId && x.at === item.at; })) return null; // 同一則不重複收
     if (a.length >= MAX) { API.lastError = '收藏已滿 500 筆，請先整理'; return null; }
     a.unshift(item);
     if (!write(a)) { API.lastError = '無法儲存收藏，請檢查裝置空間'; return null; }
@@ -71,7 +75,7 @@
     if (selected.length !== selection.length || new Set(selected.map(x=>x.id)).size !== selection.length ||
         selected.some(x=>expected.get(x.id)!==JSON.stringify(x))) return null;
     if (action === 'export') {
-      const fields = ['id','messageId','kind','text','from','charId','charName','at','savedAt','note','folder','tags','date','dur','raw'];
+      const fields = ['id','messageId','photoId','kind','text','from','charId','charName','at','savedAt','note','folder','tags','date','dur','raw'];
       return {format:'warmth-archive-1', exportedAt:Date.now(), items:selected.map(x=>
         Object.fromEntries(fields.filter(k=>Object.hasOwn(x,k)).map(k=>[k,x[k]])))};
     }

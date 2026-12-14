@@ -1851,7 +1851,16 @@
         {label:'多選', icon:'✓', run:()=>{startSel(); if(S.sel) ACT.open(node);}}
       ];
       if (!vis(p) || p.video) return actions;
+      const fav = window.WarmthFavorites;
+      const saved = fav?.list().some(x=>x.photoId===p.id);
       return actions.concat([
+        {label:saved?'已加入珍藏':'加入珍藏',icon:'☆',disabled:saved?'已收藏':!fav?'尚未載入':'',run:async()=>{
+          try {
+            if (!await DB.archiveThumb(p.id)) return toast('圖片無法使用');
+            const item=fav.add({kind:'image',photoId:p.id,text:'相簿圖片',charName:'相簿',at:p.at});
+            toast(item?'已加入珍藏資料館':fav.lastError || '已收藏');
+          } catch { toast('無法讀取圖片'); }
+        }},
         {label:'匯出', icon:'↓', run:async()=>{
           try { const b = await DB.fullBlob(p.id); if (vis(p)) download(b,fname(p,b)); }
           catch { toast('無法讀取圖片'); }

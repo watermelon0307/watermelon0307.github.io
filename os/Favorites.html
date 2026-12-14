@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Noto+Serif+TC:wght@400;600&family=Iansui&display=swap" media="print" onload="this.media='all'">
 <script src="bridge.js" data-page="Favorites"></script>
 <script src="i18n.js"></script>
+<script src="album-store.js"></script>
 <script src="favorites.js"></script>
 <script src="slash.js"></script>
 <style>
@@ -266,13 +267,15 @@
 #ar-views {display:flex;gap:4px;margin:12px 0;background:#eee7de;border-radius:14px;padding:4px}
 #archive #ar-views button {flex:1;min-height:42px;padding:6px;color:#554552;background:transparent}
 #archive #ar-views [aria-pressed=true] {background:white;box-shadow:0 2px 6px #56413420}
-#ar-list[data-view=cards] {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px;align-items:start}
+#ar-list[data-view=album],#ar-list[data-view=cards] {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px;align-items:start}
 #archive #ar-list[data-view=cards] article {min-width:0;padding:16px;border-radius:16px;background:#fffdfa;border:1px solid #eaded1;box-shadow:0 4px 12px #66513f10}
 #ar-list[data-view=cards] article p:first-of-type {font:18px/1.7 Georgia,serif;padding:8px 0}
 #ar-list[data-view=timeline] {padding-left:10px}
 #ar-list h3 {position:relative;font:600 15px/1.6 system-ui;color:#764925;margin:18px 0 0;padding-left:18px}
 #ar-list h3::before {content:'';position:absolute;left:-5px;top:6px;width:12px;height:12px;border-radius:50%;background:#a27049}
 #archive #ar-list[data-view=timeline] article {border:0;border-left:2px solid #d9c6ad;padding:12px 0 12px 16px}
+#archive .ar-photo {display:grid;place-items:center;aspect-ratio:4/3;background:#efe7dc;border-radius:12px;overflow:hidden;color:#745a51;margin-top:8px}
+#archive .ar-photo img {width:100%;height:100%;object-fit:contain;min-height:0}
 #ar-list p:empty {display:none}
 #archive input[type=checkbox] {width:22px;height:22px;min-width:22px;min-height:22px;margin:0;accent-color:#554552}
 #archive .ar-row strong {flex:1;min-width:0}
@@ -319,6 +322,7 @@
     <button data-view="list" aria-pressed="true">清單</button>
     <button data-view="timeline" aria-pressed="false">時間軸</button>
     <button data-view="cards" aria-pressed="false">卡片</button>
+    <button data-view="album" aria-pressed="false">相簿</button>
   </div>
   <input type="search" id="ar-search" aria-label="搜尋珍藏" placeholder="搜尋內容、角色、標籤、日期或備註">
   <select id="ar-folder" aria-label="篩選資料夾"></select>
@@ -372,7 +376,7 @@
       if (dest.trim().length>60) { $('#ar-status').textContent='資料夾名稱過長'; return; }
     }
     if (action==='remove' && !window.confirm('永久刪除選取的 '+selected.length+' 項珍藏及備註？無法復原，原始聊天不受影響。')) return;
-    if (action==='export' && !window.confirm('匯出 '+selected.length+' 項至未加密的 JSON 檔？檔案包含私人訊息、語音文字與備註。')) return;
+    if (action==='export' && !window.confirm('匯出 '+selected.length+' 項至未加密的 JSON 檔？檔案包含私人訊息、語音文字與備註，圖片僅含相簿編號。')) return;
     const result = F.batch(selected, action, dest);
     if (!result) {
       $('#ar-status').textContent='資料已變更或無法儲存，請重新開啟資料館再試。';
@@ -421,28 +425,60 @@
   }
   $('#ar-views').onclick=e=>{
     const button=e.target.closest('button[data-view]');
-    if (button) layoutArchive(button.dataset.view);
+    if (!button) return;
+    const view=button.dataset.view;
+    if ((view==='album') !== (results.dataset.view==='album')) {
+      if (results.querySelector('form')) { $('#ar-status').textContent='請先儲存或取消編輯。'; return; }
+      results.dataset.view=view;
+      listArchive();
+    } else layoutArchive(view);
   };
+  let thumbVersion = 0;
+  const thumbURLs = new Set();
+  async function refreshThumbs() {
+    const version=++thumbVersion;
+    thumbURLs.forEach(url=>URL.revokeObjectURL(url));
+    thumbURLs.clear();
+    const slots=Array.from(results.querySelectorAll('.ar-photo'));
+    for (const slot of slots) slot.textContent='圖片暫時無法顯示';
+    if (!archive.open || document.hidden) return;
+    await Promise.all(slots.map(async slot=>{
+      try {
+        const blob=await window.WarmthAlbum.archiveThumb(slot.dataset.photo);
+        if (!blob || version!==thumbVersion || !slot.isConnected) return;
+        const img=new Image();
+        img.alt='珍藏相簿縮圖';
+        img.src=URL.createObjectURL(blob);
+        thumbURLs.add(img.src);
+        slot.replaceChildren(img);
+      } catch { /* 保持無法顯示提示 */ }
+    }));
+  }
+  window.addEventListener('storage',e=>{if(e.key==='warmth.album.changed') refreshThumbs();});
+  window.addEventListener('focus',refreshThumbs);
+  document.addEventListener('visibilitychange',refreshThumbs);
+  window.WarmthAlbum?.on(key=>{if(key==='photos') refreshThumbs();});
   function listArchive() {
     const items = F.list(), current = folder.value;
     const names = [...new Set(items.map(x=>x.folder).filter(Boolean))].sort();
     folder.replaceChildren(new Option('全部資料夾',''),...names.map(n=>new Option(n,n)));
     if (names.includes(current)) folder.value = current;
     const q = search.value.trim().toLowerCase();
-    const shown = items.filter(x=>(!folder.value || x.folder===folder.value) &&
+    const shown = items.filter(x=>(results.dataset.view!=='album' || x.kind==='image') && (!folder.value || x.folder===folder.value) &&
       [x.text,x.charName,x.folder,x.note,archiveDay(x),when(x.at || x.savedAt),...(x.tags||[])].some(v=>String(v||'').toLowerCase().includes(q)));
     $('#ar-count').textContent = shown.length+' / '+items.length+' 項珍藏';
     visibleArchive = shown;
     results.innerHTML = shown.map((x,i)=>'<article data-id="'+esc(x.id)+'"><div class="ar-row"><input type="checkbox" data-index="'+i+'" aria-label="選取第 '+(i+1)+' 項"><strong>'+
-      esc(x.charName || '聊天')+' · '+(x.kind==='voice'?'語音':'訊息')+'</strong><button type="button">整理</button></div><small>'+
-      esc(x.at || x.savedAt ? when(x.at || x.savedAt) : '日期不詳')+'</small><p>'+esc(x.text)+'</p><p class="ar-meta">'+esc([x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
+      esc(x.charName || '聊天')+' · '+(x.kind==='image'?'圖片':x.kind==='voice'?'語音':'訊息')+'</strong><button type="button">整理</button></div><small>'+
+      esc(x.at || x.savedAt ? when(x.at || x.savedAt) : '日期不詳')+'</small>'+(x.kind==='image'?'<div class="ar-photo" data-photo="'+esc(x.photoId)+'"></div>':'<p>'+esc(x.text)+'</p>')+'<p class="ar-meta">'+esc([x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
       '</p><p>'+esc(x.note)+'</p></article>').join('') || '<p>沒有符合的珍藏。</p>';
     layoutArchive(results.dataset.view || 'list');
+    refreshThumbs();
     syncSelection();
   }
-  $('#ar-open').onclick=()=>{stopV();listArchive();archive.showModal();search.focus();};
+  $('#ar-open').onclick=()=>{stopV();archive.showModal();listArchive();search.focus();};
   $('#ar-close').onclick=()=>archive.close();
-  archive.onclose=()=>{visibleArchive=[];results.replaceChildren();render(true);};
+  archive.onclose=()=>{visibleArchive=[];results.replaceChildren();refreshThumbs();render(true);};
   search.oninput=folder.onchange=listArchive;
   results.onclick=e=>{
     if (!e.target.matches('article > .ar-row button')) return;
