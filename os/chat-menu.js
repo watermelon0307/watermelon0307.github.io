@@ -144,14 +144,26 @@
     };
 
     // ---------- 長按偵測 ----------
-    var press = null, suppressUntil = 0;
+    var press = null, suppressUntil = 0, sharedMenu = false;
+    // 共用觸發與註冊，保留角色主題、表情、版本和外掛動作的訊息抽屜。
+    import('./context-menu.js').then(function (menus) {
+      menus.registerMenu('[data-xmid]', function (node) {
+        if (!root.contains(node) || node.closest('.xp-ov,.xm-sheet')) return [];
+        return { present: function () {
+          if (sheet) return;
+          suppressUntil = Date.now() + 400;
+          openMenu(node.dataset.xmid, node);
+        } };
+      });
+      sharedMenu = true;
+    }).catch(function () { /* 離線舊快取沿用原本的長按處理 */ });
     function targetOf(e) {
       var t = e.target.closest && e.target.closest('[data-xmid]');
       if (!t || !root.contains(t) || t.closest('.xp-ov') || t.closest('.xm-sheet')) return null;
       return t;
     }
     root.addEventListener('pointerdown', function (e) {
-      if (e.button && e.button !== 0) return;
+      if (sharedMenu || (e.button && e.button !== 0)) return;
       var t = targetOf(e); if (!t) return;
       var id = t.getAttribute('data-xmid');
       press = { id: id, x: e.clientX, y: e.clientY, el: t, timer: setTimeout(function () {
@@ -171,6 +183,7 @@
     // 長按之後放開會觸發一次 click（引用、播放語音），吞掉
     root.addEventListener('click', function (e) { if (suppressUntil > Date.now() && targetOf(e)) { e.stopPropagation(); e.preventDefault(); } }, true);
     root.addEventListener('contextmenu', function (e) {
+      if (sharedMenu) return;
       var t = targetOf(e); if (!t) return;
       e.preventDefault(); endPress(); suppressUntil = Date.now() + 400;
       openMenu(t.getAttribute('data-xmid'), t);
@@ -289,6 +302,17 @@
         (!sid && !m.failed ? '<p class="xm-note">這則還在送出中，等一下再長按就有更多選項。</p>' : '');
       var sh = openSheet(html, '訊息選單', function (k, b) { run(k, b, who, m, sid, txt, ch); });
       window.YWCharacterTheme?.styleMenu(sh, el);
+      sh.trigger = el;
+      sh.addEventListener('keydown', function (ev) {
+        if (!['ArrowDown','ArrowRight','ArrowUp','ArrowLeft','Home','End','Tab'].includes(ev.key)) return;
+        var buttons = Array.from(sh.querySelectorAll('button:not(:disabled)')).filter(function (b) { return b.getClientRects().length; });
+        if (!buttons.length) return;
+        ev.preventDefault(); ev.stopPropagation();
+        var step = ev.shiftKey || ev.key==='ArrowLeft' || ev.key==='ArrowUp' ? -1 : 1;
+        var index = (buttons.indexOf(document.activeElement)+step+buttons.length)%buttons.length;
+        buttons[ev.key==='Home'?0:ev.key==='End'?buttons.length-1:index].focus();
+      });
+      sh.querySelector('.xm-act')?.focus({preventScroll:true});
       if (!mine && sid && m.turn) variants(sh, who, m);
       if (!mine && typeof inst.__xmUsage === 'function') try { inst.__xmUsage(sh, m); } catch (e) { /* 用量顯示不了就算了 */ }   // 這次回覆的上下文用量（chat-more.js）
     }

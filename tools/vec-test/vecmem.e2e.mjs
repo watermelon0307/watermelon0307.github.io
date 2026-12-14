@@ -217,7 +217,7 @@ async function run(BR) {
     return promptsWith(/讀書群/).map(c=>c.sys).join('\n');
   };
   const groupPrompt = await testGroup();
-  ok(groupPrompt.includes('白塔') && !/紅塔|期末考|麻糬/.test(groupPrompt), '群組只收到本群公開的記憶，沒有私聊或已封存內容', groupPrompt.slice(-240));
+  ok(groupPrompt.includes('白塔') && !/紅塔|期末考|麻糬/.test(groupPrompt), '群組只收到本群公開的記憶，沒有私聊或已封存內容', {matches:groupPrompt.match(/.{0,20}(白塔|紅塔|期末考|麻糬).{0,20}/g)});
   await api(p, '/api/conversations/' + gid, { method:'PUT', body:{settings:{sharedMemory:false}} });
   const offPrompt = await testGroup();
   ok(!!offPrompt && !/白塔|紅塔|期末考|麻糬/.test(offPrompt), '關閉共享後不附加記憶', offPrompt.slice(-240));
@@ -372,9 +372,16 @@ async function run(BR) {
     const menuOK=await dm.evaluate(([code,paper])=>{
       const trigger=document.querySelector('.cr-room .cr-mine .xp-bub[data-xmid]');
       if (!trigger) return false;
-      trigger.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+      trigger.focus();
+      trigger.dispatchEvent(code==='film'
+        ? new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true})
+        : new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
       const sheet=document.querySelector('.xm-sheet:not(.out)');
       if (!sheet) return false;
+      const first=document.activeElement;
+      if (!first.matches('.xm-act')) return false;
+      first.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+      if (first===document.activeElement || !sheet.contains(document.activeElement)) return false;
       const close=sheet.querySelector('.ct-close');
       const valid=!!sheet.querySelector('.xm-act') && (code ?
         !!close && getComputedStyle(sheet.querySelector('.xm-card')).backgroundColor===paper :

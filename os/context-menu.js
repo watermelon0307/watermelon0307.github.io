@@ -13,6 +13,7 @@ function targetFor(event){
 }
 function show({node,resolve},x,y){
   const actions=resolve(node)
+  if(actions?.present)return actions.present(node)
   if(!actions?.length)return
   active?.close()
   const menu=document.createElement('dialog')
@@ -79,6 +80,7 @@ document.addEventListener('contextmenu',e=>{
   const target=targetFor(e)
   if(!target||e.defaultPrevented)return
   e.preventDefault();cancel()
+  if(suppress?.node===target.node&&performance.now()<suppress.until)return
   if(!active)show(target,e.clientX,e.clientY)
 })
 document.addEventListener('keydown',e=>{
@@ -91,7 +93,7 @@ document.addEventListener('keydown',e=>{
 })
 document.addEventListener('pointerdown',e=>{
   cancel()
-  if(e.pointerType==='mouse'||!e.isPrimary||e.button!==0)return
+  if(!e.isPrimary||e.button!==0)return
   const target=targetFor(e)
   if(!target)return
   const {clientX:x,clientY:y}=e
