@@ -66,7 +66,7 @@ async function routes(ctx) {
       if (!/\/chat\/completions$/.test(u.pathname)) return route.fulfill({ status: 404, headers: cors, body: '{}' });
       const msgs = body.messages || [], sys = msgs.filter((m) => m.role === 'system').map((m) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n');
       const wantsJson = !!body.response_format || /JSON/.test(sys.slice(0, 400));
-      LLM.calls.push({ sys, json: wantsJson });
+      LLM.calls.push({ sys, json: wantsJson, scene:msgs.some(m=>m.role==='user' && JSON.stringify(m.content).includes('紫藤車站')) });
       const text = wantsJson ? '{}' : '嗯，我記得。';
       if (body.stream) {
         const sse = 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: text }, finish_reason: null }] }) + '\n\n' +
@@ -174,11 +174,14 @@ async function run(BR) {
 
   console.log('\n聊天：系統提示裡真的有想起的舊事');
   LLM.calls.length = 0;
+  await api(p,'/api/conversations/'+conv,{method:'PUT',body:{settings:{fictionScene:'紫藤車站'}}});
   const sent = await api(p, '/api/conversations/' + conv + '/messages', { body: { text: '欸你覺得我的喵星人是不是太挑食了' } });
   ok(sent.status === 200, '傳出一句話', sent.status);
   for (let i = 0; i < 120 && !promptsWith(/小澄/).length; i++) await sleep(250);
   const chat = promptsWith(/小澄/).filter((c) => /喵星人/.test(c.sys) || /舊事/.test(c.sys))[0] || promptsWith(/小澄/)[0];
   ok(!!chat, '送出了聊天的系統提示', LLM.calls.length);
+  ok(chat?.scene && !chat.sys.includes('紫藤車站'),'虛構場景只進入使用者層背景');
+  await api(p,'/api/conversations/'+conv,{method:'PUT',body:{settings:{fictionScene:''}}});
   const sys = chat ? chat.sys : '';
   const tail = (sys.split('【隱約想起的舊事】')[1] || '').split('\n'), block = tail.slice(1).filter((l, i, a) => a.slice(0, i + 1).every((x) => /^- /.test(x))).join('\n');
   ok(/【隱約想起的舊事】/.test(sys), '系統提示裡有「隱約想起的舊事」這一段');
@@ -402,6 +405,19 @@ async function run(BR) {
       return beforeTranslate(path,opt);
     };
   });
+  for (const [command,action,value] of [['/scene 雨後書店',0,'雨後書店'],['/scene',1,'']]) {
+    await draft.fill(command);
+    await draft.press('Enter');
+    await dm.waitForFunction(()=>document.querySelector('#yw-scene textarea')?.disabled===false,null,{timeout:4000});
+    const editor=dm.locator('#yw-scene');
+    await editor.locator('button').nth(action).evaluate(el=>el.click());
+    await editor.waitFor({state:'detached',timeout:4000});
+    const actual=await dm.evaluate(async()=>{
+      const i=WOS.instance();
+      return (await WOS.api('/api/conversations/'+i.__live.convOf[i.state.who].id)).settings.fictionScene;
+    });
+    ok(actual===value && await draft.inputValue()==='', '私聊場景'+(value?'套用':'清除'));
+  }
   await draft.fill('/translate Good afternoon');
   await draft.press('Enter');
   const tr=dm.locator('#yw-translate');
@@ -473,6 +489,7 @@ async function run(BR) {
     const tick=()=>new Promise(ok=>setTimeout(ok,15));
     const old=WOS.api, origFetch=window.top.fetch;
     WOS.api=async (path,opt)=>{
+      if (path==='/api/conversations/'+gid && (!opt?.body || opt.body.settings?.fictionScene!==undefined)) return old(path,opt);
       if (path.endsWith('/lore') && !S.conv.members.some(id=>path==='/api/characters/'+encodeURIComponent(id)+'/lore'))
         throw Error('非成員查詢');
       if (path==='/api/world-studio' || path.endsWith('/lore')) return old(path,opt);
@@ -490,6 +507,13 @@ async function run(BR) {
     try {
       openGroup(gid);
       await tick();
+      type('/scene 群組花園');
+      send();
+      const scene=document.querySelector('#yw-scene');
+      for(let j=0;j<100 && scene.querySelector('textarea').disabled;j++) await tick();
+      scene.querySelector('button').click();
+      for(let j=0;j<100 && scene.open;j++) await tick();
+      if (S.draft || S.conv.settings.fictionScene!=='群組花園' || fail) throw Error('群聊場景設定錯誤');
       type('/translate hello');
       send();
       if (fail || S.draft!=='/translate hello') throw Error('群聊翻譯未保留草稿');

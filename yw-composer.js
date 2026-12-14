@@ -57,6 +57,7 @@ window.ywDraftImage = function (id, preview, warn) {
 (() => {
   const entries = [
     ['search', '搜尋目前對話', '關鍵字（選填）'],
+    ['scene', '切換虛構場景', '場景描述（選填）'],
     ['translate', '翻譯草稿', '要翻譯的文字'],
     ['note', '建立備忘錄筆記', '筆記內容（未上鎖）'],
     ['memory', '管理記憶', ''],
@@ -171,11 +172,11 @@ window.ywDraftImage = function (id, preview, warn) {
       window.ywTranslateDraft(arg);
     } else if (name === 'note') {
       if (!saveNote(arg, warn)) return 'keep';
-    } else if (arg && name !== 'search') { warn('這個指令不需要參數'); return 'keep'; }
+    } else if (arg && name !== 'search' && name !== 'scene') { warn('這個指令不需要參數'); return 'keep'; }
     else if (!actions[name] || actions[name](arg) === false) { warn('功能尚未就緒'); return 'keep'; }
     close();
     try { localStorage.setItem(key, JSON.stringify([name, ...recent().filter(n => n !== name)].slice(0, 5))); } catch {}
-    return name === 'translate' ? 'keep' : true;
+    return name === 'translate' || name === 'scene' ? 'keep' : true;
   };
   function show(box) {
     close();
@@ -327,4 +328,50 @@ window.ywTranslateDraft = function (source) {
   };
   document.body.append(dialog);
   dialog.showModal();
+};
+
+window.ywSceneEditor = function (id, source, current, saved) {
+  if (!id) return false;
+  const path='/api/conversations/'+encodeURIComponent(id);
+  const dialog=document.createElement('dialog');
+  dialog.id='yw-scene';
+  dialog.setAttribute('aria-label','切換虛構場景');
+  dialog.style.cssText='width:min(82%,380px);border:0;border-radius:18px;padding:20px;background:#fffaf5;color:#423742;box-shadow:0 8px 40px #291e3544';
+  dialog.innerHTML='<b>虛構場景</b><p>只套用於目前對話。之後聊天時會把場景提供給模型，直到你清除或更換。</p><textarea rows="4" maxlength="500" aria-label="場景描述" placeholder="例如：雨後的海邊書店" style="width:100%;box-sizing:border-box;padding:10px;font:inherit"></textarea><p role="status">讀取中…</p><button disabled>套用</button><button disabled>清除場景</button><button>取消</button>';
+  const field=dialog.querySelector('textarea'), status=dialog.querySelector('[role=status]');
+  const [apply,clear,cancel]=dialog.querySelectorAll('button');
+  for(const button of [apply,clear,cancel]) button.style.cssText='border:0;border-radius:10px;padding:11px;margin:3px;background:#ede4f3;font:inherit';
+  field.disabled=true;
+  cancel.onclick=()=>dialog.close();
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+  window.WOS.api(path).then(conv=>{
+    if (!dialog.open || !current()) { dialog.close(); return; }
+    const previous=conv.settings?.fictionScene || '';
+    field.value=source || previous;
+    status.textContent=previous ? '目前場景：'+previous : '目前未指定場景';
+    clear.disabled=!previous;
+    field.disabled=apply.disabled=false;
+    async function update(value) {
+      if (!current()) { dialog.close(); return; }
+      if (value.length>500) { status.textContent='請縮短至 500 字內'; return; }
+      field.disabled=apply.disabled=clear.disabled=cancel.disabled=true;
+      dialog.oncancel=e=>e.preventDefault();
+      try {
+        const result=await window.WOS.api(path,{method:'PUT',body:{settings:{fictionScene:value}}});
+        if (result?.settings?.fictionScene!==value) throw Error();
+        dialog.close();
+        if (current()) saved(value);
+      } catch {
+        status.textContent='無法儲存，請重試';
+        field.disabled=apply.disabled=cancel.disabled=false;
+        clear.disabled=!previous;
+        dialog.oncancel=null;
+      }
+    }
+    apply.onclick=()=>field.value.trim()?update(field.value.trim()):status.textContent='請填寫場景描述';
+    clear.onclick=()=>update('');
+  }).catch(()=>{status.textContent='無法讀取目前場景，請關閉後重試';});
+  return true;
 };

@@ -907,6 +907,10 @@
       if (!cmd && typeof override !== 'string') {
         const result = window.ywChatCommand?.(String(s.draft || ''), {
           search: q => openSearch(q, s.who),
+          scene: text => window.ywSceneEditor(convOf(s.who)?.id, text, () => inst.state.who === s.who, value => {
+            if (inst.state.draft === s.draft) inst.setState({draft:''});
+            flash(value ? '已套用虛構場景' : '已清除虛構場景');
+          }),
           memory: () => openMemory(s.who),
           worldbook: () => window.ywWorldBooks([ch?.id], () => inst.state.who === s.who),
           model: () => W.go('AI.html')

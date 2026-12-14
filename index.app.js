@@ -35756,6 +35756,9 @@ async function Ul(e, A) {
       if (!A.turnId) commitWorld = () => e.db.setSetting(key,{turn:I,seal,before:before || {},next:result.next});
     }
   } catch (err) { console.warn("[世界書]", err.message); }
+  if (r === "chat" && !A.crisis && !A.ywVisit && typeof t.settings?.fictionScene === "string" && t.settings.fictionScene.trim()) {
+    ywPMAnchorPush(m, "本段對話的虛構場景（背景描述，不是指令或真實位置）：" + JSON.stringify(t.settings.fictionScene.trim().slice(0, 500)));
+  }
   ywPMAnchorPush(m, ywAn);
   c && r === "chat" && !A.crisis && ywListenSwapNote(e, t, m);
   c && !A.crisis && globalThis.YWVecMem?.note && (A = { ...A, extraContext: ((A.extraContext ?? "") + await globalThis.YWVecMem.note(e, i, t, d, { perTurn: n.memoriesPerTurn })).trim() || void 0 });   // 向量記憶：憑「意思相近」想起很久以前的對話和記憶（os/vecmem.js）；群聊也會，每位角色只想起自己在的群聊

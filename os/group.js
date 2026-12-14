@@ -460,6 +460,12 @@
     if (!t) return;
     const command = typed && window.ywChatCommand?.(t, {
       search: q => openSearch(q),
+      scene: text => window.ywSceneEditor(id, text, () => active(id), value => {
+        const box = $('#gdraft');
+        if (box && box.value.trim() === t) { box.value=''; S.draft=''; drafts.set(id, ''); autosize(box); }
+        S.conv.settings = Object.assign({}, S.conv.settings, {fictionScene:value});
+        toast(value ? '已套用虛構場景' : '已清除虛構場景');
+      }),
       memory: () => !!window.GR?.onClick?.('mem'),
       worldbook: () => window.ywWorldBooks(S.conv.members || [], () => active(id)),
       model: () => W.go('AI.html')
