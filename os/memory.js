@@ -760,7 +760,7 @@
   ];
   function openLab() {
     var owner = S.cid;
-    var html = '<p class="mm-st">防 OOC 實驗室 · ' + esc(S.ch.name) + '</p><p>可貼入回答，或用角色目前的模型單次測試。測試提示只含角色名稱、九項設定與題目，未載入世界書、聊天或記憶。關閉前請匯出，內容不會自動儲存。</p>';
+    var html = '<p class="mm-st">防 OOC 實驗室 · ' + esc(S.ch.name) + '</p><p>可貼入回答，或為兩組分別選擇已設定的服務進行單次測試，不更動聊天設定。測試提示只含角色名稱、九項設定與題目，未載入世界書、聊天或記憶。關閉前請匯出，內容不會自動儲存。</p>';
     html += '<label class="mm-field"><span>載入同角色的上次報告，用 B 回答作為新基準</span><input id="lab-import" type="file" accept=".json"></label><div id="lab-diff" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
     html += '<label class="mm-field"><span>檢查項目</span><select id="lab-case">' + labCases.map(function (row, i) {
       return '<option value="' + i + '">' + row[0] + '</option>';
@@ -768,7 +768,8 @@
     ['A', 'B'].forEach(function (side) {
       html += '<fieldset><legend>回答 ' + side + '</legend>' +
         '<label class="mm-field"><span>模型、角色與提示詞版本</span><input id="lab-version-' + side + '" maxlength="160"></label>' +
-        '<button class="mm-btn sm" id="lab-run-' + side + '">使用目前模型測試 ' + side + '</button>' +
+        '<label class="mm-field"><span>測試服務</span><select id="lab-provider-' + side + '"><option value="">角色目前的模型</option></select></label>' +
+        '<button class="mm-btn sm" id="lab-run-' + side + '">執行測試 ' + side + '</button>' +
         '<label class="mm-field"><span>原始回答</span><textarea id="lab-answer-' + side + '"></textarea></label>' +
         '<label class="mm-field"><span>人工審核</span><select id="lab-verdict-' + side + '"><option>待審核</option><option>符合</option><option>偏離</option></select></label>' +
         '<label class="mm-field"><span>判斷原因與改善建議</span><textarea id="lab-note-' + side + '"></textarea></label></fieldset>';
@@ -796,6 +797,15 @@
       });
       update();
     };
+    var selects = [field('provider-A'), field('provider-B')];
+    api('/api/ooc-lab/providers').then(function (data) {
+      selects.forEach(function (select) {
+        if (!select.isConnected) return;
+        data.providers.forEach(function (p) {
+          select.add(new Option([p.name, p.model || '預設模型'].join(' · '), p.id));
+        });
+      });
+    }).catch(function () { if (selects[0].isConnected) toast('無法取得其他模型，仍可使用角色目前的模型'); });
     var labels = { persona: '人設', personality: '個性', occupation: '職業', background: '背景', relation: '關係',
       'speech.callUser': '稱呼', 'speech.notes': '說話方式', 'speech.catchphrases': '口頭禪', 'speech.length': '句長' };
     function snapshot() {
@@ -810,13 +820,14 @@
       field('run-' + side).onclick = async function () {
         var question = field('question').value;
         if (!question.trim()) return toast('請填寫測試場景');
-        if (!confirm('將角色名稱、九項設定和題目送至目前的角色模型，可能扣除額度。成功後會替換 ' + side + ' 的回答、版本和審核。繼續嗎？')) return;
+        var provider = field('provider-' + side);
+        if (!confirm('將角色名稱、九項設定和題目送至「' + provider.selectedOptions[0].textContent + '」，可能扣除額度。成功後會替換 ' + side + ' 的回答、版本和審核。繼續嗎？')) return;
         var controls = Array.from(sheetWrap.querySelectorAll('[id^="lab-"]')).filter(function (el) { return 'disabled' in el; });
         controls.forEach(function (el) { el.disabled = true; });
         this.textContent = '等待模型回答…';
         try {
           var result = await api('/api/characters/' + encodeURIComponent(owner) + '/ooc-lab', {
-            method: 'POST', body: { confirmed: true, question: question }
+            method: 'POST', body: { confirmed: true, question: question, providerId: provider.value }
           });
           if (!this.isConnected || S.cid !== owner) return;
           if (!result || !result.answer) throw Error();
@@ -828,7 +839,7 @@
           if (this.isConnected) toast('未取得回答，請檢查角色模型、連線與用量');
         } finally {
           controls.forEach(function (el) { el.disabled = false; });
-          this.textContent = '使用目前模型測試 ' + side;
+          this.textContent = '執行測試 ' + side;
         }
       };
     });

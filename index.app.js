@@ -22371,6 +22371,11 @@ class LdA {
       const s = this.db.get("SELECT data FROM characters WHERE id = ?", A.characterId), a = s ? st(s.data, {}).model : void 0;
       a?.providerId && this.configs().some((r) => r.id === a.providerId) && (t = a.providerId), a?.model && (i = a.model);
     }
+    if (A.labProviderId) {
+      if (!ywLabProviders(this).some(p => p.id === A.labProviderId)) return this.mock();
+      t = A.labProviderId;
+      i = "";
+    }
     const ywO = ywOfficialPick(this.configs(), t);   // 微光以下的會員：一律用餘溫官方（自接 API 要微光以上）
     ywO && (t = ywO, i = "");
     const n = this.configs().find((s) => s.id === t);
@@ -22803,6 +22808,12 @@ function ywKinCtx(e) {
   return `（${ywKinTag}提醒：${e}和對方只有家人之間的親情；上面的情境若帶到戀愛、曖昧、吃醋或親密的方向，一律改成家人之間的版本。）`;
 }
 // 自接 API 只給微光（含）以上的會員：沒資格又登入了官方時，不管預設或角色指定哪個服務商，都改用「餘溫官方」（yw-official.js 的 locked()）
+function ywLabProviders(llm) {
+  const official = globalThis.YWOfficial;
+  const restricted = typeof official?.locked !== "function" || official.locked();
+  return llm.configs().filter(p => p.apiKey && p.id && (!restricted || (official?.v1 && p.baseUrl === official.v1)))
+    .map(({ id, name, model }) => ({ id, name, model }));
+}
 function ywOfficialPick(L, t) {
   try {
     const O = globalThis.YWOfficial;
@@ -43836,12 +43847,16 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/messages/:id/ooc", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = await snA(A, c.req.param("id"), String(E.reason ?? "other"), String(E.note ?? ""));
     return d ? c.json({ ok: true, note: d }) : c.json({ error: "只有 TA 說的話可以這樣回饋" }, 400);
-  }), i.post("/api/characters/:id/ooc-lab", async (c) => {
+  }), i.get("/api/ooc-lab/providers", c => c.json({ providers: ywLabProviders(A.llm) })),
+  i.post("/api/characters/:id/ooc-lab", async (c) => {
     const body = await c.req.json().catch(() => null), id = c.req.param("id");
     const ch = zA(A.db, id);
     if (!ch || body?.confirmed !== true || typeof body.question !== "string" || !body.question.trim() || body.question.length > 2000)
       return c.json({ error: "請確認角色及測試場景" }, 400);
-    const client = A.llm.get({ characterId: id });
+    const labProviderId = body.providerId ?? "";
+    if (labProviderId !== "" && !ywLabProviders(A.llm).some(p => p.id === labProviderId))
+      return c.json({ error: "選取的模型已無法使用" }, 403);
+    const client = A.llm.get({ characterId: id, labProviderId });
     if (!client || client.name === "mock") return c.json({ error: "請先設定可用的角色模型" }, 409);
     const { persona, personality, occupation, background, relation, speech = {} } = ch.data;
     const { callUser, notes, catchphrases, length } = speech;

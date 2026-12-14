@@ -220,7 +220,32 @@ try {
   assert.deepEqual(changes.resolved, [{ id: 'shared' }]);
   assert.match(changes.own, /嘉義/);
   assert.match(changes.shared, /高雄/);
+  const routing = await page.evaluate(async id => {
+    const app = YWVecMem._app(), llm = app.llm;
+    const providers = [
+      { id: 'lab-a', name: 'A', model: 'one', apiKey: 'dummy', baseUrl: 'https://official.invalid' },
+      { id: 'lab-b', name: 'B', model: 'two', apiKey: 'dummy', baseUrl: 'https://other.invalid' }
+    ];
+    window.YWOfficial = { ...window.YWOfficial, locked: () => true, v1: providers[0].baseUrl };
+    llm.configs = () => providers;
+    const restricted = await (await fetch('/api/ooc-lab/providers')).json();
+    const denied = await fetch('/api/characters/' + id + '/ooc-lab', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ confirmed: true, question: '測試', providerId: 'lab-b' })
+    });
+    YWOfficial.locked = () => false;
+    const original = llm.build;
+    llm.build = (p, model) => ({ id: p.id, model: model || p.model });
+    const before = llm.defaultId();
+    const selected = llm.ywGet0({ characterId: id, labProviderId: 'lab-b' });
+    llm.build = original;
+    return { restricted, denied: denied.status, selected, unchanged: before === llm.defaultId() };
+  }, result.firstId);
+  assert.deepEqual(routing, { restricted: { providers: [{ id: 'lab-a', name: 'A', model: 'one' }] },
+    denied: 403, selected: { id: 'lab-b', model: 'two' }, unchanged: true });
   await frame.locator('[data-m="lab"]').click();
+  await frame.locator('#lab-provider-B').selectOption('lab-b');
+  assert.equal(await frame.locator('#lab-provider-A').inputValue(), '');
   assert.equal(await frame.locator('#lab-case option').count(), 8);
   await frame.locator('#lab-case').selectOption('5');
   await frame.locator('#lab-question').fill('我們上次約在哪裡？');
@@ -288,6 +313,7 @@ try {
   assert.equal(await frame.locator('#lab-answer-B').inputValue(), '我不確定，能提醒我嗎？');
   const calls = await page.evaluate(() => labCalls);
   assert.equal(calls.length, 2);
+  assert.equal(calls[0].options.labProviderId, 'lab-b');
   assert.equal(calls[0].options.characterId, result.firstId);
   assert.deepEqual(calls[0].input.messages, [{ role: 'user', content: report.question }]);
   assert.match(calls[0].input.system, /咖啡店店員/);
