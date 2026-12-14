@@ -983,7 +983,10 @@
     "labels": {
       "tdS01E01": "TheTVDB 第一季第 1 集・尼爾",
       "ep33": "日本播出版第 6 集・EP33",
-      "ep17": "日本播出版第 3 集・EP17"
+      "ep17": "日本播出版第 3 集・EP17",
+      "ep10": "日本播出版第 2 集・EP10",
+      "s2_0": "日本播出版第 2 集・第 1 張",
+      "ep32": "日本播出版第 6 集・EP32"
     },
     "profiles": {
       "neil": {
@@ -1003,17 +1006,39 @@
         "cast": "福山潤",
         "birthday": "05-30",
         "height": "172 cm"
+      },
+      "lily": {
+        "zhCast": "施燕燕",
+        "cast": "高野麻里佳",
+        "birthday": "04-13",
+        "height": "165 cm"
+      },
+      "damao": {
+        "zhCast": "杜炎喆（涅槃）",
+        "cast": "前野智昭",
+        "birthday": "06-21",
+        "height": "182 cm"
+      },
+      "abu": {
+        "zhCast": "郝祥海（首季條目）、夏海青（第 17 話）、孫鵬（第 26 話起，分集待核對）",
+        "cast": "堀江瞬",
+        "birthday": "05-03",
+        "height": "173 cm"
       }
     },
     "sources": {
       "tdS01E01": "https://artworks.thetvdb.com/banners/v4/episode/7687159/screencap/637def1f83cb4.jpg",
       "ep33": "https://banseigai.com/assets/img/story/No06-ep33.jpg",
-      "ep17": "https://banseigai.com/assets/img/story/No03-ep17.jpg"
+      "ep17": "https://banseigai.com/assets/img/story/No03-ep17.jpg",
+      "ep10": "https://banseigai.com/assets/img/story/No02-ep10.jpg",
+      "s2_0": "https://banseigai.com/story/SYS/CONTENTS/story_2416_photo_166790562121356243",
+      "ep32": "https://banseigai.com/assets/img/story/No06-ep32.jpg"
     },
-    "count": 3,
+    "count": 6,
     "chapters": true,
     "students": [
-      "neil"
+      "neil",
+      "lily"
     ],
     "title": "萬聖街",
     "en": "All Saints Street",
@@ -1023,7 +1048,10 @@
     "portraitFocus": {
       "neil": 48,
       "lynn": 57,
-      "ira": 44
+      "ira": 44,
+      "lily": 52,
+      "damao": 52,
+      "abu": 54
     },
     "imageCredit": "頭像採 TheTVDB 收錄劇照與日本播出版官網的分集截圖。EP 為短篇編號，配音依中文原版與日語播出版分列"
   }

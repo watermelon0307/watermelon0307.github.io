@@ -732,3 +732,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 尼尼 | /avatars/wansheng-neil.jpg | [TheTVDB 第一季第 1 集・尼爾](https://artworks.thetvdb.com/banners/v4/episode/7687159/screencap/637def1f83cb4.jpg) |
 | 林恩 | /avatars/wansheng-lynn.jpg | [日本播出版第 6 集・EP33](https://banseigai.com/assets/img/story/No06-ep33.jpg) |
 | 艾勒 | /avatars/wansheng-ira.jpg | [日本播出版第 3 集・EP17](https://banseigai.com/assets/img/story/No03-ep17.jpg) |
+
+## 《萬聖街》莉莉、大毛、阿布角色頭像
+
+零子還有鈔原作。生日、身高參考 [林莉莉](https://bgm.tv/character/119461)、[大毛](https://bgm.tv/character/119460)、[阿布](https://bgm.tv/character/119459)。[中文配音表](https://zh.moegirl.org.cn/万圣街)、[涅槃](https://bgm.tv/person/49057)與[日本播出版官網](https://banseigai.com/character/)。阿布中文配音資料有出入，留待核對分集片尾。劇照取自[第 2 集](https://banseigai.com/story/?id=2)和[第 6 集](https://banseigai.com/story/?id=6)。© FENZ, Inc. / Tencent / TIANWEN KADOKAWA。官網註明禁止未經授權使用，未核實公開再散布許可，圖片不適用專案授權，未部署。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 莉莉 | /avatars/wansheng-lily.jpg | [日本播出版第 2 集・EP10](https://banseigai.com/assets/img/story/No02-ep10.jpg) |
+| 大毛 | /avatars/wansheng-damao.jpg | [日本播出版第 2 集・第 1 張](https://banseigai.com/story/SYS/CONTENTS/story_2416_photo_166790562121356243) |
+| 阿布 | /avatars/wansheng-abu.jpg | [日本播出版第 6 集・EP32](https://banseigai.com/assets/img/story/No06-ep32.jpg) |
