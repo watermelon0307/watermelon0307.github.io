@@ -45154,9 +45154,10 @@ class To extends Error {
     super(A), this.status = t, this.body = i;
   }
 }
-async function fh(e, A, t) {
+async function fh(e, A, t, signal) {
   const i = { method: e, credentials: "same-origin", headers: {} };
   t instanceof FormData ? i.body = t : t !== void 0 && (i.body = JSON.stringify(t), i.headers["content-type"] = "application/json");
+  if (signal) i.signal = signal;
   const n = await fetch(A, i);
   if (!n.ok) {
     let a = `請求失敗（${n.status}）`, r;
@@ -50565,12 +50566,36 @@ function ZHA() {
     const I = s[g.id];
     return o.jsxs("div", { className: "card", children: [o.jsxs("div", { className: "row", children: [o.jsxs("div", { className: "grow", children: [o.jsxs("div", { style: { fontWeight: 600 }, children: [g.name, " ", g.id === A.defaultId && o.jsx("span", { className: "tag", children: "預設" }), " ", g.fromEnv && o.jsx("span", { className: "tag gray", children: "伺服器設定" })] }), o.jsxs("div", { className: "small muted mono", children: [g.model || "（未選模型）", "・", g.apiKey] })] }), g.id !== A.defaultId && o.jsx("button", { className: "icon-btn", "aria-label": "設為預設", onClick: () => oA.post(`/api/providers/${g.id}/default`).then(r).then(() => _A.load()), children: o.jsx(uT, { size: 17 }) }), !g.fromEnv && o.jsx("button", { className: "icon-btn", "aria-label": "刪除", onClick: () => confirm(`刪除「${g.name}」？`) && oA.del(`/api/providers/${g.id}`).then(r).then(() => _A.load()), children: o.jsx(Vs, { size: 16, color: "var(--ink-3)" }) })] }), o.jsxs("div", { className: "row", style: { marginTop: 10 }, children: [o.jsxs("button", { className: "btn sm", onClick: async () => {
       a((B) => ({ ...B, [g.id]: "…" }));
-      const C = await oA.post("/api/providers/test", { id: g.id });
+      const C = await ywTestProvider({ id: g.id });
       a((B) => ({ ...B, [g.id]: C }));
     }, children: [o.jsx(aQ, { size: 14 }), " 測試連線"] }), !g.fromEnv && o.jsx("button", { className: "btn sm ghost", onClick: () => e(`/me/ai/new?edit=${g.id}`), children: "修改" })] }), I && o.jsx(Rb, { r: I })] }, g.id);
   }), o.jsxs("button", { className: "btn block", onClick: () => e("/me/ai/new"), children: [o.jsx(ks, { size: 16 }), " 新增 AI 服務"] }), o.jsxs("p", { className: "small muted", style: { marginTop: 10 }, children: ["可以設定好幾家；每個角色也能在聊天頁標題下方切換自己的模型。金鑰加密存在", fM, "。"] }), o.jsx("div", { className: "section-title", children: "更多" }), o.jsxs("div", { className: "list", children: [o.jsx(Ut, { icon: o.jsx(lT, { size: 16 }), color: "#7a9e7e", title: "外部服務（MCP）", desc: "讓 TA 能查路線、點咖啡…", right: o.jsx(Ft, { size: 18, className: "chev" }), onClick: () => e("/me/mcp") }), o.jsx(Ut, { icon: o.jsx(aQ, { size: 16 }), color: "#6f86c6", title: "連線診斷", desc: "測試連線、看錯誤代碼、看排程", right: o.jsx(Ft, { size: 18, className: "chev" }), onClick: () => e("/me/diagnostics") })] }), o.jsx("div", { className: "section-title", children: "TA 傳的照片（選填）" }), o.jsx(KHA, {}), o.jsx("div", { className: "section-title", children: "聲音克隆（選填）" }), i && o.jsxs("div", { className: "card", children: [o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["ElevenLabs API Key ", i.env.elevenlabs ? "（伺服器已設定）" : ""] }), o.jsx("input", { className: "input", value: i.elevenlabsKey, onChange: (g) => n({ ...i, elevenlabsKey: g.target.value }), autoComplete: "off" })] }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["Fish Audio API Key ", i.env.fish ? "（伺服器已設定）" : "", o.jsx("em", { children: "中文聲音效果好" })] }), o.jsx("input", { className: "input", value: i.fishKey, onChange: (g) => n({ ...i, fishKey: g.target.value }), autoComplete: "off" })] }), o.jsx("button", { className: "btn primary block", onClick: async () => {
     await oA.put("/api/settings/voice", i), await _A.load(), _A.toast({ title: "已儲存", body: "到角色編輯頁上傳錄音就能克隆聲音" });
   }, children: "儲存" })] })] })] }) : o.jsx("div", { className: "page no-tab" });
+}
+async function ywTestProvider(config) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error("timeout"));
+      }, 45000);
+    });
+    const result = await Promise.race([fh("POST", "/api/providers/test", config, controller.signal), timeout]);
+    if (typeof result?.ok !== "boolean" || (result.ok && (!Array.isArray(result.models) || !Number.isFinite(result.latencyMs)))) {
+      return { ok: false, models: [], error: { code: "invalid_response", hint: "模型測試回應格式不完整，請確認服務端點。" } };
+    }
+    return result;
+  } catch {
+    const error = controller.signal.aborted
+      ? { code: "test_timeout", hint: "模型測試逾時，請稍後重試。" }
+      : { code: "test_unavailable", hint: "未取得模型測試結果，請檢查連線後重試。" };
+    return { ok: false, models: [], error };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 function Rb({ r: e }) {
   return e === "…" ? o.jsx("p", { className: "small muted", style: { marginTop: 10 }, children: "測試中…" }) : e.ok ? o.jsxs("div", { className: "ok-box", style: { marginTop: 10 }, children: [o.jsx($Y, { size: 15, style: { verticalAlign: -3 } }), " 連線成功（", (e.latencyMs / 1e3).toFixed(1), " 秒）", e.reply ? `：「${e.reply.slice(0, 40)}」` : "", e.models.length > 0 && o.jsxs("div", { className: "small", style: { color: "var(--ink-2)", marginTop: 4 }, children: ["可用模型 ", e.models.length, " 個"] })] }) : o.jsxs("div", { className: "err-box", style: { marginTop: 10 }, children: [o.jsx(AJA, { size: 15, style: { verticalAlign: -3 } }), " 連線失敗 ", o.jsx("span", { className: "mono", children: e.error?.code }), o.jsx("div", { className: "hint", children: e.error?.hint }), o.jsx("div", { className: "mono", style: { color: "var(--ink-3)", marginTop: 4 }, children: e.error?.message })] });
@@ -50590,7 +50615,7 @@ function qHA() {
   const q = (rA) => {
     s(rA), I(rA.baseUrl), B(rA.model), E(null), J(false), Y(null), L(false);
   }, H = async (rA) => {
-    const CA = await oA.post("/api/providers/test", { id: A ?? void 0, kind: P, preset: n.id, baseUrl: g, model: rA, apiKey: a });
+    const CA = await ywTestProvider({ id: A ?? void 0, kind: P, preset: n.id, baseUrl: g, model: rA, apiKey: a });
     return CA.ok && n.relay && CA.kind && CA.kind !== m && (S(CA.kind), _A.toast({ title: "已自動切換格式", body: `這個中轉站用的是${CA.kind === "anthropic" ? " Claude" : " OpenAI"} 格式` })), CA;
   }, W = async () => {
     if (!n) return;
@@ -50649,17 +50674,19 @@ function PHA() {
   const [attempt, retry] = M.useState(0);
   M.useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     const timer = setTimeout(() => {
       active = false;
+      controller.abort();
       t(false);
     }, 15000);
-    oA.get("/api/diagnostics").then(data => {
+    fh("GET", "/api/diagnostics", undefined, controller.signal).then(data => {
       if (!active) return;
       const valid = data?.active && data.push && data.sse && data.rhythm &&
         [data.providers, data.mcp, data.scheduler?.upcoming, data.scheduler?.failed].every(Array.isArray);
       t(valid ? data : false);
     }, () => { if (active) t(false); }).finally(() => clearTimeout(timer));
-    return () => { active = false; clearTimeout(timer); };
+    return () => { active = false; controller.abort(); clearTimeout(timer); };
   }, [attempt]);
   if (!A) return o.jsxs("div", { className: "page no-tab", children: [
     o.jsx(ai, { title: "連線診斷" }),
@@ -50671,13 +50698,7 @@ function PHA() {
   const s = (r) => e.find((g) => g.id === r)?.name ?? "", a = Math.round((Date.now() - A.serverTime) / 1e3);
   return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "連線診斷", meta: "哨兵：確認每個環節都通" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(aQ, { size: 16 }), " AI 服務"] }), o.jsxs("div", { className: "small muted", children: ["目前預設：", A.active.provider === "mock" ? "離線示範模式" : `${A.active.provider}・${A.active.model}`] }), A.providers.map((r) => o.jsxs("div", { style: { marginTop: 10 }, children: [o.jsxs("div", { className: "row", children: [o.jsxs("span", { className: "grow", children: [r.name, " ", o.jsx("span", { className: "muted small mono", children: r.model })] }), o.jsx("button", { className: "btn sm", disabled: i[r.id] === "…", onClick: async () => {
     n(previous => ({ ...previous, [r.id]: "…" }));
-    let result;
-    try {
-      result = await oA.post("/api/providers/test", { id: r.id });
-      if (typeof result?.ok !== "boolean" || (result.ok && !Array.isArray(result.models))) throw new Error();
-    } catch {
-      result = { ok: false, error: { code: "test_unavailable", hint: "未取得模型測試結果，請檢查連線後重試。" } };
-    }
+    const result = await ywTestProvider({ id: r.id });
     n(previous => ({ ...previous, [r.id]: result }));
   }, children: "測試" })] }), i[r.id] !== void 0 && o.jsx(Rb, { r: i[r.id] })] }, r.id))] }), o.jsx(IYA, {}), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(lT, { size: 16 }), " 外部服務（MCP）"] }), A.mcp.length === 0 && o.jsx("div", { className: "small muted", children: "沒有設定" }), A.mcp.map((r) => o.jsxs("div", { className: "row small", style: { padding: "3px 0" }, children: [o.jsx("span", { className: "grow", children: r.name }), o.jsx("span", { className: r.enabled ? "" : "muted", children: r.enabled ? "啟用" : "停用" })] }, r.id))] }), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(up, { size: 16 }), " 通知與即時連線"] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "這台裝置的通知權限" }), o.jsx("span", { children: { granted: "已允許", denied: "已封鎖", default: "還沒問過", unsupported: "不支援（iPhone 請先加入主畫面）" }[lQ()] })] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "已訂閱推播的裝置" }), o.jsxs("span", { children: [A.push.subscriptions, " 台"] })] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "即時連線（App 開著的分頁）" }), o.jsxs("span", { children: [A.sse.clients, " 個"] })] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "伺服器時區" }), o.jsxs("span", { children: [A.timezone, Math.abs(a) > 60 ? `（時間差 ${a} 秒）` : ""] })] })] }), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(AT, { size: 16 }), " 作息"] }), o.jsx("div", { className: "small", children: A.rhythm.text ?? "聊天資料還不夠，先用你設定的睡眠時段。" }), o.jsxs("div", { className: "small muted", style: { marginTop: 4 }, children: ["不打擾時段：", A.rhythm.start, "–", A.rhythm.end, "（", A.rhythm.source === "learned" ? "自動學習" : "手動設定", "）"] })] }), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(RJA, { size: 16 }), " 排程（接下來會發生的事）"] }), A.scheduler.upcoming.map((r, g) => o.jsxs("div", { className: "row small", style: { padding: "3px 0" }, children: [o.jsx("span", { className: "muted", style: { width: 90 }, children: new Date(r.runAt).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) }), o.jsxs("span", { className: "grow ellipsis", children: [s(r.characterId), " ", r.label] })] }, g)), A.scheduler.failed.length > 0 && o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "divider" }), o.jsx("div", { className: "small", style: { color: "var(--danger)" }, children: "最近失敗的工作" }), A.scheduler.failed.map((r, g) => o.jsxs("div", { className: "small mono muted", children: [r.type, "：", r.last_error] }, g))] })] })] })] });
 }

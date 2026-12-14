@@ -27,17 +27,33 @@ try {
   await page.evaluate(() => {
     const original = window.fetch.bind(window);
     let loads = 0, tests = 0;
+    const schedule = window.setTimeout.bind(window);
+    window.setTimeout = (callback, delay, ...args) => {
+      if ((delay === 15000 || delay === 45000) && String(callback).includes('controller.abort()')) {
+        window.expireProbe = callback;
+      }
+      return schedule(callback, delay, ...args);
+    };
     window.fetch = async (input, init) => {
       const path = new URL(input.url || input, location.href).pathname;
       if (path === '/api/diagnostics') {
         if (++loads === 1) throw new Error('fixture');
         if (loads === 2) return Response.json({});
+        if (loads === 3) return new Promise(resolve => {
+          window.lateLoad = () => resolve(Response.json({}));
+          window.loadSignal = init.signal;
+        });
         const data = await (await original(input, init)).json();
         data.providers = [{ id: 'fixture', name: '測試服務', model: 'fixture' }];
         return Response.json(data);
       }
       if (path === '/api/providers/test') {
         if (++tests === 1) throw new Error('fixture');
+        if (tests === 2) return Response.json({ ok: true });
+        if (tests === 3) return new Promise(resolve => {
+          window.lateTest = () => resolve(Response.json({ ok: false }));
+          window.testSignal = init.signal;
+        });
         return Response.json({ ok: true, latencyMs: 100, models: [] });
       }
       return original(input, init);
@@ -48,11 +64,28 @@ try {
   const retry = page.getByRole('button', { name: '重新讀取', exact: true });
   await retry.click();
   await retry.click();
+  await page.waitForFunction(() => window.lateLoad);
+  assert.equal(await page.evaluate(() => { expireProbe(); return loadSignal.aborted; }), true);
+  await retry.click();
   const test = page.getByRole('button', { name: '測試', exact: true }).first();
+  await test.waitFor();
+  await page.evaluate(() => lateLoad());
   await test.click();
   await page.getByText(/未取得模型測試結果/).waitFor();
   await test.click();
+  await page.getByText(/模型測試回應格式不完整/).waitFor();
+  await test.click();
+  await page.waitForFunction(() => window.lateTest);
+  assert.equal(await test.isDisabled(), true);
+  assert.equal(await page.evaluate(() => { expireProbe(); return testSignal.aborted; }), true);
+  await page.getByText(/模型測試逾時/).waitFor();
+  await test.click();
   await page.getByText(/連線成功（0.1 秒）/).waitFor();
+  await page.evaluate(async () => {
+    lateTest();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  assert.equal(await page.getByText(/連線成功（0.1 秒）/).isVisible(), true);
   assert.deepEqual(errors, []);
   console.log('連線診斷載入失敗、無效回應、本機資料重讀、模型測試失敗與重試通過');
 } finally {
