@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
+<script src="preferences.js"></script>
 <script src="bridge.js" data-page="Settings"></script>
 <script src="i18n.js"></script>
 <script src="language-prefs.js"></script>
@@ -674,22 +675,24 @@ class Component extends DCLogic {
   flash(text) { this.setState({ toast: { text, on: true } }); clearTimeout(this.toastT); this.toastT = this.later(2200, () => this.setState({ toast: { text: this.state.toast.text, on: false } })); }
   ls(k, v) { try { if (v === undefined) return window.localStorage.getItem(k); if (v === null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, v); } catch (x) { return null; } return null; }
   componentDidMount() {
-    let saved = null;
-    try { saved = JSON.parse(this.ls('warmth.settings') || 'null'); } catch (x) { saved = null; }
+    const saved = window.YWPreferences.read();
     const o = {};
     if (saved && typeof saved === 'object') Object.keys(this.DEF).forEach((k) => { if (k in saved) o[k] = saved[k]; });
-    o.low = this.ls('warmth.lowpower') === '1';
+    o.low = window.YWPreferences.low();
     const th = this.ls('warmth.theme');
     if (th && this.TPL[th]) o.themeId = th;
     const bud = o.bud || null;
     if (bud && bud.amt > 0) { o.budAmt = String(bud.amt); o.budCur = this.RATE[bud.cur] ? bud.cur : 'USD'; }
     this.setState(o);
     // 通知、勿擾、流暢優先別的畫面也會讀寫（短信第一次打開會把舊的安靜時段帶過來）：別的畫面存了、或回到設定時，重新讀一次，免得用舊的值蓋回去
-    this._onStore = () => {
-      let sv = null; try { sv = JSON.parse(this.ls('warmth.settings') || 'null'); } catch (x) { sv = null; }
-      const p = {};
-      if (sv && typeof sv === 'object') ['notify', 'dnd', 'dndFrom', 'dndTo', 'preview', 'ring'].forEach((k) => { if (k in sv && sv[k] !== this.state[k]) p[k] = sv[k]; });
-      const low = this.ls('warmth.lowpower') === '1'; if (low !== this.state.low) p.low = low;
+    this._onStore = (event) => {
+      if (event && event.type === 'storage' && event.key && !event.key.endsWith('warmth.settings') && !event.key.endsWith('warmth.lowpower')) return;
+      const sv = window.YWPreferences.read(), p = {};
+      ['notify', 'dnd', 'dndFrom', 'dndTo', 'preview', 'ring', 'priv'].forEach((k) => {
+        const v = Object.hasOwn(sv,k) ? sv[k] : this.DEF[k];
+        if (v !== this.state[k]) p[k] = v;
+      });
+      const low = window.YWPreferences.low(); if (low !== this.state.low) p.low = low;
       if (Object.keys(p).length) this.setState(p);
     };
     window.addEventListener('storage', this._onStore);
@@ -697,11 +700,25 @@ class Component extends DCLogic {
   }
   componentWillUnmount() { window.removeEventListener('storage', this._onStore); ['wos:shown', 'wos:uncovered'].forEach((ev) => document.removeEventListener(ev, this._onStore)); this.timers.forEach(clearTimeout); clearInterval(this.dgI); clearInterval(this.bkI); clearInterval(this.rsI); clearInterval(this.awI); }
   save(patch) {
-    const next = Object.assign({}, this.state, patch);
-    const out = {};
-    Object.keys(this.DEF).forEach((k) => { out[k] = next[k]; });
-    try { window.localStorage.setItem('warmth.settings', JSON.stringify(out)); } catch (x) {}
+    const changes = {};
+    Object.keys(patch).forEach((k) => { if (Object.hasOwn(this.DEF,k) && k !== 'low' && k !== 'priv') changes[k] = patch[k]; });
+    const ok = Object.hasOwn(patch,'low') ? window.YWPreferences.setLow(patch.low) : window.YWPreferences.save(changes);
+    if (!ok) { this.flash('設定未儲存，請檢查本機資料和可用空間'); return false; }
     this.setState(Object.assign({}, patch, { savedAt: Date.now() }));
+    return true;
+  }
+  async changePriv(L) {
+    if (this.privSaving) return;
+    this.privSaving = true;
+    this.flash('正在儲存私下聊天設定…');
+    try {
+      const result = await window.YWPreferences.proactive({ aiChats: !this.state.priv });
+      if (result.stale) { this.flash('帳號或設定已變動，請重新核對'); return; }
+      const priv = result.data.aiChats;
+      this.setState({ priv, savedAt: Date.now() });
+      this.flash(result.cached ? (priv ? L.privOn : L.privOff) : '設定已更新，本機副本未儲存');
+    } catch (e) { this.flash('無法確認私下聊天設定，請重新載入核對'); }
+    finally { this.privSaving = false; }
   }
   mcpCount() {   // 萬物互聯（os/mcp.js，外殼也載入一份）裡開著、已連上的 MCP Server
     try { const M = window.parent.WMCP || window.WMCP; if (M && M.servers) return M.servers().filter((x) => x.on && (x.tools || []).length).length; } catch (x) {}
@@ -802,7 +819,7 @@ class Component extends DCLogic {
   awFinish() {
     const a = this.state.aw, P = this.provOf(a.p);
     if (!P) return;
-    this.save({ prov: P.k, provModel: String(a.model).trim(), provUrl: P.needUrl ? String(a.url).trim() : '', keyTail: String(a.key).trim().slice(-4), aw: Object.assign({}, a, { step: 0, key: '' }) });
+    if (!this.save({ prov: P.k, provModel: String(a.model).trim(), provUrl: P.needUrl ? String(a.url).trim() : '', keyTail: String(a.key).trim().slice(-4), aw: Object.assign({}, a, { step: 0, key: '' }) })) return;
     this.flash('已改用 ' + P.short);
   }
 
@@ -864,8 +881,8 @@ class Component extends DCLogic {
       amt: s.budAmt, onAmt: (e) => this.setState({ budAmt: String(e.target.value).replace(/[^\d.]/g, '').slice(0, 9) }), amtRing: s.budAmt && !draftOk ? this.ERRING : '',
       curs: Object.keys(this.RATE).map((c) => Object.assign({ n: c, pick: () => this.setState({ budCur: c }) }, this.chip(s.budCur === c))),
       budOp: draftOk ? 1 : 0.5,
-      saveBud: () => { const v = parseFloat(this.state.budAmt); if (!(v > 0) || v > 1e6) { this.flash('輸入一個大於 0 的金額'); return; } const cur = this.state.budCur; this.save({ bud: { amt: Math.round(v * 100) / 100, cur } }); this.flash('已存預算 · ' + money(v, cur) + '／月'); },
-      clearBud: () => { this.save({ bud: null }); this.flash('已清除預算'); },
+      saveBud: () => { const v = parseFloat(this.state.budAmt); if (!(v > 0) || v > 1e6) { this.flash('輸入一個大於 0 的金額'); return; } const cur = this.state.budCur; if (!this.save({ bud: { amt: Math.round(v * 100) / 100, cur } })) return; this.flash('已存預算 · ' + money(v, cur) + '／月'); },
+      clearBud: () => { if (!this.save({ bud: null })) return; this.flash('已清除預算'); },
       mcp: mcpN ? '已連線 ' + mcpN + ' 個服務' : '沒有設定',
       nrows: [{ k: '這台裝置的通知權限', v: perm, c: pc }, { k: '已訂閱推播的裝置', v: perm === '已允許' && s.notify ? '1 台' : '0 台', c: 'var(--wk-ink)' }, { k: '即時連線（開著的分頁）', v: '1 個', c: 'var(--wk-ink)' }, { k: '時區', v: tz, c: 'var(--wk-ink)' }],
       dndRange: s.dndFrom + '–' + s.dndTo, dndTxt: s.dndFrom + '–' + s.dndTo + (s.dnd ? '（手動設定）' : '（已關閉）'),
@@ -983,7 +1000,7 @@ class Component extends DCLogic {
         onFrom: (e) => this.setState({ dndDraft: Object.assign({}, this.state.dndDraft, { from: e.target.value || '23:00' }) }),
         onTo: (e) => this.setState({ dndDraft: Object.assign({}, this.state.dndDraft, { to: e.target.value || '08:00' }) }),
         len: ddL ? '共 ' + Math.floor(ddL / 60) + ' 小時' + (ddL % 60 ? ' ' + (ddL % 60) + ' 分' : '') + (ddA > ddB ? '，跨過午夜' : '') : '開始和結束不能一樣',
-        save: () => { const d = this.state.dndDraft; if (this.mins(d.from) === this.mins(d.to)) { this.flash('開始和結束不能一樣'); return; } this.save({ dndFrom: d.from, dndTo: d.to, dnd: true, sheet: '' }); this.flash('深夜勿擾：' + d.from + '–' + d.to); }
+        save: () => { const d = this.state.dndDraft; if (this.mins(d.from) === this.mins(d.to)) { this.flash('開始和結束不能一樣'); return; } if (!this.save({ dndFrom: d.from, dndTo: d.to, dnd: true, sheet: '' })) return; this.flash('深夜勿擾：' + d.from + '–' + d.to); }
       },
       saved: s.savedAt && Date.now() - s.savedAt < 4000 ? L.saved : '',
       L,
@@ -993,12 +1010,12 @@ class Component extends DCLogic {
         ['icons', L.stIcons, 'icon', 'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z'], ['keyboard', L.stKbd, 'kbd', 'M3.5 7h17v10h-17zM7 10h.01M10 10h.01M13 10h.01M16 10h.01M8 13.6h8'], ['chat', L.stChat, 'chat', 'M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17H6.5A2.5 2.5 0 0 1 4 14.5z']
       ].map((r) => ({ href: 'Studio.dc.html#' + r[0], n: r[1], d: r[3], go: () => this.ls('warmth.studio.open', 'quick:' + r[2]) })),
       mn: { t: s.page ? (s.pdrag ? 'translateX(' + (-117 + s.pdx * 0.3).toFixed(1) + 'px)' : 'translateX(-117px)') : 'none', dim: s.page ? (s.pdrag ? (1 - s.pdx / 390).toFixed(2) : 1) : 0 },
-      low: this.sw(s.low, () => { const v = !s.low; this.ls('warmth.lowpower', v ? '1' : null); this.save({ low: v }); this.flash(v ? L.lowOn : L.lowOff); }),
+      low: this.sw(s.low, () => { const v = !s.low; if (!this.save({ low: v })) return; this.flash(v ? L.lowOn : L.lowOff); }),
       // 通知與聲音：訊息通知（notify）關掉時，通知預覽與深夜勿擾沒有作用，淡掉不給按
-      nt: Object.assign(this.sw(s.notify, () => { const v = !s.notify; this.save({ notify: v }); this.flash(v ? L.ntOn : L.ntOff); }), {
+      nt: Object.assign(this.sw(s.notify, () => { const v = !s.notify; if (!this.save({ notify: v })) return; this.flash(v ? L.ntOn : L.ntOff); }), {
         sub: !s.notify ? L.ntSubOff : this.needInstall() ? L.ntIos : L.ntSubOn,
         pvSub: s.preview === 'name' ? L.pvName : L.pvFull, dep: s.notify ? 1 : 0.45, pe: s.notify ? 'auto' : 'none' }),
-      dnd: Object.assign(this.sw(s.dnd, () => { const v = !s.dnd; this.save({ dnd: v }); this.flash(v ? L.dndOn.replace('{r}', s.dndFrom + '–' + s.dndTo) : L.dndOff); }), {
+      dnd: Object.assign(this.sw(s.dnd, () => { const v = !s.dnd; if (!this.save({ dnd: v })) return; this.flash(v ? L.dndOn.replace('{r}', s.dndFrom + '–' + s.dndTo) : L.dndOff); }), {
         sub: s.dnd ? L.dndSubOn : L.dndSubOff, rows: s.dnd ? '1fr' : '0fr', range: s.dndFrom + ' – ' + s.dndTo }),
       rings: this.ringChips(s),
       previews: [['full', L.pvCFull], ['name', L.pvCName]].map((r) => Object.assign({ n: r[1], pick: () => this.save({ preview: r[0] }) }, this.chip(s.preview === r[0]))),
@@ -1008,9 +1025,9 @@ class Component extends DCLogic {
       td: { sub: L.tdSub.replace('{a}', s.todos.length - doneN).replace('{b}', Object.keys(this.EVENTS).length) },
       goVoice: () => { if (window.WOS && window.WOS.go) window.WOS.go('Voice.html'); },
       goTodo: () => this.push('todo'), goAI: () => this.push('ai'), goMCP: () => { try { window.WOS.go('Connect.html#mcp'); } catch (x) {} }, goDiag: () => this.push('diag'), goAbout: () => this.push('about'),
-      pv: this.sw(s.priv, () => { const v = !s.priv; this.save({ priv: v }); this.flash(v ? L.privOn : L.privOff); }),
+      pv: this.sw(s.priv, () => this.changePriv(L)),
       tn: { cur: toneCur.n, exp: s.menu ? 'true' : 'false', op: s.menu ? 1 : 0, vis: s.menu ? 'visible' : 'hidden', y: s.menuY, t: s.menu ? 'none' : 'scale(.86)', origin: s.menuUp ? '90% 100%' : '90% 0' },
-      tones: this.TONES.map((t) => ({ n: t.n, d: t.d, ex: t.ex, on: s.tone === t.k ? 'true' : 'false', ck: s.tone === t.k ? 1 : 0, bg: s.tone === t.k ? 'var(--wk-acc-soft)' : 'transparent', pick: () => { this.ls('warmth.tone', t.k); this.save({ tone: t.k, menu: false }); this.flash('用語風格：' + t.n); } })),
+      tones: this.TONES.map((t) => ({ n: t.n, d: t.d, ex: t.ex, on: s.tone === t.k ? 'true' : 'false', ck: s.tone === t.k ? 1 : 0, bg: s.tone === t.k ? 'var(--wk-acc-soft)' : 'transparent', pick: () => { this.ls('warmth.tone', t.k); if (!this.save({ tone: t.k, menu: false })) return; this.flash('用語風格：' + t.n); } })),
       openTone: () => {
         const row = document.getElementById('sttone'), root = document.getElementById('stroot');
         let y = 300, up = false;
@@ -1020,7 +1037,7 @@ class Component extends DCLogic {
       closeTone: () => this.setState({ menu: false }),
       ai: { model: s.model, voiceTxt: s.voiceOn ? (this.VOICES.find((v) => v.k === s.voice) || this.VOICES[0]).n : '關閉', len: s.len, lenTxt, vivid: s.vivid, vividTxt: s.vivid < 34 ? '溫和' : (s.vivid < 67 ? '平衡' : '鮮明'), speed: s.speed, speedTxt: (s.speed / 100).toFixed(2) + '×', vOp: s.voiceOn ? 1 : 0.4, vPe: s.voiceOn ? 'auto' : 'none', ps: s.playing ? 'running' : 'paused', playTxt: s.playing ? '播放中' : '試聽', playIc: s.playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5.5v13l10.5-6.5z',
         bars: Array.from({ length: 18 }, (_, i) => ({ h: 6 + ((i * 7) % 11) + (i % 3) * 2, d: (-(i * 0.07)).toFixed(2) })) },
-      models: this.MODELS.map((m) => ({ n: m.k, d: m.d, on: s.model === m.k ? 'true' : 'false', cur: s.model === m.k, ring: s.model === m.k ? 'inset 0 0 0 1.5px var(--wk-acc), 0 14px 30px -16px rgba(0,0,0,.6)' : '', dotRing: s.model === m.k ? 'var(--wk-acc)' : 'var(--wk-ink-3)', dotS: s.model === m.k ? 1 : 0, pick: () => { this.save({ model: m.k }); this.flash('已切換到 ' + m.k); } })),
+      models: this.MODELS.map((m) => ({ n: m.k, d: m.d, on: s.model === m.k ? 'true' : 'false', cur: s.model === m.k, ring: s.model === m.k ? 'inset 0 0 0 1.5px var(--wk-acc), 0 14px 30px -16px rgba(0,0,0,.6)' : '', dotRing: s.model === m.k ? 'var(--wk-acc)' : 'var(--wk-ink-3)', dotS: s.model === m.k ? 1 : 0, pick: () => { if (!this.save({ model: m.k })) return; this.flash('已切換到 ' + m.k); } })),
       setLen: (e) => this.save({ len: +e.target.value }), setVivid: (e) => this.save({ vivid: +e.target.value }), setSpeed: (e) => this.save({ speed: +e.target.value }),
       vo: this.sw(s.voiceOn, () => this.save({ voiceOn: !s.voiceOn })),
       voices: this.VOICES.map((v) => Object.assign({ n: v.n, pick: () => this.save({ voice: v.k }) }, this.chip(s.voice === v.k))),

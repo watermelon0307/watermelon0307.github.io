@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
+<script src="preferences.js"></script>
 <script src="bridge.js" data-page="Messages"></script>
 <link rel="stylesheet" href="chat-locale.css">
 <script src="i18n.js"></script>
@@ -870,35 +871,14 @@ class Component extends DCLogic {
   // ---------- 通知與勿擾、流暢優先：跟「設定」同一份 ----------
   //   warmth.settings：notify（訊息通知）、preview（'full' 顯示內容｜'name' 只顯示名字）、dnd／dndFrom／dndTo（深夜勿擾；yw-ring.js 的來電也看這份）
   //   warmth.lowpower === '1'：流暢優先（設定 › 外觀與主題）
-  hm(v, def) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '')); return m ? (Number(m[1]) % 24) * 60 + Number(m[2]) : def; }
-  nset() {
-    const st = this.lsGet('warmth.settings') || {};
-    return { notify: st.notify !== false, preview: st.preview === 'name' ? 'name' : 'full', dnd: st.dnd !== false, from: this.hm(st.dndFrom, 23 * 60), to: this.hm(st.dndTo, 8 * 60), fromTxt: st.dndFrom || '23:00', toTxt: st.dndTo || '08:00' };
-  }
-  inQuiet(n) {
-    if (!n.notify || !n.dnd || n.from === n.to) return false;
-    const d = new Date(), t = d.getHours() * 60 + d.getMinutes();
-    return n.from < n.to ? t >= n.from && t < n.to : t >= n.from || t < n.to;
-  }
+  nset() { return window.YWPreferences.notifications(); }
+  inQuiet(n) { return window.YWPreferences.quiet(n); }
   sysRead() {
-    let low = false, calm = false;
-    try { const l = this.ls(); low = !!l && l.getItem('warmth.lowpower') === '1'; } catch (e) { low = false; }
+    const low = window.YWPreferences.low(); let calm = false;
     try { calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { calm = false; }
     return { low, rm: low || calm, at: Date.now() };
   }
-  carryOver(cfg) {
-    const l = this.ls(); if (!l || !cfg) return;
-    let st = null; try { st = JSON.parse(l.getItem('warmth.settings') || 'null'); } catch (e) { st = null; }
-    const has = !!st && typeof st === 'object', o = has ? Object.assign({}, st) : {}, pad = (n) => String(n).padStart(2, '0');
-    let ch = false;
-    if (!has || !('dnd' in st)) {   // 設定那邊還沒存過勿擾：短信這份如果改過（關掉了，或不是 23–8），帶過去
-      const qs = ((Number(cfg.qs) % 24) + 24) % 24, qe = ((Number(cfg.qe) % 24) + 24) % 24;
-      if (cfg.quiet === false || qs !== 23 || qe !== 8) { o.dnd = cfg.quiet !== false; if (qs !== qe) { o.dndFrom = pad(qs) + ':00'; o.dndTo = pad(qe) + ':00'; } ch = true; }
-    }
-    if ((!has || !('preview' in st)) && cfg.preview === false) { o.preview = 'name'; ch = true; }   // 以前關掉「通知預覽」＝不想讓內容跳出來
-    if (ch) try { l.setItem('warmth.settings', JSON.stringify(o)); } catch (e) {}
-    if (cfg.low || cfg.rm) try { if (l.getItem('warmth.lowpower') !== '1') l.setItem('warmth.lowpower', '1'); } catch (e) {}   // 低效能／減少動態 → 全系統的「流暢優先」
-  }
+  carryOver(cfg) { return window.YWPreferences.migrateMessages(cfg); }
   goPage(url, key, val) {
     try { if (key) window.localStorage.setItem(key, val); } catch (e) {}
     this.setState({ sheet: '' });

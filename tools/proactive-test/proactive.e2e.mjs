@@ -401,7 +401,7 @@ async function partUI() {
 async function main() {
   const chromium = await loadPlaywright();
   const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-  BR = await chromium.launch();
+  BR = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   const only = process.argv[2] || '';
   try {
     if (!only || only === 'engine' || only === 'cloud') await partEngine();

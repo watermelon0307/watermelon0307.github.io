@@ -246,11 +246,14 @@
     }
     function initLoad() {
       if (!W.api) return;
-      W.api('/api/proactive').then(function (r) {
+      window.YWPreferences.proactive().then(function (result) {
+        if (result.stale) return;
+        var r = result.data;
         var n = (r && r.chars || []).filter(function (c) { return c.ok; }).length;
         initSub = (INIT_MODE[r && r.mode] || INIT_MODE.all) + '・現在 ' + n + ' 位角色可以主動找你';
         // 私下聊天那一列（存在這一頁的 localStorage）跟真正的開關對齊
-        try { var o = JSON.parse(localStorage.getItem('warmth.settings') || '{}') || {}; if (r && typeof r.aiChats === 'boolean' && o.priv !== r.aiChats) { o.priv = r.aiChats; localStorage.setItem('warmth.settings', JSON.stringify(o)); } var I = W.instance && W.instance(); if (I && I.state && typeof r.aiChats === 'boolean' && I.state.priv !== r.aiChats) I.setState({ priv: r.aiChats }); } catch (e) { /* 略過 */ }
+        var I = W.instance && W.instance();
+        if (I && I.state && typeof r.aiChats === 'boolean' && I.state.priv !== r.aiChats) I.setState({ priv: r.aiChats });
         initPaint();
       }, function () { /* 舊版後端：照預設的說明 */ });
     }
@@ -336,14 +339,6 @@
       if (recoverRow && (recoverRow.nextElementSibling !== recoverDv || recoverDv.nextElementSibling !== draftRow)) draftRow.before(recoverRow, recoverDv);
     }
     ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (initRow) initLoad(); }); });
-    // 「角色之間會私下聊天」那個開關原本只存在這一頁：按了之後也寫進真正的開關（使用者資料 aiChats，打開 TA 的手機時看這個）
-    sc.addEventListener('click', function (e) {
-      if (!(e.target.closest && e.target.closest('[data-wos="priv"] [role="switch"]')) || !W.api) return;
-      setTimeout(function () {
-        var on = true; try { on = (JSON.parse(localStorage.getItem('warmth.settings') || '{}') || {}).priv !== false; } catch (x) { on = true; }
-        W.api('/api/proactive', { method: 'PUT', body: { aiChats: on } }).then(function () { initLoad(); }, function () { /* 舊版後端 */ });
-      }, 80);
-    });
     function adopt() {
       betaRowPut(); footPut(); initRowPut();
       var dress = sc.querySelector('#stdress'), motion = sc.querySelector('#stmotion');

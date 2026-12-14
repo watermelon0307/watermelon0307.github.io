@@ -34,6 +34,10 @@ try {
     return store.get('private-id');
   }),'今天的草稿');
   await a.evaluate(()=>store.set('private-id','本機已變動'));
+  // 等另一個分頁可見，不能用原本的 store.get 提早接受新版本。
+  const seen = text => b.waitForFunction(value=>WOS.draftRecovery().items.some(
+    row=>row.kind==='direct' && row.preview()?.local===value),text);
+  await seen('本機已變動');
   await b.evaluate(()=>{
     store.set('private-id','我想留下 <img src=x>');
     const job = WOS.draftStore('card-import',2048);
@@ -61,6 +65,7 @@ try {
   if (process.env.RECOVERY_SHOT) await b.screenshot({path:process.env.RECOVERY_SHOT});
   console.log('✓ 兩個分頁真的發生衝突，重載保留分頁副本，僅展開後以純文字比對，手機不溢出');
   await a.evaluate(()=>store.set('private-id','更新的版本'));
+  await seen('更新的版本');
   async function choose(name,yes=true) {
     b.once('dialog',d=>yes?d.accept():d.dismiss());
     await btn(name).click();
