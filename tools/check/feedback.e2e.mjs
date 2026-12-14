@@ -52,6 +52,34 @@ try {
   await send.click();
   await again.waitFor();
   assert.equal(await page.evaluate(() => sent.at(-1).diag), null);
+  await again.click();
+  const result = await page.evaluate(async () => {
+    const key = 'warmth.feedback.queue';
+    const rows = [{ body: 'first' }, { body: 'second', diag: { legacy: 'private' }, page: 'Main' }];
+    localStorage.setItem(key, JSON.stringify(rows));
+    const calls = [];
+    YWOfficial.feedback = async item => {
+      calls.push(item);
+      if (item.body === 'first') throw new Error('fixture');
+      localStorage.setItem(key, JSON.stringify([...rows, { body: 'third' }]));
+    };
+    await Promise.all([__fb.flush(), __fb.flush()]);
+    return { calls, remaining: JSON.parse(localStorage.getItem(key)) };
+  });
+  assert.deepEqual(result.calls.map(item => item.body), ['first', 'second']);
+  assert.equal(result.calls[1].diag, null);
+  assert.equal(result.calls[1].page, '');
+  assert.deepEqual(result.remaining.map(item => item.body), ['first', 'third']);
+  await page.evaluate(() => {
+    YWOfficial.signedIn = false;
+    localStorage.setItem('warmth.feedback.queue', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ body: String(i) }))));
+  });
+  await body.fill('滿載時保留原文');
+  await send.click();
+  await page.locator('#fbtoast').filter({ hasText: '無法儲存' }).waitFor();
+  assert.equal(await body.inputValue(), '滿載時保留原文');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('warmth.feedback.queue'))[0].body), '0');
+  console.log('部分補送、並行補送、舊診斷移除、新增待送與滿載保留通過');
   assert.deepEqual(errors, []);
   console.log('回報預覽、逐次同意、診斷失敗保留文字與關閉後重試通過');
 } finally {

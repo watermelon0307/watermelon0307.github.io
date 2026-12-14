@@ -41,8 +41,21 @@
   var FROM = DIAG?.pageName?.(H.from) || '';
   function pageName(p) { try { var O = TOP.WarmthOS; return (O && O.pageName && O.pageName(p)) || p; } catch (e) { return p; } }
   var S = { tab: 'write', kind: KINDS.filter(function (k) { return H[k[0]] === true; }).map(function (k) { return k[0]; })[0] || (/pay/.test(location.hash) ? 'pay' : 'bug'), title: '', body: '', contact: '', shot: null, diagOn: false, diag: null, list: null, sending: false };
-  function queue() { try { return JSON.parse(lsGet('warmth.feedback.queue', '[]')) || []; } catch (e) { return []; } }
-  function setQueue(q) { lsSet('warmth.feedback.queue', JSON.stringify(q.slice(-10))); }
+  var queueKey = 'warmth.feedback.queue';
+  function readQueue() {
+    var rows = JSON.parse(localStorage.getItem(queueKey) || '[]');
+    if (!Array.isArray(rows)) throw new Error('回報紀錄格式錯誤');
+    return rows;
+  }
+  function queue() {
+    try { return readQueue(); } catch { return []; }
+  }
+  function storePending(payload) {
+    var rows = readQueue();
+    if (rows.length >= 10) throw new Error('待送回報已滿');
+    rows.push(Object.assign({}, payload, { at: Date.now(), shot: null, diagConsent: !!payload.diag }));
+    localStorage.setItem(queueKey, JSON.stringify(rows));
+  }
   function seen() { try { return JSON.parse(lsGet('warmth.feedback.seen', '{}')) || {}; } catch (e) { return {}; } }
   function canSend() { return !!(OF && OF.base && OF.signedIn && OF.feedback); }
   // 從哪個畫面來的（診斷資訊裡最近開過的畫面，跳過這一頁）
@@ -118,7 +131,11 @@
     }
     (S.diagOn ? getDiag() : Promise.resolve(null)).then(function (d) {
       var payload = { kind: S.kind, title: S.title.trim(), body: body, contact: S.contact.trim(), page: d ? lastPage(d) : '', diag: d, shot: S.shot };
-      var keep = function () { var q = queue(); q.push(Object.assign({ at: Date.now() }, payload, { shot: null })); setQueue(q); done(true); };
+      function keep() {
+        try { storePending(payload); }
+        catch { failed('無法儲存待送回報，請檢查空間或先補送舊回報。'); return; }
+        done(true);
+      }
       if (!canSend()) { keep(); return; }
       OF.feedback(payload).then(function () { done(false); }, function (e) {
         if (!e || !e.status || e.status >= 500) { keep(); return; }        // 連不到或後端壞了：先存起來
@@ -133,12 +150,41 @@
       '<div><button type="button" class="fb-btn" data-f="tab" data-t="mine">看我的回報</button> <button type="button" class="fb-btn" data-f="again">再寫一則</button></div></div>';
   }
   // 存在這台裝置、還沒送出的
-  function flush() {
-    var q = queue(); if (!q.length || !canSend()) return Promise.resolve(0);
+  var flushing = null;
+  async function sendPending() {
     var sent = 0;
-    return q.reduce(function (p, it) { return p.then(function () { return OF.feedback(it).then(function () { sent++; }, function () {}); }); }, Promise.resolve()).then(function () {
-      setQueue(queue().slice(sent)); if (sent) toast('補送了 ' + sent + ' 則回報'); return sent;
-    });
+    for (var item of queue()) {
+      if (!canSend()) break;
+      if (!item || typeof item.body !== 'string') continue;
+      var payload = Object.assign({}, item);
+      // 舊資料無法判斷是否主動同意附加診斷。
+      if (item.diagConsent !== true) {
+        payload.diag = null;
+        if (item.kind !== 'report') payload.page = '';
+      }
+      delete payload.diagConsent;
+      try { await OF.feedback(payload); } catch { continue; }
+      sent++;
+      try {
+        var rows = readQueue();
+        var saved = JSON.stringify(item);
+        var index = rows.findIndex(function (row) { return JSON.stringify(row) === saved; });
+        if (index < 0) continue;
+        rows.splice(index, 1);
+        localStorage.setItem(queueKey, JSON.stringify(rows));
+      } catch {
+        toast('已送出，但無法更新本機待送紀錄。');
+        return sent;
+      }
+    }
+    if (sent) toast('補送了 ' + sent + ' 則回報');
+    return sent;
+  }
+  function flush() {
+    if (flushing) return flushing;
+    var task = navigator.locks ? navigator.locks.request(queueKey, sendPending) : sendPending();
+    flushing = task.finally(function () { flushing = null; });
+    return flushing;
   }
 
   // ---------- 我的回報 ----------

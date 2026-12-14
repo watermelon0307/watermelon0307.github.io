@@ -440,7 +440,19 @@
           var payload = { kind: 'report', title: '檢舉 AI 回覆：' + lab, page: 'Main',
             body: '原因：' + lab + (note ? '\n補充：' + note : '') + '\n角色：' + ((ch && ch.name) || 'TA') + (m.sid ? '（' + m.sid + '）' : '') + '\n內容：' + String(txt || '').slice(0, 1500) };
           var T = window; try { if (window.top && window.top.document) T = window.top; } catch (e) { T = window; }
-          var OF = T.YWOfficial, keep = function () { try { var q = JSON.parse(localStorage.getItem('warmth.feedback.queue') || '[]') || []; q.push(Object.assign({ at: Date.now() }, payload)); localStorage.setItem('warmth.feedback.queue', JSON.stringify(q.slice(-10))); } catch (e) { /* 略過 */ } };
+          var OF = T.YWOfficial;
+          function keep() {
+            try {
+              var q = JSON.parse(localStorage.getItem('warmth.feedback.queue') || '[]');
+              if (!Array.isArray(q) || q.length >= 10) throw new Error('待送回報已滿');
+              q.push(Object.assign({ at: Date.now() }, payload));
+              localStorage.setItem('warmth.feedback.queue', JSON.stringify(q));
+            } catch {
+              flash('檢舉未送出，也無法存入本機，請稍後重試。');
+              return;
+            }
+            after('檢舉已存在這台裝置，登入並開啟回報頁後會補送。');
+          }
           if (m.sid) api('/api/messages/' + encodeURIComponent(m.sid) + '/ooc', { body: { reason: 'other', note: '［檢舉］' + why + (note ? '：' + note : '') } }).catch(function () {});
           var after = function (msg) {
             if (!m.sid) { flash(msg); return; }
@@ -448,8 +460,8 @@
               api('/api/messages/' + encodeURIComponent(m.sid), { method: 'DELETE' }).then(function () { flash('已刪除'); }, function (e) { flash(e.message); });
             });
           };
-          if (OF && OF.base && OF.signedIn && OF.feedback) OF.feedback(payload).then(function () { after('已送出檢舉，謝謝你'); }, function () { keep(); after('先存在這台，連上後會自動送出'); });
-          else { keep(); after('已記下檢舉，登入後會自動送出'); }
+          if (OF && OF.base && OF.signedIn && OF.feedback) OF.feedback(payload).then(function () { after('已送出檢舉，謝謝你'); }, keep);
+          else keep();
         });
     }
     function ooc(m, mid) {
