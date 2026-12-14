@@ -218,7 +218,7 @@
 
   // ---------- 推導 ----------
   function hay(c) {
-    return norm([c.name, (c.aliases || []).join(' '), c.tagline, c.occupation, c.persona, c.background, c.appearance, c.relationText, (c.authorTags || []).join(' '), c.contrast, (c.likes || []).join(' '), c.workName].join(' '));
+    return norm([c.name, (c.aliases || []).join(' '), c.tagline, c.occupation, c.persona, c.background, c.appearance, c.relationText, (c.authorTags || []).join(' '), c.contrast, (c.preferences || []).join(' '), c.workName].join(' '));
   }
   // 「身分」欄位：職業、作者標籤、一句話介紹、與你的關係、作品名（世界觀、種族只看這些，背景故事裡提到的過去不算）
   function idText(c) { return norm([c.occupation, (c.authorTags || []).join(' '), c.contrast, c.tagline, c.relationText, c.workName, c.district].join(' ')); }
@@ -363,7 +363,7 @@
     p += Math.min(14, Array.from(c.background || '').length / 10);
     if (c.appearance) p += 6;
     if (c.opening) p += 8;
-    if ((c.likes || []).length) p += 6;
+    if ((c.preferences || []).length) p += 6;
     if ((c.catchphrases || []).length) p += 8;
     if ((c.authorTags || []).length) p += 8;
     if (c.dims && Object.keys(c.dims).length) p += 6;
@@ -416,7 +416,7 @@
     c.zodiac = c.zodiac || zodiacOf(c.birthday);
     c.complete = completeness(c);
     c.allTags = uniq((c.authorTags || []).concat(c.tags));
-    c.text = norm([c.name, (c.aliases || []).join(' '), c.tagline, c.occupation, c.persona, c.background, c.appearance, c.relationText, c.allTags.join(' '), c.contrast, (c.likes || []).join(' '), (c.catchphrases || []).join(' '), c.workName, c.creator && c.creator.name, c.nation, c.district].join(' '));
+    c.text = norm([c.name, (c.aliases || []).join(' '), c.tagline, c.occupation, c.persona, c.background, c.appearance, c.relationText, c.allTags.join(' '), c.contrast, (c.preferences || []).join(' '), (c.catchphrases || []).join(' '), c.workName, c.creator && c.creator.name, c.nation, c.district].join(' '));
     c.nameN = norm([c.name, (c.aliases || []).join(' '), c.roman || ''].join(' '));
     return c;
   }
@@ -428,10 +428,10 @@
       name: o.name, aliases: o.aliases || [], avatar: av(o.avatar), tagline: o.tagline || '', occupation: o.occupation || '', age: o.age || '', gender: o.gender || '',
       nation: o.nation || '', district: o.district || '', birthday: o.birthday || '', zodiac: String(o.zodiac || '').replace(/座$/, ''), mbti: findMbti(o.mbti),
       persona: o.persona || '', background: o.background || '', appearance: o.appearance || '', relationText: o.relation || '', family: !!o.family,
-      authorTags: (o.tags && o.tags.core) || [], contrast: (o.tags && o.tags.contrast) || '', likes: o.likes || [], dislikes: o.dislikes || [],
+      authorTags: (o.tags && o.tags.core) || [], contrast: (o.tags && o.tags.contrast) || '', preferences: Array.isArray(o.likes) ? o.likes : [], dislikes: o.dislikes || [],
       catchphrases: (o.speech && o.speech.catchphrases) || [], speechLen: (o.speech && o.speech.length) || '', opening: o.opening || '',
       dims: dimsOf(o.personality), circle: (o.circle || []).map(function (p) { return { name: p.name, role: p.role || '' }; }), voice: !!(o.voiceSamples && o.voiceSamples.length), stage: o.stage || null,
-      worldBase: fan ? '' : CAT_WORLD[o.cat] || 'urban', cat: o.cat || 'urban',
+      worldBase: fan ? (o.showcase && o.showcase.world || '') : CAT_WORLD[o.cat] || 'urban', cat: o.cat || 'urban',
       workName: fan && src ? src.work || '' : '', workType: fan && src ? src.type || '' : '', fanNote: o.note || '',
       creator: { id: fan ? 'fan:' + (src && src.work || '') : 'official', name: fan ? ((src && src.work) || '未註明出處') : '餘溫官方', verified: !fan, kind: fan ? 'fan' : 'official' },
       added: !!o.added, adds: null, likes: null, updated: '', version: 1
@@ -445,7 +445,7 @@
       name: ch.name, aliases: [], avatar: av(ch.avatar), tagline: d.tagline || '', occupation: d.occupation || '', age: d.age || '', gender: d.gender || '',
       nation: d.nationality || '', district: d.district || '', birthday: d.birthday || '',
       persona: d.persona || '', background: d.background || '', appearance: d.appearance || '', relationText: d.relation || '', family: !!d.familyLock,
-      authorTags: (d.tags && d.tags.core) || [], contrast: (d.tags && d.tags.contrast) || '', likes: d.likes || [], dislikes: d.dislikes || [],
+      authorTags: (d.tags && d.tags.core) || [], contrast: (d.tags && d.tags.contrast) || '', preferences: Array.isArray(d.likes) ? d.likes : [], dislikes: d.dislikes || [],
       catchphrases: (d.speech && d.speech.catchphrases) || [], speechLen: (d.speech && d.speech.length) || '', opening: d.opening || '',
       dims: dimsOf(d.personality), circle: (d.circle || []).map(function (p) { return { name: p.name, role: p.role || '' }; }), voice: !!(d.voice && (d.voice.provider || d.voice.language)),
       activeness: typeof d.activeness === 'number' ? d.activeness : undefined, neverDo: d.neverDo || [], secrets: (d.secrets || []).map(function (s) { return s && s.text ? s.text : String(s || ''); }).filter(Boolean),
@@ -462,7 +462,7 @@
       id: 'cm:' + r.id, rid: r.id, src: 'community', kind: r.fan ? 'fan' : 'original',
       name: r.name, aliases: [], avatar: r.avatar || '', tagline: r.intro || d.tagline || '', occupation: r.occupation || d.occupation || '', age: r.age == null ? '' : String(r.age), gender: r.gender || d.gender || '',
       persona: d.persona || r.intro || '', background: d.background || '', appearance: d.appearance || '', relationText: d.relation || '', family: !!r.family,
-      authorTags: tags, contrast: (d.tags && d.tags.contrast) || '', likes: d.likes || [], dislikes: d.dislikes || [],
+      authorTags: tags, contrast: (d.tags && d.tags.contrast) || '', preferences: Array.isArray(d.likes) ? d.likes : [], dislikes: d.dislikes || [],
       catchphrases: (d.speech && d.speech.catchphrases) || [], speechLen: (d.speech && d.speech.length) || '', opening: d.opening || '',
       dims: dimsOf(d.personality), circle: [], voice: false,
       worldBase: COMM_CAT[r.category] || 'urban', cat: r.category || 'urban', workName: r.fan ? (r.fan_note || '') : '', fanNote: r.fan_note || '',

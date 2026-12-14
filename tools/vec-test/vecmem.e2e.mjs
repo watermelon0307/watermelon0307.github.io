@@ -110,10 +110,56 @@ async function run(BR) {
 
   console.log('\n準備');
   ok(await p.evaluate(() => !!(window.YWVecMem && window.YWVecMem._app())), '外殼載入了向量記憶，也接上了頁內後端');
-  if(process.env.JJK_ONLY){
+  if(process.env.JJK_ONLY || process.env.ROLE_SERIES){
+    const key=process.env.ROLE_SERIES||'jjk';
+    const spec=JSON.parse(readFileSync(join(ROOT,'tools/roles/series.json'),'utf8'))[key];
     const all=await api(p,'/api/officials');
-    const group=all.body.filter(c=>c.source?.work==='咒術迴戰');
-    ok(group.length===11 && new Set(group.map(c=>c.name)).size===11,'11 位獨立角色');
+    const group=all.body.filter(c=>c.source?.work===spec.title);
+    ok(group.length===spec.count && new Set(group.map(c=>c.name)).size===spec.count,spec.count+' 位獨立角色');
+    const hf=await page(p,'Library.html');
+    await hf.waitForFunction(()=>window.YWHub?.S.st.off==='ready',null,{timeout:15000});
+    const ui=await hf.evaluate(({ids,chapters,world})=>{
+      const H=window.YWHub,S=H.S,errors=[];
+      const active=()=>document.querySelector('.hb-page .hb-dpane');
+      const click=sel=>document.querySelector('.hb-page '+sel).click();
+      const tab=t=>click('[data-a="dtab"][data-v="'+t+'"]');
+      const contains=(text,label)=>{ if(!active().textContent.includes(text)) errors.push(label); };
+      const alias={...S.byId[ids[0]],id:'off:testAlias',workName:'異作測試'};
+      S.list.unshift(alias);
+      S.byId[alias.id]=alias;
+      for(const id of ids){
+        const c=S.byId[id],r=S.raw[id];
+        H.openDetail(id);
+        contains(r.likes[0],id+' 喜好');
+        if(world && c.worlds[0]!==world)errors.push(id+' 世界觀');
+        if(id.endsWith('aot_reiner')){
+          const portrait=document.querySelector('.hb-page img.fg[src$="/avatars/aot-reiner.jpg"]');
+          if(!portrait || !getComputedStyle(portrait).objectPosition.startsWith('0%'))errors.push('萊納取景');
+        }
+        tab('persona');
+        contains(r.tags.core[1],id+' 標籤');
+        tab('rel');
+        const people=[...active().querySelectorAll('[data-a="open"]')].map(b=>S.byId[b.dataset.id]);
+        if(people.length!==r.circle.length || people.some(x=>x.workName!==c.workName))errors.push(id+' 關係');
+        tab('talk');
+        contains(r.showcase.selfIntro,id+' 自介');
+        if(!chapters)continue;
+        tab('plot');
+        if(active().querySelectorAll('.hb-dialogue').length!==3)errors.push(id+' 對話');
+        click('.hb-dpane [data-a="dtab"][data-v="story"]');
+        const control=active().querySelector('[data-a="spoil"][data-v="chapter"]');
+        if(!control.closest('.hb-spoil').classList.contains('on'))errors.push(id+' 預設劇透');
+        control.click();
+        contains(r.showcase.chapter.paras.at(-1),id+' 篇末');
+        if(active().querySelector('[data-v="chapter"]').closest('.hb-spoil').classList.contains('on'))errors.push(id+' 解鎖');
+        if(active().scrollWidth>active().clientWidth+1)errors.push(id+' 溢出');
+      }
+      S.list.shift(); delete S.byId[alias.id];
+      return errors;
+    },{ids:group.map(c=>'off:'+c.id),chapters:spec.chapters,world:spec.world});
+    ok(ui.length===0,'手機角色頁喜好、標籤、同作連結與故事試讀',ui);
+    if(spec.chapters)await hf.evaluate(()=>{document.querySelector('[data-v="chapter"]').closest('.hb-blk').scrollIntoView();});
+    await shot(p,'roles-'+key);
     for(const c of group){
       const imageOK=await p.evaluate(async src=>{ const img=new Image(); img.src=src; await img.decode(); return img.naturalWidth>0; },c.avatar);
       const added=await api(p,'/api/officials/'+c.id+'/add',{body:{}});

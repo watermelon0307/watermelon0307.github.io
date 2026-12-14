@@ -1,0 +1,13 @@
+{
+  "jjk": {
+    "title": "咒術迴戰", "en": "Jujutsu Kaisen", "author": "芥見下下", "count": 11, "world": "weird",
+    "nation": "日本", "homeStyle": "japanese",
+    "images": "https://jujutsukaisen.jp/images/episodes/{episode}-{number}.jpg"
+  },
+  "aot": {
+    "title": "進擊的巨人", "en": "Attack on Titan", "author": "諫山創", "count": 8, "world": "doom",
+    "images": "https://shingeki.tv/season1/story/img/{ep}/{ep}_cut_{no}.jpg",
+    "sources": {"52_1": "https://shingeki.tv/season3/story/img/season3/episode_52.jpg"},
+    "chapters": true
+  }
+}

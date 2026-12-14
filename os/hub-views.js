@@ -114,17 +114,21 @@
   function spoil(key, inner) {
     if (!inner) return '';
     var on = PG.spoil && !(PG.open && PG.open[key]);
-    return '<div class="hb-spoil' + (on ? ' on' : '') + '"><button data-a="spoil" data-v="' + key + '">' + ic('eye') + '可能有劇透，點一下打開<small>防劇透可以在個人中心關掉</small></button><div>' + inner + '</div></div>';
+    return '<div class="hb-spoil' + (on ? ' on' : '') + '"><button data-a="spoil" data-v="' + key + '">' + ic('eye') + '可能有劇透，點一下打開<small>防劇透可以在個人中心關掉</small></button><div' + (on ? ' aria-hidden="true"' : '') + '>' + inner + '</div></div>';
   }
   function lab(L, k) { var x = L.filter(function (y) { return y.k === k; })[0]; return x ? x.zh : k; }
   function traitRows(c) { return D.TRAITS.map(function (t) { var v = c.traits[t.k]; var x = t.v.filter(function (y) { return y[0] === v; })[0]; return [t.zh, x ? esc(x[1]) + ' <small>推測</small>' : '']; }); }
+  // 不將同名二創角色連到另一部作品。
+  function linkedTo(c, x) {
+    return x.id !== c.id && (c.src !== 'fan' || (x.src === 'fan' && x.workName === c.workName));
+  }
   function pane(c, raw, SC) {
     var t = PG.tab, h = '';
     if (t === 'basic') {
       var age = c.age ? esc(c.age) + (/[歲岁]/.test(c.age) ? '' : ' 歲') : '';
       h += blk('基本資料', kv([['年齡', age + (c.ageBand ? ' <small>' + esc((D.AGES.filter(function (a) { return a[0] === c.ageBand; })[0] || [0, ''])[1]) + '</small>' : '')], ['性別', esc(c.gender)], ['生日', esc(bdText(c.birthday))], ['星座', c.zodiac ? esc(c.zodiac) + '座' : ''], ['職業', esc(c.occupation)], ['身分', c.jobs.length ? esc(c.jobs.map(function (k) { return lab(D.JOBS, k); }).join('、')) : ''], ['種族', esc(c.species.map(function (k) { return lab(D.SPECIES, k); }).join('、'))], ['國籍・地區', esc([c.nation, c.district].filter(Boolean).join('・'))], ['MBTI', c.mbti ? esc(c.mbti) + (c.mbtiOwn ? '' : ' <small>系統推測</small>') : ''], ['世界觀', esc(c.worlds.map(function (k) { return (D.WORLD_BY[k] || {}).zh || k; }).join('、'))]]));
       h += blk('外貌', p(c.appearance));
-      h += blk('喜歡', pills(c.likes)); h += blk('不喜歡', pills(c.dislikes, true));
+      h += blk('喜歡', pills(c.preferences)); h += blk('不喜歡', pills(c.dislikes, true));
       h += blk('人設完整度', '<div class="hb-meter" aria-label="' + c.complete + '%"><i style="width:' + c.complete + '%"></i></div><p class="hb-note">' + c.complete + '%</p>');
       if (c.src === 'fan') h += blk('出處', '<p>二創角色・《' + esc(c.workName || '未註明出處') + '》</p>' + (c.fanNote ? '<p class="hb-note">' + esc(c.fanNote) + '</p>' : '') + '<p class="hb-note">二創角色是根據既有作品或形象做的同人角色，不是原作官方內容。</p>');
     } else if (t === 'persona') {
@@ -133,29 +137,41 @@
       if (Array.isArray(SC.traits) && SC.traits.length) h += blk('TA 自己的性格數值', '<div class="hb-bars">' + SC.traits.slice(0, 12).map(function (r) { var v = Math.max(0, Math.min(100, +r[1] || 0)); return '<span>' + esc(r[0]) + '</span><i style="--v:' + v + '%"></i><output>' + v + '</output>'; }).join('') + '</div>');
       else if (c.dims) h += blk('數值', '<div class="hb-bars">' + D.DIMS.map(function (d) { var v = c.dims[d.k] == null ? 0 : c.dims[d.k]; return '<span>' + esc(d.zh) + '</span><i style="--v:' + v + '%"></i><output>' + v + '</output>'; }).join('') + '</div>');
       h += blk('性格標籤', '<div class="hb-tags">' + ptags(c) + '</div><p class="hb-note">' + (c.src === 'fan' ? '' : '<b style="color:var(--ok)">官方</b>＝官方認證　<b style="color:var(--ice)">作者</b>＝作者自訂　') + '<b>推測</b>＝系統從設定文字推測，可能不準</p>');
+      if (c.src === 'fan' && SC.boundary) h += blk('角色演繹提醒', spoil('boundary', p(SC.boundary)));
       if (c.contrast) h += blk('反差', p(c.contrast));
     } else if (t === 'story') {
       h += blk('背景', spoil('bg', p(c.background)) || '<p class="hb-note">作者沒有寫背景故事。</p>');
+      if (c.src === 'fan' && SC.chapter && Array.isArray(SC.chapter.paras)) {
+        h += blk('二創短篇〈' + SC.chapter.heading + '〉', spoil('chapter', SC.chapter.paras.map(p).join('')));
+      }
       if (c.secrets && c.secrets.length) h += blk('秘密（只有你看得到）', spoil('sec', pills(c.secrets)));
       if (c.family) h += blk('親情線', '<p>TA 永遠是家人，不會發展成戀愛關係，這一點沒辦法更改。</p>');
     } else if (t === 'rel') {
       h += blk('你們的關係', p(c.relationText) + (c.rels.length ? '<div class="hb-tags" style="margin-top:8px">' + c.rels.map(function (k) { return '<span class="hb-ptag" data-p="ai"><i>推測</i>' + esc((D.REL_BY[k] || {}).zh || k) + '</span>'; }).join('') + '</div>' : ''));
-      var circle = (raw.circle || c.circle || []).map(function (pp) { return { name: pp.name, role: pp.role || '', line: pp.line || '', c: S.list.filter(function (x) { return x.name === pp.name && x.id !== c.id; })[0] || null }; });
-      var back = S.list.filter(function (x) { return x.id !== c.id && (x.circle || []).some(function (pp) { return pp.name === c.name; }) && !circle.some(function (q) { return q.c && q.c.id === x.id; }); }).map(function (x) { var pp = x.circle.filter(function (q) { return q.name === c.name; })[0]; return { name: x.name, role: '把 TA 當作：' + (pp.role || '認識的人'), c: x }; });
+      var circle = (raw.circle || c.circle || []).map(function (pp) { return { name: pp.name, role: pp.role || '', line: pp.line || '', c: S.list.filter(function (x) { return x.name === pp.name && linkedTo(c, x); })[0] || null }; });
+      var back = S.list.filter(function (x) { return linkedTo(c, x) && (x.circle || []).some(function (pp) { return pp.name === c.name; }) && !circle.some(function (q) { return q.c && q.c.id === x.id; }); }).map(function (x) { var pp = x.circle.filter(function (q) { return q.name === c.name; })[0]; return { name: x.name, role: '把 TA 當作：' + (pp.role || '認識的人'), c: x }; });
       var all = circle.concat(back);
       if (all.length) h += blk('身邊的人', '<div class="hb-people">' + all.map(function (q) { return '<button class="hb-person"' + (q.c ? ' data-a="open" data-id="' + esc(q.c.id) + '"' : ' disabled') + '><span class="av">' + (q.c ? img(q.c) : H.mono(q.name)) + '</span><span><b>' + esc(q.name) + '</b><small>' + esc(q.role) + (q.line ? '・' + esc(q.line) : '') + (q.c ? '' : '・不在角色搜尋裡') + '</small></span></button>'; }).join('') + '</div><div style="margin-top:10px"><button class="hb-btn" data-a="graph-of" data-id="' + esc(c.id) + '">' + ic('graph') + '看關係圖譜</button></div>');
       else h += '<p class="hb-note" style="margin-top:14px">還沒有寫 TA 身邊的人。</p>';
     } else if (t === 'talk') {
       h += blk('試聊', trialHtml(c));
+      if (c.src === 'fan' && SC.selfIntro) h += blk('自我介紹（二創）', p(SC.selfIntro));
+      if (c.src === 'fan' && SC.speaking) h += blk('語言習慣', p(SC.speaking));
       if (c.opening) h += blk('TA 會先傳來', '<div class="hb-bub">' + esc(c.opening) + '</div>');
       if (c.catchphrases && c.catchphrases.length) h += blk('口頭禪', pills(c.catchphrases.map(function (x) { return '「' + x + '」'; })));
       if (Array.isArray(SC.lexicon) && SC.lexicon.length) h += blk('TA 的說法', '<dl class="hb-kv">' + SC.lexicon.slice(0, 16).map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>');
       h += blk('聊天風格', c.styles.length ? '<div class="hb-tags">' + c.styles.map(function (k) { return '<span class="hb-ptag" data-p="ai"><i>推測</i>' + esc(lab(D.STYLES, k)) + '</span>'; }).join('') + '</div>' : '');
       h += blk('互動行為', kv(traitRows(c)) + '<p class="hb-note">從人格數值與設定推測，實際聊起來會隨你們的關係變化。</p>');
     } else if (t === 'plot') {
+      if (c.src === 'fan' && SC.chapter) {
+        h += blk('二創短篇', '<button class="hb-btn" data-a="dtab" data-v="story">讀〈' + esc(SC.chapter.heading) + '〉</button>');
+        if (Array.isArray(SC.chapter.dialogue)) h += blk('三則對話試讀（二創）', SC.chapter.dialogue.map(function (pair) {
+          return '<div class="hb-dialogue"><p><b>你</b>　' + esc(pair[0]) + '</p><p><b>' + esc(c.name) + '</b>　' + esc(pair[1]) + '</p></div>';
+        }).join(''));
+      }
       h += blk('適合的故事', c.stories.length ? '<div class="hb-tags">' + c.stories.map(function (k) { return '<button class="hb-tag" data-a="qcond" data-f="stories" data-v="' + k + '">' + esc(lab(D.STORIES, k)) + '</button>'; }).join('') + '</div>' : '');
       h += blk('世界觀', '<div class="hb-tags">' + c.worlds.map(function (k) { return '<button class="hb-tag" data-a="qcond" data-f="worlds" data-v="' + k + '">' + esc((D.WORLD_BY[k] || {}).zh || k) + '</button>'; }).join('') + '</div>');
-      var same = S.list.filter(function (x) { return x.id !== c.id && x.worlds[0] === c.worlds[0]; }).slice(0, 8);
+      var same = S.list.filter(function (x) { return x.id !== c.id && (c.src === 'fan' && c.workName ? x.src === 'fan' && x.workName === c.workName : x.worlds[0] === c.worlds[0]); }).slice(0, 8);
       if (same.length) h += blk('同一個世界的人', '<div class="hb-row">' + same.map(function (x) { return H.mini(x); }).join('') + '</div>');
       if (c.stage && c.stage.name) h += blk('故事舞台', p(c.stage.name + (c.stage.desc ? '：' + c.stage.desc : '')));
     }
@@ -452,8 +468,8 @@
   function relGraph(center) {
     var nodes = [{ c: center, name: center.name, role: '', main: true }], seen = {}; seen[center.name] = 1;
     var raw = S.raw[center.id] || {};
-    (raw.circle || center.circle || []).forEach(function (pp) { if (seen[pp.name]) return; seen[pp.name] = 1; nodes.push({ c: S.list.filter(function (x) { return x.name === pp.name; })[0] || null, name: pp.name, role: pp.role || '' }); });
-    S.list.forEach(function (x) { if (seen[x.name]) return; var pp = (x.circle || []).filter(function (q) { return q.name === center.name; })[0]; if (pp) { seen[x.name] = 1; nodes.push({ c: x, name: x.name, role: '→ ' + (pp.role || '認識') }); } });
+    (raw.circle || center.circle || []).forEach(function (pp) { if (seen[pp.name]) return; seen[pp.name] = 1; nodes.push({ c: S.list.filter(function (x) { return x.name === pp.name && linkedTo(center, x); })[0] || null, name: pp.name, role: pp.role || '' }); });
+    S.list.forEach(function (x) { if (seen[x.name] || !linkedTo(center, x)) return; var pp = (x.circle || []).filter(function (q) { return q.name === center.name; })[0]; if (pp) { seen[x.name] = 1; nodes.push({ c: x, name: x.name, role: '→ ' + (pp.role || '認識') }); } });
     var n = nodes.length - 1, W0 = 360, H0 = n > 8 ? 400 : 340, cx = W0 / 2, cy = H0 / 2, R = Math.min(140, 70 + n * 9);
     var g = '';
     nodes.forEach(function (nd, i) { if (!i) return; var a = -Math.PI / 2 + (i - 1) * 2 * Math.PI / n; nd.x = cx + Math.cos(a) * R; nd.y = cy + Math.sin(a) * R * (H0 / W0 * 0.95); g += '<line class="ed' + (nd.c ? ' hl' : '') + '" x1="' + cx + '" y1="' + cy + '" x2="' + nd.x + '" y2="' + nd.y + '"/>'; var mx = (cx + nd.x) / 2, my = (cy + nd.y) / 2; if (nd.role) g += '<text class="el" x="' + mx + '" y="' + (my - 3) + '">' + esc(clip(nd.role, 8)) + '</text>'; });
@@ -461,13 +477,13 @@
     nodes.forEach(function (nd, i) {
       var r = nd.main ? 30 : 22, s = nd.c ? H.srcOf(nd.c) : {};
       g += '<g class="nd' + (nd.main ? ' c' : '') + (nd.c ? '' : ' out') + '"' + (nd.c ? ' data-a="gnode" data-id="' + esc(nd.c.id) + '" role="button" tabindex="0" aria-label="' + esc(nd.name) + '"' : '') + '><clipPath id="gcp' + i + '"><circle cx="' + nd.x + '" cy="' + nd.y + '" r="' + r + '"/></clipPath><circle class="r" cx="' + nd.x + '" cy="' + nd.y + '" r="' + r + '"/>' +
-        (s.u ? '<image href="' + esc(s.u) + '" x="' + (nd.x - r) + '" y="' + (nd.y - r) + '" width="' + (2 * r) + '" height="' + (2 * r) + '" clip-path="url(#gcp' + i + ')" preserveAspectRatio="xMidYMid slice"/>' : '<text x="' + nd.x + '" y="' + (nd.y + 5) + '" style="font-size:16px">' + H.mono(nd.name) + '</text>') +
+        (s.u ? '<image href="' + esc(s.u) + '" x="' + (nd.x - r) + '" y="' + (nd.y - r) + '" width="' + (2 * r) + '" height="' + (2 * r) + '" clip-path="url(#gcp' + i + ')" preserveAspectRatio="' + (s.u.endsWith('/avatars/aot-reiner.jpg') ? 'xMinYMid' : 'xMidYMid') + ' slice"/>' : '<text x="' + nd.x + '" y="' + (nd.y + 5) + '" style="font-size:16px">' + H.mono(nd.name) + '</text>') +
         '<text x="' + nd.x + '" y="' + (nd.y + r + 15) + '">' + esc(clip(nd.name, 6)) + '</text></g>';
     });
     return { svg: '<svg viewBox="0 0 ' + W0 + ' ' + (H0 + 10) + '" role="img" aria-label="' + esc(center.name) + ' 的關係圖">' + g + '</svg>', n: n, nodes: nodes };
   }
   V.graph = function () {
-    var opt = S.viewOpt || {}, withC = S.list.filter(function (c) { return (c.circle || []).length || S.list.some(function (x) { return (x.circle || []).some(function (q) { return q.name === c.name; }); }); });
+    var opt = S.viewOpt || {}, withC = S.list.filter(function (c) { return (c.circle || []).length || S.list.some(function (x) { return linkedTo(c,x) && (x.circle || []).some(function (q) { return q.name === c.name; }); }); });
     var center = S.byId[opt.id] || withC[0];
     var h = '<section class="hb-hero"><div class="kick">RELATION MAP</div><h1>關係圖譜</h1><p>角色身邊的人：實線是也在角色搜尋裡的人，虛線是只出現在設定裡的人。點頭像換中心。</p></section>';
     if (H.loading()) return h + H.loader('畫圖譜…');

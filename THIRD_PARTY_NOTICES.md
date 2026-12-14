@@ -324,3 +324,18 @@ SOFTWARE.
 | 釘崎野薔薇 | /avatars/jjk-nobara.jpg | [第 3 集・1](https://jujutsukaisen.jp/images/episodes/3-1.jpg) |
 | 禪院真希 | /avatars/jjk-maki.jpg | [第 5 集・6](https://jujutsukaisen.jp/images/episodes/5-6.jpg) |
 | 伏黑甚爾 | /avatars/jjk-toji.jpg | [第 27 集・3](https://jujutsukaisen.jp/images/episodes/27-3.jpg) |
+
+## 進擊的巨人（Attack on Titan）角色頭像
+
+[動畫第 1 季人物介紹](https://shingeki.tv/season1/character/)及[第 2 季人物介紹](https://shingeki.tv/season2/character/)用於比對人物。下列劇照來自動畫官網各集介紹，未修改圖片檔。萊納使用第 52 集雙人劇照，頭像取景偏左。© 諫山創・講談社／「進撃の巨人」製作委員会。圖片不適用本專案授權，未核實另行公開再散布的權利。角色設定中的心理詮釋、八篇書信故事及對話為非官方二創。
+
+| 角色 | 檔案 | 動畫官網原圖 |
+|---|---|---|
+| 艾連 | /avatars/aot-eren.jpg | [第 4 集・3](https://shingeki.tv/season1/story/img/04/04_cut_03.jpg) |
+| 米卡莎 | /avatars/aot-mikasa.jpg | [第 8 集・1](https://shingeki.tv/season1/story/img/08/08_cut_01.jpg) |
+| 阿爾敏 | /avatars/aot-armin.jpg | [第 20 集・2](https://shingeki.tv/season1/story/img/20/20_cut_02.jpg) |
+| 里維 | /avatars/aot-levi.jpg | [第 15 集・1](https://shingeki.tv/season1/story/img/15/15_cut_01.jpg) |
+| 艾爾文 | /avatars/aot-erwin.jpg | [第 14 集・3](https://shingeki.tv/season1/story/img/14/14_cut_03.jpg) |
+| 漢吉 | /avatars/aot-hange.jpg | [第 15 集・3](https://shingeki.tv/season1/story/img/15/15_cut_03.jpg) |
+| 萊納 | /avatars/aot-reiner.jpg | [第 52 集・1](https://shingeki.tv/season3/story/img/season3/episode_52.jpg) |
+| 亞妮 | /avatars/aot-annie.jpg | [第 23 集・4](https://shingeki.tv/season1/story/img/23/23_cut_04.jpg) |
