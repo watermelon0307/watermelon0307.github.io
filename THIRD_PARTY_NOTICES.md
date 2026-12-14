@@ -580,3 +580,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 |---|---|---|
 | 羅小黑 | /avatars/lxh-hei.jpg | [小黑・角色頁第 2 張](https://luoxiaohei-movie.com/1st/assets/img/character/photo_01-2.jpg) |
 | 無限 | /avatars/lxh-wuxian.jpg | [無限・角色頁第 1 張](https://luoxiaohei-movie.com/1st/assets/img/character/photo_02-1.jpg) |
+
+## 羅小黑戰記・風息、哪吒、洛竹角色頭像
+
+[《羅小黑戰記》第一部電影日本官網](https://luoxiaohei-movie.com/1st/character/)提供人物介紹、日語配音及動畫劇照。以原作電影故事為基礎，心理描寫、日常故事、關係延伸及對話為二創。圖片權利歸原權利人，公開再散布權利未核實，圖片不適用本專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 風息 | /avatars/lxh-fengxi.jpg | [風息・角色頁第 1 張](https://luoxiaohei-movie.com/1st/assets/img/character/photo_03-1.jpg) |
+| 哪吒 | /avatars/lxh-nezha.jpg | [哪吒・角色頁第 2 張](https://luoxiaohei-movie.com/1st/assets/img/character/photo_10-2.jpg) |
+| 洛竹 | /avatars/lxh-luozhu.jpg | [洛竹・角色頁第 1 張](https://luoxiaohei-movie.com/1st/assets/img/character/photo_04-1.jpg) |

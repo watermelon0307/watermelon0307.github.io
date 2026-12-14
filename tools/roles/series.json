@@ -467,26 +467,35 @@
     }
   },
   "lxh": {
+    "students": ["nezha"],
     "title": "羅小黑戰記",
     "en": "The Legend of Hei",
     "author": "木頭（MTJJ）",
     "credit": "木頭（MTJJ）執導的動畫電影",
-    "count": 2,
+    "count": 5,
     "chapters": true,
     "world": "fantasy",
     "portraitSide": {},
     "portraitFocus": {
       "hei": 57,
-      "wuxian": 45
+      "wuxian": 45,
+      "fengxi": 75,
+      "luozhu": 61
     },
     "imageCredit": "人物介紹、日語配音及劇照參照第一部電影日本官網。小黑採官網所列六歲，其他角色未確認的年齡與生日暫不填",
     "labels": {
       "c01_2": "小黑・角色頁第 2 張",
-      "c02_1": "無限・角色頁第 1 張"
+      "c02_1": "無限・角色頁第 1 張",
+      "c03_1": "風息・角色頁第 1 張",
+      "c08_2": "哪吒・角色頁第 2 張",
+      "c05_1": "洛竹・角色頁第 1 張"
     },
     "sources": {
       "c01_2": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_01-2.jpg",
-      "c02_1": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_02-1.jpg"
+      "c02_1": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_02-1.jpg",
+      "c03_1": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_03-1.jpg",
+      "c08_2": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_10-2.jpg",
+      "c05_1": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_04-1.jpg"
     },
     "profiles": {
       "hei": {
@@ -494,6 +503,15 @@
       },
       "wuxian": {
         "cast": "宮野真守"
+      },
+      "fengxi": {
+        "cast": "櫻井孝宏"
+      },
+      "nezha": {
+        "cast": "水瀬いのり"
+      },
+      "luozhu": {
+        "cast": "松岡禎丞"
       }
     }
   }
