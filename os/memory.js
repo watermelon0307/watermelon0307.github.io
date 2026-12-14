@@ -760,13 +760,18 @@
   ];
   function openLab() {
     var owner = S.cid;
-    var html = '<p class="mm-st">防 OOC 實驗室 · ' + esc(S.ch.name) + '</p><p>可貼入回答，或為兩組分別選擇已設定的服務進行單次測試，不更動聊天設定。測試提示只含角色名稱、九項設定與題目，未載入世界書、聊天或記憶。關閉前請匯出，內容不會自動儲存。</p>';
+    var html = '<p class="mm-st">防 OOC 實驗室 · ' + esc(S.ch.name) + '</p><p>可貼入回答，或為兩組分別選擇已設定的服務進行單次測試，不更動聊天設定。測試提示只含角色名稱、啟用的設定與題目，未載入世界書、聊天或記憶。關閉前請匯出，內容不會自動儲存。</p>';
     html += '<label class="mm-field"><span>載入同角色的上次報告，用 B 回答作為新基準</span><input id="lab-import" type="file" accept=".json"></label><div id="lab-diff" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
     html += '<label class="mm-field"><span>檢查項目</span><select id="lab-case">' + labCases.map(function (row, i) {
       return '<option value="' + i + '">' + row[0] + '</option>';
-    }).join('') + '</select></label><label class="mm-field"><span>測試場景（可自訂）</span><textarea id="lab-question" maxlength="2000"></textarea></label><p id="lab-help"></p><button class="mm-btn sm" id="lab-preview">預覽測試提示詞</button><div id="lab-context" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
+    }).join('') + '</select></label><label class="mm-field"><span>測試場景（可自訂）</span><textarea id="lab-question" maxlength="2000"></textarea></label><p id="lab-help"></p><button class="mm-btn sm" id="lab-preview">預覽 A</button> <button class="mm-btn sm" id="lab-preview-B">預覽 B</button><div id="lab-context" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
+    var optional = { background: '背景', relation: '關係', speech: '說話方式' };
     ['A', 'B'].forEach(function (side) {
       html += '<fieldset><legend>回答 ' + side + '</legend>' +
+        '<p>固定載入名稱、人設、個性與職業。勾選其他設定</p>' +
+        Object.keys(optional).map(function (key) {
+          return '<label><input type="checkbox" checked id="lab-' + key + '-' + side + '"> ' + optional[key] + '</label> ';
+        }).join('') +
         '<label class="mm-field"><span>模型、角色與提示詞版本</span><input id="lab-version-' + side + '" maxlength="160"></label>' +
         '<label class="mm-field"><span>測試服務</span><select id="lab-provider-' + side + '"><option value="">角色目前的模型</option></select></label>' +
         '<button class="mm-btn sm" id="lab-run-' + side + '">執行測試 ' + side + '</button>' +
@@ -791,17 +796,24 @@
     }
     field('question').addEventListener('input', resetPreview);
     field('case').addEventListener('change', resetPreview);
-    field('preview').onclick = async function () {
+    function omitted(side) {
+      return Object.keys(optional).filter(function (key) { return !field(key + '-' + side).checked; });
+    }
+    ['A', 'B'].forEach(function (side) {
+      Object.keys(optional).forEach(function (key) { field(key + '-' + side).onchange = resetPreview; });
+    });
+    field('preview').onclick = field('preview-B').onclick = async function () {
+      var side = this.id === 'lab-preview' ? 'A' : 'B';
       var target = field('context'), question = field('question').value;
       var ticket = ++previewId;
       if (!question.trim()) return toast('請填寫測試場景');
       target.textContent = '正在整理預覽…';
       try {
         var result = await api('/api/characters/' + encodeURIComponent(owner) + '/ooc-lab', {
-          method: 'POST', body: { preview: true, question: question }
+          method: 'POST', body: { preview: true, question: question, omitted: omitted(side) }
         });
         if (!target.isConnected || ticket !== previewId || owner !== S.cid) return;
-        target.textContent = (result.blocked ? result.blocked + '\n' : '') + '本機預覽 · 偵測到敏感資料時會停止測試。Token 為估算值，不含服務額外規則。\n\n' +
+        target.textContent = side + ' · ' + (result.blocked ? result.blocked + '\n' : '') + '本機預覽 · 偵測到敏感資料時會停止測試。Token 為估算值，不含服務額外規則。\n\n' +
           result.blocks.map(function (block) {
             return block.title + ' · 約 ' + block.tokens + ' tokens\n' + block.source + ' · ' + block.reason + '\n' + block.content;
           }).join('\n\n');
@@ -864,13 +876,13 @@
         var question = field('question').value;
         if (!question.trim()) return toast('請填寫測試場景');
         var provider = field('provider-' + side);
-        if (!confirm('將角色名稱、九項設定和題目送至「' + provider.selectedOptions[0].textContent + '」，可能扣除額度。成功後會替換 ' + side + ' 的回答、版本和審核。繼續嗎？')) return;
+        if (!confirm('將角色名稱、啟用的設定和題目送至「' + provider.selectedOptions[0].textContent + '」，可能扣除額度。成功後會替換 ' + side + ' 的回答、版本和審核。繼續嗎？')) return;
         var controls = Array.from(sheetWrap.querySelectorAll('[id^="lab-"]')).filter(function (el) { return 'disabled' in el; });
         controls.forEach(function (el) { el.disabled = true; });
         this.textContent = '等待模型回答…';
         try {
           var result = await api('/api/characters/' + encodeURIComponent(owner) + '/ooc-lab', {
-            method: 'POST', body: { confirmed: true, question: question, providerId: provider.value }
+            method: 'POST', body: { confirmed: true, question: question, providerId: provider.value, omitted: omitted(side) }
           });
           if (!this.isConnected || S.cid !== owner) return;
           if (result && result.blocked) {
@@ -881,6 +893,7 @@
           if (!result || !result.answer) throw Error();
           field('answer-' + side).value = result.answer;
           bindAnswer(side, 'model', snapshot(result.profile));
+          origins[side].omitted = result.omitted;
           field('version-' + side).value = result.version;
           field('verdict-' + side).selectedIndex = 0;
           field('note-' + side).value = '';
@@ -921,6 +934,12 @@
         field('answer-A').value = prev.answer;
         origins = {};
         bindAnswer('A', 'import', old ? Object.fromEntries(Object.keys(labels).map(function (k) { return [k, old[k]]; })) : null);
+        if (Array.isArray(prev.omitted)) {
+          origins.A.omitted = Object.keys(optional).filter(function (key) { return prev.omitted.includes(key); });
+        }
+        Object.keys(optional).forEach(function (key) {
+          field(key + '-A').checked = !(origins.A.omitted || []).includes(key);
+        });
         field('verdict-A').value = ['符合', '偏離'].includes(prev.review) ? prev.review : '待審核';
         field('note-A').value = typeof prev.notes === 'string' ? prev.notes : '';
         field('version-B').value = field('answer-B').value = field('note-B').value = '';
@@ -936,7 +955,7 @@
       if (stale.length) return toast(stale.join('、') + ' 的題目已變更，請還原題目、重新測試或清空後重填回答');
       var responses = ['A', 'B'].map(function (s) {
         var origin = origins[s] || { source: 'manual' };
-        return { side: s, source: origin.source,
+        return { side: s, source: origin.source, omitted: origin.omitted,
           settingsSnapshot: field('snapshot').checked ? (origin.settings === undefined ? snapshot() : origin.settings) : undefined,
           version: field('version-' + s).value, answer: field('answer-' + s).value,
           review: field('verdict-' + s).value, notes: field('note-' + s).value };

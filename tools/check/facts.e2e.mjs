@@ -329,7 +329,13 @@ try {
   assert.equal(await context.textContent(), '');
   await preview.click();
   await frame.getByText('目前角色卡 · 提供人設', { exact: false }).waitFor();
+  assert.match(await context.textContent(), /"speech"/);
+  await frame.locator('#lab-speech-B').uncheck();
+  assert.equal(await frame.locator('#lab-speech-A').isChecked(), true);
+  await frame.locator('#lab-preview-B').click();
+  await frame.getByText('B · 本機預覽', { exact: false }).waitFor();
   const previewText = await context.textContent();
+  assert.doesNotMatch(previewText, /"speech"/);
   assert.equal(previewText.match(/約 [1-9]\d* tokens/g).length, 3);
   assert.ok(previewText.includes(report.question));
   assert.match(previewText, /咖啡店店員/);
@@ -352,6 +358,8 @@ try {
   assert.equal(calls[0].options.characterId, result.firstId);
   assert.deepEqual(calls[0].input.messages, [{ role: 'user', content: report.question }]);
   assert.match(calls[0].input.system, /咖啡店店員/);
+  assert.doesNotMatch(calls[0].input.system, /"speech"/);
+  await frame.locator('#lab-speech-B').check();
   for (const line of calls[0].input.system.split('\n')) assert.ok(previewText.includes(line));
   assert.doesNotMatch(calls[0].input.system, /嘉義|教師|台南|小海/);
   assert.deepEqual(await page.evaluate(() => labState()), beforeLab);
@@ -362,6 +370,7 @@ try {
   const comparison = page.waitForEvent('download');
   await frame.locator('#lab-export').click();
   const rerun = JSON.parse(await readFile(await (await comparison).path(), 'utf8'));
+  assert.deepEqual(rerun.responses[1].omitted, ['speech']);
   assert.deepEqual(rerun.responses.map(r => r.source), ['import', 'model']);
   assert.deepEqual(rerun.responses.map(r => r.settingsSnapshot.persona), ['<b>舊人設</b>', '咖啡店店員']);
   await frame.locator('#lab-snapshot').uncheck();
