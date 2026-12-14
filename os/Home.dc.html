@@ -991,7 +991,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
         <div class="tm" style="font-size: 82px; line-height: 88px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: var(--hink)">{{time}}</div>
       </div>
       <sc-for list="{{wgs}}" as="x" hint-placeholder-count="2">
-        <div data-wg="{{x.id}}" class="wgw" style="width: {{x.w}}px; height: {{x.h}}px; z-index: {{x.z}}; transform: translate({{x.x}}px, {{x.y}}px) scale({{x.sc}}); transition: {{x.tr}}">
+        <div data-wg="{{x.id}}" class="wgw" role="group" tabindex="0" aria-label="{{x.aria}}" aria-keyshortcuts="Shift+F10" style="width: {{x.w}}px; height: {{x.h}}px; z-index: {{x.z}}; transform: translate({{x.x}}px, {{x.y}}px) scale({{x.sc}}); transition: {{x.tr}}">
           <div class="{{x.jig}}" style="position: relative; width: 100%; height: 100%; animation-delay: {{x.dl}}">
             <div class="{{x.cls}}" style="{{x.box}}">
               <sc-if value="{{x.isLink}}" hint-placeholder-val="{{false}}"><a class="wfill" href="{{x.href}}" draggable="false" aria-label="{{x.aria}}" style="pointer-events: {{x.pe}}"></a></sc-if>

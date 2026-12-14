@@ -37,6 +37,7 @@
       inst.setState({});
       const original=inst.longPress;
       inst.longPress=function(){
+        if(!this.state.edit&&this.g?.wid)return;
         if(!this.state.edit&&this.g?.id&&Object.hasOwn(this.A,this.g.id))return;
         return original.call(this);
       };
@@ -77,6 +78,32 @@
           {label:'從桌面移除',confirm:'收起「'+app.n+'」？應用資料會保留，可從「新增」加回。',run:()=>{
             if(inst.where(inst.state.L,id))inst.removeApp(id);
           }}
+        ];
+      });
+      registerMenu('.wgw[data-wg]',node=>{
+        const id=node.dataset.wg;
+        const {wl,edit}=inst.state;
+        const widget=wl.find(w=>w.id===id);
+        if(edit||!widget)return [];
+        clearTimeout(inst.lpT);
+        inst.g=null;
+        const [name,supported]=inst.WT[widget.k];
+        const sizes=Object.entries({s:'小',m:'中',l:'大'}).map(([sz,label])=>{
+          const onPage=inst.wOn(widget.p,wl).map(w=>w.id===id?{...w,sz}:w);
+          const disabled=!supported.includes(sz)?'不支援':widget.sz===sz?'目前尺寸':
+            !inst.wFits(widget.p,onPage)?'本頁空間不足':'';
+          return {label,disabled,run:()=>inst.wSize(id,sz)};
+        });
+        const skins=inst.wSkins().map(([sk,label])=>({
+          label,disabled:widget.st?.sk===sk?'目前樣式':'',
+          run:()=>{if(inst.wSkins().some(k=>k[0]===sk))inst.wSt(id,{sk});}
+        }));
+        return [
+          {label:'調整尺寸',children:sizes},
+          {label:'更換樣式',children:skins,disabled:skins.length?'':'沒有可用樣式'},
+          {label:'詳細設定',run:()=>inst.setState({wed:id})},
+          {label:'進入拖曳編輯',run:()=>inst.setState({edit:true})},
+          {label:'移除小組件',confirm:'移除「'+name+'」及其桌面設定？',run:()=>inst.wRm(id)}
         ];
       });
       root.dataset.iconMenus='ready';
