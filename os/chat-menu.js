@@ -203,6 +203,7 @@
     function closeSheet() {
       if (!sheet) return;
       var el = sheet; sheet = null;
+      if (el.trigger?.isConnected) el.trigger.focus({preventScroll:true});
       el.classList.remove('in'); el.classList.add('out');
       setTimeout(function () { el.remove(); }, REDUCE ? 10 : 260);
     }
@@ -220,7 +221,7 @@
         onClick(b.getAttribute('data-xm'), b, e);
       });
       requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('in'); }); });
-      setTimeout(function () { var f = el.querySelector('[data-first]') || el.querySelector('button'); if (f) try { f.focus({ preventScroll: true }); } catch (er) { /* 略過 */ } }, 80);
+      setTimeout(function () { if (sheet !== el) return; var f = el.querySelector('[data-first]') || el.querySelector('button'); if (f) try { f.focus({ preventScroll: true }); } catch (er) { /* 略過 */ } }, 80);
       return el;
     }
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet) { e.stopPropagation(); closeSheet(); } }, true);
@@ -287,6 +288,7 @@
         '<div class="xm-acts">' + head.concat(acts).join('') + '</div>' +
         (!sid && !m.failed ? '<p class="xm-note">這則還在送出中，等一下再長按就有更多選項。</p>' : '');
       var sh = openSheet(html, '訊息選單', function (k, b) { run(k, b, who, m, sid, txt, ch); });
+      window.YWCharacterTheme?.styleMenu(sh, el);
       if (!mine && sid && m.turn) variants(sh, who, m);
       if (!mine && typeof inst.__xmUsage === 'function') try { inst.__xmUsage(sh, m); } catch (e) { /* 用量顯示不了就算了 */ }   // 這次回覆的上下文用量（chat-more.js）
     }

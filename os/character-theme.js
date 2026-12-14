@@ -21,6 +21,23 @@
       const code = read(id);
       return code ? 'ct-active ct-' + code : '';
     },
+    styleMenu(sheet, trigger) {
+      const room=trigger?.closest('.cr-room.ct-active');
+      if (!room) return;
+      const style=getComputedStyle(room);
+      for (const prop of ['paper','ink','own','edge','radius']) {
+        const key='--ct-'+prop;
+        sheet.style.setProperty(key,style.getPropertyValue(key));
+      }
+      sheet.classList.add('ct-menu');
+      sheet.trigger=trigger;
+      const close=document.createElement('button');
+      close.type='button';
+      close.dataset.xm='close';
+      close.className='ct-close';
+      close.textContent='關閉';
+      sheet.querySelector('.xm-peek').prepend(close);
+    },
     choose() {
       const inst = window.WOS.instance(), who = inst.state.who;
       const id = inst.__live?.charOf?.[who]?.id;

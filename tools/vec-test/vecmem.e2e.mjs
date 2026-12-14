@@ -355,6 +355,21 @@ async function run(BR) {
       const i=WOS.instance(), other=Object.keys(i.__live.charOf).find(k=>k!==i.state.who);
       return [style.backgroundColor,style.color,YWCharacterTheme.className(i.__live.charOf[other]?.id),room.querySelector('#draft').clientWidth];
     });
+    const menuOK=await dm.evaluate(([code,paper])=>{
+      const trigger=document.querySelector('.cr-room .cr-mine .xp-bub[data-xmid]');
+      if (!trigger) return false;
+      trigger.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+      const sheet=document.querySelector('.xm-sheet:not(.out)');
+      if (!sheet) return false;
+      const close=sheet.querySelector('.ct-close');
+      const valid=!!sheet.querySelector('.xm-act') && (code ?
+        !!close && getComputedStyle(sheet.querySelector('.xm-card')).backgroundColor===paper :
+        !sheet.classList.contains('ct-menu'));
+      if (code==='film' || !close) document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+      else close.click();
+      return valid && sheet.classList.contains('out') && (!code || document.activeElement===trigger);
+    },[code,papers[code]]);
+    ok(menuOK,'訊息選單外觀與關閉 '+(code||'還原'));
     ok(!visual[2] && visual[3]>0 && (!code || visual[0]===papers[code]), '角色主題隔離與輸入列 '+(code||'還原'),visual);
   }
   await draft.fill('/搜');
