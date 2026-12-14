@@ -73,3 +73,24 @@ const history=recordHits([],run([A],'星港').active,'turn-1',123)
 assert.deepEqual(Object.keys(history[0]).sort(),['at','cost','id','position','turn'])
 assert.equal(recordHits(history,run([A],'星港').active,'turn-1').length,1)
 assert.equal(recordHits(Array(201).fill(history[0]),[],'turn-2').length,200)
+
+// 共用索引仍區分大小寫、來源與深度，遞迴訊息也不能沿用原訊息的命中值。
+{
+  const entries=[
+    entry('first','STAR',{recursive:true,content:'next',source:'使用者'}),
+    entry('case','STAR',{sensitive:true}),
+    entry('source','star',{source:'角色'}),
+    entry('short','star',{scan:1}),
+    entry('chain','NEXT'),
+    entry('hidden','STAR',{character:'unrelated'})
+  ]
+  const ctx={debug:true,character:'speaker',messages:[{source:'使用者',text:'star'},{source:'角色',text:'hello'}]}
+  const data={books:[{enabled:true,entries}]}
+  const result=select(data,ctx)
+  assert.deepEqual(ids(result),['first','chain'])
+  assert.deepEqual(result.active.map(r=>r.matched),[['STAR'],['NEXT']])
+  entries[0].enabled=false
+  assert.deepEqual(ids(select(data,ctx)),[])
+  ctx.messages[1].text='STAR'
+  assert.deepEqual(ids(select(data,ctx)),['case','source','short'])
+}

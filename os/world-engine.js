@@ -5,6 +5,32 @@ export const words=s=>String(s??'').split(/[,，、\n]/).map(x=>x.trim()).filter
 export const positions=['歷史之前','當前訊息之前','指定深度']
 export function select(data,ctx,state={},random=Math.random){
   const budget=bound(data.budget,8192,2048), rows=[], picks=[], next={}, groups=new Set(), seen=new Set()
+  // 索引只活在這次判斷內，不跨角色、訊息編輯或世界書版本共用。
+  const windows=new Map(), folded=new WeakMap(), terms=new Map()
+  function scanWindow(scan,source){
+    if(!windows.has(scan))windows.set(scan,new Map())
+    const bySource=windows.get(scan)
+    if(!bySource.has(source)){
+      const recent=ctx.messages.slice(-scan)
+      bySource.set(source,source==='全部'?recent:recent.filter(m=>source===m.source))
+    }
+    return bySource.get(source)
+  }
+  function matcher(key,sensitive){
+    const needle=sensitive?key:key.toLowerCase()
+    const id=(sensitive?'1':'0')+needle
+    if(terms.has(id))return terms.get(id)
+    const hits=terms.size<256?new WeakMap():null
+    const test=m=>{
+      if(hits?.has(m))return hits.get(m)
+      if(!sensitive&&!folded.has(m))folded.set(m,m.text.toLowerCase())
+      const found=(sensitive?m.text:folded.get(m)).includes(needle)
+      hits?.set(m,found)
+      return found
+    }
+    if(hits)terms.set(id,test)
+    return test
+  }
   let used=0
   for(const b of data.books){
     for(const e of b.entries){
@@ -26,11 +52,10 @@ export function select(data,ctx,state={},random=Math.random){
         if(prev.cool>1)next[e.id]={cool:prev.cool-1}
         continue
       }
-      const fold=x=>e.sensitive?x:x.toLowerCase()
-      const history=ctx.messages.slice(-Math.max(1,bound(e.scan,40,4))).filter(m=>!e.source||e.source==='全部'||e.source===m.source)
-      if(ctx.debug)row.sourceWindow={scan:Math.max(1,bound(e.scan,40,4)),source:e.source||'全部'}
-      const matches=(m,k)=>fold(m.text).includes(fold(k))
-      const any=k=>history.some(m=>matches(m,k))
+      const scan=Math.max(1,bound(e.scan,40,4)),source=e.source||'全部'
+      const history=scanWindow(scan,source)
+      if(ctx.debug)row.sourceWindow={scan,source}
+      const any=k=>history.some(matcher(k,e.sensitive))
       if(words(e.exclude).some(any)){deny('命中排除詞');continue}
       const sub=words(e.secondary)
       if(sub.length&&!(e.logic==='AND ALL'?sub.every(any):e.logic==='NOT ANY'?!sub.some(any):e.logic==='NOT ALL'?!sub.every(any):sub.some(any))){
@@ -40,14 +65,14 @@ export function select(data,ctx,state={},random=Math.random){
       if(e.regex&&!e.constant){
         try{regex=new RegExp(e.keys,e.sensitive?'u':'iu')}catch{deny('正則格式錯誤');continue}
       }
-      const keys=words(e.keys)
+      const keys=regex?[]:words(e.keys).map(key=>({key,test:matcher(key,e.sensitive)}))
       function hit(messages){
         for(const m of messages){
-          const k=regex?(regex.test(m.text)?e.keys:null):keys.find(k=>matches(m,k))
+          const k=regex?(regex.test(m.text)?e.keys:null):keys.find(k=>k.test(m))?.key
           if(k)return m.source+' · '+k
         }
       }
-      picks.push({e,row,prev,hit,history,sticky:prev.left>0})
+      picks.push({e,row,prev,hit,history,keys,sticky:prev.left>0})
     }
   }
   picks.sort((a,b)=>(b.e.priority-a.e.priority)||(a.e.order-b.e.order))
@@ -63,7 +88,7 @@ export function select(data,ctx,state={},random=Math.random){
         row.level=level
         if(level||(!sticky&&!e.constant&&!e.conditional)){
           const candidates=level?links:history
-          row.matched=e.regex?[e.keys]:[...new Set(words(e.keys).filter(k=>candidates.some(m=>e.sensitive?m.text.includes(k):m.text.toLowerCase().includes(k.toLowerCase()))))]
+          row.matched=e.regex?[e.keys]:[...new Set(item.keys.filter(k=>candidates.some(k.test)).map(k=>k.key))]
         }
       }
       item.done=true
