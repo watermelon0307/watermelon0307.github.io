@@ -1132,13 +1132,37 @@
     }
     tiles=[]; tileMode='';
   }
+  const geometryKey='warmth.os.geometry.v1';
+  function savedGeometry(){
+    try{
+      const data=JSON.parse(localStorage.getItem(geometryKey));
+      if(data&&typeof data==='object'&&!Array.isArray(data))return data;
+    }catch{}
+    return null;
+  }
+  function readBox(page){
+    const rect=savedGeometry()?.[page];
+    if(!Array.isArray(rect)||rect.length!==4||!rect.every(Number.isFinite))return null;
+    const [x,y,w,h]=rect;
+    return {x,y,w,h};
+  }
+  function persistBoxes(items,boxes=savedGeometry()){
+    if(!boxes)return;
+    for(const item of items){
+      if(!item.freeBox)continue;
+      const {x,y,w,h}=item.freeBox;
+      boxes[item.page]=[x,y,w,h];
+    }
+    try{localStorage.setItem(geometryKey,JSON.stringify(boxes));}
+    catch{toast('無法保存視窗位置');}
+  }
   function fitTiles(){
     if(!tiles.length)return;
     if(tileMode==='free'){
       const W=layer.clientWidth,H=layer.clientHeight;
       if(W<640 || H<340)return leaveTiles();
       tiles.forEach((win,i)=>{
-        const box=win.freeBox ||= {x:16+i*64,y:12+i*48,w:W*.57,h:H*.7};
+        const box=win.freeBox ||= readBox(win.page) || {x:16+i*64,y:12+i*48,w:W*.57,h:H*.7};
         box.w=Math.max(320,Math.min(W,box.w));
         box.h=Math.max(340,Math.min(H,box.h));
         box.x=Math.max(0,Math.min(W-box.w,box.x));
@@ -1208,13 +1232,14 @@
     b.onpointermove=e=>{
       if(start&&b.hasPointerCapture(e.pointerId))adjust(start,e.clientX-start.left,e.clientY-start.top);
     };
-    b.onlostpointercapture=()=>{start=null;};
+    b.onlostpointercapture=()=>{start=null;persistBoxes([win]);};
     b.onkeydown=e=>{
       const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
       if(!delta)return;
       e.preventDefault(); e.stopPropagation();
       const step=e.shiftKey?1:12;
       adjust(win.freeBox,delta[0]*step,delta[1]*step);
+      persistBoxes([win]);
     };
     win.el.append(b);
   }
@@ -1263,6 +1288,17 @@
         dialog.append(b);
       }
       if(tileMode==='free'){
+        const remember=document.createElement('button');
+        remember.type='button'; remember.dataset.rememberBoxes='';
+        const enabled=!!savedGeometry();
+        remember.textContent=enabled?'停止記住並清除視窗位置':'在此瀏覽器記住視窗位置與大小';
+        remember.onclick=()=>{
+          dialog.close();
+          if(!enabled)return persistBoxes(tiles,{});
+          try{localStorage.removeItem(geometryKey);}
+          catch{toast('無法清除視窗位置');}
+        };
+        dialog.append(remember);
         const max=document.createElement('button');
         max.type='button'; max.dataset.maxWindow='';
         const expanded=w.el.classList.contains('wos-max');
