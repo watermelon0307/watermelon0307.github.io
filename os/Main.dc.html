@@ -3,6 +3,8 @@
 <meta charset="utf-8">
 <script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
 <script src="../yw-composer.js"></script>
+<script src="character-theme.js"></script>
+<link rel="stylesheet" href="character-theme.css">
 <title>聊天</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="bridge.css">
@@ -2542,7 +2544,7 @@ class Component extends DCLogic {
       newOpts: this.ORDER.map((k) => ({ n: '邀請 ' + C[k].name + ' 一起聽', d: s.together === k ? '正在一起聽' : '直接在聊天室送出邀請', mark: C[k].mark, bg: C[k].av[s.npc[k].av % 4], ink: C[k].ink, run: () => { this.openChat(k); this.later(560, () => this.invite(k)); } })),
       chv: { t: s.view === 'chat' ? 'none' : 'translateX(104%)', vis: s.view === 'chat' ? 'visible' : 'hidden', shift: (s.side ? -60 : (s.sdrag ? s.sdx * 0.18 : 0)).toFixed(1), shTr: s.sdrag ? 'none' : 'transform .45s cubic-bezier(.2,.9,.2,1)', tabOp: s.side ? 0 : 1, hintOp: s.hint && !s.call && s.view === 'chat' && !s.side ? 1 : 0 },
       toInbox: () => this.setState({ view: 'inbox', side: false, sheet: '' }),
-      cs: { id: csId, shape: LK.shape === 'soft' ? 'def' : 'custom', dark: thK === 'mist' ? '' : 'cs-dark', form: '' },
+      cs: { id: csId, shape: LK.shape === 'soft' ? 'def' : 'custom', dark: thK === 'mist' ? '' : 'cs-dark', form: window.YWCharacterTheme?.className(this.__live?.charOf?.[s.who]?.id) || '' },
       fm: { on: false, label: '', to: '', aria: '', go: () => {} },
       t, npc: { name, mark: ch.mark, bg: ch.av[np.av % 4], ink: ch.ink, ringB: ch.ringB, deco: ch.deco, decoC: ch.decoC, dot: ch.dot, sig: ch.sigs[np.sig], line: s.typing === who ? '輸入中…' : (lbOn ? '和你一起聽〈' + lsong.t + '〉' : ch.status + ' · ' + ch.sigs[np.sig]), lineC: s.typing === who || lbOn ? 'var(--c-ok, #7FE3BD)' : t.muted },
       msgs, typing: s.typing === who, draft: s.draft, ph: '傳訊息給 ' + name + '…',

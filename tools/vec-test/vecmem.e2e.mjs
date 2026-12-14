@@ -344,6 +344,18 @@ async function run(BR) {
       return preSearchApi(path,opts);
     };
   });
+  for (const code of ['letter','velvet','']) {
+    await draft.fill('/');
+    await dm.locator('#yw-theme-picker').evaluate(el=>el.click(),null,{timeout:4000});
+    await dm.locator('#ct-picker [data-theme="'+code+'"]').evaluate(el=>el.click());
+    await dm.waitForFunction(c=>document.querySelector('.cr-room').classList.contains(c?'ct-'+c:'ct-active')===!!c,code,{timeout:4000});
+    const visual=await dm.evaluate(()=>{
+      const room=document.querySelector('.cr-room'), style=getComputedStyle(room.querySelector('.cr-inbar'));
+      const i=WOS.instance(), other=Object.keys(i.__live.charOf).find(k=>k!==i.state.who);
+      return [style.backgroundColor,style.color,YWCharacterTheme.className(i.__live.charOf[other]?.id),room.querySelector('#draft').clientWidth];
+    });
+    ok(!visual[2] && visual[3]>0 && (!code || visual[0]===(code==='letter'?'rgb(255, 248, 229)':'rgb(41, 27, 49)')), '角色主題隔離與輸入列 '+(code||'還原'),visual);
+  }
   await draft.fill('/搜');
   const choice=dm.locator('#yw-commands [data-command="search"]');
   await choice.evaluate(el=>el.click());
@@ -363,7 +375,7 @@ async function run(BR) {
   ok(scoped,'私聊 /search 僅查當前對話，不發送訊息');
   await draft.fill('/');
   ok(await dm.evaluate(()=>localStorage.getItem('warmth.chat.recentCommands')==='["search"]'
-    && document.querySelector('#yw-commands button').textContent.includes('最近使用')),
+    && document.querySelector('#yw-commands [data-command]').textContent.includes('最近使用')),
     '最近使用只儲存指令名稱');
   await dm.locator('#yw-edit-aliases').evaluate(el=>el.click());
   const editor=dm.locator('#yw-aliases');

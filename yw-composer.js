@@ -224,6 +224,13 @@ window.ywDraftImage = function (id, preview, warn) {
       edit.textContent='＋ 自訂快捷指令';
       edit.onclick=()=>manage(box);
       menu.append(edit);
+      if (box.id === "draft" && window.YWCharacterTheme) {
+        const theme=edit.cloneNode(false);
+        theme.id="yw-theme-picker";
+        theme.textContent="角色聊天主題";
+        theme.onclick=()=>{ close(); window.YWCharacterTheme.choose(); };
+        menu.prepend(theme);
+      }
     }
     document.body.append(menu);
   }
