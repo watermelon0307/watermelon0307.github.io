@@ -497,6 +497,27 @@ try {
     const db = YWVecMem._app().db;
     return ['characters', 'conversations', 'memories'].map(table => db.get('SELECT COUNT(*) AS n FROM ' + table).n);
   });
+  const draftCheck = await editor.evaluate(() => {
+    const C = YWCreate, key = 'warmth.create.drafts';
+    C.saveDraft(true);
+    const saved = JSON.parse(localStorage.getItem(key)).find(d => d.id === C.S.d.id);
+    const label = document.querySelector('[data-saved]').textContent;
+    const setItem = Storage.prototype.setItem;
+    try {
+      Storage.prototype.setItem = function (k, v) {
+        if (k === key) throw new DOMException('test', 'QuotaExceededError');
+        return setItem.call(this, k, v);
+      };
+      C.goBack();
+      return { saved: saved.memories, label, live: C.S.d.memories[1], view: C.S.view,
+        failed: document.querySelector('[data-saved]').textContent };
+    } finally { Storage.prototype.setItem = setItem; }
+  });
+  assert.deepEqual(draftCheck.saved, ['喜歡在公園散步', '']);
+  assert.match(draftCheck.label, /遮蔽或略過/);
+  assert.match(draftCheck.live, /TestCredential/);
+  assert.equal(draftCheck.view, 'adv');
+  assert.match(draftCheck.failed, /未儲存/);
   const initial = await counts();
   const createButton = creator.locator('[data-act="create"]:visible').first();
   let createWarning;

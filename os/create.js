@@ -164,6 +164,26 @@
   function drafts() { var L = lsGet(DKEY, []); return Array.isArray(L) ? L : []; }
   function hasContent(d) { return !!(d.name || d.intro || d.occupation || d.tags.length || d.avatar || d.background || d.social.nick); }
   var saveT = 0;
+  var draftStatus = new WeakMap();
+  function draftLabel(d) {
+    return draftStatus.get(d) || '';
+  }
+  function draftCopy(d) {
+    var changed = false;
+    var memories = d.memories.map(function (text) {
+      if (!text) return '';
+      try {
+        var check = window.parent.ywMind.pm.secrets(String(text));
+        if (check.hard === false && typeof check.clean === 'string') {
+          if (check.clean !== text) changed = true;
+          return check.clean;
+        }
+      } catch (e) { /* 無法檢查時不把這條記憶寫入草稿 */ }
+      changed = true;
+      return '';
+    });
+    return { value: Object.assign({}, d, { memories: memories }), changed: changed };
+  }
   function saveDraft(now) {
     // 角色設定（改已經建好的角色）：不存進「我的草稿」，交給 create-edit.js 記「還沒儲存」
     if (S.edit) { if (EXT.editDirty) EXT.editDirty(now); return; }
@@ -173,11 +193,17 @@
       if (!d || S.view === 'done') return;
       d.at = Date.now();
       var L = drafts().filter(function (x) { return x && x.id !== d.id; });
-      if (hasContent(d)) L.unshift(d);
-      lsSet(DKEY, L.slice(0, 20));
-      var s = $('[data-saved]'); if (s) { s.textContent = hasContent(d) ? '草稿已儲存' : ''; }
+      var saved = hasContent(d) ? draftCopy(d) : null;
+      if (saved) L.unshift(saved.value);
+      var ok = lsSet(DKEY, L.slice(0, 20));
+      var label = !ok ? '草稿未儲存，請檢查裝置空間' : !saved ? '' :
+        saved.changed ? '草稿已存，部分記憶已遮蔽或略過' : '草稿已儲存';
+      if ((!ok || (saved && saved.changed)) && label !== draftLabel(d)) toast(label);
+      draftStatus.set(d, label);
+      var s = $('[data-saved]'); if (s) s.textContent = label;
+      return ok;
     };
-    if (now) run(); else saveT = setTimeout(run, 450);
+    if (now) return run(); else saveT = setTimeout(run, 450);
   }
   function dropDraft(id) { lsSet(DKEY, drafts().filter(function (x) { return x && x.id !== id; })); }
 
@@ -539,7 +565,7 @@
   // ----- 快速創建 -----
   function renderQuick() {
     var d = S.d, st = d.step, T = STEPS[st];
-    topBar(backBtn(st ? '上一步' : '回到入口'), '快速創建', T[1], '<span class="cr-pill saved" data-saved>' + (hasContent(d) ? '草稿已儲存' : '') + '</span>');
+    topBar(backBtn(st ? '上一步' : '回到入口'), '快速創建', T[1], '<span class="cr-pill saved" data-saved>' + (draftLabel(d)) + '</span>');
     var h = '<div><div class="cr-prog" aria-hidden="true">' + STEPS.map(function (x, i) { return '<i class="' + (i <= st ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
       '<div class="cr-step-h"><small>' + (st + 1) + ' / ' + STEPS.length + '</small><h2>' + T[0] + '</h2><p>' + T[2] + '</p></div>';
     if (st === 0) {
@@ -619,7 +645,7 @@
     root.insertBefore(nav, main.nextSibling);
     var cur = nav.querySelector('[aria-current="true"]');
     if (cur) { try { nav.scrollLeft = Math.max(0, cur.offsetLeft - 140); } catch (e) { /* 略過 */ } }
-    var h = '<div><div class="cr-step-h"><small>' + (i + 1) + ' / ' + SECS.length + '</small><h2>' + S0[1] + '</h2>' + '<p><span data-saved>' + (ED ? ED.state : hasContent(d) ? '草稿已儲存' : '') + '</span></p></div>';
+    var h = '<div><div class="cr-step-h"><small>' + (i + 1) + ' / ' + SECS.length + '</small><h2>' + S0[1] + '</h2>' + '<p><span data-saved>' + (ED ? ED.state : draftLabel(d)) + '</span></p></div>';
     h += advSection(d.sec);
     if (ED && ED.after) h += ED.after(d.sec);
     if (i === SECS.length - 1 && !ED) h += shareCard();
@@ -1456,7 +1482,7 @@
     if (!sheet.hidden) { closeSheet(); return; }
     if (S.edit && S.view === 'adv' && EXT.editBack) { EXT.editBack(); return; }
     if (S.view === 'quick' && S.d.step > 0) { S.d.step--; saveDraft(); render(); return; }
-    if (S.view === 'quick' || S.view === 'adv') { saveDraft(true); S.view = 'entry'; render(); return; }
+    if (S.view === 'quick' || S.view === 'adv') { if (saveDraft(true) === false) return; S.view = 'entry'; render(); return; }
     if (S.view === 'entry' || S.view === 'done') { leave(); return; }
     if (EXT.back[S.view] && EXT.back[S.view]() !== false) return;
     S.view = 'entry'; render();
