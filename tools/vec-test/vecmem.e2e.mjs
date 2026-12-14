@@ -113,6 +113,50 @@ async function run(BR) {
   ok(made.status === 200 && made.body && made.body.character, '建立角色', made);
   const cid = made.body.character.id, conv = made.body.conversationId;
 
+  if(process.env.BUILD_QUEUE_ONLY){
+    const ids=[cid];
+    for(const name of ['小雨','小冬','小夏']){
+      const r=await api(p,'/api/characters',{body:{name,data:{age:25}}});
+      ids.push(r.body.character.id);
+    }
+    const report=await p.evaluate(async ([ids,conv])=>{
+      const V=YWVecMem,db=V._app().db;
+      V.setCfg({mode:'local'});
+      db.tx(()=>{for(let i=0;i<320;i++) db.run('INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?,?,?)','batch_'+i,conv,null,0,'user','text','我們明天去植物園散步第'+i+'次','{}',Date.now()+i)});
+      let runs=0,peak=0,clearing,done=false;
+      const jobs=ids.map((id,i)=>V.rebuild(id,step=>{
+        if(step.phase==='read')peak=Math.max(peak,++runs);
+        if(step.phase==='done'){runs--;if(!i)done=true}
+        if(!i && step.phase==='local' && !clearing){
+          runs--;
+          clearing=V.clear(id).then(()=>V.sync(id,true));
+        }
+      }));
+      const shared=V.rebuild(ids[0])===jobs[0];
+      const all=Promise.allSettled(jobs);
+      V.setEnabled(ids[3],false);
+      const states=(await all).map(r=>r.status);
+      await clearing;
+      await new Promise(r=>setTimeout(r,100));
+      const after=(await V.count(ids[0])).msg;
+      let deletion;
+      const cancelled=await V.rebuild(ids[0],step=>{
+        if(step.phase!=='local'||deletion)return;
+        db.run('UPDATE messages SET deleted_at=? WHERE id=?',Date.now(),'batch_319');
+        deletion=V.forget('msg','batch_319');
+      }).then(()=>false,()=>true);
+      await deletion;
+      const restored=await V.rebuild(ids[0]);
+      return {shared,peak,states,after,done,cancelled,total:restored.msg,busy:ids.some(id=>V.building(id))};
+    },[ids,conv]);
+    console.log(report);
+    ok(report.shared && report.peak===2,'同角色重用工作，跨角色最多兩個');
+    ok(report.states.join(',')==='rejected,fulfilled,fulfilled,rejected','清除與停用取消，其他角色繼續');
+    ok(!report.done && report.after===0,'清除後立即恢復同步也不重寫舊訊息');
+    ok(report.cancelled && report.total===319 && !report.busy,'刪除單則中斷舊工作，再次重建只保留 319 則');
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();return;
+  }
   if(process.env.PERF_PANEL_ONLY){
     const settings=await page(p,'Settings.dc.html');
     const show=async()=>{await settings.locator('[data-wos="perf"]').first().evaluate(b=>b.click());await p.waitForSelector('#yw-perf[open]',{timeout:4000})};

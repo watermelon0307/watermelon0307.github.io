@@ -216,7 +216,7 @@
   function setCfg(o) { var c = cfg(); if (o && o.mode) c.mode = o.mode === 'local' ? 'local' : 'auto'; if (o && o.model !== undefined) c.model = str(o.model).trim().slice(0, 80); ls(LSK, c); return c; }
   // 每位角色的開關（預設開）：warmth.vec.on { off: { 角色 id: 1 } }
   function enabled(cid) { var o = ls(ONK); return !!cid && !(o && o.off && o.off[cid]); }
-  function setEnabled(cid, on) { if (!on) { delete LAST[cid]; delete queue[cid]; } var o = ls(ONK) || {}; o.off = o.off || {}; if (on) delete o.off[cid]; else o.off[cid] = 1; ls(ONK, o); }
+  function setEnabled(cid, on) { if (!on) { cancelBuild(cid); delete LAST[cid]; delete queue[cid]; } var o = ls(ONK) || {}; o.off = o.off || {}; if (on) delete o.off[cid]; else o.off[cid] = 1; ls(ONK, o); }
 
   /* ================= 頁內後端 ================= */
   var APP = null;
@@ -427,10 +427,10 @@
     return CACHE[cid];
   }
   function key(cid, type, id) { return cid + '|' + type + '|' + id; }
-  function putAll(cid, recs) {
+  function putAll(cid, recs, valid) {
     if (!recs.length) return Promise.resolve();
     return load(cid).then(function (m) {
-      if (HOLD[cid] || !allowed(cid)) return;
+      if ((valid && !valid()) || HOLD[cid] || !allowed(cid)) return;
       recs.forEach(function (r) { m.set(r.k, r); });
       return tx('readwrite', function (s) { recs.forEach(function (r) { s.put(r); }); }).catch(function () { /* 只留在記憶體裡也能用 */ });
     });
@@ -446,22 +446,23 @@
     return { k: key(cid, type, it.id), cid: cid, type: type, id: it.id, conv: it.conv || null, sender: it.sender || null, at: it.at || 0, imp: it.importance || null, text: text, h: h32(text), lv: embedLocal(text), av: null, as: null };
   }
   // 補上你的 AI 的向量（失敗就算了，本機的已經有）
-  function fillApi(cid, recs, onStep) {
+  function fillApi(cid, recs, onStep, valid) {
     var conf = apiConf(cid);
     if (!conf.ok) return Promise.resolve(0);
     var need = recs.filter(function (r) { return r.as !== conf.sig; }), done = 0, B = 64;
     function step(i) {
-      if (i >= need.length || HOLD[cid] || !allowed(cid)) return Promise.resolve(done);
+      if (i >= need.length || (valid && !valid()) || HOLD[cid] || !allowed(cid) || apiConf(cid).sig !== conf.sig) return Promise.resolve(done);
       var part = need.slice(i, i + B);
       return embedApi(conf, part.map(function (r) { return r.text; }), 30000).then(function (vs) {
         // 等待雲端計算期間可能已編輯、刪除或重建，舊向量不能把過期資料寫回。
         return load(cid).then(function (m) {
+          if ((valid && !valid()) || HOLD[cid] || !allowed(cid) || apiConf(cid).sig !== conf.sig) return;
           var current = part.filter(function (r, j) {
             if (m.get(r.k) !== r) return false;
             r.av = vs[j]; r.as = conf.sig; return true;
           });
           done += current.length;
-          return putAll(cid, current);
+          return putAll(cid, current, valid);
         }).then(function () { onStep && onStep(done, need.length); return step(i + B); });
       }, function () { return done; });
     }
@@ -527,6 +528,7 @@
       } else if (ev.type === 'messages_removed') {
         if (!Array.isArray(ev.ids)) return;
         convOwners(ev.conversationId).forEach(function (c2) {
+          cancelBuild(c2);
           invalidateNote(c2, ev.ids);
           if (queue[c2]) ev.ids.forEach(function (id) { delete queue[c2][key(c2, 'msg', id)]; });
           delKeys(c2, ev.ids.map(function (id) { return key(c2, 'msg', id); }));
@@ -546,6 +548,7 @@
   // 頁內後端刪記憶／封存時呼叫（type 'mem'），也可以刪單一訊息（type 'msg'）
   async function forgetMemories(cid, ids) {
     if (!ids.length) return true;
+    cancelBuild(cid);
     invalidateNote(cid, ids);
     var keys = ids.map(function (id) { return key(cid, 'mem', id); });
     if (queue[cid]) keys.forEach(function (k) { delete queue[cid][k]; });
@@ -562,6 +565,7 @@
     if (APP && type === 'msg') { var r2 = q1('SELECT conversation_id FROM messages WHERE id = ?', id); cids0 = r2 ? convOwners(r2.conversation_id) : null; if (cids0 && cids0.length) cid = cids0[0]; else cids0 = null; }
     var cids = cids0 || (cid ? [cid] : Object.keys(CACHE));
     return Promise.all(cids.map(function (c) {
+      if (cid) cancelBuild(c);
       invalidateNote(c, [id]);
       var k = key(c, type, id);
       if (queue[c]) delete queue[c][k];
@@ -573,6 +577,7 @@
   }
   function clear(cid) {
     cid = String(cid || ''); if (!cid) return Promise.resolve(0);
+    cancelBuild(cid);
     delete LAST[cid]; delete queue[cid]; HOLD[cid] = 1;
     return load(cid).then(function (m) {
       var n = m.size; m.clear();
@@ -595,21 +600,63 @@
       var m = r[0], n = 0; r[1].forEach(function (x) { if (!m.has(key(cid, 'msg', x.id)) && msgText(x)) n++; }); return n;
     });
   }
-  var building = {};
+  // 每個角色只保留一個重建要求，跨角色最多同時兩個。取消後立即容許重新排隊。
+  var building = Object.create(null), waiting = [], running = 0;
+  function cancelBuild(cid) {
+    var job = building[cid];
+    if (!job) return;
+    delete building[cid];
+    var index = waiting.indexOf(job);
+    if (index >= 0) waiting.splice(index, 1);
+    job.reject(new Error('索引重建已停止'));
+  }
+  function drainBuilds() {
+    while (running < 2 && waiting.length) {
+      const job = waiting.shift();
+      running++;
+      Promise.resolve().then(job.run).finally(function () {
+        running--;
+        if (building[job.cid] === job) delete building[job.cid];
+        drainBuilds();
+      }).then(job.resolve,job.reject);
+    }
+  }
   // 一鍵重建：記憶＋這位角色所有一對一對話。onProgress({ phase, done, total })
   function rebuild(cid, onProgress) {
     cid = String(cid || '');
     if (!cid) return Promise.reject(new Error('沒有指定角色'));
-    if (building[cid]) return building[cid];
+    if (building[cid]) return building[cid].promise;
     var tell = function (phase, done, total) { try { onProgress && onProgress({ phase: phase, done: done, total: total }); } catch (e) { /* 略過 */ } };
     if (!allowed(cid)) return Promise.reject(new Error(enabled(cid) ? '這位角色的長期記憶關著，不建索引' : '向量記憶關著'));
-    tell('read', 0, 0); delete HOLD[cid];
-    building[cid] = Promise.all([load(cid), activeMems(cid), allMsgs(cid)]).then(function (r) {
+    var job = { cid: cid, app: APP };
+    job.promise = new Promise(function (resolve,reject) {
+      job.resolve = resolve;
+      job.reject = reject;
+    });
+    function valid() { return building[cid] === job && APP === job.app; }
+    function check() {
+      if (!valid() || !allowed(cid)) throw new Error('索引重建已停止');
+    }
+    job.run = function () {
+      check();
+      delete HOLD[cid];
+      tell('read', 0, 0);
+      return buildIndex(cid, tell, check, valid);
+    };
+    building[cid] = job;
+    waiting.push(job);
+    drainBuilds();
+    return job.promise;
+  }
+  function buildIndex(cid, tell, check, valid) {
+    return Promise.all([load(cid), activeMems(cid), allMsgs(cid)]).then(function (r) {
+      check();
       var m = r[0], recs = [], want = {};
       r[1].forEach(function (x) { var t = memText(x); if (t) recs.push(['mem', x, t]); });
       r[2].forEach(function (x) { var t = msgText(x); if (t) recs.push(['msg', x, t]); });
       var total = recs.length, out = [], i = 0;
       function chunk() {
+        check();
         var part = [];
         for (var n = 0; n < 150 && i < total; n++, i++) {
           var it = recs[i], k = key(cid, it[0], it[1].id), old = m.get(k);
@@ -617,23 +664,25 @@
           if (old && old.h === h32(it[2])) { out.push(old); continue; }   // 沒變的不重算（你的 AI 的向量也留著）
           var nr = rec(cid, it[0], it[1], it[2]); part.push(nr); out.push(nr);
         }
-        return putAll(cid, part).then(function () {
+        return putAll(cid, part, valid).then(function () {
+          check();
           tell('local', i, total);
           if (i < total) return new Promise(function (ok) { setTimeout(ok, 0); }).then(chunk);
         });
       }
       return chunk().then(function () {
+        check();
         var drop = []; m.forEach(function (v, k) { if (!want[k]) drop.push(k); });
         return delKeys(cid, drop);
       }).then(function () {
+        check();
         var conf = apiConf(cid);
         if (!conf.ok) return 0;
         var need = out.filter(function (x) { return x.as !== conf.sig; }).length;
         tell('api', 0, need);
-        return fillApi(cid, out, function (d, t) { tell('api', d, t); });
-      }).then(function (apiN) { return count(cid).then(function (c) { c.apiNew = apiN || 0; tell('done', total, total); return c; }); });
-    }).then(function (x) { delete building[cid]; return x; }, function (e) { delete building[cid]; throw e; });
-    return building[cid];
+        return fillApi(cid, out, function (d, t) { if (valid()) tell('api', d, t); }, valid);
+      }).then(function (apiN) { return count(cid).then(function (c) { check(); c.apiNew = apiN || 0; tell('done', total, total); return c; }); });
+    });
   }
   function isBuilding(cid) { return !!building[cid]; }
 

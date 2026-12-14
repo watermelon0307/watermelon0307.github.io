@@ -74,10 +74,17 @@
         MM.render(); return;
       case 'rebuild':
         b.disabled = true;
-        V.rebuild(cid, progress).then(function (c) {
+        V.rebuild(cid, function (p) { if (S.cid === cid) progress(p); }).then(function (c) {
           toast('重建好了：' + c.total + ' 筆' + (c.apiNew ? '（' + c.apiNew + ' 筆用你的 AI）' : ''));
           if (S.cid === cid) { fill(); var bt = document.querySelector('[data-vm="rebuild"]'); if (bt) bt.disabled = false; setTimeout(function () { var x = document.getElementById('mv-prog'); if (x) x.hidden = true; }, 1600); }
-        }, function (e) { toast(e && e.message ? e.message : '沒有重建成功'); b.disabled = false; });
+        }, function (e) {
+          if (S.cid !== cid || V.building(cid)) return;
+          var prog = document.getElementById('mv-prog');
+          if (prog) prog.hidden = true;
+          toast(e && e.message ? e.message : '沒有重建成功');
+          b.disabled = false;
+          fill();
+        });
         return;
       case 'clear':
         if (!confirm('清除 ' + S.ch.name + ' 的向量索引？記憶和對話都不會動，之後可以再重建。')) return;
