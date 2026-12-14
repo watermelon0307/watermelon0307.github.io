@@ -198,11 +198,25 @@
     document.addEventListener('keydown', function (e) { if (/^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End| )$/.test(e.key) && !/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) onInput(); }, true);
 
     // 保險：有些變化（字型載完、CSS 動畫改高度、整個畫面重畫換了捲動區）不會觸發上面任何一個，每 0.5 秒對齊一次
-    setInterval(function () {
+    function alignVisible() {
       var el = cur();
       if (el && active() && stick && !touching && gapOf(el) > 2) toEnd(el);
       paint();
-    }, 500);
+    }
+    var alignTimer = 0;
+    function watchAlignment() {
+      if (document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) {
+        clearInterval(alignTimer);
+        alignTimer = 0;
+      } else if (!alignTimer) {
+        alignTimer = setInterval(alignVisible, 500);
+        soon(false);
+      }
+    }
+    ['wos:shown','wos:hidden','wos:covered','wos:uncovered','visibilitychange'].forEach(function (event) {
+      document.addEventListener(event, watchAlignment);
+    });
+    watchAlignment();
 
     return {
       force: function () { soon(true); },

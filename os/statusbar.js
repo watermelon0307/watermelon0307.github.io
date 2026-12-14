@@ -82,23 +82,28 @@
 
   // ---------- 掛在主畫面 ----------
   var box = null, cur = null, timer = 0;
-  function redraw() { if (box && cur) box.innerHTML = html(cur); }
+  function redraw() { if (box && cur && !document.hidden && !document.documentElement.matches(".wos-parked,.wos-covered")) box.innerHTML = html(cur); }
   function sync() {
+    clearInterval(timer);
+    timer = 0;
+    if (document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) return;
     cur = read();
-    if (!cur) { if (box) box.hidden = true; clearInterval(timer); timer = 0; return; }
+    if (!cur) { if (box) box.hidden = true; return; }
     if (!box) {
       box = document.createElement('div'); box.id = 'ysb-home'; box.setAttribute('aria-hidden', 'true');
       box.style.cssText = 'position:fixed;z-index:2147483000;left:0;right:0;top:0;padding-top:env(safe-area-inset-top);pointer-events:none';
       (document.body || document.documentElement).appendChild(box);
     }
     box.hidden = false; redraw();
-    clearInterval(timer); timer = setInterval(redraw, cur.seconds ? 1000 : 15000);
+    if (cur.time !== 'off' || cur.date !== 'off') timer = setInterval(redraw, cur.seconds ? 1000 : 15000);
   }
   function mount() {
     style(document);
     if (document.body) sync(); else document.addEventListener('DOMContentLoaded', sync);
     window.addEventListener('storage', function (e) { if (!e.key || /(^|:)warmth\.home\.statusbar$/.test(e.key)) sync(); });
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
+    ['wos:shown','wos:hidden','wos:covered','wos:uncovered','visibilitychange'].forEach(function (event) {
+      document.addEventListener(event, sync);
+    });
   }
   window.YWStatusBar = { KEY: KEY, DEF: DEF, norm: norm, read: read, html: html, css: function (doc) { style(doc || document); }, mount: mount };
   var me = document.currentScript;
