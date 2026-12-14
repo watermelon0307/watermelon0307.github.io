@@ -7,6 +7,7 @@ try {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const scripts = ['vendor/supabase-js.2.119.2.js', 'yowen-supabase.js', 'yowen-id.js'];
   const errors = [];
+  let rejectGlobal = false;
   await context.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== 'https://warmth.test') return route.abort();
@@ -19,6 +20,9 @@ try {
       const { email } = request.postDataJSON();
       const id = email.split('@')[0];
       return route.fulfill({ json: { user: { id, email }, access_token: 'test-' + id, refresh_token: 'fixture-' + id, expires_in: 3600, token_type: 'bearer' } });
+    }
+    if (name === 'auth/v1/logout' && rejectGlobal && url.searchParams.get('scope') === 'global') {
+      return route.fulfill({ status: 400, json: { message: 'fixture failure' } });
     }
     if (name === 'auth/v1/logout') return route.fulfill({ status: 204 });
     return route.abort();
@@ -50,6 +54,22 @@ try {
   await tabs[1].reload();
   await tabs[1].evaluate(() => YowenID.ready());
   assert.equal(await tabs[1].evaluate(() => YowenID.status().signedIn), false);
+  for (const fail of [false, true]) {
+    await tabs[0].evaluate(async () => (await YowenID.provider()).loginPassword({ target: 'again@example.test', password: 'fixture' }));
+    for (const page of tabs) await page.waitForFunction(() => YowenID.session().id === 'again');
+    if (fail) {
+      rejectGlobal = true;
+      await assert.rejects(tabs[0].evaluate(() => YowenID.logoutAll()), /fixture failure/);
+      for (const page of tabs) assert.equal(await page.evaluate(() => YowenID.status().signedIn), true);
+    }
+    // SDK 結束工作階段，沒有使用者按下登出的意圖。
+    await tabs[0].evaluate(async () => (await YowenID.provider()).logout());
+    for (const page of tabs) {
+      await page.waitForFunction(() => YowenID.status().expired, null, { timeout: 5000 });
+      assert.equal(await page.evaluate(() => YowenID.status().signedIn), false);
+    }
+    console.log(fail ? '全裝置登出失敗後能辨識登入失效' : '快速重新登入後能辨識登入失效');
+  }
   assert.deepEqual(errors, []);
   console.log('雙分頁登出並重新載入後仍為登出狀態');
 } finally {

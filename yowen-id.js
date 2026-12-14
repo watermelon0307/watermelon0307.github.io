@@ -615,6 +615,7 @@
     unmount();
     if (lastAuthenticatedId === account.id) return;
     lastAuthenticatedId = account.id;
+    try { localStorage.removeItem(LS_INTENT); } catch { /* 儲存空間不可用 */ }
     document.dispatchEvent(new CustomEvent("yowen:authenticated", {
       detail: { id: account.id, login: account.login, nick: account.nick, via, mode: authMode },
     }));
@@ -646,7 +647,11 @@
       return { id: String(user.id), login, nick: String(user.user_metadata?.nick ?? user.user_metadata?.name ?? "").trim() || login.split("@")[0] };
     } catch { return null; }
   }
-  function markIntent() { try { localStorage.setItem(LS_INTENT, String(Date.now())); } catch { /* 略過 */ } }
+  function markIntent() {
+    const stamp = String(Date.now());
+    try { localStorage.setItem(LS_INTENT, stamp); } catch { /* 略過 */ }
+    return stamp;
+  }
   function recentIntent() { try { return Date.now() - Number(localStorage.getItem(LS_INTENT) || 0) < 60000; } catch { return false; } }
 
   async function logout() {
@@ -668,9 +673,16 @@
   // 登出所有裝置：伺服器讓這個帳號所有的登入憑證失效（別台下次換憑證時就會出現「登入已過期」），這台也登出
   async function logoutAll() {
     if (!supabase) return logout();
-    markIntent();
+    const intent = markIntent();
     const original = cloudAccount;
-    await (await cloudProvider()).logoutAll();
+    try {
+      await (await cloudProvider()).logoutAll();
+    } catch (error) {
+      try {
+        if (localStorage.getItem(LS_INTENT) === intent) localStorage.removeItem(LS_INTENT);
+      } catch { /* 儲存空間不可用 */ }
+      throw error;
+    }
     if (original !== cloudAccount) return;
     const previous = session();
     setStatus({ expired: false, offline: "" });
