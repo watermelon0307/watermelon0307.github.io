@@ -719,6 +719,7 @@
     function translate(txt, sub) {
       var src = guessLang(txt), ui = uiLang(), def = (src === 'zh' && /^zh/.test(ui)) || src === ui ? 'en' : ui;
       if (src === 'en' && def === 'en') def = 'zh-Hant';
+    def = window.WarmthLanguages?.get('target') || def;
       var paint = function (target, body) {
         return '<div class="xm-peek"><b>翻譯</b><p>' + esc(txt).slice(0, 300) + '</p></div><div class="xm-chips">' + TL.map(function (l) { return '<button type="button" class="xm-chip" data-xm="to" data-v="' + l[0] + '" aria-pressed="' + (l[0] === target) + '">' + l[1] + '</button>'; }).join('') + '</div>' +
           '<div class="xm-tr" aria-live="polite">' + body + '</div><div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button><button type="button" class="xm-btn p" data-xm="cp">複製譯文</button></div>';

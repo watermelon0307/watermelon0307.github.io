@@ -60,6 +60,9 @@
   }
   function of(ch) {
     var d = dataOf(ch), raw = d && d.nativeLang, v = norm(raw);
+    var pref = globalThis.WarmthLanguages?.get('reply');
+    if (pref && pref.startsWith('zh')) return null;
+    if (pref) v = { code: pref, subs: v ? v.subs : true };
     if (!v && (raw === undefined || raw === null || raw === '')) v = fromVoice(d);
     if (!v || v.code === 'zh') return null;
     var L = LANGS[v.code];
@@ -162,16 +165,22 @@
       '例：\n' + ex(n, 0) + '\n' + ex(n, 1);
   }
   /** 給 Zl（角色系統提示）用：e.nl 指定場合；通話（scene call）一律加 */
+  function replyStyle() {
+    var lang = globalThis.WarmthLanguages?.get('reply');
+    if (!lang) return '';
+    return (lang === 'zh-Hans' ? '請用簡體中文。' : lang === 'zh-Hant' ? '請用繁體中文。' : '') +
+      '切換語言時保留原有人格、稱呼、說話習慣與敬語程度。';
+  }
   function zl(ch, e) {
     var mode = e && e.scene === 'call' ? 'call' : e && e.nl;
     if (!mode) return '';
-    var r = rule(ch, mode === true ? 'chat' : mode);
+    var r = [rule(ch, mode === true ? 'chat' : mode), replyStyle()].filter(Boolean).join('\n');
     return r ? '\n\n' + r : '';
   }
   /** 群組成員設定多一行（OpA） */
   function grp(ch) {
-    var n = of(ch); if (!n) return null;
-    return '- 只用' + n.name + '（' + n.self + '）說話，不夾中文；每行內容最後附上台灣繁體中文字幕，格式：【' + ((ch && ch.name) || '名字') + '】' + n.name + '原文 [[zh 中文字幕]]（字幕口語、保留語氣）';
+    var n = of(ch); if (!n) return replyStyle() || null;
+    return replyStyle() + '- 只用' + n.name + '（' + n.self + '）說話，不夾中文；每行內容最後附上台灣繁體中文字幕，格式：【' + ((ch && ch.name) || '名字') + '】' + n.name + '原文 [[zh 中文字幕]]（字幕口語、保留語氣）';
   }
 
   // ---------- 讀訊息 ----------

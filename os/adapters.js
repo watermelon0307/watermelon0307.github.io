@@ -1620,21 +1620,52 @@
       ov.setAttribute('style', 'position:fixed;inset:0;z-index:99999;display:flex;align-items:flex-end;justify-content:center;background:var(--wk-scrim)');
       var card = document.createElement('div');
       card.setAttribute('style', 'width:100%;max-width:420px;margin:0 10px calc(10px + env(safe-area-inset-bottom,0px));background:var(--wk-surface-solid);color:var(--wk-ink);border-radius:24px;overflow:hidden;box-shadow:var(--wk-edge),var(--wk-float-shadow)');
-      var cur = I18.lang();
-      var html = '<div style="padding:20px 20px 10px;font:700 17px/1.3 var(--wk-serif);letter-spacing:.02em;color:var(--wk-ink)">' + T('lang.interface', '介面語言') + '</div>';
-      I18.langs().forEach(function (l) {
-        html += '<button data-lc="' + l.code + '" style="width:100%;text-align:left;padding:15px 20px;background:none;border:0;border-top:1px solid var(--wk-line);color:inherit;font-size:16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer">' + l.label + '<span style="color:var(--wk-acc);width:18px">' + (l.code === cur ? '✓' : '') + '</span></button>';
+      var prefs = window.WarmthLanguages;
+      var close = function () { ov.remove(); };
+      card.style.maxHeight = '85dvh';
+      card.style.overflowY = 'auto';
+      card.style.padding = '18px';
+      card.setAttribute('role', 'dialog');
+      card.setAttribute('aria-label', T('lang.name', '語言'));
+      var selects = {};
+      ['interface','input','reply','voice','target'].forEach(function (role) {
+        var label = document.createElement('label');
+        label.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--wk-line)';
+        label.textContent = I18.t('lang.' + role) + (role === 'voice' ? ' · ' + I18.t('lang.voiceBrowser') : '');
+        var select = selects[role] = document.createElement('select');
+        select.name = role;
+        select.style.cssText = 'font-size:16px;padding:8px;max-width:52%;border-radius:10px;background:var(--wk-surface-2);color:inherit';
+        if (role !== 'interface') select.add(new Option(T('lang.auto', '自動'), ''));
+        I18.langs().forEach(function (l) { select.add(new Option(l.label, l.code)); });
+        select.value = role === 'interface' ? I18.lang() : prefs.get(role);
+        label.appendChild(select);
+        card.appendChild(label);
       });
-      html += '<button data-lc="" style="width:100%;padding:15px 20px;background:var(--wk-surface-2);border:0;color:var(--wk-ink);font-size:16px;font-weight:500;cursor:pointer">' + T('common.cancel', '取消') + '</button>';
-      card.innerHTML = html;
-      ov.appendChild(card); document.body.appendChild(ov);
-      var close = function () { try { document.body.removeChild(ov); } catch (e) { /* 略過 */ } };
-      ov.addEventListener('click', function (e) {
-        if (e.target === ov) { close(); return; }
-        var b = e.target.closest && e.target.closest('button[data-lc]'); if (!b) return;
-        var lc = b.getAttribute('data-lc');
-        if (lc) { I18.setLang(lc); close(); try { window.location.reload(); } catch (er) { /* 略過 */ } } else close();
+      var error = document.createElement('div');
+      error.setAttribute('role', 'alert');
+      card.appendChild(error);
+      function action(title, handler) {
+        var button = document.createElement('button');
+        button.style.cssText = 'width:50%;padding:15px 0;background:none;color:inherit;border:0;font-size:16px';
+        button.textContent = title;
+        button.onclick = handler;
+        card.appendChild(button);
+      }
+      action(T('common.cancel', '取消'), close);
+      action(T('common.save', '儲存'), function () {
+        var values = {};
+        Object.keys(selects).forEach(function (role) { values[role] = selects[role].value; });
+        if (!prefs.save(values)) { error.textContent = T('lang.error', '無法儲存語言設定'); return; }
+        var changed = values.interface !== I18.lang();
+        if (changed) I18.setLang(values.interface);
+        close();
+        if (changed) window.location.reload();
       });
+      ov.onclick = function (event) { if (event.target === ov) close(); };
+      ov.onkeydown = function (event) { if (event.key === 'Escape') close(); };
+      ov.appendChild(card);
+      document.body.appendChild(ov);
+      selects.interface.focus();
     }
     // 美團外賣（os/meituan-agent.js，在外殼頁）：TA 在聊天裡幫你配清單；設定只在這台裝置
     function mtAgent() { try { return window.top.YWMeituan || null; } catch (er) { return null; } }

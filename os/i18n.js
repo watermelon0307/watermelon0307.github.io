@@ -25,6 +25,9 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'lang.auto': { 'zh-Hant':'自動', 'zh-Hans':'自动', ja:'自動', ko:'자동', en:'Automatic' },
+    'lang.error': { 'zh-Hant':'無法儲存語言設定', 'zh-Hans':'无法保存语言设置', ja:'言語設定を保存できません', ko:'언어 설정을 저장할 수 없습니다', en:'Could not save language settings' },
+    'lang.voiceBrowser': { 'zh-Hant':'瀏覽器朗讀', 'zh-Hans':'浏览器朗读', ja:'ブラウザ読み上げ', ko:'브라우저 읽기', en:'Browser speech' },
     'set.agechk': {"zh-Hant": "年齡需要重新確認", "zh-Hans": "年龄需要重新确认", "ja": "年齢の再確認が必要です", "ko": "나이 재확인이 필요합니다", "en": "Age confirmation required"},
     'set.agechk.sub': {"zh-Hant": "你之前提過自己未滿 18 歲，戀愛與 18+ 先暫停了。如果你已經成年，點這裡重新確認", "zh-Hans": "你之前提过自己未满 18 岁，恋爱与 18+ 已暂停。如果你已经成年，点这里重新确认", "ja": "以前18歳未満とお聞きしたため、恋愛と18歳以上向け機能は停止中です。成人の方はこちらで再確認できます", "ko": "이전에 18세 미만이라고 하셔서 연애 및 18세 이상 기능이 중지되었습니다. 성인인 경우 여기서 다시 확인하세요", "en": "Romance and 18+ features are paused because you previously said you were under 18. Adults can reconfirm here."},
     'set.meituan': {"zh-Hant": "美團外賣", "zh-Hans": "美团外卖", "ja": "美団デリバリー", "ko": "메이퇀 배달", "en": "Meituan delivery"},

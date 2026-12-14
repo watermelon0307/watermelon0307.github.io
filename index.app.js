@@ -47616,8 +47616,12 @@ document.addEventListener("yw-voice-interrupt", ff);
 function XYA(e) {
   return e.replace(/\[\[[^\]]*\]\]/g, "").replace(/[（(][^）)]{0,40}[）)]/g, "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").trim();
 }
-function $YA(e) {
+function $YA(e, language) {
   const A = speechSynthesis.getVoices();
+  if (language) {
+    const matches = A.filter(v => v.lang.replace('_', '-') === language);
+    return matches.find(v => v.name === e) || matches[0];
+  }
   if (e) {
     const t = A.find((i) => i.name === e);
     if (t) return t;
@@ -47646,8 +47650,9 @@ async function kb(e, A, t) {
     }
     "speechSynthesis" in window && await new Promise((n) => {
       const s = new SpeechSynthesisUtterance(i);
-      s.lang = A.data.voice.language || "zh-TW", s.rate = A.data.voice.rate || 1, s.pitch = A.data.voice.pitch || 1;
-      const a = $YA(A.data.voice.browserVoice);
+      const preferred = window.WarmthLanguages?.locale("voice");
+      s.lang = preferred || A.data.voice.language || "zh-TW", s.rate = A.data.voice.rate || 1, s.pitch = A.data.voice.pitch || 1;
+      const a = $YA(A.data.voice.browserVoice, preferred);
       a && (s.voice = a), s.onstart = () => t?.(), s.onend = () => n(), s.onerror = () => n(), speechSynthesis.speak(s);
     });
   }

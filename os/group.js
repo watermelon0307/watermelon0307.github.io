@@ -672,6 +672,7 @@
   var TL = [['zh-Hant', '繁體中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文']];
   function translate(txt) {
     var src = /[぀-ヿ]/.test(txt) ? 'ja' : /[가-힯]/.test(txt) ? 'ko' : /[一-鿿]/.test(txt) ? 'zh' : 'en', def = src === 'zh' ? 'en' : 'zh-Hant', result = '';
+    def = window.WarmthLanguages?.get('target') || def;
     var go = function (to) {
       var box = $('.g-trres'); if (!box) return;
       $$('[data-sx="to"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === to)); });
