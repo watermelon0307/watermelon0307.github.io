@@ -110,6 +110,19 @@ async function run(BR) {
 
   console.log('\n準備');
   ok(await p.evaluate(() => !!(window.YWVecMem && window.YWVecMem._app())), '外殼載入了向量記憶，也接上了頁內後端');
+  if(process.env.JJK_ONLY){
+    const all=await api(p,'/api/officials');
+    const group=all.body.filter(c=>c.source?.work==='咒術迴戰');
+    ok(group.length===11 && new Set(group.map(c=>c.name)).size===11,'11 位獨立角色');
+    for(const c of group){
+      const imageOK=await p.evaluate(async src=>{ const img=new Image(); img.src=src; await img.decode(); return img.naturalWidth>0; },c.avatar);
+      const added=await api(p,'/api/officials/'+c.id+'/add',{body:{}});
+      const d=added.body.character?.data;
+      ok(imageOK&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!c.age||+c.age>=18||d.schoolLock),c.name+' 頭像、標籤、關係、加入及設定',added.status);
+    }
+    ok(!errs.length,'無頁面錯誤',errs);
+    await ctx.close();return;
+  }
   const prov = await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK + '/v1', apiKey: 'vec-test-dummy', model: 'vec-test', makeDefault: true } });
   ok(prov.status === 200, '接上測試用的假 AI（OpenAI 相容）', prov.status);
   const made = await api(p, '/api/characters', { body: { name: '小澄', data: { age: 24, persona: '溫柔的咖啡店店員，很會記得朋友說過的事。' } } });

@@ -306,3 +306,21 @@ SOFTWARE.
 - 查核日期：2026-12-11；讀過 `README.md`、`docs/DECISIONS.md`。
 - 授權：Apache-2.0。
 - 本次整合決策：只參考設計想法——持久化後才派送、叫醒與開口分開（「戳醒 ≠ 該開口了」）、紙條只寫「上次之後變了什麼」、快照只給布林不給數字、連續多天的異常只在第一天叫醒、重送不重複提醒、刪資料連帶清掉。`yw-percept.js` 是用 JavaScript 依這些想法獨立寫的，沒有複製 perceptkit 的程式碼（它是 Python 套件）。iOS 採集端 `PerceptPlugin.swift` 也是自己寫的。
+
+## 咒術迴戰（Jujutsu Kaisen）角色頭像
+
+動畫官網各集公開劇照，原檔未改動。© 芥見下々／集英社・呪術廻戦製作委員会。圖片不適用本專案授權，未核實另行公開再散布的權利。角色對話與心理詮釋為非官方二創。
+
+| 角色 | 檔案 | 動畫官網原圖 |
+|---|---|---|
+| 五條悟 | /avatars/jjk-gojo.jpg | [第 2 集・3](https://jujutsukaisen.jp/images/episodes/2-3.jpg) |
+| 夏油傑 | /avatars/jjk-geto.jpg | [第 25 集・2](https://jujutsukaisen.jp/images/episodes/25-2.jpg) |
+| 虎杖悠仁 | /avatars/jjk-yuji.jpg | [第 9 集・9](https://jujutsukaisen.jp/images/episodes/9-9.jpg) |
+| 伏黑惠 | /avatars/jjk-megumi.jpg | [第 18 集・3](https://jujutsukaisen.jp/images/episodes/18-3.jpg) |
+| 兩面宿儺 | /avatars/jjk-sukuna.jpg | [第 2 集・4](https://jujutsukaisen.jp/images/episodes/2-4.jpg) |
+| 乙骨憂太 | /avatars/jjk-yuta.jpg | [第 59 集・1](https://jujutsukaisen.jp/images/episodes/59-1.jpg) |
+| 狗卷棘 | /avatars/jjk-inumaki.jpg | [第 5 集・7](https://jujutsukaisen.jp/images/episodes/5-7.jpg) |
+| 七海建人 | /avatars/jjk-nanami.jpg | [第 9 集・1](https://jujutsukaisen.jp/images/episodes/9-1.jpg) |
+| 釘崎野薔薇 | /avatars/jjk-nobara.jpg | [第 3 集・1](https://jujutsukaisen.jp/images/episodes/3-1.jpg) |
+| 禪院真希 | /avatars/jjk-maki.jpg | [第 5 集・6](https://jujutsukaisen.jp/images/episodes/5-6.jpg) |
+| 伏黑甚爾 | /avatars/jjk-toji.jpg | [第 27 集・3](https://jujutsukaisen.jp/images/episodes/27-3.jpg) |
