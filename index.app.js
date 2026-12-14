@@ -43178,26 +43178,57 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     return E ? c.json(E) : c.json({ error: "這則訊息不能收進摘句本" }, 400);
   }), i.get("/api/quotes", (c) => c.json(xUA(A))), i.delete("/api/quotes/:id", (c) => UUA(A, c.req.param("id")) ? c.json({ ok: true }) : c.json({ error: "找不到這一句" }, 404)), i.post("/api/conversations/:id/history", async (c) => {
     // 把別的 App（DeepSeek 等）匯出的聊天記錄放進這段對話：記錄 → 分隔線 → 原本的開場白（建角色時自動發的那幾則挪到最後）
+    const E = await c.req.json().catch(() => null);
     const cid = c.req.param("id"), cv = Xn(A.db, cid);
     if (!cv) return c.json({ error: "找不到這段對話" }, 404);
     const ch = cv.members[0];
-    if (!ch) return c.json({ error: "這段對話沒有角色" }, 400);
-    const E = await c.req.json().catch(() => ({})), list = (Array.isArray(E.messages) ? E.messages : []).filter((m) => m && typeof m.text == "string" && m.text.trim()).slice(-200);
-    if (!list.length) return c.json({ error: "沒有可以匯入的訊息" }, 400);
+    if (cv.type !== "direct" || cv.members.length !== 1 || !ch) return c.json({ error: "僅可匯入新角色的私聊" }, 400);
     const old = A.db.all("SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at", cid);
-    if (old.length > 8 || old.some((m) => m.sender === "user")) return c.json({ error: "這段對話已經聊過了，只能匯入到新角色的對話裡" }, 400);
-    const now = A.now().getTime(), src = String(E.source ?? "").slice(0, 20) || "import";
-    let at = list.map((m) => Number(m.at) || 0);
-    const real = at.every((t, k) => t > 0 && t < now - 6e4 && (k === 0 || t >= at[k - 1]));
-    if (!real) at = list.map((m, k) => now - (list.length - k + 2) * 6e4);
-    A.db.tx(() => {
-      for (const m of old) A.db.run("DELETE FROM messages WHERE id = ?", m.id);
-    });
-    list.forEach((m, k) => Et(A, { conversationId: cid, sender: m.from === "user" ? "user" : ch, content: m.text.trim().slice(0, 4e3), at: at[k], meta: { imported: true, source: src } }));
-    Et(A, { conversationId: cid, sender: "system", kind: "system", content: String(E.note ?? "").trim().slice(0, 80) || "— 以上是匯入的聊天記錄，接下來的對話由 AI 延續 —" });
-    for (const m of old) Et(A, { conversationId: cid, sender: m.sender, kind: m.kind, content: m.content, meta: (() => { try { return JSON.parse(m.meta || "{}"); } catch { return {}; } })() });
-    A.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", A.now().getTime(), cid);
-    return c.json({ ok: true, count: list.length });
+    if (old.length > 8 || old.some(m => m.sender === "user" || m.deleted_at != null || st(m.meta, {}).imported))
+      return c.json({ error: "只能匯入尚未聊過的新對話" }, 400);
+    if (ywBlkMsg(A, { conversationId: cid, sender: ch })) return c.json({ error: "無法匯入已封鎖角色的對話" }, 400);
+    const raw = Array.isArray(E?.messages) ? E.messages : [], list = [], scanner = ywPM();
+    let redacted = 0, note = "";
+    try {
+      for (const m of raw.slice(-200)) {
+        if (typeof m?.text !== "string" || !m.text.trim()) continue;
+        const checked = scanner.secrets(m.text.trim());
+        if (checked.hard || !checked.clean.trim()) continue;
+        if (checked.clean !== m.text.trim()) redacted++;
+        list.push({ sender: m.from === "user" ? "user" : ch, text: checked.clean.slice(0, 4000), at: Number(m.at) });
+      }
+      const checked = scanner.secrets(String(E?.note || "").trim());
+      if (!checked.hard) note = checked.clean.slice(0, 80);
+    } catch {
+      return c.json({ error: "無法檢查聊天內容，未匯入" }, 503);
+    }
+    if (!list.length) return c.json({ error: "沒有可匯入的訊息，請檢查空白或敏感內容" }, 400);
+    const now = A.now().getTime(), src = ["paste", "deepseek"].includes(E.source) ? E.source : "import";
+    const divider = Math.min(now, old[0]?.created_at ?? now) - 1;
+    const real = list.every((m, k) => Number.isSafeInteger(m.at) && m.at > 0 && m.at < divider - list.length && (!k || m.at >= list[k - 1].at));
+    const quiet = ywQuietOn(A, cid), added = [];
+    try {
+      A.db.tx(() => {
+        let last = 0;
+        function insert(sender, kind, text, time) {
+          const id = Ze("m_"), meta = { imported: true, source: src };
+          if (quiet && kind === "text") Object.assign(meta, { noMem: now, quiet: true });
+          A.db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?)",
+            id, cid, sender, kind, text, JSON.stringify(meta), time);
+          added.push(ea(A.db.get("SELECT * FROM messages WHERE id = ?", id)));
+        }
+        list.forEach((m, k) => {
+          last = real ? Math.max(m.at, last + 1) : divider - (list.length - k) * 60000;
+          insert(m.sender, "text", m.text, last);
+        });
+        insert("system", "system", note || "— 以上是匯入的聊天記錄，接下來的對話由 AI 延續 —", divider);
+        A.db.run("UPDATE conversations SET last_message_at = ?, last_read_at = ? WHERE id = ?", old.at(-1)?.created_at ?? divider, now, cid);
+      });
+    } catch {
+      return c.json({ error: "聊天匯入失敗，原對話已保留" }, 500);
+    }
+    for (const message of added) A.bus.publish({ type: "message", message });
+    return c.json({ ok: true, count: list.length, skipped: raw.length - list.length, redacted });
   }), i.get("/api/characters/:id/visit", (c) => {
     // 串門：這位角色可以去找的朋友（你其他的角色；拉黑、刪除好友的不列）、備註、多常自己去
     const ch = zA(A.db, c.req.param("id"));

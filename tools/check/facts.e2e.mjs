@@ -509,9 +509,8 @@ try {
     C.saveDraft(true);
     const saved = JSON.parse(localStorage.getItem(key)).find(d => d.id === C.S.d.id);
     const liveHistory = C.S.d.history[1].text;
-    delete C.S.d.history;
-    delete C.S.d.historyNote;
-    delete C.S.d.historySource;
+    // Keep imported messages for the real creation path.
+
     const label = document.querySelector('[data-saved]').textContent;
     const setItem = Storage.prototype.setItem;
     try {
@@ -549,6 +548,36 @@ try {
   assert.deepEqual(await counts(), initial.map(n => n + 1));
   assert.doesNotMatch(await creator.locator('.cr-done').textContent(), /TestCredential/);
   assert.doesNotMatch(await editor.evaluate(() => localStorage.getItem('warmth.char.src') || ''), /TestCredential|喜歡在公園散步/);
+  await creator.getByText('聊天記錄略過 1 則，遮蔽敏感內容 1 則。').waitFor();
+  const conversation = await editor.evaluate(() => YWCreate.S.done.conv);
+  const historyResult = await page.evaluate(async cid => {
+    const db = YWVecMem._app().db;
+    const imported = db.all('SELECT content, meta FROM messages WHERE conversation_id = ? ORDER BY created_at', cid);
+    const target = (await (await fetch('/api/characters', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: '小林', data: { age: 24, opening: '午安' } })
+    })).json()).conversationId;
+    const read = () => db.all('SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at', target);
+    const send = () => fetch('/api/conversations/' + target + '/history', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ messages: [{ from: 'char', text: '先前一' }, { from: 'char', text: '先前二' }] })
+    });
+    const before = read();
+    db.raw.exec("CREATE TRIGGER stop_import BEFORE INSERT ON messages WHEN NEW.content = '先前二' BEGIN SELECT RAISE(ABORT,'test'); END");
+    const failure = (await send()).status, rollback = read();
+    db.raw.exec('DROP TRIGGER stop_import');
+    const success = await (await send()).json(), after = read(), duplicate = (await send()).status;
+    return { imported, before, failure, rollback, success, after, duplicate };
+  }, conversation);
+  assert.doesNotMatch(JSON.stringify(historyResult.imported), /TestCredential|0912345678/);
+  assert.equal(historyResult.imported[0].content, '週末去散步');
+  assert.equal(historyResult.imported[1].content, '電話 （電話略）');
+  assert.ok(historyResult.before.length);
+  assert.equal(historyResult.failure, 500);
+  assert.deepEqual(historyResult.rollback, historyResult.before);
+  assert.equal(historyResult.success.count, 2);
+  assert.deepEqual(historyResult.after.slice(3), historyResult.before);
+  assert.equal(historyResult.duplicate, 400);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {

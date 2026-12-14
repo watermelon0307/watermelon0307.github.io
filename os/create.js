@@ -892,6 +892,7 @@
       '<p>' + (x.opening ? 'TA 已經傳了第一句話給你。' : '去打個招呼吧。') + (x.growth === false ? '養成模式關著：通話、視訊都可以直接用。' : '關係會跟著你們的相處慢慢往前走。') + '</p>' +
       (x.id && EXT.acts.cset ? '<p class="cr-note">之後想改名字、頭像、人設，按下面的「角色設定」；在聊天室點 TA 的頭像也找得到。</p>' : '') +
       (x.failedMemories ? '<p class="cr-warn" role="alert">角色已建立，有 ' + x.failedMemories + ' 則初始記憶未確認寫入。請到記憶館核對後補上，不必重新建立角色。</p>' : '') +
+      (x.skipped || x.redacted ? '<p class="cr-warn">聊天記錄略過 ' + (x.skipped || 0) + ' 則，遮蔽敏感內容 ' + (x.redacted || 0) + ' 則。</p>' : '') +
       (x.hist ? '<p class="cr-note">已經把 ' + x.hist + ' 則聊天記錄帶進你們的對話，TA 會接著聊下去。</p>' : x.histErr ? '<p class="cr-warn">' + esc(x.histErr) + '（角色已經建好）</p>' : '') +
       (x.share === 'wait' ? '<p class="cr-note" data-pubst="wait">正在公開到角色庫…</p>'
         : x.share === 'ok' ? '<p class="cr-note" data-pubst="ok">已經公開到角色庫：其他玩家在「角色庫」看得到 TA。想下架，到「角色設定」。</p>'
@@ -1208,7 +1209,7 @@
         var hs = Array.isArray(d.history) ? d.history.filter(function (m) { return m && m.text; }) : [];
         if (!hs.length || !conv) return { ch: ch, conv: conv };
         return api('/api/conversations/' + encodeURIComponent(conv) + '/history', { body: { messages: hs, source: d.historySource || 'import', note: d.historyNote || '' } })
-          .then(function (r) { return { ch: ch, conv: conv, hist: (r && r.count) || 0 }; }, function (e) { return { ch: ch, conv: conv, histErr: (e && e.message) || '聊天記錄沒有帶進去' }; });
+          .then(function (r) { return { ch: ch, conv: conv, hist: (r && r.count) || 0, skipped: r.skipped, redacted: r.redacted }; }, function (e) { return { ch: ch, conv: conv, histErr: (e && e.message) || '聊天記錄沒有帶進去' }; });
       });
     }).then(function (x) {
       // 角色卡帶了玩家原本的介面設定（救回遺失資料用）：問過再套用，只收介面類的鍵；聊天室外觀裡舊角色的那一格換成新角色
@@ -1238,7 +1239,7 @@
       dropDraft(d.id);
       try { localStorage.setItem('warmth.create.done', '1'); } catch (e) { /* 略過 */ }
       if (EXT.created) { try { EXT.created(x.ch, d); } catch (e) { /* 略過：沒記到建立時的內容，角色設定會從角色資料讀回來 */ } }
-      S.done = { failedMemories: failedMemories, id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, histErr: x.histErr || '' };
+      S.done = { failedMemories: failedMemories, id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, skipped: x.skipped, redacted: x.redacted, histErr: x.histErr || '' };
       S.busy = ''; S.view = 'done'; render();
       if (d.pub) publishLib(d, x.ch, S.done);
     }).catch(function (e) {
