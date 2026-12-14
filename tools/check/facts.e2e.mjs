@@ -299,6 +299,20 @@ try {
     } });
     return labState();
   });
+  const preview = frame.locator('#lab-preview'), context = frame.locator('#lab-context');
+  await frame.locator('#lab-question').fill('api_key=TestCredential0123456789');
+  await preview.click();
+  await frame.getByText('含敏感內容，已隱藏整段', { exact: false }).waitFor();
+  assert.doesNotMatch(await context.textContent(), /TestCredential/);
+  await frame.locator('#lab-question').fill(report.question);
+  assert.equal(await context.textContent(), '');
+  await preview.click();
+  await frame.getByText('目前角色卡 · 提供人設', { exact: false }).waitFor();
+  const previewText = await context.textContent();
+  assert.equal(previewText.match(/約 [1-9]\d* tokens/g).length, 3);
+  assert.ok(previewText.includes(report.question));
+  assert.match(previewText, /咖啡店店員/);
+  assert.equal(await page.evaluate(() => labCalls.length), 0);
   const runB = frame.locator('#lab-run-B');
   page.once('dialog', d => d.dismiss());
   await runB.click();
@@ -317,6 +331,7 @@ try {
   assert.equal(calls[0].options.characterId, result.firstId);
   assert.deepEqual(calls[0].input.messages, [{ role: 'user', content: report.question }]);
   assert.match(calls[0].input.system, /咖啡店店員/);
+  for (const line of calls[0].input.system.split('\n')) assert.ok(previewText.includes(line));
   assert.doesNotMatch(calls[0].input.system, /嘉義|教師|台南|小海/);
   assert.deepEqual(await page.evaluate(() => labState()), beforeLab);
   await frame.locator('#lab-question').fill('改過的題目');

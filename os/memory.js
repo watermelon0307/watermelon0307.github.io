@@ -764,7 +764,7 @@
     html += '<label class="mm-field"><span>載入同角色的上次報告，用 B 回答作為新基準</span><input id="lab-import" type="file" accept=".json"></label><div id="lab-diff" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
     html += '<label class="mm-field"><span>檢查項目</span><select id="lab-case">' + labCases.map(function (row, i) {
       return '<option value="' + i + '">' + row[0] + '</option>';
-    }).join('') + '</select></label><label class="mm-field"><span>測試場景（可自訂）</span><textarea id="lab-question" maxlength="2000"></textarea></label><p id="lab-help"></p>';
+    }).join('') + '</select></label><label class="mm-field"><span>測試場景（可自訂）</span><textarea id="lab-question" maxlength="2000"></textarea></label><p id="lab-help"></p><button class="mm-btn sm" id="lab-preview">預覽測試提示詞</button><div id="lab-context" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
     ['A', 'B'].forEach(function (side) {
       html += '<fieldset><legend>回答 ' + side + '</legend>' +
         '<label class="mm-field"><span>模型、角色與提示詞版本</span><input id="lab-version-' + side + '" maxlength="160"></label>' +
@@ -784,6 +784,31 @@
       field('help').textContent = row[2] + ' · ' + row[3];
     }
     update();
+    var previewId = 0;
+    function resetPreview() {
+      previewId++;
+      field('context').textContent = '';
+    }
+    field('question').addEventListener('input', resetPreview);
+    field('case').addEventListener('change', resetPreview);
+    field('preview').onclick = async function () {
+      var target = field('context'), question = field('question').value;
+      var ticket = ++previewId;
+      if (!question.trim()) return toast('請填寫測試場景');
+      target.textContent = '正在整理預覽…';
+      try {
+        var result = await api('/api/characters/' + encodeURIComponent(owner) + '/ooc-lab', {
+          method: 'POST', body: { preview: true, question: question }
+        });
+        if (!target.isConnected || ticket !== previewId || owner !== S.cid) return;
+        target.textContent = '本機預覽 · 送交模型服務前的內容，敏感資料僅在預覽中遮蔽。Token 為估算值，不含服務額外規則。\n\n' +
+          result.blocks.map(function (block) {
+            return block.title + ' · 約 ' + block.tokens + ' tokens\n' + block.source + ' · ' + block.reason + '\n' + block.content;
+          }).join('\n\n');
+      } catch (err) {
+        if (ticket === previewId) target.textContent = '無法預覽，請稍後再試';
+      }
+    };
     var origins = {};
     function bindAnswer(side, source, settings) {
       origins[side] = { question: field('question').value, source: source, settings: settings };
@@ -885,6 +910,7 @@
         if (!confirm('以舊報告的 B 作為這次的 A，覆蓋目前題目及回答？')) return;
         field('case').value = field('case').dataset.last = String(index);
         update();
+        resetPreview();
         field('question').value = report.question;
         field('version-A').value = prev.version;
         field('answer-A').value = prev.answer;
