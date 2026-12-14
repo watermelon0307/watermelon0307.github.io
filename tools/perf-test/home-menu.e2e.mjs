@@ -1,0 +1,88 @@
+// 桌面圖示快捷選單
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const types = {".webp":"image/webp",'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
+const srv = createServer(async (req, res) => {
+  const path = resolve(root, '.' + new URL(req.url,'http://localhost').pathname);
+  if (!path.startsWith(root)) return res.writeHead(403).end();
+  try {
+    const data = await readFile(path);
+    res.writeHead(200, {'content-type':types[extname(path)] || 'application/octet-stream'}).end(data);
+  } catch { res.writeHead(404).end(); }
+});
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--autoplay-policy=no-user-gesture-required']});
+await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
+try {
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const errors = [];
+  page.on('response', r => {
+    if (/\/os\/(home-library|context-menu)\.js/.test(r.url()) && !r.ok()) errors.push(r.url());
+  });
+  page.on('pageerror', e => { console.error(e.message); errors.push(e.message); });
+  await page.route('**/*', r => r.request().url().startsWith(base + '/') ? r.continue() : r.abort());
+  await page.addInitScript(() => {
+    if (window !== top || !location.protocol.startsWith('http')) return;
+    Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
+    localStorage.setItem('warmth.intro.v3','1');
+    localStorage.setItem('warmth.intro.settings',JSON.stringify({v:3,theme:'gothic'}));
+    localStorage.setItem('warmth.intro.seen','1');
+    localStorage.setItem('warmth.create.auto','off');
+    localStorage.setItem('yowen_session',JSON.stringify({id:'u_test',login:'tester',nick:'測試'}));
+    sessionStorage.setItem('warmth.intro.session','1');
+    Object.defineProperty(navigator,'deviceMemory',{value:8});
+    Object.defineProperty(navigator,'connection',{value:null});
+  });
+  await page.goto(base+'/index.html?from=intro');
+  await page.waitForFunction(()=>window.WarmthOS && document.querySelector('.wos-win.ready'));
+  page.setDefaultTimeout(8000);
+  const home=page.frameLocator('iframe[src*="Home.dc"]')
+  await home.locator('[data-icon-menus=ready]').waitFor({state:'attached'})
+  const icon=home.locator('[data-app=chat] .app').first()
+  const menu=home.getByRole('menu')
+  const order=()=>icon.evaluate(el=>{
+    const i=el.ownerDocument.defaultView.WOS.instance()
+    const {L}=i.state
+    return i.where(L,'chat')?.i
+  })
+  const initial=await order()
+  assert.ok(Number.isInteger(initial))
+  await icon.click({button:'right'})
+  page.once('dialog',d=>d.accept('聊天測試'))
+  await menu.getByText('重新命名').click()
+  await home.locator('[data-app=chat] .app[aria-label^="聊天測試"]').first().waitFor()
+  await icon.press('Shift+F10')
+  await menu.getByText('移動').click()
+  await menu.getByText(initial?'往前一格':'往後一格').click()
+  assert.equal(await order(),initial?initial-1:1)
+  await page.goto(base+'/index.html?from=intro')
+  await home.locator('[data-icon-menus=ready]').waitFor({state:'attached'})
+  await home.locator('[data-app=chat] .app[aria-label^="聊天測試"]').first().waitFor()
+  assert.equal(await order(),initial?initial-1:1)
+  await icon.dispatchEvent('contextmenu')
+  page.once('dialog',d=>d.dismiss())
+  await menu.getByText('從桌面移除').click()
+  assert.ok(Number.isInteger(await order()))
+  await page.keyboard.press('Escape')
+  await icon.dispatchEvent('contextmenu')
+  page.once('dialog',d=>d.accept())
+  await menu.getByText('從桌面移除').click()
+  assert.equal(await order(),undefined)
+  assert.ok(await icon.evaluate(el=>el.ownerDocument.defaultView.WOS.instance().state.lib.includes('chat')))
+  await icon.evaluate(el=>el.ownerDocument.defaultView.WOS.instance().addApp('chat'))
+  const touch={pointerType:'touch',pointerId:44,isPrimary:true,button:0,clientX:100,clientY:150}
+  await icon.dispatchEvent('pointerdown',touch)
+  await menu.waitFor()
+  await icon.dispatchEvent('pointerup',touch)
+  assert.equal(await icon.evaluate(el=>!!el.ownerDocument.defaultView.WOS.instance().state.edit),false)
+  await menu.getByText('開啟').click()
+  await page.locator('.wos-win.top.ready[data-page=Main]').waitFor()
+  assert.deepEqual(errors,[])
+  console.log('✓ desktop icon rename, move, cancel and remove to library')
+}finally{await browser.close();srv.close()}

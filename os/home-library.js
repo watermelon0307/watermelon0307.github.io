@@ -21,6 +21,66 @@
     var root = W.root();
     if (!root || !inst || !inst.A || root.__hl) return;
     root.__hl = true;
+    import('./context-menu.js').then(({registerMenu})=>{
+      const key='warmth.home.labels.v1';
+      const read=()=>{
+        try {
+          const value=JSON.parse(localStorage.getItem(key));
+          if(value&&typeof value==='object'&&!Array.isArray(value))return value;
+        }catch{}
+        return {};
+      };
+      const labels=read();
+      for(const [id,name] of Object.entries(labels)){
+        if(Object.hasOwn(inst.A,id)&&typeof name==='string'&&name.trim())inst.A[id].n=name.slice(0,20);
+      }
+      inst.setState({});
+      const original=inst.longPress;
+      inst.longPress=function(){
+        if(!this.state.edit&&this.g?.id&&Object.hasOwn(this.A,this.g.id))return;
+        return original.call(this);
+      };
+      registerMenu('[data-app] .app',node=>{
+        const id=node.closest('[data-app]').dataset.app;
+        const {L,edit}=inst.state;
+        const at=inst.where(L,id);
+        if(edit||!at||!Object.hasOwn(inst.A,id))return [];
+        clearTimeout(inst.lpT);
+        inst.g=null;
+        const app=inst.A[id];
+        const group=at.z==='dock'?L.dock:L.pages[at.p];
+        function move(delta){
+          if(inst.state.L!==L)return;
+          const order=group.slice();
+          order.splice(at.i,1);
+          order.splice(at.i+delta,0,id);
+          const layout=at.z==='dock'?{...L,dock:order}:{...L,pages:L.pages.map((p,i)=>i===at.p?order:p)};
+          inst.setState({L:layout});
+          inst.saveLay(layout);
+        }
+        return [
+          {label:'開啟',icon:'↗',run:()=>app.href?W.go(app.href,node):inst.tapApp(id)},
+          {label:'重新命名',icon:'✎',run:()=>{
+            const name=prompt('圖示名稱（最多 20 字）',app.n)?.trim();
+            if(!name)return;
+            if(name.length>20)return inst.flash('名稱請限制在 20 字以內');
+            try{localStorage.setItem(key,JSON.stringify({...read(),[id]:name}));}
+            catch{return inst.flash('無法保存名稱');}
+            app.n=name;
+            inst.setState({});
+          }},
+          {label:'移動',children:[
+            {label:'往前一格',disabled:at.i===0?'已在最前面':'',run:()=>move(-1)},
+            {label:'往後一格',disabled:at.i===group.length-1?'已在最後面':'',run:()=>move(1)},
+            {label:'進入拖曳編輯',run:()=>inst.setState({edit:true})}
+          ]},
+          {label:'從桌面移除',confirm:'收起「'+app.n+'」？應用資料會保留，可從「新增」加回。',run:()=>{
+            if(inst.where(inst.state.L,id))inst.removeApp(id);
+          }}
+        ];
+      });
+      root.dataset.iconMenus='ready';
+    }).catch(()=>{ /* 舊離線快取仍使用原本的桌面手勢 */ });
     css();
     // 地圖是額外的入口，不改使用者桌面上 App 的排列。
     var manor = { n: '餘溫宅邸', k: '3D 房間 地圖 初雪公寓 藍潮水庭 雨夜書閣 晴海花房 星月樂廳 音樂廳', href: 'Manor.html', glow: '#FFE5AD',
