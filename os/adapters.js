@@ -3071,6 +3071,9 @@
     // 同一個人的兩種形態（糖糖／超天醬）：換形態的按鈕、IDENTITY SWITCHING 動畫、每種形態自己的聊天室配色（chat-forms.js）
     var l13 = document.createElement('link'); l13.rel = 'stylesheet'; l13.href = 'chat-forms.css'; document.head.appendChild(l13);
     loadScript('chat-forms.js');
+    // 《鬼滅之刃》角色的私聊換成「大正通信帖」：和紙、木框、印章、紋樣、場景、音效（chat-taisho.js）
+    var l14 = document.createElement('link'); l14.rel = 'stylesheet'; l14.href = 'chat-taisho.css'; document.head.appendChild(l14);
+    loadScript('chat-taisho.js');
     // 通話卡片與通話記錄（chat-call.js）：聊天裡的「通話 mm:ss」畫成卡片，點開看說了什麼、再打一次
     var l12 = document.createElement('link'); l12.rel = 'stylesheet'; l12.href = 'chat-call.css'; document.head.appendChild(l12);
     loadScript('chat-call.js');

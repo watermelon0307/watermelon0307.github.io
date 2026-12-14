@@ -1,0 +1,275 @@
+/* 鬼滅之刃・大正通信帖（os/chat-taisho.js 在 .cr-room 加上 .ts-on .ts-<角色>）
+ * 顏色、紋樣、字（署名、印章、寄出）都是 chat-taisho.js 產生的變數（--ts-*）；這裡只寫形狀與動態。
+ * 規格：正文 15.5px／行高 27px（約 1.75）、氣泡圓角 0～2px、細線 1px、雙層框 3～4px、和紙紋理 4～9%、背景裝飾 5～12%、
+ *       毛玻璃與發光關閉、最小觸控 44×44、減少動態時只淡入（.ts-still 或系統的 prefers-reduced-motion）。
+ * 聊天室的元件多半帶行內樣式，所以這裡大量用 !important 蓋過去；只影響開著通信帖的那一間。 */
+
+.cr-room.ts-on:not(#tsx), html[data-ts] .cr-sheet {
+  --ts-serif: 'Noto Serif TC', 'Noto Serif JP', 'Songti TC', 'Songti SC', 'Noto Serif SC', 'Hiragino Mincho ProN', 'Yu Mincho', 'PMingLiU', serif;
+  --ts-brass: #B8955A; --ts-brass-2: #8E6E3A;
+  font-family: var(--ts-serif);
+  font-feature-settings: 'palt' 0;
+}
+/* 四周的木框（細，不擋字） */
+.cr-room.ts-on:not(#tsx)::after {
+  content: ""; position: absolute; inset: 0; z-index: 6; pointer-events: none;
+  box-shadow: inset 0 0 0 3px var(--ts-frame), inset 0 0 0 4px rgba(255, 255, 255, .06), inset 0 0 0 5px var(--ts-line);
+}
+
+/* ---------- 背景裡飄的東西：一張圖往下（或往上、往旁邊）捲，只動 transform ---------- */
+.cr-room.ts-on:not(#tsx).ts-fx::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -600px; height: calc(100% + 1200px); pointer-events: none;
+  background: var(--ts-fx) 0 0 / 390px 600px repeat; opacity: .5; will-change: transform;
+  animation: tsFall 42s linear infinite;
+}
+.cr-room.ts-on:not(#tsx).ts-fx-rain::before { animation-duration: 3.2s; opacity: .35; }
+.cr-room.ts-on:not(#tsx).ts-fx-rise::before { animation-name: tsRise; animation-duration: 30s; opacity: .55; }
+.cr-room.ts-on:not(#tsx).ts-fx-twinkle::before { top: 0; height: 100%; animation: tsTwinkle 5s ease-in-out infinite alternate; }
+.cr-room.ts-on:not(#tsx).ts-fx-drift::before { top: 0; height: 100%; left: -390px; right: auto; width: calc(100% + 780px); animation: tsDrift 70s linear infinite; opacity: .6; }
+.cr-room.ts-on:not(#tsx).ts-dk.ts-fx::before { opacity: .32; }
+@keyframes tsFall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 600px, 0); } }
+@keyframes tsRise { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -600px, 0); } }
+@keyframes tsDrift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(390px, 0, 0); } }
+@keyframes tsTwinkle { from { opacity: .15; } to { opacity: .6; } }
+
+/* ---------- 頂欄：木框＋布料＋黃銅銘牌 ---------- */
+.cr-room.ts-on:not(#tsx) .cr-top {
+  margin: 0 !important; padding: 24px 8px 9px !important; border-radius: 0 !important; gap: 4px !important;
+  background: var(--ts-bar) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .35), 0 3px 0 -1px var(--ts-paper), 0 4px 0 -1px var(--ts-line), 0 14px 18px -16px var(--ts-sh) !important;
+  color: var(--ts-hd-ink);
+}
+.cr-room.ts-on:not(#tsx) .cr-top::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 11px; pointer-events: none;
+  background: var(--ts-band); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .3), 0 1px 0 rgba(255, 255, 255, .08);
+}
+.cr-room.ts-on:not(#tsx) .cr-top::after {
+  content: var(--ts-head); position: absolute; left: 50%; top: 2px; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  padding: 1px 12px 1px calc(12px + .42em); font: 600 10px/14px var(--ts-serif); letter-spacing: .42em; color: #2A1C0E;
+  background: linear-gradient(180deg, #D9BC82, var(--ts-brass) 55%, var(--ts-brass-2)); box-shadow: inset 0 0 0 1px rgba(60, 40, 14, .45), 0 1px 2px rgba(0, 0, 0, .35);
+}
+.cr-room.ts-on:not(#tsx) .cr-top button { color: var(--ts-hd-ink) !important; }
+.cr-room.ts-on:not(#tsx) .cr-back, .cr-room.ts-on:not(#tsx) .cr-call, .cr-room.ts-on:not(#tsx) .cr-video, .cr-room.ts-on:not(#tsx) .cr-look { border-radius: 2px !important; }
+.cr-room.ts-on:not(#tsx) .cr-back:active, .cr-room.ts-on:not(#tsx) .cr-call:active, .cr-room.ts-on:not(#tsx) .cr-video:active, .cr-room.ts-on:not(#tsx) .cr-look:active { background: rgba(255, 255, 255, .08) !important; }
+.cr-room.ts-on:not(#tsx) .cr-aff { border-radius: 2px !important; background: rgba(0, 0, 0, .18) !important; box-shadow: inset 0 0 0 1px rgba(184, 149, 90, .55) !important; color: #E3C68C !important; font-family: var(--ts-serif); }
+/* 名字：上面一行讀音，下面一行身分章＋現在在做什麼 */
+.cr-room.ts-on:not(#tsx) .cr-who-n { font: 700 16px/20px var(--ts-serif) !important; letter-spacing: .14em; white-space: nowrap; }
+.cr-room.ts-on:not(#tsx) .cr-who-n::before { content: var(--ts-kana); display: block; font: 500 9px/12px var(--ts-serif); letter-spacing: .32em; opacity: .72; }
+.cr-room.ts-on:not(#tsx) .cr-who-s { font-family: var(--ts-serif); letter-spacing: .08em; color: var(--ts-hd-ink) !important; opacity: .8; }
+.cr-room.ts-on:not(#tsx) .cr-who-s::before { content: var(--ts-rank) "　◆ "; color: #D9BC82; }
+/* 頭像：黃銅細框、方角 */
+.cr-room.ts-on:not(#tsx) .cr-who-av > span:first-child { display: none !important; }
+.cr-room.ts-on:not(#tsx) .cr-who-av .sf, .cr-room.ts-on:not(#tsx) .cr-av {
+  border-radius: 2px !important;
+  box-shadow: 0 0 0 1.5px var(--ts-brass), 0 0 0 3px var(--ts-bar), 0 0 0 4px rgba(184, 149, 90, .55) !important;
+}
+.cr-room.ts-on:not(#tsx) .cr-list .cr-av { box-shadow: 0 0 0 1px var(--ts-brass), 0 0 0 2.5px var(--ts-paper), 0 0 0 3.5px var(--ts-line) !important; }
+.cr-room.ts-on:not(#tsx) .cr-dot { border-radius: 1px !important; box-shadow: 0 0 0 2px var(--ts-bar) !important; }
+
+/* ---------- 書信（對方）：雙層細線、四角的角飾、第一封帶署名 ---------- */
+.cr-room.ts-on:not(#tsx) .cr-list .cr-their .xp-bub {
+  border-radius: 1px !important; padding: 12px 16px 13px !important; border: 0 !important;
+  font-family: var(--ts-serif); letter-spacing: .03em; color: var(--ts-th-ink) !important;
+  background: var(--ts-th) !important;
+  box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line), 0 1px 0 rgba(0, 0, 0, .04), 0 10px 18px -14px var(--ts-sh) !important;
+}
+.cr-room.ts-on:not(#tsx) .cr-list .cr-their .xp-bub::after {
+  content: "" !important; position: absolute; inset: 6px; pointer-events: none; border: 0 !important; border-radius: 0 !important; transform: none !important; width: auto !important; height: auto !important;
+  background:
+    linear-gradient(var(--ts-acc), var(--ts-acc)) 0 0 / 7px 1px no-repeat, linear-gradient(var(--ts-acc), var(--ts-acc)) 0 0 / 1px 7px no-repeat,
+    linear-gradient(var(--ts-acc), var(--ts-acc)) 100% 0 / 7px 1px no-repeat, linear-gradient(var(--ts-acc), var(--ts-acc)) 100% 0 / 1px 7px no-repeat,
+    linear-gradient(var(--ts-acc), var(--ts-acc)) 0 100% / 7px 1px no-repeat, linear-gradient(var(--ts-acc), var(--ts-acc)) 0 100% / 1px 7px no-repeat,
+    linear-gradient(var(--ts-acc), var(--ts-acc)) 100% 100% / 7px 1px no-repeat, linear-gradient(var(--ts-acc), var(--ts-acc)) 100% 100% / 1px 7px no-repeat !important;
+  opacity: .7;
+}
+.cr-room.ts-on:not(#tsx) .cr-list .cr-their.g-first .xp-bub::before {
+  content: var(--ts-sig) !important; position: static !important; display: block; width: auto !important; height: auto !important; transform: none !important; background: none !important; border-radius: 0 !important;
+  margin: -1px 0 7px; padding-bottom: 5px; border-bottom: 1px solid var(--ts-line);
+  font: 600 11px/14px var(--ts-serif); letter-spacing: .24em; color: var(--ts-acc); box-shadow: none !important;
+}
+.cr-room.ts-on:not(#tsx) .cr-list .cr-their:not(.g-first) .xp-bub::before { content: none !important; }
+.cr-room.ts-on:not(#tsx) .cr-tail { display: none !important; }
+/* 粗糙的紙（伊之助、實彌、妓夫太郎）：不規則的裁切邊 */
+.cr-room.ts-on:not(#tsx).ts-rough .cr-list .cr-their .xp-bub { clip-path: polygon(0 3px, 9% 0, 31% 2px, 52% 0, 77% 3px, 100% 0, 100% calc(100% - 3px), 90% 100%, 64% calc(100% - 2px), 38% 100%, 14% calc(100% - 3px), 0 100%); }
+.cr-room.ts-on:not(#tsx).ts-rough .cr-list .cr-their .xp-bub::after { content: none !important; }
+.cr-room.ts-on:not(#tsx).ts-rough .cr-who-n { font-weight: 800 !important; letter-spacing: .06em; }
+.cr-room.ts-on:not(#tsx).ts-narrow .cr-row.cr-their { max-width: 72% !important; }
+
+/* ---------- 你的短箋：深色紙、右下角裁掉一角 ---------- */
+.cr-room.ts-on:not(#tsx) .cr-list .cr-mine .xp-bub {
+  border-radius: 1px !important; padding: 11px 16px 12px !important; border: 0 !important;
+  font-family: var(--ts-serif); letter-spacing: .03em; color: var(--ts-mine-ink) !important; background: var(--ts-mine) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 0 0 3px var(--ts-mine), inset 0 0 0 4px rgba(255, 255, 255, .1) !important;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+}
+.cr-room.ts-on:not(#tsx) .cr-list .cr-mine .xp-bub::before, .cr-room.ts-on:not(#tsx) .cr-list .cr-mine .xp-bub::after { content: none !important; }
+.cr-room.ts-on:not(#tsx) .xq { border-radius: 1px !important; font-family: var(--ts-serif); }
+.cr-room.ts-on:not(#tsx) .xp-bub .xq-in { box-shadow: inset 2px 0 0 var(--ts-acc); }
+
+/* 其他種類的訊息也換成方角 */
+.cr-room.ts-on:not(#tsx) .xp-voice, .cr-room.ts-on:not(#tsx) .xp-card, .cr-room.ts-on:not(#tsx) .ysg, .cr-room.ts-on:not(#tsx) .cr-pay, .cr-room.ts-on:not(#tsx) .cr-pcc, .cr-room.ts-on:not(#tsx) .xp-pic, .cr-room.ts-on:not(#tsx) .cr-inv, .cr-room.ts-on:not(#tsx) .xt-hd { border-radius: 2px !important; }
+.cr-room.ts-on:not(#tsx) .cr-their .xp-voice, .cr-room.ts-on:not(#tsx) .cr-their .ysg { box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; background: var(--ts-th) !important; }
+.cr-room.ts-on:not(#tsx) .xp-pic { box-shadow: 0 0 0 4px var(--ts-th), 0 0 0 5px var(--ts-line), 0 10px 18px -12px var(--ts-sh) !important; }
+.cr-room.ts-on:not(#tsx) .vk-btn { border-radius: 50% !important; background: radial-gradient(circle at 35% 30%, #E3C68C, var(--ts-brass) 55%, var(--ts-brass-2)) !important; color: #2A1C0E !important; box-shadow: inset 0 0 0 1px rgba(60, 40, 14, .45) !important; }
+
+/* ---------- 時間、日期、系統訊息 ---------- */
+.cr-room.ts-on:not(#tsx) .cr-meta { font-family: var(--ts-serif); letter-spacing: .1em !important; }
+.cr-room.ts-on:not(#tsx) .cr-tick { display: none !important; }
+/* 每則訊息上面那顆「播放語音」小按鈕（chat-voice.js）：方角紙籤 */
+.cr-room.ts-on:not(#tsx) .yvp { border-radius: 1px !important; font-family: var(--ts-serif); background: transparent !important; box-shadow: inset 0 0 0 1px var(--ts-line) !important; }
+.cr-room.ts-on:not(#tsx) .cr-mine .cr-meta[data-st="read"]::after, .cr-room.ts-on:not(#tsx) .cr-mine .cr-meta[data-st="sent"]::after {
+  content: var(--ts-read) !important; display: inline-block; margin-left: 7px; padding: 2px 3px 1px; border-radius: 1px;
+  font: 700 9.5px/1 var(--ts-serif); letter-spacing: .12em; color: var(--ts-seal-c); box-shadow: inset 0 0 0 1px var(--ts-seal-c);
+  transform: rotate(-6deg); animation: tsStamp .18s cubic-bezier(.2, .9, .3, 1.3) both;
+}
+.cr-room.ts-on:not(#tsx) .cr-mine .cr-meta[data-st="sent"]::after { content: var(--ts-sent) !important; color: var(--ts-muted); box-shadow: inset 0 0 0 1px var(--ts-line); transform: none; animation: none; font-weight: 500; }
+@keyframes tsStamp { from { transform: rotate(-6deg) scale(1.9); opacity: 0; } to { transform: rotate(-6deg) scale(1); opacity: 1; } }
+.cr-room.ts-on:not(#tsx) .cr-div { background: none !important; display: flex !important; align-items: center; gap: 10px; padding: 3px 0 !important; font: 500 11px/16px var(--ts-serif) !important; letter-spacing: .22em !important; color: var(--ts-muted) !important; }
+.cr-room.ts-on:not(#tsx) .cr-div::before, .cr-room.ts-on:not(#tsx) .cr-div::after { content: ""; width: 34px; height: 1px; background: currentColor; opacity: .45; }
+.cr-room.ts-on:not(#tsx) .cr-sys { border-radius: 1px !important; background: var(--ts-th) !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; font-family: var(--ts-serif); letter-spacing: .06em; color: var(--ts-muted) !important; }
+.cr-room.ts-on:not(#tsx) .cr-hd .cr-name { font-family: var(--ts-serif); letter-spacing: .14em; }
+
+/* ---------- 正在提筆：三枚墨點依序暈開 ---------- */
+.cr-room.ts-on:not(#tsx) .cr-tybub { border-radius: 1px !important; background: var(--ts-th) !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; padding: 0 14px !important; gap: 8px !important; }
+.cr-room.ts-on:not(#tsx) .cr-tybub > span { width: 7px !important; height: 7px !important; border-radius: 50% !important; background: var(--ts-th-ink) !important; animation: tsInk 1.6s ease-out infinite !important; }
+.cr-room.ts-on:not(#tsx) .cr-tybub > .d2 { animation-delay: .27s !important; }
+.cr-room.ts-on:not(#tsx) .cr-tybub > .d3 { animation-delay: .54s !important; }
+.cr-room.ts-on:not(#tsx) .cr-tybub::after { content: var(--ts-typing); margin-left: 4px; font: 500 12px/1 var(--ts-serif); letter-spacing: .14em; color: var(--ts-muted); }
+@keyframes tsInk { 0% { transform: scale(.3); opacity: 0; } 25% { transform: scale(1); opacity: .9; } 70% { transform: scale(1.3); opacity: .5; } 100% { transform: scale(1.55); opacity: 0; } }
+
+/* ---------- 書寫區：木桌上展開的信紙 ---------- */
+.cr-room.ts-on:not(#tsx) .cr-foot { padding: 6px 10px 14px !important; }
+.cr-room.ts-on:not(#tsx) .cr-foot::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 52px; background: var(--ts-desk); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 -1px 0 rgba(0, 0, 0, .25); pointer-events: none; }
+.cr-room.ts-on:not(#tsx) .cr-inbar {
+  border-radius: 1px !important; background: var(--ts-field) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-field), inset 0 0 0 4px var(--ts-line), 0 8px 16px -10px var(--ts-sh) !important;
+}
+.cr-room.ts-on:not(#tsx) .cr-input {
+  font-family: var(--ts-serif) !important; letter-spacing: .04em; color: var(--ts-ink) !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 6px !important; background-color: transparent !important;
+  background: linear-gradient(transparent calc(100% - 10px), var(--ts-line) calc(100% - 10px), var(--ts-line) calc(100% - 9px), transparent calc(100% - 9px)) !important;
+}
+.cr-room.ts-on:not(#tsx) .cr-input::placeholder { color: var(--ts-muted); letter-spacing: .1em; }
+.cr-room.ts-on:not(#tsx) .cr-plus { border-radius: 2px !important; background: transparent !important; box-shadow: inset 0 0 0 1px var(--ts-line) !important; color: var(--ts-ink) !important; }
+.cr-room.ts-on:not(#tsx) .stkbtn { color: var(--ts-muted) !important; }
+.cr-room.ts-on:not(#tsx) .cr-send {
+  width: auto !important; min-width: 60px; padding: 0 12px 0 calc(12px + .34em) !important; border-radius: 1px !important; gap: 0;
+  background: var(--ts-mine) !important; color: var(--ts-mine-ink) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), inset 0 0 0 3px var(--ts-mine), inset 0 0 0 4px rgba(184, 149, 90, .55) !important;
+}
+.cr-room.ts-on:not(#tsx) .cr-send svg { display: none; }
+.cr-room.ts-on:not(#tsx) .cr-send::after { content: var(--ts-send); font: 700 14px/1 var(--ts-serif); letter-spacing: .34em; }
+.cr-room.ts-on:not(#tsx) .xp-mic { border-radius: 2px !important; background: var(--ts-mine) !important; color: var(--ts-mine-ink) !important; }
+.cr-room.ts-on:not(#tsx) .cr-chip { border-radius: 1px !important; background: var(--ts-th) !important; color: var(--ts-ink) !important; box-shadow: inset 0 0 0 1px var(--ts-line) !important; font-family: var(--ts-serif); letter-spacing: .06em; }
+.cr-room.ts-on:not(#tsx) .cr-reply { border-radius: 1px !important; background: var(--ts-th) !important; box-shadow: inset 3px 0 0 var(--ts-acc), inset 0 0 0 1px var(--ts-line) !important; }
+.cr-room.ts-on:not(#tsx) .emop, .cr-room.ts-on:not(#tsx) .stkp { border-radius: 2px !important; }
+
+/* 「更多」＝文具抽屜：木框的抽屜拉出來，裡面的工具是方形的紙籤 */
+html[data-ts] .cr-sheet:not(#tsx) {
+  border-radius: 2px 2px 0 0 !important; background: var(--ts-th) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: var(--ts-ink) !important; font-family: var(--ts-serif);
+  box-shadow: 0 -3px 0 var(--ts-frame), 0 -4px 0 rgba(0, 0, 0, .25), inset 0 0 0 1px var(--ts-line), inset 0 0 0 4px var(--ts-th), inset 0 0 0 5px var(--ts-line), 0 -24px 40px -24px rgba(0, 0, 0, .55) !important;
+}
+html[data-ts] .cr-sheet:not(#tsx) > :first-child { border-radius: 1px !important; width: 46px !important; height: 6px !important; background: linear-gradient(180deg, #D9BC82, var(--ts-brass) 55%, var(--ts-brass-2)) !important; box-shadow: inset 0 0 0 1px rgba(60, 40, 14, .45) !important; }
+html[data-ts] .cr-sheet:not(#tsx) :is(b, h2, h3) { font-family: var(--ts-serif); letter-spacing: .2em; }
+html[data-ts] .cr-sheet:not(#tsx) .cr-tool { color: var(--ts-ink) !important; font-family: var(--ts-serif); font-weight: 500 !important; letter-spacing: .08em; }
+html[data-ts] .cr-sheet:not(#tsx) .cr-tool-ic { border-radius: 2px !important; background: var(--ts-paper) !important; color: var(--ts-acc) !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-paper), inset 0 0 0 4px var(--ts-line) !important; }
+html[data-ts] .cr-sheet:not(#tsx) .cr-tool:active .cr-tool-ic { background: var(--ts-mine) !important; color: var(--ts-mine-ink) !important; }
+.cr-room.ts-on:not(#tsx) .xq-out { border-radius: 1px !important; background: var(--ts-th) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: var(--ts-muted) !important; box-shadow: inset 2px 0 0 var(--ts-acc), inset 0 0 0 1px var(--ts-line) !important; font-family: var(--ts-serif); }
+/* 「已讀 ·」那行字換成章：大正名稱時藏起來；一般名稱時留字、不蓋章 */
+.cr-room.ts-on:not(#tsx):not(.ts-plain) .cr-mine .cr-rd { display: none !important; }
+.cr-room.ts-on:not(#tsx).ts-plain .cr-mine .cr-meta::after { content: none !important; }
+
+/* 「通信設定」：輸入列上面的一張小紙籤（印章＋字） */
+.cr-fbtn[data-to="ts"], .cr-fbtn[data-to="ts-off"] { border-radius: 1px !important; padding: 0 14px 0 8px !important; font-family: 'Noto Serif TC', 'Songti TC', serif; letter-spacing: .14em; }
+.cr-fbtn[data-to="ts"] svg, .cr-fbtn[data-to="ts-off"] svg { display: none; }
+.cr-fbtn[data-to="ts"] { color: var(--ts-mine-ink); background: var(--ts-mine); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 0 0 3px var(--ts-mine), inset 0 0 0 4px rgba(184, 149, 90, .5); }
+.cr-fbtn[data-to="ts"]::before, .cr-fbtn[data-to="ts-off"]::before { content: var(--ts-seal, "大"); display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 2px; background: var(--ts-seal-c, #B23A2E); color: #FFF4E6; font: 700 12px/1 'Noto Serif TC', serif; letter-spacing: 0; }
+.cr-fbtn[data-to="ts-off"] { color: #F1E7CE; background: #2F2A22; box-shadow: inset 0 0 0 1px rgba(184, 149, 90, .55); }
+
+/* ---------- 動態：寄出時信紙折起、收到時墨字淡入 ---------- */
+.cr-room.ts-on:not(#tsx) .cr-row.cr-mine.in { animation: tsFold .3s cubic-bezier(.2, .8, .2, 1) both !important; transform-origin: 100% 0; }
+.cr-room.ts-on:not(#tsx) .cr-row.cr-their.in { animation: tsFade .35s ease-out both !important; }
+.cr-room.ts-on:not(#tsx) .cr-row.cr-their.in:nth-last-child(-n+4) { animation-name: tsInkIn !important; }
+.cr-room.ts-on:not(#tsx).ts-slow .cr-row.cr-their.in { animation-duration: .8s !important; }
+.cr-room.ts-on:not(#tsx).ts-quick .cr-row.in { animation-duration: .18s !important; }
+@keyframes tsFold { 0% { opacity: 0; transform: perspective(520px) rotateX(-62deg) scaleY(.72); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes tsInkIn { 0% { opacity: 0; filter: blur(3px); } 100% { opacity: 1; filter: none; } }
+@keyframes tsFade { from { opacity: 0; } to { opacity: 1; } }
+.cr-room.ts-on:not(#tsx).ts-still::before { animation: none !important; }
+.cr-room.ts-on:not(#tsx).ts-still .cr-row.in { animation: tsFade .2s both !important; }
+.cr-room.ts-on:not(#tsx).ts-still .cr-tybub > span { animation-duration: 2.4s !important; }
+@media (prefers-reduced-motion: reduce) {
+  .cr-room.ts-on:not(#tsx)::before { animation: none !important; }
+  .cr-room.ts-on:not(#tsx) .cr-row.in { animation: tsFade .2s both !important; }
+  .cr-room.ts-on:not(#tsx) .cr-mine .cr-meta::after { animation: none !important; }
+}
+
+/* ---------- 進通信帖：障子窗拉開（鬼殺隊）／無限城的木窗依序滑開（鬼方）／六枚月相（黑死牟） ---------- */
+.tsx { position: fixed; inset: 0; z-index: 2147482000; display: flex; overflow: hidden; pointer-events: none; }
+.tsx > i {
+  flex: 1; position: relative;
+  background: linear-gradient(90deg, var(--tsx-wood) 3px, transparent 3px) 0 0 / 46px 100%, linear-gradient(0deg, var(--tsx-wood) 3px, transparent 3px) 0 0 / 100% 62px, var(--tsx-paper);
+  box-shadow: inset 0 0 0 7px var(--tsx-wood), inset 0 0 0 8px rgba(0, 0, 0, .25);
+  animation: tsxL .45s .1s cubic-bezier(.65, 0, .25, 1) both;
+}
+.tsx-k > i:nth-child(2) { animation-name: tsxR; }
+.tsx-o > i { background: linear-gradient(0deg, var(--tsx-wood) 4px, transparent 4px) 0 0 / 100% 54px, linear-gradient(90deg, var(--tsx-wood) 2px, transparent 2px) 0 0 / 33.3% 100%, var(--tsx-paper); animation-name: tsxU; animation-delay: calc(60ms + var(--i) * 55ms); animation-duration: .42s; }
+.tsx-o > i:nth-child(even) { animation-name: tsxD; }
+@keyframes tsxL { to { transform: translate3d(-101%, 0, 0); } }
+@keyframes tsxR { to { transform: translate3d(101%, 0, 0); } }
+@keyframes tsxU { to { transform: translate3d(0, -101%, 0); } }
+@keyframes tsxD { to { transform: translate3d(0, 101%, 0); } }
+.tsx-seal {
+  position: absolute; left: 50%; top: 42%; width: 54px; height: 54px; margin: -27px 0 0 -27px; display: flex; align-items: center; justify-content: center;
+  border-radius: 3px; background: #B23A2E; color: #FFF4E6; font: 700 28px/1 'Noto Serif TC', 'Songti TC', serif; box-shadow: inset 0 0 0 3px #B23A2E, inset 0 0 0 4px rgba(255, 244, 230, .65);
+  animation: tsxSeal .36s cubic-bezier(.2, .9, .3, 1) both;
+}
+@keyframes tsxSeal { 0% { opacity: 0; transform: scale(1.5) rotate(-8deg); } 35% { opacity: 1; transform: scale(1) rotate(-4deg); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(.96) rotate(-4deg); } }
+.tsx-moon { background: #0B0810; animation: tsxOut .5s .8s both; }
+.tsx-moon > i { display: none; }
+.tsx-moons { position: absolute; left: 50%; top: 40%; display: flex; gap: 14px; transform: translateX(-50%); }
+.tsx-moons s { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset calc((var(--i) - 2.5) * 5px) 0 0 0 #0B0810; background: #C9AE6E; opacity: 0; animation: tsxFade .2s calc(var(--i) * 90ms) both; }
+.tsx-moon .tsx-seal { background: #5B3F7A; box-shadow: inset 0 0 0 3px #5B3F7A, inset 0 0 0 4px rgba(201, 174, 110, .7); top: 58%; animation-delay: .3s; }
+@keyframes tsxFade { to { opacity: 1; } }
+@keyframes tsxOut { to { opacity: 0; } }
+
+/* ---------- 寄出：印章落下（禰豆子、蜜璃還有花瓣；童磨是蓮花） ---------- */
+.tss { position: fixed; z-index: 2147481000; width: 26px; height: 26px; pointer-events: none; }
+.tss b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 2px; background: #B23A2E; color: #FFF4E6; font: 700 14px/1 'Noto Serif TC', 'Songti TC', serif; box-shadow: inset 0 0 0 2px #B23A2E, inset 0 0 0 3px rgba(255, 244, 230, .6); animation: tssDrop 1.35s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes tssDrop { 0% { opacity: 0; transform: scale(2.3) rotate(-14deg); } 16% { opacity: .95; transform: scale(1) rotate(-7deg); } 72% { opacity: .9; transform: scale(1) rotate(-7deg); } 100% { opacity: 0; transform: scale(.94) rotate(-7deg); } }
+.tss i { position: absolute; left: 8px; top: 0; width: 9px; height: 11px; border-radius: 80% 0 80% 0; background: #F2B8C6; opacity: 0; animation: tssPetal 1.3s calc(var(--i) * 60ms) ease-out both; }
+@keyframes tssPetal { 0% { opacity: 0; transform: translate(0, -10px) rotate(0); } 15% { opacity: .95; } 100% { opacity: 0; transform: translate(var(--x), 90px) rotate(var(--r)); } }
+.tss u { position: absolute; left: -10px; top: -14px; width: 46px; height: 46px; border-radius: 50% 50% 46% 46%; background: radial-gradient(circle at 50% 65%, rgba(255, 255, 255, .95), rgba(159, 195, 214, .55) 45%, transparent 70%); animation: tssLotus 1.2s ease-out both; }
+@keyframes tssLotus { 0% { opacity: 0; transform: scale(.3); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.4); } }
+@media (prefers-reduced-motion: reduce) { .tsx, .tss { display: none !important; } }
+
+/* ---------- 通信設定（紙卡） ---------- */
+.tsp { position: fixed; inset: 0; z-index: 2147482500; display: flex; align-items: flex-end; justify-content: center; font-family: 'Noto Serif TC', 'Noto Serif JP', 'Songti TC', serif; color: var(--tsp-ink); }
+.tsp-scrim { position: absolute; inset: 0; background: rgba(20, 14, 8, .42); opacity: 0; transition: opacity .25s; }
+.tsp-card {
+  position: relative; width: 100%; max-width: 480px; max-height: 86vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; box-sizing: border-box;
+  padding: 18px 18px calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--tsp-paper);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12), inset 0 0 0 4px var(--tsp-paper), inset 0 0 0 5px rgba(0, 0, 0, .1), 0 -2px 0 var(--tsp-frame), 0 -20px 40px -20px rgba(0, 0, 0, .5);
+  transform: translateY(104%); transition: transform .32s cubic-bezier(.2, .9, .3, 1);
+}
+.tsp.on .tsp-scrim { opacity: 1; }
+.tsp.on .tsp-card { transform: none; }
+.tsp-hd { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.tsp-hd > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tsp-hd b { font-size: 18px; letter-spacing: .3em; }
+.tsp-hd small { font-size: 12px; letter-spacing: .14em; color: var(--tsp-muted); }
+.tsp-seal { width: 36px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 2px; background: #B23A2E; color: #FFF4E6; font: 700 18px/1 inherit; box-shadow: inset 0 0 0 2px #B23A2E, inset 0 0 0 3px rgba(255, 244, 230, .6); }
+.tsp-x { width: 44px; height: 44px; flex: none; border: 0; border-radius: 2px; background: transparent; color: var(--tsp-ink); font-size: 24px; line-height: 1; cursor: pointer; }
+.tsp-lb { margin: 14px 2px 7px; font-size: 12px; letter-spacing: .24em; color: var(--tsp-muted); }
+.tsp-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.tsp-seg button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 1px; background: transparent; color: var(--tsp-ink); font: 500 13px/1.3 inherit; letter-spacing: .06em; box-shadow: inset 0 0 0 1px rgba(127, 110, 90, .35); cursor: pointer; }
+.tsp-seg button[aria-checked="true"] { background: var(--tsp-acc); color: #FFF8EC; box-shadow: inset 0 0 0 1px var(--tsp-acc), inset 0 0 0 3px var(--tsp-acc), inset 0 0 0 4px rgba(255, 248, 236, .45); }
+.tsp-row { width: 100%; min-height: 56px; margin-top: 10px; display: flex; align-items: center; gap: 12px; padding: 8px 4px; border: 0; border-top: 1px solid rgba(127, 110, 90, .25); background: none; color: var(--tsp-ink); text-align: left; cursor: pointer; font: inherit; }
+.tsp-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tsp-row b { font-size: 15px; letter-spacing: .12em; }
+.tsp-row small { font-size: 12px; line-height: 1.6; color: var(--tsp-muted); }
+.tsp-sw { position: relative; width: 46px; height: 26px; flex: none; border-radius: 2px; background: rgba(127, 110, 90, .3); transition: background .2s; }
+.tsp-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 1px; background: #FFF8EC; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .2s cubic-bezier(.2, .9, .3, 1); }
+.tsp-row[aria-checked="true"] .tsp-sw { background: var(--tsp-acc); }
+.tsp-row[aria-checked="true"] .tsp-sw::after { transform: translateX(20px); }
+.tsp-note { margin: 16px 2px 0; font-size: 11px; line-height: 1.7; letter-spacing: .04em; color: var(--tsp-muted); }
+.tsp button:focus-visible { outline: 2px solid var(--tsp-acc); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .tsp-card, .tsp-scrim { transition: none; } }
