@@ -79,6 +79,37 @@
     for (var i = l.length - 1; i >= 0; i--) if (!skip || skip.indexOf(l[i]) < 0) return l[i];
     return '';
   }
+  async function services() {
+    var report = { gateway: 'unchecked', sync: 'unknown', cache: 'unavailable', voice: 'unknown' };
+    try {
+      var official = window.YWOfficial, health = official?.health;
+      if (!official?.base) report.gateway = 'config';
+      else if (health && Number.isFinite(health.at)) {
+        report.checkedAt = health.at;
+        var problems = ['missing', 'access', 'rate', 'timeout', 'unavailable', 'invalid', 'network'];
+        report.gateway = health.ready ? 'ready' : problems.includes(health.problem) ? health.problem : 'not_ready';
+        if (Number.isInteger(health.status)) report.http = health.status;
+        if (typeof health.voice === 'boolean') report.voice = health.voice ? 'configured' : 'unconfigured';
+      }
+    } catch { report.gateway = 'unavailable'; }
+    try {
+      var cloud = window.YWCloud?.status?.();
+      if (cloud && ['idle', 'off', 'signedout', 'unavailable', 'syncing', 'error', 'wait'].includes(cloud.state)) {
+        report.sync = cloud.state;
+        report.syncEnabled = cloud.on === true;
+      }
+    } catch { report.sync = 'unavailable'; }
+    try {
+      if (window.caches && web()) {
+        var names = await Promise.race([
+          window.caches.keys(),
+          new Promise(resolve => setTimeout(() => resolve(null), 1500))
+        ]);
+        report.cache = names === null ? 'timeout' : names.includes('yw-shell-' + web()) ? 'present' : 'missing';
+      }
+    } catch { report.cache = 'unavailable'; }
+    return report;
+  }
   function snapshot() {
     var sc = window.screen || {};
     var s = {
@@ -97,11 +128,12 @@
       var official = window.YWOfficial?.is?.(d.baseUrl);
       return { name: official ? '餘溫官方' : '自訂服務', kind: ['openai', 'anthropic', 'gemini'].includes(d.kind) ? d.kind : 'other' };
     }).catch(function () { return null; });
-    return Promise.all([Promise.race([prov, new Promise(function (r) { setTimeout(function () { r(null); }, 1500); })]), app()]).then(function (r) {
+    return Promise.all([Promise.race([prov, new Promise(function (r) { setTimeout(function () { r(null); }, 1500); })]), app(), services()]).then(function (r) {
+      s.services = r[2];
       if (r[0]) s.ai = r[0];
       if (r[1]) s.app = r[1];   // App 版：{ platform: 'android'|'ios', build: 建置編號, version }
       return s;
     });
   }
-  window.YWDiag = { pageName: pageName, push: push, snapshot: snapshot, build: build, label: label, lastPage: lastPage, channel: CHANNEL, get errors() { return errors(); }, get pages() { return pages.slice(); } };
+  window.YWDiag = { services: services, pageName: pageName, push: push, snapshot: snapshot, build: build, label: label, lastPage: lastPage, channel: CHANNEL, get errors() { return errors(); }, get pages() { return pages.slice(); } };
 })();

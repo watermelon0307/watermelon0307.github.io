@@ -283,7 +283,7 @@
       return /^[0-9a-f]{12,64}$/.test(String(d.id)) ? { 'x-warmth-device': String(d.id) } : {};
     } catch (e) { return {}; }
   }
-  var statusPending = null, statusAt = 0;
+  var statusPending = null, statusAt = 0, lastHealth = null;
   function status(force) {
     if (!BASE) return Promise.resolve({ ready: false, missing: true, problem: 'config' });
     if (statusPending) return statusPending;
@@ -302,6 +302,11 @@
     }).catch(function () { return { ready: false, problem: controller.signal.aborted ? 'timeout' : 'network', down: true }; }).then(function (result) {
       state.ready = result.ready ? result : null;
       statusAt = Date.now();
+      lastHealth = {
+        at: statusAt, ready: result.ready === true, problem: result.problem || '',
+        status: Number.isInteger(result.status) ? result.status : null,
+        voice: typeof result.voice === 'boolean' ? result.voice : null
+      };
       return result;
     }).finally(function () { clearTimeout(timer); statusPending = null; });
     return statusPending;
@@ -478,6 +483,7 @@
     locked: locked,
     // 最近一次問到的會員等級（free／lite／plus／twilight／premium／pro／infinity；沒問過是空字串）：引擎同步要用（主動訊息高頻率限會員）
     tierCached: function () { return membership().tier || ''; },
+    get health() { return lastHealth && { ...lastHealth }; },
     get usage() { checkAccount(); return state.usage; },
     consent: { has: consented, ask: askConsent, reset: function () { try { localStorage.removeItem(CK); } catch (e) { /* 略過 */ } } },
     get accountId() { return storedAuth().userId; },
