@@ -62,3 +62,4 @@ img[src*="/avatars/"]:is([src$="-right.webp"], [src$="-right.jpg"], [src$="-righ
 /* 直式封面依人物眼睛所在位置微調，讓橫幅劇照中的五官留在畫面內。 */
 .hb-dcov img.fg[src$="/avatars/dn-light.jpg"] { object-position: 26% center; }
 .hb-dcov img.fg[src$="/avatars/kami-nanami.webp"] { object-position: 72% center; }
+.hb-dcov img.fg:is([src$="/avatars/dr-junko.jpg"], [src$="/avatars/dr-kyoko.jpg"], [src$="/avatars/dr-makoto.jpg"]) { object-position: 66% center; }

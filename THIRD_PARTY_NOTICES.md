@@ -384,3 +384,6 @@ SOFTWARE.
 | 霧切響子 | /avatars/dr-kyoko.jpg | [未來篇第 1 集・5](https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000049/block/00000019/00000013.jpg?1580269844) |
 | 江之島盾子 | /avatars/dr-junko.jpg | [絕望篇第 8 集・1](https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000175/block/00000166/00000291.jpg?1580269866) |
 | 十神白夜 | /avatars/dr-byakuya.jpg | [未來篇第 6 集・7](https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000139/block/00000153/00000250.jpg?1580269861) |
+| 狛枝凪斗 | /avatars/dr-nagito.jpg | [絕望篇第 1 集・7](https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000067/block/00000089/00000040.jpg?1580269846) |
+| 日向創 | /avatars/dr-hajime.jpg | [絕望篇第 1 集・6](https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000067/block/00000089/00000039.jpg?1580269846) |
+| 七海千秋 | /avatars/dr-chiaki-right.jpg | [絕望篇第 3 集・8](https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000090/block/00000114/00000131.jpg?1580269850) |
