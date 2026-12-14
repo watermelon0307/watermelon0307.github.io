@@ -105,11 +105,19 @@
     var d = (S.ch && S.ch.data && S.ch.data.memoryPrefs) || {};
     return { longTerm: d.longTerm !== false, prefs: d.prefs !== false, share: d.share === true, sensitive: d.sensitive !== false, trace: d.trace !== false };
   }
+  var prefWrites = Promise.resolve();
   function setPref(k, v) {
-    if (!S.ch) return Promise.resolve();
-    var p = Object.assign({}, (S.ch.data && S.ch.data.memoryPrefs) || {}); p[k] = v;
-    S.ch.data = Object.assign({}, S.ch.data, { memoryPrefs: p });
-    return api('/api/characters/' + encodeURIComponent(S.ch.id), { method: 'PUT', body: { data: { memoryPrefs: p } } }).then(function (r) { if (r && r.data) S.ch.data = r.data; });
+    var character = S.ch;
+    if (!character) return Promise.reject(new Error('沒有選擇角色'));
+    var operation = prefWrites.then(async function () {
+      var p = Object.assign({}, character.data?.memoryPrefs);
+      p[k] = v;
+      var saved = await api('/api/characters/' + encodeURIComponent(character.id), { method: 'PUT', body: { data: { memoryPrefs: p } } });
+      if (saved?.data?.memoryPrefs?.[k] !== v) throw new Error('無法確認記憶權限');
+      character.data = Object.assign({}, character.data, { memoryPrefs: saved.data.memoryPrefs });
+    });
+    prefWrites = operation.catch(function () {});
+    return operation;
   }
   function meta() { return ls('warmth.mem.meta.' + S.cid) || { exp: {}, defExp: 0 }; }
   function saveMeta(m) { ls('warmth.mem.meta.' + S.cid, m); }
@@ -826,8 +834,14 @@
         return;
       case 'perm':
         var nv = b.getAttribute('aria-checked') !== 'true';
-        b.setAttribute('aria-checked', String(nv));
-        setPref(v, nv).then(function () { toast((PERMS.filter(function (p) { return p.k === v; })[0] || {}).zh + (nv ? '：開' : '：關')); }, function () { toast('沒有存成功'); b.setAttribute('aria-checked', String(!nv)); });
+        b.disabled = true;
+        setPref(v, nv).then(function () {
+          if (factOwner !== S.cid) return;
+          b.setAttribute('aria-checked', String(nv));
+          toast((PERMS.find(function (p) { return p.k === v; }) || {}).zh + (nv ? '：開' : '：關'));
+        }, function () {
+          if (factOwner === S.cid) toast('沒有存成功，請重試。');
+        }).finally(function () { b.disabled = false; });
         return;
       case 'defexp': var mt2 = meta(); mt2.defExp = +v; saveMeta(mt2); render(); toast(+v ? '新記憶會保存 ' + v + ' 天' : '新記憶永久保存'); return;
       case 'fact': editFact(v); return;

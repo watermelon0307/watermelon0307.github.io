@@ -131,6 +131,22 @@ try {
   assert.equal(history.restored.scope, 'character');
   assert.equal(history.restored.privateHistory, undefined);
   assert.equal(saved.suggestion, undefined);
+  const permission = frame.locator('[data-m="perm"][data-v="longTerm"]');
+  await permission.click();
+  await memory.waitForFunction(() => document.querySelector('[data-v="longTerm"]').getAttribute('aria-checked') === 'false');
+  const disabled = await page.evaluate(async id => {
+    const app = YWVecMem._app();
+    const changed = factProbe.extract(app, { job: '花藝師' }, id);
+    const response = await fetch('/api/facts/job?characterId=' + id, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: '教師', scope: 'character' })
+    });
+    return { changed, rows: await response.json() };
+  }, result.firstId);
+  assert.deepEqual(disabled.changed, []);
+  assert.equal(disabled.rows.find(row => row.slot === 'job').value, '教師');
+  await permission.click();
+  await memory.waitForFunction(() => document.querySelector('[data-v="longTerm"]').getAttribute('aria-checked') === 'true');
+  assert.deepEqual(await page.evaluate(id => factProbe.extract(YWVecMem._app(), { job: '花藝師' }, id), result.firstId), ['job']);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞及變更歷史通過');
 } finally {

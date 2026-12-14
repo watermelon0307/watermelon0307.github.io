@@ -24999,10 +24999,11 @@ function J7(e, A, t) {
 }
 // 聊天解析只能提出建議。使用者儲存以前，不參與提示詞、記憶清理或有效期限更新。
 function lmA(e, extracted, characterId) {
-  if (!characterId) return [];
+  if (!characterId || !ywMP(e, characterId).longTerm) return [];
   const changed = [];
   e.db.tx(() => {
     for (const { slot, value } of AmA(extracted, e.data.tuning.facts)) {
+      if (ywPMSecret(value) !== value) continue;
       const current = e.db.get("SELECT value FROM character_facts WHERE character_id = ? AND slot = ?", characterId, slot) || amA(e, slot);
       if (current && LC(current.value) === LC(value)) continue;
       e.db.run("INSERT OR REPLACE INTO character_fact_suggestions(character_id,slot,value,suggested_at) VALUES(?,?,?,?)", characterId, slot, value, e.now().getTime());
@@ -26610,7 +26611,7 @@ async function u$(e, A, t, i) {
     I && !C && ywMindBond(e, t, null, { deep: Math.min(5, i.filter((R) => R.sender === "user" && R.kind === "text" && [...R.content].length >= 12).length) });
     return I && ZD(e, t), I && pi(n) && Xf(e, t), L;
   }
-  const c = pc(e, t), ywM = ywMindOn(), ywC = ywM && ywMP(e, t).longTerm ? ywM.candidates(Kl(e, t).filter((L) => Of(L.kind)), r, 10) : [], E = I && hc(n) && !C, d = I && pi(n), f = d ? vMA(e, t) : "", m = await B.stream({ purpose: "task", maxTokens: 2e3, system: dpA({ emotion: E, growth: d, track: wi(e, n), facts: I, speech: oi(e) }), messages: [{ role: "user", content: `角色：${n.name}
+  const c = pc(e, t), ywM = ywMindOn(), ywC = ywM && ywMP(e, t).longTerm ? ywM.candidates(Kl(e, t).filter((L) => Of(L.kind)), r, 10) : [], E = I && hc(n) && !C, d = I && pi(n), f = d ? vMA(e, t) : "", m = await B.stream({ purpose: "task", maxTokens: 2e3, system: dpA({ emotion: E, growth: d, track: wi(e, n), facts: I && !C && !!g && ywMP(e, t).longTerm, speech: oi(e) }), messages: [{ role: "user", content: `角色：${n.name}
 對方：${a}${f ? `
 ${f}` : ""}
 
@@ -26647,7 +26648,7 @@ ${r}` }], mock: { kind: "extract" } }), p = ms(m);
     const x = String(L?.title ?? "").trim().slice(0, 30), J = String(L?.line ?? "").trim().slice(0, 40);
     !x || !J || B$(e, t, x) || $s(e, t, { kind: "milestone", content: `${x}：${J}`, state: "", importance: 5, source: "chat", sourceMessageId: g, card: { title: x, date: b, line: J, sourceMessageId: g, conversationId: A } });
   }
-  return I && p.facts && !C && lmA(e, p.facts, t), E && p.interaction && await wJ(e, t, p.interaction).catch(() => {
+  return I && g && p.facts && !C && lmA(e, p.facts, t), E && p.interaction && await wJ(e, t, p.interaction).catch(() => {
   }), d && (p.relationship && bx(e, t, C ? hpA(p.relationship) : p.relationship), Xf(e, t)), I && !C && ywMindBond(e, t, E ? p.interaction : null, d ? p.relationship : null), y;
 }
 function hpA(e) {
