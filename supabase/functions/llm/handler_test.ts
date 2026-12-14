@@ -947,7 +947,7 @@ console.log("billing matrix ok");
   assert.equal(j.plan.id, "plus"); assert.equal(j.usage.today.chat, 12); assert.equal(j.usage.month, 42);
   assert.deepEqual([j.wallet.coins, j.wallet.bonus, j.wallet.paid], [1200, 200, 1000]);
   assert.equal(j.coinTx[0].kind, "refund"); assert.equal(j.orders[0].code, "AB12");
-  assert.equal(j.fails.length, 1, "只列這個人的官方模型失敗"); assert.equal(j.fails[0].said, "x");
+  assert.equal(j.fails.length, 1, "只列這個人的官方模型失敗"); assert.equal(j.fails[0].said, "官方模型或 API 路徑不存在");
   assert.ok(!JSON.stringify(j).includes("alice.wang"));
 }
 console.log("users admin ok");
@@ -1103,4 +1103,22 @@ console.log("origins ok");
   assert.equal((await call("POST", "/feedback", { ...report, requestId: "bad" })).status, 400);
   assert.equal((await setup().call("POST", "/feedback", { body: "舊版回報測試" })).status, 200);
   console.log("回報重試、並行、編號衝突與舊版相容通過");
+}
+
+{
+  const secret = "private-fixture-content";
+  const logs: string[] = [];
+  const original = console.error;
+  try {
+    console.error = (...args) => { logs.push(args.join(" ")); };
+    const { call } = upSetup({ up: { m1: { status: 401, body: secret } },
+      env: { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "m1" } });
+    const response = await call("POST", "/v1/chat/completions", chatBody("daily", "private-test"));
+    const body = await response.text();
+    assert.ok(body.includes("upstream_auth"));
+    assert.ok(!body.includes(secret));
+    assert.ok(logs.some(line => line.includes("upstream_auth")));
+    assert.ok(!logs.join("").includes(secret));
+  } finally { console.error = original; }
+  console.log("上游錯誤原文未寫入日誌與聊天回應");
 }

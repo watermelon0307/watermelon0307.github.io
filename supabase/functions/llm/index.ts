@@ -414,7 +414,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (llmCfgCache && Date.now() - llmCfgCache.at < 60_000) return llmCfgCache.v;
     let v: any = null;
     try { const rows = await db("warmth_config?key=eq.llm&select=value"); v = rows && rows[0] && rows[0].value && typeof rows[0].value === "object" ? rows[0].value : null; }
-    catch (e) { console.error("[llm] 讀不到營運後台的模型設定，先照 Secrets：", String((e as Error).message || e).slice(0, 120)); }
+    catch (e) { console.error("[llm] 讀不到營運後台的模型設定，先照 Secrets：", Number((e as any)?.http) || 0); }
     llmCfgCache = { at: Date.now(), v };
     return v;
   }
@@ -449,7 +449,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   // 這個模型在上游不存在（換下一個備援模型）：404，或 400／422／503 而且原話說模型找不到、沒有可用渠道
   const MISSING_RE = /model[^"]{0,40}(not.?found|does not exist|not exist|unknown|invalid|not supported|unsupported)|no (available )?channel|無可用渠道|无可用渠道|模型不存在|model_not_found/i;
   const modelMissing = (status: number, t: string) => status === 404 || ((status === 400 || status === 422 || status === 503) && MISSING_RE.test(t));
-  const redact = (t: string) => String(t || "").replace(get("WARMTH_LLM_KEY") || "\u0000", "***").replace(get("WARMTH_LLM_KEY2") || "\u0000", "***").replace(get("WARMTH_KEY_AFTERGLOW") || "\u0000", "***").replace(get("WARMTH_KEY_BINARY") || "\u0000", "***").replace(get("WARMTH_KEY_CHAOS") || "\u0000", "***").replace(/(sk|pk|rk)[-_][A-Za-z0-9_-]{8,}/g, "$1-…").replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]{12,}/gi, "$1 …").replace(/\s+/g, " ").slice(0, 300);
+  // 上游可能在錯誤本文回傳提示詞、憑證或語音原文，只記錄固定分類。
+  function failureSummary(code: string) {
+    return (Object.hasOwn(UP_ERR, code) ? UP_ERR[code] : UP_ERR.upstream_request)[1].split("（")[0];
+  }
+  function safeFailure(row: any) {
+    return { ...row, said: failureSummary(row?.code) };
+  }
   const badModel = new Map<string, number>();                         // 上游說不存在的模型：到期之前先跳過
   // 健康狀態：這台後端機器自己記的（Edge Function 可能同時有好幾台，數字是這一台的）；失敗紀錄另外存進 warmth_config 的 llm_log（所有機器共用）
   const UPS = { since: Date.now(), ok: 0, fail: 0, ms: 0, lastOk: 0, lastFail: 0, lastCode: "", fallbackOk: 0, byModel: {} as Record<string, { ok: number; fail: number; ms: number; lastStatus: number; lastAt: number }>, recent: [] as any[] };
@@ -461,12 +467,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     try {
       const rows = await db("warmth_config?key=eq.llm_log&select=value").catch(() => null);
       const cur = rows && rows[0] && rows[0].value && typeof rows[0].value === "object" ? rows[0].value : {};
-      const list = [...(Array.isArray(cur.list) ? cur.list : []), ...q].slice(-60);
+      const list = [...(Array.isArray(cur.list) ? cur.list : []), ...q].slice(-60).map(safeFailure);
       const v = { list, lastOk: Math.max(Number(cur.lastOk) || 0, okAt), lastFail: Math.max(Number(cur.lastFail) || 0, ...q.map((x) => x.t)) };
       await db("warmth_config", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ key: "llm_log", value: v, updated_at: new Date().toISOString() }) });
-    } catch (e) { console.error("[llm] 失敗紀錄沒存進去：", String((e as Error).message || e).slice(0, 120)); }
+    } catch (e) { console.error("[llm] 失敗紀錄沒存進去：", Number((e as any)?.http) || 0); }
   }
-  function upNote(ok: boolean, model: string, status: number, ms: number, code = "", said = "", adv = false, fb = false, u = "") {
+  function upNote(ok: boolean, model: string, status: number, ms: number, code = "", adv = false, fb = false, u = "") {
     const m = UPS.byModel[model] ||= { ok: 0, fail: 0, ms: 0, lastStatus: 0, lastAt: 0 };
     m.lastStatus = status; m.lastAt = Date.now();
     if (ok) {
@@ -475,14 +481,14 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       return;
     }
     UPS.fail++; UPS.lastFail = Date.now(); UPS.lastCode = code; m.fail++;
-    const row = { t: Date.now(), model, status, code, ms, adv, u, said: redact(said).slice(0, 200) };   // u：使用者代號前 8 碼（營運後台的使用者詳情用）
+    const row = { t: Date.now(), model, status, code, ms, adv, u, said: failureSummary(code) };   // u：使用者代號前 8 碼（營運後台的使用者詳情用）
     UPS.recent.push(row); if (UPS.recent.length > 30) UPS.recent.shift();
     logQ.push(row);
     console.error("[llm] upstream", status || "-", code, model, row.said);
     if (Date.now() - logAt > 15_000) later(flushLog());
     if (UP_CFG.has(code) && Date.now() - (alerted.get(code) || 0) > 1_800_000) {
       alerted.set(code, Date.now());
-      later(notifyOps(`【餘溫】官方模型設定錯誤：${code}（HTTP ${status}），模型 ${model}。使用者無法使用官方對話。到營運後台 → AI 控制中心 → 模型管理按「測試」看哪個模型可用。上游說：${row.said.slice(0, 120)}`));
+      later(notifyOps(`【餘溫】官方模型設定錯誤：${code}（HTTP ${status}），模型 ${model}。使用者無法使用官方對話。到營運後台 → AI 控制中心 → 模型管理按「測試」看哪個模型可用。${row.said}`));
     }
   }
   // 等第一個位元組：還有下一次可以試的時候先只等這麼久（預設 30 秒；12/9 上游偶爾整整 90 秒沒回應，使用者乾等到失敗）
@@ -529,19 +535,19 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       } catch (e) {
         clearTimeout(tm); if (signal) signal.removeEventListener("abort", onAbort);
         const code = timed ? "upstream_timeout" : "upstream_network";
-        const why = redact(String((e as any)?.name || "") + ": " + String((e as any)?.message || e));
-        upNote(false, model, 0, Date.now() - t0, code, why, adv, false, u);
+        const why = failureSummary(code);
+        upNote(false, model, 0, Date.now() - t0, code, adv, false, u);
         tried.push({ model, status: 0, code });
         last = { code, status: timed ? 504 : 0, text: why, model };
         if (more && !(signal && signal.aborted)) { trans = true; continue; }   // 使用者自己關掉的不再試
         return { ok: false, ...last, tried };
       }
       clearTimeout(tm);   // 拿到回應就不再計時（串流可以慢慢寫）；使用者關掉連線時仍然會停掉上游
-      if (res.ok) { upNote(true, model, res.status, Date.now() - t0, "", "", adv, model !== prim, u); return { ok: true, res, model, fallback: model !== prim, tried }; }
+      if (res.ok) { upNote(true, model, res.status, Date.now() - t0, "", adv, model !== prim, u); return { ok: true, res, model, fallback: model !== prim, tried }; }
       if (signal) signal.removeEventListener("abort", onAbort);
       const text = await res.text().catch(() => "");
       const code = upCode(res.status);
-      upNote(false, model, res.status, Date.now() - t0, code, text, adv, false, u);
+      upNote(false, model, res.status, Date.now() - t0, code, adv, false, u);
       tried.push({ model, status: res.status, code });
       const missing = modelMissing(res.status, text);
       if (!(missing && trans)) last = { code, status: res.status, text, model };
@@ -834,8 +840,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
     if (!r.ok) {
       usage.n -= n; await back();
-      const t = await r.text().catch(() => "");
-      console.error("[llm] voice", r.status, t.slice(0, 200));
+      await r.body?.cancel().catch(() => {});
+      console.error("[llm] voice", r.status, upCode(r.status));
       return json(req, r.status === 429 ? 503 : 502, { error: "官方語音回應錯誤（" + r.status + "）" });
     }
     // 服務商可能只送 HTTP 200 就斷線。先確認第一塊非空資料，其餘仍隨讀隨送。
@@ -1070,8 +1076,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const billing = reused ? "這次重送未新增扣款" : refunded ? (hold ? "虹幣已退回" : "這句沒有扣點") : "退回金額或額度尚待確認，請查看交易紀錄";
       const E = UP_ERR[U.code] || UP_ERR.upstream_request;
       const retry = E[2] && (reused || refunded);
-      const said = U.text ? hideModel(redact(String(U.text)).replace(/\s+/g, " "), pubModel).slice(0, 200) : "";
-      return oaiErr(req, E[0], U.code, E[1] + "，" + billing + (retry ? "，等一下再試" : "") + (said && (!E[2] || U.code === "upstream_network") ? "（上游說：" + said + "）" : ""),
+      return oaiErr(req, E[0], U.code, E[1] + "，" + billing + (retry ? "，等一下再試" : ""),
         { warmth: { err: { code: U.code, status: U.status, retry, refunded, tried: U.tried.length } } }, retry ? {} : { "x-should-retry": "false" });
     }
     const res = U.res;
@@ -2053,8 +2058,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const t0 = Date.now(), r = await fx(base + "/models", { headers: { Authorization: "Bearer " + key }, signal: AbortSignal.timeout(15_000) }), t = await r.text();
       let ids: string[] | null = null;
       try { const j = JSON.parse(t), arr = Array.isArray(j?.data) ? j.data : Array.isArray(j) ? j : null; if (arr) ids = arr.map((x: any) => String(x && (x.id || x.name) || "")).filter(Boolean).slice(0, 400); } catch { /* 不是 JSON */ }
-      out.list = { status: r.status, ms: Date.now() - t0, ids, said: r.ok ? "" : redact(t).slice(0, 200) };
-    } catch (e) { out.list = { status: 0, ms: 0, ids: null, said: redact(String((e as Error).message || e)) }; }
+      out.list = { status: r.status, ms: Date.now() - t0, ids, said: r.ok ? "" : failureSummary(upCode(r.status)) };
+    } catch (e) { out.list = { status: 0, ms: 0, ids: null, said: failureSummary("upstream_network") }; }
     for (const m of models) {
       const t0 = Date.now();
       try {
@@ -2063,10 +2068,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         let reply = "";
         try { reply = String(JSON.parse(t)?.choices?.[0]?.message?.content || "").replace(/\s+/g, " ").slice(0, 40); } catch { /* 不是 JSON */ }
         if (r.ok) badModel.delete(m);
-        out.models.push({ model: m, ok: r.ok, status: r.status, ms: Date.now() - t0, code: r.ok ? "" : upCode(r.status), missing: !r.ok && modelMissing(r.status, t), reply, said: r.ok ? "" : redact(t).slice(0, 200), listed: out.list && out.list.ids ? out.list.ids.includes(m) : null });
+        out.models.push({ model: m, ok: r.ok, status: r.status, ms: Date.now() - t0, code: r.ok ? "" : upCode(r.status), missing: !r.ok && modelMissing(r.status, t), reply, said: r.ok ? "" : failureSummary(upCode(r.status)), listed: out.list && out.list.ids ? out.list.ids.includes(m) : null });
       } catch (e) {
         const to = (e as any)?.name === "TimeoutError" || (e as any)?.name === "AbortError";
-        out.models.push({ model: m, ok: false, status: 0, ms: Date.now() - t0, code: to ? "upstream_timeout" : "upstream_network", missing: false, reply: "", said: redact(String((e as Error).message || e)), listed: null });
+        out.models.push({ model: m, ok: false, status: 0, ms: Date.now() - t0, code: to ? "upstream_timeout" : "upstream_network", missing: false, reply: "", said: failureSummary(to ? "upstream_timeout" : "upstream_network"), listed: null });
       }
     }
     return out;
@@ -2074,6 +2079,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   async function llmAdmin(req: Request, path: string, b: any) {
     if (path === "/admin/llm" && req.method === "GET") {
       const conf = await llmConf(), rows = await db("warmth_config?key=eq.llm_log&select=value,updated_at").catch(() => null), log = rows && rows[0] ? rows[0].value : null;
+      if (Array.isArray(log?.list)) log.list = log.list.map(safeFailure);
       const now = Date.now(), bad = [...badModel.entries()].filter((x) => x[1] > now).map((x) => ({ model: x[0], until: x[1] }));
       const bk = backupCand(); return json(req, 200, { conf, backup: bk ? { model: bk.model, base: bk.url.replace(/\/chat\/completions$/, "") } : null, base: llmBase(), baseSrc: get("WARMTH_LLM_BASE") ? "secret" : "default", key: llmReady(), timeoutMs: UP_TIMEOUT(), stats: { ...UPS, avgMs: UPS.ok ? Math.round(UPS.ms / UPS.ok) : null, rate: UPS.ok + UPS.fail ? Math.round(UPS.ok * 1000 / (UPS.ok + UPS.fail)) / 10 : null }, bad, log, v: VERSION });
     }
@@ -2208,7 +2214,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       ]);
       const w = wal && wal[0] || null, u8 = id.slice(0, 8);
       const usedToday: Record<string, number> = {}; for (const r of useToday || []) usedToday[r.cat] = r.used;
-      const fails = [...((logRows && logRows[0] && logRows[0].value && logRows[0].value.list) || []), ...UPS.recent].filter((x: any) => x && x.u === u8)
+      const fails = [...((logRows && logRows[0] && logRows[0].value && logRows[0].value.list) || []), ...UPS.recent].filter((x: any) => x && x.u === u8).map(safeFailure)
         .filter((x: any, i: number, arr: any[]) => arr.findIndex((y) => y.t === x.t && y.model === x.model) === i).sort((x: any, y: any) => y.t - x.t).slice(0, 20);
       return json(req, 200, {
         user: one,
@@ -2520,7 +2526,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       }
       return json(req, 200, { engine, items: items.filter((x) => x.t && /^https:\/\//.test(x.u)).slice(0, n) });
     } catch (e: any) {
-      console.error("[search] failed:", e && e.message);
+      console.error("[search] failed:", Number(e?.http) || 0);
       return json(req, 502, { error: "搜尋服務暫時連不上", code: "upstream" });
     }
   }
@@ -2590,7 +2596,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       return json(req, 404, { error: "沒有這個路徑" });
     } catch (e: any) {
       if (e instanceof AuthServiceUnavailable) return oaiErr(req, 503, "auth_unavailable", "登入服務暫時無法驗證帳號，請稍後再試");
-      console.error("[llm] failed:", e && e.message);
+      console.error("[llm] failed:", Number(e?.http) || 0);
       const db404 = e && e.http === 404;
       return oaiErr(req, 500, db404 ? "no_tables" : "server", db404 ? "資料表還沒建立：請先在 Supabase SQL Editor 執行 warmth_billing.sql" : "後端暫時出錯，請查看交易紀錄後再試");
     }
