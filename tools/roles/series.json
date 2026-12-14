@@ -207,5 +207,39 @@
       "xingchen":{"cast":"石川界人"},
       "songlan":{"cast":"江口拓也"}
     }
+  },
+  "tgcf": {
+    "title": "天官賜福",
+    "en": "Heaven Official’s Blessing",
+    "author": "墨香銅臭",
+    "count": 3,
+    "world": "xianxia",
+    "chapters": true,
+    "labels": {
+      "01_4": "第二季第 1 集・4",
+      "01_5": "第二季第 1 集・5",
+      "01_3": "第二季第 1 集・3"
+    },
+    "sources": {
+      "01_4": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734337258812",
+      "01_5": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734686962326",
+      "01_3": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734004623876"
+    },
+    "portraitSide": {},
+    "portraitFocus": {
+      "xielian": 65,
+      "qingxuan": 34
+    },
+    "profiles": {
+      "xielian": {
+        "cast": "神谷浩史"
+      },
+      "huacheng": {
+        "cast": "福山潤"
+      },
+      "qingxuan": {
+        "cast": "島﨑信長（男相）／川澄綾子（女相）"
+      }
+    }
   }
 }

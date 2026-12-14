@@ -490,3 +490,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 薛洋 | /avatars/mdzs-xueyang.jpg | [完結篇第 3 集・2](https://mdzs.jp/anime/assets/img/story/26/02.jpg) |
 | 曉星塵 | /avatars/mdzs-xingchen-left.jpg | [完結篇第 3 集・1](https://mdzs.jp/anime/assets/img/story/26/01.jpg) |
 | 宋嵐 | /avatars/mdzs-songlan.png | [完結篇第 3 集・回顧圖庫 153](https://mdzs.jp/anime/assets/img/special/tw/153.png) |
+
+## 天官賜福・謝憐、花城、師青玄角色頭像
+
+人物與日語配音參考動畫官網[人物介紹](https://tgcf-anime.com/chara/)、[製作名單](https://tgcf-anime.com/staffcast/)與[第二季第一話](https://tgcf-anime.com/story/?id=1)。動畫改編自墨香銅臭同名小說，©天官賜福製作委員会。三張劇照保留原檔，公開再散布權利未核實，不適用專案授權。村中修碗、鬼市燈影、風箏節等情節與試讀台詞為二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 謝憐 | /avatars/tgcf-xielian.jpg | [第二季第 1 集・4](https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734337258812) |
+| 花城 | /avatars/tgcf-huacheng.jpg | [第二季第 1 集・5](https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734686962326) |
+| 師青玄 | /avatars/tgcf-qingxuan.jpg | [第二季第 1 集・3](https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734004623876) |
