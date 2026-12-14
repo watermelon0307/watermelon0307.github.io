@@ -650,10 +650,12 @@
   function recentIntent() { try { return Date.now() - Number(localStorage.getItem(LS_INTENT) || 0) < 60000; } catch { return false; } }
 
   async function logout() {
+    const original = cloudAccount;
     const previous = session();
     markIntent();
     if (supabase) {
       try { await (await cloudProvider()).logout(); } catch { /* 本機仍要登出 */ }
+      if (original !== cloudAccount) return;
     } else if (API_BASE) {
       try { await post("/logout", {}); } catch { /* 本機仍要登出 */ }
     }
@@ -667,7 +669,9 @@
   async function logoutAll() {
     if (!supabase) return logout();
     markIntent();
+    const original = cloudAccount;
     await (await cloudProvider()).logoutAll();
+    if (original !== cloudAccount) return;
     const previous = session();
     setStatus({ expired: false, offline: "" });
     clearSession();
@@ -754,7 +758,7 @@
     if (event === "INITIAL_SESSION" || (event === "SIGNED_IN" && G.busy)) return;
     if (event === "SIGNED_OUT") {
       const previous = session();
-      if (!previous && G.el) return; // 手動登出已完成，忽略隨後送達的重複事件。
+      if (!previous) return; // 登出事件可能比登入畫面更早送達。
       clearSession();
       emitLogout(previous);
       // 自己（或別的分頁）按了登出：回到登入。不是自己登出的（憑證被撤銷、換不到新的）：留在原地，上方提示重新登入
