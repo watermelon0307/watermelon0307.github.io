@@ -41,7 +41,7 @@ try {
   });
   await page.goto(base+'/index.html?from=intro');
   await page.waitForFunction(()=>window.WarmthOS && document.querySelector('.wos-win.ready'));
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(20000);
   const home = page.frameLocator('iframe[src*="Home.dc"]');
   const capture = async name => {
     if (!process.env.MANOR_CAPTURE) return;
@@ -59,9 +59,65 @@ try {
   // Test navigation on the mesh itself, without clicking a projected label.
   await page.emulateMedia({reducedMotion:'reduce'});
   const canvas=room.locator('canvas');
-  const bounds=await canvas.boundingBox();
   const redraw=()=>canvas.evaluate(c=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
   await redraw();
+  const views=room.locator('#views button');
+  const manor=room.locator('#manor');
+  assert.equal(await manor.getAttribute('data-room'),'frost');
+  await capture('frost');
+  // The upholstered chair itself must remain clickable when the user hides labels.
+  await room.locator('#hints').click();
+  await canvas.click({position:{x:249,y:545}});
+  await settle(2);
+  await page.locator('.wos-win.ready iframe[src*="Main.dc.html"]').waitFor();
+  await page.evaluate(()=>WarmthOS.back());
+  await settle(1);
+  await room.locator('#hints').click();
+  await room.locator('#light').click();
+  await redraw();
+  assert.equal(await manor.getAttribute('data-tone'),'night');
+  await capture('city');
+  await page.mouse.move(302,217);
+  await page.mouse.down();
+  await page.mouse.move(98,219,{steps:3});
+  await page.mouse.up();
+  await redraw();
+  assert.equal(await views.nth(2).getAttribute('aria-pressed'),'true');
+  await room.locator('#light').click();
+  await redraw();
+  assert.equal(await views.nth(2).getAttribute('aria-pressed'),'true');
+  assert.equal(await manor.getAttribute('data-tone'),'day');
+  const suites=[
+    ['frost',[[1,2],[0,3,4,5],[6,7,8]]], ['tide',[[0,1],[2,3,4],[5,6]]]
+  ];
+  for(const [id,sections] of suites){
+    await room.locator('[data-id="'+id+'"]').click();
+    await redraw();
+    assert.equal(await room.locator('.pin').count(),sections.flat().length);
+    for(const [index,links] of sections.entries()){
+      await views.nth(index).click();
+      await redraw();
+      await capture(id+index);
+      for(const i of links){
+        const link=room.locator('.pin').nth(i);
+        const href=await link.getAttribute('href');
+        console.log(id,index,href);
+        await link.click();
+        await settle(2);
+        await page.locator('.wos-win.ready iframe[src*="'+href+'"]').waitFor();
+        await page.evaluate(()=>WarmthOS.back());
+        await settle(1);
+        assert.equal(await manor.getAttribute('data-room'),id);
+        assert.equal(await views.nth(index).getAttribute('aria-pressed'),'true');
+      }
+    }
+  }
+  await canvas.click({position:{x:164,y:679}});
+  await room.locator('.stick').waitFor();
+  await room.locator('.overview').click();
+  await room.locator('[data-id="study"]').click();
+  await redraw();
+  const bounds=await canvas.boundingBox();
   const shelf=await room.locator('[href="Read.html"].pin').boundingBox();
   await room.locator('#hints').click();
   await page.mouse.click(shelf.x+shelf.width/2,shelf.y+shelf.height/2);
@@ -118,12 +174,42 @@ try {
       assert.ok(usable, name+' '+id);
     }
   }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  for(const [id,sections] of suites){
+    await room.locator('[data-id="'+id+'"]').click();
+    for(const [width,height] of [[568,320],[320,568],[768,1024],[1100,760]]){
+      await page.setViewportSize({width,height});
+      for(const [index,links] of sections.entries()){
+        await views.nth(index).click();
+        await redraw();
+        const active=await room.locator('.pin').evaluateAll(pins=>pins.flatMap((pin,i)=>{
+          if(pin.hidden)return [];
+          const hit=el=>{
+            const b=el.getBoundingClientRect();
+            return pin.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+          };
+          return hit(pin)&&hit(pin.querySelector('span'))?[i]:[];
+        }));
+        assert.deepEqual(active,links,id+' '+width+' '+index);
+      }
+    }
+  }
+  await room.locator('[data-id="hall"]').click();
   await room.locator('#leave').click();
   await settle(0);
   await home.locator('.hl-btn:not(.hl-manor)').click();
-  await home.locator('.hl-q input').fill('宅邸');
+  await home.locator('.hl-q input').fill('初雪公寓');
   await home.locator('[data-id="manor"]').click();
   await settle(1);
   await room.locator('#manor[data-room="hall"]').waitFor();
+  // A lost GPU context must still expose every route through the static view.
+  await canvas.evaluate(c=>c.dispatchEvent(new Event('webglcontextlost')));
+  for(const [id,sections] of suites){
+    await room.locator('[data-id="'+id+'"]').click();
+    await room.locator('.scene img').evaluate(img=>img.decode());
+    assert.equal(await room.locator('.scene .pin:visible').count(),sections.flat().length);
+    assert.equal(await room.locator('#light').isVisible(),false);
+    assert.equal(await room.locator('#views').isVisible(),false);
+  }
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); srv.close(); }

@@ -1,7 +1,27 @@
 (() => {
   'use strict';
-  // Each marker is anchored to the illustration, not the viewport.
+  // Keep the spot order aligned with the interaction indices in each 3D room.
   const rooms = [
+    { id:'frost', name:'初雪公寓', views:['臥房','窗畔','書桌'], alt:'雪松林外的全景落地窗，床鋪、搖椅與書桌', spots:[
+      [50, 28,'落地窗','天氣瓶','Weather.html','Weather'],
+      [13, 62,'床鋪','夢境','Dream.html','Dreams'],
+      [22, 46,'床頭燈','時鐘','Clock.dc.html','Clock'],
+      [58, 52,'搖椅','聊天','Main.dc.html','Chat'],
+      [43, 56,'茶杯','一起看書','Read.html','Read'],
+      [38, 73,'拍立得','相簿','Album.html','Photos'],
+      [82, 50,'筆電','手帳','Diary.dc.html','Journal'],
+      [71, 36,'桌燈','專注','TimeLab.html','Focus'],
+      [83, 68,'辦公椅','備忘錄','Notes.dc.html','Notes']
+    ]},
+    { id:'tide', name:'藍潮水庭', views:['水族窗','茶座','琴房'], alt:'藍色水紋穿過花藤與拱窗，照亮茶座和琴房', spots:[
+      [14, 35,'水族窗','平行漫遊','Wander.html','Wander'],
+      [18, 66,'窗邊長椅','心情日曆','Mood.dc.html','Mood'],
+      [50, 29,'水晶吊燈','介面工作室','Studio.dc.html','Studio'],
+      [42, 52,'收音機','音樂','Music.dc.html','Music'],
+      [58, 59,'甜點架','聊天','Main.dc.html','Chat'],
+      [78, 42,'豎琴','配樂','OST.html','Sound'],
+      [84, 65,'琴譜','信箱','Letters.dc.html','Letters']
+    ]},
     { id: 'study', name: '雨夜書閣', lights: [[30,7],[76,14],[88,51],[17,63]], alt: '雨落在彩窗上，壁爐旁的白貓蜷在紅椅裡', spots: [
       [52, 25, '彩窗', '天氣瓶', 'Weather.html'],
       [17, 40, '書架', '一起看書', 'Read.html'],
@@ -30,13 +50,36 @@
   const hints = document.querySelector('#hints');
   const key = 'warmth.manor.room';
   const image = room => 'manor/' + room.id + '.webp';
-  let viewer;
+  let viewer, mode='day';
+  const light=root.querySelector('#light');
+  const date=root.querySelector('time');
+  const views=root.querySelector('#views');
+  try { if(localStorage.getItem(key+'.mode')==='night')mode='night'; } catch {}
+  function tick(){
+    const now=new Date();
+    const display=now.toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric'})+
+      '  ·  '+now.toTimeString().slice(0,5);
+    if(display!==date.textContent){date.dateTime=now.toISOString();date.textContent=display;}
+  }
+  tick();setInterval(tick,30000);
+  light.addEventListener('click',()=>{
+    mode=mode==='day'?'night':'day';
+    try { localStorage.setItem(key+'.mode',mode); } catch {}
+    select(rooms[0],true);
+  });
   function updateTip() {
-    document.querySelector('#tip').textContent = viewer ? '拖曳環視 · 點地板走動 · 點家具開啟' :
+    document.querySelector('#tip').textContent = viewer && root.classList.contains('suite') ?
+      '左右滑動換景 · 點地板走動 · 點家具開啟' : viewer ? '拖曳環視 · 點地板走動 · 點家具開啟' :
+      root.classList.contains('suite') ? '靜態預覽 · 點選功能進入' :
       root.classList.contains('no-labels') ? '點選光點，或按右上角顯示標籤' : '點選發光的家具，進入對應功能';
   }
   function select(room, force=false) {
     if (!force && room.id === root.dataset.room) return;
+    root.classList.toggle('suite',!!room.views);
+    root.dataset.tone=room.id==='frost'?mode:'night';
+    light.hidden=room.id!=='frost';
+    light.textContent=mode==='day'?'☾  切換夜景':'☼  切換雪景';
+    if(room.views)Array.from(views.children).forEach((button,i)=>button.textContent=room.views[i]);
     const scene = document.createElement('section');
     scene.className = 'scene';
     scene.setAttribute('aria-label', room.name);
@@ -44,7 +87,7 @@
     art.alt = room.alt;
     art.src = image(room);
     scene.append(art);
-    room.lights.forEach(([x, y], index) => {
+    room.lights?.forEach(([x, y], index) => {
       const light = document.createElement('i');
       light.className = 'glimmer';
       light.style.left = x + '%';
@@ -52,7 +95,7 @@
       light.style.animationDelay = -index * 1.35 + 's';
       scene.append(light);
     });
-    room.spots.forEach(([x, y, object, label, href]) => {
+    room.spots.forEach(([x, y, object, label, href, en]) => {
       const pin = document.createElement('a');
       pin.className = 'pin';
       pin.href = href;
@@ -61,15 +104,17 @@
       pin.style.top = y + '%';
       const mark = document.createElement('i');
       const text = document.createElement('span');
+      if(en)text.dataset.en=en;
       text.textContent = label;
       pin.append(mark, text);
       scene.append(pin);
     });
     if (viewer) {
-      try { viewer.show(room.id, [...scene.querySelectorAll('.pin')]); }
+      try { viewer.show(room, [...scene.querySelectorAll('.pin')],mode); }
       catch (err) { console.warn('3D',err); viewer.dispose(); viewer=null; }
     }
     root.classList.toggle('three', !!viewer);
+    hints.hidden=!viewer&&!!room.views;
     if (!viewer) stage.replaceChildren(scene);
     updateTip();
     root.dataset.room = room.id;

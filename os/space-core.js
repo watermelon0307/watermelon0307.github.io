@@ -580,8 +580,10 @@ function roomsSheet() {
   const fl = levels ? `<p class="lbl">這棟房子</p><div class="floorsel">${['attic', 'main', 'garden', 'cellar'].map((id, i) => `<button data-lv="${id}" class="${id === lv0 ? 'cur' : ''}" style="--i:${i}">${floorIcon(id)}<b>${LAYOUT[id].zh}</b><small>${id === 'main' ? def.zh : nm[id] || ''}</small></button>`).join('')}</div>
     <button class="btn ghost" data-lv="house">看整棟剖面</button><p class="lbl">切換房間</p>` : '';
   const s = sheet(`<h2>${levels ? '樓層與房間' : '切換房間'}</h2><p class="sub">${levels ? '點一層樓飛過去；房間每間各自存檔，天氣與時間共用。' : '五個開場對應五個房間。擺設每間各自存檔，天氣與時間五間共用。'}</p>${fl}
+    <button class="btn ghost" data-atlas>3D 主題地圖 · 左右滑動</button>
     <div class="rooms">${ids.map((id, i) => { const r = ROOMS[id]; return `<button class="room ${id === cur ? 'cur' : ''}" data-r="${id}" ${r.ready ? '' : 'disabled'} style="--i:${i};background:linear-gradient(150deg, ${r.g[0]}, ${r.g[1]})"><em>${id === cur ? '目前' : r.ready ? '前往' : '即將開放'}</em><b>${r.zh}</b><span>${r.note}</span></button>`; }).join('')}</div>`);
   s.el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-atlas]')) { closeSheet(); Store.save(true); window.WOS.go('Atlas.html?room=' + roomId); return; }
     const lb = e.target.closest('[data-lv]'); if (lb && levels) { closeSheet(); audio && audio.sfx('whoosh'); const id = lb.dataset.lv; setTimeout(() => { id === 'house' ? levels.house() : levels.go(id); }, 260); return; }
     const b = e.target.closest('[data-r]'); if (!b || b.disabled) return; if (b.dataset.r === cur) { closeSheet(); return; } switchRoom(b.dataset.r); });
 }
@@ -642,7 +644,11 @@ function wireHUD() {
   });
   document.addEventListener('pointerdown', () => { audio && audio.start(); }, { once: true, capture: true });
   document.addEventListener('wos:hidden', () => { audio && audio.setMuted(true); });
-  document.addEventListener('wos:shown', () => { audio && audio.setMuted(!S.sound); });
+  document.addEventListener('wos:shown', () => {
+    audio && audio.setMuted(!S.sound);
+    if (weather && live.weather !== S.weather) setWeather(S.weather, true);
+    if (room) setTime(S.time, true);
+  });
   sp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (sheetOpen()) closeSheet(); else if (live.mode === 'deco') openDeco(false); else if (live.mode === 'photo') closePhoto(); else if (live.mode === 'house' && levels) levels.exitHouse(); } });
 }
 

@@ -10,7 +10,7 @@
   var GROUPS = [
     ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'world', 'couple', 'buddy']],
     ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet', 'weather', 'academy', 'timelab']],
-    ['world', '世界與遊戲', ['manor', 'neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'cardclub', 'tycoon', 'gamecreator', 'scripts', 'mystery']],
+    ['world', '世界與遊戲', ['atlas', 'manor', 'neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'cardclub', 'tycoon', 'gamecreator', 'scripts', 'mystery']],
     ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'theater', 'anima', 'dream']],
     ['system', '系統', ['settings', 'connect']]
   ];
@@ -23,14 +23,21 @@
     root.__hl = true;
     css();
     // 地圖是額外的入口，不改使用者桌面上 App 的排列。
-    var manor = { n: '餘溫宅邸', k: '地圖 書閣 花房 音樂廳', href: 'Manor.html', glow: '#FFE5AD',
+    var manor = { n: '餘溫宅邸', k: '3D 房間 地圖 初雪公寓 藍潮水庭 雨夜書閣 晴海花房 星月樂廳 音樂廳', href: 'Manor.html', glow: '#FFE5AD',
       d: 'M3 21V8l3-5 3 5v3h6V8l3-5 3 5v13H3ZM10 21v-4a2 2 0 0 1 4 0v4M3 8h6m6 0h6M12 2v5m-2-2h4' };
-    function app(id) { return id === 'manor' ? manor : inst.A[id]; }
+    var atlas = { n: '主題地圖', k: '3D 滑動 房間 樓層 開場 深海夢遊 蒸氣夢境 蒸汽夢境 聖誕雪屋 巧克力信屋 薔薇夜宴', href: 'Atlas.html', glow: '#8EBBEA',
+      d: 'M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21zM9 3v15.5M15 5.5V21' };
+    function app(id) { return id === 'atlas' ? atlas : id === 'manor' ? manor : inst.A[id]; }
     var map = document.createElement('button');
     map.type = 'button'; map.className = 'hl-btn hl-manor'; map.setAttribute('aria-label', '餘溫宅邸地圖');
     map.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="' + manor.d + '"/></svg>宅邸';
     map.addEventListener('click', function () { W.go(manor.href, map); });
     root.appendChild(map);
+    var themes = document.createElement('button');
+    themes.type = 'button'; themes.className = 'hl-atlas'; themes.setAttribute('aria-label','主題地圖');
+    themes.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="'+atlas.d+'"/></svg>';
+    themes.addEventListener('click', function () { W.go(atlas.href, themes); });
+    root.appendChild(themes);
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'hl-btn'; btn.setAttribute('aria-label', '搜尋 App（App 資料庫）');
     btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>';
@@ -90,8 +97,9 @@
     s.id = 'hl-css';
     s.textContent = [
       // 霧／夜都走 kit.css 的變數（放大鏡按鈕的玻璃用 Home 的 --hglass）
-      '.hl-btn{position:absolute;right:18px;top:42px;z-index:30;width:36px;height:36px;border:0;border-radius:18px;display:flex;align-items:center;justify-content:center;color:var(--hw-sub,var(--wk-ink-2));cursor:pointer;',
+      '.hl-atlas,.hl-btn{position:absolute;right:18px;top:42px;z-index:30;width:36px;height:36px;border:0;border-radius:18px;display:flex;align-items:center;justify-content:center;color:var(--hw-sub,var(--wk-ink-2));cursor:pointer;',
       ' background:var(--hglass,var(--wk-glass));-webkit-backdrop-filter:var(--wk-glass-blur);backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge,var(--wk-edge)),0 6px 16px -10px var(--hsc,rgba(30,44,62,.4))}',
+      '.hl-atlas{right:62px}',
       '.hl-btn.hl-manor{left:18px;right:auto;width:78px;gap:5px;font-size:13px;font-weight:600;letter-spacing:1px}',
       '.hl-btn[hidden]{display:none}',
       '.hl-pane{position:absolute;left:0;top:0;width:100%;height:100%;z-index:60;box-sizing:border-box;padding:52px 20px 24px;display:flex;flex-direction:column;color:var(--wk-ink);opacity:0;transform:translateY(16px);transition:opacity .24s var(--wk-ease),transform .26s var(--wk-ease);',

@@ -67,4 +67,11 @@ status=200;
 for(let i=0;i<161;i++) await get('icons/'+i+'.svg');
 assert.equal(count('pages'),160);
 assert.equal(count('shell'),1);
+// Only the explicitly listed 3D floor meshes should be cached as binaries.
+const floor='os/manor/houses/rose-cellar.bin';
+assert.equal(await get('other.bin'),undefined);
+assert.equal((await get(floor)).status,200);
+assert.equal(count('shell'),2);
+status=503;
+assert.equal((await get(floor)).status,200);
 console.log('離線快取通過空間不足、恢復寫入、快取上限、no-store、分段與 5xx 備援測試');
