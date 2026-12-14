@@ -1433,7 +1433,11 @@
         toggle.textContent=enabled?'關閉啟動還原並清除紀錄':'啟動時還原上次布局（聊天、筆記、世界書、相簿）';
         toggle.onclick=()=>{
           try{
-            if(key!==resumeKey())return;
+            if(key!==resumeKey()||(bootResumeKey&&bootResumeKey!==key)){
+              dialog.close();
+              toast('帳號已變更，請重新整理後再設定啟動還原');
+              return;
+            }
             if(enabled)localStorage.removeItem(key);
             else{bootResumeKey=key;saveLastDesktop(key);}
             dialog.close();

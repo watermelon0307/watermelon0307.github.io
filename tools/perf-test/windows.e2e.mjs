@@ -34,7 +34,7 @@ try {
     localStorage.setItem('warmth.intro.settings',JSON.stringify({v:3,theme:'gothic'}));
     localStorage.setItem('warmth.intro.seen','1');
     localStorage.setItem('warmth.create.auto','off');
-    localStorage.setItem('yowen_session',JSON.stringify({id:'u_test',login:'tester',nick:'測試'}));
+    localStorage.setItem('yowen_session',JSON.stringify({id:sessionStorage.getItem('testAccount')||'u_test',login:'tester',nick:'測試'}));
     if(location.search.includes('opening_test')){
       sessionStorage.removeItem('warmth.intro.session');
       localStorage.setItem('warmth.intro.pick','1');
@@ -245,6 +245,32 @@ try {
   await page.reload()
   await page.locator('.wos-free.top.ready[data-page=Notes]').waitFor({timeout:15000})
   assert.deepEqual(await front.boundingBox(),last)
+  const resumeData=id=>page.evaluate(id=>localStorage.getItem('warmth.os.resume.v1.'+id),id)
+  const first=await resumeData('u_test')
+  assert.ok(first)
+  await page.evaluate(()=>{
+    sessionStorage.setItem('testAccount','u_second')
+    localStorage.setItem('yowen_session',JSON.stringify({id:'u_second'}))
+  })
+  await menu.click()
+  await workspace.click()
+  await resume.click()
+  assert.equal(await resumeData('u_second'),null)
+  await page.reload()
+  await page.locator('.wos-win.top.ready[data-page=Home]').waitFor()
+  assert.equal(await resumeData('u_test'),first)
+  await page.evaluate(()=>WarmthOS.nav('Main.dc.html'))
+  await page.locator('.wos-win.top.ready[data-page=Main]').waitFor()
+  await page.waitForFunction(()=>!document.querySelector('.wos-moving'))
+  await menu.click()
+  await workspace.click()
+  await resume.click()
+  assert.equal(JSON.parse(await resumeData('u_second')).active,'Main')
+  await page.evaluate(()=>sessionStorage.removeItem('testAccount'))
+  await page.reload()
+  await page.locator('.wos-free.top.ready[data-page=Notes]').waitFor({timeout:15000})
+  assert.deepEqual(await front.boundingBox(),last)
+  console.log('✓ account change, stale desktop rejected, independent resume')
   await menu.click()
   await workspace.click()
   await resume.click()
@@ -252,6 +278,7 @@ try {
   await page.locator('.wos-win.top.ready[data-page=Home]').waitFor()
   assert.equal(await page.locator('.wos-free').count(),0)
   assert.equal(await page.evaluate(()=>localStorage.getItem('warmth.os.resume.v1.u_test')),null)
+  assert.equal(JSON.parse(await resumeData('u_second')).active,'Main')
   console.log('✓ last desktop on startup and opt out')
   await page.evaluate(()=>localStorage.removeItem('yowen_supabase_auth_v1'))
   await page.route(base+'/intro/**',route=>route.fulfill({contentType:'text/html',body:'offline gate'}))
