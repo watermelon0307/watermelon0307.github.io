@@ -561,3 +561,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 |---|---|---|
 | 張楚嵐 | /avatars/yiren-chulan.jpg | [日語版第一季第 5 集](https://i1.hdslb.com/bfs/archive/ff6fe219da6aacbea382ed73f52edf8242303909.jpg) |
 | 馮寶寶 | /avatars/yiren-baobao.jpg | [日語版第一季第 10 集](https://i0.hdslb.com/bfs/archive/02d1c1a96c81d822a49bd1948497b5d7a528d3ba.jpg) |
+
+## 一人之下・王也、諸葛青、張靈玉角色頭像
+
+米二原作。參照 [B 站日語版第一季](https://www.bilibili.com/bangumi/play/ss5210)、[第二季](https://www.bilibili.com/bangumi/play/ss22082)演員表與[日語維基百科人物條目](https://ja.wikipedia.org/wiki/一人之下)，背景以所標時間線為準。故事、心理詮釋、初遇與對話為二創。王也與諸葛青採 TVmaze 所列[第二季第 2 集](https://www.tvmaze.com/episodes/1369906/hitori-no-shita-the-outcast-2x02-ryuukozan)與[第三季第 2 集](https://www.tvmaze.com/episodes/1861149/hitori-no-shita-the-outcast-3x02-episode-2)劇照。第三季圖片僅用於辨識角色，未把劇情提前。張靈玉採 B 站日語版第一季第 6 集圖片。分集圖權利歸原權利人，公開再散布權利尚未核實，圖片不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 王也 | /avatars/yiren-wangye.jpg | [第二季第 2 集《龍虎山》](https://static.tvmaze.com/uploads/images/original_untouched/389/974668.jpg) |
+| 諸葛青 | /avatars/yiren-zhugeqing-right.jpg | [第三季第 2 集右側](https://static.tvmaze.com/uploads/images/original_untouched/649/1623726.jpg) |
+| 張靈玉 | /avatars/yiren-lingyu.jpg | [日語版第一季第 6 集](https://i1.hdslb.com/bfs/archive/02a4064cd4e615d090dc313ef532b7a6df2427d8.jpg) |

@@ -423,21 +423,30 @@
     "title": "一人之下",
     "en": "The Outcast / Hitori no Shita",
     "author": "米二",
-    "count": 2,
+    "count": 5,
     "chapters": true,
     "world": "urban",
-    "portraitSide": {},
-    "portraitFocus": {
-      "baobao": 68
+    "portraitSide": {
+      "zhugeqing": "right"
     },
-    "imageCredit": "頭像採 B 站《一人之下》動畫分集圖，日語配音依 B 站日語版演員表與日語維基百科條目核對。未確認的生日、身世或年齡不填作官方資料",
+    "portraitFocus": {
+      "baobao": 68,
+      "wangye": 64
+    },
+    "imageCredit": "頭像採 B 站及 TVmaze《一人之下》動畫分集圖，日語配音依 B 站日語版演員表與日語維基百科條目核對。未確認的生日、身世或年齡不填作官方資料",
     "labels": {
       "s3_05": "日語版第一季第 5 集",
-      "s3_10": "日語版第一季第 10 集"
+      "s3_10": "日語版第一季第 10 集",
+      "tv2_02": "第二季第 2 集《龍虎山》",
+      "tv3_02": "第三季第 2 集右側",
+      "s3_06": "日語版第一季第 6 集"
     },
     "sources": {
       "s3_05": "https://i1.hdslb.com/bfs/archive/ff6fe219da6aacbea382ed73f52edf8242303909.jpg",
-      "s3_10": "https://i0.hdslb.com/bfs/archive/02d1c1a96c81d822a49bd1948497b5d7a528d3ba.jpg"
+      "s3_10": "https://i0.hdslb.com/bfs/archive/02d1c1a96c81d822a49bd1948497b5d7a528d3ba.jpg",
+      "tv2_02": "https://static.tvmaze.com/uploads/images/original_untouched/389/974668.jpg",
+      "tv3_02": "https://static.tvmaze.com/uploads/images/original_untouched/649/1623726.jpg",
+      "s3_06": "https://i1.hdslb.com/bfs/archive/02a4064cd4e615d090dc313ef532b7a6df2427d8.jpg"
     },
     "profiles": {
       "chulan": {
@@ -445,6 +454,15 @@
       },
       "baobao": {
         "cast": "早見沙織"
+      },
+      "wangye": {
+        "cast": "興津和幸"
+      },
+      "zhugeqing": {
+        "cast": "平川大輔"
+      },
+      "lingyu": {
+        "cast": "鳥海浩輔"
       }
     }
   }
