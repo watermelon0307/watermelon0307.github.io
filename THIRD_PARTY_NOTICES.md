@@ -389,3 +389,13 @@ SOFTWARE.
 | 七海千秋 | /avatars/dr-chiaki-right.jpg | [絕望篇第 3 集・8](https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000090/block/00000114/00000131.jpg?1580269850) |
 
 V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色介紹](https://www.danganronpa.com/v3/character/)核對角色身分。[官方宣傳片頁面](https://www.danganronpa.com/v3/movie/)未提供能確認為三人動畫劇照的素材，本批沒有收錄遊戲立繪、宣傳圖或遊戲畫面。
+
+## 約定的夢幻島（The Promised Neverland）角色頭像
+
+人物和設定參考電視動畫第一季[人物頁](https://neverland-anime.com/1st/character/)、[第一話](https://neverland-anime.com/1st/story/01/)、[第五話](https://neverland-anime.com/1st/story/05/)和[第六話](https://neverland-anime.com/1st/story/06/)。頭像取自第四、六話原始劇照。© 白井カイウ・出水ぽすか／集英社・約束のネバーランド製作委員会。劇照不屬於本專案授權，未核實另行公開再散布的權利。家庭辭典三篇、心理解讀和對話屬非官方二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 艾瑪 | /avatars/tpn-emma.jpg | [第 6 集・1](https://neverland-anime.com/1st/assets/img/story/06/scene_1.jpg) |
+| 諾曼 | /avatars/tpn-norman.jpg | [第 4 集・2](https://neverland-anime.com/1st/assets/img/story/04/scene_2.jpg) |
+| 雷 | /avatars/tpn-ray.jpg | [第 4 集・4](https://neverland-anime.com/1st/assets/img/story/04/scene_4.jpg) |

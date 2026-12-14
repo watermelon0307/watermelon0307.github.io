@@ -128,5 +128,11 @@
       "shuichi": "最原終一採 V3 遊戲版，未找到可核對的動畫劇照",
       "kaede": "赤松楓採 V3 遊戲版，遊戲宣傳片縮圖未確認為動畫劇照"
     }
+  },
+  "tpn": {
+    "title": "約定的夢幻島", "en": "The Promised Neverland", "author": "白井カイウ與出水ぽすか",
+    "count": 3, "world": "doom", "chapters": true,
+    "students": ["emma", "norman", "ray"],
+    "images": "https://neverland-anime.com/1st/assets/img/story/{ep}/scene_{number}.jpg"
   }
 }
