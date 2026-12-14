@@ -287,6 +287,7 @@
       if (txt) acts.push(act('rel', '搜尋相關', IC.search));
       if (sid && txt) acts.push(act('book', '摘句本', IC.book));
       if (sid && plainText && !m.recalled && convOf(who)?.type==='direct') acts.push(act('branch','建立分支',IC.fwd));
+      if (convOf(who)?.type==='direct') acts.push(act('branches','管理分支',IC.book));
       if (sid) acts.push(act('back', '回溯到這裡', IC.back));
       // 其他模組加的格子（封檔線、補記一則……chat-tidy.js）：inst.__xmExt＝[{ key, icon, cls, label(c) → 文字或空字串, run(c) }]
       var head = [];   // top＝排在最前面（語音訊息的從頭播放、轉成文字……voice-skin.js）
@@ -384,7 +385,51 @@
     function confirmSheet(title, body, okLabel, bad, then) {
       openSheet('<div class="xm-peek"><b>' + esc(title) + '</b><p>' + esc(body) + '</p></div><div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>取消</button><button type="button" class="xm-btn ' + (bad ? 'bad' : 'p') + '" data-xm="ok">' + esc(okLabel) + '</button></div>', title, function (k) { if (k === 'ok') { closeSheet(); then(); } });
     }
+    function manageBranches(who) {
+      const current=convOf(who);
+      if (!current || current.type!=='direct') return;
+      const candidates=Object.values(live().convOf).filter(c=>c.type==='direct'&&c.members[0]===current.members[0]);
+      const byId=new Map(candidates.map(c=>[c.id,c]));
+      function origin(c) {
+        const seen=new Set();
+        while (byId.has(c.settings?.branchOf)&&!seen.has(c.id)) {
+          seen.add(c.id);
+          c=byId.get(c.settings.branchOf);
+        }
+        return c.id;
+      }
+      const rootId=origin(current);
+      const rows=candidates.filter(c=>origin(c)===rootId).sort((a,b)=>Number(b.id===rootId)-Number(a.id===rootId));
+      const html=rows.map((c,index)=>{
+        const parent=byId.get(c.settings?.branchOf);
+        const label=(c.id===current.id?'目前 · ':'')+(parent?'':'原對話 · ')+c.title;
+        return '<section class="xm-peek"><b>'+esc(label)+'</b>'+
+          (parent?'<p>來自 '+esc(parent.title)+'</p>':'')+
+          '<div class="xm-row">'+(c.id===current.id?'':'<button class="xm-btn" data-xm="switch" data-index="'+index+'">切換</button>')+
+          (parent?'<button class="xm-btn" data-xm="rename" data-index="'+index+'">重新命名</button>':'')+'</div></section>';
+      }).join('');
+      const panel=openSheet('<h3>管理分支</h3>'+html+'<button class="xm-btn" data-xm="close">關閉</button>','管理分支',async (action,btn)=>{
+        const target=rows[Number(btn.dataset.index)];
+        if (!target||convOf(who)?.id!==current.id||inst.state.who!==who) return;
+        if(action==='switch'){
+          closeSheet();
+          if(!inst.__openConv(target.id))flash('找不到此分支');
+          return;
+        }
+        if(action!=='rename'||!target.settings?.branchOf)return;
+        const title=prompt('新的分支名稱（最多 48 字）',target.title)?.trim();
+        if(!title||title===target.title)return;
+        if(title.length>48){flash('名稱請限制在 48 字以內');return;}
+        btn.disabled=true;
+        try{
+          await api('/api/conversations/'+encodeURIComponent(target.id),{method:'PUT',body:{title}});
+          await live().reload();
+          if(sheet===panel&&inst.state.who===who)manageBranches(who);
+        }catch(err){btn.disabled=false;flash(err.message);}
+      });
+    }
     function run(k, b, who, m, sid, txt, ch) {
+      if(k==='branches')return manageBranches(who);
       var mid = sid ? encodeURIComponent(sid) : '';
       if (k === 'branch') {
         var source = convOf(who);

@@ -621,6 +621,16 @@ async function run(BR) {
   },[branchConv,branchId]);
   ok(fork[0].map(m=>m.content).join('|')==='first|point' && fork[0].every(m=>!m.id.startsWith('m_branch_')&&JSON.parse(m.meta).noMem)
     &&fork[1]===4&&fork[2]==='新路線','分支只含起點以前可見文字，獨立識別、保留原對話',fork);
+  await pivot.dispatchEvent('contextmenu');
+  await dm.locator('.xm-sheet:not(.out) [data-xm=branches]').click({timeout:4000});
+  const manager=dm.locator('.xm-sheet:not(.out)[aria-label="管理分支"]');
+  ok(await manager.locator('section').count()===2,'分支管理只顯示相同對話家族');
+  await dm.evaluate(()=>{window.prompt=()=> '改名 <分支>';});
+  await manager.locator('[data-xm=rename]').click({timeout:4000});
+  await manager.getByText('目前 · 改名 <分支>',{exact:true}).waitFor({timeout:6000});
+  await manager.locator('[data-xm=switch]').press('Enter');
+  await dm.waitForFunction(id=>{const i=WOS.instance();return i.__live.convOf[i.state.who].id===id},branchConv,{timeout:4000});
+  ok(await dm.evaluate(id=>Object.values(WOS.instance().__live.convOf).some(c=>c.id===id&&c.title==='改名 <分支>'),branchId),'重新命名後保留名稱並以鍵盤切回原對話');
   const wrong=await api(p,'/api/conversations/'+branchId+'/branches',{body:{title:'錯誤起點',messageId:'m_branch_point'}});
   ok(wrong.status===404,'拒絕跨對話分支起點',wrong.status);
   const room = await page(p, 'Group.html');
