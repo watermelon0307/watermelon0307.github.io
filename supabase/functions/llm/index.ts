@@ -932,7 +932,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const d = line.slice(5).trim(); if (!d || d === "[DONE]") return;
       try { const c = JSON.parse(d)?.choices?.[0]?.delta?.content; if (typeof c === "string") chars += [...c.replace(/\s+/g, "")].length; } catch { /* 不是 JSON 的行 */ }
     };
-    const end = async () => { if (fin) return null; fin = true; if (buf) take(buf); buf = ""; return await done(chars).catch((e) => { console.error("[llm] 結算虹幣：", e && e.message); }) || null; };
+    const end = async () => { if (fin) return null; fin = true; if (buf) take(buf); buf = ""; return await done(chars).catch((e) => { console.error("[llm] 結算虹幣：", Number(e?.http) || 0); }) || null; };
     return new ReadableStream<Uint8Array>({
       async pull(ctl) {
         let r;
@@ -986,7 +986,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (coinsFirst && lm) {
       const C0 = await capsOf(who.uid);
       holdRef = "chat:" + charge;
-      const sp0 = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C0.caps.day_rc || null, p_since: dayStartIso() }).catch((e: any) => { console.error("[llm] coins-first", e && e.message); return null; });
+      const sp0 = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C0.caps.day_rc || null, p_since: dayStartIso() }).catch((e: any) => { console.error("[llm] coins-first", Number(e?.http) || 0); return null; });
       if (typeof sp0?.ok !== "boolean") return oaiErr(req, 503, "billing_unknown", "暫時無法確認扣款，請先查看交易紀錄", {}, { "x-should-retry": "false" });
       if (sp0.ok) {
         const u0 = await usageOf(who.uid, P.bucket).catch(() => ({} as Record<string, number>));
@@ -1300,7 +1300,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       else if (ch === "wechat") Object.assign(pay, await wechatStart({ code: o.code, title: pr.title, amount: pr.amount }, mobile && info.wechatH5 ? (clientIp(req) || "127.0.0.1") : null));
       else if (ch.startsWith("tip_")) { pay.tip = ch.slice(4); pay.name = info.tipName; if (ch === "tip_wechat" && !info.tipWechatImg && tipCodesOn()) pay.code = tipWxCode(); }
     } catch (e: any) {
-      console.error("[llm] 付款頁面：", ch, e && e.message);
+      console.error("[llm] 付款頁面：", ch, Number(e?.http) || 0);
       await db("warmth_orders?code=eq." + o.code, { method: "PATCH", body: JSON.stringify({ status: "cancelled", note: "付款頁面建立失敗" }) }).catch(() => null);
       return json(req, 502, { error: "付款頁面沒有建立成功，請稍後再試，或換一種付款方式" });
     }
@@ -1318,7 +1318,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&user_id=eq." + who.uid + "&status=eq.pending&method=eq.tip", { method: "PATCH", body: JSON.stringify({ status: "review", claimed_at: new Date().toISOString(), payer_note: payer || null }) });
     const o = rows && rows[0];
     if (!o) return json(req, 404, { error: "這筆訂單不能這樣確認（已經處理過或不存在）" });
-    notifyOps(`【餘溫】打賞等確認：${o.title} ¥${Number(o.amount_cny)}（${o.channel === "tip_wechat" ? "微信" : "支付寶"}）訂單 ${o.code}${payer ? "，付款人 " + payer : ""}`);
+    later(notifyOps("【餘溫】有待確認的打賞，請到營運後台查看。"));
     return json(req, 200, { ok: true, status: "review" });
   }
   // 「我付好了，檢查一下」：支付寶／微信直接去問；付了就開通
@@ -1333,7 +1333,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     try {
       if (o.channel === "alipay" && aliOn()) q = await alipayQuery(o.code);
       else if (o.channel === "wechat" && wxOn()) q = await wechatQuery(o.code);
-    } catch (e: any) { console.error("[llm] 查詢付款：", e && e.message); }
+    } catch (e: any) { console.error("[llm] 查詢付款：", Number(e?.http) || 0); }
     if (q.paid) {
       const r = await gatewayPaid(o.code, Number(q.amount), (o.channel === "wechat" ? "wechat " : "alipay ") + (q.ref || "query"), q.currency, q.payer);
       if (r === "ok" || r === "already") return json(req, 200, { status: "paid" });
@@ -1496,7 +1496,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       return { ok: false, already: !!(ex && ex[0] && ex[0].status === "paid"), missing: !(ex && ex[0]) };
     }
     // 付款平台給的付款人（雜湊過才存）：首充雙倍看這個（firstOf）
-    if (payer && /:.+/.test(payer)) await db("warmth_orders?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ payer_key: await mac("payer:" + payer) }) }).catch((e: any) => console.error("[llm] 付款身分沒記上：", e && e.message));
+    if (payer && /:.+/.test(payer)) await db("warmth_orders?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ payer_key: await mac("payer:" + payer) }) }).catch((e: any) => console.error("[llm] 付款身分沒記上：", Number(e?.http) || 0));
     try { await grant(o.user_id, o.kind, o.sku, undefined, o.code); }
     catch (e) { await db("warmth_orders?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ status: o.status === "review" ? "review" : "pending", paid_at: null }) }).catch(() => null); throw e; }
     return { ok: true, order: o };
@@ -1569,10 +1569,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (mode !== "page") {
       let n: any = null;
       try { n = await aliCall("alipay.trade.precreate", { out_trade_no: o.code, total_amount: o.amount.toFixed(2), subject, timeout_express: "30m" }, { notify_url: fnBase() + "/pay/alipay/notify" }); }
-      catch (e: any) { if (mode === "qr") throw e; console.error("[llm] 支付寶當面付：", e && e.message); }
+      catch (e: any) { if (mode === "qr") throw e; console.error("[llm] 支付寶當面付：", Number(e?.http) || 0); }
       if (n && n.code === "10000" && n.qr_code) return { qr: String(n.qr_code), expires: Date.now() + 30 * 60_000 };
       if (mode === "qr") throw new Error("支付寶當面付沒有成功：" + ((n && (n.sub_msg || n.msg)) || "沒有回應"));
-      if (n) console.error("[llm] 支付寶當面付沒有成功，改用網站支付：", n.sub_code || n.code, n.sub_msg || n.msg);
+      if (n) console.error("[llm] 支付寶當面付沒有成功，改用網站支付：");
     }
     const biz: Record<string, unknown> = { out_trade_no: o.code, total_amount: o.amount.toFixed(2), subject, product_code: mobile ? "QUICK_WAP_WAY" : "FAST_INSTANT_TRADE_PAY", timeout_express: "30m" };
     if (mobile) biz.quit_url = siteUrl() + "?unpaid=" + o.code;
@@ -1651,8 +1651,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   async function gatewayPaid(code: string, paidCny: number, note: string, currency?: string, payer?: string) {
     const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=amount_cny,status");
     const o = rows && rows[0];
-    if (!o) { console.error("[llm] 付款通知：找不到訂單", code); return "missing"; }
-    if ((currency && String(currency).toUpperCase() !== "CNY") || !(Math.abs(Number(o.amount_cny) - paidCny) < 0.005)) { console.error("[llm] 付款通知：金額對不上", code, paidCny, o.amount_cny, currency); return "mismatch"; }
+    if (!o) { console.error("[llm] 付款通知：找不到訂單"); return "missing"; }
+    if ((currency && String(currency).toUpperCase() !== "CNY") || !(Math.abs(Number(o.amount_cny) - paidCny) < 0.005)) { console.error("[llm] 付款通知：金額對不上"); return "mismatch"; }
     const r = await fulfillOrder(code, note, true, payer);
     return r.ok ? "ok" : r.already ? "already" : "missing";
   }
@@ -1690,9 +1690,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   async function notifyOps(msg: string) {
     const u = get("WARMTH_NOTIFY_URL"); if (!u) return;
     try {
-      if (u.includes("{text}")) await fx(u.replace("{text}", encodeURIComponent(msg)), { method: "GET" });
-      else await fx(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: msg, text: msg }) });
-    } catch (e: any) { console.error("[llm] 通知營運方：", e && e.message); }
+      const response = u.includes("{text}")
+        ? await fx(u.replace("{text}", encodeURIComponent(msg)), { method: "GET" })
+        : await fx(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: msg, text: msg }) });
+      if (!response.ok) console.error("[llm] 通知營運方失敗", response.status);
+      await response.body?.cancel();
+    } catch { console.error("[llm] 通知營運方連線失敗"); }
   }
 
   // ---------- 錯誤回報與建議 ----------
@@ -1736,7 +1739,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (requestId && !rows?.[0]?.id) {
       return await existing() ?? json(req, 503, { error: "待確認回報是否送達，請稍後重試" });
     }
-    notifyOps(`【餘溫】新的${FB_KIND[kind]}：${(row.title || body).replace(/\s+/g, " ").slice(0, 80)}`);
+    later(notifyOps(`【餘溫】收到新的${FB_KIND[kind]}，請到營運後台查看。`));
     return json(req, 200, { ok: true, id: rows && rows[0] ? rows[0].id : null });
   }
   async function myFeedback(req: Request, who: { uid: string }) {
@@ -2332,7 +2335,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         if (e && (e.http === 404 || /PGRST205|42P01/.test(String(e.message)))) return json(req, 503, { error: "這個功能要先套用 20261235_warmth_admin_grants.sql（後端部署 → apply）", code: "not_ready" });
         throw e;
       }
-      if (Array.isArray(mark) && !mark.length) { console.log("[llm] /admin/grant 同一個操作編號又送了一次，沒有重複送：" + ref.slice(0, 12)); return json(req, 200, { ok: true, dup: true, user: uid }); }
+      if (Array.isArray(mark) && !mark.length) { console.log("[llm] /admin/grant 同一個操作編號又送了一次，沒有重複送"); return json(req, 200, { ok: true, dup: true, user: uid }); }
       try {
         if (n) { await rpc("warmth_coins_add", { p_user: uid, p_amount: 0, p_bonus: n, p_kind: "grant", p_ref: "grant:" + ref, p_note: b.note ? String(b.note).slice(0, 100) : "營運方贈送" }); return json(req, 200, { ok: true, user: uid, coins: await walletOf(uid) }); }
         if (b.pass) await grant(uid, "pass", String(b.pass));
@@ -2340,7 +2343,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         else await grant(uid, "member", String(b.tier || "") + ":" + String(b.term || "month"), Number(b.days) || undefined);
       } catch (e) {
         // 沒送成功：把操作編號的紀錄拿掉，同一個編號可以再試
-        await db("warmth_admin_grants?ref=eq." + encodeURIComponent(ref), { method: "DELETE" }).catch((x: any) => console.error("[llm] 操作編號的紀錄沒刪掉：", x && x.message));
+        await db("warmth_admin_grants?ref=eq." + encodeURIComponent(ref), { method: "DELETE" }).catch((x: any) => console.error("[llm] 操作編號的紀錄沒刪掉：", Number(x?.http) || 0));
         throw e;
       }
       return json(req, 200, { ok: true, user: uid });
@@ -2430,10 +2433,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const code = String(ss.metadata && ss.metadata.code || ss.client_reference_id || "");
     const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=amount_cny,status");
     const o = rows && rows[0];
-    if (!o) { console.error("[llm] stripe: 找不到訂單", code); return json(req, 200, { received: true, missing: true }); }
+    if (!o) { console.error("[llm] stripe: 找不到訂單"); return json(req, 200, { received: true, missing: true }); }
     const cur = (get("STRIPE_CURRENCY") || "cny").toLowerCase(), rate = cur === "cny" ? 1 : Number(get("STRIPE_RATE")) || 1;
     if (String(ss.currency || "").toLowerCase() !== cur || Number(ss.amount_total) !== Math.round(Number(o.amount_cny) * rate * 100)) {
-      console.error("[llm] stripe: 金額對不上", code, ss.amount_total, ss.currency);
+      console.error("[llm] stripe: 金額對不上");
       return json(req, 200, { received: true, mismatch: true });
     }
     const r = await fulfillOrder(code, "stripe " + String(ss.id || ""), true);

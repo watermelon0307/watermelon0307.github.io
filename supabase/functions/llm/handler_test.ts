@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { makeHandler, forumCheck, forumNeedsReview, marketCheck, marketScanApp } from "./index.ts";
 
 type Call = { fn: string; args: any };
-function setup(opts: { feedbackTable?: (url: URL, init: RequestInit) => Response; auth?: () => Response; voice?: () => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
+function setup(opts: { notify?: (url: URL, init: RequestInit) => Response; feedbackTable?: (url: URL, init: RequestInit) => Response; auth?: () => Response; voice?: () => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
   const calls: Call[] = [];
   const env: Record<string, string> = {
     SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon",
@@ -13,6 +13,7 @@ function setup(opts: { feedbackTable?: (url: URL, init: RequestInit) => Response
   };
   const fx = (async (url: string, init: any = {}) => {
     const u = new URL(String(url));
+    if (u.host === "notify.test" && opts.notify) return opts.notify(u, init);
     if (u.pathname === "/auth/v1/user") return opts.auth?.() ?? new Response(JSON.stringify({ id: "11111111-2222-3333-4444-555555555555", email: "a@b.c" }));
     if (u.pathname.startsWith("/rest/v1/rpc/")) {
       const fn = u.pathname.slice("/rest/v1/rpc/".length), args = JSON.parse(init.body || "{}");
@@ -1121,4 +1122,30 @@ console.log("origins ok");
     assert.ok(!logs.join("").includes(secret));
   } finally { console.error = original; }
   console.log("上游錯誤原文未寫入日誌與聊天回應");
+}
+
+{
+  const logs: string[] = [], notices: string[] = [];
+  const original = console.error;
+  try {
+    console.error = (...args) => { logs.push(args.join(" ")); };
+    for (const suffix of ["", "?text={text}"]) {
+      const { call } = setup({
+        env: { WARMTH_NOTIFY_URL: "https://notify.test/send" + suffix },
+        notify(url, init) {
+          notices.push(decodeURIComponent(url.href) + String(init.body || ""));
+          if (suffix) throw new Error("private-notification-url");
+          return new Response("private-error-body", { status: 503 });
+        }
+      });
+      const res = await call("POST", "/feedback", { kind: "bug", title: "private-title", body: "private-body", contact: "private-contact" });
+      assert.equal(res.status, 200);
+    }
+    assert.equal(notices.length, 2);
+    assert.ok(notices.every(n => n.includes("營運後台") && !n.includes("private-")));
+    assert.ok(logs.some(log => log.includes("503")));
+    assert.ok(logs.some(log => log.includes("連線失敗")));
+    assert.ok(!logs.join("").includes("private-"));
+  } finally { console.error = original; }
+  console.log("營運通知與故障日誌脫敏通過");
 }
