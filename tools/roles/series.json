@@ -514,5 +514,49 @@
         "cast": "松岡禎丞"
       }
     }
+  },
+  "sseven": {
+    "title": "刺客伍六七",
+    "en": "Scissor Seven",
+    "author": "何小瘋",
+    "credit": "何小瘋執導的動畫",
+    "count": 3,
+    "chapters": true,
+    "world": "fantasy",
+    "portraitSide": {
+      "seven": "left"
+    },
+    "portraitFocus": {
+      "dabo": 88,
+      "thirteen": 72
+    },
+    "students": [
+      "thirteen"
+    ],
+    "imageCredit": "頭像採 TVmaze 收錄的動畫劇照及 B 站分集圖。中文配音註明演員表所屬季別，日語配音參考日語維基百科名單，尚未逐一核實片尾。圖片與對話的時間點分別標示",
+    "labels": {
+      "tv2_07": "第二季第 7 集左側",
+      "b5_07": "第五季第 7 集《重逢》右側",
+      "tv4_03": "第四季第 3 集右側"
+    },
+    "sources": {
+      "tv2_07": "https://static.tvmaze.com/uploads/images/original_untouched/259/648110.jpg",
+      "b5_07": "https://i0.hdslb.com/bfs/archive/c6e23ff749dbe0b85db0e24ffef936adc87b533b.jpg",
+      "tv4_03": "https://static.tvmaze.com/uploads/images/original_untouched/477/1194428.jpg"
+    },
+    "profiles": {
+      "seven": {
+        "zhCast": "何小瘋（第二季）",
+        "cast": "斉藤慎二"
+      },
+      "thirteen": {
+        "zhCast": "段藝璇（第二季）",
+        "cast": "松井菜桜子"
+      },
+      "dabo": {
+        "zhCast": "姜廣濤（第二季）",
+        "cast": "落合弘治"
+      }
+    }
   }
 }

@@ -590,3 +590,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 風息 | /avatars/lxh-fengxi.jpg | [風息・角色頁第 1 張](https://luoxiaohei-movie.com/1st/assets/img/character/photo_03-1.jpg) |
 | 哪吒 | /avatars/lxh-nezha.jpg | [哪吒・角色頁第 2 張](https://luoxiaohei-movie.com/1st/assets/img/character/photo_10-2.jpg) |
 | 洛竹 | /avatars/lxh-luozhu.jpg | [洛竹・角色頁第 1 張](https://luoxiaohei-movie.com/1st/assets/img/character/photo_04-1.jpg) |
+
+## 刺客伍六七・伍六七、梅花十三、雞大保角色頭像
+
+何小瘋執導。中文配音依 [B 站第二季](https://www.bilibili.com/bangumi/play/ss28510)，日語配音參照[日語維基百科條目](https://ja.wikipedia.org/wiki/シザー・セブン)，未逐一核對片尾。圖片採 TVmaze 收錄的[第二季第 7 集](https://www.tvmaze.com/episodes/1779253/scissor-seven-2x07-plum-blossom-eleven)、[第四季第 3 集](https://www.tvmaze.com/episodes/2486271/scissor-seven-4x03-saving-seven)與 [B 站第五季第 7 集](https://www.bilibili.com/bangumi/play/ep837200)分集圖。劇照用來辨認角色，故事從第二季的時間點延伸。人物心理、初遇與短篇均為二創。圖片權利歸原權利人，公開再散布權利尚未核實，圖片不適用專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 伍六七 | /avatars/sseven-seven-left.jpg | [第二季第 7 集左側](https://static.tvmaze.com/uploads/images/original_untouched/259/648110.jpg) |
+| 梅花十三 | /avatars/sseven-thirteen.jpg | [第五季第 7 集《重逢》右側](https://i0.hdslb.com/bfs/archive/c6e23ff749dbe0b85db0e24ffef936adc87b533b.jpg) |
+| 雞大保 | /avatars/sseven-dabo.jpg | [第四季第 3 集右側](https://static.tvmaze.com/uploads/images/original_untouched/477/1194428.jpg) |

@@ -85,3 +85,5 @@ img[src$="/avatars/lxh-luozhu.jpg"] { object-position: 61% center; }
 .hb-dcov img.fg[src$="/avatars/dn-light.jpg"] { object-position: 26% center; }
 .hb-dcov img.fg[src$="/avatars/kami-nanami.webp"] { object-position: 72% center; }
 .hb-dcov img.fg:is([src$="/avatars/dr-junko.jpg"], [src$="/avatars/dr-kyoko.jpg"], [src$="/avatars/dr-makoto.jpg"]) { object-position: 66% center; }
+img[src$="/avatars/sseven-thirteen.jpg"] { object-position: 72% center; }
+img[src$="/avatars/sseven-dabo.jpg"] { object-position: 88% center; }

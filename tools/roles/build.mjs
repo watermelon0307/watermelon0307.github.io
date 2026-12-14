@@ -82,7 +82,7 @@ function buildPack(series,pack) {
     Object.assign(card.showcase,{world:pack.world,selfIntro:intro,speaking:notes,boundary:guard});
     const profile=pack.profiles?.[key];
     if(profile){
-      const {birthday,birthNote,height,blood,cast}=profile;
+      const {birthday,birthNote,height,blood,cast,zhCast}=profile;
       assert(!(birthday && birthNote), '生日與存疑日期不能並存 '+key);
       if(birthday){
         const date=new Date('2000-'+birthday+'T00:00:00Z');
@@ -93,7 +93,9 @@ function buildPack(series,pack) {
       const facts=[['生日',birthNote],['身高',height],['血型',blood&&blood+' 型']].filter(([,v])=>v);
       // 配音只署名，不當作角色記憶或語音模型。
       if(facts.length)data.systemExtra+='\n動畫人物資料\n'+facts.map(pair=>pair.join('　')).join('\n');
-      card.showcase.profile=cast?[...facts,['日語配音',cast]]:facts;
+      card.showcase.profile=[...facts];
+      if(zhCast)card.showcase.profile.push(['中文配音',zhCast]);
+      if(cast)card.showcase.profile.push(['日語配音',cast]);
     }
     if(missing){
       card.fanNote=card.fanNote.replace('劇照權利歸原權利人。',missing+'。');

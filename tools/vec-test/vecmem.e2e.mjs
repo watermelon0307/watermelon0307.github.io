@@ -199,7 +199,9 @@ async function run(BR) {
       const added=await api(p,'/api/officials/'+c.id+'/add',{body:{}});
       const d=added.body.character?.data;
       const profile=spec.profiles?.[roleKey];
-      if(profile)ok((d?.birthday||'')===(profile.birthday||'') && (!profile.cast||!d.systemExtra.includes(profile.cast)) &&
+      const creditOK=(label,name)=>!name || (c.showcase.profile.some(([k,v])=>k===label&&v===name) &&
+        name.split('、').every(actor=>!d.systemExtra.includes(actor.split('（')[0])));
+      if(profile)ok((d?.birthday||'')===(profile.birthday||'') && creditOK('日語配音',profile.cast) && creditOK('中文配音',profile.zhCast) &&
         (!profile.birthNote||d.systemExtra.includes(profile.birthNote)) && (!profile.height||d.systemExtra.includes(profile.height)),
         c.name+' 官方資料與配音分離');
       ok(imageOK&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!protectedRole||d.schoolLock===true),c.name+(missing?' 缺圖標記':' 頭像')+'、標籤、關係、加入及設定',added.status);
