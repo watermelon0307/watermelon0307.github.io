@@ -586,20 +586,38 @@
       var wh = m.wh && m.wh.t ? String(m.wh.t) : '';
       var el = openSheet('<div class="xm-peek"><b>編輯訊息</b><p>若後面還有可見的私聊文字，修改正文時會將編輯前的文字對話另存為分支。</p></div><textarea class="xm-ta" data-in="t" rows="4" maxlength="4000">' + esc(m.text || '') + '</textarea>' +
         (wh ? '<label class="xm-fld xm-whf"><span>悄悄話（只有 TA 看得到；清空就是拿掉）</span><textarea class="xm-ta" data-in="wh" rows="2" maxlength="300">' + esc(wh) + '</textarea></label>' : '') +
-        '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="save">儲存</button></div>', '編輯訊息', function (k) {
-          if (k !== 'save') return;
+        '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="save">儲存</button></div>', '編輯訊息', function (k, button) {
+          if (k !== 'save' || button.disabled || sheet!==el) return;
           var t = String((sheet.querySelector('[data-in="t"]') || {}).value || '').trim(), wEl = sheet.querySelector('[data-in="wh"]');
           if (!t) { flash('內容不能是空的'); return; }
           var body = { text: t };
           if (wEl) body.whisper = String(wEl.value || '').replace(/\s+/g, ' ').trim();
-          closeSheet();
+          button.disabled=true;
+          button.textContent='儲存中…';
+          const fields=el.querySelectorAll('textarea');
+          fields.forEach(field=>field.readOnly=true);
           api('/api/messages/' + mid, { method: 'PUT', body: body }).then(function (saved) {
+            if(sheet===el)closeSheet();
             if (saved?.branchId) {
               flash('已編輯，原對話已保存在「編輯前」分支');
               live().reload().catch(()=>flash('分支已儲存，請重新整理清單'));
               return;
             }
-            flash(wEl && !body.whisper && wh ? '已編輯，悄悄話拿掉了' : '已編輯'); }, function (e) { flash(e.message); });
+            flash(wEl && !body.whisper && wh ? '已編輯，悄悄話拿掉了' : '已編輯');
+          }, function (err) {
+            if(sheet!==el){flash('編輯未儲存');return;}
+            fields.forEach(field=>field.readOnly=false);
+            button.disabled=false;
+            button.textContent='重試儲存';
+            let status=el.querySelector('[role=alert]');
+            if(!status){
+              status=document.createElement('p');
+              status.setAttribute('role','alert');
+              button.parentNode.before(status);
+            }
+            status.textContent=err.message||'未能儲存，請重試。';
+            fields[0].focus();
+          });
         });
       setTimeout(function () { var ta = el.querySelector('textarea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 120);
     }

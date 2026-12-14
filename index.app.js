@@ -43481,12 +43481,16 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
         const rows=ywBranchRows(A.db,source);
         const pivot=rows.findIndex(row=>row.id===f.id);
         if(pivot>=0&&pivot<rows.length-1){
-          const result=A.db.tx(()=>{
-            const name="編輯前 · "+A.now().toLocaleString("zh-TW");
-            const branchId=ywSaveBranch(A,source,rows,f.id,name);
-            return {...pa(A,f.id,m,ywEm),branchId};
-          });
-          return c.json(result);
+          try {
+            const result=A.db.tx(()=>{
+              const name="編輯前 · "+A.now().toLocaleString("zh-TW");
+              const branchId=ywSaveBranch(A,source,rows,f.id,name);
+              return {...pa(A,f.id,m,ywEm),branchId};
+            });
+            return c.json(result);
+          } catch {
+            return c.json({error:"無法儲存編輯與分支，請重試。"},500);
+          }
         }
       }
     }

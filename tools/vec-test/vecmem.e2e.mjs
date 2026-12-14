@@ -643,12 +643,37 @@ async function run(BR) {
   const wrong=await api(p,'/api/conversations/'+branchId+'/branches',{body:{title:'錯誤起點',messageId:'m_branch_point'}});
   ok(wrong.status===404,'拒絕跨對話分支起點',wrong.status);
   const editText=(id,text)=>api(p,'/api/messages/m_branch_'+id,{method:'PUT',body:{text}});
-  const edited=await editText('point','新版');
-  ok(edited.status===200&&!!edited.body.branchId,'編輯舊訊息自動保存分支',edited.status);
+  const snapshot=()=>p.evaluate(()=>YWVecMem._app().db.get(
+    "SELECT (SELECT count(*) FROM conversations) AS convs,(SELECT count(*) FROM messages WHERE json_extract(meta,'$.branchCopy')=1) AS copies,content FROM messages WHERE id='m_branch_point'"));
+  const beforeEdit=await snapshot();
+  await p.evaluate(()=>{
+    const db=YWVecMem._app().db, original=db.run;
+    db.run=function(sql,...args){
+      if(sql.startsWith('UPDATE messages SET content =')&&args.at(-1)==='m_branch_point'){
+        db.run=original;
+        throw new Error('Simulated edit write failure');
+      }
+      return original.call(this,sql,...args);
+    };
+  });
+  await pivot.dispatchEvent('contextmenu');
+  await dm.locator('.xm-sheet:not(.out) [data-xm=edit]').click({timeout:4000});
+  const branchRetryPanel=dm.locator('.xm-sheet:not(.out)[aria-label="編輯訊息"]');
+  const branchRetryPanelText=branchRetryPanel.locator('[data-in=t]');
+  await branchRetryPanelText.fill('新版');
+  await branchRetryPanel.locator('[data-xm=save]').click();
+  await branchRetryPanel.locator('[role=alert]').waitFor({timeout:4000});
+  ok(JSON.stringify(await snapshot())===JSON.stringify(beforeEdit),'編輯寫入失敗時回復分支、訊息數與原文');
+  ok(await branchRetryPanelText.inputValue()==='新版'&&await branchRetryPanelText.isEditable(),'失敗保留編輯草稿並解除唯讀');
+  await branchRetryPanel.getByText('重試儲存').click();
+  await branchRetryPanel.waitFor({state:'detached',timeout:5000});
+  const savedEdit=await p.evaluate(()=>YWVecMem._app().db.get(
+    "SELECT id AS branchId FROM conversations WHERE title LIKE '編輯前 · %' AND json_extract(settings,'$.branchPoint')='m_branch_point'"));
+  ok(!!savedEdit.branchId&&(await snapshot()).convs===beforeEdit.convs+1,'重試僅產生一個自動分支');
   const preserved=await p.evaluate(([id,src])=>{
     const db=YWVecMem._app().db;
     return [id,src].map(k=>db.all('SELECT content FROM messages WHERE conversation_id=? ORDER BY rowid',k).map(r=>r.content).join('|'));
-  },[edited.body.branchId,branchConv]);
+  },[savedEdit.branchId,branchConv]);
   ok(preserved[0]==='first|point|later'&&preserved[1]==='first|recalled|新版|later','保留原文與後續可見文字，不包含收回訊息',preserved);
   const same=await editText('point','新版'), latest=await editText('later','最末修訂');
   ok(same.status===200&&latest.status===200&&!same.body.branchId&&!latest.body.branchId,'相同文字與最後一則不建立多餘分支');
