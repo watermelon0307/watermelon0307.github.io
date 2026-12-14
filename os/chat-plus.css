@@ -106,16 +106,20 @@
 .xp-go:disabled { opacity: .4; box-shadow: none; cursor: default; }
 
 /* 大圖 */
-.xp-view { background: rgba(0, 0, 0, 0); transition: background .3s; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.xp-view.xp-in { background: rgba(0, 0, 0, .94); }
-.xp-view-in { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; padding: 60px 10px 10px; box-sizing: border-box; opacity: 0; transform: scale(.92); transition: opacity .3s, transform .35s cubic-bezier(.2, .9, .2, 1); }
+.xp-view { display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+/* 黑底獨立一層，下滑關閉時只調它的 opacity */
+.xp-view-bd { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.xp-view.xp-in .xp-view-bd { opacity: .94; }
+.xp-view.xp-out .xp-view-bd { opacity: 0 !important; }
+.xp-view-in { position: relative; flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; padding: 60px 10px 10px; box-sizing: border-box; opacity: 0; transform: scale(.92); transition: opacity .3s, transform .35s cubic-bezier(.2, .9, .2, 1); touch-action: none; -webkit-user-select: none; user-select: none; }
+.xp-view-in img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .xp-view.xp-in .xp-view-in { opacity: 1; transform: none; }
 .xp-view.xp-out .xp-view-in { opacity: 0; transform: scale(.96); }
 .xp-view-in img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; display: block; }
 .xp-view.xp-stk .xp-view-in img { width: 220px; height: 220px; }
 .xp-view-ph { width: 300px; height: 380px; border-radius: 18px; display: flex; align-items: flex-end; padding: 18px; box-sizing: border-box; font-size: 15px; line-height: 22px; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
-.xp-view-cap { margin: 0 24px 6px; font-size: 14px; line-height: 21px; color: #E6EAF5; text-align: center; }
-.xp-view-bar { display: flex; gap: 14px; padding: 10px 0 34px; }
+.xp-view-cap { position: relative; margin: 0 24px 6px; font-size: 14px; line-height: 21px; color: #E6EAF5; text-align: center; }
+.xp-view-bar { position: relative; display: flex; gap: 14px; padding: 10px 0 34px; }
 .xp-view-bar button, .xp-view-save { width: 48px; height: 48px; border: 0; border-radius: 24px; display: grid; place-items: center; background: rgba(255, 255, 255, .12); color: #fff; }
 
 /* ---------- 按住說話 ---------- */

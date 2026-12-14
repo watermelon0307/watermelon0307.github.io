@@ -436,12 +436,27 @@
     // ---------- 大圖 ----------
     function viewer(o) {
       var bg = o.src ? '' : (o.grad && o.grad.length ? 'linear-gradient(160deg, ' + o.grad.join(', ') + ')' : 'linear-gradient(160deg, #3B4466, #1B2140)');
-      var el = overlay('xp-view' + (o.stk ? ' xp-stk' : ''), '<div class="xp-view-in">' +
+      var el = overlay('xp-view' + (o.stk ? ' xp-stk' : ''), '<div class="xp-view-bd" aria-hidden="true"></div><div class="xp-view-in"' + (o.src ? ' aria-label="兩指或雙擊放大，往下滑關閉"' : '') + '>' +
         (o.src ? '<img alt="' + esc(o.cap || '圖片') + '" src="' + esc(o.src) + '">' : '<div class="xp-view-ph" style="background:' + esc(bg) + '"><span>' + esc(o.cap || '') + '</span></div>') +
         '</div>' + (o.cap && o.src ? '<p class="xp-view-cap">' + esc(o.cap) + '</p>' : '') +
         '<div class="xp-view-bar"><button type="button" data-x="close" data-focus aria-label="關閉">' + svgI('M6 6l12 12M18 6L6 18', 20) + '</button>' +
         (o.src && !o.stk ? '<a class="xp-view-save" href="' + esc(o.src) + '" download="warmth-photo.jpg" aria-label="存到裝置">' + svgI('M12 4v11M7 10.5l5 5 5-5M5 19.5h14', 20) + '</a>' : '') + '</div>', '圖片');
-      el.addEventListener('click', function (e) { if (e.target.closest('a')) return; closeOv(el); });
+      // 手勢交給 os/pinch-view.js：兩指縮放、雙擊放大、放大後拖動、往下滑關閉；圖片區的單擊也由它判斷（要先排除雙擊）
+      var stage = el.querySelector('.xp-view-in'), pic = stage.firstElementChild, gest = null;
+      function shut() { if (gest) { gest.destroy(); gest = null; } closeOv(el); }
+      el.__esc = shut;
+      if (window.YWPinch && pic) {
+        gest = window.YWPinch.attach(stage, pic, {
+          zoom: !!o.src, backdrop: el.querySelector('.xp-view-bd'),
+          fade: [el.querySelector('.xp-view-cap'), el.querySelector('.xp-view-bar')],
+          onTap: shut, onClose: shut
+        });
+      }
+      el.addEventListener('click', function (e) {
+        if (e.target.closest('a')) return;
+        if (gest && stage.contains(e.target)) return;   // 圖片區已經由手勢處理
+        shut();
+      });
     }
 
     // ============================================================
