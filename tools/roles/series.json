@@ -83,7 +83,7 @@
     "title": "彈丸論破系列",
     "en": "Danganronpa",
     "author": "Spike Chunsoft",
-    "count": 7,
+    "count": 10,
     "world": "detective",
     "nation": "日本",
     "homeStyle": "japanese",
@@ -92,7 +92,10 @@
       "junko",
       "nagito",
       "hajime",
-      "chiaki"
+      "chiaki",
+      "kokichi",
+      "shuichi",
+      "kaede"
     ],
     "sources": {
       "future12_5": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000182/block/00000180/00000351.jpg?1580269867",
@@ -114,6 +117,16 @@
     },
     "portraitSide": {
       "chiaki": "right"
+    },
+    "origins": {
+      "kokichi": "game",
+      "shuichi": "game",
+      "kaede": "game"
+    },
+    "pending": {
+      "kokichi": "王馬小吉採 V3 遊戲版，未找到可核對的動畫劇照",
+      "shuichi": "最原終一採 V3 遊戲版，未找到可核對的動畫劇照",
+      "kaede": "赤松楓採 V3 遊戲版，遊戲宣傳片縮圖未確認為動畫劇照"
     }
   }
 }
