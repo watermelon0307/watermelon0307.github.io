@@ -1,0 +1,159 @@
+#s-city dialog.na-root {
+  --aqua:#66faff; --gold:#fff249; --ink:#0b1027;
+  position:fixed; inset:0; box-sizing:border-box; margin:0; width:100%; height:100%;
+  max-width:none; max-height:none; padding:0; border:0; overflow:hidden;
+  background:#1d6ca2; color:#f7faff; font:500 14px/1.45 system-ui,sans-serif;
+  text-align:left; isolation:isolate; touch-action:none;
+}
+.na-root button,.na-root input { font:inherit; color:inherit; border:0; margin:0; background:none; padding:0; border-radius:0; }
+.na-root button { cursor:pointer; min-height:36px; font-weight:700; }
+.na-root button:disabled { opacity:.6; cursor:default; }
+.na-root button:focus-visible,.na-root input:focus-visible { outline:3px solid #ff70b4; outline-offset:-2px; }
+.na-stage,.na-art { position:absolute; inset:0; }
+.na-stage { cursor:grab; overflow:hidden; user-select:none; }
+.na-stage:active { cursor:grabbing; }
+.na-art { width:0; height:0; will-change:transform; }
+.na-art canvas { display:block; max-width:none; image-rendering:pixelated; }
+.na-sea i { position:absolute; width:6px; height:2px; background:#cafbff; opacity:0; }
+.na-top,.na-bottom,.na-card,.na-controls,.na-notice {
+  position:absolute; z-index:2; background:rgb(11 16 39 / .96);
+  border:1px solid #71ebf7a1; box-shadow:0 4px 0 #142d5970; box-sizing:border-box;
+}
+.na-top,.na-bottom,.na-head,.na-identity,.na-venue { display:flex; align-items:center; }
+.na-top { top:max(10px,env(safe-area-inset-top)); left:12px; right:12px; height:46px; gap:18px; padding:0 12px; border-left:5px solid var(--aqua); }
+.na-identity { gap:14px; font-size:17px; font-weight:bold; white-space:nowrap; }
+.na-mono,.na-stats { color:var(--aqua); font:bold 12px/1.4 ui-monospace,monospace; letter-spacing:1.7px; }
+.na-stats { margin-left:auto; color:#fff; letter-spacing:0; }
+.na-root .na-back { color:var(--gold); padding-inline:6px; }
+.na-bottom { bottom:max(12px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); width:max-content; max-width:95%; border-top:3px solid var(--aqua); }
+.na-bottom button { padding:5px clamp(10px,2vw,24px); border-right:1px solid #343d65; min-height:41px; white-space:nowrap; }
+.na-root .na-guide { color:var(--gold); font-size:13px; white-space:normal; }
+.na-root .na-nav { color:var(--aqua); }
+.na-controls { top:50%; transform:translateY(-50%); right:10px; display:grid; }
+.na-controls button { width:40px; height:42px; font:700 20px monospace; }
+.na-root.detail .na-controls { display:none; }
+.na-art button { position:absolute; transform:translate(-50%,0); min-height:28px; padding:3px 9px;
+  white-space:nowrap; font-size:13px; letter-spacing:1px; background:#101b39f2; color:white;
+  border:1px solid #97f9ff; box-shadow:0 3px 0 #0d2444a6; }
+.na-art button::before { content:''; position:absolute; left:0; bottom:100%; width:100%; height:33px; }
+.na-art .na-outer,.na-art .na-spot { border-color:#ffeda0; color:#fff8ab; }
+.na-art .here,.na-art .na-friend { background:var(--gold); border-color:#3d3650; color:#122446; z-index:1; }
+.na-art small { margin-left:5px; font-size:10px; }
+.na-art .na-spot::after,.na-art .na-friend::after { content:''; position:absolute; top:100%; left:calc(50% - 4px); border:5px solid transparent; border-top-color:var(--gold); }
+.na-art .picked { color:var(--aqua); border-color:var(--aqua); }
+.na-art .picked::before { content:'✓'; height:auto; bottom:4px; left:-14px; width:18px; background:#111932; }
+.na-root .na-card {
+  z-index:4; top:max(64px,calc(env(safe-area-inset-top) + 54px)); right:12px;
+  width:min(350px,calc(100% - 24px)); max-height:calc(100% - 82px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding:10px 16px 18px; border-top:3px solid var(--aqua); overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
+}
+.na-card h2 { color:#fff; margin:0 0 12px; font-size:22px; letter-spacing:1px; text-shadow:2px 2px #e95398; }
+.na-card p,.na-card small { margin:10px 0; color:#c1ceeb; line-height:1.65; }
+.na-card small { display:block; font-size:12px; }
+.na-head { justify-content:space-between; }
+.na-card .na-close { font-size:24px; width:36px; }
+.na-card .na-row,.na-card .na-primary,.na-card .na-search { display:block; width:100%; box-sizing:border-box; text-align:left; background:#202845; margin-top:6px; padding:10px 12px; }
+.na-card .na-search { border:1px solid #7ba8c9; font-size:16px; user-select:text; margin-bottom:12px; }
+.na-card .na-primary { color:#121633; background:var(--aqua); text-align:center; margin-top:12px; }
+.na-venue .na-star { min-width:40px; height:48px; color:var(--gold); font-size:21px; }
+.na-venue small { margin:3px 0 0; font-weight:400; }
+.na-notice { bottom:calc(74px + env(safe-area-inset-bottom)); width:max-content; max-width:90%; left:50%; transform:translateX(-50%); padding:7px 13px; pointer-events:none; }
+@media (max-width:620px) {
+  .na-top { gap:5px; padding:0 6px; height:48px; left:7px; right:7px; }
+  .na-identity { display:block; font-size:14px; }
+  .na-identity span { display:block; font-size:9px; letter-spacing:1px; }
+  .na-stats { font-size:11px; }
+  .na-controls button { width:34px; height:38px; }
+  .na-root .na-card { top:auto; bottom:max(10px,env(safe-area-inset-bottom)); max-height:min(67%,550px); }
+  .na-art button { letter-spacing:0; padding-inline:6px; font-size:12px; }
+}
+@media (hover:hover) {
+  .na-root button:enabled:hover { color:var(--ink); border-color:#fff; background:var(--gold); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .na-sea i { animation:na-glint 3s ease-in-out infinite; }
+  .na-card,.na-root[open] { animation:na-open .2s ease-out; }
+  @keyframes na-glint { 50% { opacity:.8; transform:translateX(5px); } }
+  @keyframes na-open { from { opacity:.3; } }
+}
+.na-root[data-mode=map] .na-stage {
+  top:calc(52px + env(safe-area-inset-top)); bottom:calc(52px + env(safe-area-inset-bottom));
+}
+.na-root[data-mode=map] {
+  background-color:#1e76ac;
+  background-image:repeating-linear-gradient(0deg,transparent 0 6px,#88eeff09 6px 7px);
+}
+.na-ocean { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; pointer-events:none; }
+.na-art canvas {
+  mask-image:linear-gradient(to right,transparent,black 2%,black 98%,transparent),linear-gradient(transparent,black 2%,black 98%,transparent);
+  mask-composite:intersect;
+}
+.na-root[data-mode=map] .na-controls { top:68px; transform:none; }
+.na-root[data-mode=map] .na-controls button { width:36px; height:37px; }
+@media (max-width:620px), (max-height:440px) {
+  .na-root[data-mode=map] .na-controls { display:flex; top:auto; bottom:calc(64px + env(safe-area-inset-bottom)); }
+  .na-root.detail[data-mode=map] .na-controls { display:none; }
+}
+.na-card .na-portrait {
+  float:left; width:64px; height:64px; background:#294367; border:1px solid var(--aqua);
+  margin:0 12px 8px 0; image-rendering:pixelated;
+}
+.na-card .na-primary { clear:both; }
+.na-stage .na-town { position:absolute; inset:0 auto auto 0; pointer-events:none; image-rendering:pixelated; max-width:none; }
+.na-root .na-minimap { position:absolute; left:14px; top:70px; padding:3px; background:#0e1833; border:1px solid #68effe; box-shadow:0 3px #0c183569; }
+.na-minimap canvas { display:block; width:145px; image-rendering:pixelated; }
+.na-art .na-trail { background:#19334f; color:#fff; border-color:#8cffae; }
+.na-art .na-fixture { font-size:12px; }
+.na-root.indoor .na-ocean { visibility:hidden; }
+#s-city dialog.na-root.indoor { background:radial-gradient(#38445b,#111326); }
+.na-root .na-nav,.na-root .na-routes { color:var(--aqua); }
+@media (max-width:620px) {
+  .na-root .na-minimap { left:8px; top:68px; }
+  .na-minimap canvas { width:104px; }
+  .na-root .na-bottom button { padding:6px 9px; font-size:13px; }
+}
+
+/* 原野路線 */
+.na-root .na-card.planner { width:min(620px,calc(100% - 24px)); right:50%; transform:translateX(50%); }
+.na-plot { position:relative; }
+.na-plot canvas { width:100%; display:block; image-rendering:pixelated; }
+.na-plot .na-waypoint {
+  position:absolute; min-width:13px; min-height:13px; transform:translate(-50%,-50%);
+  background:#102344; border:2px solid white; color:white; font-size:12px;
+}
+.na-waypoint:not(:empty) { padding:3px 6px; }
+.na-waypoint:empty { border-radius:50%; }
+.na-estimate { color:var(--gold); padding:12px 0; font-weight:700; }
+.na-stops { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+.na-stops .na-option { font-size:13px; background:#1e2e52; }
+.na-plot button[aria-pressed=true],.na-stops button[aria-pressed=true] { background:var(--gold); color:var(--ink); border-color:var(--ink); }
+.na-root .na-halt {
+  position:absolute; top:calc(env(safe-area-inset-top) + 67px); left:50%; transform:translateX(-50%);
+  padding:6px 14px; background:#101b39ee; color:var(--gold); font-size:13px; border:1px solid var(--gold);
+}
+.na-root.detail .na-halt { display:none; }
+@media (max-width:620px) {
+  .na-root .na-card.planner { max-height:calc(100% - 84px - env(safe-area-inset-bottom)); padding:8px 10px 12px; }
+  .na-plot .na-waypoint { min-height:10px; min-width:10px; font-size:11px; }
+  .na-root .na-halt { right:10px; left:auto; transform:none; }
+}
+@media (orientation:portrait) {
+  .na-root.indoor .na-controls { top:auto; bottom:calc(68px + env(safe-area-inset-bottom)); display:flex; transform:none; }
+  .na-root.indoor.detail .na-controls { display:none; }
+}
+.na-plot .na-waypoint { white-space:nowrap; }
+.na-card .na-lens,.na-specimen canvas { display:block; width:100%; image-rendering:pixelated; }
+.na-lens { touch-action:none; cursor:crosshair; outline:1px solid #7cb4d0; }
+.na-lens:focus-visible { outline:2px solid var(--gold); }
+.na-specimen { padding:12px 0; border-top:1px dashed #48597d; }
+.na-specimen b { display:block; margin-bottom:10px; color:var(--aqua); }
+@media (min-width:701px) and (max-height:720px) {
+  .na-root .na-card.planner {
+    width:min(888px,calc(100% - 24px)); display:grid; grid-template-columns:1.55fr 1fr; gap:6px 12px;
+  }
+  .na-card.planner .na-head { grid-column:1/-1; }
+  .na-card.planner h2 { grid-column:1/-1; margin:0; }
+  .na-plot { grid-row:3/6; align-self:center; }
+  .na-estimate { align-self:end; padding:0; font-size:13px; }
+  .na-card.planner .na-option { font-size:12px; }
+}

@@ -190,7 +190,7 @@
     row('上課與工作','應徵、排班、校園、接案',()=>go('path'));
     row('創作與經營','服裝印花、音樂製作、品牌',()=>go('studio'));
     row('城市動態與朋友','ANGEL.NET · 傳訊息、相約與拍照',()=>go('social'));
-    row('跨城一日遊','千花京、青森原、月汐群島',()=>go('trip'));
+    row('城際旅行','步行探險、三鎮住宿與快速體驗',()=>go('trip'));
     row('人生紀錄','每日收支、作品、好友、相簿',()=>go('archive'));
     row('存檔與離線設定','手動儲存、匯出與世界模式',()=>go('saves'));
     panel.foot([action(s.atHome?'返回公寓':'回家',homeView),action('今日結算',()=>go('review'))]);
@@ -223,7 +223,7 @@
     row('確認入住'+s.homeName,'由市民登記時選擇的住處開始',()=>{mark('home');report('已確認入住');},d.guide.home?'目前住所':'');
     row('房產中心','查看房型、租屋與搬家',()=>{ui().closeAll();NNC.estate();});
     row(s.atHome?'返回公寓':'前往住所','家具、料理與裝修',homeView);
-    if(s.atHome)row('旅行收藏架','把紀念品放進等距公寓',()=>go('display'));
+    if(s.atHome)row('旅行收藏架','陳列旅行紀念品或領取等距公寓家具',()=>go('display'));
   };
   views.path=({title,row,go,s})=>{
     title('學業與職涯');
@@ -471,11 +471,13 @@
     ['月汐群島','月光渡輪','整理海洋研究站的觀測資料','data','貝殼燈','🐚',320,180]
   ];
   views.trip=({s,d,title,row,label,note,mini})=>{
-    title('跨城一日遊','市民交通卡 · '+(s.flags['life.pack']?'每趟折抵 30 N¥':'尚未領取'));
-    note('往返票含當地體驗，完成後回到出發點。跨城定居與獨立城市地圖開發中。');
+    title('城際旅行','市民交通卡 · '+(s.flags['life.pack']?'每趟折抵 30 N¥':'尚未領取'));
+    note('每天可出發一次，能步行往來三鎮、住旅店。快速體驗會當天返回。');
+    if(G.NeonAtlas)row('風谷原野 · 步行出發','免費，單程 30 分鐘。沿途採集、送件和攝影。',()=>G.NeonAtlas.open('windvale'));
     routes.forEach(([name,line,task,mode,gift,icon,fare,mins],i)=>{
       const cost=fare-(s.flags['life.pack']?30:0);
       label(line+' · '+name);
+      if(G.NeonAtlas)row('自由探索 · '+name,'走訪街區、居民與當地委託',()=>G.NeonAtlas.open(i));
       const got=s.flags['life.trip.'+i];
       row(task,mins+' 分鐘 · '+W.nc(cost)+' · '+icon+gift,()=>mini('work',{
         mode,where:name,min:mins,memo:name+'來回車票',
@@ -484,13 +486,34 @@
     });
     d.trips.slice(0,6).forEach(t=>note('第 '+t[0]+' 天 · '+t[1]));
   };
-  views.display=({s,title,row,pay,note})=>{
+  views.display=({s,title,row,pay,note,label})=>{
     title('旅行收藏架');
-    note('憑紀念品免費領取一次配套家具。請先切到等距公寓，擺不下的家具會收到倉庫。');
+    if (NNC.life().homeView==='side') {
+      note('每件紀念品都能在書架上展示。切換到等距公寓還可以領取配套家具。');
+      const photos=NNC.life().world.atlas?.wildlife;
+      if(photos){
+        label('原野攝影 · 書桌相框');
+        G.NeonWildlife.animals.forEach((animal,i)=>{
+          if(!photos[i])return;
+          const shown=s.flags['trail.frame']===i+1;
+          row((shown?'收起照片 · ':'掛上照片 · ')+animal.name,'第 '+photos[i].day+' 天拍攝',()=>{
+            pay({flags:{'trail.frame':shown?0:i+1}},'更換書桌相框',()=>NNC.refresh());
+          });
+        });
+      }
+      routes.forEach((r,i)=>{
+        const key='life.shelf.'+i;
+        row((s.flags[key]?'收起':'擺上')+r[4],r[0],()=>{
+          pay({flags:{[key]:!s.flags[key]}},r[4],()=>NNC.refresh());
+        },!s.inv['life.gift.'+i]?'尚未取得':'');
+      });
+      return;
+    }
+    note('憑紀念品免費領取一次配套家具，擺不下的家具會收到倉庫。');
     const gifts=[['poster','紀念海報'],['plant','龜背芋'],['starlamp','星空投影燈']];
     routes.forEach((r,i)=>row(r[5]+' '+r[4]+' · 領取'+gifts[i][1],r[0],()=>{
       pay({flags:{['life.decor.'+i]:true}},'已領取',()=>{ui().closeAll();NNC.decorate(gifts[i][0]);});
-    },!s.flags['life.trip.'+i]?'尚未取得':s.flags['life.decor.'+i]?'已領取':NNC.life().homeView==='side'?'請先切到等距公寓':''));
+    },!s.flags['life.trip.'+i]?'尚未取得':s.flags['life.decor.'+i]?'已領取':''));
   };
   views.camera=({s,title,row,N,body,report,arg})=>{
     title('城市相簿 · 拍立得',s.locName+' · '+s.hhmm);
@@ -611,13 +634,16 @@
       else record('學業','完成'+s.flags['life.major']+'課程。');
     }
     if(flags['life.tour']){
-      const t=routes.find((r,i)=>flags['life.trip.'+i]);
-      if(t){
-        append(data().trips,[s.day,t[0]],40);state.save();
-        record('旅行','搭乘'+t[1]+'前往'+t[0]+'。');
-        lib().album.add({n:t[0]+'一日遊',where:t[0]});
-      }
+      const t=routes[flags['life.excursion']-1]||routes.find((r,i)=>flags['life.trip.'+i]);
+      if(t)recordTrip(t[0],t[1]);
+      else if(flags['life.excursion']===0)recordTrip('風谷原野','沿岸步道');
     }
   }});
-  G.NeonJourney={open,mode:()=>modes[data().offline],recap:()=>data().recap};
+  function recordTrip(name,line){
+    const s=snapshot();
+    append(data().trips,[s.day,name],40);state.save();
+    record('旅行',(line==='沿岸步道'?'步行沿著':'搭乘')+line+'前往'+name+'。');
+    lib().album.add({n:name+'旅行',where:name});
+  }
+  G.NeonJourney={open,routes,recordTrip,mode:()=>modes[data().offline],recap:()=>data().recap};
 })(typeof window==='undefined'?globalThis:window);

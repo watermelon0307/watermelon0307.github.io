@@ -634,6 +634,8 @@
     if (!isOpen(v)) { n.sfx('error'); n.toast(v.n + '現在休息中，' + hh(v.open[0]) + ' 開門'); return true; }
     const vk = did + '/' + id;
     if (v.fee && vs.fee[vk] !== l.day) { if (l.money < v.fee) { n.sfx('error'); n.toast('入場要 ' + money(v.fee) + '，錢不夠'); return true; } l.money -= v.fee; vs.fee[vk] = l.day; n.toast('買了今天的入場券 ' + money(v.fee) + '（今天可以自由進出）'); }
+    // 從手機、地圖或劇情直接進入時，離場也要站在同一個門牌。
+    document.querySelector('#cvDistrict .nv-street')?.city?.atDoor(v);
     vs.v[vk] = (vs.v[vk] || 0) + 1; n.pass(5); n.log('走進' + v.n); n.save(); n.hud(); ev({ open: v, first: vs.v[vk] === 1 });
     UI.v = v; UI.ri = 0; UI.px = 70; UI.dir = 'E'; UI.walk = null; UI.keys = { l: 0, r: 0 }; UI.sel = null; UI.selNpc = null; UI.near = null; UI.gift = false; UI.busy = false; UI.res = null; UI.baseKey = ''; UI.ns.clear(); UI.cut = false; UI.cast.clear(); UI.emo = null; UI.marks = null;
     mount(); n.sfx('door');
@@ -642,7 +644,9 @@
   function close(force) {
     if (!UI.root) return; if (UI.cut && force !== true) return;                    // 過場演出中先不離開
     UI.cut = false; UI.cast.clear(); UI.emo = null; cancelAnimationFrame(UI.raf); UI.raf = 0; window.removeEventListener('resize', layout); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', onBlur);
-    UI.root.remove(); UI.root = null; UI.v = null; UI.busy = false; N().sfx('back'); if (N().refresh) N().refresh();
+    const mounted=UI.root.isConnected;
+    UI.root.remove(); UI.root = null; UI.v = null; UI.busy = false;
+    if (mounted) { N().sfx('back'); if (N().refresh) N().refresh(); }
   }
   function mount() {
     if (UI.root) { UI.root.remove(); window.removeEventListener('resize', layout); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', onBlur); }
@@ -837,7 +841,9 @@
   }
 
   function loop(now) {
-    if (!UI.root) return; UI.raf = requestAnimationFrame(loop);
+    if (!UI.root) return;
+    if (!UI.root.isConnected) { close(true); return; }
+    UI.raf = requestAnimationFrame(loop);
     const hold = !UI.busy && (UI.keys.r - UI.keys.l), moving = !!UI.walk || !!hold; let npcMove = false; for (const s of UI.ns.values()) if (Math.abs(s.tx - s.x) > 0.5) { npcMove = true; break; }
     for (const c of UI.cast.values()) if (Math.abs(c.tx - c.x) > 0.5) { npcMove = true; break; }
     if (!moving && !npcMove && now - UI.last < 110) return; const dt = Math.min(0.05, Math.max(0.016, (now - (UI.lastT || now)) / 1000)); UI.lastT = now; UI.last = now;
@@ -898,7 +904,7 @@
   }
   function follow() { const st = UI.root.querySelector('.nv-stage'), x = UI.px * UI.k, l = st.scrollLeft, w = st.clientWidth; if (x < l + w * 0.3) st.scrollLeft = x - w * 0.3; else if (x > l + w * 0.7) st.scrollLeft = x - w * 0.7; }
 
-  /* ================= 行政區街景：一整條可以左右看的像素街道，每個場所是一間店面（點店面就走進去） ================= */
+  /* ================= 場所演出 ================= */
   /* ---------- 過場演出：劇情引擎（story.js）用這組 API 指揮場上的人 ---------- */
   const castOf = name => { const c = UI.cast.get(name); if (c) return c; const q = UI.root ? people().find(x => x.p.n === name) : null; return q ? nstate(q) : null; };
   const STAGE = {
@@ -920,201 +926,6 @@
     focus(x) { if (!UI.root) return; const st = UI.root.querySelector('.nv-stage'), to = Math.max(0, x * UI.k - st.clientWidth / 2); try { st.scrollTo({ left: to, behavior: N().reduced() ? 'auto' : 'smooth' }); } catch (e) { st.scrollLeft = to; } },
     refresh() { if (!UI.root) return; UI.marksT = 0; UI.baseKey = ''; hotspots(); top(); card(); }
   };
-
-  const DST = {
-    center: { floors: [3, 5], body: ['#5A6490', '#6E7AA8', '#4E5682', '#7A6EA8', '#566E8E'], walk: '#8E90AC', road: '#3A3852', tex: 'panel', canopy: 'led', prop: ['vending', 'bins', 'bench', 'mailbox', 'kiosk'] },
-    alley: { floors: [1, 3], body: ['#A8705A', '#8E6A52', '#B08A62', '#7E6258', '#9C7A6A'], walk: '#8A7A72', road: '#3E3640', tex: 'brick', canopy: 'awning', lantern: 1, prop: ['bins', 'bike', 'vending', 'barrel', 'crate'] },
-    academy: { floors: [2, 3], body: ['#C8B8A0', '#B89A84', '#D0C4B0', '#A8B0C0', '#C0A890'], walk: '#A8A49C', road: '#454258', tex: 'brick', canopy: 'awning', tree: 1, prop: ['bench', 'bike', 'mailbox', 'bins', 'sign'] },
-    harbor: { floors: [2, 4], body: ['#5E4E8E', '#7A4E8A', '#4E5A96', '#8A5278', '#5A4A7A'], walk: '#807A9C', road: '#34304E', tex: 'panel', canopy: 'led', prop: ['vending', 'bins', 'sign', 'bench', 'kiosk'] },
-    green: { floors: [1, 2], body: ['#C8D0B0', '#E0D4B8', '#B8C8A8', '#D8C0A8', '#C0CCC0'], walk: '#B0B4A0', road: '#4A4C5A', tex: 'plain', canopy: 'awning', tree: 1, prop: ['bench', 'planter', 'mailbox', 'bike', 'hydrant'] },
-    seawall: { floors: [1, 2], body: ['#7EA8C0', '#C8D8E0', '#8EB0A8', '#B0C4D0', '#6E98B8'], walk: '#B8A88C', road: '#4A4858', tex: 'plain', canopy: 'awning', sea: 1, prop: ['bench', 'buoy', 'barrel', 'bins', 'anchor'] }
-  };
-  const STC = new Map(), G0 = 60, FLH = 46;
-  function interior(v) { const r = v.rooms[0], c = baseCanvas(v, r), g = c.getContext('2d'); ambientBack(g, r, 0); drawSign(g, r, 0); drawObjs(g, v, r, 0, null, null, true); lightOverlay(g, r, 0, true, 'I:' + v.did + '/' + v.id + ':' + Math.floor(L().min / 30) + L().weather); return c; }
-  function streetBuild(did, SH) {
-    build(); const list = BY[did] || [], D0 = DST[did] || DST.center, hr = hour(), wx = L().weather, night = isNight(hr), lit0 = night || hr >= 17.6 || hr < 6.2, top = SH - H, GY = WALL_Y;
-    /* 排店面：前後各補幾棟沒有名字的樓，街才不會一開頭就是空的 */
-    let x = 0; const lots = [], filler = (n, tag) => { for (let i = 0; i < n; i++) { const hs = hashS(did + tag + i), fw = 120 + hs % 70; lots.push({ v: null, x, w: fw, hs, floors: D0.floors[0] + (hs >>> 3) % (D0.floors[1] - D0.floors[0] + 1), body: D0.body[(hs >>> 5) % D0.body.length] }); x += fw + (hs % 4 === 0 ? 14 : 0); } };
-    filler(4, 'L');
-    list.forEach((v, i) => { const hs = hashS(v.id + '@' + v.did), s = String(v.sign || v.en || v.id).toUpperCase().replace(/[^A-Z0-9 .&'!+-]/g, '').trim().slice(0, 18), fw = clamp(SPR.textW(s, 2) + 44, 156, 270);
-      if (i && hs % 3 === 0) x += 12 + hs % 10;
-      lots.push({ v, x, w: fw, s, hs, open: isOpen(v), floors: D0.floors[0] + (hs >>> 3) % (D0.floors[1] - D0.floors[0] + 1), body: D0.body[(hs >>> 5) % D0.body.length] }); x += fw; });
-    x += 10; filler(3, 'R');
-    const W = x, c = document.createElement('canvas'); c.width = W; c.height = SH; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.translate(0, top);
-    const sky0 = drawSky(g, 0, -top, W, top + GY, hr, wx, hashS(did) % 200, true, !D0.sea), fx = [], Y = y => Math.round(y + top);
-    if (D0.sea) { const s0 = night ? '#1A2A5A' : '#3A7AC0'; P(g, 0, 176, W, GY - 176, s0); P(g, 0, 176, W, 1, sh(s0, 0.35)); for (let y = 178, k = 0; y < GY; y += 4, k++) dband(g, 0, y, W, 2, sh(s0, 0.3), 0.08 + k * 0.05, 0.04 + k * 0.04); }
-    const m = LM(W, SH), baseDk = (hr < 5 || hr >= 19.5 ? 0.5 : hr < 6.5 ? 0.26 : hr >= 18 ? 0.2 : 0) + (wx === 'rain' ? 0.08 : 0), holes = [], glows = [], warm = '#FFDC96';
-    const glyphs = (x0, y0, w0, h0, col, seed) => { const rg = rng(seed); for (let gy = y0; gy < y0 + h0 - 5; gy += 8) for (let k = 0; k < w0 * 5; k++) if (rg() < 0.55) P(g, x0 + (k % w0), gy + ((k / w0) | 0), 1, 1, col); };
-    for (const lot of lots) {
-      const v = lot.v, bx = lot.x, fw = lot.w, hs = lot.hs, rr = rng(hs), r2 = rng(hs + Math.floor(hr) * 7), c0 = lot.body, cd = sh(c0, -0.2), cl = sh(c0, 0.14), cdd = sh(c0, -0.38), th = (v && v.theme) || {}, nc = th.c || NEONC[hs % NEONC.length], c2 = th.c2 || th.trim || NEONC[(hs + 2) % NEONC.length], on = !!(v && lot.open);
-      if (v && th.outdoor) {                               /* 公園、廣場、海邊：不是一棟樓，是一道拱門 */
-        const hc = th.floor === 'sand' || th.floor === 'water' ? '#6FAF8A' : th.wall2 || '#4FA36B'; m.fill(bx, Y(120), fw, GY - 120, baseDk);
-        for (const tx of [bx + 22, bx + fw - 26, bx + fw / 2 + 58, bx + fw / 2 - 62]) { const s = 13 + (Math.round(tx) % 5), ty = GY - 44 - (Math.round(tx) % 9); P(g, tx - 1, ty, 3, 46, sh(hc, -0.55)); pdisc(g, tx, ty - s + 4, s, sh(hc, -0.2)); pdisc(g, tx - 6, ty - 2, s - 5, sh(hc, -0.2)); pdisc(g, tx + 7, ty - 3, s - 5, sh(hc, -0.2)); pdisc(g, tx - 3, ty - s + 1, s - 5, hc); P(g, tx - 6, ty - s - 2, 4, 1, sh(hc, 0.24)); P(g, tx + 3, ty - s + 4, 3, 1, sh(hc, 0.2)); }
-        for (let xx = bx; xx < bx + fw; xx += 2) { const hh = Math.round(26 + Math.sin(xx / 13) * 4 + Math.sin(xx / 5) * 2); P(g, xx, GY - hh, 2, hh, sh(hc, -0.1)); P(g, xx, GY - hh, 2, 2, sh(hc, 0.14)); if ((xx * 7) % 11 === 0) P(g, xx, GY - hh + 5 + (xx % 9), 1, 1, sh(hc, 0.3)); }
-        const tr = th.trim || '#6E5A88'; for (let xx = bx + 4; xx < bx + fw - 2; xx += 10) { P(g, xx, GY - 22, 3, 22, sh(tr, -0.15)); P(g, xx, GY - 22, 1, 22, sh(tr, 0.2)); P(g, xx, GY - 24, 3, 2, sh(tr, 0.1)); } P(g, bx, GY - 16, fw, 2, tr); P(g, bx, GY - 16, fw, 1, sh(tr, 0.3)); P(g, bx, GY - 7, fw, 2, tr);
-        const gw = Math.min(fw - 30, Math.max(96, SPR.textW(lot.s, 2) + 26)), gx0 = Math.round(bx + fw / 2 - gw / 2), pc = '#3B3556';
-        P(g, gx0, GY - 22, gw, 22, sh(th.fc || '#9A9AAC', -0.1)); for (let xx = gx0; xx < gx0 + gw; xx += 9) P(g, xx, GY - 22, 1, 22, sh(th.fc || '#9A9AAC', -0.3));
-        for (const px of [gx0 - 8, gx0 + gw - 3]) { P(g, px - 1, 94, 13, GY - 94, '#241B3A'); P(g, px, 95, 11, GY - 95, pc); P(g, px, 95, 2, GY - 95, '#6A6290'); P(g, px + 8, 95, 3, GY - 95, '#2A2444'); P(g, px - 2, GY - 6, 15, 6, '#241B3A'); P(g, px - 1, GY - 5, 13, 4, '#5A5278'); P(g, px - 2, 90, 15, 5, '#241B3A'); P(g, px - 1, 91, 13, 3, '#6A6290'); }
-        P(g, gx0 - 12, 70, gw + 24, 23, '#0B0920'); P(g, gx0 - 11, 71, gw + 22, 21, on ? SPR.mix(nc, '#150D2C', 0.84) : '#1A1630'); P(g, gx0 - 11, 71, gw + 22, 1, on ? nc : '#4A4468'); P(g, gx0 - 11, 91, gw + 22, 1, on ? nc : '#4A4468');
-        SPR.prim.text(g, lot.s, Math.round(bx + fw / 2 - SPR.textW(lot.s, 2) / 2), 77, on ? SPR.mix(nc, '#FFFFFF', 0.35) : '#5A5478', 2);
-        if (on) { holes.push([gx0 - 12, 70, gw + 24, 23]); glows.push([bx + fw / 2, 82, gw * 0.6, nc, 0.26]); lot.sign = { k: 'n', x: gx0 - 11, y: 71, w: gw + 22, h: 21 }; }
-        else { for (let xx = gx0 + 4; xx < gx0 + gw - 3; xx += 6) { P(g, xx, GY - 60, 2, 60, '#2A2444'); P(g, xx, GY - 60, 1, 60, '#5A5278'); } P(g, gx0 + 2, GY - 62, gw - 4, 3, '#2A2444'); P(g, gx0 + 2, GY - 30, gw - 4, 2, '#2A2444'); }
-        lot.hit = [gx0 - 12, 70, gw + 24, GY - 70]; lot.tagY = 66; continue; }
-      const topY = G0 - lot.floors * FLH; m.fill(bx - 2, Y(topY - 6), fw + 4, GY - topY + 6, baseDk);
-      /* 牆身與紋理 */
-      P(g, bx, topY, fw, GY - topY, c0);
-      if (D0.tex === 'brick') { for (let y = topY + 5, k = 0; y < G0; y += 6, k++) { P(g, bx + 2, y, fw - 5, 1, cd); for (let xx = bx + 4 + (k % 2) * 7; xx < bx + fw - 6; xx += 14) { P(g, xx, y - 5, 1, 5, cd); if ((xx * 3 + k * 7) % 13 === 0) P(g, xx + 1, y - 5, 13, 5, (xx + k) % 2 ? cl : sh(c0, -0.08)); } } }
-      else if (D0.tex === 'panel') { for (let xx = bx + 2; xx < bx + fw - 4; xx += 26) { P(g, xx, topY, 1, G0 - topY, cd); P(g, xx + 1, topY, 1, G0 - topY, cl); } for (let y = topY + FLH; y < G0; y += FLH) dband(g, bx + 2, y - 12, fw - 5, 10, cd, 0, 0.4); }
-      else for (let i = 0; i < fw * lot.floors * 0.3; i++) P(g, bx + 3 + ((rr() * (fw - 10)) | 0), topY + 3 + ((rr() * Math.max(1, G0 - topY - 6)) | 0), 2 + ((rr() * 6) | 0), 1, rr() < 0.5 ? cd : cl);
-      P(g, bx, topY, 2, GY - topY, cl); P(g, bx + fw - 3, topY, 3, GY - topY, cd); P(g, bx + fw - 1, topY, 1, GY - topY, cdd);
-      /* 女兒牆與屋頂上的東西 */
-      P(g, bx - 2, topY - 5, fw + 4, 6, cd); P(g, bx - 2, topY - 5, fw + 4, 1, cl); P(g, bx - 2, topY, fw + 4, 1, cdd);
-      const roof = (hs >>> 7) % 4;
-      if (roof === 0) { const tx = bx + 14 + (hs % 30); P(g, tx, topY - 23, 18, 14, '#5A5278'); P(g, tx - 1, topY - 25, 20, 3, '#3B3556'); P(g, tx + 1, topY - 22, 2, 12, '#8A82B0'); P(g, tx + 15, topY - 22, 2, 13, '#3B3556'); P(g, tx + 2, topY - 9, 2, 4, '#3B3556'); P(g, tx + 14, topY - 9, 2, 4, '#3B3556'); }
-      else if (roof === 1) { const ax = bx + fw - 24; P(g, ax, topY - 34, 1, 29, '#3B3556'); P(g, ax - 4, topY - 27, 9, 1, '#3B3556'); P(g, ax - 2, topY - 21, 5, 1, '#3B3556'); P(g, ax - 3, topY - 8, 7, 3, '#3B3556'); if (lit0) fx.push({ k: 'b', x: ax, y: topY - 35 }); }
-      else if (roof === 2 && fw > 140) { const bw2 = 52, bh2 = 24, bx0 = Math.round(bx + (fw - bw2) / 2), by0 = topY - bh2 - 11, bc = NEONC[(hs + 1) % NEONC.length]; P(g, bx0 + 8, by0 + bh2, 2, 7, '#2A2444'); P(g, bx0 + bw2 - 10, by0 + bh2, 2, 7, '#2A2444'); P(g, bx0 - 2, by0 - 2, bw2 + 4, bh2 + 4, '#0B0920'); P(g, bx0 - 1, by0 - 1, bw2 + 2, bh2 + 2, '#3B3556'); P(g, bx0, by0, bw2, bh2, lit0 ? SPR.mix(bc, '#140C2C', 0.62) : SPR.mix(c0, '#1E1E36', 0.5));
-        glyphs(bx0 + 4, by0 + 4, 9, 14, lit0 ? '#FFFFFF' : sh(c0, 0.1), hs + 9); P(g, bx0 + 18, by0 + 5, 28, 2, lit0 ? bc : sh(c0, 0.1)); P(g, bx0 + 18, by0 + 10, 20, 1, lit0 ? bc : sh(c0, 0.1)); P(g, bx0 + 18, by0 + 14, 24, 1, lit0 ? SPR.mix(bc, '#FFFFFF', 0.5) : sh(c0, 0.1)); P(g, bx0 + 18, by0 + 18, 12, 2, lit0 ? '#FFFFFF' : sh(c0, 0.1));
-        if (lit0) { holes.push([bx0 - 1, by0 - 1, bw2 + 2, bh2 + 2]); glows.push([bx0 + bw2 / 2, by0 + bh2 / 2, 46, bc, 0.26]); fx.push({ k: 's', x: bx0, y: by0, w: bw2, h: bh2, c: bc }); } }
-      else { for (const ax of [bx + 10, bx + fw - 34]) { P(g, ax, topY - 13, 20, 9, '#241B3A'); P(g, ax + 1, topY - 12, 18, 7, '#9A9EB4'); P(g, ax + 1, topY - 12, 18, 1, '#D0D4E4'); for (let j = 0; j < 3; j++) P(g, ax + 3, topY - 10 + j * 2, 9, 1, '#5A5E72'); P(g, ax + 14, topY - 10, 3, 3, '#3B3F54'); } }
-      /* 樓上的窗 */
-      for (let f = 0; f < lot.floors; f++) { const fy = G0 - (f + 1) * FLH, nw = Math.max(2, Math.floor((fw - 30) / 36)), gap = nw > 1 ? (fw - 30 - nw * 20) / (nw - 1) : 0;
-        P(g, bx + 2, fy + FLH - 2, fw - 5, 1, cd); P(g, bx + 2, fy + FLH - 1, fw - 5, 1, cl);
-        for (let i = 0; i < nw; i++) { const wx0 = Math.round(bx + 15 + i * (20 + gap)), wy0 = fy + 8, q = r2(), kind = rr(), litW = baseDk > 0.15 && q < 0.5, lc = q < 0.07 ? '#FF9CCB' : q < 0.18 ? '#A8ECFF' : warm;
-          P(g, wx0 - 2, wy0 - 2, 24, 31, cdd); P(g, wx0 - 1, wy0 - 1, 22, 29, cl); P(g, wx0, wy0, 20, 27, litW ? lc : '#27305A');
-          if (litW) { P(g, wx0, wy0, 20, 7, SPR.mix(lc, '#FFFFFF', 0.45)); if (kind < 0.5) { P(g, wx0 + 12, wy0 + 12, 5, 15, SPR.mix(lc, '#2A1A3A', 0.55)); pdisc(g, wx0 + 14, wy0 + 10, 2, SPR.mix(lc, '#2A1A3A', 0.55)); } }
-          else { P(g, wx0, wy0, 20, 10, '#35427A'); P(g, wx0 + 2, wy0 + 2, 2, 9, 'rgba(255,255,255,.2)'); P(g, wx0 + 5, wy0 + 2, 1, 5, 'rgba(255,255,255,.14)'); }
-          if (kind > 0.62 && kind < 0.8) { P(g, wx0, wy0, 6, 27, sh(c2, -0.1)); P(g, wx0 + 2, wy0, 1, 27, sh(c2, 0.14)); P(g, wx0 + 5, wy0, 1, 27, sh(c2, -0.3)); }
-          P(g, wx0 + 9, wy0, 2, 27, cdd); P(g, wx0, wy0 + 12, 20, 1, cdd); P(g, wx0 - 3, wy0 + 28, 26, 2, cl); P(g, wx0 - 3, wy0 + 30, 26, 1, cdd);
-          if (kind > 0.8) { P(g, wx0 + 2, wy0 + 31, 16, 8, '#241B3A'); P(g, wx0 + 3, wy0 + 32, 14, 6, '#A4A8BC'); P(g, wx0 + 3, wy0 + 32, 14, 1, '#D8DCEC'); P(g, wx0 + 4, wy0 + 34, 8, 1, '#5A5E72'); P(g, wx0 + 4, wy0 + 36, 8, 1, '#5A5E72'); P(g, wx0 + 14, wy0 + 34, 2, 2, '#3B3F54'); }
-          else if (kind < 0.16) { P(g, wx0 - 1, wy0 + 24, 22, 4, '#8A5A3C'); P(g, wx0 - 1, wy0 + 24, 22, 1, '#B07A54'); for (let j = 0; j < 4; j++) { pdisc(g, wx0 + 2 + j * 5, wy0 + 22, 2, j % 2 ? '#4FA36B' : '#6FC38A'); if (j % 2) P(g, wx0 + 2 + j * 5, wy0 + 20, 1, 1, '#FF8FB8'); } }
-          if (litW) { holes.push([wx0, wy0, 20, 27]); glows.push([wx0 + 10, wy0 + 14, 20, lc, 0.14]); } } }
-      /* 側招牌、落水管 */
-      P(g, bx + 5, topY + 2, 2, G0 - topY - 2, cdd); P(g, bx + 5, topY + 2, 1, G0 - topY - 2, cd); for (let y = topY + 20; y < G0; y += 40) P(g, bx + 4, y, 4, 2, cdd);
-      if ((hs >>> 9) % 2 === 0 || (v && lot.floors > 1)) { const sw = 9, sx0 = bx + fw - 14, nfl = Math.min(lot.floors, 2), sy0 = G0 - nfl * FLH + 6, shh = nfl * FLH - 14, lit = v ? on : lit0, sc = v ? nc : NEONC[(hs + 3) % NEONC.length];
-        P(g, sx0 - 4, sy0 + 5, 4, 2, cdd); P(g, sx0 - 4, sy0 + shh - 7, 4, 2, cdd); P(g, sx0 - 1, sy0 - 1, sw + 2, shh + 2, '#0B0920'); P(g, sx0, sy0, sw, shh, lit ? SPR.mix(sc, '#170E30', 0.78) : '#1A1630'); P(g, sx0, sy0, sw, 1, lit ? sc : '#4A4468'); P(g, sx0, sy0 + shh - 1, sw, 1, lit ? sc : '#4A4468');
-        glyphs(sx0 + 1, sy0 + 3, sw - 2, shh - 4, lit ? sc : '#4A4468', hs + 5);
-        if (lit) { holes.push([sx0 - 1, sy0 - 1, sw + 2, shh + 2]); glows.push([sx0 + 4, sy0 + shh / 2, 30, sc, 0.3]); fx.push({ k: 's', x: sx0, y: sy0, w: sw, h: shh, c: sc }); } }
-      /* 一樓 */
-      P(g, bx, G0, fw, GY - G0, cd); P(g, bx, G0, fw, 2, cdd); P(g, bx, G0 + 22, 8, GY - G0 - 22, c0); P(g, bx + fw - 8, G0 + 22, 8, GY - G0 - 22, c0); P(g, bx, G0 + 22, 2, GY - G0 - 22, cl); P(g, bx + fw - 2, G0 + 22, 2, GY - G0 - 22, cdd); P(g, bx, GY - 7, fw, 7, cdd); P(g, bx, GY - 7, fw, 1, cd);
-      if (!v) {                                           /* 沒名字的樓：鐵捲門或住家的門 */
-        const gx = bx + 14, gw = fw - 28; if (hs % 2) { P(g, gx - 2, G0 + 30, gw + 4, GY - G0 - 30, '#241B3A'); for (let yy = G0 + 32; yy < GY - 1; yy += 4) { P(g, gx, yy, gw, 3, '#6A6E84'); P(g, gx, yy, gw, 1, '#9A9EB4'); } P(g, gx + gw / 2 - 4, GY - 9, 8, 3, '#3B3F54'); glyphs(gx + 10, G0 + 50, 12, 30, NEONC[hs % NEONC.length], hs); glyphs(gx + gw - 40, G0 + 70, 9, 22, NEONC[(hs + 2) % NEONC.length], hs + 1); }
-        else { const dx = bx + (fw >> 1) - 14; P(g, dx - 2, G0 + 44, 32, GY - G0 - 44, '#241B3A'); P(g, dx, G0 + 46, 28, GY - G0 - 46, sh(c2, -0.3)); P(g, dx + 3, G0 + 50, 22, 30, sh(c2, -0.42)); P(g, dx + 3, G0 + 84, 22, 38, sh(c2, -0.42)); P(g, dx + 4, G0 + 51, 20, 1, sh(c2, -0.1)); P(g, dx + 22, G0 + 90, 3, 5, '#FFD27F'); P(g, dx + 6, G0 + 34, 16, 8, '#241B3A'); P(g, dx + 7, G0 + 35, 14, 6, lit0 ? warm : '#35427A'); if (lit0) { holes.push([dx + 7, G0 + 35, 14, 6]); glows.push([dx + 14, G0 + 60, 30, warm, 0.2]); }
-          for (const wx0 of [bx + 16, bx + fw - 40]) if (Math.abs(wx0 + 12 - dx - 14) > 34) { P(g, wx0 - 2, G0 + 48, 28, 36, cdd); P(g, wx0, G0 + 50, 24, 32, '#27305A'); P(g, wx0, G0 + 50, 24, 10, '#35427A'); P(g, wx0 + 11, G0 + 50, 2, 32, cdd); for (let yy = G0 + 52; yy < G0 + 82; yy += 5) P(g, wx0, yy, 24, 1, '#1A2048'); P(g, wx0 - 3, G0 + 84, 30, 2, cl); } }
-        continue; }
-      /* 招牌 */
-      const sbx = bx + 6, sbw = fw - 12, tw = SPR.textW(lot.s, 2); P(g, sbx, G0 + 2, sbw, 21, '#0B0920'); P(g, sbx + 1, G0 + 3, sbw - 2, 19, on ? SPR.mix(nc, '#150D2C', 0.84) : '#1A1630'); P(g, sbx + 1, G0 + 3, sbw - 2, 1, on ? nc : '#4A4468'); P(g, sbx + 1, G0 + 21, sbw - 2, 1, on ? nc : '#4A4468'); P(g, sbx + 1, G0 + 3, 1, 19, on ? nc : '#4A4468'); P(g, sbx + sbw - 2, G0 + 3, 1, 19, on ? nc : '#4A4468');
-      for (const px of [sbx + 3, sbx + sbw - 5]) for (const py of [G0 + 5, G0 + 18]) P(g, px, py, 2, 2, on ? SPR.mix(nc, '#150D2C', 0.4) : '#3B3556');
-      SPR.prim.text(g, lot.s, Math.round(bx + fw / 2 - tw / 2), G0 + 8, on ? SPR.mix(nc, '#FFFFFF', 0.4) : '#5A5478', 2);
-      if (on) { holes.push([sbx, G0 + 2, sbw, 21]); glows.push([bx + fw / 2, G0 + 12, fw * 0.45, nc, 0.28]); lot.sign = { k: 'n', x: sbx + 1, y: G0 + 3, w: sbw - 2, h: 19 }; }
-      /* 雨遮 */
-      const cy = G0 + 26;
-      if (D0.canopy === 'awning') { P(g, bx + 3, cy - 1, fw - 6, 1, '#241B3A'); for (let xx = bx + 4, k = 0; xx < bx + fw - 4; xx += 8, k++) { const ac = k % 2 ? '#F4F1F8' : c2, ww = Math.min(8, bx + fw - 4 - xx); P(g, xx, cy, ww, 9, ac); P(g, xx, cy, ww, 1, sh(ac, 0.22)); P(g, xx, cy + 7, ww, 2, sh(ac, -0.16)); P(g, xx + 1, cy + 9, ww - 2, 2, ac); P(g, xx + 2, cy + 11, Math.max(0, ww - 4), 1, sh(ac, -0.18)); } dband(g, bx + 8, cy + 12, fw - 16, 7, '#0E0A22', 0.55, 0.05); }
-      else { P(g, bx + 2, cy, fw - 4, 7, '#241B3A'); P(g, bx + 3, cy + 1, fw - 6, 5, '#3B3556'); P(g, bx + 3, cy + 1, fw - 6, 1, '#7A72A0'); P(g, bx + 5, cy + 7, fw - 10, 1, on ? nc : '#2A2444'); if (on) holes.push([bx + 5, cy + 7, fw - 10, 1]); dband(g, bx + 8, cy + 8, fw - 16, 7, '#0E0A22', 0.55, 0.05); }
-      if (D0.lantern) for (let xx = bx + 16; xx < bx + fw - 16; xx += 28) { P(g, xx + 2, cy + 12, 1, 3, '#241B3A'); P(g, xx - 1, cy + 15, 7, 8, '#241B3A'); P(g, xx, cy + 15, 5, 8, '#D8403C'); P(g, xx + 1, cy + 14, 3, 1, '#E8B63A'); P(g, xx + 1, cy + 23, 3, 1, '#E8B63A'); P(g, xx + 1, cy + 17, 1, 4, '#FF9A80'); if (lit0) { holes.push([xx - 1, cy + 14, 7, 10]); glows.push([xx + 2, cy + 19, 16, '#FF9A70', 0.32]); } }
-      /* 櫥窗：之後把真的室內畫面貼進來 */
-      const wx0 = bx + 14, ww = fw - 14 - 52, wy0 = 110, wh = 92;
-      P(g, wx0 - 3, wy0 - 3, ww + 6, wh + 6, '#241B3A'); P(g, wx0 - 2, wy0 - 2, ww + 4, wh + 4, cl); P(g, wx0 - 1, wy0 - 1, ww + 2, wh + 2, '#241B3A'); P(g, wx0, wy0, ww, wh, on ? SPR.mix(th.wall || '#C7BCE0', '#1A1433', 0.25) : '#141028');
-      if (!on) { for (let yy = wy0 + 1; yy < wy0 + wh; yy += 4) { P(g, wx0, yy, ww, 2, '#34304E'); P(g, wx0, yy + 2, ww, 1, '#0C0A1C'); } P(g, wx0 + ww / 2 - 15, wy0 + wh / 2 - 6, 30, 11, '#0B0920'); P(g, wx0 + ww / 2 - 14, wy0 + wh / 2 - 5, 28, 9, '#3B3556'); SPR.prim.text(g, 'CLOSED', Math.round(wx0 + ww / 2 - 11), Math.round(wy0 + wh / 2 - 3), '#B0ACC8', 1); }
-      else { lot.win = [wx0, wy0, ww, wh]; holes.push([wx0, wy0, ww, wh]); glows.push([wx0 + ww / 2, GY + 12, ww * 0.62, warm, 0.24]); }
-      P(g, wx0 - 4, wy0 + wh + 3, ww + 8, 2, cl); P(g, wx0 - 4, wy0 + wh + 5, ww + 8, 1, '#241B3A'); P(g, wx0 + 6, GY - 5, 12, 1, '#0C0A1C'); P(g, wx0 + 6, GY - 3, 12, 1, '#0C0A1C');
-      /* 門 */
-      const dx = bx + fw - 46, dy = 100; P(g, dx - 3, dy - 3, 38, GY - dy + 3, '#241B3A'); P(g, dx - 2, dy - 2, 36, GY - dy + 2, cl); P(g, dx - 1, dy - 1, 34, GY - dy + 1, '#241B3A'); P(g, dx, dy, 32, GY - dy, on ? '#2E5A6A' : '#1E2238');
-      P(g, dx + 2, dy + 2, 28, 74, on ? SPR.mix(th.wall || '#C7BCE0', '#16304A', 0.5) : '#262C48'); P(g, dx + 4, dy + 4, 3, 46, 'rgba(255,255,255,.22)'); P(g, dx + 9, dy + 4, 1, 26, 'rgba(255,255,255,.16)'); P(g, dx + 2, dy + 78, 28, GY - dy - 80, on ? '#254A58' : '#1A1E34'); P(g, dx + 3, dy + 79, 26, 1, on ? '#3E7486' : '#2A3050'); P(g, dx + 5, dy + 84, 22, GY - dy - 90, on ? '#1E3E4A' : '#15182A'); P(g, dx + 25, dy + 60, 3, 11, '#FFD27F'); P(g, dx + 25, dy + 60, 1, 11, '#FFF0C0'); P(g, dx - 4, GY - 2, 40, 2, '#5A5278');
-      P(g, dx + 4, dy + 24, 24, 9, '#0B0920'); P(g, dx + 5, dy + 25, 22, 7, on ? '#1E7A54' : '#4A4A5A'); SPR.prim.text(g, on ? 'OPEN' : 'SHUT', dx + 9, dy + 26, on ? '#B8FFD8' : '#B0B0C0', 1);
-      if (on) { holes.push([dx + 2, dy + 2, 28, 74]); glows.push([dx + 16, GY + 10, 30, warm, 0.2]); }
-      lot.hit = [bx + 2, G0, fw - 4, GY - G0]; lot.tagY = G0 - 4;
-    }
-    /* 人行道、路緣、馬路 */
-    const wk = D0.walk, rc = D0.road, rp = rng(hashS(did) + 17); P(g, 0, GY, W, 28, wk); m.fill(0, Y(GY), W, H - GY, baseDk);
-    for (const [yy, rh, k] of [[0, 7, 0], [7, 9, 1], [16, 12, 2]]) { const len = 26 + k * 5; for (let xx = -((k * 13) % len); xx < W; xx += len) { const q = rp(); if (q < 0.2) P(g, xx, GY + yy, len, rh, sh(wk, -0.07)); else if (q > 0.86) P(g, xx, GY + yy, len, rh, sh(wk, 0.06)); P(g, xx, GY + yy, 1, rh, sh(wk, -0.2)); P(g, xx + 1, GY + yy + 1, len - 2, 1, sh(wk, 0.1)); if (q > 0.47 && q < 0.5) { P(g, xx + 6, GY + yy + 3, 5, 1, sh(wk, -0.24)); P(g, xx + 10, GY + yy + 4, 4, 1, sh(wk, -0.24)); } } P(g, 0, GY + yy, W, 1, sh(wk, -0.2)); }
-    P(g, 0, GY, W, 2, sh(wk, -0.36)); dband(g, 0, GY + 2, W, 6, '#0E0A22', 0.45, 0.05);
-    P(g, 0, GY + 28, W, 3, sh(wk, 0.22)); P(g, 0, GY + 30, W, 1, sh(wk, -0.34)); for (let xx = 60; xx < W; xx += 230) { P(g, xx, GY + 28, 14, 2, '#241B3A'); for (let j = 0; j < 4; j++) P(g, xx + 1 + j * 3, GY + 28, 2, 2, '#4A4468'); }
-    P(g, 0, GY + 31, W, H - GY - 31, rc); for (let i = 0; i < W * 0.5; i++) P(g, (rp() * W) | 0, GY + 32 + ((rp() * 23) | 0), rp() < 0.3 ? 2 : 1, 1, rp() < 0.6 ? sh(rc, -0.14) : sh(rc, 0.12));
-    for (let xx = 10; xx < W; xx += 46) { P(g, xx, GY + 43, 20, 2, '#C8C4DC'); P(g, xx + 3 + ((rp() * 10) | 0), GY + 43, 3, 1, rc); } P(g, 0, H - 3, W, 1, sh(rc, 0.2)); P(g, 0, H - 2, W, 2, sh(rc, -0.4));
-    for (let xx = 150; xx < W; xx += 420) { P(g, xx, GY + 35, 16, 5, sh(rc, -0.3)); P(g, xx + 1, GY + 36, 14, 3, sh(rc, 0.1)); for (let j = 0; j < 4; j++) P(g, xx + 2 + j * 3, GY + 37, 1, 1, sh(rc, -0.3)); }
-    if (wx === 'rain') { const sk = skyColors(hr, wx)[1]; for (let i = 0; i < W / 90; i++) { const px = (rp() * (W - 50)) | 0, py = GY + 34 + ((rp() * 14) | 0), pw = 20 + ((rp() * 30) | 0); dband(g, px, py, pw, 4, SPR.mix(sk, '#FFFFFF', 0.2), 0.5, 0.2); P(g, px + 3, py + 1, pw - 8, 1, SPR.mix(sk, '#FFFFFF', 0.45)); } }
-    /* 路燈、行道樹與路邊的東西（都在店面交界，不擋門） */
-    const env = { min: L().min, sky: () => {} }, lamps = [];
-    lots.forEach((lot, i) => { let px = lot.x - 6; if (i === 0) return;
-      if (i % 2 === 0) { SPR.draw(g, 'lamp', px - 8, BASE - 150, 16, 150, { s: lit0 ? 1 : 0 }, 0, env); lamps.push(px); }
-      else if (D0.tree && (!lots[i - 1].v || (lots[i - 1].v.theme || {}).outdoor)) { px = lot.x - 34; g.fillStyle = 'rgba(16,9,40,.3)'; g.fillRect(px - 16, BASE, 32, 2); SPR.draw(g, 'tree', px - 30, BASE - 132, 60, 132, { c: (ST() && ST().treeC && ST().treeC()) || '#4FA36B' }, 0, env); } /* 行道樹只種在沒有店門的地方 */
-      else { px = lot.x + 12; const k = D0.prop[(lot.hs >>> 2) % D0.prop.length], sz = SPR.size(k), pc = k === 'vending' || k === 'kiosk' ? NEONC[lot.hs % NEONC.length] : undefined; g.fillStyle = 'rgba(16,9,40,.34)'; g.fillRect(px - sz[0] / 2 + 3, BASE, sz[0] - 6, 2); SPR.draw(g, k, Math.round(px - sz[0] / 2), BASE - sz[1], sz[0], sz[1], { c: pc }, 0, env); if (pc) glows.push([px, BASE - sz[1] / 2, 40, pc, 0.3]); } });
-    /* 光：不被壓暗的地方、路燈的光錐、招牌與櫥窗照出來的色光 */
-    for (const [hx0, hy0, hw, hh] of holes) m.fill(Math.round(hx0), Y(hy0), Math.round(hw), Math.round(hh), 0);
-    if (baseDk > 0.14) { for (const px of lamps) { m.cone(px, Y(BASE - 138), [255, 226, 172], 0.55, 0.3, Y(246)); m.point(px, Y(BASE - 142), 26, [255, 236, 190], 0.5); m.fill(px - 6, Y(BASE - 148), 12, 8, 0); }
-      for (const [gx, gy, rad, col, pow] of glows) m.point(Math.round(gx), Y(gy), Math.round(rad), rgbOf(SPR.mix(col, '#FFFFFF', 0.2)), pow); }
-    /* 遠景會動的招牌：被前面的樓擋住的就不要再畫出來 */
-    for (const f of sky0) { const fw0 = f.w || 1, lot = lots.find(l => f.x + fw0 > l.x - 3 && f.x < l.x + l.w + 3); if (!lot || (lot.v && lot.v.theme && lot.v.theme.outdoor ? f.y + (f.h || 1) < 66 : f.y + (f.h || 1) < G0 - lot.floors * FLH - 34)) fx.push(f); }
-    const lm = m.bake([14, 9, 42], baseDk > 0.3 ? 0.62 : 0.44);
-    return { did, c, g, W, SH, top, lots, lm, fx, night, lit0, pending: lots.filter(l => l.win) };
-  }
-  /* 小車：畫一次存起來，之後直接貼 */
-  const CARS = new Map();
-  function carSprite(kind, c) {
-    const key = kind + c; if (CARS.has(key)) return CARS.get(key);
-    const w = kind === 'van' ? 58 : kind === 'scooter' ? 24 : 46, hh = kind === 'van' ? 26 : 20, cv = document.createElement('canvas'); cv.width = w; cv.height = hh; const g = cv.getContext('2d'), B = (...a) => SPR.prim.B(g, ...a), OLc = '#241B3A';
-    if (kind === 'scooter') { P(g, 3, 18, 18, 1, 'rgba(16,9,40,.4)'); B(4, 9, 14, 6, c); P(g, 15, 3, 2, 8, OLc); P(g, 13, 2, 6, 2, OLc); P(g, 6, 6, 8, 4, OLc); P(g, 7, 7, 6, 2, '#3B3556'); pdisc(g, 5, 15, 3, '#1A1630'); pdisc(g, 18, 15, 3, '#1A1630'); P(g, 5, 15, 1, 1, '#8A86A8'); P(g, 18, 15, 1, 1, '#8A86A8'); P(g, 19, 6, 2, 2, '#FFF2C0'); P(g, 3, 10, 1, 2, '#FF5C7A'); }
-    else if (kind === 'van') { P(g, 4, 25, 50, 1, 'rgba(16,9,40,.4)'); B(0, 3, 44, 19, c); B(42, 9, 16, 13, sh(c, -0.08)); P(g, 44, 11, 10, 6, '#9FD8F0'); P(g, 45, 11, 3, 2, '#E8F8FF'); P(g, 4, 7, 34, 2, sh(c, 0.3)); P(g, 6, 12, 20, 6, sh(c, -0.14)); SPR.prim.text(g, 'EX', 9, 13, '#FFFFFF', 1); pdisc(g, 11, 21, 4, '#1A1630'); pdisc(g, 46, 21, 4, '#1A1630'); P(g, 10, 20, 2, 2, '#8A86A8'); P(g, 45, 20, 2, 2, '#8A86A8'); P(g, 56, 16, 2, 3, '#FFF2C0'); P(g, 0, 16, 1, 3, '#FF5C7A'); }
-    else { P(g, 4, 19, 38, 1, 'rgba(16,9,40,.4)'); B(0, 8, 46, 9, c); B(9, 0, 26, 10, sh(c, -0.1)); P(g, 11, 2, 10, 6, '#9FD8F0'); P(g, 23, 2, 10, 6, '#9FD8F0'); P(g, 12, 2, 3, 2, '#E8F8FF'); P(g, 24, 2, 3, 2, '#E8F8FF'); P(g, 2, 13, 42, 1, sh(c, -0.3)); pdisc(g, 10, 16, 3, '#1A1630'); pdisc(g, 36, 16, 3, '#1A1630'); P(g, 9, 15, 2, 2, '#8A86A8'); P(g, 35, 15, 2, 2, '#8A86A8'); P(g, 44, 10, 2, 3, '#FFF2C0'); P(g, 0, 10, 1, 3, '#FF5C7A'); P(g, 6, 18, 34, 1, 'rgba(63,246,255,.55)'); }
-    CARS.set(key, cv); return cv;
-  }
-  function street(did) {
-    build(); const cv = h('canvas'), hot = h('div', { class: 'nv-st-hot' }), el = h('div', { class: 'nv-street' }, [cv, hot]);
-    const st = { cam: 0, tgt: null, dir: 1, S: null, k: 2, vw: 0, SH: 0, last: 0, t0: 0, inset: 0, hold: 0, drag: null, moved: false, walkers: null, cars: null, key: '', raf: 0, bound: false };
-    const vg = cv.getContext('2d');
-    const layout = () => { const r = el.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return false; const d = window.devicePixelRatio || 1, k = Math.max(1, Math.round(r.height * d / (r.width < 880 ? 330 : 500))) / d, SH = Math.ceil(r.height / k), vw = Math.ceil(r.width / k);
-      if (cv.width !== vw || cv.height !== SH) { cv.width = vw; cv.height = SH; } vg.imageSmoothingEnabled = false; cv.style.width = vw * k + 'px'; cv.style.height = SH * k + 'px'; st.k = k; st.vw = vw; st.SH = SH;
-      const pn = el.parentNode && el.parentNode.querySelector('.dv-panel'), pr = pn && pn.getBoundingClientRect(); st.inset = pr && r.width >= 880 ? Math.max(0, (pr.right - r.left) / k) : 0; return true; };
-    const camFor = lot => clamp(lot.x + lot.w / 2 - (st.inset + (st.vw - st.inset) / 2), 0, Math.max(0, st.S.W - st.vw));
-    const ensure = () => { const key = did + ':' + Math.floor(L().min / 30) + L().weather + ':' + st.SH + ':' + (ST() && ST().seasonKey ? ST().seasonKey() : ''); if (key === st.key) return; st.key = key; let S = STC.get(key); if (!S) { STC.clear(); S = streetBuild(did, st.SH); STC.set(key, S); } /* 一次只留一條街，省記憶體 */ const first = !st.S; st.S = S;
-      const vl = S.lots.filter(l => l.v); if (first && vl.length) st.cam = camFor(vl[0]); st.lo = vl.length ? camFor(vl[0]) : 0; st.hi = vl.length ? camFor(vl[vl.length - 1]) : 0;
-      /* 店面上的名牌（也是點擊區） */
-      hot.textContent = ''; for (const lot of vl) { const v = lot.v, [hx0, hy0, hw, hh] = lot.hit, b = h('button', { class: 'nv-st-b' + (lot.open ? '' : ' shut') + (ST() && ST().venueMark && ST().venueMark(did, v.id) ? ' has-story' : ''), tabindex: '-1', 'aria-hidden': 'true', 'data-vid': v.id, onclick: () => { if (st.moved) return; if (lot.open) openV(did, v.id); else { N().sfx('error'); N().toast(v.n + '現在休息中，' + hh2(v) + ' 開門'); } } }, [h('i', { class: 'nv-st-tag', text: v.n })]);
-          Object.assign(b.style, { left: hx0 * st.k + 'px', top: (hy0 + S.top) * st.k + 'px', width: hw * st.k + 'px', height: hh * st.k + 'px' }); b.firstChild.style.top = (lot.tagY - hy0) * st.k + 'px'; hot.append(b); }
-      /* 路人：現在人在這一區的 NPC */
-      const hr = hour(), here = Object.values(NPCS).filter(e => { const w = whereIs(e, hr); return w && w.v.did === did; }).sort((a, b) => hashS(a.p.n) - hashS(b.p.n)).slice(0, 7);
-      st.walkers = here.map((e, i) => ({ p: e.p, x: (hashS(e.p.n) % 1000) / 1000 * S.W, dir: i % 2 ? -1 : 1, sp: 16 + (hashS(e.p.n + 's') % 14), step: i * 5, foot: 236 + (i % 3) * 2, last: null }));
-      const cc = ['#E8506B', '#3FA8D8', '#F0C040', '#7A6EC8', '#E8E4F0', '#48B890']; st.cars = [0, 1, 2, 3].map(i => ({ kind: ['car', 'van', 'scooter', 'car'][i], c: cc[(hashS(did) + i * 2) % cc.length], x: (i * 577 + hashS(did)) % S.W, dir: i % 2 ? -1 : 1, sp: 62 + i * 17, y: i % 2 ? 251 : 266 })); };
-    const hh2 = v => { const o = v.open || [0, 24]; return (o[0] % 24) + ':00'; };
-    const draw = (now, still) => { const S = st.S, g = vg, cam = Math.round(st.cam), W = S.W;
-      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(S.c, -cam, 0); g.translate(-cam, S.top);
-      if (!still) { ambientFx(g, { theme: { outdoor: true, floor: 'stone' }, cw: W, _sky: S.fx }, now);
-        for (const lot of S.lots) if (lot.sign && Math.floor(now / 110 + lot.x) % 97 < 2) P(g, lot.sign.x, lot.sign.y, lot.sign.w, lot.sign.h, 'rgba(11,9,32,.6)'); }
-      /* 路人 */
-      npcBudget = 2; const ws = (st.walkers || []).slice().sort((a, b) => a.foot - b.foot);
-      for (const wk of ws) { if (wk.x < cam - 60 || wk.x > cam + st.vw + 60) continue; const fx0 = Math.round(wk.x), fy = wk.foot; g.fillStyle = 'rgba(16,9,40,.34)'; g.fillRect(fx0 - 9, fy - 1, 18, 1); g.fillRect(fx0 - 13, fy, 26, 2); g.fillRect(fx0 - 9, fy + 2, 18, 1);
-        let sp = still ? null : npcSprite(wk.p, 'walk', Math.floor(wk.step / 7), wk.dir > 0 ? 'E' : 'W'); if (sp) wk.last = sp; else sp = wk.last || npcSprite(wk.p, 'still'); if (sp) g.drawImage(sp, Math.round(wk.x - VIEW.w / 2), fy - VFOOT); }
-      for (const cr of st.cars || []) { if (cr.x < cam - 80 || cr.x > cam + st.vw + 80) continue; const sp = carSprite(cr.kind, cr.c), x0 = Math.round(cr.x - sp.width / 2), y0 = cr.y - sp.height; if (cr.dir > 0) g.drawImage(sp, x0, y0); else { g.save(); g.translate(x0 + sp.width, y0); g.scale(-1, 1); g.drawImage(sp, 0, 0); g.restore(); } }
-      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(S.lm.dark, -cam, 0); g.save(); g.globalCompositeOperation = 'lighter'; g.drawImage(S.lm.lit, -cam, 0); g.restore();
-      g.translate(-cam, S.top);
-      if (S.lit0) for (const cr of st.cars || []) { if (cr.x < cam - 120 || cr.x > cam + st.vw + 120) continue; const fxh = Math.round(cr.x + cr.dir * (carSprite(cr.kind, cr.c).width / 2)), y0 = cr.y - 9; for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(255,242,192,' + (0.3 - i * 0.07).toFixed(2) + ')'; g.fillRect(cr.dir > 0 ? fxh + i * 7 : fxh - (i + 1) * 7, y0 - i, 7, 3 + i * 2); } }
-      if (!still && ST() && ST().fx) { try { ST().fx(g, cam, st.vw, -S.top, S.SH, now); } catch (e) { /* 略過 */ } }
-      if (L().weather === 'rain' && !still) { g.fillStyle = 'rgba(200,220,255,.5)'; for (let i = 0; i < st.vw / 6; i++) { const x = cam + Math.round((i * 53 + now / 4) % st.vw), y = Math.round((i * 97 + now / 2.2) % S.SH) - S.top; g.fillRect(x, y, 1, 4); g.fillRect(x - 1, y + 4, 1, 2); } }
-      g.setTransform(1, 0, 0, 1, 0, 0); hot.style.transform = 'translate3d(' + (-cam * st.k) + 'px,0,0)'; };
-    const loop = now => { if (!el.isConnected) { st.raf = 0; return; } st.raf = requestAnimationFrame(loop);
-      if (now - st.last < 33) return; const dt = Math.min(0.1, (now - (st.last || now)) / 1000); st.last = now;
-      if (!st.vw && !layout()) return; ensure(); if (!st.S) return; const S = st.S, still = N().reduced(), maxCam = Math.max(0, S.W - st.vw);
-      if (!st.bound) { st.bound = true; const pn = el.parentNode; if (pn) for (const b of pn.querySelectorAll('.pl-v[data-vid]')) { const go = () => { const lot = st.S && st.S.lots.find(l => l.v && l.v.id === b.dataset.vid); if (lot) { st.tgt = camFor(lot); st.hold = performance.now() + 6000; } }; b.addEventListener('mouseenter', go); b.addEventListener('focus', go); } }
-      /* 一次貼一間店的櫥窗，不要卡住畫面 */
-      if (S.pending.length) { const lot = S.pending.shift(), v = lot.v, [wx0, wy0, ww, wh] = lot.win; try { const ic = interior(v), sx = clamp(Math.round(v.w * 0.42 - ww / 2), 56, Math.max(56, v.w - ww - 8)); S.g.drawImage(ic, sx, BASE + 4 - wh, ww, wh, wx0, wy0, ww, wh); } catch (e) { /* 畫不出來就留底色 */ }
-        P(S.g, wx0 + Math.round(ww / 2) - 1, wy0, 2, wh, '#241B3A'); P(S.g, wx0 + 4, wy0 + 3, 3, 26, 'rgba(255,255,255,.16)'); P(S.g, wx0 + 9, wy0 + 3, 1, 14, 'rgba(255,255,255,.12)'); P(S.g, wx0 + Math.round(ww / 2) + 5, wy0 + 3, 2, 18, 'rgba(255,255,255,.12)'); P(S.g, wx0, wy0, ww, 1, 'rgba(11,9,32,.35)'); }
-      /* 鏡頭：拖曳 ＞ 游標指到卡片 ＞ 自己慢慢左右看 */
-      if (!st.drag) { if (st.tgt != null) { st.cam += (st.tgt - st.cam) * Math.min(1, dt * 5); if (Math.abs(st.tgt - st.cam) < 0.6) { st.cam = st.tgt; st.tgt = null; } }
-        else if (!still && now > st.hold && st.hi > st.lo) { st.cam += st.dir * 7 * dt; if (st.cam >= st.hi) { st.cam = st.hi; st.dir = -1; st.hold = now + 1600; } else if (st.cam <= st.lo) { st.cam = st.lo; st.dir = 1; st.hold = now + 1600; } } }
-      st.cam = clamp(st.cam, 0, maxCam);
-      if (!still) { for (const wk of st.walkers) { wk.x += wk.dir * wk.sp * dt; wk.step += wk.sp * dt; if (wk.x > S.W + 40) wk.x = -40; else if (wk.x < -40) wk.x = S.W + 40; }
-        for (const cr of st.cars) { cr.x += cr.dir * cr.sp * dt; if (cr.x > S.W + 200) cr.x = -200; else if (cr.x < -200) cr.x = S.W + 200; } }
-      draw(now, still); };
-    /* 拖曳左右看 */
-    el.addEventListener('pointerdown', e => { st.drag = { x: e.clientX, cam: st.cam }; st.moved = false; });
-    el.addEventListener('pointermove', e => { if (!st.drag) return; const dx = e.clientX - st.drag.x; if (Math.abs(dx) > 6) { st.moved = true; el.classList.add('dragging'); } if (st.moved) { st.cam = st.drag.cam - dx / st.k; st.tgt = null; } });
-    const up = () => { if (st.drag) { st.drag = null; st.hold = performance.now() + 5000; el.classList.remove('dragging'); setTimeout(() => { st.moved = false; }, 0); } };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
-    const onRs = () => { if (!el.isConnected) { window.removeEventListener('resize', onRs); return; } st.vw = 0; };
-    window.addEventListener('resize', onRs);
-    st.raf = requestAnimationFrame(loop);
-    el._st = st; return el;
-  }
 
   /* ---------- 行政區畫面用的場所列表 ---------- */
   const THUMB = new Map();
@@ -1150,7 +961,11 @@
       if (count.textContent !== label) count.textContent = label;
     }
   }
-  const openV = (did, id) => open(did, id);
+  function openV(did,id){
+    const street=document.querySelector('#cvDistrict .nv-street');
+    if(street?.city&&street._st.area===did)return street.city.enter(BY[did].find(v=>v.id===id));
+    return open(did,id);
+  }
 
   /* ---------- 背包 ---------- */
   function use(k) {
@@ -1193,13 +1008,13 @@
 
   window.NEON_VENUES = {
     has: did => { build(); return !!(BY[did] && BY[did].length); },
-    street: did => street(did),
+    street: (did,change) => window.NeonStreets.mount(did,change),
     list: did => { build(); return (BY[did] || []).slice(); },
     all: () => { build(); return Object.assign({}, BY); },
     listEls, refreshHours, open, close, isOpen, use,
     itemName, canUse: k => { build(); return !!(ITEMS[k] && ITEMS[k].eat); }, items: () => ITEMS,
     present: name => !!UI.root && people().some(q=>q.p.n===name),
-    sync: top, current: () => UI.v, active: () => !!UI.root, contactsEl, resumeEl, careerTitle: () => { build(); return careerTitle(); },
+    sync: top, current: () => UI.v, active: () => !!UI.root?.isConnected, contactsEl, resumeEl, careerTitle: () => { build(); return careerTitle(); },
     npcWhere: (name, hr) => { build(); const e = NPCS[name]; if (!e) return null; const w = whereIs(e, hr == null ? hour() : hr); return w ? { did: w.v.did, vid: w.v.id, ri: w.ri, kind: w.kind } : null; },
     npcNames: () => { build(); return Object.keys(NPCS); }, npcSpec: name => roleSpec(name),
     stage: STAGE, npc: name => { build(); const e = NPCS[name]; return e ? { p: e.p, did: e.v.did, vid: e.v.id, vn: e.v.n, ri: e.ri, room: e.v.rooms[e.ri].id } : null; },
