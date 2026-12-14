@@ -63,3 +63,23 @@ saved.notes.shift();
 assert.equal(JSON.stringify(saved),old);
 assert.equal(db.get('warmth.chat.recentCommands'),'["note"]');
 console.log('筆記格式、容量失敗、既有資料及最近使用檢查通過');
+
+const rows=[], paths=[];
+const list={append:row=>rows.push(row.textContent),replaceChildren:()=>{rows.length=0;},get childElementCount(){return rows.length;}};
+const dialog={style:{},setAttribute(){},querySelector:q=>q==='div'?list:{},showModal(){this.open=true;}};
+const booksWindow={WOS:{async api(path){
+  paths.push(path);
+  if(path.endsWith('/a/lore'))return [
+    {id:'a',title:'甲',characterId:'a',enabled:true},
+    {id:'x',title:'越界',characterId:'x',enabled:true}
+  ];
+  throw Error('offline');
+}}};
+runInNewContext(readFileSync(new URL('../../yw-composer.js', import.meta.url),'utf8'),{
+  window:booksWindow,document:{addEventListener(){},createElement:t=>t==='dialog'?dialog:{},body:{append(){}}}
+});
+booksWindow.ywWorldBooks(['a','a','b'],()=>true);
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(paths,['/api/world-studio','/api/characters/a/lore','/api/characters/b/lore']);
+assert.deepEqual(rows,['工作室書庫讀取失敗','舊版 · 甲 · 角色限定','有 1 位角色的舊版世界書無法讀取']);
+console.log('世界書部分失敗、重複成員與越界詞條檢查通過');

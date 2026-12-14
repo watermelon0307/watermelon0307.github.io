@@ -379,6 +379,9 @@ async function run(BR) {
     await dm.evaluate(()=>localStorage.getItem('warmth.chat.commandAliases')==='[["找","search"]]'),'新增與移除別名，中文篩選生效');
   await dm.evaluate(async ()=>{
     const i=WOS.instance(), character=i.__live.charOf[i.state.who].id;
+    for(const [title,characterId,enabled] of [['舊共用',null,true],['舊限定',character,true],['舊停用',character,false]]) {
+      await WOS.api('/api/lore',{method:'POST',body:{title,characterId,enabled,content:'不顯示內文',keywords:['測試關鍵字']}});
+    }
     const data=await WOS.api('/api/world-studio');
     data.books=[
       {enabled:true,title:'共用書',entries:[{enabled:true},{enabled:true,deleted:true},{enabled:true,character:'outside'}]},
@@ -393,7 +396,8 @@ async function run(BR) {
   await dm.waitForFunction(()=>document.querySelector('#yw-worldbooks [role=status] p'),null,{timeout:5000});
   const wb=await dm.locator('#yw-worldbooks').innerText();
   ok(wb.includes('共用書 · 共用 · 1 條') && wb.includes('限定書 · 角色限定 · 1 條') &&
-    !/停用書|其他角色書|不顯示內文/.test(wb),'私聊世界書限當前角色並過濾詞條',wb);
+    wb.includes('舊版 · 舊共用') && wb.includes('舊版 · 舊限定') &&
+    !/停用書|其他角色書|不顯示內文|舊停用/.test(wb),'私聊世界書限當前角色並過濾詞條',wb);
   await dm.locator('#yw-worldbooks button').evaluate(el=>el.click());
   await draft.fill('/note 明日行程\n下午三點');
   await draft.press('Enter');
@@ -445,7 +449,9 @@ async function run(BR) {
     const tick=()=>new Promise(ok=>setTimeout(ok,15));
     const old=WOS.api, origFetch=window.top.fetch;
     WOS.api=async (path,opt)=>{
-      if (path==='/api/world-studio') return old(path,opt);
+      if (path.endsWith('/lore') && !S.conv.members.some(id=>path==='/api/characters/'+encodeURIComponent(id)+'/lore'))
+        throw Error('非成員查詢');
+      if (path==='/api/world-studio' || path.endsWith('/lore')) return old(path,opt);
       if (!opt?.body) return [];
       if (path.endsWith('/messages') && opt.body.text) return new Promise((_,no)=>{fail=no;});
       if (!path.endsWith('/read')) writes.push(path);
@@ -464,7 +470,7 @@ async function run(BR) {
       send();
       const books=document.querySelector('#yw-worldbooks');
       for(let j=0;j<100 && !books.querySelector('[role=status] p');j++) await tick();
-      if (fail || !books.innerText.includes('共用書') || /其他角色書|停用書/.test(books.innerText))
+      if (fail || !books.innerText.includes('共用書') || (books.innerText.match(/舊共用/g)||[]).length!==1 || /其他角色書|停用書|舊停用|無法讀取/.test(books.innerText))
         throw Error('群組世界書範圍錯誤');
       books.close();
       type('/note 群聊備忘');

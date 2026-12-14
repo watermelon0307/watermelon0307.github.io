@@ -235,24 +235,46 @@ window.ywWorldBooks = function (members, current) {
   dialog.id = 'yw-worldbooks';
   dialog.setAttribute('aria-label','已啟用世界書');
   dialog.style.cssText='width:min(82%,380px);border:0;border-radius:18px;padding:20px;background:#fffaf5;color:#423742;box-shadow:0 8px 40px #291e3544';
-  dialog.innerHTML='<b>已啟用世界書</b><p>世界設定工作室 · 依目前對話角色篩選。啟用的詞條仍須符合觸發條件。</p><div role="status">讀取中…</div><button style="margin-top:12px;padding:10px 20px;border:0;border-radius:12px;background:#ede4f3;color:inherit">關閉</button>';
+  dialog.innerHTML='<b>已啟用世界書</b><p>依目前對話角色篩選。啟用的詞條仍須符合觸發條件。</p><div role="status">讀取中…</div><button style="margin-top:12px;padding:10px 20px;border:0;border-radius:12px;background:#ede4f3;color:inherit">關閉</button>';
   const list=dialog.querySelector('div');
   dialog.querySelector('button').onclick=()=>dialog.close();
   dialog.onclose=()=>dialog.remove();
   document.body.append(dialog);
   dialog.showModal();
-  window.WOS.api('/api/world-studio').then(data=>{
+  const speakers = [...ids];
+  Promise.allSettled([
+    window.WOS.api('/api/world-studio'),
+    ...speakers.map(id => window.WOS.api('/api/characters/' + encodeURIComponent(id) + '/lore'))
+  ]).then(([studio,...legacy])=>{
+    const data = studio.value;
     if (!dialog.open) return;
     if (!current()) { dialog.close(); return; }
     list.replaceChildren();
-    for (const book of data.books) {
-      if (!book?.enabled || (book.character && !ids.has(book.character))) continue;
-      const count = book.entries.filter(e => e?.enabled && !e.deleted &&
-        (!e.character || (book.character ? e.character === book.character : ids.has(e.character)))).length;
-      const row=document.createElement('p');
-      row.textContent=(book.title || '未命名') + ' · ' + (book.character ? '角色限定' : '共用') + ' · ' + count + ' 條';
+    function line(text) {
+      const row = document.createElement('p');
+      row.textContent = text;
       list.append(row);
     }
+    if (!Array.isArray(data?.books)) line('工作室書庫讀取失敗');
+    for (const book of Array.isArray(data?.books) ? data.books : []) {
+      if (!book?.enabled || (book.character && !ids.has(book.character))) continue;
+      const count = (Array.isArray(book.entries) ? book.entries : []).filter(e => e?.enabled && !e.deleted &&
+        (!e.character || (book.character ? e.character === book.character : ids.has(e.character)))).length;
+      line('工作室 · ' + (book.title || '未命名') + ' · ' + (book.character ? '角色限定' : '共用') + ' · ' + count + ' 條');
+    }
+    // 舊版 API 在每位成員的回應都附上共用詞條，按詞條 ID 去重。
+    const seen = new Set();
+    let missing = 0;
+    legacy.forEach(({value},index)=>{
+      if (!Array.isArray(value)) { missing++; return; }
+      for (const entry of value) {
+        if (!entry?.enabled || !entry.id || seen.has(entry.id)) continue;
+        if (entry.characterId && entry.characterId !== speakers[index]) continue;
+        seen.add(entry.id);
+        line('舊版 · ' + (entry.title || '未命名') + (entry.characterId ? ' · 角色限定' : ' · 共用'));
+      }
+    });
+    if (missing) line('有 ' + missing + ' 位角色的舊版世界書無法讀取');
     if (!list.childElementCount) list.textContent='目前沒有已啟用的世界書';
   }).catch(()=>{ list.textContent='無法讀取世界書，請稍後再試'; });
   return true;
