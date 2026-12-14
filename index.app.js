@@ -43847,6 +43847,26 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/messages/:id/ooc", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = await snA(A, c.req.param("id"), String(E.reason ?? "other"), String(E.note ?? ""));
     return d ? c.json({ ok: true, note: d }) : c.json({ error: "只有 TA 說的話可以這樣回饋" }, 400);
+  }), i.get("/api/ooc-lab/templates", c => c.json({ items: A.db.getSetting("lab.templates.v1", []) })),
+  i.post("/api/ooc-lab/templates", async c => {
+    const t = await c.req.json().catch(() => null);
+    const keys = ["background", "relation", "speech"];
+    if (t?.format !== "warmth-lab-1" || typeof t.name !== "string" || !t.name.trim() || t.name.length > 60 ||
+        !Array.isArray(t.order) || t.order.length !== keys.length || !keys.every(k => t.order.includes(k)) ||
+        !Array.isArray(t.omitted) || t.omitted.some(k => !keys.includes(k)) ||
+        !keys.every(k => ["low", "normal", "high"].includes(t.weights?.[k])))
+      return c.json({ error: "範本格式不符" }, 400);
+    const items = A.db.getSetting("lab.templates.v1", []);
+    const entry = { format: t.format, name: t.name.trim(), order: t.order, omitted: [...new Set(t.omitted)],
+      weights: Object.fromEntries(keys.map(k => [k, t.weights[k]])) };
+    if (items.some(row => row.name === entry.name)) return c.json({ error: "範本名稱重複" }, 409);
+    items.push(entry);
+    A.db.setSetting("lab.templates.v1", items);
+    return c.json({ items });
+  }), i.delete("/api/ooc-lab/templates", c => {
+    const items = A.db.getSetting("lab.templates.v1", []).filter(row => row.name !== c.req.query("name"));
+    A.db.setSetting("lab.templates.v1", items);
+    return c.json({ items });
   }), i.get("/api/ooc-lab/providers", c => c.json({ providers: ywLabProviders(A.llm) })),
   i.post("/api/characters/:id/ooc-lab", async (c) => {
     const body = await c.req.json().catch(() => null), id = c.req.param("id");

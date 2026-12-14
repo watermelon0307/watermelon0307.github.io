@@ -402,6 +402,32 @@ try {
   await frame.locator('#lab-export').click();
   const privateReport = JSON.parse(await readFile(await (await privateDownload).path(), 'utf8'));
   assert.doesNotMatch(JSON.stringify(privateReport), /settingsSnapshot|舊人設|咖啡店店員/);
+  await frame.getByText('配置範本庫', { exact: true }).click();
+  const selected = name => memory.waitForFunction(n => document.querySelector('#lab-templates').value === n, name);
+  page.once('dialog', d => d.accept('關係優先'));
+  await frame.locator('#lab-save-A').click();
+  await selected('關係優先');
+  page.once('dialog', d => d.accept('複製版'));
+  await frame.locator('#lab-duplicate').click();
+  await selected('複製版');
+  const templateFile = page.waitForEvent('download');
+  await frame.locator('#lab-download-template').click();
+  const template = JSON.parse(await readFile(await (await templateFile).path(), 'utf8'));
+  assert.deepEqual(template, { format: 'warmth-lab-1', name: '複製版', order: rerun.responses[1].order,
+    weights: rerun.responses[1].weights, omitted: ['speech'] });
+  page.once('dialog', d => d.accept());
+  await frame.locator('#lab-remove').click();
+  await selected('');
+  assert.equal(await frame.locator('#lab-templates option').count(), 2);
+  page.once('dialog', d => d.accept('重新匯入'));
+  await frame.locator('#lab-upload-template').setInputFiles({ name: 'template.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...template, answer: '不應儲存' })) });
+  await selected('重新匯入');
+  await frame.locator('#lab-apply-B').click();
+  assert.equal(await frame.locator('#lab-speech-B').isChecked(), false);
+  assert.equal(await frame.locator('#lab-answer-B').inputValue(), '新回答');
+  const stored = await page.evaluate(async () => (await fetch('/api/ooc-lab/templates')).json());
+  assert.deepEqual(stored.items[1], { ...template, name: '重新匯入' });
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {

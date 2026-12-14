@@ -765,6 +765,11 @@
     html += '<label class="mm-field"><span>檢查項目</span><select id="lab-case">' + labCases.map(function (row, i) {
       return '<option value="' + i + '">' + row[0] + '</option>';
     }).join('') + '</select></label><label class="mm-field"><span>測試場景（可自訂）</span><textarea id="lab-question" maxlength="2000"></textarea></label><p id="lab-help"></p><button class="mm-btn sm" id="lab-preview">預覽 A</button> <button class="mm-btn sm" id="lab-preview-B">預覽 B</button><div id="lab-context" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
+    html += '<details><summary>配置範本庫</summary><p>只儲存名稱、排序、權重和開關，供本機其他角色使用。</p>' +
+      '<select id="lab-templates" aria-label="配置範本"></select>' +
+      ['save-A','save-B','apply-A','apply-B','duplicate','remove','download-template'].map(function (action, i) {
+        return ' <button class="mm-btn sm" id="lab-' + action + '">' + ['另存 A','另存 B','套用至 A','套用至 B','複製','刪除','匯出範本'][i] + '</button>';
+      }).join('') + '<label class="mm-field"><span>匯入配置範本</span><input type="file" accept=".json" id="lab-upload-template"></label></details>';
     var optional = { background: '背景', relation: '關係', speech: '說話方式' };
     ['A', 'B'].forEach(function (side) {
       html += '<fieldset><legend>回答 ' + side + '</legend>' +
@@ -824,6 +829,73 @@
         row.ondragend = function () { dragged = null; };
       });
     });
+    var library = field('templates'), templates = [], libraryPath = '/api/ooc-lab/templates';
+    function showTemplates(data, name) {
+      if (!library.isConnected) return;
+      templates = data.items;
+      library.replaceChildren(new Option('選擇已儲存的範本', ''));
+      templates.forEach(function (item) { library.add(new Option(item.name, item.name)); });
+      library.value = name || '';
+    }
+    api(libraryPath).then(showTemplates, function () { toast('無法讀取範本'); });
+    function selectedTemplate() {
+      var item = templates.find(function (t) { return t.name === library.value; });
+      if (!item) toast('請先選擇範本');
+      return item;
+    }
+    async function saveTemplate(item) {
+      var name = prompt('輸入新範本名稱（最多 60 字，請勿填入私人資料）', item.name || '');
+      if (name == null) return;
+      if (!name.trim() || name.length > 60) return toast('請填寫 1 至 60 字的名稱');
+      if (templates.some(function (t) { return t.name === name.trim(); })) return toast('名稱已使用，請換一個名稱');
+      try {
+        var data = await api(libraryPath, { method: 'POST', body: Object.assign({}, item, { name: name.trim() }) });
+        showTemplates(data, name.trim());
+        toast('已儲存範本');
+      } catch (err) { toast('儲存失敗，請檢查範本格式與名稱'); }
+    }
+    ['A', 'B'].forEach(function (side) {
+      field('save-' + side).onclick = function () {
+        saveTemplate({ format: 'warmth-lab-1', order: blockOrder(side), omitted: omitted(side), weights: blockWeights(side) });
+      };
+      field('apply-' + side).onclick = function () {
+        var item = selectedTemplate();
+        if (!item) return;
+        item.order.forEach(function (key) {
+          var toggle = field(key + '-' + side);
+          toggle.checked = !item.omitted.includes(key);
+          field('weight-' + key + '-' + side).value = item.weights[key];
+          field('order-' + side).appendChild(toggle.closest('[data-block]'));
+        });
+        resetPreview();
+        toast('已套用至 ' + side + '，下次測試生效');
+      };
+    });
+    field('duplicate').onclick = function () {
+      var item = selectedTemplate();
+      if (item) saveTemplate(item);
+    };
+    field('remove').onclick = async function () {
+      var item = selectedTemplate();
+      if (!item || !confirm('刪除配置範本「' + item.name + '」？')) return;
+      try { showTemplates(await api(libraryPath + '?name=' + encodeURIComponent(item.name), { method: 'DELETE' })); }
+      catch (err) { toast('無法刪除範本'); }
+    };
+    field('download-template').onclick = function () {
+      var item = selectedTemplate();
+      if (item && !download('WARMTH-template.json', JSON.stringify(item, null, 2), 'application/json')) toast('無法下載範本');
+    };
+    field('upload-template').onchange = async function () {
+      var file = this.files[0];
+      this.value = '';
+      if (!file) return;
+      try {
+        if (file.size > 16384) throw Error();
+        var item = JSON.parse(await file.text());
+        if (item.format !== 'warmth-lab-1' || typeof item.name !== 'string') throw Error();
+        if (library.isConnected && !library.disabled) await saveTemplate(item);
+      } catch (err) { toast('請選擇實驗室匯出的配置範本'); }
+    };
     function omitted(side) {
       return Object.keys(optional).filter(function (key) { return !field(key + '-' + side).checked; });
     }
