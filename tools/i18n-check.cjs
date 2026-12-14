@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const i18n = require('../os/i18n.js');
+const source = readFileSync(require.resolve('../os/adapters.js'), 'utf8');
+const keys = new Set(Array.from(source.matchAll(/\bT\(\s*['"]([\w.-]+)['"]\s*[,)]/g), m => m[1]));
+assert.ok(keys.size > 0);
+assert.deepEqual(i18n.missingTranslations([...keys]), []);
+console.log('Dictionary and', keys.size, 'adapter keys checked in', i18n.langs().length, 'languages');
+i18n.setLang('ja');
+i18n.extend({'test.blank': {'zh-Hant': '原文', ja: '  '}});
+assert.equal(i18n.t('test.blank'), '原文');
+assert.equal(i18n.missingTranslations(['test.absent']).length, 9);
+assert.equal(i18n.t('test.absent', '備援'), '備援');

@@ -1621,7 +1621,7 @@
       var card = document.createElement('div');
       card.setAttribute('style', 'width:100%;max-width:420px;margin:0 10px calc(10px + env(safe-area-inset-bottom,0px));background:var(--wk-surface-solid);color:var(--wk-ink);border-radius:24px;overflow:hidden;box-shadow:var(--wk-edge),var(--wk-float-shadow)');
       var cur = I18.lang();
-      var html = '<div style="padding:20px 20px 10px;font:700 17px/1.3 var(--wk-serif);letter-spacing:.02em;color:var(--wk-ink)">' + T('lang.name', '語言') + '</div>';
+      var html = '<div style="padding:20px 20px 10px;font:700 17px/1.3 var(--wk-serif);letter-spacing:.02em;color:var(--wk-ink)">' + T('lang.interface', '介面語言') + '</div>';
       I18.langs().forEach(function (l) {
         html += '<button data-lc="' + l.code + '" style="width:100%;text-align:left;padding:15px 20px;background:none;border:0;border-top:1px solid var(--wk-line);color:inherit;font-size:16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer">' + l.label + '<span style="color:var(--wk-acc);width:18px">' + (l.code === cur ? '✓' : '') + '</span></button>';
       });
