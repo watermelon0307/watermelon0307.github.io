@@ -37,6 +37,7 @@
     leave();
     if(now()!==did)N.transitTo(did,vid&&V.list(did).find(v=>v.id===vid));
     else if(vid)V.open(did,vid);
+    else document.querySelector('#cvDistrict .nv-street')?.city?.resume();
   }
   function phone(id){leave();N.phone(id);}
   const citizens={
@@ -76,6 +77,12 @@
       skill:Object.fromEntries(skills().map(t=>[t.k,t.xp])),today:{...audit()},biz:world().biz||'',
       job:l.vs.job?.[sites[jobSites[job]]]?.n||0,occupation:roles[job]||V.careerTitle()
     };
+    const away=world().roam;
+    if(away&&window.NeonAtlas?.towns[away.i]){
+      const town=NeonAtlas.towns[away.i];
+      const loc=away.v===2?NeonAtlas.locationOf(away):{name:town.name,id:NeonAtlasArt.regions[away.i][0]};
+      Object.assign(s,{atHome:false,dist:loc.id,distName:away.room?town.name:loc.name,locName:loc.name,virt:true});
+    }
     return s;
   }
   const bad=err=>({ok:false,err});
@@ -145,6 +152,8 @@
     audit();
     engine.on('load',snap(),{});
     for(const [i,n] of ['繪馬','花籃','貝殼燈'].entries())N.item('life.gift.'+i,n);
+    for(const p of window.NeonFrontier?.field||[])if(p.item)N.item('trail.'+p.id,p.item);
+    N.item('life.berry','青森原草莓');
     N.item('life.pass','市民交通卡');N.item('life.case','入城行李箱');N.item('life.cert','結業證書');
   }
   function action({v,a,talk,pass}){
@@ -254,7 +263,19 @@
     try{return [1,2,3,'previous'].some(i=>localStorage.getItem(slotKey(i))!==null);}
     catch{return false;}
   }
-  W.pixel={roles,hasSlots,saves,bulletin,rate,enter,action,site,here,visit,phone,citizens,calendar,venueButton,
+  function overnight(){
+    const l=L(),t=world().roam,inn=t&&NeonFrontier.inns[t.i];
+    const bed=NeonFrontier.furnishings[0];
+    if(!inn||!t.room||t.day!==l.day||t.x!==bed.x||t.y!==bed.y)return bad('請走到旅店床邊');
+    const res=W.apply({coin:-inn.price},inn.name+'住宿','journey');
+    if(!res.ok)return res;
+    N.pass(1440-l.min+420,{sleep:true});
+    l.st.energy=100;t.day=l.day;t.nights++;
+    l.flags['life.tour']=l.day;l.flags['trail.breakfast']=l.day;
+    N.log('在'+inn.name+'住了一晚');N.save();N.hud();
+    return {ok:true};
+  }
+  W.pixel={overnight,roles,hasSlots,saves,bulletin,rate,enter,action,site,here,visit,phone,citizens,calendar,venueButton,
     beforeSave(){if(current===L()){audit();if(world().journey)world().journey.last=Date.now();}},
     dayEnd(){if(current===L())engine.on('bedtime',snap(),{});},
     dayStart(){if(current===L())engine.on('day',snap(),{});}
