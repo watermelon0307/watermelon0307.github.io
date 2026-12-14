@@ -802,5 +802,52 @@
         "portraitNote": "Bangumi 動畫角色圖，集數待核對"
       }
     }
+  },
+  "herox": {
+    "title": "凸變英雄X",
+    "en": "TO BE HERO X",
+    "author": "李豪凌",
+    "count": 3,
+    "chapters": true,
+    "world": "urban",
+    "category": "fantasy",
+    "students": [],
+    "portraitFocus": {
+      "nice": 75
+    },
+    "imageCredit": "頭像採用動畫分集畫面，含 TVmaze 和作品官網的分集劇照",
+    "labels": {
+      "tv24": "第 24 集",
+      "tv22": "第 22 集",
+      "s1_4": "第 1 集・第 5 張"
+    },
+    "sources": {
+      "tv24": "https://static.tvmaze.com/uploads/images/original_untouched/644/1611100.jpg",
+      "tv22": "https://static.tvmaze.com/uploads/images/original_untouched/585/1463740.jpg",
+      "s1_4": "https://tbhx.net/story/SYS/CONTENTS/story_4001_photo_1743576582053456363"
+    },
+    "profiles": {
+      "x": {
+        "zhCast": "魏超",
+        "cast": "宮野真守",
+        "birthday": "06-06",
+        "height": "190 cm",
+        "blood": "O"
+      },
+      "nice": {
+        "zhCast": "谷江山",
+        "cast": "花江夏樹",
+        "birthday": "07-11",
+        "height": "180 cm",
+        "blood": "O"
+      },
+      "lin": {
+        "zhCast": "谷江山",
+        "cast": "花江夏樹",
+        "birthday": "05-22",
+        "height": "180 cm",
+        "blood": "A"
+      }
+    }
   }
 }

@@ -672,3 +672,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 曹淵 | /avatars/zhanshen-yuan.jpg | [Bangumi 動畫角色圖（集數待核對）](https://lain.bgm.tv/pic/crt/l/74/40/219976_crt_z6Db2.jpg) |
 | 百里胖胖 | /avatars/zhanshen-pang.jpg | [Bangumi 動畫角色圖（集數待核對）](https://lain.bgm.tv/pic/crt/l/89/08/203251_crt_pPOTp.jpg) |
 | 沈青竹 | /avatars/zhanshen-qingzhu.jpg | [Bangumi 動畫角色圖（集數待核對）](https://lain.bgm.tv/pic/crt/l/1a/3d/203252_crt_qqgWP.jpg) |
+
+## 凸變英雄X・X、奈斯、林凌角色頭像
+
+李豪凌原作。[動畫人物頁](https://tbhx.net/character/)及 [Bangumi 人物表](https://bgm.tv/subject/405212/characters)核對中日配音。生日、身高、血型參照 Bangumi 的 [X](https://bgm.tv/character/161131)、[奈斯](https://bgm.tv/character/161140)及[林凌](https://bgm.tv/character/174880)條目，生日僅列月日。X、奈斯的劇照來自 TVmaze 第 [24](https://www.tvmaze.com/episodes/3285973/to-be-hero-x-1x24-x)、[22](https://www.tvmaze.com/episodes/3285971/to-be-hero-x-1x22-the-last-smile) 集，林凌對應[動畫官網第 1 集](https://tbhx.net/story/?id=1)第 5 張。© bilibili/BeDream, Aniplex。圖片不適用專案授權，官網註明禁止未經授權使用，未核實公開使用及再散布許可。正式公開前須確認授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| X | /avatars/herox-x.jpg | [第 24 集](https://static.tvmaze.com/uploads/images/original_untouched/644/1611100.jpg) |
+| 奈斯 | /avatars/herox-nice.jpg | [第 22 集](https://static.tvmaze.com/uploads/images/original_untouched/585/1463740.jpg) |
+| 林凌 | /avatars/herox-lin.jpg | [第 1 集・第 5 張](https://tbhx.net/story/SYS/CONTENTS/story_4001_photo_1743576582053456363) |
