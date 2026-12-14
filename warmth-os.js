@@ -1125,7 +1125,8 @@
   function leaveTiles(){
     for(const w of tiles){
       if(w.el.classList.contains('wos-pinned'))w.el.style.zIndex=String(wins.indexOf(w)+1);
-      w.el.classList.remove('wos-tiled','wos-free','wos-pinned');
+      w.el.classList.remove('wos-tiled','wos-free','wos-pinned','wos-max','wos-min');
+      if(w===topW())showWin(w);
       for(const prop of ['x','y','w','h']) w.el.style.removeProperty('--tile-'+prop);
       if(w!==topW()) hideWin(w);
     }
@@ -1217,10 +1218,21 @@
     };
     win.el.append(b);
   }
+  function maximizeFree(target){
+    for(const item of tiles){
+      item.el.classList.toggle('wos-max',item===target);
+      if((target&&item!==target)||item.el.classList.contains('wos-min'))hideWin(item);
+      else showWin(item);
+    }
+  }
   function switchRecent(target){
     const index=wins.indexOf(target);
     if(busy||index<1||target===topW())return;
     if(tiles.includes(target)){
+      if(tileMode==='free'){
+        target.el.classList.remove('wos-min');
+        maximizeFree(null);
+      }
       activateTile(target);
       return;
     }
@@ -1251,6 +1263,27 @@
         dialog.append(b);
       }
       if(tileMode==='free'){
+        const max=document.createElement('button');
+        max.type='button'; max.dataset.maxWindow='';
+        const expanded=w.el.classList.contains('wos-max');
+        max.textContent=expanded?'還原大小':'最大化';
+        max.onclick=()=>{
+          dialog.close();
+          if(!busy&&tileMode==='free'&&tiles.includes(w))maximizeFree(expanded?null:w);
+        };
+        const min=document.createElement('button');
+        min.type='button'; min.dataset.minWindow='';
+        min.textContent='最小化';
+        const next=wins.slice().reverse().find(item=>item!==w&&tiles.includes(item)&&!item.el.classList.contains('wos-min'));
+        min.disabled=!next;
+        if(!next)min.textContent='最小化（需保留一個視窗）';
+        min.onclick=()=>{
+          dialog.close();
+          if(busy||!next||tileMode!=='free'||!tiles.includes(next))return;
+          w.el.classList.add('wos-min');
+          switchRecent(next);
+        };
+        dialog.append(max,min);
         const pin=document.createElement('button');
         const pinned=w.el.classList.contains('wos-pinned');
         pin.type='button'; pin.dataset.pinWindow='';
@@ -1268,7 +1301,7 @@
       for(const target of wins.slice(1,-1).reverse()){
         const item=document.createElement('button');
         item.type='button'; item.dataset.recent=target.page;
-        item.textContent=target.frame.title;
+        item.textContent=target.frame.title+(target.el.classList.contains('wos-min')?'（已最小化）':'');
         item.onclick=()=>{dialog.close();switchRecent(target);};
         recent.append(item);
       }
