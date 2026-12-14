@@ -391,6 +391,30 @@ async function run(BR) {
     ];
     await WOS.api('/api/world-studio',{method:'PUT',body:data});
   });
+  await dm.evaluate(()=>{
+    window.trCalls=[];
+    window.beforeTranslate=WOS.api;
+    WOS.api=async (path,opt)=>{
+      if (path==='/api/ai/design' || path.endsWith('/messages')) {
+        trCalls.push([path,opt?.body]);
+        return {text:'<b>午安</b>'};
+      }
+      return beforeTranslate(path,opt);
+    };
+  });
+  await draft.fill('/translate Good afternoon');
+  await draft.press('Enter');
+  const tr=dm.locator('#yw-translate');
+  ok(await tr.count()===1 && await dm.evaluate(()=>!trCalls.length),'翻譯預覽不自動呼叫模型或傳訊');
+  await tr.locator('button').first().evaluate(el=>el.click());
+  await dm.waitForFunction(()=>document.querySelector('#yw-translate [role=status]').textContent!=='翻譯中…',null,{timeout:5000});
+  ok(await dm.evaluate(()=>{
+    WOS.api=beforeTranslate;
+    const output=document.querySelector('#yw-translate [role=status]');
+    return trCalls.length===1 && trCalls[0][0]==='/api/ai/design' && trCalls[0][1].prompt==='Good afternoon' &&
+      output.textContent==='<b>午安</b>' && !output.childElementCount;
+  }) && await draft.inputValue()==='/translate Good afternoon','只提交待譯原文，譯文純文字顯示並保留草稿');
+  await tr.locator('button').last().evaluate(el=>el.click());
   await draft.fill('/worldbook');
   await draft.press('Enter');
   await dm.waitForFunction(()=>document.querySelector('#yw-worldbooks [role=status] p'),null,{timeout:5000});
@@ -466,6 +490,10 @@ async function run(BR) {
     try {
       openGroup(gid);
       await tick();
+      type('/translate hello');
+      send();
+      if (fail || S.draft!=='/translate hello') throw Error('群聊翻譯未保留草稿');
+      document.querySelector('#yw-translate').close();
       type('/worldbook');
       send();
       const books=document.querySelector('#yw-worldbooks');
