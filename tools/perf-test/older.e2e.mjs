@@ -348,7 +348,7 @@ async function run() {
 
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-BR = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+BR = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--autoplay-policy=no-user-gesture-required'] });
 try { await run(); } catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.error(e); }
 await BR.close(); srv.close();
 console.log('\n截圖：' + SHOTS);

@@ -2527,16 +2527,16 @@
       const indicator = setTimeout(()=>status('loading'),250);
       var base = '/api/conversations/' + encodeURIComponent(conv.id) + '/messages';
       // 已經往上翻過（手上比最新 60 則多）：重新載入時載到一樣深。不然在舊訊息那邊刪一則、撤回一則，整個列表會縮回最新 60 則、畫面跳走。
-      var had = (inst.state.threads && inst.state.threads[key]) || [], deepTs = null;
-      if (had.length > 60) had.forEach(function (m) { if (m.srv && m.ts && (deepTs == null || m.ts < deepTs)) deepTs = m.ts; });
+      var had = (inst.state.threads && inst.state.threads[key]) || [];
+      var have = Object.create(null), deep = had.length > 60 ? firstServer(had) : null, deepTs = deep?.ts;
       return W.api(base + '?limit=60').then(function (rows) {
         if (!Array.isArray(rows)) throw new Error('訊息資料格式錯誤');
-        var pages = 0, have = {};
+        var pages = 0;
         rows.forEach(function (m) { if (m) have[m.id] = true; });
         function more() {
           var first = rows.length ? Number(rows[0].createdAt) || 0 : 0;
-          if (deepTs == null || !first || first <= deepTs || pages++ >= 40) return rows;
-          return W.api(base + '?limit=100&before=' + (first + 1)).then(function (r2) {
+          if (deepTs == null || !first || first < deepTs || have[deep.sid] || pages++ >= 40) return rows;
+          return W.api(base + '?limit=100' + cursor(first, rows[0].id)).then(function (r2) {
             if (!Array.isArray(r2)) throw new Error('歷史訊息格式錯誤');
             r2 = r2.filter(function (m) { return m && !have[m.id]; });
             if (!r2.length) return rows;
@@ -2551,7 +2551,7 @@
         var live = inst.state.threads[key] || [];
         if (deepTs != null && rows.length > 60) {   // 一頁 100 則會多載一些：只留到原本那麼深（最新 60 則一定留），列表上方才不會多出一截把畫面往下推
           var cut = rows.length - 60;
-          for (var k = 0; k < rows.length - 60; k++) { if ((Number(rows[k].createdAt) || 0) >= deepTs) { cut = k; break; } }
+          for (var k = 0; k < rows.length - 60; k++) { if (have[deep.sid] ? rows[k].id === deep.sid : Number(rows[k].createdAt) >= deepTs) { cut = k; break; } }
           if (cut > 0) rows = rows.slice(cut);
         }
         var list = withIds(rows.map(mapMsg).filter(Boolean));
@@ -2576,6 +2576,12 @@
     }
     inst.__loadThread = loadThread;   // 長按選單（chat-menu.js）切換版本、回溯之後重新載入
     // 點引用框跳回原文（chat-ops.js）：原文不在已載入的 60 則裡，就一頁一頁往前載，最多 max 頁（每頁 100 則）
+    function firstServer(list) {
+      return list.find(m => m.srv && m.sid && Number.isFinite(m.ts));
+    }
+    function cursor(ts, sid) {
+      return '&before=' + ts + '&beforeId=' + encodeURIComponent(sid);
+    }
     inst.__loadUntil = function (key, sid, max) {
       var conv = convOf[key], pages = 0;
       if (!conv) return Promise.resolve(false);
@@ -2583,10 +2589,9 @@
       var has = function (id) { return cur().some(function (m) { return m.sid === id; }); };
       function step() {
         if (has(sid)) return Promise.resolve(true);
-        var oldest = null;
-        cur().forEach(function (m) { if (m.srv && m.ts && (oldest == null || m.ts < oldest)) oldest = m.ts; });
+        var oldest = firstServer(cur());
         if (oldest == null || pages++ >= (max || 30)) return Promise.resolve(false);
-        return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=100&before=' + oldest).then(function (rows) {
+        return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=100' + cursor(oldest.ts, oldest.sid)).then(function (rows) {
           rows = (Array.isArray(rows) ? rows : []).filter(function (m) { return m && !has(m.id); });
           if (!rows.length) return false;
           var add = withIds(rows.map(mapMsg).filter(Boolean));
@@ -2605,8 +2610,8 @@
       var conv = convOf[key];
       if (!conv || olderBusy[key] || olderEnd[conv.id]) return Promise.resolve(0);
       var cur = function () { return (inst.state.threads && inst.state.threads[key]) || []; };
-      var oldest = olderCur[conv.id] || null;
-      cur().forEach(function (m) { if (m.srv && m.ts && (oldest == null || m.ts < oldest)) oldest = m.ts; });
+      var oldest = firstServer(cur()), prior = olderCur[conv.id];
+      if (prior && (!oldest || prior.ts < oldest.ts)) oldest = prior;
       if (oldest == null) return Promise.resolve(0);
       olderBusy[key] = true;
       const round = threadRound[key];
@@ -2618,8 +2623,7 @@
         }
         return 0;
       }
-      // before 是「早於」：同一毫秒寫進去的幾則可能被切在兩頁中間，所以多問 1 毫秒（也就多要 1 則），已經有的再濾掉
-      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + (OLDER_PAGE + 1) + '&before=' + (oldest + 1)).then(function (rows) {
+      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + OLDER_PAGE + cursor(oldest.ts, oldest.sid)).then(function (rows) {
         olderBusy[key] = false;
         if (convOf[key] !== conv || threadRound[key] !== round) return 0;
         if (!Array.isArray(rows)) return failed();
@@ -2628,8 +2632,8 @@
         var all = Array.isArray(rows) ? rows : [];
         rows = all.filter(function (m) { return m && !have[m.id]; });
         if (!rows.length) { olderEnd[conv.id] = true; return 0; }
-        rows.forEach(function (m) { var t = Number(m.createdAt) || 0; if (t && (!olderCur[conv.id] || t < olderCur[conv.id])) olderCur[conv.id] = t; });
-        if (all.length < OLDER_PAGE + 1) olderEnd[conv.id] = true;
+        olderCur[conv.id] = { ts: Number(rows[0].createdAt), sid: rows[0].id };
+        if (all.length < OLDER_PAGE) olderEnd[conv.id] = true;
         var add = withIds(rows.map(mapMsg).filter(Boolean));
         if (!add.length) return 0;
         if (hooks && hooks.before) { try { hooks.before(); } catch (e) { /* 略過 */ } }

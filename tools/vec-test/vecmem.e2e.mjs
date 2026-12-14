@@ -113,6 +113,28 @@ async function run(BR) {
   ok(made.status === 200 && made.body && made.body.character, '建立角色', made);
   const cid = made.body.character.id, conv = made.body.conversationId;
 
+  if(process.env.SAME_TIME_ONLY){
+    const at=Date.now()+60000;
+    await p.evaluate(([conv,at])=>{
+      const db=YWVecMem._app().db;
+      db.tx(()=>{for(let i=1;i<=300;i++)db.run('INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?,?,?)','tied_'+i,conv,null,0,'user','text','第'+i+'則','{}',at)});
+    },[conv,at]);
+    const path='/api/conversations/'+conv+'/messages?limit=';
+    let rows=(await api(p,path+60)).body;
+    ok(rows[0].id==='tied_241' && rows.at(-1).id==='tied_300','首屏保留最新 60 則');
+    const old=(await api(p,path+'41&before='+(at+1))).body;
+    ok(old.every(m=>rows.some(r=>r.id===m.id)),'舊式多問一毫秒只拿到重複項');
+    if(!process.env.SAME_TIME_BASELINE){
+      for(let i=0;i<6;i++){
+        const page=(await api(p,path+'40&before='+at+'&beforeId='+rows[0].id)).body;
+        rows=page.concat(rows);
+      }
+      ok(rows.length===300 && rows.every((m,i)=>m.id==='tied_'+(i+1)),'七頁同毫秒訊息順序正確且無漏重');
+      const earlier=(await api(p,path+'40&before='+at)).body;
+      ok(earlier.every(m=>m.createdAt<at),'純日期查詢維持嚴格早於');
+    }
+    await ctx.close();return;
+  }
   if (process.env.CHAR_CACHE_ONLY) {
     const path='/api/characters/'+encodeURIComponent(cid);
     const sample=await p.evaluate(async path=>{
@@ -748,7 +770,7 @@ async function run(BR) {
     const i=WOS.instance(), key=i.state.who, original=WOS.api;
     const ids=()=>i.state.threads[key].map(m=>m.id).join(',');
     const before=ids();
-    WOS.api=(path,opt)=>path.includes('?limit=41&before=') ? Promise.reject(Error('offline')) : original(path,opt);
+    WOS.api=(path,opt)=>path.includes('?limit=40&before=') ? Promise.reject(Error('offline')) : original(path,opt);
     try { await i.__loadOlder(key); } finally { WOS.api=original; }
     return before===ids() && !i.__olderEnd(key);
   });

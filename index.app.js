@@ -24270,11 +24270,17 @@ function pa(e, A, t, i) {
   const n = ea(e.db.get("SELECT * FROM messages WHERE id = ?", A));
   return e.bus.publish({ type: "message_update", message: n }), ywNL.et1(e, n, pa, ea), n;
 }
-function ta(e, A, t, i) {
+function ta(e, A, t, i, beforeId) {
+  // 同毫秒按 SQLite 插入順序翻頁。只接受本對話且時間一致的錨點。
+  const anchor = beforeId && e.get("SELECT rowid AS pos FROM messages WHERE id=? AND conversation_id=? AND created_at=?", beforeId, A, t);
+  if (anchor) return e.all(`SELECT m.* FROM messages m LEFT JOIN turns t ON t.id = m.turn_id
+     WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant)
+       AND (m.created_at, m.rowid) < (?, ?)
+     ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`, A, t, anchor.pos, i).map(ea).reverse();
   return e.all(`SELECT m.* FROM messages m LEFT JOIN turns t ON t.id = m.turn_id
      WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant)
        AND m.created_at < ?
-     ORDER BY m.created_at DESC LIMIT ?`, A, t ?? Number.MAX_SAFE_INTEGER, i).map(ea).reverse();
+     ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`, A, t ?? Number.MAX_SAFE_INTEGER, i).map(ea).reverse();
 }
 async function tu(e, A) {
   e.bus.publish({ type: "toast", title: A.title, body: A.body, url: A.url, avatar: A.avatar ?? null }), e.push && await e.push.send(A).catch(() => {
@@ -43433,7 +43439,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     return V.stop = true, A.bus.publish({ type: "visit", ...ywVisitPub(V), st: "stopping" }), c.json({ ok: true });
   }), i.get("/api/conversations/:id/messages", (c) => {
     const E = c.req.query("before");
-    return c.json(ta(A.db, c.req.param("id"), E ? Number(E) : null, Math.min(100, Number(c.req.query("limit") ?? 50))));
+    return c.json(ta(A.db, c.req.param("id"), E ? Number(E) : null, Math.min(100, Number(c.req.query("limit") ?? 50)), c.req.query("beforeId")));
   }), i.post("/api/conversations/:id/messages", async (c) => {
     const E = await c.req.json(), d = E.image && /^\/uploads\/[\w.-]+$/.test(E.image) ? E.image : void 0;
     // 轉發聊天記錄（12/12）：fwd＝{ a, b, items:[{ s:'me'|'npc', n, t, at }] } → 一張「A 與 B 的聊天記錄」卡片；TA 收到的是整段文字
