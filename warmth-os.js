@@ -1289,7 +1289,39 @@
     }
     const focus=restored.find(i=>i.page===active);
     if(!focus||focus.minimized||restored.some(i=>i.maximized&&i!==focus)||restored.filter(i=>i.pinned).length>1)return;
-    return {items:restored,mode,active:focus.win,persistent:true};
+    return {items:restored,mode,active:focus.win,activePage:active,persistent:true};
+  }
+  const desktopApps=new Set(['Main','Notes','WorldBook','Album']);
+  async function restoreDesktop(state){
+    if(busy||layer.clientWidth<640||layer.clientHeight<340)return false;
+    for(const item of state.items){
+      if(item.win)continue;
+      if(!desktopApps.has(item.page)||busy||!visible)return false;
+      const existing=wins.find(w=>w.page===item.page);
+      if(!existing)await push(item.page,urlOf(item.page));
+      item.win=existing||topW();
+      if(item.win?.page!==item.page)return false;
+    }
+    if(busy||!visible||state.items.some(i=>!wins.includes(i.win)))return false;
+    if(state.persistent)state.active=state.items.find(i=>i.page===state.activePage).win;
+    leaveTiles();
+    switchRecent(state.active);
+    if(!state.mode)return true;
+    tiles=state.items.map(item=>item.win);
+    tileMode=state.mode;
+    for(const {win,box,pinned,minimized} of state.items){
+      wake(win);showWin(win);
+      win.el.classList.add('wos-tiled');
+      if(box){
+        win.freeBox={...box};
+        win.el.classList.add('wos-free');
+        win.el.classList.toggle('wos-pinned',pinned);
+        win.el.classList.toggle('wos-min',minimized);
+      }
+    }
+    if(tileMode==='free')maximizeFree(state.items.find(item=>item.maximized)?.win);
+    fitTiles();markTop();
+    return true;
   }
   function desktopControls(dialog){
     for(const [name,state] of desktops){
@@ -1338,32 +1370,17 @@
       const row=document.createElement('div');
       const open=document.createElement('button'),del=document.createElement('button');
       const missing=state.items.filter(i=>!i.win).map(i=>NAMES[i.page]||i.page);
-      open.disabled=missing.length>0;
-      open.textContent=name+(state.persistent?'（已保存）':'')+(missing.length?' 請先開啟 '+missing.join('、'):'');
+      open.disabled=state.items.some(i=>!i.win&&!desktopApps.has(i.page));
+      open.textContent=name+(state.persistent?'（已保存）':'')+(missing.length?(open.disabled?' 請先開啟 ':' 同時開啟 ')+missing.join('、'):'');
       open.dataset.desktop=name;
-      open.onclick=()=>{
-        if(busy||state.items.some(item=>!wins.includes(item.win)))return;
+      open.onclick=async()=>{
+        if(busy)return;
         if(['grid','rows'].includes(state.mode)&&layer.clientHeight<680){
           toast('視窗高度不足');return;
         }
         dialog.close();
-        leaveTiles();
-        switchRecent(state.active);
-        if(!state.mode)return;
-        tiles=state.items.map(item=>item.win);
-        tileMode=state.mode;
-        for(const {win,box,pinned,minimized} of state.items){
-          wake(win);showWin(win);
-          win.el.classList.add('wos-tiled');
-          if(box){
-            win.freeBox={...box};
-            win.el.classList.add('wos-free');
-            win.el.classList.toggle('wos-pinned',pinned);
-            win.el.classList.toggle('wos-min',minimized);
-          }
-        }
-        if(tileMode==='free')maximizeFree(state.items.find(item=>item.maximized)?.win);
-        fitTiles();markTop();
+        if(await restoreDesktop(state))topW()?.el.querySelector('.wos-tile-button')?.focus({preventScroll:true});
+        else toast('工作區未完整還原，請確認目前開啟的應用');
       };
       del.textContent='移除';del.setAttribute('aria-label','移除工作區 '+name);
       del.onclick=()=>{
