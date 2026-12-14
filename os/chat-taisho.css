@@ -273,3 +273,114 @@ html[data-ts] .cr-sheet:not(#tsx) .cr-tool:active .cr-tool-ic { background: var(
 .tsp-note { margin: 16px 2px 0; font-size: 11px; line-height: 1.7; letter-spacing: .04em; color: var(--tsp-muted); }
 .tsp button:focus-visible { outline: 2px solid var(--tsp-acc); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .tsp-card, .tsp-scrim { transition: none; } }
+
+/* ---------- 情境敘事：整則都在括號裡的話，不放氣泡，排成水墨旁白（每位角色都適用） ---------- */
+.cr-room.ts-on:not(#tsx) .cr-list .cr-their.ts-narr .xp-bub {
+  background: none !important; box-shadow: none !important; clip-path: none !important; padding: 2px 4px 2px 14px !important;
+  color: var(--ts-muted) !important; font-size: .94em; letter-spacing: .06em;
+  border-left: 0 !important; position: relative;
+}
+.cr-room.ts-on:not(#tsx) .cr-list .cr-their.ts-narr .xp-bub::before { content: "" !important; position: absolute !important; left: 2px; top: 6px; bottom: 6px; width: 2px !important; height: auto !important; margin: 0; padding: 0; border: 0; background: linear-gradient(180deg, transparent, var(--ts-muted) 20%, var(--ts-muted) 70%, transparent) !important; opacity: .55; }
+.cr-room.ts-on:not(#tsx) .cr-list .cr-their.ts-narr .xp-bub::after { content: none !important; }
+.cr-room.ts-on:not(#tsx) .cr-list .cr-their .xq-in::before, .cr-room.ts-on:not(#tsx) .cr-list .cr-mine .xq-in::before { content: var(--ts-quote); display: block; margin-bottom: 2px; font: 600 10px/14px var(--ts-serif); letter-spacing: .2em; opacity: .75; }
+.cr-room.ts-on:not(#tsx) .cr-their .xp-pic::after { content: var(--ts-pic); position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 1px; background: var(--ts-th); color: var(--ts-muted); font: 500 10px/14px var(--ts-serif); letter-spacing: .14em; box-shadow: inset 0 0 0 1px var(--ts-line); pointer-events: none; }
+
+/* ======================================================================
+ * 角色專屬主題包（.ts-pk）：目前是義勇「水月無聲」
+ * 氣泡 2px 圓角、1px 細框、正文 16px／行高 1.85（字級在通信設定可調）、最大寬度 82%、內距 14×16、
+ * 連續訊息 6px、換人說話 18px；角色信紙的不透明度可調（--ts-th-a）
+ * ====================================================================== */
+.cr-room.ts-pk:not(#tsx) .cr-list .cr-row.cr-their, .cr-room.ts-pk:not(#tsx) .cr-list .cr-row.cr-mine { max-width: 82% !important; }
+.cr-room.ts-pk:not(#tsx) .cr-list .cr-their .xp-bub {
+  border-radius: 2px !important; padding: 14px 16px !important; background: var(--ts-th-a, var(--ts-th)) !important; letter-spacing: .04em;
+  box-shadow: inset 0 0 0 1px var(--ts-line), 0 1px 0 rgba(0, 0, 0, .03), 0 8px 16px -14px var(--ts-sh) !important;
+}
+.cr-room.ts-pk:not(#tsx) .cr-list .cr-their .xp-bub::after { content: none !important; }
+.cr-room.ts-pk:not(#tsx) .cr-list .cr-their.g-first .xp-bub::before { border-bottom: 0; margin: -2px 0 6px; padding: 0; font-size: 11px; letter-spacing: .2em; color: var(--ts-acc); opacity: .9; }
+.cr-room.ts-pk:not(#tsx) .cr-list .cr-mine .xp-bub {
+  border-radius: 2px !important; clip-path: none !important; padding: 14px 16px !important; letter-spacing: .04em;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 8px 16px -14px var(--ts-sh) !important;
+}
+.cr-room.ts-pk:not(#tsx) .cr-list .cr-their.ts-narr .xp-bub { background: none !important; box-shadow: none !important; padding: 2px 4px 2px 14px !important; }
+.cr-room.ts-pk:not(#tsx) .cr-av { border-radius: 2px !important; }
+/* 羽織布條可以關掉 */
+.cr-room.ts-pk.ts-nohaori:not(#tsx) .cr-top::before { background: var(--ts-bar); box-shadow: inset 0 -1px 0 rgba(176, 160, 92, .35); }
+.cr-room.ts-pk:not(#tsx) .cr-top::after { color: #1E2A32; background: linear-gradient(180deg, #D8CC92, #B0A05C 55%, #8C7F45); }
+/* 閱訖：靛青色的小印記（160ms） */
+.cr-room.ts-pk:not(#tsx) .cr-mine .cr-meta[data-st="read"]::after { color: var(--ts-read-c); box-shadow: inset 0 0 0 1px var(--ts-read-c); animation-duration: .16s; }
+/* 收到：墨入清水，字由淡至深（260ms）；寄出：淡入＋水紋（水紋是 .tsr） */
+.cr-room.ts-pk:not(#tsx) .cr-row.cr-their.in { animation: tsInkIn .26s ease-out both !important; }
+.cr-room.ts-pk:not(#tsx) .cr-row.cr-mine.in { animation: tsRise .32s cubic-bezier(.2, .8, .2, 1) both !important; }
+@keyframes tsRise { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: none; } }
+/* 正在提筆：三重水紋依序擴散（1800ms） */
+.cr-room.ts-pk:not(#tsx) .cr-tybub { background: var(--ts-th-a, var(--ts-th)) !important; box-shadow: inset 0 0 0 1px var(--ts-line) !important; border-radius: 2px !important; }
+.cr-room.ts-pk:not(#tsx) .cr-tybub > span { position: relative; width: 9px !important; height: 9px !important; background: none !important; box-shadow: inset 0 0 0 1.4px var(--ts-acc); animation: tsRipple 1.8s ease-out infinite !important; }
+.cr-room.ts-pk:not(#tsx) .cr-tybub > .d2 { animation-delay: .3s !important; }
+.cr-room.ts-pk:not(#tsx) .cr-tybub > .d3 { animation-delay: .6s !important; }
+@keyframes tsRipple { 0% { transform: scale(.25); opacity: 0; } 20% { opacity: .95; } 100% { transform: scale(1.7); opacity: 0; } }
+
+/* 水紋語音播放器：聲音書簡；播放時按鈕外兩層低透明度漣漪，暫停立刻停 */
+.cr-room.ts-pk:not(#tsx) .cr-their .xp-voice {
+  position: relative; min-height: 46px; padding-top: 20px !important; overflow: hidden;
+  background: radial-gradient(120% 60% at 50% 120%, color-mix(in srgb, var(--ts-acc) 14%, transparent), transparent 70%), var(--ts-th-a, var(--ts-th)) !important;
+  box-shadow: inset 0 0 0 1px var(--ts-line) !important; border-radius: 2px !important;
+}
+.cr-room.ts-pk:not(#tsx) .cr-their .xp-voice::before { content: var(--ts-voice); position: absolute; left: 12px; top: 5px; font: 600 10px/14px var(--ts-serif); letter-spacing: .2em; color: var(--ts-acc); pointer-events: none; }
+.cr-room.ts-pk:not(#tsx) .cr-their .xp-voice { min-width: 148px !important; justify-content: flex-start; gap: 10px; }
+.cr-room.ts-pk:not(#tsx) .cr-their .xp-voice .xp-vw { color: var(--ts-acc); }
+.cr-room.ts-pk:not(#tsx) .cr-their .xp-voice.xp-play::after {
+  content: ""; position: absolute; left: 14px; bottom: 6px; width: 22px; height: 22px; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--ts-acc) 35%, transparent); animation: tsVoiceRip 1.6s ease-out infinite;
+}
+@keyframes tsVoiceRip { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ts-acc) 40%, transparent), 0 0 0 0 color-mix(in srgb, var(--ts-acc) 25%, transparent); } 100% { box-shadow: 0 0 0 14px transparent, 0 0 0 26px transparent; } }
+
+/* 背景層（場景）跟著捲動有極輕微的視差：只動 transform，交給瀏覽器的捲動時間軸；不支援的就靜止 */
+.cr-room.ts-pk:not(#tsx) { timeline-scope: --tslist; }
+.cr-room.ts-pk:not(#tsx) #msglist { scroll-timeline: --tslist y; }
+.cr-room.ts-pk:not(#tsx) > svg + div { transition: opacity .5s !important; }
+@supports (animation-timeline: scroll()) {
+  .cr-room.ts-pk.ts-par:not(#tsx) > svg + div { inset: -16px 0 !important; animation: tsPar linear both; animation-timeline: --tslist; will-change: transform; }
+}
+@keyframes tsPar { from { transform: translate3d(0, 12px, 0); } to { transform: translate3d(0, -12px, 0); } }
+/* 長按訊息的選單打開時：凪，背景的落雪細雨停住 */
+html:has(.xm-sheet.in) .cr-room.ts-pk:not(#tsx)::before { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .cr-room.ts-pk:not(#tsx) > svg + div { animation: none !important; inset: 0 !important; } .cr-room.ts-pk:not(#tsx) .cr-tybub > span { animation-duration: 3s !important; } }
+
+/* 水月初啟：半半羽織的布面向兩側展開（480ms），中間一枚直排書籤 */
+.tsx-haori { background: none; }
+.tsx-haori > i { flex: 1; background: var(--tsx-l); box-shadow: inset -1px 0 0 rgba(0, 0, 0, .35); animation: tsxL .48s .2s cubic-bezier(.65, 0, .25, 1) both; }
+.tsx-haori > i:nth-child(2) { background: var(--tsx-r); box-shadow: inset 1px 0 0 rgba(255, 255, 255, .12); animation-name: tsxR; }
+.tsx-tag {
+  position: absolute; left: 50%; top: 30%; transform: translateX(-50%); padding: 14px 7px; writing-mode: vertical-rl; font: 600 17px/1 'Noto Serif TC', 'Noto Serif JP', 'Songti TC', serif; font-style: normal; letter-spacing: .5em;
+  color: #2B3A44; background: #F3EFE2; box-shadow: inset 0 0 0 1px rgba(48, 61, 67, .35), inset 0 0 0 3px #F3EFE2, inset 0 0 0 4px #B0A05C, 0 6px 18px rgba(0, 0, 0, .35);
+  animation: tsxTag .62s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes tsxTag { 0% { opacity: 0; transform: translate(-50%, 8px); } 25% { opacity: 1; transform: translate(-50%, 0); } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+
+/* 水面漣漪：寄出時沿著氣泡邊緣泛起一道水紋（320ms） */
+.tsr { position: fixed; z-index: 2147481000; pointer-events: none; }
+.tsr i { position: absolute; inset: 0; border-radius: 3px; box-shadow: 0 0 0 1px rgba(115, 139, 148, .7); animation: tsrRing .32s ease-out both; }
+.tsr i + i { animation-delay: .12s; animation-duration: .42s; box-shadow: 0 0 0 1px rgba(176, 160, 92, .5); }
+@keyframes tsrRing { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.06, 1.22); } }
+@media (prefers-reduced-motion: reduce) { .tsr { display: none !important; } }
+
+/* Theme Studio：上面一張即時預覽卡、場景單選、滑桿、恢復預設 */
+.tsp-pv { margin: 6px 0 4px; padding: 0 0 16px; border-radius: 2px; overflow: hidden; background: var(--pv-bg); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2); }
+.tsp-pv-band { display: block; height: 30px; background: var(--pv-band); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .3); }
+.tsp-pv-band[hidden] { display: none; }
+.tsp-pv-t { padding: 12px 0 10px; text-align: center; font-size: 15px; letter-spacing: .3em; color: #E8E6DA; }
+.tsp-pv-th { margin: 0 14px; padding: 12px 16px; border-radius: 2px; background: color-mix(in srgb, var(--pv-th) calc(var(--pv-op) * 100%), transparent); color: var(--pv-th-ink); box-shadow: inset 0 0 0 1px var(--pv-line); }
+.tsp-pv-th small { display: block; font-size: 11px; letter-spacing: .2em; color: var(--pv-acc); }
+.tsp-pv-th p { margin: 6px 0 0; text-align: center; font-size: var(--pv-fs); line-height: 1.85; }
+.tsp-pv-me { width: fit-content; margin: 10px 14px 0 auto; padding: 10px 16px; border-radius: 2px; background: var(--pv-mine); color: var(--pv-mine-ink); font-size: var(--pv-fs); line-height: 1.85; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+.tsp-radio { display: flex; flex-direction: column; }
+.tsp-radio button { min-height: 46px; display: flex; align-items: center; gap: 12px; padding: 4px 4px; border: 0; background: none; color: var(--tsp-ink); font: 500 14.5px/1.5 inherit; letter-spacing: .06em; text-align: left; cursor: pointer; }
+.tsp-radio i { width: 20px; height: 20px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(127, 127, 127, .55); transition: box-shadow .18s; }
+.tsp-radio button[aria-checked="true"] i { box-shadow: inset 0 0 0 1.5px var(--tsp-acc), inset 0 0 0 5px var(--tsp-paper), inset 0 0 0 10px var(--tsp-acc); }
+.tsp-range { display: block; margin-top: 4px; }
+.tsp-range .tsp-lb { display: flex; justify-content: space-between; align-items: baseline; }
+.tsp-range output { font-size: 13px; letter-spacing: .04em; color: var(--tsp-ink); font-variant-numeric: tabular-nums; }
+.tsp-range input { width: 100%; height: 32px; margin: 0; accent-color: var(--tsp-acc); }
+.tsp-studio .tsp-hd b { font-size: 16px; letter-spacing: .08em; }
+.tsp-reset { width: 100%; min-height: 46px; margin-top: 18px; border: 0; border-radius: 2px; background: transparent; color: var(--tsp-ink); font: 500 14px/1 inherit; letter-spacing: .2em; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .45); cursor: pointer; }
+.tsp-reset:active { background: rgba(127, 127, 127, .12); }
