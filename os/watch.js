@@ -52,9 +52,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function mmss(t) { t = Math.max(0, Math.floor(t || 0)); var h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s; }
   function hms(s) { var m = String(s || '').match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/i); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; }
-  var tT = null;
-  function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2800); }
-  function untoast() { clearTimeout(tT); toastEl.classList.remove('on'); }
+  var toast = window.WOS.ui.notice(toastEl, 2800);
+  var untoast = toast.hide;
   function isNight() { var h = window.__wt && typeof window.__wt.hour === 'number' ? window.__wt.hour : new Date().getHours(); return h >= 23 || h < 6; }   // __wt.hour：測試用
   function av(c) { var a = (c && c.avatar) || ''; return a.charAt(0) === '/' ? '..' + a : a; }
   function svg(d, cls) { return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '>' + d + '</svg>'; }

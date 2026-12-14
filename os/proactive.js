@@ -15,8 +15,7 @@
   try { var m = /(?:^|[#&])c=([^&]+)/.exec(location.hash || ''); if (m) S.focus = decodeURIComponent(m[1]); } catch (e) { S.focus = ''; }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var tT = 0;
-  function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600); }
+  var toast = window.WOS.ui.notice(toastEl, 2600);
   function svg(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
 
   // ---------- 頭像：/uploads 的先跟外殼拿成 blob 網址；其他只收 http(s)、data:image、blob、站內相對路徑 ----------

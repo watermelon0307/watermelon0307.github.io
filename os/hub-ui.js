@@ -636,18 +636,10 @@
   H.layer = layer; H.layerClose = layerClose; H.modal = modal; H.menu = menu;
 
   // ---------- 舊角色庫的抽屜（library-community.js、認識之前改開場白共用） ----------
-  function sheet(body, foot, label) {
-    sheetWrap.hidden = false; sheetWrap.classList.remove('out');
-    sheetWrap.innerHTML = '<div class="lb-dim" data-a="sheet-x"></div><div class="lb-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="lb-sbody">' + body + '</div>' + (foot || '') + '</div>';
-  }
+  var drawer = window.WOS.ui.sheet(sheetWrap, {prefix:'lb', dismiss:'sheet-x', exitMs:300});
+  var sheet = drawer.open, sheetClose = drawer.close;
   /** 返回：先收抽屜、彈窗、整頁；都沒有就回 false（聊天的「角色」分頁按返回時先問這裡） */
   H.back = function () { return !!(sheetClose() || layerClose() || (H.pageClose && H.pageClose())); };
-  function sheetClose() {
-    if (sheetWrap.hidden) return false;
-    sheetWrap.classList.add('out');
-    setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; sheetWrap.classList.remove('out'); }, REDUCE ? 10 : 300);
-    return true;
-  }
   function blk(en, zh, body) { return '<section class="lb-blk"><h3>' + esc(zh) + '</h3>' + body + '</section>'; }
   var PRE = null;
   function avatarOptions(o) {

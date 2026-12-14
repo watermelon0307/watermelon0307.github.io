@@ -25,8 +25,7 @@
     plus: 'M12 6v12M6 12h12', spark: 'M12 3.5l1.6 5.4 5.4 1.6-5.4 1.6L12 17.5l-1.6-5.4-5.4-1.6 5.4-1.6z', search: 'M10.5 4.5a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM20 20l-5-5',
     chat: 'M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4 3.5v-3.5h-1a2 2 0 0 1-2-2z', pen: 'M5 19l1-4 9.5-9.5a2.1 2.1 0 0 1 3 3L9 18zM14 7l3 3'
   };
-  var tT = 0;
-  function toast(m, ms) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, ms || 2800); }
+  var toast = window.WOS.ui.notice(toastEl, 2800);
   function busy(on, t, p) {
     S.busy = !!on; busyEl.hidden = !on;
     if (on) { document.getElementById('albusyt').textContent = t || '正在想…'; document.getElementById('albusyp').textContent = p || '用你在 AI 設定選的模型。'; }

@@ -90,8 +90,7 @@
   // ------------------------------------------------------------ 小工具
   var root = document.getElementById('crroot'), view = document.getElementById('cmview'), tabsEl = document.getElementById('cmtabs'), toastEl = document.getElementById('cmtoast');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var tT = 0;
-  function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 3000); }
+  var toast = window.WOS.ui.notice(toastEl, 3000);
   function day(t) { var d = new Date(t); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); }
   function y(fen) { return M.yuan(Number(fen) || 0); }
 

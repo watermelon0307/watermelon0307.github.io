@@ -33,6 +33,13 @@
 - 設定頁、短信、網頁通知、來電與主動聯繫共用 [preferences.js](../os/preferences.js)。本機以 warmth.settings 的欄位為準，流暢優先仍由 warmth.lowpower 提供。私下聊天以後端 aiChats 的回應為準。
 - 舊短信偏好只補入缺少的欄位。來電及短信沿用同一套跨午夜時間判斷。網頁推播另保留裝置的預覽同意設定。
 
+## 已整合的共用元件
+
+下列腳本使用 [bridge.js](../os/bridge.js) 的共用介面。檢查頁面中的腳本排列順序，動態載入與實際執行順序另以 [瀏覽器測試](../tools/check/shared-ui.e2e.mjs) 驗證。
+
+- WOS.ui.notice（12） [os/academy.js](../os/academy.js)、[os/alts.js](../os/alts.js)、[os/connect.js](../os/connect.js)、[os/creator.js](../os/creator.js)、[os/feedback.js](../os/feedback.js)、[os/guide.js](../os/guide.js)、[os/memory.js](../os/memory.js)、[os/persona.js](../os/persona.js)、[os/proactive.js](../os/proactive.js)、[os/shadow.js](../os/shadow.js)、[os/watch.js](../os/watch.js)、[os/world-ch.js](../os/world-ch.js)
+- WOS.ui.sheet（2） [os/academy.js](../os/academy.js)、[os/hub-ui.js](../os/hub-ui.js)
+
 ## 共用與重複候選
 
 下表依引用檔案數列出常見候選。JSON 索引包含完整位置清單。
@@ -59,8 +66,8 @@
 | API | `/api/tts` | 15 | index.app.js、os/Favorites.html、os/buddy.js |
 | API | `/api/bootstrap` | 14 | index.app.js、os/adapters.js、os/bond.js |
 | API | `/api/messages/` | 12 | index.app.js、os/adapters.js、os/chat-live.js |
-| 同名介面函式 | `toast` | 97 | os/GameCreator.html、os/Gashapon.html、os/IconStudio.html |
-| 同名介面函式 | `sheet` | 33 | os/Read.html、os/academy.js、os/album.js |
+| 同名介面函式 | `toast` | 85 | os/GameCreator.html、os/Gashapon.html、os/IconStudio.html |
+| 同名介面函式 | `sheet` | 31 | os/Read.html、os/album.js、os/alts.js |
 | 同名介面函式 | `toggle` | 11 | os/Percept.html、os/chat-ops.js、os/emoji.js |
 | 同名介面函式 | `menu` | 9 | os/bg-play.js、os/bgw-app.js、os/connect.js |
 | 同名介面函式 | `btn` | 4 | os/bg-play.js、os/neon/mini/daw.js、os/neon/sys/mall.js |
@@ -77,7 +84,7 @@
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | [AI](../os/AI.html) | 19 | 5 | 44 | 9 | 6 | 0 | 1 | 1 | 0 |
 | [Abyss](../os/Abyss.html) | 5 | 3 | 53 | 9 | 2 | 2 | 3 | 0 | 0 |
-| [Academy](../os/Academy.html) | 3 | 5 | 67 | 11 | 2 | 3 | 0 | 1 | 0 |
+| [Academy](../os/Academy.html) | 3 | 5 | 67 | 11 | 0 | 3 | 0 | 1 | 0 |
 | [Account](../os/Account.dc.html) | 1 | 3 | 20 | 8 | 5 | 4 | 6 | 1 | 0 |
 | [Album](../os/Album.html) | 2 | 8 | 195 | 24 | 9 | 0 | 0 | 1 | 0 |
 | [Alts](../os/Alts.html) | 3 | 4 | 35 | 4 | 2 | 0 | 1 | 1 | 0 |
@@ -128,7 +135,7 @@
 | [Ledger](../os/Ledger.html) | 5 | 11 | 133 | 20 | 2 | 1 | 0 | 1 | 0 |
 | [Letters](../os/Letters.dc.html) | 9 | 6 | 63 | 4 | 3 | 8 | 1 | 7 | 0 |
 | [LiarManor](../os/LiarManor.html) | 1 | 7 | 63 | 1 | 1 | 6 | 1 | 1 | 0 |
-| [Library](../os/Library.html) | 5 | 12 | 186 | 37 | 11 | 7 | 1 | 1 | 1 |
+| [Library](../os/Library.html) | 5 | 12 | 186 | 37 | 9 | 7 | 1 | 1 | 1 |
 | [Link](../os/Link.html) | 2 | 4 | 0 | 1 | 4 | 0 | 1 | 1 | 0 |
 | [MCP](../os/MCP.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [Main](../os/Main.dc.html) | 20 | 16 | 263 | 18 | 19 | 49 | 4 | 7 | 0 |

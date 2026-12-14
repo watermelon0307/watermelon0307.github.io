@@ -54,8 +54,7 @@
   function lsGet(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存不下就算了 */ } }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-  var tT = 0;
-  function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 3200); }
+  var toast = window.WOS.ui.notice(toastEl, 3200);
   function when(ts) {
     if (!ts) return '';
     var d = Date.now() - ts;

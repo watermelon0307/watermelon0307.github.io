@@ -12,7 +12,7 @@ try {
   await page.route('**/*', async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/os/Feedback.html') return route.fulfill({ contentType: 'text/html', body: html });
-    if (path === '/os/feedback.js' || path === '/yw-diag.js') return route.fulfill({
+    if (path === '/os/bridge.js' || path === '/os/feedback.js' || path === '/yw-diag.js') return route.fulfill({
       contentType: 'text/javascript', body: await readFile(new URL('../..' + path, import.meta.url))
     });
     return route.abort();

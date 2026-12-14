@@ -389,13 +389,108 @@
   };
 
   document.addEventListener('visibilitychange', gateTick);
-  // ---------- 小提示 ----------
-  var toastEl = null, toastT = 0;
+  // ---------- 共用提示與底部抽屜。各頁沿用原來的節點、樣式、動作名稱與事件委派 ----------
+  function bindNotice(el, duration) {
+    var timer;
+    if (!el.hasAttribute('role')) el.setAttribute('role', 'status');
+    if (!el.hasAttribute('aria-live')) el.setAttribute('aria-live', 'polite');
+    function hide() {
+      clearTimeout(timer);
+      el.classList.remove('on');
+    }
+    function show(message, ms) {
+      clearTimeout(timer);
+      el.textContent = message;
+      el.classList.add('on');
+      timer = setTimeout(hide, ms > 0 ? ms : duration || 2600);
+    }
+    show.hide = hide;
+    return show;
+  }
+  var defaultNotice;
   function toast(msg, ms) {
     if (!document.body) return;
-    if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'wos-toast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl); }
-    toastEl.textContent = msg; toastEl.classList.add('on');
-    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, ms > 0 ? ms : 2600);
+    if (!defaultNotice) {
+      var el = document.createElement('div');
+      el.className = 'wos-toast';
+      document.body.appendChild(el);
+      defaultNotice = bindNotice(el);
+    }
+    defaultNotice(msg, ms);
+  }
+
+  // 僅 body、foot 接受頁面已轉義的 HTML 範本。標籤、遮罩動作和類別用 DOM 屬性設定。
+  function bindSheet(wrap, options) {
+    var prefix = options.prefix, timer = 0, opener = null;
+    function focus(el) {
+      if (el && el.isConnected) el.focus({preventScroll:true});
+    }
+    function controls(panel) {
+      var all = panel.querySelectorAll('a[href],button,input,textarea,select,[tabindex],[contenteditable="true"]');
+      var visible = Array.from(all).filter(function (el) {
+        return el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert]') &&
+          el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
+      });
+      // 已選取的單選群組只有一個 Tab 停駐點。
+      return visible.filter(function (el) {
+        if (el.type !== 'radio' || !el.name || el.checked) return true;
+        return !visible.some(function (other) {
+          return other.type === 'radio' && other.name === el.name && other.form === el.form && other.checked;
+        });
+      });
+    }
+    function keepTab(e) {
+      if (e.key !== 'Tab' || e.defaultPrevented) return;
+      var panel = e.currentTarget, list = controls(panel);
+      var index = list.indexOf(document.activeElement);
+      if (index < 0 || (e.shiftKey ? index === 0 : index === list.length - 1)) {
+        e.preventDefault();
+        focus(list[e.shiftKey ? list.length - 1 : 0] || panel);
+      }
+    }
+    function open(body, foot, label) {
+      clearTimeout(timer); timer = 0;
+      if (wrap.hidden || !wrap.contains(document.activeElement)) opener = document.activeElement;
+      var shade = document.createElement('div'), panel = document.createElement('div');
+      shade.className = prefix + '-dim';
+      shade.dataset.a = options.dismiss || 'close';
+      panel.className = prefix + '-sheet';
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+      panel.setAttribute('aria-label', label || '選項');
+      panel.tabIndex = -1;
+      var content = document.createElement('div');
+      content.className = prefix + '-sbody';
+      content.innerHTML = body;
+      panel.appendChild(content);
+      if (foot) panel.insertAdjacentHTML('beforeend', foot);
+      panel.addEventListener('keydown', keepTab);
+      wrap.replaceChildren(shade, panel);
+      wrap.classList.remove('out');
+      wrap.hidden = false;
+      // 編輯開場白時先聚焦對話框，以免手機鍵盤蓋住預覽。
+      focus((options.focusFirst && controls(panel)[0]) || panel);
+    }
+    function finish() {
+      timer = 0;
+      var restore = wrap.contains(document.activeElement) || document.activeElement === document.body;
+      wrap.hidden = true;
+      wrap.replaceChildren();
+      wrap.classList.remove('out');
+      var target = opener; opener = null;
+      if (restore) focus(target);
+    }
+    function close() {
+      if (wrap.hidden) return false;
+      if (timer) return true;
+      var ms = options.exitMs;
+      if (ms && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        wrap.classList.add('out');
+        timer = setTimeout(finish, ms);
+      } else finish();
+      return true;
+    }
+    return {open:open, close:close};
   }
 
   // ---------- 開場主題風格：手機跟著開場主題時（warmth.dream.ui 不是 off），在 <html> 標上 wos-dskin 與這個主題的顏色變數；
@@ -1070,6 +1165,7 @@
     host: host,
     api: api,
     toast: toast,
+    ui: { notice: bindNotice, sheet: bindSheet },
     fit: fit,
     root: function () { return findRoot(); },
     hasBack: hasBack,

@@ -34,7 +34,7 @@ const aliases = [...shell.match(/const MERGED = \{([^}]+)\}/)[1].matchAll(/(\w+)
   .map(([,old,target,hash])=>({old,target,hash}));
 const route = new Map(aliases.map(x=>[x.old,x.target]));
 const pages = {}, scripts = {}, storage = {}, endpoints = {}, tables = {}, functions = {}, ui = {}, settings = {};
-const issues = [];
+const issues = [], shared = {};
 const kinds = {
   button:/<button\b/gi, field:/<(?:input|textarea|select)\b/gi,
   overlay:/<(?:dialog)\b|role\s*=\s*["'](?:alertdialog|dialog|menu)["']|aria-modal=|\b(?:alert|confirm|prompt)\s*\(/gi,
@@ -55,14 +55,16 @@ for (const file of source) {
   add(endpoints,matches(text,/["'`](\/api\/[\w/.-]+)/g),file);
   add(tables,matches(text,/\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?["`\[]?([a-zA-Z_]\w*)/gi).map(s=>s.toLowerCase()),file);
   add(functions,matches(text,/\bfunction\s+(toast|showToast|modal|dialog|menu|sheet|button|btn|input|loading|spinner|toggle|switchBtn|voiceBar|roleCard|charCard)\s*\(/g),file);
+  add(shared,matches(text,/\bWOS\.ui\.(\w+)\s*\(/g),file);
   const controls = matches(text,/\bdata-wos=["']([\w-]+)["']/g);
   if (controls.length || /Settings\.dc\.html|warmth\.settings\b|YWPreferences/.test(text)) settings[file]=uniq(controls);
   ui[file] = Object.fromEntries(Object.entries(kinds).map(([key,re])=>[key,(text.match(re)||[]).length]));
   if (!/^os\/[^/]+\.html$/.test(file)) continue;
   const name = file.slice(3).replace(/(?:\.dc)?\.html$/,'');
-  const loaded = uniq(matches(text,/<script\b[^>]*?\bsrc=["']([^"'?#]+)/gi).filter(s=>!s.startsWith('//')&&!s.includes(':')).map(s=>normalize(join(s[0]==='/'?'.':dirname(file),s))));
+  const ordered = matches(text,/<script\b[^>]*?\bsrc=["']([^"'?#]+)/gi).filter(s=>!s.startsWith('//')&&!s.includes(':')).map(s=>normalize(join(s[0]==='/'?'.':dirname(file),s)));
+  const loaded = uniq(ordered);
   const target = route.get(name) || name;
-  pages[file] = {name,target:url(target),loaded};
+  pages[file] = {name,target:url(target),loaded,ordered};
   if(url(name)!==file) issues.push(file+' 與外殼組合的 '+url(name)+' 不符');
   for (const script of loaded) if(!existsSync(script)) issues.push(file+' 缺少 '+script);
 }
@@ -71,8 +73,15 @@ for(const {old,target} of aliases) {
 }
 const repeated = data => Object.entries(data).filter(([,list])=>list.length>1).sort(([a,x],[b,y])=>y.length-x.length || (a<b?-1:1));
 const rows = Object.entries(pages);
+for (const [page,{ordered}] of rows) {
+  for (const script of new Set(Object.values(shared).flat())) {
+    if (!ordered.includes(script)) continue;
+    const bridge = ordered.indexOf('os/bridge.js');
+    if (bridge < 0 || bridge > ordered.indexOf(script)) issues.push(page+' 需在 '+script+' 前載入 os/bridge.js');
+  }
+}
 assert(rows.length>0 && aliases.length>0 && rows.some(([s])=>s==='os/Settings.dc.html'));
-const inventory = {source,pages,aliases,issues,scripts,settings,storage,endpoints,tables,functions,ui};
+const inventory = {source,pages,aliases,issues,scripts,settings,storage,endpoints,tables,functions,ui,shared};
 if(process.argv.includes('--json')) {
   console.log(JSON.stringify(inventory,null,2));
   process.exit(0);
@@ -92,6 +101,9 @@ const lines = [
  '## 共用設定','',
  '偵測到 '+Object.keys(settings).length+' 個含設定鍵、設定頁引用、共用服務或 data-wos 入口標記的檔案。','',
  '- 設定頁、短信、網頁通知、來電與主動聯繫共用 [preferences.js](../os/preferences.js)。本機以 warmth.settings 的欄位為準，流暢優先仍由 warmth.lowpower 提供。私下聊天以後端 aiChats 的回應為準。','- 舊短信偏好只補入缺少的欄位。來電及短信沿用同一套跨午夜時間判斷。網頁推播另保留裝置的預覽同意設定。','',
+ '## 已整合的共用元件','',
+ '下列腳本使用 [bridge.js](../os/bridge.js) 的共用介面。檢查頁面中的腳本排列順序，動態載入與實際執行順序另以 [瀏覽器測試](../tools/check/shared-ui.e2e.mjs) 驗證。','',
+ ...Object.entries(shared).map(([method,files])=>'- WOS.ui.'+method+'（'+files.length+'） '+files.map(x=>'['+x+'](../'+x+')').join('、')),'',
  '## 共用與重複候選','',
  '下表依引用檔案數列出常見候選。JSON 索引包含完整位置清單。','',
  '| 種類 | 名稱 | 檔案數 | 前三處引用 |','|---|---|---:|---|',
