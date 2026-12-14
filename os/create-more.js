@@ -115,7 +115,7 @@
         '<div class="cr-pc"><span class="av"><span class="mono">' + C.mono(d.name) + '</span></span><span style="flex:1;min-width:0"><b>' + esc(d.name || '（還沒有名字）') + '</b><small>' + esc([d.gender !== '未設定' && d.gender, d.age && d.age + ' 歲', d.occupation].filter(Boolean).join(' · ')) + '</small></span></div>' +
         (d.intro ? '<p style="margin:10px 2px 0;font-size:13px;line-height:20px;color:#D5DDF5">' + esc(clip(d.intro, 200)) + '</p>' : '') +
         (d.relText ? '<p class="cr-hint">關係：' + esc(d.relText) + '</p>' : '') +
-        (d.history && d.history.length ? '<p class="cr-note">建立後會帶進 ' + d.history.length + ' 則聊天記錄，TA 會接著聊。</p>' : '') +
+        C.historyPreview(d) +
         (d.memories.filter(Boolean).length ? '<p class="cr-hint">記住的事：' + esc(d.memories.filter(Boolean).slice(0, 3).join('／')) + (d.memories.filter(Boolean).length > 3 ? '…' : '') + '</p>' : '') +
         (needAge ? '<p class="cr-warn">這是戀愛向的關係：要在「基本資料」填 TA 的年齡（滿 18 歲）才能建立。</p>' : !d.name ? '<p class="cr-warn">幫 TA 取個名字再建立。</p>' : '') +
         '<div class="cr-acts"><button type="button" class="cr-btn" data-act="dsedit">用詳細創建檢查</button><button type="button" class="cr-btn p" data-act="dscreate"' + (needAge || !d.name ? ' disabled' : '') + '>直接建立</button></div></div>';
@@ -195,7 +195,7 @@
       d.distilled = '## 說話方式（從 DeepSeek 聊天記錄節錄的原話）\n' + aiMsgs.slice(-8).map(function (m) { return '> ' + clip(m.text.replace(/\n+/g, ' '), 200); }).join('\n');
     }
     var keep = c ? Math.min(200, X.keep || 0) : 0;
-    d.history = keep ? c.messages.slice(-keep).map(function (m) { return { from: m.role === 'user' ? 'user' : 'char', text: m.text.slice(0, 4000), at: m.at || 0 }; }) : [];
+    d.history = keep ? c.messages.slice(-keep).map(function (m) { return { from: m.role === 'user' ? 'user' : 'char', text: m.text, at: m.at || 0 }; }) : [];
     d.historySource = c && c.source === 'paste' ? 'paste' : 'deepseek';
     d.historyNote = '— 以上是從 ' + (c && c.source === 'paste' ? '貼上的聊天' : 'DeepSeek') + ' 帶過來的聊天記錄，接下來由 TA 接著聊 —';
     return d;

@@ -534,6 +534,18 @@ try {
   assert.match(draftCheck.live, /TestCredential/);
   assert.equal(draftCheck.view, 'adv');
   assert.match(draftCheck.failed, /未儲存/);
+  await editor.evaluate(() => {
+    YWCreate.S.d.history.push({ from: 'user', text: '長'.repeat(3999) + '🌻結尾' });
+    YWCreate.render();
+  });
+  const details = creator.locator('details.cr-warn');
+  await details.locator('summary').click();
+  const planText = await details.textContent();
+  assert.match(planText, /預計匯入 3 \/ 4/);
+  assert.match(planText, /第 2 則含敏感內容，略過/);
+  assert.match(planText, /第 3 則遮蔽敏感內容/);
+  assert.match(planText, /第 4 則超過長度限制，截短/);
+  assert.doesNotMatch(planText, /TestCredential|0912345678/);
   const initial = await counts();
   const createButton = creator.locator('[data-act="create"]:visible').first();
   let createWarning;
@@ -549,6 +561,7 @@ try {
   assert.doesNotMatch(await creator.locator('.cr-done').textContent(), /TestCredential/);
   assert.doesNotMatch(await editor.evaluate(() => localStorage.getItem('warmth.char.src') || ''), /TestCredential|喜歡在公園散步/);
   await creator.getByText('聊天記錄略過 1 則，遮蔽敏感內容 1 則。').waitFor();
+  await creator.getByText('聊天記錄截短 1 則。').waitFor();
   const conversation = await editor.evaluate(() => YWCreate.S.done.conv);
   const historyResult = await page.evaluate(async cid => {
     const db = YWVecMem._app().db;
@@ -572,6 +585,7 @@ try {
   assert.doesNotMatch(JSON.stringify(historyResult.imported), /TestCredential|0912345678/);
   assert.equal(historyResult.imported[0].content, '週末去散步');
   assert.equal(historyResult.imported[1].content, '電話 （電話略）');
+  assert.equal(historyResult.imported[2].content, '長'.repeat(3999));
   assert.ok(historyResult.before.length);
   assert.equal(historyResult.failure, 500);
   assert.deepEqual(historyResult.rollback, historyResult.before);

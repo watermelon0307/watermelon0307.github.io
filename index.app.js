@@ -22808,6 +22808,40 @@ function ywKinCtx(e) {
   return `（${ywKinTag}提醒：${e}和對方只有家人之間的親情；上面的情境若帶到戀愛、曖昧、吃醋或親密的方向，一律改成家人之間的版本。）`;
 }
 // 自接 API 只給微光（含）以上的會員：沒資格又登入了官方時，不管預設或角色指定哪個服務商，都改用「餘溫官方」（yw-official.js 的 locked()）
+function ywHistoryPlan(raw) {
+  const scanner = ywPM(), list = [], changes = [];
+  let redacted = 0, truncated = 0;
+  const start = Math.max(0, raw.length - 200);
+  if (start) changes.push(`前 ${start} 則超過匯入上限，略過`);
+  for (let index = start; index < raw.length; index++) {
+    const m = raw[index], label = `第 ${index + 1} 則`;
+    if (typeof m?.text !== "string" || !m.text.trim()) {
+      changes.push(label + "空白或格式有誤，略過");
+      continue;
+    }
+    const checked = scanner.secrets(m.text.trim());
+    if (checked.hard || !checked.clean.trim()) {
+      changes.push(label + "含敏感內容，略過");
+      continue;
+    }
+    if (checked.clean !== m.text.trim()) {
+      redacted++;
+      changes.push(label + "遮蔽敏感內容");
+    }
+    let text = checked.clean;
+    if (text.length > 4000) {
+      text = text.slice(0, 4000).replace(/[\uD800-\uDBFF]$/, "");
+      truncated++;
+      changes.push(label + "超過長度限制，截短");
+    }
+    list.push({ from: m.from === "user" ? "user" : "char", text, at: Number(m.at) });
+  }
+  return { list, skipped: raw.length - list.length, redacted, truncated, changes };
+}
+globalThis.ywHistoryPreview = raw => {
+  const { list, changes } = ywHistoryPlan(raw);
+  return { count: list.length, changes };
+};
 function ywLabConflicts(profile, question) {
   const warnings = [];
   const fields = [
@@ -43187,17 +43221,10 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     if (old.length > 8 || old.some(m => m.sender === "user" || m.deleted_at != null || st(m.meta, {}).imported))
       return c.json({ error: "只能匯入尚未聊過的新對話" }, 400);
     if (ywBlkMsg(A, { conversationId: cid, sender: ch })) return c.json({ error: "無法匯入已封鎖角色的對話" }, 400);
-    const raw = Array.isArray(E?.messages) ? E.messages : [], list = [], scanner = ywPM();
-    let redacted = 0, note = "";
+    let list, skipped, redacted, truncated, note = "";
     try {
-      for (const m of raw.slice(-200)) {
-        if (typeof m?.text !== "string" || !m.text.trim()) continue;
-        const checked = scanner.secrets(m.text.trim());
-        if (checked.hard || !checked.clean.trim()) continue;
-        if (checked.clean !== m.text.trim()) redacted++;
-        list.push({ sender: m.from === "user" ? "user" : ch, text: checked.clean.slice(0, 4000), at: Number(m.at) });
-      }
-      const checked = scanner.secrets(String(E?.note || "").trim());
+      ({ list, skipped, redacted, truncated } = ywHistoryPlan(Array.isArray(E?.messages) ? E.messages : []));
+      const checked = ywPM().secrets(String(E?.note || "").trim());
       if (!checked.hard) note = checked.clean.slice(0, 80);
     } catch {
       return c.json({ error: "無法檢查聊天內容，未匯入" }, 503);
@@ -43219,7 +43246,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
         }
         list.forEach((m, k) => {
           last = real ? Math.max(m.at, last + 1) : divider - (list.length - k) * 60000;
-          insert(m.sender, "text", m.text, last);
+          insert(m.from === "user" ? "user" : ch, "text", m.text, last);
         });
         insert("system", "system", note || "— 以上是匯入的聊天記錄，接下來的對話由 AI 延續 —", divider);
         A.db.run("UPDATE conversations SET last_message_at = ?, last_read_at = ? WHERE id = ?", old.at(-1)?.created_at ?? divider, now, cid);
@@ -43228,7 +43255,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
       return c.json({ error: "聊天匯入失敗，原對話已保留" }, 500);
     }
     for (const message of added) A.bus.publish({ type: "message", message });
-    return c.json({ ok: true, count: list.length, skipped: raw.length - list.length, redacted });
+    return c.json({ ok: true, count: list.length, skipped, redacted, truncated });
   }), i.get("/api/characters/:id/visit", (c) => {
     // 串門：這位角色可以去找的朋友（你其他的角色；拉黑、刪除好友的不列）、備註、多常自己去
     const ch = zA(A.db, c.req.param("id"));

@@ -508,6 +508,16 @@
       (small ? '' : '<div class="tabs" style="background:' + t.bar + '"><span>朋友圈</span><span>相簿</span><span>收藏</span></div>') +
       '<div class="ft">' + (s.private ? '私人帳號 · 僅好友可見' : '公開帳號') + ' · AI 虛擬角色</div></div>';
   }
+  function historyPreview(d) {
+    if (!Array.isArray(d.history) || !d.history.length) return '';
+    try {
+      var plan = window.parent.ywHistoryPreview(d.history);
+      var summary = '預計匯入 ' + plan.count + ' / ' + d.history.length + ' 則聊天記錄';
+      if (!plan.changes.length) return '<p class="cr-note">' + summary + '</p>';
+      return '<details class="cr-warn"><summary>' + summary + ' · 查看處理明細</summary>' +
+        plan.changes.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') + '</details>';
+    } catch (e) { return '<p class="cr-warn">目前無法預覽聊天記錄，請先確認匯入內容。</p>'; }
+  }
   function charCard() {
     var d = S.d, sub = [d.gender && d.gender !== '未設定' ? d.gender : '', d.age ? d.age + ' 歲' : '', d.occupation].filter(Boolean).join(' · ');
     var tags = d.tags.slice(0, 4).concat(d.mbti ? [d.mbti] : []);
@@ -659,6 +669,7 @@
     var cur = nav.querySelector('[aria-current="true"]');
     if (cur) { try { nav.scrollLeft = Math.max(0, cur.offsetLeft - 140); } catch (e) { /* 略過 */ } }
     var h = '<div><div class="cr-step-h"><small>' + (i + 1) + ' / ' + SECS.length + '</small><h2>' + S0[1] + '</h2>' + '<p><span data-saved>' + (ED ? ED.state : draftLabel(d)) + '</span></p></div>';
+    if (!ED) h += historyPreview(d);
     h += advSection(d.sec);
     if (ED && ED.after) h += ED.after(d.sec);
     if (i === SECS.length - 1 && !ED) h += shareCard();
@@ -892,6 +903,7 @@
       '<p>' + (x.opening ? 'TA 已經傳了第一句話給你。' : '去打個招呼吧。') + (x.growth === false ? '養成模式關著：通話、視訊都可以直接用。' : '關係會跟著你們的相處慢慢往前走。') + '</p>' +
       (x.id && EXT.acts.cset ? '<p class="cr-note">之後想改名字、頭像、人設，按下面的「角色設定」；在聊天室點 TA 的頭像也找得到。</p>' : '') +
       (x.failedMemories ? '<p class="cr-warn" role="alert">角色已建立，有 ' + x.failedMemories + ' 則初始記憶未確認寫入。請到記憶館核對後補上，不必重新建立角色。</p>' : '') +
+      (x.truncated ? '<p class="cr-warn">聊天記錄截短 ' + x.truncated + ' 則。</p>' : '') +
       (x.skipped || x.redacted ? '<p class="cr-warn">聊天記錄略過 ' + (x.skipped || 0) + ' 則，遮蔽敏感內容 ' + (x.redacted || 0) + ' 則。</p>' : '') +
       (x.hist ? '<p class="cr-note">已經把 ' + x.hist + ' 則聊天記錄帶進你們的對話，TA 會接著聊下去。</p>' : x.histErr ? '<p class="cr-warn">' + esc(x.histErr) + '（角色已經建好）</p>' : '') +
       (x.share === 'wait' ? '<p class="cr-note" data-pubst="wait">正在公開到角色庫…</p>'
@@ -1206,10 +1218,10 @@
       return Promise.all(jobs).then(function (results) {
         failedMemories = results.filter(function (m) { return !m || !m.id || m.id === 'mem_off'; }).length;
         // 從 DeepSeek 等匯入的聊天記錄：放進新對話（記錄 → 分隔線 → 開場白）
-        var hs = Array.isArray(d.history) ? d.history.filter(function (m) { return m && m.text; }) : [];
+        var hs = Array.isArray(d.history) ? d.history : [];
         if (!hs.length || !conv) return { ch: ch, conv: conv };
         return api('/api/conversations/' + encodeURIComponent(conv) + '/history', { body: { messages: hs, source: d.historySource || 'import', note: d.historyNote || '' } })
-          .then(function (r) { return { ch: ch, conv: conv, hist: (r && r.count) || 0, skipped: r.skipped, redacted: r.redacted }; }, function (e) { return { ch: ch, conv: conv, histErr: (e && e.message) || '聊天記錄沒有帶進去' }; });
+          .then(function (r) { return { ch: ch, conv: conv, hist: (r && r.count) || 0, skipped: r.skipped, truncated: r.truncated, redacted: r.redacted }; }, function (e) { return { ch: ch, conv: conv, histErr: (e && e.message) || '聊天記錄沒有帶進去' }; });
       });
     }).then(function (x) {
       // 角色卡帶了玩家原本的介面設定（救回遺失資料用）：問過再套用，只收介面類的鍵；聊天室外觀裡舊角色的那一格換成新角色
@@ -1239,7 +1251,7 @@
       dropDraft(d.id);
       try { localStorage.setItem('warmth.create.done', '1'); } catch (e) { /* 略過 */ }
       if (EXT.created) { try { EXT.created(x.ch, d); } catch (e) { /* 略過：沒記到建立時的內容，角色設定會從角色資料讀回來 */ } }
-      S.done = { failedMemories: failedMemories, id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, skipped: x.skipped, redacted: x.redacted, histErr: x.histErr || '' };
+      S.done = { failedMemories: failedMemories, id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, skipped: x.skipped, truncated: x.truncated, redacted: x.redacted, histErr: x.histErr || '' };
       S.busy = ''; S.view = 'done'; render();
       if (d.pub) publishLib(d, x.ch, S.done);
     }).catch(function (e) {
@@ -1648,7 +1660,7 @@
     openChat: openChat, create: create, saveDraft: saveDraft, openSheet: openSheet, closeSheet: closeSheet, clip: clip, mono: mono, F: F, sec: sec,
     main: main, foot: foot, RT: RT, REL: REL, RELS: RELS, TAGS: TAGS, WORLDS: WORLDS, lsGet: lsGet, lsSet: lsSet, paintImgs: paintImgs, imgURL: imgURL, HKEY: HKEY,
     // 角色設定（create-edit.js）用
-    reviewCharacter: reviewCharacter, toPayload: toPayload, validate: validate, extraList: extraList, EXTRA_HEAD: EXTRA_HEAD, SECS: SECS, DIMS: DIMS, MOODS: MOODS, AUTO: AUTO, GENDERS: GENDERS, STYLES: STYLES,
+    historyPreview: historyPreview, reviewCharacter: reviewCharacter, toPayload: toPayload, validate: validate, extraList: extraList, EXTRA_HEAD: EXTRA_HEAD, SECS: SECS, DIMS: DIMS, MOODS: MOODS, AUTO: AUTO, GENDERS: GENDERS, STYLES: STYLES,
     publishLib: publishLib, goBack: goBack, leave: leave, chars: chars, ageNum: ageNum, voicePick: VP, hostFetch: hostFetch,
     TAG_MAX: TAG_MAX, SECRET_MAX: SECRET_MAX, SECRET_LEN: SECRET_LEN, HIGH_CAP: HIGH_CAP, FREE_PRO_MAX: FREE_PRO_MAX, isMember: isMember
   };
