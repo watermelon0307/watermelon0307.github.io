@@ -53,3 +53,18 @@ assert.deepEqual(traced.rows[4].matched,[])
 assert.deepEqual(ids(traced),ids(select(debugData,sample)))
 assert.equal(select(debugData,sample).warnings,undefined)
 console.log('世界書命中詞、過度觸發、權限與輪次追蹤通過')
+
+import {semanticScores} from '../../os/world-engine.js'
+import vectors from '../../os/vecmem.js'
+const items=[entry('cat','貓咪',{content:'貓咪和寵物'}),entry('sky','雲朵',{content:'天氣晴朗'}),hidden,
+  entry('ai','喵星人',{source:'AI'}),entry('deleted','喵星人',{deleted:true})]
+const context={debug:true,character:'speaker',messages:[{source:'使用者',text:'喵星人'}]}
+const testResult=select({books:[{enabled:true,entries:items}]},context)
+const before=JSON.stringify(testResult)
+const scores=semanticScores(testResult.rows,items,context.messages,vectors)
+assert.deepEqual([...scores.keys()],['cat','sky'])
+assert.ok(scores.get('cat')>scores.get('sky'))
+assert.equal(semanticScores(testResult.rows,items,[],vectors).size,0)
+assert.equal(semanticScores(testResult.rows,items,context.messages,null).size,0)
+assert.equal(JSON.stringify(testResult),before)
+console.log('本機語義分數、來源與角色隔離、唯讀預覽通過')

@@ -1,4 +1,4 @@
-import {tokens,positions,evaluate,insert} from './world-engine.js'
+import {tokens,positions,evaluate,insert,semanticScores} from './world-engine.js'
 const $=s=>document.querySelector(s), main=$('main'), W=window.WOS
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const city=new URLSearchParams(location.search)
@@ -156,8 +156,9 @@ async function preview(){
     const prompt=messages.map(m=>({role:m.source==='AI'?'assistant':'user',content:m.text}))
     insert(prompt,active)
     const warnings=result.warnings.map(w=>`<p role="status">關鍵詞過度觸發警告 · 「${esc(w.word)}」符合 ${w.count} 條候選，建議加入次級條件。</p>`).join('')
-    const trace=r=>`<small>優先級 ${r.priority} · ${r.level?'遞迴第 '+r.level+' 層':'直接判定'}${r.matched.length?' · 命中詞：'+esc(r.matched.join('、')):''}</small><small>持續 ${r.remaining} → ${r.nextLeft} 輪 · 冷卻 ${r.cooling} → ${r.nextCool} 輪</small>`
-    $('#results').innerHTML=`<small>${comparison?esc(selectedCase.name)+' · '+comparison+' · ':''}本書${b.enabled?"":"（模擬啟用）"} · 第 ${round} 輪 · ${active.length} / ${rows.length} 命中</small><progress max="${budget}" value="${used}"></progress>預估 ${used} / ${budget} T${warnings}${rows.map(r=>`<div class="row ${r.cost?'hit':''}"><b>${esc(r.title)}</b><small>${esc(r.reason)} · ${r.cost} T</small>${trace(r)}</div>`).join('')}<details><summary>對話與注入預覽</summary><pre>${esc(JSON.stringify(prompt,null,2))}</pre></details>`
+    const scores=semanticScores(rows,b.entries,messages,window.YWVecMem)
+    const trace=r=>`<small>語義匹配 ${scores.has(r.id)?scores.get(r.id).toFixed(3):"未評分"} · 優先級 ${r.priority} · ${r.level?'遞迴第 '+r.level+' 層':'直接判定'}${r.matched.length?' · 命中詞：'+esc(r.matched.join('、')):''}</small><small>持續 ${r.remaining} → ${r.nextLeft} 輪 · 冷卻 ${r.cooling} → ${r.nextCool} 輪</small>`
+    $('#results').innerHTML=`<small>${comparison?esc(selectedCase.name)+' · '+comparison+' · ':''}本書${b.enabled?"":"（模擬啟用）"} · 第 ${round} 輪 · ${active.length} / ${rows.length} 命中</small><progress max="${budget}" value="${used}"></progress>預估 ${used} / ${budget} T<small>本機概念向量餘弦相似度（−1 至 1），僅供參考，不影響注入。無可用上下文或未進入掃描時不評分。</small>${warnings}${rows.map(r=>`<div class="row ${r.cost?'hit':''}"><b>${esc(r.title)}</b><small>${esc(r.reason)} · ${r.cost} T</small>${trace(r)}</div>`).join('')}<details><summary>對話與注入預覽</summary><pre>${esc(JSON.stringify(prompt,null,2))}</pre></details>`
   }catch(err){if(id===serial)$('#results').textContent=err.message}
 }
 function open(x,settings=false){

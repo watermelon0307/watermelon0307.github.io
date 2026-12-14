@@ -28,6 +28,7 @@ export function select(data,ctx,state={},random=Math.random){
       }
       const fold=x=>e.sensitive?x:x.toLowerCase()
       const history=ctx.messages.slice(-Math.max(1,bound(e.scan,40,4))).filter(m=>!e.source||e.source==='全部'||e.source===m.source)
+      if(ctx.debug)row.sourceWindow={scan:Math.max(1,bound(e.scan,40,4)),source:e.source||'全部'}
       const matches=(m,k)=>fold(m.text).includes(fold(k))
       const any=k=>history.some(m=>matches(m,k))
       if(words(e.exclude).some(any)){deny('命中排除詞');continue}
@@ -128,3 +129,28 @@ export function evaluate(data,ctx,state,seed){
 }
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope)
   self.onmessage=ev=>self.postMessage(evaluateTurn(...ev.data))
+
+// 僅供單次除錯預覽。使用本機概念向量，不讀取記憶索引或改變觸發結果。
+export function semanticScores(rows,entries,messages,vectors){
+  const scores=new Map(), windows=new Map()
+  if(!vectors?.embedLocal||!vectors?.cos)return scores
+  const byId=new Map(entries.map(e=>[e.id,e]))
+  for(const row of rows){
+    const entry=byId.get(row.id)
+    if(!entry||!row.sourceWindow)continue
+    const {scan,source}=row.sourceWindow
+    const key=JSON.stringify([scan,source])
+    if(!windows.has(key)){
+      const text=messages.slice(-scan).filter(m=>source==='全部'||m.source===source)
+        .map(m=>m.text).join('\n').trim()
+      windows.set(key,text?vectors.embedLocal(text):null)
+    }
+    const query=windows.get(key)
+    if(!query)continue
+    const target=[entry.title,entry.regex?'':entry.keys,entry.content].filter(Boolean).join('\n')
+    if(!target.trim())continue
+    const score=vectors.cos(query,vectors.embedLocal(target))
+    if(Number.isFinite(score))scores.set(row.id,Math.max(-1,Math.min(1,score)))
+  }
+  return scores
+}

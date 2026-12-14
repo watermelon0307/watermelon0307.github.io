@@ -62,6 +62,7 @@ try {
   await click('.mobile [data-action=test]')
   await studio.locator('.hit').first().waitFor()
   assert.equal(await studio.locator('.hit').count(),4)
+  assert.match(await text("#results"),/語義匹配 -?[01]\.\d{3}/)
   assert.match(await text("#results"),/優先級/)
   assert.match(await text("#results"),/冷卻/)
   assert.match(await text("#results"),/命中詞/)
