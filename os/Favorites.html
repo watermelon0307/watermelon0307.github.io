@@ -299,7 +299,11 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
 #events header,#events footer,#events .month {display:flex;justify-content:space-between;align-items:center;gap:8px}
 #events h2 {margin:0;font-size:21px}
 #events button {padding:10px 12px;border-radius:12px;font:inherit;background:#594459;color:white;min-height:40px}
-#events input:not([type=checkbox]),#events select {box-sizing:border-box;width:100%;min-width:0;margin:8px 0;padding:10px;border-radius:10px;border:1px solid #c8b7af;background:white;color:inherit;font:inherit}
+#greeting {margin:16px 0;padding:12px;background:#f6eee3;border-radius:12px}
+#greeting summary {cursor:pointer;font-weight:600}
+#greeting canvas {display:block;width:100%;max-width:300px;height:auto;margin:12px auto}
+#greeting button:disabled {opacity:.45}
+#events textarea,#events input:not([type=checkbox]),#events select {box-sizing:border-box;width:100%;min-width:0;margin:8px 0;padding:10px;border-radius:10px;border:1px solid #c8b7af;background:white;color:inherit;font:inherit}
 #events .month button {flex:none}
 #events .week,#event-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:3px}
 #events .week {font-size:13px;color:#845845;margin:8px 0}
@@ -395,11 +399,21 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
     <label>類別<select name="kind"></select></label>
     <label>首次日期<input name="date" type="date" min="1000-01-01" max="9999-12-31" required></label>
     <label><input name="yearly" type="checkbox">每年同日（2 月 29 日只在閏年出現）</label>
+    <details id="greeting">
+      <summary>編輯節日賀卡</summary>
+      <label>節日主題<select name="theme"></select></label>
+      <label>祝福<textarea name="greeting" rows="3" maxlength="140" placeholder="寫下想說的話"></textarea></label>
+      <label>署名（選填）<input name="signature" maxlength="24"></label>
+      <canvas width="960" height="1200" role="img"></canvas>
+      <button type="button" data-png>下載 PNG</button>
+      <p>儲存活動時一併保存賀卡。清空祝福再儲存即可移除賀卡。</p>
+    </details>
     <footer><button type="button" data-cancel>取消</button><button type="button" data-delete>刪除</button><button type="submit">儲存</button></footer>
   </form>
   <output role="alert"></output>
   <label><input type="checkbox" id="event-remind">開啟資料館時提醒今天的活動</label>
 </dialog>
+<script src="event-card.js"></script>
 <script src="archive-events.js"></script>
 <script>
 (function () {

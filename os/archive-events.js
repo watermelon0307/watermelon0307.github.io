@@ -27,6 +27,7 @@
   }
   const dialog=document.querySelector('#events');
   const find=s=>dialog.querySelector(s), form=find('form'), error=find('output');
+  const greeting=window.eventCard(form);
   let day,editing;
   for(const name of kinds) form.elements.kind.add(new Option(name,name));
   function write(change){
@@ -45,6 +46,7 @@
     form.elements.kind.value=item?.kind||'自訂活動';
     form.elements.date.value=item?.date||day;
     form.elements.yearly.checked=!!item?.yearly;
+    greeting.load(item,day);
     find('[data-delete]').hidden=!item;
     form.hidden=false;
     form.elements.title.focus();
@@ -80,7 +82,7 @@
     for(const item of data.events.filter(x=>matches(x,day))){
       const b=document.createElement('button');
       b.type='button';
-      b.textContent=item.kind+' · '+item.title+(item.yearly?'　每年':'');
+      b.textContent=item.kind+' · '+item.title+(item.yearly?'　每年':'')+(item.card?'　✉ 賀卡':'');
       b.onclick=()=>edit(item);
       list.append(b);
     }
@@ -110,13 +112,16 @@
     e.preventDefault();
     const fields=form.elements,title=fields.title.value.trim();
     if(!title){error.textContent='請填寫活動名稱';return;}
-    change({id:editing?.id||crypto.randomUUID(),title,kind:fields.kind.value,date:fields.date.value,yearly:fields.yearly.checked});
+    const card=greeting.value();
+    if(card && !greeting.draw()){error.textContent='請減少賀卡換行';return;}
+    if(editing?.card && !card && !confirm('移除此活動的賀卡？')) return;
+    change({...editing,card,id:editing?.id||crypto.randomUUID(),title,kind:fields.kind.value,date:fields.date.value,yearly:fields.yearly.checked});
   };
   find('[data-delete]').onclick=()=>{
-    if(editing && confirm('刪除「'+editing.title+'」及其每年重複的活動？無法復原。')) change(null);
+    if(editing && confirm('刪除「'+editing.title+'」及其重複活動和賀卡？無法復原。')) change(null);
   };
   find('[data-close]').onclick=()=>dialog.close();
-  dialog.onclose=()=>{editing=null;form.reset();find('#event-list').replaceChildren();find('#event-grid').replaceChildren();};
+  dialog.onclose=()=>{greeting.clear();editing=null;form.reset();find('#event-list').replaceChildren();find('#event-grid').replaceChildren();};
   document.querySelector('#event-open').onclick=()=>{day=today();render();dialog.showModal();};
   window.addEventListener('storage',e=>{if(e.key===key){reminder();if(dialog.open && form.hidden)render();}});
   document.addEventListener('visibilitychange',reminder);
