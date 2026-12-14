@@ -779,6 +779,27 @@
   }
 
   // ---------- 點擊 ----------
+  import('./context-menu.js').then(({registerMenu})=>{
+    registerMenu('.hb-card .hb-cover[data-id]',node=>{
+      const id=node.dataset.id,c=S.byId[id];
+      if(!c||!root.contains(node))return [];
+      const own=c.src==='mine';
+      const editable=own||(c.added&&c.src!=='community');
+      const star=node.closest('.hb-card').querySelector('.hb-star');
+      return [
+        {label:'查看資料',icon:'ⓘ',run:()=>node.click()},
+        {label:own||c.added?'開始聊天':'認識並開始聊天',icon:'↗',
+          disabled:S.live?'':'請在 WARMTH OS 開啟',run:()=>enter(id,null)},
+        {label:isFav(id)?'取消收藏':'收藏角色',icon:'☆',disabled:star?'':'無法收藏',
+          run:()=>star.click()},
+        {label:'收藏到資料夾',run:()=>H.favEdit(id),disabled:H.favEdit?'':'載入中'},
+        {label:'管理角色',icon:'✎',disabled:!S.live?'請在 WARMTH OS 開啟':
+          editable?'':c.src==='community'?'社群角色請至創作者頁':'請先認識角色',
+          run:()=>openCharSet(own?c.rid:c.chId||c.rid)}
+      ];
+    });
+    root.dataset.avatarMenu='ready';
+  }).catch(()=>{ /* 舊離線快取保留卡片更多動作 */ });
   function cardMenu(b) {
     var id = b.getAttribute('data-id'), c = S.byId[id]; if (!c) return;
     var items = [
