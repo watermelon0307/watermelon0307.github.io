@@ -26901,7 +26901,7 @@ ${A.join(`
 `)}` : "";
 }
 function y$(e) {
-  const A = (n) => String(n).padStart(2, "0"), t = e.now, i = ["【情境｜只有你看得到】", `現在：${t.getFullYear()}-${A(t.getMonth() + 1)}-${A(t.getDate())}（${e.weekday}）${A(t.getHours())}:${A(t.getMinutes())}`];
+  const A = (n) => String(n).padStart(2, "0"), t = e.now, i = ["【情境｜只有你看得到】", `現在：${t.getFullYear()}-${A(t.getMonth() + 1)}-${A(t.getDate())}（${e.weekday}）${A(t.getHours())}:${A(t.getMinutes())}`, "聊天紀錄裡的〔今天 08:30〕〔昨天 23:10〕是系統標的傳送時間：標記下面那幾則都是那個時候傳的，最後一個標記之後的就是剛剛的對話。說「剛剛／昨天／前幾天」要照這個來，不要把剛剛傳的東西說成昨天的；回覆時不要寫出這種標記。"];
   return e.localTime && i.push(`你那邊的時間：${e.localTime}（上面是對方那邊的時間）`), e.activity && i.push(`你現在在：${e.activity}`), e.nowBlock && i.push(e.nowBlock), e.episodes && i.push(e.episodes), e.thread && i.push(`上次聊到：${e.thread}`), e.profile && i.push(e.profile), e.memories && i.push(`你想起的相關回憶：
 ${e.memories}`), e.fixes && i.push(e.fixes), e.unresolved?.length && i.push(`你們之間還沒結束的事：
 ${e.unresolved.map((n) => `- ${n}`).join(`
@@ -35141,7 +35141,25 @@ function ywQLine(meta, from, A, n, t, i) {
   const one = (x) => x.gone ? `一則${x.gone === "recalled" ? "已撤回" : "已刪除"}的訊息` : `${who(x)}說的「${String(x.part || x.text || "").slice(0, 60)}」`;
   return qs.length > 1 ? `一次回覆 ${qs.length} 則：${qs.map(one).join("、")}` : `回覆${one(q)}${q.part ? "（只引用了這一段）" : ""}`;
 }
-function $iA(e, A, t, i, n, s, a = 3) {
+// 時間標記（12/14 內測：剛傳的表情包，TA 說成「昨天那隻小病貓」）：聊天紀錄本來每則都沒有時間，模型分不出哪些是剛剛、哪些是昨天。
+// 第一則、換了一天、或隔了 90 分鐘以上，前面插一行「〔今天 08:30〕」（以現在為準的相對日子），一律用對方那一側（user）的身分，TA 不會學著寫在自己的訊息裡
+function ywHistStamp(ts, now) {
+  const d = new Date(ts), n = new Date(now), p = (x) => String(x).padStart(2, "0"), hm = `${p(d.getHours())}:${p(d.getMinutes())}`;
+  const day = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  const wk = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"][d.getDay()];
+  const label = day <= 0 ? "今天" : day === 1 ? "昨天" : day === 2 ? "前天" : day < 7 ? `${day} 天前（${wk}）` : d.getFullYear() === n.getFullYear() ? `${d.getMonth() + 1}/${d.getDate()}（${wk}）` : `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+  return `〔${label} ${hm}〕`;
+}
+function $iA(e, A, t, i, n, s, a = 3, nw = 0) {
+  let ywLastT = 0;
+  const ywStamp = (C) => {   // 這一則前面要不要先標時間
+    const ts = Number(C.createdAt);
+    if (!nw || !(ts > 0)) return;
+    const prev = ywLastT;
+    ywLastT = ts;
+    if (prev && new Date(prev).toDateString() === new Date(ts).toDateString() && ts - prev < 90 * 6e4) return;
+    g("user", { type: "text", text: ywHistStamp(ts, nw) });
+  };
   const r = [], g = (C, B) => {
     const c = r[r.length - 1];
     if (c && c.role === C) {
@@ -35155,11 +35173,13 @@ function $iA(e, A, t, i, n, s, a = 3) {
     if (!n && C.meta && C.meta.visit && typeof C.meta.visit == "object") {
       const ywV = ywVisitHist(C, A, i);
       if (ywV) {
-        ywV.role && g(ywV.role, { type: "text", text: ywV.text });
+        ywV.role && (ywStamp(C), g(ywV.role, { type: "text", text: ywV.text }));
         continue;
       }
     }
     if (C.kind === "system" || C.kind === "tool" || C.kind === "thinking") continue;
+    if (C.meta.recalled && !(C.sender === A && !n)) { ywStamp(C); }
+    else if (C.kind === "image" || C.kind === "sticker" || C.kind === "action" || C.kind === "call" || C.content) ywStamp(C);
     const B = C.sender === "user" ? "user" : C.sender === A && !n ? "assistant" : "user", c = C.sender === "user" ? n ? `${i}：` : "" : C.sender === A && !n ? "" : `${t.get(C.sender) ?? "某人"}：`;
     if (C.kind === "image") {
       const d = I.has(C.id) && s ? ywStkStill.pick(String(C.content), s) : null;   // 動圖給第一格（靜態圖照舊）
@@ -35406,7 +35426,7 @@ function ywStyleWrap(e, ch, conv, mode, cfg, user, crisis, sys) {
 async function Ul(e, A) {
   const { conv: t, character: i } = A, n = e.data.tuning.chat, s = ot(e.db), a = s.nickname || s.name || "你", r = A.ywVisit ? "chat" : t.settings.mode ?? (t.type === "story" ? "novel" : "chat"), g = n.modes[r], I = A.turnId ?? Ze("t_"), C = A.variant ?? 0;
   A.turnId || e.db.run("INSERT INTO turns(id, conversation_id, created_at) VALUES(?,?,?)", I, t.id, e.now().getTime());
-  const B = A.allowActions ?? t.type === "direct", c = t.type === "direct", E = ywStyleWrap(e, i, t, r, g, i.data?.speech?.callUser || a, A.crisis, Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: c ? yS(e, i.id) : [], stageLines: c ? ywTone.add([...QY(e, i), ...ywCplLines(e, i)], i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose", pmKeep: c ? ywPMKeep(e, i.id) : [] })), d = ywSealCut(t, ta(e.db, t.id, A.historyBefore ?? null, Math.max(6, Math.min(120, Number(t.settings?.contextSize) || n.historyMessages)))), f = e.llm.get({ characterId: i.id }), m = $iA(d, i.id, /* @__PURE__ */ new Map([[i.id, i.name]]), a, false, f.vision ? (hA) => atA(e, hA) : void 0);
+  const B = A.allowActions ?? t.type === "direct", c = t.type === "direct", E = ywStyleWrap(e, i, t, r, g, i.data?.speech?.callUser || a, A.crisis, Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: c ? yS(e, i.id) : [], stageLines: c ? ywTone.add([...QY(e, i), ...ywCplLines(e, i)], i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose", pmKeep: c ? ywPMKeep(e, i.id) : [] })), d = ywSealCut(t, ta(e.db, t.id, A.historyBefore ?? null, Math.max(6, Math.min(120, Number(t.settings?.contextSize) || n.historyMessages)))), f = e.llm.get({ characterId: i.id }), m = $iA(d, i.id, /* @__PURE__ */ new Map([[i.id, i.name]]), a, false, f.vision ? (hA) => atA(e, hA) : void 0, 3, e.now().getTime());
   const ywWh = c && !A.ywVisit && !A.crisis ? ywWhisperNote(d) : "";
   A.directorNote && m.push({ role: "user", content: `${Eq}${A.directorNote}` }), (!m.length || m[m.length - 1].role !== "user") && m.push({ role: "user", content: `${Eq}自然地接著聊。` });
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
@@ -36230,7 +36250,7 @@ async function lRA(e, A, t, i, n, s) {
 }
 // 聊天紀錄裡給模型看的註記（「（回覆「…」）」「（剛剛…）」）模型有時會照抄到自己的訊息開頭：送出前拿掉
 function ywStripNote(t) {
-  return String(t || "").replace(/^\s*[（(]\s*(?:回覆|回复|剛剛|刚刚)[^）)]{0,60}[）)]\s*/, "").trim();
+  return String(t || "").replace(/^\s*〔[^〕\n]{0,24}\d{1,2}:\d{2}〕\s*/, "").replace(/^\s*[（(]\s*(?:回覆|回复|剛剛|刚刚)[^）)]{0,60}[）)]\s*/, "").trim();
 }
 class IRA {
   lines = [];
