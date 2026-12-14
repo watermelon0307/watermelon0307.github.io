@@ -113,6 +113,36 @@ async function run(BR) {
   ok(made.status === 200 && made.body && made.body.character, '建立角色', made);
   const cid = made.body.character.id, conv = made.body.conversationId;
 
+  if (process.env.SEARCH_LANG_ONLY) {
+    const raw='餘溫 🌸 ｶﾞｯｺｳ 한글 ＡＢＣ <img> %_';
+    await p.evaluate(([id,text])=>{
+      window.YWVecMem._app().db.run('INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?,?,?)','m_search',id,null,0,'user','text',text,'{}',Date.now());
+    },[conv,raw]);
+    await sleep(550);
+    for(const query of ['がっこう','ガッコウ','한글'.normalize('NFD'),'한글 abc','%_','餘溫 🌸','%x']){
+      for(const kind of ['','&kind=text']){
+        const r=await api(p,'/api/conversations/'+conv+'/search?q='+encodeURIComponent(query)+kind);
+        ok(r.status===200 && Array.isArray(r.body) && r.body.some(m=>m.text===raw)===(query!=='%x'),'資料庫查詢 '+query+kind,r);
+      }
+    }
+    const result=await p.evaluate(text=>{
+      const field=document.createElement('input'),view=document.createElement('div');
+      document.body.append(field,view);
+      let count=0;
+      WarmthSearch.bind(field,()=>count++);
+      field.dispatchEvent(new CompositionEvent('compositionstart'));
+      const enter=()=>field.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true}));
+      const ime=enter();
+      field.dispatchEvent(new CompositionEvent('compositionend'));
+      const confirm=enter();
+      view.innerHTML=WarmthSearch.mark(text,'がっこう 한글 abc',s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;'));
+      return [count,ime,confirm,view.textContent,view.querySelector('mark')?.textContent,!!view.querySelector('img')];
+    },raw);
+    ok(JSON.stringify(result)===JSON.stringify([1,true,false,raw,'ｶﾞｯｺｳ 한글 ＡＢＣ',false]),'組字不送出，標亮保留原字與跳脫',result);
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();
+    return;
+  }
   if(process.env.EVENT_REPLY_ONLY){
     p.setDefaultTimeout(7000);
     const actor=await api(p,'/api/characters',{body:{name:'小星',data:{age:25,occupation:'太空站觀測員'}}});

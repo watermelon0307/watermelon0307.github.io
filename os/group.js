@@ -707,7 +707,7 @@
       if (k === 'go') doSearch();
       else if (k === 'hit') { closeSheet(); var id = b.getAttribute('data-id'), el = document.querySelector('.g-msg[data-mid="' + id + '"]'); if (el) { if (STK) STK.release(); el.scrollIntoView({ block: 'center', behavior: REDUCE ? 'auto' : 'smooth' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1600); } else toast('這則在比較早的紀錄裡'); }
     });
-    var inp = $('[data-in="sq"]'); if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
+    var inp = $('[data-in="sq"]'); if (inp) WarmthSearch.bind(inp, doSearch);
     if (q0) doSearch();
   }
   function doSearch() {
@@ -715,13 +715,13 @@
     if (!g || !box) return;
     if (!q && !d) { box.innerHTML = '<p class="g-hint">輸入關鍵字或選日期</p>'; return; }
     box.innerHTML = '<p class="g-hint">搜尋中…</p>';
-    var p = d ? api('/api/conversations/' + encodeURIComponent(g.id) + '/messages?limit=100&before=' + (new Date(d + 'T00:00:00').getTime() + 864e5)).then(function (rows) { var s0 = new Date(d + 'T00:00:00').getTime(); return (rows || []).filter(function (m) { return m.createdAt >= s0 && (m.kind === 'text' || m.kind === 'voice') && (!q || String(m.content).indexOf(q) >= 0); }).map(function (m) { return { id: m.id, sender: m.sender, text: m.content, createdAt: m.createdAt }; }); })
+    var p = d ? api('/api/conversations/' + encodeURIComponent(g.id) + '/messages?limit=100&before=' + (new Date(d + 'T00:00:00').getTime() + 864e5)).then(function (rows) { var s0 = new Date(d + 'T00:00:00').getTime(); return (rows || []).filter(function (m) { return m.createdAt >= s0 && (m.kind === 'text' || m.kind === 'voice') && (!q || WarmthSearch.fold(m.content).includes(WarmthSearch.fold(q))); }).map(function (m) { return { id: m.id, sender: m.sender, text: m.content, createdAt: m.createdAt }; }); })
       : api('/api/conversations/' + encodeURIComponent(g.id) + '/search?q=' + encodeURIComponent(q));
     p.then(function (r) {
       var arr = (Array.isArray(r) ? r : []).slice(0, 60);
       if (!arr.length) { box.innerHTML = '<p class="g-hint">沒有找到' + (q ? '「' + esc(q) + '」' : '') + '</p>'; return; }
       box.innerHTML = '<p class="g-hint">找到 ' + arr.length + ' 則</p>' + arr.map(function (m) {
-        var t = esc(m.text || m.content || ''); if (q) t = t.split(esc(q)).join('<mark>' + esc(q) + '</mark>');
+        var t = WarmthSearch.mark(m.text || m.content, q, esc);
         return '<button type="button" class="g-hit" data-sx="hit" data-id="' + esc(m.id) + '"><span><b>' + esc(m.sender === 'user' ? '你' : nameOf(m.sender)) + '</b><em>' + esc(dayLabel(m.createdAt) + ' ' + hm(m.createdAt)) + '</em></span><p>' + t + '</p></button>';
       }).join('');
     }, function (e) { box.innerHTML = '<p class="g-hint">搜尋失敗：' + esc(e.message) + '</p>'; });

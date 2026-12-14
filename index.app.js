@@ -2543,6 +2543,10 @@ class RIA {
     return this.owner.dirty(), { changes: this.owner.db.getRowsModified(), lastInsertRowid: 0 };
   }
 }
+// 新舊快取交替時，搜尋輔助檔缺失仍可開啟資料庫與比對一般文字。
+function ywSearchFold(value) {
+  return window.WarmthSearch?.fold(value) ?? String(value ?? "").toLowerCase();
+}
 class FIA {
   db;
   key;
@@ -2553,6 +2557,7 @@ class FIA {
     this.key = A === ":memory:" ? "" : `sqlite:${A}`;
     const t = this.key ? zs.get(this.key) : void 0;
     this.db = t ? new _y.Database(t) : new _y.Database(), this.key && DD.add(this);
+    this.db.create_function("yw_fold", ywSearchFold);
   }
   exec(A) {
     const t = A.replace(/PRAGMA\s+(journal_mode|synchronous|busy_timeout)\s*=\s*\w+\s*;?/gi, ""), i = t.replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " "), n = /\b(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(i);
@@ -2584,6 +2589,7 @@ class FIA {
   async flush() {
     if (this.cancel(), !this.key || gF || this.inTx) return;
     const A = this.db.export();
+    this.db.create_function("yw_fold", ywSearchFold);
     zs.set(this.key, A), await AS(this.key, A);
   }
   close() {
@@ -40543,18 +40549,18 @@ function osA(e, A) {
 function ywSearchKind(e, A, q, kind) {
   const K = { text: "m.kind = 'text'", image: "(m.kind = 'image' OR (m.kind = 'action' AND json_extract(m.meta, '$.action.type') = 'photo'))", voice: "m.kind = 'voice'", sticker: "m.kind = 'sticker'", money: "(m.kind = 'action' AND json_extract(m.meta, '$.action.type') IN ('redpacket', 'transfer'))", quote: "json_extract(m.meta, '$.quote.id') IS NOT NULL", link: "m.content LIKE '%http%'" }[kind];
   if (!K) return RUA(e, A, q);
-  const n = String(q || "").trim().slice(0, 40), rows = e.db.all(`SELECT m.* FROM messages m LEFT JOIN turns t ON t.id = m.turn_id
+  const n = Array.from(String(q || "").trim()).slice(0, 40).join(""), rows = e.db.all(`SELECT m.* FROM messages m LEFT JOIN turns t ON t.id = m.turn_id
      WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant) AND ${K}
-       ${n ? "AND (m.content || ' ' || COALESCE(json_extract(m.meta, '$.caption'), '') || ' ' || COALESCE(json_extract(m.meta, '$.sub'), '')) LIKE ? ESCAPE '\\'" : ""}
-     ORDER BY m.created_at DESC LIMIT 120`, ...n ? [A, `%${vUA(n)}%`] : [A]);
+       ${n ? "AND instr(yw_fold(m.content || ' ' || COALESCE(json_extract(m.meta, '$.caption'), '') || ' ' || COALESCE(json_extract(m.meta, '$.sub'), '')), ?) > 0" : ""}
+     ORDER BY m.created_at DESC LIMIT 120`, ...n ? [A, ywSearchFold(n)] : [A]);
   return rows.map(ea).filter((a) => !a.meta.recalled).slice(0, 60).map((a) => ({ id: a.id, sender: a.sender, senderName: osA(e, a.sender), kind: a.kind, text: ywQText(a) + (a.meta.sub ? `（${a.meta.sub}）` : ""), createdAt: a.createdAt }));
 }
 function RUA(e, A, t) {
-  const i = e.data.tuning.keepsakes, n = t.trim().slice(0, i.searchMaxQuery);
+  const i = e.data.tuning.keepsakes, n = Array.from(t.trim()).slice(0, i.searchMaxQuery).join("");
   return n ? e.db.all(`SELECT m.* FROM messages m LEFT JOIN turns t ON t.id = m.turn_id
      WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant)
-       AND m.kind IN ('text', 'voice') AND (m.content || ' ' || COALESCE(json_extract(m.meta, '$.sub'), '')) LIKE ? ESCAPE '\\'
-     ORDER BY m.created_at DESC LIMIT ?`, A, `%${vUA(n)}%`, i.searchLimit * 2).map(ea).filter((a) => !a.meta.recalled).slice(0, i.searchLimit).map((a) => ({ id: a.id, sender: a.sender, senderName: osA(e, a.sender), text: a.content + (a.meta.sub ? `（${a.meta.sub}）` : ""), createdAt: a.createdAt })) : [];
+       AND m.kind IN ('text', 'voice') AND instr(yw_fold(m.content || ' ' || COALESCE(json_extract(m.meta, '$.sub'), '')), ?) > 0
+     ORDER BY m.created_at DESC LIMIT ?`, A, ywSearchFold(n), i.searchLimit * 2).map(ea).filter((a) => !a.meta.recalled).slice(0, i.searchLimit).map((a) => ({ id: a.id, sender: a.sender, senderName: osA(e, a.sender), text: a.content + (a.meta.sub ? `（${a.meta.sub}）` : ""), createdAt: a.createdAt })) : [];
 }
 function rsA(e) {
   return { id: String(e.id), messageId: String(e.message_id), conversationId: String(e.conversation_id), text: String(e.text), author: String(e.author), authorName: String(e.author_name), createdAt: Number(e.created_at), saidAt: Number(e.said_at) };

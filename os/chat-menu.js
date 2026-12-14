@@ -1146,7 +1146,7 @@
           }
         });
       el.searchWho = who;
-      el.querySelector('[data-in="q"]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
+      WarmthSearch.bind(el.querySelector('[data-in="q"]'), doSearch);
       setTimeout(function () { if (sheet !== el) return; var q = el.querySelector('[data-in="q"]'); if (q) q.focus(); if (typeof q0 === 'string' && q0) doSearch(); }, 120);
     }
     var KINDS = [['', '全部'], ['text', '文字'], ['image', '圖片'], ['voice', '語音'], ['sticker', '表情'], ['money', '紅包轉帳'], ['quote', '引用過的'], ['link', '連結']];
@@ -1174,7 +1174,7 @@
         if (d) {
           var start = new Date(d + 'T00:00:00').getTime(), end = start + 864e5;
           return api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=100&before=' + end).then(function (rows) {
-            return (Array.isArray(rows) ? rows : []).filter(function (m) { return m.createdAt >= start && m.createdAt < end && kindOk(m, kind) && (!q || String(m.content).indexOf(q) >= 0); }).map(function (m) { return { k: k, m: m.kind === 'image' ? Object.assign({}, m, { content: '［圖片］' + ((m.meta && m.meta.caption) || '') }) : m }; });
+            return (Array.isArray(rows) ? rows : []).filter(function (m) { return m.createdAt >= start && m.createdAt < end && kindOk(m, kind) && (!q || WarmthSearch.fold(m.content).includes(WarmthSearch.fold(q))); }).map(function (m) { return { k: k, m: m.kind === 'image' ? Object.assign({}, m, { content: '［圖片］' + ((m.meta && m.meta.caption) || '') }) : m }; });
           }, function () { return []; });
         }
         return api('/api/conversations/' + encodeURIComponent(conv.id) + '/search?q=' + encodeURIComponent(q) + (kind ? '&kind=' + encodeURIComponent(kind) : '')).then(function (r) {
@@ -1189,7 +1189,7 @@
         if (!hits.length) { box.innerHTML = '<p class="xm-wait">沒有找到' + (q ? '「' + esc(q) + '」' : '') + (d ? '（' + esc(d) + '）' : '') + '</p>'; return; }
         box.innerHTML = '<p class="xm-count">找到 ' + hits.length + ' 則</p>' + hits.map(function (h) {
           var t = String(h.m.content), when = new Date(h.m.createdAt || Date.now()), ws = (when.getMonth() + 1) + '/' + when.getDate() + ' ' + when.getHours() + ':' + String(when.getMinutes()).padStart(2, '0');
-          var hl = q ? esc(t).split(esc(q)).join('<mark>' + esc(q) + '</mark>') : esc(t);
+          var hl = WarmthSearch.mark(t, q, esc);
           return '<button type="button" class="xm-hit" data-xm="hit" data-sid="' + esc(h.m.id || '') + '" data-who="' + esc(h.k) + '" data-when="' + esc(nameOfKey(h.k) + ' · ' + ws) + '"><span><b>' + esc(h.m.sender === 'user' ? '你' : nameOfKey(h.k)) + '</b><em>' + esc(nameOfKey(h.k)) + ' · ' + esc(ws) + '</em></span><p>' + hl + '</p></button>';
         }).join('');
       });
