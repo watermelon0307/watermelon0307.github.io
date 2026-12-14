@@ -719,7 +719,7 @@
     function translate(txt, sub) {
       var src = guessLang(txt), ui = uiLang(), def = (src === 'zh' && /^zh/.test(ui)) || src === ui ? 'en' : ui;
       if (src === 'en' && def === 'en') def = 'zh-Hant';
-      var sequence = 0;
+      var sequence = 0, targetReading;
       def = window.WarmthLanguages?.get('target') || def;
       var paint = function (target, body) {
         return '<div class="xm-peek"><b>原文</b>' + (Array.from(txt).length > 2000 ? '（AI 僅翻譯前 2000 字）' : '') + '<p style="max-height:22vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere" tabindex="0" dir="auto">' + esc(txt) + '</p></div><div class="xm-chips">' + TL.map(function (l) { return '<button type="button" class="xm-chip" data-xm="to" data-v="' + l[0] + '" aria-pressed="' + (l[0] === target) + '">' + l[1] + '</button>'; }).join('') + '</div>' +
@@ -730,6 +730,7 @@
         sheet.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯中…</span>';
         sheet.querySelectorAll('[data-xm="to"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === target)); });
         var me = sheet, name = (TL.filter(function (l) { return l[0] === target; })[0] || TL[0])[1];
+        targetReading?.remove();
         var request = ++sequence, box = me.querySelector('.xm-tr');
         result = '';
         box.lang = target;
@@ -743,6 +744,7 @@
             if (!active()) return;
             result = String(r && r.text || '').trim();
             box.textContent = result || '（沒有翻出來，再試一次）';
+            if (target === 'ja' && result) targetReading = window.WarmthReading?.(box,result);
           });
         }).catch(function (e) { if (active()) box.innerHTML = '<span class="xm-wait">翻譯失敗：' + esc(e.message) + '</span>'; });
       };
@@ -750,6 +752,7 @@
         if (k === 'to') go(b.getAttribute('data-v'));
         else if (k === 'cp') { if (result) copyText(result); else flash('還沒有譯文'); }
       });
+      window.WarmthReading?.(sheet.querySelector('.xm-peek p'),txt);
       go(def);
     }
 
