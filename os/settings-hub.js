@@ -28,7 +28,7 @@
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
     widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
-    install: 'device', device: 'device', backup: 'device', restore: 'device', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
+    install: 'device', device: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
     [/裝扮空間|装扮空间|流暢優先|流畅优先/, 'look'],
     [/訊息通知|通知預覽|深夜勿擾|來電鈴聲|主動訊息|主动消息|主动讯息|聲音與通話|声音与通话|App 配樂|App 配乐/, 'notify'],

@@ -12775,13 +12775,25 @@ class dCA {
     for (const [A, t, i] of QCA) this.all(`PRAGMA table_info(${A})`).map((s) => s.name).includes(t) || this.raw.exec(`ALTER TABLE ${A} ADD COLUMN ${t} ${i}`);
   }
   all(A, ...t) {
-    return this.raw.prepare(A).all(...t);
+    const measure = window.ywMeasureSQL;
+    if (!measure) { return this.raw.prepare(A).all(...t); }
+    const start = performance.now();
+    try { return this.raw.prepare(A).all(...t); }
+    finally { measure("all", performance.now() - start); }
   }
   get(A, ...t) {
-    return this.raw.prepare(A).get(...t);
+    const measure = window.ywMeasureSQL;
+    if (!measure) { return this.raw.prepare(A).get(...t); }
+    const start = performance.now();
+    try { return this.raw.prepare(A).get(...t); }
+    finally { measure("get", performance.now() - start); }
   }
   run(A, ...t) {
-    this.raw.prepare(A).run(...t);
+    const measure = window.ywMeasureSQL;
+    if (!measure) { this.raw.prepare(A).run(...t); return; }
+    const start = performance.now();
+    try { this.raw.prepare(A).run(...t); }
+    finally { measure("run", performance.now() - start); }
   }
   txDepth = 0;
   tx(A) {

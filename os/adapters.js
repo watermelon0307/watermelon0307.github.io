@@ -1697,6 +1697,7 @@
       row('meituan', T('set.meituan', '美團外賣'), mtSub(), ['#FFE680', '#F5A800'], 'M4.5 9.5h15l-1.3 10.2a1.5 1.5 0 0 1-1.5 1.3H7.3a1.5 1.5 0 0 1-1.5-1.3zM8.5 9.5V7.2a3.5 3.5 0 0 1 7 0v2.3M9.5 13.5c.7 1.2 1.5 1.8 2.5 1.8s1.8-.6 2.5-1.8') + '<div class="dv"></div>' +
       row('lang', T('lang.name', '語言'), (I18 ? I18.labelOf(I18.lang()) + ' · ' : '') + T('lang.sub', '介面語言（接進多語的畫面會跟著切換）'), ['#8FD3FF', '#6F8BFF'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.3 3.8 5.3 3.8 8.5S14.5 18.2 12 20.5M12 3.5C9.5 5.8 8.2 8.8 8.2 12s1.3 6.2 3.8 8.5') + '<div class="dv"></div>' +
       row('store', T('set.store', '會員與充值'), T('set.store.sub', '錢包：今天的對話額度、會員卡、虹幣、素材'), ['#F6EBD0', '#B8955A'], 'M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5') + '<div class="dv"></div>' +
+      row('perf', '本機效能診斷', '量測畫面、資源與資料庫耗時', ['#8FD3FF','#6F8BFF'], 'M3 12h4l3-8 4 16 3-8h4') + '<div class="dv"></div>' +
       row('feedback', T('set.feedback', '錯誤回報與建議'), T('set.feedback.sub', '遇到問題或有想法，直接告訴我們；回覆會出現在「我的回報」'), ['#C9F2E6', '#4FA88C'], 'M4.5 6h15v10h-8l-4 3.5V16h-3zM9 10.5h6M9 13h4') + '<div class="dv"></div>' +
       row('length', T('set.length', '聊天長度'), T('set.length.sub', '每句回覆的長度與虹幣價格；額度用完後怎麼扣'), ['#E5D6FA', '#9B7BC9'], 'M5 7h14M5 12h10M5 17h6') + '<div class="dv"></div>' +
       row('tone', T('set.tone', '18+ 模式'), T('set.tone.sub', '成年戀愛向的角色照個性可以講粗話、完整描寫親密場景（預設關閉）'), ['#F7C6CF', '#B5485F'], 'M4.5 6h15v10h-8l-4 3.5V16h-3zM9 9.2l1.2 3.6M12 9.2l1.2 3.6M15 9.2l-.4 1.6') + '<div class="dv"></div>' +
@@ -1767,6 +1768,10 @@
       if (id === 'identity') { W.go('Identity.html#manage', b); return; }
       if (id === 'security') { W.go('Account', b); return; }
       if (id === 'store') { W.go('Store.html', b); return; }
+      if (id === 'perf') {
+        Promise.resolve().then(()=>window.top.YWDiag.performance()).catch(()=>W.toast('暫時無法載入效能診斷'));
+        return;
+      }
       if (id === 'feedback') { W.go('Feedback.html', b); return; }
       if (id === 'tone') { try { var Tn = window.top.YWTone; if (Tn && Tn.sheet) { Tn.sheet(); return; } } catch (er2) { /* 略過 */ } if (W.toast) W.toast('18+ 模式暫時打不開'); return; }
       if (id === 'length') { try { var Ln = window.top.YWLen; if (Ln) { Ln.sheet(); return; } } catch (er) { /* 略過 */ } if (W.toast) W.toast('聊天長度暫時打不開'); return; }

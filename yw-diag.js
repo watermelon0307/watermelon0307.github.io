@@ -135,5 +135,5 @@
       return s;
     });
   }
-  window.YWDiag = { services: services, pageName: pageName, push: push, snapshot: snapshot, build: build, label: label, lastPage: lastPage, channel: CHANNEL, get errors() { return errors(); }, get pages() { return pages.slice(); } };
+  window.YWDiag = { performance: () => import('./yw-perf.mjs').then(m=>m.open()), services: services, pageName: pageName, push: push, snapshot: snapshot, build: build, label: label, lastPage: lastPage, channel: CHANNEL, get errors() { return errors(); }, get pages() { return pages.slice(); } };
 })();

@@ -113,6 +113,37 @@ async function run(BR) {
   ok(made.status === 200 && made.body && made.body.character, '建立角色', made);
   const cid = made.body.character.id, conv = made.body.conversationId;
 
+  if(process.env.PERF_PANEL_ONLY){
+    const settings=await page(p,'Settings.dc.html');
+    const show=async()=>{await settings.locator('[data-wos="perf"]').first().evaluate(b=>b.click());await p.waitForSelector('#yw-perf[open]',{timeout:4000})};
+    await show();
+    await p.click('#yw-perf button:first-of-type');
+    await p.evaluate(async()=>{
+      const db=YWVecMem._app().db;
+      db.get("SELECT ? AS value","secret_perf");
+      db.all("SELECT * FROM characters");
+      db.run("UPDATE characters SET name=name WHERE id=?", "secret_perf");
+      try {db.get("SELECT * FROM not_a_table_secret_perf")} catch {}
+      await fetch('/os/chat-search.js?q=secret_perf');
+    });
+    await sleep(300);
+    await show();
+    await p.click('#yw-perf button:first-of-type');
+    const output=await p.innerText('#yw-perf output');
+    console.log(output);
+    ok(['單筆','列表','寫入','外殼資源'].every(s=>new RegExp(s+' [1-9]').test(output)),'收集查詢與資源統計');
+    ok(!output.includes('secret_perf')&&!output.includes('SELECT'),'輸出不含 SQL、參數或網址');
+    ok(await p.evaluate(()=>!window.ywMeasureSQL),'停止時解除資料庫量測');
+    await p.click('#yw-perf [data-clear]');
+    ok((await p.innerText('#yw-perf output')).includes('尚無'),'清除結果');
+    await p.click('#yw-perf button:first-of-type');
+    await p.waitForFunction(()=>!window.ywMeasureSQL,null,{timeout:35000});
+    await show();
+    const auto=await p.innerText('#yw-perf output');
+    ok(/量測時間 3[0-4]\./.test(auto),'30 秒自動停止',auto);
+    ok(!errs.length,'無頁面錯誤',errs);
+    await ctx.close();return;
+  }
   if(process.env.SAME_TIME_ONLY){
     const at=Date.now()+60000;
     await p.evaluate(([conv,at])=>{
