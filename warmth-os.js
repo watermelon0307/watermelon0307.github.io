@@ -1323,6 +1323,43 @@
     fitTiles();markTop();
     return true;
   }
+  function currentDesktopItems(){
+    return (tiles.length?tiles:[topW()]).map(win=>({
+        win,box:tileMode==='free'?{...win.freeBox}:null,
+        pinned:win.el.classList.contains('wos-pinned'),
+        minimized:win.el.classList.contains('wos-min'),
+        maximized:win.el.classList.contains('wos-max')
+      }));
+  }
+  function resumeKey(){
+    const id=JSON.parse(localStorage.getItem('yowen_session')||'null')?.id;
+    return id?'warmth.os.resume.v1.'+encodeURIComponent(id):null;
+  }
+  let bootResumeKey=null;
+  function saveLastDesktop(key){
+    if(!visible||busy||layer.clientWidth<640)return;
+    const items=currentDesktopItems().map(({win,...rest})=>({...rest,page:win.page}));
+    const data={items,mode:tileMode,active:topW().page};
+    const valid=items.every(item=>desktopApps.has(item.page))&&readDesktop(data);
+    localStorage.setItem(key,JSON.stringify(valid?data:{}));
+  }
+  window.addEventListener('pagehide',()=>{
+    try{
+      if(bootResumeKey&&bootResumeKey===resumeKey()&&localStorage.getItem(bootResumeKey))saveLastDesktop(bootResumeKey);
+    }catch{}
+  });
+  async function resumeDesktop(){
+    try{
+      bootResumeKey=resumeKey();
+      if(!bootResumeKey||wins.length!==1||layer.clientWidth<640)return;
+      const raw=localStorage.getItem(bootResumeKey);
+      if(!raw)return;
+      const state=readDesktop(JSON.parse(raw));
+      if(!state||state.items.some(i=>!desktopApps.has(i.page)))return;
+      if(['grid','rows'].includes(state.mode)&&layer.clientHeight<680)return;
+      await restoreDesktop(state);
+    }catch{ /* 儲存不可用時維持普通啟動 */ }
+  }
   function desktopControls(dialog){
     for(const [name,state] of desktops){
       if(state.persistent||state.items.some(item=>!wins.includes(item.win)))desktops.delete(name);
@@ -1350,12 +1387,7 @@
         input.setCustomValidity(name?'工作區已存在':'請輸入工作區名稱');
         input.reportValidity();return;
       }
-      const items=(tiles.length?tiles:[topW()]).map(win=>({
-        win,box:tileMode==='free'?{...win.freeBox}:null,
-        pinned:win.el.classList.contains('wos-pinned'),
-        minimized:win.el.classList.contains('wos-min'),
-        maximized:win.el.classList.contains('wos-max')
-      }));
+      const items=currentDesktopItems();
       if(form.querySelector('[type=checkbox]').checked){
         const data={items:items.map(({win,...rest})=>({...rest,page:win.page})),mode:tileMode,active:topW().page};
         if(!readDesktop(data)){
@@ -1392,6 +1424,24 @@
       };
       row.append(open,del);group.append(row);
     }
+    try{
+      const key=resumeKey();
+      if(key){
+        const toggle=document.createElement('button');
+        toggle.dataset.resumeDesktop='';
+        const enabled=!!localStorage.getItem(key);
+        toggle.textContent=enabled?'關閉啟動還原並清除紀錄':'啟動時還原上次布局（聊天、筆記、世界書、相簿）';
+        toggle.onclick=()=>{
+          try{
+            if(key!==resumeKey())return;
+            if(enabled)localStorage.removeItem(key);
+            else{bootResumeKey=key;saveLastDesktop(key);}
+            dialog.close();
+          }catch{toast('無法變更啟動還原設定');}
+        };
+        group.append(toggle);
+      }
+    }catch{}
     dialog.append(group);
   }
   function tileButton(w){
@@ -2167,6 +2217,7 @@
     const callHash = CALL_RE.test(location.hash) ? location.hash : "";
     if (!callHash) legacyHome();
     show();
+    if(!callHash)resumeDesktop();
     if (callHash) {
       // 網址帶著通話：還在通話中才打開通話畫面；響鈴中交給靈動島；已經結束就回桌面
       const id = decodeURIComponent(callHash.slice(7).split(/[/?#]/)[0] || "");
