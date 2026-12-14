@@ -50646,14 +50646,39 @@ function VHA(e) {
 }
 function PHA() {
   const e = Lt((r) => r.boot?.characters ?? NQ), [A, t] = M.useState(null), [i, n] = M.useState({});
-  if (M.useEffect(() => {
-    oA.get("/api/diagnostics").then(t);
-  }, []), !A) return o.jsx("div", { className: "page no-tab" });
+  const [attempt, retry] = M.useState(0);
+  M.useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      active = false;
+      t(false);
+    }, 15000);
+    oA.get("/api/diagnostics").then(data => {
+      if (!active) return;
+      const valid = data?.active && data.push && data.sse && data.rhythm &&
+        [data.providers, data.mcp, data.scheduler?.upcoming, data.scheduler?.failed].every(Array.isArray);
+      t(valid ? data : false);
+    }, () => { if (active) t(false); }).finally(() => clearTimeout(timer));
+    return () => { active = false; clearTimeout(timer); };
+  }, [attempt]);
+  if (!A) return o.jsxs("div", { className: "page no-tab", children: [
+    o.jsx(ai, { title: "連線診斷" }),
+    o.jsxs("div", { className: "page-pad", children: [
+      o.jsx("p", { role: "status", children: A === null ? "正在讀取診斷資料…" : "無法讀取本機診斷資料，請稍後重試。" }),
+      A === false && o.jsx("button", { className: "btn block", onClick: () => { t(null); retry(value => value + 1); }, children: "重新讀取" })
+    ] })
+  ] });
   const s = (r) => e.find((g) => g.id === r)?.name ?? "", a = Math.round((Date.now() - A.serverTime) / 1e3);
-  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "連線診斷", meta: "哨兵：確認每個環節都通" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(aQ, { size: 16 }), " AI 服務"] }), o.jsxs("div", { className: "small muted", children: ["目前預設：", A.active.provider === "mock" ? "離線示範模式" : `${A.active.provider}・${A.active.model}`] }), A.providers.map((r) => o.jsxs("div", { style: { marginTop: 10 }, children: [o.jsxs("div", { className: "row", children: [o.jsxs("span", { className: "grow", children: [r.name, " ", o.jsx("span", { className: "muted small mono", children: r.model })] }), o.jsx("button", { className: "btn sm", onClick: async () => {
-    n((I) => ({ ...I, [r.id]: "…" }));
-    const g = await oA.post("/api/providers/test", { id: r.id });
-    n((I) => ({ ...I, [r.id]: g }));
+  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "連線診斷", meta: "哨兵：確認每個環節都通" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(aQ, { size: 16 }), " AI 服務"] }), o.jsxs("div", { className: "small muted", children: ["目前預設：", A.active.provider === "mock" ? "離線示範模式" : `${A.active.provider}・${A.active.model}`] }), A.providers.map((r) => o.jsxs("div", { style: { marginTop: 10 }, children: [o.jsxs("div", { className: "row", children: [o.jsxs("span", { className: "grow", children: [r.name, " ", o.jsx("span", { className: "muted small mono", children: r.model })] }), o.jsx("button", { className: "btn sm", disabled: i[r.id] === "…", onClick: async () => {
+    n(previous => ({ ...previous, [r.id]: "…" }));
+    let result;
+    try {
+      result = await oA.post("/api/providers/test", { id: r.id });
+      if (typeof result?.ok !== "boolean" || (result.ok && !Array.isArray(result.models))) throw new Error();
+    } catch {
+      result = { ok: false, error: { code: "test_unavailable", hint: "未取得模型測試結果，請檢查連線後重試。" } };
+    }
+    n(previous => ({ ...previous, [r.id]: result }));
   }, children: "測試" })] }), i[r.id] !== void 0 && o.jsx(Rb, { r: i[r.id] })] }, r.id))] }), o.jsx(IYA, {}), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(lT, { size: 16 }), " 外部服務（MCP）"] }), A.mcp.length === 0 && o.jsx("div", { className: "small muted", children: "沒有設定" }), A.mcp.map((r) => o.jsxs("div", { className: "row small", style: { padding: "3px 0" }, children: [o.jsx("span", { className: "grow", children: r.name }), o.jsx("span", { className: r.enabled ? "" : "muted", children: r.enabled ? "啟用" : "停用" })] }, r.id))] }), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(up, { size: 16 }), " 通知與即時連線"] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "這台裝置的通知權限" }), o.jsx("span", { children: { granted: "已允許", denied: "已封鎖", default: "還沒問過", unsupported: "不支援（iPhone 請先加入主畫面）" }[lQ()] })] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "已訂閱推播的裝置" }), o.jsxs("span", { children: [A.push.subscriptions, " 台"] })] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "即時連線（App 開著的分頁）" }), o.jsxs("span", { children: [A.sse.clients, " 個"] })] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "伺服器時區" }), o.jsxs("span", { children: [A.timezone, Math.abs(a) > 60 ? `（時間差 ${a} 秒）` : ""] })] })] }), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(AT, { size: 16 }), " 作息"] }), o.jsx("div", { className: "small", children: A.rhythm.text ?? "聊天資料還不夠，先用你設定的睡眠時段。" }), o.jsxs("div", { className: "small muted", style: { marginTop: 4 }, children: ["不打擾時段：", A.rhythm.start, "–", A.rhythm.end, "（", A.rhythm.source === "learned" ? "自動學習" : "手動設定", "）"] })] }), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(RJA, { size: 16 }), " 排程（接下來會發生的事）"] }), A.scheduler.upcoming.map((r, g) => o.jsxs("div", { className: "row small", style: { padding: "3px 0" }, children: [o.jsx("span", { className: "muted", style: { width: 90 }, children: new Date(r.runAt).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) }), o.jsxs("span", { className: "grow ellipsis", children: [s(r.characterId), " ", r.label] })] }, g)), A.scheduler.failed.length > 0 && o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "divider" }), o.jsx("div", { className: "small", style: { color: "var(--danger)" }, children: "最近失敗的工作" }), A.scheduler.failed.map((r, g) => o.jsxs("div", { className: "small mono muted", children: [r.type, "：", r.last_error] }, g))] })] })] })] });
 }
 function zHA() {

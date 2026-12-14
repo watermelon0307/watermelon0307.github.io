@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+try {
+  const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url()), path = resolve(root, '.' + url.pathname);
+    if (url.origin !== 'https://warmth.test' || !path.startsWith(resolve(root) + sep)) return route.abort();
+    try { await route.fulfill({ path }); } catch { await route.abort(); }
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get: () => ({}), set() {} });
+    if (top !== window) return;
+    for (const key of ['warmth.intro.v2', 'warmth.intro.seen', 'warmth.guide.offer.v1', 'warmth.beta.welcome.v1']) localStorage.setItem(key, '1');
+    localStorage.setItem('warmth.create.auto', 'off');
+    localStorage.setItem('yowen_session', JSON.stringify({ id: 'test', login: 'tester', nick: '測試' }));
+    sessionStorage.setItem('warmth.intro.session', '1');
+  });
+  await page.goto('https://warmth.test/index.html?from=intro');
+  await page.waitForFunction(() => window.__yuwenLocal && window.WarmthOS && window.YWCharGone);
+  await page.evaluate(() => {
+    const original = window.fetch.bind(window);
+    let loads = 0, tests = 0;
+    window.fetch = async (input, init) => {
+      const path = new URL(input.url || input, location.href).pathname;
+      if (path === '/api/diagnostics') {
+        if (++loads === 1) throw new Error('fixture');
+        if (loads === 2) return Response.json({});
+        const data = await (await original(input, init)).json();
+        data.providers = [{ id: 'fixture', name: '測試服務', model: 'fixture' }];
+        return Response.json(data);
+      }
+      if (path === '/api/providers/test') {
+        if (++tests === 1) throw new Error('fixture');
+        return Response.json({ ok: true, latencyMs: 100, models: [] });
+      }
+      return original(input, init);
+    };
+    WarmthOS.openApp('#/me/diagnostics');
+  });
+  await page.getByRole("button", { name: /跳過教學/ }).click();
+  const retry = page.getByRole('button', { name: '重新讀取', exact: true });
+  await retry.click();
+  await retry.click();
+  const test = page.getByRole('button', { name: '測試', exact: true }).first();
+  await test.click();
+  await page.getByText(/未取得模型測試結果/).waitFor();
+  await test.click();
+  await page.getByText(/連線成功（0.1 秒）/).waitFor();
+  assert.deepEqual(errors, []);
+  console.log('連線診斷載入失敗、無效回應、本機資料重讀、模型測試失敗與重試通過');
+} finally {
+  await browser.close();
+}
