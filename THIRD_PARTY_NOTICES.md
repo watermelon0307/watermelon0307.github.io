@@ -531,3 +531,14 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 金 | /avatars/aotu-king.jpg | [第一季第 12 集](https://i2.hdslb.com/bfs/archive/c43e0bc0c2556430a68bb34121b400c3830c56f1.jpg) |
 | 格瑞 | /avatars/aotu-grey.jpg | [第一季第 19 集](https://i2.hdslb.com/bfs/archive/da9b3e638fb163c980870d37d8c5957e27350c1d.jpg) |
 | 嘉德羅斯 | /avatars/aotu-godrose.jpg | [第一季第 20 集](https://i1.hdslb.com/bfs/archive/a8c0408bcebc689e9b8c06b505c9f34832604619.jpg) |
+
+## 凹凸世界・雷獅海盜團角色頭像
+
+[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話及短篇為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 雷獅 | /avatars/aotu-ray.jpg | [第一季第 27 集](https://i1.hdslb.com/bfs/archive/2597b21805208300c309ec80daba9ab8b336b7cd.jpg) |
+| 卡米爾 | /avatars/aotu-camil-left.jpg | [第三季第 24 集《破局》左側](https://i0.hdslb.com/bfs/archive/4909e165002cbff074a48146b488e8551187b99f.jpg) |
+| 帕洛斯 | /avatars/aotu-palos.jpg | [第三季第 12 集《隱藏賽制》](https://i0.hdslb.com/bfs/archive/a79187fe576a1ecb1f4c03b9e53c713b29350a2d.jpg) |
+| 佩利 | /avatars/aotu-pelley.jpg | [第三季第 17 集《狂犬佩利》](https://i0.hdslb.com/bfs/archive/981b0ab4c3f15ba22e4a5e976d8fe45338d8db23.jpg) |

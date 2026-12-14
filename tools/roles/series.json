@@ -317,24 +317,36 @@
     "en": "AOTU World",
     "author": "七創社",
     "credit": "七創社原創動畫",
-    "count": 3,
+    "count": 7,
     "chapters": true,
     "world": "scifi",
-    "portraitSide": {},
+    "portraitSide": {
+      "camil": "left"
+    },
     "portraitFocus": {
       "grey": 85,
-      "godrose": 86
+      "godrose": 86,
+      "palos": 98,
+      "pelley": 76
     },
     "imageCredit": "頭像採用 B 站《凹凸世界》動畫分集圖片，日語配音依朝日放送節目表，年齡、生日、身高與血型參考日語維基百科人物表，尚未逐項核實設定集",
     "labels": {
       "s1_12": "第一季第 12 集",
       "s1_19": "第一季第 19 集",
-      "s1_20": "第一季第 20 集"
+      "s1_20": "第一季第 20 集",
+      "s1_27": "第一季第 27 集",
+      "s3_26": "第三季第 24 集《破局》左側",
+      "s3_14": "第三季第 12 集《隱藏賽制》",
+      "s3_19": "第三季第 17 集《狂犬佩利》"
     },
     "sources": {
       "s1_12": "https://i2.hdslb.com/bfs/archive/c43e0bc0c2556430a68bb34121b400c3830c56f1.jpg",
       "s1_19": "https://i2.hdslb.com/bfs/archive/da9b3e638fb163c980870d37d8c5957e27350c1d.jpg",
-      "s1_20": "https://i1.hdslb.com/bfs/archive/a8c0408bcebc689e9b8c06b505c9f34832604619.jpg"
+      "s1_20": "https://i1.hdslb.com/bfs/archive/a8c0408bcebc689e9b8c06b505c9f34832604619.jpg",
+      "s1_27": "https://i1.hdslb.com/bfs/archive/2597b21805208300c309ec80daba9ab8b336b7cd.jpg",
+      "s3_26": "https://i0.hdslb.com/bfs/archive/4909e165002cbff074a48146b488e8551187b99f.jpg",
+      "s3_14": "https://i0.hdslb.com/bfs/archive/a79187fe576a1ecb1f4c03b9e53c713b29350a2d.jpg",
+      "s3_19": "https://i0.hdslb.com/bfs/archive/981b0ab4c3f15ba22e4a5e976d8fe45338d8db23.jpg"
     },
     "profiles": {
       "king": {
@@ -354,6 +366,30 @@
         "birthday": "07-28",
         "height": "163 cm",
         "blood": "B"
+      },
+      "ray": {
+        "cast": "佐藤祐吾",
+        "birthday": "04-10",
+        "height": "186 cm",
+        "blood": "O"
+      },
+      "camil": {
+        "cast": "田村昇三",
+        "birthday": "09-05",
+        "height": "164 cm",
+        "blood": "AB"
+      },
+      "palos": {
+        "cast": "ケンコー",
+        "birthday": "10-31",
+        "height": "169 cm",
+        "blood": "A"
+      },
+      "pelley": {
+        "cast": "伊東隼人",
+        "birthday": "01-07",
+        "height": "192 cm",
+        "blood": "O"
       }
     }
   }
