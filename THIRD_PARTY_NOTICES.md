@@ -290,7 +290,7 @@ SOFTWARE.
 ## 鬼滅之刃（Demon Slayer）角色頭像
 
 - 位置：`avatars/tanjiro.jpg`、`nezuko.jpg`、`zenitsu.jpg`、`inosuke.jpg`、`kanao.jpg`、`genya.jpg`、`muichiro.jpg`、`giyu.jpg`、`rengoku.jpg`、`shinobu.jpg`、`tengen.jpg`、`mitsuri.jpg`、`obanai.jpg`、`sanemi.jpg`、`gyomei.jpg`、`muzan.jpg`、`akaza.jpg`、`kokushibo.jpg`、`doma.jpg`、`gyutaro.jpg`、`daki.jpg`、`kaigaku.jpg`
-- 來源：前 15 位和 `akaza.jpg` 是專案擁有者提供的圖片（2026-12-14），只做了裁切、縮成 640 方形、去掉 EXIF（`inosuke.jpg` 只裁到臉）；`muzan.jpg`、`kokushibo.jpg`、`doma.jpg`、`gyutaro.jpg`、`daki.jpg`、`kaigaku.jpg` 還是本專案自己畫的純色暫代圖，等擁有者的圖片
+- 來源：專案擁有者提供的圖片（2026-12-14），只做了裁切、縮成 640 方形、去掉 EXIF（`inosuke.jpg`、`daki.jpg`、`gyutaro.jpg`、`kaigaku.jpg` 只裁到臉）
 - 使用：角色庫裡二十二位二創角色的頭像；角色資料都標明是二創、和原作（吾峠呼世晴）與製作方沒有關係。擁有者提供的圖片，著作權屬原作與圖片作者，不適用本專案的授權條款
 - 如果權利人不同意，刪掉這二十二張圖並把對應角色的 `avatar` 留空即可，其他功能不受影響
 
