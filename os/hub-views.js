@@ -125,7 +125,7 @@
       h += blk('基本資料', kv([['年齡', age + (c.ageBand ? ' <small>' + esc((D.AGES.filter(function (a) { return a[0] === c.ageBand; })[0] || [0, ''])[1]) + '</small>' : '')], ['性別', esc(c.gender)], ['生日', esc(bdText(c.birthday))], ['星座', c.zodiac ? esc(c.zodiac) + '座' : ''], ['職業', esc(c.occupation)], ['身分', c.jobs.length ? esc(c.jobs.map(function (k) { return lab(D.JOBS, k); }).join('、')) : ''], ['種族', esc(c.species.map(function (k) { return lab(D.SPECIES, k); }).join('、'))], ['國籍・地區', esc([c.nation, c.district].filter(Boolean).join('・'))], ['MBTI', c.mbti ? esc(c.mbti) + (c.mbtiOwn ? '' : ' <small>系統推測</small>') : ''], ['世界觀', esc(c.worlds.map(function (k) { return (D.WORLD_BY[k] || {}).zh || k; }).join('、'))]]));
       h += blk('外貌', p(c.appearance));
       h += blk('喜歡', pills(c.likes)); h += blk('不喜歡', pills(c.dislikes, true));
-      h += blk('人設完整度', '<div class="hb-meter" aria-label="' + c.complete + '%"><i style="width:' + c.complete + '%"></i></div><p class="hb-note">' + c.complete + '%・寫得越完整，聊起來越像 TA。</p>');
+      h += blk('人設完整度', '<div class="hb-meter" aria-label="' + c.complete + '%"><i style="width:' + c.complete + '%"></i></div><p class="hb-note">' + c.complete + '%</p>');
       if (c.src === 'fan') h += blk('出處', '<p>二創角色・《' + esc(c.workName || '未註明出處') + '》</p>' + (c.fanNote ? '<p class="hb-note">' + esc(c.fanNote) + '</p>' : '') + '<p class="hb-note">二創角色是根據既有作品或形象做的同人角色，不是原作官方內容。</p>');
     } else if (t === 'persona') {
       h += blk('個性', p(c.persona));
@@ -293,7 +293,7 @@
       row('來源', function (c) { return esc({ official: '官方', fan: '二創', community: '社群', mine: '我的角色' }[c.src]) + '・' + esc(c.creator.name); }) +
       row('年齡・性別', function (c) { return esc([c.age, c.gender].filter(Boolean).join('・') || '—'); }) +
       row('職業', function (c) { return esc(c.occupation || '—'); }) +
-      row('MBTI', function (c) { return esc(c.mbti || '—') + (c.mbtiOwn ? '' : ' <small style="color:var(--dim)">推測</small>'); }) +
+      row('MBTI', function (c) { return c.mbti ? esc(c.mbti) + (c.mbtiOwn ? '' : ' <small style="color:var(--dim)">推測</small>') : '—'; }) +
       row('性格', function (c) { return c.allTags.map(function (t) { return '<span class="' + (common.indexOf(t) >= 0 ? 'same' : '') + '">' + esc(t) + '</span>'; }).join('、') || '—'; }) +
       row('世界觀', function (c) { return esc(c.worlds.map(function (k) { return (D.WORLD_BY[k] || {}).zh; }).join('、') || '—'); }) +
       row('關係', function (c) { return esc(c.rels.map(function (k) { return (D.REL_BY[k] || {}).zh; }).join('、') || '—'); }) +
