@@ -628,6 +628,15 @@ async function run(BR) {
   await dm.evaluate(()=>{window.prompt=()=> '改名 <分支>';});
   await manager.locator('[data-xm=rename]').click({timeout:4000});
   await manager.getByText('目前 · 改名 <分支>',{exact:true}).waitFor({timeout:6000});
+  await manager.locator('[data-xm=compare]').press('Enter');
+  const comparison=dm.locator('.xm-sheet:not(.out)[aria-label="分支比較"]');
+  await comparison.waitFor({timeout:4000});
+  const comparisonText=await comparison.innerText();
+  ok(comparisonText.includes('第 3 則') && comparisonText.includes('later') && !comparisonText.includes('recalled') &&
+    comparisonText.includes('沒有後續文字'),'分支比較略過共同前綴與收回訊息',comparisonText);
+  await comparison.locator('[data-xm=return]').click();
+  const unrelated=await api(p,'/api/conversations/'+branchId+'/compare/'+conv);
+  ok(unrelated.status===400,'拒絕跨原對話比較');
   await manager.locator('[data-xm=switch]').press('Enter');
   await dm.waitForFunction(id=>{const i=WOS.instance();return i.__live.convOf[i.state.who].id===id},branchConv,{timeout:4000});
   ok(await dm.evaluate(id=>Object.values(WOS.instance().__live.convOf).some(c=>c.id===id&&c.title==='改名 <分支>'),branchId),'重新命名後保留名稱並以鍵盤切回原對話');

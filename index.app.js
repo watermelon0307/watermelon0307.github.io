@@ -24135,6 +24135,28 @@ function YhA(e, A) {
   const t = A.sender !== "user" && A.sender !== "system" ? "" : A.sender === "user" ? "我：" : "";
   return st(A.meta ?? "{}", {}).recalled ? `${A.sender === "user" ? "你" : zA(e, A.sender)?.name ?? "對方"}撤回了一則訊息` : A.kind === "voice" ? `${t}[語音]` : A.kind === "call" ? `${t}[通話] ${A.content}` : A.kind === "action" ? `${t}${A.content}` : A.kind === "sticker" ? `${t}[貼圖]` : A.kind === "image" ? `${t}[圖片]` : `${t}${ywNL.pv(A).replace(/\n/g, " ")}`.slice(0, 60);
 }
+function ywBranchRows(db,source,messageId=null) {
+  return db.all(`SELECT m.id,m.sender,m.content,m.created_at FROM messages m
+      LEFT JOIN messages pivot ON pivot.id=? AND pivot.conversation_id=m.conversation_id
+      LEFT JOIN turns t ON t.id=m.turn_id
+      WHERE m.conversation_id=? AND m.kind='text' AND m.deleted_at IS NULL
+      AND m.created_at>? AND (? IS NULL OR (m.created_at,m.rowid)<=(pivot.created_at,pivot.rowid))
+      AND (m.turn_id IS NULL OR m.variant=t.active_variant)
+      AND m.sender IN ('user',?) AND json_extract(m.meta,'$.visit') IS NULL
+      AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0 AND COALESCE(json_extract(m.meta,'$.error'),0)=0
+      ORDER BY m.created_at,m.rowid`,messageId,source.id,Number(source.settings?.sealAt)||0,messageId,source.members[0]);
+ }
+function ywBranchRoot(db,conv) {
+  const seen=new Set();
+  while(conv?.settings?.branchOf) {
+    if(seen.has(conv.id))return null;
+    seen.add(conv.id);
+    const parent=Xn(db,conv.settings.branchOf);
+    if(parent?.type!=="direct"||parent.members[0]!==conv.members[0])return null;
+    conv=parent;
+  }
+  return conv?.id;
+}
 function Xn(e, A) {
   const t = e.get("SELECT * FROM conversations WHERE id = ?", A);
   return t ? oJ(e, t) : null;
@@ -43227,21 +43249,25 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.get("/api/conversations/:id", (c) => {
     const E = Xn(A.db, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
+  }), i.get("/api/conversations/:id/compare/:other", c => {
+    const left=Xn(A.db,c.req.param("id")),right=Xn(A.db,c.req.param("other"));
+    const origin=left?.type==="direct"&&ywBranchRoot(A.db,left);
+    if(!origin||right?.type!=="direct"||origin!==ywBranchRoot(A.db,right))
+      return c.json({error:"只能比較同一原對話的分支"},400);
+    const a=ywBranchRows(A.db,left),b=ywBranchRows(A.db,right);
+    let common=0;
+    while(common<a.length&&common<b.length&&a[common].sender===b[common].sender&&a[common].content===b[common].content)common++;
+    const preview=rows=>({total:rows.length,lines:rows.slice(common,common+10).map(row=>({
+      mine:row.sender==="user",text:row.content
+    }))});
+    return c.json({common,left:preview(a),right:preview(b)});
   }), i.post("/api/conversations/:id/branches", async c => {
     const {messageId,title}=await c.req.json();
     const source=Xn(A.db,c.req.param("id"));
     const name=typeof title==="string"?title.trim():"";
     if(source?.type!=="direct"||!name||name.length>48||typeof messageId!=="string")
       return c.json({error:"請選擇私聊訊息並輸入 1 至 48 字的分支名稱"},400);
-    const rows=A.db.all(`SELECT m.id,m.sender,m.content,m.created_at FROM messages m
-      JOIN messages pivot ON pivot.id=? AND pivot.conversation_id=m.conversation_id
-      LEFT JOIN turns t ON t.id=m.turn_id
-      WHERE m.conversation_id=? AND m.kind='text' AND m.deleted_at IS NULL
-      AND m.created_at>? AND (m.created_at,m.rowid)<=(pivot.created_at,pivot.rowid)
-      AND (m.turn_id IS NULL OR m.variant=t.active_variant)
-      AND m.sender IN ('user',?) AND json_extract(m.meta,'$.visit') IS NULL
-      AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0 AND COALESCE(json_extract(m.meta,'$.error'),0)=0
-      ORDER BY m.created_at,m.rowid`,messageId,source.id,Number(source.settings?.sealAt)||0,source.members[0]);
+    const rows=ywBranchRows(A.db,source,messageId);
     if(rows.at(-1)?.id!==messageId)return c.json({error:"找不到可用的分支起點"},404);
     const id=Ze("c_"),now=A.now().getTime(),last=rows.at(-1).created_at;
     const settings={branchOf:source.id,branchPoint:messageId,quiet:!!source.settings?.quiet};

@@ -405,12 +405,30 @@
         const label=(c.id===current.id?'目前 · ':'')+(parent?'':'原對話 · ')+c.title;
         return '<section class="xm-peek"><b>'+esc(label)+'</b>'+
           (parent?'<p>來自 '+esc(parent.title)+'</p>':'')+
-          '<div class="xm-row">'+(c.id===current.id?'':'<button class="xm-btn" data-xm="switch" data-index="'+index+'">切換</button>')+
+          '<div class="xm-row">'+(c.id===current.id?'':'<button class="xm-btn" data-xm="switch" data-index="'+index+'">切換</button><button class="xm-btn" data-xm="compare" data-index="'+index+'">比較</button>')+
           (parent?'<button class="xm-btn" data-xm="rename" data-index="'+index+'">重新命名</button>':'')+'</div></section>';
       }).join('');
       const panel=openSheet('<h3>管理分支</h3>'+html+'<button class="xm-btn" data-xm="close">關閉</button>','管理分支',async (action,btn)=>{
         const target=rows[Number(btn.dataset.index)];
         if (!target||convOf(who)?.id!==current.id||inst.state.who!==who) return;
+        if(action==='compare'){
+          btn.disabled=true;
+          try{
+            const result=await api('/api/conversations/'+encodeURIComponent(current.id)+'/compare/'+encodeURIComponent(target.id));
+            if(sheet!==panel||inst.state.who!==who)return;
+            const {common,left,right}=result;
+            function column(title,part){
+              return '<section><b>'+esc(title)+' · '+part.total+' 則</b>'+
+                (part.lines.length?part.lines.map((line,j)=>'<p>'+(common+j+1)+' · '+(line.mine?'你':'角色')+'<br>'+esc(line.text)+'</p>').join(''):'<p>沒有後續文字</p>')+'</section>';
+            }
+            const summary=common===left.total&&common===right.total?'可見文字完全相同':'從第 '+(common+1)+' 則開始不同';
+            openSheet('<h3>分支比較</h3><p>'+summary+' · 略過相同的前 '+common+' 則</p>'+
+              '<p>只比較可見文字，各顯示差異起點後最多 10 則。</p><div class="xm-compare">'+
+              column(current.title,left)+column(target.title,right)+'</div><button class="xm-btn" data-xm="return">返回分支管理</button>',
+              '分支比較',()=>manageBranches(who));
+          }catch(err){btn.disabled=false;flash(err.message);}
+          return;
+        }
         if(action==='switch'){
           closeSheet();
           if(!inst.__openConv(target.id))flash('找不到此分支');
