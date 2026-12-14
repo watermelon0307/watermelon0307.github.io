@@ -364,6 +364,14 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 細節（欄位、時間線、關係）寫在 `os/README.md`「第 48–52 位」那段。
 - **二創角色不寫 MBTI**（使用者要求，套用到所有二創角色）：資料和人設裡的 MBTI 拿掉，角色中心不推測、不顯示；已經認識的二創角色由 `ywFanMbtiMig` 清一次。之後新增二創角色不要填 `mbti`、人設裡也不要寫。
 
+## 7n. 刪掉六位官方角色（12/14）
+
+- 使用者要求刪掉：許白川、陶遲、衛長纓、栞、莫眠、霍岩。角色庫的資料、頭像（`avatars/*.svg`）、和他們有關的 25 條角色關係都拿掉了；不要加回來。
+- **別的角色的人設裡還提到他們**（例如岑朔的主線寫到衛長纓、陶遲，杜蘅的外婆救過陶遲，真田律、赫爾、凌遙的人際圈有霍岩）：這次沒改，現在他們只是故事裡的背景人物、不能認識。
+- 已經認識過他們的帳號，那個角色和聊天紀錄還留在帳號裡（沒有自動刪，免得刪到使用者的紀錄）。
+- 使用者也說要刪「程以安」，但它不是內建角色（只在建立角色的隨機名字清單 `os/create.js` 裡），應該是使用者自己建立的角色，要在 App 裡自己刪。
+- 角色中心詳情頁「人設完整度」下面那句「寫得越完整，聊起來越像 TA。」拿掉了，只留百分比。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）
