@@ -12524,6 +12524,13 @@ CREATE TABLE IF NOT EXISTS relationship (
 );
 
 -- v0.4 B5：使用者現況槽（所有角色共用；history 是舊值的 JSON 陣列）
+CREATE TABLE IF NOT EXISTS character_fact_archive (
+  character_id TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  history TEXT NOT NULL,
+  PRIMARY KEY(character_id, slot)
+);
+
 CREATE TABLE IF NOT EXISTS character_facts (
   character_id TEXT NOT NULL,
   slot TEXT NOT NULL,
@@ -25006,6 +25013,17 @@ function lmA(e, extracted, characterId) {
 }
 function ywFactEditorRows(e, characterId) {
   const rows = of(e, characterId);
+  if (characterId) {
+    for (const entry of e.db.all("SELECT slot, history FROM character_fact_archive WHERE character_id = ?", characterId)) {
+      if (!_D(entry.slot)) continue;
+      let row = rows.find(item => item.slot === entry.slot);
+      if (!row) {
+        row = { slot: entry.slot, label: e.data.tuning.facts.labels[entry.slot], value: "", history: [] };
+        rows.push(row);
+      }
+      row.privateHistory = st(entry.history, []);
+    }
+  }
   const pending = characterId
     ? e.db.all("SELECT * FROM character_fact_suggestions WHERE character_id = ?", characterId)
     : e.db.all("SELECT * FROM user_fact_suggestions");
@@ -25029,7 +25047,10 @@ function ywEditFact(e, slot, value, characterId, scope) {
         e.db.run("DELETE FROM character_facts WHERE character_id = ? AND slot = ?", characterId, slot);
       } else {
         const config = e.data.tuning.facts;
-        const history = previous ? st(previous.history, []) : [];
+        const archive = e.db.get("SELECT history FROM character_fact_archive WHERE character_id = ? AND slot = ?", characterId, slot);
+        const history = st(previous?.history ?? archive?.history, []);
+        if (archive && history.length && LC(history[0].value) === LC(value)) history.shift();
+        if (archive) e.db.run("DELETE FROM character_fact_archive WHERE character_id = ? AND slot = ?", characterId, slot);
         if (previous && LC(previous.value) !== LC(value)) history.unshift({ value: previous.value, at: previous.updated_at });
         e.db.run("INSERT OR REPLACE INTO character_facts(character_id,slot,value,updated_at,ttl_days,history) VALUES(?,?,?,?,?,?)",
           characterId, slot, value, e.now().getTime(), config.ttlDays[slot], JSON.stringify(history.slice(0, config.historyKeep)));
@@ -25037,7 +25058,15 @@ function ywEditFact(e, slot, value, characterId, scope) {
     } else if (value === null) rmA(e, slot);
     else if (value !== undefined) {
       J7(e, slot, value);
-      if (characterId && scope === "shared") e.db.run("DELETE FROM character_facts WHERE character_id = ? AND slot = ?", characterId, slot);
+      if (characterId && scope === "shared") {
+        const prior = e.db.get("SELECT * FROM character_facts WHERE character_id = ? AND slot = ?", characterId, slot);
+        if (prior) {
+          const history = [{ value: prior.value, at: prior.updated_at }, ...st(prior.history, [])];
+          e.db.run("INSERT OR REPLACE INTO character_fact_archive(character_id,slot,history) VALUES(?,?,?)",
+            characterId, slot, JSON.stringify(history.slice(0, e.data.tuning.facts.historyKeep)));
+          e.db.run("DELETE FROM character_facts WHERE character_id = ? AND slot = ?", characterId, slot);
+        }
+      }
     }
     if (characterId) e.db.run("DELETE FROM character_fact_suggestions WHERE character_id = ? AND slot = ?", characterId, slot);
     else e.db.run("DELETE FROM user_fact_suggestions WHERE slot = ?", slot);
@@ -32206,7 +32235,7 @@ function CMA(e, A) {
       n.includes(A) && (n.length === 1 ? (e.db.run("DELETE FROM quotes WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM messages WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM conversations WHERE id = ?", i.id)) : e.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(n.filter((s) => s !== A)), i.id));
     }
     for (const i of ["memories", "unresolved", "rules", "plans", "char_state", "relationship", "inner_state"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
-    for (const i of ["stickers_ai", "ai_photos", "letters", "footprints", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
+    for (const i of ["stickers_ai", "ai_photos", "letters", "footprints", "character_fact_archive", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A),
       // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
       e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),

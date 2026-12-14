@@ -727,6 +727,10 @@
       '<label class="mm-field"><span>分享範圍</span><select id="mf-scope"><option value="character">僅此角色</option><option value="shared"' +
         (f && f.scope === 'shared' && !f.suggestion ? ' selected' : '') + '>所有角色共用</option></select></label>' +
       (f && f.scope === 'shared' ? '<p class="mm-note">選擇僅此角色時，其他角色仍使用原共用內容。</p>' : '') +
+      (f && f.privateHistory && f.privateHistory.length ? '<details class="mm-note"><summary>此角色之前的專屬近況</summary>' +
+        f.privateHistory.map(function (entry, index) {
+          return '<div class="mm-line"><span class="tx">' + esc(entry.value) + '</span><button class="mm-btn sm" data-m="fact-restore" data-id="' + index + '" data-v="' + esc(slot) + '">填入專屬內容</button></div>';
+        }).join('') + '</details>' : '') +
       (f && f.suggestion ? '<p class="mm-note">聊天整理 · 待確認：' + esc(f.suggestion) + '。填入後請確認分享範圍。</p>' +
         '<button class="mm-btn" data-m="fact-fill" data-v="' + esc(slot) + '">填入建議</button> <button class="mm-btn" data-m="fact-dismiss" data-v="' + esc(slot) + '">略過建議</button>' : '') +
       '<div class="mm-sfoot">' + (f && f.value ? '<button class="mm-btn warn" data-m="fact-del" data-v="' + esc(slot) + '">刪除</button>' : '<button class="mm-btn" data-m="close">取消</button>') + '<button class="mm-btn pri" data-m="fact-save" data-v="' + esc(slot) + '">儲存</button></div>';
@@ -827,6 +831,15 @@
         return;
       case 'defexp': var mt2 = meta(); mt2.defExp = +v; saveMeta(mt2); render(); toast(+v ? '新記憶會保存 ' + v + ' 天' : '新記憶永久保存'); return;
       case 'fact': editFact(v); return;
+      case 'fact-restore': {
+        var savedFact = S.facts.find(function (item) { return item.slot === v; });
+        var entry = savedFact?.privateHistory?.[Number(id)];
+        if (entry) {
+          document.getElementById('mf-v').value = entry.value;
+          document.getElementById('mf-scope').value = 'character';
+        }
+        return;
+      }
       case 'fact-fill': {
         var proposed = S.facts.find(function (item) { return item.slot === v; });
         if (proposed && proposed.suggestion) document.getElementById('mf-v').value = proposed.suggestion;

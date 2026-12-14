@@ -109,6 +109,27 @@ try {
   assert.equal(scoped.updated.history[0].value, '高雄');
   assert.doesNotMatch(JSON.stringify(scoped.updated), /新竹|台北/);
   assert.match(scoped.after, /台中/);
+  const history = await page.evaluate(async ({ firstId, secondId }) => {
+    const path = '/api/facts/location?characterId=' + firstId;
+    async function save(value, scope) {
+      const response = await fetch(path, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value, scope }) });
+      return (await response.json())[0];
+    }
+    await save('宜蘭', 'character');
+    await save('嘉義', 'character');
+    const promoted = await save('台南', 'shared');
+    const other = await (await fetch('/api/facts?characterId=' + secondId)).json();
+    const shared = await (await fetch('/api/facts')).json();
+    const prompt = factProbe.prompt(YWVecMem._app(), firstId);
+    const restored = await save(promoted.privateHistory[0].value, 'character');
+    return { promoted, other, shared, prompt, restored };
+  }, result);
+  assert.deepEqual(history.promoted.privateHistory.map(row => row.value), ['嘉義', '宜蘭']);
+  assert.doesNotMatch(JSON.stringify([history.other, history.shared, history.prompt]), /嘉義|宜蘭/);
+  assert.match(history.prompt, /台南/);
+  assert.equal(history.restored.value, '嘉義');
+  assert.equal(history.restored.scope, 'character');
+  assert.equal(history.restored.privateHistory, undefined);
   assert.equal(saved.suggestion, undefined);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞及變更歷史通過');
