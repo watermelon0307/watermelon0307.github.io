@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { makeHandler, forumCheck, forumNeedsReview, marketCheck, marketScanApp } from "./index.ts";
 
 type Call = { fn: string; args: any };
-function setup(opts: { auth?: () => Response; voice?: () => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
+function setup(opts: { feedbackTable?: (url: URL, init: RequestInit) => Response; auth?: () => Response; voice?: () => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
   const calls: Call[] = [];
   const env: Record<string, string> = {
     SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon",
@@ -23,6 +23,7 @@ function setup(opts: { auth?: () => Response; voice?: () => Response; rpc?: Reco
     }
     if (u.pathname.startsWith("/rest/v1/")) {
       const t = u.pathname.slice("/rest/v1/".length);
+      if (t === "warmth_feedback" && opts.feedbackTable) return opts.feedbackTable(u, init);
       if (opts.tables && t in opts.tables) return new Response(JSON.stringify(opts.tables[t]));
       return new Response("[]");
     }
@@ -1074,3 +1075,32 @@ console.log("tiers ok");
   }
 }
 console.log("origins ok");
+
+{
+  const requestId = "a".repeat(32);
+  const report = { kind: "bug", body: "測試回報重試", requestId };
+  let saved: any = null, writes = 0;
+  const { call } = setup({ feedbackTable(url, init) {
+    if (init.method === "POST") {
+      assert.equal(url.searchParams.get("on_conflict"), "user_id,request_id");
+      assert.match(new Headers(init.headers).get("prefer") || "", /ignore-duplicates/);
+      if (saved) return Response.json([]);
+      writes++;
+      saved = { ...JSON.parse(String(init.body)), id: 17 };
+      return Response.json([saved]);
+    }
+    if (!url.searchParams.has("request_id")) return Response.json([]);
+    assert.equal(url.searchParams.get("request_id"), "eq." + requestId);
+    assert.equal(url.searchParams.get("user_id"), "eq.11111111-2222-3333-4444-555555555555");
+    return Response.json(saved ? [saved] : []);
+  } });
+  const replies = await Promise.all([call("POST", "/feedback", report), call("POST", "/feedback", report)]);
+  for (const reply of replies) assert.deepEqual(await reply.json(), { ok: true, id: 17 });
+  assert.equal((await (await call("POST", "/feedback", report)).json()).id, 17);
+  assert.equal(writes, 1);
+  assert.equal(saved.request_id, requestId);
+  assert.equal((await call("POST", "/feedback", { ...report, body: "另一筆回報" })).status, 409);
+  assert.equal((await call("POST", "/feedback", { ...report, requestId: "bad" })).status, 400);
+  assert.equal((await setup().call("POST", "/feedback", { body: "舊版回報測試" })).status, 200);
+  console.log("回報重試、並行、編號衝突與舊版相容通過");
+}

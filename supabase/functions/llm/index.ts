@@ -1698,13 +1698,39 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const body = String(b.body || "").trim().slice(0, 4000);
     if (body.length < 4) return json(req, 400, { error: "內容太短了，多寫一點點" });
     const since = new Date(Date.now() - 86400_000).toISOString();
+    const requestId = b.requestId;
+    if (requestId != null && (typeof requestId !== "string" || !/^[a-f0-9]{32}$/.test(requestId))) {
+      return json(req, 400, { error: "回報編號格式錯誤" });
+    }
+    async function existing() {
+      const found = await db("warmth_feedback?user_id=eq." + who.uid + "&request_id=eq." + requestId + "&select=id,kind,body,title,contact");
+      const prior = found?.[0];
+      if (!prior) return null;
+      if (prior.body !== body || prior.kind !== kind || prior.title !== title || prior.contact !== contact) {
+        return json(req, 409, { error: "回報編號已用於其他內容" });
+      }
+      return json(req, 200, { ok: true, id: prior.id });
+    }
+    const title = String(b.title || "").trim().slice(0, 120) || null;
+    const contact = String(b.contact || "").trim().slice(0, 120) || null;
+    if (requestId) {
+      const previous = await existing();
+      if (previous) return previous;
+    }
     const recent = await db("warmth_feedback?user_id=eq." + who.uid + "&created_at=gte." + encodeURIComponent(since) + "&select=id");
     if (recent && recent.length >= 20) return json(req, 429, { error: "今天已經送出很多則了，明天再寫吧" });
     let diag = b.diag && typeof b.diag === "object" && !Array.isArray(b.diag) ? b.diag : null;
     if (diag && JSON.stringify(diag).length > 20000) diag = { note: "診斷資訊太大，沒有存" };
     const shot = typeof b.shot === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.shot) && b.shot.length <= 900_000 ? b.shot : null;
-    const row = { user_id: who.uid, kind, title: String(b.title || "").trim().slice(0, 120) || null, body, contact: String(b.contact || "").trim().slice(0, 120) || null, page: String(b.page || "").slice(0, 60) || null, diag, shot };
-    const rows = await db("warmth_feedback", { method: "POST", body: JSON.stringify(row) });
+    const row = { user_id: who.uid, kind, title, body, contact, page: String(b.page || "").slice(0, 60) || null, diag, shot,
+      ...(requestId ? { request_id: requestId } : {}) };
+    const rows = await db(requestId ? "warmth_feedback?on_conflict=user_id,request_id" : "warmth_feedback", {
+      method: "POST", body: JSON.stringify(row),
+      headers: requestId ? { Prefer: "resolution=ignore-duplicates,return=representation" } : {},
+    });
+    if (requestId && !rows?.[0]?.id) {
+      return await existing() ?? json(req, 503, { error: "待確認回報是否送達，請稍後重試" });
+    }
     notifyOps(`【餘溫】新的${FB_KIND[kind]}：${(row.title || body).replace(/\s+/g, " ").slice(0, 80)}`);
     return json(req, 200, { ok: true, id: rows && rows[0] ? rows[0].id : null });
   }

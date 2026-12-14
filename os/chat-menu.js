@@ -437,7 +437,8 @@
           if (k !== 'r') return;
           var why = b.getAttribute('data-v'), lab = b.textContent, note = (sheet && sheet.querySelector('[data-in="note"]') || {}).value || '';
           closeSheet();
-          var payload = { kind: 'report', title: '檢舉 AI 回覆：' + lab, page: 'Main',
+          var requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+          var payload = { requestId: requestId, kind: 'report', title: '檢舉 AI 回覆：' + lab, page: 'Main',
             body: '原因：' + lab + (note ? '\n補充：' + note : '') + '\n角色：' + ((ch && ch.name) || 'TA') + (m.sid ? '（' + m.sid + '）' : '') + '\n內容：' + String(txt || '').slice(0, 1500) };
           var T = window; try { if (window.top && window.top.document) T = window.top; } catch (e) { T = window; }
           var OF = T.YWOfficial;

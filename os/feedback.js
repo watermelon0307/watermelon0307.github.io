@@ -57,6 +57,9 @@
   function queue() {
     try { return readQueue(); } catch { return []; }
   }
+  function requestId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
   function storePending(payload) {
     var rows = readQueue();
     if (rows.length >= 10) throw new Error('待送回報已滿');
@@ -138,7 +141,7 @@
       toast(message);
     }
     (S.diagOn ? getDiag() : Promise.resolve(null)).then(function (d) {
-      var payload = { kind: S.kind, title: S.title.trim(), body: body, contact: S.contact.trim(), page: d ? lastPage(d) : '', diag: d, shot: S.shot };
+      var payload = { requestId: requestId(), kind: S.kind, title: S.title.trim(), body: body, contact: S.contact.trim(), page: d ? lastPage(d) : '', diag: d, shot: S.shot };
       function keep() {
         try { storePending(payload); }
         catch { failed('無法儲存待送回報，請檢查空間或先補送舊回報。'); return; }
@@ -161,7 +164,20 @@
   var flushing = null;
   async function sendPending() {
     var sent = 0;
-    for (var item of queue()) {
+    var pending = queue();
+    if (!canSend()) return 0;
+    var updated = false;
+    for (var entry of pending) {
+      if (entry && typeof entry.body === 'string' && !entry.requestId) {
+        entry.requestId = requestId();
+        updated = true;
+      }
+    }
+    if (updated) {
+      try { localStorage.setItem(queueKey, JSON.stringify(pending)); }
+      catch { toast('無法保存回報編號，請稍後再試。'); return 0; }
+    }
+    for (var item of pending) {
       if (!canSend()) break;
       if (!item || typeof item.body !== 'string') continue;
       var payload = Object.assign({}, item);

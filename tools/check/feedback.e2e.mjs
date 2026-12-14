@@ -61,12 +61,15 @@ try {
     YWOfficial.feedback = async item => {
       calls.push(item);
       if (item.body === 'first') throw new Error('fixture');
-      localStorage.setItem(key, JSON.stringify([...rows, { body: 'third' }]));
+      localStorage.setItem(key, JSON.stringify([...JSON.parse(localStorage.getItem(key)), { body: 'third' }]));
     };
     await Promise.all([__fb.flush(), __fb.flush()]);
     return { calls, remaining: JSON.parse(localStorage.getItem(key)) };
   });
   assert.deepEqual(result.calls.map(item => item.body), ['first', 'second']);
+  assert.match(result.calls[0].requestId, /^[a-f0-9]{32}$/);
+  assert.equal(result.calls[0].requestId, result.remaining[0].requestId);
+  assert.notEqual(result.calls[0].requestId, result.calls[1].requestId);
   assert.equal(result.calls[1].diag, null);
   assert.equal(result.calls[1].page, '');
   assert.deepEqual(result.remaining.map(item => item.body), ['first', 'third']);
