@@ -495,6 +495,7 @@
   W.loadAll = function () { return Promise.all(Object.keys(PACKS).map(W.loadDist)).then(function (a) { return [].concat.apply([], a); }); };
   // 進城／抵達／讀檔時：載到處都有的包、這一區的包，還有背包裡東西所屬那一區的包（名稱才顯示得出來）
   function loadHere(s) {
+    if (CFG.nativeVenues) return;
     if (!s || s.scr !== 'city') return;
     W.loadDist('*'); W.loadDist(s.dist);
     var C = G.NeonCatalog;

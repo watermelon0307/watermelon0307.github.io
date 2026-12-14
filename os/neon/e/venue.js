@@ -7,7 +7,7 @@
   const SPR = window.NEON_SPR, MINI = window.NEON_MINI;
   const N = () => window.NNC;
   const ST = () => window.NEON_STORY || null;                       // 劇情引擎（neon/e/story.js）；沒載入時一切照舊
-  const ev = o => { const s = ST(); if (s && s.acted) { try { s.acted(o); } catch (e) { /* 劇情壞了也不能拖垮場所 */ } } };
+  const ev = o => { window.NeonWorld?.pixel?.action(o); const s = ST(); if (s && s.acted) { try { s.acted(o); } catch (e) { /* 劇情壞了也不能拖垮場所 */ } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const money = v => 'N¥ ' + Math.round(v).toLocaleString('en-US');
@@ -95,7 +95,8 @@
   }
   const frLv = fr => { let k = 0; FRL.forEach((q, i) => { if (fr >= q[0]) k = i; }); return k; };
   const regular = v => v.rooms.some(r => r.npc.some(p => (VS().fr[p.n] || 0) >= 6));
-  const costOf = (v, a) => (a.cost ? (regular(v) ? Math.max(1, Math.round(a.cost * 0.9)) : a.cost) : 0);
+  const rate = (k,v) => window.NeonWorld?.pixel?.rate(k,v.did) || 1;
+  const costOf = (v, a) => a.cost ? Math.max(1, Math.round(a.cost * (regular(v) ? .9 : 1) * rate('price',v))) : 0;
   function addFr(q, d) {
     const vs = VS(), p = q.p, a = vs.fr[p.n] || 0, b = a + d, la = frLv(a), lb = frLv(b), out = [['熟悉度 +' + d, 'good']]; vs.fr[p.n] = b; vs.met[p.n] = 1;
     if (lb > la) { ev({ frUp: p.n, lv: lb }); const short = p.n.split('・')[0], home = NPCS[p.n] ? NPCS[p.n].v : null; out.push(['成為「' + FRL[lb][1] + '」', 'item']); N().log('和' + short + '成為' + FRL[lb][1]);
@@ -170,7 +171,7 @@
   /* ---------- 打工資歷 ---------- */
   const rankOf = n => { let k = 0; RANKS.forEach((q, i) => { if (n >= q[0]) k = i; }); return k; };
   const jobOf = v => VS().job[v.did + '/' + v.id] || null;
-  const payMul = v => { const j = jobOf(v); return RANKS[rankOf(j ? j.n : 0)][2]; };
+  const payMul = v => { const j = jobOf(v); return RANKS[rankOf(j ? j.n : 0)][2]*rate('wage',v); };
   function careerTitle() { const js = Object.values(VS().job), n = js.reduce((s, j) => s + (j.n || 0), 0), top = js.filter(j => rankOf(j.n) >= 2).length, places = js.filter(j => j.n > 0).length;
     return top >= 3 ? '新霓市的招牌人物' : top >= 1 ? '獨當一面的老手' : places >= 4 ? '斜槓打工族' : n >= 5 ? '勤快的打工仔' : n >= 1 ? '剛開始賺錢' : '還沒有工作經歷'; }
 
@@ -204,7 +205,7 @@
   function meta(v, o, a, i) {
     const p = [];
     if (a.m > 0) p.push(fmtM(a.m));
-    if (a.cost) p.push('−' + money(costOf(v, a)) + (costOf(v, a) < a.cost ? '（熟客價）' : '')); if (a.earn) p.push('+' + money(Math.round(a.earn * payMul(v))));
+    if (a.cost) p.push('−' + money(costOf(v, a)) + (costOf(v, a) < a.cost ? '（優惠價）' : '')); if (a.earn) p.push('+' + money(Math.round(a.earn * payMul(v))));
     if (a.game) p.push('小遊戲'); if (a.give) p.push('得 ' + Object.keys(a.give).map(itemName).join('、'));
     if (a.go) p.push({ wear: '開衣櫃', photo: '進攝影棚', starlight: '開星途', estate: '看房產', transit: '叫車' }[a.go] || '');
     if (a.daily) p.push('今日 ' + dailyUsed(v, o, i) + '/' + a.daily);
@@ -224,8 +225,10 @@
     const l = L(), st = ost(v, o), vs = VS(), pass = score == null || score >= ((a.game && a.game.pass) || 60), out = [];
     if (a.cost) { const c = costOf(v, a); l.money -= c; out.push(['−' + money(c), 'bad']); }
     let promo = null;
-    if (a.earn) { const jk = v.did + '/' + v.id, j = vs.job[jk] || (vs.job[jk] = { n: 0, e: 0 }), r0 = rankOf(j.n), e = Math.round(a.earn * factor * RANKS[r0][2]);
-      l.money += e; out.push(['+' + money(e), 'good']); if (r0 > 0) out.push(['資歷加成 ×' + RANKS[r0][2], 'item']);
+    if (a.earn) { const jk = v.did + '/' + v.id, j = vs.job[jk] || (vs.job[jk] = { n: 0, e: 0 }), r0 = rankOf(j.n), e = Math.round(a.earn * factor * payMul(v));
+      l.money += e; out.push(['+' + money(e), 'good']);
+      if (rate('wage',v) > 1) out.push(['招募日 +15%', 'item']);
+      if (r0 > 0) out.push(['資歷加成 ×' + RANKS[r0][2], 'item']);
       if (pass) j.n++; j.e = (j.e || 0) + e; j.d = l.day; const r1 = rankOf(j.n); if (r1 > r0) promo = RANKS[r1]; }
     if (a.m > 0) N().pass(a.m, { sleep: a.sleep });
     const dirty = o.dirt && st.d >= 80 && !a.clean;
@@ -648,6 +651,7 @@
     UI.root.innerHTML = `<header class="nv-top"><button class="nv-back btn-s px" aria-label="離開${esc(v.n)}">離開</button><div class="nv-title"><small></small><b></b></div><div class="nv-clock"><b></b><small></small></div><div class="nv-money"></div><div class="nv-stats"></div></header>
       <div class="nv-main"><div class="nv-stage"><div class="nv-room"><canvas></canvas><div class="nv-hot"></div><button class="nv-prompt px" hidden></button></div></div><aside class="nv-card px" aria-live="polite"></aside></div>`;
     host.append(UI.root);
+    window.NeonWorld?.pixel?.venueButton(v, UI.root, () => UI.busy);
     UI.cv = UI.root.querySelector('canvas'); UI.g = UI.cv.getContext('2d');
     UI.root.querySelector('.nv-back').addEventListener('click', () => close());
     UI.cv.addEventListener('click', e => { if (UI.busy) return; const r = UI.cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * room().cw; walkTo(x); if (UI.sel || UI.selNpc) { UI.sel = null; UI.selNpc = null; UI.gift = false; card(); } });
@@ -676,7 +680,7 @@
   }
   function setRoomKeep(i) { const res = UI.res; setRoom(i, 'L'); UI.res = res; card(); }
   function onKey(e) {
-    if (!UI.root || document.querySelector('.nm-game')) return;
+    if (!UI.root || window.NeonUI?.isOpen() || document.querySelector('.nm-game')) return;
     const tag = document.activeElement ? document.activeElement.tagName : '', key = e.key;
     if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
     if (key === 'Escape') { if (UI.busy) return; if (UI.gift) { UI.gift = false; card(); } else if (UI.sel || UI.selNpc) { UI.sel = null; UI.selNpc = null; card(); } else close(); return; }
@@ -803,6 +807,9 @@
           UI.res = { msg: '聊了一會兒。', out }; floaters(out); top(); card(); } }, [keys ? h('kbd', { text: 1, 'aria-hidden': 'true' }) : null, h('b', { text: '聊天' }), h('small', { text: talked ? '今天聊過了・再聽一句' : '10 分・每天一次' })]),
         h('button', { class: 'nv-act px', 'aria-disabled': gave ? 'true' : 'false', onclick: () => { if (gave) { N().sfx('error'); UI.res = { err: '今天已經送過' + nm[0] + '東西了。' }; card(); return; } N().sfx('click'); UI.gift = true; UI.res = null; card(); } }, [keys ? h('kbd', { text: 2, 'aria-hidden': 'true' }) : null, h('b', { text: '送禮' }), h('small', { text: gave ? '今天送過了' : '5 分・熟悉度 +2' })]),
         h('button', { class: 'nv-act px', onclick: () => { N().sfx('click'); vs.met[p.n] = 1; N().save(); UI.res = { msg: nm[0] + '的行程：' + (e ? schedText(e) : '不太固定。') + '（已記到手機通訊錄）' }; card(); } }, [keys ? h('kbd', { text: 3, 'aria-hidden': 'true' }) : null, h('b', { text: '問行程' }), h('small', { text: '記到通訊錄' })])]));
+      if (window.NeonJourney && !UI.gift && vs.met[p.n]) {
+        put(box, h('button', { class:'btn-s px', text:'拍張合照', onclick:()=>NeonJourney.open('camera',p.n) }));
+      }
     } else {
       const [d, t] = progress(v), here = people(), j = jobOf(v), rk = j ? rankOf(j.n) : 0, nxr = RANKS[rk + 1];
       put(box, h('div', { class: 'nv-code', text: (DCODE[v.did] || '') + ' / ' + (v.en || 'VENUE') }), h('div', { class: 'nv-cn' }, [h('b', { text: UI.ri ? r.n : v.n })]),
@@ -1121,10 +1128,27 @@
     build(); const out = [];
     for (const v of BY[did] || []) { const open = isOpen(v), [d, t] = progress(v), tc = thumb(v), img = document.createElement('canvas'); img.width = tc.width; img.height = tc.height; img.getContext('2d').drawImage(tc, 0, 0); img.className = 'pl-thumb'; img.setAttribute('aria-hidden', 'true');
       const j = jobOf(v), who = npcHere(v, 0).length + v.rooms.slice(1).reduce((s, r, i) => s + npcHere(v, i + 1).length, 0);
-      out.push(h('button', { class: 'pl-card pl-v px' + (open ? '' : ' shut'), 'data-vid': v.id, onclick: () => open ? openV(did, v.id) : (N().sfx('error'), N().toast(v.n + '現在休息中，' + hh(v.open[0]) + ' 開門')) },
+      out.push(h('button', { class: 'pl-card pl-v px' + (open ? '' : ' shut'), 'data-vid': v.id, onclick: () => isOpen(v) ? openV(did, v.id) : (N().sfx('error'), N().toast(v.n + '現在休息中，' + hh(v.open[0]) + ' 開門')) },
         [img, h('span', { class: 'pl-en', text: v.en || '' }), h('b', { text: v.n }), h('small', { text: v.sub || '' }),
-          h('span', { class: 'pl-row' }, [h('span', { class: 'pl-tag' + (open ? ' on' : ''), text: open ? '營業中' : '休息中・' + hh(v.open[0]) + ' 開' }), h('span', { class: 'pl-prog', text: d ? '探索 ' + d + '/' + t : '還沒去過' }), v.rooms.length > 1 ? h('span', { class: 'pl-prog', text: v.rooms.length + ' 個房間' }) : null, open && who ? h('span', { class: 'pl-prog', text: who + ' 人在' }) : null, ST() && ST().venueMark && ST().venueMark(did, v.id) ? h('span', { class: 'pl-prog has-story', text: '有故事' }) : null, v.fee ? h('span', { class: 'pl-prog', text: '入場 ' + money(v.fee) }) : null, j && rankOf(j.n) ? h('span', { class: 'pl-prog rank', text: RANKS[rankOf(j.n)][1] }) : null])])); }
+          h('span', { class: 'pl-row' }, [h('span', { class: 'pl-tag' + (open ? ' on' : ''), text: open ? '營業中' : '休息中・' + hh(v.open[0]) + ' 開' }), h('span', { class: 'pl-prog', text: d ? '探索 ' + d + '/' + t : '還沒去過' }), v.rooms.length > 1 ? h('span', { class: 'pl-prog', text: v.rooms.length + ' 個房間' }) : null, h('span', { class: 'pl-prog pl-count', text: open && who ? who + ' 人在' : '' }), ST() && ST().venueMark && ST().venueMark(did, v.id) ? h('span', { class: 'pl-prog has-story', text: '有故事' }) : null, v.fee ? h('span', { class: 'pl-prog', text: '入場 ' + money(v.fee) }) : null, j && rankOf(j.n) ? h('span', { class: 'pl-prog rank', text: RANKS[rankOf(j.n)][1] }) : null])])); }
     return out;
+  }
+  // 讓跨班時段的卡片保留焦點、街景鏡頭與縮圖。
+  function refreshHours(did) {
+    const cards = document.querySelectorAll('#cvDistrict .pl-v[data-vid]');
+    for (const card of cards) {
+      const v = BY[did]?.find(q=>q.id===card.dataset.vid);
+      if (!v) continue;
+      const open = isOpen(v), tag = card.querySelector('.pl-tag'), count = card.querySelector('.pl-count');
+      if (tag.classList.contains('on') !== open) {
+        card.classList.toggle('shut', !open);
+        tag.classList.toggle('on', open);
+        tag.textContent = open ? '營業中' : '休息中・' + hh(v.open[0]) + ' 開';
+      }
+      const who = open && v.rooms.reduce((sum, r, i) => sum + npcHere(v, i).length, 0);
+      const label = who ? who + ' 人在' : '';
+      if (count.textContent !== label) count.textContent = label;
+    }
   }
   const openV = (did, id) => open(did, id);
 
@@ -1151,9 +1175,11 @@
   }
   function resumeEl() {
     build(); const l = L(), vs = VS(), box = h('div', { class: 'nvp' }), sk = Object.keys(SKILL).filter(k => (l.skill || {})[k] > 0).sort((a, b) => l.skill[b] - l.skill[a]);
-    const jobs = []; for (const did of Object.keys(BY)) for (const v of BY[did]) { const j = vs.job[did + '/' + v.id]; if (j && (j.n || j.e)) jobs.push([v, j]); } jobs.sort((a, b) => b[1].n - a[1].n);
+    const jobs = []; for (const did of Object.keys(BY)) for (const v of BY[did]) { const j = vs.job[did + '/' + v.id]; if (j && (j.n || j.e)) jobs.push([v, j]); }
+    if (vs.job.home?.n) jobs.push([{did:l.district,n:'自由接案 · 住家'}, vs.job.home]);
+    jobs.sort((a, b) => b[1].n - a[1].n);
     const total = jobs.reduce((s, q) => s + (q[1].e || 0), 0), n = jobs.reduce((s, q) => s + q[1].n, 0);
-    box.append(h('div', { class: 'nvp-head' }, [h('small', { text: 'RESUME' }), h('b', { text: careerTitle() }), h('span', { text: '完成 ' + n + ' 次工作・累計收入 ' + money(total) })]));
+    box.append(h('div', { class: 'nvp-head' }, [h('small', { text: 'RESUME' }), h('b', { text: window.NeonWorld?.pixel?.roles[l.flags['life.contract']] || careerTitle() }), h('span', { text: '完成 ' + n + ' 次工作・累計收入 ' + money(total) })]));
     box.append(h('h4', { text: '打工資歷' }));
     if (!jobs.length) box.append(h('p', { class: 'nvp-empty', text: '還沒有工作經歷。很多場所都有能賺錢的事（每天有次數上限），做滿 ' + RANKS[1][0] + ' 次會升一級，之後收入比較高。' }));
     for (const [v, j] of jobs) { const rk = rankOf(j.n), nx = RANKS[rk + 1], prev = RANKS[rk][0];
@@ -1170,9 +1196,10 @@
     street: did => street(did),
     list: did => { build(); return (BY[did] || []).slice(); },
     all: () => { build(); return Object.assign({}, BY); },
-    listEls, open, close, isOpen, use,
+    listEls, refreshHours, open, close, isOpen, use,
     itemName, canUse: k => { build(); return !!(ITEMS[k] && ITEMS[k].eat); }, items: () => ITEMS,
-    active: () => !!UI.root, contactsEl, resumeEl, careerTitle: () => { build(); return careerTitle(); },
+    present: name => !!UI.root && people().some(q=>q.p.n===name),
+    sync: top, current: () => UI.v, active: () => !!UI.root, contactsEl, resumeEl, careerTitle: () => { build(); return careerTitle(); },
     npcWhere: (name, hr) => { build(); const e = NPCS[name]; if (!e) return null; const w = whereIs(e, hr == null ? hour() : hr); return w ? { did: w.v.did, vid: w.v.id, ri: w.ri, kind: w.kind } : null; },
     npcNames: () => { build(); return Object.keys(NPCS); }, npcSpec: name => roleSpec(name),
     stage: STAGE, npc: name => { build(); const e = NPCS[name]; return e ? { p: e.p, did: e.v.did, vid: e.v.id, vn: e.v.n, ri: e.ri, room: e.v.rooms[e.ri].id } : null; },

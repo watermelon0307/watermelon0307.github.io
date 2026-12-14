@@ -236,7 +236,7 @@ const settle = QUICK ? { n: 0, bad: [] } : await page.evaluate(async () => {
     if (a.give) { const b = JSON.parse(inv0); if (Object.keys(a.give).some((k) => (l.inv[k] || 0) > (b[k] || 0))) out.bad.push(tag + '：沒過關還是拿到物品'); }
     if (a.flag && Object.keys(a.flag).some((k) => !(a.need && a.need.flag === k) && l.vs.f[k])) out.bad.push(tag + '：沒過關還是設了旗標');
     if (a.m > 0 && l.min + l.day * 1440 === t0) out.bad.push(tag + '：沒過關但時間沒有走');
-    if (a.earn && l.money - m0 + (a.cost || 0) > Math.round(a.earn * 0.4 * 1.5) + 1) out.bad.push(tag + '：沒過關卻領到太多錢');
+    if (a.earn && l.money - m0 + (a.cost || 0) > Math.round(a.earn * 0.4 * 1.5 * (window.NeonWorld.pixel.bulletin(Math.floor(t0/1440)).bonus === v.did ? 1.15 : 1)) + 1) out.bad.push(tag + '：沒過關卻領到太多錢');
     /* 過關（100 分） */
     window.__prep(v, ob, a); M.play = async () => ({ score: 100, got: ['測試'] }); const inv1 = JSON.parse(JSON.stringify(l.inv)); s0 = window.__snap(); r = await V._run(v, ob, a, i);
     if (r.err) { out.bad.push(tag + '：過關時結算失敗 ' + r.err); continue; } if (window.__snap() === s0) out.bad.push(tag + '：過關了卻什麼都沒變');
@@ -344,10 +344,20 @@ ok(disc && disc.full === disc.cost && disc.cheap === Math.round(disc.cost * 0.9)
 section('八、打工資歷升級、手機通訊錄與履歷');
 const job = await page.evaluate(async () => { const V = window.NEON_VENUES, l = window.NNC.life(), R = V._ranks; l.vs.job = {};
   for (const d of Object.keys(V.all())) for (const v of V.list(d)) for (const ob of v.all) for (let i = 0; i < ob.acts.length; i++) { const a = ob.acts[i]; if (!a.earn || !a.daily || a.game || a.need || a.cost) continue;
-    const pays = [], msgs0 = l.msgs.length; for (let k = 0; k < R[1][0] + 1; k++) { l.day++; window.__prep(v, ob, a); const m = l.money; const r = await V._run(v, ob, a, i); if (r.err) return { err: r.err }; pays.push(l.money - m); }
-    return { t: v.n + '/' + a.t, earn: a.earn, pays, j: l.vs.job[d + '/' + v.id], need: R[1][0], mul: R[1][2], rank: R[1][1], msg: l.msgs.slice(msgs0).map((m) => m.t).join('｜'), title: V.careerTitle(), resume: V.resumeEl().textContent, vn: v.n }; }
+    const pays = [], bonuses = [], msgs0 = l.msgs.length;
+    for (let k = 0; k < R[1][0] + 1; k++) {
+      l.day++;
+      window.__prep(v, ob, a);
+      const m = l.money;
+      bonuses.push(window.NeonWorld.pixel.bulletin().bonus === d);
+      const r = await V._run(v, ob, a, i);
+      if (r.err) return { err: r.err };
+      pays.push(l.money - m);
+    }
+    return { t: v.n + '/' + a.t, earn: a.earn, pays, bonuses, j: l.vs.job[d + '/' + v.id], need: R[1][0], mul: R[1][2], rank: R[1][1], msg: l.msgs.slice(msgs0).map((m) => m.t).join('｜'), title: V.careerTitle(), resume: V.resumeEl().textContent, vn: v.n }; }
   return null; });
-ok(job && !job.err && job.pays.slice(0, job.need).every((x) => x === job.earn) && job.pays[job.need] === Math.round(job.earn * job.mul), '同一個地方做滿 ' + (job && job.need) + ' 次升「' + (job && job.rank) + '」，之後收入 ×' + (job && job.mul) + '（' + (job && job.t + '：' + job.pays.join('、')) + '）', job);
+ok(job && !job.err && job.pays.length === job.need + 1 &&
+  job.pays.every((x,k) => x === Math.round(job.earn * (k < job.need ? 1 : job.mul) * (job.bonuses[k] ? 1.15 : 1))), '同一個地方做滿 ' + (job && job.need) + ' 次升「' + (job && job.rank) + '」，之後收入 ×' + (job && job.mul) + '，招募日再加 15%（' + (job && job.t + '：' + job.pays.join('、')) + '）', job);
 ok(job && job.j.n === job.need + 1 && job.msg.includes(job.rank) && job.resume.includes(job.vn) && job.resume.includes(job.rank), '升級會收到訊息，履歷上有這份資歷（' + (job && job.title) + '）', job && { j: job.j, msg: job.msg });
 await page.evaluate(() => { window.NEON_VENUES.close(); [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '手機').click(); }); await page.waitForTimeout(300);
 const apps = await page.evaluate(() => [...document.querySelectorAll('.pn-app')].map((b) => b.textContent.trim()));

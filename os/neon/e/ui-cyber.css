@@ -186,3 +186,41 @@ body[data-screen="city"] .toast { background: linear-gradient(var(--cy-ink), var
 @media (hover: hover) { #s-city .iso-b:not(:disabled):hover { box-shadow: inset 0 0 0 2px var(--cy-y); color: var(--cy-y); } #s-city .iso-b[aria-pressed="true"]:hover { color: var(--cy-ink); } }
 #s-city .iso-b { border: 0; }
 #s-city .iso-b.primary { background: var(--cy-y); color: var(--cy-ink); box-shadow: inset 0 -3px 0 var(--cy-yd); }
+
+/* 手機僅捲動 App 格，時間與關閉鍵保持可見。 */
+#s-city .pn-apps { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--cy-c) transparent; }
+#s-city .pn-top, #s-city .pn-hello { flex-shrink: 0; }
+#s-city .pl-count:empty { display: none; }
+#s-city .pl-card.pl-target { box-shadow: inset 0 0 0 2px var(--cy-y); position: relative; }
+#s-city .pl-card.pl-target::after { content: '目的地'; position: absolute; top: 6px; right: 6px; background: var(--cy-y); color: #100e23; padding: 3px 7px; font-size: 12px; font-weight: 800; }
+
+/* 今日生活與職涯 */
+body .nui-ov{z-index:10000}
+.nj-sheet .nui-bd{overscroll-behavior:contain}
+.nj-sheet .nui-h,.nj-day strong{font-variant-numeric:tabular-nums}
+.nj-day{display:flex;align-items:center;justify-content:space-between;padding:15px 16px;border:1px solid #91f6ff44;background:linear-gradient(108deg,#006b8355,#2d357755)}
+.nj-day strong{font:700 30px/1.1 ui-monospace,monospace;display:block;letter-spacing:.06em;color:#a0f9ff}
+.nj-day span{font-size:12px;color:#cbdaff}.nj-day b{color:#ffe8a5}
+.nj-rates{display:flex;gap:7px;margin:10px 0}
+.nj-rates button{flex:1;border:1px solid #e1efff33;color:#deecff;background:#a7baff14;height:42px;font:600 14px system-ui;cursor:pointer}
+.nj-rates button[aria-pressed=true]{color:#051930;background:#93f2ff;box-shadow:0 0 0 2px #98efffcc}
+.nj-field{width:100%;box-sizing:border-box;margin:10px 0;padding:13px;font-size:16px;color:#fff;background:#060e22;border:1px solid #719fd688;}
+.nj-message{margin:8px 0;padding:10px;background:#83fce322;border-radius:10px;color:#9ff9e1;font-size:14px}
+.nj-print{display:grid;grid-template-columns:repeat(8,1fr);gap:1px;width:min(100%,320px);margin:10px auto;background:#364972}
+.nj-print>*{border:none;cursor:pointer;aspect-ratio:1;padding:0}
+.nj-thumb{width:96px;gap:0}.nj-thumb i{cursor:default}
+.nui-sh.nj-sheet{color:#eaf4ff;border-radius:0;box-shadow:inset 0 0 0 1px #64ccff66,0 12px 55px #02031c88;background:linear-gradient(145deg,#131938fa,#090b20fa 66%);border-top:3px solid #55f7ff}
+.nj-sheet .nui-hd{background:linear-gradient(90deg,#00ecff0b,transparent)}
+.nj-sheet .nui-k,.nj-sheet .nj-day strong{font-family:var(--f-tech,monospace);letter-spacing:.09em;color:#51faff}
+.nj-sheet .nui-h{letter-spacing:.08em;text-shadow:1px 1px #12868a,2px 2px #cc2977}
+.nj-sheet .nj-day,.nj-sheet .nui-row,.nj-sheet .nj-rates button,.nj-sheet .nj-field,.nj-sheet .nui-x,.nj-sheet .nui-b{border-radius:3px}
+.nj-label{font-size:13px;letter-spacing:.06em;color:#fbed39;margin:22px 0 9px;display:flex;align-items:center;gap:10px}
+.nj-label:before{content:'//';font:900 15px monospace;color:#ff5d96}
+.nj-label:after{content:'';border-top:1px dashed #575e95;flex:1}
+.nj-sheet .nui-b.pri{background:#53f2f6;color:#081633;box-shadow:none;clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+.nj-sheet .nui-b.pri:last-child{background:#ffea40}
+.nj-sheet .nui-row{background:#171b3c;margin-bottom:4px}
+.nj-sheet .nui-row:focus-visible,.nj-sheet .nui-row:hover{background:#22325b}
+.nj-sheet .nui-row:disabled{opacity:.7}
+@media(min-width:800px) and (min-height:430px){.nui-sh.nj-sheet{max-height:min(90vh,810px);max-width:625px}}
+@media(prefers-reduced-motion:no-preference){.nj-rates button{transition:background .18s,box-shadow .18s}.nj-sheet .nui-bd>*{animation:nj-in .18s ease-out}@keyframes nj-in{from{opacity:.4;transform:translateY(3px)}}}
