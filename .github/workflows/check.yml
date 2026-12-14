@@ -53,7 +53,7 @@ jobs:
           node tools/check/diagnostics.test.mjs
       - name: 安裝 Playwright（Chromium）
         run: |
-          npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+          npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0 @electric-sql/pglite@0.3.14
           npx playwright install --with-deps chromium
       - name: 官方服務健康狀態、商城額度、登入換證與重試
         run: |
@@ -62,6 +62,7 @@ jobs:
           node tools/relay-test/login-retry.e2e.mjs
           node tools/relay-test/login-tabs.e2e.mjs
           node tools/check/feedback.e2e.mjs
+          node tools/check/feedback-sql.test.mjs
       - name: 存檔還原與中斷回滾
         run: node tools/cloud-save-test/restore.e2e.mjs
       - name: Theme Studio 切換草稿、儲存與衝突
