@@ -57,6 +57,7 @@ window.ywDraftImage = function (id, preview, warn) {
 (() => {
   const entries = [
     ['search', '搜尋目前對話', '關鍵字（選填）'],
+    ['note', '建立備忘錄筆記', '筆記內容（未上鎖）'],
     ['memory', '管理記憶', ''],
     ['model', '查看與設定對話模型', '']
   ];
@@ -119,6 +120,32 @@ window.ywDraftImage = function (id, preview, warn) {
     document.body.append(dialog);
     dialog.showModal();
   }
+  function saveNote(text, notify) {
+    if (!text) { notify('請在 /note 後輸入筆記內容，將存入未上鎖的備忘錄'); return false; }
+    try {
+      const raw = localStorage.getItem('warmth.notes');
+      const db = raw === null
+        ? { v:2, notes:[], folders:[], tags:[], tpls:[], sort:{}, view:'grid', pass:'', budget:6000 }
+        : JSON.parse(raw);
+      if (db?.v !== 2 || !Array.isArray(db.notes)) {
+        notify('無法辨識備忘錄版本，請先開啟備忘錄。草稿已保留');
+        return false;
+      }
+      const now = Date.now(), uid = crypto.randomUUID?.() || crypto.getRandomValues(new Uint32Array(4)).join('-');
+      db.notes.unshift({
+        id:'n'+uid, title:Array.from(text.split(/\r?\n/)[0]).slice(0,32).join(''),
+        folder:'', smart:'', pin:false, arch:false, lock:false, del:0, tags:[],
+        at:now, made:now, order:-now, paper:'cream', remind:0,
+        blocks:[{id:'b'+uid,t:'p',v:text}], decos:[], share:{}, cmts:[], sugs:[]
+      });
+      localStorage.setItem('warmth.notes', JSON.stringify(db));
+    } catch {
+      notify('備忘錄讀寫失敗，草稿已保留');
+      return false;
+    }
+    notify('已存入備忘錄（未上鎖）');
+    return true;
+  }
   function recent() {
     try {
       const names = JSON.parse(localStorage.getItem(key));
@@ -137,8 +164,10 @@ window.ywDraftImage = function (id, preview, warn) {
       warn('請先選擇完整指令');
       return 'keep';
     }
-    if (arg && name !== 'search') { warn('這個指令不需要參數'); return 'keep'; }
-    if (!actions[name] || actions[name](arg) === false) { warn('功能尚未就緒'); return 'keep'; }
+    if (name === 'note') {
+      if (!saveNote(arg, warn)) return 'keep';
+    } else if (arg && name !== 'search') { warn('這個指令不需要參數'); return 'keep'; }
+    else if (!actions[name] || actions[name](arg) === false) { warn('功能尚未就緒'); return 'keep'; }
     close();
     try { localStorage.setItem(key, JSON.stringify([name, ...recent().filter(n => n !== name)].slice(0, 5))); } catch {}
     return true;

@@ -377,6 +377,9 @@ async function run(BR) {
   await draft.fill('/找');
   ok(await dm.locator('[data-command="找"]').count()===1 &&
     await dm.evaluate(()=>localStorage.getItem('warmth.chat.commandAliases')==='[["找","search"]]'),'新增與移除別名，中文篩選生效');
+  await draft.fill('/note 明日行程\n下午三點');
+  await draft.press('Enter');
+  ok(await draft.inputValue()==='' && await dm.evaluate(()=>JSON.parse(localStorage.getItem('warmth.notes')).notes[0].blocks[0].v==='明日行程\n下午三點'),'私聊建立多行筆記');
   await draft.fill('保留草稿');
   await draft.evaluate(async box=>{
     const dt=new DataTransfer();
@@ -438,6 +441,10 @@ async function run(BR) {
     try {
       openGroup(gid);
       await tick();
+      type('/note 群聊備忘');
+      send();
+      if (fail || S.draft || JSON.parse(localStorage.getItem('warmth.notes')).notes[0].title!=='群聊備忘')
+        throw Error('群聊筆記未儲存或誤送');
       type('/memory');
       send();
       if (fail || S.draft || !document.querySelector('#gsheet [data-in="mt"]')) throw Error('未開啟群組記憶');
@@ -486,6 +493,11 @@ async function run(BR) {
   ok(rooms.other.join('|')==='true|乙群打到一半|0' && rooms.second==='乙群打到一半', '晚到的回應不切換群組、不污染其他對話',rooms);
   ok(rooms.restored==='第一則草稿' && rooms.late==='新的草稿', '離線失敗可恢復文字，後續新草稿優先',rooms);
 
+  const notesPage=await page(p,'Notes.dc.html');
+  await notesPage.evaluate(()=>WOS.instance().goFolder('all'));
+  await notesPage.waitForFunction(()=>document.body.innerText.includes('群聊備忘'),null,{timeout:5000});
+  ok(await notesPage.evaluate(()=>['明日行程','群聊備忘'].every(t=>document.body.innerText.includes(t))),
+    '備忘錄頁面可讀取私聊及群聊建立的筆記');
   await api(p, '/api/characters/' + cid, { method: 'DELETE' });
   await sleep(800);
   const cnt5 = await p.evaluate((cid) => new Promise((ok2) => { const r = indexedDB.open('warmth-vecmem'); r.onsuccess = () => { const q = r.result.transaction('v').objectStore('v').index('cid').count(cid); q.onsuccess = () => ok2(q.result); }; }), cid);

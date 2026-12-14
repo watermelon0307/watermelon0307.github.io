@@ -30,3 +30,36 @@ assert.equal(run('/找 晚餐'),true);
 assert.equal(calls.at(-1),'晚餐');
 assert.deepEqual(JSON.parse(stored),['search']);
 console.log('別名參數、保留字、無效目標與部分輸入檢查通過');
+
+const db = new Map(), noteWindow = {};
+let full = false;
+runInNewContext(readFileSync(new URL('../../yw-composer.js', import.meta.url), 'utf8'), {
+  window:noteWindow, document:{ addEventListener() {} }, crypto:{randomUUID:()=> 'mock'},
+  localStorage:{ getItem:key=>db.get(key)??null, setItem(key,value) {
+    if (full) throw Error('QuotaExceededError');
+    db.set(key,value);
+  }}
+});
+const note = text => noteWindow.ywChatCommand(text,{},()=>{});
+const key='warmth.notes';
+assert.equal(note('/note'),'keep');
+assert.equal(db.has(key),false);
+for (const raw of ['{','{"v":1,"notes":[]}','{"v":2,"notes":null}']) {
+  db.set(key,raw);
+  assert.equal(note('/note 測試'),'keep');
+  assert.equal(db.get(key),raw);
+}
+const old=JSON.stringify({v:2,notes:[{id:'old'}],pass:'preserve',folders:['folder']});
+db.set(key,old);
+full=true;
+assert.equal(note('/note 測試'),'keep');
+assert.equal(db.get(key),old);
+full=false;
+assert.equal(note('/note 測試\n第二行'),true);
+const saved=JSON.parse(db.get(key));
+assert.deepEqual(saved.notes[0].share,{});
+assert.equal(saved.notes[0].blocks[0].v,'測試\n第二行');
+saved.notes.shift();
+assert.equal(JSON.stringify(saved),old);
+assert.equal(db.get('warmth.chat.recentCommands'),'["note"]');
+console.log('筆記格式、容量失敗、既有資料及最近使用檢查通過');
