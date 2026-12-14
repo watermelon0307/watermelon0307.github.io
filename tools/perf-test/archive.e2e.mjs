@@ -162,6 +162,38 @@ try {
   }
   assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(WarmthFavorites.batch(WarmthFavorites.list(),'export'))),/動態原文|論壇原文/)
   console.log('✓ social references, visibility recheck and no post text in export')
+  await page.click('#ar-close')
+  const scene={kind:'scene',resourceId:'v_1',conversationId:'c_2',messageId:'m_3',part:2,at:1234567890,
+    text:'第一場 <script> & 第二幕',charName:'夜色',note:'不要匯出備註'}
+  await page.evaluate(scene=>{
+    WarmthFavorites.add(scene)
+    WarmthFavorites.add({...scene,resourceId:'v_2',messageId:''})
+  },scene)
+  await page.click('#ar-open')
+  await page.fill('#ar-search','虛構劇情片段')
+  assert.equal(await rows.count(),2)
+  assert.equal(await page.locator('[data-scene]').count(),1)
+  await page.click('[data-scene]')
+  const preview=await page.locator('#ar-card img').evaluate(async img=>{
+    await img.decode()
+    return (await fetch(img.src)).text()
+  })
+  const pendingCard=page.waitForEvent('download')
+  await page.click('#ar-card a')
+  const svg=await readFile(await (await pendingCard).path(),'utf8')
+  assert.equal(svg,preview)
+  assert.doesNotMatch(svg,/不要匯出備註|<script>/)
+  const parsed=await page.evaluate(svg=>{
+    const doc=new DOMParser().parseFromString(svg,'image/svg+xml')
+    return {source:JSON.parse(doc.querySelector('metadata').textContent),
+      text:[...doc.querySelectorAll('text')].map(n=>n.textContent).join('')}
+  },svg)
+  assert.deepEqual(parsed.source,{format:'warmth-scene-card-1',fictional:true,conversationId:'c_2',messageId:'m_3',part:2,bookmarkId:'v_1',at:1234567890})
+  for (const value of [scene.text,'虛構劇情紀念卡','v_1','c_2','m_3','分段 3']) assert.ok(parsed.text.includes(value))
+  await page.keyboard.press('Escape')
+  await page.locator('#ar-card').waitFor({state:'detached'})
+  assert.ok(await page.locator('#archive').isVisible())
+  console.log('✓ fictional card preview, download, source IDs, text escaping and missing source')
   assert.ok(await page.evaluate(()=>{
     const f=WarmthFavorites, full=JSON.stringify(Array.from({length:500},(_,i)=>({id:String(i),text:'舊資料'})))
     localStorage.setItem(f.KEY,full)
