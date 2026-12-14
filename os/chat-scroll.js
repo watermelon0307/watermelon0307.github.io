@@ -28,6 +28,9 @@
       '.yw-newmsg:active{transform:scale(.96)}.yw-newmsg:focus-visible{outline:2px solid #8FB8FF;outline-offset:2px}' +
       '@keyframes ywNmIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
       '@media (prefers-reduced-motion:reduce){.yw-newmsg{animation:none}}';
+    // 先量出真實尺寸再允許瀏覽器跳過離屏內容，保留引用跳轉與頁內搜尋的 DOM。
+    st.textContent += '#msglist[data-long-chat] > .cr-row[data-row-size]:not(.cr-typing){'+
+      'flex-shrink:0;content-visibility:auto;contain-intrinsic-size:var(--row-w) var(--row-h);overflow-clip-margin:48px}';
     document.head.appendChild(st);
   }
 
@@ -134,8 +137,24 @@
     function onUp() { if (!touching) return; touching = false; lastInput = Date.now(); if (stick) soon(false); }
     function onInput() { lastInput = Date.now(); }
     function onLoad(e) { var t = e && e.target; if (t && /^(IMG|VIDEO|IFRAME)$/.test(t.tagName)) soon(false); }
+    const canSkip = window.CSS?.supports('content-visibility','auto') &&
+      CSS.supports('contain-intrinsic-size','auto 1px auto 1px') && CSS.supports('overflow-clip-margin','48px');
+    function measureRows(entries) {
+      if (!canSkip || box?.id !== 'msglist') return;
+      for (const {target,contentRect} of entries) {
+        if (target.parentElement !== box || !target.classList.contains('cr-row')) continue;
+        const {width,height} = contentRect;
+        if (!(width > 0 && height > 0)) continue;
+        const size = width + ':' + height;
+        if (target.dataset.rowSize === size) continue;
+        target.style.setProperty('--row-w', width + 'px');
+        target.style.setProperty('--row-h', height + 'px');
+        target.dataset.rowSize = size;
+      }
+    }
     function observeKids(el) {
       if (!ro) return;
+      if (canSkip && el.id === 'msglist') el.toggleAttribute('data-long-chat', el.childElementCount >= 110);
       for (var c = el.firstElementChild; c; c = c.nextElementSibling) { if (!c.__ywRo) { c.__ywRo = true; ro.observe(c); } }
     }
     function unbind() {
@@ -160,7 +179,7 @@
       el.addEventListener('wheel', onInput, { passive: true });
       el.addEventListener('load', onLoad, true);   // 圖片、貼圖、影片載入完（load 不會冒泡，用捕捉）
       if (window.ResizeObserver) {
-        ro = new ResizeObserver(function () { soon(false); });
+        ro = new ResizeObserver(function (entries) { measureRows(entries); soon(false); });
         ro.observe(el);   // 捲動區本身變矮／變高：鍵盤、表情面板、引用列
         observeKids(el);  // 每一則訊息變高：照片撐開、文字變語音、卡片載好
       }
