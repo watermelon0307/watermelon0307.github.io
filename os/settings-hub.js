@@ -237,7 +237,7 @@
     }
     // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；系統配色那一列放在「外觀」卡片最上面
     // 陪伴與聊天：「誰可以主動找你」（os/Proactive.html），放在「角色之間會私下聊天」前面；副標寫現在選的是哪一種、幾位角色可以主動找你
-    var sendRow, sendDv, draftRow, draftDv;
+    var sendRow, sendDv, draftRow, draftDv, recoverRow, recoverDv;
     var initRow = null, initDv = null, initSub = '';
     var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要' };
     function initPaint() {
@@ -317,10 +317,23 @@
         document.addEventListener('wos:shown', () => paintDraft(false));
         paintDraft(false);
       }
+      if (!recoverRow && W.openRecovery) {
+        recoverRow = sendRow.cloneNode(true);
+        recoverDv = sendDv.cloneNode(false);
+        recoverRow.removeAttribute('aria-pressed');
+        recoverRow.setAttribute('aria-haspopup', 'dialog');
+        recoverRow.dataset.wos = 'recovery';
+        recoverRow.dataset.shKeys = '草稿 恢復 復原 版本 衝突 書籤 匯入 私聊 群聊';
+        recoverRow.querySelector('.tile').textContent = '↺';
+        recoverRow.querySelector('.rt').textContent = '最近復原與草稿衝突';
+        recoverRow.querySelector('.rs').textContent = '比對草稿，查看書籤與匯入進度';
+        recoverRow.onclick = W.openRecovery;
+      }
       if (sendRow.nextElementSibling !== sendDv || sendDv.nextElementSibling !== initRow) {
         initRow.before(sendRow, sendDv);
       }
       if (draftRow.nextElementSibling !== draftDv || draftDv.nextElementSibling !== sendRow) sendRow.before(draftRow, draftDv);
+      if (recoverRow && (recoverRow.nextElementSibling !== recoverDv || recoverDv.nextElementSibling !== draftRow)) draftRow.before(recoverRow, recoverDv);
     }
     ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (initRow) initLoad(); }); });
     // 「角色之間會私下聊天」那個開關原本只存在這一頁：按了之後也寫進真正的開關（使用者資料 aiChats，打開 TA 的手機時看這個）

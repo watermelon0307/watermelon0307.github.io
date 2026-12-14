@@ -825,6 +825,28 @@
     catch (_) { return ''; }
   }
   function draftPrefix(uid) { return 'yw.localDraft.' + JSON.stringify(uid) + '.'; }
+  var draftLimits = { direct:300, group:2000, 'vn-bookmark':16384, 'card-import':2048 };
+  var clashPrefix = 'yw.draftConflict.', tabPrefix = 'yw.tabDraft.';
+  function tabStamp(k) { return 'yw.draftTime.' + k; }
+  // 偵測意外截斷或放錯位置。既有 v1 草稿在下次寫入時補上校驗碼。
+  function draftChecksum(k, time, value) {
+    var input = JSON.stringify([k, time, value]), h = 2166136261;
+    for (var i = 0; i < input.length; i++) h = Math.imul(h ^ input.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
+  function encodeDraft(k, text) {
+    var time = Date.now();
+    return JSON.stringify({ v:1, time:time, text:text, check:draftChecksum(k, time, text) });
+  }
+  function decodeDraft(k, raw, max) {
+    if (raw === null) return null;
+    var r = JSON.parse(raw);
+    if (!r || r.v !== 1 || typeof r.text !== 'string' || r.text.length > max ||
+        !Number.isFinite(r.time) || ('check' in r && r.check !== draftChecksum(k, r.time, r.text))) {
+      throw Error('草稿校驗失敗');
+    }
+    return r;
+  }
   function localDrafts(enable) {
     var uid = draftOwner();
     if (!uid) return null;
@@ -839,10 +861,90 @@
     }
     return localStorage.getItem(flag) === '1';
   }
+  // 只列出這個帳號的復原項目。訊息文字只能在檢查版本後按需讀取。
+  function draftRecovery() {
+    var uid = draftOwner(), enabled = localDrafts(), prefix = draftPrefix(uid);
+    var items = [], keys = new Set(), logKey = 'yw.draftLog.' + JSON.stringify(uid);
+    function scan(storage, start) {
+      for (var i = 0; i < storage.length; i++) {
+        var name = storage.key(i);
+        if (name && name.startsWith(start + tabPrefix)) keys.add(name.slice(start.length));
+      }
+    }
+    function history() {
+      try {
+        var rows = JSON.parse(sessionStorage.getItem(logKey) || '[]');
+        return rows.filter(function (e) {
+          return e && Object.hasOwn(draftLimits, e.kind) && Number.isFinite(e.time) && typeof e.usedTab === 'boolean';
+        }).slice(0, 12).map(function (e) { return {kind:e.kind, time:e.time, usedTab:e.usedTab}; });
+      } catch (_) { return []; }
+    }
+    if (!uid) return { signedIn:false, items:[], history:[] };
+    scan(sessionStorage, '');
+    scan(sessionStorage, clashPrefix);
+    if (enabled) scan(localStorage, prefix);
+    keys.forEach(function (k) {
+      var parts;
+      try { parts = JSON.parse(k.slice(tabPrefix.length)); } catch (_) { return; }
+      if (!Array.isArray(parts) || parts.length !== 3 || parts[0] !== uid ||
+          !Object.hasOwn(draftLimits, parts[1]) || typeof parts[2] !== 'string' || !parts[2]) return;
+      var kind = parts[1], max = draftLimits[kind], chat = kind === 'direct' || kind === 'group';
+      var sharedKey = prefix + k, clashKey = clashPrefix + k;
+      var local = enabled ? localStorage.getItem(sharedKey) : null;
+      var clash = sessionStorage.getItem(clashKey), tab = sessionStorage.getItem(k);
+      var saved, own, damaged = false;
+      try {
+        saved = decodeDraft(k, local, max);
+        own = decodeDraft(k, clash, max);
+        if (tab !== null && tab.length > max) throw Error();
+      } catch (_) { damaged = true; }
+      var time = Math.max(saved?.time || 0, own?.time || 0, Number(sessionStorage.getItem(tabStamp(k))) || 0);
+      var copy = own ? own.text : tab;
+      var conflict = !damaged && (clash !== null || (local !== null && tab !== null && saved.text !== tab));
+      function check() {
+        if (uid !== draftOwner() || localDrafts() !== enabled ||
+            (enabled && localStorage.getItem(sharedKey) !== local) ||
+            sessionStorage.getItem(clashKey) !== clash || sessionStorage.getItem(k) !== tab)
+          throw Error('資料已變動，請重新核對');
+      }
+      items.push({
+        kind:kind, time:time, conflict:conflict, damaged:damaged, shared:local !== null,
+        canReplace:!!(conflict && enabled && chat && copy),
+        preview:function () {
+          check();
+          if (!chat || damaged) return null;
+          return { local:saved?.text ?? null, tab:copy };
+        },
+        resolve:function (choice) {
+          check();
+          if (!conflict || (choice !== 'tab' && choice !== 'local')) throw Error('無法處理此項目');
+          if (choice === 'tab') {
+            if (!enabled || !chat || !copy) throw Error('請回到原頁面核對');
+            var next = encodeDraft(k, copy);
+            localStorage.setItem(sharedKey, next);
+            if (localStorage.getItem(sharedKey) !== next) throw Error('本機版本已變動');
+          }
+          // 先確認本機版本，再移除這一份分頁副本。不重播書籤、匯入或聊天操作。
+          if (clash !== null) sessionStorage.removeItem(clashKey);
+          else sessionStorage.removeItem(k);
+          try {
+            if (clash === null) sessionStorage.removeItem(tabStamp(k));
+            var log = history();
+            log.unshift({kind:kind, time:Date.now(), usedTab:choice === 'tab'});
+            sessionStorage.setItem(logKey, JSON.stringify(log.slice(0, 12)));
+          } catch (_) { /* 日誌不足不能推翻已落盤的選擇 */ }
+        }
+      });
+    });
+    return { signedIn:true, items:items.sort(function (a,b) {
+      return Number(b.conflict) - Number(a.conflict) || b.time - a.time;
+    }), history:history() };
+  }
   function draftStore(kind, max) {
     var pending = new Map(), timer, fallback = new Map(), seen = new Map();
+    var conflicts = new Map();
     function key(id) {
-      return 'yw.tabDraft.' + JSON.stringify([draftOwner(), kind, String(id)]);
+      return tabPrefix + JSON.stringify([draftOwner(), kind, String(id)]);
     }
     function durable(k, value) {
       var name = draftPrefix(draftOwner()) + k;
@@ -852,17 +954,21 @@
         if (value === undefined) {
           seen.set(k, raw);
           if (raw === null) return;
-          var record = JSON.parse(raw);
-          if (record.v !== 1 || typeof record.text !== 'string' || record.text.length > max ||
-              !Number.isFinite(record.time)) throw Error();
-          return record.text;
+          return decodeDraft(k, raw, max).text;
         }
+        if (raw !== null) decodeDraft(k, raw, max);
         if (seen.has(k) && seen.get(k) !== raw) {
-          toast('其他分頁已修改草稿，這份只留在本分頁');
           fallback.set(k, value);
+          var first = !conflicts.has(k);
+          if (value) {
+            var copy = encodeDraft(k, value);
+            sessionStorage.setItem(clashPrefix + k, copy);
+            conflicts.set(k, copy);
+          }
+          if (first) toast(value ? '草稿有不同版本，請至設定的「最近復原」核對' : '其他分頁已有修改，保留本機版本');
           return;
         }
-        var next = value ? JSON.stringify({ v: 1, time: Date.now(), text: value }) : null;
+        var next = value ? encodeDraft(k, value) : null;
         if (next) localStorage.setItem(name, next);
         else localStorage.removeItem(name);
         seen.set(k, next);
@@ -879,6 +985,10 @@
           if (value) sessionStorage.setItem(k, value);
           else sessionStorage.removeItem(k);
           fallback.delete(k);
+          try {
+            if (value) sessionStorage.setItem(tabStamp(k), String(Date.now()));
+            else sessionStorage.removeItem(tabStamp(k));
+          } catch (_) { /* 先保住草稿，時間可略 */ }
         } catch (e) { fallback.set(k, value); }
       });
       pending.clear();
@@ -899,6 +1009,14 @@
         if (!id) return '';
         var k = key(id);
         if (pending.has(k)) return pending.get(k);
+        if (conflicts.has(k)) {
+          try {
+            if (sessionStorage.getItem(clashPrefix + k) !== conflicts.get(k)) {
+              conflicts.delete(k);
+              fallback.delete(k);
+            }
+          } catch (_) { /* 儲存暫不可讀時仍保留編輯文字 */ }
+        }
         if (fallback.has(k)) return fallback.get(k);
         var saved = durable(k);
         if (saved !== undefined) return saved;
@@ -911,7 +1029,7 @@
         fallback.delete(k);
         if (durable(k, value)) {
           pending.delete(k);
-          try { sessionStorage.removeItem(k); } catch (_) {}
+          try { sessionStorage.removeItem(k); sessionStorage.removeItem(tabStamp(k)); } catch (_) {}
           return;
         }
         if (fallback.has(k)) { pending.delete(k); return; }
@@ -924,6 +1042,7 @@
   }
 
   window.WOS = {
+    draftRecovery: draftRecovery,
     draftStore: draftStore,
     draftOwner: draftOwner,
     localDrafts: localDrafts,
