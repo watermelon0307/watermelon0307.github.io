@@ -1,3 +1,4 @@
+import {registerMenu} from './context-menu.js'
 import {tokens,positions,evaluate,insert,semanticScores} from './world-engine.js'
 const $=s=>document.querySelector(s), main=$('main'), W=window.WOS
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -334,3 +335,28 @@ async function loadStudio(){
   }
 }
 await loadStudio()
+
+registerMenu('[data-action="edit"].item',node=>{
+  const item=b?.entries[node.dataset.i]
+  if(!item)return []
+  function update(fn){
+    if(!b.entries.includes(item))return
+    fn()
+    resetSimulation()
+    change()
+    render()
+  }
+  if(item.deleted)return [{label:'還原詞條',run:()=>update(()=>{item.deleted=false})}]
+  return [
+    {icon:'✎',label:'編輯',shortcut:'Enter',run:()=>node.click()},
+    {icon:'▣',label:'複製為停用草稿',run:()=>update(()=>{
+      e={...structuredClone(item),id:uid(),title:item.title+'（副本）',enabled:false}
+      b.entries.push(e)
+      view='edit';tab=0;pane='detail'
+    })},
+    {label:item.enabled?'停用':'啟用',run:()=>update(()=>{item.enabled=!item.enabled})},
+    {label:'測試觸發',run:()=>{e=item;view='edit';tab=4;pane='detail';render()}},
+    {label:'管理詞條',children:[{label:'移到回收站',confirm:'將「'+item.title+'」移到回收站？',
+      run:()=>update(()=>{item.deleted=true;folder='';pane='list'})}]}
+  ]
+})
