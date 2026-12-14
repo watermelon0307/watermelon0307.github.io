@@ -15,8 +15,8 @@
   if (window.WarmthOS) return;
 
   const MODE_KEY = "wos_mode";          // 舊版留下的設定：舊介面已移除，讀到就清掉
-  // 舊 App 只剩這幾個系統畫面還會借用（來電、AI 與語音、外部服務、清除資料）；其他路由一律回到 WARMTH OS
-  const LEGACY_OK = /^#\/(call\/[^/?#]+|me\/(mcp|diagnostics)(\/[^?#]*)?)(\?[^#]*)?$/;
+  // 動態廣場及仍由舊 App 提供的系統畫面（來電、AI 與語音、外部服務、清除資料）；其他路由一律回到 WARMTH OS
+  const LEGACY_OK = /^#\/(call\/[^/?#]+|me\/(mcp|diagnostics)(\/[^?#]*)?|feed(?:\/(?:explore|clubs|notes|me|settings|saved|messages(?:\/[^/?#]+)?|u\/[^/?#]+))?)(\?[^#]*)?$/;
   // 已經搬進 WARMTH OS 的舊頁面：舊 App 或舊連結要去那裡時，改開新的畫面
   const MOVED = [[/^#\/me\/ai(\/|\?|$)/, "AI"]];
   const movedPage = (h) => { for (const [re, p] of MOVED) if (re.test(h || "")) return p; return ""; };

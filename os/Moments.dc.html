@@ -12,7 +12,7 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Moments"></script>
 <script src="adapters.js"></script>
-<script src="char-alts.js"></script><script src="alts-moments.js"></script><script src="moments-live.js"></script><!-- 角色的小號在朋友圈出沒（發動態、按讚留言、「這是誰的小號？」）；moments-live：好友名單換成 App 裡真的角色、接上角色寫的朋友圈 -->
+<script src="char-alts.js"></script><script src="alts-moments.js"></script><script src="moments-stories.js"></script><script src="moments-live.js"></script><!-- 角色的小號在朋友圈出沒（發動態、按讚留言、「這是誰的小號？」）；moments-live：好友名單換成 App 裡真的角色、接上角色寫的朋友圈 -->
 <script src="lib/dc-runtime.js"></script>
 <script src="ime/ime.js"></script><!-- 內建輸入法（注音、拼音、手寫、日文、韓文）：共用一份，接在下面的 KB_IME 那一行 -->
 </head>
@@ -683,7 +683,7 @@ body{margin:0}
     <header class="hdr">
       <div class="stat"><span>{{t.time}}</span><a class="os" href="Home.dc.html" aria-label="回到主畫面"><svg class="os-ic" aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg><span class="os-tx">主畫面</span></a></div>
       <div class="ttl">
-        <div style="flex: 1"><div class="h1">朋友圈</div></div>
+        <div style="flex: 1"><div class="h1">朋友圈</div><sc-if value="{{t.live}}" hint-placeholder-val="{{false}}"><button class="btn" sc-camel-on-click="{{t.angel}}">ANGEL.NET 動態廣場</button></sc-if></div>
         <button class="ib gl" sc-camel-on-click="{{t.theme}}" aria-label="主題與樣式"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15.5 15H18a3 3 0 0 0 3-3c0-5-4-9-9-9zM7.5 11h.01M10 7.5h.01M14 7.5h.01M16.5 11h.01"></path></svg></button>
         <button class="ib gl" sc-camel-on-click="{{t.rules}}" aria-label="角色動態設定"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"></path></svg></button>
         <button class="ib gl" sc-camel-on-click="{{t.notes}}" aria-label="互動消息"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"></path></svg><sc-if value="{{t.hasUn}}" hint-placeholder-val="{{true}}"><span class="bdg">{{t.unread}}</span></sc-if></button>
@@ -1441,24 +1441,8 @@ class Component extends DCLogic {
     ['frozen', 'Frozen Crystal', '冰雪都市 · 冰晶玻璃', { sky: 'radial-gradient(70% 45% at 70% 0%,rgba(230,248,255,.5),rgba(230,248,255,0) 70%),linear-gradient(180deg,#5E86B4 0%,#3A5C88 55%,#24406A 100%)', far: '#4C6E9A', mid: '#22385A', win: ['#F2FAFF', '#CDE8FF', '#E2F0FF'], neon: ['#BFE8FF', '#FFFFFF', '#A8C8F0'], glass: '235,248,255', g1: 0.18, g2: 0.08, edge: 'rgba(240,250,255,.34)', acc: '#9FE0FF', acc2: '#E2F4FF', ink: '#F6FCFF', sub: '#C2D6EA', fx: 'snow', base: '#142540' }],
     ['astral', 'Astral Night', '星空宇宙 · 星塵玻璃', { sky: 'radial-gradient(1.4px 1.4px at 14% 22%,#fff,rgba(255,255,255,0)),radial-gradient(1px 1px at 46% 12%,#fff,rgba(255,255,255,0)),radial-gradient(1.2px 1.2px at 74% 30%,#fff,rgba(255,255,255,0)),radial-gradient(1px 1px at 88% 8%,#fff,rgba(255,255,255,0)),radial-gradient(60% 45% at 60% 20%,rgba(150,110,255,.35),rgba(150,110,255,0) 70%),linear-gradient(180deg,#0A0820 0%,#1A1240 55%,#2A1A50 100%)', far: '#1C1442', mid: '#0E0A24', win: ['#FFF0C8', '#C8B8FF', '#A8E0FF'], neon: ['#C8B8FF', '#FFE6A0', '#A8E0FF'], glass: '220,210,255', g1: 0.12, g2: 0.06, edge: 'rgba(220,210,255,.2)', acc: '#C8B0FF', acc2: '#FFE6A0', ink: '#F0ECFF', sub: '#A49CC8', fx: 'stars', base: '#07061A' }]
   ];
-  PH = {
-    rain: 'repeating-linear-gradient(100deg, rgba(255,255,255,0) 0 13px, rgba(200,220,255,.16) 13px 14px), radial-gradient(55% 45% at 70% 30%, rgba(255,201,138,.55), rgba(255,201,138,0) 70%), radial-gradient(40% 30% at 25% 75%, rgba(111,180,255,.35), rgba(111,180,255,0) 70%), linear-gradient(160deg, #1D2B55, #0B1230)',
-    cone: 'radial-gradient(22% 18% at 50% 34%, #FFF3E2 0 60%, rgba(255,243,226,0) 64%), radial-gradient(20% 16% at 40% 26%, #FFC1D2 0 60%, rgba(255,193,210,0) 64%), radial-gradient(20% 16% at 60% 26%, #C9E8D8 0 60%, rgba(201,232,216,0) 64%), linear-gradient(170deg, #F6D7B8, #E2A076)',
-    plan: 'linear-gradient(rgba(255,255,255,.13) 1px, rgba(255,255,255,0) 1px) 0 0 / 14px 14px, linear-gradient(90deg, rgba(255,255,255,.13) 1px, rgba(255,255,255,0) 1px) 0 0 / 14px 14px, radial-gradient(50% 40% at 60% 40%, rgba(160,210,255,.35), rgba(160,210,255,0) 70%), linear-gradient(160deg, #2F5C9E, #1B3767)',
-    night: 'radial-gradient(30% 22% at 30% 70%, rgba(255,201,138,.7), rgba(255,201,138,0) 70%), radial-gradient(26% 20% at 75% 40%, rgba(111,180,255,.6), rgba(111,180,255,0) 70%), radial-gradient(18% 14% at 55% 82%, rgba(255,150,200,.5), rgba(255,150,200,0) 70%), linear-gradient(180deg, #0E1638, #241B4A)',
-    tea: 'radial-gradient(26% 26% at 50% 54%, #B97F4E 0 55%, #F3E3CF 57% 68%, rgba(243,227,207,0) 70%), linear-gradient(160deg, #EADBC8, #C9AE8C)',
-    sky: 'radial-gradient(40% 25% at 70% 80%, rgba(255,230,190,.9), rgba(255,230,190,0) 70%), linear-gradient(180deg, #7FA8DE 0%, #E9B8B4 68%, #F8DDBF 100%)',
-    neon: 'linear-gradient(90deg, rgba(255,95,210,0) 0 30%, rgba(255,95,210,.55) 31% 33%, rgba(255,95,210,0) 34%), linear-gradient(90deg, rgba(95,255,224,0) 0 64%, rgba(95,255,224,.5) 65% 66.5%, rgba(95,255,224,0) 67.5%), radial-gradient(60% 40% at 50% 100%, rgba(255,95,210,.35), rgba(255,95,210,0) 70%), linear-gradient(180deg, #120A2A, #2A1240)',
-    vinyl: 'radial-gradient(circle at 50% 50%, #F4D8E8 0 7%, #121218 7.5% 9%, #1E1E26 9.5% 44%, rgba(30,30,38,0) 44.5%), repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.04) 0 1px, rgba(0,0,0,0) 1px 3px), linear-gradient(135deg, #5C6FB8, #2A2450)',
-    studio: 'radial-gradient(30% 25% at 70% 30%, rgba(255,90,120,.6), rgba(255,90,120,0) 70%), linear-gradient(rgba(255,255,255,.05) 2px, rgba(0,0,0,0) 2px) 0 0 / 100% 12px, linear-gradient(160deg, #1A1430, #0A0818)',
-    harbor: 'linear-gradient(180deg, rgba(0,0,0,0) 62%, rgba(255,201,138,.35) 62.5%, rgba(255,201,138,0) 70%), repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 2px, rgba(0,0,0,0) 2px 6px), linear-gradient(180deg, #2B3A66 0%, #6A6A9A 60%, #1A2440 61%, #0E1630 100%)',
-    food: 'radial-gradient(34% 30% at 50% 52%, #F6E6C8 0 50%, #E8B080 52% 60%, rgba(232,176,128,0) 62%), radial-gradient(10% 8% at 44% 46%, #D85A3A 0 60%, rgba(216,90,58,0) 64%), radial-gradient(8% 7% at 58% 54%, #7FA060 0 60%, rgba(127,160,96,0) 64%), linear-gradient(160deg, #3A2A22, #1E1612)',
-    outfit: 'radial-gradient(9% 7% at 50% 18%, #F2D6C2 0 70%, rgba(242,214,194,0) 74%), linear-gradient(180deg, rgba(0,0,0,0) 26%, #D8C2A0 26.5% 66%, rgba(0,0,0,0) 66.5%) 50% 0 / 34% 100% no-repeat, linear-gradient(180deg, rgba(0,0,0,0) 66%, #A8203A 66.5% 80%, rgba(0,0,0,0) 80.5%) 50% 0 / 22% 100% no-repeat, linear-gradient(160deg, #EAD8E2, #B8A0C0)',
-    concert: 'radial-gradient(20% 50% at 30% 0%, rgba(255,240,200,.55), rgba(255,240,200,0) 70%), radial-gradient(20% 50% at 70% 0%, rgba(200,200,255,.5), rgba(200,200,255,0) 70%), radial-gradient(60% 20% at 50% 100%, rgba(255,120,180,.4), rgba(255,120,180,0) 70%), linear-gradient(180deg, #0E0A1E, #2A1440)',
-    snow: 'radial-gradient(1.5px 1.5px at 20% 30%, #fff, rgba(255,255,255,0)), radial-gradient(1.5px 1.5px at 60% 20%, #fff, rgba(255,255,255,0)), radial-gradient(2px 2px at 80% 60%, #fff, rgba(255,255,255,0)), radial-gradient(1.5px 1.5px at 35% 75%, #fff, rgba(255,255,255,0)), linear-gradient(180deg, #8AB0D8, #DDEBF6)',
-    home: 'radial-gradient(30% 24% at 50% 56%, #F8E8C8 0 50%, #D89858 52% 58%, rgba(216,152,88,0) 60%), radial-gradient(16% 12% at 38% 50%, #E8C858 0 60%, rgba(232,200,88,0) 64%), linear-gradient(160deg, #F2E6D6, #D8C0A4)'
-  };
-  PHN = { rain: '雨夜門把', cone: '三球冰淇淋', plan: '平面圖', night: '城市夜景', tea: '熱可可', sky: '清晨天色', neon: '霓虹街', vinyl: '黑膠', studio: '錄音間', harbor: '舊港黃昏', food: '今日套餐', outfit: '試裝', concert: '舞台燈', snow: '初雪', home: '家常菜' };
+  PH = window.WarmthMomentsStories.backgrounds;
+  PHN = window.WarmthMomentsStories.names;
   COVERS = [
     'radial-gradient(55% 50% at 75% 30%, rgba(255,201,138,.5), rgba(255,201,138,0) 70%), radial-gradient(70% 60% at 20% 85%, rgba(111,180,255,.45), rgba(111,180,255,0) 70%), linear-gradient(160deg, #1C2C5E, #0B1230)',
     'radial-gradient(50% 45% at 30% 30%, rgba(157,140,255,.55), rgba(157,140,255,0) 70%), radial-gradient(60% 50% at 80% 75%, rgba(255,150,200,.35), rgba(255,150,200,0) 70%), linear-gradient(170deg, #241B4A, #0D1030)',
@@ -1594,17 +1578,60 @@ class Component extends DCLogic {
   persist() { clearTimeout(this._svT); this._svT = this.later(300, () => { try { const l = this.ls(); if (l) l.setItem('warmth.moments', JSON.stringify(this.state.data)); } catch (e) { this.flash('裝置空間不夠，最近的變更沒存到'); } }); }
   setData(fn) { this.setState((s) => ({ data: fn(s.data) })); this.persist(); }
   cfgSet(k, v) { this.setData((d) => Object.assign({}, d, { cfg: Object.assign({}, d.cfg, { [k]: v }) })); }
-  post(id) { return this.state.data.posts.find((p) => p.id === id); }
+  post(id) {
+    const post = this.state.data.posts.find(p => p.id === id);
+    return post && WarmthMomentsStories.isCurrent(post, Date.now()) ? post : null;
+  }
   patch(id, fn) { this.setData((d) => Object.assign({}, d, { posts: d.posts.map((p) => (p.id === id ? Object.assign({}, p, fn(p)) : p)) })); }
+  retainFeed(posts, data, limit) {
+    if (posts.length <= limit) return posts;
+    const referenced = new Set();
+    for (const row of data.foot || []) referenced.add(row.post);
+    for (const row of data.notes || []) referenced.add(row.post);
+    for (const draft of data.drafts || []) referenced.add(draft.cd?.ref);
+    for (const job of data.sched || []) referenced.add(job.post?.ref);
+    for (const post of posts) if (post.ref != null) referenced.add(post.ref);
+    return posts.filter((post, index) => index < limit || post.by === 'me' || !post.auto ||
+      post.pinned || post.folded || data.saved?.[post.id] || referenced.has(post.id) ||
+      post.likes?.includes('me') || post.comments?.some(comment => comment.by === 'me' || comment.to === 'me') ||
+      post.poll?.o?.some(option => option.v?.includes('me')) || post.qa?.qs?.some(question => question.by === 'me'));
+  }
   nid() { this._seq = Math.max(this._seq || 0, this.state.data.seq || 50) + 1; return this._seq; }
   componentDidMount() {
     this._tok = this.lsGet('warmth.tokens'); this._sv = this.lsGet('warmth.neon.save'); this._cz = this.lsGet('warmth.neon.citizen');
     this._seq = this.state.data.seq || 50;
+    this.scheduleExpiry();
+    this._onVisible = () => { if (!document.hidden) this.refreshStoryViews(); };
+    document.addEventListener('visibilitychange', this._onVisible);
     this._clk = setInterval(() => this.clock(), 5000);
     this._eng = setInterval(() => this.tick(), 30000);
     this.later(14000, () => this.tick(true));
   }
-  componentWillUnmount() { clearInterval(this._clk); clearInterval(this._eng); clearInterval(this._pl); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); this.stopSynth(); }
+  componentDidUpdate() {
+    if (this._expiryPosts !== this.state.data.posts) this.scheduleExpiry();
+  }
+  scheduleExpiry() {
+    clearTimeout(this._expiryTimer);
+    const now = Date.now();
+    let next = Infinity;
+    this._expiryPosts = this.state.data.posts;
+    for (const post of this._expiryPosts) {
+      if (post.t !== 'story') continue;
+      const end = WarmthMomentsStories.expiresAt(post);
+      if (end > now) next = Math.min(next, end);
+    }
+    if (Number.isFinite(next)) this._expiryTimer = setTimeout(() => this.refreshStoryViews(), next - now);
+  }
+  refreshStoryViews() {
+    const s = this.state, patch = { now: Date.now() };
+    if (s.view && s.view.id !== -9 && !this.post(s.view.id)) Object.assign(patch, { view: null, vz: false });
+    if (s.story && !this.post(s.story.id)) { clearTimeout(this._stT); patch.story = null; }
+    if (s.reply && !this.post(s.reply.id)) Object.assign(patch, { reply: null, rtext: '', kbT: '', kb: Object.assign({}, s.kb, { on: false }) });
+    if (['post','menu','share','visit','perm'].includes(s.sheet) && !this.post(s.arg)) Object.assign(patch, { sheet: '', arg: null, cf: null });
+    this.setState(patch);
+    this.scheduleExpiry();
+  }
+  componentWillUnmount() { clearTimeout(this._expiryTimer); document.removeEventListener('visibilitychange', this._onVisible); clearInterval(this._clk); clearInterval(this._eng); clearInterval(this._pl); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); this.stopSynth(); }
   rel(at) {
     const m = Math.floor(Math.max(0, this.state.now - at) / 60000);
     if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前';
@@ -1621,7 +1648,11 @@ class Component extends DCLogic {
     const s = this.state, d = s.data, now = Date.now();
     if (now - s.now > 25000) this.setState({ now });
     const due = (d.sched || []).filter((x) => x.at <= now);
-    if (due.length) { this.setData((x) => Object.assign({}, x, { sched: x.sched.filter((y) => y.at > now) })); due.forEach((x) => this.publishPost(Object.assign({}, x.post, { at: now }), true)); }
+    if (due.length) {
+      const job = due[0];
+      const id = this.publishPost(Object.assign({}, job.post, { at: now }), true, null, job.id);
+      if (id !== false && due.length > 1) this.later(0, () => this.clock());
+    }
   }
   tick(first) {
     const d = this.state.data, c = d.cfg; if (!c.bg) return;
@@ -1656,7 +1687,7 @@ class Component extends DCLogic {
     const kw = (c.kws || []).find((k) => k && p.text.indexOf(k) >= 0);
     this.setData((x) => {
       const usedAt = Object.assign({}, x.usedAt || {}); usedAt[pick.k] = Object.assign({}, usedAt[pick.k] || {}, { [pick.i]: now });
-      const out = Object.assign({}, x, { seq: Math.max(x.seq, id), usedAt, lastBy: Object.assign({}, x.lastBy || {}, { [pick.k]: now }), posts: [p].concat(x.posts).slice(0, 160) });
+      const out = Object.assign({}, x, { seq: Math.max(x.seq, id), usedAt, lastBy: Object.assign({}, x.lastBy || {}, { [pick.k]: now }), posts: this.retainFeed([p].concat(x.posts), x, 160) });
       if (kw) { out.notes = [{ id: this.nid(), by: pick.k, kw, text: '提到了「' + kw + '」：' + p.text.slice(0, 24), at: now, post: id, rel: true }].concat(x.notes).slice(0, 120); out.unread = (x.unread || 0) + 1; }
       return out;
     });
@@ -1680,7 +1711,7 @@ class Component extends DCLogic {
   npcVote(id, k) { const p = this.post(id); if (!p || !p.poll || p.poll.o.some((o) => o.v.indexOf(k) >= 0)) return; const oi = Math.floor(Math.random() * p.poll.o.length); this.patch(id, (x) => ({ poll: Object.assign({}, x.poll, { o: x.poll.o.map((o, j) => (j === oi ? Object.assign({}, o, { v: o.v.concat([k]) }) : o)) }) })); }
   npcVisit() {
     const d = this.state.data, c = d.cfg, lim = [3, 30, 3650][c.range] * 86400000, now = Date.now();
-    const mine = d.posts.filter((p) => p.by === 'me' && now - p.at < lim && p.vis !== 2);
+    const mine = d.posts.filter((p) => p.by === 'me' && WarmthMomentsStories.isCurrent(p, now) && now - p.at < lim && p.vis !== 2);
     if (!mine.length) return;
     const p = mine[Math.floor(Math.random() * mine.length)], k = this.NPCS.filter((x) => p.hide.indexOf(x) < 0 && p.seen.indexOf(x) < 0 && !d.muted[x])[0];
     if (!k) return;
@@ -1749,7 +1780,18 @@ class Component extends DCLogic {
     if (back && post.hide.indexOf(back) < 0 && !s.data.muted[back]) { const L = (this.BACK[back] || []).concat(this.REACT[back] || []); this.say(r.id, back, L[Math.floor(Math.random() * L.length)] || '嗯。', 'me', true, 2000); }
   }
   delComment(id, ci) { this.patch(id, (x) => ({ comments: x.comments.filter((c, j) => j !== ci) })); this.setState({ sheet: '', arg: null }); this.flash('評論已刪除'); }
-  delPost(id) { this.setState({ sheet: '', cf: null }); this.patch(id, () => ({ removing: true })); this.later(480, () => this.setData((d) => Object.assign({}, d, { posts: d.posts.filter((p) => p.id !== id) }))); this.flash('已刪除'); }
+  delPost(id) {
+    const post = this.post(id);
+    if (post?.by === 'me') {
+      const data = this.state.data;
+      const next = Object.assign({}, data, { posts: data.posts.filter(p => p.id !== id) });
+      if (post.srv) next.removedMirrors = Array.from(new Set([...(data.removedMirrors || []), post.srv]));
+      if (!this.storeMoments(next, post, null)) return false;
+      this.setState({ sheet: '', cf: null });
+      this.flash('已刪除');
+      return true;
+    }
+    this.setState({ sheet: '', cf: null }); this.patch(id, () => ({ removing: true })); this.later(480, () => this.setData((d) => Object.assign({}, d, { posts: d.posts.filter((p) => p.id !== id) }))); this.flash('已刪除'); }
   toggleSave(id) { const on = !!this.state.data.saved[id]; this.setData((d) => Object.assign({}, d, { saved: Object.assign({}, d.saved, { [id]: !on }) })); this.flash(on ? '已取消收藏' : '已收藏'); }
   mute(k, on) { this.setData((d) => Object.assign({}, d, { muted: Object.assign({}, d.muted, { [k]: on }) })); this.setState({ sheet: '', filter: this.state.filter === k && on ? 'all' : this.state.filter }); this.flash(on ? '不會再看到 ' + this.WHO[k].who + ' 的動態（收進「已折疊」）' : '會再看到 ' + this.WHO[k].who + ' 的動態'); }
   vote(id, oi) {
@@ -1785,19 +1827,19 @@ class Component extends DCLogic {
   }
   stopSynth() { clearInterval(this._syn); this._syn = null; }
   // ---------- stories ----------
-  activeStories(by) { const now = this.state.now; return this.state.data.posts.filter((p) => p.t === 'story' && p.exp > now && (!by || p.by === by) && !this.state.data.muted[p.by]).sort((a, b) => a.at - b.at); }
-  openStory(by) { const L = this.activeStories(by); if (!L.length) return; this.setState({ story: { by, i: 0, t0: Date.now() } }); this.markStory(L[0].id); clearTimeout(this._stT); this._stT = this.later(5200, () => this.nextStory(1)); }
+  activeStories(by) { const now = Date.now(); return this.state.data.posts.filter((p) => p.t === 'story' && WarmthMomentsStories.isCurrent(p, now) && (!by || p.by === by) && !this.state.data.muted[p.by]).sort((a, b) => a.at - b.at); }
+  openStory(by) { const L = this.activeStories(by); if (!L.length) return; this.setState({ story: { by, id: L[0].id, t0: Date.now() } }); this.markStory(L[0].id); clearTimeout(this._stT); this._stT = this.later(5200, () => this.nextStory(1)); }
   markStory(id) { if (!this.state.data.sseen[id]) this.setData((d) => Object.assign({}, d, { sseen: Object.assign({}, d.sseen, { [id]: true }) })); }
   nextStory(dir) {
-    const st = this.state.story; if (!st) return; const L = this.activeStories(st.by), i = st.i + dir;
+    const st = this.state.story; if (!st) return; const L = this.activeStories(st.by), i = L.findIndex(p => p.id === st.id) + dir;
     clearTimeout(this._stT);
     if (i < 0 || i >= L.length) { this.setState({ story: null }); return; }
-    this.setState({ story: { by: st.by, i, t0: Date.now() } }); this.markStory(L[i].id); this._stT = this.later(5200, () => this.nextStory(1));
+    this.setState({ story: { by: st.by, id: L[i].id, t0: Date.now() } }); this.markStory(L[i].id); this._stT = this.later(5200, () => this.nextStory(1));
   }
   // ---------- groups ----------
   grp(id) { return this.state.data.groups.find((g) => g.id === id); }
   gPosts(gid) {
-    const d = this.state.data, vis = (p) => !(p.t === 'story' && p.exp <= this.state.now);
+    const d = this.state.data, now = Date.now(), vis = p => WarmthMomentsStories.isCurrent(p, now);
     if (gid === 'fold') return d.posts.filter((p) => vis(p) && (p.folded || (p.by !== 'me' && d.muted[p.by])));
     const base = d.posts.filter((p) => vis(p) && !(p.by !== 'me' && d.muted[p.by]));
     if (gid === 'all') return base;
@@ -1853,7 +1895,7 @@ class Component extends DCLogic {
     if (this._tapT) { clearTimeout(this._tapT); this._tapT = null; this.setState({ vz: !this.state.vz }); return; }
     this._tapT = setTimeout(() => { this._tapT = null; this.setState({ view: null, vz: false }); }, 260);
   }
-  openView(p, i) { this.setState({ view: { id: p.id, i, imgs: (p.imgs || []).slice(), filter: p.filter || '' }, vdx: 0, vz: false }); }
+  openView(p, i) { if (p.id !== -9 && !this.post(p.id)) return; this.setState({ view: { id: p.id, i, imgs: (p.imgs || []).slice(), filter: p.filter || '' }, vdx: 0, vz: false }); }
   // ---------- profile ----------
   cleanProf(p, typing) {
     const o = Object.assign({}, this.PROF0), x = p && typeof p === 'object' ? p : {}, nm = String(x.name || '').replace(/[\r\n\t]/g, ' ').slice(0, 12);
@@ -1906,6 +1948,7 @@ class Component extends DCLogic {
   }
   // ---------- composer ----------
   openComp(preset) {
+    this._draftId = null;
     const cd = Object.assign({}, this.CD0, { imgs: [], men: {}, vgrp: {}, vpick: {}, po: ['', ''] }, preset || {});
     this.setState({ comp: true, cd, cpv: false, csub: '', sheet: '', page: '', kbT: '', kb: Object.assign({}, this.state.kb, { on: false, panel: '' }) });
   }
@@ -1913,16 +1956,53 @@ class Component extends DCLogic {
   compHasContent() { const c = this.state.cd; return !!c && (!!c.text.trim() || c.imgs.length > 0 || !!c.pq.trim() || c.ref != null); }
   closeComp(force) {
     if (!force && this.compHasContent()) { this.setState({ csub: 'leave' }); return; }
+    this._draftId = null;
     this.setState({ comp: false, cd: null, csub: '', cpv: false, kbT: '', kb: Object.assign({}, this.state.kb, { on: false, panel: '' }) });
   }
-  saveDraft(close) {
-    const cd = this.state.cd; if (!this.compHasContent()) { this.flash('草稿是空的'); return; }
-    const id = 'd' + Date.now().toString(36) + (this._dq = (this._dq || 0) + 1);
-    this.setData((d) => Object.assign({}, d, { drafts: [{ id, at: Date.now(), cd: Object.assign({}, cd, { imgs: cd.imgs.filter((x) => !x.url) }) }].concat(d.drafts || []).slice(0, 20) }));
-    this.flash('已存進草稿箱'); if (close) this.closeComp(true);
+  storeMoments(next, previous, post) {
+    try {
+      const storage = this.ls(), key = 'warmth.moments';
+      const write = () => storage.setItem(key, JSON.stringify(next));
+      if ((previous || post) && window.WOS?.live) {
+        window.parent.YWMomentsFeed.commit(previous, post, () => {
+          const old = storage.getItem(key);
+          write();
+          return () => { if (old == null) storage.removeItem(key); else storage.setItem(key, old); };
+        });
+      } else write();
+    } catch (error) {
+      this.flash('無法寫入本機：' + (error?.name === 'QuotaExceededError' ? '儲存空間不足' : error?.message || '請再試一次'));
+      return false;
+    }
+    this.setState({ data: next });
+    return true;
   }
-  useDraft(id) { const dr = (this.state.data.drafts || []).find((x) => x.id === id); if (!dr) return; this.setState({ cd: Object.assign({}, this.CD0, dr.cd), csub: '' }); this.setData((d) => Object.assign({}, d, { drafts: d.drafts.filter((x) => x.id !== id) })); this.flash('已從草稿箱取出'); }
-  delDraft(id) { this.setData((d) => Object.assign({}, d, { drafts: d.drafts.filter((x) => x.id !== id) })); }
+  saveDraft(close) {
+    const cd = this.state.cd, data = this.state.data;
+    if (!this.compHasContent()) { this.flash('草稿是空的'); return; }
+    const others = (data.drafts || []).filter(x => x.id !== this._draftId);
+    if (others.length >= 20) { this.flash('草稿箱已滿，請先移除一份草稿'); return; }
+    const id = this._draftId || 'd' + Date.now().toString(36) + (this._dq = (this._dq || 0) + 1);
+    if (cd.imgs.some(img => [img.url, img.d].some(src => typeof src === 'string' && src.startsWith('blob:')))) {
+      this.flash('照片尚未轉成可保存的格式，請重新選取照片'); return;
+    }
+    const draft = { id, at: Date.now(), cd };
+    if (!this.storeMoments(Object.assign({}, data, { drafts: [draft].concat(others) }))) return;
+    this._draftId = id;
+    this.flash('已存進草稿箱');
+    if (close) this.closeComp(true);
+  }
+  useDraft(id) {
+    const draft = (this.state.data.drafts || []).find(x => x.id === id);
+    if (!draft) return;
+    this._draftId = id;
+    this.setState({ cd: Object.assign({}, this.CD0, JSON.parse(JSON.stringify(draft.cd))), csub: '' });
+    this.flash('已開啟草稿');
+  }
+  delDraft(id) {
+    const data = this.state.data;
+    if (this.storeMoments(Object.assign({}, data, { drafts: (data.drafts || []).filter(x => x.id !== id) })) && this._draftId === id) this._draftId = null;
+  }
   schedAt(k) { const now = new Date(), o = this.SCHED.find((x) => x[0] === k); if (!o || !o[2]) return 0; if (o[2] > 0) return now.getTime() + o[2] * 60000; const t = new Date(now); if (k === 'night') { t.setHours(22, 0, 0, 0); if (t.getTime() <= now.getTime()) t.setDate(t.getDate() + 1); } else { t.setDate(t.getDate() + 1); t.setHours(8, 0, 0, 0); } return t.getTime(); }
   achList() {
     const sv = this.lsGet('warmth.neon.save'), cz = this.lsGet('warmth.neon.citizen'), out = [];
@@ -1952,6 +2032,7 @@ class Component extends DCLogic {
     return p;
   }
   compCheck(cd) {
+    if (cd.ref != null && !this.post(cd.ref)) return '原動態已失效，可移除引用後發布';
     if (cd.t === 'poll') { if (!cd.pq.trim()) return '投票需要一個問題'; if (cd.po.filter((x) => x.trim()).length < 2) return '至少需要兩個選項'; }
     if (cd.t === 'checkin' && cd.place < 0) return '選一個打卡地點';
     if (cd.t === 'music' && cd.song < 0) return '選一首要分享的音樂';
@@ -1965,16 +2046,32 @@ class Component extends DCLogic {
   publish() {
     const cd = this.state.cd; if (!cd) return; const err = this.compCheck(cd); if (err) { this.flash(err); return; }
     const p = this.buildPost(cd);
-    if (cd.sched !== 'now') { const at = this.schedAt(cd.sched); this.setData((d) => Object.assign({}, d, { sched: (d.sched || []).concat([{ id: 's' + at + (this._sq = (this._sq || 0) + 1), at, post: p }]) })); this.closeComp(true); this.flash('已排程 · ' + (this.SCHED.find((x) => x[0] === cd.sched) || ['', ''])[1]); return; }
-    this.closeComp(true); this.publishPost(Object.assign({}, p, { at: Date.now() }));
+    const draftId = this._draftId;
+    if (cd.sched !== 'now') {
+      const at = this.schedAt(cd.sched), job = { id: 's' + at + (this._sq = (this._sq || 0) + 1), at, post: p };
+      const enqueue = d => Object.assign({}, d, { sched: (d.sched || []).concat([job]), drafts: (d.drafts || []).filter(x => x.id !== draftId) });
+      if (!this.storeMoments(enqueue(this.state.data))) return;
+      this.closeComp(true);
+      this.flash('已排程 · ' + (this.SCHED.find(x => x[0] === cd.sched) || ['', ''])[1]);
+      return;
+    }
+    if (this.publishPost(Object.assign({}, p, { at: Date.now() }), false, draftId) !== false) this.closeComp(true);
   }
-  publishPost(p0, fromSched) {
+  publishPost(p0, fromSched, draftId, scheduleId) {
     const id = this.nid(), p = Object.assign({}, p0, { id });
-    this.setData((d) => Object.assign({}, d, { seq: Math.max(d.seq, id), posts: [p].concat(d.posts) }));
+    if (p.t === 'story') {
+      p.at = Date.now();
+      p.exp = p.at + 86400000;
+      p.angelStory = true;
+    }
+    const insert = d => Object.assign({}, d, { seq: Math.max(d.seq, id), posts: [p].concat(d.posts),
+      drafts: (d.drafts || []).filter(x => x.id !== draftId), sched: scheduleId ? (d.sched || []).filter(job => job.id !== scheduleId) : d.sched });
+    if (!this.storeMoments(insert(this.state.data), null, p)) return false;
     this.setState({ filter: 'all', grp: 'all' });
     this.later(80, () => { const el = document.getElementById('mfeed'); if (el) el.scrollTo({ top: this.state.mode === 'time' ? 330 : 0, behavior: 'smooth' }); });
-    this.flash(fromSched ? '排程的動態已發布' : (p.hide.length === this.NPCS.length ? '已發表，只有你自己看得到' : '已發表'));
+    this.flash(fromSched ? '排程的動態已發布' : (p.vis === 2 ? '已發表，只有你自己看得到' : p.vis === 1 ? '已按選取的範圍發表' : '已發表'));
     this.reactToMine(p);
+    return id;
   }
   cancelSched(id) { this.setData((d) => Object.assign({}, d, { sched: d.sched.filter((x) => x.id !== id) })); this.flash('已取消排程'); }
   onCPhoto(e) {
@@ -1982,7 +2079,7 @@ class Component extends DCLogic {
     let left = fs.length; fs.forEach((f) => this.shrink(f, 1000, (u) => { left--; if (u) this.cdSet({ imgs: this.state.cd.imgs.concat([{ d: u }]).slice(0, 9) }); if (!left && !u) this.flash('有照片讀不出來'); }));
     try { e.target.value = ''; } catch (x) {}
   }
-  repost(id) { this.setState({ sheet: '' }); this.openComp({ ref: id, t: 'text' }); }
+  repost(id) { if (!this.post(id)) { this.flash('原動態已失效'); return; } this.setState({ sheet: '' }); this.openComp({ ref: id, t: 'text' }); }
   // ---------- keyboard bridge ----------
   kbGet() { const s = this.state; if (s.kbT === 'comp' && s.cd) return { t: s.cd.text, c: s.cd.cur }; return { t: s.rtext, c: s.rcur }; }
   kbPut(t, cur) { const s = this.state, v = String(t).slice(0, s.kbT === 'comp' ? 500 : 200), c = Math.max(0, Math.min(v.length, cur)); if (s.kbT === 'comp') this.cdSet({ text: v, cur: c }); else this.setState({ rtext: v, rcur: c }); }
@@ -2011,7 +2108,7 @@ class Component extends DCLogic {
     const song = this.SONGS[(p.music && p.music.i) || 0], mood = this.MOODS.find((m) => p.mood && m[0] === p.mood.m) || this.MOODS[0];
     const visTxt = own && p.vis ? (p.visK === 'grp' ? '分組可見' : p.vis === 2 ? '僅自己' : '部分可見') : '';
     const poll = p.poll || { q: '', o: [] }, tot = poll.o.reduce((a, x) => a + x.v.length, 0), voted = poll.o.some((x) => x.v.indexOf('me') >= 0);
-    const qa = p.qa || { q: '', qs: [] }, refP = p.ref != null ? this.post(p.ref) : null, rs = p.refSnap || (refP ? { by: refP.by, text: refP.text, k: '' } : null);
+    const qa = p.qa || { q: '', qs: [] }, refP = p.ref != null ? this.post(p.ref) : null, rs = refP ? { by: refP.by, text: refP.text, k: refP.imgs?.[0]?.k || (refP.t === 'music' ? 'vinyl' : '') } : null;
     const left = p.exp ? Math.max(0, p.exp - s.now) : 0;
     const ach = p.ach || { n: '', d: '', tier: 'bronze' };
     return {
@@ -2035,7 +2132,7 @@ class Component extends DCLogic {
       poll: { q: poll.q, voted, open: !voted, tot: tot + ' 票', opts: poll.o.map((x, i) => { const pc = tot ? Math.round(x.v.length / tot * 100) : 0; return { t: x.t, pc: pc + '%', w: pc, n: x.v.length, mine: String(x.v.indexOf('me') >= 0), go: () => this.vote(p.id, i) }; }) },
       qa: { q: qa.q, list: qa.qs.map((x) => ({ q: x.q, a: x.a, hasA: !!x.a, noA: !x.a, who: x.anon ? '匿名' : (W[x.by] || W.me).who, canAns: own && !x.a, wait: !own && !x.a, go: () => (own && !x.a ? this.setState({ sheet: 'ans', arg: { id: p.id, qid: x.id }, ans: '' }) : null) })), none: !qa.qs.length, canAsk: !own, ask: () => this.setState({ sheet: 'ask', arg: p.id, ask: '' }), own },
       story: { left: left > 3600000 ? '剩 ' + Math.ceil(left / 3600000) + ' 小時' : left > 0 ? '剩 ' + Math.ceil(left / 60000) + ' 分鐘' : '已過期', live: left > 0, go: () => this.openStory(p.by), bg: this.imgBg(imgs[0]) || this.PH.night, ring: d.sseen[p.id] ? 'rgba(255,255,255,.25)' : 'conic-gradient(var(--acc) ' + Math.round(left / 864000) + '%, rgba(255,255,255,.15) 0)' },
-      ref: { has: !!rs, gone: !rs, who: rs ? (W[rs.by] || W.me).who : '', mark: rs ? (W[rs.by] || W.me).mark : '', color: rs ? (W[rs.by] || W.me).color : 'transparent', ink: rs ? (W[rs.by] || W.me).ink : '#fff', text: rs ? rs.text : '原動態已刪除', bg: rs && rs.k ? this.PH[rs.k] : '', hasBg: !!(rs && rs.k), go: () => (refP ? this.setState({ sheet: 'post', arg: refP.id }) : this.flash('原動態已刪除')) },
+      ref: { has: !!rs, gone: !rs, who: rs ? (W[rs.by] || W.me).who : '', mark: rs ? (W[rs.by] || W.me).mark : '', color: rs ? (W[rs.by] || W.me).color : 'transparent', ink: rs ? (W[rs.by] || W.me).ink : '#fff', text: rs ? rs.text : '原動態已失效', bg: rs && rs.k ? this.PH[rs.k] : '', hasBg: !!(rs && rs.k), go: () => (refP ? this.setState({ sheet: 'post', arg: refP.id }) : this.flash('原動態已失效')) },
       likedOn: String(liked), likeN: p.likes.length || '', cmN: p.comments.length || '', like: () => this.like(p.id), dbl: () => this.dbl(p.id), cm: () => this.openReply(p.id, null), save: () => this.toggleSave(p.id), share: () => this.setState({ sheet: 'share', arg: p.id }),
       burst: s.burst === p.id, social: !p.folded && (p.likes.length + p.comments.length > 0 || !!s.typing[p.id]), hasLikes: p.likes.length > 0, hasBoth: p.likes.length > 0 && (p.comments.length > 0 || !!s.typing[p.id]), likesText: p.likes.map((k) => (W[k] || W.me).who).join('，'),
       comments: p.comments.slice(opt.compact ? -2 : 0).map((c, ci0) => { const ci = opt.compact ? Math.max(0, p.comments.length - 2) + ci0 : ci0; return { who: (W[c.by] || W.me).who, hasTo: !!c.to, toName: c.to ? (W[c.to] || W.me).who : '', text: c.text, tap: () => (c.by === 'me' ? this.setState({ sheet: 'delcm', arg: { id: p.id, ci } }) : this.openReply(p.id, c.by)) }; }),
@@ -2044,18 +2141,18 @@ class Component extends DCLogic {
       idark: t === 'diary'
     };
   }
-  sheetPost() { const s = this.state; const id = s.sheet === 'post' || s.sheet === 'menu' || s.sheet === 'share' || s.sheet === 'visit' || s.sheet === 'perm' ? s.arg : (s.arg && s.arg.id); return this.post(id) || s.data.posts[0] || { id: -1, by: 'me', at: Date.now(), likes: [], comments: [], hide: [], seen: [], imgs: [], text: '' }; }
+  sheetPost() { const s = this.state; const id = s.sheet === 'post' || s.sheet === 'menu' || s.sheet === 'share' || s.sheet === 'visit' || s.sheet === 'perm' ? s.arg : (s.arg && s.arg.id); return this.post(id) || { id: -1, by: 'me', at: Date.now(), likes: [], comments: [], hide: [], seen: [], imgs: [], text: '' }; }
   renderVals() {
     const me = this.syncMe();
-    const s = this.state, d = s.data, c = d.cfg, W = this.WHO, th = this.theme(), now = s.now, pf = this.prof();
-    const vis = (p) => !(p.t === 'story' && p.exp <= now);
+    const s = this.state, d = s.data, c = d.cfg, W = this.WHO, th = this.theme(), now = Date.now(), pf = this.prof();
+    const vis = p => WarmthMomentsStories.isCurrent(p, now);
     const kb = this.kbVals('moments', 390, { ret: s.kbT === 'comp' ? '換行' : '傳送' }), kbOn = kb.on;
     // ---- feed list ----
     let list = (s.grp === 'fold' ? this.gPosts('fold') : this.gPosts(s.grp));
     if (s.filter !== 'all') list = d.posts.filter((p) => p.by === s.filter && vis(p) && !p.folded);
-    list = list.filter((p) => p.t !== 'story' || s.filter !== 'all' || true).slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at);
+    list = list.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at);
     const lim = s.lim || 30, posts = list.slice(0, lim).map((p, i) => this.pvm(p, { i }));
-    const mine = d.posts.filter((p) => p.by === 'me'), likesGot = mine.reduce((a, p) => a + p.likes.length, 0);
+    const mine = d.posts.filter((p) => p.by === 'me' && vis(p)), likesGot = mine.reduce((a, p) => a + p.likes.length, 0);
     const cz = this._cz || null, fp = s.filter !== 'all' ? W[s.filter] : null;
     const out = {
       rootCls: 'MM' + (c.low ? ' low' : '') + (c.rm ? ' rm' : '') + (c.hc ? ' hc' : '') + ' fx-' + (c.fx ? th.fx : 'none') + (s.dens === 'compact' ? ' compact' : '') + (pf.all ? ' aa-' + pf.shape : '') + (this.wbOk(d) ? ' has-ubg' : ''),
@@ -2065,7 +2162,7 @@ class Component extends DCLogic {
       rootMove: (e) => { this.kbMove(e); this.gdMove(e); this.swMove(e); }, rootUp: () => { this.kbUp(); this.gdUp(); this.swUp(); this.lpEnd(); },
       pull: { h: s.pull, op: Math.min(1, s.pull / 62), ready: s.pull > 62, txt: s.pull > 62 ? '放開更新' : '下拉更新', sc: (0.5 + Math.min(1, s.pull / 62) * 0.5).toFixed(2) },
       tb: { op: s.scrolled || s.mode === 'imm' ? 1 : 0, pe: s.scrolled || s.mode === 'imm' ? 'auto' : 'none', title: fp ? fp.who + ' 的朋友圈' : { time: '朋友圈', group: '分組瀏覽', album: '相冊', imm: '沉浸式' }[s.mode] },
-      t: { time: String(new Date(now).getHours()).padStart(2, '0') + ':' + String(new Date(now).getMinutes()).padStart(2, '0'), unread: d.unread || 0, hasUn: (d.unread || 0) > 0, notes: () => { this.setState({ panel: 'notes' }); this.setData((x) => Object.assign({}, x, { unread: 0 })); }, rules: () => this.setState({ panel: 'rules' }), theme: () => { this._tok = this.lsGet('warmth.tokens'); this.setState({ panel: 'theme' }); }, top: () => { const el = document.getElementById('mfeed'); if (el) el.scrollTo({ top: 0, behavior: 'smooth' }); } },
+      t: { live: !!window.WOS?.live, angel: () => window.WOS.openApp('#/feed'), time: String(new Date(now).getHours()).padStart(2, '0') + ':' + String(new Date(now).getMinutes()).padStart(2, '0'), unread: d.unread || 0, hasUn: (d.unread || 0) > 0, notes: () => { this.setState({ panel: 'notes' }); this.setData((x) => Object.assign({}, x, { unread: 0 })); }, rules: () => this.setState({ panel: 'rules' }), theme: () => { this._tok = this.lsGet('warmth.tokens'); this.setState({ panel: 'theme' }); }, top: () => { const el = document.getElementById('mfeed'); if (el) el.scrollTo({ top: 0, behavior: 'smooth' }); } },
       isTime: s.mode === 'time', isGroup: s.mode === 'group', isAlbum: s.mode === 'album', isImm: s.mode === 'imm', notImm: s.mode !== 'imm',
       dock: { on: !s.reply && !s.comp && !kbOn && !s.page && !s.story && !s.view, modes: [['time', '時間流', 'M4 6h16M4 12h16M4 18h10'], ['group', '分組', 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z'], ['album', '相冊', 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z'], ['imm', '沉浸', 'M6 3h12v18H6zM9 17h6']].map((x) => ({ n: x[1], ic: x[2], on: String(s.mode === x[0]), go: () => this.setMode(x[0]) })), pub: () => this.openComp() }
     };
@@ -2080,7 +2177,7 @@ class Component extends DCLogic {
       acts: [{ n: '發布', ic: 'M12 5v14M5 12h14', go: () => this.openComp() }, { n: '相冊', ic: 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15 9h.01', go: () => this.setState({ page: 'me', ptab: 'album' }) }, { n: '消息', ic: 'M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z', go: out.t.notes, badge: d.unread || 0, hasB: (d.unread || 0) > 0 }, { n: '分組', ic: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z', go: () => this.setState({ sheet: 'groups' }) }],
       openMe: () => this.setState({ page: 'me', ptab: 'posts' }), openCover: () => this.setState({ sheet: 'cover' }), theme: th.name,
       f: fp ? { who: fp.who, mark: fp.mark, color: fp.color, ink: fp.ink, job: fp.job, tag: fp.tag || '', cover: 'radial-gradient(60% 60% at 80% 20%,' + (/^#/.test(fp.color) ? fp.color : '#8A92B0') + ',rgba(0,0,0,0) 70%),' + this.COVERS[1],
-        n: d.posts.filter((p) => p.by === s.filter).length, likes: d.posts.filter((p) => p.by === s.filter).reduce((a, p) => a + p.likes.length, 0), grps: d.groups.filter((g) => g.mem.indexOf(s.filter) >= 0).map((g) => g.n).join('、') || '尚未分組', muted: !!d.muted[s.filter],
+        n: d.posts.filter((p) => p.by === s.filter && vis(p)).length, likes: d.posts.filter((p) => p.by === s.filter && vis(p)).reduce((a, p) => a + p.likes.length, 0), grps: d.groups.filter((g) => g.mem.indexOf(s.filter) >= 0).map((g) => g.n).join('、') || '尚未分組', muted: !!d.muted[s.filter],
         back: () => this.setState({ filter: 'all' }), sms: 'Messages.dc.html', assign: () => this.setState({ sheet: 'gassign', arg: s.filter }), mute: () => this.mute(s.filter, !d.muted[s.filter]), muteT: d.muted[s.filter] ? '恢復顯示' : '不看他' } : { who: '', mark: '', color: 'transparent', ink: '#fff', job: '', tag: '', cover: '', n: 0, likes: 0, grps: '', muted: false, back: () => {}, sms: 'Messages.dc.html', assign: () => {}, mute: () => {}, muteT: '' } };
     // ---- stories ----
     const sb = this.NPCS.filter((k) => this.activeStories(k).length);
@@ -2140,7 +2237,7 @@ class Component extends DCLogic {
       pq: cd.pq, onPq: (e) => this.cdSet({ pq: String((e && e.target && e.target.value) || '').slice(0, 40) }), po: cd.po.map((v, i) => ({ v, n: '選項 ' + (i + 1), on: (e) => { const a = this.state.cd.po.slice(); a[i] = String((e && e.target && e.target.value) || '').slice(0, 20); this.cdSet({ po: a }); }, rm: () => this.cdSet({ po: this.state.cd.po.filter((x, j) => j !== i) }), canRm: cd.po.length > 2 })), canAddO: cd.po.length < 4, addO: () => this.cdSet({ po: this.state.cd.po.concat(['']) }),
       qa: cd.qa, onQa: (e) => this.cdSet({ qa: String((e && e.target && e.target.value) || '').slice(0, 30) }),
       achs: ach.map((a, i) => ({ n: a.n, dd: a.d, cls: 'badge sm t-' + a.tier, on: String(cd.ach === i), go: () => this.cdSet({ ach: i }) })), noAch: !ach.length,
-      ref: src ? Object.assign(this.face(src.by), { text: (src.text || '').slice(0, 40), rm: () => this.cdSet({ ref: null }) }) : { who: '', mark: '', color: 'transparent', ink: '#fff', text: '原動態已刪除', rm: () => this.cdSet({ ref: null }) },
+      ref: src ? Object.assign(this.face(src.by), { text: (src.text || '').slice(0, 40), rm: () => this.cdSet({ ref: null }) }) : { who: '', mark: '', color: 'transparent', ink: '#fff', text: '原動態已失效', rm: () => this.cdSet({ ref: null }) },
       rows: [row('music', '添加音樂', songN, 'M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'), row('place', '所在位置', placeN, 'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'), row('mood', '此刻心情', moodO ? moodO[1] : '選擇心情', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2M9 9.5h.01M15 9.5h.01'), row('men', '提醒誰看', menN.length ? menN.join('、') : '未選擇', 'M16 8a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21a8 8 0 0 1 16 0'), row('vis', '可見範圍', visN, 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'), row('style', '動態樣式', (this.STYLES.find((x) => x[0] === cd.style) || ['', ''])[1], 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'), row('sched', '定時發布', (this.SCHED.find((x) => x[0] === cd.sched) || ['', '立即發布'])[1], 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2')],
       pubT: cd.sched === 'now' ? '發布' : '排程', pub: () => this.publish(), close: () => this.closeComp(), drafts: () => this.setState({ csub: 'drafts' }), draftN: (d.drafts || []).length, saveD: () => this.saveDraft(false), prev: () => this.setState({ csub: 'preview' }), schedN: (d.sched || []).length, hasSched: (d.sched || []).length > 0, kbOn };
     // pickers inside the composer
@@ -2161,6 +2258,17 @@ class Component extends DCLogic {
       pv: s.csub === 'preview' && s.cd ? [this.pvm(Object.assign({ id: -9, at: Date.now() }, this.buildPost(cd)), {})] : [], pvErr: s.cd ? this.compCheck(cd) : '', hasErr: !!(s.cd && this.compCheck(cd)) };
     return { cp };
   }
+  changeVisibility(id) {
+    const post = this.post(id);
+    if (!post || post.by !== 'me') return;
+    const vis = ((post.vis || 0) + 1) % 3;
+    const hide = vis === 0 ? [] : vis === 2 ? this.NPCS.slice() : (post.hide.length ? post.hide : this.NPCS.slice());
+    const patch = { vis, visK: ['all', 'some', 'me'][vis], hide };
+    const data = this.state.data;
+    const updated = Object.assign({}, post, patch);
+    if (!this.storeMoments(Object.assign({}, data, { posts: data.posts.map(item => item.id === id ? updated : item) }), post, updated)) return;
+    this.flash('改成「' + ['公開', '部分可見', '僅自己'][vis] + '」');
+  }
   sheetVals() {
     const s = this.state, d = s.data, W = this.WHO, sh = s.sheet, src = this.sheetPost(), own = src.by === 'me', Wb = W[src.by] || W.me || { who: 'TA' };   // 作者還沒載到（剛重新整理）時先用替身，不要整頁出錯
     const acted = this.NPCS.filter((k) => src.likes.indexOf(k) >= 0 || src.comments.some((c) => c.by === k)), silent = src.seen.filter((k) => acted.indexOf(k) < 0), hidden = src.hide.filter((k) => k !== src.by);
@@ -2168,7 +2276,7 @@ class Component extends DCLogic {
     const A = (n, v, icon, run, danger) => ({ n, v, icon, run, cls: 'sact' + (danger ? ' dan' : '') });
     const acts = own ? [
       A(src.pinned ? '取消置頂' : '置頂', '', I.pin, () => { this.setState({ sheet: '' }); this.patch(src.id, (x) => ({ pinned: !x.pinned, autoPin: false })); this.flash(src.pinned ? '已取消置頂' : '已置頂'); }),
-      A('誰可以看', ['公開', '部分可見', '僅自己'][src.vis || 0], I.vis, () => { const v = ((src.vis || 0) + 1) % 3; this.patch(src.id, () => ({ vis: v, visK: v === 0 ? 'all' : v === 2 ? 'me' : 'some', hide: v === 0 ? [] : (v === 2 ? this.NPCS.slice() : (src.hide.length ? src.hide : ['boss'])) })); this.flash('改成「' + ['公開', '部分可見', '僅自己'][v] + '」'); }),
+      A('誰可以看', ['公開', '部分可見', '僅自己'][src.vis || 0], I.vis, () => this.changeVisibility(src.id)),
       A('訪客紀錄', (acted.length + silent.length) + ' 人', I.eye, () => this.setState({ sheet: 'visit' })), A('轉發', '', I.share, () => this.repost(src.id)), A('刪除', '', I.del, () => this.setState({ cf: { text: '刪除這則動態？', go: () => this.delPost(src.id), danger: true } }), true)
     ] : [
       A('評論', '', I.bub, () => this.openReply(src.id, null)), A(d.saved[src.id] ? '取消收藏' : '收藏', '', I.mark, () => { this.setState({ sheet: '' }); this.toggleSave(src.id); }), A('轉發', '', I.share, () => this.repost(src.id)),
@@ -2181,7 +2289,7 @@ class Component extends DCLogic {
     const dc = s.arg && s.arg.ci != null ? s.arg : { id: -1, ci: -1 }, qaA = s.arg && s.arg.qid != null ? s.arg : { id: -1, qid: -1 }, qaQ = (() => { const p = this.post(qaA.id); const q = p && p.qa ? p.qa.qs.find((x) => x.id === qaA.qid) : null; return q ? q.q : ''; })();
     const fk = typeof s.arg === 'string' && this.WHO[s.arg] ? s.arg : 'yan';
     return { sh: { on: !!sh, close: () => this.setState({ sheet: '', arg: null }), menu: sh === 'menu', share: sh === 'share', visit: sh === 'visit', perm: sh === 'perm', delcm: sh === 'delcm', cover: sh === 'cover', post: sh === 'post', ask: sh === 'ask', ans: sh === 'ans', groups: sh === 'groups', gedit: sh === 'gedit', gnew: sh === 'gnew', prof: sh === 'prof', pf: this.profVals(), friends: sh === 'friends', gassign: sh === 'gassign',
-      acts, cur, mt: Wb.who + ' 的動態', postV: sh === 'post' ? [this.pvm(src, {})] : [],
+      acts: src.id === -1 ? [] : acts, cur, mt: Wb.who + ' 的動態', postV: sh === 'post' && src.id !== -1 ? [this.pvm(src, {})] : [],
       shareActs: [{ n: '轉發到朋友圈', go: () => this.repost(src.id) }, { n: '複製動態文字', go: () => this.copyText(src.id) }, { n: d.saved[src.id] ? '取消收藏' : '收藏', go: () => { this.setState({ sheet: '' }); this.toggleSave(src.id); } }],
       delOk: () => this.delComment(dc.id, dc.ci),
       covers: this.COVERS.map((bg, i) => ({ bg, on: String(!d.coverImg && (d.cover || 0) === i), go: () => { this.setData((x) => Object.assign({}, x, { cover: i, coverImg: '' })); this.setState({ sheet: '' }); } })), onCover: (e) => this.onCover(e), depth: d.cfg.depth, onDepth: (e) => this.cfgSet('depth', +((e && e.target && e.target.value) || 0)), hasImg: !!d.coverImg, rmImg: () => this.setData((x) => Object.assign({}, x, { coverImg: '' })),
@@ -2210,7 +2318,7 @@ class Component extends DCLogic {
   panelVals() {
     const s = this.state, d = s.data, c = d.cfg, W = this.WHO, th = this.theme();
     const sw = (on, tog) => ({ on: String(!!on), tog });
-    const notes = d.notes.filter((n) => n.rel || !c.onlyMe).map((n) => { const w = W[n.by] || W.me, p = this.post(n.post), im = p && p.imgs && p.imgs[0]; return { who: w.who, mark: w.mark, color: w.color, ink: w.ink, like: !!n.like, isText: !n.like, text: n.text || '', kw: !!n.kw, time: this.rel(n.at), thumb: im ? '' : (p ? (p.text || '').slice(0, 8) : '已刪除'), thumbBg: im ? this.imgBg(im) : 'rgba(255,255,255,.06)', go: () => { if (!p) { this.flash('動態已刪除'); return; } this.setState({ panel: '', sheet: 'post', arg: p.id }); } }; });
+    const notes = d.notes.filter((n) => n.rel || !c.onlyMe).map((n) => { const w = W[n.by] || W.me, p = this.post(n.post), im = p && p.imgs && p.imgs[0]; return { who: w.who, mark: w.mark, color: w.color, ink: w.ink, like: !!n.like, isText: !n.like, text: n.post != null && !p ? '原動態已失效' : n.text || '', kw: !!n.kw, time: this.rel(n.at), thumb: im ? '' : (p ? (p.text || '').slice(0, 8) : '已失效'), thumbBg: im ? this.imgBg(im) : 'rgba(255,255,255,.06)', go: () => { if (!this.post(n.post)) { this.flash('動態已失效'); return; } this.setState({ panel: '', sheet: 'post', arg: p.id }); } }; });
     const tok = this._tok && typeof this._tok === 'object' ? this._tok : null;
     return { pn: { on: !!s.panel, notes: s.panel === 'notes', rules: s.panel === 'rules', theme: s.panel === 'theme', close: () => this.setState({ panel: '' }),
       wb: { has: !!d.wbImg, prev: this.wbOk(d) ? 'linear-gradient(color-mix(in srgb,var(--base) ' + (c.wbDim == null ? 35 : c.wbDim) + '%,transparent),color-mix(in srgb,var(--base) ' + (c.wbDim == null ? 35 : c.wbDim) + '%,transparent)),url("' + d.wbImg + '") center / cover no-repeat' : 'var(--sky)', upT: d.wbImg ? '換一張' : '上傳照片', hint: d.wbImg ? '照片只存在這台裝置。GIF 會動。' : '現在用的是主題的城市場景。可以換成自己的照片或 GIF。',
@@ -2233,7 +2341,8 @@ class Component extends DCLogic {
   overlayVals() {
     const s = this.state, d = s.data, W = this.WHO;
     // profile page
-    const mine = d.posts.filter((p) => p.by === 'me').sort((a, b) => b.at - a.at), byK = {};
+    const now = Date.now(), current = d.posts.filter(p => WarmthMomentsStories.isCurrent(p, now));
+    const mine = current.filter((p) => p.by === 'me').sort((a, b) => b.at - a.at), byK = {};
     mine.forEach((p) => { p.likes.forEach((k) => { if (k !== 'me') (byK[k] = byK[k] || { l: 0, c: 0 }).l++; }); p.comments.forEach((c) => { if (c.by !== 'me') (byK[c.by] = byK[c.by] || { l: 0, c: 0 }).c++; }); });
     const top = mine.slice().sort((a, b) => b.likes.length - a.likes.length)[0];
     const ptabs = [['posts', '動態'], ['album', '相冊'], ['foot', '足跡'], ['saved', '收藏'], ['stats', '統計']];
@@ -2241,15 +2350,15 @@ class Component extends DCLogic {
       isPosts: s.ptab === 'posts', isAlbum: s.ptab === 'album', isFoot: s.ptab === 'foot', isSaved: s.ptab === 'saved', isStats: s.ptab === 'stats',
       posts: s.page === 'me' && s.ptab === 'posts' ? mine.map((p, i) => this.pvm(p, { compact: true, i })) : [], noPosts: !mine.length,
       album: [].concat.apply([], mine.map((p) => (p.imgs || []).map((im, i) => ({ bg: this.imgBg(im), f: this.filt(p.filter), go: () => this.openView(p, i) })))), noAlbum: !mine.some((p) => (p.imgs || []).length), upload: () => this.openComp({ t: 'img' }),
-      foot: (d.foot || []).map((f) => { const p = this.post(f.post); return { t: { like: '按讚了', cm: '評論了', vote: '參與了投票', ask: '提問了' }[f.t] || '看過', who: p ? W[p.by].who : '', text: p ? (p.text || '').slice(0, 22) : '動態已刪除', time: this.rel(f.at), go: () => (p ? this.setState({ sheet: 'post', arg: p.id }) : this.flash('動態已刪除')) }; }), noFoot: !(d.foot || []).length, clrFoot: () => { this.setData((x) => Object.assign({}, x, { foot: [] })); this.flash('已清除足跡'); },
-      saved: s.page === 'me' && s.ptab === 'saved' ? d.posts.filter((p) => d.saved[p.id]).map((p, i) => this.pvm(p, { compact: true, i })) : [], noSaved: !d.posts.some((p) => d.saved[p.id]),
+      foot: (d.foot || []).map((f) => { const p = this.post(f.post); return { t: { like: '按讚了', cm: '評論了', vote: '參與了投票', ask: '提問了' }[f.t] || '看過', who: p ? W[p.by].who : '', text: p ? (p.text || '').slice(0, 22) : '動態已失效', time: this.rel(f.at), go: () => (p ? this.setState({ sheet: 'post', arg: p.id }) : this.flash('動態已失效')) }; }), noFoot: !(d.foot || []).length, clrFoot: () => { this.setData((x) => Object.assign({}, x, { foot: [] })); this.flash('已清除足跡'); },
+      saved: s.page === 'me' && s.ptab === 'saved' ? current.filter((p) => d.saved[p.id]).map((p, i) => this.pvm(p, { compact: true, i })) : [], noSaved: !current.some((p) => d.saved[p.id]),
       st: { posts: mine.length, likes: mine.reduce((a, p) => a + p.likes.length, 0), cms: mine.reduce((a, p) => a + p.comments.length, 0), visits: mine.reduce((a, p) => a + p.seen.length, 0), top: top && top.likes.length ? '「' + (top.text || '圖片').slice(0, 16) + '」' + top.likes.length + ' 個讚' : '還沒有', fans: Object.keys(byK).sort((a, b) => (byK[b].l + byK[b].c) - (byK[a].l + byK[a].c)).map((k) => Object.assign(this.face(k), { l: byK[k].l, c: byK[k].c, w: Math.min(100, (byK[k].l + byK[k].c) * 18) })), noFans: !Object.keys(byK).length },
       cover: d.coverImg ? 'url("' + d.coverImg + '") center / cover no-repeat' : this.COVERS[d.cover || 0], name: String(this.prof().name || '').trim() || (this._cz && this._cz.name ? this._cz.name : '我的空間'), sig: d.sig, edit: () => this.setState({ sheet: 'prof' }) };
     // story viewer
-    const st = s.story, sl = st ? this.activeStories(st.by) : [], sp = st ? sl[st.i] : null;
-    const sv = { on: !!sp, bars: sl.map((p, i) => ({ cur: !!st && i === st.i, done: !!st && i < st.i })), who: sp ? W[sp.by].who : '', mark: sp ? W[sp.by].mark : '', color: sp ? W[sp.by].color : 'transparent', ink: sp ? W[sp.by].ink : '#fff', time: sp ? this.rel(sp.at) : '', text: sp ? sp.text : '', bg: sp ? this.imgBg((sp.imgs || [])[0]) : '', prev: () => this.nextStory(-1), next: () => this.nextStory(1), close: () => { clearTimeout(this._stT); this.setState({ story: null }); }, reply: () => { const id = sp && sp.id; clearTimeout(this._stT); this.setState({ story: null }); if (id) this.openReply(id, null); }, like: () => sp && this.like(sp.id), liked: String(!!(sp && sp.likes.indexOf('me') >= 0)), key: st ? st.i + '-' + st.t0 : '' };
+    const st = s.story, sl = st ? this.activeStories(st.by) : [], index = st ? sl.findIndex(p => p.id === st.id) : -1, sp = sl[index];
+    const sv = { on: !!sp, bars: sl.map((p, i) => ({ cur: !!st && i === index, done: !!st && i < index })), who: sp ? W[sp.by].who : '', mark: sp ? W[sp.by].mark : '', color: sp ? W[sp.by].color : 'transparent', ink: sp ? W[sp.by].ink : '#fff', time: sp ? this.rel(sp.at) : '', text: sp ? sp.text : '', bg: sp ? this.imgBg((sp.imgs || [])[0]) : '', prev: () => this.nextStory(-1), next: () => this.nextStory(1), close: () => { clearTimeout(this._stT); this.setState({ story: null }); }, reply: () => { const id = sp && sp.id; clearTimeout(this._stT); this.setState({ story: null }); if (id) this.openReply(id, null); }, like: () => sp && this.like(sp.id), liked: String(!!(sp && sp.likes.indexOf('me') >= 0)), key: st ? st.id + '-' + st.t0 : '' };
     // photo viewer
-    const v = s.view, vi = v ? v.i : 0, vimgs = v ? v.imgs : [];
+    const v = s.view && (s.view.id === -9 || this.post(s.view.id)) ? s.view : null, vi = v ? v.i : 0, vimgs = v ? v.imgs : [];
     const vw = { on: !!v, x: (-vi * 390 + s.vdx).toFixed(1), tr: s.vdx ? 'none' : 'transform .42s cubic-bezier(.2,.9,.2,1)', z: s.vz ? 2 : 1, f: v ? this.filt(v.filter) : 'none', imgs: vimgs.map((im) => ({ bg: this.imgBg(im).replace('cover', 'contain') })), idx: vimgs.length > 1 ? (vi + 1) + ' / ' + vimgs.length : '', close: () => this.setState({ view: null, vz: false }), vd: (e) => this.vd(e), vm: (e) => this.vm(e), vu: (e) => this.vu(e) };
     const cf = { on: !!s.cf, text: s.cf ? s.cf.text : '', danger: !!(s.cf && s.cf.danger), ok: () => { const f = s.cf && s.cf.go; this.setState({ cf: null }); if (f) f(); }, no: () => this.setState({ cf: null }) };
     return { pg, sv, vw, cf, toast: { t: s.toast.on ? 'translateY(0)' : 'translateY(-80px)', op: s.toast.on ? 1 : 0, text: s.toast.text } };

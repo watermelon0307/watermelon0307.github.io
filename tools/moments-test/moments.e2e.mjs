@@ -82,9 +82,451 @@ const snap = (fr) => fr.evaluate(() => {
   return { npcs: I.NPCS.slice(), who: Object.keys(I.WHO).map((k) => k + ':' + I.WHO[k].who), keys: [...ks], posts: d.posts.map((p) => ({ id: p.id, by: p.by, srv: p.srv || '', text: p.text, comments: p.comments.map((c) => c.by + '>' + c.text) })) };
 });
 
+async function checkFeedVisibility(page, characterId) {
+  await page.evaluate(id => {
+    const db = YWVecMemApp.db, now = Date.now();
+    db.run("INSERT INTO posts(id, author_type, author_id, content, repost_of, created_at) VALUES('visibility-share','user','user','保留我的轉發說明','visibility-0',?)", now);
+    for (let n = 0; n < 35; n++) {
+      db.run("INSERT INTO posts(id, author_type, author_id, content, created_at) VALUES(?, 'character', ?, '#qaHiddenTopic', ?)", 'visibility-' + n, id, now + n + 1);
+    }
+    db.run("INSERT INTO comments(id, post_id, author_type, author_id, content, created_at) VALUES('visibility-comment','visibility-share','character',?,'角色留言',?)", id, now);
+    db.run("INSERT INTO comments(id, post_id, author_type, author_id, content, reply_to, created_at) VALUES('visibility-reply','visibility-share','user','user','我的留言','visibility-comment',?)", now + 1);
+    db.run("INSERT INTO angel_stories(id, author_type, author_id, content, bg, created_at) VALUES('visibility-story','character',?,'測試動態','#111111',?)", id, now);
+  }, characterId);
+  const block = body => api(page, '/api/characters/' + encodeURIComponent(characterId) + '/block', { body });
+  const shared = async () => (await api(page, '/api/angel/posts?tab=mine')).body.find(row => row.id === 'visibility-share');
+  const unread = async () => (await api(page, '/api/feed/unread')).body.commentIds;
+  const stories = async () => (await api(page, '/api/angel/stories')).body.some(row => row.items.some(item => item.id === 'visibility-story'));
+  const topics = async () => (await api(page, '/api/angel/explore')).body.topics.some(row => row.tag === 'qaHiddenTopic');
+  const before = await shared();
+  ok(before.repost?.content === '#qaHiddenTopic' && before.comments.length === 2 && (await unread()).includes('visibility-comment') && await stories() && await topics(), '隱藏前可見原文、留言、未讀、限動與熱門標籤');
+  await block({ on: true, hideFeed: true });
+  const view = await shared();
+  ok(view.content === '保留我的轉發說明' && view.repost === null && view.comments.length === 1 && view.comments[0].content === '我的留言' && view.comments[0].replyTo === null, '隱藏後保留自己的轉發及留言，收起對方的原文與回覆連結', view);
+  for (const path of ['/api/feed', '/api/angel/posts']) {
+    const rows = (await api(page, path)).body;
+    ok(rows.some(row => row.id === 'visibility-share') && rows.every(row => row.authorId !== characterId), path + ' 略過 35 則隱藏貼文後仍能讀到較早的可見內容');
+  }
+  ok(!(await unread()).includes('visibility-comment') && !await stories() && !await topics(), '隱藏後未讀、限動與熱門標籤不再顯示該角色的測試內容');
+  const reshare = await api(page, '/api/angel/posts/visibility-share/share', { body: { text: '再次轉發' } });
+  ok(reshare.status === 404, '隱藏來源的轉發不能再轉傳原文', reshare.status);
+  await block({ on: true, hideFeed: false });
+  const restored = await shared();
+  ok(restored.repost?.content === '#qaHiddenTopic' && restored.comments[1]?.replyTo === 'visibility-comment' && await stories(), '保留封鎖但選擇顯示動態後，可讀回原有貼文與留言串');
+  await block({ on: false });
+}
+
+async function checkDraft(fr) {
+  const stored = () => fr.evaluate(() => JSON.parse(localStorage.getItem('warmth.moments')));
+  await fr.evaluate(() => WOS.instance().openComp({ text: '草稿第一版', vis: 'me' }));
+  await fr.getByRole('button', { name: '存草稿', exact: true }).click();
+  const first = (await stored()).drafts[0];
+  ok(first?.cd.text === '草稿第一版', '存草稿按鈕回應時，已可從本機讀出第一版');
+  await fr.evaluate(() => WOS.instance().cdSet({ text: '草稿第二版' }));
+  await fr.getByRole('button', { name: '存草稿', exact: true }).click();
+  let data = await stored();
+  ok(data.drafts.length === 1 && data.drafts[0].id === first.id && data.drafts[0].cd.text === '草稿第二版', '重複保存沿用同一份草稿');
+  await fr.evaluate(id => WOS.instance().useDraft(id), first.id);
+  await fr.evaluate(() => WOS.instance().cdSet({ text: '尚未保存的修改' }));
+  await Promise.all([fr.waitForNavigation(), fr.evaluate(() => location.reload())]);
+  await fr.waitForFunction(() => window.WOS?.instance()?.state?.data);
+  data = await stored();
+  ok(data.drafts[0]?.cd.text === '草稿第二版', '打開草稿後直接重整仍保留已保存版本');
+  await fr.evaluate(() => WOS.instance().openComp());
+  await fr.evaluate(id => WOS.instance().useDraft(id), first.id);
+  await fr.evaluate(() => {
+    const inst = WOS.instance();
+    inst.cdSet({ text: '編輯器的第三版' });
+    window.realDraftStorage = inst.ls;
+    inst.ls = () => ({ setItem() { throw new DOMException('full', 'QuotaExceededError'); } });
+  });
+  await fr.getByRole('button', { name: '存草稿', exact: true }).click();
+  await fr.getByRole('dialog', { name: '發布動態' }).getByRole('button', { name: '發布', exact: true }).click();
+  data = await stored();
+  ok(await fr.evaluate(() => WOS.instance().state.cd?.text === '編輯器的第三版' && WOS.instance().state.toast.text.includes('無法寫入')) && data.drafts[0].cd.text === '草稿第二版', '空間不足時保留舊版本、目前編輯及失敗提示');
+  await fr.evaluate(() => { WOS.instance().ls = window.realDraftStorage; });
+  await fr.getByRole('dialog', { name: '發布動態' }).getByRole('button', { name: '發布', exact: true }).click();
+  data = await stored();
+  ok(!data.drafts.some(x => x.id === first.id) && data.posts.some(x => x.text === '編輯器的第三版' && x.vis === 2), '重試成功後私密貼文和草稿移除一起寫入');
+  await fr.evaluate(() => WOS.instance().openComp({ text: '半小時後的貼文', sched: 'm30', vis: 'me' }));
+  await fr.getByRole('button', { name: '存草稿', exact: true }).click();
+  await fr.getByRole('dialog', { name: '發布動態' }).getByRole('button', { name: '排程', exact: true }).first().click();
+  data = await stored();
+  ok(!data.drafts.length && data.sched.some(job => job.post.text === '半小時後的貼文' && job.at > Date.now()), '排程與草稿移除一起寫入，保留未來的發布時間');
+}
+
+async function checkFreshPublish(page, fr) {
+  const stored = () => fr.evaluate(() => JSON.parse(localStorage.getItem('warmth.moments') || '{}'));
+  const failWrites = () => fr.evaluate(() => {
+    const i = WOS.instance(), storage = i.ls();
+    i.ls = () => ({ getItem: key => storage.getItem(key), setItem() { throw new DOMException('full', 'QuotaExceededError'); } });
+  });
+  const allowWrites = () => fr.evaluate(() => { delete WOS.instance().ls; });
+  const dialog = fr.getByRole('dialog', { name: '發布動態' });
+  const text = '未存草稿的公開貼文', scheduled = '未存草稿的排程';
+  const plaza = async () => (await api(page, '/api/angel/posts?q=' + encodeURIComponent(text))).body.filter(p => p.content === text);
+  await fr.evaluate(text => WOS.instance().openComp({ text }), text);
+  await failWrites();
+  await dialog.getByRole('button', { name: '發布', exact: true }).click();
+  ok(await dialog.isVisible() && (await stored()).posts.every(p => p.text !== text) && !(await plaza()).length, '新公開貼文寫入失敗時保留編輯器，廣場也沒有副本');
+  await allowWrites();
+  await dialog.getByRole('button', { name: '發布', exact: true }).click();
+  await fr.waitForFunction(text => WOS.instance().state.data.posts.some(p => p.text === text && p.srv), text);
+  ok((await stored()).posts.filter(p => p.text === text).length === 1 && (await plaza()).length === 1, '重試成功後本機與廣場各有一份公開貼文');
+  await fr.evaluate(text => WOS.instance().openComp({ text, sched: 'm30', vis: 'me' }), scheduled);
+  await failWrites();
+  await dialog.getByRole('button', { name: '排程', exact: true }).first().click();
+  ok(await dialog.isVisible() && !(await stored()).sched.some(job => job.post.text === scheduled), '新排程寫入失敗仍可編輯且不會產生工作');
+  await allowWrites();
+  await dialog.getByRole('button', { name: '排程', exact: true }).first().click();
+  const data = await stored();
+  ok(data.sched.filter(job => job.post.text === scheduled && job.at > Date.now()).length === 1 && !data.posts.some(p => p.text === scheduled), '排程重試即時寫入一筆未來工作，貼文仍待發布');
+}
+
+async function checkMomentAudience(page, fr) {
+  const text = '#範圍回歸 天氣日記';
+  await fr.evaluate(text => WOS.instance().openComp({ text }), text);
+  await fr.getByRole('dialog', { name: '發布動態' }).getByRole('button', { name: '發布', exact: true }).click();
+  const source = await fr.evaluate(text => JSON.parse(localStorage.getItem('warmth.moments')).posts.find(p => p.text === text), text);
+  const postId = source.srv;
+  const search = async () => (await api(page, '/api/angel/search?q=' + encodeURIComponent(text))).body.posts;
+  const sharedId = (await api(page, '/api/angel/posts/' + postId + '/share', { body: { text: '看天氣的心得' } })).body.id;
+  const share = async () => (await api(page, '/api/angel/posts?tab=mine')).body.find(p => p.id === sharedId);
+  await api(page, '/api/posts/' + postId + '/comments', { body: { content: '原來的留言' } });
+  await api(page, '/api/angel/posts/' + postId + '/save', { body: {} });
+  await page.evaluate(id => {
+    const db = YWVecMemApp.db, now = Date.now();
+    db.run("INSERT INTO angel_notes(id,kind,title,body,ref,created_at) VALUES('audience-note','comment','留言','原文提醒',?,?)", id, now);
+    db.run("INSERT INTO jobs(id,type,run_at,payload,created_at) VALUES('audience-job','char_comment',?,?,?)", now + 86400000, JSON.stringify({ postId: id }), now);
+  }, postId);
+  const backup = (await api(page, '/api/angel/export')).body;
+  ok((await search()).some(p => p.id === postId && p.saved) && (await share()).repost?.content === text, '公開原文、收藏與轉發在廣場能透過同一編號取得');
+  await fr.evaluate(id => WOS.instance().setState({ sheet: 'menu', arg: id }), source.id);
+  const next = () => fr.getByRole('button', { name: /誰可以看/ }).click();
+  await fr.evaluate(() => {
+    const i = WOS.instance(), storage = i.ls();
+    i.ls = () => ({ getItem: key => storage.getItem(key), setItem() { throw new DOMException('full', 'QuotaExceededError'); } });
+  });
+  await next();
+  const afterFailure = await fr.evaluate(id => JSON.parse(localStorage.getItem('warmth.moments')).posts.find(p => p.id === id).vis, source.id);
+  ok(afterFailure === 0 && (await search()).some(p => p.id === postId) && (await share()).repost?.content === text, '本機寫入失敗時廣場、轉發及可見範圍一起回滾');
+  await fr.evaluate(() => { delete WOS.instance().ls; });
+  await next();
+  const feed = (await api(page, '/api/feed')).body;
+  const exported = (await api(page, '/api/angel/export')).body;
+  const notes = (await api(page, '/api/angel/notes')).body.items;
+  const topic = (await api(page, '/api/angel/explore')).body.topics;
+  const hiddenShare = await share();
+  ok(!(await search()).some(p => p.id === postId) && !feed.some(p => p.id === postId) && !topic.some(t => t.tag === '範圍回歸') && hiddenShare.repost === null && hiddenShare.content === '看天氣的心得', '部分可見會收起廣場、搜尋、熱門標籤與轉發引用，保留轉發者自己的文字');
+  ok(!exported.posts.some(p => p.id === postId) && !exported.comments.some(c => c.post_id === postId) && !exported.notes.some(n => n.ref === postId) && !notes.some(n => n.ref === postId), '收起後的貼文、留言和通知不出現在廣場備份或通知中心');
+  await next();
+  const merged = await api(page, '/api/angel/import', { body: backup });
+  const state = await page.evaluate(() => YWVecMemApp.db.get("SELECT status FROM jobs WHERE id='audience-job'").status);
+  ok(merged.status === 200 && !(await search()).length && state === 'cancelled', '僅自己可見期間合併舊備份仍保留隱私，尚未開始的角色留言已取消');
+  await next();
+  const restored = (await search()).find(p => p.id === postId);
+  ok(restored?.saved && restored.comments.some(c => c.content === '原來的留言') && (await share()).repost?.id === postId, '恢復公開沿用原編號，收藏、留言及轉發預覽一併恢復');
+  await fr.evaluate(id => WOS.instance().delPost(id), source.id);
+  const past = await api(page, '/api/angel/import', { body: backup });
+  ok(past.status === 200 && !(await search()).length && (await share()).repost === null, '刪除後重匯舊廣場備份仍收起原文與引用');
+}
+
+async function checkLegacyMirrors(page) {
+  const back = page.getByRole('button', { name: '回到 WARMTH OS 桌面' });
+  if (await back.isVisible()) await back.click();
+  const text = '舊版廣場副本測試';
+  const make = async () => (await api(page, '/api/posts', { body: { content: text } })).body.id;
+  const storyId = await make(), privateId = await make(), unrelated = await make();
+  const fr = await moments(page);
+  await fr.evaluate(({ storyId, privateId, text }) => {
+    const i = WOS.instance(), now = Date.now(), first = i.nid(), second = i.nid();
+    const base = { by: 'me', text, imgs: [], likes: [], comments: [], hide: [], seen: [], at: now };
+    i.storeMoments({ ...i.state.data, seq: second, posts: [
+      { ...base, id: first, srv: storyId, t: 'story', exp: now + 3600000, vis: 0 },
+      { ...base, id: second, srv: privateId, t: 'text', vis: 2 },
+      ...i.state.data.posts
+    ] });
+  }, { storyId, privateId, text });
+  await page.evaluate(() => window.__yuwenLocal.flush());
+  await page.goto(BASE + '/index.html?from=intro');
+  try { await page.waitForFunction(() => !!window.YWMomentsFeed && !!window.__yuwenLocal, null, { timeout: 12000 }); }
+  catch (error) {
+    console.log('重開測試畫面', await page.evaluate(() => [location.pathname, location.hash, document.getElementById('boot')?.innerText, document.body.innerText.slice(0, 300)]));
+    throw error;
+  }
+  const matches = (await api(page, '/api/angel/search?q=' + encodeURIComponent(text))).body.posts;
+  const groups = (await api(page, '/api/angel/stories')).body;
+  ok(matches.length === 1 && matches[0].id === unrelated, '重開後依舊版原稿編號收起一般貼文副本，內容相同的獨立貼文仍在');
+  ok(groups.some(group => group.authorType === 'user' && group.items.some(item => item.content === text)), '未到期的舊版公開限動從限動入口讀取');
+
+  const current = await moments(page);
+  await current.evaluate(({ text }) => WOS.instance().openComp({ text }), { text: '開著的搜尋畫面驗證' });
+  await current.getByRole('dialog', { name: '發布動態' }).getByRole('button', { name: '發布', exact: true }).click();
+  const id = await current.evaluate(() => WOS.instance().state.data.posts.find(p => p.text === '開著的搜尋畫面驗證').id);
+  await page.evaluate(() => WarmthOS.openApp('#/feed/explore?q=' + encodeURIComponent('開著的搜尋畫面驗證')));
+  const onboarding = page.getByRole('button', { name: /跳過教學/ });
+  if (await onboarding.isVisible()) await onboarding.click();
+  const post = page.locator('article.an-post').filter({ hasText: '開著的搜尋畫面驗證' });
+  await post.waitFor();
+  await current.evaluate(id => WOS.instance().changeVisibility(id), id);
+  await post.waitFor({ state: 'detached', timeout: 10000 });
+  ok(await page.getByText('找不到相關貼文。', { exact: true }).isVisible(), '已開啟的 ANGEL.NET 搜尋頁會立即收起剛改為部分可見的原文');
+}
+
+async function checkFeedRetention(page) {
+  const back = page.getByRole('button', { name: '回到 WARMTH OS 桌面' });
+  if (await back.isVisible()) await back.click();
+  const character = (await api(page, '/api/characters', { body: { name: '晴禾', data: { age: 25, persona: '喜歡記錄日常' } } })).body.character;
+  const fr = await moments(page);
+  await fr.waitForFunction(() => WOS.instance().NPCS.some(k => WOS.instance().WHO[k].who === '晴禾'));
+  const fixture = await fr.evaluate(() => {
+    const i = WOS.instance(), by = i.NPCS.find(k => i.WHO[k].who === '晴禾');
+    const now = Date.now(), base = { t: 'text', imgs: [], likes: [], comments: [], hide: [], seen: [], vis: 0 };
+    const owner = i.publishPost({ ...base, by: 'me', text: '早期的公開原稿', at: now - 7200000 });
+    const d = i.state.data, make = (text, fields = {}) => ({ ...base, by, text, id: i.nid(), auto: true, at: now - 3600000, ...fields });
+    const saved = make('已收藏的舊貼文'), reply = make('有自己的留言', { comments: [{ by: 'me', text: '我的留言', to: null }] });
+    const source = make('草稿的引用來源'), disposable = make('舊的自動快取');
+    const recent = Array.from({ length: 205 }, (_, n) => make('近期測試 ' + n, { at: now - n }));
+    const posts = [...recent, saved, reply, source, disposable, ...d.posts];
+    const next = { ...d, seq: i._seq, posts, saved: { ...d.saved, [saved.id]: true }, drafts: [...d.drafts, { id: 'retention-draft', at: now, cd: { t: 'text', text: '轉發草稿', ref: source.id } }] };
+    i.storeMoments(next);
+    const short = i.retainFeed(posts, next, 160);
+    return { owner, srv: i.post(owner).srv, ids: [owner, saved.id, reply.id, source.id], disposable: disposable.id,
+      shortOk: [owner, saved.id, reply.id, source.id].every(id => short.some(p => p.id === id)) && !short.some(p => p.id === disposable.id) };
+  });
+  ok(fixture.shortOk, '160 則快取上限保留自己的原稿、收藏、留言與草稿引用');
+  await page.evaluate(characterId => YWVecMemApp.db.run("INSERT INTO posts(id,author_type,author_id,content,created_at) VALUES('retention-pull','character',?,'驗證下拉更新',?)", characterId, Date.now()), character.id);
+  await fr.evaluate(() => WOS.instance().refresh());
+  await fr.waitForFunction(() => WOS.instance().state.data.posts.some(p => p.srv === 'retention-pull'));
+  await fr.waitForFunction(() => JSON.parse(localStorage.getItem('warmth.moments')).posts.some(p => p.srv === 'retention-pull'));
+  const persisted = await fr.evaluate(() => JSON.parse(localStorage.getItem('warmth.moments')).posts.map(p => p.id));
+  ok(fixture.ids.every(id => persisted.includes(id)) && !persisted.includes(fixture.disposable), '超過 200 則後實際下拉更新並重新讀檔，受保護的貼文都還在');
+  await fr.evaluate(id => WOS.instance().changeVisibility(id), fixture.owner);
+  const restoredSearch = (await api(page, '/api/angel/search?q=' + encodeURIComponent('早期的公開原稿'))).body.posts;
+  ok(!restoredSearch.some(p => p.id === fixture.srv), '更新後仍能從原稿收回早期公開貼文的廣場副本');
+}
+
+async function checkStories(page, fr) {
+  const text = '第八批排程限動';
+  const own = async () => (await api(page, '/api/angel/stories')).body.find(group => group.authorType === 'user')?.items || [];
+  await fr.evaluate(text => WOS.instance().openComp({ t: 'story', text, imgs: [{ k: 'sky' }], sched: 'm30' }), text);
+  await fr.getByRole('dialog', { name: '發布動態' }).getByRole('button', { name: '排程', exact: true }).first().click();
+  await fr.waitForFunction(text => WOS.instance().state.data.sched.some(job => job.post.text === text), text);
+  ok(!(await own()).some(item => item.content === text), '排程等待期間，ANGEL.NET 尚未出現限動');
+  await fr.evaluate(text => {
+    const i = WOS.instance();
+    i.setData(d => ({ ...d, sched: d.sched.map(job => job.post.text !== text ? job :
+      { ...job, at: Date.now() - 1000, post: { ...job.post, exp: Date.now() - 5000 } }) }));
+  }, text);
+  await fr.evaluate(() => WOS.instance().clock());
+  await fr.waitForFunction(text => window.WarmthMomentsStories.publicItems(Date.now()).some(x => x.content === text), text);
+  const story = (await own()).find(item => item.content === text);
+  ok(story && story.expiresAt - story.createdAt === 86400000 && story.images[0]?.preset === 'sky', '舊排程從實際發布起算 24 小時，並保留選取的相片');
+  const feed = (await api(page, '/api/angel/posts?q=' + encodeURIComponent(text))).body;
+  ok(!feed.some(item => item.content === text), '限動不會另存為一般貼文');
+  await fr.getByRole('button', { name: 'ANGEL.NET 動態廣場' }).click();
+  const onboarding = page.getByRole('button', { name: /跳過教學/ });
+  if (await onboarding.isVisible()) await onboarding.click();
+  const ownRing = page.locator('.an-stories .an-story.has').first();
+  await ownRing.click({ timeout: 10000 });
+  await page.getByText('自己發布 · 24 小時後消失', { exact: true }).waitFor();
+  ok(await page.getByRole('img', { name: '清晨天色' }).isVisible() && await page.getByText(text, { exact: true }).isVisible(), '從朋友圈進入 ANGEL.NET 廣場可查看自己的限時文字與相片');
+  await page.getByRole('button', { name: '回到 WARMTH OS 桌面' }).click();
+  const id = await fr.evaluate(text => WOS.instance().state.data.posts.find(item => item.text === text).id, text);
+  await fr.evaluate(id => WOS.instance().setState({ sheet: 'menu', arg: id }), id);
+  await fr.getByRole('button', { name: /誰可以看/ }).click();
+  await fr.waitForFunction(text => !WarmthMomentsStories.publicItems(Date.now()).some(x => x.content === text), text);
+  ok(!(await own()).some(item => item.content === text), '改為部分可見後，ANGEL.NET 立即依已儲存的範圍隱藏限動');
+  await fr.getByRole('button', { name: /誰可以看/ }).click();
+  await fr.getByRole('button', { name: /誰可以看/ }).click();
+  await fr.waitForFunction(text => WarmthMomentsStories.publicItems(Date.now()).some(x => x.content === text), text);
+  const end = await fr.evaluate(expiresAt => [expiresAt - 1, expiresAt].map(now => WarmthMomentsStories.publicItems(now).some(x => x.content === '第八批排程限動')), story.expiresAt);
+  ok(end[0] && !end[1] && (await own()).find(item => item.content === text)?.expiresAt === story.expiresAt, '恢復公開沿用原到期時間，到期當刻消失');
+  await fr.evaluate(id => WOS.instance().delPost(id), id);
+  await fr.waitForFunction(text => !WarmthMomentsStories.publicItems(Date.now()).some(x => x.content === text), text);
+  ok(!(await own()).some(item => item.content === text), '刪除限動後 ANGEL.NET 也讀不到');
+}
+
+async function checkStoryExpiry(fr) {
+  const ids = await fr.evaluate(() => {
+    const i = WOS.instance(), d = i.state.data, id = i.nid(), ref = i.nid(), now = Date.now();
+    const story = { id, by: 'me', t: 'story', text: '相冊限動原文', at: now, exp: now + 60000, imgs: [{ k: 'sky' }], likes: [], comments: [], hide: [], seen: [], vis: 0 };
+    const repost = { ...story, id: ref, t: 'repost', text: '保留轉發者的文字', imgs: [], ref: id, refSnap: { by: 'me', text: story.text, k: 'sky' } };
+    i.storeMoments({ ...d, seq: ref, posts: [story, repost, ...d.posts], saved: { ...d.saved, [id]: true },
+      foot: [{ t: 'like', post: id, at: now }, ...d.foot], notes: [{ by: 'me', text: '留言提醒內容', post: id, at: now, rel: true }, ...d.notes] });
+    i.setState({ page: 'me', ptab: 'album' });
+    return { id, ref };
+  });
+  await fr.locator('.alg button').first().click();
+  await fr.waitForFunction(id => WOS.instance().state.view?.id === id, ids.id);
+  const before = await fr.evaluate(({ id, ref }) => {
+    const i = WOS.instance();
+    return i.overlayVals().vw.on && i.pvm(i.post(ref)).ref.text === '相冊限動原文' && i.panelVals().pn.nlist[0].text === '留言提醒內容';
+  }, ids);
+  ok(before, '到期前可從個人相冊開啟限動圖片，轉發及通知能顯示原內容');
+  await fr.evaluate(id => WOS.instance().patch(id, () => ({ exp: Date.now() + 300 })), ids.id);
+  await fr.waitForFunction(() => !WOS.instance().state.view, null, { timeout: 4000 });
+  const check = await fr.evaluate(({ id, ref }) => {
+    const i = WOS.instance(), { pg, vw } = i.overlayVals(), data = i.state.data;
+    const repost = i.pvm(i.post(ref)), note = i.panelVals().pn.nlist[0];
+    return { retained: data.posts.some(p => p.id === id), hidden: !i.post(id) && !vw.on, albumSize: pg.album.length,
+      expectedPhotos: data.posts.filter(p => p.by === 'me' && p.t !== 'story').flatMap(p => p.imgs || []).length,
+      refGone: repost.ref.gone && !repost.ref.hasBg && repost.text === '保留轉發者的文字',
+      foot: pg.foot[0].text, note: note.text, thumb: note.thumb };
+  }, ids);
+  ok(check.retained && check.hidden && check.albumSize === check.expectedPhotos, '圖片開啟期間到期會自動關閉，個人相冊移除縮圖且保留本機原稿', check);
+  ok(check.refGone && check.foot === '動態已失效' && check.note === '原動態已失效' && check.thumb === '已失效', '到期後轉發保留作者文字，足跡與通知會收起原文及縮圖', check);
+  await fr.locator('.ptabs').getByRole('button', { name: '收藏', exact: true }).click();
+  const saved = await fr.evaluate(id => WOS.instance().overlayVals().pg.saved.some(p => p.id === id), ids.id);
+  ok(!saved && !(await fr.getByText('相冊限動原文', { exact: true }).count()), '個人收藏不再提供已到期限動', saved);
+  await fr.evaluate(() => WOS.instance().setState({ page: '', panel: 'notes' }));
+  await fr.locator('[aria-label="互動消息"] .note').first().click();
+  ok(await fr.evaluate(() => WOS.instance().state.sheet !== 'post' && WOS.instance().state.toast.text === '動態已失效'), '從舊通知點回已到期限動時會提示失效');
+  await fr.locator('[aria-label="互動消息"]').getByRole('button', { name: '關閉' }).click();
+}
+
+async function checkAngelImport(page) {
+  const post = text => api(page, '/api/posts', { body: { content: text } });
+  const backup = async () => (await api(page, '/api/angel/export')).body;
+  const restore = (data, mode) => api(page, '/api/angel/import' + (mode ? '?mode=' + mode : ''), { body: data });
+  const original = (await post('備份回滾測試')).body.id;
+  const file = await backup();
+  const newer = (await post('備份之後的貼文')).body.id;
+  const extra = { ...file.posts.find(row => row.id === original), id: 'angel-import-test' };
+  file.posts.push(extra);
+  const first = await restore(file), second = await restore(file);
+  let data = await backup();
+  ok(first.status === 200 && first.body.counts.posts === 1 && second.body.counts.posts === 0 && data.posts.some(row => row.id === newer), '合併保留較新的本機貼文，重複匯入不會增加副本', [first, second]);
+  const invalid = { ...file, notes: null };
+  ok((await restore(invalid, 'replace')).status === 400, '缺少必要清單的備份在取代前遭拒');
+  const broken = structuredClone(file);
+  broken.comments.push({ id: 'invalid-comment', post_id: original, author_type: 'user', author_id: 'user', created_at: Date.now() });
+  const failed = await restore(broken, 'replace');
+  data = await backup();
+  ok(failed.status === 400 && data.posts.some(row => row.id === newer) && !data.comments.some(row => row.id === 'invalid-comment'), '取代到最後一張表才失敗，原來的貼文與留言仍完整');
+  await page.evaluate(() => {
+    const db = YWVecMemApp.db;
+    db.run("INSERT INTO posts(id,author_type,author_id,content,saved,created_at) VALUES('outside-backup', 'character','qa','角色原文',1,?)", Date.now());
+    db.run("INSERT INTO comments(id,post_id,author_type,author_id,content,created_at) VALUES('outside-comment','outside-backup','user','user','角色貼文下的留言',?)", Date.now());
+  });
+  const replaced = await restore(file, 'replace');
+  data = await backup();
+  const outside = await page.evaluate(() => [YWVecMemApp.db.get("SELECT saved FROM posts WHERE id='outside-backup'")?.saved, YWVecMemApp.db.get("SELECT content FROM comments WHERE id='outside-comment'")?.content]);
+  ok(replaced.status === 200 && !data.posts.some(row => row.id === newer) && data.posts.some(row => row.id === original) && outside[0] === 1 && outside[1] === '角色貼文下的留言', '明確取代能還原備份；角色原文、收藏及其底下的留言仍在', [replaced.status, outside]);
+  await page.evaluate(() => WarmthOS.openApp('#/feed/settings'));
+  const onboarding = page.getByRole('button', { name: /跳過教學/ });
+  if (await onboarding.isVisible()) await onboarding.click();
+  const choose = page.getByRole('button', { name: '匯入 JSON 備份' });
+  await choose.waitFor();
+  const selected = { name: 'angel.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) };
+  const pick = async () => {
+    const chooser = page.waitForEvent('filechooser');
+    await choose.click();
+    await (await chooser).setFiles(selected);
+  };
+  const sentinel = (await post('透過選檔畫面驗證')).body.id;
+  await pick();
+  await page.getByRole('button', { name: '用備份取代現有資料…' }).click();
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  ok((await backup()).posts.some(row => row.id === sentinel), '選取備份後取消取代，保留目前資料');
+  await pick();
+  await page.getByRole('button', { name: '合併至現有資料' }).click();
+  await page.locator('.an-toast').filter({ hasText: '已匯入' }).waitFor();
+  ok((await backup()).posts.some(row => row.id === sentinel), '重新選取同一份檔案可以從設定畫面合併');
+
+}
+
+async function checkAngelReset(page) {
+  const reset = scope => api(page, '/api/angel/reset', { body: { scope } });
+  await page.evaluate(() => {
+    const db = YWVecMemApp.db, at = Date.now();
+    for (const author of ['user', 'character', 'netizen']) {
+      const id = 'reset-' + author;
+      db.run('INSERT INTO posts(id,author_type,author_id,content,saved,created_at) VALUES(?,?,?,?,1,?)', id, author, author, id, at);
+      db.run('INSERT INTO angel_stories(id,author_type,author_id,content,created_at) VALUES(?,?,?,?,?)', id, author, author, id, at);
+      for (const commenter of ['user', 'netizen']) db.run('INSERT INTO comments(id,post_id,author_type,author_id,content,created_at) VALUES(?,?,?,?,?,?)', id + commenter, id, commenter, commenter, commenter, at);
+    }
+    db.run("INSERT INTO angel_notes(id,kind,title,body,created_at) VALUES('reset-note','world','測試','測試',?)", at);
+    db.setSetting('angel:sim', false);
+  });
+  const remaining = () => page.evaluate(() => {
+    const db = YWVecMemApp.db;
+    return {
+      authors: db.all("SELECT author_type FROM posts WHERE id LIKE 'reset-%' AND saved=1 ORDER BY author_type").map(x => x.author_type).join(','),
+      stories: db.all("SELECT author_type FROM angel_stories WHERE id LIKE 'reset-%' ORDER BY author_type").map(x => x.author_type).join(','),
+      comments: db.all("SELECT id FROM comments WHERE post_id LIKE 'reset-%'").length,
+      notes: !!db.get("SELECT id FROM angel_notes WHERE id='reset-note'"),
+      sim: db.getSetting('angel:sim', true)
+    };
+  });
+  const before = await remaining();
+  ok((await reset('unknown')).status === 400 && JSON.stringify(await remaining()) === JSON.stringify(before), '未知的重置範圍會被拒絕，資料保持原樣');
+  await page.evaluate(() => {
+    const db = YWVecMemApp.db, run = db.run;
+    db.run = function(sql, ...values) {
+      if (sql === 'DELETE FROM angel_notes') throw new Error('測試重置途中寫入失敗');
+      return run.call(this, sql, ...values);
+    };
+  });
+  let failed;
+  try { failed = await reset('all'); }
+  finally { await page.evaluate(() => { delete YWVecMemApp.db.run; }); }
+  ok(failed.status >= 400 && JSON.stringify(await remaining()) === JSON.stringify(before), '重置途中寫入失敗，整批貼文、留言、限動與設定均回滾');
+  const world = await reset('world'), partial = await remaining();
+  ok(world.status === 200 && partial.authors === 'character,user' && partial.stories === 'character,user' && partial.comments === 4 && !partial.notes && !partial.sim, '重置世界保留角色和自己的原文、收藏與完整留言串', partial);
+  await page.getByRole('button', { name: '重置全部資料', exact: true }).click();
+  ok((await remaining()).authors === partial.authors, '設定頁開啟重置確認時仍保留原資料');
+  await page.getByRole('button', { name: '確認重置' }).click();
+  await page.waitForFunction(() => !YWVecMemApp.db.get("SELECT id FROM posts WHERE id='reset-user'"));
+  const all = await remaining();
+  ok(all.authors === 'character' && all.stories === 'character' && all.comments === 2 && all.sim, '確認全部重置後，角色貼文、收藏、限動及兩種作者的留言仍在', all);
+}
+
 async function run() {
   console.log('\n朋友圈：好友換成 App 裡真的角色、刪掉的角色各處一起清');
   const { p, errs } = await open();
+  if (process.argv.includes('--import')) {
+    await checkAngelImport(p);
+    await checkAngelReset(p);
+    ok(!errs.length, '備份與重置流程沒有頁面錯誤', errs);
+    return;
+  }
+  if (process.argv.includes('--retention')) {
+    await checkFeedRetention(p);
+    ok(!errs.length, '快取整理沒有頁面錯誤', errs);
+    return;
+  }
+  if (process.argv.includes('--legacy')) {
+    await checkLegacyMirrors(p);
+    ok(!errs.length, '舊副本與畫面更新沒有頁面錯誤', errs);
+    return;
+  }
+  if (process.argv.includes('--audience')) {
+    await checkMomentAudience(p, await moments(p));
+    ok(!errs.length, '可見範圍流程沒有頁面錯誤', errs);
+    return;
+  }
+  if (process.argv.includes('--publish')) {
+    const fr = await moments(p);
+    await fr.evaluate(() => WOS.instance().storeMoments(WOS.instance().state.data));
+    await checkFreshPublish(p, fr);
+    ok(!errs.length, '發布流程沒有頁面錯誤', errs);
+    return;
+  }
+  if (process.argv.includes('--expiry')) {
+    await checkStoryExpiry(await moments(p));
+    ok(!errs.length, '限動到期流程沒有頁面錯誤', errs);
+    return;
+  }
+  if (process.argv.includes('--stories')) {
+    try { await checkStories(p, await moments(p)); }
+    catch (error) {
+      console.log('限動測試停留畫面', await p.evaluate(() => [location.hash, document.documentElement.className, document.querySelector('#root')?.innerText.slice(0, 460), !!document.querySelector('.an-modal')]), errs);
+      throw error;
+    }
+    ok(!errs.length, '限動流程沒有頁面錯誤', errs);
+    return;
+  }
 
   // ---- 01 先打開一次朋友圈：存下設計稿的示範資料（模擬以前就用過朋友圈的人） ----
   let fr = await moments(p);
@@ -158,11 +600,10 @@ async function run() {
   await shot(p, 'feed-char-post');
 
   // 你在小雪的動態底下留言 → 送到後端（這裡攔下來看）
-  const calls = [];
-  await fr.evaluate(() => { const prev = WOS.api; window.__calls = []; WOS.api = function (path, opt) { if (/^\/api\/posts/.test(path)) { window.__calls.push([path, opt]); return Promise.resolve({ ok: true, id: 'p_mine1' }); } return prev(path, opt); }; });
+  await fr.evaluate(() => { const prev = WOS.api; window.__calls = []; WOS.api = function (path, opt) { if (/^\/api\/posts/.test(path)) { window.__calls.push([path, opt]); return Promise.resolve({ ok: true }); } return prev(path, opt); }; });
   await fr.evaluate((id) => { const I = WOS.instance(); I.openReply(id, null); I.setState({ rtext: '早點回家。' }); I.sendRt(); }, imp.id);
   await sleep(500);
-  let sent = await fr.evaluate(() => window.__calls);
+  const sent = await fr.evaluate(() => window.__calls);
   ok(sent.some((c) => c[0] === '/api/posts/p_test1/comments' && c[1].body.content === '早點回家。'), '在角色動態底下留言會送到後端（角色照人設回覆）', sent);
   await sleep(2600);
   s = await snap(fr);
@@ -182,17 +623,19 @@ async function run() {
   // 你發的公開動態送一份到後端
   await fr.evaluate(() => { const I = WOS.instance(); I.publishPost({ by: 'me', t: 'text', text: '今天下雨了。', imgs: [], vis: 0, likes: [], comments: [], hide: [], seen: [], at: Date.now() }); });
   await sleep(800);
-  sent = await fr.evaluate(() => window.__calls);
-  ok(sent.some((c) => c[0] === '/api/posts' && c[1].body.content === '今天下雨了。'), '自己發的公開動態送到後端（角色會來留言）', sent.map((c) => c[0]));
+  const posted = (await api(p, '/api/angel/posts?q=' + encodeURIComponent('今天下雨了。'))).body.find(item => item.content === '今天下雨了。');
+  ok(!!posted, '自己發的公開動態可從廣場資料庫讀回');
   s = await snap(fr);
-  ok(s.posts.some((x) => x.by === 'me' && x.text === '今天下雨了。' && x.srv === 'p_mine1'), '本機動態記下後端那份的編號（之後的留言對得上）', s.posts.filter((x) => x.by === 'me').slice(0, 2));
+  ok(!!posted && s.posts.some(x => x.by === 'me' && x.text === '今天下雨了。' && x.srv === posted.id), '本機原稿與廣場副本的編號一致');
   await fr.evaluate(() => { const I = WOS.instance(); I.publishPost({ by: 'me', t: 'text', text: '只給自己看', imgs: [], vis: 2, likes: [], comments: [], hide: ['x'], seen: [], at: Date.now() }); });
   await sleep(500);
-  sent = await fr.evaluate(() => window.__calls);
-  ok(!sent.some((c) => c[1] && c[1].body && c[1].body.content === '只給自己看'), '僅自己可見的動態不送去後端', sent.map((c) => c[0]));
+  const privatePosts = (await api(p, '/api/angel/posts?q=' + encodeURIComponent('只給自己看'))).body;
+  ok(!privatePosts.some(item => item.content === '只給自己看'), '僅自己可見的動態不會產生廣場副本');
   await sleep(4000);
   await fr.evaluate(() => WOS.instance().persist());
   await sleep(600);
+
+  await checkFeedVisibility(p, xueId);
 
   // ---- 05 刪掉小雪：朋友圈本機資料一起清 ----
   await home(p);
@@ -206,6 +649,15 @@ async function run() {
   ok(s.npcs.length === 0 && !s.keys.includes(xueKey), '再打開朋友圈：一位好友都沒有，小雪的東西都不在', { npcs: s.npcs, keys: s.keys });
   await shot(p, 'feed-empty');
 
+  await checkDraft(fr);
+  await checkFreshPublish(p, fr);
+  await checkStories(p, fr);
+  await checkStoryExpiry(fr);
+  await checkMomentAudience(p, fr);
+  await checkAngelImport(p);
+  await checkAngelReset(p);
+  await checkLegacyMirrors(p);
+  await checkFeedRetention(p);
   const bad = errs.filter((e) => !/ResizeObserver|\.invalid|net::|Failed to fetch/.test(e));
   ok(!bad.length, '過程中沒有程式錯誤', bad);
 }
@@ -213,7 +665,7 @@ async function run() {
 const srv = await serve();
 BASE = 'http://127.0.0.1:' + srv.address().port;
 const chromium = await loadPlaywright();
-BR = await chromium.launch();
+BR = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try { await run(); } catch (e) { fail++; failed.push('執行中斷：' + e.message); console.log('  ✗ 執行中斷：' + (e.stack || e.message)); }
 await BR.close(); srv.close();
 console.log('\n' + pass + ' 通過，' + fail + ' 失敗' + (fail ? '：\n  - ' + failed.join('\n  - ') : '') + '\n截圖：' + SHOTS);

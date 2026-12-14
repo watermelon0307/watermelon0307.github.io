@@ -798,7 +798,7 @@
   });
   document.addEventListener('keydown', function (e) {
     var t = e.target;
-    if (t.id === 'gdraft' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); return; }
+    if (t.id === 'gdraft' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); return; }
     if (t.matches && t.matches('[data-in="c-tagnew"]') && e.key === 'Enter' && cd) { e.preventDefault(); var v = t.value.trim().replace(/^#/, ''); if (v && cd.tags.indexOf(v) < 0 && cd.tags.length < 8) { readDraft(); cd.tags.push(v); rerenderKeep(); } return; }
     if (e.key === 'Escape' && !$('#gsheet').hidden) closeSheet();
   });

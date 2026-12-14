@@ -88,16 +88,25 @@ export function insert(messages,active){
   }
   for(const [index,content] of [...slots].sort(([a],[b])=>b-a))messages.splice(index,0,{role:'user',content})
 }
-export function evaluate(data,ctx,state){
-  if(!data.books.some(b=>b.entries.some(e=>e.regex&&e.enabled&&!e.deleted)))return Promise.resolve(select(data,ctx,state))
+function evaluateTurn(data,ctx,state,seed){
+  if(seed===undefined)return select(data,ctx,state)
+  // 固定測試輪次的抽樣順序，讓同一案例能重新比對；正式對話使用預設亂數。
+  let value=seed>>>0
+  return select(data,ctx,state,()=>{
+    value=(Math.imul(value,1664525)+1013904223)>>>0
+    return value/4294967296
+  })
+}
+export function evaluate(data,ctx,state,seed){
+  if(!data.books.some(b=>b.entries.some(e=>e.regex&&e.enabled&&!e.deleted)))return Promise.resolve(evaluateTurn(data,ctx,state,seed))
   return new Promise((resolve,reject)=>{
     const worker=new Worker(new URL('./world-engine.js',import.meta.url),{type:'module'})
     function stop(){clearTimeout(timer);worker.terminate()}
     const timer=setTimeout(()=>{stop();reject(Error('正則運算逾時，請簡化規則'))},800)
     worker.onmessage=ev=>{stop();resolve(ev.data)}
     worker.onerror=()=>{stop();reject(Error('無法執行正則測試'))}
-    worker.postMessage([data,ctx,state])
+    worker.postMessage([data,ctx,state,seed])
   })
 }
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope)
-  self.onmessage=ev=>self.postMessage(select(...ev.data))
+  self.onmessage=ev=>self.postMessage(evaluateTurn(...ev.data))

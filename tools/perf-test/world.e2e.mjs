@@ -16,7 +16,7 @@ const srv = createServer(async (req, res) => {
     res.writeHead(200, {'content-type':types[extname(path)] || 'application/octet-stream'}).end(data);
   } catch { res.writeHead(404).end(); }
 });
-const browser = await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--autoplay-policy=no-user-gesture-required']});
 await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
 try {
   const base = 'http://127.0.0.1:' + srv.address().port;
@@ -73,6 +73,21 @@ try {
   assert.equal(await text('#status'),'已儲存')
   await click('[data-action=tab][data-i="4"]')
   await studio.locator('.hit').nth(4).waitFor()
+  page.once('dialog',dialog=>dialog.accept('星港規則'))
+  await click('[data-action=save-case]')
+  await studio.locator('#results').getByText(/命中結果相符/).waitFor()
+  await studio.locator('#sample').fill('無關的情境')
+  await click('[data-action=run-case]')
+  await studio.locator('#results').getByText(/命中結果相符/).waitFor()
+  assert.match(await studio.locator('#sample').inputValue(),/星港/)
+  await studio.locator('#sample').fill('沒有關鍵詞')
+  await studio.locator('#results').getByText(/1 \/ 5 命中/).waitFor()
+  page.once('dialog',dialog=>dialog.accept('無關訊息'))
+  await click('[data-action=save-case]')
+  await click('[data-action=batch-cases]')
+  await studio.locator('#batch-results').getByText('星港規則 · 命中結果相符').waitFor()
+  await studio.locator('#batch-results').getByText('無關訊息 · 命中結果相符').waitFor()
+  assert.equal(await studio.locator('#sample').inputValue(),'沒有關鍵詞')
   await page.setViewportSize({width:1180,height:820})
   await studio.locator('aside').waitFor()
   if(process.env.WORLD_CAPTURE){await page.waitForTimeout(500);await page.screenshot({path:'/tmp/world-editor.png'})}
@@ -106,6 +121,7 @@ try {
   await page.goto(base+'/index.html?from=intro&reload=1')
   await page.waitForFunction(()=>window.__yuwenLocal && window.WarmthOS,null,{timeout:30000})
   const saved=await page.evaluate(()=>fetch('/api/world-studio').then(r=>r.json()))
+  assert.equal(saved.testCases[0].name,'星港規則')
   assert.equal(saved.books[1].entries[0].deleted,false)
   assert.equal(saved.books[1].entries[0].enabled,false)
   assert.equal(saved.books[2].entries.length,7)

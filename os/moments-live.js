@@ -181,7 +181,8 @@
             return Object.assign({}, p, { comments: p.comments.concat(f.map(function (c) { return { by: c.by, to: c.to, text: c.text, sid: c.sid }; })) });
           });
           posts = add.map(function (p) { return Object.assign({}, p, { comments: p.comments.map(function (c) { return { by: c.by, to: c.to, text: c.text, sid: c.sid }; }) }); }).concat(posts)
-            .sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at; }).slice(0, 200);
+            .sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at; });
+          posts = inst.retainFeed(posts, x, 200);
           var nn = notes.map(function (n) { return Object.assign({ id: inst.nid(), at: Date.now() }, n); });
           return Object.assign({}, x, { seq: Math.max(x.seq, inst._seq || 0), posts: posts, feedAt: Date.now(),
             notes: nn.concat(x.notes || []).slice(0, 120), unread: (x.unread || 0) + nn.length });
@@ -195,16 +196,11 @@
     }
 
     // ---------- 你的動作同步到後端 ----------
-    function srvOf(id) { var p = inst.post(id); return p && p.srv ? p.srv : null; }
-    var origPublish = inst.publishPost;
-    inst.publishPost = function (p0, fromSched) {
-      origPublish.apply(inst, arguments);
-      var id = inst._seq, text = String((p0 && p0.text) || '').trim();
-      // 只有公開、有字的動態送去後端（僅自己、部分可見的不讓角色看到）
-      if (!p0 || p0.vis !== 0 || !text) return;
-      W.api('/api/posts', { body: { content: text.slice(0, 2000) } }).then(function (r) {
-        if (r && r.id) inst.patch(id, function () { return { srv: String(r.id) }; });
-      }).catch(function (e) { console.warn('[moments-live] post', e); });
+    function srvOf(id) { var p = inst.post(id); return p && (p.by !== 'me' || p.t !== 'story' && p.vis === 0) ? p.srv : null; }
+    var react = inst.react;
+    inst.react = function (id, by, text, to) {
+      if (loaded && (isGone(by) || isGone(to))) return;
+      return react.apply(inst, arguments);
     };
     var origReact = inst.reactToMine;
     inst.reactToMine = function (p) {
@@ -214,7 +210,7 @@
       try { origReact.call(inst, p); } finally { inst.NPCS = all; }
       var see = all.filter(function (k) { return custom[k] && p.hide.indexOf(k) < 0 && !inst.state.data.muted[k]; });
       if (!see.length) return;
-      setTimeout(function () { inst.patch(p.id, function (x) { return { seen: x.seen.concat(see.filter(function (k) { return x.seen.indexOf(k) < 0; })) }; }); }, 1200);
+      setTimeout(function () { inst.patch(p.id, function (x) { return { seen: x.seen.concat(see.filter(function (k) { return !isGone(k) && x.seen.indexOf(k) < 0; })) }; }); }, 1200);
       // 一兩位先按個讚（按讚不用台詞）
       see.slice().sort(function () { return Math.random() - 0.5; }).slice(0, Math.min(2, see.length)).forEach(function (k, i) {
         setTimeout(function () { inst.react(p.id, k, '', null, true); }, 2600 + i * 2200 + Math.random() * 1800);
@@ -238,7 +234,7 @@
     var origSend = inst.sendRt;
     inst.sendRt = function () {
       var s = inst.state, r = s.reply, text = String(s.rtext || '').trim(), post = r && inst.post(r.id);
-      var srv = post && post.srv, replyTo = null;
+      var srv = post && srvOf(post.id), replyTo = null;
       if (srv && r.to && r.to !== 'me') {
         // 回覆某一則角色的留言：找 TA 最後一則有編號的留言
         for (var i = post.comments.length - 1; i >= 0; i--) { var c = post.comments[i]; if (c.by === r.to && c.sid) { replyTo = c.sid; break; } }
@@ -249,11 +245,10 @@
     var origDel = inst.delPost;
     inst.delPost = function (id) {
       var p = inst.post(id), srv = p && p.srv;
-      origDel.apply(inst, arguments);
-      if (!srv) return;
-      if (p.by === 'me') W.api('/api/posts/' + encodeURIComponent(srv), { method: 'DELETE' }).catch(function () {});
+      if (origDel.apply(inst, arguments) === false) return;
+      if (!srv || p.by === 'me') return;
       // 角色的動態：後端不能刪別人的，記下來，下次同步不再拉回來
-      else inst.setData(function (x) { var g = Object.assign({}, x.srvGone || {}); g[srv] = 1; var ks = Object.keys(g); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(function (k) { delete g[k]; }); return Object.assign({}, x, { srvGone: g }); });
+      inst.setData(function (x) { var g = Object.assign({}, x.srvGone || {}); g[srv] = 1; var ks = Object.keys(g); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(function (k) { delete g[k]; }); return Object.assign({}, x, { srvGone: g }); });
     };
     var origRefresh = inst.refresh;
     inst.refresh = function () {
@@ -265,10 +260,12 @@
     };
 
     // ---------- 載入、之後的更新 ----------
-    var t = null;
+    var t = null, generation = 0;
     function later() { clearTimeout(t); t = setTimeout(function () { load(); }, 600); }
     function load() {
+      var current = ++generation;
       return W.api('/api/characters').then(function (list) {
+        if (current !== generation || !Array.isArray(list)) return;
         applyChars(list); loaded = true;
         return sync();
       }).catch(function (e) {
@@ -277,6 +274,18 @@
         if (!loaded) inst.setState({});
       });
     }
+    function characterGone(event) {
+      var id = event.detail && event.detail.id, key = keyOf[id];
+      generation++;
+      if (key && loaded) {
+        delete keyOf[id]; delete idOf[key]; delete real[key]; delete custom[key]; delete base[key];
+        inst.NPCS = inst.NPCS.filter(function (k) { return k !== key; });
+        prune();
+      }
+      later();
+    }
+    var shell = host() ? window.parent : null;
+    if (shell) shell.addEventListener('yw-char-gone', characterGone);
     load();
     W.on(function (ev) {
       if (!ev) return;
@@ -284,7 +293,11 @@
       else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'characters')) later();
     });
     var iv = setInterval(function () { if (document.visibilityState === 'visible' && Date.now() - lastSync > 90000) sync(); }, 30000);
-    window.addEventListener('pagehide', function () { clearInterval(iv); });
+    window.addEventListener('pagehide', function (event) {
+      if (event.persisted) return;
+      clearInterval(iv); clearTimeout(t); generation++;
+      if (shell) shell.removeEventListener('yw-char-gone', characterGone);
+    });
     document.addEventListener('wos:shown', function () { later(); });
   });
 })();

@@ -19,13 +19,13 @@ const parts = [
   cut(/^ {2}function isShared\(k\)[\s\S]*?^ {2}function lsApply\(o\) \{[\s\S]*?^ {2}\}$/m, 'isShared … lsApply'),
 ];
 
-function make(init) {
+function make(init, failSet = () => false) {
   const store = new Map(Object.entries(init || {}));
   const localStorage = {
     get length() { return store.size; },
     key(i) { return [...store.keys()][i] ?? null; },
     getItem(k) { return store.has(k) ? store.get(k) : null; },
-    setItem(k, v) { store.set(k, String(v)); },
+    setItem(k, v) { if (failSet(k, v)) throw new Error("quota"); store.set(k, String(v)); },
     removeItem(k) { store.delete(k); },
   };
   const ctx = vm.createContext({ localStorage, W: {}, JSON, Object, Map, Array, String });
@@ -128,3 +128,13 @@ const mine = {
 }
 
 console.log('cloud-save ok');
+
+// 寫入到一半配額不足，及後續檔案交易中斷時，還原所有受影響的設定。
+{
+  const d = make({'warmth.theme':'old','warmth.remove':'keep'}, key => key === 'warmth.fail');
+  assert.throws(() => d.lsApply({'warmth.theme':'new','warmth.fail':'too large'}), /quota/);
+  assert.deepEqual(Object.fromEntries(d.store), {'warmth.theme':'old','warmth.remove':'keep'});
+  const undo = d.lsApply({'warmth.theme':'new','warmth.add':'x'});
+  undo();
+  assert.deepEqual(Object.fromEntries(d.store), {'warmth.theme':'old','warmth.remove':'keep'});
+}

@@ -284,7 +284,7 @@ function checkShell(browser, base, o) {
 const chromium = await loadPlaywright();
 const srv = await serve();
 const base = 'http://127.0.0.1:' + srv.address().port + '/';
-const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const pages = pageList();
 const jobs = [];
 pages.forEach((pg, i) => combos(i).forEach((o) => jobs.push(() => checkPage(browser, base, pg, o))));

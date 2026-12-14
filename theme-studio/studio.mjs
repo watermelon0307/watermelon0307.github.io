@@ -103,8 +103,29 @@ class ThemeStudio {
   }
   setDocument(document, { save = false } = {}) {
     this.draft = safeClone(document); this.transientDraft = null; this.history = new CommandHistory(this.draft); this.autosaver?.dispose();
-    this.autosaver = new DraftAutosaver(this.repository, { onStatus: (status, detail) => this.setSaveStatus(status, detail) });
-    if (save) this.autosaver.schedule(this.draft); this.refreshPreview?.(); this.renderInspector?.(); this.renderBottom?.();
+    this.autosaver = new DraftAutosaver(this.repository, { savedRevision: save ? 0 : document.revision, onStatus: (status, detail) => this.setSaveStatus(status, detail) });
+    if (save) this.autosaver.schedule(this.draft); else this.setSaveStatus('saved');
+    this.refreshPreview?.(); this.renderInspector?.(); this.renderBottom?.();
+  }
+  async switchProject(load, options) {
+    if (this.switching || this.disposed) return null;
+    this.switching = true;
+    this.root.inert = true;
+    try {
+      await this.autosaver.flush();
+      if (this.disposed) return null;
+      const document = await load();
+      if (!document || this.disposed) return null;
+      const projects = await this.repository.listProjects();
+      if (this.disposed) return null;
+      this.projects = projects;
+      this.setDocument(document, options);
+      this.renderLibrary();
+      return document;
+    } finally {
+      this.switching = false;
+      if (this.root) this.root.inert = false;
+    }
   }
   setupScene() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -213,8 +234,16 @@ class ThemeStudio {
   }
   async onClick(event) {
     const button = event.target.closest('button,[data-action="toggle-inspector"]'); if (!button) return;
-    if (button.dataset.official) { this.setDocument(forkTheme(this.official[button.dataset.official], `my-${button.dataset.official}-${Date.now().toString(36)}`, `${this.official[button.dataset.official].name} — 我的版本`), { save: true }); this.renderLibrary(); this.toast('已從不可變官方模板建立私人草稿'); return; }
-    if (button.dataset.draft) { try { const doc = await this.repository.getDraft(button.dataset.draft); if (doc) { this.setDocument(doc); this.renderLibrary(); this.toast(`已載入 revision ${doc.revision}`); } } catch (error) { this.toast(error.message, true); } return; }
+    if (button.dataset.official || button.dataset.draft) {
+      try {
+        const official = this.official[button.dataset.official];
+        const document = official
+          ? await this.switchProject(() => forkTheme(official, `my-${official.id}-${Date.now().toString(36)}`, `${official.name} — 我的版本`), { save: true })
+          : await this.switchProject(() => this.repository.getDraft(button.dataset.draft));
+        if (document) this.toast(official ? '已從官方模板建立私人草稿' : `已載入 revision ${document.revision}`);
+      } catch (error) { if (!this.disposed) this.toast(error.message, true); }
+      return;
+    }
     if (button.dataset.inspectorTab) { this.inspectorTab = button.dataset.inspectorTab; this.renderInspector(); if (innerWidth <= 820) this.root.classList.add('show-inspector'); return; }
     if (button.dataset.bottomTab) { this.bottomTab = button.dataset.bottomTab; this.root.classList.remove('bottom-collapsed'); this.renderBottom(); return; }
     if (button.dataset.layer) { const id = button.dataset.layer, elements = id === 'scene' ? [this.sceneCanvas] : [...this.root.querySelectorAll(`[data-surface="${id}"]`)].concat(id === 'a' || id === 'compare' ? [...this.root.querySelectorAll(id === 'a' ? '[data-copy="main"]' : '[data-copy="compare"]')] : []); const visible = button.getAttribute('aria-pressed') !== 'true'; for (const element of elements) element.style.display = visible ? '' : 'none'; button.setAttribute('aria-pressed', String(visible)); this.runtime.scheduler.invalidate('layer-visibility'); return; }
@@ -297,8 +326,10 @@ class ThemeStudio {
     const active = await this.activation.activate(this.draft); this.projects = await this.repository.listProjects(); await this.renderLibrary(); this.toast(`已啟用 ${active.document.name}；LKG 已保存，本機核心資料未改變`);
   }
   async export() {
-    const packed = await exportWarmthTheme(this.draft), blob = new Blob([packed.bytes], { type: 'application/x-warmththeme+zip' }), url = URL.createObjectURL(blob), link = document.createElement('a');
-    link.href = url; link.download = `${this.draft.id}.warmththeme`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); this.toast(`已匯出 ${packed.bytes.length.toLocaleString()} bytes；SHA-256 已寫入 manifest`);
+    const documentToExport = this.draft;
+    const options = await this.repository.getPackageOptions(documentToExport.id);
+    const packed = await exportWarmthTheme(documentToExport, options), blob = new Blob([packed.bytes], { type: 'application/x-warmththeme+zip' }), url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = `${documentToExport.id}.warmththeme`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); this.toast(`已匯出 ${packed.bytes.length.toLocaleString()} bytes；SHA-256 已寫入 manifest`);
   }
   async onFile(event) {
     const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
@@ -310,7 +341,14 @@ class ThemeStudio {
   }
   async confirmImport() {
     const button = this.root.querySelector('[data-confirm-import]'); if (button) button.disabled = true;
-    try { const result = await importWarmthTheme(this.repository, this.pendingImport.bytes, { confirmed: true, conflict: 'copy', themes: this.official }); this.closeModal(); this.projects = await this.repository.listProjects(); this.setDocument(result.document); await this.renderLibrary(); this.toast('主題已交易式匯入；未從網路下載任何依賴'); }
+    try {
+      const bytes = this.pendingImport.bytes;
+      const document = await this.switchProject(async () => {
+        const result = await importWarmthTheme(this.repository, bytes, { confirmed: true, conflict: 'copy', themes: this.official });
+        return result.document;
+      });
+      if (document) { this.closeModal(); this.toast('主題已交易式匯入；未從網路下載任何依賴'); }
+    }
     catch (error) { this.toast(`匯入未完成：${error.message}`, true); if (button) button.disabled = false; }
   }
   async publish() {
@@ -320,6 +358,7 @@ class ThemeStudio {
   showModal(content) { this.root.querySelector('[data-modal]').innerHTML = `<div class="ts-modal-backdrop" role="presentation"><section class="ts-modal ts-chrome" role="dialog" aria-modal="true">${content}</section></div>`; this.root.querySelector('.ts-modal button')?.focus(); }
   closeModal() { this.root.querySelector('[data-modal]').innerHTML = ''; this.pendingImport = null; }
   onKey(event) {
+    if (this.switching || this.disposed) return;
     if (event.key === 'Escape') { if (this.root.querySelector('.ts-modal-backdrop')) this.closeModal(); else { this.transientDraft = null; this.root.classList.remove('show-library', 'show-inspector', 'show-actions'); this.root.querySelector('[data-action="toggle-actions"]')?.setAttribute('aria-expanded', 'false'); this.refreshPreview(); } return; }
     const editing = /INPUT|TEXTAREA|SELECT/.test(event.target.tagName); if (editing) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); this.root.querySelector(`[data-action="${event.shiftKey ? 'redo' : 'undo'}"]`)?.click(); }

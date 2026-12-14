@@ -49,7 +49,7 @@
     function insert(a, text, at) {
       var id = inst.nid(), k = A.key(a);
       var p = { id: id, by: k, at: at || Date.now(), t: 'text', text: text, imgs: [], auto: true, likes: [], comments: [], hide: [], seen: [] };
-      inst.setData(function (x) { return Object.assign({}, x, { seq: Math.max(x.seq, id), posts: [p].concat(x.posts).slice(0, 160) }); });
+      inst.setData(function (x) { return Object.assign({}, x, { seq: Math.max(x.seq, id), posts: inst.retainFeed([p].concat(x.posts), x, 160) }); });
       A.log(a.id, 'moments', text);
       var el = document.getElementById('mfeed');
       if (el && el.scrollTop > 260) { inst.setState({ fresh: { by: k } }); setTimeout(function () { inst.setState({ fresh: null }); }, 7000); }

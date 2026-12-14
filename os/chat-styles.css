@@ -1104,3 +1104,13 @@ html[data-chat-style="ink"] .cs-chips > .wk-cap { background: var(--c-btn); }
 html:is([data-chat-style="butter"], [data-chat-style="lime"]) .cs-chips > .wk-cap { background: var(--c-ink); }
 html:is([data-chat-style="plane"], [data-chat-style="mint"]) .cs-chips > .wk-cap { background: var(--c-acc-soft); }
 html[data-chat-style="dusk"] .cs-chips > .wk-cap { background: var(--c-fill-2); border-radius: 10px !important; }
+
+/* 依內容增高。沿用各主題的水平留白及材質。 */
+.cr-room textarea#draft {
+  box-sizing: border-box;
+  field-sizing: content;
+  height: auto !important;
+  padding-block: 8px !important;
+  line-height: 1.5;
+  overflow-y: auto;
+}

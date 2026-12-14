@@ -288,6 +288,14 @@ async function run(BR) {
     return [empty, back, kept, i.state.draft];
   });
   ok(direct.join('|') === '|下午見|明天見|', '切換私聊各自保留草稿、清空後不再恢復', direct);
+  const draft = dm.locator('#draft');
+  await draft.fill('明天');
+  await draft.dispatchEvent('keydown', {key:'Enter',keyCode:229,bubbles:true,cancelable:true});
+  ok(await draft.inputValue()==='明天','輸入法確認候選字時保留私聊草稿');
+  await draft.press('End');
+  await draft.press('Shift+Enter');
+  ok(await draft.inputValue()==='明天\n','私聊 Shift+Enter 保留換行');
+  await draft.fill('');
   const race = await dm.evaluate(async () => {
     const i = WOS.instance(), key = i.state.who;
     const old = WOS.api, waits=[];
@@ -378,7 +386,7 @@ async function run(BR) {
 }
 
 const chromium = await loadPlaywright();
-const BR = await chromium.launch();
+const BR = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
 try { await run(BR); }
 catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.log('  ✗ 測試中斷：' + (e && e.stack || e)); }
 await BR.close();

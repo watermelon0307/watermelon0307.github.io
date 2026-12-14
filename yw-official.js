@@ -14,7 +14,7 @@
   var nativeFetch = window.fetch.bind(window);
   var state = { quota: null, quotaAt: 0, plans: null, usage: null, ready: null, warnedAt: 0 };
 
-  function is(u) { return !!BASE && typeof u === 'string' && u.indexOf(BASE) === 0; }
+  function is(u) { return !!BASE && typeof u === 'string' && (u === BASE || u.startsWith(BASE + '/') || u.startsWith(BASE + '?')); }
   function storedToken() {
     try { var s = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null'); var t = s && (s.access_token || (s.currentSession && s.currentSession.access_token)); return t ? String(t) : ''; } catch (e) { return ''; }
   }
@@ -98,11 +98,12 @@
   function voiceOn() { return !!(BASE && storedToken() && state.ready && state.ready.voice); }   // 官方語音：每句扣虹幣；自己填了金鑰的人優先用自己的
   // 第三方 AI 資料分享同意（Apple 5.1.2(i)、Google Play AI 政策）：第一次把聊天送到官方對話服務前問一次，同意存在本機；不同意就不送出去
   var CK = 'warmth.ai.consent.v1', askP = null;
-  function consented() { if (!window.__YW_STORE_BUILD__) return true; try { return localStorage.getItem(CK) === '1'; } catch (e) { return true; } }
+  function consented() { if (!window.__YW_STORE_BUILD__) return true; try { return localStorage.getItem(CK) === '1'; } catch (e) { return false; } }
   function askConsent() {
     if (askP) return askP;
     askP = new Promise(function (res) {
-      var d = document, w = d.createElement('div');
+      var d = document, w = d.createElement('div'), previousFocus = d.activeElement;
+      w.setAttribute('aria-label', '官方對話服務資料使用');
       w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
       w.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;font-family:-apple-system,system-ui,"PingFang TC","Noto Sans TC",sans-serif';
       w.innerHTML = '<div style="max-width:360px;width:100%;background:#fff;color:#222;border-radius:18px;padding:22px 20px;box-shadow:0 12px 40px rgba(0,0,0,.35);line-height:1.6;font-size:14px">'
@@ -110,25 +111,39 @@
         + '<div>角色的回覆是由 AI 產生的。你傳的訊息、角色的設定、最近的聊天內容（以及你傳的圖片），會送到<b>餘溫官方對話服務</b>，再交給第三方 AI 模型供應商處理後產生回覆。</div>'
         + '<div style="margin-top:8px;color:#555">餘溫不會拿你的聊天內容來訓練模型，也不會賣給別人；細節見「帳號與安全」最下面的隱私權政策。不要在聊天裡輸入身分證字號、銀行卡或密碼。</div>'
         + '<div style="display:flex;gap:10px;margin-top:16px"><button data-n style="flex:1;padding:11px;border-radius:12px;border:1px solid #ccc;background:#f4f4f4;font-size:15px">不同意</button><button data-y style="flex:1;padding:11px;border-radius:12px;border:0;background:#222;color:#fff;font-size:15px;font-weight:600">同意並繼續</button></div></div>';
-      function done(v) { try { if (v) localStorage.setItem(CK, '1'); } catch (e) { /* 略過 */ } if (w.parentNode) w.parentNode.removeChild(w); askP = null; res(v); }
+      function done(v) { try { if (v) localStorage.setItem(CK, '1'); } catch (e) { /* 略過 */ } if (w.parentNode) w.parentNode.removeChild(w); if (previousFocus?.isConnected) previousFocus.focus(); askP = null; res(v); }
       w.querySelector('[data-y]').onclick = function () { done(true); };
       w.querySelector('[data-n]').onclick = function () { done(false); };
+      w.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') { event.preventDefault(); done(false); }
+        if (event.key === 'Tab') {
+          var buttons = w.querySelectorAll('button'), first = buttons[0], last = buttons[buttons.length - 1];
+          if (event.shiftKey && d.activeElement === first) { event.preventDefault(); last.focus(); }
+          else if (!event.shiftKey && d.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
+      });
       (d.body || d.documentElement).appendChild(w);
+      w.querySelector('[data-n]').focus();
     });
     return askP;
   }
-  function isChatCall(url, init) { return /\/chat\/completions(\?|$)/.test(url) && init && typeof init.body === 'string'; }
   window.fetch = function (input, init) {
     var elo = elOfficial(input, init);
     if (elo) { input = elo.url; init = elo.init; }
-    var url = typeof input === 'string' ? input : (input && input.url) || '';
-    if (!is(url)) return nativeFetch(input, init);
-    if (isChatCall(url, init) && !consented()) {
+    var url;
+    try { url = new URL(typeof input === 'string' ? input : input.url || input.href, location.href); }
+    catch { return nativeFetch(input, init); }
+    if (!is(url.href)) return nativeFetch(input, init);
+    var method = String(init?.method || input?.method || 'GET').toUpperCase();
+    if (method === 'POST' && /\/chat\/completions\/?$/.test(url.pathname) && !consented()) {
       return askConsent().then(function (ok) {
-        if (ok) return window.fetch(input, init);
-        return new Response(JSON.stringify({ error: { code: 'consent', message: '你還沒同意把聊天送到 AI 服務，所以這句沒有送出。想用的話，下次送出時按「同意並繼續」。' } }), { status: 403, headers: { 'content-type': 'application/json' } });
+        if (ok) return officialFetch(input, init, url.href);
+        return new Response(JSON.stringify({ error: { code: 'consent', message: '已取消傳送這次聊天。' } }), { status: 403, headers: { 'content-type': 'application/json' } });
       });
     }
+    return officialFetch(input, init, url.href);
+  };
+  function officialFetch(input, init, url) {
     return token().then(function (t) {
       var h = new Headers((init && init.headers) || (typeof input !== 'string' && input.headers) || {});
       if (t) h.set('authorization', 'Bearer ' + t); else h['delete']('authorization');
@@ -150,6 +165,11 @@
         if (used != null) {
           var pk = r.headers.get('x-warmth-pack');
           state.usage = { cat: r.headers.get('x-warmth-cat'), used: +used, limit: +r.headers.get('x-warmth-limit'), cost: +r.headers.get('x-warmth-cost'), src: r.headers.get('x-warmth-src') || 'day', pack: pk == null ? null : +pk, at: Date.now() };
+          var fallback = r.headers.get('x-warmth-fallback');
+          if (fallback && (state.usage.cat === 'chat' || state.usage.cat === 'adv')) {
+            state.usage.fallback = fallback;
+            if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast(fallback === 'basic' ? '這次進階模型無法使用，已切換為一般模型。' : '這次回覆使用備援模型。');
+          }
           if (state.quota && state.usage.pack != null) state.quota.pack = state.usage.pack;
           if (state.quota && state.quota.used) state.quota.used[state.usage.cat] = state.usage.used;
           emit('yw-official-usage', state.usage);
@@ -168,7 +188,7 @@
       }
       return send(tune(init)).then(function (r) { return handle(r, false); });
     });
-  };
+  }
   function outOfQuota(j) {
     var msg = (j && j.error && j.error.message) || '今天的對話額度用完了';
     emit('yw-official-quota', j && j.warmth);
@@ -202,17 +222,49 @@
       return /^[0-9a-f]{12,64}$/.test(String(d.id)) ? { 'x-warmth-device': String(d.id) } : {};
     } catch (e) { return {}; }
   }
-  function status() {
-    if (!BASE) return Promise.resolve({ ready: false, missing: true });
-    if (state.ready) return Promise.resolve(state.ready);
-    return nativeFetch(BASE, { headers: APIKEY ? { apikey: APIKEY } : {} }).then(function (r) {
-      if (r.status === 404) return { ready: false, missing: true };
-      return r.json().then(function (j) { state.ready = j || { ready: false }; return state.ready; });
-    }).catch(function () { return { ready: false, down: true }; });
+  var statusPending = null, statusAt = 0;
+  function status(force) {
+    if (!BASE) return Promise.resolve({ ready: false, missing: true, problem: 'config' });
+    if (statusPending) return statusPending;
+    if (!force && state.ready && Date.now() - statusAt < 30000) return Promise.resolve(state.ready);
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 12000);
+    statusPending = nativeFetch(BASE, { headers: APIKEY ? { apikey: APIKEY } : {}, signal: controller.signal, cache: 'no-store' }).then(async function (r) {
+      if (!r.ok) {
+        var code = r.status, problem = code === 404 ? 'missing' : code === 401 || code === 403 ? 'access' :
+          code === 429 ? 'rate' : code === 408 || code === 504 ? 'timeout' : 'unavailable';
+        return { ready: false, status: code, problem: problem, missing: code === 404, down: true };
+      }
+      var body = await r.json().catch(function () { return null; });
+      if (!body || typeof body.ready !== 'boolean' || body.ok === false) return { ready: false, status: r.status, problem: 'invalid', down: true };
+      return body;
+    }).catch(function () { return { ready: false, problem: controller.signal.aborted ? 'timeout' : 'network', down: true }; }).then(function (result) {
+      state.ready = result.ready ? result : null;
+      statusAt = Date.now();
+      return result;
+    }).finally(function () { clearTimeout(timer); statusPending = null; });
+    return statusPending;
+  }
+  function statusMessage(result) {
+    if (!result || result.ready) return '';
+    var messages = {
+      config: '這個網站尚未設定官方對話服務。',
+      missing: '找不到官方對話服務的端點。',
+      access: 'Gateway 拒絕了服務狀態查詢，請檢查官方端點的存取設定。',
+      rate: '服務狀態查詢過於頻繁，請稍後再試。',
+      timeout: '官方對話服務查詢逾時。',
+      unavailable: '官方對話服務暫時無法使用。',
+      invalid: '官方對話服務傳回無法辨識的狀態。',
+      network: '目前無法連到官方對話服務。'
+    };
+    var message = messages[result.problem] || '官方對話服務已連線，模型尚未就緒。';
+    return result.status >= 400 ? message + '（HTTP ' + result.status + '）' : message;
   }
   function quota(force) {
     if (!force && state.quota && Date.now() - state.quotaAt < 30000) return Promise.resolve(state.quota);
-    return api('/quota').then(function (q) { state.quota = q; state.quotaAt = Date.now(); try { localStorage.setItem('warmth.ownapi', q && q.limits && q.limits.ownApi ? '1' : '0'); if (q && q.tier) localStorage.setItem('warmth.tier', String(q.tier)); } catch (e) { /* 略過 */ } return q; });
+    return api('/quota').then(function (q) {
+      if (!q || !Number.isFinite(q.limits?.chat) || !q.used || typeof q.used !== 'object' || Array.isArray(q.used)) throw new Error('官方服務傳回的額度不完整。');
+      state.quota = q; state.quotaAt = Date.now(); try { localStorage.setItem('warmth.ownapi', q && q.limits && q.limits.ownApi ? '1' : '0'); if (q && q.tier) localStorage.setItem('warmth.tier', String(q.tier)); } catch (e) { /* 略過 */ } return q; });
   }
   function plans() {
     if (state.plans) return Promise.resolve(state.plans);
@@ -236,12 +288,34 @@
       });
     }).catch(function () { /* 下次再試 */ }).then(function () { autoBusy = false; });
   }
+  var providerWrites = Promise.resolve();
+  async function providerRequest(path, init) {
+    var response = await window.WarmthOS.fetch(path, init);
+    if (!response.ok) throw new Error('讀寫本機模型設定失敗（HTTP ' + response.status + '），請重試。');
+    return response.json();
+  }
   function addProvider(makeDefault) {
-    return window.WarmthOS.fetch('/api/providers').then(function (r) { return r.json(); }).then(function (j) {
-      var hit = ((j && j.providers) || []).filter(function (p) { return p.baseUrl === PROV.baseUrl; })[0];
-      if (hit) return makeDefault ? window.WarmthOS.fetch('/api/providers/' + encodeURIComponent(hit.id) + '/default', { method: 'POST' }).then(function () { return hit.id; }) : hit.id;
-      return window.WarmthOS.fetch('/api/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ makeDefault: !!makeDefault }, PROV)) }).then(function (r) { return r.json(); }).then(function (x) { return x && x.id; });
-    }).then(function (id) { try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ } return id; });
+    var operation = providerWrites.then(async function () {
+      var list = await providerRequest('/api/providers');
+      if (!Array.isArray(list?.providers)) throw new Error('無法讀取本機模型清單。');
+      var hit = list.providers.find(function (p) { return p.baseUrl === PROV.baseUrl; });
+      var id = hit?.id;
+      if (!id) {
+        var created = await providerRequest('/api/providers', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ makeDefault: !!makeDefault }, PROV))
+        });
+        id = created?.id;
+        if (!id) throw new Error('本機尚未確認模型已加入，請重試。');
+        if (makeDefault && created.defaultId !== id) throw new Error('模型已加入，本機尚未確認已設為預設。');
+      } else if (makeDefault && list.defaultId !== id) {
+        var updated = await providerRequest('/api/providers/' + encodeURIComponent(id) + '/default', { method: 'POST' });
+        if (updated?.defaultId !== id) throw new Error('本機尚未確認預設模型已更新，請重試。');
+      }
+      try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ }
+      return id;
+    });
+    providerWrites = operation.catch(function () {});
+    return operation;
   }
   // 自接 API 只給微光（含）以上：登入了、會員等級不夠（或還不知道）就鎖在官方；App 後端選模型時問 locked()（index.app.js 的 ywOfficialPick）
   function locked() { if (!BASE || !storedToken()) return false; try { return localStorage.getItem('warmth.ownapi') !== '1'; } catch (e) { return false; } }
@@ -281,7 +355,7 @@
   })();
 
   window.YWOfficial = {
-    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, voiceOn: voiceOn, voiceFail: voiceFail, quota: quota, plans: plans,
+    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, statusMessage: statusMessage, voiceOn: voiceOn, voiceFail: voiceFail, quota: quota, plans: plans,
     order: function (kind, sku, channel, mobile) { return api('/order', { body: { kind: kind, sku: sku, channel: channel || '', mobile: !!mobile } }); },
     claim: function (code, payer) { return api('/order/claim', { body: { code: code, payer: payer || '' } }); },
     check: function (code) { return api('/order/check', { body: { code: code } }); },

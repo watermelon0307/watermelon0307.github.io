@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { makeHandler, forumCheck, forumNeedsReview, marketCheck, marketScanApp } from "./index.ts";
 
 type Call = { fn: string; args: any };
-function setup(opts: { voice?: () => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
+function setup(opts: { auth?: () => Response; voice?: () => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
   const calls: Call[] = [];
   const env: Record<string, string> = {
     SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon",
@@ -13,7 +13,7 @@ function setup(opts: { voice?: () => Response; rpc?: Record<string, (a: any) => 
   };
   const fx = (async (url: string, init: any = {}) => {
     const u = new URL(String(url));
-    if (u.pathname === "/auth/v1/user") return new Response(JSON.stringify({ id: "11111111-2222-3333-4444-555555555555", email: "a@b.c" }));
+    if (u.pathname === "/auth/v1/user") return opts.auth?.() ?? new Response(JSON.stringify({ id: "11111111-2222-3333-4444-555555555555", email: "a@b.c" }));
     if (u.pathname.startsWith("/rest/v1/rpc/")) {
       const fn = u.pathname.slice("/rest/v1/rpc/".length), args = JSON.parse(init.body || "{}");
       calls.push({ fn, args });
@@ -41,6 +41,18 @@ function setup(opts: { voice?: () => Response; rpc?: Record<string, (a: any) => 
   return { calls, call, raw };
 }
 const chatBody = (len: string, id: string) => ({ messages: [{ role: "user", content: "早安" }], warmth: { k: "chat", len, id } });
+
+for (const [auth, status] of [
+  [() => new Response("", {status:401}), 401],
+  [() => new Response("", {status:503}), 503],
+  [() => new Response("{}"), 503],
+  [() => { throw new Error("offline"); }, 503]
+] as const) {
+  const {call,calls} = setup({auth});
+  const r = await call("POST","/v1/chat/completions",chatBody("daily","auth-test"));
+  assert.equal(r.status,status);
+  assert.equal(calls.length,0);
+}
 
 // /plans：新的表都在
 {
@@ -553,7 +565,7 @@ const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ at: Date.no
 }
 
 // ---------- 官方模型 P0（12/9）：上游 404、備援模型、錯誤分類、後台設定 ----------
-function upSetup(o: { up: Record<string, any>; env?: Record<string, string>; cfg?: any; consume?: any; member?: any; spend?: any; reuse?: any }) {
+function upSetup(o: { up: Record<string, any>; env?: Record<string, string>; cfg?: any; consume?: any; member?: any; spend?: any; reuse?: any; refundStatus?: number }) {
   const calls: Call[] = [], ups: { url: string; model: string; auth: string; sys?: string }[] = [], writes: any[] = [];
   const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon", WARMTH_LLM_KEY: "sk-test-secret-1234567890", WARMTH_ADMIN_TOKEN: "a".repeat(30), ...(o.env || {}) };
   const fx = (async (url: string, init: any = {}) => {
@@ -564,10 +576,10 @@ function upSetup(o: { up: Record<string, any>; env?: Record<string, string>; cfg
       calls.push({ fn, args });
       if (fn === "warmth_consume2") return new Response(JSON.stringify(typeof o.consume === "function" ? o.consume(args) : o.consume || { ok: true, src: "day", used: 1, month: 1, pack: 0 }));
       if (fn === "warmth_settle") return new Response(JSON.stringify({ ok: true, back: 0, cost: args.p_cost }));
-      if (fn === "warmth_refund") return new Response("null");
+      if (fn === "warmth_refund") return new Response("null", {status: o.refundStatus || 200});
       if (fn === "warmth_coins_spend") return new Response(JSON.stringify(typeof o.spend === "function" ? o.spend(args) : o.spend || { ok: true, coins: 900 }));
       if (fn === "warmth_charge_reuse") return o.reuse === undefined ? new Response("not found", { status: 404 }) : new Response(JSON.stringify(o.reuse));
-      if (fn === "warmth_coins_refund") return new Response(JSON.stringify({ ok: true }));
+      if (fn === "warmth_coins_refund") return new Response(JSON.stringify({ ok: true, refunded: args.p_amount }), {status: o.refundStatus || 200});
       return new Response("null");
     }
     if (u.pathname === "/rest/v1/warmth_config") {
@@ -622,6 +634,8 @@ const NF = { status: 404, body: '{"error":{"message":"Resource not found","type"
   const r = await call("POST", "/v1/chat/completions", chatBody("daily", "p0b"));
   assert.equal(r.status, 200);
   const j: any = await r.json();
+  assert.equal(r.headers.get("x-warmth-fallback"), "backup");
+  assert.match(r.headers.get("access-control-expose-headers") || "", /x-should-retry/);
   assert.equal(j.choices[0].message.content, "中午想吃拉麵");
   assert.deepEqual(ups.map((x) => x.model), ["gone-1", "good-1"]);
   assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 1);
@@ -854,45 +868,29 @@ console.log("handler_test ok");
   assert.equal(S.calls.filter((x) => x.fn === "warmth_settle").length, 0, "重送不結算");
   assert.equal(S.ups.length, 1);
 }
-{
-  // 超過上限：換新的編號（原編號#第幾次）當成新的一句照常預扣、結算
-  const E = { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "b" };
-  const S = upSetup({ up: { "b": OK("好") }, env: E, reuse: { ok: false, n: 5 },
-    consume: (a: any) => String(a.p_charge).includes("#") ? { ok: true, src: "day", used: 4, month: 4, pack: 0 } : { ok: true, dup: true, src: "day", used: 3, pack: 0 } });
-  const r = await S.call("POST", "/v1/chat/completions", chatBody("daily", "dup2"));
-  assert.equal(r.status, 200);
-  await r.text();
-  const cs = S.calls.filter((x) => x.fn === "warmth_consume2");
-  assert.equal(cs.length, 2, "重新預扣一次");
-  assert.equal(cs[1].args.p_charge, cs[0].args.p_charge + "#5");
-  const st = S.calls.filter((x) => x.fn === "warmth_settle");
-  assert.equal(st.length, 1, "新的一句照常結算");
-  assert.equal(st[0].args.p_charge, cs[1].args.p_charge);
-  assert.equal(S.ups.length, 1);
+for (const coin of [true, false]) {
+  const env = { WARMTH_CHAT_BILLING: coin ? "coins" : "" };
+  for (const reuse of [undefined, { ok: false }, { ok: true }]) {
+    const S = upSetup({ up: {}, env, consume: {ok: true, dup: true}, spend: {ok: true, dup: true}, reuse });
+    const r = await S.call("POST", "/v1/chat/completions", chatBody("daily", "duplicate"));
+    assert.equal(r.status, reuse?.ok ? 502 : reuse ? 409 : 503);
+    assert.equal(S.calls.filter(x => x.fn === (coin ? "warmth_coins_spend" : "warmth_consume2")).length, 1);
+    assert.ok(!S.calls.some(x => x.fn.endsWith("_refund")));
+    assert.equal(S.ups.length > 0, !!reuse?.ok);
+  }
+  const S = upSetup({ up: {}, env, refundStatus: 503 });
+  const r = await S.call("POST", "/v1/chat/completions", chatBody("daily", "refund-pending"));
+  const body = await r.json();
+  assert.equal(body.warmth.err.refunded, false);
+  assert.equal(r.headers.get("x-should-retry"), "false");
+  assert.match(body.error.message, /尚待確認/);
 }
 {
-  // 次數查不到（還沒執行 20261233 遷移、資料庫出錯）：當成超過，照常計費，不放行免費重送
-  const E = { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "b" };
-  const S = upSetup({ up: { "b": OK("好") }, env: E,
-    consume: (a: any) => String(a.p_charge).includes("#") ? { ok: true, src: "day", used: 4, month: 4, pack: 0 } : { ok: true, dup: true, src: "day", used: 3, pack: 0 } });
-  const r = await S.call("POST", "/v1/chat/completions", chatBody("daily", "dup3"));
-  assert.equal(r.status, 200);
-  await r.text();
-  const cs = S.calls.filter((x) => x.fn === "warmth_consume2");
-  assert.equal(cs.length, 2);
-  assert.match(cs[1].args.p_charge, /#[0-9a-f-]{8}$/);
-}
-{
-  // 額度用完、同意用虹幣付的那句重送：超過上限一樣換新的扣款編號重扣虹幣
-  const E = { WARMTH_LLM_BASE: "https://up.test/v1", WARMTH_MODEL_BASIC: "b" };
-  const S = upSetup({ up: { "b": OK("好") }, env: E, reuse: { ok: false, n: 6 }, consume: { ok: false, used: 50, month: 50, pack: 0 },
-    spend: (a: any) => String(a.p_ref).includes("#") ? { ok: true, coins: 800 } : { ok: true, dup: true, coins: 900 } });
-  const r = await S.call("POST", "/v1/chat/completions", { messages: [{ role: "user", content: "早安" }], warmth: { k: "chat", len: "daily", id: "dup4", pay: "once" } });
-  assert.equal(r.status, 200);
-  await r.text();
-  const sp = S.calls.filter((x) => x.fn === "warmth_coins_spend");
-  assert.equal(sp.length, 2);
-  assert.equal(sp[1].args.p_ref, sp[0].args.p_ref + "#6");
+  const S = upSetup({ up: {}, env: {WARMTH_CHAT_BILLING: "coins"}, spend: () => null });
+  const r = await S.call("POST", "/v1/chat/completions", chatBody("daily", "unknown"));
+  assert.equal(r.status, 503);
+  assert.equal(S.ups.length, 0);
+  assert.ok(!S.calls.some(x => x.fn === "warmth_consume2"));
 }
 console.log("billing matrix ok");
 

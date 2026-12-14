@@ -2423,7 +2423,10 @@ async function LIA() {
   if (ywGaveUp) return;   // 已經逾時放棄：記憶體裡是空的資料庫，讀完了也不能開放寫入
   ywLoadOk = true;
 }
+let ywRestoreTransaction = null;
 function AS(e, A, force) {
+  // 舊畫面的寫入只在還原失敗時補寫，避免蓋掉剛還原的資料。
+  if (ywRestoreTransaction) return ywRestoreTransaction.then(() => {}, () => AS(e, A, force));
   if (!ywLoadOk && !force) {
     if (!ywWarned) ywWarned = true, console.warn("[存檔保護] 這次啟動沒有完整讀到存檔，先不寫入，免得蓋掉原本的資料");
     return Promise.resolve();
@@ -2438,6 +2441,50 @@ function AS(e, A, force) {
       console.error("[儲存失敗]", e, i.error), t();
     };
   }) : Promise.resolve();
+}
+async function ywRestoreFiles(entries, replace = true) {
+  if (!JE || ywRestoreTransaction) throw new Error("本機存檔尚未就緒，請稍後再試");
+  const files = new Map();
+  for (const [path, bytes] of entries) {
+    if (typeof path !== "string" || !path || files.has(path) || !(bytes instanceof Uint8Array)) throw new Error("備份檔案格式錯誤");
+    files.set(path, bytes);
+  }
+  const databases = [...files.keys()].filter(path => path.startsWith("sqlite:"));
+  if (!databases.length || [...DD].some(db => db.key && !files.has(db.key))) throw new Error("備份缺少目前使用的資料庫");
+  for (const path of databases) {
+    const bytes = files.get(path);
+    if (!bytes.length) throw new Error("備份資料庫是空的");
+    const db = new _y.Database(bytes);
+    try {
+      const result = db.exec("PRAGMA quick_check");
+      if (result[0]?.values?.[0]?.[0] !== "ok") throw new Error("備份資料庫損毀");
+    } finally { db.close(); }
+  }
+  bz();
+  ywRestoreTransaction = new Promise((resolve, reject) => {
+    const tx = JE.transaction(XI, "readwrite");
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error || new Error("本機存檔寫入中斷"));
+    try {
+      const store = tx.objectStore(XI);
+      if (replace) store.clear();
+      for (const [path, bytes] of files) store.put(bytes, path);
+    } catch (error) {
+      tx.onabort = () => reject(error);
+      tx.abort();
+    }
+  });
+  try {
+    await ywRestoreTransaction;
+    if (replace) zs.clear();
+    for (const [path, bytes] of files) zs.set(path, bytes);
+    // 成功後保持暫停，直到呼叫端重新載入。
+  } catch (error) {
+    ywRestoreTransaction = null;
+    gF = false;
+    for (const db of DD) db.dirty();
+    throw error;
+  }
 }
 async function Dz() {
   zs.clear(), JE && await new Promise((e) => {
@@ -31078,9 +31125,23 @@ function pSA(e, A, t, i) {
   const n = new Set(e.filter((s) => s.authorType === "user").map((s) => s.id));
   return e.filter((s) => s.authorType !== "user" && s.createdAt > i && (s.replyTo && n.has(s.replyTo) || A.has(t(s.id))));
 }
-function F1(e, A) {
-  const t = A.repost_of ? e.db.get("SELECT * FROM posts WHERE id = ?", String(A.repost_of)) : void 0;
-  return { id: String(A.id), authorType: A.author_type, authorId: String(A.author_id), content: String(A.content), mood: A.mood ?? null, images: st(A.images, []), likes: st(A.likes, []), createdAt: Number(A.created_at), comments: e.db.all("SELECT * FROM comments WHERE post_id = ? ORDER BY created_at", String(A.id)).map((i) => ({ id: String(i.id), authorType: String(i.author_type), authorId: String(i.author_id), content: String(i.content), replyTo: i.reply_to ?? null, createdAt: Number(i.created_at) })), category: A.category ?? null, clubId: A.club_id ?? null, art: A.art ?? null, saved: Number(A.saved ?? 0) === 1, shares: Number(A.shares ?? 0), repost: t ? { id: String(t.id), authorType: String(t.author_type), authorId: String(t.author_id), content: String(t.content), images: st(t.images, []) } : null };
+function ywFeedAuthorVisible(hidden, type, id) {
+  return type !== "character" || !hidden.has(String(id));
+}
+function F1(e, A, hidden = ywHidAuth(e)) {
+  const original = A.repost_of ? e.db.get("SELECT * FROM posts WHERE id = ?", String(A.repost_of)) : null;
+  const repost = original && ywFeedAuthorVisible(hidden, original.author_type, original.author_id)
+    ? { id: String(original.id), authorType: original.author_type, authorId: String(original.author_id), content: String(original.content), images: st(original.images, []) } : null;
+  const visibleComments = e.db.all("SELECT * FROM comments WHERE post_id = ? ORDER BY created_at", String(A.id))
+    .filter(row => ywFeedAuthorVisible(hidden, row.author_type, row.author_id));
+  const ids = new Set(visibleComments.map(row => row.id));
+  const comments = visibleComments.map(row => ({
+    id: String(row.id), authorType: String(row.author_type), authorId: String(row.author_id), content: String(row.content),
+    replyTo: ids.has(row.reply_to) ? row.reply_to : null, createdAt: Number(row.created_at)
+  }));
+  return { id: String(A.id), authorType: A.author_type, authorId: String(A.author_id), content: String(A.content), mood: A.mood ?? null,
+    images: st(A.images, []), likes: st(A.likes, []).filter(id => !hidden.has(id)), createdAt: Number(A.created_at), comments,
+    category: A.category ?? null, clubId: A.club_id ?? null, art: A.art ?? null, saved: Number(A.saved ?? 0) === 1, shares: Number(A.shares ?? 0), repost };
 }
 // 朋友圈看不到的角色：TA 把你拉黑了（看不到 TA 的朋友圈），或你把 TA 拉黑了
 function ywHidAuth(e) {
@@ -31088,12 +31149,19 @@ function ywHidAuth(e) {
   for (const r of e.db.all("SELECT id, data FROM characters")) { const d = st(r.data, {}); if (ywRelFeedOff(e, { data: { blocked: d.blocked, blockedMe: d.blockedMe, rel: d.rel } })) o.add(String(r.id)); }
   return o;
 }
-function ywHidPosts(e, L) {
-  const h = ywHidAuth(e);
-  return h.size ? L.filter((p) => !(p.author_type === "character" && h.has(String(p.author_id)))) : L;
+function ywVisiblePosts(e, conditions, values, limit) {
+  const hidden = ywHidAuth(e);
+  if (hidden.size) {
+    conditions.push("(author_type != 'character' OR author_id NOT IN (SELECT value FROM json_each(?)))");
+    values.push(JSON.stringify([...hidden]));
+  }
+  return e.db.all(`SELECT * FROM posts WHERE ${conditions.join(" AND ")} ORDER BY created_at DESC LIMIT ?`, ...values, limit)
+    .map(row => F1(e, row, hidden));
 }
-function rtA(e, A = 30, t, i) {
-  return ywHidPosts(e, i ? e.db.all("SELECT * FROM posts WHERE created_at < ? AND author_type = 'character' AND author_id = ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, i, A) : e.db.all("SELECT * FROM posts WHERE created_at < ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, A)).map((s) => F1(e, s));
+function rtA(e, limit = 30, before, author) {
+  const conditions = ["created_at < ?"], values = [before ?? Number.MAX_SAFE_INTEGER];
+  if (author) { conditions.push("author_type = 'character' AND author_id = ?"); values.push(author); }
+  return ywVisiblePosts(e, conditions, values, limit);
 }
 function rg(e, A, t) {
   return A + (t - A) * e.rand();
@@ -31125,7 +31193,7 @@ function x1(e, A, t, i = null) {
 }
 function G1(e, A, t, i = [], n = {}) {
   const s = Ze("p_"), a = uSA(i, e.data.tuning.living.moments).filter((I) => /^\/uploads\/[\w.-]+$/.test(I) || /^https:\/\//.test(I) || /^data:image\//.test(I)), r = n.clubId && e.db.get("SELECT id FROM angel_clubs WHERE id = ? AND joined = 1", n.clubId) ? n.clubId : null, g = n.art === "cafe" || n.art === "angel" ? n.art : null;
-  return e.db.run("INSERT INTO posts(id, author_type, author_id, content, mood, images, category, club_id, repost_of, art, created_at) VALUES(?, 'user', 'user', ?, ?, ?, ?, ?, ?, ?, ?)", s, A.slice(0, 2e3), t, JSON.stringify(a), n.category ?? null, r, n.repostOf ?? null, g, e.now().getTime()), x1(e, s, null, r), e.bus.publish({ type: "feed", postId: s }), s;
+  return e.db.run("INSERT INTO posts(id, author_type, author_id, content, mood, images, category, club_id, repost_of, art, created_at) VALUES(?, 'user', 'user', ?, ?, ?, ?, ?, ?, ?, ?)", s, A.slice(0, 2e3), t, JSON.stringify(a), n.category ?? null, r, n.repostOf ?? null, g, e.now().getTime()), x1(e, s, null, r), (n.deferEvent || e.bus.publish({ type: "feed", postId: s })), s;
 }
 function gtA(e, A, t, i) {
   const n = Ze("cm_");
@@ -31197,7 +31265,7 @@ function ySA(e, A) {
   return e.db.all("SELECT * FROM comments WHERE post_id = ? ORDER BY created_at", A).map((t) => ({ id: String(t.id), authorId: String(t.author_id), authorType: String(t.author_type), content: String(t.content), replyTo: t.reply_to ?? null, createdAt: Number(t.created_at) }));
 }
 function j1(e, A, t, i, n, s) {
-  if (!n) return null;
+  if (!n || !e.db.get("SELECT id FROM posts WHERE id = ?", A)) return null;
   const a = e.data.tuning.living.moments, r = ySA(e, A);
   if (QSA(n, r, a)) return null;
   const g = Ze("cm_");
@@ -31270,7 +31338,9 @@ async function EtA(e) {
   return n;
 }
 function QtA(e) {
-  const A = e.db.getSetting("feed_seen_at", 0), t = e.db.all("SELECT * FROM comments WHERE post_id IN (SELECT post_id FROM comments WHERE created_at > ?) ORDER BY created_at", A), i = new Map(t.map((r) => [String(r.id), String(r.post_id)])), n = t.map((r) => ({ id: String(r.id), authorId: String(r.author_id), authorType: String(r.author_type), content: String(r.content), replyTo: r.reply_to ?? null, createdAt: Number(r.created_at) })), s = new Set(e.db.all("SELECT id FROM posts WHERE author_type = 'user'").map((r) => r.id)), a = pSA(n, s, (r) => i.get(r) ?? "", A);
+  const hidden = ywHidAuth(e), A = e.db.getSetting("feed_seen_at", 0);
+  const t = e.db.all("SELECT c.*, p.author_type post_type, p.author_id post_author FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.post_id IN (SELECT post_id FROM comments WHERE created_at > ?) ORDER BY c.created_at", A)
+    .filter(row => ywFeedAuthorVisible(hidden, row.author_type, row.author_id) && ywFeedAuthorVisible(hidden, row.post_type, row.post_author)), i = new Map(t.map((r) => [String(r.id), String(r.post_id)])), n = t.map((r) => ({ id: String(r.id), authorId: String(r.author_id), authorType: String(r.author_type), content: String(r.content), replyTo: r.reply_to ?? null, createdAt: Number(r.created_at) })), s = new Set(e.db.all("SELECT id FROM posts WHERE author_type = 'user'").map((r) => r.id)), a = pSA(n, s, (r) => i.get(r) ?? "", A);
   return { count: a.length, commentIds: a.map((r) => r.id), lastSeenAt: A };
 }
 function dtA(e) {
@@ -35185,8 +35255,14 @@ function $iA(e, A, t, i, n, s, a = 3, nw = 0) {
       B.type === "text" && E?.type === "text" ? E.text += `
 ` + B.text : c.parts.push(B);
     } else r.push({ role: C, parts: [B] });
-  }, I = new Set(e.filter((C) => C.kind === "image" && C.sender === "user").slice(-a).map((C) => C.id)), ST2 = new Set(e.filter((C) => C.kind === "sticker" && C.sender === "user" && C.meta && C.meta.sticker && /^\/uploads\/[\w.-]+\.(png|jpe?g|webp|gif)$/i.test(String(C.meta.sticker.url || ""))).slice(-1).map((C) => C.id));
+  }, I = new Set(e.filter((C) => !C.meta.recalled && C.kind === "image" && C.sender === "user").slice(-a).map((C) => C.id)), ST2 = new Set(e.filter((C) => !C.meta.recalled && C.kind === "sticker" && C.sender === "user" && C.meta && C.meta.sticker && /^\/uploads\/[\w.-]+\.(png|jpe?g|webp|gif)$/i.test(String(C.meta.sticker.url || ""))).slice(-1).map((C) => C.id));
   for (const C of e) {
+    if (C.meta.recalled && (C.sender !== A || n)) {
+      ywStamp(C);
+      const who = C.sender === "user" ? (n ? i : "") : t.get(C.sender) || "某人";
+      g("user", { type: "text", text: (who ? who + "：" : "") + "（撤回了一則訊息）" });
+      continue;
+    }
     // 串門（12/12）：開頭、結尾標清楚是跟誰聊；朋友說的話照名字標出來，不會被當成你說的；自己串門時說的照常是自己的話
     if (!n && C.meta && C.meta.visit && typeof C.meta.visit == "object") {
       const ywV = ywVisitHist(C, A, i);
@@ -35196,8 +35272,7 @@ function $iA(e, A, t, i, n, s, a = 3, nw = 0) {
       }
     }
     if (C.kind === "system" || C.kind === "tool" || C.kind === "thinking") continue;
-    if (C.meta.recalled && !(C.sender === A && !n)) { ywStamp(C); }
-    else if (C.kind === "image" || C.kind === "sticker" || C.kind === "action" || C.kind === "call" || C.content) ywStamp(C);
+    if (C.kind === "image" || C.kind === "sticker" || C.kind === "action" || C.kind === "call" || C.content) ywStamp(C);
     const B = C.sender === "user" ? "user" : C.sender === A && !n ? "assistant" : "user", c = C.sender === "user" ? n ? `${i}：` : "" : C.sender === A && !n ? "" : `${t.get(C.sender) ?? "某人"}：`;
     if (C.kind === "image") {
       const d = I.has(C.id) && s ? ywStkStill.pick(String(C.content), s) : null;   // 動圖給第一格（靜態圖照舊）
@@ -35456,13 +35531,21 @@ async function Ul(e, A) {
       const { evaluate, insert } = await import("./os/world-engine.js");
       const key = "world.turn:" + JSON.stringify([t.id, i.id]);
       const saved = e.db.getSetting(key, {});
-      const messages = d.filter(msg => ["text","image","voice"].includes(msg.kind)).slice(-40)
-        .map(msg => ({source:msg.sender === "user" ? "使用者" : "AI",text:String(msg.kind === "image" ? msg.meta?.caption ?? "" : msg.content ?? "")}));
-      const before = saved.turn === I ? saved.before : saved.next;
+      // 世界書只在本機查閱可見訊息；模型的歷史視窗仍由 contextSize 控制。
+      const seal = Number(t.settings?.sealAt) || 0;
+      const messages = e.db.all(`SELECT CASE WHEN m.sender='user' THEN '使用者' ELSE 'AI' END AS source,
+        CASE WHEN m.kind='image' THEN COALESCE(json_extract(m.meta,'$.caption'),'') ELSE m.content END AS text
+        FROM messages m LEFT JOIN turns v ON v.id=m.turn_id
+        WHERE m.conversation_id=? AND m.deleted_at IS NULL AND m.created_at>? AND m.created_at<?
+          AND (m.turn_id IS NULL OR m.variant=v.active_variant) AND m.kind IN ('text','voice','image')
+          AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0 AND json_extract(m.meta,'$.visit') IS NULL
+        ORDER BY m.created_at DESC, m.rowid DESC LIMIT 40`, t.id, seal, A.historyBefore ?? Number.MAX_SAFE_INTEGER).reverse();
+      const sameSeal = (saved.seal || 0) === seal;
+      const before = sameSeal ? (saved.turn === I ? saved.before : A.turnId ? {} : saved.next) : {};
       const result = await evaluate(data, {character:i.id,messages}, before || {});
       insert(m,result.active);
       importedWorld = result.active.some(row => row.imported);
-      if (!A.turnId) commitWorld = () => e.db.setSetting(key,{turn:I,before:before || {},next:result.next});
+      if (!A.turnId) commitWorld = () => e.db.setSetting(key,{turn:I,seal,before:before || {},next:result.next});
     }
   } catch (err) { console.warn("[世界書]", err.message); }
   ywPMAnchorPush(m, ywAn);
@@ -39784,16 +39867,21 @@ function hb(e, A) {
     const s = uu(e);
     t.push(`(author_type = 'user' OR author_id IN (${s.map(() => "?").join(",") || "''"}))`), i.push(...s);
   }
-  return A.category && (t.push("category = ?"), i.push(A.category)), A.clubId && (t.push("club_id = ?"), i.push(A.clubId)), A.author && (t.push("author_id = ?"), i.push(A.author)), A.tag && (t.push("content LIKE ?"), i.push(`%#${A.tag}%`)), A.q && (t.push("content LIKE ?"), i.push(`%${A.q.replace(/[%_]/g, "")}%`)), ywHidPosts(e, e.db.all(`SELECT * FROM posts WHERE ${t.join(" AND ")} ORDER BY created_at DESC LIMIT ?`, ...i, Math.min(A.limit ?? 30, 60))).map((s) => F1(e, s));
+  return A.category && (t.push("category = ?"), i.push(A.category)), A.clubId && (t.push("club_id = ?"), i.push(A.clubId)), A.author && (t.push("author_id = ?"), i.push(A.author)), A.tag && (t.push("content LIKE ?"), i.push(`%#${A.tag}%`)), A.q && (t.push("content LIKE ?"), i.push(`%${A.q.replace(/[%_]/g, "")}%`)), ywVisiblePosts(e, t, i, Math.min(A.limit ?? 30, 60));
 }
 function lUA(e, A) {
   const t = String(A.content ?? "").trim(), i = Array.isArray(A.images) ? A.images : [];
   return !t && !i.length ? null : G1(e, t, typeof A.mood == "string" ? A.mood : null, i, { category: $GA(A.category, e.data.angel.categories), clubId: typeof A.clubId == "string" ? A.clubId : null, art: typeof A.art == "string" ? A.art : null });
 }
 function IUA(e, A, t) {
-  const i = e.db.get("SELECT id, repost_of FROM posts WHERE id = ?", A);
-  if (!i) return null;
+  const hidden = ywHidAuth(e);
+  const i = e.db.get("SELECT id, repost_of, author_type, author_id FROM posts WHERE id = ?", A);
+  if (!i || !ywFeedAuthorVisible(hidden, i.author_type, i.author_id)) return null;
   const n = i.repost_of ?? i.id;
+  if (i.repost_of) {
+    const original = e.db.get("SELECT author_type, author_id FROM posts WHERE id = ?", n);
+    if (!original || !ywFeedAuthorVisible(hidden, original.author_type, original.author_id)) return null;
+  }
   return e.db.run("UPDATE posts SET shares = shares + 1 WHERE id = ?", n), G1(e, t.trim().slice(0, 300), null, [], { repostOf: n });
 }
 function cUA(e, A) {
@@ -39810,7 +39898,7 @@ function uUA(e, A) {
   return e.db.get("SELECT id FROM posts WHERE id = ? AND author_type = 'user'", A) ? (e.db.run("DELETE FROM comments WHERE post_id = ?", A), e.db.run("DELETE FROM posts WHERE id = ?", A), true) : false;
 }
 function znA(e) {
-  const A = e.now().getTime(), t = e.db.all("SELECT id, content, created_at, likes FROM posts WHERE created_at > ?", A - 3 * 864e5), i = new Map(e.db.all("SELECT post_id, COUNT(*) n FROM comments GROUP BY post_id").map((a) => [a.post_id, a.n])), n = qGA(t.map((a) => ({ content: a.content, createdAt: a.created_at, likes: st(a.likes, []).length, comments: i.get(a.id) ?? 0 })), A, 3 * 864e5), s = bc(e).filter((a) => !a.following && a.kind !== "character").sort((a, r) => r.followers - a.followers).slice(0, 8);
+  const A = e.now().getTime(), hidden = ywHidAuth(e), t = e.db.all("SELECT id, content, created_at, likes, author_type, author_id FROM posts WHERE created_at > ?", A - 3 * 864e5).filter(row => ywFeedAuthorVisible(hidden, row.author_type, row.author_id)), i = new Map(e.db.all("SELECT post_id, COUNT(*) n FROM comments GROUP BY post_id").map((a) => [a.post_id, a.n])), n = qGA(t.map((a) => ({ content: a.content, createdAt: a.created_at, likes: st(a.likes, []).length, comments: i.get(a.id) ?? 0 })), A, 3 * 864e5), s = bc(e).filter((a) => !a.following && a.kind !== "character").sort((a, r) => r.followers - a.followers).slice(0, 8);
   return { topics: n, people: s, clubs: mg(e).slice(0, 6), categories: e.data.angel.categories };
 }
 function BUA(e, A) {
@@ -39821,10 +39909,17 @@ function BUA(e, A) {
 }
 function XnA(e) {
   const A = e.data.angel.stories.hours, t = e.now().getTime(), i = e.db.all("SELECT * FROM angel_stories WHERE created_at > ? ORDER BY created_at", t - A * 36e5), n = /* @__PURE__ */ new Map();
+  const hidden = ywHidAuth(e);
   for (const s of i) {
-    if (!PGA(s.created_at, t, A)) continue;
+    if (!PGA(s.created_at, t, A) || !ywFeedAuthorVisible(hidden, s.author_type, s.author_id)) continue;
     const a = `${s.author_type}:${s.author_id}`, r = n.get(a) ?? { authorType: s.author_type, authorId: s.author_id, items: [] };
-    r.items.push({ id: s.id, content: s.content, bg: s.bg, seen: !!s.seen, createdAt: s.created_at }), n.set(a, r);
+    r.items.push({ id: s.id, content: s.content, bg: s.bg, seen: !!s.seen, createdAt: s.created_at, expiresAt: s.created_at + A * 36e5 }), n.set(a, r);
+  }
+  const moments = globalThis.WarmthMomentsStories?.publicItems(t) || [];
+  if (moments.length) {
+    const own = n.get("user:user") || { authorType: "user", authorId: "user", items: [] };
+    own.items = own.items.concat(moments).sort((a, b) => a.createdAt - b.createdAt);
+    n.set("user:user", own);
   }
   return [...n.values()].sort((s, a) => +(a.authorType === "user") - +(s.authorType === "user") || Number(s.items.every((r) => r.seen)) - Number(a.items.every((r) => r.seen)) || a.items[a.items.length - 1].createdAt - s.items[s.items.length - 1].createdAt);
 }
@@ -40065,38 +40160,105 @@ function SUA(e) {
   return { app: "ANGEL.NET", version: 1, exportedAt: e.now().getTime(), me: e.db.getSetting(gp, {}), follows: uu(e), fans: uc(e), auto: e.db.getSetting(oM, {}), people: e.db.all("SELECT * FROM angel_people"), avatars: e.db.all("SELECT * FROM angel_avatars"), clubs: e.db.all("SELECT * FROM angel_clubs"), clubMsgs: e.db.all("SELECT * FROM angel_club_msgs"), stories: e.db.all("SELECT * FROM angel_stories"), dms: e.db.all("SELECT * FROM angel_dm"), notes: e.db.all("SELECT * FROM angel_notes"), posts: A, comments: e.db.all("SELECT * FROM comments").filter((i) => t.has(String(i.post_id))) };
 }
 const MUA = { angel_people: ["id", "data", "created_at"], angel_avatars: ["id", "url", "owner", "created_at"], angel_clubs: ["id", "data", "joined", "builtin", "created_at"], angel_club_msgs: ["id", "club_id", "author_type", "author_id", "content", "created_at"], angel_stories: ["id", "author_type", "author_id", "content", "bg", "seen", "created_at"], angel_dm: ["id", "peer", "sender", "content", "read", "created_at"], angel_notes: ["id", "kind", "title", "body", "ref", "read", "created_at"], posts: ["id", "author_type", "author_id", "content", "mood", "likes", "images", "category", "club_id", "repost_of", "saved", "shares", "art", "created_at"], comments: ["id", "post_id", "author_type", "author_id", "content", "reply_to", "created_at"] };
-function el(e, A, t) {
-  if (!Array.isArray(t)) return 0;
-  const i = MUA[A];
-  let n = 0;
-  for (const s of t.slice(0, 2e4)) {
-    if (!s || typeof s != "object" || typeof s.id != "string") continue;
-    const a = i.map((r) => {
-      const g = s[r];
-      return typeof g == "number" || typeof g == "string" ? g : g == null ? null : JSON.stringify(g);
-    });
-    try {
-      e.db.run(`INSERT OR REPLACE INTO ${A}(${i.join(",")}) VALUES(${i.map(() => "?").join(",")})`, ...a), n++;
-    } catch {
+const angelBackupTables = {
+  people: "angel_people", avatars: "angel_avatars", clubs: "angel_clubs", clubMsgs: "angel_club_msgs",
+  stories: "angel_stories", dms: "angel_dm", notes: "angel_notes", posts: "posts", comments: "comments"
+};
+function validateAngelBackup(backup) {
+  if (backup?.app !== "ANGEL.NET" || backup.version !== 1) throw new Error("需要 ANGEL.NET 第 1 版備份");
+  for (const section of Object.keys(angelBackupTables)) {
+    if (!Array.isArray(backup[section])) throw new Error(`備份缺少有效的 ${section} 清單`);
+    const ids = new Set();
+    for (const row of backup[section]) {
+      if (!row || typeof row.id !== "string" || !row.id.trim() || ids.has(row.id)) throw new Error(`${section} 含無效或重複的編號`);
+      ids.add(row.id);
     }
   }
-  return n;
+  if (![backup.me, backup.auto].every(x => x && typeof x === "object" && !Array.isArray(x)) ||
+      ![backup.follows, backup.fans].every(x => Array.isArray(x) && x.every(id => typeof id === "string"))) throw new Error("備份的設定或追蹤清單不完整");
+  const postIds = new Set(backup.posts.map(row => row.id));
+  if (backup.posts.some(row => !["user", "netizen"].includes(row.author_type)) || backup.comments.some(row => !postIds.has(row.post_id))) throw new Error("備份包含範圍以外的貼文或留言");
 }
-function LUA(e, A) {
-  const t = A;
-  if (!t || t.app !== "ANGEL.NET") return { ok: false, error: "這不是 ANGEL.NET 的備份檔" };
-  asA(e, "all");
-  const i = { people: el(e, "angel_people", t.people), avatars: el(e, "angel_avatars", t.avatars), clubs: el(e, "angel_clubs", t.clubs), clubMsgs: el(e, "angel_club_msgs", t.clubMsgs), stories: el(e, "angel_stories", t.stories), dms: el(e, "angel_dm", t.dms), notes: el(e, "angel_notes", t.notes), posts: el(e, "posts", Array.isArray(t.posts) ? t.posts.filter((n) => ["user", "netizen"].includes(String(n?.author_type))) : []), comments: el(e, "comments", t.comments) };
-  return t.me && typeof t.me == "object" && e.db.setSetting(gp, t.me), Array.isArray(t.follows) && e.db.setSetting(iQ, t.follows.map(String)), Array.isArray(t.fans) && e.db.setSetting(MQ, t.fans.map(String)), t.auto && typeof t.auto == "object" && e.db.setSetting(oM, t.auto), e.bus.publish({ type: "feed", postId: "" }), { ok: true, counts: i };
-}
-function asA(e, A) {
-  for (const t of e.db.all("SELECT id FROM posts WHERE author_type = 'netizen'")) e.db.run("DELETE FROM comments WHERE post_id = ?", t.id);
-  e.db.run("DELETE FROM posts WHERE author_type = 'netizen'"), e.db.run("DELETE FROM comments WHERE author_type = 'netizen'");
-  for (const t of ["angel_stories", "angel_club_msgs", "angel_dm", "angel_notes"]) e.db.run(`DELETE FROM ${t}`);
-  if (e.db.setSetting(MQ, []), e.db.setSetting(gm, null), e.db.setSetting(vY, 1), e.db.setSetting(RY, []), A === "all") {
-    for (const t of e.db.all("SELECT id FROM posts WHERE author_type = 'user'")) e.db.run("DELETE FROM comments WHERE post_id = ?", t.id);
-    e.db.run("DELETE FROM posts WHERE author_type = 'user'"), e.db.run("DELETE FROM comments WHERE author_type = 'user'"), e.db.run("DELETE FROM angel_people"), e.db.run("DELETE FROM angel_avatars"), e.db.setSetting("angel:avseed", 0), e.db.run("DELETE FROM angel_clubs"), e.db.run("UPDATE posts SET saved = 0"), e.db.setSetting(iQ, []), e.db.setSetting(gp, {});
+function writeAngelBackupTable(db, table, rows, merge) {
+  const columns = MUA[table], constraints = db.all(`PRAGMA table_info(${table})`);
+  let added = 0;
+  for (const row of rows) {
+    const keys = columns.filter(key => row[key] !== undefined);
+    for (const column of constraints) {
+      if (column.notnull && (row[column.name] === null || row[column.name] === undefined && column.dflt_value == null)) throw new Error(`${table} 的 ${row.id} 缺少 ${column.name}`);
+    }
+    for (const key of keys) {
+      if (!(row[key] == null || typeof row[key] === "string" || Number.isFinite(row[key]))) throw new Error(`${table} 的 ${key} 格式無效`);
+    }
+    for (const key of ["data", "likes", "images"].filter(key => keys.includes(key))) {
+      const value = JSON.parse(row[key]);
+      if (key === "data" ? !value || typeof value !== "object" || Array.isArray(value) : !Array.isArray(value)) throw new Error(`${table} 的 ${key} 格式無效`);
+    }
+    const prior = db.get(`SELECT * FROM ${table} WHERE id = ?`, row.id);
+    if (prior) {
+      if (!merge || table === "posts" && (prior.author_type !== row.author_type || prior.author_id !== row.author_id) ||
+          table === "comments" && prior.post_id !== row.post_id) throw new Error(`${table} 編號衝突：${row.id}`);
+      continue;
+    }
+    db.run(`INSERT INTO ${table}(${keys.join(",")}) VALUES(${keys.map(() => "?").join(",")})`, ...keys.map(key => row[key]));
+    added++;
   }
+  return added;
+}
+function clearAngelPostThreads(db, includeUser) {
+  const authors = includeUser ? "author_type IN ('netizen','user')" : "author_type = 'netizen'";
+  db.run(`DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE ${authors})`);
+  db.run(`DELETE FROM posts WHERE ${authors}`);
+}
+function LUA(e, backup, mode = "merge") {
+  try {
+    validateAngelBackup(backup);
+    if (mode !== "merge" && mode !== "replace") throw new Error("未知的匯入方式");
+    const merge = mode === "merge", counts = {}, db = e.db;
+    const protectedIds = globalThis.YWMomentsFeed?.hiddenIds() || new Set();
+    for (const row of db.all("SELECT key FROM settings WHERE key GLOB 'moments:unlisted:*'")) protectedIds.add(row.key.slice("moments:unlisted:".length));
+    let kept = 0;
+    db.tx(() => {
+      if (!merge) {
+        clearAngelPostThreads(db, true);
+        for (const table of Object.values(angelBackupTables)) if (table.startsWith("angel_")) db.run(`DELETE FROM ${table}`);
+      }
+      for (const [section, table] of Object.entries(angelBackupTables)) {
+        const key = table === "posts" ? "id" : table === "comments" ? "post_id" : table === "angel_notes" ? "ref" : null;
+        const rows = key ? backup[section].filter(row => !protectedIds.has(row[key])) : backup[section];
+        counts[section] = writeAngelBackupTable(db, table, rows, merge);
+        kept += backup[section].length - counts[section];
+      }
+      for (const [key, value] of [[gp, backup.me], [oM, backup.auto]]) {
+        db.setSetting(key, merge ? { ...value, ...db.getSetting(key, {}) } : value);
+      }
+      for (const [key, value] of [[iQ, backup.follows], [MQ, backup.fans]]) {
+        db.setSetting(key, merge ? [...new Set([...db.getSetting(key, []), ...value])] : value);
+      }
+    });
+    e.bus.publish({ type: "feed", postId: "" });
+    return { ok: true, counts, kept };
+  } catch (error) { return { ok: false, error: error.message }; }
+}
+function asA(e, scope) {
+  const db = e.db, all = scope === "all";
+  db.tx(() => {
+    clearAngelPostThreads(db, all);
+    db.run(all ? "DELETE FROM angel_stories WHERE author_type IN ('netizen','user')" : "DELETE FROM angel_stories WHERE author_type = 'netizen'");
+    for (const table of ["angel_club_msgs", "angel_dm", "angel_notes"]) db.run(`DELETE FROM ${table}`);
+    db.setSetting(MQ, []);
+    db.setSetting(gm, null);
+    db.setSetting(vY, 1);
+    db.setSetting(RY, []);
+    if (all) {
+      for (const table of ["angel_people", "angel_avatars", "angel_clubs"]) db.run(`DELETE FROM ${table}`);
+      db.setSetting("angel:avseed", 0);
+      db.setSetting(iQ, []);
+      db.setSetting(gp, {});
+      db.setSetting(oM, {});
+      db.setSetting("angel:sim", true);
+    }
+  });
   e.bus.publish({ type: "feed", postId: "" });
 }
 async function NUA(e) {
@@ -43173,6 +43335,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     return d ? c.json({ id: d }) : c.json({ error: "寫點什麼吧" }, 400);
   }), i.delete("/api/posts/:id", (c) => c.json({ ok: uUA(A, c.req.param("id")) })), i.post("/api/posts/:id/comments", async (c) => {
     const E = await c.req.json();
+    if (!A.db.get("SELECT id FROM posts WHERE id = ?", c.req.param("id"))) return c.json({ error: "找不到這篇貼文" }, 404);
     return E.content?.trim() ? (gtA(A, c.req.param("id"), E.content.trim(), E.replyTo ?? null), c.json({ ok: true })) : c.json({ error: "空留言" }, 400);
   }), i.post("/api/posts/:id/like", (c) => (ltA(A, c.req.param("id")), c.json({ ok: true }))), i.get("/api/life/today", (c) => {
     const E = Pf(A);
@@ -43896,11 +44059,14 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const E = await c.req.json().catch(() => ({ force: false }));
     return c.json(await DUA(A, { force: !!E.force }));
   }), i.get("/api/angel/export", (c) => c.json(SUA(A))), i.post("/api/angel/import", async (c) => {
-    const E = LUA(A, await c.req.json());
+    const E = LUA(A, await c.req.json(), c.req.query("mode") ?? "merge");
     return c.json(E, E.ok ? 200 : 400);
   }), i.post("/api/angel/reset", async (c) => {
     const E = await c.req.json();
-    return asA(A, E.scope === "all" ? "all" : "world"), c.json({ ok: true });
+    const scope = E?.scope ?? "world";
+    if (scope !== "world" && scope !== "all") return c.json({ error: "未知的重置範圍" }, 400);
+    asA(A, scope);
+    return c.json({ ok: true });
   }), i.get("/api/feed/unread", (c) => c.json(QtA(A))), i.post("/api/feed/seen", (c) => (dtA(A), c.json({ ok: true }))), i.get("/api/characters/:id/phone", async (c) => {
     const E = await DGA(A, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
@@ -47316,7 +47482,7 @@ function oTA({ id: e }) {
   } }), o.jsxs("div", { className: "composer glass", children: [o.jsx("button", { className: `cbtn plus ${C ? "on" : ""}`, "aria-label": "更多功能", onClick: () => B((lA) => !lA), children: o.jsx(ks, { size: 22 }) }), o.jsx("textarea", { ref: Z, rows: 1, value: g, placeholder: IA ? "正在聽…" : $A ? "在群組裡說點什麼…" : `傳訊息給 ${n.title}…`, onChange: (lA) => {
     I(lA.target.value), lA.target.style.height = "auto", lA.target.style.height = Math.min(120, lA.target.scrollHeight) + "px";
   }, onKeyDown: (lA) => {
-    lA.key === "Enter" && !lA.shiftKey && !lA.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches && (lA.preventDefault(), Hn());
+    lA.key === "Enter" && !lA.shiftKey && !lA.nativeEvent.isComposing && lA.nativeEvent.keyCode !== 229 && window.matchMedia("(pointer: fine)").matches && (lA.preventDefault(), Hn());
   } }), o.jsxs("label", { className: "cbtn", "aria-label": "傳圖片", style: { cursor: "pointer", opacity: W ? 0.5 : 1 }, children: [o.jsx(KC, { size: 21 }), o.jsx("input", { type: "file", accept: "image/*", hidden: true, disabled: W, onChange: (lA) => {
     const ce = lA.target.files?.[0];
     lA.target.value = "", ce && Vo(ce);
@@ -49266,11 +49432,11 @@ function nR({ text: e }) {
   const A = Ct();
   return o.jsx(o.Fragment, { children: _OA(e).map((t, i) => t.tag ? o.jsx("button", { className: "an-taglink", onClick: () => A(`/feed/explore?q=${encodeURIComponent(t.tag)}`), children: t.text }, i) : o.jsx("span", { children: t.text }, i)) });
 }
-async function sV(e, A, t) {
+async function sV(e, A, t, postId) {
   try {
     await navigator.clipboard.writeText(e), A("已複製貼文文字");
   } catch {
-    t({ title: "分享貼文", body: o.jsxs(o.Fragment, { children: [o.jsx("textarea", { className: "an-field", rows: 5, readOnly: true, value: e, "aria-label": "貼文文字" }), o.jsx("p", { className: "an-muted", children: "請手動選取並複製文字。" })] }) });
+    t({ postId, title: "分享貼文", body: o.jsxs(o.Fragment, { children: [o.jsx("textarea", { className: "an-field", rows: 5, readOnly: true, value: e, "aria-label": "貼文文字" }), o.jsx("p", { className: "an-muted", children: "請手動選取並複製文字。" })] }) });
   }
 }
 function BoA({ p: e, onChange: A, marked: t }) {
@@ -49278,15 +49444,15 @@ function BoA({ p: e, onChange: A, marked: t }) {
     n(b, L).linkable && i(b === "user" ? "/feed/me" : `/feed/u/${L}`);
   }, y = async (b) => {
     b.preventDefault(), C.trim() && (await oA.post(`/api/posts/${e.id}/comments`, { content: C.trim(), replyTo: c?.id ?? null }), B(""), E(null), A());
-  }, S = () => r({ title: "貼文操作", body: o.jsxs("div", { className: "an-flex an-wrap", children: [o.jsx("button", { className: "an-soft", onClick: () => (r(null), void sV(`${d.name}：${e.content}`, a, r)), children: "複製貼文" }), o.jsx("button", { className: "an-soft", onClick: () => {
+  }, S = () => r({ postId: e.id, title: "貼文操作", body: o.jsxs("div", { className: "an-flex an-wrap", children: [o.jsx("button", { className: "an-soft", onClick: () => (r(null), void sV(`${d.name}：${e.content}`, a, r, e.id)), children: "複製貼文" }), o.jsx("button", { className: "an-soft", onClick: () => {
     oA.post(`/api/angel/posts/${e.id}/share`, { text: "" }).then(() => (r(null), a("已轉發到你的主頁"), A()));
-  }, children: "轉發到我的主頁" }), m && o.jsxs(o.Fragment, { children: [o.jsx("button", { className: "an-soft", onClick: () => r({ title: "編輯貼文", body: o.jsx(VOA, { id: e.id, text: e.content, onDone: A }) }), children: "編輯" }), o.jsx("button", { className: "an-soft danger", onClick: () => r({ title: "刪除貼文？", body: o.jsxs(o.Fragment, { children: [o.jsx("p", { children: "此操作會移除貼文及其留言。" }), o.jsx("button", { className: "an-primary", onClick: () => {
+  }, children: "轉發到我的主頁" }), m && o.jsxs(o.Fragment, { children: [o.jsx("button", { className: "an-soft", onClick: () => r({ postId: e.id, title: "編輯貼文", body: o.jsx(VOA, { id: e.id, text: e.content, onDone: A }) }), children: "編輯" }), o.jsx("button", { className: "an-soft danger", onClick: () => r({ postId: e.id, title: "刪除貼文？", body: o.jsxs(o.Fragment, { children: [o.jsx("p", { children: "此操作會移除貼文及其留言。" }), o.jsx("button", { className: "an-primary", onClick: () => {
     oA.del(`/api/posts/${e.id}`).then(() => (r(null), a("已刪除貼文"), A()));
   }, children: "確認刪除" })] }) }), children: "刪除貼文" })] })] }) });
-  return o.jsxs("article", { className: "an-glass an-post", children: [o.jsxs("div", { className: "an-flex", children: [o.jsx(Oo, { who: d, onClick: d.linkable ? () => p(e.authorType, e.authorId) : void 0 }), o.jsxs("div", { className: "an-grow", children: [o.jsx("button", { className: "an-name", onClick: () => p(e.authorType, e.authorId), disabled: !d.linkable, children: d.name }), " ", d.kind === "character" && o.jsx("span", { className: "an-tag", children: "TA" }), o.jsxs("div", { className: "an-muted", children: [d.handle ? `@${d.handle} · ` : "", Mr(e.createdAt), e.mood ? ` · ${e.mood}` : ""] })] }), o.jsx("button", { className: "an-action", "aria-label": "貼文選單", onClick: S, children: o.jsx(eT, { size: 19, strokeWidth: 1.7 }) })] }), e.content && o.jsx("div", { className: "an-posttext", children: o.jsx(nR, { text: e.content }) }), e.repost && o.jsxs("div", { className: "an-repost", children: [o.jsxs("div", { className: "an-muted an-flex", style: { gap: 4 }, children: [o.jsx(FJA, { size: 13 }), " 轉發自 ", n(e.repost.authorType, e.repost.authorId).name] }), o.jsx("div", { className: "an-posttext", style: { margin: "4px 0 0" }, children: o.jsx(nR, { text: e.repost.content }) })] }), e.images.length > 0 ? o.jsx("div", { className: `mo-grid n${Math.min(e.images.length, 9)} an-imgs`, children: e.images.map((b, L) => o.jsx("button", { className: "mo-cell", "aria-label": `看第 ${L + 1} 張圖，共 ${e.images.length} 張`, onClick: () => s(e.images, L), children: o.jsx("img", { src: b, alt: "使用者上傳的貼文圖片", loading: "lazy" }) }, b + L)) }) : e.art && o.jsx(uoA, { kind: e.art }), o.jsxs("div", { className: "an-actions", children: [o.jsxs("button", { className: `an-action${f ? " on" : ""}`, "aria-label": "按讚", "aria-pressed": f, onClick: () => {
+  return o.jsxs("article", { className: "an-glass an-post", children: [o.jsxs("div", { className: "an-flex", children: [o.jsx(Oo, { who: d, onClick: d.linkable ? () => p(e.authorType, e.authorId) : void 0 }), o.jsxs("div", { className: "an-grow", children: [o.jsx("button", { className: "an-name", onClick: () => p(e.authorType, e.authorId), disabled: !d.linkable, children: d.name }), " ", d.kind === "character" && o.jsx("span", { className: "an-tag", children: "TA" }), o.jsxs("div", { className: "an-muted", children: [d.handle ? `@${d.handle} · ` : "", Mr(e.createdAt), e.mood ? ` · ${e.mood}` : ""] })] }), o.jsx("button", { className: "an-action", "aria-label": "貼文選單", onClick: S, children: o.jsx(eT, { size: 19, strokeWidth: 1.7 }) })] }), e.content && o.jsx("div", { className: "an-posttext", children: o.jsx(nR, { text: e.content }) }), e.repost && o.jsxs("div", { className: "an-repost", children: [o.jsxs("div", { className: "an-muted an-flex", style: { gap: 4 }, children: [o.jsx(FJA, { size: 13 }), " 轉發自 ", n(e.repost.authorType, e.repost.authorId).name] }), o.jsx("div", { className: "an-posttext", style: { margin: "4px 0 0" }, children: o.jsx(nR, { text: e.repost.content }) })] }), e.images.length > 0 ? o.jsx("div", { className: `mo-grid n${Math.min(e.images.length, 9)} an-imgs`, children: e.images.map((b, L) => o.jsx("button", { className: "mo-cell", "aria-label": `看第 ${L + 1} 張圖，共 ${e.images.length} 張`, onClick: () => s(e.images, L, e.id), children: o.jsx("img", { src: b, alt: "使用者上傳的貼文圖片", loading: "lazy" }) }, b + L)) }) : e.art && o.jsx(uoA, { kind: e.art }), o.jsxs("div", { className: "an-actions", children: [o.jsxs("button", { className: `an-action${f ? " on" : ""}`, "aria-label": "按讚", "aria-pressed": f, onClick: () => {
     oA.post(`/api/posts/${e.id}/like`).then(A);
   }, children: [o.jsx(wr, { size: 19, strokeWidth: 1.7, fill: f ? "currentColor" : "none" }), " ", e.likes.length] }), o.jsxs("button", { className: "an-action", "aria-expanded": g, "aria-label": "留言", onClick: () => I(!g), children: [o.jsx(Sr, { size: 19, strokeWidth: 1.7 }), " ", e.comments.length] }), o.jsxs("button", { className: "an-action", onClick: () => {
-    sV(`${d.name}：${e.content}`, a, r);
+    sV(`${d.name}：${e.content}`, a, r, e.id);
   }, children: [o.jsx(jJA, { size: 18, strokeWidth: 1.7 }), " 分享"] }), o.jsx("button", { className: `an-action an-last${e.saved ? " saved" : ""}`, "aria-label": "收藏", "aria-pressed": !!e.saved, onClick: () => {
     oA.post(`/api/angel/posts/${e.id}/save`).then((b) => (a(b.saved ? "已收藏" : "已取消收藏"), A()));
   }, children: o.jsx(XsA, { size: 19, strokeWidth: 1.7, fill: e.saved ? "currentColor" : "none" }) })] }), g && o.jsxs("div", { className: "an-commentbox", children: [e.comments.length ? e.comments.map((b) => {
@@ -49325,6 +49491,58 @@ function EoA({ p: e, primary: A }) {
   }, children: e.following ? "已追蹤" : A ? "追蹤" : "＋追蹤" });
 }
 const uG = (e) => e.kind === "character" ? "character" : "netizen";
+function useAngelStories(initial) {
+  const [groups, setGroups] = M.useState(initial);
+  M.useEffect(() => {
+    let generation = 0, timer;
+    function schedule(items) {
+      clearTimeout(timer);
+      const next = Math.min(...items.flatMap(group => group.items.map(item => item.expiresAt)));
+      if (Number.isFinite(next)) timer = setTimeout(refresh, Math.max(1, next - Date.now() + 1));
+    }
+    async function refresh() {
+      const current = ++generation;
+      try {
+        const items = await oA.get("/api/angel/stories");
+        if (current !== generation) return;
+        setGroups(items);
+        schedule(items);
+      } catch {
+        if (current === generation) setGroups([]);
+      }
+    }
+    function storageChanged(event) { if (!event.key || event.key === "warmth.moments") refresh(); }
+    function visible() { if (!document.hidden) refresh(); }
+    refresh();
+    window.addEventListener("storage", storageChanged);
+    document.addEventListener("visibilitychange", visible);
+    const off = _A.onEvent(event => { if (event.type === "refresh" && event.scope === "characters") refresh(); });
+    return () => {
+      generation++;
+      clearTimeout(timer);
+      off();
+      window.removeEventListener("storage", storageChanged);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [initial]);
+  return groups;
+}
+function AngelStoryReader({ initial, type, id, bio, profile }) {
+  const groups = useAngelStories(initial);
+  const group = groups.find(item => item.authorId === id && item.authorType === type);
+  return o.jsxs(o.Fragment, { children: [
+    o.jsx(uoA, { kind: group ? "angel" : "cafe" }),
+    group ? group.items.map(item => o.jsxs("article", { children: [
+      item.content && o.jsx("p", { children: item.content }),
+      item.images?.map((image, index) => image.preset
+        ? o.jsx("div", { role: "img", "aria-label": WarmthMomentsStories.names[image.preset], className: "an-story-photo", style: { background: WarmthMomentsStories.backgrounds[image.preset] } }, index)
+        : o.jsx("img", { className: "an-story-photo", src: image.src, alt: "限時動態相片 " + (index + 1) }, index)),
+      o.jsx("small", { className: "an-muted", children: Mr(item.createdAt) })
+    ] }, item.id)) : o.jsx("p", { children: bio || "目前沒有可見的限時動態。" }),
+    group && o.jsx("div", { className: "an-muted", children: (type === "user" ? "自己發布" : "AI 虛構動態") + " · 24 小時後消失" }),
+    o.jsx("button", { className: "an-soft an-wide", style: { marginTop: 12 }, onClick: profile, children: "查看個人主頁" })
+  ] });
+}
 function POA() {
   const { home: e, who: A, bump: t, modal: i } = Mn(), n = Ct(), [s, a] = Vl(), [r, g] = M.useState("all"), [I, C] = M.useState(/* @__PURE__ */ new Set()), B = M.useRef(null);
   M.useEffect(() => {
@@ -49336,10 +49554,11 @@ function POA() {
     }).catch(() => {
     });
   }, []);
-  const c = [{ id: "all", label: "推薦" }, { id: "following", label: "關注" }, ...e.categories.map((p) => ({ id: p.id, label: p.label }))], E = r === "all" ? "tab=all" : r === "following" ? "tab=following" : `category=${r}`, d = e.stories.filter((p) => p.authorType !== "user"), f = e.people.filter((p) => !d.some((y) => y.authorId === p.id)), m = (p, y) => {
-    const S = e.stories.find((L) => L.authorId === y), b = A(p, y);
-    S && oA.post("/api/angel/stories/seen", { ids: S.items.map((L) => L.id) }).catch(() => {
-    }), i({ title: `${b.name} · 限時動態`, body: o.jsxs(o.Fragment, { children: [o.jsx(uoA, { kind: S ? "angel" : "cafe" }), S ? S.items.map((L) => o.jsxs("p", { children: [L.content, " ", o.jsxs("span", { className: "an-muted", children: ["· ", Mr(L.createdAt)] })] }, L.id)) : o.jsx("p", { children: e.people.find((L) => L.id === y)?.bio || "今天還沒有更新限時動態。" }), o.jsx("div", { className: "an-muted", children: "AI 虛構動態 · 24 小時後消失" }), o.jsx("button", { className: "an-soft an-wide", style: { marginTop: 12 }, onClick: () => (i(null), n(`/feed/u/${y}`)), children: "查看個人主頁" })] }) });
+  const c = [{ id: "all", label: "推薦" }, { id: "following", label: "關注" }, ...e.categories.map((p) => ({ id: p.id, label: p.label }))], E = r === "all" ? "tab=all" : r === "following" ? "tab=following" : `category=${r}`, d = useAngelStories(e.stories), f = e.people.filter((p) => !d.some((y) => y.authorId === p.id)), m = (p, y) => {
+    const S = d.find(group => group.authorType === p && group.authorId === y), b = A(p, y);
+    if (S && p !== "user") oA.post("/api/angel/stories/seen", { ids: S.items.map(item => item.id) }).catch(() => {});
+    i({ title: `${b.name} · 限時動態`, body: o.jsx(AngelStoryReader, { initial: d, type: p, id: y,
+      bio: e.people.find(person => person.id === y)?.bio, profile: () => { i(null); n(p === "user" ? "/feed/me" : `/feed/u/${y}`); } }) });
   };
   return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "home", title: "動態廣場" }), o.jsxs("section", { className: "an-hero", children: [o.jsx(KOA, {}), o.jsx("div", { className: "an-eyebrow", children: "STAR CITY / SOCIAL TERMINAL" }), o.jsx("h2", { children: "今日訊號已連接。" }), o.jsx("p", { children: "探索虛構居民的創作、日常與社團故事。" }), o.jsxs("span", { className: "an-tag", children: ["SOCIAL SIMULATION · DAY ", e.world.day] })] }), e.caught > 0 && o.jsxs("p", { className: "an-muted", style: { margin: "-6px 4px 12px" }, children: [o.jsx(Jn, { size: 12 }), " 你不在的時候，世界又推進了 ", e.caught, " 個回合"] }), o.jsx("div", { className: "an-tabs", role: "tablist", children: c.map((p) => o.jsx("button", { role: "tab", "aria-selected": r === p.id, className: r === p.id ? "active" : "", onClick: () => g(p.id), children: p.label }, p.id)) }), o.jsxs("div", { className: "an-glass an-stories", role: "list", "aria-label": "限時動態", children: [d.map((p) => {
     const y = A(p.authorType, p.authorId);
@@ -49350,14 +49569,16 @@ function POA() {
   })] }), o.jsx(qOA, { ref: B, onPosted: t }), o.jsx(mM, { query: E, marked: I, empty: r === "following" ? "還沒有關注誰的貼文。到「探索話題」追蹤喜歡的居民吧。" : "這個分類還沒有貼文。" })] });
 }
 function zOA() {
-  const { home: e, modal: A } = Mn(), [t] = Vl(), i = (t.get("q") ?? "").trim(), [n, s] = M.useState(null), a = Ct();
+  const { home: e, modal: A, tick } = Mn(), [t] = Vl(), i = (t.get("q") ?? "").trim(), [n, s] = M.useState(null), a = Ct();
   M.useEffect(() => {
     if (!i) {
       s(null);
       return;
     }
-    oA.get(`/api/angel/search?q=${encodeURIComponent((i.startsWith("#"), i))}`).then(s);
-  }, [i]);
+    let current = true;
+    oA.get(`/api/angel/search?q=${encodeURIComponent(i)}`).then(result => { if (current) s(result); });
+    return () => { current = false; };
+  }, [i, tick]);
   const r = e.topics.length ? e.topics.map((I) => I.tag) : e.trendFallback, g = n ? n.people : e.people.filter((I) => I.kind !== "character");
   return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "explore", title: "探索話題", sub: i ? `搜尋：${i}` : "發現有趣的虛構居民與內容" }), o.jsxs("div", { className: "an-glass an-widget", style: { marginBottom: 14 }, children: [o.jsx("h3", { children: "話題索引" }), [.../* @__PURE__ */ new Set([...r, ...e.trendFallback])].slice(0, 8).map((I) => o.jsxs("button", { className: "an-soft an-small", style: { margin: 3 }, onClick: () => a(`/feed/explore?q=${encodeURIComponent(I)}`), children: ["#", I] }, I))] }), o.jsxs("div", { className: "an-glass an-widget", style: { marginBottom: 14 }, children: [o.jsxs("div", { className: "an-between", children: [o.jsx("h3", { children: "居民搜尋結果" }), o.jsx("button", { className: "an-soft", onClick: () => A({ title: "建立虛構居民", body: o.jsx(BG, {}) }), children: "＋ 建立居民" })] }), g.length ? g.map((I) => o.jsxs("div", { className: "an-item", children: [o.jsx(Oo, { who: { name: I.name, emoji: I.emoji, colors: I.colors, avatar: I.avatar } }), o.jsxs(fa, { to: `/feed/u/${I.id}`, className: "an-grow", style: { color: "inherit", textDecoration: "none" }, children: [o.jsx("b", { children: I.name }), o.jsx("div", { className: "an-muted", children: I.bio || `@${I.handle}` })] }), o.jsx(EoA, { p: I })] }, I.id)) : o.jsx("div", { className: "an-muted", children: "沒有符合的居民。" })] }), n ? n.posts.length ? n.posts.map((I) => o.jsx(BoA, { p: I, onChange: () => a(0) }, I.id)) : o.jsx("div", { className: "an-glass an-empty", children: "找不到相關貼文。" }) : o.jsx(mM, { query: "tab=all", empty: "還沒有貼文。" })] });
 }
@@ -49522,21 +49743,39 @@ function oHA() {
     const E = await oA.get("/api/angel/export"), d = new Blob([JSON.stringify(E, null, 2)], { type: "application/json" }), f = document.createElement("a");
     f.href = URL.createObjectURL(d), f.download = "angel-net-backup.json", f.click(), window.setTimeout(() => URL.revokeObjectURL(f.href), 1e3), i("已產生 JSON 備份");
   }, c = async (E) => {
-    if (E) try {
-      const d = await oA.post("/api/angel/import", JSON.parse(await E.text()));
-      i(`匯入完成：${d.counts.posts} 篇貼文、${d.counts.people} 位居民`), await A();
-    } catch (d) {
-      i(`匯入失敗：${d.message}`);
-    }
+    if (!E) return;
+    try {
+      const backup = JSON.parse(await E.text());
+      validateAngelBackup(backup);
+      let pending = false;
+      async function restore(mode) {
+        if (pending) return;
+        pending = true;
+        try {
+          const result = await oA.post(`/api/angel/import?mode=${mode}`, backup);
+          t(null); i(`已匯入 ${result.counts.posts} 篇貼文、${result.counts.people} 位居民，略過 ${result.kept} 筆已存在或已收起的資料`); await A();
+        } catch (error) { i(`匯入失敗：${error.message}`); }
+        finally { pending = false; }
+      }
+      t({ title: "匯入 ANGEL.NET 備份", body: o.jsxs(o.Fragment, { children: [
+        o.jsx("p", { children: `檔案含 ${backup.posts.length} 篇貼文、${backup.people.length} 位居民。合併時會保留同編號的本機資料。` }),
+        o.jsx("button", { className: "an-primary", onClick: () => restore("merge"), children: "合併至現有資料" }),
+        o.jsx("button", { className: "an-soft", onClick: () => t({ title: "取代本機社群資料？", body: o.jsxs(o.Fragment, { children: [
+          o.jsx("p", { children: "現有居民、廣場貼文、留言、限動、群組、私訊、通知和社群設定將換成檔案裡的版本。" }),
+          o.jsx("button", { className: "an-soft", onClick: () => t(null), children: "取消" }),
+          o.jsx("button", { className: "an-primary", onClick: () => restore("replace"), children: "確認取代" })
+        ] }) }), children: "用備份取代現有資料…" })
+      ] }) });
+    } catch (error) { i(`匯入失敗：${error.message}`); }
   };
   return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "settings", title: "設定與管理" }), o.jsxs("section", { className: "an-glass an-setting", children: [o.jsx("h3", { children: "外觀" }), o.jsxs("label", { children: [o.jsx("input", { type: "checkbox", checked: n === "dark", onChange: (E) => s(E.target.checked ? "dark" : "light") }), " 午夜電子天使深色主題"] })] }), o.jsxs("section", { className: "an-glass an-setting", children: [o.jsx("h3", { children: "社群模擬" }), o.jsxs("label", { children: [o.jsx("input", { type: "checkbox", checked: e.auto.sim, onChange: (E) => I({ sim: E.target.checked }) }), " 啟用居民自動回覆"] }), o.jsx("p", { className: "an-muted", children: "居民會照自己的個性用 AI 回覆你的貼文、留言、群聊與私訊（沒設定 AI 時用規則式範本）。關掉後只有 TA 會回應你。世界事件可手動推進，或在頁面開啟時定時推進。" }), o.jsx("button", { className: "an-soft", onClick: C, children: "推進世界事件" }), o.jsx("div", { className: "an-divider" }), o.jsxs("label", { children: [o.jsx("input", { type: "checkbox", checked: e.auto.on, onChange: (E) => I({ on: E.target.checked }) }), " 自動推進世界（頁面開啟時）"] }), o.jsxs("label", { children: ["每", " ", o.jsx("select", { className: "an-field", value: e.auto.interval, onChange: (E) => I({ interval: Number(E.target.value) }), "aria-label": "推進間隔", children: e.auto.intervals.map((E) => o.jsxs("option", { value: E, children: [E, " 秒"] }, E)) }), " ", "產生一次虛構事件"] }), o.jsxs("p", { className: "an-muted", children: ["輸入訊息或開啟視窗時會暫緩更新，以免中斷操作。每次推進最多用一次 AI，每小時最多 ", e.auto.hourCap, " 次；離開後回來補上的回合只用範本。"] })] }), o.jsxs("section", { className: "an-glass an-setting", children: [o.jsxs("div", { className: "an-between", children: [o.jsx("h3", { children: "居民管理" }), o.jsx("button", { className: "an-soft", onClick: () => t({ title: "建立虛構居民", body: o.jsx(BG, {}) }), children: "＋ 建立 AI 居民" })] }), o.jsx("p", { className: "an-muted", children: "設定名稱、興趣、個性與頭像配色。居民會參與社團、私聊及世界事件。" }), g.map((E) => o.jsxs("div", { className: "an-item", children: [o.jsx(Oo, { who: { name: E.name, emoji: E.emoji, colors: E.colors, avatar: null }, size: "sm" }), o.jsxs("div", { className: "an-grow", children: [o.jsx("b", { children: E.name }), o.jsxs("div", { className: "an-muted", children: ["@", E.handle] })] }), o.jsx("button", { className: "an-soft an-small", onClick: () => t({ title: `編輯 ${E.name}`, body: o.jsx(BG, { edit: E }) }), children: "編輯" }), o.jsx("button", { className: "an-soft an-small danger", onClick: () => t({ title: `刪除 ${E.name}？`, body: o.jsxs(o.Fragment, { children: [o.jsx("p", { children: "居民的貼文、留言與私訊會一起刪除。" }), o.jsx("button", { className: "an-primary", onClick: () => {
     oA.del(`/api/angel/people/${E.id}`).then(() => (t(null), i("已刪除居民"), A()));
-  }, children: "確認刪除" })] }) }), children: "刪除" })] }, E.id)), o.jsx("button", { className: "an-soft", onClick: () => a("/feed/explore"), children: "查看居民" })] }), o.jsx(aHA, {}), o.jsxs("section", { className: "an-glass an-setting", children: [o.jsx("h3", { children: "世界事件紀錄" }), e.world.log.length ? e.world.log.map((E, d) => o.jsxs("div", { className: "an-worldlog", children: [o.jsxs("span", { className: "an-muted", children: ["DAY ", E.day, " · ", Mr(E.time)] }), o.jsx("p", { children: E.text })] }, d)) : o.jsx("p", { className: "an-muted", children: "尚未推進世界。" })] }), o.jsxs("section", { className: "an-glass an-setting", children: [o.jsx("h3", { children: "本機資料" }), o.jsx("p", { className: "an-muted", children: "貼文、留言、追蹤、群聊與設定保存在這台裝置（伺服器版存在你的伺服器）。TA 的動態不在 ANGEL.NET 的備份與重置範圍內。" }), o.jsxs("div", { className: "an-flex an-wrap", children: [o.jsx("button", { className: "an-soft", onClick: () => {
+  }, children: "確認刪除" })] }) }), children: "刪除" })] }, E.id)), o.jsx("button", { className: "an-soft", onClick: () => a("/feed/explore"), children: "查看居民" })] }), o.jsx(aHA, {}), o.jsxs("section", { className: "an-glass an-setting", children: [o.jsx("h3", { children: "世界事件紀錄" }), e.world.log.length ? e.world.log.map((E, d) => o.jsxs("div", { className: "an-worldlog", children: [o.jsxs("span", { className: "an-muted", children: ["DAY ", E.day, " · ", Mr(E.time)] }), o.jsx("p", { children: E.text })] }, d)) : o.jsx("p", { className: "an-muted", children: "尚未推進世界。" })] }), o.jsxs("section", { className: "an-glass an-setting", children: [o.jsx("h3", { children: "本機資料" }), o.jsx("p", { className: "an-muted", children: "這裡可備份廣場貼文、留言、追蹤、群聊與社群設定。角色的一般貼文與底下的留言由角色動態保存。從朋友圈發布的限動原稿由本機朋友圈保存。" }), o.jsxs("div", { className: "an-flex an-wrap", children: [o.jsx("button", { className: "an-soft", onClick: () => {
     B();
   }, children: "匯出 JSON 備份" }), o.jsx("button", { className: "an-soft", onClick: () => r.current?.click(), children: "匯入 JSON 備份" }), o.jsx("input", { ref: r, type: "file", accept: "application/json,.json", hidden: true, onChange: (E) => {
     c(E.target.files?.[0]).finally(() => E.target.value = "");
-  } }), o.jsx("button", { className: "an-soft danger", onClick: () => t({ title: "重置全部資料？", body: o.jsxs(o.Fragment, { children: [o.jsx("p", { children: "會刪除 ANGEL.NET 裡的貼文、群聊、居民與個人設定（TA 的動態不會動）。建議先匯出備份。" }), o.jsx("button", { className: "an-primary", onClick: () => {
-    oA.post("/api/angel/reset", { scope: "all" }).then(() => (t(null), i("已重置為初始資料"), A(), a("/feed")));
+  } }), o.jsx("button", { className: "an-soft danger", onClick: () => t({ title: "重置全部資料？", body: o.jsxs(o.Fragment, { children: [o.jsx("p", { children: "重置會清除你和居民的廣場貼文、這些貼文下的留言，以及私訊、群聊、通知、居民和個人設定。角色的貼文、限動及貼文下的留言會保留。" }), o.jsx("button", { className: "an-primary", onClick: () => {
+    oA.post("/api/angel/reset", { scope: "all" }).then(() => (t(null), i("已重置為初始資料"), A(), a("/feed")), error => i(`重置失敗：${error.message}`));
   }, children: "確認重置" })] }) }), children: "重置全部資料" })] })] }), o.jsxs("section", { className: "an-glass an-setting", children: [o.jsx("h3", { children: "其他頁面" }), o.jsxs("div", { className: "an-flex an-wrap", children: [o.jsx(fa, { className: "an-soft", style: { textDecoration: "none" }, to: "/feed/saved", children: "收藏貼文" }), o.jsx(fa, { className: "an-soft", style: { textDecoration: "none" }, to: "/feed/notes", children: "通知中心" }), o.jsx(fa, { className: "an-soft", style: { textDecoration: "none" }, to: "/feed/me", children: "個人主頁" })] })] })] });
 }
 function rHA() {
@@ -49567,6 +49806,14 @@ function IHA() {
   }), []), M.useEffect(() => {
     document.documentElement.dataset.angelTheme = g;
   }, [g]);
+  M.useEffect(() => _A.onEvent(event => {
+    if (event.scope !== "moments-audience") return;
+    const removed = event.withdrawn || [];
+    p(modal => modal && removed.includes(modal.postId) ? null : modal);
+    E(image => image && removed.includes(image.postId) ? null : image);
+    B(tick => tick + 1);
+    void S();
+  }), [S]);
   const b = M.useCallback((W) => {
     f(W), window.clearTimeout(y.current), y.current = window.setTimeout(() => f(null), 3e3);
   }, []), L = n?.auto, x = !!m;
@@ -49591,7 +49838,7 @@ function IHA() {
     if (W === "npc") return { id: _, type: W, name: _, handle: null, emoji: _.slice(0, 1), colors: ["#e6def5", "#e6def5"], avatar: null, linkable: false, kind: "npc" };
     const nA = n?.people.find((rA) => rA.id === _);
     return nA ? { id: _, type: W, name: nA.name, handle: nA.handle, emoji: nA.emoji, colors: nA.colors, avatar: nA.kind === "character" ? e.characters.find((rA) => rA.id === _)?.avatar ?? nA.avatar : nA.avatar, linkable: true, kind: nA.kind } : { id: _, type: W, name: W === "character" ? "（已刪除）" : "網友", handle: null, emoji: "✧", colors: ["#e6def5", "#e6def5"], avatar: null, linkable: false, kind: "netizen" };
-  }, [n, e]), Y = M.useMemo(() => n ? { home: n, reload: S, who: R, theme: g, setTheme: J, tick: C, bump: () => B((W) => W + 1), userAvatar: e.user.avatar ?? null, showImages: (W, _) => E({ list: W, i: _ }), toast: b, modal: p } : null, [n, S, R, g, C, e.user.avatar, b]), O = (A.pathname.replace(/\/+$/, "") || "/feed").split("/").slice(2);
+  }, [n, e]), Y = M.useMemo(() => n ? { home: n, reload: S, who: R, theme: g, setTheme: J, tick: C, bump: () => B((W) => W + 1), userAvatar: e.user.avatar ?? null, showImages: (W, _, postId) => E({ list: W, i: _, postId }), toast: b, modal: p } : null, [n, S, R, g, C, e.user.avatar, b]), O = (A.pathname.replace(/\/+$/, "") || "/feed").split("/").slice(2);
   let P = null;
   Y && (O[0] === "explore" ? P = o.jsx(zOA, {}) : O[0] === "clubs" ? P = o.jsx(XOA, {}) : O[0] === "messages" && O[1] ? P = o.jsx(eHA, { id: O[1] }, O[1]) : O[0] === "messages" ? P = o.jsx(AHA, {}) : O[0] === "notes" ? P = o.jsx(tHA, {}) : O[0] === "saved" ? P = o.jsx(iHA, {}) : O[0] === "me" ? P = o.jsx(aV, { id: null }, "me") : O[0] === "u" && O[1] ? P = o.jsx(aV, { id: O[1] }, O[1]) : O[0] === "settings" ? P = o.jsx(oHA, {}) : P = o.jsx(POA, {}));
   const z = (W) => o.jsxs(pC, { to: W.to, end: "end" in W ? W.end : false, className: ({ isActive: _ }) => _ ? "active" : "", children: [o.jsx(W.icon, { size: 19, strokeWidth: 1.7, "aria-hidden": true }), o.jsxs("span", { children: [W.label, W.to === "/feed/notes" && !!n?.unread && o.jsx("span", { className: "an-unread", children: " ·" }), W.to === "/feed/messages" && !!n?.dmUnread && o.jsx("span", { className: "an-unread", children: " ·" })] })] }, W.to), q = n ? (n.topics.length ? n.topics.map((W) => W.tag) : n.trendFallback).slice(0, 5) : [], H = n ? n.people.filter((W) => W.kind !== "character") : [];
@@ -52029,24 +52276,31 @@ async function cKA() {
   const e = document.createElement("input");
   e.type = "file", e.accept = "application/json,.json";
   const A = await new Promise((i) => {
+    e.oncancel = () => i(null);
     e.onchange = () => i(e.files?.[0] ?? null), e.click();
   });
   if (!A) return;
   let t;
   try {
-    if (t = JSON.parse(await A.text()), t.app !== "yuwen-html" || !t.files) throw new Error();
+    if (t = JSON.parse(await A.text()), t.app !== "yuwen-html" || !t.files || typeof t.files !== "object" || Array.isArray(t.files)) throw new Error();
   } catch {
     alert("這不是餘溫的備份檔。");
     return;
   }
-  if (confirm(`要用 ${t.savedAt.slice(0, 10)} 的備份取代目前所有資料嗎？目前的資料會被覆蓋。`)) {
+  if (confirm(`要用 ${String(t.savedAt || "").slice(0, 10)} 的備份取代目前所有資料嗎？目前的資料會被覆蓋。`)) {
     try {
-      await ywBackupNow("pre");
-    } catch (x) {
-      console.warn("[備份] 還原前沒有備份成功", x);
+      const files = Object.entries(t.files).map(([path, value]) => {
+        if (typeof value !== "string") throw new Error("備份檔案格式錯誤");
+        const bytes = $n.Buffer.from(value, "base64");
+        if (bytes.toString("base64") !== value) throw new Error("備份檔案編碼錯誤");
+        return [path, new Uint8Array(bytes)];
+      });
+      if (ywLoadOk) await ywBackupNow("pre");
+      await ywRestoreFiles(files);
+    } catch (error) {
+      alert("沒有還原成功：" + error.message);
+      return;
     }
-    bz(), await Dz();
-    for (const [i, n] of Object.entries(t.files)) await AS(i, new Uint8Array($n.Buffer.from(n, "base64")), true);
     location.reload(), await new Promise(() => {
     });
   }
@@ -52143,8 +52397,7 @@ async function ywBackupRestore(id) {
   }
   if (!rec || !Array.isArray(rec.files) || !rec.files.some(([k]) => String(k).startsWith("sqlite:"))) throw new Error("找不到這份備份");
   if (ywLoadOk) await ywBackupNow("pre");
-  bz();
-  for (const [k, v] of rec.files) await AS(k, new Uint8Array(v), true);
+  await ywRestoreFiles(rec.files, false);
   location.reload(), await new Promise(() => {
   });
 }
@@ -52246,12 +52499,13 @@ ${window.YWCloud && window.YWCloud.history ? `<button type="button" data-a="hist
   }), document.body.appendChild(el), await paint("");
 }
 function uKA() {
-  window.__yuwenLocal = { backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, files: zs, get ok() {
+  window.__yuwenLocal = { backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, get ok() {
     return ywLoadOk;
   }, backups: ywBackupList, backupNow: () => ywBackupNow("manual"), restoreBackup: ywBackupRestore, openBackups: ywBackupsUI };
 }
 function BKA() {
   const e = oGA(IF), A = new wU();
+  globalThis.YWMomentsFeed = window.WarmthMomentsFeed.install(e.ctx, G1, writeAngelBackupTable);
   globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
   A.route("/", zUA(e)), lKA(A, IF.dataDir), uKA(), e.scheduler.start(5e3), moA(), OIA.createRoot(document.getElementById("root")).render(M.createElement(M.StrictMode, null, M.createElement(TWA)));
 }
