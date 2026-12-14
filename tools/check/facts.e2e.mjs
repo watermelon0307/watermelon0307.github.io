@@ -486,6 +486,31 @@ try {
   page.once('dialog', d => d.accept());
   await editor.evaluate(() => YWCreate.EXT.editSave());
   await page.waitForFunction(id => JSON.parse(YWVecMem._app().db.get('SELECT data FROM characters WHERE id = ?', id).data).background.includes('性格內向'), result.firstId);
+  await editor.waitForFunction(() => !YWCreate.S.busy && YWCreate.S.view === "cset");
+  await editor.evaluate(() => {
+    const C = YWCreate;
+    C.S.edit = null;
+    C.start('adv', Object.assign(C.blank(), { name: '測試小青', age: '24', rel: 'friend',
+      background: '性格內向。個性外向。', memories: ['喜歡在公園散步', 'api_key=TestCredential0123456789'], pub: false }));
+  });
+  const counts = () => page.evaluate(() => {
+    const db = YWVecMem._app().db;
+    return ['characters', 'conversations', 'memories'].map(table => db.get('SELECT COUNT(*) AS n FROM ' + table).n);
+  });
+  const initial = await counts();
+  const createButton = creator.locator('[data-act="create"]:visible').first();
+  let createWarning;
+  page.once('dialog', async d => { createWarning = d.message(); await d.dismiss(); });
+  await createButton.evaluate(el => el.click());
+  assert.match(createWarning, /性格可能衝突/);
+  assert.deepEqual(await counts(), initial);
+  assert.equal(await editor.evaluate(() => YWCreate.S.d.name), '測試小青');
+  page.once('dialog', d => d.accept());
+  await createButton.evaluate(el => el.click());
+  await creator.getByText('有 1 則初始記憶未確認寫入', { exact: false }).waitFor();
+  assert.deepEqual(await counts(), initial.map(n => n + 1));
+  assert.doesNotMatch(await creator.locator('.cr-done').textContent(), /TestCredential/);
+  assert.doesNotMatch(await editor.evaluate(() => localStorage.getItem('warmth.char.src') || ''), /TestCredential|喜歡在公園散步/);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {

@@ -54,7 +54,7 @@
   }
   /** 比「有沒有改過」用：不看停在哪一節、什麼時候改的 */
   function snap(d) { var x = slim(d); delete x.sec; delete x.step; delete x.at; delete x.mode; delete x.id; return JSON.stringify(x); }
-  EXT.created = function (ch, d) { putRec(ch.id, { d: slim(d), at: Date.now() }); };
+  EXT.created = function (ch, d) { var data = slim(d); delete data.memories; putRec(ch.id, { d: data, at: Date.now() }); };
 
   // ---------- 從角色資料讀回表單 ----------
   function withD(d, fn) { var keep = S.d; S.d = d; try { return fn(); } finally { S.d = keep; } }

@@ -852,6 +852,7 @@
     main.innerHTML = '<div class="cr-done"><div class="av" data-img="' + esc(x.avatar || '') + '"><span class="mono">' + mono(x.name) + '</span></div><h2>' + esc(x.name) + ' 住進來了</h2>' +
       '<p>' + (x.opening ? 'TA 已經傳了第一句話給你。' : '去打個招呼吧。') + (x.growth === false ? '養成模式關著：通話、視訊都可以直接用。' : '關係會跟著你們的相處慢慢往前走。') + '</p>' +
       (x.id && EXT.acts.cset ? '<p class="cr-note">之後想改名字、頭像、人設，按下面的「角色設定」；在聊天室點 TA 的頭像也找得到。</p>' : '') +
+      (x.failedMemories ? '<p class="cr-warn" role="alert">角色已建立，有 ' + x.failedMemories + ' 則初始記憶未確認寫入。請到記憶館核對後補上，不必重新建立角色。</p>' : '') +
       (x.hist ? '<p class="cr-note">已經把 ' + x.hist + ' 則聊天記錄帶進你們的對話，TA 會接著聊下去。</p>' : x.histErr ? '<p class="cr-warn">' + esc(x.histErr) + '（角色已經建好）</p>' : '') +
       (x.share === 'wait' ? '<p class="cr-note" data-pubst="wait">正在公開到角色庫…</p>'
         : x.share === 'ok' ? '<p class="cr-note" data-pubst="ok">已經公開到角色庫：其他玩家在「角色庫」看得到 TA。想下架，到「角色設定」。</p>'
@@ -1155,13 +1156,15 @@
     if (err) { toast(err); if (!d.name.trim()) { if (S.view === 'quick') d.step = 0; else d.sec = 'basic'; render(); } return; }
     var p = toPayload(d);
     if (!reviewCharacter(p.data)) return;
+    var failedMemories = 0;
     S.busy = 'create'; render();
     api('/api/characters', { body: p }).then(function (r) {
       var ch = r && r.character, conv = r && r.conversationId;
       if (!ch || !ch.id) throw new Error('沒有建立成功');
       var mems = d.memories.map(function (m) { return String(m || '').trim(); }).filter(Boolean).slice(0, 12);
       var jobs = mems.map(function (m) { return api('/api/characters/' + encodeURIComponent(ch.id) + '/memories', { body: { content: m, importance: 4 } }).catch(function () { return null; }); });
-      return Promise.all(jobs).then(function () {
+      return Promise.all(jobs).then(function (results) {
+        failedMemories = results.filter(function (m) { return !m || !m.id || m.id === 'mem_off'; }).length;
         // 從 DeepSeek 等匯入的聊天記錄：放進新對話（記錄 → 分隔線 → 開場白）
         var hs = Array.isArray(d.history) ? d.history.filter(function (m) { return m && m.text; }) : [];
         if (!hs.length || !conv) return { ch: ch, conv: conv };
@@ -1196,7 +1199,7 @@
       dropDraft(d.id);
       try { localStorage.setItem('warmth.create.done', '1'); } catch (e) { /* 略過 */ }
       if (EXT.created) { try { EXT.created(x.ch, d); } catch (e) { /* 略過：沒記到建立時的內容，角色設定會從角色資料讀回來 */ } }
-      S.done = { id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, histErr: x.histErr || '' };
+      S.done = { failedMemories: failedMemories, id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, histErr: x.histErr || '' };
       S.busy = ''; S.view = 'done'; render();
       if (d.pub) publishLib(d, x.ch, S.done);
     }).catch(function (e) {
