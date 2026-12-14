@@ -430,3 +430,13 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 |---|---|---|
 | 錢進 | /avatars/lc-qianjin.jpg | [第二季第 2 集・1](https://link-click.jp/2nd/story/SYS/CONTENTS/story_3413_photo_1712996813981303752) |
 | 肖力 | /avatars/lc-xiaoli.jpg | [第二季第 7 集・3](https://link-click.jp/2nd/story/SYS/CONTENTS/story_3472_photo_1715958684065799261) |
+
+## 時光代理人（LINK CLICK）照相館三人的自選劇照角色頭像
+
+姓名、角色身分及日語配音參考[動畫第一季人物頁](https://link-click.jp/1st/character/)、[第二季人物頁](https://link-click.jp/2nd/character/)和[英都篇人物頁](https://link-click.jp/character/)。三張新增頭像採動畫官網原檔，©bilibili/BeDream。保留原先由專案擁有者提供的插畫。圖片權利歸原權利人，不適用本專案授權，另行公開再散布權利未核實。老底片故事、延伸標籤和試讀台詞為非官方二創。
+
+| 角色 | 檔案 | 動畫劇照原圖 |
+|---|---|---|
+| 陸光 | /avatars/lc-luguang.jpg | [英都篇第 2 集・1](https://link-click.jp/story/SYS/CONTENTS/story_4383_photo_1770113252238334551) |
+| 程小時 | /avatars/lc-chengxiaoshi.jpg | [第二季第 3 集・3](https://link-click.jp/2nd/story/SYS/CONTENTS/story_3433_photo_1713572184981533569) |
+| 喬苓 | /avatars/lc-qiaoling.jpg | [英都篇第 4 集・3](https://link-click.jp/story/SYS/CONTENTS/story_4403_photo_1771244930273645547) |

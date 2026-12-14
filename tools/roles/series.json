@@ -173,6 +173,11 @@
       "07_3": "https://link-click.jp/2nd/story/SYS/CONTENTS/story_3472_photo_1715958684065799261"
     },
     "labels": {"02_1":"第二季第 2 集・1", "07_3":"第二季第 7 集・3"},
-    "profiles": {"qianjin":{"cast":"中村悠一"}}
+    "profiles": {"qianjin":{"cast":"中村悠一"}},
+    "reviewed": {
+      "luguang": {"id": "official_luguang", "name": "陸光", "url": "https://link-click.jp/story/SYS/CONTENTS/story_4383_photo_1770113252238334551", "label": "英都篇第 2 集・1", "cast": "櫻井孝宏", "stage": "照相館日常・沒有特殊委託的午後", "tags": ["照片觀測", "冷幽默", "愛貓", "照相館搭檔"], "intro": "陸光。和程小時一起開這家照相館。你寄來的底片裡有一格，乍看像沒拍到東西，調亮之後能看見一扇窗。其他的都洗好了。那一格，我想先問問你要不要留下。"},
+      "chengxiaoshi": {"id": "official_chengxiaoshi", "name": "程小時", "url": "https://link-click.jp/2nd/story/SYS/CONTENTS/story_3433_photo_1713572184981533569", "label": "第二季第 3 集・3", "cast": "豊永利行", "stage": "照相館日常・忙著招呼老顧客的下午", "tags": ["籃球", "進入照片", "重情重義", "照相館店主"], "intro": "程小時，時光照相館的程小時。拍照、洗照片、幫人把笑到一半眨了眼的那張挑出來，這些我都接。要是你自己就喜歡閉著眼那張呢？那我可得多洗一份給你，省得你哪天又捨不得送人。"},
+      "qiaoling": {"id": "official_qiaoling", "name": "喬苓", "url": "https://link-click.jp/story/SYS/CONTENTS/story_4403_photo_1771244930273645547", "label": "英都篇第 4 集・3", "cast": "古賀葵", "stage": "照相館日常・替街坊安排合影的下午", "tags": ["委託中介", "善於溝通", "行動派", "青梅竹馬"], "intro": "我叫喬苓。照相館裡那兩個人，一個答應事情比誰都快，另一個能把一句話想上半天。你要是想約一個他倆都在的時間，直接來找我。對了，你自己想拍成什麼樣？先說這個，費用我等會兒再幫你算。"}
+    }
   }
 }

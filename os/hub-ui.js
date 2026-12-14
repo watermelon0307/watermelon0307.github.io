@@ -650,12 +650,21 @@
   }
   function blk(en, zh, body) { return '<section class="lb-blk"><h3>' + esc(zh) + '</h3>' + body + '</section>'; }
   var PRE = null;
+  function avatarOptions(o) {
+    if (!o.still || !o.avatar) return '';
+    return '<fieldset class="lb-avatar-pick"><legend>聊天頭像</legend>' +
+      [['still', o.still, '動畫劇照'], ['original', o.avatar, '原本頭像']].map(function (opt) {
+        return '<label><input type="radio" name="lb-avatar" value="' + opt[0] + '"' + (opt[0] === 'still' ? ' checked' : '') +
+          '><span><img src="' + esc(opt[1]) + '" alt="">' + opt[2] + '</span></label>';
+      }).join('') + '</fieldset>';
+  }
   // 認識之前：可以照原樣，也可以改開場白、TA 怎麼叫你（官方、社群角色共用）
   function preAdd(o, done) {
     PRE = { o: o, done: done, orig: String(o.opening || '').trim() };
     var h = '<div class="lb-pre" style="--c:' + esc(o.color || '#A9D8F5') + '">' +
       '<button class="lb-ic x" data-a="pre-back" aria-label="回到檔案">' + ic('back') + '</button>' +
       '<small>BEFORE YOU MEET</small><h2>認識 ' + esc(o.name) + ' 之前</h2>' +
+      avatarOptions(o) +
       '<p class="lb-pre-p">' + (PRE.orig ? 'TA 有自己的開場白。想換個方式開始，可以先改一改；不改就照 TA 原本的來。' : 'TA 沒有寫開場白。想讓 TA 先開口，可以在這裡寫。') + '</p>' +
       '<label class="lb-fld" for="lbpo"><span>TA 傳給你的第一句話</span><i id="lbpn"></i></label>' +
       '<textarea id="lbpo" class="lb-ta" rows="5" maxlength="300" placeholder="例如：在嗎。剛下班，想到你。">' + esc(PRE.orig) + '</textarea>' +
@@ -677,7 +686,8 @@
   function preEdit() {
     var ta = $('lbpo'), cu = $('lbpc');
     var op = ta ? ta.value.replace(/\r/g, '').trim().slice(0, 300) : PRE.orig;
-    return { opening: op, changed: op !== PRE.orig, callUser: cu ? cu.value.trim().slice(0, 20) : '' };
+    return { opening: op, changed: op !== PRE.orig, callUser: cu ? cu.value.trim().slice(0, 20) : '',
+      still: !!(PRE.o.still && sheetWrap.querySelector('input[name="lb-avatar"][value="still"]:checked')) };
   }
   H.preAdd = preAdd; H.sheet = sheet; H.sheetClose = sheetClose;
 
@@ -707,8 +717,12 @@
       W.api('/api/officials/' + encodeURIComponent(c.rid) + '/add', { body: {} }).then(function (r) { goChat(r.conversationId); }, function () { if (btn) btn.disabled = false; W.go('Main.dc.html'); });
       return;
     }
-    preAdd({ name: c.name, opening: c.opening, color: '#A9D8F5', back: function () { sheetClose(); } }, function (ed, b2) {
+    var sc = (S.raw[id] || {}).showcase;
+    var still = c.src === 'fan' && sc && sc.still;
+    preAdd({ name: c.name, opening: c.opening, avatar: c.avatar, still: still && '..' + still,
+      color: '#A9D8F5', back: function () { sheetClose(); } }, function (ed, b2) {
       var lab = b2.lastChild, body = {};
+      if (ed.still) body.useStill = true;
       if (ed.changed) body.opening = ed.opening;
       if (ed.callUser) body.callUser = ed.callUser;
       b2.disabled = true; lab.textContent = '正在打招呼…';

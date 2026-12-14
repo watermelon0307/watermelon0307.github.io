@@ -199,6 +199,41 @@ async function run(BR) {
         c.name+' 官方資料與配音分離');
       ok(imageOK&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!protectedRole||d.schoolLock===true),c.name+(missing?' 缺圖標記':' 頭像')+'、標籤、關係、加入及設定',added.status);
     }
+    for(const [i,row] of Object.values(spec.reviewed||{}).entries()){
+      const useStill=i%2===0;
+      const info=await hf.evaluate(async ({row,useStill})=>{
+        const id='off:'+row.id,H=window.YWHub,r=H.S.raw[id];
+        H.openDetail(id);
+        const pane=()=>document.querySelector('.hb-page .hb-dpane');
+        const tab=t=>document.querySelector('.hb-page [data-a="dtab"][data-v="'+t+'"]').click();
+        const profile=!row.cast||pane().textContent.includes(row.cast);
+        tab('talk');
+        const intro=pane().textContent.includes(row.intro);
+        tab('story');
+        pane().querySelector('[data-v="chapter"]').click();
+        const story=pane().textContent.includes(r.showcase.chapter.paras.at(-1));
+        tab('plot');
+        const dialogue=pane().querySelectorAll('.hb-dialogue').length===3;
+        H.enter(id);
+        const field=document.querySelector('.lb-avatar-pick');
+        if(!field)return {profile,intro,story,dialogue,error:'沒有劇照選項'};
+        const images=field.querySelectorAll('img');
+        await Promise.all([...images].map(el=>el.decode()));
+        const shown=images.length===2 && images[0].src.endsWith(r.showcase.still) && images[1].src.endsWith(r.avatar);
+        const checked=field.querySelector(':checked').value==='still';
+        field.querySelector('[value="'+(useStill?'still':'original')+'"]').click();
+        return {profile,intro,story,dialogue,shown,checked,fit:field.scrollWidth<=field.clientWidth+1,expected:useStill?r.showcase.still:r.avatar};
+      },{row,useStill});
+      ok(!info.error&&info.profile&&info.intro&&info.story&&info.dialogue&&info.shown&&info.checked&&info.fit,row.name+' 原卡試讀、雙頭像與預設選取',info);
+      if(info.error)continue;
+      if(i<2)await shot(p,'avatars-'+row.id);
+      // 保留真實的加入請求，只略過跳轉到聊天頁，讓測試能連續選取不同角色。
+      await hf.evaluate(()=>{window.WOS.go=()=>{};document.querySelector('[data-a="pre-go"]').click();});
+      await hf.waitForFunction(id=>window.YWHub.S.byId['off:'+id].added && !document.querySelector('.lb-avatar-pick'),row.id,{timeout:12000});
+      const reopen=await api(p,'/api/officials/'+row.id+'/add',{body:{useStill:!useStill}});
+      const ch=reopen.body.character;
+      ok(ch?.avatar===info.expected&&row.tags.every(tag=>ch.data.tags.core.includes(tag)),row.name+' 加入後保留'+(useStill?'劇照':'原圖')+'與標籤',ch?.avatar);
+    }
     ok(!errs.length,'無頁面錯誤',errs);
     await ctx.close();return;
   }

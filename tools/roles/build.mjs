@@ -1,5 +1,6 @@
 // 從逐人撰寫的五行人物稿與雙向關係表，更新餘溫內嵌角色庫。
 import fs from 'node:fs';
+import {extendCards} from './extend.mjs';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('../../',import.meta.url)));
@@ -111,7 +112,7 @@ function buildPack(series,pack) {
   assert.equal(cards.size,pack.count);
   assert(Object.keys(pack.profiles||{}).every(k=>cards.has(k)));
   assert(Object.keys(pack.pending||{}).every(k=>cards.has(k)));
-  if(pack.chapters)assert.equal(chapters.size,cards.size);
+  if(pack.chapters)assert.equal(chapters.size,cards.size+Object.keys(pack.reviewed||{}).length);
   const pairs=new Set();
   for(const [a,b,role,x,y] of links){
     const pair=[a,b].sort().join(':');
@@ -125,6 +126,8 @@ function buildPack(series,pack) {
       d.systemExtra+='\n'+name+'（'+role+'）｜'+line;
     }
   }
+  const additions=[];
+  extendCards({list,pack,series,chapters,book:additions,images});
   const ids=new Set([...cards.values()].map(c=>c.id));
   // 在原位置更新，讓逐部重建不改變其他作品的順序和索引。
   const byId=new Map([...cards.values()].map(c=>[c.id,c]));
@@ -163,6 +166,7 @@ function buildPack(series,pack) {
       '### 世界觀詞條',c.showcase.lexicon.map(([term,body])=>'- **'+term+'**　'+body).join('\n'),
       '**防 OOC**　'+d.neverDo.join(''));
   }
+  book.push(...additions);
   const md=book.join('\n\n')+'\n', path='docs/characters-'+series+'.md';
   if(check) assert.equal(fs.readFileSync(path,'utf8'),md);
   else outputs.set(path,md);
