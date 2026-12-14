@@ -774,7 +774,7 @@
         '<label class="mm-field"><span>人工審核</span><select id="lab-verdict-' + side + '"><option>待審核</option><option>符合</option><option>偏離</option></select></label>' +
         '<label class="mm-field"><span>判斷原因與改善建議</span><textarea id="lab-note-' + side + '"></textarea></label></fieldset>';
     });
-    html += '<p><label><input id="lab-snapshot" type="checkbox"> 在檔案中附上目前人設、個性、職業、背景、關係與說話設定原文，供下次比對。請妥善保管。</label></p>';
+    html += '<p><label><input id="lab-snapshot" type="checkbox"> 在檔案中附上各組測試時的設定（手動回答採目前設定），含人設、個性、職業、背景、關係與說話設定原文，供下次比對。請妥善保管。</label></p>';
     html += '<button class="mm-btn gold" id="lab-export">匯出比較結果（JSON）</button>';
     openSheet(html, '防 OOC 實驗室');
     function field(id) { return sheetWrap.querySelector('#lab-' + id); }
@@ -784,12 +784,30 @@
       field('help').textContent = row[2] + ' · ' + row[3];
     }
     update();
+    var origins = {};
+    function bindAnswer(side, source, settings) {
+      origins[side] = { question: field('question').value, source: source, settings: settings };
+    }
+    ['A', 'B'].forEach(function (side) {
+      field('answer-' + side).oninput = function () {
+        if (!this.value.trim()) delete origins[side];
+        else if (!origins[side]) bindAnswer(side, 'manual');
+        else origins[side].source = 'edited';
+        field('verdict-' + side).selectedIndex = 0;
+        field('note-' + side).value = '';
+      };
+      field('version-' + side).oninput = function () {
+        if (origins[side]) origins[side].source = 'edited';
+      };
+    });
     field('case').onchange = function () {
       var next = this.value;
       if (field('question').value !== labCases[this.dataset.last || 0][1] ||
           ['A', 'B'].some(function (s) { return field('answer-' + s).value || field('note-' + s).value || field('verdict-' + s).selectedIndex; })) {
         if (!confirm('更換題目會清除場景、回答及審核內容。繼續嗎？')) { this.value = this.dataset.last || '0'; return; }
       }
+      origins = {};
+      field('diff').textContent = '';
       this.dataset.last = next;
       ['A', 'B'].forEach(function (s) {
         field('answer-' + s).value = field('note-' + s).value = '';
@@ -808,10 +826,10 @@
     }).catch(function () { if (selects[0].isConnected) toast('無法取得其他模型，仍可使用角色目前的模型'); });
     var labels = { persona: '人設', personality: '個性', occupation: '職業', background: '背景', relation: '關係',
       'speech.callUser': '稱呼', 'speech.notes': '說話方式', 'speech.catchphrases': '口頭禪', 'speech.length': '句長' };
-    function snapshot() {
+    function snapshot(data) {
       var values = {};
       Object.keys(labels).forEach(function (key) {
-        var v = key.split('.').reduce(function (obj, part) { return obj && obj[part]; }, S.ch.data);
+        var v = key.split('.').reduce(function (obj, part) { return obj && obj[part]; }, data || S.ch.data);
         values[key] = v == null ? '' : typeof v === 'string' ? v : JSON.stringify(v);
       });
       return values;
@@ -832,6 +850,7 @@
           if (!this.isConnected || S.cid !== owner) return;
           if (!result || !result.answer) throw Error();
           field('answer-' + side).value = result.answer;
+          bindAnswer(side, 'model', snapshot(result.profile));
           field('version-' + side).value = result.version;
           field('verdict-' + side).selectedIndex = 0;
           field('note-' + side).value = '';
@@ -858,7 +877,7 @@
         if (index < 0 || prev.side !== 'B' || ![report.question, prev.answer, prev.version].every(function (v) {
           return typeof v === 'string' && v.trim();
         }) || report.question.length > 2000 || prev.version.length > 160) throw Error();
-        var now = snapshot(), old = report.settingsSnapshot;
+        var now = snapshot(), old = prev.settingsSnapshot || report.settingsSnapshot;
         var diff = old && Object.keys(labels).filter(function (key) {
           if (typeof old[key] !== 'string') throw Error();
           return old[key] !== now[key];
@@ -869,6 +888,8 @@
         field('question').value = report.question;
         field('version-A').value = prev.version;
         field('answer-A').value = prev.answer;
+        origins = {};
+        bindAnswer('A', 'import', old ? Object.fromEntries(Object.keys(labels).map(function (k) { return [k, old[k]]; })) : null);
         field('verdict-A').value = ['符合', '偏離'].includes(prev.review) ? prev.review : '待審核';
         field('note-A').value = typeof prev.notes === 'string' ? prev.notes : '';
         field('version-B').value = field('answer-B').value = field('note-B').value = '';
@@ -880,14 +901,19 @@
     field('export').onclick = function () {
       if (S.cid !== owner) return toast('角色已切換，請重新開啟');
       var row = labCases[field('case').value], question = field('question').value;
+      var stale = ['A', 'B'].filter(function (s) { return origins[s] && origins[s].question !== question; });
+      if (stale.length) return toast(stale.join('、') + ' 的題目已變更，請還原題目、重新測試或清空後重填回答');
       var responses = ['A', 'B'].map(function (s) {
-        return { side: s, version: field('version-' + s).value, answer: field('answer-' + s).value,
+        var origin = origins[s] || { source: 'manual' };
+        return { side: s, source: origin.source,
+          settingsSnapshot: field('snapshot').checked ? (origin.settings === undefined ? snapshot() : origin.settings) : undefined,
+          version: field('version-' + s).value, answer: field('answer-' + s).value,
           review: field('verdict-' + s).value, notes: field('note-' + s).value };
       });
       if (!question.trim() || responses.some(function (r) { return !r.version.trim() || !r.answer.trim(); })) return toast('請填寫場景、兩組版本與回答');
       if (responses.some(function (r) { return r.review === '偏離' && !r.notes.trim(); })) return toast('請補充偏離原因與改善建議');
       if (!download('WARMTH-OOC.json', JSON.stringify({ characterId: owner, date: new Date().toISOString(),
-        settingsSnapshot: field('snapshot').checked ? snapshot() : undefined,
+        settingsSnapshot: responses[1].settingsSnapshot,
         dimension: row[0], question: question, setting: row[2], guidance: row[3], responses: responses }, null, 2), 'application/json')) toast('無法下載，請重試');
     };
   }

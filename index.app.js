@@ -43868,7 +43868,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
         messages: [{ role: "user", content: body.question }]
       });
       if (typeof answer !== "string" || !answer.trim()) throw Error();
-      return c.json({ answer, version: [client.name, client.model, "Lab v1"].join(" · ") });
+      return c.json({ answer, profile, version: [client.name, client.model, "Lab v1"].join(" · ").slice(0, 160) });
     } catch {
       return c.json({ error: "未取得回答，請檢查模型連線與用量後再試" }, 502);
     }

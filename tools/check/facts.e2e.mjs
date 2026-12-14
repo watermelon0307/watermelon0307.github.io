@@ -279,7 +279,7 @@ try {
   await loadReport({ ...baseline, characterId: result.secondId });
   await frame.getByText('只能載入這位角色的報告').waitFor();
   assert.equal(await frame.locator('#lab-answer-A').inputValue(), '書店');
-  baseline.settingsSnapshot.persona = '<b>舊人設</b>';
+  baseline.responses[1].settingsSnapshot.persona = '<b>舊人設</b>';
   page.once('dialog', d => d.accept());
   await loadReport(baseline);
   await frame.getByText('人設（上次 → 目前）', { exact: false }).waitFor();
@@ -319,6 +319,20 @@ try {
   assert.match(calls[0].input.system, /咖啡店店員/);
   assert.doesNotMatch(calls[0].input.system, /嘉義|教師|台南|小海/);
   assert.deepEqual(await page.evaluate(() => labState()), beforeLab);
+  await frame.locator('#lab-question').fill('改過的題目');
+  await frame.locator('#lab-export').click();
+  await frame.getByText('A、B 的題目已變更', { exact: false }).waitFor();
+  await frame.locator('#lab-question').fill(report.question);
+  const comparison = page.waitForEvent('download');
+  await frame.locator('#lab-export').click();
+  const rerun = JSON.parse(await readFile(await (await comparison).path(), 'utf8'));
+  assert.deepEqual(rerun.responses.map(r => r.source), ['import', 'model']);
+  assert.deepEqual(rerun.responses.map(r => r.settingsSnapshot.persona), ['<b>舊人設</b>', '咖啡店店員']);
+  await frame.locator('#lab-snapshot').uncheck();
+  const privateDownload = page.waitForEvent('download');
+  await frame.locator('#lab-export').click();
+  const privateReport = JSON.parse(await readFile(await (await privateDownload).path(), 'utf8'));
+  assert.doesNotMatch(JSON.stringify(privateReport), /settingsSnapshot|舊人設|咖啡店店員/);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {
