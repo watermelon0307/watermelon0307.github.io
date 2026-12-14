@@ -801,7 +801,7 @@
           method: 'POST', body: { preview: true, question: question }
         });
         if (!target.isConnected || ticket !== previewId || owner !== S.cid) return;
-        target.textContent = '本機預覽 · 送交模型服務前的內容，敏感資料僅在預覽中遮蔽。Token 為估算值，不含服務額外規則。\n\n' +
+        target.textContent = (result.blocked ? result.blocked + '\n' : '') + '本機預覽 · 偵測到敏感資料時會停止測試。Token 為估算值，不含服務額外規則。\n\n' +
           result.blocks.map(function (block) {
             return block.title + ' · 約 ' + block.tokens + ' tokens\n' + block.source + ' · ' + block.reason + '\n' + block.content;
           }).join('\n\n');
@@ -873,6 +873,11 @@
             method: 'POST', body: { confirmed: true, question: question, providerId: provider.value }
           });
           if (!this.isConnected || S.cid !== owner) return;
+          if (result && result.blocked) {
+            resetPreview();
+            field('context').textContent = result.blocked;
+            return toast(result.blocked, 4500);
+          }
           if (!result || !result.answer) throw Error();
           field('answer-' + side).value = result.answer;
           bindAnswer(side, 'model', snapshot(result.profile));

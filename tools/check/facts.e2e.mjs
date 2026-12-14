@@ -304,6 +304,27 @@ try {
   await preview.click();
   await frame.getByText('含敏感內容，已隱藏整段', { exact: false }).waitFor();
   assert.doesNotMatch(await context.textContent(), /TestCredential/);
+  page.once('dialog', d => d.accept());
+  await frame.locator('#lab-run-A').click();
+  await memory.waitForFunction(() => document.querySelector('#lab-context').textContent === '「測試場景」含敏感資料，未送出。請移除後重試。');
+  assert.equal(await frame.locator('#lab-answer-A').inputValue(), '公園');
+  const blocked = await page.evaluate(async id => {
+    const db = YWVecMem._app().db;
+    const original = db.get('SELECT data FROM characters WHERE id = ?', id).data;
+    const data = JSON.parse(original);
+    data.persona = 'api_key=TestCredential0123456789';
+    db.run('UPDATE characters SET data = ? WHERE id = ?', JSON.stringify(data), id);
+    try {
+      return await (await fetch('/api/characters/' + id + '/ooc-lab', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ confirmed: true, question: '測試' })
+      })).json();
+    } finally {
+      db.run('UPDATE characters SET data = ? WHERE id = ?', original, id);
+    }
+  }, result.firstId);
+  assert.match(blocked.blocked, /角色設定/);
+  assert.doesNotMatch(JSON.stringify(blocked), /TestCredential/);
   await frame.locator('#lab-question').fill(report.question);
   assert.equal(await context.textContent(), '');
   await preview.click();
