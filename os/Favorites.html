@@ -303,8 +303,9 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
 .gift-display svg {width:90px;height:90px;flex:none}
 .gift-display b {font-size:17px}
 #events #gift-collect {background:#406354;margin-bottom:12px}
-#greeting {margin:16px 0;padding:12px;background:#f6eee3;border-radius:12px}
-#greeting summary {cursor:pointer;font-weight:600}
+#event-reply,#greeting {margin:16px 0;padding:12px;background:#f6eee3;border-radius:12px}
+#event-reply [role=status] {white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}
+#event-reply summary,#greeting summary {cursor:pointer;font-weight:600}
 #greeting canvas {display:block;width:100%;max-width:300px;height:auto;margin:12px auto}
 #greeting button:disabled {opacity:.45}
 #events textarea,#events input:not([type=checkbox]),#events select {box-sizing:border-box;width:100%;min-width:0;margin:8px 0;padding:10px;border-radius:10px;border:1px solid #c8b7af;background:white;color:inherit;font:inherit}
@@ -403,6 +404,13 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
     <label>類別<select name="kind"></select></label>
     <label>首次日期<input name="date" type="date" min="1000-01-01" max="9999-12-31" required></label>
     <label><input name="yearly" type="checkbox">每年同日（2 月 29 日只在閏年出現）</label>
+    <details id="event-reply">
+      <summary>虛構角色的節日回應</summary>
+      <p>本機範例，不傳送訊息或寫入記憶。儲存活動可保留選擇，選「不連動」即可取消。</p>
+      <label>角色<select name="replyCharacter"></select></label>
+      <label>世界觀<select name="replyWorld"></select></label>
+      <p role="status"></p>
+    </details>
     <label>虛擬禮物（免費，選填）<select name="gift"><option value="">不附禮物</option></select></label>
     <div id="gift-preview"></div>
     <button type="button" id="gift-collect" hidden>加入珍藏</button>
@@ -422,6 +430,8 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
 </dialog>
 <script src="event-gifts.js"></script>
 <script src="event-card.js"></script>
+<script src="hub-data.js"></script>
+<script src="event-reply.js"></script>
 <script src="archive-events.js"></script>
 <script>
 (function () {

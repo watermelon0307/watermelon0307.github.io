@@ -113,6 +113,38 @@ async function run(BR) {
   ok(made.status === 200 && made.body && made.body.character, '建立角色', made);
   const cid = made.body.character.id, conv = made.body.conversationId;
 
+  if(process.env.EVENT_REPLY_ONLY){
+    p.setDefaultTimeout(7000);
+    const actor=await api(p,'/api/characters',{body:{name:'小星',data:{age:25,occupation:'太空站觀測員'}}});
+    const id=actor.body.character.id;
+    const counts=()=>p.evaluate(()=>['messages','memories'].map(t=>YWVecMem._app().db.get('SELECT COUNT(*) n FROM '+t).n));
+    const before=await counts(), calls=LLM.calls.length;
+    const frame=await page(p,'Favorites.html');
+    await frame.click('#ar-open');
+    await frame.click('#event-open');
+    await frame.click('#events [data-add]');
+    await frame.fill('#events [name=title]','星燈日');
+    await frame.selectOption('#events [name=kind]','城市節日');
+    await frame.click('#event-reply summary');
+    const who=frame.locator('[name=replyCharacter]'), world=frame.locator('[name=replyWorld]');
+    const result=frame.locator('#event-reply [role=status]');
+    await who.selectOption(id);
+    ok(/小星.*科幻未來.*推測/.test(await result.innerText()) && (await result.innerText()).includes('星燈日'),'角色庫世界觀推測連動活動');
+    await world.selectOption('ancient');
+    ok((await result.innerText()).includes('花燈'),'可手選古風回應');
+    await frame.click('#events [type=submit]');
+    await frame.click('#event-list button');
+    await result.filter({hasText:'花燈'}).waitFor();
+    ok(await who.inputValue()===id && await world.inputValue()==='ancient','重開活動保留角色與世界選擇');
+    await who.selectOption('');
+    await frame.click('#events [type=submit]');
+    const event=await frame.evaluate(()=>JSON.parse(localStorage.getItem('warmth.archive.events.v1')).events[0]);
+    ok(event.reply===null && !event.gift,'無須禮物且可取消連動');
+    ok(JSON.stringify(before)===JSON.stringify(await counts()) && calls===LLM.calls.length,'未增加訊息、記憶或模型請求');
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();
+    return;
+  }
   // 兩個月前的舊對話＋十天前的一堆閒聊（把舊對話擠出最近的對話視窗）
   const seeded = await p.evaluate(([cid, conv]) => {
     const app = window.YWVecMem._app(), db = app.db, now = Date.now(), DAY = 864e5, ids = {};

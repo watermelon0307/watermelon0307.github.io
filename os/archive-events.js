@@ -2,6 +2,7 @@
 (() => {
   const key='warmth.archive.events.v1';
   const kinds=['生日','自訂紀念日','虛構角色生日','城市節日','作品周年','自訂活動'];
+  const newId=()=>crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
   const pad=n=>String(n).padStart(2,'0');
   const today=()=>{
     const d=new Date();
@@ -27,7 +28,7 @@
   }
   const dialog=document.querySelector('#events');
   const find=s=>dialog.querySelector(s), form=find('form'), error=find('output');
-  const greeting=window.eventCard(form);
+  const greeting=window.eventCard(form),reply=window.eventReply(form);
   const gifts=window.EventGifts, collect=find('#gift-collect');
   for(const g of gifts.all) form.elements.gift.add(new Option(g.name+' · '+g.category,g.id));
   function previewGift(){
@@ -68,12 +69,14 @@
     form.elements.gift.value=item?.gift||'';
     previewGift();
     greeting.load(item,day);
+    reply.reset(item);
     find('[data-delete]').hidden=!item;
     form.hidden=false;
     form.elements.title.focus();
   }
   function render(){
     error.textContent='';
+    reply.clear();
     form.hidden=true;
     let data;
     try{data=read();}catch{error.textContent='無法讀取日曆資料';return;}
@@ -118,7 +121,7 @@
   };
   find('[data-today]').onclick=()=>{day=today();render();};
   find('[data-add]').onclick=()=>edit(null);
-  find('[data-cancel]').onclick=()=>{form.hidden=true;};
+  find('[data-cancel]').onclick=()=>{reply.clear();form.hidden=true;};
   function change(item){
     const ok=write(data=>{
       if(!editing){data.events.push(item);return;}
@@ -136,13 +139,13 @@
     const card=greeting.value();
     if(card && !greeting.draw()){error.textContent='請減少賀卡換行';return;}
     if(editing?.card && !card && !confirm('移除此活動的賀卡？')) return;
-    change({...editing,card,gift:fields.gift.value,id:editing?.id||crypto.randomUUID(),title,kind:fields.kind.value,date:fields.date.value,yearly:fields.yearly.checked});
+    change({...editing,card,reply:reply.value(),gift:fields.gift.value,id:editing?.id||newId(),title,kind:fields.kind.value,date:fields.date.value,yearly:fields.yearly.checked});
   };
   find('[data-delete]').onclick=()=>{
     if(editing && confirm('刪除「'+editing.title+'」及其重複活動和賀卡？無法復原。')) change(null);
   };
   find('[data-close]').onclick=()=>dialog.close();
-  dialog.onclose=()=>{greeting.clear();editing=null;form.reset();find('#event-list').replaceChildren();find('#event-grid').replaceChildren();};
+  dialog.onclose=()=>{reply.clear();greeting.clear();editing=null;form.reset();find('#event-list').replaceChildren();find('#event-grid').replaceChildren();};
   document.querySelector('#event-open').onclick=()=>{day=today();render();dialog.showModal();};
   window.addEventListener('storage',e=>{if(e.key===key){reminder();if(dialog.open && form.hidden)render();}});
   document.addEventListener('visibilitychange',reminder);
