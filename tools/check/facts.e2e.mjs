@@ -667,18 +667,22 @@ try {
   await editor.waitForFunction(() => YWCreate.S.view === 'done');
   assert.equal((await counts())[0], originalCounts[0] + 1);
   assert.deepEqual(await originalData(), originalRow);
-  const batch = [null, { name: '雲河', personality: '隨和' }, { name: ' 小澄 ' }, { name: '雲河' },
-    { spec: 'chara_card_v2', data: { name: '晴空', first_mes: '早上好' } }];
+  const batch = [null, { name: '雲河', personality: '隨和', character_book: {
+      name: '雲端', character: result.firstId, entries: [{ keys: ['山','河'], content: '白雲', enabled: true, regex: true }] } }, { name: ' 小澄 ' }, { name: '雲河' },
+    { spec: 'chara_card_v2', data: { name: '晴空', first_mes: '早上好', character_book: {
+        name: '晴日', entries: { x: { content: '晨光', constant: true } } } } }];
   await editor.evaluate(() => { YWCreate.S.view = 'import'; YWCreate.S.imp = null; YWCreate.render(); });
   await creator.locator('[data-imp]').fill(JSON.stringify(batch));
   await creator.locator('[data-act="imptext"]').click();
+  assert.equal(await creator.locator('[data-import-books]').isChecked(), false);
+  await creator.locator('[data-import-books]').check();
   const runBatch = creator.locator('[data-act="impbatch"]'), priorBatch = await counts();
   page.once('dialog', d => d.dismiss());
   await runBatch.click();
   assert.deepEqual(await counts(), priorBatch);
   page.once('dialog', d => d.accept());
   await runBatch.click();
-  await creator.getByText('5 · 晴空 · 已建立').waitFor();
+  await creator.getByText('5 · 晴空 · 已建立，世界書草稿 1 條').waitFor();
   assert.equal((await counts())[0], priorBatch[0] + 2);
   const batchRows = creator.locator('[data-batch-results]');
   assert.equal(await batchRows.getByText('略過，同名角色', {exact:false}).count(), 2);
@@ -688,6 +692,18 @@ try {
   await creator.getByText('5 · 晴空 · 略過，同名角色').waitFor();
   assert.equal((await counts())[0], priorBatch[0] + 2);
   assert.deepEqual(await originalData(), originalRow);
+  const bookResult = await page.evaluate(async () => {
+    const db = YWVecMem._app().db;
+    const books = (await (await fetch('/api/world-studio')).json()).books;
+    return books.filter(b => ['雲端','晴日'].includes(b.title)).map(b => ({
+      name: db.get('SELECT name FROM characters WHERE id = ?', b.character).name,
+      title: b.title, enabled: b.enabled, entry: b.entries[0]
+    }));
+  });
+  assert.deepEqual(bookResult.map(b => [b.name, b.title, b.entry.content]), [['雲河','雲端','白雲'],['晴空','晴日','晨光']]);
+  assert.ok(bookResult.every(b => !b.enabled && !b.entry.enabled && !b.entry.regex && b.entry.imported));
+  assert.equal(bookResult[0].entry.keys, '山,河');
+  assert.equal(bookResult[1].entry.constant, true);
   assert.deepEqual(errors, []);
   console.log('聊天建議隔離、略過、確認、提示詞、變更歷史、清空與版本鏈刪除通過');
 } finally {

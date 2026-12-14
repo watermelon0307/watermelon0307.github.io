@@ -22808,6 +22808,20 @@ function ywKinCtx(e) {
   return `（${ywKinTag}提醒：${e}和對方只有家人之間的親情；上面的情境若帶到戀愛、曖昧、吃醋或親密的方向，一律改成家人之間的版本。）`;
 }
 // 自接 API 只給微光（含）以上的會員：沒資格又登入了官方時，不管預設或角色指定哪個服務商，都改用「餘溫官方」（yw-official.js 的 locked()）
+function ywCardBook(raw, name) {
+  const rows = Array.isArray(raw) ? raw : Object.values(raw?.entries || {});
+  if (!rows.length || rows.length > 10000) throw Error();
+  const entries = rows.map(row => {
+    if (typeof row?.content !== "string" || !row.content.trim()) throw Error();
+    return {
+      id: Ze("entry_"), title: String(row.title || row.comment || row.name || row.content.slice(0, 16)),
+      keys: String(row.keys || row.key || row.keywords || ""), content: row.content,
+      category: "世界觀", enabled: false, imported: true, constant: row.constant === true,
+      scan: 4, prob: 100, priority: 50, order: 0, position: 1, depth: 3, limit: 2048, sticky: 0, cooldown: 0
+    };
+  });
+  return { id: Ze("book_"), title: String(raw.title || raw.name || name + "的世界書"), type: "原創世界", enabled: false, entries };
+}
 function ywHistoryPlan(raw) {
   const scanner = ywPM(), list = [], changes = [];
   let redacted = 0, truncated = 0;
@@ -42805,8 +42819,23 @@ function zUA(e) {
     const d = _E({ age: E.data?.age, relation: E.data?.relation, growth: E.data?.growth, kind: E.kind === "memorial" ? "memorial" : "custom" });
     if (d) return c.json({ error: d }, 400);
     E.data && I(E.data.frame) && delete E.data.frame, E.data && E.data.frame !== void 0 && !h3(E.data.frame, g) && delete E.data.frame, E.data && E.data.frameFit !== void 0 && (E.data.frameFit = RF(E.data.frameFit)), E.data && I(E.data.cover) && delete E.data.cover;
-    const f = H1(A, { name: E.name.trim(), kind: E.kind === "memorial" ? "memorial" : "custom", avatar: E.avatar ?? null, data: E.data });
-    return c.json({ character: f, conversationId: Rt(A, f.id).id });
+    let book;
+    if (E.cardBook !== undefined) {
+      try { book = ywCardBook(E.cardBook, E.name.trim()); }
+      catch { return c.json({ error: "世界書格式有誤或超過一萬條，請檢查或取消匯入世界書" }, 400); }
+    }
+    return A.db.tx(() => {
+      const f = H1(A, { name: E.name.trim(), kind: E.kind === "memorial" ? "memorial" : "custom", avatar: E.avatar ?? null, data: E.data });
+      if (book) {
+        const studio = A.db.getSetting("world.studio", { revision: 0, books: [], budget: 2048 });
+        book.character = f.id;
+        studio.books.push(book);
+        studio.revision++;
+        if (JSON.stringify(studio).length > 8000000) throw Error("世界書容量不足");
+        A.db.setSetting("world.studio", studio);
+      }
+      return c.json({ character: f, conversationId: Rt(A, f.id).id, bookCount: book?.entries.length });
+    });
   }), i.get("/api/characters/:id", (c) => {
     const E = zA(A.db, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);

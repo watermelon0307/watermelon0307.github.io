@@ -903,6 +903,7 @@
     main.innerHTML = '<div class="cr-done"><div class="av" data-img="' + esc(x.avatar || '') + '"><span class="mono">' + mono(x.name) + '</span></div><h2>' + esc(x.name) + ' 住進來了</h2>' +
       '<p>' + (x.opening ? 'TA 已經傳了第一句話給你。' : '去打個招呼吧。') + (x.growth === false ? '養成模式關著：通話、視訊都可以直接用。' : '關係會跟著你們的相處慢慢往前走。') + '</p>' +
       (x.id && EXT.acts.cset ? '<p class="cr-note">之後想改名字、頭像、人設，按下面的「角色設定」；在聊天室點 TA 的頭像也找得到。</p>' : '') +
+      (x.bookCount ? '<p class="cr-note">已匯入世界書草稿 ' + x.bookCount + ' 條，確認後可到世界書啟用。</p>' : '') +
       (x.failedMemories ? '<p class="cr-warn" role="alert">角色已建立，有 ' + x.failedMemories + ' 則初始記憶未確認寫入。請到記憶館核對後補上，不必重新建立角色。</p>' : '') +
       (x.truncated ? '<p class="cr-warn">聊天記錄截短 ' + x.truncated + ' 則。</p>' : '') +
       (x.skipped || x.redacted ? '<p class="cr-warn">聊天記錄略過 ' + (x.skipped || 0) + ' 則，遮蔽敏感內容 ' + (x.redacted || 0) + ' 則。</p>' : '') +
@@ -1209,6 +1210,11 @@
     if (err) { toast(err); if (!d.name.trim()) { if (S.view === 'quick') d.step = 0; else d.sec = 'basic'; render(); } return; }
     var p = toPayload(d);
     if (!reviewCharacter(p.data)) return;
+    var source = S.view === 'import' && cardSources.get(S.imp.parsed);
+    if (source && main.querySelector('[data-import-books]:checked')) {
+      var book = embeddedBook(source.cards[source.index]);
+      if (book) p.cardBook = book;
+    }
     if (d.imported) {
       var view = S.view, count, original = S.imp && S.imp.parsed;
       S.busy = 'checking';
@@ -1220,9 +1226,10 @@
       if (count !== 0 && !confirm((count === null ? '無法核對同名角色。' : '已有 ' + count + ' 位名為「' + p.name + '」的角色。') +
         '要另外建立一位嗎？原角色不會被覆蓋。')) return;
     }
-    var failedMemories = 0;
+    var failedMemories = 0, bookCount = 0;
     S.busy = 'create'; render();
     api('/api/characters', { body: p }).then(function (r) {
+      bookCount = r && r.bookCount;
       var ch = r && r.character, conv = r && r.conversationId;
       if (!ch || !ch.id) throw new Error('沒有建立成功');
       var mems = d.memories.map(function (m) { return String(m || '').trim(); }).filter(Boolean).slice(0, 12);
@@ -1263,7 +1270,7 @@
       dropDraft(d.id);
       try { localStorage.setItem('warmth.create.done', '1'); } catch (e) { /* 略過 */ }
       if (EXT.created) { try { EXT.created(x.ch, d); } catch (e) { /* 略過：沒記到建立時的內容，角色設定會從角色資料讀回來 */ } }
-      S.done = { failedMemories: failedMemories, id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, skipped: x.skipped, truncated: x.truncated, redacted: x.redacted, histErr: x.histErr || '' };
+      S.done = { bookCount: bookCount, failedMemories: failedMemories, id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, skipped: x.skipped, truncated: x.truncated, redacted: x.redacted, histErr: x.histErr || '' };
       S.busy = ''; S.view = 'done'; render();
       if (d.pub) publishLib(d, x.ch, S.done);
     }).catch(function (e) {
@@ -1358,10 +1365,14 @@
     cardSources.set(draft, { input: input, cards: cards, index: index, image: image });
     return draft;
   }
+  function embeddedBook(card) {
+    return card && ((card.data && card.data.character_book) || card.character_book);
+  }
   async function importCardBatch() {
     var state = S.imp, source = state && cardSources.get(state.parsed);
     if (S.busy || !source || source.cards.length < 2) return;
-    if (!confirm('將逐張私人建立 ' + source.cards.length + ' 張卡中的新角色。同名、格式錯誤與需單獨匯入的卡會略過。此步只建立角色，不套用世界書或個人設定。')) return;
+    var withBooks = !!main.querySelector('[data-import-books]:checked');
+    if (!confirm('將逐張私人建立 ' + source.cards.length + ' 張卡中的新角色。同名、格式錯誤與需單獨匯入的卡會略過。' + (withBooks ? '一併匯入各卡的世界書為停用草稿。' : '不匯入世界書。') + '不套用個人設定。')) return;
     S.busy = 'card-batch';
     var results = main.querySelector('[data-batch-results]');
     var controls = Array.from(main.querySelectorAll('button,select,input,textarea')).filter(function (el) { return !el.disabled; });
@@ -1387,12 +1398,13 @@
           var err = validate(draft);
           if (err) { row.textContent += '略過，' + err; continue; }
           var payload = toPayload(draft);
+          if (withBooks && embeddedBook(card)) payload.cardBook = embeddedBook(card);
           if (!reviewCharacter(payload.data)) { row.textContent += '略過，已取消'; continue; }
           sent = true;
           seen.add(key);
           var response = await api('/api/characters', { method: 'POST', body: payload });
           if (!response || !response.character || !response.character.id) throw Error();
-          row.textContent += '已建立';
+          row.textContent += '已建立' + (response.bookCount ? '，世界書草稿 ' + response.bookCount + ' 條' : '');
           if (EXT.created) {
             try { EXT.created(response.character, draft); } catch (ignore) { row.textContent += '，表單副本未儲存'; }
           }
@@ -1423,6 +1435,7 @@
       if (i !== source.index && nameKey(p.name) && nameKey(cardName(card)) === nameKey(p.name)) matches.push(i + 1);
       return matches;
     }, []);
+    if (source.cards.some(embeddedBook)) selection += '<p><label><input type="checkbox" data-import-books> 直接或批次建立時，匯入對應世界書為停用草稿</label></p><p class="cr-hint">只取名稱、內容、關鍵詞與常駐標記。請到世界書檢查後再啟用書本與詞條。</p>';
     if (source.cards.length > 1) selection += '<button type="button" class="cr-btn" data-act="impbatch">批次私人建立 · 略過同名</button><div role="status" data-batch-results></div>';
     return selection + '<p role="status" class="cr-warn" data-card-duplicate></p>' +
       (same.length ? '<p class="cr-warn">同一檔案的第 ' + same.join('、') + ' 張卡也使用這個名稱。</p>' : '') + '<details><summary>欄位對照與來源</summary>' + rows.map(function (row) {
