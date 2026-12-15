@@ -872,3 +872,15 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 聞人翊懸 | /avatars/wushan-yixuan.png | [B 站「五行看點」混戰！一觸即發](https://i0.hdslb.com/bfs/archive/2fc8feac7828ea71072b1cd14de6dae2ed6898c1.png) |
 | 申屠子夜 | /avatars/wushan-ziye.png | [B 站「五行看點」又帥又能打的古風美男](https://i0.hdslb.com/bfs/archive/5db89f3fb1c74674ed5263732e6d0c994cd314e6.png) |
 | 容成墨熙 | /avatars/wushan-moxi.png | [B 站「五行看點」五行齊出鎮壓結界](https://i0.hdslb.com/bfs/archive/dc12ed2cc47cecbbc317f59ecb8bee30aec818c0.png) |
+
+## 《靈籠》馬克、冉冰、白月魁
+
+藝畫開天製作。時間與配音參考 B 站[第一季](https://www.bilibili.com/bangumi/play/ss22088)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=22088)、[第二季](https://www.bilibili.com/bangumi/play/ss46585)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=46585)。人物履歷、身高和白月魁經歷的時代另參考[作品人物表](https://zh.wikipedia.org/wiki/灵笼)、Bangumi [馬克](https://bgm.tv/character/112773)、[冉冰](https://bgm.tv/character/112774)、[白月魁](https://bgm.tv/character/112775)。三人的本篇歲數均未核實。聲音課、洗衣房、三篇短篇與角色對話是二創。
+
+頭像依次取自 B 站第一季高能速看[馬克](https://www.bilibili.com/bangumi/play/ep742950)、[冉冰](https://www.bilibili.com/bangumi/play/ep742939)與第二季[第 9 集](https://www.bilibili.com/bangumi/play/ep1726637)的動畫畫面。保留原始 PNG 和文字，透過 CSS 調整顯示位置。圖片權利歸原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫畫面 |
+|---|---|---|
+| 馬克 | /avatars/linglong-marc.png | [B 站第一季高能速看「拜託，這才是我心中英雄的樣子！」](https://i0.hdslb.com/bfs/archive/e1f0c1faa4703e612972099160b6b7263483c723.png) |
+| 冉冰 | /avatars/linglong-ranbing.png | [B 站第一季高能速看「向著未知的夜空出發」](https://i0.hdslb.com/bfs/archive/e0e63b213641fc5d0aff297b5328db29a603cdf2.png) |
+| 白月魁 | /avatars/linglong-bai.png | [B 站第二季第 9 集「影燼殘灰」](https://i0.hdslb.com/bfs/archive/a229f5f7467a85e5953213c4aca6667aca25bde9.png) |

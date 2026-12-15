@@ -1530,5 +1530,49 @@
     "ageNotes": {
       "moxi": "人物條目列 28 歲，動畫本篇歲數待核對"
     }
+  },
+  "linglong": {
+    "title": "靈籠",
+    "en": "Ling Cage",
+    "author": "藝畫開天",
+    "credit": "藝畫開天製作的動畫",
+    "world": "doom",
+    "labels": {
+      "s1422": "B 站第一季高能速看「拜託，這才是我心中英雄的樣子！」",
+      "s1411": "B 站第一季高能速看「向著未知的夜空出發」",
+      "s2009": "B 站第二季第 9 集「影燼殘灰」"
+    },
+    "profiles": {
+      "marc": {
+        "zhCast": "李元韜（第一季）、圖特哈蒙（第二季）",
+        "height": "192 公分"
+      },
+      "ranbing": {
+        "zhCast": "陶典（第一季）",
+        "height": "165 公分"
+      },
+      "bai": {
+        "zhCast": "夏一可（第二季）",
+        "height": "172 公分"
+      }
+    },
+    "sources": {
+      "s1422": "https://i0.hdslb.com/bfs/archive/e1f0c1faa4703e612972099160b6b7263483c723.png",
+      "s1411": "https://i0.hdslb.com/bfs/archive/e0e63b213641fc5d0aff297b5328db29a603cdf2.png",
+      "s2009": "https://i0.hdslb.com/bfs/archive/a229f5f7467a85e5953213c4aca6667aca25bde9.png"
+    },
+    "count": 3,
+    "chapters": true,
+    "category": "fantasy",
+    "portraitFocus": {
+      "marc": 22,
+      "ranbing": 22,
+      "bai": 72
+    },
+    "imageCredit": "馬克及冉冰取第一季燈塔時期，白月魁取第二季龍骨村時期。洗衣房、聲音課及三篇短篇均為二創。配音依 B 站各季演員表。頭像取自 B 站動畫片段與正片封面，保留原圖文字",
+    "imageFormat": "png",
+    "ageNotes": {
+      "bai": "曾在舊世界任腦科學家，經歷災變至今，確切歲數待核對"
+    }
   }
 }

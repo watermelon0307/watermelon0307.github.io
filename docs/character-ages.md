@@ -1,10 +1,15 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 217 人。56 張卡列單一歲數，16 張有約數、時期、學年或外貌說明，145 張待核對。
+圖鑑共 220 人。56 張卡列單一歲數，17 張有約數、時期、學年或外貌說明，147 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [靈籠](https://watermelon0307.github.io/roles/?work=linglong) · 3 位
+
+- **補充說明**　[白月魁](https://watermelon0307.github.io/roles/?work=linglong#official_linglong_bai)　曾在舊世界任腦科學家，經歷災變至今，確切歲數待核對
+- **待核對**　[馬克](https://watermelon0307.github.io/roles/?work=linglong#official_linglong_marc)、[冉冰](https://watermelon0307.github.io/roles/?work=linglong#official_linglong_ranbing)
 
 ## [霧山五行](https://watermelon0307.github.io/roles/?work=wushan) · 3 位
 

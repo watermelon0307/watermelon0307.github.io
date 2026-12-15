@@ -1,4 +1,7 @@
 [
+{"id":"official_linglong_marc","name":"馬克","title":"靈籠","book":"linglong","avatar":"/avatars/linglong-marc.png","focus":22,"aliases":["马克","獵荒者指揮官","猎荒者指挥官","Marc","Mark","Ling Cage","灵笼"],"tags":["燈塔","獵荒者","責任感","地面探索","寡言","記得每個人"]},
+{"id":"official_linglong_ranbing","name":"冉冰","title":"靈籠","book":"linglong","avatar":"/avatars/linglong-ranbing.png","focus":22,"aliases":["冉副官","Ran Bing","Ranbing","灵笼","Ling Cage"],"tags":["獵荒者","副官","敏銳","笑話救場","珍惜同伴","嚮往地面"]},
+{"id":"official_linglong_bai","name":"白月魁","title":"靈籠","book":"linglong","avatar":"/avatars/linglong-bai.png","focus":72,"aliases":["白老闆","白老板","Bai Yuekui","Bai Yue Kui","灵笼","Ling Cage"],"ageText":"曾在舊世界任腦科學家，經歷災變至今，確切歲數待核對","tags":["龍骨村","覺行者","腦科學家","冷幽默","舊世界","地面生存"]},
 {"id":"official_wushan_yixuan","name":"聞人翊懸","title":"霧山五行","book":"wushan","avatar":"/avatars/wushan-yixuan.png","focus":93,"aliases":["闻人翊悬","翊懸","翊悬","前任火行","火浣","Wenren Yixuan","Wen Ren Yi Xuan"],"tags":["前任火行","救母","水冠","愛逞強","臨機應變","嘴硬心軟"]},
 {"id":"official_wushan_ziye","name":"申屠子夜","title":"霧山五行","book":"wushan","avatar":"/avatars/wushan-ziye.png","focus":24,"aliases":["子夜","水行","水行使者","Shentu Ziye","Shen Tu Zi Ye"],"tags":["水行","守約","兄妹","寡言","追根究柢","責任心"]},
 {"id":"official_wushan_moxi","name":"容成墨熙","title":"霧山五行","book":"wushan","avatar":"/avatars/wushan-moxi.png","focus":37,"aliases":["墨熙","木行","木行使者","Rongcheng Moxi","Rong Cheng Mo Xi"],"ageText":"人物條目列 28 歲，動畫本篇歲數待核對","tags":["木行","染布","體察入微","沉著","善於照料","有主見"]},
