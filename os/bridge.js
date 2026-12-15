@@ -67,7 +67,7 @@
       function check(event) {
         if (changed || (event?.type==='storage' && event.key && event.key!=='yowen_session')) return;
         const id=event?.type==='yowen:logout' ? '' : (event?.detail?.id || draftOwner());
-        if (id===owner && draftOwner()===owner) return;
+        if (currentDraftProfile() && id===owner && draftOwner()===owner) return;
         changed=true;
         listener();
       }
@@ -1451,6 +1451,7 @@
     confirmMessage: confirmMessage,
     draftRecovery: draftRecovery,
     draftStore: draftStore,
+    isCurrentProfile: currentDraftProfile,
     draftOwner: draftOwner,
     conversationIntent: conversationIntent,
     draftChecksum: draftChecksum,

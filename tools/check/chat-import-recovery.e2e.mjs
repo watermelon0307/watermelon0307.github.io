@@ -44,15 +44,18 @@ try {
     await p.waitForFunction(()=>!YWCreate.S.busy);
   };
   async function enter(id='reader', local=true) {
+    // 登入後由新頁面綁定帳號。舊頁面即使重新開啟草稿也不可讀到新帳號的紀錄。
+    await p.evaluate(id=>localStorage.setItem('yowen_session',JSON.stringify({id})),id);
+    if (!(await p.evaluate(()=>YWIdn.isCurrent()))) assert.equal(await saved(),'');
     await p.reload();
-    await p.evaluate(([id,local])=>{
-      localStorage.setItem('yowen_session',JSON.stringify({id}));
+    assert.equal(await p.evaluate(()=>YWIdn.isCurrent()),true);
+    await p.evaluate(local=>{
       if (local) WOS.localDrafts(true);
       WOS.api = window.mockImport;
       window.ywMind = {pm:{secrets:value=>({hard:value==='敏感',clean:value})}};
       window.confirm = () => window.answer;
       YWCreate.EXT.acts.ds();
-    }, [id,local]);
+    }, local);
   }
   async function load(text=original) {
     await p.locator('[data-x="ds.paste"]').fill(text);

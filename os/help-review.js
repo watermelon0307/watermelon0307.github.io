@@ -87,7 +87,8 @@
   const W = window.WOS;
   // 保留舊版功能驗收鍵，兩份紀錄使用獨立儲存區，不互相換算完成率。
   let groups, title, prefix;
-  const key = () => prefix + JSON.stringify(W?.draftOwner?.() || '');
+  const current = () => (W?.isCurrentProfile?.() ?? window.YWIdn?.isCurrent?.()) !== false;
+  const key = () => !current() ? null : prefix + JSON.stringify(W?.draftOwner?.() || '');
   let owner, saved, revision = 0;
   function add(parent,tag,text) {
     const node = document.createElement(tag);
@@ -145,12 +146,16 @@
   function display(state, error='') {
     saved = state;
     revision++;
-    for (const [id,box] of boxes) box.checked = saved.has(id);
+    for (const [id,box] of boxes) {
+      box.checked = saved.has(id);
+      box.disabled = !owner;
+    }
+    $('copy').disabled = !owner;
     for (const {count,rows} of sections) count.textContent = rows.filter(([id])=>saved.has(id)).length + ' / ' + rows.length;
     progress.value = saved.size;
     $('percent').textContent = Math.round(100 * progress.value / progress.max) + '%';
     $('summary').textContent = '手動驗收進度　' + saved.size + ' / ' + boxes.size;
-    $('clear').disabled = !saved.size && !error;
+    $('clear').disabled = !owner || (!saved.size && !error);
     warning.hidden = !error;
     warning.textContent = error;
     manual.hidden = true;
@@ -159,11 +164,12 @@
   }
   function refresh() {
     owner = key();
+    if (!owner) return display(new Set(), '帳號已切換。請重新開啟頁面，載入目前帳號的驗收紀錄。');
     try { display(read()); }
     catch { display(new Set(), '讀不到這份驗收紀錄，已保留原資料。可重開頁面，或確認後重設清單。'); }
   }
   function change(box) {
-    if (owner !== key()) { refresh(); return; }
+    if (!owner || owner !== key()) { refresh(); return; }
     let next;
     try {
       if (box) {
@@ -183,7 +189,7 @@
     if (confirm('清除目前身分在此裝置上的「' + title + '」紀錄？另一份清單和新手教學會保留。')) change(null);
   };
   $('copy').onclick = async () => {
-    if (owner !== key()) { refresh(); return; }
+    if (!owner || owner !== key()) { refresh(); return; }
     const version = revision;
     const lines = ['餘溫 WARMTH｜' + title, $('summary').textContent + '　' + $('percent').textContent];
     groups.forEach(([title,rows],i)=>{
@@ -193,11 +199,11 @@
     const text = lines.join('\n');
     try {
       await navigator.clipboard.writeText(text);
-      if (version !== revision) return;
+      if (version !== revision || owner !== key()) return;
       manual.hidden = true;
       $('copy-result').textContent = '已複製全部 ' + boxes.size + ' 項與勾選狀態。';
     } catch {
-      if (version !== revision) return;
+      if (version !== revision || owner !== key()) return;
       manual.value = text;
       manual.hidden = false;
       manual.focus();
@@ -238,7 +244,7 @@
     W.handleBack = function () { return back() || prior.apply(this, arguments); };
   }
   window.addEventListener('storage',e=>{
-    if (!panel.hidden && (e.key === null || e.key === owner || e.key === 'yowen_session')) refresh();
+    if (!panel.hidden && (e.key === null || e.key === owner || e.key === 'yowen_session' || e.key === 'yowen_supabase_auth_v1')) refresh();
   });
   window.addEventListener('pageshow',()=>{ if (!panel.hidden) refresh(); });
 })();

@@ -83,6 +83,11 @@ try {
     return (await job).stale;
   }),true);
   assert.equal((await current()).priv,false);
+  assert.deepEqual(await page.evaluate(async()=>{
+    const next = YWPreferences.proactive({aiChats:true});
+    if (ops.length > 4) ops[4].resolve({aiChats:true});
+    return [(await next).stale,ops.length];
+  }), [true,4]);
   console.log('✓ 私下聊天未確認前不變更、連點只送一次、失聯提示、舊回覆與換帳號均不覆蓋');
   const failure = await page.evaluate(()=>{
     const inst=WOS.instance(), savedAt=inst.state.savedAt;

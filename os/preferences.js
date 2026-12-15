@@ -108,23 +108,29 @@
   }
   // 只接受後端回覆的 aiChats。尚未完成的讀取不能取代後來的寫入。
   let version = 0, pending;
+  const current = () => (root.WOS.isCurrentProfile?.() ?? root.YWIdn?.isCurrent?.()) !== false;
   function owner() { return root.WOS.draftOwner(); }
   async function proactive(body) {
+    if (!current()) return {stale:true};
     const account = owner();
     if (pending) {
       if (body) throw Error('另一項設定正在儲存');
       await pending.catch(()=>{});
-      if (account !== owner()) throw Error('帳號已變更');
+      if (!current() || account !== owner()) return {stale:true};
     }
     const turn = ++version;
+    const stale = () => !current() || account !== owner() || turn !== version;
     const request = root.WOS.api('/api/proactive', body ? {method:'PUT',body} : {});
     if (body) pending = request;
     try {
       const data = await request;
-      if (account !== owner() || turn !== version) return {stale:true};
+      if (stale()) return {stale:true};
       if (!data || (typeof body?.aiChats === 'boolean' && data.aiChats !== body.aiChats)) throw Error('未確認私下聊天設定');
       const cached = typeof data.aiChats !== 'boolean' || save({priv:data.aiChats});
       return {data,cached};
+    } catch (error) {
+      if (stale()) return {stale:true};
+      throw error;
     } finally { if (pending === request) pending = null; }
   }
   root.YWPreferences = Object.freeze({read,save,low,setLow,chat,desktopNames,notifications,quiet,migrateMessages,proactive});

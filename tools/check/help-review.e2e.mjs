@@ -97,6 +97,8 @@ try {
   await count(a,2,21);
   await b.evaluate(()=>localStorage.setItem('yowen_session',JSON.stringify({id:'priority-test'})));
   await count(a,0,21);
+  assert(await first.isDisabled() && await copy.isDisabled() && await reset.isDisabled());
+  assert.match(await a.locator('#hp-save-error').innerText(),/帳號已切換/);
   await b.evaluate(()=>localStorage.removeItem('yowen_session'));
   await count(a,2,21);
   a.once('dialog',d=>d.accept());
@@ -126,6 +128,10 @@ try {
   await count(a,37);
   await b.evaluate(()=>localStorage.setItem('yowen_session',JSON.stringify({id:'demo'})));
   await count(a,0);
+  assert(await first.isDisabled());
+  await a.reload();
+  await a.locator('#hp-review-toggle').click();
+  await count(a,0);
   await first.check();
   await count(a,1);
   await a.evaluate(()=>{
@@ -140,7 +146,14 @@ try {
   assert(await first.isChecked());
   assert(!await a.locator('input[value=memory]').isChecked());
   await alt.close();
-  await b.evaluate(()=>localStorage.removeItem('yowen_session'));
+  await b.evaluate(()=>{
+    localStorage.removeItem('yowen_session');
+    localStorage.removeItem('yowen_supabase_auth_v1');
+  });
+  await count(a,0);
+  assert(await first.isDisabled());
+  await a.reload();
+  await a.locator('#hp-review-toggle').click();
   await count(a,37);
   a.once('dialog',d=>d.accept());
   await reset.click();
