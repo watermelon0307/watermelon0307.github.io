@@ -3396,5 +3396,65 @@
       "lakan": "第 16 集・分集劇照 5"
     },
     "imageCredit": "採電視動畫第一季至第二季第 29 集月精靈之舞。原作初期、對外自稱和推定歲數分列，不能一律視為當集實齡。頭像保留官網分集劇照"
+  },
+  "violet": {
+    "title": "紫羅蘭永恆花園",
+    "en": "Violet Evergarden",
+    "credit": "曉佳奈原作，京都動畫製作的電視動畫",
+    "author": "曉佳奈",
+    "dialogues": true,
+    "count": 5,
+    "world": "fantasy",
+    "category": "fantasy",
+    "nation": "日本",
+    "students": [
+      "violet"
+    ],
+    "profiles": {
+      "violet": {
+        "cast": "石川由依"
+      },
+      "gilbert": {
+        "cast": "浪川大輔"
+      },
+      "claudia": {
+        "cast": "子安武人"
+      },
+      "cattleya": {
+        "cast": "遠藤綾"
+      },
+      "benedict": {
+        "cast": "內山昂輝"
+      }
+    },
+    "ageNotes": {
+      "violet": "電視動畫初登場推定約 14 歲，出生年月不詳",
+      "gilbert": "人物資料列 29 歲，戰時回憶跨年，當幕未明說",
+      "claudia": "人物資料列 31 歲，電視版當期未明說",
+      "cattleya": "戰後已任資深代筆人，電視版未明示歲數",
+      "benedict": "戰後任職的青年郵差，電視版未明示歲數"
+    },
+    "portraitFocus": {
+      "violet": 50,
+      "gilbert": 27,
+      "claudia": 22,
+      "cattleya": 24,
+      "benedict": 100
+    },
+    "sources": {
+      "violet": "https://tv.violet-evergarden.jp/img/story/07/03.jpg",
+      "gilbert": "https://tv.violet-evergarden.jp/img/story/08/01.jpg",
+      "claudia": "https://tv.violet-evergarden.jp/img/story/01/03.jpg",
+      "cattleya": "https://tv.violet-evergarden.jp/img/story/02/05.jpg",
+      "benedict": "https://tv.violet-evergarden.jp/img/story/12/01.jpg"
+    },
+    "labels": {
+      "violet": "第 7 集・分集劇照 3",
+      "gilbert": "第 8 集・分集劇照 1",
+      "claudia": "第 1 集・分集劇照 3",
+      "cattleya": "第 2 集・分集劇照 5",
+      "benedict": "第 12 集・分集劇照 1"
+    },
+    "imageCredit": "採 2018 年電視動畫。基爾伯特停在第 8、9 集回憶的戰時，其餘四人至第 13 集航空祭。原圖取自官網分集劇照，人物資料所列年齡不一律等同畫面當期實齡"
   }
 }

@@ -1334,3 +1334,19 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 小蘭 | /avatars/kusuri-xiaolan.jpg | [第 26 集・分集劇照 5](https://kusuriyanohitorigoto.jp/season2/episodes/img/26/5.jpg) |
 | 子翠 | /avatars/kusuri-shisui.jpg | [第 25 集・分集劇照 1](https://kusuriyanohitorigoto.jp/season2/episodes/img/25/1.jpg) |
 | 羅漢 | /avatars/kusuri-lakan.jpg | [第 16 集・分集劇照 5](https://kusuriyanohitorigoto.jp/season1/episodes/img/16/5.jpg) |
+
+## 紫羅蘭永恆花園｜2018 年電視動畫
+
+[製作與配音](https://tv.violet-evergarden.jp/staffcast/)、[人物介紹](https://tv.violet-evergarden.jp/character/)、[世界設定](https://tv.violet-evergarden.jp/world/)、[第 1 至 13 集劇情與劇照](https://tv.violet-evergarden.jp/story/)。基爾伯特採第 8、9 集回憶裡的戰時視角。其餘四人以第 13 集航空祭為界。貝內迪克特取第 12 集雙人照右側的郵差。未將小說外傳或劇場版後日談當成電視版已發生的經歷。人物解讀、個人感受與對話為二創。
+
+[日文人物資料](https://ja.wikipedia.org/wiki/ヴァイオレット・エヴァーガーデン)記薇爾莉特在電視版初登場約十四歲，並記基爾伯特初遇她時的年齡。基爾伯特二十九、克勞迪亞三十一只依[中文人物資料](https://zh.wikipedia.org/zh-tw/紫羅蘭永恆花園)另註，沒有套用到每個回憶片段。官網人物介紹未列五人的生日與歲數。嘉德麗雅、貝內迪克特只記劇中階段。上述補充資料混有其他版本內容及劇透。
+
+©暁佳奈・京都アニメーション／ヴァイオレット・エヴァーガーデン製作委員会。保留官網 JPEG 原圖，以 CSS 調整卡片取景。未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 薇爾莉特 | /avatars/violet-violet.jpg | [第 7 集・分集劇照 3](https://tv.violet-evergarden.jp/img/story/07/03.jpg) |
+| 基爾伯特 | /avatars/violet-gilbert.jpg | [第 8 集・分集劇照 1](https://tv.violet-evergarden.jp/img/story/08/01.jpg) |
+| 克勞迪亞 | /avatars/violet-claudia.jpg | [第 1 集・分集劇照 3](https://tv.violet-evergarden.jp/img/story/01/03.jpg) |
+| 嘉德麗雅 | /avatars/violet-cattleya.jpg | [第 2 集・分集劇照 5](https://tv.violet-evergarden.jp/img/story/02/05.jpg) |
+| 貝內迪克特 | /avatars/violet-benedict.jpg | [第 12 集・分集劇照 1](https://tv.violet-evergarden.jp/img/story/12/01.jpg) |
