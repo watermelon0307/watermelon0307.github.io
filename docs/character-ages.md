@@ -1,6 +1,6 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 256 人。61 張卡列單一歲數，97 張有約數、時期、學年或外貌說明，98 張待核對。
+圖鑑共 256 人。61 張卡列單一歲數，113 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
@@ -116,7 +116,11 @@
 
 ## [非人哉](https://watermelon0307.github.io/roles/?work=feiren) · 5 位
 
-- **待核對**　[九月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_jiuyue)、[敖烈](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_aolie)、[哪吒](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_nezha)、[哮天](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_xiaotian)、[十一月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_shiyi)
+- **補充說明**　[九月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_jiuyue)　人物條目列 1808 年生，約兩百多歲，動畫當年歲數未明
+- **補充說明**　[敖烈](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_aolie)　兩千多歲，已完成西行
+- **補充說明**　[哪吒](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_nezha)　三千多歲，本作以小學生的樣貌生活
+- **補充說明**　[十一月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_shiyi)　兩百多歲，九月的哥哥
+- **待核對**　[哮天](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_xiaotian)
 
 ## [凸變英雄X](https://watermelon0307.github.io/roles/?work=herox) · 10 位
 
@@ -132,17 +136,27 @@
 
 ## [全職高手](https://watermelon0307.github.io/roles/?work=kavatar) · 6 位
 
-- **待核對**　[葉修](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_yexiu)、[黃少天](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_shaotian)、[喻文州](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_wenzhou)、[蘇沐橙](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_mucheng)、[周澤楷](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_zekai)、[王杰希](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_jiexi)
+- **補充說明**　[葉修](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_yexiu)　原著開篇 25 歲，本卡取動畫第八賽季退役後
+- **補充說明**　[黃少天](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_shaotian)　人物條目列 24 歲，未確認是否對應第八賽季
+- **補充說明**　[周澤楷](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_zekai)　人物條目列 23 歲，未確認是否對應第八賽季
+- **補充說明**　[王杰希](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_jiexi)　人物條目列 25 歲，未確認是否對應第八賽季
+- **待核對**　[喻文州](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_wenzhou)、[蘇沐橙](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_mucheng)
 
 ## [狐妖小紅娘](https://watermelon0307.github.io/roles/?work=foxmatch) · 6 位
 
+- **補充說明**　[塗山蘇蘇](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_susu)　人物條目列 500 歲以上，外表仍是小狐妖
+- **補充說明**　[塗山雅雅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_yaya)　人物條目列 500 歲以上，現世確切歲數未明
+- **補充說明**　[塗山紅紅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_honghong)　人物條目列 600 歲以上，未標明月紅篇回憶當時的歲數
 - **補充說明**　[東方月初](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_dongfang)　20 歲離開塗山，後來與王權富貴相遇時的歲數待核對
-- **待核對**　[白月初](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_bai)、[塗山蘇蘇](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_susu)、[塗山雅雅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_yaya)、[塗山紅紅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_honghong)、[王權富貴](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_fugui)
+- **補充說明**　[王權富貴](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_fugui)　12 歲時道法已相當出眾，離開王權家時的歲數未明
+- **待核對**　[白月初](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_bai)
 
 ## [刺客伍六七](https://watermelon0307.github.io/roles/?work=sseven) · 5 位
 
+- **補充說明**　[伍六七](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_seven)　人物條目列 21 歲，未標明對應季度
+- **補充說明**　[梅花十三](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_thirteen)　人物條目列 17 歲，未標明對應季度
 - **補充說明**　[青鳳](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_greenphoenix)　21 歲加入暗影刺客，第四季歲數待核對
-- **待核對**　[伍六七](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_seven)、[梅花十三](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_thirteen)、[雞大保](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_dabo)、[赤牙](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_redtooth)
+- **待核對**　[雞大保](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_dabo)、[赤牙](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_redtooth)
 
 ## [羅小黑戰記](https://watermelon0307.github.io/roles/?work=lxh) · 5 位
 
@@ -173,8 +187,10 @@
 ## [魔道祖師](https://watermelon0307.github.io/roles/?work=mdzs) · 9 位
 
 - **補充說明**　[魏無羨](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_wuxian)　15 歲赴雲深不知處求學，完結篇歲數待核對
+- **補充說明**　[藍忘機](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_wangji)　6 歲時母親離世，完結篇的歲數未明
+- **補充說明**　[薛洋](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xueyang)　童年遭常慈安欺騙時 7 歲，義城時期的歲數未明
 - **補充說明**　[曉星塵](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xingchen)　17 歲下山，義城時期的歲數待核對
-- **待核對**　[藍忘機](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_wangji)、[江澄](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_jiangcheng)、[藍曦臣](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xichen)、[金光瑤](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_guangyao)、[聶懷桑](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_huaisang)、[薛洋](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xueyang)、[宋嵐](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_songlan)
+- **待核對**　[江澄](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_jiangcheng)、[藍曦臣](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xichen)、[金光瑤](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_guangyao)、[聶懷桑](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_huaisang)、[宋嵐](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_songlan)
 
 ## [時光代理人](https://watermelon0307.github.io/roles/?work=lc) · 11 位
 

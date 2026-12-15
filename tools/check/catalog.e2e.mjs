@@ -268,6 +268,12 @@ try {
     for (const [id, name, age] of [
       ['official_dinghai_chenxing','陳星','16 歲'],
       ['official_lxh_wuxian','無限','437 歲'],
+      ['official_lxh_nezha','哪吒','本篇歲數待核對'],
+      ['official_feiren_nezha','哪吒','三千多歲，本作以小學生的樣貌生活'],
+      ['official_sseven_thirteen','梅花十三','人物條目列 17 歲，未標明對應季度'],
+      ['official_kavatar_yexiu','葉修','原著開篇 25 歲，本卡取動畫第八賽季退役後'],
+      ['official_foxmatch_honghong','塗山紅紅','人物條目列 600 歲以上，未標明月紅篇回憶當時的歲數'],
+      ['official_mdzs_wangji','藍忘機','6 歲時母親離世，完結篇的歲數未明'],
       ['official_lxh_fengxi','風息','第一部電影時約兩百多歲，本人也記不清確切歲數'],
       ['official_sngx_wuxin','無心','5 歲成為質子，依十二年之約推算，第一季末約 17 歲'],
       ['official_hsl_shio','神戶鹽','8 歲'],
@@ -302,6 +308,8 @@ try {
       if (name === '早川秋') await shot('aki');
       if (name === '釘崎野薔薇') await shot('nobara');
       if (name === '童磨') await shot('doma');
+      if (name === '葉修') await shot('yexiu');
+      if (name === '梅花十三') await shot('thirteen');
       if (name === '斯內克') await shot('snake');
       await page.locator('#back').click();
     }

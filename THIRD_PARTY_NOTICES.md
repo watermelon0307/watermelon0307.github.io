@@ -1025,3 +1025,16 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 三角初華 | /avatars/ave-uika.jpg | [嗶哩嗶哩・三角初華動畫片段](https://i0.hdslb.com/bfs/archive/e66ea47f0af67e1179df7b185354038ae9d508e1.jpg) |
 | 八幡海鈴 | /avatars/ave-umiri.jpg | [嗶哩嗶哩・八幡海鈴動畫片段](https://i0.hdslb.com/bfs/archive/83e7eaad4ee374e6e2899d02f6b422e62de507dd.jpg) |
 | 祐天寺若麥 | /avatars/ave-nyamu.jpg | [嗶哩嗶哩・祐天寺若麥動畫片段](https://i0.hdslb.com/bfs/archive/cb0719888b66f9c8579725e5f9bc3d87ec3580e7.jpg) |
+
+## 五部作品的年齡與回憶時點
+
+以下是年齡補充說明採用的二手資料。條目未指明動畫的賽季或章節時，保留時間差異。童年與回憶的歲數只描述該次事件，不寫入角色現在的實齡。
+
+| 作品 | 萌娘百科條目 | 採用範圍 |
+|---|---|---|
+| 刺客伍六七 | [伍六七](https://zh.moegirl.org.cn/%E4%BC%8D%E5%85%AD%E4%B8%83%28%E8%A7%92%E8%89%B2%29)、[梅花十三](https://zh.moegirl.org.cn/%E6%A2%85%E8%8A%B1%E5%8D%81%E4%B8%89) | 條目所列 21、17 歲，未明列季度。 |
+| 非人哉 | [九月](https://zh.moegirl.org.cn/%E4%B9%9D%E6%9C%88%28%E9%9D%9E%E4%BA%BA%E5%93%89%29)、[哪吒](https://zh.moegirl.org.cn/%E9%9D%9E%E4%BA%BA%E5%93%89%3A%E5%93%AA%E5%90%92)、[敖烈](https://zh.moegirl.org.cn/%E9%9D%9E%E4%BA%BA%E5%93%89%3A%E6%95%96%E7%83%88)、[十一月](https://zh.moegirl.org.cn/%E9%9D%9E%E4%BA%BA%E5%93%89%3A%E5%8D%81%E4%B8%80%E6%9C%88) | 九月的出生年和四人的概略年歲，不以網站當天日期倒推。 |
+| 全職高手 | [葉修](https://zh.moegirl.org.cn/%E5%8F%B6%E4%BF%AE%28%E5%85%A8%E8%81%8C%E9%AB%98%E6%89%8B%29)、[黃少天](https://zh.moegirl.org.cn/%E9%BB%84%E5%B0%91%E5%A4%A9)、[周澤楷](https://zh.moegirl.org.cn/%E5%91%A8%E6%B3%BD%E6%A5%B7)、[王杰希](https://zh.moegirl.org.cn/%E7%8E%8B%E6%9D%B0%E5%B8%8C) | 葉修採小說開篇，其餘三人的年齡沒有明確對應第八賽季。 |
+| 狐妖小紅娘 | [塗山紅紅](https://zh.moegirl.org.cn/%E6%B6%82%E5%B1%B1%E7%BA%A2%E7%BA%A2)、[塗山蘇蘇](https://zh.moegirl.org.cn/%E6%B6%82%E5%B1%B1%E8%8B%8F%E8%8B%8F)、[塗山雅雅](https://zh.moegirl.org.cn/%E6%B6%82%E5%B1%B1%E9%9B%85%E9%9B%85)、[王權富貴](https://zh.moegirl.org.cn/%E7%8E%8B%E6%9D%83%E5%AF%8C%E8%B4%B5) | 三位狐妖的歲數下限，王權富貴的少年經歷。 |
+
+另查[日文維基百科《魔道祖師》人物條目](https://ja.wikipedia.org/wiki/魔道祖師)，分列藍忘機六歲喪母、薛洋七歲遇常慈安。
