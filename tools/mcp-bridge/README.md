@@ -12,6 +12,10 @@ node tools/mcp-bridge/services.mjs --list
 
 若要自行指定其他 stdio 服務，設定好 `WARMTH_BRIDGE_TOKEN` 後使用 `node tools/mcp-bridge/bridge.mjs --port 8790 -- <啟動命令及參數>`。
 
+## QQBot 好友私訊
+
+依照[安裝步驟](../../docs/qqbot.md)設定登入帳號、允許的好友、NapCat 與橋接器的密鑰，再執行 `node tools/mcp-bridge/services.mjs telppa-qqbot`。在餘溫搜尋 `telppa`，使用 `http://localhost:8808/mcp`。Windows 可透過 `qqbot.ahk` 載入 [telppa/QQBot](https://github.com/telppa/QQBot) 原庫，預設用 Node.js 直連 NapCat。這一台只收發指定好友的私訊。
+
 ## 九個倉庫，實際裝起來跑過之後
 
 | 倉庫 | 是什麼 | 傳輸 | 餘溫能不能用 |

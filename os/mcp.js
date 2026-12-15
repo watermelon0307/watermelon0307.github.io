@@ -237,7 +237,10 @@
   var STATN = /[_\-]status$/i;
   function userOnly(t) { return USERN.test(String((t && t.name) || '')) || /^(delete_cookies|browser_install|qqbot_discard_event)$/.test(t && t.name); }
   function moderate(t) { return MODN.test(String((t && t.name) || '')); }
+  // 好友私訊與 QQ 帳號只給這次操作使用，不把回傳內容抄進操作紀錄。
+  function privateQQ(t) { return /^(get_qqbot_status|read_qqbot_messages|send_qqbot_message)$/.test(t.name); }
   function actionWarning(t) {
+    if (t.name === 'send_qqbot_message') return '將用 NapCat 登入的 QQ 傳送好友私訊。請核對好友 QQ 號、文字和圖片網址。';
     if (t.name === 'wyc_new_order') return '這一步會取得叫車連結。請在滴滴 App 或微信小程式確認叫車。';
     if (t.name === 'auto-bind-coupons') return '這一步會領取所有目前可領的麥麥省券。';
     if (t.name === 'send_moments') return '這一步會把草稿填入微信朋友圈，請在微信核對後再發佈。';
@@ -256,6 +259,8 @@
   }
   // 工具名稱來自各服務的 tools/list。含多個 action 的 Spotify 工具按可寫入處理。
   function knownNeed(nm) {
+    if (nm === 'get_qqbot_status' || nm === 'read_qqbot_messages') return 'read';
+    if (nm === 'send_qqbot_message') return 'post';
     if (/^(campaign-calender|campaign-calendar|now-time-info|wyc_estimate|get_horoscope|fetch_urls?|SpotifySearch|qqbot_capabilities|search_feeds|get_feed_detail|user_profile)$/.test(nm)) return 'search';
     if (/^map_(geocode|reverse_geocode|search_places|place_details|directions_matrix|directions|weather|road_traffic|poi_extract)$/.test(nm)) return 'search';
     if (/^(available-coupons|my-coupons|map_ip_location|SpotifyGetInfo|qqbot_(status|list_pending|list_history|wait_event)|list_feeds|get_my_profile|get_unread_count|list_notifications|get_creator_stats|get_note_stats|get_login_qrcode|douyin_browser_login)$/.test(nm)) return 'read';
@@ -454,6 +459,11 @@
     if (!t) return Promise.reject(new Error('這台 Server 沒有「' + name + '」這個工具'));
     args = argsFor(t, args);
     var g = userOnly(t) && opt.cid ? { ok: false, need: t.need, confirm: false, why: '「' + name + '」只有你自己能用，角色不能呼叫' } : gate(t.need);
+    if (g.ok && opt.cid && privateQQ(t)) {
+      var role = roleGate(opt.cid, sid, t);
+      if (!role.ok) g = role;
+      else g.confirm = g.confirm || role.confirm;
+    }
     if (g.ok && (userOnly(t) || moderate(t) || sensitive(t))) g.confirm = true;
     var job = task({ sid: sid, sname: s.name || '', tool: name, title: t.title || name, need: t.need, args: args || {}, state: g.ok ? (g.confirm && !opt.confirmed ? 'confirm' : 'running') : 'wait_auth', why: g.why });
     if (!g.ok) { log({ kind: 'blocked', sid: sid, tool: name, need: t.need, ok: false, note: g.why }); return Promise.reject(Object.assign(new Error(g.why), { task: job, need: t.need })); }
@@ -462,8 +472,9 @@
       return Promise.reject(Object.assign(new Error('這個操作要你先確認'), { task: job, confirm: true, need: t.need }));
     }
     return callVia(s, name, args, opt).then(function (r) {
-      upTask(job.id, { state: r.ok ? 'done' : 'failed', result: String(r.text || '').slice(0, 2000) });
-      log({ kind: 'call', sid: sid, tool: name, need: t.need, ok: r.ok, note: String(r.text || '').slice(0, 120) });
+      var summary = privateQQ(t) ? (r.ok ? '已取得回應' : '服務回報失敗') : String(r.text || '');
+      upTask(job.id, { state: r.ok ? 'done' : 'failed', result: summary.slice(0, 2000) });
+      log({ kind: 'call', sid: sid, tool: name, need: t.need, ok: r.ok, note: summary.slice(0, 120) });
       return r;
     }, function (e) {
       upTask(job.id, { state: 'failed', result: (e && e.message) || '失敗' });
@@ -542,6 +553,7 @@
     var v = m[sid + '::' + t.name];
     if (v == null) v = (r['*'] || {})[sid + '::' + t.name];
     // 沒設過：唯讀給 L1；購物車、行程給 L2（只能建草稿）；叫車、下單、付款給 L3（每次確認）；發文、刪除、看不懂的禁止
+    if (v == null && privateQQ(t)) return 0;  // 私訊交給角色前要先授權
     if (v == null) v = DEL.test(t.name || '') ? 0 : ({ search: 1, read: 1, cart: 2, plan: 2, order: 3, pay: 3, music: 3, account: 3 })[t.need] || 0;
     return Math.min(v | 0, maxLv(t));
   }
@@ -724,7 +736,7 @@
     connect: connect, list: list, call: call, run: run, rpc: rpc, callVia: callVia, direct: directRpc,
     servers: servers, server: server, putServer: putServer, delServer: delServer, tools: tools,
     perms: perms, setPerm: setPerm, gate: gate, needOf: needOf,
-    userOnly: userOnly, moderate: moderate, actionWarning: actionWarning, fixedArgs: fixedArgs, argsFor: argsFor, targets: targets,
+    privateQQ: privateQQ, userOnly: userOnly, moderate: moderate, actionWarning: actionWarning, fixedArgs: fixedArgs, argsFor: argsFor, targets: targets,
     tasks: tasks, task: task, upTask: upTask, clearTasks: clearTasks,
     log: log, logs: logs, clearLogs: clearLogs,
     role: { LEVELS: LV, DEL: DEL, level: level, setLevel: setLevel, gate: roleGate, sensitive: sensitive, maxLv: maxLv, roles: roles },

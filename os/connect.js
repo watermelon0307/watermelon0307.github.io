@@ -125,6 +125,7 @@
     { k: 'chat', n: '通訊', d: '讀訊息、傳訊息、群組（社群寫的，用你自己的帳號）', items: [
       { n: '微信朋友圈', s: 'self', w: '在 Mac 的微信視窗填入動態，最後由你核對發佈。', mk: 'wechat-moments' },
       { n: 'QQ Bot', s: 'self', w: '用 QQ 開放平台的機器人查看訊息與回覆事件。', mk: 'qq-bot' },
+      { n: 'QQBot 好友私訊', s: 'self', w: '透過 telppa/QQBot 和本機 NapCat，收發指定 QQ 好友的文字和圖片。每次傳送都需確認。', mk: 'telppa-qqbot' },
       { n: '微信', u: 'https://weixin.qq.com/', s: 'self', w: '官方沒有給個人的聊天介面。社群的 MCP Server：iLink Bot（跨平台，推薦），或操作電腦版微信視窗的兩台（只限 Windows）。傳訊息每一次都要你確認；有被微信限制或封號的風險', k: 'wechat', mk: 'wxi' },
       { n: 'QQ', u: 'https://im.qq.com/', s: 'self', w: '官方沒有給個人的聊天介面。社群的 Xadeus-QQ-MCP 經 NapCat（OneBot v11）用你自己的 QQ：讀訊息、傳訊息、群組管理。傳出去與群組管理每一次都要你確認；有被凍結的風險', k: 'qq', mk: 'qq' }
     ] },
@@ -304,6 +305,13 @@
       cred: '在電腦設定 QQ 開放平台的 qq_bot_id 與 qq_bot_appsecret',
       how: '查看機器人狀態、待處理事件及歷史訊息。回覆時會顯示事件編號並請你確認，只有你能丟棄事件。',
       match: /:8805\/mcp|qq[ _-]?bot/i
+    }),
+    localMarket('telppa-qqbot', 8808, 'QQBot 好友私訊', 'chat', 'telppa/QQBot', {
+      os: 'Node.js 22 以上，可在 Windows 搭配 AutoHotkey v1.1',
+      cred: '在電腦設定 WARMTH_QQ、WARMTH_QQ_FRIENDS 和 WARMTH_NAPCAT_TOKEN。此處只填橋接器 Token。',
+      how: '連上 NapCat 後，查看指定好友的新私訊，或傳送文字與圖片。傳送前會請你核對 QQ 號和內容。只支援好友私聊。',
+      warn: '非官方連線可能導致 QQ 帳號受限。好友私訊預設不開放給角色。',
+      match: /:8808\/mcp|telppa|QQBot 好友私訊/i
     }),
     localMarket('fetcher', 8801, 'Fetcher 網頁閱讀', 'browser', 'jae-jae/fetcher-mcp', {
       kind: 'server', os: 'Node.js 與 Playwright Chromium', cred: '只需橋接器 Token',
@@ -546,7 +554,7 @@
       var t0 = performance.now();
       return M.callVia(s, name, args || {}).then(function (r) {
         var ms = Math.round(performance.now() - t0);
-        var summary = ctx.manual || userOnly(tool) ? (r.ok ? '已取得回應' : '服務回報失敗') : String(r.text || '');
+        var summary = ctx.manual || userOnly(tool) || M.privateQQ(tool) ? (r.ok ? '已取得回應' : '服務回報失敗') : String(r.text || '');
         addCall({ at: Date.now(), sid: sid, sname: s.name, tool: name, ms: ms, ok: r.ok, note: summary.slice(0, 140), cid: ctx.cid || '' });
         M.log({ kind: 'call', sid: sid, tool: name, need: tool.need, ok: r.ok, note: summary.slice(0, 120) });
         return r;
@@ -669,7 +677,8 @@
       var key = (s.name || '') + ' ' + (s.url || '').split('?')[0];
       if ((it.id === 'xhs' && /xpzouying|:18060|:8807/i.test(key)) ||
           (it.id === 'wxi' && /朋友圈|wechat-moments|:8804/i.test(key)) ||
-          (it.id === 'qq' && /qq[ _-]?bot|:8805/i.test(key))) return false;
+          (it.id === 'qq' && /qq[ _-]?bot|:8805/i.test(key)) ||
+          ((it.id === 'qq' || it.id === 'qq-bot') && /telppa|:8808\/mcp|QQBot 好友私訊/i.test(key))) return false;
       return it.match.test(key);
     })[0];
     if (!hit) return null;
