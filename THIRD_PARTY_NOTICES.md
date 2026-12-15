@@ -352,6 +352,8 @@ SOFTWARE.
 
 ## 鏈鋸人（Chainsaw Man）角色頭像
 
+故事時期依[電視版各話](https://chainsawman.dog/tvseries/episodes/)、[劇場版〈蕾塞篇〉](https://chainsawman.dog/movie_reze/)及[集英社單行本索引](https://www.shonenjump.com/j/rensai/_list/chainsaw/index_2.html)區分。吉田寬文取漫畫第一部刺客篇（第 7 至 8 卷），三鷹朝取第二部校園篇（第 12 至 13 卷，水族館之行以前）。[刺客篇先導預告](https://chainsawman.dog/news/260619_01/)未能確認可用於吉田的單人劇照。完整設定另標明瑪奇瑪與蕾塞各自知道、讀者較晚才得知的往事。
+
 依[電視動畫人物介紹](https://chainsawman.dog/tvseries/character/)與[劇場版人物介紹](https://chainsawman.dog/movie_reze/character/)比對，使用電視動畫各話及劇場版預告公告所附的原始劇照。© 藤本タツキ／集英社・ＭＡＰＰＡ。圖片不適用本專案授權，未核實另行公開再散布的權利。岸邊採 [MyAnimeList 動畫圖集](https://myanimelist.net/character/174748/Kishibe_/pictures)收錄的動畫版角色圖，尚未核對原始集數。吉田寬文和三鷹朝沒有附圖。人物心理和對話為非官方二創。
 
 | 角色 | 檔案 | 圖片來源 |

@@ -531,10 +531,18 @@ try {
       await page.locator('#story h3').first().waitFor();
       assert.equal(await only.getAttribute('aria-pressed'),'true');
       assert.equal(await page.locator('#name').innerText(),name);
-      assert((await page.locator('#bio small').first().innerText()).includes(code));
+      assert((await page.locator('#bio > div > small').innerText()).includes(code));
       assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
       const excerpt = await page.locator('#story').innerText();
-      assert.deepEqual(await page.locator('#story strong').allTextContents(),[edition ? '遊戲人物資料' : '動畫人物資料']);
+      const sheet = edition ? '遊戲人物資料' : '動畫人物資料';
+      const withoutSheet = book === 'csm' && ['三鷹朝','吉田寬文'].includes(name);
+      if (withoutSheet) {
+        const placeholder = page.locator('#bio > small');
+        assert.equal(await placeholder.innerText(),'待補頭像');
+        const box = await placeholder.boundingBox();
+        assert(box.width >= 60 && Math.abs(box.width - box.height) < 1);
+      }
+      assert.deepEqual(await page.locator('#story strong').allTextContents(),withoutSheet ? [] : [sheet]);
       assert.equal(await page.locator('#bio .age').textContent(),'年齡　'+ageText);
       assert.equal(await page.locator('#story blockquote, #story a').count(),0);
       const text = readFileSync(new URL('docs/characters-'+book+'.md',base),'utf8');
@@ -548,7 +556,16 @@ try {
         if (name==='艾連') assert.match(background,/希干希納區[\s\S]*托洛斯特區[\s\S]*里維特別作戰班/);
         if (name==='漢吉') assert.match(background,/索尼與賓[\s\S]*沒有立刻得出結論/);
       }
-      if (book === 'jjk' || book === 'aot') {
+      if (book === 'csm') {
+        assert.doesNotMatch(excerpt,/蘇聯|支配惡魔|特殊設施|後續篇章劇透|待補頭像/);
+        if (name==='電次') assert.match(background,/波奇塔[\s\S]*電話亭[\s\S]*蕾塞/);
+        if (name==='吉田寬文') {
+          assert.match(excerpt,/漫畫第一部・刺客篇/);
+          assert.doesNotMatch(excerpt,/三鷹|第四東/);
+        }
+        if (name==='三鷹朝') assert.match(excerpt,/漫畫第二部・校園篇，水族館之行以前/);
+      }
+      if (['jjk','aot','csm'].includes(book)) {
         assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
         assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
         if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
@@ -607,22 +624,24 @@ try {
       if (['夏油傑','釘崎野薔薇'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
-    const aot = list.filter(c=>c.book==='aot');
-    const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人']]);
-    assert.equal(aot.length,8);
-    for (const c of aot) {
-      await page.goto(origin+'/roles/?work=aot&type=anime&read=story#'+c.id);
-      await checkExcerpt(c.name,c.title);
-      if (['萊納','亞妮'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
-      await everything.click();
-      await view(c.name);
-      const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});
-      assert.equal(await section.count(),Number(later.has(c.name)));
-      if (later.has(c.name)) assert((await page.locator('#story').innerText()).includes(later.get(c.name)));
-      await only.click();
-      await checkExcerpt(c.name,c.title);
+    const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯']]);
+    for (const [book,count] of [['aot',8],['csm',10]]) {
+      const entries = list.filter(c=>c.book===book);
+      assert.equal(entries.length,count);
+      for (const c of entries) {
+        await page.goto(origin+'/roles/?work='+book+'&type=anime&read=story#'+c.id);
+        await checkExcerpt(c.name,c.title);
+        if (['萊納','亞妮','電次','三鷹朝'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+        await everything.click();
+        await view(c.name);
+        const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});
+        assert.equal(await section.count(),Number(later.has(c.name)));
+        if (later.has(c.name)) assert((await page.locator('#story').innerText()).includes(later.get(c.name)));
+        await only.click();
+        await checkExcerpt(c.name,c.title);
+      }
+      console.log(width+'px '+entries[0].title+' '+count+' 人經歷、後續揭露、閱讀切換和年齡通過');
     }
-    console.log(width+'px 進擊的巨人八人經歷、四段後續揭露、閱讀切換和年齡通過');
     const gameUrl = origin+'/roles/?work=dr&edition=SDR2';
     await page.goto(gameUrl+'#official_dr_chiaki');
     await checkExcerpt('七海千秋','SDR2');

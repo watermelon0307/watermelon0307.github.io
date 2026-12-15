@@ -67,6 +67,7 @@ dialog::backdrop { background: #040a15cc }
 nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bottom: 1px solid var(--line); z-index: 1 }
 #paper { padding: 24px 6% 48px; overflow-wrap: anywhere }
 #bio { margin-bottom: 24px; align-items: flex-start }
+#bio > small { flex: 0 0 31%; aspect-ratio: 1; display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 14px; background: #ffffff05; text-align: center; text-wrap: balance }
 #bio img { width: 31%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; object-position: var(--position,50% 40%) }
 #bio h2 { font-size: 28px; margin: 3px 0 }
 #bio .age { font-size: 14px; color: #e2e8f2; margin-top: 6px }
