@@ -283,8 +283,9 @@
       warn: '僅服務中國大陸城市。取得連結前會先問你，仍需在滴滴 App 或微信小程式中確認叫車。',
       preset: { name: '滴滴出行', dom: 'travel', transport: 'http', via: 'relay', url: 'https://mcp.didichuxing.com/mcp-servers?key=', authType: 'none', keyInUrl: 1 }, match: /didi|滴滴/i },
     localMarket('baidu', 8806, '百度地圖', 'travel', 'baidu-maps/mcp', {
-      kind: 'official', cred: '百度地圖開放平台的服務端 AK，在電腦設定 BAIDU_MAPS_API_KEY',
-      how: '查地點、地址、路線、天氣與路況。使用官方 Python 版，WARMTH_BAIDU_DIR 指向 src/baidu-map/python。'
+      kind: 'official', kit: 2, tr: '本機直連 · 8806', os: 'Node.js 22 以上與 uv',
+      cred: '服務端 AK 只在本機啟動時輸入。餘溫只填橋接器金鑰。',
+      how: '查地點、地址、路線、天氣與路況。個人部署包會安裝百度地圖官方 Python 服務。'
     }),
     localMarket('spotify', 8803, 'Spotify', 'music', 'varunneal/spotify-mcp', {
       ms: 120, cred: '在電腦設定 Spotify 應用程式金鑰與回呼網址，第一次使用時授權',
@@ -292,8 +293,9 @@
       warn: '需要 Premium 帳號及可用的播放裝置。上游已停止積極維護。'
     }),
     localMarket('xiaohongshu', 8807, '小紅書（xpzouying）', 'chat', 'xpzouying/xiaohongshu-mcp', {
-      ms: 120, cred: '設定本機服務 AUTH_TOKEN 和對應的 WARMTH_XIAOHONGSHU_TOKEN。餘溫只填橋接器 Token。',
-      how: '先啟動 127.0.0.1:18060 的小紅書服務，再啟動橋接器。連上後在工具清單按「顯示登入碼」，用小紅書 App 掃碼。可查筆記、推薦、評論與作者。',
+      ms: 120, kit: 3, tr: '本機直連 · 8807', os: 'Node.js 22 以上 · Windows x64、Apple 晶片 Mac、Linux x64',
+      cred: '個人部署包自動產生兩組金鑰。餘溫只填橋接器金鑰。',
+      how: '在自己的電腦啟動小紅書。連上後在工具清單按「顯示登入碼」，用小紅書 App 掃碼。若逾時，先停止服務，重開啟動器選 4 進行視窗登入。',
       warn: '發文、回覆、按讚或收藏都要逐次確認。請核對內容與附件，社群工具可能導致帳號受限。',
       match: /:8807\/mcp|:18060\/mcp|xiaohongshu-mcp|xpzouying/i
     }),
@@ -315,8 +317,9 @@
       match: /:8808\/mcp|telppa|QQBot 好友私訊/i
     }),
     localMarket('fetcher', 8801, 'Fetcher 網頁閱讀', 'browser', 'jae-jae/fetcher-mcp', {
-      kind: 'server', os: 'Node.js 與 Playwright Chromium', cred: '只需橋接器 Token',
-      how: '用 fetch_url 或 fetch_urls 讀取一個或多個公開網頁，可擷取動態頁面內文。請保留預設的私有網路限制。'
+      kind: 'server', kit: 1, tr: '本機直連 · 8801', os: 'Node.js 22 以上 · 自動安裝 Playwright Chromium', cred: '只需本機產生的橋接器金鑰。',
+      how: '用 fetch_url 或 fetch_urls 讀取一個或多個公開網頁，可擷取動態頁面內文。請保留預設的私有網路限制。',
+      warn: '個人部署包會啟用 Chromium 沙盒。只開啟可信的公開網址，請勿授權角色自動開啟陌生連結。'
     }),
     { id: 'cline', n: 'Cline', dom: 'auto', kind: 'client', src: 'https://github.com/cline/cline',
       how: 'Cline 是另一個 MCP 用戶端。下載範本後，將需要的項目合併到 Cline 的 MCP 設定，填好金鑰再逐台啟用。範本不含你在餘溫填的金鑰。' },
@@ -786,6 +789,14 @@
     SVC.forEach(function (c) { if (ck && c.k !== ck) return; c.items.forEach(function (it) { if (!out && (it.n === nm || it.k === nm)) out = it; }); });
     return out;
   }
+  function personalLinks(m, steps) {
+    if (!m || !m.kit) return '';
+    return (steps ? '<p class="cn-sline">在自己的電腦解壓並執行 Start，輸入 ' + m.kit +
+      ' 啟動「' + esc(m.n) + '」。看到「已就緒」後輸入 key 並按 Enter，將顯示的金鑰貼入「認證金鑰」。' +
+      (m.id === 'baidu' ? '請勿將百度 AK 貼到餘溫。' : '') + '</p>' : '') +
+      '<div class="cn-kit"><a class="cn-mini" href="../connect-local/warmth-connect.zip" download>下載個人部署包</a>' +
+      '<a class="cn-mini" href="../connect-local/#' + m.id + '" target="_blank" rel="noopener noreferrer">安裝說明' + svg(IC.ext) + '</a></div>';
+  }
   function svcSheet(ck, nm) {
     var it = svcFind(ck, nm);
     if (!it) return;
@@ -793,7 +804,8 @@
     var h = '<div class="cn-shead"><h3>' + esc(it.n) + '</h3><i class="cn-tag ' + st.c + '">' + st.n + '</i></div>' +
       '<p class="cn-sdesc">' + esc(it.w) + '</p>';
     if (mk && mk.bridge) {
-      h += '<p class="cn-sline">' + esc(mk.cred) + '</p><p class="cn-sline">在電腦執行 <code>node tools/mcp-bridge/services.mjs ' + esc(mk.bridge) + '</code>，用橋接器的 Token 測連線。</p>' +
+      h += '<p class="cn-sline">' + esc(mk.cred) + '</p>' +
+        (mk.kit ? personalLinks(mk, true) : '<p class="cn-sline">在電腦執行 <code>node tools/mcp-bridge/services.mjs ' + esc(mk.bridge) + '</code>，用橋接器的 Token 測連線。</p>') +
         '<button type="button" class="cn-btn wide" data-a="svc-add" data-mk="' + esc(it.mk) + '" data-first>一鍵帶入設定</button>';
     } else if (it.s === 'ready' && it.go) h += '<button type="button" class="cn-btn wide" data-a="app" data-p="' + esc(it.go) + '" data-first>在餘溫裡打開</button>';
     else if (it.s === 'mcp') h += '<p class="cn-sline">' + (mk ? '工具市集裡有這一台的設定，' + (mk.preset ? '一鍵帶入之後' : '照說明架好之後') + '填上你自己的金鑰就能測連線。' : '自己去申請好之後，到「MCP Server」把它加進來，TA 就用得到了。') + '</p><button type="button" class="cn-btn wide" data-a="svc-add" data-mk="' + esc(it.mk || '') + '" data-n="' + esc(it.n) + '" data-first>' + (mk && mk.preset ? '一鍵帶入設定' : '去加一台 MCP Server') + '</button>';
@@ -881,6 +893,7 @@
           '<p>' + esc(m.how) + '</p>' +
           (m.tr || m.cred || m.src ? '<dl class="cn-dl">' + (origin ? '<dt>來源</dt><dd>' + esc(origin) + '</dd>' : '') + (m.tr ? '<dt>傳輸</dt><dd>' + esc(m.tr) + '</dd>' : '') + (m.cred ? '<dt>憑證</dt><dd>' + esc(m.cred) + '</dd>' : '') + (m.os ? '<dt>平台</dt><dd>' + esc(m.os) + '</dd>' : '') +
             (m.src ? '<dt>' + (m.src.indexOf('https://github.com/') === 0 ? '倉庫' : '平台') + '</dt><dd><a href="' + esc(m.src) + '" target="_blank" rel="noopener noreferrer">' + esc(m.src.replace(/^https:\/\/github\.com\//, '')) + '</a></dd>' : '') + '</dl>' : '') +
+          personalLinks(m, false) +
           (m.warn ? '<p class="cn-mkwarn">' + svg(IC.shield) + esc(m.warn) + '</p>' : '') +
           '<footer><span class="cn-tag ' + badge[1] + '">' + esc(badge[0]) + '</span>' +
           (m.kind === 'client' ? '<a class="cn-mini go" href="cline.example.json" download="cline.example.json">下載設定範本</a>' :
@@ -1017,6 +1030,7 @@
     var authType = e.authType || (e.auth ? 'bearer' : 'none');
     return '<form class="cn-form cn-card" id="cnsf" autocomplete="off" onsubmit="return false">' +
       '<h3>' + (isNew ? '新增 MCP Server' : '編輯「' + esc(e.name || 'Server') + '」') + '</h3>' +
+      personalLinks(MARKET.find(function (m) { return m.id === e.marketId && m.kit && m.preset.url === e.url; }), true) +
       (e.url === qqEndpoint ? '<p class="cn-note">只接受管理頁建立的 wqq_ 開頭 MCP Token。請勿在此貼上 AppSecret。</p>' : '') +
       '<label>名字<input name="name" maxlength="40" value="' + esc(e.name || '') + '" placeholder="例如：Notion、我的天氣服務" required></label>' +
       '<label>說明（選填）<input name="desc" maxlength="120" value="' + esc(e.desc || '') + '"></label>' +
