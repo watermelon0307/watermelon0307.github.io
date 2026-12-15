@@ -54,7 +54,20 @@ try {
           const actual = await page.evaluate(async () => {
             const pic = document.querySelector('#bio img');
             if (pic) await pic.decode();
+            const text = document.querySelector('#story');
+            const full = text.innerText;
+            const ids = () => Array.from(document.querySelectorAll('#people a'), a => a.hash).join(',');
+            const links = ids();
+            document.querySelector('[data-read=story]').click();
+            const excerpt = text.innerText;
+            const onlyBackground = text.querySelectorAll('h3').length === 1 &&
+              text.querySelector('h3').innerText === '故事背景' &&
+              document.querySelector('#relations').hidden && !document.querySelector('#people a') &&
+              excerpt.split('故事背景').slice(1).join('故事背景').trim() ===
+                full.split('人格與內心')[0].split('故事背景').slice(1).join('故事背景').trim();
+            document.querySelector('[data-read=all]').click();
             return {
+              onlyBackground, restored: full === text.innerText && links === ids(),
               image: pic?.getAttribute('src') || '', age: document.querySelector('#bio .age').textContent,
               work: document.querySelector('.same-work').getAttribute('href'),
               people: Array.from(document.querySelectorAll('#people a'), a => [a.hash, a.querySelector('strong').textContent]),
@@ -62,6 +75,7 @@ try {
             };
           });
           assert.equal(actual.work, '?work=' + book, c.name);
+          assert(actual.onlyBackground && actual.restored, c.name+' 背景模式與還原');
           assert.equal(actual.image, c.avatar, c.name);
           assert.equal(actual.age, '年齡　' + (c.ageText || '本篇歲數待核對'), c.name);
           assert.deepEqual(actual.people, actual.story, c.name);
@@ -82,7 +96,7 @@ try {
       }
       assert.equal(count, list.length);
       assert.deepEqual(errors, []);
-      console.log(width + 'px 逐卡檢查通過，共 ' + count + ' 位，' + images + ' 張圖，' + ages + ' 筆年齡或時期資料，' + links + ' 個人物連結');
+      console.log(width + 'px 逐卡檢查及背景切換通過，共 ' + count + ' 位，' + images + ' 張圖，' + ages + ' 筆年齡或時期資料，' + links + ' 個人物連結');
       await page.close();
       continue;
     }
@@ -369,7 +383,7 @@ try {
       await page.locator('dialog[open] #reveal').waitFor();
       assert.equal(await page.locator('#name').innerText(),name);
       assert.equal(await page.locator('.tags, #bio .age, #story > *, #people a').count(),0);
-      for (const id of ['#relations','#story','#source']) assert(await page.locator(id).isHidden());
+      for (const id of ['#relations','#story','#source','#reading']) assert(await page.locator(id).isHidden());
     };
     await guard.click();
     await search.fill('白貓少卿');
@@ -404,6 +418,60 @@ try {
     await page.locator('.card').click();
     await view('李餅');
     console.log(width + 'px 隱藏劇透、重載、跳過正文請求、只展開一位、切換角色及恢復標籤搜尋通過');
+    const only = page.locator('[data-read="story"]'), everything = page.locator('[data-read="all"]');
+    const checkExcerpt = async (name,code) => {
+      await page.locator('#story h3').first().waitFor();
+      assert.equal(await only.getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator('#name').innerText(),name);
+      assert((await page.locator('#bio small').first().innerText()).includes(code));
+      assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
+      const excerpt = await page.locator('#story').innerText();
+      assert.deepEqual(await page.locator('#story strong').allTextContents(),['遊戲人物資料']);
+      assert.equal(await page.locator('#story blockquote, #story a').count(),0);
+      const book = code === 'P5R' ? 'persona' : 'dr';
+      const text = readFileSync(new URL('docs/characters-'+book+'.md',base),'utf8');
+      const profile = text.split(/^## /m).find(s => s.startsWith(name+'\n'));
+      const background = profile.split('### 故事背景')[1].split('### 人格與內心')[0].trim();
+      assert.equal(excerpt.slice(excerpt.indexOf('故事背景')+'故事背景'.length).trim(),background);
+      for (const id of ['#bio .tags','#relations']) assert(await page.locator(id).isHidden());
+      assert(await page.locator('#bio .age').isVisible());
+      assert(await page.evaluate(()=>document.querySelector('#reader').scrollWidth <= document.querySelector('#reader').clientWidth));
+    };
+    await page.goto(origin+'/roles/?work=persona&edition=P5R#official_persona_ren');
+    await view('雨宮蓮');
+    await only.press('Enter');
+    await checkExcerpt('雨宮蓮','P5R');
+    assert.equal(new URL(page.url()).searchParams.get('read'),'story');
+    assert.equal(new URL(page.url()).searchParams.get('edition'),'P5R');
+    await page.reload();
+    await checkExcerpt('雨宮蓮','P5R');
+    await shot('read-ren');
+    if (width === 390) {
+      await page.setViewportSize({width:320,height:720});
+      await checkExcerpt('雨宮蓮','P5R');
+      await page.setViewportSize({width,height:844});
+    }
+    const gameUrl = origin+'/roles/?work=dr&edition=SDR2';
+    await page.goto(gameUrl+'#official_dr_chiaki');
+    await checkExcerpt('七海千秋','SDR2');
+    await shot('read-chiaki');
+    await everything.click();
+    await view('七海千秋');
+    assert(await page.locator('#relations').isVisible());
+    await page.goto(gameUrl+'&read=story#official_dr_chiaki');
+    await checkExcerpt('七海千秋','SDR2');
+    await page.locator('#back').click();
+    await guard.click();
+    await page.goto(gameUrl+'&read=story#official_dr_chiaki');
+    await suppressed('七海千秋');
+    await page.locator('#reveal').click();
+    await checkExcerpt('七海千秋','SDR2');
+    await everything.click();
+    await view('七海千秋');
+    assert(!new URL(page.url()).searchParams.has('read'));
+    await page.locator('#back').click();
+    assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),'SDR2');
+    console.log(width+'px 只看故事背景、版別、偏好、分享連結、單張揭示及還原通過');
     assert.deepEqual(errors, []);
     console.log(width + 'px 免登入直連、劇照、姓名與別名、同名、' + works.size + ' 部作品人數、同作連結、關係跳轉與返回焦點、簡介、返回、載入更多及缺圖通過');
     await page.close();

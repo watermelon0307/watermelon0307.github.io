@@ -6,6 +6,8 @@ const github = 'https://github.com/watermelon0307/watermelon0307.github.io/blob/
 const books = new Map(), groups = new Map();
 const relations = $('relations'), trail = [];
 const guardKey = 'warmth.roles.hideSpoilers';
+const reading = $('reading'), readKey = 'warmth.roles.reading';
+let storyOnly = false;
 let guarded = false;
 let cards = [], shown = 20, active = '', fromList = false;
 let edition = '';
@@ -185,11 +187,19 @@ function story(section, current) {
   const people = new Map();
   let inRelations = false;
   let inProfile = true;
+  let inBackground = false;
   for (let line of section.split('\n').slice(1)) {
     if (!line.trim() || line.startsWith('![') || line === '---') continue;
     if (line.startsWith('### ')) {
       inProfile = false;
       inRelations = line === '### 人物關係';
+      inBackground = line === '### 故事背景';
+    }
+    // 只保留人物資料列與故事背景。新增加的章節也要經過確認才能在這個模式顯示。
+    if (storyOnly && !inBackground) {
+      const profileRow = inProfile && !line.startsWith('「') &&
+        (line.includes(' · ') || /^\*\*(動畫|遊戲)人物資料\*\*/.test(line));
+      if (!profileRow) continue;
     }
     // 設定集單獨閱讀時保留年齡。圖鑑頂部已顯示，只去掉檔案列中完全相同的一欄。
     if (inProfile && current.ageText && line.includes(' · ')) {
@@ -220,12 +230,36 @@ function story(section, current) {
   }
   return out;
 }
+function showReading(section, c) {
+  reader.classList.toggle('story-only', storyOnly);
+  for (const button of reading.children) {
+    button.setAttribute('aria-pressed', String(storyOnly === (button.dataset.read === 'story')));
+  }
+  relations.hidden = true;
+  $('people').replaceChildren();
+  $('story').replaceChildren(story(section, c));
+  reading.hidden = false;
+  reading.onclick = event => {
+    const choice = event.target.dataset.read;
+    if (!choice || active !== c.id || reading.hidden) return;
+    storyOnly = choice === 'story';
+    try { localStorage.setItem(readKey, choice); } catch {}
+    const url = new URL(location.href);
+    if (storyOnly) url.searchParams.set('read', 'story');
+    else url.searchParams.delete('read');
+    history.replaceState(history.state, '', url);
+    showReading(section, c);
+  };
+}
 async function load(url) {
   const response = await fetch(url, { credentials: 'omit', cache: 'no-cache' });
   if (!response.ok) throw Error(response.status);
   return response.text();
 }
 async function route(restore, reveal = false) {
+  reading.hidden = true;
+  reading.onclick = null;
+  reader.classList.toggle('story-only', storyOnly);
   const c = cards.find(r => '#' + r.id === location.hash);
   if (!c) {
     active = '';
@@ -274,7 +308,7 @@ async function route(restore, reveal = false) {
     if (active !== c.id || $('story').hidden) return;
     const section = books.get(file).split(/^## /m).slice(1).find(s => s.split('\n')[0].trim() === c.name);
     if (!section) throw Error('missing profile');
-    $('story').replaceChildren(story(section, c));
+    showReading(section, c);
     if (restore) {
       relations.open = restore.open;
       reader.scrollTop = restore.top;
@@ -307,6 +341,8 @@ async function init() {
   $('total').textContent = groups.size + ' 部作品　' + cards.length + ' 位角色';
   for (const title of groups.keys()) work.add(new Option(title, title));
   const params = new URLSearchParams(location.search);
+  try { storyOnly = localStorage.getItem(readKey) === 'story'; } catch {}
+  if (params.get('read') === 'story') storyOnly = true;
   work.value = cards.find(c => c.book === params.get('work'))?.title || '';
   setupEditions(params.get('edition'));
   query.value = params.get('q') || '';

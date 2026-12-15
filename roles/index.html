@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101925">
   <title>角色圖鑑｜餘溫 WARMTH</title>
   <meta name="description" content="翻閱餘溫的二創角色設定、原作經歷、人物關係與對話示例。依作品、角色名字、別名或標籤搜尋，免登入。">
-  <link rel="stylesheet" href="catalog.css?v=243">
-  <script src="catalog.js?v=250" defer></script>
+  <link rel="stylesheet" href="catalog.css?v=251">
+  <script src="catalog.js?v=251" defer></script>
 </head>
 <body>
   <header><a class="brand" href="../">餘溫 <span>WARMTH</span></a><a class="app" href="../">進入餘溫 ↗</a></header>
@@ -37,6 +37,10 @@
       <div id="protected" hidden>
         <p>已隱藏年齡、標籤、人物關係和內文。</p>
         <button id="reveal">只展開這一位</button>
+      </div>
+      <div id="reading" role="group" aria-label="閱讀範圍" hidden>
+        <button type="button" data-read="all" aria-controls="story">完整設定</button>
+        <button type="button" data-read="story" aria-controls="story">只看故事背景</button>
       </div>
       <details id="relations" hidden>
         <summary></summary>

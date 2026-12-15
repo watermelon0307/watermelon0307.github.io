@@ -65,6 +65,11 @@ nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bot
 #bio h2 { font-size: 28px; margin: 3px 0 }
 #bio .age { font-size: 14px; color: #e2e8f2; margin-top: 6px }
 #bio .tags { padding: 5px 0 }
+#reading { display: flex; padding: 4px; margin-bottom: 18px; gap: 4px; border-radius: 14px; background: #0d1929 }
+#reading button { flex: 1; padding: 9px 4px; border-radius: 10px; min-height: 44px }
+#reading button[aria-pressed=true] { background: #304762; color: var(--gold); font-weight: 650 }
+#reading button:focus-visible { outline-offset: -2px }
+#reader.story-only #bio .tags { display: none }
 .same-work { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); font-size: 15px }
 .same-work:hover, .same-work:focus-visible { text-decoration: underline }
 #relations { margin-bottom: 22px; padding: 0 14px; background: #1c3047; border-radius: 12px }
