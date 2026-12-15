@@ -5,6 +5,7 @@ import hub from '../../os/hub-data.js';
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 const packs = JSON.parse(read('tools/roles/series.json'));
+const worlds = JSON.parse(read('roles/worlds.json'));
 const encoded = read('index.app.js').match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
 const db = JSON.parse(Buffer.from(encoded, 'base64'));
 // 檢查尚未上架的角色，避免舊稿在下次匯出時重新進入圖鑑。
@@ -57,7 +58,12 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
       assert(!(age && note), name + ' 簡介歲數與時期說明重複');
     } else if (note) assert(section.includes(note), '公開設定集未列年齡說明 ' + name);
     const ageText = hub.fanAge(card.id, age, note);
+    const animeWorld = Boolean(worlds[book]?.anime);
+    if (!brief && !Object.values(pack.related || {}).includes(card.id)) {
+      assert.equal(card.showcase?.animeBook, animeWorld ? book : undefined, name + ' 動漫世界觀索引不同步');
+    }
     rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [], ...(brief ? {brief:true} : {}),
+      ...(animeWorld ? {animeWorld:true} : {}),
       ...(card.showcase?.edition ? {edition:card.showcase.edition} : {}),
       ...(ageText ? {ageText} : {}),
       tags: card.data.tags.core.filter(t => t !== title) });
@@ -65,19 +71,24 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
 }
 assert.equal(new Set(rows.map(r => r.id)).size, rows.length);
 for (const id of Object.keys(briefNotes)) assert(rows.some(c => c.brief && c.id === id), '核對清單中缺少對應簡介 ' + id);
-const worlds = JSON.parse(read('roles/worlds.json'));
 const editions = Object.entries(packs).filter(([, p]) => p.editions);
-assert.deepEqual(Object.keys(worlds).sort(), editions.map(([book]) => book).sort());
-for (const [book, pack] of editions) {
-  assert.deepEqual(Object.keys(worlds[book]).sort(), [...pack.editions].sort(), pack.title);
+for (const [book] of editions) assert(Object.hasOwn(worlds, book), book + ' 缺少遊戲世界觀');
+const notices = read('THIRD_PARTY_NOTICES.md');
+for (const book of Object.keys(worlds)) {
+  const pack = packs[book] || briefs[book];
+  assert(pack, '不明作品 ' + book);
+  assert.deepEqual(Object.keys(worlds[book]).sort(), pack.editions ? [...pack.editions].sort() : ['anime'], pack.title);
   for (const [code, entry] of Object.entries(worlds[book])) {
-    assert(rows.some(c => c.book === book && c.edition === code), code);
+    if (code === 'anime') {
+      assert.equal(entry.name, pack.title);
+      assert(rows.some(c => c.book === book && c.animeWorld && !c.edition), book);
+    } else assert(rows.some(c => c.book === book && c.edition === code), code);
     for (const field of ['name','period','place','group','event','scope','source','credit']) {
       assert.equal(typeof entry[field], 'string', code + ' ' + field);
       assert(entry[field].trim(), code + ' ' + field);
     }
     assert.equal(new URL(entry.source).protocol, 'https:');
-    assert(read('THIRD_PARTY_NOTICES.md').includes('(' + entry.source + ')'), code + ' 來源未登記');
+    assert(notices.includes('(' + entry.source + ')'), book + ' ' + code + ' 來源未登記');
     const terms = Object.entries(entry.terms);
     assert(terms.length >= 2 && terms.every(([term, meaning]) => term.trim() && meaning.trim()), code);
   }

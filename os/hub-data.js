@@ -435,6 +435,7 @@
       name: o.name, aliases: o.aliases || [], avatar: av(o.avatar), tagline: o.tagline || '', occupation: o.occupation || '', age: o.age || '', gender: o.gender || '',
       ageNote: fan && o.showcase && o.showcase.ageNote || '',
       edition: fan && o.showcase && o.showcase.edition || '',
+      animeBook: fan && o.showcase && o.showcase.animeBook || '',
       nation: o.nation || '', district: o.district || '', birthday: o.birthday || '', zodiac: String(o.zodiac || '').replace(/座$/, ''), mbti: findMbti(o.mbti),
       persona: o.persona || '', background: o.background || '', appearance: o.appearance || '', relationText: o.relation || '', family: !!o.family,
       authorTags: (o.tags && o.tags.core) || [], contrast: (o.tags && o.tags.contrast) || '', preferences: Array.isArray(o.likes) ? o.likes : [], dislikes: o.dislikes || [],

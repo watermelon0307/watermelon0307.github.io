@@ -316,6 +316,55 @@ try {
     assert(!((await page.locator('#world').textContent()).includes(worlds.dr.SDR2.name)));
     await page.locator('#reset').click();
     console.log(width+'px 六個遊戲版本的世界觀、直連、來源、重試與劇透保護通過');
+    const shows = Object.entries(worlds).filter(([, entry]) => entry.anime);
+    for (const book of ['mygo','ave','jjk','aot','spy','frieren','csm','kami','dn','tpn','aod','hsl']) {
+      assert(worlds[book]?.anime, book);
+    }
+    for (const [book, {anime:entry}] of shows) {
+      const group = list.filter(c => c.book === book);
+      assert(group.length && group.every(c => c.animeWorld && !c.edition), book);
+      await page.selectOption('#work',entry.name);
+      assert(await page.locator('#editions').isHidden());
+      assert.equal(await page.locator('#world details[open]').count(),0);
+      await page.locator('#world summary').press('Enter');
+      await page.locator('#world h2').waitFor();
+      const content = await page.locator('#world').innerText();
+      for (const field of [entry.name,entry.period,entry.place,entry.group,entry.event,entry.scope,...Object.entries(entry.terms).flat()]) {
+        assert(content.includes(field),book+' '+field);
+      }
+      assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
+      assert.equal(await page.locator('.card').count(),group.length);
+      if (book === 'mygo' || book === 'jjk') {
+        await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
+        await shot('world-'+book);
+      }
+      await page.locator('.card').first().click();
+      await view(group[0].name,Boolean(group[0].brief));
+      assert.equal(await page.locator('#bio .edition-link').getAttribute('href'),origin+'/roles/?work='+book+'&world=1');
+      await page.keyboard.press('Escape');
+      await page.locator('dialog').waitFor({state:'hidden'});
+    }
+    assert.equal(worldLoads,3);
+    const showUrl = origin + '/roles/?work=ave&world=1';
+    await page.goto(showUrl);
+    await page.locator('#world h2').waitFor();
+    assert.equal(await page.locator('#world h2').innerText(),worlds.ave.anime.name);
+    assert.equal(worldLoads,4);
+    await guard.click();
+    await page.reload();
+    await page.waitForSelector('.card');
+    assert.equal(await page.locator('#world details').count(),0);
+    await page.locator('.card').first().click();
+    await page.locator('#reveal').click();
+    await view('豐川祥子');
+    assert.equal(await page.locator('#bio .edition-link').count(),0);
+    assert.equal(worldLoads,4);
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({state:'hidden'});
+    await guard.click();
+    await page.locator('#reset').click();
+    assert.equal(await page.locator('#world details').count(),0);
+    console.log(width+'px '+shows.length+' 部動漫的世界觀、詞彙、直連、來源、快取及單張劇透保護通過');
     const suppressed = async name => {
       await page.locator('dialog[open] #reveal').waitFor();
       assert.equal(await page.locator('#name').innerText(),name);

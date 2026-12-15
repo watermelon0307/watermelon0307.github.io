@@ -238,6 +238,12 @@ async function run(BR) {
       const ids = await hf.locator('#hbgrid .hb-card').evaluateAll(all => all.map(b => b.dataset.id));
       const group = pool.filter(c => c.source.work === title);
       ok(ids.length === group.length && group.every(c => ids.includes('off:' + c.id)), title + ' 只列同作角色，保留跨媒體版本', ids);
+      if (pool === expected) {
+        const world = published.find(c => c.title === title && c.animeWorld);
+        const link = hf.locator('.hb-edition-world');
+        ok(world ? await link.getAttribute('href') === '../roles/?work='+world.book+'&world=1' :
+          (await link.count()) === 0, title+' 動漫世界觀入口與公開圖鑑一致');
+      }
     };
     await openWork('咒術迴戰');
     await hf.getByRole('button',{ name:'‹ 全部作品' }).click();

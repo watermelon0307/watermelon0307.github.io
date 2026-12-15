@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('../../',import.meta.url)));
 const read=p=>fs.readFileSync(p,'utf8').trim();
 const packs=JSON.parse(read('tools/roles/series.json'));
+const worlds=JSON.parse(read('roles/worlds.json'));
 const selected=process.argv.slice(2).find(arg=>!arg.startsWith('-'));
 const check=process.argv.includes('--check');
 assert(!selected || Object.hasOwn(packs,selected), '未知作品');
@@ -75,6 +76,7 @@ function buildPack(series,pack) {
       fanNote:name+'出自'+(pack.credit||author+'原作')+'《'+title+'》。本卡為非官方二創，含劇情資訊。心理詮釋、數值、喜好延伸、與使用者的關係及台詞均為創作。劇照權利歸原權利人。',
       source:{type:pack.origins?.[key]||'anime',work:title,en},showcase:{traits:[['理性',rational],['幽默',humor],['共情',empathy],['直率',candor]],lexicon},data};
     Object.assign(card.showcase,{world:pack.world,selfIntro:intro,speaking:notes,boundary:guard});
+    if(worlds[series]?.anime)card.showcase.animeBook=series;
     // 外貌、其他篇章和推算值只供讀者參考，不能用來分級或當作角色當前的歲數。
     const ageNote = pack.ageNotes?.[key];
     if (ageNote) {

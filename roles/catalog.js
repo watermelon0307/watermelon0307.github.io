@@ -75,14 +75,18 @@ function setupEditions(requested) {
     bar.append(button);
   }
 }
-// 依作品和遊戲版本一起取資料。收合或切換版本不改變角色搜尋。
+// 動漫用作品編號，遊戲需再指定版本。只在展開後取回世界觀。
 let worldsRequest;
+function worldTitle(code) {
+  return code ? code + ' 遊戲世界觀' : '作品世界觀';
+}
 function showWorld(autoOpen = false) {
   const box = $('world');
   box.replaceChildren();
-  if (!edition || guarded) return;
-  const book = groups.get(work.value)[0].book, code = edition;
-  const panel = el('details'), label = el('summary', code + ' 遊戲世界觀');
+  const first = groups.get(work.value)?.[0];
+  if (guarded || !first || (!edition && !first.animeWorld)) return;
+  const book = first.book, code = edition || 'anime';
+  const panel = el('details'), label = el('summary', worldTitle(edition));
   const body = el('div', '', 'world-body');
   body.setAttribute('aria-live', 'polite');
   label.append(el('small', '含劇透'));
@@ -91,7 +95,7 @@ function showWorld(autoOpen = false) {
   let started = false;
   async function readWorld() {
     started = true;
-    body.textContent = '正在載入遊戲資料…';
+    body.textContent = '正在載入世界觀…';
     try {
       worldsRequest ||= load('worlds.json').then(JSON.parse);
       const entry = (await worldsRequest)[book][code];
@@ -251,9 +255,9 @@ async function route(restore, reveal = false) {
     details.append(el('div', '年齡　' + (c.ageText || '本篇歲數待核對'), 'age'), tags(c.tags));
   }
   details.append(sameWork);
-  if (c.edition && !guarded) {
-    const link = el('a', c.edition + ' 遊戲世界觀 ›', 'edition-link');
-    link.href = sameWork.href + '&edition=' + encodeURIComponent(c.edition) + '&world=1';
+  if ((c.edition || c.animeWorld) && !guarded) {
+    const link = el('a', worldTitle(c.edition) + ' ›', 'edition-link');
+    link.href = sameWork.href + (c.edition ? '&edition=' + encodeURIComponent(c.edition) : '') + '&world=1';
     details.append(link);
   }
   $('bio').replaceChildren(avatar(c), details);

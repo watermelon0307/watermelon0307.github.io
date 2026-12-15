@@ -567,6 +567,10 @@
         if (book) h += '<a class="hb-edition-world" href="../roles/?work=' + book[1] + '&amp;edition=' +
           encodeURIComponent(edition) + '&amp;world=1" target="_blank" rel="noopener">' +
           esc(edition) + ' 遊戲世界觀（含劇透）↗</a>';
+      } else if (S.cat === 'anime' && selectedWork) {
+        var show = (groups.get(selectedWork) || []).find(function (c) { return c.animeBook; });
+        if (show) h += '<a class="hb-edition-world" href="../roles/?work=' + encodeURIComponent(show.animeBook) +
+          '&amp;world=1" target="_blank" rel="noopener">作品世界觀（含劇透）↗</a>';
       }
     }
     var res = run();
