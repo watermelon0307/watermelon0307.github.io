@@ -921,48 +921,84 @@
   }
   document.addEventListener('wos:mounted', function () { setTimeout(runAdapters, 0); });
 
-  // 私聊和群聊的未送出文字：不寫入聊天、雲端備份或 AI 記憶。
-  // 當前分頁用 sessionStorage；另外存一份在這台裝置的 IndexedDB（yw-drafts，雲端存檔不同步 IndexedDB），
-  // App 被系統關掉、重新打開也還在；七天沒動的草稿自動丟掉。
+  // 舊版會把所有聊天草稿寫進 yw-drafts。保留七天內的舊稿供原帳號取回，
+  // 新草稿只走下方的分頁或經使用者開啟的本機保存。舊資料不再寫入。
   var draftDisk = (function () {
-    var dbp = null, KEEP = 7 * 864e5;
-    function open() {
-      if (dbp) return dbp;
-      dbp = new Promise(function (res) {
-        try {
-          var r = indexedDB.open('yw-drafts', 1);
-          r.onupgradeneeded = function () { try { r.result.createObjectStore('d'); } catch (e) { /* 已經有了 */ } };
-          r.onsuccess = function () { res(r.result); };
-          r.onerror = r.onblocked = function () { res(null); };
-        } catch (e) { res(null); }
-      });
-      return dbp;
+    var age = 7 * 864e5, entries = new Map(), discarded = new Set(), disabled = new Set();
+    var db, channel, scanned = false;
+    function owner(k) {
+      if (typeof k !== 'string' || !k.startsWith('yw.tabDraft.')) return null;
+      try {
+        var id = JSON.parse(k.slice('yw.tabDraft.'.length));
+        if (Array.isArray(id) && id.length === 3 && (id[1] === 'direct' || id[1] === 'group')) return id[0];
+      } catch (_) { /* 保留未知格式 */ }
+      return null;
     }
-    var mem = {}, ready = open().then(function (db) {
-      if (!db) return;
-      return new Promise(function (res) {
-        try {
-          var st = db.transaction('d', 'readwrite').objectStore('d'), c = st.openCursor(), now = Date.now();
-          c.onsuccess = function () {
-            var cur = c.result; if (!cur) { res(); return; }
-            var x = cur.value;
-            if (x && typeof x.v === 'string' && x.v && now - (+x.at || 0) < KEEP) mem[cur.key] = x.v; else cur.delete();
-            cur.continue();
-          };
-          c.onerror = function () { res(); };
-        } catch (e) { res(); }
-      });
-    }).catch(function () { /* 沒有 IndexedDB（無痕模式）就只留在分頁 */ });
-    return {
-      ready: ready,
-      get: function (k) { return mem[k] || ''; },
-      put: function (k, v) {
-        if (v) mem[k] = v; else delete mem[k];
-        open().then(function (db) {
-          if (!db) return;
-          try { var st = db.transaction('d', 'readwrite').objectStore('d'); if (v) st.put({ v: v, at: Date.now() }, k); else st.delete(k); } catch (e) { /* 略過 */ }
-        });
+    function forget(k, uid) {
+      if (k) { entries.delete(k); discarded.add(k); }
+      else if (uid) {
+        disabled.add(uid);
+        for (var name of entries.keys()) if (owner(name) === uid) entries.delete(name);
       }
+    }
+    try {
+      channel = new BroadcastChannel('yw.drafts.legacy.v1.' + (window.YWIdn?.scope || ''));
+      channel.onmessage = function (e) { if (e.data) forget(e.data.key, e.data.uid); };
+    } catch (_) { /* 仍可在目前頁面清除舊稿 */ }
+    var ready = (async function () {
+      if (indexedDB.databases && !(await indexedDB.databases()).some(x => x.name === 'yw-drafts')) return;
+      db = await new Promise(function (resolve) {
+        var req = indexedDB.open('yw-drafts', 1);
+        req.onupgradeneeded = function () { req.transaction.abort(); };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = req.onblocked = function () { resolve(null); };
+      });
+      if (!db || !db.objectStoreNames.contains('d')) return;
+      db.onversionchange = function () { db.close(); entries.clear(); };
+      await new Promise(function (resolve) {
+        var tx = db.transaction('d', 'readwrite'), cursor = tx.objectStore('d').openCursor();
+        tx.oncomplete = tx.onabort = resolve;
+        cursor.onsuccess = function () {
+          var cur = cursor.result;
+          if (!cur) return;
+          var k = cur.key, uid = owner(k), x = cur.value;
+          if (uid !== null && x && typeof x.v === 'string' && Number.isFinite(x.at)) {
+            if (Date.now() - x.at >= age) cur.delete();
+            else if (uid && uid === draftOwner() && !disabled.has(uid) && !discarded.has(k)) entries.set(k, x);
+          }
+          cur.continue();
+        };
+      });
+    })().catch(function () { /* 無法開舊資料庫時仍可使用分頁草稿 */ }).finally(function () { scanned = true; });
+    function discard(k, uid) {
+      forget(k, uid);
+      try { channel?.postMessage({key:k, uid:uid}); } catch (_) {}
+      ready.then(function () {
+        if (!db) return;
+        try {
+          var tx = db.transaction('d', 'readwrite'), st = tx.objectStore('d');
+          tx.onabort = function () { toast('舊版草稿未能清除'); };
+          if (k) st.delete(k);
+          else {
+            var keys = st.openKeyCursor();
+            keys.onsuccess = function () {
+              var c = keys.result;
+              if (c) { if (owner(c.key) === uid) st.delete(c.key); c.continue(); }
+            };
+          }
+        } catch (_) { toast('舊版草稿未能清除'); }
+      });
+    }
+    return {
+      ready:ready,
+      get:function (k) {
+        var x = entries.get(k);
+        return x && owner(k) === draftOwner() && Date.now() - x.at < age ? x.v : '';
+      },
+      replaced:function (k) {
+        if (owner(k) && !discarded.has(k) && (!scanned || entries.has(k))) discard(k, null);
+      },
+      clear:function (uid) { if (uid) discard(null, uid); }
     };
   })();
   // 分頁保存為預設。本機保存只供已登入帳號選用，不加入雲端備份。
@@ -1004,6 +1040,7 @@
         if (k && k.startsWith(prefix) && k !== flag) localStorage.removeItem(k);
       }
       localStorage.removeItem(flag);
+      draftDisk.clear(uid);
     }
     return localStorage.getItem(flag) === '1';
   }
@@ -1131,12 +1168,12 @@
           if (value) sessionStorage.setItem(k, value);
           else sessionStorage.removeItem(k);
           fallback.delete(k);
+          draftDisk.replaced(k);
           try {
             if (value) sessionStorage.setItem(tabStamp(k), String(Date.now()));
             else sessionStorage.removeItem(tabStamp(k));
           } catch (_) { /* 先保住草稿，時間可略 */ }
         } catch (e) { fallback.set(k, value); }
-        if ((kind === 'direct' || kind === 'group') && !localDrafts()) draftDisk.put(k, value);
       });
       pending.clear();
     }
@@ -1169,7 +1206,7 @@
         if (saved !== undefined) return saved;
         var v = '';
         try { v = sessionStorage.getItem(k); } catch (e) { v = null; }
-        return (v != null ? v : (kind === 'direct' || kind === 'group') && !localDrafts() ? draftDisk.get(k) : '').slice(0, max);
+        return (v != null ? v : draftDisk.get(k)).slice(0, max);
       },
       ready: draftDisk.ready,
       set: function (id, text) {
@@ -1178,6 +1215,7 @@
         var k = key(id);
         fallback.delete(k);
         if (durable(k, value)) {
+          draftDisk.replaced(k);
           pending.delete(k);
           try { sessionStorage.removeItem(k); sessionStorage.removeItem(tabStamp(k)); } catch (_) {}
           return;

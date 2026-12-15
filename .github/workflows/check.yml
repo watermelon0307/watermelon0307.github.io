@@ -67,6 +67,7 @@ jobs:
           node tools/relay-test/login-tabs.e2e.mjs
           node tools/check/feedback.e2e.mjs
           node tools/check/experiments.e2e.mjs
+          node tools/check/draft-storage.e2e.mjs
           node tools/check/diagnostics.e2e.mjs
           node tools/check/facts.e2e.mjs
           node tools/check/feedback-sql.test.mjs

@@ -338,8 +338,8 @@
       }
       var who = s.who;
       older.busy = true;
-      var slow = setTimeout(function () { if (older.busy) showTip('load', '正在載入更早的訊息…'); }, 260);
-      inst.__loadOlder(who, { before: () => { if (inst.state.who === who) mark(); } }).then(function (n) {
+      var slow = setTimeout(function () { if (older.busy && inst.state.who === who && inChat()) showTip('load', '正在載入更早的訊息…'); }, 260);
+      inst.__loadOlder(who, { rejectOnError: true, before: () => { if (inst.state.who === who) mark(); } }).then(function (n) {
         clearTimeout(slow); showTip('');
         if (!n) { older.anchor = null; older.busy = false; return; }
         // 位置是在 componentDidUpdate 裡對的（下面，畫面更新的同一格、還沒畫出來之前）。
@@ -353,6 +353,7 @@
         })();
       }, function (e) {
         clearTimeout(slow); older.anchor = null; older.busy = false;
+        if (inst.state.who !== who || !inChat()) { showTip(''); return; }
         showTip('err', !navigator.onLine ? '沒有網路，載不到更早的訊息' : '載不到更早的訊息：' + ((e && e.message) || '不明原因'));
       });
     }

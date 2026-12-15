@@ -2673,7 +2673,12 @@
         var th = Object.assign({}, inst.state.threads); th[key] = add.concat(cur());
         inst.setState({ threads: th });
         return add.length;
-      }, function (e) { failed(); throw e; });
+      }, function (e) {
+        // 狀態列讀取失敗狀態即可。捲動元件另外需要錯誤訊息，但不能跨對話顯示。
+        failed();
+        if (hooks?.rejectOnError && inst.state.who === key && convOf[key] === conv && threadRound[key] === round) throw e;
+        return 0;
+      });
     };
     inst.__olderEnd = function (key) { var conv = convOf[key]; return !conv || !!olderEnd[conv.id]; };
     // 收回：只留最新 keep 則（翻過很多舊訊息之後，畫面上的元素不會一直留著拖慢打字和捲動）
