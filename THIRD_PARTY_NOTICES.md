@@ -1187,3 +1187,20 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 |---|---|---|
 | 市川京太郎 | /avatars/boku-kyotaro.jpg | [第一季第 10 集・劇照 3](https://m.imageimg.net/upload/artist_img/BOKYB-OFCL-0001/dc5c5cb69341b74c4cb72d051481e98599d81ef7_6475ab8e16f51.jpg) |
 | 山田杏奈 | /avatars/boku-anna.jpg | [第一季第 1 集・劇照 6](https://m.imageimg.net/upload/artist_img/BOKYB-OFCL-0001/db2a2ef7cdddde643141d4c25421ac212fc08398_6422660f269c1.jpg) |
+
+## 輝夜姬想讓人告白｜第一、二季電視動畫
+
+[第二季動畫官網人物介紹](https://kaguya.love/2nd/character/)列出六人的年級、身分和配音，並列輝夜、白銀、藤原、石上及伊井野的生日。早坂的 4 月 2 日依[日文人物資料](https://ja.wikipedia.org/wiki/かぐや様は告らせたい〜天才たちの恋愛頭脳戦〜)只記作公稱生日。以體育祭後的秋季為準，依日本學年與生日推算歲數，未將推算值列作官方年齡。人物性格、關係中的第一人稱看法和對話示例均為二創。
+
+經歷限於[第一季](https://kaguya.love/1st/story/)和第二季。參考[生日](https://kaguya.love/2nd/story/?id=02)、[第 67 屆學生會交接](https://kaguya.love/2nd/story/?id=03)、[新會長候選人](https://kaguya.love/2nd/story/?id=04)、[校歌](https://kaguya.love/2nd/story/?id=05)、[選舉](https://kaguya.love/2nd/story/?id=06)、[新學生會](https://kaguya.love/2nd/story/?id=08)、[應援團](https://kaguya.love/2nd/story/?id=09)、[舞蹈練習](https://kaguya.love/2nd/story/?id=10)、[接力賽](https://kaguya.love/2nd/story/?id=11)及[學生會合照](https://kaguya.love/2nd/story/?id=12)。沒有混用真人版或後續篇章。
+
+© 赤坂アカ／集英社・かぐや様は告らせたい製作委員会。圖片沿用[第二季第 1 集](https://kaguya.love/2nd/story/?id=01)等官網分集頁原檔，僅用 CSS 決定頭像顯示位置。圖片權利屬原權利人，尚未核實另行公開散布許可，不在本專案程式授權範圍。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 四宮輝夜 | /avatars/kaguya-shinomiya.jpg | [第二季第 1 集・劇照 4](https://kaguya.love/2nd/story/SYS/CONTENTS/story_891_photo_1585830212228849171) |
+| 白銀御行 | /avatars/kaguya-miyuki.jpg | [第二季第 6 集・劇照 4](https://kaguya.love/2nd/story/SYS/CONTENTS/story_901_photo_1589269787538795064) |
+| 藤原千花 | /avatars/kaguya-chika.jpg | [第二季第 1 集・劇照 3](https://kaguya.love/2nd/story/SYS/CONTENTS/story_891_photo_1585830211844187291) |
+| 石上優 | /avatars/kaguya-ishigami.jpg | [第二季第 9 集・劇照 3](https://kaguya.love/2nd/story/SYS/CONTENTS/story_955_photo_1591073505855313197) |
+| 早坂愛 | /avatars/kaguya-hayasaka.jpg | [第二季第 4 集・劇照 1](https://kaguya.love/2nd/story/SYS/CONTENTS/story_899_photo_158804499446240985) |
+| 伊井野御子 | /avatars/kaguya-miko.jpg | [第二季第 4 集・劇照 4](https://kaguya.love/2nd/story/SYS/CONTENTS/story_899_photo_1588045001669868725) |

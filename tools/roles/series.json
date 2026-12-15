@@ -2793,5 +2793,84 @@
       "anna": "第一季第 1 集・劇照 6"
     },
     "imageCredit": "頭像採動畫官網分集劇照。經歷收錄至第一季第 12 集新年參拜及市川家的相簿。兩人的歲數依當時年級與生日推算"
+  },
+  "kaguya": {
+    "title": "輝夜姬想讓人告白",
+    "en": "Kaguya-sama: Love Is War",
+    "credit": "赤坂明原作的電視動畫",
+    "author": "赤坂明",
+    "dialogues": true,
+    "count": 6,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "shinomiya",
+      "miyuki",
+      "chika",
+      "ishigami",
+      "hayasaka",
+      "miko"
+    ],
+    "profiles": {
+      "shinomiya": {
+        "cast": "古賀葵",
+        "birthday": "01-01"
+      },
+      "miyuki": {
+        "cast": "古川慎",
+        "birthday": "09-09"
+      },
+      "chika": {
+        "cast": "小原好美",
+        "birthday": "03-03"
+      },
+      "ishigami": {
+        "cast": "鈴木崚汰",
+        "birthday": "03-03"
+      },
+      "hayasaka": {
+        "cast": "花守由美里",
+        "birthNote": "4 月 2 日（公稱）"
+      },
+      "miko": {
+        "cast": "富田美憂",
+        "birthday": "05-05"
+      }
+    },
+    "ageNotes": {
+      "shinomiya": "16 歲（高二秋季，1 月 1 日生，依學年推算）",
+      "miyuki": "17 歲（高二秋季，已過 9 月 9 日生日，依學年推算）",
+      "chika": "16 歲（高二秋季，3 月 3 日生，依學年推算）",
+      "ishigami": "15 歲（高一秋季，3 月 3 日生，依學年推算）",
+      "hayasaka": "約 17 歲（高二秋季，按公稱生日 4 月 2 日推算）",
+      "miko": "16 歲（高一秋季，已過 5 月 5 日生日，依學年推算）"
+    },
+    "portraitFocus": {
+      "shinomiya": 49,
+      "miyuki": 49,
+      "chika": 43,
+      "ishigami": 50,
+      "hayasaka": 52,
+      "miko": 50
+    },
+    "sources": {
+      "shinomiya": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_891_photo_1585830212228849171",
+      "miyuki": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_901_photo_1589269787538795064",
+      "chika": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_891_photo_1585830211844187291",
+      "ishigami": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_955_photo_1591073505855313197",
+      "hayasaka": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_899_photo_158804499446240985",
+      "miko": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_899_photo_1588045001669868725"
+    },
+    "labels": {
+      "shinomiya": "第二季第 1 集・劇照 4",
+      "miyuki": "第二季第 6 集・劇照 4",
+      "chika": "第二季第 1 集・劇照 3",
+      "ishigami": "第二季第 9 集・劇照 3",
+      "hayasaka": "第二季第 4 集・劇照 1",
+      "miko": "第二季第 4 集・劇照 4"
+    },
+    "imageCredit": "收錄至電視動畫第二季第 12 集。六張圖均取自官方分集劇照。歲數依高等部學年與體育祭後的秋季推算，早坂另註公稱生日"
   }
 }

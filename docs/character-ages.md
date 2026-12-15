@@ -1,10 +1,19 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 290 人。64 張卡列單一歲數，144 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 296 人。64 張卡列單一歲數，150 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [輝夜姬想讓人告白](https://watermelon0307.github.io/roles/?work=kaguya) · 6 位
+
+- **補充說明**　[四宮輝夜](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_shinomiya)　16 歲（高二秋季，1 月 1 日生，依學年推算）
+- **補充說明**　[白銀御行](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_miyuki)　17 歲（高二秋季，已過 9 月 9 日生日，依學年推算）
+- **補充說明**　[藤原千花](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_chika)　16 歲（高二秋季，3 月 3 日生，依學年推算）
+- **補充說明**　[石上優](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_ishigami)　15 歲（高一秋季，3 月 3 日生，依學年推算）
+- **補充說明**　[早坂愛](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_hayasaka)　約 17 歲（高二秋季，按公稱生日 4 月 2 日推算）
+- **補充說明**　[伊井野御子](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_miko)　16 歲（高一秋季，已過 5 月 5 日生日，依學年推算）
 
 ## [我內心的糟糕念頭](https://watermelon0307.github.io/roles/?work=boku) · 2 位
 
