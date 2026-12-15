@@ -4,7 +4,7 @@ import {receptionAction,receptionKeys,newcomerKeys,selectTheme,themeNames,deskFo
 const primaryNames='主題 新人旅程 個人中心 每日任務 簽到記錄 吃什麼 食譜 寵物 天氣 表情 收藏表情 音樂 使用記錄 語言列表'.split(' ');
 const angelChars=Object.fromEntries('谱譜 注註 确確 欢歡 图圖 钮鈕 礼禮 认認 绍紹 宠寵 题題 档檔 预預 录錄 饭飯 连連 户戶 额額 乐樂 风風 气氣 阅閱 读讀 启啟 迟遲 离離 简簡 帐帳 标標 签簽 关關 员員 择擇 设設 装裝 态態 识識 览覽 头頭 闭閉 页頁 习習 记記'.split(' ').map(s=>[s[0],s[1]]));
 const angelNorm=t=>Array.from(norm(t),c=>angelChars[c]||c).join('');
-const angelAliases={設置:'設定',檔案:'我的',排行:'排行榜',遊戲:'遊戲大廳',運勢:'今日運勢',管理:'管理面板',歡迎設置:'歡迎設定',新人任務:'新人旅程',歡迎面板:'歡迎預覽',今天吃什麼:'吃什麼',今日吃什麼:'吃什麼',主頁:'菜單',記錄:'使用記錄',閱讀群規:'群規'};
+const angelAliases={設置:'設定',檔案:'我的',排行:'排行榜',遊戲:'遊戲大廳',運勢:'今日運勢',管理:'管理面板',歡迎設置:'歡迎設定',新人任務:'新人旅程',歡迎面板:'歡迎預覽',歡迎卡:'歡迎預覽',歡迎卡片:'歡迎預覽',迎新卡:'歡迎預覽',歡迎圖:'歡迎預覽',今天吃什麼:'吃什麼',今日吃什麼:'吃什麼',主頁:'菜單',記錄:'使用記錄',閱讀群規:'群規'};
 const allNames=[...receptionKeys,...newcomerKeys,...primaryNames];
 const angelMap=new Map(allNames.map(n=>[angelNorm(n),n]));
 export function studioParse(text){

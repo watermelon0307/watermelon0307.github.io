@@ -64,7 +64,7 @@ async function announce(store,cfg,group,key,spec,kind,check){
     try{
       const link=(await store.get(await linkKey(cfg))).value;
       const panel=angelPanel({...spec,group:true,callback:!!(link?.ready&&link.intents&(1<<26))});
-      await qqSend(live,{group,proactive:true,panel},panel.text,1);
+      await qqSend(live,{group,proactive:true,panel},panel.text,1,undefined,store);
       sent=true;msg='QQ 已接受';
     }catch{msg='QQ 未確認送達'}
   }

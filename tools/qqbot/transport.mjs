@@ -1,3 +1,4 @@
+import {nativePoster,posterBytes,posterData} from './material.mjs';
 import {access,hash,randomId,json,vault} from './gateway.mjs';
 
 // Tencent rejects a format at either the HTTP or business-code layer.
@@ -23,7 +24,7 @@ export function deliveryReason(error){
   }
   return 'network';
 }
-export async function qqSend(cfg,route,text,seq=1,media){
+export async function qqSend(cfg,route,text,seq=1,media,store){
   const host='https://api.sgroup.qq.com/v2/'+(route.group?'groups/':'users/')+encodeURIComponent(route.group||route.user);
   async function post(path,body,retry=true){
     const r=await fetch(host+path,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),
@@ -49,11 +50,39 @@ export async function qqSend(cfg,route,text,seq=1,media){
     payload.msg_type=7;payload.media={file_info:file.file_info};delete payload.content;
   }
   if(route.panel&&!media){
-    const {keyboard,ordinary,markdown,shortMarkdown}=route.panel;
+    const {keyboard,ordinary,shortMarkdown,banner,kind}=route.panel;
+    let markdown=route.panel.markdown;
+    const welcome=kind==='welcome';
+    const ref=await nativePoster(store,cfg,banner,welcome).catch(()=>undefined);
+    if(ref)markdown='![ANGEL #1200px #480px]('+ref+')\n\n'+shortMarkdown.replaceAll('\r','\n');
+    // If Markdown is unavailable, let QQ ingest the public PNG itself. File
+    // upload does not publish a message. Only a confirmed upload may be sent.
+    async function sendWelcomePng(){
+      let file;
+      try{
+        const bytes=await posterBytes(banner);
+        if(!bytes)return;
+        file=await post('/files',{file_type:1,file_name:'angel-welcome.png',file_data:posterData(bytes),srv_send_msg:false});
+        if(!file.file_info)return;
+      }catch(error){console.warn('qq-link welcome-file-'+deliveryReason(error));return}
+      const image={...payload,content:undefined,msg_type:7,media:{file_info:file.file_info}};
+      const result=await post('/messages',image);
+      console.info('qq-link welcome-image');
+      // A preview is requested explicitly and has its own passive reply ID.
+      // Keep proactive notifications to one message per batch.
+      if(route.id&&!route.eventId&&!route.proactive){
+        const guide={...payload,msg_seq:seq+1,keyboard:ordinary};
+        try{await post('/messages',guide)}catch(error){
+          if(rejectedCard(error))await post('/messages',{...payload,msg_seq:seq+1}).catch(()=>{});
+        }
+      }
+      return result;
+    }
     const attempts=[];
     if(cfg.cards!==false&&markdown)attempts.push({...payload,content:undefined,msg_type:2,markdown:{content:markdown,force_verify_image_resource:true},keyboard});
     if(cfg.cards!==false&&shortMarkdown?.includes('<qqbot-at-user'))attempts.push({...payload,content:undefined,msg_type:2,markdown:{content:shortMarkdown},keyboard:ordinary});
     if(keyboard)attempts.push({...payload,keyboard:ordinary||keyboard});
+    let triedImage=false;
     for(const card of attempts){
       try{
         const sent=await post('/messages',card);
@@ -62,9 +91,19 @@ export async function qqSend(cfg,route,text,seq=1,media){
       }catch(e){
         console.warn('qq-link '+(card.markdown?'markdown-':'buttons-')+deliveryReason(e));
         if(!rejectedCard(e))throw e;
+        if(welcome&&card.markdown&&!triedImage&&[40034141,40034004,40034011,40034124,40034127,40054010,304036,11253].includes(e.code)){
+          triedImage=true;
+          try{
+            const image=await sendWelcomePng();
+            if(image)return image;
+          }catch(imageError){
+            console.warn('qq-link welcome-image-'+deliveryReason(imageError));
+            if(!rejectedCard(imageError))throw imageError;
+          }
+        }
         // This channel rejects the illustrated menu with 40034141. Text with
         // an attached keyboard can still disappear on mobile. Send text only.
-        if(e.code===40034141)break;
+        if(e.code===40034141&&(!welcome||card.markdown?.content===shortMarkdown||!shortMarkdown?.includes('<qqbot-at-user')))break;
         if(card.markdown?.content===markdown&&shortMarkdown&&!shortMarkdown.includes('<qqbot-at-user')&&
            [40034004,40034011,40054010].includes(e.code)){
           // Keep the interactive keyboard when only the external banner was rejected.

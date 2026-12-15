@@ -814,3 +814,72 @@ test('QQ rich-message rejections downgrade once, explicit refusals and unknown r
     assert.equal(calls.length,1);
   }
 });
+
+test('native welcome uploads pinned art only, caches the QQ reference and delivers a PNG on explicit format rejection',async t=>{
+  const {createHash}=await import('node:crypto');
+  const {readFileSync}=await import('node:fs');
+  const {nativePoster,posterManifest}=await import('./material.mjs');
+  const {artRoot,angelPanel}=await import('./panels.mjs');
+  const {welcomeSpec,deskDefaults}=await import('./concierge.mjs');
+  const {qqSend}=await import('./transport.mjs');
+  const {studioParse}=await import('./studio.mjs');
+  assert.equal(studioParse('/欢迎卡').name,'歡迎預覽');
+  const cfg={hook:'test-art',app:'123456733',secret:'fake'};
+  const store=await vault({WRAP_KEY:'a2'.repeat(32),BUCKET:new Bucket()});
+  const url=artRoot+'angel-welcome.png',bytes=readFileSync(new URL('../../qqbot/angel/angel-welcome.png',import.meta.url));
+  const digest=a=>createHash(a).update(bytes).digest('hex');
+  posterManifest[url]={size:bytes.length,md5:digest('md5'),sha1:digest('sha1'),sha256:digest('sha256')};
+  t.after(()=>{delete posterManifest[url]});
+  const ref='qqbot-media://image/v1/qq_demo_token';
+  let uploaded=0,prepared=0,reject=false,images=0,timeout=false;
+  const sent=[];
+  t.mock.method(globalThis,'fetch',async (u,opts)=>{
+    if(u.endsWith('getAppAccessToken'))return Response.json({access_token:'mock-token',expires_in:600});
+    if(u===url)return new Response(bytes);
+    if(u.startsWith('https://test.cos.ap-guangzhou.myqcloud.com/')){
+      assert.equal(opts.method,'PUT');
+      assert.equal(new Headers(opts.headers).has('authorization'),false);
+      assert.ok(Buffer.from(opts.body).equals(bytes));
+      uploaded++;return new Response(null,{headers:{etag:'"'+digest('md5')+'"'}});
+    }
+    const data=JSON.parse(opts.body);
+    if(u.endsWith('/prepare')){
+      assert.equal(data.file_size,bytes.length);
+      assert.equal(data.sha1,digest('sha1'));prepared++;
+      return Response.json({presigned_url:'https://test.cos.ap-guangzhou.myqcloud.com/upload',upload_id:'mock'});
+    }
+    if(u.endsWith('/complete')){
+      assert.equal(data.md5,digest('md5'));
+      return Response.json({url:ref,ttl:7776000});
+    }
+    if(u.endsWith('/files')){
+      assert.equal(data.srv_send_msg,false);assert.equal(data.url,undefined);
+      assert.ok(Buffer.from(data.file_data,'base64').equals(bytes));images++;
+      return Response.json({file_info:'qq-demo-file'});
+    }
+    assert.ok(u.endsWith('/messages'));sent.push(data);
+    if(reject&&data.msg_type===2)return Response.json({code:40034141},{status:400});
+    if(timeout&&data.msg_type===7)throw Error('timeout');
+    return Response.json({id:'msg'});
+  });
+  assert.equal(await nativePoster(store,cfg,'https://untrusted.invalid/card.png',true),undefined);
+  assert.equal(await nativePoster(store,cfg,url,true),ref);
+  assert.equal(await nativePoster(store,cfg,url,true),ref);
+  assert.equal(prepared,1);assert.equal(uploaded,1);
+  const panel=angelPanel({...welcomeSpec(deskDefaults(),{preview:true}),group:true,callback:true});
+  const route={id:'original',group:'group',panel};
+  const send=r=>qqSend(cfg,r,panel.text,1,undefined,store);
+  await send(route);
+  assert.ok(sent[0].markdown.content.includes(ref));assert.ok(sent[0].keyboard);
+  assert.ok(!sent[0].markdown.content.includes('https://'));
+  reject=true;sent.length=0;
+  await send(route);assert.equal(images,1);
+  assert.deepEqual(sent.map(s=>s.msg_type),[2,7,0]);assert.equal(sent[1].media.file_info,'qq-demo-file');
+  assert.equal(sent[2].msg_seq,2);assert.ok(sent[2].content.includes('新人旅程'));
+  sent.length=0;
+  await send({group:'group',panel,proactive:true});
+  assert.deepEqual(sent.map(s=>s.msg_type),[2,7]);
+  sent.length=0;timeout=true;
+  await assert.rejects(send(route),/timeout/);
+  assert.deepEqual(sent.map(s=>s.msg_type),[2,7]);
+});

@@ -10,6 +10,7 @@ import {groupEvents,groupTag,lifecycle,groupMode,groupText,groupRecord,rememberA
 import {background} from './background.mjs';
 import {foreground} from './foreground.mjs';
 import {vault,hash,randomId,json,handler} from './gateway.mjs';
+import {warmWelcome} from './material.mjs';
 import {qqSend,deliveryReason,record,mcpHttp} from './transport.mjs';
 import {play,complete,discard} from '../../qqbot/world.mjs';
 import {parse} from '../../qqbot/commands.mjs';
@@ -86,7 +87,7 @@ async function runJob(job,services,env,signal,lib){
 async function sendReply(store,key,user,cfg,route,text,seq,media){
   const now=Date.now();
   let response,reason;
-  try{response=await qqSend(cfg,route,text,seq,media)}catch(error){
+  try{response=await qqSend(cfg,route,text,seq,media,store)}catch(error){
     reason=deliveryReason(error);
     console.warn('qq-link send-'+reason);
   }
@@ -320,6 +321,7 @@ async function onQQ({event,cfg,store,env,ctx,callbacks=false},lib){
     reply.panel=angelPanel({...await weatherCard(reply.city),theme:reply.panel?.theme,callback:callbacks,group:!!d.group});
     reply.text=reply.panel.text;
   }
+  if(reply.panel?.kind==='welcome')console.info('qq-link welcome-preview');
   if(reply.panel)route.panel=reply.panel;
   await record(cfg,store,route,reply,event.d.attachments);
   if(reply.directAnswer)return drain(store,key,user,cfg,env,lib);
@@ -372,7 +374,7 @@ async function appRequest(req,env,ctx,lib,auth){
   return out(reply.text);
 }
 export function start(html,lib,auth){
-  const cloud=(store,dispatch,env,ctx)=>background(store,dispatch,env,ctx,cfg=>Promise.all([openTopic(store,cfg,env,lib),receptionTick(store,cfg)]));
+  const cloud=(store,dispatch,env,ctx)=>background(store,dispatch,env,ctx,cfg=>Promise.all([openTopic(store,cfg,env,lib),receptionTick(store,cfg),warmWelcome(store,cfg)]));
   return handler(html,event=>onQQ(event,lib),(req,env,ctx)=>appRequest(req,env,ctx,lib,auth),lib.roles,foreground,cloud);
 }
 
