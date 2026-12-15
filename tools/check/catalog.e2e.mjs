@@ -37,10 +37,74 @@ try {
     const shot = async key => {
       if (process.env.CATALOG_SHOTS) await page.screenshot({ path:process.env.CATALOG_SHOTS + '/' + width + '-' + key + '.png' });
     };
+    // 例行檢查採用下列具體情境。整批上架時可另跑全圖鑑，逐部打開每張卡。
+    if (process.argv.includes('--all')) {
+      let count = 0, images = 0, links = 0, ages = 0;
+      await page.goto(origin + '/roles/');
+      for (const book of new Set(list.map(c => c.book))) {
+        const group = list.filter(c => c.book === book);
+        await page.locator('a.series[href="?work=' + book + '"]').click();
+        await page.waitForSelector('.card[href="#' + group[0].id + '"]');
+        assert.deepEqual(await page.locator('.card h2').allTextContents(), group.map(c => c.name));
+        for (const c of group) {
+          await page.locator('.card[href="#' + c.id + '"]').click();
+          await view(c.name, c.brief);
+          const actual = await page.evaluate(async () => {
+            const pic = document.querySelector('#bio img');
+            if (pic) await pic.decode();
+            return {
+              image: pic?.getAttribute('src') || '', age: document.querySelector('#bio .age').textContent,
+              work: document.querySelector('.same-work').getAttribute('href'),
+              people: Array.from(document.querySelectorAll('#people a'), a => [a.hash, a.querySelector('strong').textContent]),
+              story: Array.from(document.querySelectorAll('#story a'), a => [a.hash, a.textContent])
+            };
+          });
+          assert.equal(actual.work, '?work=' + book, c.name);
+          assert.equal(actual.image, c.avatar, c.name);
+          assert.equal(actual.age, '年齡　' + (c.ageText || '本篇歲數待核對'), c.name);
+          assert.deepEqual(actual.people, actual.story, c.name);
+          assert.equal(new Set(actual.people.map(([id]) => id)).size, actual.people.length, c.name);
+          if (c.brief) assert.equal(actual.people.length, 0, c.name);
+          for (const [hash, name] of actual.people) {
+            assert(group.some(t => t.id !== c.id && '#' + t.id === hash && t.name === name), c.name + ' → ' + name);
+          }
+          await page.locator('#back').click();
+          await page.locator('dialog').waitFor({state:'hidden'});
+          assert.equal(new URL(page.url()).search, '?work=' + book);
+          count++;
+          if (c.avatar) images++;
+          if (c.ageText) ages++;
+          links += actual.people.length;
+        }
+        await page.locator('#reset').click();
+      }
+      assert.equal(count, list.length);
+      assert.deepEqual(errors, []);
+      console.log(width + 'px 逐卡試讀通過，共 ' + count + ' 位，' + images + ' 張圖，' + ages + ' 筆年齡或時期資料，' + links + ' 個人物連結');
+      await page.close();
+      continue;
+    }
     await page.goto(origin + '/roles/#official_dali_libing');
     await view('李餅');
+    assert.equal(await page.locator('#bio .age').innerText(),'年齡　本篇歲數待核對');
     await page.waitForFunction(() => document.querySelector('#bio img')?.naturalWidth > 0);
     await shot('libing');
+    assert.equal(await page.locator('#relations').getAttribute('open'),null);
+    await page.locator('#relations summary').click();
+    assert.deepEqual(await page.locator('#people strong').allTextContents(),['陳拾','丘神紀','崔倍','阿里巴巴']);
+    await page.locator('#people img').evaluateAll(images => Promise.all(images.map(i => i.decode())));
+    await shot('relations');
+    await page.locator('#people a').first().press('Enter');
+    await view('陳拾');
+    await page.locator('#story a').filter({hasText:'崔倍'}).click();
+    await view('崔倍');
+    await page.locator('#previous').click();
+    await view('陳拾');
+    assert.equal(await page.locator('#story a:focus').innerText(),'崔倍');
+    await page.locator('#previous').click();
+    await view('李餅');
+    assert.equal(await page.locator('#people a:focus strong').innerText(),'陳拾');
+    assert(await page.locator('#previous').isHidden());
     await page.getByRole('button', {name:'‹ 返回圖鑑'}).click();
     await page.locator('dialog').waitFor({state:'hidden'});
     assert.equal(new URL(page.url()).hash, '');
@@ -69,6 +133,9 @@ try {
     await search.fill('邱神紀');
     await page.locator('.card').click();
     await view('丘神紀');
+    await page.locator('#relations summary').click();
+    await page.locator('#people a').click();
+    await view('李餅');
     await page.keyboard.press('Escape');
     await page.locator('dialog').waitFor({state:'hidden'});
     assert.equal(await search.inputValue(),'邱神紀');
@@ -77,6 +144,9 @@ try {
     await page.selectOption('#work','非人哉');
     await page.locator('.card').click();
     await view('哪吒');
+    for (const id of await page.locator('#people a').evaluateAll(links => links.map(a => a.hash.slice(1)))) {
+      assert.equal(list.find(c => c.id === id).title,'非人哉');
+    }
     await page.goBack();
     await page.locator('dialog').waitFor({state:'hidden'});
     await page.locator('#reset').click();
@@ -95,6 +165,11 @@ try {
       const profile = group.find(c => c.id === id);
       await page.goto(origin + '/roles/#' + id);
       await view(profile.name, Boolean(profile.brief));
+      if (book === 'lingqi') assert.match(await page.locator('#bio .age').innerText(),/生前 23 歲，影靈為少年外貌/);
+      if (profile.brief) {
+        assert(await page.locator('#relations').isHidden());
+        assert.equal(await page.locator('#story a').count(),0);
+      }
       if (profile.avatar) await page.waitForFunction(() => document.querySelector('#bio img')?.naturalWidth > 0);
       if (book === 'lingqi') await shot('jinghua');
       await page.getByRole('link', {name:'查看同作 ' + group.length + ' 位角色 ›'}).click();
@@ -109,8 +184,69 @@ try {
       await page.locator('#reset').click();
       assert.equal(await page.locator('.series').count(),works.size);
     }
+    for (const [id, name, age] of [
+      ['official_dinghai_chenxing','陳星','16 歲'],
+      ['official_lxh_wuxian','無限','437 歲'],
+      ['official_lxh_fengxi','風息','第一部電影時約兩百多歲，本人也記不清確切歲數'],
+      ['official_sngx_wuxin','無心','5 歲成為質子，依十二年之約推算，第一季末約 17 歲'],
+      ['official_hsl_shio','神戶鹽','8 歲'],
+      ['official_dn_light','夜神月','18 歲（動畫第 15 話推算）'],
+      ['official_yiren_baobao','馮寶寶','外貌約 18 歲，實際歲數不明'],
+      ['official_baiyao_moya','磨牙','小說出場描寫約 6 至 7 歲，動畫本篇歲數待核對'],
+      ['official_vein','Vein','約 25 歲'],
+      ['official_daki','墮姬','人類時期 13 歲']
+    ]) {
+      await page.goto(origin + '/roles/#' + id);
+      await view(name,id === 'official_daki');
+      assert.equal(await page.locator('#bio .age').innerText(),'年齡　' + age);
+      if (name === '陳星') await shot('age');
+      if (name === '無限') await shot('wuxian');
+      if (name === '無心') await shot('estimate');
+      if (name === '夜神月') await shot('period');
+      await page.locator('#back').click();
+    }
+    const guard = page.locator('#guard');
+    const suppressed = async name => {
+      await page.locator('dialog[open] #reveal').waitFor();
+      assert.equal(await page.locator('#name').innerText(),name);
+      assert.equal(await page.locator('.tags, #bio .age, #story > *, #people a').count(),0);
+      for (const id of ['#relations','#story','#source']) assert(await page.locator(id).isHidden());
+    };
+    await guard.click();
+    await search.fill('白貓少卿');
+    assert.equal(await page.locator('.card').count(),0);
+    const requests = [];
+    page.on('request', request => {
+      if (request.url().includes('/docs/characters-')) requests.push(request.url());
+    });
+    await page.goto(origin + '/roles/?work=dali#official_dali_libing');
+    await suppressed('李餅');
+    await shot('guard');
+    assert.equal(await guard.getAttribute('aria-pressed'),'true');
+    assert.equal(requests.length,0);
+    await page.locator('#reveal').click();
+    await view('李餅');
+    assert.equal(requests.length,1);
+    await page.locator('#relations summary').click();
+    await page.locator('#people a').first().click();
+    await suppressed('陳拾');
+    await page.locator('#previous').click();
+    await suppressed('李餅');
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({state:'hidden'});
+    await page.locator('.card').first().click();
+    await suppressed('李餅');
+    await page.locator('#back').click();
+    await guard.click();
+    await page.reload();
+    await page.waitForSelector('.card .tags');
+    assert.equal(await guard.getAttribute('aria-pressed'),'false');
+    await search.fill('白貓少卿');
+    await page.locator('.card').click();
+    await view('李餅');
+    console.log(width + 'px 隱藏劇透、重載、跳過正文請求、只展開一位、切換角色及恢復標籤搜尋通過');
     assert.deepEqual(errors, []);
-    console.log(width + 'px 免登入直連、劇照、姓名與別名、同名、' + works.size + ' 部作品人數、同作連結、簡介、返回、載入更多及缺圖通過');
+    console.log(width + 'px 免登入直連、劇照、姓名與別名、同名、' + works.size + ' 部作品人數、同作連結、關係跳轉與返回焦點、簡介、返回、載入更多及缺圖通過');
     await page.close();
   }
 } finally {

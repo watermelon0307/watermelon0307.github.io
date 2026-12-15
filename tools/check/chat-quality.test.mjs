@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const js=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8');
+const api=vm.createContext({});
+vm.runInContext(js.slice(js.indexOf('function ywCompactHistory'),js.indexOf('async function Ul(')),api);
+const text='春天'+ '🌿'.repeat(6000)+'海風';
+const messages=[{role:'user',content:text},{role:'assistant',content:['圖片']},
+  {role:'user',content:'```'+text+'```'},...Array.from({length:10},()=>({role:'user',content:text}))];
+const result=api.ywCompactHistory(messages);
+assert.equal(result.length,messages.length);
+assert.ok(result[0].content.length < 2700);
+assert.match(result[0].content,/^春天.*舊訊息節錄.*海風$/u);
+assert.ok(result[0].content.isWellFormed());
+assert.equal(messages[0].content,text);
+for(let i=1;i<messages.length;i++)assert.equal(result[i],messages[i]);
+const short=messages.slice(-10);
+assert.equal(api.ywCompactHistory(short),short);
+assert.equal(api.ywBubbleText('微光$&： 早安','微光$&'),'早安');
+assert.equal(api.ywBubbleText('微光：早安','光'),'微光：早安');
+assert.equal(api.ywBubbleText('嗯','小光','嗯'),'嗯');
+assert.equal(api.ywBubbleText('小光: 今天把這段話再重複一次可以嗎','小光','今天把這段話再重複一次可以嗎'),'');
+console.log('✓ 聊天節錄、特殊字元、最近十則與角色標籤');

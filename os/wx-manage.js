@@ -182,28 +182,30 @@
       requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('on'); }); });
       return el;
     }
-    function op(act, d, label, sub, cls) { return '<button type="button" class="wxm-op' + (cls ? ' ' + cls : '') + '" data-m="' + act + '">' + ic(d) + '<span>' + label + (sub ? '<small>' + sub + '</small>' : '') + '</span></button>'; }
-    function menu(c, back) {
-      var LQ = x.LQ && x.LQ(), star = LQ && LQ.on && LQ.on() && LQ.starOf ? LQ.starOf(c.key) : null;
-      var el = openModal('<div class="wxm-card" role="dialog" aria-modal="true" aria-label="管理和 ' + esc(c.name) + ' 的聊天">' +
-        '<div class="wxm-hd">' + x.avatar(c.name, c.avatar) + '<span><b>' + esc(c.name) + '</b><small>' + (c.count ? c.count + ' 則訊息' : '還沒有聊過') + '</small></span></div>' +
-        op(c.pinned ? 'unpin' : 'pin', c.pinned ? IC.unpin : IC.pin, c.pinned ? '取消置頂' : '置頂', '') +
-        (c.unread ? op('read', IC.read, '標為已讀', c.unread + ' 則未讀') : '') +
-        (star !== null ? op('star', IC.star, star ? '拿掉星標' : '加星標', '') : '') +
-        op('hide', IC.hide, '不顯示', '從列表藏起來，有新訊息或從通訊錄點進去會再出現') +
-        op('del', IC.del, '刪除聊天', '清空這段對話記錄，角色不會被刪', 'red') +
-        '<button type="button" class="wxm-op cancel" data-m="x">取消</button></div>', false, back);
-      el.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-m]'); if (!b) return;
-        var a = b.getAttribute('data-m');
-        if (a === 'del') { confirmDel(c, back); return; }
-        closeModal();
-        if (a === 'pin' || a === 'unpin') setPin(c, a === 'pin');
-        else if (a === 'read') markRead(c);
-        else if (a === 'hide') doHide(c);
-        else if (a === 'star' && LQ && LQ.toggleStar) { var now = LQ.toggleStar(c.key); W.toast(now ? '加上星標' : '拿掉星標'); repaint(); }
+    function conversationActions(c, back) {
+      if (!c || modal) return [];
+      const LQ=x.LQ?.(), star=LQ?.on?.() && LQ.starOf ? LQ.starOf(c.key) : null;
+      const act=(label,icon,run,opts)=>({label,icon,run,valid:()=>find(c.key)?.id===c.id,...opts});
+      const items=[act(c.pinned?'取消置頂':'置頂','↑',()=>setPin(c,!c.pinned))];
+      if (c.unread) items.push(act('標為已讀','✓',()=>markRead(c)));
+      if (star!==null) items.push(act(star?'拿掉星標':'加星標','☆',()=>{
+        W.toast(LQ.toggleStar(c.key)?'加上星標':'拿掉星標'); repaint();
+      }));
+      items.push(act('不顯示','−',()=>doHide(c)));
+      items.push(act('刪除聊天','×',()=>confirmDel(c,back),{danger:true,shortcut:'Delete'}));
+      return items;
+    }
+    const menuModule=import('./context-menu.js');
+    menuModule.then(({registerMenu})=>{
+      registerMenu('[data-wx="open"][data-k], [data-wx="q-open"][data-k]',row=>{
+        if (!inbox.contains(row) || g?.mode==='swipe') return [];
+        end(); closeSwipe(true);
+        return conversationActions(find(row.dataset.k),row);
       });
-      var f = el.querySelector('.wxm-op'); if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (er) { /* 略過 */ } }, 60);
+    }).catch(()=>W.toast('選單載入失敗，請重新整理'));
+    function menu(c) {
+      const back=Array.from(inbox.querySelectorAll('[data-k]')).find(el=>el.dataset.k===c.key) || inbox;
+      menuModule.then(({openMenuFor})=>openMenuFor(back,()=>conversationActions(c,back)));
     }
     function confirmDel(c, back) {
       var el = openModal('<div class="wxm-card" role="alertdialog" aria-modal="true" aria-labelledby="wxm-dh" aria-describedby="wxm-dp">' +
@@ -265,23 +267,12 @@
     }
 
     // ---------- 手勢 ----------
-    var g = null, swallow = false, LP_MS = 480;
+    var g = null, swallow = false;
     function rowOf(t) {
       var r = t && t.closest && t.closest('[data-wx="open"][data-k], [data-wx="q-open"][data-k]');
       return r && inbox.contains(r) ? r : null;
     }
-    function startLong() {
-      var cur = g;
-      cur.lp = setTimeout(function () {
-        if (g !== cur || cur.mode) return;
-        cur.mode = 'long';
-        var c = find(cur.k); if (!c) return;
-        swallow = true; vibe();
-        closeSwipe(true);
-        menu(c, cur.row);
-      }, LP_MS);
-    }
-    function end() { if (g) { clearTimeout(g.lp); g = null; } }
+    function end() { g = null; }
     inbox.addEventListener('pointerdown', function (e) {
       if (e.button > 0) return;
       swallow = false;
@@ -290,7 +281,6 @@
       var row = rowOf(e.target);
       if (!row) return;
       g = { row: row, k: row.getAttribute('data-k'), x: e.clientX, y: e.clientY, id: e.pointerId, mode: '', dx: 0, sw: row.matches(SW) };
-      startLong();
     }, true);
     inbox.addEventListener('pointermove', function (e) {
       if (!g || e.pointerId !== g.id) return;
@@ -298,14 +288,13 @@
       if (!g.mode) {
         if (Math.abs(dy) > 9 && Math.abs(dy) >= Math.abs(dx)) { end(); return; }   // 在捲動
         if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.3 && g.sw) {
-          clearTimeout(g.lp);
           var c = find(g.k); if (!c) { end(); return; }
           g.mode = 'swipe';
           closeSwipe(true);
           acts = { row: g.row, el: stripFor(g.row, c), k: g.k };
           g.row.classList.add('wxm-moving');
           try { g.row.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
-        } else if (Math.abs(dx) > 9) { clearTimeout(g.lp); }
+        }
       }
       if (g.mode === 'swipe' && acts) {
         var d = Math.min(0, dx);
@@ -335,20 +324,11 @@
     inbox.addEventListener('pointercancel', function (e) { if (g && g.mode === 'swipe') { up({ pointerId: e.pointerId, type: 'pointercancel' }); return; } end(); }, true);
     // 長按、滑完放開後的那一下 click 不要打開聊天
     inbox.addEventListener('click', function (e) { if (swallow) { e.stopPropagation(); e.preventDefault(); } swallow = false; }, true);
-    // 右鍵（電腦）、Android 長按會跳 contextmenu：改開這裡的選單
-    inbox.addEventListener('contextmenu', function (e) {
-      var row = rowOf(e.target); if (!row) return;
-      e.preventDefault();
-      if (modal) return;
-      end(); swallow = true;
-      var c = find(row.getAttribute('data-k')); if (c) { closeSwipe(true); menu(c, row); }
-    }, true);
-    // 鍵盤：在一列上按 Shift+F10／選單鍵開選單；Delete 直接問要不要刪
+    // 右鍵、長按及 Shift+F10 共用註冊服務。保留原本的左滑和 Delete 確認。
     inbox.addEventListener('keydown', function (e) {
       var row = rowOf(e.target); if (!row) return;
       var c = find(row.getAttribute('data-k')); if (!c) return;
-      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); menu(c, row); }
-      else if (e.key === 'Delete') { e.preventDefault(); confirmDel(c, row); }
+      if (e.key === 'Delete') { e.preventDefault(); confirmDel(c, row); }
     });
     // 捲動、換分頁、重畫：收起左滑
     inbox.addEventListener('scroll', function () { if (acts) closeSwipe(true); }, true);

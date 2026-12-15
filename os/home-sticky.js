@@ -275,7 +275,7 @@
         if (a === 'chat') {
           b.disabled = true;
           W.api('/api/characters/' + encodeURIComponent(writer.id) + '/home').then(function (x) {
-            if (x && x.conversationId) { try { localStorage.setItem('warmth.openConv', JSON.stringify({ id: x.conversationId, t: Date.now() })); } catch (er) { /* 略過 */ } }
+            if (x && x.conversationId) { window.WOS.conversationIntent.send(x.conversationId); }
             dim.remove(); W.go('Main.dc.html');
           }, function () { dim.remove(); W.go('Main.dc.html'); });
         } else if (a === 'again') { dim.remove(); fresh(true); }

@@ -179,3 +179,52 @@ console.log('cloud-save ok');
   undo();
   assert.deepEqual(Object.fromEntries(d.store), {'warmth.theme':'old','warmth.remove':'keep'});
 }
+
+{
+  const keys = ['yw.localDraft."a".yw.tabDraft.abc','yw.localDraft."a".enabled',
+    'warmth.os.resume.v1.a','warmth.os.desktop.v1.a','warmth.chat.look.character.c'];
+  const d = make(Object.fromEntries(keys.map(k=>[k,'private'])));
+  assert.deepEqual(Object.keys(d.lsExport()),[]);
+  d.lsApply({[keys[0]]:'remote'});
+  for(const k of keys) assert.equal(d.store.get(k),'private');
+  console.log('✓ 僅限本機的草稿、視窗與角色外觀不參與上傳、取回或清理');
+}
+
+{
+  const key='warmth.char.src';
+  const local={c:{d:{name:'原名'},wip:{name:'未完成'},wipOwner:'user',wipAt:11}};
+  const {store,lsExport,lsApply}=make({[key]:J(local)});
+  assert.deepEqual(JSON.parse(lsExport()[key]),{c:{d:local.c.d}});
+  const rollback=lsApply({[key]:J({c:{d:{name:'新名'},wip:{name:'他人'},wipOwner:'other'}})});
+  assert.deepEqual(JSON.parse(store.get(key)),{c:{...local.c,d:{name:'新名'}}});
+  rollback();
+  assert.equal(store.get(key),J(local));
+  lsApply({});
+  assert.deepEqual(JSON.parse(store.get(key)),{c:{wip:local.c.wip,wipOwner:'user',wipAt:11}});
+  assert.equal(lsExport()[key],undefined);
+}
+{
+  let saved, retries=0, ls={key:'a'};
+  const state=vm.createContext({
+    S:{uid:'me'},isOn:()=>true,scope:()=>'test',edits:1,dirty:true,lsSeen:'',
+    setRec:(rev,sig)=>{saved={rev,sig}},rec:()=>saved,lsExport:()=>ls,
+    schedule:()=>retries++,set:()=>{},mkErr:code=>Error(code)
+  });
+  vm.runInContext(src.slice(src.indexOf('  function settingsSignature('),src.indexOf('  function run(reason')),state);
+  const snap={owner:'me',identity:'test',generation:1,lsObj:{key:'a'},sig:'s1'};
+  state.acknowledge(snap,1);
+  assert.equal(state.dirty,false);
+  state.edits=2;
+  state.acknowledge(snap,2);
+  assert.equal(state.dirty,true);
+  ls={key:'b'};
+  state.acknowledge({...snap,generation:2},3);
+  assert.equal(state.dirty,true);
+  assert.equal(retries,2);
+  state.setRec=()=>{};
+  assert.throws(()=>state.acknowledge(snap,4),/SAVE_LOCAL/);
+  state.S.uid='other';
+  assert.throws(()=>state.acknowledge(snap,5),/SAVE_AUTH/);
+  assert.equal(saved.rev,3);
+}
+console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入失敗測試通過');

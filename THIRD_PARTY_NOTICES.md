@@ -832,3 +832,74 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 |---|---|---|
 | 宣璣 | /avatars/liehuo-xuanji.jpg | [B 站動畫第 8 集](https://i0.hdslb.com/bfs/archive/0e1807ef1f68ea33aa1b5785244541e2dce04d7e.jpg) |
 | 盛靈淵 | /avatars/liehuo-lingyuan.jpg | [B 站動畫第 5 集](https://i0.hdslb.com/bfs/archive/0532f292888e8ba06f9388b59e1bba47285ebab3.jpg) |
+
+## 《眷思量》第一季角色與頭像
+
+趙禹晴執導，企鵝影視、炎央文化聯合出品。參考 [WeTV 片目](https://wetv.vip/zh-tw/play/45mhx3xzjqnd03u)、[新華網的第一季作品介紹](https://www.xinhuanet.com/ent/20210730/b79a0c85ffc549a49d5dcc89f5fa830d/c.html)、[導演訪談](https://www.sohu.com/a/475557476_114941)、[角色關係與場景分析](https://www.sohu.com/a/488486987_162758)、[角色和演員對照](https://api.bgm.tv/v0/subjects/286339/characters)及[第一季配音表](https://zh.moegirl.org.cn/眷思量)。四篇潮市小記、市集、紙魚及對話均屬二創。不同資料提及的成長階段、年幼配音與事件發生時的年歲不等於本卡時間點的歲數。
+
+動畫畫面依序來自 WeTV [第 6 集](https://wetv.vip/zh-tw/play/45mhx3xzjqnd03u/q00391exwnw)、[第 7 集](https://wetv.vip/zh-tw/play/45mhx3xzjqnd03u/c0039vta42i)、[第 12 集](https://wetv.vip/zh-tw/play/45mhx3xzjqnd03u/f00409qsww4)、[第 14 集](https://wetv.vip/zh-tw/play/45mhx3xzjqnd03u/b0040vmifbe)的分集縮圖，保留 1280 × 720 原始 JPEG，CSS 設定顯示位置。圖片權利歸原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫畫面 |
+|---|---|---|
+| 鏡玄 | /avatars/juan-jingxuan.jpg | [WeTV 第一季第 6 集](https://newpic.wetvinfo.com/vpic_cover/q00391exwnw/q00391exwnw_hz.jpg/1280) |
+| 屠麗 | /avatars/juan-tuli.jpg | [WeTV 第一季第 7 集](https://newpic.wetvinfo.com/vpic_cover/c0039vta42i/c0039vta42i_hz.jpg/1280) |
+| 奉眠 | /avatars/juan-fengmian.jpg | [WeTV 第一季第 12 集](https://newpic.wetvinfo.com/vpic_cover/f00409qsww4/f00409qsww4_hz.jpg/1280) |
+| 須靈犀 | /avatars/juan-lingxi.jpg | [WeTV 第一季第 14 集](https://newpic.wetvinfo.com/vpic_cover/b0040vmifbe/b0040vmifbe_hz.jpg/1280) |
+
+## 角色年齡與篇章核對（2026-12-15）
+
+數字沿用各卡採用的篇章。下列公開人物條目屬二手資料。學年、年齡推算、角色外貌及不同版本資料只供圖鑑閱讀，不寫入當前年齡欄。
+
+| 作品 | 核對依據與本卡範圍 |
+|---|---|
+| Happy Sugar Life | [日文人物資料](https://ja.wikipedia.org/wiki/ハッピーシュガーライフ)與[中文人物資料](https://zh.wikipedia.org/wiki/Happy_Sugar_Life)均列神戶鹽 8 歲。松坂砂糖只採高中生身分。 |
+| 死亡筆記 | [日本電視台劇情介紹](https://www.ntv.co.jp/deathnote/static/story.html)與[角色出生年月及第一部時序](https://ja.wikipedia.org/wiki/DEATH_NOTEの登場人物)。第 15 話為第二奇樂事件期間，依動畫版 2007 年春夏推算，夜神月生於 1989 年 2 月 28 日，已滿 18 歲。L 生於 1982 年 10 月 31 日，仍為 24 歲。彌海砂生於 1987 年 12 月 25 日，仍為 19 歲。 |
+| 元氣少女緣結神 | [主要人物與過去篇](https://ja.wikipedia.org/wiki/神様はじめました)提到桃園奈奈生的高二學年及巴衛五百多年前的經歷。後者是已知時間跨度。 |
+| 殺戮的天使 | [札克的人物記載](https://ja.wikipedia.org/wiki/殺戮の天使)只支持約數，人物履歷也未能證實精確年齡。 |
+| 天官賜福 | [人物及時間跨度](https://ja.wikipedia.org/wiki/天官賜福)區分謝憐初次與第三次飛升，以及花城以三郎樣貌現身的外觀。 |
+| 一人之下 | [馮寶寶的人物記載](https://zh.wikipedia.org/wiki/一人之下)只採外貌年齡。 |
+| 百妖譜 | [日文條目所列小說人物描述](https://ja.wikipedia.org/wiki/百妖譜)提供桃夭與磨牙的大致年齡，尚未核實動畫京師篇的確切歲數。 |
+| 靈契 | [第一季資料與人物](https://ja.wikipedia.org/wiki/スピリットパクト)及本專案[原設定集](docs/characters-lingqi.md)區分楊敬華生前歲數和影靈外貌。 |
+
+## 《霧山五行》聞人翊懸、申屠子夜、容成墨熙
+
+林魂執導。參考 [B 站動畫專題](https://www.bilibili.com/blackboard/topic/activity-dJPkR9d8v.html)、[正片](https://www.bilibili.com/bangumi/play/ss33323)、[片目、劇情及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=33323)與 Bangumi 人物條目[聞人翊懸](https://bgm.tv/character/81275)、[申屠子夜](https://bgm.tv/character/81276)、[容成墨熙](https://bgm.tv/character/81286)。容成墨熙 28 歲與染布喜好取自上述人物條目，尚未另獲動畫製作方核實。其餘兩人的本篇歲數待核對。山驛、寄物簿、鞋攤與角色對話均為二創。
+
+頭像依次取自 B 站「五行看點」的[聞人翊懸片段](https://www.bilibili.com/bangumi/play/ep755497)、[申屠子夜片段](https://www.bilibili.com/bangumi/play/ep765656)、[容成墨熙片段](https://www.bilibili.com/bangumi/play/ep765206)。保留原始 PNG 和片名，透過 CSS 調整顯示位置。圖片權利歸原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫片段畫面 |
+|---|---|---|
+| 聞人翊懸 | /avatars/wushan-yixuan.png | [B 站「五行看點」混戰！一觸即發](https://i0.hdslb.com/bfs/archive/2fc8feac7828ea71072b1cd14de6dae2ed6898c1.png) |
+| 申屠子夜 | /avatars/wushan-ziye.png | [B 站「五行看點」又帥又能打的古風美男](https://i0.hdslb.com/bfs/archive/5db89f3fb1c74674ed5263732e6d0c994cd314e6.png) |
+| 容成墨熙 | /avatars/wushan-moxi.png | [B 站「五行看點」五行齊出鎮壓結界](https://i0.hdslb.com/bfs/archive/dc12ed2cc47cecbbc317f59ecb8bee30aec818c0.png) |
+
+## 《靈籠》馬克、冉冰、白月魁
+
+藝畫開天製作。時間與配音參考 B 站[第一季](https://www.bilibili.com/bangumi/play/ss22088)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=22088)、[第二季](https://www.bilibili.com/bangumi/play/ss46585)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=46585)。人物履歷、身高和白月魁經歷的時代另參考[作品人物表](https://zh.wikipedia.org/wiki/灵笼)、Bangumi [馬克](https://bgm.tv/character/112773)、[冉冰](https://bgm.tv/character/112774)、[白月魁](https://bgm.tv/character/112775)。三人的本篇歲數均未核實。聲音課、洗衣房、三篇短篇與角色對話是二創。
+
+頭像依次取自 B 站第一季高能速看[馬克](https://www.bilibili.com/bangumi/play/ep742950)、[冉冰](https://www.bilibili.com/bangumi/play/ep742939)與第二季[第 9 集](https://www.bilibili.com/bangumi/play/ep1726637)的動畫畫面。保留原始 PNG 和文字，透過 CSS 調整顯示位置。圖片權利歸原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫畫面 |
+|---|---|---|
+| 馬克 | /avatars/linglong-marc.png | [B 站第一季高能速看「拜託，這才是我心中英雄的樣子！」](https://i0.hdslb.com/bfs/archive/e1f0c1faa4703e612972099160b6b7263483c723.png) |
+| 冉冰 | /avatars/linglong-ranbing.png | [B 站第一季高能速看「向著未知的夜空出發」](https://i0.hdslb.com/bfs/archive/e0e63b213641fc5d0aff297b5328db29a603cdf2.png) |
+| 白月魁 | /avatars/linglong-bai.png | [B 站第二季第 9 集「影燼殘灰」](https://i0.hdslb.com/bfs/archive/a229f5f7467a85e5953213c4aca6667aca25bde9.png) |
+
+## 按故事時期核對年齡（第二百三十三批）
+
+本批只把能對應卡片時間點的確切年齡填入歲數欄。人物條目屬二手資料，以下另記該時期以外的歲數、約數與就學情況，僅供閱讀，不推定當前年齡。
+
+| 作品 | 來源及時間點 |
+|---|---|
+| 羅小黑戰記 | [第一部電影人物資料及註 26、28](https://ja.wikipedia.org/wiki/羅小黒戦記_ぼくが選ぶ未来)轉引電影官方微博，無限為 437 歲，風息約兩百多歲。[中文人物條目](https://zh.wikipedia.org/wiki/罗小黑战记)列小黑在首部電影與網路版相差四年，無限的 441 歲屬另一時期。 |
+| 進擊的巨人 | [里維的人物介紹及註 31](https://ja.wikipedia.org/wiki/進撃の巨人の登場人物)載明超過 30 歲。本卡採 850 年。 |
+| 咒術迴戰 | [兩面宿儺](https://zh.wikipedia.org/wiki/咒術迴戰角色列表)的千年前活動記載只表示年代。 |
+| 鏈鋸人 | [第一部及學園篇人物](https://ja.wikipedia.org/wiki/チェンソーマン)記載岸邊五十多歲、吉田為高中生及三鷹朝的就讀學校。 |
+| 彈丸論破系列 | [絕望篇人物](https://www.nbcuni.co.jp/anime/danganronpa3/character/index.html)與 [V3 人物](https://www.danganronpa.com/v3/character/)依設定集分辨學期與在學階段，沒有以班別換算歲數。 |
+| 魔道祖師 | [人物時間線](https://ja.wikipedia.org/wiki/魔道祖師)記載魏無羨 15 歲求學及曉星塵 17 歲下山。兩張卡都晚於這些事件。 |
+| 一人之下 | [張楚嵐](https://ja.wikipedia.org/wiki/一人之下)採大學生階段。 |
+| 刺客伍六七 | [青鳳人物記載](https://zh.wikipedia.org/wiki/刺客伍六七)列 21 歲加入暗影刺客。 |
+| 狐妖小紅娘 | [東方月初的故事時序](https://zh.wikipedia.org/wiki/狐妖小红娘)列 20 歲離開塗山，本卡再晚一些。 |
+| 少年歌行 | [雷無桀](https://bgm.tv/character/112038)人物欄列 17 歲，未標對應時期。[無心](https://bgm.tv/character/116730)成為質子時 5 歲，依[第一季末十二年之約](docs/characters-sngx.md)推算約 17 歲，生日與事件月份未核實。 |
+| 天寶伏妖錄 | [李景瓏](https://bgm.tv/character/78105)的 16 歲指父親過世當年。 |
+| 眷思量 | [須靈犀](https://zh.moegirl.org.cn/眷思量)的 17 歲指已掌握多門才藝的時期。 |

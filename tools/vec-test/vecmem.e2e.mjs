@@ -201,6 +201,7 @@ async function run(BR) {
     await hf.locator('#hbgrid .hb-cover[data-a=open][aria-label*="李餅"]').click();
     await hf.locator('.hb-page .hb-dpane[role=tabpanel]').waitFor();
     ok((await hf.locator('.hb-page').innerText()).includes('大理寺少卿'), '由結果開啟李餅的角色資料');
+    ok((await hf.locator('.hb-page .hb-dpane[role=tabpanel]').innerText()).includes('本篇歲數待核對'), '資料未齊的動漫角色保留年齡欄');
     await shot(p, 'catalog-libing');
     await hf.getByRole('button', { name: '返回', exact: true }).click();
     await hf.locator('.hb-page').waitFor({ state: 'hidden' });
@@ -218,6 +219,11 @@ async function run(BR) {
       const item = byId.get(c.id);
       return item?.name === c.name && item.title === c.source.work;
     }), '動漫每張卡的編號、姓名及所屬作品與公開圖鑑相符');
+    const ageErrors = await hf.evaluate(rows => rows.flatMap(row => {
+      const c = YWHub.S.byId['off:' + row.id];
+      return c && YWHubData.fanAge(c.rid, c.age, c.ageNote) === (row.ageText || '') && (c.age || !c.ageBand) ? [] : [row.name];
+    }), published);
+    ok(!ageErrors.length,'動漫歲數與圖鑑逐張比對，沒有從小傳猜測年齡分組',ageErrors);
     const actual = await tiles.evaluateAll(all => all.map(b => [b.dataset.v,parseInt(b.querySelector('small').textContent)]));
     ok(actual.length === titles.size && new Set(actual.map(a => a[0])).size === titles.size &&
       actual.every(([title, count]) => count === expected.filter(c => c.source.work === title).length) &&
@@ -284,6 +290,7 @@ async function run(BR) {
         const c=S.byId[id],r=S.raw[id];
         H.openDetail(id);
         contains(r.likes[0],id+' 喜好');
+        contains(YWHubData.fanAge(c.rid,c.age,c.ageNote) || '本篇歲數待核對',id+' 年齡');
         for(const [label,value] of r.showcase.profile||[])contains(value,id+' '+label);
         if(r.birthday)contains(r.birthday.split('-').map(Number).join(' 月 ')+' 日',id+' 生日');
         if(r.showcase.pendingAvatar){

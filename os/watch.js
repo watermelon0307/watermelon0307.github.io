@@ -1496,7 +1496,7 @@
     unmark(R);
     stopRoom();
     if (!toChat) { setup(); return; }
-    if (cid) lsSet('warmth.openConv', JSON.stringify({ id: cid, t: Date.now() }));
+    if (cid) W.conversationIntent.send(cid);
     toast('聊過的話都留在聊天室');
     setTimeout(function () { setup(); W.back(); }, 450);
   }

@@ -312,8 +312,7 @@
       if (!R.on) return '<span class="vk-demo vk-demo-def ' + (cls || '') + '"><i class="vk-defic" aria-hidden="true"><b></b><b></b><b></b></i><span class="xp-vd">8″</span></span>';
       var bars = barsFor({ id: 'demo', voice: { tx: peaksV } }, R, w);
       return '<span class="xp-voice vk-demo ' + clsOf(R) + ' ' + (cls || '') + '" style="' + varsOf(R) + ';width:' + w + 'px">' +
-        '<i class="vk-btn" aria-hidden="true"><svg class="vk-ic-play" viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.4-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg><svg class="vk-ic-stop" viewBox="0 0 24 24"><path d="M8 6.5h3v11H8zM13 6.5h3v11h-3z"/></svg></i>' +
-        '<span class="vk-wave" aria-hidden="true">' + bars.map(function (b) { return '<i style="height:' + b.h + 'px;background-position:-' + b.x + 'px 0"></i>'; }).join('') + '</span>' +
+        W.ui.voiceBar(bars) +
         '<i class="vk-deco" aria-hidden="true"></i><span class="xp-vd">' + (cls === 'vk-big' ? '0:08' : '8″') + '</span></span>';
     }
     var DEMO_TX = '今天有點想你，晚點打給你好不好？先去吃飯。';
@@ -459,8 +458,7 @@
           (L.length ? '<div class="vk-album">' + L.map(function (it) {
             var w = widthFor(it.dur || 1), pm = { id: 'fav-' + it.id, voice: { tx: it.raw || it.text } };
             return '<div class="vk-arow" data-fid="' + esc(it.id) + '"><button type="button" class="xp-voice vk-demo vk-alb ' + clsOf(R) + (it.from === 'me' ? ' xp-me' : ' xp-npc') + '" data-xm="aplay" data-v="' + esc(it.id) + '" style="' + varsOf(R) + ';width:' + w + 'px" aria-label="' + (it.from === 'me' ? '你的語音' : '播放這則語音') + '，' + it.dur + ' 秒">' +
-              '<i class="vk-btn" aria-hidden="true"><svg class="vk-ic-play" viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.4-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg><svg class="vk-ic-stop" viewBox="0 0 24 24"><path d="M8 6.5h3v11H8zM13 6.5h3v11h-3z"/></svg></i>' +
-              '<span class="vk-wave" aria-hidden="true">' + barsFor(pm, R, w).map(function (b) { return '<i style="height:' + b.h + 'px;background-position:-' + b.x + 'px 0"></i>'; }).join('') + '</span><span class="xp-vd">' + it.dur + '″</span></button>' +
+              W.ui.voiceBar(barsFor(pm, R, w)) + '<span class="xp-vd">' + it.dur + '″</span></button>' +
               '<button type="button" class="vk-adel" data-xm="adel" data-v="' + esc(it.id) + '" aria-label="從收藏拿掉">' + x.ico('M6 6l12 12M18 6L6 18') + '</button>' +
               '<p>' + esc(it.text).slice(0, 80) + '</p><small>' + (it.from === 'me' ? '你 · ' : '') + fmtAt(it.at) + '</small></div>';
           }).join('') + '</div>' : '<p class="xm-note">長按一則語音 →「聲音收藏」→ 把這一則收進來，喜歡的聲音就留在這裡，隨時可以再聽。</p>') +

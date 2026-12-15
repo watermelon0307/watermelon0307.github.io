@@ -2519,12 +2519,7 @@ function renderGallery(){
     open.append(th, info); open.addEventListener("click", () => openWork(m.id));
     const badge = el("span", "gmode", KINDNAME[kind] ? KINDNAME[kind][0] : "作品");
     const more = el("button", "gmore"); more.type = "button"; more.innerHTML = ICON.more; more.setAttribute("aria-label", "「" + m.name + "」的更多動作");
-    more.addEventListener("click", e => { e.stopPropagation(); popMenu(more, [
-      { label: "打開", ic: "draw", fn: () => openWork(m.id) },
-      { label: "重新命名", ic: "text", fn: () => renameWork(m) },
-      { label: "複製一份", ic: "dup", fn: async () => { const n = await duplicateWork(m.id); if (n) { renderGallery(); gflash("複製成「" + n.name + "」"); } } },
-      ...paintRecoveryMenu(m), { label: "下載作品檔 .lumina", ic: "import", fn: () => exportWorkFile(m.id) }, "-",
-      { label: "刪除", ic: "del", danger: true, fn: () => deleteWork(m) }]); });
+    bindWorkActions(card,more,m);
     card.append(open, badge, more); grid.appendChild(card);
   });
 }
@@ -5122,14 +5117,7 @@ renderGallery = function(){
     open.append(th, info); open.addEventListener("click", () => f === "trash" ? pmRestore(m) : openWork(m.id));
     const badge = el("span", "gmode", KINDNAME[kind] ? KINDNAME[kind][0] : "作品");
     const more = el("button", "gmore"); more.type = "button"; more.innerHTML = ICON.more; more.setAttribute("aria-label", "「" + m.name + "」的更多動作");
-    more.addEventListener("click", e => { e.stopPropagation(); popMenu(more, f === "trash" ? [
-      { label: "還原", ic: "restore", fn: () => pmRestore(m) }, "-", { label: "永久刪除", ic: "del", danger: true, fn: () => pmPurge(m) }] : [
-      { label: "打開", ic: "draw", fn: () => openWork(m.id) },
-      kind === "book" ? { label: "封面工作室", ic: "cover", fn: () => coverOpen(m.id) } : { label: "加進畫冊…", ic: "book", fn: () => pmAddToBook([m.id]) },
-      { label: "重新命名", ic: "text", fn: () => renameWork(m) },
-      { label: "複製一份", ic: "dup", fn: async () => { const n = await duplicateWork(m.id); if (n) { renderGallery(); gflash("複製成「" + n.name + "」"); } } },
-      ...paintRecoveryMenu(m), { label: "下載作品檔 .lumina", ic: "import", fn: () => exportWorkFile(m.id) }, "-",
-      { label: "移到廢紙簍", ic: "del", danger: true, fn: () => deleteWork(m) }]); });
+    bindWorkActions(card,more,m);
     card.append(open, badge, more); grid.appendChild(card);
   });
 };
@@ -9775,6 +9763,55 @@ function shelfRender(){
   else { const ring = el("div", "pmring"), n = els.length, R = Math.max(260, n * 34); ring.style.setProperty("--R", R + "px"); els.forEach((e, i) => { e.style.setProperty("--a", (i * 360 / n) + "deg"); ring.appendChild(e); }); const wrap = el("div", "pmringwrap"); wrap.appendChild(ring); stage.appendChild(wrap); const upd = () => ring.style.transform = "translateZ(" + (-R) + "px) rotateY(" + SHELF.ring + "deg)"; upd();
     let d0 = null; wrap.addEventListener("pointerdown", e => { d0 = { x: e.clientX, a: SHELF.ring, moved: false }; }); wrap.addEventListener("pointermove", e => { if (!d0) return; if (Math.abs(e.clientX - d0.x) > 4) d0.moved = true; SHELF.ring = d0.a + (e.clientX - d0.x) * .3; upd(); }); wrap.addEventListener("pointerup", () => { setTimeout(() => { d0 = null; }, 0); }); wrap.addEventListener("click", e => { if (d0 && d0.moved) { e.stopPropagation(); e.preventDefault(); } }, true); wrap.addEventListener("wheel", e => { e.preventDefault(); SHELF.ring += e.deltaY * .15; upd(); }, { passive: false }); }
 }
+// 展架保留長按後移動的排序手勢。放開時若沒有移動，開啟相同的作品選單。
+function workActions(node) {
+  const id = node.dataset.workId || node.dataset.id;
+  const m = G.list.find(item => item.id === id);
+  if (!m) return [];
+  const trashed = m.trash;
+  const valid = () => G.list.includes(m) && trashed === m.trash && (node.dataset.workId || node.dataset.id) === id;
+  function action(label, icon, fn, danger=false) {
+    return {label,icon,danger,valid,run:async()=>{
+      try { await fn(); }
+      catch { gflash("作品操作失敗，請檢查本機空間並核對目前版本"); }
+    }};
+  }
+  if (trashed) return [
+    action("還原","↶",()=>pmRestore(m)),
+    action("永久刪除","×",()=>pmPurge(m),true)
+  ];
+  return [
+    action("打開","✎",()=>openWork(id)),
+    m.kind==="book" ? action("封面工作室","▣",()=>coverOpen(id)) : action("加進畫冊…","+",()=>pmAddToBook([id])),
+    action("重新命名","T",()=>renameWork(m)),
+    action("複製一份","⧉",async()=>{
+      const copy=await duplicateWork(id);
+      if (copy) { renderGallery(); gflash("複製成「"+copy.name+"」"); }
+    }),
+    ...paintRecoveryMenu(m).map(it=>action(it.label,"↶",it.fn)),
+    action("下載作品檔 .lumina","↓",()=>exportWorkFile(id)),
+    action("移到廢紙簍","×",()=>deleteWork(m),true)
+  ];
+}
+function bindWorkActions(card,more,m) {
+  card.dataset.workId = more.dataset.workId = m.id;
+  more.setAttribute("aria-haspopup","menu");
+  more.addEventListener("click",event=>{
+    event.stopPropagation();
+    showWorkActions(more);
+  });
+}
+const workMenus=import("../context-menu.js").then(menus=>{
+  menus.registerMenu(".gcard[data-work-id] .gopen,.gmore[data-work-id]",node=>workActions(node.closest(".gcard")));
+  menus.registerMenu("#g-shelf .pmart[data-id],#g-shelf .pmb3[data-id]",workActions,{longPress:()=>SHELF.mode==="ring"});
+  return menus;
+}).catch(()=>null);
+async function showWorkActions(node) {
+  const menus=await workMenus;
+  if (!node.isConnected) return;
+  if (!menus) return gflash("作品選單載入失敗，請重新開啟畫室");
+  menus.openMenuFor(node,workActions);
+}
 function shelfItem(m, i){
   const kind = m.kind || (m.mode === "pixel" ? "pixel" : "illust"), isBook = kind === "book", b = el("button", isBook ? "pmb3" : "pmart"); b.type = "button"; b.dataset.id = m.id; b.setAttribute("aria-label", "打開「" + m.name + "」");
   if (isBook) { const ar = (m.h || 1414) / (m.w || 1000), Wd = 96, Hd = Math.round(Wd * ar), D = Math.round(clamp(16 + (m.pages || 8) * .3, 22, 52)); b.style.setProperty("--w", Wd + "px"); b.style.setProperty("--h", Hd + "px"); b.style.setProperty("--d", D + "px"); const col = (m.cover || {}).color || "#ff8fb1";
@@ -9782,17 +9819,37 @@ function shelfItem(m, i){
     face("fr", m.thumb, col); face("bk", null, mixHex(col, "#000000", .15)); const sp = face("sp", m.spine, mixHex(col, "#000000", .1)); if (!m.spine) sp.textContent = m.name; face("pg", null, (m.cover || {}).edge || "#f6f1e6"); face("tp", null, (m.cover || {}).edge || "#f6f1e6"); face("bt", null, (m.cover || {}).edge || "#f6f1e6"); if ((m.cover || {}).ribbon) { const rb = el("i", "rb"); rb.style.background = m.cover.ribbon; b.appendChild(rb); } }
   else { const fr = el("i", "frame"); if (m.thumb) { const im = new Image(); im.src = m.thumb; im.alt = ""; im.draggable = false; if (kind === "pixel") im.className = "px"; fr.appendChild(im); } b.appendChild(fr); }
   const lab = el("span", "lab", m.name); b.appendChild(lab); b.style.setProperty("--i", i);
-  let lp = 0, dragging = false; b.addEventListener("pointerdown", e => { if (SHELF.mode === "ring" || e.button > 0) return; const sx = e.clientX, sy = e.clientY; lp = setTimeout(() => { dragging = true; shelfDragStart(b, m, e, sx, sy); }, 480); const cancel = ev => { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) clearTimeout(lp); }; b.addEventListener("pointermove", cancel); b.addEventListener("pointerup", () => { clearTimeout(lp); b.removeEventListener("pointermove", cancel); }, { once: true }); });
+  let dragging = false;
+  b.addEventListener("pointerdown", e => {
+    if (SHELF.mode === "ring" || e.button > 0 || !e.isPrimary) return;
+    dragging=false;
+    const sx=e.clientX, sy=e.clientY, watch=new AbortController(), options={signal:watch.signal};
+    const timer=setTimeout(()=>{
+      watch.abort();
+      if(!b.isConnected)return;
+      dragging=true;
+      shelfDragStart(b,m,e,sx,sy);
+    },480);
+    const cancel=()=>{clearTimeout(timer);watch.abort();};
+    b.addEventListener("pointermove",ev=>{if(Math.hypot(ev.clientX-sx,ev.clientY-sy)>8)cancel();},options);
+    for (const type of ["pointerup","pointercancel","blur"]) window.addEventListener(type,cancel,options);
+  });
   b.addEventListener("click", e => { if (dragging) { dragging = false; e.preventDefault(); return; } openWork(m.id); });
-  b.addEventListener("contextmenu", e => { e.preventDefault(); popMenu(b, [{ label: "打開", ic: "draw", fn: () => openWork(m.id) }, isBook ? { label: "封面工作室", ic: "cover", fn: () => coverOpen(m.id) } : { label: "加進畫冊…", ic: "book", fn: () => pmAddToBook([m.id]) }, { label: "重新命名", ic: "text", fn: () => renameWork(m) }, ...paintRecoveryMenu(m), { label: "下載作品檔 .lumina", ic: "import", fn: () => exportWorkFile(m.id) }, "-", { label: "移到廢紙簍", ic: "del", danger: true, fn: () => deleteWork(m) }]); });
+
   return b;
 }
 function shelfDragStart(node, m, e, sx, sy){
   const items = shelfItems(), ghost = node.cloneNode(true), r = node.getBoundingClientRect(); ghost.classList.add("pmghost"); ghost.style.left = r.left + "px"; ghost.style.top = r.top + "px"; ghost.style.width = r.width + "px"; ghost.style.height = r.height + "px"; document.body.appendChild(ghost); node.classList.add("pmdragsrc"); gflash("拖到想放的位置再放開");
   let target = null; const all = [...$("g-shelf").querySelectorAll("[data-id]")].filter(q => q !== node);
   const mv = ev => { ghost.style.transform = "translate(" + (ev.clientX - sx) + "px," + (ev.clientY - sy) + "px) rotate(4deg)"; let best = null, bd = 1e9; all.forEach(q => { const b = q.getBoundingClientRect(), d = Math.hypot(b.left + b.width / 2 - ev.clientX, b.top + b.height / 2 - ev.clientY); if (d < bd) { bd = d; best = q; } }); all.forEach(q => q.classList.toggle("pmdropt", q === best)); target = best ? { id: best.dataset.id, after: ev.clientX > best.getBoundingClientRect().left + best.getBoundingClientRect().width / 2 } : null; };
-  const up = async () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); ghost.remove(); node.classList.remove("pmdragsrc"); all.forEach(q => q.classList.remove("pmdropt")); if (!target) return; const ids = items.map(q => q.id).filter(id => id !== m.id); let at = ids.indexOf(target.id); if (at < 0) return; if (target.after) at++; ids.splice(at, 0, m.id); for (let i = 0; i < ids.length; i++) { const meta = G.list.find(q => q.id === ids[i]); if (meta && meta.order !== i) { meta.order = i; await STORE.save(meta); } } shelfRender(); };
-  window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); void e;
+  const up = async ev => {
+    window.removeEventListener("pointermove",mv);
+    for(const type of ["pointerup","pointercancel","blur"])window.removeEventListener(type,up);
+    ghost.remove(); node.classList.remove("pmdragsrc"); all.forEach(q => q.classList.remove("pmdropt"));
+    if(ev.type!=="pointerup" || !node.isConnected)return;
+    if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<8)return showWorkActions(node);
+    if (!target) return; const ids = items.map(q => q.id).filter(id => id !== m.id); let at = ids.indexOf(target.id); if (at < 0) return; if (target.after) at++; ids.splice(at, 0, m.id); for (let i = 0; i < ids.length; i++) { const meta = G.list.find(q => q.id === ids[i]); if (meta && meta.order !== i) { meta.order = i; await STORE.save(meta); } } shelfRender(); };
+  window.addEventListener("pointermove", mv); for (const type of ["pointerup","pointercancel","blur"]) window.addEventListener(type,up); void e;
 }
 
 /* ================= Typography Studio V3 · engine =================

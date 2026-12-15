@@ -1332,7 +1332,7 @@
         });
       }, Promise.resolve()).then(function () {
         s.close();
-        toast('傳給「' + nm + '」了', { n: '去聊天', go: function () { try { localStorage.setItem('warmth.openConv', JSON.stringify({ id: cid, t: Date.now() })); } catch (er) { /* 略過 */ } W.go('Main'); } });
+        toast('傳給「' + nm + '」了', { n: '去聊天', go: function () { window.WOS.conversationIntent.send(cid); W.go('Main'); } });
       }, function (er) { b.disabled = false; b.textContent = nm; toast(er && er.message ? er.message : '沒有傳出去，再試一次'); });
     });
   }

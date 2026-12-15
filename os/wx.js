@@ -773,7 +773,10 @@
       Array.prototype.forEach.call(nav.querySelectorAll('[data-wx-tab]'), function (b) { var on = b.getAttribute('data-wx-tab') === k; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       if (k === 'hub' && W.hubTab) W.hubTab(panes.hub, { close: function () { setTab('inbox'); } });
       if (panes.hub.__hub) panes.hub.__hub.show(k === 'hub');
-      Object.keys(panes).forEach(function (p) { panes[p].classList.toggle('on', p === k); });
+      Object.keys(panes).forEach(function (p) {
+        panes[p].classList.toggle('on', p === k);
+        panes[p].inert = p !== k;
+      });
       fab.classList.toggle('off', !(k === 'inbox' || k === 'contacts'));
       layer.setAttribute('data-cs-tab', k);
       paint(true);

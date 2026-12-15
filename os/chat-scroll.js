@@ -152,10 +152,11 @@
         target.dataset.rowSize = size;
       }
     }
+    let watched = new WeakSet();
     function observeKids(el) {
       if (!ro) return;
       if (canSkip && el.id === 'msglist') el.toggleAttribute('data-long-chat', el.childElementCount >= 110);
-      for (var c = el.firstElementChild; c; c = c.nextElementSibling) { if (!c.__ywRo) { c.__ywRo = true; ro.observe(c); } }
+      for (var c = el.firstElementChild; c; c = c.nextElementSibling) { if (!watched.has(c)) { watched.add(c); ro.observe(c); } }
     }
     function unbind() {
       if (!box) return;
@@ -163,6 +164,7 @@
       box.removeEventListener('pointerdown', onDown); box.removeEventListener('touchstart', onDown); box.removeEventListener('wheel', onInput);
       box.removeEventListener('load', onLoad, true);
       if (ro) ro.disconnect();
+      watched = new WeakSet();
       if (mo) mo.disconnect();
       ro = mo = null; box = null;
     }
@@ -185,8 +187,13 @@
       }
       if (window.MutationObserver) {
         mo = new MutationObserver(function (recs) {
-          if (ro) recs.forEach(function (r) { for (var i = 0; i < r.removedNodes.length; i++) { var n = r.removedNodes[i]; if (n.__ywRo) { n.__ywRo = false; ro.unobserve(n); } } });
-          if (box) observeKids(box);
+          let rowsChanged = false;
+          if (ro) for (const r of recs) {
+            if (r.target !== box || r.type !== 'childList') continue;
+            rowsChanged = true;
+            for (const node of r.removedNodes) if (watched.delete(node)) ro.unobserve(node);
+          }
+          if (box && rowsChanged) observeKids(box);
           soon(false);
         });
         mo.observe(el, { childList: true, subtree: true, characterData: true });
@@ -222,7 +229,7 @@
       force: function () { soon(true); },
       follow: function () { soon(false); },
       added: function (n) { n = Math.max(0, n | 0); if (!stick && n) { unseen += n; dbg('看舊訊息中，新訊息 ' + unseen); } soon(false); },
-      release: function () { stick = false; paint(); },
+      release: function () { wantForce = false; stick = false; paint(); },
       state: function () { var el = cur(); return { stick: stick, unseen: unseen, gap: el ? Math.round(gapOf(el)) : null }; }
     };
   }

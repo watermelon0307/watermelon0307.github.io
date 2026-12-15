@@ -2,7 +2,7 @@
 (function (W) {
   'use strict';
   if (!W || !W.draftRecovery) return;
-  const titles = { direct:'私聊草稿', group:'群聊草稿', 'vn-bookmark':'待存的劇情書籤', 'card-import':'未完成的角色匯入', 'chat-import':'未完成的 DeepSeek 匯入' };
+  const titles = { outgoing:'送出結果未確認', direct:'私聊草稿', group:'群聊草稿', 'vn-bookmark':'待存的劇情書籤', 'card-import':'未完成的角色匯入', 'chat-import':'未完成的 DeepSeek 匯入' };
   const date = time => time ? new Date(time).toLocaleString() : '時間不詳';
   let dialog;
   function close() {
@@ -19,12 +19,7 @@
     host.appendChild(el);
     return el;
   }
-  function button(host, label, fn, cls) {
-    const btn = append(host, 'button', label, cls);
-    btn.type = 'button';
-    btn.onclick = fn;
-    return btn;
-  }
+  const button = window.WOS.ui.button;
   function display(feedback) {
     dialog.replaceChildren();
     const header = append(dialog,'header');
@@ -38,7 +33,50 @@
     catch (_) { status.textContent = '讀取失敗，請檢查瀏覽器儲存權限。'; return; }
     if (!data.signedIn) { status.textContent = '請先登入以查看此帳號的紀錄。'; return; }
     append(main,'p','僅限目前帳號及這台裝置。分頁副本會在關閉分頁後清除。這裡不會傳送訊息或重試任務。');
-    if (!data.items.length) append(main,'p','目前沒有待復原項目。','rec-empty');
+    const owner = W.draftOwner();
+    let edits = [];
+    try {
+      const records = JSON.parse(localStorage.getItem('warmth.char.src') || '{}');
+      edits = Object.entries(records).filter(([,r])=>r?.wip && r.wipOwner===owner).sort((a,b)=>b[1].wipAt-a[1].wipAt);
+    } catch (_) { append(main,'p','角色草稿讀取失敗。'); }
+    if (edits.length) window.WOS.ui.list(main,edits,(item,[id,rec])=>{
+      const card = append(item,'article');
+      append(card,'strong','角色編輯草稿');
+      append(card,'time',date(rec.wipAt));
+      const damaged=Object.hasOwn(rec,'wipCheck') && rec.wipCheck!==W.draftChecksum([id,owner],rec.wipAt,rec.wip);
+      if (damaged) {
+        append(card,'p','草稿校驗失敗，未套用至角色。請先下載副本再核對。');
+        button(card,'下載原始草稿',()=>{
+          if (owner!==W.draftOwner()) return close();
+          const link=document.createElement('a');
+          link.href=URL.createObjectURL(new Blob([JSON.stringify(rec.wip)],{type:'application/json'}));
+          link.download='character-draft.json';
+          link.click();
+          setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+        });
+        button(card,'捨棄損壞的草稿',()=>{
+          if (!confirm('這會永久移除損壞的編輯草稿，保留角色與已儲存版本。確定移除？')) return;
+          try {
+            const all=JSON.parse(localStorage.getItem('warmth.char.src')), latest=all[id];
+            if (owner!==W.draftOwner() || JSON.stringify(latest)!==JSON.stringify(rec)) throw Error();
+            for (const key of ['wip','wipOwner','wipAt','wipCheck']) delete latest[key];
+            localStorage.setItem('warmth.char.src',JSON.stringify(all));
+            display('已移除損壞的編輯草稿。');
+          } catch (_) { display('草稿已變更或移除失敗。'); }
+        });
+        return;
+      }
+      button(card,'回到角色編輯器',()=>{
+        try {
+          const latest=JSON.parse(localStorage.getItem('warmth.char.src'))[id];
+          if (owner!==W.draftOwner() || !latest.wip || latest.wipOwner!==owner || latest.wipAt!==rec.wipAt) throw Error();
+          sessionStorage.setItem('warmth.charset.open',JSON.stringify({id,t:Date.now(),owner}));
+          close();
+          W.go('Create.html');
+        } catch (_) { display('草稿已變更或無法讀取。'); }
+      });
+    });
+    if (!data.items.length && !edits.length) append(main,'p','目前沒有待復原項目。','rec-empty');
     function resolve(row, choice) {
       const tab = choice === 'tab';
       if (!confirm(tab ? '將本分頁的文字存為本機草稿，取代原本的本機版本？' : '捨棄這一份分頁副本？其他版本會保留。')) return;
@@ -49,7 +87,7 @@
     }
     for (const row of data.items) {
       const article = append(main,'article');
-      const task = row.kind !== 'direct' && row.kind !== 'group';
+      const task = !['direct','group','outgoing'].includes(row.kind);
       const tag = row.damaged ? '校驗失敗' : row.conflict ? '版本衝突' : row.shared ? '本機' : '分頁';
       const line = append(article,'div',null,'rec-line');
       append(line,'strong',titles[row.kind]);
@@ -66,6 +104,7 @@
         if (row.conflict) button(article,'捨棄衝突副本',()=>resolve(row,'local'));
         continue;
       }
+      if (row.kind === 'outgoing') append(article,'p','可能已送達。請先核對對話再決定是否另行傳送。');
       const box = append(article,'div');
       const toggle = button(article,row.conflict?'比對版本':'查看草稿',()=>{
         if (box.childElementCount) {
@@ -83,6 +122,18 @@
         }
         if (row.shared || row.conflict) show('本機版本',preview.local);
         if (!row.shared || row.conflict) show('分頁副本',preview.tab);
+        if (row.snapshot && !row.conflict) {
+          try { show('上一版本',row.snapshot()); } catch (_) { display('版本已變動'); return; }
+          button(box,'還原上一版',()=>{
+            if (!confirm('用上一版取代本機草稿？目前這版會保留為上一版。')) return;
+            try { row.restorePrevious(); display('已還原本機草稿。請重新進入對話。'); }
+            catch (_) { display('還原失敗，請核對最新版本與儲存空間。'); }
+          });
+        }
+        if (row.dismiss && !row.conflict) button(box,'移除待核對副本',()=>{
+          if (!confirm('確定已核對對話？移除文字副本後無法復原。')) return;
+          try { row.dismiss(); display('已移除副本。'); } catch (_) { display('移除失敗，請重新核對。'); }
+        });
         if (row.conflict) {
           const choices = append(box,'div',null,'rec-choices');
           if (row.canReplace) button(choices,'改用分頁版',()=>resolve(row,'tab'),'rec-use');
@@ -100,12 +151,21 @@
         append(p,'time',date(e.time));
       }
     }
+    append(main,'h3','其他本機復原工具');
+    append(main,'p','主題編輯器可將救援副本另存為草稿。畫室可從作品選單復原上一版畫布。');
+    function visit(open) {
+      if (owner!==W.draftOwner()) return close();
+      close(); open();
+    }
+    button(main,'開啟主題草稿',()=>visit(()=>W.openApp('#/studio')));
+    button(main,'開啟畫室作品',()=>visit(()=>W.go('Paint.html')));
     button(main,'重新整理',()=>display());
     if (dialog.open) header.querySelector('button').focus();
   }
   W.openRecovery = function () {
     close();
-    dialog = append(document.body,'dialog',null,'yw-recovery');
+    dialog = window.WOS.ui.dialog('最近復原','yw-recovery');
+    document.body.append(dialog);
     dialog.setAttribute('aria-labelledby','rec-title');
     dialog.addEventListener('cancel',e=>{ e.preventDefault(); close(); });
     display();

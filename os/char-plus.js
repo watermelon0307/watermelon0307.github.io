@@ -1,7 +1,7 @@
 /* 角色加強（WARMTH OS · 聊天）
    - 資料卡（點聊天室上面的頭像）多一個「養成模式」開關：關掉＝通話、視訊、紅包、看手機都直接全開，不計親密度
    - 「新角色」按鈕打開角色創建（Create.html）
-   - 角色創建完成後：自動打開跟 TA 的聊天室（Create.html 寫 localStorage「warmth.openConv」）
+   - 角色創建完成後：自動打開跟 TA 的聊天室（共用 WOS.conversationIntent）
    需要 adapters.js 的真資料（inst.__live）。 */
 (function () {
   'use strict';
@@ -113,24 +113,43 @@
     refresh();
 
     // ---------- 角色創建完成：打開跟 TA 的聊天室 ----------
-    var OPEN_KEY = 'warmth.openConv';
+    const OPEN_KEY=W.conversationIntent.key;
+    let sequence=0;
     function pending() {
-      var o = null;
-      try { o = JSON.parse(localStorage.getItem(OPEN_KEY) || 'null'); } catch (e) { o = null; }
-      if (!o || !o.id || Date.now() - (o.t || 0) > 120000) return;
-      try { localStorage.removeItem(OPEN_KEY); } catch (e) { /* 略過 */ }
+      const o=W.conversationIntent.take();
+      if (!o) return;
+      const owner=W.draftOwner(), current=++sequence;
       var L = live(), tries = 0;
       var go = function () {
+        if (sequence!==current || W.draftOwner()!==owner) return;
         // 剛建立的角色：聊天列表可能還沒拿到這段對話（後端或網路慢）。重新讀幾次再打開，不要一次失敗就停住
-        if (inst.__openConv && !inst.__openConv(o.id)) {
+        if (!inst.__openConv || !inst.__openConv(o.id)) {
           tries++;
           if (tries === 1) flash('聊天室還在準備，稍等一下');
-          if (tries < 8 && L && L.reload) { setTimeout(function () { L.reload().then(go, go); }, 1200); return; }
+          if (tries < 8) {
+            setTimeout(function () {
+              if (sequence!==current || W.draftOwner()!==owner) return;
+              if (live()?.reload) live().reload().then(go,go); else go();
+            }, 1200);
+            return;
+          }
           flash('聊天室打不開，請回到聊天列表點 TA 的名字');
           return;
         }
         // 從角色設定按「聊天設定」過來：聊天室開好就把聊天設定打開
-        if (o.set && inst.__chatSettings) setTimeout(function () { try { inst.__chatSettings(inst.state.who); } catch (e) { /* 略過 */ } }, 450);
+        if (!o.set) return;
+        let checks=0;
+        const requested=live()?.keyOfConv?.[o.id];
+        function openSettings() {
+          if (sequence!==current || W.draftOwner()!==owner || live()?.convOf?.[requested]?.id!==o.id) return;
+          if (inst.state.view==='chat' && inst.state.who!==requested) return;
+          if (!inst.__chatSettings || inst.state.who!==requested || inst.state.view!=='chat') {
+            if (++checks<20) setTimeout(openSettings,150);
+            return;
+          }
+          inst.__chatSettings(requested);
+        }
+        setTimeout(openSettings,450);
       };
       if (L && L.reload) L.reload().then(go, go); else go();
     }

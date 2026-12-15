@@ -6,7 +6,7 @@ function sampleHeap(s) {
 }
 function start(){
   if(live) return
-  const s=live={start:performance.now(),frames:0,late:0,maxFrame:0,resources:0,bytes:0,heap:[],queries:{}}
+  const s=live={start:performance.now(),frames:0,late:0,maxFrame:0,resources:0,bytes:0,slowNetwork:0,maxNetwork:0,heap:[],queries:{}}
   function frame(time){
     if(live!==s)return
     if(s.previous!=null){
@@ -22,6 +22,8 @@ function start(){
     for(const item of entries){
       if(item.startTime<s.start)continue
       s.resources++
+      if(item.duration>=1000)s.slowNetwork++
+      s.maxNetwork=Math.max(s.maxNetwork,item.duration||0)
       s.bytes+=item.transferSize||0
     }
   }
@@ -30,6 +32,23 @@ function start(){
     s.observer.observe({entryTypes:['resource']})
     s.drain=()=>resources(s.observer.takeRecords())
   }catch{s.observer=null}
+  // 只記弱參照，不保留頁面內容、網址或名稱。移除後再插回的視窗不計入。
+  if(window.WeakRef && window.MutationObserver){
+    s.framesRemoved=new Map()
+    const seen=new WeakSet()
+    s.dom=new MutationObserver(records=>{
+      for(const record of records)for(const node of record.removedNodes){
+        if(node.nodeType!==1)continue
+        const frames=node.matches('iframe')?[node]:node.querySelectorAll('iframe')
+        for(const frame of frames){
+          if(seen.has(frame)||frame.isConnected||s.framesRemoved.size>=128)continue
+          seen.add(frame)
+          s.framesRemoved.set(new WeakRef(frame),performance.now())
+        }
+      }
+    })
+    s.dom.observe(document.body,{subtree:true,childList:true})
+  }
   window.ywMeasureSQL=(kind,ms)=>{
     const row=s.queries[kind] ||= {count:0,slow:0,max:0}
     row.count++
@@ -57,6 +76,7 @@ function stop(){
   window.removeEventListener('pagehide',stop)
   s.drain?.()
   s.observer?.disconnect()
+  s.dom?.disconnect()
   sampleHeap(s)
   const duration=performance.now()-s.start
   const lines=[
@@ -65,6 +85,13 @@ function stop(){
     s.observer?'外殼資源 '+s.resources+' 筆，瀏覽器回報傳輸 '+s.bytes+' bytes':'瀏覽器未提供資源統計',
     '本機資料庫 · 慢查詢門檻 16 ms'
   ]
+  if(s.observer)lines.push('資源請求超過或等於 1 秒共 '+s.slowNetwork+' 筆，最長 '+s.maxNetwork.toFixed(1)+' ms')
+  if(s.framesRemoved){
+    const older=[...s.framesRemoved].filter(([,time])=>performance.now()-time>=5000)
+    const retained=older.filter(([ref])=>ref.deref()?.isConnected===false).length
+    lines.push('已移除超過 5 秒的視窗 '+older.length+' 個，仍可參照 '+retained+' 個。垃圾回收時機不固定，請重複測試確認。')
+    s.framesRemoved.clear()
+  }
   for(const [key,name] of [['get','單筆'],['all','列表'],['run','寫入']]){
     const q=s.queries[key]||{count:0,slow:0,max:0}
     lines.push(name+' '+q.count+' 次，慢 '+q.slow+' 次，最長 '+q.max.toFixed(2)+' ms')

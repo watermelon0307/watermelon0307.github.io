@@ -173,7 +173,17 @@ const bubbles = (fr) => fr.evaluate(() => [...document.querySelectorAll('#lk-msg
 const sees = (fr, t, ms) => until(async () => (await bubbles(fr)).some((b) => b.t.indexOf(t) >= 0 && !/pending|failed/.test(b.cls)), ms || 9000);
 const sysLines = (fr) => texts(fr, '#lk-msgs .lk-sys');
 const panel = async (fr, p) => { const open = await fr.evaluate((p) => { const b = document.querySelector('.lk-comp [data-p="' + p + '"]'); return b.getAttribute('aria-expanded') === 'true'; }, p); if (!open) { await fr.click('.lk-comp [data-p="' + p + '"]'); await sleep(250); } };
-const menuOn = async (fr, t) => { await fr.evaluate((t) => { const m = [...document.querySelectorAll('#lk-msgs .lk-msg')].reverse().find((x) => x.innerText.indexOf(t) >= 0), e = m && m.querySelector('[data-menu]'); if (e) e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); }, t); await sheetOpen(fr); };
+const menuOn = async (fr, t) => { await fr.evaluate((t) => { const m = [...document.querySelectorAll('#lk-msgs .lk-msg')].reverse().find((x) => x.innerText.indexOf(t) >= 0), e = m && m.querySelector('[data-menu]'); if (e) e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); }, t); await fr.waitForSelector('.warmth-context[open]'); };
+const menuAction = async (fr,label) => {
+  await fr.getByRole('menuitem',{name:label,exact:true}).click();
+  if (label==='撤回') {
+    const prompt=fr.getByRole('alertdialog');
+    await prompt.waitFor();
+    ok((await prompt.textContent()).includes('撤回'),'撤回前確認操作');
+    await prompt.locator('[data-confirm=ok]').click();
+  }
+  await fr.waitForSelector('.warmth-context[open]',{state:'detached'});
+};
 /** 版面：不能左右溢出；按鈕、輸入框至少 44px（.wk-switch 是共用元件，摸得到的範圍用 ::before 撐到 44，這裡不量它的外觀大小） */
 const layout = (fr) => fr.evaluate(() => {
   const root = document.getElementById('lkroot'), rw = root.clientWidth, rr = root.getBoundingClientRect(), k = rr.width / rw || 1, bad = [], small = [];
@@ -381,19 +391,19 @@ async function run() {
   await say(fa, '這句打錯了');
   ok(await sees(fa, '這句打錯了') && await sees(fb, '這句打錯了'), '送出一句（兩邊都看到）');
   await menuOn(fa, '這句打錯了');
-  eq((await texts(fa, '#lksheet .lk-row b')).join('|'), '複製|撤回', '長按自己的訊息：複製、撤回');
+  eq((await texts(fa, '.warmth-context [role=menuitem]')).join('|'), '複製|撤回', '長按自己的訊息：複製、撤回');
   await shot(A, 'message-menu');
-  await sfn(fa, 'recall'); await sheetGone(fa);
+  await menuAction(fa, '撤回'); await sheetGone(fa);
   ok(await until(async () => !(await bubbles(fa)).some((b) => /這句打錯了/.test(b.t)), 5000), '撤回：自己這邊那句不見了');
   ok(await until(async () => !(await bubbles(fb)).some((b) => /這句打錯了/.test(b.t)) && /撤回了一則訊息/.test((await sysLines(fb)).join()), 9000), '對方那邊也不見了，留一行「小禾 撤回了一則訊息」', await sysLines(fb));
   await menuOn(fb, '嗨，阿原');
-  eq((await texts(fb, '#lksheet .lk-row b')).join('|'), '複製', '長按別人的訊息：只有複製');
-  await sfn(fb, 'copy'); await sleep(300);
+  eq((await texts(fb, '.warmth-context [role=menuitem]')).join('|'), '複製', '長按別人的訊息：只有複製');
+  await menuAction(fb, '複製'); await sleep(300);
   ok(/複製好了/.test(await toast(fb)), '複製', await toast(fb));
   await say(fa, '這句留著');
   ok(await sees(fa, '這句留著'), '再送一句');
   CLOCK += 3 * 60000;                                   // 伺服器的時間往後 3 分鐘
-  await menuOn(fa, '這句留著'); await sfn(fa, 'recall'); await sleep(600);
+  await menuOn(fa, '這句留著'); await menuAction(fa, '撤回'); await sleep(600);
   ok(/超過 2 分鐘/.test(await toast(fa)) && (await bubbles(fa)).some((b) => /這句留著/.test(b.t)), '超過 2 分鐘：伺服器不讓撤回，訊息還在', await toast(fa));
   await closeSheet(fa);
   NET.lose.send = 1;                                    // 伺服器收到了，但回應在路上掉了
@@ -617,16 +627,24 @@ async function run() {
   await lay(fa, '消息（置頂、免打擾）'); await shot2(A, 'home-msgs');
   // 入口：聊天的通訊錄最上面、發現
   const mf = await page(A.p, 'Main.dc.html');
-  const entry = await mf.evaluate(async () => {
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const go = async (t) => { const b = document.querySelector('.wx-nav [data-wx-tab="' + t + '"]'); if (b) b.click(); await wait(600); const pane = [...document.querySelectorAll('.wx-row, .cs-row')].filter((e) => { if (!e.offsetParent || getComputedStyle(e).visibility !== 'visible') return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1; }).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top); return { rows: pane.filter((e) => e.getAttribute('data-p') === 'Link.html').map((e) => e.innerText.replace(/\s+/g, ' ').trim()), first: pane[0] ? pane[0].getAttribute('data-p') : '' }; };
-    return { contacts: await go('contacts'), discover: await go('discover') };
-  });
+  // 切換期間兩個面板可能同時淡入與淡出，只在可互動的分頁核對列數及順序。
+  const goTab = async (label,tab) => {
+    await mf.getByRole('button',{name:label,exact:true}).click();
+    const pane = mf.locator('.wx-pane.on:not([inert])[data-pane="wx-'+tab+'"]');
+    await pane.locator('[data-p="Link.html"]').waitFor({state:'visible'});
+    return pane.locator('.wx-row:visible,.cs-row:visible').evaluateAll(rows=>{
+      const visible=rows.filter(row=>getComputedStyle(row).visibility==='visible')
+        .sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top);
+      return {rows:visible.filter(e=>e.dataset.p==='Link.html').map(e=>e.innerText.trim()),first:visible[0]?.dataset.p};
+    });
+  };
+  const entry = {contacts:await goTab('通訊錄','contacts'),discover:await goTab('發現','discover')};
   ok(entry.contacts.rows.length === 1 && /聯機好友/.test(entry.contacts.rows[0]) && entry.contacts.first === 'Link.html', '聊天的「通訊錄」最上面那一列是「聯機好友」', entry);
   ok(entry.discover.rows.length === 1 && /聯機好友/.test(entry.discover.rows[0]), '「發現」裡也有「聯機好友」', entry);
-  await mf.evaluate(() => { const b = document.querySelector('.wx-nav [data-wx-tab="contacts"]'); if (b) b.click(); }); await sleep(600);
+  await mf.getByRole('button',{name:'通訊錄',exact:true}).click();
+  await mf.locator('[data-pane="wx-contacts"] [data-p="Link.html"]').waitFor({state:'visible'});
   await shot(A, 'entry-contacts');
-  await mf.evaluate(() => { const r = [...document.querySelectorAll(':is(.wx-row, .cs-row)[data-p="Link.html"]')].find((e) => e.offsetParent); r.click(); });
+  await mf.locator('[data-pane="wx-contacts"].on [data-p="Link.html"]').click();
   await sleep(1500);
   eq(await A.p.evaluate(() => { const w = document.querySelector('.wos-win.top'); return w ? w.getAttribute('data-page') : ''; }), 'Link', '點那一列：打開聯機好友');
   fa = frameOf(A.p, 'Link.html');
@@ -753,7 +771,7 @@ async function run() {
 
 const chromium = await loadPlaywright();
 const server = await serve(); BASE = 'http://127.0.0.1:' + server.address().port;
-BR = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+BR = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH, args: ['--autoplay-policy=no-user-gesture-required'] });
 try { await run(); } catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.error(e); }
 await BR.close(); server.close();
 console.log('\n截圖：' + SHOTS);

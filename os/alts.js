@@ -252,7 +252,7 @@
     W.api('/api/conversations').then(function (r) {
       var l = r && (r.conversations || r), cv = (Array.isArray(l) ? l : []).filter(function (x) { return x && x.type === 'direct' && ((x.members || []).indexOf(cid) >= 0 || x.characterId === cid); })[0];
       if (!cv) { toast('找不到和 TA 的聊天室'); return; }
-      try { localStorage.setItem('warmth.openConv', JSON.stringify({ id: cv.id, t: Date.now() })); } catch (e) { /* 略過 */ }
+      window.WOS.conversationIntent.send(cv.id);
       W.go('Main.dc.html');
     }, function () { toast('找不到和 TA 的聊天室'); });
   }

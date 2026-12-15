@@ -440,7 +440,7 @@
         var id = b.getAttribute('data-c'), nm = b.getAttribute('data-n'), say = String(($('#cm-say') || {}).value || '').trim().slice(0, 300);
         api('/api/conversations/' + encodeURIComponent(id) + '/messages', { method: 'POST', body: { image: s.url, text: say } }).then(function () {
           closeSheet();
-          toast('傳給「' + nm + '」了', { n: '去聊天', go: function () { lsSet('warmth.openConv', { id: id, t: Date.now() }); if (W && W.go) W.go('Main'); } });
+          toast('傳給「' + nm + '」了', { n: '去聊天', go: function () { W.conversationIntent.send(id); if (W && W.go) W.go('Main'); } });
         }, function (er) { b.disabled = false; toast(er && er.message ? er.message : '沒有傳出去，再試一次'); });
       });
     }, function (er) { var box = $('#cm-who'); if (box) box.innerHTML = '<span style="grid-column:1/-1;color:#FFC98A;font-size:13px">' + esc(er && er.message ? er.message : '讀不到聊天') + '</span>'; });

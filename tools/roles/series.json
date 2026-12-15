@@ -1,16 +1,27 @@
 {
   "jjk": {
+    "ageNotes": {
+      "sukuna": "約千年前的平安時代已在世，寄宿時無可核實的現齡"
+    },
     "title": "咒術迴戰", "en": "Jujutsu Kaisen", "author": "芥見下下", "count": 11, "world": "weird",
     "nation": "日本", "homeStyle": "japanese",
     "images": "https://jujutsukaisen.jp/images/episodes/{episode}-{number}.jpg"
   },
   "aot": {
+    "ageNotes": {
+      "levi": "850 年時已超過 30 歲，確切歲數未明"
+    },
     "title": "進擊的巨人", "en": "Attack on Titan", "author": "諫山創", "count": 8, "world": "doom",
     "images": "https://shingeki.tv/season1/story/img/{ep}/{ep}_cut_{no}.jpg",
     "sources": {"52_1": "https://shingeki.tv/season3/story/img/season3/episode_52.jpg"},
     "chapters": true
   },
   "csm": {
+    "ageNotes": {
+      "kishibe": "第一部約 50 多歲",
+      "yoshida": "第一部為高中生，確切歲數待核對",
+      "asa": "第二部就讀第四東高中，確切歲數待核對"
+    },
     "title": "鏈鋸人", "en": "Chainsaw Man", "author": "藤本樹", "count": 10, "world": "weird",
     "homeStyle": "japanese", "chapters": true,
     "images": "https://chainsawman.dog/tvseries/episodes/img/{ep}_{number}.jpg",
@@ -25,6 +36,10 @@
     "origins": {"asa": "manga"}
   },
   "kami": {
+    "ageNotes": {
+      "tomoe": "已有逾 500 年的經歷，確切歲數待核對",
+      "nanami": "高中二年級，確切歲數待核對"
+    },
     "title": "元氣少女緣結神",
     "en": "Kamisama Kiss",
     "author": "鈴木JULIETTA",
@@ -53,6 +68,11 @@
     }
   },
   "dn": {
+    "ageNotes": {
+      "light": "18 歲（動畫第 15 話推算）",
+      "l": "24 歲（動畫第 15 話推算）",
+      "misa": "19 歲（動畫第 15 話推算）"
+    },
     "title": "死亡筆記",
     "en": "Death Note",
     "author": "大場鶇與小畑健",
@@ -80,6 +100,15 @@
     }
   },
   "dr": {
+    "ageNotes": {
+      "junko": "希望峰學園第 78 期在學，確切歲數待核對",
+      "nagito": "希望峰學園第 77 期 B 班在學，確切歲數待核對",
+      "hajime": "希望峰學園預備學科在學，確切歲數待核對",
+      "chiaki": "希望峰學園第 77 期 B 班在學，確切歲數待核對",
+      "kokichi": "才囚學園入學時期，確切歲數待核對",
+      "shuichi": "才囚學園入學時期，確切歲數待核對",
+      "kaede": "才囚學園入學時期，確切歲數待核對"
+    },
     "title": "彈丸論破系列",
     "en": "Danganronpa",
     "author": "Spike Chunsoft",
@@ -136,6 +165,9 @@
     "images": "https://neverland-anime.com/1st/assets/img/story/{ep}/scene_{number}.jpg"
   },
   "aod": {
+    "ageNotes": {
+      "zack": "約 20 歲，實際歲數不明"
+    },
     "title": "殺戮的天使", "en": "Angels of Death", "author": "真田まこと",
     "count": 6, "world": "weird", "chapters": true, "students": ["rachel", "eddie"],
     "images": "https://satsuriku.com/images/story/0{ep}/p_0{no}.jpg",
@@ -149,6 +181,9 @@
     }
   },
   "hsl": {
+    "ageNotes": {
+      "satou": "高中生，確切歲數待核對"
+    },
     "title": "Happy Sugar Life", "en": "Happy Sugar Life", "author": "鍵空とみやき",
     "count": 2, "world": "urban", "nation": "日本", "homeStyle": "japanese",
     "chapters": true, "students": ["satou", "shio"],
@@ -187,6 +222,10 @@
     }
   },
   "mdzs": {
+    "ageNotes": {
+      "wuxian": "15 歲赴雲深不知處求學，完結篇歲數待核對",
+      "xingchen": "17 歲下山，義城時期的歲數待核對"
+    },
     "title": "魔道祖師", "en": "The Founder of Diabolism", "author": "墨香銅臭",
     "count": 9, "world": "xianxia", "chapters": true,
     "images": "https://mdzs.jp/anime/assets/img/story/{ep}/{no}.jpg",
@@ -209,6 +248,10 @@
     }
   },
   "tgcf": {
+    "ageNotes": {
+      "xielian": "17 歲初次飛升，第三次飛升時已過約 800 年",
+      "huacheng": "三郎的少年外貌約 16 至 17 歲，非實際歲數"
+    },
     "title": "天官賜福",
     "en": "Heaven Official’s Blessing",
     "author": "墨香銅臭",
@@ -420,6 +463,10 @@
     }
   },
   "yiren": {
+    "ageNotes": {
+      "chulan": "羅天大醮時為大學生，確切歲數待核對",
+      "baobao": "外貌約 18 歲，實際歲數不明"
+    },
     "title": "一人之下",
     "en": "The Outcast / Hitori no Shita",
     "author": "米二",
@@ -467,6 +514,9 @@
     }
   },
   "lxh": {
+    "ageNotes": {
+      "fengxi": "第一部電影時約兩百多歲，本人也記不清確切歲數"
+    },
     "students": ["nezha"],
     "title": "羅小黑戰記",
     "en": "The Legend of Hei",
@@ -516,6 +566,9 @@
     }
   },
   "sseven": {
+    "ageNotes": {
+      "greenphoenix": "21 歲加入暗影刺客，第四季歲數待核對"
+    },
     "title": "刺客伍六七",
     "en": "Scissor Seven",
     "author": "何小瘋",
@@ -572,6 +625,9 @@
     }
   },
   "foxmatch": {
+    "ageNotes": {
+      "dongfang": "20 歲離開塗山，後來與王權富貴相遇時的歲數待核對"
+    },
     "title": "狐妖小紅娘",
     "en": "Fox Spirit Matchmaker",
     "author": "庹小新",
@@ -1103,6 +1159,10 @@
     "imageCredit": "頭像取自嗶哩嗶哩《有獸焉》官方動畫的分集封面，保留原有片名字樣。配音採用動畫版名單"
   },
   "baiyao": {
+    "ageNotes": {
+      "taoyao": "小說出場描寫約 14 至 15 歲，動畫本篇歲數待核對",
+      "moya": "小說出場描寫約 6 至 7 歲，動畫本篇歲數待核對"
+    },
     "labels": {
       "2_2": "《京師篇》第 2 話〈拈花（下）〉第 2 張",
       "1_2": "《京師篇》第 1 話〈拈花（上）〉第 2 張",
@@ -1202,6 +1262,10 @@
     "imageCredit": "頭像採自嗶哩嗶哩《大理寺日誌》高能速刷動畫片段縮圖，丘神紀為帶標題的片段封面。配音採用中文動畫版"
   },
   "sngx": {
+    "ageNotes": {
+      "lei": "人物條目列 17 歲，動畫第一季末歲數待核對",
+      "wuxin": "5 歲成為質子，依十二年之約推算，第一季末約 17 歲"
+    },
     "labels": {
       "c16": "B 站動畫片段〈初入江湖〉",
       "c27": "B 站動畫片段〈不要打开棺材〉",
@@ -1262,6 +1326,9 @@
     "imageCredit": "配音及劇情以動畫第一季為準，頭像取自嗶哩嗶哩官方分集與「高能速刷」片段封面，司空千落使用帶集數文字的第 23 集封面"
   },
   "lingqi": {
+    "ageNotes": {
+      "jinghua": "生前 23 歲，影靈為少年外貌"
+    },
     "labels": {
       "a10": "TheTVDB 收錄第二季第 11 集截圖",
       "a09": "TheTVDB 收錄第二季第 10 集截圖"
@@ -1297,6 +1364,9 @@
     "imageCredit": "故事以動畫第一季結束時為界，頭像取自 TheTVDB 收錄的第二季第 10、11 集截圖，保留原圖角落字樣"
   },
   "tianbao": {
+    "ageNotes": {
+      "jinglong": "父親去世時 16 歲，任長史時的歲數待核對"
+    },
     "labels": {
       "b004": "B 站動畫第二季第 4 集",
       "b012": "B 站動畫第二季第 12 集",
@@ -1412,5 +1482,141 @@
       "lingyuan": 0
     },
     "imageCredit": "人物經歷以動畫中文版為準，另列日語配音。頭像取自嗶哩嗶哩動畫分集封面，原圖保留片名"
+  },
+  "juan": {
+    "ageNotes": {
+      "lingxi": "人物條目記載 17 歲時已精通琴棋書畫，本篇歲數待核對"
+    },
+    "title": "眷思量",
+    "en": "The Island of Siliang",
+    "author": "趙禹晴",
+    "credit": "趙禹晴執導的動畫",
+    "world": "ancient",
+    "students": [
+      "jingxuan",
+      "tuli",
+      "lingxi"
+    ],
+    "labels": {
+      "w06": "WeTV 第一季第 6 集",
+      "w07": "WeTV 第一季第 7 集",
+      "w12": "WeTV 第一季第 12 集",
+      "w14": "WeTV 第一季第 14 集"
+    },
+    "profiles": {
+      "jingxuan": {
+        "zhCast": "凃雄飛"
+      },
+      "tuli": {
+        "zhCast": "段藝璇"
+      },
+      "fengmian": {
+        "zhCast": "王瀟倩"
+      },
+      "lingxi": {
+        "zhCast": "周侗"
+      }
+    },
+    "sources": {
+      "w06": "https://newpic.wetvinfo.com/vpic_cover/q00391exwnw/q00391exwnw_hz.jpg/1280",
+      "w07": "https://newpic.wetvinfo.com/vpic_cover/c0039vta42i/c0039vta42i_hz.jpg/1280",
+      "w12": "https://newpic.wetvinfo.com/vpic_cover/f00409qsww4/f00409qsww4_hz.jpg/1280",
+      "w14": "https://newpic.wetvinfo.com/vpic_cover/b0040vmifbe/b0040vmifbe_hz.jpg/1280"
+    },
+    "count": 4,
+    "chapters": true,
+    "category": "fantasy",
+    "portraitFocus": {
+      "jingxuan": 58,
+      "tuli": 49,
+      "fengmian": 39,
+      "lingxi": 47
+    },
+    "imageCredit": "人物經歷與中文配音依第一季整理。四篇潮市小記為同一天在不同地點發生的二創故事。頭像採 WeTV 第一季各集的動畫畫面"
+  },
+  "wushan": {
+    "title": "霧山五行",
+    "en": "Fog Hill of Five Elements",
+    "author": "林魂",
+    "credit": "林魂執導的動畫",
+    "world": "ancient",
+    "labels": {
+      "a224": "B 站「五行看點」混戰！一觸即發",
+      "a219": "B 站「五行看點」又帥又能打的古風美男",
+      "a225": "B 站「五行看點」五行齊出鎮壓結界"
+    },
+    "profiles": {
+      "yixuan": {
+        "zhCast": "郭盛"
+      },
+      "ziye": {
+        "zhCast": "郝祥海"
+      },
+      "moxi": {
+        "zhCast": "常蓉珊"
+      }
+    },
+    "sources": {
+      "a224": "https://i0.hdslb.com/bfs/archive/2fc8feac7828ea71072b1cd14de6dae2ed6898c1.png",
+      "a219": "https://i0.hdslb.com/bfs/archive/5db89f3fb1c74674ed5263732e6d0c994cd314e6.png",
+      "a225": "https://i0.hdslb.com/bfs/archive/dc12ed2cc47cecbbc317f59ecb8bee30aec818c0.png"
+    },
+    "count": 3,
+    "chapters": true,
+    "category": "fantasy",
+    "portraitFocus": {
+      "yixuan": 93,
+      "ziye": 24,
+      "moxi": 37
+    },
+    "imageCredit": "以動畫的地膳村舊事和犀川幻紫林篇為背景。山驛、三篇寄物記與其中往來均為二創。配音依 B 站，頭像取自「五行看點」片段原圖，保留片名",
+    "imageFormat": "png",
+    "ageNotes": {
+      "moxi": "人物條目列 28 歲，動畫本篇歲數待核對"
+    }
+  },
+  "linglong": {
+    "title": "靈籠",
+    "en": "Ling Cage",
+    "author": "藝畫開天",
+    "credit": "藝畫開天製作的動畫",
+    "world": "doom",
+    "labels": {
+      "s1422": "B 站第一季高能速看「拜託，這才是我心中英雄的樣子！」",
+      "s1411": "B 站第一季高能速看「向著未知的夜空出發」",
+      "s2009": "B 站第二季第 9 集「影燼殘灰」"
+    },
+    "profiles": {
+      "marc": {
+        "zhCast": "李元韜（第一季）、圖特哈蒙（第二季）",
+        "height": "192 公分"
+      },
+      "ranbing": {
+        "zhCast": "陶典（第一季）",
+        "height": "165 公分"
+      },
+      "bai": {
+        "zhCast": "夏一可（第二季）",
+        "height": "172 公分"
+      }
+    },
+    "sources": {
+      "s1422": "https://i0.hdslb.com/bfs/archive/e1f0c1faa4703e612972099160b6b7263483c723.png",
+      "s1411": "https://i0.hdslb.com/bfs/archive/e0e63b213641fc5d0aff297b5328db29a603cdf2.png",
+      "s2009": "https://i0.hdslb.com/bfs/archive/a229f5f7467a85e5953213c4aca6667aca25bde9.png"
+    },
+    "count": 3,
+    "chapters": true,
+    "category": "fantasy",
+    "portraitFocus": {
+      "marc": 22,
+      "ranbing": 22,
+      "bai": 72
+    },
+    "imageCredit": "馬克及冉冰取第一季燈塔時期，白月魁取第二季龍骨村時期。洗衣房、聲音課及三篇短篇均為二創。配音依 B 站各季演員表。頭像取自 B 站動畫片段與正片封面，保留原圖文字",
+    "imageFormat": "png",
+    "ageNotes": {
+      "bai": "曾在舊世界任腦科學家，經歷災變至今，確切歲數待核對"
+    }
   }
 }

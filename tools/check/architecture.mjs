@@ -5,12 +5,16 @@ import assert from 'node:assert/strict';
 const read = name => readFileSync(name,'utf8');
 const matches = (text,re) => [...text.matchAll(re)].map(m=>m[1]);
 const uniq = list => [...new Set(list)].sort();
-function files(dir,deep) {
+// 僅列入產品、服務端及管理端的原始碼，排除工具、第三方庫與建置產物。
+const roots = ['os','theme-studio','cyber-life-neon-city','design-system','intro','legal','ncm_web','ops',
+  'preview','roles','native','supabase','deploy/server','music-server','phone_mcp'];
+function files(dir) {
   const list = [];
+  if (!existsSync(dir)) return list;
   for (const ent of readdirSync(dir,{withFileTypes:true})) {
     const path = join(dir,ent.name);
-    if (deep && ent.isDirectory() && path!=='os/lib') list.push(...files(path,true));
-    if (ent.isFile() && /\.(?:html|m?js)$/.test(ent.name)) list.push(path);
+    if (dir!=='.' && ent.isDirectory() && !['lib','vendor','node_modules','dist','build','.git'].includes(ent.name)) list.push(...files(path));
+    if (ent.isFile() && /\.(?:html|m?js|ts|sql)$/.test(ent.name) && !/(?:\.min\.js|_test\.ts|\.d\.ts)$/.test(ent.name)) list.push(path);
   }
   return list.sort();
 }
@@ -36,8 +40,9 @@ const route = new Map(aliases.map(x=>[x.old,x.target]));
 const pages = {}, scripts = {}, storage = {}, endpoints = {}, tables = {}, functions = {}, ui = {}, settings = {};
 const issues = [], shared = {};
 const kinds = {
-  button:/<button\b/gi, field:/<(?:input|textarea|select)\b/gi,
-  overlay:/<(?:dialog)\b|role\s*=\s*["'](?:alertdialog|dialog|menu)["']|aria-modal=|\b(?:alert|confirm|prompt)\s*\(/gi,
+  button:/<button\b|createElement\(['"]button|\.ui\.button\(/gi,
+  field:/<(?:input|textarea|select)\b|createElement\(['"](?:input|textarea|select)|\.ui\.field\(/gi,
+  overlay:/createElement\(['"]dialog|\.ui\.dialog\(|\.showModal\(|<(?:dialog)\b|role\s*=\s*["'](?:alertdialog|dialog|menu)["']|aria-modal=|\b(?:alert|confirm|prompt)\s*\(/gi,
   list:/<(?:ul|ol|sc-for)\b|role=["']list["']/gi,
   loading:/aria-busy=|class=["'][^"']*\b(?:spinner|spin|loading)\b/gi,
   voice:/<audio\b|class=["'][^"']*(?:voice-bar|voicebar|voice-msg)/gi,
@@ -46,16 +51,35 @@ const kinds = {
 function add(index,keys,file) {
   for(const key of uniq(keys)) (index[key] ||= []).push(file);
 }
-const source = [...files('.',false), ...files('os',true), ...files('theme-studio',true)].sort();
+const source = uniq([...files('.'), ...roots.flatMap(files)]);
+const apiRoutes={}, schemas={}, accesses={}, menus={}, overlays={}, settingsSites={}, clientRoutes={};
+function sites(index,file,lines,regex,key) {
+  for(let i=0;i<lines.length;i++) for(const match of lines[i].matchAll(regex)){
+    const k=key(match);
+    if(k)(index[k] ||= []).push(file+'#L'+(i+1));
+  }
+}
 for (const file of source) {
   const text = read(file).replace(/data:[a-z0-9/+.\-]+;base64,[a-z0-9+/=]+/gi,'');
+  const lines=(file.endsWith('.sql')?text.replace(/--[^\n]*/g,''):text).split('\n');
+  sites(apiRoutes,file,lines,/\.(get|post|put|patch|delete|all)\(\s*["'`](\/api\/[^"'`?$]*)["'`](?=\s*,\s*(?:async\s*)?(?:function\b|\(|[\w$]+\s*=>))/gi,
+    m=>m[1].toUpperCase()+' '+m[2].replace(/:[\w-]+/g,':param'));
+  sites(schemas,file,lines,/\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?(?:[\w"]+\.)?["`\[]?([a-zA-Z_]\w*)/gi,
+    m=>(file.endsWith('.sql')?'PostgreSQL ':'SQLite ')+m[1].toLowerCase());
+  sites(accesses,file,lines,/\b(localStorage|sessionStorage)\.(getItem|setItem|removeItem)\(\s*['"`]([\w.:-]{2,100})['"`]/g,
+    m=>m[1]+' '+m[2]+' '+m[3]);
+  sites(menus,file,lines,/\b(registerMenu|openMenuFor)\s*\(|\b(contextmenu|oncontextmenu)\b/gi,m=>m[1]||m[2].toLowerCase());
+  sites(overlays,file,lines,kinds.overlay,()=>file);
+  sites(settingsSites,file,lines,/data-wos=["']([\w-]+)["']|\bYWPreferences\.(\w+)|warmth\.settings\b/g,m=>m[1]||m[2]||'warmth.settings');
+  sites(clientRoutes,file,lines,/["'`](#\/[a-zA-Z0-9_/-]+)|\bpath:\s*["'`](\/[a-zA-Z0-9_:/-]+)["'`]/g,m=>m[1]||m[2]);
   const refs = matches(text,/["'](?:\.\.?\/|\/)?(?:os\/)?([a-zA-Z][\w-]*(?:\.dc)?\.html)(?=["'?#])/g);
   add(scripts,refs.filter(x=>existsSync('os/'+x)),file);
   add(storage,matches(text,/["'](warmth\.[\w.-]{1,80})["']/g),file);
   add(endpoints,matches(text,/["'`](\/api\/[\w/.-]+)/g),file);
-  add(tables,matches(text,/\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?["`\[]?([a-zA-Z_]\w*)/gi).map(s=>s.toLowerCase()),file);
+  add(tables,matches(file.endsWith('.sql')?lines.join('\n'):text,/\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?(?:[\w"]+\.)?["`\[]?([a-zA-Z_]\w*)/gi).map(s=>s.toLowerCase()),file);
   add(functions,matches(text,/\bfunction\s+(toast|showToast|modal|dialog|menu|sheet|button|btn|input|loading|spinner|toggle|switchBtn|voiceBar|roleCard|charCard)\s*\(/g),file);
-  add(shared,matches(text,/\bWOS\.ui\.(\w+)\s*\(/g),file);
+  // NeonWorld 的 W.ui 是擴充功能註冊表。僅辨識真正的 WOS 別名。
+  if(/\bWOS\b/.test(text)) add(shared,matches(text,/\b(?:WOS|W)\.ui\.(\w+)\s*\(/g),file);
   const controls = matches(text,/\bdata-wos=["']([\w-]+)["']/g);
   if (controls.length || /Settings\.dc\.html|warmth\.settings\b|YWPreferences/.test(text)) settings[file]=uniq(controls);
   ui[file] = Object.fromEntries(Object.entries(kinds).map(([key,re])=>[key,(text.match(re)||[]).length]));
@@ -81,7 +105,7 @@ for (const [page,{ordered}] of rows) {
   }
 }
 assert(rows.length>0 && aliases.length>0 && rows.some(([s])=>s==='os/Settings.dc.html'));
-const inventory = {source,pages,aliases,issues,scripts,settings,storage,endpoints,tables,functions,ui,shared};
+const inventory = {apiRoutes,schemas,accesses,menus,overlays,settingsSites,clientRoutes,source,pages,aliases,issues,scripts,settings,storage,endpoints,tables,functions,ui,shared};
 if(process.argv.includes('--json')) {
   console.log(JSON.stringify(inventory,null,2));
   process.exit(0);
@@ -90,9 +114,18 @@ const lines = [
  '# 餘溫頁面與設定入口盤點','',
  '在專案根目錄執行 `node tools/check/architecture.mjs --check` 檢查這份表格。新增頁面後執行 `node tools/check/architecture.mjs --write-routes` 會同步外殼、獨立開頁的檔名清單與本表。加上 `--json` 可取得每個檔案的完整靜態索引。','',
  '## 範圍','',
- '掃描根目錄、os（排除 lib）及 theme-studio 的 '+source.length+' 個 HTML 與 JavaScript 檔案，包含 '+rows.length+' 個 OS 頁面。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。','',
+ '掃描根目錄、'+roots.join('、')+' 的 '+source.length+' 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 '+source.filter(x=>x.endsWith('.html')).length+' 份 HTML、'+rows.length+' 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。','',
  '| 檢查項目 | 不同名稱 | 跨檔案出現 |','|---|---:|---:|',
  ...[['warmth.* 鍵名或前綴',storage],['API 路徑或前綴',endpoints],['建表語句中的表名',tables],['常見介面函式名稱',functions]].map(([label,data])=>'| '+label+' | '+Object.keys(data).length+' | '+repeated(data).length+' |'),'',
+ '## 路由、資料結構與狀態','',
+ '找到 '+Object.keys(clientRoutes).length+' 種前端路徑、'+Object.keys(apiRoutes).length+' 種 HTTP 方法與路徑組合、'+Object.keys(schemas).length+' 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。','',
+ '| 重複候選 | 名稱 | 宣告或寫入位置 |','|---|---|---|',
+ ...[['API 宣告',apiRoutes],['建表',schemas],['儲存寫入',accesses]].flatMap(([label,data])=>repeated(data)
+   .filter(([k,v])=>data!==accesses||(k.includes(' setItem ')&&new Set(v.map(x=>x.split('#')[0])).size>1))
+   .map(([k,v])=>'| '+label+' | `'+k+'` | '+v.map(x=>'['+x+'](../'+x+')').join('、')+' |')),'',
+ '## 選單與手勢','',
+ '共用動作註冊及程式呼叫涉及 '+uniq([...(menus.registerMenu||[]),...(menus.openMenuFor||[])].map(x=>x.split('#')[0])).length+' 份檔案。原生事件也可能僅用於阻止系統選單或處理繪圖手勢。','',
+ ...Object.entries(menus).map(([method,sites])=>'- `'+method+'` '+uniq(sites).map(x=>'['+x+'](../'+x+')').join('、')),'',
  '## 外殼轉址','',
  '| 舊名稱 | 目前入口 |','|---|---|',
  ...aliases.map(a=>'| '+a.old+' | ['+url(a.target)+a.hash+'](../'+url(a.target)+a.hash+') |'),'',
@@ -117,6 +150,10 @@ const lines = [
  }),''
 ];
 const output=lines.join('\n'), dest='docs/architecture-inventory.md';
-if (process.argv.includes('--check')) assert(read(dest)===output,'入口索引有變動，請重新產生');
+if (process.argv.includes('--check')) {
+  assert.deepEqual(issues,[],'請檢查頁面轉址、共用腳本及載入順序');
+  assert.deepEqual(repeated(apiRoutes),[],'同一方法和路徑有多個處理器，請核對註冊位置');
+  assert(read(dest)===output,'入口索引有變動，請重新產生');
+}
 else writeFileSync(dest,output);
 console.log(source.length+' 個檔案，'+rows.length+' 個頁面，'+aliases.length+' 種轉址，'+issues.length+' 項相依待查');

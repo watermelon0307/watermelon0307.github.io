@@ -283,12 +283,19 @@
   }
   function ageBand(c) {
     var n = ageNum(c.age), t = String(c.age || '');
-    if (n == null) return /千|百|萬|不老|永生/.test(t + c.persona) ? 'ageless' : '';
+    // 年齡只取指定欄位，人物小傳會提到百里胖胖、郎千秋等其他人。
+    if (n == null) return /[百千萬万].*[歲岁年]|不老|永生/.test(t) ? 'ageless' : '';
     if (n >= 150) return 'ageless';
     if (n < 18) return 'teen';
     if (n <= 25) return 'young';
     if (n <= 40) return 'adult';
     return 'elder';
+  }
+  // 公開圖鑑與 App 共用。時期說明只供閱讀，不回填當前年齡或改動分級。
+  function fanAge(id, age, note) {
+    if (id === 'official_daki' && String(age) === '13') return '人類時期 13 歲';
+    if (!age) return note || '';
+    return String(age) + (/[歲岁]/.test(age) ? '' : ' 歲');
   }
   function deriveStories(c) {
     var h = hay(c), o = [], d = c.dims || {};
@@ -426,6 +433,7 @@
     var c = {
       id: 'off:' + o.id, rid: o.id, chId: o.charId || o.id, src: fan ? 'fan' : 'official', kind: fan ? (src && src.type) || 'other' : 'original',
       name: o.name, aliases: o.aliases || [], avatar: av(o.avatar), tagline: o.tagline || '', occupation: o.occupation || '', age: o.age || '', gender: o.gender || '',
+      ageNote: fan && o.showcase && o.showcase.ageNote || '',
       nation: o.nation || '', district: o.district || '', birthday: o.birthday || '', zodiac: String(o.zodiac || '').replace(/座$/, ''), mbti: findMbti(o.mbti),
       persona: o.persona || '', background: o.background || '', appearance: o.appearance || '', relationText: o.relation || '', family: !!o.family,
       authorTags: (o.tags && o.tags.core) || [], contrast: (o.tags && o.tags.contrast) || '', preferences: Array.isArray(o.likes) ? o.likes : [], dislikes: o.dislikes || [],
@@ -473,7 +481,7 @@
   }
 
   root.YWHubData = {
-    v: 1, norm: norm, clip: clip, uniq: uniq, ageNum: ageNum,
+    v: 1, norm: norm, clip: clip, uniq: uniq, ageNum: ageNum, fanAge: fanAge,
     TAGS: TAGS, TAG_CATS: TAG_CATS, WORLDS: WORLDS, WORLD_BY: WORLD_BY, RELS: RELS, REL_BY: REL_BY, STORIES: STORIES, STYLES: STYLES, TRAITS: TRAITS, DIMS: DIMS,
     SPECIES: SPECIES, JOBS: JOBS, GENDERS: GENDERS, AGES: AGES, ZODIAC: ZODIAC, MBTIS: MBTIS,
     tagInfo: tagInfo, fromOfficial: fromOfficial, fromMine: fromMine, fromCommunity: fromCommunity, finish: finish, quality: quality, guessMbti: guessMbti, completeness: completeness

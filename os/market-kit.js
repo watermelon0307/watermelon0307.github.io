@@ -184,7 +184,8 @@
   }
 
   // ---------- 套用 ----------
-  var SNAP_KEYS = ['warmth.theme', 'warmth.tokens', 'warmth.ui.tone', 'warmth.wallpaper', 'warmth.icons', 'warmth.wxtheme', 'warmth.chat.look.style', SBCUR];
+  const chatPrefs = window.YWPreferences.chat;
+  var SNAP_KEYS = ['warmth.theme', 'warmth.tokens', 'warmth.ui.tone', 'warmth.wallpaper', 'warmth.icons', 'warmth.wxtheme', chatPrefs.keys.layout, SBCUR];
   function snapshot(label) {
     var o = { at: Date.now(), label: label, keys: {} }, n = 0;
     SNAP_KEYS.forEach(function (k) { var v = lsGet(k); o.keys[k] = v; n += v ? v.length : 0; });
@@ -226,9 +227,13 @@
     },
     bubble: function (b) {
       var cur = parse(lsGet('warmth.wxtheme'), {}) || {};
-      lsSet('warmth.wxtheme', JSON.stringify(Object.assign({ v: 1, chat: true, moments: true }, cur, { id: b.theme || '', mono: b.mono === true || !b.theme, follow: false })));
-      if (!b.style || b.style === 'warmth') lsDel('warmth.chat.look.style'); else lsSet('warmth.chat.look.style', b.style);
-      poke('warmth.wxtheme'); poke('warmth.chat.look.style');
+      const previous = chatPrefs.layout();
+      if (!chatPrefs.setLayout(b.style || 'warmth')) return false;
+      if (!lsSet('warmth.wxtheme', JSON.stringify(Object.assign({ v: 1, chat: true, moments: true }, cur, { id: b.theme || '', mono: b.mono === true || !b.theme, follow: false })))) {
+        chatPrefs.setLayout(previous);
+        return false;
+      }
+      poke('warmth.wxtheme'); poke(chatPrefs.keys.layout);
       try { window.dispatchEvent(new CustomEvent('wxt:change')); } catch (e) { /* 略過 */ }
     },
     statusbar: function (style, id, name) { var ok = lsSet(SBCUR, JSON.stringify({ v: 1, on: true, id: id || '', name: name || '', style: style })); poke(SBCUR); return ok; }
@@ -246,12 +251,12 @@
       if (x.tone && on('tone')) { put.tone(x.tone); done.push('系統配色'); }
       if (x.wallpaper && on('wallpaper') && put.wallpaper(x.wallpaper) !== false) done.push('桌布');
       if (x.icons && on('icons')) { put.icons(x.icons); done.push('圖示'); }
-      if (x.bubble && on('bubble')) { put.bubble(x.bubble); done.push('聊天氣泡'); }
+      if (x.bubble && on('bubble')) { if (put.bubble(x.bubble)===false) return {ok:false,msg:'聊天氣泡儲存失敗，請核對已套用項目'}; done.push('聊天氣泡'); }
       if (x.statusbar && on('statusbar')) { put.statusbar(x.statusbar, opt.ref || '', opt.title || x.name); done.push('狀態欄'); }
     } else if (kind === 'statusbar') { if (!put.statusbar(x.style, opt.ref || '', opt.title || x.name)) return { ok: false, msg: '裝置空間不夠' }; done.push('狀態欄'); }
     else if (kind === 'wallpaper') { if (!put.wallpaper(x)) return { ok: false, msg: '這張桌布太大，存不下' }; done.push('桌布'); }
     else if (kind === 'icons') { put.icons(x); done.push('圖示'); }
-    else if (kind === 'bubble') { put.bubble(x); done.push('聊天氣泡'); }
+    else if (kind === 'bubble') { if (put.bubble(x)===false) return {ok:false,msg:'聊天氣泡儲存失敗'}; done.push('聊天氣泡'); }
     lsSet('warmth.market.applied.' + kind, JSON.stringify({ key: opt.key || '', at: Date.now() }));
     return { ok: true, done: done };
   }
@@ -279,7 +284,7 @@
     return null;
   }
   function currentIcons() { var o = window.WarmthIcons ? window.WarmthIcons.load() : parse(lsGet('warmth.icons'), null); if (!o || !o.style) return null; var r = { style: o.style, shape: o.shape, deco: o.deco || 'none', color: o.color || '', label: o.label !== false }; ['scale', 'gloss', 'depth', 'shadow'].forEach(function (k) { if (typeof o[k] === 'number') r[k] = o[k]; }); return r; }
-  function currentBubble() { var w = parse(lsGet('warmth.wxtheme'), null) || {}, st = lsGet('warmth.chat.look.style') || 'warmth'; return { theme: WX.indexOf(w.id || '') >= 0 ? (w.id || '') : '', style: CHAT.indexOf(st) >= 0 ? st : 'warmth', mono: w.mono === true }; }
+  function currentBubble() { var w = parse(lsGet('warmth.wxtheme'), null) || {}, st = chatPrefs.layout(); return { theme: WX.indexOf(w.id || '') >= 0 ? (w.id || '') : '', style: CHAT.indexOf(st) >= 0 ? st : 'warmth', mono: w.mono === true }; }
 
   // ---------- 別的畫面要上傳東西過來：先放一份，再打開 Market.html#upload ----------
   function handoff(o) { return lsSet(HAND, JSON.stringify(Object.assign({ at: Date.now() }, o))); }

@@ -27,7 +27,7 @@
   const K_REC = 'warmth.cloud.sync', K_ACT = 'warmth.cloud.act', K_NOTE = 'warmth.cloud.note';          // 每個身分自己的
   // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）、
   // 網易雲的登入通行證（warmth.ncm.auth，整個值就是憑證）
-  const EXCL = /^(warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  const EXCL = /^(warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
     'warmth.connect.servers': { list: true, fields: ['auth', 'session'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
@@ -47,7 +47,8 @@
     auto_on: ['已自動開啟雲端存檔：角色、聊天和記憶會跟著你的帳號，換手機也拿得回來。想關掉，到「設定 → 雲端存檔」。', '已自动开启云端存档：角色、聊天和记忆会跟着你的账号，换手机也能找回。想关闭，到「设置 → 云端存档」。', 'クラウドセーブを自動でオンにしました。キャラ・チャット・記憶がアカウントに紐づきます。オフにするには「設定 → クラウドセーブ」へ。', '클라우드 저장을 자동으로 켰습니다. 캐릭터·채팅·기억이 계정과 함께 이동합니다. 끄려면 「설정 → 클라우드 저장」으로 가세요.', 'Cloud save is now on automatically: your characters, chats and memories follow your account. Turn it off in Settings → Cloud save.'],
     auto: ['自動同步', '自动同步', '自動で同期', '자동 동기화', 'Sync automatically'],
     st_off: ['未開啟', '未开启', 'オフ', '꺼짐', 'Off'],
-    st_idle: ['已同步 · {t}', '已同步 · {t}', '同期済み · {t}', '동기화됨 · {t}', 'Synced · {t}'],
+    st_idle: ['上次同步 · {t}', '上次同步 · {t}', '最終同期 · {t}', '마지막 동기화 · {t}', 'Last sync · {t}'],
+    st_pending: ['本機有變更 · 等待同步', '本机有变更 · 等待同步', 'ローカルの変更 · 同期待ち', '로컬 변경 · 동기화 대기 중', 'Local changes · pending sync'],
     st_ready: ['已開啟', '已开启', 'オン', '켜짐', 'On'],
     st_sync: ['同步中… {p}%', '同步中… {p}%', '同期中… {p}%', '동기화 중… {p}%', 'Syncing… {p}%'],
     st_err: ['同步失敗：{m}', '同步失败：{m}', '同期に失敗：{m}', '동기화 실패: {m}', 'Sync failed: {m}'],
@@ -309,15 +310,46 @@
     return JSON.stringify(o.map(function (x) { return put(x, isObj(x) && x.id != null ? byId.get(String(x.id)) : null); }));
   }
   function secretMine(k) { if (!SECRET[k]) return null; try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } }
-  function lsExport() { const o = {}; lsKeys().forEach(function (k) { const v = secretFix(k, lsGet(k), null); if (v != null) o[k] = v; }); return o; }
+  // 已提交的角色設定及版本可備份。編輯中的本機草稿永不輸出，也不接受舊備份的草稿。
+  function characterSources(value, localValue) {
+    const records = value ? JSON.parse(value) : {};
+    if (!records || typeof records !== 'object' || Array.isArray(records)) throw Error('角色設定格式錯誤');
+    const fields = ['wip','wipOwner','wipAt','wipCheck'];
+    for (const [id, rec] of Object.entries(records)) {
+      if (!rec || typeof rec !== 'object' || Array.isArray(rec)) continue;
+      for (const field of fields) delete rec[field];
+      if (!Object.keys(rec).length) delete records[id];
+    }
+    for (const [id, rec] of Object.entries(JSON.parse(localValue || '{}'))) {
+      if (!rec?.wip) continue;
+      const next = Object.hasOwn(records,id) ? {...records[id]} : {};
+      for (const field of fields) if (Object.hasOwn(rec,field)) next[field] = rec[field];
+      Object.defineProperty(records,id,{value:next,enumerable:true,configurable:true});
+    }
+    return Object.keys(records).length ? JSON.stringify(records) : null;
+  }
+  function lsExport() {
+    const o = {};
+    lsKeys().forEach(function (k) {
+      const value = lsGet(k);
+      const v = k === 'warmth.char.src' ? characterSources(value) : secretFix(k,value,null);
+      if (v != null) o[k] = v;
+    });
+    return o;
+  }
   function lsApply(o) {
     const changes = [];
     for (const key of lsKeys()) {
-      if (!Object.hasOwn(o, key)) changes.push([key, localStorage.getItem(key), null]);
+      if (!Object.hasOwn(o, key)) {
+        const previous = localStorage.getItem(key);
+        const next = key === 'warmth.char.src' ? characterSources(null,previous) : null;
+        if (previous !== next) changes.push([key,previous,next]);
+      }
     }
     for (const [key, value] of Object.entries(o)) {
       if (isShared(key) || EXCL.test(key) || typeof value !== 'string') continue;
-      const previous = localStorage.getItem(key), next = secretFix(key, value, secretMine(key));
+      const previous = localStorage.getItem(key);
+      const next = key === 'warmth.char.src' ? characterSources(value, previous) : secretFix(key, value, secretMine(key));
       if (next !== null && next !== previous) changes.push([key, previous, next]);
     }
     const write = (key, value) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
@@ -344,6 +376,7 @@
   async function snapshot() {
     const L = local(); if (!L) throw mkErr('SAVE_LOCAL');
     await L.flush();
+    const generation = edits, owner = S.uid, identity = scope();
     const files = [];
     L.files.forEach(function (bytes, p) { if (String(p).indexOf('/tts/') < 0) files.push({ p: String(p), bytes: bytes }); });
     files.sort(function (a, b) { return a.p < b.p ? -1 : a.p > b.p ? 1 : 0; });
@@ -351,7 +384,7 @@
     const lsObj = lsExport(), lb = enc(JSON.stringify(lsObj, Object.keys(lsObj).sort()));
     const ls = { p: '#ls', bytes: lb, h: await sha(lb), n: lb.byteLength };
     const sig = await manifestSignature(files, ls.h);
-    return { files: files, ls: ls, sig: sig, lsObj: lsObj };
+    return { files, ls, sig, lsObj, generation, owner, identity };
   }
   function api(u) { return W.fetch(u).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   async function summary() {
@@ -367,10 +400,10 @@
   function localEmpty(sum) { return !!sum && sum.chars === 0 && sum.convs === 0; }
   function cloudHas(c) { const m = c && c.summary; return !!m && ((Number(m.chars) || 0) > 0 || (Number(m.convs) || 0) > 0); }
   function cloudEmpty(c) { const m = c && c.summary; return !!m && !(Number(m.chars) || 0) && !(Number(m.convs) || 0); }
-  async function safeAutoPull(meta, reason) {
+  async function safeAutoPull(meta, reason, snap) {
     const sum = await summary();
     if (cloudEmpty(meta) && sum.chars != null && !localEmpty(sum)) { console.warn('[雲端存檔] 雲端那一份是空的、這台有資料：不自動換，讓使用者選'); return choose('conflict', meta, null, reason); }
-    return autoPull();
+    return autoPull(snap,meta,reason);
   }
 
   // 被取代之前的那一份（留在這台，一格；IndexedDB 會照身分自動分開）
@@ -392,9 +425,10 @@
     if (S.state === 'error') return t('st_err', { m: S.msg || t('e_gen') });
     if (S.state === 'wait') return t('st_wait');
     if (!isOn()) return t('st_off');
+    if (dirty) return t('st_pending');
     return r ? t('st_idle', { t: fmtTime(r.at) }) : t('st_ready');
   }
-  function status() { const r = rec(); return { on: isOn(), state: S.state, at: r ? r.at : null, label: label(), cloud: S.cloud ? { rev: S.cloud.rev, size: S.cloud.size, device: S.cloud.device_name, at: S.cloud.updated_at } : null }; }
+  function status() { const r = rec(); return { on: isOn(), state: isOn() && dirty && S.state === 'idle' ? 'pending' : S.state, at: r ? r.at : null, label: label(), cloud: S.cloud ? { rev: S.cloud.rev, size: S.cloud.size, device: S.cloud.device_name, at: S.cloud.updated_at } : null }; }
   function set(state, pct, msg) {
     S.state = state; S.pct = pct || 0; S.msg = msg || '';
     try { W.dispatchEvent(new CustomEvent('yw-cloud-change', { detail: status() })); } catch (e) { /* 略過 */ }
@@ -435,7 +469,39 @@
     clearTimeout(timer);
     timer = setTimeout(function () { run('auto'); }, now - firstDirty > 45000 ? 0 : ms);
   }
-  W.__yuwenDirty = function (p) { if (p && String(p).indexOf('/tts/') >= 0) return; dirty = true; schedule(8000); };
+  let edits = 0;
+  function changed(ms) {
+    edits++;
+    const notify = !dirty && isOn() && S.state === 'idle';
+    dirty = true;
+    if (notify) set('idle');
+    schedule(ms);
+  }
+  W.__yuwenDirty = function (p) {
+    if (!p || !String(p).includes('/tts/')) changed(8000);
+  };
+  // 其他分頁和同源 App 的設定修改也算。排除同步自身的紀錄，避免再次觸發。
+  W.addEventListener('storage', function (event) {
+    if (event.storageArea && event.storageArea !== W.localStorage) return;
+    const k = event.key;
+    if (isOn() && (!k || (!isShared(k) && !EXCL.test(k)))) changed(4000);
+  });
+  function settingsSignature(obj) { return JSON.stringify(obj, Object.keys(obj).sort()); }
+  function assertOwner(snap) {
+    if (!isOn() || snap.owner !== S.uid || snap.identity !== scope()) throw mkErr('SAVE_AUTH');
+  }
+  function acknowledge(snap, rev) {
+    assertOwner(snap);
+    if (rev !== undefined) {
+      setRec(rev, snap.sig);
+      const saved = rec();
+      if (!saved || saved.rev !== rev || saved.sig !== snap.sig) throw mkErr('SAVE_LOCAL');
+    }
+    lsSeen = settingsSignature(lsExport());
+    dirty = snap.generation !== edits || lsSeen !== settingsSignature(snap.lsObj);
+    if (dirty) schedule(4000);
+    set('idle');
+  }
 
   function run(reason, opt) {
     if (busy) { again = true; return busy; }
@@ -476,28 +542,28 @@
     if (!r) {
       if (!meta) return push(0);
       const snap = await snapshot(), full = await rpc('warmth_save_get', { p_scope: sc });
-      if (full && full.manifest && full.manifest.sig === snap.sig) { setRec(full.rev, snap.sig); set('idle'); return; }
+      if (full && full.manifest && full.manifest.sig === snap.sig) { acknowledge(snap, full.rev); return; }
       return choose('first', full || meta, snap, reason);
     }
     if (cloudRev === Number(r.rev)) {
-      if (!userActive(r) && !opt.force) { set('idle'); return; }
+      if (!dirty && !userActive(r) && !opt.force) { set('idle'); return; }
       const snap = await snapshot();
-      if (snap.sig === r.sig) { dirty = false; set('idle'); return; }
+      if (snap.sig === r.sig) { acknowledge(snap); return; }
       if (localEmpty(await summary()) && cloudHas(meta)) { console.warn('[雲端存檔] 這台是空的、雲端有資料：不自動上傳蓋掉，讓使用者選'); return choose('conflict', meta, snap, reason); }
       return push(Number(r.rev), snap, opt);
     }
     if (!meta) {   // 雲端的存檔在別台被刪了：這台跟著停，資料不動
       lsDel(K_ON); lsDel(K_REC); set('off'); toast(t('tp_stop')); return;
     }
-    if (!userActive(r)) return safeAutoPull(meta, reason);
     const snap = await snapshot();
-    if (snap.sig === r.sig) return safeAutoPull(meta, reason);
+    if (snap.sig === r.sig && edits === snap.generation && settingsSignature(snap.lsObj) === settingsSignature(lsExport())) return safeAutoPull(meta, reason, snap);
     return choose('conflict', meta, snap, reason);
   }
 
   async function push(expect, snap, opt) {
     set('syncing', 0);
     snap = snap || await snapshot();
+    assertOwner(snap);
     const base = S.uid + '/' + scope() + '/b';
     const have = await stList(base);
     const items = snap.files.concat([snap.ls]);
@@ -522,12 +588,18 @@
     const manifest = { v: 1, sig: snap.sig, files: snap.files.map(function (f) { return { p: f.p, h: f.h, n: f.n, z: f.z }; }), ls: { h: snap.ls.h, n: snap.ls.n, z: snap.ls.z } };
     const sum = await summary(), dev = device();
     let res;
+    assertOwner(snap);
+    if (uidOf(await token()) !== snap.owner) throw mkErr('SAVE_AUTH');
+    assertOwner(snap);
     try { res = await rpc('warmth_save_commit', { p_scope: scope(), p_expect: expect, p_manifest: manifest, p_summary: { chars: sum.chars || 0, convs: sum.convs || 0, last: sum.last || 0 }, p_device_id: dev.id, p_device_name: dev.name }); }
     catch (e) {
       if (e.code === 'SAVE_CONFLICT' && !(opt && opt.retried)) return doSync('retry', { retried: true, force: true });   // 別台剛好先存了：重新判斷
       throw e;
     }
-    setRec(res.rev, snap.sig); S.cloud = res; S.pending = null; dirty = false; set('idle');
+    if (!Number.isSafeInteger(res?.rev) || res.rev !== expect + 1 || res.scope !== snap.identity) throw mkErr('SAVE_HTTP');
+    assertOwner(snap);
+    S.cloud = res; S.pending = null;
+    acknowledge(snap, res.rev);
     // 換下來的檔案：舊版本可能還用得到（找回以前的存檔），只刪「現在和所有保留版本都沒用到」的
     keptHashes(scope()).then(function (kept) {
       const drop = pickDrop(Array.from(have), kept && kept.concat(items.map(function (f) { return f.h; }))).map(function (n) { return base + '/' + n; });
@@ -536,10 +608,13 @@
     gcOrphans(false).catch(function () { /* 一週後再清 */ });
   }
 
-  function autoPull() { if (noAutoPull) { set('idle'); return; } return pull('auto'); }
+  function autoPull(snap, meta, reason) {
+    if (noAutoPull) { set('idle'); return; }
+    return pull('auto', null, {snap,meta,reason});
+  }
   function endPull() { clearTimeout(slowT); slowT = 0; pullCtl = null; if (ov) { ov.classList.remove('slow'); const b = ov.querySelector('button'); if (b) b.hidden = true; } }
   // hid：要換回的舊版本（找回以前的存檔）；沒有就是雲端現在那一份
-  async function pull(mode, hid) {
+  async function pull(mode, hid, guard) {
     set('syncing', 0); overlay(true, 0);
     // 等超過 10 秒還沒下載完：說明連線慢，並給「先不取回，直接進去」（下載完、開始換資料之後就不能中途停了）
     pullCtl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -582,10 +657,19 @@
     const sameIdentity = async () => uidOf(await token()) === uid && S.uid === uid && scope() === sc && local() === L;
     const cur = await snapshot();
     if (!await sameIdentity()) throw mkErr('SAVE_AUTH');
+    // 清單查詢、下載與備援寫入期間仍可能有編輯。只有確定基準未改變才自動覆蓋。
+    const canReplace = () => {
+      if (!guard) return true;
+      assertOwner(guard.snap);
+      return Number(full.rev) === Number(guard.meta.rev) && cur.sig === guard.snap.sig &&
+        edits === guard.snap.generation && settingsSignature(lsExport()) === settingsSignature(cur.lsObj);
+    };
+    if (!canReplace()) return choose('conflict',full,cur,guard.reason);
     try {   // 先把這台現在的留一份
       await undoOp('readwrite', function (s) { return s.put({ at: Date.now(), files: cur.files.map(function (f) { return [f.p, f.bytes]; }), ls: cur.lsObj, uid, scope: sc, rec: jget(K_REC) }, 'last'); });
     } catch (e) { throw mkErr('SAVE_UNDO'); }
     if (!await sameIdentity()) throw mkErr('SAVE_AUTH');
+    if (!canReplace()) return choose('conflict',full,cur,guard.reason);
     await restoreLocal(L, out, lsObj);
     lsSet(K_ON, S.uid);
     if (hid) { if (curRev) setRec(curRev, ''); else lsDel(K_REC); actAt = actSaved = Date.now() + 1000; lsSet(K_ACT, String(actAt)); }
@@ -816,10 +900,10 @@
     }, 500);
   }
   document.addEventListener('yowen:authenticated', function () { started = false; S.snooze = false; start(); });
-  document.addEventListener('yowen:logout', function () { started = false; clearTimeout(timer); S.uid = ''; S.cloud = null; S.pending = null; set('signedout'); });
+  document.addEventListener('yowen:logout', function () { started = false; clearTimeout(timer); edits++; dirty = false; lsSeen = ''; S.uid = ''; S.cloud = null; S.pending = null; set('signedout'); });
   try { const Y = W.YowenID; if (Y && Y.session && Y.session() && Y.session().id) start(); } catch (e) { /* 等登入事件 */ }
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); flushAct(); if (isOn() && dirty && userActive(rec())) run('hide'); }
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); flushAct(); if (isOn() && dirty) run('hide'); }
     else if (isOn() && hiddenAt && Date.now() - hiddenAt > 60000) run('focus');
   });
   W.addEventListener('pagehide', flushAct);
@@ -827,8 +911,9 @@
   setInterval(function () {
     if (!isOn() || busy || document.visibilityState !== 'visible' || actAt <= lsAt) return;
     lsAt = Date.now();
-    const o = lsExport(), s = JSON.stringify(o, Object.keys(o).sort());
-    if (lsSeen && s !== lsSeen) schedule(4000);
+    let s;
+    try { s = settingsSignature(lsExport()); } catch (e) { onErr(e); return; }
+    if (lsSeen && s !== lsSeen) changed(4000);
     lsSeen = s;
   }, 30000);
   setInterval(function () { if (isOn() && !busy && document.visibilityState === 'visible') run('tick'); }, 300000);

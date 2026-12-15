@@ -1,12 +1,13 @@
 // 公開圖鑑只列入已出版 docs/characters-*.md 的二創卡，正文沿用設定集。
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import hub from '../../os/hub-data.js';
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 const packs = JSON.parse(read('tools/roles/series.json'));
 const encoded = read('index.app.js').match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
 const db = JSON.parse(Buffer.from(encoded, 'base64'));
-// 這兩部原有作品只公開已選定的簡介，不能從角色卡自動匯出其他設定。
+// 這兩部原有作品的正文僅限已選定的簡介。歲數沿用公開索引的年齡欄，其他設定不匯出。
 const briefs = {
   kny: { title: '鬼滅之刃', brief: true },
   blackbutler: { title: '黑執事', brief: true },
@@ -36,7 +37,13 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     }
     const side = card.id === 'official_aot_reiner' ? 'left' : pack.portraitSide?.[key];
     const focus = pack.portraitFocus?.[key] ?? (side === 'left' ? 0 : side === 'right' ? 100 : 50);
+    const age = card.data.age;
+    if (age) assert(/^(?:約\s*)?\d{1,4}(?:\s*歲)?$/.test(age), name + ' 請確認可公開的歲數格式');
+    const note = !brief && card.showcase?.ageNote;
+    if (note) assert(section.includes(note), '公開設定集未列年齡說明 ' + name);
+    const ageText = hub.fanAge(card.id, age, note);
     rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [], ...(brief ? {brief:true} : {}),
+      ...(ageText ? {ageText} : {}),
       tags: card.data.tags.core.filter(t => t !== title) });
   }
 }
@@ -49,8 +56,36 @@ for (const c of builtin) {
   if (anime.has(c.source?.work)) assert(published.has(c.id), '動漫作品缺少公開設定集或簡介 ' + c.name);
 }
 const out = '[\n' + rows.map(r => JSON.stringify(r)).join(',\n') + '\n]\n';
+// 設定集和目錄共用本表，按作品拆開同名角色。單一歲數是卡片記載，不代表已獲官方證實。
+const single = r => /^\d+ 歲$/.test(r.ageText);
+const exact = rows.filter(single).length;
+const pending = rows.filter(r => !r.ageText).length;
+const directory = 'https://watermelon0307.github.io/roles/?work=';
+const profile = r => '[' + r.name + '](' + directory + r.book + '#' + r.id + ')';
+const ageIndex = [
+  '# 餘溫角色圖鑑｜依作品核對年齡', '',
+  '圖鑑共 ' + rows.length + ' 人。' + exact + ' 張卡列單一歲數，' + (rows.length - pending - exact) + ' 張有約數、時期、學年或外貌說明，' + pending + ' 張待核對。', '',
+  '以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。', '',
+  '[圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)', ''
+];
+for (const book of new Set(rows.map(r => r.book))) {
+  const group = rows.filter(r => r.book === book);
+  const numeric = group.filter(single).map(r => profile(r) + ' ' + r.ageText);
+  const notes = group.filter(r => r.ageText && !single(r));
+  const missing = group.filter(r => !r.ageText);
+  ageIndex.push('## [' + group[0].title + '](' + directory + book + ') · ' + group.length + ' 位', '');
+  if (numeric.length) ageIndex.push('- **卡片歲數**　' + numeric.join('、'));
+  for (const r of notes) ageIndex.push('- **補充說明**　' + profile(r) + '　' + r.ageText);
+  if (missing.length) ageIndex.push('- **待核對**　' + missing.map(profile).join('、'));
+  ageIndex.push('');
+}
+const ageDoc = 'docs/character-ages.md';
 const path = 'roles/catalog.json';
 if (process.argv.includes('--check')) {
   assert(read(path) === out, '請執行 node tools/roles/catalog.mjs 更新公開圖鑑');
-} else writeFileSync(new URL(path, root), out);
+  assert(read(ageDoc) === ageIndex.join('\n'), '請執行 node tools/roles/catalog.mjs 更新年齡表');
+} else {
+  writeFileSync(new URL(path, root), out);
+  writeFileSync(new URL(ageDoc, root), ageIndex.join('\n'));
+}
 console.log('公開圖鑑共 ' + rows.length + ' 位角色，' + new Set(rows.map(c=>c.title)).size + ' 部作品，' + rows.filter(c=>c.avatar).length + ' 份圖片。');

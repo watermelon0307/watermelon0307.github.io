@@ -257,21 +257,17 @@
   // =====================================================================
   //  事件：點擊、長按、鍵盤
   // =====================================================================
-  var lpT = 0, lpFired = false, lpEl = null, lpXY = null;
-  root.addEventListener('pointerdown', function (e) {
-    lpFired = false; clearTimeout(lpT);
-    var el = e.target.closest ? e.target.closest('[data-lp]') : null; if (!el || e.button > 0) return;
-    lpEl = el; lpXY = [e.clientX, e.clientY];
-    lpT = setTimeout(function () {
-      lpFired = true; var a = (el.getAttribute('data-lp') || '').split(':');
-      if (a[0] === 'loupe') app.loupe(el, a[1]); else if (ACT[a[0]]) ACT[a[0]](el, e, a[1]);
-    }, 480);
-  }, true);
-  root.addEventListener('pointermove', function (e) { if (lpXY && Math.abs(e.clientX - lpXY[0]) + Math.abs(e.clientY - lpXY[1]) > 9) { clearTimeout(lpT); lpXY = null; } }, true);
-  ['pointerup', 'pointercancel'].forEach(function (t) { root.addEventListener(t, function () { clearTimeout(lpT); lpXY = null; }, true); });
-  root.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('[data-lp]')) e.preventDefault(); });
+  import('./context-menu.js').then(({registerMenu})=>{
+    registerMenu('[data-lp]',el=>{
+      const [key,part]=el.dataset.lp.split(':');
+      const id=el.dataset.id;
+      const valid=()=>root.contains(el) && !el.disabled && id===el.dataset.id;
+      if (!valid()) return [];
+      if (key==='loupe') return [{label:'放大查看',icon:'⊕',valid,run:()=>app.loupe(el,part)}];
+      return key==='tx-edit' && ACT[key] ? [{label:'編輯紀錄',icon:'✎',valid,run:()=>ACT[key](el)}] : [];
+    });
+  }).catch(()=>app.toast?.('快捷選單載入失敗，請重新開啟'));
   root.addEventListener('click', function (e) {
-    if (lpFired) { lpFired = false; e.preventDefault(); e.stopPropagation(); return; }
     var el = e.target.closest ? e.target.closest('[data-a]') : null; if (!el || el.disabled) return;
     var a = (el.getAttribute('data-a') || '').split(':'), fn = ACT[a[0]];
     if (fn) { e.preventDefault(); fn(el, e, a[1]); }

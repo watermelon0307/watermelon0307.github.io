@@ -387,15 +387,17 @@
       '</div></article>';
   }
   function mini(c, extra) {
-    return '<button class="hb-mini" data-a="open" data-id="' + esc(c.id) + '"><span class="hb-cover">' + img(c) + badges(c) + '</span><span class="t"><b>' + esc(c.name) + '</b><small>' + esc(extra || c.tagline || c.occupation || '') + '</small></span></button>';
+    return window.WOS.ui.roleCard(c,'hb-mini','hb-cover','t',img(c) + badges(c),extra || c.tagline || c.occupation || '');
   }
-  function railRow(c, sub) { return '<button class="hb-mrow" data-a="open" data-id="' + esc(c.id) + '"><span class="ph">' + img(c) + '</span><span><b>' + esc(c.name) + '</b><small>' + esc(sub || c.tagline || c.occupation || '') + '</small></span></button>'; }
+  function railRow(c, sub) {
+    return window.WOS.ui.roleCard(c,'hb-mrow','ph','',img(c),sub || c.tagline || c.occupation || '');
+  }
   H.card = card; H.mini = mini; H.badges = badges; H.creatorLine = creatorLine; H.mbtiChip = mbtiChip;
 
   // ---------- 空狀態、載入中 ----------
   function emptyArt() { return '<svg class="art" viewBox="0 0 150 110" aria-hidden="true"><path class="l" d="M20 80 L52 40 L84 62 L118 22 L136 58"/><circle class="s" cx="20" cy="80" r="3"/><circle class="s" cx="52" cy="40" r="4"/><circle class="s" cx="84" cy="62" r="3"/><circle class="s" cx="118" cy="22" r="4.5"/><circle class="s" cx="136" cy="58" r="2.5"/><circle class="s" cx="70" cy="18" r="1.6"/><circle class="s" cx="104" cy="92" r="1.6"/></svg>'; }
   function empty(t, p, btns) { return '<div class="hb-empty">' + emptyArt() + '<h3>' + esc(t) + '</h3><p>' + p + '</p>' + (btns || '') + '</div>'; }
-  function loader(t) { return '<div class="hb-load" role="status"><span class="hb-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' + esc(t || '讀取中…') + '</div>'; }
+  function loader(t) { return window.WOS.ui.loading(t,'hb-load','<span class="hb-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>'); }
   function skel(n) { var h = ''; for (var i = 0; i < (n || 6); i++) h += '<div class="hb-skel" aria-hidden="true"><div class="c"></div><div class="l"></div><div class="l"></div></div>'; return '<div class="hb-grid">' + h + '</div>'; }
   H.empty = empty; H.loader = loader; H.skel = skel; H.emptyArt = emptyArt;
 
@@ -739,7 +741,7 @@
 
   // ---------- 去聊天 ----------
   function goChat(convId) {
-    try { localStorage.setItem('warmth.openConv', JSON.stringify({ id: convId, t: Date.now() })); } catch (e) { /* 略過 */ }
+    window.WOS.conversationIntent.send(convId);
     sheetClose(); layerClose();
     if (W && W.go) W.go('Main.dc.html'); else location.href = 'Main.dc.html';
   }

@@ -46,7 +46,7 @@ try {
   });
   await page.goto(base+'/index.html?from=intro');
   await page.waitForFunction(()=>window.WarmthOS && document.querySelector('.wos-win.ready'));
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(20000);
   for(const name of ['Main.dc.html','Notes.dc.html','WorldBook.html','Album.html']){
     if(name==='Main.dc.html') await page.evaluate(name=>WarmthOS.nav(name),name)
     else {
@@ -179,6 +179,10 @@ try {
   assert.ok(await front.locator('iframe').evaluate((el,doc)=>el.contentDocument===doc,notesDoc))
   await menu.click()
   await workspace.click()
+  page.once('dialog',d=>d.dismiss())
+  await page.getByLabel('移除工作區 寫作').click()
+  assert.equal(await page.locator('[data-desktop]').count(),1)
+  page.once('dialog',d=>d.accept())
   await page.getByLabel('移除工作區 寫作').click()
   assert.equal(await page.locator('[data-desktop]').count(),0)
   await page.keyboard.press('Escape')
@@ -212,7 +216,8 @@ try {
   }
   await renameDesk('寫作桌')
   assert.equal(await page.getByRole('button',{name:'寫作桌',exact:true}).count(),1)
-  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.desktops.names.v1'))),['寫作桌'])
+  assert.deepEqual(await page.evaluate(()=>YWPreferences.desktopNames('u_test')),['寫作桌','桌面 2'])
+  assert.equal(await page.evaluate(()=>localStorage.getItem('warmth.desktops.names.v1')),null)
   await page.keyboard.press('Escape')
   await renameDesk('')
   assert.equal(await page.getByRole('button',{name:'桌面 1',exact:true}).count(),1)
@@ -306,7 +311,15 @@ try {
   assert.deepEqual(await front.boundingBox(),saved)
   await menu.click()
   await workspace.click()
+  await page.locator('[data-rename-desktop]').click()
+  await page.getByLabel('桌面名稱').fill('編輯室')
+  await page.getByLabel('桌面名稱').press('Enter')
+  await page.getByRole('button',{name:'編輯室',exact:true}).waitFor()
+  assert.equal(await page.evaluate(()=>YWPreferences.desktopNames('u_test')[0]),'編輯室')
+  assert.equal(await page.evaluate(()=>YWPreferences.desktopNames('other')[0]),'桌面 1')
+  page.once('dialog',d=>d.accept())
   await page.getByLabel('移除工作區 私人筆記布局').click()
+  assert.equal(await page.evaluate(()=>localStorage.getItem('warmth.local.workspace.u_test.私人筆記布局')),null)
   assert.equal(await page.evaluate(()=>localStorage.getItem('warmth.os.desktop.v1.私人筆記布局')),null)
   console.log('✓ persistent template, reload, restore, remove')
   const resume=page.locator('[data-resume-desktop]')

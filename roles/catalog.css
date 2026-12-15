@@ -19,7 +19,13 @@ h1, h2, h3 { font-family: "Noto Serif TC","Songti TC",serif; margin: 0; letter-s
 h1 { font-size: clamp(30px,4vw,44px) }
 #total, #source { color: var(--gold); font-size: 14px }
 .note, .info, small, footer { color: var(--dim); font-size: 14px }
-.note { margin: 8px 0 22px }
+.note { margin: 8px 0 18px; display: flex; align-items: center; gap: 12px; justify-content: space-between }
+.note p { margin: 0 }
+#guard, #reveal { padding: 9px 14px; border: 1px solid #58708b; border-radius: 22px; flex: none }
+#guard[aria-pressed=true] { background: var(--gold); color: #101925; border-color: var(--gold) }
+#guard[aria-pressed=true]::before { content: '✓ '; font-weight: bold }
+#protected { padding: 10px 0 0; border-top: 1px solid var(--line); color: var(--dim); text-align: center }
+#reveal { color: var(--gold); border-color: var(--gold) }
 label, select { border-radius: 12px; border: 1px solid #42566d; background: #172638; height: 50px; padding: 0 15px }
 label, input { flex: 1; min-width: 0 }
 input:focus { outline: 0 }
@@ -54,9 +60,19 @@ nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bot
 #bio { margin-bottom: 24px; align-items: flex-start }
 #bio img { width: 31%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; object-position: var(--position,50% 40%) }
 #bio h2 { font-size: 28px; margin: 3px 0 }
+#bio .age { font-size: 14px; color: #e2e8f2; margin-top: 6px }
 #bio .tags { padding: 5px 0 }
 .same-work { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); font-size: 15px }
 .same-work:hover, .same-work:focus-visible { text-decoration: underline }
+#relations { margin-bottom: 22px; padding: 0 14px; background: #1c3047; border-radius: 12px }
+#relations summary { color: var(--gold); cursor: pointer; padding: 11px 0 }
+#people { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(236px,100%),1fr)); column-gap: 16px; padding-bottom: 6px }
+#people a { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line) }
+#people a::after { content: '›'; margin-left: auto; color: var(--gold); font-size: 21px }
+#people img, #people span { flex: none; width: 44px; height: 44px; object-fit: cover; border-radius: 50%; background: #355273; display: grid; place-items: center }
+#people small { display: block; font-size: 13px }
+#story a { color: #bee0fb; font-weight: bold; text-decoration: underline; text-underline-offset: .2em }
+#story a:hover { color: var(--gold) }
 #story { line-height: 1.95; color: #e2e8f2 }
 #story h3 { color: var(--gold); margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--line) }
 #story strong { color: #bee0fb }

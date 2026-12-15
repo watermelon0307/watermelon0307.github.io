@@ -12,7 +12,7 @@
  */
 (function () {
   'use strict';
-  var KEY = 'warmth.chat.look.style';
+  var prefs = window.YWPreferences.chat, KEY = prefs.keys.layout;
   var CODES = ['zh-Hant', 'zh-Hans', 'ja', 'ko', 'en'];
 
   // ---------- 語言：跟 os/i18n.js 同一個設定（warmth.lang），沒有就用繁體中文 ----------
@@ -187,7 +187,7 @@
 
   // ---------- 目前的選擇 ----------
   function get() {
-    var v = ''; try { v = localStorage.getItem(KEY) || ''; } catch (e) { v = ''; }
+    var v = prefs.layout();
     return BY[v] ? v : 'warmth';
   }
   function apply() {
@@ -201,7 +201,7 @@
   function set(id) {
     if (!BY[id]) return false;
     if (id === get()) return true;
-    try { if (id === 'warmth') localStorage.removeItem(KEY); else localStorage.setItem(KEY, id); } catch (e) { return false; }
+    if (!prefs.setLayout(id)) return false;
     emit();
     return true;
   }

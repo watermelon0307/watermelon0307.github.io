@@ -447,7 +447,7 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-win.wos-tiled.top {outline:2px solid #7566ce}
 .wos-win.wos-tiled:not(.top) .wos-frame {pointer-events:auto}
 .wos-win.wos-tiled :is(.wos-edge,.wos-homebar,.wos-crumb) {display:none}
-.wos-tile-dialog {width:min(320px,80vw);padding:20px;border:none;border-radius:20px;background:#fffcfa;color:#302b40}
+.wos-tile-dialog {max-height:86dvh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;width:min(320px,80vw);padding:20px;border:none;border-radius:20px;background:#fffcfa;color:#302b40}
 .wos-tile-dialog::backdrop {background:#17142b66}
 .wos-tile-dialog button {display:block;width:100%;min-height:44px;margin-top:10px;background:#ece8f6;border:0;border-radius:12px;color:inherit;font:inherit;cursor:pointer}
 .wos-tile-dialog button:disabled {opacity:.5;cursor:default}

@@ -9,13 +9,15 @@
     ['y2k', 'Y2K 星泡'],
     ['metro', '賽博都市']
   ]);
-  const key = id => 'warmth.chat.look.character.' + id;
+  const prefs = window.YWPreferences.chat;
   function read(id) {
-    try {
-      const code = id && localStorage.getItem(key(id));
-      return themes.has(code) ? code : '';
-    } catch { return ''; }
+    const code = prefs.theme(id);
+    return themes.has(code) ? code : '';
   }
+  window.addEventListener('storage',event=>{
+    const inst=window.WOS?.instance?.(), id=inst?.__live?.charOf?.[inst.state.who]?.id;
+    if (id && (!event.key || event.key.endsWith(prefs.keys.character+id))) inst.setState({});
+  });
   window.YWCharacterTheme = {
     className(id) {
       const code = read(id);
@@ -42,31 +44,24 @@
       const inst = window.WOS.instance(), who = inst.state.who;
       const id = inst.__live?.charOf?.[who]?.id;
       if (!id) return window.WOS.toast('找不到目前角色');
-      const dialog = document.createElement('dialog');
+      const owner = window.WOS.draftOwner();
+      const dialog = window.WOS.ui.dialog('角色聊天主題');
       dialog.id='ct-picker';
-      dialog.setAttribute('aria-label','角色聊天主題');
-      dialog.innerHTML='<b>角色聊天主題</b><p>只變更目前角色在這台裝置的聊天外觀。</p>';
+      dialog.innerHTML='<b>角色聊天主題</b><p>只變更目前角色在這台裝置的聊天外觀。</p><div role="status"></div>';
       for (const [code,label] of themes) {
-        const option=document.createElement('button');
-        option.dataset.theme=code;
-        option.textContent=label;
-        option.setAttribute('aria-pressed',String(read(id)===code));
-        option.onclick=()=>{
-          if (inst.__live?.charOf?.[inst.state.who]?.id!==id) return dialog.close();
-          try {
-            if (code) localStorage.setItem(key(id),code);
-            else localStorage.removeItem(key(id));
-          } catch { window.WOS.toast('無法儲存主題'); return; }
+        const option=window.WOS.ui.button(dialog,label,()=>{
+          if (window.WOS.draftOwner()!==owner || inst.__live?.charOf?.[inst.state.who]?.id!==id) return dialog.close();
+          if (!prefs.setTheme(id,code)) {
+            dialog.querySelector('[role=status]').textContent='無法儲存主題，請檢查本機空間。';
+            return;
+          }
           inst.setState(inst.state.draft==='/' ? {draft:''} : {});
           dialog.close();
-        };
-        dialog.append(option);
+        });
+        option.dataset.theme=code;
+        option.setAttribute('aria-pressed',String(read(id)===code));
       }
-      const cancel=document.createElement('button');
-      cancel.textContent='取消';
-      cancel.onclick=()=>dialog.close();
-      dialog.append(cancel);
-      dialog.onclose=()=>dialog.remove();
+      window.WOS.ui.button(dialog,'取消',()=>dialog.close());
       document.body.append(dialog);
       dialog.showModal();
     }
