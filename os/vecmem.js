@@ -254,23 +254,90 @@
     pruneTimer = setTimeout(function () { if (app===APP) prune().catch(function () {}); }, 8000);
   }
   // 開機後整理一次：角色、訊息、記憶已經不在的（例如清除全部資料、還原備份、在別處刪掉的），索引也拿掉
+  // Look up only keys referenced by a bounded IndexedDB page. A failed SQL
+  // read is not evidence of a missing source. Abort the page in that case.
+  let pruning;
   function prune() {
-    if (!APP) return Promise.resolve(0);
-    var ids = function (sql) { var s = {}; qa(sql).forEach(function (r) { s[String(r.id)] = 1; }); return s; };
-    var chars = ids('SELECT id FROM characters'), msgs = ids('SELECT id FROM messages WHERE deleted_at IS NULL'), mems = ids('SELECT id FROM memories WHERE retracted_at IS NULL AND superseded_by IS NULL');
-    var gone = [];
-    return tx('readwrite', function (s) {
-      var rq = s.openCursor();
-      rq.onsuccess = function () {
-        var cu = rq.result; if (!cu) return;
-        var v = cu.value;
-        if (!chars[v.cid] || (v.type === 'msg' ? !msgs[v.id] : !mems[v.id])) { gone.push(v); cu.delete(); }
-        cu.continue();
-      };
-    }).then(function () {
-      gone.forEach(function (v) { if (CACHE[v.cid]) CACHE[v.cid].then(function (m) { m.delete(v.k); }); });
-      return gone.length;
-    });
+    const app=APP;
+    if (!app) return Promise.resolve(0);
+    if (pruning?.app===app) return pruning.job;
+    const valid=()=>app===APP && W.YWIdn?.isCurrent?.()!==false;
+    const keys=items=>JSON.stringify([...new Set(items)]);
+    const owners=rows=>new Map(rows.map(r=>[String(r.id),r]));
+    function stale(rows) {
+      const chars=owners(app.db.all("SELECT id FROM characters WHERE id IN (SELECT value FROM json_each(?))",keys(rows.map(r=>r.cid))));
+      const msgIds=rows.filter(r=>r.type==='msg').map(r=>r.id);
+      const memIds=rows.filter(r=>r.type==='mem').map(r=>r.id);
+      const messages=msgIds.length ? owners(app.db.all(`SELECT m.id,m.sender,m.conversation_id,c.type,c.members
+        FROM messages m JOIN conversations c ON c.id=m.conversation_id LEFT JOIN turns t ON t.id=m.turn_id
+        WHERE m.id IN (SELECT value FROM json_each(?)) AND m.deleted_at IS NULL
+        AND (m.turn_id IS NULL OR m.variant=t.active_variant)`,keys(msgIds))) : null;
+      const memories=memIds.length ? owners(app.db.all(`SELECT id,character_id,kind FROM memories
+        WHERE id IN (SELECT value FROM json_each(?)) AND retracted_at IS NULL AND superseded_by IS NULL
+        AND (state IS NULL OR state!='待你同意')`,keys(memIds))) : null;
+      return rows.filter(row=>{
+        if (!chars.has(String(row.cid))) return true;
+        if (row.type==='mem') {
+          const memory=memories.get(String(row.id));
+          return !memory || memory.character_id!==row.cid || isDream(memory.kind);
+        }
+        if (row.type!=='msg') return false;
+        const msg=messages.get(String(row.id));
+        if (!msg || (msg.sender!=='user' && msg.sender!==row.cid) ||
+            (row.conv && msg.conversation_id!==row.conv) || (row.sender && row.sender!==msg.sender)) return true;
+        const members=jp(msg.members,[]);
+        if (!Array.isArray(members)) return true;
+        if (msg.type==='direct') return members.find(id=>id && id!=='user')!==row.cid;
+        return msg.type!=='group' || !members.includes(row.cid);
+      });
+    }
+    let cursor,removed=0;
+    const size=96;
+    async function page(signal) {
+      let error,last,more=false,deleted=[];
+      try {
+        await tx('readwrite',store=>{
+          const range=cursor==null ? undefined : W.IDBKeyRange.lowerBound(cursor,true);
+          const request=store.getAll(range,size);
+          request.onsuccess=()=>{
+            try {
+              if (!valid() || signal?.aborted) return;
+              const rows=request.result;
+              if (!rows.length) return;
+              last=rows[rows.length-1].k;
+              more=rows.length===size;
+              deleted=stale(rows);
+              for (const row of deleted) store.delete(row.k);
+            } catch (err) {
+              error=err;
+              store.transaction.abort();
+            }
+          };
+        });
+      } catch (err) { throw error || err; }
+      if (!valid()) return false;
+      removed+=deleted.length;
+      cursor=last;
+      for (const row of deleted) {
+        const cached=CACHE[row.cid];
+        if (cached) cached.then(map=>{
+          if (valid() && cached===CACHE[row.cid] && map.get(row.k)?.h===row.h) map.delete(row.k);
+        }).catch(()=>{});
+      }
+      return more;
+    }
+    const record={app};
+    record.job=(async()=>{
+      const tasks=W.WarmthTasks;
+      while (valid()) {
+        const more=tasks ? await tasks.run(page,{owner:app,key:'vector-prune',priority:5,tag:'memory',disposable:true})
+          : await page();
+        if (!more) break;
+      }
+      return removed;
+    })().finally(()=>{if (pruning===record) pruning=null;});
+    pruning=record;
+    return record.job;
   }
   function q1(sql) { var a = [].slice.call(arguments, 1); try { return APP.db.get.apply(APP.db, [sql].concat(a)) || null; } catch (e) { return null; } }
   function qa(sql) { var a = [].slice.call(arguments, 1); try { return APP.db.all.apply(APP.db, [sql].concat(a)) || []; } catch (e) { return []; } }

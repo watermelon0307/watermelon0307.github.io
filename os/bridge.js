@@ -1638,7 +1638,8 @@
   'use strict';
   var host = null;
   try { if (window.top !== window && window.top.location.origin === location.origin) host = window.top.WarmthOS; } catch (e) { host = null; }
-  if (!host || typeof host.fetch !== 'function' || !window.MutationObserver) return;
+  // 舊外殼換版時，前段已要求重載，本文件沒有建立 WOS。
+  if (!window.WOS || !host || typeof host.fetch !== 'function' || !window.MutationObserver) return;
   var RE = /^(?:\.\.)?(\/uploads\/[\w.-]+)$/, BG = /url\((["']?)(?:\.\.)?(\/uploads\/[\w.-]+)\1\)/g;
   // 圖片網址只在這個視窗、這個登入帳號使用。只回收已經沒有顯示的圖片。
   const cache = new Map();

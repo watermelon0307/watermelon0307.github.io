@@ -1,0 +1,3391 @@
+{
+  "base": "851c0cc2040251ad6879f807568153bcf75ab5a6",
+  "engine": "Local browser API, Chromium and in-page SQLite in a new disposable profile per run. 4 vCPUs shared. Each profile warmed by four reads, then 25 sequential fetches separated by animation frames. Timings include JSON reads. No layout or image decode. No provider.",
+  "fixture": "500 synthetic characters, 2,000 posts, 40 front posts hidden, two comments each on first 100 posts. Separate 95 equal-timestamp posts after timings. Matched test file for both versions. db.all counters include overlapping maintenance, not just the feed. P50/P95/P99 use nearest ranks.",
+  "sha256": {
+    "index.app.js": "70c1cbe24d1987576c07bb8253e3f20737d19440b9e97b066e4871b0d20e4964",
+    "os/vecmem.js": "c066d8bd6ff5d17594aa66be2f136ed3f1fa3331d38da43af42114b1e990166d",
+    "tools/perf-test/feed.mjs": "45f267befbdd4dba0aecace048970311ab9059ab5d7ff5e774bc34b76c454fc9",
+    "tools/perf-test/role-pause.e2e.mjs": "7e1a511ba98d5ce890cbf955e5ebdb3cdff13527f695d7bce5e491524d991ff9",
+    "tools/vec-test/prune.e2e.mjs": "8e0ad2d8a5e47c867319258c3dde7701e95bdb78ef23b1a114c0be9ae8260919"
+  },
+  "concurrent": {
+    "summary": {
+      "before": {
+        "n": 100,
+        "p50": 68.2,
+        "p95": 309.7,
+        "p99": 537.7,
+        "max": 2176.6,
+        "characters": {
+          "1000": 98,
+          "1500": 2
+        },
+        "commentQueries": {
+          "30": 100
+        },
+        "millisecondsPerRun": [
+          [
+            30.3,
+            172.3,
+            2176.6
+          ],
+          [
+            51.1,
+            141.9,
+            177.1
+          ],
+          [
+            140.4,
+            390.1,
+            478.3
+          ],
+          [
+            122,
+            279.4,
+            537.7
+          ]
+        ]
+      },
+      "after": {
+        "n": 100,
+        "p50": 23.7,
+        "p95": 86.4,
+        "p99": 380.3,
+        "max": 486.4,
+        "characters": {
+          "47": 100
+        },
+        "commentQueries": {
+          "1": 100
+        },
+        "millisecondsPerRun": [
+          [
+            18.1,
+            86.7,
+            90.8
+          ],
+          [
+            22.2,
+            86.1,
+            86.4
+          ],
+          [
+            23.7,
+            69.8,
+            380.3
+          ],
+          [
+            31.9,
+            187.2,
+            486.4
+          ]
+        ]
+      }
+    },
+    "raw": {
+      "before": [
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            },
+            "angel": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            }
+          },
+          "warmup": [
+            89.4,
+            41,
+            58.6,
+            45.1
+          ],
+          "p50": 30.3,
+          "p95": 172.3,
+          "p99": 2176.6,
+          "metrics": [
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 30.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 22.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 26.2
+            },
+            {
+              "characters": 1500,
+              "commentQueries": 30,
+              "allQueries": 35,
+              "ms": 2176.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 61.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 86.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 172.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 66.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 38.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 29.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 34.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 33
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 25.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 39.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 40.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 33.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 28.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 23.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 17.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 18.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 59.9
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 1
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            },
+            "angel": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            }
+          },
+          "warmup": [
+            133.4,
+            101.5,
+            68.1,
+            82.9
+          ],
+          "p50": 51.1,
+          "p95": 141.9,
+          "p99": 177.1,
+          "metrics": [
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 77.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 80.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 31.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 56
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 24.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 33.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 20.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 28.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 33.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 44.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 51.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 24.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 68.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 47.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 177.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 39.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 35.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 57
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 141.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 52.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 51.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 76.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 54.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 52
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 4
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            },
+            "angel": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            }
+          },
+          "warmup": [
+            1422.3,
+            150.5,
+            117.6,
+            426.6
+          ],
+          "p50": 140.4,
+          "p95": 390.1,
+          "p99": 478.3,
+          "metrics": [
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 273.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 140.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 309.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 173.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 107.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 227.5
+            },
+            {
+              "characters": 1500,
+              "commentQueries": 30,
+              "allQueries": 36,
+              "ms": 187.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 147.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 184.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 104.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 271.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 478.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 327.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 390.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 235.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 43.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 48.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 138
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 121
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 118.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 134.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 39.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 47.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 69.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 97.5
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 5
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            },
+            "angel": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            }
+          },
+          "warmup": [
+            1064.8,
+            174,
+            168.7,
+            696
+          ],
+          "p50": 122,
+          "p95": 279.4,
+          "p99": 537.7,
+          "metrics": [
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 176.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 71.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 122.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 72.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 46.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 36
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 220.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 116
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 118.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 76.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 92.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 53.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 61.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 71
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 113.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 165.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 181.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 537.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 279.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 148.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 122
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 160.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 155.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 199.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 123.4
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 8
+        }
+      ],
+      "after": [
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            },
+            "angel": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            }
+          },
+          "warmup": [
+            170.7,
+            111,
+            79.4,
+            42.8
+          ],
+          "p50": 18.1,
+          "p95": 86.7,
+          "p99": 90.8,
+          "metrics": [
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 69
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 12.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 28.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 86.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 19.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 22.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 15
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 15
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 27.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 90.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 15.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 11.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 15.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 63.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 35.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 18.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 27.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 18.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 15.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 22
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 2
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            },
+            "angel": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            }
+          },
+          "warmup": [
+            135.5,
+            28.4,
+            33.6,
+            22
+          ],
+          "p50": 22.2,
+          "p95": 86.1,
+          "p99": 86.4,
+          "metrics": [
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 86.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 30.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 14.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 16.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 86.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 13.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 26.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 27.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 25.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 27.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 33.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 22.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 21.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 70.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 21.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 38.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 17.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 16.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 23.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 26.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 11.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 16
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 12.9
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 3
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            },
+            "angel": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            }
+          },
+          "warmup": [
+            241.2,
+            165,
+            50,
+            112.3
+          ],
+          "p50": 23.7,
+          "p95": 69.8,
+          "p99": 380.3,
+          "metrics": [
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 69.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 36.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 29.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 59.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 15.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 12.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 380.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 12.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 41.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 23.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 28.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 14.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 13.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 12
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 27.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 17.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 23.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 11
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 29.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 47.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 28.6
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 6
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            },
+            "angel": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            }
+          },
+          "warmup": [
+            112.8,
+            52,
+            167.3,
+            67.2
+          ],
+          "p50": 31.9,
+          "p95": 187.2,
+          "p99": 486.4,
+          "metrics": [
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 55.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 187.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 60.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 31.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 32.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 31
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 70.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 17.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 33.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 39
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 31.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 486.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 62.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 23.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 24.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 28.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 81.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 32.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 35.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 15.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 28.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 19.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 29.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 19
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 22.9
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 7
+        }
+      ]
+    }
+  },
+  "lighter": {
+    "summary": {
+      "before": {
+        "n": 100,
+        "p50": 24.2,
+        "p95": 61.6,
+        "p99": 100.9,
+        "max": 176.6,
+        "characters": {
+          "1000": 100
+        },
+        "commentQueries": {
+          "30": 100
+        },
+        "millisecondsPerRun": [
+          [
+            21.2,
+            63.3,
+            87.6
+          ],
+          [
+            20.4,
+            47.9,
+            100.9
+          ],
+          [
+            25.1,
+            34.5,
+            37.4
+          ],
+          [
+            34.8,
+            73,
+            176.6
+          ]
+        ]
+      },
+      "after": {
+        "n": 100,
+        "p50": 8.4,
+        "p95": 65.9,
+        "p99": 79.5,
+        "max": 85,
+        "characters": {
+          "47": 100
+        },
+        "commentQueries": {
+          "1": 100
+        },
+        "millisecondsPerRun": [
+          [
+            6.4,
+            12.6,
+            14.9
+          ],
+          [
+            7.3,
+            55.5,
+            74.9
+          ],
+          [
+            11,
+            79,
+            79.5
+          ],
+          [
+            8.3,
+            42.3,
+            85
+          ]
+        ]
+      }
+    },
+    "raw": {
+      "before": [
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            },
+            "angel": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            }
+          },
+          "warmup": [
+            78.5,
+            119.2,
+            597.4,
+            33.8
+          ],
+          "p50": 21.2,
+          "p95": 63.3,
+          "p99": 87.6,
+          "metrics": [
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 44.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 63.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 61.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 87.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 36.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 25.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 25.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 26.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 16.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 18
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 20.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 20.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 16.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 18.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 19.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 20.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 19.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 18.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 19.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 20.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 24.7
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 2
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            },
+            "angel": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            }
+          },
+          "warmup": [
+            124.5,
+            52.8,
+            74.2,
+            39.9
+          ],
+          "p50": 20.4,
+          "p95": 47.9,
+          "p99": 100.9,
+          "metrics": [
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 47.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 23.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 37.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 30.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 26.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 20.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 100.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 28.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 25.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 19.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 17.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 18.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 18.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 18.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 16.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 18.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 18.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 17.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 17.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 23.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 46.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 20.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 20.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 19.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 40.6
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 3
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            },
+            "angel": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            }
+          },
+          "warmup": [
+            69.8,
+            45.9,
+            50.7,
+            22.6
+          ],
+          "p50": 25.1,
+          "p95": 34.5,
+          "p99": 37.4,
+          "metrics": [
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 27.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 22.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 19.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 25
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 17.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 25.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 17.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 37.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 18.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 17.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 18.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 27.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 31.9
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 25.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 34.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 26.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 25.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 20.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 29.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 26.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 28.7
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 27.9
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 6
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            },
+            "angel": {
+              "returned": 30,
+              "unique": 30,
+              "ordered": false
+            }
+          },
+          "warmup": [
+            110.3,
+            134.5,
+            52,
+            50
+          ],
+          "p50": 34.8,
+          "p95": 73,
+          "p99": 176.6,
+          "metrics": [
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 34.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 38
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 31
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 53
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 43.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 45
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 176.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 51.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 43
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 73
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 53.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 57.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 44
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 32.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 28.4
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 28.3
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 44.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 23.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 24.2
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.6
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 34.8
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 20.5
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 21.1
+            },
+            {
+              "characters": 1000,
+              "commentQueries": 30,
+              "allQueries": 33,
+              "ms": 23.1
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 7
+        }
+      ],
+      "after": [
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            },
+            "angel": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            }
+          },
+          "warmup": [
+            82.1,
+            833.7,
+            37.6,
+            71.5
+          ],
+          "p50": 6.4,
+          "p95": 12.6,
+          "p99": 14.9,
+          "metrics": [
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 14.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 12.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 4.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 4.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 4.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 4.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 4.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 7.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 4.7
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 1
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            },
+            "angel": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            }
+          },
+          "warmup": [
+            66.4,
+            119.3,
+            779.9,
+            40.8
+          ],
+          "p50": 7.3,
+          "p95": 55.5,
+          "p99": 74.9,
+          "metrics": [
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 14.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 55.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 18.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 74.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 11.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 7.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 29.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 7.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 4.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 4.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 4.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 4.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 4.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 3.5
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 4
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            },
+            "angel": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            }
+          },
+          "warmup": [
+            90.5,
+            1269.4,
+            15.4,
+            42
+          ],
+          "p50": 11,
+          "p95": 79,
+          "p99": 79.5,
+          "metrics": [
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 67.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 60.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 65.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 79.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 18.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 11.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 16.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 11
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 14.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 79
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 12.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 13.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 7.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 11.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 9.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8.1
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 5
+        },
+        {
+          "seed": {
+            "n": 500,
+            "N": 2000
+          },
+          "cursors": {
+            "feed": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            },
+            "angel": {
+              "returned": 95,
+              "unique": 95,
+              "ordered": true
+            }
+          },
+          "warmup": [
+            121.3,
+            70.1,
+            1022.6,
+            34.1
+          ],
+          "p50": 8.3,
+          "p95": 42.3,
+          "p99": 85,
+          "metrics": [
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 16.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 17
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 13.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 12.9
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 19.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 42.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 85
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 11.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6.5
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 3.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 7.2
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 10.3
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 6.7
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 7.1
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 7.6
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 8.8
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5.4
+            },
+            {
+              "characters": 47,
+              "commentQueries": 1,
+              "allQueries": 6,
+              "ms": 5.1
+            }
+          ],
+          "visible": {
+            "count": 30,
+            "first": "probe_40",
+            "last": "probe_69",
+            "next": "probe_70",
+            "likes": [
+              "feedrole_45"
+            ],
+            "comments": [
+              [
+                "feedrole_46",
+                null
+              ]
+            ],
+            "repost": null,
+            "allowedRepost": "probe_42",
+            "blocked": 0,
+            "afterHide": "probe_41",
+            "restored": "probe_40"
+          },
+          "errors": [],
+          "order": 8
+        }
+      ]
+    }
+  },
+  "load": "Both series overlapped the independent 2 h window test. Concurrent overlapped additional browser suites. Lighter ran without those suites. CPU shares were not pinned.",
+  "priorRegression": "First round with feed batching alone saw 547 character rows on one sample. A separate trace found periodic ywRelSweep and startup vector prune selecting the full roster. Both corrected before final paired runs."
+}

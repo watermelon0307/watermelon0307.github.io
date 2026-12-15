@@ -1,0 +1,66 @@
+# 餘溫 WARMTH 驗收狀態
+
+這份清單對應原始的 16 項品質驗收和 20 項壓力測試。依要求跳過新霓市與跑團。狀態以實際跑過的情境為限，跨階段的結果來自不同提交，測試條件、回滾順序及原始紀錄見[工程紀錄](warmth-turbo-2026-12-15.md)。測試使用獨立資料庫及測試帳號，未連接正式會員、金流及付費模型。
+
+* **已驗證** 表示列明的測試在指定平台上通過。
+* **部分驗證** 表示目標只有部分情境有證據，或仍有已知超標。
+* **待驗證** 表示缺少能判斷該項的完整實測。
+* **略過** 表示依需求排除，不計入完成數。
+
+## 品質驗收
+
+| 項目 | 狀態 | 證據與邊界 |
+|---|---|---|
+| 01　10,000 則訊息 | 已驗證 | [逐筆寫入與重開](verification/238-turbo/chat-insert.json)後共 10,001 則，含原本一則。另測[聊天室載入](verification/238-turbo/paired/chat1-after.json)。未發出一萬次模型請求。 |
+| 02　切換頁面 100 次 | 已驗證 | [反覆開關](verification/238-turbo/reopens/parked-chat.json)及[兩小時追蹤](verification/238-turbo/reopens/soak-41e2756c.json)包含文件數、節點、監聽器及回收後的 JavaScript 堆積。 |
+| 03　快速點擊及滑動 | 部分驗證 | [動效和視窗測試](../tools/perf-test/motion.e2e.mjs)、[切換配色](verification/238-turbo/themes/interaction-tests.json)涵蓋反向操作。仍需實機多指與系統返回手勢。 |
+| 04　生成途中斷線 | 部分驗證 | [串流](../tools/perf-test/stream.mjs)和[群聊](../tools/perf-test/group.mjs)涵蓋部分內容、停止及重試。實際供應商斷線後的續傳和結算待驗。 |
+| 05　失敗或取消不重複扣費 | 部分驗證 | [請求結算](../tools/relay-test/settlement.test.mjs)和[語音交易重放](verification/238-turbo/wallet/replay-after.json)在隔離環境通過。正式部署與對帳尚未執行。 |
+| 06　群聊角色隔離 | 已驗證 | [群聊結果](verification/238-turbo/group-after.json)與[角色記憶測試](../tools/check/group-memory.test.mjs)驗證指定角色、可讀記憶和回寫對象。模型長期扮演品質仍需人工評估。 |
+| 07　世界書防劇透 | 已驗證 | [章節及觸發規則](../tools/check/world.test.mjs)及[瀏覽器情境](../tools/perf-test/world.e2e.mjs)。驗證注入的內容，無法保證模型不會自行推測劇情。 |
+| 08　記憶修改與刪除同步 | 部分驗證 | [版本和角色邊界](verification/238-turbo/memory-after.json)、[向量索引](../tools/vec-test/vecmem.e2e.mjs)與[跨裝置版本](verification/238-turbo/sync/session-versions.json)。仍待正式環境兩台裝置端到端同步。 |
+| 09　帳號切換無殘留 | 部分驗證 | [本機隔離](../tools/check/account-storage.e2e.mjs)、[分頁寫入權移交](../tools/check/writer-handover.e2e.mjs)、[登出競態](../tools/cloud-save-test/session.e2e.mjs)。帳號分區本身不提供磁碟加密。 |
+| 10　切換主題 | 部分驗證 | [九套主題](verification/238-turbo/themes/checks.json)及[圖示與色調](verification/238-turbo/svg/regression.json)已走實際入口。尚未逐一比對所有角色專屬版面與全部主題組合。 |
+| 11　通話掛斷及資源回收 | 部分驗證 | [音訊與視訊](verification/238-turbo/calls/comparison.json)、[Live2D](verification/238-turbo/calls/live2d.json)涵蓋請求和資源釋放。實體麥克風、藍牙耳機及斷線重連待驗。 |
+| 12　遊戲異常中止後恢復 | 部分驗證 | [兩款棋社](verification/238-turbo/board-saves.json)包含落子、計時、結算和雙分頁。其他遊戲獨立規則及存檔仍須逐一覆核。 |
+| 13　備份及還原 | 已驗證 | [本機還原](../tools/cloud-save-test/restore.e2e.mjs)測過毀損、取消、交易失敗及恢復。另見[同步衝突驗證](verification/238-turbo/sync/session-versions.json)。 |
+| 14　手機、平板、桌面 | 部分驗證 | 已在 Chromium 的多種視窗寬度驗證操作。手機實體鍵盤、背景切換、Safari 及高刷新率螢幕待驗。 |
+| 15　所有按鈕有用 | 待驗證 | 現有測試會點擊指定動作並核對狀態。逐頁開啟及截圖不能證明所有操作都已覆蓋。 |
+| 16　無重大阻斷 | 待驗證 | 發布前仍需完成下列外部服務及實機驗收，再核對最新主線的測試結果。 |
+
+
+## 壓力測試
+
+| 項目 | 狀態 | 已驗證內容或仍需補測的負載 |
+|---|---|---|
+| 01　載入萬則聊天 | 已驗證 | [同一資料集的聊天測量](verification/238-turbo/paired/chat1-after.json)與[讀取更舊訊息](../tools/perf-test/older.e2e.mjs)。 |
+| 02　五位角色生成中持續輸入 | 部分驗證 | 以[五人工作排程](../tools/perf-test/group.mjs)驗證回覆、順序和取消。並行上限見[實測](verification/238-turbo/group-after.json)，未同時使用五條付費串流。 |
+| 03　長文生成中快速捲動 | 部分驗證 | [文字串流和捲動](../tools/perf-test/stream.mjs)可重現，仍需跨裝置連續手勢及長文的幀時間分布。 |
+| 04　快速切換 20 次聊天室 | 部分驗證 | [重開同一個聊天視窗 100 次](verification/238-turbo/reopens/parked-chat.json)已量測。仍需快速輪替不同角色並核對草稿和閱讀位置。 |
+| 05　斷線後恢復聊天 | 部分驗證 | [待送佇列](../tools/cloud-save-test/chat-queue.test.mjs)和[離線行為](../tools/check/offline.test.mjs)可重現，需補網路切換實測。 |
+| 06　連續切換九套主題 | 已驗證 | [實際點擊與三個寬度](verification/238-turbo/themes/interaction-timings.json)涵蓋 108 次操作。 |
+| 07　同時五個視窗 | 部分驗證 | [多視窗與桌面](../tools/perf-test/windows.e2e.mjs)已有操作測試，需固定五個同時可見視窗驗證各自更新範圍。 |
+| 08　拖曳及縮放 | 部分驗證 | 已測移動、邊界、縮放和狀態保存。長時間連續拖曳的幀時間及寫入量仍需單獨量測。 |
+| 09　大量 GIF 列表 | 待驗證 | 需量測解碼、離屏停播、記憶體上限及重進列表。靜態圖片解碼不涵蓋動圖。 |
+| 10　反覆進出主題工坊 | 已驗證 | [編輯器生命週期](../tools/perf-test/studio-lifecycle.e2e.mjs)與[工坊回歸](verification/238-turbo/studio-after.json)。 |
+| 11　城市高密度場景 | 略過 | 新霓市不在本次範圍。 |
+| 12　城市地圖分區穿越 | 略過 | 同上。 |
+| 13　城市 NPC 模擬與社交任務 | 略過 | 同上。 |
+| 14　通話和背景同步並行 | 部分驗證 | 分別驗證[通話](verification/238-turbo/calls/regression.json)及同步流程。實機通話中持續傳輸檔案的延遲仍待驗證。 |
+| 15　持續兩小時回收 | 已驗證 | [完整紀錄與量測條件](verification/238-turbo/reopens/soak-41e2756c.json)，驗證指定開關視窗情境。 |
+| 16　低儲存空間 | 部分驗證 | [本機寫入錯誤](../tools/perf-test/runtime.test.mjs)及[朋友圈儲存失敗](verification/238-turbo/social/background.json)涵蓋受控故障，未填滿使用者磁碟。 |
+| 17　弱網與高延遲 | 部分驗證 | 已測延遲回覆、取消及重試。需固定頻寬、延遲、丟包和回連時點量測。 |
+| 18　閃退後恢復草稿 | 部分驗證 | 已驗證本機草稿、重載及[信箱多分頁衝突](verification/238-turbo/mail/integration.json)，仍需在最後一次輸入後強制中斷渲染程序。 |
+| 19　跨裝置同時修改 | 部分驗證 | [本機 PostgreSQL 版本競爭](verification/238-turbo/sync/session-versions.json)與瀏覽器工作階段已測，舊協定及正式服務仍需遷移與連機驗證。 |
+| 20　模型失敗與扣款重試 | 部分驗證 | [官方請求處理](../supabase/functions/llm/handler_test.ts)、[退款重放](verification/238-turbo/wallet/replay-after.json)及本機資料庫已測。未產生真實交易。 |
+
+## 仍需優先處理
+
+| 優先順序 | 驗收依據 | 還需要的證據 |
+|---|---|---|
+| P0　聊天、啟動與互動延遲 | [重開聊天](verification/238-turbo/reopens/parked-chat.json)可點擊 P95 為 220 ms，完整過渡為 314 ms。前者高於較嚴格的 200 ms，後者超過 300 ms。[500 名角色啟動](verification/238-turbo/catalog/startup.json)十次重新導覽 P95 為 4,371 ms。 | 量測按下至繪製、歷史閱讀穩定性、中文輸入和續傳。冷開機須另測實機首次啟動、熱快取及背景還原。 |
+| P0　交易、同步、故障恢復 | 本機測試涵蓋併發寫入、重播、退款及版本衝突。GitHub 提交不會自動套用正式資料庫的變更。 | 先備份，在可還原環境核對[送審](../supabase/migrations/20270106_warmth_market_submissions.sql)、[語音預留](../supabase/migrations/20270107_warmth_voice_reservations.sql)、[存檔版本](../supabase/migrations/20270108_warmth_save_versions.sql)，依序驗證資料庫、服務函式與用戶端。正式切換前需確認舊用戶端處理方式、個別交易收據及回滾。保留會員定價及現有分成。 |
+| P1　跨裝置體驗 | 有本機瀏覽器、受控服務和建置結果。 | 實體 Windows、Android、iOS 需測網路切換、藍牙、權限、低電量、背景收回、90／120 Hz 和輔助功能。驗證角色設定與記憶編輯後的多端一致性。 |
+| P1–P2　完整流程 | [社交分頁](verification/238-turbo/social/feed-pages.json)和[維護工作](verification/238-turbo/schedule/maintenance.json)有可重跑的本機結果。 | 逐一驗證角色、社交、生活、素材、主題、創作審核、工具授權與其餘遊戲的失敗復原及取消。真實模型人格品質、商用音色和創作者收益仍需正式服務或經授權的測試環境。 |
+
+公開服務可用性 99.9% 需要指定觀測期間和服務端監控資料。瀏覽器測試沒有量到的 CPU、GPU、電量及溫度不填入推估值。P95 採最近秩法，樣本少於 20 次時即為最大值。任何單項通過均限該次工作負載。

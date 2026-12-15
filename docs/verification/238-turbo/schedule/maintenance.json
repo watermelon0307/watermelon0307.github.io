@@ -1,0 +1,280 @@
+{
+  "base": "851c0cc2040251ad6879f807568153bcf75ab5a6",
+  "conditions": "Fresh isolated profiles with synthetic data. The read counter counts rows returned by the monitored db.all selects, not disk IO or scanned rows. Vector maintenance was checked with an empty index, 209 entries, then a repeat on the 202 remaining entries. Fault injection rejects only the memories lookup. Timings are individual functional runs.",
+  "sha256": {
+    "index.app.js": "70c1cbe24d1987576c07bb8253e3f20737d19440b9e97b066e4871b0d20e4964",
+    "os/vecmem.js": "c066d8bd6ff5d17594aa66be2f136ed3f1fa3331d38da43af42114b1e990166d",
+    "tools/perf-test/feed.mjs": "45f267befbdd4dba0aecace048970311ab9059ab5d7ff5e774bc34b76c454fc9",
+    "tools/perf-test/role-pause.e2e.mjs": "7e1a511ba98d5ce890cbf955e5ebdb3cdff13527f695d7bce5e491524d991ff9",
+    "tools/vec-test/prune.e2e.mjs": "8e0ad2d8a5e47c867319258c3dde7701e95bdb78ef23b1a114c0be9ae8260919"
+  },
+  "rolePause": {
+    "before": {
+      "calls": [
+        {
+          "rows": 500,
+          "query": [
+            "SCAN characters"
+          ]
+        },
+        {
+          "rows": 500,
+          "query": [
+            "SCAN characters"
+          ]
+        }
+      ],
+      "autoResumed": true,
+      "manualDue": true,
+      "future": true,
+      "notices": [
+        1,
+        1,
+        0
+      ],
+      "errors": []
+    },
+    "after": {
+      "calls": [
+        {
+          "rows": 2,
+          "query": [
+            "SEARCH characters USING INDEX idx_role_pause_due (<expr><?)"
+          ]
+        },
+        {
+          "rows": 0,
+          "query": [
+            "SEARCH characters USING INDEX idx_role_pause_due (<expr><?)"
+          ]
+        }
+      ],
+      "autoResumed": true,
+      "manualDue": true,
+      "future": true,
+      "notices": [
+        1,
+        1,
+        0
+      ],
+      "errors": []
+    },
+    "repeat": {
+      "calls": [
+        {
+          "rows": 2,
+          "query": [
+            "SEARCH characters USING INDEX idx_role_pause_due (<expr><?)"
+          ]
+        },
+        {
+          "rows": 0,
+          "query": [
+            "SEARCH characters USING INDEX idx_role_pause_due (<expr><?)"
+          ]
+        }
+      ],
+      "autoResumed": true,
+      "manualDue": true,
+      "future": true,
+      "notices": [
+        1,
+        1,
+        0
+      ],
+      "errors": []
+    }
+  },
+  "vector": {
+    "before": {
+      "seed": {
+        "characters": 500,
+        "messages": 10000,
+        "memories": 1000
+      },
+      "samples": [
+        {
+          "read": 11497,
+          "max": 9999,
+          "selects": 3,
+          "removed": 0,
+          "ms": 314.7
+        },
+        {
+          "read": 11497,
+          "max": 9999,
+          "selects": 3,
+          "removed": 5,
+          "ms": 68.6
+        },
+        {
+          "read": 11497,
+          "max": 9999,
+          "selects": 3,
+          "removed": 0,
+          "ms": 56.3
+        }
+      ],
+      "correct": true,
+      "stale": [
+        "v1|mem|note5",
+        "v5|msg|m0"
+      ],
+      "rejected": false,
+      "survived": false,
+      "errors": []
+    },
+    "after": {
+      "seed": {
+        "characters": 500,
+        "messages": 10000,
+        "memories": 1000
+      },
+      "samples": [
+        {
+          "read": 0,
+          "max": 0,
+          "selects": 0,
+          "removed": 0,
+          "ms": 64.3
+        },
+        {
+          "read": 210,
+          "max": 95,
+          "selects": 8,
+          "removed": 7,
+          "ms": 74.7
+        },
+        {
+          "read": 206,
+          "max": 96,
+          "selects": 7,
+          "removed": 0,
+          "ms": 48
+        }
+      ],
+      "correct": true,
+      "stale": [],
+      "rejected": true,
+      "survived": true,
+      "errors": []
+    },
+    "repeat": {
+      "seed": {
+        "characters": 500,
+        "messages": 10000,
+        "memories": 1000
+      },
+      "samples": [
+        {
+          "read": 0,
+          "max": 0,
+          "selects": 0,
+          "removed": 0,
+          "ms": 53.7
+        },
+        {
+          "read": 210,
+          "max": 95,
+          "selects": 8,
+          "removed": 7,
+          "ms": 39.3
+        },
+        {
+          "read": 206,
+          "max": 96,
+          "selects": 7,
+          "removed": 0,
+          "ms": 18.3
+        }
+      ],
+      "correct": true,
+      "stale": [],
+      "rejected": true,
+      "survived": true,
+      "errors": []
+    }
+  },
+  "priorFixtureError": "The first pause fixture omitted pause.at and was normalized away by both builds. Both runs here include the same start and expiry timestamps relative to the test clock.",
+  "vectorBrowserScripts": {
+    "vecmem.e2e.mjs": 0,
+    "prune.e2e.mjs": 0,
+    "role-pause.e2e.mjs": 0
+  },
+  "vectorAssertions": 123,
+  "nodeExitCodes": {
+    "tasks.test.mjs": 0,
+    "runtime.test.mjs": 0,
+    "weather.test.mjs": 0,
+    "home-ready.test.mjs": 0,
+    "theme-documents.test.mjs": 0,
+    "bottle-store.test.mjs": 0,
+    "account-storage.test.mjs": 0,
+    "diagnostics.test.mjs": 0,
+    "offline.test.mjs": 0,
+    "world.test.mjs": 0,
+    "world-hits.test.mjs": 0,
+    "group-turns.test.mjs": 0,
+    "group-memory.test.mjs": 0,
+    "chat-quality.test.mjs": 0,
+    "branch-rows.test.mjs": 0,
+    "cycle.test.mjs": 0,
+    "library-release.test.mjs": 0,
+    "publication.test.mjs": 0,
+    "chat-queue.test.mjs": 0,
+    "cloud-save.test.mjs": 0,
+    "summary.test.mjs": 0,
+    "transfer.test.mjs": 0,
+    "portrayals.test.mjs": 0,
+    "engine.test.mjs": 0,
+    "order.test.mjs": 0,
+    "l2d-emotion.test.js": 0,
+    "yw-stage-drivers.test.js": 0,
+    "resources.test.mjs": 0,
+    "restore-login.test.mjs": 0,
+    "settlement.test.mjs": 0,
+    "yw-relay.test.mjs": 0,
+    "automatic.test.mjs": 0
+  },
+  "integratedExitCodes": {
+    "feed.mjs": 0,
+    "angel.mjs": 0,
+    "stream.mjs": 0,
+    "background.e2e.mjs": 0,
+    "lifecycle.e2e.mjs": 0,
+    "media.e2e.mjs": 0,
+    "moments.e2e.mjs": 0,
+    "archive.e2e.mjs": 0,
+    "hidden.e2e.mjs": 0,
+    "events.e2e.mjs": 0,
+    "forum-menu.e2e.mjs": 0,
+    "world.e2e.mjs": 0,
+    "older.e2e.mjs": 0,
+    "catalog-startup.e2e.mjs": 0,
+    "account-storage.e2e.mjs": 0,
+    "chat-import-recovery.e2e.mjs": 0,
+    "recovery-panel.e2e.mjs": 0,
+    "writer-handover.e2e.mjs": 0,
+    "restore.e2e.mjs": 0,
+    "session.e2e.mjs": 0,
+    "role-pause.e2e.mjs": 0,
+    "theme-recovery.e2e.mjs": 0,
+    "prune.e2e.mjs": 0
+  },
+  "shellSwitchExitCodes": {
+    "mcp_test.ts": 0,
+    "bridge.test.mjs": 0,
+    "classify.test.mjs": 0,
+    "connect.test.mjs": 0,
+    "douyin-login.test.mjs": 0,
+    "personal.test.mjs": 0,
+    "qqbot.test.mjs": 0,
+    "rpc.test.mjs": 0,
+    "services.test.mjs": 0,
+    "spotify.test.mjs": 0,
+    "xiaohongshu.test.mjs": 0,
+    "official-status.e2e.mjs": 0,
+    "offline.test.mjs": 0,
+    "lifecycle.e2e.mjs": 0
+  }
+}

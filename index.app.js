@@ -12431,6 +12431,9 @@ CREATE TABLE IF NOT EXISTS characters (
   updated_at INTEGER NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_role_pause_due ON characters(CASE WHEN json_valid(data) THEN CAST(json_extract(data,'$.rel.pause.until') AS REAL) END)
+WHERE CASE WHEN json_valid(data) THEN CAST(json_extract(data,'$.rel.pause.until') AS REAL) END IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS relations (
   a TEXT NOT NULL, b TEXT NOT NULL, description TEXT NOT NULL,
   PRIMARY KEY (a, b)
@@ -12545,6 +12548,8 @@ CREATE TABLE IF NOT EXISTS comments (
   content TEXT NOT NULL, reply_to TEXT, created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_posts_timeline ON posts(created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_posts_author ON posts(author_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS daily (
   date TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', data TEXT NOT NULL,
@@ -24270,8 +24275,10 @@ function ywRelFeedOff(e, ch) {
 // 暫停到期：自動恢復的清掉並在聊天裡說一聲；不自動恢復的只提醒一次（一直暫停到你自己恢復）
 function ywRelSweep(e) {
   const now = e.now().getTime();
-  for (const row of e.db.all("SELECT id, data FROM characters")) {
-    const d = st(row.data, {}), p = d.rel && d.rel.pause;
+  // Match the partial index. Invalid data and profiles without a pause do
+  // not cross the SQLite boundary on every scheduler tick.
+  for (const row of e.db.all("SELECT id, data FROM characters WHERE CASE WHEN json_valid(data) THEN CAST(json_extract(data,'$.rel.pause.until') AS REAL) END <= ? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.rel.pause.due') IS 1 AND json_extract(data,'$.rel.pause.autoResume') IS 0 END IS NOT 1",now)) {
+    const d = st(row.data, {}), p = d?.rel?.pause;
     if (!p || !p.until || p.until > now) continue;
     const ch = zA(e.db, row.id);
     if (!ch) continue;
@@ -31860,11 +31867,18 @@ function pSA(e, A, t, i) {
 function ywFeedAuthorVisible(hidden, type, id) {
   return type !== "character" || !hidden.has(String(id));
 }
-function F1(e, A, hidden = ywHidAuth(e)) {
-  const original = A.repost_of ? e.db.get("SELECT * FROM posts WHERE id = ?", String(A.repost_of)) : null;
+function ywLikedBy(post) {
+  const ids=st(post.likes,[]);
+  return Array.isArray(ids) ? ids : [];
+}
+function F1(e, A, hidden = ywHidAuth(e), page) {
+  const original = page ? page.originals.get(A.repost_of) :
+    A.repost_of ? e.db.get("SELECT * FROM posts WHERE id = ?", String(A.repost_of)) : null;
   const repost = original && ywFeedAuthorVisible(hidden, original.author_type, original.author_id)
     ? { id: String(original.id), authorType: original.author_type, authorId: String(original.author_id), content: String(original.content), images: st(original.images, []) } : null;
-  const visibleComments = e.db.all("SELECT * FROM comments WHERE post_id = ? ORDER BY created_at", String(A.id))
+  const replies=page ? page.comments.get(A.id)||[] :
+    e.db.all("SELECT * FROM comments WHERE post_id = ? ORDER BY created_at, id", String(A.id));
+  const visibleComments = replies
     .filter(row => ywFeedAuthorVisible(hidden, row.author_type, row.author_id));
   const ids = new Set(visibleComments.map(row => row.id));
   const comments = visibleComments.map(row => ({
@@ -31872,28 +31886,85 @@ function F1(e, A, hidden = ywHidAuth(e)) {
     replyTo: ids.has(row.reply_to) ? row.reply_to : null, createdAt: Number(row.created_at)
   }));
   return { id: String(A.id), authorType: A.author_type, authorId: String(A.author_id), content: String(A.content), mood: A.mood ?? null,
-    images: st(A.images, []), likes: st(A.likes, []).filter(id => !hidden.has(id)), createdAt: Number(A.created_at), comments,
+    images: st(A.images, []), likes: (page ? page.likes.get(A.id) : ywLikedBy(A)).filter(id => !hidden.has(String(id))), createdAt: Number(A.created_at), comments,
     category: A.category ?? null, clubId: A.club_id ?? null, art: A.art ?? null, saved: Number(A.saved ?? 0) === 1, shares: Number(A.shares ?? 0), repost };
 }
 // 朋友圈看不到的角色：TA 把你拉黑了（看不到 TA 的朋友圈），或你把 TA 拉黑了
-function ywHidAuth(e) {
-  const o = new Set();
-  for (const r of e.db.all("SELECT id, data FROM characters")) { const d = st(r.data, {}); if (ywRelFeedOff(e, { data: { blocked: d.blocked, blockedMe: d.blockedMe, rel: d.rel } })) o.add(String(r.id)); }
-  return o;
+function ywHidAuth(e, ids) {
+  const hidden=new Set();
+  const rows=ids ? e.db.all("SELECT id, data FROM characters WHERE id IN (SELECT value FROM json_each(?))",JSON.stringify(ids))
+    : e.db.all("SELECT id, data FROM characters");
+  for (const row of rows) {
+    if (ywRelFeedOff(e,{data:st(row.data,{})})) hidden.add(String(row.id));
+  }
+  return hidden;
+}
+function ywFeedCursor(before,id) {
+  // Keep compatibility with callers that only have a timestamp. New readers
+  // include the post ID so equal timestamps never skip part of a page.
+  return before!=null && id ? [["(created_at,id) < (?,?)"],[before,String(id)]] :
+    [["created_at < ?"],[before ?? Number.MAX_SAFE_INTEGER]];
 }
 function ywVisiblePosts(e, conditions, values, limit) {
-  const hidden = ywHidAuth(e);
-  if (hidden.size) {
-    conditions.push("(author_type != 'character' OR author_id NOT IN (SELECT value FROM json_each(?)))");
-    values.push(JSON.stringify([...hidden]));
+  const visible=[], hidden=new Set(), checked=new Set();
+  // All lookups are scoped to one read. A subsequent request must observe
+  // blocks, unfollows, restores and expired restrictions immediately.
+  function check(ids) {
+    const fresh=[];
+    for (const id of ids) {
+      const key=String(id);
+      if (checked.has(key)) continue;
+      checked.add(key);
+      fresh.push(key);
+    }
+    if (fresh.length) for (const key of ywHidAuth(e,fresh)) hidden.add(key);
   }
-  return e.db.all(`SELECT * FROM posts WHERE ${conditions.join(" AND ")} ORDER BY created_at DESC LIMIT ?`, ...values, limit)
-    .map(row => F1(e, row, hidden));
+  const authors=rows=>rows.filter(r=>r.author_type==="character").map(r=>r.author_id);
+  const size=Math.max(48,limit);
+  let cursor;
+  while (visible.length<limit) {
+    const where=[...conditions], args=[...values];
+    if (cursor) {
+      where.push("(created_at,id) < (?,?)");
+      args.push(cursor.created_at,cursor.id);
+      if (hidden.size) {
+        where.push("(author_type != 'character' OR author_id NOT IN (SELECT value FROM json_each(?)))");
+        args.push(JSON.stringify([...hidden]));
+      }
+    }
+    const rows=e.db.all(`SELECT * FROM posts WHERE ${where.join(" AND ")} ORDER BY created_at DESC,id DESC LIMIT ?`,...args,size);
+    check(authors(rows));
+    for (const row of rows) {
+      if (ywFeedAuthorVisible(hidden,row.author_type,row.author_id)) visible.push(row);
+      if (visible.length===limit) break;
+    }
+    if (rows.length<size) break;
+    cursor=rows[rows.length-1];
+  }
+  if (!visible.length) return [];
+  const replies=e.db.all("SELECT * FROM comments WHERE post_id IN (SELECT value FROM json_each(?)) ORDER BY post_id,created_at,id",
+    JSON.stringify(visible.map(row=>row.id)));
+  const references=[...new Set(visible.map(row=>row.repost_of).filter(Boolean))];
+  const quoted=references.length ? e.db.all("SELECT id,author_type,author_id,content,images FROM posts WHERE id IN (SELECT value FROM json_each(?))",
+    JSON.stringify(references)) : [];
+  const page={comments:new Map(),likes:new Map(),originals:new Map(quoted.map(row=>[row.id,row]))};
+  for (const row of replies) {
+    if (!page.comments.has(row.post_id)) page.comments.set(row.post_id,[]);
+    page.comments.get(row.post_id).push(row);
+  }
+  const related=new Set([...authors(replies),...authors(quoted)]);
+  for (const post of visible) {
+    const likes=ywLikedBy(post);
+    page.likes.set(post.id,likes);
+    for (const id of likes) related.add(id);
+  }
+  check(related);
+  return visible.map(row=>F1(e,row,hidden,page));
 }
-function rtA(e, limit = 30, before, author) {
-  const conditions = ["created_at < ?"], values = [before ?? Number.MAX_SAFE_INTEGER];
+function rtA(e, limit=30, before, author, beforeId) {
+  const [conditions,values]=ywFeedCursor(before,beforeId);
   if (author) { conditions.push("author_type = 'character' AND author_id = ?"); values.push(author); }
-  return ywVisiblePosts(e, conditions, values, limit);
+  return ywVisiblePosts(e,conditions,values,limit);
 }
 function rg(e, A, t) {
   return A + (t - A) * e.rand();
@@ -41626,7 +41697,7 @@ function gUA(e, A) {
   return n ? (e.db.setSetting(gp, { name: n.name, handle: n.handle, bio: n.bio, colors: n.colors }), lm(e)) : null;
 }
 function hb(e, A) {
-  const t = ["created_at < ?"], i = [A.before ?? Number.MAX_SAFE_INTEGER];
+  const [t,i]=ywFeedCursor(A.before,A.beforeId);
   if (A.tab === "saved" && t.push("saved = 1"), A.tab === "mine" && t.push("author_type = 'user'"), A.tab === "following") {
     const s = uu(e);
     t.push(`(author_type = 'user' OR author_id IN (${s.map(() => "?").join(",") || "''"}))`), i.push(...s);
@@ -45656,7 +45727,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     } catch (p) {
       return c.json({ error: p.message }, 400);
     }
-  }), i.get("/api/feed", (c) => (EtA(A).catch((E) => console.error("[moments]", E)), c.json(rtA(A, c.req.query("author") ? 60 : 30, c.req.query("before") ? Number(c.req.query("before")) : void 0, c.req.query("author") || null)))), i.post("/api/posts", async (c) => {
+  }), i.get("/api/feed", (c) => (EtA(A).catch((E) => console.error("[moments]", E)), c.json(rtA(A, c.req.query("author") ? 60 : 30, c.req.query("before") ? Number(c.req.query("before")) : void 0, c.req.query("author") || null, c.req.query("beforeId"))))), i.post("/api/posts", async (c) => {
     const E = await c.req.json(), d = lUA(A, E);
     return d ? c.json({ id: d }) : c.json({ error: "寫點什麼吧" }, 400);
   }), i.delete("/api/posts/:id", (c) => c.json({ ok: uUA(A, c.req.param("id")) })), i.post("/api/posts/:id/comments", async (c) => {
@@ -46469,7 +46540,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     return E ? c.json(E) : c.json({ error: "現在沒有在約會" }, 404);
   }), i.delete("/api/dates/:jobId", (c) => KRA(A, c.req.param("jobId")) ? c.json({ ok: true }) : c.json({ error: "找不到這個約會" }, 404)), i.get("/api/angel/home", async (c) => c.json(await NUA(A))), i.get("/api/angel/posts", (c) => {
     const E = c.req.query(), d = ["all", "following", "saved", "mine"].includes(E.tab ?? "") ? E.tab : "all";
-    return c.json(hb(A, { tab: d, category: E.category || null, clubId: E.club || null, author: E.author || null, tag: E.tag || null, q: E.q || null, before: E.before ? Number(E.before) : void 0 }));
+    return c.json(hb(A, { tab: d, category: E.category || null, clubId: E.club || null, author: E.author || null, tag: E.tag || null, q: E.q || null, before: E.before ? Number(E.before) : void 0, beforeId:E.beforeId }));
   }), i.post("/api/angel/posts/:id/share", async (c) => {
     const E = await c.req.json().catch(() => ({ text: "" })), d = IUA(A, c.req.param("id"), String(E.text ?? ""));
     return d ? c.json({ id: d }) : c.json({ error: "找不到這篇貼文" }, 404);
@@ -52098,7 +52169,7 @@ function mM({ query: e, empty: A, marked: t }) {
   return M.useEffect(() => {
     I();
   }, [I, i]), M.useEffect(() => _A.onEvent((C) => C.type === "feed" && void I()), [I]), s === null ? o.jsx("div", { className: "an-glass an-empty", children: "讀取中…" }) : s.length ? o.jsxs(o.Fragment, { children: [s.map((C) => o.jsx(BoA, { p: C, marked: t, onChange: () => (I(), void n()) }, C.id)), r && o.jsx("button", { className: "an-soft an-wide", onClick: () => {
-    oA.get(`/api/angel/posts?${e}&before=${s[s.length - 1].createdAt}`).then((C) => (a([...s, ...C]), g(C.length >= 30)));
+    oA.get(`/api/angel/posts?${e}&before=${s[s.length - 1].createdAt}&beforeId=${encodeURIComponent(s[s.length-1].id)}`).then((C) => (a([...s, ...C]), g(C.length >= 30)));
   }, children: "載入更多" })] }) : o.jsx("div", { className: "an-glass an-empty", children: A });
 }
 function EoA({ p: e, primary: A }) {

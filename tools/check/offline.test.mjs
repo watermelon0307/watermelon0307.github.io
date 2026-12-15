@@ -75,3 +75,22 @@ assert.equal(count('shell'),2);
 status=503;
 assert.equal((await get(floor)).status,200);
 console.log('離線快取通過空間不足、恢復寫入、快取上限、no-store、分段與 5xx 備援測試');
+
+// 舊外殼觸發重載時，瀏覽器仍可能執行同一支 bridge.js 後面的圖片模組。
+// 刻意讓 reload 只記錄呼叫，確保測到舊文件仍在執行的情況。
+{
+  const values = new Map();
+  let reloads = 0;
+  const location = {origin:new URL(scope).origin, reload() { reloads++; }};
+  const top = {
+    location, WarmthOS:{rev:1, fetch() { assert.fail('升級中的文件不得讀取圖片'); }},
+    sessionStorage:{getItem:key=>values.get(key), setItem:(key,value)=>values.set(key,value)}
+  };
+  const window = {top, MutationObserver:class { constructor() { assert.fail('舊文件不應訂閱變動'); } }};
+  vm.runInNewContext(readFileSync(new URL('../../os/bridge.js',import.meta.url),'utf8'),
+    {window, location}, {filename:'os/bridge.js'});
+  assert.equal(reloads, 1);
+  assert.equal(values.get('warmth.shellRev'), '2');
+  assert.equal(window.WOS, undefined);
+  console.log('舊外殼換版期間不初始化圖片橋接');
+}
