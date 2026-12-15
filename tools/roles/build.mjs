@@ -1,5 +1,6 @@
 // 從逐人撰寫的五行人物稿與雙向關係表，更新餘溫內嵌角色庫。
 import fs from 'node:fs';
+import {attachPortrayals,portrayalText} from './portrayals.mjs';
 import {extendCards} from './extend.mjs';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
@@ -14,7 +15,8 @@ function indexWorld(card,series){
 const selected=process.argv.slice(2).find(arg=>!arg.startsWith('-'));
 const check=process.argv.includes('--check');
 assert(!selected || Object.hasOwn(packs,selected), '未知作品');
-let src=fs.readFileSync('index.app.js','utf8');
+const original=fs.readFileSync('index.app.js','utf8');
+let src=original;
 const outputs=new Map();
 function buildPack(series,pack) {
   const {title,en,author}=pack;
@@ -169,7 +171,6 @@ function buildPack(series,pack) {
   const relations=rel.filter(pair=>!managed(pair));
   relations.splice(first<0?relations.length:first,0,...links.map(([a,b,,x,y])=>[id(a),id(b),x,y]));
   const next=src.replace(encoded,()=>Buffer.from(JSON.stringify(merged)).toString('base64')).replace(existing,()=>JSON.stringify(relations));
-  if(check)assert(next===src,title+'角色庫未更新');
   src=next;
   console.log(images.join('\n'));
   const book=['# '+title+'｜餘溫角色設定集','本集含原作劇透。人物經歷依各卡標示的時間點整理。性格分析、自我介紹及對話示例為二創。'+(pack.imageCredit||'頭像採動畫官網劇照')+'，來源見 [第三方資料說明](../THIRD_PARTY_NOTICES.md)。'];
@@ -183,6 +184,7 @@ function buildPack(series,pack) {
       d.appearance,
       '### 故事背景',...d.background.split('\n'),'### 人格與內心',d.persona,d.secrets[0].text,
       '偏好｜'+d.likes.join('、')+'\n\n介意｜'+d.dislikes.join('、'),
+      ...portrayalText(c),
       '### 人物關係',d.circle.map(x=>'- **'+x.name+'**（'+x.role+'）　'+x.personaLine).join('\n'),
       '### 說話風格與示例（二創）','**自我介紹**　'+d.voiceSamples[0],'**開場白**　'+d.opening,
       '**語言習慣**　'+d.speech.notes,d.speech.catchphrases.map(t=>'「'+t+'」').join(' '),
@@ -220,7 +222,13 @@ if(!selected){
   if(check)assert(next===src,'原有角色年齡未更新');
   src=next;
 }
-if(!check){
+// 含未編入設定集的舊卡。只更新展示資料，不改動玩家存檔或各版本的人設欄位。
+const encoded=src.match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
+const cards=JSON.parse(Buffer.from(encoded,'base64'));
+attachPortrayals(cards);
+src=src.replace(encoded,()=>Buffer.from(JSON.stringify(cards)).toString('base64'));
+if(check)assert(src===original,'角色庫未更新，請執行 node tools/roles/build.mjs');
+else {
   for(const [path,md] of outputs)fs.writeFileSync(path,md);
   fs.writeFileSync('index.app.js',src);
 }

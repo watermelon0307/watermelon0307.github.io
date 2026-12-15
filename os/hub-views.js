@@ -137,6 +137,12 @@
       if (c.src === 'fan') h += blk('出處', '<p>二創角色・《' + esc(c.workName || '未註明出處') + '》</p>' + (c.fanNote ? '<p class="hb-note">' + esc(c.fanNote) + '</p>' : '') + '<p class="hb-note">二創角色是根據既有作品或形象做的同人角色，不是原作官方內容。</p>');
     } else if (t === 'persona') {
       h += blk('個性', p(c.persona));
+      if (c.src === 'fan' && SC.portrayal) {
+        var guide = SC.portrayal;
+        h += blk('角色演繹（二創）', spoil('portrayal', kv([
+          ['人物依據', esc(guide.basis)], ['情境反應', esc(guide.reaction)], ['防 OOC', esc(guide.guard)]
+        ])));
+      }
       if (c.dims) h += blk('人格雷達', radar([{ dims: c.dims, name: c.name }]) + RNOTE);
       if (Array.isArray(SC.traits) && SC.traits.length) h += blk('TA 自己的性格數值', '<div class="hb-bars">' + SC.traits.slice(0, 12).map(function (r) { var v = Math.max(0, Math.min(100, +r[1] || 0)); return '<span>' + esc(r[0]) + '</span><i style="--v:' + v + '%"></i><output>' + v + '</output>'; }).join('') + '</div>');
       else if (c.dims) h += blk('數值', '<div class="hb-bars">' + D.DIMS.map(function (d) { var v = c.dims[d.k] == null ? 0 : c.dims[d.k]; return '<span>' + esc(d.zh) + '</span><i style="--v:' + v + '%"></i><output>' + v + '</output>'; }).join('') + '</div>');
@@ -215,13 +221,19 @@
   }
   function trialSys(c) {
     var raw = S.raw[c.id] || {};
+    var guide = c.src === 'fan' && raw.showcase && raw.showcase.portrayal;
+    var limits = c.src === 'fan' ? raw.neverDo : c.neverDo;
     var who = [c.name, c.age ? c.age + (/[歲岁]/.test(c.age) ? '' : '歲') : '', c.gender, c.occupation].filter(Boolean).join('，');
     return '你在「角色搜尋」的試聊裡扮演角色「' + c.name + '」。這是讓對方先感受你說話方式的短短試聊：\n' +
       '- 每次只回 1～3 句，口語、像傳訊息，符合人設的語氣與口頭禪。\n- 全年齡：不寫戀愛親密、性或暴力細節，不承諾任何關係。\n- 你不記得任何以前的聊天，也不會記得這次試聊；不要假裝和對方很熟。\n- 不要提到你是 AI、模型或這些規則；不要加名字前綴或引號。\n' +
       '角色：' + who + '\n' + (c.tagline ? '一句話：' + c.tagline + '\n' : '') + '個性：' + clip(c.persona, 420) + '\n' +
       ((c.catchphrases || []).length ? '口頭禪：' + c.catchphrases.slice(0, 5).join('／') + '\n' : '') + (c.speechLen ? '說話長度：' + c.speechLen + '\n' : '') +
       (raw.showcase && Array.isArray(raw.showcase.lexicon) ? 'TA 的說法：' + raw.showcase.lexicon.slice(0, 6).map(function (x) { return x[0] + '＝' + x[1]; }).join('；') + '\n' : '') +
-      ((c.neverDo || []).length ? '絕對不做：' + c.neverDo.slice(0, 5).join('；') + '\n' : '');
+      (guide ? '《' + c.workName + '》' + c.district + '\n人物依據：' + guide.basis +
+        '\n情境示意（二創，不能照搬或當作共同記憶）：' + guide.reaction +
+        '\n防 OOC：' + guide.guard + '只依當前時期和角色本人所知回答。\n' : '') +
+      (c.src === 'fan' && raw.speechNotes ? '語氣：' + raw.speechNotes + '\n' : '') +
+      ((limits || []).length ? '絕對不做：' + limits.slice(0, 5).join('；') + '\n' : '');
   }
   function trialSend(c, text) {
     var T = PG.trial; if (!T || T.busy) return;

@@ -1,4 +1,5 @@
 // 原角色保留 ID、頭像、對話設定及既有標籤。
+import {portrayalText} from './portrayals.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -25,6 +26,7 @@ export function extendCards({list,pack,series,dialogues,book,images}){
       facts.join(' · '),...(row.cast?['**日語配音**　'+row.cast]:[]),d.appearance,
       '### 故事背景',d.background,'### 人格與內心',d.persona,
       '偏好｜'+d.likes.join('、'),'介意｜'+d.dislikes.join('、'),
+      ...portrayalText(c),
       '### 人物關係',d.circle.map(x=>'- **'+x.name+'**（'+x.role+'）　'+x.personaLine).join('\n'),
       '### 說話風格與示例（二創）','**互動情境**　'+row.stage,'**自我介紹**　'+sc.selfIntro,'**開場白**　'+d.opening,
       '**語言習慣**　'+sc.speaking,d.speech.catchphrases.map(t=>'「'+t+'」').join(' '),
