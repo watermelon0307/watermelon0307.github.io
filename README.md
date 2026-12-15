@@ -1,6 +1,10 @@
 # watermelon0307.github.io
 餘溫 WARMTH — AI 陪伴、音樂與新霓市人生沙盒
 
+## [QQ Bot · 萬物互聯](https://watermelon0307.github.io/os/Connect.html#qq)
+
+[手機綁定機器人](https://warmth-qq-gateway.yami0307.chatgpt.site/) · [24 個快捷指令](https://watermelon0307.github.io/qqbot/) · [原生接入與 MCP 設定](docs/qq-official.md) · [桌面版好友私訊](docs/qqbot.md)
+
 ## [開啟餘溫角色圖鑑](https://watermelon0307.github.io/roles/)
 
 在餘溫選「聊天 → 角色 → 動漫」，或免登入開啟圖鑑。點作品封面找角色，點人物頁的「查看同作」可回到該作品。也可以搜尋角色名、別名或標籤。

@@ -17,7 +17,7 @@ function servicesFor(cfg,env,account){
 async function runJob(job,services,env,signal){
   async function post(url,token,body,headers={}){
     if(new URL(url).protocol!=='https:'||!token)throw Error('service');
-    const res=await fetch(url,{method:'POST',redirect:'error',signal,body:JSON.stringify(body),headers:{...headers,'Content-Type':'application/json',Authorization:'Bearer '+token}});
+    const res=await fetch(url,{method:'POST',redirect:'manual',signal,body:JSON.stringify(body),headers:{...headers,'Content-Type':'application/json',Authorization:'Bearer '+token}});
     if(!res.ok)throw Error('service');
     const data=await res.json();
     if(data.error)throw Error('service');
@@ -46,7 +46,7 @@ async function runJob(job,services,env,signal){
   }
   const init=await rpc('initialize',{protocolVersion:'2025-06-18',clientInfo:{name:'WarmthQQ',version:'1'},capabilities:{}});
   headers['MCP-Protocol-Version']=init.protocolVersion;
-  const ready=await fetch(m.url,{method:'POST',headers:{...headers,'Content-Type':'application/json',Authorization:'Bearer '+m.token},body:JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'}),redirect:'error',signal});
+  const ready=await fetch(m.url,{method:'POST',headers:{...headers,'Content-Type':'application/json',Authorization:'Bearer '+m.token},body:JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'}),redirect:'manual',signal});
   if(!ready.ok)throw Error('service');
   const {tools}=await rpc('tools/list');
   const workflow=job.name==='執行工作流';
@@ -156,7 +156,7 @@ async function appRequest(req,env,ctx,lib,auth){
   if(req.method!=='POST'||!['/app/bind','/app/command'].includes(pathname))return out('不支援的操作',405);
   const authorization=req.headers.get('authorization')||'';
   if(!/^Bearer [\w.-]+$/.test(authorization))return out('請先登入餘溫。',401);
-  const identity=await fetch(auth.supabaseUrl+'/auth/v1/user',{headers:{apikey:auth.supabasePublishableKey,authorization},redirect:'error',signal:AbortSignal.timeout(6000)});
+  const identity=await fetch(auth.supabaseUrl+'/auth/v1/user',{headers:{apikey:auth.supabasePublishableKey,authorization},redirect:'manual',signal:AbortSignal.timeout(6000)});
   if(!identity.ok)return out('登入已過期，請重新登入餘溫。',401);
   const {id}=await identity.json();
   if(!id)return out('未登入',401);

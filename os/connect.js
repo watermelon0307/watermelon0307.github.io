@@ -878,7 +878,6 @@
   };
   function mkAdd(id) {
     var m = MARKET.filter(function (x) { return x.id === id; })[0];
-    if (id === 'qq-bot') { go('qq'); return; }
     openForm(m && m.preset ? Object.assign({ marketId: m.id, desc: (m.kind === 'official' ? '官方' : '社群／非官方') + ' · ' + (m.src || '') }, m.preset) : { name: m ? m.n : '', dom: m ? m.dom : '', desc: m ? m.how.slice(0, 120) : '', transport: m && m.kind === 'self' ? 'stdio' : 'http' });
   }
 
@@ -1618,7 +1617,7 @@
     if (a === 'svc') { svcSheet(el.getAttribute('data-k'), el.getAttribute('data-n')); return; }
     if (a === 'rg') { setRegion(el.getAttribute('data-rg')); paint(true); return; }
     if (a === 'ext') { extSheet(el.getAttribute('data-u'), el.getAttribute('data-n')); return; }
-    if (a === 'svc-add') { closeSheet(); var mk = el.getAttribute('data-mk'); if (mk) mkAdd(mk); else openForm({ name: el.getAttribute('data-n') || '' }); return; }
+    if (a === 'svc-add') { closeSheet(); var mk = el.getAttribute('data-mk'); if (mk === 'qq-bot') go('qq'); else if (mk) mkAdd(mk); else openForm({ name: el.getAttribute('data-n') || '' }); return; }
     if (a === 'zin') { zoomAt(1.3); return; }
     if (a === 'zout') { zoomAt(1 / 1.3); return; }
     if (a === 'zfit') { fitCam(); return; }

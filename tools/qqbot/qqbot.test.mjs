@@ -128,3 +128,28 @@ test('authenticated owner, encrypted credentials, signed events, private binding
   await request('/admin/api',headers,{remove:true});
   assert.equal((await (await vault(env)).get('account')).value,null);
 });
+
+test('Worker transport refuses redirects, categorizes errors and never echoes the secret',async t=>{
+  const env={SITE_OWNER_EMAIL:'owner@example.test',BUCKET:new Bucket(),WRAP_KEY:'11'.repeat(32)};
+  const site=start(html,lib,{}),origin='https://gateway.test';
+  const headers={'oai-authenticated-user-id':'1','oai-authenticated-user-email':env.SITE_OWNER_EMAIL,origin,'content-type':'application/json'};
+  const secret='test-only-should-not-echo';
+  let failure='offline',calls=0;
+  t.mock.method(globalThis,'fetch',async(url,req)=>{
+    calls++;
+    assert.equal(req.redirect,'manual');
+    assert.equal(url,'https://bots.qq.com/app/getAppAccessToken');
+    if(failure==='offline')throw Error('network failure');
+    if(failure==='redirect')return Response.redirect('https://other.test');
+    return Response.json({code:100007,message:'appid invalid '+secret});
+  });
+  for(const [kind,expected] of [['offline',/伺服器連不到/],['redirect',/重新導向/],['badid',/QQ 100007/]]){
+    failure=kind;
+    const res=await site.fetch(new Request(origin+'/admin/api',{method:'POST',headers,body:JSON.stringify({app:'1234567',secret})}),env,{});
+    assert.equal(res.status,422);
+    const {error}=await res.json();
+    assert.match(error,expected);
+    assert.ok(!error.includes(secret));assert.equal(env.BUCKET.get('account'),undefined);
+  }
+  assert.equal(calls,3);
+});

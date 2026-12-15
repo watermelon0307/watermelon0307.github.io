@@ -3,7 +3,7 @@ import {access,hash,randomId,json,vault} from './gateway.mjs';
 export async function qqSend(cfg,route,text,seq=1,media){
   const host='https://api.sgroup.qq.com/v2/'+(route.group?'groups/':'users/')+encodeURIComponent(route.group||route.user);
   async function post(path,body,retry=true){
-    const r=await fetch(host+path,{method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),
+    const r=await fetch(host+path,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),
       headers:{'Content-Type':'application/json',Authorization:'QQBot '+await access(cfg,!retry)},body:JSON.stringify(body)});
     if(r.status===401&&retry)return post(path,body,false);
     if(!r.ok)throw Error('QQ delivery unavailable');

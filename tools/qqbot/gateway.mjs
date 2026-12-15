@@ -40,9 +40,13 @@ const clientHeaders={'Content-Type':'application/json','User-Agent':'WarmthQQBot
 async function qqToken(payload) {
   let response;
   try{
-    response=await fetch(tokenURL,{method:'POST',headers:clientHeaders,redirect:'error',body:JSON.stringify(payload),signal:AbortSignal.timeout(10000)});
-  }catch(e){return {reason:e.name==='TimeoutError'||e.name==='AbortError'?'timeout':'network'}}
+    response=await fetch(tokenURL,{method:'POST',headers:clientHeaders,redirect:'manual',body:JSON.stringify(payload),signal:AbortSignal.timeout(10000)});
+  }catch(e){
+    const detail=['redirect','timeout','fetch','ssl','dns','denied','forbidden','blocked','internal','tls','disconnected','connection','network','certificate'].find(k=>String(e.message).toLowerCase().includes(k));
+    return {reason:e.name==='TimeoutError'||e.name==='AbortError'?'timeout':'network',detail:detail||'other'};
+  }
   const status=response.status;
+  if(status>=300&&status<400)return {reason:'redirect',status};
   let data;
   try{data=await response.json()}catch{return {status,reason:'nonjson'}}
   if(response.ok&&typeof data?.access_token==='string'&&data.access_token)return {token:data.access_token,ttl:Math.max(0,Number(data.expires_in)-90)*1000};
@@ -56,6 +60,7 @@ async function qqToken(payload) {
 }
 function diagnostic(info) {
   const errors={
+    redirect:'QQ 驗證服務回傳重新導向，已停止傳送憑證。',
     network:'伺服器連不到 QQ 驗證服務，無法判斷金鑰是否正確。',
     timeout:'QQ 驗證連線逾時，尚未核實金鑰。請稍後再試。',
     nonjson:'驗證服務未回傳 QQ 格式的資料，請勿反覆重置金鑰。',
@@ -70,8 +75,8 @@ function diagnostic(info) {
 let probe;
 async function probeQQ(){
   if(!probe||probe.until<Date.now()){
-    const {reason,status,code}=await qqToken({});
-    probe={until:Date.now()+300000,info:{reason,status,code}};
+    const {reason,status,code,detail}=await qqToken({});
+    probe={until:Date.now()+300000,info:{reason,status,code,detail}};
   }
   return json(probe.info);
 }
