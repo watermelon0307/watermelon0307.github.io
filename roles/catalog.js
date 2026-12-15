@@ -17,7 +17,8 @@ const matchesMedia = c => !media || (c.edition ? 'game' : 'anime') === media;
 
 function chooseMedia(type, title) {
   media = type === 'game' || type === 'anime' ? type : '';
-  $('search-hint').textContent = media === 'anime' ? '用空格組合條件，例如「冰菓 折木」。' : '用空格組合條件，例如「P5R 雨宮蓮」。';
+  $('search-hint').textContent = media === 'anime' ? '用空格組合條件，例如「冰菓 折木」。' :
+    media === 'game' ? '可搜尋「皇家版 雨宮蓮」或「SDR2 七海」。' : '用空格組合條件，例如「P5R 雨宮蓮」。';
   for (const button of $('media').children) {
     button.setAttribute('aria-pressed', String(button.dataset.type === media));
   }
@@ -186,7 +187,7 @@ function results(text) {
     if (!matchesMedia(c) || (work.value && work.value !== c.title) || (edition && c.edition !== edition)) continue;
     if (!term) { found.push({ c, rank: 0 }); continue; }
     const name = norm(c.name), aliases = c.aliases.map(norm);
-    const fields = [name, norm(c.title), norm(c.edition || ''), ...aliases];
+    const fields = [name, norm(c.title), norm(c.edition || ''), norm(c.editionTitle || ''), ...aliases];
     if (!guarded) fields.push(...c.tags.map(norm));
     // 保留英文全名及舊有的忽略空格查詢，也允許不同欄位分別符合每個詞。
     const has = word => fields.some(field => field.includes(word));
@@ -201,8 +202,9 @@ function display(append = false) {
   const directory = !query.value.trim() && !work.value;
   const list = directory ? Array.from(groups.values(), group => group.filter(matchesMedia)).filter(group => group.length) :
     results(query.value);
+  const scope = edition && list[0]?.editionTitle || work.value;
   $('count').textContent = directory ? '依作品瀏覽 · ' + list.length + ' 部作品' :
-    list.length ? (work.value ? work.value + ' · ' : '') + (edition ? edition + ' · ' : '') + list.length + ' 位角色' : '沒有符合的角色，試試其他名字或作品。';
+    list.length ? (scope ? scope + ' · ' : '') + (edition ? edition + ' · ' : '') + list.length + ' 位角色' : '沒有符合的角色，試試其他名字或作品。';
   $('reset').hidden = !query.value && !work.value;
   $('reset').textContent = work.value ? (media ? '‹ 返回此類' : '‹ 全部作品') : '清除搜尋';
   // 目錄與單一作品列出全部項目。跨作品搜尋的結果才需要分頁。
@@ -339,7 +341,7 @@ async function route(restore, reveal = false) {
   name.id = 'name';
   const group = groups.get(c.title);
   const sameWork = el('a', '查看同作 ' + group.length + ' 位角色 ›', 'same-work');
-  details.append(el('small', c.title + (c.edition ? ' · ' + c.edition : '') + (c.brief ? ' · 二創簡介' : ' · 二創')), name);
+  details.append(el('small', (c.editionTitle || c.title) + (c.edition ? ' · ' + c.edition : '') + (c.brief ? ' · 二創簡介' : ' · 二創')), name);
   if (!masked) {
     details.append(el('div', '年齡　' + (c.ageText || '本篇歲數待核對'), 'age'), tags(c.tags));
   }

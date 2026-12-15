@@ -553,16 +553,16 @@
     var groups = workGroups(S.cat);
     if (groups && groups.size) {
       if (!selectedWork && E.empty(c)) return h + worksHtml(groups);
-      h = '<div class="hb-workbar"><button data-a="works">‹ 全部作品</button><h2>' +
-        esc(selectedWork || '跨作品搜尋') + '</h2></div>' + h;
       var codes = editionsForWork();
+      var member = edition && codes.includes(edition) && games.get(selectedWork).find(function (c) { return c.edition === edition; });
+      h = '<div class="hb-workbar"><button data-a="works">‹ 全部作品</button><h2>' +
+        esc(member && member.editionTitle || selectedWork || '跨作品搜尋') + '</h2></div>' + h;
       if (codes.length > 1) h += '<div class="hb-tags hb-editions" role="group" aria-label="遊戲版本">' +
         [''].concat(codes).map(function (code) {
           return '<button type="button" class="hb-tag' + (edition === code ? ' on' : '') + '" data-a="edition" data-v="' +
             esc(code) + '" aria-pressed="' + (edition === code) + '">' + esc(code || '全部') + '</button>';
         }).join('') + '</div>';
-      if (edition && codes.includes(edition)) {
-        var member = games.get(selectedWork).find(function (c) { return c.edition === edition; });
+      if (member) {
         var book = /^official_([a-z0-9-]+)_/.exec(member.rid);
         if (book) h += '<a class="hb-edition-world" href="../roles/?work=' + book[1] + '&amp;edition=' +
           encodeURIComponent(edition) + '&amp;world=1" target="_blank" rel="noopener">' +

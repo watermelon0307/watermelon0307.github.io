@@ -229,20 +229,27 @@ async function run(BR) {
     const audit = await hf.evaluate(() => {
       const index = YWHub.S.list, E = YWHubEngine, expected = new Map();
       for (const c of index) {
-        for (const term of [c.name, ...c.aliases, c.workName].filter(Boolean)) {
+        for (const term of [c.name, ...c.aliases, c.workName, c.editionTitle].filter(Boolean)) {
           const key = YWHubData.norm(term);
           if (!expected.has(key)) expected.set(key, new Set());
           expected.get(key).add(c.id);
         }
       }
       const misses = [];
-      const queries = new Set(index.flatMap(c => [c.name, ...c.aliases, c.workName]).filter(Boolean));
+      const queries = new Set(index.flatMap(c => [c.name, ...c.aliases, c.workName, c.editionTitle]).filter(Boolean));
       for (const q of queries) {
         const ids = expected.get(YWHubData.norm(q));
         const results = E.search(index, E.parse(q, { index, adult: false }));
         if (ids.size !== results.length || results.some(r => !ids.has(r.c.id))) misses.push(q);
       }
-      return { count: index.length, tested: queries.size, misses };
+      const games = index.filter(c => c.editionTitle);
+      for (const card of games) {
+        for (const q of [card.editionTitle+' '+card.name, card.name+' '+card.edition]) {
+          const hits=E.search(index, E.parse(q,{index,adult:false}));
+          if(hits.length!==1||hits[0].c.id!==card.id)misses.push(q);
+        }
+      }
+      return { count: index.length, tested: queries.size+2*games.length, misses };
     });
     const official = await api(p, '/api/officials');
     const latest = official.body.filter(c => c.fan && c.source?.work).at(-1).source.work;
@@ -258,6 +265,8 @@ async function run(BR) {
     for (const [text, expected, key] of [
       ['夜神月', ['夜神月'], 'light'],
       ['邱神紀', ['丘神紀'], 'alias'],
+      ['女神異聞錄５皇家版', ['雨宮蓮','明智吾郎','坂本龍司','高卷杏','喜多川祐介','佐倉雙葉'], 'royal'],
+      ['再會了絕望學園 七海', ['七海千秋'], 'chiaki'],
       ['大理寺日誌', ['李餅', '陳拾', '丘神紀', '崔倍', '阿里巴巴'], 'work']
     ]) {
       await inp.fill(text);
@@ -353,6 +362,7 @@ async function run(BR) {
         const matches=await hf.evaluate(rows=>rows.every(row=>{
           const c=YWHub.S.byId['off:'+row.id];
           return c?.workType==='game' && c.name===row.name && row.tags.includes('遊戲版') &&
+            c.editionTitle===row.editionTitle && c.nameN.includes(YWHubData.norm(row.editionTitle).replace(/\s+/g,'')) &&
             YWHubData.fanAge(c.rid,c.age,c.ageNote)===(row.ageText||'');
         }),rows);
         ok(!titles.has(name) && rows.length===games.filter(c=>c.source.work===name).length && matches, name+' 遊戲版年齡、姓名與圖鑑一致');
@@ -362,6 +372,8 @@ async function run(BR) {
           await pick.press('Enter');
           const ids=await hf.locator('#hbgrid .hb-card').evaluateAll(all=>all.map(b=>b.dataset.id));
           const expected=rows.filter(c=>!code||c.aliases.includes(code));
+          ok(await hf.locator('.hb-workbar h2').innerText()===(code?expected[0].editionTitle:name),name+' '+(code||'全部')+' 作品全名');
+          if(code==='SDR2'||code==='P5R') await shot(p,'title-'+code);
           const link=hf.locator('.hb-edition-world');
           ok(code ? await link.getAttribute('href')==='../roles/?work='+expected[0].book+'&edition='+code+'&world=1' :
             await link.count()===0,name+' '+(code||'全部')+' 遊戲世界觀連結');
@@ -401,6 +413,7 @@ async function run(BR) {
         if(c.workType==='game' && r.showcase.profile?.length)contains('遊戲人物資料',id+' 遊戲出處');
         if(c.edition){
           contains(c.edition,id+' 遊戲版本');
+          contains(c.editionTitle,id+' 遊戲版全名');
           if(!r.district || active().textContent.includes(r.district))errors.push(id+' 時點出現在地區');
         }
         for(const [label,value] of r.showcase.profile||[])contains(value,id+' '+label);

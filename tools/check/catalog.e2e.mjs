@@ -115,14 +115,25 @@ try {
     assert.deepEqual(await page.locator('.card h2').allTextContents(), ['雨宮蓮']);
     await page.locator('.card img').evaluate(i=>i.decode());
     await shot('search-ren');
-    for (const c of games) await combined(c.edition+' '+c.name, [c.name]);
+    for (const c of games) {
+      await combined(c.edition+' '+c.name, [c.name]);
+      const title=worlds[c.book][c.edition].name;
+      assert.equal(c.editionTitle,title);
+      await combined(title+' '+c.name, [c.name]);
+    }
+    await combined('女神異聞錄５皇家版', games.filter(c=>c.edition==='P5R').map(c=>c.name));
+    await combined('再會了絕望學園 七海',['七海千秋']);
+    await page.locator('.card img').evaluate(i=>i.decode());
+    await shot('title-chiaki');
+    await combined('黃金版 雨宮蓮',[]);
     assert.equal(new URL(page.url()).search,'?type=game');
     await combined('Ｐ５Ｒ　Joker  咖啡', ['雨宮蓮']);
     await combined('Persona 5', games.filter(c=>c.edition==='P5R').map(c=>c.name));
     await combined('P3 雨宮蓮', []);
     await combined('SDR2 遊戲高手',['七海千秋']);
     await page.locator('#guard').click();
-    assert.equal(await page.locator('.card').count(),0);
+    await combined('皇家版 雨宮蓮',['雨宮蓮']);
+    await combined('SDR2 遊戲高手',[]);
     await combined('SDR2 Chiaki Nanami',['七海千秋']);
     await combined('彈丸論破 霧切',['霧切響子']);
     await combined('DRV3 偵探',[]);
@@ -329,6 +340,11 @@ try {
           assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),code);
           assert.deepEqual(await page.locator('.card h2').allTextContents(),members.map(c=>c.name));
           const entry = worlds[book][code];
+          assert((await page.locator('#count').innerText()).startsWith(entry.name+' · '+code+' · '));
+          if (code==='DRV3'||code==='P5R') {
+            await page.locator('.card img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode())));
+            await shot('title-'+code);
+          }
           const summary = page.locator('#world summary');
           assert.equal(await page.locator('#world details[open]').count(),0);
           await summary.press('Enter');
@@ -634,6 +650,7 @@ try {
       assert.equal(await only.getAttribute('aria-pressed'),'true');
       assert.equal(await page.locator('#name').innerText(),name);
       assert((await page.locator('#bio > div > small').innerText()).includes(code));
+      if (edition) assert((await page.locator('#bio > div > small').innerText()).includes(worlds[book][code].name));
       assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
       const excerpt = await page.locator('#story').innerText();
       const sheet = edition ? '遊戲人物資料' : '動畫人物資料';
