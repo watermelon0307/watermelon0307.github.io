@@ -88,23 +88,27 @@
   function saveSetup() { ls('setup', SETUP); }
 
   // ───────── 戰績 ─────────
+  var slots = window.WarmthBoardSave.open('warmth.xiangqi.live', toast);
   var ST_DEF = { games: 0, w: 0, l: 0, d: 0, byLv: {}, best: 0, hist: [], pz: {}, daily: {}, streak: 0, lastDaily: '', lessons: {}, ends: {} };
-  var ST = Object.assign({}, ST_DEF, ls('stats') || {});
+  var ST = Object.assign({}, ST_DEF, slots.history());
   ['byLv', 'pz', 'daily', 'lessons', 'ends'].forEach(function (k) { if (!ST[k] || typeof ST[k] !== 'object') ST[k] = {}; });
   if (!Array.isArray(ST.hist)) ST.hist = [];
-  function saveSt() { ls('stats', ST); }
+  function saveSt() { return slots.saveHistory(ST); }
 
   // ───────── 角色 ─────────
   var DATA = { chars: [], loaded: false };
   function loadChars() {
     if (DATA.loaded) return Promise.resolve(DATA.chars);
-    return W.api('/api/characters').then(function (r) {
+    if (DATA.pending) return DATA.pending;
+    return DATA.pending = W.api('/api/characters').then(function (r) {
+      if (!slots.owned()) return;
       var list = Array.isArray(r) ? r : (r && (r.characters || r.items)) || [];
       DATA.chars = list.filter(function (c) { return c && c.id && c.name && c.kind !== 'npc'; }).map(function (c) {
         var d = c.data || {}, txt = [d.persona, d.personality, d.identity, Array.isArray(d.tags) ? d.tags.join(' ') : '', c.desc].filter(Boolean).join(' ');
         return { kind: 'char', id: c.id, name: String(c.name).slice(0, 12), avatar: typeof c.avatar === 'string' ? c.avatar : '', persona: guessPersona(txt, c.id) };
       });
-    }).catch(function () { DATA.chars = []; }).then(function () { DATA.loaded = true; return DATA.chars; });
+      DATA.loaded = true;
+    }).catch(function () { DATA.chars = []; }).then(function () { DATA.pending = null; return DATA.chars; });
   }
   function charById(id) { return DATA.chars.filter(function (c) { return c.id === id; })[0] || null; }
   function hueOf(p) { return hash((p && (p.id || p.name)) || '?') % 360; }
@@ -181,6 +185,8 @@
   // ═════════════════════════ 畫面共用 ═════════════════════════
   var S = { screen: 'lobby', back: null };
   function show(screen, html) {
+    if (!slots.owned()) return;
+    requestId++;
     if (screen !== 'game') leaveGame();
     S.screen = screen; root.setAttribute('data-screen', screen);
     viewEl.innerHTML = html; viewEl.scrollTop = 0;
@@ -203,11 +209,16 @@
   }
 
   // ═════════════════════════ 大廳 ═════════════════════════
-  function liveSave() { var L = ls('live'); return L && L.v === 1 && L.cfg && Array.isArray(L.ucis) ? L : null; }
+  var requestId = 0;
   function lobby() {
-    var live = liveSave(), h = '<div class="cc-lobby">' + topbar('中國象棋', '桌遊俱樂部', '<button class="cc-ib" data-a="settings" aria-label="設定">' + ic('gear') + '</button>');
+    var state = slots.inspect(), live = state.data, h = '<div class="cc-lobby">' + topbar('中國象棋', '桌遊俱樂部', '<button class="cc-ib" data-a="settings" aria-label="設定">' + ic('gear') + '</button>');
     h += '<section class="cc-hero">' + logo() + '<h1><em>XIANGQI CLUB</em>中國象棋</h1><p>九路十線、楚河漢界，馬腳炮架都算數。<br>和角色們對弈一局，或者先解一道今天的棋題。</p></section>';
     if (live) h += '<button class="cc-resume" data-a="resume">' + ic('play') + '<span><b>繼續上一盤</b><small>' + esc((live.cfg.mode === 'local' ? '本地雙人' : '對手：' + live.cfg.opp.name + ' · ' + lvTag(live.cfg.opp.lv)) + ' · 第 ' + (Math.floor(live.ucis.length / 2) + 1) + ' 回合') + '</small></span></button>';
+    if (state.unavailable) h += '<p class="cc-note" role="alert">無法使用本機儲存空間，離開前請先匯出棋譜。</p>';
+    if (state.damaged) h += '<p class="cc-note" role="status">這份棋局讀不了，原存檔已保留。</p>';
+    if (state.backup) h += '<button class="cc-row" data-a="recover">' + ic('play') +
+      '<span><b>' + (state.backup === '.checkpoint' ? '讀取上次正常存檔' : '繼續另一盤棋') +
+      '</b><small>開啟後可接著下，最新進度會自動儲存。</small></span></button>';
     var tc = tcOf(SETUP);
     h += '<div class="cc-main-acts"><button class="cc-big pri" data-a="setup">' + ic('disc') + '<span><b>角色對弈</b><small>和角色一對一 · Lv. 1～10 · 八種棋風</small></span></button>';
     h += '<button class="cc-big" data-a="quick">' + ic('play') + '<span><b>人機練習</b><small>' + esc(lvTag(SETUP.lv) + ' · ' + (tc.base ? tcLabel(tc) : '不限時') + ' · 本地引擎，不花虹幣') + '</small></span></button>';
@@ -552,13 +563,23 @@
   function mvZh(m) { return m.zh || m.uci; }
 
   // cfg：{ mode:'ai'|'local'|'watch'|'puzzle'|'lesson'|'drill'|'study', opp, sides, me, tc, startFen, puzzle, lesson, drill, daily }
-  function startGame(cfg, saved) {
-    leaveGame();
+  function startGame(cfg, saved, selection) {
+    if (!slots.owned()) return;
+    requestId++;
+    var playable = !cfg.fromHist && ['ai','local','drill'].includes(cfg.mode);
+    var slot = playable && slots.begin(selection);
+    if (playable && !slot) return;
     var fen = cfg.startFen || null, g;
     try { g = E.game(fen || undefined); if (saved) saved.ucis.forEach(function (u) { if (!g.move(u)) throw new Error('棋譜壞了'); }); }
-    catch (e) { toast('讀不了這盤棋：' + (e.message || e)); ls('live', null); lobby(); return; }
+    catch (e) {
+      slots.reject(selection);
+      toast('讀不了這盤棋，原存檔已保留。');
+      if (!G) lobby();
+      return;
+    }
+    leaveGame();
     var tc = cfg.tc && cfg.tc.base ? cfg.tc : { id: 'casual', zh: '休閒', base: 0, inc: 0 };
-    G = { token: ++TOKEN, cfg: cfg, mode: cfg.mode === 'study' ? 'review' : cfg.mode, g: g, startFen: g.startFen(), me: cfg.me || 'w', opp: cfg.opp || null, tc: tc,
+    G = { slot: slot, token: ++TOKEN, cfg: cfg, mode: cfg.mode === 'study' ? 'review' : cfg.mode, g: g, startFen: g.startFen(), me: cfg.me || 'w', opp: cfg.opp || null, tc: tc,
       clk: saved && saved.clk ? { w: saved.clk.w, b: saved.clk.b } : { w: tc.base * 1000, b: tc.base * 1000 }, turnAt: clock(), warned: {}, tickSec: -1,
       sel: null, pendDesel: false, busy: false, thinking: false, over: false, result: null, paused: false,
       undos: saved ? saved.undos || 0 : 0, hints: saved ? saved.hints || 0 : 0, drawCool: 0, evalAI: null, evalBook: true, lineCool: 0, moodAt: 0, resignN: 0, tipAt: 0,
@@ -576,6 +597,12 @@
       if (G.mode === 'lesson') return lessonNext();
       if (G.mode === 'review') return;
       if (G.mode === 'drill') bubble(cfg.drill.note + (cfg.drill.tip ? '\n' + cfg.drill.tip : ''), 'coach');
+      if (saved && slot) {
+        // The last move may already be durable while its animation or
+        // the history write was interrupted.
+        var status = G.g.status();
+        if (status.over || saved.pending) { endGame(status.over ? status : saved.pending); return; }
+      }
       if (saved && !cfg.fromHist) { paint(); if (G.mode === 'ai' || G.mode === 'drill') bubble('棋局接著下。輪到' + (G.g.turn() === G.me ? '你' : G.opp.name) + '了。', 'sys'); }
       else if (G.mode === 'ai') { sfx('start'); say(G.me === 'w' ? 'greet_w' : 'greet_b', null, 1, true); }
       else if (G.mode === 'local') { sfx('start'); bubble('本地雙人：紅方先走。走完一步把裝置交給對方。', 'sys'); }
@@ -1036,6 +1063,7 @@
     var mv = g.move(m);
     if (!mv) { sfx('illegal'); return Promise.resolve(null); }
     spendTime(mover, plyBefore);
+    if (G.slot) save();  // Persist a legal move before waiting for the board animation.
     G.sel = null; G.busy = true;
     if (G.lineCool > 0) G.lineCool--;
     buzz(mv.captured ? 16 : 8);
@@ -1047,7 +1075,6 @@
       var st = g.status(), real = G.mode === 'ai' || G.mode === 'local' || G.mode === 'drill' || G.mode === 'watch';
       if (G.board) G.board.mark({ check: st.check ? g.kingSquare(g.turn()) : null });
       if (st.check && !st.over) checkFx(g.kingSquare(g.turn()));
-      if (real && G.mode !== 'watch') save();
       if (st.over && real) endGame({ result: st.result, reason: st.reason });
       paint();
       return mv;
@@ -1216,14 +1243,13 @@
     G.over = true; G.thinking = false; G.busy = false; AIW.stop(); cancel(G.idleId);
     var winner = res.result === '1-0' ? 'w' : res.result === '0-1' ? 'b' : null;
     G.result = { result: res.result, reason: res.reason, winner: winner, t: Date.now() };
-    if (G.mode !== 'watch') ls('live', null);
     var outcome = G.mode === 'local' || G.mode === 'watch' ? (winner ? 'win' : 'draw') : (winner ? (winner === G.me ? 'win' : 'lose') : 'draw');
     G.result.outcome = outcome;
     paint();
     if (G.mode === 'ai') {
       if (res.reason !== 'airesign' && res.reason !== 'timeout' && res.reason !== 'tdraw' && res.reason !== 'agree') say(outcome === 'win' ? 'lose' : outcome === 'lose' ? 'win' : 'draw', null, 1, true);
     } else if (G.mode === 'watch' && winner) { say('win', null, 1, true, winner); }
-    record();
+    if (G.slot) { G.unsettled = true; settle(); }
     var mate = res.reason === 'checkmate' || res.reason === 'stalemate';
     var root2 = $('.cc-stagewrap');
     if (!winner && root2) root2.classList.add('xq-drawfx');
@@ -1237,26 +1263,41 @@
     startReview();
     p.then(function () { return sleep(900); }).then(function () { if (alive(tok) && S.screen === 'game') resultSheet(); });
   }
+  // Store the outcome before starting the review. If storage fills up,
+  // either a pending result or the same open board can complete the write.
+  function settle() {
+    if (!G || !G.unsettled) return true;
+    if (!slots.current(G.slot)) return false;
+    if (!G.recorded) {
+      if (!G.pendingSaved) G.pendingSaved = save({result:G.result.result, reason:G.result.reason});
+      if (!slots.current(G.slot) || record() === false) return false;
+      G.recorded = true;
+    }
+    if (!slots.finish(G.slot)) return false;
+    G.unsettled = false;
+    return true;
+  }
   function record() {
     if (G.mode !== 'ai' && G.mode !== 'local' && G.mode !== 'drill') return;
     var r = G.result;
     if (G.mode === 'drill') {
       var d = G.cfg.drill, ok = d.goal === 'draw' ? r.outcome !== 'lose' : r.outcome === 'win';
       if (r.reason === 'resign') ok = false;
-      r.drillOk = ok; if (ok) { ST.ends[d.id] = Date.now(); saveSt(); }
+      r.drillOk = ok; if (ok) { ST.ends[d.id] = Date.now(); return saveSt(); }
       return;
     }
     if (G.g.ply() < 1) return;
+    if (ST.hist.some(function (item) { return item.gameId === G.slot.id; })) return saveSt();
     if (G.mode === 'ai') {
       ST.games++; var lv = G.opp.lv, b = ST.byLv[lv] || [0, 0, 0];
       if (r.outcome === 'win') { ST.w++; b[0]++; if (lv > (ST.best || 0)) ST.best = lv; } else if (r.outcome === 'lose') { ST.l++; b[1]++; } else { ST.d++; b[2]++; }
       ST.byLv[lv] = b;
     }
-    ST.hist.unshift({ t: Date.now(), mode: G.mode, me: G.me, opp: G.mode === 'ai' ? { kind: G.opp.kind, id: G.opp.id, name: G.opp.name, persona: G.opp.persona, lv: G.opp.lv } : null,
+    ST.hist.unshift({ gameId: G.slot.id, t: Date.now(), mode: G.mode, me: G.me, opp: G.mode === 'ai' ? { kind: G.opp.kind, id: G.opp.id, name: G.opp.name, persona: G.opp.persona, lv: G.opp.lv } : null,
       result: r.result, reason: r.reason, ucis: ucis(), startFen: G.startFen, tc: G.tc.base ? tcLabel(G.tc) : '不限時', undos: G.undos, hints: G.hints, acc: null });
     if (ST.hist.length > 30) ST.hist.length = 30;
     G.histT = ST.hist[0].t;
-    saveSt();
+    return saveSt();
   }
   function startReview() {
     if (!G || G.g.ply() < 1) return;
@@ -1304,20 +1345,40 @@
   }
 
   // ═════════════════════════ 存檔 ═════════════════════════
-  function save() {
-    if (!G || G.over || (G.mode !== 'ai' && G.mode !== 'local' && G.mode !== 'drill')) return;
+  function save(pending) {
+    if (!G || !G.slot || (G.over && !pending) || G.mode === 'review') return true;
     var mover = G.g.turn(), clk = { w: G.clk.w, b: G.clk.b };
     if (running()) clk[mover] = remaining(mover);
-    var cfg = Object.assign({}, G.cfg); if (cfg.opp) cfg.opp = { kind: cfg.opp.kind, id: cfg.opp.id, name: cfg.opp.name, persona: cfg.opp.persona, lv: cfg.opp.lv };
-    ls('live', { v: 1, cfg: cfg, ucis: ucis(), clk: clk, undos: G.undos, hints: G.hints, t0: G.t0, t: Date.now() });
+    clk.w = Math.max(0,clk.w); clk.b = Math.max(0,clk.b);
+    var cfg = Object.assign({}, G.cfg);
+    if (cfg.opp) cfg.opp = {kind:cfg.opp.kind, id:cfg.opp.id, name:cfg.opp.name, persona:cfg.opp.persona, lv:cfg.opp.lv};
+    return slots.save(G.slot, {v:1, cfg:cfg, ucis:ucis(), clk:clk, undos:G.undos,
+      hints:G.hints, t0:G.t0, t:Date.now(), pending:pending});
   }
-  function resume() {
-    var L = liveSave(); if (!L) { lobby(); return; }
-    loadChars().then(function () {
+  function resume(backup) {
+    var selection = slots.select(backup);
+    if (!selection) { lobby(); return; }
+    var L = selection.data, id = ++requestId;
+    // The board itself is local. Only a custom portrait needs the roster.
+    var ready = L.cfg.opp && L.cfg.opp.kind === 'char' ? loadChars() : Promise.resolve();
+    ready.then(function () {
+      if (id !== requestId || S.screen !== 'lobby') return;
       var cfg = L.cfg;
-      if (cfg.opp && cfg.opp.kind === 'char') { var c = charById(cfg.opp.id); if (c) cfg.opp.avatar = c.avatar; }
-      startGame(cfg, L);
+      if (cfg.opp && cfg.opp.kind === 'char') {
+        var c = charById(cfg.opp.id); if (c) cfg.opp.avatar = c.avatar;
+      }
+      startGame(cfg, L, selection);
     });
+  }
+  function saveAndLeave() {
+    if (settle() && save()) { lobby(); return; }
+    if (!G.paused) pause(true, false);
+    openSheet(sheet('進度尚未儲存',
+      '<p class="cc-p">棋盤會留在這個視窗。若其他視窗有新進度，這一盤不會蓋掉它。</p>' +
+      '<button class="cc-row" data-a="quit">重試儲存並離開</button>' +
+      (G.over ? '<button class="cc-row" data-a="result">返回結算</button>' :
+        '<button class="cc-row" data-a="unpause">繼續下棋</button>') +
+      '<button class="cc-row" data-a="leave-unsaved">放棄本視窗未儲存的進度</button>'), {pause:true});
   }
 
   // ═════════════════════════ 暫停 ═════════════════════════
@@ -1629,7 +1690,7 @@
       if (G && (G.mode === 'puzzle' || G.mode === 'lesson')) { trainScreen(); return; }
       if (G && G.mode === 'review') { backFromReview(); return; }
       if (G && G.mode === 'watch') { watchScreen(); return; }
-      if (G && G.over) { lobby(); return; }
+      if (G && G.over) { saveAndLeave(); return; }
       pause(true, true); return;
     }
     lobby();
@@ -1637,6 +1698,10 @@
   function backFromReview() { if (G && G.cfg.mode === 'study') { if (S.back === 'editor') editorScreen(); else studyScreen(); return; } if (G && G.cfg.fromHist) recordsOrLobby(); else lobby(); }
   function recordsOrLobby() { if (S.back === 'records') recordsScreen(); else lobby(); }
   function act(a, el) {
+    if (!slots.owned()) return;
+    if (G && G.unsettled && ['lobby','again','review','restart','drillreset'].includes(a) && !settle()) {
+      closeSheet(); saveAndLeave(); return;
+    }
     switch (a) {
       case 'back': goBack(); return;
       case 'settings': settingsSheet(); return;
@@ -1654,14 +1719,16 @@
       case 'rules': rulesScreen(); return;
       case 'records': S.back = 'records'; recordsScreen(); return;
       case 'skins': skinsScreen(); return;
-      case 'resume': resume(); return;
+      case 'resume': resume(false); return;
+      case 'recover': resume(true); return;
+      case 'leave-unsaved': closeSheet(); lobby(); return;
       case 'start': startFromSetup(); return;
       case 'close': if (SHEET && SHEET.pause && G && G.paused) { closeSheet(); pause(false); } else closeSheet(); return;
       case 'pause': if (G && (G.mode === 'puzzle' || G.mode === 'lesson' || G.mode === 'review' || G.over)) pauseSheet(); else pause(true, true); return;
       case 'unpause': closeSheet(); pause(false); return;
       case 'rulesmini': openSheet(sheet('規則速覽', '<ul class="cc-ul"><li>將死對方的將帥就贏；困斃（沒有任何合法步）在象棋裡算輸。</li><li>馬腳、象眼被擋住就不能走；炮吃子要隔一顆炮架；將帥不能照面。</li><li>' + esc(E.RULES || '長將、長捉判負，其餘循環判和。') + '</li><li>選起棋子時，圓點是可以走的點，圓環是可以吃的子。棋鐘在紅方走完第一步後開始。</li></ul>'), { pause: true }); return;
-      case 'restart': { closeSheet(); if (!G) return; var cfg = G.cfg; ls('live', null); G.over = true; startGame(cfg); return; }
-      case 'quit': closeSheet(); if (G && (G.mode === 'puzzle' || G.mode === 'lesson')) { trainScreen(); return; } if (G && G.mode === 'review') { backFromReview(); return; } if (G && G.mode === 'watch') { watchScreen(); return; } save(); lobby(); return;
+      case 'restart': { closeSheet(); if (!G) return; var cfg = G.cfg; startGame(cfg); return; }
+      case 'quit': closeSheet(); if (G && (G.mode === 'puzzle' || G.mode === 'lesson')) { trainScreen(); return; } if (G && G.mode === 'review') { backFromReview(); return; } if (G && G.mode === 'watch') { watchScreen(); return; } saveAndLeave(); return;
       case 'mute': SET.sfx = !SET.sfx; saveSet(); el.innerHTML = ic(SET.sfx ? 'sound' : 'mute'); return;
       case 'flip': if (G && G.board) { flipTo(other(G.board.side)); } return;
       case 'view': if (!G) return; SET.view = G.is3d ? '2d' : '3d'; saveSet(); toast(SET.view === '3d' ? '切換到立體棋盤' : '切換到平面棋盤', 1400); remountBoard(); return;
@@ -1772,7 +1839,18 @@
   function autoPause() { if (G && S.screen === 'game' && !G.over && G.mode !== 'review' && G.mode !== 'puzzle' && G.mode !== 'lesson') pause(true, true); }
   document.addEventListener('visibilitychange', function () { if (document.hidden) autoPause(); });
   window.addEventListener('wos:park', autoPause);
-  window.addEventListener('pagehide', function () { save(); });
+  window.addEventListener('pagehide', function () { requestId++; if (settle()) save(); });
+  window.addEventListener('wos:discard', function () { requestId++; if (settle()) save(); leaveGame(); });
+  W.onOwnerChange?.(function () {
+    requestId++;
+    leaveGame();
+    closeSheet();
+    DATA.chars = [];
+    sheetWrap.hidden = true;
+    sheetWrap.replaceChildren();
+    toastEl.textContent = '';
+    viewEl.innerHTML = '<p class="cc-note" role="status">帳號已變更，請重新開啟棋社。</p>';
+  });
 
   // ───────── 啟動 ─────────
   applySet(); layoutMode();
