@@ -160,10 +160,18 @@ await M.run(srv.id, 'add_timer', { message: 'x', interval_seconds: 60 }).then(()
 });
 
 // 市集服務：用真實工具名稱和容易誤判的說明／提示，檢查讀取與寫入不會混在一起。
+for (const name of ['get_qqbot_status', 'read_qqbot_messages', 'send_qqbot_message']) {
+  const t = { name, need: need({name}) };
+  eq(M.role.gate('c1', 'telppa', t).ok, false, '預設不把好友私訊交給角色');
+  M.role.setLevel('c1', 'telppa', t, 4);
+  eq(M.role.gate('c1', 'telppa', t).confirm, name === 'send_qqbot_message', '送出私訊仍需確認');
+}
+const telppa = M.putServer({ name: 'QQBot', url: 'http://localhost:8808/mcp', on: true, tools: [{name: 'read_qqbot_messages', need: 'read'}] });
+await assert.rejects(M.run(telppa.id, 'read_qqbot_messages', {user_id: '12345'}, {cid:'c2'}), /L0/);
 const groups = {
   search: 'campaign-calender now-time-info wyc_estimate map_geocode map_reverse_geocode map_search_places map_directions map_directions_matrix map_place_details map_road_traffic map_weather map_poi_extract search_feeds get_feed_detail get_horoscope fetch_url fetch_urls SpotifySearch qqbot_capabilities',
-  read: 'available-coupons my-coupons map_ip_location get_login_qrcode list_feeds get_my_profile list_notifications get_unread_count get_creator_stats get_note_stats SpotifyGetInfo qqbot_list_history qqbot_list_pending qqbot_status qqbot_wait_event',
-  post: 'send_moments qqbot_reply_event publish_content publish_with_video post_comment_to_feed reply_comment_in_feed reply_notification',
+  read: 'get_qqbot_status read_qqbot_messages available-coupons my-coupons map_ip_location get_login_qrcode list_feeds get_my_profile list_notifications get_unread_count get_creator_stats get_note_stats SpotifyGetInfo qqbot_list_history qqbot_list_pending qqbot_status qqbot_wait_event',
+  post: 'send_qqbot_message send_moments qqbot_reply_event publish_content publish_with_video post_comment_to_feed reply_comment_in_feed reply_notification',
   account: 'auto-bind-coupons like_feed favorite_feed like_notification delete_cookies qqbot_discard_event',
   order: 'wyc_new_order',
   music: 'SpotifyPlayback SpotifyPlaylist SpotifyQueue',

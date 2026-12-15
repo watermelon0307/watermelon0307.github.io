@@ -1,0 +1,52 @@
+name: 餘溫 QQ 私聊排程
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: 只操作 QQ 私聊的排程，不執行其他資料庫遷移
+        type: choice
+        options: [status, enable, pause]
+        default: status
+permissions:
+  contents: read
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+jobs:
+  schedule:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 管理專用排程
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, urllib.request, urllib.error, sys
+          endpoint = 'https://api.supabase.com/v1/projects/lsgxrixqabdtlabjqyuz/database/query'
+          def query(sql):
+              req = urllib.request.Request(endpoint, json.dumps({'query':sql}).encode(), headers={
+                  'Authorization':'Bearer '+os.environ['SUPABASE_ACCESS_TOKEN'],
+                  'Content-Type':'application/json', 'User-Agent':'Warmth-QQ-Deploy'})
+              try:
+                  with urllib.request.urlopen(req, timeout=40) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as err:
+                  print('Supabase HTTP',err.code)
+                  sys.exit(1)
+          op = os.environ['OPERATION']
+          if op == 'enable':
+              query(pathlib.Path('supabase/sql/qq-link.sql').read_text())
+          elif op == 'pause':
+              query("select cron.alter_job(jobid, active => false) from cron.job where jobname = 'warmth-qq-link'")
+          rows = query("select active from cron.job where jobname = 'warmth-qq-link'")
+          enabled = len(rows) == 1 and rows[0]['active'] is True
+          print('QQ scheduler running:', enabled)
+          if op != 'status' and enabled != (op == 'enable'):
+              sys.exit(1)
+          PY

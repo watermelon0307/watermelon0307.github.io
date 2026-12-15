@@ -6,9 +6,39 @@ const github = 'https://github.com/watermelon0307/watermelon0307.github.io/blob/
 const books = new Map(), groups = new Map();
 const relations = $('relations'), trail = [];
 const guardKey = 'warmth.roles.hideSpoilers';
+const reading = $('reading'), readKey = 'warmth.roles.reading';
+let storyOnly = false;
 let guarded = false;
 let cards = [], shown = 20, active = '', fromList = false;
 let edition = '';
+let media = '';
+const matchesMedia = c => !media || (c.edition ? 'game' : 'anime') === media;
+
+function chooseMedia(type, title) {
+  media = type === 'game' || type === 'anime' ? type : '';
+  for (const button of $('media').children) {
+    button.setAttribute('aria-pressed', String(button.dataset.type === media));
+  }
+  work.replaceChildren(new Option(media ? '此類全部作品' : '全部作品',''));
+  for (const [name, group] of groups) {
+    if (group.some(matchesMedia)) work.add(new Option(name, name));
+  }
+  // 從遊戲切到動漫時，不能保留上一部遊戲的作品和版別限制。
+  work.value = title;
+  if (work.selectedIndex < 0) work.selectedIndex = 0;
+}
+function workHref(c) {
+  const params = new URLSearchParams({ work:c.book });
+  if (media && matchesMedia(c)) params.set('type', media);
+  if (new URLSearchParams(location.search).get('read') === 'story') params.set('read','story');
+  return '?' + params;
+}
+function setWorkLinks(c) {
+  const sameWork = $('bio').querySelector('.same-work');
+  sameWork.href = workHref(c);
+  const world = $('bio').querySelector('.edition-link');
+  if (world) world.href = sameWork.href + (c.edition ? '&edition=' + encodeURIComponent(c.edition) : '') + '&world=1';
+}
 
 function el(tag, text, cls) {
   const node = document.createElement(tag);
@@ -34,7 +64,8 @@ function tags(items) {
 function card(c) {
   const link = el('a', '', 'card');
   link.href = '#' + c.id;
-  link.setAttribute('aria-label', '閱讀《' + c.title + '》' + c.name);
+  const age = guarded ? '' : '年齡　' + (c.ageText || '本篇歲數待核對');
+  link.setAttribute('aria-label', '閱讀《' + c.title + '》' + c.name + (age ? '，' + age : ''));
   link.addEventListener('click', e => {
     if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) fromList = true;
   });
@@ -42,13 +73,13 @@ function card(c) {
   caption.append(el('small', c.edition ? c.title + ' · ' + c.edition : c.title), el('h2', c.name));
   cover.append(avatar(c), caption);
   link.append(cover);
-  if (!guarded) link.append(tags(c.tags.slice(0, 2)));
+  if (!guarded) link.append(el('div',age,'card-age'), tags(c.tags.slice(0, 2)));
   return link;
 }
 function series(group) {
   const cover = group.find(c => c.avatar) || group[0];
   const link = el('a', '', 'card series');
-  link.href = '?work=' + encodeURIComponent(cover.book);
+  link.href = workHref(cover);
   link.setAttribute('aria-label', '瀏覽《' + cover.title + '》' + group.length + ' 位角色');
   const pic = el('div', '', 'cover');
   pic.append(avatar(cover));
@@ -75,31 +106,87 @@ function setupEditions(requested) {
     bar.append(button);
   }
 }
+// 動漫用作品編號，遊戲需再指定版本。只在展開後取回世界觀。
+let worldsRequest;
+function worldTitle(code) {
+  return code ? code + ' 遊戲世界觀' : '作品世界觀';
+}
+function showWorld(autoOpen = false) {
+  const box = $('world');
+  box.replaceChildren();
+  const first = groups.get(work.value)?.[0];
+  if (guarded || !first || (!edition && !first.animeWorld)) return;
+  const book = first.book, code = edition || 'anime';
+  const panel = el('details'), label = el('summary', worldTitle(edition));
+  const body = el('div', '', 'world-body');
+  body.setAttribute('aria-live', 'polite');
+  label.append(el('small', '含劇透'));
+  panel.append(label, body);
+  box.append(panel);
+  let started = false;
+  async function readWorld() {
+    started = true;
+    body.textContent = '正在載入世界觀…';
+    try {
+      worldsRequest ||= load('worlds.json').then(JSON.parse);
+      const entry = (await worldsRequest)[book][code];
+      if (!panel.isConnected) return;
+      const source = new URL(entry.source);
+      if (source.protocol !== 'https:') throw Error('source');
+      const meta = el('dl');
+      const row = (key, value) => meta.append(el('dt', key), el('dd', value));
+      row('故事時間', entry.period);
+      row('地點', entry.place);
+      row('團體', entry.group);
+      const vocab = el('dl', '', 'terms');
+      for (const [word, meaning] of Object.entries(entry.terms)) vocab.append(el('dt', word), el('dd', meaning));
+      const ref = el('a', entry.credit + ' ↗');
+      ref.href = source.href;
+      ref.target = '_blank';
+      ref.rel = 'noopener noreferrer';
+      body.replaceChildren(el('h2', entry.name), meta, el('p', entry.event), vocab,
+        el('h3', '角色在這時知道什麼'), el('p', entry.scope), ref);
+    } catch {
+      worldsRequest = null;
+      if (!panel.isConnected) return;
+      const retry = el('button', '重試');
+      retry.onclick = () => { label.focus(); readWorld(); };
+      body.replaceChildren('暫時無法載入世界觀，仍可瀏覽下方角色。', retry);
+    }
+  }
+  panel.ontoggle = () => { if (panel.open && !started && panel.isConnected) readWorld(); };
+  panel.open = autoOpen;
+}
 function syncWork() {
   const path = new URL(location.href);
+  if (media) path.searchParams.set('type', media);
+  else path.searchParams.delete('type');
   const group = groups.get(work.value);
   if (group) path.searchParams.set('work', group[0].book);
   else path.searchParams.delete('work');
   if (edition) path.searchParams.set('edition', edition);
   else path.searchParams.delete('edition');
   path.searchParams.delete('q');
+  path.searchParams.delete('world');
   history.replaceState(history.state, '', path);
+  showWorld();
   display();
 }
 function display(append = false) {
   const term = norm(query.value.trim());
   const directory = !term && !work.value;
-  const list = directory ? Array.from(groups.values()) : cards.filter(c => (!work.value || work.value === c.title) &&
+  const list = directory ? Array.from(groups.values(), group => group.filter(matchesMedia)).filter(group => group.length) :
+    cards.filter(c => matchesMedia(c) && (!work.value || work.value === c.title) &&
     (!edition || c.edition === edition) &&
     (!term || [c.name, c.title, ...c.aliases, ...(guarded ? [] : c.tags)].some(s => norm(s).includes(term))));
   if (term) {
     const weight = c => norm(c.name) === term ? 0 : c.aliases.some(a => norm(a) === term) ? 1 : 2;
     list.sort((a, b) => weight(a) - weight(b));
   }
-  $('count').textContent = directory ? '依作品瀏覽 · ' + groups.size + ' 部作品' :
+  $('count').textContent = directory ? '依作品瀏覽 · ' + list.length + ' 部作品' :
     list.length ? (work.value ? work.value + ' · ' : '') + (edition ? edition + ' · ' : '') + list.length + ' 位角色' : '沒有符合的角色，試試其他名字或作品。';
   $('reset').hidden = !query.value && !work.value;
-  $('reset').textContent = work.value ? '‹ 全部作品' : '清除搜尋';
+  $('reset').textContent = work.value ? (media ? '‹ 返回此類' : '‹ 全部作品') : '清除搜尋';
   // 目錄與單一作品列出全部項目。跨作品搜尋的結果才需要分頁。
   if (!append) { $('list').replaceChildren(); shown = directory || work.value ? list.length : 20; }
   const start = $('list').childElementCount;
@@ -131,9 +218,25 @@ function story(section, current) {
   const out = document.createDocumentFragment();
   const people = new Map();
   let inRelations = false;
-  for (const line of section.split('\n').slice(1)) {
+  let inProfile = true;
+  let inBackground = false;
+  for (let line of section.split('\n').slice(1)) {
     if (!line.trim() || line.startsWith('![') || line === '---') continue;
-    if (line.startsWith('### ')) inRelations = line === '### 人物關係';
+    if (line.startsWith('### ')) {
+      inProfile = false;
+      inRelations = line === '### 人物關係';
+      inBackground = line === '### 故事背景';
+    }
+    // 只保留人物資料列與故事背景。新增加的章節也要經過確認才能在這個模式顯示。
+    if (storyOnly && !inBackground) {
+      const profileRow = inProfile && !line.startsWith('「') &&
+        (line.includes(' · ') || /^\*\*(?:動畫人物資料|遊戲人物資料|日語配音)\*\*/.test(line));
+      if (!profileRow) continue;
+    }
+    // 設定集單獨閱讀時保留年齡。圖鑑頂部已顯示，只去掉檔案列中完全相同的一欄。
+    if (inProfile && current.ageText && line.includes(' · ')) {
+      line = line.split(' · ').filter(field => field !== current.ageText).join(' · ');
+    }
     const match = inRelations && line.match(/^- \*\*([^*]+)\*\*（([^）]+)）/);
     const person = match && groups.get(current.title).find(c => c.book === current.book && c.name === match[1] && c.id !== current.id);
     if (person && !people.has(person.id)) {
@@ -159,18 +262,51 @@ function story(section, current) {
   }
   return out;
 }
+function syncReading() {
+  const url = new URL(location.href);
+  if (storyOnly) url.searchParams.set('read', 'story');
+  else url.searchParams.delete('read');
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+}
+function showReading(section, c) {
+  reader.classList.toggle('story-only', storyOnly);
+  for (const button of reading.children) {
+    button.setAttribute('aria-pressed', String(storyOnly === (button.dataset.read === 'story')));
+  }
+  relations.hidden = true;
+  $('people').replaceChildren();
+  $('story').replaceChildren(story(section, c));
+  reading.hidden = false;
+  reading.onclick = event => {
+    const choice = event.target.dataset.read;
+    if (!choice || active !== c.id || reading.hidden) return;
+    storyOnly = choice === 'story';
+    try { localStorage.setItem(readKey, choice); } catch {}
+    syncReading();
+    setWorkLinks(c);
+    showReading(section, c);
+  };
+}
 async function load(url) {
   const response = await fetch(url, { credentials: 'omit', cache: 'no-cache' });
   if (!response.ok) throw Error(response.status);
   return response.text();
 }
 async function route(restore, reveal = false) {
+  reading.hidden = true;
+  reading.onclick = null;
+  reader.classList.toggle('story-only', storyOnly);
   const c = cards.find(r => '#' + r.id === location.hash);
+  $('story').replaceChildren();
+  $('people').replaceChildren();
+  relations.open = false;
+  relations.hidden = true;
   if (!c) {
     active = '';
     trail.length = 0;
     fromList = false;
     if (reader.open) reader.close();
+    $('bio').replaceChildren();
     if (location.hash) $('count').textContent = '找不到這張角色卡，可在下方搜尋。';
     document.title = '角色圖鑑｜餘溫 WARMTH';
     return;
@@ -179,22 +315,22 @@ async function route(restore, reveal = false) {
   const masked = guarded && !reveal;
   $('protected').hidden = !masked;
   $('story').hidden = $('source').hidden = masked;
-  $('story').replaceChildren();
   $('previous').hidden = !trail.length;
-  relations.open = false;
-  relations.hidden = true;
-  $('people').replaceChildren();
   document.title = c.name + '・' + c.title + '｜餘溫角色圖鑑';
   const details = el('div'), name = el('h2', c.name);
   name.id = 'name';
   const sameWork = el('a', '查看同作 ' + groups.get(c.title).length + ' 位角色 ›', 'same-work');
-  sameWork.href = '?work=' + encodeURIComponent(c.book);
-  details.append(el('small', c.title + (c.brief ? ' · 二創簡介' : ' · 二創')), name);
+  details.append(el('small', c.title + (c.edition ? ' · ' + c.edition : '') + (c.brief ? ' · 二創簡介' : ' · 二創')), name);
   if (!masked) {
     details.append(el('div', '年齡　' + (c.ageText || '本篇歲數待核對'), 'age'), tags(c.tags));
   }
   details.append(sameWork);
+  if ((c.edition || c.animeWorld) && !guarded) {
+    const link = el('a', worldTitle(c.edition) + ' ›', 'edition-link');
+    details.append(link);
+  }
   $('bio').replaceChildren(avatar(c), details);
+  setWorkLinks(c);
   const file = 'characters-' + c.book + '.md';
   $('source').textContent = c.brief ? '簡介原文 ↗' : '設定集原文 ↗';
   $('source').href = github + file + '#' + encodeURIComponent(c.name);
@@ -202,20 +338,20 @@ async function route(restore, reveal = false) {
   else $('back').focus({preventScroll:true});
   reader.scrollTop = 0;
   if (masked) return;
-  $('story').textContent = '正在載入故事…';
+  $('story').textContent = '正在載入角色設定…';
   try {
     if (!books.has(file)) books.set(file, await load('../docs/' + file));
     if (active !== c.id || $('story').hidden) return;
     const section = books.get(file).split(/^## /m).slice(1).find(s => s.split('\n')[0].trim() === c.name);
     if (!section) throw Error('missing profile');
-    $('story').replaceChildren(story(section, c));
+    showReading(section, c);
     if (restore) {
       relations.open = restore.open;
       reader.scrollTop = restore.top;
       $(restore.anchor)?.focus({preventScroll:true});
     }
   } catch {
-    if (active === c.id && !$('story').hidden) $('story').textContent = '暫時讀不到故事。請點右上角的連結閱讀原文。';
+    if (active === c.id && !$('story').hidden) $('story').textContent = '暫時讀不到角色設定。請點右上角的連結閱讀原文。';
   }
 }
 function closeReader() {
@@ -225,10 +361,11 @@ function closeReader() {
     route();
   }
 }
-function setGuard(value) {
+function setGuard(value, autoOpen = false) {
   guarded = value;
   $('guard').setAttribute('aria-pressed', String(value));
   query.placeholder = value ? '姓名、別名或作品' : '姓名、別名、作品或標籤';
+  showWorld(autoOpen);
   display();
 }
 async function init() {
@@ -238,9 +375,17 @@ async function init() {
     groups.get(c.title).push(c);
   }
   $('total').textContent = groups.size + ' 部作品　' + cards.length + ' 位角色';
-  for (const title of groups.keys()) work.add(new Option(title, title));
   const params = new URLSearchParams(location.search);
-  work.value = cards.find(c => c.book === params.get('work'))?.title || '';
+  try { storyOnly = localStorage.getItem(readKey) === 'story'; } catch {}
+  if (params.get('read') === 'story') storyOnly = true;
+  chooseMedia(params.get('type'), cards.find(c => c.book === params.get('work'))?.title || '');
+  $('media').hidden = false;
+  for (const button of $('media').children) button.onclick = () => {
+    if (button.dataset.type === media) return;
+    chooseMedia(button.dataset.type, work.value);
+    setupEditions(edition);
+    syncWork();
+  };
   setupEditions(params.get('edition'));
   query.value = params.get('q') || '';
   query.oninput = () => display();
@@ -260,9 +405,17 @@ async function init() {
     route(prev);
   };
   reader.oncancel = e => { e.preventDefault(); closeReader(); };
-  window.addEventListener('hashchange', () => { trail.length = 0; route(); });
+  // 切換閱讀範圍也會改查詢字串。返回時瀏覽器可能只發出 popstate。
+  const navigate = () => {
+    if (location.hash.slice(1) === active) return;
+    if (!location.hash && fromList) syncReading();
+    trail.length = 0;
+    route();
+  };
+  window.addEventListener('popstate', navigate);
+  window.addEventListener('hashchange', navigate);
   try { guarded = localStorage.getItem(guardKey) === '1'; } catch {}
-  setGuard(guarded);
+  setGuard(guarded, params.get('world') === '1');
   route();
 }
 init().catch(() => {

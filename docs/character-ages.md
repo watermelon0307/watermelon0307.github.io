@@ -1,15 +1,73 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 232 人。60 張卡列單一歲數，51 張有約數、時期、學年或外貌說明，121 張待核對。
+圖鑑共 270 人。61 張卡列單一歲數，127 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
 
-## [葬送的芙莉蓮](https://watermelon0307.github.io/roles/?work=frieren) · 3 位
+## [你的名字](https://watermelon0307.github.io/roles/?work=knw) · 2 位
+
+- **補充說明**　[立花瀧](https://watermelon0307.github.io/roles/?work=knw#official_knw_taki)　作品條目列 2016 年的瀧為 17 歲，當時高二
+- **補充說明**　[宮水三葉](https://watermelon0307.github.io/roles/?work=knw#official_knw_mitsuha)　作品條目列 2013 年的三葉為 17 歲，當時高二
+
+## [K-ON！輕音部](https://watermelon0307.github.io/roles/?work=keion) · 5 位
+
+- **補充說明**　[平澤唯](https://watermelon0307.github.io/roles/?work=keion#official_keion_yui)　高三畢業典禮時約 18 歲（依學年與生日推算）
+- **補充說明**　[秋山澪](https://watermelon0307.github.io/roles/?work=keion#official_keion_mio)　高三畢業典禮時約 18 歲（依學年與生日推算）
+- **補充說明**　[田井中律](https://watermelon0307.github.io/roles/?work=keion#official_keion_ritsu)　高三畢業典禮時約 18 歲（依學年與生日推算）
+- **補充說明**　[琴吹紬](https://watermelon0307.github.io/roles/?work=keion#official_keion_mugi)　高三畢業典禮時約 18 歲（依學年與生日推算）
+- **補充說明**　[中野梓](https://watermelon0307.github.io/roles/?work=keion#official_keion_azusa)　學姊畢業時為高二，約 17 歲（依學年與生日推算）
+
+## [光死去的夏天](https://watermelon0307.github.io/roles/?work=hgsn) · 2 位
+
+- **補充說明**　[辻中佳紀](https://watermelon0307.github.io/roles/?work=hgsn#official_hgsn_yoshiki)　高中二年級，夏季約 16 至 17 歲（依學年推算）
+- **補充說明**　[忌堂光](https://watermelon0307.github.io/roles/?work=hgsn#official_hgsn_hikaru)　以高二學生的外貌生活，約半年前回村，實際存在時間未明
+
+## [孤獨搖滾！](https://watermelon0307.github.io/roles/?work=btr) · 5 位
+
+- **補充說明**　[後藤一里](https://watermelon0307.github.io/roles/?work=btr#official_btr_hitori)　秀華高中一年級，秋季文化祭時約 15 歲（依學年與生日推算）
+- **補充說明**　[伊地知虹夏](https://watermelon0307.github.io/roles/?work=btr#official_btr_nijika)　下北澤高中二年級，秋季文化祭時約 17 歲（依學年與生日推算）
+- **補充說明**　[山田涼](https://watermelon0307.github.io/roles/?work=btr#official_btr_ryo)　下北澤高中二年級，9 月生日後約 17 歲（依學年推算）
+- **補充說明**　[喜多郁代](https://watermelon0307.github.io/roles/?work=btr#official_btr_ikuyo)　秀華高中一年級，秋季文化祭時約 16 歲（依學年與生日推算）
+- **補充說明**　[廣井菊里](https://watermelon0307.github.io/roles/?work=btr#official_btr_kikuri)　人物資料列 25 至 27 歲，動畫文化祭當年的確切歲數未明
+
+## [BanG Dream! Ave Mujica](https://watermelon0307.github.io/roles/?work=ave) · 5 位
+
+- **補充說明**　[豐川祥子](https://watermelon0307.github.io/roles/?work=ave#official_ave_sakiko)　羽丘女子學園高一，依學年推算約 15 至 16 歲
+- **補充說明**　[若葉睦](https://watermelon0307.github.io/roles/?work=ave#official_ave_mutsumi)　月之森女子學園高一，依學年推算約 15 至 16 歲
+- **補充說明**　[三角初華](https://watermelon0307.github.io/roles/?work=ave#official_ave_uika)　花咲川女子學園高一，依學年推算約 15 至 16 歲
+- **補充說明**　[八幡海鈴](https://watermelon0307.github.io/roles/?work=ave#official_ave_umiri)　花咲川女子學園高一，依學年推算約 15 至 16 歲
+- **補充說明**　[祐天寺若麥](https://watermelon0307.github.io/roles/?work=ave#official_ave_nyamu)　藝術學院高中一年級，依學年推算約 15 至 16 歲
+
+## [BanG Dream! MyGO!!!!!](https://watermelon0307.github.io/roles/?work=mygo) · 5 位
+
+- **補充說明**　[高松燈](https://watermelon0307.github.io/roles/?work=mygo#official_mygo_tomori)　羽丘女子學園高一，依學年推算約 15 至 16 歲
+- **補充說明**　[千早愛音](https://watermelon0307.github.io/roles/?work=mygo#official_mygo_anon)　羽丘女子學園高一，依學年推算約 15 至 16 歲
+- **補充說明**　[要樂奈](https://watermelon0307.github.io/roles/?work=mygo#official_mygo_rana)　花咲川女子學園國三，依學年推算約 14 至 15 歲
+- **補充說明**　[長崎爽世](https://watermelon0307.github.io/roles/?work=mygo#official_mygo_soyo)　月之森女子學園高一，依學年推算約 15 至 16 歲
+- **補充說明**　[椎名立希](https://watermelon0307.github.io/roles/?work=mygo#official_mygo_taki)　花咲川女子學園高一，依學年推算約 15 至 16 歲
+
+## [SPY×FAMILY 間諜過家家](https://watermelon0307.github.io/roles/?work=spy) · 7 位
+
+- **卡片歲數**　[約兒](https://watermelon0307.github.io/roles/?work=spy#official_spy_yor) 27 歲、[尤利](https://watermelon0307.github.io/roles/?work=spy#official_spy_yuri) 20 歲
+- **補充說明**　[安妮亞](https://watermelon0307.github.io/roles/?work=spy#official_spy_anya)　自稱 6 歲，洛伊德推估約 4 至 5 歲，確切年齡未明
+- **補充說明**　[洛伊德](https://watermelon0307.github.io/roles/?work=spy#official_spy_loid)　以成年醫師身分生活，真實年齡未公開
+- **補充說明**　[達米安](https://watermelon0307.github.io/roles/?work=spy#official_spy_damian)　伊甸學園一年級，依入學年齡推估約 6 歲
+- **補充說明**　[貝琪](https://watermelon0307.github.io/roles/?work=spy#official_spy_becky)　伊甸學園一年級，依入學年齡推估約 6 歲
+- **補充說明**　[費歐娜](https://watermelon0307.github.io/roles/?work=spy#official_spy_fiona)　已是西國情報員，確切歲數未公開
+
+## [葬送的芙莉蓮](https://watermelon0307.github.io/roles/?work=frieren) · 10 位
 
 - **卡片歲數**　[費倫](https://watermelon0307.github.io/roles/?work=frieren#official_frieren_fern) 18 歲、[修塔爾克](https://watermelon0307.github.io/roles/?work=frieren#official_frieren_stark) 18 歲
 - **補充說明**　[芙莉蓮](https://watermelon0307.github.io/roles/?work=frieren#official_frieren_frieren)　精靈，已活超過一千年，確切年歲未明
+- **補充說明**　[欣梅爾](https://watermelon0307.github.io/roles/?work=frieren#official_frieren_himmel)　凱旋時約 26 歲（依十六歲啟程與十年旅程推算）
+- **補充說明**　[海塔](https://watermelon0307.github.io/roles/?work=frieren#official_frieren_heiter)　撫養費倫的晚年，人物資料推估九十多歲
+- **補充說明**　[艾冉](https://watermelon0307.github.io/roles/?work=frieren#official_frieren_eisen)　長壽的矮人，距討伐魔王已近八十年，實齡未明
+- **補充說明**　[尤蓓爾](https://watermelon0307.github.io/roles/?work=frieren#official_frieren_ubel)　參加一級魔法使考試的青年，確切年齡未公開
+- **補充說明**　[蘭特](https://watermelon0307.github.io/roles/?work=frieren#official_frieren_land)　參加一級魔法使考試的青年，確切年齡未公開
+- **補充說明**　[賽莉耶](https://watermelon0307.github.io/roles/?work=frieren#official_frieren_serie)　千年前已是弗蘭梅的老師，實際年歲未明
+- **補充說明**　[阿烏拉](https://watermelon0307.github.io/roles/?work=frieren#official_frieren_aura)　活過五百年的大魔族，精確歲數未明
 
 ## [女神異聞錄](https://watermelon0307.github.io/roles/?work=persona) · 9 位
 
@@ -84,7 +142,11 @@
 
 ## [非人哉](https://watermelon0307.github.io/roles/?work=feiren) · 5 位
 
-- **待核對**　[九月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_jiuyue)、[敖烈](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_aolie)、[哪吒](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_nezha)、[哮天](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_xiaotian)、[十一月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_shiyi)
+- **補充說明**　[九月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_jiuyue)　人物條目列 1808 年生，約兩百多歲，動畫當年歲數未明
+- **補充說明**　[敖烈](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_aolie)　兩千多歲，已完成西行
+- **補充說明**　[哪吒](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_nezha)　三千多歲，本作以小學生的樣貌生活
+- **補充說明**　[十一月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_shiyi)　兩百多歲，九月的哥哥
+- **待核對**　[哮天](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_xiaotian)
 
 ## [凸變英雄X](https://watermelon0307.github.io/roles/?work=herox) · 10 位
 
@@ -100,17 +162,27 @@
 
 ## [全職高手](https://watermelon0307.github.io/roles/?work=kavatar) · 6 位
 
-- **待核對**　[葉修](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_yexiu)、[黃少天](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_shaotian)、[喻文州](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_wenzhou)、[蘇沐橙](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_mucheng)、[周澤楷](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_zekai)、[王杰希](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_jiexi)
+- **補充說明**　[葉修](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_yexiu)　原著開篇 25 歲，本卡取動畫第八賽季退役後
+- **補充說明**　[黃少天](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_shaotian)　人物條目列 24 歲，未確認是否對應第八賽季
+- **補充說明**　[周澤楷](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_zekai)　人物條目列 23 歲，未確認是否對應第八賽季
+- **補充說明**　[王杰希](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_jiexi)　人物條目列 25 歲，未確認是否對應第八賽季
+- **待核對**　[喻文州](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_wenzhou)、[蘇沐橙](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_mucheng)
 
 ## [狐妖小紅娘](https://watermelon0307.github.io/roles/?work=foxmatch) · 6 位
 
+- **補充說明**　[塗山蘇蘇](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_susu)　人物條目列 500 歲以上，外表仍是小狐妖
+- **補充說明**　[塗山雅雅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_yaya)　人物條目列 500 歲以上，現世確切歲數未明
+- **補充說明**　[塗山紅紅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_honghong)　人物條目列 600 歲以上，未標明月紅篇回憶當時的歲數
 - **補充說明**　[東方月初](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_dongfang)　20 歲離開塗山，後來與王權富貴相遇時的歲數待核對
-- **待核對**　[白月初](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_bai)、[塗山蘇蘇](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_susu)、[塗山雅雅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_yaya)、[塗山紅紅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_honghong)、[王權富貴](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_fugui)
+- **補充說明**　[王權富貴](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_fugui)　12 歲時道法已相當出眾，離開王權家時的歲數未明
+- **待核對**　[白月初](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_bai)
 
 ## [刺客伍六七](https://watermelon0307.github.io/roles/?work=sseven) · 5 位
 
+- **補充說明**　[伍六七](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_seven)　人物條目列 21 歲，未標明對應季度
+- **補充說明**　[梅花十三](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_thirteen)　人物條目列 17 歲，未標明對應季度
 - **補充說明**　[青鳳](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_greenphoenix)　21 歲加入暗影刺客，第四季歲數待核對
-- **待核對**　[伍六七](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_seven)、[梅花十三](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_thirteen)、[雞大保](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_dabo)、[赤牙](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_redtooth)
+- **待核對**　[雞大保](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_dabo)、[赤牙](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_redtooth)
 
 ## [羅小黑戰記](https://watermelon0307.github.io/roles/?work=lxh) · 5 位
 
@@ -141,8 +213,10 @@
 ## [魔道祖師](https://watermelon0307.github.io/roles/?work=mdzs) · 9 位
 
 - **補充說明**　[魏無羨](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_wuxian)　15 歲赴雲深不知處求學，完結篇歲數待核對
+- **補充說明**　[藍忘機](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_wangji)　6 歲時母親離世，完結篇的歲數未明
+- **補充說明**　[薛洋](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xueyang)　童年遭常慈安欺騙時 7 歲，義城時期的歲數未明
 - **補充說明**　[曉星塵](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xingchen)　17 歲下山，義城時期的歲數待核對
-- **待核對**　[藍忘機](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_wangji)、[江澄](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_jiangcheng)、[藍曦臣](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xichen)、[金光瑤](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_guangyao)、[聶懷桑](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_huaisang)、[薛洋](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xueyang)、[宋嵐](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_songlan)
+- **待核對**　[江澄](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_jiangcheng)、[藍曦臣](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xichen)、[金光瑤](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_guangyao)、[聶懷桑](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_huaisang)、[宋嵐](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_songlan)
 
 ## [時光代理人](https://watermelon0307.github.io/roles/?work=lc) · 11 位
 
@@ -159,7 +233,10 @@
 
 - **卡片歲數**　[瑞吉兒](https://watermelon0307.github.io/roles/?work=aod#official_aod_rachel) 13 歲
 - **補充說明**　[札克](https://watermelon0307.github.io/roles/?work=aod#official_aod_zack)　約 20 歲，實際歲數不明
-- **待核對**　[丹尼](https://watermelon0307.github.io/roles/?work=aod#official_aod_danny)、[艾迪](https://watermelon0307.github.io/roles/?work=aod#official_aod_eddie)、[凱西](https://watermelon0307.github.io/roles/?work=aod#official_aod_cathy)、[葛雷](https://watermelon0307.github.io/roles/?work=aod#official_aod_gray)
+- **補充說明**　[丹尼](https://watermelon0307.github.io/roles/?work=aod#official_aod_danny)　曾為瑞吉兒看診的成年醫師，官網未列出生年份
+- **補充說明**　[艾迪](https://watermelon0307.github.io/roles/?work=aod#official_aod_eddie)　地下四樓的少年，與 13 歲的瑞吉兒年紀相近，確切歲數未明
+- **補充說明**　[凱西](https://watermelon0307.github.io/roles/?work=aod#official_aod_cathy)　地下三樓的成年女看守，出生年份未明
+- **補充說明**　[葛雷](https://watermelon0307.github.io/roles/?work=aod#official_aod_gray)　地下二樓的年長神父，生日與歲數均未確認
 
 ## [約定的夢幻島](https://watermelon0307.github.io/roles/?work=tpn) · 3 位
 
@@ -188,35 +265,49 @@
 
 - **補充說明**　[巴衛](https://watermelon0307.github.io/roles/?work=kami#official_kami_tomoe)　已有逾 500 年的經歷，確切歲數待核對
 - **補充說明**　[桃園奈奈生](https://watermelon0307.github.io/roles/?work=kami#official_kami_nanami)　高中二年級，確切歲數待核對
-- **待核對**　[瑞希](https://watermelon0307.github.io/roles/?work=kami#official_kami_mizuki)
+- **補充說明**　[瑞希](https://watermelon0307.github.io/roles/?work=kami#official_kami_mizuki)　以少年外貌現身的白蛇神使，實際年歲未明
 
 ## [鏈鋸人](https://watermelon0307.github.io/roles/?work=csm) · 10 位
 
 - **卡片歲數**　[電次](https://watermelon0307.github.io/roles/?work=csm#official_csm_denji) 16 歲、[東山小紅](https://watermelon0307.github.io/roles/?work=csm#official_csm_kobeni) 20 歲
+- **補充說明**　[帕瓦](https://watermelon0307.github.io/roles/?work=csm#official_csm_power)　血之魔人，惡魔與所寄宿身體的年齡都未確認
+- **補充說明**　[早川秋](https://watermelon0307.github.io/roles/?work=csm#official_csm_aki)　比電次早 3 年進入公安，確切年齡未明
+- **補充說明**　[瑪奇瑪](https://watermelon0307.github.io/roles/?work=csm#official_csm_makima)　特異課重組時已是四課的上司，實際年歲未明
+- **補充說明**　[蕾塞](https://watermelon0307.github.io/roles/?work=csm#official_csm_reze)　在咖啡店打工的少女，蕾塞篇未註明確切歲數
 - **補充說明**　[吉田寬文](https://watermelon0307.github.io/roles/?work=csm#official_csm_yoshida)　第一部為高中生，確切歲數待核對
+- **補充說明**　[天使惡魔](https://watermelon0307.github.io/roles/?work=csm#official_csm_angel)　人形惡魔，無法從外貌確定年齡
 - **補充說明**　[岸邊](https://watermelon0307.github.io/roles/?work=csm#official_csm_kishibe)　第一部約 50 多歲
 - **補充說明**　[三鷹朝](https://watermelon0307.github.io/roles/?work=csm#official_csm_asa)　第二部就讀第四東高中，確切歲數待核對
-- **待核對**　[帕瓦](https://watermelon0307.github.io/roles/?work=csm#official_csm_power)、[早川秋](https://watermelon0307.github.io/roles/?work=csm#official_csm_aki)、[瑪奇瑪](https://watermelon0307.github.io/roles/?work=csm#official_csm_makima)、[蕾塞](https://watermelon0307.github.io/roles/?work=csm#official_csm_reze)、[天使惡魔](https://watermelon0307.github.io/roles/?work=csm#official_csm_angel)
 
 ## [進擊的巨人](https://watermelon0307.github.io/roles/?work=aot) · 8 位
 
 - **卡片歲數**　[艾連](https://watermelon0307.github.io/roles/?work=aot#official_aot_eren) 15 歲、[米卡莎](https://watermelon0307.github.io/roles/?work=aot#official_aot_mikasa) 15 歲、[阿爾敏](https://watermelon0307.github.io/roles/?work=aot#official_aot_armin) 15 歲、[萊納](https://watermelon0307.github.io/roles/?work=aot#official_aot_reiner) 17 歲、[亞妮](https://watermelon0307.github.io/roles/?work=aot#official_aot_annie) 16 歲
 - **補充說明**　[里維](https://watermelon0307.github.io/roles/?work=aot#official_aot_levi)　850 年時已超過 30 歲，確切歲數未明
-- **待核對**　[艾爾文](https://watermelon0307.github.io/roles/?work=aot#official_aot_erwin)、[漢吉](https://watermelon0307.github.io/roles/?work=aot#official_aot_hange)
+- **補充說明**　[艾爾文](https://watermelon0307.github.io/roles/?work=aot#official_aot_erwin)　850 年時任調查兵團第十三任團長，確切歲數未明
+- **補充說明**　[漢吉](https://watermelon0307.github.io/roles/?work=aot#official_aot_hange)　850 年時任調查兵團分隊長，確切歲數未明
 
 ## [咒術迴戰](https://watermelon0307.github.io/roles/?work=jjk) · 11 位
 
-- **卡片歲數**　[五條悟](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_gojo) 28 歲、[夏油傑](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_geto) 16 歲、[虎杖悠仁](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_yuji) 15 歲、[伏黑惠](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_megumi) 15 歲、[乙骨憂太](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_yuta) 17 歲、[狗卷棘](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_inumaki) 16 歲、[七海建人](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_nanami) 28 歲、[釘崎野薔薇](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_nobara) 16 歲、[禪院真希](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_maki) 16 歲
+- **卡片歲數**　[五條悟](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_gojo) 28 歲、[夏油傑](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_geto) 16 歲、[虎杖悠仁](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_yuji) 15 歲、[伏黑惠](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_megumi) 15 歲、[乙骨憂太](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_yuta) 17 歲、[狗卷棘](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_inumaki) 16 歲、[七海建人](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_nanami) 28 歲、[禪院真希](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_maki) 16 歲
 - **補充說明**　[兩面宿儺](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_sukuna)　約千年前的平安時代已在世，寄宿時無可核實的現齡
-- **待核對**　[伏黑甚爾](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_toji)
+- **補充說明**　[釘崎野薔薇](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_nobara)　初到東京時 15 歲，當年 8 月 7 日才滿 16 歲（依生日推算）
+- **補充說明**　[伏黑甚爾](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_toji)　2006 年懷玉篇時已是伏黑惠的父親，出生年份未明
 
 ## [鬼滅之刃](https://watermelon0307.github.io/roles/?work=kny) · 22 位
 
 - **卡片歲數**　[竈門炭治郎](https://watermelon0307.github.io/roles/?work=kny#official_tanjiro) 15 歲、[竈門禰豆子](https://watermelon0307.github.io/roles/?work=kny#official_nezuko) 14 歲、[我妻善逸](https://watermelon0307.github.io/roles/?work=kny#official_zenitsu) 16 歲、[嘴平伊之助](https://watermelon0307.github.io/roles/?work=kny#official_inosuke) 15 歲、[栗花落香奈乎](https://watermelon0307.github.io/roles/?work=kny#official_kanao) 16 歲、[不死川玄彌](https://watermelon0307.github.io/roles/?work=kny#official_genya) 16 歲、[時透無一郎](https://watermelon0307.github.io/roles/?work=kny#official_muichiro) 14 歲、[冨岡義勇](https://watermelon0307.github.io/roles/?work=kny#official_giyu) 21 歲、[煉獄杏壽郎](https://watermelon0307.github.io/roles/?work=kny#official_rengoku) 20 歲、[胡蝶忍](https://watermelon0307.github.io/roles/?work=kny#official_shinobu) 18 歲、[宇髄天元](https://watermelon0307.github.io/roles/?work=kny#official_tengen) 23 歲、[甘露寺蜜璃](https://watermelon0307.github.io/roles/?work=kny#official_mitsuri) 19 歲、[伊黑小芭內](https://watermelon0307.github.io/roles/?work=kny#official_obanai) 21 歲、[不死川實彌](https://watermelon0307.github.io/roles/?work=kny#official_sanemi) 21 歲、[悲鳴嶼行冥](https://watermelon0307.github.io/roles/?work=kny#official_gyomei) 27 歲
+- **補充說明**　[鬼舞辻無慘](https://watermelon0307.github.io/roles/?work=kny#official_muzan)　生於平安時代，至大正時代已超過千歲
+- **補充說明**　[猗窩座](https://watermelon0307.github.io/roles/?work=kny#official_akaza)　人類時期名為狛治，生於江戶時代，確切歲數未明
+- **補充說明**　[黑死牟](https://watermelon0307.github.io/roles/?work=kny#official_kokushibo)　生於戰國時代，至大正時代已活了數百年
+- **補充說明**　[童磨](https://watermelon0307.github.io/roles/?work=kny#official_doma)　約 20 歲時從人類變成鬼，本篇實齡未明
+- **補充說明**　[妓夫太郎](https://watermelon0307.github.io/roles/?work=kny#official_gyutaro)　比妹妹墮姬年長，兄妹共列上弦之陸逾百年
 - **補充說明**　[墮姬](https://watermelon0307.github.io/roles/?work=kny#official_daki)　人類時期 13 歲
-- **待核對**　[鬼舞辻無慘](https://watermelon0307.github.io/roles/?work=kny#official_muzan)、[猗窩座](https://watermelon0307.github.io/roles/?work=kny#official_akaza)、[黑死牟](https://watermelon0307.github.io/roles/?work=kny#official_kokushibo)、[童磨](https://watermelon0307.github.io/roles/?work=kny#official_doma)、[妓夫太郎](https://watermelon0307.github.io/roles/?work=kny#official_gyutaro)、[獪岳](https://watermelon0307.github.io/roles/?work=kny#official_kaigaku)
+- **補充說明**　[獪岳](https://watermelon0307.github.io/roles/?work=kny#official_kaigaku)　以少年外貌出現，繼任上弦之陸時的確切歲數未明
 
 ## [黑執事](https://watermelon0307.github.io/roles/?work=blackbutler) · 5 位
 
 - **卡片歲數**　[謝爾](https://watermelon0307.github.io/roles/?work=blackbutler#official_ciel) 13 歲
-- **待核對**　[格雷爾](https://watermelon0307.github.io/roles/?work=blackbutler#official_grell)、[賽巴斯欽](https://watermelon0307.github.io/roles/?work=blackbutler#official_sebastian)、[斯內克](https://watermelon0307.github.io/roles/?work=blackbutler#official_snake)、[葬儀屋](https://watermelon0307.github.io/roles/?work=blackbutler#official_undertaker)
+- **補充說明**　[格雷爾](https://watermelon0307.github.io/roles/?work=blackbutler#official_grell)　重回死神派遣協會任職的時期，實際年歲未明
+- **補充說明**　[賽巴斯欽](https://watermelon0307.github.io/roles/?work=blackbutler#official_sebastian)　以成年執事的樣貌與謝爾相處，惡魔的實際年歲未明
+- **補充說明**　[斯內克](https://watermelon0307.github.io/roles/?work=blackbutler#official_snake)　1871 年 3 月 15 日生，1889 年約 17 至 18 歲（依漫畫日期推算）
+- **補充說明**　[葬儀屋](https://watermelon0307.github.io/roles/?work=blackbutler#official_undertaker)　離開死神派遣協會已有數十年，確切歲數未明

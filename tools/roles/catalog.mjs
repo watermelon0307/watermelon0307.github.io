@@ -5,9 +5,17 @@ import hub from '../../os/hub-data.js';
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 const packs = JSON.parse(read('tools/roles/series.json'));
+const worlds = JSON.parse(read('roles/worlds.json'));
 const encoded = read('index.app.js').match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
 const db = JSON.parse(Buffer.from(encoded, 'base64'));
-// 這兩部原有作品的正文僅限已選定的簡介。歲數沿用公開索引的年齡欄，其他設定不匯出。
+// 檢查尚未上架的角色，避免舊稿在下次匯出時重新進入圖鑑。
+const shortStory = /(?:日常|二創|原創|原创)短篇|｜二創故事/;
+for (const card of db.filter(c => c.fan && c.library)) {
+  assert(!card.showcase?.chapter, card.name + ' 角色卡仍含短篇');
+  assert.doesNotMatch(JSON.stringify(card), shortStory, card.name);
+}
+// 這兩部原有作品只公開簡介及核對過的年齡說明。
+const briefNotes = JSON.parse(read('tools/roles/brief-ages.json'));
 const briefs = {
   kny: { title: '鬼滅之刃', brief: true },
   blackbutler: { title: '黑執事', brief: true },
@@ -17,6 +25,7 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
   const { title, brief } = pack;
   assert(/^[a-z0-9_-]+$/.test(book));
   const md = read('docs/characters-' + book + '.md');
+  assert.doesNotMatch(md, shortStory, title);
   const sections = md.split(/^## /m).slice(1);
   assert(sections.length > 0, title);
   for (const section of sections) {
@@ -24,6 +33,10 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     const matches = db.filter(c => c.library && c.fan && c.source?.work === title && c.name === name);
     assert.equal(matches.length, 1, title + name);
     const [card] = matches;
+    if (pack.dialogues) {
+      assert.equal(card.showcase.dialogue.length, 3, name);
+      assert(section.includes('### 對話示例（二創）'), name);
+    }
     assert(/^official_[a-zA-Z0-9_-]+$/.test(card.id), card.id);
     const avatar = section.match(/^!\[.*?\]\(\.\.(\/avatars\/[\w.-]+)\)/m)?.[1] || '';
     if (avatar) assert(existsSync(new URL('.' + avatar, root)), avatar);
@@ -39,16 +52,45 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     const focus = pack.portraitFocus?.[key] ?? (side === 'left' ? 0 : side === 'right' ? 100 : 50);
     const age = card.data.age;
     if (age) assert(/^(?:約\s*)?\d{1,4}(?:\s*歲)?$/.test(age), name + ' 請確認可公開的歲數格式');
-    const note = !brief && card.showcase?.ageNote;
-    if (note) assert(section.includes(note), '公開設定集未列年齡說明 ' + name);
+    const note = card.showcase?.ageNote;
+    if (brief) {
+      assert.equal(note, briefNotes[card.id], name + ' 簡介年齡與核對清單不同');
+      assert(!(age && note), name + ' 簡介歲數與時期說明重複');
+    } else if (note) assert(section.includes(note), '公開設定集未列年齡說明 ' + name);
     const ageText = hub.fanAge(card.id, age, note);
+    const animeWorld = Boolean(worlds[book]?.anime);
+    assert.equal(card.showcase?.animeBook, animeWorld ? book : undefined, name + ' 動漫世界觀索引不同步');
     rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [], ...(brief ? {brief:true} : {}),
+      ...(animeWorld ? {animeWorld:true} : {}),
       ...(card.showcase?.edition ? {edition:card.showcase.edition} : {}),
       ...(ageText ? {ageText} : {}),
       tags: card.data.tags.core.filter(t => t !== title) });
   }
 }
 assert.equal(new Set(rows.map(r => r.id)).size, rows.length);
+for (const id of Object.keys(briefNotes)) assert(rows.some(c => c.brief && c.id === id), '核對清單中缺少對應簡介 ' + id);
+const editions = Object.entries(packs).filter(([, p]) => p.editions);
+for (const [book] of editions) assert(Object.hasOwn(worlds, book), book + ' 缺少遊戲世界觀');
+const notices = read('THIRD_PARTY_NOTICES.md');
+for (const book of Object.keys(worlds)) {
+  const pack = packs[book] || briefs[book];
+  assert(pack, '不明作品 ' + book);
+  assert.deepEqual(Object.keys(worlds[book]).sort(), pack.editions ? [...pack.editions].sort() : ['anime'], pack.title);
+  for (const [code, entry] of Object.entries(worlds[book])) {
+    if (code === 'anime') {
+      assert.equal(entry.name, pack.title);
+      assert(rows.some(c => c.book === book && c.animeWorld && !c.edition), book);
+    } else assert(rows.some(c => c.book === book && c.edition === code), code);
+    for (const field of ['name','period','place','group','event','scope','source','credit']) {
+      assert.equal(typeof entry[field], 'string', code + ' ' + field);
+      assert(entry[field].trim(), code + ' ' + field);
+    }
+    assert.equal(new URL(entry.source).protocol, 'https:');
+    assert(notices.includes('(' + entry.source + ')'), book + ' ' + code + ' 來源未登記');
+    const terms = Object.entries(entry.terms);
+    assert(terms.length >= 2 && terms.every(([term, meaning]) => term.trim() && meaning.trim()), code);
+  }
+}
 // 與「動漫」分頁採用相同的同作規則，包含同作品的小說和遊戲卡。
 const builtin = db.filter(c => c.library && c.fan);
 const anime = new Set(builtin.filter(c => ['anime','manga'].includes(c.source?.type)).map(c => c.source.work));

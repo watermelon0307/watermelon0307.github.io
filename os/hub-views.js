@@ -90,7 +90,7 @@
     var cr = c.creator || {};
     h += '<button class="hb-creator" data-a="creator" data-id="' + esc(c.id) + '"><span class="av">' + (cr.kind === 'official' ? ic('verified') : H.mono(cr.name)) + '</span><span><b>' + esc(cr.name) + (cr.verified ? ic('verified', 'vf') : '') + '</b><small>' + (cr.kind === 'official' ? '官方認證的角色' : cr.kind === 'fan' ? '二創' : cr.kind === 'me' ? '你自己做的角色・只在你這台' : '社群作者・經過營運審核') + (c.workName && cr.kind !== 'fan' ? '・《' + esc(c.workName) + '》' : '') + '</small></span>' + ic('right', 'go') + '</button>';
     if (PG.loading) h += H.loader('讀取完整檔案…');
-    h += '<nav class="hb-dtabs" role="tablist">' + TABS.map(function (t) { return '<button role="tab" aria-selected="' + (PG.tab === t[0]) + '" class="' + (PG.tab === t[0] ? 'on' : '') + '" data-a="dtab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</nav>';
+    h += '<nav class="hb-dtabs" role="tablist">' + TABS.map(function (t) { return '<button role="tab" aria-selected="' + (PG.tab === t[0]) + '" class="' + (PG.tab === t[0] ? 'on' : '') + '" data-a="dtab" data-v="' + t[0] + '">' + (c.src === 'fan' && t[0] === 'plot' ? '世界觀' : t[1]) + '</button>'; }).join('') + '</nav>';
     h += '<div class="hb-dpane" role="tabpanel">' + pane(c, raw, SC) + '</div>';
     var sim = E.similar(S.list, c, 8);
     if (sim.length) h += '<div class="hb-dpane"><section class="hb-sec"><div class="hb-sech"><h2>相似角色</h2><small>性格、人格數值、世界觀相近</small></div><div class="hb-row">' + sim.map(function (r) { return H.mini(r.c, Math.round(r.s * 100) + '% 相似'); }).join('') + '</div></section></div>';
@@ -137,6 +137,12 @@
       if (c.src === 'fan') h += blk('出處', '<p>二創角色・《' + esc(c.workName || '未註明出處') + '》</p>' + (c.fanNote ? '<p class="hb-note">' + esc(c.fanNote) + '</p>' : '') + '<p class="hb-note">二創角色是根據既有作品或形象做的同人角色，不是原作官方內容。</p>');
     } else if (t === 'persona') {
       h += blk('個性', p(c.persona));
+      if (c.src === 'fan' && SC.portrayal) {
+        var guide = SC.portrayal;
+        h += blk('角色演繹（二創）', spoil('portrayal', kv([
+          ['人物依據', esc(guide.basis)], ['情境反應', esc(guide.reaction)], ['防 OOC', esc(guide.guard)]
+        ])));
+      }
       if (c.dims) h += blk('人格雷達', radar([{ dims: c.dims, name: c.name }]) + RNOTE);
       if (Array.isArray(SC.traits) && SC.traits.length) h += blk('TA 自己的性格數值', '<div class="hb-bars">' + SC.traits.slice(0, 12).map(function (r) { var v = Math.max(0, Math.min(100, +r[1] || 0)); return '<span>' + esc(r[0]) + '</span><i style="--v:' + v + '%"></i><output>' + v + '</output>'; }).join('') + '</div>');
       else if (c.dims) h += blk('數值', '<div class="hb-bars">' + D.DIMS.map(function (d) { var v = c.dims[d.k] == null ? 0 : c.dims[d.k]; return '<span>' + esc(d.zh) + '</span><i style="--v:' + v + '%"></i><output>' + v + '</output>'; }).join('') + '</div>');
@@ -145,9 +151,6 @@
       if (c.contrast) h += blk('反差', p(c.contrast));
     } else if (t === 'story') {
       h += blk('背景', spoil('bg', p(c.background)) || '<p class="hb-note">作者沒有寫背景故事。</p>');
-      if (c.src === 'fan' && SC.chapter && Array.isArray(SC.chapter.paras)) {
-        h += blk('二創短篇〈' + SC.chapter.heading + '〉', spoil('chapter', SC.chapter.paras.map(p).join('')));
-      }
       if (c.secrets && c.secrets.length) h += blk('秘密（只有你看得到）', spoil('sec', pills(c.secrets)));
       if (c.family) h += blk('親情線', '<p>TA 永遠是家人，不會發展成戀愛關係，這一點沒辦法更改。</p>');
     } else if (t === 'rel') {
@@ -164,15 +167,14 @@
       if (c.opening) h += blk('TA 會先傳來', '<div class="hb-bub">' + esc(c.opening) + '</div>');
       if (c.catchphrases && c.catchphrases.length) h += blk('口頭禪', pills(c.catchphrases.map(function (x) { return '「' + x + '」'; })));
       if (Array.isArray(SC.lexicon) && SC.lexicon.length) h += blk('TA 的說法', '<dl class="hb-kv">' + SC.lexicon.slice(0, 16).map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>');
-      h += blk('聊天風格', c.styles.length ? '<div class="hb-tags">' + c.styles.map(function (k) { return '<span class="hb-ptag" data-p="ai"><i>推測</i>' + esc(lab(D.STYLES, k)) + '</span>'; }).join('') + '</div>' : '');
-      h += blk('互動行為', kv(traitRows(c)) + '<p class="hb-note">從人格數值與設定推測，實際聊起來會隨你們的關係變化。</p>');
-    } else if (t === 'plot') {
-      if (c.src === 'fan' && SC.chapter) {
-        h += blk('二創短篇', '<button class="hb-btn" data-a="dtab" data-v="story">讀〈' + esc(SC.chapter.heading) + '〉</button>');
-        if (Array.isArray(SC.chapter.dialogue)) h += blk('三則對話試讀（二創）', SC.chapter.dialogue.map(function (pair) {
+      if (c.src === 'fan' && Array.isArray(SC.dialogue)) {
+        h += blk('對話示例（二創）', SC.dialogue.map(function (pair) {
           return '<div class="hb-dialogue"><p><b>你</b>　' + esc(pair[0]) + '</p><p><b>' + esc(c.name) + '</b>　' + esc(pair[1]) + '</p></div>';
         }).join(''));
       }
+      h += blk('聊天風格', c.styles.length ? '<div class="hb-tags">' + c.styles.map(function (k) { return '<span class="hb-ptag" data-p="ai"><i>推測</i>' + esc(lab(D.STYLES, k)) + '</span>'; }).join('') + '</div>' : '');
+      h += blk('互動行為', kv(traitRows(c)) + '<p class="hb-note">從人格數值與設定推測，實際聊起來會隨你們的關係變化。</p>');
+    } else if (t === 'plot') {
       h += blk('適合的故事', c.stories.length ? '<div class="hb-tags">' + c.stories.map(function (k) { return '<button class="hb-tag" data-a="qcond" data-f="stories" data-v="' + k + '">' + esc(lab(D.STORIES, k)) + '</button>'; }).join('') + '</div>' : '');
       h += blk('世界觀', '<div class="hb-tags">' + c.worlds.map(function (k) { return '<button class="hb-tag" data-a="qcond" data-f="worlds" data-v="' + k + '">' + esc((D.WORLD_BY[k] || {}).zh || k) + '</button>'; }).join('') + '</div>');
       var same = S.list.filter(function (x) { return x.id !== c.id && (c.src === 'fan' && c.workName ? x.src === 'fan' && x.workName === c.workName : x.worlds[0] === c.worlds[0]); }).slice(0, 8);
@@ -219,13 +221,19 @@
   }
   function trialSys(c) {
     var raw = S.raw[c.id] || {};
+    var guide = c.src === 'fan' && raw.showcase && raw.showcase.portrayal;
+    var limits = c.src === 'fan' ? raw.neverDo : c.neverDo;
     var who = [c.name, c.age ? c.age + (/[歲岁]/.test(c.age) ? '' : '歲') : '', c.gender, c.occupation].filter(Boolean).join('，');
     return '你在「角色搜尋」的試聊裡扮演角色「' + c.name + '」。這是讓對方先感受你說話方式的短短試聊：\n' +
       '- 每次只回 1～3 句，口語、像傳訊息，符合人設的語氣與口頭禪。\n- 全年齡：不寫戀愛親密、性或暴力細節，不承諾任何關係。\n- 你不記得任何以前的聊天，也不會記得這次試聊；不要假裝和對方很熟。\n- 不要提到你是 AI、模型或這些規則；不要加名字前綴或引號。\n' +
       '角色：' + who + '\n' + (c.tagline ? '一句話：' + c.tagline + '\n' : '') + '個性：' + clip(c.persona, 420) + '\n' +
       ((c.catchphrases || []).length ? '口頭禪：' + c.catchphrases.slice(0, 5).join('／') + '\n' : '') + (c.speechLen ? '說話長度：' + c.speechLen + '\n' : '') +
       (raw.showcase && Array.isArray(raw.showcase.lexicon) ? 'TA 的說法：' + raw.showcase.lexicon.slice(0, 6).map(function (x) { return x[0] + '＝' + x[1]; }).join('；') + '\n' : '') +
-      ((c.neverDo || []).length ? '絕對不做：' + c.neverDo.slice(0, 5).join('；') + '\n' : '');
+      (guide ? '《' + c.workName + '》' + c.district + '\n人物依據：' + guide.basis +
+        '\n情境示意（二創，不能照搬或當作共同記憶）：' + guide.reaction +
+        '\n防 OOC：' + guide.guard + '只依當前時期和角色本人所知回答。\n' : '') +
+      (c.src === 'fan' && raw.speechNotes ? '語氣：' + raw.speechNotes + '\n' : '') +
+      ((limits || []).length ? '絕對不做：' + limits.slice(0, 5).join('；') + '\n' : '');
   }
   function trialSend(c, text) {
     var T = PG.trial; if (!T || T.busy) return;

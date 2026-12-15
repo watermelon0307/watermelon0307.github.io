@@ -34,7 +34,8 @@ try {
     localStorage.setItem('warmth.intro.settings',JSON.stringify({v:3,theme:'gothic'}));
     localStorage.setItem('warmth.intro.seen','1');
     localStorage.setItem('warmth.create.auto','off');
-    localStorage.setItem('yowen_session',JSON.stringify({id:sessionStorage.getItem('testAccount')||'u_test',login:'tester',nick:'測試'}));
+    const account = sessionStorage.getItem('testAccount') || JSON.stringify({id:'u_test',login:'tester',nick:'測試'});
+    localStorage.setItem('yowen_session',account);
     if(location.search.includes('opening_test')){
       sessionStorage.removeItem('warmth.intro.session');
       localStorage.setItem('warmth.intro.pick','1');
@@ -333,15 +334,19 @@ try {
   const first=await resumeData('u_test')
   assert.ok(first)
   await page.evaluate(()=>{
-    sessionStorage.setItem('testAccount','u_second')
-    localStorage.setItem('yowen_session',JSON.stringify({id:'u_second'}))
+    // 本機登入依賴 id 和 login，切換當下與重新載入必須使用同一個有效帳號。
+    const account=JSON.stringify({id:'u_second',login:'second',nick:'測試二'})
+    sessionStorage.setItem('testAccount',account)
+    localStorage.setItem('yowen_session',account)
   })
+  assert.equal(await page.evaluate(()=>YowenID.session().id),'u_second','切換時須有完整本機登入狀態')
   await menu.click()
   await workspace.click()
   await resume.click()
   assert.equal(await resumeData('u_second'),null)
   await page.reload()
   await page.locator('.wos-win.top.ready[data-page=Home]').waitFor()
+  assert.equal(await page.evaluate(()=>YowenID.session().id),'u_second')
   assert.equal(await resumeData('u_test'),first)
   await page.evaluate(()=>WarmthOS.nav('Main.dc.html'))
   await page.locator('.wos-win.top.ready[data-page=Main]').waitFor()
@@ -353,6 +358,7 @@ try {
   await page.evaluate(()=>sessionStorage.removeItem('testAccount'))
   await page.reload()
   await page.locator('.wos-free.top.ready[data-page=Notes]').waitFor({timeout:15000})
+  assert.equal(await page.evaluate(()=>YowenID.session().id),'u_test')
   assert.deepEqual(await front.boundingBox(),last)
   console.log('✓ account change, stale desktop rejected, independent resume')
   await menu.click()

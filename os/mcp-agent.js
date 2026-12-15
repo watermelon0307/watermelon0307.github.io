@@ -258,12 +258,13 @@
       const ms = Math.round(performance.now() - t0);
       let txt = String((r && r.text) || "").trim();
       if (!txt && r && r.structured) { try { txt = JSON.stringify(r.structured); } catch { txt = ""; } }
-      M.log({ kind: "call", sid: s.id, tool: t.name, need: t.need, ok: !!r.ok, note: "聊天：" + name + "。" + clip(txt, 100) });
-      addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: t.name, ms, ok: !!r.ok, note: clip(txt, 140), cid });
+      const summary = M.privateQQ && M.privateQQ(t) ? (r.ok ? "已取得回應" : "服務回報失敗") : txt;
+      M.log({ kind: "call", sid: s.id, tool: t.name, need: t.need, ok: !!r.ok, note: "聊天：" + name + "。" + clip(summary, 100) });
+      addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: t.name, ms, ok: !!r.ok, note: clip(summary, 140), cid });
       // 結果裡有抖音影片（os/douyin-together.js）：交給 TA 的換成整理過的清單（原本是幾十萬字 JSON 的前 1500 字），聊天裡另外留一張可以點開一起看的卡片
       const dy = r.ok && !builtin && DY() ? DY().pick(r) : [];
       if (dy.length) return { label, st: "done", text: DY().summary(dy, RES_MAX - 60), small: name + " 用了「" + label + "」：找到 " + dy.length + " 支抖音影片", args, dy, tool: t.name };
-      const short = clip(txt.split("\n")[0], 36);
+      const short = clip(summary.split("\n")[0], 36);
       return { label, st: r.ok ? "done" : "fail", text: clip(txt, RES_MAX) || "（沒有回傳內容）", small: r.ok ? name + " 用了「" + label + "」" + (short ? "：" + short : "") : "「" + label + "」回報失敗" + (short ? "：" + short : ""), args };
     } catch (e) {
       const ms = Math.round(performance.now() - t0), why = (e && e.message) || "沒做成";
@@ -412,7 +413,7 @@
         (o.high ? `<p class="ywm-warn">${esc(M.actionWarning ? M.actionWarning(o.t) : "請先核對這次操作的內容。")}</p>` : "") +
         `<dl class="ywm-dl"><dt>服務</dt><dd>${esc(o.sname || "MCP")}</dd><dt>工具</dt><dd><code>${esc(o.t.name)}</code>${o.t.title && o.t.title !== o.t.name ? " " + esc(o.t.title) : ""}</dd>` +
         `<dt>類別</dt><dd>${esc(need)}</dd>` + (to.length ? `<dt>${M && M.moderate(o.t) ? "對誰做" : "操作對象"}</dt><dd>${esc(to.join("、"))}</dd>` : "") +
-        `<dt>參數</dt><dd><pre class="ywm-pre">${esc(argsView(o.args))}</pre></dd></dl>` +
+        `<dt>參數</dt><dd><pre class="ywm-pre">${esc(o.t.name === "send_qqbot_message" ? JSON.stringify(o.args, null, 2) : argsView(o.args))}</pre></dd></dl>` +
         `<div class="ywm-act"><button type="button" class="ywm-b ghost" data-a="no">不要</button><button type="button" class="ywm-b p" data-a="yes">確認這一次</button></div>` +
         `<p class="ywm-foot">按了確認才會真的送出去；結果會交給 ${esc(c.name)}，聊天裡也會留一行小字。權限在「萬物互聯 › 角色權限」改。</p></div>`;
       stage.appendChild(el);

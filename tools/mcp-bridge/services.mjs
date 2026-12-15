@@ -36,6 +36,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { qqConfig } from './qqbot.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BRIDGE = join(HERE, 'bridge.mjs');
@@ -195,6 +196,29 @@ export const SERVICES = {
     need: ['uv sync --python 3.12 --no-dev', 'QQ 開放平台機器人憑證，或填入該專案的 .env（會優先使用）'],
     cmd: (o) => [o.py, '-m', 'qq_bot_mcp.cli', '--mode', 'all']
   },
+  'telppa-qqbot': {
+    name: 'QQBot 好友私訊（telppa/QQBot ＋ NapCat，非官方）',
+    repo: 'https://github.com/telppa/QQBot',
+    port: 8808, keys: ['WARMTH_QQ', 'WARMTH_NAPCAT_TOKEN', 'WARMTH_QQ_FRIENDS'],
+    need: ['填入登入帳號和允許的好友 QQ 號，多位好友用逗號分隔', '本機 NapCat 正向 WebSocket（預設 3001）',
+      '選填：Windows 設 WARMTH_QQBOT_DIR 直接使用原庫與 AutoHotkey v1.1，未設時用 Node.js 22 以上直連'],
+    cmd: () => [process.execPath, join(HERE, 'qqbot.mjs')],
+    env: ({ env, platform, token }) => {
+      if (token && !token.trim()) return '請填入橋接器 Token';
+      if (token.trim() === env.WARMTH_NAPCAT_TOKEN.trim()) return '橋接器和 NapCat 請使用不同的 Token';
+      try { qqConfig(env); } catch (e) { return e.message; }
+      const extra = {};
+      for (const key of ['WARMTH_NAPCAT_PORT', 'WARMTH_QQ_IMAGE_HOSTS']) if (env[key]) extra[key] = env[key];
+      if (env.WARMTH_QQBOT_DIR) {
+        if (platform !== 'win32') return 'AutoHotkey 版只支援 Windows，其他系統請取消 WARMTH_QQBOT_DIR 改用 Node.js 直連';
+        const dir = resolve(env.WARMTH_QQBOT_DIR);
+        if (!existsSync(join(dir, 'Lib', 'NapCat.ahk'))) return 'WARMTH_QQBOT_DIR 裡找不到 Lib/NapCat.ahk';
+        extra.WARMTH_QQBOT_DIR = dir;
+        if (env.WARMTH_AUTOHOTKEY) extra.WARMTH_AUTOHOTKEY = env.WARMTH_AUTOHOTKEY;
+      }
+      return extra;
+    }
+  },
   baidu: {
     name: '百度地圖（官方 Python 版）',
     repo: 'https://github.com/baidu-maps/mcp',
@@ -266,7 +290,7 @@ export function plan(argv, env, platform = process.platform) {
     }
     // Windows 上通常只有 python（python3 會打開 Microsoft Store 的空殼）
     const py = env.WARMTH_PYTHON || (s.venv && abs && venvPy(abs)) || (platform === 'win32' ? 'python' : 'python3');
-    const o = { dir: abs, py, env };
+    const o = { dir: abs, py, env, platform, token };
     const extra = s.env ? s.env(o) : {};
     if (typeof extra === 'string') { errors.push(n + '：' + extra); continue; }
     const warn = s.check ? s.check(abs) : '';

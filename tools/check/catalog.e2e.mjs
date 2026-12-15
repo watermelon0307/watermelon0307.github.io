@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 const base = new URL('../../', import.meta.url);
 const list = JSON.parse(readFileSync(new URL('roles/catalog.json', base)));
+const worlds = JSON.parse(readFileSync(new URL('roles/worlds.json', base)));
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
 const origin = 'https://warmth.test';
@@ -27,6 +28,7 @@ try {
       assert.equal(await page.locator('#name').innerText(), name);
       const story = await page.locator('#story').innerText();
       assert.match(story, /故事背景[\s\S]+人格與內心/);
+      assert.doesNotMatch(story, /日常短篇|二創短篇|｜二創故事/);
       if (brief) {
         assert.match(await page.locator('#bio').innerText(), /二創簡介/);
         assert.doesNotMatch(story, /防 OOC|systemExtra|voiceSamples/);
@@ -46,13 +48,27 @@ try {
         await page.locator('a.series[href="?work=' + book + '"]').click();
         await page.waitForSelector('.card[href="#' + group[0].id + '"]');
         assert.deepEqual(await page.locator('.card h2').allTextContents(), group.map(c => c.name));
+        assert.deepEqual(await page.locator('.card-age').allTextContents(), group.map(c => '年齡　' + (c.ageText || '本篇歲數待核對')));
         for (const c of group) {
           await page.locator('.card[href="#' + c.id + '"]').click();
           await view(c.name, c.brief);
           const actual = await page.evaluate(async () => {
             const pic = document.querySelector('#bio img');
             if (pic) await pic.decode();
+            const text = document.querySelector('#story');
+            const full = text.innerText;
+            const ids = () => Array.from(document.querySelectorAll('#people a'), a => a.hash).join(',');
+            const links = ids();
+            document.querySelector('[data-read=story]').click();
+            const excerpt = text.innerText;
+            const onlyBackground = text.querySelectorAll('h3').length === 1 &&
+              text.querySelector('h3').innerText === '故事背景' &&
+              document.querySelector('#relations').hidden && !document.querySelector('#people a') &&
+              excerpt.split('故事背景').slice(1).join('故事背景').trim() ===
+                full.split('人格與內心')[0].split('故事背景').slice(1).join('故事背景').trim();
+            document.querySelector('[data-read=all]').click();
             return {
+              onlyBackground, restored: full === text.innerText && links === ids(),
               image: pic?.getAttribute('src') || '', age: document.querySelector('#bio .age').textContent,
               work: document.querySelector('.same-work').getAttribute('href'),
               people: Array.from(document.querySelectorAll('#people a'), a => [a.hash, a.querySelector('strong').textContent]),
@@ -60,6 +76,7 @@ try {
             };
           });
           assert.equal(actual.work, '?work=' + book, c.name);
+          assert(actual.onlyBackground && actual.restored, c.name+' 背景模式與還原');
           assert.equal(actual.image, c.avatar, c.name);
           assert.equal(actual.age, '年齡　' + (c.ageText || '本篇歲數待核對'), c.name);
           assert.deepEqual(actual.people, actual.story, c.name);
@@ -80,10 +97,69 @@ try {
       }
       assert.equal(count, list.length);
       assert.deepEqual(errors, []);
-      console.log(width + 'px 逐卡試讀通過，共 ' + count + ' 位，' + images + ' 張圖，' + ages + ' 筆年齡或時期資料，' + links + ' 個人物連結');
+      console.log(width + 'px 逐卡檢查及背景切換通過，共 ' + count + ' 位，' + images + ' 張圖，' + ages + ' 筆年齡或時期資料，' + links + ' 個人物連結');
       await page.close();
       continue;
     }
+    const typeTab = type => page.locator('#media button[data-type="'+type+'"]');
+    const ageList = group => group.map(c=>'年齡　'+(c.ageText || '本篇歲數待核對'));
+    const games = list.filter(c=>c.edition);
+    const gameNames = [...new Set(games.map(c=>c.title))];
+    const showsByTitle = [...new Set(list.filter(c=>!c.edition).map(c=>c.title))];
+    await page.goto(origin+'/roles/?type=game&read=story');
+    await page.waitForSelector('.series');
+    assert.equal(await typeTab('game').getAttribute('aria-pressed'),'true');
+    assert.deepEqual(await page.locator('.series h2').allTextContents(),gameNames);
+    assert.deepEqual((await page.locator('#work option').allTextContents()).slice(1),gameNames);
+    await page.locator('.series img').evaluateAll(images=>Promise.all(images.map(i=>i.decode())));
+    await shot('games');
+    await page.locator('.series[href*="work=persona"]').click();
+    await page.waitForSelector('.card-age');
+    assert.deepEqual(await page.locator('.card-age').allTextContents(),ageList(games.filter(c=>c.book==='persona')));
+    await page.locator('#editions button').filter({hasText:'P5R'}).click();
+    await page.reload();
+    await page.waitForSelector('.card-age');
+    assert.deepEqual(await page.locator('.card-age').allTextContents(),ageList(games.filter(c=>c.edition==='P5R')));
+    assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),'P5R');
+    await page.locator('.card img').evaluateAll(images=>Promise.all(images.map(i=>i.decode())));
+    await shot('game-ages');
+    await page.locator('a[href="#official_persona_ren"]').click();
+    await page.waitForSelector('#story h3');
+    assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
+    assert.match(await page.locator('.same-work').getAttribute('href'),/type=game&read=story/);
+    await page.locator('[data-read=all]').click();
+    assert.doesNotMatch(await page.locator('.same-work').getAttribute('href'),/read=/);
+    await page.locator('#back').click();
+    await page.locator('#reader').waitFor({state:'hidden'});
+    assert(!new URL(page.url()).searchParams.has('read'));
+    assert.equal(new URL(page.url()).searchParams.get('edition'),'P5R');
+    await page.goForward();
+    await view('雨宮蓮');
+    await page.goBack();
+    await page.locator('#reader').waitFor({state:'hidden'});
+    await page.locator('#guard').click();
+    assert.equal(await page.locator('.card-age,.tags').count(),0);
+    assert(!await page.locator('.card').evaluateAll(links=>links.some(l=>l.getAttribute('aria-label').includes('年齡'))));
+    await page.locator('#guard').click();
+    await typeTab('anime').press('Enter');
+    assert.deepEqual(await page.locator('.series h2').allTextContents(),showsByTitle);
+    assert.equal(await page.locator('#work').inputValue(),'');
+    assert(await page.locator('#editions').isHidden());
+    assert.equal(new URL(page.url()).search,'?type=anime');
+    await page.locator('#query').fill('千秋');
+    assert.equal(await page.locator('a[href="#official_dr_chiaki"]').count(),0);
+    await typeTab('game').click();
+    assert.equal(await page.locator('a[href="#official_dr_chiaki"]').count(),1);
+    await page.locator('#reset').click();
+    await page.selectOption('#work','彈丸論破系列');
+    await page.locator('#editions button').filter({hasText:'SDR2'}).click();
+    assert.deepEqual(await page.locator('.card-age').allTextContents(),ageList(games.filter(c=>c.edition==='SDR2')));
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+    await typeTab('').click();
+    assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),'SDR2');
+    await page.locator('#reset').click();
+    assert.equal(await page.locator('.series').count(),gameNames.length+showsByTitle.length);
+    console.log(width+'px 動漫與遊戲分類、人物清單年齡、分類搜尋、回到全部、劇透與閱讀連結通過');
     await page.goto(origin + '/roles/#official_dali_libing');
     await view('李餅');
     assert.equal(await page.locator('#bio .age').innerText(),'年齡　本篇歲數待核對');
@@ -205,13 +281,37 @@ try {
           await page.waitForSelector('.card');
           assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),code);
           assert.deepEqual(await page.locator('.card h2').allTextContents(),members.map(c=>c.name));
+          const entry = worlds[book][code];
+          const summary = page.locator('#world summary');
+          assert.equal(await page.locator('#world details[open]').count(),0);
+          await summary.press('Enter');
+          await page.locator('#world h2').waitFor();
+          const content = await page.locator('#world').innerText();
+          for (const text of [entry.name,entry.period,entry.place,entry.group,entry.event,entry.scope,...Object.keys(entry.terms)]) {
+            assert(content.includes(text),code+' '+text);
+          }
+          assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
+          assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+          if (code==='P5R' || code==='SDR2') {
+            await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
+            await shot('world-'+code);
+            if (width===390) {
+              await page.setViewportSize({width:320,height:720});
+              assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+                getComputedStyle(document.querySelector('#world .terms')).display==='block'));
+              await page.setViewportSize({width,height:844});
+            }
+          }
+          await summary.click();
           await page.locator('.card').first().click();
           await view(members[0].name);
+          assert.equal(await page.locator('#bio .edition-link').getAttribute('href'),origin+'/roles/?work='+book+'&edition='+code+'&world=1');
           await page.keyboard.press('Escape');
           await page.locator('dialog').waitFor({state:'hidden'});
           assert.equal(await page.locator('.card').count(),n);
         }
         await page.locator('#editions').getByRole('button',{name:'全部',exact:true}).click();
+        assert.equal(await page.locator('#world details').count(),0);
         assert.equal(await page.locator('.card').count(),group.length);
         assert(!new URL(page.url()).searchParams.has('edition'));
         if (book==='persona') {
@@ -228,30 +328,171 @@ try {
     for (const [id, name, age] of [
       ['official_dinghai_chenxing','陳星','16 歲'],
       ['official_lxh_wuxian','無限','437 歲'],
+      ['official_lxh_nezha','哪吒','本篇歲數待核對'],
+      ['official_feiren_nezha','哪吒','三千多歲，本作以小學生的樣貌生活'],
+      ['official_sseven_thirteen','梅花十三','人物條目列 17 歲，未標明對應季度'],
+      ['official_btr_hitori','後藤一里','秀華高中一年級，秋季文化祭時約 15 歲（依學年與生日推算）'],
+      ['official_btr_kikuri','廣井菊里','人物資料列 25 至 27 歲，動畫文化祭當年的確切歲數未明'],
+      ['official_hgsn_yoshiki','辻中佳紀','高中二年級，夏季約 16 至 17 歲（依學年推算）'],
+      ['official_hgsn_hikaru','忌堂光','以高二學生的外貌生活，約半年前回村，實際存在時間未明'],
+      ['official_keion_yui','平澤唯','高三畢業典禮時約 18 歲（依學年與生日推算）'],
+      ['official_keion_azusa','中野梓','學姊畢業時為高二，約 17 歲（依學年與生日推算）'],
+      ['official_knw_taki','立花瀧','作品條目列 2016 年的瀧為 17 歲，當時高二'],
+      ['official_knw_mitsuha','宮水三葉','作品條目列 2013 年的三葉為 17 歲，當時高二'],
+      ['official_kavatar_yexiu','葉修','原著開篇 25 歲，本卡取動畫第八賽季退役後'],
+      ['official_foxmatch_honghong','塗山紅紅','人物條目列 600 歲以上，未標明月紅篇回憶當時的歲數'],
+      ['official_mdzs_wangji','藍忘機','6 歲時母親離世，完結篇的歲數未明'],
       ['official_lxh_fengxi','風息','第一部電影時約兩百多歲，本人也記不清確切歲數'],
       ['official_sngx_wuxin','無心','5 歲成為質子，依十二年之約推算，第一季末約 17 歲'],
       ['official_hsl_shio','神戶鹽','8 歲'],
       ['official_dn_light','夜神月','18 歲（動畫第 15 話推算）'],
+      ['official_jjk_nobara','釘崎野薔薇','初到東京時 15 歲，當年 8 月 7 日才滿 16 歲（依生日推算）'],
+      ['official_jjk_toji','伏黑甚爾','2006 年懷玉篇時已是伏黑惠的父親，出生年份未明'],
+      ['official_aot_hange','漢吉','850 年時任調查兵團分隊長，確切歲數未明'],
+      ['official_csm_aki','早川秋','比電次早 3 年進入公安，確切年齡未明'],
+      ['official_kami_mizuki','瑞希','以少年外貌現身的白蛇神使，實際年歲未明'],
+      ['official_aod_eddie','艾迪','地下四樓的少年，與 13 歲的瑞吉兒年紀相近，確切歲數未明'],
       ['official_yiren_baobao','馮寶寶','外貌約 18 歲，實際歲數不明'],
       ['official_baiyao_moya','磨牙','小說出場描寫約 6 至 7 歲，動畫本篇歲數待核對'],
       ['official_vein','Vein','約 25 歲'],
+      ['official_doma','童磨','約 20 歲時從人類變成鬼，本篇實齡未明'],
+      ['official_muzan','鬼舞辻無慘','生於平安時代，至大正時代已超過千歲'],
+      ['official_snake','斯內克','1871 年 3 月 15 日生，1889 年約 17 至 18 歲（依漫畫日期推算）'],
+      ['official_undertaker','葬儀屋','離開死神派遣協會已有數十年，確切歲數未明'],
       ['official_daki','墮姬','人類時期 13 歲']
     ]) {
       await page.goto(origin + '/roles/#' + id);
-      await view(name,id === 'official_daki');
+      await view(name,Boolean(list.find(c => c.id === id).brief));
       assert.equal(await page.locator('#bio .age').innerText(),'年齡　' + age);
+      const profile = (await page.locator('#story').innerText()).split('故事背景')[0];
+      assert(!profile.split(/[\n·]/).some(field => field.trim() === age), name + ' 年齡重複');
+      if (name === '漢吉') assert.match(profile, /分隊長[\s\S]*生日 9 月 5 日 · 身高 170 公分 · 日語配音 朴璐美/);
+      if (name === '釘崎野薔薇') assert.match(profile, /一年級生[\s\S]*生日 8 月 7 日 · 日語配音 瀬戸麻沙美/);
+      if (name === '早川秋') assert.match(profile, /電次的前輩[\s\S]*日語配音 坂田将吾/);
       if (name === '陳星') await shot('age');
       if (name === '無限') await shot('wuxian');
       if (name === '無心') await shot('estimate');
       if (name === '夜神月') await shot('period');
+      if (name === '早川秋') await shot('aki');
+      if (name === '釘崎野薔薇') await shot('nobara');
+      if (name === '童磨') await shot('doma');
+      if (name === '葉修') await shot('yexiu');
+      if (name === '梅花十三') await shot('thirteen');
+      if (name === '後藤一里') {
+        await page.locator('[data-read=story]').click();
+        assert.match(await page.locator('#story').innerText(), /颱風夜[\s\S]+秀華文化祭[\s\S]+滑音/);
+        assert.doesNotMatch(await page.locator('#story').innerText(), /自我介紹|情境反應|演繹|說話風格/);
+        await shot('hitori');
+        await page.locator('[data-read=all]').click();
+      }
+      if (name === '斯內克') await shot('snake');
+      if (name === '中野梓') {
+        await page.locator('[data-read=story]').click();
+        const text = await page.locator('#story').innerText();
+        assert.match(text,/迎新演奏[\s\S]*二年級[\s\S]*畢業當天[\s\S]*天使にふれたよ！/);
+        assert.doesNotMatch(text,/二創語氣|對話示例|角色演繹|說話風格|防 OOC|大學篇|就任部長/);
+        await shot('azusa');
+        await page.locator('[data-read=all]').click();
+      }
+      if (name === '忌堂光') {
+        await page.locator('[data-read=story]').click();
+        const text = await page.locator('#story').innerText();
+        assert.match(text,/忌堂光本人[\s\S]*山裡的另一個存在[\s\S]*ヒカル[\s\S]*暮林/);
+        assert.doesNotMatch(text,/二創語氣|對話示例|角色演繹|說話風格|防 OOC/);
+        await shot('hikaru');
+        await page.locator('[data-read=all]').click();
+      }
       await page.locator('#back').click();
     }
     const guard = page.locator('#guard');
+    const direct = origin + '/roles/?work=dr&edition=SDR2&world=1';
+    let worldLoads=0;
+    await page.route('**/roles/worlds.json', route => ++worldLoads===1 ? route.fulfill({status:503,body:''}) : route.fallback());
+    await page.goto(direct);
+    await page.getByRole('button',{name:'重試',exact:true}).click();
+    await page.locator('#world h2').waitFor();
+    assert.equal(worldLoads,2);
+    assert.equal(await page.locator('#world h2').innerText(),worlds.dr.SDR2.name);
+    await guard.click();
+    assert.equal(await page.locator('#world').textContent(),'');
+    await page.reload();
+    await page.waitForSelector('.card');
+    assert.equal(worldLoads,2);
+    assert.equal(await page.locator('#world details').count(),0);
+    await guard.click();
+    await page.locator('#world summary').click();
+    await page.locator('#world h2').waitFor();
+    assert.equal(worldLoads,3);
+    await page.locator('#editions button').filter({hasText:'DRV3'}).click();
+    assert.equal(await page.locator('#world details[open]').count(),0);
+    assert(!new URL(page.url()).searchParams.has('world'));
+    assert(!((await page.locator('#world').textContent()).includes(worlds.dr.SDR2.name)));
+    await page.locator('#reset').click();
+    console.log(width+'px 六個遊戲版本的世界觀、直連、來源、重試與劇透保護通過');
+    const shows = Object.entries(worlds).filter(([, entry]) => entry.anime);
+    for (const book of new Set(list.filter(c=>!c.edition).map(c=>c.book))) {
+      assert(worlds[book]?.anime, book);
+    }
+    for (const [book, {anime:entry}] of shows) {
+      const group = list.filter(c => c.book === book);
+      assert(group.length && group.every(c => c.animeWorld && !c.edition), book);
+      await page.selectOption('#work',entry.name);
+      assert(await page.locator('#editions').isHidden());
+      assert.equal(await page.locator('#world details[open]').count(),0);
+      await page.locator('#world summary').press('Enter');
+      await page.locator('#world h2').waitFor();
+      const content = await page.locator('#world').innerText();
+      for (const field of [entry.name,entry.period,entry.place,entry.group,entry.event,entry.scope,...Object.entries(entry.terms).flat()]) {
+        assert(content.includes(field),book+' '+field);
+      }
+      assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
+      assert.equal(await page.locator('.card').count(),group.length);
+      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw'].includes(book)) {
+        await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
+        await shot('world-'+book);
+      }
+      await page.locator('.card').first().click();
+      await view(group[0].name,Boolean(group[0].brief));
+      assert.equal(await page.locator('#bio .edition-link').getAttribute('href'),origin+'/roles/?work='+book+'&world=1');
+      await page.keyboard.press('Escape');
+      await page.locator('dialog').waitFor({state:'hidden'});
+    }
+    assert.equal(worldLoads,3);
+    await page.selectOption('#work','時光代理人');
+    await page.locator('.card[href="#official_litianxi"]').click();
+    await view('李天希');
+    assert.match(await page.locator('#story').innerText(),/互動情境\s+平行日常/);
+    await page.locator('[data-read=story]').click();
+    assert.doesNotMatch(await page.locator('#story').innerText(),/圖書車|平行日常|互動情境/);
+    assert.match(await page.locator('#story').innerText(),/日語配音/);
+    await page.locator('[data-read=all]').click();
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({state:'hidden'});
+    const showUrl = origin + '/roles/?work=ave&world=1';
+    await page.goto(showUrl);
+    await page.locator('#world h2').waitFor();
+    assert.equal(await page.locator('#world h2').innerText(),worlds.ave.anime.name);
+    assert.equal(worldLoads,4);
+    await guard.click();
+    await page.reload();
+    await page.waitForSelector('.card');
+    assert.equal(await page.locator('#world details').count(),0);
+    await page.locator('.card').first().click();
+    await page.locator('#reveal').click();
+    await view('豐川祥子');
+    assert.equal(await page.locator('#bio .edition-link').count(),0);
+    assert.equal(worldLoads,4);
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({state:'hidden'});
+    await guard.click();
+    await page.locator('#reset').click();
+    assert.equal(await page.locator('#world details').count(),0);
+    console.log(width+'px '+shows.length+' 部動漫的世界觀、詞彙、直連、來源、快取及單張劇透保護通過');
     const suppressed = async name => {
       await page.locator('dialog[open] #reveal').waitFor();
       assert.equal(await page.locator('#name').innerText(),name);
       assert.equal(await page.locator('.tags, #bio .age, #story > *, #people a').count(),0);
-      for (const id of ['#relations','#story','#source']) assert(await page.locator(id).isHidden());
+      for (const id of ['#relations','#story','#source','#reading']) assert(await page.locator(id).isHidden());
     };
     await guard.click();
     await search.fill('白貓少卿');
@@ -286,6 +527,150 @@ try {
     await page.locator('.card').click();
     await view('李餅');
     console.log(width + 'px 隱藏劇透、重載、跳過正文請求、只展開一位、切換角色及恢復標籤搜尋通過');
+    const only = page.locator('[data-read="story"]'), everything = page.locator('[data-read="all"]');
+    const checkExcerpt = async (name,code) => {
+      const {book,edition,ageText} = list.find(c => c.name===name && (c.edition || c.title)===code);
+      await page.locator('#story h3').first().waitFor();
+      assert.equal(await only.getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator('#name').innerText(),name);
+      assert((await page.locator('#bio > div > small').innerText()).includes(code));
+      assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
+      const excerpt = await page.locator('#story').innerText();
+      const sheet = edition ? '遊戲人物資料' : '動畫人物資料';
+      const withoutSheet = book === 'csm' && ['三鷹朝','吉田寬文'].includes(name);
+      if (withoutSheet) {
+        const placeholder = page.locator('#bio > small');
+        assert.equal(await placeholder.innerText(),'待補頭像');
+        const box = await placeholder.boundingBox();
+        assert(box.width >= 60 && Math.abs(box.width - box.height) < 1);
+      }
+      assert.deepEqual(await page.locator('#story strong').allTextContents(),withoutSheet ? [] : [sheet]);
+      assert.equal(await page.locator('#bio .age').textContent(),'年齡　'+ageText);
+      assert.equal(await page.locator('#story blockquote, #story a').count(),0);
+      const text = readFileSync(new URL('docs/characters-'+book+'.md',base),'utf8');
+      const profile = text.split(/^## /m).find(s => s.startsWith(name+'\n'));
+      const background = profile.split('### 故事背景')[1].split('### 人格與內心')[0].trim();
+      assert.equal(background.split('\n\n').length, 5, name+' 經歷段落');
+      assert(!background.includes('\\n'), name+' 分段符號不應顯示');
+      if (book === 'aot') {
+        assert.match(excerpt,/第 57 次壁外調查前/);
+        assert.doesNotMatch(excerpt,/肯尼|庫謝爾|雷貝里歐|瑪雷|女巨人|馬賽|帕拉迪島|獸之巨人|後續篇章劇透|動過人們的記憶/);
+        if (name==='艾連') assert.match(background,/希干希納區[\s\S]*托洛斯特區[\s\S]*里維特別作戰班/);
+        if (name==='漢吉') assert.match(background,/索尼與賓[\s\S]*沒有立刻得出結論/);
+      }
+      if (book === 'csm') {
+        assert.doesNotMatch(excerpt,/蘇聯|支配惡魔|特殊設施|後續篇章劇透|待補頭像/);
+        if (name==='電次') assert.match(background,/波奇塔[\s\S]*電話亭[\s\S]*蕾塞/);
+        if (name==='吉田寬文') {
+          assert.match(excerpt,/漫畫第一部・刺客篇/);
+          assert.doesNotMatch(excerpt,/三鷹|第四東/);
+        }
+        if (name==='三鷹朝') assert.match(excerpt,/漫畫第二部・校園篇，水族館之行以前/);
+      }
+      if (book === 'knw') {
+        assert.match(excerpt,/動畫電影[\s\S]*山頂黃昏/);
+        assert.doesNotMatch(excerpt,/掌心|避難成功|須賀神社|求職|階梯上|成年後/);
+        if (name==='立花瀧') assert.match(background,/義大利餐廳[\s\S]*飛驒[\s\S]*名冊[\s\S]*山頂[\s\S]*組紐/);
+        if (name==='宮水三葉') assert.match(background,/一葉[\s\S]*東京[\s\S]*電車[\s\S]*剪短[\s\S]*黃昏/);
+      }
+      if (['jjk','aot','csm','knw'].includes(book)) {
+        assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
+        assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
+        if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
+        if (name === '虎杖悠仁') assert.doesNotMatch(excerpt,/七海|少年院|吉野|復生|束縛/);
+        if (name === '兩面宿儺') assert.match(background,/少年院[\s\S]*生得領域[\s\S]*束縛/);
+        if (name === '乙骨憂太') assert.match(background,/祈本里香[\s\S]*百鬼夜行[\s\S]*海外[\s\S]*澀谷事變/);
+        if (name === '釘崎野薔薇') {
+          assert.match(ageText,/初到東京時 15 歲.*8 月 7 日.*16 歲.*推算/);
+          assert(!excerpt.includes(ageText),'角色頂部已有年齡，正文不重複');
+        }
+      }
+      if (name === '七海千秋') {
+        assert.match(background,/賈巴沃克島[\s\S]*第一次學級裁判[\s\S]*圖書館/);
+        assert.doesNotMatch(excerpt,/人工智慧|觀察者|新世界程式|雪染千紗/);
+      }
+      if (name === '霧切響子') assert.match(background,/第五場裁判[\s\S]*霧切仁[\s\S]*離校/);
+      if (name === '江之島盾子') assert.match(background,/戰刃骸[\s\S]*最後的表決仍未揭曉/);
+      if (code === 'DRV3') assert.doesNotMatch(background,/第六章|第六次裁判|第一場裁判結束|超高校級的扮裝家/);
+      if (name === '望月綾時') {
+        assert.match(background,/十一月[\s\S]*京都[\s\S]*埃癸斯/);
+        assert.doesNotMatch(background,/死亡存在|死神|十年前|十二月|法洛斯|倪克斯/);
+      }
+      if (name === '明智吾郎') assert.match(background,/正義社群[\s\S]*玩家[\s\S]*十一月初/);
+      assert.equal(excerpt.slice(excerpt.indexOf('故事背景')+'故事背景'.length).trim(),background);
+      for (const id of ['#bio .tags','#relations']) assert(await page.locator(id).isHidden());
+      assert(await page.locator('#bio .age').isVisible());
+      assert(await page.evaluate(()=>document.querySelector('#reader').scrollWidth <= document.querySelector('#reader').clientWidth));
+    };
+    await page.goto(origin+'/roles/?work=persona&edition=P5R#official_persona_ren');
+    await view('雨宮蓮');
+    await only.press('Enter');
+    await checkExcerpt('雨宮蓮','P5R');
+    assert.equal(new URL(page.url()).searchParams.get('read'),'story');
+    assert.equal(new URL(page.url()).searchParams.get('edition'),'P5R');
+    await page.reload();
+    await checkExcerpt('雨宮蓮','P5R');
+    await shot('read-ren');
+    if (width === 390) {
+      await page.setViewportSize({width:320,height:720});
+      await checkExcerpt('雨宮蓮','P5R');
+      await page.setViewportSize({width,height:844});
+    }
+    for (const c of list.filter(c=>c.edition)) {
+      await page.goto(origin + '/roles/?work='+c.book+'&edition='+c.edition+'&read=story#'+c.id);
+      await checkExcerpt(c.name,c.edition);
+      if (['official_persona_ryoji','official_persona_akechi','official_dr_kyoko','official_dr_kaede'].includes(c.id)) {
+        await shot('read-'+c.id.split('_').pop());
+      }
+    }
+    console.log(width+'px 全部遊戲版角色直連、正文和年齡通過');
+    const jjk = list.filter(c=>c.book==='jjk');
+    assert.equal(jjk.length,11);
+    for (const c of jjk) {
+      await page.goto(origin+'/roles/?work=jjk&read=story#'+c.id);
+      await checkExcerpt(c.name,c.title);
+      if (['夏油傑','釘崎野薔薇'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+    }
+    console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
+    const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯']]);
+    for (const [book,count] of [['aot',8],['csm',10],['knw',2]]) {
+      const entries = list.filter(c=>c.book===book);
+      assert.equal(entries.length,count);
+      for (const c of entries) {
+        await page.goto(origin+'/roles/?work='+book+'&type=anime&read=story#'+c.id);
+        await checkExcerpt(c.name,c.title);
+        if (['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+        await everything.click();
+        await view(c.name);
+        const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});
+        assert.equal(await section.count(),Number(later.has(c.name)));
+        if (later.has(c.name)) assert((await page.locator('#story').innerText()).includes(later.get(c.name)));
+        await only.click();
+        await checkExcerpt(c.name,c.title);
+      }
+      console.log(width+'px '+entries[0].title+' '+count+' 人經歷、後續揭露、閱讀切換和年齡通過');
+    }
+    const gameUrl = origin+'/roles/?work=dr&edition=SDR2';
+    await page.goto(gameUrl+'#official_dr_chiaki');
+    await checkExcerpt('七海千秋','SDR2');
+    await shot('read-chiaki');
+    await everything.click();
+    await view('七海千秋');
+    assert(await page.locator('#relations').isVisible());
+    await page.goto(gameUrl+'&read=story#official_dr_chiaki');
+    await checkExcerpt('七海千秋','SDR2');
+    await page.locator('#back').click();
+    await guard.click();
+    await page.goto(gameUrl+'&read=story#official_dr_chiaki');
+    await suppressed('七海千秋');
+    await page.locator('#reveal').click();
+    await checkExcerpt('七海千秋','SDR2');
+    await everything.click();
+    await view('七海千秋');
+    assert(!new URL(page.url()).searchParams.has('read'));
+    await page.locator('#back').click();
+    assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),'SDR2');
+    console.log(width+'px 只看故事背景、版別、偏好、分享連結、單張揭示及還原通過');
     assert.deepEqual(errors, []);
     console.log(width + 'px 免登入直連、劇照、姓名與別名、同名、' + works.size + ' 部作品人數、同作連結、關係跳轉與返回焦點、簡介、返回、載入更多及缺圖通過');
     await page.close();

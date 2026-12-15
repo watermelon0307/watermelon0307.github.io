@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11182d">
+<meta name="referrer" content="no-referrer">
+<title>餘溫 · QQ Bot 指令面板</title>
+<link rel="stylesheet" href="panel.css">
+<script src="../yw-idn.js"></script>
+<script src="../yowen-auth-config.js"></script>
+<script src="../os/academy-data.js"></script>
+<script type="module" src="panel.mjs"></script>
+</head>
+<body>
+<main>
+<header><a href="../os/Connect.html#qq" class="word">餘溫 <span>WARMTH</span></a><a href="https://warmth-qq-gateway.yami0307.chatgpt.site/" class="primary">輸入 ID 和金鑰</a></header>
+<div class="hero">
+<div><small>QQ BOT　 /　 24 個快捷指令</small><h1>指令面板</h1>
+<p>先試玩，或連結你的 QQ 私聊。</p></div>
+<svg viewBox="0 0 200 150" fill="none" aria-hidden="true">
+<defs><linearGradient id="sun" x2=".5" y2="1"><stop stop-color="#fff0bd"/><stop offset=".6" stop-color="#ffb089"/><stop offset="1" stop-color="#ef786e"/></linearGradient></defs>
+<circle cx="100" cy="75" r="71" fill="#ffbb9b" opacity=".05"/><circle cx="100" cy="75" r="62" fill="#ffbb9b" opacity=".1"/>
+<circle cx="100" cy="75" r="51" fill="url(#sun)"/>
+<path d="M56 49Q79 31 107 38T146 54M50 67Q75 47 109 57T150 73M52 89Q74 71 112 82T149 92M65 109Q92 99 114 105T134 112" stroke="#ffcaaa" stroke-width="7" opacity=".6"/>
+<path d="M50 74C-31 148 67 122 117 97C191 61 216 10 145 50" stroke="#ffdfc4" stroke-width="3"/>
+<circle cx="32" cy="92" r="6" fill="#bfbeff"/>
+<path d="M49 12l3 9 9 3-9 3-3 9-3-9-9-3 9-3zm117 83 3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#fff5d2"/>
+</svg>
+</div>
+<div class="layout">
+<section class="actions">
+<div class="bar"><h2>快捷選單</h2><button id="browse">所有指令</button></div>
+<div id="buttons"></div>
+</section>
+<section class="console">
+<div class="bar"><h2>互動紀錄</h2><select id="mode" aria-label="切換使用場景">
+<option value="demo">手機試玩</option><option value="group">群聊試玩</option><option value="linked">QQ 私聊存檔</option></select></div>
+<details id="link"><summary>連結餘溫帳號</summary>
+<p>先<a href="../" target="_blank" rel="noopener">登入餘溫</a>，向 QQ 機器人私聊發送 /綁定餘溫。輸入 5 分鐘內有效的綁定碼，請勿填入 AppSecret。</p>
+<p>確認後會將本次餘溫登入憑證送至餘溫 QQ 服務驗證身分，以便存取自己的 QQ 私聊存檔。</p>
+<form id="pair" autocomplete="off"><input id="code" aria-label="綁定碼" required maxlength="16" minlength="16" type="password" placeholder="一次性綁定碼"><button class="primary">確認綁定</button></form>
+</details>
+<p id="note"></p>
+<div id="log" role="log" aria-label="互動紀錄"></div>
+<form id="entry" autocomplete="off"><input id="line" aria-label="指令" placeholder="輸入 /指令 或聊天" required maxlength="1000"><button class="primary" id="run">送出</button></form>
+<div class="bar foot"><button id="copy">複製指令</button><button id="clear">清除試玩存檔</button></div>
+</section>
+</div>
+<footer>QQ Bot　·　<a href="../os/Connect.html#qq">萬物互聯</a>　·　<a href="https://warmth-qq-gateway.yami0307.chatgpt.site/">連線管理</a></footer>
+<dialog id="search"><div class="bar"><h2>所有指令</h2><button id="close">關閉</button></div>
+<input type="search" id="query" aria-label="搜尋功能" placeholder="搜索指令或分類"><div id="results"></div></dialog>
+</main>
+</body></html>

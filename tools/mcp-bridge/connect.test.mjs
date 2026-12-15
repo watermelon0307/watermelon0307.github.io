@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { SERVICES } from './services.mjs';
+import { qqTools } from './qqbot.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const executablePath = process.env.CHROMIUM_PATH ||
@@ -34,7 +35,7 @@ try {
         direct ? ['get_login_qrcode', 'publish_content', 'search_feeds'] :
         body.url.includes('didichuxing') ? ['wyc_estimate','wyc_new_order'] :
         ['campaign-calender','my-coupons','available-coupons','auto-bind-coupons','now-time-info'];
-      const tools = names.map(name => ({ name, inputSchema: name === 'wyc_new_order' ?
+      const tools = direct && url.port === '8808' ? qqTools : names.map(name => ({ name, inputSchema: name === 'wyc_new_order' ?
         { type: 'object', properties: {from_lng: {type:'string'}, product_category: {type:'array'}}, required:['from_lng','product_category'] } :
         { type: 'object', properties: {} } }));
       if (rpc.id == null) return route.fulfill({ status: 202, headers });
@@ -53,7 +54,7 @@ try {
   await $('#mk-mcd-mcp').waitFor();
   assert.equal(await $('#mk-cline a[download]').getAttribute('href'), 'cline.example.json');
   assert.equal(await $('#mk-cline [data-a=mk-add]').count(), 0);
-  assert.equal(Object.keys(config).length, 9);
+  assert.equal(Object.keys(config).length, 10);
   assert.equal(config.horoscope, undefined);
   assert.equal(config.douyin, undefined);
   assert.equal(config.douyin2.url, 'http://localhost:8798/mcp');
@@ -74,7 +75,7 @@ try {
     assert.equal(await field('url').inputValue(), entry.url.replace('YOUR_API_KEY', ''));
     assert.equal(await field('via').inputValue(), SERVICES[k] ? 'direct' : 'relay');
     assert.equal(await field('authType').inputValue(), k === 'didi' ? 'none' : 'bearer');
-    if (['mcd-mcp', 'didi', 'xiaohongshu', 'douyin2'].includes(k)) {
+    if (['mcd-mcp', 'didi', 'xiaohongshu', 'douyin2', 'telppa-qqbot'].includes(k)) {
       const key = k === 'didi' ? 'urlkey' : 'auth';
       assert.equal(await field(key).getAttribute('type'), 'password');
       const count = requests.length;
@@ -103,6 +104,11 @@ try {
   assert.equal(await $('#mk-dy2 footer .cn-tag').innerText(), '已連接');
   assert.notEqual(await $('#mk-dy footer .cn-tag').innerText(), '已連接');
   assert.notEqual(await $('#mk-xhs footer .cn-tag').innerText(), '已連接');
+  assert.equal(await $('#mk-telppa-qqbot footer .cn-tag').innerText(), '已連接');
+  for (const id of ['qq', 'qq-bot']) assert.notEqual(await $('#mk-' + id + ' footer .cn-tag').innerText(), '已連接');
+  await $('#cnq').fill('telppa');
+  assert.equal(await $('.cn-mk').count(), 1);
+  await shot('qqbot');
   await $('#cnq').fill('xpzouying');
   assert.equal(await $('.cn-mk').count(), 1);
   await shot('xiaohongshu');
@@ -167,6 +173,23 @@ try {
   assert.deepEqual(calls().at(-1).rpc.params, {name: 'douyin_browser_login', arguments: {}});
   assert.doesNotMatch(await page.evaluate(() => JSON.stringify(WMCP.logs()) + localStorage.getItem('warmth.mcp.calls')), /iVBOR|demo%2B|token-test|測試結果/);
   await dismiss();
+  await page.evaluate(() => WMCP.setPerm('post', true));
+  for (const decision of ['deny', 'allow']) {
+    await open('telppa-qqbot', 'send_qqbot_message');
+    await $('#cn-tool-form [data-field="0"]').fill('54321');
+    await $('#cn-tool-form [data-field="1"]').fill('下午見');
+    await submit();
+    assert.match(await $('.wmc-to').innerText(), /54321/);
+    assert.match(await $('.wmc-args').innerText(), /下午見/);
+    assert.match(await $('.wmc-warn').innerText(), /QQ/);
+    assert.equal(calls().length, 4);
+    if (decision === 'deny') await shot('qqbot-confirm');
+    await click('[data-wmc=' + decision + ']');
+  }
+  await $('.cn-output').waitFor();
+  assert.equal(calls().length, 5);
+  assert.deepEqual(calls().at(-1).rpc.params, { name: 'send_qqbot_message', arguments: { user_id: '54321', text: '下午見' } });
+  await dismiss();
   await go('market');
   await $('#cnq').fill('');
   await $('.cn-wrap').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
@@ -174,6 +197,23 @@ try {
     await page.setViewportSize({width, height: 844});
     assert.ok(await $('#cnview').evaluate(el => el.scrollWidth <= el.clientWidth + 1), '市集寬度 ' + width);
   }
+  // 聊天裡的角色預設看不到 QQBot。單獨授權傳訊後，確認卡仍應完整顯示長訊息。
+  await page.setViewportSize({width:390, height:844});
+  await page.addScriptTag({url: origin + '/os/mcp-agent.js'});
+  const message = '測試私訊'.repeat(50) + '最後一行';
+  const available = await page.evaluate(text => {
+    const s = WMCP.servers().find(s => s.marketId === 'telppa-qqbot');
+    const tools = () => YWMcpAgent.avail('test').filter(x => x.sid === s.id).map(x => x.t.name);
+    const before = tools();
+    WMCP.role.setLevel('test', s.id, s.tools.find(t => t.name === 'send_qqbot_message'), 3);
+    const args = JSON.stringify({user_id:'54321', text});
+    YWMcpAgent.handleMessage({sender:'test', conversationId:'test', content:'[[工具 伺服器=' + s.name + ' 名稱=send_qqbot_message 參數=' + args + ']]'});
+    return [before, tools()];
+  }, message);
+  assert.deepEqual(available, [[], ['send_qqbot_message']]);
+  assert.equal(JSON.parse(await $('.ywm-pre').innerText()).text, message);
+  await click('.ywm-act [data-a=no]');
+  assert.equal(calls().length, 5);
   assert.deepEqual(errors, []);
-  console.log('工具市集 9 份設定、Cline、憑證、工具探索、逐次確認、QR 顯示與版面測試通過。');
+  console.log('工具市集 10 份設定、Cline、憑證、工具探索、逐次確認、QR 顯示與版面測試通過。');
 } finally { await browser.close(); }

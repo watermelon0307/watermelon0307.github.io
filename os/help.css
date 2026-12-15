@@ -126,3 +126,38 @@
 .hp-toast { position: absolute; z-index: 9; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); transform: translateX(-50%); max-width: 86%; padding: 10px 16px; border-radius: 16px; font-size: 13.5px;
   color: var(--wk-ink, #27313D); background: var(--wk-surface-solid, #fff); box-shadow: inset 0 0 0 1px var(--line), 0 14px 30px -16px rgba(0, 0, 0, .4); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .hp-toast.on { opacity: 1; }
+
+/* 手動驗收和教學各自保留捲動位置。 */
+#hproot [hidden] { display: none !important; }
+.hp-review-toggle { justify-self: end; min-width: 48px; min-height: 44px; border-radius: 16px; color: var(--ink); background: var(--fill); font-weight: 650; font-size: 14px; text-align: center; }
+#hp-review { scroll-padding-block: 10px; }
+#hp-review-title { font-size: 19px; }
+#hp-percent { font-size: 26px; letter-spacing: -.03em; line-height: 1.2; }
+#hp-review .hp-overview { background: linear-gradient(125deg,var(--acc-soft),transparent 72%),var(--card); padding: 17px; }
+#hp-review progress { display: block; border: 0; width: 100%; height: 7px; border-radius: 8px; accent-color: var(--acc); overflow: hidden; background: var(--line); margin: 10px 0 14px; }
+#hp-review progress::-webkit-progress-bar { background: var(--line); }
+#hp-review progress::-webkit-progress-value { background: var(--grad); border-radius: 8px; }
+#hp-review progress::-moz-progress-bar { background: var(--grad); border-radius: 8px; }
+#hp-review .hp-acts { flex-wrap: wrap; text-align: center; }
+#hp-copy { flex: 1 1 164px; padding: 8px; }
+#hp-clear { flex: 0 1 68px; padding: 8px; }
+#hp-clear:disabled { opacity: .55; cursor: default; }
+#hp-copy-result:not(:empty), #hp-save-error { margin: 12px 0 0; font-size: 13px; color: var(--ink); }
+#hp-manual { width: 100%; margin-top: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--fill); color: var(--ink); font: inherit; padding: 10px; height: 120px; }
+#hp-groups details { padding: 4px 15px; }
+#hp-groups summary { min-height: 52px; display: flex; gap: 8px; align-items: center; cursor: pointer; list-style: none; }
+#hp-groups summary::-webkit-details-marker { display: none; }
+#hp-groups summary b { flex: 1; }
+#hp-groups summary span { padding: 3px 9px; background: var(--fill); color: var(--sub); border-radius: 10px; font-weight: 650; font-size: 13px; }
+#hp-groups summary::after { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: rotate(-45deg); margin: 0 4px; }
+#hp-groups [open] summary::after { transform: rotate(45deg); }
+#hp-groups label { display: flex; gap: 11px; padding: 12px 1px; align-items: flex-start; border-top: 1px solid var(--line); cursor: pointer; }
+#hp-groups input { width: 20px; height: 20px; flex: none; margin: 2px 0 0; accent-color: var(--acc); appearance: auto; }
+#hp-groups label b { font-size: 14px; }
+#hp-groups small { display: block; color: var(--sub); font-size: 13px; margin-top: 2px; }
+#hp-groups summary:focus-visible, #hp-manual:focus-visible, .hp-review-toggle:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+#hp-lists { display:flex; gap:4px; padding:4px; margin-bottom:12px; background:var(--fill); border-radius:18px; }
+#hp-lists button { flex:1; min-height:44px; border-radius:14px; text-align:center; color:var(--sub); font-weight:650; font-size:14px; }
+#hp-lists button[aria-pressed=true] { color:var(--ink); background:var(--card); box-shadow:var(--wk-edge, inset 0 0 0 1px var(--line)); }
+#hp-lists button:focus-visible { outline:2px solid var(--acc); outline-offset:-2px; }

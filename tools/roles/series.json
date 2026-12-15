@@ -1,53 +1,114 @@
 {
   "jjk": {
+    "dialogues": true,
     "ageNotes": {
+      "toji": "2006 年懷玉篇時已是伏黑惠的父親，出生年份未明",
+      "nobara": "初到東京時 15 歲，當年 8 月 7 日才滿 16 歲（依生日推算）",
       "sukuna": "約千年前的平安時代已在世，寄宿時無可核實的現齡"
+    },
+    "students": ["nobara"],
+    "portraitFocus": {"nobara":92},
+    "profiles": {
+      "gojo": {"birthday":"12-07", "cast":"中村悠一"},
+      "geto": {"cast":"櫻井孝宏"},
+      "yuji": {"birthday":"03-20", "cast":"榎木淳弥"},
+      "megumi": {"birthday":"12-22", "cast":"内田雄馬"},
+      "sukuna": {"cast":"諏訪部順一"},
+      "yuta": {"birthday":"03-07", "cast":"緒方恵美"},
+      "inumaki": {"birthday":"10-23", "cast":"内山昂輝"},
+      "nanami": {"birthday":"07-03", "cast":"津田健次郎"},
+      "nobara": {"birthday":"08-07", "cast":"瀬戸麻沙美"},
+      "maki": {"birthday":"01-20", "cast":"小松未可子"},
+      "toji": {"cast":"子安武人"}
     },
     "title": "咒術迴戰", "en": "Jujutsu Kaisen", "author": "芥見下下", "count": 11, "world": "weird",
     "nation": "日本", "homeStyle": "japanese",
     "images": "https://jujutsukaisen.jp/images/episodes/{episode}-{number}.jpg"
   },
   "aot": {
+    "reveals": {
+      "levi": "里維在王都地下街出生。母親庫謝爾過世後，名叫肯尼的男人把他帶在身邊，教他如何在地下街獨力過活。肯尼後來逕自離開，沒有告訴里維兩人的血緣關係。外傳《無悔的選擇》補述里維、法蘭和伊莎貝爾相依為命的日子。那時他們盼著能在有陽光的地面生活，三人一起進了調查兵團，卻只有里維活著走過那次壁外調查。他最後選擇留下來，繼續追隨曾與自己對立的艾爾文。此時里維知道這些人的名字和相處經過，仍不知道肯尼離開自己的真正理由。",
+      "erwin": "艾爾文的父親是教師。艾爾文在課堂上提出一個疑問，既然人類進入牆內以前的文獻已經散失，後人又怎能確定牆外的人類全都滅亡了？父親回家後告訴兒子，他懷疑統治者曾動過人們的記憶。年幼的艾爾文把這個推論告訴其他孩子。父親後來離奇死亡，官方將死因歸為意外。艾爾文逐漸把這件事與自己當年的轉述聯繫起來。這是他追查歷史的私人理由之一。此時他能說明父親提出過什麼假說，還不能拿出證明整套假說的證據。",
+      "reiner": "萊納在瑪雷的雷貝里歐收容區長大，母親卡莉娜是艾爾迪亞人，父親是瑪雷人。他相信取得名譽瑪雷人的資格便能讓一家團聚，獲選後卻被親生父親拒絕。他繼承鎧之巨人的力量，與馬賽、貝爾托特、亞妮前往帕拉迪島。馬賽向他坦白，為了讓弟弟波爾柯落選，自己曾刻意抬高萊納的評價。隨後馬賽為救萊納喪生。亞妮主張返鄉，萊納堅持繼續任務，並試圖補上馬賽留下的位置。訓練兵時期他口中的故鄉，和同期理解的那座村子有著根本的差異。這段出身沒有向一般同期公開。",
+      "annie": "亞妮自幼被親生父母遺棄，由雷恩哈特先生在瑪雷收養。養父希望藉著把她培養成戰士改變兩人的處境，長年對她要求嚴苛。亞妮取得女巨人之力，即將前往帕拉迪島之際，養父向她道歉，抱著她懇求她一定要活著回家。她與萊納、貝爾托特、馬賽一同出發。馬賽遇難後，她要求中止任務，最後仍與另外兩人一起進入牆內。數年下來，她熟悉了同期的性情，卻始終把回到養父身邊當成目標。她沒有向艾連或阿爾敏說明自己的來歷，也不知道父親此刻的具體近況。"
+    },
     "ageNotes": {
+      "erwin": "850 年時任調查兵團第十三任團長，確切歲數未明",
+      "hange": "850 年時任調查兵團分隊長，確切歲數未明",
       "levi": "850 年時已超過 30 歲，確切歲數未明"
+    },
+    "profiles": {
+      "eren": {"birthday":"03-30", "height":"170 公分", "cast":"梶裕貴"},
+      "mikasa": {"birthday":"02-10", "height":"170 公分", "cast":"石川由依"},
+      "armin": {"birthday":"11-03", "height":"163 公分", "cast":"井上麻里奈"},
+      "levi": {"birthday":"12-25", "height":"160 公分", "cast":"神谷浩史"},
+      "erwin": {"birthday":"10-14", "height":"188 公分", "cast":"小野大輔"},
+      "hange": {"birthday":"09-05", "height":"170 公分", "cast":"朴璐美"},
+      "reiner": {"birthday":"08-01", "height":"185 公分", "cast":"細谷佳正"},
+      "annie": {"birthday":"03-22", "height":"153 公分", "cast":"嶋村侑"}
     },
     "title": "進擊的巨人", "en": "Attack on Titan", "author": "諫山創", "count": 8, "world": "doom",
     "images": "https://shingeki.tv/season1/story/img/{ep}/{ep}_cut_{no}.jpg",
     "sources": {"52_1": "https://shingeki.tv/season3/story/img/season3/episode_52.jpg"},
-    "chapters": true
+    "dialogues": true
   },
   "csm": {
+    "reveals": {
+      "makima": "瑪奇瑪的真正身分是支配惡魔。她長久關注的是鏈鋸人與波奇塔，眼前的少年電次和她一直追尋的對象，在她心中有根本的差別。她希望借助鏈鋸人能使某些概念消失的力量，創造自己認為更好的世界。當時的電次仍將她視為第一次給自己飯吃、安排住處的上司，早川秋和其他課員也不會因此知道她的全部意圖。這份資料只說明她早已持有的目的，並不包含計畫的結果。",
+      "reze": "蕾塞從小在蘇聯的特殊設施中長大，被派往日本接近電次，目標與他體內的波奇塔有關。她同樣未曾像普通孩子那樣上學。咖啡店裡能教電次認字的少女，自己對校園生活也有一段難以直接解釋的空白。她有來東京以前便已背負的任務，電次在電話亭相遇時卻只認識一名躲雨的陌生人。她對某一刻的感受和最終會作何選擇，都不能由這個背景直接推定。"
+    },
     "ageNotes": {
+      "power": "血之魔人，惡魔與所寄宿身體的年齡都未確認",
+      "aki": "比電次早 3 年進入公安，確切年齡未明",
+      "makima": "特異課重組時已是四課的上司，實際年歲未明",
+      "reze": "在咖啡店打工的少女，蕾塞篇未註明確切歲數",
+      "angel": "人形惡魔，無法從外貌確定年齡",
       "kishibe": "第一部約 50 多歲",
       "yoshida": "第一部為高中生，確切歲數待核對",
       "asa": "第二部就讀第四東高中，確切歲數待核對"
     },
     "title": "鏈鋸人", "en": "Chainsaw Man", "author": "藤本樹", "count": 10, "world": "weird",
-    "homeStyle": "japanese", "chapters": true,
+    "profiles": {
+      "denji": {"cast":"戸谷菊之介"},
+      "power": {"cast":"ファイルーズあい"},
+      "aki": {"cast":"坂田将吾"},
+      "makima": {"cast":"楠木ともり"},
+      "reze": {"cast":"上田麗奈"},
+      "kobeni": {"cast":"高橋花林"},
+      "angel": {"cast":"内田真礼"},
+      "kishibe": {"cast":"津田健次郎","portraitNote":"MyAnimeList 岸邊動畫版角色圖，集數待核對"}
+    },
+    "homeStyle": "japanese", "dialogues": true,
     "images": "https://chainsawman.dog/tvseries/episodes/img/{ep}_{number}.jpg",
-    "sources": {"film": "https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg"},
-    "labels": {"film": "劇場版〈蕾塞篇〉本預告劇照 2"},
+    "imageCredit": "電視版與劇場版劇照採動畫官網。岸邊採 MyAnimeList 動畫版角色圖，集數待核對。吉田寬文及三鷹朝尚缺動畫截圖",
+    "sources": {"film": "https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg", "mal488553": "https://cdn.myanimelist.net/images/characters/3/488553.jpg"},
+    "labels": {"film": "劇場版〈蕾塞篇〉本預告劇照 2", "mal488553": "MyAnimeList 岸邊動畫版角色圖，集數待核對"},
     "pending": {
       "yoshida": "已查刺客篇預告頁，未核實吉田寬文的單人劇照",
-      "kishibe": "電視版官網有角色立繪，待核對岸邊的動畫截圖",
       "asa": "本卡依漫畫第二部撰寫，尚未找到可核實的三鷹朝動畫截圖"
     },
     "students": ["denji", "yoshida", "asa", "reze"],
-    "origins": {"asa": "manga"}
+    "origins": {"yoshida": "manga", "asa": "manga"}
   },
   "kami": {
     "ageNotes": {
+      "mizuki": "以少年外貌現身的白蛇神使，實際年歲未明",
       "tomoe": "已有逾 500 年的經歷，確切歲數待核對",
       "nanami": "高中二年級，確切歲數待核對"
     },
     "title": "元氣少女緣結神",
+    "profiles": {
+      "tomoe": {"cast":"立花慎之介"},
+      "nanami": {"cast":"三森すずこ"},
+      "mizuki": {"cast":"岡本信彦"}
+    },
     "en": "Kamisama Kiss",
     "author": "鈴木JULIETTA",
     "count": 3,
     "world": "weird",
     "nation": "日本",
     "homeStyle": "japanese",
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "nanami"
     ],
@@ -80,7 +141,7 @@
     "world": "detective",
     "nation": "日本",
     "homeStyle": "japanese",
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "light"
     ],
@@ -120,7 +181,7 @@
     "world": "detective",
     "nation": "日本",
     "homeStyle": "japanese",
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "makoto",
       "kyoko",
@@ -182,7 +243,7 @@
       "kaede": "game"
     },
     "credit": "Spike Chunsoft 製作的遊戲",
-    "imageCredit": "採《彈丸論破 1・2 Reload》與《新彈丸論破 V3》遊戲官網的人物圖，按各卡註明的遊戲與章節區分記憶。第一代三位生還者的閱覽室重建是結局後的二創，江之島的雜誌拍攝是過去的插曲。賈巴沃克島三篇與才囚學園三篇亦為二創",
+    "imageCredit": "採《彈丸論破 1・2 Reload》與《新彈丸論破 V3》遊戲官網的人物圖，按各卡註明的遊戲與章節區分記憶",
     "imageFormat": "png",
     "imageFormats": {
       "kokichi": "jpg",
@@ -254,16 +315,20 @@
   },
   "tpn": {
     "title": "約定的夢幻島", "en": "The Promised Neverland", "author": "白井カイウ與出水ぽすか",
-    "count": 3, "world": "doom", "chapters": true,
+    "count": 3, "world": "doom", "dialogues": true,
     "students": ["emma", "norman", "ray"],
     "images": "https://neverland-anime.com/1st/assets/img/story/{ep}/scene_{number}.jpg"
   },
   "aod": {
     "ageNotes": {
+      "danny": "曾為瑞吉兒看診的成年醫師，官網未列出生年份",
+      "eddie": "地下四樓的少年，與 13 歲的瑞吉兒年紀相近，確切歲數未明",
+      "cathy": "地下三樓的成年女看守，出生年份未明",
+      "gray": "地下二樓的年長神父，生日與歲數均未確認",
       "zack": "約 20 歲，實際歲數不明"
     },
     "title": "殺戮的天使", "en": "Angels of Death", "author": "真田まこと",
-    "count": 6, "world": "weird", "chapters": true, "students": ["rachel", "eddie"],
+    "count": 6, "world": "weird", "dialogues": true, "students": ["rachel", "eddie"],
     "images": "https://satsuriku.com/images/story/0{ep}/p_0{no}.jpg",
     "profiles": {
       "rachel": {"birthday":"06-10", "height":"156 公分", "blood":"AB", "cast":"千菅春香"},
@@ -280,7 +345,7 @@
     },
     "title": "Happy Sugar Life", "en": "Happy Sugar Life", "author": "鍵空とみやき",
     "count": 2, "world": "urban", "nation": "日本", "homeStyle": "japanese",
-    "chapters": true, "students": ["satou", "shio"],
+    "dialogues": true, "students": ["satou", "shio"],
     "imageCredit": "頭像採 TVmaze 收錄的電視動畫分集劇照",
     "sources": {
       "01_1": "https://static.tvmaze.com/uploads/images/original_untouched/200/500671.jpg",
@@ -292,7 +357,7 @@
   "lc": {
     "title": "時光代理人", "en": "Link Click", "author": "李豪凌", "credit": "李豪凌執導的動畫",
     "unresolved": {"李子": "尚未從第一季、第二季與英都篇人物頁或第二季分集介紹確認身分，待核對別名或出場集數"},
-    "count": 2, "world": "detective", "chapters": true,
+    "count": 2, "world": "detective", "dialogues": true,
     "related": {
       "chengxiaoshi":"official_chengxiaoshi", "luguang":"official_luguang", "qiaoling":"official_qiaoling",
       "litianchen":"official_litianchen", "litianxi":"official_litianxi"
@@ -318,10 +383,12 @@
   "mdzs": {
     "ageNotes": {
       "wuxian": "15 歲赴雲深不知處求學，完結篇歲數待核對",
-      "xingchen": "17 歲下山，義城時期的歲數待核對"
+      "xingchen": "17 歲下山，義城時期的歲數待核對",
+      "wangji": "6 歲時母親離世，完結篇的歲數未明",
+      "xueyang": "童年遭常慈安欺騙時 7 歲，義城時期的歲數未明"
     },
     "title": "魔道祖師", "en": "The Founder of Diabolism", "author": "墨香銅臭",
-    "count": 9, "world": "xianxia", "chapters": true,
+    "count": 9, "world": "xianxia", "dialogues": true,
     "images": "https://mdzs.jp/anime/assets/img/story/{ep}/{no}.jpg",
     "labels": {"18_4":"羨雲篇第 3 集・4", "31_3":"完結篇第 8 集・3", "18_1":"羨雲篇第 3 集・1",
       "29_3":"完結篇第 6 集・3", "33_5":"完結篇第 10 集・5", "18_5":"羨雲篇第 3 集・5",
@@ -351,7 +418,7 @@
     "author": "墨香銅臭",
     "count": 7,
     "world": "xianxia",
-    "chapters": true,
+    "dialogues": true,
     "labels": {
       "01_4": "第二季第 1 集・4",
       "01_5": "第二季第 1 集・5",
@@ -404,16 +471,17 @@
     }
   },
   "svsss": {
+    "imageFormats": {"mobei":"png"},
     "title": "人渣反派自救系統",
     "en": "The Scum Villain’s Self-Saving System",
     "author": "墨香銅臭",
     "count": 5,
     "world": "xianxia",
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "binghe"
     ],
-    "imageCredit": "沈清秋、洛冰河、柳清歌採 WeTV《穿書自救指南》的分集與精彩片段劇照。尚清華、漠北君採小說時間線，頭像待補",
+    "imageCredit": "沈清秋、洛冰河、柳清歌採 WeTV《穿書自救指南》的分集與精彩片段劇照。尚清華、漠北君保留小說時間線。漠北君採 MyAnimeList 動畫版角色圖，集數待核對。尚清華的動畫截圖待補",
     "portraitSide": {},
     "portraitFocus": {
       "qingqiu": 40,
@@ -422,12 +490,14 @@
     "labels": {
       "09_1": "第 9 集",
       "08_5": "第 8 集精彩片段 4",
-      "06_4": "第 6 集精彩片段 3"
+      "06_4": "第 6 集精彩片段 3",
+      "mal449254": "MyAnimeList 漠北君動畫版角色圖，集數待核對"
     },
     "sources": {
       "09_1": "https://newpic.wetvinfo.com/vpic_cover/z00348ifdti/z00348ifdti_hz.jpg/1280",
       "08_5": "https://newpic.wetvinfo.com/vpic_cover/i00348r1ndf/i00348r1ndf_hz.jpg/1280",
-      "06_4": "https://newpic.wetvinfo.com/vpic_cover/b0034zqfdsh/b0034zqfdsh_hz.jpg/1280"
+      "06_4": "https://newpic.wetvinfo.com/vpic_cover/b0034zqfdsh/b0034zqfdsh_hz.jpg/1280",
+      "mal449254": "https://cdn.myanimelist.net/images/characters/8/449254.jpg"
     },
     "profiles": {
       "qingqiu": {
@@ -438,6 +508,9 @@
       },
       "qingge": {
         "cast": "梅原裕一郎"
+      },
+      "mobei": {
+        "portraitNote": "MyAnimeList 漠北君動畫版角色圖，集數待核對"
       }
     },
     "origins": {
@@ -445,8 +518,7 @@
       "mobei": "novel"
     },
     "pending": {
-      "shangqinghua": "採原著小說相認後的尚清華，未在已核對的動畫分集與精彩片段圖片中確認其形貌",
-      "mobei": "採原著小說北疆繼承人時期，尚未找到可確認為漠北君的動畫截圖"
+      "shangqinghua": "採原著小說相認後的尚清華，未在已核對的動畫分集與精彩片段圖片中確認其形貌"
     }
   },
   "aotu": {
@@ -455,7 +527,7 @@
     "author": "七創社",
     "credit": "七創社原創動畫",
     "count": 10,
-    "chapters": true,
+    "dialogues": true,
     "world": "scifi",
     "portraitSide": {
       "camil": "left"
@@ -565,7 +637,7 @@
     "en": "The Outcast / Hitori no Shita",
     "author": "米二",
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "world": "urban",
     "portraitSide": {
       "zhugeqing": "right"
@@ -617,7 +689,7 @@
     "author": "木頭（MTJJ）",
     "credit": "木頭（MTJJ）執導的動畫電影",
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "world": "fantasy",
     "portraitSide": {},
     "portraitFocus": {
@@ -661,14 +733,16 @@
   },
   "sseven": {
     "ageNotes": {
-      "greenphoenix": "21 歲加入暗影刺客，第四季歲數待核對"
+      "greenphoenix": "21 歲加入暗影刺客，第四季歲數待核對",
+      "seven": "人物條目列 21 歲，未標明對應季度",
+      "thirteen": "人物條目列 17 歲，未標明對應季度"
     },
     "title": "刺客伍六七",
     "en": "Scissor Seven",
     "author": "何小瘋",
     "credit": "何小瘋執導的動畫",
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "world": "fantasy",
     "portraitSide": {
       "seven": "left"
@@ -720,13 +794,17 @@
   },
   "foxmatch": {
     "ageNotes": {
-      "dongfang": "20 歲離開塗山，後來與王權富貴相遇時的歲數待核對"
+      "dongfang": "20 歲離開塗山，後來與王權富貴相遇時的歲數待核對",
+      "susu": "人物條目列 500 歲以上，外表仍是小狐妖",
+      "yaya": "人物條目列 500 歲以上，現世確切歲數未明",
+      "honghong": "人物條目列 600 歲以上，未標明月紅篇回憶當時的歲數",
+      "fugui": "12 歲時道法已相當出眾，離開王權家時的歲數未明"
     },
     "title": "狐妖小紅娘",
     "en": "Fox Spirit Matchmaker",
     "author": "庹小新",
     "count": 6,
-    "chapters": true,
+    "dialogues": true,
     "world": "fantasy",
     "portraitFocus": {
       "bai": 21,
@@ -786,11 +864,17 @@
     }
   },
   "kavatar": {
+    "ageNotes": {
+      "yexiu": "原著開篇 25 歲，本卡取動畫第八賽季退役後",
+      "shaotian": "人物條目列 24 歲，未確認是否對應第八賽季",
+      "zekai": "人物條目列 23 歲，未確認是否對應第八賽季",
+      "jiexi": "人物條目列 25 歲，未確認是否對應第八賽季"
+    },
     "title": "全職高手",
     "en": "The King's Avatar",
     "author": "蝴蝶藍",
     "count": 6,
-    "chapters": true,
+    "dialogues": true,
     "world": "urban",
     "portraitFocus": {
       "yexiu": 19,
@@ -859,7 +943,7 @@
     "en": "Blades of the Guardians",
     "author": "許先哲",
     "count": 4,
-    "chapters": true,
+    "dialogues": true,
     "world": "ancient",
     "category": "ancient",
     "portraitFocus": {
@@ -905,7 +989,7 @@
     "en": "Slay the Gods",
     "author": "三九音域",
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "world": "urban",
     "category": "fantasy",
     "students": [
@@ -958,7 +1042,7 @@
     "en": "TO BE HERO X",
     "author": "李豪凌",
     "count": 10,
-    "chapters": true,
+    "dialogues": true,
     "world": "urban",
     "category": "fantasy",
     "students": [
@@ -1073,6 +1157,12 @@
     }
   },
   "feiren": {
+    "ageNotes": {
+      "jiuyue": "人物條目列 1808 年生，約兩百多歲，動畫當年歲數未明",
+      "shiyi": "兩百多歲，九月的哥哥",
+      "nezha": "三千多歲，本作以小學生的樣貌生活",
+      "aolie": "兩千多歲，已完成西行"
+    },
     "labels": {
       "ep108": "第 1 集・九月",
       "c006": "第 3 集・敖烈",
@@ -1113,7 +1203,7 @@
       "main1": "https://storage.moegirl.org.cn/moegirl/commons/c/cc/%E5%8D%81%E4%B8%80%E6%9C%88%E5%A3%81%E7%BA%B8.jpg"
     },
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "nezha"
     ],
@@ -1185,7 +1275,7 @@
       "ep32": "https://banseigai.com/assets/img/story/No06-ep32.jpg"
     },
     "count": 6,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "neil",
       "lily"
@@ -1237,7 +1327,7 @@
       "e13": "https://i0.hdslb.com/bfs/archive/813ba132d277cdf3dcf1acbc4b7687cedf3bdcd8.jpg"
     },
     "count": 4,
-    "chapters": true,
+    "dialogues": true,
     "students": [],
     "title": "有獸焉",
     "en": "Fabulous Beasts",
@@ -1282,7 +1372,7 @@
       "9_3": "https://b8station.tv/hyakuyoufu/3assets/images/story/story9_3.webp"
     },
     "count": 3,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "taoyao",
       "moya"
@@ -1338,7 +1428,7 @@
       "s90": "https://i0.hdslb.com/bfs/archive/80655af300137460c64374049d93f866e5f70abf.png"
     },
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "students": [],
     "title": "大理寺日誌",
     "en": "White Cat Legend",
@@ -1393,7 +1483,7 @@
       "c26": "https://i0.hdslb.com/bfs/archive/0920dd6d7cdd4e11af2716de76fb153a52c238d7.png"
     },
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "xiaose",
       "lei",
@@ -1442,7 +1532,7 @@
       "a09": "https://artworks.thetvdb.com/banners/episodes/321503/6584139.jpg"
     },
     "count": 2,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "jinghua"
     ],
@@ -1493,7 +1583,7 @@
       "a008": "https://i0.hdslb.com/bfs/archive/838ef78f9713ed003c1ea7d58eef7c4ec4124c92.jpg"
     },
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "hongjun",
       "luxu"
@@ -1510,7 +1600,7 @@
       "luxu": 100,
       "yongsi": 25
     },
-    "imageCredit": "配音依動畫版署名，頭像採嗶哩嗶哩動畫前兩季的分集畫面，原圖保留片名。五篇短篇共用一間虛構的涼州紙鋪"
+    "imageCredit": "配音依動畫版署名，頭像採嗶哩嗶哩動畫前兩季的分集畫面，原圖保留片名"
   },
   "dinghai": {
     "students": [
@@ -1537,7 +1627,7 @@
       "a010": "https://i0.hdslb.com/bfs/archive/bfc1715db1448bcd3a9cda5a0a6b46342dea389e.jpg"
     },
     "count": 2,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "portraitFocus": {
       "chenxing": 90,
@@ -1569,7 +1659,7 @@
       "a005": "https://i0.hdslb.com/bfs/archive/0532f292888e8ba06f9388b59e1bba47285ebab3.jpg"
     },
     "count": 2,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "portraitFocus": {
       "xuanji": 0,
@@ -1618,7 +1708,7 @@
       "w14": "https://newpic.wetvinfo.com/vpic_cover/b0040vmifbe/b0040vmifbe_hz.jpg/1280"
     },
     "count": 4,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "portraitFocus": {
       "jingxuan": 58,
@@ -1626,7 +1716,7 @@
       "fengmian": 39,
       "lingxi": 47
     },
-    "imageCredit": "人物經歷與中文配音依第一季整理。四篇潮市小記為同一天在不同地點發生的二創故事。頭像採 WeTV 第一季各集的動畫畫面"
+    "imageCredit": "人物經歷與中文配音依第一季整理。頭像採 WeTV 第一季各集的動畫畫面"
   },
   "wushan": {
     "title": "霧山五行",
@@ -1656,14 +1746,14 @@
       "a225": "https://i0.hdslb.com/bfs/archive/dc12ed2cc47cecbbc317f59ecb8bee30aec818c0.png"
     },
     "count": 3,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "portraitFocus": {
       "yixuan": 93,
       "ziye": 24,
       "moxi": 37
     },
-    "imageCredit": "以動畫的地膳村舊事和犀川幻紫林篇為背景。山驛、三篇寄物記與其中往來均為二創。配音依 B 站，頭像取自「五行看點」片段原圖，保留片名",
+    "imageCredit": "以動畫的地膳村舊事和犀川幻紫林篇為背景。配音依 B 站，頭像取自「五行看點」片段原圖，保留片名",
     "imageFormat": "png",
     "ageNotes": {
       "moxi": "人物條目列 28 歲，動畫本篇歲數待核對"
@@ -1700,14 +1790,14 @@
       "s2009": "https://i0.hdslb.com/bfs/archive/a229f5f7467a85e5953213c4aca6667aca25bde9.png"
     },
     "count": 3,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "portraitFocus": {
       "marc": 22,
       "ranbing": 22,
       "bai": 72
     },
-    "imageCredit": "馬克及冉冰取第一季燈塔時期，白月魁取第二季龍骨村時期。洗衣房、聲音課及三篇短篇均為二創。配音依 B 站各季演員表。頭像取自 B 站動畫片段與正片封面，保留原圖文字",
+    "imageCredit": "馬克及冉冰取第一季燈塔時期，白月魁取第二季龍骨村時期。配音依 B 站各季演員表。頭像取自 B 站動畫片段與正片封面，保留原圖文字",
     "imageFormat": "png",
     "ageNotes": {
       "bai": "曾在舊世界任腦科學家，經歷災變至今，確切歲數待核對"
@@ -1798,7 +1888,7 @@
       "p4revcharacter_portrait_1.Blq3QBii": "https://p4re.jp/resources/img/top/character_portrait_1.Blq3QBii.png"
     },
     "count": 9,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "imageCredit": "以 P5R、P3 及 P4G 的本篇遊戲為準。主角可由玩家命名，這裡採用雨宮蓮、結城理、鳴上悠作為卡名。跨代對讀只比較各自的經驗，不加入共同記憶。頭像採遊戲宣傳人物圖與遊戲角色圖，版別詳見個人資料",
     "imageFormat": "png",
@@ -1848,12 +1938,26 @@
     "labels": {
       "04_05": "動畫第一季第 4 集・劇照 5",
       "12_06": "動畫第一季第 12 集・劇照 6",
-      "06_02": "動畫第一季第 6 集・劇照 2"
+      "06_02": "動畫第一季第 6 集・劇照 2",
+      "17_04": "動畫第一季第 17 集・劇照 4",
+      "02_01": "動畫第一季第 2 集・劇照 1",
+      "04_06": "動畫第一季第 4 集・劇照 6",
+      "26_04": "動畫第一季第 26 集・劇照 4",
+      "20_04": "動畫第一季第 20 集・劇照 4",
+      "27_06": "動畫第一季第 27 集・劇照 6",
+      "09_02": "動畫第一季第 9 集・劇照 2"
     },
     "sources": {
       "04_05": "https://frieren-anime.jp/wp-content/uploads/2023/09/04_05.jpg",
       "12_06": "https://frieren-anime.jp/wp-content/uploads/2023/11/01_03-5.jpg",
-      "06_02": "https://frieren-anime.jp/wp-content/uploads/2023/10/01_01.jpg"
+      "06_02": "https://frieren-anime.jp/wp-content/uploads/2023/10/01_01.jpg",
+      "17_04": "https://frieren-anime.jp/wp-content/uploads/2023/12/01_03-6.jpg",
+      "02_01": "https://frieren-anime.jp/wp-content/uploads/2023/09/02_01-1.jpg",
+      "04_06": "https://frieren-anime.jp/wp-content/uploads/2023/09/04_06.jpg",
+      "26_04": "https://frieren-anime.jp/wp-content/uploads/2024/03/01_02-1.jpg",
+      "20_04": "https://frieren-anime.jp/wp-content/uploads/2024/01/01_03-4.jpg",
+      "27_06": "https://frieren-anime.jp/wp-content/uploads/2024/03/01_04-2.jpg",
+      "09_02": "https://frieren-anime.jp/wp-content/uploads/2023/10/01_02-6.jpg"
     },
     "profiles": {
       "frieren": {
@@ -1864,14 +1968,489 @@
       },
       "stark": {
         "cast": "小林千晃"
+      },
+      "himmel": {
+        "cast": "岡本信彥"
+      },
+      "heiter": {
+        "cast": "東地宏樹"
+      },
+      "eisen": {
+        "cast": "上田燿司"
+      },
+      "ubel": {
+        "cast": "長谷川育美"
+      },
+      "land": {
+        "cast": "小松昌平"
+      },
+      "serie": {
+        "cast": "伊瀨茉莉也"
+      },
+      "aura": {
+        "cast": "竹達彩奈"
       }
     },
-    "count": 3,
-    "chapters": true,
+    "count": 10,
+    "dialogues": true,
     "category": "fantasy",
     "ageNotes": {
-      "frieren": "精靈，已活超過一千年，確切年歲未明"
+      "frieren": "精靈，已活超過一千年，確切年歲未明",
+      "himmel": "凱旋時約 26 歲（依十六歲啟程與十年旅程推算）",
+      "heiter": "撫養費倫的晚年，人物資料推估九十多歲",
+      "eisen": "長壽的矮人，距討伐魔王已近八十年，實齡未明",
+      "ubel": "參加一級魔法使考試的青年，確切年齡未公開",
+      "land": "參加一級魔法使考試的青年，確切年齡未公開",
+      "serie": "千年前已是弗蘭梅的老師，實際年歲未明",
+      "aura": "活過五百年的大魔族，精確歲數未明"
     },
-    "imageCredit": "三位北行旅伴採第一季第十七集與贊恩道別後的進度。北方驛站、書信、早餐和居民均為二創，沒有加入原作記憶。頭像採動畫官網各集劇照"
+    "imageCredit": "北行三人採第一季第十七集後的進度，欣梅爾取凱旋時，海塔取撫養費倫的晚年，艾冉取找到手記時。尤蓓爾、蘭特與賽莉耶取最終面試結束後，阿烏拉取伯爵領外交鋒前。各人只知道其時親身經歷的事。頭像使用動畫官網各集劇照",
+    "portraitFocus": {
+      "himmel": 77,
+      "eisen": 39,
+      "land": 72,
+      "aura": 84
+    }
+  },
+  "spy": {
+    "title": "SPY×FAMILY 間諜過家家",
+    "en": "SPY×FAMILY",
+    "author": "遠藤達哉",
+    "count": 7,
+    "world": "urban",
+    "category": "urban",
+    "students": [
+      "anya",
+      "damian",
+      "becky"
+    ],
+    "images": "https://spy-family.net/tvseries/assets/img/episodes/episode{episode}_{number}.jpg",
+    "profiles": {
+      "anya": {
+        "cast": "種﨑敦美"
+      },
+      "loid": {
+        "cast": "江口拓也"
+      },
+      "yor": {
+        "cast": "早見沙織"
+      },
+      "damian": {
+        "cast": "藤原夏海"
+      },
+      "becky": {
+        "cast": "加藤英美里"
+      },
+      "yuri": {
+        "cast": "小野賢章"
+      },
+      "fiona": {
+        "cast": "佐倉綾音"
+      }
+    },
+    "ageNotes": {
+      "anya": "自稱 6 歲，洛伊德推估約 4 至 5 歲，確切年齡未明",
+      "loid": "以成年醫師身分生活，真實年齡未公開",
+      "damian": "伊甸學園一年級，依入學年齡推估約 6 歲",
+      "becky": "伊甸學園一年級，依入學年齡推估約 6 歲",
+      "fiona": "已是西國情報員，確切歲數未公開"
+    },
+    "portraitFocus": {
+      "yor": 69,
+      "becky": 26,
+      "yuri": 32
+    },
+    "imageCredit": "資料範圍至動畫第一季第 25 集，各人只知道自己在劇中接觸的資訊。頭像採動畫官網各集劇照，日語配音依動畫製作名單"
+  },
+  "mygo": {
+    "title": "BanG Dream! MyGO!!!!!",
+    "en": "BanG Dream! It's MyGO!!!!!",
+    "author": "武士道",
+    "credit": "武士道企劃",
+    "count": 5,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "tomori",
+      "anon",
+      "rana",
+      "soyo",
+      "taki"
+    ],
+    "profiles": {
+      "tomori": {
+        "birthday": "11-22",
+        "height": "155 公分",
+        "cast": "羊宮妃那"
+      },
+      "anon": {
+        "birthday": "09-08",
+        "height": "160 公分",
+        "cast": "立石凛"
+      },
+      "rana": {
+        "birthday": "02-22",
+        "height": "150 公分",
+        "cast": "青木陽菜"
+      },
+      "soyo": {
+        "birthday": "05-27",
+        "height": "162 公分",
+        "cast": "小日向美香"
+      },
+      "taki": {
+        "birthday": "08-09",
+        "height": "156 公分",
+        "cast": "林鼓子"
+      }
+    },
+    "ageNotes": {
+      "tomori": "羽丘女子學園高一，依學年推算約 15 至 16 歲",
+      "anon": "羽丘女子學園高一，依學年推算約 15 至 16 歲",
+      "rana": "花咲川女子學園國三，依學年推算約 14 至 15 歲",
+      "soyo": "月之森女子學園高一，依學年推算約 15 至 16 歲",
+      "taki": "花咲川女子學園高一，依學年推算約 15 至 16 歲"
+    },
+    "portraitFocus": {
+      "tomori": 74,
+      "anon": 44,
+      "rana": 65,
+      "soyo": 47,
+      "taki": 99
+    },
+    "sources": {
+      "ep7.jpg": "https://i0.hdslb.com/bfs/archive/2da3b81c75f4c5aee4c369002c0dddc344917225.jpg",
+      "image6-25.png": "https://news.denfaminicogamer.jp/wp-content/uploads/2023/08/image6-25.png",
+      "ep6.jpg": "https://i0.hdslb.com/bfs/archive/ef4e055b303d648c8c8a92cc1ba9c1f2f98d52e0.jpg",
+      "ep2.jpg": "https://i0.hdslb.com/bfs/archive/83aa6c3e278f8ba7a3cf17fd0ef9a244719083bd.jpg",
+      "ep9.jpg": "https://i0.hdslb.com/bfs/archive/1986ce791f838ba697d7edcbc831de57753107a7.jpg"
+    },
+    "labels": {
+      "ep7.jpg": "嗶哩嗶哩第 7 集封面",
+      "image6-25.png": "電ファミニコゲーマー・千早愛音",
+      "ep6.jpg": "嗶哩嗶哩第 6 集封面",
+      "ep2.jpg": "嗶哩嗶哩第 2 集封面",
+      "ep9.jpg": "嗶哩嗶哩第 9 集封面"
+    },
+    "imageFormats": {
+      "anon": "png"
+    },
+    "imageCredit": "以電視動畫第 12 集演出結束時為準。頭像採嗶哩嗶哩分集封面與《電ファミニコゲーマー》刊載的動畫畫面"
+  },
+  "ave": {
+    "title": "BanG Dream! Ave Mujica",
+    "en": "BanG Dream! Ave Mujica",
+    "author": "武士道",
+    "credit": "武士道企劃",
+    "count": 5,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "sakiko",
+      "mutsumi",
+      "uika",
+      "umiri",
+      "nyamu"
+    ],
+    "profiles": {
+      "sakiko": {
+        "birthday": "02-14",
+        "height": "155 公分",
+        "cast": "高尾奏音"
+      },
+      "mutsumi": {
+        "birthday": "01-14",
+        "height": "153 公分",
+        "cast": "渡瀬結月"
+      },
+      "uika": {
+        "birthday": "06-26",
+        "height": "160 公分",
+        "cast": "佐々木李子"
+      },
+      "umiri": {
+        "birthday": "04-07",
+        "height": "158 公分",
+        "cast": "岡田夢以"
+      },
+      "nyamu": {
+        "birthday": "06-01",
+        "height": "164 公分",
+        "cast": "米澤茜"
+      }
+    },
+    "ageNotes": {
+      "sakiko": "羽丘女子學園高一，依學年推算約 15 至 16 歲",
+      "mutsumi": "月之森女子學園高一，依學年推算約 15 至 16 歲",
+      "uika": "花咲川女子學園高一，依學年推算約 15 至 16 歲",
+      "umiri": "花咲川女子學園高一，依學年推算約 15 至 16 歲",
+      "nyamu": "藝術學院高中一年級，依學年推算約 15 至 16 歲"
+    },
+    "portraitFocus": {
+      "sakiko": 42,
+      "mutsumi": 56,
+      "uika": 53,
+      "umiri": 32,
+      "nyamu": 28
+    },
+    "sources": {
+      "still0_2.jpg": "https://i0.hdslb.com/bfs/archive/15f66c223943daba8c46bdd4529ad4c481d9769f.jpg",
+      "ep2.png": "https://i0.hdslb.com/bfs/archive/ff02b0bef067d67237aa540603dc3f6f8cdd71c1.png",
+      "still3_24.jpg": "https://i0.hdslb.com/bfs/archive/e66ea47f0af67e1179df7b185354038ae9d508e1.jpg",
+      "still3_34.jpg": "https://i0.hdslb.com/bfs/archive/83e7eaad4ee374e6e2899d02f6b422e62de507dd.jpg",
+      "still3_36.jpg": "https://i0.hdslb.com/bfs/archive/cb0719888b66f9c8579725e5f9bc3d87ec3580e7.jpg"
+    },
+    "labels": {
+      "still0_2.jpg": "嗶哩嗶哩・豐川祥子角色介紹",
+      "ep2.png": "嗶哩嗶哩第 2 集封面",
+      "still3_24.jpg": "嗶哩嗶哩・三角初華動畫片段",
+      "still3_34.jpg": "嗶哩嗶哩・八幡海鈴動畫片段",
+      "still3_36.jpg": "嗶哩嗶哩・祐天寺若麥動畫片段"
+    },
+    "imageFormats": {
+      "mutsumi": "png"
+    },
+    "imageCredit": "以電視動畫第 1 集武道館演出結束時為準。頭像採嗶哩嗶哩動畫角色介紹、分集與片段封面"
+  },
+  "btr": {
+    "dialogues": true,
+    "title": "孤獨搖滾！",
+    "en": "BOCCHI THE ROCK!",
+    "author": "はまじあき",
+    "count": 5,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "hitori",
+      "nijika",
+      "ryo",
+      "ikuyo"
+    ],
+    "profiles": {
+      "hitori": {
+        "birthday": "02-21",
+        "height": "156 公分",
+        "cast": "青山吉能",
+        "blood": "O"
+      },
+      "nijika": {
+        "birthday": "05-29",
+        "height": "154 公分",
+        "cast": "鈴代紗弓",
+        "blood": "A"
+      },
+      "ryo": {
+        "birthday": "09-18",
+        "height": "163 公分",
+        "cast": "水野朔",
+        "blood": "AB"
+      },
+      "ikuyo": {
+        "birthday": "04-21",
+        "height": "158 公分",
+        "cast": "長谷川育美",
+        "blood": "A"
+      },
+      "kikuri": {
+        "birthday": "09-28",
+        "height": "158 公分",
+        "cast": "千本木彩花"
+      }
+    },
+    "ageNotes": {
+      "hitori": "秀華高中一年級，秋季文化祭時約 15 歲（依學年與生日推算）",
+      "nijika": "下北澤高中二年級，秋季文化祭時約 17 歲（依學年與生日推算）",
+      "ryo": "下北澤高中二年級，9 月生日後約 17 歲（依學年推算）",
+      "ikuyo": "秀華高中一年級，秋季文化祭時約 16 歲（依學年與生日推算）",
+      "kikuri": "人物資料列 25 至 27 歲，動畫文化祭當年的確切歲數未明"
+    },
+    "portraitFocus": {
+      "hitori": 29,
+      "nijika": 22,
+      "ryo": 37,
+      "ikuyo": 44,
+      "kikuri": 90
+    },
+    "sources": {
+      "ep09_0.jpg": "https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2446_photo_16697044012351988",
+      "ep07_0.jpg": "https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2438_photo_1668488627118530938",
+      "ep03_3.jpg": "https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2381_photo_1666066115333922073",
+      "ep05_0.jpg": "https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2413_photo_1667287423005740818",
+      "ep06_3.jpg": "https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2433_photo_1667892341717627189"
+    },
+    "labels": {
+      "ep09_0.jpg": "動畫官網第 9 集・1",
+      "ep07_0.jpg": "動畫官網第 7 集・1",
+      "ep03_3.jpg": "動畫官網第 3 集・4",
+      "ep05_0.jpg": "動畫官網第 5 集・1",
+      "ep06_3.jpg": "動畫官網第 6 集・4"
+    },
+    "imageCredit": "頭像取自電視動畫官網分集劇照"
+  },
+  "hgsn": {
+    "title": "光死去的夏天",
+    "en": "The Summer Hikaru Died",
+    "author": "モクモクれん",
+    "dialogues": true,
+    "count": 2,
+    "world": "weird",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "yoshiki",
+      "hikaru"
+    ],
+    "profiles": {
+      "yoshiki": {
+        "height": "175 公分",
+        "cast": "小林千晃"
+      },
+      "hikaru": {
+        "height": "165 公分",
+        "cast": "梅田修一朗"
+      }
+    },
+    "ageNotes": {
+      "yoshiki": "高中二年級，夏季約 16 至 17 歲（依學年推算）",
+      "hikaru": "以高二學生的外貌生活，約半年前回村，實際存在時間未明"
+    },
+    "portraitFocus": {
+      "yoshiki": 38,
+      "hikaru": 45
+    },
+    "sources": {
+      "ep01_5.jpg": "https://hikanatsu-anime.com/core_sys/images/contents/00000022/block/00000059/00000058.jpg?1792419798",
+      "ep02_1.jpg": "https://hikanatsu-anime.com/core_sys/images/contents/00000023/block/00000070/00000064.jpg?1792419799"
+    },
+    "labels": {
+      "ep01_5.jpg": "動畫官網第 1 集・5",
+      "ep02_1.jpg": "動畫官網第 2 集・1"
+    },
+    "imageCredit": "頭像採電視動畫官網分集劇照"
+  },
+  "keion": {
+    "title": "K-ON！輕音部",
+    "en": "K-ON!",
+    "author": "かきふらい",
+    "dialogues": true,
+    "count": 5,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "yui",
+      "mio",
+      "ritsu",
+      "mugi",
+      "azusa"
+    ],
+    "profiles": {
+      "yui": {
+        "birthday": "11-27",
+        "height": "156 公分",
+        "cast": "豐崎愛生",
+        "blood": "O"
+      },
+      "mio": {
+        "birthday": "01-15",
+        "height": "160 公分",
+        "cast": "日笠陽子",
+        "blood": "A"
+      },
+      "ritsu": {
+        "birthday": "08-21",
+        "height": "154 公分",
+        "cast": "佐藤聰美",
+        "blood": "B"
+      },
+      "mugi": {
+        "birthday": "07-02",
+        "height": "157 公分",
+        "cast": "壽美菜子",
+        "blood": "O"
+      },
+      "azusa": {
+        "birthday": "11-11",
+        "height": "150 公分",
+        "cast": "竹達彩奈",
+        "blood": "AB"
+      }
+    },
+    "ageNotes": {
+      "yui": "高三畢業典禮時約 18 歲（依學年與生日推算）",
+      "mio": "高三畢業典禮時約 18 歲（依學年與生日推算）",
+      "ritsu": "高三畢業典禮時約 18 歲（依學年與生日推算）",
+      "mugi": "高三畢業典禮時約 18 歲（依學年與生日推算）",
+      "azusa": "學姊畢業時為高二，約 17 歲（依學年與生日推算）"
+    },
+    "portraitFocus": {
+      "yui": 62,
+      "mio": 64,
+      "ritsu": 59,
+      "mugi": 53,
+      "azusa": 51
+    },
+    "sources": {
+      "tbs220.jpg": "https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story220/story_img.jpg",
+      "tbs207.jpg": "https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story207/story_img.jpg",
+      "tbs218.jpg": "https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story218/story_img.jpg",
+      "tbs214.jpg": "https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story214/story_img.jpg",
+      "tbs216.jpg": "https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story216/story_img.jpg"
+    },
+    "labels": {
+      "tbs220.jpg": "TBS 第二季第 20 集",
+      "tbs207.jpg": "TBS 第二季第 7 集",
+      "tbs218.jpg": "TBS 第二季第 18 集",
+      "tbs214.jpg": "TBS 第二季第 14 集",
+      "tbs216.jpg": "TBS 第二季第 16 集"
+    },
+    "imageCredit": "頭像採 TBS 第二季分集劇照"
+  },
+  "knw": {
+    "title": "你的名字",
+    "en": "Your Name.",
+    "author": "新海誠",
+    "credit": "新海誠原作、編劇及導演的動畫電影",
+    "dialogues": true,
+    "count": 2,
+    "world": "urban",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "taki",
+      "mitsuha"
+    ],
+    "profiles": {
+      "taki": {
+        "cast": "神木隆之介"
+      },
+      "mitsuha": {
+        "cast": "上白石萌音"
+      }
+    },
+    "ageNotes": {
+      "taki": "作品條目列 2016 年的瀧為 17 歲，當時高二",
+      "mitsuha": "作品條目列 2013 年的三葉為 17 歲，當時高二"
+    },
+    "portraitFocus": {
+      "taki": 20,
+      "mitsuha": 49
+    },
+    "sources": {
+      "taki": "https://media.eiga.com/images/movie/83796/photo/6baf8c31a7c186c4/640.jpg",
+      "mitsuha": "https://media.eiga.com/images/movie/83796/photo/f0136ae924ddde05/640.jpg"
+    },
+    "labels": {
+      "taki": "映画.com 電影劇照・瀧看手機",
+      "mitsuha": "映画.com 電影劇照・三葉照鏡子"
+    },
+    "imageCredit": "頭像採映画.com 刊載的電影劇照，按畫面中的外貌區分。年齡說明取自作品條目"
   }
 }

@@ -311,6 +311,12 @@ SOFTWARE.
 
 動畫官網各集公開劇照，原檔未改動。© 芥見下々／集英社・呪術廻戦製作委員会。圖片不適用本專案授權，未核實另行公開再散布的權利。角色對話與心理詮釋為非官方二創。
 
+人物經歷依動畫各篇與劇場版整理。以下為官方分集簡介與電影介紹，含劇透，僅供查閱篇章。簡介未逐一列出回憶中的細節。劇照來源的集數與人物卡採用的時間點分開記錄。
+
+- 五條、夏油、甚爾與七海在高專時期的往事可參閱[第 25 集](https://jujutsukaisen.jp/episodes/25.php)、[第 27 集](https://jujutsukaisen.jp/episodes/27.php)及[第 29 集](https://jujutsukaisen.jp/episodes/29.php)。夏油、甚爾的卡只到委託之初。
+- 虎杖、伏黑、釘崎的入學經過見[第 1 集](https://jujutsukaisen.jp/episodes/01.php)、[第 2 集](https://jujutsukaisen.jp/episodes/02.php)、[第 3 集](https://jujutsukaisen.jp/episodes/03.php)。宿儺的卡延伸至[第 6 集](https://jujutsukaisen.jp/episodes/06.php)，七海帶隊調查見[第 9 集](https://jujutsukaisen.jp/episodes/09.php)。
+- 乙骨、真希、狗卷與熊貓的同期經歷見[《劇場版 咒術迴戰 0》](https://jujutsukaisen-movie.jp/)。交流會前後另見[第 14 集](https://jujutsukaisen.jp/episodes/14.php)、[第 17 集](https://jujutsukaisen.jp/episodes/17.php)、[第 18 集](https://jujutsukaisen.jp/episodes/18.php)。乙骨歸國的時期可對照[第 47 集](https://jujutsukaisen.jp/episodes/47.php)和[第 48 集](https://jujutsukaisen.jp/episodes/48.php)。
+
 | 角色 | 檔案 | 動畫官網原圖 |
 |---|---|---|
 | 五條悟 | /avatars/jjk-gojo.jpg | [第 2 集・3](https://jujutsukaisen.jp/images/episodes/2-3.jpg) |
@@ -327,7 +333,11 @@ SOFTWARE.
 
 ## 進擊的巨人（Attack on Titan）角色頭像
 
-[動畫第 1 季人物介紹](https://shingeki.tv/season1/character/)及[第 2 季人物介紹](https://shingeki.tv/season2/character/)用於比對人物。下列劇照來自動畫官網各集介紹，未修改圖片檔。萊納使用第 52 集雙人劇照，頭像取景偏左。© 諫山創・講談社／「進撃の巨人」製作委員会。圖片不適用本專案授權，未核實另行公開再散布的權利。角色設定中的心理詮釋、八篇書信故事及對話為非官方二創。
+八人的故事背景寫到[第一季第 16 集](https://shingeki.tv/season1/story/episode_16.php)選擇兵團後、第 57 次壁外調查開始前。對照[希干希納區](https://shingeki.tv/season1/story/episode_01.php)、[撤離](https://shingeki.tv/season1/story/episode_02.php)、[三年訓練](https://shingeki.tv/season1/story/episode_04.php)、[米卡莎的回憶](https://shingeki.tv/season1/story/episode_06.php)、[阿爾敏的說明](https://shingeki.tv/season1/story/episode_10.php)、[托洛斯特區](https://shingeki.tv/season1/story/episode_13.php)、[審議](https://shingeki.tv/season1/story/episode_14.php)與[特別作戰班](https://shingeki.tv/season1/story/episode_15.php)。官網簡介提供篇章索引，未逐句列出所有細節。
+
+完整設定另列「本人已知的往事」，含外傳《無悔的選擇》、[第三季](https://shingeki.tv/season3/story/)和[最終季](https://shingeki.tv/final/story/)才交代的過去。這些是當事人已經歷的事，和當時其他人的認知分開。頭像來源集數不代表聊天角色已知該集劇情。
+
+[動畫第 1 季人物介紹](https://shingeki.tv/season1/character/)及[第 2 季人物介紹](https://shingeki.tv/season2/character/)用於比對人物。下列劇照來自動畫官網各集介紹，未修改圖片檔。萊納使用第 52 集雙人劇照，頭像取景偏左。© 諫山創・講談社／「進撃の巨人」製作委員会。圖片不適用本專案授權，未核實另行公開再散布的權利。角色設定中的心理詮釋及對話為非官方二創。
 
 | 角色 | 檔案 | 動畫官網原圖 |
 |---|---|---|
@@ -342,9 +352,11 @@ SOFTWARE.
 
 ## 鏈鋸人（Chainsaw Man）角色頭像
 
-依[電視動畫人物介紹](https://chainsawman.dog/tvseries/character/)與[劇場版人物介紹](https://chainsawman.dog/movie_reze/character/)比對，使用電視動畫各話及劇場版預告公告所附的原始劇照。© 藤本タツキ／集英社・ＭＡＰＰＡ。圖片不適用本專案授權，未核實另行公開再散布的權利。吉田寬文、岸邊和三鷹朝沒有附圖。人物心理、十篇故事和對話為非官方二創。
+故事時期依[電視版各話](https://chainsawman.dog/tvseries/episodes/)、[劇場版〈蕾塞篇〉](https://chainsawman.dog/movie_reze/)及[集英社單行本索引](https://www.shonenjump.com/j/rensai/_list/chainsaw/index_2.html)區分。吉田寬文取漫畫第一部刺客篇（第 7 至 8 卷），三鷹朝取第二部校園篇（第 12 至 13 卷，水族館之行以前）。[刺客篇先導預告](https://chainsawman.dog/news/260619_01/)未能確認可用於吉田的單人劇照。完整設定另標明瑪奇瑪與蕾塞各自知道、讀者較晚才得知的往事。
 
-| 角色 | 檔案 | 動畫官網原圖 |
+依[電視動畫人物介紹](https://chainsawman.dog/tvseries/character/)與[劇場版人物介紹](https://chainsawman.dog/movie_reze/character/)比對，使用電視動畫各話及劇場版預告公告所附的原始劇照。© 藤本タツキ／集英社・ＭＡＰＰＡ。圖片不適用本專案授權，未核實另行公開再散布的權利。岸邊採 [MyAnimeList 動畫圖集](https://myanimelist.net/character/174748/Kishibe_/pictures)收錄的動畫版角色圖，尚未核對原始集數。吉田寬文和三鷹朝沒有附圖。人物心理和對話為非官方二創。
+
+| 角色 | 檔案 | 圖片來源 |
 |---|---|---|
 | 電次 | /avatars/csm-denji.jpg | [第 2 集・3](https://chainsawman.dog/tvseries/episodes/img/02_3.jpg) |
 | 帕瓦 | /avatars/csm-power.jpg | [第 6 集・2](https://chainsawman.dog/tvseries/episodes/img/06_2.jpg) |
@@ -353,10 +365,11 @@ SOFTWARE.
 | 蕾塞 | /avatars/csm-reze.jpg | [劇場版〈蕾塞篇〉本預告劇照 2](https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg) |
 | 東山小紅 | /avatars/csm-kobeni.jpg | [第 5 集・5](https://chainsawman.dog/tvseries/episodes/img/05_5.jpg) |
 | 天使惡魔 | /avatars/csm-angel.jpg | [第 12 集・4](https://chainsawman.dog/tvseries/episodes/img/12_4.jpg) |
+| 岸邊 | /avatars/csm-kishibe.jpg | [MyAnimeList 岸邊動畫版角色圖，集數待核對](https://cdn.myanimelist.net/images/characters/3/488553.jpg) |
 
 ## 元氣少女緣結神（Kamisama Kiss）角色頭像
 
-人物與故事時間點參考東京電視台[人物介紹](https://www.tv-tokyo.co.jp/anime/kamisama/chara/)與[第一季各話](https://www.tv-tokyo.co.jp/anime/kamisama2012/episodes/episodes01/index.html)。劇照取自動畫製作公司 [TMS Entertainment 作品頁](https://tmsanime.com/project/kamisama-kiss)，保留該站傳回的 WebP 原檔，巴衛與瑞希均取畫面左側。© 鈴木ジュリエッタ／白泉社・神様はじめました製作委員会。劇照不適用本專案授權，尚未核實另行公開再散布的權利。錄音帶系列故事、心理詮釋與角色對話均為非官方二創。
+人物與故事時間點參考東京電視台[人物介紹](https://www.tv-tokyo.co.jp/anime/kamisama/chara/)與[第一季各話](https://www.tv-tokyo.co.jp/anime/kamisama2012/episodes/episodes01/index.html)。劇照取自動畫製作公司 [TMS Entertainment 作品頁](https://tmsanime.com/project/kamisama-kiss)，保留該站傳回的 WebP 原檔，巴衛與瑞希均取畫面左側。© 鈴木ジュリエッタ／白泉社・神様はじめました製作委員会。劇照不適用本專案授權，尚未核實另行公開再散布的權利。心理詮釋與角色對話均為非官方二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -366,7 +379,7 @@ SOFTWARE.
 
 ## 死亡筆記（Death Note）角色頭像
 
-人物設定與時間點參考[日本電視台各話介紹](https://www.ntv.co.jp/deathnote/static/story.html)。三張圖片為 [TVmaze 所收錄的電視動畫各話劇照](https://www.tvmaze.com/shows/40/death-note/episodes)，保留下載原檔。彌海砂取第 17 話畫面左側。原作大場鶇、小畑健，動畫及劇照權利歸原權利人，不適用本專案授權，未核實另行公開再散布權利。校刊系列故事、角色試讀和心理活動為非官方二創。
+人物設定與時間點參考[日本電視台各話介紹](https://www.ntv.co.jp/deathnote/static/story.html)。三張圖片為 [TVmaze 所收錄的電視動畫各話劇照](https://www.tvmaze.com/shows/40/death-note/episodes)，保留下載原檔。彌海砂取第 17 話畫面左側。原作大場鶇、小畑健，動畫及劇照權利歸原權利人，不適用本專案授權，未核實另行公開再散布權利。角色試讀和心理活動為非官方二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -376,7 +389,7 @@ SOFTWARE.
 
 ## 彈丸論破系列（Danganronpa）舊版動畫頭像
 
-人物及劇照分別來自 NBCUniversal [動畫人物頁](https://www.nbcuni.co.jp/anime/danganronpa3/character/index.html)及[動畫各話頁](https://www.nbcuni.co.jp/anime/danganronpa3/story/index.html)。© Spike Chunsoft Co., Ltd./希望ヶ峰学園第3映像部。各圖保留下載原檔，劇照取自不同話數，不代表角色在對話中預知後續情節。劇照不適用專案授權，未核實另行公開再散布權利。人物心理、關係獨白、試讀與短篇皆為非官方二創。
+人物及劇照分別來自 NBCUniversal [動畫人物頁](https://www.nbcuni.co.jp/anime/danganronpa3/character/index.html)及[動畫各話頁](https://www.nbcuni.co.jp/anime/danganronpa3/story/index.html)。© Spike Chunsoft Co., Ltd./希望ヶ峰学園第3映像部。各圖保留下載原檔，劇照取自不同話數，不代表角色在對話中預知後續情節。劇照不適用專案授權，未核實另行公開再散布權利。人物心理、關係獨白、對話示例皆為非官方二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -402,7 +415,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 殺戮的天使（Angels of Death）角色頭像
 
-人物資料參考[動畫人物頁](https://satsuriku.com/chara.html)、[配音表](https://satsuriku.com/staff.html)與[各話故事](https://satsuriku.com/story.html)。©2018 真田まこと／Vaka・DWANGO・KADOKAWA／「殺戮の天使」製作委員会。六張劇照使用下載原檔，不適用本專案授權，未核實另行公開再散布的權利。失物系列故事、心理詮釋與對話均為非官方二創。
+人物資料參考[動畫人物頁](https://satsuriku.com/chara.html)、[配音表](https://satsuriku.com/staff.html)與[各話故事](https://satsuriku.com/story.html)。©2018 真田まこと／Vaka・DWANGO・KADOKAWA／「殺戮の天使」製作委員会。六張劇照使用下載原檔，不適用本專案授權，未核實另行公開再散布的權利。心理詮釋與對話均為非官方二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -415,7 +428,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## Happy Sugar Life角色頭像
 
-姓名與配音參考 [MBS 動畫節目頁](https://www.mbs.jp/happysugarlife/)。原作及動畫 © 鍵空とみやき/SQUARE ENIX・ハッピーシュガーライフ製作委員会。頭像採 [TVmaze 收錄的分集劇照](https://www.tvmaze.com/shows/36827/happy-sugar-life/episodes)，保留原檔。圖片權利歸原權利人，不適用本專案授權，未核實另行公開再散布的權利。雨天故事、心理詮釋、初遇場景與對話均為非官方二創。
+姓名與配音參考 [MBS 動畫節目頁](https://www.mbs.jp/happysugarlife/)。原作及動畫 © 鍵空とみやき/SQUARE ENIX・ハッピーシュガーライフ製作委員会。頭像採 [TVmaze 收錄的分集劇照](https://www.tvmaze.com/shows/36827/happy-sugar-life/episodes)，保留原檔。圖片權利歸原權利人，不適用本專案授權，未核實另行公開再散布的權利。心理詮釋、初遇場景與對話均為非官方二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -433,7 +446,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 時光代理人（LINK CLICK）照相館三人的自選劇照角色頭像
 
-姓名、角色身分及日語配音參考[動畫第一季人物頁](https://link-click.jp/1st/character/)、[第二季人物頁](https://link-click.jp/2nd/character/)和[英都篇人物頁](https://link-click.jp/character/)。三張新增頭像採動畫官網原檔，©bilibili/BeDream。保留原先由專案擁有者提供的插畫。圖片權利歸原權利人，不適用本專案授權，另行公開再散布權利未核實。老底片故事、延伸標籤和試讀台詞為非官方二創。
+姓名、角色身分及日語配音參考[動畫第一季人物頁](https://link-click.jp/1st/character/)、[第二季人物頁](https://link-click.jp/2nd/character/)和[英都篇人物頁](https://link-click.jp/character/)。三張新增頭像採動畫官網原檔，©bilibili/BeDream。保留原先由專案擁有者提供的插畫。圖片權利歸原權利人，不適用本專案授權，另行公開再散布權利未核實。延伸標籤和試讀台詞為非官方二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -443,7 +456,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 時光代理人（LINK CLICK）李家兄妹的自選劇照角色頭像
 
-配音及兄妹關係參考[第二季人物頁](https://link-click.jp/2nd/character/)。兩份劇照為動畫官網原檔，©bilibili/BeDream，角色庫中仍保留專案擁有者提供的插畫。圖片權利歸原權利人，不適用本專案授權，另行公開再散布權利未核實。圖書車和手作繪本故事、台詞、延伸標籤為二創。
+配音及兄妹關係參考[第二季人物頁](https://link-click.jp/2nd/character/)。兩份劇照為動畫官網原檔，©bilibili/BeDream，角色庫中仍保留專案擁有者提供的插畫。圖片權利歸原權利人，不適用本專案授權，另行公開再散布權利未核實。圖書車互動情境、台詞、延伸標籤為二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -463,7 +476,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 魔道祖師（The Founder of Diabolism）雲夢渡口三人角色頭像
 
-作品與配音參考[動畫製作名單](https://mdzs.jp/anime/staffcast/)、[魏無羨](https://mdzs.jp/anime/character/wei.html)、[藍忘機](https://mdzs.jp/anime/character/lan.html)及[完結篇最終話](https://mdzs.jp/anime/story/35.html)。©2020 Shenzhen Tencent Computer Systems Company Limited。三張劇照保留日版動畫官網原檔。官網註明禁止未經授權使用，未核實另行使用及公開再散布的權利，圖片不適用本專案授權。渡頭系列故事、人物心理、語氣與台詞為二創。
+作品與配音參考[動畫製作名單](https://mdzs.jp/anime/staffcast/)、[魏無羨](https://mdzs.jp/anime/character/wei.html)、[藍忘機](https://mdzs.jp/anime/character/lan.html)及[完結篇最終話](https://mdzs.jp/anime/story/35.html)。©2020 Shenzhen Tencent Computer Systems Company Limited。三張劇照保留日版動畫官網原檔。官網註明禁止未經授權使用，未核實另行使用及公開再散布的權利，圖片不適用本專案授權。人物心理、語氣與台詞為二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -473,7 +486,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 魔道祖師・藍曦臣、金光瑤、聶懷桑角色頭像
 
-人物與聲優參考[動畫人物關係圖](https://mdzs.jp/anime/character/)、[製作名單](https://mdzs.jp/anime/staffcast/)與[完結篇第八話](https://mdzs.jp/anime/story/31.html)。三張日版官網分集劇照保留原檔，©2020 Shenzhen Tencent Computer Systems Company Limited。官網註明禁止未經授權使用，未核實另行使用和再散布權利，圖片不適用本專案授權。舊譜、名冊與扇面的故事及對話均為二創。
+人物與聲優參考[動畫人物關係圖](https://mdzs.jp/anime/character/)、[製作名單](https://mdzs.jp/anime/staffcast/)與[完結篇第八話](https://mdzs.jp/anime/story/31.html)。三張日版官網分集劇照保留原檔，©2020 Shenzhen Tencent Computer Systems Company Limited。官網註明禁止未經授權使用，未核實另行使用和再散布權利，圖片不適用本專案授權。人物解讀及對話均為二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -483,7 +496,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 魔道祖師・義城三人角色頭像
 
-人物與聲優參考[動畫人物關係圖](https://mdzs.jp/anime/character/)、[製作名單](https://mdzs.jp/anime/staffcast/)、[完結篇第三話](https://mdzs.jp/anime/story/26.html)與[回顧劇照圖庫](https://mdzs.jp/anime/special/hurikaeri/)。©2020 Shenzhen Tencent Computer Systems Company Limited。三張劇照保留原檔，官網註明禁止未經授權使用，未核實另行使用和公開再散布權利。圖片不適用本專案授權。義城短篇、心理詮釋及台詞為二創。
+人物與聲優參考[動畫人物關係圖](https://mdzs.jp/anime/character/)、[製作名單](https://mdzs.jp/anime/staffcast/)、[完結篇第三話](https://mdzs.jp/anime/story/26.html)與[回顧劇照圖庫](https://mdzs.jp/anime/special/hurikaeri/)。©2020 Shenzhen Tencent Computer Systems Company Limited。三張劇照保留原檔，官網註明禁止未經授權使用，未核實另行使用和公開再散布權利。圖片不適用本專案授權。心理詮釋及台詞為二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -503,7 +516,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 天官賜福・賀玄、君吾、風信、慕情角色頭像
 
-人物與日語配音參考動畫官網[人物介紹](https://tgcf-anime.com/chara/)、[明儀](https://tgcf-anime.com/chara/?chara=14)、[製作名單](https://tgcf-anime.com/staffcast/)、[第一季第十一話](https://tgcf-anime.com/story/1st.html?id=11)、[第二季第五話](https://tgcf-anime.com/story/?id=5)和[第六話](https://tgcf-anime.com/story/?id=6)。©天官賜福製作委員会。賀玄的身分揭示出自原著，畫面及配音取其以地師明儀身分登場時的形貌，並非賀玄本相。四張劇照保留原檔，公開再散布權利未核實，不適用專案授權。短篇與試讀台詞為二創。
+人物與日語配音參考動畫官網[人物介紹](https://tgcf-anime.com/chara/)、[明儀](https://tgcf-anime.com/chara/?chara=14)、[製作名單](https://tgcf-anime.com/staffcast/)、[第一季第十一話](https://tgcf-anime.com/story/1st.html?id=11)、[第二季第五話](https://tgcf-anime.com/story/?id=5)和[第六話](https://tgcf-anime.com/story/?id=6)。©天官賜福製作委員会。賀玄的身分揭示出自原著，畫面及配音取其以地師明儀身分登場時的形貌，並非賀玄本相。四張劇照保留原檔，公開再散布權利未核實，不適用專案授權。試讀台詞為二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -514,17 +527,18 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 人渣反派自救系統・清靜峰與百戰峰角色頭像
 
-三張圖片採自 WeTV [《穿書自救指南》](https://wetv.vip/en/play/m2c25jodoyslvyv)第九集與第八、六集精彩片段的動畫截圖，保留平台提供的原檔。權利歸原權利人，未核實公開再散布權利，不適用專案授權。原作為墨香銅臭《人渣反派自救系統》。[日語配音資料](https://ja.wikipedia.org/wiki/クズ悪役の自己救済システム)採二手資料，日版官網本次回應 503，未按片尾逐人複核。短篇及試讀為二創。
+三張圖片採自 WeTV [《穿書自救指南》](https://wetv.vip/en/play/m2c25jodoyslvyv)第九集與第八、六集精彩片段的動畫截圖，保留平台提供的原檔。權利歸原權利人，未核實公開再散布權利，不適用專案授權。原作為墨香銅臭《人渣反派自救系統》。[日語配音資料](https://ja.wikipedia.org/wiki/クズ悪役の自己救済システム)採二手資料，日版官網本次回應 503，未按片尾逐人複核。試讀對話為二創。另以 [動畫人物名單](https://myanimelist.net/anime/38990/Chuan_Shu_Zijiu_Zhinan/characters)和[漠北君圖集](https://myanimelist.net/character/199633/Mobei-jun/pictures)比對身分，未核實動畫集數或轉載許可。來源網址以 jpg 結尾，原始內容為 PNG，專案使用對應副檔名，未轉檔。尚清華的動畫截圖待補。
 
-| 角色 | 檔案 | 動畫劇照原圖 |
+| 角色 | 檔案 | 圖片來源 |
 |---|---|---|
 | 沈清秋 | /avatars/svsss-qingqiu.jpg | [第 9 集](https://newpic.wetvinfo.com/vpic_cover/z00348ifdti/z00348ifdti_hz.jpg/1280) |
 | 洛冰河 | /avatars/svsss-binghe.jpg | [第 8 集精彩片段 4](https://newpic.wetvinfo.com/vpic_cover/i00348r1ndf/i00348r1ndf_hz.jpg/1280) |
 | 柳清歌 | /avatars/svsss-qingge.jpg | [第 6 集精彩片段 3](https://newpic.wetvinfo.com/vpic_cover/b0034zqfdsh/b0034zqfdsh_hz.jpg/1280) |
+| 漠北君 | /avatars/svsss-mobei.png | [MyAnimeList 漠北君動畫版角色圖，集數待核對](https://cdn.myanimelist.net/images/characters/8/449254.jpg) |
 
 ## 凹凸世界・金、格瑞、嘉德羅斯角色頭像
 
-[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話及短篇為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
+[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -534,7 +548,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 凹凸世界・雷獅海盜團角色頭像
 
-[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話及短篇為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
+[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -545,7 +559,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 凹凸世界・安迷修、凱莉、安莉潔角色頭像
 
-[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話及短篇為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
+[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -555,7 +569,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 一人之下・張楚嵐、馮寶寶角色頭像
 
-米二原作。參照 [B 站日語版第一季](https://www.bilibili.com/bangumi/play/ss5210)、[第二季](https://www.bilibili.com/bangumi/play/ss22082)演員表與[日語維基百科人物條目](https://ja.wikipedia.org/wiki/一人之下)，背景以所標時間線為準。故事、心理詮釋、初遇與對話為二創。分集圖權利歸原權利人，公開再散布權利尚未核實，圖片不適用專案授權。
+米二原作。參照 [B 站日語版第一季](https://www.bilibili.com/bangumi/play/ss5210)、[第二季](https://www.bilibili.com/bangumi/play/ss22082)演員表與[日語維基百科人物條目](https://ja.wikipedia.org/wiki/一人之下)，背景以所標時間線為準。心理詮釋、初遇與對話為二創。分集圖權利歸原權利人，公開再散布權利尚未核實，圖片不適用專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -564,7 +578,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 一人之下・王也、諸葛青、張靈玉角色頭像
 
-米二原作。參照 [B 站日語版第一季](https://www.bilibili.com/bangumi/play/ss5210)、[第二季](https://www.bilibili.com/bangumi/play/ss22082)演員表與[日語維基百科人物條目](https://ja.wikipedia.org/wiki/一人之下)，背景以所標時間線為準。故事、心理詮釋、初遇與對話為二創。王也與諸葛青採 TVmaze 所列[第二季第 2 集](https://www.tvmaze.com/episodes/1369906/hitori-no-shita-the-outcast-2x02-ryuukozan)與[第三季第 2 集](https://www.tvmaze.com/episodes/1861149/hitori-no-shita-the-outcast-3x02-episode-2)劇照。第三季圖片僅用於辨識角色，未把劇情提前。張靈玉採 B 站日語版第一季第 6 集圖片。分集圖權利歸原權利人，公開再散布權利尚未核實，圖片不適用專案授權。
+米二原作。參照 [B 站日語版第一季](https://www.bilibili.com/bangumi/play/ss5210)、[第二季](https://www.bilibili.com/bangumi/play/ss22082)演員表與[日語維基百科人物條目](https://ja.wikipedia.org/wiki/一人之下)，背景以所標時間線為準。心理詮釋、初遇與對話為二創。王也與諸葛青採 TVmaze 所列[第二季第 2 集](https://www.tvmaze.com/episodes/1369906/hitori-no-shita-the-outcast-2x02-ryuukozan)與[第三季第 2 集](https://www.tvmaze.com/episodes/1861149/hitori-no-shita-the-outcast-3x02-episode-2)劇照。第三季圖片僅用於辨識角色，未把劇情提前。張靈玉採 B 站日語版第一季第 6 集圖片。分集圖權利歸原權利人，公開再散布權利尚未核實，圖片不適用專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -574,7 +588,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 羅小黑戰記・羅小黑、無限角色頭像
 
-[《羅小黑戰記》第一部電影日本官網](https://luoxiaohei-movie.com/1st/character/)提供人物介紹、日語配音及動畫劇照。以原作電影故事為基礎，心理描寫、日常故事、關係延伸及對話為二創。圖片權利歸原權利人，公開再散布權利未核實，圖片不適用本專案授權。
+[《羅小黑戰記》第一部電影日本官網](https://luoxiaohei-movie.com/1st/character/)提供人物介紹、日語配音及動畫劇照。以原作電影故事為基礎，心理描寫、關係延伸及對話為二創。圖片權利歸原權利人，公開再散布權利未核實，圖片不適用本專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -583,7 +597,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 羅小黑戰記・風息、哪吒、洛竹角色頭像
 
-[《羅小黑戰記》第一部電影日本官網](https://luoxiaohei-movie.com/1st/character/)提供人物介紹、日語配音及動畫劇照。以原作電影故事為基礎，心理描寫、日常故事、關係延伸及對話為二創。圖片權利歸原權利人，公開再散布權利未核實，圖片不適用本專案授權。
+[《羅小黑戰記》第一部電影日本官網](https://luoxiaohei-movie.com/1st/character/)提供人物介紹、日語配音及動畫劇照。以原作電影故事為基礎，心理描寫、關係延伸及對話為二創。圖片權利歸原權利人，公開再散布權利未核實，圖片不適用本專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -593,7 +607,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 刺客伍六七・伍六七、梅花十三、雞大保角色頭像
 
-何小瘋執導。中文配音依 [B 站第二季](https://www.bilibili.com/bangumi/play/ss28510)，日語配音參照[日語維基百科條目](https://ja.wikipedia.org/wiki/シザー・セブン)，未逐一核對片尾。圖片採 TVmaze 收錄的[第二季第 7 集](https://www.tvmaze.com/episodes/1779253/scissor-seven-2x07-plum-blossom-eleven)、[第四季第 3 集](https://www.tvmaze.com/episodes/2486271/scissor-seven-4x03-saving-seven)與 [B 站第五季第 7 集](https://www.bilibili.com/bangumi/play/ep837200)分集圖。劇照用來辨認角色，故事從第二季的時間點延伸。人物心理、初遇與短篇均為二創。圖片權利歸原權利人，公開再散布權利尚未核實，圖片不適用專案授權。
+何小瘋執導。中文配音依 [B 站第二季](https://www.bilibili.com/bangumi/play/ss28510)，日語配音參照[日語維基百科條目](https://ja.wikipedia.org/wiki/シザー・セブン)，未逐一核對片尾。圖片採 TVmaze 收錄的[第二季第 7 集](https://www.tvmaze.com/episodes/1779253/scissor-seven-2x07-plum-blossom-eleven)、[第四季第 3 集](https://www.tvmaze.com/episodes/2486271/scissor-seven-4x03-saving-seven)與 [B 站第五季第 7 集](https://www.bilibili.com/bangumi/play/ep837200)分集圖。劇照用來辨認角色，人物經歷採各卡註明的時間點。人物心理、初遇與對話均為二創。圖片權利歸原權利人，公開再散布權利尚未核實，圖片不適用專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -612,7 +626,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 狐妖小紅娘・白月初、塗山蘇蘇、塗山雅雅角色頭像
 
-庹小新原作。白月初、蘇蘇使用 Animate Times 公開的王權篇動畫先行畫面，雅雅使用 B 站日語版[第 12 集](https://www.bilibili.com/bangumi/play/ep114464)分集圖，保留圖上既有文字。中文配音依[原版演員表](https://www.bilibili.com/bangumi/play/ss2543)，日語配音依[日語版演員表](https://www.bilibili.com/bangumi/play/ss6353)和 [Animate Times 報導](https://www.animatetimes.com/news/details.php?id=1501749472)。故事、對話與內心詮釋為二創。角色與圖像權利歸原權利人，公開再散布權利未核實，圖片不適用專案授權。
+庹小新原作。白月初、蘇蘇使用 Animate Times 公開的王權篇動畫先行畫面，雅雅使用 B 站日語版[第 12 集](https://www.bilibili.com/bangumi/play/ep114464)分集圖，保留圖上既有文字。中文配音依[原版演員表](https://www.bilibili.com/bangumi/play/ss2543)，日語配音依[日語版演員表](https://www.bilibili.com/bangumi/play/ss6353)和 [Animate Times 報導](https://www.animatetimes.com/news/details.php?id=1501749472)。對話與內心詮釋為二創。角色與圖像權利歸原權利人，公開再散布權利未核實，圖片不適用專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -632,7 +646,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 全職高手・葉修、黃少天、喻文州角色頭像
 
-蝴蝶藍原作。頭像採 TVmaze 收錄的《全職高手》動畫第一季[第 9 集](https://www.tvmaze.com/episodes/1170505/the-kings-avatar-1x09-public-enemy)、[第 6 集](https://www.tvmaze.com/episodes/1152011/the-kings-avatar-1x06-blade-master)、[第 10 集](https://www.tvmaze.com/episodes/1170506/the-kings-avatar-1x10-master-tacticians-strategy)分集圖。第一季中文配音與選手資料參考 [Bangumi 角色頁](https://bgm.tv/subject/153196/characters)及其人物條目，未逐項核對原作附錄與動畫片尾。個人心境、故事與對話為二創。角色及圖片權利歸原權利人，未核實公開再散布權利，圖片不適用專案授權。
+蝴蝶藍原作。頭像採 TVmaze 收錄的《全職高手》動畫第一季[第 9 集](https://www.tvmaze.com/episodes/1170505/the-kings-avatar-1x09-public-enemy)、[第 6 集](https://www.tvmaze.com/episodes/1152011/the-kings-avatar-1x06-blade-master)、[第 10 集](https://www.tvmaze.com/episodes/1170506/the-kings-avatar-1x10-master-tacticians-strategy)分集圖。第一季中文配音與選手資料參考 [Bangumi 角色頁](https://bgm.tv/subject/153196/characters)及其人物條目，未逐項核對原作附錄與動畫片尾。個人心境與對話為二創。角色及圖片權利歸原權利人，未核實公開再散布權利，圖片不適用專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -652,7 +666,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 鏢人・刀馬、阿育婭、小七、知世郎角色頭像
 
-許先哲原作。刀馬、阿育婭與知世郎採用 TheTVDB 收錄的 2023 年動畫[第 1 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822378)、[第 8 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822399)、[第 3 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822394)畫面。小七使用 [Bangumi 角色圖](https://bgm.tv/character/130878)，集數待核對。中文配音對照 [第一季角色表](https://bgm.tv/subject/311673/characters)。人物心理、對話和短篇為二創。角色與圖片權利歸原權利人，未核實公開再散布權利，圖像不適用專案授權。
+許先哲原作。刀馬、阿育婭與知世郎採用 TheTVDB 收錄的 2023 年動畫[第 1 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822378)、[第 8 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822399)、[第 3 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822394)畫面。小七使用 [Bangumi 角色圖](https://bgm.tv/character/130878)，集數待核對。中文配音對照 [第一季角色表](https://bgm.tv/subject/311673/characters)。人物心理、對話為二創。角色與圖片權利歸原權利人，未核實公開再散布權利，圖像不適用專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -663,7 +677,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 斬神・林七夜、安卿魚、曹淵、百里胖胖、沈青竹角色頭像
 
-三九音域原作《我在精神病院學斬神》。林七夜採用 TheTVDB 收錄的[第一季第 15 集](https://thetvdb.com/series/zhan-shen-zhi-fan-chen-shen-yu/episodes/10715409)畫面。另四張出自 Bangumi 的[安卿魚](https://bgm.tv/character/203250)、[曹淵](https://bgm.tv/character/219976)、[百里塗明](https://bgm.tv/character/203251)與[沈青竹](https://bgm.tv/character/203252)動畫角色條目，未核實截圖集數。中文配音及林七夜生日對照[人物表](https://bgm.tv/subject/398799/characters)與[角色條目](https://bgm.tv/character/203249)。心理、對話及日常短篇為二創。角色與圖片權利歸原權利人，未核實公開再散布權利，圖片不適用專案授權。
+三九音域原作《我在精神病院學斬神》。林七夜採用 TheTVDB 收錄的[第一季第 15 集](https://thetvdb.com/series/zhan-shen-zhi-fan-chen-shen-yu/episodes/10715409)畫面。另四張出自 Bangumi 的[安卿魚](https://bgm.tv/character/203250)、[曹淵](https://bgm.tv/character/219976)、[百里塗明](https://bgm.tv/character/203251)與[沈青竹](https://bgm.tv/character/203252)動畫角色條目，未核實截圖集數。中文配音及林七夜生日對照[人物表](https://bgm.tv/subject/398799/characters)與[角色條目](https://bgm.tv/character/203249)。心理、對話為二創。角色與圖片權利歸原權利人，未核實公開再散布權利，圖片不適用專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -875,7 +889,7 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 
 ## 《靈籠》馬克、冉冰、白月魁
 
-藝畫開天製作。時間與配音參考 B 站[第一季](https://www.bilibili.com/bangumi/play/ss22088)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=22088)、[第二季](https://www.bilibili.com/bangumi/play/ss46585)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=46585)。人物履歷、身高和白月魁經歷的時代另參考[作品人物表](https://zh.wikipedia.org/wiki/灵笼)、Bangumi [馬克](https://bgm.tv/character/112773)、[冉冰](https://bgm.tv/character/112774)、[白月魁](https://bgm.tv/character/112775)。三人的本篇歲數均未核實。聲音課、洗衣房、三篇短篇與角色對話是二創。
+藝畫開天製作。時間與配音參考 B 站[第一季](https://www.bilibili.com/bangumi/play/ss22088)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=22088)、[第二季](https://www.bilibili.com/bangumi/play/ss46585)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=46585)。人物履歷、身高和白月魁經歷的時代另參考[作品人物表](https://zh.wikipedia.org/wiki/灵笼)、Bangumi [馬克](https://bgm.tv/character/112773)、[冉冰](https://bgm.tv/character/112774)、[白月魁](https://bgm.tv/character/112775)。三人的本篇歲數均未核實。角色對話是二創。
 
 頭像依次取自 B 站第一季高能速看[馬克](https://www.bilibili.com/bangumi/play/ep742950)、[冉冰](https://www.bilibili.com/bangumi/play/ep742939)與第二季[第 9 集](https://www.bilibili.com/bangumi/play/ep1726637)的動畫畫面。保留原始 PNG 和文字，透過 CSS 調整顯示位置。圖片權利歸原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。
 
@@ -945,6 +959,10 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 
 山田鐘人原作、阿部司作畫，電視動畫由 MADHOUSE 製作。參考動畫官方人物頁的[芙莉蓮](https://frieren-anime.jp/character/chara_group1/1-1/)、[費倫](https://frieren-anime.jp/character/chara_group1/1-5/)與[修塔爾克](https://frieren-anime.jp/character/chara_group1/1-6/)，依[第十七集](https://frieren-anime.jp/story/1st/ep17/)收尾時點撰寫。精靈年歲取官方人物頁的下限。兩位旅伴的生日情節見[第十二集](https://frieren-anime.jp/story/1st/ep12/)和[第十四集](https://frieren-anime.jp/story/1st/ep14/)，十八歲另對照 [Fern](https://en.wikipedia.org/wiki/Fern_(Frieren))、[Stark](https://en.wikipedia.org/wiki/Stark_(Frieren)) 和[第一季各集摘要](https://en.wikipedia.org/wiki/List_of_Frieren_episodes)，未補出生年月。北方驛站的委託、居民與對話為原創同人情境。
 
+[欣梅爾](https://frieren-anime.jp/character/chara_group1/1-2/)採凱旋之時，[海塔](https://frieren-anime.jp/character/chara_group1/1-3/)採撫養費倫的晚年，[艾冉](https://frieren-anime.jp/character/chara_group1/1-4/)採與芙莉蓮一同找到手記時。另參考[人物列表中的勇者一行](https://zh.wikipedia.org/wiki/葬送的芙莉蓮角色列表)、[第一集](https://frieren-anime.jp/story/1st/ep01/)、[第二集](https://frieren-anime.jp/story/1st/ep02/)與[第四集](https://frieren-anime.jp/story/1st/ep04/)。欣梅爾的推算值與海塔的年齡範圍取自二手資料，艾冉僅標出相隔年月，均未寫入精確歲數欄位。
+
+[尤蓓爾](https://frieren-anime.jp/character/chara_group1/1-14/)、[蘭特](https://frieren-anime.jp/character/chara_group1/1-16/)與[賽莉耶](https://frieren-anime.jp/character/chara_group1/1-24/)參照[第一季結尾](https://frieren-anime.jp/story/1st/ep28/)，[阿烏拉](https://frieren-anime.jp/character/chara_group2/2-2/)採[第九集](https://frieren-anime.jp/story/1st/ep09/)前後的早期認知。尤蓓爾與蘭特僅知大致人生階段，兩位長生者只列時間下限，另參照[第一季第十集](https://frieren-anime.jp/story/1st/ep10/)和[人物列表](https://zh.wikipedia.org/wiki/葬送的芙莉蓮角色列表)。
+
 圖片保留[動畫官網各集劇照](https://frieren-anime.jp/story/1st)原檔，頁面取景僅透過樣式調整。圖片權利歸山田鐘人、阿部司、小學館及《葬送的芙莉蓮》製作委員會等原權利人所有，專案授權不涵蓋圖片，公開再散布許可未核實。
 
 | 角色 | 檔案 | 動畫劇照 |
@@ -952,3 +970,137 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 芙莉蓮 | /avatars/frieren-frieren.jpg | [動畫第一季第 4 集・劇照 5](https://frieren-anime.jp/wp-content/uploads/2023/09/04_05.jpg) |
 | 費倫 | /avatars/frieren-fern.jpg | [動畫第一季第 12 集・劇照 6](https://frieren-anime.jp/wp-content/uploads/2023/11/01_03-5.jpg) |
 | 修塔爾克 | /avatars/frieren-stark.jpg | [動畫第一季第 6 集・劇照 2](https://frieren-anime.jp/wp-content/uploads/2023/10/01_01.jpg) |
+| 欣梅爾 | /avatars/frieren-himmel.jpg | [動畫第一季第 17 集・劇照 4](https://frieren-anime.jp/wp-content/uploads/2023/12/01_03-6.jpg) |
+| 海塔 | /avatars/frieren-heiter.jpg | [動畫第一季第 2 集・劇照 1](https://frieren-anime.jp/wp-content/uploads/2023/09/02_01-1.jpg) |
+| 艾冉 | /avatars/frieren-eisen.jpg | [動畫第一季第 4 集・劇照 6](https://frieren-anime.jp/wp-content/uploads/2023/09/04_06.jpg) |
+| 尤蓓爾 | /avatars/frieren-ubel.jpg | [動畫第一季第 26 集・劇照 4](https://frieren-anime.jp/wp-content/uploads/2024/03/01_02-1.jpg) |
+| 蘭特 | /avatars/frieren-land.jpg | [動畫第一季第 20 集・劇照 4](https://frieren-anime.jp/wp-content/uploads/2024/01/01_03-4.jpg) |
+| 賽莉耶 | /avatars/frieren-serie.jpg | [動畫第一季第 27 集・劇照 6](https://frieren-anime.jp/wp-content/uploads/2024/03/01_04-2.jpg) |
+| 阿烏拉 | /avatars/frieren-aura.jpg | [動畫第一季第 9 集・劇照 2](https://frieren-anime.jp/wp-content/uploads/2023/10/01_02-6.jpg) |
+
+## SPY×FAMILY 間諜過家家｜第一季
+
+遠藤達哉原作。出處見[電視動畫角色介紹及配音](https://spy-family.net/tvseries/#tCharacter)、[分集目錄](https://spy-family.net/tvseries/episodes/)，包括[入學面試](https://spy-family.net/tvseries/episodes/episode4.php)、[夜帷](https://spy-family.net/tvseries/episodes/episode21.php)、[百貨公司](https://spy-family.net/tvseries/episodes/episode24.php)與[第一季最終集](https://spy-family.net/tvseries/episodes/episode25.php)。參照[日文維基百科人物與學制條目](https://ja.wikipedia.org/wiki/SPY%C3%97FAMILY)核對入學條件、約兒 27 歲、尤利 20 歲。安妮亞自稱 6 歲與洛伊德的目測分列。達米安及貝琪的約數按一年級入學年齡推估。洛伊德、費歐娜實齡未確定。資料採第一季資訊，性格分析、語氣及自我介紹屬非官方詮釋。
+
+劇照權利歸遠藤達哉、集英社及 SPY×FAMILY 製作委員會等原權利人。收錄官網原始圖片，使用樣式調整取景，專案授權不涵蓋圖片。尚未核實公開轉載許可。
+
+| 人物 | 檔案 | 動畫官網劇照 |
+|---|---|---|
+| 安妮亞 | /avatars/spy-anya.jpg | [第 4 集・4](https://spy-family.net/tvseries/assets/img/episodes/episode4_4.jpg) |
+| 洛伊德 | /avatars/spy-loid.jpg | [第 4 集・2](https://spy-family.net/tvseries/assets/img/episodes/episode4_2.jpg) |
+| 約兒 | /avatars/spy-yor.jpg | [第 4 集・5](https://spy-family.net/tvseries/assets/img/episodes/episode4_5.jpg) |
+| 達米安 | /avatars/spy-damian.jpg | [第 6 集・5](https://spy-family.net/tvseries/assets/img/episodes/episode6_5.jpg) |
+| 貝琪 | /avatars/spy-becky.jpg | [第 6 集・6](https://spy-family.net/tvseries/assets/img/episodes/episode6_6.jpg) |
+| 尤利 | /avatars/spy-yuri.jpg | [第 8 集・6](https://spy-family.net/tvseries/assets/img/episodes/episode8_6.jpg) |
+| 費歐娜 | /avatars/spy-fiona.jpg | [第 21 集・1](https://spy-family.net/tvseries/assets/img/episodes/episode21_1.jpg) |
+
+## 動畫人物資料補充｜篇章與年齡
+
+生日僅記可核對的月日。年齡參照角色卡選定的時間，推算值保留依據。配音標示演出者，不提供聲音模型或錄音。
+
+- 《咒術迴戰》參照動畫官網[高專](https://jujutsukaisen.jp/character/)、[術師](https://jujutsukaisen.jp/character/category3.php)、[宿儺](https://jujutsukaisen.jp/character/category4.php)、[懷玉篇](https://jujutsukaisen.jp/character/category6.php)及[澀谷事變](https://jujutsukaisen.jp/character/shibuyajihen.php)配音表。按[第 25 話](https://jujutsukaisen.jp/episodes/25.php)記錄伏黑甚爾出場的年代。生日依[人物條目](https://zh.wikipedia.org/wiki/咒術迴戰角色列表)，出生年與時間參照[日文分篇資料](https://ja.wikipedia.org/wiki/呪術廻戦)。釘崎野薔薇生於 2002 年 8 月 7 日，[初到東京](https://jujutsukaisen.jp/episodes/03.php)在 2018 年 7 月的[少年院事件](https://jujutsukaisen.jp/episodes/04.php)之前，推算當時 15 歲。
+- 《進擊的巨人》依[第一季人物介紹](https://shingeki.tv/season1/character/)及[人物資料](https://ja.wikipedia.org/wiki/進撃の巨人の登場人物)列八人的日語配音、生日與 850 年身高。團長與分隊長的職位僅定位劇情時期。
+- 《鏈鋸人》參照[動畫官網](https://chainsawman.dog/tvseries/character/)與[蕾塞篇人物介紹](https://chainsawman.dog/movie_reze/character/)。早川秋是電次的三年前輩，指公安年資。兩位尚未核對配音的角色留空。
+- 《元氣少女緣結神》依[東京電視台角色介紹](https://www.tv-tokyo.co.jp/anime/kamisama/chara/)及[日文人物資料](https://ja.wikipedia.org/wiki/神様はじめました)核對三人的配音和瑞希的身分。外貌不作實齡依據。
+- 《殺戮的天使》核對官網的[丹尼](https://satsuriku.com/chara03.html)、[艾迪](https://satsuriku.com/chara04.html)、[凱西](https://satsuriku.com/chara05.html)、[葛雷](https://satsuriku.com/chara06.html)。[人物條目](https://zh.wikipedia.org/wiki/殺戮的天使)描述艾迪與瑞吉兒年齡相近，未據此填入相同歲數。
+
+## 鬼滅之刃、黑執事｜原有簡介的年齡說明
+
+- 《鬼滅之刃》依[無限城篇人物介紹](https://kimetsu.com/anime/mugenjyohen_movie/character/)、[日文作品條目](https://ja.wikipedia.org/wiki/鬼滅の刃)及[人物索引](https://zh.wikipedia.org/wiki/鬼滅之刃角色列表)。鬼舞辻無慘生於平安時代，黑死牟與猗窩座分別生於戰國及江戶時代。童磨約 20 歲與墮姬 13 歲均指人類時期。妓夫太郎依兄妹一同變成鬼及上弦百餘年未更迭的記載說明。獪岳的「兄弟子」說明入門先後，無法由此得出歲數。
+- 《黑執事》參照[寄宿學校篇](https://www.kuroshitsuji.tv/character/)、[綠之魔女篇](https://www.kuroshitsuji.tv/emeraldwitch/character/)及[日文人物條目](https://ja.wikipedia.org/wiki/黒執事の登場人物)。格雷爾與葬儀屋的經歷只用來標示時期，賽巴斯欽的外貌無法證實年齡。斯內克的生日依[中文人物條目](https://zh.wikipedia.org/wiki/黑執事角色列表)所引漫畫第 206 話，未直接查對該話原頁。按 1871 年 3 月 15 日出生計算，1889 年生日前 17 歲，生日後 18 歲。舊卡採莊園時期，未指定月份。
+- 這些補充僅供閱讀。設定集保留舊卡節錄，圖鑑及[按作品排列的年齡表](docs/character-ages.md)另列說明。
+
+## BanG Dream! MyGO!!!!!｜電視動畫
+
+角色經歷整理至電視動畫第 12 集演出。參考[嗶哩嗶哩節目頁](https://www.bilibili.com/bangumi/media/md23679123)、[分集資料](https://api.bilibili.com/pgc/view/web/season?season_id=73077)、[五位配音者訪談](https://www.lisani.jp/0000226804/)、[人物資料彙整](https://ja.wikipedia.org/wiki/BanG_Dream!の登場人物)與[電視動畫分集條目](https://zh.wikipedia.org/wiki/BanG_Dream!_It's_MyGO!!!!!)。學年用來推算常見年齡範圍。生日、身高等參照人物條目。心理解讀、第一人稱自介、語氣例句、互動界線為二創，沒有另編短篇。
+
+畫面來源為上述平台分集封面及[電ファミニコゲーマー報導](https://news.denfaminicogamer.jp/kikakuthetower/230817b)。保留原圖與標記，顯示時以 CSS 定位。作品及圖像權利歸 BanG Dream! Project、動畫製作委員會等原權利人。公開轉載許可尚未確認。
+
+| 人物 | 檔案 | 動畫畫面 |
+|---|---|---|
+| 高松燈 | /avatars/mygo-tomori.jpg | [嗶哩嗶哩第 7 集封面](https://i0.hdslb.com/bfs/archive/2da3b81c75f4c5aee4c369002c0dddc344917225.jpg) |
+| 千早愛音 | /avatars/mygo-anon.png | [電ファミニコゲーマー・千早愛音](https://news.denfaminicogamer.jp/wp-content/uploads/2023/08/image6-25.png) |
+| 要樂奈 | /avatars/mygo-rana.jpg | [嗶哩嗶哩第 6 集封面](https://i0.hdslb.com/bfs/archive/ef4e055b303d648c8c8a92cc1ba9c1f2f98d52e0.jpg) |
+| 長崎爽世 | /avatars/mygo-soyo.jpg | [嗶哩嗶哩第 2 集封面](https://i0.hdslb.com/bfs/archive/83aa6c3e278f8ba7a3cf17fd0ef9a244719083bd.jpg) |
+| 椎名立希 | /avatars/mygo-taki.jpg | [嗶哩嗶哩第 9 集封面](https://i0.hdslb.com/bfs/archive/1986ce791f838ba697d7edcbc831de57753107a7.jpg) |
+
+## BanG Dream! Ave Mujica｜電視動畫
+
+以第 1 集武道館揭面為止，另整理前作《It's MyGO!!!!!》可見的前情。參考[動畫節目頁](https://www.bilibili.com/bangumi/media/md23679586)、[分集及角色影像清單](https://api.bilibili.com/pgc/view/web/season?season_id=73081)、[五人訪談](https://www.lisani.jp/0000239390/)、[人物資料彙整](https://ja.wikipedia.org/wiki/BanG_Dream!の登場人物)及[電視動畫分集條目](https://zh.wikipedia.org/wiki/BanG_Dream!_Ave_Mujica)。生日、身高、在學資料參照人物條目，年齡範圍由學年推算。心理分析、第一人稱自介、語氣和相處方式屬二創，未增寫原創短篇。
+
+頭像使用[祥子介紹](https://www.bilibili.com/bangumi/play/ep1395769)、第 2 集封面、[初華](https://www.bilibili.com/bangumi/play/ep1433573)、[海鈴](https://www.bilibili.com/bangumi/play/ep1433571)、[若麥](https://www.bilibili.com/bangumi/play/ep1430686)的動畫片段封面。畫面僅用於辨認外貌，後續片段的情節不加入本卡。檔案保留原圖，以 CSS 調整取景。作品及圖像權利歸 BanG Dream! Project、動畫製作委員會等原權利人。公開轉載許可尚未確認。
+
+| 人物 | 檔案 | 動畫畫面 |
+|---|---|---|
+| 豐川祥子 | /avatars/ave-sakiko.jpg | [嗶哩嗶哩・豐川祥子角色介紹](https://i0.hdslb.com/bfs/archive/15f66c223943daba8c46bdd4529ad4c481d9769f.jpg) |
+| 若葉睦 | /avatars/ave-mutsumi.png | [嗶哩嗶哩第 2 集封面](https://i0.hdslb.com/bfs/archive/ff02b0bef067d67237aa540603dc3f6f8cdd71c1.png) |
+| 三角初華 | /avatars/ave-uika.jpg | [嗶哩嗶哩・三角初華動畫片段](https://i0.hdslb.com/bfs/archive/e66ea47f0af67e1179df7b185354038ae9d508e1.jpg) |
+| 八幡海鈴 | /avatars/ave-umiri.jpg | [嗶哩嗶哩・八幡海鈴動畫片段](https://i0.hdslb.com/bfs/archive/83e7eaad4ee374e6e2899d02f6b422e62de507dd.jpg) |
+| 祐天寺若麥 | /avatars/ave-nyamu.jpg | [嗶哩嗶哩・祐天寺若麥動畫片段](https://i0.hdslb.com/bfs/archive/cb0719888b66f9c8579725e5f9bc3d87ec3580e7.jpg) |
+
+## 五部作品的年齡與回憶時點
+
+以下是年齡補充說明採用的二手資料。條目未指明動畫的賽季或章節時，保留時間差異。童年與回憶的歲數只描述該次事件，不寫入角色現在的實齡。
+
+| 作品 | 萌娘百科條目 | 採用範圍 |
+|---|---|---|
+| 刺客伍六七 | [伍六七](https://zh.moegirl.org.cn/%E4%BC%8D%E5%85%AD%E4%B8%83%28%E8%A7%92%E8%89%B2%29)、[梅花十三](https://zh.moegirl.org.cn/%E6%A2%85%E8%8A%B1%E5%8D%81%E4%B8%89) | 條目所列 21、17 歲，未明列季度。 |
+| 非人哉 | [九月](https://zh.moegirl.org.cn/%E4%B9%9D%E6%9C%88%28%E9%9D%9E%E4%BA%BA%E5%93%89%29)、[哪吒](https://zh.moegirl.org.cn/%E9%9D%9E%E4%BA%BA%E5%93%89%3A%E5%93%AA%E5%90%92)、[敖烈](https://zh.moegirl.org.cn/%E9%9D%9E%E4%BA%BA%E5%93%89%3A%E6%95%96%E7%83%88)、[十一月](https://zh.moegirl.org.cn/%E9%9D%9E%E4%BA%BA%E5%93%89%3A%E5%8D%81%E4%B8%80%E6%9C%88) | 九月的出生年和四人的概略年歲，不以網站當天日期倒推。 |
+| 全職高手 | [葉修](https://zh.moegirl.org.cn/%E5%8F%B6%E4%BF%AE%28%E5%85%A8%E8%81%8C%E9%AB%98%E6%89%8B%29)、[黃少天](https://zh.moegirl.org.cn/%E9%BB%84%E5%B0%91%E5%A4%A9)、[周澤楷](https://zh.moegirl.org.cn/%E5%91%A8%E6%B3%BD%E6%A5%B7)、[王杰希](https://zh.moegirl.org.cn/%E7%8E%8B%E6%9D%B0%E5%B8%8C) | 葉修採小說開篇，其餘三人的年齡沒有明確對應第八賽季。 |
+| 狐妖小紅娘 | [塗山紅紅](https://zh.moegirl.org.cn/%E6%B6%82%E5%B1%B1%E7%BA%A2%E7%BA%A2)、[塗山蘇蘇](https://zh.moegirl.org.cn/%E6%B6%82%E5%B1%B1%E8%8B%8F%E8%8B%8F)、[塗山雅雅](https://zh.moegirl.org.cn/%E6%B6%82%E5%B1%B1%E9%9B%85%E9%9B%85)、[王權富貴](https://zh.moegirl.org.cn/%E7%8E%8B%E6%9D%83%E5%AF%8C%E8%B4%B5) | 三位狐妖的歲數下限，王權富貴的少年經歷。 |
+
+另查[日文維基百科《魔道祖師》人物條目](https://ja.wikipedia.org/wiki/魔道祖師)，分列藍忘機六歲喪母、薛洋七歲遇常慈安。
+
+## 孤獨搖滾！｜電視動畫第一季
+
+原作為はまじあき《ぼっち・ざ・ろっく！》。角色經歷涵蓋[電視動畫官網人物介紹](https://bocchi.rocks/tv/character/)與[第一季第 1 集](https://bocchi.rocks/tv/story/?id=01)至[第 12 集](https://bocchi.rocks/tv/story/?id=12)。經歷以動畫的文化祭和買琴為止，不延伸到漫畫後續。表演習慣與對話欄屬二創詮釋。
+
+生日、學年、身高、血型、配音等依[日文維基百科人物條目](https://ja.wikipedia.org/wiki/ぼっち・ざ・ろっく!)及萌娘百科的[後藤一里](https://zh.moegirl.org.cn/后藤一里)、[伊地知虹夏](https://zh.moegirl.org.cn/伊地知虹夏)、[山田涼](https://zh.moegirl.org.cn/山田凉)、[喜多郁代](https://zh.moegirl.org.cn/喜多郁代)、[廣井菊里](https://zh.moegirl.org.cn/广井菊里)相互核對。四名學生的歲數依秋季文化祭時的學年與生日推算，未當作明示的實齡。菊里的範圍涵蓋不同時期，未確認文化祭當年歲數。
+
+五張頭像採官網 STORY 欄分集公開劇照。檔案保留原圖，以 CSS 定位。圖像權利屬原權利人，未確認另行散布授權。
+
+| 角色 | 檔案 | 動畫官網分集劇照 |
+|---|---|---|
+| 後藤一里 | /avatars/btr-hitori.jpg | [動畫官網第 9 集・1](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2446_photo_16697044012351988) |
+| 伊地知虹夏 | /avatars/btr-nijika.jpg | [動畫官網第 7 集・1](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2438_photo_1668488627118530938) |
+| 山田涼 | /avatars/btr-ryo.jpg | [動畫官網第 3 集・4](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2381_photo_1666066115333922073) |
+| 喜多郁代 | /avatars/btr-ikuyo.jpg | [動畫官網第 5 集・1](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2413_photo_1667287423005740818) |
+| 廣井菊里 | /avatars/btr-kikuri.jpg | [動畫官網第 6 集・4](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2433_photo_1667892341717627189) |
+
+## 光死去的夏天｜電視動畫第一季
+
+原作為モクモクれん《光が死んだ夏》。依動畫官網[辻中佳紀](https://hikanatsu-anime.com/chara/index.html)和[ヒカル](https://hikanatsu-anime.com/chara/hikaru.html)的介紹，區分已故少年忌堂光和回村的「ヒカル」。後者沿用光的名字。卡片對話採回村後，標籤、個性和知識範圍也依此時期。故事依[第 1 集](https://hikanatsu-anime.com/story/01.html)、[夏祭](https://hikanatsu-anime.com/story/04.html)、[煙火](https://hikanatsu-anime.com/story/06.html)、[電影](https://hikanatsu-anime.com/story/07.html)、[光的字條](https://hikanatsu-anime.com/story/08.html)至[第 9 集](https://hikanatsu-anime.com/story/09.html)整理。學年、身高、配音及家庭概況另參考[日文維基百科人物條目](https://ja.wikipedia.org/wiki/光が死んだ夏)。依學年推算佳紀的歲數。回村的半年與高中生外貌都不等於ヒカル的實齡。
+
+官網分集劇照採原圖，以 CSS 調整取景。圖像權利歸モクモクれん、KADOKAWA 與「光が死んだ夏」製作委員会等原權利人，未確認另行散布授權。
+
+| 角色 | 檔案 | 動畫官網分集劇照 |
+|---|---|---|
+| 辻中佳紀 | /avatars/hgsn-yoshiki.jpg | [動畫官網第 1 集・5](https://hikanatsu-anime.com/core_sys/images/contents/00000022/block/00000059/00000058.jpg?1792419798) |
+| 忌堂光（ヒカル） | /avatars/hgsn-hikaru.jpg | [動畫官網第 2 集・1](https://hikanatsu-anime.com/core_sys/images/contents/00000023/block/00000070/00000064.jpg?1792419799) |
+
+## K-ON！輕音部｜電視動畫第一、二季
+
+原作為かきふらい《けいおん！》。參考 TBS [人物表](https://www.tbs.co.jp/anime/k-on/k-on_tv/chara/chara.html)、[第二季分集介紹](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story.html)，含[鼓手與社團照片](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story203.html)、[茶會](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story207.html)、[暑期講習](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story214.html)、[學姊](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story216.html)、[學園祭](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story220.html)及[第二季第 24 集〈卒業式！〉](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story224.html)。人物經歷止於畢業典禮當日，未把大學篇或後續漫畫帶入對話。
+
+學年、生日、血型、身高、日語聲優及分工另參考[日文維基百科《けいおん！》登場人物](https://ja.wikipedia.org/wiki/けいおん!の登場人物)及[中野梓資料](https://zh.moegirl.org.cn/中野梓)。依畢業季的學年與已過生日推算年齡。分析、語氣示範及對話屬二創。
+
+五張圖為 TBS 官網分集頁的單張預覽，保留原始檔與相片外框，由 CSS 控制頭像取景。圖像權利歸かきふらい、芳文社及桜高軽音部等原權利人，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫分集劇照 |
+|---|---|---|
+| 平澤唯 | /avatars/keion-yui.jpg | [TBS 第二季第 20 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story220/story_img.jpg) |
+| 秋山澪 | /avatars/keion-mio.jpg | [TBS 第二季第 7 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story207/story_img.jpg) |
+| 田井中律 | /avatars/keion-ritsu.jpg | [TBS 第二季第 18 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story218/story_img.jpg) |
+| 琴吹紬 | /avatars/keion-mugi.jpg | [TBS 第二季第 14 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story214/story_img.jpg) |
+| 中野梓 | /avatars/keion-azusa.jpg | [TBS 第二季第 16 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story216/story_img.jpg) |
+
+## 你的名字｜動畫電影《君の名は。》
+
+[電影官網](https://www.kiminona.com/)及 [CoMix Wave Films 作品介紹](https://www.cwfilms.jp/products/article/kiminona.html)列出兩人的生活背景、原作及配音。卡片以影片中兩人在山頂黃昏相遇、交還組紐後為止。[日文作品條目](https://ja.wikipedia.org/wiki/君の名は。)和[中文作品條目](https://zh.wikipedia.org/wiki/你的名字。)記載瀧於 2016 年、三葉於 2013 年各自高二時 17 歲。官網介紹只確認兩人是高中生，這裡保留年份及二手資料標記，不採有疑義的生日。心理、口吻及互動分析是非官方詮釋。
+
+[映画.com 圖集](https://eiga.com/movie/83796/)收錄的電影劇照依畫面中人物的外貌選取，未裁切原檔。© 2016「君の名は。」製作委員会。圖片不適用專案授權，尚未核實另行散布的權利。
+
+| 人物 | 檔案 | 電影劇照 |
+|---|---|---|
+| 立花瀧 | /avatars/knw-taki.jpg | [映画.com 電影劇照・瀧看手機](https://media.eiga.com/images/movie/83796/photo/6baf8c31a7c186c4/640.jpg) |
+| 宮水三葉 | /avatars/knw-mitsuha.jpg | [映画.com 電影劇照・三葉照鏡子](https://media.eiga.com/images/movie/83796/photo/f0136ae924ddde05/640.jpg) |

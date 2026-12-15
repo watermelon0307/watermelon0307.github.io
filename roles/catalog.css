@@ -33,6 +33,10 @@ input::placeholder { color: var(--dim) }
 select { width: 30%; max-width: 300px }
 svg { width: 20px; flex: none; stroke: var(--dim); fill: none; stroke-width: 1.7 }
 .info { min-height: 56px }
+#media { display: flex; width: min(100%, 390px); margin-bottom: 18px; border-bottom: 1px solid var(--line) }
+#media button { flex: 1; min-height: 44px; color: var(--dim); border-bottom: 3px solid transparent }
+#media button:hover { color: var(--ink) }
+#media button[aria-pressed=true] { color: var(--gold); border-color: currentColor; font-weight: 600 }
 #editions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px }
 #editions button { padding:8px 15px; border:1px solid var(--line); border-radius:24px; font-size:14px; min-height:42px }
 #editions button[aria-pressed=true] { background:var(--gold); color:#142135; font-weight:600 }
@@ -50,6 +54,8 @@ svg { width: 20px; flex: none; stroke: var(--dim); fill: none; stroke-width: 1.7
 .caption { position: absolute; bottom: 0; left: 0; width: 100%; padding: 44px 14px 11px; background: linear-gradient(transparent,#101c2eeb 78%); color: white }
 .caption small { color: #e1e9f6; font-size: 13px }
 .caption h2 { font-size: 22px }
+.card-age { padding: 11px 13px 0; color: var(--gold); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere }
+.card-age + .tags { padding-top: 5px }
 .tags { font-size: 13px; color: #bee0fb; padding: 11px 13px; overflow-wrap: anywhere }
 .tags span { display: inline-block; margin-right: 9px }
 #more { display: block; background: #243852; padding: 12px 28px; border-radius: 24px; margin: 36px auto 0 }
@@ -61,10 +67,16 @@ dialog::backdrop { background: #040a15cc }
 nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bottom: 1px solid var(--line); z-index: 1 }
 #paper { padding: 24px 6% 48px; overflow-wrap: anywhere }
 #bio { margin-bottom: 24px; align-items: flex-start }
+#bio > small { flex: 0 0 31%; aspect-ratio: 1; display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 14px; background: #ffffff05; text-align: center; text-wrap: balance }
 #bio img { width: 31%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; object-position: var(--position,50% 40%) }
 #bio h2 { font-size: 28px; margin: 3px 0 }
 #bio .age { font-size: 14px; color: #e2e8f2; margin-top: 6px }
 #bio .tags { padding: 5px 0 }
+#reading { display: flex; padding: 4px; margin-bottom: 18px; gap: 4px; border-radius: 14px; background: #0d1929 }
+#reading button { flex: 1; padding: 9px 4px; border-radius: 10px; min-height: 44px }
+#reading button[aria-pressed=true] { background: #304762; color: var(--gold); font-weight: 650 }
+#reading button:focus-visible { outline-offset: -2px }
+#reader.story-only #bio .tags { display: none }
 .same-work { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); font-size: 15px }
 .same-work:hover, .same-work:focus-visible { text-decoration: underline }
 #relations { margin-bottom: 22px; padding: 0 14px; background: #1c3047; border-radius: 12px }
@@ -89,6 +101,7 @@ nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bot
   #list { grid-template-columns: 1fr 1fr; gap: 14px 10px }
   .caption h2 { font-size: 19px }
   .caption { padding: 42px 10px 10px }
+  .card-age { padding: 9px 9px 0; font-size: 13px }
   .tags { padding: 9px }
   dialog { width: 100vw; height: 100vh; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0 }
 }
@@ -98,3 +111,25 @@ img[src$="/avatars/persona-akechi.png"] { object-position: center top !important
 img[src$="/avatars/persona-ryoji.png"] { object-position: center top !important; background: linear-gradient(145deg,#b1c3ec,#3b486c) }
 img[src$="/avatars/persona-yu.png"] { background: linear-gradient(145deg,#fae983,#b0791c) }
 img[src$="/avatars/persona-makoto.webp"] { object-position: center top !important; background: linear-gradient(145deg,#98e6f8,#085e9b) }
+
+#world details { margin-top: 14px; background: #162639; border-radius: 14px; border: 1px solid #354d67 }
+#world summary { color: var(--gold); padding: 12px 18px; cursor: pointer; font-weight: 650 }
+#world summary:focus-visible { outline-offset: -3px; border-radius: 14px }
+#world summary small { margin-left: 12px; font-size: 13px; font-weight: normal }
+.world-body { border-top: 1px solid var(--line); padding: 18px clamp(16px, 3vw, 32px); overflow-wrap: anywhere }
+.world-body > * { max-width: 46em }
+.world-body h2 { font-size: 21px }
+.world-body h3 { font-size: 17px; color: var(--gold) }
+.world-body p { line-height: 1.8; margin: 7px 0 14px }
+.world-body dl { display: grid; grid-template-columns: 5em 1fr; gap: 6px 12px; font-size: 15px }
+.world-body dt { color: var(--dim) }
+.world-body dd { margin: 0 }
+.world-body .terms { grid-template-columns: minmax(5em, max-content) 1fr; border-block: 1px solid var(--line); padding: 15px 0; row-gap: 10px }
+.world-body .terms dt { max-width: 8em; color: #bfddff }
+@media(max-width:360px) {
+  .world-body .terms { display:block }
+  .world-body .terms dd + dt { margin-top:10px }
+}
+.world-body a, .edition-link { color: #bfddff; display: block; width: fit-content; padding: 10px 0; font-size: 15px }
+.world-body a:hover, .edition-link:hover { text-decoration: underline }
+.world-body button { margin-left: 10px; text-decoration: underline }

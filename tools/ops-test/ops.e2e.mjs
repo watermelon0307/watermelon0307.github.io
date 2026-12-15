@@ -550,6 +550,12 @@ async function suite(w) {
   await tab(o, 'perm'); t = await text(o.p); has(t, '基礎聊天（次／天）', '會員權限：額度表'); has(t, '2,000', '會員權限：無垠每天 2,000 次'); await layout(o, '有資料（會員權限）');
   await tab(o, 'officials'); await o.p.waitForSelector('.op-char');
   ok(await o.p.locator('.op-char').count() === OFFICIALS, '官方角色：' + OFFICIALS + ' 位（跟 App 產生的清單一樣）', await o.p.locator('.op-char').count());
+  const labels = await o.p.locator('.op-char .op-meta').allTextContents();
+  ok(OFFICIAL_LIST.every((c,i) => !c.ageNote || labels[i].includes(c.ageNote)), '官方角色逐一核對年齡說明');
+  has(labels[OFFICIAL_LIST.findIndex(c => c.id === 'official_aot_hange')], '850 年時任調查兵團分隊長', '不填性別也顯示時期');
+  has(labels[OFFICIAL_LIST.findIndex(c => c.id === 'official_spy_yor')], '27 歲', '單一年齡保留單位');
+  has(labels[OFFICIAL_LIST.findIndex(c => c.id === 'official_daki')], '人類時期 13 歲', '人類時期的歲數須保留時期');
+  has(labels[OFFICIAL_LIST.findIndex(c => c.id === 'official_snake')], '依漫畫日期推算', '推算歲數須保留依據');
   t = await text(o.p); has(t, '沈硯', '官方角色：名字'); has(t, '嘴上說隨你', '官方角色：一句話'); has(t, 'ElevenLabs · NDSwuySs7EP2fmK0xU9A', '官方角色：聲音'); has(t, '改官方角色要改程式', '官方角色：唯讀的說明');
   await o.p.click('[data-o="pg-ocat"][data-k="ancient"]'); ok(await o.p.locator('.op-char').count() === ANCIENT, '官方角色：篩出古風 ' + ANCIENT + ' 位（跟清單一樣）', await o.p.locator('.op-char').count());
   ok(await o.p.waitForFunction(() => { const i = document.querySelector('.op-char img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 5000 }).then(() => true, () => false), '官方角色：頭像載得出來');
@@ -646,7 +652,7 @@ async function suite(w) {
 
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-BR = await chromium.launch();
+BR = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
 try { for (const w of WIDTHS) await suite(w); }
 catch (e) { fail++; failed.push('測試自己壞了：' + e.message); console.error(e); }
 await BR.close(); srv.close();

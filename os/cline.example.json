@@ -50,6 +50,16 @@
       "autoApprove": [],
       "timeout": 120
     },
+    "telppa-qqbot": {
+      "type": "streamableHttp",
+      "url": "http://localhost:8808/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_BRIDGE_TOKEN"
+      },
+      "disabled": true,
+      "autoApprove": [],
+      "timeout": 60
+    },
     "baidu": {
       "type": "streamableHttp",
       "url": "http://localhost:8806/mcp",

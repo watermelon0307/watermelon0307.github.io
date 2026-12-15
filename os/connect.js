@@ -126,6 +126,7 @@
     { k: 'chat', n: '通訊', d: '讀訊息、傳訊息、群組（社群寫的，用你自己的帳號）', items: [
       { n: '微信朋友圈', s: 'self', w: '在 Mac 的微信視窗填入動態，最後由你核對發佈。', mk: 'wechat-moments' },
       { n: 'QQ Bot', s: 'self', w: '用 QQ 開放平台的機器人查看訊息與回覆事件。', mk: 'qq-bot' },
+      { n: 'QQBot 好友私訊', s: 'self', w: '透過 telppa/QQBot 和本機 NapCat，收發指定 QQ 好友的文字和圖片。每次傳送都需確認。', mk: 'telppa-qqbot' },
       { n: '微信', u: 'https://weixin.qq.com/', s: 'self', w: '官方沒有給個人的聊天介面。社群的 MCP Server：iLink Bot（跨平台，推薦），或操作電腦版微信視窗的兩台（只限 Windows）。傳訊息每一次都要你確認；有被微信限制或封號的風險', k: 'wechat', mk: 'wxi' },
       { n: 'QQ', u: 'https://im.qq.com/', s: 'self', w: '官方沒有給個人的聊天介面。社群的 Xadeus-QQ-MCP 經 NapCat（OneBot v11）用你自己的 QQ：讀訊息、傳訊息、群組管理。傳出去與群組管理每一次都要你確認；有被凍結的風險', k: 'qq', mk: 'qq' }
     ] },
@@ -305,6 +306,13 @@
       cred: '在電腦設定 QQ 開放平台的 qq_bot_id 與 qq_bot_appsecret',
       how: '查看機器人狀態、待處理事件及歷史訊息。回覆時會顯示事件編號並請你確認，只有你能丟棄事件。',
       match: /:8805\/mcp|qq[ _-]?bot/i
+    }),
+    localMarket('telppa-qqbot', 8808, 'QQBot 好友私訊', 'chat', 'telppa/QQBot', {
+      os: 'Node.js 22 以上，可在 Windows 搭配 AutoHotkey v1.1',
+      cred: '在電腦設定 WARMTH_QQ、WARMTH_QQ_FRIENDS 和 WARMTH_NAPCAT_TOKEN。此處只填橋接器 Token。',
+      how: '連上 NapCat 後，查看指定好友的新私訊，或傳送文字與圖片。傳送前會請你核對 QQ 號和內容。只支援好友私聊。',
+      warn: '非官方連線可能導致 QQ 帳號受限。好友私訊預設不開放給角色。',
+      match: /:8808\/mcp|telppa|QQBot 好友私訊/i
     }),
     localMarket('fetcher', 8801, 'Fetcher 網頁閱讀', 'browser', 'jae-jae/fetcher-mcp', {
       kind: 'server', os: 'Node.js 與 Playwright Chromium', cred: '只需橋接器 Token',
@@ -547,7 +555,7 @@
       var t0 = performance.now();
       return M.callVia(s, name, args || {}, {cid:ctx.cid, signal:ctx.signal, confirmed:!!(needConfirm || ctx.confirmed)}).then(function (r) {
         var ms = Math.round(performance.now() - t0);
-        var summary = ctx.manual || userOnly(tool) ? (r.ok ? '已取得回應' : '服務回報失敗') : String(r.text || '');
+        var summary = ctx.manual || userOnly(tool) || M.privateQQ(tool) ? (r.ok ? '已取得回應' : '服務回報失敗') : String(r.text || '');
         addCall({ at: Date.now(), sid: sid, sname: s.name, tool: name, ms: ms, ok: r.ok, note: summary.slice(0, 140), cid: ctx.cid || '' });
         M.log({ kind: 'call', sid: sid, tool: name, need: tool.need, ok: r.ok, note: summary.slice(0, 120) });
         return r;
@@ -622,6 +630,7 @@
     hub: { n: '服務', ic: 'globe', d: '想接的平台，和它們現在真正的狀態' },
     food: { n: '外賣', ic: 'bag', d: '美團外賣（社群 MCP）與各地官方外賣平台' },
     market: { n: '工具市集', ic: 'grid', d: '可以加進來的 MCP Server，一鍵帶入設定' },
+    qq: { n: 'QQ Bot', ic: 'plug', d: 'QQ 官方機器人 · 綁定角色、訊息與記憶' },
     mcp: { n: 'MCP Server', ic: 'plug', d: '自己加一台，餘溫會真的連上去問它有哪些工具' },
     perm: { n: '工具權限', ic: 'shield', d: 'TA 可以做到哪裡；交易類每次都要你點頭' },
     roles: { n: '角色權限', ic: 'key', d: '每個角色、每個工具一個等級 L0–L4' },
@@ -630,7 +639,7 @@
     cards: { n: '工具卡片', ic: 'card', d: '聊天裡用了工具之後的樣子（示範資料）' }
   };
   var GROUPS = [
-    ['接上什麼', ['hub', 'food', 'market', 'mcp']],
+    ['接上什麼', ['hub', 'food', 'qq', 'market', 'mcp']],
     ['TA 能做到哪裡', ['perm', 'roles']],
     ['自動化與紀錄', ['flows', 'task', 'cards']]
   ];
@@ -676,7 +685,8 @@
       var key = (s.name || '') + ' ' + (s.url || '').split('?')[0];
       if ((it.id === 'xhs' && /xpzouying|:18060|:8807/i.test(key)) ||
           (it.id === 'wxi' && /朋友圈|wechat-moments|:8804/i.test(key)) ||
-          (it.id === 'qq' && /qq[ _-]?bot|:8805/i.test(key))) return false;
+          (it.id === 'qq' && /qq[ _-]?bot|:8805/i.test(key)) ||
+          ((it.id === 'qq' || it.id === 'qq-bot') && /telppa|:8808\/mcp|QQBot 好友私訊/i.test(key))) return false;
       return it.match.test(key);
     })[0];
     if (!hit) return null;
@@ -879,9 +889,27 @@
   }
 
   /* ===== MCP Server ===== */
+  var qqHost = 'https://warmth-qq-gateway.yami0307.chatgpt.site';
+  var qqEndpoint = qqHost + '/api/qq/mcp';
+  function qqLink() {
+    return '<button type="button" class="cn-item" data-a="go" data-p="qq"><span class="cn-ti">' + svg(IC.plug) +
+      '</span><span class="tx"><b>QQ Bot · 原生接入</b><small>用 AppID 和 AppSecret 綁定角色</small></span>' + svg(IC.chev, 'cv') + '</button>';
+  }
+  RENDER.qq = function () {
+    return '<div class="cn-mcp"><div class="hd"><b>QQ 官方 Bot API</b><span class="cn-tag">原生通訊</span></div>' +
+      '<p class="cn-lead">用站點擁有者的 ChatGPT 帳號登入，填入機器人 AppID、AppSecret 並選擇角色。驗證後，將回呼網址貼到 QQ 開放平台。</p>' +
+      '<a class="cn-btn wide" href="' + qqHost + '/" target="_blank" rel="noopener noreferrer">輸入 ID 和金鑰</a>' +
+      '<small class="meta">金鑰僅在管理頁輸入，伺服器會加密儲存。機器人連線狀態以管理頁收到的 QQ 事件為準。</small></div>' +
+      '<div class="cn-mcp"><div class="hd"><b>指令與個人存檔</b></div><p class="cn-lead">在 QQ 私聊輸入 /綁定餘溫，再到指令面板輸入一次性綁定碼。群聊與私聊分開保存。</p>' +
+      '<a class="cn-btn ghost" href="../qqbot/" target="_blank" rel="noopener noreferrer">開啟 24 個快捷指令</a></div>' +
+      '<div class="cn-mcp"><div class="hd"><b>MCP 擴充</b><span class="cn-tag">選用</span></div><small class="url">' + qqEndpoint + '</small>' +
+      '<p class="cn-lead">如果需要在萬物互聯查看或回覆獲授權的私訊，請在管理頁建立獨立的 MCP Token。</p>' +
+      '<div class="row"><button class="cn-mini go" data-a="qq-mcp">帶入 MCP 設定</button><button class="cn-mini" data-a="qq-local">電腦版自架橋接器</button></div></div>';
+  };
   RENDER.mcp = function () {
     var sv = M.servers(), e = S.editing;
     var h = '<p class="cn-lead">填網址和金鑰，餘溫會真的連上去問它有哪些工具：「測連線」送的是真的 initialize 與 tools/list，畫面上是對方實際的回應或實際的錯誤。金鑰保存在這台裝置。選擇轉送時會經過轉送函式。</p>' + relayCard(false);
+    if (!e) h = '<div class="cn-list">' + qqLink() + '</div>' + h;
     h += e ? serverForm(e) : '<button type="button" class="cn-btn cn-add" data-a="srv-new">' + svg(IC.plus) + '新增 MCP Server</button>';
     h += memCard();
     h += oldCard();
@@ -936,6 +964,7 @@
     var authType = e.authType || (e.auth ? 'bearer' : 'none');
     return '<form class="cn-form cn-card" id="cnsf" autocomplete="off" onsubmit="return false">' +
       '<h3>' + (isNew ? '新增 MCP Server' : '編輯「' + esc(e.name || 'Server') + '」') + '</h3>' +
+      (e.url === qqEndpoint ? '<p class="cn-note">只接受管理頁建立的 wqq_ 開頭 MCP Token。請勿在此貼上 AppSecret。</p>' : '') +
       '<label>名字<input name="name" maxlength="40" value="' + esc(e.name || '') + '" placeholder="例如：Notion、我的天氣服務" required></label>' +
       '<label>說明（選填）<input name="desc" maxlength="120" value="' + esc(e.desc || '') + '"></label>' +
       '<div class="cn-row2"><label>傳輸協定<select name="transport"><option value="http"' + (e.transport !== 'sse' && e.transport !== 'stdio' ? ' selected' : '') + '>Streamable HTTP（遠端服務）</option><option value="sse"' + (e.transport === 'sse' ? ' selected' : '') + '>SSE（舊版相容）</option><option value="stdio"' + (e.transport === 'stdio' ? ' selected' : '') + '>STDIO（本地程序）</option></select></label>' +
@@ -963,7 +992,10 @@
     var base = S.editing && S.editing.id ? M.server(S.editing.id) || {} : {};
     var s = Object.assign({}, base, { marketId: S.editing && S.editing.marketId, name: g('name'), desc: g('desc'), transport: g('transport'), dom: g('dom'), url: g('url'), cmd: g('cmd'), via: g('via') || 'relay', ms: Math.max(5, Math.min(600, +g('ms') || 30)), authType: g('authType') });
     s.auth = s.authType === 'bearer' ? g('auth') : '';
-    s.memSrc = !!(f.elements.memSrc && f.elements.memSrc.checked);
+    if (s.url === qqEndpoint && !/^(?:Bearer\s+)?wqq_[a-f0-9]{72}$/i.test(s.auth)) {
+      f.elements.auth.value = ''; toast('請填入管理頁建立的 MCP Token，勿貼 AppSecret'); return null;
+    }
+    s.memSrc = s.url !== qqEndpoint && !!(f.elements.memSrc && f.elements.memSrc.checked);
     s.memWrite = s.memSrc && !!(f.elements.memWrite && f.elements.memWrite.checked);
     if (/[?&]key=$/i.test(s.url)) s.url += encodeURIComponent(g('urlkey'));
     var t = S.tested;   // 這次在表單裡測過的結果：設定沒改就帶著走，不用再測一次
@@ -976,6 +1008,8 @@
   function formSync() {
     var f = document.getElementById('cnsf'); if (!f) return;
     var tr = f.elements.transport.value, au = f.elements.authType.value;
+    var isQQ = f.elements.url.value.trim() === qqEndpoint;
+    [f.elements.memSrc, f.elements.memWrite].forEach(function (el) { if (el) { el.disabled = isQQ; if (isQQ) el.checked = false; } });
     var endpoint = JSON.stringify([tr, f.elements.via.value, f.elements.url.value.trim()]);
     if (f.endpoint && endpoint !== f.endpoint) {
       // 連線目的地有變時，不能把原來的憑證一起帶過去。
@@ -1526,6 +1560,7 @@
   }
   function relayChip() {
     if (!chipEl) return;
+    chipEl.hidden = S.page === 'qq';
     var r = relay, t = !r ? '檢查中' : r.ok ? '轉送就緒' : '轉送未接';
     chipEl.className = 'cn-rl ' + (!r ? 'wait' : r.ok ? 'ok' : 'no');
     chipEl.lastChild.textContent = t;
@@ -1615,7 +1650,7 @@
     if (a === 'svc') { svcSheet(el.getAttribute('data-k'), el.getAttribute('data-n')); return; }
     if (a === 'rg') { setRegion(el.getAttribute('data-rg')); paint(true); return; }
     if (a === 'ext') { extSheet(el.getAttribute('data-u'), el.getAttribute('data-n')); return; }
-    if (a === 'svc-add') { closeSheet(); var mk = el.getAttribute('data-mk'); if (mk) mkAdd(mk); else openForm({ name: el.getAttribute('data-n') || '' }); return; }
+    if (a === 'svc-add') { closeSheet(); var mk = el.getAttribute('data-mk'); if (mk === 'qq-bot') go('qq'); else if (mk) mkAdd(mk); else openForm({ name: el.getAttribute('data-n') || '' }); return; }
     if (a === 'zin') { zoomAt(1.3); return; }
     if (a === 'zout') { zoomAt(1 / 1.3); return; }
     if (a === 'zfit') { fitCam(); return; }
@@ -1625,6 +1660,14 @@
     if (a === 'mk-add') { mkAdd(id); return; }
     if (a === 'srv') { openServer(sid); return; }
     if (a === 'tool') { openTool(sid, el.getAttribute('data-tool')); return; }
+    if (a === 'qq-mcp') {
+      openForm({ name: 'QQ Bot', desc: 'QQ 機器人雙向通訊服務', dom: 'chat', transport: 'http', via: 'relay', url: qqEndpoint, authType: 'bearer', ms: 60, memSrc: false, memWrite: false });
+      return;
+    }
+    if (a === 'qq-local') {
+      var local = MARKET.find(function (m) { return m.id === 'qq-bot'; });
+      openForm(Object.assign({ marketId: local.id }, local.preset)); return;
+    }
     if (a === 'srv-new') { openForm({}); return; }
     if (a === 'srv-edit') { closeSheet(); openForm(M.server(sid)); return; }
     if (a === 'srv-cancel') { S.editing = null; S.tested = null; paint(true); return; }

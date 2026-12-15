@@ -35,7 +35,9 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 
 ### 公開圖鑑
 
-執行 `node tools/roles/catalog.mjs --check` 核對圖鑑與按作品整理的年齡表。日常用 `node tools/check/catalog.e2e.mjs` 驗證搜尋、關係、劇透和返回。批次更新後另跑 `node tools/check/catalog.e2e.mjs --all`，以 390 與 1280 像素各點開每部作品的每一張角色卡，核對年齡、圖片解碼、內文、同作連結和關閉試讀後的位置。瀏覽器測試讀取本機檔案，正式站另用 `node tools/check/public-library.mjs` 抽查。
+執行 `node tools/roles/catalog.mjs --check` 核對圖鑑與按作品整理的年齡表。日常用 `node tools/check/catalog.e2e.mjs` 驗證動漫與遊戲分類、版別、搜尋、關係、劇透和返回。批次更新後另跑 `node tools/check/catalog.e2e.mjs --all`，以 390 與 1280 像素各點開每部作品的每一張角色卡，核對清單和詳情的年齡、圖片解碼、內文、同作連結和關閉試讀後的位置。
+
+瀏覽器測試讀取本機檔案。正式站另用 `node tools/check/public-library.mjs` 比對每一部作品的公開設定集、網頁版本、主程式、索引與圖鑑檔案，並抽查最近新增作品的頭像。核對設定集時使用讀者實際取得的網址，保留未更新的檔名供重試。
 
 ### GitHub Actions
 

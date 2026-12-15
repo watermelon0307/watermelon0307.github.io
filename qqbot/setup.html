@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QQ 機器人憑證 · 餘溫</title>
+<style>
+*{box-sizing:border-box}body{min-height:100svh;margin:0;display:grid;place-items:center;background:radial-gradient(ellipse at 80% 0,#324169,transparent 65%),#101729;color:#f6f5ff;font:16px/1.65 system-ui,sans-serif;padding:20px}
+main{width:min(100%,460px);background:#19223c;border:1px solid #ffffff24;border-radius:26px;padding:clamp(20px,5vw,36px);box-shadow:0 20px 60px #06082050}
+small{color:#ffcb95;letter-spacing:.18em;font-weight:700}h1{font-size:25px;margin:12px 0 6px}p,footer{color:#c7d2ed;font-size:14px;margin:0 0 16px}label{display:block;margin-bottom:16px}
+input,button{font:inherit;display:block;border-radius:12px;padding:12px;width:100%}input{background:#0c152b;border:1px solid #7181a5;color:white;margin-top:6px}
+button{border:none;background:#ffd6ab;color:#241b28;font-weight:bold;cursor:pointer}footer{margin:18px 0 0}strong{color:#ffddb6}output{display:block;margin-top:8px;color:#ffdda8}a{color:#ffe0bf}
+</style></head><body>
+<main><small>WARMTH　/　QQ BOT</small>
+<h1>設定 QQ 機器人</h1>
+<p>從 QQ 開放平台複製應用程式憑證。這一頁只在本機產生設定檔，沒有網路傳輸，也不會把密鑰存進瀏覽器。</p>
+<form autocomplete="off">
+<label>AppID<input id="app" required inputmode="numeric" pattern="[0-9]{5,24}" placeholder="機器人的應用程式 ID" autocomplete="off"></label>
+<label>AppSecret<input id="key" type="password" required minlength="8" maxlength="256" placeholder="貼上機器人密鑰" autocomplete="new-password" spellcheck="false"></label>
+<button>下載本機設定檔</button><output role="status"></output>
+</form><footer><strong>檔案含明文密鑰。</strong>請保存在自己的電腦或受信任的伺服器，勿傳到 GitHub、群組或聊天。下載後仍須在後端載入，並於 QQ 平台設定回呼網址。</footer>
+</main><script>
+const form=document.querySelector('form'), app=document.querySelector('#app'), key=document.querySelector('#key'), statusLine=document.querySelector('output');
+form.onsubmit=e=>{
+  e.preventDefault();
+  const secret=key.value.trim();
+  if(!/^[A-Za-z0-9_+./=-]{8,256}$/.test(secret)){statusLine.textContent='請確認 AppSecret 格式，並移除空格和換行。';return}
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['QQ_APP_ID='+app.value+'\nQQ_APP_SECRET='+secret+'\n'],{type:'text/plain'}));
+  a.download='warmth-qq.env';a.click();form.reset();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  statusLine.textContent='已產生 warmth-qq.env，欄位已清空。';
+};
+window.addEventListener('pagehide',()=>form.reset());
+</script></body></html>

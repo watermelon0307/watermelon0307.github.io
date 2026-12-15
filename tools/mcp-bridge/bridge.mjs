@@ -51,7 +51,7 @@ const MAX_BODY = 4 << 20;
 
 // ---------- 啟動那台 stdio Server ----------
 // 百度地圖的 HTTP 錯誤可能含整段網址與 AK。遮掉服務回應或日誌中出現的私密值。
-const secrets = ['BAIDU_MAPS_API_KEY', 'SPOTIFY_CLIENT_SECRET', 'qq_bot_appsecret', 'WARMTH_XIAOHONGSHU_TOKEN', 'DOUYIN_COOKIE']
+const secrets = ['BAIDU_MAPS_API_KEY', 'SPOTIFY_CLIENT_SECRET', 'qq_bot_appsecret', 'WARMTH_XIAOHONGSHU_TOKEN', 'WARMTH_NAPCAT_TOKEN', 'DOUYIN_COOKIE']
   .map((k) => process.env[k]).filter(Boolean);
 function redact(text) {
   for (const secret of secrets) text = text.replaceAll(secret, '[已隱藏]');
