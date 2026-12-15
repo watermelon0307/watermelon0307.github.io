@@ -98,3 +98,39 @@ html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] #wxBlue stop:nth-chil
 html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] #wxBlue stop:nth-child(3) { stop-color: #4A4B50; }
 html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] :is([fill="#26405F"], [stroke="#26405F"]) { fill: #2E2F32; stroke: #2E2F32; }
 html.wk[data-wos-tone="graphite"] [data-sc-name="Letters"] .lsnow::before { background: radial-gradient(90% 40% at 96% -4%, rgba(236, 236, 238, .09), rgba(236, 236, 238, 0) 70%); }
+
+/* 信封與頁碼分開，保留原本的紙張和郵戳。 */
+.mail-pager, .mail-state, .mail-picker {
+  color:var(--wk-ink,#fff);
+  background:var(--wk-surface-solid,#1e2444);
+  box-shadow:var(--wk-edge),var(--wk-float-shadow);
+  border:0;
+}
+.mail-pager[hidden], .mail-state[hidden] { display:none!important }
+.mail-pager {
+  position:absolute; top:83px; right:20px; display:flex; align-items:center;
+  font-size:13px; padding:2px; border-radius:24px;
+}
+.mail-page { min-width:52px; min-height:42px; font-size:13px; border-radius:22px; font-weight:600; color:inherit }
+.mail-page:disabled { opacity:.42 }
+.mail-page:active:not(:disabled), .mail-contact:active, .mail-more:active { background:var(--wk-surface-2,#ffffff22) }
+.mail-label { min-width:54px; text-align:center; color:var(--wk-ink-2,#c2ceeb); font-size:12px; font-variant-numeric:tabular-nums }
+.mail-state { position:absolute; top:40%; left:50%; transform:translateX(-50%); padding:15px 18px; font-size:14px; width:max-content; max-width:88%; border-radius:20px }
+.mail-state:not(:disabled) { cursor:pointer; background:var(--wk-btn,#30486a); color:var(--wk-btn-ink,#fff) }
+.mail-picker { width:min(350px,90vw); max-height:80dvh; border-radius:24px; padding:18px; box-sizing:border-box; margin:auto; font:inherit }
+.mail-picker[open] { display:flex; flex-direction:column; gap:12px }
+.mail-picker::backdrop { background:var(--wk-scrim,#060a234a) }
+.mail-picker h2 { font:600 18px var(--wk-serif,serif); margin:0 }
+.mail-search, .mail-close { color:inherit; border:0; min-height:44px; background:var(--wk-surface-2,#fff1); border-radius:14px; padding:0 12px; font-size:16px }
+.mail-contacts { overflow:auto; overscroll-behavior:contain; min-height:64px; max-height:46dvh }
+.mail-contact,.mail-more { display:flex; width:100%; border-radius:14px; align-items:center; gap:11px; padding:8px; min-height:48px; font-size:15px; text-align:left; cursor:pointer; color:inherit; overflow-wrap:anywhere }
+.mail-contact[aria-pressed="true"] { background:var(--wk-surface-2,#ffffff22); font-weight:700 }
+.mail-initial { flex:none; border-radius:50%; width:34px; height:34px; display:grid; place-items:center }
+.mail-contact:focus-visible, .mail-page:focus-visible, .mail-picker :focus-visible { outline:2px solid var(--wk-acc,#86a0fc); outline-offset:-2px }
+[data-sc-name="Letters"] button[aria-label^="更換收件人"] { width:130px!important; font-size:14px!important; padding-inline:10px!important; text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
+.mail-saved {
+  position:absolute; left:64px; top:11px; line-height:42px; min-width:78px; border-radius:24px;
+  background:transparent; color:var(--wk-ink-2,#c0c8dc); font-size:14px; letter-spacing:.03em
+}
+.mail-saved[aria-pressed="true"] { background:var(--wk-surface-solid,#30334d); color:var(--wk-ink,#fff); box-shadow:var(--wk-edge) }
+.mail-saved[hidden] { display:none!important }

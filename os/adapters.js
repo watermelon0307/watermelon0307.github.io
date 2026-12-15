@@ -299,6 +299,13 @@
   });
 
   // ============================================================
+  function homeVisible() {
+    return !document.hidden && !document.documentElement.matches('.wos-parked,.wos-covered');
+  }
+  function homeLifetime(show,hide) {
+    for (const ev of ['visibilitychange','wos:hidden','wos:shown','wos:covered','wos:uncovered'])
+      document.addEventListener(ev,()=>homeVisible()?show():hide());
+  }
   // 主畫面：聊天未讀、信箱未讀、信箱小組件
   // ============================================================
   // 主畫面的「新霓地圖」：打開新霓市就直接進城市地圖（網址帶 #map）
@@ -315,54 +322,73 @@
 
   W.adapt('Home', function (inst) {
     if (!LIVE) return;
-    function letters(chars) {
-      return Promise.all(chars.map(function (c) {
-        return W.api('/api/characters/' + encodeURIComponent(c.id) + '/letters?peek=1').then(function (v) { return { c: c, v: v }; }, function () { return null; });
-      })).then(function (rows) {
-        var unread = 0, latest = null, sent = null;
-        rows.forEach(function (r) {
-          if (!r || !r.v) return;
-          unread += Number(r.v.unread) || 0;
-          (r.v.letters || []).forEach(function (l) {
-            if (l.from !== 'character') { if (!sent || l.createdAt > sent.l.createdAt) sent = { l: l, c: r.c }; return; }
-            if (!latest || l.createdAt > latest.l.createdAt) latest = { l: l, c: r.c };
-          });
-        });
-        var widget = null;
-        if (latest) {
-          var d = new Date(latest.l.createdAt), today = new Date();
-          var when = d.toDateString() === today.toDateString() ? '今天' : (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
-          widget = { t: latest.c.name + ' 寄來一封信', s: (latest.l.readAt ? '已經讀過' : '還沒拆開') + ' · ' + when };
-        } else if (sent) {
-          widget = { t: '寫給 ' + sent.c.name + ' 的信', s: '已寄出 · 等 TA 回信' };
-        } else {
-          widget = { t: '信箱還是空的', s: '寫一封信給 TA 吧' };
-        }
-        return { unread: unread, widget: widget };
-      });
+    // 徽章不訂閱無關的資料，不為每個角色下載一份完整信箱。
+    let controller=null, pending=true, retired=false, timer, sequence=0;
+    function widget({incoming,sent}) {
+      if (incoming) {
+        const d=new Date(incoming.createdAt);
+        const when=d.toDateString()===new Date().toDateString()?'今天':(d.getMonth()+1)+' 月 '+d.getDate()+' 日';
+        return {t:incoming.name+' 寄來一封信',s:(incoming.readAt!=null?'已經讀過':'還沒拆開')+' · '+when};
+      }
+      return sent ? {t:'寫給 '+sent+' 的信',s:'已寄出 · 等 TA 回信'} :
+        {t:'信箱還是空的',s:'寫一封信給 TA 吧'};
     }
-    var refresh = debounce(function () {
-      Promise.all([W.api('/api/conversations'), W.api('/api/characters')]).then(function (r) {
-        var convs = Array.isArray(r[0]) ? r[0] : [], chars = (Array.isArray(r[1]) ? r[1] : []).filter(function (c) { return c.kind !== 'npc'; });
-        var quiet = {}; chars.forEach(function (c) { var rl = c.data && c.data.rel; if (rl && (rl.mute || rl.hidden || rl.unfriend)) quiet[c.id] = 1; });
-        var unread = convs.reduce(function (n, c) { return n + (c.members && c.members.length === 1 && quiet[c.members[0]] ? 0 : Number(c.unread) || 0); }, 0);
-        if (inst.A && inst.A.chat) inst.A.chat.badge = unread;
-        return letters(chars).then(function (ml) {
-          if (inst.A && inst.A.mail) inst.A.mail.badge = ml.unread;
-          inst.wosMail = ml.widget;
-          W.refresh();
-        });
-      }).catch(function (e) { console.warn('[WOS] home live data', e); });
-    }, 250);
-    refresh();
-    W.on(function (ev) {
-      if (!ev) return;
-      if (ev.type === 'message' || ev.type === 'messages_removed' || ev.type === 'refresh') refresh();
+    function clear() {
+      clearTimeout(timer); timer=null;
+      sequence++;
+      controller?.abort();
+      controller=null;
+    }
+    async function update() {
+      if (!pending || retired || !homeVisible() || W.isCurrentProfile?.()===false) return;
+      clear();
+      pending=false;
+      const version=sequence;
+      const ctrl=controller=new AbortController();
+      try {
+        const value=await W.api('/api/home/badges',{signal:ctrl.signal});
+        if (version!==sequence || retired || W.isCurrentProfile?.()===false) return;
+        const mail=widget(value);
+        if (inst.A?.chat?.badge===value.chat && inst.A?.mail?.badge===value.unread &&
+            inst.wosMail?.t===mail.t && inst.wosMail?.s===mail.s) return;
+        if (inst.A?.chat) inst.A.chat.badge=value.chat;
+        if (inst.A?.mail) inst.A.mail.badge=value.unread;
+        inst.wosMail=mail;
+        W.refresh();
+      } catch (err) {
+        if (!ctrl.signal.aborted) { pending=true; console.warn('[WOS] home badges',err); }
+      } finally { if (controller===ctrl) controller=null; }
+    }
+    function refresh() {
+      if (retired) return;
+      pending=true;
+      if (!timer && homeVisible()) timer=setTimeout(()=>{timer=null; update();},48);
+    }
+    W.on(ev=>{
+      if (ev?.type==='message' || ev?.type==='messages_removed' || ev?.type==='inbox_read' ||
+          ev?.type==='refresh' && (!ev.scope || /^(all$|conversations?($|:)|messages?:|chat:|letters:|characters?($|:)|relation(ship)?:)/.test(ev.scope))) refresh();
     });
+    homeLifetime(()=>{ if (pending) refresh(); },()=>{
+      if (controller) pending=true;
+      clear();
+    });
+    window.addEventListener('wos:discard',()=>{ retired=true; clear(); });
+    W.onOwnerChange?.(()=>{
+      retired=true;
+      clear();
+      if (inst.A?.chat) inst.A.chat.badge=0;
+      if (inst.A?.mail) inst.A.mail.badge=0;
+      inst.wosMail=null;
+      realChar={};
+      W.refresh();
+    });
+    refresh();
+
 
     // 電話 App：打給 App 裡的角色時改用 App 本體的真通話（AI 語音）；其他號碼維持原型
     var realChar = {};
-    W.api('/api/characters').then(function (list) {
+    W.api('/api/characters?view=phone').then(function (list) {
+      if (retired || W.isCurrentProfile?.()===false) return;
       // 電話聯絡人換成 App 裡真的角色（os/demo-chars.js 用同一套代號）：每一位都打真通話
       (Array.isArray(list) ? list : []).forEach(function (c) { if (c && c.id && c.name && c.kind !== 'npc') realChar[slotKey(c)] = c; });
     }).catch(function () {});
@@ -409,30 +435,26 @@
       if (!/^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(a)) return Promise.resolve('');
       try { return Promise.resolve(new URL(a, window.top.location.href).href); } catch (e) { return Promise.resolve(''); }
     }
-    var duoData = null;
+    var duoData = null, duoVersion=0, ended=false, duoDirty=true, pairRequest=null;
     function bondTitle(ch) { try { var b = JSON.parse(localStorage.getItem('warmth.bond.' + ch.id) || 'null'); return b && b.t ? String(b.t) : ''; } catch (e) { return ''; } }
-    var refresh = debounce(function () {
-      Promise.all([
-        W.api('/api/characters'),
-        W.api('/api/conversations').catch(function () { return []; }),
-        W.api('/api/bootstrap').catch(function () { return null; })
-      ]).then(function (r) {
-        var chars = (Array.isArray(r[0]) ? r[0] : []).filter(function (c) { return c && c.kind !== 'npc'; });
-        if (!chars.length) { inst.wosDuo = null; inst.wosAff = null; W.refresh(); return; }
-        var byId = {}; chars.forEach(function (c) { byId[c.id] = c; });
-        var best = null, bt = -1, bestConv = '';
-        (Array.isArray(r[1]) ? r[1] : []).forEach(function (c) {
-          if (!c || c.type !== 'direct' || !c.members || c.members.length !== 1 || !byId[c.members[0]]) return;
-          var t = Number(c.lastMessageAt) || 0;
-          if (t > bt) { bt = t; best = byId[c.members[0]]; bestConv = c.id; }
-        });
-        var DC = window.WarmthDuo ? window.WarmthDuo.load() : { who: 'recent', me: '', ch: {} };
-        var ch = (DC.who !== 'recent' && byId[DC.who]) || best || chars[0], u = (r[2] && r[2].user) || {}, d = ch.data || {};
+    const updateDuo = debounce(function () {
+      if (!homeVisible() || !duoDirty || ended || W.isCurrentProfile?.()===false) return;
+      duoDirty=false;
+      const rev=++duoVersion;
+      const request=pairRequest=new AbortController();
+      const DC=window.WarmthDuo ? window.WarmthDuo.load() : {who:'recent',me:'',ch:{}};
+      W.api('/api/home/pair?who='+encodeURIComponent(DC.who),{signal:request.signal}).then(function (r) {
+        if (rev!==duoVersion || ended || W.isCurrentProfile?.()===false) return;
+        const ch=r.character;
+        if (!ch) { duoData=null; affCh=null; inst.wosDuo=null; inst.wosAff=null; W.refresh(); return; }
+        const best=r.recent, bestConv=best?.conversationId || '', u=r.user || {}, d=ch.data || {};
+        if (best?.id===ch.id) best.avatar=ch.avatar;
         var sig = String(d.signature || d.tagline || '').replace(/\s+/g, ' ').trim(), bt2 = bondTitle(ch), since = Number(ch.createdAt) || Date.now(), sd = new Date(since);
         var line = sig ? sig.slice(0, 40) : bt2 ? '你們是「' + bt2 + '」' : '從 ' + sd.getFullYear() + ' 年 ' + (sd.getMonth() + 1) + ' 月 ' + sd.getDate() + ' 日開始。';
         var meName = String(u.nickname || u.name || '你').slice(0, 10);
-        duoData = { chars: chars.map(function (c) { return { id: c.id, name: String(c.name || 'TA').slice(0, 10), avatar: c.avatar }; }), recentId: best ? best.id : '', me: { name: meName, raw: typeof u.avatar === 'string' ? u.avatar : '' } };
+        duoData = { recentId: best ? best.id : '', me: { name: meName, raw: typeof u.avatar === 'string' ? u.avatar : '' } };
         return Promise.all([pic(DC.me || u.avatar), pic(DC.ch[ch.id] || ch.avatar), best ? pic(best.avatar) : '']).then(function (px) {
+          if (rev!==duoVersion || ended || W.isCurrentProfile?.()===false) return;
           inst.wosDuo = {
             me: { name: meName, pic: px[0] },
             ch: { id: ch.id, name: String(ch.name || 'TA').slice(0, 10), pic: px[1], since: since },
@@ -443,13 +465,34 @@
           setAff();
           W.refresh();
         });
-      }).catch(function (e) { console.warn('[WOS] home duo', e); });
-    }, 300);
+      }).catch(function (e) {
+        if (!request.signal.aborted) { duoDirty=true; console.warn('[WOS] home duo',e); }
+      }).finally(()=>{if (pairRequest===request) pairRequest=null;});
+    }, 160);
+    function pauseDuo() {
+      if (pairRequest) {
+        duoDirty=true;
+        duoVersion++;
+        pairRequest.abort();
+        pairRequest=null;
+      }
+    }
+    function refresh() {
+      if (ended) return;
+      pauseDuo();
+      duoDirty=true;
+      if (homeVisible()) updateDuo();
+    }
+    homeLifetime(()=>{if (duoDirty) refresh();},pauseDuo);
     // 主卡設定：點兩個頭像或在編輯小組件時打開（os/duo-cfg.js）；改了馬上重畫
     inst.openDuo = function () {
       Promise.all([loadScript('me-avatar.js'), loadScript('duo-cfg.js')]).then(function () {
         if (!window.WarmthDuo || !duoData) { W.toast('角色資料還在讀，等一下再試'); return; }
-        window.WarmthDuo.open({ chars: duoData.chars, recentId: duoData.recentId, me: { name: duoData.me.name, raw: duoData.me.raw }, changed: refresh });
+        W.api('/api/characters?view=duo').then(function (chars) {
+          if (ended || !duoData || W.isCurrentProfile?.()===false) return;
+          const list=chars.map(c=>({id:c.id,name:String(c.name || 'TA').slice(0,10),avatar:c.avatar}));
+          window.WarmthDuo.open({chars:list,recentId:duoData.recentId,me:{name:duoData.me.name,raw:duoData.me.raw},changed:refresh});
+        }).catch(()=>{ if (!ended) W.toast('讀取角色失敗，請稍後重試'); });
       });
     };
     // 好感度是聊天頁（adapters.js 的 Main）存在 localStorage「warmth.aff.<角色 id>」的；沒有紀錄就是 0（跟聊天頁一樣），不放假分數
@@ -467,7 +510,14 @@
       });
     };
     Promise.all([loadScript('together.js'), loadScript('me-avatar.js'), loadScript('duo-cfg.js')]).then(function () { refresh(); });
-    W.on(function (ev) { if (ev && ev.type === 'refresh') refresh(); });
+    W.on(function (ev) {
+      if (ev?.type==='message' || (ev?.type==='refresh' && (!ev.scope || /^(all$|conversations?($|:)|characters?($|:)|profile$|user$)/.test(ev.scope)))) refresh();
+    });
+    window.addEventListener('wos:discard',()=>{ ended=true; pauseDuo(); });
+    W.onOwnerChange?.(()=>{
+      ended=true; pauseDuo(); duoVersion++; duoData=null; affCh=null; inst.wosDuo=null; inst.wosAff=null;
+      W.refresh();
+    });
     // 聊天頁在別的畫面改了好感、在一起的日期、你的頭像：同一個網域的 localStorage 會通知這一頁
     window.addEventListener('storage', function (e) {
       if (affCh && e.key === 'warmth.aff.' + affCh.id) { setAff(); W.refresh(); }
@@ -563,77 +613,32 @@
   // ============================================================
   W.adapt('Letters', function (inst) {
     if (!LIVE) return;
-    var keyOf = {}, charOf = {}, sidOf = {}, seq = 5000, firstLoad = true, known = {};
-    // 設計稿的三位收件人只當樣板：名單只放 App 裡真的角色（刪掉的角色、帳號裡沒有的示範角色都不出現在「寄給」）
-    var TPLS = {}, whoBase = inst.WHO;
-    ['yan', 'bai', 'zhou'].forEach(function (k) { if (whoBase[k]) TPLS[k] = Object.assign({}, whoBase[k]); });
-    inst.WHO = demoSafe(whoBase, { name: '已刪除的角色', mark: '?', color: '#8A92B0', ink: '#ffffff', set: 0, place: '' });
-    function md(ts) { var d = new Date(ts); return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
-    function ensureWho(key, ch, i) {
-      if (whoBase[key]) { whoBase[key].name = ch.name; return; }
-      var tpl = TPLS[['yan', 'bai', 'zhou'][i % 3]] || {}, h = hashHue(ch.name);
-      whoBase[key] = Object.assign({}, tpl, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), set: i % (inst.SETS ? inst.SETS.length : 4), place: '新霓市' });
-      if (inst.REPLY && !inst.REPLY[key]) inst.REPLY[key] = inst.REPLY.yan;
+    clearInterval(inst.tick);
+    inst.setState({letters:[],readId:null,trackId:null});
+    const status=document.createElement('button');
+    status.type='button';
+    status.className='mail-state';
+    status.textContent='正在整理信箱…';
+    status.disabled=true;
+    const root=W.root();
+    root.append(status);
+    const write=root.querySelector('[aria-label="寫一封信"]');
+    if (write) write.disabled=true;
+    let retired=false;
+    window.addEventListener('wos:discard',()=>{retired=true;});
+    async function load() {
+      status.disabled=true;
+      if (await loadScript('letter-box.js') && window.WarmthLetters) {
+        if (!retired && W.isCurrentProfile?.()!==false)
+          await window.WarmthLetters.mount(inst,W,{status,write,demoSafe,hashHue,hsl,lastChar});
+      } else if (!retired) {
+        document.querySelector('script[data-wos-src="letter-box.js"]')?.remove();
+        status.textContent='載入信箱失敗，點此重試';
+        status.disabled=false;
+        status.onclick=load;
+      }
     }
-    function toLetter(l, key) {
-      var w = inst.WHO[key] || {}, inbound = l.from === 'character';
-      var o = { id: ++seq, sid: l.id, dir: inbound ? 'in' : 'out', who: key, set: w.set || 0, title: l.title || '一封信', body: String(l.body || ''), date: md(l.createdAt), ts: l.createdAt };
-      if (inbound) { o.read = l.readAt != null; if (l.locked && !l.readAt) { o.locked = true; o.when = l.anniversary || '指定的日子'; o.asks = 0; } }
-      else { o.sent = l.createdAt; o.eta = l.createdAt; o.state = 'delivered'; }
-      sidOf[o.id] = l.id;
-      return o;
-    }
-    function load() {
-      return W.api('/api/characters').then(function (list) {
-        var chars = (Array.isArray(list) ? list : []).filter(function (c) { return c.kind !== 'npc'; });
-        keyOf = {}; charOf = {};
-        chars.forEach(function (c, i) { var k = slotKey(c); keyOf[c.id] = k; charOf[k] = c; ensureWho(k, c, i); });
-        Object.keys(whoBase).forEach(function (k) { if (!charOf[k]) delete whoBase[k]; });
-        if (!charOf[inst.state.to] && chars.length) inst.setState({ to: keyOf[chars[0].id] });
-        return Promise.all(chars.map(function (c) {
-          return W.api('/api/characters/' + encodeURIComponent(c.id) + '/letters?peek=1').then(function (v) { return (v && v.letters || []).map(function (l) { return toLetter(l, keyOf[c.id]); }); }, function () { return []; });
-        }));
-      }).then(function (groups) {
-        var all = [].concat.apply([], groups).sort(function (a, b) { return b.ts - a.ts; });
-        // 新寄到的信：跳出原本的「寄來一封信」提示
-        if (!firstLoad) all.forEach(function (l) { if (l.dir === 'in' && !known[l.sid] && !l.read) { var w = inst.WHO[l.who]; inst.notify(w.name + ' 寄來一封信', l.who, { label: '拆開', run: function () { inst.openLetter(l.id); } }); } });
-        all.forEach(function (l) { known[l.sid] = true; });
-        // 第一次載入把原稿的示範信全部換掉；之後只保留這次剛寄出、還在路上的信
-        var pending = firstLoad ? [] : (inst.state.letters || []).filter(function (l) { return l.dir === 'out' && !l.sid && l.state === 'transit'; });
-        firstLoad = false;
-        inst.setState({ letters: pending.concat(all), seq: Math.max(inst.state.seq || 0, seq + 1) });
-      });
-    }
-    // 寫信：動畫照原稿，同時真的寄給 TA
-    var origSend = inst.sendIt;
-    inst.sendIt = function () {
-      var s = inst.state, ch = charOf[s.to], body = String(s.draft || '').trim();
-      origSend.apply(inst, arguments);
-      if (!ch || !body) return;
-      W.api('/api/characters/' + encodeURIComponent(ch.id) + '/letters', { body: { title: inst.titleOf(body), body: body } }).then(function (l) {
-        if (l && l.id) known[l.id] = true;
-      }).catch(function (e) { inst.notify('信沒有寄出：' + (e && e.message ? e.message : '連線失敗'), null, null); });
-    };
-    // 寄達之後不再播原稿的假回信；真的回信由後端寫好後會出現在信箱
-    inst.deliver = function (l) {
-      var w = inst.WHO[l.who] || {};
-      inst.notify((w.name || 'TA') + ' 收到了你的信', l.who, null);
-    };
-    var origOpen = inst.openLetter;
-    inst.openLetter = function (id) {
-      var l = inst.get(id);
-      origOpen.call(inst, id);
-      if (l && l.dir === 'in' && !l.read && sidOf[id]) W.api('/api/letters/' + encodeURIComponent(sidOf[id]) + '/read', { body: {} }).catch(function () {});
-    };
-    var origBurn = inst.doBurn;
-    inst.doBurn = function () {
-      var s = inst.state, id = s.view === 'read' ? s.readId : s.editId;
-      origBurn.apply(inst, arguments);
-      if (id && sidOf[id]) W.api('/api/letters/' + encodeURIComponent(sidOf[id]), { method: 'DELETE' }).catch(function () {});
-    };
-    var reload = debounce(function () { load().catch(function () {}); }, 400);
-    load().catch(function (e) { console.warn('[WOS] letters', e); });
-    W.on(function (ev) { if (ev && ev.type === 'refresh' && (ev.scope === 'all' || /^letters:/.test(String(ev.scope || '')))) reload(); });
+    W.hold(load());
   });
 
   // ============================================================

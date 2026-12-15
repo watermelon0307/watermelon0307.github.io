@@ -12638,6 +12638,27 @@ CREATE TABLE IF NOT EXISTS letters (
   data TEXT NOT NULL DEFAULT '{}'               -- reason（anniversary|reply|mood）、anniversary 的說法
 );
 CREATE INDEX IF NOT EXISTS idx_letters_char ON letters(character_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_letters_rack ON letters(created_at, id);
+CREATE INDEX IF NOT EXISTS idx_letters_unread ON letters(character_id, locked) WHERE read_at IS NULL AND from_id <> 'user';
+-- 抽屜和寄送中的信件獨立存放。送達才可出現在對話上下文，燒掉後保留去重編號。
+CREATE TABLE IF NOT EXISTS letter_dispatch (
+  id TEXT PRIMARY KEY,
+  character_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('draft','pending','done','cancelled')),
+  revision INTEGER NOT NULL,
+  request_id TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  due_at INTEGER,
+  job_id TEXT,
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  style INTEGER NOT NULL DEFAULT 0,
+  photo TEXT,
+  timing INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_letter_queue ON letter_dispatch(status,created_at,id);
+CREATE INDEX IF NOT EXISTS idx_letter_recipient ON letter_dispatch(character_id);
 
 -- v0.4 B10：AI 用量（每次呼叫模型一筆；estimated＝服務商沒回報、用字數估的）
 CREATE TABLE IF NOT EXISTS usage (
@@ -24338,11 +24359,12 @@ function dc(e, A) {
 // Reuse the same visibility rules for the inbox, a single conversation and paging.
 // idx_messages_conv covers the two ordered probes. No separate JS/SQL round trips
 // per conversation and no JSON decoding of an entire character just to get its name.
-const ywInboxSql = `SELECT c.*,
-  (SELECT COUNT(*) FROM messages u
+const ywUnreadSql = `(SELECT COUNT(*) FROM messages u
     WHERE u.conversation_id=c.id AND u.deleted_at IS NULL AND u.created_at>c.last_read_at
       AND u.sender!='user' AND u.kind NOT IN ('system','tool','thinking')
-      AND (u.turn_id IS NULL OR u.variant=(SELECT active_variant FROM turns WHERE id=u.turn_id))) AS yw_unread,
+      AND (u.turn_id IS NULL OR u.variant=(SELECT active_variant FROM turns WHERE id=u.turn_id)))`;
+const ywInboxSql = `SELECT c.*,
+  ${ywUnreadSql} AS yw_unread,
   m.id AS yw_id,m.created_at AS yw_at,m.turn_id AS yw_turn,m.variant AS yw_variant,
   m.kind AS yw_kind,m.sender AS yw_sender,m.content AS yw_content,m.meta AS yw_meta
   FROM conversations c LEFT JOIN messages m ON m.rowid=(
@@ -32744,11 +32766,11 @@ function CMA(e, A) {
       n.includes(A) && (n.length === 1 ? (e.db.run("DELETE FROM quotes WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM messages WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM conversations WHERE id = ?", i.id)) : e.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(n.filter((s) => s !== A)), i.id));
     }
     for (const i of ["memories", "unresolved", "rules", "plans", "char_state", "relationship", "inner_state"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
-    for (const i of ["stickers_ai", "ai_photos", "letters", "footprints", "character_fact_archive", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
+    for (const i of ["stickers_ai", "ai_photos", "letters", "letter_dispatch", "footprints", "character_fact_archive", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A),
       // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
       e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
-      e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND (type = 'char_post' OR type = 'char_comment') AND character_id = ?", A);
+      e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type IN ('char_post','char_comment','letter_delivery') AND character_id = ?", A);
   });
 }
 function uf(e, A, t, i, n) {
@@ -35106,6 +35128,224 @@ class Gx extends Error {
     super(A), this.status = t;
   }
 }
+// 主畫面只需要未讀數與最新一位通訊對象。使用與會話列表相同的未讀定義。
+// 信件正文、聊天預覽、角色人設都不應進入桌面徽章。
+function ywHomeBadges(db) {
+  const members="CASE WHEN json_valid(c.members) THEN c.members ELSE '[]' END";
+  const data="CASE WHEN json_valid(p.data) THEN p.data ELSE '{}' END";
+  const {chat}=db.get(`SELECT COALESCE(SUM(${ywUnreadSql}),0) AS chat FROM conversations c
+    LEFT JOIN characters p ON json_array_length(${members})=1 AND p.id=json_extract(${members},'$[0]') AND p.kind<>'npc'
+    WHERE (c.type!='story' OR c.last_message_at>0)
+    AND NOT (COALESCE(json_type(${data},'$.rel.mute')='true',0) OR COALESCE(json_type(${data},'$.rel.hidden')='true',0)
+         OR COALESCE(json_type(${data},'$.rel.unfriend')='true',0))`);
+  const source=" FROM letters l JOIN characters c ON c.id=l.character_id WHERE c.kind<>'npc'";
+  const unread=db.get("SELECT COUNT(*) n"+source+" AND l.read_at IS NULL AND l.from_id<>'user'").n;
+  // 保留原有規則，收到的信優先。相同時間按角色列順序，再按信件建立順序。
+  const latest=from=>db.get(`SELECT c.name,l.read_at AS readAt,l.created_at AS createdAt${source}
+    AND l.from_id ${from} 'user'
+    ORDER BY l.created_at DESC,c.pinned DESC,c.kind='official',c.created_at,c.rowid,l.rowid DESC LIMIT 1`);
+  const incoming=latest("!=");
+  return {chat,unread,incoming:incoming || null,sent:incoming ? null : latest("=")?.name || null};
+}
+function ywHomePair(db,who) {
+  const best=db.get(`SELECT c.id AS conversationId,h.id FROM conversations c
+    JOIN characters h ON h.id=json_extract(CASE WHEN json_valid(c.members) THEN c.members ELSE '[]' END,'$[0]')
+    WHERE c.type='direct' AND h.kind!='npc' AND json_array_length(CASE WHEN json_valid(c.members) THEN c.members ELSE '[]' END)=1
+    ORDER BY c.last_message_at DESC, c.pinned DESC, c.rowid LIMIT 1`);
+  let ch=who && who!=="recent" ? zA(db,who) : null;
+  if (!ch || ch.kind==="npc") {
+    const id=best?.id || db.get("SELECT id FROM characters WHERE kind<>'npc' ORDER BY pinned DESC, kind='official',created_at LIMIT 1")?.id;
+    ch=id ? zA(db,id) : null;
+  }
+  if (!ch) return {character:null};
+  const {id,name,avatar,createdAt,data}=ch, user=ot(db);
+  const recent=best && (best.id===id ? ch : zA(db,best.id));
+  return {
+    character:{id,name,avatar,createdAt,data:{signature:data.signature,tagline:data.tagline}},
+    recent:recent ? {id:recent.id,name:recent.name,data:{familyLock:!!recent.data?.familyLock},avatar:recent.id===id ? undefined : recent.avatar,conversationId:best.conversationId} : null,
+    user:{name:user.name,nickname:user.nickname,avatar:user.avatar}
+  };
+}
+
+// 限制兩個來源各自讀取的筆數，不以頁碼掃過之前的信件。時間相同時仍然可往返。
+function ywMailPage(e,query) {
+  const filter=query.filter || "all", size=Number(query.limit ?? 16);
+  if (!["all","in","out","draft"].includes(filter) || !Number.isInteger(size) || size<1 || size>40)
+    throw new Gx("信箱篩選或頁面大小無效");
+  if (query.saved!=null && (query.saved!=="1" || filter!=="in")) throw new Gx("只可篩選收到的收藏信件");
+  const saved="CASE WHEN json_valid(l.data) THEN json_extract(l.data,'$.mailStarred')=1 ELSE 0 END";
+  const reverse=query.newer!=null, cursor=reverse ? query.newer : query.older;
+  if (reverse && query.older!=null) throw new Gx("請只選擇一個翻頁方向");
+  const pair=cursor!=null ? st(cursor,null) : [];
+  if (cursor!=null && (!Array.isArray(pair) || pair.length!==2 || !Number.isSafeInteger(pair[0]) ||
+      typeof pair[1]!=="string" || !pair[1] || pair[1].length>512)) throw new Gx("翻頁位置失效，請回到最新信件");
+  const order=reverse ? "ASC" : "DESC", bound=cursor==null ? "" :
+    `AND (l.created_at,l.id) ${reverse ? ">" : "<"} (?,?)`;
+  const where=` JOIN characters c ON c.id=l.character_id AND c.kind<>'npc' WHERE `;
+  const sources=[], params=[];
+  function add(table,fields,test) {
+    sources.push(`SELECT * FROM (SELECT l.id,l.character_id AS characterId,l.title,l.created_at AS createdAt,
+      ${fields} FROM ${table} l ${where} ${test} ${bound} ORDER BY l.created_at ${order},l.id ${order} LIMIT ?)`);
+    params.push(...pair,size+1);
+  }
+  if (filter!=="draft") add("letters",`CASE WHEN l.from_id='user' THEN 'out' ELSE 'in' END AS dir,
+    l.read_at AS readAt,l.locked,${saved} AS favorite,
+    CASE WHEN l.locked<>0 AND json_valid(l.data) THEN json_extract(l.data,'$.anniversary') END AS anniversary,
+    'done' AS status,NULL AS dueAt,NULL AS revision, (SELECT style FROM letter_dispatch d WHERE d.id=l.id) AS style`,
+    filter==="all" ? "1" : filter==="in" ? "l.from_id<>'user'"+(query.saved?" AND "+saved:"") : "l.from_id='user'");
+  if (filter!=="in") add("letter_dispatch",`CASE WHEN l.status='draft' THEN 'draft' ELSE 'out' END AS dir,
+    NULL AS readAt,0 AS locked,0 AS favorite,NULL AS anniversary,l.status,l.due_at AS dueAt,l.revision,l.style`,
+    filter==="all" ? "l.status IN ('pending','draft')" : filter==="draft" ? "l.status='draft'" : "l.status='pending'");
+  const rows=e.db.all(`${sources.join(" UNION ALL ")} ORDER BY createdAt ${order},id ${order} LIMIT ?`,...params,size+1);
+  const more=rows.length>size;
+  if (more) rows.pop();
+  if (reverse) rows.reverse();
+  const key=row=>row && JSON.stringify([row.createdAt,row.id]);
+  const unread=e.db.get(`SELECT COUNT(*) n FROM letters l ${where}
+    l.from_id<>'user' AND l.read_at IS NULL AND l.locked=0`).n;
+  return {rows,unread,bodyMax:e.data.tuning.letters.bodyMax,
+    older:(reverse ? cursor!=null : more) ? key(rows.at(-1)) || null : null,
+    newer:(reverse ? more : cursor!=null) ? key(rows[0]) || null : null};
+}
+function ywMailDetail(e,id) {
+  const d=e.db.get(`SELECT d.* FROM letter_dispatch d JOIN characters c ON c.id=d.character_id
+    WHERE d.id=? AND c.kind<>'npc' AND d.status<>'cancelled'`,id);
+  if (d && d.status!=="done") return {id,body:d.body,photo:d.photo,revision:d.revision,timing:d.timing,status:d.status};
+  const l=e.db.get(`SELECT l.body,l.locked,l.read_at,l.from_id FROM letters l JOIN characters c ON c.id=l.character_id
+    WHERE l.id=? AND c.kind<>'npc'`,id);
+  if (!l) throw new Gx("這封信已不存在",404);
+  if (l.locked && l.read_at==null && l.from_id!=="user") throw new Gx("這封信還沒解鎖",409);
+  return {id,body:l.body,photo:d?.photo||null,status:"done"};
+}
+function ywMailGuard() {
+  if (globalThis.YWIdn?.isCurrent?.()===false) throw new Gx("帳號已變更，請重新開啟信箱",409);
+}
+function ywMailPublish(e,cid) {
+  e.bus.publish({type:"refresh",scope:"letters:"+cid});
+}
+function ywMailSave(e,x) {
+  if (!x || !["draft","pending"].includes(x.status) || typeof x.requestId!=="string" ||
+      !/^[a-zA-Z0-9_-]{12,100}$/.test(x.requestId)) throw new Gx("請重開編輯器再保存");
+  const cid=x.characterId, now=e.now().getTime(), draft=x.status==="draft";
+  if (typeof cid!=="string" || !e.db.get("SELECT 1 FROM characters WHERE id=? AND kind<>'npc'",cid))
+    throw new Gx("請選擇目前存在的收件人",404);
+  const normalized=nvA(x,e.data.tuning.letters);
+  if (!normalized.ok) throw new Gx(normalized.error);
+  const {title,body}=normalized, {style=0,timing=0,photo=null}=x;
+  if (!Number.isInteger(style) || style<0 || style>4 || !Number.isInteger(timing) || timing<0 || timing>3)
+    throw new Gx("請重新選擇信紙或寄送時間");
+  if (photo!==null && (typeof photo!=="string" || photo.length>900000 ||
+      !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(photo))) throw new Gx("照片無效或太大，請重新選擇");
+  const due=draft ? null : x.dueAt, id=x.id ?? "lt_"+x.requestId;
+  if (typeof id!=="string" || !/^lt_[a-zA-Z0-9_-]{12,100}$/.test(id)) throw new Gx("信件編號無效");
+  const stamp=Lo.createHash("sha256").update(JSON.stringify([cid,x.status,title,body,photo,style,timing,due])).digest("hex");
+  const receipt=()=>e.db.get(`SELECT id,character_id AS characterId,status,revision,created_at AS createdAt,
+    due_at AS dueAt FROM letter_dispatch WHERE id=?`,id);
+  const old=e.db.get("SELECT status,request_id,fingerprint,revision FROM letter_dispatch WHERE id=?",id);
+  if (old?.request_id===x.requestId && old.fingerprint===stamp && old.status!=="cancelled") return receipt();
+  if (x.id!=null ? old?.status!=="draft" || x.revision!==old.revision || old.request_id===x.requestId :
+       old || e.db.get("SELECT 1 FROM letters WHERE id=?",id))
+    throw new Gx("信件已變更，請保留文字並重新核對",409);
+  if (!draft && ywRelOff(e,zA(e.db,cid),"dm")) throw new Gx("目前無法聯絡這位角色，可以先收進抽屜",403);
+  if (!draft && (!Number.isSafeInteger(due) || due<now-30000 || due>now+367*86400000))
+    throw new Gx("請重新選擇有效的寄送時間");
+  e.db.tx(()=>{
+    const job=draft ? null : $t(e,"letter_delivery",due,{letter:id},cid);
+    if (!draft && !job) throw new Gx("收件人目前無法接收，信件未寄出",409);
+    e.db.run(`INSERT INTO letter_dispatch
+        (id,character_id,status,revision,request_id,fingerprint,created_at,due_at,job_id,title,body,style,photo,timing)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET character_id=excluded.character_id,status=excluded.status,revision=excluded.revision,
+        request_id=excluded.request_id,fingerprint=excluded.fingerprint,created_at=excluded.created_at,due_at=excluded.due_at,
+        job_id=excluded.job_id,title=excluded.title,body=excluded.body,style=excluded.style,photo=excluded.photo,timing=excluded.timing`,
+      id,cid,x.status,(old?.revision||0)+1,x.requestId,stamp,now,due,job,title,body,style,photo,timing);
+  });
+  ywMailPublish(e,cid);
+  return receipt();
+}
+function ywMailFavorite(e,id,favorite) {
+  if (typeof favorite!=="boolean") throw new Gx("收藏狀態無效");
+  const row=e.db.get(`SELECT l.character_id,l.data FROM letters l JOIN characters c ON c.id=l.character_id
+    WHERE l.id=? AND c.kind<>'npc' AND l.from_id<>'user' AND l.read_at IS NOT NULL`,id);
+  if (!row) throw new Gx("請先打開收到的信件",404);
+  const data=st(row.data,null);
+  if (!data || typeof data!=="object" || Array.isArray(data)) throw new Gx("信件註記需要復原，未修改原信",409);
+  if (!!data.mailStarred!==favorite) {
+    e.db.run(favorite ? "UPDATE letters SET data=json_set(data,'$.mailStarred',1) WHERE id=?" :
+      "UPDATE letters SET data=json_remove(data,'$.mailStarred') WHERE id=?",id);
+    ywMailPublish(e,row.character_id);
+  }
+  return {id,favorite};
+}
+function ywMailRecall(e,id,revision) {
+  const row=e.db.get("SELECT status,job_id,revision,character_id FROM letter_dispatch WHERE id=?",id);
+  if (row?.status==="draft" && row.revision===revision+1) return {id,delivered:false,draft:true};
+  if (row?.status!=="pending" || row.revision!==revision) throw new Gx("寄送狀態已變更，請重新核對",409);
+  e.db.tx(()=>{
+    e.db.run("UPDATE letter_dispatch SET status='draft',job_id=NULL,due_at=NULL,revision=revision+1 WHERE id=?",id);
+    e.db.run("UPDATE jobs SET status='cancelled' WHERE id=? AND type='letter_delivery'",row.job_id);
+  });
+  ywMailPublish(e,row.character_id);
+  return {id,delivered:false,draft:true};
+}
+// 到期排程和使用者主動加速都走同一筆交易。工作只記錄信件編號。
+function ywMailDeliver(e,id,job,revision) {
+  ywMailGuard();
+  const row=e.db.get("SELECT * FROM letter_dispatch WHERE id=?",id);
+  if (job && (!row || row.job_id!==job.id || row.character_id!==job.character_id || row.status!=="pending")) return;
+  if (row?.status==="done" && row.revision===revision+1) return {id,delivered:true};
+  if (!job && row?.revision!==revision) throw new Gx("寄送狀態已變更，請重新核對",409);
+  if (row?.status!=="pending") throw new Gx("寄送已取消或信件不存在",409);
+  const now=e.now().getTime(), cid=row.character_id;
+  if (job && row.due_at>now) throw new Gx("尚未到寄送時間",409);
+  if (!e.db.get("SELECT 1 FROM characters WHERE id=? AND kind<>'npc'",cid)) throw new Gx("收件人已不存在",404);
+  if (ywRelOff(e,zA(e.db,cid),"dm")) {
+    // 排定之後關閉聯絡權限，不自動補寄。原稿回到目前帳號的抽屜。
+    return ywMailRecall(e,id,row.revision);
+  }
+  e.db.tx(()=>{
+    e.db.run(`INSERT INTO letters(id,character_id,from_id,title,body,created_at)
+      VALUES(?,?,'user',?,?,?)`,id,cid,row.title,row.body,now);
+    e.db.run("UPDATE letter_dispatch SET status='done',body='',title='',revision=revision+1 WHERE id=?",id);
+    e.db.run("UPDATE jobs SET status='done',last_error=NULL WHERE id=? AND type='letter_delivery'",row.job_id);
+  });
+  ywMailPublish(e,cid);
+  return {id,delivered:true};
+}
+function ywMailBurn(e,id,expected) {
+  const row=e.db.get("SELECT character_id,status,revision,job_id FROM letter_dispatch WHERE id=?",id);
+  if (!row) {
+    if (!hvA(e,id)) throw new Gx("找不到這封信",404);
+    return {ok:true};
+  }
+  if (row.status==="cancelled") return {ok:true};
+  if (row.status==="done" ? expected!=null : Number(expected)!==row.revision)
+    throw new Gx("信件狀態已變更，請重新核對",409);
+  e.db.tx(()=>{
+    if (row.status==="done") e.db.run("DELETE FROM letters WHERE id=?",id);
+    e.db.run("UPDATE jobs SET status='cancelled' WHERE id=? AND type='letter_delivery' AND status IN ('pending','running')",row.job_id);
+    e.db.run(`UPDATE letter_dispatch SET status='cancelled',body='',title='',photo=NULL,fingerprint='',
+      revision=revision+1 WHERE id=?`,id);
+  });
+  ywMailPublish(e,row.character_id);
+  return {ok:true};
+}
+async function ywMailResult(c,e,run,save=false) {
+  try {
+    ywMailGuard();
+    const result=run();
+    if (save && e.db.raw?.flush) {
+      try { await e.db.raw.flush(); }
+      catch { throw new Gx("變更仍在記憶體中，請勿關閉頁面。請確認儲存空間後重試",507); }
+    }
+    ywMailGuard();
+    return c.json(result);
+  } catch (err) {
+    if (err instanceof Gx) return c.json({error:err.message},err.status);
+    throw err;
+  }
+}
+
 function op(e) {
   const A = st(e.data, {});
   return { id: e.id, characterId: e.character_id, from: e.from_id === "user" ? "user" : "character", title: e.title, body: e.body, locked: !!e.locked, readAt: e.read_at == null ? null : Number(e.read_at), createdAt: Number(e.created_at), ...A.reason ? { reason: A.reason } : {}, ...A.anniversary ? { anniversary: A.anniversary } : {} };
@@ -35117,7 +35357,7 @@ function Ux(e, A) {
 }
 const rD = (e, A) => `${Ye(new Date(e))}|${A}`;
 function uvA(e, A) {
-  const t = e.db.all("SELECT * FROM letters WHERE character_id = ? AND from_id != 'user' ORDER BY created_at", A).map(op), i = { times: t.map((n) => n.createdAt).slice(-cb), lastReplyAt: t.reduce((n, s) => Math.max(n, s.createdAt), 0), anniversaries: t.filter((n) => n.reason === "anniversary" && n.anniversary).map((n) => rD(n.createdAt, n.anniversary)).slice(-cb) };
+  const t = e.db.all("SELECT created_at,read_at,data FROM letters WHERE character_id = ? AND from_id != 'user' ORDER BY created_at", A).map(op), i = { times: t.map((n) => n.createdAt).slice(-cb), lastReplyAt: t.reduce((n, s) => Math.max(n, s.createdAt), 0), anniversaries: t.filter((n) => n.reason === "anniversary" && n.anniversary).map((n) => rD(n.createdAt, n.anniversary)).slice(-cb) };
   return e.db.setSetting(oY(A), i), i;
 }
 function rY(e, A) {
@@ -35138,7 +35378,9 @@ function EvA(e, A, t = {}) {
   return { letters: rY(e, A), unread: BvA(e, A), bodyMax: i.bodyMax, titleMax: i.titleMax, writing: UiA(e).has(A) };
 }
 function QvA(e, A, t) {
-  if (!zA(e.db, A)) throw new Gx("找不到角色", 404);
+  const recipient=zA(e.db,A);
+  if (!recipient) throw new Gx("找不到角色", 404);
+  if (ywRelOff(e,recipient,"dm")) throw new Gx("目前無法聯絡這位角色",403);
   const i = nvA(t, e.data.tuning.letters);
   if (!i.ok) throw new Gx(i.error);
   const n = Ze("lt_");
@@ -35153,8 +35395,11 @@ function hvA(e, A) {
   return t ? (Ux(e, t.character_id), e.db.run("DELETE FROM letters WHERE id = ?", A), e.bus.publish({ type: "refresh", scope: `letters:${t.character_id}` }), true) : false;
 }
 function fvA(e, A) {
-  const t = rY(e, A);
-  return { fromUser: t.find((i) => i.from === "user") ?? null, fromCharacter: t.find((i) => i.from === "character") ?? null };
+  function latest(test) {
+    const l=e.db.get(`SELECT * FROM letters WHERE character_id=? AND from_id ${test} 'user' ORDER BY created_at DESC,rowid DESC LIMIT 1`,A);
+    return l ? op(l) : null;
+  }
+  return {fromUser:latest("="),fromCharacter:latest("<>")};
 }
 function mvA(e, A) {
   const { fromUser: t, fromCharacter: i } = fvA(e, A), n = e.data.tuning.letters, s = t ? { ...lq(t), read: t.readAt !== null || e.now().getTime() - t.createdAt >= n.replyAfterHours * xx } : null, a = lvA(s, i ? lq(i) : null, n);
@@ -35174,12 +35419,17 @@ function wvA(e, A) {
 }
 async function jiA(e, A) {
   const t = zA(e.db, A);
-  if (!t || hg(t.kind)) return null;
+  if (!t || hg(t.kind) || ywRelOff(e,t,"dm")) return null;
   const i = UiA(e);
   if (i.has(A)) return null;
   const n = e.data.tuning.letters, s = e.now().getTime(), a = `letters:failed:${A}`, r = e.db.getSetting(a, 0);
   if (r && s - r < n.retryHours * xx) return null;
-  const g = rY(e, A), I = g.filter((J) => J.from === "character"), C = Ux(e, A), B = Math.max(C.lastReplyAt, ...I.filter((J) => J.reason === "reply").map((J) => J.createdAt)), c = g.filter((J) => J.from === "user" && J.createdAt > B), E = c[0] ?? null, d = [.../* @__PURE__ */ new Set([...I.map((J) => J.createdAt), ...C.times])];
+  const C=Ux(e,A);
+  // 選擇回信的過程只要日期、種類、未讀與最近一批待回覆的信。
+  const I=e.db.all("SELECT created_at,read_at,data FROM letters WHERE character_id=? AND from_id<>'user' ORDER BY created_at DESC",A).map(op);
+  const B=I.reduce((last,l)=>l.reason==="reply" ? Math.max(last,l.createdAt) : last,C.lastReplyAt);
+  const c=e.db.all("SELECT * FROM letters WHERE character_id=? AND from_id='user' AND created_at>? ORDER BY created_at DESC,rowid DESC",A,B).map(op);
+  const E=c[0] ?? null, d=Array.from(new Set([...I.map(l=>l.createdAt),...C.times]));
   for (const J of c) !J.locked && J.readAt === null && s - J.createdAt >= n.replyAfterHours * xx && e.db.run("UPDATE letters SET read_at = ? WHERE id = ?", s, J.id);
   const f = rvA({ firstAt: Hf(e, A).firstAt, togetherSince: pvA(e, A), now: s }, n), m = /* @__PURE__ */ new Set([...C.anniversaries, ...I.filter((J) => J.reason === "anniversary" && J.anniversary).map((J) => rD(J.createdAt, J.anniversary))]), p = f && !m.has(rD(f.on, f.label)) ? f : null, y = `letters:rolled:${A}`, S = Ye(e.now());
   let b = null;
@@ -35198,7 +35448,11 @@ async function jiA(e, A) {
 `).slice(-4e3), CA = await q.stream({ purpose: "task", tag: "letter", maxTokens: n.maxTokens, system: Zl({ character: t, user: J, rules: mr(e, t.id).map((BA) => BA.content), relations: [], allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, t) }), messages: [{ role: "user", content: IvA({ reason: L.reason, anniversary: p, replyTo: P, lockedPending: O, transcript: rA }, n) }], mock: { kind: "diary", callUser: R } });
       z = cvA(CA, n);
     }
-    if (Go(e) !== x) return null;
+    if (Go(e) !== x || globalThis.YWIdn?.isCurrent?.()===false) return null;
+    const current=zA(e.db,A);
+    if (!current || current.createdAt!==t.createdAt || ywRelOff(e,current,"dm")) return null;
+    if (L.reason!=="reply" && (ywInitOff(e,current) || ywRelOff(e,current,"proactive"))) return null;
+    if (Y && !e.db.get("SELECT id FROM letters WHERE character_id=? AND id=?",A,Y.id)) return null;
     if (!z) return e.db.setSetting(a, e.now().getTime()), null;
     r && e.db.setSetting(a, 0);
     const H = Ze("lt_"), W = e.now().getTime(), _ = Ux(e, A);
@@ -35211,7 +35465,7 @@ async function jiA(e, A) {
   }
 }
 async function yvA(e) {
-  for (const A of En(e.db)) await jiA(e, A.id).catch((t) => console.error("[letters]", t));   // 被擋下的角色：jiA 裡 initiativeOff，只回你寫的信
+  for (const A of e.db.all("SELECT id FROM characters WHERE kind<>'npc' ORDER BY pinned DESC,kind='official',created_at")) await jiA(e, A.id).catch((t) => console.error("[letters]", t));   // 被擋下的角色：jiA 裡 initiativeOff，只回你寫的信
 }
 function JiA(e) {
   if (/^\/uploads\/[\w.-]+$/.test(e)) return true;
@@ -40359,6 +40613,8 @@ function oGA(e, A = {}) {
     C.character_id && I.now().getTime() - C.run_at <= 2 * 36e5 && await WRA(I, C.character_id, a(B.sceneId));
   }, care: async (I, C, B) => {
     C.character_id && await DxA(I, C.character_id, B, C.run_at);
+  }, letter_delivery: async (ctx,job,payload) => {
+    ywMailDeliver(ctx,payload.letter,job);
   }, reminder: async (I, C, B) => {
     C.character_id && (B.kind === "call" ? await Kf(I, C.character_id, { reason: a(B.reason) || "提醒", kind: a(B.callKind) === "ask" ? "ask" : "wake" }) : await br(I, C.character_id, `現在到了提醒對方的時間：${a(B.reason) || a(B.label)}。用你的方式提醒TA`));
   }, call_timeout: async (I, C, B) => SAA(I, a(B.callId)), call_retry: async (I, C, B) => {
@@ -43911,7 +44167,9 @@ function zUA(e) {
   }), i.get("/api/health", (c) => c.json({ ok: true, llm: A.llm.get().name })), i.get("/api/calendar.ics", (c) => {
     const E = c.req.query("k") ?? "", d = Cq(A);
     return E.length !== d.length || !Lo.timingSafeEqual(Buffer.from(E), Buffer.from(d)) ? c.body("forbidden", 403) : c.body(ZvA(A), 200, { "content-type": "text/calendar; charset=utf-8" });
-  }), i.get("/api/bootstrap", (c) => {
+  }), i.get("/api/home/badges", c=>c.json(ywHomeBadges(A.db))),
+    i.get("/api/home/pair", c=>c.json(ywHomePair(A.db,c.req.query("who")))),
+    i.get("/api/bootstrap", (c) => {
     const E = zE(A), d = ot(A.db);
     return d.onboarded && ptA(A), Tx(A), ZZ(A).catch((f) => console.error("[pet] diary", f)), c.json({ user: { ...d, speechStyle: DE(d.speechStyle, A.data.tuning.speech.default) }, ownedDressup: mx(A), signin: zf(A), characters: En(A.db, { includeNpc: true }), conversations: p3(A.db), llm: n(), providersConfigured: A.llm.configs().length > 0, rhythm: E.rhythm ? { ...E.rhythm, text: rZ(E.rhythm) } : null, homeCatalog: gE(A, "_").catalog, tts: t.available(), vapidPublicKey: A.push?.publicKey ?? null, dressup: A.data.dressup, modes: Object.fromEntries(Object.entries(A.data.tuning.chat.modes).map(([f, m]) => [f, { label: m.label, range: m.range }])), netizens: A.data.netizens, stickers: A.data.life.stickers, crisisResources: ceA, ywCrisisRes: { abuse: ywCrisisRes("abuse"), both: ywCrisisRes("both") }, pendingCall: mAA(A), authRequired: !!a });
   }), i.put("/api/user", async (c) => {
@@ -43921,7 +44179,14 @@ function zUA(e) {
     const f = { ...d7, ...ot(A.db), ...E };
     return A.db.setSetting("user", f), c.json({ ...f, speechStyle: DE(f.speechStyle, A.data.tuning.speech.default) });
   }), i.get("/api/characters", (c) => {
-    if (c.req.query("view")==="schedule") {
+    const view=c.req.query("view");
+    if (view==="contacts" || view==="duo" || view==="phone") {
+      let fields="id,name";
+      if (view==="duo") fields+=",avatar";
+      if (view==="phone") fields+=`,CASE WHEN json_valid(data) THEN COALESCE(json_extract(data,'$.presence'),json_extract(data,'$.status')) END AS presence`;
+      return c.json(A.db.all("SELECT "+fields+" FROM characters WHERE kind<>'npc' ORDER BY pinned DESC, kind='official',created_at"));
+    }
+    if (view==="schedule") {
       const picks=c.req.queries("avatar");
       if (picks) {
         if (picks.length>24) return c.json({error:"請分批讀取頭像"},400);
@@ -44541,7 +44806,25 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
       A.bus.publish({type:"messages_removed", conversationId:E, ids, purged:true});
     }
     return c.json({ok:true});
-  }), i.get("/api/characters/:id/letters", (c) => {
+  }), i.get("/api/letters", c=>ywMailResult(c,A,()=>ywMailPage(A,c.req.query()))),
+    i.get("/api/letters/:id", c=>ywMailResult(c,A,()=>ywMailDetail(A,c.req.param("id")))),
+    i.post("/api/letters", async c=>{
+      const body=await c.req.json().catch(()=>null);
+      return ywMailResult(c,A,()=>ywMailSave(A,body),true);
+    }),
+    i.post("/api/letters/:id/favorite", async c=>{
+      const body=await c.req.json().catch(()=>null);
+      return ywMailResult(c,A,()=>ywMailFavorite(A,c.req.param("id"),body?.favorite),true);
+    }),
+    i.post("/api/letters/:id/recall", async c=>{
+      const body=await c.req.json().catch(()=>null);
+      return ywMailResult(c,A,()=>ywMailRecall(A,c.req.param("id"),body?.revision),true);
+    }),
+    i.post("/api/letters/:id/deliver", async c=>{
+      const body=await c.req.json().catch(()=>null);
+      return ywMailResult(c,A,()=>ywMailDeliver(A,c.req.param("id"),null,body?.revision),true);
+    }),
+    i.get("/api/characters/:id/letters", (c) => {
     const E = EvA(A, c.req.param("id"), { peek: c.req.query("peek") === "1" });
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
   }), i.post("/api/characters/:id/letters", async (c) => {
@@ -44555,7 +44838,8 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/letters/:id/read", (c) => {
     const E = dvA(A, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "找不到這封信" }, 404);
-  }), i.delete("/api/letters/:id", (c) => hvA(A, c.req.param("id")) ? c.json({ ok: true }) : c.json({ error: "找不到這封信" }, 404)), i.get("/api/usage", (c) => c.json(cZ(A))), i.get("/api/usage/budget", (c) => c.json(Zm(A))), i.put("/api/usage/budget", async (c) => {
+  }), i.delete("/api/letters/:id", c=>ywMailResult(c,A,()=>ywMailBurn(A,c.req.param("id"),c.req.query("revision")),true)),
+    i.get("/api/usage", (c) => c.json(cZ(A))), i.get("/api/usage/budget", (c) => c.json(Zm(A))), i.put("/api/usage/budget", async (c) => {
     const E = await c.req.json().catch(() => null);
     return vyA(A, E), c.json(cZ(A));
   }), i.get("/api/conversations/:id/search", async (c) => {
@@ -44722,6 +45006,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
       FROM conversations c WHERE id = ?`, id);
     if (row && row.latest != null && row.latest > row.last_read_at) {
       A.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", Math.max(A.now().getTime(),row.latest), id);
+      A.bus.publish({type:"inbox_read",conversationId:id});
     }
     return c.json({ ok: true });
   }), i.post("/api/conversations/:id/action", async (c) => {

@@ -1,0 +1,42 @@
+{
+  "roles": 300,
+  "letters": 500,
+  "checks": [
+    "read events coalesce while the home screen is covered",
+    "private fields excluded, pinned and recent selections distinct",
+    "keyset in both directions, all filters, no body prefetch",
+    "draft conflict, missing recipient, duplicate dispatch, cancellation and retry",
+    "older and newer controls, latest-filter wins, retry banner",
+    "locked bypass blocked, confirmed open updates exactly one unread",
+    "star persists and filter reads no bodies",
+    "search recipients, attach photo, recover a failed draft write, reopen after reload",
+    "recall a letter and preserve the edited draft, reject an old delivery action",
+    "one dispatch through the editor and duplicate receipt after delivery",
+    "failed burn keeps the original, successful burn clears attachment and body",
+    "scheduler delivers once, rechecks contact permissions and returns blocked mail as a draft",
+    "a new contact event during a slow read cannot be lost",
+    "profile switch discards private UI and late reads"
+  ],
+  "home": {
+    "duration": 75.1,
+    "paths": [
+      "/api/home/badges"
+    ],
+    "calls": 1,
+    "letters": 0,
+    "chars": 0,
+    "bytes": 107,
+    "private": false,
+    "chat": 3,
+    "mail": 300,
+    "title": "信友198 寄來一封信"
+  },
+  "rack": {
+    "loaded": 16,
+    "visible": 16,
+    "nodes": 2036,
+    "recipients": 300,
+    "privateBodies": 0,
+    "toReady": 909.8
+  }
+}

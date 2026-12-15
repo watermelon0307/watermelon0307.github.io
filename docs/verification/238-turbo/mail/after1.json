@@ -1,0 +1,27 @@
+{
+  "roles": 300,
+  "letters": 500,
+  "checks": [],
+  "home": {
+    "duration": 69.2,
+    "paths": [
+      "/api/home/badges"
+    ],
+    "calls": 1,
+    "letters": 0,
+    "chars": 0,
+    "bytes": 107,
+    "private": false,
+    "chat": 3,
+    "mail": 300,
+    "title": "信友198 寄來一封信"
+  },
+  "rack": {
+    "loaded": 16,
+    "visible": 16,
+    "nodes": 2036,
+    "recipients": 300,
+    "privateBodies": 0,
+    "toReady": 1415.3
+  }
+}

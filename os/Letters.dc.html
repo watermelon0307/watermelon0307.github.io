@@ -381,7 +381,7 @@ textarea{font:inherit;color:inherit}textarea::placeholder{color:inherit;opacity:
       </div>
       <sc-if value="{{pp.hasPhoto}}" hint-placeholder-val="{{false}}">
         <div style="position: absolute; left: 20px; bottom: 24px; width: 108px; padding: 7px 7px 22px; box-sizing: border-box; background: #FFFFFF; box-shadow: 0 10px 20px rgba(0,0,0,.3), 0 0 0 1px rgba(0,0,0,.05); transform: rotate(-5deg)">
-          <img src="{{pp.photo}}" alt="信裡附上的照片" style="display: block; width: 94px; height: 94px; object-fit: cover; background: #E3E8F2">
+          <img sc-camel-src="{{pp.photo}}" decoding="async" alt="信裡附上的照片" style="display: block; width: 94px; height: 94px; object-fit: cover; background: #E3E8F2">
           <span aria-hidden="true" style="position: absolute; left: 50%; top: -9px; width: 54px; height: 18px; margin-left: -27px; transform: rotate(3deg); background: repeating-linear-gradient(90deg, rgba(255,244,214,.9) 0 6px, rgba(255,236,196,.9) 6px 12px); box-shadow: 0 1px 2px rgba(0,0,0,.14)"></span>
           <sc-if value="{{pp.canDrop}}" hint-placeholder-val="{{false}}">
             <button aria-label="拿掉照片" sc-camel-on-click="{{dropPhoto}}" style="position: absolute; right: -16px; top: -16px; width: 36px; height: 36px; border-radius: 18px; background: #0A1330; color: var(--wk-ink, #EAF1FF); display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(0,0,0,.4), inset 0 0 0 1px var(--wk-line, rgba(190,215,255,.25))"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>

@@ -1,0 +1,30 @@
+{
+  "roles": 300,
+  "letters": 500,
+  "checks": [],
+  "home": {
+    "duration": 6823.9,
+    "paths": [
+      "/api/conversations",
+      "/api/characters",
+      "/api/characters/id/letters",
+      "/api/bootstrap"
+    ],
+    "calls": 305,
+    "letters": 300,
+    "chars": 2,
+    "bytes": 2444573,
+    "private": true,
+    "chat": 3,
+    "mail": 300,
+    "title": "信友198 寄來一封信"
+  },
+  "rack": {
+    "loaded": 500,
+    "visible": 500,
+    "nodes": 42214,
+    "recipients": 300,
+    "privateBodies": 500,
+    "toReady": 5444.7
+  }
+}
