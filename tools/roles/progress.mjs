@@ -63,6 +63,7 @@ const revised=Object.values(series).reduce((n,p)=>n+Object.keys(p.reviewed||{}).
 const summary=rows.length+' 組作品，共 '+count+' 項。本次新增文字卡 '+written+' 項，其中 '+(written-waiting.length-unconfirmed.length)+' 項已配劇照，'+unconfirmed.length+' 項已配角色圖待核對，'+waiting.length+' 項待補圖。原有角色已增補劇照與故事 '+revised+' 項，原有角色待核對 '+(used.size-written-revised)+' 項，待建 '+(count-used.size)+' 項。';
 const table=(name,data)=>['## '+name,'','| 序號 | 作品 | 項數 | 角色與形態 |','|---:|---|---:|---|',...data,''];
 const result=['# 餘溫角色庫進度表','',summary,'',
+  '[公開圖鑑依作品核對年齡](character-ages.md) · [未登入瀏覽角色](https://watermelon0307.github.io/roles/)','',
   '同名角色按作品分開計數。不同時期、化名和形態可共用同一人物的版本。記憶管理局含 FM-001 至 FM-020 和另列的七項。中野、朝日奈兩家依名單補全姓氏。','',
   '「新增」指工作分支已包含角色人設、故事和標籤。正式站上線情況另計。電影、漫畫及遊戲若查無相應動畫截圖，保留待核對狀態。','',
   ...table('新增設定集',done),...(unconfirmed.length?['## 已配圖，待核對正片','',...unconfirmed,'']:[]),

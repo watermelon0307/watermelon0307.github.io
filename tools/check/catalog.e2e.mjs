@@ -37,6 +37,53 @@ try {
     const shot = async key => {
       if (process.env.CATALOG_SHOTS) await page.screenshot({ path:process.env.CATALOG_SHOTS + '/' + width + '-' + key + '.png' });
     };
+    // 例行檢查採用下列具體情境。整批上架時可另跑全圖鑑，逐部打開每張卡。
+    if (process.argv.includes('--all')) {
+      let count = 0, images = 0, links = 0, ages = 0;
+      await page.goto(origin + '/roles/');
+      for (const book of new Set(list.map(c => c.book))) {
+        const group = list.filter(c => c.book === book);
+        await page.locator('a.series[href="?work=' + book + '"]').click();
+        await page.waitForSelector('.card[href="#' + group[0].id + '"]');
+        assert.deepEqual(await page.locator('.card h2').allTextContents(), group.map(c => c.name));
+        for (const c of group) {
+          await page.locator('.card[href="#' + c.id + '"]').click();
+          await view(c.name, c.brief);
+          const actual = await page.evaluate(async () => {
+            const pic = document.querySelector('#bio img');
+            if (pic) await pic.decode();
+            return {
+              image: pic?.getAttribute('src') || '', age: document.querySelector('#bio .age').textContent,
+              work: document.querySelector('.same-work').getAttribute('href'),
+              people: Array.from(document.querySelectorAll('#people a'), a => [a.hash, a.querySelector('strong').textContent]),
+              story: Array.from(document.querySelectorAll('#story a'), a => [a.hash, a.textContent])
+            };
+          });
+          assert.equal(actual.work, '?work=' + book, c.name);
+          assert.equal(actual.image, c.avatar, c.name);
+          assert.equal(actual.age, '年齡　' + (c.ageText || '本篇歲數待核對'), c.name);
+          assert.deepEqual(actual.people, actual.story, c.name);
+          assert.equal(new Set(actual.people.map(([id]) => id)).size, actual.people.length, c.name);
+          if (c.brief) assert.equal(actual.people.length, 0, c.name);
+          for (const [hash, name] of actual.people) {
+            assert(group.some(t => t.id !== c.id && '#' + t.id === hash && t.name === name), c.name + ' → ' + name);
+          }
+          await page.locator('#back').click();
+          await page.locator('dialog').waitFor({state:'hidden'});
+          assert.equal(new URL(page.url()).search, '?work=' + book);
+          count++;
+          if (c.avatar) images++;
+          if (c.ageText) ages++;
+          links += actual.people.length;
+        }
+        await page.locator('#reset').click();
+      }
+      assert.equal(count, list.length);
+      assert.deepEqual(errors, []);
+      console.log(width + 'px 逐卡試讀通過，共 ' + count + ' 位，' + images + ' 張圖，' + ages + ' 筆年齡或時期資料，' + links + ' 個人物連結');
+      await page.close();
+      continue;
+    }
     await page.goto(origin + '/roles/#official_dali_libing');
     await view('李餅');
     assert.equal(await page.locator('#bio .age').innerText(),'年齡　本篇歲數待核對');

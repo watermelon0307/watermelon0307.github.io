@@ -1,0 +1,171 @@
+# 餘溫角色圖鑑｜依作品核對年齡
+
+圖鑑共 214 人。56 張卡列單一歲數，15 張有約數、時期、學年或外貌說明，143 張待核對。
+
+以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
+
+[圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [眷思量](https://watermelon0307.github.io/roles/?work=juan) · 4 位
+
+- **待核對**　[鏡玄](https://watermelon0307.github.io/roles/?work=juan#official_juan_jingxuan)、[屠麗](https://watermelon0307.github.io/roles/?work=juan#official_juan_tuli)、[奉眠](https://watermelon0307.github.io/roles/?work=juan#official_juan_fengmian)、[須靈犀](https://watermelon0307.github.io/roles/?work=juan#official_juan_lingxi)
+
+## [烈火澆愁](https://watermelon0307.github.io/roles/?work=liehuo) · 2 位
+
+- **待核對**　[宣璣](https://watermelon0307.github.io/roles/?work=liehuo#official_liehuo_xuanji)、[盛靈淵](https://watermelon0307.github.io/roles/?work=liehuo#official_liehuo_lingyuan)
+
+## [定海浮生錄](https://watermelon0307.github.io/roles/?work=dinghai) · 2 位
+
+- **卡片歲數**　[陳星](https://watermelon0307.github.io/roles/?work=dinghai#official_dinghai_chenxing) 16 歲
+- **待核對**　[項述](https://watermelon0307.github.io/roles/?work=dinghai#official_dinghai_xiangshu)
+
+## [天寶伏妖錄](https://watermelon0307.github.io/roles/?work=tianbao) · 5 位
+
+- **待核對**　[孔鴻俊](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_hongjun)、[李景瓏](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_jinglong)、[莫日根](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_morigen)、[陸許](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_luxu)、[裘永思](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_yongsi)
+
+## [靈契](https://watermelon0307.github.io/roles/?work=lingqi) · 2 位
+
+- **卡片歲數**　[端木熙](https://watermelon0307.github.io/roles/?work=lingqi#official_lingqi_duanmu) 18 歲
+- **補充說明**　[楊敬華](https://watermelon0307.github.io/roles/?work=lingqi#official_lingqi_jinghua)　生前 23 歲，影靈為少年外貌
+
+## [少年歌行](https://watermelon0307.github.io/roles/?work=sngx) · 5 位
+
+- **待核對**　[蕭瑟](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_xiaose)、[雷無桀](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_lei)、[無心](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_wuxin)、[司空千落](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_qianluo)、[唐蓮](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_tanglian)
+
+## [大理寺日誌](https://watermelon0307.github.io/roles/?work=dali) · 5 位
+
+- **待核對**　[李餅](https://watermelon0307.github.io/roles/?work=dali#official_dali_libing)、[陳拾](https://watermelon0307.github.io/roles/?work=dali#official_dali_chenshi)、[丘神紀](https://watermelon0307.github.io/roles/?work=dali#official_dali_qiushenji)、[崔倍](https://watermelon0307.github.io/roles/?work=dali#official_dali_cuibei)、[阿里巴巴](https://watermelon0307.github.io/roles/?work=dali#official_dali_alibaba)
+
+## [百妖譜](https://watermelon0307.github.io/roles/?work=baiyao) · 3 位
+
+- **補充說明**　[桃夭](https://watermelon0307.github.io/roles/?work=baiyao#official_baiyao_taoyao)　小說出場描寫約 14 至 15 歲，動畫本篇歲數待核對
+- **補充說明**　[磨牙](https://watermelon0307.github.io/roles/?work=baiyao#official_baiyao_moya)　小說出場描寫約 6 至 7 歲，動畫本篇歲數待核對
+- **待核對**　[柳公子](https://watermelon0307.github.io/roles/?work=baiyao#official_baiyao_liu)
+
+## [有獸焉](https://watermelon0307.github.io/roles/?work=youshou) · 4 位
+
+- **待核對**　[天祿](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_tianlu)、[辟邪](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_bixie)、[四不像](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_sibuxiang)、[兔爺](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_tuye)
+
+## [萬聖街](https://watermelon0307.github.io/roles/?work=wansheng) · 6 位
+
+- **卡片歲數**　[尼尼](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_neil) 16 歲
+- **待核對**　[林恩](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_lynn)、[艾勒](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_ira)、[莉莉](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_lily)、[大毛](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_damao)、[阿布](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_abu)
+
+## [非人哉](https://watermelon0307.github.io/roles/?work=feiren) · 5 位
+
+- **待核對**　[九月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_jiuyue)、[敖烈](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_aolie)、[哪吒](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_nezha)、[哮天](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_xiaotian)、[十一月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_shiyi)
+
+## [凸變英雄X](https://watermelon0307.github.io/roles/?work=herox) · 10 位
+
+- **待核對**　[X](https://watermelon0307.github.io/roles/?work=herox#official_herox_x)、[奈斯](https://watermelon0307.github.io/roles/?work=herox#official_herox_nice)、[林凌](https://watermelon0307.github.io/roles/?work=herox#official_herox_lin)、[魂電](https://watermelon0307.github.io/roles/?work=herox#official_herox_soul)、[幸運青](https://watermelon0307.github.io/roles/?work=herox#official_herox_cyan)、[女王](https://watermelon0307.github.io/roles/?work=herox#official_herox_queen)、[默殺](https://watermelon0307.github.io/roles/?work=herox#official_herox_blade)、[羅莉](https://watermelon0307.github.io/roles/?work=herox#official_herox_loli)、[阿虎](https://watermelon0307.github.io/roles/?work=herox#official_herox_ahu)、[梁龍](https://watermelon0307.github.io/roles/?work=herox#official_herox_dragon)
+
+## [斬神](https://watermelon0307.github.io/roles/?work=zhanshen) · 5 位
+
+- **待核對**　[林七夜](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_qiye)、[安卿魚](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_qingyu)、[曹淵](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_yuan)、[百里胖胖](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_pang)、[沈青竹](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_qingzhu)
+
+## [鏢人](https://watermelon0307.github.io/roles/?work=biao) · 4 位
+
+- **待核對**　[刀馬](https://watermelon0307.github.io/roles/?work=biao#official_biao_daoma)、[阿育婭](https://watermelon0307.github.io/roles/?work=biao#official_biao_ayuya)、[小七](https://watermelon0307.github.io/roles/?work=biao#official_biao_xiaoqi)、[知世郎](https://watermelon0307.github.io/roles/?work=biao#official_biao_shilang)
+
+## [全職高手](https://watermelon0307.github.io/roles/?work=kavatar) · 6 位
+
+- **待核對**　[葉修](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_yexiu)、[黃少天](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_shaotian)、[喻文州](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_wenzhou)、[蘇沐橙](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_mucheng)、[周澤楷](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_zekai)、[王杰希](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_jiexi)
+
+## [狐妖小紅娘](https://watermelon0307.github.io/roles/?work=foxmatch) · 6 位
+
+- **待核對**　[白月初](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_bai)、[塗山蘇蘇](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_susu)、[塗山雅雅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_yaya)、[塗山紅紅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_honghong)、[東方月初](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_dongfang)、[王權富貴](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_fugui)
+
+## [刺客伍六七](https://watermelon0307.github.io/roles/?work=sseven) · 5 位
+
+- **待核對**　[伍六七](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_seven)、[梅花十三](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_thirteen)、[雞大保](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_dabo)、[赤牙](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_redtooth)、[青鳳](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_greenphoenix)
+
+## [羅小黑戰記](https://watermelon0307.github.io/roles/?work=lxh) · 5 位
+
+- **卡片歲數**　[羅小黑](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_hei) 6 歲
+- **待核對**　[無限](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_wuxian)、[風息](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_fengxi)、[哪吒](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_nezha)、[洛竹](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_luozhu)
+
+## [一人之下](https://watermelon0307.github.io/roles/?work=yiren) · 5 位
+
+- **補充說明**　[馮寶寶](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_baobao)　外貌約 18 歲，實際歲數不明
+- **待核對**　[張楚嵐](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_chulan)、[王也](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_wangye)、[諸葛青](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_zhugeqing)、[張靈玉](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_lingyu)
+
+## [凹凸世界](https://watermelon0307.github.io/roles/?work=aotu) · 10 位
+
+- **卡片歲數**　[金](https://watermelon0307.github.io/roles/?work=aotu#official_aotu_king) 15 歲、[格瑞](https://watermelon0307.github.io/roles/?work=aotu#official_aotu_grey) 17 歲、[嘉德羅斯](https://watermelon0307.github.io/roles/?work=aotu#official_aotu_godrose) 9 歲、[雷獅](https://watermelon0307.github.io/roles/?work=aotu#official_aotu_ray) 18 歲、[卡米爾](https://watermelon0307.github.io/roles/?work=aotu#official_aotu_camil) 15 歲、[帕洛斯](https://watermelon0307.github.io/roles/?work=aotu#official_aotu_palos) 17 歲、[佩利](https://watermelon0307.github.io/roles/?work=aotu#official_aotu_pelley) 16 歲、[安迷修](https://watermelon0307.github.io/roles/?work=aotu#official_aotu_anmicius) 19 歲、[凱莉](https://watermelon0307.github.io/roles/?work=aotu#official_aotu_kalie) 15 歲、[安莉潔](https://watermelon0307.github.io/roles/?work=aotu#official_aotu_lemon) 15 歲
+
+## [人渣反派自救系統](https://watermelon0307.github.io/roles/?work=svsss) · 5 位
+
+- **待核對**　[沈清秋](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_qingqiu)、[洛冰河](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_binghe)、[柳清歌](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_qingge)、[尚清華](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_shangqinghua)、[漠北君](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_mobei)
+
+## [天官賜福](https://watermelon0307.github.io/roles/?work=tgcf) · 7 位
+
+- **補充說明**　[謝憐](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_xielian)　17 歲初次飛升，第三次飛升時已過約 800 年
+- **補充說明**　[花城](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_huacheng)　三郎的少年外貌約 16 至 17 歲，非實際歲數
+- **待核對**　[師青玄](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_qingxuan)、[賀玄](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_hexuan)、[君吾](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_junwu)、[風信](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_fengxin)、[慕情](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_muqing)
+
+## [魔道祖師](https://watermelon0307.github.io/roles/?work=mdzs) · 9 位
+
+- **待核對**　[魏無羨](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_wuxian)、[藍忘機](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_wangji)、[江澄](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_jiangcheng)、[藍曦臣](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xichen)、[金光瑤](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_guangyao)、[聶懷桑](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_huaisang)、[薛洋](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xueyang)、[曉星塵](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xingchen)、[宋嵐](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_songlan)
+
+## [時光代理人](https://watermelon0307.github.io/roles/?work=lc) · 11 位
+
+- **卡片歲數**　[程小時](https://watermelon0307.github.io/roles/?work=lc#official_chengxiaoshi) 21 歲、[喬苓](https://watermelon0307.github.io/roles/?work=lc#official_qiaoling) 22 歲、[李天辰](https://watermelon0307.github.io/roles/?work=lc#official_litianchen) 19 歲、[李天希](https://watermelon0307.github.io/roles/?work=lc#official_litianxi) 19 歲、[夏斐](https://watermelon0307.github.io/roles/?work=lc#official_xiafei) 21 歲
+- **補充說明**　[Vein](https://watermelon0307.github.io/roles/?work=lc#official_vein)　約 25 歲
+- **待核對**　[錢進](https://watermelon0307.github.io/roles/?work=lc#official_lc_qianjin)、[肖力](https://watermelon0307.github.io/roles/?work=lc#official_lc_xiaoli)、[陸光](https://watermelon0307.github.io/roles/?work=lc#official_luguang)、[劉梟](https://watermelon0307.github.io/roles/?work=lc#official_liuxiao)、[王青](https://watermelon0307.github.io/roles/?work=lc#official_wangqing)
+
+## [Happy Sugar Life](https://watermelon0307.github.io/roles/?work=hsl) · 2 位
+
+- **卡片歲數**　[神戶鹽](https://watermelon0307.github.io/roles/?work=hsl#official_hsl_shio) 8 歲
+- **補充說明**　[松坂砂糖](https://watermelon0307.github.io/roles/?work=hsl#official_hsl_satou)　高中生，確切歲數待核對
+
+## [殺戮的天使](https://watermelon0307.github.io/roles/?work=aod) · 6 位
+
+- **卡片歲數**　[瑞吉兒](https://watermelon0307.github.io/roles/?work=aod#official_aod_rachel) 13 歲
+- **補充說明**　[札克](https://watermelon0307.github.io/roles/?work=aod#official_aod_zack)　約 20 歲，實際歲數不明
+- **待核對**　[丹尼](https://watermelon0307.github.io/roles/?work=aod#official_aod_danny)、[艾迪](https://watermelon0307.github.io/roles/?work=aod#official_aod_eddie)、[凱西](https://watermelon0307.github.io/roles/?work=aod#official_aod_cathy)、[葛雷](https://watermelon0307.github.io/roles/?work=aod#official_aod_gray)
+
+## [約定的夢幻島](https://watermelon0307.github.io/roles/?work=tpn) · 3 位
+
+- **卡片歲數**　[艾瑪](https://watermelon0307.github.io/roles/?work=tpn#official_tpn_emma) 11 歲、[諾曼](https://watermelon0307.github.io/roles/?work=tpn#official_tpn_norman) 11 歲、[雷](https://watermelon0307.github.io/roles/?work=tpn#official_tpn_ray) 11 歲
+
+## [彈丸論破系列](https://watermelon0307.github.io/roles/?work=dr) · 10 位
+
+- **待核對**　[苗木誠](https://watermelon0307.github.io/roles/?work=dr#official_dr_makoto)、[霧切響子](https://watermelon0307.github.io/roles/?work=dr#official_dr_kyoko)、[江之島盾子](https://watermelon0307.github.io/roles/?work=dr#official_dr_junko)、[十神白夜](https://watermelon0307.github.io/roles/?work=dr#official_dr_byakuya)、[狛枝凪斗](https://watermelon0307.github.io/roles/?work=dr#official_dr_nagito)、[日向創](https://watermelon0307.github.io/roles/?work=dr#official_dr_hajime)、[七海千秋](https://watermelon0307.github.io/roles/?work=dr#official_dr_chiaki)、[王馬小吉](https://watermelon0307.github.io/roles/?work=dr#official_dr_kokichi)、[最原終一](https://watermelon0307.github.io/roles/?work=dr#official_dr_shuichi)、[赤松楓](https://watermelon0307.github.io/roles/?work=dr#official_dr_kaede)
+
+## [死亡筆記](https://watermelon0307.github.io/roles/?work=dn) · 3 位
+
+- **補充說明**　[夜神月](https://watermelon0307.github.io/roles/?work=dn#official_dn_light)　18 歲（動畫第 15 話推算）
+- **補充說明**　[L](https://watermelon0307.github.io/roles/?work=dn#official_dn_l)　24 歲（動畫第 15 話推算）
+- **補充說明**　[彌海砂](https://watermelon0307.github.io/roles/?work=dn#official_dn_misa)　19 歲（動畫第 15 話推算）
+
+## [元氣少女緣結神](https://watermelon0307.github.io/roles/?work=kami) · 3 位
+
+- **補充說明**　[巴衛](https://watermelon0307.github.io/roles/?work=kami#official_kami_tomoe)　已有逾 500 年的經歷，確切歲數待核對
+- **補充說明**　[桃園奈奈生](https://watermelon0307.github.io/roles/?work=kami#official_kami_nanami)　高中二年級，確切歲數待核對
+- **待核對**　[瑞希](https://watermelon0307.github.io/roles/?work=kami#official_kami_mizuki)
+
+## [鏈鋸人](https://watermelon0307.github.io/roles/?work=csm) · 10 位
+
+- **卡片歲數**　[電次](https://watermelon0307.github.io/roles/?work=csm#official_csm_denji) 16 歲、[東山小紅](https://watermelon0307.github.io/roles/?work=csm#official_csm_kobeni) 20 歲
+- **待核對**　[帕瓦](https://watermelon0307.github.io/roles/?work=csm#official_csm_power)、[早川秋](https://watermelon0307.github.io/roles/?work=csm#official_csm_aki)、[瑪奇瑪](https://watermelon0307.github.io/roles/?work=csm#official_csm_makima)、[蕾塞](https://watermelon0307.github.io/roles/?work=csm#official_csm_reze)、[吉田寬文](https://watermelon0307.github.io/roles/?work=csm#official_csm_yoshida)、[天使惡魔](https://watermelon0307.github.io/roles/?work=csm#official_csm_angel)、[岸邊](https://watermelon0307.github.io/roles/?work=csm#official_csm_kishibe)、[三鷹朝](https://watermelon0307.github.io/roles/?work=csm#official_csm_asa)
+
+## [進擊的巨人](https://watermelon0307.github.io/roles/?work=aot) · 8 位
+
+- **卡片歲數**　[艾連](https://watermelon0307.github.io/roles/?work=aot#official_aot_eren) 15 歲、[米卡莎](https://watermelon0307.github.io/roles/?work=aot#official_aot_mikasa) 15 歲、[阿爾敏](https://watermelon0307.github.io/roles/?work=aot#official_aot_armin) 15 歲、[萊納](https://watermelon0307.github.io/roles/?work=aot#official_aot_reiner) 17 歲、[亞妮](https://watermelon0307.github.io/roles/?work=aot#official_aot_annie) 16 歲
+- **待核對**　[里維](https://watermelon0307.github.io/roles/?work=aot#official_aot_levi)、[艾爾文](https://watermelon0307.github.io/roles/?work=aot#official_aot_erwin)、[漢吉](https://watermelon0307.github.io/roles/?work=aot#official_aot_hange)
+
+## [咒術迴戰](https://watermelon0307.github.io/roles/?work=jjk) · 11 位
+
+- **卡片歲數**　[五條悟](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_gojo) 28 歲、[夏油傑](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_geto) 16 歲、[虎杖悠仁](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_yuji) 15 歲、[伏黑惠](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_megumi) 15 歲、[乙骨憂太](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_yuta) 17 歲、[狗卷棘](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_inumaki) 16 歲、[七海建人](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_nanami) 28 歲、[釘崎野薔薇](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_nobara) 16 歲、[禪院真希](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_maki) 16 歲
+- **待核對**　[兩面宿儺](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_sukuna)、[伏黑甚爾](https://watermelon0307.github.io/roles/?work=jjk#official_jjk_toji)
+
+## [鬼滅之刃](https://watermelon0307.github.io/roles/?work=kny) · 22 位
+
+- **卡片歲數**　[竈門炭治郎](https://watermelon0307.github.io/roles/?work=kny#official_tanjiro) 15 歲、[竈門禰豆子](https://watermelon0307.github.io/roles/?work=kny#official_nezuko) 14 歲、[我妻善逸](https://watermelon0307.github.io/roles/?work=kny#official_zenitsu) 16 歲、[嘴平伊之助](https://watermelon0307.github.io/roles/?work=kny#official_inosuke) 15 歲、[栗花落香奈乎](https://watermelon0307.github.io/roles/?work=kny#official_kanao) 16 歲、[不死川玄彌](https://watermelon0307.github.io/roles/?work=kny#official_genya) 16 歲、[時透無一郎](https://watermelon0307.github.io/roles/?work=kny#official_muichiro) 14 歲、[冨岡義勇](https://watermelon0307.github.io/roles/?work=kny#official_giyu) 21 歲、[煉獄杏壽郎](https://watermelon0307.github.io/roles/?work=kny#official_rengoku) 20 歲、[胡蝶忍](https://watermelon0307.github.io/roles/?work=kny#official_shinobu) 18 歲、[宇髄天元](https://watermelon0307.github.io/roles/?work=kny#official_tengen) 23 歲、[甘露寺蜜璃](https://watermelon0307.github.io/roles/?work=kny#official_mitsuri) 19 歲、[伊黑小芭內](https://watermelon0307.github.io/roles/?work=kny#official_obanai) 21 歲、[不死川實彌](https://watermelon0307.github.io/roles/?work=kny#official_sanemi) 21 歲、[悲鳴嶼行冥](https://watermelon0307.github.io/roles/?work=kny#official_gyomei) 27 歲
+- **補充說明**　[墮姬](https://watermelon0307.github.io/roles/?work=kny#official_daki)　人類時期 13 歲
+- **待核對**　[鬼舞辻無慘](https://watermelon0307.github.io/roles/?work=kny#official_muzan)、[猗窩座](https://watermelon0307.github.io/roles/?work=kny#official_akaza)、[黑死牟](https://watermelon0307.github.io/roles/?work=kny#official_kokushibo)、[童磨](https://watermelon0307.github.io/roles/?work=kny#official_doma)、[妓夫太郎](https://watermelon0307.github.io/roles/?work=kny#official_gyutaro)、[獪岳](https://watermelon0307.github.io/roles/?work=kny#official_kaigaku)
+
+## [黑執事](https://watermelon0307.github.io/roles/?work=blackbutler) · 5 位
+
+- **卡片歲數**　[謝爾](https://watermelon0307.github.io/roles/?work=blackbutler#official_ciel) 13 歲
+- **待核對**　[格雷爾](https://watermelon0307.github.io/roles/?work=blackbutler#official_grell)、[賽巴斯欽](https://watermelon0307.github.io/roles/?work=blackbutler#official_sebastian)、[斯內克](https://watermelon0307.github.io/roles/?work=blackbutler#official_snake)、[葬儀屋](https://watermelon0307.github.io/roles/?work=blackbutler#official_undertaker)

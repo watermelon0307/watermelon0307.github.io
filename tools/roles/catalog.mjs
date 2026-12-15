@@ -56,8 +56,36 @@ for (const c of builtin) {
   if (anime.has(c.source?.work)) assert(published.has(c.id), '動漫作品缺少公開設定集或簡介 ' + c.name);
 }
 const out = '[\n' + rows.map(r => JSON.stringify(r)).join(',\n') + '\n]\n';
+// 設定集和目錄共用本表，按作品拆開同名角色。單一歲數是卡片記載，不代表已獲官方證實。
+const single = r => /^\d+ 歲$/.test(r.ageText);
+const exact = rows.filter(single).length;
+const pending = rows.filter(r => !r.ageText).length;
+const directory = 'https://watermelon0307.github.io/roles/?work=';
+const profile = r => '[' + r.name + '](' + directory + r.book + '#' + r.id + ')';
+const ageIndex = [
+  '# 餘溫角色圖鑑｜依作品核對年齡', '',
+  '圖鑑共 ' + rows.length + ' 人。' + exact + ' 張卡列單一歲數，' + (rows.length - pending - exact) + ' 張有約數、時期、學年或外貌說明，' + pending + ' 張待核對。', '',
+  '以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。', '',
+  '[圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)', ''
+];
+for (const book of new Set(rows.map(r => r.book))) {
+  const group = rows.filter(r => r.book === book);
+  const numeric = group.filter(single).map(r => profile(r) + ' ' + r.ageText);
+  const notes = group.filter(r => r.ageText && !single(r));
+  const missing = group.filter(r => !r.ageText);
+  ageIndex.push('## [' + group[0].title + '](' + directory + book + ') · ' + group.length + ' 位', '');
+  if (numeric.length) ageIndex.push('- **卡片歲數**　' + numeric.join('、'));
+  for (const r of notes) ageIndex.push('- **補充說明**　' + profile(r) + '　' + r.ageText);
+  if (missing.length) ageIndex.push('- **待核對**　' + missing.map(profile).join('、'));
+  ageIndex.push('');
+}
+const ageDoc = 'docs/character-ages.md';
 const path = 'roles/catalog.json';
 if (process.argv.includes('--check')) {
   assert(read(path) === out, '請執行 node tools/roles/catalog.mjs 更新公開圖鑑');
-} else writeFileSync(new URL(path, root), out);
+  assert(read(ageDoc) === ageIndex.join('\n'), '請執行 node tools/roles/catalog.mjs 更新年齡表');
+} else {
+  writeFileSync(new URL(path, root), out);
+  writeFileSync(new URL(ageDoc, root), ageIndex.join('\n'));
+}
 console.log('公開圖鑑共 ' + rows.length + ' 位角色，' + new Set(rows.map(c=>c.title)).size + ' 部作品，' + rows.filter(c=>c.avatar).length + ' 份圖片。');
