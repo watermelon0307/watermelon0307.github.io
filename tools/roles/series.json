@@ -3244,5 +3244,74 @@
     },
     "imageFormat": "png",
     "imageCredit": "採 2019 年電視動畫第一季第 12 集林間學校結束時的經歷。六人同為高二，歲數依學年估算。頭像選用 TBS 第一季分集劇照"
+  },
+  "oshi": {
+    "title": "【我推的孩子】",
+    "en": "Oshi no Ko",
+    "credit": "赤坂明、橫槍萌果原作，動畫工房製作的電視動畫",
+    "author": "赤坂明、橫槍萌果",
+    "dialogues": true,
+    "count": 6,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "aqua",
+      "ruby",
+      "kana",
+      "akane"
+    ],
+    "profiles": {
+      "ai": {
+        "cast": "高橋李依"
+      },
+      "aqua": {
+        "cast": "大塚剛央"
+      },
+      "ruby": {
+        "cast": "伊駒ゆりえ"
+      },
+      "kana": {
+        "cast": "潘惠美"
+      },
+      "akane": {
+        "cast": "石見舞菜香"
+      },
+      "memcho": {
+        "cast": "大久保瑠美"
+      }
+    },
+    "ageNotes": {
+      "aqua": "高一，約 15 至 16 歲（依第一季學年推算）",
+      "ruby": "高一，約 15 至 16 歲（依第一季學年推算）",
+      "kana": "高二，約 16 至 17 歲（依第一季學年推算）",
+      "akane": "高二，約 16 至 17 歲（依第一季學年推算）"
+    },
+    "portraitFocus": {
+      "ai": 42,
+      "aqua": 6,
+      "ruby": 50,
+      "kana": 53,
+      "akane": 49,
+      "memcho": 44
+    },
+    "sources": {
+      "ai": "https://ichigoproduction.com/Season1/core_sys/images/contents/00000025/block/00000069/00000065.jpg?1764310246",
+      "aqua": "https://ichigoproduction.com/Season1/core_sys/images/contents/00000031/block/00000104/00000103.jpg?1764310246",
+      "ruby": "https://ichigoproduction.com/Season1/core_sys/images/contents/00000026/block/00000074/00000076.jpg?1764310246",
+      "kana": "https://ichigoproduction.com/Season1/core_sys/images/contents/00000032/block/00000110/00000111.jpg?1764310246",
+      "akane": "https://ichigoproduction.com/Season1/core_sys/images/contents/00000030/block/00000098/00000099.jpg?1764310246",
+      "memcho": "https://ichigoproduction.com/Season1/core_sys/images/contents/00000033/block/00000116/00000114.jpg?1764310246"
+    },
+    "labels": {
+      "ai": "第 1 集・分集劇照 1",
+      "aqua": "第 7 集・分集劇照 3",
+      "ruby": "第 2 集・分集劇照 6",
+      "kana": "第 8 集・分集劇照 5",
+      "akane": "第 6 集・分集劇照 5",
+      "memcho": "第 9 集・分集劇照 2"
+    },
+    "imageCredit": "採 2023 年電視動畫第一季。星野愛停在第 1 集巨蛋演唱會當天出門前，其他五人至第 11 集日本偶像音樂祭。頭像取自官網分集劇照，學生歲數依當時年級推算"
   }
 }
