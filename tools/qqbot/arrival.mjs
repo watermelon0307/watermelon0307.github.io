@@ -18,7 +18,10 @@ async function groupGet(cfg,group,path,cacheMs=0){
     try{
       const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(2600),headers:{Authorization:'QQBot '+await access(cfg,i===1)}});
       if((r.status===401||r.status>=500)&&!i)continue;
-      if(!r.ok)return;
+      if(!r.ok){
+        if(path==='/bot_state'&&Number((await r.json().catch(()=>({})))?.code)===11253)return {restricted:true};
+        return;
+      }
       const data=await r.json();
       if(cacheMs){
         if(groupLookup.size>100)groupLookup.clear();
@@ -28,11 +31,19 @@ async function groupGet(cfg,group,path,cacheMs=0){
     }catch{if(i)return}
   }
 }
-export async function receptionAccess(cfg,group){
-  const state=await groupGet(cfg,group,'/bot_state',30000);
+// Some apps can receive signed grant changes but cannot use the bot_state API.
+function pushGrant(status,row){
+  if(row?.blocked)return false;
+  if(typeof status?.allow_proactive_msg==='boolean')return status.allow_proactive_msg;
+  if(status?.restricted&&row?.blocked===false&&row.pushAt>Date.now()-86400000)return true;
+}
+export async function receptionAccess(cfg,group,store){
+  const state=await groupGet(cfg,group,'/bot_state');
+  const row=(await store.get('groups/'+await hash(cfg.hook))).value?.find(r=>r.group===group);
+  const grant=pushGrant(state,row),source=state?.recv_msg_setting||row?.scope;
   const scope={all:'所有訊息',only_mention:'僅 @',mention_and_context:'@ 及上下文'};
-  return ['主動發言 '+(state?.allow_proactive_msg===true?'已允許':state?.allow_proactive_msg===false?'未允許':'無法確認'),
-    scope[state?.recv_msg_setting]?'接收範圍 '+scope[state.recv_msg_setting]:''].filter(Boolean).join('　');
+  return ['主動發言 '+(grant===true?'已允許':grant===false?'未允許':state?.restricted?'狀態查詢受限，等待 QQ 授權事件':'無法確認'),
+    scope[source]?'接收範圍 '+scope[source]:''].filter(Boolean).join('　');
 }
 export async function groupDetails(cfg,group){
   const data=await groupGet(cfg,group,'/info',120000);
@@ -44,12 +55,12 @@ async function announce(store,cfg,group,key,spec,kind,check){
   // per-group grant, the account switch and the latest group policy.
   const status=await groupGet(cfg,group,'/bot_state');
   const [account,space,registry]=await Promise.all([store.get('account'),store.get(key),store.get('groups/'+await hash(cfg.hook))]);
-  const live=account.value,s=space.value;
+  const live=account.value,s=space.value,row=registry.value?.find(r=>r.group===group);
   if(!s||live?.hook!==cfg.hook||groupMode(live)==='off'||s.policy?.quiet||s.policy?.off?.includes('群組')||
-    !registry.value?.some(row=>row.group===group&&!row.blocked&&row.received)||!check(s))return false;
+    !row?.received||row.blocked||!check(s))return false;
   let msg='QQ 未確認主動發言權限';
   let sent=false;
-  if(status?.allow_proactive_msg===true){
+  if(pushGrant(status,row)===true){
     try{
       const link=(await store.get(await linkKey(cfg))).value;
       const panel=angelPanel({...spec,group:true,callback:!!(link?.ready&&link.intents&(1<<26))});

@@ -670,7 +670,7 @@ test('signed membership with verified opt-in, batching, scoped owner controls an
   let proactive=true;
   t.mock.method(globalThis,'fetch',async (url,opts)=>{
     if(url.endsWith('/getAppAccessToken'))return Response.json({access_token:'unit',expires_in:300});
-    if(url.endsWith('/bot_state'))return Response.json({allow_proactive_msg:proactive});
+    if(url.endsWith('/bot_state'))return proactive===null?Response.json({code:11253},{status:403}):Response.json({allow_proactive_msg:proactive});
     if(url.endsWith('/info'))return Response.json({group_name:'星空同好會',group_member_num:12});
     if(url.includes('/members/'))return Response.json({username:'小星',avatar:'https://qlogo.cn/abc.jpg'});
     const msg=JSON.parse(opts.body);
@@ -741,6 +741,16 @@ test('signed membership with verified opt-in, batching, scoped owner controls an
   assert.match(sent.at(-1).markdown.content,/生日快樂/);
   await say('/生日祝福 同意 '+date.slice(5),'member');await receptionTick(store,cfg,midday);
   assert.equal(sent.length,11);
+  proactive=null;
+  await say('/歡迎開啟 確認');await say('/歡迎延遲 0');
+  await join('unverified');assert.equal(sent.length,13);
+  const flag={group_openid:group,timestamp:Math.floor(Date.now()/1000)};
+  await event('GROUP_BOT_PROACTIVE_MSG_CHANGE',{...flag,allow_proactive_msg:true});
+  await join('granted');assert.equal(sent.length,14);
+  await event('GROUP_BOT_PROACTIVE_MSG_CHANGE',{...flag,allow_proactive_msg:false});
+  await event('GROUP_BOT_PROACTIVE_MSG_CHANGE',{...flag,allow_proactive_msg:true});
+  await join('revoked');assert.equal(sent.length,14);
+  await say('/歡迎關閉');
   assert.equal((await store.get(await groupSpace(cfg,group))).value.reception.enabled,false);
   assert.equal((await store.get('groups/'+await hash(cfg.hook))).value[0].incoming,false);
 });

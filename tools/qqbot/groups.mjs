@@ -3,7 +3,7 @@ import {norm} from '../../qqbot/commands.mjs';
 
 export const groupModes=['natural','mentions','all','off'];
 export const groupEvents=['GROUP_AT_MESSAGE_CREATE','GROUP_MESSAGE_CREATE'];
-export const lifecycle=['GROUP_ADD_ROBOT','GROUP_DEL_ROBOT','GROUP_MSG_RECEIVE','GROUP_MSG_REJECT'];
+export const lifecycle=['GROUP_ADD_ROBOT','GROUP_DEL_ROBOT','GROUP_MSG_RECEIVE','GROUP_MSG_REJECT','GROUP_BOT_PROACTIVE_MSG_CHANGE','GROUP_BOT_RECV_SCOPE_CHANGE'];
 export const qqBase=1<<25;
 export const angelIntents=qqBase|(1<<24)|(1<<26);
 export const memberEvents=['GROUP_MEMBER_ADD','GROUP_MEMBER_REMOVE'];
@@ -93,8 +93,22 @@ export async function groupRecord(store,key,group,type,at=Date.now(),direct=true
     const active=rows.filter(row=>row.group!==group);
     if(type==='GROUP_DEL_ROBOT')return active;
     const row=rows.find(x=>x.group===group)||{group,tag,topics:false};
-    if(type==='GROUP_MSG_REJECT'){row.blocked=true;row.topics=false}
-    if(type==='GROUP_MSG_RECEIVE')row.blocked=false;
+    if(type==='GROUP_MSG_REJECT'){row.blocked=true;row.topics=false;delete row.pushAt}
+    if(type==='GROUP_MSG_RECEIVE'){row.blocked=false;delete row.pushAt}
+    if(type==='GROUP_BOT_PROACTIVE_MSG_CHANGE'||type==='GROUP_BOT_RECV_SCOPE_CHANGE'){
+      const timestamp=Number(flags.timestamp)*1000;
+      if(!Number.isSafeInteger(timestamp)||timestamp<at-300000||timestamp>at+60000)return;
+      if(type==='GROUP_BOT_PROACTIVE_MSG_CHANGE'){
+        if(typeof flags.allow_proactive_msg!=='boolean'||timestamp<row.pushAt||
+          timestamp===row.pushAt&&row.blocked)return;
+        row.pushAt=timestamp;
+        row.blocked=!flags.allow_proactive_msg;
+        if(row.blocked)row.topics=false;
+      }else{
+        if(!['only_mention','all','mention_and_context'].includes(flags.recv_msg_setting)||timestamp<row.scopeAt)return;
+        row.scopeAt=timestamp;row.scope=flags.recv_msg_setting;
+      }
+    }
     if(flags.birthdays){row.birthdays=true;delete row.birthdayChecked}
     if(flags.incoming!==undefined)row.incoming=flags.incoming;
     row.seen=at;
@@ -124,7 +138,8 @@ export function groupStatus(cfg,row,direct,quiet){
     '尚未確認收到未 @ 訊息。若群主能在 QQ 的機器人設定找到「机器人可获取的群聊消息范围」，可查看「获取群内全部消息」。沒有此選項時請用 @ 或按鈕。';
   const hint=quiet?'本群開啟了安靜模式。':mode==='mentions'?'請管理員在餘溫切換到「自然接話」。':
     direct?'不用 @，直接傳「免@測試」即可檢查。':'';
-  return [label+' · '+delivery,hint].filter(Boolean).join('\n');
+  const scope={only_mention:'QQ 只推送 @ 訊息',all:'QQ 已允許全部訊息',mention_and_context:'QQ 允許 @ 及上下文'}[row?.scope];
+  return [label+' · '+delivery,scope,hint].filter(Boolean).join('\n');
 }
 
 export async function groupTag(group){

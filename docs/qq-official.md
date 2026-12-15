@@ -35,7 +35,7 @@
 #### 接收事件與降級
 
 - 雲端閘道訂閱 [GROUP_MEMBER_ADD](https://bot.q.qq.com/wiki/develop/api-v2/autogen/event/group_member_add.html)、GROUP_MEMBER_REMOVE 和按鈕互動。若 QQ 拒絕訂閱，逐步降級以保留基礎收訊。使用 Webhook 時須在 QQ 端自行訂閱所需事件。
-- 新人入群前後以 QQ 所提供的成員與事件時間去重。發送前核對群組設定、禁用名單、安靜模式和 [QQ 主動發言權限](https://bot.q.qq.com/wiki/develop/api-v2/autogen/api/v2_groups_group_openid_bot_state.get.html)。無法確認授權時略過。新人事件不能當成被動回覆的事件編號。
+- 新人入群前後以 QQ 所提供的成員與事件時間去重。發送前核對群組設定、禁用名單、安靜模式和 [QQ 主動發言權限](https://bot.q.qq.com/wiki/develop/api-v2/autogen/api/v2_groups_group_openid_bot_state.get.html)。若查詢僅開放白名單，須在最近 24 小時收到 QQ 簽名或閘道送達的主動發言允許事件。撤回授權時立即停用，無法確認時略過。新人事件不能當成被動回覆的事件編號。
 - [QQ 消息](https://bot.q.qq.com/wiki/develop/api-v2/autogen/api/v2_groups_group_openid_messages.post.html) 使用 Markdown、原生鍵盤與文字降級。群內安全導覽使用回調按鈕，需輸入資料或驗證管理員身分時使用指令按鈕。連線逾時不重送，避免重複發言。
 - 執行 `node tools/qqbot/render-art.mjs` 以 Playwright 將公開 HTML 橫幅預先轉成 1200 × 480 PNG。CDN 只放公開素材，個人資料與進度即時寫入 QQ 訊息。QQ 客戶端控制按鈕和字體外觀。
 - 執行 `node tools/qqbot/qqbot.test.mjs` 和 `node tools/qqbot/mobile.test.mjs` 做簽名事件、權限、資料隔離和手機版檢查。測試不連接真實群聊。

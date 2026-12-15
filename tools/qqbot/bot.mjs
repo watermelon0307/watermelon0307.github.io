@@ -235,7 +235,8 @@ async function onQQ({event,cfg,store,env,ctx,callbacks=false},lib){
     const group=event.d?.group_openid;
     if(!unguessable(group))return;
     const list='groups/'+await hash(cfg.hook);
-    await groupRecord(store,list,group,event.t);
+    const {timestamp,allow_proactive_msg,recv_msg_setting}=event.d;
+    await groupRecord(store,list,group,event.t,Date.now(),true,{timestamp,allow_proactive_msg,recv_msg_setting});
     if(event.t==='GROUP_DEL_ROBOT'){
       const key=await spaceName(cfg,group);
       await store.change(key,s=>{
@@ -281,7 +282,7 @@ async function onQQ({event,cfg,store,env,ctx,callbacks=false},lib){
     attachedArt:safeArt(event.d.attachments?.[0]?.url),birthdayUser:d.user};
   const reception=d.group&&studioParse(d.text)?.name;
   if(reception==='歡迎預覽')Object.assign(e,await groupDetails(cfg,d.group));
-  if(reception==='歡迎設定'&&role!=='user')e.access=await receptionAccess(cfg,d.group);
+  if(reception==='歡迎設定'&&role!=='user')e.access=await receptionAccess(cfg,d.group,store);
   const reply=await applyCommand(store,key,cfg,env,lib,e,route);
   const list=d.group?'groups/'+await hash(cfg.hook):null;
   if(!reply){
