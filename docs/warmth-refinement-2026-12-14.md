@@ -2,7 +2,7 @@
 
 本次工作區的基準提交為 `787edb52`。本批交付涵蓋存檔、登入服務錯誤、聊天計費、輸入框與世界書。附件的 21 個優先項目和後續功能清單仍有未驗收項目。
 
-第二至第二百三十六批的修改與測試證據見下方各批紀錄。工作區最新網頁與快取版本為 `2026-12-15zc`。
+第二至第二百三十七批的修改與測試證據見下方各批紀錄。工作區最新網頁與快取版本為 `2026-12-15zd`。
 
 ## 第一批專案盤點
 
@@ -1441,3 +1441,9 @@
 - [第 235 批 Pages #376](https://github.com/watermelon0307/watermelon0307.github.io/actions/runs/49458508355)和[公開角色庫驗收](https://github.com/watermelon0307/watermelon0307.github.io/actions/runs/49458510823/job/152249623574)通過。免登入比對 317 個網址與 6a263e77 完全相同，含 224 張圖、38 部作品和 38 份設定集。全站檢查 #813 仍在測試群聊分頁時逾時。
 - [角色中心](verification/236-dr.png)與[公開圖鑑](verification/236-persona.png)按遊戲版本篩選。女神異聞錄分 [P3](https://watermelon0307.github.io/roles/?work=persona&edition=P3) 兩人、[P4G](https://watermelon0307.github.io/roles/?work=persona&edition=P4G) 一人、[P5R](https://watermelon0307.github.io/roles/?work=persona&edition=P5R) 六人。彈丸論破分[一代](https://watermelon0307.github.io/roles/?work=dr&edition=DR1)四人、[二代](https://watermelon0307.github.io/roles/?work=dr&edition=SDR2)三人、[V3](https://watermelon0307.github.io/roles/?work=dr&edition=DRV3)三人。補全四人的英文作品搜尋。逐欄比對 261 人，只有 19 位新增版本欄位及四人增加別名。
 - 390 與 1280 像素分別核對六個版本的名單、網址、重載、開卡返回和清除篩選。搜尋與分類 41 項、女神異聞錄 22 項、彈丸論破 24 項、引擎 47 項通過。群聊測試分別確認訊息總數和畫面外批次卸載，第一頁用鍵盤、第二頁用點擊，逾時只記載數量與畫面狀態。初跑兩次通過，第三次在設定頁開啟主題草稿時逾時。等群聊與設定視窗切換完成再操作後，隔離瀏覽器連跑三次通過。
+
+## 第二百三十七批｜《葬送的芙莉蓮》北行三人與動畫劇照（2026-12-15zd）
+
+- [第 236 批 Pages #377](https://github.com/watermelon0307/watermelon0307.github.io/actions/runs/49459352903)與[公開角色庫驗收](https://github.com/watermelon0307/watermelon0307.github.io/actions/runs/49459354520/job/152252348047)通過。免登入比對 317 個網址與 1beb5eeb 一致，六個遊戲版本的直接連結和名單也已核對。全站檢查 #814 已通過先前逾時的群聊步驟，記錄時仍在檢查各頁版面。
+- [三人設定集](characters-frieren.md)各約 2,497 至 2,509 個漢字，費倫和修塔爾克已過十八歲生日，芙莉蓮標示年歲下限。依第一季第十七集收尾的經歷，分寫三篇驛站故事、九組問答與三組雙向關係。三張[動畫官網劇照](../THIRD_PARTY_NOTICES.md)逐位元核實。原有 261 張卡逐欄不變。另七位待接續。
+- [公開圖鑑](verification/237-frieren.png)共 39 部、232 人、227 張圖。390 和 1280 像素均通過作品直連、返回、劇透開關、同作人物及年齡核對。角色專項 10 項、搜尋分類 42 項及角色引擎 47 項通過，涵蓋 1,404 種查詢與六組遊戲版本篩選。設定集、進度、營運索引、版號和架構檢查通過。

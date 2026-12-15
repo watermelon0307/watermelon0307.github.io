@@ -940,3 +940,15 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 結城理 | /avatars/persona-makoto.webp | [ATLUS《P3 Reload》人物頁](https://p3re.jp/resources/img/top/character1_badbd990dcbabe1f25c22de113f772a0.webp) |
 | 望月綾時 | /avatars/persona-ryoji.png | [Megami Tensei Wiki 收錄《P3》遊戲人物圖](https://megatenwiki.com/images/thumb/5/50/P3_Ryoji_Mochizuki_Portrait_Graphic.png/238px-P3_Ryoji_Mochizuki_Portrait_Graphic.png) |
 | 鳴上悠 | /avatars/persona-yu.png | [ATLUS《P4 Revival》人物圖](https://p4re.jp/resources/img/top/character_portrait_1.Blq3QBii.png) |
+
+## 葬送的芙莉蓮｜電視動畫第一季
+
+山田鐘人原作、阿部司作畫，電視動畫由 MADHOUSE 製作。參考動畫官方人物頁的[芙莉蓮](https://frieren-anime.jp/character/chara_group1/1-1/)、[費倫](https://frieren-anime.jp/character/chara_group1/1-5/)與[修塔爾克](https://frieren-anime.jp/character/chara_group1/1-6/)，依[第十七集](https://frieren-anime.jp/story/1st/ep17/)收尾時點撰寫。精靈年歲取官方人物頁的下限。兩位旅伴的生日情節見[第十二集](https://frieren-anime.jp/story/1st/ep12/)和[第十四集](https://frieren-anime.jp/story/1st/ep14/)，十八歲另對照 [Fern](https://en.wikipedia.org/wiki/Fern_(Frieren))、[Stark](https://en.wikipedia.org/wiki/Stark_(Frieren)) 和[第一季各集摘要](https://en.wikipedia.org/wiki/List_of_Frieren_episodes)，未補出生年月。北方驛站的委託、居民與對話為原創同人情境。
+
+圖片保留[動畫官網各集劇照](https://frieren-anime.jp/story/1st)原檔，頁面取景僅透過樣式調整。圖片權利歸山田鐘人、阿部司、小學館及《葬送的芙莉蓮》製作委員會等原權利人所有，專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫劇照 |
+|---|---|---|
+| 芙莉蓮 | /avatars/frieren-frieren.jpg | [動畫第一季第 4 集・劇照 5](https://frieren-anime.jp/wp-content/uploads/2023/09/04_05.jpg) |
+| 費倫 | /avatars/frieren-fern.jpg | [動畫第一季第 12 集・劇照 6](https://frieren-anime.jp/wp-content/uploads/2023/11/01_03-5.jpg) |
+| 修塔爾克 | /avatars/frieren-stark.jpg | [動畫第一季第 6 集・劇照 2](https://frieren-anime.jp/wp-content/uploads/2023/10/01_01.jpg) |

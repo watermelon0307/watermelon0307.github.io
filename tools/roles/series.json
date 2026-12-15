@@ -1837,5 +1837,41 @@
       "ryoji": "以高二轉學生的樣貌出現，實際存在時間與外貌年齡不同",
       "yu": "八十神高中二年級，約 16 至 17 歲，確切生日未明"
     }
+  },
+  "frieren": {
+    "title": "葬送的芙莉蓮",
+    "en": "Frieren: Beyond Journey’s End",
+    "author": "山田鐘人",
+    "credit": "山田鐘人原作、阿部司作畫的漫畫及 MADHOUSE 製作的電視動畫",
+    "world": "fantasy",
+    "nation": "日本",
+    "labels": {
+      "04_05": "動畫第一季第 4 集・劇照 5",
+      "12_06": "動畫第一季第 12 集・劇照 6",
+      "06_02": "動畫第一季第 6 集・劇照 2"
+    },
+    "sources": {
+      "04_05": "https://frieren-anime.jp/wp-content/uploads/2023/09/04_05.jpg",
+      "12_06": "https://frieren-anime.jp/wp-content/uploads/2023/11/01_03-5.jpg",
+      "06_02": "https://frieren-anime.jp/wp-content/uploads/2023/10/01_01.jpg"
+    },
+    "profiles": {
+      "frieren": {
+        "cast": "種﨑敦美"
+      },
+      "fern": {
+        "cast": "市之瀨加那"
+      },
+      "stark": {
+        "cast": "小林千晃"
+      }
+    },
+    "count": 3,
+    "chapters": true,
+    "category": "fantasy",
+    "ageNotes": {
+      "frieren": "精靈，已活超過一千年，確切年歲未明"
+    },
+    "imageCredit": "三位北行旅伴採第一季第十七集與贊恩道別後的進度。北方驛站、書信、早餐和居民均為二創，沒有加入原作記憶。頭像採動畫官網各集劇照"
   }
 }
