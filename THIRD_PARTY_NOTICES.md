@@ -1204,3 +1204,17 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 石上優 | /avatars/kaguya-ishigami.jpg | [第二季第 9 集・劇照 3](https://kaguya.love/2nd/story/SYS/CONTENTS/story_955_photo_1591073505855313197) |
 | 早坂愛 | /avatars/kaguya-hayasaka.jpg | [第二季第 4 集・劇照 1](https://kaguya.love/2nd/story/SYS/CONTENTS/story_899_photo_158804499446240985) |
 | 伊井野御子 | /avatars/kaguya-miko.jpg | [第二季第 4 集・劇照 4](https://kaguya.love/2nd/story/SYS/CONTENTS/story_899_photo_1588045001669868725) |
+
+## 古見同學是溝通魯蛇｜第一季電視動畫
+
+[動畫人物介紹](https://komisan-official.com/character/)與[官網角色資料](https://komisan-official.com/character/chara_data.php)列出三人的關係、配音及長名馴染的性別未明。依[東京電視台第 1 至 4 集](https://www.tv-tokyo.co.jp/anime/komisan/episodes/index_3.html)和[第 5 至 12 集](https://www.tv-tokyo.co.jp/anime/komisan/episodes/index_2.html)整理經歷，止於高一文化祭及慶功會。性格分析、人物觀點與對話示例為二創，未另編故事。
+
+生日參考[日文角色條目](https://ja.wikipedia.org/wiki/古見さんは、コミュ症です。)，年齡依日本正常升學進度推算，同一學年最晚出生者是隔年的 4 月 1 日。文化祭確切日期未核實，保留只野在生日兩側的歲數。
+
+© オダトモヒト・小学館／私立伊旦高校。三張動畫畫面取自 [Netflix 分集列表](https://www.netflix.com/title/81228573)，保留原圖，僅用 CSS 設定頭像位置。圖像權利歸原權利人，未核實另行公開散布授權，不在本站程式授權範圍。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 古見硝子 | /avatars/komi-shouko.jpg | [第一季第 5 集・分集縮圖](https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABcMt7zQNIulti3oSqxNFiOB1MgqBeFL55pSHy7TgueJC3etBh7Nf0-RXC5H1z9dFHIE1WIRH8TXsWxpWuIRvEwGoTc0Z7U76GkvrznYGSlSF3yc0-fXqwmHT.jpg?r=64c) |
+| 只野仁人 | /avatars/komi-hitohito.jpg | [第一季第 1 集・分集縮圖](https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABcGydqd4LTHK7NSL9TrTOKZxHY3Fh9bCq2TP9x2xVc30zRVhGwI-N5ff_QeuIKEFJDaGBR6qNVqDRG8n3iH-K9uKociPVEp9C-lbwiuUXAh4I4i221mIL41I.jpg?r=95d) |
+| 長名馴染 | /avatars/komi-najimi.jpg | [第一季第 6 集・分集縮圖](https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABX4V1S4qfNl4GAZ0U-XP3Wxg-z6Zfe6mhPIGtweweyJJKQ7Ddl3H0A9hi23FdUCg2QdDcX_fd7x-SWZFptXjkfiVxGt-Jw11h8dtkdW2y3rxBtpIN25Wq2Z0.jpg?r=d77) |

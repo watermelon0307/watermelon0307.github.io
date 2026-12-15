@@ -2872,5 +2872,57 @@
       "miko": "第二季第 4 集・劇照 4"
     },
     "imageCredit": "收錄至電視動畫第二季第 12 集。六張圖均取自官方分集劇照。歲數依高等部學年與體育祭後的秋季推算，早坂另註公稱生日"
+  },
+  "komi": {
+    "title": "古見同學是溝通魯蛇",
+    "en": "Komi Can't Communicate",
+    "credit": "小田智仁原作的電視動畫",
+    "author": "小田智仁",
+    "dialogues": true,
+    "count": 3,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "shouko",
+      "hitohito",
+      "najimi"
+    ],
+    "profiles": {
+      "shouko": {
+        "cast": "古賀葵",
+        "birthday": "12-25"
+      },
+      "hitohito": {
+        "cast": "梶原岳人",
+        "birthday": "09-29"
+      },
+      "najimi": {
+        "cast": "村川梨衣",
+        "birthday": "04-01"
+      }
+    },
+    "ageNotes": {
+      "shouko": "15 歲（高一秋季，12 月 25 日生，依學年推算）",
+      "hitohito": "15 至 16 歲（高一，9 月 29 日滿 16 歲，依學年推算）",
+      "najimi": "15 歲（高一秋季，4 月 1 日生，依日本學年推算）"
+    },
+    "portraitFocus": {
+      "shouko": 46,
+      "hitohito": 86,
+      "najimi": 88
+    },
+    "sources": {
+      "shouko": "https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABcMt7zQNIulti3oSqxNFiOB1MgqBeFL55pSHy7TgueJC3etBh7Nf0-RXC5H1z9dFHIE1WIRH8TXsWxpWuIRvEwGoTc0Z7U76GkvrznYGSlSF3yc0-fXqwmHT.jpg?r=64c",
+      "hitohito": "https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABcGydqd4LTHK7NSL9TrTOKZxHY3Fh9bCq2TP9x2xVc30zRVhGwI-N5ff_QeuIKEFJDaGBR6qNVqDRG8n3iH-K9uKociPVEp9C-lbwiuUXAh4I4i221mIL41I.jpg?r=95d",
+      "najimi": "https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABX4V1S4qfNl4GAZ0U-XP3Wxg-z6Zfe6mhPIGtweweyJJKQ7Ddl3H0A9hi23FdUCg2QdDcX_fd7x-SWZFptXjkfiVxGt-Jw11h8dtkdW2y3rxBtpIN25Wq2Z0.jpg?r=d77"
+    },
+    "labels": {
+      "shouko": "第一季第 5 集・分集縮圖",
+      "hitohito": "第一季第 1 集・分集縮圖",
+      "najimi": "第一季第 6 集・分集縮圖"
+    },
+    "imageCredit": "收錄至第一季第 12 集，三張圖取自 Netflix 的動畫分集縮圖。歲數依高一秋季與生日推算。長名馴染的性別依動畫官網保留不明"
   }
 }
