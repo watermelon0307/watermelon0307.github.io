@@ -5,9 +5,9 @@
  *       → 身分資料（各 App 存在這台裝置的 localStorage／IndexedDB）。
  *
  * 這支檔案必須是每一頁「第一個」執行的腳本。它做兩件事：
- * 1. 隔離：主身分沿用原本沒有前綴的鍵（舊資料原地不動）；其他身分的 localStorage 鍵自動變成 `idn:<id>:<原鍵>`，
- *    IndexedDB 的資料庫名稱變成 `<原名>~<id>`。「原本的資料」屬於帳號的第一個身分（伺服器的 is_origin，轉移主身分也不會變），所以轉移主身分不會讓資料對調。聊天、AI 記憶、角色、桌面、日記、寵物、存檔……全部各自一份。
- *    帳號層級的鍵（登入、語言、虹幣快取、裝置設定、身分清單本身）所有身分共用，見 SHARED。
+ * 1. 隔離：本機原帳號的主身分沿用沒有前綴的鍵，其他帳號的主身分各自分區。小號的 localStorage 鍵自動變成 `idn:<id>:<原鍵>`，
+ *    IndexedDB 的資料庫名稱變成 `<原名>~<id>`。每個帳號的第一個身分（伺服器的 is_origin，轉移主身分也不會變），所以轉移主身分不會讓資料對調。聊天、AI 記憶、角色、桌面、日記、寵物、存檔……全部各自一份。
+ *    裝置偏好與登入交接由裝置共用。餘額快取、身分清單與帳號設定只在同帳號的身分間共用。
  * 2. 用戶端：`YWIdn.rpc()` 呼叫伺服器的 warmth_idn_* 函式（伺服器驗證帳號與 identity_id，前端只是顯示）。
  *
  * 切換身分＝伺服器確認 → 換快取裡的目前身分 → 清掉暫存（sessionStorage）→ 液態玻璃轉場 → 整個 App 重新載入。
@@ -16,7 +16,8 @@
 (function () {
   'use strict';
   if (window.YWIdn) return;
-  var W = window, LS = null;
+  var W = window, LS = null, SS = null;
+  try { SS = W.sessionStorage; } catch (e) { /* 可單獨停用 */ }
   try { LS = W.localStorage; } catch (e) { LS = null; }
   var P = W.Storage && Storage.prototype;
   if (!LS || !P) { W.YWIdn = { scope: '', state: function () { return null; }, active: function () { return null; }, online: function () { return false; } }; return; }
@@ -31,13 +32,49 @@
 
   // 帳號層級：所有身分共用（登入、語言、介面密度與特效、虹幣與已購買的快取、裝置設定、開機引導、身分清單本身）
   var SHARED = /^(yowen_|yw\.idn|yw_ui$|yw_fx$|yw_asr_lang$|yw_call_|yw-home-hint$|warmth\.lang$|warmth\.coins$|warmth\.coinlog$|warmth\.owned$|warmth\.ui\.tone$|warmth\.lowpower$|warmth\.3d\.quality$|warmth\.install\.hint$|warmth\.intro\.|warmth\.acct\.|warmth\.cloud\.(on|asked|dev)$|yuwen\.onboarding|wos_mode$|sb-)/;
-  var SKEY = 'yw.idn';
-
-  function readState() { try { return JSON.parse(rGet(SKEY) || 'null'); } catch (e) { return null; } }
-  function sessUser() { try { var j = JSON.parse(rGet('yowen_supabase_auth_v1') || 'null'); return (j && j.user && j.user.id) || ''; } catch (e) { return ''; } }
-  function token() { try { var j = JSON.parse(rGet('yowen_supabase_auth_v1') || 'null'); return (j && j.access_token) || ''; } catch (e) { return ''; } }
+  // The original owner keeps the original keys and DB names. Bind once, never
+  // copy private data between accounts, and keep the binding across sign-out.
+  var OWNER = '__warmth_origin_owner_v1';
+  var ACCOUNT_SHARED = /^(yw\.idn|warmth\.(coins$|coinlog$|owned$|acct\.|cloud\.(on|asked|optout)$)|yw_call_)/;
+  function readObject(k) { try { return JSON.parse(rGet(k) || 'null'); } catch (e) { return null; } }
+  function validId(id) { return typeof id === 'string' && /^[a-zA-Z0-9_.@+-]{1,180}$/.test(id) ? id : ''; }
+  function auth() {
+    var s=readObject('yowen_supabase_auth_v1');
+    return s && (s.currentSession || s);
+  }
+  function sessUser() { var s=auth(); return validId(s && s.user && s.user.id); }
+  function mirrorUser() { var s=readObject('yowen_session'); return validId(s && s.id); }
+  function currentUser() { return sessUser() || mirrorUser(); }
+  var account=currentUser();
+  var leaving=false;
+  function isCurrent() { return !leaving && account === currentUser(); }
+  function token() { var s=auth(); return s && validId(s.user && s.user.id)===account && s.access_token || ''; }
+  function originalOwner() {
+    try {
+      var original=validId(rGet(OWNER));
+      if (original) return original;
+      // A restored session may have changed before the app script runs.
+      var sync=readObject('warmth.cloud.sync'), state=readObject('yw.idn');
+      var prior=validId(sync && sync.uid) || validId(state && state.acct) ||
+        validId(rGet('warmth.cloud.on')) || mirrorUser() || account;
+      if (prior) {
+        rSet(OWNER,prior);
+        return validId(rGet(OWNER)) || null;
+      }
+      return '';
+    } catch (e) { return null; } // Can't establish ownership. Leave old data untouched.
+  }
+  var original=originalOwner();
+  var partition=original===account?'':(account?'u-'+encodeURIComponent(account):'guest');
+  var accountPrefix=partition?'acct:'+partition+':':'';
+  function accountKey(k) { return ACCOUNT_SHARED.test(k) ? accountPrefix+k : k; }
+  var SKEY=accountKey('yw.idn');
+  function readState() {
+    var st=readObject(SKEY);
+    return st && validId(st.acct)===account && account ? st : null;
+  }
   var LIVE = { active: 1, suspended: 1 };
-  function findIn(st, id) { var L = (st && st.list) || []; for (var i = 0; i < L.length; i++) if (L[i].identity_id === id) return L[i]; return null; }
+  function findIn(st, id) { var L = st && Array.isArray(st.list) ? st.list : []; for (var i = 0; i < L.length; i++) if (L[i] && L[i].identity_id === id) return L[i]; return null; }
 
   // 上鎖的身分：伺服器只把「這台裝置用 PIN 解鎖過的目前身分」完整送來，其他的是遮蔽過的形狀（redacted:true）。
   // 快取也照做：不是這台裝置目前身分的上鎖身分，存進 localStorage 前一律遮蔽（切走之後不留在本機）。
@@ -57,7 +94,7 @@
     return st;
   }
   // 這台裝置的解鎖憑證（只留目前身分的那一張；帳號層級的鍵，不分身分）
-  var UKEY = 'yw.idn.unlock';
+  var UKEY = accountKey('yw.idn.unlock');
   function getTok() { try { var j = JSON.parse(rGet(UKEY) || 'null'); return j && j.t && j.id && j.acct === sessUser() ? j : null; } catch (e) { return null; } }
   function setTok(id, t) { try { if (id && t) rSet(UKEY, JSON.stringify({ acct: sessUser(), id: id, t: t })); } catch (e) { /* 略過 */ } }
   function dropTok() { try { rRem(UKEY); } catch (e) { /* 略過 */ } }
@@ -72,22 +109,47 @@
     var u = sessUser();
     if (!u || ST.acct !== u) return;
     var a = findIn(ST, ST.active);
-    if (!a || !LIVE[a.status]) return;
+    if (!a || !LIVE[a.status] || !validId(ST.active)) return;
     if (ST.active !== ST.origin) SCOPE = ST.active;
   })();
-  var PFX = SCOPE ? 'idn:' + SCOPE + ':' : '';
+  var PFX = SCOPE ? 'idn:' + SCOPE + ':' : accountPrefix;
 
-  function shared(k) { return SHARED.test(k); }
-  function map(k) { k = String(k); return (!SCOPE || shared(k)) ? k : PFX + k; }
-  function visible(raw) {
-    if (!SCOPE) return raw.indexOf('idn:') === 0 ? null : raw;
-    if (raw.indexOf(PFX) === 0) return raw.slice(PFX.length);
-    return shared(raw) ? raw : null;
+  function shared(k) { return SHARED.test(k) || ACCOUNT_SHARED.test(k); }
+  function reserved(k) { return k===OWNER || k.indexOf('idn:')===0 || k.indexOf('acct:')===0; }
+  function map(k, session) {
+    if (session) return /^(?:yw_boot$|yowen_|yw\.idn\.rl$|warmth\.intro\.)/.test(k) ? k : PFX+k;
+    return shared(k) ? accountKey(k) : PFX+k;
   }
-  function vKeys() { var a = [], L = rKeys(); for (var i = 0; i < L.length; i++) { var v = visible(L[i]); if (v != null) a.push(v); } return a; }
-
+  function visible(raw, session) {
+    if (!raw && raw!=='') return null;
+    var k=raw;
+    if (PFX && raw.indexOf(PFX)===0) k=raw.slice(PFX.length);
+    else if (accountPrefix && raw.indexOf(accountPrefix)===0) k=raw.slice(accountPrefix.length);
+    if (reserved(k) || map(k,session)!==raw) return null;
+    return k;
+  }
+  // Native Storage.key() walks a list. Keep a single visible list for a
+  // synchronous pass over length/key, invalidating it on same-page edits.
+  var lists=new Map();
+  function invalidate() { lists.clear(); }
+  function vKeys(store) {
+    var n=lenD.get.call(store), entry=lists.get(store);
+    if (entry && entry.length===n) return entry.keys;
+    var result=[];
+    for (var i=0;i<n;i++) {
+      var v=visible(oKey.call(store,i),store===SS);
+      if (v!=null) result.push(v);
+    }
+    lists.set(store,{length:n,keys:result});
+    if (lists.size===1) Promise.resolve().then(invalidate);
+    return result;
+  }
   // 小號：各 App 讀登入資料時，看到的暱稱是目前身分的暱稱（AI 才會用這個身分稱呼你）
   function sessionView(v) {
+    if (v && account) {
+      try { if (validId(JSON.parse(v).id)!==account) return null; }
+      catch (e) { return null; }
+    }
     if (!SCOPE || v == null) return v;
     var a = findIn(ST, SCOPE); if (!a || !a.nickname) return v;
     try { var s = JSON.parse(v); if (s && typeof s === 'object') { s.nick = a.nickname; s.identity = SCOPE; return JSON.stringify(s); } } catch (e) { /* 原樣 */ }
@@ -95,34 +157,56 @@
   }
 
   P.getItem = function (k) {
-    if (this !== LS) return oGet.call(this, k);
-    if (String(k) === 'yowen_session') return sessionView(oGet.call(this, 'yowen_session'));
-    return oGet.call(this, map(k));
+    if (this !== LS && this !== SS) return oGet.call(this,k);
+    k=String(k);
+    if (reserved(k)) return null;
+    if (this===LS && k==='yowen_session') return sessionView(oGet.call(this,k));
+    return oGet.call(this,map(k,this===SS));
   };
-  P.setItem = function (k, v) { return oSet.call(this, this === LS ? map(k) : k, v); };
-  P.removeItem = function (k) { return oRem.call(this, this === LS ? map(k) : k); };
-  P.key = function (i) { if (this !== LS) return oKey.call(this, i); var a = vKeys(); return i >= 0 && i < a.length ? a[i] : null; };
+  P.setItem = function (k, v) {
+    if (this !== LS && this !== SS) return oSet.call(this,k,v);
+    k=String(k);
+    if (reserved(k)) return;
+    invalidate();
+    return oSet.call(this,map(k,this===SS),v);
+  };
+  P.removeItem = function (k) {
+    if (this !== LS && this !== SS) return oRem.call(this,k);
+    k=String(k);
+    if (reserved(k)) return;
+    invalidate();
+    return oRem.call(this,map(k,this===SS));
+  };
+  P.key = function (i) {
+    if (this!==LS && this!==SS) return oKey.call(this,i);
+    var a=vKeys(this);
+    return i>=0 && i<a.length ? a[i] : null;
+  };
   P.clear = function () {
-    if (this !== LS) return oClear.call(this);
-    // 只清這個身分自己的資料，不碰登入、其他身分與帳號層級的設定
-    vKeys().forEach(function (k) { if (!shared(k)) rRem(map(k)); });
+    if (this!==LS && this!==SS) return oClear.call(this);
+    var s=this;
+    vKeys(s).forEach(function (k) { if (s===SS || !shared(k)) oRem.call(s,map(k,s===SS)); });
+    invalidate();
   };
-  try { Object.defineProperty(P, 'length', { configurable: true, enumerable: true, get: function () { return this === LS ? vKeys().length : lenD.get.call(this); } }); } catch (e) { /* 舊瀏覽器 */ }
+  try { Object.defineProperty(P,'length',{configurable:true,enumerable:true,get:function(){
+    return this===LS || this===SS ? vKeys(this).length : lenD.get.call(this);
+  }}); } catch (e) { /* 舊瀏覽器 */ }
 
   // storage 事件（別的分頁或 iframe 改了資料）：只轉給看得到這個鍵的身分，鍵名去掉前綴
   var wrapped = new WeakMap();
   var oAdd = W.addEventListener, oRm = W.removeEventListener;
+  oAdd.call(W,'storage',invalidate);
   function wrapFn(fn) {
     if (typeof fn !== 'function' && !(fn && typeof fn.handleEvent === 'function')) return fn;
     var w = wrapped.get(fn);
     if (w) return w;
     w = function (ev) {
       var call = function (e) { return typeof fn === 'function' ? fn.call(W, e) : fn.handleEvent(e); };
-      var ss = null; try { ss = W.sessionStorage; } catch (x) { ss = null; }
-      if (!ev || ev.key == null || (ev.storageArea && ev.storageArea === ss)) return call(ev);
-      var v = visible(ev.key); if (v == null) return;
+      if (!ev || ev.key == null) return call(ev);
+      var tab=ev.storageArea===SS;
+      var v=visible(ev.key,tab); if (v==null) return;
       if (v === ev.key) return call(ev);
-      var e2; try { e2 = new StorageEvent('storage', { key: v, oldValue: ev.oldValue, newValue: ev.newValue, url: ev.url, storageArea: LS }); } catch (x) { e2 = ev; }
+      var e2; try { e2 = new StorageEvent('storage', { key: v, oldValue: ev.oldValue, newValue: ev.newValue, url: ev.url, storageArea: tab?SS:LS }); } catch (x) { return; }
       return call(e2);
     };
     wrapped.set(fn, w); return w;
@@ -131,20 +215,69 @@
   W.addEventListener = function (t, fn, o) { var me = this || W; return oAdd.call(me, t, t === 'storage' && me === W ? wrapFn(fn) : fn, o); };
   W.removeEventListener = function (t, fn, o) { var me = this || W; return oRm.call(me, t, t === 'storage' && me === W && fn && wrapped.get(fn) || fn, o); };
 
-  // IndexedDB：每個身分自己的資料庫（主身分沿用原名）
+  // Keep the logical origin name for cloud sync, separate its physical database.
+  var dbSuffix=partition?'~acct-'+partition:'';
+  function dbLocal(n,suffix) {
+    if (suffix) {
+      if (n.slice(-suffix.length)!==suffix) return null;
+      n=n.slice(0,-suffix.length);
+    }
+    return /~(?:[0-9a-f-]{36}|acct-[a-zA-Z0-9_.%+-]+)$/i.test(n) ? null : n;
+  }
   var F = W.IDBFactory && IDBFactory.prototype;
   if (F) {
     var oOpen = F.open, oDel = F.deleteDatabase, oDbs = F.databases;
-    var dbn = function (n) { return SCOPE ? String(n) + '~' + SCOPE : n; };
+    var suffix=SCOPE?'~'+SCOPE:dbSuffix;
+    var dbn = function (n) {
+      var name=String(n);
+      if (dbLocal(name,'')===null) throw new TypeError('請使用目前身分的資料庫名稱');
+      return name+suffix;
+    };
     F.open = function (n, v) { return arguments.length > 1 ? oOpen.call(this, dbn(n), v) : oOpen.call(this, dbn(n)); };
     F.deleteDatabase = function (n) { return oDel.call(this, dbn(n)); };
     if (oDbs) F.databases = function () {
       return oDbs.call(this).then(function (L) {
-        return (L || []).filter(function (d) { var i = d.name.indexOf('~'); return SCOPE ? d.name.slice(-(SCOPE.length + 1)) === '~' + SCOPE : !/~[0-9a-f-]{36}$/.test(d.name); })
-          .map(function (d) { return SCOPE ? { name: d.name.slice(0, -(SCOPE.length + 1)), version: d.version } : d; });
+        return (L || []).map(function (d) { return {name:dbLocal(d.name,suffix),version:d.version}; })
+          .filter(function (d) { return d.name!==null; });
       });
     };
     W.__ywIdbRaw = { open: oOpen, del: oDel, dbs: oDbs };
+  }
+
+  // Account or identity switches replace the entire shell. Keep old asynchronous
+  // writes bound to their old databases. Never replace the DB name under a live page.
+  if (W.top===W && document.currentScript && document.currentScript.hasAttribute('data-account-root')) {
+    function checkOwner(e) {
+      if (leaving) return;
+      if (e.type==='storage' && e.key && e.key!=='yowen_supabase_auth_v1' && e.key!=='yowen_session' && e.key!=='yw.idn') return;
+      var next=readState();
+      var selected=next && next.origin && validId(next.active) && findIn(next,next.active);
+      var identityChanged=selected && LIVE[selected.status] && !!sessUser() &&
+        (next.active===next.origin?'':next.active)!==SCOPE;
+      if (isCurrent() && !identityChanged) return;
+      leaving=true;
+      var curtain=document.createElement('div');
+      curtain.setAttribute('role','status');
+      curtain.setAttribute('lang','zh-Hant');
+      curtain.style.cssText='position:fixed;z-index:2147483647;inset:0;display:grid;place-items:center;color:#33465a;background:#f4f7fb;font:16px system-ui';
+      curtain.textContent='正在切換帳號…';
+      document.documentElement.appendChild(curtain);
+      if (document.body) { document.body.inert=true; document.body.style.visibility='hidden'; }
+      document.dispatchEvent(new CustomEvent('yw:owner-leaving'));
+      // A slow storage backend must not keep the previous user's page exposed.
+      var done=false;
+      function reload(){if (!done) { done=true; clearTimeout(timeout); W.location.reload(); }}
+      var timeout=setTimeout(reload,1800);
+      Promise.resolve().then(function(){
+        var local=W.__yuwenLocal;
+        return local && local.flush ? local.flush() : null;
+      }).then(reload,reload);
+    }
+    W.addEventListener('storage',checkOwner);
+    W.addEventListener('pageshow',function(e){if(e.persisted)checkOwner(e);});
+    document.addEventListener('yowen:authenticated',checkOwner,true);
+    // Same-document writes do not produce a storage event.
+    document.addEventListener('yowen:logout',checkOwner,true);
   }
 
   // ---------------------------------------------------------------- 用戶端
@@ -158,11 +291,11 @@
     if (!a || !a.supabaseUrl) return null;
     return { url: String(a.supabaseUrl).replace(/\/+$/, ''), key: String(a.supabasePublishableKey || a.supabaseAnonKey || '') };
   }
-  function online() { return !!(token() && sessUser() && conf()); }
+  function online() { return !!(isCurrent() && token() && sessUser() && conf()); }
 
   function rpc(name, args) {
     var c = conf(), t = token();
-    if (!c || !t) { var e0 = new Error('IDN_AUTH: 登入雲端帳號後才能使用身分功能'); e0.code = 'IDN_AUTH'; return Promise.reject(e0); }
+    if (!isCurrent() || !c || !t) { var e0 = new Error('IDN_AUTH: 登入雲端帳號後才能使用身分功能'); e0.code = 'IDN_AUTH'; return Promise.reject(e0); }
     return fetch(c.url + '/rest/v1/rpc/warmth_idn_' + name, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: c.key, Authorization: 'Bearer ' + t },
@@ -170,6 +303,7 @@
     }).then(function (r) {
       return r.text().then(function (s) {
         var j = null; try { j = s ? JSON.parse(s) : null; } catch (e) { j = null; }
+        if (!isCurrent()) { var changed=new Error('登入帳號已變更'); changed.code='IDN_AUTH'; throw changed; }
         if (r.ok) return j;
         var msg = (j && (j.message || j.msg || j.error_description || j.error)) || ('HTTP ' + r.status);
         var m = /^(IDN_[A-Z_]+)\s*:?\s*(.*)$/.exec(msg || '');
@@ -214,22 +348,34 @@
   }
 
   // ---------------------------------------------------------------- 這台裝置上的身分資料
-  function scopeKeys(id) {
-    var isPrim = ST && id === ST.origin, p = 'idn:' + id + ':';
-    return rKeys().filter(function (k) { return isPrim ? (k.indexOf('idn:') !== 0 && !shared(k)) : k.indexOf(p) === 0; });
+  function prefixFor(id) { return ST && id===ST.origin ? accountPrefix : 'idn:'+id+':'; }
+  function knownIdentity(id) {
+    return isCurrent() && !!validId(id) && ST && ST.acct===account &&
+      (id===ST.origin || !!findIn(ST,id) || (Array.isArray(ST.purged) && ST.purged.includes(id)));
   }
-  function bare(id, k) { var p = 'idn:' + id + ':'; return k.indexOf(p) === 0 ? k.slice(p.length) : k; }
-  function rawKey(id, k) { return ST && id === ST.origin ? k : 'idn:' + id + ':' + k; }
+  function scopeKeys(id) {
+    if (!knownIdentity(id)) return [];
+    var prefix=prefixFor(id);
+    return rKeys().filter(function(k){
+      if (k.indexOf(prefix)!==0) return false;
+      var key=k.slice(prefix.length);
+      return !reserved(key) && !shared(key);
+    });
+  }
+  function bare(id,k) { return k.slice(prefixFor(id).length); }
+  function rawKey(id,k) { return prefixFor(id)+k; }
   function localSize(id) { var n = 0; scopeKeys(id).forEach(function (k) { n += (k.length + (rGet(k) || '').length) * 2; }); return n; }
   function exportLocal(id) { var o = {}; scopeKeys(id).forEach(function (k) { o[bare(id, k)] = rGet(k); }); return o; }
   function idbNames(id) {
     var raw = W.__ywIdbRaw; if (!raw || !raw.dbs) return Promise.resolve([]);
-    var isPrim = ST && id === ST.origin;
-    return raw.dbs.call(indexedDB).then(function (L) { return (L || []).map(function (d) { return d.name; }).filter(function (n) { return isPrim ? !/~[0-9a-f-]{36}$/.test(n) : n.slice(-(id.length + 1)) === '~' + id; }); }, function () { return []; });
+    var suffix=ST && id===ST.origin?dbSuffix:'~'+id;
+    return raw.dbs.call(indexedDB).then(function (L) {
+      return (L||[]).map(function (d) {return d.name;}).filter(function (n) {return dbLocal(n,suffix)!==null;});
+    });
   }
   function purgeLocal(id) {
-    if (!id || (ST && id === ST.origin)) return Promise.resolve(0);
-    var ks = scopeKeys(id); ks.forEach(rRem);
+    if (!knownIdentity(id) || id === ST.origin) return Promise.resolve(0);
+    var ks = scopeKeys(id); ks.forEach(rRem); invalidate();
     return idbNames(id).then(function (L) { L.forEach(function (n) { try { W.__ywIdbRaw.del.call(indexedDB, n); } catch (e) { /* 略過 */ } }); return ks.length + L.length; });
   }
   // 建立時「複製桌面／聊天外觀」：只複製外觀類的鍵，不碰聊天紀錄與記憶
@@ -238,11 +384,13 @@
     chatlook: /^warmth\.(chat\.look|chat\.wallimg\.|wx\.tone|dream\.)/
   };
   function copyLocal(from, to, groups) {
+    if (!knownIdentity(from) || !validId(to)) return 0;
     var n = 0;
     scopeKeys(from).forEach(function (k) {
       var b = bare(from, k);
       if ((groups || []).some(function (g) { return GROUPS[g] && GROUPS[g].test(b); })) { try { rSet(rawKey(to, b), rGet(k)); n++; } catch (e) { /* 空間不足 */ } }
     });
+    invalidate();
     return n;
   }
 
@@ -321,6 +469,9 @@
 
   W.YWIdn = {
     scope: SCOPE,
+    isCurrent: isCurrent,
+    account: account,
+    keys: function () { return vKeys(LS).slice(); },
     state: function () { return ST; },
     active: active,
     find: function (id) { return findIn(ST, id); },
@@ -347,6 +498,8 @@
     copyLocal: copyLocal,
     on: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (f) { return f !== fn; }); }; },
     avatarHTML: avatarHTML,
-    raw: { get: rGet, set: rSet, remove: rRem, key: rawKey }
+    raw: { get: function (k) {return rGet(accountKey(k));},
+      set: function(k,v){invalidate();return rSet(accountKey(k),v);},
+      remove: function(k){invalidate();return rRem(accountKey(k));}, key: rawKey }
   };
 })();

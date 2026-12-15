@@ -1553,7 +1553,7 @@
       if(state.owner!==owner||state.persistent||state.items.some(item=>!wins.includes(item.win)))desktops.delete(name);
     }
     try{
-      for(const key of Object.keys(localStorage)){
+      for(const key of window.YWIdn?.keys?.() || Object.keys(localStorage)){
         // 無帳號標記的舊範本僅保留舊鍵相容性，不自動匯入個人工作區。
         const base=key.startsWith(prefix)?prefix:key.startsWith(desktopPrefix)?desktopPrefix:null;
         if(!base)continue;

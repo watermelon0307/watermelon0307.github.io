@@ -126,7 +126,15 @@
   function scope() { const I = W.YWIdn; return (I && I.scope) || 'origin'; }
   // 這次啟動沒有完整讀到這台的存檔（index.app.js 存檔保護，L.ok＝false）：不上傳、也不下載，免得拿空的資料庫去比對或覆蓋
   function local() { const L = W.__yuwenLocal; return L && L.files && L.flush && L.put && L.ok !== false ? L : null; }
-  function token() { const Y = W.YowenID; if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve(''); return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (x) { return x || ''; }, function () { return ''; }); }
+  async function token() {
+    const auth=W.YowenID, owner=W.YWIdn;
+    if (!auth?.accessToken || W.ywLock?.writable?.()===false || owner?.isCurrent?.()===false) return '';
+    try {
+      const value=await auth.accessToken();
+      if (W.ywLock?.writable?.()===false || owner?.isCurrent?.()===false || (typeof owner?.account==='string' && uidOf(value)!==owner.account)) return '';
+      return value || '';
+    } catch { return ''; }
+  }
   function uidOf(tok) { try { let p = String(tok).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); while (p.length % 4) p += '='; return String(JSON.parse(atob(p)).sub || ''); } catch (e) { return ''; } }
   function device() {
     let d = jget(K_DEV);
@@ -274,7 +282,9 @@
   }
   function pipe(bytes, Stream) { return new Response(new Blob([bytes]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
   function isShared(k) { const I = W.YWIdn; return I && typeof I.shared === 'function' ? !!I.shared(k) : SHARED_FALLBACK.test(k); }
-  function lsKeys() { const a = []; let n = 0; try { n = localStorage.length; } catch (e) { n = 0; } for (let i = 0; i < n; i++) { const k = localStorage.key(i); if (k != null && !isShared(k) && !EXCL.test(k)) a.push(k); } return a.sort(); }
+  function lsKeys() {
+    if (W.YWIdn?.keys) return W.YWIdn.keys().filter(k=>!isShared(k) && !EXCL.test(k)).sort();
+    const a = []; let n = 0; try { n = localStorage.length; } catch (e) { n = 0; } for (let i = 0; i < n; i++) { const k = localStorage.key(i); if (k != null && !isShared(k) && !EXCL.test(k)) a.push(k); } return a.sort(); }
   // 滴滴的 key、百度的 ak 等留空，方便另一台在原來的欄位重填。逐項處理也能認出重複或經過編碼的參數名。
   function mcpPublicUrl(raw) {
     if (!raw || typeof raw !== 'string') return '';
@@ -937,11 +947,13 @@
   }
 
   // ---------------------------------------------------------------- 什麼時候同步
-  let started = false, hiddenAt = 0, lsSeen = '', lsAt = 0;
+  let startup, started = false, hiddenAt = 0, lsSeen = '', lsAt = 0;
   function start() {
-    if (started) return; started = true;
+    if (started || W.ywLock?.writable?.()===false || W.YWIdn?.isCurrent?.()===false) return;
+    started = true;
+    clearInterval(startup);
     let n = 0;
-    const wait = setInterval(function () {
+    const wait = startup = setInterval(function () {
       if (local()) {
         clearInterval(wait);
         const note = jget(K_NOTE);
@@ -951,7 +963,21 @@
     }, 500);
   }
   document.addEventListener('yowen:authenticated', function () { started = false; S.snooze = false; start(); });
-  document.addEventListener('yowen:logout', function () { started = false; clearTimeout(timer); edits++; dirty = false; lsSeen = ''; S.uid = ''; S.cloud = null; S.pending = null; set('signedout'); });
+  function stopSync() {
+    clearInterval(startup);
+    started=false;
+    clearTimeout(timer);
+    edits++;
+    dirty=false;
+    lsSeen='';
+    S.uid='';
+    S.cloud=null;
+    S.pending=null;
+    set('signedout');
+  }
+  document.addEventListener('yowen:logout',stopSync);
+  document.addEventListener('yw:writer-paused',stopSync);
+  document.addEventListener('yw:owner-leaving',stopSync);
   try { const Y = W.YowenID; if (Y && Y.session && Y.session() && Y.session().id) start(); } catch (e) { /* 等登入事件 */ }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); flushAct(); if (isOn() && dirty) run('hide'); }

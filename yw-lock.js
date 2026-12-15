@@ -19,7 +19,7 @@
   'use strict';
   if (window.ywLock) return;
   var NAME = 'yuwen-html-app', TAKE = 'yw.lock.take', MOVED = 'yw.lock.moved';
-  var ch = null, release = null, yielded = false, stop = null, giveUpFn = null;
+  var ch = null, release = null, yielded = false, waiting = false, giveUpFn = null;
   var PING_MS = 1200;
   try { ch = new BroadcastChannel(NAME); } catch (e) { ch = null; }
 
@@ -75,10 +75,12 @@
   // 主程式拿到鎖了
   function held(rel, flushAll, stopWrites) {
     release = rel;
-    stop = stopWrites;
+    waiting = false;
+    document.dispatchEvent(new CustomEvent('yw:writer-ready'));
     function giveUp(why) {
       if (yielded) return;
       yielded = true;
+      document.dispatchEvent(new CustomEvent('yw:writer-paused'));
       var p = null;
       if (why !== 'lost') { try { p = flushAll && flushAll(); } catch (e) { p = null; } }   // 被收回時不存：新分頁已經在寫了   // 這一刻就開始寫（寫入的交易同步建立），不等寫完
       try { stopWrites && stopWrites(); } catch (e) { /* 略過 */ }   // 之後不再寫，舊的這份不會蓋掉新分頁的資料
@@ -107,6 +109,8 @@
 
   // 主程式拿不到鎖：另一個分頁（或被暫存的舊頁面）正在用
   function busy() {
+    waiting = true;
+    document.dispatchEvent(new CustomEvent('yw:writer-paused'));
     var moved = false;
     try { moved = sessionStorage.getItem(MOVED) === '1'; sessionStorage.removeItem(MOVED); } catch (e) { moved = false; }
     var ui = moved
@@ -207,10 +211,12 @@
   // 鎖被別的分頁收回了（這頁之前沒回應，例如被凍結）：馬上停止寫入，說明已經換到別的分頁
   function lost() {
     if (yielded || !release) return;
-    try { stop && stop(); } catch (e) { /* 略過 */ }
     release = null;
     if (giveUpFn) giveUpFn('lost');
   }
 
-  window.ywLock = { real: true, held: held, busy: busy, lost: lost, check: check };
+  // Safari without Web Locks can still use the original local service.
+  function writable() { return !yielded && !waiting; }
+  function ready() { return writable() && (!navigator.locks || !!release || !!window.__yuwenLocal); }
+  window.ywLock = { real: true, writable: writable, ready: ready, held: held, busy: busy, lost: lost, check: check };
 })();

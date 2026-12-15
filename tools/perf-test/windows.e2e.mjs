@@ -34,7 +34,7 @@ try {
     localStorage.setItem('warmth.intro.settings',JSON.stringify({v:3,theme:'gothic'}));
     localStorage.setItem('warmth.intro.seen','1');
     localStorage.setItem('warmth.create.auto','off');
-    const account = sessionStorage.getItem('testAccount') || JSON.stringify({id:'u_test',login:'tester',nick:'測試'});
+    const account = localStorage.getItem('yowen_session') || JSON.stringify({id:'u_test',login:'tester',nick:'測試'});
     localStorage.setItem('yowen_session',account);
     if(location.search.includes('opening_test')){
       sessionStorage.removeItem('warmth.intro.session');
@@ -333,21 +333,21 @@ try {
   const resumeData=id=>page.evaluate(id=>localStorage.getItem('warmth.os.resume.v1.'+id),id)
   const first=await resumeData('u_test')
   assert.ok(first)
+  await menu.click()
+  await workspace.click()
+  await resume.waitFor()
   await page.evaluate(()=>{
     // 本機登入依賴 id 和 login，切換當下與重新載入必須使用同一個有效帳號。
     const account=JSON.stringify({id:'u_second',login:'second',nick:'測試二'})
-    sessionStorage.setItem('testAccount',account)
     localStorage.setItem('yowen_session',account)
   })
-  assert.equal(await page.evaluate(()=>YowenID.session().id),'u_second','切換時須有完整本機登入狀態')
-  await menu.click()
-  await workspace.click()
+  assert.equal(await page.evaluate(()=>YWIdn.isCurrent()),false,'舊頁面應拒絕新帳號工作區')
   await resume.click()
   assert.equal(await resumeData('u_second'),null)
   await page.reload()
   await page.locator('.wos-win.top.ready[data-page=Home]').waitFor()
   assert.equal(await page.evaluate(()=>YowenID.session().id),'u_second')
-  assert.equal(await resumeData('u_test'),first)
+  assert.equal(await resumeData('u_test'),null,'第二個帳號不可讀取原帳號的布局')
   await page.evaluate(()=>WarmthOS.nav('Main.dc.html'))
   await page.locator('.wos-win.top.ready[data-page=Main]').waitFor()
   await page.waitForFunction(()=>!document.querySelector('.wos-moving'))
@@ -355,11 +355,13 @@ try {
   await workspace.click()
   await resume.click()
   assert.equal(JSON.parse(await resumeData('u_second')).active,'Main')
-  await page.evaluate(()=>sessionStorage.removeItem('testAccount'))
+  await page.evaluate(()=>localStorage.setItem('yowen_session',JSON.stringify({id:'u_test',login:'tester',nick:'測試'})))
   await page.reload()
   await page.locator('.wos-free.top.ready[data-page=Notes]').waitFor({timeout:15000})
   assert.equal(await page.evaluate(()=>YowenID.session().id),'u_test')
   assert.deepEqual(await front.boundingBox(),last)
+  assert.equal(await resumeData('u_test'),first)
+  assert.equal(await resumeData('u_second'),null)
   console.log('✓ account change, stale desktop rejected, independent resume')
   await menu.click()
   await workspace.click()
@@ -368,7 +370,16 @@ try {
   await page.locator('.wos-win.top.ready[data-page=Home]').waitFor()
   assert.equal(await page.locator('.wos-free').count(),0)
   assert.equal(await page.evaluate(()=>localStorage.getItem('warmth.os.resume.v1.u_test')),null)
+  assert.equal(await resumeData('u_second'),null)
+  // Check persistence from inside its owner's session, never by reading
+  // another account's data in the current user's page.
+  await page.evaluate(()=>localStorage.setItem('yowen_session',JSON.stringify({id:'u_second',login:'second',nick:'測試二'})))
+  await page.reload()
+  await page.locator('.wos-win.top.ready[data-page=Main]').waitFor({timeout:15000})
   assert.equal(JSON.parse(await resumeData('u_second')).active,'Main')
+  await page.evaluate(()=>localStorage.setItem('yowen_session',JSON.stringify({id:'u_test',login:'tester',nick:'測試'})))
+  await page.reload()
+  await page.locator('.wos-win.top.ready[data-page=Home]').waitFor()
   console.log('✓ last desktop on startup and opt out')
   await page.evaluate(()=>localStorage.removeItem('yowen_supabase_auth_v1'))
   await page.route(base+'/intro/**',route=>route.fulfill({contentType:'text/html',body:'offline gate'}))

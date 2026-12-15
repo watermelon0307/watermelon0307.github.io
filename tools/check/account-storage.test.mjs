@@ -1,0 +1,165 @@
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const source=readFileSync(new URL('../../yw-idn.js',import.meta.url),'utf8');
+const main='33333333-3333-4333-8333-333333333333';
+const side='44444444-4444-4444-8444-444444444444';
+const userA='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const userB='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const identity=acct=>({acct,origin:main,active:main,list:[{identity_id:main,status:'active'},
+  {identity_id:side,nickname:'小號',status:'active'}]});
+function makeStorage(){
+  const entries=new Map(), session=new Map(), dbs=new Set(),calls=[];
+  function auth(user,writeMirror=true,nested=false){
+    if(!user){
+      entries.delete('yowen_supabase_auth_v1');
+      if(writeMirror)entries.delete('yowen_session');
+      return;
+    }
+    const session={user:{id:user},access_token:'test-token'};
+    entries.set('yowen_supabase_auth_v1',JSON.stringify(nested?{currentSession:session}:session));
+    if(writeMirror)entries.set('yowen_session',JSON.stringify({id:user,nick:'測試'}));
+  }
+  function open(failMarker=false){
+    class Storage {
+      constructor(m){this.entries=m;}
+      get length(){return this.entries.size;}
+      getItem(k){return this.entries.get(String(k))??null;}
+      setItem(k,v){if(failMarker)throw Error('QuotaExceededError');this.entries.set(String(k),String(v));}
+      removeItem(k){this.entries.delete(String(k));}
+      clear(){this.entries.clear();}
+      key(i){return [...this.entries.keys()][i]??null;}
+    }
+    class IDBFactory {
+      open(n){dbs.add(n);return n;}
+      deleteDatabase(n){dbs.delete(n);}
+      async databases(){return Array.from(dbs,name=>({name,version:1}));}
+    }
+    const listeners=new Map(),w={Storage,IDBFactory,indexedDB:new IDBFactory(),localStorage:new Storage(entries),
+      sessionStorage:new Storage(session),StorageEvent:class { constructor(type,init){Object.assign(this,init,{type});} },
+      addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},
+      removeEventListener(type,fn){listeners.get(type)?.delete(fn);},
+      emit(k){for(const f of listeners.get('storage')||[])f({type:'storage',key:k,storageArea:w.localStorage});},
+      document:{},YOWEN_AUTH_CONFIG:{supabaseUrl:'https://server.invalid'}, fetch(...args){calls.push(args);throw Error('unexpected');}
+    };
+    w.window=w.top=w;
+    const page=vm.runInNewContext(source+'\n;window',w);
+    return page;
+  }
+  return {open,entries,session,auth,dbs,calls};
+}
+const keys=s=>Array.from({length:s.length},(_,i)=>s.key(i)).sort();
+const dbNames=async w=>(await w.indexedDB.databases()).map(x=>x.name).sort();
+const store=makeStorage();
+const {entries,auth,open}=store;
+auth(userA);
+entries.set('warmth.notes','甲的便箋');
+entries.set('warmth.coins','542');
+entries.set('warmth.local.chatsync','舊版等待確認');
+entries.set('yw.idn', JSON.stringify(identity(userA)));
+entries.set('warmth.lang','zh-Hant');
+entries.set('idn:'+side+':warmth.notes','小號的便箋');
+store.dbs.add('anima');
+store.dbs.add('anima~'+side);
+const a=open(),l=a.localStorage;
+a.sessionStorage.setItem('warmth.memory.char','只有甲');
+a.sessionStorage.setItem('warmth.intro.session','1');
+assert.equal(l.getItem('warmth.notes'),'甲的便箋');
+assert.deepEqual(await dbNames(a),['anima']);
+assert.equal(a.indexedDB.open('anima'),'anima');
+assert.equal(l.getItem('warmth.coins'),'542');
+const before=keys(l);
+assert.equal(before.filter(k=>k.includes('warmth.notes')).length,1);
+auth(userB,false,true); // Supabase switches before the UI session mirror catches up.
+const b=open(),m=b.localStorage;
+if(process.env.ACCOUNT_BASELINE){
+  console.log(JSON.stringify({otherNotes:m.getItem('warmth.notes')!==null,
+    otherBalance:m.getItem('warmth.coins')!==null,otherDb:b.indexedDB.open('anima')==='anima',
+    otherSession:b.sessionStorage.getItem('warmth.memory.char')!==null,otherQueue:m.getItem('warmth.local.chatsync')!==null}));
+  process.exit(0);
+}
+assert.equal(m.getItem('warmth.notes'),null);
+assert.equal(m.getItem('warmth.local.chatsync'),null);
+assert.equal(m.getItem('warmth.coins'),null);
+assert.equal(m.getItem('yowen_session'),null);
+assert.equal(m.getItem('yw.idn'),null);
+assert.equal(b.YWIdn.state(),null);
+assert.equal(m.getItem('warmth.lang'),'zh-Hant');
+assert.equal(b.sessionStorage.getItem('warmth.memory.char'),null);
+assert.equal(b.sessionStorage.getItem('warmth.intro.session'),'1');
+assert.equal(a.YWIdn.isCurrent(),false);
+assert.equal(Object.keys(a.YWIdn.exportLocal(main)).length,0);
+assert.equal(Object.keys(b.YWIdn.exportLocal(side)).length,0);
+assert.equal(await b.YWIdn.purgeLocal(side),0);
+assert.equal(b.YWIdn.isCurrent(),true);
+assert.equal(a.YWIdn.online(),false);
+await assert.rejects(a.YWIdn.rpc('list'),e=>e.code==='IDN_AUTH');
+assert.equal(store.calls.length,0);
+auth(userB);
+m.setItem('warmth.notes','乙的便箋');
+m.setItem('warmth.coins','7');
+m.setItem('warmth.mem.eyes.role','乙的角色');
+m.setItem('yw.idn.draft','乙的草稿');
+b.sessionStorage.setItem('warmth.memory.char','只有乙');
+const raw=[...entries.keys()].find(k=>entries.get(k)==='乙的便箋');
+assert.ok(raw && !keys(m).includes(raw) && keys(m).includes('warmth.notes'));
+assert.equal(l.getItem(raw),null);
+assert.deepEqual(await dbNames(b),[]);
+assert.notEqual(b.indexedDB.open('anima'),'anima');
+assert.deepEqual(await dbNames(b),['anima']);
+const recvA=[],recvB=[];
+const handle=e=>recvB.push(e.key);
+a.addEventListener('storage',e=>recvA.push(e.key));
+b.addEventListener('storage',handle);
+for(const k of [raw,'warmth.notes','warmth.lang']){a.emit(k);b.emit(k);}
+assert.deepEqual(recvA,['warmth.notes','warmth.lang']);
+assert.deepEqual(recvB,['warmth.notes','warmth.lang']);
+b.removeEventListener('storage',handle);
+b.emit(raw);
+assert.equal(recvB.length,2);
+const b2=open();
+assert.equal(b2.localStorage.getItem('warmth.notes'),'乙的便箋');
+assert.equal(b2.sessionStorage.getItem('warmth.memory.char'),'只有乙');
+m.clear();
+assert.equal(m.getItem('warmth.notes'),null);
+assert.equal(m.getItem('warmth.coins'),'7');
+b.indexedDB.deleteDatabase('anima');
+assert.deepEqual(await dbNames(b),[]);
+auth(null);
+const guest=open();
+assert.equal(guest.localStorage.getItem('warmth.notes'),null);
+assert.equal(guest.localStorage.getItem('warmth.coins'),null);
+assert.deepEqual(await dbNames(guest),[]);
+auth(userA);
+const old=open();
+assert.deepEqual(keys(old.localStorage),before);
+assert.equal(old.localStorage.getItem('warmth.notes'),'甲的便箋');
+assert.equal(old.localStorage.getItem('warmth.coins'),'542');
+assert.equal(old.localStorage.getItem('yw.idn.draft'),null);
+assert.deepEqual(await dbNames(old),['anima']);
+assert.equal(old.sessionStorage.getItem('warmth.memory.char'),'只有甲');
+const state=identity(userA);state.active=side;
+entries.set('yw.idn',JSON.stringify(state));
+const alt=open();
+assert.equal(alt.YWIdn.scope,side);
+assert.equal(alt.localStorage.getItem('warmth.notes'),'小號的便箋');
+assert.equal(alt.localStorage.getItem('warmth.coins'),'542');
+assert.equal(alt.sessionStorage.getItem('warmth.memory.char'),null);
+assert.equal(JSON.parse(alt.localStorage.getItem('yowen_session')).nick,'小號');
+assert.equal(alt.YWIdn.exportLocal(main)['warmth.notes'],'甲的便箋');
+assert.equal(alt.YWIdn.exportLocal(side)['warmth.notes'],'小號的便箋');
+assert.deepEqual(await dbNames(alt),['anima']);
+assert.equal(alt.indexedDB.open('anima'),'anima~'+side);
+const migration=makeStorage();
+migration.entries.set('warmth.cloud.sync',JSON.stringify({uid:userA}));
+migration.entries.set('warmth.notes','最初的存檔');
+migration.auth(userB);
+assert.equal(migration.open().localStorage.getItem('warmth.notes'),null);
+migration.auth(userA);
+assert.equal(migration.open().localStorage.getItem('warmth.notes'),'最初的存檔');
+const full=makeStorage();
+full.entries.set('warmth.notes','未確認歸屬');
+full.auth(userB);
+assert.equal(full.open(true).localStorage.getItem('warmth.notes'),null);
+assert.equal(full.entries.get('warmth.notes'),'未確認歸屬');
+console.log('account storage ok');

@@ -190,14 +190,16 @@
     }
     return officialFetch(input, init, url.href, account);
   };
+  function ownsPage() { return window.YWIdn?.isCurrent?.()!==false; }
   function officialFetch(input, init, url, account) {
+    if (!ownsPage()) return Promise.resolve(sessionChanged());
     return token().then(function (t) {
       var current = storedAuth();
       if (!sameSession(account, current) || (current.token && current.token !== t)) return sessionChanged();
       var initial = tune(init), refreshed = false;
       async function send(ini) {
         var latest = storedAuth();
-        if (!sameSession(account, latest)) return sessionChanged();
+        if (!ownsPage() || !sameSession(account, latest)) return sessionChanged();
         if (latest.token) t = latest.token;
         var request = new Request(input, ini);
         if (t) request.headers.set('authorization', 'Bearer ' + t); else request.headers.delete('authorization');
@@ -233,7 +235,7 @@
         }
       }
       function handle(r, again) {
-        if (!sameSession(account, storedAuth()) && r.status !== 401) return sessionChanged();
+        if (!ownsPage() || (!sameSession(account, storedAuth()) && r.status !== 401)) return sessionChanged();
         var vc = r.headers.get('x-warmth-voice-coins');
         if (vc != null && vc !== '') { try { window.YWLen && window.YWLen.paid(+(r.headers.get('x-warmth-voice-rc') || 250), +vc); } catch (e) { /* 略過 */ } }   // 官方語音：這句扣了虹幣，更新餘額
         var used = r.headers.get('x-warmth-used');
@@ -353,6 +355,7 @@
     return quotaOwner;
   }
   function membership() {
+    if (!ownsPage()) return {};
     var owner = checkAccount();
     if (state.quota) return { tier: state.quota.tier || '', ownApi: state.quota.limits.ownApi === true };
     if (owner.userId) {

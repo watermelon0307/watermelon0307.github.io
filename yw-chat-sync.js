@@ -3,7 +3,7 @@
    做法：外殼的即時事件（WarmthOS.subscribe）每出現一則新訊息／改了一則訊息，就排進佇列；每 8 秒整批送到
      llm 函式 POST /chat/sync（帶登入憑證；沒登入就不送）。後端：supabase/migrations/20261226_warmth_ops_monitor_gifts.sql。
    送什麼：對話代碼、角色代碼與名字、訊息代碼、誰說的、種類、文字、時間。圖片、貼圖只送「[圖片]」「[貼圖]」，
-     不送檔案；模型的思考過程與工具呼叫（thinking、tool）不送。佇列存在 localStorage 的 warmth.local.chatsync（不跟著雲端存檔走）。
+     不送檔案；模型的思考過程與工具呼叫（thinking、tool）不送。佇列存在 localStorage 的 warmth.local.chatsync.v2（不跟著雲端存檔走）。
    告知：YOWEN_AUTH_CONFIG.chatMonitorNotice＝true 時，第一次自己傳訊息會跳一次說明（按「我知道了」後記在 warmth.chatnotice.v1），
      按之前先不送；「關於與安全」也會出現同一段（os/settings-hub.js 讀 YWChatSync.notice）。2026-12-09 起打開（內測期間曾經是 false）。
    window.YWChatSync：notice（告知文字）、noticeOn()、flush()、report(對話代碼, 原因)、pending() */
@@ -13,7 +13,7 @@
   if (W.YWChatSync) return;
   try { if (W.top !== W) return; } catch (e) { return; }
 
-  var Q_KEY = 'warmth.local.chatsync', ACK = 'warmth.chatnotice.v1', MAX_Q = 400, EVERY = 8000;
+  var Q_KEY = 'warmth.local.chatsync.v2', ACK = 'warmth.chatnotice.v1', MAX_Q = 400, EVERY = 8000;
   var NOTICE = {
     title: '聊天內容與安全',
     body: '登入之後，你的聊天訊息會另外存一份在餘溫的伺服器（保留 180 天）。為了安全與客服，營運人員可能查看對話內容，例如處理檢舉、回覆你的問題，或系統發現可能有危險的內容時。每一次查看都會留下紀錄（誰、什麼時候、看了哪一段）。營運人員查看對話時只看得到你的使用者代號，看不到完整的信箱或手機號碼。',
@@ -24,29 +24,83 @@
   function base() { var u = String(cfg().supabaseUrl || '').replace(/\/+$/, ''); return u ? u + '/functions/v1/llm' : ''; }
   function noticeOn() { return cfg().chatMonitorNotice === true; }
   function acked() { try { return !!localStorage.getItem(ACK); } catch (e) { return false; } }
-  function storedToken() {
-    try { var s = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null'); var t = s && (s.access_token || (s.currentSession && s.currentSession.access_token)); return t ? String(t) : ''; } catch (e) { return ''; }
+  // Pin queue, lookups and acknowledgements to the account that opened this page.
+  // An older unowned queue stays on disk. It must never be sent as the next user.
+  function readLogin() {
+    try {
+      var record=JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null');
+      var session=record && (record.currentSession || record);
+      var mirror=JSON.parse(localStorage.getItem('yowen_session') || 'null');
+      var id=session?.user?.id || mirror?.id;
+      if (!id || !session?.access_token || (mirror?.id && mirror.id!==id)) return null;
+      return {id:String(id),token:String(session.access_token)};
+    } catch (e) { return null; }
   }
-  function token() {
-    try { var Y = W.YowenID; if (Y && typeof Y.accessToken === 'function') return Promise.resolve(Y.accessToken()).then(function (t) { return t || storedToken(); }, storedToken); } catch (e) { /* 略過 */ }
-    return Promise.resolve(storedToken());
+  var owner=readLogin()?.id || '', scope=W.YWIdn?.scope || '';
+  var revoked=false, controller=typeof AbortController==='function'?new AbortController():null;
+  var pending=new Map(), unsubscribe;
+  function current() {
+    return !!owner && !revoked && W.ywLock?.writable?.()!==false && owner===readLogin()?.id && W.YWIdn?.isCurrent?.()!==false &&
+      (!W.YWIdn?.account || W.YWIdn.account===owner) && (W.YWIdn?.scope || '')===scope;
   }
-
-  // ---------- 佇列 ----------
+  async function token() {
+    if (!current()) return '';
+    try {
+      const t=typeof W.YowenID?.accessToken==='function'?await W.YowenID.accessToken():readLogin()?.token;
+      return t && current() && readLogin()?.token===t?t:'';
+    } catch { return ''; }
+  }
   var Q = [];
-  try { var old = JSON.parse(localStorage.getItem(Q_KEY) || '[]'); if (Array.isArray(old)) Q = old.slice(-MAX_Q); } catch (e) { Q = []; }
-  function keep() { try { localStorage.setItem(Q_KEY, JSON.stringify(Q.slice(-MAX_Q))); } catch (e) { /* 存不下就只留在記憶體 */ } }
+  function readQueue() {
+    if (!current()) return;
+    try {
+      var old=JSON.parse(localStorage.getItem(Q_KEY) || 'null');
+      if (old?.owner===owner && old.scope===scope && Array.isArray(old.items)) {
+        Q=old.items.filter(x=>x && x.conv && x.msg).slice(-MAX_Q);
+      } else Q=[];
+    } catch { /* 資料損壞或儲存空間不可用，保留已經在這一頁的佇列 */ }
+  }
+  readQueue();
+  document.addEventListener('yw:writer-ready',readQueue);
+  document.addEventListener('yw:writer-paused',revoke);
+  function keep() {
+    if (!current()) return;
+    try { localStorage.setItem(Q_KEY,JSON.stringify({owner,scope,items:Q.slice(-MAX_Q)})); }
+    catch { /* 存不下就只留在記憶體 */ }
+  }
+  function revoke() {
+    if (revoked) return;
+    revoked=true;
+    controller?.abort();
+    if (typeof unsubscribe==='function') unsubscribe();
+    pending.clear();
+    names=Object.create(null); convs=Object.create(null); Q=[];
+    document.getElementById?.('ywcn')?.remove();
+    clearTimeout(tickTimer);
+    clearTimeout(hookTimer);
+  }
+  function checkOwner() { if (!current()) revoke(); }
+  document.addEventListener('yw:owner-leaving',revoke);
+  document.addEventListener('yowen:logout',revoke);
+  document.addEventListener('yowen:authenticated',checkOwner);
+  W.addEventListener?.('storage',function(e) {
+    if (!e.key || e.key==='yowen_session' || e.key==='yowen_supabase_auth_v1') checkOwner();
+  });
+  W.addEventListener?.('pageshow',function(e) { if(e.persisted) checkOwner(); });
 
   // 角色名字、對話種類：從頁內後端讀（/api/characters、/api/conversations），讀不到就只送代碼
-  var names = {}, convs = {}, lookAt = 0;
+  var names=Object.create(null), convs=Object.create(null), lookAt=0, looking=null;
   function look(force) {
-    if (!force && Date.now() - lookAt < 30000) return Promise.resolve();
+    if (looking) return looking;
+    if (!current() || (!force && Date.now() - lookAt < 30000)) return Promise.resolve();
     lookAt = Date.now();
-    var get = function (u) { return W.fetch(u, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
-    return Promise.all([get('/api/characters'), get('/api/conversations')]).then(function (r) {
+    var get = function (u) { return W.fetch(u, { cache:'no-store', signal:controller?.signal }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
+    looking=Promise.all([get('/api/characters'), get('/api/conversations')]).then(function (r) {
+      if (!current()) return;
       (Array.isArray(r[0]) ? r[0] : []).forEach(function (c) { if (c && c.id) names[c.id] = String(c.name || ''); });
       (Array.isArray(r[1]) ? r[1] : []).forEach(function (c) { if (c && c.id) convs[c.id] = { type: c.type, members: c.members || [], title: c.title || '' }; });
-    });
+    }).finally(function(){ looking=null; });
+    return looking;
   }
   var LABEL = { image: '[圖片]', sticker: '[貼圖]', video: '[影片]', file: '[檔案]' };
   function textOf(m) {
@@ -56,21 +110,30 @@
     return (k === 'voice' ? '[語音] ' : k === 'call' ? '[通話] ' : '') + c.slice(0, 4000);
   }
   function push(m) {
-    if (!m || !m.id || !m.conversationId) return;
+    if (!current() || !m || !m.id || !m.conversationId) return;
     var k = String(m.kind || 'text');
     if (k === 'thinking' || k === 'tool') return;
     var cv = convs[m.conversationId] || {}, who = m.sender === 'user' || m.sender === 'system' ? m.sender : String(m.sender || '');
     var ch = cv.type === 'direct' && cv.members && cv.members[0] ? cv.members[0] : (who !== 'user' && who !== 'system' ? who : '');
     var item = { conv: m.conversationId, type: cv.type || 'direct', char: ch, charName: cv.type === 'group' ? (cv.title || '群組') : (names[ch] || ''), msg: m.id,
       sender: who, senderName: who === 'user' || who === 'system' ? '' : (names[who] || ''), kind: k, text: textOf(m), at: Number(m.createdAt) || Date.now() };
-    for (var i = Q.length - 1; i >= 0 && i >= Q.length - 30; i--) if (Q[i].msg === item.msg) { Q[i] = item; keep(); return; }   // 同一則改過內容（例如補字幕）：換成新的
+    for (var i = Q.length - 1; i >= 0; i--) if (Q[i].msg === item.msg && Q[i].conv === item.conv) { Q[i] = item; keep(); return; }   // 同一則改過內容（例如補字幕）：換成新的
     Q.push(item); if (Q.length > MAX_Q) Q = Q.slice(-MAX_Q); keep();
   }
   function onEvent(ev) {
-    if (!ev || (ev.type !== 'message' && ev.type !== 'message_update') || !ev.message) return;
+    if (!current() || !base() || !ev || (ev.type !== 'message' && ev.type !== 'message_update') || !ev.message) return;
     var m = ev.message;
+    if (!m.id || !m.conversationId || m.kind==='thinking' || m.kind==='tool') return;
+    var key=JSON.stringify([m.conversationId,m.id]);
+    pending.delete(key);
     if (!convs[m.conversationId] || (m.sender !== 'user' && m.sender !== 'system' && !names[m.sender])) {
-      look(true).then(function () { push(m); });
+      pending.set(key,m);
+      if (pending.size>MAX_Q) pending.delete(pending.keys().next().value);
+      look(true).then(function () {
+        if (pending.get(key)!==m) return;
+        pending.delete(key);
+        push(m);
+      });
     } else push(m);
     if (m.sender === 'user' && noticeOn() && !acked()) showNotice();
   }
@@ -78,16 +141,17 @@
   // ---------- 送出 ----------
   var busy = false, backoff = 0;
   function flush() {
-    if (busy || !Q.length || !base()) return Promise.resolve(false);
+    if (!current() || W.ywLock?.ready?.()===false || busy || !Q.length || !base()) return Promise.resolve(false);
     if (noticeOn() && !acked()) return Promise.resolve(false);              // 告知打開而且還沒按「我知道了」：先不送
     busy = true;
     return token().then(function (tk) {
-      if (!tk) { if (Q.length) { Q = []; keep(); } return false; }            // 沒登入：不送，也不留著等登入後補送（告知寫的是「登入之後」）
+      if (!tk || !current() || tk!==readLogin()?.token) return false;
       // 等待憑證時可能已刪除對話或撤回告知確認。
       if (!Q.length || (noticeOn() && !acked())) return false;
       var batch = Q.slice(0, 60);
-      return W.fetch(base() + '/chat/sync', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tk }, body: JSON.stringify({ items: batch }) })
+      return W.fetch(base() + '/chat/sync', { method: 'POST', signal:controller?.signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tk }, body: JSON.stringify({ items: batch }) })
         .then(function (r) {
+          if (!current()) return false;
           // 只移除這次實際送出的物件，避免等待時的刪除、編輯或新增使位置改變。
           if (r.ok || r.status === 400) {
             var sent = new Set(batch);
@@ -99,8 +163,13 @@
         }, function () { backoff = Math.min(backoff + 1, 6); return false; });
     }).then(function (x) { busy = false; return x; }, function () { busy = false; return false; });
   }
-  var tick = 0;
-  function loop() { tick++; if (!backoff || tick % (1 << backoff) === 0) flush(); setTimeout(loop, EVERY); }
+  var tick = 0, tickTimer;
+  function loop() {
+    if (revoked) return;
+    tick++;
+    if (!backoff || tick % (1 << backoff) === 0) flush();
+    tickTimer=setTimeout(loop,EVERY);
+  }
 
   // ---------- 第一次聊天的告知（chatMonitorNotice 打開時才會出現） ----------
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -111,12 +180,13 @@
     '#ywcn button{display:block;width:100%;min-height:48px;margin-top:8px;border:0;border-radius:24px;font:700 15px inherit;font-family:inherit;letter-spacing:.12em;color:#14110A;background:linear-gradient(120deg,#F6EBD0,#CDB58A);cursor:pointer}' +
     '#ywcn button:focus-visible{outline:2px solid #F6EBD0;outline-offset:3px}';
   function showNotice() {
-    if (document.getElementById('ywcn')) return;
+    if (!current() || document.getElementById('ywcn')) return;
     if (!document.getElementById('ywcn-css')) { var st = document.createElement('style'); st.id = 'ywcn-css'; st.textContent = CSS; document.head.appendChild(st); }
     var el = document.createElement('div'); el.id = 'ywcn'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'ywcn-t');
     el.innerHTML = '<div class="dim"></div><div class="cd"><h2 id="ywcn-t">' + esc(NOTICE.title) + '</h2><p>' + esc(NOTICE.body) + '</p><p class="sm">' + esc(NOTICE.more) + '</p><button type="button" data-cn="ok">' + esc(NOTICE.ok) + '</button></div>';
     el.addEventListener('click', function (e) {
       if (!e.target.closest || !e.target.closest('[data-cn="ok"]')) return;
+      if (!current()) { revoke(); return; }
       try { localStorage.setItem(ACK, String(Date.now())); } catch (er) { /* 略過 */ }
       el.remove(); flush();
     });
@@ -127,25 +197,36 @@
   // 使用者檢舉自己的一段對話（營運後台「被檢舉」看得到）
   function report(conv, reason) {
     return flush().then(token).then(function (tk) {
-      if (!tk || !base()) throw new Error('要先登入');
-      return W.fetch(base() + '/chat/report', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tk }, body: JSON.stringify({ conv: conv, reason: reason || '' }) })
+      if (!current() || !tk || tk!==readLogin()?.token || !base()) throw new Error('請重新登入後再檢舉');
+      return W.fetch(base() + '/chat/report', { method: 'POST', signal:controller?.signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tk }, body: JSON.stringify({ conv: conv, reason: reason || '' }) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error((j && j.error) || '沒有送出'); return j; }); });
     });
   }
 
   // 等外殼載好再接即時事件
-  var tries = 0;
+  var tries = 0, hookTimer;
   (function hook() {
+    if (!current() || !base()) return;
     var os = W.WarmthOS;
-    if (os && typeof os.subscribe === 'function') { os.subscribe(onEvent); look(true); return; }
-    if (++tries < 600) setTimeout(hook, 500);
+    if (os && typeof os.subscribe === 'function') { unsubscribe=os.subscribe(onEvent); return; }
+    if (++tries < 600) hookTimer=setTimeout(hook, 500);
   })();
-  setTimeout(loop, EVERY);
+  if (current() && base()) tickTimer=setTimeout(loop, EVERY);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
 
   // 使用者刪除一段聊天：還在這台裝置排隊、沒送出的那段訊息一起丟掉（已經送到伺服器的營運備份不在這裡處理，照告知的天數保留）
-  function drop(conv) { if (!conv) return 0; var n = Q.length; Q = Q.filter(function (x) { return x.conv !== conv; }); if (Q.length !== n) keep(); return n - Q.length; }
+  function drop(conv) {
+    if (!conv || !current()) return 0;
+    var n=Q.length, removed=0;
+    for (var entry of pending) if (entry[1].conversationId===conv) {
+      pending.delete(entry[0]);
+      removed++;
+    }
+    Q=Q.filter(function (x) { return x.conv!==conv; });
+    if (Q.length!==n) keep();
+    return n-Q.length+removed;
+  }
   // 這台現在會不會送備份：有設定後端、而且登入了（刪除確認框用來決定要不要寫那一句說明）
-  function active() { return !!base() && !!storedToken(); }
-  W.YWChatSync = { notice: NOTICE, noticeOn: noticeOn, flush: flush, report: report, pending: function () { return Q.length; }, showNotice: showNotice, drop: drop, active: active };
+  function active() { return !!base() && current(); }
+  W.YWChatSync = { notice: NOTICE, noticeOn: noticeOn, flush: flush, report: report, pending: function () { return current()?Q.length+pending.size:0; }, showNotice: showNotice, drop: drop, active: active };
 })();

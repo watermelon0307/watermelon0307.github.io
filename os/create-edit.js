@@ -60,7 +60,13 @@
   }
   /** 比「有沒有改過」用：不看停在哪一節、什麼時候改的 */
   function snap(d) { var x = slim(d); delete x.sec; delete x.step; delete x.at; delete x.mode; delete x.id; return JSON.stringify(x); }
-  EXT.created = function (ch, d) { var data = slim(d); delete data.memories; putRec(ch.id, { d: data, at: Date.now() }); };
+  EXT.created = function (ch, d) {
+    var data = slim(d);
+    delete data.memories;
+    // create.js handles this decision once, including a failed or cancelled
+    // publication. A later automatic legacy scan must not duplicate that POST.
+    putRec(ch.id, { d: data, at: Date.now(), publicationHandled: true });
+  };
 
   // ---------- 從角色資料讀回表單 ----------
   function withD(d, fn) { var keep = S.d; S.d = d; try { return fn(); } finally { S.d = keep; } }
@@ -595,6 +601,7 @@
     const latest=recOf(ch.id);
     const current = latest?.wipAt===E.wipAt && latest?.at===E.formAt;
     if (latest?.vers) rec.vers=latest.vers;
+    if (latest?.publicationHandled) rec.publicationHandled=true;
     rec.at=Math.max(rec.at,(Number(E.formAt)||0)+1);
     const kept = current && putRec(ch.id,rec);
     signal(ch.id);
@@ -711,6 +718,7 @@
       if (nd) out.d = nd;
     }
     if (Object.keys(vs).length) out.vers = vs;
+    if (rec.publicationHandled) out.publicationHandled=true;
     return putRec(id, out.d || out.vers || out.wip || out.undo ? out : null);
   }
   function verOp(body, b) {
@@ -1088,7 +1096,11 @@
     if (!L || !L.signedIn || !C.publishLib) return;
     var TRY = 'warmth.char.pubtry', tried = C.lsGet(TRY, {}); if (!isObj(tried)) tried = {};
     var recs = C.lsGet(SRC, {}); if (!isObj(recs)) return;
-    var ids = Object.keys(recs).filter(function (id) { var d = recs[id] && recs[id].d; return d && (d.pub === true || (d.pub === undefined && d.share === 'public')) && !tried[id]; });
+    function eligible(rec) {
+      var d = rec && rec.d;
+      return d && !rec.publicationHandled && (d.pub === true || (d.pub === undefined && d.share === 'public'));
+    }
+    var ids = Object.keys(recs).filter(function (id) { return eligible(recs[id]) && !tried[id]; });
     if (!ids.length) return;
     L.signedIn().then(function (on) {
       if (!on) return null;
@@ -1100,6 +1112,8 @@
           chain = chain.then(function () {
             tried[id] = 1; C.lsSet(TRY, tried);
             return C.api('/api/characters/' + cid(id)).then(function (ch) {
+              var latest = recOf(id);
+              if (!eligible(latest) || latest.at !== recs[id].at || window.YWIdn?.isCurrent?.() === false) return;
               if (!ch || ch.kind === 'official' || (ch.data && ch.data.communitySource)) return;
               return new Promise(function (ok) { var done = {}; Object.defineProperty(done, 'share', { set: function () { ok(); } }); C.publishLib(C.normalize(clone(recs[id].d)), ch, done); setTimeout(ok, 20000); });
             }).catch(function () { /* 這位下次不再自動試，玩家可以到角色庫手動上傳 */ });

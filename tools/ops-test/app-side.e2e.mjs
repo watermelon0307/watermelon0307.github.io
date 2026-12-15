@@ -89,9 +89,22 @@ async function open(o) {
   const ls = Object.assign({
     'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', 'warmth.beta.welcome.v1': '1', 'warmth.notice.seen': JSON.stringify(NOTICE_SEEN),
     yowen_session: JSON.stringify({ id: 'u_test', login: 'tester@example.com', nick: '測試' }),
-    yowen_supabase_auth_v1: JSON.stringify({ access_token: 'tok-app-side-test' })
+    yowen_supabase_auth_v1: JSON.stringify({ user: { id: 'u_test' }, access_token: 'tok-app-side-test' })
   }, o.ls || {});
   const cfg = { supabaseUrl: 'https://' + FAKE, chatMonitorNotice: !!o.notice };
+  // Exercise the signed-in provider path. A token left on disk after sign-out
+  // no longer authorizes sending queued messages.
+  if (typeof o.notice === 'boolean') {
+    cfg.provider = 'supabase';
+    await ctx.route('**/yowen-supabase.js*', route => route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.YowenSupabaseAuth = { create: () => ({
+        restore: async () => JSON.parse(localStorage.getItem('yowen_session')),
+        subscribe: async listener => { window.authListener = listener; },
+        accessToken: async () => 'tok-app-side-test'
+      }) };`
+    }));
+  }
   await p.addInitScript(([ls, cfg]) => {
     try {
       if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); }

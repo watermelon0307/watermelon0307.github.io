@@ -42,6 +42,7 @@
   let supabaseProviderPromise = null;
   let readyPromise = null;
   let lastAuthenticatedId = "";
+  let pendingLogout = null;
 
   function cloudProvider() {
     if (!supabaseProviderPromise) {
@@ -164,6 +165,7 @@
     };
     if (!writeJson(LS_SESSION, value)) throw new Error("這台裝置無法保存登入狀態，請檢查瀏覽器儲存權限");
     if (supabase) {
+      cancelLogoutCheck();
       cloudAccount = { ...value };
       if (emailTarget(account.login)) { try { localStorage.setItem(LS_LAST_EMAIL, account.login); } catch { /* 存不了就算了 */ } }
     }
@@ -652,7 +654,31 @@
     try { localStorage.setItem(LS_INTENT, stamp); } catch { /* 略過 */ }
     return stamp;
   }
-  function recentIntent() { try { return Date.now() - Number(localStorage.getItem(LS_INTENT) || 0) < 60000; } catch { return false; } }
+  function recentIntent(since) {
+    try {
+      const stamp = Number(localStorage.getItem(LS_INTENT));
+      const age = Date.now() - stamp;
+      return stamp > 0 && stamp >= since && age >= 0 && age < 60000;
+    } catch { return false; }
+  }
+  function cancelLogoutCheck() {
+    if (pendingLogout) clearTimeout(pendingLogout.timer);
+    pendingLogout = null;
+  }
+  function resolveLogout() {
+    const check = pendingLogout;
+    cancelLogoutCheck();
+    if (!check || cloudAccount) return;
+    if (recentIntent(check.since)) {
+      setStatus({ expired: false, offline: "" });
+      resetGate();
+    } else setStatus({ expired: true, offline: "" });
+  }
+  // Supabase 的跨分頁通知可能先於同一裝置的儲存事件。只等候提示文字
+  // 所需的資訊，使用者權限在 SIGNED_OUT 當下就會撤銷。
+  if (supabase) window.addEventListener("storage", event => {
+    if (pendingLogout && event.key === LS_INTENT && recentIntent(pendingLogout.since)) resolveLogout();
+  });
 
   async function logout() {
     const original = cloudAccount;
@@ -773,9 +799,13 @@
       if (!previous) return; // 登出事件可能比登入畫面更早送達。
       clearSession();
       emitLogout(previous);
-      // 自己（或別的分頁）按了登出：回到登入。不是自己登出的（憑證被撤銷、換不到新的）：留在原地，上方提示重新登入
-      if (!previous || recentIntent()) { setStatus({ expired: false, offline: "" }); resetGate(); }
-      else setStatus({ expired: true, offline: "" });
+      cancelLogoutCheck();
+      const since = previous.at || 0;
+      pendingLogout = { since };
+      // If the SDK key has already disappeared, this renderer has observed
+      // the storage changes preceding sign-out, including an explicit intent.
+      if (recentIntent(since) || !readJson(configured.storageKey || "yowen_supabase_auth_v1", null)) resolveLogout();
+      else pendingLogout.timer = setTimeout(resolveLogout, 120);
       return;
     }
     if (!account || !["SIGNED_IN", "TOKEN_REFRESHED", "USER_UPDATED"].includes(event)) return;

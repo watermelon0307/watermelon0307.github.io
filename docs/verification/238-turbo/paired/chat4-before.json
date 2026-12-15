@@ -1,0 +1,108 @@
+{
+ "seed": {
+  "kind": "sqlite",
+  "count": 10000,
+  "ms": 484
+ },
+ "open": {
+  "msgs": 10000,
+  "openMs": 574,
+  "taskMs": 1055,
+  "blockedMs": 552,
+  "loaded": 60,
+  "els": {
+   "all": 3252,
+   "list": 1743,
+   "rows": 60,
+   "bub": 60
+  },
+  "older": {
+   "loaded": 220,
+   "sec": 17.3,
+   "taskMs": 924.3,
+   "frame": {
+    "jump": 160,
+    "n": 420,
+    "p50": 16.7,
+    "p95": 100,
+    "p99": 450,
+    "max": 1350,
+    "over25": 135,
+    "slow": 48,
+    "blocked": 5870
+   },
+   "els": {
+    "all": 7897,
+    "list": 6383,
+    "rows": 220,
+    "bub": 220
+   }
+  },
+  "trimmed": {
+   "loaded": 60,
+   "els": 3257
+  },
+  "type60": {
+   "n": 60,
+   "taskMs": 178,
+   "scriptMs": 90.2,
+   "layoutMs": 3.5,
+   "styleMs": 6
+  },
+  "input60": {
+   "n": 40,
+   "p50": 82.5,
+   "p95": 261,
+   "p99": 298.5
+  },
+  "type300": {
+   "n": 340,
+   "taskMs": 433.5,
+   "scriptMs": 296.7,
+   "layoutMs": 6.9,
+   "styleMs": 14.4
+  },
+  "input300": {
+   "n": 40,
+   "p50": 133.8,
+   "p95": 169.1,
+   "p99": 197.4
+  },
+  "pages": [
+   {
+    "add": 40,
+    "total": 100,
+    "ms": 1119
+   },
+   {
+    "add": 40,
+    "total": 140,
+    "ms": 1075
+   },
+   {
+    "add": 40,
+    "total": 180,
+    "ms": 1081
+   },
+   {
+    "add": 40,
+    "total": 220,
+    "ms": 1096
+   },
+   {
+    "add": 40,
+    "total": 260,
+    "ms": 1529
+   },
+   {
+    "add": 40,
+    "total": 300,
+    "ms": 669
+   }
+  ]
+ },
+ "reloaded": {
+  "count": 10001,
+  "latestUnchanged": true
+ }
+}
