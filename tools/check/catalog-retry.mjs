@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+
+// 部署時清單與設定集可能不同步。重試要保留版別、查詢、閱讀範圍和防劇透。
+export async function checkCatalogRetry(page, origin, shot) {
+  const directory = origin + '/roles/catalog.json';
+  const file = origin + '/docs/characters-persona.md';
+  const storyUrl = origin + '/roles/?type=game&work=persona&edition=P5R&q=Ren&read=story#official_persona_ren';
+  let indexes = 0, texts = 0;
+  await page.route(directory, r => {
+    indexes++;
+    if (indexes === 1) return r.fulfill({status:503});
+    if (indexes === 2) return r.fulfill({json:[]});
+    return r.fallback();
+  });
+  await page.route(file, r => {
+    texts++;
+    if (texts === 1) return r.fulfill({status:200,body:'# 女神異聞錄\n\n## 雨宮蓮\n\n### 故事背景\n'});
+    if (texts === 2) return r.abort('failed');
+    return r.fallback();
+  });
+  await page.goto(storyUrl);
+  const retryList = page.locator('#count button');
+  const retryStory = page.locator('#story button');
+  await retryList.waitFor();
+  assert.equal(await retryList.innerText(),'重新載入圖鑑');
+  assert.equal(texts,0);
+  await shot('retry-library');
+  await retryList.click();
+  await retryList.waitFor();
+  assert.equal(indexes,2);
+  assert.equal(texts,0);
+  await retryList.press('Enter');
+  await retryStory.waitFor();
+  assert.equal(await retryStory.innerText(),'重新載入設定');
+  assert.equal(indexes,3);
+  assert.equal(texts,1);
+  assert.equal(page.url(),storyUrl);
+  assert(await page.locator('#reading').isHidden());
+  assert.equal(await page.locator('#story h3').count(),0);
+  await shot('retry-reading');
+  await retryStory.click();
+  await retryStory.waitFor();
+  assert.equal(texts,2);
+  await retryStory.press('Enter');
+  await page.locator('#story h3').first().waitFor();
+  assert.equal(texts,3);
+  assert.equal(page.url(),storyUrl);
+  assert.equal(await page.locator('#name').innerText(),'雨宮蓮');
+  assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
+  assert(await page.locator('#relations').isHidden());
+  await page.locator('#back').click();
+  assert.equal(await page.locator('#query').inputValue(),'Ren');
+  assert.equal(await page.locator('#work').inputValue(),'女神異聞錄');
+  assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),'P5R');
+  await page.locator('[href="#official_persona_ren"]').click();
+  await page.locator('#story h3').first().waitFor();
+  assert.equal(texts,3);
+  await page.unroute(file);
+  await page.unroute(directory);
+
+  const animeFile = origin + '/docs/characters-violet.md';
+  let attempts = 0;
+  await page.route(animeFile, r=>++attempts === 1 ? r.fulfill({status:503}) : r.fallback());
+  await page.goto(origin+'/roles/?type=anime&work=violet&read=story');
+  await page.locator('#media').waitFor();
+  await page.locator('#guard').click();
+  await page.locator('[href="#official_violet_violet"]').click();
+  await page.locator('#reveal').waitFor();
+  assert.equal(attempts,0);
+  await page.locator('#reveal').click();
+  await retryStory.click();
+  await page.locator('#story h3').first().waitFor();
+  assert.equal(attempts,2);
+  assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
+  await page.locator('#back').click();
+  await page.locator('[href="#official_violet_gilbert"]').click();
+  await page.locator('#reveal').waitFor();
+  assert.equal(await page.locator('#story').textContent(),'');
+  assert(await page.locator('#source').isHidden());
+  await page.locator('#back').click();
+  await page.locator('#guard').click();
+  await page.unroute(animeFile);
+
+  // 同一人物關閉再開時，延遲回來的錯誤不能蓋過新資料。
+  let hold;
+  const held = new Promise(resolve => { hold = resolve; });
+  await page.route(file, hold, { times:1 });
+  const pending = page.waitForRequest(file);
+  await page.goto(storyUrl);
+  await pending;
+  const old = await held;
+  await page.locator('#back').click();
+  await page.locator('[href="#official_persona_ren"]').click();
+  await page.locator('#story h3').first().waitFor();
+  const loaded = await page.locator('#story').innerText();
+  assert.match(loaded,/故事背景/);
+  const finished = page.waitForEvent('requestfinished', r => r === old.request());
+  await old.fulfill({status:503,body:'unavailable'});
+  await finished;
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.equal(await page.locator('#story').innerText(),loaded);
+  assert.equal(await retryStory.count(),0);
+}

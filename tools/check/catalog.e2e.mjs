@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { checkCatalogRetry } from './catalog-retry.mjs';
 const base = new URL('../../', import.meta.url);
 const list = JSON.parse(readFileSync(new URL('roles/catalog.json', base)));
 const worlds = JSON.parse(readFileSync(new URL('roles/worlds.json', base)));
@@ -101,6 +102,9 @@ try {
       await page.close();
       continue;
     }
+    await checkCatalogRetry(page, origin, shot);
+    assert.deepEqual(errors, []);
+    console.log(width+'px 清單及設定重試、分版查詢、只看背景、單張防劇透、快取與舊請求通過');
     const typeTab = type => page.locator('#media button[data-type="'+type+'"]');
     const ageList = group => group.map(c=>'年齡　'+(c.ageText || '本篇歲數待核對'));
     const games = list.filter(c=>c.edition);
