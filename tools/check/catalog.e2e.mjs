@@ -347,6 +347,10 @@ try {
       ['official_spirited_chihiro','荻野千尋','10 歲'],
       ['official_spirited_haku','白龍','外表約 12 歲，白龍的實齡未明'],
       ['official_spirited_kaonashi','無臉男','身世及存在年數未明，沒有可換算的人類年齡'],
+      ['official_kimiuso_kosei','有馬公生','14 歲'],
+      ['official_kimiuso_kaori','宮園薰','國三春天與公生相識時 14 歲，7 月 4 日滿 15 歲（依生日推算）'],
+      ['official_kimiuso_tsubaki','澤部椿','國三，5 月 19 日前 14 歲，生日後 15 歲（依學年推算）'],
+      ['official_kimiuso_watari','渡亮太','國三，4 月 14 日前 14 歲，生日後 15 歲（依學年推算）'],
       ['official_koe_shoya','石田將也','高中三年級，約 17 至 18 歲（依學年推算）'],
       ['official_koe_shoko','西宮硝子','高中三年級，約 17 至 18 歲（依學年推算）'],
       ['official_koe_yuzuru','西宮結絃','國中生，約 14 至 15 歲（依與姊姊的年齡差推算）'],
@@ -461,7 +465,7 @@ try {
       }
       assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
       assert.equal(await page.locator('.card').count(),group.length);
-      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm','spirited','howl','koe'].includes(book)) {
+      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm','spirited','howl','koe','kimiuso'].includes(book)) {
         await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
         await shot('world-'+book);
       }
@@ -610,6 +614,14 @@ try {
         if (name==='白龍') assert.match(background,/記得|想起/);
         if (name==='無臉男') assert.match(background,/藥浴牌[\s\S]*青蛙[\s\S]*丸子[\s\S]*失去了借來的聲音/);
       }
+      if (book === 'kimiuso') {
+        assert.match(excerpt,/電視動畫第 10 集/);
+        assert.doesNotMatch(excerpt,/未寄出的信|為了有一天能和他同台|幼年就曾聽過|螢火蟲|四月的謊言|下一場公演|後續篇章劇透/);
+        if (name==='有馬公生') assert.match(background,/母親[\s\S]*十一歲[\s\S]*櫻花樹[\s\S]*合奏[\s\S]*蕭邦/);
+        if (name==='宮園薰') assert.match(background,/口風琴[\s\S]*聽眾推薦[\s\S]*鬆餅[\s\S]*琴弓[\s\S]*觀眾席/);
+        if (name==='澤部椿') assert.match(background,/隔壁[\s\S]*音樂教室[\s\S]*本壘[\s\S]*公生背著椿/);
+        if (name==='渡亮太') assert.match(background,/足球社[\s\S]*小提琴[\s\S]*地區賽[\s\S]*觀眾席/);
+      }
       if (book === 'koe') {
         assert.match(excerpt,/動畫電影，將也高中的文化祭/);
         assert.doesNotMatch(excerpt,/成人式|成人禮|拍電影|電影製作|二創語氣|對話示例/);
@@ -623,7 +635,7 @@ try {
         if (name==='蘇菲') assert.match(background,/帽子店[\s\S]*老婆婆[\s\S]*早餐[\s\S]*王宮[\s\S]*花/);
         if (name==='卡西法') assert.match(background,/契約[\s\S]*蘇菲[\s\S]*煎早餐[\s\S]*搬家/);
       }
-      if (['jjk','aot','csm','knw','tnk','szm','spirited','howl','koe'].includes(book)) {
+      if (['jjk','aot','csm','knw','tnk','szm','spirited','howl','koe','kimiuso'].includes(book)) {
         assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
         assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
         if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
@@ -682,14 +694,14 @@ try {
       if (['夏油傑','釘崎野薔薇'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
-    const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯'],['霍爾','流星'],['卡西法','流星']]);
-    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3]]) {
+    const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯'],['霍爾','流星'],['卡西法','流星'],['宮園薰','幼年就曾聽過']]);
+    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4]]) {
       const entries = list.filter(c=>c.book===book);
       assert.equal(entries.length,count);
       for (const c of entries) {
         await page.goto(origin+'/roles/?work='+book+'&type=anime&read=story#'+c.id);
         await checkExcerpt(c.name,c.title);
-        if (['szm','spirited','howl','koe'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+        if (['szm','spirited','howl','koe','kimiuso'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
         await everything.click();
         await view(c.name);
         const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});

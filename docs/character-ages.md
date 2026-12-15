@@ -1,10 +1,17 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 284 人。63 張卡列單一歲數，139 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 288 人。64 張卡列單一歲數，142 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [四月是你的謊言](https://watermelon0307.github.io/roles/?work=kimiuso) · 4 位
+
+- **卡片歲數**　[有馬公生](https://watermelon0307.github.io/roles/?work=kimiuso#official_kimiuso_kosei) 14 歲
+- **補充說明**　[宮園薰](https://watermelon0307.github.io/roles/?work=kimiuso#official_kimiuso_kaori)　國三春天與公生相識時 14 歲，7 月 4 日滿 15 歲（依生日推算）
+- **補充說明**　[澤部椿](https://watermelon0307.github.io/roles/?work=kimiuso#official_kimiuso_tsubaki)　國三，5 月 19 日前 14 歲，生日後 15 歲（依學年推算）
+- **補充說明**　[渡亮太](https://watermelon0307.github.io/roles/?work=kimiuso#official_kimiuso_watari)　國三，4 月 14 日前 14 歲，生日後 15 歲（依學年推算）
 
 ## [聲之形](https://watermelon0307.github.io/roles/?work=koe) · 3 位
 

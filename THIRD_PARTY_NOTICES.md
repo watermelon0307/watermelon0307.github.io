@@ -1163,3 +1163,16 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 石田將也 | /avatars/koe-shoya.jpg | [GKIDS 電影劇照，走廊裡的將也](https://gkids.com/wp-content/uploads/2024/10/70_12_00229.jpg) |
 | 西宮硝子 | /avatars/koe-shoko.jpg | [GKIDS 電影劇照，站在窗前的硝子](https://gkids.com/wp-content/uploads/2024/10/main_2.jpg) |
 | 西宮結絃 | /avatars/koe-yuzuru.jpg | [MyAnimeList 西宮結絃人物圖](https://cdn.myanimelist.net/images/characters/10/330472.jpg) |
+
+## 四月是你的謊言｜電視動畫
+
+[角色介紹](https://www.kimiuso.jp/character/)與[配音名單](https://www.kimiuso.jp/staff_cast/)用於核對人名、角色和聲優。依電視動畫[第 1 集](https://www.kimiuso.jp/story/01.html)、[合奏](https://www.kimiuso.jp/story/04.html)、[椿的地區賽](https://www.kimiuso.jp/story/06.html)、[鋼琴比賽前](https://www.kimiuso.jp/story/07.html)至[第 10 集的獨奏](https://www.kimiuso.jp/story/10.html)整理經歷，未採真人電影版。[日文作品條目](https://ja.wikipedia.org/wiki/四月は君の嘘)列公生 14 歲及四人生日與身高。其他三人的年齡依國三學年與生日標記，未按演出日猜測歲數。薰在四月前已知道的事情，依[後續動畫](https://www.kimiuso.jp/story/22.html)及[分集資料](https://en.wikipedia.org/wiki/List_of_Your_Lie_in_April_episodes)另存劇透。人物心理、語氣與示例為二創。
+
+© Naoshi Arakawa, Kodansha / Your lie in April Committee。四張圖分別出自英語發行官網[第 1 集](https://www.yourlieinapril.com/story/01.html)、[第 6 集](https://www.yourlieinapril.com/story/06.html)、[第 7 集](https://www.yourlieinapril.com/story/07.html)、[第 10 集](https://www.yourlieinapril.com/story/10.html)。圖片依來源原檔收錄，僅設定顯示位置。權利歸原權利人，尚未核實另行公開散布許可，不包含於專案程式授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 有馬公生 | /avatars/kimiuso-kosei.jpg | [電視動畫第 10 集・劇照 1](https://www.yourlieinapril.com/assets/img/story/episode/photo/10/photo1.jpg) |
+| 宮園薰 | /avatars/kimiuso-kaori.jpg | [電視動畫第 1 集・劇照 3](https://www.yourlieinapril.com/assets/img/story/episode/photo/01/photo3.jpg) |
+| 澤部椿 | /avatars/kimiuso-tsubaki.jpg | [電視動畫第 6 集・劇照 3](https://www.yourlieinapril.com/assets/img/story/episode/photo/06/photo3.jpg) |
+| 渡亮太 | /avatars/kimiuso-watari.jpg | [電視動畫第 7 集・劇照 1](https://www.yourlieinapril.com/assets/img/story/episode/photo/07/photo1.jpg) |

@@ -2681,5 +2681,72 @@
       "yuzuru": "MyAnimeList 西宮結絃人物圖"
     },
     "imageCredit": "石田將也與西宮硝子採 GKIDS 發行頁的動畫電影劇照，西宮結絃採 MyAnimeList 角色圖，原始幀次待核對"
+  },
+  "kimiuso": {
+    "title": "四月是你的謊言",
+    "en": "Your Lie in April",
+    "credit": "新川直司原作的電視動畫",
+    "author": "新川直司",
+    "dialogues": true,
+    "count": 4,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "kosei",
+      "kaori",
+      "tsubaki",
+      "watari"
+    ],
+    "profiles": {
+      "kosei": {
+        "birthday": "03-28",
+        "cast": "花江夏樹",
+        "height": "165 公分"
+      },
+      "kaori": {
+        "birthday": "07-04",
+        "cast": "種田梨沙",
+        "height": "157 公分"
+      },
+      "tsubaki": {
+        "birthday": "05-19",
+        "cast": "佐倉綾音",
+        "height": "155 公分"
+      },
+      "watari": {
+        "birthday": "04-14",
+        "cast": "逢坂良太",
+        "height": "170 公分"
+      }
+    },
+    "ageNotes": {
+      "kaori": "國三春天與公生相識時 14 歲，7 月 4 日滿 15 歲（依生日推算）",
+      "tsubaki": "國三，5 月 19 日前 14 歲，生日後 15 歲（依學年推算）",
+      "watari": "國三，4 月 14 日前 14 歲，生日後 15 歲（依學年推算）"
+    },
+    "portraitFocus": {
+      "kosei": 60,
+      "kaori": 49,
+      "tsubaki": 60,
+      "watari": 47
+    },
+    "sources": {
+      "kosei": "https://www.yourlieinapril.com/assets/img/story/episode/photo/10/photo1.jpg",
+      "kaori": "https://www.yourlieinapril.com/assets/img/story/episode/photo/01/photo3.jpg",
+      "tsubaki": "https://www.yourlieinapril.com/assets/img/story/episode/photo/06/photo3.jpg",
+      "watari": "https://www.yourlieinapril.com/assets/img/story/episode/photo/07/photo1.jpg"
+    },
+    "labels": {
+      "kosei": "電視動畫第 10 集・劇照 1",
+      "kaori": "電視動畫第 1 集・劇照 3",
+      "tsubaki": "電視動畫第 6 集・劇照 3",
+      "watari": "電視動畫第 7 集・劇照 1"
+    },
+    "imageCredit": "頭像取自電視動畫英語官網分集劇照，收錄時點至第 10 集演奏結束。生日、身高參照日文作品資料，學年推算的歲數另行標註",
+    "reveals": {
+      "kaori": "薰在幼年就曾聽過有馬公生彈琴。她為了有一天能和他同台，選擇了小提琴。升上同一所國中後，她仍遲遲沒能上前打招呼。四月時，她對椿說喜歡渡亮太，藉著請椿介紹渡給自己認識，才找到走進這群朋友之間、接近公生的機會。這份心意與早年的經歷都只屬於她本人，這場比賽時的公生、椿與渡並沒有聽她說明整件事。"
+    }
   }
 }
