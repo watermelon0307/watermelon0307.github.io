@@ -5,6 +5,8 @@ const norm = s => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 const github = 'https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/';
 const books = new Map(), groups = new Map();
 const relations = $('relations'), trail = [];
+const guardKey = 'warmth.roles.hideSpoilers';
+let guarded = false;
 let cards = [], shown = 20, active = '', fromList = false;
 
 function el(tag, text, cls) {
@@ -38,7 +40,8 @@ function card(c) {
   const cover = el('div', '', 'cover'), caption = el('div', '', 'caption');
   caption.append(el('small', c.title), el('h2', c.name));
   cover.append(avatar(c), caption);
-  link.append(cover, tags(c.tags.slice(0, 2)));
+  link.append(cover);
+  if (!guarded) link.append(tags(c.tags.slice(0, 2)));
   return link;
 }
 function series(group) {
@@ -66,7 +69,7 @@ function display(append = false) {
   const term = norm(query.value.trim());
   const directory = !term && !work.value;
   const list = directory ? Array.from(groups.values()) : cards.filter(c => (!work.value || work.value === c.title) &&
-    (!term || [c.name, c.title, ...c.aliases, ...c.tags].some(s => norm(s).includes(term))));
+    (!term || [c.name, c.title, ...c.aliases, ...(guarded ? [] : c.tags)].some(s => norm(s).includes(term))));
   if (term) {
     const weight = c => norm(c.name) === term ? 0 : c.aliases.some(a => norm(a) === term) ? 1 : 2;
     list.sort((a, b) => weight(a) - weight(b));
@@ -139,7 +142,7 @@ async function load(url) {
   if (!response.ok) throw Error(response.status);
   return response.text();
 }
-async function route(restore) {
+async function route(restore, reveal = false) {
   const c = cards.find(r => '#' + r.id === location.hash);
   if (!c) {
     active = '';
@@ -151,6 +154,10 @@ async function route(restore) {
     return;
   }
   active = c.id;
+  const masked = guarded && !reveal;
+  $('protected').hidden = !masked;
+  $('story').hidden = $('source').hidden = masked;
+  $('story').replaceChildren();
   $('previous').hidden = !trail.length;
   relations.open = false;
   relations.hidden = true;
@@ -160,18 +167,21 @@ async function route(restore) {
   name.id = 'name';
   const sameWork = el('a', '查看同作 ' + groups.get(c.title).length + ' 位角色 ›', 'same-work');
   sameWork.href = '?work=' + encodeURIComponent(c.book);
-  details.append(el('small', c.title + (c.brief ? ' · 二創簡介' : ' · 二創')), name, tags(c.tags), sameWork);
+  details.append(el('small', c.title + (c.brief ? ' · 二創簡介' : ' · 二創')), name);
+  if (!masked) details.append(tags(c.tags));
+  details.append(sameWork);
   $('bio').replaceChildren(avatar(c), details);
   const file = 'characters-' + c.book + '.md';
   $('source').textContent = c.brief ? '簡介原文 ↗' : '設定集原文 ↗';
   $('source').href = github + file + '#' + encodeURIComponent(c.name);
-  $('story').textContent = '正在載入故事…';
   if (!reader.open) reader.showModal();
   else $('back').focus({preventScroll:true});
   reader.scrollTop = 0;
+  if (masked) return;
+  $('story').textContent = '正在載入故事…';
   try {
     if (!books.has(file)) books.set(file, await load('../docs/' + file));
-    if (active !== c.id) return;
+    if (active !== c.id || $('story').hidden) return;
     const section = books.get(file).split(/^## /m).slice(1).find(s => s.split('\n')[0].trim() === c.name);
     if (!section) throw Error('missing profile');
     $('story').replaceChildren(story(section, c));
@@ -181,7 +191,7 @@ async function route(restore) {
       $(restore.anchor)?.focus({preventScroll:true});
     }
   } catch {
-    if (active === c.id) $('story').textContent = '暫時讀不到故事。請點右上角的連結閱讀原文。';
+    if (active === c.id && !$('story').hidden) $('story').textContent = '暫時讀不到故事。請點右上角的連結閱讀原文。';
   }
 }
 function closeReader() {
@@ -190,6 +200,12 @@ function closeReader() {
     history.replaceState(null, '', location.pathname + location.search);
     route();
   }
+}
+function setGuard(value) {
+  guarded = value;
+  $('guard').setAttribute('aria-pressed', String(value));
+  query.placeholder = value ? '姓名、別名或作品' : '姓名、別名、作品或標籤';
+  display();
 }
 async function init() {
   cards = JSON.parse(await load('catalog.json'));
@@ -207,6 +223,11 @@ async function init() {
   $('reset').onclick = () => { work.value = query.value = ''; syncWork(); query.focus(); };
   $('more').onclick = () => { shown += 20; display(true); };
   $('back').onclick = closeReader;
+  $('guard').onclick = () => {
+    setGuard(!guarded);
+    try { localStorage.setItem(guardKey, guarded ? '1' : '0'); } catch {}
+  };
+  $('reveal').onclick = () => route(null, true);
   $('previous').onclick = () => {
     const prev = trail.pop();
     if (!prev) return;
@@ -215,7 +236,8 @@ async function init() {
   };
   reader.oncancel = e => { e.preventDefault(); closeReader(); };
   window.addEventListener('hashchange', () => { trail.length = 0; route(); });
-  display();
+  try { guarded = localStorage.getItem(guardKey) === '1'; } catch {}
+  setGuard(guarded);
   route();
 }
 init().catch(() => {

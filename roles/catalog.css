@@ -19,7 +19,13 @@ h1, h2, h3 { font-family: "Noto Serif TC","Songti TC",serif; margin: 0; letter-s
 h1 { font-size: clamp(30px,4vw,44px) }
 #total, #source { color: var(--gold); font-size: 14px }
 .note, .info, small, footer { color: var(--dim); font-size: 14px }
-.note { margin: 8px 0 22px }
+.note { margin: 8px 0 18px; display: flex; align-items: center; gap: 12px; justify-content: space-between }
+.note p { margin: 0 }
+#guard, #reveal { padding: 9px 14px; border: 1px solid #58708b; border-radius: 22px; flex: none }
+#guard[aria-pressed=true] { background: var(--gold); color: #101925; border-color: var(--gold) }
+#guard[aria-pressed=true]::before { content: '✓ '; font-weight: bold }
+#protected { padding: 10px 0 0; border-top: 1px solid var(--line); color: var(--dim); text-align: center }
+#reveal { color: var(--gold); border-color: var(--gold) }
 label, select { border-radius: 12px; border: 1px solid #42566d; background: #172638; height: 50px; padding: 0 15px }
 label, input { flex: 1; min-width: 0 }
 input:focus { outline: 0 }

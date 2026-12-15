@@ -135,6 +135,46 @@ try {
       await page.locator('#reset').click();
       assert.equal(await page.locator('.series').count(),works.size);
     }
+    const guard = page.locator('#guard');
+    const suppressed = async name => {
+      await page.locator('dialog[open] #reveal').waitFor();
+      assert.equal(await page.locator('#name').innerText(),name);
+      assert.equal(await page.locator('.tags, #story > *, #people a').count(),0);
+      for (const id of ['#relations','#story','#source']) assert(await page.locator(id).isHidden());
+    };
+    await guard.click();
+    await search.fill('白貓少卿');
+    assert.equal(await page.locator('.card').count(),0);
+    const requests = [];
+    page.on('request', request => {
+      if (request.url().includes('/docs/characters-')) requests.push(request.url());
+    });
+    await page.goto(origin + '/roles/?work=dali#official_dali_libing');
+    await suppressed('李餅');
+    await shot('guard');
+    assert.equal(await guard.getAttribute('aria-pressed'),'true');
+    assert.equal(requests.length,0);
+    await page.locator('#reveal').click();
+    await view('李餅');
+    assert.equal(requests.length,1);
+    await page.locator('#relations summary').click();
+    await page.locator('#people a').first().click();
+    await suppressed('陳拾');
+    await page.locator('#previous').click();
+    await suppressed('李餅');
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({state:'hidden'});
+    await page.locator('.card').first().click();
+    await suppressed('李餅');
+    await page.locator('#back').click();
+    await guard.click();
+    await page.reload();
+    await page.waitForSelector('.card .tags');
+    assert.equal(await guard.getAttribute('aria-pressed'),'false');
+    await search.fill('白貓少卿');
+    await page.locator('.card').click();
+    await view('李餅');
+    console.log(width + 'px 隱藏劇透、重載、跳過正文請求、只展開一位、切換角色及恢復標籤搜尋通過');
     assert.deepEqual(errors, []);
     console.log(width + 'px 免登入直連、劇照、姓名與別名、同名、' + works.size + ' 部作品人數、同作連結、關係跳轉與返回焦點、簡介、返回、載入更多及缺圖通過');
     await page.close();
