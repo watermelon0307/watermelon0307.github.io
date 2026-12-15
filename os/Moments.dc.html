@@ -14,7 +14,7 @@
 <script src="favorites.js"></script>
 <script src="bridge.js" data-page="Moments"></script>
 <script src="adapters.js"></script>
-<script src="char-alts.js"></script><script src="alts-moments.js"></script><script src="moments-stories.js"></script><script src="moments-live.js"></script><!-- 角色的小號在朋友圈出沒（發動態、按讚留言、「這是誰的小號？」）；moments-live：好友名單換成 App 裡真的角色、接上角色寫的朋友圈 -->
+<script src="char-alts.js"></script><script src="alts-moments.js"></script><script src="moments-stories.js"></script><script src="moments-feed.js"></script><script src="moments-live.js"></script><!-- 角色的小號在朋友圈出沒（發動態、按讚留言、「這是誰的小號？」）；moments-live：好友名單換成 App 裡真的角色、接上角色寫的朋友圈 -->
 <script src="lib/dc-runtime.js"></script>
 <script src="ime/ime.js"></script><!-- 內建輸入法（注音、拼音、手寫、日文、韓文）：共用一份，接在下面的 KB_IME 那一行 -->
 </head>
@@ -1577,9 +1577,39 @@ class Component extends DCLogic {
     d.unread = 2;
     return d;
   }
-  persist() { clearTimeout(this._svT); this._svT = this.later(300, () => { try { const l = this.ls(); if (l) l.setItem('warmth.moments', JSON.stringify(this.state.data)); } catch (e) { this.flash('裝置空間不夠，最近的變更沒存到'); } }); }
+  background() {
+    try { return window.top.YWMomentsFeed; } catch { return null; }
+  }
+  followBackground(data) {
+    const policy=this.background(), bg=policy?.backgroundEnabled?.(), prefs=policy?.backgroundPreference?.();
+    if (bg==null || (bg===data.cfg.bg && (!prefs || (prefs.mode===data.cfg.mode && prefs.per===this._followedPer)))) return data;
+    this._followedPer=prefs?.per;
+    const cfg={...data.cfg,bg};
+    if (prefs) {
+      cfg.mode=prefs.mode;
+      if (prefs.per) cfg.per=this.__livePreferences?.(prefs.per) || {...prefs.per};
+    }
+    return {...data,cfg};
+  }
+  persist() {
+    clearTimeout(this._svT);
+    this._svT = this.later(300, () => {
+      if (this._oldOwner || !window.WOS.isCurrentProfile()) return;
+      try { this.ls().setItem('warmth.moments', JSON.stringify(this.followBackground(this.state.data))); }
+      catch { this.flash('裝置空間不夠，最近的變更沒存到'); }
+    });
+  }
   setData(fn) { this.setState((s) => ({ data: fn(s.data) })); this.persist(); }
-  cfgSet(k, v) { this.setData((d) => Object.assign({}, d, { cfg: Object.assign({}, d.cfg, { [k]: v }) })); }
+  cfgSet(k, v) {
+    if (!['bg','mode','per'].includes(k)) { this.setData(d => ({ ...d, cfg: { ...d.cfg, [k]: v } })); return; }
+    if (this._oldOwner || !window.WOS.isCurrentProfile()) return;
+    const d=this.state.data;
+    if (!this.storeMoments({ ...d, cfg: { ...d.cfg, [k]: v } }, null, null, true) && ((k==='bg' && !v) || k!=='bg')) {
+      this.background()?.pauseBackground?.();
+      this.setState(s=>({data:{...s.data,cfg:{...s.data.cfg,bg:false}}}));
+      this.flash('已暫停本次背景更新，裝置無法儲存設定，請清理空間後再試');
+    }
+  }
   post(id) {
     const post = this.state.data.posts.find(p => p.id === id);
     return post && WarmthMomentsStories.isCurrent(post, Date.now()) ? post : null;
@@ -1630,7 +1660,16 @@ class Component extends DCLogic {
     this._tok = this.lsGet('warmth.tokens'); this._sv = this.lsGet('warmth.neon.save'); this._cz = this.lsGet('warmth.neon.citizen');
     this._seq = this.state.data.seq || 50;
     this.scheduleExpiry();
+    const follow = () => {
+      if (this._oldOwner || this.menuUnmounted || !window.WOS.isCurrentProfile()) return;
+      this.setState(s => {
+        const data=this.followBackground(s.data);
+        return data===s.data ? null : {data};
+      });
+    };
+    this._offBackground = window.WOS.listenHost('yw:moments-background', follow);
     this._unbindClock = window.WOS.bindHost(() => {
+      follow();
       this._attached = true;
       this.syncClocks();
       return () => { this._attached = false; this.syncClocks(); };
@@ -1687,7 +1726,7 @@ class Component extends DCLogic {
     this.setState(patch);
     this.scheduleExpiry();
   }
-  componentWillUnmount() { this.menuUnmounted = true; if (this.unregisterMoment) this.unregisterMoment(); clearTimeout(this._expiryTimer); this._offVisibility?.(); this._stopClock?.(); this._unbindClock?.(); clearInterval(this._pl); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); this.stopSynth(); }
+  componentWillUnmount() { this.menuUnmounted = true; if (this.unregisterMoment) this.unregisterMoment(); clearTimeout(this._expiryTimer); this._offVisibility?.(); this._offBackground?.(); this._stopClock?.(); this._unbindClock?.(); clearInterval(this._pl); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); this.stopSynth(); }
   rel(at) {
     const m = Math.floor(Math.max(0, this.state.now - at) / 60000);
     if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前';
@@ -1711,7 +1750,7 @@ class Component extends DCLogic {
     }
   }
   tick(first) {
-    const d = this.state.data, c = d.cfg; if (!c.bg) return;
+    const d = this.state.data, c = d.cfg; if (!c.bg || this.background()?.backgroundEnabled?.()===false) return;
     if (!first && Math.random() > [0.05, 0.1, 0.18][c.freq]) { if (Math.random() < 0.08) this.npcVisit(); return; }
     this.npcPost(false);
   }
@@ -1719,7 +1758,7 @@ class Component extends DCLogic {
   npcPost(force) {
     const d = this.state.data, c = d.cfg, w = this.world();
     const now0 = Date.now(), lastBy = d.lastBy || {}, ua = d.usedAt || {};
-    const pool = this.NPCS.filter((k) => !d.muted[k] && (c.mode === 0 || (c.per[k] && c.per[k].on)) && (force || !lastBy[k] || now0 - lastBy[k] > 15 * 60000));
+    const pool = this.NPCS.filter((k) => (force || (this.TPL[k]?.length && this.__autoAllowed?.(k) !== false)) && !d.muted[k] && (c.mode === 0 || (c.per[k] && c.per[k].on)) && (force || !lastBy[k] || now0 - lastBy[k] > 15 * 60000));
     const cands = [];
     pool.forEach((k) => {
       const L = this.TPL[k] || [], u = ua[k] || {};
@@ -1769,10 +1808,15 @@ class Component extends DCLogic {
     const d = this.state.data, c = d.cfg, lim = [3, 30, 3650][c.range] * 86400000, now = Date.now();
     const mine = d.posts.filter((p) => p.by === 'me' && WarmthMomentsStories.isCurrent(p, now) && now - p.at < lim && p.vis !== 2);
     if (!mine.length) return;
-    const p = mine[Math.floor(Math.random() * mine.length)], k = this.NPCS.filter((x) => p.hide.indexOf(x) < 0 && p.seen.indexOf(x) < 0 && !d.muted[x])[0];
+    const p = mine[Math.floor(Math.random() * mine.length)], k = this.NPCS.find(x=>p.hide.indexOf(x) < 0 && p.seen.indexOf(x) < 0 && !d.muted[x] && this.__autoAllowed?.(x) !== false);
     if (!k) return;
     this.patch(p.id, (x) => ({ seen: x.seen.concat([k]) }));
-    if (Math.random() < 0.4) this.later(1500, () => this.react(p.id, k, '', null, true));
+    if (Math.random() < 0.4) {
+      const signal=this.background()?.backgroundSignal?.();
+      this.later(1500, () => {
+        if (!signal?.aborted && this.state.data.cfg.bg && this.__autoAllowed?.(k) !== false) this.react(p.id, k, '', null, true);
+      });
+    }
   }
   react(id, by, text, to, rel) {
     const s = this.state, post = this.post(id);
@@ -1786,9 +1830,14 @@ class Component extends DCLogic {
       notes: [{ id: nid, by, like, text: to ? '回覆 ' + this.WHO[to].who + '：' + text : text, at: Date.now(), post: id, rel }].concat(d.notes).slice(0, 120)
     }));
   }
-  say(id, by, text, to, rel, at) {
-    this.later(Math.max(0, at - 1300), () => { if (this.post(id)) this.setState((st) => ({ typing: Object.assign({}, st.typing, { [id]: by }) })); });
-    this.later(at, () => this.react(id, by, text, to, rel));
+  say(id, by, text, to, rel, at, allowed) {
+    this.later(Math.max(0, at - 1300), () => {
+      if (this.post(id) && (!allowed || allowed())) this.setState(st=>({typing:{...st.typing,[id]:by}}));
+    });
+    this.later(at, () => {
+      if (!allowed || allowed()) this.react(id, by, text, to, rel);
+      else if (this.state.typing[id] === by) this.setState(st=>({typing:{...st.typing,[id]:null}}));
+    });
   }
   reactToMine(p) {
     const d = this.state.data, c = d.cfg, see = this.NPCS.filter((k) => p.hide.indexOf(k) < 0 && !d.muted[k]);
@@ -2015,7 +2064,9 @@ class Component extends DCLogic {
     this._draftId = null;
     this.setState({ comp: false, cd: null, csub: '', cpv: false, kbT: '', kb: Object.assign({}, this.state.kb, { on: false, panel: '' }) });
   }
-  storeMoments(next, previous, post) {
+  storeMoments(next, previous, post, preference = false) {
+    const changesBackground = preference;
+    if (!changesBackground) next=this.followBackground(next);
     try {
       if (this._oldOwner || this._attached === false || !window.WOS.isCurrentProfile()) throw new Error('帳號已變更，請重新開啟朋友圈');
       const storage = this.ls(), key = 'warmth.moments';
@@ -2033,6 +2084,8 @@ class Component extends DCLogic {
       this.flash('無法寫入本機：' + (error?.name === 'QuotaExceededError' ? '儲存空間不足' : error?.message || '請再試一次'));
       return false;
     }
+    if (changesBackground) this.background()?.refreshBackground?.();
+    clearTimeout(this._svT);
     this.setState({ data: next });
     return true;
   }

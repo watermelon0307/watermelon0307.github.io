@@ -1,0 +1,167 @@
+{
+  "base": "851c0cc2040251ad6879f807568153bcf75ab5a6",
+  "scenario": "Local Chromium + SQLite, a deliberately late model result. No external provider. Counts are per scenario for one controlled, overdue character. The quota failure test blocks only the preference write, so saved:true after failing to switch off records the old disk value.",
+  "before": {
+    "immediate": false,
+    "disabled": {
+      "calls": 1,
+      "aborted": 0,
+      "posts": 0
+    },
+    "cancelled": {
+      "calls": 1,
+      "aborted": 0,
+      "posts": 1
+    },
+    "duringInput": 1,
+    "success": {
+      "calls": 1,
+      "aborted": 0,
+      "posts": 1
+    },
+    "revoked": {
+      "calls": 1,
+      "aborted": 0,
+      "posts": 1
+    },
+    "errors": []
+  },
+  "after": {
+    "immediate": true,
+    "disabled": {
+      "calls": 0,
+      "aborted": 0,
+      "posts": 0
+    },
+    "cancelled": {
+      "calls": 1,
+      "aborted": 1,
+      "posts": 0
+    },
+    "duringInput": 0,
+    "success": {
+      "calls": 1,
+      "aborted": 0,
+      "posts": 1
+    },
+    "revoked": {
+      "calls": 1,
+      "aborted": 0,
+      "posts": 0
+    },
+    "edge": {
+      "peer": true,
+      "full": {
+        "calls": 0,
+        "aborted": 0,
+        "posts": 0,
+        "saved": true
+      },
+      "onFailure": {
+        "background": false,
+        "saved": false
+      },
+      "excluded": {
+        "calls": 0,
+        "aborted": 0,
+        "posts": 0
+      },
+      "excludedLater": {
+        "calls": 1,
+        "aborted": 1,
+        "posts": 0
+      },
+      "stale": {
+        "calls": 1,
+        "aborted": 1,
+        "posts": 0
+      }
+    },
+    "errors": []
+  },
+  "automaticCases": [
+    "a disabled timeline neither contacts a provider nor consumes scheduling allowance",
+    "late shell result after toggle",
+    "late shell result after permission",
+    "late shell result after remove",
+    "late shell result after per-alt",
+    "late shell result after logout",
+    "a delayed automatic post can pause without blocking an explicit post",
+    "a manually requested draft remains available when background posts are off",
+    "a late automatic comment is discarded even if its provider ignores cancellation",
+    "invalid storage fails closed, logout is terminal, local pause survives reconciliation"
+  ],
+  "proactiveAssertions": 58,
+  "momentsAssertions": 84,
+  "firstPassExitCodes": {
+    "background.e2e.mjs": 0,
+    "lifecycle.e2e.mjs": 0,
+    "media.e2e.mjs": 0,
+    "moments.e2e.mjs": 1,
+    "proactive.e2e.mjs": 0,
+    "hidden.e2e.mjs": 0,
+    "events.e2e.mjs": 0,
+    "archive.e2e.mjs": 0,
+    "forum-menu.e2e.mjs": 0,
+    "home-menu.e2e.mjs": 0,
+    "windows.e2e.mjs": 0,
+    "account-storage.e2e.mjs": 0,
+    "writer-handover.e2e.mjs": 0,
+    "restore.e2e.mjs": 0,
+    "session.e2e.mjs": 0
+  },
+  "firstPassFailure": "Switching to individual permissions restored removed template entries in the settings object. After the roster filter fix, repeated all four Moments scripts and account, visibility and event tests.",
+  "afterFixExitCodes": {
+    "moments.e2e.mjs": 0,
+    "background.e2e.mjs": 0,
+    "lifecycle.e2e.mjs": 0,
+    "media.e2e.mjs": 0,
+    "account-storage.e2e.mjs": 0,
+    "hidden.e2e.mjs": 0,
+    "events.e2e.mjs": 0
+  },
+  "nodeExitCodes": {
+    "tasks.test.mjs": 0,
+    "runtime.test.mjs": 0,
+    "weather.test.mjs": 0,
+    "home-ready.test.mjs": 0,
+    "theme-documents.test.mjs": 0,
+    "bottle-store.test.mjs": 0,
+    "account-storage.test.mjs": 0,
+    "diagnostics.test.mjs": 0,
+    "offline.test.mjs": 0,
+    "world.test.mjs": 0,
+    "world-hits.test.mjs": 0,
+    "group-turns.test.mjs": 0,
+    "group-memory.test.mjs": 0,
+    "chat-quality.test.mjs": 0,
+    "branch-rows.test.mjs": 0,
+    "cycle.test.mjs": 0,
+    "library-release.test.mjs": 0,
+    "publication.test.mjs": 0,
+    "chat-queue.test.mjs": 0,
+    "cloud-save.test.mjs": 0,
+    "summary.test.mjs": 0,
+    "transfer.test.mjs": 0,
+    "portrayals.test.mjs": 0,
+    "engine.test.mjs": 0,
+    "order.test.mjs": 0,
+    "l2d-emotion.test.js": 0,
+    "yw-stage-drivers.test.js": 0,
+    "resources.test.mjs": 0,
+    "restore-login.test.mjs": 0,
+    "settlement.test.mjs": 0,
+    "yw-relay.test.mjs": 0,
+    "automatic.test.mjs": 0
+  },
+  "sha256": {
+    "os/Moments.dc.html": "232ffa819d93745fc52941f8f6d61030c6692e6d6d31a3929c739da89c648edc",
+    "os/moments-live.js": "d99dc8b67ba203bcdee7436ff7f49722742b65f155137bb6f39767e855026dfb",
+    "os/moments-feed.js": "0dc1f75b4db3a5aa251a1f4166ec41f85bdb068fded19f38d11a4652d6977add",
+    "os/char-alts.js": "d0ee07d70b8cf8889fa4654892cb2ad71bf3841ca48fbb88d56d1af25888ab85",
+    "os/alts-moments.js": "415b226fddbd7daa5bd5454c5bf6290f4be1ff532ef4c931dc84d13831464a36",
+    "index.app.js": "79989ba926ceb4c0b231a0ae8fae7a3e6250e0dcc7dd00f46f80e89a97860775",
+    "tools/moments-test/automatic.test.mjs": "dca11b804956dc7c18df30b3e50c0cd06e9c3d3dbc7d5f370232caad47f1910d",
+    "tools/moments-test/background.e2e.mjs": "f7731e141068c55b2fa66544f0db852bf08b4b815e357107788dd52cb8dbbaee"
+  }
+}

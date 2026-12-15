@@ -88,13 +88,26 @@
   }
   function uncatch(id) { return edit(function (db) { db.alts.forEach(function (a) { if (a.id === id) a.caught = 0; }); Object.keys(db.pend).forEach(function (c) { if (db.pend[c] && db.pend[c].id === id) delete db.pend[c]; }); }); }
   function known(a) { return !!a && (!a.secret || !!a.caught); }   // 使用者知不知道這是誰的帳號
-  function enqueue(id, text) { return edit(function (db) { db.queue.push({ id: newId(), alt: id, text: String(text || '').slice(0, 600), at: Date.now() }); }); }
+  function enqueue(id, text, author) {
+    return edit(function (db) {
+      var item={id:newId(),alt:id,text:String(text||'').slice(0,600),at:Date.now()};
+      if (author) item.automaticAuthor=author;
+      db.queue.push(item);
+    });
+  }
   function takeQueue(receive) {
-    var pending = load().queue;
+    var db = load(), pending = db.queue;
     if (!pending.length) return [];
     // Keep the old no-argument API. A timeline can commit its batch first,
     // then acknowledge only the entries it actually saved.
-    var batch = receive ? pending.filter(function (x) { return x && x.id && x.alt && x.text; }).slice(0, 50) : pending;
+    var batch = receive ? pending.filter(function (x) {
+      if (!x || !x.id || !x.alt || !x.text) return false;
+      // Explicit posts and older queue entries remain deliverable. Pause
+      // autonomous ones until this same author may publish again.
+      if (!x.automaticAuthor) return true;
+      var alt = db.alts.find(a=>a.id===x.alt);
+      return alt?.cid===x.automaticAuthor && canPost(alt);
+    }).slice(0, 50) : pending;
     if (!batch.length || (receive && !receive(batch))) return [];
     var accepted = new Set(batch.map(function (item) { return item.id; }));
     return edit(function (db) {
@@ -186,6 +199,7 @@
   function shellApi(p, o) {
     o = o || {};
     var init = o.body !== undefined ? { method: o.method || 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o.body) } : { method: o.method || 'GET' };
+    if (o.signal) init.signal=o.signal;
     return root.WarmthOS.fetch(p, init).then(function (r) {
       return r.text().then(function (t) {
         var d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
@@ -200,8 +214,8 @@
     return null;
   }
   function api(p, o) { var W = WOS(); return W ? W.api(p, o) : Promise.reject(new Error('要從餘溫主畫面打開，才能用你的 AI')); }
-  function ready() {
-    return api('/api/providers').then(function (r) {
+  function ready(signal) {
+    return api('/api/providers',signal ? {signal} : undefined).then(function (r) {
       var a = r && r.active;
       if (!a || !a.provider || a.provider === 'mock') throw new Error('還沒設定 AI：先到「設定 → AI 設定」選一個模型');
     });
@@ -279,8 +293,39 @@
       '4. 不要提到你是 AI，也不要解釋規則。'
     ].join('\n').replace(/\n{3,}/g, '\n\n');
   }
-  function ask(system, prompt, maxTokens) {
-    return ready().then(function () { return api('/api/ai/design', { body: { system: String(system).slice(0, 8000), prompt: String(prompt).slice(0, 3900), maxTokens: maxTokens || 500 } }); }).then(function (r) {
+  // Manual writing has no guard. Automatic posts and comments keep the
+  // permission from the moment they were scheduled, including its signal.
+  function canPost(a) {
+    try {
+      if (!a || a.where?.moments===false || root.WOS?.isCurrentProfile?.()===false ||
+          root.top?.YWIdn?.isCurrent?.()===false) return false;
+      const feed=root.top?.YWMomentsFeed;
+      if (feed?.canPostAs) return feed.canPostAs(a.cid);
+      if (root.top?.WarmthMomentsFeed || feed?.backgroundEnabled?.()===false) return false;
+      return JSON.parse(root.localStorage.getItem('warmth.moments')||'null')?.cfg?.bg!==false;
+    } catch { return false; }
+  }
+  function automaticPost(a,active) {
+    const signal=root.top?.YWMomentsFeed?.backgroundSignal?.();
+    function allowed() {
+      if (signal?.aborted || (active && !active())) return false;
+      const next=get(a.id);
+      return next?.cid===a.cid && canPost(next);
+    }
+    return {signal,allowed};
+  }
+  function check(guard) {
+    if (guard && !guard.allowed()) throw new DOMException('背景更新已暫停','AbortError');
+  }
+  async function ask(system, prompt, maxTokens, guard) {
+    check(guard);
+    const signal=guard?.signal;
+    await ready(signal);
+    check(guard);
+    const body={system:String(system).slice(0,8000),prompt:String(prompt).slice(0,3900),maxTokens:maxTokens||500};
+    if (guard) { body.priority='low'; body.timeoutMs=120000; }
+    return api('/api/ai/design',{body,signal}).then(function (r) {
+      check(guard);
       var t = String((r && r.text) || '').trim();
       if (!t) throw new Error('AI 沒有回話，再試一次');
       return t;
@@ -292,21 +337,21 @@
     return t.trim();
   }
   /** 小號發一則朋友圈動態 → 文字 */
-  function writePost(a, hint) {
+  function writePost(a, hint, guard) {
     return ctx(a.cid).then(function (cx) {
       var h = new Date().getHours(), when = h < 5 ? '深夜' : h < 11 ? '早上' : h < 14 ? '中午' : h < 18 ? '下午' : h < 22 ? '晚上' : '深夜';
       return ask(sys(a, cx) + '\n\n現在是' + when + '。你要用這個小號在朋友圈隨手發一則動態（20 到 90 字），像真的在過生活：可以是近況、心情、吐槽、碎碎念，也可以隱約跟你最近和對方的事有關。只輸出動態內容本身。',
-        (hint ? '這次想發的方向：' + clip(hint, 80) + '\n' : '') + '用「' + a.nick + '」的口吻發一則。', 400);
+        (hint ? '這次想發的方向：' + clip(hint, 80) + '\n' : '') + '用「' + a.nick + '」的口吻發一則。', 400, guard);
     }).then(function (t) { t = bare(t, a); if (!t) throw new Error('AI 沒有寫出內容，再試一次'); return t.slice(0, 400); });
   }
   /** 小號在朋友圈留言 → 文字。post＝動態內容；reply＝對方回覆小號的那句話；own＝這則動態是小號自己發的 */
-  function writeComment(a, post, reply, own) {
+  function writeComment(a, post, reply, own, guard) {
     return ctx(a.cid).then(function (cx) {
       var what = own ? '對方（就是平常跟你聊天的那個人，但對方' + (a.caught ? '已經認出這個帳號是你' : '不知道這個帳號是你') + '）在你用小號發的動態底下留言了。回一句（5 到 40 字）。'
         : reply ? '你用這個小號偷偷關注著對方（就是平常跟你聊天的那個人）。對方在自己的動態底下回覆了你的小號。回一句（5 到 40 字）。'
           : '你用這個小號偷偷關注著對方（就是平常跟你聊天的那個人）。對方剛在朋友圈發了一則動態，你忍不住用小號在底下留一句話（5 到 40 字）。';
       return ask(sys(a, cx) + '\n\n' + what + '只輸出留言本身，不要加名字開頭。',
-        (own ? '你的動態：「' : '對方的動態：「') + clip(post, 300) + '」' + (reply ? '\n對方' + (own ? '留言' : '回覆你') + '：「' + clip(reply, 120) + '」' : ''), 300);
+        (own ? '你的動態：「' : '對方的動態：「') + clip(post, 300) + '」' + (reply ? '\n對方' + (own ? '留言' : '回覆你') + '：「' + clip(reply, 120) + '」' : ''), 300, guard);
     }).then(function (t) { t = bare(t, a); if (!t) throw new Error('AI 沒有寫出內容'); return t.slice(0, 120); });
   }
   function parseJSON(t) { var i = t.indexOf('{'), j = t.lastIndexOf('}'); try { return JSON.parse(i >= 0 && j > i ? t.slice(i, j + 1) : t); } catch (e) { return null; } }
@@ -371,7 +416,7 @@
         var ms = (a.log || []).filter(function (l) { return l.k === 'moments'; }).map(function (l) { return l.at; })
           .concat(db.queue.filter(function (q) { return q.alt === a.id; }).map(function (q) { return q.at; }));
         var last = ms.length ? Math.max.apply(null, ms) : 0, n = ms.filter(function (t) { return t >= t0; }).length;
-        if (n < BG.DAY_ALT && (last ? now - last > gap[a.freq || 0] * 3600000 : now - (a.at || 0) > 10 * 60000)) out.push({ a: a, k: 'moments' });
+        if (n < BG.DAY_ALT && (last ? now - last > gap[a.freq || 0] * 3600000 : now - (a.at || 0) > 10 * 60000) && canPost(a)) out.push({ a: a, k: 'moments' });
       }
       if (w.world !== false) {
         var ws = (Array.isArray(db.world) ? db.world : []).filter(function (x) { return x.alt === a.id; }).map(function (x) { return x.at; });
@@ -387,16 +432,24 @@
     if (st.n >= BG.DAY_ALL || Date.now() - (st.last || 0) < BG.GAP) return Promise.resolve(null);
     var due = bgDue(db); if (!due.length) return Promise.resolve(null);
     var pick = due[Math.floor(Math.random() * due.length)], a = pick.a;
+    const guard=pick.k==='moments' ? automaticPost(a) : null;
+    if (guard && !guard.allowed()) return Promise.resolve(null);
     BG.busy = true;
     edit(function (x) { x.bg = { day: st.day, n: st.n + 1, last: Date.now() }; });
-    return loadChars().then(function () { return pick.k === 'world' ? writeWorld(a) : writePost(a); }).then(function (t) {
-      if (!get(a.id)) return null;
+    return loadChars().then(function () {
+      check(guard);
+      return pick.k === 'world' ? writeWorld(a) : writePost(a,undefined,guard);
+    }).then(function (t) {
+      if (!get(a.id) || (guard && !guard.allowed())) return null;
       if (pick.k === 'world') {
         edit(function (x) { x.world = (Array.isArray(x.world) ? x.world : []).concat([{ id: 'aw_' + newId(), alt: a.id, text: t, at: Date.now() }]).slice(-30); });
         log(a.id, 'world', t);
-      } else enqueue(a.id, t);
+      } else if (!enqueue(a.id,t,a.cid)) return null;
       return { k: pick.k, alt: a.id, text: t };
-    }, function () { BG.back = Date.now() + 2 * 3600000; return null; }).then(function (r) { BG.busy = false; return r; });
+    }).catch(function (error) {
+      if (error?.name!=='AbortError' && (!guard || guard.allowed())) BG.back = Date.now()+2*3600000;
+      return null;
+    }).finally(function () { BG.busy=false; });
   }
   // 只在外殼（最上層、有 WarmthOS）排程；os 頁面自己需要時呼叫 bgTick()
   try {
@@ -413,6 +466,7 @@
     guess: guess, uncatch: uncatch, known: known, enqueue: enqueue, takeQueue: takeQueue,
     styleOf: styleOf, voiceOf: voiceOf, face: face, tint: tint, fromFile: fromFile, clip: clip,
     note: note,
+    canPost:canPost, automaticPost:automaticPost,
     ready: ready, loadChars: loadChars, charOf: charOf, ctx: ctx, sys: sys, ask: ask, writePost: writePost, writeWorld: writeWorld, worldList: worldList, bgTick: bgTick, BG: BG, writeComment: writeComment, invent: invent, forumSys: forumSys
   };
 })(window);

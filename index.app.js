@@ -32051,23 +32051,77 @@ function BtA(e, A) {
   const t = e.now().getTime();
   for (const i of nb(e, A)) i > t && $t(e, "char_post", i, { plannedAt: i }, A);
 }
+// Feed reads must not synchronously hydrate every character or start a
+// second sweep. An opt-out invalidates both queued and already running work.
+const ywMomentSweeps = new WeakMap(), ywMomentWriters = new WeakMap();
+function ywMomentActive(e, epoch, signal) {
+  if (globalThis.WarmthMomentsFeed && !globalThis.YWMomentsFeed) return false;
+  return !signal?.aborted && !gF && Go(e)===epoch && globalThis.YWIdn?.isCurrent?.()!==false &&
+    globalThis.YWMomentsFeed?.backgroundEnabled?.()!==false;
+}
+function ywMomentAuthor(e, id) {
+  const ch=zA(e.db,id);
+  if (!ch || globalThis.YWMomentsFeed?.includesCharacter?.(ch)===false || ywInitOff(e,ch) || ywRelOff(e,ch,'proactive') || ywRelFeedOff(e,ch)) return null;
+  return ch;
+}
 async function EtA(e) {
-  const A = e.data.tuning.living.moments, t = e.now(), i = utA(t);
-  let n = 0;
-  for (const s of En(e.db)) {
-    if (ywInitOff(e, s)) continue;   // 誰可以主動找你：被擋下的角色不自己發動態
-    if (e.db.get("SELECT id FROM jobs WHERE type = 'char_post' AND character_id = ? AND status IN ('pending','running') AND run_at <= ?", s.id, t.getTime())) continue;
-    const a = e.db.all("SELECT created_at FROM posts WHERE author_type = 'character' AND author_id = ? AND created_at >= ?", s.id, i).map((C) => C.created_at), r = e.db.getSetting(`moments_done:${s.id}`, { date: "", done: [] }), g = r.date === Ye(t) ? r.done : [], I = ESA(nb(e, s.id).filter((C) => !g.includes(C)), a, t.getTime(), A);
-    if (I.length) {
-      e.db.setSetting(`moments_done:${s.id}`, { date: Ye(t), done: [...g, ...nb(e, s.id).filter((C) => C <= I[0])] });
-      try {
-        await KS(e, s.id) && n++;
-      } catch (C) {
-        console.error("[moments]", C);
+  const signal=globalThis.YWMomentsFeed?.backgroundSignal?.(), epoch=Go(e);
+  if (!ywMomentActive(e,epoch,signal) || ywInitMode(e)==="none") return 0;
+  const last=ywMomentSweeps.get(e.db);
+  if (last?.epoch===epoch && last.signal===signal && (last.pending || Date.now()<last.until)) return last.pending || 0;
+  const entry={epoch,signal,pending:null,until:0};
+  ywMomentSweeps.set(e.db,entry);
+  const walk=async()=>{
+    let count=0, at=0, ids, queued;
+    const now=e.now(), day=Ye(now), start=utA(now), time=now.getTime();
+    const tuning=e.data.tuning.living.moments;
+    const current=()=>ywMomentActive(e,epoch,signal) && ywInitMode(e)!=="none" && Ye(e.now())===day;
+    const batch=async task=>{
+      if (!current() || task?.aborted) return;
+      if (!ids) {
+        ids=e.db.all("SELECT id FROM characters WHERE kind <> 'npc' ORDER BY pinned DESC, kind = 'official', created_at");
+        queued=new Set(e.db.all("SELECT character_id FROM jobs WHERE type='char_post' AND status IN ('pending','running') AND run_at<=?",time).map(j=>j.character_id));
       }
-    }
-  }
-  return n;
+      const stop=performance.now()+5;
+      let n=0;
+      while (at<ids.length && n<20 && !task?.aborted && (!n || performance.now()<stop)) {
+        n++;
+        const {id}=ids[at++];
+        if (queued.has(id)) continue;
+        const plans=nb(e,id).filter(t=>t<=time);
+        if (!plans.length) continue;
+        const key="moments_done:"+id, state=e.db.getSetting(key,{});
+        const done=state?.date===day && Array.isArray(state.done) ? state.done : [];
+        const open=plans.filter(t=>!done.includes(t));
+        if (!open.length) continue;
+        const existing=e.db.all("SELECT created_at FROM posts WHERE author_type='character' AND author_id=? AND created_at>=?",id,start);
+        const due=ESA(open,existing.map(row=>row.created_at),time,tuning);
+        if (due.length && ywMomentAuthor(e,id) &&
+            !e.db.get("SELECT id FROM jobs WHERE type='char_post' AND character_id=? AND status IN ('pending','running') AND run_at<=?",id,time)) {
+          // Record this opportunity before contacting the provider. A provider
+          // failure/cancel must not repeatedly request the same scheduled post.
+          e.db.setSetting(key,{date:day,done:[...new Set([...done,...plans.filter(t=>t<=due[0])])]});
+          try { if (await KS(e,id,{signal:task})) count++; }
+          catch (err) { if (err?.name!=="AbortError") console.warn("[moments] 角色動態暫時無法產生"); }
+          break;
+        }
+      }
+    };
+    do {
+      await new Promise(resolve=>setTimeout(resolve,0));
+      if (!current()) break;
+      if (globalThis.WarmthTasks) {
+        await globalThis.WarmthTasks.run(batch,{owner:e,key:"feed-catchup",signal,priority:4,
+          tag:"moments",timeout:120000,disposable:true});
+      } else await batch(signal);
+    } while (ids && at<ids.length && current());
+    return count;
+  };
+  entry.pending=walk().catch(error=>{
+    if (!signal?.aborted && error?.name!=="AbortError") throw error;
+    return 0;
+  }).finally(()=>{entry.pending=null;entry.until=Date.now()+30000;});
+  return entry.pending;
 }
 function QtA(e) {
   const hidden = ywHidAuth(e), A = e.db.getSetting("feed_seen_at", 0);
@@ -32079,12 +32133,41 @@ function dtA(e) {
   e.db.setSetting("feed_seen_at", e.now().getTime()), e.bus.publish({ type: "refresh", scope: "feed-seen" });
 }
 async function KS(e, A, t = {}) {
-  const i = zA(e.db, A);
+  const epoch=Go(e), gate=globalThis.YWMomentsFeed?.backgroundSignal?.();
+  if (!ywMomentActive(e,epoch,gate) || !ywMomentAuthor(e,A)) return false;
+  let writers=ywMomentWriters.get(e.db);
+  if (!writers) { writers=new Map(); ywMomentWriters.set(e.db,writers); }
+  const other=writers.get(A);
+  if (other?.epoch===epoch && other.gate===gate) return other.pending;
+  const ticket={epoch,gate};
+  const controller=new AbortController(), abort=()=>controller.abort();
+  const signals=[gate,t.signal].filter(Boolean);
+  for (const s of signals) {
+    if (s.aborted) abort();
+    else s.addEventListener("abort",abort,{once:true});
+  }
+  writers.set(A,ticket);
+  try {
+    ticket.pending=ywWriteMoment(e,A,t,epoch,controller.signal);
+    return await ticket.pending;
+  } catch (error) {
+    if (controller.signal.aborted || error?.name==="AbortError") return false;
+    throw error;
+  } finally {
+    if (writers.get(A)===ticket) writers.delete(A);
+    for (const s of signals) s.removeEventListener("abort",abort);
+  }
+}
+async function ywWriteMoment(e,A,t,epoch,signal) {
+  const i = ywMomentAuthor(e,A);
   if (!i || i.kind === "npc") return false;
   const n = e.data.tuning.living.moments.minGapHours * 36e5, s = e.db.get("SELECT MAX(created_at) t FROM posts WHERE author_type = 'character' AND author_id = ?", A)?.t ?? 0;
   if (!t.topic && s && e.now().getTime() - s < n) return false;
-  const a = ot(e.db), r = await Cc(e, A), g = Zl({ nl: "post", character: i, user: a, rules: [], relations: dc(e.db, i.id), allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, i) }), C = (await e.llm.get({ characterId: A }).stream({ purpose: "chat", maxTokens: 400, system: g, messages: [{ role: "user", content: t.topic ? `（導演提示）${t.topic}只輸出動態內容。` : `（導演提示）你想在社群平台發一則動態（像隨手發的一小段近況）。你現在在：${r ?? "日常"}。寫一則符合你性格、有生活感的短動態（一到三句），可以有一點只有對方看得懂的暗示。只輸出動態內容。` }], mock: { nl: ywNL.code(i), kind: "post", name: i.name } })).replace(/\[\[[^\]]*\]\]/g, "").trim();
-  if (!C) return false;
+  if (!ywMomentActive(e,epoch,signal)) return false;
+  const a = ot(e.db), r = await Cc(e, A);
+  if (!ywMomentActive(e,epoch,signal) || !ywMomentAuthor(e,A)) return false;
+  const g = Zl({ nl: "post", character: i, user: a, rules: [], relations: dc(e.db, i.id), allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, i) }), C = (await e.llm.get({ characterId: A }).stream({ signal, purpose: "chat", maxTokens: 400, system: g, messages: [{ role: "user", content: t.topic ? `（導演提示）${t.topic}只輸出動態內容。` : `（導演提示）你想在社群平台發一則動態（像隨手發的一小段近況）。你現在在：${r ?? "日常"}。寫一則符合你性格、有生活感的短動態（一到三句），可以有一點只有對方看得懂的暗示。只輸出動態內容。` }], mock: { nl: ywNL.code(i), kind: "post", name: i.name } })).replace(/\[\[[^\]]*\]\]/g, "").trim();
+  if (!C || !ywMomentActive(e,epoch,signal) || !ywMomentAuthor(e,A)) return false;
   const B = Ze("p_");
   return e.db.run("INSERT INTO posts(id, author_type, author_id, content, created_at) VALUES(?, 'character', ?, ?, ?)", B, A, C.slice(0, 1e3), e.now().getTime()), x1(e, B, A), e.bus.publish({ type: "feed", postId: B }), Wi(e, A, "post", "發了一則動態", C), true;
 }
@@ -55247,7 +55330,8 @@ function uKA() {
 function BKA() {
   const e = oGA(IF), A = new wU();
   window.WarmthFavorites?.watchMessages(e.ctx, ZoA);
-  globalThis.YWMomentsFeed = window.WarmthMomentsFeed.install(e.ctx, G1, writeAngelBackupTable);
+  globalThis.YWMomentsFeed = window.WarmthMomentsFeed.install(e.ctx, G1, writeAngelBackupTable,
+    id => !!ywMomentAuthor(e.ctx,id));
   globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
   A.route("/", zUA(e)), lKA(A, IF.dataDir), uKA(), e.scheduler.start(5e3), moA(), OIA.createRoot(document.getElementById("root")).render(M.createElement(M.StrictMode, null, M.createElement(TWA)));
 }

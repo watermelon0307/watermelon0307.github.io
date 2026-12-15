@@ -6,8 +6,53 @@
   const publicPost = post => post && post.by === 'me' && post.t !== 'story' && !post.removing &&
     post.vis === 0 && (!post.visK || post.visK === 'all') && Array.isArray(post.hide) && !post.hide.length;
 
-  function install(ctx, createPublicPost, restoreRows) {
+  // Timeline storage uses the same keys in the shell and in the editor.
+  const slots=new Map([['沈硯','yan'],['江逾白','bai'],['顧聞舟','zhou'],['玄','xuan'],['喬安','qiao']]);
+  function slotKey(ch) {
+    return slots.get(ch.name) || ('c'+String(ch.id).replace(/[^\w]/g,'').slice(-12));
+  }
+  function install(ctx, createPublicPost, restoreRows, allowed) {
     const db = ctx.db;
+    // Keep a lightweight decision for scheduled tasks. Reusing the feed
+    // snapshot avoids parsing the entire photo timeline for every character.
+    let disabledHere=false, retired=false, controller=new AbortController();
+    function backgroundEnabled() {
+      return !retired && !controller.signal.aborted && window.YWIdn?.isCurrent?.()!==false;
+    }
+    let preference=null, signature='', excluded=new Set();
+    function updatePreference(cfg) {
+      const mode=cfg?.mode===1?1:0, per=cfg?.per || {};
+      const blocked=mode ? Object.keys(per).filter(k=>per[k]?.on===false) : [];
+      const next=JSON.stringify([mode,per]);
+      const changed=next!==signature;
+      signature=next;
+      if (changed) preference={mode,per:cfg?.per || null};
+      // A quick off/on for a role must not revive an old generation.
+      const restricted=blocked.some(k=>!excluded.has(k));
+      excluded=new Set(blocked);
+      setBackground(cfg?.bg!==false,changed,restricted);
+    }
+    function setBackground(value,changed=false,restricted=false) {
+      const enabled=!!value && !retired && !disabledHere && window.YWIdn?.isCurrent?.()!==false;
+      if (enabled===!controller.signal.aborted && !changed) return;
+      if (!enabled || restricted) controller.abort();
+      if (enabled && controller.signal.aborted) controller=new AbortController();
+      window.dispatchEvent(new CustomEvent('yw:moments-background',{detail:{enabled}}));
+    }
+    function refreshBackground() {
+      disabledHere=false;
+      updatePreference(sourceData()?.cfg);
+    }
+    function pauseBackground() {
+      // Never send a new request after the user turns this off, even if
+      // local storage rejected the preference. Show the failure in the UI.
+      disabledHere=true;
+      setBackground(false);
+    }
+    function retire() { retired=true;setBackground(false); }
+    document.addEventListener('yowen:logout',retire);
+    window.addEventListener('pagehide',event=>{if (!event.persisted) retire();});
+    window.addEventListener('pageshow',event=>{if (event.persisted) reconcile(true);});
 
     function withdraw(id, remove) {
       const post = db.get("SELECT * FROM posts WHERE id = ? AND author_type = 'user' AND author_id = 'user'", id);
@@ -62,7 +107,7 @@
 
     function sourceData() {
       try { return JSON.parse(localStorage.getItem('warmth.moments')); }
-      catch { return null; }
+      catch { return {cfg:{bg:false}}; }
     }
     function hiddenIds() {
       const data = sourceData();
@@ -77,6 +122,7 @@
     let lastScope;
     function reconcile(onlyChanged = false) {
       const data = sourceData();
+      updatePreference(data?.cfg);
       if (!Array.isArray(data?.posts)) return;
       const removals = Array.isArray(data.removedMirrors) ? data.removedMirrors : [];
       const linked = data.posts.filter(post => post?.by === 'me' && post.srv);
@@ -108,7 +154,11 @@
     window.addEventListener('storage', event => {
       if (event.key == null || event.key === 'warmth.moments' || event.key.endsWith(':warmth.moments')) reconcile(true);
     });
-    return { commit, reconcile, hiddenIds };
+    return {commit,reconcile,hiddenIds,backgroundEnabled,refreshBackground,pauseBackground,
+      backgroundPreference:()=>preference,
+      includesCharacter:ch=>!excluded.has(slotKey(ch)),
+      canPostAs:id=>backgroundEnabled() && !!id && (!allowed || allowed(id)),
+      backgroundSignal:()=>controller.signal};
   }
-  window.WarmthMomentsFeed = { install };
+  window.WarmthMomentsFeed = { install,slotKey };
 })();

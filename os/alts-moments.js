@@ -18,7 +18,7 @@
     var active = false, names = new Map(), owner = W.draftOwner();
     function sameOwner() { return W.isCurrentProfile() && W.draftOwner() === owner; }
     function automatic() { return active && sameOwner() && inst.state.data.cfg?.bg !== false; }
-    function on(a) { return a && a.where && a.where.moments !== false; }
+    function on(a) { return a && a.where && a.where.moments !== false && A.canPost(a); }
     function flash(t) { try { inst.flash(t); } catch (e) { W.toast && W.toast(t); } }
     function aiErr(e) { backoff = Date.now() + 30 * 60000; return e; }
 
@@ -52,7 +52,8 @@
     function insert(a, text, at) {
       var id = inst.nid(), k = A.key(a);
       var p = { id: id, by: k, at: at || Date.now(), t: 'text', text: text, imgs: [], auto: true, likes: [], comments: [], hide: [], seen: [] };
-      inst.setData(function (x) { return Object.assign({}, x, { seq: Math.max(x.seq, id), posts: inst.retainFeed([p].concat(x.posts), x, 160) }); });
+      const x=inst.state.data;
+      if (!inst.storeMoments({...x,seq:Math.max(x.seq,id),posts:inst.retainFeed([p,...x.posts],x,160)})) return null;
       A.log(a.id, 'moments', text);
       var el = document.getElementById('mfeed');
       if (el && el.scrollTop > 260) { inst.setState({ fresh: { by: k } }); setTimeout(function () { inst.setState({ fresh: null }); }, 7000); }
@@ -100,27 +101,28 @@
       if (!automatic() || busy || document.hidden || Date.now() < backoff || Date.now() - lastGen < 3 * 60000) return;
       var a = dueAlt();
       if (!a) { if (Math.random() < 0.12) visit(); return; }
+      const guard=A.automaticPost(a,automatic);
       busy = true; lastGen = Date.now();
       A.loadChars().then(function () {
         var next = automatic() && A.get(a.id);
-        if (on(next)) return A.writePost(next);
+        if (on(next) && guard.allowed()) return A.writePost(next,undefined,guard);
       }).then(function (t) {
         busy = false;
         var next = t && sameOwner() && A.get(a.id);
-        if (next) insert(next, t);
-      }, function (e) { busy = false; aiErr(e); });
+        if (next && guard.allowed()) insert(next, t);
+      }, function (e) { busy = false; if (guard.allowed()) aiErr(e); });
     }
 
     // ---------- 小號看你的動態：偶爾按讚、偶爾留言 ----------
     function mine(p) { return p && p.by === 'me' && p.vis !== 2 && (p.hide || []).indexOf('me') < 0; }
-    function comment(a, p, delay) {
-      if (!automatic() || !on(A.get(a.id))) return;
+    function comment(a, p, delay, guard) {
+      if (!guard.allowed() || !inst.post(p.id)) return;
       var k = A.key(a);
-      A.writeComment(a, p.text || '（一則有照片的動態）').then(function (t) {
-        if (!sameOwner() || !A.get(a.id) || !inst.post(p.id)) return;
-        inst.say(p.id, k, t, null, true, delay || 1400);
+      A.writeComment(a, p.text || '（一則有照片的動態）',undefined,false,guard).then(function (t) {
+        if (!guard.allowed() || !inst.post(p.id)) return;
+        inst.say(p.id,k,t,null,true,delay || 1400,guard.allowed);
         A.log(a.id, 'cmt', t);
-      }, aiErr);
+      }, function (e) { if (guard.allowed()) aiErr(e); });
     }
     function visit() {
       var d = inst.state.data, now = Date.now(), alts = A.all().filter(on);
@@ -139,9 +141,10 @@
           if (!mine(p) || !alts.length) return r;
           var talk = Date.now() >= backoff && Math.random() < 0.45 ? alts[0] : null;   // 最多一個小號留言
           alts.forEach(function (a, i) {
+            const guard=A.automaticPost(a,automatic);
             var k = A.key(a), wait = 6000 + Math.random() * 20000 + i * 4000;
-            if (a === talk || Math.random() < 0.35) setTimeout(function () { if (automatic() && on(A.get(a.id)) && inst.post(p.id)) inst.react(p.id, k, '', null, true); }, wait);
-            if (a === talk) setTimeout(function () { comment(a, p, 1600); }, wait + 2500);
+            if (a === talk || Math.random() < 0.35) setTimeout(function () { if (guard.allowed() && inst.post(p.id)) inst.react(p.id, k, '', null, true); }, wait);
+            if (a === talk) setTimeout(function () { comment(a, p, 1600, guard); }, wait + 2500);
           });
         } catch (e) { /* 略過 */ }
         return r;

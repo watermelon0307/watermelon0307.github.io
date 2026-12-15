@@ -15,9 +15,8 @@
   if (!W || window.__momentsLive) return;
   window.__momentsLive = true;
 
-  var SLOT = { '沈硯': 'yan', '江逾白': 'bai', '顧聞舟': 'zhou', '玄': 'xuan', '喬安': 'qiao' };
+  const {slotKey}=window.WarmthMomentsFeed;
   var DEMO = ['yan', 'bai', 'zhou', 'xuan', 'qiao', 'mom', 'boss'];
-  function slotKey(ch) { return SLOT[ch.name] || ('c' + String(ch.id).replace(/[^\w]/g, '').slice(-12)); }
   function lastChar(name) { var a = Array.from(String(name || '？')); return a[a.length - 1] || '？'; }
   function hashHue(str) { var h = 0; str = String(str || ''); for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h % 360; }
   function hsl(h, s, l) { return 'hsl(' + h + ' ' + s + '% ' + l + '%)'; }
@@ -35,7 +34,14 @@
     inst.WHO = new Proxy(base, { get: function (t, k) { return k in t || typeof k !== 'string' ? t[k] : (/^(c[\w]+|yan|bai|zhou|xuan|qiao|mom|boss)$/.test(k) ? GHOST : undefined); } });
     // 還沒拿到角色名單之前：先不顯示示範好友
     inst.NPCS = [];
+    inst.__autoAllowed = k => {
+      const feed=inst.background?.();
+      return !!idOf[k] && feed?.canPostAs?.(idOf[k])!==false;
+    };
 
+    // A preference arriving from another window must not resurrect demo
+    // contacts or profiles already removed from this account.
+    inst.__livePreferences=per=>loaded ? Object.fromEntries(Object.entries(per).filter(([k])=>!isGone(k))) : {...per};
     function isGone(k) { return !!k && k !== 'me' && !/^alt_/.test(String(k)) && !real[k]; }
 
     // Do not put ephemeral blob URLs into posts or the roster. The shared
