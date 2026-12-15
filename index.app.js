@@ -22684,7 +22684,30 @@ function cS(e) {
   const A = typeof e == "string" ? new URL(e) : e;
   return A.protocol === "data:" ? A.href : decodeURIComponent(A.pathname);
 }
+// The packed role library is already a validated data URL. Avoid building
+// another URL, copying its href and routing megabytes through Buffer in JS.
+function ywReadRoleLibrary(src) {
+  const prefix="data:application/json;base64,";
+  if (!src.startsWith(prefix)) return;
+  const payload=src.slice(prefix.length);
+  let bytes;
+  if (typeof Uint8Array.fromBase64 === "function") {
+    bytes=Uint8Array.fromBase64(payload);
+  } else if (typeof atob === "function") {
+    const raw=atob(payload);
+    bytes=new Uint8Array(raw.length);
+    for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+  } else return;
+  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+}
 function Bn(e) {
+  if (e==="official-characters.json") {
+    const start=performance.now(), cards=ywReadRoleLibrary(ZdA);
+    if (cards!==undefined) {
+      globalThis.WarmthFluid?.note("catalog",performance.now()-start);
+      return cards;
+    }
+  }
   const A = cS(new URL(Object.assign({ "../data/angel.json": GdA, "../data/dates.json": UdA, "../data/dressup.json": jdA, "../data/health.json": JdA, "../data/home.json": YdA, "../data/jobs.json": TdA, "../data/life.json": OdA, "../data/neon-actions.json": HdA, "../data/netizens.json": _dA, "../data/news.json": WdA, "../data/npcs.json": KdA, "../data/official-characters.json": ZdA, "../data/providers.json": qdA, "../data/reading.json": VdA, "../data/relationship-events.json": PdA, "../data/room3d.json": zdA, "../data/shop.json": XdA, "../data/shops.json": $dA, "../data/sound.json": AhA, "../data/stocks.json": ehA, "../data/story.json": thA, "../data/tuning.json": ihA, "../data/world-neon.json": nhA })[`../data/${e}`], import.meta.url));
   return JSON.parse(Dn.readFileSync(A, "utf8"));
 }
@@ -32801,11 +32824,35 @@ function CMA(e, A) {
       e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type IN ('char_post','char_comment','letter_delivery') AND character_id = ?", A);
   });
 }
-function uf(e, A, t, i, n) {
+function uf(e, A, t, i, n, seedOnly = false) {
   if (A === t || ywKinRelBad(e.db, A, t, i, n)) return;
-  const s = "INSERT INTO relations(a, b, description) VALUES(?,?,?) ON CONFLICT(a, b) DO UPDATE SET description = excluded.description";
-  i ? e.db.run(s, A, t, i.slice(0, 200)) : e.db.run("DELETE FROM relations WHERE a = ? AND b = ?", A, t), n !== void 0 && (n ? e.db.run(s, t, A, n.slice(0, 200)) : e.db.run("DELETE FROM relations WHERE a = ? AND b = ?", t, A));
+  const sql = "INSERT INTO relations(a, b, description) VALUES(?,?,?) ON CONFLICT(a, b) " +
+    (seedOnly ? "DO NOTHING" : "DO UPDATE SET description = excluded.description");
+  function write(a, b, value) {
+    if (value) e.db.run(sql, a, b, value.slice(0, 200));
+    else if (!seedOnly) e.db.run("DELETE FROM relations WHERE a = ? AND b = ?", a, b);
+  }
+  write(A,t,i);
+  if (n !== void 0) write(t,A,n);
 }
+// Installed roles are a small subset of the catalog. No persona, avatar
+// or message data is needed to decide whether a relationship is eligible.
+function ywSeedRoleLinks(ctx, links) {
+  const start=performance.now();
+  const ids=new Set();
+  for (const [a,b] of links) { ids.add(a); ids.add(b); }
+  const rows=ctx.db.all("SELECT id FROM characters WHERE id IN (SELECT value FROM json_each(?))",JSON.stringify([...ids]));
+  const present=new Set(rows.map(row=>row.id));
+  if (present.size>1) {
+    for (const [a,b,forward,reverse] of links) {
+      if (!present.has(a) || !present.has(b) || ctx.db.get("SELECT a FROM relations WHERE a = ? AND b = ?",a,b)) continue;
+      // The reverse side may have been customized independently.
+      uf(ctx,a,b,forward,reverse,true);
+    }
+  }
+  globalThis.WarmthFluid?.note("catalog-links",performance.now()-start);
+}
+
 const wx = "officials_wording_v2", uMA = { official_jiangyubai: { catchphrases: ["欸欸欸", "我跟你說！", "好啦好啦", "嘿嘿"], notes: "一次連發三四則短訊息，愛用「！！」和「～」。開心時會亂打字。吃醋時會直接說「我會吃醋喔」。", opening: `欸欸你今天又點了燕麥拿鐵！
 我有幫你多打一點奶泡喔嘿嘿
 不要跟店長說🤫`, background: "高雄人，為了音樂來台北念書。家人希望他畢業後考公職，他還沒想好怎麼跟家裡說要繼續玩樂團。" }, official_guwenzhou: { catchphrases: ["慢慢來", "有好好吃飯嗎？", "乖", "我在"], opening: `剛下班。
@@ -32940,7 +32987,7 @@ function wosLibAdd(e, A, O) {
     i = H1(e, { id: t.id, name: nm, kind: "official", avatar: av, data: d });
     A === "official_load" && (ywLoadSave(e), ywLoadVerSeed(e));
   }
-  for (const [s, a, r, g] of [...wosBaseRel, ...wosNewRel, ...wosLibRel]) zA(e.db, s) && zA(e.db, a) && !e.db.get("SELECT a FROM relations WHERE a = ? AND b = ?", s, a) && uf(e, s, a, r, g);
+  ywSeedRoleLinks(e, [...wosBaseRel, ...wosNewRel, ...wosLibRel]);
   return { character: zA(e.db, A), conversationId: Rt(e, A).id };
 }
 function wosLibList(e) {
@@ -32956,12 +33003,14 @@ function wosLibList(e) {
 function wosAddOfficials(e, A) {
   const t = e.db.getSetting(wosNewOff, null), i = Array.isArray(t) ? t : A ? [] : e.data.officials.filter((n10) => ["official_shenyan", "official_jiangyubai", "official_guwenzhou"].includes(n10.id)).map((n10) => n10.id);
   let n = !Array.isArray(t);
+  const seen=new Set(i);
   for (const s of e.data.officials) {
-    if (i.includes(s.id) || s.library) continue;
+    if (s.library || seen.has(s.id)) continue;
+    seen.add(s.id);
     i.push(s.id), n = true;
     e.db.get("SELECT id FROM characters WHERE id = ?", s.id) || H1(e, { id: s.id, name: s.name, kind: "official", avatar: s.avatar, data: s.data });
   }
-  for (const [s, a, r, g] of [...wosNewRel, ...wosLibRel]) zA(e.db, s) && zA(e.db, a) && !e.db.get("SELECT a FROM relations WHERE a = ? AND b = ?", s, a) && uf(e, s, a, r, g);
+  ywSeedRoleLinks(e, [...wosNewRel, ...wosLibRel]);
   n && e.db.setSetting(wosNewOff, i);
 }
 // 官方角色換成作者畫的頭像（2026-12-06）：還是舊的字標 svg、沒被使用者換掉的才換；裴錦還在用裝置聲音的，換成他自己的「裴錦」聲音
@@ -40350,6 +40399,25 @@ async function LY(e,A,active) {
 // 開機、首次 bootstrap、每日結算可能同時抵達。同一份資料庫只保留一輪。
 // 本機行程的補排不等待模型。個別角色整理則重用共用背景佇列的前台優先與取消。
 const ywCatchups=new WeakMap();
+// Only defer boot-time maintenance. The UI, inbox, explicit writes, user
+// requests and already scheduled events never wait for this promise.
+function ywWaitForHome(signal) {
+  const html=document.documentElement;
+  if (signal.aborted || globalThis.WarmthOS?.homeReady ||
+      !html?.classList.contains("wos-boot") || html.classList.contains("wos-legacy")) return;
+  return new Promise(resolve=>{
+    // A missing or older OS frame must not leave a catch-up job pending forever.
+    const timer=setTimeout(release,4500);
+    function release() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort",release);
+      document.removeEventListener("wos:home-ready",release);
+      resolve();
+    }
+    document.addEventListener("wos:home-ready",release,{once:true});
+    signal.addEventListener("abort",release,{once:true});
+  });
+}
 function Tx(e,boot=false) {
   const epoch=Go(e), previous=ywCatchups.get(e.db);
   if (previous?.epoch===epoch) return previous.result;
@@ -40388,6 +40456,7 @@ function Tx(e,boot=false) {
     }
   }
   async function settle() {
+    if (boot) await ywWaitForHome(ctrl.signal);
     await yieldUI();
     if (!current() || ywInitMode(e)==="none") return;
     const ids=e.db.all("SELECT id FROM characters WHERE kind<>'npc' ORDER BY pinned DESC,kind='official',created_at");

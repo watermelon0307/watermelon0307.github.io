@@ -102,7 +102,7 @@ export function openPanel() {
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['frame','longtask','interaction','navigation','warm','api','inbox','roles','memories','social','save','ttft','db','chat-render','stream','input','search-index','queue','job'];
+      const metrics=['frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','save','ttft','db','chat-render','stream','input','search-index','queue','job'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];
         return `<tr><th scope="row">${t(k)}</th><td>${d.n}</td><td>${d.p50}</td><td>${d.p95}</td><td>${d.p99}</td></tr>`;

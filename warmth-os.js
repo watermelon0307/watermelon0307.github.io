@@ -1076,7 +1076,12 @@
     w.el.classList.add("ready");
     w.waiters.splice(0).forEach((f) => f());
     checkCrumb(w);
-    if (w === wins[0]) { clearTimeout(stuckT); stuckT = 0; const st = document.getElementById("wos-stuck"); if (st) st.remove(); }
+    if (w === wins[0]) {
+      clearTimeout(stuckT); stuckT = 0;
+      const st = document.getElementById("wos-stuck");
+      if (st) st.remove();
+      document.dispatchEvent(new Event("wos:home-ready"));
+    }
     if (w === wins[0] && !dreamFront) uncover();   // 主畫面好了才拿掉開機遮罩（開場在前面時等開場）
   }
   function waitReady(w, ms, signal) {

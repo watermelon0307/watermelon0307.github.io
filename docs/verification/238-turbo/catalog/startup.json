@@ -1,0 +1,380 @@
+{
+  "baseline": "61b61eb5",
+  "roles": 500,
+  "ordering": {
+    "a": [
+      "before",
+      "after"
+    ],
+    "b": [
+      "after",
+      "before"
+    ]
+  },
+  "before": {
+    "a": {
+      "samples": [
+        {
+          "visibleMs": 4644,
+          "probeStartMs": 2849.1,
+          "homeObservedMs": 3974.1,
+          "earlyWrites": 69,
+          "earlyExports": 3,
+          "firstWriteMs": 2867.6,
+          "longTaskOver50Ms": 1576,
+          "sampleEndMs": 6197
+        },
+        {
+          "visibleMs": 3718,
+          "probeStartMs": 1889.7,
+          "homeObservedMs": 2867.5,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": 4438.9,
+          "longTaskOver50Ms": 991,
+          "sampleEndMs": 5233
+        },
+        {
+          "visibleMs": 2675,
+          "probeStartMs": 1108.9,
+          "homeObservedMs": 1895.1,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": 3524.2,
+          "longTaskOver50Ms": 854,
+          "sampleEndMs": 4213
+        },
+        {
+          "visibleMs": 3200,
+          "probeStartMs": 1589.2,
+          "homeObservedMs": 2387.4,
+          "earlyWrites": 0,
+          "earlyExports": 0,
+          "firstWriteMs": null,
+          "longTaskOver50Ms": 1124,
+          "sampleEndMs": 4722
+        },
+        {
+          "visibleMs": 3113,
+          "probeStartMs": 1448.2,
+          "homeObservedMs": 2456.4,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": 4450.4,
+          "longTaskOver50Ms": 1045,
+          "sampleEndMs": 4626
+        }
+      ],
+      "timeMs": {
+        "count": 5,
+        "median": 3200,
+        "p95": 4644,
+        "p99": 4644
+      },
+      "checks": [
+        "only one full bootstrap, no roster on behalf of the idle island",
+        "start, name, avatar, profile and identity disclose only requested fields",
+        "ringing call identification without transcripts or a retained result",
+        "cloud save summary counts exactly the visible conversations with no private fields",
+        "music picker respects pinned chats and groups, frame picker and pet match legacy order",
+        "library references contain no message, persona, source extras or group members",
+        "single sender with language preference, subtitles disabled and missing actor",
+        "all eligible actors reach durable inner state",
+        "passive widget leaves a missing conversation and schedule untouched",
+        "one job per eligible actor, no phantom chat, explicit opens share a single conversation",
+        "notification read deduplicated, late response discarded, new name and translated message displayed",
+        "owner change cancels pending notification and clears the previous title and live region"
+      ]
+    },
+    "b": {
+      "samples": [
+        {
+          "visibleMs": 2411,
+          "probeStartMs": 1020.8,
+          "homeObservedMs": 1874.2,
+          "earlyWrites": 75,
+          "earlyExports": 3,
+          "firstWriteMs": 1045.3,
+          "longTaskOver50Ms": 888,
+          "sampleEndMs": 3926
+        },
+        {
+          "visibleMs": 2320,
+          "probeStartMs": 997.9,
+          "homeObservedMs": 1762.5,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": 3131.9,
+          "longTaskOver50Ms": 772,
+          "sampleEndMs": 3836
+        },
+        {
+          "visibleMs": 2726,
+          "probeStartMs": 1492.5,
+          "homeObservedMs": 2267.9,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": 3663.6,
+          "longTaskOver50Ms": 874,
+          "sampleEndMs": 4243
+        },
+        {
+          "visibleMs": 2482,
+          "probeStartMs": 1403.8,
+          "homeObservedMs": 2107.5,
+          "earlyWrites": 0,
+          "earlyExports": 0,
+          "firstWriteMs": null,
+          "longTaskOver50Ms": 640,
+          "sampleEndMs": 4009
+        },
+        {
+          "visibleMs": 3324,
+          "probeStartMs": 1731.4,
+          "homeObservedMs": 2700,
+          "earlyWrites": 0,
+          "earlyExports": 0,
+          "firstWriteMs": 4528.6,
+          "longTaskOver50Ms": 1067,
+          "sampleEndMs": 4860
+        }
+      ],
+      "timeMs": {
+        "count": 5,
+        "median": 2482,
+        "p95": 3324,
+        "p99": 3324
+      },
+      "checks": [
+        "only one full bootstrap, no roster on behalf of the idle island",
+        "start, name, avatar, profile and identity disclose only requested fields",
+        "ringing call identification without transcripts or a retained result",
+        "cloud save summary counts exactly the visible conversations with no private fields",
+        "music picker respects pinned chats and groups, frame picker and pet match legacy order",
+        "library references contain no message, persona, source extras or group members",
+        "single sender with language preference, subtitles disabled and missing actor",
+        "all eligible actors reach durable inner state",
+        "passive widget leaves a missing conversation and schedule untouched",
+        "one job per eligible actor, no phantom chat, explicit opens share a single conversation",
+        "notification read deduplicated, late response discarded, new name and translated message displayed",
+        "owner change cancels pending notification and clears the previous title and live region"
+      ]
+    },
+    "timeMs": {
+      "count": 10,
+      "median": 2919.5,
+      "p95": 4644,
+      "p99": 4644
+    },
+    "longTaskOver50Ms": {
+      "count": 10,
+      "median": 939.5,
+      "p95": 1576,
+      "p99": 1576
+    },
+    "preliminaryWithoutDeferral": {
+      "timeMs": {
+        "count": 10,
+        "median": 2612.5,
+        "p95": 3116,
+        "p99": 3116
+      },
+      "samples": [
+        2727,
+        2769,
+        1900,
+        2311,
+        1965,
+        3116,
+        2498,
+        2769,
+        2364,
+        2768
+      ]
+    }
+  },
+  "after": {
+    "a": {
+      "samples": [
+        {
+          "visibleMs": 2229,
+          "probeStartMs": 972.7,
+          "homeObservedMs": 1573.9,
+          "earlyWrites": 0,
+          "earlyExports": 0,
+          "firstWriteMs": 2252.7,
+          "longTaskOver50Ms": 828,
+          "sampleEndMs": 3752
+        },
+        {
+          "visibleMs": 2383,
+          "probeStartMs": 1116.4,
+          "homeObservedMs": 1859.3,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": 3116.9,
+          "longTaskOver50Ms": 668,
+          "sampleEndMs": 3900
+        },
+        {
+          "visibleMs": 2472,
+          "probeStartMs": 1362.1,
+          "homeObservedMs": 2097.1,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": 3452.4,
+          "longTaskOver50Ms": 639,
+          "sampleEndMs": 3996
+        },
+        {
+          "visibleMs": 2854,
+          "probeStartMs": 1487.1,
+          "homeObservedMs": 2221.7,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": null,
+          "longTaskOver50Ms": 901,
+          "sampleEndMs": 4368
+        },
+        {
+          "visibleMs": 2223,
+          "probeStartMs": 1280.9,
+          "homeObservedMs": 1897.7,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": 3165.9,
+          "longTaskOver50Ms": 450,
+          "sampleEndMs": 3754
+        }
+      ],
+      "timeMs": {
+        "count": 5,
+        "median": 2383,
+        "p95": 2854,
+        "p99": 2854
+      },
+      "checks": [
+        "only one full bootstrap, no roster on behalf of the idle island",
+        "no observed character catch-up writes before home readiness",
+        "start, name, avatar, profile and identity disclose only requested fields",
+        "ringing call identification without transcripts or a retained result",
+        "cloud save summary counts exactly the visible conversations with no private fields",
+        "music picker respects pinned chats and groups, frame picker and pet match legacy order",
+        "library references contain no message, persona, source extras or group members",
+        "single sender with language preference, subtitles disabled and missing actor",
+        "all eligible actors reach durable inner state",
+        "passive widget leaves a missing conversation and schedule untouched",
+        "one job per eligible actor, no phantom chat, explicit opens share a single conversation",
+        "notification read deduplicated, late response discarded, new name and translated message displayed",
+        "owner change cancels pending notification and clears the previous title and live region"
+      ]
+    },
+    "b": {
+      "samples": [
+        {
+          "visibleMs": 4371,
+          "probeStartMs": 2422.2,
+          "homeObservedMs": 3640.4,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": 4391.1,
+          "longTaskOver50Ms": 1615,
+          "sampleEndMs": 5916
+        },
+        {
+          "visibleMs": 2517,
+          "probeStartMs": 1149.7,
+          "homeObservedMs": 1876,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": 3117.4,
+          "longTaskOver50Ms": 853,
+          "sampleEndMs": 4070
+        },
+        {
+          "visibleMs": 2218,
+          "probeStartMs": 1181.7,
+          "homeObservedMs": 1786.1,
+          "earlyWrites": 0,
+          "earlyExports": 0,
+          "firstWriteMs": 3141.5,
+          "longTaskOver50Ms": 706,
+          "sampleEndMs": 3746
+        },
+        {
+          "visibleMs": 2043,
+          "probeStartMs": 1010.7,
+          "homeObservedMs": 1651.5,
+          "earlyWrites": 0,
+          "earlyExports": 1,
+          "firstWriteMs": 2943.8,
+          "longTaskOver50Ms": 504,
+          "sampleEndMs": 3572
+        },
+        {
+          "visibleMs": 1855,
+          "probeStartMs": 1077.3,
+          "homeObservedMs": 1551.9,
+          "earlyWrites": 0,
+          "earlyExports": 0,
+          "firstWriteMs": 2698.5,
+          "longTaskOver50Ms": 471,
+          "sampleEndMs": 3373
+        }
+      ],
+      "timeMs": {
+        "count": 5,
+        "median": 2218,
+        "p95": 4371,
+        "p99": 4371
+      },
+      "checks": [
+        "only one full bootstrap, no roster on behalf of the idle island",
+        "no observed character catch-up writes before home readiness",
+        "start, name, avatar, profile and identity disclose only requested fields",
+        "ringing call identification without transcripts or a retained result",
+        "cloud save summary counts exactly the visible conversations with no private fields",
+        "music picker respects pinned chats and groups, frame picker and pet match legacy order",
+        "library references contain no message, persona, source extras or group members",
+        "single sender with language preference, subtitles disabled and missing actor",
+        "all eligible actors reach durable inner state",
+        "passive widget leaves a missing conversation and schedule untouched",
+        "one job per eligible actor, no phantom chat, explicit opens share a single conversation",
+        "notification read deduplicated, late response discarded, new name and translated message displayed",
+        "owner change cancels pending notification and clears the previous title and live region"
+      ]
+    },
+    "timeMs": {
+      "count": 10,
+      "median": 2306.0,
+      "p95": 4371,
+      "p99": 4371
+    },
+    "longTaskOver50Ms": {
+      "count": 10,
+      "median": 687.0,
+      "p95": 1615,
+      "p99": 1615
+    },
+    "preliminaryWithoutDeferral": {
+      "timeMs": {
+        "count": 10,
+        "median": 2582.0,
+        "p95": 4450,
+        "p99": 4450
+      },
+      "samples": [
+        2538,
+        2152,
+        2360,
+        2028,
+        1886,
+        2955,
+        2626,
+        4148,
+        4450,
+        4322
+      ]
+    }
+  }
+}

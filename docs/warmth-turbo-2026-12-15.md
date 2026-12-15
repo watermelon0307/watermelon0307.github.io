@@ -430,3 +430,21 @@ Node 24.22.3 搭配 PGlite 0.3.14，建 240 筆、取 200 筆，暖機 5 次後�
 * 新版通過 12 組資料與操作斷言。七種摘要均未包含置入的測試私密字串，點開同一人兩次只建立一個單聊，500 位角色每位只有一個待執行或執行中的主動工作。
 * [回歸檢查](verification/238-turbo/startup/regression.json)包括 20 個 Node 腳本和 11 組瀏覽器腳本。[啟動測試](verification/238-turbo/startup/boot.txt)修正後另完整重跑 15 組情境、57 項檢查。[圖片和材質](verification/238-turbo/startup/materials.txt)及[三頁 18 次檢查](verification/238-turbo/startup/screens.txt)皆通過，從 `tools/check/baseline.json` 移除四項已排除的模板誤請求，之後若再出現會使檢查失敗。
 * `index.html`、`sw.js` 同步更新快取版本，重建 `docs/architecture-inventory.md`。回滾時以本批變更為單位還原前端、摘要 API 和對應腳本，另換新快取版號。保留已儲存的工作、角色、訊息與本機索引，不刪資料庫。正式雲端帳號的異地同時寫入、實機低儲存空間和供應商請求仍待獨立驗收。下一步是核對整合版、分機型量測啟動延遲並查明剩餘的長任務。
+
+## 第二至五、七階段補測　角色庫、首頁就緒與使用者關係
+
+依使用者後續指定，排除新霓市及跑團，既有功能與存檔保留。
+
+* `index.app.js` 只對已打包的官方角色庫進行原生 Base64 解碼，保留舊 WebView 和原載入路徑。角色資料每次獨立解析。`os/fluid.js`、`os/fluid-panel.js`、`os/i18n.js` 記錄實際解碼和關係補入耗時。空角色庫檢查從 559 次查完整人物改為 1 次批量查 ID。官方預設關係只補缺漏，既有反向描述不被覆寫。手動改寫、刪除與原有關係限制仍生效。
+* `warmth-os.js` 通知主頁就緒。只有開機時漏排的角色後台工作會等候通知，逾 4.5 秒仍未收到時釋放等待，避免舊外殼或故障阻斷排程。每批重驗帳號、權限及現存工作。`os/Home.dc.html` 延後綁定動態路徑和旋轉角，首頁 SVG 樣板警告 27 → 0，指針切到類比後三根均有有效向量和旋轉角。
+* 比較 `61b61eb5` 與本批，同機本機 Chromium、測試身分、真實 sql.js、兩邊同一份量測程式。`CATALOG_RUNS=24 node tools/perf-test/catalog-startup.e2e.mjs`，舊版加 `CATALOG_BASELINE=1`。379 份打包紀錄經解析後 SHA-256 一致，含原生、atob 與原後備路徑。以下兩項是各預熱一次後採樣 24 次的獨立操作，未代表整體開機。詳見[舊版](verification/238-turbo/catalog/before.json)及[新版](verification/238-turbo/catalog/after.json)。
+
+| 操作（ms） | 原 P50 / P95 / P99 | 新 P50 / P95 / P99 |
+| --- | ---: | ---: |
+| 角色庫解碼及解析 | 165.2 / 305 / 336.9 | 43.7 / 104.1 / 122 |
+| 空帳號檢查預設關係 | 16.6 / 21.7 / 24.4 | 1 / 1.5 / 2.3 |
+
+* [啟動明細](verification/238-turbo/catalog/startup.json)用 `START_PHASES=1 START_ROLES=500 START_RUNS=5 START_SAMPLES=12 PERF_ONLY=startup node tools/perf-test/perf.mjs`，舊版加 `START_ALLOW_EARLY=1`。每組建立獨立存檔，500 名自建角色、250 個單聊及 1 個群組。每版兩組，共 10 次重新導覽。時間從導覽到首頁、信箱介面、靈動島可用。先舊後新的中位數 3,200 → 2,383 ms，先新後舊的一組按舊 → 新列為 2,482 → 2,218 ms。合併中位數 2,919.5 → 2,306 ms，最近秩 P95 和 P99 同為最大值 4,644 → 4,371 ms。小樣本的尾端仍高於 2.5 秒，另需實機冷啟動驗收。
+* 從首次攔截本機摘要到主頁就緒，兩組第一次重載觀察到的排程或角色狀態寫入 69、75 次降至 0、0 次，資料庫匯出 3、3 次降至 0、1 次。仍完成 500 個唯一排程和角色狀態。就緒前開始的長任務超出 50 ms 的累計中位數 939.5 → 687 ms，最大值 1,576 → 1,615 ms。先前未延後補排的探索組另列，中位數 2,612.5 → 2,582 ms、最大值 3,116 → 4,450 ms，未混入正式比較。這些時長會受本機負載影響。
+* [回歸腳本](verification/238-turbo/catalog/checks.json)共 22 個 Node 和 5 個瀏覽器腳本退出碼為 0，包含 `tools/perf-test/home-ready.test.mjs` 的帳號切換、逾時、撤權、已有工作與重入。另補上前批[三頁 108 次介面檢查](verification/238-turbo/startup/media-full.txt)。`tools/perf-test/startup.mjs` 也檢查背景寫入順序與最終持久化。
+* `index.html`、`sw.js` 同步快取版本，`docs/architecture-inventory.md` 依原工具產生。回滾時一併還原前端、快取版本和設定，沿用本機資料庫。這批未改資料結構。後續優先驗證多主題切換與重開、長尾耗時及跨裝置行為。

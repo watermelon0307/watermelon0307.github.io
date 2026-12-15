@@ -1,11 +1,49 @@
 // Real shell and local SQLite in the disposable profile created by perf.mjs.
 import assert from 'node:assert/strict';
 
-function trackLocalReads(debug) {
+function trackLocalReads({debug,phases}) {
   if (window!==window.top) return;
   const stats=window.startupCounts=Object.create(null);
   let bound=window.fetch;
   if(debug)window.startupSources=[];
+  const now=()=>+performance.now().toFixed(1);
+  // Optional timing probes use only counts and durations. Do not retain SQL,
+  // arguments, serialized data, DOM nodes or a per-request stack trace.
+  let attach;
+  if (phases) {
+    const times=window.startupPhases={exports:[],long:[],init:0,early:0};
+    if (PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
+      new PerformanceObserver(list=>{
+        for (const t of list.getEntries()) if(times.long.length<120) times.long.push([Math.round(t.startTime),Math.round(t.duration)]);
+      }).observe({type:'longtask',buffered:true});
+    }
+    const ready=()=>!!window.WarmthOS?.homeReady;
+    const mark=()=>{
+      if (ready()) times.home=now();
+      else if (performance.now()<60000) requestAnimationFrame(mark);
+    };
+    requestAnimationFrame(mark);
+    attach=()=>{
+      const db=window.YWVecMemApp?.db, sql=db?.raw?.db;
+      if(!sql) return;
+      attach=null;
+      times.local=now();
+      const dump=sql.export,run=db.run;
+      sql.export=function(...args){
+        const t=now(),early=!ready(),data=dump.apply(this,args);
+        if(times.exports.length<100) times.exports.push({t,early,ms:+(now()-t).toFixed(1),bytes:data.byteLength});
+        return data;
+      };
+      db.run=function(stmt,...args){
+        if (/^\s*(?:INSERT|UPDATE).*?\b(?:jobs|inner_state)\b/i.test(stmt)) {
+          if (!times.init) times.firstBackgroundWrite=now();
+          times.init++;
+          if(!ready()) times.early++;
+        }
+        return run.call(this,stmt,...args);
+      };
+    };
+  }
   // The shell installs its own fetch handler during boot. Count only the
   // top-level invocation, with no cloning, serialization or artificial waits.
   Object.defineProperty(window,'fetch',{
@@ -14,6 +52,7 @@ function trackLocalReads(debug) {
       bound=function thisFetch(input,opts) {
         const url=typeof input==='string'?input:input?.url;
         if (window.__yuwenLocal && bound===thisFetch && url && /^\/api\/(bootstrap|home\/|characters(?:\?|$)|conversations$)/.test(url)) {
+          attach?.();
           const q=new URL(url,location.href), view=q.searchParams.get('view');
           const key=q.pathname+(view?'?view='+view:'');
           stats[key]=(stats[key]||0)+1;
@@ -63,7 +102,12 @@ async function reload(p,n){
   return p.evaluate(({visible,n})=>{
     const rows=YWVecMemApp.db.get("SELECT COUNT(*) n FROM characters WHERE id LIKE 'startup_%'").n;
     if(rows!==n) throw Error('seed missing after reload '+rows);
-    return {visible,calls:{...startupCounts}};
+    const phases=window.startupPhases;
+    if(phases){
+      phases.dom=Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd);
+      phases.captured=Math.round(performance.now());
+    }
+    return {visible,calls:{...startupCounts},...(phases?{phases}:{})};
   },{visible,n});
 }
 
@@ -77,7 +121,7 @@ export async function verifyStartup({p,errs}){
   await seed(p,n);
   console.log('saved',n);
   const debug=!!process.env.START_DIAGNOSTICS;
-  await p.addInitScript(trackLocalReads,debug);
+  await p.addInitScript(trackLocalReads,{debug,phases:process.env.START_PHASES==='1'});
   const cdp=debug && await p.context().newCDPSession(p);
   if (cdp) {
     await cdp.send('Profiler.enable');
@@ -144,6 +188,13 @@ async function verifyFields(p,result){
   assert.ok(result.boots.every(b=>b.calls['/api/bootstrap']===1 && b.calls['/api/home/summary?view=start']===1));
   assert.ok(result.boots.every(b=>!b.calls['/api/characters?view=island']));
   passed('only one full bootstrap, no roster on behalf of the idle island');
+  // The old build also supports the summary endpoints. Permit pre-ready
+  // work only for an explicit before/after measurement of that build.
+  if (process.env.START_PHASES==='1' && process.env.START_ALLOW_EARLY!=='1') {
+    assert.ok(result.boots.every(({phases:p})=>p?.local>0 && p.home>0 && p.early===0),
+      'boot-time character catch-up must wait until the home window is ready');
+    passed('no observed character catch-up writes before home readiness');
+  }
   const full=await get('/api/bootstrap');
   assert.ok(full.characters.length>=result.n);
   assert.equal(full.user.privateNote,'僅供私密驗證');
@@ -197,6 +248,10 @@ async function verifyFields(p,result){
   const actors=await p.evaluate(()=>YWVecMemApp.db.get("SELECT COUNT(*) n FROM characters WHERE id LIKE 'startup_%'").n);
   assert.equal(actors,result.n);
   passed('all eligible actors reach durable inner state');
+  // Inner-state and proactive work have independent queues. Await both
+  // before checking exact job cardinality, especially on slower devices.
+  await p.waitForFunction(n=>YWVecMemApp.db.get("SELECT COUNT(DISTINCT character_id) n FROM jobs WHERE type='proactive' AND status IN ('pending','running')").n>=n,
+    result.n,{polling:250,timeout:90000});
   const scheduled=await p.evaluate(()=>YWVecMemApp.db.all(`SELECT character_id AS id,COUNT(*) AS n
     FROM jobs WHERE type='proactive' AND status IN ('pending','running') GROUP BY character_id`));
   assert.equal(scheduled.length,result.n);

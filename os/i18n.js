@@ -169,6 +169,8 @@
     'fluid.ttft': {'zh-Hant': '模型首字', 'zh-Hans': '模型首字', 'ja': '最初の文字', 'ko': '첫 글자', 'en': 'First text'},
     'fluid.api': {'zh-Hant': '本機 API', 'zh-Hans': '本机 API', 'ja': 'ローカル API', 'ko': '로컬 API', 'en': 'Local API'},
     'fluid.inbox': {'zh-Hant':'對話讀取','zh-Hans':'对话读取','ja':'会話の読込','ko':'대화 읽기','en':'Chats'},
+    'fluid.catalog': {'zh-Hant':'角色庫解碼','zh-Hans':'角色库解码','ja':'キャラデータの復号','ko':'캐릭터 자료 디코딩','en':'Role decoding'},
+    'fluid.catalog-links': {'zh-Hant':'角色關係初始化','zh-Hans':'角色关系初始化','ja':'キャラ関係の初期化','ko':'캐릭터 관계 초기화','en':'Role links'},
     'fluid.roles': {'zh-Hant':'角色讀取','zh-Hans':'角色读取','ja':'キャラ読込','ko':'캐릭터 읽기','en':'Characters'},
     'fluid.memories': {'zh-Hant':'記憶讀取','zh-Hans':'记忆读取','ja':'記憶の読込','ko':'기억 읽기','en':'Memories'},
     'fluid.social': {'zh-Hant':'社交讀取','zh-Hans':'社交读取','ja':'SNS 読込','ko':'소셜 읽기','en':'Social'},
