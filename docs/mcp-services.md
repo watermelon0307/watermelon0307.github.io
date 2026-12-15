@@ -19,9 +19,9 @@
 
 ## 使用個人部署包
 
-Fetcher、百度地圖和小紅書（xpzouying）可以直接在工具市集點「下載個人部署包」。也可開啟[安裝說明](https://watermelon0307.github.io/connect-local/) 或[下載 ZIP](../connect-local/warmth-connect.zip)。使用自己的電腦及作業系統帳號。每項服務獨立啟動，金鑰不共用。手機只用於掃碼，無法透過 localhost 操作另一台電腦。
+Fetcher、百度地圖、小紅書（xpzouying）和美團外賣可以直接在工具市集點「下載個人部署包」。也可開啟[安裝說明](https://watermelon0307.github.io/connect-local/) 或[下載 ZIP](../connect-local/warmth-connect.zip)。使用自己的電腦及作業系統帳號。每項服務獨立啟動，金鑰不共用。手機只用於掃碼，無法透過 localhost 操作另一台電腦。
 
-安裝 Node.js 22 以上版本，百度地圖另需 uv。解壓縮後開啟 Start 或執行 `node start.mjs`，依提示選擇服務。餘溫只填該服務的橋接器金鑰，百度地圖 AK 在終端機中輸入。詳見[使用條件、設定檔、撤銷與診斷](../tools/mcp-bridge/personal/README.md)。`--check` 僅檢查握手與工具清單，不能替代第三方帳號驗收。
+安裝 Node.js 22 以上版本，百度地圖和美團外賣另需 uv。解壓縮後開啟 Start 或執行 `node start.mjs`，依提示選擇服務。餘溫只填該服務的橋接器金鑰，百度地圖 AK 在終端機中輸入。詳見[使用條件、設定檔、撤銷與診斷](../tools/mcp-bridge/personal/README.md)。`--check` 僅檢查握手與工具清單，不能替代第三方帳號驗收。
 
 維護部署包時用 `python3 tools/mcp-bridge/personal/build.py` 重建，並以 `--check` 核對。安裝程式依照個人部署包內的執行檔 SHA-256、npm lock 與 Python 套件雜湊校驗。ZIP 僅含列入清單的程式和說明，不含帳戶資料。以下手動設定仍適用，請避免在同一連接埠同時啟動兩種版本。
 
@@ -126,7 +126,7 @@ node tools/mcp-bridge/services.mjs spotify
 | 服務 | 來源 | 傳輸 | 憑證 | 餘溫怎麼連 |
 | --- | --- | --- | --- | --- |
 | 滴滴出行 | **官方**（`didi/didi-ride-skill`，DiDi MCP Team） | 遠端 Streamable HTTP | 滴滴 MCP KEY | 經 Supabase「mcp」轉送函式 |
-| 美團外賣 | 社群／非官方（`LewisChen1219/Meituan-Mcp-Server-WIP`，作者標 WIP，沒有授權條款） | STDIO | 你自己的美團登入狀態 | 本機橋接器 `services.mjs meituan` |
+| 美團外賣 | 社群／非官方（`LewisChen1219/Meituan-Mcp-Server-WIP`，作者標 WIP，沒有授權條款） | STDIO | 你自己的美團登入狀態 | 個人部署包選 5 或手動設定 `services.mjs meituan` |
 | bilibili（L-Chris） | 社群／非官方（`L-Chris/bilibili-mcp`） | STDIO（也能 SSE） | 選填 B 站 Cookie | 本機橋接器 `services.mjs bili` |
 | bilibili（aimoyuhub） | 社群／非官方（`aimoyuhub/bilibili-mcp`，MIT） | 本機 HTTP，已開 CORS | 你自己的 B 站登入 | 瀏覽器直連 `http://localhost:18666/mcp` |
 | bilibili 公開資料 | 餘溫自己的後端（`supabase/functions/bili`、`b23`） | 不是 MCP | 不用 | 內建，部署函式就亮 |
@@ -150,6 +150,18 @@ node tools/mcp-bridge/services.mjs spotify
 這台用 Playwright 開美團 H5、用你自己存下來的登入狀態操作頁面：取得列表、滑動、進店、加購物車（4 個工具）。
 結算作者還沒做；**下單與付款餘溫不做**：TA 加好購物車之後，你在電腦上那個美團視窗自己確認地址、結帳付款。
 （購物車存在那個瀏覽器的登入狀態裡，不一定會同步到你手機的美團 App。）
+
+### 個人部署包（建議）
+
+在電腦上依[安裝說明](https://watermelon0307.github.io/connect-local/#mt)選 5 或執行 `node start.mjs meituan`。在開啟的 Chromium 視窗自行登入及設定配送地點。請在同機的[美團工具市集](https://watermelon0307.github.io/os/Connect.html#market/mt)輸入啟動器提供的橋接器金鑰。服務只監聽 `127.0.0.1:8791`，請勿開放到網際網路。
+
+部署包由使用者端下載[上游固定版本的 server.py](https://github.com/LewisChen1219/Meituan-Mcp-Server-WIP/blob/b989e7c753d193c1e020f377c014b592d15ed27a/server.py)，通過 SHA-256 後載入原版 MCP Server、列表解析與捲動。餘溫用獨立的瀏覽器設定檔，未指定預設座標。進店和加購只接受 90 秒內最近一次列表上的唯一完整名稱，每次都要在餘溫確認。加購結果不明時請本人核對購物車。細節見[部署包說明](../tools/mcp-bridge/personal/README.md)。
+
+可在原始碼目錄用部署包的 Python 跑 `MEITUAN_SOURCE=/path/to/verified/server.py CHROMIUM_PATH=/path/to/chromium python3 -B tools/mcp-bridge/meituan.test.py`。測試攔截瀏覽器請求，透過上游 SDK 處理模擬店家頁，不使用真實帳號。
+
+### 手動安裝上游原版
+
+原版缺少上述點擊和數量核對，請留意同名店家及餐點。以下定位說明僅適用於手動安裝的原版。
 
 **定位寫死在上海人民廣場**：`save_auth_meituan.py`、`check_auth_meituan.py`、`server.py` 三個檔案裡都有
 `geolocation={"longitude": 121.4737, "latitude": 31.2304}`，要改成你自己所在位置的經緯度（三個檔案都改），

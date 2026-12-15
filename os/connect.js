@@ -193,13 +193,6 @@
       ['包成 HTTP', '設 WARMTH_QQ_DIR＝那個資料夾、WARMTH_QQ＝你登入 NapCat 的 QQ 號（沒設不讓它啟動），再跑 node tools/mcp-bridge/services.mjs qq --token 自己取一組字'],
       ['開一條 HTTPS 通道', 'Cloudflare Tunnel 或 ngrok 之類，拿到一個 https 網址（在同一台電腦上用可以直連 http://localhost）'],
       ['加進來', '到工具市集「QQ（NapCat）」一鍵帶入，Bearer Token 填同一組 token。傳訊息、群組管理每一次都要你點頭；喚醒規則、定時器只有你自己能用']
-    ],
-    meituan: [
-      ['裝起來', 'LewisChen1219/Meituan-Mcp-Server-WIP（找店、滑動、進店、加購物車，4 個工具）。作者自己標 Beta，結算還沒做'],
-      ['自己登入一次', '跑 save_auth_meituan.py，在它開的瀏覽器裡自己登入美團，存成 auth_meituan.json。這一步餘溫不插手'],
-      ['包成 HTTP', 'stdio 的，用 tools/mcp-bridge/services.mjs meituan 包起來，記得加 --token'],
-      ['開一條 HTTPS 通道', 'Cloudflare Tunnel 或 ngrok 之類，拿到一個 https 網址（在同一台電腦上用可以直連 http://localhost）'],
-      ['加進來', '到工具市集「美團外賣」一鍵帶入。加購物車算「建立購物車」，要你自己打開那項權限；真的下單、付款永遠是你在美團 App 裡自己完成']
     ]
   };
 
@@ -324,7 +317,13 @@
     { id: 'cline', n: 'Cline', dom: 'auto', kind: 'client', src: 'https://github.com/cline/cline',
       how: 'Cline 是另一個 MCP 用戶端。下載範本後，將需要的項目合併到 Cline 的 MCP 設定，填好金鑰再逐台啟用。範本不含你在餘溫填的金鑰。' },
     { id: 'yt', n: 'YouTube Data', dom: 'video', kind: 'server', how: 'ZubeidHendricks/youtube-mcp-server，10 個工具（找影片、字幕、頻道、播放清單）。用 MCP_TRANSPORT=http 跑成 Streamable HTTP，要一把 YouTube Data API v3 金鑰。', match: /youtube/i },
-    { id: 'mt', n: '美團外賣（H5 自動化）', dom: 'food', kind: 'self', src: 'https://github.com/LewisChen1219/Meituan-Mcp-Server-WIP', tr: 'STDIO → 本機橋接器', cred: '你自己的美團登入狀態（save_auth_meituan.py 開瀏覽器手動登入，存成 auth_meituan.json）', how: '社群／非官方：個人帳號的專案，作者自己標 Beta／WIP，倉庫沒有授權條款。用 Playwright 操作美團 H5：取得列表、滑動、進店、加購物車（4 個工具）；結算還沒做，下單付款餘溫也不做。要 Python 3.10、pip install playwright "mcp<2" beautifulsoup4、playwright install chromium。用 tools/mcp-bridge/services.mjs meituan 啟動，見 docs/mcp-services.md。', preset: { name: '美團（本機橋接）', dom: 'food', transport: 'http', via: 'direct', url: 'http://localhost:8791/mcp', authType: 'bearer' }, match: /meituan|美團|美团|8791/i },
+    localMarket('mt', 8791, '美團外賣（H5 自動化）', 'food', 'LewisChen1219/Meituan-Mcp-Server-WIP', {
+      bridge: 'meituan', kit: 5, tr: '本機直連 · 8791', os: '電腦桌面 · Node.js 22 以上及 uv',
+      cred: '在個人部署包開啟的美團視窗自行登入和選擇地點。餘溫只需橋接器金鑰。',
+      how: '美团外卖 · 讀取畫面上的商家與餐點、捲動列表、進店、加購單一餐點。先執行 fetch_meituan_content 取得可用名稱。',
+      warn: '社群測試版。進店及加購須逐次確認。規格選擇、地址、下單及付款都由本人在美團完成。',
+      match: /meituan|美團|美团|:8791\/mcp/i
+    }),
     { id: 'bili', n: 'bilibili（L-Chris）', dom: 'video', kind: 'self', src: 'https://github.com/L-Chris/bilibili-mcp', tr: 'STDIO → 本機橋接器（也能 MCP_TRANSPORT=sse）', cred: '選填：B 站 Cookie 的 sessdata、bili_jct、buvid3（發評論才需要）', how: '社群／非官方（不是 B 站官方）。Python FastMCP，6 個工具：搜尋影片、字幕、影片資訊、媒體 AI 字幕、讀評論、發評論。發評論算「發文與傳訊息」，每一次都要你確認。pip install -r requirements.txt "mcp<2"。用 tools/mcp-bridge/services.mjs bili 啟動。', preset: { name: 'bilibili（本機橋接）', dom: 'video', transport: 'http', via: 'direct', url: 'http://localhost:8792/mcp', authType: 'bearer' }, match: /bili.*(lchris|8792)|8792/i },
     { id: 'bili2', n: 'bilibili（aimoyuhub）', dom: 'video', kind: 'self', src: 'https://github.com/aimoyuhub/bilibili-mcp', tr: 'Streamable HTTP（本機 http://localhost:18666/mcp，已開 CORS）', cred: '你自己的 B 站登入（bilibili-login 開瀏覽器掃碼，存成 cookies）', how: '社群／非官方，Go 寫的，MIT。自己開 HTTP 端點，瀏覽器可以直連本機。14 個工具：影片資訊、串流、下載、使用者影片、點讚、投幣、收藏、關注、留言、回覆、多帳號切換。它沒有任何驗證，只能聽 localhost，千萬不要用通道開到網路上。點讚、投幣、留言等每一次都要你確認。', preset: { name: 'bilibili（aimoyuhub 本機）', dom: 'video', transport: 'http', via: 'direct', url: 'http://localhost:18666/mcp', authType: 'none' }, match: /18666|aimoyu/i },
     { id: 'wbili', n: 'bilibili 公開資料（餘溫後端）', dom: 'video', kind: 'builtin', src: '', tr: '餘溫自己的 Supabase 函式（bili、b23）', cred: '不用登入 B 站、不用金鑰', how: '經由餘溫自己的後端，不是 MCP Server：讀公開的影片資訊、CC 字幕、彈幕，解析 b23.tv 短網址。只讀，不留言、不按讚。要先部署 supabase/functions/bili 和 b23，沒部署就是「未連接」。', builtin: 'warmth-bili' },
@@ -794,7 +793,7 @@
     if (!m || !m.kit) return '';
     return (steps ? '<p class="cn-sline">在自己的電腦解壓並執行 Start，輸入 ' + m.kit +
       ' 啟動「' + esc(m.n) + '」。看到「已就緒」後輸入 key 並按 Enter，將顯示的金鑰貼入「認證金鑰」。' +
-      (m.id === 'baidu' ? '請勿將百度 AK 貼到餘溫。' : '') + '</p>' : '') +
+      (m.id === 'baidu' ? '請勿將百度 AK 貼到餘溫。' : m.id === 'mt' ? '需先安裝 uv。在美團視窗自行登入和選擇地點，請勿貼入帳號資料。' : '') + '</p>' : '') +
       '<div class="cn-kit"><a class="cn-mini" href="../connect-local/warmth-connect.zip" download>下載個人部署包</a>' +
       '<a class="cn-mini" href="../connect-local/#' + m.id + '" target="_blank" rel="noopener noreferrer">安裝說明' + svg(IC.ext) + '</a></div>';
   }
@@ -830,19 +829,21 @@
   }
   RENDER.food = function () {
     var srv = mtServer(), mb = mtBadge(), p = M.perms(), rg = regionOf(region()) || REGIONS[0];
+    var mt = MARKET.find(function (m) { return m.id === 'mt'; });
     var tools = srv && live(srv) ? srv.tools : [];
     var others = (SVC.filter(function (c) { return c.k === 'food'; })[0] || { items: [] }).items.filter(function (it) { return it.k !== 'meituan'; });
-    var h = '<p class="cn-lead">外賣只在這裡接。TA 可以透過社群寫的美團 MCP 幫你找店、看菜單、把東西放進購物車；<b>結帳和付款永遠是你自己在美團 App 裡完成</b>。其他平台沒有開放給個人的點餐介面，下面只放它們的官方網站。</p>';
+    var h = '<p class="cn-lead">在電腦上開啟個人部署包，輸入 <b>5</b> 啟動美團。自行登入、選擇配送地點後，在同一台電腦連接餘溫。</p>';
     h += '<article class="cn-mk cn-food"><header><span class="cn-bm" style="--bc:#FFC300;--bf:#222" aria-hidden="true">美</span><div><b>美團外賣</b><small>社群 MCP · 操作美團 H5（非官方）</small></div><i class="cn-tag ' + mb[1] + '">' + esc(mb[0]) + '</i></header>' +
       '<ul class="cn-can">' +
-        '<li class="y">' + svg(IC.ok) + '<span><b>找店、滑清單、進店看菜單</b><small>每個工具照它自己的分類過「工具權限」</small></span></li>' +
-        '<li class="y">' + svg(IC.ok) + '<span><b>放進購物車</b><small>算「建立購物車」：' + (p.cart ? '你已經打開了' : '現在關著，要你自己到「<button type="button" class="cn-inl" data-a="go" data-p="perm">工具權限</button>」打開，TA 才能幫你放進去') + '</small></span></li>' +
-        '<li class="n">' + svg(IC.x) + '<span><b>結帳、下單、付款</b><small>不做。這台 Server 也還沒有結算功能；真的要點，你自己在美團 App 裡完成</small></span></li>' +
+        '<li class="y">' + svg(IC.ok) + '<span><b>讀取列表、捲動、進店看菜單</b><small>先讀取畫面上的名稱。捲動和進店需開啟「建立購物車」，進店前會請你確認。</small></span></li>' +
+        '<li class="y">' + svg(IC.ok) + '<span><b>加購單一餐點</b><small>每次都需確認。建立購物車權限' + (p.cart ? '你已經打開了' : '現在關著，要你自己到「<button type="button" class="cn-inl" data-a="go" data-p="perm">工具權限</button>」打開，TA 才能幫你放進去') + '</small></span></li>' +
+        '<li class="n">' + svg(IC.x) + '<span><b>結帳、下單、付款</b><small>請在電腦的美團視窗核對購物車，自行確認地址和付款。</small></span></li>' +
       '</ul>' +
+      personalLinks(mt, false) +
       (tools.length ? '<p class="cn-note">' + svg(IC.ok) + '已連上「' + esc(srv.name) + '」，有 ' + tools.length + ' 個工具：' + esc(tools.map(function (x) { return x.name; }).join('、')) + '</p>' :
         srv ? '<p class="cn-note">' + svg(IC.x) + '「' + esc(srv.name) + '」' + esc(!srv.on ? '停用中' : srv.err ? '連不上：' + srv.err : '還沒測連線') + '</p>' : '') +
       '<div class="cn-acts">' + (srv ? '<button type="button" class="cn-btn" data-a="go" data-p="mcp" data-item="' + esc(srv.id) + '">看這台 Server</button>' : '<button type="button" class="cn-btn" data-a="mk-add" data-id="mt">' + svg(IC.plus) + '一鍵帶入設定</button>') +
-        '<button type="button" class="cn-btn ghost" data-a="svc" data-k="food" data-n="美團">怎麼接（五步）</button></div>' +
+        '<button type="button" class="cn-btn ghost" data-a="svc" data-k="food" data-n="美團">連接步驟</button></div>' +
       '</article>';
     if (others.length) {
       h += '<div class="cn-h2"><h2>其他外賣平台</h2></div><div class="cn-list">' + others.map(function (it) {
@@ -1744,6 +1745,7 @@
     if (p === 'roles') { S.cid = item; paint(true); return; }   // 從聊天室資料卡的「TA 能用的工具」過來：直接選好那位角色
     if (p === 'food') { if (regionOf(item)) { setRegion(item); paint(true); } return; }
     if (p === 'market') {
+      if (item === 'meituan') item = 'mt';
       var el = document.getElementById('mk-' + item);
       if (!el && (S.cat !== 'all' || S.q)) { S.cat = 'all'; S.q = ''; paint(true); el = document.getElementById('mk-' + item); }
       if (el) { try { el.scrollIntoView({ block: 'center' }); } catch (e) { el.scrollIntoView(); } el.classList.add('hl'); setTimeout(function () { el.classList.remove('hl'); }, 1600); }

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,7 +10,7 @@ function run(cwd, env, file, args) {
   return new Promise((resolve, reject) => {
     const child = spawn(file, args, { cwd, env, windowsHide: true, stdio: ['ignore', 'inherit', 'inherit'], timeout: 900000 });
     child.once('error', err => reject(Error(err.code === 'ENOENT' && file === 'uv' ?
-      '百度地圖需要 uv。請先安裝 https://docs.astral.sh/uv/getting-started/installation/ 再開啟新視窗。' : err.message)));
+      '這項服務需要 uv。請先安裝 https://docs.astral.sh/uv/getting-started/installation/ 再開啟新視窗。' : err.message)));
     child.once('exit', code => code === 0 ? resolve() : reject(Error('套件安裝失敗，請檢查上方訊息與網路後重試。')));
   });
 }
@@ -67,17 +67,64 @@ export async function setupFetcher(dir, env) {
   return [process.execPath, entry];
 }
 
-export async function setupBaidu(dir, env) {
-  const cwd = await folder(dir, ['requirements.txt']);
+async function setupPython(dir, env, lock, name) {
+  const cwd = await folder(dir, [lock]);
   const venv = join(cwd, 'venv');
   const py = process.platform === 'win32' ? join(venv, 'Scripts', 'python.exe') : join(venv, 'bin', 'python');
   const marker = join(cwd, 'installed');
   if (!existsSync(py) || !existsSync(marker)) {
-    console.log('安裝百度地圖官方 Python 服務與獨立 Python 3.12 環境 …');
+    console.log('安裝' + name + '與獨立 Python 3.12 環境 …');
     if (!existsSync(py)) await run(cwd, env, 'uv', ['venv', '--python', '3.12', venv]);
     await run(cwd, env, 'uv', ['pip', 'sync', '--python', py, '--only-binary', ':all:', '--require-hashes',
-      '--index-url', 'https://pypi.org/simple', join(locks, 'requirements.txt')]);
+      '--index-url', 'https://pypi.org/simple', join(locks, lock)]);
     await writeFile(marker, 'ok');
   }
+  return { py, cwd };
+}
+
+export async function setupBaidu(dir, env) {
+  const { py } = await setupPython(dir, env, 'requirements.txt', '百度地圖官方 Python 服務');
   return [py, '-I', '-c', 'import logging; logging.basicConfig(level=logging.WARNING); from mcp_server_baidu_maps import main; main()'];
+}
+
+// The WIP repository has no distribution licence. Retrieve only the reviewed file
+// on the user's machine. Do not ship its source or import a moving branch.
+export async function meituanSource(dir, request = fetch) {
+  const rev = 'b989e7c753d193c1e020f377c014b592d15ed27a';
+  const url = 'https://raw.githubusercontent.com/LewisChen1219/Meituan-Mcp-Server-WIP/' + rev + '/server.py';
+  const path = join(dir, 'meituan-' + rev + '.py');
+  const sha = 'cc635fd3765c1031228f67a0077e42c1ef0fafaa906000a8da254439b38399b6';
+  const verify = data => {
+    if (createHash('sha256').update(data).digest('hex') !== sha) throw Error('美團 MCP 原始碼 SHA-256 不符，已停止。');
+  };
+  if (existsSync(path)) {
+    const info = await lstat(path);
+    if (!info.isFile() || info.nlink !== 1 || info.size > 16384) throw Error('美團 MCP 來源檔案無效。');
+    verify(await readFile(path));
+  } else {
+    console.log('下載並驗證 LewisChen1219 美團 MCP ' + rev.slice(0, 8) + ' …');
+    const res = await request(url, { redirect: 'error', signal: AbortSignal.timeout(45000) });
+    if (!res.ok || res.url !== url) throw Error('無法從 GitHub 下載美團 MCP。');
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of res.body) {
+      size += chunk.length;
+      if (size > 16384) throw Error('美團 MCP 來源檔案超過大小限制。');
+      chunks.push(chunk);
+    }
+    const data = Buffer.concat(chunks);
+    verify(data);
+    await writeFile(path, data, {flag:'wx', mode:0o600});
+  }
+  return { path, sha };
+}
+
+export async function setupMeituan(dir, env, check) {
+  const { py, cwd } = await setupPython(dir, env, 'meituan-requirements.txt', '美團 MCP 依賴');
+  const source = await meituanSource(cwd);
+  if (!check) {
+    console.log('安裝 Playwright Chromium，請保留視窗。若需登入和選擇配送地點，請在開啟的美團網頁自行完成。');
+    await run(cwd, env, py, ['-I', '-m', 'playwright', 'install', '--no-shell', 'chromium']);
+  }
+  return [py, '-I', join(locks, 'meituan.py'), source.path, source.sha, ...(check ? ['--check'] : [])];
 }

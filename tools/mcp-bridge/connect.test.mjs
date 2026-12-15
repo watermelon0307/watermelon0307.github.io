@@ -32,11 +32,14 @@ try {
       if (req.method() !== 'POST') return route.fulfill({ json: { ok: true }, headers });
       const body = req.postDataJSON(), rpc = direct ? body : body.rpc;
       requests.push({ rpc, direct, body, headers: req.headers() });
-      const names = direct && url.port === '8798' ? ['douyin_browser_login','check_login_status','search_videos'] :
+      const names = direct && url.port === '8791' ? ['fetch_meituan_content','smart_scroll','click_target','add_food_to_cart'] :
+        direct && url.port === '8798' ? ['douyin_browser_login','check_login_status','search_videos'] :
         direct ? ['get_login_qrcode', 'publish_content', 'search_feeds'] :
         body.url.includes('didichuxing') ? ['wyc_estimate','wyc_new_order'] :
         ['campaign-calender','my-coupons','available-coupons','auto-bind-coupons','now-time-info'];
-      const tools = direct && url.port === '8808' ? qqTools : names.map(name => ({ name, inputSchema: name === 'wyc_new_order' ?
+      const tools = direct && url.port === '8808' ? qqTools : names.map(name => ({ name, inputSchema: name === 'add_food_to_cart' ?
+        { type: 'object', properties: {food_name: {type:'string'}}, required:['food_name'] } :
+        name === 'wyc_new_order' ?
         { type: 'object', properties: {from_lng: {type:'string'}, product_category: {type:'array'}}, required:['from_lng','product_category'] } :
         { type: 'object', properties: {} } }));
       if (rpc.id == null) return route.fulfill({ status: 202, headers });
@@ -57,7 +60,7 @@ try {
   });
   await page.goto(origin + '/os/Connect.html#market');
   await $('#mk-mcd-mcp').waitFor();
-  for (const id of ['fetcher', 'baidu', 'xiaohongshu']) {
+  for (const id of ['fetcher', 'baidu', 'xiaohongshu', 'mt']) {
     assert.equal(await $('#mk-' + id + ' .cn-kit a[download]').getAttribute('href'), '../connect-local/warmth-connect.zip');
     assert.equal(await $('#mk-' + id + ' .cn-kit a[target]').getAttribute('href'), '../connect-local/#' + id);
   }
@@ -70,6 +73,21 @@ try {
   assert.equal(config.douyin2.url, 'http://localhost:8798/mcp');
   assert.equal(await $('#mk-horoscope').count(), 0);
   await shot('market');
+  await go('food');
+  assert.equal(await $('.cn-food .cn-kit a[target]').getAttribute('href'), '../connect-local/#mt');
+  await click('.cn-food [data-a=mk-add]');
+  assert.equal(await $('#cnsf [name=url]').inputValue(), 'http://localhost:8791/mcp');
+  assert.equal(await $('#cnsf [name=via]').inputValue(), 'direct');
+  assert.equal(await $('#cnsf [name=authType]').inputValue(), 'bearer');
+  await $('#cnsf [name=auth]').fill('token-test');
+  await click('[data-a=srv-test]');
+  await $('#cntest .ok').waitFor();
+  assert.ok(requests.at(-1).direct);
+  assert.equal(requests.at(-1).headers.authorization, 'Bearer token-test');
+  await click('[data-a=srv-save]');
+  await page.waitForFunction(() => WMCP.servers().some(s => s.marketId === 'mt' && s.tools.length === 4));
+  await go('market');
+  assert.equal(await $('#mk-mt footer .cn-tag').innerText(), '已連接');
   for (const [k, entry] of Object.entries(config)) {
     const id = k === 'douyin2' ? 'dy2' : k;
     assert.equal(entry.type, 'streamableHttp');
@@ -157,6 +175,14 @@ try {
   const submit = () => click('#cn-tool-form [type=submit]');
   const dismiss = () => click('.cn-shx');
   const calls = () => requests.filter(r => r.rpc.method === 'tools/call');
+  await page.evaluate(() => WMCP.setPerm('cart', true));
+  await open('mt', 'add_food_to_cart');
+  await $('#cn-tool-form input').first().fill('紅燒牛肉麵');
+  await submit();
+  assert.match(await $('.wmc-warn').innerText(), /美團/);
+  await click('[data-wmc=deny]');
+  assert.equal(calls().length, 0);
+  await page.evaluate(() => WMCP.setPerm('cart', false));
   await open('mcd-mcp', 'my-coupons');
   await submit();
   assert.equal(await $('.cn-output').innerText(), '<b>測試結果</b>');

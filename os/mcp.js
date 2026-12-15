@@ -530,6 +530,8 @@
   // 好友私訊與 QQ 帳號只給這次操作使用，不把回傳內容抄進操作紀錄。
   function privateQQ(t) { return /^(get_qqbot_status|read_qqbot_messages|send_qqbot_message|qqbot_list_pending|qqbot_list_history|qqbot_reply_event)$/.test(t.name); }
   function actionWarning(t) {
+    if (t.name === 'add_food_to_cart') return '即將在美團視窗加購一份餐點。請核對店家、餐點和價格。若無法確認結果，請先檢查購物車。';
+    if (t.name === 'click_target') return '將在本機視窗點擊指定項目。請核對頁面及完整店名。';
     if (t.name === 'qqbot_reply_event') return '將使用 QQ 官方機器人回覆一則已授權的訊息。請核對事件編號及內容。';
     if (t.name === 'send_qqbot_message') return '將用 NapCat 登入的 QQ 傳送好友私訊。請核對好友 QQ 號、文字和圖片網址。';
     if (t.name === 'wyc_new_order') return '這一步會取得叫車連結。請在滴滴 App 或微信小程式確認叫車。';
@@ -828,7 +830,8 @@
       return Promise.reject(Object.assign(new Error('這個操作要你先確認'), { task: job, confirm: true, need: t.need }));
     }
     return callVia(s, name, args, opt).then(function (r) {
-      var summary = privateQQ(t) ? (r.ok ? '已取得回應' : '服務回報失敗') : String(r.text || '');
+      // 附近店名可透露位置，操作紀錄只保留結果狀態。
+      var summary = privateQQ(t) || /^(fetch_meituan_content|click_target|add_food_to_cart)$/.test(t.name) ? (r.ok ? '已取得回應' : '服務回報失敗') : String(r.text || '');
       upTask(job.id, { state: r.ok ? 'done' : 'failed', result: summary.slice(0, 2000) });
       log({ kind: 'call', sid: sid, tool: name, need: t.need, ok: r.ok, note: summary.slice(0, 120) });
       return r;
@@ -956,7 +959,7 @@
   ];
   // 付款、下單、對外發訊息、刪除：再怎麼開都最多 L3（每次都要你確認）
   var DEL = /delete|remove|drop|destroy|erase|purge|unlink|刪除|删除|清空/i;
-  function sensitive(t) { if (!t) return false; return !!ALWAYS[t.need] || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
+  function sensitive(t) { if (!t) return false; return /^(add_food_to_cart|click_target)$/.test(t.name) || !!ALWAYS[t.need] || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
   function maxLv(t) { return userOnly(t) ? 0 : sensitive(t) ? 3 : 4; }
   function roles() { return readGrant(RK) ?? {}; }
   function level(cid, sid, t, snapshot) {

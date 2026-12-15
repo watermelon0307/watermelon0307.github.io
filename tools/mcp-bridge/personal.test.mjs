@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkPort, install, profile, release, runtimeEnv, services } from './start.mjs';
-import { protectBrowser } from './personal/install.mjs';
+import { meituanSource, protectBrowser } from './personal/install.mjs';
 import { SERVICES } from './services.mjs';
 
 execFileSync('python3', [fileURLToPath(new URL('./personal/build.py', import.meta.url)), '--check']);
@@ -21,6 +21,18 @@ assert.deepEqual(Object.keys(runtimeEnv(true, env)), ['PATH','HOME','HTTPS_PROXY
 assert.deepEqual(Object.keys(runtimeEnv(false, env)), ['PATH','HOME']);
 const tmp = await mkdtemp(join(tmpdir(), 'warmth personal '));
 try {
+  const mt = await profile(tmp, 'meituan', 'alice');
+  const mt2 = await profile(tmp, 'meituan', 'bob');
+  assert.notEqual(mt.dir, mt2.dir);
+  assert.notEqual(mt.token, mt2.token);
+  const source = join(mt.dir, 'meituan-b989e7c753d193c1e020f377c014b592d15ed27a.py');
+  await assert.rejects(meituanSource(mt.dir, async url => {
+    assert.equal(url, 'https://raw.githubusercontent.com/LewisChen1219/Meituan-Mcp-Server-WIP/b989e7c753d193c1e020f377c014b592d15ed27a/server.py');
+    return {ok:true, url, body:[Buffer.from('untrusted')]};
+  }), /SHA-256/);
+  await assert.rejects(stat(source), {code:'ENOENT'});
+  await writeFile(source, 'modified');
+  await assert.rejects(meituanSource(mt.dir), /SHA-256/);
   const a = await profile(tmp, 'xiaohongshu', 'alice');
   const b = await profile(tmp, 'xiaohongshu', 'bob');
   const c = await profile(tmp, 'fetcher', 'alice');
