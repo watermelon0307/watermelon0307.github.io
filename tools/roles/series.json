@@ -1200,5 +1200,65 @@
     },
     "imageFormat": "png",
     "imageCredit": "頭像採自嗶哩嗶哩《大理寺日誌》高能速刷動畫片段縮圖，丘神紀為帶標題的片段封面。配音採用中文動畫版"
+  },
+  "sngx": {
+    "labels": {
+      "c16": "B 站動畫片段〈初入江湖〉",
+      "c27": "B 站動畫片段〈不要打开棺材〉",
+      "c29": "B 站動畫片段〈破棺而出〉",
+      "d22": "B 站動畫第一季第 23 集",
+      "c26": "B 站動畫片段〈生死之局〉"
+    },
+    "profiles": {
+      "xiaose": {
+        "zhCast": "趙毅"
+      },
+      "lei": {
+        "zhCast": "張博恆"
+      },
+      "wuxin": {
+        "zhCast": "阿傑"
+      },
+      "qianluo": {
+        "zhCast": "褚珺",
+        "portraitNote": "第一季第 23 集封面，含集數字樣，無字劇照待核對"
+      },
+      "tanglian": {
+        "zhCast": "魏超"
+      }
+    },
+    "sources": {
+      "c16": "https://i0.hdslb.com/bfs/archive/cb2c637b8305359cf8360124e525218935390ba4.png",
+      "c27": "https://i0.hdslb.com/bfs/archive/199cdd7a1d5fd58950dc567abc8e03fde1293ea5.png",
+      "c29": "https://i0.hdslb.com/bfs/archive/7ddbbcbc4191998db291815cffc1b3917b3e7635.png",
+      "d22": "https://i0.hdslb.com/bfs/archive/6588e41bdf499acaaab2308931a3ed48024483cc.jpg",
+      "c26": "https://i0.hdslb.com/bfs/archive/0920dd6d7cdd4e11af2716de76fb153a52c238d7.png"
+    },
+    "count": 5,
+    "chapters": true,
+    "students": [
+      "xiaose",
+      "lei",
+      "wuxin",
+      "qianluo",
+      "tanglian"
+    ],
+    "title": "少年歌行",
+    "en": "Great Journey of Teenagers",
+    "author": "周木楠",
+    "world": "ancient",
+    "category": "fantasy",
+    "portraitFocus": {
+      "xiaose": 69,
+      "lei": 68,
+      "wuxin": 54,
+      "qianluo": 88,
+      "tanglian": 100
+    },
+    "imageFormat": "png",
+    "imageFormats": {
+      "qianluo": "jpg"
+    },
+    "imageCredit": "配音及劇情以動畫第一季為準，頭像取自嗶哩嗶哩官方分集與「高能速刷」片段封面，司空千落使用帶集數文字的第 23 集封面"
   }
 }

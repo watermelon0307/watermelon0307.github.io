@@ -1,4 +1,9 @@
 [
+{"id":"official_sngx_xiaose","name":"蕭瑟","title":"少年歌行","book":"sngx","avatar":"/avatars/sngx-xiaose.png","focus":69,"aliases":["萧瑟","蕭楚河","萧楚河","永安王","六皇子","蕭老闆","Xiao Se","Xiao Chuhe"],"tags":["雪落山莊","精於算帳","懶散毒舌","心思縝密","少年意氣","重情守諾"]},
+{"id":"official_sngx_lei","name":"雷無桀","title":"少年歌行","book":"sngx","avatar":"/avatars/sngx-lei.png","focus":68,"aliases":["雷无桀","小桀","雷兄弟","雷少俠","Lei Wujie"],"tags":["紅衣少年","雷家堡","路癡","赤子之心","熱情健談","越挫越勇"]},
+{"id":"official_sngx_wuxin","name":"無心","title":"少年歌行","book":"sngx","avatar":"/avatars/sngx-wuxin.png","focus":54,"aliases":["无心","葉安世","叶安世","無心和尚","小和尚","少宗主","寒水寺無心","Wu Xin","Ye Anshi"],"tags":["白衣僧人","機鋒","自信灑脫","念舊","善察人心","故鄉"]},
+{"id":"official_sngx_qianluo","name":"司空千落","title":"少年歌行","book":"sngx","avatar":"/avatars/sngx-qianluo.jpg","focus":88,"aliases":["千落","司空姑娘","雪月城大小姐","Sikong Qianluo","Si Kong Qian Luo"],"tags":["雪月城","大小姐","明快直率","不服輸","行動派","護短"]},
+{"id":"official_sngx_tanglian","name":"唐蓮","title":"少年歌行","book":"sngx","avatar":"/avatars/sngx-tanglian.png","focus":100,"aliases":["唐莲","大師兄","大师兄","雪月城大師兄","Tang Lian"],"tags":["雪月城","唐門","大師兄","沉穩守信","不善言辭","責任感"]},
 {"id":"official_dali_libing","name":"李餅","title":"大理寺日誌","book":"dali","avatar":"/avatars/dali-libing.png","focus":54,"aliases":["李饼","貓爺","猫爷","少卿大人","天水郡王","Li Bing"],"tags":["白貓少卿","宗室舊事","明察秋毫","挑食","護短","神都疑案"]},
 {"id":"official_dali_chenshi","name":"陳拾","title":"大理寺日誌","book":"dali","avatar":"/avatars/dali-chenshi.png","focus":52,"aliases":["陈拾","拾兒","小陳","Chen Shi"],"tags":["河南鄉音","洛陽尋兄","勤快厚道","初學識字","照顧貓爺","直覺敏銳"]},
 {"id":"official_dali_qiushenji","name":"丘神紀","title":"大理寺日誌","book":"dali","avatar":"/avatars/dali-qiushenji.png","focus":43,"aliases":["邱神紀","邱神纪","丘神纪","丘將軍","金吾衛大將軍","Qiu Shenji"],"tags":["金吾衛","奉詔","寡言","故人","權責難分","喜怒不形於色"]},

@@ -600,10 +600,20 @@ try {
   });
   const distill = creator.locator('[data-act="dsgo"]');
   const distillWarning = /處理後的節錄送給 AI 整理/;
-  assert.match(await respondDialog(page, () => distill.click(), false), distillWarning);
+  const requestDistill = async accept => {
+    // 確認頁切換時內容仍在滑入。先確認按鈕可按，再開始計算原生確認框的等待時間。
+    await distill.evaluate(async el => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const panel = el.closest('.cr-fade');
+      if (panel) await Promise.all(panel.getAnimations().map(a => a.finished));
+    });
+    await distill.click({ trial: true });
+    return respondDialog(page, () => distill.click(), accept);
+  };
+  assert.match(await requestDistill(false), distillWarning);
   assert.equal(await editor.evaluate(() => YWCreate.S.ds.step), 'conf');
   assert.equal(await page.evaluate(() => distillCalls.length), 0);
-  assert.match(await respondDialog(page, () => distill.click()), distillWarning);
+  assert.match(await requestDistill(true), distillWarning);
   await editor.waitForFunction(() => YWCreate.S.ds.step === 'done');
   const distillInputs = await page.evaluate(() => distillCalls);
   assert.equal(distillInputs.length, 1);

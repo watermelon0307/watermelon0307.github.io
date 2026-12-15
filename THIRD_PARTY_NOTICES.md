@@ -777,3 +777,17 @@ R·C 原作，好傳動畫製作。[嗶哩嗶哩第一季](https://www.bilibili.
 | 丘神紀 | /avatars/dali-qiushenji.png | [B 站動畫片段〈丘神纪将军〉](https://i0.hdslb.com/bfs/archive/0f5181ffba01162fc8497de7a322f47469fd95be.png) |
 | 崔倍 | /avatars/dali-cuibei.png | [B 站動畫片段〈在我身边都不会有好下场〉](https://i0.hdslb.com/bfs/archive/b1bccd730beb5c7cbb65a771b0adbdad000ee106.png) |
 | 阿里巴巴 | /avatars/dali-alibaba.png | [B 站動畫片段〈等一下〉](https://i0.hdslb.com/bfs/archive/80655af300137460c64374049d93f866e5f70abf.png) |
+
+## 《少年歌行》蕭瑟、雷無桀、無心、司空千落、唐蓮角色頭像
+
+周木楠原作，中影年年製作。參照[動畫第一季](https://www.bilibili.com/bangumi/media/md101852)、[分集及片段](https://api.bilibili.com/pgc/view/web/season?season_id=24608)、[角色及配音](https://api.bgm.tv/v0/subjects/240738/characters)、[動畫版聲優表](https://zh.moegirl.org.cn/少年歌行)。
+
+四張 PNG 來自「高能速刷」片段[〈初入江湖〉](https://www.bilibili.com/bangumi/play/ep718547)、[〈不要打开棺材〉](https://www.bilibili.com/bangumi/play/ep718558)、[〈破棺而出〉](https://www.bilibili.com/bangumi/play/ep718560)、[〈生死之局〉](https://www.bilibili.com/bangumi/play/ep718557)。司空千落使用[第 23 集](https://www.bilibili.com/bangumi/play/ep270860)的 JPG，含節目標題，待補無字劇照。五張均保留原圖，顯示位置由 CSS 調整。圖片權利歸原權利人，圖片不適用專案授權，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫原圖 |
+|---|---|---|
+| 蕭瑟 | /avatars/sngx-xiaose.png | [B 站動畫片段〈初入江湖〉](https://i0.hdslb.com/bfs/archive/cb2c637b8305359cf8360124e525218935390ba4.png) |
+| 雷無桀 | /avatars/sngx-lei.png | [B 站動畫片段〈不要打开棺材〉](https://i0.hdslb.com/bfs/archive/199cdd7a1d5fd58950dc567abc8e03fde1293ea5.png) |
+| 無心 | /avatars/sngx-wuxin.png | [B 站動畫片段〈破棺而出〉](https://i0.hdslb.com/bfs/archive/7ddbbcbc4191998db291815cffc1b3917b3e7635.png) |
+| 司空千落 | /avatars/sngx-qianluo.jpg | [B 站動畫第一季第 23 集](https://i0.hdslb.com/bfs/archive/6588e41bdf499acaaab2308931a3ed48024483cc.jpg) |
+| 唐蓮 | /avatars/sngx-tanglian.png | [B 站動畫片段〈生死之局〉](https://i0.hdslb.com/bfs/archive/0920dd6d7cdd4e11af2716de76fb153a52c238d7.png) |
