@@ -130,7 +130,7 @@
 })();
 </script>
     <meta name="theme-color" content="#070d1f" />
-<meta name="yw-build" content="2026-12-15turboz4-mt1-push1" />
+<meta name="yw-build" content="2026-12-15turboz5-mt1-push1" />
     <style id="wos-boot-css">html:not(.wos-legacy) #root{visibility:hidden!important}#wos-reload{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 56px);z-index:10051;transform:translateX(-50%);min-height:46px;padding:0 22px;border:0;border-radius:23px;font:700 14px/1 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);box-shadow:0 12px 30px -10px rgba(150,140,255,.8);cursor:pointer}html.wos-dream{background:var(--wos-boot-bg)}html.wos-boot::before,#wos-splash::before{content:"";position:fixed;left:50%;top:42%;z-index:10062;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#F4F7FF,#B9C8F2 46%,#6E84C4 78%,#3B4E8C);box-shadow:0 0 44px rgba(150,180,255,.45),inset -7px -9px 16px rgba(20,30,70,.45);animation:wos-boot-orb 2.6s ease-in-out infinite;pointer-events:none}html.wos-boot::after,#wos-splash::after{content:"WARMTH\A " attr(data-boot);white-space:pre;position:fixed;left:0;right:0;top:calc(42% + 54px);z-index:10062;text-align:center;font:500 11px/2.3 ui-monospace,SFMono-Regular,Menlo,"PingFang TC","Noto Sans TC",sans-serif;letter-spacing:.34em;text-indent:.34em;color:rgba(204,217,246,.78);pointer-events:none}html.wos-boot #wos-splash::before,html.wos-boot #wos-splash::after{display:none}@keyframes wos-boot-orb{0%,100%{opacity:.78;transform:scale(.96)}50%{opacity:1;transform:scale(1)}}@media (prefers-reduced-motion:reduce){html.wos-boot::before,#wos-splash::before{animation:none}}html.wos-boot body::after{content:"";position:fixed;inset:0;z-index:10050;background:var(--wos-boot-bg,radial-gradient(55% 40% at 50% 42%,rgba(126,146,255,.2),rgba(126,146,255,0) 70%),radial-gradient(50% 35% at 50% 100%,rgba(255,140,205,.12),rgba(255,140,205,0) 70%),#070A1A)}</style>
     <script>(function() {
   var d = document.documentElement;
@@ -231,9 +231,15 @@
       [data-theme="light"] #boot { color: #4a5b78; }
       [data-theme="light"] #boot .logo { color: #1b2a44; }
       #boot .boot-msg { max-width: 320px; }
-      .yw-banner { position: fixed; left: 8px; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 1000; display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: #fff4e5; color: #7a4b12; font: 13px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
-      .yw-banner span { flex: 1; }
-      .yw-banner button { border: 0; background: none; font-size: 18px; line-height: 1; color: inherit; cursor: pointer; padding: 0 4px; }
+      /* 存檔警告要能在桌面上操作，仍在鎖定與雲端確認視窗下方。 */
+      #yw-notices { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 8px; right: 8px; z-index: 10080; max-width: 42rem; margin: auto; max-height: 80vh; max-height: 80dvh; overflow: auto; pointer-events: none; }
+      .yw-banner { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding: 12px; margin-bottom: 8px; border-radius: 14px; background: #fff4e5; color: #7a4b12; font: 14px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif; box-shadow: 0 4px 8px rgba(0,0,0,.12); pointer-events: auto; }
+      .yw-banner > div { min-width: 0; overflow-wrap: anywhere; }
+      .yw-banner > div > span { display: block; }
+      .yw-banner button { border: 0; border-radius: 9px; min-height: 38px; min-width: 38px; background: transparent; font: inherit; font-size: 20px; color: inherit; cursor: pointer; }
+      .yw-banner-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .yw-banner-actions button { padding: 4px 12px; font-size: 14px; font-weight: 600; background: rgba(255,255,255,.85); }
+      .yw-banner button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
     </style>
     <script src="./yw-cohab-core.js"></script>
     <script src="./yw-cohab-api.js"></script>

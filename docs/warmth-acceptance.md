@@ -23,7 +23,7 @@
 | 10　切換主題 | 部分驗證 | [九套主題](verification/238-turbo/themes/checks.json)及[圖示與色調](verification/238-turbo/svg/regression.json)已走實際入口。尚未逐一比對所有角色專屬版面與全部主題組合。 |
 | 11　通話掛斷及資源回收 | 部分驗證 | [音訊與視訊](verification/238-turbo/calls/comparison.json)、[Live2D](verification/238-turbo/calls/live2d.json)涵蓋請求和資源釋放。實體麥克風、藍牙耳機及斷線重連待驗。 |
 | 12　遊戲異常中止後恢復 | 部分驗證 | [兩款棋社](verification/238-turbo/board-saves.json)包含落子、計時、結算和雙分頁。其他遊戲獨立規則及存檔仍須逐一覆核。 |
-| 13　備份及還原 | 已驗證 | [本機還原](../tools/cloud-save-test/restore.e2e.mjs)測過毀損、取消、交易失敗及恢復。另見[同步衝突驗證](verification/238-turbo/sync/session-versions.json)。 |
+| 13　備份及還原 | 已驗證 | [還原交易](../tools/cloud-save-test/restore.e2e.mjs)包含毀損、取消和失敗回退。[儲存中斷及匯出](verification/238-turbo/storage/rescue.json)確認四種寬度均能看到提示，配額不足時可下載含最新變更的備份。[分批讀取](verification/238-turbo/storage/reader.json)涵蓋五種故障，寫回均為零。另見[同步衝突](verification/238-turbo/sync/session-versions.json)。 |
 | 14　手機、平板、桌面 | 部分驗證 | 已在 Chromium 的多種視窗寬度驗證操作。手機實體鍵盤、背景切換、Safari 及高刷新率螢幕待驗。 |
 | 15　所有按鈕有用 | 待驗證 | 現有測試會點擊指定動作並核對狀態。逐頁開啟及截圖不能證明所有操作都已覆蓋。 |
 | 16　無重大阻斷 | 待驗證 | 發布前仍需完成下列外部服務及實機驗收，再核對最新主線的測試結果。 |
@@ -48,7 +48,7 @@
 | 13　城市 NPC 模擬與社交任務 | 略過 | 同上。 |
 | 14　通話和背景同步並行 | 部分驗證 | [通話中同步 2 MiB 附件](verification/238-turbo/calls/sync.json)測過文字通話、浮窗、檔案去重與掛斷後復原。實機雙向語音和正式雲端仍需驗證。 |
 | 15　持續兩小時回收 | 已驗證 | [第一輪](verification/238-turbo/reopens/soak-41e2756c.json)與[第二輪](verification/238-turbo/reopens/soak-729fe61a.json)各完成 360 次開關視窗，均無頁面錯誤。仍需改善重負載下的操作延遲。 |
-| 16　低儲存空間 | 部分驗證 | 實際填滿隔離分頁配額並測[警示、恢復、切換帳號及新版本保護](verification/238-turbo/drafts/faults.json)，另測[朋友圈儲存失敗](verification/238-turbo/social/background.json)。尚未測系統磁碟整體空間不足。 |
+| 16　低儲存空間 | 部分驗證 | [4 MiB 網站配額](verification/238-turbo/storage/rescue.json)觸發 IndexedDB 的 QuotaExceededError。匯出的 SQLite 通過完整性檢查，解除限額後重試成功。另測[分頁配額、草稿恢復和帳號切換](verification/238-turbo/drafts/faults.json)與[朋友圈儲存失敗](verification/238-turbo/social/background.json)。尚未測系統磁碟整體空間不足。 |
 | 17　弱網與高延遲 | 部分驗證 | [本機伺服器限速及中斷](verification/238-turbo/network/reconnect.json)涵蓋固定延遲、上下載速率、離線、回連、續寫及存檔。瀏覽器節流下另有事件不一致，尚待實體行動網路和丟包率測量。 |
 | 18　閃退後恢復草稿 | 已驗證 | [Chromium 渲染程序崩潰](verification/238-turbo/drafts/faults.json)後同一分頁恢復私聊和群聊的最後一筆輸入。私聊走實際介面，群聊測共用儲存層。關閉分頁、作業系統強制終止和斷電不在這次驗證內。 |
 | 19　跨裝置同時修改 | 部分驗證 | [兩個隔離瀏覽器用戶端](verification/238-turbo/sync/profiles.json)同時以第 3 版提交，僅一筆進到第 4 版。另一端保留本機變更，確認取回後可撤銷，雲端版本不被覆寫。另測[資料庫併發](verification/238-turbo/sync/session-versions.json)。限本機通訊與新版協定，正式服務、實機及舊版相容性待驗。 |
@@ -58,7 +58,7 @@
 
 | 優先順序 | 驗收依據 | 還需要的證據 |
 |---|---|---|
-| P0　聊天、啟動與互動延遲 | [重開聊天](verification/238-turbo/reopens/parked-chat.json)可點擊 P95 為 220 ms，完整過渡為 314 ms。前者高於較嚴格的 200 ms，後者超過 300 ms。[500 名角色啟動重測](verification/238-turbo/home/startup.json)每版各 24 次，本機重新導覽 P95 從 3,345 降至 3,088 ms，19 次達到 2,500 ms。 | 量測按下至繪製、歷史閱讀穩定性、中文輸入和續傳。冷開機須另測實機首次啟動、熱快取及背景還原。 |
+| P0　聊天、啟動與互動延遲 | [重開聊天](verification/238-turbo/reopens/parked-chat.json)可操作及完整過渡 P95 為 220／314 ms，[後續另測](verification/238-turbo/reopens/chat-recheck.json)為 181／339 ms，完整過渡仍超過 300 ms。[500 名角色](verification/238-turbo/home/startup.json)本機重新導覽 P95 為 3,088 ms。[4,157 個測試檔](verification/238-turbo/storage/reader.json)的另一個情境中，本機 API 可用時間 P95 為 2,438 ms，單看檔案讀取的 P95 未下降。 | 量測按下至繪製、歷史閱讀穩定性、中文輸入和續傳。實機首次啟動、熱快取及背景還原分開驗證。 |
 | P0　交易、同步、故障恢復 | 本機測試涵蓋併發寫入、重播、退款及版本衝突。GitHub 提交不會自動套用正式資料庫的變更。 | 先備份，在可還原環境核對[送審](../supabase/migrations/20270106_warmth_market_submissions.sql)、[語音預留](../supabase/migrations/20270107_warmth_voice_reservations.sql)、[存檔版本](../supabase/migrations/20270108_warmth_save_versions.sql)，依序驗證資料庫、服務函式與用戶端。正式切換前需確認舊用戶端處理方式、個別交易收據及回滾。保留會員定價及現有分成。 |
 | P1　跨裝置體驗 | 有本機瀏覽器、受控服務和建置結果。 | 實體 Windows、Android、iOS 需測網路切換、藍牙、權限、低電量、背景收回、90／120 Hz 和輔助功能。驗證角色設定與記憶編輯後的多端一致性。 |
 | P1–P2　完整流程 | [社交分頁](verification/238-turbo/social/feed-pages.json)和[維護工作](verification/238-turbo/schedule/maintenance.json)有可重跑的本機結果。 | 逐一驗證角色、社交、生活、素材、主題、創作審核、工具授權與其餘遊戲的失敗復原及取消。真實模型人格品質、商用音色和創作者收益仍需正式服務或經授權的測試環境。 |

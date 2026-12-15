@@ -1,0 +1,1654 @@
+{
+  "engine": "156.0.8078.79",
+  "before": "5bd3b9d6a94146e09047adc0f445700046fe0857",
+  "scope": "Isolated Chromium. Same asset set per navigation. Time from first range request to last success event. localReadyMs is navigation to local API assignment, not first paint or home readiness. Each sample checked all test keys, order, original bytes, SQLite role and preference. Headless host load varies.",
+  "fixture": {
+    "count": 4157,
+    "bytes": 21188658,
+    "native": true
+  },
+  "screeningOrder": "Before, candidate, candidate, before. 12 navigations each. Separate browsers per block. Exploratory builds with same fixture. Not pooled with interleaved results.",
+  "screening": [
+    {
+      "cap": 32,
+      "summary": {
+        "before": {
+          "n": 24,
+          "readMs": {
+            "p50": 414.9,
+            "p95": 590.9,
+            "p99": 711.7,
+            "max": 711.7
+          },
+          "localReadyMs": {
+            "p50": 1400.5,
+            "p95": 1838.2,
+            "p99": 1954.1,
+            "max": 1954.1
+          },
+          "callbacks": {
+            "p50": 4164,
+            "p95": 4164,
+            "p99": 4164,
+            "max": 4164
+          }
+        },
+        "candidate": {
+          "n": 24,
+          "readMs": {
+            "p50": 406.3,
+            "p95": 666.4,
+            "p99": 668.7,
+            "max": 668.7
+          },
+          "localReadyMs": {
+            "p50": 1359.8,
+            "p95": 1760.8,
+            "p99": 1883.2,
+            "max": 1883.2
+          },
+          "callbacks": {
+            "p50": 137,
+            "p95": 137,
+            "p99": 137,
+            "max": 137
+          }
+        }
+      },
+      "columns": [
+        "before",
+        "readMs",
+        "localReadyMs",
+        "callbacks"
+      ],
+      "observations": [
+        [
+          true,
+          510.4,
+          1838.2,
+          4164
+        ],
+        [
+          true,
+          590.9,
+          1400.5,
+          4164
+        ],
+        [
+          true,
+          516.2,
+          1522.3,
+          4164
+        ],
+        [
+          true,
+          585,
+          1622.2,
+          4164
+        ],
+        [
+          true,
+          428.3,
+          1315.5,
+          4164
+        ],
+        [
+          true,
+          368,
+          1216.8,
+          4164
+        ],
+        [
+          true,
+          401.8,
+          1211.6,
+          4164
+        ],
+        [
+          true,
+          584.8,
+          1681.3,
+          4164
+        ],
+        [
+          true,
+          342.8,
+          1286.7,
+          4164
+        ],
+        [
+          true,
+          387.1,
+          1190.5,
+          4164
+        ],
+        [
+          true,
+          414.9,
+          1260.4,
+          4164
+        ],
+        [
+          true,
+          524,
+          1628,
+          4164
+        ],
+        [
+          false,
+          355.9,
+          1268.4,
+          137
+        ],
+        [
+          false,
+          568.8,
+          1451.4,
+          137
+        ],
+        [
+          false,
+          361.7,
+          1172.7,
+          137
+        ],
+        [
+          false,
+          520.2,
+          1428.7,
+          137
+        ],
+        [
+          false,
+          482.7,
+          1405.1,
+          137
+        ],
+        [
+          false,
+          365.4,
+          1269.7,
+          137
+        ],
+        [
+          false,
+          415,
+          1236.7,
+          137
+        ],
+        [
+          false,
+          463.7,
+          1452,
+          137
+        ],
+        [
+          false,
+          668.7,
+          1883.2,
+          137
+        ],
+        [
+          false,
+          398.8,
+          1508,
+          137
+        ],
+        [
+          false,
+          536.2,
+          1397.9,
+          137
+        ],
+        [
+          false,
+          512.6,
+          1760.8,
+          137
+        ],
+        [
+          false,
+          666.4,
+          1675.1,
+          137
+        ],
+        [
+          false,
+          341.5,
+          1148.1,
+          137
+        ],
+        [
+          false,
+          350.6,
+          1437.4,
+          137
+        ],
+        [
+          false,
+          408,
+          1359.8,
+          137
+        ],
+        [
+          false,
+          331.9,
+          1267.4,
+          137
+        ],
+        [
+          false,
+          367,
+          1253.5,
+          137
+        ],
+        [
+          false,
+          365.9,
+          1328.2,
+          137
+        ],
+        [
+          false,
+          406.3,
+          1206.2,
+          137
+        ],
+        [
+          false,
+          397.2,
+          1162.7,
+          137
+        ],
+        [
+          false,
+          385.7,
+          1137.3,
+          137
+        ],
+        [
+          false,
+          445.3,
+          1515.4,
+          137
+        ],
+        [
+          false,
+          433.6,
+          1376.4,
+          137
+        ],
+        [
+          true,
+          377.7,
+          1211.9,
+          4164
+        ],
+        [
+          true,
+          711.7,
+          1954.1,
+          4164
+        ],
+        [
+          true,
+          409.5,
+          1439.9,
+          4164
+        ],
+        [
+          true,
+          481.7,
+          1674.8,
+          4164
+        ],
+        [
+          true,
+          390,
+          1570.3,
+          4164
+        ],
+        [
+          true,
+          452.1,
+          1539.3,
+          4164
+        ],
+        [
+          true,
+          471.8,
+          1409.6,
+          4164
+        ],
+        [
+          true,
+          365.3,
+          1175.7,
+          4164
+        ],
+        [
+          true,
+          353.7,
+          1081.2,
+          4164
+        ],
+        [
+          true,
+          408,
+          1290.9,
+          4164
+        ],
+        [
+          true,
+          535.5,
+          1473.4,
+          4164
+        ],
+        [
+          true,
+          361,
+          1205.5,
+          4164
+        ]
+      ]
+    },
+    {
+      "cap": 64,
+      "summary": {
+        "before": {
+          "n": 24,
+          "readMs": {
+            "p50": 493.1,
+            "p95": 714.9,
+            "p99": 774.4,
+            "max": 774.4
+          },
+          "localReadyMs": {
+            "p50": 1436.2,
+            "p95": 1982.2,
+            "p99": 2071.6,
+            "max": 2071.6
+          },
+          "callbacks": {
+            "p50": 4164,
+            "p95": 4164,
+            "p99": 4164,
+            "max": 4164
+          }
+        },
+        "candidate": {
+          "n": 24,
+          "readMs": {
+            "p50": 402.5,
+            "p95": 833.6,
+            "p99": 1037.3,
+            "max": 1037.3
+          },
+          "localReadyMs": {
+            "p50": 1496.5,
+            "p95": 2258.8,
+            "p99": 2647,
+            "max": 2647
+          },
+          "callbacks": {
+            "p50": 75,
+            "p95": 75,
+            "p99": 75,
+            "max": 75
+          }
+        }
+      },
+      "columns": [
+        "before",
+        "readMs",
+        "localReadyMs",
+        "callbacks"
+      ],
+      "observations": [
+        [
+          true,
+          714.9,
+          1982.2,
+          4164
+        ],
+        [
+          true,
+          406.3,
+          1367.4,
+          4164
+        ],
+        [
+          true,
+          577.6,
+          1712.6,
+          4164
+        ],
+        [
+          true,
+          490.8,
+          1528.9,
+          4164
+        ],
+        [
+          true,
+          481.9,
+          1506.8,
+          4164
+        ],
+        [
+          true,
+          602.4,
+          1568.4,
+          4164
+        ],
+        [
+          true,
+          774.4,
+          2071.6,
+          4164
+        ],
+        [
+          true,
+          553.1,
+          1485.8,
+          4164
+        ],
+        [
+          true,
+          440.1,
+          1268.2,
+          4164
+        ],
+        [
+          true,
+          497.1,
+          1402.6,
+          4164
+        ],
+        [
+          true,
+          336.4,
+          1095.2,
+          4164
+        ],
+        [
+          true,
+          377.9,
+          1212.1,
+          4164
+        ],
+        [
+          false,
+          365.4,
+          1549.5,
+          75
+        ],
+        [
+          false,
+          411.1,
+          1294.4,
+          75
+        ],
+        [
+          false,
+          319.4,
+          1041,
+          75
+        ],
+        [
+          false,
+          361,
+          1352.6,
+          75
+        ],
+        [
+          false,
+          402.5,
+          1286.4,
+          75
+        ],
+        [
+          false,
+          337.5,
+          1614.2,
+          75
+        ],
+        [
+          false,
+          388.5,
+          1480.1,
+          75
+        ],
+        [
+          false,
+          401.9,
+          1257.3,
+          75
+        ],
+        [
+          false,
+          435.9,
+          1694.2,
+          75
+        ],
+        [
+          false,
+          511,
+          2216.4,
+          75
+        ],
+        [
+          false,
+          1037.3,
+          2258.8,
+          75
+        ],
+        [
+          false,
+          619.2,
+          2152.2,
+          75
+        ],
+        [
+          false,
+          571.8,
+          1493.4,
+          75
+        ],
+        [
+          false,
+          389,
+          1340.6,
+          75
+        ],
+        [
+          false,
+          298,
+          1284.7,
+          75
+        ],
+        [
+          false,
+          833.6,
+          2647,
+          75
+        ],
+        [
+          false,
+          370.1,
+          1239,
+          75
+        ],
+        [
+          false,
+          351.5,
+          1634.8,
+          75
+        ],
+        [
+          false,
+          668.7,
+          2216.2,
+          75
+        ],
+        [
+          false,
+          434.5,
+          1512.8,
+          75
+        ],
+        [
+          false,
+          457.4,
+          1586.6,
+          75
+        ],
+        [
+          false,
+          448,
+          1572,
+          75
+        ],
+        [
+          false,
+          299.7,
+          1496.5,
+          75
+        ],
+        [
+          false,
+          439.4,
+          1430.5,
+          75
+        ],
+        [
+          true,
+          385.6,
+          1416.8,
+          4164
+        ],
+        [
+          true,
+          493.1,
+          1638.2,
+          4164
+        ],
+        [
+          true,
+          474.9,
+          1349.5,
+          4164
+        ],
+        [
+          true,
+          693.7,
+          1693.9,
+          4164
+        ],
+        [
+          true,
+          433.9,
+          1268.1,
+          4164
+        ],
+        [
+          true,
+          484.7,
+          1296.5,
+          4164
+        ],
+        [
+          true,
+          527.9,
+          1269.2,
+          4164
+        ],
+        [
+          true,
+          472.9,
+          1456.8,
+          4164
+        ],
+        [
+          true,
+          576.9,
+          1624.1,
+          4164
+        ],
+        [
+          true,
+          498.2,
+          1436.2,
+          4164
+        ],
+        [
+          true,
+          602.6,
+          1567.1,
+          4164
+        ],
+        [
+          true,
+          505,
+          1408.1,
+          4164
+        ]
+      ]
+    }
+  ],
+  "interleaved": {
+    "command": "FILES_REFERENCE=/path/to/previous/index.app.js FILES_RUNS=24 FILES_OUT=out.json node tools/cloud-save-test/files.e2e.mjs",
+    "order": "One fresh context, alternating AB and BA pairs. 24 per version. Main bundle measurements taken before the write-recovery changes. Same reader function in the published update.",
+    "bundles": [
+      "339430fa8749a9ec60ba2818b718d91f851b97e7731601b92345c3b2cdbf9f6f",
+      "f6f2a86c27519e0c219cbb51416ef61587191ee2c3792d66b7369d88ef1b174d"
+    ],
+    "readerSHA256": "543e7f6a3a2b1e38fa12cc9d63c2b8c6dcc9009eb8f0f5ac7f39c0a45ae63615",
+    "summary": {
+      "before": {
+        "n": 24,
+        "readMs": {
+          "p50": 513.4,
+          "p95": 727.9,
+          "p99": 743.4,
+          "max": 743.4
+        },
+        "localReadyMs": {
+          "p50": 1805.3,
+          "p95": 2888.1,
+          "p99": 2892.7,
+          "max": 2892.7
+        },
+        "callbacks": {
+          "p50": 4164,
+          "p95": 4164,
+          "p99": 4164,
+          "max": 4164
+        }
+      },
+      "candidate": {
+        "n": 24,
+        "readMs": {
+          "p50": 419.7,
+          "p95": 748.6,
+          "p99": 973.5,
+          "max": 973.5
+        },
+        "localReadyMs": {
+          "p50": 1757.9,
+          "p95": 2437.6,
+          "p99": 2619,
+          "max": 2619
+        },
+        "callbacks": {
+          "p50": 75,
+          "p95": 75,
+          "p99": 75,
+          "max": 75
+        }
+      }
+    },
+    "observations": [
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 569.1,
+        "localReadyMs": 2353.3
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 587.1,
+        "localReadyMs": 2155.3
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 402.6,
+        "localReadyMs": 1767.5
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 594.1,
+        "localReadyMs": 2892.7
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 616.7,
+        "localReadyMs": 2119.5
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 425,
+        "localReadyMs": 2619
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 973.5,
+        "localReadyMs": 2437.6
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 743.4,
+        "localReadyMs": 2888.1
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 477.9,
+        "localReadyMs": 1638.3
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 329.5,
+        "localReadyMs": 1478.6
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 419.7,
+        "localReadyMs": 1586.3
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 513.4,
+        "localReadyMs": 1582.9
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 378.8,
+        "localReadyMs": 1736.4
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 354.9,
+        "localReadyMs": 1718.5
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 302.8,
+        "localReadyMs": 1501.7
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 368.2,
+        "localReadyMs": 1500.8
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 356.2,
+        "localReadyMs": 1761.1
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 371.1,
+        "localReadyMs": 1582
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 566.4,
+        "localReadyMs": 1757.9
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 379.7,
+        "localReadyMs": 1446.4
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 393.3,
+        "localReadyMs": 1552.5
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 310.4,
+        "localReadyMs": 1922.9
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 494.6,
+        "localReadyMs": 1786.9
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 516.5,
+        "localReadyMs": 1833.3
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 727.9,
+        "localReadyMs": 1928.2
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 295.2,
+        "localReadyMs": 1746.7
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 351.6,
+        "localReadyMs": 1569.8
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 531.2,
+        "localReadyMs": 1727.5
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 413.4,
+        "localReadyMs": 1616.9
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 748.6,
+        "localReadyMs": 2128.6
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 434.5,
+        "localReadyMs": 1365.9
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 719.1,
+        "localReadyMs": 2067.7
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 713.3,
+        "localReadyMs": 1890.7
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 443.5,
+        "localReadyMs": 2011.2
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 342.1,
+        "localReadyMs": 1588.3
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 454.5,
+        "localReadyMs": 1458.4
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 423.8,
+        "localReadyMs": 1505.7
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 555.2,
+        "localReadyMs": 1956.1
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 335.6,
+        "localReadyMs": 1819
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 466.9,
+        "localReadyMs": 1805.3
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 592,
+        "localReadyMs": 2166.7
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 353.1,
+        "localReadyMs": 1876.6
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 525.6,
+        "localReadyMs": 1713.1
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 633.2,
+        "localReadyMs": 1906.6
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 365.7,
+        "localReadyMs": 1825.3
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 453.2,
+        "localReadyMs": 1665.9
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 490.9,
+        "localReadyMs": 1765.7
+      },
+      {
+        "baseline": true,
+        "mode": "native",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 646.6,
+        "localReadyMs": 1988.6
+      }
+    ]
+  },
+  "releaseCheck": {
+    "engine": "156.0.8078.79",
+    "baseline": false,
+    "reads": [
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 574,
+        "localReadyMs": 3690.5
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 592,
+        "localReadyMs": 2127.2
+      },
+      {
+        "baseline": false,
+        "mode": "pair",
+        "requests": 150,
+        "callbacks": 150,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllKeys": 75,
+          "getAll": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 334.1,
+        "localReadyMs": 1724.9
+      },
+      {
+        "baseline": false,
+        "mode": "cursor",
+        "requests": 5,
+        "callbacks": 4164,
+        "records": 4159,
+        "maxBatch": 1,
+        "methods": {
+          "openCursor": 5
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 461.3,
+        "localReadyMs": 1173.7
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 333.1,
+        "localReadyMs": 1378.2
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 426.4,
+        "localReadyMs": 1562.9
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 331.6,
+        "localReadyMs": 1116.8
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 385.6,
+        "localReadyMs": 1407.4
+      },
+      {
+        "baseline": false,
+        "mode": "native",
+        "requests": 75,
+        "callbacks": 75,
+        "records": 4159,
+        "maxBatch": 64,
+        "methods": {
+          "getAllRecords": 75
+        },
+        "aborted": false,
+        "writes": 0,
+        "readMs": 315.7,
+        "localReadyMs": 1240.3
+      }
+    ],
+    "faults": [
+      {
+        "mode": "abort",
+        "aborted": true,
+        "mismatch": false,
+        "writes": 0
+      },
+      {
+        "mode": "abort-pair",
+        "aborted": true,
+        "mismatch": false,
+        "writes": 0
+      },
+      {
+        "mode": "abort-cursor",
+        "aborted": true,
+        "mismatch": false,
+        "writes": 0
+      },
+      {
+        "mode": "late-abort",
+        "aborted": true,
+        "mismatch": false,
+        "writes": 0
+      },
+      {
+        "mode": "mismatch",
+        "aborted": false,
+        "mismatch": true,
+        "writes": 0
+      }
+    ],
+    "errors": [],
+    "fixture": {
+      "count": 4157,
+      "bytes": 21188658,
+      "native": true
+    }
+  }
+}

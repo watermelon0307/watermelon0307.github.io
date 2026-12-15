@@ -1,0 +1,286 @@
+{
+  "previous": "5bd3b9d6a94146e09047adc0f445700046fe0857",
+  "commands": [
+    "NOTICE_OUT=out.json node tools/cloud-save-test/interrupted.e2e.mjs",
+    "WRITE_OUT=out.json node tools/cloud-save-test/failed-write.e2e.mjs",
+    "WRITE_QUOTA=1 WRITE_OUT=out.json node tools/cloud-save-test/failed-write.e2e.mjs"
+  ],
+  "scope": "Same scripts on each version. Set NOTICE_BASELINE=1 or WRITE_BASELINE=1 on the earlier build. Fresh local profiles. Chrome site quota set before first use, not a full device disk. No real account, private data or external network. Each true flag in reachable is a separate DOM centre hit test for the displayed text or a control.",
+  "checks": {
+    "before": {
+      "warnings": {
+        "baseline": true,
+        "engine": "156.0.8078.79",
+        "views": [
+          {
+            "fault": "abort",
+            "width": 320,
+            "overflow": false,
+            "reachable": [
+              false,
+              false
+            ]
+          },
+          {
+            "fault": "abort",
+            "width": 390,
+            "overflow": false,
+            "reachable": [
+              false,
+              false
+            ]
+          },
+          {
+            "fault": "abort",
+            "width": 820,
+            "overflow": false,
+            "reachable": [
+              false,
+              false
+            ]
+          },
+          {
+            "fault": "abort",
+            "width": 1365,
+            "overflow": false,
+            "reachable": [
+              false,
+              false
+            ]
+          },
+          {
+            "fault": "denied",
+            "width": 320,
+            "overflow": false,
+            "reachable": [
+              false,
+              false
+            ]
+          },
+          {
+            "fault": "denied",
+            "width": 390,
+            "overflow": false,
+            "reachable": [
+              false,
+              false
+            ]
+          },
+          {
+            "fault": "denied",
+            "width": 820,
+            "overflow": false,
+            "reachable": [
+              false,
+              false
+            ]
+          },
+          {
+            "fault": "denied",
+            "width": 1365,
+            "overflow": false,
+            "reachable": [
+              false,
+              false
+            ]
+          }
+        ],
+        "checks": [],
+        "errors": []
+      },
+      "abort": {
+        "quota": false,
+        "engine": "156.0.8078.79",
+        "baseline": true,
+        "errors": [],
+        "downloads": 0,
+        "start": {
+          "rejected": true,
+          "dirty": true,
+          "blocked": 1,
+          "failures": [
+            "AbortError"
+          ]
+        },
+        "rejectedExport": true
+      },
+      "quota": {
+        "quota": true,
+        "engine": "156.0.8078.79",
+        "baseline": true,
+        "errors": [],
+        "downloads": 0,
+        "space": {
+          "usage": 0,
+          "quota": 4194304
+        },
+        "start": {
+          "rejected": true,
+          "dirty": true,
+          "blocked": 1,
+          "failures": [
+            "QuotaExceededError"
+          ]
+        },
+        "rejectedExport": true
+      }
+    },
+    "after": {
+      "warnings": {
+        "baseline": false,
+        "engine": "156.0.8078.79",
+        "views": [
+          {
+            "fault": "abort",
+            "width": 320,
+            "overflow": false,
+            "reachable": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          {
+            "fault": "abort",
+            "width": 390,
+            "overflow": false,
+            "reachable": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          {
+            "fault": "abort",
+            "width": 820,
+            "overflow": false,
+            "reachable": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          {
+            "fault": "abort",
+            "width": 1365,
+            "overflow": false,
+            "reachable": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          {
+            "fault": "denied",
+            "width": 320,
+            "overflow": false,
+            "reachable": [
+              true,
+              true
+            ]
+          },
+          {
+            "fault": "denied",
+            "width": 390,
+            "overflow": false,
+            "reachable": [
+              true,
+              true
+            ]
+          },
+          {
+            "fault": "denied",
+            "width": 820,
+            "overflow": false,
+            "reachable": [
+              true,
+              true
+            ]
+          },
+          {
+            "fault": "denied",
+            "width": 1365,
+            "overflow": false,
+            "reachable": [
+              true,
+              true
+            ]
+          }
+        ],
+        "checks": [
+          "cancel retry keeps the warning",
+          "read-only recovery warns before partial export and restore, cancellation preserves saved versions",
+          "confirmed retry loads latest role",
+          "storage access failure has a distinct dismissible warning"
+        ],
+        "errors": []
+      },
+      "abort": {
+        "quota": false,
+        "engine": "156.0.8078.79",
+        "baseline": false,
+        "errors": [],
+        "downloads": 1,
+        "start": {
+          "rejected": true,
+          "dirty": true,
+          "blocked": 1,
+          "failures": [
+            "AbortError"
+          ]
+        },
+        "export": {
+          "valid": true,
+          "current": true,
+          "dirty": true,
+          "blocked": 3,
+          "failures": [
+            "AbortError",
+            "AbortError",
+            "AbortError"
+          ],
+          "search": true
+        },
+        "recovered": true
+      },
+      "quota": {
+        "quota": true,
+        "engine": "156.0.8078.79",
+        "baseline": false,
+        "errors": [],
+        "downloads": 1,
+        "space": {
+          "usage": 0,
+          "quota": 4194304
+        },
+        "start": {
+          "rejected": true,
+          "dirty": true,
+          "blocked": 1,
+          "failures": [
+            "QuotaExceededError"
+          ]
+        },
+        "export": {
+          "valid": true,
+          "current": true,
+          "payloadMatches": true,
+          "dirty": true,
+          "blocked": 4,
+          "failures": [
+            "QuotaExceededError",
+            "QuotaExceededError",
+            "QuotaExceededError",
+            "QuotaExceededError"
+          ],
+          "search": true
+        },
+        "recovered": true
+      }
+    }
+  }
+}

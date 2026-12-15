@@ -1,0 +1,19 @@
+{
+  "version": "5bd3b9d6a94146e09047adc0f445700046fe0857",
+  "base": "https://watermelon0307.github.io/",
+  "checkedUtc": "2026-12-15T20:24Z",
+  "sha256": {
+    "index.html": "82126c22e9058fd5eb709084b18bad6bcfd3ce7cc266717805c2d3c344eaf94c",
+    "sw.js": "a59cd70b030b328d091353ba47f9f79420e0a5a597a81f8e730f0c4f5eeb715c",
+    "index.app.js": "339430fa8749a9ec60ba2818b718d91f851b97e7731601b92345c3b2cdbf9f6f",
+    "os/adapters.js": "c1dd73f89f45507329b3056b6439d40abacafa9b1475809336e345a54a04c4f8",
+    "os/Main.dc.html": "639a02910170317be69a9be45ab53cb86a3f70ce49472f5306027fc91bf29f25",
+    "os/bridge.js": "ec26d612587d07b5f224018b181cf74674cbd902bc141429230728144b76a160",
+    "os/chat-scroll.js": "496648db49a866752c49717a5c0a1c49ad175e03ebeb336446f0e74a6a793683",
+    "warmth-os.js": "f8e10fe0ac70c1a2f149081a6c1c3e6097bc8ab7917b674dea19506276db83e1",
+    "os/stk-plus.js": "fb83d0ba1c65448d569f6728a45edaa8877e96e4d27260a429adc6d1402be347",
+    "os/chat-err.js": "bd6917f69ae6bd041fc467f2d6f35dfbc23d82552f215303f7724372a5af8b95",
+    "yw-cloud-save.js": "6ea5511d71bb304912c4c6ea402570d12752dc69a981096cdc1cd49f017c93e8",
+    "os/char-gone.js": "016c7cd563d1da74d40e5b7fb7b1519df773238b9dcbcd6961d05a4dc5a8ee50"
+  }
+}

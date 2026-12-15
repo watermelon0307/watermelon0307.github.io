@@ -2403,15 +2403,69 @@ function MIA() {
   });
 }
 const zs = /* @__PURE__ */ new Map();
-function ywReadRange(r) {
-  return new Promise((e, A) => {
-    const i = JE.transaction(XI, "readonly").objectStore(XI).openCursor(r);
-    i.onsuccess = () => {
-      const n = i.result;
-      if (!n) return e();
-      const s = n.value;
-      zs.set(String(n.key), s instanceof Uint8Array ? s : new Uint8Array(s)), n.continue();
-    }, i.onerror = () => A(i.error);
+function ywReadRange(range) {
+  return new Promise((resolve, reject) => {
+    const tx = JE.transaction(XI, "readonly"), store = tx.objectStore(XI);
+    let finished = false;
+    const fail = error => {
+      reject(error);
+      try { tx.abort(); } catch {}
+    };
+    tx.onabort = () => reject(tx.error || new DOMException("存檔讀取中斷", "AbortError"));
+    tx.onerror = event => reject(event.target.error);
+    tx.oncomplete = () => finished ? resolve() : reject(new Error("存檔未完整讀取"));
+
+    // 回呼內繼續排入下一批，維持同一個唯讀交易。讀取失敗或逾時絕不開放寫入。
+    function read(request, accept) {
+      request.onsuccess = () => {
+        try {
+          if (ywGaveUp) throw new Error("timeout");
+          accept(request.result);
+        } catch (error) { fail(error); }
+      };
+    }
+    function remember(key, value) {
+      const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
+      zs.set(String(key), bytes);
+      return bytes.byteLength;
+    }
+
+    // 新版瀏覽器可一起取得鍵和值。舊版在同一交易依相同範圍、順序和數量配對。
+    const records = typeof store.getAllRecords === "function";
+    if (!records && (typeof store.getAllKeys !== "function" || typeof store.getAll !== "function")) {
+      read(store.openCursor(range), cursor => {
+        if (!cursor) { finished = true; return; }
+        remember(cursor.key, cursor.value);
+        cursor.continue();
+      });
+      return;
+    }
+    const limit = 64, budget = 2 * 1024 * 1024;
+    let count = 8;
+    function page(query) {
+      if (records) {
+        read(store.getAllRecords({query, count}), consume);
+      } else {
+        let keys;
+        read(store.getAllKeys(query, count), result => { keys = result; });
+        read(store.getAll(query, count), values => {
+          if (!keys || keys.length !== values.length) throw new Error("存檔鍵值數量不符");
+          consume(keys.map((key, i) => ({key, value: values[i]})));
+        });
+      }
+    }
+    function consume(rows) {
+      let size = 0;
+      for (const row of rows) size += remember(row.key, row.value);
+      if (rows.length < count) { finished = true; return; }
+      const last = rows[rows.length - 1].key, upper = range.upper;
+      if (upper !== undefined && indexedDB.cmp(last, upper) === 0) { finished = true; return; }
+      // 遇到大圖或語音時縮小下一批，避免無上限地複製整份存檔。
+      count = Math.max(1, Math.min(limit, count * 2, Math.floor(budget * count / Math.max(size, 1))));
+      page(upper === undefined ? IDBKeyRange.lowerBound(last, true)
+        : IDBKeyRange.bound(last, upper, true, range.upperOpen));
+    }
+    page(range);
   });
 }
 async function LIA() {
@@ -2628,6 +2682,12 @@ class FIA {
   cancel() {
     this.timer && clearTimeout(this.timer), this.timer = null;
   }
+  exportSnapshot() {
+    // sql.js 匯出後會重開資料庫，搜尋用的函式也要重新註冊。
+    const bytes = this.db.export();
+    this.db.create_function("yw_fold", ywSearchFold);
+    return bytes;
+  }
   async flush() {
     if (this.cancel(), !this.key || gF || this.inTx) return;
     // IndexedDB 會複製整份資料庫。前一筆還在寫時，後續自動存檔只記「有修改」。
@@ -2640,8 +2700,7 @@ class FIA {
     let writing;
     try {
       const started = performance.now();
-      const bytes = this.db.export();
-      this.db.create_function("yw_fold", ywSearchFold);
+      const bytes = this.exportSnapshot();
       this.changed = false;
       this.savedBytes=null;
       zs.set(this.key, bytes);
@@ -2651,11 +2710,14 @@ class FIA {
       });
       await writing;
       globalThis.WarmthFluid?.note("save",performance.now()-started);
-      if (this.pendingSave === writing) this.saveFailed = false;
+      if (this.pendingSave === writing && this.saveFailed && this.savedBytes === bytes) {
+        this.saveFailed = false;
+        if (![...DD].some(db => db.saveFailed)) document.getElementById("yw-write-failure")?.remove();
+      }
     } catch (error) {
       if (!writing || this.pendingSave === writing) {
         this.changed = true;
-        if (!this.saveFailed) ZoA("本機存檔失敗。請先匯出備份並檢查可用空間，暫時不要關閉頁面。");
+        if (!this.saveFailed && DD.has(this)) ywWriteWarning();
         this.saveFailed = true;
       }
       throw error;
@@ -55242,20 +55304,36 @@ function lKA(e, A) {
   }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "style", "href", "poster"] });
 }
 async function IKA() {
-  await bD();
+  if (!ywLoadOk && !confirm("這次沒有讀完存檔，匯出的內容可能不完整。仍要匯出目前讀到的資料嗎？")) return;
+  try {
+    await ywExportLocal();
+  } catch (error) {
+    alert(`備份沒有完成：${error?.message || "請保持頁面開啟並重試"}`);
+  }
+}
+async function ywExportLocal() {
+  // 磁碟寫入失敗時，檔案下載仍可從這個分頁的記憶體匯出。
+  // 不把匯出的內容當成已存入 IndexedDB，保留失敗狀態和下一次重試。
+  try { await bD(); } catch (error) {
+    if (![...DD].some(db => db.saveFailed)) throw error;
+  }
+  if (gF || ywRestoreTransaction || [...DD].some(db => db.inTx)) throw new Error("存檔正在移交或更新，請稍後再試");
+  const files = new Map(zs);
+  for (const db of DD) {
+    if (db.changed || db.saveFailed || !files.has(db.key)) files.set(db.key, db.exportSnapshot());
+  }
   const e = { app: "yuwen-html", v: 1, savedAt: (/* @__PURE__ */ new Date()).toISOString(), files: {} };
-  for (const [a, r] of zs) a.includes("/tts/") || (e.files[a] = $n.Buffer.from(r).toString("base64"));
+  for (const [a, r] of files) a.includes("/tts/") || (e.files[a] = $n.Buffer.from(r).toString("base64"));
   const A = JSON.stringify(e), t = /* @__PURE__ */ new Date(), i = `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, "0")}${String(t.getDate()).padStart(2, "0")}`;
   if (GaA()) {
-    try {
-      await UaA(A, `yuwen-backup-${i}.json`, "餘溫備份");
-    } catch (a) {
-      alert(`備份沒有完成：${a?.message ?? a}`);
-    }
-    return;
+    return UaA(A, `yuwen-backup-${i}.json`, "餘溫備份");
   }
   const n = new Blob([A], { type: "application/json" }), s = document.createElement("a");
   s.href = URL.createObjectURL(n), s.download = `餘溫備份-${i}.json`, document.body.appendChild(s), s.click(), s.remove(), setTimeout(() => URL.revokeObjectURL(s.href), 1e4);
+}
+function ywBeforeRestore() {
+  return ywLoadOk ? "還原前會先備份角色、對話和設定，不含上傳的圖片與語音。"
+    : "這次沒有完整讀到存檔，無法先備份目前的資料。還原會覆蓋這台裝置的存檔，請先確認選對版本。";
 }
 async function cKA() {
   const e = document.createElement("input");
@@ -55272,7 +55350,7 @@ async function cKA() {
     alert("這不是餘溫的備份檔。");
     return;
   }
-  if (confirm(`要用 ${String(t.savedAt || "").slice(0, 10)} 的備份取代目前所有資料嗎？目前的資料會被覆蓋。`)) {
+  if (confirm(`要用 ${String(t.savedAt || "").slice(0, 10)} 的備份取代目前所有資料嗎？目前的資料會被覆蓋。\n\n${ywBeforeRestore()}`)) {
     try {
       const files = Object.entries(t.files).map(([path, value]) => {
         if (typeof value !== "string") throw new Error("備份檔案格式錯誤");
@@ -55341,9 +55419,13 @@ function ywDay(t) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 async function ywBackupNow(reason) {
+  if (!ywLoadOk) throw new Error("尚未完整讀取存檔，無法製作本機備份");
   if (reason !== "daily") await bD();
   const files = [...zs].filter(([k]) => !/^\/(uploads|tts)\//.test(k) && !k.includes("/tts/")), main = files.find(([k]) => k.startsWith("sqlite:"));
-  if (!main) return null;
+  if (!main) {
+    if (reason === "daily") return null;
+    throw new Error("找不到目前的資料庫，未能備份");
+  }
   const now = Date.now(), id = reason === "daily" ? "daily|" + ywDay(now) : reason + "|" + now, db = await ywSnapDb();
   try {
     if (reason === "daily" && await ywSnapTx(db, "meta", "readonly", (t) => t.objectStore("meta").count(id))) return null;
@@ -55410,13 +55492,46 @@ async function ywBackupBoot() {
 function ywEsc(t) {
   return String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
-function ywBanner(html, acts) {
-  const A = document.createElement("div");
-  A.className = "yw-banner", A.setAttribute("role", "status"), A.innerHTML = `<span>${html}</span>` + (acts || []).map((a, i) => `<button type="button" data-i="${i}" style="width:auto;padding:0 10px;margin-left:6px;border-radius:9px;white-space:nowrap;font-size:13px;line-height:28px;background:rgba(255,255,255,.75)">${ywEsc(a[0])}</button>`).join("") + '<button type="button" aria-label="關閉">×</button>';
-  A.querySelectorAll("button").forEach((b) => b.onclick = () => {
-    const i = b.getAttribute("data-i");
-    i == null ? A.remove() : (A.remove(), acts[+i][1]());
-  }), document.body.appendChild(A);
+function ywBanner(html, acts = []) {
+  let stack = document.getElementById("yw-notices");
+  if (!stack) {
+    stack = document.createElement("div");
+    stack.id = "yw-notices";
+    document.body.appendChild(stack);
+  }
+  const notice = document.createElement("div");
+  notice.className = "yw-banner";
+  notice.setAttribute("role", "status");
+  const actions = acts.map(([label], i) => `<button type="button" data-i="${i}">${ywEsc(label)}</button>`).join("");
+  notice.innerHTML = `<div><span>${html}</span>${actions ? '<div class="yw-banner-actions">' + actions + '</div>' : ''}</div><button type="button" aria-label="關閉">×</button>`;
+  notice.querySelectorAll("button").forEach(button => button.onclick = () => {
+    const i = button.getAttribute("data-i");
+    if (i != null && acts[+i][1]() === false) return;
+    notice.remove();
+    if (!stack.childElementCount) stack.remove();
+  });
+  stack.appendChild(notice);
+  return notice;
+}
+function ywWriteWarning() {
+  if (document.getElementById("yw-write-failure")) return;
+  const notice = ywBanner("<b>本機存檔失敗</b>。請保持頁面開啟，先匯出備份，再檢查可用空間。", [
+    ["匯出備份", () => { run(IKA); return false; }],
+    ["重試儲存", () => { run(bD); return false; }]
+  ]);
+  notice.id = "yw-write-failure";
+  async function run(action) {
+    const buttons = notice.querySelectorAll("[data-i]");
+    buttons.forEach(button => button.disabled = true);
+    try {
+      await action();
+      if (action === bD && [...DD].some(db => db.saveFailed)) throw new Error("請稍後再試");
+    } catch {
+      notice.querySelector("span").textContent = "仍無法保存變更。請保持頁面開啟，先匯出備份並檢查可用空間。";
+    } finally {
+      buttons.forEach(button => button.disabled = false);
+    }
+  }
 }
 const ywWhyName = { daily: "每日自動備份", pre: "還原前自動留的", manual: "手動備份" };
 async function ywBackupsUI() {
@@ -55447,7 +55562,7 @@ ${err ? `<p>讀不到備份：${ywEsc(err)}</p>` : list.length ? list.map((m) =>
 <button type="button" data-a="file" style="${btn}">從備份檔還原</button>
 <button type="button" data-a="cloud" style="${btn}"${window.YWCloud ? "" : " disabled"}>雲端存檔</button>
 ${window.YWCloud && window.YWCloud.history ? `<button type="button" data-a="hist" style="${btn};grid-column:1/-1">找回以前的存檔（雲端）</button>` : ""}</div>
-<p style="margin:12px 0 0;color:#7A8796;font-size:12.5px">還原前會先把這台現在的資料另外備份一份，還原後覺得不對可以再換回來。備份只存在這台裝置；清除網站資料會一起清掉，換手機請用「匯出成檔案」或雲端存檔。</p></div>`;
+<p style="margin:12px 0 0;color:#7A8796;font-size:12.5px">${ywBeforeRestore()}備份只存在這台裝置；清除網站資料會一起清掉，換手機請用「匯出成檔案」或雲端存檔。</p></div>`;
   };
   el.addEventListener("click", async (ev) => {
     const b = ev.target.closest && ev.target.closest("button[data-a]");
@@ -55473,7 +55588,7 @@ ${window.YWCloud && window.YWCloud.history ? `<button type="button" data-a="hist
       const m = (await ywBackupList()).find((x) => x.id === b.getAttribute("data-id"));
       if (!m || !confirm(`要用 ${new Date(m.at).toLocaleString()} 的備份（${m.chars ?? "?"} 位角色、${m.convs ?? "?"} 段對話）取代這台現在的資料嗎？
 
-現在的資料會先另外備份一份，之後可以再換回來。`)) return;
+${ywBeforeRestore()}`)) return;
       b.disabled = true, b.textContent = "還原中…";
       try {
         await ywBackupRestore(m.id);
@@ -55501,8 +55616,7 @@ function wG(e) {
   A && (A.innerHTML = `<div class="boot-msg">${e}</div>`);
 }
 function ZoA(e) {
-  const A = document.createElement("div");
-  A.className = "yw-banner", A.innerHTML = `<span>${e}</span><button type="button" aria-label="關閉">×</button>`, A.querySelector("button").onclick = () => A.remove(), document.body.appendChild(A);
+  ywBanner(e);
 }
 function qoA(e, A) {
   return new Promise((t, i) => {
@@ -55569,7 +55683,7 @@ async function hKA() {
   try {
     await qoA(LIA(), 9e4);
   } catch (x) {
-    A = false, ywGaveUp = true, ywWhy = x && x.message === "timeout" ? "timeout" : "unavailable";
+    A = false, ywGaveUp = true, ywWhy = x && x.message === "timeout" ? "timeout" : JE ? "interrupted" : "unavailable";
     console.warn("[存檔] 這次沒有讀完：", ywWhy, x);
   }
   clearTimeout(ywSlow);
@@ -55586,7 +55700,16 @@ async function hKA() {
   }
   BKA(), clearTimeout(ywStuck), document.getElementById("boot")?.remove();
   if (A) QKA(), setTimeout(() => ywBackupBoot(), 1500), setInterval(() => ywBackupBoot(), 36e5);
-  else if (ywWhy === "timeout") ywBanner("這次沒有在時間內讀完你的存檔。<b>為了保護原本的資料，這次先不保存任何變更</b>；角色和聊天還在這台裝置上，請重新整理再試一次。", [["重新整理", () => location.reload()], ["備份與還原", () => ywBackupsUI()]]);
+  else if (ywWhy === "timeout" || ywWhy === "interrupted") {
+    const why = ywWhy === "timeout" ? "存檔讀取逾時" : "存檔讀取中斷";
+    ywBanner(`<b>${why}</b>。為保護原有資料，已暫停本機儲存與雲端存檔同步。請先重新讀取。`, [
+      ["重新讀取", () => {
+        if (!confirm("重新整理會放棄這次尚未保存的變更。要重新讀取存檔嗎？")) return false;
+        location.reload();
+      }],
+      ["備份與還原", () => ywBackupsUI()]
+    ]);
+  }
   else ZoA("這裡<b>不能保存資料</b>（可能是 App 內預覽或無痕模式），關掉就會消失。<br>想留下聊天，請用 Chrome、Edge 或 Safari 直接打開這個檔案。");
 }
 hKA().catch((e) => {

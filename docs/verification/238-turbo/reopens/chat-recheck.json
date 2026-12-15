@@ -1,0 +1,2608 @@
+{
+  "command": "SOAK_CHAT=1 SOAK_NESTED=1 SOAK_PARKED=1 SOAK_PROFILE=1 SOAK_SETTLE=1 SOAK_OPENS=51 SOAK_OUT=run.json node tools/perf-test/soak.e2e.mjs",
+  "scope": "1440x960 Chromium on loopback. Device memory hint 8 GiB. Independent two-hour session running concurrently. One fresh chat and nested Moments visit excluded before each block. Timings include task queue and compositor delays as observed from the test.",
+  "units": "ms = time until animation ended and iframe interactive. interactive = centre hit test and opacity above 0.5. sync = navigation call. CPU counters from CDP in ms except layouts (count).",
+  "script": "cfcbf728bacd542d8cab1e4252dbffb04f6d1288c0dace328712576144455444",
+  "sha256": {
+    "5a816a1aea062a71bf563c8638e412f4dc892997": {
+      "index.app.js": "cf5efeac24fa4a02d0329e7dcf6163854443892a803b01674ffc533b9e358dfe",
+      "index.html": "b527995739a144e13a339515703d35919b230480812dcb7d0e2f59ba88a18528",
+      "warmth-os.js": "0fe9152c60c82000346b1127ea4c7d1894ea0fe750abecf1fac548fffa14caf6",
+      "warmth-os.css": "ab554224a576d85c85af7acc5440f078cc1d8b2a45b2c3b5a877cf003c43f765",
+      "os/bridge.js": "959a9d314f7106d754942c6a600f844eee98de34cf75e9c9d438fe5d0385c9ed",
+      "os/bridge.css": "ae50c93bf9104080f8aab10981ae1aae91c59ce851b9efcc8277270b370b3ca0",
+      "os/Main.dc.html": "84aa94d6ea7f58069f1ec936ee4eefa4b2ed9a91192a58d4c047cb9bc7028175",
+      "os/Home.dc.html": "7601c6ff06caf78cf7d487d45c09ae2e4bed2be059e828d21cf8289a65c0a9fc",
+      "os/fluid.js": "5ce3fdd4e2e08ff3434b40ec20e594f91ffb8ee73bcf2bd2f838742e2925ac2b"
+    },
+    "5bd3b9d6a94146e09047adc0f445700046fe0857": {
+      "index.app.js": "339430fa8749a9ec60ba2818b718d91f851b97e7731601b92345c3b2cdbf9f6f",
+      "index.html": "82126c22e9058fd5eb709084b18bad6bcfd3ce7cc266717805c2d3c344eaf94c",
+      "warmth-os.js": "f8e10fe0ac70c1a2f149081a6c1c3e6097bc8ab7917b674dea19506276db83e1",
+      "warmth-os.css": "1c1966ea92909617773daaee3e464a9845443ccf1837103bd3d994fee87f83cf",
+      "os/bridge.js": "ec26d612587d07b5f224018b181cf74674cbd902bc141429230728144b76a160",
+      "os/bridge.css": "f09b20f4758854fc89104d374f8866e5afa1b13813e64fc0e05089c3a18ffbe5",
+      "os/Main.dc.html": "639a02910170317be69a9be45ab53cb86a3f70ce49472f5306027fc91bf29f25",
+      "os/Home.dc.html": "8d933f010d792fdaa181e34edd3052d3e6ddb8386675524f6a61d198f5891da4",
+      "os/fluid.js": "094356d86d345b821936c4c8064bc59d34df07ec040d3dd154116664dc44e83b"
+    }
+  },
+  "summary": {
+    "5a816a1aea062a71bf563c8638e412f4dc892997": {
+      "n": 100,
+      "interactiveWithin200": 100,
+      "completeWithin300": 97,
+      "ms": {
+        "interactive": {
+          "p50": 101,
+          "p95": 173,
+          "p99": 189,
+          "max": 190
+        },
+        "ms": {
+          "p50": 205,
+          "p95": 291,
+          "p99": 334,
+          "max": 435
+        },
+        "sync": {
+          "p50": 5,
+          "p95": 11,
+          "p99": 13,
+          "max": 24
+        },
+        "task": {
+          "p50": 195,
+          "p95": 289,
+          "p99": 331,
+          "max": 428
+        },
+        "scripts": {
+          "p50": 19,
+          "p95": 51,
+          "p99": 63,
+          "max": 64
+        },
+        "style": {
+          "p50": 52,
+          "p95": 89,
+          "p99": 130,
+          "max": 149
+        },
+        "layout": {
+          "p50": 12,
+          "p95": 20,
+          "p99": 63,
+          "max": 76
+        }
+      }
+    },
+    "5bd3b9d6a94146e09047adc0f445700046fe0857": {
+      "n": 100,
+      "interactiveWithin200": 96,
+      "completeWithin300": 90,
+      "ms": {
+        "interactive": {
+          "p50": 107,
+          "p95": 181,
+          "p99": 329,
+          "max": 381
+        },
+        "ms": {
+          "p50": 199,
+          "p95": 339,
+          "p99": 535,
+          "max": 546
+        },
+        "sync": {
+          "p50": 4,
+          "p95": 12,
+          "p99": 32,
+          "max": 62
+        },
+        "task": {
+          "p50": 130,
+          "p95": 301,
+          "p99": 446,
+          "max": 571
+        },
+        "scripts": {
+          "p50": 17,
+          "p95": 52,
+          "p99": 141,
+          "max": 253
+        },
+        "style": {
+          "p50": 10,
+          "p95": 25,
+          "p99": 69,
+          "max": 114
+        },
+        "layout": {
+          "p50": 1,
+          "p95": 2,
+          "p99": 7,
+          "max": 9
+        }
+      }
+    }
+  },
+  "blocks": [
+    {
+      "version": "5a816a1aea062a71bf563c8638e412f4dc892997",
+      "elapsedSeconds": 47.231,
+      "errors": [],
+      "settled": {
+        "opens": 51,
+        "sec": 47.2,
+        "frames": 4,
+        "wallpaper": "still",
+        "heapMiB": 43.99,
+        "documents": 61,
+        "nodes": 36962,
+        "listeners": 1899,
+        "taskSeconds": 33.71,
+        "settled": true
+      },
+      "warm": [
+        {
+          "ms": 191,
+          "interactive": 110,
+          "cpu": {
+            "task": 191,
+            "scripts": 22,
+            "layout": 13,
+            "style": 69,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 198,
+          "interactive": 190,
+          "cpu": {
+            "task": 195,
+            "scripts": 31,
+            "layout": 11,
+            "style": 127,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 241,
+          "interactive": 85,
+          "cpu": {
+            "task": 175,
+            "scripts": 16,
+            "layout": 11,
+            "style": 36,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 178,
+          "interactive": 81,
+          "cpu": {
+            "task": 168,
+            "scripts": 14,
+            "layout": 10,
+            "style": 37,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 249,
+          "interactive": 102,
+          "cpu": {
+            "task": 165,
+            "scripts": 24,
+            "layout": 12,
+            "style": 36,
+            "layouts": 6
+          },
+          "sync": 10
+        },
+        {
+          "ms": 187,
+          "interactive": 67,
+          "cpu": {
+            "task": 155,
+            "scripts": 11,
+            "layout": 8,
+            "style": 33,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 186,
+          "interactive": 114,
+          "cpu": {
+            "task": 190,
+            "scripts": 13,
+            "layout": 14,
+            "style": 61,
+            "layouts": 6
+          },
+          "sync": 8
+        },
+        {
+          "ms": 214,
+          "interactive": 121,
+          "cpu": {
+            "task": 214,
+            "scripts": 25,
+            "layout": 13,
+            "style": 65,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 241,
+          "interactive": 119,
+          "cpu": {
+            "task": 245,
+            "scripts": 40,
+            "layout": 13,
+            "style": 62,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 187,
+          "interactive": 105,
+          "cpu": {
+            "task": 213,
+            "scripts": 40,
+            "layout": 12,
+            "style": 67,
+            "layouts": 7
+          },
+          "sync": 9
+        },
+        {
+          "ms": 242,
+          "interactive": 70,
+          "cpu": {
+            "task": 248,
+            "scripts": 48,
+            "layout": 9,
+            "style": 32,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 249,
+          "interactive": 67,
+          "cpu": {
+            "task": 235,
+            "scripts": 14,
+            "layout": 9,
+            "style": 41,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 183,
+          "interactive": 93,
+          "cpu": {
+            "task": 179,
+            "scripts": 17,
+            "layout": 15,
+            "style": 45,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 221,
+          "interactive": 94,
+          "cpu": {
+            "task": 207,
+            "scripts": 18,
+            "layout": 9,
+            "style": 56,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 332,
+          "interactive": 117,
+          "cpu": {
+            "task": 326,
+            "scripts": 64,
+            "layout": 10,
+            "style": 43,
+            "layouts": 6
+          },
+          "sync": 8
+        },
+        {
+          "ms": 201,
+          "interactive": 116,
+          "cpu": {
+            "task": 195,
+            "scripts": 17,
+            "layout": 17,
+            "style": 61,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 264,
+          "interactive": 117,
+          "cpu": {
+            "task": 262,
+            "scripts": 18,
+            "layout": 21,
+            "style": 60,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 185,
+          "interactive": 115,
+          "cpu": {
+            "task": 186,
+            "scripts": 27,
+            "layout": 12,
+            "style": 55,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 190,
+          "interactive": 81,
+          "cpu": {
+            "task": 164,
+            "scripts": 17,
+            "layout": 8,
+            "style": 49,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 280,
+          "interactive": 99,
+          "cpu": {
+            "task": 276,
+            "scripts": 45,
+            "layout": 12,
+            "style": 65,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 201,
+          "interactive": 95,
+          "cpu": {
+            "task": 205,
+            "scripts": 21,
+            "layout": 11,
+            "style": 54,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 189,
+          "interactive": 90,
+          "cpu": {
+            "task": 161,
+            "scripts": 13,
+            "layout": 10,
+            "style": 53,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 264,
+          "interactive": 178,
+          "cpu": {
+            "task": 267,
+            "scripts": 19,
+            "layout": 42,
+            "style": 94,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 171,
+          "interactive": 82,
+          "cpu": {
+            "task": 160,
+            "scripts": 20,
+            "layout": 9,
+            "style": 43,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 172,
+          "interactive": 85,
+          "cpu": {
+            "task": 153,
+            "scripts": 14,
+            "layout": 14,
+            "style": 44,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 200,
+          "interactive": 73,
+          "cpu": {
+            "task": 155,
+            "scripts": 17,
+            "layout": 11,
+            "style": 34,
+            "layouts": 6
+          },
+          "sync": 7
+        },
+        {
+          "ms": 172,
+          "interactive": 82,
+          "cpu": {
+            "task": 162,
+            "scripts": 12,
+            "layout": 13,
+            "style": 42,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 189,
+          "interactive": 72,
+          "cpu": {
+            "task": 174,
+            "scripts": 13,
+            "layout": 9,
+            "style": 41,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 191,
+          "interactive": 72,
+          "cpu": {
+            "task": 176,
+            "scripts": 12,
+            "layout": 12,
+            "style": 38,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 246,
+          "interactive": 94,
+          "cpu": {
+            "task": 221,
+            "scripts": 30,
+            "layout": 11,
+            "style": 49,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 187,
+          "interactive": 173,
+          "cpu": {
+            "task": 262,
+            "scripts": 20,
+            "layout": 63,
+            "style": 62,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 174,
+          "interactive": 87,
+          "cpu": {
+            "task": 164,
+            "scripts": 16,
+            "layout": 12,
+            "style": 47,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 285,
+          "interactive": 111,
+          "cpu": {
+            "task": 242,
+            "scripts": 35,
+            "layout": 12,
+            "style": 63,
+            "layouts": 6
+          },
+          "sync": 9
+        },
+        {
+          "ms": 210,
+          "interactive": 70,
+          "cpu": {
+            "task": 192,
+            "scripts": 21,
+            "layout": 9,
+            "style": 35,
+            "layouts": 6
+          },
+          "sync": 3
+        },
+        {
+          "ms": 184,
+          "interactive": 82,
+          "cpu": {
+            "task": 166,
+            "scripts": 9,
+            "layout": 8,
+            "style": 36,
+            "layouts": 6
+          },
+          "sync": 9
+        },
+        {
+          "ms": 265,
+          "interactive": 108,
+          "cpu": {
+            "task": 212,
+            "scripts": 30,
+            "layout": 14,
+            "style": 48,
+            "layouts": 6
+          },
+          "sync": 13
+        },
+        {
+          "ms": 228,
+          "interactive": 109,
+          "cpu": {
+            "task": 230,
+            "scripts": 31,
+            "layout": 14,
+            "style": 54,
+            "layouts": 6
+          },
+          "sync": 7
+        },
+        {
+          "ms": 264,
+          "interactive": 130,
+          "cpu": {
+            "task": 276,
+            "scripts": 53,
+            "layout": 15,
+            "style": 64,
+            "layouts": 6
+          },
+          "sync": 9
+        },
+        {
+          "ms": 259,
+          "interactive": 186,
+          "cpu": {
+            "task": 259,
+            "scripts": 15,
+            "layout": 16,
+            "style": 130,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 197,
+          "interactive": 91,
+          "cpu": {
+            "task": 173,
+            "scripts": 26,
+            "layout": 13,
+            "style": 49,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 299,
+          "interactive": 76,
+          "cpu": {
+            "task": 289,
+            "scripts": 38,
+            "layout": 9,
+            "style": 43,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 180,
+          "interactive": 84,
+          "cpu": {
+            "task": 153,
+            "scripts": 14,
+            "layout": 12,
+            "style": 44,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 181,
+          "interactive": 74,
+          "cpu": {
+            "task": 157,
+            "scripts": 9,
+            "layout": 10,
+            "style": 45,
+            "layouts": 6
+          },
+          "sync": 3
+        },
+        {
+          "ms": 225,
+          "interactive": 92,
+          "cpu": {
+            "task": 219,
+            "scripts": 19,
+            "layout": 9,
+            "style": 44,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 216,
+          "interactive": 73,
+          "cpu": {
+            "task": 159,
+            "scripts": 16,
+            "layout": 10,
+            "style": 39,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 172,
+          "interactive": 91,
+          "cpu": {
+            "task": 165,
+            "scripts": 14,
+            "layout": 13,
+            "style": 49,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 240,
+          "interactive": 144,
+          "cpu": {
+            "task": 226,
+            "scripts": 39,
+            "layout": 9,
+            "style": 51,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 174,
+          "interactive": 91,
+          "cpu": {
+            "task": 159,
+            "scripts": 12,
+            "layout": 11,
+            "style": 48,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 189,
+          "interactive": 106,
+          "cpu": {
+            "task": 174,
+            "scripts": 14,
+            "layout": 11,
+            "style": 61,
+            "layouts": 6
+          },
+          "sync": 7
+        },
+        {
+          "ms": 194,
+          "interactive": 124,
+          "cpu": {
+            "task": 187,
+            "scripts": 24,
+            "layout": 12,
+            "style": 50,
+            "layouts": 7
+          },
+          "sync": 11
+        }
+      ]
+    },
+    {
+      "version": "5bd3b9d6a94146e09047adc0f445700046fe0857",
+      "elapsedSeconds": 52.787,
+      "errors": [],
+      "settled": {
+        "opens": 51,
+        "sec": 52.8,
+        "frames": 4,
+        "wallpaper": "still",
+        "heapMiB": 43,
+        "documents": 61,
+        "nodes": 36582,
+        "listeners": 1940,
+        "taskSeconds": 34.21,
+        "settled": true
+      },
+      "warm": [
+        {
+          "ms": 197,
+          "interactive": 67,
+          "cpu": {
+            "task": 131,
+            "scripts": 27,
+            "layout": 1,
+            "style": 15,
+            "layouts": 3
+          },
+          "sync": 6
+        },
+        {
+          "ms": 195,
+          "interactive": 111,
+          "cpu": {
+            "task": 143,
+            "scripts": 42,
+            "layout": 1,
+            "style": 17,
+            "layouts": 3
+          },
+          "sync": 8
+        },
+        {
+          "ms": 318,
+          "interactive": 134,
+          "cpu": {
+            "task": 234,
+            "scripts": 27,
+            "layout": 1,
+            "style": 35,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 275,
+          "interactive": 248,
+          "cpu": {
+            "task": 112,
+            "scripts": 17,
+            "layout": 1,
+            "style": 10,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 199,
+          "interactive": 125,
+          "cpu": {
+            "task": 137,
+            "scripts": 14,
+            "layout": 1,
+            "style": 15,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 231,
+          "interactive": 126,
+          "cpu": {
+            "task": 184,
+            "scripts": 29,
+            "layout": 1,
+            "style": 17,
+            "layouts": 3
+          },
+          "sync": 8
+        },
+        {
+          "ms": 290,
+          "interactive": 99,
+          "cpu": {
+            "task": 301,
+            "scripts": 81,
+            "layout": 2,
+            "style": 20,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 535,
+          "interactive": 135,
+          "cpu": {
+            "task": 415,
+            "scripts": 29,
+            "layout": 1,
+            "style": 63,
+            "layouts": 3
+          },
+          "sync": 8
+        },
+        {
+          "ms": 203,
+          "interactive": 144,
+          "cpu": {
+            "task": 156,
+            "scripts": 15,
+            "layout": 1,
+            "style": 19,
+            "layouts": 3
+          },
+          "sync": 6
+        },
+        {
+          "ms": 193,
+          "interactive": 68,
+          "cpu": {
+            "task": 153,
+            "scripts": 31,
+            "layout": 1,
+            "style": 26,
+            "layouts": 5
+          },
+          "sync": 11
+        },
+        {
+          "ms": 184,
+          "interactive": 140,
+          "cpu": {
+            "task": 133,
+            "scripts": 23,
+            "layout": 1,
+            "style": 12,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 546,
+          "interactive": 133,
+          "cpu": {
+            "task": 243,
+            "scripts": 41,
+            "layout": 1,
+            "style": 21,
+            "layouts": 3
+          },
+          "sync": 7
+        },
+        {
+          "ms": 427,
+          "interactive": 381,
+          "cpu": {
+            "task": 571,
+            "scripts": 253,
+            "layout": 1,
+            "style": 69,
+            "layouts": 3
+          },
+          "sync": 12
+        },
+        {
+          "ms": 214,
+          "interactive": 67,
+          "cpu": {
+            "task": 216,
+            "scripts": 30,
+            "layout": 1,
+            "style": 10,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 194,
+          "interactive": 109,
+          "cpu": {
+            "task": 178,
+            "scripts": 23,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 6
+        },
+        {
+          "ms": 304,
+          "interactive": 149,
+          "cpu": {
+            "task": 193,
+            "scripts": 17,
+            "layout": 3,
+            "style": 18,
+            "layouts": 3
+          },
+          "sync": 32
+        },
+        {
+          "ms": 196,
+          "interactive": 174,
+          "cpu": {
+            "task": 177,
+            "scripts": 9,
+            "layout": 1,
+            "style": 7,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 212,
+          "interactive": 129,
+          "cpu": {
+            "task": 131,
+            "scripts": 24,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 323,
+          "interactive": 64,
+          "cpu": {
+            "task": 300,
+            "scripts": 24,
+            "layout": 1,
+            "style": 114,
+            "layouts": 3
+          },
+          "sync": 6
+        },
+        {
+          "ms": 179,
+          "interactive": 81,
+          "cpu": {
+            "task": 123,
+            "scripts": 21,
+            "layout": 1,
+            "style": 15,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 275,
+          "interactive": 99,
+          "cpu": {
+            "task": 205,
+            "scripts": 52,
+            "layout": 1,
+            "style": 13,
+            "layouts": 3
+          },
+          "sync": 7
+        },
+        {
+          "ms": 176,
+          "interactive": 98,
+          "cpu": {
+            "task": 104,
+            "scripts": 12,
+            "layout": 1,
+            "style": 11,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 180,
+          "interactive": 111,
+          "cpu": {
+            "task": 118,
+            "scripts": 10,
+            "layout": 1,
+            "style": 10,
+            "layouts": 3
+          },
+          "sync": 6
+        },
+        {
+          "ms": 219,
+          "interactive": 114,
+          "cpu": {
+            "task": 118,
+            "scripts": 17,
+            "layout": 1,
+            "style": 7,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 176,
+          "interactive": 114,
+          "cpu": {
+            "task": 118,
+            "scripts": 12,
+            "layout": 1,
+            "style": 7,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 212,
+          "interactive": 88,
+          "cpu": {
+            "task": 102,
+            "scripts": 13,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 7
+        },
+        {
+          "ms": 202,
+          "interactive": 102,
+          "cpu": {
+            "task": 136,
+            "scripts": 17,
+            "layout": 1,
+            "style": 20,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 183,
+          "interactive": 82,
+          "cpu": {
+            "task": 81,
+            "scripts": 11,
+            "layout": 1,
+            "style": 6,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 185,
+          "interactive": 111,
+          "cpu": {
+            "task": 119,
+            "scripts": 13,
+            "layout": 1,
+            "style": 11,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 205,
+          "interactive": 62,
+          "cpu": {
+            "task": 104,
+            "scripts": 17,
+            "layout": 1,
+            "style": 11,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 202,
+          "interactive": 73,
+          "cpu": {
+            "task": 142,
+            "scripts": 13,
+            "layout": 1,
+            "style": 23,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 168,
+          "interactive": 117,
+          "cpu": {
+            "task": 108,
+            "scripts": 14,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 192,
+          "interactive": 99,
+          "cpu": {
+            "task": 104,
+            "scripts": 18,
+            "layout": 1,
+            "style": 10,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 194,
+          "interactive": 73,
+          "cpu": {
+            "task": 113,
+            "scripts": 17,
+            "layout": 1,
+            "style": 11,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 175,
+          "interactive": 88,
+          "cpu": {
+            "task": 104,
+            "scripts": 22,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 210,
+          "interactive": 148,
+          "cpu": {
+            "task": 169,
+            "scripts": 15,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 220,
+          "interactive": 65,
+          "cpu": {
+            "task": 126,
+            "scripts": 13,
+            "layout": 0,
+            "style": 11,
+            "layouts": 3
+          },
+          "sync": 7
+        },
+        {
+          "ms": 199,
+          "interactive": 174,
+          "cpu": {
+            "task": 186,
+            "scripts": 13,
+            "layout": 1,
+            "style": 14,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 269,
+          "interactive": 100,
+          "cpu": {
+            "task": 100,
+            "scripts": 11,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 190,
+          "interactive": 64,
+          "cpu": {
+            "task": 123,
+            "scripts": 23,
+            "layout": 1,
+            "style": 8,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 174,
+          "interactive": 104,
+          "cpu": {
+            "task": 147,
+            "scripts": 23,
+            "layout": 1,
+            "style": 12,
+            "layouts": 3
+          },
+          "sync": 12
+        },
+        {
+          "ms": 192,
+          "interactive": 98,
+          "cpu": {
+            "task": 110,
+            "scripts": 12,
+            "layout": 1,
+            "style": 11,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 190,
+          "interactive": 62,
+          "cpu": {
+            "task": 142,
+            "scripts": 16,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 198,
+          "interactive": 129,
+          "cpu": {
+            "task": 119,
+            "scripts": 12,
+            "layout": 1,
+            "style": 8,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 205,
+          "interactive": 114,
+          "cpu": {
+            "task": 115,
+            "scripts": 17,
+            "layout": 1,
+            "style": 10,
+            "layouts": 3
+          },
+          "sync": 6
+        },
+        {
+          "ms": 210,
+          "interactive": 122,
+          "cpu": {
+            "task": 201,
+            "scripts": 12,
+            "layout": 1,
+            "style": 11,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 182,
+          "interactive": 92,
+          "cpu": {
+            "task": 107,
+            "scripts": 12,
+            "layout": 1,
+            "style": 7,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 223,
+          "interactive": 97,
+          "cpu": {
+            "task": 177,
+            "scripts": 13,
+            "layout": 1,
+            "style": 14,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 177,
+          "interactive": 96,
+          "cpu": {
+            "task": 94,
+            "scripts": 10,
+            "layout": 1,
+            "style": 7,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 180,
+          "interactive": 102,
+          "cpu": {
+            "task": 92,
+            "scripts": 15,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 3
+        }
+      ]
+    },
+    {
+      "version": "5bd3b9d6a94146e09047adc0f445700046fe0857",
+      "elapsedSeconds": 44.702,
+      "errors": [],
+      "settled": {
+        "opens": 51,
+        "sec": 44.7,
+        "frames": 4,
+        "wallpaper": "still",
+        "heapMiB": 42.92,
+        "documents": 61,
+        "nodes": 36571,
+        "listeners": 1939,
+        "taskSeconds": 27.56,
+        "settled": true
+      },
+      "warm": [
+        {
+          "ms": 177,
+          "interactive": 90,
+          "cpu": {
+            "task": 166,
+            "scripts": 51,
+            "layout": 4,
+            "style": 17,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 176,
+          "interactive": 112,
+          "cpu": {
+            "task": 107,
+            "scripts": 12,
+            "layout": 1,
+            "style": 19,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 192,
+          "interactive": 134,
+          "cpu": {
+            "task": 129,
+            "scripts": 21,
+            "layout": 1,
+            "style": 10,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 190,
+          "interactive": 134,
+          "cpu": {
+            "task": 136,
+            "scripts": 27,
+            "layout": 1,
+            "style": 10,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 233,
+          "interactive": 96,
+          "cpu": {
+            "task": 118,
+            "scripts": 20,
+            "layout": 2,
+            "style": 8,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 227,
+          "interactive": 97,
+          "cpu": {
+            "task": 130,
+            "scripts": 20,
+            "layout": 9,
+            "style": 12,
+            "layouts": 5
+          },
+          "sync": 3
+        },
+        {
+          "ms": 201,
+          "interactive": 114,
+          "cpu": {
+            "task": 119,
+            "scripts": 15,
+            "layout": 2,
+            "style": 14,
+            "layouts": 3
+          },
+          "sync": 6
+        },
+        {
+          "ms": 189,
+          "interactive": 122,
+          "cpu": {
+            "task": 144,
+            "scripts": 22,
+            "layout": 2,
+            "style": 13,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 191,
+          "interactive": 98,
+          "cpu": {
+            "task": 112,
+            "scripts": 11,
+            "layout": 1,
+            "style": 8,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 191,
+          "interactive": 93,
+          "cpu": {
+            "task": 121,
+            "scripts": 28,
+            "layout": 1,
+            "style": 8,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 168,
+          "interactive": 151,
+          "cpu": {
+            "task": 149,
+            "scripts": 22,
+            "layout": 1,
+            "style": 7,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 170,
+          "interactive": 130,
+          "cpu": {
+            "task": 139,
+            "scripts": 27,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 194,
+          "interactive": 120,
+          "cpu": {
+            "task": 108,
+            "scripts": 13,
+            "layout": 1,
+            "style": 5,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 242,
+          "interactive": 66,
+          "cpu": {
+            "task": 181,
+            "scripts": 15,
+            "layout": 1,
+            "style": 10,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 178,
+          "interactive": 103,
+          "cpu": {
+            "task": 114,
+            "scripts": 20,
+            "layout": 1,
+            "style": 14,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 184,
+          "interactive": 101,
+          "cpu": {
+            "task": 114,
+            "scripts": 13,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 339,
+          "interactive": 329,
+          "cpu": {
+            "task": 344,
+            "scripts": 141,
+            "layout": 1,
+            "style": 12,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 195,
+          "interactive": 128,
+          "cpu": {
+            "task": 125,
+            "scripts": 15,
+            "layout": 1,
+            "style": 12,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 171,
+          "interactive": 104,
+          "cpu": {
+            "task": 110,
+            "scripts": 15,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 202,
+          "interactive": 136,
+          "cpu": {
+            "task": 179,
+            "scripts": 80,
+            "layout": 7,
+            "style": 13,
+            "layouts": 3
+          },
+          "sync": 18
+        },
+        {
+          "ms": 243,
+          "interactive": 70,
+          "cpu": {
+            "task": 63,
+            "scripts": 13,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 7
+        },
+        {
+          "ms": 322,
+          "interactive": 66,
+          "cpu": {
+            "task": 204,
+            "scripts": 11,
+            "layout": 0,
+            "style": 5,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 206,
+          "interactive": 63,
+          "cpu": {
+            "task": 89,
+            "scripts": 14,
+            "layout": 1,
+            "style": 10,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 203,
+          "interactive": 115,
+          "cpu": {
+            "task": 114,
+            "scripts": 19,
+            "layout": 2,
+            "style": 13,
+            "layouts": 3
+          },
+          "sync": 11
+        },
+        {
+          "ms": 299,
+          "interactive": 181,
+          "cpu": {
+            "task": 271,
+            "scripts": 45,
+            "layout": 3,
+            "style": 25,
+            "layouts": 4
+          },
+          "sync": 62
+        },
+        {
+          "ms": 372,
+          "interactive": 81,
+          "cpu": {
+            "task": 369,
+            "scripts": 65,
+            "layout": 1,
+            "style": 21,
+            "layouts": 4
+          },
+          "sync": 5
+        },
+        {
+          "ms": 197,
+          "interactive": 92,
+          "cpu": {
+            "task": 92,
+            "scripts": 11,
+            "layout": 0,
+            "style": 6,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 201,
+          "interactive": 100,
+          "cpu": {
+            "task": 106,
+            "scripts": 11,
+            "layout": 1,
+            "style": 6,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 191,
+          "interactive": 89,
+          "cpu": {
+            "task": 77,
+            "scripts": 20,
+            "layout": 2,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 237,
+          "interactive": 128,
+          "cpu": {
+            "task": 161,
+            "scripts": 30,
+            "layout": 1,
+            "style": 14,
+            "layouts": 4
+          },
+          "sync": 3
+        },
+        {
+          "ms": 185,
+          "interactive": 107,
+          "cpu": {
+            "task": 105,
+            "scripts": 17,
+            "layout": 1,
+            "style": 18,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 445,
+          "interactive": 238,
+          "cpu": {
+            "task": 446,
+            "scripts": 19,
+            "layout": 2,
+            "style": 16,
+            "layouts": 3
+          },
+          "sync": 10
+        },
+        {
+          "ms": 202,
+          "interactive": 130,
+          "cpu": {
+            "task": 115,
+            "scripts": 15,
+            "layout": 1,
+            "style": 6,
+            "layouts": 3
+          },
+          "sync": 8
+        },
+        {
+          "ms": 216,
+          "interactive": 153,
+          "cpu": {
+            "task": 151,
+            "scripts": 15,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 243,
+          "interactive": 84,
+          "cpu": {
+            "task": 176,
+            "scripts": 25,
+            "layout": 1,
+            "style": 10,
+            "layouts": 3
+          },
+          "sync": 10
+        },
+        {
+          "ms": 253,
+          "interactive": 121,
+          "cpu": {
+            "task": 132,
+            "scripts": 19,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 11
+        },
+        {
+          "ms": 189,
+          "interactive": 63,
+          "cpu": {
+            "task": 96,
+            "scripts": 11,
+            "layout": 1,
+            "style": 8,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 212,
+          "interactive": 109,
+          "cpu": {
+            "task": 107,
+            "scripts": 12,
+            "layout": 0,
+            "style": 7,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 184,
+          "interactive": 180,
+          "cpu": {
+            "task": 173,
+            "scripts": 15,
+            "layout": 1,
+            "style": 10,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 181,
+          "interactive": 123,
+          "cpu": {
+            "task": 141,
+            "scripts": 25,
+            "layout": 1,
+            "style": 14,
+            "layouts": 4
+          },
+          "sync": 4
+        },
+        {
+          "ms": 199,
+          "interactive": 134,
+          "cpu": {
+            "task": 133,
+            "scripts": 17,
+            "layout": 0,
+            "style": 8,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 194,
+          "interactive": 103,
+          "cpu": {
+            "task": 103,
+            "scripts": 13,
+            "layout": 1,
+            "style": 12,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 211,
+          "interactive": 113,
+          "cpu": {
+            "task": 120,
+            "scripts": 20,
+            "layout": 1,
+            "style": 7,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 198,
+          "interactive": 132,
+          "cpu": {
+            "task": 141,
+            "scripts": 25,
+            "layout": 1,
+            "style": 11,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 226,
+          "interactive": 200,
+          "cpu": {
+            "task": 234,
+            "scripts": 20,
+            "layout": 1,
+            "style": 17,
+            "layouts": 3
+          },
+          "sync": 7
+        },
+        {
+          "ms": 171,
+          "interactive": 117,
+          "cpu": {
+            "task": 114,
+            "scripts": 22,
+            "layout": 1,
+            "style": 11,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 191,
+          "interactive": 76,
+          "cpu": {
+            "task": 111,
+            "scripts": 13,
+            "layout": 1,
+            "style": 15,
+            "layouts": 3
+          },
+          "sync": 4
+        },
+        {
+          "ms": 183,
+          "interactive": 104,
+          "cpu": {
+            "task": 102,
+            "scripts": 17,
+            "layout": 1,
+            "style": 7,
+            "layouts": 3
+          },
+          "sync": 5
+        },
+        {
+          "ms": 205,
+          "interactive": 71,
+          "cpu": {
+            "task": 172,
+            "scripts": 12,
+            "layout": 1,
+            "style": 9,
+            "layouts": 3
+          },
+          "sync": 3
+        },
+        {
+          "ms": 221,
+          "interactive": 85,
+          "cpu": {
+            "task": 158,
+            "scripts": 46,
+            "layout": 1,
+            "style": 12,
+            "layouts": 3
+          },
+          "sync": 20
+        }
+      ]
+    },
+    {
+      "version": "5a816a1aea062a71bf563c8638e412f4dc892997",
+      "elapsedSeconds": 48.863,
+      "errors": [],
+      "settled": {
+        "opens": 51,
+        "sec": 48.8,
+        "frames": 4,
+        "wallpaper": "still",
+        "heapMiB": 43.92,
+        "documents": 61,
+        "nodes": 36962,
+        "listeners": 1899,
+        "taskSeconds": 36.94,
+        "settled": true
+      },
+      "warm": [
+        {
+          "ms": 218,
+          "interactive": 94,
+          "cpu": {
+            "task": 220,
+            "scripts": 24,
+            "layout": 9,
+            "style": 56,
+            "layouts": 6
+          },
+          "sync": 7
+        },
+        {
+          "ms": 260,
+          "interactive": 164,
+          "cpu": {
+            "task": 284,
+            "scripts": 51,
+            "layout": 20,
+            "style": 75,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 274,
+          "interactive": 101,
+          "cpu": {
+            "task": 209,
+            "scripts": 19,
+            "layout": 17,
+            "style": 57,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 184,
+          "interactive": 103,
+          "cpu": {
+            "task": 184,
+            "scripts": 22,
+            "layout": 15,
+            "style": 49,
+            "layouts": 6
+          },
+          "sync": 11
+        },
+        {
+          "ms": 192,
+          "interactive": 69,
+          "cpu": {
+            "task": 169,
+            "scripts": 10,
+            "layout": 8,
+            "style": 37,
+            "layouts": 6
+          },
+          "sync": 7
+        },
+        {
+          "ms": 171,
+          "interactive": 66,
+          "cpu": {
+            "task": 149,
+            "scripts": 11,
+            "layout": 8,
+            "style": 36,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 291,
+          "interactive": 108,
+          "cpu": {
+            "task": 296,
+            "scripts": 51,
+            "layout": 15,
+            "style": 88,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 206,
+          "interactive": 88,
+          "cpu": {
+            "task": 191,
+            "scripts": 17,
+            "layout": 8,
+            "style": 52,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 226,
+          "interactive": 117,
+          "cpu": {
+            "task": 214,
+            "scripts": 20,
+            "layout": 9,
+            "style": 79,
+            "layouts": 6
+          },
+          "sync": 9
+        },
+        {
+          "ms": 245,
+          "interactive": 123,
+          "cpu": {
+            "task": 269,
+            "scripts": 63,
+            "layout": 10,
+            "style": 70,
+            "layouts": 7
+          },
+          "sync": 9
+        },
+        {
+          "ms": 300,
+          "interactive": 122,
+          "cpu": {
+            "task": 278,
+            "scripts": 41,
+            "layout": 13,
+            "style": 53,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 192,
+          "interactive": 87,
+          "cpu": {
+            "task": 182,
+            "scripts": 29,
+            "layout": 9,
+            "style": 50,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 202,
+          "interactive": 107,
+          "cpu": {
+            "task": 202,
+            "scripts": 22,
+            "layout": 15,
+            "style": 61,
+            "layouts": 6
+          },
+          "sync": 8
+        },
+        {
+          "ms": 435,
+          "interactive": 135,
+          "cpu": {
+            "task": 428,
+            "scripts": 27,
+            "layout": 16,
+            "style": 149,
+            "layouts": 6
+          },
+          "sync": 8
+        },
+        {
+          "ms": 202,
+          "interactive": 113,
+          "cpu": {
+            "task": 208,
+            "scripts": 14,
+            "layout": 17,
+            "style": 63,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 189,
+          "interactive": 84,
+          "cpu": {
+            "task": 165,
+            "scripts": 12,
+            "layout": 9,
+            "style": 42,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 174,
+          "interactive": 88,
+          "cpu": {
+            "task": 174,
+            "scripts": 19,
+            "layout": 10,
+            "style": 49,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 205,
+          "interactive": 98,
+          "cpu": {
+            "task": 197,
+            "scripts": 13,
+            "layout": 14,
+            "style": 54,
+            "layouts": 6
+          },
+          "sync": 7
+        },
+        {
+          "ms": 175,
+          "interactive": 105,
+          "cpu": {
+            "task": 174,
+            "scripts": 15,
+            "layout": 15,
+            "style": 52,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 185,
+          "interactive": 108,
+          "cpu": {
+            "task": 185,
+            "scripts": 28,
+            "layout": 10,
+            "style": 46,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 209,
+          "interactive": 112,
+          "cpu": {
+            "task": 208,
+            "scripts": 23,
+            "layout": 12,
+            "style": 69,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 239,
+          "interactive": 127,
+          "cpu": {
+            "task": 223,
+            "scripts": 41,
+            "layout": 13,
+            "style": 63,
+            "layouts": 6
+          },
+          "sync": 8
+        },
+        {
+          "ms": 196,
+          "interactive": 101,
+          "cpu": {
+            "task": 189,
+            "scripts": 15,
+            "layout": 11,
+            "style": 51,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 230,
+          "interactive": 84,
+          "cpu": {
+            "task": 220,
+            "scripts": 10,
+            "layout": 13,
+            "style": 41,
+            "layouts": 6
+          },
+          "sync": 3
+        },
+        {
+          "ms": 190,
+          "interactive": 71,
+          "cpu": {
+            "task": 185,
+            "scripts": 16,
+            "layout": 8,
+            "style": 36,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 173,
+          "interactive": 73,
+          "cpu": {
+            "task": 166,
+            "scripts": 17,
+            "layout": 18,
+            "style": 43,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 246,
+          "interactive": 92,
+          "cpu": {
+            "task": 252,
+            "scripts": 38,
+            "layout": 9,
+            "style": 49,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 178,
+          "interactive": 83,
+          "cpu": {
+            "task": 176,
+            "scripts": 14,
+            "layout": 9,
+            "style": 52,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 250,
+          "interactive": 172,
+          "cpu": {
+            "task": 241,
+            "scripts": 34,
+            "layout": 7,
+            "style": 76,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 189,
+          "interactive": 186,
+          "cpu": {
+            "task": 185,
+            "scripts": 16,
+            "layout": 76,
+            "style": 61,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 290,
+          "interactive": 130,
+          "cpu": {
+            "task": 294,
+            "scripts": 60,
+            "layout": 18,
+            "style": 86,
+            "layouts": 6
+          },
+          "sync": 7
+        },
+        {
+          "ms": 189,
+          "interactive": 68,
+          "cpu": {
+            "task": 173,
+            "scripts": 11,
+            "layout": 8,
+            "style": 32,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 251,
+          "interactive": 112,
+          "cpu": {
+            "task": 252,
+            "scripts": 49,
+            "layout": 13,
+            "style": 65,
+            "layouts": 7
+          },
+          "sync": 7
+        },
+        {
+          "ms": 289,
+          "interactive": 115,
+          "cpu": {
+            "task": 223,
+            "scripts": 25,
+            "layout": 13,
+            "style": 66,
+            "layouts": 6
+          },
+          "sync": 3
+        },
+        {
+          "ms": 215,
+          "interactive": 116,
+          "cpu": {
+            "task": 205,
+            "scripts": 19,
+            "layout": 19,
+            "style": 64,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 187,
+          "interactive": 100,
+          "cpu": {
+            "task": 180,
+            "scripts": 17,
+            "layout": 12,
+            "style": 56,
+            "layouts": 6
+          },
+          "sync": 3
+        },
+        {
+          "ms": 224,
+          "interactive": 124,
+          "cpu": {
+            "task": 220,
+            "scripts": 19,
+            "layout": 15,
+            "style": 76,
+            "layouts": 6
+          },
+          "sync": 11
+        },
+        {
+          "ms": 239,
+          "interactive": 143,
+          "cpu": {
+            "task": 237,
+            "scripts": 28,
+            "layout": 19,
+            "style": 85,
+            "layouts": 6
+          },
+          "sync": 6
+        },
+        {
+          "ms": 222,
+          "interactive": 90,
+          "cpu": {
+            "task": 220,
+            "scripts": 16,
+            "layout": 13,
+            "style": 50,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 240,
+          "interactive": 90,
+          "cpu": {
+            "task": 243,
+            "scripts": 18,
+            "layout": 14,
+            "style": 52,
+            "layouts": 6
+          },
+          "sync": 11
+        },
+        {
+          "ms": 208,
+          "interactive": 105,
+          "cpu": {
+            "task": 218,
+            "scripts": 51,
+            "layout": 10,
+            "style": 57,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 208,
+          "interactive": 106,
+          "cpu": {
+            "task": 195,
+            "scripts": 19,
+            "layout": 11,
+            "style": 63,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 209,
+          "interactive": 99,
+          "cpu": {
+            "task": 205,
+            "scripts": 22,
+            "layout": 10,
+            "style": 58,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 188,
+          "interactive": 119,
+          "cpu": {
+            "task": 187,
+            "scripts": 18,
+            "layout": 15,
+            "style": 62,
+            "layouts": 6
+          },
+          "sync": 8
+        },
+        {
+          "ms": 186,
+          "interactive": 105,
+          "cpu": {
+            "task": 177,
+            "scripts": 13,
+            "layout": 22,
+            "style": 50,
+            "layouts": 6
+          },
+          "sync": 7
+        },
+        {
+          "ms": 185,
+          "interactive": 79,
+          "cpu": {
+            "task": 164,
+            "scripts": 15,
+            "layout": 11,
+            "style": 41,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 334,
+          "interactive": 131,
+          "cpu": {
+            "task": 331,
+            "scripts": 15,
+            "layout": 17,
+            "style": 83,
+            "layouts": 6
+          },
+          "sync": 24
+        },
+        {
+          "ms": 186,
+          "interactive": 73,
+          "cpu": {
+            "task": 144,
+            "scripts": 9,
+            "layout": 9,
+            "style": 36,
+            "layouts": 6
+          },
+          "sync": 4
+        },
+        {
+          "ms": 239,
+          "interactive": 153,
+          "cpu": {
+            "task": 239,
+            "scripts": 34,
+            "layout": 19,
+            "style": 89,
+            "layouts": 6
+          },
+          "sync": 5
+        },
+        {
+          "ms": 272,
+          "interactive": 189,
+          "cpu": {
+            "task": 275,
+            "scripts": 27,
+            "layout": 17,
+            "style": 127,
+            "layouts": 6
+          },
+          "sync": 10
+        }
+      ]
+    }
+  ]
+}

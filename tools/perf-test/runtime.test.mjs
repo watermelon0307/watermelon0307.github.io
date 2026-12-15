@@ -10,7 +10,7 @@ function section(a,b) {
   return js.slice(i,j);
 }
 const writes=[], warnings=[], timers=new Set();
-let version=0;
+let version=0, liveNotice=null;
 class Database {
   export(){ return Uint8Array.of(version%256); }
   create_function(){}
@@ -19,10 +19,16 @@ class Database {
 const ctx=vm.createContext({
   window:{setTimeout(fn){timers.add(fn);return fn;}},
   clearTimeout:fn=>timers.delete(fn),
-  performance,AbortController,DOMException,ZoA:text=>warnings.push(text),zs:new Map(),
+  performance,AbortController,DOMException,zs:new Map(),
+  document:{getElementById(id){return liveNotice?.id===id?liveNotice:null;}},
+  ywBanner(text,actions){
+    warnings.push(text);
+    return liveNotice={actions,remove(){liveNotice=null;}};
+  },
   AS(key,bytes){return new Promise(resolve=>writes.push({key,bytes,resolve}));}
 });
 vm.runInContext(section('let _y = null;','var tk = { exports: {} }')+
+  section('function ywWriteWarning()', 'const ywWhyName')+
   section('const ywScopes =',', ywOn = (c) =>')+
   ';globalThis.runtime={FIA,ywReg,ywUnreg,ywStopConversation,bD,bz,ywAutoSave,NIA}',ctx);
 const {FIA,ywReg,ywUnreg,ywStopConversation,bD,bz,ywAutoSave,NIA}=ctx.runtime;
@@ -66,12 +72,16 @@ writes.at(-1).resolve(false);
 await assert.rejects(failed,/本機存檔/);
 assert.equal(db.changed,true);
 assert.equal(warnings.length,1);
+assert.match(warnings[0],/本機存檔失敗/);
+assert.equal(liveNotice.id,'yw-write-failure');
+assert.deepEqual(Array.from(liveNotice.actions,row=>row[0]),['匯出備份','重試儲存']);
 assert.equal(writes.length,5);
 const retry=bD();
 writes.at(-1).resolve(true);
 await retry;
 assert.equal(db.changed,false);
 assert.equal(db.saveFailed,false);
+assert.equal(liveNotice,null,'only a successful retry clears the warning');
 const restored=ctx.zs.get(db.key);
 assert.equal(restored,writes.at(-1).bytes);
 ctx.zs.set(db.key,restored.slice());
@@ -108,10 +118,25 @@ assert.equal(writes.at(-1).bytes[0],version%256);
 writes.at(-1).resolve(true);
 await bD();
 assert.equal(db.changed,false);
+// No acknowledgement after a failure is not a successful retry.
+db.dirty();
+const blocked=bD();
+writes.at(-1).resolve(false);
+await assert.rejects(blocked,/本機存檔/);
+const pending=bD();
+writes.at(-1).resolve(undefined);
+await pending;
+assert.equal(db.saveFailed,true);
+assert.equal(liveNotice.id,'yw-write-failure');
+const confirmed=bD();
+writes.at(-1).resolve(true);
+await confirmed;
+assert.equal(liveNotice,null);
+assert.equal(writes.length,14);
 db.dirty();ywAutoSave();db.dirty();bz();
 writes.at(-1).resolve(true);
 await tick();
-assert.equal(writes.length,12);
+assert.equal(writes.length,15);
 assert.equal(timers.size,0);
 const parent=new AbortController();
 const active=['first','second',undefined,'first'].map(id=>ywReg(parent.signal,id));

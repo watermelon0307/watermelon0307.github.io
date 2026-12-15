@@ -1,0 +1,737 @@
+{
+  "before": "5bd3b9d6a94146e09047adc0f445700046fe0857",
+  "sha256": {
+    "index.app.js": "bd31593f32f0f7010456b013e292fd35c2fede0432c5c2d70d1a3379db72fcd5",
+    "index.html": "3b38538c963316fe68da2210ed129e85a6752185d9955b2442bcb4cad381521e",
+    "sw.js": "ab1f942324faba5fbdc9025b46e5ccbadc6eb397612c708c6c40f26f4bc8ddce",
+    "tools/cloud-save-test/files.e2e.mjs": "b0f5c73fa133c4f73a4c6c7f7942dfdbbfb7649f939e397970065bb4a3b204d1",
+    "tools/cloud-save-test/interrupted.e2e.mjs": "f9130693ff9a464619cac2610792567f40f13e8a47535eb06ef148df4c391fa4",
+    "tools/cloud-save-test/failed-write.e2e.mjs": "6df58c3ceeea272a699b0730735477ef23d79bf7c828717ec9bf8af72c979a4b",
+    "tools/perf-test/runtime.test.mjs": "ecf21f9a15ed703b7f0a8e95ff2ca64e1ae64194416764a42b84140b7c9eb88f",
+    "tools/perf-test/network.mjs": "002f74bd73a6390d89c662930820ed33601a66db2b369d51a8842634b186ef5c",
+    "tools/cloud-save-test/profiles.e2e.mjs": "24f5a6221ff6e3530452e80ec9d0f783b3d6ba2bda5302e558d35ba2cf9ba222"
+  },
+  "exitCodes": {
+    "node": {
+      "tasks.test.mjs": 0,
+      "runtime.test.mjs": 0,
+      "weather.test.mjs": 0,
+      "home-ready.test.mjs": 0,
+      "theme-documents.test.mjs": 0,
+      "bottle-store.test.mjs": 0,
+      "account-storage.test.mjs": 0,
+      "diagnostics.test.mjs": 0,
+      "offline.test.mjs": 0,
+      "world.test.mjs": 0,
+      "world-hits.test.mjs": 0,
+      "group-turns.test.mjs": 0,
+      "group-memory.test.mjs": 0,
+      "chat-quality.test.mjs": 0,
+      "branch-rows.test.mjs": 0,
+      "cycle.test.mjs": 0,
+      "library-release.test.mjs": 0,
+      "publication.test.mjs": 0,
+      "chat-queue.test.mjs": 0,
+      "cloud-save.test.mjs": 0,
+      "summary.test.mjs": 0,
+      "transfer.test.mjs": 0,
+      "portrayals.test.mjs": 0,
+      "engine.test.mjs": 0,
+      "order.test.mjs": 0,
+      "l2d-emotion.test.js": 0,
+      "yw-stage-drivers.test.js": 0,
+      "resources.test.mjs": 0,
+      "restore-login.test.mjs": 0,
+      "settlement.test.mjs": 0,
+      "yw-relay.test.mjs": 0,
+      "automatic.test.mjs": 0,
+      "cleanup.test.mjs": 0,
+      "schedule-gate.test.mjs": 0,
+      "messages.test.mjs": 0,
+      "recall.test.mjs": 0,
+      "board-save.test.mjs": 0,
+      "web-and-weather": 0
+    },
+    "browser": {
+      "interrupted.e2e.mjs": 0,
+      "failed-write.e2e.mjs": 0,
+      "files.e2e.mjs": 0,
+      "session.e2e.mjs": 0,
+      "restore.e2e.mjs": 0,
+      "push-promise.e2e.mjs": 0,
+      "moments.e2e.mjs": 0,
+      "background.e2e.mjs": 0,
+      "lifecycle.e2e.mjs": 0,
+      "media.e2e.mjs": 0,
+      "account-storage.e2e.mjs": 0,
+      "writer-handover.e2e.mjs": 0,
+      "chat-import-recovery.e2e.mjs": 0,
+      "draft-storage.e2e.mjs": 0,
+      "memory": 0,
+      "network": 1,
+      "park": 0,
+      "stream": 0,
+      "group": 0,
+      "call-sync": 0
+    },
+    "writeComparison": {
+      "quota-before": 0,
+      "abort-after": 0,
+      "quota-after": 0,
+      "abort-before": 0
+    }
+  },
+  "focusedChecks": {
+    "profiles": {
+      "commits": [
+        {
+          "actor": "A",
+          "version": 1,
+          "expect": 0,
+          "guarded": false,
+          "count": 2
+        },
+        {
+          "actor": "A",
+          "version": 2,
+          "expect": 1,
+          "guarded": true,
+          "count": 2
+        },
+        {
+          "actor": "B",
+          "version": 3,
+          "expect": 2,
+          "guarded": true,
+          "count": 2
+        },
+        {
+          "actor": "A",
+          "version": 4,
+          "expect": 3,
+          "guarded": true,
+          "count": 2
+        }
+      ],
+      "uploads": 9,
+      "downloads": 12,
+      "conflicts": 1,
+      "errors": [],
+      "checks": [
+        "phone viewport created and saved a character memory",
+        "new browser profile restored the same memory ID from cloud",
+        "edit, old version, character boundary and stale editor survived a transfer",
+        "permanent deletion removed both versions in both profiles and preserved another character",
+        "concurrent writes based on revision 3 accepted one revision 4 and left the losing edit intact",
+        "the losing profile adopted the winning edit after explicit confirmation",
+        "undo restored the unsent edit without replacing the server version or exposing it to a second account",
+        "local cleanup queues stayed on the original device across sync, restore and undo"
+      ],
+      "engine": "156.0.8078.79"
+    }
+  },
+  "firstFailures": [
+    {
+      "name": "network",
+      "message": "Expected loadingFinished on the second request. CDP reported ERR_ABORTED despite the full 466 bytes read to EOF, same bubble and intact draft. Durable assertion not reached in this run.",
+      "requests": [
+        {
+          "data": [
+            [
+              300,
+              135
+            ],
+            [
+              361,
+              117
+            ]
+          ],
+          "headersMs": 294,
+          "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+        },
+        {
+          "data": [
+            [
+              298,
+              114
+            ],
+            [
+              340,
+              352
+            ]
+          ],
+          "headersMs": 288,
+          "failed": "net::ERR_ABORTED"
+        }
+      ],
+      "client": {
+        "bytes": 466,
+        "ended": true,
+        "aborted": false
+      }
+    }
+  ],
+  "rechecks": [
+    {
+      "plain": {
+        "engine": "156.0.8078.79",
+        "baseline": false,
+        "edited": false,
+        "echo": false,
+        "english": false,
+        "net": {
+          "latency": 280,
+          "downloadThroughput": 32768,
+          "uploadThroughput": 16384,
+          "scope": "loopback SSE payload"
+        },
+        "elapsed": {
+          "inputToFirstText": 3055,
+          "secondChunkToText": 108,
+          "disconnectToIdle": 109,
+          "reconnect": 16,
+          "requestToResumed": 876
+        },
+        "errors": [],
+        "offlineAtCut": true,
+        "offline": {
+          "messages": 1,
+          "notices": 1,
+          "actions": [
+            "continue",
+            "retry"
+          ],
+          "original": 1
+        },
+        "concurrent": {
+          "status": 200,
+          "joined": true
+        },
+        "recovered": {
+          "bubbles": 1,
+          "reply": "往山上去時，我看見山坡上一片發亮的雲。",
+          "sameId": true,
+          "uniqueTurns": 1,
+          "sameVariant": true,
+          "userCount": 1,
+          "noticeCount": 0,
+          "draftIntact": true,
+          "requests": [
+            {
+              "continuing": false,
+              "containsTail": false
+            },
+            {
+              "continuing": true,
+              "containsTail": true
+            }
+          ],
+          "networkEvents": [
+            "offline",
+            "online"
+          ]
+        },
+        "requests": [
+          {
+            "data": [
+              [
+                304,
+                135
+              ],
+              [
+                352,
+                117
+              ]
+            ],
+            "headersMs": 297,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                298,
+                114
+              ],
+              [
+                316,
+                126
+              ],
+              [
+                337,
+                226
+              ]
+            ],
+            "headersMs": 289,
+            "complete": 324
+          }
+        ],
+        "readers": [
+          {
+            "bytes": 252,
+            "ended": false,
+            "aborted": false,
+            "failed": "TypeError"
+          },
+          {
+            "bytes": 466,
+            "ended": true,
+            "aborted": false
+          }
+        ],
+        "resumeBytes": 466,
+        "staleStatus": 409,
+        "durable": true
+      }
+    },
+    {
+      "edit": {
+        "engine": "156.0.8078.79",
+        "baseline": false,
+        "edited": true,
+        "echo": false,
+        "english": false,
+        "net": {
+          "latency": 280,
+          "downloadThroughput": 32768,
+          "uploadThroughput": 16384,
+          "scope": "loopback SSE payload"
+        },
+        "elapsed": {
+          "inputToFirstText": 2948,
+          "secondChunkToText": 68,
+          "disconnectToIdle": 87,
+          "reconnect": 34,
+          "requestToResumed": 895
+        },
+        "errors": [],
+        "offlineAtCut": true,
+        "offline": {
+          "messages": 1,
+          "notices": 1,
+          "actions": [
+            "continue",
+            "retry"
+          ],
+          "original": 1
+        },
+        "concurrent": {
+          "status": 200,
+          "joined": true
+        },
+        "createdBranch": true,
+        "recovered": {
+          "bubbles": 1,
+          "reply": "往山上去時，我看見山坡上",
+          "sameId": true,
+          "uniqueTurns": 1,
+          "sameVariant": true,
+          "userCount": 1,
+          "noticeCount": 0,
+          "draftIntact": true,
+          "requests": [
+            {
+              "continuing": false,
+              "containsTail": false
+            },
+            {
+              "continuing": true,
+              "containsTail": true
+            }
+          ],
+          "networkEvents": [
+            "offline",
+            "online"
+          ]
+        },
+        "requests": [
+          {
+            "data": [
+              [
+                295,
+                135
+              ],
+              [
+                337,
+                117
+              ]
+            ],
+            "headersMs": 291,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                291,
+                114
+              ],
+              [
+                334,
+                126
+              ],
+              [
+                340,
+                226
+              ]
+            ],
+            "headersMs": 286,
+            "complete": 340
+          }
+        ],
+        "readers": [
+          {
+            "bytes": 252,
+            "ended": false,
+            "aborted": false,
+            "failed": "TypeError"
+          },
+          {
+            "bytes": 466,
+            "ended": true,
+            "aborted": false
+          }
+        ],
+        "resumeBytes": 466,
+        "staleStatus": 409,
+        "durable": true
+      }
+    },
+    {
+      "english": {
+        "engine": "156.0.8078.79",
+        "baseline": false,
+        "edited": false,
+        "echo": false,
+        "english": true,
+        "net": {
+          "latency": 280,
+          "downloadThroughput": 32768,
+          "uploadThroughput": 16384,
+          "scope": "loopback SSE payload"
+        },
+        "elapsed": {
+          "inputToFirstText": 2962,
+          "secondChunkToText": 72,
+          "disconnectToIdle": 74,
+          "reconnect": 11,
+          "requestToResumed": 570
+        },
+        "errors": [],
+        "offlineAtCut": true,
+        "offline": {
+          "messages": 1,
+          "notices": 1,
+          "actions": [
+            "continue",
+            "retry"
+          ],
+          "original": 1
+        },
+        "concurrent": {
+          "status": 200,
+          "joined": true
+        },
+        "recovered": {
+          "bubbles": 1,
+          "reply": "Beyond the hill was a cloud.",
+          "sameId": true,
+          "uniqueTurns": 1,
+          "sameVariant": true,
+          "userCount": 1,
+          "noticeCount": 0,
+          "draftIntact": true,
+          "requests": [
+            {
+              "continuing": false,
+              "containsTail": false
+            },
+            {
+              "continuing": true,
+              "containsTail": true
+            }
+          ],
+          "networkEvents": [
+            "offline",
+            "online"
+          ]
+        },
+        "requests": [
+          {
+            "data": [
+              [
+                302,
+                119
+              ],
+              [
+                357,
+                112
+              ]
+            ],
+            "headersMs": 292,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                299,
+                112
+              ],
+              [
+                324,
+                110
+              ],
+              [
+                330,
+                227
+              ]
+            ],
+            "headersMs": 295,
+            "complete": 329
+          }
+        ],
+        "readers": [
+          {
+            "bytes": 231,
+            "ended": false,
+            "aborted": false,
+            "failed": "TypeError"
+          },
+          {
+            "bytes": 449,
+            "ended": true,
+            "aborted": false
+          }
+        ],
+        "resumeBytes": 449,
+        "staleStatus": 409,
+        "durable": true
+      }
+    },
+    {
+      "echo": {
+        "engine": "156.0.8078.79",
+        "baseline": false,
+        "edited": false,
+        "echo": true,
+        "english": false,
+        "net": {
+          "latency": 280,
+          "downloadThroughput": 32768,
+          "uploadThroughput": 16384,
+          "scope": "loopback SSE payload"
+        },
+        "elapsed": {
+          "inputToFirstText": 3069,
+          "secondChunkToText": 59,
+          "disconnectToIdle": 118,
+          "reconnect": 31,
+          "requestToResumed": 611
+        },
+        "errors": [],
+        "offlineAtCut": true,
+        "offline": {
+          "messages": 1,
+          "notices": 1,
+          "actions": [
+            "continue",
+            "retry"
+          ],
+          "original": 1
+        },
+        "concurrent": {
+          "status": 200,
+          "joined": true
+        },
+        "recovered": {
+          "bubbles": 1,
+          "reply": "往山上去時，我看見山坡上",
+          "sameId": true,
+          "uniqueTurns": 1,
+          "sameVariant": true,
+          "userCount": 1,
+          "noticeCount": 1,
+          "draftIntact": true,
+          "requests": [
+            {
+              "continuing": false,
+              "containsTail": false
+            },
+            {
+              "continuing": true,
+              "containsTail": true
+            }
+          ],
+          "networkEvents": [
+            "offline",
+            "online"
+          ]
+        },
+        "requests": [
+          {
+            "data": [
+              [
+                323,
+                135
+              ],
+              [
+                371,
+                117
+              ]
+            ],
+            "headersMs": 311,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                297,
+                114
+              ],
+              [
+                309,
+                111
+              ],
+              [
+                323,
+                208
+              ]
+            ],
+            "headersMs": 289,
+            "complete": 317
+          }
+        ],
+        "readers": [
+          {
+            "bytes": 252,
+            "ended": false,
+            "aborted": false,
+            "failed": "TypeError"
+          },
+          {
+            "bytes": 433,
+            "ended": true,
+            "aborted": false
+          }
+        ],
+        "resumeBytes": 433,
+        "staleStatus": 409,
+        "durable": true
+      }
+    },
+    {
+      "plain": {
+        "engine": "156.0.8078.79",
+        "baseline": false,
+        "edited": false,
+        "echo": false,
+        "english": false,
+        "net": {
+          "latency": 280,
+          "downloadThroughput": 32768,
+          "uploadThroughput": 16384,
+          "scope": "loopback SSE payload"
+        },
+        "elapsed": {
+          "inputToFirstText": 3050,
+          "secondChunkToText": 70,
+          "disconnectToIdle": 165,
+          "reconnect": 29,
+          "requestToResumed": 1114
+        },
+        "errors": [],
+        "offlineAtCut": true,
+        "offline": {
+          "messages": 1,
+          "notices": 1,
+          "actions": [
+            "continue",
+            "retry"
+          ],
+          "original": 1
+        },
+        "concurrent": {
+          "status": 200,
+          "joined": true
+        },
+        "recovered": {
+          "bubbles": 1,
+          "reply": "往山上去時，我看見山坡上一片發亮的雲。",
+          "sameId": true,
+          "uniqueTurns": 1,
+          "sameVariant": true,
+          "userCount": 1,
+          "noticeCount": 0,
+          "draftIntact": true,
+          "requests": [
+            {
+              "continuing": false,
+              "containsTail": false
+            },
+            {
+              "continuing": true,
+              "containsTail": true
+            }
+          ],
+          "networkEvents": [
+            "offline",
+            "online"
+          ]
+        },
+        "requests": [
+          {
+            "data": [
+              [
+                300,
+                135
+              ],
+              [
+                364,
+                117
+              ]
+            ],
+            "headersMs": 291,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                292,
+                114
+              ],
+              [
+                315,
+                126
+              ],
+              [
+                329,
+                226
+              ]
+            ],
+            "headersMs": 288,
+            "complete": 319
+          }
+        ],
+        "readers": [
+          {
+            "bytes": 252,
+            "ended": false,
+            "aborted": false,
+            "failed": "TypeError"
+          },
+          {
+            "bytes": 466,
+            "ended": true,
+            "aborted": false
+          }
+        ],
+        "resumeBytes": 466,
+        "staleStatus": 409,
+        "durable": true
+      }
+    }
+  ],
+  "notes": [
+    "The runtime unit fixture was updated to exercise the new warning before rerunning all 38 suites. An unconfirmed save must leave a previous error visible.",
+    "The release checks repeated both UI conditions, the read paths, and both export failures after the final guard. An earlier fault probe inspected transaction fields before its abort listener ran. The final script waits for the actual abort event.",
+    "All five HTTP rechecks retained all assertions and used the same loopback endpoint and browser. Recheck does not rule out transport instability."
+  ]
+}
