@@ -223,12 +223,13 @@ console.log('cloud-save ok');
 {
   let saved, retries=0, ls={key:'a'};
   const state=vm.createContext({
-    S:{uid:'me'},isOn:()=>true,scope:()=>'test',edits:1,dirty:true,lsSeen:'',
+    W:{},S:{uid:'me'},isOn:()=>true,scope:()=>'test',edits:1,dirty:true,lsSeen:'',
     setRec:(rev,sig)=>{saved={rev,sig}},rec:()=>saved,lsExport:()=>ls,
     schedule:()=>retries++,set:()=>{},mkErr:code=>Error(code)
   });
+  vm.runInContext(src.slice(src.indexOf('  let sessionEpoch ='),src.indexOf('  async function http(')),state);
   vm.runInContext(src.slice(src.indexOf('  function settingsSignature('),src.indexOf('  function run(reason')),state);
-  const snap={owner:'me',identity:'test',generation:1,lsObj:{key:'a'},sig:'s1'};
+  const snap={epoch:0,owner:'me',identity:'test',generation:1,lsObj:{key:'a'},sig:'s1'};
   state.acknowledge(snap,1);
   assert.equal(state.dirty,false);
   state.edits=2;
@@ -242,6 +243,10 @@ console.log('cloud-save ok');
   assert.throws(()=>state.acknowledge(snap,4),/SAVE_LOCAL/);
   state.S.uid='other';
   assert.throws(()=>state.acknowledge(snap,5),/SAVE_AUTH/);
+  assert.equal(saved.rev,3);
+  state.S.uid='me';
+  vm.runInContext('sessionEpoch++',state);
+  assert.throws(()=>state.acknowledge(snap,6),/SAVE_AUTH/);
   assert.equal(saved.rev,3);
 }
 console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入失敗測試通過');

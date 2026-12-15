@@ -108,20 +108,25 @@ try {
       files.set('/uploads/restored', Uint8Array.of(42));
       const put = IDBObjectStore.prototype.put;
       if (mode === 'corrupt') files.set(YWVecMemApp.db.raw.key, Uint8Array.of(0,1));
-      if (mode === 'abort') IDBObjectStore.prototype.put = function(value, key) {
+      const owner = new AbortController();
+      if (mode === 'cancel-before') owner.abort();
+      if (mode === 'abort' || mode === 'cancel-during') IDBObjectStore.prototype.put = function(value, key) {
         const request = put.call(this, value, key);
-        if (key === '/uploads/restored') request.onsuccess = () => this.transaction.abort();
+        if (key === '/uploads/restored') request.onsuccess = () => {
+          if (mode === 'abort') this.transaction.abort();
+          else owner.abort();
+        };
         return request;
       };
-      try { await local.restoreFiles(files); return 'committed'; }
+      try { await local.restoreFiles(files, true, owner.signal); return 'committed'; }
       catch { return 'rejected'; }
       finally { IDBObjectStore.prototype.put = put; }
     }, mode);
   }
-  for (const mode of ['corrupt', 'abort', 'valid']) {
+  for (const mode of ['corrupt', 'cancel-before', 'cancel-during', 'abort', 'valid']) {
     const success = mode === 'valid';
     assert.equal(await restore(mode), success ? 'committed' : 'rejected', mode);
-    if (mode === 'abort') {
+    if (mode === 'abort' || mode === 'cancel-during') {
       await page.evaluate(() => window.__yuwenLocal.put('/uploads/after-abort', Uint8Array.of(63)));
     }
     await page.goto('http://restore.test/index.html?from=intro');
@@ -132,7 +137,7 @@ try {
     });
     assert.deepEqual(stored, success ? [undefined, 42] : [17, undefined], mode);
     console.log(mode + ' OK');
-    if (mode === 'abort') {
+    if (mode === 'abort' || mode === 'cancel-during') {
       assert.equal(await page.evaluate(() => window.__yuwenLocal.files.get('/uploads/after-abort')?.[0]), 63);
     }
   }

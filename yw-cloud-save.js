@@ -162,9 +162,19 @@
   }
 
   // ---------------------------------------------------------------- 雲端（Supabase REST／Storage）
+  // A session can end during token refresh, response decoding, or between
+  // independent file transfers. An abort alone doesn't cover these gaps.
+  let sessionEpoch = 0;
+  const activeTransfers = new Set();
+  function assertSession(epoch) {
+    if (epoch !== sessionEpoch || W.ywLock?.writable?.() === false || W.YWIdn?.isCurrent?.() === false)
+      throw mkErr('SAVE_AUTH');
+  }
   async function http(method, path, body, headers, read) {
+    const epoch = sessionEpoch;
     const tok = await token();
-    if (!tok) throw mkErr('SAVE_AUTH');
+    assertSession(epoch);
+    if (!tok || (S.uid && uidOf(tok) !== S.uid)) throw mkErr('SAVE_AUTH');
     const h = Object.assign({ authorization: 'Bearer ' + tok }, headers || {}); if (APIKEY) h.apikey = APIKEY;
     let r;
     // 雲端不回應時不要一直等：查詢最多等 20 秒、下載最多 120 秒、上傳最多 300 秒（很慢的網路也下載得完），到時間就當成連不上。
@@ -174,6 +184,7 @@
     const stop = function () { if (ctl) ctl.abort(); };
     if (mine && ctl) { if (mine.signal.aborted) ctl.abort(); else mine.signal.addEventListener('abort', stop, { once: true }); }
     let j = null;
+    if (ctl) activeTransfers.add(ctl);
     try {
       r = await W.fetch(SB + path, { method: method, headers: h, body: body, signal: ctl ? ctl.signal : undefined });
       // 收到標頭時檔案可能仍在下載，取消與逾時要涵蓋讀完整個回應。
@@ -191,7 +202,9 @@
       throw mkErr('SAVE_NET');
     } finally {
       clearTimeout(tm);
+      if (ctl) activeTransfers.delete(ctl);
       if (mine && ctl) mine.signal.removeEventListener('abort', stop);
+      assertSession(epoch);
     }
     const msg = String((j && (j.message || j.error)) || r.statusText || ''), m = /^([A-Z][A-Z_]+):\s*(.*)$/.exec(msg);
     if (m) throw mkErr(m[1], m[2], r.status);
@@ -251,14 +264,17 @@
   }
   async function gcOrphans(force) {
     if (!S.uid) return 0;
+    const epoch = sessionEpoch;
     const last = Number(lsGet(K_GC + ':' + S.uid)) || 0;
     if (!force && Date.now() - last < 7 * 864e5) return 0;
     lsSet(K_GC + ':' + S.uid, String(Date.now()));
     const u = await rpc('warmth_save_usage', {});
     const keep = new Set((u && Array.isArray(u.scopes) ? u.scopes : []).concat([scope()]));
     const old = Date.now() - 864e5, drop = [];
+    assertSession(epoch);
     const dirs = (await stListRaw(S.uid + '/')).filter(function (o) { return o.id === null && !keep.has(o.name); });
     for (const d of dirs) {
+      assertSession(epoch);
       const base = S.uid + '/' + d.name + '/b', kept = await keptHashes(d.name), cand = [];   // 存檔刪了，舊版本可能還在：那些檔案要留著
       if (!kept) continue;
       (await stListRaw(base)).forEach(function (o) {
@@ -267,11 +283,18 @@
       });
       pickDrop(cand, kept).forEach(function (n) { drop.push(base + '/' + n); });
     }
+    assertSession(epoch);
     if (drop.length) await stDel(drop);
     return drop.length;
   }
   function stGet(path) { return http('GET', '/storage/v1/object/authenticated/' + BUCKET + '/' + objPath(path), undefined, undefined, 'bytes'); }
-  async function stDel(paths) { for (let i = 0; i < paths.length; i += 100) await http('DELETE', '/storage/v1/object/' + BUCKET, JSON.stringify({ prefixes: paths.slice(i, i + 100) }), { 'content-type': 'application/json' }); }
+  async function stDel(paths) {
+    const epoch = sessionEpoch;
+    for (let i = 0; i < paths.length; i += 100) {
+      assertSession(epoch);
+      await http('DELETE', '/storage/v1/object/' + BUCKET, JSON.stringify({ prefixes: paths.slice(i, i + 100) }), { 'content-type': 'application/json' });
+    }
+  }
 
   // ---------------------------------------------------------------- 這台的資料
   const hcache = new WeakMap();
@@ -439,17 +462,29 @@
     return rollback;
   }
   async function restoreLocal(localStore, files, settings) {
-    const rollback = settings && lsApply(settings);
-    try { await localStore.restoreFiles(files); }
-    catch (error) { if (rollback) rollback(); throw error; }
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    if (ctl) activeTransfers.add(ctl);
+    let rollback;
+    try {
+      rollback = settings && lsApply(settings);
+      await localStore.restoreFiles(files, true, ctl?.signal);
+    } catch (error) {
+      if (rollback) rollback();
+      throw error;
+    } finally {
+      if (ctl) activeTransfers.delete(ctl);
+    }
   }
   function manifestSignature(files, lsHash) {
     return sha(enc(files.map(function (f) { return f.p + '\n' + f.h; }).join('\n') + '\n#' + lsHash));
   }
   async function snapshot() {
+    const epoch = sessionEpoch, owner = S.uid, identity = scope();
     const L = local(); if (!L) throw mkErr('SAVE_LOCAL');
     await L.flush();
-    const generation = edits, owner = S.uid, identity = scope();
+    assertSession(epoch);
+    if (owner !== S.uid || identity !== scope() || L !== local()) throw mkErr('SAVE_AUTH');
+    const generation = edits;
     const files = [];
     L.files.forEach(function (bytes, p) { if (String(p).indexOf('/tts/') < 0) files.push({ p: String(p), bytes: bytes }); });
     files.sort(function (a, b) { return a.p < b.p ? -1 : a.p > b.p ? 1 : 0; });
@@ -457,7 +492,9 @@
     const lsObj = lsExport(), lb = enc(JSON.stringify(lsObj, Object.keys(lsObj).sort()));
     const ls = { p: '#ls', bytes: lb, h: await sha(lb), n: lb.byteLength };
     const sig = await manifestSignature(files, ls.h);
-    return { files, ls, sig, lsObj, generation, owner, identity };
+    assertSession(epoch);
+    if (owner !== S.uid || identity !== scope() || L !== local()) throw mkErr('SAVE_AUTH');
+    return { files, ls, sig, lsObj, generation, owner, identity, epoch };
   }
   // 空白保護需要可靠的計數，缺少摘要不能當成一份空存檔。
   async function summary() {
@@ -496,6 +533,7 @@
   function cloudEmpty(c) { const m = c && c.summary; return !!m && !(Number(m.chars) || 0) && !(Number(m.convs) || 0); }
   async function safeAutoPull(meta, reason, snap) {
     const sum = await summary();
+    assertOwner(snap);
     if (cloudEmpty(meta) && sum.chars != null && !localEmpty(sum)) { console.warn('[雲端存檔] 雲端那一份是空的、這台有資料：不自動換，讓使用者選'); return choose('conflict', meta, null, reason); }
     return autoPull(snap,meta,reason);
   }
@@ -509,7 +547,9 @@
   // ---------------------------------------------------------------- 狀態
   const S = { state: 'signedout', pct: 0, msg: '', uid: '', cloud: null, snooze: false, pending: null, hasUndo: false };
   function rec() { const r = jget(K_REC); return r && S.uid && r.uid === S.uid ? r : null; }
-  function setRec(rev, sig) { lsSet(K_REC, JSON.stringify({ uid: S.uid, rev: rev, sig: sig || '', at: Date.now() })); }
+  function setRec(rev, sig, updated) {
+    lsSet(K_REC, JSON.stringify({ uid: S.uid, rev, sig: sig || '', at: Date.now(), updated: updated || '' }));
+  }
   function isOn() { return !!S.uid && lsGet(K_ON) === S.uid; }
   function label() {
     const r = rec();
@@ -582,12 +622,13 @@
   });
   function settingsSignature(obj) { return JSON.stringify(obj, Object.keys(obj).sort()); }
   function assertOwner(snap) {
+    assertSession(snap.epoch);
     if (!isOn() || snap.owner !== S.uid || snap.identity !== scope()) throw mkErr('SAVE_AUTH');
   }
   function acknowledge(snap, rev) {
     assertOwner(snap);
     if (rev !== undefined) {
-      setRec(rev, snap.sig);
+      setRec(rev, snap.sig, S.cloud?.updated_at);
       const saved = rec();
       if (!saved || saved.rev !== rev || saved.sig !== snap.sig) throw mkErr('SAVE_LOCAL');
     }
@@ -597,49 +638,79 @@
     set('idle');
   }
 
-  function run(reason, opt) {
-    if (busy) { again = true; return busy; }
-    clearTimeout(timer); firstDirty = 0;
-    const mine = doSync(reason, opt || {}).then(function () { retryMs = 0; }, onErr).then(function () {
-      if (busy === mine) busy = null;
+  function queue(work, previous) {
+    const epoch = sessionEpoch;
+    clearTimeout(timer);
+    const mine = Promise.resolve(previous).then(() => {
+      assertSession(epoch);
+      return work();
+    }).then(() => {
+      if (epoch === sessionEpoch) retryMs = 0;
+    },error => {
+      if (epoch === sessionEpoch) onErr(error);
+    }).finally(() => {
+      if (epoch !== sessionEpoch) return;
       overlay(false);
+      if (busy !== mine) return;
+      busy = null;
       if (again) { again = false; schedule(5000); }
     });
     busy = mine;
     return mine;
   }
+  function run(reason, opt) {
+    if (busy) { again = true; return busy; }
+    firstDirty = 0;
+    return queue(() => doSync(reason, opt || {}));
+  }
   function onErr(e) {
     const skipped = !!(pullCtl && pullCtl.signal.aborted); endPull();
     const c = skipped ? 'SAVE_SKIP' : (e && e.code) || (e && e.name === 'AbortError' ? 'SAVE_NET' : '');
     if (c === 'SAVE_SKIP') { set('idle'); toast(t('tp_skip')); return; }
-    if (c === 'SAVE_AUTH') { set('signedout'); return; }
+    if (c === 'SAVE_AUTH') { stopSync(); return; }
     if (c === 'SAVE_UNAVAILABLE') { set('unavailable'); return; }
-    const m = c === 'SAVE_UNDO' ? t('e_undo') : c === 'SAVE_NET' ? t('e_net') : c === 'SAVE_TOO_BIG' ? t('e_big') : c === 'SAVE_FULL' ? t('e_full').replace('{mb}', String(e.mb || 700)) : c === 'SAVE_OLD' ? t('e_old') : (c === 'SAVE_MISSING' || c === 'SAVE_CORRUPT' || c === 'SAVE_GONE') ? t('e_bad') : t('e_gen');
+    const m = c === 'SAVE_CONFLICT' ? t('ch_conf') : c === 'SAVE_UNDO' ? t('e_undo') : c === 'SAVE_NET' ? t('e_net') : c === 'SAVE_TOO_BIG' ? t('e_big') : c === 'SAVE_FULL' ? t('e_full').replace('{mb}', String(e.mb || 700)) : c === 'SAVE_OLD' ? t('e_old') : (c === 'SAVE_MISSING' || c === 'SAVE_CORRUPT' || c === 'SAVE_GONE') ? t('e_bad') : t('e_gen');
     set('error', 0, m);
     try { console.warn('[雲端存檔]', c || '', e && e.message); } catch (x) { /* 略過 */ }
     if (c === 'SAVE_NET' || c === 'SAVE_HTTP') { retryMs = Math.min(retryMs ? retryMs * 2 : 60000, 600000); clearTimeout(timer); timer = setTimeout(function () { run('retry'); }, retryMs); }
   }
 
+  // Do not interpret a malformed list as deletion of an existing save.
+  async function latest(sc) {
+    const rows = await rpc('warmth_save_list',{});
+    if (!Array.isArray(rows)) throw mkErr('SAVE_HTTP');
+    let found = null;
+    for (const row of rows) {
+      if (!row || typeof row.scope !== 'string' || !row.scope || !Number.isSafeInteger(row.rev) ||
+          row.rev < 1 || (row.revision_guard && !row.updated_at)) throw mkErr('SAVE_HTTP');
+      if (row.scope !== sc) continue;
+      if (found) throw mkErr('SAVE_HTTP');
+      found = row;
+    }
+    return found;
+  }
   async function doSync(reason, opt) {
+    const epoch = sessionEpoch;
     const tok = await token(), uid = uidOf(tok);
-    if (!uid) { S.uid = ''; set('signedout'); return; }
+    assertSession(epoch);
+    if (!uid || (S.uid && uid !== S.uid)) { stopSync(); return; }
     S.uid = uid;
     if (!SB) { set('unavailable'); return; }
     if (!local()) return;
     const sc = scope();
-    const list = await rpc('warmth_save_list', {});
-    if (!Array.isArray(list)) throw mkErr('SAVE_HTTP');
-    const meta = list.filter(function (x) { return x && x.scope === sc; })[0] || null;
+    const meta = await latest(sc);
+    assertSession(epoch);
+    if (scope() !== sc || S.uid !== uid) throw mkErr('SAVE_AUTH');
     S.cloud = meta;
     if (!isOn()) { set('off'); if (reason === 'boot') return offer(meta); return; }
     const r = rec(), cloudRev = meta ? Number(meta.rev) : 0;
     if (!r) {
-      if (!meta) return push(0);
+      if (!meta) return push(0, null, opt);
       const snap = await snapshot(), full = await rpc('warmth_save_get', { p_scope: sc });
-      if (full && full.manifest && full.manifest.sig === snap.sig) { acknowledge(snap, full.rev); return; }
+      if (sameVersion(full,meta) && full.manifest?.sig === snap.sig) { acknowledge(snap, full.rev); return; }
       return choose('first', full || meta, snap, reason);
     }
-    if (cloudRev === Number(r.rev)) {
+    if (meta && cloudRev === Number(r.rev) && (!r.updated || r.updated === meta.updated_at)) {
       if (!dirty && !userActive(r) && !opt.force) { set('idle'); return; }
       const snap = await snapshot();
       if (snap.sig === r.sig) { acknowledge(snap); return; }
@@ -651,7 +722,19 @@
     }
     const snap = await snapshot();
     if (snap.sig === r.sig && edits === snap.generation && settingsSignature(snap.lsObj) === settingsSignature(lsExport())) return safeAutoPull(meta, reason, snap);
+    // A prior commit can succeed even if its response never arrived. Only
+    // reconcile the same owner, scope, revision and exact snapshot. No write.
+    const full = await rpc('warmth_save_get', { p_scope: sc });
+    if (sameVersion(full,meta) && full.manifest?.sig === snap.sig) {
+      acknowledge(snap, full.rev);
+      return;
+    }
     return choose('conflict', meta, snap, reason);
+  }
+  function sameVersion(full, meta) {
+    return !!full && !!meta && full.scope === scope() && full.scope === meta.scope &&
+      Number.isSafeInteger(full.rev) && full.rev > 0 && full.rev === meta.rev &&
+      (!meta.updated_at || full.updated_at === meta.updated_at);
   }
 
   async function push(expect, snap, opt) {
@@ -663,30 +746,45 @@
     const items = snap.files.concat([snap.ls]);
     const total = items.reduce(function (n, f) { return n + f.n; }, 0) || 1; let done = 0, freed = null;
     await pool(items, 3, async function (f) {
+      assertOwner(snap);
       if (have.has(f.h + '.gz')) f.z = 1; else if (have.has(f.h)) f.z = 0;
       else {
         const gz = CAN_GZ && f.n > 256 && !NO_GZ.test(f.p);
         const body = gz ? await pipe(f.bytes, W.CompressionStream) : f.bytes, key = base + '/' + f.h + (gz ? '.gz' : '');
+        assertOwner(snap);
         try { await stPut(key, body); }
         catch (e) {
           if (!isRls(e)) throw e;
           // 容量滿了：清掉沒用到的資料夾再試一次（同一輪只清一次）
           if (!freed) { freed = gcOrphans(true).catch(function () { return 0; }); }
           if (!(await freed)) throw await quotaErr();
+          assertOwner(snap);
           try { await stPut(key, body); } catch (e2) { throw isRls(e2) ? await quotaErr() : e2; }
         }
         f.z = gz ? 1 : 0;
       }
+      assertOwner(snap);
       done += f.n; set('syncing', Math.min(0.98, done / total));
     });
     const manifest = { v: 1, sig: snap.sig, files: snap.files.map(function (f) { return { p: f.p, h: f.h, n: f.n, z: f.z }; }), ls: { h: snap.ls.h, n: snap.ls.n, z: snap.ls.z } };
+    assertOwner(snap);
     const sum = await summary(), dev = device();
     let res;
     assertOwner(snap);
     if (uidOf(await token()) !== snap.owner) throw mkErr('SAVE_AUTH');
     assertOwner(snap);
-    try { res = await rpc('warmth_save_commit', { p_scope: scope(), p_expect: expect, p_manifest: manifest, p_summary: { chars: sum.chars || 0, convs: sum.convs || 0, last: sum.last || 0 }, p_device_id: dev.id, p_device_name: dev.name }); }
+    const params = { p_scope: scope(), p_expect: expect, p_manifest: manifest,
+      p_summary: { chars: sum.chars || 0, convs: sum.convs || 0, last: sum.last || 0 },
+      p_device_id: dev.id, p_device_name: dev.name };
+    const head = opt?.expectedMeta || S.cloud;
+    const checked = expect > 0 && head?.revision_guard === 1;
+    if (checked) {
+      if (head.rev !== expect || !head.updated_at || head.scope !== snap.identity) throw mkErr('SAVE_CONFLICT');
+      params.p_updated_at = head.updated_at;
+    }
+    try { res = await rpc(checked ? 'warmth_save_commit_version' : 'warmth_save_commit', params); }
     catch (e) {
+      assertOwner(snap);
       if (e.code === 'SAVE_CONFLICT' && !(opt && opt.retried)) return doSync('retry', { retried: true, force: true });   // 別台剛好先存了：重新判斷
       throw e;
     }
@@ -696,6 +794,7 @@
     acknowledge(snap, res.rev);
     // 換下來的檔案：舊版本可能還用得到（找回以前的存檔），只刪「現在和所有保留版本都沒用到」的
     keptHashes(scope()).then(function (kept) {
+      assertOwner(snap);
       const drop = pickDrop(Array.from(have), kept && kept.concat(items.map(function (f) { return f.h; }))).map(function (n) { return base + '/' + n; });
       if (drop.length) return stDel(drop);
     }).catch(function () { /* 下次再清 */ });
@@ -709,20 +808,24 @@
   function endPull() { clearTimeout(slowT); slowT = 0; pullCtl = null; if (ov) { ov.classList.remove('slow'); const b = ov.querySelector('button'); if (b) b.hidden = true; } }
   // hid：要換回的舊版本（找回以前的存檔）；沒有就是雲端現在那一份
   async function pull(mode, hid, guard) {
+    const epoch = sessionEpoch;
     set('syncing', 0); overlay(true, 0);
     // 等超過 10 秒還沒下載完：說明連線慢，並給「先不取回，直接進去」（下載完、開始換資料之後就不能中途停了）
     pullCtl = typeof AbortController === 'function' ? new AbortController() : null;
     clearTimeout(slowT); slowT = setTimeout(function () { if (!pullCtl || !ov) return; ov.classList.add('slow'); ov.querySelector('small').textContent = t('ov_slow'); const b = ov.querySelector('button'); b.textContent = t('ov_skip'); b.hidden = false; }, 10000);
     const uid = S.uid, sc = scope(), base = uid + '/' + sc + '/b';
     const full = await rpc(hid ? 'warmth_save_history_get' : 'warmth_save_get', hid ? { p_id: hid } : { p_scope: sc });
-    if (!full || !full.manifest || !Array.isArray(full.manifest.files) || (hid && full.scope !== sc)) throw mkErr('SAVE_GONE');
+    assertSession(epoch);
+    if (!full || !full.manifest || !Array.isArray(full.manifest.files) || full.scope !== sc) throw mkErr('SAVE_GONE');
+    if (guard && !hid && !sameVersion(full, guard.meta)) {
+      endPull();
+      return choose('conflict', full, await snapshot(), guard.reason);
+    }
     // 換回舊版本：要記成「雲端現在的版本」，換回來之後再當成這台的新內容傳上去（不然下次同步會被當成衝突，或又被雲端那份換掉）
     let curRev = 0;
     if (hid) {
-      const list = await rpc('warmth_save_list', {});
-      if (!Array.isArray(list)) throw mkErr('SAVE_HTTP');
-      const current = list.find(x => x && x.scope === sc);
-      curRev = current ? Number(current.rev) || 0 : 0;
+      const current = await latest(sc);
+      curRev = current?.rev || 0;
     }
     const m = full.manifest, paths = new Set();
     for (const f of m.files) {
@@ -735,62 +838,102 @@
     const total = items.reduce(function (n, f) { return n + (Number(f.n) || 0); }, 0) || 1, out = new Map(); let done = 0;
     // 全部下載、驗證完才動這台的資料：中途失敗＝這台原封不動
     await pool(items, 4, async function (f) {
+      assertSession(epoch);
       let b = await stGet(base + '/' + f.h + (f.z ? '.gz' : ''));
       if (f.z) { if (!CAN_GZ) throw mkErr('SAVE_OLD'); b = await pipe(b, W.DecompressionStream); }
       if (b.byteLength !== f.n || await sha(b) !== f.h) throw mkErr('SAVE_CORRUPT');
+      assertSession(epoch);
       out.set(f.p, b); done += Number(f.n) || 0; overlay(true, Math.min(0.98, done / total));
     });
     let lsObj = null;
     if (m.ls) { try { lsObj = JSON.parse(dec(out.get('#ls'))); } catch (e) { throw mkErr('SAVE_CORRUPT'); } }
     if (m.ls && (!lsObj || typeof lsObj !== 'object' || Array.isArray(lsObj) || !Object.values(lsObj).every(v => typeof v === 'string'))) throw mkErr('SAVE_CORRUPT');
     out.delete('#ls');
+    assertSession(epoch);
     if (pullCtl && pullCtl.signal.aborted) throw mkErr('SAVE_SKIP');
     endPull(); overlay(true, 0.99);
     const L = local();
     if (!L || !L.restoreFiles) throw mkErr('SAVE_LOCAL');
-    const sameIdentity = async () => uidOf(await token()) === uid && S.uid === uid && scope() === sc && local() === L;
+    const sameIdentity = async () => uidOf(await token()) === uid &&
+      epoch === sessionEpoch && S.uid === uid && scope() === sc && local() === L;
     const cur = await snapshot();
     if (!await sameIdentity()) throw mkErr('SAVE_AUTH');
-    // 清單查詢、下載與備援寫入期間仍可能有編輯。只有確定基準未改變才自動覆蓋。
+    // A second device can save while files are downloading. Refresh only
+    // metadata. Never install a revision that the user hasn't confirmed.
+    if (guard && !hid) {
+      const head = await latest(sc);
+      if (!head) throw mkErr('SAVE_GONE');
+      S.cloud = head;
+      if (!sameVersion(head, full)) return choose('conflict', head, cur, guard.reason);
+    }
+    // 從顯示確認選項、下載到備援寫入都有可能出現新的編輯。
     const canReplace = () => {
       if (!guard) return true;
       assertOwner(guard.snap);
-      return Number(full.rev) === Number(guard.meta.rev) && cur.sig === guard.snap.sig &&
+      return cur.sig === guard.snap.sig &&
         edits === guard.snap.generation && settingsSignature(lsExport()) === settingsSignature(cur.lsObj);
     };
-    if (!canReplace()) return choose('conflict',full,cur,guard.reason);
+    if (!canReplace()) {
+      if (hid) return histView(true);
+      return choose('conflict',full,cur,guard.reason);
+    }
     try {   // 先把這台現在的留一份
       await undoOp('readwrite', function (s) { return s.put({ at: Date.now(), files: cur.files.map(function (f) { return [f.p, f.bytes]; }), ls: cur.lsObj, uid, scope: sc, rec: jget(K_REC) }, 'last'); });
     } catch (e) { throw mkErr('SAVE_UNDO'); }
     if (!await sameIdentity()) throw mkErr('SAVE_AUTH');
-    if (!canReplace()) return choose('conflict',full,cur,guard.reason);
+    if (!canReplace()) {
+      if (hid) return histView(true);
+      return choose('conflict',full,cur,guard.reason);
+    }
     await restoreLocal(L, out, lsObj);
+    assertSession(epoch);
     lsSet(K_ON, S.uid);
     if (hid) { if (curRev) setRec(curRev, ''); else lsDel(K_REC); actAt = actSaved = Date.now() + 1000; lsSet(K_ACT, String(actAt)); }
-    else { setRec(full.rev, m.sig || ''); actAt = actSaved = 0; lsSet(K_ACT, '0'); }
+    else { setRec(full.rev, m.sig || '', full.updated_at); actAt = actSaved = 0; lsSet(K_ACT, '0'); }
     lsSet(K_NOTE, JSON.stringify({ t: 'pulled', dev: full.device_name || '', at: Date.now(), auto: mode === 'auto', h: hid ? fmtTime(full.created_at) : '' }));
     location.reload(); await new Promise(function () { /* 等重新載入 */ });
   }
 
   async function undoRestore() {
+    const epoch = sessionEpoch;
     const slot = await undoGet(); if (!slot || !Array.isArray(slot.files)) return;
     const owner = slot.uid || slot.rec?.uid;
     if ((owner && uidOf(await token()) !== owner) || (slot.scope && slot.scope !== scope())) throw mkErr('SAVE_AUTH');
     const L = local(); if (!L) return;
     overlay(true, 0.5);
+    assertSession(epoch);
     await restoreLocal(L, slot.files, slot.ls);
+    assertSession(epoch);
     if (slot.rec) lsSet(K_REC, JSON.stringify(Object.assign({}, slot.rec, { sig: '' }))); else lsDel(K_REC);
     lsSet(K_ACT, String(Date.now()));   // 當成這台有動過：下次同步會問要用哪一份，不會又被自動換掉
     await undoOp('readwrite', function (s) { return s.delete('last'); }).catch(function () { /* 略過 */ });
+    assertSession(epoch);
     location.reload(); await new Promise(function () { /* 等重新載入 */ });
   }
 
-  async function removeCloud() {
+  async function removeCloud(meta) {
+    const epoch = sessionEpoch;
     const sc = scope(), base = S.uid + '/' + sc + '/b';
     set('syncing', 0);
-    await rpc('warmth_save_delete', { p_scope: sc });
+    if (meta?.scope !== sc || !meta.updated_at || !Number.isSafeInteger(meta.rev) || meta.rev < 1) throw mkErr('SAVE_CONFLICT');
+    let receipt;
+    if (meta.revision_guard === 1) {
+      // Never fall back to an unchecked deletion if the guarded RPC fails.
+      receipt = await rpc('warmth_save_delete_version', {
+        p_scope: sc, p_expect: meta.rev, p_updated_at: meta.updated_at
+      });
+    } else {
+      // Compatibility with older deployments. This preflight catches stale
+      // confirmations. Only the versioned RPC can lock the row during DELETE.
+      const current = await latest(sc);
+      if (!sameVersion(current,meta) || current.revision_guard) throw mkErr('SAVE_CONFLICT');
+      receipt = await rpc('warmth_save_delete',{ p_scope: sc });
+    }
+    assertSession(epoch);
+    if (receipt?.deleted !== 1) throw mkErr('SAVE_CONFLICT');
     // 刪掉的這一份會留在歷史版本裡（還能找回），所以只刪沒有任何版本用到的檔案
     try { const all = pickDrop(Array.from(await stList(base)), await keptHashes(sc)).map(function (n) { return base + '/' + n; }); if (all.length) await stDel(all); } catch (e) { /* 剩下的檔案下次再清 */ }
+    assertSession(epoch);
     if (S.uid) lsSet(K_OPT, S.uid); lsDel(K_ON); lsDel(K_REC); S.cloud = null; set('off');
   }
 
@@ -906,14 +1049,18 @@
     if (a === 'sync') { run('manual', { force: true }); return; }
     if (a === 'resolve') { if (S.pending) show(S.pending); return; }
     if (a === 'later') { lsSet(K_ASK, S.uid); S.snooze = true; if (V && V.mode === 'choose') { S.pending = V; set(isOn() ? 'wait' : 'off'); } close(); return; }
-    if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return pull('user'); }); } });
-    if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local') + (v && localEmpty(v.local) && cloudHas(v.cloud) ? ' ' + t('cf_empty') : ''), yes: t('b_local'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return push(Number((v.cloud && v.cloud.rev) || 0), null); }); } }); }
+    if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), run: confirmVersion('cloud') });
+    if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local') + (v && localEmpty(v.local) && cloudHas(v.cloud) ? ' ' + t('cf_empty') : ''), yes: t('b_local'), run: confirmVersion('local') }); }
     if (a === 'hist') return histView(true);
     if (a === 'hist-pick') {
       const x = V && V.items && V.items[Number(el.getAttribute('data-i'))]; if (!x) return;
-      return confirmStep({ title: t('b_hist'), body: t('cf_hist', { t: fmtTime(x.created_at) }), safe: true, yes: t('b_hist'), run: function () { S.pending = null; lsSet(K_ON, S.uid); guard(function () { return pull('user', x.id); }); } });
+      return confirmStep({ title: t('b_hist'), body: t('cf_hist', { t: fmtTime(x.created_at) }), safe: true, yes: t('b_hist'), run: confirmVersion('history', x.id) });
     }
-    if (a === 'del') return confirmStep({ title: t('b_del'), body: t('cf_del'), danger: true, yes: t('b_del'), run: function () { guard(removeCloud); } });
+    if (a === 'del') {
+      const meta = S.cloud;
+      return confirmStep({ title: t('b_del'), body: t('cf_del'), danger: true, yes: t('b_del'),
+        run: () => guard(() => removeCloud(meta)) });
+    }
     if (a === 'undo' || a === 't-undo') { hideToast(); if (a === 't-undo' && !V) show({ mode: 'main' }); return confirmStep({ title: t('b_undo'), body: t('cf_undo'), yes: t('b_undo'), run: function () { guard(undoRestore); } }); }
     if (a === 't-res') { hideToast(); if (S.pending) show(S.pending); return; }
     if (a === 't-on') { hideToast(); enable(); return; }
@@ -921,15 +1068,46 @@
   }
   // 使用者親手按的動作：跟自動同步排同一條隊，不會兩邊同時跑
   function guard(fn) {
-    const prev = busy || Promise.resolve();
-    clearTimeout(timer);
-    const mine = prev.then(fn).then(function () { retryMs = 0; }, onErr).then(function () { if (busy === mine) busy = null; overlay(false); });
-    busy = mine;
-    return mine;
+    const account = S.uid, identity = scope(), epoch = sessionEpoch;
+    return queue(async () => {
+      if (!account || uidOf(await token()) !== account || account !== S.uid || scope() !== identity) throw mkErr('SAVE_AUTH');
+      assertSession(epoch);
+      return fn();
+    },busy);
+  }
+  function localVersion(snap) {
+    // A confirmation must not retain the entire SQLite export in memory.
+    if (snap) return { generation: snap.generation, sig: snap.sig };
+    return { generation: edits, settings: settingsSignature(lsExport()) };
+  }
+  function confirmVersion(action, hid) {
+    const expected = V?.basis || localVersion();
+    const meta = V?.cloud || S.cloud, epoch = sessionEpoch;
+    return function () {
+      if (epoch !== sessionEpoch || !S.uid) return;
+      S.pending = null;
+      lsSet(K_ON,S.uid);
+      return guard(async () => {
+        const snap = await snapshot();
+        assertOwner(snap);
+        const matches = expected.sig ? expected.sig === snap.sig :
+          expected.settings === settingsSignature(snap.lsObj);
+        if (snap.generation !== expected.generation || !matches) {
+          if (hid) return histView(true);
+          return choose('conflict',meta,snap,'manual');
+        }
+        if (action === 'local') return push(Number(meta?.rev || 0),snap,{expectedMeta:meta});
+        return pull('user',hid,{snap,meta,reason:'manual'});
+      });
+    };
   }
   function choose(kind, cloud, snap, reason) {
+    const epoch = sessionEpoch;
     return summary().then(function (sum) {
-      const v = { mode: 'choose', kind: kind, cloud: cloud, local: sum };
+      assertSession(epoch);
+      const {manifest, ...metadata} = cloud;
+      S.cloud = metadata;
+      const v = { mode: 'choose', kind, cloud: metadata, local: sum, basis: localVersion(snap) };
       S.pending = v; set(isOn() ? 'wait' : 'off');
       if (V && V.mode !== 'main') return;                       // 使用者正在看別的確認步驟
       if (reason === 'manual' || reason === 'open' || V) return show(v);
@@ -941,39 +1119,58 @@
   }
   // 還沒開啟：雲端已經有這個帳號的存檔 → 直接問要不要拿回來；沒有 → 問一次要不要開啟
   function offer(meta) {
+    const epoch = sessionEpoch;
     if (S.snooze || lsGet(K_ASK) === S.uid) return;
-    if (meta) { S.snooze = true; return summary().then(function (sum) { const v = { mode: 'choose', kind: 'first', cloud: meta, local: sum }; S.pending = v; setTimeout(function () { if (!V && !isOn()) show(v); }, 2500); }); }
+    if (meta) {
+      S.snooze = true;
+      const basis = localVersion();
+      return summary().then(function (sum) {
+        assertSession(epoch);
+        const v = { mode: 'choose', kind: 'first', cloud: meta, local: sum, basis };
+        S.pending = v;
+        setTimeout(function () { if (epoch === sessionEpoch && !V && !isOn()) show(v); },2500);
+      });
+    }
     const other = jget(K_REC); if (other && other.uid && other.uid !== S.uid) return;   // 這台的資料跟過別的帳號：不主動邀請，免得把別人的資料傳上來（設定裡仍可手動開）
     if (lsGet(K_OPT) !== S.uid) {   // 大家都自動有：登入後沒有雲端存檔、也沒自己關過，就直接開啟並告知一次（關掉後不再自動開）
       S.snooze = true;
-      setTimeout(function () { if (!V && !isOn() && S.uid && lsGet(K_OPT) !== S.uid) { enable(); toast(t('auto_on'), { pri: true }); } }, 6000);
+      setTimeout(function () { if (epoch === sessionEpoch && !V && !isOn() && S.uid && lsGet(K_OPT) !== S.uid) { enable(); toast(t('auto_on'), { pri: true }); } }, 6000);
       return;
     }
     S.snooze = true;
-    setTimeout(function () { if (!V && !isOn() && S.uid) toast(t('lead'), { a: 't-on', n: t('b_enable'), pri: true, stay: true, b: { a: 't-no', n: t('b_later') } }); }, 9000);
+    setTimeout(function () { if (epoch === sessionEpoch && !V && !isOn() && S.uid) toast(t('lead'), { a: 't-on', n: t('b_enable'), pri: true, stay: true, b: { a: 't-no', n: t('b_later') } }); }, 9000);
   }
   // 找回以前的存檔：列出伺服器保留的舊版本（back＝從雲端存檔面板點進來，可以按「取消」回去）
   async function histView(back) {
+    const epoch = sessionEpoch;
     const v = { mode: 'hist', prev: back && V ? V : null };
     if (V) { V = v; paint(); } else show(v);
     const done = function (o) { Object.assign(v, o); if (V === v) paint(); };
     if (!SB) return done({ err: t('na_body') });
     const uid = uidOf(await token());
-    if (!uid) return done({ err: t('h_login') });
+    if (epoch !== sessionEpoch || !uid || (S.uid && S.uid !== uid)) return done({ err: t('h_login') });
     S.uid = uid;
     try { const a = await rpc('warmth_save_history_list', { p_scope: scope() }); done({ items: Array.isArray(a) ? a : [] }); }
     catch (e) { done({ err: e && e.code === 'SAVE_UNAVAILABLE' ? t('h_old') : e && e.code === 'SAVE_NET' ? t('e_net') : e && e.code === 'SAVE_AUTH' ? t('h_login') : t('e_gen') }); }
   }
   // 最近一份有角色的舊版本（沒登入、伺服器還沒更新、沒有 → null）：給「這台沒有角色」的提示用
   async function goodHistory() {
-    if (!SB || !uidOf(await token())) return null;
+    const epoch = sessionEpoch;
+    if (!SB || !uidOf(await token()) || epoch !== sessionEpoch) return null;
     try { const a = await rpc('warmth_save_history_list', { p_scope: scope() }); return (Array.isArray(a) ? a : []).filter(function (x) { return (Number(x && x.summary && x.summary.chars) || 0) > 0; })[0] || null; } catch (e) { return null; }
   }
   function enable() { if (!S.uid) return; lsDel(K_OPT); lsSet(K_ON, S.uid); S.snooze = false; set('idle'); return run('manual', { force: true }); }
-  function disable() { if (S.uid) lsSet(K_OPT, S.uid); lsDel(K_ON); clearTimeout(timer); set('off'); }
+  function disable() {
+    if (S.uid) lsSet(K_OPT, S.uid);
+    lsDel(K_ON);
+    invalidate();
+    if (V) V = { mode: 'main' };
+    set('off');
+  }
   function open() {
     mount();
-    undoHas().then(function (h) { S.hasUndo = h; paint(); });
+    const epoch = sessionEpoch;
+    undoHas().then(function (h) { if (epoch === sessionEpoch) { S.hasUndo = h; paint(); } });
     if (S.pending && S.state === 'wait') return show(S.pending);
     show({ mode: 'main' });
     if (S.uid && S.state !== 'syncing' && S.state !== 'unavailable') run('open');
@@ -984,22 +1181,43 @@
   function start() {
     if (started || W.ywLock?.writable?.()===false || W.YWIdn?.isCurrent?.()===false) return;
     started = true;
+    const epoch = sessionEpoch;
     clearInterval(startup);
     let n = 0;
     const wait = startup = setInterval(function () {
       if (local()) {
         clearInterval(wait);
         const note = jget(K_NOTE);
-        if (note && note.t === 'pulled') { lsDel(K_NOTE); undoHas().then(function (h) { S.hasUndo = h; toast(note.h ? t('tp_hist', { t: note.h }) : t('tp_pull', { d: note.dev || t('unknown') }), h ? { a: 't-undo', n: t('tp_undo') } : null); }); }
+        if (note && note.t === 'pulled') { lsDel(K_NOTE); undoHas().then(function (h) { if (epoch !== sessionEpoch) return; S.hasUndo = h; toast(note.h ? t('tp_hist', { t: note.h }) : t('tp_pull', { d: note.dev || t('unknown') }), h ? { a: 't-undo', n: t('tp_undo') } : null); }); }
         run('boot');
       } else if (++n > 240) clearInterval(wait);
     }, 500);
   }
   document.addEventListener('yowen:authenticated', function () { started = false; S.snooze = false; start(); });
+  function invalidate() {
+    sessionEpoch++;
+    clearTimeout(timer);
+    firstDirty = retryMs = 0;
+    busy = null;
+    again = false;
+    S.pending = null;
+    pullCtl?.abort();
+    for (const transfer of activeTransfers) transfer.abort();
+    activeTransfers.clear();
+    endPull();
+    overlay(false);
+    clearTimeout(tT);
+    if (tst) { tst.classList.remove('on','in'); tst.replaceChildren(); }
+  }
   function stopSync() {
     clearInterval(startup);
     started=false;
-    clearTimeout(timer);
+    invalidate();
+    V = null;
+    if (root) { root.classList.remove('on','in'); root.lastChild?.replaceChildren(); }
+    S.hasUndo = false;
+    S.snooze = false;
+    noAutoPull = false;
     edits++;
     dirty=false;
     lsSeen='';

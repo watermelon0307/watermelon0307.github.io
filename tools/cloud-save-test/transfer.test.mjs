@@ -4,10 +4,11 @@ import {getEventListeners} from 'node:events';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../../yw-cloud-save.js',import.meta.url),'utf8');
-const part = source.slice(source.indexOf('  async function http('), source.indexOf('  async function stDel('));
+const session=source.slice(source.indexOf('  let sessionEpoch ='),source.indexOf('  async function http('));
+const part = session + source.slice(source.indexOf('  async function http('), source.indexOf('  async function stDel('));
 const timers = new Set();
 const ctx = {
-  W:{}, SB:'https://test.invalid', APIKEY:'', BUCKET:'test', token:async ()=>'test',
+  W:{}, S:{uid:'test'}, uidOf:t=>t, SB:'https://test.invalid', APIKEY:'', BUCKET:'test', token:async ()=>'test',
   pullCtl:new AbortController(), AbortController, Uint8Array,
   setTimeout(fn){ timers.add(fn); return fn; }, clearTimeout(fn){ timers.delete(fn); }
 };
@@ -62,7 +63,7 @@ for (const issue of ['hash','duplicate','settings','signature','undo','identity'
   const localStore={restoreFiles(){}};
   const target=vm.createContext({
     set(){},overlay(){},endPull(){},clearTimeout(){},setTimeout(){},slowT:0,pullCtl:null,AbortController,
-    S:{uid:'account'},scope:()=>'origin',rpc:async()=>({manifest}),stGet:async path=>data.get(path.split('/').pop()),
+    W:{},S:{uid:'account'},scope:()=>'origin',rpc:async()=>({manifest,scope:'origin'}),stGet:async path=>data.get(path.split('/').pop()),
     sha:digest,enc:s=>new TextEncoder().encode(s),dec:b=>new TextDecoder().decode(b),
     local:()=>localStore,snapshot:async()=>({files:[]}),token:async()=>issue==='identity'?'other':'account',uidOf:x=>x,
     undoOp:async()=>{calls.push('backup');if(issue==='undo')throw Error('quota')},
@@ -73,7 +74,7 @@ for (const issue of ['hash','duplicate','settings','signature','undo','identity'
   });
   const snippet=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end));
   vm.runInContext(source.match(/^  function mkErr.*$/m)[0]+snippet('  async function pool(', '  // ---------------------------------------------------------------- 雲端（')+
-      snippet('  function manifestSignature(', '  async function snapshot(')+transferSource,target);
+      snippet('  function manifestSignature(', '  async function snapshot(')+session+transferSource,target);
   const expected=issue==='valid'?{message:'verified'}:{code:issue==='undo'?'SAVE_UNDO':issue==='identity'?'SAVE_AUTH':'SAVE_CORRUPT'};
   await assert.rejects(target.pull('auto'),expected);
   assert.deepEqual(calls,issue==='valid'?['backup','apply']:issue==='undo'?['backup']:[]);

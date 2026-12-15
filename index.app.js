@@ -2446,7 +2446,8 @@ function AS(e, A, force) {
     else i.objectStore(XI).delete(e);
   }) : Promise.resolve();
 }
-async function ywRestoreFiles(entries, replace = true) {
+async function ywRestoreFiles(entries, replace = true, signal) {
+  if (signal?.aborted) throw new DOMException("存檔還原已取消","AbortError");
   if (!JE || ywRestoreTransaction) throw new Error("本機存檔尚未就緒，請稍後再試");
   const files = new Map();
   for (const [path, bytes] of entries) {
@@ -2467,15 +2468,26 @@ async function ywRestoreFiles(entries, replace = true) {
   bz();
   ywRestoreTransaction = new Promise((resolve, reject) => {
     const tx = JE.transaction(XI, "readwrite");
-    tx.oncomplete = resolve;
-    tx.onabort = () => reject(tx.error || new Error("本機存檔寫入中斷"));
+    // The file store may still be waiting on another transaction when
+    // ownership changes. Abort the whole replacement, including clear().
+    let failure;
+    const cancel = () => {
+      try { tx.abort(); } catch { /* already committed or aborted */ }
+    };
+    const done = () => signal?.removeEventListener("abort",cancel);
+    tx.oncomplete = () => { done(); resolve(); };
+    tx.onabort = () => {
+      done();
+      reject(failure || tx.error || new Error("本機存檔寫入中斷"));
+    };
+    signal?.addEventListener("abort",cancel,{once:true});
     try {
       const store = tx.objectStore(XI);
       if (replace) store.clear();
       for (const [path, bytes] of files) store.put(bytes, path);
     } catch (error) {
-      tx.onabort = () => reject(error);
-      tx.abort();
+      failure = error;
+      cancel();
     }
   });
   try {
