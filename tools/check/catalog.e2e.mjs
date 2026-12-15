@@ -479,10 +479,15 @@ try {
       const text = readFileSync(new URL('docs/characters-'+book+'.md',base),'utf8');
       const profile = text.split(/^## /m).find(s => s.startsWith(name+'\n'));
       const background = profile.split('### 故事背景')[1].split('### 人格與內心')[0].trim();
-      if (book === 'persona') {
-        assert.equal(background.split('\n\n').length, 5, name+' 遊戲經歷段落');
-        assert(!background.includes('\\n'), name+' 分段符號不應顯示');
+      assert.equal(background.split('\n\n').length, 5, name+' 遊戲經歷段落');
+      assert(!background.includes('\\n'), name+' 分段符號不應顯示');
+      if (name === '七海千秋') {
+        assert.match(background,/賈巴沃克島[\s\S]*第一次學級裁判[\s\S]*圖書館/);
+        assert.doesNotMatch(excerpt,/人工智慧|觀察者|新世界程式|雪染千紗/);
       }
+      if (name === '霧切響子') assert.match(background,/第五場裁判[\s\S]*霧切仁[\s\S]*離校/);
+      if (name === '江之島盾子') assert.match(background,/戰刃骸[\s\S]*最後的表決仍未揭曉/);
+      if (code === 'DRV3') assert.doesNotMatch(background,/第六章|第六次裁判|第一場裁判結束|超高校級的扮裝家/);
       if (name === '望月綾時') {
         assert.match(background,/十一月[\s\S]*京都[\s\S]*埃癸斯/);
         assert.doesNotMatch(background,/死亡存在|死神|十年前|十二月|法洛斯|倪克斯/);
