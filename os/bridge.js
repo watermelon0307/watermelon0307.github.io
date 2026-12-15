@@ -1142,7 +1142,14 @@
     };
   })();
   // 分頁保存為預設。本機保存只供已登入帳號選用，不加入雲端備份。
+  // Storage namespaces are pinned at page creation. Never derive a new
+  // draft owner from a changed login while this page still uses the old DB.
+  function currentDraftProfile() {
+    try { return window.YWIdn?.isCurrent?.()!==false && TOP.YWIdn?.isCurrent?.()!==false; }
+    catch { return false; }
+  }
   function draftOwner() {
+    if (!currentDraftProfile()) return '';
     try { return JSON.parse(localStorage.getItem('yowen_session') || '{}').id || ''; }
     catch (_) { return ''; }
   }
@@ -1383,13 +1390,13 @@
       flush: flush,
       // 匯入工作送出前需立即確認進度有寫入瀏覽器，不能把記憶體副本當作存檔。
       saveNow: function (id, text) {
-        if (!id || String(text || '').length > max) return false;
+        if (!currentDraftProfile() || !id || String(text || '').length > max) return false;
         this.set(id, text);
         flush();
         return !fallback.has(key(id)) && this.get(id) === String(text || '');
       },
       get: function (id) {
-        if (!id) return '';
+        if (!currentDraftProfile() || !id) return '';
         var k = key(id);
         if (pending.has(k)) return pending.get(k);
         if (conflicts.has(k)) {
@@ -1409,7 +1416,7 @@
       },
       ready: draftDisk.ready,
       set: function (id, text) {
-        if (!id) return;
+        if (!currentDraftProfile() || !id) return;
         var value = String(text || '').slice(0, max);
         var k = key(id);
         fallback.delete(k);

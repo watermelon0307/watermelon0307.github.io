@@ -21,9 +21,16 @@ try {
     await p.goto('https://warmth.test/os/Settings.dc.html#device');
     return p;
   }
+  // Like the app shell, initialize storage with the actual account before
+  // loading Settings. A guest document cannot act as the next signed-in user.
   const a = await open();
-  await a.evaluate(()=>{
+  assert.equal(await a.evaluate(()=>{
     localStorage.setItem('yowen_session',JSON.stringify({id:'reader'}));
+    return !YWIdn.isCurrent() && !WOS.localDrafts(true) &&
+      !WOS.draftStore('direct',300).saveNow('private-id','訪客舊頁');
+  }),true);
+  await a.reload();
+  await a.evaluate(()=>{
     WOS.localDrafts(true);
     window.store = WOS.draftStore('direct',300);
     store.set('private-id','今天的草稿');
@@ -112,7 +119,7 @@ try {
   assert.equal(await a.evaluate(()=>WOS.draftStore('group',2000).get('g1')),'');
   await btn('關閉').click();
   const old = await b.evaluate(()=>{
-    const key = Object.keys(localStorage).find(k=>k.startsWith('yw.localDraft.')&&k.includes('private-id'));
+    const key = YWIdn.keys().find(k=>k.startsWith('yw.localDraft.')&&k.includes('private-id'));
     const r=JSON.parse(localStorage.getItem(key));
     r.text='被修改的草稿';
     localStorage.setItem(key,JSON.stringify(r));
@@ -125,10 +132,18 @@ try {
   assert.doesNotMatch(await contents(),/被修改|不能覆寫|原文/);
   await btn('關閉').click();
   console.log('✓ 保留另一分頁的清空操作，舊編輯器不會再恢復已捨棄的副本，校驗失敗禁止覆寫');
-  const isolate = await b.evaluate(()=>{
+  const stale = await b.evaluate(()=>{
     const before=WOS.draftRecovery();
     localStorage.setItem('yowen_session',JSON.stringify({id:'another'}));
     try { before.items[0].preview(); return false; } catch {}
+    const staleStore=WOS.draftStore('direct',300);
+    return !YWIdn.isCurrent() && !WOS.draftRecovery().signedIn && !WOS.localDrafts(true) &&
+      staleStore.get('private-id')==='' && !staleStore.saveNow('other','舊頁不可跨帳號寫入');
+  });
+  assert(stale);
+  await b.reload();
+  const isolate = await b.evaluate(()=>{
+    if (!YWIdn.isCurrent() || YWIdn.account!=='another' || WOS.draftRecovery().items.length) return false;
     const draft=WOS.draftStore('direct',300);
     draft.set('other','只在分頁'); draft.flush();
     const data=WOS.draftRecovery();
