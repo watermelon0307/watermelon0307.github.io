@@ -211,6 +211,8 @@ async function chatTab() {
     await hf.press('#hbtrial', 'Enter');
     await until(() => hf.evaluate(() => /第一次見面/.test(document.querySelector('.hb-trial')?.textContent)), label+' 試聊回覆', 20000);
     ok(note && LLM.trialSys.includes(label) && LLM.trialSys.includes(note) && LLM.trialSys.includes('未明的歲數不要推定'), label+' 試聊傳遞圖鑑的年齡與時期說明');
+    const edition = { persona_ren:'P5R', dr_kyoko:'DR1' }[key];
+    ok(edition ? LLM.trialSys.includes('遊戲本篇〔'+edition+'〕') : !LLM.trialSys.includes('遊戲本篇〔'), label+' 試聊只帶入本人的遊戲版別');
     await hf.click('.hb-page [data-a="page-x"]');
   }
 

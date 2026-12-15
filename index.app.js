@@ -22561,6 +22561,11 @@ function ywFanAgeContext(card, d) {
   const note = historical ? "人類時期 13 歲" : card.showcase?.ageNote || "本篇歲數待核對";
   return `年齡與時期參考：${note}。保留推算、外貌或過往時期的限定，未明的歲數不要推定。`;
 }
+// 只帶版別與限制，避免把玩家才知道的事件或其他角色經歷當作本人記憶。
+function ywFanEditionContext(card) {
+  const edition = card.source?.type === "game" && card.showcase?.edition;
+  return edition ? `遊戲本篇〔${edition}〕。不混用動畫、其他代或衍生作的記憶，不替玩家決定未選的分歧。` : "";
+}
 function ywFanPrompt(ch) {
   const d = ch.data, version = d.activeVersion || "v1";
   const card = ch.kind === "official" && ywFanCards.get(ch.id)?.get(version);
@@ -22571,7 +22576,7 @@ function ywFanPrompt(ch) {
   const rules = card.data.neverDo;
   const neverDo = JSON.stringify(d.neverDo) === JSON.stringify(uh(rules, 3, 80)) ? rules : d.neverDo;
   const { basis, reaction, guard } = card.showcase.portrayal;
-  const direction = `- 《${card.source.work}》${card.data.district}｜角色演繹（二創）：${basis}情境示意：${reaction}防 OOC：${guard}只依當前時期、關係和本人所知回應。示意不是共同記憶，別照搬或當成官方台詞。`;
+  const direction = `- 《${card.source.work}》${card.data.district}｜${ywFanEditionContext(card)}角色演繹（二創）：${basis}情境示意：${reaction}防 OOC：${guard}只依當前時期、關係和本人所知回應。示意不是共同記憶，別照搬或當成官方台詞。`;
   // 故事時期已列在演繹稿，不再當作住址。
   return { data: { ...d, neverDo, district: void 0 }, direction, ageContext: ywFanAgeContext(card, d) };
 }
@@ -32680,7 +32685,7 @@ function wosLibList(e) {
     const d = o10.data || {};
     const cid = o10.form && o10.form.base || o10.id;   // 同一個人的另一種形態：認識過 base 那一位就算認識
     return {
-      ...(o10.fan ? { neverDo: d.neverDo || [], speechNotes: d.speech?.notes || "", ageContext: ywFanAgeContext(o10, d) } : {}),
+      ...(o10.fan ? { neverDo: d.neverDo || [], speechNotes: d.speech?.notes || "", ageContext: ywFanAgeContext(o10, d), editionContext: ywFanEditionContext(o10) } : {}),
       id: o10.id, charId: cid, name: o10.name, avatar: o10.avatar, cat: o10.cat || C[o10.id] || "urban", nation: o10.nation || "", library: !!o10.library, added: !!zA(e.db, cid), family: !!d.familyLock, aliases: o10.aliases || [], showcase: o10.showcase || null, fan: !!o10.fan, source: o10.source && typeof o10.source == "object" ? { type: String(o10.source.type || ""), work: String(o10.source.work || ""), en: String(o10.source.en || "") } : null, note: o10.fanNote || "", voiceSamples: d.voiceSamples || [], stage: d.stage || null, tagline: d.tagline || "", occupation: d.occupation || "", age: d.age || "", gender: d.gender || "", district: d.district || "", tags: d.tags || null, relation: d.relation || "", persona: d.persona || "", appearance: d.appearance || "", background: d.background || "", likes: d.likes || [], dislikes: d.dislikes || [], opening: d.opening || "", cover: d.cover || "", frame: d.frame || "", birthday: d.birthday || "", zodiac: d.zodiac || "", mbti: d.mbti || "", personality: d.personality || null, speech: d.speech ? { catchphrases: d.speech.catchphrases || [], length: d.speech.length || "" } : null, voice: d.voice ? { language: d.voice.language || "" } : null, circle: (d.circle || []).map((x) => ({ name: x.name, role: x.role, line: x.personaLine || "" })) };
   });
 }

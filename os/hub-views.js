@@ -252,7 +252,7 @@
       '角色：' + who + '\n' + (ageContext ? ageContext + '\n' : '') + (c.tagline ? '一句話：' + c.tagline + '\n' : '') + '個性：' + clip(c.persona, 420) + '\n' +
       ((c.catchphrases || []).length ? '口頭禪：' + c.catchphrases.slice(0, 5).join('／') + '\n' : '') + (c.speechLen ? '說話長度：' + c.speechLen + '\n' : '') +
       (raw.showcase && Array.isArray(raw.showcase.lexicon) ? 'TA 的說法：' + raw.showcase.lexicon.slice(0, 6).map(function (x) { return x[0] + '＝' + x[1]; }).join('；') + '\n' : '') +
-      (guide ? '《' + c.workName + '》' + c.district + '\n人物依據：' + guide.basis +
+      (guide ? '《' + c.workName + '》' + c.district + '\n' + (raw.editionContext ? raw.editionContext + '\n' : '') + '人物依據：' + guide.basis +
         '\n情境示意（二創，不能照搬或當作共同記憶）：' + guide.reaction +
         '\n防 OOC：' + guide.guard + '只依當前時期和角色本人所知回答。\n' : '') +
       (c.src === 'fan' && raw.speechNotes ? '語氣：' + raw.speechNotes + '\n' : '') +
