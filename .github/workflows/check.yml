@@ -118,6 +118,7 @@ jobs:
           node tools/roles/catalog.mjs --check
           node tools/check/catalog.e2e.mjs
           ROLE_SEARCH_ONLY=1 node tools/vec-test/vecmem.e2e.mjs
+          ROLE_STORY_LINKS=sample node tools/vec-test/vecmem.e2e.mjs
       - name: 記憶與聊天回歸
         run: node tools/vec-test/vecmem.e2e.mjs
       - name: 私聊語音串流與完整音檔快取

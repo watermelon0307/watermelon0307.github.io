@@ -124,21 +124,24 @@
   function linkedTo(c, x) {
     return x.id !== c.id && (c.src !== 'fan' || (x.src === 'fan' && x.workName === c.workName));
   }
-  function gameStory(c) {
-    var book = /^official_([a-z0-9-]+)_/.exec(c.rid);
-    var link = book ? '<a class="hb-game-read" href="../roles/?work=' + book[1] +
-      '&amp;type=game&amp;edition=' + encodeURIComponent(c.edition) +
+  function publishedStory(c, game, showTime) {
+    var prefix = /^official_([a-z0-9-]+)_/.exec(c.rid);
+    var book = game ? prefix && prefix[1] : c.animeBook;
+    var link = book ? '<a class="hb-story-read" href="../roles/?work=' + encodeURIComponent(book) +
+      (game ? '&amp;type=game&amp;edition=' + encodeURIComponent(c.edition) : '&amp;type=anime') +
       '&amp;read=story#' + encodeURIComponent(c.rid) + '" target="_blank" rel="noopener">在公開圖鑑只看故事背景 ↗</a>' : '';
-    // 遊戲版設定集的 district 是該卡選定的劇情時間點。
-    return (c.district ? '<p class="hb-game-time">' + esc(c.district) + '</p>' : '') + p(c.background) + link;
+    return (showTime && c.district ? '<p class="hb-story-time">' + esc(c.district) + '</p>' : '') + p(c.background) + link;
   }
   function pane(c, raw, SC) {
     var t = PG.tab, h = '';
     var game = c.src === 'fan' && c.workType === 'game' && c.edition;
+    var anime = c.src === 'fan' && c.animeBook;
+    // build.mjs 產生的 official_<作品>_<角色> 以 district 保存劇情時點，舊卡沿用原地名。
+    var showTime = game || (anime && c.rid.indexOf('official_' + anime + '_') === 0);
     if (t === 'basic') {
       var age = c.age ? esc(c.age) + (/[歲岁]/.test(c.age) ? '' : ' 歲') : '';
       if (c.src === 'fan') age = esc(D.fanAge(c.rid, c.age, c.ageNote) || '本篇歲數待核對');
-      h += blk('基本資料', kv([['年齡', age + (c.ageBand ? ' <small>' + esc((D.AGES.filter(function (a) { return a[0] === c.ageBand; })[0] || [0, ''])[1]) + '</small>' : '')], ['性別', esc(c.gender)], ['生日', esc(bdText(c.birthday))], ['星座', c.zodiac ? esc(c.zodiac) + '座' : ''], ['職業', esc(c.occupation)], ['身分', c.jobs.length ? esc(c.jobs.map(function (k) { return lab(D.JOBS, k); }).join('、')) : ''], ['種族', esc(c.species.map(function (k) { return lab(D.SPECIES, k); }).join('、'))], ['國籍・地區', esc([c.nation, game ? '' : c.district].filter(Boolean).join('・'))], ['遊戲版本', game ? esc(c.edition) : ''], ['MBTI', c.mbti ? esc(c.mbti) + (c.mbtiOwn ? '' : ' <small>系統推測</small>') : ''], ['世界觀', esc(c.worlds.map(function (k) { return (D.WORLD_BY[k] || {}).zh || k; }).join('、'))]]));
+      h += blk('基本資料', kv([['年齡', age + (c.ageBand ? ' <small>' + esc((D.AGES.filter(function (a) { return a[0] === c.ageBand; })[0] || [0, ''])[1]) + '</small>' : '')], ['性別', esc(c.gender)], ['生日', esc(bdText(c.birthday))], ['星座', c.zodiac ? esc(c.zodiac) + '座' : ''], ['職業', esc(c.occupation)], ['身分', c.jobs.length ? esc(c.jobs.map(function (k) { return lab(D.JOBS, k); }).join('、')) : ''], ['種族', esc(c.species.map(function (k) { return lab(D.SPECIES, k); }).join('、'))], ['國籍・地區', esc([c.nation, showTime ? '' : c.district].filter(Boolean).join('・'))], ['遊戲版本', game ? esc(c.edition) : ''], ['MBTI', c.mbti ? esc(c.mbti) + (c.mbtiOwn ? '' : ' <small>系統推測</small>') : ''], ['世界觀', esc(c.worlds.map(function (k) { return (D.WORLD_BY[k] || {}).zh || k; }).join('、'))]]));
       if (c.src === 'fan' && Array.isArray(SC.profile) && SC.profile.length) {
         h += blk(c.workType === 'game' ? '遊戲人物資料' : '動畫人物資料', kv(SC.profile.map(function (pair) { return [pair[0], esc(pair[1])]; })));
       }
@@ -161,7 +164,9 @@
       if (c.src === 'fan' && SC.boundary) h += blk('角色演繹提醒', spoil('boundary', p(SC.boundary)));
       if (c.contrast) h += blk('反差', p(c.contrast));
     } else if (t === 'story') {
-      if (game && c.background) h += blk('遊戲背景 · ' + c.edition, spoil('bg', function () { return gameStory(c); }));
+      if ((game || anime) && c.background) {
+        h += blk(game ? '遊戲背景 · ' + c.edition : '故事背景', spoil('bg', function () { return publishedStory(c, game, showTime); }));
+      }
       else h += blk('背景', spoil('bg', p(c.background)) || '<p class="hb-note">作者沒有寫背景故事。</p>');
       if (c.secrets && c.secrets.length) h += blk('秘密（只有你看得到）', spoil('sec', pills(c.secrets)));
       if (c.family) h += blk('親情線', '<p>TA 永遠是家人，不會發展成戀愛關係，這一點沒辦法更改。</p>');

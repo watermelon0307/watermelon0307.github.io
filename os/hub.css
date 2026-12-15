@@ -695,10 +695,10 @@ html.hb-in .hb-body { grid-template-columns: minmax(0, 1fr); }
 html.hb-in .hb-bar .hb-fbtn { display: inline-flex; }
 html.hb-in .hb-tnav { display: none; }
 
-/* 遊戲版劇情時點和原作背景 */
+/* 圖鑑劇情時點和原作背景 */
 .hb-story-locked { min-height: 7rem; background: var(--card); }
-.hb-blk p.hb-game-time { margin-bottom: 14px; padding: 8px 12px; border-left: 3px solid var(--ice); color: var(--sub); background: var(--card); }
-.hb-game-read { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--ice); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+.hb-blk p.hb-story-time { margin-bottom: 14px; padding: 8px 12px; border-left: 3px solid var(--ice); color: var(--sub); background: var(--card); }
+.hb-story-read { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--ice); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
 .hb-dialogue + .hb-dialogue { margin-top: 1rem; }
 .hb-dialogue p + p { margin-top: .4rem; }
 .hb-blk:has([data-v="chapter"]) { scroll-margin-top: 7.5rem; }
