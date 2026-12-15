@@ -136,7 +136,9 @@ const ULD = {
   entitlements: [{ sku: 'script-whiterabbit', source: 'order', created_at: iso(NOW - 9 * DAY) }], saves: [], fails: [],
 };
 // 官方角色的數量（tools/ops-data/officials.mjs 從 App 產生）
-const OFFICIALS = JSON.parse(readFileSync(new URL('../../ops/data/officials.json', import.meta.url), 'utf8')).list.length;
+const OFFICIAL_LIST = JSON.parse(readFileSync(new URL('../../ops/data/officials.json', import.meta.url), 'utf8')).list;
+const OFFICIALS = OFFICIAL_LIST.length;
+const ANCIENT = OFFICIAL_LIST.filter((c) => c.cat === 'ancient').length;   // 角色庫一直在加人：古風人數跟著清單算，不寫死
 const DATA = {
   '': () => ({ ok: true, ready: true, adv: false, v: 6 }),
   '/plans': () => PLANS,
@@ -549,7 +551,7 @@ async function suite(w) {
   await tab(o, 'officials'); await o.p.waitForSelector('.op-char');
   ok(await o.p.locator('.op-char').count() === OFFICIALS, '官方角色：' + OFFICIALS + ' 位（跟 App 產生的清單一樣）', await o.p.locator('.op-char').count());
   t = await text(o.p); has(t, '沈硯', '官方角色：名字'); has(t, '嘴上說隨你', '官方角色：一句話'); has(t, 'ElevenLabs · NDSwuySs7EP2fmK0xU9A', '官方角色：聲音'); has(t, '改官方角色要改程式', '官方角色：唯讀的說明');
-  await o.p.click('[data-o="pg-ocat"][data-k="ancient"]'); ok(await o.p.locator('.op-char').count() === 7, '官方角色：篩出古風 7 位');
+  await o.p.click('[data-o="pg-ocat"][data-k="ancient"]'); ok(await o.p.locator('.op-char').count() === ANCIENT, '官方角色：篩出古風 ' + ANCIENT + ' 位（跟清單一樣）', await o.p.locator('.op-char').count());
   ok(await o.p.waitForFunction(() => { const i = document.querySelector('.op-char img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 5000 }).then(() => true, () => false), '官方角色：頭像載得出來');
   await layout(o, '有資料（官方角色）'); await shot(o, '62-官方角色');
   await tab(o, 'voices'); await o.p.waitForSelector('[data-o="pg-vf"]');

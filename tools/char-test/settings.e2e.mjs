@@ -272,8 +272,10 @@ async function phone() {
   ok(/海邊小鎮長大/.test(sp), '送給 AI 的背景是新改的', sp.slice(0, 200));
   ok(/毒舌吐槽/.test(sp), '送給 AI 的說話風格是新改的', sp.slice(0, 200));
   ok(/每天早上來買咖啡的老客人/.test(sp), '送給 AI 的關係是新改的', sp.slice(0, 200));
-  for (let i = 0; i < 60; i++) { if (await mf.evaluate(() => /嗯，我在。/.test(document.body.innerText))) break; await sleep(250); }
-  ok(await mf.evaluate(() => /嗯，我在。/.test(document.body.innerText)), 'TA 的回覆出現在聊天室');
+  // TA 有時會改用語音訊息回（泡泡上是秒數和「轉文字」），文字或語音都算回到聊天室
+  const replied = () => mf.evaluate(() => { const t = document.body.innerText, i = t.lastIndexOf('今天店裡忙嗎'); return i >= 0 && /嗯，我在。|轉文字|转文字/.test(t.slice(i)); });
+  for (let i = 0; i < 60; i++) { if (await replied()) break; await sleep(250); }
+  ok(await replied(), 'TA 的回覆出現在聊天室（文字或語音訊息）');
   await shot(p, 'chat-reply-new-persona');
   await mf.click('button[aria-label^="查看 阿澈二號"]'); await sleep(900);
   const entry = await mf.$('button[aria-label="角色設定"]');
@@ -312,6 +314,7 @@ async function phone() {
 
   // ---- 還原：還沒儲存的修改 → 還原成上一次儲存的內容 ----
   await fr.fill('[data-f="intro"]', '亂改一通');
+  p.once('dialog', (d) => d.accept());   // 還原會先問「放棄目前的修改？」
   await fr.click('#foot [data-act="erevert"]'); await sleep(400);
   eq(await fr.inputValue('[data-f="intro"]'), '其實很愛講話的咖啡店店員，只是對不熟的人才安靜。', '「還原成上一次儲存的內容」把還沒存的修改拿掉');
   ok(/已還原/.test(await toastOf(fr)), '還原之後有說「已還原成上一次儲存的內容」');
@@ -322,6 +325,7 @@ async function phone() {
   await fr.click('#bar [data-act="back"]'); await sleep(400);
   ok(/還沒儲存的修改/.test(await text(fr, '.ce-dirty')), '回到角色設定：提醒有還沒儲存的修改，可以儲存或還原');
   await shot(p, 'hub-unsaved');
+  p.once('dialog', (d) => d.accept());   // 還原會先問「放棄目前的修改？」
   await fr.click('.ce-dirty [data-act="erevert"]'); await sleep(400);
   ok(!(await fr.$('.ce-dirty')), '在角色設定也能還原成上一次儲存的內容');
   eq((await api(p, '/api/characters/' + me.id)).body.data.persona.indexOf('其實很愛講話'), 0, '還原只動畫面上還沒存的內容，存好的沒有被改');
@@ -347,6 +351,7 @@ async function phone() {
   ok(g0.data.age === '16' && g0.data.relation !== '普通朋友' && g0.data.growth.track === 'romance', '未滿 18 歲的角色也能儲存戀愛路線', [g0.data.age, g0.data.relation, g0.data.growth]);
   await fr.click('[data-act="rel"][data-v="family"]'); await sleep(300);
   ok(/家人線只能在建立角色的時候選/.test(await toastOf(fr)), '家人線不能事後改（選了就鎖住的規則不變）');
+  p.once('dialog', (d) => d.accept());   // 還原會先問「放棄目前的修改？」
   await fr.click('#foot [data-act="erevert"]'); await sleep(300);
   await fr.click('#bar [data-act="back"]'); await sleep(300);
 
@@ -390,7 +395,10 @@ async function phone() {
   await fr.fill('[data-f="callUser"]', '同學');
   await saveForm(fr);
   const imp2 = (await api(p, '/api/characters/' + imp.id)).body;
-  ok(imp2.data.speech.callUser === '同學' && /今天有新書嗎/.test(imp2.data.systemExtra) && /林晚講話不超過兩句/.test(imp2.data.systemExtra), '匯入的角色改了稱呼，原本的範例和規則都還在', imp2.data.speech);
+  // 角色卡的 system_prompt 刻意不自動套用（第六十四批：隔離第三方提示指令），匯入預覽會標「未自動套用」
+  const impJson = JSON.stringify(imp2.data);
+  ok(imp2.data.speech.callUser === '同學' && /今天有新書嗎/.test(impJson), '匯入的角色改了稱呼，原本的對話範例還在', imp2.data.speech);
+  ok(!/林晚講話不超過兩句/.test(impJson), '角色卡裡的 system_prompt 沒有被偷偷套用');
   await shot(p, 'imported-saved');
 
   // ---- 舊角色（這台沒有留建立時的內容）：欄位讀得回來，改一項不會弄丟其他的 ----

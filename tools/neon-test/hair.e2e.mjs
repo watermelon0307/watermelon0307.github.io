@@ -114,7 +114,8 @@ console.log('入境登記 NeonEntry');
   }
 
   // 介面：髮型工作室的預設清單要有「男生髮型」分類，點一款會套到角色上，重新整理後還在
-  await page.evaluate(() => { __S.hairCat = 'preset'; __go('hair'); });
+  // 真實流程要先按「入境」才會存檔（12/14 起沒入境的編輯不寫存檔），這裡用 debug 直接跳到髮型頁，所以先標記已入境
+  await page.evaluate(() => { __S.started = true; __S.hairCat = 'preset'; __go('hair'); });
   await page.waitForTimeout(600);
   const heads = await page.evaluate(() => [...document.querySelectorAll('h3.lib-h')].map((e) => e.textContent));
   ok(heads.some((t) => /^男生髮型（\d+ 款）/.test(t)), '髮型工作室預設頁有「男生髮型」分類');

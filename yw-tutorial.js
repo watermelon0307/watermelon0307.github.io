@@ -88,7 +88,12 @@
     ev = String(ev || ''); if (!ev) return;
     var cur = run ? curStep() : null, hit = false;
     // 正在跑的那一步先算：做完就往下一步
-    if (cur && matches(cur, ev)) { hit = true; mark(cur, 'done'); save(); celebrate(); fire({ type: 'step', id: cur.id, ev: ev }); return; }
+    if (cur && matches(cur, ev)) {
+      // 這一步的台詞是在回應「剛做完的這件事」（例如「收到你的第一則訊息了」）。步驟 0.9 秒後才換，
+      // 小溫的回覆晚於那時才產生的話，會拿到下一步的台詞；所以先記下欠的這一句。已經回過的不重記。
+      if (cur.sandbox_reply && sbAnswered !== cur.id) sbOwed = { s: cur, at: Date.now() };
+      hit = true; mark(cur, 'done'); save(); celebrate(); fire({ type: 'step', id: cur.id, ev: ev }); return;
+    }
     // 沒在跑教學時，照樣記下來（例如自己摸索時就引用過了，清單會打勾）；next 只對正在跑的那步有效
     // next 和 page:頁名 只對正在跑的那一步有效，免得到處亂打勾
     if (ev !== 'next' && !/^page:/.test(ev)) {
@@ -207,10 +212,14 @@
       goPage('Main.dc.html');
     }).catch(function (e) { console.warn('[tutorial] 練習角色建立失敗', e); ui.say('練習聊天室打不開：' + (e && e.message || e)); });
   }
-  var sbTurn = 0;
+  var sbTurn = 0, sbOwed = null, sbAnswered = '';
   function sandboxReply(o) {
     var S = (C && C.sandbox) || {}, last = String((o && o.lastUser) || '').toLowerCase();
     var s = curStep(), lines = null;
+    // 剛做完、還沒回應的那一步優先（30 秒內有效，用一次就清掉）
+    if (sbOwed && Date.now() - sbOwed.at < 30000) s = sbOwed.s;
+    sbOwed = null;
+    if (s && s.sandbox_reply) sbAnswered = s.id;
     // 正在跑教學：用「現在這一步」的台詞（傳完訊息時已經進到下一步，所以這句會教下一個操作）
     if (s && s.sandbox_reply) lines = arr(s.sandbox_reply);
     if (!lines) {
