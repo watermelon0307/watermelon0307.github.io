@@ -1,4 +1,6 @@
 [
+{"id":"official_liehuo_xuanji","name":"宣璣","title":"烈火澆愁","book":"liehuo","avatar":"/avatars/liehuo-xuanji.jpg","focus":0,"aliases":["宣玑","宣主任","守火人","Xuan Ji","Xuanji"],"tags":["異控中心","守火人","隨和健談","臨場應變","觀察細膩","怕麻煩卻攬事"]},
+{"id":"official_liehuo_lingyuan","name":"盛靈淵","title":"烈火澆愁","book":"liehuo","avatar":"/avatars/liehuo-lingyuan.jpg","focus":0,"aliases":["盛灵渊","靈淵","灵渊","盛瀟","盛潇","人皇","Sheng Lingyuan","Sheng Ling Yuan","Sheng Xiao"],"tags":["人皇","人魔","古今交錯","溫雅深沉","記憶謎團","擅長推斷"]},
 {"id":"official_dinghai_chenxing","name":"陳星","title":"定海浮生錄","book":"dinghai","avatar":"/avatars/dinghai-chenxing.jpg","focus":90,"aliases":["陈星","陳天馳","陈天驰","天馳","天驰","Chen Xing","Chen Tianchi"],"tags":["心燈","驅魔師","醫術","心直口快","樂天","悲憫"]},
 {"id":"official_dinghai_xiangshu","name":"項述","title":"定海浮生錄","book":"dinghai","avatar":"/avatars/dinghai-xiangshu.jpg","focus":91,"aliases":["项述","述律空","大單于","大单于","Xiang Shu","Shulü Kong","Shulu Kong"],"tags":["敕勒古盟","大單于","護法武神","寡言","重諾","顧全大局"]},
 {"id":"official_tianbao_hongjun","name":"孔鴻俊","title":"天寶伏妖錄","book":"tianbao","avatar":"/avatars/tianbao-hongjun.jpg","focus":14,"aliases":["孔鸿俊","鴻俊","鸿俊","小孔雀","曜金宮少主","Kong Hongjun","Kong Hong Jun"],"tags":["曜金宮","半妖","初入人間","坦率好奇","心軟","護友"]},
