@@ -5,7 +5,7 @@ import {access,hash,randomId,json,vault} from './gateway.mjs';
 const formatReject=new Set([
   11253,22006,304004,304036,304061,304080,305007,340069,40034004,40034008,
   40034009,40034010,40034011,40034029,40034106,40034108,40034109,
-  40034124,40034127,40054007,40054010
+  40034124,40034127,40034141,40054007,40054010
 ]);
 const noReplay=new Set([304064,304103,40034005,40034006,40034024,40034025,40034026,
   40034027,40034100,40034101,40034105,40034128,40054002,40054003,40054005,40054016,50055001,50055006]);
@@ -62,6 +62,9 @@ export async function qqSend(cfg,route,text,seq=1,media){
       }catch(e){
         console.warn('qq-link '+(card.markdown?'markdown-':'buttons-')+deliveryReason(e));
         if(!rejectedCard(e))throw e;
+        // This channel rejects the illustrated menu with 40034141. Text with
+        // an attached keyboard can still disappear on mobile. Send text only.
+        if(e.code===40034141)break;
         if(card.markdown?.content===markdown&&shortMarkdown&&!shortMarkdown.includes('<qqbot-at-user')&&
            [40034004,40034011,40054010].includes(e.code)){
           // Keep the interactive keyboard when only the external banner was rejected.

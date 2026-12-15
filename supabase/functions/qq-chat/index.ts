@@ -48,29 +48,45 @@ export function makeChat(env: Env, http: typeof fetch=fetch) {
       url=new URL(base+'/chat/completions');
       if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw Error();
     }catch{return failure('config')}
-    let model;
+    let model:string,backup:string|undefined;
+    const validModel=(m:unknown):m is string=>typeof m==='string'&&/^[A-Za-z0-9._:/@+-]{1,100}$/.test(m.trim());
     try{
       const settings=await db('warmth_config?key=eq.llm&select=value');
-      const primary=settings?.[0]?.value?.basic;
-      model=typeof primary==='string'&&/^[A-Za-z0-9._:/@+-]{1,100}$/.test(primary.trim())?
-        primary.trim():get('WARMTH_MODEL_BASIC')||'gemini-3.8-flash';
+      const config=settings?.[0]?.value;
+      model=validModel(config?.basic)?config.basic.trim():get('WARMTH_MODEL_BASIC')||'gemini-3.8-flash';
+      const fallback:unknown[]=Array.isArray(config?.fallback)?config.fallback:get('WARMTH_MODEL_FALLBACK').split(',');
+      backup=fallback.filter(validModel).map(name=>name.trim()).find(name=>name!==model);
       const slot=await db('rpc/warmth_qq_ai_slot',{p_id:task.id});
       if(slot==='limit')return failure('daily_limit',429);
       if(slot==='duplicate')return failure('duplicate',409);
       if(slot!=='reserved')return failure('quota_service');
     }catch{return failure('quota_service')}
-    // Exactly one upstream attempt per reservation. No retry after an ambiguous timeout.
+    // One QQ reservation. Retain the same host and credentials and only
+    // retry an explicit rejection. Never retry a timeout or a lost response.
     try{
       const effort=get('WARMTH_REASONING')||'low';
       const messages=task.messages.map(({role,content}:{role:string;content:string})=>({role,content}));
-      const res=await http(url.href,{method:'POST',redirect:'error',signal:AbortSignal.timeout(19000),
+      const signal=AbortSignal.timeout(19000);
+      const ask=(selected:string,reasoning:boolean)=>http(url.href,{method:'POST',redirect:'error',signal,
         headers:{'Content-Type':'application/json',Authorization:'Bearer '+modelKey},
-        body:JSON.stringify({model,messages,stream:false,max_tokens:2048,
-          ...(['off','none'].includes(effort)?{}:{reasoning_effort:effort})})});
+        body:JSON.stringify({model:selected,messages,stream:false,max_tokens:2048,
+          ...(reasoning?{reasoning_effort:effort}:{})})});
+      const reasoning=!['off','none'].includes(effort);
+      let res=await ask(model,reasoning);
+      if([400,404,422,503].includes(res.status)){
+        // Inspect in memory only. Never return or log provider error text.
+        const detail=(await res.text()).slice(0,2500);
+        const unsupported=reasoning&&[400,422].includes(res.status)&&
+          /reasoning[_ ]effort/i.test(detail)&&/unsupported|unknown|not supported|unexpected|unrecognized|not permitted|不支持|不支援|不允許/i.test(detail);
+        const missing=res.status===404||/model[^"]{0,40}(not.?found|does not exist|not exist|unknown|invalid|not supported|unsupported)|no (available )?channel|無可用渠道|无可用渠道|模型不存在|model_not_found/i.test(detail);
+        if(unsupported)res=await ask(model,false);
+        else if(backup&&(missing||res.status===503))res=await ask(backup,false);
+      }
       if(!res.ok){
-        await res.body?.cancel();
-        return failure(res.status===429?'busy':res.status===404?'model_missing':
-          [401,403].includes(res.status)?'model_auth':'upstream',502);
+        if(!res.bodyUsed)await res.body?.cancel();
+        const error=res.status===429?'busy':res.status===404?'model_missing':
+          [401,403].includes(res.status)?'model_auth':'upstream';
+        return reply({error,provider_status:res.status},502);
       }
       const content=(await res.json())?.choices?.[0]?.message?.content;
       if(typeof content!=='string'||!content.trim())return failure('empty',502);

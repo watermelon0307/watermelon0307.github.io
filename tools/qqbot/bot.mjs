@@ -183,8 +183,12 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
     if(route)Object.assign(service,{dispatch:studioDispatch,lookup:studioParse,callback:e.callback});
     const last=s.people?.[e.user]?.menu;
     const page=last&&e.now-last.at<300000?last.page:0;
-    const probe=/^[／/]?(?:連線測試|连线测试|連接測試|连接测试|ping)$/i.test(e.text.trim());
-    const text=probe||e.group&&plainCheck(e.text)?'/狀態':menuIntent(qqIntent(e.text),page);
+    const readable=e.text.replace(/[\u200b-\u200f\u2060\ufeff]/gu,'').trim();
+    const simple=/^[／/]?(?:純文字菜單|纯文字菜单|文字菜單|文字菜单|純文字選單|文字選單|textmenu|菜單\s*文字|菜单\s*文字)$/i.test(readable);
+    const probe=/^[／/]?(?:連線測試|连线测试|連接測試|连接测试|ping)$/i.test(readable);
+    const intent=menuIntent(readable,page);
+    const text=probe||e.group&&plainCheck(readable)?'/狀態':simple?'/菜單 1':
+      intent.startsWith('/菜單 ')?intent:qqIntent(e.text);
     reply=play(s,{...e,text},lib,service);
     const trusted=e.role==='admin'||e.role==='dev';
     if(route&&reply?.action?.name==='菜單'){
@@ -194,18 +198,19 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
       reply.panel=rolePanel(lib.roles.find(r=>r.id===p.role),page,false,{group:!!e.group,trusted,pol:s.policy,
         services:service,now:e.now,theme:p.theme||deskFor(s).theme,callback:e.callback});
       reply.text=reply.panel.text;
+      if(simple)delete reply.panel;
     }
     if(e.group&&reply&&parse(text)?.name==='狀態'&&reply.text.startsWith('餘溫在線')){
       reply.groupState={summary:reply.text,quiet:!!s.policy.quiet};
     }
-    if(reply?.action&&!reply.panel){
+    if(reply?.action&&!reply.panel&&!simple){
       const n=reply.action.name,arg=reply.action.arg;
       if(e.group&&n==='生日祝福'&&s.people[e.user]?.bday)reply.birthdays=true;
       if(e.group&&['歡迎開啟','歡迎關閉'].includes(n))reply.incoming=!!s.reception?.enabled;
       reply.panel=studioDecorate({s,p:s.people[e.user],e,n,arg,today:angelDay(e.now),reply,trusted,services:service,lib});
       if(reply.panel)reply.text=reply.panel.text;
     }
-    if(reply?.action?.name==='狀態'&&(probe||plainCheck(e.text))){
+    if(reply?.action?.name==='狀態'&&(probe||plainCheck(readable))){
       delete reply.panel;
       reply.text='餘溫已收到這則'+(e.group?'群聊':'私聊')+'測試。';
       if(reply.groupState)reply.groupState.summary=reply.text;
@@ -307,6 +312,8 @@ async function onQQ({event,cfg,store,env,ctx,callbacks=false},lib){
       reply.text=reply.panel.text;
     }
     console.info('qq-link group-in');
+    if(reply.action?.name==='菜單')console.info(reply.panel?'qq-link menu-request':'qq-link textmenu-request');
+    if(reply.action?.name==='狀態'&&!reply.panel)console.info('qq-link text-probe');
     if(event.t==='GROUP_MESSAGE_CREATE'&&!d.direct)console.info('qq-link group-plain-matched');
   }
   if(reply.city){

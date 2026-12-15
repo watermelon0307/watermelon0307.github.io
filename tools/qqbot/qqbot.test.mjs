@@ -757,6 +757,12 @@ test('signed membership with verified opt-in, batching, scoped owner controls an
   assert.equal(sent.at(-1).msg_type,0);
   assert.match(sent.at(-1).content,/已收到這則群聊測試/);
   assert.ok(!sent.at(-1).markdown&&!sent.at(-1).keyboard);
+  await say('/文字菜单','member');
+  assert.equal(sent.at(-1).msg_type,0);
+  assert.equal(sent.at(-1).keyboard,undefined);
+  assert.match(sent.at(-1).content,/今日精選/);
+  await say('\u200b/菜\u200b单','member');
+  assert.match(sent.at(-1).markdown.content,/今日精選/);
   await event('C2C_MESSAGE_CREATE',{id:'dm-ping',author:{user_openid:'owner'},content:'/連線測試'});
   assert.match(sent.at(-1).content,/已收到這則私聊測試/);
   assert.equal(sent.at(-1).msg_type,0);
@@ -786,6 +792,12 @@ test('QQ rich-message rejections downgrade once, explicit refusals and unknown r
     assert.ok(!calls[2].keyboard&&!calls[2].markdown);
     assert.match(calls[2].content,/菜單 2/);
   }
+  calls.length=0;replies=[[40034141,400]];
+  await qqSend(cfg,route,panel.text);
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].msg_type,0);
+  assert.ok(!calls[1].keyboard&&!calls[1].markdown);
+  assert.match(calls[1].content,/今日精選/);
   for(const code of [40034004,40034011,40054010]){
     calls.length=0;replies=[[code,400]];
     await qqSend(cfg,route,panel.text);

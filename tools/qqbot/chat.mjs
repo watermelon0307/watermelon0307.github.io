@@ -26,7 +26,8 @@ export async function signedChat(env,id,messages,signal){
   const data=await res.json();
   if(!res.ok||typeof data?.text!=='string'||!data.text.trim()){
     const reason=Object.hasOwn(aiErrors,data?.error)?data.error:'unavailable';
-    console.warn('qq-chat '+reason);
+    const status=Number(data?.provider_status);
+    console.warn('qq-chat '+reason+(Number.isInteger(status)&&status>=400&&status<=599?'-'+status:''));
     throw Object.assign(Error('chat'),{notice:aiErrors[reason]});
   }
   return data.text.trim();

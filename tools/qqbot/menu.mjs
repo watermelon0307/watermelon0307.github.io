@@ -9,7 +9,7 @@ const pages=[
   ['個人中心','我的','每日任務','主題','使用記錄','設定','幫助']
 ];
 export function menuIntent(input,previous){
-  const q=norm(input).replace(/^[\/]/,'').replace(/\s+/g,'').replace(/[?!。]+$/,'').replaceAll('页','頁');
+  const q=norm(input).replace(/^[\/]/,'').replace(/[\s\u200b-\u200f\u2060\ufeff]+/g,'').replace(/[?!。]+$/,'').replaceAll('页','頁');
   if(/^(?:下[一]?頁|翻頁|上[一]?頁|返回首頁)$/.test(q)&&previous){
     return '/菜單 '+(q==='返回首頁'?1:1+(previous-1+(q.startsWith('上')?-1:1)+pages.length)%pages.length);
   }
