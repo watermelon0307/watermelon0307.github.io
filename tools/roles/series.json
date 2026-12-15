@@ -1347,5 +1347,38 @@
       "yongsi": 25
     },
     "imageCredit": "配音依動畫版署名，頭像採嗶哩嗶哩動畫前兩季的分集畫面，原圖保留片名。五篇短篇共用一間虛構的涼州紙鋪"
+  },
+  "dinghai": {
+    "students": [
+      "chenxing"
+    ],
+    "title": "定海浮生錄",
+    "en": "Dinghai Fusheng Records",
+    "author": "非天夜翔",
+    "world": "ancient",
+    "labels": {
+      "a006": "B 站動畫第 6 集",
+      "a010": "B 站動畫第 10 集"
+    },
+    "profiles": {
+      "chenxing": {
+        "zhCast": "徐翔"
+      },
+      "xiangshu": {
+        "zhCast": "馬洋"
+      }
+    },
+    "sources": {
+      "a006": "https://i0.hdslb.com/bfs/archive/5526461e967d6a5b165340970a74d0eddd4e753c.jpg",
+      "a010": "https://i0.hdslb.com/bfs/archive/bfc1715db1448bcd3a9cda5a0a6b46342dea389e.jpg"
+    },
+    "count": 2,
+    "chapters": true,
+    "category": "fantasy",
+    "portraitFocus": {
+      "chenxing": 90,
+      "xiangshu": 91
+    },
+    "imageCredit": "時間點、設定及配音以動畫為準。頭像取自嗶哩嗶哩動畫分集封面，原圖保留片名"
   }
 }
