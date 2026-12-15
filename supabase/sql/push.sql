@@ -1,6 +1,6 @@
 -- 餘溫 WARMTH：推播（Edge Function「push」）用的資料表與每分鐘的排程
 --
--- 在 Supabase 後台 → SQL Editor → New query，把這整份貼上、按 Run。
+-- 正式站使用「餘溫推送通知」工作流程的 install。手動部署時在 Supabase SQL Editor 執行整份。
 -- 可以重複執行：已經有的資料表不會重建、資料不會清掉；排程會換成這一版。
 -- 要在「部署 push 函式」之後或之前跑都可以（函式找不到資料表時會說「請先執行 push.sql」）。
 --
@@ -53,7 +53,9 @@ create table if not exists public.warmth_kv (
 alter table public.warmth_push_subs enable row level security;
 alter table public.warmth_push_queue enable row level security;
 alter table public.warmth_kv enable row level security;
-revoke all on public.warmth_push_subs, public.warmth_push_queue, public.warmth_kv from anon, authenticated;
+revoke all on public.warmth_push_subs, public.warmth_push_queue, public.warmth_kv from public, anon, authenticated;
+grant select, insert, update, delete on public.warmth_push_subs, public.warmth_push_queue to service_role;
+grant select, insert on public.warmth_kv to service_role;
 
 -- 排程密語：在資料庫裡產生、存在 Vault，不寫進倉庫，也不用妳拷貝
 do $$
@@ -75,14 +77,19 @@ grant execute on function public.warmth_cron_ok(text) to service_role;
 -- 每分鐘叫一次 push/tick：把到點的送出去
 select cron.unschedule(jobid) from cron.job where jobname in ('warmth-push-tick', 'warmth-push-clean');
 select cron.schedule('warmth-push-tick', '* * * * *', $cron$
-  select net.http_post(
+  -- 只留最近一次請求的編號，讓部署檢查能確認實際 HTTP 回應。更新這一列不會改動 VAPID 金鑰。
+  insert into public.warmth_kv (k, v, updated_at)
+  select 'push_tick', to_jsonb(net.http_post(
     url := 'https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/push/tick',
     headers := jsonb_build_object('content-type', 'application/json', 'x-warmth-cron',
       (select decrypted_secret from vault.decrypted_secrets where name = 'warmth_cron_secret')),
     body := '{}'::jsonb,
-    timeout_milliseconds := 20000)
+    timeout_milliseconds := 20000)), now()
+  on conflict (k) do update set v = excluded.v, updated_at = excluded.updated_at
 $cron$);
 -- 每小時清掉七天前的排程紀錄
 select cron.schedule('warmth-push-clean', '17 * * * *', $cron$
   delete from public.warmth_push_queue where coalesce(sent_at, cancelled_at, due_at) < now() - interval '7 days'
 $cron$);
+
+notify pgrst, 'reload schema';

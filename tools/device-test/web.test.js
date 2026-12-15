@@ -66,7 +66,7 @@ module.exports = async function (t) {
       if (url.startsWith(FN)) {
         const path = url.slice(FN.length);
         if (o.server === 'down') return Promise.reject(new Error('offline'));
-        if (path === '' && method === 'GET') return o.server === 'notready' ? J(200, { ok: true, ready: false, vapidPublicKey: '', why: '還沒建資料表' }) : J(200, { ok: true, ready: true, vapidPublicKey: KEY });
+        if (path === '' && method === 'GET') return o.server === 'notready' ? J(200, { ok: true, ready: false, vapidPublicKey: '', why: '還沒建資料表：到 SQL Editor 執行 supabase/sql/push.sql' }) : J(200, { ok: true, ready: true, vapidPublicKey: KEY });
         if (!/^Bearer tok-a$/.test((init.headers || {}).Authorization || '')) return J(401, { ok: false, code: 'auth', error: '請先登入餘溫' });
         if (path === '/subscribe') return o.badHost ? J(400, { ok: false, code: 'endpoint_host', error: 'x' }) : J(200, { ok: true });
         if (path === '/schedule') return J(200, { ok: true, scheduled: (body.items || []).length, subscribed: true });
@@ -104,7 +104,7 @@ module.exports = async function (t) {
     t.ok(!/後端/.test(c.note || ''), '第一次讀能力表不等網路（不卡住別的畫面）');
     await settle();
     c = (await D.capabilities({ fresh: true })).push;
-    t.ok(/推播後端還沒架好/.test(c.note) && capsEv > 0, '問完後端發 caps 事件，再讀就照實寫「後端沒架好」');
+    t.ok(c.unavailable && /通知服務/.test(c.note) && !/SQL|資料表/.test(c.note) && capsEv > 0, '問完後端發 caps 事件，服務未就緒時只顯示可操作的提示');
     ({ D } = device({ ua: 'iphoneOld', standalone: true }));
     c = await D.capability('push');
     t.eq(c.level, 'no', 'iOS 16.3：做不到');
@@ -176,9 +176,24 @@ module.exports = async function (t) {
     t.eq(r.code, 'denied', '她按不允許：denied');
   }
   {
-    const { D } = device({ ua: 'iphone', standalone: true, server: 'notready' });
+    const opts = { ua: 'iphone', standalone: true, server: 'notready' };
+    const { D, env } = device(opts);
     const r = await D.notify.enable();
-    t.ok(r.code === 'need-setup' && r.permission === 'granted' && /還沒架好/.test(r.text), '後端沒架好：通知已允許、照實說');
+    t.ok(r.code === 'need-setup' && r.permission === 'granted' && /稍後重試/.test(r.text) && !/SQL|資料表/.test(r.text), '系統已允許但未訂閱，提示稍後重試');
+    const c = (await D.capabilities({ fresh: true })).push;
+    t.ok(c.unavailable && !c.needs.includes('notifications') && !env.__order.includes('subscribe'), '不要求重複授權或在服務故障時建立訂閱');
+    opts.server = 'ready';
+    const retry = await D.notify.enable();
+    t.eq([retry.ok, retry.channel, env.__order.filter(x => x === 'requestPermission').length], [true, 'webpush', 1], '恢復後手動重試跳過快取，不再詢問權限');
+  }
+  {
+    const { D, env } = device({ ua: 'iphone', standalone: true, perm: 'granted', server: 'down' });
+    await D.capability('push');
+    await settle();
+    const count = env.__calls.length;
+    const c = (await D.capabilities({ fresh: true })).push;
+    await settle();
+    t.ok(c.unavailable && /網路/.test(c.note) && count === env.__calls.length, '離線期間不因更新介面連續查詢服務');
   }
   {
     const { D } = device({ ua: 'androidXiaomi', badHost: true });

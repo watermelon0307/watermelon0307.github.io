@@ -65,8 +65,13 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 所有遷移都寫成可以重複執行（`if not exists`、`create or replace`、`drop policy if exists`），
 所以就算以前在 SQL Editor 手動貼過其中幾份，再套用一次也不會壞資料。
 
-推播、捷徑收件匣、錄音室各自還有一份設定用 SQL（`supabase/sql/push.sql`、`supabase/sql/inbox.sql`、`supabase/functions/studio/setup.sql`），
-要用那些功能時在 SQL Editor 貼上執行一次（可以重複執行）。
+### 正式站 Web Push
+
+部署 `push` 函式後，到 GitHub Actions 的[餘溫推送通知](../../.github/workflows/push-notifications.yml)，在 main 執行 `install`。這個流程使用原有的 Supabase 部署權杖，只執行 [push.sql](../../supabase/sql/push.sql)，未套用的其他遷移不會一起執行。重跑會保留 VAPID 金鑰與訂閱。專案代號必須和 SQL 裡的排程網址一致。
+
+`status` 只查表權限及排程設定。`verify` 會檢查推送公鑰與每分鐘實際排程的 HTTP 回應，等候約兩分鐘。排程只留最近一次請求編號供核對。流程不會顯示推送金鑰或使用者資料，也不會主動送測試通知。裝置收件仍需從已登入的裝置開啟推送，按「送一則試試」確認。
+
+捷徑收件匣與錄音室另在 SQL Editor 執行 `supabase/sql/inbox.sql` 及 `supabase/functions/studio/setup.sql`。
 
 ## 5. 確認
 
