@@ -2281,5 +2281,46 @@
       "ep06_3.jpg": "動畫官網第 6 集・4"
     },
     "imageCredit": "頭像取自電視動畫官網分集劇照"
+  },
+  "hgsn": {
+    "title": "光死去的夏天",
+    "en": "The Summer Hikaru Died",
+    "author": "モクモクれん",
+    "dialogues": true,
+    "count": 2,
+    "world": "weird",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "yoshiki",
+      "hikaru"
+    ],
+    "profiles": {
+      "yoshiki": {
+        "height": "175 公分",
+        "cast": "小林千晃"
+      },
+      "hikaru": {
+        "height": "165 公分",
+        "cast": "梅田修一朗"
+      }
+    },
+    "ageNotes": {
+      "yoshiki": "高中二年級，夏季約 16 至 17 歲（依學年推算）",
+      "hikaru": "以高二學生的外貌生活，約半年前回村，實際存在時間未明"
+    },
+    "portraitFocus": {
+      "yoshiki": 38,
+      "hikaru": 45
+    },
+    "sources": {
+      "ep01_5.jpg": "https://hikanatsu-anime.com/core_sys/images/contents/00000022/block/00000059/00000058.jpg?1792419798",
+      "ep02_1.jpg": "https://hikanatsu-anime.com/core_sys/images/contents/00000023/block/00000070/00000064.jpg?1792419799"
+    },
+    "labels": {
+      "ep01_5.jpg": "動畫官網第 1 集・5",
+      "ep02_1.jpg": "動畫官網第 2 集・1"
+    },
+    "imageCredit": "頭像採電視動畫官網分集劇照"
   }
 }

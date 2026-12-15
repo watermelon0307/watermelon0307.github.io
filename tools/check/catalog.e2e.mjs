@@ -273,6 +273,8 @@ try {
       ['official_sseven_thirteen','梅花十三','人物條目列 17 歲，未標明對應季度'],
       ['official_btr_hitori','後藤一里','秀華高中一年級，秋季文化祭時約 15 歲（依學年與生日推算）'],
       ['official_btr_kikuri','廣井菊里','人物資料列 25 至 27 歲，動畫文化祭當年的確切歲數未明'],
+      ['official_hgsn_yoshiki','辻中佳紀','高中二年級，夏季約 16 至 17 歲（依學年推算）'],
+      ['official_hgsn_hikaru','忌堂光','以高二學生的外貌生活，約半年前回村，實際存在時間未明'],
       ['official_kavatar_yexiu','葉修','原著開篇 25 歲，本卡取動畫第八賽季退役後'],
       ['official_foxmatch_honghong','塗山紅紅','人物條目列 600 歲以上，未標明月紅篇回憶當時的歲數'],
       ['official_mdzs_wangji','藍忘機','6 歲時母親離世，完結篇的歲數未明'],
@@ -320,6 +322,14 @@ try {
         await page.locator('[data-read=all]').click();
       }
       if (name === '斯內克') await shot('snake');
+      if (name === '忌堂光') {
+        await page.locator('[data-read=story]').click();
+        const text = await page.locator('#story').innerText();
+        assert.match(text,/忌堂光本人[\s\S]*山裡的另一個存在[\s\S]*ヒカル[\s\S]*暮林/);
+        assert.doesNotMatch(text,/二創語氣|對話示例|角色演繹|說話風格|防 OOC/);
+        await shot('hikaru');
+        await page.locator('[data-read=all]').click();
+      }
       await page.locator('#back').click();
     }
     const guard = page.locator('#guard');
@@ -365,7 +375,7 @@ try {
       }
       assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
       assert.equal(await page.locator('.card').count(),group.length);
-      if (['mygo','jjk','lc','kny','linglong','btr'].includes(book)) {
+      if (['mygo','jjk','lc','kny','linglong','btr','hgsn'].includes(book)) {
         await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
         await shot('world-'+book);
       }

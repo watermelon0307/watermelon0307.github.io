@@ -1,10 +1,15 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 261 人。61 張卡列單一歲數，118 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 263 人。61 張卡列單一歲數，120 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [光死去的夏天](https://watermelon0307.github.io/roles/?work=hgsn) · 2 位
+
+- **補充說明**　[辻中佳紀](https://watermelon0307.github.io/roles/?work=hgsn#official_hgsn_yoshiki)　高中二年級，夏季約 16 至 17 歲（依學年推算）
+- **補充說明**　[忌堂光](https://watermelon0307.github.io/roles/?work=hgsn#official_hgsn_hikaru)　以高二學生的外貌生活，約半年前回村，實際存在時間未明
 
 ## [孤獨搖滾！](https://watermelon0307.github.io/roles/?work=btr) · 5 位
 

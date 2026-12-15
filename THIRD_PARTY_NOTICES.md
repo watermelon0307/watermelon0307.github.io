@@ -1054,3 +1054,14 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 山田涼 | /avatars/btr-ryo.jpg | [動畫官網第 3 集・4](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2381_photo_1666066115333922073) |
 | 喜多郁代 | /avatars/btr-ikuyo.jpg | [動畫官網第 5 集・1](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2413_photo_1667287423005740818) |
 | 廣井菊里 | /avatars/btr-kikuri.jpg | [動畫官網第 6 集・4](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2433_photo_1667892341717627189) |
+
+## 光死去的夏天｜電視動畫第一季
+
+原作為モクモクれん《光が死んだ夏》。依動畫官網[辻中佳紀](https://hikanatsu-anime.com/chara/index.html)和[ヒカル](https://hikanatsu-anime.com/chara/hikaru.html)的介紹，區分已故少年忌堂光和回村的「ヒカル」。後者沿用光的名字。卡片對話採回村後，標籤、個性和知識範圍也依此時期。故事依[第 1 集](https://hikanatsu-anime.com/story/01.html)、[夏祭](https://hikanatsu-anime.com/story/04.html)、[煙火](https://hikanatsu-anime.com/story/06.html)、[電影](https://hikanatsu-anime.com/story/07.html)、[光的字條](https://hikanatsu-anime.com/story/08.html)至[第 9 集](https://hikanatsu-anime.com/story/09.html)整理。學年、身高、配音及家庭概況另參考[日文維基百科人物條目](https://ja.wikipedia.org/wiki/光が死んだ夏)。依學年推算佳紀的歲數。回村的半年與高中生外貌都不等於ヒカル的實齡。
+
+官網分集劇照採原圖，以 CSS 調整取景。圖像權利歸モクモクれん、KADOKAWA 與「光が死んだ夏」製作委員会等原權利人，未確認另行散布授權。
+
+| 角色 | 檔案 | 動畫官網分集劇照 |
+|---|---|---|
+| 辻中佳紀 | /avatars/hgsn-yoshiki.jpg | [動畫官網第 1 集・5](https://hikanatsu-anime.com/core_sys/images/contents/00000022/block/00000059/00000058.jpg?1792419798) |
+| 忌堂光（ヒカル） | /avatars/hgsn-hikaru.jpg | [動畫官網第 2 集・1](https://hikanatsu-anime.com/core_sys/images/contents/00000023/block/00000070/00000064.jpg?1792419799) |
