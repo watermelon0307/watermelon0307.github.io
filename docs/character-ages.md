@@ -1,10 +1,21 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 328 人。66 張卡列單一歲數，180 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 336 人。66 張卡列單一歲數，188 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [藥師少女的獨語](https://watermelon0307.github.io/roles/?work=kusuri) · 8 位
+
+- **補充說明**　[貓貓](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_maomao)　故事開篇 17 歲，第 29 集未重報歲數
+- **補充說明**　[壬氏](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_jinshi)　登場時對外自稱 24 歲，實齡另有隱情
+- **補充說明**　[高順](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_gaoshun)　約 36 至 37 歲（中日人物資料所列歲數有別）
+- **補充說明**　[玉葉妃](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_gyokuyou)　故事開篇 19 歲，第 29 集未重報歲數
+- **補充說明**　[梨花妃](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_lihua)　原作人物資料列 23 歲，動畫當期未另確認
+- **補充說明**　[小蘭](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_xiaolan)　原作初期約 14 歲，仍在後宮服役
+- **補充說明**　[子翠](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_shisui)　約 17 歲（依原作人物資料，當期未自述）
+- **補充說明**　[羅漢](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_lakan)　成年，貓貓的父輩，確切歲數待核對
 
 ## [【我推的孩子】](https://watermelon0307.github.io/roles/?work=oshi) · 6 位
 

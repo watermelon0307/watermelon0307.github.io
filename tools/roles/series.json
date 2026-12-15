@@ -3313,5 +3313,88 @@
       "memcho": "第 9 集・分集劇照 2"
     },
     "imageCredit": "採 2023 年電視動畫第一季。星野愛停在第 1 集巨蛋演唱會當天出門前，其他五人至第 11 集日本偶像音樂祭。頭像取自官網分集劇照，學生歲數依當時年級推算"
+  },
+  "kusuri": {
+    "title": "藥師少女的獨語",
+    "en": "The Apothecary Diaries",
+    "credit": "日向夏原作、TOHO animation STUDIO 與 OLM 製作的電視動畫",
+    "author": "日向夏",
+    "dialogues": true,
+    "count": 8,
+    "world": "ancient",
+    "category": "ancient",
+    "nation": "日本",
+    "students": [
+      "maomao",
+      "xiaolan",
+      "shisui"
+    ],
+    "profiles": {
+      "maomao": {
+        "cast": "悠木碧"
+      },
+      "jinshi": {
+        "cast": "大塚剛央"
+      },
+      "gaoshun": {
+        "cast": "小西克幸"
+      },
+      "gyokuyou": {
+        "cast": "種﨑敦美"
+      },
+      "lihua": {
+        "cast": "石川由衣"
+      },
+      "xiaolan": {
+        "cast": "久野美咲"
+      },
+      "shisui": {
+        "cast": "瀨戶麻沙美"
+      },
+      "lakan": {
+        "cast": "桐本拓哉"
+      }
+    },
+    "ageNotes": {
+      "maomao": "故事開篇 17 歲，第 29 集未重報歲數",
+      "jinshi": "登場時對外自稱 24 歲，實齡另有隱情",
+      "gaoshun": "約 36 至 37 歲（中日人物資料所列歲數有別）",
+      "gyokuyou": "故事開篇 19 歲，第 29 集未重報歲數",
+      "lihua": "原作人物資料列 23 歲，動畫當期未另確認",
+      "xiaolan": "原作初期約 14 歲，仍在後宮服役",
+      "shisui": "約 17 歲（依原作人物資料，當期未自述）",
+      "lakan": "成年，貓貓的父輩，確切歲數待核對"
+    },
+    "portraitFocus": {
+      "maomao": 50,
+      "jinshi": 41,
+      "gaoshun": 11,
+      "gyokuyou": 41,
+      "lihua": 79,
+      "xiaolan": 24,
+      "shisui": 83,
+      "lakan": 59
+    },
+    "sources": {
+      "maomao": "https://kusuriyanohitorigoto.jp/season1/episodes/img/1/1.jpg",
+      "jinshi": "https://kusuriyanohitorigoto.jp/season1/episodes/img/3/1.jpg",
+      "gaoshun": "https://kusuriyanohitorigoto.jp/season1/episodes/img/14/6.jpg",
+      "gyokuyou": "https://kusuriyanohitorigoto.jp/season1/episodes/img/2/2.jpg",
+      "lihua": "https://kusuriyanohitorigoto.jp/season1/episodes/img/22/6.jpg",
+      "xiaolan": "https://kusuriyanohitorigoto.jp/season2/episodes/img/26/5.jpg",
+      "shisui": "https://kusuriyanohitorigoto.jp/season2/episodes/img/25/1.jpg",
+      "lakan": "https://kusuriyanohitorigoto.jp/season1/episodes/img/16/5.jpg"
+    },
+    "labels": {
+      "maomao": "第 1 集・分集劇照 1",
+      "jinshi": "第 3 集・分集劇照 1",
+      "gaoshun": "第 14 集・分集劇照 6",
+      "gyokuyou": "第 2 集・分集劇照 2",
+      "lihua": "第 22 集・分集劇照 6",
+      "xiaolan": "第 26 集・分集劇照 5",
+      "shisui": "第 25 集・分集劇照 1",
+      "lakan": "第 16 集・分集劇照 5"
+    },
+    "imageCredit": "採電視動畫第一季至第二季第 29 集月精靈之舞。原作初期、對外自稱和推定歲數分列，不能一律視為當集實齡。頭像保留官網分集劇照"
   }
 }

@@ -410,6 +410,14 @@ try {
       ['official_spirited_chihiro','荻野千尋','10 歲'],
       ['official_spirited_haku','白龍','外表約 12 歲，白龍的實齡未明'],
       ['official_spirited_kaonashi','無臉男','身世及存在年數未明，沒有可換算的人類年齡'],
+      ['official_kusuri_maomao','貓貓','故事開篇 17 歲，第 29 集未重報歲數'],
+      ['official_kusuri_jinshi','壬氏','登場時對外自稱 24 歲，實齡另有隱情'],
+      ['official_kusuri_gaoshun','高順','約 36 至 37 歲（中日人物資料所列歲數有別）'],
+      ['official_kusuri_gyokuyou','玉葉妃','故事開篇 19 歲，第 29 集未重報歲數'],
+      ['official_kusuri_lihua','梨花妃','原作人物資料列 23 歲，動畫當期未另確認'],
+      ['official_kusuri_xiaolan','小蘭','原作初期約 14 歲，仍在後宮服役'],
+      ['official_kusuri_shisui','子翠','約 17 歲（依原作人物資料，當期未自述）'],
+      ['official_kusuri_lakan','羅漢','成年，貓貓的父輩，確切歲數待核對'],
       ['official_oshi_ai','星野愛','20 歲'],
       ['official_oshi_aqua','星野阿奎亞','高一，約 15 至 16 歲（依第一季學年推算）'],
       ['official_oshi_ruby','星野露比','高一，約 15 至 16 歲（依第一季學年推算）'],
@@ -568,7 +576,7 @@ try {
       }
       assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
       assert.equal(await page.locator('.card').count(),group.length);
-      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi'].includes(book)) {
+      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri'].includes(book)) {
         await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
         await shot('world-'+book);
       }
@@ -719,6 +727,21 @@ try {
         if (name==='白龍') assert.match(background,/記得|想起/);
         if (name==='無臉男') assert.match(background,/藥浴牌[\s\S]*青蛙[\s\S]*丸子[\s\S]*失去了借來的聲音/);
       }
+      if (book === 'kusuri') {
+        assert.match(excerpt,/第二季第 29 集/);
+        assert.doesNotMatch(excerpt,/第二季第 30 集|華瑞月|樓蘭妃|子氏一族|狩獵大會|二創語氣|對話示例/);
+        if (name === '貓貓') assert.match(background,/羅門[\s\S]*翡翠宮[\s\S]*祭禮[\s\S]*桃園/);
+        if (name === '壬氏') {
+          assert.match(ageText,/自稱 24 歲/);
+          assert.match(background,/識字[\s\S]*簪子[\s\S]*外廷[\s\S]*月精靈/);
+        }
+        if (name === '高順') assert.match(background,/城牆[\s\S]*器皿[\s\S]*馬閃[\s\S]*玻璃鏡/);
+        if (name === '玉葉妃') assert.match(background,/鈴麗[\s\S]*布條[\s\S]*紅娘[\s\S]*有孕/);
+        if (name === '梨花妃') assert.match(background,/皇子[\s\S]*白粉[\s\S]*內室[\s\S]*上級妃/);
+        if (name === '小蘭') assert.match(background,/洗衣處[\s\S]*髮簪[\s\S]*讀寫[\s\S]*子翠/);
+        if (name === '子翠') assert.match(background,/小貓[\s\S]*醫局[\s\S]*桃園[\s\S]*飛蛾/);
+        if (name === '羅漢') assert.match(background,/羅門[\s\S]*鳳仙[\s\S]*三年[\s\S]*象棋之約[\s\S]*梅梅/);
+      }
       if (book === 'oshi') {
         assert.doesNotMatch(excerpt,/第二季|東京刀劍|電影篇|二創語氣|對話示例/);
         if (name === '星野愛') {
@@ -833,7 +856,7 @@ try {
         if (name==='蘇菲') assert.match(background,/帽子店[\s\S]*老婆婆[\s\S]*早餐[\s\S]*王宮[\s\S]*花/);
         if (name==='卡西法') assert.match(background,/契約[\s\S]*蘇菲[\s\S]*煎早餐[\s\S]*搬家/);
       }
-      if (['jjk','aot','csm','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi'].includes(book)) {
+      if (['jjk','aot','csm','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri'].includes(book)) {
         assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
         assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
         if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
@@ -910,13 +933,13 @@ try {
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
     const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯'],['霍爾','流星'],['卡西法','流星'],['宮園薰','幼年就曾聽過']]);
-    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6]]) {
+    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6],['kusuri',8]]) {
       const entries = list.filter(c=>c.book===book);
       assert.equal(entries.length,count);
       for (const c of entries) {
         await page.goto(origin+'/roles/?work='+book+'&type=anime&read=story#'+c.id);
         await checkExcerpt(c.name,c.title);
-        if (['szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+        if (['szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
         await everything.click();
         await view(c.name);
         const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});
