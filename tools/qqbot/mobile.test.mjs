@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import {existsSync} from 'node:fs';
+import {html} from './build.mjs';
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
+const executablePath=process.env.CHROMIUM_PATH||(!existsSync(chromium.executablePath())&&existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined);
+const browser=await chromium.launch({executablePath});
+const page=await browser.newPage({viewport:{width:390,height:844},locale:'zh-TW',serviceWorkers:'block'});
+const origin='https://warmth.test',gateway='https://gate.test',issues=[];
+page.setDefaultTimeout(5500);
+page.on('pageerror',e=>issues.push(e.message));
+const shot=async name=>{if(process.env.QQ_SHOTS)await page.screenshot({path:process.env.QQ_SHOTS+'/'+name+'.png',fullPage:true})};
+const fitted=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+try{
+  await page.addInitScript(()=>{window.__wc={base:location.origin+'/relay'}});
+  await page.route('**/*',route=>{
+    const u=new URL(route.request().url());
+    if(u.origin===gateway){
+      if(u.pathname==='/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+      if(u.pathname==='/admin/api'){
+        const data=route.request().postDataJSON();
+        return route.fulfill({json:data?{app:data.app,role:data.role,callback:'https://gate.test/qq/example'}:{}});
+      }
+      return route.abort();
+    }
+    if(u.origin!==origin)return route.abort();
+    if(u.pathname==='/relay')return route.fulfill({json:{ok:true}});
+    const path=fileURLToPath(new URL('../..'+u.pathname,import.meta.url));
+    return existsSync(path)?route.fulfill({path,...(path.endsWith('.mjs')?{contentType:'text/javascript'}:{})}):route.fulfill({status:404});
+  });
+  await page.goto(origin+'/os/Connect.html#qq');
+  await page.waitForSelector('[data-a=qq-mcp]');await fitted();await shot('native');
+  await page.click('[data-a=qq-mcp]');
+  for(const [key,value] of Object.entries({transport:'http',name:'QQ Bot',url:'https://warmth-qq-gateway.yami0307.chatgpt.site/api/qq/mcp',ms:'60',dom:'chat',via:'relay',authType:'bearer'}))
+    assert.equal(await page.inputValue('#cnsf [name="'+key+'"]'),value,key);
+  for(const key of ['memSrc','memWrite'])assert.equal(await page.isChecked('[name="'+key+'"]'),false);
+  await page.fill('[name=auth]','wrong-token');
+  await page.click('[data-a=srv-save]');
+  assert.equal(await page.inputValue('[name=auth]'),'');
+  await page.goto(origin+'/qqbot/index.html');
+  await page.waitForSelector('#buttons button');
+  assert.equal(await page.locator('#buttons button').count(),24);
+  await fitted();await shot('panel');
+  await page.getByRole('button',{name:'簽到',exact:true}).click();
+  await page.getByText('簽到成功！',{exact:false}).waitFor();
+  await page.reload();
+  await page.getByRole('button',{name:'簽到',exact:true}).click();
+  await page.getByText('今天已簽到',{exact:false}).waitFor();
+  await page.click('#browse');await page.fill('#query','记忆搜索');
+  assert.equal(await page.locator('#results button').count(),1);
+  await page.click('#results button');assert.equal(await page.inputValue('#line'),'/記憶搜索 ');
+  await page.goto(gateway+'/');await page.waitForSelector('#app');
+  await fitted();await shot('credentials');
+  await page.fill('#app','123456789');await page.fill('#secret','dummy-secret');
+  await page.selectOption('#role',{index:1});await page.click('form button');
+  await page.waitForSelector('#callback');assert.equal(await page.inputValue('#secret'),'');
+  assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('dummy-secret')),false);
+  await page.setViewportSize({width:320,height:640});await fitted();
+  await page.goto(origin+'/qqbot/setup.html');await fitted();
+  assert.deepEqual(issues,[]);
+  console.log('Mobile QQ panel and management OK');
+}finally{await browser.close()}

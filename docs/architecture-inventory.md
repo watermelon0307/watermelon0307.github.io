@@ -9,7 +9,7 @@
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
 | warmth.* 鍵名或前綴 | 533 | 151 |
-| API 路徑或前綴 | 287 | 186 |
+| API 路徑或前綴 | 288 | 186 |
 | 建表語句中的表名 | 169 | 1 |
 | 常見介面函式名稱 | 10 | 9 |
 
@@ -161,7 +161,7 @@
 | [Clock](../os/Clock.dc.html) | 4 | 10 | 67 | 6 | 6 | 15 | 1 | 7 | 0 |
 | [Closet](../os/Closet.dc.html) | 8 | 7 | 206 | 23 | 7 | 97 | 3 | 7 | 0 |
 | [Components](../os/Components.dc.html) | 1 | 7 | 239 | 35 | 6 | 204 | 1 | 7 | 0 |
-| [Connect](../os/Connect.html) | 11 | 5 | 90 | 24 | 3 | 6 | 0 | 1 | 0 |
+| [Connect](../os/Connect.html) | 11 | 5 | 93 | 24 | 3 | 6 | 0 | 1 | 0 |
 | [Couple](../os/Couple.html) | 3 | 5 | 86 | 20 | 3 | 9 | 2 | 1 | 0 |
 | [Create](../os/Create.html) | 14 | 16 | 194 | 51 | 18 | 4 | 20 | 1 | 0 |
 | [Creator](../os/Creator.html) | 2 | 6 | 8 | 6 | 1 | 0 | 1 | 1 | 0 |

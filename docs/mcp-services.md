@@ -10,6 +10,7 @@
 | [百度地圖](https://github.com/baidu-maps/mcp) | `baidu` | 8806 | 服務端 AK |
 | [Fetcher](https://github.com/jae-jae/fetcher-mcp) | `fetcher` | 8801 | Node.js、Playwright Chromium |
 | [微信朋友圈](https://github.com/geminiwen/mcp-wechat-moments) | `wechat-moments` | 8804 | 已登入微信的 Mac、輔助使用權限 |
+| [QQBot 好友私訊（telppa）](qqbot.md) | `telppa-qqbot` | 8808 | 本機 NapCat 正向 WebSocket、登入帳號、允許的好友與兩組獨立 Token |
 | [QQ Bot](https://github.com/natsume37/qq-bot-mcp) | `qq-bot` | 8805 | QQ 開放平台機器人憑證 |
 | [麥當勞中國](https://mcp.mcd.cn/) | 麥當勞中國 | `https://mcp.mcd.cn/mcp-servers/mcd-mcp` | 麥當勞 MCP Token |
 | [滴滴出行](https://mcp.didichuxing.com/) | 滴滴出行 | `https://mcp.didichuxing.com/mcp-servers?key=` | 滴滴個人 MCP Key |
@@ -276,6 +277,11 @@ iLink Bot 的介面、操作電腦版微信的視窗，或第三方的 QQ 協定
   ```
   工具市集「微信電腦版（pywechat）」→ 一鍵新增（`http://localhost:8795/mcp`）。
 
+### QQBot 好友私訊（telppa/QQBot）
+
+參考 [Windows、macOS 與 Linux 設定步驟](qqbot.md)。這一台使用 [telppa/QQBot](https://github.com/telppa/QQBot) 的好友私訊介面，Windows 可直接載入上游 AutoHotkey 程式庫。也可用 Node.js 直連同一個 NapCat WebSocket。
+在本機設定後執行 `node tools/mcp-bridge/services.mjs telppa-qqbot`，到工具市集搜尋 `telppa`，選 **8808**。角色預設無法使用，傳送前需確認。群組管理請查看下方的 8796 服務。
+
 ### QQ（Xadeus-QQ-MCP ＋ NapCat）
 
 33 個工具：讀群／好友清單、最近訊息、等回覆、截聊天畫面（讀）；傳文字／圖片／語音／檔案、群公告、收回（每次確認）；
@@ -398,6 +404,7 @@ node tools/mcp-bridge/services.mjs godseye
 
 ## 驗證過什麼、沒驗過什麼
 
+- `node tools/mcp-bridge/qqbot.test.mjs` 使用本機 WebSocket 模擬 NapCat，驗證 HTTP 橋接、帳號與好友篩選、圖文私訊、取消、逾時與斷線重連。`connect.test.mjs` 在瀏覽器驗證市集、手動確認及角色權限。未使用真實 QQ 帳號，也未在 Windows 實測 AutoHotkey。
 - `services.mjs`：在沙盒裡用一台自己寫的假 stdio Server 測過：橋接器起得來、`initialize` 與 `tools/list` 正常、沒帶 token 回 401。
 - 四個倉庫的 README 與原始碼都讀過（傳輸方式、工具名、需要的憑證都照原始碼寫）。
 - 微信三台、QQ 一台的原始碼也讀過（只讀，沒執行）：工具名、說明、annotations、參數名抄在 `tools/mcp-bridge/fixtures/`，

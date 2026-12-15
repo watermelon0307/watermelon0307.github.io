@@ -127,11 +127,12 @@ p = plan(['godseye', '--token', 't'], { WARMTH_GODSEYE_DIR: dg, WARMTH_GODSEYE_A
 assert.ok(p.errors[0].includes('WARMTH_GODSEYE_API'), '只收 http(s)');
 
 // ---------- 獨立的工具資料夾、憑證與啟動參數 ----------
-const keys = ['fetcher', 'spotify', 'wechat-moments', 'qq-bot', 'baidu', 'xiaohongshu'];
+const keys = ['fetcher', 'spotify', 'wechat-moments', 'qq-bot', 'baidu', 'xiaohongshu', 'telppa-qqbot'];
 const setup = {
   PATH: '/usr/bin', WARMTH_BRIDGE_TOKEN: 'bridge-test', AUTO_PUBLISH: 'true',
   SPOTIFY_CLIENT_ID: 'spotify-id', SPOTIFY_CLIENT_SECRET: 'spotify-test', SPOTIFY_REDIRECT_URI: 'http://127.0.0.1:8888/callback',
   qq_bot_id: 'qq-id', qq_bot_appsecret: 'qq-test', BAIDU_MAPS_API_KEY: 'baidu-test', WARMTH_XIAOHONGSHU_TOKEN: 'xhs-test',
+  WARMTH_NAPCAT_TOKEN: 'napcat-test', WARMTH_QQ: '123456', WARMTH_QQ_FRIENDS: '54321, 98765',
   ASR_API_KEY: 'other-test', sessdata: 'bili-test', WARMTH_BILI_DIR: dir
 };
 const tools = mkdtempSync(join(tmpdir(), 'wmcp-'));
@@ -149,7 +150,7 @@ for (const [k, file] of Object.entries(entries)) {
 }
 p = plan([...keys, 'bili'], setup, 'darwin');
 assert.deepEqual(p.errors, []);
-const [fetcher, spotify, moments, qqBot, baidu, xiaohongshu, bili] = p.list;
+const [fetcher, spotify, moments, qqBot, baidu, xiaohongshu, telppa, bili] = p.list;
 const cmd = (s) => s.args.slice(s.args.indexOf('--') + 1);
 const py = (k) => join(setup[k], '.venv', 'bin', 'python');
 assert.deepEqual(cmd(fetcher), [process.execPath, join(setup.WARMTH_FETCHER_DIR, 'build', 'index.js')]);
@@ -164,9 +165,22 @@ assert.deepEqual(cmd(baidu).slice(0, 2), [py('WARMTH_BAIDU_DIR'), '-c']);
 assert.match(cmd(baidu)[2], /logging\.WARNING.*from mcp_server_baidu_maps import main; main\(\)/);
 assert.equal(cmd(xiaohongshu)[0], process.execPath);
 assert.ok(cmd(xiaohongshu)[1].endsWith(join('mcp-bridge', 'xiaohongshu.mjs')));
+assert.ok(cmd(telppa)[1].endsWith(join('mcp-bridge', 'qqbot.mjs')));
+assert.equal(bridgeEnv(telppa, setup).WARMTH_QQ, setup.WARMTH_QQ);
+const qqPlan = (extra, platform = 'win32') => plan(['telppa-qqbot'], { ...setup, ...extra }, platform);
+assert.match(qqPlan({ WARMTH_QQ: '' }).errors[0], /WARMTH_QQ/);
+assert.match(qqPlan({ WARMTH_QQ_FRIENDS: '54321,123456' }).errors[0], /WARMTH_QQ_FRIENDS/);
+assert.match(qqPlan({ WARMTH_NAPCAT_TOKEN: setup.WARMTH_BRIDGE_TOKEN }).errors[0], /不同/);
+assert.match(qqPlan({ WARMTH_NAPCAT_PORT: '3001@example.org' }).errors[0], /WARMTH_NAPCAT_PORT/);
+const ahk = { WARMTH_QQBOT_DIR: dir, WARMTH_AUTOHOTKEY: 'AutoHotkeyU64.exe' };
+assert.match(qqPlan(ahk, 'linux').errors[0], /Windows/);
+assert.match(qqPlan(ahk).errors[0], /NapCat.ahk/);
+mkdirSync(join(dir, 'Lib'));
+writeFileSync(join(dir, 'Lib', 'NapCat.ahk'), '');
+assert.deepEqual(qqPlan(ahk).list[0].env, ahk);
 for (const [i, k] of keys.entries()) {
   const s = p.list[i];
-  assert.equal(s.url, 'http://localhost:' + [8801, 8803, 8804, 8805, 8806, 8807][i] + '/mcp', k);
+  assert.equal(s.url, 'http://localhost:' + [8801, 8803, 8804, 8805, 8806, 8807, 8808][i] + '/mcp', k);
   const env = bridgeEnv(s, setup);
   assert.equal(env.PATH, setup.PATH);
   assert.equal(env.WARMTH_BRIDGE_TOKEN, setup.WARMTH_BRIDGE_TOKEN);
