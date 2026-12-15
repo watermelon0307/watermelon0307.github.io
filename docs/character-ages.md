@@ -1,10 +1,22 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 275 人。62 張卡列單一歲數，131 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 281 人。63 張卡列單一歲數，136 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [霍爾的移動城堡](https://watermelon0307.github.io/roles/?work=howl) · 3 位
+
+- **補充說明**　[霍爾](https://watermelon0307.github.io/roles/?work=howl#official_howl_howl)　日文電影作品條目列 27 歲，官網未列實齡
+- **補充說明**　[蘇菲](https://watermelon0307.github.io/roles/?work=howl#official_howl_sophie)　18 歲，受詛咒後一度呈現約 90 歲的外貌
+- **補充說明**　[卡西法](https://watermelon0307.github.io/roles/?work=howl#official_howl_calcifer)　火焰惡魔，存續時間未明
+
+## [神隱少女](https://watermelon0307.github.io/roles/?work=spirited) · 3 位
+
+- **卡片歲數**　[荻野千尋](https://watermelon0307.github.io/roles/?work=spirited#official_spirited_chihiro) 10 歲
+- **補充說明**　[白龍](https://watermelon0307.github.io/roles/?work=spirited#official_spirited_haku)　外表約 12 歲，白龍的實齡未明
+- **補充說明**　[無臉男](https://watermelon0307.github.io/roles/?work=spirited#official_spirited_kaonashi)　身世及存在年數未明，沒有可換算的人類年齡
 
 ## [鈴芽之旅](https://watermelon0307.github.io/roles/?work=szm) · 3 位
 

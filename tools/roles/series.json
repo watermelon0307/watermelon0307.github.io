@@ -2538,5 +2538,98 @@
       "daijin": "電影官網人物劇照・大臣"
     },
     "imageCredit": "三張頭像採用電影官網人物劇照。草太以人類外貌辨識，當前形態依神戶篇旅程標記"
+  },
+  "spirited": {
+    "title": "神隱少女",
+    "en": "Spirited Away",
+    "credit": "宮崎駿編劇、導演的吉卜力動畫電影",
+    "author": "宮崎駿",
+    "dialogues": true,
+    "count": 3,
+    "world": "fantasy",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "chihiro"
+    ],
+    "profiles": {
+      "chihiro": {
+        "cast": "柊瑠美"
+      },
+      "haku": {
+        "cast": "入野自由"
+      },
+      "kaonashi": {
+        "cast": "中村彰男"
+      }
+    },
+    "ageNotes": {
+      "haku": "外表約 12 歲，白龍的實齡未明",
+      "kaonashi": "身世及存在年數未明，沒有可換算的人類年齡"
+    },
+    "portraitFocus": {
+      "chihiro": 55,
+      "haku": 51,
+      "kaonashi": 46
+    },
+    "sources": {
+      "chihiro": "https://www.ghibli.jp/gallery/chihiro019.jpg",
+      "haku": "https://www.ghibli.jp/gallery/chihiro022.jpg",
+      "kaonashi": "https://www.ghibli.jp/gallery/chihiro020.jpg"
+    },
+    "labels": {
+      "chihiro": "吉卜力官網劇照 019",
+      "haku": "吉卜力官網劇照 022",
+      "kaonashi": "吉卜力官網劇照 020"
+    },
+    "imageCredit": "頭像採吉卜力官方網站公開的電影劇照。適用原站所述常識範圍內的使用條件"
+  },
+  "howl": {
+    "title": "霍爾的移動城堡",
+    "reveals": {
+      "howl": "霍爾年少時在星光落向大地的夜晚接住了一顆即將熄滅的流星。他將流星吞下，從胸前捧出了自己的心，火焰就附在那顆心上。從此卡西法得以繼續活著，霍爾的生命也與這團火緊緊相連。這一晚發生的事是他親歷的過去。此刻的蘇菲只知道兩人訂過契約，尚未看見這段往事。",
+      "calcifer": "卡西法原是即將殞滅的流星。年少的霍爾接住牠，以自己的心換來牠繼續存在的機會。爐裡的火焰和霍爾的生命從此無法分開看待。卡西法知道自己守著什麼，卻不能直說契約的關鍵。牠請蘇菲自行解開其中的祕密，此時還不知道她將怎麼做。"
+    },
+    "en": "Howl's Moving Castle",
+    "credit": "黛安娜・韋恩・瓊斯原著、宮崎駿執導的動畫電影",
+    "author": "宮崎駿",
+    "dialogues": true,
+    "count": 3,
+    "world": "fantasy",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [],
+    "profiles": {
+      "howl": {
+        "cast": "木村拓哉"
+      },
+      "sophie": {
+        "cast": "倍賞千恵子"
+      },
+      "calcifer": {
+        "cast": "我修院達也"
+      }
+    },
+    "ageNotes": {
+      "howl": "日文電影作品條目列 27 歲，官網未列實齡",
+      "sophie": "18 歲，受詛咒後一度呈現約 90 歲的外貌",
+      "calcifer": "火焰惡魔，存續時間未明"
+    },
+    "portraitFocus": {
+      "howl": 47,
+      "sophie": 73,
+      "calcifer": 51
+    },
+    "sources": {
+      "howl": "https://www.ghibli.jp/gallery/howl027.jpg",
+      "sophie": "https://www.ghibli.jp/gallery/howl021.jpg",
+      "calcifer": "https://www.ghibli.jp/gallery/howl012.jpg"
+    },
+    "labels": {
+      "howl": "吉卜力官網劇照 027",
+      "sophie": "吉卜力官網劇照 021",
+      "calcifer": "吉卜力官網劇照 012"
+    },
+    "imageCredit": "頭像採吉卜力官方網站公開的電影劇照。適用原站所述常識範圍內的使用條件"
   }
 }

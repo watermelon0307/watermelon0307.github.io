@@ -1127,3 +1127,27 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 岩戶鈴芽 | /avatars/szm-suzume.jpg | [電影官網人物劇照・岩戶鈴芽](https://suzume-tojimari-movie.jp/assets/images/ver3/character/image1.jpg) |
 | 宗像草太 | /avatars/szm-sota.jpg | [電影官網人物劇照・宗像草太](https://suzume-tojimari-movie.jp/assets/images/ver3/character/image2.jpg) |
 | 大臣 | /avatars/szm-daijin.jpg | [電影官網人物劇照・大臣](https://suzume-tojimari-movie.jp/assets/images/ver3/character/image3.jpg) |
+
+## 神隱少女｜吉卜力動畫電影
+
+[吉卜力電影資料](https://www.ghibli.jp/works/chihiro/)及 [GKIDS 故事介紹](https://gkids.com/films/spirited-away/)確認電影和聲優資料。[日文人物條目](https://ja.wikipedia.org/wiki/千と千尋の神隠し)及[中文條目](https://zh.wikipedia.org/wiki/神隱少女)記載千尋是 10 歲的小學生。白龍的 12 歲是外觀說明，無臉男沒有可靠歲數。採海原電鐵開往沼底、尚未見到錢婆婆的階段。心理及語氣為非官方詮釋。
+
+© 2001 Hayao Miyazaki/Studio Ghibli, NDDTM。原圖依[吉卜力劇照公告](https://www.ghibli.jp/info/013344/)和作品頁所述「常識の範囲でご自由にお使いください」收錄，僅以 CSS 設定頭像取景。圖片權利仍歸原權利人，不適用專案授權。
+
+| 人物 | 檔案 | 官方網站劇照 |
+|---|---|---|
+| 荻野千尋 | /avatars/spirited-chihiro.jpg | [吉卜力官網劇照 019](https://www.ghibli.jp/gallery/chihiro019.jpg) |
+| 白龍 | /avatars/spirited-haku.jpg | [吉卜力官網劇照 022](https://www.ghibli.jp/gallery/chihiro022.jpg) |
+| 無臉男 | /avatars/spirited-kaonashi.jpg | [吉卜力官網劇照 020](https://www.ghibli.jp/gallery/chihiro020.jpg) |
+
+## 霍爾的移動城堡｜吉卜力動畫電影
+
+[吉卜力電影資料](https://www.ghibli.jp/works/howl/)及 [GKIDS 故事介紹](https://gkids.com/films/howls-moving-castle/)確認電影範圍。參考[日文電影條目](https://ja.wikipedia.org/wiki/ハウルの動く城)所列霍爾 27 歲，官網未列，僅作時期說明。蘇菲 18 歲和受詛咒後的 90 歲外貌亦見[中文電影條目](https://zh.wikipedia.org/wiki/霍爾的移動城堡)。卡西法沒有可確認的實齡。採電影中搬家後的時間點，沒有併入原著後續設定。心理與語氣為非官方詮釋。
+
+© 2004 Diana Wynne Jones/Hayao Miyazaki/Studio Ghibli, NDDMT。原圖依[吉卜力劇照公告](https://www.ghibli.jp/info/013344/)和作品頁所述「常識の範囲でご自由にお使いください」收錄，僅以 CSS 設定頭像取景。圖片權利仍歸原權利人，不適用專案授權。
+
+| 人物 | 檔案 | 官方網站劇照 |
+|---|---|---|
+| 霍爾 | /avatars/howl-howl.jpg | [吉卜力官網劇照 027](https://www.ghibli.jp/gallery/howl027.jpg) |
+| 蘇菲 | /avatars/howl-sophie.jpg | [吉卜力官網劇照 021](https://www.ghibli.jp/gallery/howl021.jpg) |
+| 卡西法 | /avatars/howl-calcifer.jpg | [吉卜力官網劇照 012](https://www.ghibli.jp/gallery/howl012.jpg) |
