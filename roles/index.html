@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101925">
   <title>角色圖鑑｜餘溫 WARMTH</title>
   <meta name="description" content="翻閱餘溫的二創角色設定、原作經歷、人物關係與對話示例。依作品、角色名字、別名或標籤搜尋，免登入。">
-  <link rel="stylesheet" href="catalog.css?v=251">
-  <script src="catalog.js?v=252" defer></script>
+  <link rel="stylesheet" href="catalog.css?v=262">
+  <script src="catalog.js?v=262" defer></script>
 </head>
 <body>
   <header><a class="brand" href="../">餘溫 <span>WARMTH</span></a><a class="app" href="../">進入餘溫 ↗</a></header>
@@ -15,6 +15,11 @@
     <div class="intro"><h1>角色圖鑑</h1><span id="total"></span></div>
     <div class="note"><p>先選作品，也可以直接搜尋角色。二創內容含原作劇透。</p>
       <button id="guard" type="button" aria-pressed="false">隱藏劇透</button>
+    </div>
+    <div id="media" role="group" aria-label="作品類別" hidden>
+      <button type="button" data-type="">全部</button>
+      <button type="button" data-type="anime">動漫版</button>
+      <button type="button" data-type="game">遊戲版</button>
     </div>
     <div class="controls" role="search">
       <label><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>

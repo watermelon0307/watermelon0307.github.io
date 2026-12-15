@@ -24,18 +24,23 @@ const version = (await local('index.html')).toString().match(/name="yw-build" co
 const catalog = JSON.parse(await local('roles/catalog.json'));
 const recent = catalog.find(c => !c.brief)?.book;
 assert.match(recent, /^[a-z0-9_-]+$/);
+// 舊作品也會有整批改版。公開圖鑑以不帶版本參數的網址讀取每份設定集。
+const books = [...new Set(catalog.map(c => c.book))].map(book => {
+  assert.match(book, /^[a-z0-9_-]+$/);
+  return 'docs/characters-' + book + '.md';
+});
 const samples = catalog.filter(c => c.book === recent && c.avatar).map(c => {
   assert.match(c.avatar, /^\/avatars\/[\w.-]+$/);
   return c.avatar.slice(1);
 });
 const files = ['index.html', 'sw.js', 'ops/data/officials.json', 'index.app.js', 'warmth-os.js',
-  'roles/index.html', 'roles/catalog.js', 'roles/catalog.json', 'roles/catalog.css', 'roles/worlds.json', 'docs/characters-dali.md',
-  'docs/characters-kny.md', 'docs/characters-blackbutler.md', 'docs/characters-' + recent + '.md', ...samples,
+  'roles/index.html', 'roles/catalog.js', 'roles/catalog.json', 'roles/catalog.css', 'roles/worlds.json',
+  ...books, ...samples,
   'os/Library.html', 'os/hub.css', 'os/hub-data.js', 'os/hub-engine.js', 'os/hub-ui.js', 'os/hub-views.js', 'os/bridge.css'];
 async function verify(path) {
   const url = new URL(path, site);
   assert.equal(url.origin, new URL(site).origin);
-  url.searchParams.set('build', version);
+  if (!path.startsWith('docs/characters-')) url.searchParams.set('build', version);
   const res = await fetch(url, { credentials:'omit', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(30000) });
   assert.equal(res.status, 200, path + ' HTTP ' + res.status);
   const actual = Buffer.from(await res.arrayBuffer());
@@ -57,10 +62,13 @@ console.log('驗證 ' + site + ' 版本 ' + version);
 const pending = new Set(files);
 for (let i=0; i<12 && pending.size; i++) {
   if (i) await delay(25000);
-  for (const path of [...pending]) {
-    try { await verify(path); pending.delete(path); }
-    catch (e) { console.warn(path, e.message.slice(0,170)); }
+  const batch = [...pending];
+  for (let start = 0; start < batch.length; start += 4) {
+    await Promise.all(batch.slice(start, start+4).map(async path => {
+      try { await verify(path); pending.delete(path); }
+      catch (e) { console.warn(path, e.message.slice(0,170)); }
+    }));
   }
 }
 assert.equal(pending.size,0,'尚未讀到本次公開版本的檔案 ' + [...pending].join(', '));
-console.log('網站首頁、快取版本、角色索引、主程式、角色搜尋與抽查頭像均符合本次提交。');
+console.log('網站首頁、快取版本、角色索引、' + books.length + ' 部設定集、主程式、角色搜尋與抽查頭像均符合本次提交。');

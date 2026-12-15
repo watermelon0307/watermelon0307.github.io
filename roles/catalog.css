@@ -33,6 +33,10 @@ input::placeholder { color: var(--dim) }
 select { width: 30%; max-width: 300px }
 svg { width: 20px; flex: none; stroke: var(--dim); fill: none; stroke-width: 1.7 }
 .info { min-height: 56px }
+#media { display: flex; width: min(100%, 390px); margin-bottom: 18px; border-bottom: 1px solid var(--line) }
+#media button { flex: 1; min-height: 44px; color: var(--dim); border-bottom: 3px solid transparent }
+#media button:hover { color: var(--ink) }
+#media button[aria-pressed=true] { color: var(--gold); border-color: currentColor; font-weight: 600 }
 #editions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px }
 #editions button { padding:8px 15px; border:1px solid var(--line); border-radius:24px; font-size:14px; min-height:42px }
 #editions button[aria-pressed=true] { background:var(--gold); color:#142135; font-weight:600 }
@@ -50,6 +54,8 @@ svg { width: 20px; flex: none; stroke: var(--dim); fill: none; stroke-width: 1.7
 .caption { position: absolute; bottom: 0; left: 0; width: 100%; padding: 44px 14px 11px; background: linear-gradient(transparent,#101c2eeb 78%); color: white }
 .caption small { color: #e1e9f6; font-size: 13px }
 .caption h2 { font-size: 22px }
+.card-age { padding: 11px 13px 0; color: var(--gold); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere }
+.card-age + .tags { padding-top: 5px }
 .tags { font-size: 13px; color: #bee0fb; padding: 11px 13px; overflow-wrap: anywhere }
 .tags span { display: inline-block; margin-right: 9px }
 #more { display: block; background: #243852; padding: 12px 28px; border-radius: 24px; margin: 36px auto 0 }
@@ -94,6 +100,7 @@ nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bot
   #list { grid-template-columns: 1fr 1fr; gap: 14px 10px }
   .caption h2 { font-size: 19px }
   .caption { padding: 42px 10px 10px }
+  .card-age { padding: 9px 9px 0; font-size: 13px }
   .tags { padding: 9px }
   dialog { width: 100vw; height: 100vh; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0 }
 }
