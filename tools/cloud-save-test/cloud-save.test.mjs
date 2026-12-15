@@ -337,3 +337,20 @@ console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入
   device.lsApply(Object.fromEntries(keys.map(k => [k,'foreign'])))
   for (const key of keys) assert.equal(device.store.get(key),'local')
 }
+
+{
+  const privateKeys=['dc.tpl.same','warmth.bottle.wx','warmth.chargone.forum'];
+  const local=Object.fromEntries(privateKeys.map(key=>[key,'here']));
+  const shared={'warmth.bottle.v1':'my preferences','warmth.bottle.home1':'1'};
+  const device=make({...local,...shared});
+  assert.deepEqual({...device.lsExport()},shared);
+  const legacy=Object.fromEntries(privateKeys.map(key=>[key,'elsewhere']));
+  device.lsApply({...legacy,...shared,'warmth.bottle.v1':'updated'});
+  assert.equal(device.store.get('warmth.bottle.v1'),'updated');
+  device.lsApply({});
+  for(const key of privateKeys) assert.equal(device.store.get(key),'here');
+  const fresh=make({});
+  fresh.lsApply(legacy);
+  for(const key of privateKeys) assert.equal(fresh.store.has(key),false);
+  console.log('✓ 裝置快取與論壇待清理佇列留在原機，天氣瓶偏好與首次加入紀錄照常同步');
+}

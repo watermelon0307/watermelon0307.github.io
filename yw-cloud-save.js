@@ -29,7 +29,8 @@
   // 網易雲的登入通行證（warmth.ncm.auth，整個值就是憑證）
   // 工具的確認只在原裝置成立。舊備份不能恢復待執行參數、結果快取或提高權限。
   // 動態桌布、開場的自動降級取決於本機效能。保留使用者明確選的外觀設定。
-  const EXCL = /^(warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  // 編譯比對、即時天氣是裝置快取。待補刪的論壇操作不能在別台或還原後重播。
+  const EXCL = /^(dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
     'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理

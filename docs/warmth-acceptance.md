@@ -18,8 +18,8 @@
 | 05　失敗或取消不重複扣費 | 部分驗證 | [請求結算](../tools/relay-test/settlement.test.mjs)和[語音交易重放](verification/238-turbo/wallet/replay-after.json)在隔離環境通過。正式部署與對帳尚未執行。 |
 | 06　群聊角色隔離 | 已驗證 | [群聊結果](verification/238-turbo/group-after.json)與[角色記憶測試](../tools/check/group-memory.test.mjs)驗證指定角色、可讀記憶和回寫對象。模型長期扮演品質仍需人工評估。 |
 | 07　世界書防劇透 | 已驗證 | [章節及觸發規則](../tools/check/world.test.mjs)及[瀏覽器情境](../tools/perf-test/world.e2e.mjs)。驗證注入的內容，無法保證模型不會自行推測劇情。 |
-| 08　記憶修改與刪除同步 | 部分驗證 | [版本和角色邊界](verification/238-turbo/memory-after.json)、[向量索引](../tools/vec-test/vecmem.e2e.mjs)與[跨裝置版本](verification/238-turbo/sync/session-versions.json)。仍待正式環境兩台裝置端到端同步。 |
-| 09　帳號切換無殘留 | 部分驗證 | [本機隔離](../tools/check/account-storage.e2e.mjs)、[分頁寫入權移交](../tools/check/writer-handover.e2e.mjs)、[登出競態](../tools/cloud-save-test/session.e2e.mjs)。帳號分區本身不提供磁碟加密。 |
+| 08　記憶修改與刪除同步 | 已驗證 | [兩個獨立 Chromium 設定檔](verification/238-turbo/sync/profiles.json)雙向取回編輯、歷史和永久刪除，保留另一位角色的同文記憶。另測[版本與角色邊界](verification/238-turbo/memory-after.json)及[向量索引](../tools/vec-test/vecmem.e2e.mjs)。本機 PostgreSQL 配合測試物件儲存，正式服務及實機另驗。 |
+| 09　帳號切換無殘留 | 部分驗證 | [本機隔離](../tools/check/account-storage.e2e.mjs)、[分頁寫入權移交](../tools/check/writer-handover.e2e.mjs)、[登出競態](../tools/cloud-save-test/session.e2e.mjs)、[論壇清理中斷](../tools/moments-test/cleanup.test.mjs)已測。帳號分區本身不提供磁碟加密，實機與正式權杖仍待核對。 |
 | 10　切換主題 | 部分驗證 | [九套主題](verification/238-turbo/themes/checks.json)及[圖示與色調](verification/238-turbo/svg/regression.json)已走實際入口。尚未逐一比對所有角色專屬版面與全部主題組合。 |
 | 11　通話掛斷及資源回收 | 部分驗證 | [音訊與視訊](verification/238-turbo/calls/comparison.json)、[Live2D](verification/238-turbo/calls/live2d.json)涵蓋請求和資源釋放。實體麥克風、藍牙耳機及斷線重連待驗。 |
 | 12　遊戲異常中止後恢復 | 部分驗證 | [兩款棋社](verification/238-turbo/board-saves.json)包含落子、計時、結算和雙分頁。其他遊戲獨立規則及存檔仍須逐一覆核。 |
@@ -51,7 +51,7 @@
 | 16　低儲存空間 | 部分驗證 | 實際填滿隔離分頁配額並測[警示、恢復、切換帳號及新版本保護](verification/238-turbo/drafts/faults.json)，另測[朋友圈儲存失敗](verification/238-turbo/social/background.json)。尚未測系統磁碟整體空間不足。 |
 | 17　弱網與高延遲 | 部分驗證 | [本機伺服器限速及中斷](verification/238-turbo/network/reconnect.json)涵蓋固定延遲、上下載速率、離線、回連、續寫及存檔。瀏覽器節流下另有事件不一致，尚待實體行動網路和丟包率測量。 |
 | 18　閃退後恢復草稿 | 已驗證 | [Chromium 渲染程序崩潰](verification/238-turbo/drafts/faults.json)後同一分頁恢復私聊和群聊的最後一筆輸入。私聊走實際介面，群聊測共用儲存層。關閉分頁、作業系統強制終止和斷電不在這次驗證內。 |
-| 19　跨裝置同時修改 | 部分驗證 | [本機 PostgreSQL 版本競爭](verification/238-turbo/sync/session-versions.json)與瀏覽器工作階段已測，舊協定及正式服務仍需遷移與連機驗證。 |
+| 19　跨裝置同時修改 | 部分驗證 | [兩個隔離瀏覽器用戶端](verification/238-turbo/sync/profiles.json)同時以第 3 版提交，僅一筆進到第 4 版。另一端保留本機變更，確認取回後可撤銷，雲端版本不被覆寫。另測[資料庫併發](verification/238-turbo/sync/session-versions.json)。限本機通訊與新版協定，正式服務、實機及舊版相容性待驗。 |
 | 20　模型失敗與扣款重試 | 部分驗證 | [官方請求處理](../supabase/functions/llm/handler_test.ts)、[退款重放](verification/238-turbo/wallet/replay-after.json)及本機資料庫已測。未產生真實交易。 |
 
 ## 仍需優先處理

@@ -1,11 +1,8 @@
 // PG_BIN and PG_MODULE select the private PostgreSQL fixture. Runs the
 // complete save and history migrations on a new, socket-only cluster.
 import {strict as assert} from 'node:assert';
-import {readFile} from 'node:fs/promises';
-import {withPostgres} from '../relay-test/postgres-fixture.mjs';
+import {owner,other,withSaveDatabase} from './postgres-fixture.mjs';
 
-const owner='10000000-0000-4000-8000-000000000001';
-const other='10000000-0000-4000-8000-000000000002';
 const manifest=ch=>JSON.stringify({v:1,sig:ch.repeat(64),
   files:[{p:'sqlite:main',h:ch.repeat(64),n:1,z:0}]});
 const rpc=async(c,sql,args=[])=>(await c.query('select public.warmth_save_'+sql+' as result',args)).rows[0].result;
@@ -15,25 +12,7 @@ const del=(c,meta)=>rpc(c,"delete_version('origin',$1,$2)",[meta.rev,meta.update
 const get=c=>rpc(c,"get('origin')");
 const failed=pr=>assert.rejects(pr,/SAVE_CONFLICT/);
 
-await withPostgres([],async(admin,connect)=>{
-  // Only Supabase's external auth and storage contracts are supplied here.
-  await admin.query(`create schema storage;
-    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint);
-    create table storage.objects(bucket_id text,name text);
-    create function storage.foldername(text) returns text[] language sql stable as $$select string_to_array($1,'/')$$;
-    create or replace function auth.uid() returns uuid language sql stable as
-      $$select nullif(current_setting('warmth_test.owner',true),'')::uuid$$;`);
-  await admin.query('insert into auth.users(id) values ($1),($2)',[owner,other]);
-  const migration=async name=>admin.query(await readFile(
-    new URL('../../supabase/migrations/'+name+'.sql',import.meta.url),'utf8'));
-  await migration('20261206_warmth_cloud_save');
-  await migration('20261231_warmth_save_history');
-  const login=async uid=>{
-    const c=await connect();
-    await c.query("select set_config('warmth_test.owner',$1,false)",[uid]);
-    await c.query("set role authenticated");
-    return c;
-  };
+await withSaveDatabase(async({admin,login,migration,connect})=>{
   const a=await login(owner),b=await login(owner),isolated=await login(other);
   const original=await initial(a,'a');
   assert.equal(original.rev,1);

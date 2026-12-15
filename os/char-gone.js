@@ -24,41 +24,74 @@
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 空間不夠就算了 */ } }
 
   // ---------- 1. 論壇 ----------
-  function queue() { var q = lsGet(QKEY, []); return Array.isArray(q) ? q.filter(function (x) { return x && x.name && Date.now() - (x.at || 0) < MAX_AGE; }) : []; }
+  function queue(q = lsGet(QKEY, [])) {
+    return Array.isArray(q) ? q.filter(function (x) {
+      return x && typeof x.name === 'string' && x.name && Date.now() - (x.at || 0) < MAX_AGE;
+    }) : [];
+  }
   function cfgUrl() { var c = W.YOWEN_AUTH_CONFIG || {}; return String(c.supabaseUrl || '').replace(/\/+$/, ''); }
   function token() {
     var Y = W.YowenID;
     if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve('');
     return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (t) { return t || ''; }, function () { return ''; });
   }
-  var busy = false;
-  function flush() {
-    if (busy) return Promise.resolve(false);
-    var q = queue(), url = cfgUrl();
-    lsSet(QKEY, q);
-    if (!q.length || !url) return Promise.resolve(true);
-    busy = true;
-    return token().then(function (tk) {
-      if (!tk) return false;   // 沒登入：登入後再補
-      var left = [];
-      return q.reduce(function (p, x) {
-        return p.then(function () {
-          return fetch(url + '/functions/v1/llm/forum/purge-char', {
-            method: 'POST', cache: 'no-store',
+  // 取回舊存檔後，同名角色可能已經回來。只在原本的帳號及可寫分頁補送，
+  // 確認每一筆前再核對一次本機名單。未送出的工作繼續留在原裝置。
+  function subject(tk) {
+    try {
+      var payload = tk.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      return JSON.parse(atob(payload)).sub;
+    } catch (e) { return ''; }
+  }
+  var active = null;
+  function stop() {
+    if (active) active.abort();
+    active = null;
+  }
+  ['yw:owner-leaving', 'yw:writer-paused', 'yowen:logout'].forEach(function (event) {
+    document.addEventListener(event, stop);
+  });
+  async function flush() {
+    if (active) return false;
+    var owner = W.YWIdn, account = owner?.account, scope = owner?.scope;
+    function current() {
+      return owner && owner === W.YWIdn && owner.account === account && owner.scope === scope &&
+        owner.isCurrent?.() !== false && W.ywLock?.writable?.() !== false;
+    }
+    if (!current()) return false;
+    var raw = lsGet(QKEY, []), q = queue(raw), url = cfgUrl();
+    if (Array.isArray(raw) && raw.length !== q.length) lsSet(QKEY, q);
+    if (!q.length) return true;
+    if (!url || !owner.account || !W.__yuwenLocal?.ok) return false;
+    var ctl = active = new AbortController(), signal = ctl.signal;
+    try {
+      var tk = await token();
+      if (!tk || subject(tk) !== owner.account || !current() || signal.aborted) return false;
+      for (const item of q) {
+        if (!current() || signal.aborted) return false;
+        const timer = setTimeout(function () { ctl.abort(); }, 15000);
+        try {
+          const res = await fetch('/api/characters?view=labels', { signal: signal });
+          if (!res.ok) return false;
+          const labels = await res.json();
+          if (!Array.isArray(labels) || !current() || signal.aborted) return false;
+          if (labels.some(function (row) { return String(row.name || '').trim().slice(0, 24) === item.name; })) continue;
+          const matches = function (x) { return x.name === item.name && x.at === item.at; };
+          if (!queue().some(matches)) continue;
+          const reply = await fetch(url + '/functions/v1/llm/forum/purge-char', {
+            method: 'POST', cache: 'no-store', signal: signal,
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk },
-            body: JSON.stringify({ char_name: x.name })
-          }).then(function (r) {
-            // 200：刪好了；400：名字不合法，留著也沒用。其他（還沒登入、後端還沒更新、伺服器忙）下次再試
-            if (!(r.ok || r.status === 400)) left.push(x);
-          }, function () { left.push(x); });
-        });
-      }, Promise.resolve()).then(function () {
-        // 刪的時候可能又多了新的
-        var now = queue().filter(function (x) { return !q.some(function (y) { return y.name === x.name && y.at === x.at; }); });
-        lsSet(QKEY, left.concat(now));
-        return !left.length;
-      });
-    }).then(function (ok) { busy = false; return ok; }, function () { busy = false; return false; });
+            body: JSON.stringify({ char_name: item.name })
+          });
+          const invalid = reply.status === 400 && (await reply.json())?.code === 'FORUM_CHAR';
+          if (!current() || signal.aborted) return false;
+          // 只移除剛完成的那筆，不覆寫等待時加入或重新排程的項目。
+          if (reply.ok || invalid) lsSet(QKEY, queue().filter(function (x) { return !matches(x); }));
+        } finally { clearTimeout(timer); }
+      }
+      return queue().length === 0;
+    } catch (e) { return false; }
+    finally { if (active === ctl) active = null; }
   }
 
   // ---------- 2. 朋友圈（本機） ----------
@@ -96,8 +129,9 @@
     try { pruneMoments(slotKey(id, name)); } catch (e) { console.warn('[char-gone] moments', e); }
     try { pruneKeys(id); } catch (e) { /* 略過 */ }
     if (name && !opt.dup) {
+      name = name.slice(0, 24);
       var q = queue().filter(function (x) { return x.name !== name; });
-      q.push({ name: name.slice(0, 24), at: Date.now() });
+      q.push({ name: name, at: Date.now() });
       lsSet(QKEY, q);
       setTimeout(flush, 300);
     }

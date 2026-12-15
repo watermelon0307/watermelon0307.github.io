@@ -45997,15 +45997,23 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
       return c.json({ error: E.message }, 400);
     }
   }), i.post("/api/push/subscribe", async (c) => A.push ? (A.push.subscribe(await c.req.json()), c.json({ ok: true, count: A.push.count })) : c.json({ error: "push disabled" }, 400)), i.post("/api/push/prepare", async (c) => c.json(ywPushPrepare(A, await c.req.json().catch(() => ({}))))), i.post("/api/push/promise", async (c) => {
-    const b = await c.req.json().catch(() => ({})), P02 = b && b.promise && typeof b.promise == "object" ? b.promise : {}, P = {};
+    const b = await c.req.json().catch(() => ({})), P02 = b && b.promise && typeof b.promise == "object" ? b.promise : {}, P = Object.create(null);
     for (const k of Object.keys(P02).slice(0, 40)) {
       const p = P02[k];
       if (!p || typeof p != "object") continue;
       const j = A.db.get("SELECT id, run_at FROM jobs WHERE id = ? AND character_id = ? AND type = 'proactive' AND status = 'pending'", p.job, k);
       if (j) P[k] = { job: j.id, at: j.run_at };
     }
-    A.db.setSetting(ywPushKey, P);
-    return c.json({ ok: true, promised: Object.keys(P).length });
+    // 未開推播時也會收到清空請求。只在有效排程有變化時寫入，
+    // 避免重存整份 SQLite，或讓另一台正在確認的雲端存檔版本過期。
+    const keys = Object.keys(P);
+    const row = A.db.get("SELECT value FROM settings WHERE key = ?", ywPushKey);
+    const before = row ? st(row.value, null) : {};
+    const same = before && typeof before === "object" && !Array.isArray(before) &&
+      Object.keys(before).length === keys.length && keys.every(k =>
+        Object.hasOwn(before, k) && before[k]?.job === P[k].job && before[k].at === P[k].at);
+    if (!same) A.db.setSetting(ywPushKey, P);
+    return c.json({ ok: true, promised: keys.length });
   }), i.post("/api/push/test", async (c) => (await A.push?.send({ title: "餘溫", body: "推播設定成功！之後 TA 會在這裡找你。", url: "/" }), c.json({ ok: true }))), i.get("/api/providers/presets", (c) => c.json(qUA())), i.get("/api/providers", (c) => c.json({ providers: A.llm.views(), defaultId: A.llm.defaultId(), active: n(), groupIndependent:A.llm.get().ywSrc?.official===false })), i.post("/api/providers", async (c) => {
     const E = await c.req.json();
     if (E.kind !== "anthropic" && E.kind !== "openai") return c.json({ error: "kind 錯誤" }, 400);
