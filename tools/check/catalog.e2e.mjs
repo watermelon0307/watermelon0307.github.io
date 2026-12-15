@@ -139,6 +139,10 @@ try {
     }
     for (const [id, name, age] of [
       ['official_dinghai_chenxing','陳星','16 歲'],
+      ['official_hsl_shio','神戶鹽','8 歲'],
+      ['official_dn_light','夜神月','18 歲（動畫第 15 話推算）'],
+      ['official_yiren_baobao','馮寶寶','外貌約 18 歲，實際歲數不明'],
+      ['official_baiyao_moya','磨牙','小說出場描寫約 6 至 7 歲，動畫本篇歲數待核對'],
       ['official_vein','Vein','約 25 歲'],
       ['official_daki','墮姬','人類時期 13 歲']
     ]) {
@@ -146,6 +150,7 @@ try {
       await view(name,id === 'official_daki');
       assert.equal(await page.locator('#bio .age').innerText(),'年齡　' + age);
       if (name === '陳星') await shot('age');
+      if (name === '夜神月') await shot('period');
       await page.locator('#back').click();
     }
     const guard = page.locator('#guard');

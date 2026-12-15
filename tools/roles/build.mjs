@@ -80,6 +80,12 @@ function buildPack(series,pack) {
       fanNote:name+'出自'+(pack.credit||author+'原作')+'《'+title+'》。本卡為非官方二創，含劇情資訊。心理詮釋、數值、喜好延伸、與使用者的關係及台詞均為創作。劇照權利歸原權利人。',
       source:{type:pack.origins?.[key]||'anime',work:title,en},showcase:{traits:[['理性',rational],['幽默',humor],['共情',empathy],['直率',candor]],lexicon},data};
     Object.assign(card.showcase,{world:pack.world,selfIntro:intro,speaking:notes,boundary:guard});
+    // 外貌、其他篇章和推算值只供讀者參考，不能用來分級或當作角色當前的歲數。
+    const ageNote = pack.ageNotes?.[key];
+    if (ageNote) {
+      assert(!age && typeof ageNote === 'string' && ageNote.length <= 48, name + ' 年齡與時期說明重複或過長');
+      card.showcase.ageNote = ageNote;
+    }
     const profile=pack.profiles?.[key];
     if(profile){
       const {birthday,birthNote,height,blood,cast,zhCast}=profile;
@@ -116,6 +122,7 @@ function buildPack(series,pack) {
     assert(!cards.has(key) && !related.has(key)); cards.set(key,card);
   }
   assert.equal(cards.size,pack.count);
+  for (const key of Object.keys(pack.ageNotes || {})) assert(cards.get(key)?.showcase.ageNote, series + ' 年齡說明找不到角色 ' + key);
   assert(Object.keys(pack.imageFormats||{}).every(k=>cards.has(k)));
   assert(Object.keys(pack.profiles||{}).every(k=>cards.has(k)));
   assert(Object.keys(pack.pending||{}).every(k=>cards.has(k)));
@@ -159,7 +166,7 @@ function buildPack(series,pack) {
     const d=c.data;
     assert(d.circle.length>0,c.name);
     book.push('## '+c.name,c.avatar?(c.showcase.profile?.some(([label])=>label==='頭像來源')?'![角色圖](..':'![劇照](..')+c.avatar+')':'**待補頭像**　'+c.showcase.pendingAvatar+'。',d.tags.core.map(t=>'「'+t+'」').join(' ')+' · '+d.tags.contrast,
-      [d.gender,d.age&&d.age+' 歲',d.occupation,d.district].filter(Boolean).join(' · '),
+      [d.gender,c.showcase.ageNote || (d.age&&d.age+' 歲'),d.occupation,d.district].filter(Boolean).join(' · '),
       ...(c.showcase.profile?['**動畫人物資料**　'+[...(d.birthday?[['生日',d.birthday.split('-').map(Number).join(' 月 ')+' 日']]:[]),...c.showcase.profile].map(x=>x.join(' ')).join(' · ')]:[]),
       d.appearance,
       '### 故事背景',...d.background.split('\n'),'### 人格與內心',d.persona,d.secrets[0].text,

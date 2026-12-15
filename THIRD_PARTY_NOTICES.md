@@ -845,3 +845,18 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 屠麗 | /avatars/juan-tuli.jpg | [WeTV 第一季第 7 集](https://newpic.wetvinfo.com/vpic_cover/c0039vta42i/c0039vta42i_hz.jpg/1280) |
 | 奉眠 | /avatars/juan-fengmian.jpg | [WeTV 第一季第 12 集](https://newpic.wetvinfo.com/vpic_cover/f00409qsww4/f00409qsww4_hz.jpg/1280) |
 | 須靈犀 | /avatars/juan-lingxi.jpg | [WeTV 第一季第 14 集](https://newpic.wetvinfo.com/vpic_cover/b0040vmifbe/b0040vmifbe_hz.jpg/1280) |
+
+## 角色年齡與篇章核對（2026-12-15）
+
+數字沿用各卡採用的篇章。下列公開人物條目屬二手資料。學年、年齡推算、角色外貌及不同版本資料只供圖鑑閱讀，不寫入當前年齡欄。
+
+| 作品 | 核對依據與本卡範圍 |
+|---|---|
+| Happy Sugar Life | [日文人物資料](https://ja.wikipedia.org/wiki/ハッピーシュガーライフ)與[中文人物資料](https://zh.wikipedia.org/wiki/Happy_Sugar_Life)均列神戶鹽 8 歲。松坂砂糖只採高中生身分。 |
+| 死亡筆記 | [日本電視台劇情介紹](https://www.ntv.co.jp/deathnote/static/story.html)與[角色出生年月及第一部時序](https://ja.wikipedia.org/wiki/DEATH_NOTEの登場人物)。第 15 話為第二奇樂事件期間，依動畫版 2007 年春夏推算，夜神月生於 1989 年 2 月 28 日，已滿 18 歲。L 生於 1982 年 10 月 31 日，仍為 24 歲。彌海砂生於 1987 年 12 月 25 日，仍為 19 歲。 |
+| 元氣少女緣結神 | [主要人物與過去篇](https://ja.wikipedia.org/wiki/神様はじめました)提到桃園奈奈生的高二學年及巴衛五百多年前的經歷。後者是已知時間跨度。 |
+| 殺戮的天使 | [札克的人物記載](https://ja.wikipedia.org/wiki/殺戮の天使)只支持約數，人物履歷也未能證實精確年齡。 |
+| 天官賜福 | [人物及時間跨度](https://ja.wikipedia.org/wiki/天官賜福)區分謝憐初次與第三次飛升，以及花城以三郎樣貌現身的外觀。 |
+| 一人之下 | [馮寶寶的人物記載](https://zh.wikipedia.org/wiki/一人之下)只採外貌年齡。 |
+| 百妖譜 | [日文條目所列小說人物描述](https://ja.wikipedia.org/wiki/百妖譜)提供桃夭與磨牙的大致年齡，尚未核實動畫京師篇的確切歲數。 |
+| 靈契 | [第一季資料與人物](https://ja.wikipedia.org/wiki/スピリットパクト)及本專案[原設定集](docs/characters-lingqi.md)區分楊敬華生前歲數和影靈外貌。 |

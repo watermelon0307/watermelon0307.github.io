@@ -25,6 +25,10 @@
     "origins": {"asa": "manga"}
   },
   "kami": {
+    "ageNotes": {
+      "tomoe": "已有逾 500 年的經歷，確切歲數待核對",
+      "nanami": "高中二年級，確切歲數待核對"
+    },
     "title": "元氣少女緣結神",
     "en": "Kamisama Kiss",
     "author": "鈴木JULIETTA",
@@ -53,6 +57,11 @@
     }
   },
   "dn": {
+    "ageNotes": {
+      "light": "18 歲（動畫第 15 話推算）",
+      "l": "24 歲（動畫第 15 話推算）",
+      "misa": "19 歲（動畫第 15 話推算）"
+    },
     "title": "死亡筆記",
     "en": "Death Note",
     "author": "大場鶇與小畑健",
@@ -136,6 +145,9 @@
     "images": "https://neverland-anime.com/1st/assets/img/story/{ep}/scene_{number}.jpg"
   },
   "aod": {
+    "ageNotes": {
+      "zack": "約 20 歲，實際歲數不明"
+    },
     "title": "殺戮的天使", "en": "Angels of Death", "author": "真田まこと",
     "count": 6, "world": "weird", "chapters": true, "students": ["rachel", "eddie"],
     "images": "https://satsuriku.com/images/story/0{ep}/p_0{no}.jpg",
@@ -149,6 +161,9 @@
     }
   },
   "hsl": {
+    "ageNotes": {
+      "satou": "高中生，確切歲數待核對"
+    },
     "title": "Happy Sugar Life", "en": "Happy Sugar Life", "author": "鍵空とみやき",
     "count": 2, "world": "urban", "nation": "日本", "homeStyle": "japanese",
     "chapters": true, "students": ["satou", "shio"],
@@ -209,6 +224,10 @@
     }
   },
   "tgcf": {
+    "ageNotes": {
+      "xielian": "17 歲初次飛升，第三次飛升時已過約 800 年",
+      "huacheng": "三郎的少年外貌約 16 至 17 歲，非實際歲數"
+    },
     "title": "天官賜福",
     "en": "Heaven Official’s Blessing",
     "author": "墨香銅臭",
@@ -420,6 +439,9 @@
     }
   },
   "yiren": {
+    "ageNotes": {
+      "baobao": "外貌約 18 歲，實際歲數不明"
+    },
     "title": "一人之下",
     "en": "The Outcast / Hitori no Shita",
     "author": "米二",
@@ -1103,6 +1125,10 @@
     "imageCredit": "頭像取自嗶哩嗶哩《有獸焉》官方動畫的分集封面，保留原有片名字樣。配音採用動畫版名單"
   },
   "baiyao": {
+    "ageNotes": {
+      "taoyao": "小說出場描寫約 14 至 15 歲，動畫本篇歲數待核對",
+      "moya": "小說出場描寫約 6 至 7 歲，動畫本篇歲數待核對"
+    },
     "labels": {
       "2_2": "《京師篇》第 2 話〈拈花（下）〉第 2 張",
       "1_2": "《京師篇》第 1 話〈拈花（上）〉第 2 張",
@@ -1262,6 +1288,9 @@
     "imageCredit": "配音及劇情以動畫第一季為準，頭像取自嗶哩嗶哩官方分集與「高能速刷」片段封面，司空千落使用帶集數文字的第 23 集封面"
   },
   "lingqi": {
+    "ageNotes": {
+      "jinghua": "生前 23 歲，影靈為少年外貌"
+    },
     "labels": {
       "a10": "TheTVDB 收錄第二季第 11 集截圖",
       "a09": "TheTVDB 收錄第二季第 10 集截圖"

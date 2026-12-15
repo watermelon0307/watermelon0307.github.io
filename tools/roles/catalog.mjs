@@ -39,7 +39,9 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     const focus = pack.portraitFocus?.[key] ?? (side === 'left' ? 0 : side === 'right' ? 100 : 50);
     const age = card.data.age;
     if (age) assert(/^(?:約\s*)?\d{1,4}(?:\s*歲)?$/.test(age), name + ' 請確認可公開的歲數格式');
-    const ageText = hub.fanAge(card.id, age);
+    const note = !brief && card.showcase?.ageNote;
+    if (note) assert(section.includes(note), '公開設定集未列年齡說明 ' + name);
+    const ageText = hub.fanAge(card.id, age, note);
     rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [], ...(brief ? {brief:true} : {}),
       ...(ageText ? {ageText} : {}),
       tags: card.data.tags.core.filter(t => t !== title) });

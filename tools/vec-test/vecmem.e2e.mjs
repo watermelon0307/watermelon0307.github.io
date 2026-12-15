@@ -221,7 +221,7 @@ async function run(BR) {
     }), '動漫每張卡的編號、姓名及所屬作品與公開圖鑑相符');
     const ageErrors = await hf.evaluate(rows => rows.flatMap(row => {
       const c = YWHub.S.byId['off:' + row.id];
-      return c && YWHubData.fanAge(c.rid, c.age) === (row.ageText || '') && (c.age || !c.ageBand) ? [] : [row.name];
+      return c && YWHubData.fanAge(c.rid, c.age, c.ageNote) === (row.ageText || '') && (c.age || !c.ageBand) ? [] : [row.name];
     }), published);
     ok(!ageErrors.length,'動漫歲數與圖鑑逐張比對，沒有從小傳猜測年齡分組',ageErrors);
     const actual = await tiles.evaluateAll(all => all.map(b => [b.dataset.v,parseInt(b.querySelector('small').textContent)]));
@@ -290,7 +290,7 @@ async function run(BR) {
         const c=S.byId[id],r=S.raw[id];
         H.openDetail(id);
         contains(r.likes[0],id+' 喜好');
-        contains(YWHubData.fanAge(c.rid,c.age) || '本篇歲數待核對',id+' 年齡');
+        contains(YWHubData.fanAge(c.rid,c.age,c.ageNote) || '本篇歲數待核對',id+' 年齡');
         for(const [label,value] of r.showcase.profile||[])contains(value,id+' '+label);
         if(r.birthday)contains(r.birthday.split('-').map(Number).join(' 月 ')+' 日',id+' 生日');
         if(r.showcase.pendingAvatar){
