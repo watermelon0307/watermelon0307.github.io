@@ -2772,7 +2772,8 @@
       var local = added && added[0];
       // 引用：把被引用那則的伺服器 id 一起送出，TA 才知道你回的是哪一句（重新整理後引用也還在）
       // 多重引用帶 quoteIds（最多 5 則）；只引用選取的一段帶 quoteText（後端會核對是不是原文的一部分）
-      var body = { text: text };
+      // cid：這一則的編號。重送沿用同一個，後端看到同一個 cid 就不會再寫一次、也不會再請 TA 回一次（不重複扣虹幣）
+      var body = { text: text, cid: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
       var okId = function (x) { return /^m_[\w-]+$/.test(String(x || '')); };
       if (r && Array.isArray(r.sids) && r.sids.filter(okId).length > 1) body.quoteIds = r.sids.filter(okId).slice(0, 5);
       else if (r && okId(r.sid)) { body.quoteId = String(r.sid); if (r.part) body.quoteText = String(r.part).slice(0, 300); }

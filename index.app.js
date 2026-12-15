@@ -36217,6 +36217,11 @@ function ywMemoSave(e, convId, b) {
   }
   return { ok: true, saved, refused, character: ch.name };
 }
+// 送出去重：這段對話 24 小時內你送過、帶同一個 cid 的那一則（沒有就回 null）
+function ywSentByCid(e, convId, cid) {
+  const r = e.db.get("SELECT * FROM messages WHERE conversation_id = ? AND sender = 'user' AND created_at > ? AND meta LIKE ? ORDER BY created_at DESC LIMIT 1", convId, e.now().getTime() - 864e5, `%"cid":"${cid}"%`);
+  return r ? ea(r) : null;
+}
 function ywQuietOn(e, convId) {
   const r = e.db.get("SELECT settings FROM conversations WHERE id = ?", convId);
   return !!r && typeof r.settings == "string" && r.settings.includes('"quiet":true');
@@ -37538,7 +37543,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   r && e.db.setSetting(c1, e.now().getTime());
   ywSpaceAsk(t) && ywSpaceSet(e);
   const ywMn = ywMinorCheck(e, t);
-  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2 && xm2.fwd ? { fwd: xm2.fwd } : {} }, C = n ? Et(e, { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...I } }) : Et(e, { conversationId: A, sender: "user", content: t.slice(0, 4e3), kind: i, meta: I });
+  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2 && xm2.fwd ? { fwd: xm2.fwd } : {}, ...xm2 && xm2.cid ? { cid: xm2.cid } : {} }, C = n ? Et(e, { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...I } }) : Et(e, { conversationId: A, sender: "user", content: t.slice(0, 4e3), kind: i, meta: I });
   if (a.type === "group") {
     if (r) for (const m of a.members) await T3(e, m, "", { crisis: true }).catch((p) => console.error("[emotion]", p));
     return bQ(e, a).catch((m) => console.error("[group]", m)), C;
@@ -43655,8 +43660,14 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     // 引用：quoteId（一則）、quoteIds（多重引用，最多 5 則）、quoteText（只引用選取的一段，要是原文的一部分）
     const ywIds = Array.isArray(E.quoteIds) ? E.quoteIds : typeof E.quoteId == "string" ? [E.quoteId] : [], f = ywIds.some((x) => typeof x == "string" && /^m_[\w-]+$/.test(x)) ? { ids: ywIds, part: typeof E.quoteText == "string" ? E.quoteText : "" } : void 0;
     // replyAs：這一則想要 TA 怎麼回（給 TA 看畫面的「打字／說話」）。voice＝TA 接下來這一次回覆都用語音訊息；text＝都打字（5 分鐘內有效，用一次就清掉）
+    // 送出去重（12/15）：同一則（同一個 cid）重送時——第一次其實已經寫進去、只是回應沒回到畫面——直接回那一則，不再寫一次、不再請 TA 回覆（不重複扣虹幣）
+    const ywCid = typeof E.cid == "string" && /^[\w-]{8,64}$/.test(E.cid) ? E.cid : "";
+    if (ywCid) {
+      const ywDup = ywSentByCid(A, c.req.param("id"), ywCid);
+      if (ywDup) return c.json({ ...ywDup, dup: true });
+    }
     if (E.replyAs === "voice" || E.replyAs === "text") ywConvSet(A, c.req.param("id"), { replyVoice: { on: E.replyAs === "voice", until: A.now().getTime() + 5 * 6e4 } });   // text＝這次一定打字（不會隨機變語音）
-    return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch), ywWhOf(E.whisper), ywFw ? { fwd: ywFw.meta } : null));   // whisper：悄悄話（只影響 TA 這一次的回覆）
+    return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch), ywWhOf(E.whisper), ywFw || ywCid ? { ...ywFw ? { fwd: ywFw.meta } : {}, ...ywCid ? { cid: ywCid } : {} } : null));   // whisper：悄悄話（只影響 TA 這一次的回覆）
   }), i.post("/api/conversations/:id/typing", async (c) => {
     // 連發：你還在打字，TA 先別回（只有「自動」模式會等；最多從你上一則算起 20 秒）
     const E = await c.req.json().catch(() => ({}));
