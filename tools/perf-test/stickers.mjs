@@ -74,6 +74,8 @@ function quantiles(values){
 export async function verifyStickers({p,mf,c,errs,seed}) {
   const out={engine:p.context().browser().version(),count,seed,before,short,errors:errs};
   await mf.waitForFunction(()=>WOS.instance()?.__stkp);
+  out.deviceMemory=await mf.evaluate(()=>navigator.deviceMemory);
+  const limit=out.deviceMemory<=4?40:96;
   await mf.evaluate(({size})=>{
     const probe=window.probeGIF={issued:0,returned:0,revoked:0,alive:new Set(),peak:0,live:0,peakBytes:0,
       target:0,frames:[],frameActive:false,opens:0,paths:new Set(),reflows:0};
@@ -149,6 +151,11 @@ export async function verifyStickers({p,mf,c,errs,seed}) {
   await grid.waitFor();
   const geo=await grid.evaluate(el=>({h:el.clientHeight,total:el.scrollHeight,children:el.childElementCount}));
   console.log('geometry',geo);
+  const ranged=await mf.locator('.stk-range').count();
+  if(!before){
+    assert.equal(ranged,1);
+    assert.ok(out.open.cells<=55);
+  }
   out.geometry=geo;
   await mf.evaluate(()=>probeGIF.start());
   const stops=short?6:Math.min(155,Math.ceil((geo.total-geo.h)/(geo.h*.88)));
@@ -165,7 +172,7 @@ export async function verifyStickers({p,mf,c,errs,seed}) {
   if(!short)assert.equal(out.bottom.unique,count);
   if(!before){
     assert.ok(out.bottom.shown<50);
-    assert.ok(out.bottom.peak<=96);
+    assert.ok(out.bottom.peak<=limit);
     assert.equal(out.bottom.loaded-out.bottom.revoked,out.bottom.retained);
   }
   const last=mf.locator('.stkc[aria-label*="色點479"] i');
@@ -182,7 +189,10 @@ export async function verifyStickers({p,mf,c,errs,seed}) {
   out.hidden=await sample();
   if(!before)assert.equal(out.hidden.shown,0);
   await mf.evaluate(()=>window.dispatchEvent(new CustomEvent('wos:uncover')));
-  await mf.waitForFunction(()=>getComputedStyle(document.querySelector('.stkc[aria-label*="色點479"] i')).backgroundImage.includes('blob:'));
+  await mf.waitForFunction(()=>{
+    const el=document.querySelector('.stkc[aria-label*="色點479"] i');
+    return el && getComputedStyle(el).backgroundImage.includes('blob:');
+  });
   await frames(4);
   out.wake=await sample();
   await mf.locator('.stkp .stks input').fill('色點079');
@@ -210,7 +220,7 @@ export async function verifyStickers({p,mf,c,errs,seed}) {
   await mf.locator('.sp-ed').waitFor({state:'detached'});
   await mgr.locator('[data-x=close]:not(.xp-scrim)').first().click();
   await mgr.waitFor({state:'detached'});
-  if(!before)await mf.waitForFunction(()=>probeGIF.alive.size<=96,null,{timeout:12000});
+  if(!before)await mf.waitForFunction(n=>probeGIF.alive.size<=n,limit,{timeout:12000});
   out.closed=await sample();
   out.heapClosed=await heap();
   assert.equal(out.closed.shown,0);
@@ -222,9 +232,39 @@ export async function verifyStickers({p,mf,c,errs,seed}) {
   console.log('closed',out.closed,'reopened',out.reopened);
   if(!before){
     assert.ok(out.reopened.shown<50);
-    assert.ok(out.reopened.peak<=96);
+    assert.ok(out.reopened.peak<=limit);
     assert.ok(out.reopened.revoked>0);
     assert.ok(out.reopened.issued-out.closed.issued<50);
+  }
+  if(ranged){
+    const key=async (value,position)=>{
+      await p.keyboard.press(value);
+      await mf.waitForFunction(n=>document.activeElement?.dataset.position===String(n),position,{timeout:5000});
+      await frames(3);
+      const state=await grid.evaluate(el=>{
+        const view=el.getBoundingClientRect(),cell=el.querySelector(':focus').getBoundingClientRect();
+        return {inside:cell.top>=view.top-1&&cell.bottom<=view.bottom+1,buttons:el.querySelectorAll('.stkc').length};
+      });
+      assert.ok(state.inside&&state.buttons<=56,JSON.stringify(state));
+      return state;
+    };
+    const first=mf.locator('.stkc[aria-label*="色點000"]');
+    await first.focus();
+    out.keyboard=[await key('ArrowDown',7),await key('End',481),await key('ArrowLeft',480),
+      await key('Home',0),await key('ArrowRight',1),await key('ArrowRight',2)];
+    await first.hover();
+    await p.mouse.down();
+    try{
+      const dialog=mf.locator('.sp-ed [data-n]');
+      await dialog.waitFor({timeout:6000});
+      assert.equal(await dialog.inputValue(),'色點000');
+    }finally{await p.mouse.up();}
+    await mf.getByRole('button',{name:'取消編輯',exact:true}).click();
+    await mf.locator('.sp-ed').waitFor({state:'detached'});
+    out.held=true;
+    await first.click();
+    await mf.waitForFunction(()=>JSON.parse(localStorage.getItem('warmth.stk.mine.rec')||'[]')[0]==='gif_000',null,{timeout:6000});
+    out.chosen=await mf.evaluate(()=>JSON.parse(localStorage.getItem('warmth.stk.mine.rec'))[0]);
   }
   assert.equal(errs.length,0);
   return out;

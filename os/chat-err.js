@@ -159,7 +159,7 @@
       var k = keyOf(m);
       if (busy[k] || !m.turn) return;
       busy[k] = 'continue'; refresh();
-      W.api('/api/turns/' + encodeURIComponent(m.turn) + '/continue', { body: {} }).then(function () {
+      W.api('/api/turns/' + encodeURIComponent(m.turn) + '/continue', { body: { noticeId: m.sid } }).then(function () {
         // 後端先把這張卡拿掉（messages_removed），接著說的話會照常一則一則進來；萬一一直沒動靜，二十秒後按鈕回來
         setTimeout(function () { if (busy[k]) { delete busy[k]; refresh(); } }, 20000);
       }, function (e) { delete busy[k]; refresh(); flash('沒辦法繼續：' + (e && e.message ? e.message : '連線失敗')); });

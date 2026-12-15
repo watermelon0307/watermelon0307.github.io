@@ -14,7 +14,7 @@
 | 01　10,000 則訊息 | 已驗證 | [逐筆寫入與重開](verification/238-turbo/chat-insert.json)後共 10,001 則，含原本一則。另測[聊天室載入](verification/238-turbo/paired/chat1-after.json)。未發出一萬次模型請求。 |
 | 02　切換頁面 100 次 | 已驗證 | [反覆開關](verification/238-turbo/reopens/parked-chat.json)及[兩小時追蹤](verification/238-turbo/reopens/soak-41e2756c.json)包含文件數、節點、監聽器及回收後的 JavaScript 堆積。 |
 | 03　快速點擊及滑動 | 部分驗證 | [動效和視窗測試](../tools/perf-test/motion.e2e.mjs)、[切換配色](verification/238-turbo/themes/interaction-tests.json)涵蓋反向操作。仍需實機多指與系統返回手勢。 |
-| 04　生成途中斷線 | 部分驗證 | [串流](../tools/perf-test/stream.mjs)和[群聊](../tools/perf-test/group.mjs)涵蓋部分內容、停止及重試。實際供應商斷線後的續傳和結算待驗。 |
+| 04　生成途中斷線 | 已驗證 | [受控 TCP 斷線與本機存檔](verification/238-turbo/network/reconnect.json)確認已讀文字保留。另測[群聊](../tools/perf-test/group.mjs)和[串流中止](../tools/perf-test/stream.mjs)。真實供應商與費用結算另驗。 |
 | 05　失敗或取消不重複扣費 | 部分驗證 | [請求結算](../tools/relay-test/settlement.test.mjs)和[語音交易重放](verification/238-turbo/wallet/replay-after.json)在隔離環境通過。正式部署與對帳尚未執行。 |
 | 06　群聊角色隔離 | 已驗證 | [群聊結果](verification/238-turbo/group-after.json)與[角色記憶測試](../tools/check/group-memory.test.mjs)驗證指定角色、可讀記憶和回寫對象。模型長期扮演品質仍需人工評估。 |
 | 07　世界書防劇透 | 已驗證 | [章節及觸發規則](../tools/check/world.test.mjs)及[瀏覽器情境](../tools/perf-test/world.e2e.mjs)。驗證注入的內容，無法保證模型不會自行推測劇情。 |
@@ -37,19 +37,19 @@
 | 02　五位角色生成中持續輸入 | 已驗證 | [五間獨立對話同時串流](verification/238-turbo/five-streams/comparison.json)時每輪透過鍵盤插入文字 62 次，切回其他角色確認全文和草稿。另測[群聊發言限制及依賴](verification/238-turbo/group-after.json)。使用本機模型服務，未發出付費請求。 |
 | 03　長文生成中快速捲動 | 部分驗證 | [5,990 字前景回覆及四條背景串流](verification/238-turbo/five-streams/comparison.json)每輪 55 次捲輪輸入，保持相同訊息及偏移。幀間隔 P95 仍為 50 ms，最長 833.3 ms。待排查結尾長任務並驗證手機觸控。 |
 | 04　快速切換 20 次聊天室 | 已驗證 | [同一批 20 間對話各測兩輪](verification/238-turbo/drafts/rooms.json)，切換時不等捲動停止，回訪 40 次全數取回草稿和閱讀位置。另測[快取上限及回應隔離](../tools/perf-test/inbox.mjs)。 |
-| 05　斷線後恢復聊天 | 部分驗證 | [待送佇列](../tools/cloud-save-test/chat-queue.test.mjs)和[離線行為](../tools/check/offline.test.mjs)可重現，需補網路切換實測。 |
+| 05　斷線後恢復聊天 | 已驗證 | [離線、重新連線及手動續傳](verification/238-turbo/network/reconnect.json)同一訊息及版本接續，保留草稿、檢查重複請求及編輯分支。使用隔離 HTTP 端點。另測[待送佇列](../tools/cloud-save-test/chat-queue.test.mjs)。 |
 | 06　連續切換九套主題 | 已驗證 | [實際點擊與三個寬度](verification/238-turbo/themes/interaction-timings.json)涵蓋 108 次操作。 |
 | 07　同時五個視窗 | 已驗證 | [五個可見文件](verification/238-turbo/windows/comparison.json)可同時顯示和還原，操作一個視窗不重寫其他四窗的布局或重建文件。另測縮至手機尺寸。 |
 | 08　拖曳及縮放 | 部分驗證 | [連續拖曳、縮放和取消](../tools/perf-test/window-load.e2e.mjs)驗證 1,800 次移動、放開後 100 次位置提交。五窗長測幀間隔 P95 為 99.9 ms，仍需改善。 |
-| 09　大量 GIF 列表 | 部分驗證 | [480 張雙幀動圖](verification/238-turbo/stickers/comparison.json)驗證捲動、移除離屏背景、遮蔽喚回、編輯與重開。物件網址峰值 480 降為 92，捲動 P95 增至 33.3 ms。尚無 GPU 記憶體或解碼器停用量測。 |
+| 09　大量 GIF 列表 | 部分驗證 | [480 張動圖](verification/238-turbo/stickers/comparison.json)及[按範圍建立按鈕](verification/238-turbo/stickers/ranged.json)驗證重開、長按及鍵盤。首屏按鈕 482 降到 35，捲動 P95 為 16.8 ms，P99 尚有 66.6 ms。未量測 GPU 和離屏解碼器。 |
 | 10　反覆進出主題工坊 | 已驗證 | [編輯器生命週期](../tools/perf-test/studio-lifecycle.e2e.mjs)與[工坊回歸](verification/238-turbo/studio-after.json)。 |
 | 11　城市高密度場景 | 略過 | 新霓市不在本次範圍。 |
 | 12　城市地圖分區穿越 | 略過 | 同上。 |
 | 13　城市 NPC 模擬與社交任務 | 略過 | 同上。 |
-| 14　通話和背景同步並行 | 部分驗證 | 分別驗證[通話](verification/238-turbo/calls/regression.json)及同步流程。實機通話中持續傳輸檔案的延遲仍待驗證。 |
+| 14　通話和背景同步並行 | 部分驗證 | [通話中同步 2 MiB 附件](verification/238-turbo/calls/sync.json)測過文字通話、浮窗、檔案去重與掛斷後復原。實機雙向語音和正式雲端仍需驗證。 |
 | 15　持續兩小時回收 | 已驗證 | [第一輪](verification/238-turbo/reopens/soak-41e2756c.json)與[第二輪](verification/238-turbo/reopens/soak-729fe61a.json)各完成 360 次開關視窗，均無頁面錯誤。仍需改善重負載下的操作延遲。 |
 | 16　低儲存空間 | 部分驗證 | 實際填滿隔離分頁配額並測[警示、恢復、切換帳號及新版本保護](verification/238-turbo/drafts/faults.json)，另測[朋友圈儲存失敗](verification/238-turbo/social/background.json)。尚未測系統磁碟整體空間不足。 |
-| 17　弱網與高延遲 | 部分驗證 | 已測延遲回覆、取消及重試。需固定頻寬、延遲、丟包和回連時點量測。 |
+| 17　弱網與高延遲 | 部分驗證 | [本機伺服器限速及中斷](verification/238-turbo/network/reconnect.json)涵蓋固定延遲、上下載速率、離線、回連、續寫及存檔。瀏覽器節流下另有事件不一致，尚待實體行動網路和丟包率測量。 |
 | 18　閃退後恢復草稿 | 已驗證 | [Chromium 渲染程序崩潰](verification/238-turbo/drafts/faults.json)後同一分頁恢復私聊和群聊的最後一筆輸入。私聊走實際介面，群聊測共用儲存層。關閉分頁、作業系統強制終止和斷電不在這次驗證內。 |
 | 19　跨裝置同時修改 | 部分驗證 | [本機 PostgreSQL 版本競爭](verification/238-turbo/sync/session-versions.json)與瀏覽器工作階段已測，舊協定及正式服務仍需遷移與連機驗證。 |
 | 20　模型失敗與扣款重試 | 部分驗證 | [官方請求處理](../supabase/functions/llm/handler_test.ts)、[退款重放](verification/238-turbo/wallet/replay-after.json)及本機資料庫已測。未產生真實交易。 |

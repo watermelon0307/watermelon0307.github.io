@@ -1,0 +1,604 @@
+{
+  "build": "2026-12-15turboz3-mt1-push1",
+  "sha256": {
+    "index.app.js": "aaeafdda23602e7d8e9a25933b2042d2b511fbc9c4a663719fb5801759de637b",
+    "index.html": "60a99a05f539cc164256465d55ce8a15c2044fa31d379e1225b9fd656359d7d9",
+    "os/Main.dc.html": "639a02910170317be69a9be45ab53cb86a3f70ce49472f5306027fc91bf29f25",
+    "os/chat-err.js": "bd6917f69ae6bd041fc467f2d6f35dfbc23d82552f215303f7724372a5af8b95",
+    "os/stk-plus.js": "fb83d0ba1c65448d569f6728a45edaa8877e96e4d27260a429adc6d1402be347",
+    "sw.js": "93e8012a3ed928bef9e997b30d1ac43a07d7e0d15337b863f6c7056324fc11df",
+    "tools/call-test/call.e2e.mjs": "a002f0a78f2c8dbe6ef7655c30921b9d781e71d151c4579b7c6a7f649d5adac6",
+    "tools/call-test/sync.mjs": "37e3925b93df3fa7ced37fe7f8689937573f71a87dffe78b32340b817cc70fc4",
+    "tools/perf-test/network.mjs": "002f74bd73a6390d89c662930820ed33601a66db2b369d51a8842634b186ef5c",
+    "tools/perf-test/perf.mjs": "df31c6422abb7c32459ec2eef9cc24c45a01454d67d348f6602a029721766bcb",
+    "tools/perf-test/stickers.mjs": "0a5e75df29e5a5b901842fb630ad26ab93148b876fcf12758b2e947805f24173"
+  },
+  "unitExitCodes": {
+    "tasks.test.mjs": 0,
+    "runtime.test.mjs": 0,
+    "weather.test.mjs": 0,
+    "home-ready.test.mjs": 0,
+    "theme-documents.test.mjs": 0,
+    "bottle-store.test.mjs": 0,
+    "account-storage.test.mjs": 0,
+    "diagnostics.test.mjs": 0,
+    "offline.test.mjs": 0,
+    "world.test.mjs": 0,
+    "world-hits.test.mjs": 0,
+    "group-turns.test.mjs": 0,
+    "group-memory.test.mjs": 0,
+    "chat-quality.test.mjs": 0,
+    "branch-rows.test.mjs": 0,
+    "cycle.test.mjs": 0,
+    "library-release.test.mjs": 0,
+    "publication.test.mjs": 0,
+    "chat-queue.test.mjs": 0,
+    "cloud-save.test.mjs": 0,
+    "summary.test.mjs": 0,
+    "transfer.test.mjs": 0,
+    "portrayals.test.mjs": 0,
+    "engine.test.mjs": 0,
+    "order.test.mjs": 0,
+    "l2d-emotion.test.js": 0,
+    "yw-stage-drivers.test.js": 0,
+    "resources.test.mjs": 0,
+    "restore-login.test.mjs": 0,
+    "settlement.test.mjs": 0,
+    "yw-relay.test.mjs": 0,
+    "automatic.test.mjs": 0,
+    "schedule-gate.test.mjs": 0,
+    "messages.test.mjs": 0,
+    "recall.test.mjs": 0,
+    "board-save.test.mjs": 0
+  },
+  "pairedNetworkExitCodes": {
+    "base": 0,
+    "normal": 0,
+    "echo": 0,
+    "edited": 0,
+    "english": 0,
+    "repeat": 0
+  },
+  "browserExitCodes": {
+    "call-sync": 0,
+    "network": 0,
+    "stickers": 0
+  },
+  "integration": {
+    "call-sync": {
+      "sampleBytes": 2097152,
+      "versions": [
+        {
+          "rev": 1,
+          "checkedFiles": 4,
+          "dbBytes": 761856,
+          "ms": 3962
+        },
+        {
+          "rev": 2,
+          "checkedFiles": 4,
+          "dbBytes": 761856,
+          "ms": 8231
+        },
+        {
+          "rev": 3,
+          "checkedFiles": 4,
+          "dbBytes": 761856,
+          "ms": 15221
+        }
+      ],
+      "unexpected": [],
+      "transferred": 2178993,
+      "largeTransfers": 1,
+      "engine": "156.0.8078.79",
+      "receivedWhenPaused": 64721,
+      "uploadStartedMs": 990,
+      "callReplyMs": 1439,
+      "during": {
+        "active": true,
+        "recorded": "active",
+        "syncing": true
+      },
+      "minimized": true,
+      "frames": {
+        "n": 151,
+        "p50": 16.7,
+        "p95": 83.3,
+        "p99": 166.7,
+        "max": 233.4
+      },
+      "restored": [
+        {
+          "status": "active",
+          "userLines": 0,
+          "replies": 0
+        },
+        {
+          "status": "ended",
+          "userLines": 1,
+          "replies": 1
+        }
+      ]
+    },
+    "network": {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "edited": false,
+      "echo": false,
+      "english": false,
+      "net": {
+        "latency": 280,
+        "downloadThroughput": 32768,
+        "uploadThroughput": 16384,
+        "scope": "loopback SSE payload"
+      },
+      "elapsed": {
+        "inputToFirstText": 2978,
+        "secondChunkToText": 61,
+        "disconnectToIdle": 78,
+        "reconnect": 11,
+        "requestToResumed": 1064
+      },
+      "errors": [],
+      "offlineAtCut": true,
+      "offline": {
+        "messages": 1,
+        "notices": 1,
+        "actions": [
+          "continue",
+          "retry"
+        ],
+        "original": 1
+      },
+      "concurrent": {
+        "status": 200,
+        "joined": true
+      },
+      "recovered": {
+        "bubbles": 1,
+        "reply": "往山上去時，我看見山坡上一片發亮的雲。",
+        "sameId": true,
+        "uniqueTurns": 1,
+        "sameVariant": true,
+        "userCount": 1,
+        "noticeCount": 0,
+        "draftIntact": true,
+        "requests": [
+          {
+            "continuing": false,
+            "containsTail": false
+          },
+          {
+            "continuing": true,
+            "containsTail": true
+          }
+        ],
+        "networkEvents": [
+          "offline",
+          "online"
+        ]
+      },
+      "requests": [
+        {
+          "data": [
+            [
+              300,
+              135
+            ],
+            [
+              370,
+              117
+            ]
+          ],
+          "headersMs": 296,
+          "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+        },
+        {
+          "data": [
+            [
+              292,
+              114
+            ],
+            [
+              306,
+              126
+            ],
+            [
+              325,
+              226
+            ]
+          ],
+          "headersMs": 288,
+          "complete": 311
+        }
+      ],
+      "readers": [
+        {
+          "bytes": 252,
+          "ended": false,
+          "aborted": false,
+          "failed": "TypeError"
+        },
+        {
+          "bytes": 466,
+          "ended": true,
+          "aborted": false
+        }
+      ],
+      "resumeBytes": 466,
+      "staleStatus": 409,
+      "durable": true
+    },
+    "stickers": {
+      "engine": "156.0.8078.79",
+      "count": 480,
+      "seed": {
+        "fileBytes": 13961,
+        "checkedFrames": 2,
+        "width": 96,
+        "height": 96
+      },
+      "before": false,
+      "short": false,
+      "errors": [],
+      "deviceMemory": 16,
+      "heapStart": {
+        "used": 42964368,
+        "backing": 31935778
+      },
+      "firstMs": 1523,
+      "open": {
+        "cells": 35,
+        "shown": 13,
+        "inView": 13,
+        "issued": 15,
+        "unique": 15,
+        "loaded": 15,
+        "retained": 15,
+        "bytes": 209415,
+        "peak": 15,
+        "peakBytes": 209415,
+        "revoked": 0
+      },
+      "geometry": {
+        "h": 208,
+        "total": 6994,
+        "children": 1
+      },
+      "frame": {
+        "n": 186,
+        "p50": 16.7,
+        "p95": 33.3,
+        "p99": 66.8,
+        "max": 116.8
+      },
+      "intervals": [
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        33.3,
+        50,
+        16.7,
+        16.6,
+        66.7,
+        33.3,
+        16.7,
+        16.7,
+        16.7,
+        49.9,
+        66.8,
+        16.5,
+        33.4,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        50,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        50.1,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        33.3,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        33.4,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.8,
+        16.5,
+        16.8,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        116.8,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.8,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.8,
+        33.3,
+        16.6,
+        16.7,
+        16.6,
+        16.8,
+        16.6,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.6,
+        16.8,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        33.3,
+        16.7,
+        16.6,
+        16.8,
+        16.6,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.6,
+        16.7,
+        16.7,
+        16.7,
+        16.6,
+        16.7,
+        16.6,
+        16.8,
+        16.6,
+        16.7,
+        16.6,
+        16.7,
+        16.7,
+        16.6,
+        16.7
+      ],
+      "bottom": {
+        "cells": 27,
+        "shown": 12,
+        "inView": 12,
+        "issued": 480,
+        "unique": 480,
+        "loaded": 480,
+        "retained": 89,
+        "bytes": 1242529,
+        "peak": 92,
+        "peakBytes": 1284412,
+        "revoked": 391
+      },
+      "hidden": {
+        "cells": 27,
+        "shown": 0,
+        "inView": 0,
+        "issued": 480,
+        "unique": 480,
+        "loaded": 480,
+        "retained": 89,
+        "bytes": 1242529,
+        "peak": 92,
+        "peakBytes": 1284412,
+        "revoked": 391
+      },
+      "wake": {
+        "cells": 27,
+        "shown": 12,
+        "inView": 12,
+        "issued": 480,
+        "unique": 480,
+        "loaded": 480,
+        "retained": 89,
+        "bytes": 1242529,
+        "peak": 92,
+        "peakBytes": 1284412,
+        "revoked": 391
+      },
+      "filtered": {
+        "cells": 1,
+        "shown": 1,
+        "inView": 1,
+        "issued": 481,
+        "unique": 480,
+        "loaded": 481,
+        "retained": 90,
+        "bytes": 1256490,
+        "peak": 92,
+        "peakBytes": 1284412,
+        "revoked": 391
+      },
+      "manager": {
+        "cells": 480,
+        "shown": 12,
+        "inView": 12,
+        "issued": 494,
+        "unique": 480,
+        "loaded": 494,
+        "retained": 72,
+        "bytes": 1005192,
+        "peak": 92,
+        "peakBytes": 1284412,
+        "revoked": 422
+      },
+      "closed": {
+        "cells": 0,
+        "shown": 0,
+        "inView": 0,
+        "issued": 494,
+        "unique": 480,
+        "loaded": 494,
+        "retained": 72,
+        "bytes": 1005192,
+        "peak": 92,
+        "peakBytes": 1284412,
+        "revoked": 422
+      },
+      "heapClosed": {
+        "used": 45225032,
+        "backing": 31953818
+      },
+      "reopened": {
+        "cells": 35,
+        "shown": 13,
+        "inView": 13,
+        "issued": 494,
+        "unique": 480,
+        "loaded": 494,
+        "retained": 72,
+        "bytes": 1005192,
+        "peak": 92,
+        "peakBytes": 1284412,
+        "revoked": 422
+      },
+      "keyboard": [
+        {
+          "inside": true,
+          "buttons": 35
+        },
+        {
+          "inside": true,
+          "buttons": 27
+        },
+        {
+          "inside": true,
+          "buttons": 27
+        },
+        {
+          "inside": true,
+          "buttons": 36
+        },
+        {
+          "inside": true,
+          "buttons": 36
+        },
+        {
+          "inside": true,
+          "buttons": 36
+        }
+      ],
+      "held": true,
+      "chosen": "gif_000"
+    }
+  },
+  "earlierSoak": {
+    "commit": "bb672d1b34c1a529256d8e5d7862165839962303",
+    "complete": false,
+    "cause": "Cloud execution environment reinitialized. No samples appended from any other session.",
+    "lastSample": {
+      "opens": 240,
+      "sec": 4800.9,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 41.77,
+      "documents": 63,
+      "nodes": 27570,
+      "listeners": 2191,
+      "taskSeconds": 1052.92
+    }
+  }
+}

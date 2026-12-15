@@ -1,0 +1,1277 @@
+{
+  "before": "b25918d3828059de9c33ab690b2d4a6a78a5e241",
+  "conditions": "Chromium 156, loopback HTTP SSE. The Node test endpoint paces request and response payloads and adds 280 ms before headers. DevTools monotonic timestamps measure actual network events. Network offline plus forced TCP interruption before completion. No real provider account or charge. Other Chromium tests and a desktop soak ran alongside. Input-to-first includes turn preparation. Resume duration includes an extra duplicate request on the new version. No performance claims from single runs.",
+  "sha256": {
+    "index.app.js": "aaeafdda23602e7d8e9a25933b2042d2b511fbc9c4a663719fb5801759de637b",
+    "os/chat-err.js": "bd6917f69ae6bd041fc467f2d6f35dfbc23d82552f215303f7724372a5af8b95",
+    "tools/perf-test/perf.mjs": "df31c6422abb7c32459ec2eef9cc24c45a01454d67d348f6602a029721766bcb",
+    "tools/perf-test/network.mjs": "002f74bd73a6390d89c662930820ed33601a66db2b369d51a8842634b186ef5c"
+  },
+  "note": "CDP throttling sometimes reported ERR_ABORTED despite a clean, complete application read. Three diagnostic batches are listed separately and excluded from comparison. The final paired runs used server-side traffic pacing with all client assertions intact, including received byte counts, end of body, durable SQLite and successful network completion. The CDP discrepancy remains unresolved.",
+  "otherDiagnostics": {
+    "browserThrottlingWithRouting": {
+      "normal": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                435,
+                135
+              ],
+              [
+                485,
+                117
+              ]
+            ],
+            "headersMs": 398,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                441,
+                114
+              ],
+              [
+                454,
+                352
+              ]
+            ],
+            "headersMs": 424,
+            "failed": "net::ERR_ABORTED"
+          }
+        ]
+      },
+      "edited": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                421,
+                135
+              ],
+              [
+                565,
+                117
+              ]
+            ],
+            "headersMs": 386,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                377,
+                114
+              ],
+              [
+                462,
+                352
+              ]
+            ],
+            "headersMs": 374,
+            "failed": "net::ERR_ABORTED"
+          }
+        ]
+      },
+      "echo": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                395,
+                135
+              ],
+              [
+                461,
+                117
+              ]
+            ],
+            "headersMs": 373,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                446,
+                114
+              ],
+              [
+                454,
+                319
+              ]
+            ],
+            "headersMs": 445,
+            "failed": "net::ERR_ABORTED"
+          }
+        ]
+      },
+      "english": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                585,
+                119
+              ],
+              [
+                782,
+                112
+              ]
+            ],
+            "headersMs": 430,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                401,
+                112
+              ],
+              [
+                421,
+                337
+              ]
+            ],
+            "headersMs": 387,
+            "failed": "net::ERR_ABORTED"
+          }
+        ]
+      },
+      "base": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                384,
+                135
+              ],
+              [
+                413,
+                117
+              ]
+            ],
+            "headersMs": 354,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                384,
+                114
+              ],
+              [
+                406,
+                352
+              ]
+            ],
+            "headersMs": 376,
+            "failed": "net::ERR_ABORTED"
+          }
+        ]
+      },
+      "repeat": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                437,
+                135
+              ],
+              [
+                498,
+                117
+              ]
+            ],
+            "headersMs": 413,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                386,
+                114
+              ],
+              [
+                400,
+                352
+              ]
+            ],
+            "headersMs": 383,
+            "failed": "net::ERR_ABORTED"
+          }
+        ]
+      }
+    },
+    "browserThrottlingWithoutRouting": {
+      "normal": {
+        "exitCode": 0,
+        "requests": [
+          {
+            "data": [
+              [
+                411,
+                135
+              ],
+              [
+                468,
+                117
+              ]
+            ],
+            "headersMs": 383,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                394,
+                114
+              ],
+              [
+                431,
+                352
+              ]
+            ],
+            "headersMs": 393,
+            "complete": 432
+          }
+        ]
+      },
+      "base": {
+        "exitCode": 0,
+        "requests": [
+          {
+            "data": [
+              [
+                422,
+                135
+              ],
+              [
+                511,
+                117
+              ]
+            ],
+            "headersMs": 403,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                361,
+                114
+              ],
+              [
+                389,
+                352
+              ]
+            ],
+            "headersMs": 352,
+            "complete": 422
+          }
+        ]
+      },
+      "edited": {
+        "exitCode": 0,
+        "requests": [
+          {
+            "data": [
+              [
+                607,
+                135
+              ],
+              [
+                713,
+                117
+              ]
+            ],
+            "headersMs": 505,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                389,
+                114
+              ],
+              [
+                450,
+                352
+              ]
+            ],
+            "headersMs": 388,
+            "complete": 450
+          }
+        ]
+      },
+      "echo": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                434,
+                135
+              ],
+              [
+                456,
+                117
+              ]
+            ],
+            "headersMs": 421,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                376,
+                114
+              ],
+              [
+                384,
+                319
+              ]
+            ],
+            "headersMs": 374,
+            "failed": "net::ERR_ABORTED"
+          }
+        ]
+      },
+      "english": {
+        "exitCode": 0,
+        "requests": [
+          {
+            "data": [
+              [
+                364,
+                119
+              ],
+              [
+                426,
+                112
+              ]
+            ],
+            "headersMs": 339,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                400,
+                112
+              ],
+              [
+                548,
+                337
+              ]
+            ],
+            "headersMs": 368,
+            "complete": 568
+          }
+        ]
+      },
+      "repeat": {
+        "exitCode": 0,
+        "requests": [
+          {
+            "data": [
+              [
+                367,
+                135
+              ],
+              [
+                427,
+                117
+              ]
+            ],
+            "headersMs": 344,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+          },
+          {
+            "data": [
+              [
+                327,
+                114
+              ],
+              [
+                399,
+                352
+              ]
+            ],
+            "headersMs": 327,
+            "complete": 414
+          }
+        ]
+      }
+    },
+    "browserThrottlingWithExplicitClose": {
+      "echo": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                417,
+                135
+              ],
+              [
+                442,
+                117
+              ]
+            ],
+            "headersMs": 403,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING",
+            "cancelled": false
+          },
+          {
+            "data": [
+              [
+                399,
+                114
+              ],
+              [
+                413,
+                319
+              ]
+            ],
+            "headersMs": 398,
+            "failed": "net::ERR_ABORTED",
+            "cancelled": true
+          }
+        ]
+      },
+      "normal": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                366,
+                135
+              ],
+              [
+                396,
+                117
+              ]
+            ],
+            "headersMs": 348,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING",
+            "cancelled": false
+          },
+          {
+            "data": [
+              [
+                387,
+                114
+              ],
+              [
+                439,
+                352
+              ]
+            ],
+            "headersMs": 384,
+            "failed": "net::ERR_ABORTED",
+            "cancelled": true
+          }
+        ]
+      },
+      "edited": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                389,
+                135
+              ],
+              [
+                423,
+                117
+              ]
+            ],
+            "headersMs": 377,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING",
+            "cancelled": false
+          },
+          {
+            "data": [
+              [
+                360,
+                114
+              ],
+              [
+                454,
+                352
+              ]
+            ],
+            "headersMs": 356,
+            "failed": "net::ERR_ABORTED",
+            "cancelled": true
+          }
+        ]
+      },
+      "base": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                522,
+                135
+              ],
+              [
+                551,
+                117
+              ]
+            ],
+            "headersMs": 513,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING",
+            "cancelled": false
+          },
+          {
+            "data": [
+              [
+                317,
+                114
+              ],
+              [
+                349,
+                352
+              ]
+            ],
+            "headersMs": 300,
+            "failed": "net::ERR_ABORTED",
+            "cancelled": true
+          }
+        ]
+      },
+      "english": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                376,
+                119
+              ],
+              [
+                473,
+                112
+              ]
+            ],
+            "headersMs": 335,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING",
+            "cancelled": false
+          },
+          {
+            "data": [
+              [
+                362,
+                112
+              ],
+              [
+                395,
+                337
+              ]
+            ],
+            "headersMs": 361,
+            "failed": "net::ERR_ABORTED",
+            "cancelled": true
+          }
+        ]
+      },
+      "repeat": {
+        "exitCode": 1,
+        "requests": [
+          {
+            "data": [
+              [
+                362,
+                135
+              ],
+              [
+                392,
+                117
+              ]
+            ],
+            "headersMs": 351,
+            "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING",
+            "cancelled": false
+          },
+          {
+            "data": [
+              [
+                411,
+                114
+              ],
+              [
+                426,
+                352
+              ]
+            ],
+            "headersMs": 409,
+            "failed": "net::ERR_ABORTED",
+            "cancelled": true
+          }
+        ]
+      }
+    }
+  },
+  "exitCodes": {
+    "base": 0,
+    "normal": 0,
+    "echo": 0,
+    "edited": 0,
+    "english": 0,
+    "repeat": 0
+  },
+  "runs": {
+    "base": {
+      "engine": "156.0.8078.79",
+      "baseline": true,
+      "edited": false,
+      "echo": false,
+      "english": false,
+      "net": {
+        "latency": 280,
+        "downloadThroughput": 32768,
+        "uploadThroughput": 16384,
+        "scope": "loopback SSE payload"
+      },
+      "elapsed": {
+        "inputToFirstText": 3180,
+        "secondChunkToText": 71,
+        "disconnectToIdle": 195,
+        "reconnect": 32,
+        "requestToResumed": 1015
+      },
+      "errors": [],
+      "offlineAtCut": true,
+      "offline": {
+        "messages": 1,
+        "notices": 1,
+        "actions": [
+          "continue",
+          "retry"
+        ],
+        "original": 1
+      },
+      "recovered": {
+        "bubbles": 2,
+        "reply": "往山上去時，我看見山坡上山坡上一片發亮的雲。",
+        "sameId": false,
+        "uniqueTurns": 1,
+        "sameVariant": true,
+        "userCount": 1,
+        "noticeCount": 0,
+        "draftIntact": true,
+        "requests": [
+          {
+            "continuing": false,
+            "containsTail": false
+          },
+          {
+            "continuing": true,
+            "containsTail": true
+          }
+        ],
+        "networkEvents": [
+          "offline",
+          "online"
+        ]
+      },
+      "requests": [
+        {
+          "data": [
+            [
+              297,
+              135
+            ],
+            [
+              384,
+              117
+            ]
+          ],
+          "headersMs": 292,
+          "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+        },
+        {
+          "data": [
+            [
+              294,
+              114
+            ],
+            [
+              334,
+              352
+            ]
+          ],
+          "headersMs": 291,
+          "complete": 324
+        }
+      ],
+      "readers": [
+        {
+          "bytes": 252,
+          "ended": false,
+          "aborted": false,
+          "failed": "TypeError"
+        },
+        {
+          "bytes": 466,
+          "ended": true,
+          "aborted": false
+        }
+      ],
+      "resumeBytes": 466,
+      "durable": false
+    },
+    "normal": {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "edited": false,
+      "echo": false,
+      "english": false,
+      "net": {
+        "latency": 280,
+        "downloadThroughput": 32768,
+        "uploadThroughput": 16384,
+        "scope": "loopback SSE payload"
+      },
+      "elapsed": {
+        "inputToFirstText": 3075,
+        "secondChunkToText": 94,
+        "disconnectToIdle": 370,
+        "reconnect": 22,
+        "requestToResumed": 765
+      },
+      "errors": [],
+      "offlineAtCut": true,
+      "offline": {
+        "messages": 1,
+        "notices": 1,
+        "actions": [
+          "continue",
+          "retry"
+        ],
+        "original": 1
+      },
+      "concurrent": {
+        "status": 200,
+        "joined": true
+      },
+      "recovered": {
+        "bubbles": 1,
+        "reply": "往山上去時，我看見山坡上一片發亮的雲。",
+        "sameId": true,
+        "uniqueTurns": 1,
+        "sameVariant": true,
+        "userCount": 1,
+        "noticeCount": 0,
+        "draftIntact": true,
+        "requests": [
+          {
+            "continuing": false,
+            "containsTail": false
+          },
+          {
+            "continuing": true,
+            "containsTail": true
+          }
+        ],
+        "networkEvents": [
+          "offline",
+          "online"
+        ]
+      },
+      "requests": [
+        {
+          "data": [
+            [
+              304,
+              135
+            ],
+            [
+              387,
+              117
+            ]
+          ],
+          "headersMs": 299,
+          "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+        },
+        {
+          "data": [
+            [
+              296,
+              114
+            ],
+            [
+              329,
+              126
+            ],
+            [
+              416,
+              226
+            ]
+          ],
+          "headersMs": 293,
+          "complete": 333
+        }
+      ],
+      "readers": [
+        {
+          "bytes": 252,
+          "ended": false,
+          "aborted": false,
+          "failed": "TypeError"
+        },
+        {
+          "bytes": 466,
+          "ended": true,
+          "aborted": false
+        }
+      ],
+      "resumeBytes": 466,
+      "staleStatus": 409,
+      "durable": true
+    },
+    "echo": {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "edited": false,
+      "echo": true,
+      "english": false,
+      "net": {
+        "latency": 280,
+        "downloadThroughput": 32768,
+        "uploadThroughput": 16384,
+        "scope": "loopback SSE payload"
+      },
+      "elapsed": {
+        "inputToFirstText": 3049,
+        "secondChunkToText": 109,
+        "disconnectToIdle": 120,
+        "reconnect": 119,
+        "requestToResumed": 581
+      },
+      "errors": [],
+      "offlineAtCut": true,
+      "offline": {
+        "messages": 1,
+        "notices": 1,
+        "actions": [
+          "continue",
+          "retry"
+        ],
+        "original": 1
+      },
+      "concurrent": {
+        "status": 200,
+        "joined": true
+      },
+      "recovered": {
+        "bubbles": 1,
+        "reply": "往山上去時，我看見山坡上",
+        "sameId": true,
+        "uniqueTurns": 1,
+        "sameVariant": true,
+        "userCount": 1,
+        "noticeCount": 1,
+        "draftIntact": true,
+        "requests": [
+          {
+            "continuing": false,
+            "containsTail": false
+          },
+          {
+            "continuing": true,
+            "containsTail": true
+          }
+        ],
+        "networkEvents": [
+          "offline",
+          "online"
+        ]
+      },
+      "requests": [
+        {
+          "data": [
+            [
+              302,
+              135
+            ],
+            [
+              384,
+              117
+            ]
+          ],
+          "headersMs": 296,
+          "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+        },
+        {
+          "data": [
+            [
+              296,
+              114
+            ],
+            [
+              304,
+              111
+            ],
+            [
+              313,
+              208
+            ]
+          ],
+          "headersMs": 291,
+          "complete": 312
+        }
+      ],
+      "readers": [
+        {
+          "bytes": 252,
+          "ended": false,
+          "aborted": false,
+          "failed": "TypeError"
+        },
+        {
+          "bytes": 433,
+          "ended": true,
+          "aborted": false
+        }
+      ],
+      "resumeBytes": 433,
+      "staleStatus": 409,
+      "durable": true
+    },
+    "edited": {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "edited": true,
+      "echo": false,
+      "english": false,
+      "net": {
+        "latency": 280,
+        "downloadThroughput": 32768,
+        "uploadThroughput": 16384,
+        "scope": "loopback SSE payload"
+      },
+      "elapsed": {
+        "inputToFirstText": 3092,
+        "secondChunkToText": 56,
+        "disconnectToIdle": 123,
+        "reconnect": 24,
+        "requestToResumed": 1134
+      },
+      "errors": [],
+      "offlineAtCut": true,
+      "offline": {
+        "messages": 1,
+        "notices": 1,
+        "actions": [
+          "continue",
+          "retry"
+        ],
+        "original": 1
+      },
+      "concurrent": {
+        "status": 200,
+        "joined": true
+      },
+      "createdBranch": true,
+      "recovered": {
+        "bubbles": 1,
+        "reply": "往山上去時，我看見山坡上",
+        "sameId": true,
+        "uniqueTurns": 1,
+        "sameVariant": true,
+        "userCount": 1,
+        "noticeCount": 0,
+        "draftIntact": true,
+        "requests": [
+          {
+            "continuing": false,
+            "containsTail": false
+          },
+          {
+            "continuing": true,
+            "containsTail": true
+          }
+        ],
+        "networkEvents": [
+          "offline",
+          "online"
+        ]
+      },
+      "requests": [
+        {
+          "data": [
+            [
+              305,
+              135
+            ],
+            [
+              364,
+              117
+            ]
+          ],
+          "headersMs": 302,
+          "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+        },
+        {
+          "data": [
+            [
+              300,
+              114
+            ],
+            [
+              375,
+              126
+            ],
+            [
+              395,
+              226
+            ]
+          ],
+          "headersMs": 288,
+          "complete": 376
+        }
+      ],
+      "readers": [
+        {
+          "bytes": 252,
+          "ended": false,
+          "aborted": false,
+          "failed": "TypeError"
+        },
+        {
+          "bytes": 466,
+          "ended": true,
+          "aborted": false
+        }
+      ],
+      "resumeBytes": 466,
+      "staleStatus": 409,
+      "durable": true
+    },
+    "english": {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "edited": false,
+      "echo": false,
+      "english": true,
+      "net": {
+        "latency": 280,
+        "downloadThroughput": 32768,
+        "uploadThroughput": 16384,
+        "scope": "loopback SSE payload"
+      },
+      "elapsed": {
+        "inputToFirstText": 3117,
+        "secondChunkToText": 73,
+        "disconnectToIdle": 183,
+        "reconnect": 28,
+        "requestToResumed": 1288
+      },
+      "errors": [],
+      "offlineAtCut": true,
+      "offline": {
+        "messages": 1,
+        "notices": 1,
+        "actions": [
+          "continue",
+          "retry"
+        ],
+        "original": 1
+      },
+      "concurrent": {
+        "status": 200,
+        "joined": true
+      },
+      "recovered": {
+        "bubbles": 1,
+        "reply": "Beyond the hill was a cloud.",
+        "sameId": true,
+        "uniqueTurns": 1,
+        "sameVariant": true,
+        "userCount": 1,
+        "noticeCount": 0,
+        "draftIntact": true,
+        "requests": [
+          {
+            "continuing": false,
+            "containsTail": false
+          },
+          {
+            "continuing": true,
+            "containsTail": true
+          }
+        ],
+        "networkEvents": [
+          "offline",
+          "online"
+        ]
+      },
+      "requests": [
+        {
+          "data": [
+            [
+              295,
+              119
+            ],
+            [
+              363,
+              112
+            ]
+          ],
+          "headersMs": 290,
+          "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+        },
+        {
+          "data": [
+            [
+              309,
+              112
+            ],
+            [
+              372,
+              337
+            ]
+          ],
+          "headersMs": 297,
+          "complete": 358
+        }
+      ],
+      "readers": [
+        {
+          "bytes": 231,
+          "ended": false,
+          "aborted": false,
+          "failed": "TypeError"
+        },
+        {
+          "bytes": 449,
+          "ended": true,
+          "aborted": false
+        }
+      ],
+      "resumeBytes": 449,
+      "staleStatus": 409,
+      "durable": true
+    },
+    "repeat": {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "edited": false,
+      "echo": false,
+      "english": false,
+      "net": {
+        "latency": 280,
+        "downloadThroughput": 32768,
+        "uploadThroughput": 16384,
+        "scope": "loopback SSE payload"
+      },
+      "elapsed": {
+        "inputToFirstText": 3079,
+        "secondChunkToText": 70,
+        "disconnectToIdle": 152,
+        "reconnect": 18,
+        "requestToResumed": 1039
+      },
+      "errors": [],
+      "offlineAtCut": true,
+      "offline": {
+        "messages": 1,
+        "notices": 1,
+        "actions": [
+          "continue",
+          "retry"
+        ],
+        "original": 1
+      },
+      "concurrent": {
+        "status": 200,
+        "joined": true
+      },
+      "recovered": {
+        "bubbles": 1,
+        "reply": "往山上去時，我看見山坡上一片發亮的雲。",
+        "sameId": true,
+        "uniqueTurns": 1,
+        "sameVariant": true,
+        "userCount": 1,
+        "noticeCount": 0,
+        "draftIntact": true,
+        "requests": [
+          {
+            "continuing": false,
+            "containsTail": false
+          },
+          {
+            "continuing": true,
+            "containsTail": true
+          }
+        ],
+        "networkEvents": [
+          "offline",
+          "online"
+        ]
+      },
+      "requests": [
+        {
+          "data": [
+            [
+              302,
+              135
+            ],
+            [
+              357,
+              117
+            ]
+          ],
+          "headersMs": 292,
+          "failed": "net::ERR_INCOMPLETE_CHUNKED_ENCODING"
+        },
+        {
+          "data": [
+            [
+              298,
+              114
+            ],
+            [
+              309,
+              126
+            ],
+            [
+              341,
+              226
+            ]
+          ],
+          "headersMs": 292,
+          "complete": 316
+        }
+      ],
+      "readers": [
+        {
+          "bytes": 252,
+          "ended": false,
+          "aborted": false,
+          "failed": "TypeError"
+        },
+        {
+          "bytes": 466,
+          "ended": true,
+          "aborted": false
+        }
+      ],
+      "resumeBytes": 466,
+      "staleStatus": 409,
+      "durable": true
+    }
+  }
+}

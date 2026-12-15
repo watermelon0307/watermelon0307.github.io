@@ -36635,8 +36635,8 @@ function ywContFeed(prev, midLine, out) {
 }
 // 接著寫了還是沒寫完：在這一輪最後放一張「回覆未完成」卡（os/chat-err.js 畫成卡片：繼續生成、重新生成）
 function ywCutCard(e, t, i, I, C, why) {
-  const ywDrop = why === "dropped";
-  return Et(e, { conversationId: t.id, sender: "system", kind: "system", content: `（${i.name} 這次的回覆沒有說完）`, turnId: I, variant: C, meta: { ...ywErrMeta({ kind: "cut", title: "回覆未完成", hint: `TA 這次的回覆${ywDrop ? "寫到一半連線就斷了" : "被長度上限切斷了"}。按「繼續生成」讓 TA 接著說完（同一句不會再扣虹幣），或「重新生成」整句重寫。`, detail: ywDrop ? "串流沒有收到結束訊號" : "", acts: ["continue", "retry"] }, I), cut: 1 } });
+  const ywDrop = why === "dropped", empty = why === "empty";
+  return Et(e, { conversationId: t.id, sender: "system", kind: "system", content: `（${i.name} 這次的回覆沒有說完）`, turnId: I, variant: C, meta: { ...ywErrMeta({ kind: "cut", title: "回覆未完成", hint: empty ? "這次沒有收到新的文字。已保留上次的內容，可以再試一次。" : `TA 這次的回覆${ywDrop ? "寫到一半連線就斷了" : "被長度上限切斷了"}。按「繼續生成」讓 TA 接著說完（同一句不會再扣虹幣），或「重新生成」整句重寫。`, detail: ywDrop ? "串流沒有收到結束訊號" : "", acts: ["continue", "retry"] }, I), cut: 1 } });
 }
 // ---------- 文風設定（12/8 內測 FEATURE-001）：文風只影響「怎麼寫」，當成獨立的提示詞模組接在角色設定、核心規則後面 ----------
 // 存在資料庫 settings 表的 writingStyles（跟著雲端存檔走，重新整理、重新登入都還在）。
@@ -36990,9 +36990,29 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
   // A partial reply can be deleted, superseded, or edited between SSE chunks.
   // Validate ownership only at checkpoints. Never poll SQLite for a preview frame.
   const ywPrompt = !A.ywVisit && [...d].reverse().find(m => m.sender === "user" && m.kind === "text");
+  // Resume prose with the original message ID. Only clean the new output.
+  // Leave the saved prefix untouched, including punctuation and line breaks.
+  const proseBase = r !== "chat" && A.ywJoin?.kind === "text" ? A.ywJoin : null;
+  function proseText(raw, final) {
+    let part = rf(ywNL.inline(raw));
+    if (!proseBase || !part) return part;
+    const prefix = proseBase.content;
+    part = part.trimStart();
+    // A repeated suffix may span several SSE fragments. Do not flash or
+    // checkpoint it while it could still be an echo of the last words.
+    if (!final && part.length <= 24 && prefix.slice(-24).includes(part)) return "";
+    const next = ywContTrim(prefix,part);
+    if (!next) return "";
+    // The format filter trims leading whitespace. Preserve a word boundary
+    // if the provider continued a Latin word sequence without an echo.
+    const space = next === part && /^\s/.test(raw) && /[a-z0-9]$/i.test(prefix) && /^[a-z0-9]/i.test(part) ? " " : "";
+    return prefix + space + next;
+  }
   function writeProse(state, text, final, os) {
-    if (state.discarded || !text) return false;
+    const checking = text === null && proseBase && final;
+    if (state.discarded || (!text && !checking)) return false;
     const discard = () => { state.discarded = true; return false; };
+    if (!state.msg && proseBase) state.msg = proseBase;
     // One lookup by primary keys verifies the variant, source and last saved
     // reply together. Missing or soft-deleted messages have null content.
     const row = e.db.get(`SELECT tr.active_variant,
@@ -37016,6 +37036,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
       if (row.content == null || row.content !== state.msg.content) return discard();
       const meta = st(row.meta,{});
       if (meta.edited || meta.recalled) return discard();
+      if (checking) return true; // no new text, only validate the saved turn
       state.msg = pa(e,state.msg.id,text,os ? {...meta,os} : undefined,generation);
     }
     return true;
@@ -37123,7 +37144,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
       }, onThinking: (cA, aA) => mA("thinking", aA >= 1500 ? `想了 ${Math.round(aA / 1e3)} 秒` : "想了一下", { thinking: cA.slice(0, 4e3), ms: aA }), onUsage: ywOnUse };
       let checkpoint = 0, seq = 0, previous = "";
       const hA = ywProse = ywTextBuffer((state, at) => {
-        const text = rf(ywNL.inline(state.acc));
+        const text = proseText(state.acc,false);
         if (!text || text === previous) return;
         previous = text;
         const now = performance.now();
@@ -37158,8 +37179,14 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
       }
       ywCut = ywFin?.truncated ? String(ywFin.reason || "length") : "";
       hA.close();
-      const V = rf(ywNL.inline(rA)), EA = t.type === "direct" && Y.innerVoice ? q3(rA) : null;
+      const V = proseText(rA,true), EA = t.type === "direct" && Y.innerVoice ? q3(rA) : null;
       if (hA.discarded || (V && !writeProse(hA,V,true,EA))) return nA;
+      if (proseBase && !V) {
+        // A continuation consisting only of the repeated tail needs a fresh
+        // retry action. Skip old actions and memory extraction in this case.
+        if (writeProse(hA,null,true)) nA.push(ywCutCard(e,t,i,I,C,"empty"));
+        return nA;
+      }
       if (hA.msg) nA.push(hA.msg);
       ywCut && hA.msg && nA.push(ywCutCard(e, t, i, I, C, ywCut));
     }
@@ -37181,10 +37208,11 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
       if (ywMA) {
         const ywT = ywTailOf ? ywTailOf() : "";
         ywT && ywT.trim() && ywMA.push(ywT), await ywMA.drain(), ywPart = ywMA.lines.length > 0;
-      } else if (ywProse && ywProse.msg) {
-        const ywV = rf(ywNL.inline(ywProse.acc));
+      } else if (ywProse && (ywProse.msg || proseBase)) {
+        const ywV = proseText(ywProse.acc,true);
         if (ywProse.discarded || (ywV && !writeProse(ywProse,ywV,true))) return nA;
-        nA.push(ywProse.msg), ywPart = true;
+        if (ywProse.msg) nA.push(ywProse.msg);
+        ywPart = true;
       }
     } catch (ywE2) {
       console.error("[chat] 留下已經說出來的部分", ywE2);
@@ -39377,6 +39405,21 @@ function ywRetryGroup(e,turnId,messageId){
 }
 
 // 「回覆未完成」卡的「繼續生成」：讓 TA 從被切斷的地方接著說完（同一輪、同一個版本；請求編號一樣，餘溫官方不重複扣虹幣）
+const ywResuming = new WeakMap();
+function ywStartContinue(e, turn, notice) {
+  // The error card is removed before the upstream stream opens. Keep the
+  // reservation scoped to this engine and active variant across that gap.
+  let pending = ywResuming.get(e);
+  if (!pending) ywResuming.set(e,pending = new Set());
+  const data = ywContPrep(e,turn);
+  const key = JSON.stringify([turn,data.t.active_variant]);
+  if (pending.has(key)) return { ok:true, joined:true };
+  if (notice != null && !data.rows.some(m=>m.id===notice && m.sender==="system" && (m.meta?.cut || m.meta?.errKind)))
+    throw Object.assign(new Error("這次回覆已更新，請查看最新訊息"), { st:409 });
+  pending.add(key);
+  ywContinue(e,data).catch(error=>console.error("[continue]",error)).finally(()=>pending.delete(key));
+  return { ok:true };
+}
 function ywContPrep(e, A) {
   const t = e.db.get("SELECT * FROM turns WHERE id = ?", A);
   if (!t) throw Object.assign(new Error("找不到這一輪"), { st: 404 });
@@ -39384,8 +39427,9 @@ function ywContPrep(e, A) {
   if (!i || i.type !== "direct" || i.members.length !== 1) throw Object.assign(new Error("這裡不能繼續生成，請按重新生成"), { st: 400 });
   const ch = zA(e.db, i.members[0]);
   if (!ch) throw Object.assign(new Error("找不到這位角色"), { st: 404 });
-  const rows = e.db.all("SELECT * FROM messages WHERE turn_id = ? AND variant = ? AND deleted_at IS NULL ORDER BY created_at", A, t.active_variant).map(ea), last = [...rows].reverse().find((m) => m.sender === ch.id && (m.kind === "text" || m.kind === "voice"));
-  if (!last) throw Object.assign(new Error("這一輪還沒有說出任何話，請按重新生成"), { st: 400 });
+  const rows = e.db.all("SELECT * FROM messages WHERE turn_id=? AND variant=? AND conversation_id=? AND deleted_at IS NULL ORDER BY created_at", A, t.active_variant, t.conversation_id).map(ea);
+  const last = [...rows].reverse().find(m=>m.sender === ch.id && (m.kind === "text" || m.kind === "voice"));
+  if (!last || last.meta?.recalled) throw Object.assign(new Error("這一輪還沒有說出任何話，請按重新生成"), { st: 400 });
   const later = e.db.get("SELECT id FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL AND created_at > ? LIMIT 1", i.id, last.createdAt);
   if (later) throw Object.assign(new Error("之後已經聊了別的，接著說會插到後面去；要的話請長按那則重新生成"), { st: 409 });
   return { t, conv: i, ch, rows, last };
@@ -39393,7 +39437,7 @@ function ywContPrep(e, A) {
 async function ywContinue(e, P) {
   const { t, conv, ch, rows, last } = P;
   for (const m of rows) m.sender === "system" && m.meta && (m.meta.errKind || m.meta.cut) && pY(e, m.id);   // 先把「回覆未完成」卡拿掉
-  const join = last.kind === "text" && !/[。！？!?…~～」』）)\]]$/.test(String(last.content).trim()) ? last : null;
+  const join = last.kind === "text" && !last.meta?.edited && !/[。！？!?…~～」』）)\]]$/.test(String(last.content).trim()) ? last : null;
   await Ul(e, { live: true, conv, character: ch, turnId: t.id, variant: t.active_variant, directorNote: ywContNote(ywContTail(last.content), true), ywJoin: join });
 }
 async function mY(e, A) {
@@ -45495,13 +45539,12 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const result=ywRetryGroup(A,c.req.param("id"),body.messageId);
     return c.json(result,result.status||200);
   }), i.post("/api/turns/:id/regenerate", async (c) => (mY(A, c.req.param("id")).catch((E) => console.error("[regenerate]", E)), c.json({ ok: true }))), i.post("/api/turns/:id/continue", async (c) => {
-    let E;
+    const request = await c.req.json().catch(()=>null);
     try {
-      E = ywContPrep(A, c.req.param("id"));
+      return c.json(ywStartContinue(A,c.req.param("id"),request?.noticeId));
     } catch (d) {
       return c.json({ error: String(d && d.message || d) }, d && d.st || 400);
     }
-    return ywContinue(A, E).catch((d) => console.error("[continue]", d)), c.json({ ok: true });
   }), i.get("/api/writing-styles", (c) => c.json(ywStyleView(A))), i.put("/api/writing-styles", async (c) => {
     const E = await c.req.json().catch(() => null);
     if (!E || typeof E != "object") return c.json({ error: "文風資料的格式不對" }, 400);

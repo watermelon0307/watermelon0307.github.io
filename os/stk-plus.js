@@ -44,6 +44,113 @@
     function thumb(src) {
       return '<i data-stk-src="'+esc(src || '')+'" style="background-image:'+thumbFill+'"></i>';
     }
+    // Keep the full logical list for search and category ordering. The host
+    // owns its buttons so a scroll never updates the Main React component.
+    var ranges=null, mounted=null, nextRange=0;
+    function windowItems(v,tab,q) {
+      if (v.items.length<=160 || !lib.mine.length || !window.IntersectionObserver || !startThumbs) {
+        ranges=null;
+        return v;
+      }
+      if (!ranges || ranges.tab!==tab || ranges.q!==q || ranges.library!==lib ||
+          ranges.stickers!==inst.state.stk || ranges.items.length!==v.items.length) {
+        ranges={rev:++nextRange,items:v.items,tab:tab,q:q,library:lib,stickers:inst.state.stk};
+      }
+      v.items=[];
+      v.range=ranges.rev;
+      return v;
+    }
+    function unmountGrid() {
+      if (!mounted) return;
+      mounted.stop();
+      mounted=null;
+    }
+    function mountGrid(host) {
+      if (!host.isConnected) {
+        if (mounted && mounted.host===host) unmountGrid();
+        return;
+      }
+      var state=ranges, grid=host.closest('.stkg');
+      if (!grid || !state || Number(host.dataset.stkRange)!==state.rev ||
+          (mounted && mounted.host===host && mounted.state===state)) return;
+      unmountGrid();
+      var items=state.items, cols=5, stride=72, pad=3, rowCount=Math.ceil(items.length/cols);
+      var cells=new Map(), start=-1, end=-1;
+      host.style.gridRow='span '+rowCount;
+      var restore=host.dataset.drawnRange===String(state.rev);
+      var top=restore ? grid.scrollTop : 0;
+      host.dataset.drawnRange=String(state.rev);
+      host.replaceChildren();
+      grid.scrollTop=top;
+      function button(i) {
+        var item=items[i], node=document.createElement('button'), icon=document.createElement('i');
+        node.type='button';
+        node.className='stkc';
+        node.style.gridColumn=String(i%cols+1);
+        node.style.gridRow=String(Math.floor(i/cols)+1);
+        node.setAttribute('aria-label',item.aria);
+        node.setAttribute('data-position',String(i));
+        node.onclick=item.go;
+        node.onpointerdown=item.down;
+        node.onpointerup=node.onpointerleave=node.onpointercancel=item.up;
+        icon.style.backgroundPosition=item.bp;
+        if (item.bi) icon.style.backgroundImage=item.bi;
+        if (item.bs) icon.style.backgroundSize=item.bs;
+        if (item.src) icon.setAttribute('data-stk-src',item.src);
+        node.appendChild(icon);
+        return node;
+      }
+      function draw(target) {
+        var y=grid.scrollTop, height=grid.clientHeight || 240;
+        var first=typeof target==='number' ? Math.floor(target/cols) : Math.floor(y/stride);
+        var lo=Math.max(0,first-pad)*cols;
+        var hi=Math.min(items.length,(first+Math.ceil(height/stride)+1+pad)*cols);
+        if (lo===start && hi===end) return;
+        start=lo; end=hi;
+        cells.forEach(function(node,i){
+          if (i<lo || i>=hi) {
+            if (node===document.activeElement) return;
+            node.remove();
+            cells.delete(i);
+          }
+        });
+        // Preserve DOM order and the existing pointer/focus target in the overlap.
+        var next=null;
+        for (var i=hi-1;i>=lo;i--) {
+          var node=cells.get(i);
+          if (!node) {
+            node=button(i);
+            host.insertBefore(node,next);
+            cells.set(i,node);
+          }
+          next=node;
+        }
+      }
+      function key(e) {
+        if (!e.target.hasAttribute('data-position')) return;
+        var index=Number(e.target.getAttribute('data-position'));
+        if (!Number.isInteger(index) || e.altKey || e.ctrlKey || e.metaKey) return;
+        var dir={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols,Home:-index,End:items.length-1-index}[e.key];
+        if (dir==null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var pos=Math.min(items.length-1,Math.max(0,index+dir));
+        if (pos<start || pos>=end) draw(pos);
+        var node=cells.get(pos);
+        node.focus({preventScroll:true});
+        node.scrollIntoView({block:'nearest',behavior:'instant'});
+      }
+      grid.addEventListener('scroll',draw,{passive:true});
+      host.addEventListener('keydown',key);
+      mounted={host:host,state:state,stop:function(){
+        grid.removeEventListener('scroll',draw);
+        host.removeEventListener('keydown',key);
+        clearTimeout(lpT);
+        cells.clear();
+      }};
+      draw();
+    }
+
     var startThumbs=null;
     function watchThumbs() {
       if (startThumbs) return startThumbs();
@@ -51,6 +158,7 @@
       var seen=new Map(), running=false, meter=null, attached=false;
       var query='[data-stk-src]';
       function unpaint(el,state) {
+        if (!state.showing) return;
         if (state.cancel) state.cancel();
         state.cancel=null;
         state.showing=false;
@@ -87,19 +195,22 @@
       }
       function scan(el) {
         if (!el || el.nodeType!==1) return;
+        if (el.hasAttribute('data-stk-range')) mountGrid(el);
+        else if (el.firstElementChild) el.querySelectorAll('[data-stk-range]').forEach(mountGrid);
         if (el.matches(query)) observe(el);
         if (el.firstElementChild) el.querySelectorAll(query).forEach(observe);
       }
       var changes=new MutationObserver(function (records) {
         records.forEach(function (record) {
-          if (record.type==='attributes') observe(record.target);
+          if (record.attributeName==='data-stk-range') mountGrid(record.target);
+          else if (record.type==='attributes') observe(record.target);
           else {
-            if (seen.size) record.removedNodes.forEach(scan);
+            if (seen.size || mounted) record.removedNodes.forEach(scan);
             record.addedNodes.forEach(scan);
           }
         });
         // Ordinary chat changes should cost nothing while the tray is closed.
-        if (!seen.size) {
+        if (!seen.size && !mounted) {
           changes.disconnect();
           attached=false;
         }
@@ -107,7 +218,7 @@
       startThumbs=function () {
         if (!running || attached) return;
         attached=true;
-        changes.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['data-stk-src']});
+        changes.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['data-stk-src','data-stk-range']});
         scan(root);
       };
       W.onVisibility(function (active) {
@@ -115,6 +226,7 @@
         if (!active) {
           changes.disconnect();
           attached=false;
+          unmountGrid();
           if (meter) meter.disconnect();
           meter=null;
           seen.forEach(function (state,el) { unpaint(el,state); });
@@ -132,7 +244,7 @@
             });
           },{threshold:[0,0.001]});
         }
-        if (root.querySelector(query)) startThumbs();
+        if (root.querySelector(query+', [data-stk-range]')) startThumbs();
       });
       startThumbs();
     }
@@ -274,7 +386,7 @@
     var origPanel = inst.stkPanelVals;
     inst.stkPanelVals = function () {
       var v = origPanel.apply(this, arguments);
-      if (!v || !v.on) return v;
+      if (!v || !v.on) { ranges=null; return v; }
       if (lib.mine.length || lib.cats.length) watchThumbs();
       var s = inst.state, tab = s.stkTab || 'all', q = (s.stkQ || '').trim().toLowerCase();
       if (!lib.loaded) load();
@@ -323,7 +435,7 @@
           v.emptyT = !lib.loaded ? '讀取中…' : c0 ? '「' + c0.name + '」還沒有表情包：點「＋」一次選很多張上傳到這裡，或到「整理」把表情包搬過來' : cid === 'none' ? '每一張都分好類了' : '還沒有自己的表情包：點「＋」一次選很多張上傳（GIF、PNG、WebP、JPG 都可以），會一直留在這台裝置，角色也會拿來用';
         }
       }
-      return v;
+      return windowItems(v,tab,q);
     };
 
     // ---------- 上傳（一次很多張） ----------

@@ -27,8 +27,10 @@ async function loadPlaywright() {
   process.exit(2);
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.bin': 'application/octet-stream' };
+const syncTest=process.env.CALL_SYNC==='1'?await import('./sync.mjs'):null;
 function serve() {
   const srv = createServer((req, res) => {
+    if(syncTest && req.url.startsWith('/sync-fixture/')) return syncTest.respond(req,res);
     let p;
     try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch (e) { res.writeHead(400).end(); return; }
     let f = resolve(ROOT, '.' + p);
@@ -98,6 +100,14 @@ async function open(w, h) {
   // 不自動跳出「先建立角色」、不看開場（這裡自己打開角色創建）
   const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
   if (process.env.CHAT_STYLE) ls['warmth.chat.look.style'] = process.env.CHAT_STYLE;   // 換一種聊天排版跑同一套（mono、pixel、night…，見 os/chat-styles.js）
+  if(syncTest)await p.addInitScript(()=>{
+    // Enable only the local save controller. All other services retain
+    // the same offline configuration as the standard call test.
+    Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){
+      return document.currentScript?.src?.includes('/yw-cloud-save.js')
+        ? {supabaseUrl:location.origin+'/sync-fixture'} : {};
+    },set(){}});
+  });
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
   await boot(p);
   return { ctx, p, errs };
@@ -235,17 +245,20 @@ async function run() {
   ok(pl && pl.name === '小雪' && pl.status === 'active', '浮窗知道現在跟誰通話', pl);
   ok(!(await pillSt(p) || {}).shown, '人在通話畫面時，浮窗不出現');
   await sleep(1200); await shot(p, 'call-screen');
+  if(syncTest)await syncTest.begin(p,pl.id);
   await sayInCall(p, '芒果今天又把紙箱咬爛了');
   const callId = pl.id;
   const tr1 = await waitFor(async () => { const c = (await api(p, '/api/calls/' + callId)).body; return c.transcript.some((l) => l.who === 'char' && /很會/.test(l.text)) ? c.transcript : null; }, 80);
   ok(tr1 && tr1.some((l) => l.who === 'user' && /芒果/.test(l.text)), '通話中打字說一句：TA 接著回，兩句都進逐字稿', tr1);
 
+  if(syncTest)await syncTest.during(p,callId,tr1);
   // ---- 縮小：回到聊天，上面浮著通話浮窗 ----
   await p.click('.wos-pill'); await sleep(900);
   s = await onCall(p);
   ok(s.shell && !s.legacy && /^#\/call\//.test(s.hash), '按「縮小」：回到剛才的聊天，電話沒掛（通話畫面還在後面）', s);
   ok(await p.evaluate(id=>YWCall.viewHidden && !window.__ywCallMonitor.rafActive && YWCall.state.id===id,callId),
     '縮小後停止波形和畫面更新，仍保留原本的通話');
+  if(syncTest)await syncTest.minimized(p,callId);
   let ps = await waitFor(async () => { const x = await pillSt(p); return x && x.shown && /很會/.test(x.last) ? x : null; }, 40);
   ok(ps && ps.name === '小雪' && /芒果今天又把紙箱咬爛了？牠真的很會/.test(ps.last), '浮窗：名字、TA 剛說的那一句', ps);
   ok(ps && /^\d\d:\d\d$/.test(ps.tm) && ps.x >= 0 && ps.x + ps.w <= ps.vw && ps.h >= 56 && ps.end >= 44, '浮窗：通話時間（mm:ss）、沒超出畫面、掛斷鍵夠大', ps);
@@ -284,6 +297,7 @@ async function run() {
   ok(ended && !ps.shown && !/^#\/call\//.test(s.hash) && s.shell, '按浮窗的掛斷：電話結束、浮窗收起來、人還在聊天', [ended && ended.status, ps.shown, s]);
   ok(await p.evaluate(() => window.WarmthCallPill.current() === null), '掛斷後沒有在通話');
 
+  if(syncTest)await syncTest.finish(p,callId);
   // ---- 聊天裡的通話卡片 ----
   let cs = await waitFor(async () => { const c = await cards(mf); return c.length ? c : null; }, 60);
   ok(cs && cs.length === 1 && /語音通話/.test(cs[0].t) && /\d\d:\d\d/.test(cs[0].t) && /查看記錄/.test(cs[0].t), '聊天裡多一張通話卡片：語音通話 mm:ss · 查看記錄', cs);
@@ -379,6 +393,7 @@ const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
 BR = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 try { await run(); } catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.error(e); }
+syncTest?.cleanup();
 await BR.close(); srv.close();
 console.log('\n截圖：' + SHOTS);
 console.log('結果：' + pass + ' 項通過，' + fail + ' 項失敗');

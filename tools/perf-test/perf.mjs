@@ -34,8 +34,10 @@ async function loadPlaywright() {
   process.exit(2);
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.bin': 'application/octet-stream' };
+const weak=process.env.PERF_ONLY==='network' ? await import('./network.mjs') : null;
 function serve() {
   const srv = createServer((req, res) => {
+    if(weak && req.method==='POST' && req.url==='/test-stream')return weak.stream(req,res);
     let p;
     try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch (e) { res.writeHead(400).end(); return; }
     let f = resolve(ROOT, '.' + p);
@@ -67,7 +69,7 @@ function replyFor(msgs) {
 }
 async function mockModel(ctx) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-  await ctx.route('**/' + MOCK_HOST + '/**', async (route) => {
+  const handle = async (route) => {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (/\/models/.test(req.url())) return route.fulfill({ status: 200, headers: { 'content-type': 'application/json', ...cors }, body: JSON.stringify({ object: 'list', data: [{ id: 'char-test', object: 'model' }] }) });
@@ -85,7 +87,14 @@ async function mockModel(ctx) {
       return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8', ...cors }, body: sse });
     }
     return route.fulfill({ status: 200, headers: { 'content-type': 'application/json; charset=utf-8', ...cors }, body: JSON.stringify({ id: 'x', object: 'chat.completion', model: body.model, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) });
-  });
+  };
+  if(weak){
+    // Avoid enabling network interception on the measured loopback stream.
+    await ctx.exposeFunction('__auxiliaryModel',(url,method,body)=>handle({
+      request:()=>({url:()=>url,method:()=>method,postData:()=>body}),
+      fulfill:r=>r
+    }));
+  }else await ctx.route('**/' + MOCK_HOST + '/**',handle);
 }
 /** 角色聊天用的那一份人設（系統提示）：開頭是「你是「名字」」 */
 const chatPrompts = (name) => LLM.calls.filter((c) => !c.json && c.sys.indexOf('「' + name + '」') >= 0 && /人設|個性|你是/.test(c.sys));
@@ -116,7 +125,8 @@ async function open(w, h) {
   const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.beta.welcome.v1':'1', 'warmth.guide.offer.v1':'1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
   if (process.env.CHAT_STYLE) ls['warmth.chat.look.style'] = process.env.CHAT_STYLE;   // 換一種聊天排版跑同一套（mono、pixel、night…，見 os/chat-styles.js）
   await ctx.addInitScript(PROBE);
-  if(process.env.PERF_ONLY==='park') await ctx.addInitScript((memory)=>{
+  if(weak)await ctx.addInitScript(weak.route,MOCK_HOST);
+  if(process.env.PERF_ONLY==='park' || (process.env.PERF_ONLY==='stickers' && process.env.PERF_RAM)) await ctx.addInitScript((memory)=>{
     Object.defineProperty(navigator,'deviceMemory',{value:memory||undefined});
   },Number(process.env.PERF_RAM??8));
   if(['stream','group','stream-load'].includes(process.env.PERF_ONLY)) await ctx.addInitScript((await import('./stream.mjs')).installStreamFixture, MOCK_HOST);
@@ -537,6 +547,12 @@ async function run() {
   if(process.env.PERF_ONLY==='memory') {
     const result=await (await import('./memory.mjs')).verifyMemories({p,mf,cid,ch,api,page,errs,shot});
     if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT), JSON.stringify(result,null,2)+'\n');
+    await ctx.close();
+    return;
+  }
+  if(weak){
+    const result=await weak.verifyNetwork({p,mf,c,cid,api,errs});
+    if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT),JSON.stringify(result,null,2)+'\n');
     await ctx.close();
     return;
   }
