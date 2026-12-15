@@ -10,8 +10,8 @@ export function readProfile(role,source){
   const part=name=>(sections.find(s=>s.split('\n')[0]===name)||'').slice(name.length).trim();
   const field=(name,lines=entry)=>lines.split('\n').find(s=>s.startsWith('**'+name+'**'))?.slice(name.length+4).trim()||'';
   const background=part('故事背景').slice(0,1500);
-  const character=part('人格與內心');
-  const persona=(role.brief?character:character.split('\n\n')[0]).slice(0,480);
+  // Later paragraphs include the things the character likes and dislikes.
+  const persona=part('人格與內心').slice(0,640);
   if(!background||!persona)return;
   if(role.brief)return {background,persona,circle:[],terms:[],examples:[]};
   const voice=field('語言習慣').slice(0,220);
@@ -26,8 +26,14 @@ export function readProfile(role,source){
     const [question,answer]=line.split('**'+role.name+'**');
     if(question?.trim()&&answer?.trim())examples.push([question.trim().slice(0,120),answer.trim().slice(0,240)]);
   }
-  const identity=intro.split('\n').find(s=>!s.startsWith('「')&&s.includes(' · '))?.slice(0,250);
-  return {identity,background,persona,voice,limits,circle,terms,examples,
+  const lines=intro.split('\n').map(s=>s.trim()).filter(Boolean);
+  const index=lines.findIndex(s=>!s.startsWith('「')&&s.includes(' · '));
+  const identity=lines[index]?.slice(0,250);
+  const appearance=index<0?undefined:lines.slice(index+1).find(s=>!s.startsWith('**')&&!s.startsWith('!['))?.slice(0,200);
+  const bio=(field('動畫人物資料',intro)||field('遊戲人物資料',intro))
+    .split(' · ').filter(s=>/^(生日|身高|血型)/.test(s)).join(' · ').slice(0,110);
+  const phrases=part('說話風格與示例（二創）').split('\n').find(s=>s.startsWith('「'))?.slice(0,180);
+  return {identity,bio,appearance,background,persona,voice,phrases,limits,circle,terms,examples,
     motives:field('人物依據').slice(0,160),reaction:field('情境反應').slice(0,160),
     guard:field('防 OOC 提醒').slice(0,160),phrasing:field('開場白').slice(0,120)};
 }

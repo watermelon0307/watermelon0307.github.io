@@ -37,7 +37,8 @@ async function runJob(job,services,env,signal,lib){
     const card=await currentProfile(lib,job.role);
     const local=localChat(job,services.media,card);
     if(local)return {text:local};
-    const messages=roleMessages(job,card);
+    const guest=job.name==='角色茶話會'&&lib.roles.find(r=>r.id===job.guest);
+    const messages=roleMessages(job,card,guest&&{name:guest.name,card:await currentProfile(lib,guest.id)});
     if(env.QQ_CHAT_SIGNING_KEY){
       const text=await signedChat(env,job.requestId,messages,signal);
       console.info('qq-chat generated');

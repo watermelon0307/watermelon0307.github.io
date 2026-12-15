@@ -362,6 +362,19 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   assert.deepEqual(await publish('愛音','g1',undefined,'u2',{author:{bot:true,member_openid:'u2'}}),[]);
   assert.deepEqual(await publish('不應轉私聊','','GROUP_MESSAGE_CREATE'),[]);
   assert.equal((await store.get('inbox/test')).value,undefined);
+  await publish('/角色茶話會 長崎爽世');
+  const tea=prompts.at(-1);
+  assert.equal(tea.length,2);
+  assert.doesNotMatch(JSON.stringify(tea),/私人資訊ABC/);
+  const pair=JSON.parse(tea[0].content.split('\n').at(-1));
+  assert.equal(pair.character,'千早愛音');
+  assert.match(pair.profile.voice,/先開一句玩笑/);
+  assert.equal(pair.guest.character,'長崎爽世');
+  assert.match(pair.guest.voice,/以輕聲問句/);
+  await publish('/切換 長崎爽世');
+  await publish('今天練習怎麼樣？');
+  assert.match(prompts.at(-1)[0].content,/以輕聲問句/);
+  assert.doesNotMatch(JSON.stringify(prompts.at(-1)),/私人資訊ABC|先開一句玩笑/);
   limit=true;
   const max=await publish('繼續','g1');
   assert.equal(max.length,1);
@@ -404,6 +417,11 @@ test('published dialogue profiles are isolated, bounded and grounded in the sele
   const card=lib.profiles[role];
   const prompt=roleMessages(job,card)[0].content;
   assert.match(prompt,/先開一句玩笑/);
+  assert.match(prompt,/水果三明治/);
+  assert.match(prompt,/介意｜梅乾/);
+  assert.match(prompt,/生日 9 月 8 日/);
+  assert.match(prompt,/小虎牙/);
+  assert.doesNotMatch(prompt,/日語配音/);
   assert.match(prompt,/最肯聽她說話/);
   assert.match(prompt,/沒有親身參與 CRYCHIC/);
   assert.doesNotMatch(prompt,/讓爽世很難繼續維持客氣|systemExtra|voiceId|secrets/);
@@ -423,6 +441,14 @@ test('published dialogue profiles are isolated, bounded and grounded in the sele
   assert.match(localChat(other,false,lib.profiles[other.role]),/愛音給我取的/);
   assert.doesNotMatch(roleMessages(other,lib.profiles[other.role])[0].content,/我給她取的/);
   assert.equal(Object.keys(lib.profiles).length,lib.roles.length);
+  const longJob={...job,input:'問'.repeat(1600),history:Array.from({length:6},(_,i)=>({
+    role:i%2?'assistant':'user',text:'想'.repeat(1600)
+  })),memo:Array.from({length:10},()=>({text:'記'.repeat(300)}))};
+  const messages=roleMessages(longJob,card);
+  assert.ok(Buffer.byteLength(JSON.stringify({id:'a'.repeat(64),messages}))<=48000);
+  assert.match(messages[0].content,/先開一句玩笑/);
+  assert.equal(messages.at(-1).content,longJob.input);
+  assert.equal(messages[1].role,'user');
   for(const r of lib.roles){
     assert.ok(lib.profiles[r.id].persona);
     if(!r.brief)assert.ok(lib.profiles[r.id].voice);

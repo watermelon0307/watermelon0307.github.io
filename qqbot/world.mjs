@@ -72,7 +72,7 @@ export function play(s,e,lib,services={}){
   const matches=q=>lib.roles.filter(r=>[r.name,r.title,...(r.aliases||[])].some(t=>norm(t).includes(q)));
   const select=q=>lib.roles.find(r=>norm(r.name)===q)||lib.roles.find(r=>r.aliases?.some(v=>norm(v)===q))||matches(q)[0];
   const response={};
-  function enqueue(type,input,preview=''){
+  function enqueue(type,input,preview='',guest){
     const labelType={ai:'AI 文字',media:'多媒體',mcp:'MCP'}[type];
     if(!services[type])return preview||labelType+' 服務尚未連線。可先使用 /學習、/簽到 或 /遊戲大廳。';
     if(p.tasks.filter(active).length>=4)return '已有 4 項任務，請稍後再試。';
@@ -83,7 +83,8 @@ export function play(s,e,lib,services={}){
         job.persona=role?{name:role.name,tags:role.tags,age:role.ageText,world}:null;
         job.options={style:c.style,mode:c.mode};
         job.role=p.role;job.revision=c.revision;
-        if(useMemory){job.memo=c.memo.slice(-10);job.history=c.log.slice(-6)}
+        if(guest)job.guest=guest.id;
+        else if(useMemory){job.memo=c.memo.slice(-10);job.history=c.log.slice(-6)}
       }
     }
     p.tasks=[...p.tasks.filter(active),...p.tasks.filter(t=>!active(t)).slice(-12),job];
@@ -152,7 +153,7 @@ export function play(s,e,lib,services={}){
       }
       if(n==='角色茶話會'){
         const other=arg&&select(kind);
-        return other?enqueue('ai','寫一段和 '+other.name+' 的短對話。對方公開資料 '+(other.tags||[]).join('、')):ask(n);
+        return other?enqueue('ai','寫一段和 '+other.name+' 的短對話。','',other):ask(n);
       }
       if(['角色日記','角色心情','角色日程'].includes(n))return enqueue('ai','依角色背景創作今日的'+n+'，標明是虛構。');
     }
@@ -323,7 +324,7 @@ export function play(s,e,lib,services={}){
 }
 
 export function discard(t,status,result){
-  for(const key of ['input','memo','history','persona','options','route'])delete t[key];
+  for(const key of ['input','memo','history','persona','options','route','guest'])delete t[key];
   t.status=status;
   if(result)t.result=maxLen(result,1400);
 }
