@@ -73,6 +73,20 @@ async function shell(t) {
   return { page, errors, shot }
 }
 
+// The inner document can be visible while WARMTH OS is still sliding it in.
+// During that interval the shell intentionally routes pointer input to itself.
+// Check the *outer* frame as well as the app before sending real mouse input.
+async function interactive(page, target) {
+  await page.waitForFunction((name) => {
+    const frame = document.querySelector('.wos-win.top.ready iframe.wos-frame')
+    if (!frame?.src.includes('/' + name) || frame.closest('.wos-moving')) return false
+    if (getComputedStyle(frame).pointerEvents === 'none' || frame.getAnimations().length) return false
+    const doc = frame.contentDocument
+    if (!doc || doc.readyState === 'loading') return false
+    return name !== 'Flow.html' || !!doc.querySelector('#studio[aria-busy="false"]:not([inert])')
+  }, target)
+}
+
 test('WARMTH OS desktop widget opens the exact pinned version without launching it and uses the real personal vocabulary store', async (t) => {
   const { page, errors, shot } = await shell(t)
   const frame = (type) => page.frameLocator('.wos-win.top.ready iframe[src*="' + type + '"]')
@@ -97,6 +111,7 @@ test('WARMTH OS desktop widget opens the exact pinned version without launching 
   await home.locator('.wk-flow').first().waitFor()
   await shot('widget-home')
   await page.evaluate(() => WarmthOS.nav('Flow.html'))
+  await interactive(page, 'Flow.html')
   await flow.locator('.node').first().waitFor()
   await click('templates')
   await flow.locator('#findTemplate').fill('個人單字複習')
@@ -114,7 +129,9 @@ test('WARMTH OS desktop widget opens the exact pinned version without launching 
   await click('publish')
   await flow.locator('#saved', { hasText: 'v2' }).waitFor()
   await page.evaluate(() => WarmthOS.home())
+  await interactive(page, 'Home.dc.html')
   await home.locator('.wk-flow a').first().click()
+  await interactive(page, 'Flow.html')
   await flow.locator('#modal[open] #dialogbody', { hasText: '使用發布版本 v1' }).waitFor()
   assert.equal(await flow.locator('#debug [data-action=trace]').count(), 0)
   await shot('widget-run')
@@ -131,6 +148,7 @@ test('an actual SQLite vocabulary update triggers one OS subscription, with no r
   const { page, errors } = await shell(t)
   const flow = page.frameLocator('.wos-win.top.ready iframe[src*="Flow.html"]')
   await page.evaluate(() => WarmthOS.nav('Flow.html'))
+  await interactive(page, 'Flow.html')
   await flow.locator('.node').first().waitFor()
   const click = (a, id = '') =>
     flow
@@ -232,6 +250,7 @@ test('real direct chat handles slash commands once, sends pointer cards without 
   const main = frame('Main.dc.html')
   async function chat() {
     await page.evaluate(() => WarmthOS.nav('Main.dc.html'))
+    await interactive(page, 'Main.dc.html')
     await main.locator('body').waitFor()
     const inner = page.frames().find((f) => f.url().includes('/Main.dc.html'))
     await inner.waitForFunction((id) => window.WOS?.instance()?.__live?.keyOfConv?.[id], room)
@@ -240,6 +259,7 @@ test('real direct chat handles slash commands once, sends pointer cards without 
   }
   await chat()
   await main.locator('.xp-flow').first().click()
+  await interactive(page, 'Flow.html')
   await flow.locator('.node').first().waitFor()
   await page.waitForFunction(
     () =>
@@ -250,6 +270,7 @@ test('real direct chat handles slash commands once, sends pointer cards without 
   await flow.locator('#saved', { hasText: 'v1' }).waitFor()
   assert.equal(await page.locator('.wos-win.top .wos-crumb').isVisible(), false)
   await flow.locator('#back').click()
+  await interactive(page, 'Main.dc.html')
   await main.locator('body').waitFor()
   const run = { text: '/工作流 「閱讀 筆記」 測試內容', operationId: 'operation_command_002' }
   const b = await post(path, run)
@@ -262,6 +283,7 @@ test('real direct chat handles slash commands once, sends pointer cards without 
   await main.locator('.xp-flow').nth(1).waitFor()
   await shot('chat-result')
   await main.locator('.xp-flow').nth(1).click()
+  await interactive(page, 'Flow.html')
   await flow.locator('#debug .badge', { hasText: '完成' }).waitFor()
   await flow.locator('#debug pre', { hasText: '收到「測試內容」' }).first().waitFor()
   await shot('chat-trace')

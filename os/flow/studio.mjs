@@ -2533,7 +2533,7 @@ async function openRoute() {
   if (location.hash === '#sandbox') await sandbox()
   if (location.hash === '#templates') await act('templates')
 }
-async function init() {
+export async function mountStudio() {
   if (window.WOS?.live) {
     const back = $('#back')
     back.title = '返回上一頁'
@@ -2698,7 +2698,3 @@ async function init() {
     }
   }, 900)
 }
-init().catch((e) => {
-  setSaved('無法載入')
-  show('工作室載入失敗', '<p>' + esc(e.message) + '</p><a href="Connect.html">返回萬物互聯</a>')
-})

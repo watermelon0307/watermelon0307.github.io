@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="flow/studio.css" />
   </head>
   <body>
-    <div id="studio" data-wos-root>
+    <div id="studio" data-wos-root inert aria-busy="true">
       <header>
         <a href="Connect.html" id="back" title="返回萬物互聯" aria-label="返回萬物互聯"
           ><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6">
@@ -25,7 +25,7 @@
         <div class="brand"><small>WARMTH CONNECT</small><strong>Flow Studio</strong></div>
         <button id="project" data-action="projects">我的工作流</button>
         <input id="name" aria-label="工作流名稱" maxlength="96" />
-        <small id="saved" role="status"></small>
+        <small id="saved" role="status">載入中…</small>
         <div id="toolbar"></div>
       </header>
       <aside id="library">
@@ -69,6 +69,14 @@
     <script src="../vendor/fflate/fflate.umd.js"></script>
     <script src="mcp-vault.js"></script>
     <script src="mcp.js?v=20261215-flow2"></script>
-    <script type="module" src="flow/studio.mjs"></script>
+    <dialog id="startupIssue" aria-labelledby="startupTitle">
+      <h2 id="startupTitle"></h2>
+      <p role="alert"></p>
+      <div class="actions">
+        <button class="primary">重新載入</button>
+        <a href="Connect.html">返回萬物互聯</a>
+      </div>
+    </dialog>
+    <script type="module" src="flow/bootstrap.mjs"></script>
   </body>
 </html>

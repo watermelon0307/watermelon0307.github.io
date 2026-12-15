@@ -50,6 +50,33 @@ async function studio(t) {
   await page.locator('.node').first().waitFor()
   return { page, errors, click, shot, publish, open }
 }
+test('an older tab blocking database upgrade shows a recovery action, then reloads a working editor', async (t) => {
+  const { page, errors, publish } = await studio(t)
+  const other = await page.context().newPage()
+  await other.route('**/*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Old tab</title>' }),
+  )
+  await other.goto(origin + '/old-tab')
+  await other.evaluate(async () => {
+    localStorage.setItem('yowen_session', JSON.stringify({ id: 'upgrading' }))
+    await new Promise((resolve, reject) => {
+      const req = indexedDB.open('warmth.flow.v1.local:upgrading', 1)
+      req.onsuccess = () => {
+        window.oldConnection = req.result
+        resolve()
+      }
+      req.onerror = () => reject(req.error)
+    })
+  })
+  await page.reload()
+  await page.locator('#startupIssue[open]', { hasText: '其他視窗正在使用舊資料庫' }).waitFor()
+  assert.equal(await page.locator('#studio').evaluate((el) => el.inert), true)
+  await other.close()
+  await page.locator('#startupIssue button').click()
+  await page.locator('#studio[aria-busy="false"]:not([inert]) .node').first().waitFor()
+  await publish()
+  assert.deepEqual(errors, [])
+})
 test('category and template favorites, real CSV upload, calculation, skill ZIP export and import', async (t) => {
   const { page, errors, click, shot, publish } = await studio(t)
   assert.equal(await page.locator('#category option').count(), 20)
