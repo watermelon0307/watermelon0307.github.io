@@ -1,0 +1,4 @@
+✓ Forum attachment, preview, feed thumbnail, full photo
+✓ Studio SVG displacement map, background pause and single regeneration 210 120
+✓ Main sticker viewer and editor
+✓ No network requests for template variables

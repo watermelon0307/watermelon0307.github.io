@@ -486,6 +486,12 @@ async function openLong(p, c, mf, N) {
 async function run() {
   const { ctx, p, errs } = await open(390, 844);
   const c = await ctx.newCDPSession(p); await c.send('Performance.enable');
+  if(process.env.PERF_ONLY==='startup'){
+    const report=await (await import('./startup.mjs')).verifyStartup({p,errs});
+    if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT),JSON.stringify(report,null,2)+'\n');
+    await ctx.close();
+    return;
+  }
   if(process.env.PERF_ONLY==='mail'){
     const report=await (await import('./mail.mjs')).verifyMail({p,api,page,errs});
     if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT),JSON.stringify(report,null,2)+'\n');

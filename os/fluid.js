@@ -129,7 +129,7 @@
     const route=routes.find(([re])=>re.test(clean));
     if (route) record('api',method+' /api/'+route[1],ms);
   }
-  const tasks=new Set(['group','embedding','memory','preload','angel']);
+  const tasks=new Set(['group','embedding','memory','preload','angel','persona']);
   function taskTime(phase,tag,priority,ms) {
     if (!['queue','job'].includes(phase) || !Number.isInteger(priority) || priority<0 || priority>5) return;
     record(phase,'P'+priority+(tasks.has(tag)?' · '+tag:''),ms);

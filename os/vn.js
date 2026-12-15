@@ -444,7 +444,7 @@
   function MainSource(inst) {
     var me = { name: '' }, memo = typeof WeakMap === 'function' ? new WeakMap() : null;
     try { var se = JSON.parse(localStorage.getItem('yowen_session') || 'null'); if (se && se.nick) me.name = se.nick; } catch (e) { /* 略過 */ }
-    W.api('/api/bootstrap').then(function (d) { var u = d && d.user; if (u && (u.nickname || u.name)) me.name = u.nickname || u.name; }).catch(function () {});
+    W.api('/api/home/summary?view=names').then(function (d) { var u = d && d.user; if (u && (u.nickname || u.name)) me.name = u.nickname || u.name; }).catch(function () {});
     function L() { return inst.__live || { convOf: {}, charOf: {} }; }
     function sigOf(m) { return [m.text, m.sid, m.pic, m.picSrv, m.picCap, m.type, m.failed ? 1 : 0, m.voice ? m.voice.tx : '', m.st, m.img ? 1 : 0, m.card ? 1 : 0, m.stkUrl, m.inv ? 1 : 0].join('\u0001'); }
     function mapOne(m, ch, who) {

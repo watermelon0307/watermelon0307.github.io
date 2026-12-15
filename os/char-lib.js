@@ -56,6 +56,8 @@
     var mode = opt.auth || 'try';
     return (mode === 'anon' ? Promise.resolve('') : token()).then(function (tk) {
       if (mode === 'need' && !tk) throw fail('login', MSG.login());
+      if (opt.owner && (account()?.id!==opt.owner || root.WOS?.isCurrentProfile?.()===false))
+        throw fail('login', T('lib.changed', '帳號已切換，請重新檢查公開內容'));
       var h = { apikey: c.key, 'Content-Type': 'application/json' };
       if (tk) h.Authorization = 'Bearer ' + tk;
       if (opt.prefer) h.Prefer = opt.prefer;
@@ -121,11 +123,13 @@
   }
   function submit(row, id) {
     if (!(row && row.decl_own && row.decl_avatar && row.decl_real)) return Promise.reject(fail('declare', T('lib.declare', '要先勾選三項聲明')));
+    var owner = account()?.id;
+    if (!owner) return Promise.reject(fail('login', MSG.login()));
     if (id) {
-      return req('/rest/v1/' + TABLE + '?id=eq.' + encodeURIComponent(id) + '&select=id,status,version', { method: 'PATCH', body: pickRow(row, false), prefer: 'return=representation', auth: 'need' })
+      return req('/rest/v1/' + TABLE + '?id=eq.' + encodeURIComponent(id) + '&select=id,status,version', { method: 'PATCH', body: pickRow(row, false), prefer: 'return=representation', auth: 'need', owner: owner })
         .then(function (d) { var r = Array.isArray(d) ? d[0] : d; if (!r) throw fail('gone', T('lib.gone', '找不到這筆上傳（可能已經刪掉了）')); return r; });
     }
-    return req('/rest/v1/' + TABLE + '?select=id,status,version', { method: 'POST', body: pickRow(row, true), prefer: 'return=representation', auth: 'need' })
+    return req('/rest/v1/' + TABLE + '?select=id,status,version', { method: 'POST', body: pickRow(row, true), prefer: 'return=representation', auth: 'need', owner: owner })
       .then(function (d) { return Array.isArray(d) ? d[0] : d; });
   }
   function setVisibility(id, v) { return req('/rest/v1/' + TABLE + '?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { visibility: v === 'private' ? 'private' : 'public' }, prefer: 'return=minimal', auth: 'need' }); }

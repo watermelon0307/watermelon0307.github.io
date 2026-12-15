@@ -198,6 +198,16 @@ console.log('cloud-save ok');
 }
 
 {
+  const d=make({'warmth.livewall.auto':'off','warmth.intro.auto':'off','warmth.livewall':'on'});
+  assert.deepEqual({...d.lsExport()},{'warmth.livewall':'on'});
+  d.lsApply({'warmth.livewall.auto':'on','warmth.intro.auto':'on','warmth.livewall':'off'});
+  assert.equal(d.store.get('warmth.livewall.auto'),'off');
+  assert.equal(d.store.get('warmth.intro.auto'),'off');
+  assert.equal(d.store.get('warmth.livewall'),'off');
+  console.log('✓ 自動降級只在本機，手動桌布選擇照常同步');
+}
+
+{
   const key='warmth.char.src';
   const local={c:{d:{name:'原名'},wip:{name:'未完成'},wipOwner:'user',wipAt:11}};
   const {store,lsExport,lsApply}=make({[key]:J(local)});

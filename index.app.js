@@ -2589,16 +2589,20 @@ class FIA {
     return new RIA(this, A);
   }
   pendingSave = null;
+  savedBytes = null;
   changed = false;
   saveFailed = false;
   messageRevision = 0;
+  listRevision = 0;
   dirty(sql) {
+    if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) ++this.listRevision;
     if (!sql || /\b(messages|turns|rollback)\b/i.test(sql)) {
       ++this.messageRevision;
       this.chatIndex?.close();
       this.chatIndexTooLarge = null;
     }
-    this.characterRows.clear();
+    // jobs 和 inner_state 的背景寫入不會更動角色資料。
+    if (!sql || /\b(characters|rollback|attach|detach|vacuum)\b/i.test(sql)) this.characterRows.clear();
     this.changed = true;
     if (this.key && !this.inTx && !gF && !this.timer) {
       this.timer = window.setTimeout(() => this.autoFlush(), kIA);
@@ -2616,16 +2620,22 @@ class FIA {
     if (this.cancel(), !this.key || gF || this.inTx) return;
     // IndexedDB 會複製整份資料庫。前一筆還在寫時，後續自動存檔只記「有修改」。
     // 強制存檔可越過這個限制，交易依建立順序完成，舊回呼不能重設新狀態。
-    if (!this.changed && this.pendingSave) return this.pendingSave;
+    if (!this.changed) {
+      if (this.pendingSave) return this.pendingSave;
+      // 只有同一份已確認寫入 IndexedDB 的資料才可重用。讀取備份不該反過來觸發同步。
+      if (!this.saveFailed && this.savedBytes && this.savedBytes===zs.get(this.key)) return;
+    }
     let writing;
     try {
       const started = performance.now();
       const bytes = this.db.export();
       this.db.create_function("yw_fold", ywSearchFold);
       this.changed = false;
+      this.savedBytes=null;
       zs.set(this.key, bytes);
       writing = this.pendingSave = AS(this.key, bytes).then(ok => {
         if (ok === false) throw new Error("本機存檔未完成");
+        if (ok && this.pendingSave===writing) this.savedBytes=bytes;
       });
       await writing;
       globalThis.WarmthFluid?.note("save",performance.now()-started);
@@ -12426,6 +12436,8 @@ CREATE TABLE IF NOT EXISTS conversations (
   created_at INTEGER NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_direct_members ON conversations(members) WHERE type='direct';
+
 CREATE TABLE IF NOT EXISTS messages (
   id TEXT PRIMARY KEY,
   conversation_id TEXT NOT NULL,
@@ -12440,6 +12452,8 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_messages_turn ON messages(turn_id);
+CREATE INDEX IF NOT EXISTS idx_user_direct_msg ON messages(conversation_id,created_at)
+  WHERE sender='user' AND deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_messages_operation ON messages(conversation_id, json_extract(meta,'$.operationId'))
   WHERE json_valid(meta) AND json_extract(meta,'$.operationId') IS NOT NULL;
 
@@ -12495,6 +12509,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_due ON jobs(status, run_at);
+CREATE INDEX IF NOT EXISTS idx_proactive_due ON jobs(character_id,run_at)
+  WHERE type='proactive' AND status='pending';
 CREATE INDEX IF NOT EXISTS idx_jobs_active_character ON jobs(type, character_id, run_at) WHERE status IN ('pending','running');
 
 CREATE TABLE IF NOT EXISTS plans (
@@ -28698,7 +28714,7 @@ function OwA(e, A) {
   return { w: { ctx: e, ch: t, now: n, t: i, doc: I, fresh: r, impulses: [], drives: {}, lifeSteps: 0, thoughtSteps: 0, sleep: B, sched: E, model: () => d ??= cAA(e, t) }, stored: s };
 }
 function cAA(e, A) {
-  return e.llm.get({ characterId: A.id }).name !== "mock" && GJ(e, A.id);
+  return GJ(e,A.id) && e.llm.get({characterId:A.id}).name!=="mock";
 }
 function EE(e, A) {
   const t = VpA(e.doc.thoughts, A, e.now, e.t.thoughts), i = t !== e.doc.thoughts;
@@ -31261,7 +31277,11 @@ function ur(e, A, t) {
   return t && I.getTime() < t && (I = new Date(t + e.rand() * n.morningGreetingSpreadMin * 6e4)), I = ppA(I, g.start, g.end, n.morningGreetingSpreadMin, e.rand), $t(e, "proactive", I.getTime(), {}, A), I.getTime();
 }
 function M1(e) {
-  for (const A of En(e.db)) e.db.get("SELECT id FROM jobs WHERE type = 'proactive' AND status = 'pending' AND character_id = ?", A.id) || ur(e, A.id);
+  if (ywInitMode(e)==="none") return;
+  const missing=e.db.all(`SELECT c.id FROM characters c WHERE c.kind<>'npc' AND NOT EXISTS (
+    SELECT 1 FROM jobs j WHERE j.character_id=c.id AND j.type='proactive' AND j.status IN ('pending','running')
+  ) ORDER BY c.pinned DESC,c.kind='official',c.created_at`);
+  for (const {id} of missing) ur(e,id);
 }
 function KeA(e, A) {
   const t = HC(e, A);
@@ -32447,11 +32467,19 @@ async function ZSA(e, A, t) {
   const r = zA(e.db, i.members[0]);
   r && Ul(e, { conv: i, character: r, directorNote: s });
 }
-async function qSA(e, A) {
-  const t = zA(e.db, A);
-  if (!t) return null;
-  const i = Rt(e, A), n = ta(e.db, i.id, null, 5).reverse().find((g) => g.sender === A && (g.kind === "text" || g.kind === "voice") && !g.meta.recalled), s = Mg(e, A), a = await Wo(e, A, s), r = fg(a, s);
-  return { character: { id: t.id, name: t.name, avatar: t.avatar, frame: t.data.frame }, activity: r, lastMessage: n ?? null, conversationId: i.id };
+// 小組件僅讀取已有的對話和當地日期已儲存的行程。查詢不建聊天室、不呼叫模型。
+function qSA(e,id,locked,brief=false) {
+  const ch=zA(e.db,id);
+  if (!ch) return null;
+  const day=Mg(e,id);
+  const activity=locked ? null : fg(ywDayPublic(ywDayRows(ywDayRaw(e.db,id,Ye(day)))),day);
+  const info=locked ? {activity:null,scheduleLocked:locked} : {activity};
+  if (brief) return info;
+  const conv=e.db.get("SELECT id FROM conversations WHERE type='direct' AND members=? LIMIT 1",JSON.stringify([id]));
+  const last=conv && ta(e.db,conv.id,null,5).reverse().find(m=>m.sender===id &&
+    (m.kind==="text" || m.kind==="voice") && !m.meta.recalled);
+  return {...info,character:{id:ch.id,name:ch.name,avatar:ch.avatar,frame:ch.data.frame},
+    lastMessage:last ?? null, conversationId:conv?.id ?? null};
 }
 function T1(e) {
   f7(e, "daily", null);
@@ -35130,6 +35158,34 @@ class Gx extends Error {
 }
 // 主畫面只需要未讀數與最新一位通訊對象。使用與會話列表相同的未讀定義。
 // 信件正文、聊天預覽、角色人設都不應進入桌面徽章。
+// 外殼只取正在使用的欄位。第一次完整初始化仍由原本的 bootstrap 負責。
+function ywHomeSummary(ctx,c) {
+  const view=c.req.query("view"), db=ctx.db;
+  if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號，請重新開啟"},409);
+  if (view==="pending") {
+    const call=mAA(ctx);
+    return c.json({pendingCall:call ? {id:call.id,characterId:call.characterId,reason:call.reason} : null});
+  }
+  if (view==="music") return c.json(db.all(`SELECT c.id AS conv,p.name FROM conversations c
+    JOIN characters p ON p.id=json_extract(CASE WHEN json_valid(c.members) THEN c.members ELSE '[]' END,'$[0]')
+    WHERE c.type='direct' ORDER BY c.pinned DESC,c.last_message_at DESC,c.rowid`));
+  const {onboarded,name,nickname,avatar,about,gender,birthday,personality,occupation}=ot(db);
+  switch (view) {
+    case "cloud": {
+      const counts=db.get(`SELECT
+        (SELECT COUNT(*) FROM characters WHERE kind<>'npc') AS chars,
+        COUNT(*) AS convs,COALESCE(MAX(last_message_at),0) AS last
+        FROM conversations WHERE type<>'story' OR last_message_at>0`);
+      return c.json({...counts,fresh:!counts.chars && !name && !nickname && !ctx.llm.configs().length});
+    }
+    case "start": return c.json({user:{onboarded:!!onboarded}});
+    case "names": return c.json({user:{name,nickname}});
+    case "avatar": return c.json({user:{name,nickname,avatar}});
+    case "profile": return c.json({user:{name,nickname,avatar,about}});
+    case "identity": return c.json({user:{name,nickname,gender,birthday,personality,occupation,about}});
+    default: return c.json({error:"請指定有效的個人資料用途"},400);
+  }
+}
 function ywHomeBadges(db) {
   const members="CASE WHEN json_valid(c.members) THEN c.members ELSE '[]' END";
   const data="CASE WHEN json_valid(p.data) THEN p.data ELSE '{}' END";
@@ -39985,9 +40041,13 @@ function hxA(e, A) {
   return (e === "check_in" || e === "follow_up") && (t.worry = A.relax.worry), e === "share_self" && (t.share = A.relax.share), t;
 }
 const sM = 6e4, tQ = 36e5, Ng = (e) => e.data.tuning.outreach;
-function MY(e, A) {
-  const t = Rt(e, A);
-  return e.db.get("SELECT MAX(created_at) t FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL", t.id)?.t ?? null;
+function MY(e,A) {
+  // 跟 Rt 選同一段對話，但不必為了查日期而展開全部對話設定及未讀數。
+  const row=e.db.get(`SELECT (SELECT MAX(m.created_at) FROM messages m WHERE
+    m.conversation_id=c.id AND m.sender='user' AND m.deleted_at IS NULL) AS lastUserAt
+    FROM conversations c WHERE c.type='direct' AND c.members=? LIMIT 1`,JSON.stringify([A]));
+  // 沒有聯絡紀錄就回傳 null。發話及手動開啟對話才交由 Rt 建立聊天室。
+  return row?.lastUserAt ?? null;
 }
 function fxA(e, A) {
   const t = Rt(e, A);
@@ -40275,22 +40335,83 @@ class UxA {
     return (await r.json())._id;
   }
 }
-async function LY(e, A) {
+async function LY(e,A,active) {
   try {
-    if (yr(e.db, A) || (iZ(e, A) && await Wo(e, A, Mg(e, A)).catch(() => {
-    }), await RS(e, A), !iZ(e, A))) return;
-    await VwA(e, A, () => jxA(e, A));
+    if (yr(e.db,A)) return;
+    if (iZ(e,A)) await Wo(e,A,Mg(e,A)).catch(()=>{});
+    if (active && !active()) return;
+    await RS(e,A);
+    if ((active && !active()) || !iZ(e,A)) return;
+    await VwA(e,A,()=>!active || active() ? jxA(e,A) : undefined);
   } catch (t) {
-    console.error("[inner] settle failed", t);
+    console.error("[inner] settle failed",t);
   }
 }
-async function Tx(e) {
-  try {
-    const A = e.db.all("SELECT id FROM characters WHERE kind <> 'npc'").map((t) => t.id).filter((t) => !ywInitOff(e, zA(e.db, t)));   // 誰可以主動找你：被擋下的角色不在背景寫生活紀錄（你跟 TA 聊天之後照常）
-    await Promise.all(A.map((t) => LY(e, t)));
-  } catch (A) {
-    console.error("[inner] settle failed", A);
+// 開機、首次 bootstrap、每日結算可能同時抵達。同一份資料庫只保留一輪。
+// 本機行程的補排不等待模型。個別角色整理則重用共用背景佇列的前台優先與取消。
+const ywCatchups=new WeakMap();
+function Tx(e,boot=false) {
+  const epoch=Go(e), previous=ywCatchups.get(e.db);
+  if (previous?.epoch===epoch) return previous.result;
+  const ctrl=new AbortController(), cancel=()=>ctrl.abort();
+  if (previous) previous.cancel();
+  const current=()=>!ctrl.signal.aborted && !gF && Go(e)===epoch && globalThis.YWIdn?.isCurrent?.()!==false;
+  const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
+  async function each(ids,process,key,max) {
+    for (let i=0; i<ids.length && current();) {
+      await yieldUI();
+      if (!current()) return;
+      const work=async signal=>{
+        const active=()=>current() && !signal?.aborted;
+        const batch=[], end=performance.now()+6;
+        if (!active() || ywInitMode(e)==="none") { i=ids.length; return; }
+        let count=0;
+        do {
+          const {id}=ids[i++];
+          if (ywInitOff(e,zA(e.db,id))) continue;
+          const done=process(id,()=>active() && !ywInitOff(e,zA(e.db,id)));
+          if (done) batch.push(done);
+        } while (++count<max && i<ids.length && active() && performance.now()<end);
+        await Promise.all(batch);
+      };
+      const tasks=globalThis.WarmthTasks;
+      if (!tasks) await work();
+      else {
+        const start=i;
+        try {
+          await tasks.run(work,{owner:e,key,signal:ctrl.signal,priority:4,tag:"persona",timeout:300000});
+        } catch (err) {
+          // 隱藏分頁可能讓整批等待到逾時。只重排完全沒有開始的批次。
+          if (err?.name!=="TimeoutError" || start!==i || !current()) throw err;
+        }
+      }
+    }
   }
+  async function settle() {
+    await yieldUI();
+    if (!current() || ywInitMode(e)==="none") return;
+    const ids=e.db.all("SELECT id FROM characters WHERE kind<>'npc' ORDER BY pinned DESC,kind='official',created_at");
+    const runs=[each(ids,(id,active)=>LY(e,id,active),"inner-catchup",2)];
+    if (boot) runs.push(each(ids,id=>{
+      // 延遲的補排不得覆蓋期間已建立、正在送出或已取消權限的工作。
+      const next=e.db.get(`SELECT status FROM jobs WHERE character_id=? AND type='proactive'
+        AND status IN ('pending','running') ORDER BY run_at LIMIT 1`,id);
+      if (!next) ur(e,id);
+      if (next?.status!=="running") wq(e,id);
+    },"proactive-recovery",8));
+    await Promise.all(runs);
+  }
+  document.addEventListener("yw:owner-leaving",cancel,{once:true});
+  const job={epoch,cancel};
+  job.result=settle().catch(err=>{
+    cancel();
+    if (err?.name!=="AbortError") console.error("[inner] settle failed",err);
+  }).finally(()=>{
+    document.removeEventListener("yw:owner-leaving",cancel);
+    if (ywCatchups.get(e.db)===job) ywCatchups.delete(e.db);
+  });
+  ywCatchups.set(e.db,job);
+  return job.result;
 }
 async function jxA(e, A) {
   const t = zA(e.db, A), i = JJ(e, A);
@@ -40661,11 +40782,10 @@ function oGA(e, A = {}) {
   } catch (I) {
     console.error("[percept] boot", I);
   }
-  M1(n), t.get("SELECT id FROM jobs WHERE type = 'daily' AND status = 'pending'") || T1(n);
-  for (const I of En(t)) wq(n, I.id);
+  t.get("SELECT id FROM jobs WHERE type = 'daily' AND status = 'pending'") || T1(n);
   t.get("SELECT id FROM jobs WHERE type = 'outreach_tick' AND status = 'pending'") || $t(n, "outreach_tick", n.now().getTime() + 36e5);
   for (const I of ab(n)) I.active && !t.get("SELECT id FROM jobs WHERE type = 'plan' AND status = 'pending' AND json_extract(payload, '$.planId') = ?", I.id) && J1(n, I.id);
-  return Tx(n), { ctx: n, scheduler: g, tts: s };
+  return Tx(n,true), { ctx: n, scheduler: g, tts: s };
 }
 var rGA = class {
   writer;
@@ -44168,10 +44288,11 @@ function zUA(e) {
     const E = c.req.query("k") ?? "", d = Cq(A);
     return E.length !== d.length || !Lo.timingSafeEqual(Buffer.from(E), Buffer.from(d)) ? c.body("forbidden", 403) : c.body(ZvA(A), 200, { "content-type": "text/calendar; charset=utf-8" });
   }), i.get("/api/home/badges", c=>c.json(ywHomeBadges(A.db))),
+    i.get("/api/home/summary", c=>ywHomeSummary(A,c)),
     i.get("/api/home/pair", c=>c.json(ywHomePair(A.db,c.req.query("who")))),
     i.get("/api/bootstrap", (c) => {
     const E = zE(A), d = ot(A.db);
-    return d.onboarded && ptA(A), Tx(A), ZZ(A).catch((f) => console.error("[pet] diary", f)), c.json({ user: { ...d, speechStyle: DE(d.speechStyle, A.data.tuning.speech.default) }, ownedDressup: mx(A), signin: zf(A), characters: En(A.db, { includeNpc: true }), conversations: p3(A.db), llm: n(), providersConfigured: A.llm.configs().length > 0, rhythm: E.rhythm ? { ...E.rhythm, text: rZ(E.rhythm) } : null, homeCatalog: gE(A, "_").catalog, tts: t.available(), vapidPublicKey: A.push?.publicKey ?? null, dressup: A.data.dressup, modes: Object.fromEntries(Object.entries(A.data.tuning.chat.modes).map(([f, m]) => [f, { label: m.label, range: m.range }])), netizens: A.data.netizens, stickers: A.data.life.stickers, crisisResources: ceA, ywCrisisRes: { abuse: ywCrisisRes("abuse"), both: ywCrisisRes("both") }, pendingCall: mAA(A), authRequired: !!a });
+    return d.onboarded && ptA(A), Tx(A), ZZ(A).catch((f) => console.error("[pet] diary", f)), c.json({ user: { ...d, speechStyle: DE(d.speechStyle, A.data.tuning.speech.default) }, ownedDressup: mx(A), signin: zf(A), listRevision:A.db.raw?.listRevision, characters: En(A.db, { includeNpc: true }), conversations: p3(A.db), llm: n(), providersConfigured: A.llm.configs().length > 0, rhythm: E.rhythm ? { ...E.rhythm, text: rZ(E.rhythm) } : null, homeCatalog: gE(A, "_").catalog, tts: t.available(), vapidPublicKey: A.push?.publicKey ?? null, dressup: A.data.dressup, modes: Object.fromEntries(Object.entries(A.data.tuning.chat.modes).map(([f, m]) => [f, { label: m.label, range: m.range }])), netizens: A.data.netizens, stickers: A.data.life.stickers, crisisResources: ceA, ywCrisisRes: { abuse: ywCrisisRes("abuse"), both: ywCrisisRes("both") }, pendingCall: mAA(A), authRequired: !!a });
   }), i.put("/api/user", async (c) => {
     const E = await c.req.json(), d = MbA(A, E);
     if (!d.ok) return c.json({ error: d.error }, d.status);
@@ -44180,6 +44301,35 @@ function zUA(e) {
     return A.db.setSetting("user", f), c.json({ ...f, speechStyle: DE(f.speechStyle, A.data.tuning.speech.default) });
   }), i.get("/api/characters", (c) => {
     const view=c.req.query("view");
+    if (view==="library") {
+      if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
+      // 只核對已新增的社群角色。沿用收件匣順序，不回傳人設、訊息及關係。
+      const direct=new Map();
+      for (const row of A.db.all(`SELECT id, json_extract(members,'$[0]') AS actor
+          FROM conversations WHERE type='direct' AND CASE WHEN json_valid(members) THEN json_array_length(members)=1 END
+          ORDER BY pinned DESC,last_message_at DESC,rowid`)) {
+        if (!direct.has(row.actor)) direct.set(row.actor,row.id);
+      }
+      return c.json(A.db.all(`SELECT id,
+        CASE WHEN json_valid(data) THEN json_extract(data,'$.communitySource.id') END AS source,
+        CASE WHEN json_valid(data) THEN json_extract(data,'$.communitySource.v') END AS version
+        FROM characters ORDER BY pinned DESC,kind='official',created_at`).map(row=>({
+          id:row.id,source:typeof row.source==="string"?row.source:"",
+          version:Number.isSafeInteger(row.version) && row.version>0 ? row.version : 1,conv:direct.get(row.id)||""
+        })));
+    }
+    if (view==="labels") return c.json(A.db.all("SELECT id,name FROM characters ORDER BY pinned DESC,kind='official',created_at"));
+    if (view==="frames") return c.json(A.db.all(`SELECT id,name,avatar FROM characters
+      WHERE id<>'' AND name<>'' ORDER BY pinned DESC, kind='official',created_at LIMIT 12`));
+    if (view==="island") {
+      if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
+      const id=c.req.query("who");
+      if (!id || id.length>512) return c.json({error:"缺少有效的角色編號"},400);
+      const ch=zA(A.db,id);
+      if (!ch) return c.json(null);
+      const lang=ch.data?.nativeLang, code=typeof lang==="string" ? lang : lang?.code;
+      return c.json({id:ch.id,name:ch.name,avatar:ch.avatar,subtitles:!!code && code!=="zh" && lang?.subs!==false});
+    }
     if (view==="contacts" || view==="duo" || view==="phone") {
       let fields="id,name";
       if (view==="duo") fields+=",avatar";
@@ -45455,8 +45605,8 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const n10 = { ...structuredClone(g10), ...E, id: d };
     return _SA(A, "wardrobe", d), A.db.run("INSERT INTO collection(kind, id, data, created_at) VALUES(?,?,?,?)", "wardrobe", d, JSON.stringify(n10), A.now().getTime()), c.json({ ok: true, id: d });
   }), i.get("/api/widget/:id", async (c) => {
-    const E = c.req.param("id"), d = await qSA(A, E), f = d ? r(E, "schedule") : null;
-    return c.json(d && f ? { ...d, activity: null, scheduleLocked: f } : d);
+    const E=c.req.param("id");
+    return c.json(qSA(A,E,r(E,"schedule"),c.req.query("view")==="activity"));
   }), i.get("/api/story", (c) => c.json(Ox(A))), i.post("/api/story/:id/start", async (c) => {
     const E = await WGA(A, c.req.param("id"));
     return E ? c.json({ conversationId: E }) : c.json({ error: "這一章還沒解鎖" }, 400);
@@ -47397,11 +47547,16 @@ function Kq(e) {
 }
 let ey = null, Hv = null;
 function GjA() {
+  let connected=false;
   ey || (ey = new EventSource("/api/events"), ey.addEventListener("ev", (e) => {
     const A = JSON.parse(e.data);
     UjA(A), $x.forEach((t) => t(A));
   }), ey.addEventListener("hello", () => {
-    _A.refreshLists();
+    // 第一次握手前剛讀過完整清單。資料若已變動、缺少版本或重新連線，仍重新讀取。
+    const revision=Cs.boot?.listRevision;
+    if (connected || !Number.isSafeInteger(revision) || revision!==globalThis.YWVecMemApp?.db?.raw?.listRevision)
+      _A.refreshLists();
+    connected=true;
   }));
 }
 function Zq() {
@@ -48657,6 +48812,12 @@ function CYA() {
   return o.jsxs("div", { className: `card usage-banner ${A.level}`, role: "status", children: [o.jsx("span", { className: "ic", "aria-hidden": true, children: o.jsx(faA, { size: 17 }) }), o.jsxs("span", { className: "txt", children: [A.level === "over" ? "AI 用量超過預算了" : "AI 用量快到預算了", o.jsxs("span", { className: "small", children: ["這個月估算已用 ", a, "%"] })] }), o.jsx("button", { className: "btn sm", onClick: () => e("/me/diagnostics"), children: "看用量" }), o.jsx("button", { className: "usage-x", "aria-label": "這個月不再提醒", onClick: r, children: o.jsx(rn, { size: 16 }) })] });
 }
 function m8() {
+  // 保留外層路由與回呼，WARMTH OS 前台時不重建藏在下面的整個舊訊息頁。
+  const cls=(pG("class")||"").split(/\s+/);
+  if (!cls.includes("wos-legacy") && (cls.includes("wos-on") || cls.includes("wos-boot"))) return null;
+  return o.jsx(ywLegacyInbox,{});
+}
+function ywLegacyInbox() {
   const e = Ct(), A = Lt((E) => E.boot), [t, i] = M.useState(false), [n, s] = M.useState({}), a = new Map(A.characters.map((E) => [E.id, E])), { signin: r, claim: g } = v1A(), [I, C] = M.useState(false), B = async () => {
     C(true);
     const E = await g();
@@ -48665,9 +48826,14 @@ function m8() {
     _A.toast({ title: `簽到成功・第 ${E.day} 天`, body: `${f}${m}` });
   };
   M.useEffect(() => {
-    for (const E of A.characters.slice(0, 12)) oA.get(`/api/widget/${E.id}`).then((d) => {
-      d?.activity && s((f) => ({ ...f, [E.id]: d.activity.activity }));
-    });
+    let active=true;
+    Promise.all(A.characters.slice(0,12).map(async ch=>{
+      try {
+        const data=await oA.get(`/api/widget/${encodeURIComponent(ch.id)}?view=activity`);
+        return [ch.id,data?.activity?.activity];
+      } catch { return [ch.id,null]; }
+    })).then(rows=>{ if (active) s(Object.fromEntries(rows)); });
+    return ()=>{active=false;};
   }, [A.characters]);
   const c = A.conversations;
   return o.jsxs("div", { className: "page", children: [o.jsx("div", { className: "hero-head", children: o.jsxs("div", { children: [o.jsx("h1", { "data-text": "消息", "data-en": "MSG // INBOX", children: "消息" }), o.jsxs("div", { className: "sub", children: [A.user.nickname ? `${A.user.nickname}，` : "", "有人在想你"] })] }) }), o.jsx(CYA, {}), r && !r.claimed && o.jsxs("div", { className: "card v4-signin-bar", role: "group", "aria-label": "今日簽到", children: [o.jsx("span", { className: "ic", "aria-hidden": true, children: o.jsx(AaA, { size: 17 }) }), o.jsxs("span", { className: "txt", children: ["今日簽到", o.jsxs("b", { children: ["第 ", r.day, " 天"] }), o.jsx("span", { className: "rw", children: (r.rewards[r.day - 1] ?? 0) <= 0 && !r.bonus ? "簽到禮" : iG(r.rewards[r.day - 1] ?? 0, r.bonus, true) })] }), o.jsx("button", { className: "btn primary sm", disabled: I, onClick: () => {
@@ -51989,16 +52155,59 @@ function IHA() {
   }, children: W.following ? "已追蹤" : "＋追蹤" })] }, W.id))] }), o.jsxs("div", { className: "an-foot", children: ["ANGEL.NET · 餘溫社群終端", o.jsx("br", {}), "資料儲存於這台裝置。", o.jsx(fa, { className: "an-action", to: "/feed/settings", children: "隱私與設定" })] })] })] }), m && o.jsx("div", { className: "an-modal", onClick: (W) => W.target === W.currentTarget && p(null), children: o.jsxs("div", { className: "an-glass an-modalbox", role: "dialog", "aria-modal": "true", "aria-label": m.title, children: [o.jsxs("div", { className: "an-between", children: [o.jsx("h2", { children: m.title }), o.jsx("button", { className: "an-x", "aria-label": "關閉", onClick: () => p(null), children: "×" })] }), Y && o.jsx(CG.Provider, { value: Y, children: m.body })] }) }), d && o.jsx("div", { className: "an-toast", role: "status", children: d }), c && o.jsxs("div", { className: "mo-viewer", role: "dialog", "aria-modal": "true", "aria-label": `圖片 ${c.i + 1}／${c.list.length}`, onClick: () => E(null), children: [o.jsx("img", { src: c.list[c.i], alt: "", onClick: (W) => W.stopPropagation() }), o.jsx("button", { className: "mo-viewer-x", "aria-label": "關閉", onClick: () => E(null), children: o.jsx(rn, { size: 20 }) }), c.list.length > 1 && o.jsxs("div", { className: "mo-viewer-nav", onClick: (W) => W.stopPropagation(), children: [o.jsx("button", { disabled: c.i === 0, onClick: () => E({ ...c, i: c.i - 1 }), children: "上一張" }), o.jsxs("span", { children: [c.i + 1, "／", c.list.length] }), o.jsx("button", { disabled: c.i === c.list.length - 1, onClick: () => E({ ...c, i: c.i + 1 }), children: "下一張" })] })] })] });
 }
 function oV() {
-  const { id: e } = Zo(), A = Ct(), t = Lt((g) => g.boot?.characters ?? NQ), i = e && t.some((g) => g.id === e) ? e : t.find((g) => g.pinned)?.id ?? t[0]?.id, [n, s] = M.useState(null), a = () => i && oA.get(`/api/widget/${i}`).then(s);
-  M.useEffect(() => {
-    a();
-    const g = setInterval(a, 6e4);
-    return () => clearInterval(g);
-  }, [i]);
+  const {id:e}=Zo(), A=Ct(), t=Lt(g=>g.boot?.characters??NQ);
+  const i=e && t.some(g=>g.id===e) ? e : t.find(g=>g.pinned)?.id ?? t[0]?.id;
+  const [value,s]=M.useState(null), [error,setError]=M.useState("");
+  const n=value?.character?.id===i ? value : null;
+  const refresh=M.useRef(null), pokeTimer=M.useRef(0);
+  M.useEffect(()=>{
+    let active=true, busy=false;
+    setError("");
+    async function read() {
+      if (!active || !i || busy || document.hidden) return;
+      busy=true;
+      try {
+        const data=await oA.get(`/api/widget/${encodeURIComponent(i)}`);
+        if (active) {
+          s(data);
+          setError(data ? "" : "這位角色已不存在");
+        }
+      } catch { if (active) setError("目前無法更新，請再試一次"); }
+      finally {busy=false;}
+    }
+    refresh.current=read;
+    read();
+    const timer=setInterval(read,60000);
+    document.addEventListener("visibilitychange",read);
+    const unsub=_A.onEvent(ev=>{if ((ev.type==="schedule" && ev.characterId===i) || (ev.type==="refresh" && ev.scope==="all")) read();});
+    return ()=>{
+      active=false;
+      refresh.current=null;
+      clearInterval(timer);
+      clearTimeout(pokeTimer.current);
+      unsub();
+      document.removeEventListener("visibilitychange",read);
+    };
+  },[i]);
+  async function reply() {
+    const current=refresh.current;
+    try {
+      const id=n.conversationId || (await oA.get(`/api/characters/${encodeURIComponent(i)}/home?view=conversation`)).conversationId;
+      if (id && current && current===refresh.current) A(`/chat/${encodeURIComponent(id)}`);
+    } catch { if (current===refresh.current) setError("對話開啟失敗，請再試一次"); }
+  }
   const r = t.find((g) => g.id === i);
-  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "桌面小組件" }), n && r && o.jsxs("div", { className: "widget", children: [o.jsxs("div", { className: "row", children: [o.jsx(Xi, { ch: r, size: 52 }), o.jsxs("div", { className: "grow", children: [o.jsx("div", { style: { fontWeight: 700, fontSize: 18 }, children: r.name }), o.jsx("div", { className: "now", children: n.activity ? `${n.activity.time} ${n.activity.activity}` : "……" })] })] }), o.jsx("div", { style: { marginTop: 14, padding: "10px 12px", borderRadius: 14, background: "rgba(255,255,255,0.18)" }, children: n.lastMessage ? o.jsxs(o.Fragment, { children: [o.jsx("div", { children: n.lastMessage.content }), o.jsx("div", { className: "small", style: { opacity: 0.75, marginTop: 2 }, children: Mr(n.lastMessage.createdAt) })] }) : "還沒有訊息" }), o.jsxs("div", { className: "row", style: { marginTop: 14 }, children: [o.jsxs("button", { className: "btn sm grow", style: { background: "rgba(255,255,255,0.22)", color: "#fff", border: 0 }, onClick: async () => {
-    await oA.post(`/api/characters/${r.id}/poke`), _A.toast({ title: r.name, body: "戳到了！看看 TA 怎麼回" }), setTimeout(a, 3e3);
-  }, children: [o.jsx(Bp, { size: 15 }), " 戳一戳"] }), o.jsxs("button", { className: "btn sm grow", style: { background: "#fff", color: "#c46a5a", border: 0 }, onClick: () => A(`/chat/${n.conversationId}`), children: [o.jsx(Sr, { size: 15 }), " 回覆"] })] })] }), o.jsxs("div", { className: "page-pad", children: [o.jsx("div", { className: "section-title", children: "要顯示誰" }), o.jsx("div", { className: "chips", children: t.map((g) => o.jsx("button", { className: `chip ${g.id === i ? "on" : ""}`, onClick: () => A(`/widget/${g.id}`, { replace: true }), children: g.name }, g.id)) }), o.jsxs("div", { className: "card", style: { marginTop: 18 }, children: [o.jsx("h3", { children: "放到手機主畫面" }), o.jsxs("p", { className: "small muted", style: { margin: 0, lineHeight: 1.8 }, children: ["iPhone：Safari 分享 › 加入主畫面。", o.jsx("br", {}), "Android：Chrome 選單 › 加到主畫面，或長按 App 圖示選「TA 的近況」捷徑。", o.jsx("br", {}), "網頁 App 目前無法放系統原生的小組件；之後包成 App 版會補上。"] })] })] })] });
+  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "桌面小組件" }), error && o.jsx("button",{className:"btn sm",onClick:()=>refresh.current?.(),children:error+" · 重試"}), !i && o.jsx("p",{className:"page-pad",children:"先加入想互動的角色"}), i && !n && !error && o.jsx("p",{role:"status",children:"正在讀取…"}), n && r && o.jsxs("div", { className: "widget", children: [o.jsxs("div", { className: "row", children: [o.jsx(Xi, { ch: r, size: 52 }), o.jsxs("div", { className: "grow", children: [o.jsx("div", { style: { fontWeight: 700, fontSize: 18 }, children: r.name }), o.jsx("div", { className: "now", children: n.activity ? `${n.activity.time} ${n.activity.activity}` : n.scheduleLocked ? "目前無法查看行程" : "今天還沒有行程" })] })] }), o.jsx("div", { style: { marginTop: 14, padding: "10px 12px", borderRadius: 14, background: "rgba(255,255,255,0.18)" }, children: n.lastMessage ? o.jsxs(o.Fragment, { children: [o.jsx("div", { children: n.lastMessage.content }), o.jsx("div", { className: "small", style: { opacity: 0.75, marginTop: 2 }, children: Mr(n.lastMessage.createdAt) })] }) : "還沒有訊息" }), o.jsxs("div", { className: "row", style: { marginTop: 14 }, children: [o.jsxs("button", { className: "btn sm grow", style: { background: "rgba(255,255,255,0.22)", color: "#fff", border: 0 }, onClick: async () => {
+    const current=refresh.current;
+    try {
+      await oA.post(`/api/characters/${encodeURIComponent(r.id)}/poke`);
+      if (current===refresh.current) {
+        _A.toast({title:r.name,body:"戳到了！看看 TA 怎麼回"});
+        clearTimeout(pokeTimer.current);
+        pokeTimer.current=setTimeout(current,3000);
+      }
+    } catch { if (current===refresh.current) setError("目前聯絡不到這位角色"); }
+  }, children: [o.jsx(Bp, { size: 15 }), " 戳一戳"] }), o.jsxs("button", { className: "btn sm grow", style: { background: "#fff", color: "#c46a5a", border: 0 }, onClick: reply, children: [o.jsx(Sr, { size: 15 }), " 回覆"] })] })] }), o.jsxs("div", { className: "page-pad", children: [o.jsx("div", { className: "section-title", children: "要顯示誰" }), o.jsx("div", { className: "chips", children: t.map((g) => o.jsx("button", { className: `chip ${g.id === i ? "on" : ""}`, onClick: () => A(`/widget/${g.id}`, { replace: true }), children: g.name }, g.id)) }), o.jsxs("div", { className: "card", style: { marginTop: 18 }, children: [o.jsx("h3", { children: "放到手機主畫面" }), o.jsxs("p", { className: "small muted", style: { margin: 0, lineHeight: 1.8 }, children: ["iPhone：Safari 分享 › 加入主畫面。", o.jsx("br", {}), "Android：Chrome 選單 › 加到主畫面，或長按 App 圖示選「TA 的近況」捷徑。", o.jsx("br", {}), "網頁 App 目前無法放系統原生的小組件；之後包成 App 版會補上。"] })] })] })] });
 }
 function cHA({ freeText: e, freeNote: A, paid: t, compact: i = false, coinSize: n = 64 }) {
   const s = t?.freeName ?? "免費虹幣";

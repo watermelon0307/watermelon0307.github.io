@@ -3,7 +3,7 @@
      上傳的圖片網址是 /uploads/xxx，存在外殼的記憶體裡，iframe 不能直接當網址用，要跟外殼拿回來。
    - src(網址) → Promise<這一頁能直接顯示的網址>：/uploads/ 的換成 blob 網址（同一張只拿一次）；
      data:／blob:／https: 照用；站內路徑（/avatars/xxx.svg）補成完整網址；其他的回 ''。
-   - profile() → Promise<{ raw, src, name }>：讀 /api/bootstrap 的你。
+   - profile() → Promise<{ raw, src, name }>：讀 /api/home/summary?view=avatar 的你。
    - pick() → Promise<data URL>：選一張圖，裁成正方形 320px（JPEG）；取消回 ''。
    - setProfile(dataUrl) → Promise<'/uploads/…'>：上傳、存成個人頭像，通知外殼重讀資料（免得之後存「我的資料」用舊的蓋回去），
      再在 localStorage「warmth.local.meav.at」記一下時間：別的畫面靠 storage 事件知道要重讀（warmth.local.* 不跟雲端存檔走；頭像本身在 App 資料裡，會跟著存檔）。
@@ -48,7 +48,7 @@
   }
 
   function profile() {
-    return api('/api/bootstrap').then(function (d) {
+    return api('/api/home/summary?view=avatar').then(function (d) {
       var u = (d && d.user) || {}, raw = typeof u.avatar === 'string' ? u.avatar.trim() : '';
       return src(raw).then(function (s) { return { raw: raw, src: s, name: String(u.nickname || u.name || '') }; });
     }, function () { return { raw: '', src: '', name: '' }; });

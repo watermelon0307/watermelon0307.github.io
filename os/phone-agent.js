@@ -112,7 +112,7 @@
   function loadChars(force) {
     if (charsP) return charsP;
     if (!force && chars.size && Date.now() - charsAt < 60000) return Promise.resolve(chars);
-    charsP = window.fetch("/api/characters", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((list) => {
+    charsP = window.fetch("/api/characters?view=duo", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((list) => {
       if (Array.isArray(list)) { chars.clear(); for (const c of list) if (c && c.id && c.kind !== "npc") chars.set(c.id, { id: c.id, name: String(c.name || "TA"), avatar: safeImg(c.avatar) }); charsAt = Date.now(); }
       return chars;
     }).catch(() => chars).finally(() => { charsP = null; });
@@ -1082,7 +1082,6 @@
       if (m.createdAt && Date.now() - Number(m.createdAt) > 120000) return;   // 舊訊息不重跑
       handleMessage(m);
     });
-    loadChars();
     if (realOn && realPlugin()) realStatus();   // 先問一次有沒有授權（給 TA 的說明、設定頁用）
     // 她從別的 App 回到餘溫：鎖屏重新算「出現了多久」，先讓她看到是誰鎖的，才關真的螢幕
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && lockEl) lockShownAt = Date.now(); });

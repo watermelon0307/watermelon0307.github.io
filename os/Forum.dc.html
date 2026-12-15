@@ -126,7 +126,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
           <button sc-camel-on-click="{{p.open}}" style="display: block; width: 100%; text-align: left; margin-top: 10px">
             <sc-if value="{{p.hasTitle}}" hint-placeholder-val="{{true}}"><span style="display: block; font-size: 16px; line-height: 24px; font-weight: 800">{{p.title}}</span></sc-if>
             <span class="clamp" style="font-size: 14px; line-height: 21px; color: {{T.muted}}; margin-top: 4px">{{p.ex}}</span>
-            <sc-if value="{{p.hasPhoto}}" hint-placeholder-val="{{false}}"><img src="{{p.photo}}" alt="貼文附圖" loading="lazy" style="display: block; width: 100%; height: 200px; margin-top: 10px; border-radius: 16px; object-fit: cover"></sc-if>
+            <sc-if value="{{p.hasPhoto}}" hint-placeholder-val="{{false}}"><img decoding="async" sc-camel-src="{{p.photo}}" alt="貼文附圖" loading="lazy" style="display: block; width: 100%; height: 200px; margin-top: 10px; border-radius: 16px; object-fit: cover"></sc-if>
             <sc-if value="{{p.hasWhy}}" hint-placeholder-val="{{false}}"><span style="display: block; margin-top: 8px; font-size: 12.5px; line-height: 18px; color: {{T.muted}}">{{p.why}}</span></sc-if>
           </button>
           <div style="display: flex; align-items: center; margin: 6px 0 0 -10px">
@@ -294,7 +294,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <sc-if value="{{pd.hasWhy}}" hint-placeholder-val="{{false}}"><div style="margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: {{T.surface2}}; font-size: 13px; line-height: 19px; color: {{T.muted}}">{{pd.why}}</div></sc-if>
       <sc-if value="{{pd.hasTitle}}" hint-placeholder-val="{{true}}"><h2 style="margin: 16px 0 0; font-size: 20px; line-height: 28px; font-weight: 900">{{pd.title}}</h2></sc-if>
       <div style="margin-top: 10px; font-size: 15px; line-height: 26px; white-space: pre-line; overflow-wrap: anywhere">{{pd.body}}</div>
-      <sc-if value="{{pd.hasPhoto}}" hint-placeholder-val="{{false}}"><img src="{{pd.photo}}" alt="貼文附圖" style="display: block; width: 100%; margin-top: 14px; border-radius: 18px; object-fit: cover"></sc-if>
+      <sc-if value="{{pd.hasPhoto}}" hint-placeholder-val="{{false}}"><img decoding="async" sc-camel-src="{{pd.photo}}" alt="貼文附圖" style="display: block; width: 100%; margin-top: 14px; border-radius: 18px; object-fit: cover"></sc-if>
       <div style="display: flex; align-items: center; margin: 12px 0 0 -10px">
         <button sc-camel-on-click="{{pd.like}}" aria-pressed="{{pd.likedOn}}" aria-label="喜歡" style="height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 14px; color: {{pd.likeC}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="{{pd.likeF}}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="transform: {{pd.likeT}}; transition: transform .35s cubic-bezier(.3,1.8,.4,1)"><path d="{{I.heart}}"></path></svg>{{pd.likes}}</button>
         <span style="height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 14px; color: {{T.muted}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="{{I.bubble}}"></path></svg>{{pd.cn}}</span>
@@ -384,7 +384,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
           <div style="text-align: right; font-size: 12px; color: {{T.muted}}; margin-top: -6px">{{cp.count}}</div>
           <sc-if value="{{cp.hasPhoto}}" hint-placeholder-val="{{false}}">
             <div style="position: relative">
-              <img src="{{cp.photo}}" alt="要附上的圖片" style="display: block; width: 100%; height: 180px; border-radius: 16px; object-fit: cover">
+              <img decoding="async" sc-camel-src="{{cp.photo}}" alt="要附上的圖片" style="display: block; width: 100%; height: 180px; border-radius: 16px; object-fit: cover">
               <button aria-label="拿掉圖片" sc-camel-on-click="{{dropCPhoto}}" style="position: absolute; right: 8px; top: 8px; width: 36px; height: 36px; border-radius: 18px; background: rgba(0,0,0,.55); color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="{{I.close}}"></path></svg></button>
             </div>
           </sc-if>
@@ -418,7 +418,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
           </div>
           <div style="font-size: 17px; line-height: 25px; font-weight: 800; margin-top: 10px">{{cp.pvTitle}}</div>
           <div style="font-size: 14.5px; line-height: 22px; color: {{T.muted}}; margin-top: 5px; white-space: pre-line">{{cp.pvBody}}</div>
-          <sc-if value="{{cp.hasPhoto}}" hint-placeholder-val="{{false}}"><img src="{{cp.photo}}" alt="預覽附圖" style="display: block; width: 100%; height: 160px; margin-top: 10px; border-radius: 14px; object-fit: cover"></sc-if>
+          <sc-if value="{{cp.hasPhoto}}" hint-placeholder-val="{{false}}"><img decoding="async" sc-camel-src="{{cp.photo}}" alt="預覽附圖" style="display: block; width: 100%; height: 160px; margin-top: 10px; border-radius: 14px; object-fit: cover"></sc-if>
         </div>
       </sc-if>
     </div>

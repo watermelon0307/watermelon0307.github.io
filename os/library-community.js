@@ -100,12 +100,13 @@
     });
   }
   function loadSide() {
-    var lib = L();
+    var lib = L(), id=owner();
     if (!lib) return;
     lib.signedIn().then(function (on) {
+      if (owner()!==id || W?.isCurrentProfile?.()===false) return;
       C.signed = on; paint();
       if (!on) return;
-      lib.liked().then(function (ids) { C.liked = {}; ids.forEach(function (id) { C.liked[id] = true; }); paint(); });
+      lib.liked().then(function (ids) { if (!sameOwner(id)) return; C.liked = {}; ids.forEach(function (id) { C.liked[id] = true; }); paint(); });
       if (!C.mine) loadMine(true);
     });
     loadMet();
@@ -118,28 +119,45 @@
     return m;
   }
   function copied(chId) { var m = metStore(); for (var k in m) if (m[k] && m[k].ch === chId) return true; return false; }
+  var metRead=0, mineRead=0, mineRequest;
   function loadMet() {
     if (!W || !W.live || !W.api) return Promise.resolve();
-    return Promise.all([W.api('/api/characters'), W.api('/api/conversations').catch(function () { return []; })]).then(function (r) {
-      var convs = Array.isArray(r[1]) ? r[1] : [], chars = Array.isArray(r[0]) ? r[0] : [], have = {}, saved = metStore(), keep = {};
-      chars.forEach(function (ch) { have[ch.id] = ch; var src = ch.data && ch.data.communitySource; if (src && src.id && !saved[src.id]) saved[src.id] = { ch: ch.id, v: src.v || 1 }; });
-      C.met = {}; C.have = have;
+    var seq=++metRead, id=owner();
+    return W.api('/api/characters?view=library').then(function (rows) {
+      if (seq!==metRead || id!==owner() || W.isCurrentProfile?.()===false) return;
+      // 舊版殼層或不完整回應不能清掉本機的來源對照表。
+      if (!Array.isArray(rows) || !rows.every(function (row) { return row && typeof row.id==='string' && typeof row.conv==='string'; })) return;
+      var have = Object.create(null), saved = metStore(), keep = Object.create(null);
+      rows.forEach(function (row) {
+        have[row.id]=row;
+        if (row.source && !saved[row.source]) saved[row.source]={ch:row.id,v:row.version};
+      });
+      C.met = Object.create(null); C.have = have;
       Object.keys(saved).forEach(function (rid) {
-        var m = saved[rid]; if (!m || !have[m.ch]) return;   // 你刪掉那位角色了：可以再認識一次
-        var cv = convs.filter(function (c) { return c.type === 'direct' && Array.isArray(c.members) && c.members.length === 1 && c.members[0] === m.ch; })[0];
+        var m = saved[rid]; if (!m || !have[m.ch]) return;
         keep[rid] = { ch: m.ch, v: m.v || 1 };
-        C.met[rid] = { ch: m.ch, conv: cv ? cv.id : '', v: m.v || 1 };
+        C.met[rid] = { ch: m.ch, conv: have[m.ch].conv, v: m.v || 1 };
       });
       metStore(keep);
       C.metLoaded = true; paint();
-    }, function () { C.metLoaded = true; });
+    }, function () { if (seq===metRead && id===owner()) C.metLoaded = true; });
   }
   function loadMine(quiet) {
-    var lib = L();
+    var lib = L(), id = owner();
     if (!lib) { C.mineSt = 'offline'; C.mineMsg = '社群角色庫沒有載入'; paint(); return Promise.resolve([]); }
     if (!quiet) { C.mineSt = 'loading'; paint(); }
-    return lib.mine().then(function (rows) { C.mine = rows; C.mineSt = 'ready'; paint(); return rows; },
-      function (e) { C.mineSt = e.code || 'error'; C.mineMsg = e.message; if (e.code === 'login') C.signed = false; paint(); return []; });
+    if (mineRequest && mineRequest.id===id) return mineRequest.promise;
+    var seq=++mineRead;
+    function current() { return seq===mineRead && owner()===id && W?.isCurrentProfile?.()!==false; }
+    var promise=lib.mine().then(function (rows) {
+      if (!current()) return [];
+      C.mine = rows; C.mineSt = 'ready'; paint(); return rows;
+    }, function (e) {
+      if (!current()) return [];
+      C.mineSt = e.code || 'error'; C.mineMsg = e.message; if (e.code === 'login') C.signed = false; paint(); return [];
+    }).finally(function () { if (seq===mineRead) mineRequest=null; });
+    mineRequest={id:id,promise:promise};
+    return promise;
   }
   function query(q) {
     clearTimeout(C.qT);
@@ -413,30 +431,34 @@
   // ---------- 上傳我的角色 ----------
   var STEPS = [['pick', '選角色'], ['preview', '公開內容'], ['edit', '介紹'], ['declare', '聲明與送出']];
   function stepIdx(s) { for (var i = 0; i < STEPS.length; i++) if (STEPS[i][0] === s) return i; return 0; }
+  function owner() { return L()?.account()?.id || ''; }
+  function sameOwner(id) { return !!id && owner()===id && W?.isCurrentProfile?.()!==false; }
   function nick() { var a = L() && L().account(); return clip((a && (a.nick || a.login)) || '', 20).replace(/@.*$/, ''); }
   function startUpload(from) {
     C.view = 'upload';
-    C.up = { step: 'pick', from: from || 'browse', list: null, st: 'loading', msg: '', id: '', ch: null, rate: null, pc: null, callUser: false, meta: null, decl: { own: false, avatar: false, real: false }, avatar: '', avSt: 'idle', avMsg: '', noAvatar: false, editId: '', editRow: null, err: '', sending: false, userNames: null };
+    C.up = { step: 'pick', from: from || 'browse', list: null, st: 'loading', msg: '', id: '', ch: null, rate: null, pc: null, callUser: false, meta: null, decl: { own: false, avatar: false, real: false }, avatar: '', avSt: 'idle', avMsg: '', noAvatar: false, editId: '', editRow: null, err: '', sending: false, names: null, owner: owner() };
     paint();
-    var lib = L();
+    var lib = L(), U = C.up;
     if (!lib) { C.up.st = 'offline'; C.up.msg = '社群角色庫沒有載入'; paint(); return; }
     lib.signedIn().then(function (on) {
+      if (C.up!==U) return;
       C.signed = on;
-      if (!on) { C.up.st = 'login'; paint(); return; }
+      if (!on || !sameOwner(U.owner)) { C.up.st = 'login'; paint(); return; }
       if (!W || !W.live || !W.api) { C.up.st = 'offline'; C.up.msg = '要在 WARMTH OS 裡打開角色庫才能上傳'; paint(); return; }
       return Promise.all([W.api('/api/characters'), C.mine ? Promise.resolve(C.mine) : loadMine(true)]).then(function (r) {
+        if (C.up!==U) return;
+        if (!sameOwner(U.owner)) throw Error('帳號已切換，請重新開啟角色庫');
         if (C.mineSt === 'not_ready') { C.up.st = 'not_ready'; paint(); return; }
         C.up.list = (Array.isArray(r[0]) ? r[0] : []).filter(function (ch) { return ch && ch.kind !== 'official' && ch.kind !== 'npc'; });
         C.up.st = 'ready'; paint();
       });
-    }).catch(function (e) { C.up.st = 'error'; C.up.msg = e && e.message ? e.message : '讀不到你的角色'; paint(); });
+    }).catch(function (e) { if (C.up!==U) return; C.up.st = 'error'; C.up.msg = e && e.message ? e.message : '讀不到你的角色'; paint(); });
   }
   function userNames() {
-    if (C.up.userNames) return Promise.resolve(C.up.userNames);
-    return W.api('/api/bootstrap').then(function (b) {
-      var u = (b && b.user) || {}, n = [u.name, u.nickname, nick()].filter(Boolean);
-      C.up.userNames = n; return n;
-    }, function () { return [nick()].filter(Boolean); });
+    return W.api('/api/home/summary?view=names').then(function (b) {
+      if (!b || !b.user || W.isCurrentProfile?.()===false) throw Error('無法核對姓名，請重新開啟後再試');
+      return [b.user.name,b.user.nickname,nick()].filter(Boolean);
+    }, function () { throw Error('讀不到個人資料，暫時無法建立公開版'); });
   }
   function relTrack(ch, rel) {
     if (rel && rel.enabled && (rel.track === 'romance' || rel.track === 'bond')) return rel.track;
@@ -451,6 +473,7 @@
     var relP = row && !ch.__local ? Promise.resolve(null) : W.api('/api/characters/' + encodeURIComponent(ch.id) + '/relationship').catch(function () { return null; });
     Promise.all([relP, userNames()]).then(function (x) {
       U.busy = false;
+      if (C.up!==U || !sameOwner(U.owner)) return;
       var el = elig(ch);
       if (!el.ok) { U.step = 'refused'; U.refuse = { title: '這位角色不能上傳', msg: el.msg }; paint(); return; }
       var tr = row && !ch.__local ? (row.romance ? 'romance' : 'bond') : relTrack(ch, x[0]);
@@ -481,13 +504,13 @@
   }
   function rebuild() { var U = C.up; U.pc = K().publicCard(U.ch, { userNames: U.names, includeCallUser: U.callUser }); }
   function prepAvatar(src) {
-    var U = C.up;
+    var U = C.up, ch = U.ch;
     if (!src) { U.avSt = 'none'; U.avatar = ''; return; }
     if (/^data:image\/(webp|jpeg|png);base64,/.test(src) && src.length <= 150000) { U.avatar = src; U.avSt = 'ok'; return; }
     U.avSt = 'busy';
     var fetcher = function (u) { return /^\/uploads\//.test(u) ? hostFetch(u) : fetch(/^\//.test(u) ? '..' + u : u); };
-    K().shrinkAvatar(src, fetcher).then(function (out) { if (C.up !== U) return; U.avatar = out; U.avSt = 'ok'; paint(); },
-      function (e) { if (C.up !== U) return; U.avatar = ''; U.avSt = 'fail'; U.avMsg = e && e.message ? e.message : '頭像讀不出來'; paint(); });
+    K().shrinkAvatar(src, fetcher).then(function (out) { if (C.up !== U || U.ch!==ch || !sameOwner(U.owner)) return; U.avatar = out; U.avSt = 'ok'; paint(); },
+      function (e) { if (C.up !== U || U.ch!==ch || !sameOwner(U.owner)) return; U.avatar = ''; U.avSt = 'fail'; U.avMsg = e && e.message ? e.message : '頭像讀不出來'; paint(); });
   }
   function startEdit(id) {
     var row = mineRow(id); if (!row) return;
@@ -621,13 +644,22 @@
       decl_own: true, decl_avatar: true, decl_real: true, source_id: U.ch.__local || !U.editId ? U.ch.id : ''
     };
     U.sending = true; U.err = ''; paint();
-    L().submit(row, U.editId || null).then(function (res) {
+    var editId = U.editId || null;
+    userNames().then(function (names) {
+      if (C.up!==U || U.step!=='declare' || !sameOwner(U.owner) || JSON.stringify(names)!==JSON.stringify(U.names))
+        throw Error('姓名、帳號或步驟已變更，請重新預覽公開內容');
+      if (!(d.own && d.avatar && d.real)) throw Error('請重新確認三項聲明');
+      return L().submit(row, editId);
+    }).then(function (res) {
+      if (C.up!==U || !sameOwner(U.owner)) return;
       var from = U.from, live = res && res.status === 'approved';
+      ++mineRead; mineRequest=null;
       C.up = null; C.view = 'mine'; C.mine = null; C.mineSt = 'loading';
       // 一般的角色會自動通過（20261224 遷移）；戀愛向、像未成年、二創才停在審核中
       toast(live ? (from === 'mine' || U.editId ? '修改好了，社群裡已經是新的這一版' : '上架了！大家在「社群」看得到 TA 了') : (from === 'mine' || U.editId ? '送出修改了：這一位要等營運看過才會更新' : '送出了！這一位要等營運看過才會上架'));
       paint(); loadMine(); load(false);
     }, function (e) {
+      if (C.up!==U) return;
       U.sending = false; U.err = e && e.message ? e.message : '沒有送出成功'; paint();
     });
   }
@@ -658,6 +690,7 @@
       case 'lc-del': askDelete(id); break;
       case 'lc-del-yes': doDelete(id, b); break;
       case 'lc-pick': {
+        if (!U || U.busy || U.sending) break;
         var ch = U && (U.list || []).filter(function (x) { return x.id === id; })[0]; if (!ch) break;
         var up = (C.mine || []).filter(function (r) { return r.source_id === ch.id; })[0];
         ch.__local = true;
@@ -706,8 +739,18 @@
   });
 
   // 外殼把關掉的角色庫留在背景（再打開很快）：回到前景時重新讀一次（可能換了帳號、有新的審核結果）
+  function invalidatePrivate() {
+    ++mineRead; ++metRead; mineRequest=null;
+    C.mine=null; C.mineSt='idle'; C.mineMsg=''; C.up=null; C.cur=null;
+    C.view='browse'; C.signed=null; C.liked={}; C.met={}; C.metLoaded=false; C.have=null;
+    if (LB().close) LB().close();
+    paint();
+  }
+  document.addEventListener('yw:owner-leaving', invalidatePrivate);
   window.addEventListener('wos:unpark', function () {
     if (!started) return;
+    if (W?.isCurrentProfile?.()===false) { invalidatePrivate(); return; }
+    if (C.up && !sameOwner(C.up.owner)) invalidatePrivate();
     C.signed = null; C.liked = {};
     if (C.view !== 'mine') C.mine = null;   // 可能換了帳號：我的上傳、喜歡都重讀
     loadSide();

@@ -2,7 +2,7 @@
 /* 進入介面（開場 → 登入 → 主畫面）會不會「一直在載入」· 在真的瀏覽器裡測（Playwright／Chromium）
    用法
      node tools/boot-test/boot.e2e.mjs               全部跑一次（約 5 分鐘）
-     node tools/boot-test/boot.e2e.mjs --only home   只跑幾組（home expired intro pull）；--jobs 2 一次跑兩組（比較快，但機器慢時容易把「慢」當成「卡住」）
+     node tools/boot-test/boot.e2e.mjs --only home   只跑幾組（home expired intro pull document）；--jobs 2 一次跑兩組（比較快，但機器慢時容易把「慢」當成「卡住」）
    做的事：自己開一個只送本專案檔案的本機伺服器，把「外面的網路」換成四種情況：
      normal 正常回應（假的登入服務）／abort 全部連不上／hang 連上了但永遠不回應／slow 每個請求慢 8 秒
    然後檢查：
@@ -114,6 +114,41 @@ const results = [];
 const note = (name, ok, detail) => { results.push({ name, ok }); console.log((ok ? '  ✓ ' : '  ✗ ') + name + (detail ? '　' + detail : '')); };
 const sec = (ms) => (ms / 1000).toFixed(1) + ' 秒';
 
+// Playwright 也會把同一份文件內的 history.replaceState 算成 framenavigated。
+// 守住原來的文件與 pagehide，包括沒有網路請求的重新導向或快取還原。
+async function watchDocument(page) {
+  const marker=await page.evaluateHandle(()=>{
+    const state={doc:document,left:false};
+    state.leave=()=>{state.left=true;};
+    window.addEventListener('pagehide',state.leave,{once:true});
+    return state;
+  });
+  return async ()=>{
+    try {
+      return await marker.evaluate(state=>{
+        window.removeEventListener('pagehide',state.leave);
+        return state.doc===document && !state.left;
+      });
+    } catch { return false; }
+    finally { await marker.dispose().catch(()=>{}); }
+  };
+}
+
+async function caseDocument(br, BASE) {
+  const ctx=await br.newContext({serviceWorkers:'block'});
+  try {
+    const page=await ctx.newPage();
+    await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>document</title>'}));
+    await page.goto(BASE+'/document-check');
+    const same=await watchDocument(page);
+    await page.evaluate(()=>history.replaceState({idx:0},'',location.href));
+    note('文件檢查・同頁記錄更新',await same());
+    const fresh=await watchDocument(page);
+    await page.reload();
+    note('文件檢查・真的重載必須偵測到',!(await fresh()));
+  } finally { await ctx.close(); }
+}
+
 async function caseHome(br, BASE, net, sw) {
   const visits = sw === 'allow' ? 2 : 1;
   const o = await open(br, BASE, { net, user: 'signed', sw });
@@ -125,10 +160,12 @@ async function caseHome(br, BASE, net, sw) {
       note(name, !!r.ms, r.ms ? (arrived(r.s) ? '主畫面 ' + sec(r.ms) : '有說明與出口 ' + sec(r.ms)) : '20 秒後仍停住：' + JSON.stringify(r.s));
       await sleep(1500);
     }
-    // 之後不可以自己一直重新載入
-    let navs = 0; o.page.on('framenavigated', (f) => { if (f === o.page.mainFrame()) navs++; });
+    const same=await watchDocument(o.page);
     await sleep(6000);
-    note(`已登入・${net}・背景快取${sw === 'allow' ? '開' : '關'}・不會自己反覆重新載入`, navs === 0, navs ? '6 秒內又重新載入 ' + navs + ' 次' : '');
+    const stable=await same();
+    const end=await look(o.page);
+    note(`已登入・${net}・背景快取${sw === 'allow' ? '開' : '關'}・不會自己反覆重新載入`,
+      stable && (arrived(end) || explained(end)), !stable ? '6 秒內主文件已離開或更新' : arrived(end) || explained(end) ? '' : JSON.stringify(end));
   } finally { await o.ctx.close(); }
 }
 
@@ -171,30 +208,93 @@ async function caseIntro(br, BASE, net) {
   } finally { await o.ctx.close(); }
 }
 
-async function casePull(br, BASE) {
-  // 雲端的存檔版本比這台記得的新、這台沒動過 → 會自動取回；下載卡住不回應
-  const ls = { 'warmth.cloud.on': UID, 'warmth.cloud.sync': JSON.stringify({ uid: UID, rev: 3, sig: 'old', at: Date.now() }), 'warmth.cloud.act': '0' };
-  const rest = async (route, u) => {
-    if (/\/rpc\/warmth_save_list/.test(u.pathname)) { await json(route, [{ scope: 'origin', rev: 5, size: 1024, device_name: '另一台', updated_at: new Date().toISOString() }]); return true; }
-    if (/\/rpc\/warmth_save_get/.test(u.pathname) || /\/storage\/v1\//.test(u.pathname)) return true;   // 不回應
+async function casePull(br, BASE, conflict=false) {
+  const label=conflict?'不同指紋':'相同指紋';
+  const ls={'warmth.cloud.on':UID,'warmth.cloud.act':'0'};
+  if (conflict) ls['warmth.cloud.sync']=JSON.stringify({uid:UID,rev:3,sig:'old',at:Date.now()});
+  let cloud=null, newer=conflict, downloads=0, commits=0, recorded='';
+  const rest=async (route,u)=>{
+    if (u.pathname.endsWith('/rpc/warmth_save_list')) {
+      const remote={scope:'origin',rev:(cloud?.rev||3)+1,size:1024,device_name:'另一台',
+        summary:{chars:2,convs:1},updated_at:new Date().toISOString()};
+      await json(route,newer?[remote]:cloud?[cloud]:[]);
+      return true;
+    }
+    if (u.pathname.endsWith('/rpc/warmth_save_get')) { downloads++; return true; } // 停在下載，不回應
+    if (u.pathname.endsWith('/rpc/warmth_save_commit')) {
+      const b=route.request().postDataJSON();
+      commits++;
+      if (newer || b.p_expect!==(cloud?.rev||0)) { await json(route,{message:'SAVE_CONFLICT'},409); return true; }
+      recorded=b.p_manifest.sig;
+      cloud={scope:b.p_scope,rev:b.p_expect+1,summary:b.p_summary,updated_at:new Date().toISOString()};
+      await json(route,cloud);
+      return true;
+    }
+    if (u.pathname.startsWith('/storage/v1/')) {
+      await json(route,u.pathname.startsWith('/storage/v1/object/list/')?[]:{});
+      return true;
+    }
     return false;
   };
-  const o = await open(br, BASE, { net: 'normal', user: 'signed', ls, rest });
+  const o=await open(br,BASE,{net:'normal',user:'signed',ls,rest});
+  const record=()=>o.page.evaluate(()=>localStorage.getItem('warmth.cloud.sync'));
   try {
     await o.go();
+    if (conflict) {
+      const choice=o.page.locator('#ywcl [data-a="use-cloud"]');
+      await choice.waitFor({state:'visible',timeout:25000});
+      note('不同指紋・先讓使用者選擇，未自行覆蓋',downloads===0 && commits===0 && !(await look(o.page)).overlay);
+      await choice.click();
+      const yes=o.page.locator('#ywcl [data-a="yes"]');
+      await yes.waitFor({state:'visible'});
+      note('不同指紋・確認之前不下載',downloads===0 && commits===0);
+      await yes.click();
+    } else {
+      // 由正式同步流程計算並記錄當下的存檔指紋，只有外部儲存與 RPC 由測試攔截。
+      await o.page.waitForFunction(()=>window.YWCloud?.status().at && window.WarmthOS?.visible,null,{timeout:25000});
+      // 公告已在前景時也不能遮住取回按鈕。等本機完成首次啟動的設定寫入，
+      // 以連續同步不再產生新版本作為測試前提，不改寫本機指紋。
+      await o.page.evaluate(()=>window.YWNotice.open());
+      await o.page.locator('#ywn').waitFor({state:'visible'});
+      let stable=false;
+      for(let i=0; i<6; ++i){
+        const n=commits;
+        const state=await o.page.evaluate(async()=>{
+          await window.YWCloud.syncNow();
+          return window.YWCloud.status().state;
+        });
+        if(n===commits && state==='idle'){ stable=true; break; }
+      }
+      note('相同指紋・沒有修改時不額外提交新版本',stable);
+      const saved=JSON.parse(await record());
+      note('相同指紋・伺服器回執與本機一致',!!recorded && saved.sig===recorded && saved.rev===cloud.rev);
+      newer=true;
+      await o.page.evaluate(()=>{void window.YWCloud.syncNow();});
+    }
+    const prior=await record(), before=commits;
     const a = await until(o.page, 25000, (s) => s.overlay);
-    if (!a.ms) { note('雲端取回・測試情境有成立（看得到取回畫面）', false, JSON.stringify(a.s)); return; }
+    if (!a.ms) { note(label+'・測試情境有成立（看得到取回畫面）', false, JSON.stringify({view:a.s,downloads,commits,status:await o.page.evaluate(()=>YWCloud.status().state)})); return; }
     const b = await until(o.page, 15000, (s) => s.overlay && s.skip);
-    note('雲端取回卡住・15 秒內出現「先不取回，直接進去」', !!b.ms, b.ms ? sec(b.ms) + '　' + b.s.overlayText.slice(0, 60) : JSON.stringify(b.s));
+    note(label+'・只啟動一次下載',downloads===1);
+    note(label+'・公告不蓋過下載畫面',!await o.page.locator('#ywn').isVisible());
+    note(label+'・取回卡住・15 秒內出現「先不取回，直接進去」', !!b.ms, b.ms ? sec(b.ms) + '　' + b.s.overlayText.slice(0, 60) : JSON.stringify(b.s));
     if (!b.ms) return;
     const box = await o.page.locator('#ywclo button').boundingBox();
-    note('雲端取回卡住・按鈕夠大（高度至少 44）', !!box && box.height >= 44, box ? Math.round(box.height) + 'px' : '');
-    await o.page.click('#ywclo button');
+    note(label+'・取回卡住・按鈕夠大（高度至少 44）', !!box && box.height >= 44, box ? Math.round(box.height) + 'px' : '');
+    const cover=await o.page.locator('#ywclo button').evaluate(el=>{
+      const box=el.getBoundingClientRect();
+      const layers=document.elementsFromPoint(box.x+box.width/2,box.y+box.height/2);
+      return layers[0]===el ? '' : layers.slice(0,5).map(n=>n.tagName+'#'+n.id+'.'+n.className).join(' > ');
+    });
+    note(label+'・取回時按鈕可直接點擊',!cover,cover);
+    await o.page.click('#ywclo button',{timeout:7000});
     const c = await until(o.page, 6000, (s) => !s.overlay && arrived(s));
-    note('雲端取回卡住・按了之後真的進得去', !!c.ms, c.ms ? sec(c.ms) : JSON.stringify(c.s));
+    note(label+'・取回卡住・按了之後真的進得去', !!c.ms, c.ms ? sec(c.ms) : JSON.stringify(c.s));
     await sleep(4000);
     const d = await look(o.page);
-    note('雲端取回卡住・按了之後不會又自己蓋回來', !d.overlay);
+    note(label+'・取回卡住・按了之後不會又自己蓋回來', !d.overlay);
+    note(label+'・取消後沒有覆寫存檔、重複上傳或再次下載',prior===await record() && commits===before && downloads===1);
+    if(!conflict) note('取回結束後可以繼續閱讀原公告',await o.page.locator('#ywn').isVisible());
   } finally { await o.ctx.close(); }
 }
 
@@ -202,10 +302,11 @@ const chromium = await loadPlaywright();
 const srv = await serve(); const BASE = 'http://127.0.0.1:' + srv.address().port;
 const br = await chromium.launch();
 const jobs = [];
+if (want('document')) jobs.push(()=>caseDocument(br, BASE));
 if (want('home')) for (const net of ['normal', 'abort', 'hang', 'slow']) for (const sw of ['block', 'allow']) jobs.push(() => caseHome(br, BASE, net, sw));
 if (want('expired')) for (const net of ['abort', 'hang']) jobs.push(() => caseExpired(br, BASE, net));
 if (want('intro')) for (const net of ['abort', 'hang']) jobs.push(() => caseIntro(br, BASE, net));
-if (want('pull')) jobs.push(() => casePull(br, BASE));
+if (want('pull')) jobs.push(() => casePull(br, BASE,true), () => casePull(br, BASE));
 console.log('進入介面：會不會一直在載入（' + jobs.length + ' 組情境）');
 // 預設一次跑一組（--jobs 2 可加快）：太多一起跑，瀏覽器本身變慢，會把「慢」誤判成「卡住」
 let next = 0;

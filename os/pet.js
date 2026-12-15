@@ -48,10 +48,17 @@
   const typing = new Map(), busy = new Map(), chars = new Map();
   let stopwatch = false, musicSt = null, lastActive = Date.now(), kbd = false, lastTimer = null, flashAll = null;
   let musicRun = 0, musicTick = 0, ctxSince = 0, ctxKey = '';
-  function loadChars() {
-    return window.fetch('/api/characters', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((l) => {
-      if (Array.isArray(l)) for (const c of l) if (c && c.id) chars.set(c.id, String(c.name || ''));
-    }).catch(() => {});
+  let charRead=null, charSeq=0;
+  function loadChars(force=false) {
+    if (!enabled() || !hasPets() || window.YWIdn?.isCurrent?.()===false) return Promise.resolve();
+    if (charRead && !force) return charRead;
+    const seq=++charSeq;
+    charRead=window.fetch('/api/characters?view=labels',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(list=>{
+      if (seq!==charSeq || !Array.isArray(list) || window.YWIdn?.isCurrent?.()===false) return;
+      chars.clear();
+      for (const c of list) if (c && c.id) chars.set(c.id,String(c.name||''));
+    }).catch(()=>{}).finally(()=>{ if (seq===charSeq) charRead=null; });
+    return charRead;
   }
   const nameOf = (id) => chars.get(id) || 'TA';
   function onEvent(ev) {
@@ -64,7 +71,7 @@
         if (!chars.has(m.sender)) loadChars();
         flashAll = { key: 'msg', text: nameOf(m.sender) + ' 傳訊息來了', until: Date.now() + 2200, bubble: true }; kick();
       }
-    } else if (ev.type === 'refresh' && (ev.scope === 'characters' || ev.scope === 'all')) loadChars();
+    } else if (ev.type === 'refresh' && (ev.scope === 'characters' || ev.scope === 'all')) loadChars(true);
   }
   const timerNow = () => { try { const T = window.WarmthIsland && window.WarmthIsland.timer; return T ? T.get() : null; } catch { return null; } };
   const lateNight = () => { const h = new Date().getHours(); return h >= 0 && h < 6; };
@@ -619,6 +626,7 @@
   function refresh() {
     if (!enabled()) { if (layer) { layer.hidden = true; closeMenu(); } return; }
     if (!libs && !hasPets()) return;
+    if (!chars.size) loadChars();
     loadLibs().then((ok) => {
       if (!ok) return;
       build(); hookStore(); sync();
@@ -631,7 +639,7 @@
     started = true;
     O.subscribe(onEvent);
     if (O.music && O.music.on) { O.music.on((st) => { musicSt = st; kick(); }); musicSt = O.music.state; }
-    const wait = () => { if (O.visible) { loadChars(); refresh(); } else setTimeout(wait, 600); };
+    const wait = () => { if (O.visible) { refresh(); } else setTimeout(wait, 600); };
     wait();
     setInterval(() => { if (!enabled()) return; scanFrames(); }, 800);
     window.addEventListener('storage', (e) => { if (e.key === FX_KEY || (e.key === 'warmth.pet2' && !libs)) refresh(); });

@@ -2467,7 +2467,7 @@
   // ---------- 開機：等原本的 App 起好、登入完成、走完開場 ----------
   async function onboarded() {
     try {
-      const res = await window.fetch("/api/bootstrap", { cache: "no-store" });
+      const res = await window.fetch("/api/home/summary?view=start", { cache: "no-store" });
       if (!res.ok) return true;
       const data = await res.json();
       // onboarded 在資料庫是 0／1；讀不到使用者資料就不擋
@@ -2801,9 +2801,10 @@
     }
     async function pickCompanion() {
       try {
-        const [chars, convs] = await Promise.all([window.fetch("/api/characters").then((r) => r.json()), window.fetch("/api/conversations").then((r) => r.json())]);
-        const byId = Object.fromEntries(chars.map((c) => [c.id, c]));
-        return convs.filter((c) => c.type === "direct" && byId[c.members?.[0]]).map((c) => ({ conv: c.id, name: byId[c.members[0]].name }));
+        const res=await window.fetch("/api/home/summary?view=music", {cache:"no-store"});
+        if (!res.ok || window.YWIdn?.isCurrent?.()===false) return [];
+        const rows=await res.json();
+        return Array.isArray(rows) && window.YWIdn?.isCurrent?.()!==false ? rows : [];
       } catch { return []; }
     }
     async function share(to) {
@@ -3168,7 +3169,7 @@
       try { mark = JSON.parse(localStorage.getItem(SEED_KEY) || "null"); } catch { mark = null; }
       if (mark && mark.id === a.identity_id && mark.nick === a.nickname) return;   // 已經帶過、暱稱也沒改
       let user = null;
-      try { const r = await window.fetch("/api/bootstrap", { cache: "no-store" }); if (r.ok) user = ((await r.json()) || {}).user || null; } catch { user = null; }
+      try { const r = await window.fetch("/api/home/summary?view=identity", { cache: "no-store" }); if (r.ok) user = ((await r.json()) || {}).user || null; } catch { user = null; }
       if (!user) return;
       const p = (a.profile && typeof a.profile === "object") ? a.profile : {}, set = (a.settings && typeof a.settings === "object") ? a.settings : {};
       const call = pick(set, ["ai_call", "aiCall", "call_me", "callMe", "ai_name", "nickname_for_ai"]) || a.nickname;

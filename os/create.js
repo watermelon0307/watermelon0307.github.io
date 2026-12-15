@@ -1296,10 +1296,12 @@
     var tr = RT.resolveTrack({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }) === 'romance' ? 'romance' : 'bond';
     var rt = K.rate(ch, tr);
     if (!rt.ok) { fin('fail', rt.msg + '（角色已經建好，留在你這裡當私人角色）'); return; }
+    var owner = L.account()?.id;
     L.signedIn().then(function (on) {
       if (!on) { fin('login', '還沒登入，所以這次沒有公開。登入之後到「角色搜尋 → 創作者中心 → 上傳我的角色」選 TA 就能公開。'); return; }
       var acc = L.account() || {}, nick = K.clip(String(acc.nick || acc.login || ''), 20).replace(/@.*$/, '');
-      return api('/api/bootstrap').catch(function () { return null; }).then(function (bt) {
+      return api('/api/home/summary?view=names').then(function (bt) {
+        if (!owner || owner!==acc.id || !bt || !bt.user || W?.isCurrentProfile?.()===false) throw Error('無法核對要隱去的個人姓名');
         var u = (bt && bt.user) || {}, names = [u.name, u.nickname, nick, d.callUser && d.callUser.trim()].filter(Boolean);
         var pc = K.publicCard(ch, { userNames: names }), dd = pc.card.data || {};
         var intro = K.clip(dd.tagline || String(dd.persona || '').split(/\n/)[0] || ((dd.occupation ? dd.occupation + '・' : '') + pc.card.name), 200);
@@ -1317,6 +1319,7 @@
             rating: { v: 1, track: rt.track, band: rt.band, minorLike: !!rt.minorLike, family: !!rt.family }, family: !!rt.family,
             decl_own: true, decl_avatar: true, decl_real: true, source_id: ch.id
           };
+          if (owner!==L.account()?.id || W?.isCurrentProfile?.()===false) throw Error('帳號已切換，請重新檢查後再公開');
           return L.submit(row, null).then(function (res) { fin(res && res.status === 'approved' ? 'ok' : 'review'); });
         });
       });

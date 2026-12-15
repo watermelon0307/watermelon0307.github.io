@@ -50,19 +50,50 @@
   const ring = (frac) => `<svg class="isl-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="8"/><circle class="fg" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100 * (1 - Math.max(0, Math.min(1, frac)))).toFixed(1)}"/></svg>`;
 
   // ---------- 角色（名字與頭像） ----------
-  const chars = new Map();
-  let charsAt = 0, charsLoading = null;
-  function loadChars(force) {
-    if (charsLoading) return charsLoading;
-    if (!force && chars.size && Date.now() - charsAt < 60000) return Promise.resolve();
-    charsLoading = window.fetch("/api/characters", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((list) => {
-      if (Array.isArray(list)) { chars.clear(); for (const c of list) if (c && c.id) { const nl = c.data && c.data.nativeLang, code = nl && (typeof nl === "string" ? nl : nl.code); chars.set(c.id, { name: String(c.name || ""), avatar: safeImg(c.avatar), nl: !!code && code !== "zh" && !(nl && nl.subs === false) }); } charsAt = Date.now(); }
-    }).catch(() => {}).finally(() => { charsLoading = null; });
-    return charsLoading;
-  }
+  // 來電及通知只需當事人的稱呼、圖像和字幕開關。沒有通知時不下載整份角色庫。
+  const chars = new Map(), loading = new Map();
+  let retired = false;
+  const current = () => !retired && window.YWIdn?.isCurrent?.()!==false;
   const who = (id) => chars.get(id) || { name: "", avatar: "" };
-  /** 這位角色不在快取裡（剛從角色庫加入）：馬上重抓；碰上正在進行的舊請求就再抓一次 */
-  const ensureChar = (id) => (!id || chars.has(id) ? loadChars() : loadChars(true).then(() => (chars.has(id) ? null : loadChars(true))));
+  function ensureChar(id) {
+    if (!id || !current()) return Promise.resolve();
+    const saved=chars.get(id);
+    if (saved && Date.now()-saved.at < 60000) {
+      chars.delete(id);
+      chars.set(id,saved);
+      return Promise.resolve();
+    }
+    if (loading.has(id)) return loading.get(id).done;
+    const entry={ctrl:new AbortController()};
+    loading.set(id,entry);
+    entry.done=window.fetch("/api/characters?view=island&who="+encodeURIComponent(id),
+        {cache:"no-store", signal:entry.ctrl.signal}).then(async r=>{
+      if (!r.ok) return;
+      const ch=await r.json();
+      if (!current() || loading.get(id)!==entry) return;
+      chars.delete(id);
+      if (ch?.id!==id) return;
+      chars.set(id,{name:String(ch.name||""), avatar:safeImg(ch.avatar), nl:!!ch.subtitles, at:Date.now()});
+      while (chars.size>48) chars.delete(chars.keys().next().value);
+    }).catch(()=>{}).finally(()=>{
+      if (loading.get(id)===entry) loading.delete(id);
+      return entry.replacement;
+    });
+    return entry.done;
+  }
+  function refreshChars(only) {
+    const ids=new Set([...loading.keys(),cur?.sender,...queue.map(n=>n.sender),...Array.from(acts.values(),a=>a.characterId)]);
+    if (only) chars.delete(only);
+    else chars.clear();
+    for (const id of ids) {
+      if (!id || (only && id!==only)) continue;
+      const prev=loading.get(id);
+      if (prev) { loading.delete(id); prev.ctrl.abort(); }
+      const next=ensureChar(id);
+      if (prev) prev.replacement=next;
+      next.then(render);
+    }
+  }
   const avatar = (c, ringing) => {
     const a = c.avatar ? `<img class="isl-av" alt="" src="${esc(c.avatar)}">` : `<span class="isl-av" aria-hidden="true">${esc(Array.from(c.name || "?").slice(-1)[0] || "?")}</span>`;
     return ringing ? `<span class="isl-ringing">${a}</span>` : a;
@@ -258,7 +289,7 @@
 
   // ---------- 畫出來 ----------
   function render() {
-    if (rafQ) return;
+    if (rafQ || retired) return;
     rafQ = requestAnimationFrame(() => { rafQ = 0; paint(); });
   }
   function paint() {
@@ -484,7 +515,7 @@
     else if (name === "t-open") { collapse(); openClock(); }
     else if (name === "timerstop") { stopChime(); dismiss(); }
   }
-  function announce(t) { if (live) { live.textContent = ""; setTimeout(() => { live.textContent = t; }, 40); } }
+  function announce(t) { if (live) { live.textContent = ""; setTimeout(() => { if (!retired) live.textContent = t; }, 40); } }
 
   // ---------- 提示 ----------
   function pushAlert(n) {
@@ -532,7 +563,7 @@
   function stopRing(a) { if (a && a.ring) { try { a.ring.stop(true); } catch { /* 略過 */ } a.ring = null; } }
   function callSecs(a) { return a.startedAt ? (Date.now() - a.startedAt) / 1000 : 0; }
   function ringIn(ev) {
-    if (!ev || !ev.callId) return;
+    if (!ev || !ev.callId || !current()) return;
     const id = "call:" + ev.callId;
     let a = acts.get(id);
     if (!a) { a = { id, kind: "call", pri: 100, since: Date.now(), callId: String(ev.callId), characterId: ev.characterId, reason: ev.reason || "", status: "ringing", startedAt: 0, folded: false }; acts.set(id, a); }
@@ -554,12 +585,16 @@
         if (r.status === 404) { endCall(a); return; }
         if (!r.ok) return;
         const c = await r.json();
+        if (!current() || acts.get(a.id)!==a) return;
         const st = String(c.status || "");
         if (c.kind && !a.callKind) { a.callKind = String(c.kind); if (a.ring && (a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")) { stopRing(a); startRing(a); } }
         if (st === "ringing") { a.status = "ringing"; startRing(a); }
         else if (st === "active") { stopRing(a); a.status = "active"; a.pri = 90; a.startedAt = Number(c.startedAt) || a.startedAt || Date.now(); a.folded = true; }
         else endCall(a);
-        if (c.characterId) a.characterId = c.characterId;
+        if (c.characterId && c.characterId!==a.characterId) {
+          a.characterId=c.characterId;
+          ensureChar(a.characterId).then(render);
+        }
       } catch { /* 網路不穩，下次再看 */ }
     }));
     render();
@@ -639,15 +674,15 @@
   // 只說原文的角色：字幕還沒補好（模型沒照格式、正在補翻譯）的訊息，通知先等一下字幕，最多 8 秒
   const subWait = new Map();
   function onMessage(m, upd, late) {
-    if (!m || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
+    if (!m || !current() || !enabled() || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
     if (meta.visit) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段
     if (upd) { if (!subWait.has(m.id) || !meta.sub) return; clearTimeout(subWait.get(m.id)); subWait.delete(m.id); }
     else if (!late && !meta.sub && (m.kind === "text" || m.kind === "voice") && !subWait.has(m.id)) {
-      // 角色名單可能還沒有這位（剛加入）：先重抓一次再判斷
+      // 僅核對這位發訊者的字幕偏好。字幕先到時，讓更新事件取代原文。
       subWait.set(m.id, 0);
-      loadChars(!chars.has(m.sender)).then(() => {
+      ensureChar(m.sender).then(() => {
         if (!subWait.has(m.id)) return;                     // 等的時候字幕已經來了
         const c = chars.get(m.sender);
         if (c && c.nl) subWait.set(m.id, setTimeout(() => { subWait.delete(m.id); onMessage(m, false, true); }, 8000));
@@ -663,8 +698,11 @@
     if (!text) return;
     if (text.length > 90) text = text.slice(0, 88) + "…";
     // 名字與頭像到了才跳出來：剛加入的角色不會先顯示「？／新訊息」
-    const push = () => pushAlert({ kind: "msg", key: "msg:" + m.conversationId, sender: m.sender, text, ttl: 4800, tap: () => openConv(m.conversationId) });
-    if (chars.has(m.sender)) { loadChars().then(render); push(); } else ensureChar(m.sender).then(push, push);
+    const push = () => {
+      if (!current() || document.hidden || viewingConv()===m.conversationId || !srcOn("msg")) return;
+      pushAlert({kind:"msg", key:"msg:"+m.conversationId, sender:m.sender, text, ttl:4800, tap:()=>openConv(m.conversationId)});
+    };
+    ensureChar(m.sender).then(push);
   }
 
   // ---------- 網易雲 ----------
@@ -931,7 +969,10 @@
     if (ev.type === "call") { if (srcOn("call") && enabled()) ringIn(ev); }
     else if (ev.type === "message") onMessage(ev.message);
     else if (ev.type === "message_update") onMessage(ev.message, true);
-    else if (ev.type === "refresh" && (ev.scope === "characters" || ev.scope === "all")) loadChars(true).then(render);
+    else if (ev.type==="refresh" && current()) {
+      if (ev.scope==="characters" || ev.scope==="all") refreshChars();
+      else if (/^characters?:/.test(ev.scope)) refreshChars(ev.scope.slice(ev.scope.indexOf(":")+1));
+    }
   }
   let started = false;
   function start() {
@@ -939,7 +980,26 @@
     if (started || !O || !document.body) return;
     started = true;
     build();
-    O.subscribe(onEvent);
+    const unsubscribe=O.subscribe(onEvent);
+    document.addEventListener("yw:owner-leaving",()=>{
+      retired=true;
+      if (typeof unsubscribe==="function") unsubscribe();
+      for (const entry of loading.values()) entry.ctrl.abort();
+      loading.clear();
+      chars.clear();
+      for (const timer of subWait.values()) clearTimeout(timer);
+      subWait.clear();
+      for (const act of acts.values()) if (act.kind==="call") stopRing(act);
+      acts.clear();
+      if (cur?.t>0) clearTimeout(cur.t);
+      cur=null;
+      queue.length=0;
+      clearTimeout(pollT);
+      clearInterval(tickT);
+      cancelAnimationFrame(rafQ);
+      if (root) { root.hidden=true; root.replaceChildren(); }
+      if (live) live.textContent="";
+    },{once:true});
     if (O.music && O.music.on) { O.music.on(syncMusic); syncMusic(); }
     wrapMedia(window, "");
     watchBattery();
@@ -953,11 +1013,11 @@
     }).observe(html, { attributes: true, attributeFilter: ["class"] });
     matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", place);
     // 開機前就在響的電話（後端記得的那通）
-    const pending = () => window.fetch("/api/bootstrap", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((b) => {
+    const pending = () => window.fetch("/api/home/summary?view=pending", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((b) => {
       const pc = b && b.pendingCall;
       if (pc && pc.id && srcOn("call") && enabled()) ringIn({ callId: pc.id, characterId: pc.characterId, reason: pc.reason });
     }).catch(() => {});
-    const waitBoot = () => { if (OS() && OS().visible) { pending(); loadChars(); render(); } else setTimeout(waitBoot, 500); };
+    const waitBoot = () => { if (OS() && OS().visible) { if (current() && enabled() && srcOn("call")) pending(); render(); } else setTimeout(waitBoot, 500); };
     waitBoot();
   }
 

@@ -1,0 +1,212 @@
+{
+  "node": [
+    "tasks.test.mjs: 0",
+    "runtime.test.mjs: 0",
+    "weather.test.mjs: 0",
+    "account-storage.test.mjs: 0",
+    "diagnostics.test.mjs: 0",
+    "offline.test.mjs: 0",
+    "world.test.mjs: 0",
+    "world-hits.test.mjs: 0",
+    "group-turns.test.mjs: 0",
+    "group-memory.test.mjs: 0",
+    "chat-quality.test.mjs: 0",
+    "branch-rows.test.mjs: 0",
+    "cycle.test.mjs: 0",
+    "library-release.test.mjs: 0",
+    "romance-age.test.mjs: 0",
+    "publication.test.mjs: 0",
+    "chat-queue.test.mjs: 0",
+    "cloud-save.test.mjs: 0",
+    "summary.test.mjs: 0",
+    "transfer.test.mjs: 0"
+  ],
+  "chromium": {
+    "proactive.e2e.mjs": {
+      "exit": 0,
+      "checks": [
+        "第一段：背景排程（假 AI，數請求）",
+        "  ✓ （準備）接上測試用的假模型",
+        "  ✓ 預設維持原本的行為：「都可以」",
+        "  ✓ 四位角色都允許、都還沒聊過、現在都可以主動找你",
+        "  ✓ （準備）D 匯入一段有你說話的聊天記錄",
+        "  ✓ 你傳過訊息的 A、C 算「主動聊過」",
+        "  ✓ 只有角色開場、你沒說過話的 B 不算",
+        "  ✓ 匯入的聊天記錄（就算裡面有你說的話）不算",
+        "    都可以：請求 16 個；每位 {\"A\":4,\"B\":5,\"C\":3,\"D\":4}",
+        "  ✓ 「都可以」：四位都照常在背景用 AI（主動訊息、發動態…）",
+        "  ✓ 允許的角色真的主動傳了訊息",
+        "  ✓ 改成「只有我主動聊過的角色」",
+        "  ✓ 改了之後：沒聊過的 B、D 排好的背景工作都取消了，也沒有再排新的",
+        "  ✓ 聊過的 A、C 有排下一次主動訊息",
+        "    只有聊過的：請求 8 個；每位 {\"A\":4,\"B\":0,\"C\":4,\"D\":0}",
+        "  ✓ 「只有聊過的」：沒聊過的 B、D 沒有送出任何 AI 請求",
+        "  ✓ B、D 的背景工作全部在送出前取消（不是先呼叫再丟掉）",
+        "  ✓ 聊過的 A、C 照常主動",
+        "  ✓ 把 C 單獨禁止",
+        "    禁止 C：請求 4 個；每位 {\"A\":4,\"B\":0,\"C\":0,\"D\":0}",
+        "  ✓ 單獨禁止的 C：0 個 AI 請求、工作都在送出前取消",
+        "  ✓ 其他允許的（A）照常",
+        "  ✓ 你跟 B 傳了一則之後，B 就算聊過、可以主動找你",
+        "  ✓ 傳完訊息就幫 B 排上下一次主動訊息",
+        "    B 聊過之後：請求 8 個；每位 {\"A\":4,\"B\":4,\"C\":0,\"D\":0}",
+        "  ✓ B 開始會主動了",
+        "  ✓ 還是沒聊過的 D 依然 0 個請求",
+        "  ✓ 「全部都不要」：所有背景工作都取消、沒有排新的",
+        "    全部都不要：請求 0 個；每位 {\"A\":0,\"B\":0,\"C\":0,\"D\":0}",
+        "  ✓ 「全部都不要」：背景排程一個 AI 請求都沒有送出",
+        "  ✓ 每位的背景工作都在送出前取消",
+        "  ✓ 「全部都不要」時你傳訊息，TA 照常回（有送出請求）",
+        "  ✓ …而且真的回了",
+        "  ✓ 「全部都不要」時，TA 回你在動態底下的留言照常（不算主動）",
+        "  ✓ 串門設定讀得到「A 現在不會自己去」（主動找你關著）",
+        "  ✓ C 的朋友清單裡，A 標著「不會被自己選去」",
+        "  ✓ 被禁止的 A 不會自己去串門；C 想自己去時也不會選 A（沒有任何串門請求）",
+        "  ✓ 你自己按「現在讓 TA 去串門」照常可以（手動）",
+        "  ✓ 對照：A 允許之後，自動串門就會發生",
+        "  ✓ 重新整理之後：總開關、單一角色的禁止、每天次數都還在",
+        "  ✓ （準備）取出這台要上傳雲端的檔案",
+        "  ✓ 第一段：沒有錯誤訊息",
+        "",
+        "第二段：雲端存檔換到新裝置",
+        "  ✓ 新裝置：一開始是預設的「都可以」、沒有角色",
+        "  ✓ 從雲端存檔還原後：總開關、禁止的角色、每天次數都帶過來了",
+        "  ✓ 第二段：沒有錯誤訊息",
+        "",
+        "第三段：畫面（設定頁、角色設定、串門頁）",
+        "  ✓ 設定 → 陪伴與聊天 有「誰可以主動找你」，寫著現在的選擇和幾位角色",
+        "  ✓ 最上面寫「3 位角色可以主動找你，每天大約最多 X 次」",
+        "  ✓ 估算照每位的每天次數算（4＋2＋4，每位再加 2）：16 次；改成只聊過的少 10 次",
+        "  ✓ 三選一：目前「都可以」，「只有我主動聊過的角色」標著推薦",
+        "  ✓ 角色名裡的 <b> 是純文字，沒有變成粗體",
+        "  ✓ 點「只有我主動聊過的角色」：存起來了，變成 1 位",
+        "  ✓ 沒聊過的角色寫著「你還沒跟 TA 聊過，所以 TA 不會主動找你」",
+        "  ✓ 點 A 的開關：A 被禁止",
+        "  ✓ 改 B 的每天最多：6 則",
+        "  ✓ 「全部禁止」：每位都禁止",
+        "  ✓ 全部禁止後寫著 0 位",
+        "  ✓ 「全部允許」：每位都允許",
+        "  ✓ 頁面寫清楚禁止後哪些會停、哪些不受影響",
+        "  ✓ 「角色之間會私下聊天」關掉：真正的開關和設定頁那一列一起改",
+        "  ✓ 角色設定裡看得到同一個開關，寫著「你還沒跟 TA 聊過…」，也連到總設定",
+        "  ✓ 在角色設定關掉 → 總設定那邊也變成禁止",
+        "  ✓ 串門頁：被禁止時說明「不會自己去串門，你按的還是可以」",
+        "  ✓ 總設定改了之後，回到角色設定頁會跟著更新",
+        "  ✓ 第三段：沒有錯誤訊息",
+        "",
+        "截圖在：[temp]",
+        "",
+        "全部通過（58 項）"
+      ]
+    },
+    "sticky.e2e.mjs": {
+      "exit": 0,
+      "checks": [
+        "桌面便利貼：以前的便利貼（照月份看）",
+        "  ✓ （準備）有一位角色",
+        "  ✓ 回到主畫面",
+        "  ✓ 桌面上貼著今天那張",
+        "  ✓ 打開便利貼：多了「以前的便利貼（10）」，按鈕都放得下",
+        "  ✓ 以前的便利貼：十張都在",
+        "  ✓ 照月份分段，上方一排月份（全部＋3 個月）",
+        "  ✓ 不會左右溢出",
+        "  ✓ 點一個月份：只看那個月的 4 張",
+        "  ✓ 按「好了」收起來",
+        "  ✓ 再寫一張：新的也收進「以前的便利貼」（11 張）",
+        "  ✓ 沒有程式錯誤",
+        "",
+        "截圖：[temp]",
+        "結果：11 項通過，0 項失敗"
+      ]
+    },
+    "home-menu.e2e.mjs": {
+      "exit": 0,
+      "checks": [
+        "✓ widget resize, unsupported size, style, cancel and remove",
+        "✓ character avatar favourite, unfavourite and settings",
+        "✓ desktop icon rename, move, cancel and remove to library"
+      ]
+    },
+    "windows.e2e.mjs": {
+      "exit": 0,
+      "checks": [
+        "✓ cols",
+        "✓ rows",
+        "✓ grid",
+        "✓ recent window order, keyboard focus, free switch",
+        "✓ pin, change focus, replace pin, unpin",
+        "✓ accessible window state, hidden controls, dialog name",
+        "✓ minimized CSS and frame callbacks pause, timer runs, resume once",
+        "✓ maximize, minimize, restore geometry and pin",
+        "✓ named workspace, geometry, document identity, delete",
+        "✓ live desktops retain distinct layouts, latest movement and document",
+        "✓ rename virtual desktop and app names reach window titles",
+        "✓ free move, resize, bounds",
+        "✓ close active window",
+        "✓ opt-in geometry, reload and clear",
+        "✓ direct reload, open missing app, preserve chat document",
+        "✓ persistent template, reload, restore, remove",
+        "✓ account change, stale desktop rejected, independent resume",
+        "✓ last desktop on startup and opt out",
+        "✓ unsigned reload redirects to intro",
+        "✓ focus, single, mobile"
+      ]
+    },
+    "hidden.e2e.mjs": {
+      "exit": 0,
+      "checks": [
+        "{",
+        "  active: [ 4, 1 ],",
+        "  covered: [ 0, 0 ],",
+        "  parked: [ 0, 0 ],",
+        "  updated: true,",
+        "  resumed: [ 3, 2 ]",
+        "}"
+      ]
+    },
+    "fluid.e2e.mjs": {
+      "exit": 0,
+      "checks": [
+        "✓ iframe 互動延遲、界面不留目標資料、複製診斷與剪貼簿拒絕備援",
+        "✓ 性能四模式、動態偏好、實際取樣、四種視窗、重新載入保留"
+      ]
+    },
+    "recovery-panel.e2e.mjs": {
+      "exit": 0,
+      "checks": [
+        "✓ 兩個分頁真的發生衝突，重載保留分頁副本，僅展開後以純文字比對，手機不溢出",
+        "✓ 陳舊快照、取消與模擬額度不足都保留兩版，明確確認後才替換，紀錄不含對話",
+        "✓ 保留另一分頁的清空操作，舊編輯器不會再恢復已捨棄的副本，校驗失敗禁止覆寫",
+        "✓ 切換帳號後隔離復原清單與紀錄，登出關閉預覽，無寫入請求與頁面錯誤"
+      ]
+    },
+    "account-storage.e2e.mjs": {
+      "exit": 0,
+      "checks": [
+        "✓ 兩分頁切換帳號、舊頁儲存、匿名隔離、內嵌頁同步、刪除與復原"
+      ]
+    },
+    "card-recovery.e2e.mjs": {
+      "exit": 0,
+      "checks": [
+        "✓ 手機版重載、來源與順序、回覆遺失、同名核對、拒絕重試、原世界書選項、完整清除",
+        "✓ 本機草稿跨頁、帳號隔離、校驗拒絕、清除進度保留角色",
+        "✓ 人格標籤獨立、隱藏頁面中斷、已改名的完成項目不重建",
+        "✓ 無法寫入紀錄時停止，沒有額外送出或頁面錯誤"
+      ]
+    },
+    "resources.e2e.mjs": {
+      "exit": 0,
+      "checks": [
+        "通話、語音、麥克風生命週期通過 {\"calls\":{\"parallel\":2,\"aborted\":true,\"late\":true,\"buffered\":3,\"left\":0,\"unloaded\":true,\"once\":[\"這句只播一次。\"],\"done\":true,\"afterPlay\":1,\"failure\":[2,0,3],\"noRetries\":true,\"redial\":[true,\"two\",true,\"月亮很亮。\",false],\"foreground\":1,\"lateMic\":[1,1,false],\"stale\":[true,true,2],\"syncFail\":[false,0,3],\"clean\":[\"\",0,0]},\"recordings\":{\"shared\":[0,0,0],\"success\":[1,1,1],\"cancelled\":[1,2,2],\"failed\":[1,3,3]}}"
+      ]
+    },
+    "voice-owner.e2e.mjs": {
+      "exit": 0,
+      "checks": [
+        "{\"first\":1,\"nestedReady\":true,\"nested\":3,\"again\":3,\"suspended\":2,\"resumed\":3,\"discarded\":2,\"immediate\":1,\"after\":1,\"idleScans\":0,\"players\":0,\"speaking\":0}",
+        "✓ 移除 30 個未互動的語音頁後只留下外殼，巢狀視窗和快取恢復只掛一次"
+      ]
+    }
+  }
+}

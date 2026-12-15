@@ -26,6 +26,46 @@ try {
   await page.goto('http://restore.test/index.html?from=intro');
   const ready = () => page.waitForFunction(() => window.__yuwenLocal?.ok);
   await ready();
+  await page.waitForFunction(()=>!!window.YWVecMemApp?.db);
+  const saves=await page.evaluate(async()=>{
+    const db=YWVecMemApp.db, raw=db.raw, proto=IDBObjectStore.prototype;
+    const put=proto.put, dump=raw.db.export;
+    let fail=false, writes=0, exports=0;
+    await raw.flush();
+    proto.put=function(value,key){
+      const req=put.call(this,value,key);
+      if(key===raw.key){
+        ++writes;
+        if(fail) this.transaction.abort();
+      }
+      return req;
+    };
+    raw.db.export=function(){ ++exports; return dump.call(this); };
+    try {
+      const time=performance.now();
+      for(let i=0;i<10;++i) await raw.flush();
+      const clean={writes,exports,ms:+(performance.now()-time).toFixed(1)};
+      exports=writes=0;
+      db.setSetting('restore-verification',{step:1});
+      await Promise.all([raw.flush(),raw.flush(),raw.flush()]);
+      const shared={writes,exports};
+      fail=true;
+      db.setSetting('restore-verification',{step:2});
+      let rejected=false;
+      try { await raw.flush(); } catch { rejected=true; }
+      const dirty=raw.changed && raw.saveFailed;
+      fail=false;
+      await raw.flush();
+      return {clean,shared,rejected,dirty,recovered:!raw.saveFailed && !raw.changed,writes,exports};
+    } finally { proto.put=put; raw.db.export=dump; }
+  });
+  console.log('SQLite flush',JSON.stringify(saves));
+  assert.equal(saves.clean.writes,0);
+  assert.equal(saves.clean.exports,0);
+  assert.deepEqual(saves.shared,{writes:1,exports:1});
+  assert.ok(saves.rejected && saves.dirty && saves.recovered);
+  assert.equal(saves.writes,3);
+  assert.equal(saves.exports,3);
   await page.evaluate(async () => {
     const local = window.__yuwenLocal;
     await local.put('/uploads/original', Uint8Array.of(17));
@@ -33,6 +73,8 @@ try {
   });
   await page.goto('http://restore.test/index.html?from=intro');
   await ready();
+  await page.waitForFunction(()=>!!window.YWVecMemApp?.db);
+  assert.equal(await page.evaluate(()=>YWVecMemApp.db.getSetting('restore-verification',{}).step),2);
 
   async function restore(mode) {
     return page.evaluate(async mode => {

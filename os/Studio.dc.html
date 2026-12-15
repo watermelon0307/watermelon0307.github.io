@@ -415,7 +415,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <div style="position: absolute; inset: 0; background: {{mt.spec}}; mix-blend-mode: screen"></div>
       <div style="position: absolute; inset: 0; border-radius: {{mt.r}}px; box-shadow: {{mt.edge}}"></div>
     </div>
-    <svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs><filter id="sdLensF" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage href="{{mt.map}}" x="0" y="0" width="{{mt.w}}" height="{{mt.h}}" sc-camel-preserve-aspect-ratio="none" result="map"></feImage><feDisplacementMap in="SourceGraphic" in2="map" scale="{{mt.sR}}" sc-camel-x-channel-selector="R" sc-camel-y-channel-selector="G" result="dR"></feDisplacementMap><feColorMatrix in="dR" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="cR"></feColorMatrix><feDisplacementMap in="SourceGraphic" in2="map" scale="{{mt.sG}}" sc-camel-x-channel-selector="R" sc-camel-y-channel-selector="G" result="dG"></feDisplacementMap><feColorMatrix in="dG" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="cG"></feColorMatrix><feDisplacementMap in="SourceGraphic" in2="map" scale="{{mt.sB}}" sc-camel-x-channel-selector="R" sc-camel-y-channel-selector="G" result="dB"></feDisplacementMap><feColorMatrix in="dB" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="cB"></feColorMatrix><feBlend in="cR" in2="cG" mode="screen" result="rg"></feBlend><feBlend in="rg" in2="cB" mode="screen" result="rgb"></feBlend><feGaussianBlur in="rgb" sc-camel-std-deviation="{{mt.blur}}"></feGaussianBlur></filter></defs></svg>
+    <svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs><filter id="sdLensF" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage sc-camel-href="{{mt.map}}" x="0" y="0" width="{{mt.w}}" height="{{mt.h}}" sc-camel-preserve-aspect-ratio="none" result="map"></feImage><feDisplacementMap in="SourceGraphic" in2="map" scale="{{mt.sR}}" sc-camel-x-channel-selector="R" sc-camel-y-channel-selector="G" result="dR"></feDisplacementMap><feColorMatrix in="dR" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="cR"></feColorMatrix><feDisplacementMap in="SourceGraphic" in2="map" scale="{{mt.sG}}" sc-camel-x-channel-selector="R" sc-camel-y-channel-selector="G" result="dG"></feDisplacementMap><feColorMatrix in="dG" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="cG"></feColorMatrix><feDisplacementMap in="SourceGraphic" in2="map" scale="{{mt.sB}}" sc-camel-x-channel-selector="R" sc-camel-y-channel-selector="G" result="dB"></feDisplacementMap><feColorMatrix in="dB" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="cB"></feColorMatrix><feBlend in="cR" in2="cG" mode="screen" result="rg"></feBlend><feBlend in="rg" in2="cB" mode="screen" result="rgb"></feBlend><feGaussianBlur in="rgb" sc-camel-std-deviation="{{mt.blur}}"></feGaussianBlur></filter></defs></svg>
   </div>
   <div class="tr6" style="display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: {{mt.labelBg}}; color: {{mt.labelC}}; font-size: 12px; line-height: 18px; font-weight: 700"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 1.5px"><path d="{{mt.labelIcon}}"></path></svg><span>{{mt.label}}</span></div>
   <div class="lbl" style="margin: 16px 2px 8px">繪製方式</div>
@@ -1298,21 +1298,34 @@ class Component extends DCLogic {
     this.fontLoad(tk.font); if (tk.chatFont) this.fontLoad(tk.chatFont);
     this.later(() => { const el = document.getElementById('sdpv'); if (el) el.scrollLeft = s0 * 180; }, 30);
     this.later(() => this.tabIntoView(), 160);
-    if (tab === 'material') this.later(() => this.genMap(), 60);
+    this._checkMap = () => this.scheduleMap();
+    ['wos:shown','wos:uncovered','visibilitychange'].forEach(ev => document.addEventListener(ev,this._checkMap));
+    this.scheduleMap();
   }
-  componentDidUpdate(pp, ps) {
+  componentDidUpdate() {
     // 草稿：主題一有變動（停手 0.6 秒）就記下來；跟套用中的一樣（剛套用、復原到底、捨棄）就清掉
-    // （dc-runtime 只傳 prevProps、沒有 prevState，所以要放在下面那行 if (!ps) return 之前）
     const tj = JSON.stringify(this.state.tok);
     if (tj !== this._draftJ || this.state.applied !== this._draftA) { this._draftJ = tj; this._draftA = this.state.applied; clearTimeout(this._dt); this._dt = setTimeout(() => this.writeDraft(), 600); }
-    if (!ps) return; pp = pp || {};
-    const s = this.state;
-    if (s.mode === 'creator' && s.ctab === 'material') {
-      const k = [s.mt.shape, s.mt.bevel, s.mt.thick].join('|');
-      if (k !== this._mapKey && !this._mapPending) { this._mapPending = true; this.later(() => { this._mapPending = false; this.genMap(); }, 50); }
-    }
+    // dc-runtime 只傳 prevProps。依當下的材質參數去重，勿等待不存在的 prevState。
+    this.scheduleMap();
+  }
+  mapKey(m) { return [m.shape,m.bevel,m.thick].join('|'); }
+  needsMap() {
+    const {mode,ctab,mt,lowpower}=this.state;
+    return mode==='creator' && ctab==='material' && !document.hidden &&
+      !document.documentElement.matches('.wos-covered,.wos-parked') &&
+      (mt.backend==='svg' || (mt.backend==='auto' && !lowpower)) && this.mapKey(mt)!==this._mapKey;
+  }
+  scheduleMap() {
+    if (this._mapPending || !this.needsMap()) return;
+    this._mapPending=true;
+    this.later(()=>{
+      this._mapPending=false;
+      if (this.needsMap()) this.genMap();
+    },50);
   }
   componentWillUnmount() {
+    ['wos:shown','wos:uncovered','visibilitychange'].forEach(ev => document.removeEventListener(ev,this._checkMap));
     if (this._dt) this.writeDraft();
     window.removeEventListener('pagehide', this._flushDraft);
     this.timers.forEach((t) => clearTimeout(t)); this.timers = [];
@@ -1730,7 +1743,7 @@ class Component extends DCLogic {
   genMap() {
     const m = this.state.mt;
     const S = this.shapeOf(m.shape);
-    this._mapKey = [m.shape, m.bevel, m.thick].join('|');
+    this._mapKey = this.mapKey(m);
     let url = '';
     try {
       const W = S.w, H = S.h, R = S.r, bev = m.bevel;
@@ -2151,7 +2164,7 @@ class Component extends DCLogic {
     ]);
 
     // ----- creator: material -----
-    const mt0 = s.mt;
+    const mt0 = this.mapKey(s.mt)===this._mapKey ? s.mt : { ...s.mt, map:'' };
     const SH = this.shapeOf(mt0.shape);
     let bk = mt0.backend;
     const autoMode = bk === 'auto';

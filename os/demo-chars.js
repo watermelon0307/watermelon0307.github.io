@@ -30,7 +30,7 @@
   function colorsOf(ch) { var h = hashHue(ch.name + ch.id); return { bg: hex(h, 34, 62), ink: hex(h, 40, 14), tint: 'hsla(' + h + ',40%,62%,.45)' }; }
   var cache = null;
   function chars() {
-    if (!cache) cache = W.api('/api/characters').then(function (l) {
+    if (!cache) cache = W.api(W.page==='Home' ? '/api/characters?view=contacts' : '/api/characters').then(function (l) {
       var seen = {};
       return (Array.isArray(l) ? l : []).filter(function (c) {
         if (!c || !c.id || !c.name || c.kind === 'npc') return false;

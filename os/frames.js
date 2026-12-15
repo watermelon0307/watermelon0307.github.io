@@ -778,8 +778,8 @@
       title(); if (S.tab === 'lib') renderPanel(true);
     });
     if (W && W.live) {
-      W.api('/api/bootstrap').then(function (d) { var u = d && d.user; if (!u) return; if (u.nickname || u.name) S.me.name = u.nickname || u.name; if (okImg(u.avatar)) S.me.av = okImg(u.avatar); setAvatar(S._wantAv && S._wantAv !== 'up' ? S._wantAv : 'me'); }).catch(function () {});
-      W.api('/api/characters').then(function (list) { S.chars = (Array.isArray(list) ? list : []).filter(function (c) { return c && c.id && c.name; }).slice(0, 12); if (S._wantAv && S._wantAv.indexOf('c:') === 0) setAvatar(S._wantAv); }).catch(function () {});
+      W.api('/api/home/summary?view=avatar').then(function (d) { var u = d && d.user; if (!u) return; if (u.nickname || u.name) S.me.name = u.nickname || u.name; if (okImg(u.avatar)) S.me.av = okImg(u.avatar); setAvatar(S._wantAv && S._wantAv !== 'up' ? S._wantAv : 'me'); }).catch(function () {});
+      W.api('/api/characters?view=frames').then(function (list) { S.chars = (Array.isArray(list) ? list : []).filter(function (c) { return c && c.id && c.name; }).slice(0, 12); if (S._wantAv && S._wantAv.indexOf('c:') === 0) setAvatar(S._wantAv); }).catch(function () {});
     }
     hint('點裝飾可以選取、拖曳；右上角的把手可以縮放旋轉');
   }

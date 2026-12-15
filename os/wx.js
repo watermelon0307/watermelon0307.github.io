@@ -96,7 +96,7 @@
     var me = { name: '我', id: '', av: '', status: '' };
     try { var se = JSON.parse(localStorage.getItem('yowen_session') || 'null'); if (se) { me.name = se.nick || me.name; me.id = se.id || se.login || ''; } } catch (e) {}
     try { me.status = localStorage.getItem('warmth.wx.status') || ''; } catch (e) {}
-    if (W.live) W.api('/api/bootstrap').then(function (d) {
+    if (W.live) W.api('/api/home/summary?view=avatar').then(function (d) {
       var u = d && d.user; if (!u) return;
       if (u.nickname || u.name) me.name = u.nickname || u.name;
       if (okImg(u.avatar)) me.av = u.avatar;

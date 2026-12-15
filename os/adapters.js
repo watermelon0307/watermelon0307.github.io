@@ -2399,7 +2399,7 @@
     function paintMe() {
       var u = user();
       panes.me.firstChild.innerHTML = meHtml(u);
-      if (W.live) W.api('/api/bootstrap').then(function (d) {
+      if (W.live) W.api('/api/home/summary?view=profile').then(function (d) {
         var x = d && d.user; if (!x) return;
         var nm = x.nickname || x.name;
         if (nm) u.name = nm, u.ini = Array.from(nm)[0];

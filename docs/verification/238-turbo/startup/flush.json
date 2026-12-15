@@ -1,0 +1,44 @@
+{
+  "before": {
+    "clean": {
+      "writes": 10,
+      "exports": 10,
+      "ms": 477.4
+    },
+    "shared": {
+      "writes": 1,
+      "exports": 1
+    },
+    "rejected": true,
+    "dirty": true,
+    "recovered": true,
+    "writes": 3,
+    "exports": 3,
+    "restore": [
+      "corrupt OK",
+      "abort OK",
+      "valid OK"
+    ]
+  },
+  "after": {
+    "clean": {
+      "writes": 0,
+      "exports": 0,
+      "ms": 0
+    },
+    "shared": {
+      "writes": 1,
+      "exports": 1
+    },
+    "rejected": true,
+    "dirty": true,
+    "recovered": true,
+    "writes": 3,
+    "exports": 3,
+    "restore": [
+      "corrupt OK",
+      "abort OK",
+      "valid OK"
+    ]
+  }
+}

@@ -35,7 +35,7 @@
 
   // ---------- 誰來寫 ----------
   function people() {
-    return Promise.all([W.api('/api/characters').catch(function () { return []; }), W.api('/api/couple').catch(function () { return []; })]).then(function (r) {
+    return Promise.all([W.api('/api/characters?view=labels').catch(function () { return []; }), W.api('/api/couple').catch(function () { return []; })]).then(function (r) {
       var chars = (Array.isArray(r[0]) ? r[0] : []).filter(function (c) { return c && c.id && c.name; });
       var lover = null;
       (Array.isArray(r[1]) ? r[1] : []).some(function (s) { lover = chars.filter(function (c) { return c.id === s.characterId; })[0] || null; return !!lover; });
@@ -69,15 +69,20 @@
   function compose(ch, prev) {
     var pool = FALL[slot()], fall = pool[Math.floor(Math.random() * pool.length)];
     if (prev && pool.length > 1) { var alt = pool.filter(function (x) { return x !== prev; }); fall = alt[Math.floor(Math.random() * alt.length)]; }
-    var late = new Promise(function (res) { setTimeout(function () { res(''); }, 12000); });
+    var timer, ctrl = new AbortController();
+    var late = new Promise(function (res) { timer = setTimeout(function () { ctrl.abort(); res(''); }, 12000); });
     var job = hasAI().then(function (ok) {
-      if (!ok) return '';
-      return W.api('/api/ai/design', { body: {
+      if (!ok || ctrl.signal.aborted || W.isCurrentProfile?.()===false) return null;
+      // 首頁名單不帶人設。確定需要寫新便利貼才讀取這一位角色。
+      return W.api('/api/characters/'+encodeURIComponent(ch.id), {signal:ctrl.signal});
+    }).then(function (full) {
+      if (!full || full.id!==ch.id || ctrl.signal.aborted || W.isCurrentProfile?.()===false) return '';
+      return W.api('/api/ai/design', {signal:ctrl.signal, body: {
         system: '你在扮演聊天 App 裡的角色「' + String(ch.name).slice(0, 40) + '」。照角色設定的性格與說話方式，用繁體中文寫一張貼在對方手機桌面上的便利貼：一到兩行、總共 40 字以內，像隨手寫下的叮嚀、想念或一件小事。只輸出便利貼上的字，不要引號、不要署名、不要旁白或動作描寫，不要寫親密或露骨的內容。',
-        prompt: '角色設定：' + persona(ch) + '\n現在是' + SLOT_ZH[slot()] + '。' + (prev ? '上一張寫的是「' + String(prev).replace(/\n/g, ' ').slice(0, 60) + '」，這張換一件事寫。' : '') + '寫今天的便利貼。',
+        prompt: '角色設定：' + persona(full) + '\n現在是' + SLOT_ZH[slot()] + '。' + (prev ? '上一張寫的是「' + String(prev).replace(/\n/g, ' ').slice(0, 60) + '」，這張換一件事寫。' : '') + '寫今天的便利貼。',
         maxTokens: 200, fast: true } }).then(function (r) { return clean(r && r.text); }, function () { return ''; });
     });
-    return Promise.race([job, late]).then(function (t) { return t || fall; });
+    return Promise.race([job, late]).then(function (t) { return t || fall; }).finally(function () { clearTimeout(timer); });
   }
 
   // ---------- 選人（主畫面、設定頁共用） ----------
@@ -226,7 +231,7 @@
       var w = writer;
       return compose(w, same ? n.text : '').then(function (text) {
         busy = false; note.classList.remove('busy');
-        if (writer !== w) return;
+        if (W.isCurrentProfile?.()===false || writer !== w) return;
         if (!Array.isArray(read().hist) && n && n.text) keep(n);   // 第一次有紀錄：桌面上原本那張也收進去
         var nn = { cid: w.id, name: w.name, text: text, day: today(), n: same ? (n.n || 1) + 1 : 1 };
         write({ note: nn, hideDay: '' });
@@ -234,8 +239,18 @@
         draw();
       }, function () { busy = false; note.classList.remove('busy'); });
     }
+    var loadSeq=0;
     function load() {
-      return people().then(function (P) { writer = writerOf(P); if (!writer) { draw(); return; } return fresh(false); }).catch(function () { /* 讀不到角色：這次不貼 */ });
+      var seq=++loadSeq;
+      if (read().who==='off') { writer=null; draw(); return Promise.resolve(); }
+      return people().then(function (P) {
+        if (seq!==loadSeq || W.isCurrentProfile?.()===false) return;
+        var next=writerOf(P);
+        if (writer && next && writer.id===next.id) writer.name=next.name;
+        else writer=next;
+        if (!writer) { draw(); return; }
+        return fresh(false);
+      }).catch(function () { /* 讀不到角色：這次不貼 */ });
     }
 
     // 拖曳換位置（主畫面是 390×844 的設計稿縮放過的：位移要除回比例）；沒拖動就當成點一下

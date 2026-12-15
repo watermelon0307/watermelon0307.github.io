@@ -38,7 +38,7 @@
   var cfg = window.YOWEN_AUTH_CONFIG || {};
   var SB = String(cfg.supabaseUrl || '').replace(/\/+$/, '');
   var BASE = SB ? SB + '/functions/v1/llm' : '';
-  var server = null;
+  var server = null, reading = null;
 
   function seen() { try { var l = JSON.parse(localStorage.getItem(SEEN) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
   function markSeen(ids) { var s = seen(); ids.forEach(function (i) { if (s.indexOf(i) < 0) s.push(i); }); try { localStorage.setItem(SEEN, JSON.stringify(s.slice(-200))); } catch (e) { /* 略過 */ } }
@@ -56,12 +56,22 @@
   function load() {
     if (server) return Promise.resolve(server);
     if (!BASE) return Promise.resolve([]);
-    return fetch(BASE + '/notices').then(function (r) { return r.ok ? r.json() : { list: [] }; }).then(function (j) { server = (j && j.list) || []; return server; }, function () { return []; });
+    if (reading) return reading;
+    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); },8000);
+    reading = fetch(BASE + '/notices',{signal:ctl.signal}).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (j) {
+      if (j && Array.isArray(j.list)) server=j.list.filter(function (item) { return item && item.id; });
+      return server || [];
+    },function () { return []; }).finally(function () { clearTimeout(timer); reading=null; });
+    return reading;
   }
   function all() { return load().then(function (s) { var pin = s.filter(function (n) { return n.pin; }), rest = s.filter(function (n) { return !n.pin; }); return { notice: pin.concat(NOTICES, rest), update: BUILT }; }); }
 
   // ---------- 畫面 ----------
-  var css = '#ywn{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:18px;font:400 14px/1.7 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;color:#E8EDF6;-webkit-font-smoothing:antialiased;--gold:#CDB58A;--gold2:#E9D7AE;--sub:#9AAAC3;--dim:#6C7A93;--mint:#8FD9C0;--line:rgba(205,181,138,.2);--serif:"Noto Serif TC","Songti TC",Georgia,serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}' +
+  // 已經開著公告時，存檔確認及下載進度仍優先；關閉後保留公告的閱讀位置。
+  var css = 'body:has(#ywcl.on,#ywclo.on) #ywn{visibility:hidden;pointer-events:none}' +
+    '#ywn{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:18px;font:400 14px/1.7 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;color:#E8EDF6;-webkit-font-smoothing:antialiased;--gold:#CDB58A;--gold2:#E9D7AE;--sub:#9AAAC3;--dim:#6C7A93;--mint:#8FD9C0;--line:rgba(205,181,138,.2);--serif:"Noto Serif TC","Songti TC",Georgia,serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}' +
     '#ywn .dim{position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 28%,rgba(205,181,138,.14),transparent 70%),rgba(4,7,14,.86);animation:ywnF .35s both}' +
     '#ywn .nc{position:relative;width:min(390px,100%);max-height:min(660px,88vh);max-height:min(660px,calc(100dvh - 36px));display:flex;flex-direction:column;border-radius:32px;overflow:hidden;background:radial-gradient(120% 40% at 50% -6%,rgba(205,181,138,.16),transparent 62%),linear-gradient(180deg,rgba(18,26,42,.97),rgba(9,14,26,.99));box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 rgba(255,255,255,.07),0 34px 80px rgba(0,0,0,.65);animation:ywnU .55s cubic-bezier(.22,1,.36,1) both}' +
     '#ywn header{position:relative;padding:22px 20px 0}' +
@@ -87,8 +97,8 @@
     '#ywn footer button{width:100%;height:46px;border:0;border-radius:23px;font:700 14.5px inherit;font-family:inherit;letter-spacing:.14em;color:#14110A;background:linear-gradient(120deg,#F6EBD0,var(--gold));box-shadow:0 10px 24px -12px rgba(205,181,138,.8);cursor:pointer}' +
     '#ywn :focus-visible{outline:1.5px solid var(--gold);outline-offset:2px}' +
     '@keyframes ywnF{from{opacity:0}}@keyframes ywnU{from{opacity:0;transform:translateY(20px) scale(.97)}}@media (prefers-reduced-motion:reduce){#ywn *{animation:none!important;transition:none!important}}';
-  function open(tab) {
-    return all().then(function (d) {
+  function open(tab,loaded) {
+    return (loaded ? Promise.resolve(loaded) : all()).then(function (d) {
       if (document.getElementById('ywn')) return;
       if (!document.getElementById('ywn-css')) { var st = document.createElement('style'); st.id = 'ywn-css'; st.textContent = css; document.head.appendChild(st); }
       var s = seen(), unread = function (l) { return l.filter(function (n) { return s.indexOf(n.id) < 0; }).length; };
@@ -125,6 +135,7 @@
     var h = document.documentElement.classList;
     if (h.contains('wos-boot') || h.contains('wos-dreaming')) return true;          // 開機遮罩、開場動畫
     if (document.getElementById('wos-splash') || document.getElementById('ywlock') || document.querySelector('.wos-opening.front, .yid-gate')) return true;   // ywlock：另一個分頁開著的說明卡
+    if (document.querySelector('#ywcl.on,#ywclo.on')) return true;
     if (document.querySelector('.wos-beta')) return true;                            // 內測歡迎卡（warmth-os.js）還開著：等它關掉
     var os = window.WarmthOS;
     if (os && h.contains('wos-on') && os.homeReady === false) return true;           // 主畫面還沒好
@@ -142,9 +153,10 @@
       if (calm < 4 && Date.now() - clear0 < MAX_WAIT) { auto(); return; }
       if (blocked()) { auto(); return; }
       all().then(function (d) {
+        if (blocked() || !signedIn() || document.hidden) { auto(); return; }
         var s = seen(), n = d.notice.concat(d.update).filter(function (x) { return s.indexOf(x.id) < 0; }).length;
         try { sessionStorage.setItem('warmth.notice.shown', '1'); } catch (e) { /* 略過 */ }
-        if (n && !document.getElementById('ywn')) open();
+        if (n && !document.getElementById('ywn')) open(null,d);
       });
     });
   }

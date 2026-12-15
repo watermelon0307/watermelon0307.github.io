@@ -168,7 +168,7 @@
   }
   function loadName() {
     try { var Y = TOP.YowenID, ss = Y && Y.session ? Y.session() : null; S.name = String((ss && (ss.nick || String(ss.login || '').split('@')[0])) || '').slice(0, 16); } catch (e) { S.name = ''; }
-    if (W && W.api) W.api('/api/bootstrap').then(function (r) {
+    if (W && W.api) W.api('/api/home/summary?view=names').then(function (r) {
       var u = r && r.user, n = u && (u.nickname || u.name);
       if (n && String(n).slice(0, 16) !== S.name) { S.name = String(n).slice(0, 16); if ((S.tab === 'member' || S.tab === 'me') && sheetWrap.hidden) { var y = view.scrollTop; setTab(S.tab); view.scrollTop = y; } }
     }, function () {});

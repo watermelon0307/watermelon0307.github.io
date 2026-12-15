@@ -28,7 +28,8 @@
   // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）、
   // 網易雲的登入通行證（warmth.ncm.auth，整個值就是憑證）
   // 工具的確認只在原裝置成立。舊備份不能恢復待執行參數、結果快取或提高權限。
-  const EXCL = /^(yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  // 動態桌布、開場的自動降級取決於本機效能。保留使用者明確選的外觀設定。
+  const EXCL = /^(warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
     'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
@@ -458,14 +459,35 @@
     const sig = await manifestSignature(files, ls.h);
     return { files, ls, sig, lsObj, generation, owner, identity };
   }
-  function api(u) { return W.fetch(u).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  // 空白保護需要可靠的計數，缺少摘要不能當成一份空存檔。
   async function summary() {
-    const o = {};
-    const a = await Promise.all([api('/api/characters'), api('/api/conversations'), api('/api/bootstrap')]);
-    if (Array.isArray(a[0])) o.chars = a[0].filter(function (x) { return x && x.kind !== 'npc'; }).length;
-    if (Array.isArray(a[1])) { o.convs = a[1].length; o.last = a[1].reduce(function (m, x) { return Math.max(m, Number(x && x.lastMessageAt) || 0); }, 0); }
-    const b = a[2]; o.fresh = !o.chars && !!b && !b.providersConfigured && !(b.user && (b.user.name || b.user.nickname));
-    return o;
+    const before=S.uid, identity=scope();
+    if (W.YWIdn?.isCurrent?.()===false) throw mkErr('SAVE_AUTH');
+    let r, data;
+    try {
+      r=await W.fetch('/api/home/summary?view=cloud',{cache:'no-store'});
+      if (r.status===404) {
+        // 已快取的舊殼層還沒有摘要端點。任一請求失敗，保留兩側資料。
+        const [actors,rooms,boot]=await Promise.all(['/api/characters','/api/conversations','/api/bootstrap'].map(async path=>{
+          const old=await W.fetch(path,{cache:'no-store'});
+          if (!old.ok) throw mkErr('SAVE_LOCAL');
+          return old.json();
+        }));
+        if (!Array.isArray(actors) || !Array.isArray(rooms) || !boot?.user || typeof boot.providersConfigured!=='boolean')
+          throw mkErr('SAVE_LOCAL');
+        const chars=actors.filter(ch=>ch && ch.kind!=='npc').length;
+        data={chars,convs:rooms.length,last:rooms.reduce((n,room)=>Math.max(n,Number(room.lastMessageAt||0)),0),
+          fresh:!chars && !boot.providersConfigured && !boot.user.name && !boot.user.nickname};
+      } else {
+        if (!r.ok) throw mkErr('SAVE_LOCAL');
+        data=await r.json();
+      }
+    } catch { throw mkErr('SAVE_LOCAL'); }
+    if (before!==S.uid || identity!==scope() || W.YWIdn?.isCurrent?.()===false) throw mkErr('SAVE_AUTH');
+    if (!data || !Number.isSafeInteger(data.chars) || data.chars<0 ||
+        !Number.isSafeInteger(data.convs) || data.convs<0 || !Number.isFinite(data.last) ||
+        typeof data.fresh!=='boolean') throw mkErr('SAVE_LOCAL');
+    return {chars:data.chars,convs:data.convs,last:data.last,fresh:data.fresh};
   }
 
   // 空白保護：一邊什麼都沒有（0 位角色、0 段對話）、另一邊有的時候，不自動上傳或下載，改成讓使用者選
@@ -609,7 +631,7 @@
     if (!Array.isArray(list)) throw mkErr('SAVE_HTTP');
     const meta = list.filter(function (x) { return x && x.scope === sc; })[0] || null;
     S.cloud = meta;
-    if (!isOn()) { set('off'); if (reason === 'boot') offer(meta); return; }
+    if (!isOn()) { set('off'); if (reason === 'boot') return offer(meta); return; }
     const r = rec(), cloudRev = meta ? Number(meta.rev) : 0;
     if (!r) {
       if (!meta) return push(0);

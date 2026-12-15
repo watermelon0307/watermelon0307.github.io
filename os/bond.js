@@ -187,7 +187,7 @@
   };
   function close() { var e = document.getElementById('wbd'); if (e) e.remove(); }
   function userInfo() {
-    return W.api('/api/bootstrap').then(function (r) { var u = r && r.user || {}; return { name: u.nickname || u.name || '我', av: typeof u.avatar === 'string' && /^(https?:|data:image|\/)/.test(u.avatar) ? u.avatar : '' }; }, function () { return { name: '我', av: '' }; });
+    return W.api('/api/home/summary?view=avatar').then(function (r) { var u = r && r.user || {}; return { name: u.nickname || u.name || '我', av: typeof u.avatar === 'string' && /^(https?:|data:image|\/)/.test(u.avatar) ? u.avatar : '' }; }, function () { return { name: '我', av: '' }; });
   }
   function av(src, name, cls) { return '<span class="av ' + (cls || '') + '">' + (src ? '<img src="' + esc(src) + '" alt="">' : esc(String(name || '?').slice(0, 1))) + '</span>'; }
   function mini(src, name) { return '<span>' + (src ? '<img src="' + esc(src) + '" alt="">' : esc(String(name || '?').slice(0, 1))) + '</span>'; }
