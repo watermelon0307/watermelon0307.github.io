@@ -16,6 +16,7 @@ MCP 工作台就是主畫面的「萬物互聯」（`os/Connect.html`）。原�
 | 微信（iLink Bot） | 社群／非官方（`Howardzhangdqs/mcp-wechat-server`，MIT） | STDIO（`bunx mcp-wechat-server`） | 你自己用微信掃碼登入 | 本機橋接器 `services.mjs wechat-ilink` |
 | 微信電腦版（視窗自動化） | 社群／非官方（`1052666/WeChat-MCP-Server`，MIT），**只限 Windows** | STDIO | 已登入的電腦版微信 | 本機橋接器 `services.mjs wechat-win` |
 | 微信電腦版（pywechat） | 社群／非官方（`panxingfeng/mcp_server_wechat`，MIT），**只限 Windows** | STDIO（另有 SSE／HTTP 版，不要用） | 已登入的電腦版微信 | 本機橋接器 `services.mjs wechat-pyw` |
+| 微信桥（Weixin Bridge） | 社群／非官方（`joinwell52-AI/weixin-bridge`，MIT） | STDIO（`node` 跑 npm 裝的 `weixin-bridge-mcp`） | 你自己用微信掃碼（`weixin_connect`） | 本機橋接器 `services.mjs weixin-bridge` |
 | QQ（NapCat） | 社群／非官方（`mouse114514/Xadeus-QQ-MCP`，MIT）＋ NapCat | STDIO | NapCat 登入你自己的 QQ（掃碼） | 本機橋接器 `services.mjs qq` |
 | 抖音（hhy，唯讀） | 社群／非官方（`hhy5562877/douyin_mcp`） | STDIO | 你自己的抖音 Cookie（`cookies.txt`） | 本機橋接器 `services.mjs douyin` |
 | 抖音（搜尋＋下載＋轉文字） | 社群／非官方（`pazwusimple-netizen/douyin-mcp`，MIT） | STDIO | 你自己掃碼登入；轉文字另要 ASR 金鑰（選填） | 本機橋接器 `services.mjs douyin2` |
@@ -161,6 +162,72 @@ iLink Bot 的介面、操作電腦版微信的視窗，或第三方的 QQ 協定
    打開電腦上的 `~/.mcp-wechat-server/qrcode.png`（或 `cat ~/.mcp-wechat-server/qrcode.txt`），用微信掃。再用同樣方式跑一次 `check_qrcode_status`。
    Bot Token 存在 `~/.mcp-wechat-server/account.json`，只在你的電腦上。
 5. **對方要先傳一則訊息給這個 Bot**，它才回得了（回覆要用對方訊息帶來的 context token）。
+
+### 微信桥（Weixin Bridge，Windows／macOS／Linux；2026-12-15 讀過原始碼，沒有執行）
+
+`joinwell52-AI/weixin-bridge`（npm `weixin-bridge-mcp`，MIT）。跟上面那台一樣走微信 iLink（ClawBot），功能多一些：
+多個微信號、群聊線路、圖片與檔案（單檔 16 MiB）、送達回執。讀的是 npm 上 0.2.9 的 tarball（sha512 跟 npm 登記的相同），
+工具名、說明、參數名抄在 `tools/mcp-bridge/fixtures/wxbridge-tools.json`（它預設用簡體中文說明，也能改成英文，兩種都抄了）。
+
+**角色讀得到、回得到的，只有你傳給「小桥」這個 ClawBot 對話的訊息**，不是你跟朋友、家人的聊天。
+
+工具（沒設 `WX_MCP_PORT`／`WX_MCP_TOKEN`、用它預設設定檔時有這 8 個）：
+
+| 工具 | 做什麼 | 權限 |
+| --- | --- | --- |
+| `weixin_channel_status` | 已授權的微信號與狀態 | 讀取帳號資料 |
+| `weixin_read_events` | 讀新訊息（`wait_ms` 它自己限最多 20 秒） | 讀取帳號資料 |
+| `weixin_delivery_status` | 查一則訊息送到了沒 | 讀取帳號資料 |
+| `weixin_ack_events` | 把訊息標成「已處理」（游標往前推；不會傳出去，但會真的寫進它的佇列） | 建立購物車（要你自己打開那一項） |
+| `weixin_send_message` | 傳文字、連結、圖片、檔案 | 發文與傳訊息，**每一次都要你確認**，確認卡寫出 `conversation_id` |
+| `weixin_download_attachment` | 把收到的附件存到你電腦上 | 每一次都要你確認 |
+| `weixin_connect` | 掃碼配對：在你電腦上開掃碼頁、起背景服務 | **只有你自己能用**，角色一律 L0 |
+| `weixin_initialize` | 在你電腦上另建一套新的設定檔 | **只有你自己能用** |
+
+工作台開著的話還會多 6 個（`weixin_create_form`、`weixin_get_form_result`、`weixin_share_file_link`、`weixin_open_my_files`、
+`weixin_save_my_file`、`weixin_open_workbench`）：它的工作台用 Cloudflare 免費臨時轉發（`trycloudflare.com`），
+把你電腦上的工作台和檔案開成公開網址；Windows x64 上找不到 `cloudflared` 還會自己去 GitHub 下載。餘溫用不到，
+所以 `services.mjs` 預設設 `WX_BRIDGE_AUTO_WORKSPACE=0` 關掉（你自己設了什麼就照你的）。萬一開著，
+`weixin_share_file_link`、`weixin_open_my_files`、`weixin_open_workbench` 只有你自己能按，表單照「發文與傳訊息」、存檔每次確認。
+
+這幾個工具名字前面都有 `weixin_`，一般規則看名字開頭認不出來（讀訊息會被說明裡的 events、cursor order 帶去「行程」「訂單」，
+英文說明下的 `weixin_window_reply` 甚至會變成「讀取」），所以 `os/mcp.js` 照原始碼一個一個寫死，簡中、英文說明分到的類別都一樣。
+
+1. 裝 Node.js 22.13 以上（它用 `node:sqlite`），找一個資料夾裝它：
+   ```bash
+   mkdir -p ~/mcp/weixin-bridge && cd ~/mcp/weixin-bridge
+   npm install weixin-bridge-mcp@0.2.9          # 餘溫讀過、照著分權限的是這一版
+   ```
+2. 包成 HTTP（直接用 node 跑它的 `core/server.mjs`，不經 `npx`：Windows 上 `npx` 是 `.cmd`，橋接器啟動不了）：
+   ```bash
+   export WARMTH_WXBRIDGE_DIR=~/mcp/weixin-bridge
+   export WARMTH_BRIDGE_TOKEN=自己取一組字
+   node tools/mcp-bridge/services.mjs weixin-bridge
+   ```
+   回覆前面的署名、掃碼頁上的名字預設寫「餘溫」（`WX_BRIDGE_HOST_NAME` 可以改）。裝的版本不是 0.2.9 時會提醒你。
+3. 萬物互聯 → 工具市集 →「微信桥（Weixin Bridge）」→ 一鍵新增（`http://localhost:8808/mcp`、瀏覽器直連），Bearer Token 填同一組字 → 測連線。
+4. 配對一次：萬物互聯 →「自動化」→ 新增一步 `weixin_connect`，參數填 `route_type: personal`、`window_id: warmth` → 執行（會先問你）。
+   電腦上會開一個掃碼頁，用微信掃；掃完在微信對小桥傳一句「你好」（iLink 要你先傳一則，它才回得了）。
+   授權和 token 存在 `%LOCALAPPDATA%\Weixin-Bridge-Setup`（Windows）或 `~/Weixin-Bridge-Setup`，只在你的電腦上。
+   也可以在終端機配對：在第 1 步的資料夾跑 `WX_BRIDGE_AUTO_WORKSPACE=0 npx weixin-bridge-service setup`
+   （要帶這個變數：背景服務是誰啟動的，就照誰的設定開不開工作台）。
+5. 角色讀訊息：`weixin_read_events` 帶 `account_id: weixin`。如果你也把它接在 Codex、Cursor 上，訊息會照「線路」分給當下選中的那一條，
+   只給餘溫用最單純。
+
+它另外附的 `weixin-bridge-conversation`（在微信續聊 Codex 指定會話，也接 Cursor CLI、ACP、HTTP 會話事件）
+是給你電腦上的 AI 程式用的，不經過餘溫，這裡沒有接。
+
+### 在微信裡遙控你電腦上的 AI 程式（不是 MCP Server，只放連結）
+
+下面三個也是把微信接到 Codex／Claude Code，但方向相反：是**你在微信裡指揮自己電腦上的 AI 程式**，不是給餘溫的角色用的工具。
+它們不是 MCP Server，萬物互聯接不到，所以工具市集只放連結（標「只放連結」，沒有「加進來」，也不列在通訊領域的「可以接的」）。
+程式碼沒有複製進餘溫，裝在你自己的電腦上，餘溫不經手。
+
+| 專案 | 是什麼 | 查過什麼 | 要小心的 |
+| --- | --- | --- | --- |
+| `zktww/weixin-codex-bridge`（npm `@zk-experiment/weixin-codex-bridge` 0.1.0，MIT） | 微信（iLink）→ 常駐程式 → `codex app-server`（`codex exec` 備用）。每個微信使用者綁一個 Codex 對話；`/new`、`/use`、`/interrupt`、`/approve`、`/deny`；可以傳圖片給 Codex。要 Node.js 22 以上＋已登入的 Codex CLI | npm 上的 README | 白名單裡的微信等於能叫你電腦上的 Codex 讀寫檔案、跑指令；預設會改寫 Codex Desktop 的會話索引並置頂（`codex-weixin desktop-index auto off` 關掉）；app-server 介面官方標實驗性 |
+| `getinslow/codex-weixin-gateway`（MIT） | 獨立的微信頻道閘道，後端是常駐的 Codex App Server：掃碼登入、文字與控制命令、圖片進出、每個微信對話各自一個 Codex 對話；預設只收本人或白名單、Codex 唯讀沙盒 | **只讀到倉庫簡介**（npm、PyPI 都沒有這個套件；這次沒讀原始碼），功能照專案自己的介紹寫 | 裝之前自己看過程式；放寬白名單或沙盒之前想清楚 |
+| `AIhubmix/wechat-agent-sdk`（PyPI 0.2.1，MIT，Python 3.11 以上） | Python SDK：Bot 層（`WeChatBot`）＋ Transport 層（`WeChatTransport`）；`pip install "wechat-agent-sdk[acp]"` 經 ACP 接 Claude Code、Codex、Kimi CLI | PyPI 上的 README | 作者寫明非微信官方、只供學習研究；README 的 Claude Code 範例用 `permission_mode="bypassPermissions"`，等於讓微信那一頭叫它直接跑指令、改檔案，**不要照抄** |
 
 ### 微信電腦版（只限 Windows）
 
@@ -316,6 +383,7 @@ node tools/mcp-bridge/services.mjs godseye
 
 - `shuakami/mcp-qq`：空的倉庫，沒有程式碼。
 - `oil-oil/kimi`：不是 MCP Server，是讓 Agent 叫本機 Kimi Code CLI 的 Skill（`SKILL.md`＋`ask_kimi.sh`），萬物互聯接不到。
+- 在微信裡遙控 Codex／Claude Code 的三個專案有列，但只放連結，見上面「在微信裡遙控你電腦上的 AI 程式」。
 
 ---
 
@@ -335,4 +403,9 @@ node tools/mcp-bridge/services.mjs godseye
 - 抖音兩台、小紅書、God's Eye View（2026-12-11）：原始碼讀過，工具名、說明、參數名抄在 `tools/mcp-bridge/fixtures/social-tools.json`
   （God's Eye View 只抄 10 個代表性的）；`classify.test.mjs` 測權限分類、只有你能用的工具、`save_dir` 固定參數；
   `services.test.mjs` 測 `douyin`、`douyin2`、`xhs`、`godseye` 的啟動指令。工具市集四張卡的「一鍵新增」在瀏覽器裡點過，網址與埠都對。
+- 微信桥（2026-12-15）：讀了 npm 上 `weixin-bridge-mcp` 0.2.9 的原始碼（`core/server.mjs`、`core/tools.mjs`、`core/channel.mjs`、
+  `core/setup*.mjs`、`adapters/conversation/forms*.mjs`），沒有執行。`classify.test.mjs` 用 `fixtures/wxbridge-tools.json` 測 16 個工具
+  在簡中、英文說明下分到的類別都一樣、只有你能用的那 5 個、角色叫不動、傳訊息要確認；`services.test.mjs` 測 `weixin-bridge` 的啟動指令、
+  Node 版本、`WX_BRIDGE_AUTO_WORKSPACE=0`、版本與配對提醒。工具市集的四張卡在瀏覽器裡打開看過。
+  另外三個「只放連結」的專案只查了 npm、PyPI 與倉庫簡介（`codex-weixin-gateway` 只有簡介）。
 - **沒在沙盒裡啟動對方的程式**：執行第三方程式這一步被環境的權限擋下。美團、滴滴、B 站的真實帳號流程都待使用者在自己電腦上試。

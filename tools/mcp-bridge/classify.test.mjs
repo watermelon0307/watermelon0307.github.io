@@ -1,7 +1,7 @@
 // node tools/mcp-bridge/classify.test.mjs — 測 os/mcp.js 怎麼替社群 MCP Server 的工具分權限（不連網、不啟動任何 Server）
 //
 // 資料：fixtures/wechat-tools.json（三台微信）、fixtures/qq-tools.json（Xadeus-QQ-MCP 的 33 個工具）、
-// fixtures/social-tools.json（抖音兩台、小紅書、God's Eye View），
+// fixtures/social-tools.json（抖音兩台、小紅書、God's Eye View）、fixtures/wxbridge-tools.json（微信桥 weixin-bridge-mcp，簡中＋英文說明），
 // 都是照原始碼抄下來的工具名字、說明、annotations、參數名。另外幾個已經在工具市集裡的工具（滴滴、美團、bilibili、抖音），
 // 確保加了微信／QQ 的規則之後，它們的分類一個都沒變。
 import assert from 'node:assert/strict';
@@ -144,6 +144,36 @@ for (const t of [...Object.values(dy1), ...Object.values(dy2), ...Object.values(
 eq(need({ name: 'order_status', description: 'Get order status' }), 'order', '訂單狀態照舊算訂單');
 eq(need({ name: 'resolve_payment', description: 'Resolve a payment dispute' }), 'pay', 'resolve 沾到付款不算讀');
 
+/* ---------- 微信桥 weixin-bridge-mcp 0.2.9（fixtures/wxbridge-tools.json，簡中、英文說明各一份） ---------- */
+const wb = fx('wxbridge-tools.json').servers;
+const WANT = {
+  weixin_connect: 'read', weixin_initialize: 'order', weixin_channel_status: 'read', weixin_read_events: 'read',
+  weixin_ack_events: 'cart', weixin_send_message: 'post', weixin_delivery_status: 'read', weixin_download_attachment: 'order',
+  weixin_create_form: 'post', weixin_get_form_result: 'read', weixin_share_file_link: 'post', weixin_open_my_files: 'post',
+  weixin_save_my_file: 'order', weixin_open_workbench: 'post', weixin_window_receive: 'read', weixin_window_reply: 'post'
+};
+const OWNER = ['weixin_connect', 'weixin_initialize', 'weixin_share_file_link', 'weixin_open_my_files', 'weixin_open_workbench'];
+eq(wb.length, 2, '簡中、英文兩份');
+for (const sv of wb) {
+  eq(sv.tools.length, 16, sv.lang + '：16 個工具（預設 8 個＋工作台 6 個＋視窗線路 2 個）');
+  for (const t of sv.tools) {
+    eq(need(t), WANT[t.name], sv.lang + ' ' + t.name + ' → ' + WANT[t.name] + '（不管說明是哪一種語言）');
+    eq(M.userOnly(t), OWNER.includes(t.name), sv.lang + ' ' + t.name + (OWNER.includes(t.name) ? '：只有你自己能用' : '：角色可以用（照權限）'));
+    ok(need(t) !== 'pay', t.name + ' 不是付款');
+  }
+}
+// 傳出去的、存檔的：開了權限也每次都要你點頭
+for (const n of ['weixin_send_message', 'weixin_window_reply', 'weixin_create_form', 'weixin_download_attachment', 'weixin_save_my_file']) ok(M.ALWAYS[WANT[n]], n + '：每一次都要你確認');
+// 標成已處理：要你自己打開「建立購物車」那一項，角色預設最多 L2
+eq(M.role.level('c1', 'sx', { name: 'weixin_ack_events', need: 'cart' }), 2, 'weixin_ack_events 角色預設 L2');
+eq(M.role.level('c1', 'sx', { name: 'weixin_read_events', need: 'read' }), 1, 'weixin_read_events 角色預設 L1（唯讀）');
+eq(M.role.maxLv({ name: 'weixin_open_workbench', need: 'post' }), 0, '工作台連結：角色再怎麼設都是 L0');
+// 對方之後自己標「會刪東西」：照更嚴的算；名字查表時不會拿到物件本身的屬性
+eq(need({ name: 'weixin_ack_events', annotations: { destructiveHint: true } }), 'order', '標了 destructiveHint 就每次確認');
+for (const n of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) eq(typeof need({ name: n, description: '' }), 'string', n + '：不會拿到物件本身的屬性');
+// 確認時寫出傳到哪個微信對話
+assert.deepEqual(Array.from(M.targets({ account_id: 'weixin', conversation_id: 'o9abc@im.wechat', request_id: 'r1', content: { type: 'text', text: 'hi' } })), ['o9abc@im.wechat']); n++;
+
 /* ---------- 真的跑一次 run()：固定參數有帶進任務、角色叫不動「只有你能用」的工具 ---------- */
 const srv = M.putServer({ name: 'QQ', url: 'http://localhost:8796/mcp', on: true, tools: Object.values(qq).map((t) => ({ name: t.name, desc: t.description, schema: t.inputSchema, ann: t.annotations, need: M.needOf(t) })) });
 M.setPerm('post', true);
@@ -157,6 +187,17 @@ await M.run(srv.id, 'add_timer', { message: 'x', interval_seconds: 60 }, { cid: 
 });
 await M.run(srv.id, 'add_timer', { message: 'x', interval_seconds: 60 }).then(() => assert.fail('你自己用也要先確認'), (e) => {
   ok(e.confirm, '你自己用定時器也要先確認');
+});
+// 微信桥：角色叫不動掃碼配對與工作台連結；你自己傳訊息也要先確認
+const wsrv = M.putServer({ name: '微信桥', url: 'http://localhost:8808/mcp', on: true, tools: wb[0].tools.map((t) => ({ name: t.name, desc: t.description, schema: t.inputSchema, need: M.needOf(t) })) });
+for (const name of ['weixin_connect', 'weixin_open_workbench', 'weixin_open_my_files']) {
+  await M.run(wsrv.id, name, {}, { cid: 'c1' }).then(() => assert.fail('角色不該叫得動 ' + name), (e) => {
+    ok(/只有你自己能用/.test(e.message), '角色叫 ' + name + ' 被擋下');
+  });
+}
+await M.run(wsrv.id, 'weixin_send_message', { account_id: 'weixin', conversation_id: 'o9abc@im.wechat', request_id: 'r1', content: { type: 'text', text: 'hi' } }).then(() => assert.fail('不該直接送出'), (e) => {
+  ok(e.confirm, '微信桥傳訊息要你先確認');
+  eq(e.task.need, 'post', '任務記成「發文與傳訊息」');
 });
 
 console.log('classify：' + n + ' 項全部通過');

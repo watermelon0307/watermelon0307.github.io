@@ -124,6 +124,35 @@ assert.equal(p.list[0].args.at(-1), 'http://localhost:5173');
 p = plan(['godseye', '--token', 't'], { WARMTH_GODSEYE_DIR: dg, WARMTH_GODSEYE_API: 'file:///etc' });
 assert.ok(p.errors[0].includes('WARMTH_GODSEYE_API'), '只收 http(s)');
 
+// ---------- 微信桥（weixin-bridge-mcp，npm 裝在你選的資料夾） ----------
+const dw = mkdtempSync(join(tmpdir(), 'wsvc5-'));
+const nodata = mkdtempSync(join(tmpdir(), 'wsvc5d-'));   // 一個空的資料夾：當成還沒配對過的設定檔
+p = plan(['weixin-bridge', '--token', 't'], {});
+assert.ok(p.errors[0].includes('WARMTH_WXBRIDGE_DIR') && p.errors[0].includes('npm install weixin-bridge-mcp@0.2.9'), '沒設資料夾要說，而且說是 npm install 的資料夾');
+p = plan(['weixin-bridge', '--token', 't'], { WARMTH_WXBRIDGE_DIR: dw });
+assert.ok(p.errors[0].includes('server.mjs') && p.errors[0].includes('先在那個資料夾跑 npm install'), '還沒裝要說怎麼裝');
+const wpkg = join(dw, 'node_modules', 'weixin-bridge-mcp');
+mkdirSync(join(wpkg, 'core'), { recursive: true });
+writeFileSync(join(wpkg, 'core', 'server.mjs'), '');
+writeFileSync(join(wpkg, 'package.json'), JSON.stringify({ name: 'weixin-bridge-mcp', version: '0.2.9' }));
+p = plan(['weixin-bridge', '--token', 't'], { WARMTH_WXBRIDGE_DIR: dw, WX_MCP_DATA_DIR: nodata }, 'linux', '22.13.0');
+assert.deepEqual(p.errors, []);
+assert.equal(p.list[0].url, 'http://localhost:8808/mcp');
+assert.deepEqual(p.list[0].args.slice(-2), [process.execPath, join(wpkg, 'core', 'server.mjs')], '用同一個 node 直接跑它的入口（不經 npx）');
+assert.deepEqual(p.list[0].env, { WX_BRIDGE_AUTO_WORKSPACE: '0', WX_BRIDGE_HOST_NAME: '餘溫' }, '工作台預設關掉、署名寫餘溫');
+assert.ok(p.list[0].warn.includes('weixin_connect') && !p.list[0].warn.includes('你裝的是'), '還沒配對要說怎麼配；版本對就不提版本');
+p = plan(['weixin-bridge', '--token', 't'], { WARMTH_WXBRIDGE_DIR: dw, WX_MCP_DATA_DIR: nodata, WX_BRIDGE_AUTO_WORKSPACE: '1', WX_BRIDGE_HOST_NAME: '我的電腦' }, 'win32', '24.1.0');
+assert.deepEqual(p.list[0].env, {}, '你自己設了就照你的（環境變數原樣傳過去）');
+for (const v of ['22.12.9', '20.18.0', '18.0.0']) {
+  p = plan(['weixin-bridge', '--token', 't'], { WARMTH_WXBRIDGE_DIR: dw }, 'linux', v);
+  assert.ok(p.errors[0].includes('22.13') && p.errors[0].includes(v), 'Node ' + v + ' 太舊：不啟動');
+}
+for (const v of ['22.13.0', '22.23.5', '23.0.0', '26.1.0']) assert.deepEqual(plan(['weixin-bridge', '--token', 't'], { WARMTH_WXBRIDGE_DIR: dw }, 'linux', v).errors, [], 'Node ' + v + ' 可以');
+writeFileSync(join(wpkg, 'package.json'), JSON.stringify({ name: 'weixin-bridge-mcp', version: '0.3.0' }));
+writeFileSync(join(nodata, 'channel.sqlite'), '');
+p = plan(['weixin-bridge', '--token', 't'], { WARMTH_WXBRIDGE_DIR: dw, WX_MCP_DATA_DIR: nodata }, 'linux', '22.13.0');
+assert.ok(p.list[0].warn.includes('0.3.0') && !p.list[0].warn.includes('weixin_connect'), '版本不一樣要提醒；配對過就不提配對');
+
 // 每台的埠都不一樣
 const ports = Object.values(SERVICES).map((s) => s.port);
 assert.equal(new Set(ports).size, ports.length);

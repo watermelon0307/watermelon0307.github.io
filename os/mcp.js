@@ -171,18 +171,46 @@
   // 只有你自己能按的：登入、登出、掃碼，與 QQ 那台的「喚醒規則」「定時器」（會在你電腦上自己動起來）。
   // 角色一律不能用（再怎麼設都是 L0）；你自己在萬物互聯裡用，也每一次都要你確認。
   // xhs_login 這種「服務名_login」也算：小紅書那台的 xhs_login 還能從你電腦上真的瀏覽器（Chrome／Edge）讀出登入 Cookie
-  var USERN = /^(login|logout|log_out|sign_?in|sign_?out)([_\-]|$)|[_\-](login|logout)$|qr_?code|(^|[_\-])(wake|timers?)([_\-]|$)/i;
+  // 微信桥（weixin-bridge-mcp）的 weixin_connect／weixin_initialize 會在你電腦上開掃碼頁、起背景服務、建新的設定檔；
+  // weixin_share_file_link／weixin_open_my_files／weixin_open_workbench 會把你電腦上的檔案、工作台用公開的臨時網址傳給微信那一頭。都只有你自己能按
+  var USERN = /^(login|logout|log_out|sign_?in|sign_?out)([_\-]|$)|[_\-](login|logout)$|qr_?code|(^|[_\-])(wake|timers?)([_\-]|$)|^weixin_(connect|initiali[sz]e|share_file_link|open_my_files|open_workbench)$/i;
   // 會在你電腦上存檔、或把影片送去語音轉文字（用你自己的 ASR 帳號、會計費、跑很久）：抖音那台的 download_video、
   // download_aweme_images、ocr_aweme_images、transcribe_video、batch_transcribe。不花平台的錢，但每一次都要你點頭
   var LOCALN = /^(download|ocr)[_\-]|(^|[_\-])transcribe([_\-]|$)/i;
   // 名字結尾就是「狀態」：xhs_status 這種（服務名開頭，所以 READV 認不出來）。照讀取算
   var STATN = /[_\-]status$/i;
+  // 微信桥（joinwell52-AI/weixin-bridge，npm weixin-bridge-mcp 0.2.9；2026-12-15 讀過原始碼）：工具名字前面都加了 weixin_，
+  // 上面看名字開頭的規則認不出來——照規則走，讀訊息會被說明裡的 events、cursor order 帶去「行程」「訂單」，
+  // 存附件會被當成「讀取」，英文版的 weixin_window_reply（回覆到微信）甚至會變成「讀取」。所以照原始碼一個一個定（只認這些完整的名字）：
+  var NAMED = {
+    weixin_connect: 'read',               // 掃碼配對：跟其他登入工具一樣算「帳號」，只有你自己能按（USERN），每次確認
+    weixin_initialize: 'order',           // 在你電腦上建一套新的設定檔：只有你自己能按
+    weixin_channel_status: 'read',        // 已授權的微信號與狀態
+    weixin_read_events: 'read',           // 讀傳給小桥（ClawBot）的訊息；wait_ms 它自己限最多 20 秒
+    weixin_delivery_status: 'read',       // 查一則訊息送到了沒
+    weixin_get_form_result: 'read',       // 讀手機表單填好的結果
+    weixin_window_receive: 'read',        // 等分到這個視窗的訊息（餘溫的啟動設定不會開這個）
+    weixin_ack_events: 'cart',            // 標成「已處理」（游標往前推）：不會傳出去，但會真的寫進它的佇列
+    weixin_send_message: 'post',          // 傳文字、連結、圖片、檔案到微信
+    weixin_window_reply: 'post',          // 把回覆交給它傳回微信
+    weixin_create_form: 'post',           // 做一張手機表單傳回微信
+    weixin_share_file_link: 'post',       // 下面三個也會把連結傳到微信，而且只有你自己能按（USERN）
+    weixin_open_my_files: 'post',
+    weixin_open_workbench: 'post',
+    weixin_download_attachment: 'order',  // 把收到的附件存到你電腦上
+    weixin_save_my_file: 'order'          // 把附件存進你電腦上的「我的檔案」
+  };
   function userOnly(t) { return USERN.test(String((t && t.name) || '')); }
   function moderate(t) { return MODN.test(String((t && t.name) || '')); }
   function needOf(t) {
     var a = (t && t.annotations) || {};
     var nm = String((t && t.name) || '');
     var s = nm + ' ' + String((t && t.description) || '');
+    if (Object.prototype.hasOwnProperty.call(NAMED, nm)) {
+      var h = NAMED[nm];
+      // 對方之後自己標了「會刪東西」，就照更嚴的算
+      return a.destructiveHint === true && /^(search|read|cart|plan)$/.test(h) ? 'order' : h;
+    }
     if (MODN.test(nm)) return 'post';
     if (POSTN.test(nm)) return RULES[0][1].test(s) ? 'pay' : 'post';   // 傳紅包、轉帳：照付款算
     if (LOCALN.test(nm)) return RULES[0][1].test(s) ? 'pay' : 'order';
@@ -273,7 +301,7 @@
     return out;
   }
   // 確認時要寫清楚「傳給誰／對誰做」：收件人、群號、QQ 號、好友名字
-  var TOK = ['to', 'to_user', 'to_users', 'contact_name', 'target', 'targets', 'recipient', 'recipients', 'user_id', 'group_id', 'chat_id', 'friend', 'friends'];
+  var TOK = ['to', 'to_user', 'to_users', 'contact_name', 'target', 'targets', 'recipient', 'recipients', 'user_id', 'group_id', 'chat_id', 'conversation_id', 'friend', 'friends'];
   function targets(args) {
     var a = args && typeof args === 'object' ? args : {}, out = [];
     TOK.forEach(function (k) {

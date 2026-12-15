@@ -4,6 +4,7 @@
 //   node tools/mcp-bridge/services.mjs meituan bili --token 自己取一組字
 //   node tools/mcp-bridge/services.mjs qq --token 自己取一組字          （要先設 WARMTH_QQ）
 //   node tools/mcp-bridge/services.mjs douyin xhs --token 自己取一組字
+//   node tools/mcp-bridge/services.mjs weixin-bridge --token 自己取一組字  （要先設 WARMTH_WXBRIDGE_DIR）
 //   node tools/mcp-bridge/services.mjs --list
 //
 // 對方的程式碼不在餘溫的倉庫裡：你要自己 clone／安裝到電腦上，再用環境變數告訴這支程式在哪裡。
@@ -29,9 +30,13 @@
 //   WARMTH_XHS_DIR          xhs：你 clone 的 haoyu-haoyu/xhs-mcp 資料夾
 //   WARMTH_GODSEYE_DIR      godseye：你 clone 的 bilawalsidhu/gods-eye-view 資料夾（先 npm install，再 npm run preview 開著）
 //   WARMTH_GODSEYE_API      （選填）God's Eye View 開在哪裡，預設 http://localhost:4173（npm run dev 是 :5173）
+//   WARMTH_WXBRIDGE_DIR     weixin-bridge：你跑 npm install weixin-bridge-mcp@0.2.9 的資料夾（要 Node.js 22.13 以上）
+//   WX_BRIDGE_AUTO_WORKSPACE （選填）weixin-bridge 的「工作台」。沒設的話這裡會設成 0（關掉）：它會用 Cloudflare 免費臨時轉發
+//                           把你電腦上的工作台、檔案開成公開網址，餘溫用不到。你自己設了什麼就照你的
+//   WX_BRIDGE_HOST_NAME     （選填）weixin-bridge 回覆前面的署名、掃碼頁上寫的名字，預設「餘溫」
 
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,14 +44,25 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BRIDGE = join(HERE, 'bridge.mjs');
 const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean);
+// 版本號 a.b.c 有沒有到 want
+const atLeast = (v, want) => {
+  const a = String(v || '').split('.').map(Number), b = String(want).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+  return true;
+};
+// 微信桥：餘溫讀過原始碼、照著分權限的是這一版
+const WXB_VERSION = '0.2.9';
+const WXB_ENTRY = join('node_modules', 'weixin-bridge-mcp', 'core', 'server.mjs');
 
 // 每一台：
 //   port    橋接器聽哪個埠（http://localhost:<port>/mcp）
 //   dirEnv  要你 clone 的資料夾放在哪個環境變數（沒有＝不用 clone，例如 bunx、pip 裝的套件）
+//   install 不是 clone、是在那個資料夾用 npm 裝的：寫要跑的那一行（錯誤訊息會照著寫）
 //   entry   那個資料夾裡一定要有的檔案（用來確認資料夾沒設錯）
 //   os      只能在哪個作業系統跑
-//   cmd(o)  啟動指令；o = { dir, py, env }
+//   cmd(o)  啟動指令；o = { dir, py, env, node }（node＝跑這支程式的 Node.js 版本）
 //   env(o)  另外要給那台 Server 的環境變數；回字串＝錯誤，不啟動
+//   check(dir, o)  啟動前看一下（還沒登入之類），回字串＝提醒，照樣啟動
 //   timeout 橋接器等一則請求最多幾秒（預設 120）；要跟工具市集那張卡的「連線逾時」一起改
 export const SERVICES = {
   meituan: {
@@ -142,6 +158,35 @@ export const SERVICES = {
       return u && /^https?:$/.test(u.protocol) ? {} : 'WARMTH_GODSEYE_API 要是 http(s) 網址，例如 http://localhost:4173';
     },
     check: () => '它讀的是你電腦上開著的 God\'s Eye View：先在那個資料夾 npm run preview，不然工具會回「連不到」'
+  },
+  // ---------- 微信桥（2026-12-15 讀過 npm 上 weixin-bridge-mcp 0.2.9 的原始碼，沒有執行）：走微信 iLink（ClawBot），社群寫的、非官方 ----------
+  // 角色讀得到的是你傳給「小桥」那個 ClawBot 對話的訊息，不是你跟朋友的聊天。它的工作台、續聊 Codex（weixin-bridge-conversation）是給
+  // Codex／Cursor 用的，餘溫用不到：工作台預設關掉（WX_BRIDGE_AUTO_WORKSPACE=0），不然它會把你電腦上的頁面用 trycloudflare.com 開成公開網址。
+  'weixin-bridge': {
+    name: '微信桥（joinwell52-AI/weixin-bridge，iLink ClawBot，社群／非官方）',
+    repo: 'https://github.com/joinwell52-AI/weixin-bridge',
+    port: 8808, dirEnv: 'WARMTH_WXBRIDGE_DIR', entry: WXB_ENTRY, install: 'npm install weixin-bridge-mcp@' + WXB_VERSION,
+    need: ['Node.js 22.13 以上（它用 node:sqlite）', '找一個資料夾跑 npm install weixin-bridge-mcp@' + WXB_VERSION + '（餘溫讀過的是這一版）', '第一次要掃碼：連上之後在萬物互聯跑 weixin_connect（只有你自己能按），電腦上會開掃碼頁'],
+    // 直接用 node 跑它的入口：npx 在 Windows 是 .cmd，橋接器（不經 shell）啟動不了
+    cmd: (o) => [process.execPath, join(o.dir, WXB_ENTRY)],
+    env: (o) => {
+      if (!atLeast(o.node, '22.13')) return '要 Node.js 22.13 以上（它用 node:sqlite），你現在跑的是 ' + o.node;
+      const set = (k) => o.env[k] != null && o.env[k] !== '';
+      return {
+        ...(set('WX_BRIDGE_AUTO_WORKSPACE') ? {} : { WX_BRIDGE_AUTO_WORKSPACE: '0' }),
+        ...(set('WX_BRIDGE_HOST_NAME') ? {} : { WX_BRIDGE_HOST_NAME: '餘溫' })
+      };
+    },
+    check: (dir, o) => {
+      const out = [];
+      let v = '';
+      try { v = String(JSON.parse(readFileSync(join(dir, 'node_modules', 'weixin-bridge-mcp', 'package.json'), 'utf8')).version || ''); } catch (e) { v = ''; }
+      if (v && v !== WXB_VERSION) out.push('你裝的是 ' + v + '，餘溫讀過、照著分權限的是 ' + WXB_VERSION + '：工具名字變了的話會照一般規則分，看不懂的一律要你確認');
+      // 它的預設設定檔放在 WX_MCP_DATA_DIR，沒設就是 %LOCALAPPDATA%（或家目錄）底下的 Weixin-Bridge-Setup
+      const data = o.env.WX_MCP_DATA_DIR || join(o.env.LOCALAPPDATA || homedir(), 'Weixin-Bridge-Setup');
+      if (!existsSync(join(data, 'channel.sqlite'))) out.push('還沒配對過：連上之後在萬物互聯跑 weixin_connect（route_type 填 personal、window_id 填 warmth；只有你自己能按），電腦上會開掃碼頁，用微信掃完，再對小桥傳一句「你好」');
+      return out.join('；');
+    }
   }
 };
 
@@ -152,7 +197,7 @@ function venvPy(dir) {
 }
 
 // 把命令列整理成要啟動的服務（可以單獨測試，不會啟動任何東西）
-export function plan(argv, env, platform = process.platform) {
+export function plan(argv, env, platform = process.platform, node = process.versions.node) {
   const names = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--token');
   const ti = argv.indexOf('--token');
   const token = ti >= 0 ? argv[ti + 1] || '' : env.WARMTH_BRIDGE_TOKEN || '';
@@ -165,16 +210,16 @@ export function plan(argv, env, platform = process.platform) {
     let abs = '';
     if (s.dirEnv) {
       const dir = env[s.dirEnv];
-      if (!dir) { errors.push(n + '：先設定 ' + s.dirEnv + '（你 clone ' + s.repo + ' 的資料夾）'); continue; }
+      if (!dir) { errors.push(n + '：先設定 ' + s.dirEnv + '（' + (s.install ? '你跑 ' + s.install : '你 clone ' + s.repo) + ' 的資料夾）'); continue; }
       abs = resolve(dir);
-      if (!existsSync(join(abs, s.entry))) { errors.push(n + '：' + abs + ' 裡找不到 ' + s.entry); continue; }
+      if (!existsSync(join(abs, s.entry))) { errors.push(n + '：' + abs + ' 裡找不到 ' + s.entry + (s.install ? '（先在那個資料夾跑 ' + s.install + '）' : '')); continue; }
     }
     // Windows 上通常只有 python（python3 會打開 Microsoft Store 的空殼）
     const py = env.WARMTH_PYTHON || (s.venv && abs && venvPy(abs)) || (platform === 'win32' ? 'python' : 'python3');
-    const o = { dir: abs, py, env };
+    const o = { dir: abs, py, env, node };
     const extra = s.env ? s.env(o) : {};
     if (typeof extra === 'string') { errors.push(n + '：' + extra); continue; }
-    const warn = s.check(abs);
+    const warn = s.check(abs, o);
     const args = [BRIDGE, '--port', String(s.port)];
     if (token) args.push('--token', token);
     if (s.timeout) args.push('--timeout', String(s.timeout));
