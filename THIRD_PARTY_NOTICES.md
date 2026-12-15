@@ -1104,3 +1104,14 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 |---|---|---|
 | 立花瀧 | /avatars/knw-taki.jpg | [映画.com 電影劇照・瀧看手機](https://media.eiga.com/images/movie/83796/photo/6baf8c31a7c186c4/640.jpg) |
 | 宮水三葉 | /avatars/knw-mitsuha.jpg | [映画.com 電影劇照・三葉照鏡子](https://media.eiga.com/images/movie/83796/photo/f0136ae924ddde05/640.jpg) |
+
+## 天氣之子｜動畫電影《天気の子》
+
+[電影官網](https://tenkinoko.com/)和 [CoMix Wave Films 作品介紹](https://www.cwfilms.jp/products/article/tenkinoko.html)列明帆高就讀高一、陽菜與弟弟相依生活，以及兩位聲優。卡片取煙火大會後、陽菜生日前。[中文作品條目](https://zh.wikipedia.org/wiki/天氣之子)列帆高 16 歲、陽菜 15 歲。[日文條目](https://ja.wikipedia.org/wiki/天気の子)明列陽菜初遇時 14 歲。依生日先後分開，保留二手資料標記。帆高當時相信她快滿 18 歲，並不知道她的實齡。兩人均按未成年人處理。性格、說話方式及應答示例為非官方詮釋。
+
+[映画.com 劇照](https://eiga.com/movie/90444/)原圖未修改，僅以樣式調整頭像取景。© 2019「天気の子」製作委員会。圖片不適用專案授權，未核實另行公開散布的權利。
+
+| 人物 | 檔案 | 電影劇照 |
+|---|---|---|
+| 森嶋帆高 | /avatars/tnk-hodaka.jpg | [映画.com 電影劇照・帆高仰望天空](https://media.eiga.com/images/movie/90444/photo/f505406bf6cf579e/640.jpg) |
+| 天野陽菜 | /avatars/tnk-hina.jpg | [映画.com 電影劇照・屋頂的陽菜](https://media.eiga.com/images/movie/90444/photo/32ac3c72748b6390/640.jpg) |
