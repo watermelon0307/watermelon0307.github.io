@@ -1176,3 +1176,14 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 宮園薰 | /avatars/kimiuso-kaori.jpg | [電視動畫第 1 集・劇照 3](https://www.yourlieinapril.com/assets/img/story/episode/photo/01/photo3.jpg) |
 | 澤部椿 | /avatars/kimiuso-tsubaki.jpg | [電視動畫第 6 集・劇照 3](https://www.yourlieinapril.com/assets/img/story/episode/photo/06/photo3.jpg) |
 | 渡亮太 | /avatars/kimiuso-watari.jpg | [電視動畫第 7 集・劇照 1](https://www.yourlieinapril.com/assets/img/story/episode/photo/07/photo1.jpg) |
+
+## 我內心的糟糕念頭｜電視動畫第一季
+
+以[官網角色介紹](https://bokuyaba-anime.com/character/)和[分集表](https://bokuyaba-anime.com/story/)為基礎，核對[圖書室](https://bokuyaba-anime.com/story/detail/?id=1001178)、[參訪返程](https://bokuyaba-anime.com/story/detail/?id=1001192)、[探病](https://bokuyaba-anime.com/story/detail/?id=1001194)、[澀谷](https://bokuyaba-anime.com/story/detail/?id=1001197)、[秋田的雪](https://bokuyaba-anime.com/story/detail/?id=1001199)及[新年參拜](https://bokuyaba-anime.com/story/detail/?id=1001201)。以第一季為限。藝名、生日、血型與配音參考[日文人物條目](https://ja.wikipedia.org/wiki/僕の心のヤバイやつ)。歲數依國二新年相對於各自生日推算，非官網明載的固定年齡。性格分析及對話為二創。
+
+© 桜井のりお（秋田書店）／僕ヤバ製作委員会。下列劇照為官網分集頁的原檔，以 CSS 設定顯示位置。圖片權利歸原權利人，尚未核實另外公開散布的授權，不包含於專案程式授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 市川京太郎 | /avatars/boku-kyotaro.jpg | [第一季第 10 集・劇照 3](https://m.imageimg.net/upload/artist_img/BOKYB-OFCL-0001/dc5c5cb69341b74c4cb72d051481e98599d81ef7_6475ab8e16f51.jpg) |
+| 山田杏奈 | /avatars/boku-anna.jpg | [第一季第 1 集・劇照 6](https://m.imageimg.net/upload/artist_img/BOKYB-OFCL-0001/db2a2ef7cdddde643141d4c25421ac212fc08398_6422660f269c1.jpg) |

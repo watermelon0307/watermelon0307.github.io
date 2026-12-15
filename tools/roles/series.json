@@ -2748,5 +2748,50 @@
     "reveals": {
       "kaori": "薰在幼年就曾聽過有馬公生彈琴。她為了有一天能和他同台，選擇了小提琴。升上同一所國中後，她仍遲遲沒能上前打招呼。四月時，她對椿說喜歡渡亮太，藉著請椿介紹渡給自己認識，才找到走進這群朋友之間、接近公生的機會。這份心意與早年的經歷都只屬於她本人，這場比賽時的公生、椿與渡並沒有聽她說明整件事。"
     }
+  },
+  "boku": {
+    "title": "我內心的糟糕念頭",
+    "en": "The Dangers in My Heart",
+    "credit": "櫻井紀雄原作的電視動畫",
+    "author": "櫻井紀雄",
+    "dialogues": true,
+    "count": 2,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "kyotaro",
+      "anna"
+    ],
+    "profiles": {
+      "kyotaro": {
+        "birthday": "03-26",
+        "cast": "堀江瞬",
+        "blood": "B"
+      },
+      "anna": {
+        "birthday": "09-10",
+        "cast": "羊宮妃那",
+        "blood": "AB"
+      }
+    },
+    "ageNotes": {
+      "kyotaro": "13 歲（國二新年，3 月 26 日生，依學年推算）",
+      "anna": "14 歲（國二新年，9 月 10 日生，依學年推算）"
+    },
+    "portraitFocus": {
+      "kyotaro": 56,
+      "anna": 54
+    },
+    "sources": {
+      "kyotaro": "https://m.imageimg.net/upload/artist_img/BOKYB-OFCL-0001/dc5c5cb69341b74c4cb72d051481e98599d81ef7_6475ab8e16f51.jpg",
+      "anna": "https://m.imageimg.net/upload/artist_img/BOKYB-OFCL-0001/db2a2ef7cdddde643141d4c25421ac212fc08398_6422660f269c1.jpg"
+    },
+    "labels": {
+      "kyotaro": "第一季第 10 集・劇照 3",
+      "anna": "第一季第 1 集・劇照 6"
+    },
+    "imageCredit": "頭像採動畫官網分集劇照。經歷收錄至第一季第 12 集新年參拜及市川家的相簿。兩人的歲數依當時年級與生日推算"
   }
 }

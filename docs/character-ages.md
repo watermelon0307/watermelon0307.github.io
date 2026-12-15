@@ -1,10 +1,15 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 288 人。64 張卡列單一歲數，142 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 290 人。64 張卡列單一歲數，144 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [我內心的糟糕念頭](https://watermelon0307.github.io/roles/?work=boku) · 2 位
+
+- **補充說明**　[市川京太郎](https://watermelon0307.github.io/roles/?work=boku#official_boku_kyotaro)　13 歲（國二新年，3 月 26 日生，依學年推算）
+- **補充說明**　[山田杏奈](https://watermelon0307.github.io/roles/?work=boku#official_boku_anna)　14 歲（國二新年，9 月 10 日生，依學年推算）
 
 ## [四月是你的謊言](https://watermelon0307.github.io/roles/?work=kimiuso) · 4 位
 
