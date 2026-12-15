@@ -34,8 +34,8 @@
 | 項目 | 狀態 | 已驗證內容或仍需補測的負載 |
 |---|---|---|
 | 01　載入萬則聊天 | 已驗證 | [同一資料集的聊天測量](verification/238-turbo/paired/chat1-after.json)與[讀取更舊訊息](../tools/perf-test/older.e2e.mjs)。 |
-| 02　五位角色生成中持續輸入 | 部分驗證 | 以[五人工作排程](../tools/perf-test/group.mjs)驗證回覆、順序和取消。並行上限見[實測](verification/238-turbo/group-after.json)，未同時使用五條付費串流。 |
-| 03　長文生成中快速捲動 | 部分驗證 | [文字串流和捲動](../tools/perf-test/stream.mjs)可重現，仍需跨裝置連續手勢及長文的幀時間分布。 |
+| 02　五位角色生成中持續輸入 | 已驗證 | [五間獨立對話同時串流](verification/238-turbo/five-streams/comparison.json)時每輪透過鍵盤插入文字 62 次，切回其他角色確認全文和草稿。另測[群聊發言限制及依賴](verification/238-turbo/group-after.json)。使用本機模型服務，未發出付費請求。 |
+| 03　長文生成中快速捲動 | 部分驗證 | [5,990 字前景回覆及四條背景串流](verification/238-turbo/five-streams/comparison.json)每輪 55 次捲輪輸入，保持相同訊息及偏移。幀間隔 P95 仍為 50 ms，最長 833.3 ms。待排查結尾長任務並驗證手機觸控。 |
 | 04　快速切換 20 次聊天室 | 已驗證 | [同一批 20 間對話各測兩輪](verification/238-turbo/drafts/rooms.json)，切換時不等捲動停止，回訪 40 次全數取回草稿和閱讀位置。另測[快取上限及回應隔離](../tools/perf-test/inbox.mjs)。 |
 | 05　斷線後恢復聊天 | 部分驗證 | [待送佇列](../tools/cloud-save-test/chat-queue.test.mjs)和[離線行為](../tools/check/offline.test.mjs)可重現，需補網路切換實測。 |
 | 06　連續切換九套主題 | 已驗證 | [實際點擊與三個寬度](verification/238-turbo/themes/interaction-timings.json)涵蓋 108 次操作。 |

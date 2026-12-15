@@ -1,0 +1,315 @@
+// PERF_ONLY=stream-load PERF_OUT=... node tools/perf-test/perf.mjs
+// Five independent local conversations, no provider connections or paid requests.
+import assert from 'node:assert/strict';
+
+function stats(values){
+  const sorted=values.toSorted((a,b)=>a-b);
+  const at=q=>sorted[Math.ceil(sorted.length*q)-1];
+  return {count:sorted.length,p50:at(.5),p95:at(.95),p99:at(.99),max:at(1)};
+}
+
+export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
+  const count=10000;
+  const baseline=process.env.FLOW_BASELINE==='1';
+  const join=process.env.FLOW_JOIN==='1';
+  // Occurs through the same model adapter as a normal day request. Use a
+  // valid timeline so a silent fallback cannot make the check pass.
+  LLM.day=JSON.stringify(['00:00','08:00','12:00','14:00','18:00','21:00'].map((time,i)=>({
+    time,activity:'觀測時段'+i,place:'河堤',mood:'平靜',busy:false,inner:'當日私密資料'
+  })));
+  const rooms=await p.evaluate(async({cid,who,count})=>{
+    const {db,now}=YWVecMemApp;
+    const start=now().getTime()-count-10000;
+    const send=window.fetch;
+    window.dayCalls=0;
+    window.fetch=function(url,options) {
+      if(String(url?.url||url).includes('/chat/completions') && typeof options?.body==='string' &&
+          options.body.includes('你負責替小說角色安排真實')) dayCalls++;
+      return send.apply(this,arguments);
+    };
+    const ids=[{cid,who}];
+    db.setSetting('yw:initMode','none');
+    db.setSetting('angel:sim',false);
+    db.tx(()=>{
+      for(let i=1;i<=count;i++){
+        db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) VALUES(?,?,?,'text',?,?)",
+          'sload_'+i,cid,i%2?who:'user','回顧 '+i+' '+('岸邊的候鳥。'.repeat(1+i%5)),start+i);
+      }
+      for(let n=1;n<=4;n++){
+        const id='load_person_'+n,conv='load_room_'+n;
+        db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) SELECT ?,?,'custom',json_set(data,'$.persona',?,'$.growth.enabled',json('false')),?,? FROM characters WHERE id=?",
+          id,'測試人物'+n,'識別標記_'+n,start,start,who);
+        db.run("INSERT INTO conversations(id,type,title,members,last_message_at,last_read_at,created_at) VALUES(?,'direct','',?,?,?,?)",
+          conv,JSON.stringify([id]),start+n,start+n,start+n);
+        ids.push({cid:conv,who:id});
+      }
+    });
+    await __yuwenLocal.flush();
+    return ids;
+  },{cid,who:ch.id,count});
+  for(const room of rooms) {
+    const r=await api(p,'/api/conversations/'+room.cid,{method:'PUT',body:{settings:{mode:'novel',burst:'off'}}});
+    assert.equal(r.status,200);
+  }
+  await mf.evaluate(()=>WOS.instance().__live.reload());
+  await mf.waitForFunction(cid=>{
+    const i=WOS.instance(),s=i.state;
+    return i.__viewingConv()===cid && s.threads[s.who].length>=60 && WOS.chatScroll.state().gap<3;
+  },cid,{timeout:30000});
+  await mf.evaluate(()=>{
+    const i=WOS.instance(),el=document.getElementById('msglist');
+    const state=window.loadStats={events:0,previews:0,whole:0,frames:[],inputs:[],long:[],maxMounted:0};
+    const update=i.setState;
+    state.background=0;
+    i.setState=function(p,...args) {
+      const s=i.state;
+      if(p?.threads && s.view==='chat' && p.threads[s.who]===s.threads[s.who])state.background++;
+      return update.call(this,p,...args);
+    };
+    const render=i.renderVals;
+    i.renderVals=function(...args){state.whole++;return render.apply(this,args);};
+    WOS.on(e=>{
+      if(e.type==='message_preview'){
+        state.events++;
+        if(e.conversationId===i.__viewingConv())state.previews++;
+      }
+    });
+    document.addEventListener('input',e=>{
+      if(e.target.id!=='draft')return;
+      requestAnimationFrame(()=>state.inputs.push(+(performance.now()-e.timeStamp).toFixed(1)));
+    },true);
+    if(PerformanceObserver.supportedEntryTypes.includes('longtask'))new PerformanceObserver(list=>{
+      state.long.push(...list.getEntries().map(x=>Math.round(x.duration)));
+    }).observe({type:'longtask'});
+    window.loadWatch=()=>{
+      state.start={whole:state.whole,background:state.background};
+      let prior=0;
+      const tick=t=>{
+        if(state.done)return;
+        if(prior)state.frames.push(+(t-prior).toFixed(1));
+        prior=t;
+        if(state.frames.length%8===0)state.maxMounted=Math.max(state.maxMounted,el.querySelectorAll('.xp-bub').length);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    };
+    window.position=()=>{
+      const s=i.state,rows=s.threads[s.who],bounds=el.getBoundingClientRect();
+      for (const cell of el.querySelectorAll('[data-xmid]')){
+        const box=(cell.closest('.cr-row')||cell).getBoundingClientRect();
+        if (!box.height||box.bottom<=bounds.top+2||box.top>=bounds.bottom)continue;
+        const id=rows.find(r=>String(r.id)===cell.dataset.xmid)?.sid;
+        if(id)return {id,offset:+(box.top-bounds.top).toFixed(2)};
+      }
+      return null;
+    };
+  });
+  const started=Date.now();
+  const openTimes=[],submitted=[];
+  for(const [n,room] of rooms.entries()){
+    if(join && n===4) {
+      // Open the daily schedule while four unrelated responses are still
+      // streaming. The next conversation should reuse the queued generation.
+      await p.evaluate(who=>{
+        const {llm}=YWVecMemApp;
+        const get=llm.get.bind(llm);
+        window.joinStarted=0;
+        llm.get=function(opts) {
+          const provider=get(opts);
+          if(opts?.characterId!==who)return provider;
+          const model=Object.create(provider);
+          model.stream=(request,...args)=>{
+            if(request.mock?.kind==='schedule')joinStarted++;
+            return provider.stream(request,...args);
+          };
+          return model;
+        };
+        window.joinedSchedule=fetch('/api/characters/'+who+'/schedule').then(async r=>{
+          const view=await r.json();
+          window.joinStatus={status:r.status,locked:!!view?.locked,rows:view?.today?.length};
+          return view;
+        });
+      },room.who);
+      await p.waitForFunction(()=>window.joinStarted===1||window.joinStatus,undefined,{timeout:6000});
+      const result=await p.evaluate(()=>[joinStarted,window.joinStatus]);
+      assert.equal(result[0],1,JSON.stringify(result));
+    }
+    const sent=await api(p,'/api/conversations/'+room.cid+'/messages',{body:{
+      text:'測試海風 記錄'+n,replyAs:'text',operationId:'load_turn_00'+n}});
+    assert.equal(sent.status,200);
+    submitted.push(Date.now()-started);
+    await p.waitForFunction(n=>window.__chunks?.length>=n,n+1,{timeout:47000});
+    openTimes.push(Date.now()-started);
+  }
+  if(join) {
+    const joined=await p.evaluate(async()=>({calls:joinStarted,rows:(await joinedSchedule).today.length}));
+    assert.equal(joined.calls,1);
+    assert.ok(joined.rows>0);
+  }
+  const dayCalls=LLM.calls.filter(c=>c.sys.includes('你負責替小說角色安排真實')).length;
+  assert.equal(dayCalls,5);
+  assert.ok(await p.evaluate(list=>list.every(({who})=>{
+    const rows=YWVecMemApp.db.all("SELECT data FROM daily WHERE kind='schedule' AND ref=?",who);
+    return rows.length===1&&JSON.parse(rows[0].data).every(x=>x.activity.startsWith('觀測時段'));
+  }),rooms));
+  const pending=await mf.evaluate(()=>{
+    const i=WOS.instance(),s=i.state;
+    return {visible:s.typing===s.who,
+      generating:i.ORDER.filter(k=>i.__generating(k)).length,
+      waiting:i.ORDER.filter(k=>i.__isTyping?i.__isTyping(k):k===s.typing).length};
+  });
+  console.log('waiting',pending,openTimes);
+  assert.equal(pending.generating,5);
+  if(!baseline) {
+    // Regression guard for the 15 s wait behind unrelated conversations.
+    assert.ok(openTimes[4]-submitted[4]<12000,'day generation stayed in background queue');
+    assert.equal(pending.visible,true);
+    assert.equal(pending.waiting,5);
+  }
+  console.log('all five request streams are open');
+  const initial=await p.evaluate(()=>{
+    const jobs=__chunks.map((c,n)=>{
+      if(!JSON.stringify(c.messages).includes('記錄'+n))throw Error('wrong stream order '+n);
+      if(!JSON.stringify(c.messages).includes('觀測時段'))throw Error('missing activity '+n);
+      const head='開頭'+n+'。';
+      c.data(head);
+      return {n,text:head};
+    });
+    window.streamWork=jobs;
+    return jobs.length;
+  });
+  assert.equal(initial,5);
+  await mf.waitForFunction(()=>WOS.instance().__textStreams.size>=5,null,{timeout:14000}).catch(async e=>{
+    console.log(await mf.evaluate(()=>[WOS.instance().__textStreams.size,WOS.instance().ORDER.length]));
+    throw e;
+  });
+  const draft=mf.locator('#draft');
+  await draft.focus();
+  await mf.evaluate(()=>loadWatch());
+  // Keep event counts and text identical across devices, independent of frame rate.
+  async function pump(){
+    await p.evaluate(()=>{
+      const start=window.streamCounter||0;
+      for(let k=start+1;k<=start+4;k++) {
+        for(const task of streamWork){
+          if(task.n && k%6)continue;
+          const piece=task.n?'組'+task.n+'第'+k+'步。':'潮聲第'+k+'段，沿岸步道。';
+          task.text+=piece;
+          __chunks[task.n].data(piece);
+        }
+      }
+      window.streamCounter=start+4;
+    });
+  }
+  let typed='';
+  for(const ch of '一邊收訊息一邊寫自己的內容，明天想去河堤看夕陽。把今天讀到的幾句話寫進筆記裡，也記下散步時看見的鳥、橋下的小船和路邊的新芽。'){
+    await pump();
+    await p.keyboard.insertText(ch);
+    typed+=ch;
+    await p.waitForTimeout(31);
+  }
+  assert.equal(await draft.inputValue(),typed);
+  assert.ok(await mf.evaluate(()=>document.activeElement.id==='draft'&&WOS.instance().state.draft===document.getElementById('draft').value));
+  const checkpoint=await mf.evaluate(()=>({
+    background:loadStats.background-loadStats.start.background,whole:loadStats.whole-loadStats.start.whole,events:loadStats.events,streams:WOS.instance().__textStreams.size,
+    previews:loadStats.previews,stick:WOS.chatScroll.state().stick}));
+  console.log('while typing',checkpoint);
+  assert.ok(checkpoint.stick && checkpoint.previews>0 && checkpoint.events>checkpoint.previews && checkpoint.streams===5);
+  const region=await mf.locator('#msglist').boundingBox();
+  await p.mouse.move(region.x+region.width/2,region.y+region.height/2);
+  for(let i=0;i<55;i++){
+    const delta=i<10||i>=38||i>=22&&i<32 ? -202 : 124;
+    await pump();
+    await p.mouse.wheel(0,delta);
+    await p.waitForTimeout(24);
+  }
+  await mf.waitForFunction(()=>!WOS.chatScroll.atLatest()&&WOS.chatScroll.state().gap>250);
+  const anchor=await mf.evaluate(async()=>{
+    // Allow the last wheel event and the visible rows to settle without ending the stream.
+    let before,stable=0;
+    for(let n=0;n<60;n++){
+      await new Promise(requestAnimationFrame);
+      const r=position();
+      if(r&&before?.id===r.id&&Math.abs(r.offset-before.offset)<1){
+        if(++stable>=5)return r;
+      }else stable=0;
+      before=r;
+    }
+    return before;
+  });
+  assert.ok(anchor?.id);
+  const pre=await mf.evaluate(()=>loadStats.previews);
+  await p.evaluate(()=>{
+    __chunks[0].data('結尾前一段。');
+    streamWork[0].text+='結尾前一段。';
+  });
+  await mf.waitForFunction(pre=>loadStats.previews>pre,pre);
+  const onScreen=await mf.evaluate(()=>position());
+  const lengths=await p.evaluate(()=>{
+    for(const task of streamWork){
+      task.text+='尾聲'+task.n+'。';
+      __chunks[task.n].data('尾聲'+task.n+'。');
+      __chunks[task.n].end();
+    }
+    return streamWork.map(t=>t.text.length);
+  });
+  await mf.waitForFunction(()=>WOS.instance().__textStreams.size===0,null,{timeout:25000});
+  const check=await p.evaluate(rooms=>{
+    const {db}=YWVecMemApp;
+    return rooms.map(({cid,who},n)=>{
+      const expected=streamWork[n].text;
+      const rows=db.all("SELECT id,sender,content FROM messages WHERE conversation_id=? AND deleted_at IS NULL AND content LIKE '開頭%'",cid);
+      return {id:rows[0]?.id,rows:rows.length,same:rows[0]?.sender===who && rows[0].content===expected,
+        size:rows[0]?.content.length};
+    });
+  },rooms);
+  console.log('saved',check.map(x=>x.same && x.size));
+  const observation=await mf.evaluate(async()=>{
+    for(let n=0;n<6;n++)await new Promise(requestAnimationFrame);
+    loadStats.done=true;
+    const i=WOS.instance();
+    return {...loadStats,after:position(),scroll:WOS.chatScroll.state(),loaded:i.state.threads[i.state.who].length,
+      active:document.activeElement?.id==='draft'};
+  });
+  const {after,scroll,loaded,active,inputs,frames,long,previews,events,whole,maxMounted}=observation;
+  const idle=await mf.evaluate(()=>{
+    const i=WOS.instance();
+    return i.ORDER.every(k=>!i.__generating(k)&&!i.__isTyping?.(k))&&!i.state.typing;
+  });
+  const data={count,initial,join,dayCalls,openTimes,submitted,pending,idle,checkpoint,lengths,check:check.map(({id,...row})=>row),anchor,onScreen,after,scroll,loaded,active,
+    events,previews,whole,during:whole-observation.start.whole,background:observation.background-observation.start.background,maxMounted,input:stats(inputs),frame:stats(frames),
+    long:stats(long),over33:frames.filter(t=>t>33.5).length,frames,inputs,errors:errs};
+  console.log('reading',anchor,onScreen,after,scroll,loaded,'mounted',maxMounted,'input',data.input,'frames',data.frame);
+  assert.deepEqual(errs,[]);
+  assert.ok(check.every(x=>x.rows===1&&x.same));
+  assert.equal(await draft.inputValue(),typed);
+  assert.equal(await p.evaluate(()=>__chunks.length),5);
+  assert.equal(inputs.length,typed.length);
+  assert.ok(loaded<200&&maxMounted>0&&maxMounted<90);
+  assert.ok(!scroll.stick && scroll.gap>250);
+  for(const anchorNow of [onScreen,after]){
+    assert.equal(anchorNow?.id,anchor.id);
+    assert.ok(Math.abs(anchorNow.offset-anchor.offset)<5);
+  }
+  assert.ok(idle);
+  if(!baseline)assert.equal(data.background,0);
+  const revisited=[];
+  for (const room of [...rooms.slice(1),rooms[0]]) {
+    await mf.evaluate(id=>WOS.instance().__openConv(id),room.cid);
+    const n=rooms.indexOf(room);
+    // A real character may send a sticker after the reply. Follow the
+    // saved message ID and check the full text even when it is off screen.
+    const expected=await p.evaluate(n=>streamWork[n].text,n);
+    await mf.waitForFunction(({id,mid,expected})=>{
+      const i=WOS.instance(),s=i.state;
+      const match=s.threads[s.who]?.filter(x=>x.sid===mid);
+      return i.__viewingConv()===id && match?.length===1 && match[0].text===expected;
+    },{id:room.cid,mid:check[n].id,expected},{timeout:10000});
+    if(n){
+      await mf.waitForFunction(n=>document.getElementById('msglist').textContent.includes('尾聲'+n+'。'),n,{timeout:8500});
+      assert.equal(await draft.inputValue(),'');
+    }else await mf.waitForFunction(v=>document.getElementById('draft').value===v,typed);
+    revisited.push(n);
+  }
+  return {...data,revisited};
+}

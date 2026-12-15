@@ -77,7 +77,8 @@ async function mockModel(ctx) {
     const wantsJson = !!body.response_format || /JSON/.test(sys.slice(0, 400));
     const all = JSON.stringify(msgs);
     LLM.calls.push({ sys, all, json: wantsJson, stream: !!body.stream });
-    const text = /整理長期記憶/.test(sys) ? (LLM.memo || '{}') : wantsJson ? '{}' : (body.stream && /「小雪」/.test(sys) ? replyFor(msgs) : '嗯，我在。');   // 生成記憶的草稿：LLM.memo（沒設就回空的，走「先放原話」）
+    const text = LLM.day && sys.includes('你負責替小說角色安排真實') ? LLM.day :
+      /整理長期記憶/.test(sys) ? (LLM.memo || '{}') : wantsJson ? '{}' : (body.stream && /「小雪」/.test(sys) ? replyFor(msgs) : '嗯，我在。');   // 生成記憶的草稿：LLM.memo（沒設就回空的，走「先放原話」）
     if (body.stream) {
       const sse = 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: text }, finish_reason: null }] }) + '\n\n' +
         'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) + '\n\ndata: [DONE]\n\n';
@@ -118,7 +119,7 @@ async function open(w, h) {
   if(process.env.PERF_ONLY==='park') await ctx.addInitScript((memory)=>{
     Object.defineProperty(navigator,'deviceMemory',{value:memory||undefined});
   },Number(process.env.PERF_RAM??8));
-  if(['stream','group'].includes(process.env.PERF_ONLY)) await ctx.addInitScript((await import('./stream.mjs')).installStreamFixture, MOCK_HOST);
+  if(['stream','group','stream-load'].includes(process.env.PERF_ONLY)) await ctx.addInitScript((await import('./stream.mjs')).installStreamFixture, MOCK_HOST);
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
   await boot(p);
   return { ctx, p, errs };
@@ -534,6 +535,12 @@ async function run() {
   if(process.env.PERF_ONLY==='memory') {
     const result=await (await import('./memory.mjs')).verifyMemories({p,mf,cid,ch,api,page,errs,shot});
     if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT), JSON.stringify(result,null,2)+'\n');
+    await ctx.close();
+    return;
+  }
+  if(process.env.PERF_ONLY==='stream-load'){
+    const metrics=await (await import('./stream-load.mjs')).verifyLoad({p,mf,cid,ch,api,errs,LLM});
+    if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT),JSON.stringify(metrics,null,2)+'\n');
     await ctx.close();
     return;
   }

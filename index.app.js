@@ -21137,7 +21137,7 @@ class QdA {
     A = { ...A, signal: ywR.signal };
     try {
       try {
-        await ywGate.enter(ywO, ywPri(A), A.signal);
+        await ywGate.enter(ywO, ywPri(A), A.signal, A.ywDayQueue);
       } catch (ywE) {
         if (A.signal.aborted) return "";
         throw ywE;
@@ -21756,30 +21756,48 @@ const ywKt = { n: 12, len: 24 }, ywEl = globalThis.ywEl ??= /* @__PURE__ */ (() 
     return eff();
   }, usage: use, stats: () => ({ cap: capN(), eff: eff(), running: on2, byPri: [...by2], queued: Q.length, call: inCall(), usage: use() }) };
 })();
-const ywGate = { n: {}, q: {}, async enter(o10, pri, sig) {
-  if (sig?.aborted) throw new DOMException("Aborted", "AbortError");
-  if (!pri && (this.n[o10] || 0) >= 4) await new Promise((r, j) => {
-    const rm2 = () => {
-      const q = this.q[o10], k = q ? q.indexOf(w) : -1;
-      k >= 0 && q.splice(k, 1);
-    }, off = () => {
-      clearTimeout(t), sig?.removeEventListener("abort", ab2);
-    }, w = () => {
-      off(), r();
-    }, ab2 = () => {
-      off(), rm2(), j(new DOMException("Aborted", "AbortError"));
-    }, t = setTimeout(() => {
-      rm2(), off(), r();
-    }, 15e3);
-    sig?.addEventListener("abort", ab2, { once: true });
-    (this.q[o10] ??= []).push(w);
-  });
-  this.n[o10] = (this.n[o10] || 0) + 1;
-}, leave(o10) {
-  this.n[o10] = Math.max(0, (this.n[o10] || 1) - 1);
-  const q = this.q[o10];
-  q && q.length && this.n[o10] < 4 && q.shift()();
-} }, ywPri = (A) => !!(A.fast || A.priority || A.purpose === "chat");
+// If a live reply joins an already queued day, wake only that shared
+// request. Its model purpose, day revision, billing and cancellation stay intact.
+const ywGate = {
+  n: Object.create(null), q: Object.create(null),
+  async enter(origin, priority, signal, day) {
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const take = () => { this.n[origin] = (this.n[origin] || 0) + 1; };
+    if (priority || day?.live || !(this.n[origin] >= 4)) return take();
+    return new Promise((resolve, reject) => {
+      const queue = this.q[origin] ??= [];
+      const detach = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", cancel);
+        if (day?.wake === wake) delete day.wake;
+        const index = queue.indexOf(wake);
+        if (index >= 0) queue.splice(index,1);
+        if (!queue.length) delete this.q[origin];
+      };
+      const cancel = () => {
+        detach();
+        reject(new DOMException("Aborted", "AbortError"));
+      };
+      const wake = () => {
+        if (signal?.aborted) return cancel();
+        detach();
+        // Reserve before resolving. A new arrival in this task must see the slot.
+        take();
+        resolve();
+      };
+      const timer = setTimeout(wake, 15000);
+      if (day) day.wake = wake;
+      queue.push(wake);
+      signal?.addEventListener("abort", cancel, {once:true});
+    });
+  },
+  leave(origin) {
+    const count = Math.max(0,(this.n[origin] || 0)-1);
+    if (count) this.n[origin]=count;
+    else delete this.n[origin];
+    if (count < 4) this.q[origin]?.[0]?.();
+  }
+}, ywPri = (A) => !!(A.fast || A.priority || A.purpose === "chat");
 // A conversation can have more than one provider request during a turn.
 // Keep cancellation local to its conversation. Calls and background jobs have no chat scope.
 const ywScopes = new WeakMap();
@@ -21848,7 +21866,7 @@ async function ywGuard(P, A, cb2, call) {
   for (; ; ) {
     const off = want === "off" || !!boost && th2 !== true, pl2 = ywPlan(P, off, boost ? 1 : A.deepThinking && !off ? 2 : 0, A.maxTokens, want === "on"), D = pl2.D = { tc: 0, te: 0, tl: 0, rt: 0, rf: "", fr: "", err: "", ec: 0, pf: 0, uc: 0, n: 0, html: "", raw: "", th: null, ab: 0 };
     try {
-      await ywGate.enter(P.baseUrl, ywPri(A), A.signal);
+      await ywGate.enter(P.baseUrl, ywPri(A), A.signal, A.ywDayQueue);
     } catch (ywE) {
       if (A.signal?.aborted) return "";
       throw ywE;
@@ -29419,7 +29437,7 @@ async function OJ(e, A, t, ywO) {
     if (ywSee) g[g.length - 1] = { role: "user", content: [{ type: "image", mime: ywSee.mime, data: ywSee.data }, { type: "text", text: g[g.length - 1].content + "\n（對方開著鏡頭，上面那張是對方這一刻的畫面。可以自然地提一句你看到的，不用每句都提；看不清楚就別亂猜。）" }] };
     else ywK && ywK.on && !ywK.sees && ywK.id === A.id && ywK.track?.readyState !== "ended" && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + (globalThis.ywCamBlindNote || "\n（對方開著鏡頭，但你看不到畫面。不用主動提；對方問你看不看得到、看到什麼，就老實說你看不到，不要假裝看得到，也不要描述畫面。）") });
   }
-  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4), facts: QJ(e, i.id), careHints: CiA(e, i.id) });
+  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id, true), memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4), facts: QJ(e, i.id), careHints: CiA(e, i.id) });
   if (ywO?.cut || ywO?.ac?.signal.aborted) return "";
   try {
     const ywB = new Set(globalThis.__ywGen || []), ywP = e.llm.get({ characterId: A.characterId }).stream({ system: s + ywCallRules(e, i, ywO, A), context: C, messages: g, maxTokens: 320, fast: true, signal: ywO?.ac?.signal, purpose: "chat", mock: { nl: ywNL.code(i), kind: "call", name: i.name, catchphrases: i.data.speech.catchphrases, emojis: [], callUser: i.data.speech.callUser || n.nickname, lastUser: t ?? "", extra: { opening: !t, callKind: A.kind } } }, ywO?.on), ywM = [...globalThis.__ywGen || []].filter((a10) => !ywB.has(a10));
@@ -34250,7 +34268,7 @@ async function Wo(e,id,day,options={}) {
     if (!ch) return [];
     const ctrl=new AbortController();
     const deadline=setTimeout(()=>ctrl.abort(ywDayError(504,"安排行程逾時，請稍後重試")),60000);
-    job={ctrl,readers:0,lock,raw,strict:!!regen,done:false};
+    job={ctrl,readers:0,lock,raw,strict:!!regen,done:false,queue:{live:!!options.live}};
     jobs.set(key,job);
     const generate=async()=>{
       const rows=await QNA(e,id,day,date,job);
@@ -34279,6 +34297,10 @@ async function Wo(e,id,day,options={}) {
     if (job.raw!==raw) throw ywDayError(409,"這天的行程已更新，請重新讀取");
     if (lock) job.lock=lock;
     if (regen) job.strict=true;
+    if (options.live && !job.queue.live) {
+      job.queue.live=true;
+      job.queue.wake?.();
+    }
   }
   job.readers++;
   try {
@@ -34363,7 +34385,7 @@ async function QNA(e, A, t, i, job) {
   let r = IJ(`${n.data.occupation ?? ""}${n.data.persona}`, s, a).map((I) => ({ ...I, busy: gJ(I.activity) }));
   const g = e.llm.get({ characterId: A });
   if (g.name !== "mock" && n.kind !== "npc") try {
-    const I = e.db.all("SELECT content FROM unresolved WHERE character_id = ? AND closed_at IS NULL ORDER BY created_at DESC LIMIT 5", A).map((m) => m.content), C = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime(), B = (m) => String(m).padStart(2, "0"), c = e.db.all("SELECT run_at, payload FROM jobs WHERE status = 'pending' AND type = 'reminder' AND character_id = ? ORDER BY run_at LIMIT 8", A).map((m) => ({ at: Fs(new Date(m.run_at), n.data.timezone), label: String(JSON.parse(m.payload).label ?? "提醒") })).filter((m) => m.at.getTime() >= C && m.at.getTime() < new Date(t.getFullYear(),t.getMonth(),t.getDate()+1).getTime()).map((m) => `${B(m.at.getHours())}:${B(m.at.getMinutes())} 要提醒對方：${m.label}`), E = ENA(e, n), d = await g.stream({ signal: job.ctrl.signal, purpose: "task", maxTokens: 1600, system: `你負責替小說角色安排真實、具體、有生活感的一天行程。${oi(e, "使用者")}只輸出 JSON 陣列。${E}`, messages: [{ role: "user", content: `角色：${n.name}
+    const I = e.db.all("SELECT content FROM unresolved WHERE character_id = ? AND closed_at IS NULL ORDER BY created_at DESC LIMIT 5", A).map((m) => m.content), C = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime(), B = (m) => String(m).padStart(2, "0"), c = e.db.all("SELECT run_at, payload FROM jobs WHERE status = 'pending' AND type = 'reminder' AND character_id = ? ORDER BY run_at LIMIT 8", A).map((m) => ({ at: Fs(new Date(m.run_at), n.data.timezone), label: String(JSON.parse(m.payload).label ?? "提醒") })).filter((m) => m.at.getTime() >= C && m.at.getTime() < new Date(t.getFullYear(),t.getMonth(),t.getDate()+1).getTime()).map((m) => `${B(m.at.getHours())}:${B(m.at.getMinutes())} 要提醒對方：${m.label}`), E = ENA(e, n), d = await g.stream({ signal: job.ctrl.signal, ywDayQueue: job.queue, purpose: "task", maxTokens: 1600, system: `你負責替小說角色安排真實、具體、有生活感的一天行程。${oi(e, "使用者")}只輸出 JSON 陣列。${E}`, messages: [{ role: "user", content: `角色：${n.name}
 職業：${n.data.occupation ?? "未知"}
 性格：${n.data.persona}
 背景：${n.data.background}
@@ -34387,8 +34409,8 @@ ${a ? `
   } else if (r[0]) r[0].source="local";
   return r;
 }
-async function Cc(e, A) {
-  const t = Mg(e, A), i = fg(await Wo(e, A, t), t);
+async function Cc(e, A, live = false) {
+  const t = Mg(e, A), i = fg(await Wo(e, A, t, {live}), t);
   return i ? `${i.activity}${i.place ? `（${i.place}）` : ""}` : null;
 }
 function IiA(e) {
@@ -36942,7 +36964,7 @@ async function Ul(e, A) {
   }
   A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f) + (c && r === "chat" && !A.crisis && !A.ywVisit ? ywRepeatNote(d, i.id) : "")).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
-你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))].filter((ywT) => ywT.name !== "remember" || !ywNoMemWhy(e, t.id)) : void 0, L = e.now(), x = y$({ now: L, weekday: SJ[L.getDay()], activity: await Cc(e, i.id), memories: t.type === "group" ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: t.type === "group" ? "" : ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c && t.type === "direct" ? QJ(e, i.id) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
+你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c ? ywListenCtx(e, t) : ""), b = !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))].filter((ywT) => ywT.name !== "remember" || !ywNoMemWhy(e, t.id)) : void 0, L = e.now(), activity = await Cc(e, i.id, A.live), x = y$({ now: L, weekday: SJ[L.getDay()], activity, memories: t.type === "group" ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") }), profile: c ? ywPMProfile(e, i.id) : "", episodes: c && !A.crisis ? ywPMEpisodes(e, t.id) : "", unresolved: t.type === "group" ? "" : ywMindLoops(e, i.id), thread: ywMindThread(e, t.id), fixes: c && !A.crisis ? ywMindFixNote(e, i.id) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock: A.crisis || !c ? null : await zmA(e, i.id).catch(() => null), localTime: uNA(e, i.id), facts: c && t.type === "direct" ? QJ(e, i.id) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAngel ? globalThis.YWAngel.ctxFor(e.db, i.id, e.now().getTime()) : "") + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis ? Vi.actionNote(e, i, d.filter(h => h.sender === "user").at(-1)?.content || "") : "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;
@@ -36950,7 +36972,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
     const hA = mhA(J.content, O, e.rand);
     hA && dY(e, J.id, i.id, hA);
   }
-  const q = z ? rRA(d) : [], H = Y.quote && QhA(q.length, O, e.rand) ? q.map((hA) => ({ id: hA.id, text: enA(hA) })) : null, W = false /* 角色不再故意打錯字（使用者要求） */, _ = { nl: ywNL.code(i), nlMode: r, kind: "chat", name: i.name, catchphrases: i.data.speech.catchphrases, emojis: i.data.speech.emojis, callUser: i.data.speech.callUser || s.nickname, lastUser: A.directorNote ? "" : R, extra: { notes: A.systemNotes ?? [], activity: await Cc(e, i.id), innerVoice: P && Y.innerVoice, crisis: !!A.crisis }, ...A.mock };
+  const q = z ? rRA(d) : [], H = Y.quote && QhA(q.length, O, e.rand) ? q.map((hA) => ({ id: hA.id, text: enA(hA) })) : null, W = false /* 角色不再故意打錯字（使用者要求） */, _ = { nl: ywNL.code(i), nlMode: r, kind: "chat", name: i.name, catchphrases: i.data.speech.catchphrases, emojis: i.data.speech.emojis, callUser: i.data.speech.callUser || s.nickname, lastUser: A.directorNote ? "" : R, extra: { notes: A.systemNotes ?? [], activity, innerVoice: P && Y.innerVoice, crisis: !!A.crisis }, ...A.mock };
   // 串門的每一句不亮「輸入中」：聊天室裡由串門區塊和「叫停」藥丸表示（也就不會出現「停止回覆」）
   const ywGeneration = Ze("gen_");
   A.ywVisit || e.bus.publish({ type: "typing", conversationId: t.id, sender: i.id, generation: ywGeneration, on: true });
@@ -38757,7 +38779,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   const ywRun = (ywB) => (async () => {
     const r = ywB.crisis, ywCk = ywB.ck, ywMn = ywB.mn, c = ywB.notes, d = ywB.d, tc2 = ywB.tc;
     ywB.n > 1 && c.push(`對方剛剛連著傳了 ${ywB.n} 則訊息，你等對方說完才回：把這幾則當成一段話一起回應，不要一則一則逐句回覆。`);
-    const m = a.settings.chapterId ? e.data.story.chapters.find((y) => y.id === a.settings.chapterId) : null, p = await Ul(e, { conv: a, character: B, systemNotes: c, crisis: r, crisisKind: ywCk, extraContext: ywJoin(ywMn ? ywMinorNote() : "", m?.scene ? `【故事場景】${m.scene}` : [d, tc2 && !r && a.type === "direct" && !a.settings.chapterId ? ywTouchNote(tc2) : ""].filter(Boolean).join(`
+    const m = a.settings.chapterId ? e.data.story.chapters.find((y) => y.id === a.settings.chapterId) : null, p = await Ul(e, { live: true, conv: a, character: B, systemNotes: c, crisis: r, crisisKind: ywCk, extraContext: ywJoin(ywMn ? ywMinorNote() : "", m?.scene ? `【故事場景】${m.scene}` : [d, tc2 && !r && a.type === "direct" && !a.settings.chapterId ? ywTouchNote(tc2) : ""].filter(Boolean).join(`
 `) || void 0) });
     a.type === "direct" && await Vi.afterDateTurn(e, B.id).catch((y) => console.error("[dates]", y)), a.type === "direct" && Vi.onCharacterText(e, B.id, p.filter((y) => y.kind === "text").map((y) => y.content).join(`
 `)), ywB.rem.forEach((E) => Et(e, { conversationId: a.id, sender: B.id, kind: "action", content: `⏰ ${jF(E.at, e.now())} ${E.kind === "call" ? "打電話叫你" : "提醒你"}（${E.label}）`, meta: { action: { type: "remind", at: E.at.getTime(), kind: E.kind, note: E.label } } })), Vi.afterTurn(e, a.id, B.id);
@@ -38837,7 +38859,7 @@ async function ywBurstNow(e, id) {
   if (!B || B.data.blocked || B.data.blockedMe && B.data.blockedMe.until > e.now().getTime() || !ywRelOf(e, B).dm) return false;
   const last = [...ta(e.db, id, null, 12)].reverse().find((x) => x.kind !== "system" && x.kind !== "tool" && x.kind !== "thinking");
   if (!last || last.sender !== "user") return false;
-  Ul(e, { conv: a, character: B, systemNotes: [] }).then(() => Vi.afterTurn(e, a.id, B.id)).catch((m) => console.error("[chat]", m));
+  Ul(e, { live: true, conv: a, character: B, systemNotes: [] }).then(() => Vi.afterTurn(e, a.id, B.id)).catch((m) => console.error("[chat]", m));
   return true;
 }
 // ---------- 思路、選項卡、聯網搜索（12/11） ----------
@@ -39360,7 +39382,7 @@ async function ywContinue(e, P) {
   const { t, conv, ch, rows, last } = P;
   for (const m of rows) m.sender === "system" && m.meta && (m.meta.errKind || m.meta.cut) && pY(e, m.id);   // 先把「回覆未完成」卡拿掉
   const join = last.kind === "text" && !/[。！？!?…~～」』）)\]]$/.test(String(last.content).trim()) ? last : null;
-  await Ul(e, { conv, character: ch, turnId: t.id, variant: t.active_variant, directorNote: ywContNote(ywContTail(last.content), true), ywJoin: join });
+  await Ul(e, { live: true, conv, character: ch, turnId: t.id, variant: t.active_variant, directorNote: ywContNote(ywContTail(last.content), true), ywJoin: join });
 }
 async function mY(e, A) {
   const t = e.db.get("SELECT * FROM turns WHERE id = ?", A);
@@ -39369,7 +39391,7 @@ async function mY(e, A) {
   if (e.db.run("UPDATE turns SET variant_count = variant_count + 1, active_variant = ? WHERE id = ?", a, A), e.bus.publish({ type: "messages_removed", conversationId: i.id, ids: n.map((r) => r.id) }), i.type === "group" || i.members.length > 1) await bQ(e, i, null, { turnId: A, variant: a, historyBefore: s });
   else {
     const r = zA(e.db, i.members[0]), g = e.db.get("SELECT meta FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL AND created_at < ? ORDER BY created_at DESC LIMIT 1", i.id, s), ywM = st(g?.meta, {}), I = !!ywM.crisis;
-    await Ul(e, { conv: i, character: r, turnId: A, variant: a, historyBefore: s, crisis: I, crisisKind: ywM.crisisKind });
+    await Ul(e, { live: true, conv: i, character: r, turnId: A, variant: a, historyBefore: s, crisis: I, crisisKind: ywM.crisisKind });
   }
   ywVarRetime(e, i.id, A, a, s);
 }

@@ -2531,6 +2531,13 @@
     }
     // 僅存活於這個視窗和這一輪。正式訊息仍由資料庫提供。
     const streams = inst.__textStreams = new Map(), generating = new Map();
+    // Each conversation can be waiting for its own first reply. A background
+    // job must not turn the visible character's typing indicator on or off.
+    const waiting = new Map();
+    inst.__isTyping = key => waiting.has(convOf[key]?.id);
+    function stopTyping(id, generation) {
+      if (!generation || waiting.get(id) === generation) waiting.delete(id);
+    }
     inst.__generating = key => {
       const id = convOf[key]?.id;
       for (const current of generating.values()) if (current === id) return true;
@@ -2579,7 +2586,8 @@
         }
         var conv = convOf[who];
         if (who !== state.who || (patch.view === 'chat' && state.view !== 'chat')) {
-          arguments[0] = Object.assign({}, patch, { draft: drafts.get(conv && conv.id), replyTo: null });
+          arguments[0] = Object.assign({}, patch, { draft: drafts.get(conv && conv.id), replyTo: null,
+            typing: inst.__isTyping(who) ? who : null });
         } else if (conv && typeof patch.draft === 'string' && patch.draft !== state.draft) {
           drafts.set(conv.id, patch.draft);
         }
@@ -2889,7 +2897,11 @@
         });
         // 刪掉的角色（或沒有一對一聊天了）：從清單拿掉，不然重新載入後還會留在消息列表
         Object.keys(convOf).forEach(function (k) { if (keys.indexOf(k) < 0) { if (convOf[k]) delete keyOfConv[convOf[k].id]; delete convOf[k]; delete charOf[k]; } });
+        for (const id of waiting.keys()) if (!keyOfConv[id]) waiting.delete(id);
+        for (const [gen,id] of generating) if (!keyOfConv[id]) generating.delete(gen);
+        for (const [sid,stream] of streams) if (!keyOfConv[stream.id]) streams.delete(sid);
         var patch = stateWith(keys);
+        patch.typing = inst.__isTyping(inst.state.who) ? inst.state.who : null;
         patch.unread = Object.assign({}, patch.unread, unread);
         // 只清除原型和換過對話的槽位，重新整理期間保留畫面和未送出的內容。
         const th = {}, wanted = new Set();
@@ -3060,11 +3072,16 @@
       A.openCharSheet(ch.id);
     };
 
-    function patchMsg(key, test, fields) {
+    function patchMsg(key, test, fields, backgroundStream) {
       var th = Object.assign({}, inst.state.threads), list = th[key] || [];
       var changed = false;
       th[key] = list.map(function (m) { if (test(m)) { changed = true; return Object.assign({}, m, typeof fields === 'function' ? fields(m) : fields); } return m; });
-      if (changed) inst.setState({ threads: th });
+      if (!changed) return;
+      if (backgroundStream && inst.state.view === 'chat' && key !== inst.state.who) {
+        // The inbox is hidden. Keep the same immutable thread snapshot for the
+        // next navigation without re-rendering another room for a checkpoint.
+        inst.state = Object.assign({}, inst.state, {threads:th});
+      } else inst.setState({ threads: th });
     }
 
     W.on(function (ev) {
@@ -3098,8 +3115,9 @@
           }
         }
         beginText(m, ev.generation);
+        if (mm.from === 'npc') stopTyping(m.conversationId,ev.generation);
         inst.push(key, [mm]);
-        if (mm.from === 'npc' && inst.state.typing === key) inst.setState({ typing: null });
+        if (mm.from === 'npc' && inst.state.typing === key && !inst.__isTyping(key)) inst.setState({ typing: null });
         orderKeys(); W.refresh();
         if (inst.state.view === 'chat' && inst.state.who === key) W.api('/api/conversations/' + encodeURIComponent(m.conversationId) + '/read', { body: {} }).catch(function () {});
       } else if (ev.type === 'message_update' && ev.message) {
@@ -3121,7 +3139,7 @@
           ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
-        });
+        }, !!stream);
       } else if (ev.type === 'typing') {
         var key3 = keyOfConv[ev.conversationId];
         if (ev.generation) {
@@ -3137,8 +3155,15 @@
           }
         }
         if (!key3) return;
-        if (ev.on) inst.setState({ typing: key3 });
-        else if (inst.state.typing === key3) inst.setState({ typing: null });
+        if (ev.on) {
+          // The multi-bubble renderer can repeat the typing signal without
+          // a token. Keep the generation that must be cleared on cancellation.
+          waiting.set(ev.conversationId,ev.generation || waiting.get(ev.conversationId));
+        } else stopTyping(ev.conversationId,ev.generation);
+        const current = inst.state;
+        if (current.view === 'chat' && current.who !== key3) return;
+        const value = inst.__isTyping(current.who) ? current.who : null;
+        if (current.view === 'inbox' || current.typing !== value) inst.setState({typing:value});
       } else if (ev.type === 'messages_removed') {
         var key4 = keyOfConv[ev.conversationId];
         for (const id of ev.ids || []) streams.delete(id);
