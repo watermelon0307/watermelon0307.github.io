@@ -1,0 +1,2120 @@
+{
+  "baseline": "04fc4717de353c6ffff33483eff0ae0679f2ff96",
+  "widths": [
+    390,
+    820,
+    1365
+  ],
+  "browser": "Chromium 156.0.8078.79 headless Linux",
+  "node": "24.22.3",
+  "unit": "ms",
+  "method": "Button.click to first requestAnimationFrame. Trusted pass additionally records trusted click Event Timing (16ms threshold, null if not reported), capture delay and second frame. Event Timing is not field INP.",
+  "mixedBeforeDeferringWidgets": {
+    "base": {
+      "summary": {
+        "original": {
+          "n": 54,
+          "p50": 16.9,
+          "p95": 102.4,
+          "max": 208.7,
+          "above100": 3
+        }
+      },
+      "samples": [
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 21.9,
+                "lagoon": 13.7,
+                "sakura": 17.8,
+                "mint": 14.8,
+                "amber": 29.3,
+                "ocean": 48.8,
+                "violet": 11.9,
+                "graphite": 19.5,
+                "mist": 7.4
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 70.7,
+                "lagoon": 54.5,
+                "sakura": 40.5,
+                "mint": 48.2,
+                "amber": 11.4,
+                "ocean": 16.3,
+                "violet": 8.3,
+                "graphite": 193.1,
+                "mist": 16.2
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 51.6,
+                "lagoon": 18.6,
+                "sakura": 32.9,
+                "mint": 8.5,
+                "amber": 102.4,
+                "ocean": 11.4,
+                "violet": 208.7,
+                "graphite": 8.5,
+                "mist": 12.1
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 81,
+          "rapid": 27,
+          "reopened": "mist"
+        },
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 16.8,
+                "lagoon": 10.3,
+                "sakura": 9.4,
+                "mint": 16.1,
+                "amber": 13.2,
+                "ocean": 18,
+                "violet": 9.9,
+                "graphite": 22.4,
+                "mist": 9.1
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 15.4,
+                "lagoon": 29.9,
+                "sakura": 40.5,
+                "mint": 16.9,
+                "amber": 17.7,
+                "ocean": 36,
+                "violet": 54.1,
+                "graphite": 21.6,
+                "mist": 21.1
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 15.6,
+                "lagoon": 13.6,
+                "sakura": 11.5,
+                "mint": 6.3,
+                "amber": 14.3,
+                "ocean": 18,
+                "violet": 16.9,
+                "graphite": 16.1,
+                "mist": 19.8
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 81,
+          "rapid": 27,
+          "reopened": "mist"
+        }
+      ]
+    },
+    "new": {
+      "summary": {
+        "original": {
+          "n": 54,
+          "p50": 25.05,
+          "p95": 322.2,
+          "max": 400.4,
+          "above100": 14
+        },
+        "added": {
+          "n": 54,
+          "p50": 22.9,
+          "p95": 80.1,
+          "max": 172.1,
+          "above100": 2
+        }
+      },
+      "samples": [
+        {
+          "legacy": false,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 6.9,
+                "lagoon": 25.3,
+                "sakura": 3,
+                "mint": 3.6,
+                "amber": 10.6,
+                "ocean": 47.6,
+                "violet": 35.4,
+                "graphite": 157.4,
+                "mist": 12.5
+              },
+              "added": {
+                "animeglass": 9.3,
+                "y2ksilver": 172.1,
+                "darkroom": 112.6,
+                "purewhite": 4.2,
+                "deardiary": 1.7,
+                "pixel": 2.1,
+                "magazine": 31.3,
+                "capsule": 28.3,
+                "snow": 44.8
+              }
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 282,
+                "lagoon": 22,
+                "sakura": 69.2,
+                "mint": 25.7,
+                "amber": 22.9,
+                "ocean": 28.7,
+                "violet": 29.6,
+                "graphite": 8.9,
+                "mist": 5.1
+              },
+              "added": {
+                "animeglass": 4,
+                "y2ksilver": 9.5,
+                "darkroom": 40.9,
+                "purewhite": 26,
+                "deardiary": 10.6,
+                "pixel": 1.7,
+                "magazine": 18.7,
+                "capsule": 62.4,
+                "snow": 30
+              }
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 137.6,
+                "lagoon": 5.9,
+                "sakura": 24.8,
+                "mint": 6.8,
+                "amber": 43.2,
+                "ocean": 36.1,
+                "violet": 98.1,
+                "graphite": 178.6,
+                "mist": 11.4
+              },
+              "added": {
+                "animeglass": 10.4,
+                "y2ksilver": 5,
+                "darkroom": 22.7,
+                "purewhite": 32,
+                "deardiary": 4.6,
+                "pixel": 4.1,
+                "magazine": 37.8,
+                "capsule": 60.6,
+                "snow": 10
+              }
+            }
+          ],
+          "editorUpdates": 0,
+          "rapid": 27,
+          "reopened": "snow"
+        },
+        {
+          "legacy": false,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 13.6,
+                "lagoon": 39.5,
+                "sakura": 6.6,
+                "mint": 3.4,
+                "amber": 15.5,
+                "ocean": 12.1,
+                "violet": 3.3,
+                "graphite": 271.5,
+                "mist": 5.4
+              },
+              "added": {
+                "animeglass": 6.4,
+                "y2ksilver": 80.1,
+                "darkroom": 36.3,
+                "purewhite": 5.3,
+                "deardiary": 4.3,
+                "pixel": 35.1,
+                "magazine": 7.4,
+                "capsule": 58.6,
+                "snow": 71.9
+              }
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 400.4,
+                "lagoon": 45.5,
+                "sakura": 298.3,
+                "mint": 4,
+                "amber": 168.9,
+                "ocean": 3.8,
+                "violet": 51.3,
+                "graphite": 315.5,
+                "mist": 322.2
+              },
+              "added": {
+                "animeglass": 51.8,
+                "y2ksilver": 41.2,
+                "darkroom": 31.8,
+                "purewhite": 5.5,
+                "deardiary": 23.1,
+                "pixel": 5.8,
+                "magazine": 4.3,
+                "capsule": 6.1,
+                "snow": 55.9
+              }
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 351.4,
+                "lagoon": 141.2,
+                "sakura": 168.4,
+                "mint": 23.5,
+                "amber": 19.7,
+                "ocean": 24.7,
+                "violet": 3.3,
+                "graphite": 302.1,
+                "mist": 5.4
+              },
+              "added": {
+                "animeglass": 33.7,
+                "y2ksilver": 24.7,
+                "darkroom": 36.5,
+                "purewhite": 4.3,
+                "deardiary": 4.4,
+                "pixel": 2.4,
+                "magazine": 38.4,
+                "capsule": 16.9,
+                "snow": 41.3
+              }
+            }
+          ],
+          "editorUpdates": 0,
+          "rapid": 27,
+          "reopened": "snow"
+        }
+      ]
+    }
+  },
+  "equalAfterDeferringWidgets": {
+    "base": {
+      "summary": {
+        "original": {
+          "n": 54,
+          "p50": 16.85,
+          "p95": 245.4,
+          "max": 547.9,
+          "above100": 8
+        }
+      },
+      "samples": [
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 11.1,
+                "lagoon": 14.2,
+                "sakura": 10.3,
+                "mint": 17,
+                "amber": 13.2,
+                "ocean": 20,
+                "violet": 46.8,
+                "graphite": 44,
+                "mist": 15.2
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 448.8,
+                "lagoon": 119.7,
+                "sakura": 9.3,
+                "mint": 13.6,
+                "amber": 47.9,
+                "ocean": 24,
+                "violet": 16.2,
+                "graphite": 217.8,
+                "mist": 16
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 153.7,
+                "lagoon": 61.2,
+                "sakura": 11.2,
+                "mint": 11.8,
+                "amber": 12.5,
+                "ocean": 10.6,
+                "violet": 141.8,
+                "graphite": 20.3,
+                "mist": 24.3
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 81,
+          "rapid": 27,
+          "reopened": "mist"
+        },
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 11.4,
+                "lagoon": 8.7,
+                "sakura": 547.9,
+                "mint": 28.3,
+                "amber": 7.9,
+                "ocean": 7.6,
+                "violet": 12.9,
+                "graphite": 5.2,
+                "mist": 13.4
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 245.4,
+                "lagoon": 18.6,
+                "sakura": 11.7,
+                "mint": 11,
+                "amber": 24.3,
+                "ocean": 31.4,
+                "violet": 18.4,
+                "graphite": 12.4,
+                "mist": 16.7
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 127.1,
+                "lagoon": 16.3,
+                "sakura": 17,
+                "mint": 38.7,
+                "amber": 18.8,
+                "ocean": 17.1,
+                "violet": 13.6,
+                "graphite": 78.7,
+                "mist": 14
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 81,
+          "rapid": 27,
+          "reopened": "mist"
+        }
+      ]
+    },
+    "new": {
+      "summary": {
+        "original": {
+          "n": 54,
+          "p50": 11.1,
+          "p95": 157,
+          "max": 214.3,
+          "above100": 7
+        }
+      },
+      "samples": [
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 147.4,
+                "lagoon": 4.6,
+                "sakura": 2.3,
+                "mint": 2.7,
+                "amber": 11.1,
+                "ocean": 2.6,
+                "violet": 3.4,
+                "graphite": 196.3,
+                "mist": 5.4
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 12.6,
+                "lagoon": 6.8,
+                "sakura": 214.3,
+                "mint": 17.1,
+                "amber": 16.2,
+                "ocean": 17.9,
+                "violet": 6,
+                "graphite": 123.1,
+                "mist": 16.5
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 7.9,
+                "lagoon": 7.4,
+                "sakura": 21.6,
+                "mint": 10.9,
+                "amber": 12.4,
+                "ocean": 18.9,
+                "violet": 11.1,
+                "graphite": 20.8,
+                "mist": 20
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 0,
+          "rapid": 27,
+          "reopened": "mist"
+        },
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 127.2,
+                "lagoon": 8.3,
+                "sakura": 157,
+                "mint": 1.9,
+                "amber": 3.9,
+                "ocean": 1.9,
+                "violet": 2.7,
+                "graphite": 114.6,
+                "mist": 16.3
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 51.1,
+                "lagoon": 17.2,
+                "sakura": 8.1,
+                "mint": 39.3,
+                "amber": 2.2,
+                "ocean": 99.3,
+                "violet": 12.5,
+                "graphite": 3.6,
+                "mist": 4.8
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 80.4,
+                "lagoon": 8.4,
+                "sakura": 1,
+                "mint": 2.8,
+                "amber": 1.6,
+                "ocean": 6.9,
+                "violet": 14.1,
+                "graphite": 23.9,
+                "mist": 7.9
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 0,
+          "rapid": 27,
+          "reopened": "mist"
+        }
+      ]
+    }
+  },
+  "equalBeforePaintHold": {
+    "base": {
+      "summary": {
+        "original": {
+          "n": 54,
+          "p50": 10.8,
+          "p95": 105.3,
+          "max": 223.6,
+          "above100": 3
+        }
+      },
+      "samples": [
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 13.6,
+                "lagoon": 8,
+                "sakura": 8.4,
+                "mint": 8.1,
+                "amber": 9.4,
+                "ocean": 28,
+                "violet": 6.1,
+                "graphite": 223.6,
+                "mist": 45.2
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 25,
+                "lagoon": 6.5,
+                "sakura": 9.5,
+                "mint": 11.2,
+                "amber": 7.7,
+                "ocean": 40.5,
+                "violet": 10.3,
+                "graphite": 105.3,
+                "mist": 112.3
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 5.9,
+                "lagoon": 24.1,
+                "sakura": 5.6,
+                "mint": 9.6,
+                "amber": 26.8,
+                "ocean": 37.6,
+                "violet": 8.2,
+                "graphite": 7.1,
+                "mist": 12.1
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 81,
+          "rapid": 27,
+          "reopened": "mist"
+        },
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 21.6,
+                "lagoon": 29.5,
+                "sakura": 14.9,
+                "mint": 16.5,
+                "amber": 22.2,
+                "ocean": 5.9,
+                "violet": 18.8,
+                "graphite": 10.5,
+                "mist": 6.6
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 7.8,
+                "lagoon": 8.6,
+                "sakura": 6.5,
+                "mint": 11.1,
+                "amber": 14.4,
+                "ocean": 35.7,
+                "violet": 6.2,
+                "graphite": 7.5,
+                "mist": 9.8
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 71.4,
+                "lagoon": 13.6,
+                "sakura": 43.5,
+                "mint": 11.8,
+                "amber": 8.5,
+                "ocean": 8.4,
+                "violet": 9.8,
+                "graphite": 10.2,
+                "mist": 13.9
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 81,
+          "rapid": 27,
+          "reopened": "mist"
+        }
+      ]
+    },
+    "new": {
+      "summary": {
+        "original": {
+          "n": 54,
+          "p50": 9.95,
+          "p95": 212.6,
+          "max": 311.8,
+          "above100": 9
+        }
+      },
+      "samples": [
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 9.4,
+                "lagoon": 1.7,
+                "sakura": 135.4,
+                "mint": 77.7,
+                "amber": 6.7,
+                "ocean": 7,
+                "violet": 8.9,
+                "graphite": 311.8,
+                "mist": 216.1
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 114.3,
+                "lagoon": 13.2,
+                "sakura": 1.9,
+                "mint": 2.6,
+                "amber": 68.8,
+                "ocean": 10.4,
+                "violet": 2.8,
+                "graphite": 129.8,
+                "mist": 70.5
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 63.7,
+                "lagoon": 6.7,
+                "sakura": 197,
+                "mint": 4.9,
+                "amber": 194.2,
+                "ocean": 6.3,
+                "violet": 3,
+                "graphite": 212.6,
+                "mist": 13
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 0,
+          "rapid": 27,
+          "reopened": "mist"
+        },
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 5.3,
+                "lagoon": 16.8,
+                "sakura": 78,
+                "mint": 25.9,
+                "amber": 11.2,
+                "ocean": 11.7,
+                "violet": 2.9,
+                "graphite": 99.3,
+                "mist": 4.2
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 9.2,
+                "lagoon": 5.9,
+                "sakura": 5.7,
+                "mint": 4,
+                "amber": 8.8,
+                "ocean": 44.7,
+                "violet": 3.7,
+                "graphite": 99.2,
+                "mist": 108
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 2.1,
+                "lagoon": 8,
+                "sakura": 17,
+                "mint": 7,
+                "amber": 9.5,
+                "ocean": 7,
+                "violet": 8,
+                "graphite": 15.1,
+                "mist": 55.2
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 0,
+          "rapid": 27,
+          "reopened": "mist"
+        }
+      ]
+    }
+  },
+  "equalWithPaintHold": {
+    "base": {
+      "summary": {
+        "original": {
+          "n": 54,
+          "p50": 12.55,
+          "p95": 91.4,
+          "max": 101.4,
+          "above100": 1
+        }
+      },
+      "samples": [
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 17.9,
+                "lagoon": 6.8,
+                "sakura": 91.4,
+                "mint": 9.1,
+                "amber": 9.1,
+                "ocean": 9.7,
+                "violet": 11,
+                "graphite": 91.9,
+                "mist": 7.6
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 29.7,
+                "lagoon": 12.6,
+                "sakura": 8,
+                "mint": 7.8,
+                "amber": 12.5,
+                "ocean": 31.2,
+                "violet": 37.1,
+                "graphite": 13.3,
+                "mist": 6.9
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 9.1,
+                "lagoon": 12.8,
+                "sakura": 11,
+                "mint": 15.7,
+                "amber": 9.2,
+                "ocean": 16.7,
+                "violet": 16.4,
+                "graphite": 8.6,
+                "mist": 21.3
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 81,
+          "rapid": 27,
+          "reopened": "mist"
+        },
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 13.5,
+                "lagoon": 6.7,
+                "sakura": 22.7,
+                "mint": 12.9,
+                "amber": 6.8,
+                "ocean": 7.9,
+                "violet": 20.4,
+                "graphite": 6.9,
+                "mist": 8.4
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 51.3,
+                "lagoon": 6.6,
+                "sakura": 101.4,
+                "mint": 10.4,
+                "amber": 24.1,
+                "ocean": 8.4,
+                "violet": 27.7,
+                "graphite": 21.6,
+                "mist": 7
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 6.6,
+                "lagoon": 13,
+                "sakura": 40.2,
+                "mint": 8.8,
+                "amber": 37.9,
+                "ocean": 12,
+                "violet": 29.1,
+                "graphite": 11.3,
+                "mist": 15.5
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 81,
+          "rapid": 27,
+          "reopened": "mist"
+        }
+      ]
+    },
+    "new": {
+      "summary": {
+        "original": {
+          "n": 54,
+          "p50": 9.6,
+          "p95": 131.1,
+          "max": 186.8,
+          "above100": 4
+        }
+      },
+      "samples": [
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 186.8,
+                "lagoon": 8.1,
+                "sakura": 131.1,
+                "mint": 4.3,
+                "amber": 12.5,
+                "ocean": 66.5,
+                "violet": 8.7,
+                "graphite": 158.1,
+                "mist": 2.1
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 51.5,
+                "lagoon": 5.3,
+                "sakura": 1.7,
+                "mint": 1.9,
+                "amber": 7.5,
+                "ocean": 7.1,
+                "violet": 6.6,
+                "graphite": 13,
+                "mist": 10.8
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 1.9,
+                "lagoon": 2.5,
+                "sakura": 98.5,
+                "mint": 3.7,
+                "amber": 6.9,
+                "ocean": 4.2,
+                "violet": 10.5,
+                "graphite": 72.4,
+                "mist": 79
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 0,
+          "rapid": 27,
+          "reopened": "mist"
+        },
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 6.5,
+                "lagoon": 1.7,
+                "sakura": 86.4,
+                "mint": 28.6,
+                "amber": 11.6,
+                "ocean": 9.9,
+                "violet": 8.1,
+                "graphite": 111.6,
+                "mist": 16.5
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 24.2,
+                "lagoon": 11.6,
+                "sakura": 72.1,
+                "mint": 1.1,
+                "amber": 2.5,
+                "ocean": 8.5,
+                "violet": 9.3,
+                "graphite": 99.4,
+                "mist": 2.8
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 68.4,
+                "lagoon": 14.1,
+                "sakura": 13.6,
+                "mint": 5.4,
+                "amber": 5.6,
+                "ocean": 6.4,
+                "violet": 21,
+                "graphite": 14.7,
+                "mist": 6.3
+              },
+              "added": {}
+            }
+          ],
+          "editorUpdates": 0,
+          "rapid": 27,
+          "reopened": "mist"
+        }
+      ]
+    }
+  },
+  "equalWithTrustedClickPass": {
+    "base": {
+      "summary": {
+        "original": {
+          "n": 54,
+          "p50": 14.35,
+          "p95": 92.4,
+          "max": 108.4,
+          "above100": 2
+        },
+        "event": {
+          "n": 54,
+          "p50": 136.0,
+          "p95": 232,
+          "max": 352,
+          "above100": 52
+        },
+        "delay": {
+          "n": 54,
+          "p50": 13.7,
+          "p95": 36.6,
+          "max": 41.6,
+          "above100": 0
+        },
+        "twoFrames": {
+          "n": 54,
+          "p50": 82.05,
+          "p95": 212.8,
+          "max": 374.4,
+          "above100": 12
+        }
+      },
+      "samples": [
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 20,
+                "lagoon": 104.4,
+                "sakura": 12.1,
+                "mint": 7.8,
+                "amber": 9.9,
+                "ocean": 8.3,
+                "violet": 29.7,
+                "graphite": 15.9,
+                "mist": 7.2
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 88.2,
+                "lagoon": 9.3,
+                "sakura": 72.6,
+                "mint": 16.4,
+                "amber": 30,
+                "ocean": 17.3,
+                "violet": 56.1,
+                "graphite": 15.5,
+                "mist": 9.8
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 54.4,
+                "lagoon": 10.7,
+                "sakura": 9.6,
+                "mint": 37.5,
+                "amber": 19.2,
+                "ocean": 15.9,
+                "violet": 7.5,
+                "graphite": 10.2,
+                "mist": 14
+              },
+              "added": {}
+            }
+          ],
+          "interactions": [
+            {
+              "width": 390,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 27.8,
+                  "twoFrames": 85.7,
+                  "event": 120
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 23.5,
+                  "twoFrames": 197.2,
+                  "event": 256
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 17.6,
+                  "twoFrames": 142.9,
+                  "event": 176
+                },
+                {
+                  "tone": "mint",
+                  "delay": 18.9,
+                  "twoFrames": 99.9,
+                  "event": 120
+                },
+                {
+                  "tone": "amber",
+                  "delay": 24.6,
+                  "twoFrames": 90.1,
+                  "event": 120
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 11.4,
+                  "twoFrames": 62.1,
+                  "event": 120
+                },
+                {
+                  "tone": "violet",
+                  "delay": 18.1,
+                  "twoFrames": 75.9,
+                  "event": 104
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 7.1,
+                  "twoFrames": 374.4,
+                  "event": 152
+                },
+                {
+                  "tone": "mist",
+                  "delay": 28.5,
+                  "twoFrames": 212.8,
+                  "event": 232
+                }
+              ]
+            },
+            {
+              "width": 820,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 32.7,
+                  "twoFrames": 106.7,
+                  "event": 168
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 36.6,
+                  "twoFrames": 160.9,
+                  "event": 208
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 23.7,
+                  "twoFrames": 218.7,
+                  "event": 184
+                },
+                {
+                  "tone": "mint",
+                  "delay": 31.4,
+                  "twoFrames": 97.7,
+                  "event": 192
+                },
+                {
+                  "tone": "amber",
+                  "delay": 10.8,
+                  "twoFrames": 90.1,
+                  "event": 160
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 13.6,
+                  "twoFrames": 52.5,
+                  "event": 128
+                },
+                {
+                  "tone": "violet",
+                  "delay": 5.3,
+                  "twoFrames": 49.5,
+                  "event": 112
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 27.5,
+                  "twoFrames": 92.1,
+                  "event": 208
+                },
+                {
+                  "tone": "mist",
+                  "delay": 29.3,
+                  "twoFrames": 104.7,
+                  "event": 176
+                }
+              ]
+            },
+            {
+              "width": 1365,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 21.4,
+                  "twoFrames": 87.8,
+                  "event": 160
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 22.2,
+                  "twoFrames": 76.9,
+                  "event": 144
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 7.3,
+                  "twoFrames": 83.2,
+                  "event": 136
+                },
+                {
+                  "tone": "mint",
+                  "delay": 41.6,
+                  "twoFrames": 104.8,
+                  "event": 168
+                },
+                {
+                  "tone": "amber",
+                  "delay": 14.6,
+                  "twoFrames": 66.4,
+                  "event": 136
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 7.3,
+                  "twoFrames": 62.7,
+                  "event": 128
+                },
+                {
+                  "tone": "violet",
+                  "delay": 7.4,
+                  "twoFrames": 69.3,
+                  "event": 128
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 11.4,
+                  "twoFrames": 94.2,
+                  "event": 152
+                },
+                {
+                  "tone": "mist",
+                  "delay": 36.5,
+                  "twoFrames": 149.9,
+                  "event": 224
+                }
+              ]
+            }
+          ],
+          "editorUpdates": 81,
+          "rapid": 27,
+          "reopened": "mist"
+        },
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 15,
+                "lagoon": 7.8,
+                "sakura": 7.4,
+                "mint": 8.5,
+                "amber": 12.3,
+                "ocean": 23.7,
+                "violet": 12.9,
+                "graphite": 7.1,
+                "mist": 14.7
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 80,
+                "lagoon": 31.2,
+                "sakura": 34.7,
+                "mint": 10.3,
+                "amber": 11.4,
+                "ocean": 92.4,
+                "violet": 5.4,
+                "graphite": 108.4,
+                "mist": 11.6
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 59.4,
+                "lagoon": 8.3,
+                "sakura": 8.1,
+                "mint": 10.1,
+                "amber": 11.8,
+                "ocean": 86,
+                "violet": 17.4,
+                "graphite": 11.4,
+                "mist": 35.1
+              },
+              "added": {}
+            }
+          ],
+          "interactions": [
+            {
+              "width": 390,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 20.3,
+                  "twoFrames": 67.6,
+                  "event": 96
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 5.2,
+                  "twoFrames": 55.7,
+                  "event": 104
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 12.1,
+                  "twoFrames": 74.4,
+                  "event": 144
+                },
+                {
+                  "tone": "mint",
+                  "delay": 4.8,
+                  "twoFrames": 60.5,
+                  "event": 96
+                },
+                {
+                  "tone": "amber",
+                  "delay": 6.1,
+                  "twoFrames": 98.8,
+                  "event": 128
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 10.1,
+                  "twoFrames": 80.9,
+                  "event": 120
+                },
+                {
+                  "tone": "violet",
+                  "delay": 9.3,
+                  "twoFrames": 84.3,
+                  "event": 112
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 8.1,
+                  "twoFrames": 83.4,
+                  "event": 136
+                },
+                {
+                  "tone": "mist",
+                  "delay": 7.9,
+                  "twoFrames": 103.5,
+                  "event": 128
+                }
+              ]
+            },
+            {
+              "width": 820,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 37.3,
+                  "twoFrames": 86.2,
+                  "event": 136
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 9,
+                  "twoFrames": 64.9,
+                  "event": 136
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 6,
+                  "twoFrames": 57.4,
+                  "event": 152
+                },
+                {
+                  "tone": "mint",
+                  "delay": 18.2,
+                  "twoFrames": 97.1,
+                  "event": 168
+                },
+                {
+                  "tone": "amber",
+                  "delay": 13.5,
+                  "twoFrames": 65.4,
+                  "event": 128
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 17.3,
+                  "twoFrames": 79.7,
+                  "event": 160
+                },
+                {
+                  "tone": "violet",
+                  "delay": 4.8,
+                  "twoFrames": 38.3,
+                  "event": 112
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 10.7,
+                  "twoFrames": 65.1,
+                  "event": 136
+                },
+                {
+                  "tone": "mist",
+                  "delay": 9.4,
+                  "twoFrames": 58,
+                  "event": 128
+                }
+              ]
+            },
+            {
+              "width": 1365,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 20,
+                  "twoFrames": 71.2,
+                  "event": 136
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 13.8,
+                  "twoFrames": 56.3,
+                  "event": 128
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 9.5,
+                  "twoFrames": 79.2,
+                  "event": 128
+                },
+                {
+                  "tone": "mint",
+                  "delay": 6.7,
+                  "twoFrames": 63.6,
+                  "event": 120
+                },
+                {
+                  "tone": "amber",
+                  "delay": 19.4,
+                  "twoFrames": 93.1,
+                  "event": 168
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 6.8,
+                  "twoFrames": 67.7,
+                  "event": 160
+                },
+                {
+                  "tone": "violet",
+                  "delay": 13.8,
+                  "twoFrames": 57.9,
+                  "event": 144
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 6.7,
+                  "twoFrames": 75,
+                  "event": 136
+                },
+                {
+                  "tone": "mist",
+                  "delay": 23.7,
+                  "twoFrames": 167.2,
+                  "event": 352
+                }
+              ]
+            }
+          ],
+          "editorUpdates": 81,
+          "rapid": 27,
+          "reopened": "mist"
+        }
+      ]
+    },
+    "new": {
+      "summary": {
+        "original": {
+          "n": 54,
+          "p50": 9.85,
+          "p95": 108.8,
+          "max": 141.8,
+          "above100": 3
+        },
+        "event": {
+          "n": 53,
+          "p50": 120,
+          "p95": 288,
+          "max": 328,
+          "above100": 40
+        },
+        "delay": {
+          "n": 54,
+          "p50": 10.0,
+          "p95": 53.5,
+          "max": 148,
+          "above100": 1
+        },
+        "twoFrames": {
+          "n": 54,
+          "p50": 58.55,
+          "p95": 135.9,
+          "max": 282.3,
+          "above100": 6
+        }
+      },
+      "samples": [
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 108.8,
+                "lagoon": 12.6,
+                "sakura": 87.5,
+                "mint": 12.6,
+                "amber": 8,
+                "ocean": 11,
+                "violet": 8.2,
+                "graphite": 75.1,
+                "mist": 9.1
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 91.7,
+                "lagoon": 7.4,
+                "sakura": 40.5,
+                "mint": 4.5,
+                "amber": 5.4,
+                "ocean": 8.2,
+                "violet": 4.3,
+                "graphite": 11,
+                "mist": 21.8
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 66.7,
+                "lagoon": 16.7,
+                "sakura": 9.1,
+                "mint": 50.1,
+                "amber": 32.7,
+                "ocean": 10,
+                "violet": 2.7,
+                "graphite": 17.1,
+                "mist": 43.2
+              },
+              "added": {}
+            }
+          ],
+          "interactions": [
+            {
+              "width": 390,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 24.9,
+                  "twoFrames": 58.8,
+                  "event": 96
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 10,
+                  "twoFrames": 43.4,
+                  "event": 80
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 8.8,
+                  "twoFrames": 41.5,
+                  "event": 72
+                },
+                {
+                  "tone": "mint",
+                  "delay": 10.8,
+                  "twoFrames": 60.5,
+                  "event": 120
+                },
+                {
+                  "tone": "amber",
+                  "delay": 15,
+                  "twoFrames": 49.7,
+                  "event": 88
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 10,
+                  "twoFrames": 52.8,
+                  "event": 96
+                },
+                {
+                  "tone": "violet",
+                  "delay": 8.7,
+                  "twoFrames": 55.7,
+                  "event": 80
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 7.6,
+                  "twoFrames": 58.1,
+                  "event": 88
+                },
+                {
+                  "tone": "mist",
+                  "delay": 33.1,
+                  "twoFrames": 76,
+                  "event": 128
+                }
+              ]
+            },
+            {
+              "width": 820,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 6.1,
+                  "twoFrames": 51.5,
+                  "event": 120
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 8,
+                  "twoFrames": 44.5,
+                  "event": 104
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 6.9,
+                  "twoFrames": 54.7,
+                  "event": 120
+                },
+                {
+                  "tone": "mint",
+                  "delay": 9.8,
+                  "twoFrames": 59.2,
+                  "event": 136
+                },
+                {
+                  "tone": "amber",
+                  "delay": 6.8,
+                  "twoFrames": 50.7,
+                  "event": 120
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 11.5,
+                  "twoFrames": 94,
+                  "event": 168
+                },
+                {
+                  "tone": "violet",
+                  "delay": 10.1,
+                  "twoFrames": 52.4,
+                  "event": 112
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 12.6,
+                  "twoFrames": 48.9,
+                  "event": 112
+                },
+                {
+                  "tone": "mist",
+                  "delay": 29.6,
+                  "twoFrames": 82,
+                  "event": 144
+                }
+              ]
+            },
+            {
+              "width": 1365,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 26.4,
+                  "twoFrames": 83.9,
+                  "event": 168
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 22.4,
+                  "twoFrames": 154.5,
+                  "event": 264
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 7.5,
+                  "twoFrames": 63.2,
+                  "event": 288
+                },
+                {
+                  "tone": "mint",
+                  "delay": 6.6,
+                  "twoFrames": 85.6,
+                  "event": 192
+                },
+                {
+                  "tone": "amber",
+                  "delay": 12.4,
+                  "twoFrames": 62.8,
+                  "event": 224
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 10.2,
+                  "twoFrames": 62.7,
+                  "event": 288
+                },
+                {
+                  "tone": "violet",
+                  "delay": 148,
+                  "twoFrames": 282.3,
+                  "event": 328
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 21.1,
+                  "twoFrames": 84.8,
+                  "event": 152
+                },
+                {
+                  "tone": "mist",
+                  "delay": 38.4,
+                  "twoFrames": 127.8,
+                  "event": null
+                }
+              ]
+            }
+          ],
+          "editorUpdates": 0,
+          "rapid": 27,
+          "reopened": "mist"
+        },
+        {
+          "legacy": true,
+          "report": [
+            {
+              "width": 390,
+              "original": {
+                "aero": 80.7,
+                "lagoon": 4.9,
+                "sakura": 84.2,
+                "mint": 8,
+                "amber": 8.1,
+                "ocean": 13.2,
+                "violet": 4.1,
+                "graphite": 141.8,
+                "mist": 1.8
+              },
+              "added": {}
+            },
+            {
+              "width": 820,
+              "original": {
+                "aero": 131.7,
+                "lagoon": 18.9,
+                "sakura": 1.2,
+                "mint": 5.1,
+                "amber": 5.3,
+                "ocean": 4.9,
+                "violet": 4.4,
+                "graphite": 7.6,
+                "mist": 23.6
+              },
+              "added": {}
+            },
+            {
+              "width": 1365,
+              "original": {
+                "aero": 69.7,
+                "lagoon": 5.1,
+                "sakura": 10.3,
+                "mint": 4.5,
+                "amber": 9.7,
+                "ocean": 4.5,
+                "violet": 1.4,
+                "graphite": 8.1,
+                "mist": 24.9
+              },
+              "added": {}
+            }
+          ],
+          "interactions": [
+            {
+              "width": 390,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 24.3,
+                  "twoFrames": 56.7,
+                  "event": 96
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 15.4,
+                  "twoFrames": 52.7,
+                  "event": 160
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 9,
+                  "twoFrames": 55,
+                  "event": 128
+                },
+                {
+                  "tone": "mint",
+                  "delay": 7.3,
+                  "twoFrames": 41,
+                  "event": 96
+                },
+                {
+                  "tone": "amber",
+                  "delay": 7.7,
+                  "twoFrames": 103.4,
+                  "event": 136
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 8.4,
+                  "twoFrames": 43.6,
+                  "event": 80
+                },
+                {
+                  "tone": "violet",
+                  "delay": 9.2,
+                  "twoFrames": 56.5,
+                  "event": 88
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 7.9,
+                  "twoFrames": 39.2,
+                  "event": 72
+                },
+                {
+                  "tone": "mist",
+                  "delay": 56.7,
+                  "twoFrames": 102.3,
+                  "event": 144
+                }
+              ]
+            },
+            {
+              "width": 820,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 5.7,
+                  "twoFrames": 44.5,
+                  "event": 104
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 7.8,
+                  "twoFrames": 52.6,
+                  "event": 104
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 6.8,
+                  "twoFrames": 73.1,
+                  "event": 136
+                },
+                {
+                  "tone": "mint",
+                  "delay": 13,
+                  "twoFrames": 61,
+                  "event": 136
+                },
+                {
+                  "tone": "amber",
+                  "delay": 9.4,
+                  "twoFrames": 67.2,
+                  "event": 120
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 10.7,
+                  "twoFrames": 52.1,
+                  "event": 120
+                },
+                {
+                  "tone": "violet",
+                  "delay": 9.6,
+                  "twoFrames": 58.3,
+                  "event": 112
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 18.3,
+                  "twoFrames": 72.7,
+                  "event": 136
+                },
+                {
+                  "tone": "mist",
+                  "delay": 22.8,
+                  "twoFrames": 79.8,
+                  "event": 168
+                }
+              ]
+            },
+            {
+              "width": 1365,
+              "samples": [
+                {
+                  "tone": "aero",
+                  "delay": 32.4,
+                  "twoFrames": 87.7,
+                  "event": 144
+                },
+                {
+                  "tone": "lagoon",
+                  "delay": 36.8,
+                  "twoFrames": 91.4,
+                  "event": 160
+                },
+                {
+                  "tone": "sakura",
+                  "delay": 7.3,
+                  "twoFrames": 45,
+                  "event": 112
+                },
+                {
+                  "tone": "mint",
+                  "delay": 12,
+                  "twoFrames": 53.3,
+                  "event": 120
+                },
+                {
+                  "tone": "amber",
+                  "delay": 8.9,
+                  "twoFrames": 70.4,
+                  "event": 112
+                },
+                {
+                  "tone": "ocean",
+                  "delay": 6,
+                  "twoFrames": 46.7,
+                  "event": 120
+                },
+                {
+                  "tone": "violet",
+                  "delay": 7.6,
+                  "twoFrames": 43.7,
+                  "event": 96
+                },
+                {
+                  "tone": "graphite",
+                  "delay": 9.5,
+                  "twoFrames": 65.5,
+                  "event": 128
+                },
+                {
+                  "tone": "mist",
+                  "delay": 53.5,
+                  "twoFrames": 135.9,
+                  "event": 200
+                }
+              ]
+            }
+          ],
+          "editorUpdates": 0,
+          "rapid": 27,
+          "reopened": "mist"
+        }
+      ]
+    }
+  },
+  "fullSelector": {
+    "legacy": false,
+    "report": [
+      {
+        "width": 390,
+        "original": {
+          "aero": 107.9,
+          "lagoon": 1.1,
+          "sakura": 97.6,
+          "mint": 35.4,
+          "amber": 1.9,
+          "ocean": 8.4,
+          "violet": 6.8,
+          "graphite": 113.2,
+          "mist": 5.8
+        },
+        "added": {
+          "animeglass": 5.5,
+          "y2ksilver": 5.8,
+          "darkroom": 12.7,
+          "purewhite": 1.9,
+          "deardiary": 5.3,
+          "pixel": 2.4,
+          "magazine": 6.6,
+          "capsule": 1.4,
+          "snow": 2.3
+        }
+      },
+      {
+        "width": 820,
+        "original": {
+          "aero": 139.7,
+          "lagoon": 2.1,
+          "sakura": 4.1,
+          "mint": 6.4,
+          "amber": 6.8,
+          "ocean": 4.4,
+          "violet": 10.6,
+          "graphite": 15.2,
+          "mist": 7.7
+        },
+        "added": {
+          "animeglass": 3.3,
+          "y2ksilver": 8.1,
+          "darkroom": 23.2,
+          "purewhite": 14.3,
+          "deardiary": 2.8,
+          "pixel": 5.1,
+          "magazine": 2.7,
+          "capsule": 6.2,
+          "snow": 6.5
+        }
+      },
+      {
+        "width": 1365,
+        "original": {
+          "aero": 195.5,
+          "lagoon": 52.5,
+          "sakura": 96.7,
+          "mint": 11.1,
+          "amber": 4.4,
+          "ocean": 2.1,
+          "violet": 2.3,
+          "graphite": 137.1,
+          "mist": 4.6
+        },
+        "added": {
+          "animeglass": 7.8,
+          "y2ksilver": 4.3,
+          "darkroom": 12.2,
+          "purewhite": 2.2,
+          "deardiary": 4.6,
+          "pixel": 15,
+          "magazine": 4.7,
+          "capsule": 7.2,
+          "snow": 9.4
+        }
+      }
+    ],
+    "editorUpdates": 0,
+    "rapid": 27,
+    "reopened": "snow"
+  }
+}

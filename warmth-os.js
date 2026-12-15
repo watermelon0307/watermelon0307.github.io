@@ -918,23 +918,44 @@
   // 系統配色（localStorage warmth.ui.tone）：預設（沒設、mist、舊的 pearl）＝霧，淺色；night＝夜，深色（<html> 加 wk-night，各畫面的 bridge.js 也加）；
   // auto＝跟著裝置的淺色／深色；violet…ocean＝在霧的淺色上換底色與主色的變數（<html data-wos-tone>，warmth-os.css 與 os/bridge.js 各有一份同樣的值）。
   // 不用 filter：整個 App 視窗套濾鏡在 iPhone 上捲動會卡。
+  const PROFILE_MODES = {"animeglass":"light","y2ksilver":"light","darkroom":"dark","purewhite":"light","deardiary":"light","pixel":"light","magazine":"light","capsule":"light","snow":"light"};
+  const profileUrl = new URL("design-system/desktop.css", document.currentScript?.src || location.href).href;
+  function loadProfiles() {
+    if (document.getElementById("wos-profile")) return;
+    const link = document.createElement("link");
+    link.id = "wos-profile"; link.rel = "stylesheet"; link.href = profileUrl;
+    link.onerror = () => link.remove();
+    document.head.appendChild(link);
+  }
   const TONES = { violet: 1, sakura: 1, amber: 1, mint: 1, ocean: 1, aero: 1, lagoon: 1 };
   const darkMQ = (() => { try { return matchMedia("(prefers-color-scheme: dark)"); } catch { return null; } })();
   function toneKey() {
     let k = "";
     try { k = localStorage.getItem("warmth.ui.tone") || ""; } catch { k = ""; }
     if (k === "auto") return darkMQ && darkMQ.matches ? "night" : "mist";
-    return k === "night" || k === "deep" || k === "graphite" || Object.hasOwn(TONES, k) ? k : "mist";   // deep＝深夜：原本比較黑的那一版夜；graphite＝灰：黑白灰階的深色
+    return k === "night" || k === "deep" || k === "graphite" || Object.hasOwn(TONES, k) || Object.hasOwn(PROFILE_MODES, k) ? k : "mist";   // deep＝深夜：原本比較黑的那一版夜；graphite＝灰：黑白灰階的深色
   }
   function applyTone() {
-    const k = toneKey();
+    const k = toneKey(), profile = PROFILE_MODES[k];
+    if (profile) loadProfiles();
+    if (html.getAttribute("data-wos-tone") === k) return false;
+    if (profile) html.setAttribute("data-wos-profile",profile);
+    else html.removeAttribute("data-wos-profile");
     html.style.removeProperty("--wos-tone");
     html.setAttribute("data-wos-tone", k);
-    html.classList.toggle("wk-night", k === "night" || k === "deep" || k === "graphite");
+    html.classList.toggle("wk-night", k === "night" || k === "deep" || k === "graphite" || profile === "dark");
+    return true;
   }
   applyTone();
-  const toneChanged = () => { applyTone(); applySkin(); if (booted) syncDream(); };
-  window.addEventListener("storage", (e) => { if (e.key === "warmth.ui.tone") toneChanged(); });
+  const needsDreamWall = k => k === "night" || k === "deep";
+  const toneChanged = () => {
+    const previous = html.getAttribute("data-wos-tone");
+    if (!applyTone() || needsDreamWall(previous) === needsDreamWall(html.getAttribute("data-wos-tone"))) return;
+    applySkin();
+    if (booted) syncDream();
+  };
+  window.addEventListener("online", () => { if (PROFILE_MODES[toneKey()]) loadProfiles(); });
+  window.addEventListener("storage", (e) => { if (e.key === "warmth.ui.tone" || e.key === null) toneChanged(); });
   try { darkMQ && darkMQ.addEventListener("change", () => { let k = ""; try { k = localStorage.getItem("warmth.ui.tone") || ""; } catch { k = ""; } if (k === "auto") toneChanged(); }); } catch { /* 舊瀏覽器 */ }
   window.addEventListener("storage", (e) => {
     // 主畫面換了桌布、動態桌布或省電模式開關：手機的動態桌布跟著開或關
@@ -1107,8 +1128,18 @@
     w.covSent = !!w.cov;
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent(w.cov ? "wos:cover" : "wos:uncover")); } catch { /* 略過 */ }
   }
+  // A drag can expose the Home snapshot before animations or widget work
+  // resume. Keep paint eligibility separate from the delayed cover event.
+  function homePaint(w, hidden) {
+    if (w !== wins[0] || w.page !== "Home") return;
+    try {
+      w.frame.contentDocument?.documentElement?.classList.toggle("wos-home-obscured", hidden);
+    } catch { /* A detached frame has nothing to paint. */ }
+  }
   function setCover(w, on) {
-    if (!w || w.unloaded || !!w.cov === on) return;
+    if (!w || w.unloaded) return;
+    homePaint(w, on);
+    if (!!w.cov === on) return;
     w.cov = on;
     // 露出來：那一頁要把停住的動畫全部接回去，整頁的樣式會重算一次（慢的手機要幾十毫秒）。轉場正要開始時晚兩幀再說——
     // 外殼和各頁共用一條主執行緒，同一幀做的話轉場的第一格要等它算完才出得來（按了返回慢半拍）；
@@ -1123,7 +1154,8 @@
   }
   // 手指拖曳時先露出下層停住的畫面。確認返回才恢復動畫、更新小組件，取消就不用喚醒。
   function showWin(w, preview = false) {
-    if (!preview) setCover(w, false);
+    if (preview) homePaint(w, false);
+    else setCover(w, false);
     w.el.classList.remove("hid", "pre");
     if (w === wins[0]) syncDream();
   }

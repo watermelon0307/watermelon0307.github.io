@@ -1,6 +1,7 @@
-let studio = null, pending = null, retryTimer = null;
+let studio = null, pending = null, retryTimer = null, leaving = false;
 function routeContainer() { return document.getElementById('theme-studio-route'); }
 async function sync() {
+  if (leaving) return;
   const active = location.hash.startsWith('#/studio');
   if (!active) { if (pending) pending.cancelled = true; if (studio) { const current = studio; studio = null; delete window.__warmthThemeStudio; await current.dispose(); } return; }
   if (studio || pending) return;
@@ -21,3 +22,55 @@ async function sync() {
 window.addEventListener('hashchange', () => { clearTimeout(retryTimer); retryTimer = setTimeout(sync, 0); });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync, { once: true }); else sync();
 export { sync as syncThemeStudioRoute };
+
+// An account-scoped pointer is written only on explicit activation. No
+// editor, texture or WebGL code is loaded when restoring an applied theme.
+const appearanceKey = 'warmth.theme.active.v1';
+let sequence = 0, skinRuntime;
+function preference() {
+  try { return localStorage.getItem(appearanceKey); } catch { return null; }
+}
+async function restoreAppearance() {
+  const ticket = ++sequence, id = preference();
+  const current = () => ticket === sequence && !leaving && globalThis.YWIdn?.isCurrent?.() !== false && id === preference();
+  let repo;
+  try {
+    if (!id) {
+      if (!skinRuntime && document.documentElement.hasAttribute('data-warmth-theme'))
+        skinRuntime = await import('./runtime-bridge.mjs');
+      if (current()) skinRuntime?.restoreSystemSkin();
+      return;
+    }
+    const [runtime,{ThemeRepository},{createOfficialThemes},registry] = await Promise.all([
+      import('./runtime-bridge.mjs'), import('./persistence.mjs'), import('./core.mjs'),
+      fetch(new URL('../design-system/theme-index.json',import.meta.url)).then(response=>{
+        if (!response.ok) throw new Error('registry unavailable');
+        return response.json();
+      })
+    ]);
+    if (!current()) return;
+    skinRuntime = runtime;
+    repo = new ThemeRepository({BroadcastChannel:null});
+    const service = new runtime.ActivationService(repo,{themes:createOfficialThemes(registry)});
+    await service.recover({onlySaved:true,current:saved=>saved===id && current()});
+  } catch (error) {
+    if (current()) console.warn('[Theme Studio] 本機主題未能載入，保留系統配色',error.name);
+  } finally { repo?.dispose(); }
+}
+window.addEventListener('storage',e=>{
+  if (e.key === appearanceKey || e.key === null) restoreAppearance();
+});
+window.addEventListener('warmth:skin-applied',()=>{ sequence++; });
+document.addEventListener('yw:owner-leaving',()=>{
+  leaving=true;
+  sequence++;
+  if (pending) pending.cancelled=true;
+  if (studio) {
+    const old=studio;
+    studio=null;
+    delete window.__warmthThemeStudio;
+    old.dispose().catch(()=>{});
+  }
+  skinRuntime?.restoreSystemSkin();
+},{once:true});
+restoreAppearance();

@@ -155,16 +155,25 @@ try {
   const covered=()=>home.evaluate(()=>document.documentElement.classList.contains('wos-covered'));
   await page.evaluate(()=>WarmthOS.nav('Settings.dc.html'));
   await settle(1);
+  await page.evaluate(()=>localStorage.setItem('warmth.ui.tone','sakura'));
+  await page.waitForFunction(()=>document.querySelector('.wos-win[data-page="Home"] iframe').contentDocument.documentElement.dataset.wosTone==='sakura');
+  const homePaint=()=>home.evaluate(()=>getComputedStyle(document.querySelector('.hroot')).contentVisibility);
   for(const action of ['touchCancel','touchEnd']){
+    assert.equal(await homePaint(),'hidden','完整遮住的首頁暫停子樹繪製');
     await touch('touchStart',440,4);
     await touch('touchMove',440,85);
     await touch('touchMove',440,185);
     await sleep(180);
     assert.ok(await covered(),'側滑預覽時不應喚醒底下的桌面');
+    assert.equal(await homePaint(),'visible','手指放開前就必須顯示首頁預覽');
+    assert.ok(await home.evaluate(()=>document.querySelector('#hmgrid [data-app]').checkVisibility()),
+      '配色變更後仍能預覽桌面圖示');
     await touch(action);
     await settle(action==='touchCancel'?1:0);
     assert.equal(await covered(),action==='touchCancel');
+    assert.equal(await homePaint(),action==='touchCancel'?'hidden':'visible');
   }
+  await page.evaluate(()=>localStorage.removeItem('warmth.ui.tone'));
   console.log('側滑取消保留原視窗，確認返回後才恢復桌面動畫');
   const quick=await page.evaluate(()=>{
     localStorage.removeItem('warmth.fx.trans');

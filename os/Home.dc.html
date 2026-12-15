@@ -2159,8 +2159,28 @@ class Component extends DCLogic {
   later(ms, fn) { const t = setTimeout(fn, ms); this.timers.push(t); return t; }
   componentDidMount() {
     this.csMount();
-    this.npRead(); this.extRead(); this.npI = setInterval(() => { this.npRead(); this.extRead(); }, 4000);
-    this._onSt = () => { this.npRead(); this.extRead(); }; try { window.addEventListener('storage', this._onSt); } catch (x) {}
+    // Coalesce hidden widget updates. CSS tones still follow the system
+    // immediately. On resume consume the latest wallpaper and widget state.
+    this._readWidgets = () => {
+      if (document.hidden || document.documentElement.matches('.wos-covered,.wos-parked')) {
+        this._widgetDirty = true;
+        return;
+      }
+      this._widgetDirty = false;
+      this.npRead();
+      this.extRead();
+    };
+    this._resumeWidgets = () => { if (this._widgetDirty) this._readWidgets(); };
+    this._widgetEvents = ['wos:uncovered','wos:shown','visibilitychange'];
+    this._widgetEvents.forEach(ev => document.addEventListener(ev,this._resumeWidgets));
+    this.npRead(); this.extRead(); this.npI = setInterval(this._readWidgets, 4000);
+    this._onSt = e => {
+      if (e.key === 'warmth.ui.tone' && !this.state.wpOn && this._wallNight === this.nightUI() &&
+          !this.state.wl.some(w => w.k === 'cycle')) return;
+      this._readWidgets();
+      if (e.key === 'warmth.ui.tone' && !this._widgetDirty && this.state.wpOn) this.setState({wpOn: true});
+    };
+    try { window.addEventListener('storage', this._onSt); } catch (x) {}
     this._onMy = (e) => this.myAppsSync(e); try { window.addEventListener('storage', this._onMy); } catch (x) {}
     this.tick = setInterval(() => {
       const c = this.state.call, live = c && c.phase === 'live';
@@ -2168,7 +2188,9 @@ class Component extends DCLogic {
       this.setState({ now: Date.now(), secs: live ? this.state.secs + 1 : this.state.secs });
     }, 1000);
   }
-  componentWillUnmount() { this.stopSwipe(); this.csUnmount(); try { window.removeEventListener('storage', this._onSt); window.removeEventListener('storage', this._onMy); } catch (x) {} clearTimeout(this.wEdgeT); clearTimeout(this._wsT); clearTimeout(this.mgT); clearInterval(this.npI); clearInterval(this.tick); clearTimeout(this.lpT); clearTimeout(this.edgeT); this.timers.forEach(clearTimeout); }
+  componentWillUnmount() {
+    if (this._widgetEvents) this._widgetEvents.forEach(ev => document.removeEventListener(ev,this._resumeWidgets));
+    this.stopSwipe(); this.csUnmount(); try { window.removeEventListener('storage', this._onSt); window.removeEventListener('storage', this._onMy); } catch (x) {} clearTimeout(this.wEdgeT); clearTimeout(this._wsT); clearTimeout(this.mgT); clearInterval(this.npI); clearInterval(this.tick); clearTimeout(this.lpT); clearTimeout(this.edgeT); this.timers.forEach(clearTimeout); }
   p2(n) { return (n < 10 ? '0' : '') + n; }
   dur(s) { return s >= 60 ? Math.floor(s / 60) + ' 分 ' + this.p2(s % 60) + ' 秒' : s + ' 秒'; }
   when(ts) {

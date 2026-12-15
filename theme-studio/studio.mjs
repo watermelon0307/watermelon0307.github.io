@@ -4,7 +4,7 @@ import { OwnedCanvasSceneProvider } from './materials/scene-provider.mjs';
 import { GlassRuntime } from './glass-runtime.mjs';
 import { ThemeRepository, DraftAutosaver } from './persistence.mjs';
 import { exportWarmthTheme, inspectWarmthTheme, importWarmthTheme } from './package.mjs';
-import { ActivationService, applyCompiledTheme } from './runtime-bridge.mjs';
+import { ActivationService, restoreSystemSkin } from './runtime-bridge.mjs';
 import { CommandHistory, createSnapshot, diffDocuments } from './history.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -98,6 +98,13 @@ class ThemeStudio {
     this.projects = await this.repository.listProjects(); let document = null;
     const latest = [...this.projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]; if (latest) document = await this.repository.getDraft(latest.id);
     this.setDocument(document || forkTheme(this.official['liquid-aurora'], `my-theme-${Date.now().toString(36)}`, '我的 Liquid Aurora'), { save: !document });
+    // Preview choices are separate from the user's system appearance. A
+    // previous light project must not override a newly selected dark template.
+    const preview = await this.repository.getSetting('studio-preview-context');
+    if (preview?.projectId === this.draft.id) {
+      if (preview.mode === 'light' || preview.mode === 'dark') this.context.mode=preview.mode;
+      if (Object.hasOwn(fixtureContent, preview.fixture)) this.fixture=preview.fixture;
+    }
     this.setupScene(); this.refreshPreview(); this.renderLibrary(); this.renderInspector(); this.renderBottom();
     this.unsubscribe = this.repository.onChange(change => {
       if (change.projectId === this.draft?.id && change.source !== this.autosaver?.source && change.revision > (this.autosaver?.savedRevision || 0)) {
@@ -107,6 +114,7 @@ class ThemeStudio {
     return this;
   }
   setDocument(document, { save = false } = {}) {
+    this.context.mode = document.defaultMode === 'dark' ? 'dark' : 'light';
     this.draft = safeClone(document); this.transientDraft = null; this.history = new CommandHistory(this.draft); this.autosaver?.dispose();
     this.autosaver = new DraftAutosaver(this.repository, { savedRevision: save ? 0 : document.revision, onStatus: (status, detail) => this.setSaveStatus(status, detail) });
     if (save) this.autosaver.schedule(this.draft); else this.setSaveStatus('saved');
@@ -252,7 +260,7 @@ class ThemeStudio {
     const library = this.root?.querySelector('[data-library]'); if (!library) return;
     const officialRows = Object.values(this.official).map(doc => `<button class="ts-template${this.draft?.parent?.id === doc.id && !this.projects.some(p => p.id === this.draft?.id) ? ' active' : ''}" data-official="${doc.id}"><span class="ts-swatch" style="background:${doc.tokens.primitive['color.bg'].value}"><i style="background:${doc.tokens.primitive['color.accent'].value}"></i></span><span><strong>${esc(doc.name)}</strong><code>${doc.id}</code></span><span class="ts-mode">${doc.defaultMode}</span></button>`).join('');
     const drafts = [...this.projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(project => `<button class="ts-template${project.id === this.draft?.id ? ' active' : ''}" data-draft="${esc(project.id)}"><span class="ts-swatch" style="background:#1e1e24"><i style="background:#00aaff"></i></span><span><strong>${esc(project.name)}</strong><code>rev ${project.revision} · ${esc(project.id)}</code></span><span class="ts-mode">draft</span></button>`).join('');
-    library.innerHTML = `<div data-rescues></div><div class="ts-section-label">Official templates · ${Object.keys(this.official).length}</div>${officialRows}<div class="ts-section-label">Private drafts · ${drafts.length}</div>${drafts || '<div class="ts-empty">編輯官方模板會建立私人草稿。</div>'}`;
+    library.innerHTML = `<button type="button" class="ts-tool" data-action="system-skin" title="保留草稿，恢復核心介面的系統配色">恢復系統配色</button><div data-rescues></div><div class="ts-section-label">Official templates · ${Object.keys(this.official).length}</div>${officialRows}<div class="ts-section-label">Private drafts · ${drafts.length}</div>${drafts || '<div class="ts-empty">編輯官方模板會建立私人草稿。</div>'}`;
     const panel = library.querySelector('[data-rescues]');
     try {
       const rows = await this.repository.listRescues();
@@ -353,6 +361,14 @@ class ThemeStudio {
       else if (action === 'export') await this.export();
       else if (action === 'import') this.root.querySelector('[data-file]').click();
       else if (action === 'apply') await this.applyTheme();
+      else if (action === 'system-skin') {
+        this.activation.controller?.abort();
+        await this.activation.queue.catch(()=>{});
+        if (this.disposed || globalThis.YWIdn?.isCurrent?.() === false) return;
+        localStorage.removeItem('warmth.theme.active.v1');
+        restoreSystemSkin();
+        this.toast('已恢復核心介面的系統配色，草稿已保留');
+      }
       else if (action === 'publish') await this.publish();
       else if (action === 'toggle-bottom') this.root.classList.toggle('bottom-collapsed');
       else if (action === 'toggle-library') this.root.classList.toggle('show-library');
@@ -373,7 +389,7 @@ class ThemeStudio {
       else if (key === 'mode') this.context.mode = value;
       else if (key === 'quality') { this.runtime.setQuality(value); this.renderInspector(); return; }
       else if (key === 'device') { const fixture = this.root.querySelector('.ts-fixture'); fixture.style.left = value === 'phone' ? 'calc(50% - 195px)' : value === 'tablet' ? 'calc(50% - 384px)' : ''; fixture.style.right = value === 'phone' ? 'calc(50% - 195px)' : value === 'tablet' ? 'calc(50% - 384px)' : ''; this.runtime.scheduler.invalidate('device-preview'); return; }
-      this.repository.saveSetting('studio-preview-context', { fixture: this.fixture, mode: this.context.mode }).catch(() => {}); this.refreshPreview(); return;
+      this.repository.saveSetting('studio-preview-context', { projectId: this.draft.id, fixture: this.fixture, mode: this.context.mode }).catch(() => {}); this.refreshPreview(); return;
     }
     if (target.dataset.sourceToken) { this.selectedPath = target.value; this.bottomTab = 'source'; this.renderBottom(); return; }
     const materialKey = target.dataset.material || target.dataset.materialNumber;
@@ -419,8 +435,20 @@ class ThemeStudio {
   updateTokenEcho(path, value) { const hex = this.root.querySelector(`[data-token-hex="${path}"]`); if (hex) hex.value = value; }
   resetMaterial() { const parent = this.official[this.draft.parent?.id] || this.official['liquid-aurora']; const value = parent.tokens.primitive['material.default'].value; this.commit(updateToken(this.draft, 'primitive.material.default', { type: 'material', value: safeClone(value) }), 'Reset official material'); }
   async applyTheme() {
-    this.toast('正在驗證、解析並執行健康檢查…'); await this.autosaver.flush();
-    const active = await this.activation.activate(this.draft); this.projects = await this.repository.listProjects(); await this.renderLibrary(); this.toast(`已啟用 ${active.document.name}；LKG 已保存，本機核心資料未改變`);
+    this.toast('正在檢查主題…');
+    await this.autosaver.flush();
+    if (this.disposed || globalThis.YWIdn?.isCurrent?.() === false) return;
+    const active = await this.activation.activate(this.draft, { mode: this.context.mode });
+    if (this.disposed || globalThis.YWIdn?.isCurrent?.() === false) return;
+    window.dispatchEvent(new Event('warmth:skin-applied'));
+    let saved = false;
+    try {
+      localStorage.setItem('warmth.theme.active.v1',active.activationId);
+      saved = localStorage.getItem('warmth.theme.active.v1') === active.activationId;
+    } catch { /* The active document is still safe in IndexedDB. */ }
+    this.projects = await this.repository.listProjects();
+    await this.renderLibrary();
+    this.toast(saved ? `核心介面已套用 ${active.document.name}` : '已套用，但瀏覽器未能保存重新開啟的偏好', !saved);
   }
   async export() {
     const documentToExport = this.draft;
@@ -474,7 +502,7 @@ class ThemeStudio {
     this.provider?.dispose();
     this.root?.remove(); this.root = null; this.pendingInput = null;
     try { await this.autosaver?.flush().catch(() => {}); }
-    finally { this.autosaver?.dispose(); this.repository.dispose(); }
+    finally { await this.activation.queue.catch(()=>{}); this.autosaver?.dispose(); this.repository.dispose(); }
   }
 }
 let cssPromise;

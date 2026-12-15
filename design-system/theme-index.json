@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "registryVersion": "1.0.0",
+  "registryVersion": "1.1.0",
   "supportedApps": ["chat", "desktop", "social", "story", "world", "music", "settings", "studio"],
   "themes": [
     {"id":"warmth-original","version":"1.0.0","name":"WARMTH Original","tags":["paper","warm","light"],"background":"#F4F0EA","surface":"#FFFCF8","accent":"#AE8275","text":"#453C39","material":"paper","defaultMode":"light","fallbackThemeId":null},
@@ -10,6 +10,15 @@
     {"id":"black-ribbon","version":"1.0.0","name":"Black Ribbon","tags":["ribbon","pink","dark"],"background":"#231F29","surface":"#37303C","accent":"#D58DAF","text":"#F4E7F0","material":"ribbon","defaultMode":"dark","fallbackThemeId":"midnight-dream"},
     {"id":"liquid-aurora","version":"1.0.0","name":"Liquid Aurora","tags":["aurora","glass","light"],"background":"#DCE3F4","surface":"#F1EDF8","accent":"#938CCA","text":"#42425F","material":"glass","defaultMode":"light","fallbackThemeId":"warmth-original"},
     {"id":"neon-system","version":"1.0.0","name":"NEON System","tags":["neon","cyber","dark"],"background":"#111525","surface":"#212B40","accent":"#8178F5","text":"#EBEFFF","material":"neon","defaultMode":"dark","fallbackThemeId":"midnight-dream"},
-    {"id":"aether-grimoire","version":"1.0.0","name":"Aether Grimoire","tags":["fantasy","paper","light"],"background":"#E8DFC9","surface":"#FCF5E4","accent":"#A1834C","text":"#58462D","material":"grimoire","defaultMode":"light","fallbackThemeId":"warmth-original"}
+    {"id":"aether-grimoire","version":"1.0.0","name":"Aether Grimoire","tags":["fantasy","paper","light"],"background":"#E8DFC9","surface":"#FCF5E4","accent":"#A1834C","text":"#58462D","material":"grimoire","defaultMode":"light","fallbackThemeId":"warmth-original"},
+    {"id":"animeglass","version":"1.0.0","name":"Anime Glass","tags":["glass","light","desktop"],"background":"#EAEAFB","surface":"#FBFBFF","accent":"#514399","text":"#302949","material":"glass","defaultMode":"light","fallbackThemeId":"warmth-original","desktop":{"button":"#DAD4FF","edge":"#C5CEF6","radius":24,"control":18,"blur":12}},
+    {"id":"y2ksilver","version":"1.0.0","name":"Y2K Silver","tags":["metal","light","desktop"],"background":"#E5E9F1","surface":"#FBFDFF","accent":"#2B4B83","text":"#172944","material":"metal","defaultMode":"light","fallbackThemeId":"warmth-original","desktop":{"button":"#DDE5F6","edge":"#A1B4D0","radius":15,"control":12,"blur":4}},
+    {"id":"darkroom","version":"1.0.0","name":"Darkroom","tags":["film","dark","desktop"],"background":"#191720","surface":"#28222D","accent":"#FFB597","text":"#F9EFF2","material":"film","defaultMode":"dark","fallbackThemeId":"midnight-dream","desktop":{"button":"#5B3535","edge":"#382531","radius":18,"control":13,"blur":0}},
+    {"id":"purewhite","version":"1.0.0","name":"Pure White","tags":["linen","light","desktop"],"background":"#F7F8FA","surface":"#FFFFFF","accent":"#265581","text":"#1F334B","material":"linen","defaultMode":"light","fallbackThemeId":"warmth-original","desktop":{"button":"#E5EDF5","edge":"#E6EDF4","radius":18,"control":14,"blur":0}},
+    {"id":"deardiary","version":"1.0.0","name":"Dear Diary","tags":["notebook","light","desktop"],"background":"#FFF6E4","surface":"#FFFCF5","accent":"#8B4643","text":"#50342D","material":"notebook","defaultMode":"light","fallbackThemeId":"warmth-original","desktop":{"button":"#FADCCA","edge":"#F2DBBE","radius":17,"control":13,"blur":0}},
+    {"id":"pixel","version":"1.0.0","name":"像素機","tags":["pixel","light","desktop"],"background":"#E3F1DC","surface":"#FAFFF5","accent":"#285843","text":"#193E2E","material":"pixel","defaultMode":"light","fallbackThemeId":"warmth-original","desktop":{"button":"#C7EAC4","edge":"#BEDAB9","radius":6,"control":4,"blur":0}},
+    {"id":"magazine","version":"1.0.0","name":"雜誌","tags":["print","light","desktop"],"background":"#F8F4EE","surface":"#FFFEFB","accent":"#9D2823","text":"#242121","material":"print","defaultMode":"light","fallbackThemeId":"warmth-original","desktop":{"button":"#F9DBCA","edge":"#EFDCD2","radius":8,"control":6,"blur":0}},
+    {"id":"capsule","version":"1.0.0","name":"膠囊","tags":["gel","light","desktop"],"background":"#FCEAF0","surface":"#FFF9FA","accent":"#923456","text":"#562338","material":"gel","defaultMode":"light","fallbackThemeId":"warmth-original","desktop":{"button":"#FFD4E2","edge":"#F7C6D7","radius":30,"control":32,"blur":6}},
+    {"id":"snow","version":"1.0.0","name":"淨白","tags":["plain","light","desktop"],"background":"#FFFFFF","surface":"#FFFFFF","accent":"#343434","text":"#181818","material":"plain","defaultMode":"light","fallbackThemeId":"warmth-original","desktop":{"button":"#F2F2F2","edge":"#EFEFEF","radius":12,"control":8,"blur":0}}
   ]
 }

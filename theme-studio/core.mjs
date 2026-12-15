@@ -171,6 +171,28 @@ export function createOfficialDocument(entry) {
     nodes: {}, artboards: [], components: {}, assets: {}, motions: {}, rules: [],
     metadata: { registryVersion: entry.version, materialFamily: entry.material, tags: [...entry.tags] }
   };
+  if (entry.desktop) {
+    const {radius,control,blur}=entry.desktop;
+    if (![radius,control,blur].every(Number.isInteger) || Math.min(radius,control,blur)<0 ||
+        Math.max(radius,control)>40 || blur>24) throw new Error('桌面主題尺寸不正確');
+    const {primitive,component}=doc.tokens;
+    primitive['radius.sm']=token('dimension',Math.max(4,radius-8));
+    primitive['radius.md']=token('dimension',control);
+    primitive['radius.lg']=token('dimension',radius);
+    primitive['material.default']=token('material',{
+      ...DEFAULT_MATERIAL, mode:blur?'auto':'solid', radius:[radius,radius,radius,radius],
+      blurPx:blur,tint:entry.surface,tintOpacity:blur ? .26 : 1,
+      shadowOpacity:blur ? .15 : 0, distortionPx:blur?Math.min(8,blur):0
+    });
+    const sharp=entry.material==='pixel',flat=['plain','print','linen'].includes(entry.material);
+    component['card.shadow']=token('shadow',{
+      x:sharp?2:0,y:sharp?2:flat?0:6,blur:sharp || flat?0:16,spread:sharp || flat?0:-9,
+      color:sharp?entry.desktop.edge:flat?'#00000000':entry.accent+'48'
+    });
+    if(sharp) primitive['font.body']=token('font','ui-monospace, "DotGothic16", monospace');
+    if(entry.material==='print') primitive['font.body']=token('font','Georgia, "Noto Serif TC", serif');
+    if(entry.material==='notebook') primitive['font.body']=token('font','"Kaiti TC", "DFKai-SB", serif');
+  }
   for (const mode of ['light', 'dark']) {
     const palette = alternatePalette(entry, mode);
     if (palette) doc.modes[mode] = { tokens: { semantic: modeTokens({ ...palette, accent: entry.accent }) } };

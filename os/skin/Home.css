@@ -131,3 +131,7 @@ html.wk.wk-lite .hroot.wimg .gw[aria-hidden="true"] { background: rgba(var(--hw-
 /* Software compositing and power saving keep the hand-drawn wallpaper. */
 html.wk:is([data-fluid-still],[data-fluid-lite]) .hatmo i { display:none; }
 html.wk[data-fluid-lite] .hroot.wimg .wgt { --hw-ga:.8; --hw-blur:none; }
+
+/* A covered Home keeps its size and state. The shell releases the paint
+   hold before a back gesture, even if that gesture is later cancelled. */
+html.wos-covered.wos-home-obscured .hroot { content-visibility: hidden; }

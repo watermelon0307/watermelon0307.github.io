@@ -2,9 +2,11 @@
 // 會寫進三個地方（值必須一樣，所以不要手改那三處）：
 //   warmth-os.css          外殼自己的畫面   :root[data-wos-tone="…"]
 //   os/bridge.js           每個 App 畫面    html.wk[data-wos-tone="…"]（TONE_CSS 字串）
+//   design-system/desktop.css 進階配色（來自 theme-index.json，另同步兩處識別碼）
 // 不用 filter（整個視窗套濾鏡在 iPhone 上捲動會卡）：色調只換變數。
 // 紫藤、琥珀、海藍＝在「霧」上換底色與主色；櫻粉、薄荷＝完整的糖果主題（自己的底紋、字色、按鈕與內陰影）。
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { desktopCss } from './desktop.mjs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -97,7 +99,8 @@ const block = (prefix) => Object.entries(TONES).map(([k, v]) =>
   `${prefix}[data-wos-tone="${k}"] { ${Object.entries(v).map(([p, x]) => `${p}: ${x};`).join(' ')} }`);
 
 function patch(file, fn) {
-  const p = join(ROOT, file), a = readFileSync(p, 'utf8'), b = fn(a);
+  const p = join(ROOT, file), a = existsSync(p) ? readFileSync(p, 'utf8') : '', b = fn(a);
+  if (a !== b && process.argv.includes('--check')) throw new Error('請重建系統配色 '+file);
   if (a !== b) writeFileSync(p, b);
   console.log((a === b ? 'same    ' : 'updated ') + file);
 }
@@ -121,4 +124,14 @@ patch('os/bridge.js', (s) => {
   const re = /(\n\s*var TONE_CSS = )'(?:[^'\\\n]|\\.)*';/;
   if (!re.test(s)) throw new Error('os/bridge.js：找不到 var TONE_CSS');
   return s.replace(re, (m, a) => a + lit + ';');
+});
+
+// Keep the optional palettes outside the JavaScript parsed by each frame.
+const profiles = JSON.parse(readFileSync(join(ROOT,'design-system/theme-index.json'),'utf8')).themes.filter(t=>t.desktop);
+const modes = JSON.stringify(Object.fromEntries(profiles.map(t=>[t.id,t.defaultMode])));
+patch('design-system/desktop.css',()=>desktopCss(profiles));
+for (const file of ['os/bridge.js','warmth-os.js']) patch(file,source=>{
+  const pattern=/(\b(?:var|const) PROFILE_MODES = )\{[^;\n]*\};/;
+  if(!pattern.test(source)) throw new Error('Missing profile index in '+file);
+  return source.replace(pattern,(_,prefix)=>prefix+modes+';');
 });

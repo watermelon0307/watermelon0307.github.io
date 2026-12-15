@@ -1964,7 +1964,9 @@
           '; backdrop-filter: var(--hw-blur, none); -webkit-backdrop-filter: var(--hw-blur, none); outline: none; outline-offset: -7px' };  // 平常不做背景模糊（小組件會跟著翻頁，iPhone 滑動會卡）；只有桌布是照片時 os/skin/Home.css 的 .wimg 開透光玻璃（--hw-ga／--hw-blur），編輯、簡化特效時關掉
       };
     }
-    window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui' || e.key === 'warmth.ui.tone') { if (W.refresh) W.refresh(); } });
+    // bridge.js applies colors. Home observes wallpaper and appearance
+    // changes itself, including resuming after another window uncovers it.
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui') { if (W.refresh) W.refresh(); } });
     if (W.refresh) W.refresh();
   });
 

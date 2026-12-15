@@ -11,7 +11,7 @@ function storageError(error, operation) {
   return new ThemeStorageError(code, `${operation} 失敗：${error?.message || 'IndexedDB 無法完成'}`, error);
 }
 export class ThemeRepository {
-  constructor({ indexedDB: idb = globalThis.indexedDB, BroadcastChannel: Channel = globalThis.BroadcastChannel, channelName = `${DB_NAME}:changes` } = {}) {
+  constructor({ indexedDB: idb = globalThis.indexedDB, BroadcastChannel: Channel = globalThis.BroadcastChannel, channelName = JSON.stringify([DB_NAME,'changes',globalThis.YWIdn?.account||'',globalThis.YWIdn?.scope||'']) } = {}) {
     if (!idb) throw new ThemeStorageError('UNSUPPORTED', '此瀏覽器沒有 IndexedDB；可先匯出救援 JSON');
     this.idb = idb; this.db = null; this.channel = Channel ? new Channel(channelName) : null; this.listeners = new Set(); this.openPromise = null;
     if (this.channel) this.channel.onmessage = event => { for (const listener of this.listeners) listener(event.data); };
@@ -147,12 +147,24 @@ export class ThemeRepository {
     for (const [path, blob] of contents.files) assets[path] = new Uint8Array(await blob.arrayBuffer());
     return { ...contents.options, assets };
   }
-  async commitActivation({ activationId, active, lastKnownGood }) {
+  async discardActivation(activationId) {
+    return this.tx(['settings'], 'readwrite', '取消啟用', async tx => {
+      const store = tx.objectStore('settings');
+      const pending = await request(store.get('pending'));
+      if (pending?.value?.activationId === activationId) await request(store.delete('pending'));
+    });
+  }
+  async commitActivation({ activationId, active, lastKnownGood, signal }) {
     return this.tx(['settings'], 'readwrite', '提交主題啟用', async tx => {
       const store = tx.objectStore('settings'), now = new Date().toISOString();
+      const pending = await request(store.get('pending'));
+      if (signal?.aborted || pending?.value?.activationId !== activationId)
+        throw new ThemeStorageError('CONFLICT', '啟用已取消或其他分頁已選取新的主題');
       await request(store.put({ key: 'active', value: safeClone(active), activationId, updatedAt: now }));
       await request(store.put({ key: 'lastKnownGood', value: safeClone(lastKnownGood), activationId, updatedAt: now }));
-      await request(store.delete('pending')); return active;
+      await request(store.delete('pending'));
+      if (signal?.aborted) throw new ThemeStorageError('ABORTED', '啟用已取消');
+      return active;
     });
   }
   onChange(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
