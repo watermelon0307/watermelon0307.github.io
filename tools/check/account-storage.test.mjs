@@ -150,6 +150,26 @@ assert.equal(alt.YWIdn.exportLocal(main)['warmth.notes'],'甲的便箋');
 assert.equal(alt.YWIdn.exportLocal(side)['warmth.notes'],'小號的便箋');
 assert.deepEqual(await dbNames(alt),['anima']);
 assert.equal(alt.indexedDB.open('anima'),'anima~'+side);
+// A local-only profile predating the first login cannot be reassigned to
+// that account. Subsequent guest and authenticated data both survive reloads.
+const visitor=makeStorage();
+const anon=visitor.open();
+anon.localStorage.setItem('warmth.notes','匿名便箋');
+anon.sessionStorage.setItem('warmth.memory.char','匿名角色');
+anon.indexedDB.open('anima');
+visitor.auth(userA);
+anon.localStorage.setItem('yw.idn',JSON.stringify(identity(userB)));
+const signed=visitor.open();
+assert.equal(signed.YWIdn.state(),null);
+assert.equal(signed.localStorage.getItem('warmth.notes'),null);
+assert.equal(signed.sessionStorage.getItem('warmth.memory.char'),null);
+assert.deepEqual(await dbNames(signed),[]);
+signed.localStorage.setItem('warmth.notes','帳號專用');
+visitor.auth('');
+assert.equal(visitor.open().localStorage.getItem('warmth.notes'),'匿名便箋');
+assert.deepEqual(await dbNames(visitor.open()),['anima']);
+visitor.auth(userA);
+assert.equal(visitor.open().localStorage.getItem('warmth.notes'),'帳號專用');
 const migration=makeStorage();
 migration.entries.set('warmth.cloud.sync',JSON.stringify({uid:userA}));
 migration.entries.set('warmth.notes','最初的存檔');

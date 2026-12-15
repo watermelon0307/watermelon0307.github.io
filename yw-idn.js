@@ -35,6 +35,9 @@
   // The original owner keeps the original keys and DB names. Bind once, never
   // copy private data between accounts, and keep the binding across sign-out.
   var OWNER = '__warmth_origin_owner_v1';
+  // A non-account sentinel (slash is not a valid account id) keeps an existing
+  // local-only profile intact after the first sign-in and subsequent sign-out.
+  var LOCAL_OWNER = 'local/guest';
   var ACCOUNT_SHARED = /^(yw\.idn|warmth\.(coins$|coinlog$|owned$|acct\.|cloud\.(on|asked|optout)$)|yw_call_)/;
   function readObject(k) { try { return JSON.parse(rGet(k) || 'null'); } catch (e) { return null; } }
   function validId(id) { return typeof id === 'string' && /^[a-zA-Z0-9_.@+-]{1,180}$/.test(id) ? id : ''; }
@@ -51,22 +54,22 @@
   function token() { var s=auth(); return s && validId(s.user && s.user.id)===account && s.access_token || ''; }
   function originalOwner() {
     try {
-      var original=validId(rGet(OWNER));
-      if (original) return original;
+      var original=rGet(OWNER);
+      if (original===LOCAL_OWNER) return '';
+      if (original!=null) return validId(original) || null;
       // A restored session may have changed before the app script runs.
       var sync=readObject('warmth.cloud.sync'), state=readObject('yw.idn');
       var prior=validId(sync && sync.uid) || validId(state && state.acct) ||
         validId(rGet('warmth.cloud.on')) || mirrorUser() || account;
-      if (prior) {
-        rSet(OWNER,prior);
-        return validId(rGet(OWNER)) || null;
-      }
-      return '';
+      rSet(OWNER,prior || LOCAL_OWNER);
+      var confirmed=rGet(OWNER);
+      return confirmed===LOCAL_OWNER?'':(validId(confirmed) || null);
     } catch (e) { return null; } // Can't establish ownership. Leave old data untouched.
   }
   var original=originalOwner();
-  var partition=original===account?'':(account?'u-'+encodeURIComponent(account):'guest');
-  var accountPrefix=partition?'acct:'+partition+':':'';
+  function partitionOf(id) { return original===id?'':(id?'u-'+encodeURIComponent(id):'guest'); }
+  function prefixOf(part) { return part?'acct:'+part+':':''; }
+  var partition=partitionOf(account),accountPrefix=prefixOf(partition);
   function accountKey(k) { return ACCOUNT_SHARED.test(k) ? accountPrefix+k : k; }
   var SKEY=accountKey('yw.idn');
   function readState() {
@@ -168,6 +171,17 @@
     k=String(k);
     if (reserved(k)) return;
     invalidate();
+    // The login page may receive the identity list before it navigates to
+    // the signed-in page. Only the matching account can receive it.
+    if (this===LS && k==='yw.idn' && !account) {
+      var signed=sessUser();
+      if (signed) {
+        var st;
+        try { st=JSON.parse(v); } catch { return; }
+        if (st && st.acct===signed) return oSet.call(this,prefixOf(partitionOf(signed))+k,v);
+        return;
+      }
+    }
     return oSet.call(this,map(k,this===SS),v);
   };
   P.removeItem = function (k) {
