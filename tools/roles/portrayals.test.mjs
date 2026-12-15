@@ -30,6 +30,7 @@ runInNewContext([
 const data=ctx.shA();
 const raw=ctx.wosLibList({data});
 const seen=new Set();
+let annotated=0, unknown=0;
 for(const card of cards){
   const id=card.form?.base || card.id;
   const d=card.data;
@@ -47,17 +48,45 @@ for(const card of cards){
   const row=raw.find(r=>r.id===card.id), c=hub.fromOfficial(row);
   ctx.S.raw[c.id]=row;
   const opts={character,user:{},relations:[],rules:[],scene:'chat'};
+  const expectedAge=hub.fanAge(card.id,d.age,card.showcase.ageNote);
+  const historical=card.id==='official_daki';
+  if (card.showcase.ageNote) annotated++;
+  if (!expectedAge) unknown++;
   for(const prompt of [ctx.trialSys(c),ctx.Zl(opts),ctx.OpA(opts)]){
     for(const line of [basis,reaction,guard,d.district,d.speech.notes,...d.neverDo]){
       assert(prompt.includes(line),card.id+' 缺少 '+line);
     }
     assert.equal(prompt.split(reaction).length,2,card.id);
+    if (!d.age || historical) {
+      const age=expectedAge || '本篇歲數待核對';
+      assert.equal(prompt.split(age).length,2,card.id+' 年齡時期缺漏或重複 '+age);
+      assert(prompt.includes('未明的歲數不要推定'),card.id);
+      if(historical) assert.doesNotMatch(prompt,/年齡：13|墮姬，13歲/);
+    } else {
+      assert(!prompt.includes('未明的歲數不要推定'),card.id);
+    }
   }
   assert.equal(JSON.stringify(character),before,card.id);
   const edited=patch=>ctx.ywFanPrompt({...character,data:{...character.data,...patch}});
-  for(const key of ['persona','background','district','activeVersion'])assert(!edited({[key]:'自訂'}).direction,card.id);
+  for(const key of ['persona','background','district','activeVersion']){
+    const changed=edited({[key]:'自訂'});
+    assert(!changed.direction && !changed.ageContext,card.id);
+  }
+  assert(!edited({age:'自訂歲數'}).ageContext,card.id);
+  assert(!edited({birthday:'自訂生日'}).ageContext,card.id);
+  assert.equal(settings.data.age,d.age,card.id);
+  assert.equal(settings.data.schoolLock,d.schoolLock,card.id);
+  if(!d.age || historical) {
+    const custom={...opts,character:{...character,data:{...character.data,age:'自訂歲數'}}};
+    for(const prompt of [ctx.Zl(custom),ctx.OpA(custom)]) {
+      assert(prompt.includes('年齡：自訂歲數'),card.id);
+      assert(!prompt.includes('未明的歲數不要推定'),card.id);
+    }
+  }
   assert(!ctx.ywFanPrompt({...character,kind:'custom'}).direction);
   assert.deepEqual(edited({neverDo:['自己的界線']}).data.neverDo,['自己的界線']);
 }
 assert(seen.size>0);
+assert(annotated>0 && unknown>0);
+console.log(annotated+' 張年齡或時期說明、'+unknown+' 張歲數待核對及墮姬人類時期通過三種聊天檢查');
 console.log(seen.size+' 張二創卡的試聊、私聊、群聊、版本與自訂設定檢查通過');

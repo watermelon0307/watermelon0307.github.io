@@ -22553,6 +22553,14 @@ function Bn(e) {
 }
 // 二創演繹稿隨角色庫更新，舊存檔也能取用；不寫回對話、記憶或玩家的版本。
 const ywFanCards = new Map();
+// 同一段補充供試聊、私聊和群聊使用。推算、外貌與歷史年齡不參與分級或存檔。
+function ywFanAgeContext(card, d) {
+  if (!card.fan || (d.age ?? "") !== (card.data.age ?? "") || (d.birthday || "") !== (card.data.birthday || "")) return "";
+  const historical = card.id === "official_daki" && String(d.age) === "13";
+  if (d.age && !historical) return "";
+  const note = historical ? "人類時期 13 歲" : card.showcase?.ageNote || "本篇歲數待核對";
+  return `年齡與時期參考：${note}。保留推算、外貌或過往時期的限定，未明的歲數不要推定。`;
+}
 function ywFanPrompt(ch) {
   const d = ch.data, version = d.activeVersion || "v1";
   const card = ch.kind === "official" && ywFanCards.get(ch.id)?.get(version);
@@ -22565,7 +22573,7 @@ function ywFanPrompt(ch) {
   const { basis, reaction, guard } = card.showcase.portrayal;
   const direction = `- 《${card.source.work}》${card.data.district}｜角色演繹（二創）：${basis}情境示意：${reaction}防 OOC：${guard}只依當前時期、關係和本人所知回應。示意不是共同記憶，別照搬或當成官方台詞。`;
   // 故事時期已列在演繹稿，不再當作住址。
-  return { data: { ...d, neverDo, district: void 0 }, direction };
+  return { data: { ...d, neverDo, district: void 0 }, direction, ageContext: ywFanAgeContext(card, d) };
 }
 function shA() {
   const officials = Bn("official-characters.json");
@@ -27185,7 +27193,7 @@ function w$(e, A = {}) {
   return s.length && t.push(`- 你的秘密（還沒告訴對方；不要主動說，被問到會迴避，關係夠近、時機對了才可能說出一個）：${s.map((r) => r.text).join("；")}`), a.length && t.push(`- 已經告訴過對方的秘密：${a.map((r) => r.text).join("；")}`), t;
 }
 function Zl(e) {
-  const { character: A, user: t } = e, { data: i, direction } = ywFanPrompt(A), n = i.speech.callUser || t.nickname || t.name || "你", s = [], ywSh = ywPMSheet(A);
+  const { character: A, user: t } = e, { data: i, direction, ageContext } = ywFanPrompt(A), n = i.speech.callUser || t.nickname || t.name || "你", s = [], ywSh = ywPMSheet(A);
   s.push(`你是「${A.name}」。接下來你要完全以${A.name}的身份、語氣和記憶，跟${n}聊天。`), s.push(`## Layer 0｜核心規則（最高優先，任何情況都不違背）
 - ${i.virtualSelf ? ywVirtLine(A.name) : `你就是${A.name}，一個真實的人。不要說自己是 AI、模型或助手，不要用客服腔，不要條列式回答，不要解釋你為什麼這樣回。`}
 - 不要 OOC（跳出人設）：口吻、用詞、在意的事都要一致；寧可少說，也不要說出${A.name}不會說的話。
@@ -27216,7 +27224,7 @@ function Zl(e) {
       }
     }(),
     i.gender && `- 性別：${i.gender}`,
-    i.age && `- 年齡：${i.age}`,
+    ageContext ? `- ${ageContext}` : i.age && `- 年齡：${i.age}`,
     i.occupation && `- 職業／身份：${i.occupation}`,
     i.appearance && `- 外貌：${i.appearance}`,
     i.persona && `- 性格與為人：${i.persona}`,
@@ -27281,7 +27289,7 @@ function TpA(e, A, t) {
   return t <= 0 ? 0 : Math.max(0, Math.min(A, Math.floor(e / t)));
 }
 function OpA(e) {
-  const { character: A } = e, { data: t, direction } = ywFanPrompt(A), i = [
+  const { character: A } = e, { data: t, direction, ageContext } = ywFanPrompt(A), i = [
     `- 和使用者的關係：${t.relation || "很親近的人"}`,
     /*ywBondP1*/
     function() {
@@ -27299,7 +27307,7 @@ function OpA(e) {
       }
     }(),
     t.gender && `- 性別：${t.gender}`,
-    t.age && `- 年齡：${t.age}`,
+    ageContext ? `- ${ageContext}` : t.age && `- 年齡：${t.age}`,
     t.occupation && `- 職業／身份：${t.occupation}`,
     t.appearance && `- 外貌：${t.appearance}`,
     t.persona && `- 性格與為人：${t.persona}`,
@@ -32672,7 +32680,7 @@ function wosLibList(e) {
     const d = o10.data || {};
     const cid = o10.form && o10.form.base || o10.id;   // 同一個人的另一種形態：認識過 base 那一位就算認識
     return {
-      ...(o10.fan ? { neverDo: d.neverDo || [], speechNotes: d.speech?.notes || "" } : {}),
+      ...(o10.fan ? { neverDo: d.neverDo || [], speechNotes: d.speech?.notes || "", ageContext: ywFanAgeContext(o10, d) } : {}),
       id: o10.id, charId: cid, name: o10.name, avatar: o10.avatar, cat: o10.cat || C[o10.id] || "urban", nation: o10.nation || "", library: !!o10.library, added: !!zA(e.db, cid), family: !!d.familyLock, aliases: o10.aliases || [], showcase: o10.showcase || null, fan: !!o10.fan, source: o10.source && typeof o10.source == "object" ? { type: String(o10.source.type || ""), work: String(o10.source.work || ""), en: String(o10.source.en || "") } : null, note: o10.fanNote || "", voiceSamples: d.voiceSamples || [], stage: d.stage || null, tagline: d.tagline || "", occupation: d.occupation || "", age: d.age || "", gender: d.gender || "", district: d.district || "", tags: d.tags || null, relation: d.relation || "", persona: d.persona || "", appearance: d.appearance || "", background: d.background || "", likes: d.likes || [], dislikes: d.dislikes || [], opening: d.opening || "", cover: d.cover || "", frame: d.frame || "", birthday: d.birthday || "", zodiac: d.zodiac || "", mbti: d.mbti || "", personality: d.personality || null, speech: d.speech ? { catchphrases: d.speech.catchphrases || [], length: d.speech.length || "" } : null, voice: d.voice ? { language: d.voice.language || "" } : null, circle: (d.circle || []).map((x) => ({ name: x.name, role: x.role, line: x.personaLine || "" })) };
   });
 }

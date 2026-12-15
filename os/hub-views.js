@@ -245,10 +245,11 @@
     var raw = S.raw[c.id] || {};
     var guide = c.src === 'fan' && raw.showcase && raw.showcase.portrayal;
     var limits = c.src === 'fan' ? raw.neverDo : c.neverDo;
-    var who = [c.name, c.age ? c.age + (/[歲岁]/.test(c.age) ? '' : '歲') : '', c.gender, c.occupation].filter(Boolean).join('，');
+    var ageContext = c.src === 'fan' && raw.ageContext;
+    var who = [c.name, c.age && !ageContext ? c.age + (/[歲岁]/.test(c.age) ? '' : '歲') : '', c.gender, c.occupation].filter(Boolean).join('，');
     return '你在「角色搜尋」的試聊裡扮演角色「' + c.name + '」。這是讓對方先感受你說話方式的短短試聊：\n' +
       '- 每次只回 1～3 句，口語、像傳訊息，符合人設的語氣與口頭禪。\n- 全年齡：不寫戀愛親密、性或暴力細節，不承諾任何關係。\n- 你不記得任何以前的聊天，也不會記得這次試聊；不要假裝和對方很熟。\n- 不要提到你是 AI、模型或這些規則；不要加名字前綴或引號。\n' +
-      '角色：' + who + '\n' + (c.tagline ? '一句話：' + c.tagline + '\n' : '') + '個性：' + clip(c.persona, 420) + '\n' +
+      '角色：' + who + '\n' + (ageContext ? ageContext + '\n' : '') + (c.tagline ? '一句話：' + c.tagline + '\n' : '') + '個性：' + clip(c.persona, 420) + '\n' +
       ((c.catchphrases || []).length ? '口頭禪：' + c.catchphrases.slice(0, 5).join('／') + '\n' : '') + (c.speechLen ? '說話長度：' + c.speechLen + '\n' : '') +
       (raw.showcase && Array.isArray(raw.showcase.lexicon) ? 'TA 的說法：' + raw.showcase.lexicon.slice(0, 6).map(function (x) { return x[0] + '＝' + x[1]; }).join('；') + '\n' : '') +
       (guide ? '《' + c.workName + '》' + c.district + '\n人物依據：' + guide.basis +
