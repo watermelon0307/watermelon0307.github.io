@@ -27,8 +27,12 @@ try {
   const ready = () => page.waitForFunction(() => window.__yuwenLocal?.ok);
   await ready();
   await page.waitForFunction(()=>!!window.YWVecMemApp?.db);
-  const saves=await page.evaluate(async()=>{
-    const db=YWVecMemApp.db, raw=db.raw, proto=IDBObjectStore.prototype;
+  // 啟動工作會繼續更新主庫。用同一個 SQLite 實作和 IndexedDB 的獨立鍵，
+  // 只量一次修改的共用提交，並保留主庫同時存檔、重載後讀回的驗證。
+  const probePath='/restore-flush-test.sqlite';
+  const saves=await page.evaluate(async path=>{
+    const main=YWVecMemApp.db, db=new main.constructor(path), raw=db.raw, proto=IDBObjectStore.prototype;
+    if (!raw.key || raw.key===main.raw.key) throw new Error('存檔測試未使用獨立資料庫');
     const put=proto.put, dump=raw.db.export;
     let fail=false, writes=0, exports=0;
     await raw.flush();
@@ -47,7 +51,9 @@ try {
       const clean={writes,exports,ms:+(performance.now()-time).toFixed(1)};
       exports=writes=0;
       db.setSetting('restore-verification',{step:1});
-      await Promise.all([raw.flush(),raw.flush(),raw.flush()]);
+      const pending=[raw.flush(),raw.flush(),raw.flush()];
+      main.setSetting('restore-verification',{step:1});
+      await Promise.all([...pending,main.raw.flush()]);
       const shared={writes,exports};
       fail=true;
       db.setSetting('restore-verification',{step:2});
@@ -56,9 +62,19 @@ try {
       const dirty=raw.changed && raw.saveFailed;
       fail=false;
       await raw.flush();
-      return {clean,shared,rejected,dirty,recovered:!raw.saveFailed && !raw.changed,writes,exports};
-    } finally { proto.put=put; raw.db.export=dump; }
-  });
+      const recovered=!raw.saveFailed && !raw.changed;
+      // 尚未寫完時又修改同一庫，兩筆不同的快照都必須提交，最後一筆勝出。
+      const retry={writes,exports};
+      db.setSetting('in-flight',{step:1});
+      const first=raw.flush();
+      db.setSetting('in-flight',{step:2});
+      await Promise.all([first,raw.flush()]);
+      const successive={writes:writes-retry.writes,exports:exports-retry.exports};
+      main.setSetting('restore-verification',{step:2});
+      await main.raw.flush();
+      return {clean,shared,rejected,dirty,recovered,...retry,successive};
+    } finally { proto.put=put; raw.db.export=dump; raw.close(); }
+  },probePath);
   console.log('SQLite flush',JSON.stringify(saves));
   assert.equal(saves.clean.writes,0);
   assert.equal(saves.clean.exports,0);
@@ -66,6 +82,7 @@ try {
   assert.ok(saves.rejected && saves.dirty && saves.recovered);
   assert.equal(saves.writes,3);
   assert.equal(saves.exports,3);
+  assert.deepEqual(saves.successive,{writes:2,exports:2});
   await page.evaluate(async () => {
     const local = window.__yuwenLocal;
     await local.put('/uploads/original', Uint8Array.of(17));
@@ -75,6 +92,12 @@ try {
   await ready();
   await page.waitForFunction(()=>!!window.YWVecMemApp?.db);
   assert.equal(await page.evaluate(()=>YWVecMemApp.db.getSetting('restore-verification',{}).step),2);
+  assert.deepEqual(await page.evaluate(async path=>{
+    const db=new YWVecMemApp.db.constructor(path);
+    try {
+      return ['restore-verification','in-flight'].map(key=>db.getSetting(key,{}).step);
+    } finally { await db.raw.flush(); db.raw.close(); }
+  },probePath),[2,2]);
 
   async function restore(mode) {
     return page.evaluate(async mode => {
@@ -84,7 +107,7 @@ try {
       files.delete('/uploads/original');
       files.set('/uploads/restored', Uint8Array.of(42));
       const put = IDBObjectStore.prototype.put;
-      if (mode === 'corrupt') files.set([...files.keys()].find(k => k.startsWith('sqlite:')), Uint8Array.of(0,1));
+      if (mode === 'corrupt') files.set(YWVecMemApp.db.raw.key, Uint8Array.of(0,1));
       if (mode === 'abort') IDBObjectStore.prototype.put = function(value, key) {
         const request = put.call(this, value, key);
         if (key === '/uploads/restored') request.onsuccess = () => this.transaction.abort();
