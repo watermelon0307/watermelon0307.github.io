@@ -1,10 +1,19 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 341 人。66 張卡列單一歲數，193 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 347 人。66 張卡列單一歲數，199 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [魔法少女小圓](https://watermelon0307.github.io/roles/?work=madoka) · 6 位
+
+- **補充說明**　[鹿目圓](https://watermelon0307.github.io/roles/?work=madoka#official_madoka_madoka)　見瀧原中學二年級，約 13 至 14 歲（依學年推算）
+- **補充說明**　[曉美焰](https://watermelon0307.github.io/roles/?work=madoka#official_madoka_homura)　中二轉學生，外表約 13 至 14 歲，另有反覆經歷的時間
+- **補充說明**　[巴麻美](https://watermelon0307.github.io/roles/?work=madoka#official_madoka_mami)　見瀧原中學三年級，約 14 至 15 歲（依學年推算）
+- **補充說明**　[美樹沙耶香](https://watermelon0307.github.io/roles/?work=madoka#official_madoka_sayaka)　與小圓同班，約 13 至 14 歲（依學年推算）
+- **補充說明**　[佐倉杏子](https://watermelon0307.github.io/roles/?work=madoka#official_madoka_kyoko)　從鄰鎮來的少女，當期歲數與就學狀況未明
+- **補充說明**　[丘比](https://watermelon0307.github.io/roles/?work=madoka#official_madoka_kyubey)　非人類，無可對照的人類歲數
 
 ## [紫羅蘭永恆花園](https://watermelon0307.github.io/roles/?work=violet) · 5 位
 

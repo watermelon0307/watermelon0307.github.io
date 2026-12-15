@@ -3456,5 +3456,93 @@
       "benedict": "第 12 集・分集劇照 1"
     },
     "imageCredit": "採 2018 年電視動畫。基爾伯特停在第 8、9 集回憶的戰時，其餘四人至第 13 集航空祭。原圖取自官網分集劇照，人物資料所列年齡不一律等同畫面當期實齡"
+  },
+  "madoka": {
+    "title": "魔法少女小圓",
+    "en": "Puella Magi Madoka Magica",
+    "credit": "Magica Quartet 原作，SHAFT 製作的《始まりの物語／永遠の物語》TV Edition",
+    "author": "Magica Quartet",
+    "dialogues": true,
+    "count": 6,
+    "world": "fantasy",
+    "category": "fantasy",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "madoka",
+      "homura",
+      "mami",
+      "sayaka",
+      "kyoko"
+    ],
+    "profiles": {
+      "madoka": {
+        "cast": "悠木碧"
+      },
+      "homura": {
+        "cast": "齋藤千和"
+      },
+      "mami": {
+        "cast": "水橋香織"
+      },
+      "sayaka": {
+        "cast": "喜多村英梨"
+      },
+      "kyoko": {
+        "cast": "野中藍"
+      },
+      "kyubey": {
+        "cast": "加藤英美里"
+      }
+    },
+    "ageNotes": {
+      "madoka": "見瀧原中學二年級，約 13 至 14 歲（依學年推算）",
+      "homura": "中二轉學生，外表約 13 至 14 歲，另有反覆經歷的時間",
+      "mami": "見瀧原中學三年級，約 14 至 15 歲（依學年推算）",
+      "sayaka": "與小圓同班，約 13 至 14 歲（依學年推算）",
+      "kyoko": "從鄰鎮來的少女，當期歲數與就學狀況未明",
+      "kyubey": "非人類，無可對照的人類歲數"
+    },
+    "pending": {
+      "madoka": "官方畫面見 TV Edition 第 1 集劇照 5，待核對轉載授權",
+      "homura": "官方畫面見 TV Edition 第 1 集劇照 2，待核對轉載授權",
+      "mami": "官方畫面見 TV Edition 第 2 集劇照 5，待核對轉載授權",
+      "sayaka": "官方畫面見 TV Edition 第 4 集劇照 3，待核對轉載授權",
+      "kyoko": "官方畫面見 TV Edition 第 8 集劇照 2，待核對轉載授權",
+      "kyubey": "官方畫面見 TV Edition 第 5 集劇照 3，待核對轉載授權"
+    },
+    "stills": {
+      "madoka": {
+        "episode": 1,
+        "number": 5,
+        "url": "https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4260_photo_1759642164977255678"
+      },
+      "homura": {
+        "episode": 1,
+        "number": 2,
+        "url": "https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4260_photo_1759642161500229686"
+      },
+      "mami": {
+        "episode": 2,
+        "number": 5,
+        "url": "https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4263_photo_1760594463950884051"
+      },
+      "sayaka": {
+        "episode": 4,
+        "number": 3,
+        "url": "https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4300_photo_1761890088351342893"
+      },
+      "kyoko": {
+        "episode": 8,
+        "number": 2,
+        "url": "https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4320_photo_1764247649470854631"
+      },
+      "kyubey": {
+        "episode": 5,
+        "number": 3,
+        "url": "https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4301_photo_1762394637255377763"
+      }
+    },
+    "imageCredit": "採《始まりの物語／永遠の物語》TV Edition 的 11 集編號。麻美至第 2 集，沙耶香至第 7 集，杏子至第 8 集，其餘三人至第 10 集。可在角色資料開啟官網分集劇照，國中生的約數依學年推算"
   }
 }

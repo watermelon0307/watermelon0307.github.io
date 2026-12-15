@@ -145,3 +145,8 @@ img[src$="/avatars/persona-makoto.webp"] { object-position: center top !importan
 
 .retry { min-height: 44px; padding: 8px 16px; border-radius: 24px; border: 1px solid #58708b; background: #20354a }
 #count .retry + a { margin-inline-start: 16px; color: #bfddff; text-decoration: underline }
+.initial { display: grid; place-items: center; border-radius: 50%; aspect-ratio: 1; border: 1px solid #eac78b99; background: radial-gradient(ellipse at 36% 16%, #476787, #17273f 87%); box-shadow: inset 0 0 0 5px #16243655, 0 0 0 5px #eac78b22; color: #ffe3b4; font: 600 38px/1 "Noto Serif TC", serif }
+.cover .initial { width: min(46%, 100px); margin-bottom: 25% }
+.series .initial { margin: 0; width: min(45%, 90px) }
+#bio .initial { flex: 0 0 28%; margin: 5px }
+.still-ref { display: block; color: #bfddff; padding: 10px 0; min-height: 44px; font-size: 15px; text-decoration: underline; text-underline-offset: 4px }

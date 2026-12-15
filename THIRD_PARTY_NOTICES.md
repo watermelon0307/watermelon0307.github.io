@@ -1350,3 +1350,20 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 克勞迪亞 | /avatars/violet-claudia.jpg | [第 1 集・分集劇照 3](https://tv.violet-evergarden.jp/img/story/01/03.jpg) |
 | 嘉德麗雅 | /avatars/violet-cattleya.jpg | [第 2 集・分集劇照 5](https://tv.violet-evergarden.jp/img/story/02/05.jpg) |
 | 貝內迪克特 | /avatars/violet-benedict.jpg | [第 12 集・分集劇照 1](https://tv.violet-evergarden.jp/img/story/12/01.jpg) |
+
+## 魔法少女小圓｜《始まりの物語／永遠の物語》TV Edition
+
+[動畫官網與製作名單](https://www.madoka-magica.com/tv/#staffcast)、[六人身分、學年與配音](https://www.madoka-magica.com/tv/character/)。下列劇照和分集標示一律採用這一版的 11 集順序。麻美在第 2 集醫院結界內、沙耶香至第 7 集車站、杏子至第 8 集與小圓呼喚好友。小圓、焰、丘比至第 10 集風暴來臨。[原電視動畫分集整理](https://en.wikipedia.org/wiki/List_of_Puella_Magi_Madoka_Magica_episodes)用於交叉核對麻美車禍、杏子家族與輪迴等前史，未將精簡版的分集說明當作完整逐字稿。各自的記憶有別，未套用第 11 集的結局和其他篇章。
+
+[1 轉學生](https://www.madoka-magica.com/tv/story/?id=01)、[2 醫院](https://www.madoka-magica.com/tv/story/?id=02)、[3 代價](https://www.madoka-magica.com/tv/story/?id=03)、[4 琴聲](https://www.madoka-magica.com/tv/story/?id=4)、[5 天橋](https://www.madoka-magica.com/tv/story/?id=5)、[6 教堂](https://www.madoka-magica.com/tv/story/?id=6)、[7 車站](https://www.madoka-magica.com/tv/story/?id=7)、[8 呼喚](https://www.madoka-magica.com/tv/story/?id=8)、[9 最初的相識](https://www.madoka-magica.com/tv/story/?id=9)、[10 風暴](https://www.madoka-magica.com/tv/story/?id=10)。圓、焰與沙耶香同班，麻美高一學年，約數只作一般日本學年參照，沒有用輪迴次數給焰增齡。杏子未填具體歲數，丘比無人類年齡。主觀感受、性格詮釋及語氣為二創。
+
+©Magica Quartet/Aniplex,Madoka Project。官網列明不得擅自使用網站著作，未另行確認公開轉載授權。下表逐人註明外部劇照與分集索引，不在站內存放原圖。
+
+| 人物 | 官網分集 | 劇照原頁 |
+|---|---|---|
+| 鹿目圓 | [第 1 集](https://www.madoka-magica.com/tv/story/?id=01) | [劇照 5](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4260_photo_1759642164977255678) |
+| 曉美焰 | [第 1 集](https://www.madoka-magica.com/tv/story/?id=01) | [劇照 2](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4260_photo_1759642161500229686) |
+| 巴麻美 | [第 2 集](https://www.madoka-magica.com/tv/story/?id=02) | [劇照 5](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4263_photo_1760594463950884051) |
+| 美樹沙耶香 | [第 4 集](https://www.madoka-magica.com/tv/story/?id=4) | [劇照 3](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4300_photo_1761890088351342893) |
+| 佐倉杏子 | [第 8 集](https://www.madoka-magica.com/tv/story/?id=8) | [劇照 2](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4320_photo_1764247649470854631) |
+| 丘比 | [第 5 集](https://www.madoka-magica.com/tv/story/?id=5) | [劇照 3](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4301_photo_1762394637255377763) |

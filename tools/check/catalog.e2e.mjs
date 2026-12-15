@@ -414,6 +414,12 @@ try {
       ['official_spirited_chihiro','荻野千尋','10 歲'],
       ['official_spirited_haku','白龍','外表約 12 歲，白龍的實齡未明'],
       ['official_spirited_kaonashi','無臉男','身世及存在年數未明，沒有可換算的人類年齡'],
+      ['official_madoka_madoka','鹿目圓','見瀧原中學二年級，約 13 至 14 歲（依學年推算）'],
+      ['official_madoka_homura','曉美焰','中二轉學生，外表約 13 至 14 歲，另有反覆經歷的時間'],
+      ['official_madoka_mami','巴麻美','見瀧原中學三年級，約 14 至 15 歲（依學年推算）'],
+      ['official_madoka_sayaka','美樹沙耶香','與小圓同班，約 13 至 14 歲（依學年推算）'],
+      ['official_madoka_kyoko','佐倉杏子','從鄰鎮來的少女，當期歲數與就學狀況未明'],
+      ['official_madoka_kyubey','丘比','非人類，無可對照的人類歲數'],
       ['official_violet_violet','薇爾莉特','電視動畫初登場推定約 14 歲，出生年月不詳'],
       ['official_violet_gilbert','基爾伯特','人物資料列 29 歲，戰時回憶跨年，當幕未明說'],
       ['official_violet_claudia','克勞迪亞','人物資料列 31 歲，電視版當期未明說'],
@@ -585,7 +591,7 @@ try {
       }
       assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
       assert.equal(await page.locator('.card').count(),group.length);
-      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet'].includes(book)) {
+      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka'].includes(book)) {
         await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
         await shot('world-'+book);
       }
@@ -736,6 +742,31 @@ try {
         if (name==='白龍') assert.match(background,/記得|想起/);
         if (name==='無臉男') assert.match(background,/藥浴牌[\s\S]*青蛙[\s\S]*丸子[\s\S]*失去了借來的聲音/);
       }
+      if (book === 'madoka') {
+        const entry = list.find(c=>c.book===book && c.name===name);
+        const ref = page.locator('#bio .still-ref');
+        assert.equal(await page.locator('#bio .initial').textContent(),name[0]);
+        assert.equal(await ref.getAttribute('href'),entry.stillRef.url);
+        assert.equal(await ref.getAttribute('rel'),'noopener noreferrer');
+        assert.equal(await ref.innerText(),'官網劇照 · 第 '+entry.stillRef.episode+' 集 ↗');
+        assert.doesNotMatch(excerpt,/圓環之理|叛逆的物語|第 11 集|二創語氣|對話示例/);
+        if (name==='巴麻美') {
+          assert.match(excerpt,/TV Edition 第 2 集/);
+          assert.match(background,/車禍[\s\S]*見習[\s\S]*醫院[\s\S]*蛋糕/);
+          assert.doesNotMatch(background,/靈魂轉移|時間回溯|魔女之夜|月台/);
+        } else if (name==='美樹沙耶香') {
+          assert.match(excerpt,/TV Edition 第 7 集/);
+          assert.match(background,/小提琴[\s\S]*屋頂[\s\S]*天橋[\s\S]*仁美[\s\S]*月台/);
+          assert.doesNotMatch(background,/人魚魔女|葬禮/);
+        } else if (name==='佐倉杏子') {
+          assert.match(excerpt,/TV Edition 第 8 集/);
+          assert.match(background,/父親[\s\S]*教堂[\s\S]*天橋[\s\S]*月台[\s\S]*小圓同行/);
+          assert.doesNotMatch(background,/葬禮/);
+        } else assert.match(excerpt,/TV Edition 第 10 集/);
+        if (name==='鹿目圓') assert.match(background,/保健委員[\s\S]*唱片行[\s\S]*天橋[\s\S]*葬禮[\s\S]*避難所/);
+        if (name==='曉美焰') assert.match(background,/住院[\s\S]*魔女之夜[\s\S]*悲嘆之種[\s\S]*辮子[\s\S]*命運/);
+        if (name==='丘比') assert.match(background,/孵化者[\s\S]*靈魂寶石[\s\S]*能量[\s\S]*因果/);
+      }
       if (book === 'violet') {
         assert.doesNotMatch(excerpt,/劇場版|艾卡爾特島|郵政博物館|外傳|二創語氣|對話示例/);
         if (name === '基爾伯特') {
@@ -880,7 +911,7 @@ try {
         if (name==='蘇菲') assert.match(background,/帽子店[\s\S]*老婆婆[\s\S]*早餐[\s\S]*王宮[\s\S]*花/);
         if (name==='卡西法') assert.match(background,/契約[\s\S]*蘇菲[\s\S]*煎早餐[\s\S]*搬家/);
       }
-      if (['jjk','aot','csm','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet'].includes(book)) {
+      if (['jjk','aot','csm','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka'].includes(book)) {
         assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
         assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
         if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
@@ -957,13 +988,13 @@ try {
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
     const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯'],['霍爾','流星'],['卡西法','流星'],['宮園薰','幼年就曾聽過']]);
-    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6],['kusuri',8],['violet',5]]) {
+    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6],['kusuri',8],['violet',5],['madoka',6]]) {
       const entries = list.filter(c=>c.book===book);
       assert.equal(entries.length,count);
       for (const c of entries) {
         await page.goto(origin+'/roles/?work='+book+'&type=anime&read=story#'+c.id);
         await checkExcerpt(c.name,c.title);
-        if (['szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+        if (['szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
         await everything.click();
         await view(c.name);
         const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});

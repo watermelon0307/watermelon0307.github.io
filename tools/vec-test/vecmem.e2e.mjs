@@ -421,6 +421,11 @@ async function run(BR) {
         if(r.showcase.pendingAvatar){
           contains(r.showcase.pendingAvatar,id+' 缺圖註記');
           if(!document.querySelector('.hb-page .hb-dcov .mono') || r.avatar)errors.push(id+' 缺圖顯示');
+          if(r.showcase.stillRef){
+            const ref=active().querySelector('a.hb-story-read');
+            if(!ref || ref.href!==r.showcase.stillRef.url || !ref.relList.contains('noreferrer') ||
+              ref.target!=='_blank' || !ref.textContent.includes('第 '+r.showcase.stillRef.episode+' 集'))errors.push(id+' 官方劇照連結');
+          }
         }
         if(world && c.worlds[0]!==world)errors.push(id+' 世界觀');
         const side=id.endsWith('aot_reiner')?'left':sides?.[id.slice(('off:official_'+key+'_').length)];

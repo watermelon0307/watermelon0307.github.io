@@ -54,6 +54,11 @@ function el(tag, text, cls) {
   return node;
 }
 function avatar(c) {
+  if (!c.avatar && c.stillRef) {
+    const mark = el('span',c.name[0],'initial');
+    mark.setAttribute('aria-hidden','true');
+    return mark;
+  }
   if (!c.avatar) return el('small', '待補頭像');
   const img = el('img');
   img.alt = '';
@@ -355,6 +360,13 @@ async function route(restore, reveal = false, retry = false) {
   details.append(el('small', (c.editionTitle || c.title) + (c.edition ? ' · ' + c.edition : '') + (c.brief ? ' · 二創簡介' : ' · 二創')), name);
   if (!masked) {
     details.append(el('div', '年齡　' + (c.ageText || '本篇歲數待核對'), 'age'), tags(c.tags));
+    if (c.stillRef && /^https:\/\/www\.madoka-magica\.com\/tv\/story\/SYS\/CONTENTS\/story_\d+_photo_\d+$/.test(c.stillRef.url)) {
+      const ref = el('a', '官網劇照 · 第 ' + c.stillRef.episode + ' 集 ↗', 'still-ref');
+      ref.href = c.stillRef.url;
+      ref.target = '_blank';
+      ref.rel = 'noopener noreferrer';
+      details.append(ref);
+    }
   }
   if (c.edition && !guarded) {
     const count = group.filter(p => p.book === c.book && p.edition === c.edition).length;
