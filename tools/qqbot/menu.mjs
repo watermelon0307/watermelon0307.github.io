@@ -1,11 +1,12 @@
+import {angelPanel,angelBtn,turnKeys,usablePanelButton,occasion,angelDay} from './panels.mjs';
 import {norm} from '../../qqbot/commands.mjs';
 
-// Buttons are QQ type 2 commands. All actions return through normal routing.
+// QQ interactions and command buttons both return through normal routing.
 const pages=[
-  ['今日精選','簽到','今日運勢','角色資料','角色列表','遊戲大廳','學習'],
-  ['角色時光','角色心情','角色日記','角色世界書','今日人設','今日身份','趣味稱號'],
-  ['遊戲與學習','猜動漫','猜角色','排行榜','錯題本','學習報告','今日運勢'],
-  ['我的餘溫','我的','背包','成就','設定','狀態','幫助']
+  ['今日精選','簽到','今日運勢','吃什麼','天氣','新人旅程','學習'],
+  ['角色時光','角色列表','角色資料','角色世界書','表情','音樂','寵物'],
+  ['遊戲與學習','遊戲大廳','排行榜','學習','錯題本','學習報告','認識大家'],
+  ['個人中心','我的','每日任務','主題','使用記錄','設定','幫助']
 ];
 export function menuIntent(input,previous){
   const q=norm(input).replace(/^[\/]/,'').replace(/\s+/g,'').replace(/[?!。]+$/,'').replaceAll('页','頁');
@@ -17,22 +18,18 @@ export function menuIntent(input,previous){
   return match?'/菜單 '+(match[1]||1):input;
 }
 
-export function rolePanel(role,page=1,welcome=false){
-  const [title,...items]=pages[page-1];
-  const speaker=role?.name||'餘溫';
-  const heading=welcome?'大家好，我是'+speaker+'！':speaker+'  ·  '+title+'   '+page+'/'+pages.length;
-  const intro=welcome?'很高興加入這裡！想聊天就 @ 我，傳「菜單」看看能玩什麼。':'';
-  const buttons=welcome?['菜單']:items;
-  const lines=welcome?[intro,'/菜單']:Array.from({length:3},(_,i)=>buttons.slice(2*i,2*i+2).map(x=>'/'+x).join('　 ·　 '));
-  if(!welcome)lines.push('翻頁請傳 /菜單 '+(page%pages.length+1)+'　·　/幫助');
-  const button=(label,command=label)=>({
-    id:'w'+page+'-'+(buttons.includes(command)?buttons.indexOf(command):'p'+command.slice(-1)),render_data:{label,visited_label:label,style:1},
-    action:{type:2,permission:{type:2},data:'/'+command,enter:true,unsupport_tips:'請傳送 /'+command}
-  });
-  const rows=[];
-  for(let i=0;i<buttons.length;i+=2)rows.push({buttons:buttons.slice(i,i+2).map(x=>button(x))});
-  if(!welcome)rows.push({buttons:[button('上一頁','菜單 '+(page===1?pages.length:page-1)),button('下一頁','菜單 '+(page%pages.length+1))]});
-  const portrait=/^\/avatars\/[a-zA-Z0-9_-]+\.(?:png|webp|jpe?g)$/.test(role?.avatar)?'![#144px #144px](https://watermelon0307.github.io'+role.avatar+')':'';
-  return {text:[heading,...lines].join('\n'),keyboard:{content:{rows}},
-    markdown:['# '+heading,portrait,...lines].filter(Boolean).join('\r')};
+const menuLabels={我的:'個人檔案',設定:'偏好設定',幫助:'幫助中心',學習:'語言學習',表情:'表情工坊',音樂:'音樂中心',寵物:'寵物中心',主題:'主題工坊',角色列表:'選擇角色',吃什麼:'美食助手',簽到:'每日簽到',天氣:'天氣預報',管理面板:'群管理'};
+export function rolePanel(role,page=1,welcome=false,opts={}){
+  const {group=false,trusted=false,theme,pol,services={},now=Date.now(),callback=false}=opts;
+  const [title,...items]=pages[page-1]||pages[0];
+  const speaker=role?.name||'Angel';
+  if(welcome)return angelPanel({title:'大家好，我是'+speaker+'！',body:'很高興加入這裡！想聊天就 @ 我，傳「菜單」看看能玩什麼。',kind:'welcome',group:true,callback,theme,buttons:[angelBtn('開啟菜單','菜單',{primary:true})]});
+  if(!group&&page===1)items[4]='MCP';
+  if(!group&&page===3)items[5]='工作流';
+  if(group&&trusted&&page===3)items[5]='管理面板';
+  const keys=items.map(k=>angelBtn(menuLabels[k]||k,k,{admin:k==='管理面板'}))
+    .filter(b=>usablePanelButton(b,group,trusted,pol,services));
+  const greeting=occasion(angelDay(now))||['今天想做點什麼？','挑個角色聊聊，或換一種心情。','挑戰一局，或練習一門語言。','在這裡查看進度，調整你的偏好。'][page-1];
+  return angelPanel({title:speaker+'  ·  '+title+'   '+page+'/'+pages.length,
+    body:greeting,group,callback,theme,buttons:[...keys,...turnKeys(page,pages.length)]});
 }

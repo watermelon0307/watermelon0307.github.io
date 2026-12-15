@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {existsSync} from 'node:fs';
+import {deskDefaults,buttonIndex} from './concierge.mjs';
+import {angelThemes} from './panels.mjs';
 import {html} from './build.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const executablePath=process.env.CHROMIUM_PATH||(!existsSync(chromium.executablePath())&&existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined);
@@ -12,7 +14,7 @@ page.setDefaultTimeout(5500);
 page.on('pageerror',e=>issues.push(e.message));
 const shot=async name=>{if(process.env.QQ_SHOTS)await page.screenshot({path:process.env.QQ_SHOTS+'/'+name+'.png',fullPage:true})};
 const fitted=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-let account={};
+let account={},desk=deskDefaults();
 try{
   await page.addInitScript(()=>{window.__wc={base:location.origin+'/relay'}});
   await page.route('**/*',route=>{
@@ -23,7 +25,12 @@ try{
         const data=route.request().postDataJSON();
         if(data?.app)account={app:data.app,role:data.role,callback:'https://gate.test/qq/example',link:{enabled:false}};
         if(typeof data?.background==='boolean')account.link={enabled:data.background,online:data.background,lastAck:Date.now()};
-        if(data?.groupMode){account.groupMode=data.groupMode;account.welcome=data.welcome}
+        if(data?.deskTag){
+          assert.equal(data.deskTag,'0123456789');
+          if(data.desk){assert.deepEqual(data.original,desk);desk=data.desk}
+          return route.fulfill({json:{desk,labels:buttonIndex,themes:angelThemes}});
+        }
+        if(data?.groupMode){account.cards=data.cards;account.groupMode=data.groupMode;account.welcome=data.welcome}
         if(data?.topicTag)account.groupsSeen[0].topics=data.topics;
         if(account.app){
           account.chat=true;
@@ -81,6 +88,17 @@ try{
   await page.getByText('上次收到未 @ 訊息',{exact:false}).waitFor();
   await fitted();
   assert.equal(await page.isChecked('#welcome'),false);
+  assert.ok(await page.isChecked('#cards'));
+  await page.click('#deskEditor summary');await page.click('#loadDesk');
+  await page.waitForSelector('#deskHost');
+  assert.equal(await page.inputValue('#deskHost'),'Angel');
+  await page.fill('#deskHost','星澄');await page.selectOption('#deskTheme','stars');
+  await page.check('#deskEnabled');await fitted();
+  page.once('dialog',d=>d.accept());await page.click('#saveDesk');
+  await page.getByText('已儲存到群組 0123456789').waitFor();
+  assert.equal(desk.host,'星澄');assert.equal(desk.theme,'stars');assert.equal(desk.enabled,true);
+  await page.setViewportSize({width:390,height:844});await fitted();await shot('reception');
+  await page.uncheck('#cards');
   await page.check('#welcome');
   await page.selectOption('#groupMode','mentions');
   await page.click('#saveGroup');
@@ -90,6 +108,7 @@ try{
   await page.reload();
   await page.waitForSelector('#groupMode');
   assert.equal(await page.inputValue('#groupMode'),'mentions');
+  assert.equal(await page.isChecked('#cards'),false);
   assert.ok(await page.isChecked('#welcome'));
   await page.getByRole('button',{name:'停止主動開話題'}).click();
   await page.getByRole('button',{name:'啟用主動開話題'}).waitFor();

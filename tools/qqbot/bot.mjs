@@ -1,3 +1,8 @@
+import {angelPanel,angelDay,safeArt,panelCommand,allowedTap,angelClean,angelBtn,homeBtn} from './panels.mjs';
+import {studioParse,studioDispatch,studioDecorate} from './studio.mjs';
+import {deskFor} from './concierge.mjs';
+import {receiveMember,receptionAccess,groupDetails,ackAngel,weatherCard,receptionTick} from './arrival.mjs';
+import {memberEvents} from './groups.mjs';
 import {menuIntent,rolePanel} from './menu.mjs';
 import {currentProfile} from './profiles.mjs';
 import {checkedDialogue,localChat,qqIntent,roleMessages,signedChat,followTopic} from './chat.mjs';
@@ -136,7 +141,11 @@ async function drain(store,key,user,cfg,env,lib){
       const current=(await store.get('account')).value;
       if(current?.hook!==cfg.hook||(t.route.group&&groupMode(current)==='off'))continue;
       if(result&&t.route.directAnswer)t.route.chatId=t.id;
-      accepted=await sendReply(store,key,user,cfg,t.route,result?.text||notice||'目前無法完成回覆，請稍後再試。',t.route.directAnswer?1:2,result?.media);
+      if(!result){
+        t.route.panel=angelPanel({title:'這次沒有完成',body:notice||'服務暫時未回應，請稍後再試。',theme:person.theme,
+          buttons:[angelBtn('查看狀態','狀態'),...(t.route.directAnswer?[angelBtn('重新提問','聊天 ',{input:true})]:[]),homeBtn()]});
+      }
+      accepted=await sendReply(store,key,user,cfg,t.route,result?.text||t.route.panel.text,t.route.directAnswer?1:2,result?.media);
     }
   }
   return accepted;
@@ -152,10 +161,14 @@ function decodeEvent(event,cfg){
   const user=click?(group?d.group_member_openid:d.user_openid):(group?d.author?.member_openid:d.author?.user_openid);
   if(!unguessable(user)||!d.id||typeof d.id!=='string')return;
   const meta=inGroup&&!click?groupText(event,cfg):{direct:true,text:click?d.data?.resolved?.button_data:d.content};
-  if(click&&!parse(meta.text))return;
+  if(click){
+    const command=panelCommand(meta.text);
+    if(!event.id||![11,12].includes(d.type)||d.application_id&&String(d.application_id)!==cfg.app||!command||!allowedTap(command))return;
+    meta.text=command;
+  }
   const value=String(meta.text||'').trim();
   if(inGroup&&!meta.direct&&!value)return;
-  return {...meta,user,group,id:d.id,eventId:click?event.id:null,text:value.slice(0,1800)||(d.attachments?.length?'[圖片]':'/菜單')};
+  return {...meta,user,group,id:d.id,eventId:click?(event.id||d.id):null,text:value.slice(0,1800)||(d.attachments?.length?'[圖片]':'/菜單')};
 }
 
 async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
@@ -167,19 +180,29 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
     if(e.group&&!addressed(e,cfg,s,e.user,lib,e.now)){reply=null;return}
     const service=servicesFor(cfg,env,s.account);
     if(route&&!e.group)service.code=code;
+    if(route)Object.assign(service,{dispatch:studioDispatch,lookup:studioParse,callback:e.callback});
     const last=s.people?.[e.user]?.menu;
     const page=last&&e.now-last.at<300000?last.page:0;
     const text=e.group&&plainCheck(e.text)?'/狀態':menuIntent(qqIntent(e.text),page);
     reply=play(s,{...e,text},lib,service);
-    if(route&&reply?.text?.startsWith('餘溫 WARMTH · 24 個入口')&&parse(text)?.name==='菜單'){
-      const p=s.people[e.user],index=Number(parse(text).arg);
+    const trusted=e.role==='admin'||e.role==='dev';
+    if(route&&reply?.action?.name==='菜單'){
+      const p=s.people[e.user],index=Number(reply.action.arg);
       const page=Number.isInteger(index)&&index>=1&&index<=4?index:1;
       p.menu={page,at:e.now};
-      reply.panel=rolePanel(lib.roles.find(r=>r.id===p.role),page);
+      reply.panel=rolePanel(lib.roles.find(r=>r.id===p.role),page,false,{group:!!e.group,trusted,pol:s.policy,
+        services:service,now:e.now,theme:p.theme||deskFor(s).theme,callback:e.callback});
       reply.text=reply.panel.text;
     }
     if(e.group&&reply&&parse(text)?.name==='狀態'&&reply.text.startsWith('餘溫在線')){
-      reply.groupState={quiet:!!s.policy.quiet};
+      reply.groupState={summary:reply.text,quiet:!!s.policy.quiet};
+    }
+    if(reply?.action&&!reply.panel){
+      const n=reply.action.name,arg=reply.action.arg;
+      if(e.group&&n==='生日祝福'&&s.people[e.user]?.bday)reply.birthdays=true;
+      if(e.group&&['歡迎開啟','歡迎關閉'].includes(n))reply.incoming=!!s.reception?.enabled;
+      reply.panel=studioDecorate({s,p:s.people[e.user],e,n,arg,today:angelDay(e.now),reply,trusted,services:service,lib});
+      if(reply.panel)reply.text=reply.panel.text;
     }
     if(reply?.bind)s.challenge={digest,expires:e.now+300000};
     if(reply?.job){
@@ -187,7 +210,7 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
       const local=localChat(task,service.media);
       if(local){
         complete(s,e.user,task,local,e.now);
-        reply.text=local;delete reply.job;
+        reply.text=local;delete reply.panel;delete reply.job;
         return s;
       }
       task.requestId=requestId;
@@ -205,12 +228,23 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
   return reply;
 }
 
-async function onQQ({event,cfg,store,env},lib){
+async function onQQ({event,cfg,store,env,ctx,callbacks=false},lib){
+  if(memberEvents.includes(event.t))return receiveMember({event,cfg,store});
+
   if(lifecycle.includes(event.t)){
     const group=event.d?.group_openid;
     if(!unguessable(group))return;
     const list='groups/'+await hash(cfg.hook);
     await groupRecord(store,list,group,event.t);
+    if(event.t==='GROUP_DEL_ROBOT'){
+      const key=await spaceName(cfg,group);
+      await store.change(key,s=>{
+        if(!s)return;
+        delete s.angelQueue;delete s.reception;
+        for(const p of Object.values(s.people||{}))delete p.bday;
+        return s;
+      });
+    }
     if(event.t==='GROUP_ADD_ROBOT'&&cfg.welcome===true&&groupMode(cfg)!=='off'&&
       typeof event.id==='string'&&event.id.length>0&&event.id.length<=512){
       const key=await spaceName(cfg,group);
@@ -223,19 +257,31 @@ async function onQQ({event,cfg,store,env},lib){
       if(!reserved)return;
       const current=(await store.get('account')).value;
       if(current?.hook!==cfg.hook||!current.welcome||groupMode(current)==='off')return;
-      const panel=rolePanel(lib.roles.find(r=>r.id===current.role),1,true);
+      const panel=rolePanel(lib.roles.find(r=>r.id===current.role),1,true,{callback:callbacks});
       return sendReply(store,key,null,current,{group,eventId:event.id,panel},panel.text,1);
     }
     return;
   }
-  const d=decodeEvent(event,cfg);if(!d)return;
+  const d=decodeEvent(event,cfg);
+  if(event.t==='INTERACTION_CREATE'&&[11,12].includes(event.d?.type)){
+    const ack=ackAngel(cfg,event.d.id,d?0:1);
+    if(ctx?.waitUntil)ctx.waitUntil(ack);else await ack;
+  }
+  if(!d)return;
   const key=await spaceName(cfg,d.group,d.user);
   const scoped=async id=>'u'+(await hash(key+':'+id)).slice(0,32);
   const user=await scoped(d.user),target=unguessable(d.target)?await scoped(d.target):null;
   const grants=JSON.parse(env.QQ_GRANTS||'{}');
-  const role=grants.developers?.includes(d.user)?'dev':d.group&&grants.groups?.[d.group]?.includes(d.user)?'admin':'user';
+  const role=grants.developers?.includes(d.user)?'dev':d.group&&(grants.groups?.[d.group]?.includes(d.user)||
+    event.t!=='INTERACTION_CREATE'&&['owner','admin'].includes(event.d.author?.member_role))?'admin':'user';
   const route={id:d.id,user:d.user,group:d.group,eventId:d.eventId};
-  const e={...d,user,target,id:await hash(d.id),role,now:Date.now()};
+  const a=event.d.author;
+  const e={...d,user,target,id:await hash(d.id),role,now:Date.now(),callback:callbacks,
+    nick:angelClean(a?.member_nickname||a?.username,24),avatar:safeArt(a?.avatar),
+    attachedArt:safeArt(event.d.attachments?.[0]?.url),birthdayUser:d.user};
+  const reception=d.group&&studioParse(d.text)?.name;
+  if(reception==='歡迎預覽')Object.assign(e,await groupDetails(cfg,d.group));
+  if(reception==='歡迎設定'&&role!=='user')e.access=await receptionAccess(cfg,d.group);
   const reply=await applyCommand(store,key,cfg,env,lib,e,route);
   const list=d.group?'groups/'+await hash(cfg.hook):null;
   if(!reply){
@@ -246,11 +292,19 @@ async function onQQ({event,cfg,store,env},lib){
     return;
   }
   if(d.group){
-    const rows=await groupRecord(store,list,d.group,event.t,e.now,d.direct);
-    if(reply.groupState)reply.text+='\n群組代碼 '+await groupTag(d.group)+'\n'+
+    const rows=await groupRecord(store,list,d.group,event.t,e.now,d.direct,reply);
+    if(reply.groupState)reply.text=(reply.groupState.summary||reply.text)+'\n群組代碼 '+await groupTag(d.group)+'\n'+
       groupStatus(cfg,rows?.find(r=>r.group===d.group),d.direct,reply.groupState.quiet);
+    if(reply.groupState&&reply.panel){
+      reply.panel=angelPanel({title:'系統狀態',body:reply.text,theme:reply.panel.theme,buttons:[angelBtn('刷新','狀態'),homeBtn()],group:true,callback:callbacks});
+      reply.text=reply.panel.text;
+    }
     console.info('qq-link group-in');
     if(event.t==='GROUP_MESSAGE_CREATE'&&!d.direct)console.info('qq-link group-plain-matched');
+  }
+  if(reply.city){
+    reply.panel=angelPanel({...await weatherCard(reply.city),theme:reply.panel?.theme,callback:callbacks,group:!!d.group});
+    reply.text=reply.panel.text;
   }
   if(reply.panel)route.panel=reply.panel;
   await record(cfg,store,route,reply,event.d.attachments);
@@ -304,7 +358,7 @@ async function appRequest(req,env,ctx,lib,auth){
   return out(reply.text);
 }
 export function start(html,lib,auth){
-  const cloud=(store,dispatch,env,ctx)=>background(store,dispatch,env,ctx,cfg=>openTopic(store,cfg,env,lib));
+  const cloud=(store,dispatch,env,ctx)=>background(store,dispatch,env,ctx,cfg=>Promise.all([openTopic(store,cfg,env,lib),receptionTick(store,cfg)]));
   return handler(html,event=>onQQ(event,lib),(req,env,ctx)=>appRequest(req,env,ctx,lib,auth),lib.roles,foreground,cloud);
 }
 

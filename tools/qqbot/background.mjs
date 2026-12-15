@@ -1,4 +1,4 @@
-import {isQQEvent} from './groups.mjs';
+import {isQQEvent,qqBase,angelIntents} from './groups.mjs';
 import {linkEnabled,linkKey,randomId} from './gateway.mjs';
 import {connectQQ} from './foreground.mjs';
 
@@ -19,6 +19,9 @@ export async function background(store,dispatch,env,ctx,topics){
   });
   if(!lease)return new Response(null,{status:204});
   if(topics)ctx.waitUntil(topics(cfg).catch(()=>console.warn('qq-link topic-failed')));
+  let intents=lease.retryIntentsAfter>start&&lease.intents?lease.intents:angelIntents;
+  // RESUME retains the old intents. Re-identify on an upgrade, once.
+  if(lease.intents!==intents){lease.sid=null;lease.seq=null}
   let canceled=false,disconnect,delay,release;
   function stop(){
     canceled=true;
@@ -50,6 +53,12 @@ export async function background(store,dispatch,env,ctx,topics){
         clearInterval(heartbeat);clearTimeout(hello);
         try{ws.close(1000,'end')}catch{}
         if(!ready&&resume||reason==='invalid'){lease.sid=null;lease.seq=null}
+        if(!ready&&!resume&&intents!==qqBase&&/^(invalid|closed-(4013|4014|4914|4915))$/.test(reason)){
+          intents=intents===angelIntents?qqBase|(1<<26):qqBase;
+          lease.retryIntentsAfter=Date.now()+6*3600000;
+          lease.sid=null;lease.seq=null;
+          console.warn('qq-link reduced-intents');
+        }
         resolve(reason);
       };
       disconnect=end;
@@ -63,7 +72,7 @@ export async function background(store,dispatch,env,ctx,topics){
           if(event.op===10&&!heartbeat){
             const credential='QQBot '+token;
             ws.send(JSON.stringify(resume?{op:6,d:{token:credential,session_id:lease.sid,seq}}:
-              {op:2,d:{token:credential,intents:1<<25,shard:[0,1]}}));
+              {op:2,d:{token:credential,intents,shard:[0,1]}}));
             heartbeat=setInterval(()=>{
               if(waiting)return end('heartbeat');
               waiting=true;
@@ -80,12 +89,13 @@ export async function background(store,dispatch,env,ctx,topics){
             if(event.t==='READY')lease.sid=event.d?.session_id||null;
             lease.seq=seq;lease.lastReady=Date.now();
             console.info('qq-link '+event.t);
-            await save({ready:true,sid:lease.sid,seq,lastReady:lease.lastReady,error:null});
+            console.info(intents===angelIntents?'qq-link panels-members':intents===qqBase?'qq-link panels-basic':'qq-link panels-buttons');
+            await save({intents,retryIntentsAfter:lease.retryIntentsAfter||0,ready:true,sid:lease.sid,seq,lastReady:lease.lastReady,error:null});
           }else if((ready||resume)&&event.op===0&&isQQEvent(event.t)){
             const fresh=await current();
             if(!fresh||done||canceled||Date.now()>=until)return end('stop');
             // Replayed events use the same message ID and the same atomic deduplication as Webhook.
-            const job=dispatch({event,cfg:fresh,store,env,ctx});
+            const job=dispatch({event,cfg:fresh,store,env,ctx,callbacks:!!(intents&(1<<26))});
             ctx.waitUntil(job.then(accepted=>{
               if(accepted!=null)console.info('qq-link '+(event.t.startsWith('GROUP_')?'group-':'')+(accepted?'replied':'delivery-failed'));
             }).catch(()=>console.warn('qq-link dispatch-failed')));

@@ -4,7 +4,10 @@ import {norm} from '../../qqbot/commands.mjs';
 export const groupModes=['natural','mentions','all','off'];
 export const groupEvents=['GROUP_AT_MESSAGE_CREATE','GROUP_MESSAGE_CREATE'];
 export const lifecycle=['GROUP_ADD_ROBOT','GROUP_DEL_ROBOT','GROUP_MSG_RECEIVE','GROUP_MSG_REJECT'];
-export const isQQEvent=t=>t==='C2C_MESSAGE_CREATE'||groupEvents.includes(t)||lifecycle.includes(t);
+export const qqBase=1<<25;
+export const angelIntents=qqBase|(1<<24)|(1<<26);
+export const memberEvents=['GROUP_MEMBER_ADD','GROUP_MEMBER_REMOVE'];
+export const isQQEvent=t=>memberEvents.includes(t)||t==='INTERACTION_CREATE'||t==='C2C_MESSAGE_CREATE'||groupEvents.includes(t)||lifecycle.includes(t);
 export const groupMode=cfg=>groupModes.includes(cfg.groupMode)?cfg.groupMode:'natural';
 const asId=m=>m?.member_openid||m?.id||m?.user_openid;
 const standardName=t=>norm(t).replaceAll('爱','愛').replaceAll('酱','醬').replace(/[\s\u200B-\u200D\uFEFF]/g,'');
@@ -77,14 +80,14 @@ export function rememberAnswer(s,user,response,at,chatId){
     s.people[user].qqLastAnswer=at;
     s.people[user].qqLastChat=chatId;
   }
-  const ids=[response?.id,response?.msg_idx,...indices(response,'msg_idx')].map(replyIndex).filter(x=>x&&x.length<=256);
+  const ids=[response?.id,response?.msg_idx,response?.ext_info?.ref_idx,...indices(response,'msg_idx')].map(replyIndex).filter(x=>x&&x.length<=256);
   s.qqReplies=[...(s.qqReplies||[]).filter(r=>at-r.at<86400000),...ids.map(id=>({id,at}))].slice(-24);
   return s;
 }
 
 // Keep a separate encrypted registry for permission signals and topic timers.
 // Never add a group just because an unrelated conversation was delivered.
-export async function groupRecord(store,key,group,type,at=Date.now(),direct=true){
+export async function groupRecord(store,key,group,type,at=Date.now(),direct=true,flags={}){
   const tag=await groupTag(group);
   return store.change(key,(rows=[])=>{
     const active=rows.filter(row=>row.group!==group);
@@ -92,6 +95,8 @@ export async function groupRecord(store,key,group,type,at=Date.now(),direct=true
     const row=rows.find(x=>x.group===group)||{group,tag,topics:false};
     if(type==='GROUP_MSG_REJECT'){row.blocked=true;row.topics=false}
     if(type==='GROUP_MSG_RECEIVE')row.blocked=false;
+    if(flags.birthdays){row.birthdays=true;delete row.birthdayChecked}
+    if(flags.incoming!==undefined)row.incoming=flags.incoming;
     row.seen=at;
     if(groupEvents.includes(type))row.received=at;
     if(type==='GROUP_MESSAGE_CREATE')row.regular=at;
@@ -116,7 +121,7 @@ export function groupStatus(cfg,row,direct,quiet){
   const label={natural:'自然接話',mentions:'只回應 @',all:'回覆每則群訊息',off:'群聊已關閉'}[mode];
   const delivery=!direct?'已收到這則未 @ 的訊息。':row?.plain?
     '上次收到未 @ 訊息 · '+new Date(row.plain+28800000).toISOString().slice(5,16).replace('T',' ')+ '（台北）':
-    '尚未確認收到未 @ 訊息。請群主在 QQ 群成員列表點我 → 右上角設定 →「机器人可获取的群聊消息范围」→「获取群内全部消息」。';
+    '尚未確認收到未 @ 訊息。若群主能在 QQ 的機器人設定找到「机器人可获取的群聊消息范围」，可查看「获取群内全部消息」。沒有此選項時請用 @ 或按鈕。';
   const hint=quiet?'本群開啟了安靜模式。':mode==='mentions'?'請管理員在餘溫切換到「自然接話」。':
     direct?'不用 @，直接傳「免@測試」即可檢查。':'';
   return [label+' · '+delivery,hint].filter(Boolean).join('\n');

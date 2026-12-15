@@ -6,7 +6,11 @@ export async function qqSend(cfg,route,text,seq=1,media){
     const r=await fetch(host+path,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),
       headers:{'Content-Type':'application/json',Authorization:'QQBot '+await access(cfg,!retry)},body:JSON.stringify(body)});
     if(r.status===401&&retry)return post(path,body,false);
-    if(!r.ok)throw Object.assign(Error('QQ delivery unavailable'),{status:r.status});
+    if(!r.ok){
+      let code;
+      try{code=Number((await r.json()).code)}catch{}
+      throw Object.assign(Error('QQ delivery unavailable'),{status:r.status,code});
+    }
     return r.json();
   }
   const payload={msg_type:0,msg_seq:seq,content:text};
@@ -21,10 +25,11 @@ export async function qqSend(cfg,route,text,seq=1,media){
     payload.msg_type=7;payload.media={file_info:file.file_info};delete payload.content;
   }
   if(route.panel&&!media){
-    const {keyboard,markdown}=route.panel;
+    const {keyboard,ordinary,markdown,shortMarkdown}=route.panel;
     const attempts=[];
-    if(cfg.images)attempts.push({...payload,content:undefined,msg_type:2,markdown:{content:markdown},keyboard});
-    attempts.push({...payload,keyboard});
+    if(cfg.cards!==false&&markdown)attempts.push({...payload,content:undefined,msg_type:2,markdown:{content:markdown,force_verify_image_resource:true},keyboard});
+    if(cfg.cards!==false&&shortMarkdown?.includes('<qqbot-at-user'))attempts.push({...payload,content:undefined,msg_type:2,markdown:{content:shortMarkdown},keyboard:ordinary});
+    if(keyboard)attempts.push({...payload,keyboard:ordinary||keyboard});
     for(const card of attempts){
       try{
         const sent=await post('/messages',card);
@@ -32,7 +37,7 @@ export async function qqSend(cfg,route,text,seq=1,media){
         return sent;
       }catch(e){
         // Only retry a rejected format. Timeouts may already have delivered.
-        if(![400,403,422].includes(e.status))throw e;
+        if(![400,403,422].includes(e.status)||e.code&&![40034029,40034106,40034108,40034109,40034124,40034127,40054007,40054010].includes(e.code))throw e;
       }
     }
     console.info('qq-link menu-text');

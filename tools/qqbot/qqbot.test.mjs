@@ -95,7 +95,7 @@ test('authenticated owner, encrypted credentials, signed events, private binding
     const res=await request(path,{'x-signature-timestamp':time,'x-signature-ed25519':sign},ev);
     assert.equal(res.status,200);
     await Promise.all(waiting.splice(0));
-    return calls.at(-1).content;
+    return calls.at(-1).content??calls.at(-1).markdown?.content;
   }
   const token=(await (await request('/admin/api',headers,{token:'create'})).json()).token;
   const rpc=(method,params,auth=token)=>request('/api/qq/mcp',{authorization:'Bearer '+auth},{method,params,id:1,jsonrpc:'2.0'});
@@ -183,9 +183,9 @@ test('owner-only foreground session, QQ identification, private delivery, cancel
     await packet({op:0,t:'READY'});
     const e={op:0,t:'C2C_MESSAGE_CREATE',d:{id:'card-1',author:{user_openid:'abc'},content:'/狀態'}};
     await packet(e);await packet(e);
-    assert.equal(messages.length,1);assert.match(messages[0].content,/餘溫在線/);
+    assert.equal(messages.length,1);assert.match(messages[0].content??messages[0].markdown?.content,/餘溫在線/);
     await packet({op:0,t:'GROUP_AT_MESSAGE_CREATE',d:{id:'group-foreground',group_openid:'test-group',author:{member_openid:'abc'},content:'<@!123456> /狀態'}});
-    assert.equal(messages.length,2);assert.match(messages.at(-1).content,/群組代碼/);
+    assert.equal(messages.length,2);assert.match(messages.at(-1).content??messages.at(-1).markdown?.content,/群組代碼/);
     assert.equal((await store.get('account')).value.app,'123456');
   }finally{await res.body.cancel()}
   assert.equal(closed,true);
@@ -278,7 +278,7 @@ test('wake proof, lease exclusivity, session resume, event replay and owner paus
     await message({op:0,t:'RESUMED',s:5});
     await message({op:0,t:'GROUP_AT_MESSAGE_CREATE',s:6,d:{id:'group-ws',group_openid:'test-group',author:{member_openid:'abc'},content:'/狀態'}});
     await jobs.at(-1);
-    assert.match(JSON.parse(sent.at(-1)).content,/群組代碼/);
+    assert.match(JSON.parse(sent.at(-1)).markdown.content,/群組代碼/);
     assert.equal((await (await admin({background:false})).json()).link.enabled,false);
     assert.equal((await wake()).status,204);
     await message({...incoming,s:6,d:{...incoming.d,id:'event2'}});
@@ -306,7 +306,7 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   });
   const site=start(html,lib,{}),origin='https://gate.test',env={QQ_WAKE_DIGEST:'',WRAP_KEY:'17'.repeat(32),BUCKET:new Bucket(),
     SITE_OWNER_EMAIL:'owner@test.invalid',QQ_CHAT_SIGNING_KEY:privateKey.export({type:'pkcs8',format:'der'}).toString('hex')};
-  const cfg={hook:'a1'.repeat(18),secret:'qq-secret',app:'987654',role:'official_mygo_anon',sync:true,inbox:'test'};
+  const cfg={cards:false,hook:'a1'.repeat(18),secret:'qq-secret',app:'987654',role:'official_mygo_anon',sync:true,inbox:'test'};
   const store=await vault(env);await store.put('account',cfg);
   const ctx={waitUntil:p=>jobs.push(p)};
   t.mock.method(globalThis,'fetch',async (url,opts)=>{
@@ -352,7 +352,7 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   const ask=async text=>(await publish('<@!987654> '+text,'g1','GROUP_AT_MESSAGE_CREATE'))[0]?.content;
   assert.match(prompts.at(-1)[0].content,/節奏吉他手/);
   assert.match(prompts.at(-1)[0].content,/愛音給長崎爽世取的暱稱/);
-  assert.match(await ask('角色库大全'),/^角色庫 1/);
+  assert.match(await ask('角色库大全'),/角色庫 1/);
   assert.match(await ask('能发语音吗'),/只能打字/);
   assert.match(await ask('Soyorin 是誰？'),/我給她取的/);
   assert.match(await ask('谁取的？'),/是我取的/);
@@ -400,7 +400,7 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   const count=requests.length;
   const panel=(await publish('菜单','g1',undefined,'menu-user'))[0];
   assert.match(panel.content,/千早愛音.*今日精選/);
-  const next=panel.keyboard.content.rows.at(-1).buttons[1].action;
+  const next=panel.keyboard.content.rows.flatMap(r=>r.buttons).find(b=>b.render_data.label==='下一頁').action;
   assert.equal(next.type,2);assert.equal(next.enter,true);
   assert.match((await publish(next.data,'g1',undefined,'menu-user'))[0].content,/角色時光/);
   assert.match((await publish('下一页','g1',undefined,'menu-user'))[0].content,/遊戲與學習/);
@@ -571,7 +571,7 @@ test('menu gracefully degrades without duplicating an ambiguous send',async t=>{
   assert.equal((await qqSend(cfg,route,panel.text)).id,'done');
   assert.deepEqual(calls.map(x=>x.msg_type),[2,0,0]);
   assert.ok(calls.every(x=>x.msg_id==='one'&&x.msg_seq===1));
-  assert.match(calls[0].markdown.content,/mygo-anon/);
+  assert.match(calls[0].markdown.content,/angel-hub\.png/);
   assert.match(calls[2].content,/菜單 2/);
   fail=true;
   await assert.rejects(qqSend(cfg,route,panel.text),/timeout/);
@@ -589,4 +589,158 @@ test('follow-ups use public subjects only',async()=>{
   assert.doesNotMatch(prompt,/test-secret/);
   assert.equal(followTopic({...job,input:'那節奏吉他呢'},card),undefined);
   assert.equal(followTopic({...job,lastPublicAnswer:'倫敦和燈燈'},card),undefined);
+});
+
+test('ANGEL menus round trip through the command router with real action and permission boundaries',async()=>{
+  const {rolePanel}=await import('./menu.mjs');
+  const {studioParse,studioDispatch,studioDecorate}=await import('./studio.mjs');
+  const {angelDay,panelCommand,allowedTap,safeArt}=await import('./panels.mjs');
+  const {deskConfig,deskDefaults}=await import('./concierge.mjs');
+  for(const command of '欢迎设置 欢迎开启 欢迎关闭 欢迎预览 欢迎文案 欢迎图片 欢迎角色 欢迎主题 欢迎按钮 欢迎标注 欢迎延迟 欢迎头像 新人礼包 已读群规 自我介绍 认识大家 签到记录 主题 个人中心 今日吃什么 记录'.split(' '))assert.ok(studioParse('/'+command),command);
+  assert.equal(safeArt('https://qpic.cn.attacker.invalid/link'),undefined);
+  assert.equal(safeArt('https://example.com@abc.qpic.cn/face'),undefined);
+  assert.equal(deskConfig({...deskDefaults(),labels:['其他']}),undefined);
+  const services={lookup:studioParse,dispatch:studioDispatch,callback:true,defaultRole:lib.roles[0].id};
+  function verify(card,group,trusted){
+    assert.ok(card?.keyboard,card?.text);
+    assert.ok(card.keyboard.content.rows.length<=5);
+    assert.match(card.markdown,/\.png\)/);
+    for(const {buttons} of card.keyboard.content.rows){
+      assert.ok(buttons.length<=2);
+      for(const {action} of buttons){
+        const raw=action.type===1?panelCommand(action.data):action.data;
+        if(action.type===1)assert.ok(group&&allowedTap(raw),raw);
+        const cmd=studioParse(raw)||parse(raw);
+        assert.ok(cmd,raw);
+        if(!trusted)assert.ok(!['管理面板','歡迎設定'].includes(cmd.name));
+        if(group)assert.notEqual(cmd.category,'工具');
+      }
+    }
+  }
+  const s={};let tick=Date.now();
+  function ask(text,user='m',trusted=false,group='g',state=s){
+    const e={...actor(text,user,group,trusted?'admin':'user'),now:tick+=11500};
+    const reply=play(state,e,lib,services);
+    const {name:n,arg}=reply.action||{};
+    assert.ok(n,text);
+    const card=studioDecorate({s:state,p:state.people[user],e,n,arg,today:angelDay(e.now),reply,trusted,services,lib});
+    assert.ok(card,text);
+    verify(card,group,trusted);
+    return card;
+  }
+  for(const group of [false,true])for(const trusted of [false,true])for(let page=1;page<=4;page++)
+    verify(rolePanel(null,page,false,{group,trusted,callback:true,services}),group,trusted);
+  for(const n of '角色 角色資料 游戏 签到 档案 个人中心 每日任务 签到记录 学习 表情 群规 帮助 运势 天气 音乐 吃什么 食谱 宠物 成就 排行 主题 记录 状态 设置 新人旅程 认识大家'.split(' '))ask('/'+n);
+  for(const n of ['MCP','工作流','工具列表','歡迎預覽'])ask('/'+n,'d',false,'',{});
+  assert.match(ask('/学习 日文').text,/答題 A/);
+  assert.match(ask('/答题 A').text,/正解是/);
+  assert.match(ask('/欢迎开启 确认').text,/需要群管理權限/);
+  assert.equal(s.reception,undefined);
+  assert.match(ask('/欢迎开启','a',true).text,/允許本群/);
+  assert.equal(s.reception,undefined);
+  ask('/歡迎主題 7','a',true);
+  assert.equal(ask('/主题 3').theme,'rabbit');
+  assert.equal(ask('/簽到','b').theme,'sakura');
+  assert.equal(ask('/欢迎预览').theme,'sakura');
+  ask('/歡迎設定','a',true);
+  ask('/管理','a',true);
+  assert.match(ask('/已读群规','b').text,/重新閱讀/);
+  ask('/群規','b');ask('/群規 友善交流','a',true);
+  assert.match(ask('/已读群规','b').text,/重新閱讀/);
+  ask('/群規','b');ask('/已读群规','b');
+  ask('/自我介绍 公开 喜歡彈琴','b');
+  assert.match(ask('/认识大家','c').text,/喜歡彈琴/);
+  assert.match(ask('/新人礼包','b').text,/\+100/);
+  assert.match(ask('/新人礼包','b').text,/已領取/);
+  assert.equal(s.people.b.stars,100);
+  assert.match(ask('/新人礼包','b',false,'other',{}).text,/還差 3/);
+  ask('/自我介绍 撤回','b');
+  assert.doesNotMatch(ask('/认识大家','c').text,/喜歡彈琴/);
+});
+
+test('signed membership with verified opt-in, batching, scoped owner controls and QQ button replay',async t=>{
+  const {hash}=await import('./gateway.mjs');
+  const {groupSpace,receptionTick}=await import('./arrival.mjs');
+  const {angelDay}=await import('./panels.mjs');
+  const {groupTag}=await import('./groups.mjs');
+  const env={WRAP_KEY:'b1'.repeat(32),BUCKET:new Bucket(),SITE_OWNER_EMAIL:'owner@unit.invalid'};
+  const cfg={app:'301123',hook:'dc'.repeat(18),secret:'unit-test-only',role:lib.roles[0].id};
+  const store=await vault(env);await store.put('account',cfg);
+  const site=start(html,lib,{}),origin='https://gate.test',sent=[],acks=[];
+  let proactive=true;
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    if(url.endsWith('/getAppAccessToken'))return Response.json({access_token:'unit',expires_in:300});
+    if(url.endsWith('/bot_state'))return Response.json({allow_proactive_msg:proactive});
+    if(url.endsWith('/info'))return Response.json({group_name:'星空同好會',group_member_num:12});
+    if(url.includes('/members/'))return Response.json({username:'小星',avatar:'https://qlogo.cn/abc.jpg'});
+    const msg=JSON.parse(opts.body);
+    if(url.includes('/interactions/')){assert.equal(opts.method,'PUT');acks.push(msg);return new Response(null,{status:204})}
+    assert.ok(url.endsWith('/messages'));
+    sent.push(msg);return Response.json({id:'msg'+sent.length});
+  });
+  const event=async (type,data,id=crypto.randomUUID())=>{
+    const pending=[],time=String(Math.floor(Date.now()/1000)),body=JSON.stringify({op:0,t:type,id,d:data});
+    const headers={'x-signature-timestamp':time,'x-signature-ed25519':await signature(cfg.secret,time+body)};
+    const res=await site.fetch(new Request(origin+'/qq/'+cfg.hook,{method:'POST',headers,body}),env,{waitUntil:p=>pending.push(p)});
+    assert.equal(res.status,200);
+    await Promise.all(pending);
+  };
+  const group='qq_group_1';
+  const join=(member_openid,group_openid=group,timestamp=Math.floor(Date.now()/1000))=>event('GROUP_MEMBER_ADD',{group_openid,member_openid,timestamp});
+  const say=(content,member_role='owner')=>event('GROUP_AT_MESSAGE_CREATE',{id:crypto.randomUUID(),group_openid:group,author:{member_openid:member_role,member_role},content});
+  const tag=await groupTag(group);
+  const owner=(body)=>site.fetch(new Request(origin+'/admin/api',{method:'POST',body:JSON.stringify(body),headers:{origin,'content-type':'application/json','oai-authenticated-user-id':'test','oai-authenticated-user-email':env.SITE_OWNER_EMAIL}}),env,{});
+  await say('/欢迎开启 确认','member');
+  assert.match(sent.at(-1).markdown.content,/需要群管理權限/);
+  await join('newbie');assert.equal(sent.length,1);
+  await say('/欢迎延迟 0');
+  await say('/欢迎开启 确认');
+  const query={deskTag:tag};
+  const settings=await (await owner(query)).json();
+  assert.equal(settings.desk.enabled,true);
+  assert.equal(settings.desk.delay,0);
+  assert.ok(!JSON.stringify(settings).includes(group));
+  assert.equal((await owner({deskTag:'0123456789'})).status,404);
+  assert.equal((await owner({...query,desk:{...settings.desk,art:'https://evil.invalid/?a'},original:settings.desk})).status,400);
+  const update={...query,desk:{...settings.desk,host:'星澄',copy:'{group_name} · {host}歡迎{nickname} · 第{member_count}位'},original:settings.desk};
+  assert.equal((await owner(update)).status,200);
+  assert.equal((await owner(update)).status,409);
+  const now=Math.floor(Date.now()/1000);
+  await join('a','another');await join('a',group,now-3600);
+  assert.equal(sent.length,3);
+  await join('a',group,now);await join('a',group,now);
+  assert.equal(sent.length,4);
+  const welcome=sent.at(-1);
+  assert.match(welcome.markdown.content,/星澄歡迎小星/);
+  assert.match(welcome.markdown.content,/星空同好會/);
+  assert.match(welcome.markdown.content,/<qqbot-at-user id="a" \/>/);
+  assert.equal(welcome.msg_id,undefined);assert.equal(welcome.event_id,undefined);
+  assert.equal(welcome.keyboard.content.rows.length,3);
+  proactive=false;
+  await join('later');assert.equal(sent.length,4);
+  assert.match((await (await owner(query)).json()).delivery,/未確認主動發言/);
+  proactive=true;
+  await say('/欢迎延迟 1');
+  await Promise.all([join('batch1'),join('batch2')]);
+  assert.equal(sent.length,6);
+  assert.match(sent.at(-1).markdown.content,/本次加入 2 人/);
+  const click={id:'tap1',chat_type:1,type:11,group_openid:group,group_member_openid:'a',data:{resolved:{button_data:'angel:/菜單 2'}}};
+  await event('INTERACTION_CREATE',click,'click-id');await event('INTERACTION_CREATE',click,'click-id');
+  assert.deepEqual(acks,[{code:0}]);assert.equal(sent.length,7);
+  assert.equal(sent.at(-1).event_id,'click-id');assert.equal(sent.at(-1).msg_id,undefined);
+  assert.match(sent.at(-1).markdown.content,/角色時光/);
+  await event('INTERACTION_CREATE',{...click,id:'malformed',data:{resolved:{button_data:'angel:/歡迎關閉'}}});
+  assert.equal(sent.length,7);assert.deepEqual(acks.at(-1),{code:1});
+  await say('/欢迎关闭');await join('later2');
+  assert.equal(sent.length,8);
+  const date=angelDay(Date.now());
+  await say('/生日祝福 同意 '+date.slice(5),'member');
+  const midday=Date.parse(date+'T12:00:00+08:00');
+  await receptionTick(store,cfg,midday);await receptionTick(store,cfg,midday);
+  assert.equal(sent.length,10);
+  assert.match(sent.at(-1).markdown.content,/生日快樂/);
+  await say('/生日祝福 同意 '+date.slice(5),'member');await receptionTick(store,cfg,midday);
+  assert.equal(sent.length,11);
+  assert.equal((await store.get(await groupSpace(cfg,group))).value.reception.enabled,false);
+  assert.equal((await store.get('groups/'+await hash(cfg.hook))).value[0].incoming,false);
 });
