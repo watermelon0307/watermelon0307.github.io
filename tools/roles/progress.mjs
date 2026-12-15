@@ -19,7 +19,29 @@ const identityChecks = new Map([
   }]
 ]);
 const rows=read('tools/roles/roster.txt').trim().split('\n');
-const used=new Set(),titles=new Set(),pending=[],done=[],review=[],expanded=[];
+const used=new Set(),titles=new Set(),done=[],review=[],expanded=[];
+// 依委託名單各段的起訖作品分區，讓同區新增或刪除作品時不必改行號。
+// 跨媒體依指定版本歸類，例如彈丸論破收在遊戲版。
+const groups=new Map(['日漫','國漫','歐美動畫','遊戲與虛擬歌手'].map(name=>[name,{rows:[],total:0}]));
+const works=rows.map(row=>row.split('|')[0]);
+const sections=new Map();
+for(const [name,first,last] of [
+  ['日漫','咒術迴戰','死亡筆記'],
+  ['遊戲與虛擬歌手','彈丸論破系列','彈丸論破系列'],
+  ['日漫','約定的夢幻島','Happy Sugar Life'],
+  ['國漫','時光代理人','記憶管理局'],
+  ['日漫','地縛少年花子君','聲之形'],
+  ['遊戲與虛擬歌手','世界計畫 Project SEKAI','東方Project'],
+  ['日漫','終結的熾天使','神椿市建設中。'],
+  ['歐美動畫','神秘小鎮大冒險 Gravity Falls','Murder Drones']
+]){
+  const start=works.indexOf(first),end=works.indexOf(last);
+  assert(start>=0 && end>=start && groups.has(name),'請核對作品分區 '+first+' 至 '+last);
+  for(const work of works.slice(start,end+1)){
+    assert(!sections.has(work),'分區重複 '+work);
+    sections.set(work,groups.get(name));
+  }
+}
 const waiting=[],unconfirmed=[],gameImages=[];
 let count=0;
 for(const [i,row] of rows.entries()){
@@ -65,20 +87,34 @@ for(const [i,row] of rows.entries()){
   if(previous.length)review.push('| '+(i+1)+' | '+title+' | '+previous.length+' | '+previous.join('、')+' |');
   const check=identityChecks.get(title);
   if(check)assert(check.names.every(name=>missing.includes(name)),title+' 的人物待查說明需更新');
-  if(missing.length)pending.push('| '+(i+1)+' | '+title+' | '+missing.length+' | '+missing.join('、')+(check?'。'+check.note:'')+' |');
+  const group=sections.get(title);
+  assert(group,'請為作品指定分區 '+title);
+  if(missing.length){
+    group.rows.push('| '+(i+1)+' | '+title+' | '+missing.length+' | '+missing.join('、')+(check?'。'+check.note:'')+' |');
+    group.total+=missing.length;
+  }
 }
 assert(Object.values(series).every(p=>titles.has(p.title)));
 assert([...identityChecks.keys()].every(title=>titles.has(title)));
 const written=Object.values(series).reduce((n,p)=>n+p.count,0);
 const revised=Object.values(series).reduce((n,p)=>n+Object.keys(p.reviewed||{}).length,0);
 const summary=rows.length+' 組作品，共 '+count+' 項。本次新增文字卡 '+written+' 項，其中 '+(written-waiting.length-unconfirmed.length-gameImages.length)+' 項已配劇照，'+gameImages.length+' 項採遊戲角色圖，'+unconfirmed.length+' 項已配角色圖待核對，'+waiting.length+' 項待補圖。原有角色已增補劇照與對話 '+revised+' 項，原有角色待核對 '+(used.size-written-revised)+' 項，待建 '+(count-used.size)+' 項。';
-const table=(name,data)=>['## '+name,'','| 序號 | 作品 | 項數 | 角色與形態 |','|---:|---|---:|---|',...data,''];
+const table=(name,data,prefix='## ')=>[prefix+name,'','| 序號 | 作品 | 項數 | 角色與形態 |','|---:|---|---:|---|',...data,''];
+const totals=[...groups.values()].reduce((sum,g)=>sum+g.total,0);
+assert.equal(totals,count-used.size);
+const game=groups.get('遊戲與虛擬歌手');
+const anime=[...groups.values()].reduce((n,g)=>n+g.rows.length,0)-game.rows.length;
+const pending=['## 待建清單','',
+  '動漫還有 '+anime+' 部作品、'+(totals-game.total)+' 個角色或形態待建。部分完成的作品只列缺少的角色。已有人設的缺圖項目另見上方紀錄。','',
+  '| 分區 | 待建作品 | 待建角色與形態 |','|---|---:|---:|',
+  ...[...groups].map(([name,g])=>'| '+(g.total?'['+name+'](#'+name+')':name)+' | '+g.rows.length+' | '+g.total+' |'),'',
+  ...[...groups].flatMap(([name,g])=>g.total?table(name,g.rows,'### '):[])];
 const result=['# 餘溫角色庫進度表','',summary,'',
-  '[公開圖鑑依作品核對年齡](character-ages.md) · [未登入瀏覽角色](https://watermelon0307.github.io/roles/)','',
+  '[待建清單](#待建清單) · [公開圖鑑依作品核對年齡](character-ages.md) · [未登入瀏覽角色](https://watermelon0307.github.io/roles/)','',
   '同名角色按作品分開計數。不同時期、化名和形態可共用同一人物的版本。記憶管理局含 FM-001 至 FM-020 和另列的七項。中野、朝日奈兩家依名單補全姓氏。','',
   '「新增」指工作分支已包含角色人設、原作經歷和標籤。正式站上線情況另計。遊戲版以遊戲官網人物圖或畫面為準，動畫版另核對劇照。','',
   ...table('新增設定集',done),...(unconfirmed.length?['## 已配圖，待核對正片','',...unconfirmed,'']:[]),
-  ...(waiting.length?['## 待補動畫截圖','',...waiting,'']:[]),...table('原有角色，已增補對話及動畫頭像選項',expanded),...table('已有角色，待逐一核對',review),...table('待建清單',pending)].join('\n');
+  ...(waiting.length?['## 待補動畫截圖','',...waiting,'']:[]),...table('原有角色，已增補對話及動畫頭像選項',expanded),...table('已有角色，待逐一核對',review),...pending].join('\n');
 const out='docs/character-progress.md';
 if(process.argv.includes('--check'))assert(read(out)===result,'角色進度表需更新');
 else fs.writeFileSync(out,result);
