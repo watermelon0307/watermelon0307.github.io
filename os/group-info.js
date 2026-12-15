@@ -135,7 +135,7 @@
     G.sheet(G.sheetHead('置頂訊息', '長按訊息可以置頂') + '<div class="g-sbody">' + (list.length ? list.map(function (p) { return '<div class="g-pinr"><button type="button" class="t" data-sx="go" data-id="' + esc(p.id) + '"><b>' + esc(p.sender === 'user' ? '你' : G.nameOf(p.sender)) + '</b><p>' + esc(p.text) + '</p></button><button type="button" class="x" data-sx="un" data-id="' + esc(p.id) + '">取消置頂</button></div>'; }).join('') : '<p class="g-hint">還沒有置頂訊息</p>') + '</div>', '置頂訊息', function (k, b) {
       var id = b.getAttribute('data-id');
       if (k === 'un') { G.saveSettings({ pins: (st(g()).pins || []).filter(function (p) { return p.id !== id; }) }).then(function () { pins(); if (S.view === 'room') G.render(); }); }
-      if (k === 'go') { G.closeSheet(); if (S.view !== 'room') { S.view = 'room'; G.render(); } setTimeout(function () { var el = document.querySelector('.g-msg[data-mid="' + id + '"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1600); } else G.toast('這則在比較早的紀錄裡'); }, 80); }
+      if (k === 'go') { G.closeSheet(); if (S.view !== 'room') { S.view = 'room'; G.render(); } setTimeout(function () { var el = G.findRow(id); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1600); } else G.toast('這則在比較早的紀錄裡'); }, 80); }
     });
   }
   // 群組記憶：和角色個人記憶分開，打開共享時後端會寫進群裡每個人都知道的「共同記憶」

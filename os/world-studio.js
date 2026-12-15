@@ -54,11 +54,13 @@ async function flush(){
     while(dirty){
       dirty=false
       try{
+        status('正在儲存到本機')
         const result=await W.api('/api/world-studio',{method:'PUT',body:data})
         data.revision=result.revision
       }catch(err){dirty=true;status(err.message,true);return false}
     }
     status('已儲存')
+    $('#status').title='本機儲存成功，雲端進度請見同步狀態'
     return true
   })()
   try{return await pending}finally{pending=null}
@@ -124,6 +126,17 @@ function sampleMessages(sample){
 function evaluateSample(messages,character,state,seed){
   return evaluate({budget:data.budget,books:[{...b,enabled:true}]},{character,messages,debug:true},state,seed)
 }
+function compareHits(expected,actual){
+  if(expected.length===actual.length && expected.every((id,i)=>actual[i]===id))return '命中結果相符'
+  const labels=new Map(b.entries.filter(entry=>!entry.deleted).map(entry=>[entry.id,entry.title||'未命名詞條']))
+  const before=new Set(expected),after=new Set(actual)
+  const changes=[]
+  for(const [heading,list,other] of [['新增',actual,before],['缺少',expected,after]]){
+    const ids=list.filter(id=>!other.has(id))
+    if(ids.length)changes.push(heading+' '+ids.length+' 項（'+ids.slice(0,5).map(id=>labels.get(id)||'詞條已移除').join('、')+(ids.length>5?'…':'')+'）')
+  }
+  return '命中結果已改變 · '+(changes.join(' · ')||'注入順序改變')
+}
 async function runCases(button){
   const version=serial, panel=$('#batch-results'), cases=data.testCases.filter(c=>c.book===b.id)
   button.disabled=true
@@ -136,7 +149,7 @@ async function runCases(button){
       try{
         const result=await evaluateSample(sampleMessages(item.test),item.speaker,item.state,item.round)
         const hits=result.active.map(r=>r.id)
-        row.textContent=item.name+' · '+(JSON.stringify(hits)===JSON.stringify(item.hits)?'命中結果相符':'命中結果已改變')
+        row.textContent=item.name+' · '+compareHits(item.hits,hits)
       }catch(err){row.textContent=item.name+' · '+err.message}
       if(serial!==version || !panel.isConnected){panel.textContent='案例已變動，請重新測試';return}
     }
@@ -153,7 +166,7 @@ async function preview(){
     future=result.next
     const {active,rows,used,budget}=result
     latestHits=active.map(row=>row.id)
-    const comparison=selectedCase?(JSON.stringify(latestHits)===JSON.stringify(selectedCase.hits)?'命中結果相符':'命中結果已改變'):''
+    const comparison=selectedCase?esc(compareHits(selectedCase.hits,latestHits)):''
     const prompt=messages.map(m=>({role:m.source==='AI'?'assistant':'user',content:m.text}))
     insert(prompt,active)
     const warnings=result.warnings.map(w=>`<p role="status">關鍵詞過度觸發警告 · 「${esc(w.word)}」符合 ${w.count} 條候選，建議加入次級條件。</p>`).join('')
@@ -368,23 +381,21 @@ registerMenu('[data-action="edit"].item',node=>{
 })
 
 async function showHits(item){
-  const dialog=document.createElement('dialog')
-  dialog.setAttribute('aria-label','觸發紀錄')
+  const dialog=W.ui.dialog('觸發紀錄')
+  const owner=W.draftOwner()
   dialog.style.cssText='width:min(380px,88vw);max-height:80dvh;border:0;border-radius:16px;overflow:auto'
-  dialog.innerHTML='<h2></h2><p>僅列出最近 200 筆聊天注入中的可見紀錄，不包含模擬測試。</p><div role="status">讀取中…</div><button>關閉</button>'
+  dialog.innerHTML='<h2></h2><p>僅列出最近 200 筆聊天注入中的可見紀錄，不包含模擬測試。</p>'+W.ui.loading('讀取中…','hits')
   dialog.querySelector('h2').textContent=item.title+' · 觸發紀錄'
-  dialog.querySelector('button').onclick=()=>dialog.close()
-  dialog.onclose=()=>dialog.remove()
+  W.ui.button(dialog,'關閉',()=>dialog.close())
   document.body.append(dialog)
   dialog.showModal()
   const out=dialog.querySelector('[role=status]')
   try{
     const rows=await W.api('/api/world-studio/hits?entry='+encodeURIComponent(item.id))
+    if(!dialog.open || owner!==W.draftOwner())return dialog.close()
     out.textContent=rows.length?'':'尚無可見的聊天觸發紀錄'
-    for(const row of rows){
-      const p=document.createElement('p')
-      p.textContent=new Date(row.at).toLocaleString()+' · '+positions[row.position]+' · 約 '+row.cost+' T'
-      out.append(p)
-    }
+    if(rows.length)W.ui.list(out,rows,(line,row)=>{
+      line.textContent=new Date(row.at).toLocaleString()+' · '+positions[row.position]+' · 約 '+row.cost+' T'
+    })
   }catch{out.textContent='無法取得觸發紀錄，請稍後再試。'}
 }

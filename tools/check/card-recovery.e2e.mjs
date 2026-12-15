@@ -61,6 +61,21 @@ try {
   const saved = p=>p.evaluate(()=>WOS.draftStore('card-import',2048).get('current'));
   const p = await open();
   await enter(p);
+  await load(p,{spec:'chara_card_v3',spec_version:'3.0',data:{
+    name:'樹',first_mes:'{{char}}向{{user}}揮手',alternate_greetings:['<BOT>問好'],
+    personality:'{{char}}很安靜',system_prompt:'保留在原始檔'
+  }});
+  await p.locator('[data-card-name]').fill('樹$&');
+  await p.locator('[data-card-name]').press('Tab');
+  await p.locator('[data-card-greeting]').selectOption('1');
+  assert.equal(await p.locator('.cr-pc b').textContent(),'樹$&');
+  assert.equal(await p.locator('[data-card-field="3"]').textContent(),'樹$&問好');
+  await p.locator('[data-card-greeting]').selectOption('0');
+  const parsed=await p.evaluate(()=>YWCreate.S.imp.parsed);
+  assert.equal(parsed.opening,'樹$&向你揮手');
+  assert.equal(parsed.intro,'樹$&很安靜');
+  assert.ok(!JSON.stringify(parsed).includes('保留在原始檔'));
+  await enter(p);
   await load(p);
   await p.locator('[data-import-books]').check();
   assert.match(await run(p),/未確認建立/);

@@ -146,15 +146,16 @@
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.querySelector('[data-xm="ok"]').click(); } });
       setTimeout(function () { try { inp.focus(); } catch (e) { /* 略過 */ } }, 140);
     }
-    function kaoMenu(t) {
-      var X = inst.__xmApi; if (!X || !t || t === K_ADD || t === K_BACK) return;
-      var mine = kaoStore().mine.indexOf(t) >= 0;
-      X.openSheet('<div class="xm-peek"><b>顏文字</b><p>' + X.esc(t) + '</p></div>' +
-        '<div class="xm-row"><button type="button" class="xm-btn" data-xm="copy" data-first>複製</button><button type="button" class="xm-btn bad" data-xm="drop">' + (mine ? '刪掉' : '不要這個') + '</button></div>' +
-        (mine ? '' : '<p class="xm-note">預設的顏文字收起來之後，可以在「我的」裡還原。</p>'), '顏文字', function (k) {
-          if (k === 'copy') { X.closeSheet(); X.copyText(t); return; }
-          if (k === 'drop') { X.closeSheet(); var was = kaoDrop(t); flashK(was ? '刪掉了' : '收起來了，「我的」裡可以還原'); inst.setState({}); }
-        });
+    function kaoActions(node) {
+      const t=node.dataset.e, X=inst.__xmApi;
+      if (!root.contains(node) || !X || !t || t===K_ADD || t===K_BACK) return [];
+      const mine=kaoStore().mine.includes(t);
+      return [
+        {label:'複製', icon:'▣', run:()=>X.copyText(t)},
+        {label:mine?'刪掉':'不要這個',icon:'×',confirm:mine?'確定刪掉「'+t+'」？':null,
+          valid:()=>kaoStore().mine.includes(t)===mine,
+          run:()=>{const was=kaoDrop(t);flashK(was?'刪掉了':'收起來了，「我的」裡可以還原'); inst.setState({});}}
+      ];
     }
     function insert(e) {
       if (tab() === 'kao') {
@@ -214,22 +215,11 @@
         if (a === 'toggle') { e.preventDefault(); toggle(); }
         else if (a === 'tab') { e.preventDefault(); inst.setState({ emoK: b.getAttribute('data-k') || 'recent' }); }
         else if (a === 'ktab') { e.preventDefault(); inst.setState({ emoKK: b.getAttribute('data-k') || 'joy' }); }
-        else if (a === 'pick') { e.preventDefault(); if (Date.now() < kaoHold) return; insert(b.getAttribute('data-e') || ''); }
+        else if (a === 'pick') { e.preventDefault(); insert(b.getAttribute('data-e') || ''); }
       });
       // 顏文字：長按（或右鍵）＝複製／刪掉
-      var kaoHold = 0, kaoT = null, kaoXY = null;
-      var kaoEl = function (e) { var b = e.target.closest && e.target.closest('.emoc-kao[data-emo="pick"]'); return b && root.contains(b) ? b : null; };
-      var kaoEnd = function () { if (kaoT) { clearTimeout(kaoT); kaoT = null; } };
-      root.addEventListener('pointerdown', function (e) {
-        var b = kaoEl(e); if (!b || (e.button && e.button !== 0)) return;
-        kaoEnd(); kaoXY = [e.clientX, e.clientY];
-        kaoT = setTimeout(function () { kaoT = null; kaoHold = Date.now() + 700; try { if (navigator.vibrate) navigator.vibrate(10); } catch (er) { /* 略過 */ } kaoMenu(b.getAttribute('data-e') || ''); }, 480);
-      }, true);
-      root.addEventListener('pointermove', function (e) { if (kaoT && kaoXY && Math.hypot(e.clientX - kaoXY[0], e.clientY - kaoXY[1]) > 10) kaoEnd(); }, true);
-      root.addEventListener('pointerup', kaoEnd, true);
-      root.addEventListener('pointercancel', kaoEnd, true);
-      root.addEventListener('scroll', kaoEnd, true);
-      root.addEventListener('contextmenu', function (e) { var b = kaoEl(e); if (!b) return; e.preventDefault(); kaoEnd(); kaoHold = Date.now() + 400; kaoMenu(b.getAttribute('data-e') || ''); });
+      import('./context-menu.js').then(({registerMenu})=>registerMenu('.emoc-kao[data-emo="pick"]',kaoActions))
+        .catch(()=>flashK('選單載入失敗，請重新整理'));
     }
     paintOn(root);
     // ---------- 收起表情／表情包面板：再點一次按鈕、點輸入框、點訊息區、按 Esc、按返回（外殼返回鍵、手機返回）都要收得起來 ----------

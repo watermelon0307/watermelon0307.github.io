@@ -16,7 +16,7 @@
 
   const MODE_KEY = "wos_mode";          // 舊版留下的設定：舊介面已移除，讀到就清掉
   // 動態廣場及仍由舊 App 提供的系統畫面（來電、AI 與語音、外部服務、清除資料）；其他路由一律回到 WARMTH OS
-  const LEGACY_OK = /^#\/(call\/[^/?#]+|me\/(mcp|diagnostics)(\/[^?#]*)?|feed(?:\/(?:explore|clubs|notes|me|settings|saved|messages(?:\/[^/?#]+)?|u\/[^/?#]+))?)(\?[^#]*)?$/;
+  const LEGACY_OK = /^#\/(studio|call\/[^/?#]+|me\/(mcp|diagnostics)(\/[^?#]*)?|feed(?:\/(?:explore|clubs|notes|me|settings|saved|messages(?:\/[^/?#]+)?|u\/[^/?#]+))?)(\?[^#]*)?$/;
   // 已經搬進 WARMTH OS 的舊頁面：舊 App 或舊連結要去那裡時，改開新的畫面
   const MOVED = [[/^#\/me\/ai(\/|\?|$)/, "AI"]];
   const movedPage = (h) => { for (const [re, p] of MOVED) if (re.test(h || "")) return p; return ""; };
@@ -1124,6 +1124,7 @@
       labelWindow(w);
       w.el.style.zIndex=String(w.el.classList.contains('wos-pinned')?wins.length+1:i+1);
     });
+    rememberDesktop();
     syncDream();
     try { window.WarmthIsland && window.WarmthIsland.refresh(); } catch { /* 略過 */ }   // 換畫面：靈動島重新判斷要不要顯示（例如回到時鐘時藏起計時器）
     try { window.WarmthOST && window.WarmthOST.sync(); } catch { /* 略過 */ }   // 換畫面：App 配樂換成這個畫面的那首
@@ -1172,6 +1173,7 @@
     return {x,y,w,h};
   }
   function persistBoxes(items,boxes=savedGeometry()){
+    rememberDesktop();
     if(!boxes)return;
     for(const item of items){
       if(!item.freeBox)continue;
@@ -1270,6 +1272,7 @@
     win.el.append(b);
   }
   function maximizeFree(target){
+    rememberDesktop();
     for(const item of tiles){
       item.el.classList.toggle('wos-max',item===target);
       labelWindow(item);
@@ -1358,8 +1361,12 @@
         maximized:win.el.classList.contains('wos-max')
       }));
   }
+  function desktopOwner(){
+    try { return JSON.parse(localStorage.getItem('yowen_session')||'null')?.id || ''; }
+    catch { return ''; }
+  }
   function resumeKey(){
-    const id=JSON.parse(localStorage.getItem('yowen_session')||'null')?.id;
+    const id=desktopOwner();
     return id?'warmth.os.resume.v1.'+encodeURIComponent(id):null;
   }
   let bootResumeKey=null;
@@ -1370,11 +1377,18 @@
     const valid=items.every(item=>desktopApps.has(item.page))&&readDesktop(data);
     localStorage.setItem(key,JSON.stringify(valid?data:{}));
   }
-  window.addEventListener('pagehide',()=>{
+  function checkpointDesktop(){
     try{
       if(bootResumeKey&&bootResumeKey===resumeKey()&&localStorage.getItem(bootResumeKey))saveLastDesktop(bootResumeKey);
-    }catch{}
-  });
+    }catch{toast('上次布局未能儲存');}
+  }
+  let desktopTimer;
+  function rememberDesktop(){
+    clearTimeout(desktopTimer);
+    desktopTimer=setTimeout(checkpointDesktop,450);
+  }
+  window.addEventListener('pagehide',checkpointDesktop);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpointDesktop();});
   async function resumeDesktop(){
     try{
       bootResumeKey=resumeKey();
@@ -1390,22 +1404,17 @@
   // 兩個即時桌面共用應用文件，切換時各自更新布局。
   const liveDesktops=[null,null];
   let activeDesktop=0;
-  // 虛擬桌面可以改名（最多 12 字），存在這個瀏覽器；沒改過就是「桌面 1／2」
-  const deskNameKey='warmth.desktops.names.v1';
-  function deskNames(){
-    try{const v=JSON.parse(localStorage.getItem(deskNameKey));if(Array.isArray(v))return v;}catch{}
-    return [];
-  }
-  const deskName=i=>{const v=deskNames()[i];return typeof v==='string'&&v.trim()?v.trim().slice(0,12):'桌面 '+(i+1);};
   function virtualDesktopControls(dialog,group){
     const bar=document.createElement('div');
     bar.className='wos-desktop-switch';
     bar.setAttribute('role','group');
     bar.setAttribute('aria-label','虛擬桌面');
+    const owner=desktopOwner();
+    const names=window.YWPreferences.desktopNames(owner);
     liveDesktops.forEach((snapshot,index)=>{
       const b=document.createElement('button');
       b.type='button';
-      b.textContent=deskName(index);
+      b.textContent=names[index];
       b.setAttribute('aria-pressed',String(index===activeDesktop));
       b.disabled=index===activeDesktop;
       b.onclick=async()=>{
@@ -1434,25 +1443,30 @@
     edit.type='button';edit.dataset.renameDesktop='';
     edit.className='wos-desk-rename';
     edit.textContent='✎ 改名';
-    edit.setAttribute('aria-label','替「'+deskName(activeDesktop)+'」改名');
+    edit.setAttribute('aria-label','替「'+names[activeDesktop]+'」改名');
     edit.onclick=()=>{
       const f=document.createElement('form');
       f.className='wos-desk-rename-form';
-      f.innerHTML='<input maxlength="12" aria-label="桌面名稱"><button>儲存</button><button type="button" data-cancel>取消</button>';
+      f.innerHTML='<input maxlength="32" aria-label="桌面名稱"><button>儲存</button><button type="button" data-cancel>取消</button>';
       const inp=f.querySelector('input');
-      inp.value=deskName(activeDesktop);
+      inp.value=names[activeDesktop];
       const back=()=>{f.replaceWith(edit);edit.focus({preventScroll:true});};
       f.querySelector('[data-cancel]').onclick=back;
       inp.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();back();}};
       f.onsubmit=e=>{
         e.preventDefault();
-        const v=inp.value.trim(),list=deskNames();
-        list[activeDesktop]=v;   // 空白＝改回預設名稱
-        try{localStorage.setItem(deskNameKey,JSON.stringify(list.slice(0,2)));}catch{toast('這個瀏覽器不能保存名稱');return;}
+        if(owner!==desktopOwner())return dialog.close();
+        const v=inp.value.trim() || '桌面 '+(activeDesktop+1);
+        const next=window.YWPreferences.desktopNames(owner);
+        if(next[activeDesktop]!==names[activeDesktop])return toast('桌面名稱已有變動，請重新開啟核對');
+        if(v===next[1-activeDesktop] || v.length>32)return toast('名稱重複或超過 32 字');
+        next[activeDesktop]=v;
+        if(!window.YWPreferences.desktopNames(owner,next))return toast('這個瀏覽器不能保存名稱');
+        names[activeDesktop]=v;
         const btn=bar.children[activeDesktop];
-        if(btn)btn.textContent=deskName(activeDesktop);
-        edit.setAttribute('aria-label','替「'+deskName(activeDesktop)+'」改名');
-        toast('已改名為「'+deskName(activeDesktop)+'」');
+        if(btn)btn.textContent=names[activeDesktop];
+        edit.setAttribute('aria-label','替「'+names[activeDesktop]+'」改名');
+        toast('已改名為「'+names[activeDesktop]+'」');
         back();
       };
       edit.replaceWith(f);
@@ -1461,16 +1475,21 @@
     group.append(bar,edit);
   }
   function desktopControls(dialog){
+    const owner=desktopOwner();
+    const prefix=owner?'warmth.local.workspace.'+encodeURIComponent(owner)+'.':desktopPrefix;
     for(const [name,state] of desktops){
-      if(state.persistent||state.items.some(item=>!wins.includes(item.win)))desktops.delete(name);
+      if(state.owner!==owner||state.persistent||state.items.some(item=>!wins.includes(item.win)))desktops.delete(name);
     }
     try{
       for(const key of Object.keys(localStorage)){
-        if(!key.startsWith(desktopPrefix))continue;
-        const name=key.slice(desktopPrefix.length);
+        // 無帳號標記的舊範本僅保留舊鍵相容性，不自動匯入個人工作區。
+        const base=key.startsWith(prefix)?prefix:key.startsWith(desktopPrefix)?desktopPrefix:null;
+        if(!base)continue;
+        const name=key.slice(base.length);
         try{
-          const state=readDesktop(JSON.parse(localStorage.getItem(key)));
-          if(state&&name&&name.length<=32)desktops.set(name,state);
+          const raw=localStorage.getItem(key);
+          const state=readDesktop(JSON.parse(raw));
+          if(state&&name&&name.length<=32&&(base===prefix||!desktops.has(name)))desktops.set(name,{...state,owner,key,raw});
         }catch{}
       }
     }catch{
@@ -1483,6 +1502,7 @@
     form.oninput=()=>input.setCustomValidity('');
     form.onsubmit=e=>{
       e.preventDefault();
+      if(owner!==desktopOwner())return dialog.close();
       const name=input.value.trim();
       if(!name||desktops.has(name)){
         input.setCustomValidity(name?'工作區已存在':'請輸入工作區名稱');
@@ -1494,9 +1514,12 @@
         if(!readDesktop(data)){
           input.setCustomValidity('請避免重複開啟相同應用');input.reportValidity();return;
         }
-        try{localStorage.setItem(desktopPrefix+name,JSON.stringify(data));}
+        try{
+          if(localStorage.getItem(prefix+name)!==null)throw Error('已存在');
+          localStorage.setItem(prefix+name,JSON.stringify(data));
+        }
         catch{input.setCustomValidity('瀏覽器無法儲存範本');input.reportValidity();return;}
-      }else desktops.set(name,{items,mode:tileMode,active:topW()});
+      }else desktops.set(name,{owner,items,mode:tileMode,active:topW()});
       dialog.close();toast('已儲存工作區');
     };
     for(const [name,state] of desktops){
@@ -1507,6 +1530,7 @@
       open.textContent=name+(state.persistent?'（已保存）':'')+(missing.length?(open.disabled?' 請先開啟 ':' 同時開啟 ')+missing.join('、'):'');
       open.dataset.desktop=name;
       open.onclick=async()=>{
+        if(owner!==desktopOwner())return dialog.close();
         if(busy)return;
         if(['grid','rows'].includes(state.mode)&&layer.clientHeight<680){
           toast('視窗高度不足');return;
@@ -1517,8 +1541,13 @@
       };
       del.textContent='移除';del.setAttribute('aria-label','移除工作區 '+name);
       del.onclick=()=>{
+        if(owner!==desktopOwner())return dialog.close();
+        if(!confirm('移除工作區「'+name+'」？布局範本會永久刪除，應用內資料會保留。'))return;
         if(state.persistent){
-          try{localStorage.removeItem(desktopPrefix+name);}
+          try{
+            if(localStorage.getItem(state.key)!==state.raw)throw Error('已變更');
+            localStorage.removeItem(state.key);
+          }
           catch{toast('無法移除範本');return;}
         }
         desktops.delete(name);row.remove();input.setCustomValidity('');input.focus();
@@ -1549,6 +1578,23 @@
     }catch{}
     dialog.append(group);
   }
+  function windowKey(e){
+    if(e.defaultPrevented || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || e.isComposing ||
+       busy || !visible || layer.clientWidth<640 || document.querySelector('dialog[open]') ||
+       e.target?.ownerDocument?.querySelector('dialog[open]'))return;
+    const front=topW();
+    if(!front?.layoutButton)return;
+    if(e.code==='KeyW')front.layoutButton.click();
+    else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      const apps=wins.slice(1);
+      if(apps.length<2)return;
+      const target=e.key==='ArrowLeft'?apps.at(-2):apps[0];
+      switchRecent(target);
+      target.layoutButton.focus({preventScroll:true});
+    }else return;
+    e.preventDefault();
+  }
+  window.addEventListener('keydown',windowKey);
   function tileButton(w){
     freeControl(w,false); freeControl(w,true);
     const button=document.createElement('button');
@@ -1557,6 +1603,7 @@
     w.layoutButton=button;
     w.el.setAttribute('role','group');
     button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-keyshortcuts','Alt+Shift+W');
     button.onfocus=()=>activateTile(w);
     labelWindow(w);
     w.frame.addEventListener('load',()=>queueMicrotask(()=>labelWindow(w)));
@@ -1566,7 +1613,7 @@
       const dialog=document.createElement('dialog');
       dialog.className='wos-tile-dialog';
       dialog.setAttribute('aria-label',w.frame.title+'，視窗布局');
-      dialog.innerHTML='<b>排列最近開啟的應用</b>';
+      dialog.innerHTML='<b>排列最近開啟的應用</b><p>Alt + Shift + W 開啟布局<br>Alt + Shift + 方向鍵切換視窗</p>';
       for(const [mode,label] of [['cols','左右分割'],['rows','上下分割'],['grid','四分區'],['free','自由視窗'],['single','單一視窗'],['','取消']]){
         const b=document.createElement('button');
         b.type='button'; b.textContent=label; b.dataset.layout=mode;
@@ -1656,6 +1703,7 @@
         const target=w.frame.contentWindow;
         target.addEventListener('focus',()=>activateTile(w));
         target.document.addEventListener('pointerdown',()=>activateTile(w),true);
+        target.document.addEventListener('keydown',windowKey);
       } catch {}
     });
     w.el.append(button);
@@ -2326,7 +2374,13 @@
       // 舊介面的開場教學不再出現：按它自己的「跳過教學」（同時更新舊 App 的狀態），找不到才直接寫入
       const skip = [...document.querySelectorAll("#root .welcome .acts button")].find((b) => /跳過/.test(b.textContent || ""));
       if (skip) { try { skip.click(); } catch { /* 略過 */ } }
-      else { try { await window.fetch("/api/user", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ onboarded: true }) }); } catch { /* 下次再試 */ } }
+      else {
+        try {
+          const saved=await window.fetch("/api/user",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({onboarded:true})});
+          // 外殼有機會比 React 的初次資料請求更早完成。告知舊路由重新核對後端狀態。
+          if (saved.ok) window.dispatchEvent(new Event("wos:profile-saved"));
+        } catch { /* 下次再試 */ }
+      }
     }
     const callHash = CALL_RE.test(location.hash) ? location.hash : "";
     if (!callHash) legacyHome();

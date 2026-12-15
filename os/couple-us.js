@@ -347,7 +347,7 @@
         return;
       }
       if (a === 'us-chat') {
-        try { if (U.conv) localStorage.setItem('warmth.openConv', JSON.stringify({ id: U.conv, t: Date.now() })); } catch (e) { /* 略過 */ }
+        window.WOS.conversationIntent.send(U.conv);
         C.closeSheet();
         if (C.W && C.W.go) C.W.go('Main.dc.html');
         return;

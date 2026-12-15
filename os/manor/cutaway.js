@@ -4,6 +4,7 @@ import * as T from '../../vendor/three/three.min.js';
 // Reuse decoded geometry across lighting changes and zooming into a floor.
 // Limit the retained arrays to two houses. No textures or DOM nodes are kept.
 const meshes=new Map();
+const cacheLimit=(navigator.deviceMemory<=4 || navigator.hardwareConcurrency<=4 || navigator.connection?.saveData) ? 4 : 8;
 export async function floorData(img,signal){
   const url=img.src.replace(/(-night)?\.webp$/,'.bin');
   const cached=meshes.get(url);
@@ -15,16 +16,20 @@ export async function floorData(img,signal){
   const response=await fetch(url,{signal});
   if(!response.ok)throw Error('Missing floor '+url);
   const buffer=await response.arrayBuffer();
+  if(signal?.aborted)throw signal.reason || new DOMException('Aborted','AbortError');
+  if(buffer.byteLength<14 || buffer.byteLength%6!==2)throw Error('Invalid floor geometry');
   const count=new DataView(buffer).getUint16(0,true);
+  if(!count || buffer.byteLength<8+count*6)throw Error('Incomplete floor geometry');
   const xyz=Float32Array.from(new Int16Array(buffer,2,count*3),i=>i/16384);
   const triangles=new Uint16Array(buffer,2+count*6);
+  if(triangles.some(index=>index>=count))throw Error('Invalid floor index');
   const uv=new Float32Array(count*2);
   for(let i=0;i<count;i++){
     uv[i*2]=xyz[i*3]+.5;
     uv[i*2+1]=xyz[i*3+1]*img.naturalWidth/img.naturalHeight+.5;
   }
   meshes.set(url,{xyz,uv,triangles});
-  if(meshes.size>8)meshes.delete(meshes.keys().next().value);
+  if(meshes.size>cacheLimit)meshes.delete(meshes.keys().next().value);
   return {xyz,uv,triangles,img};
 }
 

@@ -12390,6 +12390,8 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_messages_turn ON messages(turn_id);
+CREATE INDEX IF NOT EXISTS idx_messages_operation ON messages(conversation_id, json_extract(meta,'$.operationId'))
+  WHERE json_valid(meta) AND json_extract(meta,'$.operationId') IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS turns (
   id TEXT PRIMARY KEY,
@@ -12443,6 +12445,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_due ON jobs(status, run_at);
+CREATE INDEX IF NOT EXISTS idx_jobs_active_character ON jobs(type, character_id, run_at) WHERE status IN ('pending','running');
 
 CREATE TABLE IF NOT EXISTS plans (
   id TEXT PRIMARY KEY, character_id TEXT NOT NULL, title TEXT NOT NULL,
@@ -27205,7 +27208,7 @@ ${E.join(`
 - 你拿到的是語音轉成的文字，沒有原本的語氣，不能說自己聽出了哭或笑；轉寫可能有錯，關鍵字不清楚就短短問一句。` : `## 輸出格式
 - 只輸出你要傳給對方的內容本身，不要加名字前綴、不要 markdown 標題或條列。
 - 不要把分析、構思、草稿、自我檢查寫出來（例如「關係階段是…」「回覆構思：」「符合字數…」），對方只會看到你說的話。
-- 多則訊息用換行分隔，每行會變成一個訊息泡泡。
+- 多則訊息用換行分隔，每行會變成一個訊息泡泡。每則說完一個意思，只有一句要說就發一句。不要把同一句拆成零碎的詞或換句話再說一遍。
 - 系統給你的【情境】是只有你看得到的資訊，自然地運用，不要照念、不要提到「系統」。`;
   return s.push(c), !ywSh && i.systemExtra?.trim() && s.push(i.systemExtra.trim()), A.id === "official_load" && s.push(ywLoadCanonFor(i, t)), e.worldLine?.trim() && s.push(`## 你生活的世界
 ${e.worldLine.trim()}
@@ -35836,11 +35839,38 @@ function ywStyleWrap(e, ch, conv, mode, cfg, user, crisis, sys) {
     return console.warn("[文風] 沒接上文風模組，照原本的寫法", ywE && ywE.message), sys;
   }
 }
+// 只處理已通過封檔、版本、撤回與媒體篩選的模型文字。不寫回訊息、向量或世界書。
+function ywCompactHistory(rows) {
+  if (rows.length <= 10) return rows;
+  const older = rows.slice(0, -10);
+  const size = older.reduce((n, row) => n + (typeof row.content === "string" ? row.content.length : 0), 0);
+  if (size <= 8000) return rows;
+  const cap = Math.max(160, Math.floor(8000 / older.length));
+  return older.map(row => {
+    const text = row.content;
+    if (typeof text !== "string" || text.length <= cap || text.includes("```")) return row;
+    const edge = Math.floor((cap - 12) / 2);
+    const head = text.slice(0, edge).replace(/[\uD800-\uDBFF]$/, "");
+    const tail = text.slice(-edge).replace(/^[\uDC00-\uDFFF]/, "");
+    return { ...row, content: head + "…〔舊訊息節錄〕…" + tail };
+  }).concat(rows.slice(-10));
+}
+// 正常私聊才整理由模型多印的角色標籤和重複行。保留短語、引用、雙語對照及特殊格式。
+function ywBubbleText(line, name, previous) {
+  const label = String(name || "").trim();
+  let text = line;
+  if (label && text.startsWith(label) && /^\s*[:：]/.test(text.slice(label.length))) {
+    text = text.slice(label.length).replace(/^\s*[:：]\s*/, "");
+  }
+  return text.length >= 12 && text === previous ? "" : text;
+}
 async function Ul(e, A) {
   const { conv: t, character: i } = A, n = e.data.tuning.chat, s = ot(e.db), a = s.nickname || s.name || "你", r = A.ywVisit ? "chat" : t.settings.mode ?? (t.type === "story" ? "novel" : "chat"), g = n.modes[r], I = A.turnId ?? Ze("t_"), C = A.variant ?? 0;
   A.turnId || e.db.run("INSERT INTO turns(id, conversation_id, created_at) VALUES(?,?,?)", I, t.id, e.now().getTime());
   const B = A.allowActions ?? t.type === "direct", c = t.type === "direct", E = ywStyleWrap(e, i, t, r, g, i.data?.speech?.callUser || a, A.crisis, Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: c ? yS(e, i.id) : [], stageLines: c ? ywTone.add([...QY(e, i), ...ywCplLines(e, i)], i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose", pmKeep: c ? ywPMKeep(e, i.id) : [] })), d = ywSealCut(t, ta(e.db, t.id, A.historyBefore ?? null, Math.max(6, Math.min(120, Number(t.settings?.contextSize) || n.historyMessages)))), f = e.llm.get({ characterId: i.id }), m = $iA(d, i.id, /* @__PURE__ */ new Map([[i.id, i.name]]), a, false, f.vision ? (hA) => atA(e, hA) : void 0, 3, e.now().getTime());
   const ywWh = c && !A.ywVisit && !A.crisis ? ywWhisperNote(d) : "";
+  if (c && r === "chat" && !A.crisis && !A.ywVisit && t.settings?.compactHistory === true)
+    m.splice(0, m.length, ...ywCompactHistory(m));
   A.directorNote && m.push({ role: "user", content: `${Eq}${A.directorNote}` }), (!m.length || m[m.length - 1].role !== "user") && m.push({ role: "user", content: `${Eq}自然地接著聊。` });
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
   // World Studio uses unprivileged messages only. Keep state per conversation and speaker.
@@ -35905,7 +35935,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
   };
   try {
     if (r === "chat") {
-      const hA = A.crisis || !c ? 1 : await $mA(e, i.id).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { quoteFrom: H, typo: W, delayMult: hA, pm: ywSt, join: A.ywJoin || null, ywVisit: A.ywVisit || null, gen: { m: String(f.model || "").slice(0, 60), p: String(f.name || "").slice(0, 30) } });
+      const hA = A.crisis || !c ? 1 : await $mA(e, i.id).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { quoteFrom: H, typo: W, delayMult: hA, pm: ywSt, bubbleName: c && r === "chat" && !A.crisis && !A.ywVisit && !A.ywJoin ? i.name : "", join: A.ywJoin || null, ywVisit: A.ywVisit || null, gen: { m: String(f.model || "").slice(0, 60), p: String(f.name || "").slice(0, 30) } });
       let IA = "", ywHold = ywSt?.fit === "strict" && !A.crisis, ywTool = false;
       ywMA = mA, ywTailOf = () => IA;
       // 自動偵測（12/11）：沒照格式寫的思路、選項也認得出來（IRA.push）
@@ -36219,8 +36249,8 @@ function ywMemoSave(e, convId, b) {
 }
 // 送出去重：這段對話 24 小時內你送過、帶同一個 cid 的那一則（沒有就回 null）
 function ywSentByCid(e, convId, cid) {
-  const r = e.db.get("SELECT * FROM messages WHERE conversation_id = ? AND sender = 'user' AND created_at > ? AND meta LIKE ? ORDER BY created_at DESC LIMIT 1", convId, e.now().getTime() - 864e5, `%"cid":"${cid}"%`);
-  return r ? ea(r) : null;
+  return e.db.get(`SELECT * FROM messages WHERE conversation_id=? AND sender='user' AND created_at>?
+    AND json_valid(meta) AND json_extract(meta,'$.cid')=? ORDER BY created_at DESC LIMIT 1`,convId,e.now().getTime()-864e5,cid);
 }
 function ywQuietOn(e, convId) {
   const r = e.db.get("SELECT settings FROM conversations WHERE id = ?", convId);
@@ -36802,11 +36832,14 @@ class IRA {
     // 一行一行送出：分析行不送；某行「前半草稿、後半定稿」時，把上一段分析之後還沒送出的草稿行取消
     const ywLk = ywLeakOne(ywNL.cut(A, this).text), ywRw = (x) => String(x || "").replace(/\[\[[^\]]*\]\]/g, "").trim().slice(0, 300);
     // 漏出來的分析句（12/11）：不送出，但收進思路的折疊裡
-    if (ywLk.meta) { this.ywSince = []; this.ywTkOn && ywRw(ywNL.cut(A, this).text) && this.ywThink({ rawAdd: ywRw(ywNL.cut(A, this).text) }); return; }
+    if (ywLk.meta) { this.ywPreviousBubble = null; this.ywSince = []; this.ywTkOn && ywRw(ywNL.cut(A, this).text) && this.ywThink({ rawAdd: ywRw(ywNL.cut(A, this).text) }); return; }
     if (ywLk.cut) { this.ywSkip = this.ywSkip ?? new Set(); for (const k of this.ywSince ?? []) this.ywSkip.add(k); this.ywSince = []; const ywFu = ywNL.cut(A, this).text, ywAn = ywRw(ywFu.split(ywLk.text)[0]); this.ywTkOn && ywAn && this.ywThink({ rawAdd: ywAn }); }
-    const ywS = ywNL.cut(A, this), t = ywStripNote(ywPMFix(this.style.pm, rf(ywS.text)).trim());
+    const ywS = ywNL.cut(A, this), cleaned = ywStripNote(ywPMFix(this.style.pm, rf(ywS.text)).trim());
+    const t = this.style.bubbleName && !ywS.sub && !ywAQ && !ywLk.cut
+      ? ywBubbleText(cleaned, this.style.bubbleName, this.ywPreviousBubble) : cleaned;
     if (ywNL.orphan(this, t, ywS.sub, pa)) return;
     if (!t || /^[-—–_*]+$/.test(t)) return;
+    this.ywPreviousBubble = ywS.sub || ywAQ ? null : t;
     this.ywPrevQ = t;
     const i = this.ctx.data.tuning.chat;
     if (this.lines.length >= this.max) {
@@ -37535,6 +37568,13 @@ function ywJoin(...a) {
   const s = a.filter(Boolean).join("\n");
   return s || void 0;
 }
+// 每次按送出各自分配一個識別碼。與訊息同一 INSERT 落盤，重試不重跑模型、工具或群組事件。
+function ywPriorOperation(db, conversation, id, sender) {
+  if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{12,80}$/.test(id)) return null;
+  return db.get(`SELECT * FROM messages WHERE conversation_id=? AND sender=?
+    AND json_valid(meta) AND json_extract(meta,'$.operationId') IS NOT NULL
+    AND json_extract(meta,'$.operationId')=? LIMIT 1`, conversation, sender, id);
+}
 async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 = null) {
   const a = Xn(e.db, A);
   if (!a) throw new Error("找不到對話");
@@ -37543,7 +37583,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   r && e.db.setSetting(c1, e.now().getTime());
   ywSpaceAsk(t) && ywSpaceSet(e);
   const ywMn = ywMinorCheck(e, t);
-  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2 && xm2.fwd ? { fwd: xm2.fwd } : {}, ...xm2 && xm2.cid ? { cid: xm2.cid } : {} }, C = n ? Et(e, { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...I } }) : Et(e, { conversationId: A, sender: "user", content: t.slice(0, 4e3), kind: i, meta: I });
+  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2?.cid ? { cid:xm2.cid } : {}, ...xm2?.operationId ? { operationId:xm2.operationId } : {}, ...xm2?.fwd ? { fwd: xm2.fwd } : {} }, C = n ? Et(e, { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...I } }) : Et(e, { conversationId: A, sender: "user", content: t.slice(0, 4e3), kind: i, meta: I });
   if (a.type === "group") {
     if (r) for (const m of a.members) await T3(e, m, "", { crisis: true }).catch((p) => console.error("[emotion]", p));
     return bQ(e, a).catch((m) => console.error("[group]", m)), C;
@@ -43131,9 +43171,37 @@ function zUA(e) {
     }
     E.data && I(E.data.frame) && delete E.data.frame, E.data && I(E.data.cover) && delete E.data.cover;
     E.data && (delete E.data.blocked, delete E.data.blockedMe, delete E.data.rel, delete E.data.versions, delete E.data.activeVersion);   // 性格版本只能走 /versions   // 拉黑只能走 /block（你）或 block_user 工具（TA）
-    const f = sc(A, c.req.param("id"), E);
+    // 聊天設定跨角色與對話，先通過原有角色檢查，再以同一個 SQLite 交易提交。
+    const chat = E.chatSettings;
+    if (chat !== undefined) {
+      const conv = typeof chat?.id === "string" && Xn(A.db,chat.id);
+      if (conv?.type !== "direct" || conv.members[0] !== d.id) return c.json({error:"角色與對話不符"},409);
+      const allowed = ["mode","contextSize","compactHistory","burst","think","memShow","choices","web","os","quiet"];
+      if (!chat.patch || typeof chat.patch !== "object" || Array.isArray(chat.patch) ||
+          Object.keys(chat.patch).some(k => !allowed.includes(k))) return c.json({error:"無效的聊天設定"},400);
+      for (const [k,value] of Object.entries(chat.patch)) {
+        // 已存在的舊配置可原樣保留，新的選擇須符合聊天設定的欄位型別。
+        const valid = k==="mode" ? ["chat","face","novel","long"].includes(value) :
+          k==="burst" ? ["auto","manual","off"].includes(value) :
+          k==="contextSize" ? Number.isInteger(value) && value>0 && value<=120 : typeof value==="boolean";
+        if (!valid && value!==conv.settings?.[k]) return c.json({error:"無效的聊天設定值"},400);
+        if (chat.previous && JSON.stringify(chat.previous[k]) !== JSON.stringify(conv.settings?.[k]))
+          return c.json({error:"其他視窗已修改聊天設定，請重新開啟核對"},409);
+      }
+      if (chat.previousSpeech !== undefined && JSON.stringify(chat.previousSpeech) !== JSON.stringify(d.data.speech || {}))
+        return c.json({error:"角色稱呼或說話設定已有修改，請重新開啟核對"},409);
+    }
+    const save = () => sc(A,d.id,E);
+    let settings;
+    const f = chat ? A.db.tx(() => {
+      const character=save();
+      if (!character) throw Error("無法儲存角色設定");
+      settings=ywConvSet(A,chat.id,chat.patch);
+      if (!settings) throw Error("無法儲存聊天設定");
+      return character;
+    }) : save();
     if (f && E.data && (E.data.proactiveOff !== void 0 || E.data.proactiveDailyCap !== void 0)) try { ywInitSweep(A); } catch (x) { console.warn("[init]", x); }   // 主動找你的開關改了：取消／補排
-    return f ? c.json(f) : c.json({ error: "not found" }, 404);
+    return f ? c.json(chat ? {character:f,settings} : f) : c.json({ error: "not found" }, 404);
   }), i.post("/api/characters/:id/block", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
     if (!d) return c.json({ error: "not found" }, 404);
@@ -43442,13 +43510,26 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     }
   }), i.put("/api/memories/:id", async (c) => {
     const E = await c.req.json();
-    if (E.pinned !== void 0 && I$(A, c.req.param("id"), E.pinned), E.resolved !== void 0 && o$(A, c.req.param("id"), !!E.resolved), E.content !== void 0) try {
-      return c.json(g$(A, c.req.param("id"), E.content, E.state ?? ""));
+    const id = c.req.param("id");
+    try {
+      return A.db.tx(() => {
+        const current = A.db.get("SELECT character_id, retracted_at, superseded_by, content, state FROM memories WHERE id = ?", id);
+        if (!current || (E.characterId !== undefined && E.characterId !== current.character_id))
+          return c.json({error:"找不到記憶"}, 404);
+        if (E.content !== undefined) {
+          if (current.retracted_at != null || current.superseded_by ||
+              (E.original && (E.original.content !== current.content || E.original.state !== (current.state || ""))))
+            return c.json({error:"記憶已變動，請保留修改並重新核對最新版本"}, 409);
+          if (typeof E.content !== "string" || !E.content.trim()) return c.json({error:"請填寫記憶內容"}, 400);
+        }
+        if (E.pinned !== undefined) I$(A, id, E.pinned);
+        if (E.resolved !== undefined) o$(A, id, !!E.resolved);
+        return c.json(E.content === undefined ? {ok:true} : g$(A, id, E.content, E.state ?? ""));
+      });
     } catch (d) {
       if (d instanceof ZE) return c.json({ error: d.message }, 400);
       throw d;
     }
-    return c.json({ ok: true });
   }), i.get("/api/memories/:id/detail", (c) => {
     const E = r$(A, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
@@ -43655,19 +43736,32 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     if (!E.text?.trim() && !d) return c.json({ error: "空訊息" }, 400);
     {
       const ywCv = Xn(A.db, c.req.param("id"));
-      if (ywCv?.type === "direct" && zA(A.db, ywCv.members[0])?.data.blocked) return c.json({ error: "你已經把 TA 拉黑了，解除拉黑後才能傳訊息" }, 403);
+      if (!ywCv) return c.json({error:"找不到對話"},404);
+      if (ywCv.type === "direct" && zA(A.db, ywCv.members[0])?.data.blocked) return c.json({ error: "你已經把 TA 拉黑了，解除拉黑後才能傳訊息" }, 403);
+    }
+    // 舊版 cid 及新版 operationId 指向同一個操作，先驗證權限，再比對原訊息。
+    const ywCid = typeof E.cid==="string" && /^[a-zA-Z0-9_-]{8,64}$/.test(E.cid) ? E.cid : undefined;
+    const op = E.operationId;
+    if (ywCid && op!==undefined && ywCid!==op) return c.json({error:"操作識別碼不一致"},409);
+    if (op !== undefined) {
+      if (typeof op !== "string" || !/^[a-zA-Z0-9_-]{12,80}$/.test(op)) return c.json({error:"無效的操作識別碼"},400);
+    }
+    if (op || ywCid) {
+      const id=c.req.param("id");
+      const prior = ywPriorOperation(A.db,id,op || ywCid,"user") ||
+        (ywCid && ywSentByCid(A,id,ywCid));
+      if (prior) {
+        if (prior.deleted_at != null || prior.content !== (d || E.text.trim().slice(0,4000)) ||
+            prior.kind !== (d ? "image" : E.kind ?? "text") || JSON.parse(prior.meta).recalled)
+          return c.json({error:"這次操作已有紀錄，請先核對對話"},409);
+        return c.json({...ea(prior),dup:true});
+      }
     }
     // 引用：quoteId（一則）、quoteIds（多重引用，最多 5 則）、quoteText（只引用選取的一段，要是原文的一部分）
     const ywIds = Array.isArray(E.quoteIds) ? E.quoteIds : typeof E.quoteId == "string" ? [E.quoteId] : [], f = ywIds.some((x) => typeof x == "string" && /^m_[\w-]+$/.test(x)) ? { ids: ywIds, part: typeof E.quoteText == "string" ? E.quoteText : "" } : void 0;
     // replyAs：這一則想要 TA 怎麼回（給 TA 看畫面的「打字／說話」）。voice＝TA 接下來這一次回覆都用語音訊息；text＝都打字（5 分鐘內有效，用一次就清掉）
-    // 送出去重（12/15）：同一則（同一個 cid）重送時——第一次其實已經寫進去、只是回應沒回到畫面——直接回那一則，不再寫一次、不再請 TA 回覆（不重複扣虹幣）
-    const ywCid = typeof E.cid == "string" && /^[\w-]{8,64}$/.test(E.cid) ? E.cid : "";
-    if (ywCid) {
-      const ywDup = ywSentByCid(A, c.req.param("id"), ywCid);
-      if (ywDup) return c.json({ ...ywDup, dup: true });
-    }
     if (E.replyAs === "voice" || E.replyAs === "text") ywConvSet(A, c.req.param("id"), { replyVoice: { on: E.replyAs === "voice", until: A.now().getTime() + 5 * 6e4 } });   // text＝這次一定打字（不會隨機變語音）
-    return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch), ywWhOf(E.whisper), ywFw || ywCid ? { ...ywFw ? { fwd: ywFw.meta } : {}, ...ywCid ? { cid: ywCid } : {} } : null));   // whisper：悄悄話（只影響 TA 這一次的回覆）
+    return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch), ywWhOf(E.whisper), { fwd:ywFw?.meta, operationId:op, cid:ywCid }));   // whisper：悄悄話（只影響 TA 這一次的回覆）
   }), i.post("/api/conversations/:id/typing", async (c) => {
     // 連發：你還在打字，TA 先別回（只有「自動」模式會等；最多從你上一則算起 20 秒）
     const E = await c.req.json().catch(() => ({}));
@@ -44404,7 +44498,27 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     if (d.type !== "group") return c.json({ error: "只有群組可以發起群事件" }, 400);
     const f = String(E.note ?? "").trim().slice(0, 600);
     if (!f) return c.json({ error: "事件內容是空的" }, 400);
-    E.system && Et(A, { conversationId: d.id, sender: "system", kind: "system", content: String(E.system).slice(0, 200) });
+    if (E.operationId !== undefined) {
+      if (!E.system || typeof E.operationId !== "string" || !/^[a-zA-Z0-9_-]{12,80}$/.test(E.operationId))
+        return c.json({error:"無效的事件識別碼"},400);
+      if (ywPriorOperation(A.db, d.id, E.operationId, "system")) return c.json({ok:true, duplicate:true});
+    }
+    // 活動日期和系統訊息一起提交。恢復時若已提交，只回傳舊結果，不重啟模型。
+    let activity;
+    if (E.scheduledAt !== undefined) {
+      const rule=d.settings?.activity, now=new Date();
+      if (!rule?.enabled || !rule.time || E.operationId!=="scheduled_"+E.scheduledAt)
+        return c.json({error:"活動設定已變動"},409);
+      const [hour,minute]=String(rule.time).split(":").map(Number);
+      const at=new Date(now.getFullYear(),now.getMonth(),now.getDate(),hour,minute);
+      if (at.getTime()!==E.scheduledAt || at>now) return c.json({error:"請重新核對活動時間"},409);
+      if (rule.lastDay===now.toDateString()) return c.json({ok:true,duplicate:true});
+      activity={...rule,lastDay:now.toDateString()};
+    }
+    if (E.system) A.db.tx(()=>{
+      if (activity) ywConvSet(A,d.id,{activity});
+      Et(A,{conversationId:d.id,sender:"system",kind:"system",content:String(E.system).slice(0,200),meta:{operationId:E.operationId}});
+    });
     bQ(A, d, null, { directorNote: f }).catch((m) => console.error("[group event]", m));
     return c.json({ ok: true });
   }), i.post("/api/generation/stop", (c) => {
@@ -44440,10 +44554,6 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
       console.warn("[vision-ok]", e10);
     }
     return c.json({ ok: true });
-  }), i.post("/api/stickers/:id/describe", async (c, n10) => {
-    const w = A.db.get("SELECT url FROM stickers_ai WHERE id = ?", c.req.param("id"));
-    if (w && ywNI.has(String(w.url))) return c.json({ error: "這張圖模型上次不肯看，請自己取名" }, 400);
-    await n10();
   }), i.get("/api/characters/:id/asr-hints", (c) => {
     const ch2 = zA(A.db, c.req.param("id"));
     if (!ch2) return c.json({ error: "not found" }, 404);
@@ -44609,6 +44719,8 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/stickers/:id/describe", async (c) => {
     const d = c.req.param("id"), w = A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d);
     if (!w) return c.json({ error: "找不到這張表情包" }, 404);
+    // 先檢查模型先前拒絕的圖片，不自動重送。
+    if (ywNI.has(String(w.url))) return c.json({ error: "這張圖模型上次不肯看，請自己取名" }, 400);
     const im2 = await ywStkStill.get(A, String(w.url));
     if (!im2) return c.json({ error: "只有上傳的圖片可以自動取名" }, 400);
     const L = A.llm.get();
@@ -44627,45 +44739,11 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     for (let k = 2; A.db.get("SELECT id FROM stickers_ai WHERE lower(name) = lower(?) AND id != ?", n10, d) && k < 60; k++) n10 = YiA(`${String(p0).slice(0, T.nameMax - 3)}${k}`, T);
     A.db.run("UPDATE stickers_ai SET name = ?, meaning = ? WHERE id = ?", n10, mn, d);
     return c.json(Cb(gY(A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d))));
-  }), i.get("/api/stickers/off", (c) => c.json(A.db.getSetting("stickers_off", []) || [])), i.get("/api/sticker-freq", (c) => c.json({ freq: ywFreq(A) })), i.put("/api/sticker-freq", async (c) => {
+  }), i.get("/api/sticker-freq", (c) => c.json({ freq: ywFreq(A) })), i.put("/api/sticker-freq", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, f = String(E.freq ?? "");
     if (!["off", "rare", "normal", "often"].includes(f)) return c.json({ error: "不認得的頻率" }, 400);
     A.db.setSetting("stickers_freq", f);
     return c.json({ freq: f });
-  }), i.put("/api/stickers/:id/off", async (c) => {
-    const E = await c.req.json().catch(() => null) ?? {}, d = c.req.param("id"), f = new Set(A.db.getSetting("stickers_off", []) || []);
-    E.off === true ? f.add(d) : f.delete(d);
-    A.db.setSetting("stickers_off", [...f]);
-    return c.json({ ok: true, off: E.off === true });
-  }), i.put("/api/stickers/:id/edit", async (c) => {
-    const E = await c.req.json().catch(() => null) ?? {}, d = c.req.param("id"), w = A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d);
-    if (!w) return c.json({ error: "找不到這張表情包" }, 404);
-    const T = A.data.tuning.stickers, n10 = E.name !== void 0 ? YiA(String(E.name), T) : String(w.name), mn = E.meaning !== void 0 ? TiA(String(E.meaning), T) : String(w.meaning ?? "");
-    if (!n10) return c.json({ error: "請幫這張表情包取個名字" }, 400);
-    if (A.db.get("SELECT id FROM stickers_ai WHERE lower(name) = lower(?) AND id != ?", n10, d)) return c.json({ error: `已經有一張叫「${n10}」的表情包` }, 400);
-    A.db.run("UPDATE stickers_ai SET name = ?, meaning = ? WHERE id = ?", n10, mn, d);
-    return c.json(Cb(gY(A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d))));
-  }), i.post("/api/stickers/:id/describe", async (c) => {
-    const d = c.req.param("id"), w = A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d);
-    if (!w) return c.json({ error: "找不到這張表情包" }, 404);
-    const im2 = await ywStkStill.get(A, String(w.url));
-    if (!im2) return c.json({ error: "只有上傳的圖片可以自動取名" }, 400);
-    const L = A.llm.get();
-    if (!L || L.name === "mock") return c.json({ error: "還沒有設定 AI 模型" }, 400);
-    if (L.vision === false) return c.json({ error: "目前的模型看不到圖片" }, 400);
-    let x = "";
-    try {
-      x = String(await L.stream({ purpose: "task", maxTokens: 120, system: "你在幫聊天用的表情包取名字、寫什麼時候用。只用繁體中文。", messages: [{ role: "user", content: [{ type: "image", mime: im2.mime, data: im2.data }, { type: "text", text: "這是一張聊天用的表情包。回一行：名稱｜什麼時候用。名稱 2～8 個字（看圖裡的字或表情），用途 6～24 個字（例如：開心大笑、被逗樂的時候）。只輸出這一行，不要引號。" }] }], mock: { kind: "netizen" } })).trim();
-    } catch (e10) {
-      return c.json({ error: `AI 沒有回應：${e10.message}` }, 502);
-    }
-    const ln = x.split(/\n/).map((v) => v.trim()).find((v) => /[|｜]/.test(v)) || x.split(/\n/)[0] || "", [p0, ...p12] = ln.replace(/^["「『]|["」』]$/g, "").split(/[|｜]/), T = A.data.tuning.stickers;
-    let n10 = YiA(String(p0 ?? ""), T);
-    const mn = TiA(p12.join(" "), T);
-    if (!n10) return c.json({ error: "AI 沒有給名字" }, 502);
-    for (let k = 2; A.db.get("SELECT id FROM stickers_ai WHERE lower(name) = lower(?) AND id != ?", n10, d) && k < 60; k++) n10 = YiA(`${String(p0).slice(0, T.nameMax - 3)}${k}`, T);
-    A.db.run("UPDATE stickers_ai SET name = ?, meaning = ? WHERE id = ?", n10, mn, d);
-    return c.json(Cb(gY(A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d))));
   }), i.get("/api/settings/image", (c) => c.json(KiA(A))), i.put("/api/settings/image", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {};
     try {
@@ -45932,9 +46010,16 @@ async function ywProfPull(e) {
     return e;
   }
 }
+let ywProfileRevision = 0;
+window.addEventListener("wos:profile-saved", () => {
+  ywProfileRevision++;
+  if (Cs.boot && !Cs.boot.user.onboarded && !Cs.needLogin) _A.load();
+});
 const _A = { get: () => Cs, set: gr, async load() {
   try {
+    const rev = ywProfileRevision;
     const e = await ywProfPull(await oA.get("/api/bootstrap"));
+    if (rev !== ywProfileRevision && !e.user.onboarded) return _A.load();
     gr({ boot: e, error: null, needLogin: false, incoming: e.pendingCall ? { callId: e.pendingCall.id, characterId: e.pendingCall.characterId, reason: e.pendingCall.reason } : Cs.incoming }), Kq(e.user);
   } catch (e) {
     e.status === 401 ? gr({ needLogin: true }) : gr({ error: e.message });

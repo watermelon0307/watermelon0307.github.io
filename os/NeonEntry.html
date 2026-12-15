@@ -18965,12 +18965,21 @@ class NC {
       try { const fs = document.fonts; if (fs && fs.ready && fs.ready.then) fs.ready.then(() => { if (this._g3 === G) this.g3Atlas(); }); } catch (e) {}
       cv.addEventListener && cv.addEventListener('webglcontextlost', (e) => { try { e.preventDefault(); } catch (x) {} G.ok = false; G.run = false; this.setState({ g3: false }); }, false);
       cv.addEventListener && cv.addEventListener('webglcontextrestored', () => { this._g3 = undefined; if (this.g3Init()) { this.setState({ g3: true }); this.g3Start(); } }, false);
+      // 在配置第一組幾何與渲染目標前判斷軟體繪圖，避免先分配全解析度的泛光緩衝。
+      try {
+        const x = gl.getExtension('WEBGL_debug_renderer_info');
+        G.software = /swiftshader|llvmpipe|software|softpipe|basic render/i.test(String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+      } catch (_) { G.software = false; }
       this.g3Tier(true);
       return G;
     } catch (e) { this._g3 = null; return null; }
   }
   g3Tier(force) {
-    const G = this._g3; if (!G) return; const q = this.state.cfg.q || 'std'; if (!force && q === G.tier) return; G.tier = q; G.rs = 1;
+    const G = this._g3; if (!G) return;
+    const cfg = this.state.cfg, adapt = cfg.auto !== false && G.software;
+    const q = adapt ? 'eco' : cfg.q || 'std';
+    if (!force && q === G.tier && G.adapt === adapt) return;
+    G.tier = q; G.adapt = adapt; G.rs = adapt ? 0.6 : 1;
     const gl = G.gl, D = this.g3Gen(q); G.nC = D.city.length / 12; G.nS = D.sign.length / 12; G.nG = D.glow.length / 12; G.nM = D.car.length / 8; G.nR = D.rain.length / 3;
     [G.bC, G.bS, G.bG, G.bM, G.bR].forEach((b) => { if (b) gl.deleteBuffer(b); });
     G.bC = this.g3Buf(gl, new Float32Array(D.city)); G.bS = this.g3Buf(gl, new Float32Array(D.sign)); G.bG = this.g3Buf(gl, new Float32Array(D.glow)); G.bM = this.g3Buf(gl, new Float32Array(D.car)); G.bR = this.g3Buf(gl, new Float32Array(D.rain));
@@ -19120,9 +19129,7 @@ class NC {
   g3Warm(ts) {
     const G = this._g3, gl = G.gl;
     if (G.warm === undefined) {
-      let soft = false;
-      try { const x = gl.getExtension('WEBGL_debug_renderer_info'); soft = /swiftshader|llvmpipe|software|softpipe|basic render/i.test(String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))); } catch (e) { soft = false; }
-      G.warm = soft && G.v2 && gl.fenceSync ? { sync: null, t0: Date.now() } : null;
+      G.warm = G.software && G.v2 && gl.fenceSync ? { sync: null, t0: Date.now() } : null;
     }
     const w = G.warm; if (!w) return false;
     const show = () => { G.warm = null; G.cv.style.visibility = ''; };
@@ -19179,7 +19186,7 @@ class NC {
   g3Frame(ts) {
     const G = this._g3, gl = G.gl, s = this.state; this.g3Tier(false);
     const now = Date.now(), t = (now - G.t0) / 1000;
-    if (G.tier === 'eco' && now - G.last < 30) return;
+    if (G.tier === 'eco' && now - G.last < (G.adapt && (this.mode === 'bg' || s.scr === 'login') ? 100 : 30)) return;
     if (G.lastT) { const dt = Math.min(200, now - G.lastT); G.ft = G.ft * 0.92 + dt * 0.08; } G.lastT = now; G.last = now;
     if (s.cfg.auto !== false && now - G.adj > 1500) { G.adj = now; if (G.ft > 30 && G.rs > 0.56) G.rs = Math.max(0.55, G.rs - 0.12); else if (G.ft < 18 && G.rs < 1) G.rs = Math.min(1, G.rs + 0.06); }
     this.g3Size();
@@ -20939,6 +20946,10 @@ window.NC3D = new NC();
     return colorPicker({ label: t.label, get: () => getP(curEye(), t.path) || (t.auto ? t.auto() : '#FFFFFF'), set: (hex, live) => eyeSetP(t.path, hex, live), allowNone: t.allowNone, clear: () => eyeSetP(t.path, '') }, eyeCtl, pushSync);
   }
   /* 通用色盤：tgt = { label, get(), set(hex, live), allowNone, clear() } */
+  const favoriteActions = new WeakMap();
+  import('./context-menu.js').then(({registerMenu})=>{
+    registerMenu('.chip-c[data-favorite-color]',node=>favoriteActions.get(node)?.() || []);
+  }).catch(()=>console.warn('收藏顏色選單載入失敗'));
   function colorPicker(tgt, rebuild, push) {
     push = push || pushSync;
     const cur = () => tgt.get();
@@ -20962,7 +20973,12 @@ window.NC3D = new NC();
     const chipRow = (label, list, del) => { const r = h('div', { class: 'chiprow' }, [h('span', { class: 'lbl3', text: label })]);
       if (!list.length) r.append(h('span', { class: 'note', text: del ? '還沒有收藏' : '還沒有用過的顏色' }));
       list.forEach((c, i) => { const b = h('button', { class: 'chip-c', 'aria-label': label + ' ' + c, title: c, onclick: () => set(c) }); b.style.background = c; r.append(b);
-        if (del) b.addEventListener('contextmenu', e => { e.preventDefault(); S.favs.splice(i, 1); save(); rebuild(); }); });
+        if (del) {
+          b.dataset.favoriteColor = c;
+          favoriteActions.set(b,()=>[{label:'移除收藏顏色',icon:'×',confirm:'從收藏移除 '+c+'？',
+            valid:()=>S.favs[i]===c,run:()=>{ S.favs.splice(i,1); save(); rebuild(); }}]);
+        }
+      });
       return r; };
     const clr = tgt.allowNone ? h('button', { class: 'link', text: '改回自動', onclick: () => tgt.clear() }) : null;
     const wrap = h('div', { class: 'picker' }, [h('div', { class: 'picker-top' }, [big, hexIn, drop, fav]), rows, rgb, chipRow('最近', S.recent), chipRow('收藏', S.favs, true), h('p', { class: 'note', text: '收藏的顏色按右鍵或長按可刪除。' }), clr]);

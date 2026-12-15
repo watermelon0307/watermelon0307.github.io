@@ -897,18 +897,29 @@
   }
 
   // ---------- 訊息的選單、看圖 ----------
-  function msgMenu(node) {
-    var C = S.chat; if (!C) return; var row = node.closest('.lk-msg'); if (!row) return;
-    var id = Number(row.getAttribute('data-id')) || 0, cid = row.getAttribute('data-cid'), m = id ? C.msgs.filter(function (x) { return x.id === id; })[0] : pendBy(cid); if (!m) return;
-    var kids = [], text = m.kind === 'text' || m.kind === 'voice' || m.kind === 'bot' ? (m.body || '') : '';
-    if (text) { sheetFns.copy = function () { closeSheet(); copyText(text); }; kids.push(kv('複製', null, 'sheet-fn', { 'data-f': 'copy' }, { plain: true })); }
-    if (!m.pending && isMine(m) && m.kind !== 'redpacket' && m.kind !== 'transfer') {
-      var fresh = Date.now() - (+new Date(m.at)) < 120000;
-      sheetFns.recall = function (b) { run(b, L.recall(m.id)).then(function () { m.recalled = true; closeSheet(); paintList(); if (C.watcher) C.watcher.now(); }, function (e) { if (!e || !e.quiet) fail(e); }); };
-      kids.push(fresh ? kv('撤回', null, 'sheet-fn', { 'data-f': 'recall' }, { plain: true }) : el('div.lk-row.kv.off', null, [el('span.lk-tx', null, el('b', { text: '撤回' })), el('span.lk-val', { text: '超過 2 分鐘，不能撤回了' })]));
+  function messageActions(node) {
+    const C=S.chat, row=node.closest('.lk-msg');
+    if (!C || !row) return [];
+    const id=Number(row.dataset.id), cid=row.dataset.cid;
+    const current=()=>id ? C.msgs.find(m=>m.id===id) : pendBy(cid);
+    const m=current();
+    if (!m || m.recalled) return [];
+    const valid=()=>S.chat===C && current()===m && !m.recalled;
+    const resolveTarget=()=>valid() && id && C.dom.list.querySelector('.lk-msg[data-id="'+id+'"] [data-menu]');
+    const items=[];
+    if (['text','voice','bot'].includes(m.kind) && m.body)
+      items.push({label:'複製',valid,resolveTarget,run:()=>copyText(m.body)});
+    if (!m.pending && isMine(m) && !['redpacket','transfer'].includes(m.kind)) {
+      const fresh=()=>Date.now() - (+new Date(m.at)) < 120000;
+      items.push({label:'撤回',resolveTarget,confirm:'撤回後對方將看不到這則訊息，確定撤回？',
+        disabled:fresh()?'':'超過 2 分鐘，不能撤回了',
+        valid:()=>valid() && fresh() && isMine(m),
+        run:()=>L.recall(m.id).then(()=>{
+          m.recalled=true;
+          if (S.chat===C) { paintList(); C.watcher?.now(); }
+        },fail)});
     }
-    if (!kids.length) return;
-    openSheet('訊息', el('div.lk-list', null, kids));
+    return items;
   }
   function openViewer(src) {
     var u = L.okImg(src); if (!u) return;
@@ -1110,25 +1121,23 @@
   root.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-a]'); if (!b || !root.contains(b)) return;
     if (b.getAttribute('aria-disabled') === 'true') return;
-    if (lpFired) { lpFired = false; e.preventDefault(); return; }
     var f = ACT[b.getAttribute('data-a')]; if (f) f(b, e);
   });
   scrim.addEventListener('click', function () { closeSheet(); });
   viewer.addEventListener('click', function (e) { if (e.target === viewer || e.target.tagName === 'IMG') closeViewer(); });
 
   // 長按（或右鍵、鍵盤 Enter）自己或別人的訊息：複製、撤回
-  var lpT = 0, lpFired = false, lpX = 0, lpY = 0;
-  root.addEventListener('pointerdown', function (e) {
-    var n = e.target.closest && e.target.closest('[data-menu]'); clearTimeout(lpT); lpFired = false;
-    if (!n) return; lpX = e.clientX; lpY = e.clientY;
-    lpT = setTimeout(function () { lpFired = true; msgMenu(n); }, 480);
-  });
-  root.addEventListener('pointermove', function (e) { if (Math.abs(e.clientX - lpX) + Math.abs(e.clientY - lpY) > 10) clearTimeout(lpT); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { root.addEventListener(t, function () { clearTimeout(lpT); setTimeout(function () { lpFired = false; }, 0); }); });
-  root.addEventListener('contextmenu', function (e) { var n = e.target.closest && e.target.closest('[data-menu]'); if (n) { e.preventDefault(); clearTimeout(lpT); msgMenu(n); } });
-  root.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { if (closeViewer() || closeSheet()) e.preventDefault(); return; }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('div[data-menu]')) { e.preventDefault(); msgMenu(e.target); }
+  import('./context-menu.js').then(({registerMenu,openMenuFor})=>{
+    registerMenu('.lk-msg [data-menu]',messageActions);
+    root.addEventListener('keydown',e=>{
+      if ((e.key==='Enter' || e.key===' ') && e.target.matches('div[data-menu]')) {
+        e.preventDefault();
+        openMenuFor(e.target,messageActions);
+      }
+    });
+  }).catch(()=>toast('訊息選單載入失敗，請重新整理'));
+  root.addEventListener('keydown',e=>{
+    if (e.key==='Escape' && (closeViewer() || closeSheet())) e.preventDefault();
   });
 
   // 外殼的返回（手勢、返回鍵）先問這裡：有面板先收面板，再一層一層退

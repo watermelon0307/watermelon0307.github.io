@@ -287,14 +287,13 @@
           sendRow.setAttribute('aria-pressed', String(mod));
           hint.textContent = mod ? 'Ctrl 或 ⌘ + Enter 送出，Enter 換行' : 'Enter 送出，Shift + Enter 換行';
         };
-        const key = 'warmth.chat.sendKey';
-        try { paint(localStorage.getItem(key) === 'mod'); } catch { paint(false); }
+        const chat=window.YWPreferences.chat;
+        const refresh=()=>paint(chat.modifier());
+        refresh();
+        window.addEventListener('storage',e=>{if(!e.key || e.key.endsWith(chat.keys.send))refresh();});
         sendRow.onclick = () => {
-          try {
-            const mod = localStorage.getItem(key) !== 'mod';
-            localStorage.setItem(key, mod ? 'mod' : 'enter');
-            paint(mod);
-          } catch { hint.textContent = '無法儲存，請檢查瀏覽器儲存權限'; }
+          if (chat.setModifier(!chat.modifier())) refresh();
+          else hint.textContent = '無法儲存，請檢查瀏覽器儲存權限';
         };
       }
       if (!draftRow) {
@@ -309,7 +308,7 @@
           try {
             let enabled = W.localDrafts();
             if (toggle && enabled !== null) {
-              if (!confirm(enabled ? '關閉並清除此帳號的本機草稿、待存書籤與匯入進度？目前分頁的文字仍保留。' : '之後編輯的私聊、群聊草稿、待存的劇情書籤與角色卡、DeepSeek 匯入進度會以明文保留在此瀏覽器，登出後仍保留。匯入進度不含角色卡或聊天原文。共用裝置請勿開啟。')) return;
+              if (!confirm(enabled ? '關閉並清除此帳號的本機草稿、待存書籤與匯入進度？目前分頁的文字仍保留。' : '之後編輯的私聊與群聊草稿（含上一版）、送出結果待核對的文字、待存的劇情書籤與角色卡、DeepSeek 匯入進度會以明文保留在此瀏覽器，登出後仍保留。匯入進度不含角色卡或聊天原文。共用裝置請勿開啟。')) return;
               enabled = W.localDrafts(!enabled);
             }
             draftRow.setAttribute('aria-pressed', String(!!enabled));

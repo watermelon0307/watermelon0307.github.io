@@ -1027,7 +1027,7 @@
   function leave(toChat) {
     var cid = S.conv && S.conv.id;
     stopRoom();
-    if (toChat && cid) { lsSet('warmth.openConv', JSON.stringify({ id: cid, t: Date.now() })); setTimeout(function () { setup(); W.back(); }, 300); return; }
+    if (toChat && cid) { W.conversationIntent.send(cid); setTimeout(function () { setup(); W.back(); }, 300); return; }
     setup();
   }
 

@@ -29,7 +29,7 @@
     if (e.key !== 'Enter' || e.shiftKey || !isDraft(e.target)) return;
     if (e.isComposing || e.keyCode === 229 || states.has(e.target)) return;
     try {
-      if (localStorage.getItem('warmth.chat.sendKey') === 'mod' && !e.ctrlKey && !e.metaKey) {
+      if (window.YWPreferences.chat.modifier() && !e.ctrlKey && !e.metaKey) {
         e.stopPropagation(); // 保留 textarea 原生換行
       }
     } catch { /* 無儲存權限時沿用預設鍵 */ }
@@ -156,8 +156,48 @@ window.ywDraftImage = function (id, preview, warn) {
       return Array.isArray(names) ? names.filter(n => entries.some(([name]) => name === n)) : [];
     } catch { return []; }
   }
-  let menu;
-  function close() { menu?.remove(); menu = null; }
+  let menu, trigger;
+  function close() {
+    trigger?.removeAttribute('aria-controls');
+    menu?.remove();
+    menu = null;
+    trigger = null;
+  }
+  function positionCommands() {
+    if (!menu) return;
+    if (!trigger?.isConnected) return close();
+    const rect=trigger.getBoundingClientRect();
+    const v=window.visualViewport, top=v?.offsetTop || 0, bottom=top+(v?.height || innerHeight);
+    const above=rect.top-top-10, below=bottom-rect.bottom-10;
+    const down=above<100 && below>above;
+    menu.style.maxHeight=Math.max(44,Math.min(300,down?below:above))+'px';
+    menu.style.top=down?rect.bottom+6+'px':'auto';
+    menu.style.bottom=down?'auto':Math.max(0,innerHeight-rect.top+6)+'px';
+  }
+  for (const ev of ['resize','scroll']) window.visualViewport?.addEventListener(ev,positionCommands);
+  document.addEventListener('wos:hidden',close);
+  // 原生按鈕的 Enter、Space 可直接使用。選項有焦點時不把鍵盤事件交給聊天送出。
+  document.addEventListener('keydown',e=>{
+    if (!menu || e.isComposing || e.keyCode===229 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const inMenu=menu.contains(e.target);
+    if (trigger!==e.target && !inMenu) return;
+    if (e.key==='Escape') {
+      e.preventDefault(); e.stopPropagation();
+      const box=trigger;
+      close();
+      if (inMenu) box.focus({preventScroll:true});
+      return;
+    }
+    if (!['ArrowUp','ArrowDown'].includes(e.key) && !(inMenu && ['Home','End'].includes(e.key))) return;
+    if (!inMenu && trigger.value.includes('\n')) return;
+    const choices=[...menu.querySelectorAll('button:not(:disabled)')];
+    const index=choices.indexOf(e.target);
+    const next=e.key==='Home'?0:e.key==='End'?choices.length-1:e.key==='ArrowUp'?
+      (index<0?choices.length-1:(index+choices.length-1)%choices.length):(index+1)%choices.length;
+    e.preventDefault();e.stopPropagation();
+    choices[next]?.focus({preventScroll:true});
+    choices[next]?.scrollIntoView({block:'nearest'});
+  },true);
   window.ywChatCommand = (text, actions, warn) => {
     const match = /^\/(\S*)(?:\s+([\s\S]*))?$/.exec(text.trim());
     if (!match) return false;
@@ -193,18 +233,19 @@ window.ywDraftImage = function (id, preview, warn) {
     const choices = entries.concat(custom).filter(([n,label]) => n.startsWith(token) || label.includes(token))
       .sort(([a],[b]) => rank(a)-rank(b));
     if (!choices.length) return;
-    const rect = box.getBoundingClientRect();
+    trigger=box;
+    box.setAttribute('aria-controls','yw-commands');
     menu = document.createElement('div');
     menu.id = 'yw-commands';
     menu.setAttribute('role','group');
     menu.setAttribute('aria-label','聊天快捷指令');
     menu.style.cssText = 'position:fixed;z-index:99999;left:5%;right:5%;max-width:420px;margin:auto;background:var(--wk-paper,#fff);color:var(--wk-ink,#342d39);border-radius:16px;box-shadow:0 4px 24px #37213a33;padding:6px;overflow:auto;max-height:30vh';
-    menu.style.bottom = Math.max(0, innerHeight - rect.top + 6) + 'px';
+    positionCommands();
     for (const [name,label,hint] of choices) {
       const button = document.createElement('button');
       button.type='button';
       button.dataset.command=name;
-      button.style.cssText='display:block;width:100%;padding:12px;border:0;background:transparent;color:inherit;text-align:left;font:inherit;font-size:14px;cursor:pointer';
+      button.style.cssText='display:block;width:100%;min-height:44px;padding:12px;border:0;background:transparent;color:inherit;text-align:left;font:inherit;font-size:14px;cursor:pointer';
       button.textContent = '/' + name + '  ' + (hint || label) + (names.includes(name) ? ' · 最近使用' : '');
       button.onmousedown = e => e.preventDefault();
       button.onclick = () => {

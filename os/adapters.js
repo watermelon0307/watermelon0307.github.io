@@ -2762,6 +2762,8 @@
       if (cmd || !conv) return origSend(override, cmd);
       var text = typeof override === 'string' ? override : String(s0.draft || '').trim();
       if (!text) return;
+      var owner = W.draftOwner(), operationId = W.beginMessage(text);
+      if (!operationId) return;
       var r = s0.replyTo;
       var today = Object.assign({}, s0.today); today[who] = (today[who] || 0) + 1;
       inst.setState({ draft: typeof override === 'string' && text !== String(s0.draft || '').trim() ? s0.draft : '', replyTo: null, stkOn: false, today: today });
@@ -2772,8 +2774,8 @@
       var local = added && added[0];
       // 引用：把被引用那則的伺服器 id 一起送出，TA 才知道你回的是哪一句（重新整理後引用也還在）
       // 多重引用帶 quoteIds（最多 5 則）；只引用選取的一段帶 quoteText（後端會核對是不是原文的一部分）
-      // cid：這一則的編號。重送沿用同一個，後端看到同一個 cid 就不會再寫一次、也不會再請 TA 回一次（不重複扣虹幣）
-      var body = { text: text, cid: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
+      // 保留舊版 cid 交接，新版與舊版服務共用同一個送出編號。
+      var body = { text: text, operationId: operationId, cid: operationId };
       var okId = function (x) { return /^m_[\w-]+$/.test(String(x || '')); };
       if (r && Array.isArray(r.sids) && r.sids.filter(okId).length > 1) body.quoteIds = r.sids.filter(okId).slice(0, 5);
       else if (r && okId(r.sid)) { body.quoteId = String(r.sid); if (r.part) body.quoteText = String(r.part).slice(0, 300); }
@@ -2782,23 +2784,29 @@
       if (touch) body.touch = touch;
       if (wh) body.whisper = wh;
       W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).then(function (msg) {
-        if (msg && msg.id) {
-          seenSid[msg.id] = true;
-          if (local) patchMsg(who, function (m) { return m.id === local.id; }, msg.meta && msg.meta.rejected ? { sid: msg.id, rejected: true } : { sid: msg.id });
-          if (msg.meta && msg.meta.rejected && inst.__blkRecheck) inst.__blkRecheck(who);
-        }
+        if (owner !== W.draftOwner()) return;
+        if (!msg || !msg.id) throw new Error('沒有收到訊息編號');
+        W.confirmMessage(operationId, owner);
+        seenSid[msg.id] = true;
+        if (local) patchMsg(who, function (m) { return m.id === local.id; }, msg.meta && msg.meta.rejected ? { sid: msg.id, rejected: true } : { sid: msg.id });
+        if (msg.meta && msg.meta.rejected && inst.__blkRecheck) inst.__blkRecheck(who);
       }).catch(function (e) {
-        inst.push(who, [{ from: 'sys', text: '這則沒有送出：' + (e && e.message ? e.message : '連線失敗') + '（長按你的訊息可以重送）', failed: true }]);
-        if (local) patchMsg(who, function (m) { return m.id === local.id; }, { failed: true, failBody: body });
+        if (owner !== W.draftOwner()) return;
+        inst.push(who, [{ from: 'sys', text: '未確認送達，請先核對對話。' + (e && e.message ? e.message : '連線失敗') + '（長按訊息可用原編號重送）', failed: true }]);
+        if (local) patchMsg(who, function (m) { return m.id === local.id; }, { failed: true, failBody: body, failOwner:owner });
       });
     };
     // 長按選單的「重送」用
     inst.__resend = function (who, localId) {
       var conv = convOf[who], list = (inst.state.threads && inst.state.threads[who]) || [], m = null;
       list.forEach(function (x) { if (x.id === localId) m = x; });
-      if (!conv || !m || !m.failBody) return Promise.reject(new Error('找不到要重送的訊息'));
+      if (!conv || !m || !m.failBody || (m.failOwner !== undefined && m.failOwner !== W.draftOwner())) return Promise.reject(new Error('找不到要重送的訊息'));
       return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: m.failBody }).then(function (msg) {
-        if (msg && msg.id) { seenSid[msg.id] = true; patchMsg(who, function (x) { return x.id === localId; }, { sid: msg.id, failed: false, failBody: null }); }
+        if (m.failOwner !== undefined && m.failOwner !== W.draftOwner()) return;
+        if (!msg || !msg.id) throw new Error('未確認送達，請先核對對話');
+        W.confirmMessage(m.failBody.operationId, m.failOwner);
+        seenSid[msg.id] = true;
+        patchMsg(who, function (x) { return x.id === localId; }, { sid: msg.id, failed: false, failBody: null });
       });
     };
     // 表情包：畫面照樣顯示圖片，同時把「傳了什麼表情」告訴後端，TA 會用自己的方式回應

@@ -674,6 +674,7 @@
     if (!ED && pending) h += '<div class="cr-card"><label><input type="checkbox" data-pending-book' + (pending.enabled ? ' checked' : '') + '> 建立時匯入世界書為停用草稿</label><p class="cr-hint">世界書只保留在本次編輯中，不寫入角色草稿。離開後請重新選取來源卡。</p></div>';
     h += advSection(d.sec);
     if (ED && ED.after) h += ED.after(d.sec);
+    if (ED?.backup) h += ED.backup;
     if (i === SECS.length - 1 && !ED) h += shareCard();
     main.innerHTML = h + '</div>';
     var nx = SECS[i + 1], busyAI = S.busy === 'ai';
@@ -839,7 +840,7 @@
     if (I.parsed) {
       var p = I.parsed;
       h += '<div class="cr-card">' + sec('讀到的角色') + '<div class="cr-pc"><span class="av" data-img="' + esc(p.avatar) + '"><span class="mono">' + mono(p.name) + '</span></span><span style="flex:1;min-width:0"><b>' + esc(p.name || '（沒有名字）') + '</b><small>' + esc(I.note || '') + '</small></span></div>' +
-        cardMapping(p) + (p.intro ? '<p style="margin:10px 2px 0;font-size:13px;line-height:20px;color:#D5DDF5">' + esc(clip(p.intro, 160)) + '</p>' : '') +
+        cardMapping(p) + (p.intro ? '<p data-card-intro style="margin:10px 2px 0;font-size:13px;line-height:20px;color:#D5DDF5">' + esc(clip(p.intro, 160)) + '</p>' : '') +
         '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button type="button" class="cr-btn" data-act="impedit">用詳細創建檢查</button><button type="button" class="cr-btn p" data-act="impgo">直接建立</button></div></div>' + shareCard(true);
     }
     main.innerHTML = h + '</div>';
@@ -1323,7 +1324,7 @@
   }
   function openChat(conv) {
     if (!conv) { toast('找不到這段聊天'); return; }
-    try { sessionStorage.setItem('wos.openConv', conv); localStorage.setItem('warmth.openConv', JSON.stringify({ id: conv, t: Date.now() })); } catch (e) { /* 略過 */ }
+    window.WOS.conversationIntent.send(conv);
     if (W && W.go) W.go('Main'); else location.href = 'Main.dc.html';
   }
   function leave() {
@@ -1350,8 +1351,9 @@
   function checkCardName(p) {
     var node = main.querySelector('[data-card-duplicate]');
     if (!node || !nameKey(p.name)) return;
-    duplicateCount(p.name).then(function (count) {
-      if (!node.isConnected) return;
+    var name = p.name;
+    duplicateCount(name).then(function (count) {
+      if (!node.isConnected || p.name !== name) return;
       node.textContent = count ? '已有 ' + count + ' 位同名角色。建立會新增一位，原角色不變。' : '';
     }, function () { node.textContent = '目前無法核對既有角色名稱'; });
   }
@@ -1546,7 +1548,15 @@
       var label = cardName(card);
       return '<option value="' + i + '"' + (i === source.index ? ' selected' : '') + '>' + (i + 1) + ' · ' + esc(label || '未命名') + '</option>';
     }).join('') + '</select></label>' : '';
-    var inactive = ['system_prompt', 'post_history_instructions', 'character_book', 'alternate_greetings', 'extensions'].filter(function (key) { return data[key]; });
+    var options = cardGreetings(data, p.name);
+    selection += '<label class="cr-f">自訂名字<input class="cr-in" data-card-name maxlength="40" value="' + esc(p.name) + '"></label>';
+    if (options.length > 1) selection += '<label class="cr-f">選擇開場白<select class="cr-in" data-card-greeting>' +
+      options.map(function (text, i) {
+        return '<option value="' + i + '"' + (text === p.opening ? ' selected' : '') + '>' +
+          esc(clip(text || '不使用開場白', 80)) + '</option>';
+      }).join('') + '</select></label>';
+    if (source.cards.length > 1) selection += '<p class="cr-hint">改名和開場白只套用於單張建立，批次建立使用原檔。</p>';
+    var inactive = ['system_prompt', 'post_history_instructions', 'character_book', 'extensions'].filter(function (key) { return data[key]; });
     var same = source.cards.reduce(function (matches, card, i) {
       if (i !== source.index && nameKey(p.name) && nameKey(cardName(card)) === nameKey(p.name)) matches.push(i + 1);
       return matches;
@@ -1554,24 +1564,62 @@
     if (source.cards.some(embeddedBook)) selection += '<p><label><input type="checkbox" data-import-books> 建立時匯入對應世界書為停用草稿</label></p><p class="cr-hint">只取名稱、內容、關鍵詞與常駐標記。請到世界書檢查後再啟用書本與詞條。</p>';
     if (source.cards.length > 1) selection += '<button type="button" class="cr-btn" data-act="impbatch">' + batchLabel() + '</button><div role="status" data-batch-results></div>';
     return selection + '<p role="status" class="cr-warn" data-card-duplicate></p>' +
-      (same.length ? '<p class="cr-warn">同一檔案的第 ' + same.join('、') + ' 張卡也使用這個名稱。</p>' : '') + '<details><summary>欄位對照與來源</summary>' + rows.map(function (row) {
-      return '<p>' + row[0] + ' · ' + esc(clip(String(row[1] || '未提供'), 180)) + '</p>';
+      (same.length ? '<p class="cr-warn">同一檔案的第 ' + same.join('、') + ' 張卡也使用這個名稱。</p>' : '') + '<details><summary>欄位對照與來源</summary>' + rows.map(function (row,i) {
+      return '<p>' + row[0] + ' · <span data-card-field="' + i + '">' + esc(clip(String(row[1] || '未提供'), 180)) + '</span></p>';
     }).join('') + '</details>' + (inactive.length ? '<p class="cr-warn">未自動套用 ' + inactive.join('、') + '</p>' : '') +
       '<p class="cr-hint">未對應或超長欄位僅保留於原檔。離開前可下載完整來源，可能包含私人資料。</p><button type="button" class="cr-btn" data-act="impsource">下載原始 JSON</button>';
   }
   main.addEventListener('change', function (ev) {
+    if (ev.target.matches('[data-card-greeting],[data-card-name]')) {
+      var parsed=S.imp.parsed, src=cardSources.get(parsed);
+      if (!src) return;
+      var card=src.cards[src.index], data=card.data && (card.spec || card.spec_version) ? card.data : card;
+      var custom=main.querySelector('[data-card-name]').value.trim() || cardName(card);
+      var greeting=Number(main.querySelector('[data-card-greeting]')?.value || 0);
+      // 從原檔重建變數，避免對使用者的普通文字進行全域取代。
+      if (!(card.app === 'warmth' && card.draft)) {
+        var updated=fromCard(card,src.image,custom);
+        for (var key of ['intro','background','opening','examples','worldNote']) parsed[key]=updated[key];
+      }
+      parsed.name=custom;
+      var choices=cardGreetings(data,custom);
+      if (greeting) parsed.opening=choices[greeting] || '';
+      main.querySelectorAll('[data-card-greeting] option').forEach(function (option,i) {
+        option.textContent=clip(choices[i] || '不使用開場白',80);
+      });
+      var preview=main.querySelector('.cr-pc');
+      preview.querySelector('b').textContent=custom || '（沒有名字）';
+      preview.querySelector('.mono').innerHTML=mono(custom);
+      var desc=main.querySelector('[data-card-intro]');
+      if (desc) desc.textContent=clip(parsed.intro,160);
+      [custom,parsed.intro,parsed.background,parsed.opening,(parsed.examples || []).length+' 組'].forEach(function (value,i) {
+        main.querySelector('[data-card-field="'+i+'"]').textContent=clip(String(value || '未提供'),180);
+      });
+      main.querySelector('[data-card-duplicate]').textContent='';
+      checkCardName(parsed);
+      return;
+    }
     if (!ev.target.matches('[data-card-index]')) return;
     var source = cardSources.get(S.imp.parsed);
     try { S.imp.parsed = readCards(source.input, source.image, Number(ev.target.value)); }
     catch (err) { toast('這一筆格式有誤，請選擇其他角色'); }
     render();
   });
-  function fromCard(j, img) {
+  function expandCardText(text, name) {
+    return str(text).replace(/\{\{\s*user\s*\}\}|<USER>/gi, '你').replace(/\{\{\s*char\s*\}\}|<BOT>/gi, () => name || 'TA');
+  }
+  function cardGreetings(data, name) {
+    var extra=Array.isArray(data.alternate_greetings) ? data.alternate_greetings.filter(str).slice(0, 50) : [];
+    return [data.first_mes || data.char_greeting || data.opening, ...extra].map(function (text) {
+      return expandCardText(text,name).replace(/\*([^*\n]{1,80})\*/g, '（$1）').slice(0,300);
+    });
+  }
+  function fromCard(j, img, customName) {
     var d = blank(); d.mode = 'adv'; d.imported = true;
     if (j && j.app === 'warmth' && j.draft) { d = normalize(Object.assign({}, j.draft, { id: blank().id })); d.imported = true; if (img) d.avatar = img; return d; }   // 角色卡 PNG：圖片當頭像
     var c = j && j.data && (j.spec || j.spec_version) ? j.data : j || {};
-    var nm = str(c.name || c.char_name || c.characterName);
-    var swap = function (t) { return String(t || '').replace(/\{\{\s*user\s*\}\}|<USER>/gi, '你').replace(/\{\{\s*char\s*\}\}|<BOT>/gi, nm || 'TA'); };
+    var nm = customName || str(c.name || c.char_name || c.characterName);
+    var swap = function (t) { return expandCardText(t,nm); };
     d.name = nm;
     if (c.data && typeof c.data === 'object' && (c.data.persona || c.data.background)) {   // 餘溫後端的格式
       var x = fromGen({ name: nm, data: c.data }); Object.keys(x).forEach(function (k) { d[k] = x[k]; });
@@ -1580,7 +1628,7 @@
     var desc = swap(str(c.description || c.background));
     d.background = d.background || [desc, str(c.scenario) && '情境：' + swap(c.scenario)].filter(Boolean).join('\n').slice(0, 1200);
     // 開場白裡的 *動作* 換成全形括號（聊天裡不顯示星號）
-    d.opening = d.opening || swap(str(c.first_mes || c.char_greeting || c.opening)).replace(/\*([^*\n]{1,80})\*/g, '（$1）').slice(0, 300);
+    d.opening = d.opening || cardGreetings(c,nm)[0];
     var mex = swap(str(c.mes_example || c.example_dialogue));
     if (mex) {
       mex.split(/<START>/i).map(function (b) { return b.trim(); }).filter(Boolean).slice(0, 4).forEach(function (b) {

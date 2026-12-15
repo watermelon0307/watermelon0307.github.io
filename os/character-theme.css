@@ -149,3 +149,13 @@ html body .ct-ring.ct-active[role="dialog"] {
   .ct-thread-status:not(:has(button))::before {content:'';width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ct-turn 1s linear infinite}
 }
 @keyframes ct-turn {to{transform:rotate(360deg)}}
+
+/* 輸入列在多行時只佔用有限的聊天空間。舊瀏覽器沿用原本的 textarea 捲動。 */
+@supports (field-sizing:content) {
+  html body .cr-room textarea#draft.cr-input {
+    field-sizing:content; height:auto!important; min-height:40px; max-height:min(8em,26dvh);
+    max-width:100%; padding-block:8px!important; overflow-y:auto;
+  }
+}
+@media (pointer:coarse) { html body .cr-room textarea#draft.cr-input { font-size:16px!important; } }
+html body #yw-commands button:focus-visible { outline:2px solid currentColor; outline-offset:-3px; border-radius:10px; }

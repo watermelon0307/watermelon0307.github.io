@@ -477,7 +477,7 @@
     } else h += '<p class="mm-note" style="margin:12px 0 0">更正後會留下一個新版本（標成「你親自確認」），舊版本收在這段記憶的變化紀錄裡。</p>';
     h += '<div class="mm-sfoot"><button class="mm-btn" data-m="close">取消</button><button class="mm-btn pri" data-m="save-mem">' + (isNew ? '收進記憶館' : '儲存更正') + '</button></div>';
     openSheet(h, isNew ? '寫下一段記憶' : '修改記憶');
-    sheetCtx = { mem: m, edit: true };
+    sheetCtx = { mem: m, edit: true, cid:S.cid, owner:W.draftOwner(), original:m && {content:m.content,state:m.state || ''} };
     sheetWrap.querySelectorAll('.mm-seg').forEach(function (seg) {
       seg.addEventListener('click', function (e) { var b = e.target.closest('.mm-chip'); if (!b) return; seg.querySelectorAll('.mm-chip').forEach(function (x) { x.classList.toggle('on', x === b); }); });
     });
@@ -486,19 +486,32 @@
   function saveEdit() {
     var m = sheetCtx.mem, ct = (document.getElementById('me-ct').value || '').trim(), st = (document.getElementById('me-st').value || '').trim();
     if (!ct) { toast('先寫下內容'); return; }
+    var ctx = sheetCtx, btn = sheetWrap.querySelector('[data-m="save-mem"]');
+    if (ctx.pending || !ctx.edit || !btn) return;
+    var current = () => sheetCtx === ctx && ctx.cid === S.cid && ctx.owner === W.draftOwner();
+    if (!current()) return toast('角色或帳號已變更，請重新開啟');
+    ctx.pending = true;
+    var label = btn.textContent;
+    btn.disabled = true; btn.textContent = '儲存中…';
     var p;
-    if (m) p = api('/api/memories/' + encodeURIComponent(m.id), { method: 'PUT', body: { content: ct, state: st } });
+    if (m) p = api('/api/memories/' + encodeURIComponent(m.id), { method: 'PUT', body: { characterId:ctx.cid, original:ctx.original, content: ct, state: st } });
     else {
       var kind = (sheetWrap.querySelector('#me-kind .on') || {}).getAttribute ? sheetWrap.querySelector('#me-kind .on').getAttribute('data-v') : 'fact';
       var imp = +(sheetWrap.querySelector('#me-imp .on') || { getAttribute: function () { return 3; } }).getAttribute('data-v');
       p = api('/api/characters/' + encodeURIComponent(S.cid) + '/memories', { body: { kind: kind, content: ct, state: st, importance: imp } });
     }
     p.then(function (r) {
+      if (!current()) return;
       closeSheet();
       toast(m ? '已更正，' + S.ch.name + ' 會記得新的版本' : '收進記憶館了');
       if (window.MM3D && S.view === 'core') window.MM3D.fly();
       return reload();
-    }, function (e) { toast(e && e.message ? e.message : '沒有存成功'); });
+    }, function (e) {
+      if (!current()) return;
+      ctx.pending = false;
+      btn.disabled = false; btn.textContent = label;
+      toast(e && e.message ? e.message : '沒有存成功');
+    });
   }
 
   // 分享給其他角色
@@ -1228,7 +1241,7 @@
         return;
       case 'openchat':
         if (!S.conv) return;
-        try { localStorage.setItem('warmth.openConv', JSON.stringify({ id: S.conv.id, t: Date.now() })); } catch (e) { /* 略過 */ }
+        window.WOS.conversationIntent.send(S.conv.id);
         closeSheet(); W.back();
         return;
       case 'tl': S.tl = v; S.tlSel = null; render(); return;

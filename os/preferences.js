@@ -30,15 +30,48 @@
       return localStorage.getItem(key) === raw;
     } catch (_) { return false; }
   }
-  function low() {
-    try { return localStorage.getItem(lowKey) === '1'; } catch (_) { return false; }
+  // 延用既有鍵，避免舊版與不同入口同時保存兩份偏好。
+  const keys=Object.freeze({
+    send:'warmth.chat.sendKey', layout:'warmth.chat.look.style',
+    character:'warmth.chat.look.character.', desktops:'warmth.local.desktops.'
+  });
+  function value(k, fallback) {
+    try { return localStorage.getItem(k) ?? fallback; } catch (_) { return fallback; }
   }
-  function setLow(on) {
+  function write(k, next) {
     try {
-      if (on) localStorage.setItem(lowKey,'1');
-      else localStorage.removeItem(lowKey);
-      return localStorage.getItem(lowKey) === (on ? '1' : null);
+      if (next === null) localStorage.removeItem(k);
+      else localStorage.setItem(k,next);
+      return localStorage.getItem(k) === next;
     } catch (_) { return false; }
+  }
+  function low() { return value(lowKey,'')==='1'; }
+  function setLow(on) { return write(lowKey,on?'1':null); }
+  const chat=Object.freeze({
+    keys,
+    modifier:()=>value(keys.send,'enter')==='mod',
+    setModifier:on=>write(keys.send,on?'mod':'enter'),
+    layout:()=>value(keys.layout,'warmth'),
+    setLayout:id=>write(keys.layout,id==='warmth'?null:id),
+    theme:id=>id ? value(keys.character+id,'') : '',
+    setTheme:(id,code)=>!!id && write(keys.character+id,code || null)
+  });
+  function desktopNames(uid,names) {
+    const defaults=['桌面 1','桌面 2'];
+    const legacy='warmth.desktops.names.v1';
+    const k=uid ? keys.desktops+encodeURIComponent(uid) : legacy;
+    const valid=arr=>Array.isArray(arr) && arr.length===2 && new Set(arr).size===2 &&
+      arr.every(x=>typeof x==='string' && x.trim() && x.length<=32);
+    if (names) return valid(names) && write(k,JSON.stringify(names));
+    try {
+      const arr=JSON.parse(value(k,'null'));
+      if(valid(arr))return arr;
+      // 舊版只保存改過的桌面。沿用裝置預設值，新名稱按帳號隔離。
+      const from=uid ? JSON.parse(value(legacy,'null')) : arr;
+      if(!Array.isArray(from))return defaults;
+      const initial=defaults.map((name,i)=>typeof from[i]==='string' && from[i].trim() ? from[i].trim().slice(0,32) : name);
+      return valid(initial) ? initial : defaults;
+    } catch (_) { return defaults; }
   }
   function minutes(s, fallback) {
     const m = /^(\d{1,2}):([0-5]\d)$/.exec(String(s || ''));
@@ -94,5 +127,5 @@
       return {data,cached};
     } finally { if (pending === request) pending = null; }
   }
-  root.YWPreferences = Object.freeze({read,save,low,setLow,notifications,quiet,migrateMessages,proactive});
+  root.YWPreferences = Object.freeze({read,save,low,setLow,chat,desktopNames,notifications,quiet,migrateMessages,proactive});
 })(window);

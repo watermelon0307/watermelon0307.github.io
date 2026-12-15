@@ -71,6 +71,15 @@ jobs:
           node tools/check/diagnostics.e2e.mjs
           node tools/check/facts.e2e.mjs
           node tools/check/feedback-sql.test.mjs
+      - name: 架構索引、聊天、共用介面、視窗與復原
+        run: |
+          node tools/check/architecture.mjs --check
+          node tools/check/chat-quality.test.mjs
+          node tools/check/cleanup.e2e.mjs
+          for test in shared-ui preferences character-theme recovery-panel card-recovery chat-import-recovery; do node "tools/check/$test.e2e.mjs"; done
+          node tools/perf-test/windows.e2e.mjs
+          node tools/perf-test/space.e2e.mjs
+          node tools/paint-test/recovery.e2e.mjs
       - name: 存檔還原與中斷回滾
         run: node tools/cloud-save-test/restore.e2e.mjs
       - name: Theme Studio 切換草稿、儲存與衝突
