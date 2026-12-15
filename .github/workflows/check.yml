@@ -66,6 +66,7 @@ jobs:
           node tools/relay-test/login-retry.e2e.mjs
           node tools/relay-test/login-tabs.e2e.mjs
           node tools/check/feedback.e2e.mjs
+          node tools/check/experiments.e2e.mjs
           node tools/check/diagnostics.e2e.mjs
           node tools/check/facts.e2e.mjs
           node tools/check/feedback-sql.test.mjs
@@ -110,6 +111,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: echo "type=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || echo none)" >> "$GITHUB_OUTPUT"
+
+  public-library:
+    name: 公開網站角色庫驗收
+    needs: mode
+    if: github.repository == 'watermelon0307/watermelon0307.github.io' && needs.mode.outputs.type == 'legacy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/check/public-library.mjs
 
   deploy:
     name: 發佈到 GitHub Pages（檢查通過才發佈）

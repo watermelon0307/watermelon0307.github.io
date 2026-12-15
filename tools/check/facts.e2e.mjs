@@ -10,6 +10,10 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(10000);
+  // 首次開啟記憶頁的提示稍後才出現。照使用者操作關閉，保留真正的點擊及焦點檢查。
+  await page.addLocatorHandler(page.locator('.ywt-hint.on'), async hint => {
+    await hint.getByRole('button', { name: '知道了', exact: true }).click();
+  });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', async route => {

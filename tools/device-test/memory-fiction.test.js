@@ -90,7 +90,35 @@ module.exports = function (t) {
     t.ok(r.meta.m1 && r.meta.m1.noMem === 1000 && r.meta.m1.forgot === true && r.meta.m1.quote === 1, '出處訊息標成不納入記憶，原本的資料留著');
     t.ok(!r.meta.m2, '已經不納入記憶的不重寫');
     t.eq(r.refreshed, ['conversation:c1'], '聊天室重新整理一次');
-    t.ok(/ywG\.length && ywMemForgetSrc\(e, ywG\.map\(\(r\) => r\.source_message_id\)\)/.test(fn('ywMemHard')), '永久刪除才連帶（封存不動）');
+    // 執行真正的刪除流程，核對所有版本的來源及角色範圍，不綁定區域變數的名稱。
+    const removed = [], sources = [], purged = [];
+    const probe = {
+      ywPMForget: (e, owner, texts) => purged.push([owner, ...texts]),
+      ywMemForgetSrc: (e, ids) => sources.push([...ids])
+    };
+    vm.runInNewContext(fn('ywMemHard') + '\nthis.remove = ywMemHard;', probe);
+    const db = {
+      tx: f => f(),
+      all(sql, ...args) {
+        t.eq(args, ['new', 'a', 'a'], '目前與歷史版本都限定同一角色');
+        t.ok(/source_message_id/.test(sql), '一併讀取出處');
+        return [
+          {id:'new', content:'新內容', source_message_id:'m1'},
+          {id:'old', content:'舊內容', source_message_id:'m2'}
+        ];
+      },
+      run(sql, id, owner) { if (/DELETE FROM memories/.test(sql)) removed.push([id, owner]); }
+    };
+    t.eq([...probe.remove({db}, 'new', 'a')], ['new','old'], '回傳連帶刪除的記憶編號');
+    t.eq(removed, [['new','a'],['old','a']], '刪除版本時核對擁有者');
+    t.eq(purged, [['a','新內容','舊內容']], '足跡移除兩種版本的內容');
+    t.eq(sources, [['m1','m2']], '永久刪除連帶處理每一版的出處訊息');
+    const archive = {};
+    vm.runInNewContext(fn('l$') + '\nthis.archive = l$;', archive);
+    const archived = [];
+    archive.archive({ now: () => new Date(1000), db: { run: (sql,...args) => archived.push([sql,...args]) } }, 'new');
+    t.eq(archived, [['UPDATE memories SET retracted_at = ? WHERE id = ?',1000,'new']], '一般封存只更新封存時間');
+    t.ok(/query\("hard"\) === "1"\)[^;]*ywMemHard\([^;]+;\s*else l\$\(/.test(src), '只有明確要求永久刪除時才清除出處');
   }
 
   t.section('人設與世界書');
