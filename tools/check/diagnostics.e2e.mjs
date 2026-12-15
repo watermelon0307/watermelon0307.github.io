@@ -23,7 +23,8 @@ try {
     sessionStorage.setItem('warmth.intro.session', '1');
   });
   await page.goto('https://warmth.test/index.html?from=intro');
-  await page.waitForFunction(() => window.__yuwenLocal && window.WarmthOS && window.YWCharGone);
+  // 開機會重設舊介面的路由，且可能已自動關掉開場教學。等桌面就緒後才進入診斷。
+  await page.waitForFunction(() => window.__yuwenLocal && window.WarmthOS?.visible && window.YWCharGone);
   await page.evaluate(() => {
     const original = window.fetch.bind(window);
     let loads = 0, tests = 0;
@@ -58,10 +59,14 @@ try {
       }
       return original(input, init);
     };
-    WarmthOS.openApp('#/me/diagnostics');
+    if (!WarmthOS.openApp('#/me/diagnostics')) throw new Error('無法開啟連線診斷');
   });
-  await page.getByRole("button", { name: /跳過教學/ }).click();
+  const skip = page.getByRole('button', { name: /跳過教學/ });
   const retry = page.getByRole('button', { name: '重新讀取', exact: true });
+  await retry.or(skip).first().waitFor();
+  if (await skip.isVisible()) await skip.click();
+  await retry.waitFor();
+  assert.equal(new URL(page.url()).hash, '#/me/diagnostics');
   await retry.click();
   await retry.click();
   await page.waitForFunction(() => window.lateLoad);
