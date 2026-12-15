@@ -72,7 +72,9 @@ details{margin:12px 0 16px}summary{cursor:pointer;font-weight:600}main,section{m
 <option value="off">關閉群聊</option>
 </select></label>
 <small>自然接話會回應 @、叫名字、引用她和指令。同一人在同一群 5 分鐘內接著說話，無須再叫名字。請先告知群友，觸發 AI 回覆的訊息會送到模型。</small>
-<button id="saveGroup" type="button" class="soft">儲存群聊設定</button>
+<label class="check"><input type="checkbox" id="welcome">機器人新加入群組時打招呼</label>
+<small>只在 QQ 傳來入群事件時送一次角色問候和菜單。已加入的群不補發。圖文與按鈕視 QQ 權限而定。</small>
+<button id="saveGroup"  type="button" class="soft">儲存群聊設定</button>
 <h3>偶爾開話題</h3>
 <small>收到群訊息後，可逐群開啟。群號代碼可在群內用 /狀態 查看。台北時間 11–20 時，最多每天 1 則、每月 4 則，需 QQ 允許主動訊息。</small>
 <div id="topics"></div>
@@ -118,6 +120,7 @@ function linkText(link){
 }
 function updateGroup(data){
   $('chatService').textContent=data.chat?'餘溫文字模型 · 私聊與群聊共用每日 100 次，台北時間午夜重置。':'尚未配置 QQ 專用文字模型。';
+  $('welcome').checked=!!data.welcome;
   $('groupMode').value=data.groupMode||'natural';
   const last=data.groupDelivery;
   const rows=(data.groupsSeen||[]).filter(r=>r.received);
@@ -136,7 +139,7 @@ function updateGroup(data){
     div.append(info,btn);$('topics').append(div);
   }
 }
-$('saveGroup').onclick=()=>refresh({groupMode:$('groupMode').value});
+$('saveGroup').onclick=()=>refresh({groupMode:$('groupMode').value,welcome:$('welcome').checked});
 function update(data){
   $('secure').hidden=$('callback').hidden=true;
   $('notice').textContent='';

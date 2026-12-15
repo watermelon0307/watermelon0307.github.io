@@ -47,6 +47,13 @@ export function roleMessages(job,card,guest){
     instructions.push('依照角色的說話習慣接住對方剛說的重點。避免用粉絲、觀眾或作品解說的口吻。不要逐項背設定、突然自我介紹、硬拉社團活動或每次都以反問結尾。');
     instructions.push('依照角色卡的性格、所處時間和人物關係回答。用詞條確認稱呼由來。對話示例只示範語氣，不是你的聊天記憶，別照抄或套用無關場景。');
   }
+  if(speaking&&job.topic)instructions.push('這句在追問你剛提到的「'+job.topic+'」。接著原意回答，換個說法補一個相關細節，不要重複上句。');
+  if(job.name==='聊天'||job.name==='角色問答'){
+    instructions.push('先分辨對方在追問、糾正你、分享心情還是求建議。追問時對照最近對話，指代不明時只簡短確認一件事，不編造前文。對方只想傾訴時先回應那件具體的事。');
+    if(job.options?.mode==='極簡')instructions.push('只回一句。');
+    if(job.options?.mode==='詳細')instructions.push('分清重點並用具體細節回答。');
+    if(job.options?.mode==='故事')instructions.push('用角色視角穿插自然的場景細節，不替對方決定行動。');
+  }
   if(job.name==='角色茶話會'&&guest?.card){
     instructions.push('兩人輪流說話，各自用自己的稱呼、語氣和已知經歷。每句前寫說話者姓名，不要互換兩人的記憶和視角。');
   }else if(job.name==='聊天'){
@@ -83,6 +90,20 @@ const wording=value=>norm(value).replaceAll('爱','愛').replaceAll('酱','醬')
   .replaceAll('丝','絲').replaceAll('发','發').replaceAll('吗','嗎').replaceAll('个','個').replaceAll('条','條')
   .replace(/[\s\p{P}～~]+/gu,'');
 const termsOf=title=>title.split(/[（()）、]/).map(wording).filter(Boolean);
+// A follow-up can point to a public name, never to arbitrary text in a prior reply.
+export function followTopic(job,card){
+  if(!card||!['聊天','角色問答'].includes(job.name))return;
+  const q=wording(job.input);
+  if(!/^(那|所以|然後|然后|真的|為什麼|怎麼|她|他|這|这个|誰|是誰|不是你|不是妳|接著|還有|為何|你確定|再說|什麼意思)/.test(q)||q.length>22)return;
+  const answer=wording(job.history?.at(-1)?.text||job.lastPublicAnswer);
+  if(!answer)return;
+  const matches=([name],text)=>termsOf(name).some(a=>a.length>=2&&text.includes(a));
+  if([...card.terms,...card.circle].some(row=>matches(row,q)))return;
+  const hits=card.terms.filter(row=>matches(row,answer));
+  if(hits.length===1)return hits[0][0];
+  const people=card.circle.filter(row=>matches(row,answer));
+  if(!hits.length&&people.length===1)return people[0][0];
+}
 function nickname(job,card){
   if(!card?.examples?.length)return;
   const names=card.terms.filter(([,definition])=>/暱稱|綽號/.test(definition)).map(([title])=>{
@@ -93,6 +114,11 @@ function nickname(job,card){
   const input=wording(job.input);
   const named=names.find(n=>n.aliases.some(alias=>input.includes(alias)));
   if(named)return named;
+  if(job.topic&&/^(?:那|所以)?(?:這(?:個)?(?:名字|暱稱))?(?:是)?誰(?:給她|幫她)?(?:取|起)的(?:呀|啊|呢|嗎)?$/.test(input)){
+    const fact=names.find(n=>n.aliases.some(a=>wording(job.topic).includes(a)));
+    const short=card.examples.find(([q])=>/^不是[你妳]取的嗎$/.test(wording(q)));
+    if(fact)return short&&names.length===1?{...fact,answer:short[1]}:fact;
+  }
   if(!/^(粉絲)?(難道)?(不)?是[妳你](自己)?[取起]的嗎?$/.test(input))return;
   const previous=names.find(n=>job.history?.slice(-2).some(m=>n.aliases.some(a=>wording(m.text).includes(a))))||
     (input.startsWith('粉絲')&&names.length===1?names[0]:undefined);
@@ -125,13 +151,13 @@ export function checkedDialogue(job,text,card){
 function profileFor(job,card){
   if(!card)return;
   const {circle,terms,examples,background,...facts}=card;
-  const input=wording(job.input);
+  const input=wording(job.input)+' '+wording(job.topic);
   const match=([name])=>termsOf(name).some(s=>input.includes(s)||s.length>2&&input.includes(s.slice(-2)));
   const selected=terms.filter(match);
   const related=wording(selected.map(t=>t[1]).join(' '));
   const relevant=([name])=>match([name])||related.includes(wording(name));
   const rank=(list,fn,n)=>[...list].sort((a,b)=>Number(fn(b))-Number(fn(a))).slice(0,n);
-  const sample=([q])=>selected.some(([t])=>termsOf(t).some(a=>wording(q).includes(a)))||wording(q)===input;
+  const sample=([q])=>selected.some(([t])=>termsOf(t).some(a=>wording(q).includes(a)))||wording(q)===wording(job.input);
   return {...facts,background:background.slice(0,650),circle:rank(circle,relevant,4),terms:rank(terms,match,5),
     examples:rank(examples,sample,2)};
 }

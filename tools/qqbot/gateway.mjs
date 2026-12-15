@@ -116,6 +116,7 @@ async function manageAccount(req,store,origin,roles,env) {
     else if(data.groupMode!==undefined){
       if(!cfg||!groupModes.includes(data.groupMode))return json({error:'請選擇群聊方式。'},400);
       cfg={...cfg,groupMode:data.groupMode};
+      if(typeof data.welcome==='boolean')cfg.welcome=data.welcome;
     }
     else if(data.topicTag!==undefined){
       if(!cfg||typeof data.topics!=='boolean'||!/^[0-9a-f]{10}$/.test(data.topicTag))return json({},400);
@@ -164,7 +165,7 @@ async function manageAccount(req,store,origin,roles,env) {
   const groupDelivery=cfg?(await store.get('groupDelivery/'+channel)).value:null;
   const rows=cfg?(await store.get('groups/'+channel)).value||[]:[];
   const groupsSeen=rows.map(({tag,received,topics,blocked,regular,plain})=>({tag,received,topics,blocked,regular,plain}));
-  return json(cfg?{groupDelivery,groupsSeen,groupMode:groupMode(cfg),chat:!!env.QQ_CHAT_SIGNING_KEY,link:await linkStatus(cfg,store,env),delivery,app:cfg.app,role:cfg.role,sync:cfg.sync,memory:cfg.memory,images:cfg.images,token:issued,hasToken:!!cfg.bearer,callback:origin+'/qq/'+cfg.hook,verified:cfg.verified,received:cfg.received}:{});
+  return json(cfg?{groupDelivery,groupsSeen,welcome:cfg.welcome===true,groupMode:groupMode(cfg),chat:!!env.QQ_CHAT_SIGNING_KEY,link:await linkStatus(cfg,store,env),delivery,app:cfg.app,role:cfg.role,sync:cfg.sync,memory:cfg.memory,images:cfg.images,token:issued,hasToken:!!cfg.bearer,callback:origin+'/qq/'+cfg.hook,verified:cfg.verified,received:cfg.received}:{});
 }
 
 export function handler(html,onEvent,web=()=>json({},404),roles=[],online=null,background=null) {

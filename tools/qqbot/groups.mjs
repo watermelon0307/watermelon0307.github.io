@@ -1,3 +1,4 @@
+import {menuIntent} from './menu.mjs';
 import {norm} from '../../qqbot/commands.mjs';
 
 export const groupModes=['natural','mentions','all','off'];
@@ -49,26 +50,33 @@ export function addressed(event,cfg,state,user,lib,now){
   if(event.refs.length)return event.refs.some(id=>state?.qqReplies?.some(r=>r.id===id&&now-r.at<86400000));
   if(/^[／/]/.test(event.text)||plainCheck(event.text))return true;
   const player=state?.people?.[user];
+  const page=player?.menu;
+  if(menuIntent(event.text,page&&now-page.at<300000?page.page:0).startsWith('/菜單 '))return true;
+  const value=standardName(event.text).replace(/^[@＠]/,'').replace(/[?!。~～,，、☆★]+$/u,'');
+  // Do not take over messages explicitly directed to the room.
+  if(/^(?:大家|各位|群友|群主|你們|你们|有沒有人|有没有人|誰能|有人知道|全體成員)/.test(value))return false;
   // Accept a second line while the first reply is being generated as well.
   const last=Math.max(player?.qqLastAnswer||0,player?.qqChatStarted||0);
-  if(last&&now>=last&&now-last<300000)return true;
+  if(player?.role!==null&&last&&now>=last&&now-last<300000)return true;
   const role=lib.roles.find(r=>r.id===(player?.role??cfg.role));
   const names=['餘溫','warmth',role?.name,...(role?.aliases||[])];
   if(/^[\u3400-\u9fff]{4}$/.test(role?.name))names.push(role.name.slice(-2));
-  const value=standardName(event.text).replace(/^[@＠]/,'').replace(/[?!。~～,，、☆★]+$/u,'');
   const greeting=value.replace(/^(?:嗨|哈囉|哈啰|你好|早安|晚安|喂|欸|嘿|請問|请问|hi|hello)[,、!~。]*/,'');
   return names.some(name=>{
     const key=standardName(name);
     if(key.length<2)return false;
-    if(value.startsWith(key)||greeting.startsWith(key))return true;
+    if([value,greeting].some(v=>v.startsWith(key)&&!(/[a-z]$/.test(key)&&/^[a-z]/.test(v.slice(key.length)))))return true;
     if(!value.endsWith(key))return false;
     return /(?:[,、?!。~]|[嗎吗呢呀啊]|在不在|怎麼樣|怎么样)$/.test(value.slice(0,-key.length));
   });
 }
 
-export function rememberAnswer(s,user,response,at){
+export function rememberAnswer(s,user,response,at,chatId){
   if(!s)return;
-  if(user&&s.people?.[user])s.people[user].qqLastAnswer=at;
+  if(user&&s.people?.[user]){
+    s.people[user].qqLastAnswer=at;
+    s.people[user].qqLastChat=chatId;
+  }
   const ids=[response?.id,response?.msg_idx,...indices(response,'msg_idx')].map(replyIndex).filter(x=>x&&x.length<=256);
   s.qqReplies=[...(s.qqReplies||[]).filter(r=>at-r.at<86400000),...ids.map(id=>({id,at}))].slice(-24);
   return s;

@@ -6,7 +6,7 @@ export async function qqSend(cfg,route,text,seq=1,media){
     const r=await fetch(host+path,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),
       headers:{'Content-Type':'application/json',Authorization:'QQBot '+await access(cfg,!retry)},body:JSON.stringify(body)});
     if(r.status===401&&retry)return post(path,body,false);
-    if(!r.ok)throw Error('QQ delivery unavailable');
+    if(!r.ok)throw Object.assign(Error('QQ delivery unavailable'),{status:r.status});
     return r.json();
   }
   const payload={msg_type:0,msg_seq:seq,content:text};
@@ -19,6 +19,23 @@ export async function qqSend(cfg,route,text,seq=1,media){
     const file=await post('/files',{file_type:media.voice?3:1,url:url.href,srv_send_msg:false});
     if(!file.file_info)throw Error('QQ media');
     payload.msg_type=7;payload.media={file_info:file.file_info};delete payload.content;
+  }
+  if(route.panel&&!media){
+    const {keyboard,markdown}=route.panel;
+    const attempts=[];
+    if(cfg.images)attempts.push({...payload,content:undefined,msg_type:2,markdown:{content:markdown},keyboard});
+    attempts.push({...payload,keyboard});
+    for(const card of attempts){
+      try{
+        const sent=await post('/messages',card);
+        console.info(card.markdown?'qq-link menu-markdown':'qq-link menu-buttons');
+        return sent;
+      }catch(e){
+        // Only retry a rejected format. Timeouts may already have delivered.
+        if(![400,403,422].includes(e.status))throw e;
+      }
+    }
+    console.info('qq-link menu-text');
   }
   return post('/messages',payload);
 }

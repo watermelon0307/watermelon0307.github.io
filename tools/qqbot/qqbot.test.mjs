@@ -320,7 +320,7 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   });
   async function publish(content,group='',kind,user='u1',extra={}){
     const before=sent.length;
-    const event={op:0,t:kind||(group?'GROUP_MESSAGE_CREATE':'C2C_MESSAGE_CREATE'),d:{
+    const event={op:0,id:kind==='GROUP_ADD_ROBOT'?'add-test-1':undefined,t:kind||(group?'GROUP_MESSAGE_CREATE':'C2C_MESSAGE_CREATE'),d:{
       id:crypto.randomUUID(),author:{member_openid:user,user_openid:user},group_openid:group||undefined,content,...extra}};
     const body=JSON.stringify(event),time=String(Math.floor(Date.now()/1000));
     const headers={'x-signature-timestamp':time,'x-signature-ed25519':await signature(cfg.secret,time+body)};
@@ -355,6 +355,7 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   assert.match(await ask('角色库大全'),/^角色庫 1/);
   assert.match(await ask('能发语音吗'),/只能打字/);
   assert.match(await ask('Soyorin 是誰？'),/我給她取的/);
+  assert.match(await ask('谁取的？'),/是我取的/);
   assert.match(await ask('粉丝？不是你取的吗？'),/是我取的/);
   assert.equal(requests.length,used);
   assert.deepEqual(await publish('路人乙','g1',undefined,'u2'),[]);
@@ -395,6 +396,24 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   assert.deepEqual(await publish('愛音','g1'),[]);
   assert.deepEqual(await publish('免@測試','g1'),[]);
   assert.equal((await publish('/狀態','g1','GROUP_AT_MESSAGE_CREATE')).length,1);
+  await settings({groupMode:'natural'});
+  const count=requests.length;
+  const panel=(await publish('菜单','g1',undefined,'menu-user'))[0];
+  assert.match(panel.content,/千早愛音.*今日精選/);
+  const next=panel.keyboard.content.rows.at(-1).buttons[1].action;
+  assert.equal(next.type,2);assert.equal(next.enter,true);
+  assert.match((await publish(next.data,'g1',undefined,'menu-user'))[0].content,/角色時光/);
+  assert.match((await publish('下一页','g1',undefined,'menu-user'))[0].content,/遊戲與學習/);
+  assert.deepEqual(await publish('下一页','g1',undefined,'fresh'),[]);
+  assert.deepEqual(await publish('大家吃飯了嗎','g1',undefined,'menu-user'),[]);
+  assert.deepEqual(await publish('','g4','GROUP_ADD_ROBOT'),[]);
+  await settings({groupMode:'natural',welcome:true});
+  const greeting=await publish('','g4','GROUP_ADD_ROBOT');
+  assert.equal(greeting.length,1);
+  assert.equal(greeting[0].event_id,'add-test-1');
+  assert.match(greeting[0].content,/大家好，我是千早愛音/);
+  assert.deepEqual(await publish('','g4','GROUP_ADD_ROBOT'),[]);
+  assert.equal(requests.length,count);
   await settings({groupMode:'off'});
   assert.deepEqual(await publish('/狀態','g1','GROUP_AT_MESSAGE_CREATE'),[]);
 });
@@ -532,4 +551,42 @@ test('only published settings for the selected work refresh and a missing card f
   assert.equal(calls,3);
   assert.equal(readProfile({name:'缺少的角色'},doc),undefined);
   assert.equal(readProfile({name:'千早愛音'},doc+'\n'+doc),undefined);
+});
+
+test('menu gracefully degrades without duplicating an ambiguous send',async t=>{
+  const {qqSend}=await import('./transport.mjs');
+  const {rolePanel}=await import('./menu.mjs');
+  const cfg={app:'123499',secret:'fake-only',images:true};
+  const panel=rolePanel(lib.roles.find(r=>r.id==='official_mygo_anon'));
+  const calls=[];
+  let fail=false;
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    if(url.endsWith('getAppAccessToken'))return Response.json({access_token:'dummy',expires_in:600});
+    const body=JSON.parse(opts.body);
+    calls.push(body);
+    if(fail)throw Error('timeout');
+    return body.keyboard?new Response('',{status:403}):Response.json({id:'done'});
+  });
+  const route={user:'dummy',id:'one',panel};
+  assert.equal((await qqSend(cfg,route,panel.text)).id,'done');
+  assert.deepEqual(calls.map(x=>x.msg_type),[2,0,0]);
+  assert.ok(calls.every(x=>x.msg_id==='one'&&x.msg_seq===1));
+  assert.match(calls[0].markdown.content,/mygo-anon/);
+  assert.match(calls[2].content,/菜單 2/);
+  fail=true;
+  await assert.rejects(qqSend(cfg,route,panel.text),/timeout/);
+  assert.equal(calls.length,4);
+});
+
+test('follow-ups use public subjects only',async()=>{
+  const {followTopic,roleMessages}=await import('./chat.mjs');
+  const card=lib.profiles.official_mygo_anon;
+  const job={name:'聊天',group:true,persona:{name:'千早愛音'},input:'真的嗎？',lastPublicAnswer:'test-secret 倫敦',limit:120};
+  job.topic=followTopic(job,card);
+  assert.equal(job.topic,'倫敦');
+  const prompt=JSON.stringify(roleMessages(job,card));
+  assert.match(prompt,/剛提到的「倫敦」/);
+  assert.doesNotMatch(prompt,/test-secret/);
+  assert.equal(followTopic({...job,input:'那節奏吉他呢'},card),undefined);
+  assert.equal(followTopic({...job,lastPublicAnswer:'倫敦和燈燈'},card),undefined);
 });

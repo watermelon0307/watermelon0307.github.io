@@ -23,7 +23,7 @@ try{
         const data=route.request().postDataJSON();
         if(data?.app)account={app:data.app,role:data.role,callback:'https://gate.test/qq/example',link:{enabled:false}};
         if(typeof data?.background==='boolean')account.link={enabled:data.background,online:data.background,lastAck:Date.now()};
-        if(data?.groupMode)account.groupMode=data.groupMode;
+        if(data?.groupMode){account.groupMode=data.groupMode;account.welcome=data.welcome}
         if(data?.topicTag)account.groupsSeen[0].topics=data.topics;
         if(account.app){
           account.chat=true;
@@ -80,6 +80,8 @@ try{
   await page.click('#check');
   await page.getByText('上次收到未 @ 訊息',{exact:false}).waitFor();
   await fitted();
+  assert.equal(await page.isChecked('#welcome'),false);
+  await page.check('#welcome');
   await page.selectOption('#groupMode','mentions');
   await page.click('#saveGroup');
   await page.waitForFunction(()=>!document.querySelector('#saveGroup').disabled);
@@ -88,6 +90,7 @@ try{
   await page.reload();
   await page.waitForSelector('#groupMode');
   assert.equal(await page.inputValue('#groupMode'),'mentions');
+  assert.ok(await page.isChecked('#welcome'));
   await page.getByRole('button',{name:'停止主動開話題'}).click();
   await page.getByRole('button',{name:'啟用主動開話題'}).waitFor();
   await page.getByRole('button',{name:'暫停雲端連線'}).click();

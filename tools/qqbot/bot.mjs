@@ -1,5 +1,6 @@
+import {menuIntent,rolePanel} from './menu.mjs';
 import {currentProfile} from './profiles.mjs';
-import {checkedDialogue,localChat,qqIntent,roleMessages,signedChat} from './chat.mjs';
+import {checkedDialogue,localChat,qqIntent,roleMessages,signedChat,followTopic} from './chat.mjs';
 import {groupEvents,groupTag,lifecycle,groupMode,groupText,groupRecord,rememberAnswer,addressed,takeTopic,plainCheck,notePlain,groupStatus} from './groups.mjs';
 import {background} from './background.mjs';
 import {foreground} from './foreground.mjs';
@@ -35,6 +36,7 @@ async function runJob(job,services,env,signal,lib){
   }
   if(job.type==='ai'){
     const card=await currentProfile(lib,job.role);
+    job.topic=followTopic(job,card);
     const local=localChat(job,services.media,card);
     if(local)return {text:local};
     const guest=job.name==='角色茶話會'&&lib.roles.find(r=>r.id===job.guest);
@@ -83,7 +85,7 @@ async function sendReply(store,key,user,cfg,route,text,seq,media){
   const accepted=!!response;
   const kind=route.group?'groupDelivery/':'delivery/';
   await store.change(kind+await hash(cfg.hook),()=>({time:now,accepted,proactive:!!route.proactive})).catch(()=>{});
-  if(accepted&&route.group)await store.change(key,state=>rememberAnswer(state,user,response,now)).catch(()=>{});
+  if(accepted&&route.group)await store.change(key,state=>rememberAnswer(state,user,response,now,route.chatId)).catch(()=>{});
   return accepted;
 }
 
@@ -102,6 +104,14 @@ async function drain(store,key,user,cfg,env,lib){
     });
     if(!saved)return accepted;
     const t=saved.people[user].tasks.find(v=>v.lease===lease);
+    const person=saved.people[user];
+    const currentContext=person.roles['r:'+t.role];
+    if(t.history&&currentContext?.revision===t.revision)t.history=currentContext.log.slice(-6);
+    if(t.group&&t.route?.directAnswer&&!t.history&&now-person.qqLastAnswer<300000){
+      const previous=person.tasks.find(x=>x.id===person.qqLastChat&&x.role===t.role&&x.revision===t.revision&&x.status==='已完成');
+      // Temporary local input for matching catalogue terms only. Never sent to the model.
+      if(previous)t.lastPublicAnswer=previous.result;
+    }
     const ctrl=new AbortController(),handle=key+':'+user+':'+t.id;
     cancellations.set(handle,ctrl);
     let result,notice,attempt=0;
@@ -125,6 +135,7 @@ async function drain(store,key,user,cfg,env,lib){
     if(final&&t.route){
       const current=(await store.get('account')).value;
       if(current?.hook!==cfg.hook||(t.route.group&&groupMode(current)==='off'))continue;
+      if(result&&t.route.directAnswer)t.route.chatId=t.id;
       accepted=await sendReply(store,key,user,cfg,t.route,result?.text||notice||'目前無法完成回覆，請稍後再試。',t.route.directAnswer?1:2,result?.media);
     }
   }
@@ -156,8 +167,17 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
     if(e.group&&!addressed(e,cfg,s,e.user,lib,e.now)){reply=null;return}
     const service=servicesFor(cfg,env,s.account);
     if(route&&!e.group)service.code=code;
-    const text=e.group&&plainCheck(e.text)?'/狀態':qqIntent(e.text);
+    const last=s.people?.[e.user]?.menu;
+    const page=last&&e.now-last.at<300000?last.page:0;
+    const text=e.group&&plainCheck(e.text)?'/狀態':menuIntent(qqIntent(e.text),page);
     reply=play(s,{...e,text},lib,service);
+    if(route&&reply?.text?.startsWith('餘溫 WARMTH · 24 個入口')&&parse(text)?.name==='菜單'){
+      const p=s.people[e.user],index=Number(parse(text).arg);
+      const page=Number.isInteger(index)&&index>=1&&index<=4?index:1;
+      p.menu={page,at:e.now};
+      reply.panel=rolePanel(lib.roles.find(r=>r.id===p.role),page);
+      reply.text=reply.panel.text;
+    }
     if(e.group&&reply&&parse(text)?.name==='狀態'&&reply.text.startsWith('餘溫在線')){
       reply.groupState={quiet:!!s.policy.quiet};
     }
@@ -188,7 +208,24 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
 async function onQQ({event,cfg,store,env},lib){
   if(lifecycle.includes(event.t)){
     const group=event.d?.group_openid;
-    if(unguessable(group))await groupRecord(store,'groups/'+await hash(cfg.hook),group,event.t);
+    if(!unguessable(group))return;
+    const list='groups/'+await hash(cfg.hook);
+    await groupRecord(store,list,group,event.t);
+    if(event.t==='GROUP_ADD_ROBOT'&&cfg.welcome===true&&groupMode(cfg)!=='off'&&
+      typeof event.id==='string'&&event.id.length>0&&event.id.length<=512){
+      const key=await spaceName(cfg,group);
+      const token=await hash(event.id);
+      const reserved=await store.change(key,(s={})=>{
+        if(s.policy?.quiet||s.welcomed?.includes(token))return;
+        s.welcomed=[...(s.welcomed||[]).slice(-15),token];
+        return s;
+      });
+      if(!reserved)return;
+      const current=(await store.get('account')).value;
+      if(current?.hook!==cfg.hook||!current.welcome||groupMode(current)==='off')return;
+      const panel=rolePanel(lib.roles.find(r=>r.id===current.role),1,true);
+      return sendReply(store,key,null,current,{group,eventId:event.id,panel},panel.text,1);
+    }
     return;
   }
   const d=decodeEvent(event,cfg);if(!d)return;
@@ -215,6 +252,7 @@ async function onQQ({event,cfg,store,env},lib){
     console.info('qq-link group-in');
     if(event.t==='GROUP_MESSAGE_CREATE'&&!d.direct)console.info('qq-link group-plain-matched');
   }
+  if(reply.panel)route.panel=reply.panel;
   await record(cfg,store,route,reply,event.d.attachments);
   if(reply.directAnswer)return drain(store,key,user,cfg,env,lib);
   const accepted=await sendReply(store,key,user,cfg,route,reply.text,1);
