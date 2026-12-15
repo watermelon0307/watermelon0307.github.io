@@ -21613,10 +21613,11 @@ const ywNap = (ms2, sig) => new Promise((res, rej) => {
   sees(A, id) {
     try {
       if (A.llm.forceMock) return { vision: true, mock: true };
-      let t = A.llm.defaultId(), m = "";
-      const r = A.db.get("SELECT data FROM characters WHERE id = ?", id), a = r ? st(r.data, {}).model : void 0, L = A.llm.configs();
+      const L = A.llm.configs(), a = ywRoutingRole(A.db, id)?.data.model;
+      let t = A.llm.defaultId(L), m = "";
       a?.providerId && L.some((x) => x.id === a.providerId) && (t = a.providerId), a?.model && (m = a.model);
       const ywO = ywOfficialPick(L, t);
+      if (ywO === null) return { vision: true, mock: true };
       ywO && (t = ywO, m = "");
       const n = L.find((x) => x.id === t);
       if (!n || !n.apiKey) return { vision: true, mock: true };
@@ -22277,11 +22278,8 @@ function pdA(e) {
 }
 // ---------- 新手教學沙盒（yw-tutorial.js）：角色 data.sandbox＝true 時，聊天照教學劇本回覆 ----------
 // 不叫任何模型、不經過計費（metered），也就不會扣虹幣；記憶整理等其他用途交給離線示範模型（wdA），同樣不連網。
-function ywSandboxFor(reg, id) {
-  let row = null;
-  try { row = reg.db.get("SELECT data FROM characters WHERE id = ?", id); } catch { row = null; }
-  const d = row ? st(row.data, {}) : null;
-  if (!d || !d.sandbox) return null;
+function ywSandboxFor(reg, role) {
+  if (!role?.data.sandbox) return null;
   if (!reg.__ywSb) {
     const base = new wdA(), sb = Object.create(base);
     sb.name = "sandbox"; sb.model = "tutorial-script"; sb.tools = false; sb.vision = false;
@@ -22593,11 +22591,27 @@ class LdA {
   configs() {
     return [...this.db.getSetting("providers", []).map((t) => ({ ...t, apiKey: this.box.decrypt(t.apiKey) })), ...this.envConfigs()];
   }
-  views() {
-    return this.configs().map((A) => ({ ...A, apiKey: kf(A.apiKey), fromEnv: A.id.startsWith("env-") }));
+  views(providers = this.configs()) {
+    return providers.map((A) => ({ ...A, apiKey: kf(A.apiKey), fromEnv: A.id.startsWith("env-") }));
   }
-  defaultId() {
-    const A = this.configs(), t = this.db.getSetting("default_provider", null);
+  #defaults() {
+    const providers = this.configs();
+    return { providers, defaultId: this.defaultId(providers) };
+  }
+  providerStatus(view = "settings", tts) {
+    const snapshot = this.#defaults();
+    const {providers, defaultId} = snapshot;
+    const result = view === "bootstrap" ? {} : { providers: this.views(providers), defaultId };
+    if (view === "list") return result;
+    const client = this.#select({}, null, snapshot);
+    const active = { provider: client.name, model: client.model };
+    if (view === "bootstrap") return { llm: active, providersConfigured: providers.length > 0, tts: tts.available(providers) };
+    result.active = active;
+    if (view === "group") result.groupIndependent = client.ywSrc?.official === false;
+    return result;
+  }
+  defaultId(A = this.configs()) {
+    const t = this.db.getSetting("default_provider", null);
     if (t && A.some((n) => n.id === t)) return t;
     const i = this.cfg.llm.provider === "openai" ? "env-openai" : "env-anthropic";
     return A.find((n) => n.id === i)?.id ?? A[0]?.id ?? null;
@@ -22613,26 +22627,31 @@ class LdA {
     this.db.setSetting("default_provider", A), this.reset();
   }
   get(A = {}) {
-    const ywP = this.ywGet0(A), ywN = A.characterId ? ywKinName(this.db, A.characterId) : "";
+    const role = ywRoutingRole(this.db, A.characterId);
+    const ywP = this.#select(A, role), ywN = ywKinName(role, A.characterId);
     return ywCnWrap(ywN ? ywKinWrap(ywP, ywN) : ywKinScan(ywP, this.db), this);
   }
   ywGet0(A = {}) {
     if (this.forceMock) return this.mock();
-    if (A.characterId) { const ywSb = ywSandboxFor(this, A.characterId); if (ywSb) return ywSb; }   // 新手教學的沙盒角色：照劇本回，不叫模型、不扣虹幣（yw-tutorial.js）
-    let t = this.defaultId(), i = "";
-    if (A.characterId) {
-      const s = this.db.get("SELECT data FROM characters WHERE id = ?", A.characterId), a = s ? st(s.data, {}).model : void 0;
-      a?.providerId && this.configs().some((r) => r.id === a.providerId) && (t = a.providerId), a?.model && (i = a.model);
-    }
+    return this.#select(A, ywRoutingRole(this.db, A.characterId));
+  }
+  #select(A, role, snapshot) {
+    if (this.forceMock) return this.mock();
+    const sandbox = ywSandboxFor(this, role);
+    if (sandbox) return sandbox;
+    // 共用範圍只到這次同步選擇結束。下次重新核對角色、金鑰、預設模型與會員權限。
+    const {providers, defaultId} = snapshot || this.#defaults(), binding = role?.data.model;
+    let id = defaultId, model = binding?.model || "";
+    if (binding?.providerId && providers.some(p => p.id === binding.providerId)) id = binding.providerId;
     if (A.labProviderId) {
-      if (!ywLabProviders(this).some(p => p.id === A.labProviderId)) return this.mock();
-      t = A.labProviderId;
-      i = "";
+      if (!ywLabProviders(this, providers).some(p => p.id === A.labProviderId)) return this.mock();
+      id = A.labProviderId;
+      model = "";
     }
-    const ywO = ywOfficialPick(this.configs(), t);   // 微光以下的會員：一律用餘溫官方（自接 API 要微光以上）
-    ywO && (t = ywO, i = "");
-    const n = this.configs().find((s) => s.id === t);
-    return !n || !n.apiKey ? this.mock() : this.build(n, i);
+    const official = ywOfficialPick(providers, id);
+    if (official === null) return this.mock();
+    const selected = providers.find(p => p.id === (official || id));
+    return selected?.apiKey ? this.build(selected, official ? "" : model) : this.mock();
   }
   mock() {
     const A = this.cache.get("mock");
@@ -23242,30 +23261,31 @@ async function ywFlowTarget(A,b) {
   return {client,role,target,owner};
 
 }
-function ywLabProviders(llm) {
+function ywLabProviders(llm, providers = llm.configs()) {
   const official = globalThis.YWOfficial;
   const restricted = typeof official?.locked !== "function" || official.locked();
-  return llm.configs().filter(p => p.apiKey && p.id && (!restricted || (official?.v1 && p.baseUrl === official.v1)))
+  return providers.filter(p => p.apiKey && p.id && (!restricted || (official?.v1 && p.baseUrl === official.v1)))
     .map(({ id, name, model }) => ({ id, name, model }));
 }
 function ywOfficialPick(L, t) {
   try {
     const O = globalThis.YWOfficial;
     if (!O || typeof O.locked !== "function" || !O.locked()) return "";
-    const o = (L || []).find((x) => x && x.baseUrl === O.v1);
-    return o && o.id !== t ? o.id : "";
+    // 會員限用官方、但官方尚未設定時，不可把內容改送其他服務。
+    const o = O.v1 && (L || []).find(x => x && x.baseUrl === O.v1);
+    if (!o?.id) return null;
+    return o.id !== t ? o.id : "";
   } catch {
-    return "";
+    return null;
   }
 }
-function ywKinName(e, A) {
-  if (!A) return "";
-  try {
-    const t = e.get("SELECT name, data FROM characters WHERE id = ?", A);
-    return t && (ywKinIds.has(String(A)) || st(t.data, {}).familyLock === true) ? String(t.name) : "";
-  } catch {
-    return "";
-  }
+function ywRoutingRole(db, id) {
+  if (!id) return null;
+  const row = db.get("SELECT name, data FROM characters WHERE id = ?", id);
+  return row ? { name: row.name, data: st(row.data, {}) || {} } : null;
+}
+function ywKinName(role, id) {
+  return role && (ywKinIds.has(String(id)) || role.data.familyLock === true) ? String(role.name) : "";
 }
 function ywKinWrap(e, A) {
   const t = Object.assign(Object.create(Object.getPrototypeOf(e)), e);
@@ -40672,17 +40692,17 @@ class UxA {
   constructor(A, t) {
     this.keys = t, this.dir = Xs.join(A.dataDir, "tts"), Dn.mkdirSync(this.dir);
   }
-  available() {
-    const A = this.keys();
+  available(providers) {
+    const A = this.keys(providers);
     return { elevenlabs: !!A.elevenlabsKey, fish: !!A.fishKey, openai: !!A.openaiKey };
   }
   async synthesize(A, t, { stream = false, signal } = {}) {
-    const i = this.keys();
     if (t.provider === "browser" || !A.trim()) return null;
     t = ywElZh(ywElFix(t), A);
     t.voiceIdJa && /[\u3040-\u30ff]/.test(A) && (t = { ...t, voiceId: t.voiceIdJa });
     const n = Lo.createHash("sha1").update(`${t.provider}|${t.voiceId}|${t.rate}|${A}${t.ywFast ? "|fast" : ""}${t.model ? "|" + t.model : ""}${t.stability != null ? "|s" + t.stability : ""}${t.similarity != null ? "|m" + t.similarity : ""}${t.style != null ? "|y" + t.style : ""}${t.volume != null ? "|v" + t.volume : ""}${t.instruct ? "|i" + t.instruct : ""}|${YW_TTS_REV}`).digest("hex"), s = Xs.join(this.dir, `${n}.mp3`);
     if (Dn.existsSync(s)) return { file: s, mime: "audio/mpeg" };
+    const i = this.keys();
     // 官方代理仍用原路徑，以 Accept 協商，舊版代理也能回傳完整 MP3。
     const directStream = stream && i.elevenlabsKey !== "warmth-official";
     let a = null;
@@ -41096,8 +41116,8 @@ weA("news", (e, A, t) => {
   return n ? [{ section: "news", text: n.headline }] : [];
 });
 function oGA(e, A = {}) {
-  const t = new dCA(A.dbFile ?? Xs.join(e.dataDir, "yuwen.db")), i = kD.fromEnvOrFile(e.appSecret, e.dataDir), n = { db: t, box: i, llm: new LdA(t, e, i), bus: new RdA(), push: A.push === false ? null : new xdA(t, e.vapidSubject), cfg: e, data: shA(), now: A.now ?? (() => /* @__PURE__ */ new Date()), rand: A.rand ?? Math.random }, s = new UxA(e, () => {
-    const I = t.getSetting("voice_keys", {}), C = n.llm.configs().find((B) => B.kind === "openai" && /openai\.com/.test(B.baseUrl));
+  const t = new dCA(A.dbFile ?? Xs.join(e.dataDir, "yuwen.db")), i = kD.fromEnvOrFile(e.appSecret, e.dataDir), n = { db: t, box: i, llm: new LdA(t, e, i), bus: new RdA(), push: A.push === false ? null : new xdA(t, e.vapidSubject), cfg: e, data: shA(), now: A.now ?? (() => /* @__PURE__ */ new Date()), rand: A.rand ?? Math.random }, s = new UxA(e, (providers = n.llm.configs()) => {
+    const I = t.getSetting("voice_keys", {}), C = providers.find((B) => B.kind === "openai" && /openai\.com/.test(B.baseUrl));
     return { elevenlabsKey: i.decrypt(I.elevenlabsKey) || e.tts.elevenlabsKey || (globalThis.YWOfficial?.voiceOn?.() ? "warmth-official" : ""), fishKey: i.decrypt(I.fishKey) || e.tts.fishKey, openaiKey: C?.apiKey || e.llm.openaiKey, openaiBaseUrl: C?.baseUrl || e.llm.openaiBaseUrl, openaiTtsModel: e.tts.openaiTtsModel };
   });
   Vi.onUserReplied = KeA, Vi.onUserText = (I, C, B, c) => {
@@ -44698,10 +44718,7 @@ function ywCoupleApi(e) {
 }
 // ===== 情侶空間 end =====
 function zUA(e) {
-  const { ctx: A, tts: t } = e, i = new wU(), n = () => {
-    const c = A.llm.get();
-    return { provider: c.name, model: c.model };
-  }, s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
+  const { ctx: A, tts: t } = e, i = new wU(), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
     if (!c) return false;
     const E = A.data.dressup, d = [...E.frames, ...E.bubbles, ...E.backgrounds].find((f) => f.id === c);
     return !!d && (!!d.starter || !!d.signin) && !mx(A).includes(c);
@@ -44719,7 +44736,7 @@ function zUA(e) {
     i.get("/api/home/pair", c=>c.json(ywHomePair(A.db,c.req.query("who")))),
     i.get("/api/bootstrap", (c) => {
     const E = zE(A), d = ot(A.db);
-    return d.onboarded && ptA(A), Tx(A), ZZ(A).catch((f) => console.error("[pet] diary", f)), c.json({ user: { ...d, speechStyle: DE(d.speechStyle, A.data.tuning.speech.default) }, ownedDressup: mx(A), signin: zf(A), listRevision:A.db.raw?.listRevision, characters: En(A.db, { includeNpc: true }), conversations: p3(A.db), llm: n(), providersConfigured: A.llm.configs().length > 0, rhythm: E.rhythm ? { ...E.rhythm, text: rZ(E.rhythm) } : null, homeCatalog: gE(A, "_").catalog, tts: t.available(), vapidPublicKey: A.push?.publicKey ?? null, dressup: A.data.dressup, modes: Object.fromEntries(Object.entries(A.data.tuning.chat.modes).map(([f, m]) => [f, { label: m.label, range: m.range }])), netizens: A.data.netizens, stickers: A.data.life.stickers, crisisResources: ceA, ywCrisisRes: { abuse: ywCrisisRes("abuse"), both: ywCrisisRes("both") }, pendingCall: mAA(A), authRequired: !!a });
+    return d.onboarded && ptA(A), Tx(A), ZZ(A).catch((f) => console.error("[pet] diary", f)), c.json({ user: { ...d, speechStyle: DE(d.speechStyle, A.data.tuning.speech.default) }, ownedDressup: mx(A), signin: zf(A), listRevision:A.db.raw?.listRevision, characters: En(A.db, { includeNpc: true }), conversations: p3(A.db), ...A.llm.providerStatus("bootstrap", t), rhythm: E.rhythm ? { ...E.rhythm, text: rZ(E.rhythm) } : null, homeCatalog: gE(A, "_").catalog, vapidPublicKey: A.push?.publicKey ?? null, dressup: A.data.dressup, modes: Object.fromEntries(Object.entries(A.data.tuning.chat.modes).map(([f, m]) => [f, { label: m.label, range: m.range }])), netizens: A.data.netizens, stickers: A.data.life.stickers, crisisResources: ceA, ywCrisisRes: { abuse: ywCrisisRes("abuse"), both: ywCrisisRes("both") }, pendingCall: mAA(A), authRequired: !!a });
   }), i.put("/api/user", async (c) => {
     const E = await c.req.json(), d = MbA(A, E);
     if (!d.ok) return c.json({ error: d.error }, d.status);
@@ -46076,12 +46093,12 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
         Object.hasOwn(before, k) && before[k]?.job === P[k].job && before[k].at === P[k].at);
     if (!same) A.db.setSetting(ywPushKey, P);
     return c.json({ ok: true, promised: keys.length });
-  }), i.post("/api/push/test", async (c) => (await A.push?.send({ title: "餘溫", body: "推播設定成功！之後 TA 會在這裡找你。", url: "/" }), c.json({ ok: true }))), i.get("/api/providers/presets", (c) => c.json(qUA())), i.get("/api/providers", (c) => c.json({ providers: A.llm.views(), defaultId: A.llm.defaultId(), active: n(), groupIndependent:A.llm.get().ywSrc?.official===false })), i.post("/api/providers", async (c) => {
+  }), i.post("/api/push/test", async (c) => (await A.push?.send({ title: "餘溫", body: "推播設定成功！之後 TA 會在這裡找你。", url: "/" }), c.json({ ok: true }))), i.get("/api/providers/presets", (c) => c.json(qUA())), i.get("/api/providers", (c) => c.json(A.llm.providerStatus("group"))), i.post("/api/providers", async (c) => {
     const E = await c.req.json();
     if (E.kind !== "anthropic" && E.kind !== "openai") return c.json({ error: "kind 錯誤" }, 400);
     const d = A.llm.save(E);
-    return E.makeDefault && A.llm.setDefault(d.id), c.json({ id: d.id, providers: A.llm.views(), defaultId: A.llm.defaultId(), active: n() });
-  }), i.delete("/api/providers/:id", (c) => (A.llm.remove(c.req.param("id")), c.json({ providers: A.llm.views(), defaultId: A.llm.defaultId() }))), i.post("/api/providers/:id/default", (c) => (A.llm.setDefault(c.req.param("id")), c.json({ providers: A.llm.views(), defaultId: A.llm.defaultId(), active: n() }))), i.post("/api/providers/test", async (c) => {
+    return E.makeDefault && A.llm.setDefault(d.id), c.json({ id: d.id, ...A.llm.providerStatus() });
+  }), i.delete("/api/providers/:id", (c) => (A.llm.remove(c.req.param("id")), c.json(A.llm.providerStatus("list")))), i.post("/api/providers/:id/default", (c) => (A.llm.setDefault(c.req.param("id")), c.json(A.llm.providerStatus()))), i.post("/api/providers/test", async (c) => {
     const E = await c.req.json(), d = E.id ? A.llm.configs().find((y) => y.id === E.id) : void 0, f = E.apiKey && !E.apiKey.includes("…") ? E.apiKey.trim() : "", m = { id: d?.id ?? "probe", preset: E.preset ?? d?.preset ?? "custom", name: E.name ?? d?.name ?? "test", kind: E.kind ?? d?.kind ?? "openai", baseUrl: (E.baseUrl ?? d?.baseUrl ?? "").trim(), model: (E.model ?? d?.model ?? "").trim(), apiKey: f || d?.apiKey || "", extra: E.extra !== void 0 ? ywSx(E.extra) : d?.extra };
     if (!m.apiKey) return c.json({ ok: false, latencyMs: 0, models: [], error: { code: "NO_KEY", message: "還沒有金鑰", hint: "問題在「金鑰」。先貼上金鑰再測試。", cause: "key", causeLabel: "金鑰" } });
     const p = await A.llm.test(m);
@@ -46844,7 +46861,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     return !f.used && !f.entry ? c.json({ error: f.keys > 0 ? "這篇不能用鑰匙打開" : "沒有備用鑰匙了", keys: f.keys }, 400) : c.json({ entry: f.entry, caught: f.caught, keys: f.keys });
   }), i.get("/api/signin", (c) => c.json(zf(A))), i.post("/api/signin/claim", (c) => c.json($SA(A))), i.delete("/api/data", (c) => c.req.query("confirm") !== "清除" ? c.json({ error: "請輸入「清除」確認" }, 400) : (_GA(A, s), c.json({ ok: true }))), i.get("/api/diagnostics", (c) => {
     const E = A.now().getTime(), d = A.db.all("SELECT type, character_id, run_at, payload FROM jobs WHERE status = 'pending' ORDER BY run_at LIMIT 20").map((p) => ({ type: p.type, characterId: p.character_id, runAt: p.run_at, label: PUA(p.type, p.payload) })), f = A.db.all("SELECT type, last_error, run_at FROM jobs WHERE status = 'failed' ORDER BY run_at DESC LIMIT 5"), m = zE(A);
-    return c.json({ serverTime: E, timezone: A.cfg.timezone, active: n(), providers: A.llm.views(), defaultId: A.llm.defaultId(), mcp: $w(A), push: { subscriptions: A.push?.count ?? 0 }, sse: { clients: A.bus.connected }, scheduler: { upcoming: d, failed: f }, rhythm: { ...m, text: m.rhythm ? rZ(m.rhythm) : null } });
+    return c.json({ serverTime: E, timezone: A.cfg.timezone, ...A.llm.providerStatus(), mcp: $w(A), push: { subscriptions: A.push?.count ?? 0 }, sse: { clients: A.bus.connected }, scheduler: { upcoming: d, failed: f }, rhythm: { ...m, text: m.rhythm ? rZ(m.rhythm) : null } });
   }), i.get("/api/export", (c) => {
     const E = {};
     for (const d of ["characters", "relations", "conversations", "messages", "turns", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);

@@ -1,4 +1,6 @@
 // PERF_ONLY=stream-load PERF_OUT=... node tools/perf-test/perf.mjs
+// FLOW_TOUCH=1 sends Chromium touch events. FLOW_TRACE=1 times slow frames.
+// FLOW_STORAGE=1 adds SQLite snapshot and IndexedDB clone times.
 // Five independent local conversations, no provider connections or paid requests.
 import assert from 'node:assert/strict';
 
@@ -10,6 +12,10 @@ function stats(values){
 
 export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
   const count=10000;
+  const touch=process.env.FLOW_TOUCH==='1';
+  const trace=process.env.FLOW_TRACE==='1';
+  const cdp=touch?await p.context().newCDPSession(p):null;
+  if(cdp)await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
   const baseline=process.env.FLOW_BASELINE==='1';
   const join=process.env.FLOW_JOIN==='1';
   // Occurs through the same model adapter as a normal day request. Use a
@@ -83,10 +89,17 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     }).observe({type:'longtask'});
     window.loadWatch=()=>{
       state.start={whole:state.whole,background:state.background};
+      const origin=top.loadTraceStart;
+      const offset=origin==null?0:performance.timeOrigin-top.performance.timeOrigin-origin;
+      if(origin!=null)state.gaps=[];
       let prior=0;
       const tick=t=>{
         if(state.done)return;
-        if(prior)state.frames.push(+(t-prior).toFixed(1));
+        if(prior){
+          const ms=+(t-prior).toFixed(1);
+          state.frames.push(ms);
+          if(state.gaps&&ms>33.5)state.gaps.push({t:Math.round(offset+prior),ms});
+        }
         prior=t;
         if(state.frames.length%8===0)state.maxMounted=Math.max(state.maxMounted,el.querySelectorAll('.xp-bub').length);
         requestAnimationFrame(tick);
@@ -113,7 +126,13 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     function timed(list,fn,self,args){
       const start=performance.now();
       try{return Reflect.apply(fn,self,args);}
-      finally{list.push(+(performance.now()-start).toFixed(2));}
+      finally{
+        const ms=+(performance.now()-start).toFixed(2);
+        list.push(ms);
+        if(window.loadTraceStart!=null)(metrics.spans??=[]).push({
+          t:Math.round(start-loadTraceStart),ms,op:list===metrics.puts?'put':'export'
+        });
+      }
     }
     IDBObjectStore.prototype.put=function(bytes,key){
       if(key!==db.raw.key)return Reflect.apply(write,this,arguments);
@@ -215,8 +234,37 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     console.log(await mf.evaluate(()=>[WOS.instance().__textStreams.size,WOS.instance().ORDER.length]));
     throw e;
   });
+  // Optional local diagnostics. Only script names, source offsets and
+  // timings from this loopback test are retained, without any payloads.
+  if(trace)await p.evaluate(()=>{
+    const frames=[];
+    const origin=window.loadTraceStart=performance.now();
+    const observer=PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')?
+      new PerformanceObserver(list=>collect(list.getEntries())):null;
+    function collect(entries){
+      for(const e of entries)if(e.startTime>=origin){
+        const scripts=e.scripts.filter(s=>s.duration>5).map(s=>({
+          source:s.sourceURL?.split('/').pop()?.split(/[?#]/)[0]?.slice(0,80)||'',
+          offset:s.sourceCharPosition,ms:Math.round(s.duration),forced:Math.round(s.forcedStyleAndLayoutDuration)
+        }));
+        frames.push({t:Math.round(e.startTime-origin),ms:Math.round(e.duration),
+          blocked:Math.round(e.blockingDuration),layout:e.styleAndLayoutStart?Math.round(e.startTime+e.duration-e.styleAndLayoutStart):0,
+          scripts});
+      }
+    }
+    observer?.observe({type:'long-animation-frame'});
+    const marks={};
+    window.loadMark=key=>{marks[key]=Math.round(performance.now()-origin);};
+    window.loadStop=()=>{
+      if(observer){collect(observer.takeRecords());observer.disconnect();}
+      delete window.loadTraceStart;
+      return {supported:!!observer,marks,frames};
+    };
+  });
+  const mark=async key=>{if(trace)await p.evaluate(key=>loadMark(key),key);};
   const draft=mf.locator('#draft');
   await draft.focus();
+  await mark('typing');
   await mf.evaluate(()=>loadWatch());
   // Keep event counts and text identical across devices, independent of frame rate.
   async function pump(){
@@ -248,26 +296,72 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
   console.log('while typing',checkpoint);
   assert.ok(checkpoint.stick && checkpoint.previews>0 && checkpoint.events>checkpoint.previews && checkpoint.streams===5);
   const region=await mf.locator('#msglist').boundingBox();
-  await p.mouse.move(region.x+region.width/2,region.y+region.height/2);
+  const x=region.x+region.width/2,y=region.y+region.height/2;
+  if(!touch)await p.mouse.move(x,y);
+  else await mf.evaluate(()=>{
+    const el=document.getElementById('msglist');
+    loadStats.gestures={starts:0,ends:0,moves:0,scrolls:0,furthest:0,stops:0,completed:0};
+    const totals=loadStats.gestures;
+    for(const [type,key] of [['touchstart','starts'],['touchend','ends'],['touchmove','moves'],['scroll','scrolls']]){
+      el.addEventListener(type,event=>{
+        if(!event.isTrusted)return;
+        totals[key]++;
+        if(type==='touchend')totals.releasedAt=performance.now();
+        if(type==='scroll')totals.furthest=Math.max(totals.furthest,WOS.chatScroll.state().gap);
+      },{passive:true});
+    }
+    el.addEventListener('scrollend',event=>{
+      if(event.isTrusted){
+        totals.stops++;
+        totals.completed=totals.ends;
+        totals.atRest=performance.now();
+      }
+    },{passive:true});
+  });
+  const finger=(type,pos)=>cdp.send('Input.dispatchTouchEvent',
+    {type,touchPoints:type==='touchEnd'?[]:[{id:1,x,y:pos}]});
+  await mark('scrolling');
   for(let i=0;i<55;i++){
     const delta=i<10||i>=38||i>=22&&i<32 ? -202 : 124;
     await pump();
-    await p.mouse.wheel(0,delta);
+    if(touch){
+      const dy=Math.sign(delta)*Math.min(Math.abs(delta),region.height*.55);
+      await finger('touchStart',y+dy/2);
+      for(let k=1;k<=3;k++)await finger('touchMove',y+dy*(.5-k/3));
+      await finger('touchEnd');
+    }else await p.mouse.wheel(0,delta);
     await p.waitForTimeout(24);
   }
+  await mark('settling');
   await mf.waitForFunction(()=>!WOS.chatScroll.atLatest()&&WOS.chatScroll.state().gap>250);
   const anchor=await mf.evaluate(async()=>{
-    // Allow the last wheel event and the visible rows to settle without ending the stream.
+    // A flick can coast for longer than 60 frames. A moving row must
+    // never be silently accepted as the fixed point for later app updates.
+    const gestures=loadStats.gestures;
+    const waitForEnd=gestures&&'onscrollend' in document.getElementById('msglist');
     let before,stable=0;
-    for(let n=0;n<60;n++){
+    const start=performance.now();
+    for(let n=0;performance.now()-start<6000;n++){
       await new Promise(requestAnimationFrame);
       const r=position();
-      if(r&&before?.id===r.id&&Math.abs(r.offset-before.offset)<1){
-        if(++stable>=5)return r;
+      const moving=waitForEnd&&gestures.completed!==gestures.starts;
+      if(gestures&&n===59)gestures.frame60={...r,moving,stable};
+      if(!moving&&r&&before?.id===r.id&&Math.abs(r.offset-before.offset)<1){
+        if(++stable>=5){
+          if(gestures){
+            gestures.endSupported=!!waitForEnd;
+            gestures.settleFrames=n+1;
+            gestures.settleMs=Math.round(performance.now()-start);
+            gestures.coastMs=Math.round(gestures.atRest-gestures.releasedAt);
+            delete gestures.atRest;
+            delete gestures.releasedAt;
+          }
+          return r;
+        }
       }else stable=0;
       before=r;
     }
-    return before;
+    throw Error('message list did not settle '+JSON.stringify({gestures,stable,before}));
   });
   assert.ok(anchor?.id);
   const pre=await mf.evaluate(()=>loadStats.previews);
@@ -277,6 +371,7 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
   });
   await mf.waitForFunction(pre=>loadStats.previews>pre,pre);
   const onScreen=await mf.evaluate(()=>position());
+  await mark('finishing');
   const lengths=await p.evaluate(()=>{
     for(const task of streamWork){
       task.text+='尾聲'+task.n+'。';
@@ -286,6 +381,7 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     return streamWork.map(t=>t.text.length);
   });
   await mf.waitForFunction(()=>WOS.instance().__textStreams.size===0,null,{timeout:25000});
+  await mark('committed');
   const check=await p.evaluate(rooms=>{
     const {db}=YWVecMemApp;
     return rooms.map(({cid,who},n)=>{
@@ -303,7 +399,11 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     return {...loadStats,after:position(),scroll:WOS.chatScroll.state(),loaded:i.state.threads[i.state.who].length,
       active:document.activeElement?.id==='draft'};
   });
+  await mark('settled');
+  const timeline=trace?await p.evaluate(()=>loadStop()):undefined;
+  if(timeline)timeline.gaps=observation.gaps;
   const storage=await p.evaluate(()=>window.endStorageTrace?.());
+  if(cdp)await cdp.detach();
   if(storage){
     console.log('storage',storage.prepared,storage.checkpoints,storage.readChecks,storage.puts.length,storage.bytes);
     assert.ok(storage.prepared>0&&storage.readChecks>0&&storage.checkpoints>=5);
@@ -317,6 +417,14 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
   const data={count,initial,join,dayCalls,openTimes,submitted,pending,idle,checkpoint,lengths,check:check.map(({id,...row})=>row),anchor,onScreen,after,scroll,loaded,active,
     events,previews,whole,during:whole-observation.start.whole,background:observation.background-observation.start.background,maxMounted,input:stats(inputs),frame:stats(frames),
     long:stats(long),over33:frames.filter(t=>t>33.5).length,frames,inputs,errors:errs};
+  if(touch){
+    console.log('gestures',observation.gestures);
+    assert.equal(observation.gestures.starts,55);
+    assert.equal(observation.gestures.ends,55);
+    if(observation.gestures.endSupported)assert.equal(observation.gestures.completed,55);
+    assert.ok(observation.gestures.moves>=55&&observation.gestures.scrolls>0&&observation.gestures.furthest>250);
+  }
+  if(timeline)console.log('phases',timeline.marks,'slow frames',timeline.frames.length);
   console.log('reading',anchor,onScreen,after,scroll,loaded,'mounted',maxMounted,'input',data.input,'frames',data.frame);
   assert.deepEqual(errs,[]);
   assert.ok(check.every(x=>x.rows===1&&x.same));
@@ -349,5 +457,5 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     }else await mf.waitForFunction(v=>document.getElementById('draft').value===v,typed);
     revisited.push(n);
   }
-  return {...data,storage,revisited};
+  return {...data,storage,revisited,gestures:observation.gestures,timeline};
 }
