@@ -145,6 +145,71 @@ async function run(BR) {
     ok(!errs.length,'路由驗證無頁面錯誤',errs);
     await ctx.close();return;
   }
+  if (process.env.ROLE_SEARCH_ONLY) {
+    p.setDefaultTimeout(15000);
+    await p.addLocatorHandler(p.locator('.ywt-hint.on'), async hint => {
+      await hint.getByRole('button', { name: '知道了', exact: true }).click();
+    });
+    const mf = await page(p, 'Main.dc.html');
+    const [hf] = await Promise.all([
+      p.waitForEvent('framenavigated', { predicate: f => f.url().includes('/os/Library.html?in=chat') }),
+      mf.getByRole('button', { name: '角色', exact: true }).click()
+    ]);
+    await hf.waitForFunction(() => window.YWHub?.S.st.off === 'ready' && window.YWHub.S.list.length);
+    const audit = await hf.evaluate(() => {
+      const index = YWHub.S.list, E = YWHubEngine, expected = new Map();
+      for (const c of index) {
+        for (const term of [c.name, ...c.aliases, c.workName].filter(Boolean)) {
+          const key = YWHubData.norm(term);
+          if (!expected.has(key)) expected.set(key, new Set());
+          expected.get(key).add(c.id);
+        }
+      }
+      const misses = [];
+      const queries = new Set(index.flatMap(c => [c.name, ...c.aliases, c.workName]).filter(Boolean));
+      for (const q of queries) {
+        const ids = expected.get(YWHubData.norm(q));
+        const results = E.search(index, E.parse(q, { index, adult: false }));
+        if (ids.size !== results.length || results.some(r => !ids.has(r.c.id))) misses.push(q);
+      }
+      return { count: index.length, tested: queries.size, misses };
+    });
+    const official = await api(p, '/api/officials');
+    const latest = official.body.filter(c => c.fan && c.source?.work).at(-1).source.work;
+    const featured = official.body.filter(c => c.fan && c.source?.work === latest);
+    const shelf = hf.locator('#hbnewfan');
+    ok(await shelf.getByRole('link', { name: /公開圖鑑/ }).isVisible() &&
+      await shelf.locator('.hb-row > *').count() === featured.length &&
+      (await shelf.innerText()).includes(latest), '角色分頁直接呈現最近一批二創角色與公開圖鑑');
+    await shot(p, 'catalog-home');
+    ok(audit.count === official.body.length && audit.count > 0 && !audit.misses.length,
+      audit.count + ' 張角色卡、' + audit.tested + ' 種姓名、別名或作品查詢都能找回對應角色', audit);
+    const inp = hf.getByRole('searchbox', { name: '搜尋角色' });
+    for (const [text, expected, key] of [
+      ['夜神月', ['夜神月'], 'light'],
+      ['邱神紀', ['丘神紀'], 'alias'],
+      ['大理寺日誌', ['李餅', '陳拾', '丘神紀', '崔倍', '阿里巴巴'], 'work']
+    ]) {
+      await inp.fill(text);
+      await inp.press('Enter');
+      const covers = hf.locator('#hbgrid .hb-cover[data-a=open]');
+      await covers.first().waitFor();
+      const names = await covers.evaluateAll(all => all.map(b => YWHub.S.byId[b.dataset.id].name));
+      ok(names.length === expected.length && expected.every(n => names.includes(n)), '從聊天搜尋「' + text + '」', names);
+      await shot(p, 'catalog-' + key);
+    }
+    await hf.locator('#hbgrid .hb-cover[data-a=open][aria-label*="李餅"]').click();
+    await hf.locator('.hb-page .hb-dpane[role=tabpanel]').waitFor();
+    ok((await hf.locator('.hb-page').innerText()).includes('大理寺少卿'), '由結果開啟李餅的角色資料');
+    await shot(p, 'catalog-libing');
+    await hf.getByRole('button', { name: '返回', exact: true }).click();
+    await hf.locator('.hb-page').waitFor({ state: 'hidden' });
+    ok(await inp.inputValue() === '大理寺日誌' && await hf.locator('#hbgrid .hb-cover').count() === 5,
+      '資料頁返回鍵未受外層遮擋，保留作品查詢與五人結果');
+    ok(!errs.length, '手機角色搜尋無頁面錯誤', errs);
+    await ctx.close();
+    return;
+  }
   if(process.env.JJK_ONLY || process.env.ROLE_SERIES){
     const key=process.env.ROLE_SERIES||'jjk';
     const spec=JSON.parse(readFileSync(join(ROOT,'tools/roles/series.json'),'utf8'))[key];

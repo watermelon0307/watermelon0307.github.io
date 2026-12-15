@@ -1,6 +1,6 @@
 /* 餘溫 WARMTH OS · 角色搜尋 · 搜尋引擎（純函式，沒有 DOM；node 也能 require）
  *
- *   E.parse(text, { adult })        一句話 → 條件（本機解析：同義詞、否定、「最好」「一定要」、年齡、MBTI…）
+ *   E.parse(text, { adult, index }) 先比對角色姓名、別名與作品全名，其餘文字再解析成條件
  *   E.merge(a, b)                   兩組條件合併（多輪：「這些太冷淡了，想找會主動聊天的」接在上一輪後面）
  *   E.fromAI(obj, { adult })        模型回的 JSON → 條件（不認得的詞丟掉；戀愛向要 18+）
  *   E.search(index, cond, opt)      → [{ c, S, K, P, W, I, Q, why: [], miss: [] }]，S＝0.35K+0.25P+0.15W+0.15I+0.10Q（沒設條件的那項不算，權重重新分配）
@@ -86,10 +86,20 @@
   var MUST_RE = /^(一定要|必須|必需|只要|只找|只想要|要是|限定)/;
   var SHOULD_RE = /^(最好|希望|可以的話|比較喜歡|偏好|喜歡|想要|想找|找|要|有點|有一點|帶點|稍微|很|超|非常|特別|比較)/;
   var TOO_RE = /^太(.+?)(了)?$/;   // 「太冷淡了」＝不要冷淡
+  function exactTitle(card, q) {
+    return norm(card.name) === q || norm(card.workName) === q ||
+      (card.aliases || []).some(function (a) { return norm(a) === q; });
+  }
   function parse(text, opt) {
     opt = opt || {};
     var c = blank(), raw = norm(text);
     if (!raw) return c;
+    // 「夜神月」「邱神紀」中的神、作品名中的少女，都不是篩選條件。
+    if (opt.index && opt.index.some(function (card) { return exactTitle(card, raw); })) {
+      c.terms.push(raw);
+      c.exactTitle = raw;
+      return c;
+    }
     // 英文 MBTI、年齡區間、星座
     var mb = raw.toUpperCase().match(/\b[IE][NS][TF][JP]\b/g);
     if (mb) mb.forEach(function (m) { push(c.must.mbti, m); });
@@ -315,6 +325,10 @@
   function search(index, cond, opt) {
     opt = opt || {};
     cond = cond || blank();
+    // 同名及共用別名的角色全保留，下面仍套用來源、排除條件與分級。
+    if (cond.exactTitle && cond.terms.length === 1 && cond.terms[0] === cond.exactTitle) {
+      index = index.filter(function (card) { return exactTitle(card, cond.exactTitle); });
+    }
     var out = [];
     var anyP = cond.must.tags.length + cond.should.tags.length + cond.must.mbti.length + cond.should.mbti.length + Object.keys(cond.dims).length > 0;
     var anyW = cond.must.worlds.length + cond.should.worlds.length + cond.must.stories.length + cond.should.stories.length > 0;
@@ -570,7 +584,10 @@
     if (item.f === 'traits') delete o.traits[item.v];
     else if (item.f === 'dims') delete o.dims[item.v];
     else if (item.f === 'age') o.age = null;
-    else if (item.f === 'terms') o.terms = o.terms.filter(function (x) { return x !== item.v; });
+    else if (item.f === 'terms') {
+      o.terms = o.terms.filter(function (x) { return x !== item.v; });
+      if (o.exactTitle === item.v) delete o.exactTitle;
+    }
     else ['must', 'should', 'not'].forEach(function (b) { o[b][item.f] = o[b][item.f].filter(function (x) { return x !== item.v; }); });
     return o;
   }

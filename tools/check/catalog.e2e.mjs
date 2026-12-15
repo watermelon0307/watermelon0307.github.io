@@ -1,0 +1,74 @@
+// 免登入公開頁。不啟動聊天應用、不提供帳號或儲存資料。
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+const base = new URL('../../', import.meta.url);
+const list = JSON.parse(readFileSync(new URL('roles/catalog.json', base)));
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
+const origin = 'https://warmth.test';
+try {
+  for (const width of [390, 1280]) {
+    const page = await browser.newPage({viewport: {width, height: 844}, serviceWorkers:'block'});
+    page.setDefaultTimeout(12000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/*', async route => {
+      const u = new URL(route.request().url());
+      const file = u.pathname === '/roles/' ? '/roles/index.html' : u.pathname;
+      if (u.origin !== origin || !/^\/(roles\/[\w.-]+|avatars\/[\w.-]+|docs\/characters-[a-z0-9_-]+\.md)$/.test(file)) {
+        errors.push(file);
+        return route.abort();
+      }
+      return route.fulfill({path:fileURLToPath(new URL('.' + file,base))});
+    });
+    const view = async name => {
+      await page.locator('dialog[open] #story h3').first().waitFor();
+      assert.equal(await page.locator('#name').innerText(), name);
+      assert.match(await page.locator('#story').innerText(), /故事背景[\s\S]+人格與內心[\s\S]+防 OOC/);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+        document.querySelector('dialog').scrollWidth <= document.querySelector('dialog').clientWidth + 1));
+    };
+    const shot = async key => {
+      if (process.env.CATALOG_SHOTS) await page.screenshot({ path:process.env.CATALOG_SHOTS + '/' + width + '-' + key + '.png' });
+    };
+    await page.goto(origin + '/roles/#official_dali_libing');
+    await view('李餅');
+    await page.waitForFunction(() => document.querySelector('#bio img')?.naturalWidth > 0);
+    await shot('libing');
+    await page.getByRole('button', {name:'‹ 返回圖鑑'}).click();
+    await page.locator('dialog').waitFor({state:'hidden'});
+    assert.equal(new URL(page.url()).hash, '');
+    assert((await page.locator('#total').innerText()).includes(list.length + ' 位角色'));
+    const search = page.getByRole('searchbox');
+    await search.fill('大理寺日誌');
+    assert.equal(await page.locator('.card').count(), 5);
+    await page.evaluate(() => Promise.all(Array.from(document.querySelectorAll('.card img'), i => { i.loading='eager';return i.decode(); })));
+    await shot('work');
+    await search.fill('邱神紀');
+    await page.locator('.card').click();
+    await view('丘神紀');
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({state:'hidden'});
+    assert.equal(await search.inputValue(),'邱神紀');
+    await search.fill('哪吒');
+    assert.equal(await page.locator('.card').count(),2);
+    await page.selectOption('#work','非人哉');
+    await page.locator('.card').click();
+    await view('哪吒');
+    await page.goBack();
+    await page.locator('dialog').waitFor({state:'hidden'});
+    await page.locator('#reset').click();
+    await page.locator('#more').click();
+    assert.equal(await page.locator('.card').count(),40);
+    await search.fill('三鷹朝');
+    await page.locator('.card').click();
+    await view('三鷹朝');
+    assert.equal(await page.locator('#bio img').count(),0);
+    assert.deepEqual(errors, []);
+    console.log(width + 'px 免登入直連、劇照、姓名與別名、同名、選作品、返回、載入更多及缺圖通過');
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

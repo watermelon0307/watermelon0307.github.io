@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101925">
+  <title>角色圖鑑｜餘溫 WARMTH</title>
+  <meta name="description" content="翻閱餘溫的二創角色設定、人物關係、故事與對話。依作品、角色名字、別名或標籤搜尋，免登入。">
+  <link rel="stylesheet" href="catalog.css">
+  <script src="catalog.js" defer></script>
+</head>
+<body>
+  <header><a class="brand" href="../">餘溫 <span>WARMTH</span></a><a class="app" href="../">進入餘溫 ↗</a></header>
+  <main>
+    <div class="intro"><h1>角色圖鑑</h1><span id="total"></span></div>
+    <p class="note">點選角色，閱讀設定、人物關係與故事。二創內容含原作劇透。</p>
+    <div class="controls" role="search">
+      <label><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" id="query" aria-label="搜尋角色" placeholder="姓名、別名、作品或標籤" autocomplete="off">
+      </label>
+      <select id="work" aria-label="依作品篩選"><option value="">全部作品</option></select>
+    </div>
+    <div class="info"><span id="count" role="status">正在載入圖鑑…</span><button id="reset" hidden>清除搜尋</button></div>
+    <div id="list"></div>
+    <button id="more" hidden>載入更多</button>
+    <noscript><a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/character-progress.md">開啟文字版設定集</a></noscript>
+  </main>
+  <footer>角色與原圖權利歸原權利人所有。<a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/THIRD_PARTY_NOTICES.md">查看來源</a></footer>
+  <dialog id="reader" aria-labelledby="name">
+    <nav><button id="back" autofocus>‹ 返回圖鑑</button><a id="source" target="_blank" rel="noopener">設定集原文 ↗</a></nav>
+    <div id="paper">
+      <div id="bio"></div>
+      <div id="story" aria-live="polite"></div>
+    </div>
+  </dialog>
+</body>
+</html>

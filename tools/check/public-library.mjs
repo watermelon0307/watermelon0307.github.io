@@ -23,8 +23,9 @@ const works = [...new Set(db.filter(c => c.fan).map(c => c.source?.work).filter(
 const version = (await local('index.html')).toString().match(/name="yw-build" content="([^"]+)"/)[1];
 const last = db.filter(c => c.fan && c.showcase?.chapter && c.avatar?.startsWith('/avatars/')).at(-1);
 assert.ok(last);
-const files = ['index.html', 'sw.js', 'ops/data/officials.json', 'index.app.js',
-  'os/Library.html', 'os/hub-data.js', 'os/hub-views.js', last.avatar.slice(1)];
+const files = ['index.html', 'sw.js', 'ops/data/officials.json', 'index.app.js', 'warmth-os.js',
+  'roles/index.html', 'roles/catalog.js', 'roles/catalog.json', 'roles/catalog.css', 'docs/characters-dali.md',
+  'os/Library.html', 'os/hub-data.js', 'os/hub-engine.js', 'os/hub-ui.js', 'os/hub-views.js', last.avatar.slice(1)];
 async function verify(path) {
   const url = new URL(path, site);
   assert.equal(url.origin, new URL(site).origin);

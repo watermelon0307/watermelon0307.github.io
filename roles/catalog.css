@@ -1,0 +1,67 @@
+* { box-sizing: border-box }
+:root { color-scheme: dark; --ink: #f7f8fb; --dim: #b0c0d2; --gold: #f5cf98; --line: #ffffff21 }
+body { margin: 0; color: var(--ink); background: radial-gradient(ellipse 65rem 38rem at 85% -10rem,#284564,transparent), #0e1724; font: 16px/1.6 system-ui,sans-serif; min-height: 100vh }
+body:has(dialog[open]) { overflow: hidden }
+header, main, footer { width: min(1160px,92%); margin: auto }
+header, nav, .controls, .info, .intro, label, #bio { display: flex; align-items: center; gap: 14px }
+header, nav, .info { justify-content: space-between }
+header { height: 72px; border-bottom: 1px solid var(--line) }
+a { text-decoration: none; color: inherit }
+button, input, select { font: inherit; color: inherit; background: none; border: 0; min-width: 0 }
+button, select { cursor: pointer }
+button, .app, nav a { padding: 9px 0; color: #bfdfff; font-size: 15px }
+a:hover, button:hover { color: var(--gold) }
+:focus-visible, label:focus-within { outline: 2px solid var(--gold); outline-offset: 3px }
+.brand { font: 700 23px serif; letter-spacing: .1em }
+.brand span { font: 600 11px system-ui; color: var(--gold); margin-left: 4px; letter-spacing: .22em }
+.intro { margin-top: 34px; flex-wrap: wrap; align-items: baseline }
+h1, h2, h3 { font-family: "Noto Serif TC","Songti TC",serif; margin: 0; letter-spacing: .06em; line-height: 1.4 }
+h1 { font-size: clamp(30px,4vw,44px) }
+#total, #source { color: var(--gold); font-size: 14px }
+.note, .info, small, footer { color: var(--dim); font-size: 14px }
+.note { margin: 8px 0 22px }
+label, select { border-radius: 12px; border: 1px solid #42566d; background: #172638; height: 50px; padding: 0 15px }
+label, input { flex: 1; min-width: 0 }
+input:focus { outline: 0 }
+input::placeholder { color: var(--dim) }
+select { width: 30%; max-width: 300px }
+svg { width: 20px; flex: none; stroke: var(--dim); fill: none; stroke-width: 1.7 }
+.info { min-height: 56px }
+#list { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(200px,100%),1fr)); gap: 24px 16px }
+.card { display: block; min-width: 0; border-radius: 16px; border: 1px solid var(--line); overflow: hidden; background: #172436 }
+.cover { position: relative; aspect-ratio: 4/5; background: linear-gradient(140deg,#426085,#172536); display: grid; place-items: center }
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--position,50% 40%) }
+.card:hover { border-color: var(--gold) }
+.caption { position: absolute; bottom: 0; left: 0; width: 100%; padding: 44px 14px 11px; background: linear-gradient(transparent,#101c2eeb 78%); color: white }
+.caption small { color: #e1e9f6; font-size: 13px }
+.caption h2 { font-size: 22px }
+.tags { font-size: 13px; color: #bee0fb; padding: 11px 13px; overflow-wrap: anywhere }
+.tags span { display: inline-block; margin-right: 9px }
+#more { display: block; background: #243852; padding: 12px 28px; border-radius: 24px; margin: 36px auto 0 }
+[hidden] { display: none !important }
+footer { margin-top: 42px; padding: 22px 0 40px; border-top: 1px solid var(--line) }
+footer a { text-decoration: underline }
+dialog { width: min(720px,96vw); max-width: 100%; max-height: 95vh; max-height: 95dvh; padding: 0; border: 1px solid #496382; border-radius: 20px; background: #132133; color: var(--ink); overscroll-behavior: contain }
+dialog::backdrop { background: #040a15cc }
+nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bottom: 1px solid var(--line); z-index: 1 }
+#paper { padding: 24px 6% 48px; overflow-wrap: anywhere }
+#bio { margin-bottom: 24px; align-items: flex-start }
+#bio img { width: 31%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; object-position: var(--position,50% 40%) }
+#bio h2 { font-size: 28px; margin: 3px 0 }
+#bio .tags { padding: 5px 0 }
+#story { line-height: 1.95; color: #e2e8f2 }
+#story h3 { color: var(--gold); margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--line) }
+#story strong { color: #bee0fb }
+#story blockquote { margin: 16px 0; padding-left: 16px; border-left: 2px solid var(--gold) }
+@media(max-width:620px) {
+  header { height: 60px }
+  .intro { margin-top: 22px }
+  .controls { flex-direction: column; align-items: stretch; gap: 10px }
+  label { flex: none }
+  select { width: 100%; max-width: none; height: 44px }
+  #list { grid-template-columns: 1fr 1fr; gap: 14px 10px }
+  .caption h2 { font-size: 19px }
+  .caption { padding: 42px 10px 10px }
+  .tags { padding: 9px }
+  dialog { width: 100vw; height: 100vh; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0 }
+}

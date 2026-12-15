@@ -187,3 +187,4 @@ if(!check){
   for(const [path,md] of outputs)fs.writeFileSync(path,md);
   fs.writeFileSync('index.app.js',src);
 }
+await import('./catalog.mjs');

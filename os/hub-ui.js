@@ -274,7 +274,7 @@
     if (H.pageClose) H.pageClose(true);
     var q = String(text == null ? S.q : text).trim();
     S.q = q;
-    var c = opt.cond ? opt.cond : (q ? E.parse(q, { adult: S.adult }) : E.blank());
+    var c = opt.cond ? opt.cond : (q ? E.parse(q, { adult: S.adult, index: S.list }) : E.blank());
     if (opt.keep) c = E.merge(S.cond, c);
     S.cond = c; S.ai = opt.ai || null; S.shown = 40;
     if (q && !opt.noHist) addHist(q);
@@ -437,6 +437,15 @@
     h += '<div class="hb-quick">' + quick.map(function (t) { return '<button class="hb-tag" data-a="qtag" data-v="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div></section>';
     if (loading()) return h + '<section class="hb-sec">' + loader('正在把角色排進星圖…') + skel(4) + '</section>';
     if (!S.list.length) return h + (S.live ? empty('還沒有角色', '讀不到角色資料，等一下再試。', '<button class="hb-btn pri" data-a="retry">' + ic('refresh') + '重新整理</button>') : empty('角色搜尋要在 WARMTH OS 裡打開', '從主畫面或聊天的「角色」分頁打開，才讀得到角色。'));
+    // 內建二創卡依作品批次追加，與下方的社群「最近上架」分列。
+    var fan = (S._off || []).filter(function (c) { return c.src === 'fan' && c.workName; });
+    if (fan.length) {
+      var latest = fan[fan.length - 1].workName;
+      var batch = fan.filter(function (c) { return c.workName === latest; });
+      h += '<section class="hb-sec" id="hbnewfan"><div class="hb-sech"><h2>二創新上架</h2><small>' +
+        esc(latest) + '</small><a class="more" href="../roles/" target="_blank" rel="noopener">公開圖鑑 ↗</a></div>' +
+        '<div class="hb-row">' + batch.map(function (c) { return mini(c); }).join('') + '</div></section>';
+    }
     var R = E.recs(S.list, prefs.personal ? ctx() : { favs: [], views: [], log: [], now: Date.now() });
     var sp = R.today[0];
     if (sp) h += '<section class="hb-sec"><button class="hb-spot" data-a="open" data-id="' + esc(sp.id) + '"><span class="ph">' + img(sp) + '</span><span><span class="k">TODAY // 今日推薦</span><b>' + esc(sp.name) + '</b><q>' + esc(sp.tagline || clip(sp.persona, 70)) + '</q><span class="hb-tags">' + sp.allTags.slice(0, 3).map(function (t) { return '<span class="hb-ptag">' + esc(t) + '</span>'; }).join('') + '</span></span></button></section>';

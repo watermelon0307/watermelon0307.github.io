@@ -1667,7 +1667,8 @@
       const top = parseFloat(getComputedStyle(c).top) || 8 * ds, y = top + 15 * ds;
       for (const x of [22 * ds, 52 * ds, 80 * ds]) {
         const el = doc && doc.elementFromPoint(x, y);
-        if (el && el.closest && el.closest("button, a[href], [role=button], input, textarea, select, label")) { hit = true; break; }
+        // 聊天「角色」分頁的標題、返回鍵在內層文件，外層只能命中它的 iframe。
+        if (el && el.closest && el.closest("button, a[href], [role=button], input, textarea, select, label, iframe.wos-hubfr")) { hit = true; break; }
       }
     } catch { hit = false; }
     if (hit !== !!w.clash) { w.clash = hit; relabel(); }
