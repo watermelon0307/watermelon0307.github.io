@@ -10,7 +10,7 @@ import {groupEvents,groupTag,lifecycle,groupMode,groupText,groupRecord,rememberA
 import {background} from './background.mjs';
 import {foreground} from './foreground.mjs';
 import {vault,hash,randomId,json,handler} from './gateway.mjs';
-import {qqSend,record,mcpHttp} from './transport.mjs';
+import {qqSend,deliveryReason,record,mcpHttp} from './transport.mjs';
 import {play,complete,discard} from '../../qqbot/world.mjs';
 import {parse} from '../../qqbot/commands.mjs';
 
@@ -85,11 +85,14 @@ async function runJob(job,services,env,signal,lib){
 
 async function sendReply(store,key,user,cfg,route,text,seq,media){
   const now=Date.now();
-  let response;
-  try{response=await qqSend(cfg,route,text,seq,media)}catch{}
+  let response,reason;
+  try{response=await qqSend(cfg,route,text,seq,media)}catch(error){
+    reason=deliveryReason(error);
+    console.warn('qq-link send-'+reason);
+  }
   const accepted=!!response;
   const kind=route.group?'groupDelivery/':'delivery/';
-  await store.change(kind+await hash(cfg.hook),()=>({time:now,accepted,proactive:!!route.proactive})).catch(()=>{});
+  await store.change(kind+await hash(cfg.hook),()=>({time:now,accepted,reason,proactive:!!route.proactive})).catch(()=>{});
   if(accepted&&route.group)await store.change(key,state=>rememberAnswer(state,user,response,now,route.chatId)).catch(()=>{});
   return accepted;
 }
@@ -141,11 +144,8 @@ async function drain(store,key,user,cfg,env,lib){
       const current=(await store.get('account')).value;
       if(current?.hook!==cfg.hook||(t.route.group&&groupMode(current)==='off'))continue;
       if(result&&t.route.directAnswer)t.route.chatId=t.id;
-      if(!result){
-        t.route.panel=angelPanel({title:'這次沒有完成',body:notice||'服務暫時未回應，請稍後再試。',theme:person.theme,
-          buttons:[angelBtn('查看狀態','狀態'),...(t.route.directAnswer?[angelBtn('重新提問','聊天 ',{input:true})]:[]),homeBtn()]});
-      }
-      accepted=await sendReply(store,key,user,cfg,t.route,result?.text||t.route.panel.text,t.route.directAnswer?1:2,result?.media);
+      // Error notices must remain available even if the app has no rich-message grants.
+      accepted=await sendReply(store,key,user,cfg,t.route,result?.text||notice||'服務暫時未回應，請稍後再試。',t.route.directAnswer?1:2,result?.media);
     }
   }
   return accepted;
@@ -183,7 +183,8 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
     if(route)Object.assign(service,{dispatch:studioDispatch,lookup:studioParse,callback:e.callback});
     const last=s.people?.[e.user]?.menu;
     const page=last&&e.now-last.at<300000?last.page:0;
-    const text=e.group&&plainCheck(e.text)?'/狀態':menuIntent(qqIntent(e.text),page);
+    const probe=/^[／/]?(?:連線測試|连线测试|連接測試|连接测试|ping)$/i.test(e.text.trim());
+    const text=probe||e.group&&plainCheck(e.text)?'/狀態':menuIntent(qqIntent(e.text),page);
     reply=play(s,{...e,text},lib,service);
     const trusted=e.role==='admin'||e.role==='dev';
     if(route&&reply?.action?.name==='菜單'){
@@ -203,6 +204,11 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
       if(e.group&&['歡迎開啟','歡迎關閉'].includes(n))reply.incoming=!!s.reception?.enabled;
       reply.panel=studioDecorate({s,p:s.people[e.user],e,n,arg,today:angelDay(e.now),reply,trusted,services:service,lib});
       if(reply.panel)reply.text=reply.panel.text;
+    }
+    if(reply?.action?.name==='狀態'&&(probe||plainCheck(e.text))){
+      delete reply.panel;
+      reply.text='餘溫已收到這則'+(e.group?'群聊':'私聊')+'測試。';
+      if(reply.groupState)reply.groupState.summary=reply.text;
     }
     if(reply?.bind)s.challenge={digest,expires:e.now+300000};
     if(reply?.job){

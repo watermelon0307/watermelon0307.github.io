@@ -62,7 +62,7 @@ details{margin:12px 0 16px}summary{cursor:pointer;font-weight:600}main,section{m
 </div>
 <button class="soft" id="check">更新連線狀態</button>
 <div id="groupPanel">
-<h3>群聊接話</h3>
+<h3>群聊接話</h3><small>先用 QQ 的 @ 名單選擇機器人，傳送 /連線測試。這項測試只回純文字，不消耗 AI 額度。</small>
 <output id="groupInfo" role="status"></output>
 <p>群裡傳「免@測試」，不用選取機器人。收到確認後，可叫角色名字開始聊天。測試不扣 AI 額度。</p>
 <details><summary>沒有 @ 就不回覆？</summary>
@@ -199,6 +199,11 @@ $('copyDesk').onclick=async()=>{
     $('deskStatus').textContent='已複製接待配置，不含登入資料。';
   }catch{$('deskStatus').textContent='未取得剪貼簿權限。'}
 };
+function deliveryNote(item){
+  if(!item||!item.reason)return '';
+  const type={token:'驗證暫時失敗',network:'連線未確認',timeout:'送出逾時'};
+  return ' · '+(type[item.reason]||item.reason.replace(/^http-(\d+)-/,'HTTP $1 · QQ '));
+}
 function updateGroup(data){
   $('chatService').textContent=data.chat?'餘溫文字模型 · 私聊與群聊共用每日 100 次，台北時間午夜重置。':'尚未配置 QQ 專用文字模型。';
   $('welcome').checked=!!data.welcome;
@@ -209,7 +214,7 @@ function updateGroup(data){
   const last=data.groupDelivery;
   const rows=(data.groupsSeen||[]).filter(r=>r.received);
   $('groupInfo').textContent=data.groupMode==='off'?'群聊已關閉':last?
-    (last.proactive?'主動訊息':'群聊回覆')+(last.accepted?' · QQ 已接受':' · QQ 未確認送達')+' · '+new Date(last.time).toLocaleString():
+    (last.proactive?'主動訊息':'群聊回覆')+(last.accepted?' · QQ 已接受':' · QQ 未確認送達')+deliveryNote(last)+' · '+new Date(last.time).toLocaleString():
     rows.length?'已收到群訊息，等待回覆結果。':'尚未收到可回覆的群訊息。';
   const tag=$('deskTag').value;
   $('deskTag').replaceChildren(...rows.map(r=>new Option(r.tag,r.tag)));
@@ -261,7 +266,7 @@ function update(data){
   $('toggleLink').className=link?.enabled?'soft':'';
   $('toggleLink').onclick=()=>refresh({background:!link?.enabled});
   updateGroup(data);
-  $('delivery').textContent=data.delivery?(data.delivery.accepted?'私聊 · QQ 已接受回覆':'私聊 · QQ 未確認回覆')+' · '+new Date(data.delivery.time).toLocaleString():'';
+  $('delivery').textContent=data.delivery?(data.delivery.accepted?'私聊 · QQ 已接受回覆':'私聊 · QQ 未確認回覆')+deliveryNote(data.delivery)+' · '+new Date(data.delivery.time).toLocaleString():'';
   if(!data.app)stopOnline();
   $('state').textContent=data.app?'已綁定 · AppID '+data.app:'機器人憑證';
   $('summary').textContent=data.app?(link?.enabled?linkText(link):data.received?'已收到 QQ 事件 · '+new Date(data.received).toLocaleString():data.verified?'已回應回呼驗證，請在 QQ 後台確認結果。':'憑證已驗證。請在下方選擇連線方式。'):'只需驗證一次，之後開啟此頁即可查看狀態。';

@@ -753,4 +753,52 @@ test('signed membership with verified opt-in, batching, scoped owner controls an
   await say('/歡迎關閉');
   assert.equal((await store.get(await groupSpace(cfg,group))).value.reception.enabled,false);
   assert.equal((await store.get('groups/'+await hash(cfg.hook))).value[0].incoming,false);
+  await say('/连线测试','member');
+  assert.equal(sent.at(-1).msg_type,0);
+  assert.match(sent.at(-1).content,/已收到這則群聊測試/);
+  assert.ok(!sent.at(-1).markdown&&!sent.at(-1).keyboard);
+  await event('C2C_MESSAGE_CREATE',{id:'dm-ping',author:{user_openid:'owner'},content:'/連線測試'});
+  assert.match(sent.at(-1).content,/已收到這則私聊測試/);
+  assert.equal(sent.at(-1).msg_type,0);
+});
+
+test('QQ rich-message rejections downgrade once, explicit refusals and unknown results never replay',async t=>{
+  const {qqSend,deliveryReason}=await import('./transport.mjs');
+  const {rolePanel}=await import('./menu.mjs');
+  const cfg={hook:'test-format',app:'987655',secret:'fake'};
+  const panel=rolePanel(null,1,false,{group:true,callback:true});
+  const route={group:'mock',id:'incoming',panel};
+  const calls=[];
+  let replies;
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    if(url.endsWith('getAppAccessToken'))return Response.json({access_token:'unit',expires_in:600});
+    const body=JSON.parse(opts.body);
+    calls.push(body);
+    const [code,status]=replies.shift()||[0,200];
+    if(code===-1)throw new DOMException('timeout','TimeoutError');
+    return Response.json(code?{code,message:'private data'}:{id:'done'},{status});
+  });
+  for(const [code,status] of [[304036,403],[40034008,400],[11253,403],[340069,400],[40034124,200],[305007,400]]){
+    calls.length=0;replies=[[code,status],[305007,400]];
+    assert.equal((await qqSend(cfg,route,panel.text)).id,'done');
+    assert.deepEqual(calls.map(b=>b.msg_type),[2,0,0]);
+    assert.ok(calls.every(b=>b.msg_id==='incoming'&&b.msg_seq===1));
+    assert.ok(!calls[2].keyboard&&!calls[2].markdown);
+    assert.match(calls[2].content,/菜單 2/);
+  }
+  for(const code of [40034004,40034011,40054010]){
+    calls.length=0;replies=[[code,400]];
+    await qqSend(cfg,route,panel.text);
+    assert.equal(calls.length,2);
+    assert.doesNotMatch(calls[1].markdown.content,/https:/);
+    assert.ok(calls[1].keyboard);
+  }
+  for(const [code,status] of [[40034006,400],[40034024,400],[40034105,403],[40054005,400],[40034100,429],[50055001,500],[-1,0]]){
+    calls.length=0;replies=[[code,status]];
+    await assert.rejects(qqSend(cfg,route,panel.text),err=>{
+      assert.equal(deliveryReason(err),code===-1?'timeout':'http-'+status+'-'+code);
+      return true;
+    });
+    assert.equal(calls.length,1);
+  }
 });
