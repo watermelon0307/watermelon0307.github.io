@@ -4,6 +4,7 @@ import {artRoot} from './panels.mjs';
 // Only the 14 public illustrations pinned at build time can be uploaded.
 // Neither group settings nor signed user attachments ever enter this cache.
 export const posterManifest=/*PUBLIC_QQ_ART*/{};
+const embeddedWelcome=/*PINNED_WELCOME*/'';
 const localPosters=new Map();
 const validRef=url=>typeof url==='string'&&/^qqbot-media:\/\/image\/v1\/[a-zA-Z0-9_.=~-]{1,1024}$/.test(url);
 const artApi='https://api.bot.qq.com/v2/media-images/';
@@ -11,9 +12,16 @@ export async function posterBytes(url,manifest=posterManifest){
   const file=manifest[url];
   if(!file||!url.startsWith(artRoot)||file.size>1500000)return;
   if(localPosters.has(file.sha256))return localPosters.get(file.sha256);
-  const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(5500)});
-  if(!r.ok)throw Error('picture');
-  const bytes=new Uint8Array(await r.arrayBuffer());
+  let bytes;
+  if(embeddedWelcome&&url===artRoot+'angel-welcome.png'){
+    const data=atob(embeddedWelcome);
+    bytes=new Uint8Array(data.length);
+    for(let i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i);
+  }else{
+    const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(5500)}).catch(()=>{throw Error('picture-network')});
+    if(!r.ok)throw Error('picture');
+    bytes=new Uint8Array(await r.arrayBuffer());
+  }
   if(bytes.length!==file.size)throw Error('picture');
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
   if(digest!==file.sha256)throw Error('picture');
@@ -27,12 +35,12 @@ export function posterData(bytes){
   return btoa(raw);
 }
 async function materialPost(cfg,stage,body){
-  const token=await access(cfg);
-  const response=await fetch(artApi+stage,{method:'POST',redirect:'error',signal:AbortSignal.timeout(5500),
-    headers:{Authorization:'QQBot '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const token=await access(cfg).catch(()=>{throw Error('credentials')});
+  const response=await fetch(artApi+stage,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(5500),
+    headers:{Authorization:'QQBot '+token,'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>{throw Error(stage+'-network')});
   const result=await response.json().catch(()=>null);
-  if(!response.ok||!result||result.code){
-    const code=Number(result?.code);
+  const code=Number(result?.code??result?.err_code??0);
+  if(!response.ok||!result||code){
     throw Error(stage+'-'+response.status+'-'+(Number.isSafeInteger(code)&&code>0&&code<=999999999?code:0));
   }
   return result;
@@ -45,8 +53,8 @@ async function uploadPoster(cfg,url,file,manifest){
   const signed=task.presigned_url;
   if(!task.upload_id||typeof signed!=='string'||!/^https:\/\/[a-z0-9-]+\.cos\.[a-z0-9-]+\.myqcloud\.com\//i.test(signed))throw Error('upload-url');
   // This URL was signed by QQ. Never forward the bot authorization to COS.
-  const response=await fetch(signed,{method:'PUT',body:bytes,redirect:'error',signal:AbortSignal.timeout(9000),
-    headers:{'Content-Type':'image/png'}});
+  const response=await fetch(signed,{method:'PUT',body:bytes,redirect:'manual',signal:AbortSignal.timeout(9000),
+    headers:{'Content-Type':'image/png'}}).catch(()=>{throw Error('upload-network')});
   const md5=response.headers.get('etag')?.replaceAll('"','').toLowerCase();
   if(!response.ok||md5!==file.md5)throw Error('upload-'+response.status);
   const done=await materialPost(cfg,'complete',{upload_id:task.upload_id,md5});
@@ -62,19 +70,19 @@ export async function nativePoster(store,cfg,url,create=false,manifest=posterMan
   const key='art/'+await hash(cfg.app+':'+file.sha256);
   const now=Date.now();
   const record=(await store.get(key)).value;
-  if(record?.until>now)return validRef(record.ref)?record.ref:undefined;
+  if(record?.until>now&&(record.ref||record.lease||record.version===2))return validRef(record.ref)?record.ref:undefined;
   if(!create)return;
   const lease=randomId();
-  const won=await store.change(key,v=>v?.until>now?undefined:{lease,until:now+60000});
+  const won=await store.change(key,v=>v?.until>now&&(v.ref||v.lease||v.version===2)?undefined:{lease,until:now+60000});
   if(!won)return;
   let result;
   try{
     result=await uploadPoster(cfg,url,file,manifest);
     console.info('qq-link art-ready');
   }catch(error){
-    const type=/^(?:picture|reference|upload-url|(?:prepare|complete)-\d+-\d+|upload-\d+)$/.test(error.message)?error.message:'network';
+    const type=/^(?:picture|reference|credentials|(?:picture|prepare|upload|complete)-network|upload-url|(?:prepare|complete)-\d+-\d+|upload-\d+)$/.test(error.message)?error.message:'network';
     console.warn('qq-link art-'+type);
-    result={until:now+1800000};
+    result={version:2,until:now+1800000};
   }
   await store.change(key,v=>v?.lease===lease?result:undefined);
   return result.ref;

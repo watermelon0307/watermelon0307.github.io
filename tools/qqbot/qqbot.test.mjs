@@ -835,7 +835,7 @@ test('native welcome uploads pinned art only, caches the QQ reference and delive
   const sent=[];
   t.mock.method(globalThis,'fetch',async (u,opts)=>{
     if(u.endsWith('getAppAccessToken'))return Response.json({access_token:'mock-token',expires_in:600});
-    if(u===url)return new Response(bytes);
+    if(u===url){assert.equal(opts.redirect,'manual');return new Response(bytes)}
     if(u.startsWith('https://test.cos.ap-guangzhou.myqcloud.com/')){
       assert.equal(opts.method,'PUT');
       assert.equal(new Headers(opts.headers).has('authorization'),false);
@@ -844,6 +844,7 @@ test('native welcome uploads pinned art only, caches the QQ reference and delive
     }
     const data=JSON.parse(opts.body);
     if(u.endsWith('/prepare')){
+      assert.equal(opts.redirect,'manual');
       assert.equal(data.file_size,bytes.length);
       assert.equal(data.sha1,digest('sha1'));prepared++;
       return Response.json({presigned_url:'https://test.cos.ap-guangzhou.myqcloud.com/upload',upload_id:'mock'});

@@ -34,7 +34,7 @@ export async function qqSend(cfg,route,text,seq=1,media,store){
     try{data=await r.json()}catch{
       if(r.ok&&r.status!==204)throw Error('unconfirmed QQ response');
     }
-    const code=Number(data?.code??data?.retcode??0);
+    const code=Number(data?.code??data?.err_code??data?.retcode??0);
     if(!r.ok||code)throw Object.assign(Error('QQ delivery unavailable'),{status:r.status,code});
     return data??{};
   }

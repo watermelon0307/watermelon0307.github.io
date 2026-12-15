@@ -36,6 +36,7 @@ if(process.argv[1]?.endsWith('/build.mjs')&&process.argv[2]){
   }
   const files=['qqbot/commands','qqbot/library','qqbot/games','qqbot/world','tools/qqbot/profiles','tools/qqbot/panels','tools/qqbot/concierge','tools/qqbot/studio','tools/qqbot/arrival','tools/qqbot/menu','tools/qqbot/groups','tools/qqbot/chat','tools/qqbot/gateway','tools/qqbot/material','tools/qqbot/transport','tools/qqbot/foreground','tools/qqbot/background','tools/qqbot/bot'];
   const src=files.map(f=>read(f+'.mjs').replace(/^import .*?;\n/gm,'').replace(/^export /gm,'')).join('\n');
-  writeFileSync(process.argv[2],src.replace('/*PUBLIC_QQ_ART*/{}',JSON.stringify(posters))+'\nexport default start('+[html,{...lib,liveProfiles:true},{supabaseUrl,supabasePublishableKey}].map(v=>JSON.stringify(v)).join(',')+');\n');
+  const welcome=readFileSync(new URL('qqbot/angel/angel-welcome.png',root)).toString('base64');
+  writeFileSync(process.argv[2],src.replace('/*PUBLIC_QQ_ART*/{}',JSON.stringify(posters)).replace("/*PINNED_WELCOME*/''",JSON.stringify(welcome))+'\nexport default start('+[html,{...lib,liveProfiles:true},{supabaseUrl,supabasePublishableKey}].map(v=>JSON.stringify(v)).join(',')+');\n');
   console.log('角色',lib.roles.length,'題目',Object.values(lib.banks).flat().length);
 }
