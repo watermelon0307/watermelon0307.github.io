@@ -38538,7 +38538,7 @@ ${note(selected)}${ywKinGrpEnd(actors)}`}];
     failures=await engine.runSpeakers(jobs,limit,signal,(cast,index)=>{
       const start=sg=>request(cast,index,sg);
       if(mode==="shared"||!globalThis.WarmthTasks)return start(signal);
-      return globalThis.WarmthTasks.run(start,{priority:1,signal,timeout:180000});
+      return globalThis.WarmthTasks.run(start,{tag:"group",priority:1,signal,timeout:180000});
     },mode==="chain");
   } catch(error){failures=[{error,index:0}];}
   finally {for(const id of typing)setTyping(id,false);}
@@ -44478,7 +44478,18 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const picks = [...pk.map((x) => opts[x]), ...other ? [other] : []], card = pa(A, f.id, f.content, { ...f.meta, action: { ...ac, st: "done", picked: pk, other: other || void 0, at: A.now().getTime() } });
     const msg = await nnA(A, f.conversationId, `「${ac.q}」我選：${picks.join("、")}`);
     return c.json({ card, message: msg });
-  }), i.post("/api/conversations/:id/clear", async (c) => c.json({ summarized: await jx(A, c.req.param("id")) })), i.post("/api/conversations/:id/wipe", async (c) => c.json(ywWipeConv(A, c.req.param("id"), await c.req.json().catch(() => null)))), i.post("/api/conversations/:id/read", (c) => (A.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", A.now().getTime(), c.req.param("id")), c.json({ ok: true }))), i.post("/api/conversations/:id/action", async (c) => {
+  }), i.post("/api/conversations/:id/clear", async (c) => c.json({ summarized: await jx(A, c.req.param("id")) })), i.post("/api/conversations/:id/wipe", async (c) => c.json(ywWipeConv(A, c.req.param("id"), await c.req.json().catch(() => null)))), i.post("/api/conversations/:id/read", (c) => {
+    // An UPDATE without changes still dirties the sql.js file. Probe the indexed
+    // high-water mark first. Imported histories can have a stale last_message_at.
+    const id = c.req.param("id");
+    const row = A.db.get(`SELECT last_read_at,
+      (SELECT MAX(created_at) FROM messages WHERE conversation_id = c.id) AS latest
+      FROM conversations c WHERE id = ?`, id);
+    if (row && row.latest != null && row.latest > row.last_read_at) {
+      A.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", Math.max(A.now().getTime(),row.latest), id);
+    }
+    return c.json({ ok: true });
+  }), i.post("/api/conversations/:id/action", async (c) => {
     const E = await c.req.json();
     return await ZSA(A, c.req.param("id"), E), c.json({ ok: true });
   }), i.post("/api/turns/:id/retry-group", async c=>{
@@ -53851,6 +53862,7 @@ function ywLocalReads(app) {
       const record=()=>{
         const elapsed=performance.now()-start;
         metrics.note("api",elapsed);
+        if (elapsed>=50) metrics.localCall?.(method,path,elapsed);
         if (group) metrics.note(group,elapsed);
       };
       result.then(record,record);

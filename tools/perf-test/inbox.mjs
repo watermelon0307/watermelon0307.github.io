@@ -35,6 +35,31 @@ export async function verifyInbox({p,mf,cid,ch,errs}) {
     return [row.title,row.latest.content,row.unread,legacy.some(r=>Object.hasOwn(r,'latest'))];
   });
   assert.deepEqual(verify,['角色 2','角色 2 的第 150 則對話',1,false]);
+  const reads=await p.evaluate(async()=>{
+    const db=YWVecMemApp.db, cid='perf_room_1';
+    const mark=async()=>{
+      const res=await fetch('/api/conversations/'+cid+'/read',{method:'POST',body:'{}'});
+      if (!res.ok || !(await res.json()).ok) throw Error('沒有標記已讀');
+    };
+    const current=()=>db.get('SELECT last_read_at AS stamp FROM conversations WHERE id=?',cid).stamp;
+    const stamp=db.get('SELECT MAX(created_at) AS latest FROM messages WHERE conversation_id=?',cid).latest;
+    db.run('UPDATE conversations SET last_read_at=? WHERE id=?',stamp,cid);
+    await mark();await mark();
+    const first=current();
+    const time=Date.now()+1000;
+    db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) VALUES(?,?,?,'text',?,?)",
+      'perf_unread',cid,'perf_char_1','匯入的未讀訊息',time);
+    const count=async()=> (await fetch('/api/conversations').then(r=>r.json())).find(c=>c.id===cid).unread;
+    const unread=await count();
+    await mark();
+    const after=await count();
+    const advanced=current()>=time;
+    db.run("DELETE FROM messages WHERE id='perf_unread'");
+    db.run('UPDATE conversations SET last_read_at=? WHERE id=?',stamp-1,cid);
+    return [first===stamp,unread,after,advanced];
+  });
+  assert.deepEqual(reads,[true,1,0,true]);
+  console.log('✓ 重複閱讀保留時間，匯入時間晚於時鐘、對話摘要落後時仍正確標記未讀與已讀');
   const initial=await mf.evaluate(async()=>{
     const i=WOS.instance(), original=WOS.api;
     const calls=[];

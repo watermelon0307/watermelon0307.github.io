@@ -75,9 +75,145 @@
     data.push(ms);
     if (data.length > 240) data.shift();
   }
+  // Diagnostic summaries are local to this session. Keep neither DOM nodes
+  // nor PerformanceEntry objects (they can retain a detached frame).
+  const recent=[], interactions=[];
+  const modules = new Set([
+    'index.app.js','warmth-os.js','yw-idn.js','yw-official.js','yw-chat-sync.js',
+    'bridge.js','dc-runtime.js','adapters.js','chat-scroll.js','chat-ops.js','chat-search.js',
+    'group.js','group-turns.mjs','world-engine.js','world-studio.js','vecmem.js','memory.js',
+    'an-main.js','an-feed.js','an-core.js','fluid.js','fluid-panel.js','tasks.js','settings-hub.js',
+    'create.js','create-edit.js','create-more.js','Main.dc.html','Settings.dc.html','Home.dc.html'
+  ]);
+  const views = new Set([
+    'Main','Settings','Home','Create','Group','Memory','Angel','Album','Voice','Notes',
+    'WorldBook','Study','Diary','Themes','Notifications','Moments','ThemeStudio','Call','Characters'
+  ]);
+  function sourceOf(script) {
+    if (!script?.sourceURL) return '';
+    try {
+      const url=new URL(script.sourceURL);
+      const file=url.pathname.split('/').pop();
+      if (url.origin!==location.origin || !modules.has(file)) return '';
+      const offset=script.sourceCharPosition;
+      return file+(Number.isSafeInteger(offset)&&offset>=0 ? ' @'+offset : '');
+    } catch { return ''; }
+  }
+  function record(kind,label,ms,extra) {
+    if (!Number.isFinite(ms) || ms<50) return;
+    const item={kind,label,ms:Math.round(ms),at:Math.round(performance.now())};
+    if (extra!==undefined) item.extra=extra;
+    recent.push(item);
+    if (recent.length>48) recent.shift();
+    return item;
+  }
+  // The matchers substitute complete literal route templates. Never include
+  // a captured string, dynamic id, search text, query, or request body.
+  const routes=[
+    [/^\/api\/conversations$/,'conversations'],
+    [/^\/api\/conversations\/[^/]+\/messages$/,'conversations/*/messages'],
+    [/^\/api\/conversations\/[^/]+\/read$/,'conversations/*/read'],
+    [/^\/api\/conversations\/[^/]+\/send$/,'conversations/*/send'],
+    [/^\/api\/conversations\/[^/]+\/history$/,'conversations/*/history'],
+    [/^\/api\/conversations\/[^/]+\/search$/,'conversations/*/search'],
+    [/^\/api\/conversations\/[^/]+$/,'conversations/*'],
+    [/^\/api\/characters$/,'characters'],
+    [/^\/api\/characters\/[^/]+\/memories$/,'characters/*/memories'],
+    [/^\/api\/characters\/[^/]+$/,'characters/*'],
+    [/^\/api\/messages\/[^/]+$/,'messages/*'],
+    [/^\/api\/(?:angel|an)\/(?:home|posts|feed)$/,'angel/feed']
+  ];
+  function localCall(method,path,ms) {
+    if (ms<50 || typeof path!=='string' || !['GET','HEAD','POST','PUT','DELETE','PATCH'].includes(method)) return;
+    const clean=path.slice(0,512).split('?',1)[0];
+    const route=routes.find(([re])=>re.test(clean));
+    if (route) record('api',method+' /api/'+route[1],ms);
+  }
+  const tasks=new Set(['group','embedding','memory','preload','angel']);
+  function taskTime(phase,tag,priority,ms) {
+    if (!['queue','job'].includes(phase) || !Number.isInteger(priority) || priority<0 || priority>5) return;
+    record(phase,'P'+priority+(tasks.has(tag)?' · '+tag:''),ms);
+  }
+  function observeInput(target) {
+    let observer;
+    try {
+      if (!target.PerformanceObserver?.supportedEntryTypes?.includes('event')) return;
+      const view=target===window ? 'OS' : target.frameElement?.dataset?.page ||
+        target.location.pathname.split('/').pop().split('.')[0];
+      const name=views.has(view)||view==='OS' ? view : 'App';
+      // Interaction ids are local to the document. Share only plain numbers.
+      const seen = new Map();
+      observer=new target.PerformanceObserver(list=>{
+        if (document.hidden || target.document.hidden) return;
+        for (const e of list.getEntries()) {
+          if (!e.interactionId || !Number.isFinite(e.duration) || e.duration<40) continue;
+          let row=seen.get(e.interactionId);
+          if (!row) {
+            row={value:e.duration};
+            seen.set(e.interactionId,row);
+            if (seen.size>32) seen.delete(seen.keys().next().value);
+            interactions.push(row);
+            if (interactions.length>240) interactions.shift();
+          } else if (e.duration<=row.value) continue;
+          else row.value=e.duration;
+          const type=/^(click|pointerdown|pointerup|keydown|keyup|input)$/.test(e.name) ? e.name : 'event';
+          // Only the slowest event of one interaction contributes to both
+          // the distribution and the trace (often pointerdown, not click).
+          if (row.trace) {
+            row.trace.ms=Math.round(e.duration);
+            row.trace.label=name+' · '+type;
+          } else row.trace=record('interaction',name+' · '+type,e.duration);
+        }
+      });
+      observer.observe({type:'event',durationThreshold:40});
+      return ()=>{ observer.disconnect(); seen.clear(); };
+    } catch { observer?.disconnect(); }
+  }
+  function observeFrames() {
+    try {
+      if (!PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) return;
+      const observer=new PerformanceObserver(list=>{
+        if (document.hidden) return;
+        for (const frame of list.getEntries()) {
+          let longest;
+          for (const s of frame.scripts || []) {
+            if (Number.isFinite(s.duration) && (!longest || s.duration>longest.duration)) longest=s;
+          }
+          const file=sourceOf(longest);
+          const duration=file ? Math.round(longest.duration) : undefined;
+          record('slow-frame',file,frame.duration,duration);
+        }
+      });
+      observer.observe({type:'long-animation-frame'});
+      return ()=>observer.disconnect();
+    } catch {}
+  }
+  let disposers=[];
+  function startDiagnostics() {
+    if (disposers.length) return;
+    disposers=[observeInput(window),observeFrames()];
+    try {
+      if (!PerformanceObserver.supportedEntryTypes.includes('longtask')) return;
+      const observer=new PerformanceObserver(list=>{
+        for (const e of list.getEntries()) note('longtask',e.duration);
+      });
+      observer.observe({type:'longtask',buffered:!resumed});
+      disposers.push(()=>observer.disconnect());
+    } catch {}
+  }
+  let resumed=false;
+  function stopDiagnostics() {
+    for (const stop of disposers) stop?.();
+    disposers=[];
+    resumed=true;
+  }
+
   function snapshot() {
     const out = {reads, merged, tasks:window.WarmthTasks?.snapshot()};
-    for (const [k,v] of samples) {
+    const values=new Map(samples);
+    if (interactions.length) values.set('interaction',interactions.map(row=>row.value));
+    out.recent=recent.map(row=>({...row})).reverse();
+    for (const [k,v] of values) {
       const a = v.slice().sort((x,y)=>x-y);
       const p = n => +a[Math.ceil(a.length*n)-1].toFixed(1);
       out[k] = {n:a.length,p50:p(.5),p95:p(.95),p99:p(.99),max:p(1)};
@@ -127,7 +263,8 @@
   window.WarmthFluid=Object.freeze({
     get tasks(){return window.WarmthTasks;},
     get config(){return config;}, get policy(){return policy;},
-    preset:mode=>clean({mode}), save, note, read:countRead, sample, snapshot, software
+    preset:mode=>clean({mode}), save, note, read:countRead, sample, snapshot, software,
+    localCall, taskTime, observeInput
   });
   apply();
   reduced.addEventListener?.('change',apply);
@@ -145,10 +282,7 @@
       apply();
     }).catch(()=>{});
   } catch {}
-  try {
-    const kinds = PerformanceObserver.supportedEntryTypes;
-    if (kinds.includes('longtask')) new PerformanceObserver(list=>{
-      for (const e of list.getEntries()) note('longtask',e.duration);
-    }).observe({type:'longtask',buffered:true});
-  } catch {}
+  startDiagnostics();
+  window.addEventListener('pagehide',stopDiagnostics);
+  window.addEventListener('pageshow',startDiagnostics);
 })();

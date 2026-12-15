@@ -1,0 +1,312 @@
+{
+  "byRoute": {
+    "Main.dc.html": {
+      "cold": {
+        "interactive": {
+          "n": 1,
+          "p50": 1496,
+          "p95": 1496,
+          "p99": 1496,
+          "max": 1496
+        },
+        "complete": {
+          "n": 1,
+          "p50": 1504,
+          "p95": 1504,
+          "p99": 1504,
+          "max": 1504
+        }
+      },
+      "warm": {
+        "interactive": {
+          "n": 59,
+          "p50": 254,
+          "p95": 306,
+          "p99": 325,
+          "max": 325
+        },
+        "complete": {
+          "n": 59,
+          "p50": 384,
+          "p95": 469,
+          "p99": 472,
+          "max": 472
+        }
+      }
+    },
+    "Notes.dc.html": {
+      "cold": {
+        "interactive": {
+          "n": 10,
+          "p50": 543,
+          "p95": 931,
+          "p99": 931,
+          "max": 931
+        },
+        "complete": {
+          "n": 10,
+          "p50": 566,
+          "p95": 939,
+          "p99": 939,
+          "max": 939
+        }
+      }
+    },
+    "Settings.dc.html": {
+      "cold": {
+        "interactive": {
+          "n": 1,
+          "p50": 586,
+          "p95": 586,
+          "p99": 586,
+          "max": 586
+        },
+        "complete": {
+          "n": 1,
+          "p50": 671,
+          "p95": 671,
+          "p99": 671,
+          "max": 671
+        }
+      },
+      "warm": {
+        "interactive": {
+          "n": 9,
+          "p50": 220,
+          "p95": 259,
+          "p99": 259,
+          "max": 259
+        },
+        "complete": {
+          "n": 9,
+          "p50": 346,
+          "p95": 407,
+          "p99": 407,
+          "max": 407
+        }
+      }
+    },
+    "Album.html": {
+      "cold": {
+        "interactive": {
+          "n": 1,
+          "p50": 1952,
+          "p95": 1952,
+          "p99": 1952,
+          "max": 1952
+        },
+        "complete": {
+          "n": 1,
+          "p50": 1960,
+          "p95": 1960,
+          "p99": 1960,
+          "max": 1960
+        }
+      },
+      "warm": {
+        "interactive": {
+          "n": 9,
+          "p50": 233,
+          "p95": 293,
+          "p99": 293,
+          "max": 293
+        },
+        "complete": {
+          "n": 9,
+          "p50": 362,
+          "p95": 443,
+          "p99": 443,
+          "max": 443
+        }
+      }
+    },
+    "WorldBook.html": {
+      "cold": {
+        "interactive": {
+          "n": 1,
+          "p50": 358,
+          "p95": 358,
+          "p99": 358,
+          "max": 358
+        },
+        "complete": {
+          "n": 1,
+          "p50": 602,
+          "p95": 602,
+          "p99": 602,
+          "max": 602
+        }
+      },
+      "warm": {
+        "interactive": {
+          "n": 9,
+          "p50": 204,
+          "p95": 309,
+          "p99": 309,
+          "max": 309
+        },
+        "complete": {
+          "n": 9,
+          "p50": 353,
+          "p95": 490,
+          "p99": 490,
+          "max": 490
+        }
+      }
+    }
+  },
+  "seconds": 82.659,
+  "opens": 100,
+  "cold": {
+    "n": 14,
+    "p50": 592,
+    "p95": 1960,
+    "p99": 1960,
+    "max": 1960
+  },
+  "warm": {
+    "n": 86,
+    "p50": 375,
+    "p95": 458,
+    "p99": 490,
+    "max": 490
+  },
+  "warmInteractive": {
+    "n": 86,
+    "p50": 246,
+    "p95": 303,
+    "p99": 325,
+    "max": 325
+  },
+  "coldInteractive": {
+    "n": 14,
+    "p50": 554,
+    "p95": 1952,
+    "p99": 1952,
+    "max": 1952
+  },
+  "samples": [
+    {
+      "opens": 0,
+      "sec": 0.3,
+      "frames": 2,
+      "wallpaper": "still",
+      "heapMiB": 18.68,
+      "documents": 41,
+      "nodes": 10107,
+      "listeners": 828,
+      "taskSeconds": 0.22
+    },
+    {
+      "opens": 10,
+      "sec": 13.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.37,
+      "documents": 63,
+      "nodes": 27997,
+      "listeners": 2108,
+      "taskSeconds": 8.68
+    },
+    {
+      "opens": 20,
+      "sec": 21,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.7,
+      "documents": 63,
+      "nodes": 27977,
+      "listeners": 2105,
+      "taskSeconds": 13.44
+    },
+    {
+      "opens": 30,
+      "sec": 28.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.77,
+      "documents": 63,
+      "nodes": 27977,
+      "listeners": 2105,
+      "taskSeconds": 17.92
+    },
+    {
+      "opens": 40,
+      "sec": 36.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.92,
+      "documents": 63,
+      "nodes": 27973,
+      "listeners": 2105,
+      "taskSeconds": 22.77
+    },
+    {
+      "opens": 50,
+      "sec": 44.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.11,
+      "documents": 63,
+      "nodes": 27973,
+      "listeners": 2105,
+      "taskSeconds": 27.83
+    },
+    {
+      "opens": 60,
+      "sec": 52,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.15,
+      "documents": 63,
+      "nodes": 27977,
+      "listeners": 2105,
+      "taskSeconds": 32.34
+    },
+    {
+      "opens": 70,
+      "sec": 59.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.23,
+      "documents": 63,
+      "nodes": 27977,
+      "listeners": 2105,
+      "taskSeconds": 36.83
+    },
+    {
+      "opens": 80,
+      "sec": 66.8,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.25,
+      "documents": 63,
+      "nodes": 27988,
+      "listeners": 2106,
+      "taskSeconds": 41.19
+    },
+    {
+      "opens": 90,
+      "sec": 74.8,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.3,
+      "documents": 63,
+      "nodes": 27977,
+      "listeners": 2105,
+      "taskSeconds": 46.35
+    },
+    {
+      "opens": 100,
+      "sec": 82.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.32,
+      "documents": 63,
+      "nodes": 27988,
+      "listeners": 2106,
+      "taskSeconds": 51.14
+    }
+  ],
+  "errors": []
+}

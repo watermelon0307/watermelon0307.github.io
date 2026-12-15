@@ -28,7 +28,9 @@ export function openPanel() {
     <p class="wf-limit">${t('limit')}</p>
     <details><summary>${t('monitor')}</summary>
       <div class="wf-data"></div>
-      <button class="wf-sample" type="button">${t('measure')}</button>
+      <div class="wf-actions"><button class="wf-sample" type="button">${t('measure')}</button>
+        <button class="wf-report" type="button" hidden>${t('report')}</button></div>
+      <textarea class="wf-manual" readonly hidden aria-label="${t('report')}"></textarea>
     </details>
     <footer><span role="status"></span><button type="button" class="wf-copy">${t('copy')}</button></footer>`;
   document.body.append(dialog);
@@ -53,15 +55,54 @@ export function openPanel() {
       status.textContent=t('copied');
     } catch { status.textContent=t('copyfail'); }
   };
-  let timer;
+  let timer, report='';
+  const manual=get('.wf-manual');
+  get('.wf-report').onclick=async()=>{
+    const text=report;
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent=t('copied');
+      manual.hidden=true;
+    } catch {
+      if (text!==report || !dialog.open) return;
+      status.textContent=t('copyfail');
+      manual.value=text;
+      manual.hidden=false;
+      manual.focus();
+      manual.select();
+    }
+  };
+  function slowSources(data) {
+    if (!data.recent?.length) return;
+    const section=document.createElement('section');
+    section.className='wf-sources';
+    const heading=document.createElement('h3'), note=document.createElement('p');
+    heading.textContent=t('sources');
+    note.textContent=t('explain');
+    section.append(heading,note);
+    for (const row of data.recent.slice(0,8)) {
+      const item=document.createElement('div'), number=document.createElement('strong');
+      const source=document.createElement('span');
+      number.textContent=row.ms+' ms';
+      source.textContent=t(row.kind)+(row.label?' · '+row.label:'')+
+        (row.extra==null?'':' ('+row.extra+' ms)');
+      item.append(source,number);
+      section.append(item);
+    }
+    get('.wf-data').append(section);
+  }
   function measure() {
     clearTimeout(timer);
+    manual.hidden=true;
+    manual.value=report='';
+    get('.wf-report').hidden=true;
     const btn=get('.wf-sample');
     btn.textContent=t('sample');
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['frame','longtask','navigation','warm','api','inbox','roles','memories','social','save','ttft','db','chat-render','stream','input','search-index','queue','job'];
+      const metrics=['frame','longtask','interaction','navigation','warm','api','inbox','roles','memories','social','save','ttft','db','chat-render','stream','input','search-index','queue','job'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];
         return `<tr><th scope="row">${t(k)}</th><td>${d.n}</td><td>${d.p50}</td><td>${d.p95}</td><td>${d.p99}</td></tr>`;
@@ -73,6 +114,9 @@ export function openPanel() {
         ${data.tasks ? '<p>'+t('tasks')+' · '+[data.tasks.active,data.tasks.pending,data.tasks.cancelled,data.tasks.failed].join(' / ')+'</p>' : ''}
         <table><thead><tr><th>ms</th><th>n</th><th>P50</th><th>P95</th><th>P99</th></tr></thead>
         <tbody>${rows.join('')}</tbody></table>`;
+      slowSources(data);
+      report=JSON.stringify(data,null,2);
+      get('.wf-report').hidden=false;
       btn.textContent=t('measure');
     },2000);
   }

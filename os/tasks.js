@@ -9,7 +9,10 @@
   const clock = () => performance.now();
   const error = (name,message) => Object.assign(new Error(message), {name});
   const aborted = () => error('AbortError','工作已取消');
-  const metrics = (key,ms) => window.WarmthFluid?.note(key,ms);
+  function metrics(phase,ms,job) {
+    window.WarmthFluid?.note(phase,ms);
+    if (ms>=50) window.WarmthFluid?.taskTime?.(phase,job.tag,job.priority,ms);
+  }
   // A UI event or a live model stream is never made to wait behind this queue.
   // During those operations postpone optional work, with aging for long waits.
   function foreground() {
@@ -58,7 +61,7 @@
   }
   function finish(job,ok,value) {
     if (!jobs.delete(job)) return;
-    if (running.delete(job)) metrics('job',clock()-job.start);
+    if (running.delete(job)) metrics('job',clock()-job.start,job);
     clearTimeout(job.timer);
     job.signal?.removeEventListener('abort',job.cancel);
     if (ok) { ++completed; job.resolve(value); }
@@ -71,7 +74,7 @@
   function start(job) {
     running.add(job);
     job.start = clock();
-    metrics('queue',job.start-job.waitFrom);
+    metrics('queue',job.start-job.waitFrom,job);
     Promise.resolve().then(() => {
       if (job.ctrl.signal.aborted) throw aborted();
       return job.work(job.ctrl.signal);
@@ -101,7 +104,7 @@
       other.cancel();
     }
     const ctrl = new AbortController(), at = clock();
-    const job = {work, owner, key, signal, ctrl, priority, at, waitFrom:at,
+    const job = {work, owner, key, signal, ctrl, priority, tag:options.tag, at, waitFrom:at,
       disposable:options.disposable === true, readOnly:options.readOnly === true,
       remaining:Math.max(0,Math.min(2,options.retries|0)), attempt:0, retryAt:0};
     job.promise = new Promise((resolve,reject) => { job.resolve=resolve; job.reject=reject; });

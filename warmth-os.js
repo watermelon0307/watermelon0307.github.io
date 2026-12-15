@@ -962,11 +962,16 @@
       try { animation.finish(); } catch { animation.cancel(); }
     }
   }
-  function frames(el, kf, dur, easing, final) {
+  function frames(el, kf, dur, easing, final, syncStart = false) {
     for (const k in final || {}) el.style[k] = final[k];
     if (reduced() || !el.animate) return Promise.resolve();
     try {
       const a = el.animate(kf, { duration: dur * (window.WarmthFluid?.policy.speed || 1), easing, fill: "backwards" });
+      // For an already rendered window, begin fading on this document's
+      // timeline without waiting for the first compositor acknowledgement.
+      if (syncStart && document.timeline?.currentTime != null && a.timeline === document.timeline) {
+        try { a.startTime = performance.now(); } catch { /* keep the default pending start */ }
+      }
       if (busy) transitions.add(a);
       const release = () => { transitions.delete(a); };
       return a.finished.then(release,release);
@@ -1156,20 +1161,37 @@
   }
   // 畫面自己說「我在背景還有事（例如正在放歌）」：window.__wosKeep() 回 true 就先不收
   function keepsAlive(w) { try { const f = w && !w.unloaded && w.frame.contentWindow; return !!(f && typeof f.__wosKeep === "function" && f.__wosKeep()); } catch { return false; } }
-  // If an app is opened again during the post-transition delay, finish parking
-  // that exact window first. Otherwise two frames (and two 3D contexts) coexist.
+  // Reopening the exact same document during the closing grace period should
+  // not evict another cached window or invalidate its layout via display:none.
+  // Preserve both lifecycle events so audio, drafts and callbacks still settle.
   const closing = new Map();
   function parkAfterTransition(w) {
-    const finish = () => {
+    const finish = (resume = false) => {
       clearTimeout(timer);
       closing.delete(w);
-      if (!wins.includes(w)) park(w);
+      if (wins.includes(w)) return;
+      if (!resume) return park(w);
+      resetWin(w);
+      w.el.classList.remove("top", "lift");
+      try {
+        const frame=w.frame.contentWindow;
+        frame.dispatchEvent(new frame.CustomEvent("wos:park",{detail:{reopening:true}}));
+        frame.dispatchEvent(new frame.CustomEvent("wos:unpark"));
+      } catch { /* unavailable cross-origin document */ }
+      w.el.style.visibility="";
+      return w;
     };
     const timer = setTimeout(finish, 260);
     closing.set(w, finish);
   }
   function unpark(page, url) {
-    for (const [pending, finish] of closing) if (pending.page === page) finish();
+    for (const [pending, finish] of closing) {
+      if (pending.page !== page) continue;
+      if (pending.ready && !pending.unloaded && !NO_WARM.has(page) && (!url || pending.url===url)) {
+        const resumed=finish(true);
+        if (resumed) return resumed;
+      } else finish();
+    }
     const w = warm.get(page);
     if (!w) return null;
     warm.delete(page);
@@ -1982,7 +2004,7 @@
     if (target) resetWin(target);
     showWin(target || w);
     await frames(w.el, target ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
-      155, "ease-out", { opacity: target ? "0" : "" });
+      155, "ease-out", { opacity: target ? "0" : "" }, true);
   }
 
   // ---------- 導覽 ----------
@@ -2003,7 +2025,7 @@
     if (w) { setCover(w, false); w.el.classList.remove("hid"); w.el.classList.add("pre"); }
     else { w = makeWin(page, url); w.el.classList.add("pre"); layer.appendChild(w.el); }
     wins.push(w);
-    w.el.classList.add("wos-opening");
+    w.el.classList.add("wos-entering");
     markTop(); relabel(); pushHistory();
     try {
       if (transOff() || reduced()) showWin(w);
@@ -2016,7 +2038,7 @@
       else if (rect && from === wins[0]) await openZoom(w, rect);
       else await openSlide(w, from);
       resetWin(from); hideWin(from);
-    } finally { w.el.classList.remove("wos-opening"); end(); }
+    } finally { w.el.classList.remove("wos-entering"); end(); }
     window.WarmthFluid?.note('navigation',performance.now()-start);
     if (reused) window.WarmthFluid?.note('warm',performance.now()-start);
     trimDeep();
@@ -2065,13 +2087,13 @@
       showWin(w);
       wins[wins.length-1] = w;
       committed = true;
-      w.el.classList.add("wos-opening");
+      w.el.classList.add("wos-entering");
       markTop(); relabel();
-      if (!transOff()) await frames(w.el,[{opacity:0},{opacity:1}],duration,"ease-out",{});
+      if (!transOff()) await frames(w.el,[{opacity:0},{opacity:1}],duration,"ease-out",{},!!cached);
     } finally {
       tabWait = null;
       accent?.remove();
-      w.el.classList.remove("wos-opening");
+      w.el.classList.remove("wos-entering");
       park(committed ? old : w);
       end();
     }

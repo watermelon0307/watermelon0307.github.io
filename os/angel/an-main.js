@@ -136,7 +136,7 @@
     const tasks=window.WarmthFluid?.tasks;
     const execute=signal=>active() && (o?.force || S.cfg?.freq!=='off')
       ? AN.api('/api/an/tick',o || {},'POST',signal) : null;
-    const promise=tasks ? tasks.run(execute,{owner:document,key:'angel-tick',priority:o?.force ? 2 : 4,
+    const promise=tasks ? tasks.run(execute,{owner:document,key:'angel-tick',tag:'angel',priority:o?.force ? 2 : 4,
       timeout:120000,disposable:!o?.force}) : Promise.resolve().then(()=>execute());
     return promise.then(function (r) {
       if (!r || !active()) return null;

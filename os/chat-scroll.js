@@ -2,7 +2,7 @@
    - 你送出（文字、貼圖、照片、語音、紅包…）：不管現在捲到哪裡，都跳到最新一則（像 QQ）
    - 本來就停在最新：TA 的回覆、多則氣泡一則一則進來、正在輸入、圖片／貼圖／語音載入完、鍵盤或表情面板開合 → 一直停在最新
    - 正在往上看舊訊息：不硬把畫面拉走；右下角浮出「↓ N 則新訊息」，點一下回到最新（離最新很遠時顯示「回到最新」）
-   - 打開聊天、換人：直接在最新一則
+   - 打開聊天、換人：優先恢復上次閱讀的位置，沒有紀錄才停在最新一則
    12/8 內測：Main.dc.html 原本的 componentDidUpdate(prevProps, prevState) 等的是上一次的 state，
    但 dc-runtime 只傳 prevProps，所以「有新訊息就捲到底」從來沒執行過。原本的 toBottom() 改成交給這裡判斷。
    捲動一律直接設 scrollTop：平滑捲動在一些手機 WebView 會被鍵盤、版面變動或下一次重畫打斷而停在半路
@@ -157,6 +157,7 @@
       if (b.hidden === show) b.hidden = !show;
     }
     function jump() {
+      o.onLatest?.();
       var el = cur(); if (!el) return;
       stick = true; unseen = 0; paint();
       progUntil = Date.now() + 700;
@@ -200,9 +201,9 @@
       else if (stick) soon(false);
       paint(true);
     }
-    function onDown() { touching = true; lastInput = Date.now(); }
+    function onDown() { touching = true; lastInput = Date.now(); progUntil=0; }
     function onUp() { if (!touching) return; touching = false; lastInput = Date.now(); if (stick) soon(false); }
-    function onInput() { lastInput = Date.now(); }
+    function onInput() { lastInput = Date.now(); progUntil=0; }
     function onLoad(e) { var t = e && e.target; if (t && /^(IMG|VIDEO|IFRAME)$/.test(t.tagName)) soon(false); }
     const canSkip = window.CSS?.supports('content-visibility','auto') &&
       CSS.supports('contain-intrinsic-size','auto 1px auto 1px') && CSS.supports('overflow-clip-margin','48px');
@@ -223,7 +224,9 @@
     let watched = new WeakSet();
     function observeKids(el) {
       if (!ro) return;
-      if (canSkip && el.id === 'msglist') el.toggleAttribute('data-long-chat', el.childElementCount >= 110);
+      // The initial page has up to 60 messages. Apply the same measured
+      // window there and when returning to the latest page after pagination.
+      if (canSkip && el.id === 'msglist') el.toggleAttribute('data-long-chat', el.childElementCount >= 45);
       for (var c = el.firstElementChild; c; c = c.nextElementSibling) { if (!watched.has(c)) { watched.add(c); ro.observe(c); } }
     }
     function unbind() {
@@ -307,6 +310,169 @@
   // ============================================================
   // 一對一聊天（Main.dc.html，dc-runtime）
   // ============================================================
+  // Only stable server ids and a row offset survive switching rooms. Each
+  // conversation and alternate timeline has its own key in the scoped session.
+  function trackReading(inst, stick, root) {
+    const storageKey='warmth.local.chat.positions.v1', limit=24;
+    const saved=new Map();
+    let pending=null, button=null, timer=0, dirty=false, revision=0;
+    try {
+      const rows=JSON.parse(sessionStorage.getItem(storageKey)||'[]');
+      if (Array.isArray(rows)) for (const entry of rows.slice(-limit)) {
+        if (typeof entry?.id==='string' && typeof entry.sid==='string' &&
+            Number.isFinite(entry.offset) && Number.isSafeInteger(entry.depth) && entry.depth>0)
+          saved.set(entry.id,entry);
+      }
+    } catch { /* session storage unavailable */ }
+    const room=key=>inst.__live?.convOf?.[key]?.id;
+    const current=()=>inst.state.view==='chat' && room(inst.state.who);
+    const box=()=>document.getElementById('msglist');
+    const scale=(el,r)=>(el.offsetHeight && r.height/el.offsetHeight)||1;
+    function save() {
+      if (!dirty || W.isCurrentProfile?.()===false) return;
+      try {
+        if (saved.size) sessionStorage.setItem(storageKey,JSON.stringify(Array.from(saved.values())));
+        else sessionStorage.removeItem(storageKey);
+        dirty=false;
+      } catch { /* Retain the bounded map in memory. */ }
+    }
+    function forget(id) {
+      if (saved.delete(id)) { dirty=true; save(); }
+    }
+    function capture() {
+      clearTimeout(timer);
+      const id=current(),el=box();
+      if (!id || button || pending || !el || !el.clientHeight || W.isCurrentProfile?.()===false) return;
+      if (stick.atLatest()) { forget(id); return; }
+      const bounds=el.getBoundingClientRect();
+      const list=inst.state.threads[inst.state.who] || [];
+      for (const cell of el.querySelectorAll('[data-xmid]')) {
+        const row=cell.closest('.cr-row')||cell;
+        const rect=row.getBoundingClientRect();
+        if (!rect.height || rect.bottom<=bounds.top+2 || rect.top>=bounds.bottom) continue;
+        const i=list.findIndex(m=>String(m.id)===cell.dataset.xmid);
+        const sid=list[i]?.sid;
+        if (!sid) continue;
+        const depth=list.length-i, offset=(rect.top-bounds.top)/scale(el,bounds);
+        const prior=saved.get(id);
+        if (prior?.sid===sid && prior.depth===depth && Math.abs(prior.offset-offset)<.5) return;
+        saved.delete(id);
+        saved.set(id,{id,sid,depth,offset});
+        if (saved.size>limit) saved.delete(saved.keys().next().value);
+        dirty=true;
+        save();
+        return;
+      }
+    }
+    function cancel() {
+      revision++;
+      clearTimeout(timer);
+      pending=null;
+      button?.remove();
+      button=null;
+    }
+    function latest() { cancel(); forget(current()); }
+    function release() {
+      cancel();
+      const stamp=revision;
+      stick.release();
+      return () => stamp===revision;
+    }
+    function offer(entry) {
+      if (current()!==entry.id || !inst.__xops?.jump || W.isCurrentProfile?.()===false) return;
+      button=document.createElement('button');
+      button.type='button';
+      button.className='yw-newmsg yw-read-again';
+      button.textContent='回到上次閱讀';
+      button.style.bottom='168px';
+      button.onclick=()=>{
+        cancel();
+        if (current()===entry.id) inst.__xops.jump(entry.sid);
+      };
+      root.appendChild(button);
+    }
+    async function restore(entry,key) {
+      const active=()=>entry===pending && current()===entry.id && inst.state.who===key;
+      const frame=()=>new Promise(ok=>requestAnimationFrame(ok));
+      try {
+        // Wait for the normal first page, never start a competing fetch.
+        await inst.__threadReady?.(key);
+        if (!active()) return;
+        await frame();
+        const message=()=>inst.state.threads[key]?.find(m=>m.sid===entry.sid);
+        if (!active()) return;
+        if (!message()) {
+          const found=await inst.__loadUntil?.(key,entry.sid,3,active);
+          if (!active()) return;
+          if (!found) throw Error('position unavailable');
+        }
+        // A collapsed row is measured already. Moving to it causes the
+        // IntersectionObserver to mount the actual bubble. Correct once more.
+        let aligned=0;
+        for (let i=0;i<12 && active();i++) {
+          await frame();
+          if (!active()) return;
+          const el=box(),m=message();
+          if (!m || !el?.clientHeight) continue;
+          const id=CSS.escape(String(m.id));
+          const cell=el.querySelector('[data-xmid="'+id+'"],[data-window-mid="'+id+'"]');
+          if (!cell) continue;
+          const bounds=el.getBoundingClientRect(),row=cell.closest('.cr-row')||cell;
+          const r=row.getBoundingClientRect();
+          if (!r.height) continue;
+          const delta=(r.top-bounds.top)/scale(el,bounds)-entry.offset;
+          stick.release();
+          if (Math.abs(delta)>.75) { el.scrollTop+=delta; aligned=0; }
+          else if (!row.hasAttribute('data-window-mid') && ++aligned===2) {
+            pending=null;
+            stick.follow();
+            return;
+          }
+        }
+      } catch { /* A missing/deleted anchor must never block the room. */ }
+      if (active()) {
+        pending=null;
+        stick.force();
+        offer(entry);
+      }
+    }
+    function enter(key) {
+      cancel();
+      if (W.isCurrentProfile?.()===false) return;
+      const entry=saved.get(room(key));
+      if (!entry) { stick.force(); return; }
+      // Do not auto-load an unbounded history on a deep return.
+      if (entry.depth>300) { stick.force(); offer(entry); return; }
+      // The same saved position may be reopened before an earlier page
+      // fetch resolves. Every attempt needs a distinct cancellation token.
+      pending={...entry};
+      stick.release();
+      restore(pending,key);
+    }
+    function intent(e) {
+      if (!current()) return;
+      if (e.type==='keydown' && !/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key)) return;
+      if (e.type==='keydown' && e.target?.matches?.('textarea,input,[contenteditable]')) return;
+      if (e.target?.closest?.('.yw-read-again')) return;
+      if (e.type==='pointerdown' && !box()?.contains(e.target)) {
+        if (!stick.atLatest()) capture();
+        return;
+      }
+      cancel();
+    }
+    for (const name of ['pointerdown','wheel','keydown']) root.addEventListener(name,intent,{passive:true,capture:true});
+    root.addEventListener('scroll',e=>{
+      if (e.target?.id!=='msglist' || pending || !current()) return;
+      clearTimeout(timer);
+      timer=setTimeout(capture,160);
+    },true);
+    root.addEventListener('scrollend',e=>{ if (e.target?.id==='msglist') capture(); },true);
+    document.addEventListener('wos:hidden',capture);
+    window.addEventListener('pagehide',capture);
+    return {enter,cancel,latest,release,active:()=>!!pending};
+  }
+
+
   var W = window.WOS;
   if (!W) return;
   W.adapt('Main', function (inst) {
@@ -323,16 +489,18 @@
       });
     },true);
     function inChat() { var s = inst.state || {}; return s.view === 'chat'; }
-    var S = makeStick({ name: '聊天捲動', find: function () { return document.getElementById('msglist'); }, host: function () { return W.root(); }, active: inChat });
+    var S = makeStick({ name: '聊天捲動', find: function () { return document.getElementById('msglist'); }, host: function () { return W.root(); }, active: inChat,
+      onLatest: () => reading.latest() });
+    const reading=trackReading(inst,S,root);
 
-    // 打開聊天、換人：直接在最新
+    // 同一對話可接續上次閱讀，明確跳轉優先於自動復原
     var snap = { who: undefined, view: undefined };
     function sync() {
       var s = inst.state || {};
       if (s.view !== snap.view || s.who !== snap.who) {
         var entering = s.view === 'chat' && (snap.view !== 'chat' || s.who !== snap.who);
         snap.view = s.view; snap.who = s.who;
-        if (entering) S.force();
+        if (entering) reading.enter(s.who); else reading.cancel();
       }
       S.follow();
     }
@@ -350,7 +518,7 @@
       try {
         var s = inst.state || {};
         if (who === s.who && s.view === 'chat' && Array.isArray(list)) {
-          if (list.some(function (m) { return m && m.from === 'me'; })) S.force();
+          if (list.some(function (m) { return m && m.from === 'me'; })) { reading.latest(); S.force(); }
           else S.added(list.filter(function (m) { return m && !m.divider; }).length);
         }
       } catch (e) { console.warn('[聊天捲動]', e); }
@@ -418,7 +586,7 @@
     inst.__retryOlder = () => wantOlder(true);
     function wantOlder(retry) {
       var el = listEl(), s = inst.state || {};
-      if (!el || older.busy || !inChat() || !inst.__loadOlder) return;
+      if (!el || older.busy || reading.active() || !inChat() || !inst.__loadOlder) return;
       if (!retry && (S.atLatest() || inst.__threadStatus?.(s.who)==='older')) return;
       if (!retry && el.scrollTop > Math.max(700, el.clientHeight * 1.5)) return;
       if (inst.__olderEnd && inst.__olderEnd(s.who)) {
@@ -477,8 +645,10 @@
     };
 
     // 其他功能要捲到某一則（搜尋結果跳到那則訊息）時先叫 release()，免得被拉回最新
-    W.chatScroll = S;
+    W.chatScroll = {...S,
+      force() { reading.latest(); S.force(); },
+      release:reading.release
+    };
     sync();
-    S.force();
   });
 })();

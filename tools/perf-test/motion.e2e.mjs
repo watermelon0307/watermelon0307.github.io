@@ -86,7 +86,33 @@ try {
   assert.ok(await page.locator('.wos-win.top iframe').first().getAttribute('src').then(src=>src.includes('Memory')));
   await home();
   assert.deepEqual(await open('veil',true),['',155]);
+  await settle(1);
   await home();
+  // The desktop shares the boot artwork, but an entering app must not
+  // inherit that layer's full-screen inset, background or stacking context.
+  for (const width of [768,1440]) {
+    await page.setViewportSize({width,height:960});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const start=await page.evaluate(()=>{
+      localStorage.setItem('warmth.lowpower','1');
+      WarmthOS.nav('Settings.dc.html');
+      const win=document.querySelector('.wos-win.top');
+      const r=win.getBoundingClientRect();
+      const animation=win.getAnimations()[0];
+      return {x:r.left,y:r.top,background:getComputedStyle(win).backgroundColor,
+        entering:win.classList.contains('wos-entering'),splash:win.classList.contains('wos-opening'),
+        start:animation?.startTime,duration:animation?.effect.getTiming().duration};
+    });
+    assert.ok(start.entering && !start.splash && start.duration===155 && Number.isFinite(start.start),JSON.stringify(start));
+    await settle(1);
+    const final=await page.locator('.wos-win.top').evaluate(win=>{
+      const r=win.getBoundingClientRect();
+      return {x:r.left,y:r.top,background:getComputedStyle(win).backgroundColor};
+    });
+    assert.deepEqual(final,{x:start.x,y:start.y,background:start.background});
+    await home();
+  }
+  console.log('平板與桌面快取視窗有確定的開始時間，動畫結束時位置和底色保持一致');
   assert.deepEqual(await open('off'),['']);
   await home();
   await page.emulateMedia({reducedMotion:'reduce'});

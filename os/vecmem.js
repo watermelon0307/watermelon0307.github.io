@@ -521,7 +521,7 @@
           throw new Error('索引設定已變更');
         return embedApi(conf,part.map(r=>r.text),30000,cid,signal);
       };
-      const embedding = tasks ? tasks.run(request,{owner:APP,priority:onStep?2:5,disposable:!onStep,timeout:60000})
+      const embedding = tasks ? tasks.run(request,{owner:APP,tag:'embedding',priority:onStep?2:5,disposable:!onStep,timeout:60000})
         : Promise.resolve().then(()=>request());
       return embedding.then(function (vs) {
         // 等待雲端計算期間可能已編輯、刪除或重建，舊向量不能把過期資料寫回。
@@ -560,7 +560,7 @@
       const rev=revision(cid);
       const sync=()=>APP===session&&rev===revision(cid)&&syncMem(cid,false);
       const tasks=W?.WarmthTasks;
-      (tasks?tasks.run(sync,{owner:session,key:'mem:'+cid+':'+rev,priority:3,disposable:true}):Promise.resolve().then(sync)).catch(()=>{});
+      (tasks?tasks.run(sync,{owner:session,tag:'memory',key:'mem:'+cid+':'+rev,priority:3,disposable:true}):Promise.resolve().then(sync)).catch(()=>{});
     }
   }
   function syncMem(cid, force) {

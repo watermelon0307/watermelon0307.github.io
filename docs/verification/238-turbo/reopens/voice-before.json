@@ -1,0 +1,14 @@
+{
+  "first": 1,
+  "nestedReady": false,
+  "nested": 3,
+  "again": 3,
+  "suspended": 3,
+  "resumed": 3,
+  "discarded": 3,
+  "immediate": 33,
+  "after": 33,
+  "idleScans": 2,
+  "players": 0,
+  "speaking": 0
+}

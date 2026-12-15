@@ -57,6 +57,24 @@ try {
   await page.evaluate(()=>{window.__soakSeen = new WeakSet()});
   const started=Date.now();
   const samples=[],nav=[];
+  const profiling=process.env.SOAK_PROFILE==='1';
+  const perf=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(v=>[v.name,v.value]));
+  if (profiling) await page.evaluate(()=>{
+    window.__soakLoaf=[];
+    if(!PerformanceObserver.supportedEntryTypes.includes('long-animation-frame'))return;
+    new PerformanceObserver(list=>{
+      for(const f of list.getEntries()){
+        const scripts=f.scripts.toSorted((a,b)=>b.duration-a.duration).slice(0,4).map(s=>({
+          file:s.sourceURL.split('/').pop().split('?')[0],pos:s.sourceCharPosition,
+          fn:s.sourceFunctionName,duration:Math.round(s.duration),forced:Math.round(s.forcedStyleAndLayoutDuration)
+        }));
+        __soakLoaf.push({start:f.startTime,ms:Math.round(f.duration),
+          render:f.renderStart?Math.round(f.renderStart-f.startTime):null,
+          style:f.styleAndLayoutStart?Math.round(f.styleAndLayoutStart-f.startTime):null,scripts});
+      }
+      if(__soakLoaf.length>40)__soakLoaf.splice(0,__soakLoaf.length-40);
+    }).observe({type:'long-animation-frame'});
+  });
   function summary(values) {
     const v=values.toSorted((a,b)=>a-b);
     const at=p=>v[Math.ceil(p*v.length)-1];
@@ -78,10 +96,12 @@ try {
       }
     }
     const record={byRoute,seconds:(Date.now()-started)/1000, opens:nav.length, cold:group(false), warm:group(true), warmInteractive:group(true,"interactive"),coldInteractive:group(false,"interactive"),samples,errors};
+    if (profiling) record.diagnostics=nav;
+    else if (process.env.SOAK_DETAIL==='1') record.timings=nav;
     if (process.env.SOAK_OUT) writeFileSync(process.env.SOAK_OUT,JSON.stringify(record,null,2));
     return record;
   }
-  async function collect() {
+  async function collect(settled=false) {
     await cdp.send('HeapProfiler.collectGarbage');
     await cdp.send('HeapProfiler.collectGarbage');
     const m=Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(v=>[v.name,v.value]));
@@ -92,6 +112,7 @@ try {
       heapMiB:+(m.JSHeapUsedSize/1048576).toFixed(2),
       documents:dom.documents,nodes:dom.nodes,listeners:dom.jsEventListeners,
       taskSeconds:+m.TaskDuration.toFixed(2)};
+    if (settled) sample.settled=true;
     samples.push(sample);
     console.log(JSON.stringify(sample));
     report();
@@ -102,9 +123,11 @@ try {
       const name=routes[i%routes.length];
       // Alternate bursts that force eviction with re-opening the same cached app.
       const route=i%10>=5 ? routes[0] : name;
+      const before=profiling?await perf():null;
       await page.evaluate(route=>{
         window.__navStart=performance.now(); window.__interactive=null;
         WarmthOS.nav(route);
+        window.__syncNav=Math.round(performance.now()-__navStart);
       },route);
       await page.waitForFunction(route=>{
         const el=document.querySelector('.wos-win.top.ready iframe');
@@ -121,11 +144,29 @@ try {
         __soakSeen.add(doc);
         return {route,warm,ms:Math.round(performance.now()-__navStart),interactive:__interactive};
       },route));
+      if (profiling) {
+        const after=await perf();
+        const row=nav.at(-1);
+        const delta=key=>Math.round((after[key]-before[key])*1000);
+        row.cpu={task:delta('TaskDuration'),scripts:delta('ScriptDuration'),layout:delta('LayoutDuration'),
+          style:delta('RecalcStyleDuration'),layouts:after.LayoutCount-before.LayoutCount};
+        Object.assign(row,await page.evaluate(()=>({sync:__syncNav,
+          slow:__soakLoaf.filter(f=>f.start>=__navStart-4).map(f=>({...f,start:Math.round(f.start-__navStart)}))})));
+      }
       await page.evaluate(()=>WarmthOS.home());
       await page.waitForFunction(()=>WarmthOS.depth===0 && !document.querySelector('.wos-moving,.wos-slash'));
       const left=started+duration*(i+1)/opens-Date.now();
       if(left>0) await delay(left);
       if((i+1)%10===0 || i===opens-1)await collect();
+    }
+    if (process.env.SOAK_SETTLE==='1') {
+      // Keep the previous immediate sample. Separately wait until every
+      // closing window finished parking and the compositor saw that change.
+      await page.waitForFunction(()=>[...document.querySelectorAll('.wos-win')].every(win=>
+        win.classList.contains('top') || win.classList.contains('warm')));
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+      await collect(true);
+      assert.ok(await page.evaluate(()=>document.querySelectorAll('.wos-win.warm').length<=4));
     }
     assert.ok(Date.now()-started>=duration-2);
     assert.deepEqual(errors,[]);

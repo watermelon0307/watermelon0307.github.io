@@ -195,3 +195,73 @@ console.log('✓ 10,000 次寫入合併、強制提交、失敗重試、還原�
   assert.equal(reactions,4);
   console.log('✓ 外層事件、身分及即時訂閱在卸載後停止，上一頁快取恢復時只接回一次');
 }
+
+{
+  // Isolated browser APIs for unsupported features, redaction and lifecycle.
+  const listeners=new Map(), observers=new Set();
+  class Observer {
+    static supportedEntryTypes=['event','long-animation-frame','longtask'];
+    constructor(emit){ this.emit=entries=>emit({getEntries:()=>entries}); }
+    observe(opts){ this.type=opts.type; observers.add(this); }
+    disconnect(){ observers.delete(this); }
+  }
+  const emit=(type,entries)=>{for(const o of observers) if (o.type===type) o.emit(entries);};
+  const document={hidden:false,documentElement:{toggleAttribute(){}},addEventListener(){}};
+  const window={document,PerformanceObserver:Observer,dispatchEvent(){},addEventListener(name,fn){
+    if (!listeners.has(name)) listeners.set(name,[]);
+    listeners.get(name).push(fn);
+  }};
+  const fire=name=>listeners.get(name)?.forEach(fn=>fn());
+  vm.runInNewContext(readFileSync(new URL('../../os/fluid.js',import.meta.url),'utf8'),{
+    window,document,performance,PerformanceObserver:Observer,URL,location:{origin:'https://warmth.test'},
+    matchMedia:()=>({matches:false}),navigator:{},localStorage:{getItem:()=>null},CustomEvent
+  });
+  assert.equal(observers.size,3);
+  fire('pageshow');
+  assert.equal(observers.size,3);
+  const engine=window.WarmthFluid;
+  const entry={interactionId:4,name:'click',duration:83,target:{textContent:'sensitive'}};
+  emit('event',[entry,{...entry,duration:105},{...entry,duration:90},{...entry,interactionId:0,duration:300}]);
+  const child=engine.observeInput({document,PerformanceObserver:Observer,location:{pathname:'/os/Settings.dc.html'}});
+  assert.equal(observers.size,4);
+  emit('event',[{...entry,duration:88}]);
+  child();
+  assert.equal(observers.size,3);
+  const summary=engine.snapshot();
+  assert.equal(summary.interaction.n,2);
+  assert.equal(summary.recent.filter(r=>r.kind==='interaction').length,2);
+  assert.equal(summary.interaction.p95,105);
+  assert.equal(summary.recent[0].label,'Settings · click');
+  document.hidden=true;
+  emit('event',[{...entry,interactionId:5,duration:2000}]);
+  assert.equal(engine.snapshot().interaction.n,2);
+  document.hidden=false;
+  const src=sourceURL=>({duration:78,sourceURL,sourceCharPosition:81,sourceFunctionName:'sensitive'});
+  emit('long-animation-frame',[
+    {duration:131,scripts:[src('https://warmth.test/os/chat-ops.js?secret=sensitive')]},
+    {duration:82,scripts:[src('https://sensitive.test/os/bridge.js')]},
+    {duration:162,scripts:[src('https://warmth.test/sensitive.js')]}
+  ]);
+  engine.localCall('GET','/api/conversations/sensitive/messages?password=sensitive',52);
+  engine.localCall('GET','/api/sensitive',97);
+  engine.localCall('sensitive','/api/characters',553);
+  engine.taskTime('queue','sensitive',3,108);
+  engine.taskTime('job','embedding',2,146);
+  const list=engine.snapshot().recent;
+  assert.deepEqual(Array.from(list.slice(0,6),e=>e.label),[
+    'P2 · embedding','P3','GET /api/conversations/*/messages','','','chat-ops.js @81'
+  ]);
+  assert.equal(list[5].extra,78);
+  list[0].label='sensitive';
+  assert.doesNotMatch(JSON.stringify(engine.snapshot()),/sensitive|password|secret/);
+  for(let i=1;i<=500;i++) emit('event',[{...entry,interactionId:10+i}]);
+  assert.equal(engine.snapshot().recent.length,48);
+  assert.equal(engine.snapshot().interaction.n,240);
+  fire('pagehide');
+  assert.equal(observers.size,0);
+  fire('pageshow');
+  assert.equal(observers.size,3);
+  fire('pagehide');
+  assert.equal(observers.size,0);
+  console.log('✓ 互動以文件和識別碼分組，慢幀、路由與任務移除私密欄位，取樣有上限且卸載後移除');
+}

@@ -175,7 +175,7 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 @media (prefers-reduced-motion: reduce) { .wos-launch .lt { animation: none; } }
 .wos-win:not(.top) .wos-frame, .wos-moving .wos-frame, .wos-moving .wos-crumb, .wos-moving .wos-homebar { pointer-events: none; }
 /* Only the ready incoming document may receive input while the layers overlap. */
-.wos-moving .wos-win.wos-opening.top.ready:not(.pre,.hid) :is(.wos-frame,.wos-crumb,.wos-homebar) { pointer-events:auto; }
+.wos-moving .wos-win.wos-entering.top.ready:not(.pre,.hid) :is(.wos-frame,.wos-crumb,.wos-homebar) { pointer-events:auto; }
 .wos-shade { position: absolute; inset: 0; z-index: 5; background: rgb(var(--wos-ink-rgb)); opacity: 0; pointer-events: none; }
 
 /* 左上「‹ 上一頁」：畫面自己沒有返回鍵時才出現，蓋在設計稿的假狀態列上 */

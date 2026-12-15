@@ -2625,7 +2625,7 @@
       // 已經往上翻過（手上比最新 60 則多）：重新載入時載到一樣深。不然在舊訊息那邊刪一則、撤回一則，整個列表會縮回最新 60 則、畫面跳走。
       var had = (inst.state.threads && inst.state.threads[key]) || [];
       var have = Object.create(null), deep = had.length > 60 ? firstServer(had) : null, deepTs = deep?.ts;
-      return W.api(base + '?limit=60').then(function (rows) {
+      return token.ready = W.api(base + '?limit=60').then(function (rows) {
         if (!Array.isArray(rows)) throw new Error('訊息資料格式錯誤');
         var pages = 0;
         rows.forEach(function (m) { if (m) have[m.id] = true; });
@@ -2672,6 +2672,7 @@
         throw error;
       });
     }
+    inst.__threadReady = key => threadRound[key]?.conv===convOf[key] ? threadRound[key]?.ready : null;
     inst.__loadThread = loadThread;   // 長按選單（chat-menu.js）切換版本、回溯之後重新載入
     // 點引用框跳回原文（chat-ops.js）：原文不在已載入的 60 則裡，就一頁一頁往前載，最多 max 頁（每頁 100 則）
     function firstServer(list) {
@@ -2683,9 +2684,9 @@
     // Search older pages with one view commit. A replaced conversation, newer
     // jump or route change invalidates the entire pending jump.
     let jumpSerial = 0;
-    inst.__loadUntil = async function (key, sid, max) {
+    inst.__loadUntil = async function (key, sid, max, accept) {
       const conv=convOf[key], round=threadRound[key], ticket=++jumpSerial;
-      const current=()=>conv && ticket===jumpSerial && convOf[key]===conv && threadRound[key]===round &&
+      const current=()=>conv && (!accept || accept()) && ticket===jumpSerial && convOf[key]===conv && threadRound[key]===round &&
         inst.state.view==='chat' && inst.state.who===key;
       if (!current()) return false;
       const list=inst.state.threads[key] || [];

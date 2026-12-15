@@ -2,7 +2,7 @@
 /* 長對話：只裝最新 60 則，往上翻再補 · 在真的瀏覽器裡走一遍（Playwright／Chromium）
    用法：node tools/perf-test/older.e2e.mjs（CHAT_SHOTS=資料夾 可以指定截圖位置）
    檢查 os/adapters.js 的 __loadOlder／__trimThread 和 os/chat-scroll.js 的「往上翻再補」：
-   打開 300 則的對話只裝最新 60 則、釘在最新一則；往上滑快到頂時一頁一頁補更早的，畫面不跳、
+   打開 340 則的對話只裝最新 60 則、釘在最新一則；往上滑快到頂時一頁一頁補更早的，畫面不跳、
    順序對、不重複不漏，補到第一則就不再問；回到最新或離開聊天室會收回只留 60 則；
    停在最新聊天時不會亂補；多選時不收。
    順便檢查 os/chat-ops.js 的「引用框的毛玻璃只給看得見的」和多選小圓圈不用毛玻璃。
@@ -217,7 +217,7 @@ async function run() {
   await fr.click('[data-act="cs-chat"]');
   const mf = await waitFrame(p, 'Main.dc.html'); await sleep(2500);
   const cid = await convId(p), ch = await byName(p, '小雪');
-  const N = 300;
+  const N = 340;
   const seeded = await p.evaluate(async ([cid, chId, N]) => { let n = 0; const L = ['好', '嗯嗯，我也這麼覺得', '今天下班路上看到一隻橘貓趴在機車坐墊上曬太陽，整個攤成一片，路過的人都在拍牠。', '晚餐想吃什麼？', '那家店的布丁真的很好吃，下次帶你去，不過要早點到，不然會賣完。'];
     for (let i = 1; i <= N; i++) { const r = await fetch('/api/conversations/' + cid + '/insert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ as: i % 2 ? 'user' : chId, text: '第' + i + '則 ' + L[i % L.length] }) }); if (r.ok) n++; } return n; }, [cid, ch.id, N]);
   ok(seeded === N, '（準備）補了 ' + N + ' 則訊息', seeded);
@@ -225,10 +225,10 @@ async function run() {
 
   // ---- 打開：只裝最新 60 則，釘在最新 ----
   let s = await listInfo(mf);
-  eq(s.n, 60, '打開 300 則的對話，只裝最新 60 則');
+  eq(s.n, 60, '打開 340 則的對話，只裝最新 60 則');
   ok(s.gap <= 2 && s.stick, '釘在最新一則', s);
   let t = await texts(mf);
-  ok(/^第300則/.test(t[t.length - 1]) && /^第241則/.test(t[0]), '裝的是最新的那 60 則（第 241～300 則）', [t[0], t[t.length - 1]]);
+  ok(/^第340則/.test(t[t.length - 1]) && /^第281則/.test(t[0]), '裝的是最新的那 60 則（第 281～340 則）', [t[0], t[t.length - 1]]);
   await sleep(2500); s = await listInfo(mf);
   eq(s.n, 60, '停在最新不動：不會自己去補舊的');
   await shot(p, 'open');
@@ -245,7 +245,7 @@ async function run() {
   ok(tr.jump < 420, '補的時候畫面不跳（每一格離最底下的距離最多變 ' + tr.jump + 'px，滾輪一步是 160px）', tr);
   t = await texts(mf);
   const nums = t.map((x) => { const m = /^第(\d+)則/.exec(x); return m ? +m[1] : 0; }).filter(Boolean);
-  ok(nums.length === s.n && nums.every((v, i) => !i || v === nums[i - 1] + 1) && nums[nums.length - 1] === 300, '順序對、沒有重複也沒有漏（第 ' + nums[0] + '～' + nums[nums.length - 1] + ' 則）', nums.slice(0, 6));
+  ok(nums.length === s.n && nums.every((v, i) => !i || v === nums[i - 1] + 1) && nums[nums.length - 1] === N, '順序對、沒有重複也沒有漏（第 ' + nums[0] + '～' + nums[nums.length - 1] + ' 則）', nums.slice(0, 6));
   ok(!s.stick, '這時候是在看舊訊息（沒有被拉回最新）', s);
   await shot(p, 'older');
 
@@ -281,12 +281,45 @@ async function run() {
   p.off('request', onReq);
   await shot(p, 'top');
 
+  // 深層閱讀位置由使用者決定是否再翻頁。確認按下後才去讀取及定位。
+  const exitRoom=async()=>{
+    await mf.evaluate(()=>WOS.instance().setState({view:'inbox'}));
+    await mf.waitForFunction(()=>{
+      const i=WOS.instance();
+      return i.state.view==='inbox' && i.state.threads[i.state.who]?.length<=62;
+    },null,{timeout:7000});
+  };
+  const reopen=async()=>{
+    await mf.evaluate(()=>{ const i=WOS.instance(); i.openChat(i.state.who); });
+    await mf.waitForFunction(()=>WOS.instance().state.view==='chat' && !!document.getElementById('msglist'));
+  };
+  const deep = await mf.evaluate(()=>JSON.parse(sessionStorage.getItem('warmth.local.chat.positions.v1')||'[]').at(-1));
+  ok(deep?.depth>300,'深層位置可跨頁保留',deep);
+  await exitRoom();
+  await reopen();
+  const readAgain=mf.locator('.yw-read-again');
+  await readAgain.waitFor({state:'visible',timeout:5000});
+  await sleep(400);
+  s=await listInfo(mf);
+  ok(s.n===60 && s.stick && s.gap<=2,'離最新超過 300 則，重開時只載入最新一頁',s);
+  await readAgain.click();
+  await p.mouse.move(box.width / 2, box.height / 2);
+  await mf.waitForFunction(sid=>{
+    const i=WOS.instance(),m=i.state.threads[i.state.who].find(x=>x.sid===sid);
+    const el=document.getElementById('msglist');
+    const row=m && el.querySelector('[data-xmid="'+CSS.escape(String(m.id))+'"]');
+    return row && row.getBoundingClientRect().top<el.getBoundingClientRect().bottom &&
+      row.getBoundingClientRect().bottom>el.getBoundingClientRect().top;
+  },deep.sid,{timeout:8000});
+  s=await listInfo(mf);
+  ok(!s.stick && s.n>=deep.depth && !await readAgain.count(),'點回上次閱讀後，才翻頁到原訊息',s);
+
   // ---- 回到最新：收回只留 60 則 ----
   ok(await mf.evaluate(() => { const b = document.querySelector('.yw-newmsg'); if (!b || b.hidden) return false; b.click(); return true; }), '看舊訊息時有「回到最新」按鈕');
   for (let i = 0; i < 40; i++) { await sleep(200); s = await listInfo(mf); if (s.n === 60) break; }
   eq(s.n, 60, '回到最新之後：收回只留最新 60 則');
   await sleep(500); s = await listInfo(mf); t = await texts(mf);
-  ok(s.gap <= 2 && s.stick && /^第300則/.test(t[t.length - 1]) && /^第241則/.test(t[0]), '收回後還是釘在最新一則、內容是最新的 60 則', [s, t[0], t[t.length - 1]]);
+  ok(s.gap <= 2 && s.stick && /^第340則/.test(t[t.length - 1]) && /^第281則/.test(t[0]), '收回後還是釘在最新一則、內容是最新的 60 則', [s, t[0], t[t.length - 1]]);
   ok(await mf.evaluate(() => { const el = document.getElementById('msglist'), b = [...el.querySelectorAll('.xp-bub')].pop(), r = b.getBoundingClientRect(), R = el.getBoundingClientRect(); return r.bottom <= R.bottom + 2 && r.top >= R.top; }), '最新那一則看得到');
   // 收回之後還能再往上補
   s = await wheelUp(p, mf, 100);
@@ -318,13 +351,65 @@ async function run() {
   // ---- 離開聊天室：收回 ----
   s = await wheelUp(p, mf, 140);
   ok(s.n >= 140, '（準備）再往上補到 140 則以上', s);
+  const reading = () => mf.evaluate(() => {
+    const I=WOS.instance(), rows=I.state.threads[I.state.who], el=document.getElementById('msglist');
+    const box=el.getBoundingClientRect();
+    for(const node of el.querySelectorAll('[data-xmid]')){
+      const r=(node.closest('.cr-row')||node).getBoundingClientRect();
+      if (r.height && r.bottom>box.top+2 && r.top<box.bottom) {
+        const m=rows.find(m=>String(m.id)===node.dataset.xmid);
+        if (m?.sid) return {sid:m.sid,offset:r.top-box.top};
+      }
+    }
+    return null;
+  });
+  await sleep(550);
+  const beforeExit=await reading();
+  const stored=await mf.evaluate(()=>JSON.parse(sessionStorage.getItem('warmth.local.chat.positions.v1')||'[]').at(-1));
+  ok(beforeExit && beforeExit.sid===stored?.sid && !Object.hasOwn(stored,'text'),
+    '只存對話、訊息識別碼與位置，不儲存對話原文',[beforeExit,stored]);
   await mf.evaluate(() => WOS.instance().setState({ view: 'inbox' }));
   for (let i = 0; i < 30; i++) { await sleep(200); s = await listInfo(mf); if (s.n <= 62) break; }
   ok(s.n <= 62, '離開聊天室（回到列表）：收回只留最新的', s);
   await mf.evaluate(() => { const I = WOS.instance(); I.openChat(I.state.who); }); await sleep(1500);
+  const afterReturn=await reading();
+  s=await listInfo(mf);
+  ok(beforeExit && afterReturn && beforeExit.sid===afterReturn.sid && Math.abs(beforeExit.offset-afterReturn.offset)<5 && !s.stick,
+    '從列表回到相同訊息、欄位偏移小於 5px',[beforeExit,afterReturn,s]);
+  await mf.evaluate(()=>document.querySelector('.yw-newmsg:not(.yw-read-again)')?.click());
+  for(let i=0;i<40;i++){await sleep(200);s=await listInfo(mf);if(s.n<=62 && s.stick && s.gap<=2)break;}
+  ok(s.n<=62 && s.stick && s.gap<=2,'回到最新後收起歷史並清除閱讀位置',s);
+  await mf.evaluate(()=>WOS.instance().setState({view:'inbox'}));
+  await mf.waitForFunction(()=>WOS.instance().state.view==='inbox');
+  await mf.evaluate(()=>{const i=WOS.instance();i.openChat(i.state.who);});
+  await sleep(1500);
   s = await listInfo(mf);
-  ok(s.gap <= 2 && s.stick && s.n <= 62, '再點進來：釘在最新一則', s);
+  ok(s.gap <= 2 && s.stick && s.n <= 62, '閱讀到最後再點進來，維持最新一則', s);
   await shot(p, 'back');
+
+  // 在老訊息分頁尚未回來前改變閱讀意圖。收到過期的回覆時不能追加頁面或開啟預覽。
+  const late = await mf.evaluate(async sid=>{
+    const i=WOS.instance(), api=WOS.api;
+    let release, requests=0, preview=0;
+    const delayed=new Promise(done=>{release=done;});
+    WOS.api=async function(path,...args){
+      if (path.includes('messages?limit=100&before=')) { requests++; await delayed; }
+      if (path.includes('/api/messages/')) preview++;
+      return api.call(this,path,...args);
+    };
+    try {
+      i.__xops.jump(sid);
+      const el=document.getElementById('msglist');
+      el.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:-60}));
+      release();
+      await new Promise(r=>setTimeout(r,450));
+      return {requests,preview,n:i.state.threads[i.state.who].length,
+        open:!!document.querySelector('.xm-peek,.xo-flash')};
+    } finally { WOS.api=api; }
+  },deep.sid);
+  ok(late.requests===1 && late.preview===0 && late.n<=62 && !late.open,
+    '手動捲動會取消未完成的引用定位，過時分頁不再寫入或開啟預覽',late);
+  await mf.evaluate(()=>WOS.chatScroll.force());
 
   // ---- 在舊訊息那邊刪一則：重新載入要載到一樣深，畫面不能跳回最新 ----
   s = await wheelUp(p, mf, 140);

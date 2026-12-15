@@ -57,7 +57,7 @@
   var TP = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
   if (!TP || typeof TP.play !== 'function') return;
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.2.1';
   var MARK = '__ywVoHook';        // 這個原型／文件已經掛上了
   var KEY = '__ywVo';             // 元素上：正在代播的狀態
   var POOL = 4;                   // 預先啟動的播放器數量（同時代播的上限）
@@ -159,11 +159,13 @@
   // 之後不在手勢裡的朗讀才出得了聲（瀏覽器聲音的角色、主持人、雲端聲音失敗時的退路）。
   // 最上層也算：音樂面板與通話各自會啟動一次，但它們把程式發的點擊也當成手勢（新帳號開機時外殼會自己按「跳過教學」），
   // 那一次其實被擋掉、之後不再試——所以這裡一起顧。重複說一句無聲的沒有壞處。
+  var sweepTimer = 0, maintenance = false;
   var speechWins = [];            // { win, doc, tries, sure, done }
   function wantSpeech(win, doc) {
     if (!IOS) return;
     for (var i = speechWins.length - 1; i >= 0; i--) { if (speechWins[i].win === win) { if (speechWins[i].doc === doc) return; speechWins.splice(i, 1); } }   // 同一個視窗換了頁：重新來
     speechWins.push({ win: win, doc: doc, tries: 0, sure: 0, done: false });
+    if (win !== window) scheduleSweep();
   }
   function warmOne(r, sure) {
     try {
@@ -296,6 +298,7 @@
     try { Object.defineProperty(el, KEY, { value: st, configurable: true, writable: true }); } catch (e) { return Promise.reject(err); }
     shadow(st);
     live.push(st);
+    scheduleSweep();
     attempt(st);
     return st.promise;
   }
@@ -408,7 +411,12 @@
     if (cur !== st.attr || so) { drop(st.el, false); return false; }
     return true;
   }
-  function gone(win) {
+  function gone(win, doc) {
+    // iOS keeps one pending speech registration for each document, even
+    // before the first gesture. Do not retain that document after eviction.
+    for (var i = speechWins.length - 1; i >= 0; i--) {
+      if (speechWins[i].doc === doc) speechWins.splice(i, 1);
+    }
     live.slice().forEach(function (st) { if (st.win === win) kill(st); });
     speaks.slice().forEach(function (h) { if (h.owner === win) h.stop(); });
   }
@@ -503,11 +511,17 @@
       if (!own(doc, MARK)) {
         Object.defineProperty(doc, MARK, { value: true });
         GEST.forEach(function (t) { doc.addEventListener(t, onGesture, true); });
+        doc.addEventListener('load', frameLoaded, true);
         if (win === window) wantSpeech(win, doc);
         if (win !== window) {
           patchSpeechText(win);
           parked['delete'](win);
-          win.addEventListener('pagehide', function () { gone(win); });
+          var leave = function () { gone(win, doc); };
+          win.addEventListener('pagehide', leave);
+          win.addEventListener('wos:discard', leave);
+          win.addEventListener('pageshow', function (event) {
+            if (event.persisted && win.document === doc) wantSpeech(win, doc);
+          });
           // 被外殼收起來（還留著、沒關）：這個畫面用 speak() 說到一半的話要停，收著的時候也不再開口
           win.addEventListener('wos:park', function () { parked.add(win); speaks.slice().forEach(function (h) { if (h.owner === win) h.stop(); }); });
           win.addEventListener('wos:unpark', function () { parked['delete'](win); });
@@ -517,18 +531,45 @@
       }
     } catch (e) { /* 略過 */ }
   }
+  // Register new documents at load, including grandchildren of the shell.
+  // Enumerate browsing contexts when a page was already loaded. Never walk
+  // the whole DOM on a timer just to discover an iframe.
+  function frameLoaded(event) {
+    var target = event.target;
+    if (target && target.tagName === 'IFRAME') {
+      try { if (target.contentWindow) scan(target.contentWindow, 1); } catch (e) { /* 跨網域 */ }
+    }
+  }
   function scan(win, depth) {
     hook(win);
     if (depth > 3) return;
-    var frames = null;
-    try { frames = win.document.querySelectorAll('iframe'); } catch (e) { return; }
-    for (var i = 0; i < frames.length; i++) {
-      var w = null;
-      try { w = frames[i].contentWindow; if (!w || !w.document) w = null; } catch (e) { w = null; }
-      if (w) scan(w, depth + 1);
+    var count = 0;
+    try { if (!win.document) return; count = win.frames.length; } catch (e) { return; }
+    for (var i = 0; i < count; i++) {
+      try {
+        var child = win.frames[i];
+        if (child && child.document) scan(child, depth + 1);
+      } catch (e) { /* 跨網域 */ }
     }
   }
-  function sweep() { live.slice().forEach(function (st) { if (!aliveEl(st.el)) kill(st); }); speaks.slice().forEach(function (h) { if (h.owner && !ownerAlive(h.owner)) h.stop(); }); }
+  function scheduleSweep() {
+    var idle = !live.length && !speaks.length;
+    if (idle && !speechWins.some(function (r) { return r.win !== window; })) return;
+    if (sweepTimer && (idle || !maintenance)) return;
+    clearTimeout(sweepTimer);
+    maintenance = idle;
+    sweepTimer = setTimeout(sweep, idle ? 5000 : 1000);
+  }
+  function sweep() {
+    sweepTimer = 0;
+    live.slice().forEach(function (st) { if (!aliveEl(st.el)) kill(st); });
+    speaks.slice().forEach(function (h) { if (h.owner && !ownerAlive(h.owner)) h.stop(); });
+    for (var i = speechWins.length - 1; i >= 0; i--) {
+      var r = speechWins[i];
+      if (!ownerAlive(r.win) || r.win.document !== r.doc) speechWins.splice(i, 1);
+    }
+    scheduleSweep();
+  }
   function ownerAlive(win) { try { if (win === window) return true; var fe = win.frameElement; return !!(fe && fe.isConnected && win.document && win.document.defaultView === win); } catch (e) { return false; } }
 
   // ---------- 用角色的雲端聲音說一句（給本來只會系統朗讀的畫面用） ----------
@@ -561,6 +602,7 @@
       if (h.owner && (parked.has(h.owner) || !ownerAlive(h.owner))) { h.settle('stopped'); return; }   // 那個畫面已經被收起來或關掉：不開口
       if (!text) { h.settle('played'); return; }   // 整句都是舞台指示：沒有要唸的字（回報「唸完了」，呼叫端才不會拿原文去給系統朗讀）
       speaks.push(h);
+      scheduleSweep();
       var body = { text: text, characterId: id }, req = { method: 'POST', headers: { 'Content-Type': 'application/json' } };
       if (o.voice && typeof o.voice === 'object') body.voice = o.voice;
       req.body = JSON.stringify(body);
@@ -699,15 +741,17 @@
   // ---------- 接上外殼 ----------
   scan(window, 0);
   if (checkWanted()) { if (document.body) checkOpen(); else document.addEventListener('DOMContentLoaded', checkOpen); }
-  document.addEventListener('load', function (e) {
-    var t = e.target;
-    if (t && t.tagName === 'IFRAME') { try { scan(t.contentWindow, 1); } catch (er) { /* 跨網域 */ } }
-  }, true);
-  setInterval(function () { scan(window, 0); sweep(); }, 1000);
+  window.addEventListener('pagehide', function () {
+    clearTimeout(sweepTimer);
+    sweepTimer = 0;
+  });
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) { scan(window, 0); scheduleSweep(); }
+  });
 
   window.YWVoiceOut = {
     version: VERSION,
-    /** 畫面一載入就來登記（os/ost.js 的 hookFrame 會順便呼叫）：比每秒掃一次更早掛上 */
+    /** 畫面一載入就來登記（os/ost.js 的 hookFrame 會順便呼叫） */
     hook: function (win) { try { scan(win, 1); } catch (e) { /* 略過 */ } },
     /** 在手勢裡呼叫：把還沒啟動的播放器啟動好（平常不用自己叫，點畫面就會做） */
     unlock: function () { armed = true; onGesture(null); },

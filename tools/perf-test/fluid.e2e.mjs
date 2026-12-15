@@ -69,13 +69,51 @@ try {
   assert.equal((await config()).motion,true);
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.waitForFunction(()=>WarmthFluid.policy.motion);
+  // One deliberately expensive, real browser interaction inside the settings
+  // iframe. The Event Timing API must see it without retaining the target.
+  await panel.locator('summary').evaluate(el=>{
+    el.dataset.private='not-for-diagnostics';
+    el.addEventListener('click',()=>{
+      const end=performance.now()+85;
+      while(performance.now()<end) {} // test workload only
+    },{once:true});
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      writeText:async text=>{
+        if(window.denyReport) throw Error('denied');
+        window.reportText=text;
+      }
+    }});
+  });
+  const beforeSample=await page.evaluate(()=>performance.now());
   await panel.locator('summary').click();
   await panel.locator('tbody tr').first().waitFor();
   assert.ok(await page.evaluate(()=>WarmthFluid.snapshot().frame.n>0));
+  await panel.locator('.wf-report').click();
+  const savedReport=await panel.evaluate(()=>window.reportText);
+  const diagnostics=JSON.parse(savedReport);
+  assert.doesNotMatch(savedReport,/not-for-diagnostics|u_test|warmth\.test|\/index\.html|yowen_session/);
+  if(await page.evaluate(()=>PerformanceObserver.supportedEntryTypes.includes('event'))){
+    assert.ok(diagnostics.interaction?.max>=80,JSON.stringify(diagnostics.interaction));
+    assert.ok(diagnostics.recent.some(r=>r.kind==='interaction' && r.ms>=80 && r.at>=Math.floor(beforeSample) && /^Settings · (pointerdown|pointerup|click)$/.test(r.label)),JSON.stringify(diagnostics.recent));
+    assert.ok(await panel.locator('.wf-sources>div').count()>0);
+  }
+  await panel.evaluate(()=>window.denyReport=true);
+  await panel.locator('.wf-report').click();
+  const manual=panel.locator('.wf-manual');
+  assert.equal(await manual.inputValue(),savedReport);
+  assert.ok(await manual.evaluate(el=>!el.hidden && el.selectionEnd-el.selectionStart===el.value.length));
+  console.log('✓ iframe 互動延遲、界面不留目標資料、複製診斷與剪貼簿拒絕備援');
   for (const [width,height] of [[390,844],[768,1024],[1440,900],[320,640]]) {
     await page.setViewportSize({width,height});
     await panel.evaluate(d=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))));
     assert.ok(await panel.evaluate(d=>d.scrollWidth<=d.clientWidth+1 && d.getBoundingClientRect().width<=innerWidth+1));
+    const visible=await panel.evaluate(d=>{
+      d.scrollTop=d.scrollHeight;
+      const head=d.querySelector('.wf-x').getBoundingClientRect(), outer=d.getBoundingClientRect();
+      return head.top>=outer.top && head.bottom<=outer.bottom &&
+        d.querySelector('.wf-x').contains(document.elementFromPoint(head.x+head.width/2,head.y+head.height/2));
+    });
+    assert.ok(visible,'診斷展開時關閉按鈕仍可按 '+width);
     if(process.env.FLUID_CAPTURE)await page.screenshot({path:process.env.FLUID_CAPTURE+'-'+width+'.png'});
   }
   await page.keyboard.press('Escape');

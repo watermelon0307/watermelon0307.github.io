@@ -108,9 +108,8 @@
       }, true);
       function findSid(key, sid) { var l = X.thread(key); for (var i = 0; i < l.length; i++) if (String(l[i].sid) === String(sid)) return l[i]; return null; }
       // 要捲到某一則之前先解除「停在最新」，不然約半秒後會被拉回最新（搜尋結果、聊天日曆、引用原文都走這裡）
-      function unstick() { try { if (W.chatScroll && W.chatScroll.release) W.chatScroll.release(); } catch (e) { /* 略過 */ } }
+      function unstick() { try { return W.chatScroll?.release?.(); } catch (e) { /* 略過 */ } }
       function scrollToEl(el) {
-        unstick();
         var list = document.getElementById('msglist'); if (!list) { el.scrollIntoView({ block: 'center' }); return; }
         var k = scale(), r = el.getBoundingClientRect(), lr = list.getBoundingClientRect();
         var to = list.scrollTop + ((r.top - lr.top) - (lr.height / 2 - r.height / 2)) / k;
@@ -123,42 +122,51 @@
       function jump(sid, o) {
         o = o || {};
         var key = o.who || inst.state.who, hit = findSid(key, sid);
+        if (inst.state.who !== key || inst.state.view !== 'chat') return;
+        const id = inst.__live?.convOf?.[key]?.id;
+        let canScroll = unstick();
+        const active = () => inst.state.who === key && inst.state.view === 'chat' &&
+          id === inst.__live?.convOf?.[key]?.id && W.isCurrentProfile?.() !== false &&
+          (typeof canScroll !== 'function' || canScroll());
+        function preview() { if (active()) peek(sid, id, active); }
         var go = function (m, tries) {
           setTimeout(function () {
-            if (inst.state.who !== key || inst.state.view !== 'chat') return;
+            if (!active()) return;
             var el = root.querySelector('[data-xmid="' + cssId(m.id) + '"]');
             if (!el) {
               const placeholder = root.querySelector('[data-window-mid="' + cssId(m.id) + '"]');
-              if (placeholder) scrollToEl(placeholder);
+              if (placeholder) { canScroll = unstick(); scrollToEl(placeholder); }
             }
-            if (!el) { if ((tries || 0) < 4) { go(m, (tries || 0) + 1); return; } if (m.from === 'sys' && m.recalled) flash('原訊息已撤回'); else peek(sid); return; }
+            if (!el) { if ((tries || 0) < 4) { go(m, (tries || 0) + 1); return; } if (m.from === 'sys' && m.recalled) flash('原訊息已撤回'); else preview(); return; }
             var row = el.closest('.cr-row') || el;
-            scrollToEl(row); hilite(row);
+            canScroll = unstick(); scrollToEl(row); hilite(row);
             tut('jumped_to_quote');
           }, tries ? 160 : 90);
         };
         if (hit) { if (hit.from === 'sys' && hit.recalled) { flash('原訊息已撤回'); return; } go(hit); return; }
-        if (!inst.__loadUntil) { peek(sid); return; }
-        unstick();
+        if (!inst.__loadUntil) { preview(); return; }
         flash('往前找原訊息…');
-        inst.__loadUntil(key, sid, 40).then(function (ok) {
-          if (inst.state.who !== key || inst.state.view !== 'chat') return;
+        inst.__loadUntil(key, sid, 40, active).then(function (ok) {
+          if (!active()) return;
           const m = findSid(key, sid);
-          if (ok && m) go(m); else peek(sid);
-        }, function () { if (inst.state.who === key && inst.state.view === 'chat') peek(sid); });
+          if (ok && m) go(m); else preview();
+        }, preview);
       }
       // 聊天室裡找不到（很久以前、或在別的版本裡）：直接讀那一則給你看
-      function peek(sid) {
+      function peek(sid, id, active) {
         api('/api/messages/' + encodeURIComponent(sid)).then(function (r) {
+          if (!active()) return;
+          if (r && (!id || r.conversationId !== id)) { flash('找不到目前對話中的原訊息'); return; }
           if (!r || r.gone) { flash(r && r.gone === 'recalled' ? '原訊息已撤回' : '原訊息已刪除'); return; }
           var ch = X.chOf(inst.state.who);
           X.openSheet('<div class="xm-peek"><b>' + esc(nameOf(r.sender, ch)) + ' · ' + esc(full(r.createdAt)) + '</b><p class="xo-long">' + esc(r.text || r.content || '') + '</p></div>' +
             '<p class="xm-note">這則不在目前的聊天畫面裡（可能是另一個回覆版本，或比較久以前）。</p>' +
             '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button><button type="button" class="xm-btn" data-xm="cp">複製</button><button type="button" class="xm-btn p" data-xm="q">引用</button></div>', '原訊息', function (k) {
+              if (!active()) { X.closeSheet(); return; }
               if (k === 'cp') { X.closeSheet(); X.copyText(r.text || r.content || ''); }
               if (k === 'q') { X.closeSheet(); inst.setState({ replyTo: { text: String(r.text || '').slice(0, 120), who: nameOf(r.sender, ch) === '你' ? '自己' : nameOf(r.sender, ch), sid: r.id, sender: r.sender === 'user' ? 'user' : 'npc', full: r.text } }); focusDraft(); }
             });
-        }, function (e) { flash('找不到原訊息：' + (e && e.message || '')); });
+        }, function (e) { if (active()) flash('找不到原訊息：' + (e && e.message || '')); });
       }
       function multiPeek(m) {
         var ch = X.chOf(inst.state.who), all = (m.q && m.q.all) || [];

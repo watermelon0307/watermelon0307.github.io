@@ -342,7 +342,7 @@ async function openLong(p, c, mf, N) {
   await mf.evaluate(() => { WOS.instance().setState({ view: 'inbox' }); }); await sleep(1500);
   await mf.evaluate(() => { window.__lt = 0; try { window.__lto = new PerformanceObserver((l) => { l.getEntries().forEach((e) => { window.__lt += Math.max(0, e.duration - 50); }); }); window.__lto.observe({ entryTypes: ['longtask'] }); } catch (e) { /* 沒有就算了 */ } });
   const m0 = await metrics(c);
-  const ms = await mf.evaluate(() => new Promise((done) => {
+  const openOnce = () => mf.evaluate(() => new Promise((done) => {
     const I = WOS.instance(), t0 = performance.now(); let okAt = 0;
     I.openChat(I.state.who);
     const tick = () => { const el = document.getElementById('msglist'), now = performance.now(); const pinned = el && el.querySelector('.xp-bub') && el.scrollHeight - el.scrollTop - el.clientHeight < 3 && getComputedStyle(el.closest('.cr-room') || el).visibility !== 'hidden';
@@ -350,11 +350,50 @@ async function openLong(p, c, mf, N) {
       if (now - t0 > 20000) return done(-1); requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }));
+  const ms = await profile(c,'開啟聊天',openOnce);
+  if (ms < 0) throw Error('聊天沒有停在最新一則');
   const m1 = await metrics(c), blocked = await mf.evaluate(() => Math.round(window.__lt || 0)), e1 = await els(), n1 = (await st(mf)).n;
   const r = OUT.open = { msgs: N, openMs: ms, taskMs: Math.round((m1.TaskDuration - m0.TaskDuration) * 1000), blockedMs: blocked, loaded: n1, els: e1 };
   console.log('\n■ 長對話（後端有 ' + N + ' 則）：從列表點開（處理器降速 ' + CPU + ' 倍）');
   console.log('  點開到釘在最新一則：' + ms + ' 毫秒｜這段時間主線程一共忙了 ' + r.taskMs + ' 毫秒、其中卡住（長任務超過 50 毫秒的部分）' + blocked + ' 毫秒');
   console.log('  已載入 ' + n1 + ' 則｜這一頁元素 ' + e1.all + ' 個（訊息列表裡 ' + e1.list + '、泡泡 ' + e1.bub + '）');
+  const repeats = Number(process.env.PERF_OPEN_REPEATS || 0);
+  if (repeats) {
+    if (!Number.isInteger(repeats) || repeats<1 || repeats>200) throw Error('PERF_OPEN_REPEATS 應為 1 到 200');
+    const samples=[];
+    const latest=await mf.evaluate(()=>{const s=WOS.instance().state;return s.threads[s.who]?.at(-1)?.sid;});
+    for (let i=0;i<repeats;i++) {
+      await mf.evaluate(()=>WOS.instance().setState({view:'inbox'}));
+      await mf.waitForFunction(()=>{
+        const room=document.querySelector('.cr-room');
+        return WOS.instance().state.view==='inbox' &&
+          (!room || getComputedStyle(room).visibility==='hidden' || !room.getClientRects().length);
+      },null,{timeout:5000});
+      await mf.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__lt=0;ok();}))));
+      const openMs=await openOnce();
+      const item=await mf.evaluate(()=>{
+        const el=document.getElementById('msglist');
+        const s=WOS.instance().state, thread=s.threads[s.who];
+        const last=Array.from(el?.querySelectorAll('.xp-bub')||[]).at(-1);
+        return {blockedMs:Math.round(window.__lt||0),bubbles:el?.querySelectorAll('.xp-bub').length,
+          last:thread?.at(-1)?.sid,rows:thread?.length,
+          visible:!!last && last.getBoundingClientRect().top<el.getBoundingClientRect().bottom &&
+            last.getBoundingClientRect().bottom>el.getBoundingClientRect().top && !!document.getElementById('draft')};
+      });
+      if(openMs<0 || !item.visible || item.last!==latest || !latest || item.rows!==n1)
+        throw Error('再次開啟未能保留最後一則、筆數或可用輸入框 '+JSON.stringify({...item,latest,n1,i,openMs}));
+      samples.push({openMs,...item});
+    }
+    const quantiles=key=>{
+      const a=samples.map(o=>o[key]).sort((a,b)=>a-b);
+      const at=f=>a[Math.ceil(a.length*f)-1];
+      return {n:a.length,p50:at(.5),p95:at(.95),p99:at(.99),max:a.at(-1)};
+    };
+    r.repeated={open:quantiles('openMs'),blocked:quantiles('blockedMs'),bubbles:quantiles('bubbles')};
+    console.log('  反覆離開再進入',r.repeated);
+    r.repeated.samples=samples;
+    if (process.env.PERF_OPEN_ONLY) return;
+  }
   // 往上滑：更早的要一批一批補上來，而且畫面不能跳（每一格「離最底下多遠」不該突然變）
   const box = await p.viewportSize(); await p.mouse.move(box.width / 2, box.height / 2);
   await mf.evaluate(() => { window.__lt = 0; const el = document.getElementById('msglist'); const T = window.__trk = { on: true, jump: 0, ft: [], last: null, lt: 0 }; const tick = (t) => { if (!T.on) return; const g = el.scrollHeight - el.clientHeight - el.scrollTop; if (T.last != null) { T.jump = Math.max(T.jump, Math.abs(g - T.last)); T.ft.push(t - T.lt); } T.last = g; T.lt = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); });

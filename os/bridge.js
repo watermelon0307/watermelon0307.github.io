@@ -108,6 +108,7 @@
     const engine = TOP.WarmthFluid;
     if (engine) {
       window.WarmthFluid = engine;
+      if (TOP !== window && engine.observeInput) bindHost(()=>engine.observeInput(window));
       const sync = () => {
         const html = document.documentElement;
         html.toggleAttribute('data-fluid-still', !engine.policy.motion);
@@ -261,10 +262,11 @@
     gateTick();
     flushRaf();
   }
-  function setParked(v) {
+  function setParked(v, reopening) {
     if (v === parkedNow) return;
     parkedNow = v;
-    HTML.classList.toggle('wos-parked', v);
+    // A park/unpark pair in one task never paints an intermediate frame.
+    if (!reopening) HTML.classList.toggle('wos-parked', v);
     nestSync();
     gateTick();
     flushRaf();
@@ -280,8 +282,8 @@
   })();
   window.addEventListener('wos:cover', function () { setCovered(true); });
   window.addEventListener('wos:uncover', function () { setCovered(false); });
-  window.addEventListener('wos:park', function () {
-    setParked(true);
+  window.addEventListener('wos:park', function (event) {
+    setParked(true, event.detail?.reopening);
     // 畫面說自己在背景還要放聲音（一起聽正在放歌：window.__wosKeep() 回 true）：不停它的聲音，外殼也會先留著這個畫面
     var keep = false; try { keep = typeof window.__wosKeep === 'function' && !!window.__wosKeep(); } catch (e) { keep = false; }
     if (!keep) {
@@ -306,6 +308,7 @@
       if (a.transitionProperty) return a.transitionProperty === 'opacity' ? 1 : a.transitionProperty === 'visibility' ? 2 : a.transitionProperty === 'all' ? 3 : 0;
       if (kfMemo.has(k)) return kfMemo.get(k);
       var v = 0; try { ef.getKeyframes().forEach(function (kf) { if ('opacity' in kf) v |= 1; if ('visibility' in kf) v |= 2; }); } catch (e) { v = 3; }
+      if (kfMemo.size >= 160) kfMemo.delete(kfMemo.keys().next().value);
       kfMemo.set(k, v); return v;
     }
     function scan() {
@@ -344,15 +347,52 @@
       }
       held = keep;
     }
-    var last = 0;
-    function soon() { if (queued) return; queued = 1; setTimeout(function () { last = Date.now(); scan(); }, Math.max(34, 140 - (Date.now() - last))); }   // 連續在變的時候最多每 140 毫秒看一次
-    // 什麼時候看一次：有東西開始變（淡入、滑出）、點了畫面、從被蓋住回來；平常每 1.5 秒一次
-    ['transitionrun', 'transitionend', 'animationstart'].forEach(function (ev) { document.addEventListener(ev, soon, true); });
-    ['click', 'pointerup', 'keyup'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(soon, 80); }, true); });
-    document.addEventListener('wos:uncovered', soon);
-    window.addEventListener('wos:unpark', soon);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) soon(); });
-    setInterval(function () { if (!gated() && !document.hidden) scan(); }, 1500);
+    // getAnimations() can force a style flush. Coalesce a burst of changes and
+    // run after a paint in idle time, away from the first frame of navigation.
+    var last = 0, pending = 0, idle = 0, periodic = 0;
+    function stopScan() {
+      clearInterval(periodic);
+      clearTimeout(pending);
+      if (idle) window.cancelIdleCallback?.(idle);
+      periodic = pending = idle = queued = 0;
+    }
+    function visible() { return !detached && !gated() && !document.hidden; }
+    function runScan() {
+      idle = pending = queued = 0;
+      if (!visible()) return;
+      last = Date.now();
+      scan();
+    }
+    function soon() {
+      if (queued || !visible()) return;
+      queued = 1;
+      pending = setTimeout(function () {
+        pending=0;
+        if (!visible()) { queued=0; return; }
+        if (window.requestIdleCallback && window.cancelIdleCallback)
+          idle=window.requestIdleCallback(runScan,{timeout:360});
+        else runScan();
+      }, Math.max(50,180-(Date.now()-last)));
+    }
+    function watch() {
+      if (!visible()) { stopScan(); return; }
+      if (!periodic) periodic=setInterval(soon,1500);
+      soon();
+    }
+    function changed(e) {
+      // Typing into an editor doesn't change the visibility of ambient effects.
+      // Newly created effects are picked up by animationstart.
+      if (e.type==='keyup' && e.target?.matches?.('input,textarea,[contenteditable]')) return;
+      if (e.type.startsWith('transition') && !/^(opacity|visibility|display|transform|translate|scale|content-visibility)$/.test(e.propertyName)) return;
+      soon();
+    }
+    ['transitionrun','transitionend','animationstart','click','pointerup','keyup'].forEach(function (ev) {
+      document.addEventListener(ev,changed,true);
+    });
+    ['wos:uncovered','wos:covered','visibilitychange'].forEach(ev=>document.addEventListener(ev,watch));
+    ['wos:unpark','wos:park','pageshow'].forEach(ev=>window.addEventListener(ev,watch));
+    window.addEventListener('pagehide',stopScan);
+    watch();
     window.__wosRest = { scan: scan, held: function () { return held.size; } };
   })();
 
@@ -898,7 +938,7 @@
       if (detached || gated() || document.hidden) return;
       const tasks = window.WarmthFluid?.tasks;
       if (!tasks) { prewarm(); return; }
-      tasks.run(prewarm,{owner:document,key:'nested',priority:5,disposable:true,timeout:20000}).catch(()=>{});
+      tasks.run(prewarm,{owner:document,key:'nested',tag:'preload',priority:5,disposable:true,timeout:20000}).catch(()=>{});
     };
     var pw = function () { if (window.requestIdleCallback) requestIdleCallback(warmIfVisible, { timeout: 4000 }); else warmIfVisible(); };
     window.addEventListener('load', function () { setTimeout(pw, 3500); });
