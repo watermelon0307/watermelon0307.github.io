@@ -2924,5 +2924,46 @@
       "najimi": "第一季第 6 集・分集縮圖"
     },
     "imageCredit": "收錄至第一季第 12 集，三張圖取自 Netflix 的動畫分集縮圖。歲數依高一秋季與生日推算。長名馴染的性別依動畫官網保留不明"
+  },
+  "takagi": {
+    "title": "擅長捉弄人的高木同學",
+    "en": "Teasing Master Takagi-san",
+    "credit": "山本崇一朗原作的電視動畫",
+    "author": "山本崇一朗",
+    "dialogues": true,
+    "count": 2,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "takagisan",
+      "nishikata"
+    ],
+    "profiles": {
+      "takagisan": {
+        "cast": "高橋李依"
+      },
+      "nishikata": {
+        "cast": "梶裕貴"
+      }
+    },
+    "ageNotes": {
+      "takagisan": "國一，約 12 至 13 歲（依入學學年推算，生日未明）",
+      "nishikata": "國一，約 12 至 13 歲（依入學學年推算，生日未明）"
+    },
+    "portraitFocus": {
+      "takagisan": 89,
+      "nishikata": 23
+    },
+    "sources": {
+      "takagisan": "https://takagi3.me/1st/images/story01_01.jpg",
+      "nishikata": "https://takagi3.me/1st/images/story11_01.jpg"
+    },
+    "labels": {
+      "takagisan": "第一季第 1 集・分集劇照 1",
+      "nishikata": "第一季第 11 集・分集劇照 1"
+    },
+    "imageCredit": "收錄至電視動畫第一季第 12 集。兩張圖取自動畫官網分集劇照。故事時點仍在國一，年齡依入學學年推算"
   }
 }

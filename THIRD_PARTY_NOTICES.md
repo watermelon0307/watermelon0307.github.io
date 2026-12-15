@@ -1218,3 +1218,16 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 古見硝子 | /avatars/komi-shouko.jpg | [第一季第 5 集・分集縮圖](https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABcMt7zQNIulti3oSqxNFiOB1MgqBeFL55pSHy7TgueJC3etBh7Nf0-RXC5H1z9dFHIE1WIRH8TXsWxpWuIRvEwGoTc0Z7U76GkvrznYGSlSF3yc0-fXqwmHT.jpg?r=64c) |
 | 只野仁人 | /avatars/komi-hitohito.jpg | [第一季第 1 集・分集縮圖](https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABcGydqd4LTHK7NSL9TrTOKZxHY3Fh9bCq2TP9x2xVc30zRVhGwI-N5ff_QeuIKEFJDaGBR6qNVqDRG8n3iH-K9uKociPVEp9C-lbwiuUXAh4I4i221mIL41I.jpg?r=95d) |
 | 長名馴染 | /avatars/komi-najimi.jpg | [第一季第 6 集・分集縮圖](https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABX4V1S4qfNl4GAZ0U-XP3Wxg-z6Zfe6mhPIGtweweyJJKQ7Ddl3H0A9hi23FdUCg2QdDcX_fd7x-SWZFptXjkfiVxGt-Jw11h8dtkdW2y3rxBtpIN25Wq2Z0.jpg?r=d77) |
+
+## 擅長捉弄人的高木同學｜第一季電視動畫
+
+[人物與配音](https://takagi3.me/1st/character/)與[作品介紹](https://takagi3.me/1st/story/)採第一季動畫官網。依國中入學後第一學年註明約 12 至 13 歲。沒有核實生日及全名，沿用動畫稱呼。人物分析、關係觀點和對話示例均為二創。
+
+[分集目錄](https://takagi3.me/1st/story/story.html)、[橡皮擦](https://takagi3.me/1st/story/story01.html)、[鍛鍊與傘](https://takagi3.me/1st/story/story03.html)、[考試與書店](https://takagi3.me/1st/story/story05.html)、[自行車與水龍頭](https://takagi3.me/1st/story/story06.html)、[手機與照片](https://takagi3.me/1st/story/story09.html)、[貓與會心一擊](https://takagi3.me/1st/story/story11.html)、[信、入學典禮與換座位](https://takagi3.me/1st/story/story12.html)。另對照[第一季分集敘述](https://en.wikipedia.org/wiki/Teasing_Master_Takagi-san_season_1)。停在第一季第 12 集，不包含特別篇、電影、真人版或其他時期的故事。
+
+© 2018 山本崇一朗・小学館／からかい上手の高木さん製作委員会。官網分集劇照為雙畫面原檔，利用 CSS 定位人物。圖片歸原權利人所有，另行公開散布授權待核實，未納入本站程式授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 高木 | /avatars/takagi-takagisan.jpg | [第一季第 1 集・分集劇照 1](https://takagi3.me/1st/images/story01_01.jpg) |
+| 西片 | /avatars/takagi-nishikata.jpg | [第一季第 11 集・分集劇照 1](https://takagi3.me/1st/images/story11_01.jpg) |

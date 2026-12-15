@@ -219,3 +219,10 @@ img[src$="/avatars/kaguya-miko.jpg"] { object-position: 50% center; }
 img[src$="/avatars/komi-shouko.jpg"] { object-position: 46% center; }
 img[src$="/avatars/komi-hitohito.jpg"] { object-position: 86% center; }
 img[src$="/avatars/komi-najimi.jpg"] { object-position: 88% center; }
+img[src$="/avatars/takagi-takagisan.jpg"] { object-position: 89% center; }
+img[src$="/avatars/takagi-nishikata.jpg"] { object-position: 23% center; }
+/* 官網的雙格劇照在上下各留有約 7.5% 的白邊。 */
+img[src*="/avatars/takagi-"] { object-view-box: inset(8% 0); }
+@supports not (object-view-box: inset(8% 0)) {
+  .hb-cover img[src*="/avatars/takagi-"] { scale: 1.2; }
+}
