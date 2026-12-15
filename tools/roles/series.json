@@ -1848,12 +1848,18 @@
     "labels": {
       "04_05": "動畫第一季第 4 集・劇照 5",
       "12_06": "動畫第一季第 12 集・劇照 6",
-      "06_02": "動畫第一季第 6 集・劇照 2"
+      "06_02": "動畫第一季第 6 集・劇照 2",
+      "17_04": "動畫第一季第 17 集・劇照 4",
+      "02_01": "動畫第一季第 2 集・劇照 1",
+      "04_06": "動畫第一季第 4 集・劇照 6"
     },
     "sources": {
       "04_05": "https://frieren-anime.jp/wp-content/uploads/2023/09/04_05.jpg",
       "12_06": "https://frieren-anime.jp/wp-content/uploads/2023/11/01_03-5.jpg",
-      "06_02": "https://frieren-anime.jp/wp-content/uploads/2023/10/01_01.jpg"
+      "06_02": "https://frieren-anime.jp/wp-content/uploads/2023/10/01_01.jpg",
+      "17_04": "https://frieren-anime.jp/wp-content/uploads/2023/12/01_03-6.jpg",
+      "02_01": "https://frieren-anime.jp/wp-content/uploads/2023/09/02_01-1.jpg",
+      "04_06": "https://frieren-anime.jp/wp-content/uploads/2023/09/04_06.jpg"
     },
     "profiles": {
       "frieren": {
@@ -1864,14 +1870,30 @@
       },
       "stark": {
         "cast": "小林千晃"
+      },
+      "himmel": {
+        "cast": "岡本信彥"
+      },
+      "heiter": {
+        "cast": "東地宏樹"
+      },
+      "eisen": {
+        "cast": "上田燿司"
       }
     },
-    "count": 3,
+    "count": 6,
     "chapters": true,
     "category": "fantasy",
     "ageNotes": {
-      "frieren": "精靈，已活超過一千年，確切年歲未明"
+      "frieren": "精靈，已活超過一千年，確切年歲未明",
+      "himmel": "凱旋時約 26 歲（依十六歲啟程與十年旅程推算）",
+      "heiter": "撫養費倫的晚年，人物資料推估九十多歲",
+      "eisen": "長壽的矮人，距討伐魔王已近八十年，實齡未明"
     },
-    "imageCredit": "三位北行旅伴採第一季第十七集與贊恩道別後的進度。北方驛站、書信、早餐和居民均為二創，沒有加入原作記憶。頭像採動畫官網各集劇照"
+    "imageCredit": "北行三人採第一季第十七集後的進度，欣梅爾取凱旋時，海塔取撫養費倫的晚年，艾冉取找到手記時。各人只知道其時親身經歷的事。委託、短篇及對話均為二創。頭像使用動畫官網各集劇照",
+    "portraitFocus": {
+      "himmel": 77,
+      "eisen": 39
+    }
   }
 }

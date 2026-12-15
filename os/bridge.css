@@ -158,3 +158,5 @@ img[src$="/avatars/persona-akechi.png"] { object-position: center top; backgroun
 img[src$="/avatars/persona-ryoji.png"] { object-position: center top; background: linear-gradient(145deg,#b1c3ec,#3b486c); }
 img[src$="/avatars/persona-yu.png"] { background: linear-gradient(145deg,#fae983,#b0791c); }
 img[src$="/avatars/persona-makoto.webp"] { object-position: center top; background: linear-gradient(145deg,#98e6f8,#085e9b); }
+img[src$="/avatars/frieren-himmel.jpg"] { object-position: 77% center; }
+img[src$="/avatars/frieren-eisen.jpg"] { object-position: 39% center; }

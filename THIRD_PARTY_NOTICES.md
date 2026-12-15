@@ -945,6 +945,8 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 
 山田鐘人原作、阿部司作畫，電視動畫由 MADHOUSE 製作。參考動畫官方人物頁的[芙莉蓮](https://frieren-anime.jp/character/chara_group1/1-1/)、[費倫](https://frieren-anime.jp/character/chara_group1/1-5/)與[修塔爾克](https://frieren-anime.jp/character/chara_group1/1-6/)，依[第十七集](https://frieren-anime.jp/story/1st/ep17/)收尾時點撰寫。精靈年歲取官方人物頁的下限。兩位旅伴的生日情節見[第十二集](https://frieren-anime.jp/story/1st/ep12/)和[第十四集](https://frieren-anime.jp/story/1st/ep14/)，十八歲另對照 [Fern](https://en.wikipedia.org/wiki/Fern_(Frieren))、[Stark](https://en.wikipedia.org/wiki/Stark_(Frieren)) 和[第一季各集摘要](https://en.wikipedia.org/wiki/List_of_Frieren_episodes)，未補出生年月。北方驛站的委託、居民與對話為原創同人情境。
 
+[欣梅爾](https://frieren-anime.jp/character/chara_group1/1-2/)採凱旋之時，[海塔](https://frieren-anime.jp/character/chara_group1/1-3/)採撫養費倫的晚年，[艾冉](https://frieren-anime.jp/character/chara_group1/1-4/)採與芙莉蓮一同找到手記時。另參考[人物列表中的勇者一行](https://zh.wikipedia.org/wiki/葬送的芙莉蓮角色列表)、[第一集](https://frieren-anime.jp/story/1st/ep01/)、[第二集](https://frieren-anime.jp/story/1st/ep02/)與[第四集](https://frieren-anime.jp/story/1st/ep04/)。欣梅爾的推算值與海塔的年齡範圍取自二手資料，艾冉僅標出相隔年月，均未寫入精確歲數欄位。
+
 圖片保留[動畫官網各集劇照](https://frieren-anime.jp/story/1st)原檔，頁面取景僅透過樣式調整。圖片權利歸山田鐘人、阿部司、小學館及《葬送的芙莉蓮》製作委員會等原權利人所有，專案授權不涵蓋圖片，公開再散布許可未核實。
 
 | 角色 | 檔案 | 動畫劇照 |
@@ -952,3 +954,6 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 芙莉蓮 | /avatars/frieren-frieren.jpg | [動畫第一季第 4 集・劇照 5](https://frieren-anime.jp/wp-content/uploads/2023/09/04_05.jpg) |
 | 費倫 | /avatars/frieren-fern.jpg | [動畫第一季第 12 集・劇照 6](https://frieren-anime.jp/wp-content/uploads/2023/11/01_03-5.jpg) |
 | 修塔爾克 | /avatars/frieren-stark.jpg | [動畫第一季第 6 集・劇照 2](https://frieren-anime.jp/wp-content/uploads/2023/10/01_01.jpg) |
+| 欣梅爾 | /avatars/frieren-himmel.jpg | [動畫第一季第 17 集・劇照 4](https://frieren-anime.jp/wp-content/uploads/2023/12/01_03-6.jpg) |
+| 海塔 | /avatars/frieren-heiter.jpg | [動畫第一季第 2 集・劇照 1](https://frieren-anime.jp/wp-content/uploads/2023/09/02_01-1.jpg) |
+| 艾冉 | /avatars/frieren-eisen.jpg | [動畫第一季第 4 集・劇照 6](https://frieren-anime.jp/wp-content/uploads/2023/09/04_06.jpg) |
