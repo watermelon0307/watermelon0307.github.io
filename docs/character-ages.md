@@ -1,10 +1,29 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 328 人。66 張卡列單一歲數，180 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 341 人。66 張卡列單一歲數，193 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [紫羅蘭永恆花園](https://watermelon0307.github.io/roles/?work=violet) · 5 位
+
+- **補充說明**　[薇爾莉特](https://watermelon0307.github.io/roles/?work=violet#official_violet_violet)　電視動畫初登場推定約 14 歲，出生年月不詳
+- **補充說明**　[基爾伯特](https://watermelon0307.github.io/roles/?work=violet#official_violet_gilbert)　人物資料列 29 歲，戰時回憶跨年，當幕未明說
+- **補充說明**　[克勞迪亞](https://watermelon0307.github.io/roles/?work=violet#official_violet_claudia)　人物資料列 31 歲，電視版當期未明說
+- **補充說明**　[嘉德麗雅](https://watermelon0307.github.io/roles/?work=violet#official_violet_cattleya)　戰後已任資深代筆人，電視版未明示歲數
+- **補充說明**　[貝內迪克特](https://watermelon0307.github.io/roles/?work=violet#official_violet_benedict)　戰後任職的青年郵差，電視版未明示歲數
+
+## [藥師少女的獨語](https://watermelon0307.github.io/roles/?work=kusuri) · 8 位
+
+- **補充說明**　[貓貓](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_maomao)　故事開篇 17 歲，第 29 集未重報歲數
+- **補充說明**　[壬氏](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_jinshi)　登場時對外自稱 24 歲，實齡另有隱情
+- **補充說明**　[高順](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_gaoshun)　約 36 至 37 歲（中日人物資料所列歲數有別）
+- **補充說明**　[玉葉妃](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_gyokuyou)　故事開篇 19 歲，第 29 集未重報歲數
+- **補充說明**　[梨花妃](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_lihua)　原作人物資料列 23 歲，動畫當期未另確認
+- **補充說明**　[小蘭](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_xiaolan)　原作初期約 14 歲，仍在後宮服役
+- **補充說明**　[子翠](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_shisui)　約 17 歲（依原作人物資料，當期未自述）
+- **補充說明**　[羅漢](https://watermelon0307.github.io/roles/?work=kusuri#official_kusuri_lakan)　成年，貓貓的父輩，確切歲數待核對
 
 ## [【我推的孩子】](https://watermelon0307.github.io/roles/?work=oshi) · 6 位
 

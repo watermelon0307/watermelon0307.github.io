@@ -142,3 +142,6 @@ img[src$="/avatars/persona-makoto.webp"] { object-position: center top !importan
 .world-body a, .edition-link { color: #bfddff; display: block; width: fit-content; padding: 10px 0; font-size: 15px }
 .world-body a:hover, .edition-link:hover { text-decoration: underline }
 .world-body button { margin-left: 10px; text-decoration: underline }
+
+.retry { min-height: 44px; padding: 8px 16px; border-radius: 24px; border: 1px solid #58708b; background: #20354a }
+#count .retry + a { margin-inline-start: 16px; color: #bfddff; text-decoration: underline }

@@ -307,12 +307,23 @@ function showReading(section, c) {
     showReading(section, c);
   };
 }
-async function load(url) {
-  const response = await fetch(url, { credentials: 'omit', cache: 'no-cache' });
-  if (!response.ok) throw Error(response.status);
-  return response.text();
+async function load(url, retry = false) {
+  const request = new AbortController();
+  const timeout = setTimeout(() => request.abort(), 15000);
+  try {
+    const response = await fetch(url, {
+      credentials: 'omit', cache: retry ? 'reload' : 'no-cache', signal: request.signal
+    });
+    if (!response.ok) throw Error(response.status);
+    return await response.text();
+  } finally {
+    clearTimeout(timeout);
+  }
 }
-async function route(restore, reveal = false) {
+// 同一人物可能在上一次請求完成之前被關閉又打開。只有最近一次開啟能更新畫面和快取。
+let readingRequest = 0;
+async function route(restore, reveal = false, retry = false) {
+  const request = ++readingRequest;
   reading.hidden = true;
   reading.onclick = null;
   reader.classList.toggle('story-only', storyOnly);
@@ -365,10 +376,15 @@ async function route(restore, reveal = false) {
   if (masked) return;
   $('story').textContent = '正在載入角色設定…';
   try {
-    if (!books.has(file)) books.set(file, await load('../docs/' + file));
-    if (active !== c.id || $('story').hidden) return;
-    const section = books.get(file).split(/^## /m).slice(1).find(s => s.split('\n')[0].trim() === c.name);
-    if (!section) throw Error('missing profile');
+    const book = books.get(file) || await load('../docs/' + file, retry);
+    if (request !== readingRequest) return;
+    const section = book.split(/^## /m).slice(1).find(s => s.split('\n')[0].trim() === c.name);
+    // Pages 部署期間可能拿到舊版設定集，或只收到標題。保留清單，讓下一次能重抓正文。
+    if (!section || !/^### 故事背景\n\s*[^#\s][\s\S]*?^### 人格與內心\n\s*[^#\s]/m.test(section)) {
+      books.delete(file);
+      throw Error('incomplete profile');
+    }
+    books.set(file, book);
     showReading(section, c);
     if (restore) {
       relations.open = restore.open;
@@ -376,7 +392,10 @@ async function route(restore, reveal = false) {
       $(restore.anchor)?.focus({preventScroll:true});
     }
   } catch {
-    if (active === c.id && !$('story').hidden) $('story').textContent = '暫時讀不到角色設定。請點右上角的連結閱讀原文。';
+    if (request !== readingRequest) return;
+    const button = el('button', '重新載入設定', 'retry');
+    button.onclick = () => route(restore, reveal, true);
+    $('story').replaceChildren(el('p', '暫時讀不到這張角色卡。請稍後重試，或開啟右上角的原文。'), button);
   }
 }
 function closeReader() {
@@ -393,8 +412,24 @@ function setGuard(value, autoOpen = false) {
   showWorld(autoOpen);
   display();
 }
-async function init() {
-  cards = JSON.parse(await load('catalog.json'));
+async function init(retry = false) {
+  const controls = [query, work, $('guard')];
+  for (const control of controls) control.disabled = true;
+  $('count').textContent = '正在載入圖鑑…';
+  try {
+    cards = JSON.parse(await load('catalog.json', retry));
+    if (!Array.isArray(cards) || !cards.length || !cards.every(c =>
+      c?.id && c.book && c.title && c.name && Array.isArray(c.aliases) && Array.isArray(c.tags)
+    )) throw Error('invalid catalog');
+  } catch {
+    const button = el('button', '重新載入圖鑑', 'retry');
+    button.onclick = () => init(true);
+    const link = el('a', '文字版設定集 ↗');
+    link.href = github + 'character-progress.md';
+    $('count').replaceChildren(el('p', '暫時無法載入角色清單。'), button, link);
+    return;
+  }
+  for (const control of controls) control.disabled = false;
   for (const c of cards) {
     if (!groups.has(c.title)) groups.set(c.title, []);
     groups.get(c.title).push(c);
@@ -450,10 +485,7 @@ async function init() {
   window.addEventListener('hashchange', navigate);
   try { guarded = localStorage.getItem(guardKey) === '1'; } catch {}
   setGuard(guarded, params.get('world') === '1');
+  if (retry && !location.hash) query.focus({preventScroll:true});
   route();
 }
-init().catch(() => {
-  const link = el('a', '圖鑑暫時無法載入，點此開啟文字版設定集 ↗');
-  link.href = github + 'character-progress.md';
-  $('count').replaceChildren(link);
-});
+init();

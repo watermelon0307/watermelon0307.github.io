@@ -1313,3 +1313,40 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 有馬佳奈 | /avatars/oshi-kana.jpg | [第 8 集・分集劇照 5](https://ichigoproduction.com/Season1/core_sys/images/contents/00000032/block/00000110/00000111.jpg?1764310246) |
 | 黑川茜 | /avatars/oshi-akane.jpg | [第 6 集・分集劇照 5](https://ichigoproduction.com/Season1/core_sys/images/contents/00000030/block/00000098/00000099.jpg?1764310246) |
 | MEM啾 | /avatars/oshi-memcho.jpg | [第 9 集・分集劇照 2](https://ichigoproduction.com/Season1/core_sys/images/contents/00000033/block/00000116/00000114.jpg?1764310246) |
+
+## 藥師少女的獨語｜電視動畫第 1 至 29 集
+
+[第一季](https://kusuriyanohitorigoto.jp/season1/)、[第二季製作與配音](https://kusuriyanohitorigoto.jp/season2/staffcast/)及人物介紹 [貓貓](https://kusuriyanohitorigoto.jp/season2/character/)、[壬氏](https://kusuriyanohitorigoto.jp/season2/character/index2.php)、[高順](https://kusuriyanohitorigoto.jp/season2/character/index3.php)、[玉葉妃](https://kusuriyanohitorigoto.jp/season2/character/index4.php)、[梨花妃](https://kusuriyanohitorigoto.jp/season2/character/index5.php)、[小蘭](https://kusuriyanohitorigoto.jp/season2/character/index8.php)、[子翠](https://kusuriyanohitorigoto.jp/season2/character/index12.php)、[羅漢](https://kusuriyanohitorigoto.jp/season2/character/index11.php)。後續集數才揭露的身份不放入本次故事。人格分析、對話和關係中的個人感受是二創。
+
+[1 布條](https://kusuriyanohitorigoto.jp/season1/episodes/1.html)、[2 試膳](https://kusuriyanohitorigoto.jp/season1/episodes/2.html)、[3 城牆](https://kusuriyanohitorigoto.jp/season1/episodes/3.html)、[4 水晶宮](https://kusuriyanohitorigoto.jp/season1/episodes/4.html)、[5 園遊會前](https://kusuriyanohitorigoto.jp/season1/episodes/5.html)、[6 宴席](https://kusuriyanohitorigoto.jp/season1/episodes/6.html)、[7 髮簪](https://kusuriyanohitorigoto.jp/season1/episodes/7.html)、[8 回家](https://kusuriyanohitorigoto.jp/season1/episodes/8.html)、[9 外廷訃報](https://kusuriyanohitorigoto.jp/season1/episodes/9.html)、[10 柘榴宮](https://kusuriyanohitorigoto.jp/season1/episodes/10.html)、[11 風明](https://kusuriyanohitorigoto.jp/season1/episodes/11.html)、[12 解職](https://kusuriyanohitorigoto.jp/season1/episodes/12.html)、[13 回宮](https://kusuriyanohitorigoto.jp/season1/episodes/13.html)、[14 授課](https://kusuriyanohitorigoto.jp/season1/episodes/14.html)、[15 家宴](https://kusuriyanohitorigoto.jp/season1/episodes/15.html)、[16 工匠](https://kusuriyanohitorigoto.jp/season1/episodes/16.html)、[17 變裝](https://kusuriyanohitorigoto.jp/season1/episodes/17.html)、[18 來客](https://kusuriyanohitorigoto.jp/season1/episodes/18.html)、[19 祭場](https://kusuriyanohitorigoto.jp/season1/episodes/19.html)、[20 祭具](https://kusuriyanohitorigoto.jp/season1/episodes/20.html)、[21 翡翠宮](https://kusuriyanohitorigoto.jp/season1/episodes/21.html)、[22 藍玫瑰](https://kusuriyanohitorigoto.jp/season1/episodes/22.html)、[23 象棋](https://kusuriyanohitorigoto.jp/season1/episodes/23.html)、[24 鳳仙](https://kusuriyanohitorigoto.jp/season1/episodes/24.html)、[25 小貓](https://kusuriyanohitorigoto.jp/season2/episodes/25.php)、[26 商隊](https://kusuriyanohitorigoto.jp/season2/episodes/26.php)、[27 北林](https://kusuriyanohitorigoto.jp/season2/episodes/27.php)、[28 鏡子](https://kusuriyanohitorigoto.jp/season2/episodes/28.php)、[29 月精靈](https://kusuriyanohitorigoto.jp/season2/episodes/29.php)。分集名稱為本表索引。另用[分集紀錄](https://en.wikipedia.org/wiki/List_of_The_Apothecary_Diaries_episodes)交叉核對第 23 至 29 集。
+
+年齡另參照[日文](https://ja.wikipedia.org/wiki/薬屋のひとりごと)和[中文](https://zh.wikipedia.org/zh-tw/藥師少女的獨語)百科的原作人物條目，屬二手資料。貓貓、玉葉妃及小蘭標故事初期，壬氏只列對外說法。高順兩份資料分列 36 和 37 歲，未能核實基準時點。梨花妃、子翠採人物參考歲數，羅漢只標成年。均不填作第 29 集確定實齡。子翠以本集對外稱呼列名，參考資料內含後續身分劇透。
+
+©日向夏・イマジカインフォス／「薬屋のひとりごと」製作委員会。保留官網劇照原始 JPEG，以 CSS 調整取景。未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 貓貓 | /avatars/kusuri-maomao.jpg | [第 1 集・分集劇照 1](https://kusuriyanohitorigoto.jp/season1/episodes/img/1/1.jpg) |
+| 壬氏 | /avatars/kusuri-jinshi.jpg | [第 3 集・分集劇照 1](https://kusuriyanohitorigoto.jp/season1/episodes/img/3/1.jpg) |
+| 高順 | /avatars/kusuri-gaoshun.jpg | [第 14 集・分集劇照 6](https://kusuriyanohitorigoto.jp/season1/episodes/img/14/6.jpg) |
+| 玉葉妃 | /avatars/kusuri-gyokuyou.jpg | [第 2 集・分集劇照 2](https://kusuriyanohitorigoto.jp/season1/episodes/img/2/2.jpg) |
+| 梨花妃 | /avatars/kusuri-lihua.jpg | [第 22 集・分集劇照 6](https://kusuriyanohitorigoto.jp/season1/episodes/img/22/6.jpg) |
+| 小蘭 | /avatars/kusuri-xiaolan.jpg | [第 26 集・分集劇照 5](https://kusuriyanohitorigoto.jp/season2/episodes/img/26/5.jpg) |
+| 子翠 | /avatars/kusuri-shisui.jpg | [第 25 集・分集劇照 1](https://kusuriyanohitorigoto.jp/season2/episodes/img/25/1.jpg) |
+| 羅漢 | /avatars/kusuri-lakan.jpg | [第 16 集・分集劇照 5](https://kusuriyanohitorigoto.jp/season1/episodes/img/16/5.jpg) |
+
+## 紫羅蘭永恆花園｜2018 年電視動畫
+
+[製作與配音](https://tv.violet-evergarden.jp/staffcast/)、[人物介紹](https://tv.violet-evergarden.jp/character/)、[世界設定](https://tv.violet-evergarden.jp/world/)、[第 1 至 13 集劇情與劇照](https://tv.violet-evergarden.jp/story/)。基爾伯特採第 8、9 集回憶裡的戰時視角。其餘四人以第 13 集航空祭為界。貝內迪克特取第 12 集雙人照右側的郵差。未將小說外傳或劇場版後日談當成電視版已發生的經歷。人物解讀、個人感受與對話為二創。
+
+[日文人物資料](https://ja.wikipedia.org/wiki/ヴァイオレット・エヴァーガーデン)記薇爾莉特在電視版初登場約十四歲，並記基爾伯特初遇她時的年齡。基爾伯特二十九、克勞迪亞三十一只依[中文人物資料](https://zh.wikipedia.org/zh-tw/紫羅蘭永恆花園)另註，沒有套用到每個回憶片段。官網人物介紹未列五人的生日與歲數。嘉德麗雅、貝內迪克特只記劇中階段。上述補充資料混有其他版本內容及劇透。
+
+©暁佳奈・京都アニメーション／ヴァイオレット・エヴァーガーデン製作委員会。保留官網 JPEG 原圖，以 CSS 調整卡片取景。未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 薇爾莉特 | /avatars/violet-violet.jpg | [第 7 集・分集劇照 3](https://tv.violet-evergarden.jp/img/story/07/03.jpg) |
+| 基爾伯特 | /avatars/violet-gilbert.jpg | [第 8 集・分集劇照 1](https://tv.violet-evergarden.jp/img/story/08/01.jpg) |
+| 克勞迪亞 | /avatars/violet-claudia.jpg | [第 1 集・分集劇照 3](https://tv.violet-evergarden.jp/img/story/01/03.jpg) |
+| 嘉德麗雅 | /avatars/violet-cattleya.jpg | [第 2 集・分集劇照 5](https://tv.violet-evergarden.jp/img/story/02/05.jpg) |
+| 貝內迪克特 | /avatars/violet-benedict.jpg | [第 12 集・分集劇照 1](https://tv.violet-evergarden.jp/img/story/12/01.jpg) |
