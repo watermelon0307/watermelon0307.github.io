@@ -44,12 +44,12 @@ function show({node,resolve},x,y){
       b.textContent=[a.icon,a.label,a.shortcut,a.children?'›':'',a.disabled].filter(Boolean).join('  ')
       if(a.children)b.setAttribute('aria-haspopup','menu')
       if(a.disabled)b.setAttribute('aria-disabled','true')
-      if(a.confirm)b.style.color='#a22943'
+      if(a.confirm||a.danger)b.style.color='#a22943'
       b.onclick=()=>{
         if(a.disabled)return
         if(a.back)return back()
         if(a.children){stack.push(items);render(a.children);return}
-        if(a.confirm&&!confirm(a.confirm))return
+        if(a.confirm)return ask(a,items)
         menu.close()
         if(node.isConnected)a.run(node)
       }
@@ -67,10 +67,53 @@ function show({node,resolve},x,y){
       e.preventDefault()
     }
     buttons[0]?.focus({preventScroll:true})
+    place()
+  }
+  // 收不回來的動作：在選單裡換成確認畫面（不用瀏覽器原生的 confirm，iPad 上不會跳出系統框擋住整頁）。
+  // 預設停在「取消」；取消或按 Esc 回到剛才的選單，確定才執行。
+  function ask(a,items){
+    asking=items
+    menu.replaceChildren()
+    const box=document.createElement('div')
+    box.setAttribute('role','alertdialog')
+    box.setAttribute('aria-label',a.label)
+    box.style.cssText='padding:8px 8px 4px'
+    const t=document.createElement('p')
+    t.style.cssText='margin:0 0 4px;font:600 15px system-ui'
+    t.textContent=a.label
+    const d=document.createElement('p')
+    d.style.cssText='margin:0 0 12px;font:14px/1.5 system-ui;color:#5d566e'
+    d.textContent=a.confirm
+    const row=document.createElement('div')
+    row.style.cssText='display:flex;gap:8px'
+    const mk=(txt,kind)=>{
+      const b=document.createElement('button')
+      b.type='button'
+      b.dataset.confirm=kind
+      b.textContent=txt
+      b.style.cssText='flex:1;min-height:44px;border-radius:10px;font:600 15px system-ui;border:1px solid '+(kind==='ok'?'#a22943':'#988eb455')+';background:'+(kind==='ok'?'#a22943':'transparent')+';color:'+(kind==='ok'?'#fff':'inherit')
+      row.append(b)
+      return b
+    }
+    const no=mk('取消','no'),ok=mk(a.confirmLabel||'確定','ok')
+    no.onclick=()=>{asking=null;render(items)}
+    ok.onclick=()=>{asking=null;menu.close();if(node.isConnected)a.run(node)}
+    menu.onkeydown=e=>{
+      if(['ArrowLeft','ArrowRight','Tab'].includes(e.key)){(document.activeElement===no?ok:no).focus();e.preventDefault()}
+    }
+    box.append(t,d,row)
+    menu.append(box)
+    no.focus({preventScroll:true})
+    place()
+  }
+  // 選單一律留在畫面內：超出右邊或下面就往回推
+  function place(){
     const r=menu.getBoundingClientRect()
     menu.style.left=Math.max(0,Math.min(x,innerWidth-r.width))+'px'
     menu.style.top=Math.max(0,Math.min(y,innerHeight-r.height))+'px'
   }
+  let asking=null
+  menu.oncancel=e=>{if(asking){e.preventDefault();const items=asking;asking=null;render(items)}}
   menu.onclose=()=>{menu.remove();if(active===menu){active=null;if(node.isConnected)node.focus({preventScroll:true})}}
   menu.onclick=e=>{if(e.target===menu)menu.close()}
   document.body.append(menu)

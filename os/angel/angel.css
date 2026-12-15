@@ -89,6 +89,7 @@ html.wk-night .an-av { color: hsl(var(--h, 210) 40% 82%); background: hsl(var(--
 /* ---------- 貼文 ---------- */
 .an-list { display: flex; flex-direction: column; }
 .an-post { position: relative; padding: 16px 0; border-bottom: 1px solid var(--line); animation: an-in var(--base) var(--ease) both; }
+@media (pointer: coarse) { .an-post { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 .an-post:last-child { border-bottom: 0; }
 @keyframes an-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .an-ph { display: flex; gap: 12px; align-items: flex-start; }

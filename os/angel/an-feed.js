@@ -76,34 +76,58 @@
   AN.on('fav', function (el) { toggle('fav', el); });
 
   // ---------- 貼文的「更多」 ----------
-  AN.on('pmore', function (el) {
-    var p = POSTS.get(el.getAttribute('data-id'));
-    if (!p) return;
+  // 同一份動作清單給兩個入口：⋯ 按鈕（抽屜）與右鍵／長按（共用選單 os/context-menu.js）
+  function postRows(p) {
     var a = p.author || {}, rows = [];
     if (a.id) rows.push(['profile', '看 ' + a.name + ' 的個人頁', IC.people]);
     if (p.basis || p.genLabel) rows.push(['why', '這則內容怎麼來的', IC.info]);
+    if (p.text) rows.push(['copy', '複製文字', IC.quote]);
     if (p.mine) rows.push(['del', '刪除這則貼文', IC.trash, 1]);
     else if (a.id && !a.sys) { rows.push(['mute', '靜音 ' + a.name + '（不再出現在動態）', IC.moon]); rows.push(['block', '封鎖 ' + a.name, IC.lock, 1]); }
     else if (a.sys) rows.push(['mute', '靜音城市新聞', IC.moon]);
+    return rows;
+  }
+  function postOp(op, p) {
+    var a = p.author || {};
+    if (op === 'profile') AN.openProfile(a.id);
+    else if (op === 'why') AN.panel({ title: '這則內容怎麼來的', body: whyHTML(p) });
+    else if (op === 'copy') {
+      var done = function () { AN.toast('已複製'); }, fail = function () { AN.toast('這個瀏覽器不讓網頁寫入剪貼簿，請長按文字自己選取'); };
+      try { navigator.clipboard.writeText(p.text).then(done, fail); } catch (e) { fail(); }
+    }
+    else if (op === 'del') AN.confirm('刪除這則貼文？', '刪除後別人就看不到了，留言和讚也會一起消失。', '刪除', true).then(function (ok) {
+      if (!ok) return;
+      AN.api('/api/an/post/' + encodeURIComponent(p.id), undefined, 'DELETE').then(function () {
+        POSTS.delete(p.id);
+        AN.root.querySelectorAll('[data-post="' + CSS.escape(p.id) + '"]').forEach(function (x) { x.remove(); });
+        if (AN.aside.__key === 'post:' + p.id) AN.closeAside();
+        AN.toast('已刪除');
+      }).catch(function (er) { AN.toast('刪除沒有成功：' + AN.why(er)); });
+    });
+    else if (op === 'mute' || op === 'block') AN.setBlock(a, op);
+  }
+  AN.on('pmore', function (el) {
+    var p = POSTS.get(el.getAttribute('data-id'));
+    if (!p) return;
+    var rows = postRows(p);
     var b = AN.panel({ title: '貼文', flush: true, body: '<div class="an-rows">' + rows.map(function (r) { return '<button type="button" class="an-row" data-op="' + r[0] + '"' + (r[3] ? ' style="color:var(--bad)"' : '') + '>' + svg(r[2]) + '<span class="an-rm"><b>' + esc(r[1]) + '</b></span></button>'; }).join('') + '</div>' });
     b.addEventListener('click', function (e) {
       var op = e.target.closest('[data-op]'); if (!op) return;
-      op = op.getAttribute('data-op');
       AN.closeSheet(true);   // 選單是一次性的：先收起來，再做下一步（不然確認完會回到選單）
-      if (op === 'profile') AN.openProfile(a.id);
-      else if (op === 'why') AN.panel({ title: '這則內容怎麼來的', body: whyHTML(p) });
-      else if (op === 'del') AN.confirm('刪除這則貼文？', '刪除後別人就看不到了，留言和讚也會一起消失。', '刪除', true).then(function (ok) {
-        if (!ok) return;
-        AN.api('/api/an/post/' + encodeURIComponent(p.id), undefined, 'DELETE').then(function () {
-          POSTS.delete(p.id);
-          AN.root.querySelectorAll('[data-post="' + CSS.escape(p.id) + '"]').forEach(function (x) { x.remove(); });
-          if (AN.aside.__key === 'post:' + p.id) AN.closeAside();
-          AN.toast('已刪除');
-        }).catch(function (er) { AN.toast('刪除沒有成功：' + AN.why(er)); });
-      });
-      else if (op === 'mute' || op === 'block') AN.setBlock(a, op);
+      postOp(op.getAttribute('data-op'), p);
     });
   });
+  // 右鍵（電腦）與長按（手機、平板）：同一份動作。刪除、封鎖本身會再跳 ANGEL.NET 的確認框，這裡只標紅。
+  try {
+    import(new URL('context-menu.js', document.baseURI).href).then(function (m) {
+      m.registerMenu('.an-post[data-post]', function (node) {
+        var p = POSTS.get(node.getAttribute('data-post'));
+        if (!p || AN.sheetOpen()) return [];
+        return postRows(p).map(function (r) { return { label: r[1], danger: !!r[3], run: function () { postOp(r[0], p); } }; });
+      });
+      AN.root.setAttribute('data-post-menu', 'ready');
+    }).catch(function () { /* 載不到共用選單時，⋯ 按鈕照常可用 */ });
+  } catch (e) { /* 同上 */ }
   function whyHTML(p) {
     var a = p.author || {};
     var who = a.id === 'me' ? '這是你自己寫的。' : a.sys ? '這是系統帳號「' + esc(a.name) + '」依照真的發生過的事整理的，沒有用模型自由發揮。' : '這是 AI 角色帳號「' + esc(a.name) + '」的內容，不是真人。';
