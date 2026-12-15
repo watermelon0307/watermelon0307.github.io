@@ -466,3 +466,6 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-tile-dialog input:not([type=checkbox]) {width:100%;box-sizing:border-box;padding:10px;font:inherit}
 .wos-tile-dialog details>div {display:grid;grid-template-columns:1fr 64px;gap:6px;overflow-wrap:anywhere}
 .wos-tile-dialog details>.wos-desktop-switch {grid-template-columns:1fr 1fr}
+.wos-tile-dialog .wos-desk-rename {min-height:36px;margin-top:6px;background:transparent;color:#5b5275;font-size:14px}
+.wos-tile-dialog .wos-desk-rename-form {display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin-top:6px}
+.wos-tile-dialog .wos-desk-rename-form button {width:auto;margin-top:0;padding:0 12px}

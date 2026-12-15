@@ -34,6 +34,17 @@
       for(const [id,name] of Object.entries(labels)){
         if(Object.hasOwn(inst.A,id)&&typeof name==='string'&&name.trim())inst.A[id].n=name.slice(0,20);
       }
+      // 改過的名稱也告訴外殼：視窗標題、最近使用、拖曳列跟主畫面同一個名字（來源仍只有 warmth.home.labels.v1）
+      const publish=()=>{
+        const map={};
+        for(const [id,name] of Object.entries(read())){
+          const href=Object.hasOwn(inst.A,id)&&inst.A[id].href;
+          const page=typeof href==='string'&&href.split(/[?#]/)[0].replace(/^.*\//,'').replace(/(\.dc)?\.html$/,'');
+          if(page&&typeof name==='string'&&name.trim()&&!map[page])map[page]=name.trim().slice(0,20);
+        }
+        try{window.parent!==window&&window.parent.WarmthOS?.setAppNames?.(map);}catch{}
+      };
+      publish();
       inst.setState({});
       const original=inst.longPress;
       inst.longPress=function(){
@@ -69,6 +80,7 @@
             catch{return inst.flash('無法保存名稱');}
             app.n=name;
             inst.setState({});
+            publish();
           }},
           {label:'移動',children:[
             {label:'往前一格',disabled:at.i===0?'已在最前面':'',run:()=>move(-1)},

@@ -57,6 +57,7 @@ try {
   page.once('dialog',d=>d.accept('聊天測試'))
   await menu.getByText('重新命名').click()
   await home.locator('[data-app=chat] .app[aria-label^="聊天測試"]').first().waitFor()
+  assert.equal(await page.evaluate(()=>WarmthOS.pageName('Main')),'聊天測試')
   await icon.press('Shift+F10')
   await menu.getByText('移動').click()
   await menu.getByText(initial?'往前一格':'往後一格').click()

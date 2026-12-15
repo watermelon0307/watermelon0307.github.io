@@ -43,6 +43,10 @@
     StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
     Abyss: "開場",
   };
+  // 使用者自訂的 App 名稱（主畫面長按「重新命名」）：唯一來源是 Home 的 warmth.home.labels.v1，
+  // Home 載入與改名時用 WarmthOS.setAppNames({頁面: 名稱}) 告訴外殼；視窗標題、最近使用、麵包屑都從 nameOf 拿。
+  const CUSTOM_NAMES = Object.create(null);
+  const nameOf = (p, fb) => CUSTOM_NAMES[p] || NAMES[p] || (fb === undefined ? p : fb);
   NAMES.Amethyst = "開場";   // 紫晶之心（os/Amethyst.html）：第六個開場主題，自己一頁（水晶心、十張卡片、碎玻璃光環），和 Abyss.html 用同一套 abyss-bridge.js
   NAMES.Device = "這台手機"; NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
@@ -985,7 +989,7 @@
     el.setAttribute("data-page", page);
     const fr = document.createElement("iframe");
     fr.className = "wos-frame";
-    fr.title = NAMES[page] || page;
+    fr.title = nameOf(page);
     fr.allow = "autoplay; camera; microphone; display-capture; speaker-selection; clipboard-read; clipboard-write; fullscreen; picture-in-picture; web-share";
     const shade = document.createElement("i");
     shade.className = "wos-shade";
@@ -1004,7 +1008,7 @@
       if (w.cov) tellCover(w);
       let p = "";
       try { p = pageOf(fr.contentWindow.location.href); } catch { p = ""; }
-      if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = NAMES[p] || p; sizeWin(w); relabel(); }
+      if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = nameOf(p); sizeWin(w); relabel(); }
       clearTimeout(w.loadT);
       w.loadT = setTimeout(() => ready(w), 1500);   // bridge 沒回報也一定顯示
     });
@@ -1230,6 +1234,7 @@
       b.setAttribute('aria-label',win.frame.title+' '+b.title);
     }
     label();
+    (win.relabelers||(win.relabelers=[])).push(label);
     win.frame.addEventListener('load',()=>queueMicrotask(label));
     b.onfocus=()=>activateTile(win);
     function adjust(start,dx,dy){
@@ -1385,6 +1390,13 @@
   // 兩個即時桌面共用應用文件，切換時各自更新布局。
   const liveDesktops=[null,null];
   let activeDesktop=0;
+  // 虛擬桌面可以改名（最多 12 字），存在這個瀏覽器；沒改過就是「桌面 1／2」
+  const deskNameKey='warmth.desktops.names.v1';
+  function deskNames(){
+    try{const v=JSON.parse(localStorage.getItem(deskNameKey));if(Array.isArray(v))return v;}catch{}
+    return [];
+  }
+  const deskName=i=>{const v=deskNames()[i];return typeof v==='string'&&v.trim()?v.trim().slice(0,12):'桌面 '+(i+1);};
   function virtualDesktopControls(dialog,group){
     const bar=document.createElement('div');
     bar.className='wos-desktop-switch';
@@ -1393,7 +1405,7 @@
     liveDesktops.forEach((snapshot,index)=>{
       const b=document.createElement('button');
       b.type='button';
-      b.textContent='桌面 '+(index+1);
+      b.textContent=deskName(index);
       b.setAttribute('aria-pressed',String(index===activeDesktop));
       b.disabled=index===activeDesktop;
       b.onclick=async()=>{
@@ -1418,7 +1430,35 @@
       };
       bar.append(b);
     });
-    group.append(bar);
+    const edit=document.createElement('button');
+    edit.type='button';edit.dataset.renameDesktop='';
+    edit.className='wos-desk-rename';
+    edit.textContent='✎ 改名';
+    edit.setAttribute('aria-label','替「'+deskName(activeDesktop)+'」改名');
+    edit.onclick=()=>{
+      const f=document.createElement('form');
+      f.className='wos-desk-rename-form';
+      f.innerHTML='<input maxlength="12" aria-label="桌面名稱"><button>儲存</button><button type="button" data-cancel>取消</button>';
+      const inp=f.querySelector('input');
+      inp.value=deskName(activeDesktop);
+      const back=()=>{f.replaceWith(edit);edit.focus({preventScroll:true});};
+      f.querySelector('[data-cancel]').onclick=back;
+      inp.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();back();}};
+      f.onsubmit=e=>{
+        e.preventDefault();
+        const v=inp.value.trim(),list=deskNames();
+        list[activeDesktop]=v;   // 空白＝改回預設名稱
+        try{localStorage.setItem(deskNameKey,JSON.stringify(list.slice(0,2)));}catch{toast('這個瀏覽器不能保存名稱');return;}
+        const btn=bar.children[activeDesktop];
+        if(btn)btn.textContent=deskName(activeDesktop);
+        edit.setAttribute('aria-label','替「'+deskName(activeDesktop)+'」改名');
+        toast('已改名為「'+deskName(activeDesktop)+'」');
+        back();
+      };
+      edit.replaceWith(f);
+      inp.focus();inp.select();
+    };
+    group.append(bar,edit);
   }
   function desktopControls(dialog){
     for(const [name,state] of desktops){
@@ -1462,7 +1502,7 @@
     for(const [name,state] of desktops){
       const row=document.createElement('div');
       const open=document.createElement('button'),del=document.createElement('button');
-      const missing=state.items.filter(i=>!i.win).map(i=>NAMES[i.page]||i.page);
+      const missing=state.items.filter(i=>!i.win).map(i=>nameOf(i.page));
       open.disabled=state.items.some(i=>!i.win&&!desktopApps.has(i.page));
       open.textContent=name+(state.persistent?'（已保存）':'')+(missing.length?(open.disabled?' 請先開啟 ':' 同時開啟 ')+missing.join('、'):'');
       open.dataset.desktop=name;
@@ -1679,7 +1719,7 @@
       if (!w.crumb) return;
       const below = wins[i - 1];
       // 畫面裡疊開的那一層（工作室裡的鍵盤）自己沒有返回鍵：按了只收起那一層，回到這個畫面
-      w.crumb.lastChild.textContent = w.sub ? (NAMES[w.page] || "上一頁") : below ? (NAMES[below.page] || "上一頁") : "主畫面";
+      w.crumb.lastChild.textContent = w.sub ? nameOf(w.page, "上一頁") : below ? nameOf(below.page, "上一頁") : "主畫面";
       w.crumb.setAttribute("aria-label", "回到" + w.crumb.lastChild.textContent);
       w.crumb.hidden = !(w.needCrumb || w.sub) || !!w.clash;
     });
@@ -1796,7 +1836,7 @@
   async function veilTransition(w, target) {
     const back = !!target, next = target || w;
     const duration = back ? 360 : 430;
-    const fx = slashFx(NAMES[next.page] || next.page, back ? -1 : 1, duration);
+    const fx = slashFx(nameOf(next.page), back ? -1 : 1, duration);
     try {
       // 38% 到 52% 光幕完全覆蓋。離場時先喚醒下層，避免返回瞬間露出桌布。
       if (back) resetWin(next);
@@ -3039,7 +3079,19 @@
     get homePage() { return homeName(); },
     /** 畫面的中文名字（Main → 聊天）；不認得就回原本的代號（錯誤回報、內測說明用） */
     pageFile,
-    pageName: (p) => NAMES[p] || String(p || ""),
+    pageName: (p) => nameOf(p, String(p || "")),
+    // 主畫面改名後同步：只收字串、最多 20 字；已開的視窗標題、拖曳列、無障礙名稱立即更新
+    setAppNames: (map) => {
+      for (const k of Object.keys(CUSTOM_NAMES)) delete CUSTOM_NAMES[k];
+      if (map && typeof map === "object") for (const [k, v] of Object.entries(map)) {
+        if (typeof v === "string" && v.trim() && /^[\w-]{1,40}$/.test(k)) CUSTOM_NAMES[k] = v.trim().slice(0, 20);
+      }
+      for (const w of wins) {
+        if (w.page === "Home" || !w.frame) continue;
+        const t = nameOf(w.page);
+        if (w.frame.title !== t) { w.frame.title = t; (w.relabelers || []).forEach((f) => f()); labelWindow(w); }
+      }
+    },
     /** 開場主題：abyss｜vapor｜christmas｜valentine｜gothic｜amethyst（auto＝依節日，這裡回傳實際套用的）與名字；設定值另見 themeSetting */
     get dreamTheme() { return dreamTheme(); },
     get dreamName() { return DREAMS[dreamTheme()]; },
