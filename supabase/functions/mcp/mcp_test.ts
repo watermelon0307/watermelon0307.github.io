@@ -148,4 +148,45 @@ for (const url of ["https://127.0.0.1/mcp", "https://[::ffff:127.0.0.1]/mcp", "h
   assert.ok(!up[0].init.headers.Authorization);
   assert.doesNotMatch(await r.text(), /demo%2F/);
 }
+
+const protocol="2026-07-28";
+const modern={jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"查詢",arguments:{city:"Taipei"},_meta:{
+  "io.modelcontextprotocol/protocolVersion":protocol,
+  "io.modelcontextprotocol/clientInfo":{name:"test",version:"1"},
+  "io.modelcontextprotocol/clientCapabilities":{}
+}}};
+{
+  const {h,up}=setup();
+  const r=await h(call({url:U,protocol,rpc:modern,headers:{"Mcp-Param-City":"Taipei",Authorization:"forged"}}));
+  assert.equal(r.status,200);
+  assert.equal((await r.json()).session,undefined);
+  const hd=up[0].init.headers;
+  assert.equal(hd["Mcp-Method"],"tools/call");
+  assert.equal(hd["Mcp-Name"],"=?base64?"+Buffer.from('查詢').toString('base64')+"?=");
+  assert.equal(hd["Mcp-Param-City"],"Taipei");
+  assert.equal(hd.Authorization,undefined);
+  assert.equal((await h(call({url:U,protocol,rpc:modern,session:"old"}))).status,400);
+  assert.equal((await h(call({url:U,protocol,rpc:RPC}))).status,400);
+  assert.equal((await h(call({url:U,protocol,rpc:modern,headers:{"Mcp-Param-X":"A\nB"}}))).status,400);
+}
+{
+  const up=new Response('x'.repeat(4096));
+  const {h}=setup({upstream:up,env:{MCP_MAX_KB:'1'}});
+  assert.equal((await (await h(call({url:U,rpc:RPC}))).json()).code,'size');
+}
+{
+  let closed=false;
+  const data=new TextEncoder().encode('data: {"jsonrpc":"2.0","id":2,"result":{}}\r\n\r\ndata: {"jsonrpc":"2.0",\r\ndata: "id":1,"result":{"name":"世界"}}\r\n\r\n');
+  const stream=new ReadableStream({start(c){
+    c.enqueue(data.slice(0,-10));c.enqueue(data.slice(-10));
+  },cancel(){closed=true;}});
+  const {h}=setup({upstream:new Response(stream,{headers:{"content-type":"text/event-stream"}})});
+  const j=await (await h(call({url:U,rpc:RPC}))).json();
+  assert.equal(j.rpc.result.name,"世界");
+  assert.equal(closed,true);
+}
+{
+  const {h}=setup({upstream:Response.json({jsonrpc:"2.0",id:9,result:{}})});
+  assert.equal((await h(call({url:U,rpc:RPC}))).status,502);
+}
 console.log("mcp ok");

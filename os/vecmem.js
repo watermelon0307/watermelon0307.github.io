@@ -747,8 +747,14 @@
   function search(cid, q, opt) {
     opt = opt || {}; cid = String(cid || ''); q = str(q).trim().slice(0, 500);
     if (!cid || !q) return Promise.resolve([]);
-    return syncMem(cid, true).catch(function () {}).then(function () { return load(cid); }).then(function (m) {
-      var list = Array.from(m.values()), conf = apiConf(cid);
+    // Memory Bridge has fetched the authorized records already. Do not start
+    // any background sync or send its query to an embedding service.
+    var ready = opt.localOnly ? load(cid) : syncMem(cid, true).catch(function () {}).then(function () { return load(cid); });
+    return ready.then(function (m) {
+      var list = Array.from(m.values()), conf = opt.localOnly ? { ok: false } : apiConf(cid);
+      if (opt.from != null || opt.to != null) list = list.filter(function (r) {
+        return (opt.from == null || Number(r.at) >= opt.from) && (opt.to == null || Number(r.at) < opt.to);
+      });
       var lq = mix(q, opt.recent ? str(opt.recent).slice(-400) : '');
       var hasApi = conf.ok && list.some(function (r) { return r.as === conf.sig; });
       var aqP = hasApi ? queryApi(conf, opt.recent ? q + '\n' + str(opt.recent).slice(-300) : q, opt.timeout || 2500).catch(function () { return null; }) : Promise.resolve(null);

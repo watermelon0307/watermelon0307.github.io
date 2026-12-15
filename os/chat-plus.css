@@ -39,6 +39,9 @@
 .xp-card.xp-order .xp-cart { background: linear-gradient(135deg, #FFB36B, #FF7A5C); }
 .xp-card.xp-mt .xp-cart { color: #3D2A00; background: radial-gradient(120% 90% at 30% 15%, rgba(255, 255, 255, .55), transparent 55%), linear-gradient(150deg, #FFE680, #FFC21A); box-shadow: inset 0 -2px 6px rgba(160, 100, 0, .2); }
 .xp-card.xp-mt .xp-cic { filter: none; }
+.xp-card.xp-flow .xp-cart { background: linear-gradient(135deg, #56bcff, #255eea); color: #fff; box-shadow: inset 0 0 0 1px #ffffff30, 0 4px 12px #336adc22; }
+.xp-card.xp-flow .xp-cic { width: 25px; height: 25px; }
+.xp-card.xp-flow .xp-ctx { gap: 3px; padding-bottom: 13px; }
 .xp-card.xp-remind .xp-cart { background: linear-gradient(135deg, #9D8CFF, #6F7BFF); }
 /* 抖音影片卡（os/douyin-together.js）：直式封面＋播放鍵，點開是一起刷的播放器 */
 .xp-card.xp-dy { align-items: stretch; padding: 8px 12px 8px 8px; }

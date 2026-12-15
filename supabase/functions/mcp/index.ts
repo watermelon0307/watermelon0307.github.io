@@ -42,7 +42,7 @@ const SAFE_HEADERS = new Set(["accept-language", "x-api-key", "x-client-name", "
 type Env = { get(k: string): string | undefined };
 
 // JSON-RPC 訊息長什麼樣子：只放行 MCP 真的會用到的那幾個方法
-const METHODS = new Set(["initialize", "notifications/initialized", "ping", "tools/list", "tools/call", "resources/list", "resources/read", "resources/templates/list", "prompts/list", "prompts/get", "completion/complete"]);
+const METHODS = new Set(["server/discover", "initialize", "notifications/initialized", "ping", "tools/list", "tools/call", "resources/list", "resources/read", "resources/templates/list", "prompts/list", "prompts/get", "completion/complete"]);
 export function checkRpc(rpc: unknown): string {
   if (!rpc || typeof rpc !== "object" || Array.isArray(rpc)) return "rpc 要是一個 JSON-RPC 物件";
   const r = rpc as Record<string, unknown>;
@@ -53,14 +53,43 @@ export function checkRpc(rpc: unknown): string {
 }
 
 // MCP Server 可以用 SSE 回一則 JSON-RPC：把裡面的 data: 撿出來
-export function fromSse(text: string): unknown {
+export function fromSse(text: string, expected?: unknown): unknown {
   let last: unknown = null;
-  for (const line of String(text).split(/\r?\n/)) {
-    const m = line.match(/^data:\s?(.*)$/);
-    if (!m || !m[1].trim()) continue;
-    try { const j = JSON.parse(m[1]); if (j && typeof j === "object") last = j; } catch { /* 不是 JSON 就跳過 */ }
+  for (const event of text.split(/\r?\n\r?\n/)) {
+    const data=event.split(/\r?\n/).filter(line=>line.startsWith("data:")).map(line=>line.slice(5).replace(/^ /,"")).join("\n");
+    if(!data.trim())continue;
+    try{
+      const m=JSON.parse(data);
+      if(m && typeof m==="object" && (expected===undefined || m.id===expected && !m.method))last=m;
+    }catch{/* Ignore heartbeats and unrelated non-JSON events. */}
   }
   return last;
+}
+
+// Apply the limit while consuming bytes, including responses with no declared
+// length. An SSE response can leave the connection open after the actual reply.
+async function readBounded(message: Request|Response, cap:number, expected?:unknown){
+  if(!message.body)return "";
+  const reader=message.body.getReader(),decoder=new TextDecoder();
+  let raw="",bytes=0;
+  const events=expected!==undefined&&message.headers.get("content-type")?.includes("text/event-stream");
+  try{
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)return raw+decoder.decode();
+      bytes+=value.byteLength;
+      if(bytes>cap)throw new RangeError("size");
+      raw+=decoder.decode(value,{stream:true});
+      if(events){
+        const blocks=raw.split(/\r?\n\r?\n/);
+        raw=blocks.pop()||"";
+        for(const block of blocks){
+          const result=fromSse(block,expected);
+          if(result!=null)return "data: "+JSON.stringify(result)+"\n\n";
+        }
+      }
+    }
+  }finally{void reader.cancel().catch(()=>{});}
 }
 
 export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?: Resolver | null } = {}) {
@@ -104,7 +133,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?
     if (!who) return fail(req, 401, "login", "要先登入餘溫帳號才能連 MCP Server（登入過期的話重新登入）");
 
     let body: Record<string, unknown>;
-    try { body = await req.json(); } catch { return fail(req, 400, "bad_json", "送來的不是 JSON"); }
+    try {
+      body=JSON.parse(await readBounded(req,1024*1024));
+      if(!body||Array.isArray(body)||typeof body!=="object")throw Error();
+    }catch {return fail(req,400,"bad_json","需要 1 MB 以內的 JSON 物件");}
     const raw = String(body.url || "").trim();
     let url: URL;
     try { url = new URL(raw); } catch { return fail(req, 400, "bad_url", "看不懂這個網址"); }
@@ -120,39 +152,65 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?
     if ((await daily(who.uid, perDay)).over) return fail(req, 429, "daily", "今天連 MCP Server 的次數用完了（每天 " + perDay + " 次），明天再試");
 
     const h: Record<string, string> = { "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18" };
+    const protocol = body.protocol || "2025-06-18";
+    if (typeof protocol !== "string" || !["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"].includes(protocol))
+      return fail(req, 400, "protocol", "不支援的協議版本");
+    h["MCP-Protocol-Version"] = protocol;
+    const inbound=body.rpc as {id?:string|number,method:string,params?:Record<string,unknown>};
+    if(protocol!=="2026-07-28"&&inbound.method==="server/discover")return fail(req,400,"protocol","服務發現需要新版協議");
+    if (protocol === "2026-07-28") {
+      const {method, params} = body.rpc as {method:string,params?:Record<string,unknown>};
+      const meta = params?._meta as Record<string,unknown> | undefined;
+      if (body.session || method === "initialize" || method === "notifications/initialized" ||
+        meta?.["io.modelcontextprotocol/protocolVersion"] !== protocol || !meta?.["io.modelcontextprotocol/clientCapabilities"] || !meta?.["io.modelcontextprotocol/clientInfo"])
+        return fail(req,400,"metadata","新版協議需要逐次請求的版本與能力資料");
+      h["Mcp-Method"] = method;
+      const name = method === "resources/read" ? params?.uri : ["tools/call","prompts/get"].includes(method) ? params?.name : undefined;
+      if (typeof name === "string") {
+        if (name.length > 2048) return fail(req,400,"name","名稱過長");
+        h["Mcp-Name"] = /^[ -~]+$/.test(name) && name.trim()===name && !/^=\?base64\?.*\?=$/.test(name)
+          ? name : "=?base64?"+btoa(String.fromCharCode(...new TextEncoder().encode(name)))+"?=";
+      }
+    }
     const auth = String(body.auth || "").trim();
-    if (auth) h["Authorization"] = auth.length > 4096 ? auth.slice(0, 4096) : auth;
+    if(auth.length>4096||/[\r\n]/.test(auth))return fail(req,400,"auth","驗證標頭無效");
+    if(auth)h["Authorization"]=auth;
     const sess = String(body.session || "").trim();
     if (sess && /^[\w.\-]{1,128}$/.test(sess)) h["Mcp-Session-Id"] = sess;
     const extra = (body.headers && typeof body.headers === "object" ? body.headers : {}) as Record<string, unknown>;
-    for (const k of Object.keys(extra).slice(0, 8)) {
-      if (!SAFE_HEADERS.has(k.toLowerCase())) continue;
-      const v = String(extra[k] ?? "");
-      if (v && v.length < 512 && !/[\r\n]/.test(v)) h[k] = v;
+    if(Object.keys(extra).length>32)return fail(req,400,"header","標頭過多");
+    const seen=new Set<string>();
+    for (const k of Object.keys(extra)) {
+      const param=protocol==="2026-07-28" && inbound.method==="tools/call" && /^Mcp-Param-[!#$%&'*+\-.^_\x60|~0-9A-Za-z]{1,96}$/i.test(k);
+      if (!SAFE_HEADERS.has(k.toLowerCase())&&!param) continue;
+      const v=String(extra[k]??""),name=k.toLowerCase();
+      if(!v||v.length>(param?8192:512)||!/^[\x20-\x7e]+$/.test(v)||seen.has(name))return fail(req,400,"header","標頭內容無效");
+      seen.add(name);h[k]=v;
     }
-
-    let r: Response;
+    let r:Response, text:string;
+    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),25000);
+    const cancel=()=>ctl.abort();
+    req.signal.addEventListener("abort",cancel,{once:true});
     try {
-      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25_000);
-      try { r = await fx(url.href, { method: "POST", headers: h, body: JSON.stringify(body.rpc), redirect: "error", signal: ctl.signal }); }
-      finally { clearTimeout(tm); }
-    } catch {
-      // fetch 的例外可能含完整網址（例如滴滴的 ?key=），不要寫進日誌。
-      console.error("[mcp] upstream request failed");
-      return fail(req, 502, "upstream", "連不到這個 MCP Server");
+      r=await fx(url.href,{method:"POST",headers:h,body:JSON.stringify(body.rpc),redirect:"error",signal:ctl.signal});
+      const cap=Math.min(2048,Math.max(1,Number(get("MCP_MAX_KB"))||512))*1024;
+      text=await readBounded(r,cap,inbound.id);
+    } catch (e) {
+      if(e instanceof RangeError)return fail(req,502,"size","服務回應超出大小限制");
+      return fail(req,502,"upstream","連不到這個 MCP Server 或回應逾時");
+    } finally {
+      clearTimeout(tm);req.signal.removeEventListener("abort",cancel);
     }
-
-    const back = r.headers.get("mcp-session-id") || "";
+    const back = protocol === "2026-07-28" ? "" : r.headers.get("mcp-session-id") || "";
     const ct = (r.headers.get("content-type") || "").toLowerCase();
-    const cap = (Number(get("MCP_MAX_KB")) || 512) * 1024;
-    const text = (await r.text()).slice(0, cap);
     if (r.status === 202 && !text.trim()) return json(req, 200, { ok: true, rpc: null, session: back || undefined, status: 202, v: VERSION });
     if (r.status === 429) return fail(req, 429, "upstream_limit", "MCP 服務請求過多（429），請稍後再試");
     if (!r.ok && !text.trim()) return fail(req, 502, "http_" + r.status, "MCP Server 回了 " + r.status);
     let rpc: unknown = null;
-    if (ct.includes("text/event-stream")) rpc = fromSse(text);
+    if (ct.includes("text/event-stream")) rpc = fromSse(text,inbound.id);
     else { try { rpc = JSON.parse(text); } catch { rpc = null; } }
-    if (rpc === null) return json(req, 502, { error: "MCP Server 回的東西看不懂", code: "bad_reply", status: r.status, v: VERSION });
+    const response=rpc as {id?:unknown,jsonrpc?:string,method?:string,error?:unknown}|null;
+    if(!response||response.jsonrpc!=="2.0"||response.method||response.id!==inbound.id&&!(response.id===null&&response.error))return json(req, 502, { error: "MCP Server 回的東西看不懂", code: "bad_reply", status: r.status, v: VERSION });
     return json(req, 200, { ok: r.ok, rpc, session: back || undefined, status: r.status, v: VERSION });
   };
 }

@@ -437,7 +437,7 @@
   function needLabel(x) { return x && x.builtin ? (x.need === 'plan' ? '寫入記憶' : '讀取記憶') : ''; }
 
   /* ---------- 存在這台裝置上的東西 ---------- */
-  var FK = 'warmth.mcp.fav', RK = 'warmth.mcp.roles', FLK = 'warmth.mcp.flows', CK = 'warmth.mcp.calls';
+  var FK = M.keyFor('warmth.mcp.fav'), RK = M.keyFor('warmth.mcp.roles'), FLK = M.keyFor('warmth.mcp.flows'), CK = M.keyFor('warmth.mcp.calls');
   function favs() { return lsGet(FK, []) || []; }
   function calls() { return lsGet(CK, []) || []; }
   function addCall(c) { var a = calls(); a.unshift(c); lsSet(CK, a.slice(0, 300)); }
@@ -464,12 +464,12 @@
     opt = opt || {};
     var t0 = performance.now();
     if (s.transport === 'stdio') return Promise.resolve({ ok: false, err: 'STDIO 是你電腦上的程序，瀏覽器碰不到。請在本機啟動 tools/mcp-bridge，再選 Streamable HTTP 和「瀏覽器直連」。' });
-    if (s.authType === 'oauth') return Promise.resolve({ ok: false, err: 'OAuth 授權流程還沒做，這台目前連不了。對方如果也接受 Bearer token，改用 Bearer。' });
+    if (s.authType === 'oauth') return Promise.resolve({ ok: false, err: '瀏覽器內請改用支援的認證方式，OAuth 用戶端憑證需在 Flow Studio 背景主機設定。對方如果也接受 Bearer token，改用 Bearer。' });
     if (!/^https:\/\//i.test(s.url || '') && !(s.via === 'direct' && /^http:\/\/(localhost|127\.0\.0\.1)(?::\d+)?(?:[/?#]|$)/i.test(s.url || ''))) return Promise.resolve({ ok: false, err: '網址要是 https://（直連本機可以用 http://localhost）' });
     var authError = M.credentialError(s);
     if (authError) return Promise.resolve({ ok: false, err: authError });
     if (/[?&]key=$/i.test(s.url || '')) return Promise.resolve({ ok: false, err: '網址裡的 key= 還是空的：先填你的金鑰' });
-    if (s.transport === 'sse') return testSse(s, t0);
+    if (s.transport === 'sse'&&s.via!=='direct') return Promise.resolve({ok:false,err:'舊版 SSE 需使用瀏覽器直連或 Flow Studio 背景主機'});
     var useRelay = s.via !== 'direct';
     if (useRelay && !(relay && relay.ok)) return Promise.resolve({ ok: false, err: (relay && relay.msg || '轉送函式還沒準備好') + '。要試瀏覽器直連，把「連線方式」改成直連。' });
     var p = M.connect(s).then(function (info) {
@@ -477,55 +477,20 @@
     });
     return p.then(function (r) {
       var ms = Math.round(performance.now() - t0);
-      s.err = ''; s.okAt = Date.now();
-      if (!opt.quiet) addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: 'initialize + tools/list', ms: ms, ok: true, note: (r.tools || []).length + ' 個工具' });
+      s.err = ''; s.okAt = Date.now(); s.latency=ms; s.failures=0;
+      if (!opt.quiet) addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: (r.info?.proto==='2026-07-28'?'server/discover':'initialize')+' + tools/list', ms: ms, ok: true, note: (r.tools || []).length + ' 個工具' });
       return { ok: true, ms: ms, info: r.info, tools: r.tools || [] };
     }, function (e) {
       var ms = Math.round(performance.now() - t0);
-      s.err = (e && e.message) || '連不上';
-      addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: 'initialize', ms: ms, ok: false, note: s.err });
+      s.err = (e && e.message) || '連不上'; s.failures=(s.failures||0)+1;
+      addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: 'initialize', ms: ms, ok: false, note: '服務握手失敗' });
       return { ok: false, ms: ms, err: s.err };
     });
   }
-  // 舊版 SSE：GET 之後對方應該先送一個 endpoint 事件。轉送函式只支援 Streamable HTTP，所以這裡只能直連檢查
-  function testSse(s, t0) {
-    var h = { Accept: 'text/event-stream' };
-    if (s.auth) h.Authorization = /^(Bearer|Basic|Token)\s/i.test(s.auth) ? s.auth : 'Bearer ' + s.auth;
-    var ctl = window.AbortController ? new AbortController() : null;
-    var tm = setTimeout(function () { if (ctl) ctl.abort(); }, Math.min(15, s.ms || 15) * 1000);
-    return fetch(s.url, { headers: h, signal: ctl ? ctl.signal : undefined }).then(function (r) {
-      if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
-      var rd = r.body.getReader(), dec = new TextDecoder(), buf = '';
-      function pump() {
-        return rd.read().then(function (x) {
-          if (x.done) throw new Error('對方關閉了連線，沒有送 endpoint 事件');
-          buf += dec.decode(x.value, { stream: true });
-          var m = /event:\s*endpoint\s*\r?\ndata:\s*(\S+)/.exec(buf);
-          if (m) { try { ctl && ctl.abort(); } catch (e) { /* 略過 */ } return m[1]; }
-          return pump();
-        });
-      }
-      return pump();
-    }).then(function (ep) {
-      clearTimeout(tm);
-      var ms = Math.round(performance.now() - t0);
-      s.err = '舊版 SSE：有回 endpoint（' + ep + '），但餘溫還不能用舊版 SSE 呼叫工具。對方如果也支援 Streamable HTTP，請改用那個。';
-      addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: 'SSE endpoint', ms: ms, ok: true, note: 'endpoint ' + ep });
-      return { ok: false, ms: ms, err: s.err, partial: true };
-    }, function (e) {
-      clearTimeout(tm);
-      var ms = Math.round(performance.now() - t0);
-      var msg = e && e.name === 'AbortError' ? '等太久沒收到 endpoint 事件' : (e && /HTTP/.test(e.message) ? e.message : '瀏覽器擋下了（多半是對方沒開 CORS）或連不上');
-      s.err = '舊版 SSE：' + msg;
-      addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: 'SSE endpoint', ms: ms, ok: false, note: msg });
-      return { ok: false, ms: ms, err: s.err };
-    });
-  }
-
   /* ---------- 執行一個工具（工作流、任務、卡片都走這裡） ----------
      順序：Server 開著 → 全域工具權限 → 角色等級 → 需要確認就停下來等你 → 真的呼叫 → 記錄延遲
      ctx.confirmed：你剛剛在任務上按了「確認執行」，就是這一次的確認，不再問第二遍 */
-  function exec(sid, name, args, ctx) {
+  async function exec(sid, name, args, ctx) {
     ctx = ctx || {};
     if (sid === M.MEM.id) return execMem(name, args, ctx);
     var bi = BUILTIN.filter(function (b) { return b.id === sid; })[0];
@@ -539,29 +504,44 @@
     if (name === 'douyin_browser_login' && !ctx.manual) return Promise.reject(new Error('請從抖音的工具清單手動掃碼登入'));
     var g = M.gate(tool.need);
     if (!g.ok) { M.log({ kind: 'blocked', sid: sid, tool: name, need: tool.need, ok: false, note: g.why }); return Promise.reject(new Error(g.why + '（到「工具權限」打開）')); }
+    var {validate}=await import('./flow/schema.mjs');
+    var {safeData}=await import('./flow/graph.mjs');
+    validate(safeData(args),tool.schema);
     var needConfirm = g.confirm || sensitive(tool) || userOnly(tool) || moderate(tool);
     if (ctx.cid) {
       var rg = roleGate(ctx.cid, sid, tool);
       if (!rg.ok) { M.log({ kind: 'blocked', sid: sid, tool: name, need: tool.need, ok: false, note: rg.why }); return Promise.reject(new Error(rg.why)); }
       needConfirm = needConfirm || rg.confirm;
     }
+    var revision=M.routingState();
+    function reviewValid(){
+      var current=M.routingState();
+      return !M.stopped()&&revision.every(function(v,i){return current[i]===v;});
+    }
     var ask = needConfirm && !ctx.confirmed ? askConfirm(s, tool, args, ctx) : Promise.resolve(true);
     return ask.then(function (yes) {
       if (!yes) { M.log({ kind: 'cancel', sid: sid, tool: name, need: tool.need, ok: false, note: '你沒有確認，沒有執行' }); throw new Error('你沒有確認，這一步沒有執行'); }
       if (ctx.cancelled && ctx.cancelled()) throw new Error('已取消');
       var cur = M.server(sid);
-      if (!cur || !cur.on || cur.url !== s.url || cur.auth !== s.auth || cur.via !== s.via || !M.gate(tool.need).ok) throw new Error('連線或權限已變更，請重新操作');
+      if (!reviewValid() || !cur || !cur.on || cur.err || cur.connectionId !== s.connectionId || cur.url !== s.url || cur.auth !== s.auth || cur.authType!==s.authType || cur.via !== s.via || cur.transport!==s.transport || !cur.tools.some(function(t){return JSON.stringify(t)===JSON.stringify(tool);}) || !M.gate(tool.need).ok || ctx.cid&&!roleGate(ctx.cid,sid,tool).ok) throw new Error('連線或權限已變更，請重新操作');
       var t0 = performance.now();
-      return M.callVia(s, name, args || {}).then(function (r) {
+      return M.callVia(s, name, args || {}).then(function(r){
+        if(!reviewValid())throw Error('權限已變更，已捨棄回應，請先核對結果');
+        if(r.ok && tool.outputSchema){
+          try { validate(r.structured,tool.outputSchema,'輸出'); }
+          catch(e){throw Error('已送達服務，回應格式不符，請先核對結果再操作');}
+        }
+        return r;
+      }).then(function (r) {
         var ms = Math.round(performance.now() - t0);
-        var summary = ctx.manual || userOnly(tool) || M.privateQQ(tool) ? (r.ok ? '已取得回應' : '服務回報失敗') : String(r.text || '');
+        var summary = r.ok ? '已取得回應' : '服務回報失敗';
         addCall({ at: Date.now(), sid: sid, sname: s.name, tool: name, ms: ms, ok: r.ok, note: summary.slice(0, 140), cid: ctx.cid || '' });
         M.log({ kind: 'call', sid: sid, tool: name, need: tool.need, ok: r.ok, note: summary.slice(0, 120) });
         return r;
       }, function (e) {
         var ms = Math.round(performance.now() - t0);
-        addCall({ at: Date.now(), sid: sid, sname: s.name, tool: name, ms: ms, ok: false, note: (e && e.message) || '失敗', cid: ctx.cid || '' });
-        M.log({ kind: 'call', sid: sid, tool: name, need: tool.need, ok: false, note: (e && e.message) || '失敗' });
+        addCall({ at: Date.now(), sid: sid, sname: s.name, tool: name, ms: ms, ok: false, note: '未能完成操作', cid: ctx.cid || '' });
+        M.log({ kind: 'call', sid: sid, tool: name, need: tool.need, ok: false, note: '未能完成操作' });
         throw e;
       });
     });
@@ -575,15 +555,15 @@
     var t0 = performance.now();
     return Promise.resolve().then(function () { return tool.run(args || {}); }).then(function (data) {
       var ms = Math.round(performance.now() - t0), text = JSON.stringify(data);
-      addCall({ at: Date.now(), sid: b.id, sname: b.name, tool: name, ms: ms, ok: true, note: text.slice(0, 140), cid: ctx.cid || '' });
+      addCall({ at: Date.now(), sid: b.id, sname: b.name, tool: name, ms: ms, ok: true, note: '已取得回應', cid: ctx.cid || '' });
       return { ok: true, text: text, structured: data };
     }, function (e) {
       var ms = Math.round(performance.now() - t0);
-      addCall({ at: Date.now(), sid: b.id, sname: b.name, tool: name, ms: ms, ok: false, note: (e && e.message) || '失敗', cid: ctx.cid || '' });
+      addCall({ at: Date.now(), sid: b.id, sname: b.name, tool: name, ms: ms, ok: false, note: '未能完成操作', cid: ctx.cid || '' });
       throw e;
     });
   }
-  // 餘溫記憶：不走全域權限（那是給外部服務的），只看總開關和角色等級；哪一位角色＝ctx.cid 或參數 character_id
+  // 讀取餘溫記憶同時檢查全域讀取、總開關和角色等級。
   function execMem(name, args, ctx) {
     var tool = M.MEM.tools.filter(function (x) { return x.name === name; })[0];
     if (!tool) return Promise.reject(new Error('「餘溫記憶」沒有「' + name + '」這個工具'));
@@ -592,17 +572,25 @@
     if (!cid) return Promise.reject(new Error('「餘溫記憶」要知道是哪一位角色的記憶：先在「角色權限」選一位角色，或在參數寫 character_id'));
     var rg = roleGate(cid, M.MEM.id, tool);
     if (!rg.ok) { M.log({ kind: 'blocked', sid: M.MEM.id, tool: name, need: tool.need, ok: false, note: rg.why }); return Promise.reject(new Error(rg.why)); }
-    var ask = rg.confirm && !ctx.confirmed ? askConfirm(memServer(), tool, args || {}, ctx) : Promise.resolve(true);
+    if(tool.need==='read'&&!M.gate('read').ok)throw Error('讀取資料權限未開放');
+    var revision=M.routingState();
+    function valid(){
+      var current=M.routingState();
+      return M.MEM.on()&&revision.every(function(v,i){return current[i]===v;});
+    }
+    var ask = (name==='memory.add'||rg.confirm) && !ctx.confirmed ? askConfirm(memServer(), tool, args || {}, ctx) : Promise.resolve(true);
     return ask.then(function (yes) {
       if (!yes) throw new Error('你沒有確認，這一步沒有執行');
       var t0 = performance.now();
+      if(!valid())throw Error('記憶權限已變更');
       return M.MEM.run(name, args || {}, cid).then(function (r) {
+        if(!valid())throw Error('記憶權限已變更，已捨棄回應');
         var ms = Math.round(performance.now() - t0);
-        addCall({ at: Date.now(), sid: M.MEM.id, sname: M.MEM.name, tool: name, ms: ms, ok: r.ok, note: String(r.text || '').slice(0, 140), cid: cid });
-        M.log({ kind: 'call', sid: M.MEM.id, tool: name, need: tool.need, ok: r.ok, note: String(r.text || '').slice(0, 120) });
+        addCall({ at: Date.now(), sid: M.MEM.id, sname: M.MEM.name, tool: name, ms: ms, ok: r.ok, note: r.ok ? '記憶操作已完成' : '記憶操作未完成', cid: cid });
+        M.log({ kind: 'call', sid: M.MEM.id, tool: name, need: tool.need, ok: r.ok, note: '記憶操作 · ' + (r.ok ? '已完成' : '未完成') });
         return r;
       }, function (e) {
-        addCall({ at: Date.now(), sid: M.MEM.id, sname: M.MEM.name, tool: name, ms: Math.round(performance.now() - t0), ok: false, note: (e && e.message) || '失敗', cid: cid });
+        addCall({ at: Date.now(), sid: M.MEM.id, sname: M.MEM.name, tool: name, ms: Math.round(performance.now() - t0), ok: false, note: '未能完成操作', cid: cid });
         throw e;
       });
     });
@@ -627,17 +615,34 @@
     mcp: { n: 'MCP Server', ic: 'plug', d: '自己加一台，餘溫會真的連上去問它有哪些工具' },
     perm: { n: '工具權限', ic: 'shield', d: 'TA 可以做到哪裡；交易類每次都要你點頭' },
     roles: { n: '角色權限', ic: 'key', d: '每個角色、每個工具一個等級 L0–L4' },
+    explorer:{n:'工具探索',ic:'plug',d:'跨服務搜尋、檢查參數及執行測試'},
+    resources:{n:'資源與提示詞',ic:'globe',d:'探索 MCP 資源、動態模板及提示詞'},
+    developer:{n:'開發者控制台',ic:'log',d:'服務診斷、格式與受影響工作流'},
+    memory:{n:'記憶橋接',ic:'key',d:'依角色、來源、日期檢索記憶與世界書'},
+    skills:{n:'技能工作室',ic:'grid',d:'從發布版本封裝技能，匯入或匯出'},
+    runs:{n:'執行中心',ic:'log',d:'執行紀錄、操作確認與節點追蹤'},
+    schedules:{n:'工作流排程',ic:'flow',d:'定時、週期和指定時間任務'},
+    sandbox:{n:'隔離試跑',ic:'shield',d:'只執行本地資料轉換，禁止外部操作'},
+    linkDevices:{n:'WARMTH Link',ic:'globe',d:'配對裝置、同步訊息與觸發工作流'},
+    devices:{n:'裝置中心',ic:'globe',d:'查看這台裝置與可使用的系統能力'},
+    studio: { n: 'Flow Studio', ic: 'flow', d: '編排節點、發布版本、設定排程與審批' },
     flows: { n: '自動化', ic: 'flow', d: '觸發條件 → 一串工具步驟，隨時可以取消' },
     task: { n: '任務與紀錄', ic: 'log', d: 'TA 做過什麼，包含被擋下來的' },
     cards: { n: '工具卡片', ic: 'card', d: '聊天裡用了工具之後的樣子（示範資料）' }
   };
   var GROUPS = [
-    ['接上什麼', ['hub', 'food', 'qq', 'market', 'mcp']],
-    ['TA 能做到哪裡', ['perm', 'roles']],
-    ['自動化與紀錄', ['flows', 'task', 'cards']]
+    ['接上什麼', ['hub', 'food', 'qq', 'market', 'mcp','explorer','resources','devices','linkDevices']],
+    ['TA 能做到哪裡', ['perm', 'roles','memory']],
+    ['自動化與紀錄', ['studio','skills','schedules','runs','sandbox','developer','flows', 'task', 'cards']]
   ];
   // 舊網址（MCP 控制中心的分頁名、萬物互聯以前的頁名）→ 現在的分頁
   var ALIAS = { overview: '', home: '', services: 'hub', service: 'hub', eats: 'food', takeout: 'food', delivery: 'food', marketplace: 'market', dev: 'mcp', servers: 'mcp', server: 'mcp', perms: 'perm', permissions: 'perm', role: 'roles', automation: 'flows', logs: 'task', log: 'task', tasks: 'task', card: 'cards' };
+  function destination(p){
+    if(p==='devices')return 'Device.html';
+    if(p==='linkDevices')return 'Flow.html#devices';
+    if(p==='studio')return 'Flow.html';
+    return ['developer','skills','memory','resources','sandbox','runs','schedules'].includes(p)?'Flow.html#'+p:'';
+  }
   function norm(h) {
     var parts = String(h || '').replace(/^#/, '').split('/'), p = '';
     try { p = decodeURIComponent(parts[0] || ''); } catch (e) { p = ''; }
@@ -653,7 +658,7 @@
     var on = sv.filter(live);
     var tools = on.reduce(function (n, s) { return n + (s.tools || []).length; }, 0);
     var d0 = new Date(); d0.setHours(0, 0, 0, 0);
-    var today = calls().filter(function (c) { return c.at >= d0.getTime() && c.tool !== 'initialize' && c.tool !== 'initialize + tools/list' && c.tool !== 'SSE endpoint'; }).length;
+    var today = calls().filter(function (c) { return c.at >= d0.getTime() && c.tool !== 'initialize' && c.tool !== 'initialize + tools/list' && c.tool !== 'server/discover + tools/list' && c.tool !== 'SSE endpoint'; }).length;
     return { servers: on.length, total: sv.length, tools: tools, today: today };
   }
   function badges() {
@@ -723,6 +728,7 @@
   RENDER[''] = function () {
     var st = stats();
     return '<header class="cn-hero"><small class="cn-kick">Warmth · MCP</small><h1>讓 TA 真的幫得上忙。</h1><p>餘溫可以透過 MCP、官方 API 和授權帳號去完成現實裡的事。每一項都標著它<b>現在</b>真正的狀態——還沒接上的，就寫沒接上。</p></header>' +
+      '<a class="cn-studio" href="Flow.html"><i>' + svg(IC.flow) + '</i><span><small>WARMTH CONNECT</small><b>Flow Studio</b><em>建立工作流 · 管理背景執行</em></span>' + svg(IC.chev) + '</a>' +
       relayCard(true) + statTiles() +
       '<nav class="cn-menu" aria-label="萬物互聯的分頁">' + menu() + '</nav>' +
       '<section class="cn-starsec" aria-label="服務星圖"><div class="cn-h2"><h2>服務星圖</h2><small>亮著的是真的接上了；暗著的是還沒連接的領域</small></div>' +
@@ -881,6 +887,51 @@
     openForm(m && m.preset ? Object.assign({ marketId: m.id, desc: (m.kind === 'official' ? '官方' : '社群／非官方') + ' · ' + (m.src || '') }, m.preset) : { name: m ? m.n : '', dom: m ? m.dom : '', desc: m ? m.how.slice(0, 120) : '', transport: m && m.kind === 'self' ? 'stdio' : 'http' });
   }
 
+  var toolQuery='',toolPage=0;
+  function explorerResults(){
+    var index=new Map(M.servers().map(function(s){return [s.id,s];}));
+    var list=M.tools({all:true}).filter(function(t){
+      var s=index.get(t.sid);
+      return live(s)&&[t.name,t.title,t.desc,t.sname].join(' ').toLowerCase().includes(toolQuery.toLowerCase());
+    });
+    var start=toolPage*25;
+    return '<div class="cn-h2"><h2>'+list.length+' 個相符工具</h2><small>第 '+(toolPage+1)+' 頁</small></div>'+
+      list.slice(start,start+25).map(function(t){
+        var gate=M.gate(t.need);
+        return '<article class="cn-mcp"><b>'+esc(t.title||t.name)+'</b><small class="meta">'+esc(t.sname+' · '+t.name+' · '+(gate.ok?needName(t):'未授權'))+'</small><p class="cn-p">'+esc(t.desc)+'</p><details><summary>參數 Schema</summary><pre class="cn-schema">'+esc(JSON.stringify(t.schema,null,2))+'</pre></details><button class="cn-mini" data-a="tool" data-sid="'+esc(t.sid)+'" data-tool="'+esc(t.name)+'">測試工具</button></article>'
+      }).join('')+(start?'<button class="cn-mini" data-a="prev-tool">上一頁</button>':'')+(start+25<list.length?'<button class="cn-mini" data-a="next-tool">下一頁</button>':'')+
+      (!list.length?'<p class="cn-empty">沒有符合條件的外部工具。請先新增服務並測試連線。</p>':'');
+  }
+  RENDER.explorer=function(){
+    return '<div class="cn-form"><label>搜尋已連線的外部工具<input type="search" id="toolquery" value="'+esc(toolQuery)+'" placeholder="名稱、服務或關鍵字"></label></div><div id="toolresults">'+explorerResults()+'</div>';
+  };
+  function exportServers(){
+    var configs=M.servers().filter(function(s){return s.transport!=='stdio'&&s.url;}).map(function(s){
+      var url=new URL(s.url);
+      return {name:s.name,url:url.origin+url.pathname,via:s.via,transport:s.transport,ms:s.ms,protocol:s.protocol||'legacy',authType:s.authType};
+    });
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({servers:configs},null,2)],{type:'application/json'}));
+    a.download='warmth-connect.json';a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+  }
+  function importServers(){
+    openSheet('<h3 class="cn-sh3">匯入服務</h3><p class="cn-p">貼入匯出的 JSON。新服務一律停用，未包含憑證、網址查詢參數或工具授權。</p><div class="cn-form"><textarea rows="10" id="import-json"></textarea><button class="cn-btn" data-a="import-save">新增服務</button></div>', '匯入服務',function(a){
+      if(a!=='import-save')return;
+      try{
+        var entries=JSON.parse(document.getElementById('import-json').value).servers;
+        if(!Array.isArray(entries)||!entries.length||entries.length+M.servers().length>40)throw Error();
+        var rows=entries.map(function(e){
+          var url=new URL(e.url);
+          if(!e.name||typeof e.name!=='string'||e.name.length>90||url.username||url.password||url.hash||url.search||
+            !(url.protocol==='https:'||e.via==='direct'&&url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname)))throw Error();
+          return {id:uid(),name:e.name,url:url.href,via:e.via==='direct'?'direct':'relay',transport:e.transport==='sse'?'sse':'http',protocol:['legacy','auto','2026-07-28'].includes(e.protocol)?e.protocol:'auto',ms:Math.max(5,Math.min(300,Number(e.ms)||30)),authType:['none','apikey','oauth'].includes(e.authType)?e.authType:'bearer',on:false,tools:[]};
+        });
+        rows.forEach(function(row){M.putServer(row);});
+        closeSheet();paint(true);toast('已新增 '+rows.length+' 台停用的服務');
+      }catch(e){toast('請檢查 JSON 格式、服務數量與網址（不接受網址內含憑證）');}
+      return true;
+    });
+  }
   /* ===== MCP Server ===== */
   var qqHost = 'https://warmth-qq-gateway.yami0307.chatgpt.site';
   var qqEndpoint = qqHost + '/api/qq/mcp';
@@ -901,9 +952,10 @@
   };
   RENDER.mcp = function () {
     var sv = M.servers(), e = S.editing;
-    var h = '<p class="cn-lead">填網址和金鑰，餘溫會真的連上去問它有哪些工具：「測連線」送的是真的 initialize 與 tools/list，畫面上是對方實際的回應或實際的錯誤。金鑰保存在這台裝置。選擇轉送時會經過轉送函式。</p>' + relayCard(false);
+    var h = '<p class="cn-lead">填網址和金鑰，餘溫會真的連上去問它有哪些工具：依協議使用 server/discover 或 initialize，再探索工具，畫面上是對方實際的回應或實際的錯誤。金鑰保存在這台裝置。選擇轉送時會經過轉送函式。</p>' + relayCard(false);
     if (!e) h = '<div class="cn-list">' + qqLink() + '</div>' + h;
     h += e ? serverForm(e) : '<button type="button" class="cn-btn cn-add" data-a="srv-new">' + svg(IC.plus) + '新增 MCP Server</button>';
+    if(!e) h+='<div class="cn-acts"><button class="cn-mini" data-a="config-import">匯入 JSON</button><button class="cn-mini" data-a="config-export">匯出無憑證設定</button><button class="cn-mini" data-a="vault-upgrade">加密舊憑證</button></div>';
     h += memCard();
     h += oldCard();
     h += '<div class="cn-h2"><h2>你的 Server</h2><small>' + sv.length + ' 台</small></div>';
@@ -914,6 +966,7 @@
         '<button type="button" class="cn-sw" role="switch" data-a="srv-tog" data-sid="' + esc(s.id) + '" aria-checked="' + !!s.on + '" aria-label="啟用「' + esc(s.name || 'Server') + '」"></button></div>' +
         '<small class="url">' + esc(maskUrl(s.url || '')) + '</small>' +
         '<small class="meta">' + esc(trName(s.transport)) + ' · ' + esc(s.via === 'direct' ? '瀏覽器直連' : '經轉送函式') + ' · ' + esc(ok ? n + ' 個工具' : !s.on ? '已停用' : s.err ? '錯誤' : '還沒測連線') + (s.okAt ? ' · ' + when(s.okAt) + '測過' : '') + '</small>' +
+        (s.okAt?'<small class="meta">'+esc((s.info&&s.info.proto||'')+' · '+(s.latency==null?'—':s.latency)+' ms · 同步於 '+new Date(s.okAt).toLocaleString()+' · 連續錯誤 '+(s.failures||0))+'</small>':'')+
         (s.memSrc ? '<p class="cn-memsrc"><i class="cn-tag ok">記憶來源</i>' + esc(M.MEM.toolOf(s, 'search') ? '聊天時會用「' + M.MEM.toolOf(s, 'search').name + '」查它' + (s.memWrite && M.MEM.toolOf(s, 'add') ? '，TA 記新記憶時也用「' + M.MEM.toolOf(s, 'add').name + '」寫一份' : '') : '還沒找到搜尋類的工具，先測連線') + '</p>' : '') +
         (s.err && s.on ? '<p class="bad">' + svg(IC.x) + esc(s.err) + '</p>' : s.info && s.info.name && ok ? '<p class="good">' + svg(IC.ok) + esc(s.info.name + (s.info.version ? ' ' + s.info.version : '')) + '　協定 ' + esc(s.info.proto || '?') + '</p>' : '') +
         '<div class="row"><button type="button" class="cn-mini" data-a="srv-qtest" data-sid="' + esc(s.id) + '">' + svg(IC.plug) + '測連線</button>' +
@@ -922,7 +975,7 @@
         '<button type="button" class="cn-mini dim" data-a="srv-del" data-sid="' + esc(s.id) + '" aria-label="刪除「' + esc(s.name || 'Server') + '」">' + svg(IC.trash) + '</button></div>' +
         (s.at ? '<small class="ago">加入於 ' + when(s.at) + '</small>' : '') + '</article>';
     }).join('');
-    h += '<div class="cn-callout dim"><div><b>關於傳輸方式</b><small>Streamable HTTP 是現在建議的方式，經 Supabase「mcp」轉送函式連線（對方不用開 CORS，轉送時會帶上金鑰）。舊版 SSE 目前只能檢查連得上，還不能呼叫工具。STDIO 是你電腦上的程序，瀏覽器碰不到，要用 <code>node tools/mcp-bridge/bridge.mjs --port 8790 --token 自己取一組字 -- &lt;啟動指令&gt;</code> 包成 HTTP，再開一條 HTTPS 通道。</small></div></div>';
+    h += '<div class="cn-callout dim"><div><b>關於傳輸方式</b><small>Streamable HTTP 是現在建議的方式，經 Supabase「mcp」轉送函式連線（對方不用開 CORS，轉送時會帶上金鑰）。舊版 SSE 僅支援瀏覽器直連且同來源的 POST 端點，或透過 Flow Studio 的背景主機連線。本機 STDIO 程序可由背景主機啟動，或用 <code>node tools/mcp-bridge/bridge.mjs --port 8790 --token 自己取一組字 -- &lt;啟動指令&gt;</code> 包成 HTTP，再開一條 HTTPS 通道。</small></div></div>';
     h += '<p class="cn-foot">金鑰存在這台裝置的瀏覽器裡（換裝置要重填），呼叫時才交給轉送函式帶給那台 Server；轉送函式不會記錄它。伺服器端的加密保管還沒做。</p>';
     return h;
   };
@@ -962,18 +1015,19 @@
       '<label>說明（選填）<input name="desc" maxlength="120" value="' + esc(e.desc || '') + '"></label>' +
       '<div class="cn-row2"><label>傳輸協定<select name="transport"><option value="http"' + (e.transport !== 'sse' && e.transport !== 'stdio' ? ' selected' : '') + '>Streamable HTTP（遠端服務）</option><option value="sse"' + (e.transport === 'sse' ? ' selected' : '') + '>SSE（舊版相容）</option><option value="stdio"' + (e.transport === 'stdio' ? ' selected' : '') + '>STDIO（本地程序）</option></select></label>' +
       '<label>領域<select name="dom"><option value="">自動判斷</option>' + DOMS.map(function (d) { return '<option value="' + d.k + '"' + (e.dom === d.k ? ' selected' : '') + '>' + esc(d.z) + '</option>'; }).join('') + '</select></label></div>' +
+      '<label data-for="http">協議版本<select name="protocol"><option value="auto">自動探索 · 2026-07-28 / 2025-11-25</option><option value="2026-07-28"' + (e.protocol==='2026-07-28'?' selected':'') + '>2026-07-28</option><option value="legacy"' + ((e.protocol==='legacy'||!e.protocol&&(e.marketId||e.id))?' selected':'') + '>舊式握手 · 2025-06-18</option></select></label>' +
       '<label data-for="http sse">網址<input name="url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(splitKey(e.url).base) + '" placeholder="https://example.com/mcp"></label>' +
       '<label class="cn-tok" data-for="urlkey">網址裡的金鑰（key=，例如滴滴 MCP KEY）<span><input name="urlkey" type="password" autocomplete="new-password" spellcheck="false" value="' + esc(splitKey(e.url).key) + '" placeholder="只存在這台裝置上"><button type="button" class="cn-ic sm" data-a="tok-eye" aria-label="顯示／隱藏">' + svg(IC.eye) + '</button></span></label>' +
       '<label data-for="stdio">啟動指令（只用來產生橋接器的指令，餘溫不會執行它）<input name="cmd" value="' + esc(e.cmd || '') + '" placeholder="npx -y @modelcontextprotocol/server-filesystem ~/Documents"></label>' +
       '<p class="cn-stdio" data-for="stdio">瀏覽器沒辦法啟動本機程序。在你的電腦上執行：<code id="cncmd"></code>然後選 Streamable HTTP，在同一台電腦上直連 http://localhost:8790/mcp。</p>' +
       '<div class="cn-row2" data-for="http sse"><label>連線方式<select name="via"><option value="relay"' + (e.via !== 'direct' ? ' selected' : '') + '>經轉送函式（建議）</option><option value="direct"' + (e.via === 'direct' ? ' selected' : '') + '>瀏覽器直連（對方要開 CORS）</option></select></label>' +
       '<label>連線逾時（秒）<input name="ms" type="number" min="5" max="600" value="' + (e.ms || 30) + '"></label></div>' +
-      '<label data-for="http sse">身分驗證<select name="authType"><option value="oauth"' + (authType === 'oauth' ? ' selected' : '') + '>OAuth 授權（還沒做）</option><option value="bearer"' + (authType === 'bearer' ? ' selected' : '') + '>Bearer Token</option><option value="none"' + (authType === 'none' ? ' selected' : '') + '>不用驗證</option></select></label>' +
-      '<label class="cn-tok" data-for="bearer">Bearer Token<span><input name="auth" type="password" autocomplete="new-password" spellcheck="false" value="' + esc(e.auth || '') + '" placeholder="貼上 token，會自動加 Bearer"><button type="button" class="cn-ic sm" data-a="tok-eye" aria-label="顯示／隱藏">' + svg(IC.eye) + '</button></span></label>' +
-      '<p class="cn-note" data-for="bearer">Token 只存在這台裝置的瀏覽器裡（localStorage），不會放進 TA 的對話內容。直連時只交給指定的服務，使用轉送時會經過轉送函式。換裝置要重填。</p>' +
+      '<label data-for="http sse">身分驗證<select name="authType"><option value="oauth"' + (authType === 'oauth' ? ' selected' : '') + '>OAuth（需透過背景主機）</option><option value="bearer"' + (authType === 'bearer' ? ' selected' : '') + '>Bearer Token</option><option value="apikey"' + (authType === 'apikey' ? ' selected' : '') + '>X-API-Key</option><option value="none"' + (authType === 'none' ? ' selected' : '') + '>不用驗證</option></select></label>' +
+      '<label class="cn-tok" data-for="bearer">認證金鑰<span><input name="auth" type="password" autocomplete="new-password" spellcheck="false" value="' + esc(e.auth || '') + '" placeholder="貼上 Token 或 API Key"><button type="button" class="cn-ic sm" data-a="tok-eye" aria-label="顯示／隱藏">' + svg(IC.eye) + '</button></span></label>' +
+      '<p class="cn-note" data-for="bearer">金鑰使用這台裝置的 IndexedDB 加密保管，不會放進 TA 的對話內容。直連時只交給指定的服務，使用轉送時會經過轉送函式。換裝置要重填。</p>' +
       '<p class="cn-note" data-for="http sse">只接受 https（在同一台電腦上直連可以用 http://localhost），而且經轉送函式時不能指向內網或本機位址。</p>' +
-      '<label class="cn-ck" data-for="http"><input type="checkbox" name="memSrc"' + (e.memSrc ? ' checked' : '') + '><span><b>記憶來源</b><small>這是一台記憶服務（有 search／add 這類工具）：聊天時除了本機記憶，也用你說的話去查它，查到的放進 TA 的提示</small></span></label>' +
-      '<label class="cn-ck" data-for="http"><input type="checkbox" name="memWrite"' + (e.memWrite ? ' checked' : '') + '><span><b>TA 記新記憶時也寫一份過去</b><small>「餘溫記憶」的 memory.add 成功後，同步用它的 add 類工具寫一份（要先勾記憶來源）</small></span></label>' +
+      '<label class="cn-ck" data-for="http"><input type="checkbox" name="memSrc"' + (e.memSrc ? ' checked' : '') + '><span><b>記憶來源</b><small>這是一台記憶服務（有 search／add 這類工具）：詢問記憶時會把問題傳給已授予角色 L4、支援命名空間的搜尋工具。命中內容只在當前頁面暫用</small></span></label>' +
+      '<label class="cn-ck" data-for="http"><input type="checkbox" name="memWrite"' + (e.memWrite ? ' checked' : '') + '><span><b>TA 記新記憶時也寫一份過去</b><small>「餘溫記憶」的 memory.add 成功後，只同步給明確授予 L4 且支援命名空間的草稿工具，工作流不會自動同步</small></span></label>' +
       '<div id="cntest" class="cn-test" aria-live="polite"></div>' +
       '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="srv-cancel">取消</button><button type="button" class="cn-btn ghost" data-a="srv-test">' + svg(IC.plug) + '測連線</button><button type="button" class="cn-btn" data-a="srv-save">' + (isNew ? '新增並測連線' : '儲存') + '</button></div></form>';
   }
@@ -983,17 +1037,18 @@
     var f = document.getElementById('cnsf'); if (!f) return null;
     var g = function (n) { var el = f.elements[n]; return el ? el.value.trim() : ''; };
     var base = S.editing && S.editing.id ? M.server(S.editing.id) || {} : {};
-    var s = Object.assign({}, base, { marketId: S.editing && S.editing.marketId, name: g('name'), desc: g('desc'), transport: g('transport'), dom: g('dom'), url: g('url'), cmd: g('cmd'), via: g('via') || 'relay', ms: Math.max(5, Math.min(600, +g('ms') || 30)), authType: g('authType') });
-    s.auth = s.authType === 'bearer' ? g('auth') : '';
-    if (s.url === qqEndpoint && !/^(?:Bearer\s+)?wqq_[a-f0-9]{72}$/i.test(s.auth)) {
+    var s = Object.assign({}, base, { marketId: S.editing && S.editing.marketId, name: g('name'), desc: g('desc'), transport: g('transport'), protocol:g('protocol'), dom: g('dom'), url: g('url'), cmd: g('cmd'), via: g('via') || 'relay', ms: Math.max(5, Math.min(600, +g('ms') || 30)), authType: g('authType') });
+    s.auth = ['apikey','bearer'].includes(s.authType) ? g('auth') : '';
+    if (s.url === qqEndpoint && (s.authType !== 'bearer' || !/^(?:Bearer\s+)?wqq_[a-f0-9]{72}$/i.test(s.auth))) {
       f.elements.auth.value = ''; toast('請填入管理頁建立的 MCP Token，勿貼 AppSecret'); return null;
     }
     s.memSrc = s.url !== qqEndpoint && !!(f.elements.memSrc && f.elements.memSrc.checked);
     s.memWrite = s.memSrc && !!(f.elements.memWrite && f.elements.memWrite.checked);
     if (/[?&]key=$/i.test(s.url)) s.url += encodeURIComponent(g('urlkey'));
+    delete s.locked;
     var t = S.tested;   // 這次在表單裡測過的結果：設定沒改就帶著走，不用再測一次
-    if (t && t.url === s.url && t.auth === s.auth && t.via === s.via && t.transport === s.transport) { s.tools = t.tools; s.info = t.info; s.err = t.err; s.okAt = t.okAt; s.session = t.session; }
-    else if (base.url && (base.url !== s.url || base.via !== s.via || base.auth !== s.auth || base.transport !== s.transport)) { s.tools = []; s.info = null; s.session = ''; s.err = ''; }
+    if (t && t.url === s.url && t.auth === s.auth && t.authType===s.authType && t.via === s.via && t.transport === s.transport && t.protocol===s.protocol) { s.tools = t.tools; s.info = t.info; s.err = t.err; s.okAt = t.okAt; s.latency=t.latency; s.failures=t.failures; s.session = t.session; }
+    else if (base.url && (base.url !== s.url || base.via !== s.via || base.auth !== s.auth || base.authType!==s.authType || base.transport !== s.transport || base.protocol!==s.protocol)) { s.tools = []; s.info = null; s.session = ''; s.err = ''; }
     if (s.on == null) s.on = true;
     if (!s.tools) s.tools = [];
     return s;
@@ -1003,6 +1058,8 @@
     var tr = f.elements.transport.value, au = f.elements.authType.value;
     var isQQ = f.elements.url.value.trim() === qqEndpoint;
     [f.elements.memSrc, f.elements.memWrite].forEach(function (el) { if (el) { el.disabled = isQQ; if (isQQ) el.checked = false; } });
+    if(tr==='sse')f.elements.via.value='direct';
+    f.elements.via.disabled=tr==='sse';
     var endpoint = JSON.stringify([tr, f.elements.via.value, f.elements.url.value.trim()]);
     if (f.endpoint && endpoint !== f.endpoint) {
       // 連線目的地有變時，不能把原來的憑證一起帶過去。
@@ -1018,7 +1075,7 @@
     f.endpoint = endpoint;
     Array.prototype.forEach.call(f.querySelectorAll('[data-for]'), function (el) {
       var fr = el.getAttribute('data-for').split(' ');
-      var show = fr.indexOf(tr) >= 0 || (fr[0] === 'bearer' && au === 'bearer' && tr !== 'stdio') || (fr[0] === 'urlkey' && tr !== 'stdio' && /[?&]key=$/i.test(f.elements.url.value.trim()));
+      var show = fr.indexOf(tr) >= 0 || (fr[0] === 'bearer' && ['bearer','apikey'].includes(au) && tr !== 'stdio') || (fr[0] === 'urlkey' && tr !== 'stdio' && /[?&]key=$/i.test(f.elements.url.value.trim()));
       el.hidden = !show;
     });
     var cmd = document.getElementById('cncmd');
@@ -1026,18 +1083,19 @@
   }
   function testUI(s) {
     var box = document.getElementById('cntest'); if (!box) return;
-    box.innerHTML = '<p class="cn-note">' + svg(IC.spin, 'spin') + '正在送 initialize…</p>';
+    box.innerHTML = '<p class="cn-note">' + svg(IC.spin, 'spin') + '正在探索服務能力…</p>';
     testServer(s).then(function (r) {
       if (!box.isConnected) return;
       var current = formRead();
-      if (!current || current.url !== s.url || current.via !== s.via || current.auth !== s.auth || current.transport !== s.transport) return;
+      if (!current || current.url !== s.url || current.via !== s.via || current.auth !== s.auth || current.authType!==s.authType || current.transport !== s.transport || current.protocol!==s.protocol) return;
       S.editing = s;
-      S.tested = { url: s.url, auth: s.auth, via: s.via, transport: s.transport, tools: s.tools || [], info: s.info || null, err: s.err || '', okAt: s.okAt || 0, session: s.session || '' };
+      S.tested = { authType:s.authType, protocol:s.protocol, latency:s.latency, failures:s.failures, url: s.url, auth: s.auth, via: s.via, transport: s.transport, tools: s.tools || [], info: s.info || null, err: s.err || '', okAt: s.okAt || 0, session: s.session || '' };
       box = document.getElementById('cntest');
       if (!box) return;
       if (r.ok) {
         box.innerHTML = '<div class="cn-res ok"><b>' + svg(IC.ok) + '連上了 · ' + r.ms + ' ms</b>' +
           '<dl class="cn-dl"><dt>Server</dt><dd>' + esc(((r.info && r.info.name) || '（沒寫名字）') + ' ' + ((r.info && r.info.version) || '')) + '</dd><dt>協定版本</dt><dd class="mono">' + esc((r.info && r.info.proto) || '—') + '</dd><dt>能力</dt><dd>' + esc(((r.info && r.info.caps) || []).join('、') || '—') + '</dd><dt>工具</dt><dd>' + r.tools.length + ' 個</dd></dl>' +
+          (r.info?.excludedTools?'<p class="cn-note">已排除 '+r.info.excludedTools+' 個標頭宣告無效的工具</p>':'')+
           (r.tools.length ? '<ul class="cn-tl">' + r.tools.slice(0, 12).map(function (x) { return '<li><b class="mono">' + esc(x.name) + '</b><em class="cn-need">' + esc(needName(x)) + '</em></li>'; }).join('') + (r.tools.length > 12 ? '<li class="cn-note">還有 ' + (r.tools.length - 12) + ' 個</li>' : '') + '</ul>' : '') +
           '<p class="cn-note">按「' + (s.id ? '儲存' : '新增並測連線') + '」才會存起來。</p></div>';
       } else {
@@ -1050,17 +1108,18 @@
     if (S.page !== 'mcp') go('mcp'); else paint();
   }
   // 存好之後馬上測一次（Connect 原本的「儲存並測連線」）；表單裡剛測過、設定沒改就不用再測
-  function saveTest(s) {
+  async function saveTest(s) {
     var cur = M.server(s.id);
-    if (!cur || cur.url !== s.url || cur.via !== s.via || cur.auth !== s.auth || cur.transport !== s.transport) return;
-    ['tools', 'info', 'session', 'err', 'okAt'].forEach(function (k) { cur[k] = s[k]; });
-    M.putServer(cur);
+    if (!cur || cur.url !== s.url || cur.via !== s.via || cur.auth !== s.auth || cur.authType!==s.authType || cur.transport !== s.transport || cur.protocol!==s.protocol || cur.locked) return;
+    ['tools', 'info', 'session', 'err', 'okAt','latency','failures'].forEach(function (k) { cur[k] = s[k]; });
+    try{await M.saveSecure(cur);}catch(e){toast(e.message);return false;}
+    return true;
   }
   function quickTest(id, btn) {
     var s = M.server(id); if (!s) return;
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.innerHTML = svg(IC.spin, 'spin') + '測試中…'; }
-    testServer(s).then(function (r) {
-      saveTest(s);
+    testServer(s).then(async function (r) {
+      if(!await saveTest(s)){soft();return;}
       toast(r.ok ? '連上了，找到 ' + (r.tools || []).length + ' 個工具' : (r.err || '沒有連上'));
       soft();
     });
@@ -1070,7 +1129,8 @@
   RENDER.perm = function () {
     var p = M.perms(), on = 0;
     M.PERMS.forEach(function (x) { if (p[x.k]) on++; });
-    var h = '<p class="cn-lead">預設只開兩項唯讀的；會動到錢或會被別人看到的都關著。標有「每次確認」的項目開啟後，仍需逐次同意。</p>';
+    var h = '<div class="cn-callout"><div><b>裝置 MCP · '+(M.stopped()?'已停用':'運行中')+'</b><small>中斷裝置連線、停止工具與記憶存取。背景主機需在 Flow Studio 另行停用，已送出的操作無法撤回。</small></div><button class="cn-mini go" type="button" data-a="mcp-stop">'+(M.stopped()?'恢復使用':'緊急停用')+'</button></div>' +
+      '<p class="cn-lead">預設只開兩項唯讀的；會動到錢或會被別人看到的都關著。標有「每次確認」的項目開啟後，仍需逐次同意。</p>';
     h += '<div class="cn-count"><b class="wk-num">' + on + ' / ' + M.PERMS.length + '</b><small>已啟用</small></div><div class="cn-list">';
     M.PERMS.forEach(function (x) {
       h += '<button type="button" class="cn-row' + (x.risk === 2 ? ' risk' : '') + '" role="switch" data-a="perm" data-k="' + x.k + '" aria-checked="' + !!p[x.k] + '">' +
@@ -1120,7 +1180,7 @@
     var fl = flows(), tools = allTools();
     var run = S.flowRun;
     return '<p class="cn-lead">觸發條件 → 一串工具步驟。每一步都過權限與確認；隨時可以取消。定時觸發只有在這個 App 開著時才會跑（還沒有雲端排程）。</p>' +
-      '<button type="button" class="cn-btn cn-add" data-a="flow-new">' + svg(IC.plus) + '新增工作流</button>' +
+      '<a class="cn-studio" href="Flow.html">開啟 Flow Studio · 可視化編排</a><button type="button" class="cn-btn cn-add" data-a="flow-new">' + svg(IC.plus) + '新增工作流</button>' +
       (run ? '<div class="cn-run">' + (C ? C.render('progress', { title: run.name + (run.done ? (run.cancelled ? '（已取消）' : '（結束）') : '（執行中）'), steps: run.steps }, { source: '工作流 · 真實執行' }) : '') +
         '<div class="cn-acts">' + (run.done ? '<button type="button" class="cn-mini" data-a="run-clear">收起</button>' : '<button type="button" class="cn-mini warn" data-a="run-cancel">' + svg(IC.stop) + '取消執行</button>') + '</div>' + (run.err ? '<p class="cn-err">' + esc(run.err) + '</p>' : '') + '</div>' : '') +
       (fl.length ? fl.map(function (f) {
@@ -1558,6 +1618,7 @@
     paint(true);
   }
   function go(p, item) {
+    if(destination(p)){W.go(destination(p));return;}
     var n = norm(p);
     var same = S.page === n.p;
     S.page = n.p;
@@ -1580,6 +1641,7 @@
   }
   window.addEventListener('hashchange', function () {
     var n = norm(location.hash);
+    if(destination(n.p)){location.replace(destination(n.p));return;}
     var hc = n.p ? '#' + n.p + (n.item ? '/' + encodeURIComponent(n.item) : '') : '';
     if (hc !== location.hash) try { history.replaceState(history.state, '', location.pathname + location.search + hc); } catch (e) { /* 略過 */ }
     if (n.p !== S.page) { S.page = n.p; paint(); }
@@ -1635,7 +1697,19 @@
       var local = MARKET.find(function (m) { return m.id === 'qq-bot'; });
       openForm(Object.assign({ marketId: local.id }, local.preset)); return;
     }
+    if(a==='next-tool'||a==='prev-tool'){toolPage=Math.max(0,toolPage+(a==='next-tool'?1:-1));paint();return;}
+    if(a==='mcp-stop'){M.stop(!M.stopped());paint(true);toast(M.stopped()?'已停用裝置 MCP':'裝置 MCP 已恢復');return;}
+    if(a==='config-import'){importServers();return;}
+    if(a==='config-export'){exportServers();return;}
+    if(a==='vault-upgrade'){
+      var rows=M.servers().filter(function(s){return !s.vaultRef&&(s.auth||s.session||/[?#]/.test(s.url));});
+      if(!rows.length){toast('沒有需要轉移的舊憑證');return;}
+      el.disabled=true;
+      rows.reduce(function(p,s){return p.then(function(){return M.saveSecure(s);});},Promise.resolve()).then(function(){paint(true);toast('已加密 '+rows.length+' 台服務的憑證');},function(){el.disabled=false;toast('部分憑證無法加密，請檢查儲存空間');});
+      return;
+    }
     if (a === 'srv-new') { openForm({}); return; }
+    if (['srv-tog','srv-edit','srv-del','srv-qtest'].includes(a)&&M.server(sid)?.locked){toast('請使用原帳號及裝置解鎖。也可以另外新增服務。');return;}
     if (a === 'srv-edit') { closeSheet(); openForm(M.server(sid)); return; }
     if (a === 'srv-cancel') { S.editing = null; S.tested = null; paint(true); return; }
     if (a === 'srv-qtest') { quickTest(sid, el); return; }
@@ -1673,15 +1747,18 @@
       if (!s2.name) { toast('先填名字'); return; }
       if (s2.transport !== 'stdio') {
         var u = null; try { u = new URL(s2.url); } catch (er) { u = null; }
-        if (!u || !/^https?:$/.test(u.protocol)) { toast('填一個 https:// 開頭的網址'); return; }
+        if (!u || u.username || u.password || !(u.protocol==="https:" || (s2.via==="direct" && u.protocol==="http:" && /^(localhost|127\.0\.0\.1)$/.test(u.hostname)))) { toast('填一個 https:// 開頭的網址'); return; }
       }
       var missing = M.credentialError(s2); if (missing) { toast(missing); return; }
-      var fresh = !!(S.tested && S.tested.url === s2.url && S.tested.via === s2.via && S.tested.auth === s2.auth);
+      var fresh = !!(S.tested && S.tested.url === s2.url && S.tested.via === s2.via && S.tested.auth === s2.auth&&S.tested.authType===s2.authType&&S.tested.protocol===s2.protocol&&S.tested.transport===s2.transport);
       var isNew = !s2.id;
-      M.putServer(s2); S.editing = null; S.tested = null;
+      el.disabled=true;
+      M.saveSecure(s2).then(function(){
+      S.editing = null; S.tested = null;
       M.log({ kind: 'server', sid: s2.id, ok: true, note: (isNew ? '新增了「' : '改了「') + s2.name + '」' });
       paint(true); toast('已儲存');
       if (!fresh && s2.on && s2.transport !== 'stdio') quickTest(s2.id, null);
+      }).catch(function(e){el.disabled=false;toast(e.message||'儲存失敗');});
       return;
     }
     if (a === 'perm') {
@@ -1725,6 +1802,7 @@
     }
   }
   root.addEventListener('input', function (e) {
+    if (e.target.id === 'toolquery'){toolQuery=e.target.value;toolPage=0;document.getElementById('toolresults').innerHTML=explorerResults();return;}
     if (e.target.id === 'cnq') {
       S.q = e.target.value; var pos = e.target.selectionStart;
       paint(true);
@@ -1740,12 +1818,13 @@
   /* ---------- 開始 ---------- */
   if (C && !document.getElementById('wmc-css')) { var stl = document.createElement('style'); stl.id = 'wmc-css'; stl.textContent = C.css(); document.head.appendChild(stl); }
   var n0 = norm(location.hash);
+  if(destination(n0.p)){location.replace(destination(n0.p));return;}
   S.page = n0.p;
   // 舊的分頁名（#dev、#logs、#overview、#eats…）換成現在的，網址列與分享出去的連結都是新的
   try { var h0 = n0.p ? '#' + n0.p + (n0.item ? '/' + encodeURIComponent(n0.item) : '') : ''; if (h0 !== location.hash) history.replaceState(history.state, '', location.pathname + location.search + h0); } catch (e) { /* 略過 */ }
   paint();
   if (n0.item) openItem(n0.p, n0.item);
-  M.ready().then(function (r) {
+  Promise.resolve(window.WMCPVault && window.WMCPVault.ready).then(function(){return M.ready();}).then(function (r) {
     relay = r; soft();
     // 開著的 Server 進來時靜靜重問一次工具清單，才不會是舊的（連不上的方式就不試，免得把工具清單洗掉）
     M.servers().forEach(function (s, i) {
@@ -1753,7 +1832,7 @@
       if (s.via !== 'direct' && !r.ok) return;
       setTimeout(function () {
         var cur = M.server(s.id); if (!cur || !cur.on) return;
-        testServer(cur, { quiet: true }).then(function () { saveTest(cur); soft(); });
+        testServer(cur, { quiet: true }).then(async function () { await saveTest(cur); soft(); });
       }, 500 + i * 300);
     });
   });

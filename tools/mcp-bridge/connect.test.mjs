@@ -48,7 +48,7 @@ try {
     }
     if (url.origin !== origin || url.pathname.startsWith('/api/')) return route.abort();
     const path = fileURLToPath(new URL('../..' + url.pathname, import.meta.url));
-    return existsSync(path) ? route.fulfill({path}) : route.fulfill({status:404});
+    return existsSync(path) ? route.fulfill({path, ...(path.endsWith('.mjs') ? {contentType:'text/javascript'} : {})}) : route.fulfill({status:404});
   });
   await page.goto(origin + '/os/Connect.html#market');
   await $('#mk-mcd-mcp').waitFor();
@@ -113,6 +113,18 @@ try {
   assert.equal(await $('.cn-mk').count(), 1);
   await shot('xiaohongshu');
   await go('mcp');
+  // 官方 QQ 的 MCP 入口與 Flow Studio 共存，AppSecret 不得送去握手或被存為記憶來源。
+  await click('#cnview [data-p=qq]');
+  await click('[data-a=qq-mcp]');
+  assert.equal(await $('#cnsf [name=authType]').inputValue(), 'bearer');
+  assert.equal(await $('#cnsf [name=memSrc]').isDisabled(), true);
+  assert.equal(await $('#cnsf [name=memWrite]').isDisabled(), true);
+  const beforeQQ = requests.length;
+  await $('#cnsf [name=auth]').fill('not-an-mcp-token');
+  await click('[data-a=srv-test]');
+  assert.equal(await $('#cnsf [name=auth]').inputValue(), '');
+  assert.equal(requests.length, beforeQQ);
+  await click('[data-a=srv-cancel]');
   for (const id of ['mcd-mcp', 'didi', 'xiaohongshu']) {
     const sid = await page.evaluate(id => WMCP.servers().find(s => s.marketId === id).id, id);
     await click('.cn-mcp [data-a=srv-edit][data-sid="' + sid + '"]');
@@ -199,6 +211,10 @@ try {
   }
   // 聊天裡的角色預設看不到 QQBot。單獨授權傳訊後，確認卡仍應完整顯示長訊息。
   await page.setViewportSize({width:390, height:844});
+  // 私聊工具要核對對話成員和訊息 ID，拒絕後只回報本次沒做。
+  await page.route(origin + '/api/characters', r => r.fulfill({ json: [{id:'test', name:'測試角色'}] }));
+  await page.route(origin + '/api/conversations', r => r.fulfill({ json: [{id:'test', type:'direct', members:['test']}] }));
+  await page.route(origin + '/api/conversations/test/action', r => r.fulfill({ json: {} }));
   await page.addScriptTag({url: origin + '/os/mcp-agent.js'});
   const message = '測試私訊'.repeat(50) + '最後一行';
   const available = await page.evaluate(text => {
@@ -207,12 +223,16 @@ try {
     const before = tools();
     WMCP.role.setLevel('test', s.id, s.tools.find(t => t.name === 'send_qqbot_message'), 3);
     const args = JSON.stringify({user_id:'54321', text});
-    YWMcpAgent.handleMessage({sender:'test', conversationId:'test', content:'[[工具 伺服器=' + s.name + ' 名稱=send_qqbot_message 參數=' + args + ']]'});
+    YWMcpAgent.handleMessage({id:'qq-confirm-1', sender:'test', conversationId:'test', content:'[[工具 伺服器=' + s.name + ' 名稱=send_qqbot_message 參數=' + args + ']]'});
     return [before, tools()];
   }, message);
   assert.deepEqual(available, [[], ['send_qqbot_message']]);
   assert.equal(JSON.parse(await $('.ywm-pre').innerText()).text, message);
+  const response = page.waitForResponse(origin + '/api/conversations/test/action');
   await click('.ywm-act [data-a=no]');
+  const denied = (await response).request().postDataJSON();
+  assert.equal(denied.expectedCharacter, 'test');
+  assert.doesNotMatch(JSON.stringify(denied), /測試私訊|最後一行|54321/);
   assert.equal(calls().length, 5);
   assert.deepEqual(errors, []);
   console.log('工具市集 10 份設定、Cline、憑證、工具探索、逐次確認、QR 顯示與版面測試通過。');

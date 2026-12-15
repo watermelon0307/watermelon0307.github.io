@@ -181,7 +181,7 @@ const cors = (req) => ({
   'Access-Control-Allow-Origin': req.headers.origin || '*',
   'Vary': 'Origin',
   'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'authorization, content-type, mcp-session-id, mcp-protocol-version',
+  'Access-Control-Allow-Headers': 'authorization, content-type, mcp-session-id, mcp-protocol-version, mcp-method, mcp-name',
   'Access-Control-Expose-Headers': 'mcp-session-id'
 });
 const json = (res, code, h, obj) => { res.writeHead(code, { ...h, 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
@@ -197,6 +197,12 @@ const srv = http.createServer((req, res) => {
   req.on('end', async () => {
     if (tooBig) { json(res, 413, h, { jsonrpc: '2.0', id: null, error: { code: -32600, message: '請求太大（上限 4 MB）' } }); return; }
     let rpc; try { rpc = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { json(res, 400, h, { jsonrpc: '2.0', id: null, error: { code: -32700, message: '不是 JSON' } }); return; }
+    // This legacy bridge owns one initialized stdio session. Explicitly
+    // advertise an unsupported discovery request so dual-era clients negotiate.
+    if (rpc?.method === 'server/discover') {
+      json(res, 400, h, {jsonrpc:'2.0',id:rpc.id,error:{code:-32601,message:'Legacy MCP bridge: use initialize'}});
+      return;
+    }
     const ac = new AbortController();
     res.on('close', () => { if (!res.writableEnded) ac.abort(); });
     const out = await handle(rpc, ac.signal);

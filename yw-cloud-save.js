@@ -27,10 +27,10 @@
   const K_REC = 'warmth.cloud.sync', K_ACT = 'warmth.cloud.act', K_NOTE = 'warmth.cloud.note';          // 每個身分自己的
   // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）、
   // 網易雲的登入通行證（warmth.ncm.auth，整個值就是憑證）
-  const EXCL = /^(warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  const EXCL = /^(yw_mcp_agent_v1$|warmth\.mcp\.calls$|warmth\.connect\.(?:log|tasks)$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
-    'warmth.connect.servers': { list: true, fields: ['auth', 'session'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
+    'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
     'warmth.ocr': { fields: ['key'] },                             // 讀字用的 Google Vision／Gemini 金鑰（os/ocr.js）
     'warmth.ncm.cloud': { fields: ['token'] },                     // 網易雲雲端播放器的鑰匙 MUSIC_SECRET（warmth-os.js）
     'warmth.sing.server': { fields: ['token'] },                   // 自己架的唱歌服務的密碼（os/sing-client.js）；網址照常同步
@@ -273,7 +273,18 @@
   }
   function pipe(bytes, Stream) { return new Response(new Blob([bytes]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
   function isShared(k) { const I = W.YWIdn; return I && typeof I.shared === 'function' ? !!I.shared(k) : SHARED_FALLBACK.test(k); }
-  function lsKeys() { const a = []; let n = 0; try { n = localStorage.length; } catch (e) { n = 0; } for (let i = 0; i < n; i++) { const k = localStorage.key(i); if (k != null && !isShared(k) && !EXCL.test(k)) a.push(k); } return a.sort(); }
+  function physicalKey(k) { return W.WMCPVault?.physicalKey ? W.WMCPVault.physicalKey(k) : k; }
+  function lsKeys() {
+    const a = []; let n = 0;
+    try { n = localStorage.length; } catch (e) { return a; }
+    for (let i = 0; i < n; i++) {
+      const raw = localStorage.key(i);
+      if (raw == null) continue;
+      const k = W.WMCPVault?.logicalKey ? W.WMCPVault.logicalKey(raw) : raw;
+      if (k != null && !isShared(k) && !EXCL.test(k)) a.push(k);
+    }
+    return a.sort();
+  }
   // 滴滴的 key、百度的 ak 等留空，方便另一台在原來的欄位重填。逐項處理也能認出重複或經過編碼的參數名。
   function mcpPublicUrl(raw) {
     if (!raw || typeof raw !== 'string') return '';
@@ -298,7 +309,7 @@
         // 同一個 id 可能已經改連別處。端點或傳輸方式變更時，不把這台的憑證帶過去。
         const url = mcpPublicUrl(y.url);
         if (!m || !url || mcpPublicUrl(m.url) !== url || (m.via || 'relay') !== (y.via || 'relay') ||
-            (m.transport || 'http') !== (y.transport || 'http')) m = null;
+            (m.transport || 'http') !== (y.transport || 'http') || m.authType !== y.authType) m = null;
         y.url = m ? m.url : url;
       }
       d.fields.forEach(function (f) { if (isObj(m) && m[f] != null && m[f] !== '') y[f] = m[f]; else delete y[f]; });
@@ -309,7 +320,7 @@
     const byId = new Map(); (Array.isArray(mine) ? mine : []).forEach(function (m) { if (isObj(m) && m.id != null) byId.set(String(m.id), m); });
     return JSON.stringify(o.map(function (x) { return put(x, isObj(x) && x.id != null ? byId.get(String(x.id)) : null); }));
   }
-  function secretMine(k) { if (!SECRET[k]) return null; try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } }
+  function secretMine(k) { if (!SECRET[k]) return null; try { return JSON.parse(lsGet(physicalKey(k)) || 'null'); } catch (e) { return null; } }
   // 已提交的角色設定及版本可備份。編輯中的本機草稿永不輸出，也不接受舊備份的草稿。
   function characterSources(value, localValue) {
     const records = value ? JSON.parse(value) : {};
@@ -331,7 +342,7 @@
   function lsExport() {
     const o = {};
     lsKeys().forEach(function (k) {
-      const value = lsGet(k);
+      const value = lsGet(physicalKey(k));
       const v = k === 'warmth.char.src' ? characterSources(value) : secretFix(k,value,null);
       if (v != null) o[k] = v;
     });
@@ -341,16 +352,16 @@
     const changes = [];
     for (const key of lsKeys()) {
       if (!Object.hasOwn(o, key)) {
-        const previous = localStorage.getItem(key);
+        const previous = localStorage.getItem(physicalKey(key));
         const next = key === 'warmth.char.src' ? characterSources(null,previous) : null;
-        if (previous !== next) changes.push([key,previous,next]);
+        if (previous !== next) changes.push([physicalKey(key),previous,next]);
       }
     }
     for (const [key, value] of Object.entries(o)) {
       if (isShared(key) || EXCL.test(key) || typeof value !== 'string') continue;
-      const previous = localStorage.getItem(key);
+      const previous = localStorage.getItem(physicalKey(key));
       const next = key === 'warmth.char.src' ? characterSources(value, previous) : secretFix(key, value, secretMine(key));
-      if (next !== null && next !== previous) changes.push([key, previous, next]);
+      if (next !== null && next !== previous) changes.push([physicalKey(key), previous, next]);
     }
     const write = (key, value) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
     let applied = 0;

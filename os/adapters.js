@@ -190,7 +190,7 @@
           out = base({ from: 'sys', xk: 'choice', text: '［選項卡］' + String(act.q || ''), choice: { q: String(act.q || ''), opts: Array.isArray(act.opts) ? act.opts.map(String).slice(0, 6) : [], multi: !!act.multi, st: String(act.st || 'open'), picked: Array.isArray(act.picked) ? act.picked : [], other: String(act.other || '') } });
         } else if (ty === 'checkin') {
           out = base({ from: 'sys', text: '今天打卡了' + ((act.n | 0) > 1 ? ' · 連續 ' + (act.n | 0) + ' 天' : ''), icon: 'care' });
-        } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed') {
+        } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed' || ty === 'flow') {
           out = base({ card: Object.assign({}, act, { kind: ty, content: text, song: meta.song || null }) });
         } else out = base({ from: 'sys', text: text });
         break;
@@ -253,6 +253,27 @@
   //   心象美術館 → 記憶館第七座展廳；辯論社 → 圓桌會議第五個分頁。
   //   存過的排列會自己濾掉不見的 App（loadLay 只留 A 裡有的），所以重排一次就好；要比其他主畫面轉接器先跑。
   // ============================================================
+  // Flow Studio is opt-in in the normal widget library. Keep project names
+  // and IDs out of the home-screen layout and sync payload.
+  W.adapt('Home', function(inst){
+    if(!inst || !inst.WT || !Array.isArray(inst.WORDER) || typeof inst.wVM!=='function'||inst.WT.flow)return;
+    inst.WT.flow=['Flow Studio','s','預覽並啟動釘選的工作流','M3 3h6v6H3zM15 15h6v6h-6zM9 6h6q3 0 3 3v6','#377EF5','Flow.html#launch'];
+    inst.WORDER=inst.WORDER.concat('flow');
+    var original=inst.wVM;
+    inst.wVM=function(x){
+      var view=original.apply(this,arguments);
+      if(x.k==='flow'){
+        view.isQuote=true;
+        view.qt={text:'Flow Studio'};
+        view.aria='Flow Studio，預覽釘選的工作流';
+      }
+      return view;
+    };
+    var css=document.createElement('style');
+    css.textContent='.wk-flow .wqt{display:flex;flex-direction:column;gap:6px;font-size:17px;font-weight:700;line-height:1.15}.wk-flow .wqt::before{content:"";display:block;width:36px;height:36px;border-radius:13px;background:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 36 36\'%3E%3Cpath d=\'M8 8h7v7H8zM21 21h7v7h-7zM15 11.5h6q3.5 0 3.5 3.5v6M11.5 15v6q0 3.5 3.5 3.5h6\' stroke=\'white\' stroke-width=\'2\' fill=\'none\' stroke-linejoin=\'round\'/%3E%3C/svg%3E") center/cover,linear-gradient(128deg,#3488ff,#2960e8) center/cover;box-shadow:0 5px 15px #236cf531}.wk-flow .wqt::after{content:"啟動工作流  ›";font-size:12px;font-weight:500;opacity:.8}';
+    document.head.appendChild(css);
+  });
+
   var HOME_MERGED = { tycoon: 'boardclub', werewolf: 'boardclub', store: 'wallet', gallery: 'memory', debate: 'roundtable' };
   W.adapt('Home', function (inst) {
     if (!inst || !inst.A) return;
