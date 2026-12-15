@@ -85,6 +85,7 @@ export class ModelGateway {
   policy(n: any, c: any, tools: any[]) {
     const cfg = c || n.config
     check(modes.includes(n.type) && cfg.provider === n.config.provider, '不允許動態切換模型')
+    check(!cfg.wallet, '官方錢包僅在餘溫裝置模式逐次核准')
     const spec = this.provider(cfg.provider)
     check(
       typeof cfg.prompt === 'string' && cfg.prompt.trim() && cfg.prompt.length <= 5000,

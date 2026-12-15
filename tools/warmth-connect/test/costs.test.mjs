@@ -62,3 +62,19 @@ test('plan forecast uses the declared per-node estimates without charging or cou
   assert.equal(g.budget, 0)
   for (const bad of [0, 0.5, -1, Number.MAX_SAFE_INTEGER]) assert.throws(() => forecast(g, bad))
 })
+
+test('real receipt is counted separately from the ceiling and never exported as spending authority', async () => {
+  const { portable } = await import('../../../os/flow/skills.mjs')
+  const g = chain('wallet', 'model', 'output')
+  g.nodes[1].config.wallet = 'minimal'
+  g.nodes[1].config.cost = 45
+  assert.equal(portable(g).nodes[1].config.wallet, undefined)
+  const b = { limit: 100 }
+  const tag = reserve(b, config(), now).last
+  recordUsage(b, tag, { status: 'Failed', receipt: { amount: 45, ref: 'private' } })
+  const report = modelReport(b, 1, now)
+  assert.equal(report.total.charged, 45)
+  assert.equal(report.total.reserved, 100)
+  assert.equal(report.total.receipts, 1)
+  assert.doesNotMatch(JSON.stringify(report), /private/)
+})

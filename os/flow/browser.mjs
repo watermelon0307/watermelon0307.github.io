@@ -22,7 +22,8 @@ export async function api(path, signal, body) {
       : {}),
   })
   const data = await r.json().catch(() => null)
-  check(r.ok && data, data?.error || '請在 WARMTH OS 登入並開啟這個功能')
+  if (!r.ok || !data)
+    throw Object.assign(Error(data?.error || '請在 WARMTH OS 登入並開啟這個功能'), { receipt: data?.receipt })
   return data
 }
 function source(c) {
@@ -86,7 +87,15 @@ function policy(n, g, c) {
   }
   if (['model', 'character', 'planner'].includes(n.type)) {
     check(cfg.provider === n.config.provider, '不允許動態切換提供者')
-    check(cfg.cost >= 100 && cfg.cost === n.config.cost, '每次模型估算至少 100 虹幣')
+    check(
+      cfg.wallet === n.config.wallet && cfg.cost === n.config.cost && cfg.cost >= (cfg.wallet ? 1 : 100),
+      '請檢查模型費率及預留金額',
+    )
+    if (cfg.wallet && cfg.destination)
+      check(
+        cfg.destination.rate?.id === cfg.wallet && cfg.destination.rate?.rc === cfg.cost,
+        '官方費率已變更',
+      )
     if (n.type === 'planner') planPrompt(cfg)
     return {
       confirm:
@@ -97,7 +106,9 @@ function policy(n, g, c) {
         (c?.destination?.host || '') +
         ' · 預留 ' +
         cfg.cost +
-        ' 虹幣估算額度，實際費率依模型而定',
+        (cfg.wallet
+          ? ' 虹幣 · 官方錢包將預扣此上限，按回覆字數結算。若格式不符，仍可能收費。'
+          : ' 虹幣估算額度，實際費率依模型而定'),
     }
   }
   if (n.type === 'sendDevice') throw Error('傳送到裝置需要背景主機')
@@ -161,7 +172,18 @@ async function execute(n, c, env, g, signal) {
     case 'model':
     case 'character':
     case 'planner': {
+      let paymentId
+      if (c.wallet) {
+        const material = new TextEncoder().encode(JSON.stringify([env.workflow.run_id, n.id]))
+        paymentId =
+          'wf' +
+          Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', material)).slice(0, 16), (v) =>
+            v.toString(16).padStart(2, '0'),
+          ).join('')
+        check(currentOwner() && c.destination.rate?.rc === c.cost, '登入或費率已變更')
+      }
       const result = await api('flow/generate', signal, {
+        ...(paymentId ? { paymentId, wallet: c.wallet, cost: c.cost, confirmed: true } : {}),
         character: n.type === 'character' ? c.actor || g.character : '',
         prompt: n.type === 'planner' ? planPrompt(c) : modelTask(c),
         input: env.input,
@@ -170,8 +192,19 @@ async function execute(n, c, env, g, signal) {
         temperature: c.temperature,
         maxTokens: c.maxTokens,
       })
-      if (n.type === 'planner')
-        return { kind: 'plan', model: result.model, graph: parsePlan(result.answer, c, tools(M)) }
+      if (n.type === 'planner') {
+        try {
+          return {
+            kind: 'plan',
+            model: result.model,
+            usage: result.usage,
+            receipt: result.receipt,
+            graph: parsePlan(result.answer, c, tools(M)),
+          }
+        } catch (error) {
+          throw Object.assign(error, { receipt: result.receipt })
+        }
+      }
       return result
     }
     case 'plans':
@@ -236,7 +269,12 @@ function wake() {
   timer = setTimeout(tick, 40)
 }
 function modelSpec(n, c, g) {
-  return { character: n.type === 'character' ? c.actor || g.character : '', provider: c.provider }
+  return {
+    character: n.type === 'character' ? c.actor || g.character : '',
+    provider: c.provider,
+    wallet: c.wallet,
+    cost: c.cost,
+  }
 }
 async function prepare(n, c, g) {
   const quote = await api('flow/quote', AbortSignal.timeout(10000), { ...modelSpec(n, c, g), preview: true })

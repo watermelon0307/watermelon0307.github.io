@@ -16,6 +16,8 @@
 
 資料庫遷移（`supabase/migrations/`）：12/04 之後的幾份提交裡寫著「還沒套用到正式庫」，用第 4 步的 dry-run 可以看到還差哪些。
 
+2026-12-15 更新　MCP 轉送已[單獨部署並驗證登入限制](https://github.com/watermelon0307/watermelon0307.github.io/actions/runs/49495318868)。公用 Flow Studio 使用[獨立的背景服務流程](../warmth-connect-flow.md#公用雲端任務)，不需要向使用者分發本機主機密鑰。
+
 ## 1. 給 GitHub 一把 Supabase 權杖（只做一次）
 
 1. 打開 <https://supabase.com/dashboard/account/tokens> → **Generate new token**，名字寫「GitHub 部署」。

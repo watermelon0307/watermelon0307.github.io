@@ -668,6 +668,16 @@ export class Runtime {
                           ),
                         ])
                       : executeLocal(n.type, c, env)
+                if (c.wallet && isModelNode(n)) {
+                  check(
+                    c.destination?.source === 'warmth' &&
+                      /^wf[a-f0-9]{32}$/.test(output?.receipt?.ref) &&
+                      limited(output.receipt.amount, 1, c.cost),
+                    '請核對錢包紀錄',
+                  )
+                  state.receipt = output.receipt
+                  delete output.receipt
+                }
                 check(output !== undefined && size(output) <= 131072, '輸出為空或超出 128 KB')
                 if (
                   isModelNode(n) &&
@@ -687,6 +697,14 @@ export class Runtime {
               }
             }
           } catch (e) {
+            if (
+              c.wallet &&
+              isModelNode(n) &&
+              c.destination?.source === 'warmth' &&
+              /^wf[a-f0-9]{32}$/.test(e.receipt?.ref) &&
+              limited(e.receipt.amount, 1, c.cost)
+            )
+              state.receipt = { amount: e.receipt.amount, ref: e.receipt.ref }
             state.error = String(e.message || '執行失敗').slice(0, 240)
             state.uncertain = dispatched && irreversible.has(n.type)
             state.status = outgoing.get(id).some((e) => e.when === 'error') ? 'Handled' : 'Failed'

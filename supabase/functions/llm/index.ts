@@ -587,7 +587,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const allowed = (o: string) => originOk(o, siteList(get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
-    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, x-admin-name, x-warmth-device", "Access-Control-Expose-Headers": "x-should-retry, x-warmth-fallback, x-warmth-voice-coins, x-warmth-voice-rc, x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins, x-warmth-src, x-warmth-pack, x-warmth-settle", "Access-Control-Max-Age": "86400" };
+    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, x-admin-name, x-warmth-device", "Access-Control-Expose-Headers": "x-should-retry, x-warmth-fallback, x-warmth-voice-coins, x-warmth-voice-rc, x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins, x-warmth-src, x-warmth-pack, x-warmth-settle, x-warmth-flow", "Access-Control-Max-Age": "86400" };
     if (allowed(o)) h["Access-Control-Allow-Origin"] = o;
     return h;
   }
@@ -656,8 +656,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   type Caps = { day_cny: number; month_cny: number; day_rc: number; minor: boolean };
   const capNum = (x: unknown) => { const n = Math.floor(Number(x)); return n > 0 ? Math.min(n, 10_000_000) : 0; };
   const looser = (a: number, b: number) => (a === 0 ? Infinity : a) > (b === 0 ? Infinity : b);   // a 比 b 寬鬆
-  async function capsOf(uid: string): Promise<{ caps: Caps; pending: Partial<Caps> | null; pendingAt: number | null }> {
+  async function capsOf(uid: string, strict = false): Promise<{ caps: Caps; pending: Partial<Caps> | null; pendingAt: number | null }> {
     const rows = await db("warmth_caps?user_id=eq." + uid + "&select=caps,pending,pending_at").catch(() => null);
+    if (strict && !Array.isArray(rows)) throw Error("caps unavailable");
     const row = rows && rows[0];
     let caps: Caps = { day_cny: 0, month_cny: 0, day_rc: 0, minor: false, ...(row && row.caps || {}) };
     let pending = row && row.pending || null, at = row && row.pending_at ? Date.parse(row.pending_at) : 0;
@@ -954,6 +955,16 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (!body || !Array.isArray(body.messages) || !body.messages.length) return oaiErr(req, 400, "bad_request", "沒有訊息內容");
     const w = body.warmth || {};
     delete body.warmth;
+    // Explicit wallet mode, separate from legacy background quota and automatic chat settings.
+    const paidFlow = w.k === "flow-paid";
+    if (paidFlow && (w.p !== "chat" || w.pay !== "once" || w.owner !== who.uid ||
+        typeof w.id !== "string" || !/^wf[a-f0-9]{32}$/.test(w.id) ||
+        typeof w.len !== "string" || !Object.hasOwn(LEN,w.len) || LEN[w.len].rc !== w.ceiling ||
+        body.stream !== false || body.model === "warmth-advanced" ||
+        !Number.isInteger(body.max_tokens) || body.max_tokens < 1 || body.max_tokens > 2048 ||
+        body.messages.some((m:any)=>!m || typeof m.content !== "string") ||
+        Object.keys(body).some(k=>!["messages","model","temperature","max_tokens","stream"].includes(k))))
+      return oaiErr(req,409,"flow_quote","工作流帳號、授權或費率已變更，請重新確認",{},{"x-should-retry":"false"});
     const LC = await llmConf();
     const wantAdv = body.model === "warmth-advanced" && !!LC.adv;
     const P = await planOf(who.uid);
@@ -962,7 +973,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     let cat = catOf(w, adv);
     // 一對一聊天才用「聊天長度」（背景工作要照 App 原本的格式回，不能改長度）
     const k = String(w.k || ""), talk = cat === "chat" || cat === "adv";
-    const lm: Len | null = talk && (k === "chat" || (!k && String(w.p || "") === "chat")) ? (LEN[String(w.len || "")] || LEN.daily) : null;
+    const lm: Len | null = talk && (paidFlow || k === "chat" || (!k && String(w.p || "") === "chat")) ? (LEN[String(w.len || "")] || LEN.daily) : null;
     const { cost: base, image } = costOf(body);
     let cost = talk ? base : 1;                                         // 背景工作一次算 1 次
     if (lm) cost = lenPoints(lm) + (image ? 1 : 0);                     // 選了聊天長度：先預扣這個長度上限的次數，寫完照實際字數結算
@@ -979,15 +990,16 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     let hold = 0, holdRef = "", left: number | null = null;              // 這次用虹幣付：預扣多少、扣款編號、扣完剩多少
     // 計費方式（Secrets 的 WARMTH_CHAT_BILLING）：填 coins＝一對一聊天每句直接扣虹幣（先預扣、照實際字數退回多的）；
     // 虹幣不夠時退回用每日額度／額外對話包；沒填＝原本的規則（先用額度，用完才問要不要用虹幣）
-    const coinsFirst = get("WARMTH_CHAT_BILLING") === "coins" && !!lm && cat === "chat";
+    const coinsFirst = (paidFlow || get("WARMTH_CHAT_BILLING") === "coins") && !!lm && cat === "chat";
     let r: any = null;
     // 已經處理過的編號只能沿用原交易；無法確認重送資格時停止。
     let reused = false;
     if (coinsFirst && lm) {
-      const C0 = await capsOf(who.uid);
-      holdRef = "chat:" + charge;
-      const sp0 = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C0.caps.day_rc || null, p_since: dayStartIso() }).catch((e: any) => { console.error("[llm] coins-first", Number(e?.http) || 0); return null; });
+      const C0 = await capsOf(who.uid, paidFlow);
+      holdRef = (paidFlow ? "flow:" : "chat:") + charge;
+      const sp0 = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: (paidFlow ? "Flow Studio · " : "") + lm.name, p_cap: C0.caps.day_rc || null, p_since: dayStartIso() }).catch((e: any) => { console.error("[llm] coins-first", Number(e?.http) || 0); return null; });
       if (typeof sp0?.ok !== "boolean") return oaiErr(req, 503, "billing_unknown", "暫時無法確認扣款，請先查看交易紀錄", {}, { "x-should-retry": "false" });
+      if (paidFlow && sp0.dup) return oaiErr(req,409,"flow_duplicate","已受理此工作流步驟，請核對交易紀錄",{},{"x-should-retry":"false"});
       if (sp0.ok) {
         const u0 = await usageOf(who.uid, P.bucket).catch(() => ({} as Record<string, number>));
         hold = sp0.dup ? 0 : lm.rc; left = Number(sp0.coins); reused = !!sp0.dup;
@@ -1053,7 +1065,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const up: any = { ...body, model: adv ? LC.adv : core && !adv ? core.model : LC.basic, messages: [{ role: "system", content: core && !adv ? brandOf(core.name) : BRAND }, ...msgs] };
     const pubModel = adv ? "warmth-advanced" : core ? core.id : "warmth-basic";
     if (up.reasoning_effort === undefined && effort !== "off") up.reasoning_effort = effort;
-    if (lm) { const key = typeof up.max_completion_tokens === "number" ? "max_completion_tokens" : "max_tokens"; delete up.max_tokens; delete up.max_completion_tokens; up[key] = maxTok; }   // 選了長度：照長度給
+    if (lm && !paidFlow) { const key = typeof up.max_completion_tokens === "number" ? "max_completion_tokens" : "max_tokens"; delete up.max_tokens; delete up.max_completion_tokens; up[key] = maxTok; }   // 選了長度：照長度給
     else {
       for (const k2 of ["max_tokens", "max_completion_tokens"]) if (typeof up[k2] === "number") up[k2] = Math.min(up[k2], maxTok);
       if (up.max_tokens === undefined && up.max_completion_tokens === undefined) up.max_tokens = maxTok;
@@ -1116,6 +1128,26 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (back > 0) { const rf = await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: holdRef, p_amount: back, p_note: chars ? `照實際字數結算（${chars} 字，${due} 虹幣）` : "沒有回覆，退回" }); if (rf && rf.coins != null) coins = Number(rf.coins); }
       return { due, coins };
     };
+    if (paidFlow) {
+      // A receipt is valid only after the ledger acknowledges any required refund.
+      let txt = "", chars = 0;
+      try {
+        txt = await res.text();
+        const content = JSON.parse(txt)?.choices?.[0]?.message?.content;
+        if (typeof content === "string") chars = [...content.replace(/\s+/g,"")].length;
+      } catch { /* empty or unusable upstream output is fully refundable */ }
+      const due = rcFor(chars,hold), back = hold - due;
+      if (back) {
+        const rf = await rpc("warmth_coins_refund",{p_user:who.uid,p_ref:holdRef,p_amount:back,p_note:"Flow Studio · 照實際回覆長度結算"}).catch(()=>null);
+        if (!rf?.ok || Number(rf.refunded)!==back) return oaiErr(req,503,"flow_unsettled","交易待核對，請查看錢包紀錄",{},{"x-should-retry":"false"});
+        h["x-warmth-coins"]=String(rf.coins);
+      }
+      if (!chars) return oaiErr(req,502,"flow_empty","沒有有效回覆，預扣已退回",{},{"x-should-retry":"false"});
+      h["x-warmth-rc"]=String(due);
+      h["x-warmth-flow"]=w.id;
+      h["Content-Type"]="application/json";
+      return new Response(hideModel(txt,pubModel),{status:200,headers:h});
+    }
     if (/event-stream/.test(h["Content-Type"]) && res.body) {
       // 串流最後補一行註解（SSE 的 : 開頭，App 會略過）：這句實際扣了多少、剩多少
       return new Response(meter(masked(res.body, pubModel), async (chars) => { const s2 = await settle(chars); return `: warmth-rc ${s2.due} ${s2.coins ?? ""}\n\n`; }), { status: 200, headers: h });
@@ -2540,7 +2572,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const ready = llmReady();
     try {
       if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, voice: !!get("WARMTH_ELEVEN_KEY"), adv: !!(await llmConf()).adv, cores: coreList(), v: VERSION });
-      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, lens: LENS, lenCost: LEN_COST, coinPerReply: COIN_PER_REPLY, callRc: CALL_RC_PER_MIN, callRates: CALL_RC, qpacks: QPACKS, monthDays: MONTH_DAYS, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), welcomeGift: welcomeGift(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
+      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, flowBilling: 1, lens: LENS, lenCost: LEN_COST, coinPerReply: COIN_PER_REPLY, callRc: CALL_RC_PER_MIN, callRates: CALL_RC, qpacks: QPACKS, monthDays: MONTH_DAYS, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), welcomeGift: welcomeGift(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
       if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", name: "餘溫模型", object: "model", owned_by: "warmth" }, ...coreList().map((k) => ({ id: k, name: CORES[k].name, object: "model", owned_by: "warmth" })), ...((await llmConf()).adv ? [{ id: "warmth-advanced", name: "餘溫模型（進階）", object: "model", owned_by: "warmth" }] : [])] });
 
       if (req.method === "POST" && path === "/stripe-webhook") return await stripeHook(req);

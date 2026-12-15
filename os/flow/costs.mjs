@@ -54,6 +54,10 @@ export function recordUsage(b, tag, state) {
   if (!row || row.completed + row.failed >= row.attempts) return b
   if (state.status === 'Completed') row.completed++
   else row.failed++
+  if (tag.source === 'warmth' && validAmount(state.receipt?.amount)) {
+    row.charged = (row.charged || 0) + state.receipt.amount
+    row.receipts = (row.receipts || 0) + 1
+  }
   const u = state.usage
   if (
     validAmount(u?.input) &&
@@ -76,6 +80,12 @@ export function modelReport(b, days = 30, ms = Date.now()) {
     const key = JSON.stringify([row.source, row.model])
     if (!groups.has(key)) groups.set(key, { source: row.source, model: row.model, ...zero() })
     const group = groups.get(key)
+    for (const field of ['charged', 'receipts']) {
+      if (!row[field]) continue
+      check(validAmount(row[field]) && validAmount((total[field] || 0) + row[field]), '實收金額無效')
+      group[field] = (group[field] || 0) + row[field]
+      total[field] = (total[field] || 0) + row[field]
+    }
     for (const field of fields) {
       check(validAmount(row[field]) && validAmount(total[field] + row[field]), '用量統計超出範圍')
       group[field] += row[field]

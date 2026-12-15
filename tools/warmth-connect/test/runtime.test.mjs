@@ -823,3 +823,40 @@ test('AI cannot inject an RPC argument, choose an undeclared ID or exceed the pu
     assert.equal(r.usage.toolCalls, 0)
   }
 })
+
+test('wallet receipts stay in the trace, approval precedes any charge, preflight blocks low balances', async () => {
+  const g = chain('wallet', 'model', 'output')
+  const n = g.nodes[1]
+  n.config.wallet = 'daily'
+  g.budget = 100
+  let blocked = true,
+    calls = 0
+  const { rt, db, run, tick } = setup({
+    prepare: (_, c) => ({
+      ...c,
+      destination: { source: 'warmth', model: 'official', rate: { id: 'daily', rc: 100 } },
+    }),
+    policy: (node) => (node.type === 'model' ? { confirm: 'charge' } : {}),
+    preflight: () => (blocked ? 'insufficient' : ''),
+    invoke: () => {
+      calls++
+      return { answer: 'hello', receipt: { amount: 45, ref: 'wf' + 'b'.repeat(32) } }
+    },
+  })
+  db.change('settings', 'budget', () => ({ limit: 100 }))
+  await run(g)
+  assert.equal((await tick(3)).status, 'WaitingApproval')
+  assert.equal(calls, 0)
+  await rt.control('r', 'approve', n.id)
+  assert.equal((await tick(2)).status, 'Paused')
+  assert.equal(calls, 0)
+  assert.equal(db.get('settings', 'budget').used, undefined)
+  blocked = false
+  await rt.control('r', 'resume')
+  const result = await tick(4)
+  assert.equal(result.status, 'Completed')
+  assert.equal(result.steps[n.id].receipt.amount, 45)
+  assert.equal(result.steps[g.nodes[2].id].output.receipt, undefined)
+  assert.equal(db.get('settings', 'budget').ledger[0].charged, 45)
+  assert.equal(calls, 1)
+})

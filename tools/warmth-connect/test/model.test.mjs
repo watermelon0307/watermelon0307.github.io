@@ -61,6 +61,7 @@ function routes() {
     URL,
     A: { llm: registry, db: {}, data: { tuning: { usage: {} } } },
     YWOfficial: official,
+    fetch: (...args) => official.fetchTest(...args),
     zA: (_, id) => (id === 'actor' ? ch : null),
     LAA: (s) => s.length,
     ywPM: () => ({ secrets: (text) => ({ hard: text.includes('secret-value'), kinds: [] }) }),
@@ -260,4 +261,63 @@ test('background models reject untrusted origins, unsafe plans and invalid or pa
     sql.close()
     delete process.env.TEST_PLANNER
   }
+})
+
+test('official wallet mode binds account and ceiling, validates server receipt and never retries', async () => {
+  const { send, providers, official, calls } = routes()
+  official.v1 = providers[0].baseUrl
+  official.accountId = 'ownerA'
+  official.plans = async () => ({ flowBilling: 1, lens: [{ id: 'daily', rc: 100, name: '日常' }] })
+  official.wallet = async () => ({ coins: 99 })
+  const base = {
+    prompt: 'test',
+    provider: 'x',
+    input: 'hello',
+    wallet: 'daily',
+    cost: 100,
+    temperature: 0.4,
+    maxTokens: 200,
+  }
+  assert.match((await send('quote', base)).reason, /不足/)
+  assert.ok((await send('quote', { ...base, cost: 10 })).reason)
+  assert.ok((await send('quote', { ...base, provider: 'y' })).reason)
+  official.wallet = async () => ({ coins: 500 })
+  const { target } = await send('quote', base)
+  assert.equal(target.rate.rc, 100)
+  const b = { ...base, binding: target.binding, paymentId: 'wf' + 'a'.repeat(32) }
+  assert.equal((await send('generate', b)).status, 409)
+  b.confirmed = true
+  official.accountId = 'ownerB'
+  assert.equal((await send('generate', b)).status, 409)
+  official.accountId = 'ownerA'
+  let count = 0,
+    paid = '45'
+  official.fetchTest = async (url, o) => {
+    count++
+    assert.equal(url, official.v1 + '/chat/completions')
+    const req = JSON.parse(o.body)
+    assert.deepEqual(req.warmth, {
+      k: 'flow-paid',
+      p: 'chat',
+      pay: 'once',
+      owner: 'ownerA',
+      id: b.paymentId,
+      len: 'daily',
+      ceiling: 100,
+    })
+    assert.equal(req.stream, false)
+    return Response.json(
+      { choices: [{ message: { content: 'done' } }] },
+      {
+        headers: { 'x-warmth-flow': b.paymentId, 'x-warmth-rc': paid },
+      },
+    )
+  }
+  const r = await send('generate', b)
+  assert.equal(r.receipt.amount, 45)
+  assert.equal(r.receipt.ref, b.paymentId)
+  paid = '200'
+  assert.equal((await send('generate', b)).status, 502)
+  assert.equal(count, 2)
+  assert.equal(calls.length, 0)
 })

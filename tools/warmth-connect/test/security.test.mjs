@@ -20,6 +20,7 @@ test('PKCE, state replay protection, expiry, refresh coalescing, revoke', async 
     challenge
   const auth = new Authorization(db, 8796, async (url, options) => {
     assert.equal(url, provider.tokenEndpoint)
+    assert.equal(new Headers(options.headers).get('accept'), 'application/json')
     assert.equal(options.redirect, 'error')
     assert.equal(options.body.get('resource'), resource)
     if (++calls === 1)

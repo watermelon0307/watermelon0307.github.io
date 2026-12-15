@@ -51,6 +51,13 @@ export function costPanel(graph, budget, show) {
         ' 筆 · ' +
         number(total.metered) +
         ' 筆回報 Token</p>' +
+        (total.receipts
+          ? '<p>官方錢包已確認實收 ' +
+            number(total.charged) +
+            ' 虹幣 · ' +
+            number(total.receipts) +
+            ' 筆。狀態不明的交易請核對錢包明細。</p>'
+          : '') +
         rows
           .map(
             (r) =>
@@ -61,7 +68,9 @@ export function costPanel(graph, budget, show) {
               '</small></div>' +
               '<strong>' +
               number(r.reserved) +
-              ' 虹幣</strong> · 完成 ' +
+              ' 虹幣預留</strong>' +
+              (r.receipts ? ' · 實收 ' + number(r.charged) + ' 虹幣' : '') +
+              ' · 完成 ' +
               number(r.completed) +
               ' · 失敗 ' +
               number(r.failed) +

@@ -113,8 +113,18 @@ try {
   assert.ok(Date.parse(scheduled.due) > Date.now() + 82000000)
   await api(owners[0], 'stop')
   assert.equal((await api(owners[0], 'list'))[0].state, 'cancelled')
+  if (process.env.FLOW_MOBILE_TEST)
+    await (await import('./flow-browser.mjs')).cloudJourney({ run, owners, tick, ticket, send, db })
   for (let i = 0; i < 10; i++) assert.equal((await api(owners[1], 'submit', job())).state, 'queued')
   assert.equal((await api(owners[1], 'submit', job())).error, 'limit')
+  await tick()
+  const expiredTicket = await ticket()
+  await db.exec(
+    "update warmth_flow_jobs set updated_at=now()-interval '3 minutes',attempts=3 where state='running'",
+  )
+  await tick()
+  assert.equal((await send({ action: 'dispatch', ticket: expiredTicket })).status, 403)
+  assert.ok((await api(owners[1], 'list')).every((x) => x.state === 'failed'))
   await db.exec('delete from auth.users')
   assert.deepEqual(await api(owners[1], 'list'), [])
   await db.exec(
@@ -122,7 +132,10 @@ try {
   )
   await tick()
   assert.equal((await send({ action: 'dispatch', ticket: await ticket() })).saved, true)
-  assert.equal((await db.query('select state from warmth_flow_jobs')).rows[0].state, 'done')
+  assert.equal(
+    (await db.query('select state from warmth_flow_jobs where owner_id is null')).rows[0].state,
+    'done',
+  )
   console.log(
     'Flow cloud PostgreSQL and Edge handler passed: isolation, limits, single use, scheduling, cancellation, expiry, service probe',
   )

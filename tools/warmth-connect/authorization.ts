@@ -120,13 +120,19 @@ export class Authorization {
     }
     const reply = await this.exchange(config.tokenEndpoint, {
       method: 'POST',
+      headers: { Accept: 'application/json' },
       body: fields,
       redirect: 'error',
       signal: AbortSignal.timeout(15000),
     })
     if (!reply.ok) throw Error('OAuth 授權失效')
     const token = response.parse(await reply.json())
-    if (token.scope?.split(/\s+/).some((k) => !config.scope.split(/\s+/).includes(k)))
+    if (
+      token.scope
+        ?.split(/[\s,]+/)
+        .filter(Boolean)
+        .some((k) => !config.scope.split(/\s+/).includes(k))
+    )
       throw Error('拒絕超過設定範圍的權限')
     if (this.generation.get(id) !== generation) throw Error('授權已變更')
     this.db.change('vault', id, (old) => {

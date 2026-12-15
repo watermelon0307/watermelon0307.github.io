@@ -24,7 +24,13 @@ export function portable(graph) {
       n.config.actor = ''
       n.config.share = false
     }
-    if (['character', 'model', 'planner'].includes(n.type)) delete n.config.destination
+    if (['character', 'model', 'planner'].includes(n.type)) {
+      delete n.config.destination
+      if (n.config.wallet) {
+        delete n.config.wallet
+        n.config.cost = Math.max(100, n.config.cost)
+      }
+    }
   }
   compile(g)
   return g

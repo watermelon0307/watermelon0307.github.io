@@ -625,7 +625,15 @@ function inspect(open = true) {
       '</textarea></label>' +
       field('temperature', 'Temperature', n.config.temperature, 'number', 'step=".1"') +
       field('tokens', '最大輸出 Token', n.config.maxTokens, 'number') +
-      field('cost', '估算虹幣', n.config.cost, 'number') +
+      (backend === local && window.top.YWLen?.lens
+        ? '<label>官方模型計費<select id="walletMode">' +
+          option('', '背景額度 · 不扣虹幣') +
+          window.top.YWLen.lens
+            .map((t) => option(t.id, t.name + ' · 最多 ' + t.rc + ' 虹幣', n.config.wallet))
+            .join('') +
+          '</select></label><small>付費選項僅供官方一般模型，每次執行前需確認。自備模型由供應商計費。</small>'
+        : '') +
+      field('cost', '預留上限 · 虹幣', n.config.cost, 'number', n.config.wallet ? 'readonly' : '') +
       (n.type === 'planner'
         ? ''
         : '<details ' +
@@ -812,6 +820,10 @@ function apply(manual = true) {
   else if ($('#config')) c = JSON.parse($('#config').value)
   else if ($('#quick [data-field]')) readQuickFields(c, document.querySelectorAll('#quick [data-field]'))
   else if ($('#savegame')) c.save = $('#savegame').value
+  if (!rawEdited && $('#walletMode')) {
+    if ($('#walletMode').value) c.wallet = $('#walletMode').value
+    else delete c.wallet
+  }
   if (!rawEdited && $('#outputSchema')) {
     const contract = $('#outputSchema').value.trim()
     if (contract) c.outputSchema = outputContract(JSON.parse(contract))
@@ -1092,6 +1104,9 @@ async function debug() {
                     : '供應商未回報') +
                   '</small></p>'
                 : '') +
+              (s.receipt
+                ? '<p>錢包實收 ' + esc(s.receipt.amount) + ' 虹幣 · ' + esc(s.receipt.ref) + '</p>'
+                : '') +
               (s.params ? '<small>工具參數</small><pre>' + pretty(s.params) + '</pre>' : '') +
               '<small>輸出</small><pre>' +
               pretty(s.output) +
@@ -1199,7 +1214,7 @@ async function debug() {
       (budget.day === new Date().toISOString().slice(0, 10) ? budget.used : 0) +
       ' / ' +
       (budget.limit || 0) +
-      ' 虹幣</p><p class="muted">按 UTC 日重設，預留估算不自動退回。官方模型使用背景工作額度。第三方服務另計，這裡不直接扣虹幣。</p>' +
+      ' 虹幣</p><p class="muted">按 UTC 日重設，預留估算不自動退回。官方模型預設使用背景工作額度。選用錢包須逐次確認，實收以錢包紀錄為準。第三方服務另計。</p>' +
       '<div class="row wrap">' +
       btn('costReport', '用量與試算', 'data', 'secondary') +
       btn('budgetLimit', '調整每日上限', '', 'secondary') +
@@ -1388,7 +1403,15 @@ async function review(id) {
       pretty(s.input) +
       '</pre><div class="actions">' +
       btn('cancel', '拒絕並取消', '', 'danger', id) +
-      btn('approve', '只允許這一次', '', 'primary', id + ':' + node) +
+      btn(
+        'approve',
+        s.config?.destination?.rate
+          ? '確認預扣最多 ' + s.config.destination.rate.rc + ' 虹幣'
+          : '只允許這一次',
+        '',
+        'primary',
+        id + ':' + node,
+      ) +
       '</div>',
   )
 }
@@ -1672,6 +1695,7 @@ async function more() {
       (backend === local ? btn('widgetSettings', '桌面小組件', 'layout') : '') +
       btn('export', '匯出草稿', 'file') +
       btn('import', '匯入 JSON / ZIP', 'plus') +
+      (backend === local ? btn('cloud', '雲端任務', 'network') : '') +
       btn('worker', backend === local ? '連接背景主機' : '切回裝置模式', 'network') +
       (backend === local
         ? btn('resources', '資源與提示詞', 'mcp') + btn('bridge', '記憶橋接', 'memory')
@@ -1682,14 +1706,14 @@ async function more() {
       btn('subflow', '插入子工作流', 'merge') +
       btn(
         'emergency',
-        stop?.on ? '解除緊急停用' : '緊急停止所有執行',
+        stop?.on ? '解除緊急停用' : '緊急停止目前工作區',
         'close',
         'danger',
         stop?.on ? 'off' : 'on',
       ) +
       '</div><p class="muted">' +
       (backend === local
-        ? '裝置模式 · 草稿與紀錄保存在此瀏覽器。若要在關閉餘溫後繼續執行，請連接背景主機。'
+        ? '裝置草稿只存於此瀏覽器。可將無角色的資料流程排入雲端任務。私人連接器可使用本機背景主機。'
         : '背景主機模式 · 使用主機的獨立資料庫與工具目錄。') +
       '</p>',
   )
@@ -1845,6 +1869,11 @@ async function inlineVersion(id) {
   toast('已展開 ' + v.graph.name + ' v' + v.version)
 }
 async function act(action, id = '') {
+  if (action === 'cloud' || /^cloud[A-Z]/.test(action)) {
+    check(backend === local && currentOwner(), '請在裝置模式重新登入')
+    const { cloudPanel } = await import('./cloud-panel.mjs')
+    return cloudPanel(action, id, project, show)
+  }
   if (/^link[A-Z]/.test(action)) {
     const { devices } = await import('./link.mjs')
     return devices(action, id, { backend, db, local, show, insertNode, makeNode, close, time })
@@ -2525,6 +2554,7 @@ async function openRoute() {
     return
   }
   if (['skills', 'schedules', 'runs'].includes(location.hash.slice(1))) await showTab(location.hash.slice(1))
+  if (location.hash === '#cloud') await act('cloud')
   if (location.hash === '#devices') await act('linkPanel')
   if (location.hash === '#resources') await resources()
   if (location.hash === '#developer') await diagnostics()
@@ -2605,6 +2635,11 @@ export async function mountStudio() {
   })
   $('#inspector').addEventListener('input', (e) => {
     if (['when', 'next'].includes(e.target.id)) return
+    if (e.target.id === 'walletMode') {
+      const tier = window.top.YWLen.lens.find((t) => t.id === e.target.value)
+      $('#cost').readOnly = !!tier
+      $('#cost').value = tier?.rc || 100
+    }
     if (e.target.id === 'raw') {
       rawEdited = true
       $('#quick').disabled = true
