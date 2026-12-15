@@ -198,7 +198,11 @@
 
   // ---------- 資料 ----------
   // 同部動畫可能收錄漫畫、遊戲或小說版角色。僅合併內建同作品，保留各自原本的出處。
-  var anime = new Map(), games = new Map(), selectedWork = '', workScroll = 0;
+  var anime = new Map(), games = new Map(), selectedWork = '', edition = '', workScroll = 0;
+  function editionsForWork() {
+    if (S.cat !== 'game' || !selectedWork) return [];
+    return Array.from(new Set((games.get(selectedWork) || []).map(function (c) { return c.edition; }).filter(Boolean)));
+  }
   function workGroups(cat) {
     return cat === 'game' ? games : cat === 'anime' ? anime : null;
   }
@@ -221,6 +225,7 @@
     });
     var current = workGroups(S.cat);
     if (S.st.off === 'ready' && (!current || !current.has(selectedWork))) selectedWork = '';
+    if (S.st.off === 'ready' && edition && !editionsForWork().includes(edition)) edition = '';
   }
   function rebuild() {
     var met = {}, list = [];
@@ -289,6 +294,7 @@
     if (catAny) c.must.kind = [];
     var groups = workGroups(S.cat);
     var candidates = !groups ? S.list : selectedWork ? groups.get(selectedWork) || [] : Array.from(groups.values()).flat();
+    if (S.cat === 'game' && selectedWork && edition) candidates = candidates.filter(function (c) { return c.edition === edition; });
     var r = E.search(candidates, c, {
       sort: S.sort, hide: hide,
       favCount: function (x) { return isFav(x.id) ? 1 : 0; }, visits: function (x) { return VIEWS.n[x.id] || 0; },
@@ -301,7 +307,7 @@
     opt = opt || {};
     if (H.pageClose) H.pageClose(true);
     var q = String(text == null ? S.q : text).trim();
-    if (q) selectedWork = '';
+    if (q) selectedWork = edition = '';
     S.q = q;
     var c = opt.cond ? opt.cond : (q ? E.parse(q, { adult: S.adult, index: S.list }) : E.blank());
     if (opt.keep) c = E.merge(S.cond, c);
@@ -532,7 +538,7 @@
   function leaveWork() {
     if (S.tab !== 'search' || S.view || !workGroups(S.cat) || (!selectedWork && E.empty(S.cond))) return false;
     var prev = selectedWork;
-    selectedWork = ''; S.q = ''; S.cond = E.blank(); S.ai = null; S.shown = 40;
+    selectedWork = edition = ''; S.q = ''; S.cond = E.blank(); S.ai = null; S.shown = 40;
     render(); mainEl.scrollTop = prev ? workScroll : 0;
     var tile = Array.from(mainEl.querySelectorAll('.hb-work')).find(function (b) { return b.dataset.v === prev; });
     if (tile) tile.focus({ preventScroll: true });
@@ -549,6 +555,12 @@
       if (!selectedWork && E.empty(c)) return h + worksHtml(groups);
       h = '<div class="hb-workbar"><button data-a="works">‹ 全部作品</button><h2>' +
         esc(selectedWork || '跨作品搜尋') + '</h2></div>' + h;
+      var codes = editionsForWork();
+      if (codes.length > 1) h += '<div class="hb-tags hb-editions" role="group" aria-label="遊戲版本">' +
+        [''].concat(codes).map(function (code) {
+          return '<button type="button" class="hb-tag' + (edition === code ? ' on' : '') + '" data-a="edition" data-v="' +
+            esc(code) + '" aria-pressed="' + (edition === code) + '">' + esc(code || '全部') + '</button>';
+        }).join('') + '</div>';
     }
     var res = run();
     if (res.unmatched && res.unmatched.length) h += '<p class="hb-note">' + ic('search') + '沒有角色對得上「' + esc(res.unmatched.join('」「')) + '」' + (res.length ? '，下面是其他條件的結果。' : '。') + '</p>';
@@ -936,11 +948,15 @@
       case 'cat':
         if (H.pageClose) H.pageClose(true);
         if (workGroups(v)) { S.cond = E.blank(); S.q = ''; S.ai = null; }
-        selectedWork = ''; S.cat = v; S.shown = 40; setTab('search'); break;
+        selectedWork = edition = ''; S.cat = v; S.shown = 40; setTab('search'); break;
       case 'work':
         if (!workGroups(S.cat) || !workGroups(S.cat).has(v)) break;
-        workScroll = mainEl.scrollTop; selectedWork = v; S.shown = 40; setTab('search');
+        workScroll = mainEl.scrollTop; selectedWork = v; edition = ''; S.shown = 40; setTab('search');
         mainEl.querySelector('[data-a="works"]').focus({ preventScroll: true }); break;
+      case 'edition':
+        if (v && !editionsForWork().includes(v)) break;
+        edition = v; S.shown = 40; render();
+        mainEl.querySelector('.hb-editions [aria-pressed="true"]')?.focus({ preventScroll: true }); break;
       case 'works': leaveWork(); break;
       case 'exit': if (!H.back()) { if (W && W.back) W.back(); } break;
       case 'go-chat': if (W && W.go) W.go('Main.dc.html'); break;

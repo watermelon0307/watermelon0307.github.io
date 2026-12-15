@@ -280,6 +280,15 @@ async function run(BR) {
             YWHubData.fanAge(c.rid,c.age,c.ageNote)===(row.ageText||'');
         }),rows);
         ok(!titles.has(name) && rows.length===games.filter(c=>c.source.work===name).length && matches, name+' 遊戲版年齡、姓名與圖鑑一致');
+        const codes=name==='女神異聞錄'?['P3','P4G','P5R']:['DR1','SDR2','DRV3'];
+        for (const code of [...codes,'']){
+          const pick = hf.locator('.hb-editions button[data-v="'+code+'"]');
+          await pick.press('Enter');
+          const ids=await hf.locator('#hbgrid .hb-card').evaluateAll(all=>all.map(b=>b.dataset.id));
+          const expected=rows.filter(c=>!code||c.aliases.includes(code));
+          ok(await pick.getAttribute('aria-pressed')==='true' && await pick.evaluate(b=>b===document.activeElement) &&
+            ids.length===expected.length && expected.every(c=>ids.includes('off:'+c.id)),name+' '+(code||'全部')+' 角色與鍵盤焦點',ids);
+        }
       }
       await hf.locator('[data-a=works]').press('Escape');
       ok(await hf.evaluate(t=>document.activeElement.dataset.v===t,name),name+' 返回遊戲作品焦點');

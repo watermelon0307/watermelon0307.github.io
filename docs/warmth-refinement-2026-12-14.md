@@ -2,7 +2,7 @@
 
 本次工作區的基準提交為 `787edb52`。本批交付涵蓋存檔、登入服務錯誤、聊天計費、輸入框與世界書。附件的 21 個優先項目和後續功能清單仍有未驗收項目。
 
-第二至第二百三十五批的修改與測試證據見下方各批紀錄。工作區最新網頁與快取版本為 `2026-12-15zb`。
+第二至第二百三十六批的修改與測試證據見下方各批紀錄。工作區最新網頁與快取版本為 `2026-12-15zc`。
 
 ## 第一批專案盤點
 
@@ -1435,3 +1435,9 @@
 - [第 234 批 Pages #374](https://github.com/watermelon0307/watermelon0307.github.io/actions/runs/49456141351)與[公開角色庫驗收](https://github.com/watermelon0307/watermelon0307.github.io/actions/runs/49456143053/job/152241565783)成功。免登入核對 306 個網址符合 88cda544。全站檢查 #810 在群聊分頁測試第 129 行等候逾時，另行追蹤。
 - [九人遊戲設定集](characters-persona.md)每人 2,264 至 2,609 個漢字，依 P5R 十一月初、P3 十一月下旬及 P4G 十月底撰寫。新增九篇短篇、二十七段對話與十組雙向關係。跨代主角僅供對讀。結城理記 17 歲，另八位列學年、估計或形態說明。[圖源與版本](../THIRD_PARTY_NOTICES.md)逐張核對原檔，原有 252 張角色卡內容不變。
 - [遊戲分頁](verification/235-game-persona.png)四部共 24 人。角色專項 22 項、搜尋分類 33 項、引擎 47 項通過。涵蓋 261 人的 1,383 種搜尋、彈丸論破與女神異聞錄兩組姓名和年齡比對。[公開圖鑑](verification/235-persona.png)共 38 部，390 與 1280 像素各試讀 229 人、224 張圖、108 筆年齡或時期與 531 個人物連結。納入 44b4a666 的教學修正與測試，設定集、進度、營運索引、版號及架構檢查通過。
+
+## 第二百三十六批｜兩部遊戲在作品內按代數篩選與分享（2026-12-15zc）
+
+- [第 235 批 Pages #376](https://github.com/watermelon0307/watermelon0307.github.io/actions/runs/49458508355)和[公開角色庫驗收](https://github.com/watermelon0307/watermelon0307.github.io/actions/runs/49458510823/job/152249623574)通過。免登入比對 317 個網址與 6a263e77 完全相同，含 224 張圖、38 部作品和 38 份設定集。全站檢查 #813 仍在測試群聊分頁時逾時。
+- [角色中心](verification/236-dr.png)與[公開圖鑑](verification/236-persona.png)按遊戲版本篩選。女神異聞錄分 [P3](https://watermelon0307.github.io/roles/?work=persona&edition=P3) 兩人、[P4G](https://watermelon0307.github.io/roles/?work=persona&edition=P4G) 一人、[P5R](https://watermelon0307.github.io/roles/?work=persona&edition=P5R) 六人。彈丸論破分[一代](https://watermelon0307.github.io/roles/?work=dr&edition=DR1)四人、[二代](https://watermelon0307.github.io/roles/?work=dr&edition=SDR2)三人、[V3](https://watermelon0307.github.io/roles/?work=dr&edition=DRV3)三人。補全四人的英文作品搜尋。逐欄比對 261 人，只有 19 位新增版本欄位及四人增加別名。
+- 390 與 1280 像素分別核對六個版本的名單、網址、重載、開卡返回和清除篩選。搜尋與分類 41 項、女神異聞錄 22 項、彈丸論破 24 項、引擎 47 項通過。群聊測試分別確認訊息總數和畫面外批次卸載，第一頁用鍵盤、第二頁用點擊，逾時只記載數量與畫面狀態。初跑兩次通過，第三次在設定頁開啟主題草稿時逾時。等群聊與設定視窗切換完成再操作後，隔離瀏覽器連跑三次通過。

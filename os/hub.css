@@ -711,3 +711,5 @@ html.hb-in .hb-tnav { display: none; }
 .hb-workbar { display:flex; gap:12px; align-items:center; margin-bottom:10px }
 .hb-workbar button { color:var(--ice); font-weight:600; padding:10px 6px; flex:none }
 .hb-workbar h2 { margin:0; font-size:17px; overflow-wrap:anywhere }
+.hb-editions { margin:0 0 8px; padding:2px }
+.hb-editions .hb-tag { min-height:40px; border-radius:20px }

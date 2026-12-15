@@ -160,6 +160,7 @@ try {
     assert.equal(await page.locator('#bio img').count(),0);
     const samples = new Map([['kny','official_tanjiro'],['blackbutler','official_ciel'],['lingqi','official_lingqi_jinghua']]);
     samples.set('dr','official_dr_chiaki');
+    samples.set('persona','official_persona_ren');
     samples.set(list[0].book, list[0].id);
     for (const [book, id] of samples) {
       const group = list.filter(c => c.book === book);
@@ -189,11 +190,39 @@ try {
       assert.equal(new URL(page.url()).searchParams.get('work'),book);
       assert.deepEqual(await page.locator('.card h2').allTextContents(),group.map(c => c.name));
       assert(await page.locator('#more').isHidden());
-      if (book === 'lingqi' || book === 'dr' || book === list[0].book) {
+      if (book === 'lingqi' || book === 'dr' || book === 'persona' || book === list[0].book) {
         await page.evaluate(() => Promise.all(Array.from(document.querySelectorAll('.card img'), i => { i.loading='eager'; return i.decode(); })));
         await shot(book);
       }
+      const editions = {dr:{DR1:4,SDR2:3,DRV3:3}, persona:{P3:2,P4G:1,P5R:6}}[book];
+      if (editions) {
+        for (const [code,n] of Object.entries(editions)) {
+          const members = group.filter(c => c.aliases.includes(code));
+          assert.equal(members.length,n,code);
+          await page.locator('#editions').getByRole('button',{name:code,exact:true}).click();
+          assert.equal(new URL(page.url()).searchParams.get('edition'),code);
+          await page.reload();
+          await page.waitForSelector('.card');
+          assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),code);
+          assert.deepEqual(await page.locator('.card h2').allTextContents(),members.map(c=>c.name));
+          await page.locator('.card').first().click();
+          await view(members[0].name);
+          await page.keyboard.press('Escape');
+          await page.locator('dialog').waitFor({state:'hidden'});
+          assert.equal(await page.locator('.card').count(),n);
+        }
+        await page.locator('#editions').getByRole('button',{name:'全部',exact:true}).click();
+        assert.equal(await page.locator('.card').count(),group.length);
+        assert(!new URL(page.url()).searchParams.has('edition'));
+        if (book==='persona') {
+          for (const [q,n] of [['Persona 5',6],['Persona 4',1],['Persona 3',2]]) {
+            await search.fill(q);
+            assert.equal(await page.locator('.card').count(),n);
+          }
+        }
+      } else assert(await page.locator('#editions').isHidden());
       await page.locator('#reset').click();
+      assert(await page.locator('#editions').isHidden());
       assert.equal(await page.locator('.series').count(),works.size);
     }
     for (const [id, name, age] of [

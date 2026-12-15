@@ -100,6 +100,7 @@
     }
   },
   "dr": {
+    "editions": ["DR1", "SDR2", "DRV3"],
     "ageNotes": {
       "makoto": "希望峰學園第 78 期，記憶有缺口，本篇歲數未明",
       "kyoko": "希望峰學園第 78 期，記憶有缺口，本篇歲數未明",
@@ -1713,6 +1714,7 @@
     }
   },
   "persona": {
+    "editions": ["P3", "P4G", "P5R"],
     "title": "女神異聞錄",
     "en": "Persona",
     "author": "ATLUS",

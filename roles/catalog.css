@@ -33,6 +33,9 @@ input::placeholder { color: var(--dim) }
 select { width: 30%; max-width: 300px }
 svg { width: 20px; flex: none; stroke: var(--dim); fill: none; stroke-width: 1.7 }
 .info { min-height: 56px }
+#editions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px }
+#editions button { padding:8px 15px; border:1px solid var(--line); border-radius:24px; font-size:14px; min-height:42px }
+#editions button[aria-pressed=true] { background:var(--gold); color:#142135; font-weight:600 }
 #list { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(200px,100%),1fr)); gap: 24px 16px }
 .card { display: block; min-width: 0; border-radius: 16px; border: 1px solid var(--line); overflow: hidden; background: #172436 }
 .cover { position: relative; aspect-ratio: 4/5; background: linear-gradient(140deg,#426085,#172536); display: grid; place-items: center }

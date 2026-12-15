@@ -111,6 +111,11 @@ function buildPack(series,pack) {
     if(game){
       card.fanNote=card.fanNote.replace('劇照權利','遊戲圖片權利');
       data.tags.core.splice(1,0,'遊戲版');
+      if(pack.editions){
+        const matches=pack.editions.filter(code=>card.aliases.includes(code));
+        assert.equal(matches.length,1,name+' 必須對應一個遊戲版本');
+        card.showcase.edition=matches[0];
+      }
     }
     if(missing){
       card.fanNote=card.fanNote.replace('劇照權利歸原權利人。',missing+'。');

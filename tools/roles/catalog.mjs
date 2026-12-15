@@ -43,6 +43,7 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     if (note) assert(section.includes(note), '公開設定集未列年齡說明 ' + name);
     const ageText = hub.fanAge(card.id, age, note);
     rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [], ...(brief ? {brief:true} : {}),
+      ...(card.showcase?.edition ? {edition:card.showcase.edition} : {}),
       ...(ageText ? {ageText} : {}),
       tags: card.data.tags.core.filter(t => t !== title) });
   }

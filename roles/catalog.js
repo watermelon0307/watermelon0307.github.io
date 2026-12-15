@@ -8,6 +8,7 @@ const relations = $('relations'), trail = [];
 const guardKey = 'warmth.roles.hideSpoilers';
 let guarded = false;
 let cards = [], shown = 20, active = '', fromList = false;
+let edition = '';
 
 function el(tag, text, cls) {
   const node = document.createElement(tag);
@@ -38,7 +39,7 @@ function card(c) {
     if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) fromList = true;
   });
   const cover = el('div', '', 'cover'), caption = el('div', '', 'caption');
-  caption.append(el('small', c.title), el('h2', c.name));
+  caption.append(el('small', c.edition ? c.title + ' · ' + c.edition : c.title), el('h2', c.name));
   cover.append(avatar(c), caption);
   link.append(cover);
   if (!guarded) link.append(tags(c.tags.slice(0, 2)));
@@ -56,11 +57,31 @@ function series(group) {
   link.append(pic, info);
   return link;
 }
+function setupEditions(requested) {
+  const codes = [...new Set((groups.get(work.value) || []).map(c => c.edition).filter(Boolean))];
+  const bar = $('editions');
+  bar.hidden = codes.length < 2;
+  edition = !bar.hidden && codes.includes(requested) ? requested : '';
+  bar.replaceChildren();
+  if (bar.hidden) return;
+  for (const code of ['', ...codes]) {
+    const button = el('button', code || '全部');
+    button.setAttribute('aria-pressed', String(edition === code));
+    button.onclick = () => {
+      edition = code;
+      for (const other of bar.children) other.setAttribute('aria-pressed', String(other === button));
+      syncWork();
+    };
+    bar.append(button);
+  }
+}
 function syncWork() {
   const path = new URL(location.href);
   const group = groups.get(work.value);
   if (group) path.searchParams.set('work', group[0].book);
   else path.searchParams.delete('work');
+  if (edition) path.searchParams.set('edition', edition);
+  else path.searchParams.delete('edition');
   path.searchParams.delete('q');
   history.replaceState(history.state, '', path);
   display();
@@ -69,13 +90,14 @@ function display(append = false) {
   const term = norm(query.value.trim());
   const directory = !term && !work.value;
   const list = directory ? Array.from(groups.values()) : cards.filter(c => (!work.value || work.value === c.title) &&
+    (!edition || c.edition === edition) &&
     (!term || [c.name, c.title, ...c.aliases, ...(guarded ? [] : c.tags)].some(s => norm(s).includes(term))));
   if (term) {
     const weight = c => norm(c.name) === term ? 0 : c.aliases.some(a => norm(a) === term) ? 1 : 2;
     list.sort((a, b) => weight(a) - weight(b));
   }
   $('count').textContent = directory ? '依作品瀏覽 · ' + groups.size + ' 部作品' :
-    list.length ? (work.value ? work.value + ' · ' : '') + list.length + ' 位角色' : '沒有符合的角色，試試其他名字或作品。';
+    list.length ? (work.value ? work.value + ' · ' : '') + (edition ? edition + ' · ' : '') + list.length + ' 位角色' : '沒有符合的角色，試試其他名字或作品。';
   $('reset').hidden = !query.value && !work.value;
   $('reset').textContent = work.value ? '‹ 全部作品' : '清除搜尋';
   // 目錄與單一作品列出全部項目。跨作品搜尋的結果才需要分頁。
@@ -219,10 +241,11 @@ async function init() {
   for (const title of groups.keys()) work.add(new Option(title, title));
   const params = new URLSearchParams(location.search);
   work.value = cards.find(c => c.book === params.get('work'))?.title || '';
+  setupEditions(params.get('edition'));
   query.value = params.get('q') || '';
   query.oninput = () => display();
-  work.onchange = syncWork;
-  $('reset').onclick = () => { work.value = query.value = ''; syncWork(); query.focus(); };
+  work.onchange = () => { setupEditions(); syncWork(); };
+  $('reset').onclick = () => { work.value = query.value = ''; work.onchange(); query.focus(); };
   $('more').onclick = () => { shown += 20; display(true); };
   $('back').onclick = closeReader;
   $('guard').onclick = () => {
