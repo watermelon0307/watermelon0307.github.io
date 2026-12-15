@@ -29,7 +29,7 @@ const samples = catalog.filter(c => c.book === recent && c.avatar).map(c => {
   return c.avatar.slice(1);
 });
 const files = ['index.html', 'sw.js', 'ops/data/officials.json', 'index.app.js', 'warmth-os.js',
-  'roles/index.html', 'roles/catalog.js', 'roles/catalog.json', 'roles/catalog.css', 'docs/characters-dali.md',
+  'roles/index.html', 'roles/catalog.js', 'roles/catalog.json', 'roles/catalog.css', 'roles/worlds.json', 'docs/characters-dali.md',
   'docs/characters-kny.md', 'docs/characters-blackbutler.md', 'docs/characters-' + recent + '.md', ...samples,
   'os/Library.html', 'os/hub.css', 'os/hub-data.js', 'os/hub-engine.js', 'os/hub-ui.js', 'os/hub-views.js', 'os/bridge.css'];
 async function verify(path) {

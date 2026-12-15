@@ -561,6 +561,13 @@
           return '<button type="button" class="hb-tag' + (edition === code ? ' on' : '') + '" data-a="edition" data-v="' +
             esc(code) + '" aria-pressed="' + (edition === code) + '">' + esc(code || '全部') + '</button>';
         }).join('') + '</div>';
+      if (edition && codes.includes(edition)) {
+        var member = games.get(selectedWork).find(function (c) { return c.edition === edition; });
+        var book = /^official_([a-z0-9-]+)_/.exec(member.rid);
+        if (book) h += '<a class="hb-edition-world" href="../roles/?work=' + book[1] + '&amp;edition=' +
+          encodeURIComponent(edition) + '&amp;world=1" target="_blank" rel="noopener">' +
+          esc(edition) + ' 遊戲世界觀（含劇透）↗</a>';
+      }
     }
     var res = run();
     if (res.unmatched && res.unmatched.length) h += '<p class="hb-note">' + ic('search') + '沒有角色對得上「' + esc(res.unmatched.join('」「')) + '」' + (res.length ? '，下面是其他條件的結果。' : '。') + '</p>';

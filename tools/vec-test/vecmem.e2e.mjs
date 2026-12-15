@@ -286,6 +286,9 @@ async function run(BR) {
           await pick.press('Enter');
           const ids=await hf.locator('#hbgrid .hb-card').evaluateAll(all=>all.map(b=>b.dataset.id));
           const expected=rows.filter(c=>!code||c.aliases.includes(code));
+          const link=hf.locator('.hb-edition-world');
+          ok(code ? await link.getAttribute('href')==='../roles/?work='+expected[0].book+'&edition='+code+'&world=1' :
+            await link.count()===0,name+' '+(code||'全部')+' 遊戲世界觀連結');
           ok(await pick.getAttribute('aria-pressed')==='true' && await pick.evaluate(b=>b===document.activeElement) &&
             ids.length===expected.length && expected.every(c=>ids.includes('off:'+c.id)),name+' '+(code||'全部')+' 角色與鍵盤焦點',ids);
         }

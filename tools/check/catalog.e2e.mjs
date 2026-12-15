@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 const base = new URL('../../', import.meta.url);
 const list = JSON.parse(readFileSync(new URL('roles/catalog.json', base)));
+const worlds = JSON.parse(readFileSync(new URL('roles/worlds.json', base)));
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
 const origin = 'https://warmth.test';
@@ -206,13 +207,37 @@ try {
           await page.waitForSelector('.card');
           assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),code);
           assert.deepEqual(await page.locator('.card h2').allTextContents(),members.map(c=>c.name));
+          const entry = worlds[book][code];
+          const summary = page.locator('#world summary');
+          assert.equal(await page.locator('#world details[open]').count(),0);
+          await summary.press('Enter');
+          await page.locator('#world h2').waitFor();
+          const content = await page.locator('#world').innerText();
+          for (const text of [entry.name,entry.period,entry.place,entry.group,entry.event,entry.scope,...Object.keys(entry.terms)]) {
+            assert(content.includes(text),code+' '+text);
+          }
+          assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
+          assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+          if (code==='P5R' || code==='SDR2') {
+            await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
+            await shot('world-'+code);
+            if (width===390) {
+              await page.setViewportSize({width:320,height:720});
+              assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+                getComputedStyle(document.querySelector('#world .terms')).display==='block'));
+              await page.setViewportSize({width,height:844});
+            }
+          }
+          await summary.click();
           await page.locator('.card').first().click();
           await view(members[0].name);
+          assert.equal(await page.locator('#bio .edition-link').getAttribute('href'),origin+'/roles/?work='+book+'&edition='+code+'&world=1');
           await page.keyboard.press('Escape');
           await page.locator('dialog').waitFor({state:'hidden'});
           assert.equal(await page.locator('.card').count(),n);
         }
         await page.locator('#editions').getByRole('button',{name:'全部',exact:true}).click();
+        assert.equal(await page.locator('#world details').count(),0);
         assert.equal(await page.locator('.card').count(),group.length);
         assert(!new URL(page.url()).searchParams.has('edition'));
         if (book==='persona') {
@@ -248,6 +273,30 @@ try {
       await page.locator('#back').click();
     }
     const guard = page.locator('#guard');
+    const direct = origin + '/roles/?work=dr&edition=SDR2&world=1';
+    let worldLoads=0;
+    await page.route('**/roles/worlds.json', route => ++worldLoads===1 ? route.fulfill({status:503,body:''}) : route.fallback());
+    await page.goto(direct);
+    await page.getByRole('button',{name:'重試',exact:true}).click();
+    await page.locator('#world h2').waitFor();
+    assert.equal(worldLoads,2);
+    assert.equal(await page.locator('#world h2').innerText(),worlds.dr.SDR2.name);
+    await guard.click();
+    assert.equal(await page.locator('#world').textContent(),'');
+    await page.reload();
+    await page.waitForSelector('.card');
+    assert.equal(worldLoads,2);
+    assert.equal(await page.locator('#world details').count(),0);
+    await guard.click();
+    await page.locator('#world summary').click();
+    await page.locator('#world h2').waitFor();
+    assert.equal(worldLoads,3);
+    await page.locator('#editions button').filter({hasText:'DRV3'}).click();
+    assert.equal(await page.locator('#world details[open]').count(),0);
+    assert(!new URL(page.url()).searchParams.has('world'));
+    assert(!((await page.locator('#world').textContent()).includes(worlds.dr.SDR2.name)));
+    await page.locator('#reset').click();
+    console.log(width+'px 六個遊戲版本的世界觀、直連、來源、重試與劇透保護通過');
     const suppressed = async name => {
       await page.locator('dialog[open] #reveal').waitFor();
       assert.equal(await page.locator('#name').innerText(),name);

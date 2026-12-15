@@ -55,6 +55,23 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
   }
 }
 assert.equal(new Set(rows.map(r => r.id)).size, rows.length);
+const worlds = JSON.parse(read('roles/worlds.json'));
+const editions = Object.entries(packs).filter(([, p]) => p.editions);
+assert.deepEqual(Object.keys(worlds).sort(), editions.map(([book]) => book).sort());
+for (const [book, pack] of editions) {
+  assert.deepEqual(Object.keys(worlds[book]).sort(), [...pack.editions].sort(), pack.title);
+  for (const [code, entry] of Object.entries(worlds[book])) {
+    assert(rows.some(c => c.book === book && c.edition === code), code);
+    for (const field of ['name','period','place','group','event','scope','source','credit']) {
+      assert.equal(typeof entry[field], 'string', code + ' ' + field);
+      assert(entry[field].trim(), code + ' ' + field);
+    }
+    assert.equal(new URL(entry.source).protocol, 'https:');
+    assert(read('THIRD_PARTY_NOTICES.md').includes('(' + entry.source + ')'), code + ' 來源未登記');
+    const terms = Object.entries(entry.terms);
+    assert(terms.length >= 2 && terms.every(([term, meaning]) => term.trim() && meaning.trim()), code);
+  }
+}
 // 與「動漫」分頁採用相同的同作規則，包含同作品的小說和遊戲卡。
 const builtin = db.filter(c => c.library && c.fan);
 const anime = new Set(builtin.filter(c => ['anime','manga'].includes(c.source?.type)).map(c => c.source.work));

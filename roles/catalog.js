@@ -75,6 +75,53 @@ function setupEditions(requested) {
     bar.append(button);
   }
 }
+// 依作品和遊戲版本一起取資料。收合或切換版本不改變角色搜尋。
+let worldsRequest;
+function showWorld(autoOpen = false) {
+  const box = $('world');
+  box.replaceChildren();
+  if (!edition || guarded) return;
+  const book = groups.get(work.value)[0].book, code = edition;
+  const panel = el('details'), label = el('summary', code + ' 遊戲世界觀');
+  const body = el('div', '', 'world-body');
+  body.setAttribute('aria-live', 'polite');
+  label.append(el('small', '含劇透'));
+  panel.append(label, body);
+  box.append(panel);
+  let started = false;
+  async function readWorld() {
+    started = true;
+    body.textContent = '正在載入遊戲資料…';
+    try {
+      worldsRequest ||= load('worlds.json').then(JSON.parse);
+      const entry = (await worldsRequest)[book][code];
+      if (!panel.isConnected) return;
+      const source = new URL(entry.source);
+      if (source.protocol !== 'https:') throw Error('source');
+      const meta = el('dl');
+      const row = (key, value) => meta.append(el('dt', key), el('dd', value));
+      row('故事時間', entry.period);
+      row('地點', entry.place);
+      row('團體', entry.group);
+      const vocab = el('dl', '', 'terms');
+      for (const [word, meaning] of Object.entries(entry.terms)) vocab.append(el('dt', word), el('dd', meaning));
+      const ref = el('a', entry.credit + ' ↗');
+      ref.href = source.href;
+      ref.target = '_blank';
+      ref.rel = 'noopener noreferrer';
+      body.replaceChildren(el('h2', entry.name), meta, el('p', entry.event), vocab,
+        el('h3', '角色在這時知道什麼'), el('p', entry.scope), ref);
+    } catch {
+      worldsRequest = null;
+      if (!panel.isConnected) return;
+      const retry = el('button', '重試');
+      retry.onclick = () => { label.focus(); readWorld(); };
+      body.replaceChildren('暫時無法載入世界觀，仍可瀏覽下方角色。', retry);
+    }
+  }
+  panel.ontoggle = () => { if (panel.open && !started && panel.isConnected) readWorld(); };
+  panel.open = autoOpen;
+}
 function syncWork() {
   const path = new URL(location.href);
   const group = groups.get(work.value);
@@ -83,7 +130,9 @@ function syncWork() {
   if (edition) path.searchParams.set('edition', edition);
   else path.searchParams.delete('edition');
   path.searchParams.delete('q');
+  path.searchParams.delete('world');
   history.replaceState(history.state, '', path);
+  showWorld();
   display();
 }
 function display(append = false) {
@@ -189,11 +238,16 @@ async function route(restore, reveal = false) {
   name.id = 'name';
   const sameWork = el('a', '查看同作 ' + groups.get(c.title).length + ' 位角色 ›', 'same-work');
   sameWork.href = '?work=' + encodeURIComponent(c.book);
-  details.append(el('small', c.title + (c.brief ? ' · 二創簡介' : ' · 二創')), name);
+  details.append(el('small', c.title + (c.edition ? ' · ' + c.edition : '') + (c.brief ? ' · 二創簡介' : ' · 二創')), name);
   if (!masked) {
     details.append(el('div', '年齡　' + (c.ageText || '本篇歲數待核對'), 'age'), tags(c.tags));
   }
   details.append(sameWork);
+  if (c.edition && !guarded) {
+    const link = el('a', c.edition + ' 遊戲世界觀 ›', 'edition-link');
+    link.href = sameWork.href + '&edition=' + encodeURIComponent(c.edition) + '&world=1';
+    details.append(link);
+  }
   $('bio').replaceChildren(avatar(c), details);
   const file = 'characters-' + c.book + '.md';
   $('source').textContent = c.brief ? '簡介原文 ↗' : '設定集原文 ↗';
@@ -225,10 +279,11 @@ function closeReader() {
     route();
   }
 }
-function setGuard(value) {
+function setGuard(value, autoOpen = false) {
   guarded = value;
   $('guard').setAttribute('aria-pressed', String(value));
   query.placeholder = value ? '姓名、別名或作品' : '姓名、別名、作品或標籤';
+  showWorld(autoOpen);
   display();
 }
 async function init() {
@@ -262,7 +317,7 @@ async function init() {
   reader.oncancel = e => { e.preventDefault(); closeReader(); };
   window.addEventListener('hashchange', () => { trail.length = 0; route(); });
   try { guarded = localStorage.getItem(guardKey) === '1'; } catch {}
-  setGuard(guarded);
+  setGuard(guarded, params.get('world') === '1');
   route();
 }
 init().catch(() => {

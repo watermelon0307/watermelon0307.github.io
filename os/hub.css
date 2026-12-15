@@ -713,3 +713,4 @@ html.hb-in .hb-tnav { display: none; }
 .hb-workbar h2 { margin:0; font-size:17px; overflow-wrap:anywhere }
 .hb-editions { margin:0 0 8px; padding:2px }
 .hb-editions .hb-tag { min-height:40px; border-radius:20px }
+.hb-edition-world { display:inline-flex; align-items:center; min-height:44px; padding:0 6px; color:var(--ice); font-weight:600; font-size:14px; text-decoration:underline; text-underline-offset:4px }
