@@ -1115,3 +1115,15 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 |---|---|---|
 | 森嶋帆高 | /avatars/tnk-hodaka.jpg | [映画.com 電影劇照・帆高仰望天空](https://media.eiga.com/images/movie/90444/photo/f505406bf6cf579e/640.jpg) |
 | 天野陽菜 | /avatars/tnk-hina.jpg | [映画.com 電影劇照・屋頂的陽菜](https://media.eiga.com/images/movie/90444/photo/32ac3c72748b6390/640.jpg) |
+
+## 鈴芽之旅｜動畫電影《すずめの戸締まり》
+
+[電影官方網站](https://suzume-tojimari-movie.jp/)列出鈴芽 17 歲、草太的關門師身分、白貓與三腳椅的特徵。聲優另核對 [CoMix Wave Films](https://www.cwfilms.jp/products/article/suzume.html) 及 [Cinema Today 對大臣的報導](https://www.cinematoday.jp/news/N0133587)。[日文](https://ja.wikipedia.org/wiki/すずめの戸締まり)和[中文作品條目](https://zh.wikipedia.org/wiki/鈴芽之旅)補充草太的大學生活與旅行各站。草太的歲數與大臣存在多久未核實。故事截止神戶遊樂園關門後，推測心理和語氣另列，無法從行動確定的動機保留多種可能。
+
+三張人物劇照採官網原檔。草太的圖呈現變成椅子前的外貌。© 2022「すずめの戸締まり」製作委員会。專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 人物 | 檔案 | 官方網站劇照 |
+|---|---|---|
+| 岩戶鈴芽 | /avatars/szm-suzume.jpg | [電影官網人物劇照・岩戶鈴芽](https://suzume-tojimari-movie.jp/assets/images/ver3/character/image1.jpg) |
+| 宗像草太 | /avatars/szm-sota.jpg | [電影官網人物劇照・宗像草太](https://suzume-tojimari-movie.jp/assets/images/ver3/character/image2.jpg) |
+| 大臣 | /avatars/szm-daijin.jpg | [電影官網人物劇照・大臣](https://suzume-tojimari-movie.jp/assets/images/ver3/character/image3.jpg) |
