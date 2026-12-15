@@ -27,7 +27,7 @@
   const K_REC = 'warmth.cloud.sync', K_ACT = 'warmth.cloud.act', K_NOTE = 'warmth.cloud.note';          // 每個身分自己的
   // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）、
   // 網易雲的登入通行證（warmth.ncm.auth，整個值就是憑證）
-  const EXCL = /^(yw_mcp_agent_v1$|warmth\.mcp\.calls$|warmth\.connect\.(?:log|tasks)$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  const EXCL = /^(yw\.phonetools\.v1$|yw_mcp_agent_v1$|warmth\.mcp\.calls$|warmth\.connect\.(?:log|tasks)$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
     'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理

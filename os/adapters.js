@@ -1742,7 +1742,7 @@
     abox.innerHTML =
       row('security', T('set.security', '帳號與安全'), T('set.security.sub', '登入方式、密碼、登出所有裝置、匯出資料、刪除帳號'), ['#D6E4F5', '#5A7FA8'], 'M12 3.5 5 6.5v5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9v-5zM9.2 12l2 2 3.6-3.8') + '<div class="dv"></div>' +
       row('identity', T('set.identity', '帳號與身分'), '', ['#C9B8FF', '#7B8BFF'], 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.3M18.5 14.2a6.5 6.5 0 0 1 3 5.8') + '<div class="dv"></div>' +
-      row('phone', T('set.phone', 'TA 與手機'), T('set.phone.sub', '讓 TA 幫你操作或鎖住餘溫裡的手機、夜間門禁（預設關閉）'), ['#A8E6D8', '#4C9BD8'], 'M7.5 3.5h9v17h-9zM11 17.5h2M10 7.5h4') + '<div class="dv"></div>' +
+      row('phone', T('set.phone', 'TA 與裝置'), T('set.phone.sub', '電腦與手機配對、角色操作權限、虛擬手機與夜間門禁'), ['#A8E6D8', '#4C9BD8'], 'M7.5 3.5h9v17h-9zM11 17.5h2M10 7.5h4') + '<div class="dv"></div>' +
       row('meituan', T('set.meituan', '美團外賣'), mtSub(), ['#FFE680', '#F5A800'], 'M4.5 9.5h15l-1.3 10.2a1.5 1.5 0 0 1-1.5 1.3H7.3a1.5 1.5 0 0 1-1.5-1.3zM8.5 9.5V7.2a3.5 3.5 0 0 1 7 0v2.3M9.5 13.5c.7 1.2 1.5 1.8 2.5 1.8s1.8-.6 2.5-1.8') + '<div class="dv"></div>' +
       row('lang', T('lang.name', '語言'), (I18 ? I18.labelOf(I18.lang()) + ' · ' : '') + T('lang.sub', '介面語言（接進多語的畫面會跟著切換）'), ['#8FD3FF', '#6F8BFF'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.3 3.8 5.3 3.8 8.5S14.5 18.2 12 20.5M12 3.5C9.5 5.8 8.2 8.8 8.2 12s1.3 6.2 3.8 8.5') + '<div class="dv"></div>' +
       row('store', T('set.store', '會員與充值'), T('set.store.sub', '錢包：今天的對話額度、會員卡、虹幣、素材'), ['#F6EBD0', '#B8955A'], 'M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5') + '<div class="dv"></div>' +

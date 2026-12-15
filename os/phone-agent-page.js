@@ -35,7 +35,7 @@
   var state = { chars: [], loading: true, demoBy: '', realBusy: false, realWant: null, tab: /#(curfew|virtual|reallock)/.test(location.hash) ? 'virtual' : 'remote' };
   function tabs() {
     return '<div class="vseg ptabs" role="group" aria-label="要看哪一支手機" data-ptab data-wk-capsule="ptab">' +
-      [['remote', 'WARMTH Remote', '妳真的這台裝置'], ['virtual', '餘溫裡的手機', '虛擬手機、鎖機、門禁']].map(function (it) { return '<button type="button" data-v="' + it[0] + '" aria-pressed="' + (it[0] === state.tab) + '">' + it[1] + '<small>' + it[2] + '</small></button>'; }).join('') + '</div>';
+      [['remote', 'WARMTH Remote', '電腦與手機'], ['virtual', '餘溫裡的手機', '虛擬手機、鎖機、門禁']].map(function (it) { return '<button type="button" data-v="' + it[0] + '" aria-pressed="' + (it[0] === state.tab) + '">' + it[1] + '<small>' + it[2] + '</small></button>'; }).join('') + '</div>';
   }
   function nameOf(id) { var c = state.chars.filter(function (x) { return x.id === id; })[0]; return c ? c.name : (id ? 'TA' : '你'); }
 

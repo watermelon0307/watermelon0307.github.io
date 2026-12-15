@@ -87,7 +87,22 @@
     if (S.log.length > 120) S.log.length = 120;
     persist();
   }
-  const perm = (id) => Object.assign({ operate: false, lock: false, device: false }, S.chars[id] || {});
+  // Physical-device grants must not follow a cloud save, a character export or a different login.
+  function account() {
+    try {
+      const user = JSON.parse(localStorage.getItem("yowen_supabase_auth_v1"))?.user?.id;
+      return user || "local:" + (JSON.parse(localStorage.getItem("yowen_session"))?.id || "guest");
+    } catch { return ""; }
+  }
+  const initialAccount = account();
+  const grantKey = "warmth.local.remote-grants." + initialAccount;
+  function grants() {
+    try {
+      const list = JSON.parse(localStorage.getItem(grantKey));
+      return initialAccount && initialAccount === account() && Array.isArray(list) ? list : [];
+    } catch { return []; }
+  }
+  const perm = (id) => Object.assign({ operate: false, lock: false }, S.chars[id] || {}, { device: grants().includes(id) });
   /* 她真的這台裝置（WARMTH Remote）：工具登記表、權限閘門、一步一步的執行迴圈都在 yw-phone-tools.js；這裡只負責標記、小卡與每位角色的授權 */
   const tools = () => window.YWPhoneTools || null;
 
@@ -161,6 +176,10 @@
   function parseMarks(text) {
     const out = [];
     String(text || "").replace(MARK_RE, (raw, body) => {
+      const paired = /^跨機\s+/.test(body);
+      if (paired) body = body.replace(/^跨機\s+/, "");
+      const plain = body.match(/^(複製|文字檔)\s*=\s*([\s\S]*)$/);
+      if (plain) { out.push({ raw, paired, kv: [[plain[1], plain[2]]] }); return ""; }
       const kv = [];
       // 只有「已知的鍵」才當作分隔點，其他的「=」都屬於值（例如留言裡寫了 a=b）
       const keys = ["備註", "標籤", "條件", "留言"].concat(tools() ? tools().markKeys : []);
@@ -174,13 +193,17 @@
         marks.forEach((mk, i) => kv.push([mk.k, rest.slice(mk.end, marks[i + 1] ? marks[i + 1].at : rest.length).trim()]));
       }
       if (!kv.length && body.trim()) kv.push([body.trim(), ""]);
-      out.push({ raw, kv });
+      out.push({ raw, kv, paired });
       return "";
     });
     return out.map(toCall);
   }
   function toCall(m) {
     const first = m.kv[0] || ["", ""], rest = Object.fromEntries(m.kv.slice(1));
+    if (m.paired) {
+      const tc = tools()?.fromMark(first[0], first[1], rest);
+      return { raw: m.raw, paired: true, tool: tc?.tool || "", key: first[0], params: tc?.params || {} };
+    }
     let a = BY_KEY.get(first[0]);
     if (a && a.id === "openApp" && !APPS[first[1]] && realApp(first[1])) a = BY_ID.get("openRealApp");
     if (!a) {
@@ -420,20 +443,24 @@
   let cardEl = null, cardCur = null;
   /** 「停止所有操作」：還在問她的小卡收起來、排隊中的也不問了 */
   function dropAskCards() {
-    for (let i = cardQ.length - 1; i >= 0; i--) if (cardQ[i].ask && cardQ[i].remote) cardQ.splice(i, 1);
-    if (cardCur && cardCur.ask && cardCur.remote && !cardCur.result && cardCur.close) cardCur.close();
+    for (let i = cardQ.length - 1; i >= 0; i--) if (cardQ[i].ask && cardQ[i].remote) cardQ.splice(i, 1)[0].onNo?.();
+    if (cardCur && cardCur.ask && cardCur.remote && !cardCur.result) { cardCur.onNo?.(); cardCur.close?.(); }
   }
   function showCard(o) {   // { by, title, line, ask:bool, onYes, onNo, result:{ok,text,tap}, kind }
     cardQ.push(o);
-    if (!cardEl) nextCard();
+    if (!cardEl && !cardCur) nextCard();
   }
   function nextCard() {
     const o = cardQ.shift();
+    cardCur = o || null;
     if (!o) { cardEl = null; return; }
-    loadChars().then(() => paintCard(o));
+    loadChars().then(() => {
+      if (o.signal?.aborted || (o.ask && o.remote && tools()?.stopped)) { o.onNo?.(); nextCard(); }
+      else paintCard(o);
+    });
   }
   function paintCard(o) {
-    const c = who(o.by);
+    const c = o.actor || who(o.by);
     const el = layer("ywp-card" + (o.kind === "deny" ? " deny" : ""));
     cardEl = el; cardCur = o;
     el.setAttribute("role", o.ask ? "alertdialog" : "status");
@@ -448,18 +475,21 @@
         return;
       }
       el.innerHTML = `<div class="ywp-cin">${av(c)}<div class="ywp-ct"><small>${esc(o.title || c.name + " 想幫你")}</small><b>${esc(o.line)}</b>` +
+        (o.preview ? '<pre class="ywp-preview">' + esc(o.preview) + '</pre>' : "") +
         (o.sub ? `<p>${esc(o.sub)}</p>` : "") + `</div></div>` +
         (o.ask ? `<div class="ywp-cact"><button type="button" class="ywp-b ghost" data-k="no">${esc(o.noText || "不用了")}</button><button type="button" class="ywp-b p" data-k="yes">${esc(o.yesText || "好，麻煩你")}</button></div>` : "");
       if (!o.ask) { clearTimeout(el._t); el._t = setTimeout(close, 4200); }
     };
     const close = () => {
+      if (el.inert) return;
+      el.inert = true;
       clearTimeout(el._t);
       el.classList.remove("on");
       setTimeout(() => { el.remove(); if (cardEl === el) { cardEl = null; nextCard(); } }, reduced() ? 0 : 260);
     };
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-k]");
-      if (!b) return;
+      if (!b || el.inert || (o.remote && o.ask && !e.isTrusted)) return;
       const k = b.getAttribute("data-k");
       if (k === "close") close();
       else if (k === "tap") { close(); try { o.result.tap(); } catch { /* 略過 */ } }
@@ -475,7 +505,36 @@
     o.rerender = body;
     body();
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
-    if (o.ask) setTimeout(() => { const f = el.querySelector('[data-k="yes"]'); if (f) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 60);
+    if (o.ask) setTimeout(() => { const f = el.querySelector(o.remote ? '[data-k="no"]' : '[data-k="yes"]'); if (f) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 60);
+  }
+
+  const link = window.YWRemoteLink && tools() ? window.YWRemoteLink.browser({
+    ask({ actor, title, line, preview, sub, signal, button }) {
+      return new Promise((resolve) => {
+        const card = { actor, by: actor.id, ask: true, remote: true, signal, title: actor.name + " · " + title,
+          line, preview, sub, yesText: button, noText: "拒絕", onYes: () => resolve(true), onNo: () => resolve(false) };
+        signal.addEventListener("abort", () => { card.close?.(); resolve(false); }, { once: true });
+        showCard(card);
+      });
+    },
+    notify(actor, r, tool) {
+      showCard({ actor, by: actor.id, result: { ok: r.ok, title: actor.name + " · " + tools().get(tool).name, text: r.text } });
+    },
+  }) : null;
+  async function pairedTool(call, by, m) {
+    const reject = () => showCard({ by, kind: "deny", result: { ok: false, title: "未送出跨裝置請求", text: "請檢查配對角色、私聊及接收裝置可用的工具。" } });
+    if (!link?.active(by) || !chars.has(by) || !call.tool || !m.id) return reject();
+    const room = await convOf(by);
+    if (!room || room.id !== (m.conversationId || m.conversation_id)) return reject();
+    const result = await link.send(by, call.tool, call.params);
+    if (result.code === "blocked") return reject();
+    if (result.code === "unknown" && !link.active(by)) return toast(result.text);
+    if (!link.active(by) || result.code === "unknown" || result.code === "declined") return;
+    const name = tools().get(call.tool).name;
+    await window.fetch("/api/conversations/" + encodeURIComponent(room.id) + "/action", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "phone_result", ok: result.ok, text: "跨裝置操作「" + name + "」的回報為「" + result.text + "」。請如實說明，勿重試或再加動作。" }),
+    });
   }
 
   /* ---------- 收到 TA 的訊息：解析標記 → 檢查 → 問／直接做 → 結果 ---------- */
@@ -491,6 +550,11 @@
     // 這位角色說話了、沒有帶真裝置的動作：進行中的那件事算做完
     try { if (tools() && !opts.sim) tools().spoke(by, calls.some((c) => c.tool)); } catch { /* 略過 */ }
     if (!calls.length) return false;
+    if (calls.some((c) => c.paired)) {
+      if (calls.length !== 1 || opts.sim) return false;
+      loadChars(true).then(() => pairedTool(calls[0], by, m)).catch(() => toast("跨裝置結果未能回報，請查看操作紀錄"));
+      return true;
+    }
     if (calls[0].tool !== undefined) { loadChars().then(() => handleTool(calls[0], by, m)); return true; }
     loadChars().then(() => calls.slice(0, 1).forEach((call) => {   // 一則回覆最多一個動作
       const g = gate(call, by);
@@ -520,8 +584,9 @@
     if (!call.tool) { log("deny", by, "想「" + (call.key || "？") + "」，已擋下：" + (call.toolError || "看不懂"), false); showCard({ by, kind: "deny", result: { ok: false, title: "擋下了 " + nm + " 的一個動作", text: call.toolError || "看不懂這個動作" } }); return; }
     const goRemote = () => { const O = OS(); if (O) O.nav(pageURL("PhoneAgent") + "#remote", {}); };
     const ui = {
-      confirm: (o) => new Promise((resolve) => showCard({ by, ask: true, remote: true, line: o.line, title: nm + " 想在妳這台裝置上",
-        sub: o.status && o.status.reason ? o.status.reason : "", yesText: o.tool.gesture ? "好，打開" : "好，做吧", noText: "不用了",
+      confirm: (o) => new Promise((resolve) => showCard({ by, ask: true, remote: true, line: o.line, title: nm + " 想在這台" + (T.device.os === "desktop" ? "電腦" : "行動裝置") + "上",
+        preview: o.tool.params.text?.type === "plain" ? o.params.text : "",
+        sub: o.status && o.status.reason ? o.status.reason : "", yesText: "允許一次", noText: "不用了",
         onYes: () => { resolve(true); }, onNo: () => resolve(false) })),
       result: (res) => showCard({ by, result: { ok: !!res.ok, title: res.ok ? (res.verified === false ? "交給系統了" : nm + " 做好了") : "沒有做成", text: res.text, tap: goRemote } }),
       deny: (res) => showCard({ by, kind: "deny", result: { ok: false, title: "擋下了 " + nm + " 的一個動作", text: res.text, tap: goRemote } }),
@@ -529,7 +594,7 @@
     };
     const conv = m && (m.conversationId || m.conversation_id);
     Promise.resolve(conv || convOf(by).then((c) => (c ? c.id : ""))).then((cid) =>
-      T.propose({ tool: call.tool, params: call.params, by, byName: nm, conv: cid || "", authorized: perm(by).device, ui })
+      T.propose({ tool: call.tool, params: call.params, by, byName: nm, conv: cid || "", authorized: perm(by).device, stillAllowed: (done) => perm(by).device && (done || !document.hidden), ui })
     ).catch((e) => console.warn("[phone-tools]", e));
   }
 
@@ -561,10 +626,11 @@
       try { D = tools().noteLines(); } catch { D = []; }
       if (D.length) {
         const where = String(D.shift()).replace(/^__/, "");
-        t += " 【真的手機】對方另外允許你用工具操作他真的這台裝置（現在是" + where + "）。做法跟上面一樣：回覆最後加一個手機標記，一則最多一個；系統會先問過他、真的去做，再把真實結果告訴你，你再決定下一步或告訴他結果。可以用的只有：" + D.join("；") +
+        t += " 【目前裝置】對方另外允許你用工具操作他真的這台裝置（現在是" + where + "）。做法跟上面一樣：回覆最後加一個手機標記，一則最多一個；系統會先問過他、真的去做，再把真實結果告訴你，你再決定下一步或告訴他結果。可以用的只有：" + D.join("；") +
           "。規則：只在他要你幫忙、或真的有幫助時才用；沒有拿到真實結果之前不能說已經做好；結果寫「看不到」的就照實說看不到；付款、驗證碼、密碼、登入、年齡確認、系統安全設定一律請他自己來，不要嘗試；清單以外的事（在別的 App 裡點按、打字、傳訊息、刪東西）你做不到，照實說。";
       }
     }
+    if (link) t += link.note(id);
     lastNote = { id: id || "", text: t };
     return t;
   }
@@ -937,17 +1003,18 @@
           `<h4>專屬鈴聲</h4><div class="ywp-grp">` +
           `<div class="ywp-row"><span><b>TA 打來時</b><small>來電鈴聲</small></span><select data-r="in" aria-label="${esc(c.name)} 的來電鈴聲">${opts("in")}</select><button type="button" class="ywp-pv" data-pv="in" aria-label="試聽來電鈴聲">${IC.play}</button></div>` +
           `<div class="ywp-row"><span><b>你打給 TA 時</b><small>回鈴音</small></span><select data-r="out" aria-label="打給 ${esc(c.name)} 時的回鈴音">${opts("out")}</select><button type="button" class="ywp-pv" data-pv="out" aria-label="試聽回鈴音">${IC.play}</button></div></div>` +
-          `<h4>TA 與手機</h4><div class="ywp-grp">` +
-          `<label class="ywp-row"><span><b>允許 TA 操作手機</b><small>開 App、寫備忘、設鬧鐘、放歌…${S.confirm === "ask" ? "每次都會先問你" : "會直接執行"}</small></span><input type="checkbox" class="ywp-sw" data-p="operate"${pm.operate ? " checked" : ""}></label>` +
+          `<h4>TA 與裝置</h4><div class="ywp-grp">` +
+          `<label class="ywp-row"><span><b>允許 TA 操作這台${tools()?.device.os === "desktop" ? "電腦" : "行動裝置"}</b><small>可在裝置設定逐項關閉。配對另一台裝置需另外授權。</small></span><input type="checkbox" class="ywp-sw" data-p="device"${pm.device ? " checked" : ""}></label>` +
+          `<label class="ywp-row"><span><b>允許 TA 操作虛擬手機</b><small>開 App、寫備忘、設鬧鐘、放歌…${S.confirm === "ask" ? "每次都會先問你" : "會直接執行"}</small></span><input type="checkbox" class="ywp-sw" data-p="operate"${pm.operate ? " checked" : ""}></label>` +
           `<label class="ywp-row"><span><b>允許 TA 鎖手機</b><small>一次最多 ${S.lockMax} 分鐘、一天最多 ${S.lockPerDay} 次，永遠可以緊急解鎖</small></span><input type="checkbox" class="ywp-sw" data-p="lock"${pm.lock ? " checked" : ""}></label></div>` +
-          `<p class="ywp-note">這裡控制的是餘溫裡的手機。例外只有兩個，都要你自己打開：「打開手機上的 App」（在「設定 › 這台手機」，每次都要你按「打開」），和 Android App 版的「鎖機時也鎖住真的手機螢幕」（在「TA 與手機設定」${realActive() ? "，現在是開著的" : ""}）。</p>` +
-          `<div class="ywp-two"><button type="button" class="ywp-b ghost" data-k="ring">全部鈴聲</button><button type="button" class="ywp-b ghost" data-k="more">TA 與手機設定</button></div></div>`;
+          `<p class="ywp-note">虛擬手機有兩項操作涉及真實裝置，都要你自己打開：「打開手機上的 App」（在「設定 › 這台手機」，每次都要你按「打開」），和 Android App 版的「鎖機時也鎖住真的手機螢幕」（在「TA 與裝置設定」${realActive() ? "，現在是開著的" : ""}）。</p>` +
+          `<div class="ywp-two"><button type="button" class="ywp-b ghost" data-k="ring">全部鈴聲</button><button type="button" class="ywp-b ghost" data-k="more">配對與裝置設定</button></div></div>`;
       };
       paint();
       el.addEventListener("change", (e) => {
         const s = e.target;
         if (s.matches("[data-r]") && R) { const o = {}; o[s.getAttribute("data-r")] = s.value; R.setChar(id, o); toast(s.value ? "已設定專屬鈴聲：" + R.toneName(s.value) : "改回跟著預設"); }
-        if (s.matches("[data-p]")) { setPerm(id, s.getAttribute("data-p"), s.checked); toast(s.checked ? "已允許" : "已關閉"); }
+        if (s.matches("[data-p]")) { if (setPerm(id, s.getAttribute("data-p"), s.checked) === false) { paint(); toast("無法儲存權限"); return; } toast(s.checked ? "已允許" : "已關閉"); }
       });
       el.addEventListener("click", (e) => {
         const b = e.target.closest("[data-k],[data-pv]"); if (!b) return;
@@ -971,6 +1038,16 @@
   }
   function setPerm(id, k, on) {
     if (!id || (k !== "operate" && k !== "lock" && k !== "device")) return;
+    if (k === "device") {
+      if (!initialAccount || initialAccount !== account()) return false;
+      const ids = grants().filter((v) => v !== id);
+      if (on) ids.push(id);
+      try { localStorage.setItem(grantKey, JSON.stringify(ids)); } catch { return false; }
+      if (!on && link?.active(id)) link.close("角色授權已撤銷");
+      if (!on && cardCur?.by === id) dropAskCards();
+      for (const fn of listeners) { try { fn(); } catch {} }
+      return true;
+    }
     const o = Object.assign({ operate: false, lock: false, device: false }, S.chars[id] || {});
     o[k] = !!on;
     if (!o.operate && !o.lock && !o.device) delete S.chars[id]; else S.chars[id] = o;
@@ -1047,6 +1124,7 @@
 .ywp-card.deny{box-shadow:0 18px 40px -16px rgba(0,0,0,.8),inset 0 0 0 1px rgba(255,142,162,.5)}
 .ywp-cin{display:flex;align-items:center;gap:12px}
 .ywp-ct{flex:1;min-width:0}
+.ywp-preview{margin:7px 0;padding:9px;border-radius:10px;background:rgba(110,165,230,.12);max-height:min(22vh,160px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 sans-serif;user-select:text}
 .ywp-ct small{display:block;font-size:12px;font-weight:700;color:var(--sub)}
 .ywp-ct b{display:block;font-size:15.5px;font-weight:800;line-height:1.4;overflow-wrap:anywhere}
 .ywp-ct p{margin:2px 0 0;font-size:12.5px;line-height:1.55;color:var(--sub);overflow-wrap:anywhere}
@@ -1155,8 +1233,13 @@ label.ywp-row{cursor:pointer}
     get adapter() { return isNative() ? "native" : "web"; },
   });
   window.YWPhoneAgent = Object.freeze({
-    note, handleMessage, simulate, openCharSheet, closeSheet, setPerm, perm,
-    get settings() { return JSON.parse(JSON.stringify(S)); },
+    note, handleMessage, simulate, openCharSheet, closeSheet, setPerm, perm, link,
+    get settings() {
+      const copy = JSON.parse(JSON.stringify(S));
+      for (const p of Object.values(copy.chars)) p.device = false;
+      for (const id of grants()) copy.chars[id] = perm(id);
+      return copy;
+    },
     save(patch) {
       if (!patch || typeof patch !== "object") return;
       if (patch.confirm === "ask" || patch.confirm === "auto") S.confirm = patch.confirm;

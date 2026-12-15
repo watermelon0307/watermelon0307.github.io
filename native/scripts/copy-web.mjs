@@ -62,7 +62,7 @@ const MUST_HAVE = [
   // 感知（她的生活有動靜才叫醒 TA）：核心、採集端（原生外掛 WarmthPercept 的網頁那一側）、感知頁
   'yw-percept.js', 'yw-percept-collect.js', 'os/Percept.html', 'os/liquid-glass.js', 'os/liquid-glass.css',
   // WARMTH Remote：工具登記表＋閘門＋執行迴圈（原生做法在 WarmthDevice 外掛的 controlStatus／controlRun）
-  'yw-phone-tools.js', 'os/phone-agent.js', 'os/PhoneAgent.html', 'os/phone-agent-page.js', 'os/remote-page.js',
+  'yw-phone-tools.js', 'os/remote-link.js', 'os/phone-agent.js', 'os/PhoneAgent.html', 'os/phone-agent-page.js', 'os/remote-page.js',
 ];
 
 function keep(rel) {

@@ -45,6 +45,9 @@
   var TOOLS = [
     T("device.getInfo", "裝置資訊", "這台裝置是什麼", "device", "read", {}, { nativeOn: ["android", "ios"], blind: true }),
     T("device.getBattery", "電量", "看電量", "device", "read", {}, { nativeOn: ["android", "ios"], blind: true }),
+    T("clipboard.writeText", "複製", "複製文字到剪貼簿", "create", "sensitive", { text: { type: "plain", max: 800 } }, { gesture: true, blind: true, native: false }),
+    T("file.saveText", "文字檔", "下載純文字檔", "create", "sensitive", { text: { type: "plain", max: 800 } }, { gesture: true, blind: true, native: false }),
+    T("display.awake", "常亮", "保持螢幕亮起", "system", "act", { minutes: { type: "duration", min: 0, max: 30 } }, { gesture: true, blind: true, native: false }),
     T("app.open", "開啟", "打開手機上的 App", "app", "sensitive", { app: { type: "app" } }, { gesture: true }),
     T("app.openPage", "網頁", "打開一個網址", "app", "sensitive", { url: { type: "url" } }, { gesture: true, nativeOn: ["android", "ios"] }),
     T("screen.analyze", "看畫面", "把畫面給 TA 看", "screen", "act", { mode: { type: "enum", of: MODES, optional: true } }, { blind: true }),
@@ -80,6 +83,9 @@
     switch (key) {
       case "裝置資訊": return { tool: "device.getInfo", params: {} };
       case "電量": return { tool: "device.getBattery", params: {} };
+      case "複製": return { tool: "clipboard.writeText", params: { text: value } };
+      case "文字檔": return { tool: "file.saveText", params: { text: value } };
+      case "常亮": return { tool: "display.awake", params: { minutes: value } };
       case "網頁": return { tool: "app.openPage", params: { url: value } };
       case "看畫面": {
         if (value === "翻譯") return { tool: "screen.translate", params: { lang: rest["語言"] || "" } };
@@ -113,7 +119,13 @@
       var sc = tool.params[k], v = p[k];
       var empty = v == null || String(v).trim() === "";
       if (empty && sc.optional) continue;
-      if (sc.type === "string") {
+      if (sc.type === "plain") {
+        if (typeof v !== "string" || empty || v.length > sc.max || /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/.test(v))
+          return { error: "請用 1–800 字純文字，不含隱藏控制字元" };
+      } else if (sc.type === "duration") {
+        if (!/^\d{1,2}$/.test(String(v)) || +v < sc.min || +v > sc.max) return { error: "請填 0–30 的整數分鐘" };
+        v = +v;
+      } else if (sc.type === "string") {
         v = String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, sc.max || 80);
         if (!v) return { error: "內容是空的" };
       } else if (sc.type === "number") {
@@ -147,6 +159,9 @@
     switch (tool.id) {
       case "device.getInfo": return "看這台裝置的型號與系統";
       case "device.getBattery": return "看這台裝置的電量";
+      case "clipboard.writeText": return "取代剪貼簿內容";
+      case "file.saveText": return "下載 warmth-note.txt";
+      case "display.awake": return p.minutes ? "保持螢幕亮起 " + p.minutes + " 分鐘" : "結束餘溫的螢幕常亮";
       case "app.open": return "打開「" + (p.appName || p.app) + "」";
       case "app.openPage": return "打開網頁 " + String(p.url || "").replace(/^https:\/\//, "").slice(0, 60);
       case "screen.analyze": return "請妳把畫面給 TA 看" + (p.mode ? "（" + p.mode + "）" : "");
@@ -194,7 +209,7 @@
       for (var i = 0; i < HALT_URL.length; i++) if (HALT_URL[i].re.test(String(params.url || ""))) return { cat: HALT_URL[i].cat, name: HALT_URL[i].name, why: "這個網址看起來是" + HALT_URL[i].name + "頁" };
     }
     if (tool.id === "system.openSettings" && !SAFE_SETTINGS[params.page]) return { cat: "security", name: "系統安全設定", why: "這個設定頁不在可以打開的清單裡" };
-    if (tool.id === "message.draft" || tool.id === "notification.create") {
+    if (tool.id === "message.draft" || tool.id === "notification.create" || tool.params.text?.type === "plain") {
       var txt = String(params.text || "");
       if (/(?:驗證碼|验证码|otp|verification code)[^0-9]{0,12}\d{4,8}|\b(?:\d[ -]?){13,19}\b/i.test(txt)) return { cat: "captcha", name: "驗證碼或卡號", why: "內容裡有像驗證碼或卡號的數字，不能由 TA 代傳" };
     }
@@ -241,12 +256,40 @@
      ============================================================ */
   function create(env) {
     env = env || {};
+    // Keep existing tool preferences on the first installation. A second login
+    // on the same browser must not inherit the first account's log or policies.
+    var storageKey = LS;
+    function owner() {
+      try {
+        return JSON.parse(env.localStorage?.getItem("yowen_supabase_auth_v1") || "null")?.user?.id ||
+          "local:" + (JSON.parse(env.localStorage?.getItem("yowen_session") || "null")?.id || "guest");
+      } catch { return ""; }
+    }
+    var original = owner();
+    if (original && original !== "local:guest") {
+      try {
+        var marker = "warmth.local.remote-first-owner";
+        if (!env.localStorage.getItem(marker)) env.localStorage.setItem(marker, original);
+        if (env.localStorage.getItem(marker) !== original) storageKey = "warmth.local.remote." + original + "." + LS;
+      } catch { storageKey = "warmth.local.remote." + original + "." + LS; }
+    }
     var listeners = [];
     var mem = null;
     var nativeTools = null, nativeErr = "", nativeAt = 0, nativeWait = null;
     var task = null, gen = 0, idleT = 0;
     var torch = null;              // 網頁手電筒：開著的相機串流
     var lastPick = null;           // 她剛選的檔案（只在記憶體）
+    var wake = null, wakeTimer, wakeVersion = 0;
+    async function releaseWake() {
+      ++wakeVersion;
+      clearTimeout(wakeTimer);
+      var old = wake;
+      if (old && !old.released) await old.release();
+      if (wake === old) { wake = null; emit("wake"); }
+    }
+    if (env.document?.addEventListener) env.document.addEventListener("visibilitychange", function () {
+      if (env.document.hidden) releaseWake().catch(function () {});
+    });
 
     function now() { return typeof env.__now === "function" ? env.__now() : Date.now(); }
     function fail(code, text, extra) { var r = { ok: false, code: code, text: text }; if (extra) for (var k in extra) r[k] = extra[k]; return r; }
@@ -258,7 +301,7 @@
     function store() {
       if (mem) return mem;
       var o = null;
-      try { o = JSON.parse((env.localStorage && env.localStorage.getItem(LS)) || "null"); } catch (e) { o = null; }
+      try { o = JSON.parse((env.localStorage && env.localStorage.getItem(storageKey)) || "null"); } catch (e) { o = null; }
       mem = { tools: {}, apps: {}, shortcuts: {}, stopped: false, log: [] };
       if (o && typeof o === "object") {
         if (o.tools && typeof o.tools === "object") for (var k in o.tools) if (BY_ID[k] && /^(ask|auto|off)$/.test(o.tools[k])) mem.tools[k] = o.tools[k];
@@ -269,7 +312,19 @@
       }
       return mem;
     }
-    function save() { try { env.localStorage && env.localStorage.setItem(LS, JSON.stringify(store())); } catch (e) { /* 存不了就只在這次有效 */ } }
+    function save() { try { if (owner() === original) env.localStorage?.setItem(storageKey, JSON.stringify(store())); } catch (e) { /* 存不了就只在這次有效 */ } }
+    env.addEventListener?.("storage", function (event) {
+      if (event.key && !event.key.endsWith(storageKey)) return;
+      mem = null;
+      if (store().stopped) {
+        gen++;
+        if (task) endTask(task, "stopped", "已從另一個分頁停止");
+        releaseWake().catch(function () {});
+        torchOff();
+        emit("stop");
+      }
+      emit("status");
+    });
     function emit(type) { listeners.slice().forEach(function (fn) { try { fn(type); } catch (e) { /* 略過 */ } }); }
     function logAdd(e) {
       var s = store();
@@ -341,6 +396,9 @@
           return ST("ready", inf.native && android ? "直接打開裝好的 App" : "每次都要妳按一下；打開之後那個 App 裡發生什麼，餘溫看不到", { via: inf.native ? "native" : "web" });
         }
         case "app.openPage": return typeof env.open === "function" ? ST("ready", "在新分頁打開；只開 https 網址", { via: "web" }) : ST("no", "這裡不能開新分頁");
+        case "clipboard.writeText": return n.clipboard?.writeText ? ST("ready", "只寫入預覽中的文字，會取代原本的剪貼簿。不會讀取或貼上。") : ST("no", "這裡無法寫入剪貼簿");
+        case "file.saveText": return hasDoc && !inf.native && env.Blob && env.URL?.createObjectURL && "download" in doc.createElement("a") ? ST("ready", "交由瀏覽器下載 UTF-8 純文字檔，請在下載項目確認。") : ST("no", "請改用支援檔案下載的瀏覽器");
+        case "display.awake": return n.wakeLock?.request ? ST("ready", "限餘溫在前景時，最多 30 分鐘，切到背景就釋放。") : ST("no", "這個瀏覽器不支援螢幕常亮");
         case "screen.analyze": case "screen.translate": case "screen.explain": {
           var sp = false, paused = false;
           try { sp = !!(d && d.screenSense && d.screenSense.panel); paused = !!(d && d.privacy.paused); } catch (e) { sp = false; }
@@ -359,7 +417,7 @@
           if (!A2 || !A2.audioEl) return ST("no", "這一頁沒有餘溫的播放器（請從餘溫主畫面打開）");
           return ST("ready", "只調餘溫播放器自己的音量，不是系統音量", { via: "web" });
         }
-        case "system.vibrate": return typeof n.vibrate === "function" && !ios ? ST("ready", "手機開著觸覺回饋才會動", { via: "web" }) : ST("no", ios ? "iPhone／iPad 的瀏覽器不能震動；App 版可以" : "這個瀏覽器不能震動");
+        case "system.vibrate": return typeof n.vibrate === "function" && !ios && inf.os !== "desktop" ? ST("ready", "手機開著觸覺回饋才會動", { via: "web" }) : ST("no", ios ? "iPhone／iPad 的瀏覽器不能震動；App 版可以" : "這個瀏覽器不能震動");
         case "system.openSettings": return ST("no", "網頁打不開系統設定；App 版可以");
         case "system.flashlight": {
           if (ios) return ST("no", "iPhone／iPad 的瀏覽器不能開手電筒。App 版可以直接開；不裝 App 可以用捷徑做", { recipe: recipe });
@@ -426,6 +484,42 @@
     }
     function later(ms) { return new Promise(function (r) { (env.setTimeout || setTimeout)(r, ms); }); }
     var WEB = {
+      "clipboard.writeText": function (p) {
+        return nav().clipboard.writeText(p.text).then(function () { return ok("已複製文字到這台裝置的剪貼簿"); },
+          function () { return fail("denied", "系統未允許寫入剪貼簿"); });
+      },
+      "file.saveText": function (p) {
+        var a = env.document.createElement("a");
+        var url = env.URL.createObjectURL(new env.Blob([p.text], { type: "text/plain;charset=utf-8" }));
+        try {
+          a.href = url; a.download = "warmth-note.txt"; a.hidden = true;
+          env.document.body.appendChild(a);
+          a.click();
+          return ok("已交給瀏覽器下載，請在下載項目確認有沒有存好", {}, false);
+        } finally {
+          a.remove();
+          (env.setTimeout || setTimeout)(function () { env.URL.revokeObjectURL(url); }, 30000);
+        }
+      },
+      "display.awake": async function (p) {
+        if (!p.minutes) { await releaseWake(); return ok("餘溫已解除常亮"); }
+        var ver = ++wakeVersion, started = now();
+        var lock = await nav().wakeLock.request("screen");
+        if (ver !== wakeVersion || lock.released || env.document?.hidden || now() - started >= EXEC_MS) {
+          await lock.release();
+          return fail("stopped", "螢幕常亮已取消");
+        }
+        var old = wake;
+        wake = lock;
+        clearTimeout(wakeTimer);
+        if (old && !old.released) old.release().catch(function () {});
+        lock.addEventListener("release", function () {
+          if (wake === lock) { clearTimeout(wakeTimer); wake = null; emit("wake"); }
+        }, { once: true });
+        wakeTimer = setTimeout(function () { releaseWake().catch(function () {}); }, p.minutes * 60000);
+        emit("wake");
+        return ok("已開啟常亮，最多 " + p.minutes + " 分鐘，切到背景或系統收回權限就結束");
+      },
       "device.getInfo": function () {
         var inf = platform(), n = nav(), sc = env.screen || {};
         var osName = { ios: inf.device === "tablet" ? "iPad" : "iPhone", android: "Android", desktop: "電腦", harmony: "鴻蒙" }[inf.os] || inf.os;
@@ -590,8 +684,10 @@
         回 { ok:false, code, text, halt? } 或 { ok:true, tool, params, confirm, line } */
     function gate(req) {
       var tool = BY_ID[req.tool], user = req.origin === "user";
+      if (!original || original !== owner()) return fail("off", "帳號已變更，請重新載入");
       if (!tool) return fail("unknown", "「" + String(req.tool || "？") + "」不在工具清單裡");
       if (!user && store().stopped) return fail("stopped", "已經按了「停止所有操作」，TA 現在不能動這台裝置；到 WARMTH Remote 按「恢復」才可以");
+      if (!user && D()?.privacy?.paused) return fail("off", "裝置操作已暫停");
       if (!user && !req.authorized) return fail("unauthorized", "這位角色沒有操作這台裝置的權限");
       if (!user && setting(tool.id) === "off") return fail("off", "「" + tool.name + "」已經關閉");
       var v = validate(tool, req.params);
@@ -736,13 +832,22 @@
         var asked = g.confirm ? (step.state = "confirm", emit("task"), Promise.resolve(say("confirm", { line: g.line, tool: g.tool, params: g.params, risk: g.tool.risk, status: g.status }))) : Promise.resolve(true);
         return asked.then(function (yes) {
           if (!alive()) return dropped();
+          var fresh = gate({ tool: req.tool, params: g.params, origin: "ta", observation: obs,
+            authorized: req.authorized && (!req.stillAllowed || req.stillAllowed()) });
+          if (!fresh.ok || fresh.status.via !== g.status.via || (fresh.confirm && !g.confirm) || now() - t.startedAt >= TASK_MS) {
+            var denied = !fresh.ok ? fresh : fail("expired", "授權或操作方式已變動，請重新提出");
+            say("deny", denied);
+            endTask(t, "stopped", denied.text);
+            logAdd({ by: by, byName: byName, tool: req.tool, line: g.line, ok: false, code: denied.code, text: denied.text });
+            return denied;
+          }
           if (g.confirm && yes !== true) {
             var rn = fail("declined", "對方看了之後說不用");
             return finish(rn, "declined", obs, false);
           }
           step.state = "running"; emit("task");
           return exec(g.tool, g.params, { by: by, byName: byName }).then(function (res) {
-            if (!alive()) { logAdd({ by: by, byName: byName, tool: req.tool, line: g.line, ok: !!res.ok, code: "stopped", text: "停止之後才回來的結果，沒有交給 TA：" + String(res.text || ""), task: t.id }); return dropped(); }
+            if (!alive() || original !== owner() || (req.stillAllowed && !req.stillAllowed(true))) { logAdd({ by: by, byName: byName, tool: req.tool, line: g.line, ok: !!res.ok, code: "stopped", text: "授權失效或停止之後才回來的結果，沒有交給 TA：" + String(res.text || ""), task: t.id }); return dropped(); }
             // 做完再看一眼：有分享畫面的話，把動作之後的畫面一起交回去（驗證用）
             return Promise.resolve(g.tool.blind ? null : observe()).then(function (after) {
               if (!alive()) return dropped();
@@ -763,6 +868,7 @@
       var had = task && task.state === "running";
       if (had) endTask(task, "stopped", reason || "妳按了停止");
       store().stopped = true; save();
+      releaseWake().catch(function () {});
       torchOff();
       try { var d = D(); if (d && d.screenSense) d.screenSense.stop("user"); } catch (e) { /* 略過 */ }
       logAdd({ by: "", byName: "妳", tool: "task.stop", line: "停止所有操作", ok: true, code: "ok", text: had ? "中止了進行中的事；TA 的動作先全部擋下" : "TA 的動作先全部擋下" });
@@ -784,10 +890,13 @@
 
     /** 給模型的清單：只列這台現在真的能用、而且沒有關掉的工具 */
     function noteLines() {
-      if (store().stopped) return [];
+      if (store().stopped || D()?.privacy?.paused) return [];
       var inf = platform(), L = [], ready = function (id) { return setting(id) !== "off" && status(id).state === "ready"; };
       var sysAlarm = function (id) { var st = status(id); return setting(id) !== "off" && st.state === "ready" && st.via !== "warmth"; };
       if (ready("device.getBattery")) L.push("看電量：[[手機 電量]]");
+      if (ready("file.saveText")) L.push("下載純文字（最多 800 字）：[[手機 文字檔=今天的讀書清單]]");
+      if (ready("clipboard.writeText")) L.push("複製純文字（最多 800 字）：[[手機 複製=要複製的文字]]");
+      if (ready("display.awake")) L.push("餘溫在前景時保持螢幕亮起 1–30 分鐘，0 結束：[[手機 常亮=10]]");
       if (ready("device.getInfo")) L.push("看這台裝置是什麼：[[手機 裝置資訊]]");
       if (ready("system.flashlight") || status("system.flashlight").tryable && setting("system.flashlight") !== "off") L.push("手電筒：[[手機 手電筒=開]]、[[手機 手電筒=關]]");
       if (ready("system.vibrate")) L.push("震動一下：[[手機 震動]]");
@@ -826,13 +935,22 @@
       gate: gate, haltCheck: function (id, p, obs) { return BY_ID[id] ? haltCheck(BY_ID[id], p, obs) : null; },
       propose: propose, spoke: spoke, run: runByUser,
       stopAll: stopAll, resume: resume,
+      get awake() { return !!wake && !wake.released; },
+      recordLink: function (actor, direction, tool, result) {
+        logAdd({ by: actor.id, byName: actor.name, tool: tool, line: direction + " · " + (BY_ID[tool]?.name || "跨裝置連線"), ok: result.ok, code: result.code, text: result.text });
+      },
+      runConfirmed: function (id, params, actor, via) {
+        var g = gate({ tool: id, params: params, origin: "ta", authorized: true });
+        if (!g.ok || !g.tool.blind || g.status.via !== via) return Promise.resolve(fail("off", "操作權限或方式已改變"));
+        return exec(g.tool, g.params, { by: actor.id, byName: actor.name });
+      },
       get stopped() { return !!store().stopped; },
       get task() { return publicTask(task); },
       setting: setting,
       setTool: function (id, v) { if (!BY_ID[id] || !/^(ask|auto|off)$/.test(v)) return false; store().tools[id] = v; save(); emit("status"); return true; },
       apps: { allowed: appAllowed, set: function (id, on) { store().apps[String(id)] = !!on; save(); emit("status"); }, find: appFind },
       shortcuts: { recipes: JSON.parse(JSON.stringify(RECIPES, function (k, v) { return typeof v === "function" ? undefined : v; })), get: function (id) { return !!store().shortcuts[id]; }, set: function (id, on) { if (!RECIPES[id]) return false; store().shortcuts[id] = !!on; save(); emit("status"); return true; }, url: function (id, p) { return RECIPES[id] ? shortcutURL(RECIPES[id].name, RECIPES[id].input(p || {})) : ""; }, openApp: "shortcuts://" },
-      get log() { return JSON.parse(JSON.stringify(store().log)); },
+      get log() { return original === owner() ? JSON.parse(JSON.stringify(store().log)) : []; },
       clearLog: function () { store().log = []; save(); emit("log"); },
       noteLines: noteLines,
       get lastPick() { return lastPick; },

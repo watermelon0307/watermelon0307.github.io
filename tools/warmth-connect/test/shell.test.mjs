@@ -9,7 +9,7 @@ import { chromium } from 'playwright'
 
 // Run the actual local SQLite shell, WARMTH OS windows and their bridge under a
 // separate throwaway browser profile. No requests may leave this loopback origin.
-async function shell(t) {
+async function shell(t, remote = false) {
   const root = resolve(fileURLToPath(new URL('../../../', import.meta.url)))
   const types = {
     '.mjs': 'text/javascript',
@@ -52,9 +52,22 @@ async function shell(t) {
       ? r.continue()
       : r.abort(),
   )
-  await page.addInitScript(() => {
+  await page.addInitScript((remote) => {
     if (window !== top || !location.protocol.startsWith('http')) return
-    Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get: () => ({}), set() {} })
+    const auth = remote ? { supabaseUrl: location.origin, supabasePublishableKey: 'test' } : {}
+    Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get: () => auth, set() {} })
+    if (remote) sessionStorage.setItem('warmth.notice.shown', '1')
+    if (remote)
+      for (const key of ['warmth.beta.welcome.v1', 'warmth.guide.offer.v1']) localStorage.setItem(key, '1')
+    if (remote)
+      localStorage.setItem(
+        'yowen_supabase_auth_v1',
+        JSON.stringify({
+          user: { id: 'u_test' },
+          access_token: 'test',
+          expires_at: Date.now() / 1000 + 3600,
+        }),
+      )
     localStorage.setItem('warmth.intro.v3', '1')
     localStorage.setItem('warmth.intro.seen', '1')
     localStorage.setItem('warmth.create.auto', 'off')
@@ -62,7 +75,8 @@ async function shell(t) {
     sessionStorage.setItem('warmth.intro.session', '1')
     Object.defineProperty(navigator, 'deviceMemory', { value: 8 })
     Object.defineProperty(navigator, 'connection', { value: null })
-  })
+  }, remote)
+  if (remote) await page.route('**/auth/v1/user', (r) => r.fulfill({ json: { id: 'u_test' } }))
   await page.goto(origin + '/index.html?from=intro')
   await page.waitForFunction(
     () => window.WarmthOS && window.YWVecMem?._app() && document.querySelector('.wos-win.ready'),
@@ -293,4 +307,144 @@ test('real direct chat handles slash commands once, sends pointer cards without 
   })
   assert.deepEqual(state, ['Completed'])
   assert.deepEqual(errors, [])
+})
+
+// Separate origins, databases, OS shells and real user gestures. Forward only encrypted
+// SDK frames over the test runner and keep provider authentication off the network.
+test('WARMTH Remote requires both devices, previews text, downloads once, revokes and never falls back to the local device', async (t) => {
+  const { page: a, errors: ea, shot } = await shell(t, true)
+  const { page: b, errors: eb } = await shell(t, true)
+  await b.setViewportSize({ width: 390, height: 844 })
+  const person = await a.evaluate(async () =>
+    (
+      await fetch('/api/characters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: '裝置測試', kind: 'custom', data: { persona: '細心', age: 23 } }),
+      })
+    ).json(),
+  )
+  const role = person.character.id
+  const input = '讀書清單\n第一章 標題=地理 <b>預習</b>'
+  let downloads = 0
+  a.on('download', () => downloads++)
+  b.on('download', () => downloads++)
+  const frame = (p) => p.frameLocator('.wos-win.top.ready iframe[src*="PhoneAgent.html"]')
+  const act = (p, id) => frame(p).locator('[data-rm="link-' + id + '"]')
+  for (const [page, peer] of [
+    [a, b],
+    [b, a],
+  ]) {
+    await page.exposeFunction('relayFrame', async (topic, payload) => {
+      assert.ok(!JSON.stringify({ topic, payload }).includes('讀書清單'))
+      await peer.evaluate(
+        ({ topic, payload }) => {
+          if (window.topic === topic) window.inbound({ payload })
+        },
+        { topic, payload },
+      )
+      return 'ok'
+    })
+    await page.evaluate(() => {
+      window.supabase = {
+        createClient() {
+          return {
+            channel(topic) {
+              window.topic = topic
+              return {
+                on(type, config, cb) {
+                  window.inbound = cb
+                },
+                subscribe(cb) {
+                  cb('SUBSCRIBED')
+                },
+                send({ payload }) {
+                  return window.relayFrame(topic, payload)
+                },
+              }
+            },
+            removeChannel: async () => {},
+            realtime: { disconnect() {} },
+          }
+        },
+      }
+      WarmthOS.nav('PhoneAgent.html')
+    })
+    await interactive(page, 'PhoneAgent.html')
+    await act(page, 'receive').waitFor()
+  }
+  await shot('remote')
+  await act(b, 'receive').click()
+  await b.waitForFunction(() => YWPhoneAgent.link.state().phase !== 'opening')
+  assert.equal(await b.evaluate(() => YWPhoneAgent.link.state().phase), 'waiting')
+  const secret = await frame(b).locator('[data-peer-secret]').innerText()
+  await act(a, 'input').click()
+  await frame(a).locator('[data-peer-person]').selectOption(role)
+  await frame(a).locator('[data-peer-code]').fill(secret)
+  await act(a, 'join').click()
+  const check = await frame(b).locator('[data-peer-check]').innerText()
+  assert.match(check, /^[0-9A-F]{6}$/)
+  assert.equal(await frame(a).locator('[data-peer-check]').innerText(), check)
+  await act(b, 'accept').click()
+  await a.waitForFunction(() => YWPhoneAgent.link.state().phase === 'active')
+  const notes = await a.evaluate((role) => [YWPhoneAgent.note(role), YWPhoneAgent.note('unrelated')], role)
+  assert.match(notes[0], /跨機 文字檔/)
+  assert.doesNotMatch(notes[1], /跨機/)
+  const propose = (id, text) =>
+    a.evaluate(
+      ({ id, text, person }) =>
+        YWPhoneAgent.handleMessage({
+          id,
+          sender: person.character.id,
+          kind: 'text',
+          content: '請確認。[[手機 ' + text + ']]',
+          conversationId: person.conversationId,
+          createdAt: Date.now(),
+        }),
+      { id, text, person },
+    )
+  const card = (p) => p.locator('.ywp-card.on[role="alertdialog"]')
+  const click = (p, k) =>
+    card(p)
+      .locator('[data-k="' + k + '"]')
+      .click()
+  const request = '跨機 文字檔=' + input
+  assert.equal(await propose('remote-1', request), true)
+  assert.equal(await card(a).locator('pre').textContent(), input)
+  assert.equal(await card(b).count(), 0)
+  await click(a, 'yes')
+  assert.equal(await card(b).locator('pre').textContent(), input)
+  assert.equal(downloads, 0)
+  if (process.env.FLOW_SHOTS)
+    await b.screenshot({ animations: 'disabled', path: process.env.FLOW_SHOTS + '/remote-confirm.png' })
+  const done = b.waitForEvent('download')
+  await click(b, 'yes')
+  const file = await done
+  assert.equal(file.suggestedFilename(), 'warmth-note.txt')
+  assert.equal(await readFile(await file.path(), 'utf8'), input)
+  await a.waitForFunction(() => YWPhoneTools.log[0]?.code === 'sent')
+  assert.equal(await propose('remote-1', request), false)
+  for (const page of [a, b]) {
+    const saved = await page.evaluate(() => JSON.stringify({ log: YWPhoneTools.log, storage: localStorage }))
+    assert.doesNotMatch(saved, /讀書清單/)
+    assert.ok(!saved.includes(secret.replaceAll(' ', '')))
+  }
+  await propose('remote-2', request)
+  await click(a, 'yes')
+  await card(b).waitFor()
+  await b.evaluate(() => YWPhoneTools.stopAll())
+  await a.waitForFunction(() => YWPhoneAgent.link.state().phase === 'idle')
+  await card(b).waitFor({ state: 'hidden' })
+  const grant = frame(a).locator('[data-rm-char="' + role + '"]')
+  await grant.check()
+  assert.match(await a.evaluate((id) => YWPhoneAgent.note(id), role), /手機 文字檔/)
+  await propose('remote-3', request)
+  await a.locator('.ywp-card.on.deny').waitFor()
+  assert.equal(await card(a).count(), 0)
+  await propose('local-1', '文字檔=' + input)
+  await card(a).waitFor()
+  await a.evaluate((id) => YWPhoneAgent.setPerm(id, 'device', false), role)
+  await card(a).waitFor({ state: 'hidden' })
+  assert.equal(downloads, 1)
+  assert.deepEqual([...ea, ...eb], [])
 })

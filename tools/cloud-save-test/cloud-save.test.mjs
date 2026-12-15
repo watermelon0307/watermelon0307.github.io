@@ -261,3 +261,11 @@ console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入
   assert.equal(P(s.lsExport()[a])[0].url,'https://first.example/mcp')
   console.log('✓ 切換帳號後 MCP 服務備份、權限及本機憑證保持隔離')
 }
+
+{
+  const keys = ['yw.phonetools.v1', 'warmth.local.remote-grants.owner', 'warmth.local.remote.owner.yw.phonetools.v1']
+  const device = make(Object.fromEntries(keys.map(k => [k,'local'])))
+  for (const key of keys) assert.equal(device.lsExport()[key], undefined)
+  device.lsApply(Object.fromEntries(keys.map(k => [k,'foreign'])))
+  for (const key of keys) assert.equal(device.store.get(key),'local')
+}
