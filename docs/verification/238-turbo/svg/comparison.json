@@ -1,0 +1,1258 @@
+{
+  "unit": "ms",
+  "baseline": "de0b371215c858c459580acb08ffeb0cdde0c2f7",
+  "runOrder": [
+    "base1",
+    "candidate1",
+    "candidate2",
+    "base2"
+  ],
+  "base": [
+    [
+      {
+        "name": "Arrival",
+        "mounted": true,
+        "paths": 0,
+        "drawn": 0,
+        "unresolved": 0,
+        "parseMs": 394.9,
+        "hits": {
+          "d": 3
+        },
+        "warnings": 3,
+        "errors": 0,
+        "elapsedMs": 1966.2
+      },
+      {
+        "name": "Clock",
+        "mounted": true,
+        "paths": 95,
+        "drawn": 95,
+        "unresolved": 0,
+        "parseMs": 222.5,
+        "hits": {
+          "d": 6,
+          "transform": 2
+        },
+        "warnings": 8,
+        "errors": 0,
+        "elapsedMs": 834.9
+      },
+      {
+        "name": "Closet",
+        "mounted": true,
+        "paths": 329,
+        "drawn": 269,
+        "unresolved": 0,
+        "parseMs": 149.5,
+        "hits": {
+          "d": 169,
+          "transform": 34
+        },
+        "warnings": 203,
+        "errors": 0,
+        "elapsedMs": 708.4
+      },
+      {
+        "name": "Components",
+        "mounted": true,
+        "paths": 11,
+        "drawn": 11,
+        "unresolved": 0,
+        "parseMs": 193.6,
+        "hits": {
+          "d": 27
+        },
+        "warnings": 27,
+        "errors": 0,
+        "elapsedMs": 862.5
+      },
+      {
+        "name": "Diary",
+        "mounted": true,
+        "paths": 10,
+        "drawn": 10,
+        "unresolved": 0,
+        "parseMs": 190.8,
+        "hits": {
+          "d": 24,
+          "points": 1
+        },
+        "warnings": 25,
+        "errors": 0,
+        "elapsedMs": 453.2
+      },
+      {
+        "name": "Forum",
+        "mounted": true,
+        "paths": 49,
+        "drawn": 49,
+        "unresolved": 0,
+        "parseMs": 182,
+        "hits": {
+          "d": 26
+        },
+        "warnings": 26,
+        "errors": 0,
+        "elapsedMs": 818.2
+      },
+      {
+        "name": "Home",
+        "mounted": true,
+        "paths": 118,
+        "drawn": 118,
+        "unresolved": 0,
+        "parseMs": 216.5,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 933.9
+      },
+      {
+        "name": "Keyboard",
+        "mounted": true,
+        "paths": 70,
+        "drawn": 70,
+        "unresolved": 0,
+        "parseMs": 148.8,
+        "hits": {
+          "d": 11
+        },
+        "warnings": 11,
+        "errors": 0,
+        "elapsedMs": 608.9
+      },
+      {
+        "name": "Letters",
+        "mounted": true,
+        "paths": 302,
+        "drawn": 288,
+        "unresolved": 0,
+        "parseMs": 171.5,
+        "hits": {
+          "d": 51,
+          "points": 4
+        },
+        "warnings": 55,
+        "errors": 0,
+        "elapsedMs": 717.2
+      },
+      {
+        "name": "Main",
+        "mounted": true,
+        "paths": 87,
+        "drawn": 69,
+        "unresolved": 0,
+        "parseMs": 205.9,
+        "hits": {
+          "d": 53
+        },
+        "warnings": 53,
+        "errors": 0,
+        "elapsedMs": 811.7
+      },
+      {
+        "name": "Messages",
+        "mounted": true,
+        "paths": 19,
+        "drawn": 19,
+        "unresolved": 0,
+        "parseMs": 191.2,
+        "hits": {
+          "d": 15
+        },
+        "warnings": 15,
+        "errors": 0,
+        "elapsedMs": 525
+      },
+      {
+        "name": "Moments",
+        "mounted": true,
+        "paths": 131,
+        "drawn": 131,
+        "unresolved": 0,
+        "parseMs": 195.3,
+        "hits": {
+          "d": 32
+        },
+        "warnings": 32,
+        "errors": 0,
+        "elapsedMs": 888.4
+      },
+      {
+        "name": "Mood",
+        "mounted": true,
+        "paths": 427,
+        "drawn": 232,
+        "unresolved": 0,
+        "parseMs": 170.3,
+        "hits": {
+          "d": 31
+        },
+        "warnings": 31,
+        "errors": 0,
+        "elapsedMs": 448.7
+      },
+      {
+        "name": "Music",
+        "mounted": true,
+        "paths": 35,
+        "drawn": 35,
+        "unresolved": 0,
+        "parseMs": 188.6,
+        "hits": {
+          "d": 22
+        },
+        "warnings": 22,
+        "errors": 0,
+        "elapsedMs": 1634.5
+      },
+      {
+        "name": "Notes",
+        "mounted": true,
+        "paths": 69,
+        "drawn": 69,
+        "unresolved": 0,
+        "parseMs": 190,
+        "hits": {
+          "d": 22
+        },
+        "warnings": 22,
+        "errors": 0,
+        "elapsedMs": 492
+      },
+      {
+        "name": "Photos",
+        "mounted": true,
+        "paths": 119,
+        "drawn": 101,
+        "unresolved": 0,
+        "parseMs": 137.6,
+        "hits": {
+          "d": 12,
+          "width": 2,
+          "height": 2
+        },
+        "warnings": 16,
+        "errors": 0,
+        "elapsedMs": 425.4
+      },
+      {
+        "name": "Settings",
+        "mounted": true,
+        "paths": 133,
+        "drawn": 133,
+        "unresolved": 0,
+        "parseMs": 168.7,
+        "hits": {
+          "d": 3
+        },
+        "warnings": 3,
+        "errors": 0,
+        "elapsedMs": 496.1
+      },
+      {
+        "name": "Studio",
+        "mounted": true,
+        "paths": 56,
+        "drawn": 56,
+        "unresolved": 0,
+        "parseMs": 240.3,
+        "hits": {
+          "d": 11,
+          "width": 1,
+          "height": 1,
+          "scale": 3
+        },
+        "warnings": 16,
+        "errors": 0,
+        "elapsedMs": 737.4
+      },
+      {
+        "name": "StudioPro",
+        "mounted": true,
+        "paths": 10,
+        "drawn": 10,
+        "unresolved": 0,
+        "parseMs": 172.2,
+        "hits": {
+          "d": 24,
+          "width": 3,
+          "height": 3
+        },
+        "warnings": 30,
+        "errors": 0,
+        "elapsedMs": 428.6
+      }
+    ],
+    [
+      {
+        "name": "Arrival",
+        "mounted": true,
+        "paths": 0,
+        "drawn": 0,
+        "unresolved": 0,
+        "parseMs": 279.6,
+        "hits": {
+          "d": 3
+        },
+        "warnings": 3,
+        "errors": 0,
+        "elapsedMs": 1275.8
+      },
+      {
+        "name": "Clock",
+        "mounted": true,
+        "paths": 95,
+        "drawn": 95,
+        "unresolved": 0,
+        "parseMs": 201,
+        "hits": {
+          "d": 6,
+          "transform": 2
+        },
+        "warnings": 8,
+        "errors": 0,
+        "elapsedMs": 695.1
+      },
+      {
+        "name": "Closet",
+        "mounted": true,
+        "paths": 329,
+        "drawn": 269,
+        "unresolved": 0,
+        "parseMs": 168.6,
+        "hits": {
+          "d": 169,
+          "transform": 34
+        },
+        "warnings": 203,
+        "errors": 0,
+        "elapsedMs": 785.4
+      },
+      {
+        "name": "Components",
+        "mounted": true,
+        "paths": 11,
+        "drawn": 11,
+        "unresolved": 0,
+        "parseMs": 151.2,
+        "hits": {
+          "d": 27
+        },
+        "warnings": 27,
+        "errors": 0,
+        "elapsedMs": 656.3
+      },
+      {
+        "name": "Diary",
+        "mounted": true,
+        "paths": 10,
+        "drawn": 10,
+        "unresolved": 0,
+        "parseMs": 199,
+        "hits": {
+          "d": 24,
+          "points": 1
+        },
+        "warnings": 25,
+        "errors": 0,
+        "elapsedMs": 466.4
+      },
+      {
+        "name": "Forum",
+        "mounted": true,
+        "paths": 49,
+        "drawn": 49,
+        "unresolved": 0,
+        "parseMs": 152.6,
+        "hits": {
+          "d": 26
+        },
+        "warnings": 26,
+        "errors": 0,
+        "elapsedMs": 1201.2
+      },
+      {
+        "name": "Home",
+        "mounted": true,
+        "paths": 118,
+        "drawn": 118,
+        "unresolved": 0,
+        "parseMs": 200.7,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 965.4
+      },
+      {
+        "name": "Keyboard",
+        "mounted": true,
+        "paths": 70,
+        "drawn": 70,
+        "unresolved": 0,
+        "parseMs": 143.8,
+        "hits": {
+          "d": 11
+        },
+        "warnings": 11,
+        "errors": 0,
+        "elapsedMs": 653.1
+      },
+      {
+        "name": "Letters",
+        "mounted": true,
+        "paths": 302,
+        "drawn": 288,
+        "unresolved": 0,
+        "parseMs": 205.7,
+        "hits": {
+          "d": 51,
+          "points": 4
+        },
+        "warnings": 55,
+        "errors": 0,
+        "elapsedMs": 827.8
+      },
+      {
+        "name": "Main",
+        "mounted": true,
+        "paths": 87,
+        "drawn": 69,
+        "unresolved": 0,
+        "parseMs": 355.9,
+        "hits": {
+          "d": 53
+        },
+        "warnings": 53,
+        "errors": 0,
+        "elapsedMs": 1663
+      },
+      {
+        "name": "Messages",
+        "mounted": true,
+        "paths": 19,
+        "drawn": 19,
+        "unresolved": 0,
+        "parseMs": 259.5,
+        "hits": {
+          "d": 15
+        },
+        "warnings": 15,
+        "errors": 0,
+        "elapsedMs": 629.5
+      },
+      {
+        "name": "Moments",
+        "mounted": true,
+        "paths": 131,
+        "drawn": 131,
+        "unresolved": 0,
+        "parseMs": 386.1,
+        "hits": {
+          "d": 32
+        },
+        "warnings": 32,
+        "errors": 0,
+        "elapsedMs": 1336.9
+      },
+      {
+        "name": "Mood",
+        "mounted": true,
+        "paths": 427,
+        "drawn": 232,
+        "unresolved": 0,
+        "parseMs": 193.2,
+        "hits": {
+          "d": 31
+        },
+        "warnings": 31,
+        "errors": 0,
+        "elapsedMs": 495.2
+      },
+      {
+        "name": "Music",
+        "mounted": true,
+        "paths": 35,
+        "drawn": 35,
+        "unresolved": 0,
+        "parseMs": 197.6,
+        "hits": {
+          "d": 22
+        },
+        "warnings": 22,
+        "errors": 0,
+        "elapsedMs": 1456.4
+      },
+      {
+        "name": "Notes",
+        "mounted": true,
+        "paths": 69,
+        "drawn": 69,
+        "unresolved": 0,
+        "parseMs": 150.7,
+        "hits": {
+          "d": 22
+        },
+        "warnings": 22,
+        "errors": 0,
+        "elapsedMs": 447.2
+      },
+      {
+        "name": "Photos",
+        "mounted": true,
+        "paths": 119,
+        "drawn": 101,
+        "unresolved": 0,
+        "parseMs": 142.7,
+        "hits": {
+          "d": 12,
+          "width": 2,
+          "height": 2
+        },
+        "warnings": 16,
+        "errors": 0,
+        "elapsedMs": 409.8
+      },
+      {
+        "name": "Settings",
+        "mounted": true,
+        "paths": 133,
+        "drawn": 133,
+        "unresolved": 0,
+        "parseMs": 163.6,
+        "hits": {
+          "d": 3
+        },
+        "warnings": 3,
+        "errors": 0,
+        "elapsedMs": 656.2
+      },
+      {
+        "name": "Studio",
+        "mounted": true,
+        "paths": 56,
+        "drawn": 56,
+        "unresolved": 0,
+        "parseMs": 148.2,
+        "hits": {
+          "d": 11,
+          "width": 1,
+          "height": 1,
+          "scale": 3
+        },
+        "warnings": 16,
+        "errors": 0,
+        "elapsedMs": 695.6
+      },
+      {
+        "name": "StudioPro",
+        "mounted": true,
+        "paths": 10,
+        "drawn": 10,
+        "unresolved": 0,
+        "parseMs": 163.3,
+        "hits": {
+          "d": 24,
+          "width": 3,
+          "height": 3
+        },
+        "warnings": 30,
+        "errors": 0,
+        "elapsedMs": 426.5
+      }
+    ]
+  ],
+  "candidate": [
+    [
+      {
+        "name": "Arrival",
+        "mounted": true,
+        "paths": 0,
+        "drawn": 0,
+        "unresolved": 0,
+        "parseMs": 425.2,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 1846.4
+      },
+      {
+        "name": "Clock",
+        "mounted": true,
+        "paths": 95,
+        "drawn": 95,
+        "unresolved": 0,
+        "parseMs": 207.2,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 734.9
+      },
+      {
+        "name": "Closet",
+        "mounted": true,
+        "paths": 329,
+        "drawn": 269,
+        "unresolved": 0,
+        "parseMs": 191.9,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 948.2
+      },
+      {
+        "name": "Components",
+        "mounted": true,
+        "paths": 11,
+        "drawn": 11,
+        "unresolved": 0,
+        "parseMs": 223.3,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 848.4
+      },
+      {
+        "name": "Diary",
+        "mounted": true,
+        "paths": 10,
+        "drawn": 10,
+        "unresolved": 0,
+        "parseMs": 154.4,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 421.5
+      },
+      {
+        "name": "Forum",
+        "mounted": true,
+        "paths": 49,
+        "drawn": 49,
+        "unresolved": 0,
+        "parseMs": 159,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 909.1
+      },
+      {
+        "name": "Home",
+        "mounted": true,
+        "paths": 118,
+        "drawn": 118,
+        "unresolved": 0,
+        "parseMs": 208.3,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 993.7
+      },
+      {
+        "name": "Keyboard",
+        "mounted": true,
+        "paths": 70,
+        "drawn": 70,
+        "unresolved": 0,
+        "parseMs": 139.8,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 571.9
+      },
+      {
+        "name": "Letters",
+        "mounted": true,
+        "paths": 302,
+        "drawn": 288,
+        "unresolved": 0,
+        "parseMs": 150.7,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 716.3
+      },
+      {
+        "name": "Main",
+        "mounted": true,
+        "paths": 87,
+        "drawn": 69,
+        "unresolved": 0,
+        "parseMs": 235,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 789.7
+      },
+      {
+        "name": "Messages",
+        "mounted": true,
+        "paths": 19,
+        "drawn": 19,
+        "unresolved": 0,
+        "parseMs": 213.6,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 483.1
+      },
+      {
+        "name": "Moments",
+        "mounted": true,
+        "paths": 131,
+        "drawn": 131,
+        "unresolved": 0,
+        "parseMs": 191.7,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 630
+      },
+      {
+        "name": "Mood",
+        "mounted": true,
+        "paths": 427,
+        "drawn": 232,
+        "unresolved": 0,
+        "parseMs": 135.3,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 395.7
+      },
+      {
+        "name": "Music",
+        "mounted": true,
+        "paths": 35,
+        "drawn": 35,
+        "unresolved": 0,
+        "parseMs": 213.8,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 1083.7
+      },
+      {
+        "name": "Notes",
+        "mounted": true,
+        "paths": 69,
+        "drawn": 69,
+        "unresolved": 0,
+        "parseMs": 146.6,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 475.9
+      },
+      {
+        "name": "Photos",
+        "mounted": true,
+        "paths": 119,
+        "drawn": 101,
+        "unresolved": 0,
+        "parseMs": 123.9,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 377.1
+      },
+      {
+        "name": "Settings",
+        "mounted": true,
+        "paths": 133,
+        "drawn": 133,
+        "unresolved": 0,
+        "parseMs": 147,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 413.9
+      },
+      {
+        "name": "Studio",
+        "mounted": true,
+        "paths": 56,
+        "drawn": 56,
+        "unresolved": 0,
+        "parseMs": 175.8,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 650.4
+      },
+      {
+        "name": "StudioPro",
+        "mounted": true,
+        "paths": 10,
+        "drawn": 10,
+        "unresolved": 0,
+        "parseMs": 217.2,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 531.8
+      }
+    ],
+    [
+      {
+        "name": "Arrival",
+        "mounted": true,
+        "paths": 0,
+        "drawn": 0,
+        "unresolved": 0,
+        "parseMs": 214,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 1313.1
+      },
+      {
+        "name": "Clock",
+        "mounted": true,
+        "paths": 95,
+        "drawn": 95,
+        "unresolved": 0,
+        "parseMs": 206,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 785.4
+      },
+      {
+        "name": "Closet",
+        "mounted": true,
+        "paths": 329,
+        "drawn": 269,
+        "unresolved": 0,
+        "parseMs": 149.9,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 812.6
+      },
+      {
+        "name": "Components",
+        "mounted": true,
+        "paths": 11,
+        "drawn": 11,
+        "unresolved": 0,
+        "parseMs": 174.1,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 757.4
+      },
+      {
+        "name": "Diary",
+        "mounted": true,
+        "paths": 10,
+        "drawn": 10,
+        "unresolved": 0,
+        "parseMs": 155.6,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 521.8
+      },
+      {
+        "name": "Forum",
+        "mounted": true,
+        "paths": 49,
+        "drawn": 49,
+        "unresolved": 0,
+        "parseMs": 150.8,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 1191
+      },
+      {
+        "name": "Home",
+        "mounted": true,
+        "paths": 118,
+        "drawn": 118,
+        "unresolved": 0,
+        "parseMs": 285.7,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 1045
+      },
+      {
+        "name": "Keyboard",
+        "mounted": true,
+        "paths": 70,
+        "drawn": 70,
+        "unresolved": 0,
+        "parseMs": 153.1,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 723.7
+      },
+      {
+        "name": "Letters",
+        "mounted": true,
+        "paths": 302,
+        "drawn": 288,
+        "unresolved": 0,
+        "parseMs": 242.1,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 827.6
+      },
+      {
+        "name": "Main",
+        "mounted": true,
+        "paths": 87,
+        "drawn": 69,
+        "unresolved": 0,
+        "parseMs": 286.3,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 950
+      },
+      {
+        "name": "Messages",
+        "mounted": true,
+        "paths": 19,
+        "drawn": 19,
+        "unresolved": 0,
+        "parseMs": 166.7,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 715.4
+      },
+      {
+        "name": "Moments",
+        "mounted": true,
+        "paths": 131,
+        "drawn": 131,
+        "unresolved": 0,
+        "parseMs": 519.7,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 1642.3
+      },
+      {
+        "name": "Mood",
+        "mounted": true,
+        "paths": 427,
+        "drawn": 232,
+        "unresolved": 0,
+        "parseMs": 134.7,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 355.2
+      },
+      {
+        "name": "Music",
+        "mounted": true,
+        "paths": 35,
+        "drawn": 35,
+        "unresolved": 0,
+        "parseMs": 186.5,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 1617.6
+      },
+      {
+        "name": "Notes",
+        "mounted": true,
+        "paths": 69,
+        "drawn": 69,
+        "unresolved": 0,
+        "parseMs": 304.9,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 826.2
+      },
+      {
+        "name": "Photos",
+        "mounted": true,
+        "paths": 119,
+        "drawn": 101,
+        "unresolved": 0,
+        "parseMs": 174.9,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 464.4
+      },
+      {
+        "name": "Settings",
+        "mounted": true,
+        "paths": 133,
+        "drawn": 133,
+        "unresolved": 0,
+        "parseMs": 355.3,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 782.3
+      },
+      {
+        "name": "Studio",
+        "mounted": true,
+        "paths": 56,
+        "drawn": 56,
+        "unresolved": 0,
+        "parseMs": 237.5,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 860.4
+      },
+      {
+        "name": "StudioPro",
+        "mounted": true,
+        "paths": 10,
+        "drawn": 10,
+        "unresolved": 0,
+        "parseMs": 418.2,
+        "hits": {},
+        "warnings": 0,
+        "errors": 0,
+        "elapsedMs": 745.4
+      }
+    ]
+  ],
+  "afterClosetLayer": [
+    {
+      "name": "Arrival",
+      "mounted": true,
+      "paths": 0,
+      "drawn": 0,
+      "unresolved": 0,
+      "parseMs": 327.9,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 1146.1
+    },
+    {
+      "name": "Clock",
+      "mounted": true,
+      "paths": 95,
+      "drawn": 95,
+      "unresolved": 0,
+      "parseMs": 120.6,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 550.6
+    },
+    {
+      "name": "Closet",
+      "mounted": true,
+      "paths": 329,
+      "drawn": 269,
+      "unresolved": 0,
+      "parseMs": 153.5,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 757.2
+    },
+    {
+      "name": "Components",
+      "mounted": true,
+      "paths": 11,
+      "drawn": 11,
+      "unresolved": 0,
+      "parseMs": 138.9,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 588
+    },
+    {
+      "name": "Diary",
+      "mounted": true,
+      "paths": 10,
+      "drawn": 10,
+      "unresolved": 0,
+      "parseMs": 120.6,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 323.4
+    },
+    {
+      "name": "Forum",
+      "mounted": true,
+      "paths": 49,
+      "drawn": 49,
+      "unresolved": 0,
+      "parseMs": 121.1,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 703.7
+    },
+    {
+      "name": "Home",
+      "mounted": true,
+      "paths": 118,
+      "drawn": 118,
+      "unresolved": 0,
+      "parseMs": 183.5,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 848.5
+    },
+    {
+      "name": "Keyboard",
+      "mounted": true,
+      "paths": 70,
+      "drawn": 70,
+      "unresolved": 0,
+      "parseMs": 105.4,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 617.8
+    },
+    {
+      "name": "Letters",
+      "mounted": true,
+      "paths": 302,
+      "drawn": 288,
+      "unresolved": 0,
+      "parseMs": 127.7,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 758.9
+    },
+    {
+      "name": "Main",
+      "mounted": true,
+      "paths": 87,
+      "drawn": 69,
+      "unresolved": 0,
+      "parseMs": 203.8,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 859.4
+    },
+    {
+      "name": "Messages",
+      "mounted": true,
+      "paths": 19,
+      "drawn": 19,
+      "unresolved": 0,
+      "parseMs": 148.3,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 389.8
+    },
+    {
+      "name": "Moments",
+      "mounted": true,
+      "paths": 131,
+      "drawn": 131,
+      "unresolved": 0,
+      "parseMs": 207.9,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 849
+    },
+    {
+      "name": "Mood",
+      "mounted": true,
+      "paths": 427,
+      "drawn": 232,
+      "unresolved": 0,
+      "parseMs": 115.4,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 370.1
+    },
+    {
+      "name": "Music",
+      "mounted": true,
+      "paths": 35,
+      "drawn": 35,
+      "unresolved": 0,
+      "parseMs": 183.6,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 1052.3
+    },
+    {
+      "name": "Notes",
+      "mounted": true,
+      "paths": 69,
+      "drawn": 69,
+      "unresolved": 0,
+      "parseMs": 154.3,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 460.4
+    },
+    {
+      "name": "Photos",
+      "mounted": true,
+      "paths": 119,
+      "drawn": 101,
+      "unresolved": 0,
+      "parseMs": 120.7,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 327.8
+    },
+    {
+      "name": "Settings",
+      "mounted": true,
+      "paths": 133,
+      "drawn": 133,
+      "unresolved": 0,
+      "parseMs": 158.5,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 422.6
+    },
+    {
+      "name": "Studio",
+      "mounted": true,
+      "paths": 56,
+      "drawn": 56,
+      "unresolved": 0,
+      "parseMs": 118.2,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 502.4
+    },
+    {
+      "name": "StudioPro",
+      "mounted": true,
+      "paths": 10,
+      "drawn": 10,
+      "unresolved": 0,
+      "parseMs": 135.1,
+      "hits": {},
+      "warnings": 0,
+      "errors": 0,
+      "elapsedMs": 390.3
+    }
+  ]
+}

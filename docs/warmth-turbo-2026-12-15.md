@@ -481,3 +481,11 @@ Node 24.22.3 搭配 PGlite 0.3.14，建 240 筆、取 200 筆，暖機 5 次後�
 * 完整選擇器測試另跑三個尺寸，各點原色九次及新配色九次，確認 CSS 實際色值、明暗模式、鍵盤導覽、27 次連續操作、樣式檔暫時失效、儲存拒絕、跨頁草稿和重新載入。新配色 27 次程式點擊中位數 5.5、P95 15 ms，這是單輪的特定順序，無舊版同款比較。`tools/perf-test/smooth.e2e.mjs` 另用觸控預覽、取消、確認返回及轉場驗證首頁圖示。
 * [手機截圖](verification/238-turbo/themes/palette-390.png) · [平板截圖](verification/238-turbo/themes/palette-820.png) · [桌面截圖](verification/238-turbo/themes/palette-1365.png)均使用本機測試帳號。
 * [回歸清單](verification/238-turbo/themes/checks.json)包含 23 支 Node 與 19 支瀏覽器測試。`docs/architecture-inventory.md` 由工具生成。回滾時將上述前端和生成工具、`index.html`、`sw.js` 同步切回並更新快取版本，保留 IndexedDB、原有主題和草稿。舊版不認識的新色調會用預設配色。較慢的點擊、不同瀏覽器合成成本和跨裝置同步仍需追蹤。
+
+## 第三、五、七階段補測　圖示綁定與衣櫃色差
+
+* `tools/check/svg-bindings.e2e.mjs` 在 Linux 無頭 Chromium 的全新本機情境打開 19 個正式頁面。原先瀏覽器在 DC 填入數值之前就解析路徑與長度，每輪產生 598 次 SVG 屬性錯誤。18 個頁面改用既有的 `sc-camel-` 屬性綁定，包含 542 個路徑、36 個變換、5 組折線、6 組寬高和 3 個濾鏡比例。原圖形資料沒有改寫。首頁是已修正的對照組。錢包舊入口直接轉址，不列入樣本。
+* 修改的是 `os/` 下的 `Arrival`、`Clock`、`Closet`、`Components`、`Diary`、`Forum`、`Keyboard`、`Letters`、`Main`、`Messages`、`Moments`、`Mood`、`Music`、`Notes`、`Photos`、`Settings`、`Studio`、`StudioPro` 等 `.dc.html`。腳本另以同一套 DC 執行環境驗證尺寸、路徑、旋轉、折線和濾鏡能往返更新。
+* [四輪原始讀數](verification/238-turbo/svg/comparison.json)用 `de0b3712` 與候選檔案依舊、新、新、舊順序執行。使用同一支腳本，基準設定 `SVG_BASELINE=1`，`SVG_OUT` 指定輸出。兩輪修正後 SVG 屬性錯誤都從 598 降至 0。每輪都讀到 2,070 條路徑，具長度的路徑 1,765 條，逐頁數量相符。對照兩版各 38 次載入，`DOMContentLoaded` 結束時間中位數 190.4 → 191.8 ms，P95 386.1 → 425.2 ms。每頁樣本有限，未證實開頁加速。紀錄只計 SVG 屬性、未填入的變數與頁面程式例外，封鎖外部字型等網路訊息另計。
+* [相關回歸](verification/238-turbo/svg/regression.json)中八支腳本直接通過，衣櫃原先有三項精確比色失敗。在基準版也重現深色主題下黑色短靴縮圖的同一處色差。`os/Closet.dc.html` 將有界的衣物捲動區獨自合成，所有縮圖共用，保留底層玻璃與原有材質。`tools/closet-test/closet.e2e.mjs` 保持逐點完全相同的驗收，將原本六個色調擴大到十五個，檢查每套的十七個取樣點、換裝、復原、重新開啟及版面，105 項全通過。再次驗證 19 個頁面，路徑數量仍相同且 SVG 屬性錯誤為零。其他瀏覽器的合成結果仍需實機驗證。
+* 回滾可按頁面還原範本和衣櫃樣式，將 `index.html`、`sw.js` 一同更新到新快取版本。沒有更動衣櫃記錄或資料格式。接下來檢查通話結束與切換身分時的工作回收。

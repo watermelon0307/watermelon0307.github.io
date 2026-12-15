@@ -39,7 +39,8 @@ function serve() {
 // ---------- 小工具 ----------
 let pass = 0, fail = 0; const fails = [];
 function ok(cond, name, extra) { if (cond) { pass++; console.log('  ✓ ' + name); } else { fail++; fails.push(name); console.log('  ✗ ' + name + (extra ? '　→ ' + extra : '')); } }
-const TONES = ['mist', 'night', 'sakura', 'graphite', 'mint', 'deep'];   // 淺色、深色、強調色都有
+const profiles = JSON.parse(await readFile(join(ROOT,'design-system/theme-index.json'),'utf8')).themes.filter(t=>t.desktop);
+const TONES = ['mist', 'night', 'sakura', 'graphite', 'mint', ...profiles.map(t=>t.id), 'deep'];   // 淺色、深色、強調色都有
 const setTone = (p, t) => p.evaluate((t) => { if (t === 'mist') localStorage.removeItem('warmth.ui.tone'); else localStorage.setItem('warmth.ui.tone', t); window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone' })); }, t);
 const db = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('warmth.closet2') || 'null'));
 const wait = (p, ms) => p.waitForTimeout(ms);
@@ -122,7 +123,16 @@ try {
     const thumbs = await p.evaluate(THUMB_POINTS), tpts = thumbs.flatMap((g) => g.pts);
     ok(tpts.length >= 2, '清單縮圖找到 ' + tpts.length + ' 個取樣點');
     const all = fpts.concat(tpts), seen = {};
-    for (const t of TONES) { await setTone(p, t); await wait(p, 650); seen[t] = await colorsAt(p, tool, all, 'theme-' + t + '.png'); }
+    for (const t of TONES) {
+      await setTone(p, t);
+      const profile=profiles.find(x=>x.id===t);
+      if(profile) await p.waitForFunction(({id,accent}) =>
+        document.documentElement.dataset.wosTone===id &&
+        getComputedStyle(document.documentElement).getPropertyValue('--wk-acc').trim().toLowerCase()===accent.toLowerCase(),
+        {id:t,accent:profile.accent},{timeout:6000});
+      await wait(p, 650);
+      seen[t] = await colorsAt(p, tool, all, 'theme-' + t + '.png');
+    }
     for (const t of TONES.slice(1)) {
       const bad = all.map((pt, i) => (seen[t][i] !== seen.mist[i] ? '(' + pt + ') ' + seen.mist[i] + ' → ' + seen[t][i] : '')).filter(Boolean);
       ok(!bad.length, '配色「' + t + '」和預設配色：人物衣服＋縮圖 ' + all.length + ' 個點顏色一模一樣', bad.slice(0, 4).join('；'));
