@@ -112,7 +112,7 @@ function linkText(link){
   return '等待雲端連線';
 }
 function updateGroup(data){
-  $('chatService').textContent=data.chat?'餘溫文字模型 · 私聊與群聊共用每日 50 次，台北時間午夜重置。':'尚未配置 QQ 專用文字模型。';
+  $('chatService').textContent=data.chat?'餘溫文字模型 · 私聊與群聊共用每日 100 次，台北時間午夜重置。':'尚未配置 QQ 專用文字模型。';
   $('groupMode').value=data.groupMode||'natural';
   const last=data.groupDelivery;
   const rows=(data.groupsSeen||[]).filter(r=>r.received);

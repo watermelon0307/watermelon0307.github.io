@@ -356,7 +356,7 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   limit=true;
   const max=await publish('繼續','g1');
   assert.equal(max.length,1);
-  assert.match(max[0].content,/50 次/);
+  assert.match(max[0].content,/100 次/);
   assert.equal(requests.length,prompts.length+1);
   const headers={origin,'oai-authenticated-user-id':'owner','oai-authenticated-user-email':env.SITE_OWNER_EMAIL,'content-type':'application/json'};
   const settings=body=>site.fetch(new Request(origin+'/admin/api',{method:'POST',headers,body:JSON.stringify(body)}),env,ctx);

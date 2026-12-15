@@ -17,7 +17,7 @@ test('signed requests, no routing override, private credentials, retries and sha
       if(String(url).includes('warmth_config'))return Response.json([{value:{basic:'operator-model'}}]);
       const {p_id}=JSON.parse(String(opts.body));
       if(ids.has(p_id))return Response.json('duplicate');
-      if(ids.size>=50)return Response.json('limit');
+      if(ids.size>=100)return Response.json('limit');
       ids.add(p_id);
       return Response.json('reserved');
     }
@@ -41,7 +41,7 @@ test('signed requests, no routing override, private credentials, retries and sha
   assert.equal(used,0);
   assert.deepEqual(await (await chat(1)).json(),{text:'測試成功'});
   assert.equal((await chat(1)).status,409);
-  for(let i=2;i<=50;i++)assert.equal((await chat(i)).status,200);
-  assert.equal((await chat(51)).status,429);
-  assert.equal(used,50);
+  for(let i=2;i<=100;i++)assert.equal((await chat(i)).status,200);
+  assert.equal((await chat(101)).status,429);
+  assert.equal(used,100);
 });

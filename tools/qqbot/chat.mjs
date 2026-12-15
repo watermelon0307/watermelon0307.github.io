@@ -2,7 +2,7 @@
 // and reserves one shared daily slot for each unique QQ request.
 const qqChatEndpoint='https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/qq-chat';
 const aiErrors={
-  daily_limit:'QQ 私聊和群聊今天共用的 50 次 AI 對話已用完，台北時間午夜重置。指令仍可使用。',
+  daily_limit:'QQ 私聊和群聊今天共用的 100 次 AI 對話已用完，台北時間午夜重置。指令仍可使用。',
   busy:'文字模型正忙，稍後再聊吧。',
   model_auth:'餘溫的模型服務未通過驗證，請管理員檢查 Supabase 的模型金鑰。',
   model_missing:'餘溫設定的模型目前不可用，請管理員檢查模型名稱。',
