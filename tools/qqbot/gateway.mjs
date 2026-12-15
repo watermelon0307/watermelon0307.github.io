@@ -123,10 +123,11 @@ async function manageAccount(req,store,origin,roles) {
     if(!await store.put('account',cfg,etag))return json({error:'設定已更新，請重新整理。'},409);
     if(old?.inbox&&old.inbox!==cfg?.inbox)await store.change('inbox/'+old.inbox,()=>[]);
   }
-  return json(cfg?{app:cfg.app,role:cfg.role,sync:cfg.sync,memory:cfg.memory,images:cfg.images,token:issued,hasToken:!!cfg.bearer,callback:origin+'/qq/'+cfg.hook,verified:cfg.verified,received:cfg.received}:{});
+  const delivery=cfg?(await store.get('delivery/'+await hash(cfg.hook))).value:null;
+  return json(cfg?{delivery,app:cfg.app,role:cfg.role,sync:cfg.sync,memory:cfg.memory,images:cfg.images,token:issued,hasToken:!!cfg.bearer,callback:origin+'/qq/'+cfg.hook,verified:cfg.verified,received:cfg.received}:{});
 }
 
-export function handler(html,onEvent,web=()=>json({},404),roles=[]) {
+export function handler(html,onEvent,web=()=>json({},404),roles=[],online=null) {
   return {async fetch(req,env,ctx){
     const {pathname:path,origin}=new URL(req.url);
     try{
@@ -134,10 +135,14 @@ export function handler(html,onEvent,web=()=>json({},404),roles=[]) {
         'content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"}});
       if(path==='/health/qq'&&req.method==='GET')return await probeQQ();
       if(path==='/health')return json({service:'warmth-qq',ready:Boolean(env.BUCKET&&env.WRAP_KEY&&env.SITE_OWNER_EMAIL)});
-      if(path==='/admin/api'){
+      if(path==='/admin/api'||path==='/admin/online'){
         if(!req.headers.get('oai-authenticated-user-id'))return json({},401);
         const email=req.headers.get('oai-authenticated-user-email');
         if(!email||email.toLowerCase()!==env.SITE_OWNER_EMAIL?.toLowerCase())return json({},403);
+        if(path==='/admin/online'){
+          if(!online||req.method!=='POST'||req.headers.get('origin')!==origin||req.headers.get('content-type')!=='application/json')return json({},403);
+          return await online(await vault(env),onEvent,env,ctx);
+        }
         if(!['GET','POST'].includes(req.method))return json({},405);
         return await manageAccount(req,await vault(env),origin,roles);
       }

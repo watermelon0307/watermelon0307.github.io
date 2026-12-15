@@ -1,3 +1,4 @@
+import {foreground} from './foreground.mjs';
 import {vault,hash,randomId,json,handler} from './gateway.mjs';
 import {qqSend,record,mcpHttp} from './transport.mjs';
 import {play,complete,discard} from '../../qqbot/world.mjs';
@@ -142,8 +143,10 @@ async function onQQ({event,cfg,store,env},lib){
   const reply=await applyCommand(store,key,cfg,env,lib,e,route);
   if(!reply)return;
   await record(cfg,store,route,reply,event.d.attachments);
-  await qqSend(cfg,route,reply.text).catch(()=>{});
+  const accepted=await qqSend(cfg,route,reply.text).then(()=>true,()=>false);
+  await store.change('delivery/'+await hash(cfg.hook),()=>({time:Date.now(),accepted})).catch(()=>{});
   if(reply.job)await drain(store,key,user,cfg,env);
+  return accepted;
 }
 
 async function appRequest(req,env,ctx,lib,auth){
@@ -190,5 +193,5 @@ async function appRequest(req,env,ctx,lib,auth){
   return out(reply.text);
 }
 export function start(html,lib,auth){
-  return handler(html,event=>onQQ(event,lib),(req,env,ctx)=>appRequest(req,env,ctx,lib,auth),lib.roles);
+  return handler(html,event=>onQQ(event,lib),(req,env,ctx)=>appRequest(req,env,ctx,lib,auth),lib.roles,foreground);
 }

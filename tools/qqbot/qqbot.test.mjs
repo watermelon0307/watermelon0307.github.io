@@ -153,3 +153,38 @@ test('Worker transport refuses redirects, categorizes errors and never echoes th
   }
   assert.equal(calls,3);
 });
+
+test('owner-only foreground session, QQ identification, private delivery, cancellation',async t=>{
+  const env={SITE_OWNER_EMAIL:'owner@example.test',BUCKET:new Bucket(),WRAP_KEY:'57'.repeat(32)};
+  const origin='https://gateway.test',site=start(html,lib,{});
+  const headers={'oai-authenticated-user-id':'1','oai-authenticated-user-email':env.SITE_OWNER_EMAIL,origin,'content-type':'application/json'};
+  const store=await vault(env);
+  await store.put('account',{app:'123456',secret:'testing',hook:'testtemporary'});
+  const open=h=>site.fetch(new Request(origin+'/admin/online',{method:'POST',headers:h,body:'{}'}),env,{});
+  assert.equal((await open({})).status,401);
+  assert.equal((await open({...headers,origin:'https://other.test'})).status,403);
+  const listeners={},outbound=[],messages=[];
+  let closed=false;
+  const ws={accept(){},addEventListener(key,fn){listeners[key]=fn},send(payload){outbound.push(JSON.parse(payload))},close(){closed=true}};
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    if(url==='https://bots.qq.com/app/getAppAccessToken')return Response.json({access_token:'dummy-token',expires_in:600});
+    if(url==='https://api.sgroup.qq.com/gateway')return Response.json({url:'wss://gateway.qq.com/bot'});
+    if(url==='https://gateway.qq.com/bot')return {webSocket:ws};
+    if(url==='https://api.sgroup.qq.com/v2/users/abc/messages'){messages.push(JSON.parse(opts.body));return Response.json({})}
+    throw Error('unexpected');
+  });
+  const res=await open(headers);
+  assert.equal(res.status,200);
+  const packet=event=>listeners.message({data:JSON.stringify(event)});
+  try{
+    await packet({op:10,d:{heartbeat_interval:40000}});
+    assert.equal(outbound[0].op,2);
+    assert.equal(outbound[0].d.token,'QQBot dummy-token');
+    await packet({op:0,t:'READY'});
+    const e={op:0,t:'C2C_MESSAGE_CREATE',d:{id:'card-1',author:{user_openid:'abc'},content:'/狀態'}};
+    await packet(e);await packet(e);
+    assert.equal(messages.length,1);assert.match(messages[0].content,/餘溫在線/);
+    assert.equal((await store.get('account')).value.app,'123456');
+  }finally{await res.body.cancel()}
+  assert.equal(closed,true);
+});
