@@ -1,10 +1,18 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 263 人。61 張卡列單一歲數，120 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 268 人。61 張卡列單一歲數，125 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [K-ON！輕音部](https://watermelon0307.github.io/roles/?work=keion) · 5 位
+
+- **補充說明**　[平澤唯](https://watermelon0307.github.io/roles/?work=keion#official_keion_yui)　高三畢業典禮時約 18 歲（依學年與生日推算）
+- **補充說明**　[秋山澪](https://watermelon0307.github.io/roles/?work=keion#official_keion_mio)　高三畢業典禮時約 18 歲（依學年與生日推算）
+- **補充說明**　[田井中律](https://watermelon0307.github.io/roles/?work=keion#official_keion_ritsu)　高三畢業典禮時約 18 歲（依學年與生日推算）
+- **補充說明**　[琴吹紬](https://watermelon0307.github.io/roles/?work=keion#official_keion_mugi)　高三畢業典禮時約 18 歲（依學年與生日推算）
+- **補充說明**　[中野梓](https://watermelon0307.github.io/roles/?work=keion#official_keion_azusa)　學姊畢業時為高二，約 17 歲（依學年與生日推算）
 
 ## [光死去的夏天](https://watermelon0307.github.io/roles/?work=hgsn) · 2 位
 

@@ -1065,3 +1065,19 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 |---|---|---|
 | 辻中佳紀 | /avatars/hgsn-yoshiki.jpg | [動畫官網第 1 集・5](https://hikanatsu-anime.com/core_sys/images/contents/00000022/block/00000059/00000058.jpg?1792419798) |
 | 忌堂光（ヒカル） | /avatars/hgsn-hikaru.jpg | [動畫官網第 2 集・1](https://hikanatsu-anime.com/core_sys/images/contents/00000023/block/00000070/00000064.jpg?1792419799) |
+
+## K-ON！輕音部｜電視動畫第一、二季
+
+原作為かきふらい《けいおん！》。參考 TBS [人物表](https://www.tbs.co.jp/anime/k-on/k-on_tv/chara/chara.html)、[第二季分集介紹](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story.html)，含[鼓手與社團照片](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story203.html)、[茶會](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story207.html)、[暑期講習](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story214.html)、[學姊](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story216.html)、[學園祭](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story220.html)及[第二季第 24 集〈卒業式！〉](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story224.html)。人物經歷止於畢業典禮當日，未把大學篇或後續漫畫帶入對話。
+
+學年、生日、血型、身高、日語聲優及分工另參考[日文維基百科《けいおん！》登場人物](https://ja.wikipedia.org/wiki/けいおん!の登場人物)及[中野梓資料](https://zh.moegirl.org.cn/中野梓)。依畢業季的學年與已過生日推算年齡。分析、語氣示範及對話屬二創。
+
+五張圖為 TBS 官網分集頁的單張預覽，保留原始檔與相片外框，由 CSS 控制頭像取景。圖像權利歸かきふらい、芳文社及桜高軽音部等原權利人，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫分集劇照 |
+|---|---|---|
+| 平澤唯 | /avatars/keion-yui.jpg | [TBS 第二季第 20 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story220/story_img.jpg) |
+| 秋山澪 | /avatars/keion-mio.jpg | [TBS 第二季第 7 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story207/story_img.jpg) |
+| 田井中律 | /avatars/keion-ritsu.jpg | [TBS 第二季第 18 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story218/story_img.jpg) |
+| 琴吹紬 | /avatars/keion-mugi.jpg | [TBS 第二季第 14 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story214/story_img.jpg) |
+| 中野梓 | /avatars/keion-azusa.jpg | [TBS 第二季第 16 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story216/story_img.jpg) |

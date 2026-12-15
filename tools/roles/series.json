@@ -2322,5 +2322,84 @@
       "ep02_1.jpg": "動畫官網第 2 集・1"
     },
     "imageCredit": "頭像採電視動畫官網分集劇照"
+  },
+  "keion": {
+    "title": "K-ON！輕音部",
+    "en": "K-ON!",
+    "author": "かきふらい",
+    "dialogues": true,
+    "count": 5,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "yui",
+      "mio",
+      "ritsu",
+      "mugi",
+      "azusa"
+    ],
+    "profiles": {
+      "yui": {
+        "birthday": "11-27",
+        "height": "156 公分",
+        "cast": "豐崎愛生",
+        "blood": "O"
+      },
+      "mio": {
+        "birthday": "01-15",
+        "height": "160 公分",
+        "cast": "日笠陽子",
+        "blood": "A"
+      },
+      "ritsu": {
+        "birthday": "08-21",
+        "height": "154 公分",
+        "cast": "佐藤聰美",
+        "blood": "B"
+      },
+      "mugi": {
+        "birthday": "07-02",
+        "height": "157 公分",
+        "cast": "壽美菜子",
+        "blood": "O"
+      },
+      "azusa": {
+        "birthday": "11-11",
+        "height": "150 公分",
+        "cast": "竹達彩奈",
+        "blood": "AB"
+      }
+    },
+    "ageNotes": {
+      "yui": "高三畢業典禮時約 18 歲（依學年與生日推算）",
+      "mio": "高三畢業典禮時約 18 歲（依學年與生日推算）",
+      "ritsu": "高三畢業典禮時約 18 歲（依學年與生日推算）",
+      "mugi": "高三畢業典禮時約 18 歲（依學年與生日推算）",
+      "azusa": "學姊畢業時為高二，約 17 歲（依學年與生日推算）"
+    },
+    "portraitFocus": {
+      "yui": 62,
+      "mio": 64,
+      "ritsu": 59,
+      "mugi": 53,
+      "azusa": 51
+    },
+    "sources": {
+      "tbs220.jpg": "https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story220/story_img.jpg",
+      "tbs207.jpg": "https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story207/story_img.jpg",
+      "tbs218.jpg": "https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story218/story_img.jpg",
+      "tbs214.jpg": "https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story214/story_img.jpg",
+      "tbs216.jpg": "https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story216/story_img.jpg"
+    },
+    "labels": {
+      "tbs220.jpg": "TBS 第二季第 20 集",
+      "tbs207.jpg": "TBS 第二季第 7 集",
+      "tbs218.jpg": "TBS 第二季第 18 集",
+      "tbs214.jpg": "TBS 第二季第 14 集",
+      "tbs216.jpg": "TBS 第二季第 16 集"
+    },
+    "imageCredit": "頭像採 TBS 第二季分集劇照"
   }
 }
