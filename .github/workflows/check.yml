@@ -90,6 +90,7 @@ jobs:
           node tools/check/diagnostics.e2e.mjs
           node tools/check/facts.e2e.mjs
           node tools/check/feedback-sql.test.mjs
+          node tools/check/flow-cloud.test.mjs
       - name: 架構索引、聊天、共用介面、視窗與復原
         run: |
           node tools/check/architecture.mjs --check
