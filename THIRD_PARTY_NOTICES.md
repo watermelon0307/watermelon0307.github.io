@@ -1367,3 +1367,29 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 美樹沙耶香 | [第 4 集](https://www.madoka-magica.com/tv/story/?id=4) | [劇照 3](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4300_photo_1761890088351342893) |
 | 佐倉杏子 | [第 8 集](https://www.madoka-magica.com/tv/story/?id=8) | [劇照 2](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4320_photo_1764247649470854631) |
 | 丘比 | [第 5 集](https://www.madoka-magica.com/tv/story/?id=5) | [劇照 3](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4301_photo_1762394637255377763) |
+
+## 排球少年｜電視動畫四季及東京都代表決定賽
+
+[第 1 季](https://haikyu.jp/season1/)、[第 2 季](https://haikyu.jp/season2/)、[第 3 季](https://haikyu.jp/season3/)、[第 4 季及陸 VS 空](https://haikyu.jp/season4/)。角色、配音、分集簡介和動畫劇照依各季官網整理。人物資料對應官網各季的[第一季](https://haikyu.jp/c/themes/h/assets/js/data.season1.js)、[第二季](https://haikyu.jp/c/themes/h/assets/js/data.season2.js)、[第三季](https://haikyu.jp/c/themes/h/assets/js/data.season3.js)、[第四季](https://haikyu.jp/c/themes/h/assets/js/data.season4.js)資料檔。各人身高保留資料所在季。依一般日本學制和生日推算一月春高時的年齡，全員生日在四至十二月之間。未當成官方明列的實歲。
+
+內容停在第四季第 25 集對音駒開賽前。代表資格與練習賽分開。人物姓名、球衣、球路和喜好另參考[日文人物資料](https://ja.wikipedia.org/wiki/ハイキュー!!)與[第四季分集資料](https://en.wikipedia.org/wiki/Haikyu!!_season_4)。資料頁含後續劇透，未採用畢業後的經歷。內心、關係感想、語氣與對話屬二創。
+
+©古舘春一／集英社・「ハイキュー!!」製作委員会・MBS。保留原始 JPEG，用 CSS 控制取景。岩泉一在第二季第 23 集劇照左側，木兔光太郎在第四季第 16 集劇照右側，赤葦京治在第四季第 9 集劇照右側，宮治在第四季第 25 集劇照左側。未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 日向翔陽 | /avatars/haikyu-hinata.jpg | [第 4 季第 9 集・分集劇照 5](https://haikyu.jp/c/themes/h/assets/img/season4/story/story9-5.jpg) |
+| 影山飛雄 | /avatars/haikyu-kageyama.jpg | [第 4 季第 9 集・分集劇照 6](https://haikyu.jp/c/themes/h/assets/img/season4/story/story9-6.jpg) |
+| 月島螢 | /avatars/haikyu-tsukishima.jpg | [第 3 季第 4 集・分集劇照 1](https://haikyu.jp/c/themes/h/assets/img/season3/story/story4-1.jpg) |
+| 山口忠 | /avatars/haikyu-yamaguchi.jpg | [第 2 季第 22 集・分集劇照 1](https://haikyu.jp/c/themes/h/assets/img/season2/story/story22-1.jpg) |
+| 及川徹 | /avatars/haikyu-oikawa.jpg | [第 2 季第 20 集・分集劇照 2](https://haikyu.jp/c/themes/h/assets/img/season2/story/story20-2.jpg) |
+| 岩泉一 | /avatars/haikyu-iwaizumi.jpg | [第 2 季第 23 集・分集劇照 3](https://haikyu.jp/c/themes/h/assets/img/season2/story/story23-3.jpg) |
+| 孤爪研磨 | /avatars/haikyu-kenma.jpg | [第 4 季第 17 集・分集劇照 1](https://haikyu.jp/c/themes/h/assets/img/season4/story/story17-1.jpg) |
+| 黑尾鐵朗 | /avatars/haikyu-kuroo.jpg | [第 4 季第 17 集・分集劇照 2](https://haikyu.jp/c/themes/h/assets/img/season4/story/story17-2.jpg) |
+| 木兔光太郎 | /avatars/haikyu-bokuto.jpg | [第 4 季第 16 集・分集劇照 2](https://haikyu.jp/c/themes/h/assets/img/season4/story/story16-2.jpg) |
+| 赤葦京治 | /avatars/haikyu-akaashi.jpg | [第 4 季第 9 集・分集劇照 4](https://haikyu.jp/c/themes/h/assets/img/season4/story/story9-4.jpg) |
+| 宮侑 | /avatars/haikyu-atsumu.jpg | [第 4 季第 21 集・分集劇照 6](https://haikyu.jp/c/themes/h/assets/img/season4/story/story21-6.jpg) |
+| 宮治 | /avatars/haikyu-osamu.jpg | [第 4 季第 25 集・分集劇照 2](https://haikyu.jp/c/themes/h/assets/img/season4/story/story25-2.jpg) |
+| 北信介 | /avatars/haikyu-kita.jpg | [第 4 季第 20 集・分集劇照 3](https://haikyu.jp/c/themes/h/assets/img/season4/story/story20-3.jpg) |
+| 牛島若利 | /avatars/haikyu-ushijima.jpg | [第 3 季第 9 集・分集劇照 2](https://haikyu.jp/c/themes/h/assets/img/season3/story/story9-2.jpg) |
+| 天童覺 | /avatars/haikyu-tendou.jpg | [第 3 季第 3 集・分集劇照 1](https://haikyu.jp/c/themes/h/assets/img/season3/story/story3-1.jpg) |

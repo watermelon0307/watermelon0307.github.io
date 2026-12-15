@@ -414,6 +414,21 @@ try {
       ['official_spirited_chihiro','荻野千尋','10 歲'],
       ['official_spirited_haku','白龍','外表約 12 歲，白龍的實齡未明'],
       ['official_spirited_kaonashi','無臉男','身世及存在年數未明，沒有可換算的人類年齡'],
+      ['official_haikyu_hinata','日向翔陽','高一，春高全國賽一月時約 16 歲（依學年與生日推算）'],
+      ['official_haikyu_kageyama','影山飛雄','高一，春高全國賽一月時約 16 歲（依學年與生日推算）'],
+      ['official_haikyu_tsukishima','月島螢','高一，春高全國賽一月時約 16 歲（依學年與生日推算）'],
+      ['official_haikyu_yamaguchi','山口忠','高一，春高全國賽一月時約 16 歲（依學年與生日推算）'],
+      ['official_haikyu_oikawa','及川徹','高三，春高全國賽一月時約 18 歲（依學年與生日推算）'],
+      ['official_haikyu_iwaizumi','岩泉一','高三，春高全國賽一月時約 18 歲（依學年與生日推算）'],
+      ['official_haikyu_kenma','孤爪研磨','高二，春高全國賽一月時約 17 歲（依學年與生日推算）'],
+      ['official_haikyu_kuroo','黑尾鐵朗','高三，春高全國賽一月時約 18 歲（依學年與生日推算）'],
+      ['official_haikyu_bokuto','木兔光太郎','高三，春高全國賽一月時約 18 歲（依學年與生日推算）'],
+      ['official_haikyu_akaashi','赤葦京治','高二，春高全國賽一月時約 17 歲（依學年與生日推算）'],
+      ['official_haikyu_atsumu','宮侑','高二，春高全國賽一月時約 17 歲（依學年與生日推算）'],
+      ['official_haikyu_osamu','宮治','高二，春高全國賽一月時約 17 歲（依學年與生日推算）'],
+      ['official_haikyu_kita','北信介','高三，春高全國賽一月時約 18 歲（依學年與生日推算）'],
+      ['official_haikyu_ushijima','牛島若利','高三，春高全國賽一月時約 18 歲（依學年與生日推算）'],
+      ['official_haikyu_tendou','天童覺','高三，春高全國賽一月時約 18 歲（依學年與生日推算）'],
       ['official_madoka_madoka','鹿目圓','見瀧原中學二年級，約 13 至 14 歲（依學年推算）'],
       ['official_madoka_homura','曉美焰','中二轉學生，外表約 13 至 14 歲，另有反覆經歷的時間'],
       ['official_madoka_mami','巴麻美','見瀧原中學三年級，約 14 至 15 歲（依學年推算）'],
@@ -591,7 +606,7 @@ try {
       }
       assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
       assert.equal(await page.locator('.card').count(),group.length);
-      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka'].includes(book)) {
+      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka','haikyu'].includes(book)) {
         await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
         await shot('world-'+book);
       }
@@ -741,6 +756,29 @@ try {
         if (name==='荻野千尋') assert.match(background,/花束[\s\S]*契約[\s\S]*河神[\s\S]*印章[\s\S]*電車/);
         if (name==='白龍') assert.match(background,/記得|想起/);
         if (name==='無臉男') assert.match(background,/藥浴牌[\s\S]*青蛙[\s\S]*丸子[\s\S]*失去了借來的聲音/);
+      }
+      if (book === 'haikyu') {
+        assert.match(excerpt,/第 4 季第 25 集/);
+        assert.match(ageText,/高[一二三]，春高全國賽一月時約 1[678] 歲（依學年與生日推算）/);
+        assert.doesNotMatch(excerpt,/職業聯賽|里約|巴西|黑狼|飯糰宮|施懷登|二創語氣|對話示例/);
+        const route = {
+          日向翔陽:['雪之丘','閉眼','睜著眼睛','撿球','阿蘭','宮兄弟'],
+          影山飛雄:['北川第一','沒有人起跳','菅原','集訓','田中','攔下'],
+          月島螢:['明光','山口','自尊','白布','角名'],
+          山口忠:['雀斑','嶋田誠','和久谷南','稻荷崎','塑膠袋','得分'],
+          及川徹:['岩泉','國見','外甥','京谷','長托球'],
+          岩泉一:['北川第一','副主將','京谷','長球','落淚'],
+          孤爪研磨:['黑尾','翔陽','犬岡','戶美','早流川工業'],
+          黑尾鐵朗:['研磨','貓又','月島','芝山','早流川工業'],
+          木兔光太郎:['第三體育館','月島','日向','赤葦','東京代表資格'],
+          赤葦京治:['舉球員','第三體育館','木兔','音駒','全國賽'],
+          宮侑:['宮治','青年強化集訓','西谷','日向和影山','第二輪'],
+          宮治:['宮侑','十一號','集訓','日向','快攻','北信介'],
+          北信介:['國中','一號球衣','休息','銀島','隊友'],
+          牛島若利:['左手','及川','白布','五色工','集訓'],
+          天童覺:['妖怪','鷲匠','月島','決勝局','集訓']
+        };
+        assert.match(background,new RegExp(route[name].join('[\\s\\S]*')),name);
       }
       if (book === 'madoka') {
         const entry = list.find(c=>c.book===book && c.name===name);
@@ -911,7 +949,7 @@ try {
         if (name==='蘇菲') assert.match(background,/帽子店[\s\S]*老婆婆[\s\S]*早餐[\s\S]*王宮[\s\S]*花/);
         if (name==='卡西法') assert.match(background,/契約[\s\S]*蘇菲[\s\S]*煎早餐[\s\S]*搬家/);
       }
-      if (['jjk','aot','csm','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka'].includes(book)) {
+      if (['jjk','aot','csm','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka','haikyu'].includes(book)) {
         assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
         assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
         if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
@@ -988,13 +1026,13 @@ try {
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
     const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯'],['霍爾','流星'],['卡西法','流星'],['宮園薰','幼年就曾聽過']]);
-    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6],['kusuri',8],['violet',5],['madoka',6]]) {
+    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6],['kusuri',8],['violet',5],['madoka',6],['haikyu',15]]) {
       const entries = list.filter(c=>c.book===book);
       assert.equal(entries.length,count);
       for (const c of entries) {
         await page.goto(origin+'/roles/?work='+book+'&type=anime&read=story#'+c.id);
         await checkExcerpt(c.name,c.title);
-        if (['szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+        if (['szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka','haikyu'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
         await everything.click();
         await view(c.name);
         const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});
