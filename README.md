@@ -3,7 +3,9 @@
 
 ## [開啟餘溫角色圖鑑](https://watermelon0307.github.io/roles/)
 
-依作品瀏覽二創角色，點選作品封面就能閱讀人物關係、故事與對話。也可以搜尋角色名、別名或標籤。
+在餘溫選「聊天 → 角色 → 動漫」，或免登入開啟圖鑑。點作品封面找角色，點人物頁的「查看同作」可回到該作品。也可以搜尋角色名、別名或標籤。
+
+[靈契](https://watermelon0307.github.io/roles/?work=lingqi) · [少年歌行](https://watermelon0307.github.io/roles/?work=sngx) · [鬼滅之刃簡介](https://watermelon0307.github.io/roles/?work=kny) · [黑執事簡介](https://watermelon0307.github.io/roles/?work=blackbutler)
 
 [咒術迴戰](https://watermelon0307.github.io/roles/?work=jjk) · [時光代理人](https://watermelon0307.github.io/roles/?work=lc) · [大理寺日誌](https://watermelon0307.github.io/roles/?work=dali)
 

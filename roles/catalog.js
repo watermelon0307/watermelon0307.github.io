@@ -74,7 +74,8 @@ function display(append = false) {
     list.length ? (work.value ? work.value + ' · ' : '') + list.length + ' 位角色' : '沒有符合的角色，試試其他名字或作品。';
   $('reset').hidden = !query.value && !work.value;
   $('reset').textContent = work.value ? '‹ 全部作品' : '清除搜尋';
-  if (!append) { $('list').replaceChildren(); shown = 20; }
+  // 目錄與單一作品列出全部項目。跨作品搜尋的結果才需要分頁。
+  if (!append) { $('list').replaceChildren(); shown = directory || work.value ? list.length : 20; }
   const start = $('list').childElementCount;
   $('list').append(...list.slice(start, shown).map(directory ? series : card));
   $('more').hidden = list.length <= shown;
@@ -111,9 +112,12 @@ async function route() {
   document.title = c.name + '・' + c.title + '｜餘溫角色圖鑑';
   const details = el('div'), name = el('h2', c.name);
   name.id = 'name';
-  details.append(el('small', c.title + ' · 二創'), name, tags(c.tags));
+  const sameWork = el('a', '查看同作 ' + groups.get(c.title).length + ' 位角色 ›', 'same-work');
+  sameWork.href = '?work=' + encodeURIComponent(c.book);
+  details.append(el('small', c.title + (c.brief ? ' · 二創簡介' : ' · 二創')), name, tags(c.tags), sameWork);
   $('bio').replaceChildren(avatar(c), details);
   const file = 'characters-' + c.book + '.md';
+  $('source').textContent = c.brief ? '簡介原文 ↗' : '設定集原文 ↗';
   $('source').href = github + file + '#' + encodeURIComponent(c.name);
   $('story').textContent = '正在載入故事…';
   if (!reader.open) reader.showModal();
@@ -125,7 +129,7 @@ async function route() {
     if (!section) throw Error('missing profile');
     $('story').replaceChildren(story(section));
   } catch {
-    if (active === c.id) $('story').textContent = '暫時讀不到故事。請點上方的「設定集原文」閱讀。';
+    if (active === c.id) $('story').textContent = '暫時讀不到故事。請點右上角的連結閱讀原文。';
   }
 }
 function closeReader() {

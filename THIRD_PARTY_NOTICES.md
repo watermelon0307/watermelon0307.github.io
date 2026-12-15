@@ -791,3 +791,12 @@ R·C 原作，好傳動畫製作。[嗶哩嗶哩第一季](https://www.bilibili.
 | 無心 | /avatars/sngx-wuxin.png | [B 站動畫片段〈破棺而出〉](https://i0.hdslb.com/bfs/archive/7ddbbcbc4191998db291815cffc1b3917b3e7635.png) |
 | 司空千落 | /avatars/sngx-qianluo.jpg | [B 站動畫第一季第 23 集](https://i0.hdslb.com/bfs/archive/6588e41bdf499acaaab2308931a3ed48024483cc.jpg) |
 | 唐蓮 | /avatars/sngx-tanglian.png | [B 站動畫片段〈生死之局〉](https://i0.hdslb.com/bfs/archive/0920dd6d7cdd4e11af2716de76fb153a52c238d7.png) |
+
+## 《靈契》楊敬華、端木熙角色頭像
+
+瓶子原作，繪夢動畫製作。[第一季動畫資料](https://bgm.tv/subject/175460)、[楊敬華](https://bgm.tv/character/49318)、[端木熙](https://bgm.tv/character/49325)、[動畫角色與中日配音](https://zh.moegirl.org.cn/灵契)、[日語版人物資料](https://ja.wikipedia.org/wiki/スピリットパクト)。兩個版本的家主繼任年齡記載有差異，未填入設定。頭像選用 [TheTVDB 分集頁](https://thetvdb.com/series/spiritpact/allseasons/official)的第二季第 11 集及第 10 集截圖。檔案保留原始 JPG 和角落字樣，以 CSS 對準人臉。圖片權利歸原權利人，不適用專案授權，公開再散布許可未核實。
+
+| 角色 | 檔案 | 分集截圖 |
+|---|---|---|
+| 楊敬華 | /avatars/lingqi-jinghua.jpg | [TheTVDB 收錄第二季第 11 集截圖](https://artworks.thetvdb.com/banners/episodes/321503/6605750.jpg) |
+| 端木熙 | /avatars/lingqi-duanmu.jpg | [TheTVDB 收錄第二季第 10 集截圖](https://artworks.thetvdb.com/banners/episodes/321503/6584139.jpg) |

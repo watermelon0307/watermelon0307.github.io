@@ -21,11 +21,17 @@ assert.equal(db.length, index.count);
 assert.deepEqual(ids(db), ids(index.list));
 const works = [...new Set(db.filter(c => c.fan).map(c => c.source?.work).filter(Boolean))];
 const version = (await local('index.html')).toString().match(/name="yw-build" content="([^"]+)"/)[1];
-const last = db.filter(c => c.fan && c.showcase?.chapter && c.avatar?.startsWith('/avatars/')).at(-1);
-assert.ok(last);
+const catalog = JSON.parse(await local('roles/catalog.json'));
+const recent = catalog.find(c => !c.brief)?.book;
+assert.match(recent, /^[a-z0-9_-]+$/);
+const samples = catalog.filter(c => c.book === recent && c.avatar).map(c => {
+  assert.match(c.avatar, /^\/avatars\/[\w.-]+$/);
+  return c.avatar.slice(1);
+});
 const files = ['index.html', 'sw.js', 'ops/data/officials.json', 'index.app.js', 'warmth-os.js',
   'roles/index.html', 'roles/catalog.js', 'roles/catalog.json', 'roles/catalog.css', 'docs/characters-dali.md',
-  'os/Library.html', 'os/hub.css', 'os/hub-data.js', 'os/hub-engine.js', 'os/hub-ui.js', 'os/hub-views.js', last.avatar.slice(1)];
+  'docs/characters-kny.md', 'docs/characters-blackbutler.md', 'docs/characters-' + recent + '.md', ...samples,
+  'os/Library.html', 'os/hub.css', 'os/hub-data.js', 'os/hub-engine.js', 'os/hub-ui.js', 'os/hub-views.js', 'os/bridge.css'];
 async function verify(path) {
   const url = new URL(path, site);
   assert.equal(url.origin, new URL(site).origin);
@@ -39,6 +45,11 @@ async function verify(path) {
     assert.deepEqual(ids(published), ids(db));
     console.log('公開主程式內嵌 ' + published.length + ' 張卡，二創來自 ' + works.length + ' 部作品。');
     console.log('最後五張卡 ' + published.slice(-5).map(c=>c.name).join('、'));
+  }
+  if (path === 'roles/catalog.json') {
+    const live = JSON.parse(actual);
+    console.log('公開圖鑑 ' + new Set(live.map(c => c.book)).size + ' 部作品、' + live.length + ' 張角色卡。');
+    console.log('最新作品 ' + live.filter(c => c.book === recent).map(c => c.name).join('、'));
   }
   console.log('✓ ' + path + ' · ' + actual.length + ' bytes');
 }

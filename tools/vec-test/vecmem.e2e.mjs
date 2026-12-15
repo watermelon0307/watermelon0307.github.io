@@ -212,6 +212,12 @@ async function run(BR) {
     await tiles.first().waitFor();
     const titles = new Set(official.body.filter(c => c.fan && ['anime','manga'].includes(c.source.type)).map(c => c.source.work));
     const expected = official.body.filter(c => c.fan && titles.has(c.source.work));
+    const published = JSON.parse(readFileSync(join(ROOT, 'roles/catalog.json'), 'utf8')).filter(c => titles.has(c.title));
+    const byId = new Map(published.map(c => [c.id, c]));
+    ok(published.length === expected.length && expected.every(c => {
+      const item = byId.get(c.id);
+      return item?.name === c.name && item.title === c.source.work;
+    }), '動漫每張卡的編號、姓名及所屬作品與公開圖鑑相符');
     const actual = await tiles.evaluateAll(all => all.map(b => [b.dataset.v,parseInt(b.querySelector('small').textContent)]));
     ok(actual.length === titles.size && new Set(actual.map(a => a[0])).size === titles.size &&
       actual.every(([title, count]) => count === expected.filter(c => c.source.work === title).length) &&
@@ -226,6 +232,11 @@ async function run(BR) {
     await openWork('彈丸論破系列');
     await hf.getByRole('button',{ name:'‹ 全部作品' }).click();
     ok(await hf.evaluate(() => document.activeElement.dataset.v === '彈丸論破系列'), '返回目錄保留原作品焦點');
+    await openWork('鬼滅之刃');
+    await hf.getByRole('button',{ name:'‹ 全部作品' }).click();
+    await openWork('靈契');
+    await shot(p,'works-lingqi');
+    await hf.getByRole('button',{ name:'‹ 全部作品' }).click();
     await openWork('非人哉');
     await shot(p,'works-feiren');
     await inp.fill('哪吒');

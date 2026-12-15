@@ -55,6 +55,8 @@ nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bot
 #bio img { width: 31%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; object-position: var(--position,50% 40%) }
 #bio h2 { font-size: 28px; margin: 3px 0 }
 #bio .tags { padding: 5px 0 }
+.same-work { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); font-size: 15px }
+.same-work:hover, .same-work:focus-visible { text-decoration: underline }
 #story { line-height: 1.95; color: #e2e8f2 }
 #story h3 { color: var(--gold); margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--line) }
 #story strong { color: #bee0fb }

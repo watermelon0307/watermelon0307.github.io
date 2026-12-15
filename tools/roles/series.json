@@ -1260,5 +1260,40 @@
       "qianluo": "jpg"
     },
     "imageCredit": "配音及劇情以動畫第一季為準，頭像取自嗶哩嗶哩官方分集與「高能速刷」片段封面，司空千落使用帶集數文字的第 23 集封面"
+  },
+  "lingqi": {
+    "labels": {
+      "a10": "TheTVDB 收錄第二季第 11 集截圖",
+      "a09": "TheTVDB 收錄第二季第 10 集截圖"
+    },
+    "profiles": {
+      "jinghua": {
+        "zhCast": "李蘭陵",
+        "cast": "井口祐一"
+      },
+      "duanmu": {
+        "zhCast": "劉明月",
+        "cast": "武內駿輔"
+      }
+    },
+    "sources": {
+      "a10": "https://artworks.thetvdb.com/banners/episodes/321503/6605750.jpg",
+      "a09": "https://artworks.thetvdb.com/banners/episodes/321503/6584139.jpg"
+    },
+    "count": 2,
+    "chapters": true,
+    "students": [
+      "jinghua"
+    ],
+    "title": "靈契",
+    "en": "Spiritpact",
+    "author": "瓶子",
+    "world": "weird",
+    "category": "fantasy",
+    "portraitFocus": {
+      "jinghua": 0,
+      "duanmu": 72
+    },
+    "imageCredit": "故事以動畫第一季結束時為界，頭像取自 TheTVDB 收錄的第二季第 10、11 集截圖，保留原圖角落字樣"
   }
 }

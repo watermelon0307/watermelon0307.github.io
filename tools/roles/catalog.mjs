@@ -6,8 +6,14 @@ const read = path => readFileSync(new URL(path, root), 'utf8');
 const packs = JSON.parse(read('tools/roles/series.json'));
 const encoded = read('index.app.js').match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
 const db = JSON.parse(Buffer.from(encoded, 'base64'));
+// 這兩部原有作品只公開已選定的簡介，不能從角色卡自動匯出其他設定。
+const briefs = {
+  kny: { title: '鬼滅之刃', brief: true },
+  blackbutler: { title: '黑執事', brief: true },
+};
 const rows = [];
-for (const [book, { title }] of Object.entries(packs).reverse()) {
+for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entries(briefs)]) {
+  const { title, brief } = pack;
   assert(/^[a-z0-9_-]+$/.test(book));
   const md = read('docs/characters-' + book + '.md');
   const sections = md.split(/^## /m).slice(1);
@@ -23,16 +29,28 @@ for (const [book, { title }] of Object.entries(packs).reverse()) {
     else assert(section.includes('待補頭像'), name);
     assert(section.includes('### 故事背景') && section.includes('### 人格與內心'), name);
     const key = card.id.slice(('official_' + book + '_').length);
-    const side = card.id === 'official_aot_reiner' ? 'left' : packs[book].portraitSide?.[key];
-    const focus = packs[book].portraitFocus?.[key] ?? (side === 'left' ? 0 : side === 'right' ? 100 : 50);
-    rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [],
+    if (brief) {
+      assert.equal(avatar, card.avatar, name);
+      assert.equal(section.trim(), [name, '![角色圖](..' + avatar + ')', '### 故事背景',
+        card.data.background, '### 人格與內心', card.data.persona].join('\n\n'), name);
+    }
+    const side = card.id === 'official_aot_reiner' ? 'left' : pack.portraitSide?.[key];
+    const focus = pack.portraitFocus?.[key] ?? (side === 'left' ? 0 : side === 'right' ? 100 : 50);
+    rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [], ...(brief ? {brief:true} : {}),
       tags: card.data.tags.core.filter(t => t !== title) });
   }
 }
 assert.equal(new Set(rows.map(r => r.id)).size, rows.length);
+// 與「動漫」分頁採用相同的同作規則，包含同作品的小說和遊戲卡。
+const builtin = db.filter(c => c.library && c.fan);
+const anime = new Set(builtin.filter(c => ['anime','manga'].includes(c.source?.type)).map(c => c.source.work));
+const published = new Set(rows.map(c => c.id));
+for (const c of builtin) {
+  if (anime.has(c.source?.work)) assert(published.has(c.id), '動漫作品缺少公開設定集或簡介 ' + c.name);
+}
 const out = '[\n' + rows.map(r => JSON.stringify(r)).join(',\n') + '\n]\n';
 const path = 'roles/catalog.json';
 if (process.argv.includes('--check')) {
   assert(read(path) === out, '請執行 node tools/roles/catalog.mjs 更新公開圖鑑');
 } else writeFileSync(new URL(path, root), out);
-console.log('公開圖鑑共 ' + rows.length + ' 位角色，' + Object.keys(packs).length + ' 部作品，' + rows.filter(c=>c.avatar).length + ' 份圖片。');
+console.log('公開圖鑑共 ' + rows.length + ' 位角色，' + new Set(rows.map(c=>c.title)).size + ' 部作品，' + rows.filter(c=>c.avatar).length + ' 份圖片。');

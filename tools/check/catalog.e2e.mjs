@@ -22,10 +22,15 @@ try {
       }
       return route.fulfill({path:fileURLToPath(new URL('.' + file,base))});
     });
-    const view = async name => {
+    const view = async (name, brief = false) => {
       await page.locator('dialog[open] #story h3').first().waitFor();
       assert.equal(await page.locator('#name').innerText(), name);
-      assert.match(await page.locator('#story').innerText(), /故事背景[\s\S]+人格與內心[\s\S]+防 OOC/);
+      const story = await page.locator('#story').innerText();
+      assert.match(story, /故事背景[\s\S]+人格與內心/);
+      if (brief) {
+        assert.match(await page.locator('#bio').innerText(), /二創簡介/);
+        assert.doesNotMatch(story, /防 OOC|systemExtra|voiceSamples/);
+      } else assert.match(story, /防 OOC/);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         document.querySelector('dialog').scrollWidth <= document.querySelector('dialog').clientWidth + 1));
     };
@@ -42,8 +47,16 @@ try {
     assert((await page.locator('#total').innerText()).includes(list.length + ' 位角色'));
     const search = page.getByRole('searchbox');
     await page.waitForFunction(() => document.querySelector('.series img')?.naturalWidth > 0);
+    const works = new Map(list.map(c => [c.book, c.title]));
+    assert.equal(await page.locator('.series').count(), works.size);
+    assert(await page.locator('#more').isHidden());
+    for (const [key,title] of works) {
+      const series = page.locator('a.series[href="?work=' + key + '"]');
+      assert.equal(await series.locator('h2').innerText(), title);
+      assert.equal(await series.locator('small').innerText(), list.filter(c => c.book === key).length + ' 位角色');
+    }
     await shot('works');
-    await page.locator('a[href="?work=dali"]').click();
+    await page.locator('a.series[href="?work=dali"]').click();
     await page.waitForSelector('a[href="#official_dali_libing"]');
     assert.equal(await page.locator('.card').count(),5);
     assert.equal(await page.locator('#work').inputValue(),'大理寺日誌');
@@ -67,14 +80,35 @@ try {
     await page.goBack();
     await page.locator('dialog').waitFor({state:'hidden'});
     await page.locator('#reset').click();
+    await search.fill('a');
+    assert.equal(await page.locator('.card').count(),20);
     await page.locator('#more').click();
-    assert.equal(await page.locator('.series').count(),Math.min(40,new Set(list.map(c=>c.title)).size));
+    assert.equal(await page.locator('.card').count(),40);
     await search.fill('三鷹朝');
     await page.locator('.card').click();
     await view('三鷹朝');
     assert.equal(await page.locator('#bio img').count(),0);
+    for (const [book, id] of [['kny','official_tanjiro'],['blackbutler','official_ciel'],['lingqi','official_lingqi_jinghua']]) {
+      const group = list.filter(c => c.book === book);
+      const profile = group.find(c => c.id === id);
+      await page.goto(origin + '/roles/#' + id);
+      await view(profile.name, Boolean(profile.brief));
+      await page.waitForFunction(() => document.querySelector('#bio img')?.naturalWidth > 0);
+      if (book === 'lingqi') await shot('jinghua');
+      await page.getByRole('link', {name:'查看同作 ' + group.length + ' 位角色 ›'}).click();
+      await page.waitForSelector('a[href="#' + id + '"]');
+      assert.equal(new URL(page.url()).searchParams.get('work'),book);
+      assert.deepEqual(await page.locator('.card h2').allTextContents(),group.map(c => c.name));
+      assert(await page.locator('#more').isHidden());
+      if (book === 'lingqi') {
+        await page.evaluate(() => Promise.all(Array.from(document.querySelectorAll('.card img'), i => i.decode())));
+        await shot('lingqi');
+      }
+      await page.locator('#reset').click();
+      assert.equal(await page.locator('.series').count(),works.size);
+    }
     assert.deepEqual(errors, []);
-    console.log(width + 'px 免登入直連、劇照、姓名與別名、同名、選作品、返回、載入更多及缺圖通過');
+    console.log(width + 'px 免登入直連、劇照、姓名與別名、同名、' + works.size + ' 部作品人數、同作連結、簡介、返回、載入更多及缺圖通過');
     await page.close();
   }
 } finally {
