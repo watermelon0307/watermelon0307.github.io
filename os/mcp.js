@@ -238,8 +238,9 @@
   function userOnly(t) { return USERN.test(String((t && t.name) || '')) || /^(delete_cookies|browser_install|qqbot_discard_event)$/.test(t && t.name); }
   function moderate(t) { return MODN.test(String((t && t.name) || '')); }
   // 好友私訊與 QQ 帳號只給這次操作使用，不把回傳內容抄進操作紀錄。
-  function privateQQ(t) { return /^(get_qqbot_status|read_qqbot_messages|send_qqbot_message)$/.test(t.name); }
+  function privateQQ(t) { return /^(get_qqbot_status|read_qqbot_messages|send_qqbot_message|qqbot_list_pending|qqbot_list_history|qqbot_reply_event)$/.test(t.name); }
   function actionWarning(t) {
+    if (t.name === 'qqbot_reply_event') return '將使用 QQ 官方機器人回覆一則已授權的訊息。請核對事件編號及內容。';
     if (t.name === 'send_qqbot_message') return '將用 NapCat 登入的 QQ 傳送好友私訊。請核對好友 QQ 號、文字和圖片網址。';
     if (t.name === 'wyc_new_order') return '這一步會取得叫車連結。請在滴滴 App 或微信小程式確認叫車。';
     if (t.name === 'auto-bind-coupons') return '這一步會領取所有目前可領的麥麥省券。';

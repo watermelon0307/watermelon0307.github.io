@@ -493,3 +493,8 @@
 .cn-form .cn-ck small { font-size: 12.5px; line-height: 1.6; color: var(--wk-ink-2); }
 .cn-mcp .cn-memsrc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: var(--wk-ink-2); }
 .cn-mcp > .cn-p { margin-top: 10px; font-size: 13px; }
+
+/* 原生 QQ 連線狀態需在登入後判定。 */
+#cnrelay[hidden] { display: none; }
+.cn-p-qq .cn-mcp a.cn-btn { color: var(--wk-btn-ink); text-decoration: none; }
+.cn-p-qq .cn-mcp a.cn-btn.ghost { color: var(--wk-ink); }

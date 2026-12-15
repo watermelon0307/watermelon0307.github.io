@@ -1,0 +1,85 @@
+import {access,hash,randomId,json,vault} from './gateway.mjs';
+
+export async function qqSend(cfg,route,text,seq=1,media){
+  const host='https://api.sgroup.qq.com/v2/'+(route.group?'groups/':'users/')+encodeURIComponent(route.group||route.user);
+  async function post(path,body,retry=true){
+    const r=await fetch(host+path,{method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),
+      headers:{'Content-Type':'application/json',Authorization:'QQBot '+await access(cfg,!retry)},body:JSON.stringify(body)});
+    if(r.status===401&&retry)return post(path,body,false);
+    if(!r.ok)throw Error('QQ delivery unavailable');
+    return r.json();
+  }
+  const payload={msg_type:0,msg_seq:seq,content:text};
+  if(route.eventId)payload.event_id=route.eventId;else payload.msg_id=route.id;
+  if(media){
+    const url=new URL(media.url);
+    if(url.protocol!=='https:'||url.username||url.password||url.href.length>2048)throw Error('media');
+    const file=await post('/files',{file_type:media.voice?3:1,url:url.href,srv_send_msg:false});
+    if(!file.file_info)throw Error('QQ media');
+    payload.msg_type=7;payload.media={file_info:file.file_info};delete payload.content;
+  }
+  return post('/messages',payload);
+}
+
+const recent=now=>v=>v.time>now-1800000;
+export async function record(cfg,store,route,reply,attachments){
+  if(!cfg.sync||!cfg.inbox||route.group||(!reply.share&&!reply.purge))return;
+  const now=Date.now(), event=randomId();
+  const images=cfg.images?(attachments||[]).filter(a=>/^image\//i.test(a.content_type)&&/^https:\/\/([\w-]+\.)*(qq\.com|qpic\.cn|gtimg\.cn)\//i.test(a.url)).slice(0,3).map(a=>a.url.slice(0,2048)):[];
+  await store.change('inbox/'+cfg.inbox,(items=[])=>{
+    if(reply.purge)return items.filter(v=>v.route.user!==route.user);
+    return [...items.filter(recent(now)),{event,route,text:reply.share.slice(0,900),images,time:now}].slice(-50);
+  });
+}
+const toolset=[
+  ['qqbot_status','查看 QQ 憑證、回呼及同步狀態'],
+  ['qqbot_list_pending','列出用戶同意轉交且仍能回覆的私聊，不含群組或記憶'],
+  ['qqbot_list_history','列出半小時內使用者同意同步的私聊和人工回覆'],
+  ['qqbot_reply_event','回覆一則已授權的 QQ 私聊。文字、圖片二選一。']
+].map(([name,description],i)=>({name,description,annotations:{readOnlyHint:i!==3},inputSchema:{type:'object',additionalProperties:false,
+  properties:i===3?{event_id:{type:'string',description:'待回覆事件編號'},text:{type:'string',description:'要送出的文字'},image_url:{type:'string',description:'公開 HTTPS 圖片網址'}}:{},
+  required:i===3?['event_id']:[]}}));
+export async function mcpHttp(req,env){
+  if(req.method!=='POST')return new Response(null,{status:405,headers:{Allow:'POST'}});
+  const auth=req.headers.get('authorization')||'';
+  const denied=()=>new Response(null,{status:401,headers:{'WWW-Authenticate':'Bearer realm="Warmth QQ"'}});
+  if(!/^Bearer wqq_[0-9a-f]{72}$/i.test(auth))return denied();
+  const store=await vault(env),{value:cfg}=await store.get('account');
+  if(!cfg?.bearer||await hash(auth.slice(7))!==cfg.bearer)return denied();
+  let msg;
+  const fail=(code,message)=>json({jsonrpc:'2.0',id:msg?.id??null,error:{code,message}});
+  try{const body=await req.text();if(body.length>12000)return json({},413);msg=JSON.parse(body)}catch{return fail(-32700,'Invalid JSON')}
+  if(msg?.jsonrpc!=='2.0'||typeof msg.method!=='string')return fail(-32600,'Invalid request');
+  if(msg.id===undefined)return new Response(null,{status:202});
+  const ok=result=>json({jsonrpc:'2.0',id:msg.id,result});
+  if(msg.method==='initialize')return ok({protocolVersion:['2025-11-25','2025-06-18','2025-03-26','2024-11-05'].includes(msg.params?.protocolVersion)?msg.params.protocolVersion:'2025-06-18',serverInfo:{name:'Warmth QQ Bot',version:'1.0'},capabilities:{tools:{}}});
+  if(msg.method==='ping')return ok({});
+  if(msg.method==='tools/list')return ok({tools:toolset});
+  if(msg.method!=='tools/call')return fail(-32601,'Method not found');
+  const name=msg.params?.name,args=msg.params?.arguments||{};
+  if(!toolset.some(t=>t.name===name))return fail(-32602,'Unknown tool');
+  const answer=(value,isError=false)=>ok({content:[{type:'text',text:JSON.stringify(value)}],isError});
+  if(name==='qqbot_status')return answer({verifiedCredentials:true,callbackChallenge:!!cfg.verified,lastQQEvent:cfg.received||null,sync:!!cfg.sync,images:!!cfg.images});
+  if(!cfg.sync||!cfg.inbox)return answer('雙向同步未開啟。',true);
+  const key='inbox/'+cfg.inbox, now=Date.now();
+  const pending=v=>!v.claim&&v.time>now-240000;
+  if(name!=='qqbot_reply_event'){
+    const {value=[]}=await store.get(key);
+    return answer(value.filter(name==='qqbot_list_pending'?pending:recent(now)).map(v=>({event_id:v.event,time:v.time,text:v.text,images:cfg.images?v.images:[],reply:v.sent,canReply:pending(v)})));
+  }
+  const {event_id,text,image_url}=args;
+  if(!event_id||!!text===!!image_url||(text&&(typeof text!=='string'||!text.trim()||text.length>1600))||
+    (image_url&&(!cfg.images||typeof image_url!=='string'||!/^https:\/\//i.test(image_url))))return fail(-32602,'檢查事件編號，文字與圖片請擇一填寫。');
+  const claim=randomId();
+  const items=await store.change(key,(arr=[])=>{
+    const v=arr.find(t=>t.event===event_id&&pending(t));
+    if(!v)return;
+    v.claim=claim;return arr;
+  });
+  const item=items?.find(v=>v.claim===claim);
+  if(!item)return answer('事件已處理、已逾時或不存在。',true);
+  try{await qqSend(cfg,item.route,text,3,image_url?{url:image_url}:null)}
+  catch{return answer('QQ 未確認送達，為避免重複發送，不會自動重試。',true)}
+  await store.change(key,arr=>{const v=arr?.find(t=>t.claim===claim);if(v)v.sent=text||'圖片';return arr});
+  return answer('QQ 已接受回覆。');
+}

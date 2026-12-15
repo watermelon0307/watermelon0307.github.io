@@ -8,3 +8,6 @@ tools/ime/.cache/
 # 本機的素材工作資料夾（解包、轉檔用）。已授權的空盒子素材另外放在 assets/sprites/zuojian、linchuang 和 assets/vnskin/emptybox
 vn-assets/
 *.vnpack.zip
+
+# QQ Bot 本機密鑰
+warmth-qq.env
