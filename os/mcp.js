@@ -617,7 +617,9 @@
   // 只有你自己能按的：登入、登出、掃碼，與 QQ 那台的「喚醒規則」「定時器」（會在你電腦上自己動起來）。
   // 角色一律不能用（再怎麼設都是 L0）；你自己在萬物互聯裡用，也每一次都要你確認。
   // xhs_login 這種「服務名_login」也算：小紅書那台的 xhs_login 還能從你電腦上真的瀏覽器（Chrome／Edge）讀出登入 Cookie
-  var USERN = /^(login|logout|log_out|sign_?in|sign_?out)([_\-]|$)|[_\-](login|logout)$|qr_?code|(^|[_\-])(wake|timers?)([_\-]|$)/i;
+  // 微信桥（weixin-bridge-mcp）的 weixin_connect／weixin_initialize 會在你電腦上開掃碼頁、起背景服務、建新的設定檔；
+  // weixin_share_file_link／weixin_open_my_files／weixin_open_workbench 會把你電腦上的檔案、工作台用公開的臨時網址傳給微信那一頭。都只有你自己能按
+  var USERN = /^(login|logout|log_out|sign_?in|sign_?out)([_\-]|$)|[_\-](login|logout)$|qr_?code|(^|[_\-])(wake|timers?)([_\-]|$)|^weixin_(connect|initiali[sz]e|share_file_link|open_my_files|open_workbench)$/i;
   // 會在你電腦上存檔、或把影片送去語音轉文字（用你自己的 ASR 帳號、會計費、跑很久）：抖音那台的 download_video、
   // download_aweme_images、ocr_aweme_images、transcribe_video、batch_transcribe。不花平台的錢，但每一次都要你點頭
   var LOCALN = /^(download|ocr)[_\-]|(^|[_\-])transcribe([_\-]|$)/i;
@@ -642,6 +644,10 @@
     if (t.name === 'delete_cookies') return '這一步會清除本機的小紅書登入狀態。';
     if (t.name === 'qqbot_discard_event') return '這一步會丟棄指定的待處理事件。';
     if (t.name === 'browser_install') return '這一步會在執行 Fetcher 的電腦下載並安裝瀏覽器。';
+    if (t.name === 'weixin_connect') return '將在執行橋接器的電腦開啟微信桥的掃碼頁。請用手機微信掃碼，掃完在微信對小桥傳一句「你好」。';
+    if (t.name === 'weixin_initialize') return '這一步會在執行橋接器的電腦另建一套新的微信桥設定檔（舊的會保留）。';
+    if (/^weixin_(share_file_link|open_my_files|open_workbench)$/.test(t.name)) return '這一步會把你電腦上的檔案或工作台，用公開的臨時網址傳到微信。';
+    if (t.name === 'weixin_ack_events') return '這一步會把微信桥裡到這個位置為止的訊息標成已處理。';
     if (userOnly(t)) return '帳號與本機設定僅限你本人操作，請核對服務和參數。';
     if (DEL.test(t.name || '')) return '這一步可能會刪除資料。';
     return ({
@@ -662,6 +668,12 @@
     if (/^Spotify(Playback|Playlist|Queue)$/.test(nm)) return 'music';
     if (/^(wyc_new_order|taxi_create_order|taxi_cancel_order|taxi_generate_ride_app_link)$/.test(nm)) return 'order';
     if (nm === 'browser_install') return 'local';
+    // 微信桥（joinwell52-AI/weixin-bridge，npm weixin-bridge-mcp 0.2.9；2026-12-15 讀過原始碼）：名字都以 weixin_ 開頭，
+    // 一般規則會分錯（讀訊息被說明裡的 events、cursor order 帶去行程／訂單，存附件變讀取，英文說明下回覆到微信的 weixin_window_reply 變讀取）
+    if (/^weixin_(channel_status|read_events|delivery_status|get_form_result|window_receive|connect)$/.test(nm)) return 'read';
+    if (/^weixin_(ack_events|initialize)$/.test(nm)) return 'account';     // 標成已處理（游標往前推）、另建設定檔
+    if (/^weixin_(send_message|window_reply|create_form|share_file_link|open_my_files|open_workbench)$/.test(nm)) return 'post';
+    if (/^weixin_(download_attachment|save_my_file)$/.test(nm)) return 'order';   // 把附件存到你電腦上
     return '';
   }
   function needOf(t) {
@@ -771,7 +783,7 @@
     return out;
   }
   // 確認時要寫清楚「傳給誰／對誰做」：收件人、群號、QQ 號、好友名字
-  var TOK = ['to', 'to_user', 'to_users', 'contact_name', 'target', 'targets', 'recipient', 'recipients', 'user_id', 'group_id', 'chat_id', 'friend', 'friends', 'event_id', 'feed_id', 'comment_id', 'notification_id'];
+  var TOK = ['to', 'to_user', 'to_users', 'contact_name', 'target', 'targets', 'recipient', 'recipients', 'user_id', 'group_id', 'chat_id', 'friend', 'friends', 'event_id', 'feed_id', 'comment_id', 'notification_id', 'conversation_id'];
   function targets(args) {
     var a = args && typeof args === 'object' ? args : {}, out = [];
     TOK.forEach(function (k) {
