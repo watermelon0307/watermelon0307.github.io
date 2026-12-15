@@ -884,3 +884,22 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 馬克 | /avatars/linglong-marc.png | [B 站第一季高能速看「拜託，這才是我心中英雄的樣子！」](https://i0.hdslb.com/bfs/archive/e1f0c1faa4703e612972099160b6b7263483c723.png) |
 | 冉冰 | /avatars/linglong-ranbing.png | [B 站第一季高能速看「向著未知的夜空出發」](https://i0.hdslb.com/bfs/archive/e0e63b213641fc5d0aff297b5328db29a603cdf2.png) |
 | 白月魁 | /avatars/linglong-bai.png | [B 站第二季第 9 集「影燼殘灰」](https://i0.hdslb.com/bfs/archive/a229f5f7467a85e5953213c4aca6667aca25bde9.png) |
+
+## 按故事時期核對年齡（第二百三十三批）
+
+本批只把能對應卡片時間點的確切年齡填入歲數欄。人物條目屬二手資料，以下另記該時期以外的歲數、約數與就學情況，僅供閱讀，不推定當前年齡。
+
+| 作品 | 來源及時間點 |
+|---|---|
+| 羅小黑戰記 | [第一部電影人物資料及註 26、28](https://ja.wikipedia.org/wiki/羅小黒戦記_ぼくが選ぶ未来)轉引電影官方微博，無限為 437 歲，風息約兩百多歲。[中文人物條目](https://zh.wikipedia.org/wiki/罗小黑战记)列小黑在首部電影與網路版相差四年，無限的 441 歲屬另一時期。 |
+| 進擊的巨人 | [里維的人物介紹及註 31](https://ja.wikipedia.org/wiki/進撃の巨人の登場人物)載明超過 30 歲。本卡採 850 年。 |
+| 咒術迴戰 | [兩面宿儺](https://zh.wikipedia.org/wiki/咒術迴戰角色列表)的千年前活動記載只表示年代。 |
+| 鏈鋸人 | [第一部及學園篇人物](https://ja.wikipedia.org/wiki/チェンソーマン)記載岸邊五十多歲、吉田為高中生及三鷹朝的就讀學校。 |
+| 彈丸論破系列 | [絕望篇人物](https://www.nbcuni.co.jp/anime/danganronpa3/character/index.html)與 [V3 人物](https://www.danganronpa.com/v3/character/)依設定集分辨學期與在學階段，沒有以班別換算歲數。 |
+| 魔道祖師 | [人物時間線](https://ja.wikipedia.org/wiki/魔道祖師)記載魏無羨 15 歲求學及曉星塵 17 歲下山。兩張卡都晚於這些事件。 |
+| 一人之下 | [張楚嵐](https://ja.wikipedia.org/wiki/一人之下)採大學生階段。 |
+| 刺客伍六七 | [青鳳人物記載](https://zh.wikipedia.org/wiki/刺客伍六七)列 21 歲加入暗影刺客。 |
+| 狐妖小紅娘 | [東方月初的故事時序](https://zh.wikipedia.org/wiki/狐妖小红娘)列 20 歲離開塗山，本卡再晚一些。 |
+| 少年歌行 | [雷無桀](https://bgm.tv/character/112038)人物欄列 17 歲，未標對應時期。[無心](https://bgm.tv/character/116730)成為質子時 5 歲，依[第一季末十二年之約](docs/characters-sngx.md)推算約 17 歲，生日與事件月份未核實。 |
+| 天寶伏妖錄 | [李景瓏](https://bgm.tv/character/78105)的 16 歲指父親過世當年。 |
+| 眷思量 | [須靈犀](https://zh.moegirl.org.cn/眷思量)的 17 歲指已掌握多門才藝的時期。 |

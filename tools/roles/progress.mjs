@@ -11,6 +11,13 @@ const aliases=new Map([
   ['凸變英雄X|洛璃','official_herox_loli'],
   ['凸變英雄X|龍少','official_herox_dragon'],
   ['主播女孩重度依賴|超絕最可愛天使醬','official_kangel']]);
+// 尚無可用人物稿的作品也保留原要求與查證結果，避免把近似字當作別名。
+const identityChecks = new Map([
+  ['黑門', {
+    names: ['郭嘉', '童一', '張曉旭'],
+    note: '在 [B 站《黑門》配音表](https://api.bilibili.com/pgc/view/web/season?season_id=35215) 和[動畫演員表](https://zh.moegirl.org.cn/黑门)尚未確認這三位的身分。表中的圖毅、張曉全未證實是對應別名，暫不套用。'
+  }]
+]);
 const rows=read('tools/roles/roster.txt').trim().split('\n');
 const used=new Set(),titles=new Set(),pending=[],done=[],review=[],expanded=[];
 const waiting=[],unconfirmed=[];
@@ -55,9 +62,12 @@ for(const [i,row] of rows.entries()){
   }
   if(updated.length)expanded.push('| '+(i+1)+' | ['+title+'](characters-'+pack+'.md) | '+updated.length+' | '+updated.join('、')+' |');
   if(previous.length)review.push('| '+(i+1)+' | '+title+' | '+previous.length+' | '+previous.join('、')+' |');
-  if(missing.length)pending.push('| '+(i+1)+' | '+title+' | '+missing.length+' | '+missing.join('、')+' |');
+  const check=identityChecks.get(title);
+  if(check)assert(check.names.every(name=>missing.includes(name)),title+' 的人物待查說明需更新');
+  if(missing.length)pending.push('| '+(i+1)+' | '+title+' | '+missing.length+' | '+missing.join('、')+(check?'。'+check.note:'')+' |');
 }
 assert(Object.values(series).every(p=>titles.has(p.title)));
+assert([...identityChecks.keys()].every(title=>titles.has(title)));
 const written=Object.values(series).reduce((n,p)=>n+p.count,0);
 const revised=Object.values(series).reduce((n,p)=>n+Object.keys(p.reviewed||{}).length,0);
 const summary=rows.length+' 組作品，共 '+count+' 項。本次新增文字卡 '+written+' 項，其中 '+(written-waiting.length-unconfirmed.length)+' 項已配劇照，'+unconfirmed.length+' 項已配角色圖待核對，'+waiting.length+' 項待補圖。原有角色已增補劇照與故事 '+revised+' 項，原有角色待核對 '+(used.size-written-revised)+' 項，待建 '+(count-used.size)+' 項。';

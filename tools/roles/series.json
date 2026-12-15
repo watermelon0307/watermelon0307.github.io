@@ -1,16 +1,27 @@
 {
   "jjk": {
+    "ageNotes": {
+      "sukuna": "約千年前的平安時代已在世，寄宿時無可核實的現齡"
+    },
     "title": "咒術迴戰", "en": "Jujutsu Kaisen", "author": "芥見下下", "count": 11, "world": "weird",
     "nation": "日本", "homeStyle": "japanese",
     "images": "https://jujutsukaisen.jp/images/episodes/{episode}-{number}.jpg"
   },
   "aot": {
+    "ageNotes": {
+      "levi": "850 年時已超過 30 歲，確切歲數未明"
+    },
     "title": "進擊的巨人", "en": "Attack on Titan", "author": "諫山創", "count": 8, "world": "doom",
     "images": "https://shingeki.tv/season1/story/img/{ep}/{ep}_cut_{no}.jpg",
     "sources": {"52_1": "https://shingeki.tv/season3/story/img/season3/episode_52.jpg"},
     "chapters": true
   },
   "csm": {
+    "ageNotes": {
+      "kishibe": "第一部約 50 多歲",
+      "yoshida": "第一部為高中生，確切歲數待核對",
+      "asa": "第二部就讀第四東高中，確切歲數待核對"
+    },
     "title": "鏈鋸人", "en": "Chainsaw Man", "author": "藤本樹", "count": 10, "world": "weird",
     "homeStyle": "japanese", "chapters": true,
     "images": "https://chainsawman.dog/tvseries/episodes/img/{ep}_{number}.jpg",
@@ -89,6 +100,15 @@
     }
   },
   "dr": {
+    "ageNotes": {
+      "junko": "希望峰學園第 78 期在學，確切歲數待核對",
+      "nagito": "希望峰學園第 77 期 B 班在學，確切歲數待核對",
+      "hajime": "希望峰學園預備學科在學，確切歲數待核對",
+      "chiaki": "希望峰學園第 77 期 B 班在學，確切歲數待核對",
+      "kokichi": "才囚學園入學時期，確切歲數待核對",
+      "shuichi": "才囚學園入學時期，確切歲數待核對",
+      "kaede": "才囚學園入學時期，確切歲數待核對"
+    },
     "title": "彈丸論破系列",
     "en": "Danganronpa",
     "author": "Spike Chunsoft",
@@ -202,6 +222,10 @@
     }
   },
   "mdzs": {
+    "ageNotes": {
+      "wuxian": "15 歲赴雲深不知處求學，完結篇歲數待核對",
+      "xingchen": "17 歲下山，義城時期的歲數待核對"
+    },
     "title": "魔道祖師", "en": "The Founder of Diabolism", "author": "墨香銅臭",
     "count": 9, "world": "xianxia", "chapters": true,
     "images": "https://mdzs.jp/anime/assets/img/story/{ep}/{no}.jpg",
@@ -440,6 +464,7 @@
   },
   "yiren": {
     "ageNotes": {
+      "chulan": "羅天大醮時為大學生，確切歲數待核對",
       "baobao": "外貌約 18 歲，實際歲數不明"
     },
     "title": "一人之下",
@@ -489,6 +514,9 @@
     }
   },
   "lxh": {
+    "ageNotes": {
+      "fengxi": "第一部電影時約兩百多歲，本人也記不清確切歲數"
+    },
     "students": ["nezha"],
     "title": "羅小黑戰記",
     "en": "The Legend of Hei",
@@ -538,6 +566,9 @@
     }
   },
   "sseven": {
+    "ageNotes": {
+      "greenphoenix": "21 歲加入暗影刺客，第四季歲數待核對"
+    },
     "title": "刺客伍六七",
     "en": "Scissor Seven",
     "author": "何小瘋",
@@ -594,6 +625,9 @@
     }
   },
   "foxmatch": {
+    "ageNotes": {
+      "dongfang": "20 歲離開塗山，後來與王權富貴相遇時的歲數待核對"
+    },
     "title": "狐妖小紅娘",
     "en": "Fox Spirit Matchmaker",
     "author": "庹小新",
@@ -1228,6 +1262,10 @@
     "imageCredit": "頭像採自嗶哩嗶哩《大理寺日誌》高能速刷動畫片段縮圖，丘神紀為帶標題的片段封面。配音採用中文動畫版"
   },
   "sngx": {
+    "ageNotes": {
+      "lei": "人物條目列 17 歲，動畫第一季末歲數待核對",
+      "wuxin": "5 歲成為質子，依十二年之約推算，第一季末約 17 歲"
+    },
     "labels": {
       "c16": "B 站動畫片段〈初入江湖〉",
       "c27": "B 站動畫片段〈不要打开棺材〉",
@@ -1326,6 +1364,9 @@
     "imageCredit": "故事以動畫第一季結束時為界，頭像取自 TheTVDB 收錄的第二季第 10、11 集截圖，保留原圖角落字樣"
   },
   "tianbao": {
+    "ageNotes": {
+      "jinglong": "父親去世時 16 歲，任長史時的歲數待核對"
+    },
     "labels": {
       "b004": "B 站動畫第二季第 4 集",
       "b012": "B 站動畫第二季第 12 集",
@@ -1443,6 +1484,9 @@
     "imageCredit": "人物經歷以動畫中文版為準，另列日語配音。頭像取自嗶哩嗶哩動畫分集封面，原圖保留片名"
   },
   "juan": {
+    "ageNotes": {
+      "lingxi": "人物條目記載 17 歲時已精通琴棋書畫，本篇歲數待核對"
+    },
     "title": "眷思量",
     "en": "The Island of Siliang",
     "author": "趙禹晴",
