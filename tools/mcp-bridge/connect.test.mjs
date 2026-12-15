@@ -15,6 +15,7 @@ const browser = await chromium.launch({ executablePath });
 const qr = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-TW', reducedMotion: 'reduce', serviceWorkers: 'block' });
 const errors = [], requests = [];
+let qrMode = 'ok', releaseQR;
 const $ = (s) => page.locator(s);
 const click = (s) => $(s).click();
 const go = (tab) => page.evaluate(tab => WarmthConnect.go(tab), tab);
@@ -23,7 +24,7 @@ page.setDefaultTimeout(5000);
 page.on('pageerror', e => errors.push(e.message));
 try {
   await page.addInitScript(() => { window.__wc = { base: location.origin + '/relay' }; });
-  await page.route('**/*', route => {
+  await page.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url());
     const direct = url.hostname === 'localhost';
     if (direct || url.pathname === '/relay') {
@@ -39,6 +40,10 @@ try {
         { type: 'object', properties: {from_lng: {type:'string'}, product_category: {type:'array'}}, required:['from_lng','product_category'] } :
         { type: 'object', properties: {} } }));
       if (rpc.id == null) return route.fulfill({ status: 202, headers });
+      if (rpc.params.name === 'get_login_qrcode' && qrMode !== 'ok') {
+        if (qrMode === 'delayed') await new Promise(resolve => { releaseQR = resolve; });
+        else return route.fulfill({json:{jsonrpc:'2.0',id:rpc.id,result:{isError:true,content:[{type:'text',text:'測試取碼失敗'}]}},headers});
+      }
       const data = rpc.params.name === 'get_login_qrcode' ? [{ type: 'image', mimeType: 'image/png', data: qr }] :
         [{ type: 'text', text: '<b>測試結果</b>' }];
       const result = rpc.method === 'initialize' ? { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: '測試服務' } }
@@ -243,6 +248,29 @@ try {
   assert.equal(denied.expectedCharacter, 'test');
   assert.doesNotMatch(JSON.stringify(denied), /測試私訊|最後一行|54321/);
   assert.equal(calls().length, 5);
+  // A failure must keep the upgrade path visible. Retrying requires a new confirmation.
+  await go('mcp');
+  qrMode = 'failed';
+  await open('xiaohongshu','get_login_qrcode');
+  await submit();
+  await click('[data-wmc=allow]');
+  await $('.cn-output.cn-err').waitFor();
+  assert.match(await $('.cn-output').innerText(), /取碼失敗/);
+  assert.equal(await $('.cn-login').count(),0);
+  assert.equal(await $('#cnsheet a[download]').count(),1);
+  qrMode = 'delayed';
+  await click('#cnsheet [data-tool=get_login_qrcode]');
+  await submit();
+  assert.equal(calls().length,6);
+  await click('[data-wmc=allow]');
+  await $('#cn-qr-pending').waitFor();
+  for (let i=0; !releaseQR && i<50; i++) await page.waitForTimeout(20);
+  assert.ok(releaseQR);
+  await click('.cn-sheet .cn-btn[data-a=sheet-x]');
+  releaseQR();
+  await $('#cn-qr-pending').waitFor({state:'detached'});
+  assert.equal(await $('.cn-login').count(),0);
+  assert.equal(calls().length,7);
   assert.deepEqual(errors, []);
   console.log('工具市集 10 份設定、Cline、憑證、工具探索、逐次確認、QR 顯示與版面測試通過。');
 } finally { await browser.close(); }

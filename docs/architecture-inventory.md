@@ -161,7 +161,7 @@
 | [Clock](../os/Clock.dc.html) | 4 | 10 | 68 | 6 | 6 | 15 | 1 | 7 | 0 |
 | [Closet](../os/Closet.dc.html) | 8 | 7 | 207 | 23 | 7 | 97 | 3 | 7 | 0 |
 | [Components](../os/Components.dc.html) | 1 | 7 | 240 | 35 | 6 | 204 | 1 | 7 | 0 |
-| [Connect](../os/Connect.html) | 15 | 6 | 101 | 27 | 3 | 6 | 0 | 1 | 0 |
+| [Connect](../os/Connect.html) | 15 | 6 | 105 | 27 | 3 | 6 | 0 | 1 | 0 |
 | [Couple](../os/Couple.html) | 3 | 5 | 86 | 20 | 3 | 9 | 2 | 1 | 0 |
 | [Create](../os/Create.html) | 14 | 16 | 194 | 51 | 18 | 4 | 20 | 1 | 0 |
 | [Creator](../os/Creator.html) | 2 | 6 | 10 | 6 | 1 | 0 | 1 | 1 | 0 |

@@ -1,5 +1,7 @@
 // Personal, loopback-only WARMTH CONNECT launcher.
 import { setupBaidu, setupFetcher } from './personal/install.mjs';
+import { gunzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
 import { createHash, randomBytes } from 'node:crypto';
 import { chmod, lstat, mkdir, readFile, rename, writeFile, unlink } from 'node:fs/promises';
@@ -20,19 +22,12 @@ export const services = {
   xiaohongshu: { label: '小紅書（xpzouying）', port: 8807, tools: ['get_login_qrcode', 'check_login_status'] }
 };
 const loopback = '127.0.0.1';
-const version = 'v2.8.0';
-// SHA-256 and uncompressed sizes from the upstream GitHub release.
-const builds = {
-  'darwin-arm64': ['darwin-arm64', 16955442, '0153025d0c3b05d51e93f8d281fd05bbcc4c63727a9ff54f174c2449b674384b', 12177330, '8cc3bd0f6368d63b668ab93c6700421f72ec859db11611f80b10a57ba3bdaf81'],
-  'linux-x64': ['linux-amd64', 17207456, '6bdf39856c42afa0c60c226b82441817ec49511579ba7bbe3a87b164cb3d9cdd', 12308640, '203108c833fdb54585a5277895fa1120ee19189dc90aea53ef3d2fbdbfc882e1'],
-  'win32-x64': ['windows-amd64.exe', 16486912, 'b687e45f5368c419b8657f93e3247bbec49cd6b11a71c6629b128365f53e54b2', 11455488, 'd1038eca3624c9b308dc65eb25ccba5c047d7346613a54c52463e61dcd4f13a1']
-};
-export function release(key = process.platform + '-' + process.arch, login = false) {
-  if (!Object.hasOwn(builds, key)) throw Error('目前支援 Windows x64、Apple 晶片 Mac 及 Linux x64。請使用對應架構的 Node.js。');
-  const [suffix, mcpSize, mcpHash, loginSize, loginHash] = builds[key];
-  const [size, sha256] = login ? [loginSize, loginHash] : [mcpSize, mcpHash];
-  const file = (login ? 'xiaohongshu-login-' : 'xiaohongshu-mcp-') + suffix;
-  return { file, size, sha256, url: 'https://github.com/xpzouying/xiaohongshu-mcp/releases/download/' + version + '/' + file };
+// Pin the uncompressed binary digest inside the kit. The website cannot update it independently.
+const {version, targets} = JSON.parse(readFileSync(new URL('./xhs-compat/manifest.json', import.meta.url)));
+export function release(key = process.platform + '-' + process.arch) {
+  if (!Object.hasOwn(targets, key)) throw Error('目前支援 Windows x64、Apple 晶片 Mac 及 Linux x64。請使用對應架構的 Node.js。');
+  const build = targets[key];
+  return { ...build, url: site + '/connect-local/xhs/' + version + '/' + build.file + '.gz' };
 }
 
 const key = () => randomBytes(32).toString('hex');
@@ -83,9 +78,9 @@ export async function install(dir, build, request = fetch) {
   const valid = bytes => bytes?.length === build.size && createHash('sha256').update(bytes).digest('hex') === build.sha256;
   const cached = await readPrivate(path);
   if (!valid(cached)) {
-    console.log('下載並驗證 xpzouying/xiaohongshu-mcp ' + version + ' …');
+    console.log('下載並驗證餘溫小紅書相容版 ' + version + ' …');
     const response = await request(build.url, { signal: AbortSignal.timeout(180000) });
-    if (!response.ok || !response.url.startsWith('https://')) throw Error('GitHub 下載失敗，HTTP ' + response.status);
+    if (!response.ok || !response.url.startsWith('https://')) throw Error('小紅書相容版下載失敗，HTTP ' + response.status);
     const chunks = [];
     let total = 0;
     for await (const chunk of response.body) {
@@ -93,7 +88,10 @@ export async function install(dir, build, request = fetch) {
       if (total > build.size) throw Error('下載大小不符，已停止。');
       chunks.push(chunk);
     }
-    const bytes = Buffer.concat(chunks);
+    // Some CDNs already decompress .gz responses. Check the same executable hash either way.
+    const payload = Buffer.concat(chunks);
+    const bytes = payload[0] === 0x1f && payload[1] === 0x8b
+      ? gunzipSync(payload, {maxOutputLength: build.size}) : payload;
     if (!valid(bytes)) throw Error('安裝檔 SHA-256 不符，已停止。');
     await atomicWrite(path, bytes, 0o700);
   }
@@ -201,10 +199,10 @@ async function main(args) {
   await Promise.all(ports.map(checkPort));
   const config = await profile(homedir(), id, name, rotate);
   if (login) {
-    const helper = await install(config.dir, release(undefined, true));
+    const helper = await install(config.dir, release());
     console.log('請在即將開啟的小紅書視窗核對登入資訊並完成驗證。首次啟動會下載瀏覽器。');
     await new Promise((resolve, reject) => {
-      const proc = spawn(helper, [], {
+      const proc = spawn(helper, ['--warmth-login'], {
         cwd: config.dir, stdio: 'ignore', timeout: 900000,
         env: { ...runtimeEnv(true), COOKIES_PATH: config.cookies }
       });
@@ -270,7 +268,7 @@ async function main(args) {
     console.log('1. 在這台電腦開啟 ' + site + '/os/Connect.html#market/' + id);
     console.log('2. 按「一鍵新增」，將以下檔案的內容貼入「認證金鑰」，再按「新增並測連線」。');
     console.log(config.tokenFile);
-    if (binary) console.log('3. 在工具清單選「顯示登入碼」→「取得登入碼」，確認後用自己的小紅書 App 掃碼。');
+    if (binary) console.log('3. 小紅書相容版 ' + version + '。在工具清單選「顯示登入碼」→「取得登入碼」，確認後用自己的小紅書 App 掃碼。');
     console.log('請勿分享金鑰或登入碼。按 Ctrl+C 停止服務。');
     if (process.stdin.isTTY && process.stdout.isTTY) {
       console.log('也可以在這裡輸入 key 並按 Enter 顯示金鑰，請先停止分享螢幕。');

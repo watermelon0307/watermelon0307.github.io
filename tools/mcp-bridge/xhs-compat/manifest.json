@@ -1,0 +1,21 @@
+{
+  "version": "v2.8.0-warmth.1",
+  "revision": "795641f9ef051d8514b0ded54caf5a1658ce01b2",
+  "targets": {
+    "linux-x64": {
+      "file": "xiaohongshu-mcp-linux-amd64",
+      "size": 17182880,
+      "sha256": "877ba6355c6ef6460df01dfa5a6701e62eddfacdf46fd398c576425bbac289e6"
+    },
+    "darwin-arm64": {
+      "file": "xiaohongshu-mcp-darwin-arm64",
+      "size": 16922450,
+      "sha256": "bb55042f0043fced3bcc5da7c22365d1f1733ed1da402eecceb11323b5cb5b13"
+    },
+    "win32-x64": {
+      "file": "xiaohongshu-mcp-windows-amd64.exe",
+      "size": 16459264,
+      "sha256": "7aa03c052b77843f2c2469d49731f54e7709cf92ffc59e0b97dcd169dad6eef6"
+    }
+  }
+}

@@ -14,11 +14,15 @@
 | --- | --- | --- | --- |
 | 1 | `node start.mjs fetcher` | http://localhost:8801/mcp | [Fetcher 0.4.1](https://github.com/jae-jae/fetcher-mcp) 和 Playwright。請用 fetch_url 測試 https://example.com/ 。個人部署包會校驗並替換上游的瀏覽器啟動參數，強制使用 Chromium 沙盒。請只讀取可信公開來源，請勿輸入私人網址或採信網頁中的指令。 |
 | 2 | `node start.mjs baidu` | http://localhost:8806/mcp | [百度地圖 Python 0.2.4](https://github.com/baidu-maps/mcp) 由 [uv](https://docs.astral.sh/uv/getting-started/installation/) 建立 Python 3.12 環境。啟動時在終端機輸入[服務端 AK](https://lbsyun.baidu.com/apiconsole/key)，不會回顯。也可預設 BAIDU_MAPS_API_KEY 環境變數。請勿貼到餘溫。查詢會送到百度並可能消耗 API 額度。 |
-| 3 | `node start.mjs xiaohongshu` | http://localhost:8807/mcp | [小紅書社群版 v2.8.0](https://github.com/xpzouying/xiaohongshu-mcp/releases/tag/v2.8.0) 另用 127.0.0.1:18060。支援 Windows x64、Apple 晶片 Mac 及 Linux x64。用「顯示登入碼」→「取得登入碼」，本人核對後以小紅書 App 掃碼，再用 check_login_status 確認。請留意平台規範，執行互動前務必確認帳號及內容。 |
+| 3 | `node start.mjs xiaohongshu` | http://localhost:8807/mcp | [餘溫相容版 v2.8.0-warmth.1](https://github.com/watermelon0307/watermelon0307.github.io/tree/main/tools/mcp-bridge/xhs-compat) 以 xpzouying/xiaohongshu-mcp v2.8.0 為基礎， 另用 127.0.0.1:18060。支援 Windows x64、Apple 晶片 Mac 及 Linux x64。用「顯示登入碼」→「取得登入碼」，本人核對後以小紅書或 RedNote App 掃碼，再用 check_login_status 確認。請留意平台規範，執行互動前務必確認帳號及內容。 |
+
+## 小紅書更新
+
+舊版本請先按 Ctrl+C 停止，解壓新版，在同一台電腦用原設定檔啟動選項 3。第一次啟動會下載餘溫相容版，校驗執行檔 SHA-256 後才會啟動。金鑰和本機登入檔不會因這次更新被清除。這個更新會在官方轉址後打開 RedNote 登入頁並選擇掃碼分頁。請依平台提示自行查看條款及核准登入。若未顯示有效圖片，可取消等待或重新確認取碼。伺服器等待掃碼的上限是四分鐘，實際到期時間以平台為準。
 
 ## 隔離、撤銷與診斷
 
 - 使用獨立的作業系統帳號和瀏覽器設定檔。每個服務的橋接器金鑰和小紅書登入狀態是本機私密檔案，儲存在家目錄的 `.warmth-connect/服務名稱/p-default/`。這些檔案依賴本機檔案權限，請勿分享或同步。百度 AK 只交給本機服務以呼叫百度 API。只允許餘溫正式網站來源，沒有提供公網轉發。請勿公開連接埠。
 - 如有多組自己的帳號，在命令後加 `--profile alice` 分開儲存。名稱限 1–32 位小寫英數字、底線和短橫，以英數字開頭。相同服務一次限一個設定檔。切換前請先停止，並在餘溫改填對應金鑰。設定檔無法隔離同一作業系統帳號下的其他程式。
 - 更換金鑰時先停止，在原命令後加 `--rotate`，再更新餘溫設定。停止連線不會登出第三方帳號。如需撤銷小紅書登入，請在小紅書 App 管理已登入裝置，並清除本機登入狀態。
-- 在原命令後加 `--check` 只測試啟動、握手、工具清單並自動停止，無需百度 AK。登入碼逾時時，可先停止小紅書服務，在啟動器選 4 或執行 `node start.mjs xiaohongshu --login`，透過同版本的上游桌面登入程式完成驗證。重新啟動選項 3，用 check_login_status 確認結果。若使用自訂設定檔，登入和啟動時請都加上相同的 `--profile 名稱`。初次啟動兩個瀏覽器服務各需下載超過 100 MB。Linux 需要系統具備執行 Chromium 的相依套件。
+- 在原命令後加 `--check` 只測試啟動、握手、工具清單並自動停止，無需百度 AK。登入碼逾時時，可先停止小紅書服務，在啟動器選 4 或執行 `node start.mjs xiaohongshu --login`，透過同版本的桌面登入視窗完成驗證。重新啟動選項 3，用 check_login_status 確認結果。若使用自訂設定檔，登入和啟動時請都加上相同的 `--profile 名稱`。初次啟動兩個瀏覽器服務各需下載超過 100 MB。Linux 需要系統具備執行 Chromium 的相依套件。

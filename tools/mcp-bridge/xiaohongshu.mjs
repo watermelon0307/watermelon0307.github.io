@@ -8,6 +8,7 @@ const endpoint = 'http://127.0.0.1:18060/mcp';
 export function client(token, request = fetch) {
   if (!token?.trim()) throw new Error('請設定 WARMTH_XIAOHONGSHU_TOKEN，與小紅書服務的 AUTH_TOKEN 一致');
   const pending = new Map();
+  let fetchingQR = false;
   let session = '', version = '2025-06-18';
 
   return async (rpc) => {
@@ -15,9 +16,13 @@ export function client(token, request = fetch) {
       pending.get(rpc.params?.requestId)?.abort();
       return;
     }
+    const qr = rpc.method === 'tools/call' && rpc.params?.name === 'get_login_qrcode';
+    if (qr && fetchingQR) return { jsonrpc: '2.0', id: rpc.id, error: {code: -32002, message: '正在取得登入碼，請稍候。'} };
+    if (qr) fetchingQR = true;
     const ctl = new AbortController();
     if (rpc.id != null) pending.set(rpc.id, ctl);
-    const timer = setTimeout(() => ctl.abort(), 115000);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, qr ? 70000 : 115000);
     try {
       const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
         Authorization: 'Bearer ' + token, 'MCP-Protocol-Version': version };
@@ -47,11 +52,13 @@ export function client(token, request = fetch) {
       throw new Error('小紅書 MCP 沒有傳回對應的 JSON-RPC 回應');
     } catch (err) {
       if (rpc.id == null) return;
-      const message = ctl.signal.aborted ? '小紅書 MCP 已取消或逾時' :
+      const message = qr && timedOut ? '小紅書取碼逾時。請更新個人部署包，或在自己的電腦使用選項 4 登入。' :
+        ctl.signal.aborted ? '小紅書 MCP 已取消或逾時' :
         err.message?.startsWith('小紅書 MCP') ? err.message : '連不到本機小紅書服務，請檢查 127.0.0.1:18060';
       return { jsonrpc: '2.0', id: rpc.id, error: { code: -32000, message } };
     } finally {
       clearTimeout(timer);
+      if (qr) fetchingQR = false;
       pending.delete(rpc.id);
     }
   };

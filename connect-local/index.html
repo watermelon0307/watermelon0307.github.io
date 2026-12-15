@@ -69,7 +69,7 @@ details p {font-size:15px;margin-top:10px}
 <h1>在自己的電腦連接工具</h1>
 <p>一個安裝包，三項服務。選擇要用的工具，讓這台電腦上的餘溫直接連線。每個服務都有自己的金鑰，隨時可以關閉。</p>
 <a class="button" href="warmth-connect.zip" download><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下載個人部署包 · ZIP</a>
-<p class="sub">電腦需先安裝 <a href="https://nodejs.org/zh-tw/download">Node.js 22 以上版本</a>。初次啟動會下載所選服務的依賴。</p>
+<p class="sub">小紅書掃碼已更新。電腦需先安裝 <a href="https://nodejs.org/zh-tw/download">Node.js 22 以上版本</a>。初次啟動會下載所選服務的依賴。</p>
 </div>
 <svg class="art" viewBox="0 0 300 226" fill="none" aria-hidden="true">
 <defs>
@@ -110,8 +110,8 @@ details p {font-size:15px;margin-top:10px}
 <article id="xiaohongshu">
 <div class="row"><span class="number">3</span><small>localhost · 8807</small></div>
 <h3>小紅書</h3>
-<p>支援 Windows x64、Apple 晶片 Mac 與 Linux x64。連線後在工具清單按「顯示登入碼」→「取得登入碼」，確認後用自己的小紅書 App 掃碼。</p>
-<a href="https://github.com/xpzouying/xiaohongshu-mcp">查看小紅書社群專案</a>
+<p>餘溫相容版支援小紅書與 RedNote 登入頁。舊版請先停止服務，解壓新版後選 3，原設定檔可沿用。連線後按「顯示登入碼」→「取得登入碼」。</p>
+<a href="https://github.com/watermelon0307/watermelon0307.github.io/tree/main/tools/mcp-bridge/xhs-compat">相容版原始碼與上游來源</a>
 <a class="next" href="../os/Connect.html#market/xiaohongshu">前往餘溫設定小紅書 →</a>
 </article>
 </div>
@@ -127,6 +127,7 @@ details p {font-size:15px;margin-top:10px}
 <h2>常見問題</h2>
 <details><summary>如何同時啟動服務、停止或重新連線？</summary><p>每項服務開一個啟動視窗，使用期間保持開啟。按 Ctrl+C 停止該服務，下次重新啟動即可沿用金鑰。同一服務一次只能開一份。手機不能直接使用電腦的 localhost，請勿把連接埠公開到網際網路。</p></details>
 <details><summary>如何保護帳號與金鑰？</summary><p>在自己的作業系統帳號和瀏覽器設定檔內使用。登入狀態與金鑰放在使用者家目錄的 <code>.warmth-connect</code>，受檔案權限保護。不要同步或分享該資料夾。若金鑰外洩，停止後用 <code>node start.mjs fetcher --rotate</code> 更換，其他服務將 fetcher 換為 baidu 或 xiaohongshu，並更新餘溫設定。</p></details>
+<details><summary>如何使用新版小紅書掃碼？</summary><p>支援 Windows x64、Apple 晶片 Mac 及 Linux x64。啟動選項 3，確認視窗顯示 <code>v2.8.0-warmth.1</code>。連線後取得登入碼，在手機核對平台條款與登入裝置後自行確認。不要分享登入碼。若頁面轉到 RedNote，請依 RedNote 官方要求操作。顯示登入碼不代表登入成功。</p></details>
 <details><summary>小紅書登入碼沒有出現？</summary><p>請先在本機確認能正常開啟小紅書，依平台要求完成驗證，然後重新取得登入碼。若逾時，請先停止服務，重開啟動器選 <b>4</b>，使用上游桌面登入程式完成驗證。再選 <b>3</b> 啟動服務，用 <code>check_login_status</code> 確認是否已登入。切勿分享登入碼。這是第三方社群整合，操作前請核對帳號、內容與平台規範。</p></details>
 </div>
 </main>

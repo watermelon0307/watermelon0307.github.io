@@ -295,7 +295,7 @@
     localMarket('xiaohongshu', 8807, '小紅書（xpzouying）', 'chat', 'xpzouying/xiaohongshu-mcp', {
       ms: 120, kit: 3, tr: '本機直連 · 8807', os: 'Node.js 22 以上 · Windows x64、Apple 晶片 Mac、Linux x64',
       cred: '個人部署包自動產生兩組金鑰。餘溫只填橋接器金鑰。',
-      how: '在自己的電腦啟動小紅書。連上後在工具清單按「顯示登入碼」，用小紅書 App 掃碼。若逾時，先停止服務，重開啟動器選 4 進行視窗登入。',
+      how: '在自己的電腦啟動小紅書。連上後在工具清單按「顯示登入碼」，用自己的小紅書或 RedNote App 掃碼。舊版若取碼逾時，請停止服務，下載新版部署包並重新啟動選項 3。',
       warn: '發文、回覆、按讚或收藏都要逐次確認。請核對內容與附件，社群工具可能導致帳號受限。',
       match: /:8807\/mcp|:18060\/mcp|xiaohongshu-mcp|xpzouying/i
     }),
@@ -528,6 +528,7 @@
       if (ctx.cancelled && ctx.cancelled()) throw new Error('已取消');
       var cur = M.server(sid);
       if (!reviewValid() || !cur || !cur.on || cur.err || cur.connectionId !== s.connectionId || cur.url !== s.url || cur.auth !== s.auth || cur.authType!==s.authType || cur.via !== s.via || cur.transport!==s.transport || !cur.tools.some(function(t){return JSON.stringify(t)===JSON.stringify(tool);}) || !M.gate(tool.need).ok || ctx.cid&&!roleGate(ctx.cid,sid,tool).ok) throw new Error('連線或權限已變更，請重新操作');
+      if (ctx.onStart) ctx.onStart();
       var t0 = performance.now();
       return M.callVia(s, name, args || {}, {cid:ctx.cid, signal:ctx.signal, confirmed:!!(needConfirm || ctx.confirmed)}).then(function (r) {
         if(!reviewValid())throw Error('權限已變更，已捨棄回應，請先核對結果');
@@ -1510,6 +1511,58 @@
   // 一台 Server 的詳情與工具：每個工具屬於哪一項權限、那項現在開了沒
   // 從這台服務實際回傳的工具與參數表執行一次。共用工作流的權限檢查和確認卡，
   // 結果只留在面板中，登入碼不進操作紀錄。
+  // 只在本人確認後顯示取碼進度。面板關閉時中止等待，避免舊結果重新跳出。
+  function xhsLogin(s, fromPage) {
+    var ctl = new AbortController(), started = false;
+    var sid = esc(s.id), title = '小紅書掃碼登入';
+    function start() {
+      started = true;
+      openSheet('<h3 class="cn-sh3">' + title + '</h3>' +
+        '<p class="cn-p" role="status" id="cn-qr-pending">正在開啟官方登入頁並取得登入碼，請保持電腦上的啟動器開啟。</p>' +
+        '<button type="button" class="cn-btn wide ghost" data-a="sheet-x">取消等待</button>',
+        title, null, function () { ctl.abort(); });
+    }
+    function show(r) {
+      if (ctl.signal.aborted || S.page !== fromPage || !document.getElementById('cn-qr-pending')) return;
+      var qr = r.ok && (r.content || []).find(function (c) {
+        return c.type === 'image' && c.mimeType === 'image/png' && typeof c.data === 'string' &&
+          c.data.length <= 1048576 && /^iVBORw0KGgo[a-zA-Z0-9+/]+=*$/.test(c.data);
+      });
+      var signed = !qr && r.ok && /当前已处于登录状态|已登入/.test(r.text || '');
+      var retry = '<button type="button" class="cn-btn" data-a="tool" data-sid="' + sid + '" data-tool="get_login_qrcode">重新取得登入碼</button>';
+      var status = s.tools.some(function (t) { return t.name === 'check_login_status'; }) ?
+        '<button type="button" class="cn-btn ghost" data-a="tool" data-sid="' + sid + '" data-tool="check_login_status">檢查登入狀態</button>' : '';
+      var hint = qr ? '請用自己的小紅書或 RedNote App 掃碼。確認裝置和平台條款後，再於手機完成登入。請勿分享登入碼。' :
+        signed ? '服務回報目前已登入。' : '未取得有效的登入碼。';
+      var body = '<h3 class="cn-sh3">' + title + '</h3><p class="cn-p">' + hint + '</p>';
+      if (qr) {
+        body += '<img class="cn-login" alt="請用自己的小紅書或 RedNote App 掃碼" src="data:image/png;base64,' + qr.data + '">';
+      } else if (!signed) {
+        body += '<p class="cn-output cn-err" role="alert">' + esc(String(r.text || '請核對官方登入頁面。').slice(0, 300)) + '</p>' +
+          '<p class="cn-p">如果使用舊版，請先停止服務，<a href="../connect-local/warmth-connect.zip" download>下載新版部署包</a>，解壓後選 3。也可以選 4 在自己的電腦開啟登入視窗。</p>';
+      }
+      var expires;
+      openSheet(body + '<div class="cn-acts">' + (signed ? '' : retry) + status + '</div>' +
+        '<button type="button" class="cn-btn wide ghost" data-a="srv" data-sid="' + sid + '">回工具清單</button>',
+        title, null, function () { clearTimeout(expires); });
+      if (qr) {
+        var img = sheetWrap.querySelector('.cn-login');
+        function remove(msg) {
+          if (!img.isConnected) return;
+          img.remove();
+          sheetWrap.querySelector('.cn-p').textContent = msg;
+        }
+        img.onerror = function () { remove('無法顯示登入碼，請重新取得。'); };
+        expires = setTimeout(function () { remove('掃碼等待時間已結束。請檢查登入狀態或重新取得登入碼。'); }, 240000);
+      }
+    }
+    return { who: '你', manual: true, signal: ctl.signal, onStart: start, show: show,
+      error: function (e) {
+        if (!started) toast(e.message || '未執行');
+        else show({ ok:false, text:e.message || '無法取得登入碼。' });
+      }
+    };
+  }
   function openTool(sid, name) {
     var s = M.server(sid), fromPage = S.page;
     var tool = s && (s.tools || []).find(function (t) { return t.name === name; });
@@ -1550,6 +1603,11 @@
       if (button.disabled) return;
       button.disabled = true;
       button.textContent = '執行中…';
+      if (name === 'get_login_qrcode' && (s.marketId === 'xiaohongshu' || /^http:\/\/(localhost|127\.0\.0\.1):8807\/mcp\/?$/.test(s.url))) {
+        var login = xhsLogin(s, fromPage);
+        exec(sid, name, args, login).then(login.show, login.error);
+        return;
+      }
       exec(sid, name, args, { who: '你', manual: true }).then(function (r) {
         if ((!form.isConnected && sheetOpen()) || S.page !== fromPage) return;
         var text = r.text || (r.structured && JSON.stringify(r.structured, null, 2)) || '';
@@ -1664,7 +1722,12 @@
     if (a && a.id === 'cnq') return;
     paint(true);
   }
+  function dismissLogin() {
+    if (sheetOpen() && sheetWrap.querySelector('#cn-qr-pending, .cn-login')) closeSheet(true);
+  }
+  window.addEventListener('pagehide', dismissLogin);
   function go(p, item) {
+    dismissLogin();
     if(destination(p)){W.go(destination(p));return;}
     var n = norm(p);
     var same = S.page === n.p;

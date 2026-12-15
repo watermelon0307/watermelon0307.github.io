@@ -43,14 +43,17 @@ try {
     await assert.rejects(profile(tmp, 'xiaohongshu', 'bob'), /連結/);
   }
   for (const key of ['linux-x64', 'win32-x64', 'darwin-arm64']) {
-    assert.match(release(key).url, /^https:\/\/github\.com\/xpzouying\/xiaohongshu-mcp\/releases\/download\/v2\.8\.0\//);
-    assert.match(release(key, true).file, /^xiaohongshu-login-/);
-    assert.match(release(key, true).sha256, /^[0-9a-f]{64}$/);
-    assert.notEqual(release(key, true).sha256, release(key).sha256);
-    assert.match(release(key).sha256, /^[0-9a-f]{64}$/);
+    const build = release(key);
+    const asset = new URL(build.url);
+    assert.equal(asset.origin, 'https://watermelon0307.github.io');
+    assert.match(asset.pathname, /^\/connect-local\/xhs\/v2\.8\.0-warmth\.1\/xiaohongshu-mcp-[\w.-]+\.gz$/);
+    const payload = await readFile(new URL('../..' + asset.pathname, import.meta.url));
+    const binary = await install(tmp, build, async url => ({ok: true, url, body: [payload]}));
+    assert.equal((await stat(binary)).size, build.size);
+    assert.match(build.sha256, /^[0-9a-f]{64}$/);
   }
   assert.throws(() => release('darwin-x64'), /支援/);
-  const fixture = { ...release('linux-x64'), size: 3, sha256: createHash('sha256').update('abc').digest('hex') };
+  const fixture = { ...release('linux-x64'), file:'fixture', size: 3, sha256: createHash('sha256').update('abc').digest('hex') };
   const response = text => async url => ({url, ok: true, body: [Buffer.from(text)]});
   await assert.rejects(install(tmp, fixture, response('bad')), /SHA-256/);
   await assert.rejects(install(tmp, fixture, response('abcd')), /大小/);
