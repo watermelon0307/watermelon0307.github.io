@@ -14,7 +14,7 @@
     "title": "進擊的巨人", "en": "Attack on Titan", "author": "諫山創", "count": 8, "world": "doom",
     "images": "https://shingeki.tv/season1/story/img/{ep}/{ep}_cut_{no}.jpg",
     "sources": {"52_1": "https://shingeki.tv/season3/story/img/season3/episode_52.jpg"},
-    "chapters": true
+    "dialogues": true
   },
   "csm": {
     "ageNotes": {
@@ -23,7 +23,7 @@
       "asa": "第二部就讀第四東高中，確切歲數待核對"
     },
     "title": "鏈鋸人", "en": "Chainsaw Man", "author": "藤本樹", "count": 10, "world": "weird",
-    "homeStyle": "japanese", "chapters": true,
+    "homeStyle": "japanese", "dialogues": true,
     "images": "https://chainsawman.dog/tvseries/episodes/img/{ep}_{number}.jpg",
     "sources": {"film": "https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg"},
     "labels": {"film": "劇場版〈蕾塞篇〉本預告劇照 2"},
@@ -47,7 +47,7 @@
     "world": "weird",
     "nation": "日本",
     "homeStyle": "japanese",
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "nanami"
     ],
@@ -80,7 +80,7 @@
     "world": "detective",
     "nation": "日本",
     "homeStyle": "japanese",
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "light"
     ],
@@ -120,7 +120,7 @@
     "world": "detective",
     "nation": "日本",
     "homeStyle": "japanese",
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "makoto",
       "kyoko",
@@ -182,7 +182,7 @@
       "kaede": "game"
     },
     "credit": "Spike Chunsoft 製作的遊戲",
-    "imageCredit": "採《彈丸論破 1・2 Reload》與《新彈丸論破 V3》遊戲官網的人物圖，按各卡註明的遊戲與章節區分記憶。第一代三位生還者的閱覽室重建是結局後的二創，江之島的雜誌拍攝是過去的插曲。賈巴沃克島三篇與才囚學園三篇亦為二創",
+    "imageCredit": "採《彈丸論破 1・2 Reload》與《新彈丸論破 V3》遊戲官網的人物圖，按各卡註明的遊戲與章節區分記憶",
     "imageFormat": "png",
     "imageFormats": {
       "kokichi": "jpg",
@@ -254,7 +254,7 @@
   },
   "tpn": {
     "title": "約定的夢幻島", "en": "The Promised Neverland", "author": "白井カイウ與出水ぽすか",
-    "count": 3, "world": "doom", "chapters": true,
+    "count": 3, "world": "doom", "dialogues": true,
     "students": ["emma", "norman", "ray"],
     "images": "https://neverland-anime.com/1st/assets/img/story/{ep}/scene_{number}.jpg"
   },
@@ -263,7 +263,7 @@
       "zack": "約 20 歲，實際歲數不明"
     },
     "title": "殺戮的天使", "en": "Angels of Death", "author": "真田まこと",
-    "count": 6, "world": "weird", "chapters": true, "students": ["rachel", "eddie"],
+    "count": 6, "world": "weird", "dialogues": true, "students": ["rachel", "eddie"],
     "images": "https://satsuriku.com/images/story/0{ep}/p_0{no}.jpg",
     "profiles": {
       "rachel": {"birthday":"06-10", "height":"156 公分", "blood":"AB", "cast":"千菅春香"},
@@ -280,7 +280,7 @@
     },
     "title": "Happy Sugar Life", "en": "Happy Sugar Life", "author": "鍵空とみやき",
     "count": 2, "world": "urban", "nation": "日本", "homeStyle": "japanese",
-    "chapters": true, "students": ["satou", "shio"],
+    "dialogues": true, "students": ["satou", "shio"],
     "imageCredit": "頭像採 TVmaze 收錄的電視動畫分集劇照",
     "sources": {
       "01_1": "https://static.tvmaze.com/uploads/images/original_untouched/200/500671.jpg",
@@ -292,7 +292,7 @@
   "lc": {
     "title": "時光代理人", "en": "Link Click", "author": "李豪凌", "credit": "李豪凌執導的動畫",
     "unresolved": {"李子": "尚未從第一季、第二季與英都篇人物頁或第二季分集介紹確認身分，待核對別名或出場集數"},
-    "count": 2, "world": "detective", "chapters": true,
+    "count": 2, "world": "detective", "dialogues": true,
     "related": {
       "chengxiaoshi":"official_chengxiaoshi", "luguang":"official_luguang", "qiaoling":"official_qiaoling",
       "litianchen":"official_litianchen", "litianxi":"official_litianxi"
@@ -321,7 +321,7 @@
       "xingchen": "17 歲下山，義城時期的歲數待核對"
     },
     "title": "魔道祖師", "en": "The Founder of Diabolism", "author": "墨香銅臭",
-    "count": 9, "world": "xianxia", "chapters": true,
+    "count": 9, "world": "xianxia", "dialogues": true,
     "images": "https://mdzs.jp/anime/assets/img/story/{ep}/{no}.jpg",
     "labels": {"18_4":"羨雲篇第 3 集・4", "31_3":"完結篇第 8 集・3", "18_1":"羨雲篇第 3 集・1",
       "29_3":"完結篇第 6 集・3", "33_5":"完結篇第 10 集・5", "18_5":"羨雲篇第 3 集・5",
@@ -351,7 +351,7 @@
     "author": "墨香銅臭",
     "count": 7,
     "world": "xianxia",
-    "chapters": true,
+    "dialogues": true,
     "labels": {
       "01_4": "第二季第 1 集・4",
       "01_5": "第二季第 1 集・5",
@@ -409,7 +409,7 @@
     "author": "墨香銅臭",
     "count": 5,
     "world": "xianxia",
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "binghe"
     ],
@@ -455,7 +455,7 @@
     "author": "七創社",
     "credit": "七創社原創動畫",
     "count": 10,
-    "chapters": true,
+    "dialogues": true,
     "world": "scifi",
     "portraitSide": {
       "camil": "left"
@@ -565,7 +565,7 @@
     "en": "The Outcast / Hitori no Shita",
     "author": "米二",
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "world": "urban",
     "portraitSide": {
       "zhugeqing": "right"
@@ -617,7 +617,7 @@
     "author": "木頭（MTJJ）",
     "credit": "木頭（MTJJ）執導的動畫電影",
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "world": "fantasy",
     "portraitSide": {},
     "portraitFocus": {
@@ -668,7 +668,7 @@
     "author": "何小瘋",
     "credit": "何小瘋執導的動畫",
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "world": "fantasy",
     "portraitSide": {
       "seven": "left"
@@ -726,7 +726,7 @@
     "en": "Fox Spirit Matchmaker",
     "author": "庹小新",
     "count": 6,
-    "chapters": true,
+    "dialogues": true,
     "world": "fantasy",
     "portraitFocus": {
       "bai": 21,
@@ -790,7 +790,7 @@
     "en": "The King's Avatar",
     "author": "蝴蝶藍",
     "count": 6,
-    "chapters": true,
+    "dialogues": true,
     "world": "urban",
     "portraitFocus": {
       "yexiu": 19,
@@ -859,7 +859,7 @@
     "en": "Blades of the Guardians",
     "author": "許先哲",
     "count": 4,
-    "chapters": true,
+    "dialogues": true,
     "world": "ancient",
     "category": "ancient",
     "portraitFocus": {
@@ -905,7 +905,7 @@
     "en": "Slay the Gods",
     "author": "三九音域",
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "world": "urban",
     "category": "fantasy",
     "students": [
@@ -958,7 +958,7 @@
     "en": "TO BE HERO X",
     "author": "李豪凌",
     "count": 10,
-    "chapters": true,
+    "dialogues": true,
     "world": "urban",
     "category": "fantasy",
     "students": [
@@ -1113,7 +1113,7 @@
       "main1": "https://storage.moegirl.org.cn/moegirl/commons/c/cc/%E5%8D%81%E4%B8%80%E6%9C%88%E5%A3%81%E7%BA%B8.jpg"
     },
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "nezha"
     ],
@@ -1185,7 +1185,7 @@
       "ep32": "https://banseigai.com/assets/img/story/No06-ep32.jpg"
     },
     "count": 6,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "neil",
       "lily"
@@ -1237,7 +1237,7 @@
       "e13": "https://i0.hdslb.com/bfs/archive/813ba132d277cdf3dcf1acbc4b7687cedf3bdcd8.jpg"
     },
     "count": 4,
-    "chapters": true,
+    "dialogues": true,
     "students": [],
     "title": "有獸焉",
     "en": "Fabulous Beasts",
@@ -1282,7 +1282,7 @@
       "9_3": "https://b8station.tv/hyakuyoufu/3assets/images/story/story9_3.webp"
     },
     "count": 3,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "taoyao",
       "moya"
@@ -1338,7 +1338,7 @@
       "s90": "https://i0.hdslb.com/bfs/archive/80655af300137460c64374049d93f866e5f70abf.png"
     },
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "students": [],
     "title": "大理寺日誌",
     "en": "White Cat Legend",
@@ -1393,7 +1393,7 @@
       "c26": "https://i0.hdslb.com/bfs/archive/0920dd6d7cdd4e11af2716de76fb153a52c238d7.png"
     },
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "xiaose",
       "lei",
@@ -1442,7 +1442,7 @@
       "a09": "https://artworks.thetvdb.com/banners/episodes/321503/6584139.jpg"
     },
     "count": 2,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "jinghua"
     ],
@@ -1493,7 +1493,7 @@
       "a008": "https://i0.hdslb.com/bfs/archive/838ef78f9713ed003c1ea7d58eef7c4ec4124c92.jpg"
     },
     "count": 5,
-    "chapters": true,
+    "dialogues": true,
     "students": [
       "hongjun",
       "luxu"
@@ -1510,7 +1510,7 @@
       "luxu": 100,
       "yongsi": 25
     },
-    "imageCredit": "配音依動畫版署名，頭像採嗶哩嗶哩動畫前兩季的分集畫面，原圖保留片名。五篇短篇共用一間虛構的涼州紙鋪"
+    "imageCredit": "配音依動畫版署名，頭像採嗶哩嗶哩動畫前兩季的分集畫面，原圖保留片名"
   },
   "dinghai": {
     "students": [
@@ -1537,7 +1537,7 @@
       "a010": "https://i0.hdslb.com/bfs/archive/bfc1715db1448bcd3a9cda5a0a6b46342dea389e.jpg"
     },
     "count": 2,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "portraitFocus": {
       "chenxing": 90,
@@ -1569,7 +1569,7 @@
       "a005": "https://i0.hdslb.com/bfs/archive/0532f292888e8ba06f9388b59e1bba47285ebab3.jpg"
     },
     "count": 2,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "portraitFocus": {
       "xuanji": 0,
@@ -1618,7 +1618,7 @@
       "w14": "https://newpic.wetvinfo.com/vpic_cover/b0040vmifbe/b0040vmifbe_hz.jpg/1280"
     },
     "count": 4,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "portraitFocus": {
       "jingxuan": 58,
@@ -1626,7 +1626,7 @@
       "fengmian": 39,
       "lingxi": 47
     },
-    "imageCredit": "人物經歷與中文配音依第一季整理。四篇潮市小記為同一天在不同地點發生的二創故事。頭像採 WeTV 第一季各集的動畫畫面"
+    "imageCredit": "人物經歷與中文配音依第一季整理。頭像採 WeTV 第一季各集的動畫畫面"
   },
   "wushan": {
     "title": "霧山五行",
@@ -1656,14 +1656,14 @@
       "a225": "https://i0.hdslb.com/bfs/archive/dc12ed2cc47cecbbc317f59ecb8bee30aec818c0.png"
     },
     "count": 3,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "portraitFocus": {
       "yixuan": 93,
       "ziye": 24,
       "moxi": 37
     },
-    "imageCredit": "以動畫的地膳村舊事和犀川幻紫林篇為背景。山驛、三篇寄物記與其中往來均為二創。配音依 B 站，頭像取自「五行看點」片段原圖，保留片名",
+    "imageCredit": "以動畫的地膳村舊事和犀川幻紫林篇為背景。配音依 B 站，頭像取自「五行看點」片段原圖，保留片名",
     "imageFormat": "png",
     "ageNotes": {
       "moxi": "人物條目列 28 歲，動畫本篇歲數待核對"
@@ -1700,14 +1700,14 @@
       "s2009": "https://i0.hdslb.com/bfs/archive/a229f5f7467a85e5953213c4aca6667aca25bde9.png"
     },
     "count": 3,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "portraitFocus": {
       "marc": 22,
       "ranbing": 22,
       "bai": 72
     },
-    "imageCredit": "馬克及冉冰取第一季燈塔時期，白月魁取第二季龍骨村時期。洗衣房、聲音課及三篇短篇均為二創。配音依 B 站各季演員表。頭像取自 B 站動畫片段與正片封面，保留原圖文字",
+    "imageCredit": "馬克及冉冰取第一季燈塔時期，白月魁取第二季龍骨村時期。配音依 B 站各季演員表。頭像取自 B 站動畫片段與正片封面，保留原圖文字",
     "imageFormat": "png",
     "ageNotes": {
       "bai": "曾在舊世界任腦科學家，經歷災變至今，確切歲數待核對"
@@ -1798,7 +1798,7 @@
       "p4revcharacter_portrait_1.Blq3QBii": "https://p4re.jp/resources/img/top/character_portrait_1.Blq3QBii.png"
     },
     "count": 9,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "imageCredit": "以 P5R、P3 及 P4G 的本篇遊戲為準。主角可由玩家命名，這裡採用雨宮蓮、結城理、鳴上悠作為卡名。跨代對讀只比較各自的經驗，不加入共同記憶。頭像採遊戲宣傳人物圖與遊戲角色圖，版別詳見個人資料",
     "imageFormat": "png",
@@ -1902,7 +1902,7 @@
       }
     },
     "count": 10,
-    "chapters": true,
+    "dialogues": true,
     "category": "fantasy",
     "ageNotes": {
       "frieren": "精靈，已活超過一千年，確切年歲未明",
@@ -1914,7 +1914,7 @@
       "serie": "千年前已是弗蘭梅的老師，實際年歲未明",
       "aura": "活過五百年的大魔族，精確歲數未明"
     },
-    "imageCredit": "北行三人採第一季第十七集後的進度，欣梅爾取凱旋時，海塔取撫養費倫的晚年，艾冉取找到手記時。尤蓓爾、蘭特與賽莉耶取最終面試結束後，阿烏拉取伯爵領外交鋒前。各人只知道其時親身經歷的事。委託、短篇及對話均為二創。頭像使用動畫官網各集劇照",
+    "imageCredit": "北行三人採第一季第十七集後的進度，欣梅爾取凱旋時，海塔取撫養費倫的晚年，艾冉取找到手記時。尤蓓爾、蘭特與賽莉耶取最終面試結束後，阿烏拉取伯爵領外交鋒前。各人只知道其時親身經歷的事。頭像使用動畫官網各集劇照",
     "portraitFocus": {
       "himmel": 77,
       "eisen": 39,

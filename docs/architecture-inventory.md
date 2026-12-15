@@ -190,7 +190,7 @@
 | [Ledger](../os/Ledger.html) | 5 | 11 | 135 | 22 | 3 | 1 | 0 | 1 | 0 |
 | [Letters](../os/Letters.dc.html) | 9 | 6 | 68 | 7 | 4 | 8 | 1 | 7 | 0 |
 | [LiarManor](../os/LiarManor.html) | 1 | 7 | 65 | 3 | 2 | 6 | 1 | 1 | 0 |
-| [Library](../os/Library.html) | 5 | 12 | 190 | 38 | 10 | 7 | 1 | 1 | 1 |
+| [Library](../os/Library.html) | 5 | 12 | 189 | 38 | 10 | 7 | 1 | 1 | 1 |
 | [Link](../os/Link.html) | 2 | 4 | 2 | 2 | 5 | 0 | 1 | 1 | 0 |
 | [MCP](../os/MCP.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [Main](../os/Main.dc.html) | 21 | 17 | 274 | 21 | 32 | 49 | 4 | 7 | 0 |

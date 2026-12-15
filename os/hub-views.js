@@ -90,7 +90,7 @@
     var cr = c.creator || {};
     h += '<button class="hb-creator" data-a="creator" data-id="' + esc(c.id) + '"><span class="av">' + (cr.kind === 'official' ? ic('verified') : H.mono(cr.name)) + '</span><span><b>' + esc(cr.name) + (cr.verified ? ic('verified', 'vf') : '') + '</b><small>' + (cr.kind === 'official' ? '官方認證的角色' : cr.kind === 'fan' ? '二創' : cr.kind === 'me' ? '你自己做的角色・只在你這台' : '社群作者・經過營運審核') + (c.workName && cr.kind !== 'fan' ? '・《' + esc(c.workName) + '》' : '') + '</small></span>' + ic('right', 'go') + '</button>';
     if (PG.loading) h += H.loader('讀取完整檔案…');
-    h += '<nav class="hb-dtabs" role="tablist">' + TABS.map(function (t) { return '<button role="tab" aria-selected="' + (PG.tab === t[0]) + '" class="' + (PG.tab === t[0] ? 'on' : '') + '" data-a="dtab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</nav>';
+    h += '<nav class="hb-dtabs" role="tablist">' + TABS.map(function (t) { return '<button role="tab" aria-selected="' + (PG.tab === t[0]) + '" class="' + (PG.tab === t[0] ? 'on' : '') + '" data-a="dtab" data-v="' + t[0] + '">' + (c.src === 'fan' && t[0] === 'plot' ? '世界觀' : t[1]) + '</button>'; }).join('') + '</nav>';
     h += '<div class="hb-dpane" role="tabpanel">' + pane(c, raw, SC) + '</div>';
     var sim = E.similar(S.list, c, 8);
     if (sim.length) h += '<div class="hb-dpane"><section class="hb-sec"><div class="hb-sech"><h2>相似角色</h2><small>性格、人格數值、世界觀相近</small></div><div class="hb-row">' + sim.map(function (r) { return H.mini(r.c, Math.round(r.s * 100) + '% 相似'); }).join('') + '</div></section></div>';
@@ -145,9 +145,6 @@
       if (c.contrast) h += blk('反差', p(c.contrast));
     } else if (t === 'story') {
       h += blk('背景', spoil('bg', p(c.background)) || '<p class="hb-note">作者沒有寫背景故事。</p>');
-      if (c.src === 'fan' && SC.chapter && Array.isArray(SC.chapter.paras)) {
-        h += blk('二創短篇〈' + SC.chapter.heading + '〉', spoil('chapter', SC.chapter.paras.map(p).join('')));
-      }
       if (c.secrets && c.secrets.length) h += blk('秘密（只有你看得到）', spoil('sec', pills(c.secrets)));
       if (c.family) h += blk('親情線', '<p>TA 永遠是家人，不會發展成戀愛關係，這一點沒辦法更改。</p>');
     } else if (t === 'rel') {
@@ -164,15 +161,14 @@
       if (c.opening) h += blk('TA 會先傳來', '<div class="hb-bub">' + esc(c.opening) + '</div>');
       if (c.catchphrases && c.catchphrases.length) h += blk('口頭禪', pills(c.catchphrases.map(function (x) { return '「' + x + '」'; })));
       if (Array.isArray(SC.lexicon) && SC.lexicon.length) h += blk('TA 的說法', '<dl class="hb-kv">' + SC.lexicon.slice(0, 16).map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>');
-      h += blk('聊天風格', c.styles.length ? '<div class="hb-tags">' + c.styles.map(function (k) { return '<span class="hb-ptag" data-p="ai"><i>推測</i>' + esc(lab(D.STYLES, k)) + '</span>'; }).join('') + '</div>' : '');
-      h += blk('互動行為', kv(traitRows(c)) + '<p class="hb-note">從人格數值與設定推測，實際聊起來會隨你們的關係變化。</p>');
-    } else if (t === 'plot') {
-      if (c.src === 'fan' && SC.chapter) {
-        h += blk('二創短篇', '<button class="hb-btn" data-a="dtab" data-v="story">讀〈' + esc(SC.chapter.heading) + '〉</button>');
-        if (Array.isArray(SC.chapter.dialogue)) h += blk('三則對話試讀（二創）', SC.chapter.dialogue.map(function (pair) {
+      if (c.src === 'fan' && Array.isArray(SC.dialogue)) {
+        h += blk('對話示例（二創）', SC.dialogue.map(function (pair) {
           return '<div class="hb-dialogue"><p><b>你</b>　' + esc(pair[0]) + '</p><p><b>' + esc(c.name) + '</b>　' + esc(pair[1]) + '</p></div>';
         }).join(''));
       }
+      h += blk('聊天風格', c.styles.length ? '<div class="hb-tags">' + c.styles.map(function (k) { return '<span class="hb-ptag" data-p="ai"><i>推測</i>' + esc(lab(D.STYLES, k)) + '</span>'; }).join('') + '</div>' : '');
+      h += blk('互動行為', kv(traitRows(c)) + '<p class="hb-note">從人格數值與設定推測，實際聊起來會隨你們的關係變化。</p>');
+    } else if (t === 'plot') {
       h += blk('適合的故事', c.stories.length ? '<div class="hb-tags">' + c.stories.map(function (k) { return '<button class="hb-tag" data-a="qcond" data-f="stories" data-v="' + k + '">' + esc(lab(D.STORIES, k)) + '</button>'; }).join('') + '</div>' : '');
       h += blk('世界觀', '<div class="hb-tags">' + c.worlds.map(function (k) { return '<button class="hb-tag" data-a="qcond" data-f="worlds" data-v="' + k + '">' + esc((D.WORLD_BY[k] || {}).zh || k) + '</button>'; }).join('') + '</div>');
       var same = S.list.filter(function (x) { return x.id !== c.id && (c.src === 'fan' && c.workName ? x.src === 'fan' && x.workName === c.workName : x.worlds[0] === c.worlds[0]); }).slice(0, 8);

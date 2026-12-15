@@ -202,7 +202,7 @@ async function route(restore, reveal = false) {
   else $('back').focus({preventScroll:true});
   reader.scrollTop = 0;
   if (masked) return;
-  $('story').textContent = '正在載入故事…';
+  $('story').textContent = '正在載入角色設定…';
   try {
     if (!books.has(file)) books.set(file, await load('../docs/' + file));
     if (active !== c.id || $('story').hidden) return;
@@ -215,7 +215,7 @@ async function route(restore, reveal = false) {
       $(restore.anchor)?.focus({preventScroll:true});
     }
   } catch {
-    if (active === c.id && !$('story').hidden) $('story').textContent = '暫時讀不到故事。請點右上角的連結閱讀原文。';
+    if (active === c.id && !$('story').hidden) $('story').textContent = '暫時讀不到角色設定。請點右上角的連結閱讀原文。';
   }
 }
 function closeReader() {

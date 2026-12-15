@@ -27,6 +27,7 @@ try {
       assert.equal(await page.locator('#name').innerText(), name);
       const story = await page.locator('#story').innerText();
       assert.match(story, /故事背景[\s\S]+人格與內心/);
+      assert.doesNotMatch(story, /日常短篇|二創短篇|｜二創故事/);
       if (brief) {
         assert.match(await page.locator('#bio').innerText(), /二創簡介/);
         assert.doesNotMatch(story, /防 OOC|systemExtra|voiceSamples/);
@@ -80,7 +81,7 @@ try {
       }
       assert.equal(count, list.length);
       assert.deepEqual(errors, []);
-      console.log(width + 'px 逐卡試讀通過，共 ' + count + ' 位，' + images + ' 張圖，' + ages + ' 筆年齡或時期資料，' + links + ' 個人物連結');
+      console.log(width + 'px 逐卡檢查通過，共 ' + count + ' 位，' + images + ' 張圖，' + ages + ' 筆年齡或時期資料，' + links + ' 個人物連結');
       await page.close();
       continue;
     }

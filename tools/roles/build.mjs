@@ -27,23 +27,18 @@ function buildPack(series,pack) {
   }
   const id=k=>related.get(k)?.id || 'official_'+series+'_'+k;
   const cards=new Map(), images=[];
-  const chapters=new Map();
-  if(pack.chapters)for(const block of read(input+'-stories.txt').slice(1).split('\n@')){
-    const [key,heading,...paras]=block.split('\n');
-    assert(heading && paras.length>=3 && !chapters.has(key), key);
-    chapters.set(key,{heading,paras});
-  }
-  if(pack.chapters)for(const block of read(input+'-dialogue.txt').slice(1).split('\n@')){
+  const dialogues=new Map();
+  if(pack.dialogues)for(const block of read(input+'-dialogue.txt').slice(1).split('\n@')){
     const [key,...rows]=block.split('\n');
-    const dialogue=rows.map(s=>s.split('|'));
-    assert(chapters.has(key) && !chapters.get(key).dialogue && dialogue.length===3 && dialogue.every(row=>row.length===2&&row.every(Boolean)));
-    chapters.get(key).dialogue=dialogue;
+    const pairs=rows.map(s=>s.split('|'));
+    assert(!dialogues.has(key) && pairs.length===3 && pairs.every(row=>row.length===2&&row.every(Boolean)),key);
+    dialogues.set(key,pairs);
   }
   for(const block of read(input+'.txt').slice(1).split('\n@')){
     const rows=block.split('\n').map(s=>s.split('|'));
-    assert.deepEqual(rows.map(r=>r.length),[12,3,4,4,4]);
+    assert.deepEqual(rows.map(r=>r.length),[12,3,4,4,3]);
     const [[key,name,gender,age,occupation,stage,appearance,pic,aliases,tags,contrast,stats],
-      [relation,likes,dislikes],[past,turn,persona,secret],[intro,notes,phrases,guard],[opening,scene,response,terms]]=rows;
+      [relation,likes,dislikes],[past,turn,persona,secret],[intro,notes,phrases,guard],[opening,response,terms]]=rows;
     const [rational,humor,empathy,clingy,candor]=stats.split(',').map(Number);
     const [ep,num]=pic.split('_').map(Number);
     const missing=pack.pending?.[key];
@@ -75,7 +70,7 @@ function buildPack(series,pack) {
       schoolLock:!!pack.students?.includes(key) || (!!age&&Number(age)<18),growth:{enabled:true,track:'bond'},circle:[],
       systemExtra:['《'+title+'》'+name+'｜'+stage,occupation,appearance,'經歷與動機',background,
         '二創詮釋',persona,contrast,secret,'初遇關係',relation,'自我介紹示例',intro,'語感',notes,phrases,
-        '日常短篇示例（未發生，不當作共同記憶）',scene,response,'用詞',...lexicon.map(x=>x.join('：')),'防 OOC',...neverDo].join('\n')};
+        '用詞',...lexicon.map(x=>x.join('：')),'防 OOC',...neverDo].join('\n')};
     const card={id:id(key),name,avatar,aliases:aliases.split(',').filter(a=>a!==name),cat:pack.category||'fantasy',nation:pack.nation||'',library:true,fan:true,
       fanNote:name+'出自'+(pack.credit||author+'原作')+'《'+title+'》。本卡為非官方二創，含劇情資訊。心理詮釋、數值、喜好延伸、與使用者的關係及台詞均為創作。劇照權利歸原權利人。',
       source:{type:pack.origins?.[key]||'anime',work:title,en},showcase:{traits:[['理性',rational],['幽默',humor],['共情',empathy],['直率',candor]],lexicon},data};
@@ -121,12 +116,11 @@ function buildPack(series,pack) {
       card.fanNote=card.fanNote.replace('劇照權利歸原權利人。',missing+'。');
       card.showcase.pendingAvatar=missing;
     }
-    if(pack.chapters){
-      assert(chapters.has(key),key);
-      const chapter=chapters.get(key);
-      assert(chapter.dialogue,key);
-      card.showcase.chapter=chapter;
-      data.systemExtra+='\n以下為二創語氣示範，並非已發生的記憶。請理解用意後自然回應，不照抄。\n'+chapter.dialogue.map(([q,a])=>'問：'+q+'\n答：'+a).join('\n');
+    if(pack.dialogues){
+      const dialogue=dialogues.get(key);
+      assert(dialogue,key);
+      card.showcase.dialogue=dialogue;
+      data.systemExtra+='\n以下為二創語氣示範，並非已發生的記憶。請理解用意後自然回應，不照抄。\n'+dialogue.map(([q,a])=>'問：'+q+'\n答：'+a).join('\n');
     }
     assert(stats.split(',').length===5 && Object.values(data.personality).every(n=>Number.isInteger(n)&&n>=0&&n<=100));
     assert(!cards.has(key) && !related.has(key)); cards.set(key,card);
@@ -136,7 +130,7 @@ function buildPack(series,pack) {
   assert(Object.keys(pack.imageFormats||{}).every(k=>cards.has(k)));
   assert(Object.keys(pack.profiles||{}).every(k=>cards.has(k)));
   assert(Object.keys(pack.pending||{}).every(k=>cards.has(k)));
-  if(pack.chapters)assert.equal(chapters.size,cards.size+Object.keys(pack.reviewed||{}).length);
+  if(pack.dialogues)assert.equal(dialogues.size,cards.size+Object.keys(pack.reviewed||{}).length);
   const pairs=new Set();
   for(const [a,b,role,x,y] of links){
     const pair=[a,b].sort().join(':');
@@ -151,7 +145,7 @@ function buildPack(series,pack) {
     }
   }
   const additions=[];
-  extendCards({list,pack,series,chapters,book:additions,images});
+  extendCards({list,pack,series,dialogues,book:additions,images});
   const ids=new Set([...cards.values()].map(c=>c.id));
   // 在原位置更新，讓逐部重建不改變其他作品的順序和索引。
   const byId=new Map([...cards.values()].map(c=>[c.id,c]));
@@ -171,7 +165,7 @@ function buildPack(series,pack) {
   if(check)assert(next===src,title+'角色庫未更新');
   src=next;
   console.log(images.join('\n'));
-  const book=['# '+title+'｜餘溫角色設定集','本集含原作劇透。故事依各卡標示時間點撰寫。性格分析、初遇、獨白、日常短篇與對話為二創，並非原作台詞。'+(pack.imageCredit||'頭像採動畫官網劇照')+'，來源見 [第三方資料說明](../THIRD_PARTY_NOTICES.md)。'];
+  const book=['# '+title+'｜餘溫角色設定集','本集含原作劇透。人物經歷依各卡標示的時間點整理。性格分析、自我介紹及對話示例為二創。'+(pack.imageCredit||'頭像採動畫官網劇照')+'，來源見 [第三方資料說明](../THIRD_PARTY_NOTICES.md)。'];
   for(const c of cards.values()){
     const d=c.data;
     assert(d.circle.length>0,c.name);
@@ -183,11 +177,9 @@ function buildPack(series,pack) {
       '### 故事背景',...d.background.split('\n'),'### 人格與內心',d.persona,d.secrets[0].text,
       '偏好｜'+d.likes.join('、')+'\n\n介意｜'+d.dislikes.join('、'),
       '### 人物關係',d.circle.map(x=>'- **'+x.name+'**（'+x.role+'）　'+x.personaLine).join('\n'),
-      '### 初遇與對話',d.relation,'**自我介紹**　'+d.voiceSamples[0],'**開場白**　'+d.opening,
+      '### 說話風格與示例（二創）','**自我介紹**　'+d.voiceSamples[0],'**開場白**　'+d.opening,
       '**語言習慣**　'+d.speech.notes,d.speech.catchphrases.map(t=>'「'+t+'」').join(' '),
-      '### 日常短篇',d.systemExtra.split('共同記憶）\n')[1].split('\n用詞')[0].replace('\n','\n\n> '),
-      ...(c.showcase.chapter?['### 〈'+c.showcase.chapter.heading+'〉｜二創故事',...c.showcase.chapter.paras,
-        '### 三則對話試讀（二創）', ...c.showcase.chapter.dialogue.map(([q,a])=>'**你**　'+q+'\n\n**'+c.name+'**　'+a)]:[]),
+      ...(c.showcase.dialogue?['### 對話示例（二創）', ...c.showcase.dialogue.map(([q,a])=>'**你**　'+q+'\n\n**'+c.name+'**　'+a)]:[]),
       '### 世界觀詞條',c.showcase.lexicon.map(([term,body])=>'- **'+term+'**　'+body).join('\n'),
       '**防 OOC**　'+d.neverDo.join(''));
   }

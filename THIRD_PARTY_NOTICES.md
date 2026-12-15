@@ -376,7 +376,7 @@ SOFTWARE.
 
 ## 彈丸論破系列（Danganronpa）舊版動畫頭像
 
-人物及劇照分別來自 NBCUniversal [動畫人物頁](https://www.nbcuni.co.jp/anime/danganronpa3/character/index.html)及[動畫各話頁](https://www.nbcuni.co.jp/anime/danganronpa3/story/index.html)。© Spike Chunsoft Co., Ltd./希望ヶ峰学園第3映像部。各圖保留下載原檔，劇照取自不同話數，不代表角色在對話中預知後續情節。劇照不適用專案授權，未核實另行公開再散布權利。人物心理、關係獨白、試讀與短篇皆為非官方二創。
+人物及劇照分別來自 NBCUniversal [動畫人物頁](https://www.nbcuni.co.jp/anime/danganronpa3/character/index.html)及[動畫各話頁](https://www.nbcuni.co.jp/anime/danganronpa3/story/index.html)。© Spike Chunsoft Co., Ltd./希望ヶ峰学園第3映像部。各圖保留下載原檔，劇照取自不同話數，不代表角色在對話中預知後續情節。劇照不適用專案授權，未核實另行公開再散布權利。人物心理、關係獨白、對話示例皆為非官方二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -483,7 +483,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 魔道祖師・義城三人角色頭像
 
-人物與聲優參考[動畫人物關係圖](https://mdzs.jp/anime/character/)、[製作名單](https://mdzs.jp/anime/staffcast/)、[完結篇第三話](https://mdzs.jp/anime/story/26.html)與[回顧劇照圖庫](https://mdzs.jp/anime/special/hurikaeri/)。©2020 Shenzhen Tencent Computer Systems Company Limited。三張劇照保留原檔，官網註明禁止未經授權使用，未核實另行使用和公開再散布權利。圖片不適用本專案授權。義城短篇、心理詮釋及台詞為二創。
+人物與聲優參考[動畫人物關係圖](https://mdzs.jp/anime/character/)、[製作名單](https://mdzs.jp/anime/staffcast/)、[完結篇第三話](https://mdzs.jp/anime/story/26.html)與[回顧劇照圖庫](https://mdzs.jp/anime/special/hurikaeri/)。©2020 Shenzhen Tencent Computer Systems Company Limited。三張劇照保留原檔，官網註明禁止未經授權使用，未核實另行使用和公開再散布權利。圖片不適用本專案授權。心理詮釋及台詞為二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -503,7 +503,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 天官賜福・賀玄、君吾、風信、慕情角色頭像
 
-人物與日語配音參考動畫官網[人物介紹](https://tgcf-anime.com/chara/)、[明儀](https://tgcf-anime.com/chara/?chara=14)、[製作名單](https://tgcf-anime.com/staffcast/)、[第一季第十一話](https://tgcf-anime.com/story/1st.html?id=11)、[第二季第五話](https://tgcf-anime.com/story/?id=5)和[第六話](https://tgcf-anime.com/story/?id=6)。©天官賜福製作委員会。賀玄的身分揭示出自原著，畫面及配音取其以地師明儀身分登場時的形貌，並非賀玄本相。四張劇照保留原檔，公開再散布權利未核實，不適用專案授權。短篇與試讀台詞為二創。
+人物與日語配音參考動畫官網[人物介紹](https://tgcf-anime.com/chara/)、[明儀](https://tgcf-anime.com/chara/?chara=14)、[製作名單](https://tgcf-anime.com/staffcast/)、[第一季第十一話](https://tgcf-anime.com/story/1st.html?id=11)、[第二季第五話](https://tgcf-anime.com/story/?id=5)和[第六話](https://tgcf-anime.com/story/?id=6)。©天官賜福製作委員会。賀玄的身分揭示出自原著，畫面及配音取其以地師明儀身分登場時的形貌，並非賀玄本相。四張劇照保留原檔，公開再散布權利未核實，不適用專案授權。試讀台詞為二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -514,7 +514,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 人渣反派自救系統・清靜峰與百戰峰角色頭像
 
-三張圖片採自 WeTV [《穿書自救指南》](https://wetv.vip/en/play/m2c25jodoyslvyv)第九集與第八、六集精彩片段的動畫截圖，保留平台提供的原檔。權利歸原權利人，未核實公開再散布權利，不適用專案授權。原作為墨香銅臭《人渣反派自救系統》。[日語配音資料](https://ja.wikipedia.org/wiki/クズ悪役の自己救済システム)採二手資料，日版官網本次回應 503，未按片尾逐人複核。短篇及試讀為二創。
+三張圖片採自 WeTV [《穿書自救指南》](https://wetv.vip/en/play/m2c25jodoyslvyv)第九集與第八、六集精彩片段的動畫截圖，保留平台提供的原檔。權利歸原權利人，未核實公開再散布權利，不適用專案授權。原作為墨香銅臭《人渣反派自救系統》。[日語配音資料](https://ja.wikipedia.org/wiki/クズ悪役の自己救済システム)採二手資料，日版官網本次回應 503，未按片尾逐人複核。試讀對話為二創。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -524,7 +524,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 凹凸世界・金、格瑞、嘉德羅斯角色頭像
 
-[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話及短篇為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
+[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -534,7 +534,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 凹凸世界・雷獅海盜團角色頭像
 
-[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話及短篇為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
+[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -545,7 +545,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 凹凸世界・安迷修、凱莉、安莉潔角色頭像
 
-[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話及短篇為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
+[朝日放送節目表](https://www.asahi.co.jp/anime/aotu/)列出日語配音。[日語維基百科人物表](https://ja.wikipedia.org/wiki/凹凸世界)供年齡、生日、身高及血型參考，未逐項核實原作設定集。心理、對話為二創。圖片取自七創社《凹凸世界》在 B 站的動畫分集原圖。權利歸原權利人，公開再散布權利尚未核實，不適用本專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -593,7 +593,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 刺客伍六七・伍六七、梅花十三、雞大保角色頭像
 
-何小瘋執導。中文配音依 [B 站第二季](https://www.bilibili.com/bangumi/play/ss28510)，日語配音參照[日語維基百科條目](https://ja.wikipedia.org/wiki/シザー・セブン)，未逐一核對片尾。圖片採 TVmaze 收錄的[第二季第 7 集](https://www.tvmaze.com/episodes/1779253/scissor-seven-2x07-plum-blossom-eleven)、[第四季第 3 集](https://www.tvmaze.com/episodes/2486271/scissor-seven-4x03-saving-seven)與 [B 站第五季第 7 集](https://www.bilibili.com/bangumi/play/ep837200)分集圖。劇照用來辨認角色，故事從第二季的時間點延伸。人物心理、初遇與短篇均為二創。圖片權利歸原權利人，公開再散布權利尚未核實，圖片不適用專案授權。
+何小瘋執導。中文配音依 [B 站第二季](https://www.bilibili.com/bangumi/play/ss28510)，日語配音參照[日語維基百科條目](https://ja.wikipedia.org/wiki/シザー・セブン)，未逐一核對片尾。圖片採 TVmaze 收錄的[第二季第 7 集](https://www.tvmaze.com/episodes/1779253/scissor-seven-2x07-plum-blossom-eleven)、[第四季第 3 集](https://www.tvmaze.com/episodes/2486271/scissor-seven-4x03-saving-seven)與 [B 站第五季第 7 集](https://www.bilibili.com/bangumi/play/ep837200)分集圖。劇照用來辨認角色，故事從第二季的時間點延伸。人物心理、初遇與對話均為二創。圖片權利歸原權利人，公開再散布權利尚未核實，圖片不適用專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -652,7 +652,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 鏢人・刀馬、阿育婭、小七、知世郎角色頭像
 
-許先哲原作。刀馬、阿育婭與知世郎採用 TheTVDB 收錄的 2023 年動畫[第 1 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822378)、[第 8 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822399)、[第 3 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822394)畫面。小七使用 [Bangumi 角色圖](https://bgm.tv/character/130878)，集數待核對。中文配音對照 [第一季角色表](https://bgm.tv/subject/311673/characters)。人物心理、對話和短篇為二創。角色與圖片權利歸原權利人，未核實公開再散布權利，圖像不適用專案授權。
+許先哲原作。刀馬、阿育婭與知世郎採用 TheTVDB 收錄的 2023 年動畫[第 1 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822378)、[第 8 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822399)、[第 3 集](https://thetvdb.com/series/blades-of-the-guardians/episodes/9822394)畫面。小七使用 [Bangumi 角色圖](https://bgm.tv/character/130878)，集數待核對。中文配音對照 [第一季角色表](https://bgm.tv/subject/311673/characters)。人物心理、對話為二創。角色與圖片權利歸原權利人，未核實公開再散布權利，圖像不適用專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -663,7 +663,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 斬神・林七夜、安卿魚、曹淵、百里胖胖、沈青竹角色頭像
 
-三九音域原作《我在精神病院學斬神》。林七夜採用 TheTVDB 收錄的[第一季第 15 集](https://thetvdb.com/series/zhan-shen-zhi-fan-chen-shen-yu/episodes/10715409)畫面。另四張出自 Bangumi 的[安卿魚](https://bgm.tv/character/203250)、[曹淵](https://bgm.tv/character/219976)、[百里塗明](https://bgm.tv/character/203251)與[沈青竹](https://bgm.tv/character/203252)動畫角色條目，未核實截圖集數。中文配音及林七夜生日對照[人物表](https://bgm.tv/subject/398799/characters)與[角色條目](https://bgm.tv/character/203249)。心理、對話及日常短篇為二創。角色與圖片權利歸原權利人，未核實公開再散布權利，圖片不適用專案授權。
+三九音域原作《我在精神病院學斬神》。林七夜採用 TheTVDB 收錄的[第一季第 15 集](https://thetvdb.com/series/zhan-shen-zhi-fan-chen-shen-yu/episodes/10715409)畫面。另四張出自 Bangumi 的[安卿魚](https://bgm.tv/character/203250)、[曹淵](https://bgm.tv/character/219976)、[百里塗明](https://bgm.tv/character/203251)與[沈青竹](https://bgm.tv/character/203252)動畫角色條目，未核實截圖集數。中文配音及林七夜生日對照[人物表](https://bgm.tv/subject/398799/characters)與[角色條目](https://bgm.tv/character/203249)。心理、對話為二創。角色與圖片權利歸原權利人，未核實公開再散布權利，圖片不適用專案授權。
 
 | 角色 | 檔案 | 動畫劇照原圖 |
 |---|---|---|
@@ -875,7 +875,7 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 
 ## 《靈籠》馬克、冉冰、白月魁
 
-藝畫開天製作。時間與配音參考 B 站[第一季](https://www.bilibili.com/bangumi/play/ss22088)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=22088)、[第二季](https://www.bilibili.com/bangumi/play/ss46585)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=46585)。人物履歷、身高和白月魁經歷的時代另參考[作品人物表](https://zh.wikipedia.org/wiki/灵笼)、Bangumi [馬克](https://bgm.tv/character/112773)、[冉冰](https://bgm.tv/character/112774)、[白月魁](https://bgm.tv/character/112775)。三人的本篇歲數均未核實。聲音課、洗衣房、三篇短篇與角色對話是二創。
+藝畫開天製作。時間與配音參考 B 站[第一季](https://www.bilibili.com/bangumi/play/ss22088)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=22088)、[第二季](https://www.bilibili.com/bangumi/play/ss46585)的[片目及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=46585)。人物履歷、身高和白月魁經歷的時代另參考[作品人物表](https://zh.wikipedia.org/wiki/灵笼)、Bangumi [馬克](https://bgm.tv/character/112773)、[冉冰](https://bgm.tv/character/112774)、[白月魁](https://bgm.tv/character/112775)。三人的本篇歲數均未核實。角色對話是二創。
 
 頭像依次取自 B 站第一季高能速看[馬克](https://www.bilibili.com/bangumi/play/ep742950)、[冉冰](https://www.bilibili.com/bangumi/play/ep742939)與第二季[第 9 集](https://www.bilibili.com/bangumi/play/ep1726637)的動畫畫面。保留原始 PNG 和文字，透過 CSS 調整顯示位置。圖片權利歸原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。
 

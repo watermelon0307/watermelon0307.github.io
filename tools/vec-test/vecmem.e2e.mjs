@@ -305,7 +305,7 @@ async function run(BR) {
     ok(group.length===spec.count && new Set(group.map(c=>c.name)).size===spec.count,spec.count+' 位獨立角色');
     const hf=await page(p,'Library.html');
     await hf.waitForFunction(()=>window.YWHub?.S.st.off==='ready',null,{timeout:15000});
-    const ui=await hf.evaluate(({ids,chapters,world,sides,key,related,focus})=>{
+    const ui=await hf.evaluate(({ids,dialogues,world,sides,key,related,focus})=>{
       const H=window.YWHub,S=H.S,errors=[];
       const active=()=>document.querySelector('.hb-page .hb-dpane');
       const click=sel=>document.querySelector('.hb-page '+sel).click();
@@ -357,24 +357,30 @@ async function run(BR) {
         H.openDetail(id);
         tab('talk');
         contains(r.showcase.selfIntro,id+' 自介');
-        if(!chapters)continue;
+        if(dialogues && (active().querySelectorAll('.hb-dialogue').length!==3 || !active().textContent.includes(r.showcase.dialogue[2][1])))errors.push(id+' 對話');
         tab('plot');
-        if(active().querySelectorAll('.hb-dialogue').length!==3)errors.push(id+' 對話');
-        click('.hb-dpane [data-a="dtab"][data-v="story"]');
-        const control=active().querySelector('[data-a="spoil"][data-v="chapter"]');
+        if(active().textContent.includes('二創短篇') || active().querySelector('[data-v="story"]'))errors.push(id+' 短篇入口殘留');
+        tab('story');
+        const control=active().querySelector('[data-a="spoil"][data-v="bg"]');
         if(!control.closest('.hb-spoil').classList.contains('on'))errors.push(id+' 預設劇透');
         control.click();
-        contains(r.showcase.chapter.paras.at(-1),id+' 篇末');
-        if(active().querySelector('[data-v="chapter"]').closest('.hb-spoil').classList.contains('on'))errors.push(id+' 解鎖');
+        contains(c.background,id+' 原作背景');
+        if(active().querySelector('[data-v="bg"]').closest('.hb-spoil').classList.contains('on'))errors.push(id+' 解鎖');
+        if(r.showcase.chapter || active().querySelector('[data-v="chapter"]'))errors.push(id+' 短篇殘留');
         if(active().scrollWidth>active().clientWidth+1)errors.push(id+' 溢出');
       }
       S.list.shift(); delete S.byId[alias.id];
+      // 移除刻意同名的測試卡後再拍照，讓相似角色來自實際目錄。
+      H.openDetail(ids[0],'story');
+      click('.hb-dpane [data-v="bg"]');
+      const tabs=document.querySelector('.hb-page .hb-dtabs');
+      if(tabs.scrollWidth>tabs.clientWidth+1)errors.push('角色分頁無法一次看完');
       return errors;
-    },{ids:group.map(c=>'off:'+c.id),chapters:spec.chapters,world:spec.world,sides:spec.portraitSide,focus:spec.portraitFocus,key,related:Object.values(spec.related||{}).map(id=>'off:'+id)});
-    ok(ui.length===0,'手機角色頁喜好、標籤、同作連結與故事試讀',ui);
-    if(spec.chapters)await hf.evaluate(()=>{document.querySelector('[data-v="chapter"]').closest('.hb-blk').scrollIntoView();});
+    },{ids:group.map(c=>'off:'+c.id),dialogues:spec.dialogues,world:spec.world,sides:spec.portraitSide,focus:spec.portraitFocus,key,related:Object.values(spec.related||{}).map(id=>'off:'+id)});
+    ok(ui.length===0,'手機角色頁喜好、標籤、同作連結、背景與對話',ui);
+    await hf.evaluate(()=>{document.querySelector('[data-v="bg"]').closest('.hb-blk').scrollIntoView();});
     await shot(p,'roles-'+key);
-    if(spec.chapters || spec.portraitSide || spec.portraitFocus)for(const c of group.filter(c=>c.avatar)){
+    if(spec.dialogues || spec.portraitSide || spec.portraitFocus)for(const c of group.filter(c=>c.avatar)){
       await hf.evaluate(id=>window.YWHub.openDetail(id),'off:'+c.id);
       const fg=hf.locator('.hb-page .hb-dcov .fg');
       await fg.evaluate(img=>img.decode());
@@ -395,7 +401,7 @@ async function run(BR) {
         creditOK('頭像來源',profile.portraitNote) &&
         (!profile.birthNote||d.systemExtra.includes(profile.birthNote)) && (!profile.height||d.systemExtra.includes(profile.height)),
         c.name+' 官方資料與配音分離');
-      ok(imageOK&&(!spec.category||c.cat===spec.category)&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!protectedRole||d.schoolLock===true),c.name+(missing?' 缺圖標記':' 頭像')+'、標籤、關係、加入及設定',added.status);
+      ok(imageOK&&(!spec.category||c.cat===spec.category)&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&!d.systemExtra.includes('日常短篇')&&(!protectedRole||d.schoolLock===true),c.name+(missing?' 缺圖標記':' 頭像')+'、標籤、關係、加入及設定',added.status);
     }
     for(const [i,row] of Object.values(spec.reviewed||{}).entries()){
       const useStill=i%2===0;
@@ -407,11 +413,10 @@ async function run(BR) {
         const profile=!row.cast||pane().textContent.includes(row.cast);
         tab('talk');
         const intro=pane().textContent.includes(row.intro);
-        tab('story');
-        pane().querySelector('[data-v="chapter"]').click();
-        const story=pane().textContent.includes(r.showcase.chapter.paras.at(-1));
-        tab('plot');
         const dialogue=pane().querySelectorAll('.hb-dialogue').length===3;
+        tab('story');
+        pane().querySelector('[data-v="bg"]').click();
+        const story=pane().textContent.includes(r.background) && !pane().querySelector('[data-v="chapter"]');
         H.enter(id);
         const field=document.querySelector('.lb-avatar-pick');
         if(!field)return {profile,intro,story,dialogue,error:'沒有劇照選項'};

@@ -24,6 +24,12 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     const matches = db.filter(c => c.library && c.fan && c.source?.work === title && c.name === name);
     assert.equal(matches.length, 1, title + name);
     const [card] = matches;
+    assert(!card.showcase?.chapter && !card.data.systemExtra?.includes('日常短篇'), name + ' 角色卡仍含短篇');
+    assert.doesNotMatch(section, /^### (?:日常短篇|二創短篇|〈.*〉｜二創故事)/m, name);
+    if (pack.dialogues) {
+      assert.equal(card.showcase.dialogue.length, 3, name);
+      assert(section.includes('### 對話示例（二創）'), name);
+    }
     assert(/^official_[a-zA-Z0-9_-]+$/.test(card.id), card.id);
     const avatar = section.match(/^!\[.*?\]\(\.\.(\/avatars\/[\w.-]+)\)/m)?.[1] || '';
     if (avatar) assert(existsSync(new URL('.' + avatar, root)), avatar);
