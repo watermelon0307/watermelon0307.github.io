@@ -1263,3 +1263,19 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 吉川由紀 | /avatars/horimiya-yoshikawa.jpg | [第一季第 8 集・分集劇照 5](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324461915911602) |
 | 仙石翔 | /avatars/horimiya-sengoku.jpg | [第一季第 8 集・分集劇照 2](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324460906104100) |
 | 綾崎禮美 | /avatars/horimiya-ayasaki.jpg | [第一季第 8 集・分集劇照 4](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324461571147196) |
+
+## 青春豬頭少年｜2018 年電視動畫前八集
+
+[官網人物介紹](https://ao-buta.com/tv/character/)列出年級、生日、身高和配音，另見[製作與配音](https://ao-buta.com/tv/staffcast/)。依第 8 集八月時的學年與生日推算歲數，非官網直列。牧之原翔子按雨中遇見的國一生填寫，4 月 10 日、150 公分。官網另列在七里濱遇到的同名人物，160 公分、年級與生日不明。兩份資料不互相補值。
+
+[1 圖書館與月台](https://ao-buta.com/tv/story/01.html)、[2 藤澤與七里濱](https://ao-buta.com/tv/story/02.html)、[3 被忘記的名字](https://ao-buta.com/tv/story/03.html)、[4 重複的一天](https://ao-buta.com/tv/story/04.html)、[5 以交往作為掩護](https://ao-buta.com/tv/story/05.html)、[6 學期的最後一天](https://ao-buta.com/tv/story/06.html)、[7 兩位理央](https://ao-buta.com/tv/story/07.html)、[8 各自的煩惱](https://ao-buta.com/tv/story/08.html)。以第 8 集為界，保留各人對異常現象的認知差異，不使用劇場版解釋。人格、內心推測、語氣示例及第一人稱觀點為二創。
+
+©2018 鴨志田 一／ＫＡＤＯＫＡＷＡ　アスキー・メディアワークス／青ブタ Project。分集劇照採官網原檔，權利歸原權利人，另行公開散布授權尚未核實，未納入程式授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 梓川咲太 | /avatars/aobuta-sakuta.jpg | [第 8 集・分集劇照 1](https://ao-buta.com/tv/assets/img/story/08/01.jpg) |
+| 櫻島麻衣 | /avatars/aobuta-mai.jpg | [第 6 集・分集劇照 2](https://ao-buta.com/tv/assets/img/story/06/02.jpg) |
+| 牧之原翔子 | /avatars/aobuta-shoko.jpg | [第 7 集・分集劇照 3](https://ao-buta.com/tv/assets/img/story/07/03.jpg) |
+| 古賀朋繪 | /avatars/aobuta-tomoe.jpg | [第 5 集・分集劇照 1](https://ao-buta.com/tv/assets/img/story/05/01.jpg) |
+| 雙葉理央 | /avatars/aobuta-rio.jpg | [第 3 集・分集劇照 3](https://ao-buta.com/tv/assets/img/story/03/03.jpg) |

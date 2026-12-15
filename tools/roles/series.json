@@ -3095,5 +3095,80 @@
       "ayasaki": "第一季第 8 集・分集劇照 4"
     },
     "imageCredit": "採 2021 年電視動畫第一季，收錄至第 13 集畢業典禮。頭像為分集劇照。年齡依三月畢業時的學年推算"
+  },
+  "aobuta": {
+    "title": "青春豬頭少年",
+    "en": "Rascal Does Not Dream of Bunny Girl Senpai",
+    "credit": "鴨志田一原作、CloverWorks 製作的電視動畫",
+    "author": "鴨志田一",
+    "dialogues": true,
+    "count": 5,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "sakuta",
+      "mai",
+      "shoko",
+      "tomoe",
+      "rio"
+    ],
+    "profiles": {
+      "sakuta": {
+        "birthday": "04-10",
+        "height": "172 公分",
+        "cast": "石川界人"
+      },
+      "mai": {
+        "birthday": "12-02",
+        "height": "165 公分",
+        "cast": "瀨戶麻沙美"
+      },
+      "shoko": {
+        "birthday": "04-10",
+        "height": "150 公分",
+        "cast": "水瀨祈"
+      },
+      "tomoe": {
+        "birthday": "05-23",
+        "height": "152 公分",
+        "cast": "東山奈央"
+      },
+      "rio": {
+        "birthday": "10-23",
+        "height": "155 公分",
+        "cast": "種崎敦美"
+      }
+    },
+    "ageNotes": {
+      "sakuta": "高二，八月約 17 歲（依學年與生日推算）",
+      "mai": "高三，八月約 17 歲（依學年與生日推算）",
+      "shoko": "國一，八月約 13 歲（依學年與生日推算，限雨中遇見的翔子）",
+      "tomoe": "高一，八月約 16 歲（依學年與生日推算）",
+      "rio": "高二，八月約 16 歲（依學年與生日推算）"
+    },
+    "portraitFocus": {
+      "sakuta": 19,
+      "mai": 62,
+      "shoko": 50,
+      "tomoe": 52,
+      "rio": 18
+    },
+    "sources": {
+      "sakuta": "https://ao-buta.com/tv/assets/img/story/08/01.jpg",
+      "mai": "https://ao-buta.com/tv/assets/img/story/06/02.jpg",
+      "shoko": "https://ao-buta.com/tv/assets/img/story/07/03.jpg",
+      "tomoe": "https://ao-buta.com/tv/assets/img/story/05/01.jpg",
+      "rio": "https://ao-buta.com/tv/assets/img/story/03/03.jpg"
+    },
+    "labels": {
+      "sakuta": "第 8 集・分集劇照 1",
+      "mai": "第 6 集・分集劇照 2",
+      "shoko": "第 7 集・分集劇照 3",
+      "tomoe": "第 5 集・分集劇照 1",
+      "rio": "第 3 集・分集劇照 3"
+    },
+    "imageCredit": "採 2018 年電視動畫第 8 集，八月的雙葉理央篇結束。頭像為分集劇照，年齡依學年與生日推算。牧之原翔子的資料採國一時期"
   }
 }

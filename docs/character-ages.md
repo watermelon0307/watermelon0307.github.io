@@ -1,10 +1,18 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 311 人。64 張卡列單一歲數，165 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 316 人。64 張卡列單一歲數，170 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [青春豬頭少年](https://watermelon0307.github.io/roles/?work=aobuta) · 5 位
+
+- **補充說明**　[梓川咲太](https://watermelon0307.github.io/roles/?work=aobuta#official_aobuta_sakuta)　高二，八月約 17 歲（依學年與生日推算）
+- **補充說明**　[櫻島麻衣](https://watermelon0307.github.io/roles/?work=aobuta#official_aobuta_mai)　高三，八月約 17 歲（依學年與生日推算）
+- **補充說明**　[牧之原翔子](https://watermelon0307.github.io/roles/?work=aobuta#official_aobuta_shoko)　國一，八月約 13 歲（依學年與生日推算，限雨中遇見的翔子）
+- **補充說明**　[古賀朋繪](https://watermelon0307.github.io/roles/?work=aobuta#official_aobuta_tomoe)　高一，八月約 16 歲（依學年與生日推算）
+- **補充說明**　[雙葉理央](https://watermelon0307.github.io/roles/?work=aobuta#official_aobuta_rio)　高二，八月約 16 歲（依學年與生日推算）
 
 ## [堀與宮村](https://watermelon0307.github.io/roles/?work=horimiya) · 6 位
 
