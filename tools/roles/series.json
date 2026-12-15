@@ -3544,5 +3544,180 @@
       }
     },
     "imageCredit": "採《始まりの物語／永遠の物語》TV Edition 的 11 集編號。麻美至第 2 集，沙耶香至第 7 集，杏子至第 8 集，其餘三人至第 10 集。可在角色資料開啟官網分集劇照，國中生的約數依學年推算"
+  },
+  "haikyu": {
+    "title": "排球少年",
+    "en": "Haikyu!!",
+    "credit": "古舘春一原作、Production I.G 製作的電視動畫",
+    "author": "古舘春一",
+    "dialogues": true,
+    "count": 15,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "hinata",
+      "kageyama",
+      "tsukishima",
+      "yamaguchi",
+      "oikawa",
+      "iwaizumi",
+      "kenma",
+      "kuroo",
+      "bokuto",
+      "akaashi",
+      "atsumu",
+      "osamu",
+      "kita",
+      "ushijima",
+      "tendou"
+    ],
+    "profiles": {
+      "hinata": {
+        "birthday": "06-21",
+        "height": "164.2 公分（動畫第 4 季資料）",
+        "cast": "村瀬歩"
+      },
+      "kageyama": {
+        "birthday": "12-22",
+        "height": "181.9 公分（動畫第 4 季資料）",
+        "cast": "石川界人"
+      },
+      "tsukishima": {
+        "birthday": "09-27",
+        "height": "190.1 公分（動畫第 4 季資料）",
+        "cast": "内山昂輝"
+      },
+      "yamaguchi": {
+        "birthday": "11-10",
+        "height": "180.0 公分（動畫第 4 季資料）",
+        "cast": "斉藤壮馬"
+      },
+      "oikawa": {
+        "birthday": "07-20",
+        "height": "184.3 公分（動畫第 1 季資料）",
+        "cast": "浪川大輔"
+      },
+      "iwaizumi": {
+        "birthday": "06-10",
+        "height": "179.3 公分（動畫第 1 季資料）",
+        "cast": "吉野裕行"
+      },
+      "kenma": {
+        "birthday": "10-16",
+        "height": "169.2 公分（動畫第 1 季資料）",
+        "cast": "梶裕貴"
+      },
+      "kuroo": {
+        "birthday": "11-17",
+        "height": "187.7 公分（動畫第 1 季資料）",
+        "cast": "中村悠一"
+      },
+      "bokuto": {
+        "birthday": "09-20",
+        "height": "185.3 公分（動畫第 2 季資料）",
+        "cast": "木村良平"
+      },
+      "akaashi": {
+        "birthday": "12-05",
+        "height": "182.3 公分（動畫第 2 季資料）",
+        "cast": "逢坂良太"
+      },
+      "atsumu": {
+        "birthday": "10-05",
+        "height": "183.6 公分（動畫第 4 季資料）",
+        "cast": "宮野真守"
+      },
+      "osamu": {
+        "birthday": "10-05",
+        "height": "183.8 公分（動畫第 4 季資料）",
+        "cast": "株元英彰"
+      },
+      "kita": {
+        "birthday": "07-05",
+        "height": "175.2 公分（動畫第 4 季資料）",
+        "cast": "野島健児"
+      },
+      "ushijima": {
+        "birthday": "08-13",
+        "height": "189.5 公分（動畫第 3 季資料）",
+        "cast": "竹内良太"
+      },
+      "tendou": {
+        "birthday": "05-20",
+        "height": "187.7 公分（動畫第 3 季資料）",
+        "cast": "木村昴"
+      }
+    },
+    "ageNotes": {
+      "hinata": "高一，春高全國賽一月時約 16 歲（依學年與生日推算）",
+      "kageyama": "高一，春高全國賽一月時約 16 歲（依學年與生日推算）",
+      "tsukishima": "高一，春高全國賽一月時約 16 歲（依學年與生日推算）",
+      "yamaguchi": "高一，春高全國賽一月時約 16 歲（依學年與生日推算）",
+      "oikawa": "高三，春高全國賽一月時約 18 歲（依學年與生日推算）",
+      "iwaizumi": "高三，春高全國賽一月時約 18 歲（依學年與生日推算）",
+      "kenma": "高二，春高全國賽一月時約 17 歲（依學年與生日推算）",
+      "kuroo": "高三，春高全國賽一月時約 18 歲（依學年與生日推算）",
+      "bokuto": "高三，春高全國賽一月時約 18 歲（依學年與生日推算）",
+      "akaashi": "高二，春高全國賽一月時約 17 歲（依學年與生日推算）",
+      "atsumu": "高二，春高全國賽一月時約 17 歲（依學年與生日推算）",
+      "osamu": "高二，春高全國賽一月時約 17 歲（依學年與生日推算）",
+      "kita": "高三，春高全國賽一月時約 18 歲（依學年與生日推算）",
+      "ushijima": "高三，春高全國賽一月時約 18 歲（依學年與生日推算）",
+      "tendou": "高三，春高全國賽一月時約 18 歲（依學年與生日推算）"
+    },
+    "portraitFocus": {
+      "hinata": 50,
+      "kageyama": 44,
+      "tsukishima": 41,
+      "yamaguchi": 28,
+      "oikawa": 22,
+      "iwaizumi": 0,
+      "kenma": 17,
+      "kuroo": 76,
+      "bokuto": 74,
+      "akaashi": 72,
+      "atsumu": 54,
+      "osamu": 23,
+      "kita": 30,
+      "ushijima": 35,
+      "tendou": 65
+    },
+    "sources": {
+      "hinata": "https://haikyu.jp/c/themes/h/assets/img/season4/story/story9-5.jpg",
+      "kageyama": "https://haikyu.jp/c/themes/h/assets/img/season4/story/story9-6.jpg",
+      "tsukishima": "https://haikyu.jp/c/themes/h/assets/img/season3/story/story4-1.jpg",
+      "yamaguchi": "https://haikyu.jp/c/themes/h/assets/img/season2/story/story22-1.jpg",
+      "oikawa": "https://haikyu.jp/c/themes/h/assets/img/season2/story/story20-2.jpg",
+      "iwaizumi": "https://haikyu.jp/c/themes/h/assets/img/season2/story/story23-3.jpg",
+      "kenma": "https://haikyu.jp/c/themes/h/assets/img/season4/story/story17-1.jpg",
+      "kuroo": "https://haikyu.jp/c/themes/h/assets/img/season4/story/story17-2.jpg",
+      "bokuto": "https://haikyu.jp/c/themes/h/assets/img/season4/story/story16-2.jpg",
+      "akaashi": "https://haikyu.jp/c/themes/h/assets/img/season4/story/story9-4.jpg",
+      "atsumu": "https://haikyu.jp/c/themes/h/assets/img/season4/story/story21-6.jpg",
+      "osamu": "https://haikyu.jp/c/themes/h/assets/img/season4/story/story25-2.jpg",
+      "kita": "https://haikyu.jp/c/themes/h/assets/img/season4/story/story20-3.jpg",
+      "ushijima": "https://haikyu.jp/c/themes/h/assets/img/season3/story/story9-2.jpg",
+      "tendou": "https://haikyu.jp/c/themes/h/assets/img/season3/story/story3-1.jpg"
+    },
+    "labels": {
+      "hinata": "第 4 季第 9 集・分集劇照 5",
+      "kageyama": "第 4 季第 9 集・分集劇照 6",
+      "tsukishima": "第 3 季第 4 集・分集劇照 1",
+      "yamaguchi": "第 2 季第 22 集・分集劇照 1",
+      "oikawa": "第 2 季第 20 集・分集劇照 2",
+      "iwaizumi": "第 2 季第 23 集・分集劇照 3",
+      "kenma": "第 4 季第 17 集・分集劇照 1",
+      "kuroo": "第 4 季第 17 集・分集劇照 2",
+      "bokuto": "第 4 季第 16 集・分集劇照 2",
+      "akaashi": "第 4 季第 9 集・分集劇照 4",
+      "atsumu": "第 4 季第 21 集・分集劇照 6",
+      "osamu": "第 4 季第 25 集・分集劇照 2",
+      "kita": "第 4 季第 20 集・分集劇照 3",
+      "ushijima": "第 3 季第 9 集・分集劇照 2",
+      "tendou": "第 3 季第 3 集・分集劇照 1"
+    },
+    "imageCredit": "涵蓋四季電視動畫及東京代表決定賽 OVA，至第 4 季第 25 集烏野與音駒開打前。年齡按春高一月時的學年與生日推算。身高分別標記資料所屬的季別。頭像來自動畫官網分集劇照"
   }
 }

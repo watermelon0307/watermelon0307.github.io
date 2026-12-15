@@ -1,10 +1,28 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 347 人。66 張卡列單一歲數，199 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 362 人。66 張卡列單一歲數，214 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [排球少年](https://watermelon0307.github.io/roles/?work=haikyu) · 15 位
+
+- **補充說明**　[日向翔陽](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_hinata)　高一，春高全國賽一月時約 16 歲（依學年與生日推算）
+- **補充說明**　[影山飛雄](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_kageyama)　高一，春高全國賽一月時約 16 歲（依學年與生日推算）
+- **補充說明**　[月島螢](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_tsukishima)　高一，春高全國賽一月時約 16 歲（依學年與生日推算）
+- **補充說明**　[山口忠](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_yamaguchi)　高一，春高全國賽一月時約 16 歲（依學年與生日推算）
+- **補充說明**　[及川徹](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_oikawa)　高三，春高全國賽一月時約 18 歲（依學年與生日推算）
+- **補充說明**　[岩泉一](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_iwaizumi)　高三，春高全國賽一月時約 18 歲（依學年與生日推算）
+- **補充說明**　[孤爪研磨](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_kenma)　高二，春高全國賽一月時約 17 歲（依學年與生日推算）
+- **補充說明**　[黑尾鐵朗](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_kuroo)　高三，春高全國賽一月時約 18 歲（依學年與生日推算）
+- **補充說明**　[木兔光太郎](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_bokuto)　高三，春高全國賽一月時約 18 歲（依學年與生日推算）
+- **補充說明**　[赤葦京治](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_akaashi)　高二，春高全國賽一月時約 17 歲（依學年與生日推算）
+- **補充說明**　[宮侑](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_atsumu)　高二，春高全國賽一月時約 17 歲（依學年與生日推算）
+- **補充說明**　[宮治](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_osamu)　高二，春高全國賽一月時約 17 歲（依學年與生日推算）
+- **補充說明**　[北信介](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_kita)　高三，春高全國賽一月時約 18 歲（依學年與生日推算）
+- **補充說明**　[牛島若利](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_ushijima)　高三，春高全國賽一月時約 18 歲（依學年與生日推算）
+- **補充說明**　[天童覺](https://watermelon0307.github.io/roles/?work=haikyu#official_haikyu_tendou)　高三，春高全國賽一月時約 18 歲（依學年與生日推算）
 
 ## [魔法少女小圓](https://watermelon0307.github.io/roles/?work=madoka) · 6 位
 
