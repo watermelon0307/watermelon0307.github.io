@@ -59,14 +59,19 @@ details{margin:12px 0 16px}summary{cursor:pointer;font-weight:600}main,section{m
 <div id="groupPanel">
 <h3>群聊接話</h3>
 <output id="groupInfo" role="status"></output>
-<p>先在群內 @ 機器人傳送 /狀態，然後更新連線狀態。若 QQ 卡片標示「暂不支持进入群聊」，需要可加入群聊的官方機器人。</p>
+<p>群裡傳「免@測試」，不用選取機器人。收到確認後，可叫角色名字開始聊天。測試不扣 AI 額度。</p>
+<details><summary>沒有 @ 就不回覆？</summary>
+<p>請群主在最新版手機 QQ 打開群成員列表，點機器人 → 右上角設定 →「机器人可获取的群聊消息范围」→「获取群内全部消息」。只要接話，無須開啟主動發言。</p>
+<p>QQ 會把群內所有發言送給機器人。請先告知群友，只有觸發 AI 回覆的訊息會送到模型。群聊與私聊記憶分開。</p>
+<p>將下方設為「自然接話」並儲存，再回 QQ 測試。也可在群內 @ 機器人傳送 /狀態，查看接收情況。</p>
+</details>
 <label>回覆方式<select id="groupMode">
 <option value="natural">自然接話</option>
 <option value="mentions">只回應 @ 機器人</option>
 <option value="all">回覆每則群訊息</option>
 <option value="off">關閉群聊</option>
 </select></label>
-<small>自然接話會回應 @、叫名字、引用她、指令及同一人 90 秒內的接話。沒 @ 的訊息需要 QQ 開放一般群訊息。請先讓群友知道，觸發聊天的文字會送至餘溫模型，群聊與私聊記憶分開。</small>
+<small>自然接話會回應 @、叫名字、引用她和指令。同一人在同一群 5 分鐘內接著說話，無須再叫名字。請先告知群友，觸發 AI 回覆的訊息會送到模型。</small>
 <button id="saveGroup" type="button" class="soft">儲存群聊設定</button>
 <h3>偶爾開話題</h3>
 <small>收到群訊息後，可逐群開啟。群號代碼可在群內用 /狀態 查看。台北時間 11–20 時，最多每天 1 則、每月 4 則，需 QQ 允許主動訊息。</small>
@@ -122,7 +127,8 @@ function updateGroup(data){
   $('topics').replaceChildren();
   for(const r of rows){
     const div=document.createElement('div'),info=document.createElement('small'),btn=document.createElement('button');
-    info.textContent='群組 '+r.tag+' · '+(r.blocked?'QQ 已拒收主動訊息':r.regular?'已收到一般群訊息':'已收到群互動');
+    info.textContent='群組 '+r.tag+' · '+(r.plain?'上次收到未 @ 訊息 · '+new Date(r.plain).toLocaleString():'尚未確認收到未 @ 訊息')+
+      (r.blocked?' · QQ 已拒收主動訊息':'');
     btn.type='button';btn.className='soft';
     btn.textContent=r.topics?'停止主動開話題':'啟用主動開話題';
     btn.hidden=!!r.blocked||(!r.topics&&(!data.link?.enabled||data.groupMode==='off'||!data.chat));

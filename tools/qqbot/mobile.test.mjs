@@ -71,6 +71,15 @@ try{
   assert.match(await page.innerText('#chatService'),/共用每日 100 次/);
   assert.ok((await page.innerText('#lastAck')).includes('上次心跳確認'));
   await page.setViewportSize({width:320,height:640});await fitted();await shot('cloud-qq');
+  assert.match(await page.innerText('#groupPanel'),/免@測試/);
+  assert.match(await page.innerText('#topics'),/尚未確認收到未 @ 訊息/);
+  await page.click('#groupPanel summary');
+  assert.match(await page.innerText('#groupPanel'),/获取群内全部消息/);
+  await fitted();
+  account.groupsSeen[0].plain=Date.now();
+  await page.click('#check');
+  await page.getByText('上次收到未 @ 訊息',{exact:false}).waitFor();
+  await fitted();
   await page.selectOption('#groupMode','mentions');
   await page.click('#saveGroup');
   await page.waitForFunction(()=>!document.querySelector('#saveGroup').disabled);

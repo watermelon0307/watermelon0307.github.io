@@ -1,6 +1,6 @@
 import {currentProfile} from './profiles.mjs';
 import {checkedDialogue,localChat,qqIntent,roleMessages,signedChat} from './chat.mjs';
-import {groupEvents,groupTag,lifecycle,groupMode,groupText,groupRecord,rememberAnswer,addressed,takeTopic} from './groups.mjs';
+import {groupEvents,groupTag,lifecycle,groupMode,groupText,groupRecord,rememberAnswer,addressed,takeTopic,plainCheck,notePlain,groupStatus} from './groups.mjs';
 import {background} from './background.mjs';
 import {foreground} from './foreground.mjs';
 import {vault,hash,randomId,json,handler} from './gateway.mjs';
@@ -156,7 +156,11 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
     if(e.group&&!addressed(e,cfg,s,e.user,lib,e.now)){reply=null;return}
     const service=servicesFor(cfg,env,s.account);
     if(route&&!e.group)service.code=code;
-    reply=play(s,{...e,text:qqIntent(e.text)},lib,service);
+    const text=e.group&&plainCheck(e.text)?'/狀態':qqIntent(e.text);
+    reply=play(s,{...e,text},lib,service);
+    if(e.group&&reply&&parse(text)?.name==='狀態'&&reply.text.startsWith('餘溫在線')){
+      reply.groupState={quiet:!!s.policy.quiet};
+    }
     if(reply?.bind)s.challenge={digest,expires:e.now+300000};
     if(reply?.job){
       const task=s.people[e.user].tasks.find(v=>v.id===reply.job);
@@ -170,6 +174,7 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
       task.group=!!e.group;
       if(route){
         reply.directAnswer=task.type==='ai'&&['聊天','角色問答'].includes(task.name);
+        if(e.group&&reply.directAnswer)s.people[e.user].qqChatStarted=e.now;
         task.route={...route,directAnswer:reply.directAnswer};
       }
     }
@@ -195,11 +200,20 @@ async function onQQ({event,cfg,store,env},lib){
   const route={id:d.id,user:d.user,group:d.group,eventId:d.eventId};
   const e={...d,user,target,id:await hash(d.id),role,now:Date.now()};
   const reply=await applyCommand(store,key,cfg,env,lib,e,route);
-  if(!reply)return;
+  const list=d.group?'groups/'+await hash(cfg.hook):null;
+  if(!reply){
+    if(event.t==='GROUP_MESSAGE_CREATE'&&!d.direct){
+      const observed=await notePlain(store,list,d.group,e.now).catch(()=>null);
+      if(observed)console.info('qq-link group-plain-filtered');
+    }
+    return;
+  }
   if(d.group){
-    if(parse(d.text)?.name==='狀態')reply.text+='\n群組代碼 '+await groupTag(d.group);
+    const rows=await groupRecord(store,list,d.group,event.t,e.now,d.direct);
+    if(reply.groupState)reply.text+='\n群組代碼 '+await groupTag(d.group)+'\n'+
+      groupStatus(cfg,rows?.find(r=>r.group===d.group),d.direct,reply.groupState.quiet);
     console.info('qq-link group-in');
-    await groupRecord(store,'groups/'+await hash(cfg.hook),d.group,event.t);
+    if(event.t==='GROUP_MESSAGE_CREATE'&&!d.direct)console.info('qq-link group-plain-matched');
   }
   await record(cfg,store,route,reply,event.d.attachments);
   if(reply.directAnswer)return drain(store,key,user,cfg,env,lib);
@@ -259,13 +273,17 @@ export function start(html,lib,auth){
 // A topic is a genuine proactive send, never a fabricated reply to an old message.
 // Reserve before generating. Skip retries even if QQ's acknowledgement is lost.
 export async function openTopic(store,cfg,env,lib){
+  console.info('qq-link group-mode-'+groupMode(cfg));
   if(!env.QQ_CHAT_SIGNING_KEY||groupMode(cfg)==='off')return;
   const list='groups/'+await hash(cfg.hook),now=Date.now();
-  let selected;
+  let selected,signal;
   const reserved=await store.change(list,rows=>{
+    // Only report the type of group delivery, never any IDs or message contents.
+    signal=rows?.some(r=>r.plain)?'plain':rows?.some(r=>r.regular)?'regular':rows?.some(r=>r.received)?'at-only':'none';
     selected=takeTopic(rows,now);
     if(selected)return rows;
   });
+  console.info('qq-link group-stream-'+signal);
   if(!reserved||!selected)return;
   const group=selected.group,key=await spaceName(cfg,group);
   async function allowed(){

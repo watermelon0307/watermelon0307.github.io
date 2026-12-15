@@ -163,7 +163,7 @@ async function manageAccount(req,store,origin,roles,env) {
   const channel=cfg?await hash(cfg.hook):null;
   const groupDelivery=cfg?(await store.get('groupDelivery/'+channel)).value:null;
   const rows=cfg?(await store.get('groups/'+channel)).value||[]:[];
-  const groupsSeen=rows.map(({tag,received,topics,blocked,regular})=>({tag,received,topics,blocked,regular}));
+  const groupsSeen=rows.map(({tag,received,topics,blocked,regular,plain})=>({tag,received,topics,blocked,regular,plain}));
   return json(cfg?{groupDelivery,groupsSeen,groupMode:groupMode(cfg),chat:!!env.QQ_CHAT_SIGNING_KEY,link:await linkStatus(cfg,store,env),delivery,app:cfg.app,role:cfg.role,sync:cfg.sync,memory:cfg.memory,images:cfg.images,token:issued,hasToken:!!cfg.bearer,callback:origin+'/qq/'+cfg.hook,verified:cfg.verified,received:cfg.received}:{});
 }
 

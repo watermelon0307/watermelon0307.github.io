@@ -344,6 +344,11 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   assert.doesNotMatch(JSON.stringify(prompts.at(-1)),/私人資訊ABC|愛音醬/);
   const reference='sent-'+sent.length;
   const used=requests.length;
+  const noTag=await publish('免@测试','g1',undefined,'u4');
+  assert.equal(noTag.length,1);
+  assert.match(noTag[0].content,/已收到這則未 @ 的訊息/);
+  assert.match(noTag[0].content,/自然接話/);
+  assert.equal(requests.length,used);
   const ask=async text=>(await publish('<@!987654> '+text,'g1','GROUP_AT_MESSAGE_CREATE'))[0]?.content;
   assert.match(prompts.at(-1)[0].content,/節奏吉他手/);
   assert.match(prompts.at(-1)[0].content,/愛音給長崎爽世取的暱稱/);
@@ -385,11 +390,50 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   assert.equal((await settings({groupMode:'wrong'})).status,400);
   const data=await (await settings({groupMode:'mentions'})).json();
   assert.equal(data.groupsSeen.length,3);assert.equal(data.groupDelivery.accepted,true);
+  assert.ok(data.groupsSeen.some(row=>row.plain>0));
   assert.equal(data.chat,true);assert.ok(!JSON.stringify(data).includes('私人資訊ABC'));
   assert.deepEqual(await publish('愛音','g1'),[]);
+  assert.deepEqual(await publish('免@測試','g1'),[]);
   assert.equal((await publish('/狀態','g1','GROUP_AT_MESSAGE_CREATE')).length,1);
   await settings({groupMode:'off'});
   assert.deepEqual(await publish('/狀態','g1','GROUP_AT_MESSAGE_CREATE'),[]);
+});
+
+test('untagged QQ chat separates ordinary message IDs from quotes and follows only the speaker',async()=>{
+  const {addressed,groupText,rememberAnswer,groupStatus,groupRecord,notePlain}=await import('./groups.mjs');
+  const cfg={role:'official_mygo_anon',app:'123456'};
+  const s={people:{one:{},two:{}}},time=Date.now();
+  const check=(content,extra={},who='one',delay=0,mode='natural')=>{
+    const event=groupText({t:'GROUP_MESSAGE_CREATE',d:{content,...extra}},cfg);
+    return addressed(event,{...cfg,groupMode:mode},s,who,lib,time+delay);
+  };
+  for(const name of ['爱音酱在吗？','你好，愛音','你在嗎愛音？','欸，千早愛音☆','Anon，午安']){
+    assert.ok(check(name,{message_type:0,msg_elements:[{msg_idx:'own-index'}]}),name);
+  }
+  assert.equal(check('今天天氣好'),false);
+  assert.equal(check('愛音',{message_type:103,msg_elements:[{msg_idx:'not-the-bot'}]}),false);
+  assert.equal(check('愛音',{mentions:[{member_openid:'someone'}]}),false);
+  s.people.one.qqChatStarted=time;
+  assert.ok(check('我還沒說完',{},'one',2000));
+  assert.equal(check('我還沒說完',{},'two',2000),false);
+  rememberAnswer(s,'one',{msg_idx:112,id:'answer-1'},time+15000);
+  assert.ok(check('接著呢',{},'one',310000));
+  assert.equal(check('接著呢',{},'one',316000),false);
+  assert.equal(check('接著呢',{message_scene:{ext:['ref_msg_idx = other']}},'one',20000),false);
+  assert.ok(check('這段',{message_type:103,msg_elements:[{}, {msg_idx:'112'}]},'two',30000));
+  assert.ok(check('同意',{message_scene:{ext:['ref_msg_idx = answer-1']}},'two',30000));
+  assert.equal(check('愛音',{},'one',20000,'mentions'),false);
+  assert.equal(check('免@測試',{},'one',20000,'off'),false);
+  assert.match(groupStatus(cfg,{},true,false),/获取群内全部消息/);
+  const store=await vault({WRAP_KEY:'43'.repeat(32),BUCKET:new Bucket()});
+  assert.equal(await notePlain(store,'book','other',time),undefined);
+  const initial=await groupRecord(store,'book','known','GROUP_MESSAGE_CREATE',time,true);
+  assert.equal(initial[0].plain,undefined);
+  const observed=await notePlain(store,'book','known',time+500);
+  assert.equal(observed[0].plain,time+500);
+  assert.equal(observed[0].seen,time);
+  assert.equal(await notePlain(store,'book','known',time+800),undefined);
+  assert.equal(await notePlain(store,'book','unrelated',time+800),undefined);
 });
 
 test('proactive group messages require opt-in, honor QQ rejection, daytime and monthly cap',async()=>{

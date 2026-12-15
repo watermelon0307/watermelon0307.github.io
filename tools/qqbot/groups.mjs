@@ -6,7 +6,9 @@ export const lifecycle=['GROUP_ADD_ROBOT','GROUP_DEL_ROBOT','GROUP_MSG_RECEIVE',
 export const isQQEvent=t=>t==='C2C_MESSAGE_CREATE'||groupEvents.includes(t)||lifecycle.includes(t);
 export const groupMode=cfg=>groupModes.includes(cfg.groupMode)?cfg.groupMode:'natural';
 const asId=m=>m?.member_openid||m?.id||m?.user_openid;
-const standardName=t=>norm(t).replaceAll('爱','愛').replaceAll('酱','醬').replace(/\s/g,'');
+const standardName=t=>norm(t).replaceAll('爱','愛').replaceAll('酱','醬').replace(/[\s\u200B-\u200D\uFEFF]/g,'');
+const replyIndex=v=>typeof v==='string'?v.trim():Number.isSafeInteger(v)?String(v):'';
+export const plainCheck=t=>/^\/?免@測試[!。?]?$/.test(norm(t).replace(/\s/g,'').replace('测','測').replace('试','試'));
 
 // Some clients send an explicit AT event, others deliver the same mention
 // inside a regular group event. Never interpret a group packet as a DM.
@@ -24,14 +26,18 @@ export function groupText(event,cfg){
     other=true;marker??=id;return full;
   }).trim();
   const target=marker||asId(mentions.find(m=>m&&!m.bot&&!m.is_you&&!me.has(asId(m))));
-  const refs=[d.message_reference?.message_id,d.msg_elements?.[0]?.msg_idx,...indices(d,'ref_msg_idx')].filter(Boolean);
+  // Only type 103 identifies a quote. Other elements can carry their own index.
+  const quote=Number(d.message_type)===103&&Array.isArray(d.msg_elements)
+    ?d.msg_elements.find(el=>replyIndex(el?.msg_idx))?.msg_idx:undefined;
+  const refs=[d.message_reference?.message_id,quote,...indices(d,'ref_msg_idx')].map(replyIndex).filter(Boolean);
   return {direct,other,text,target,refs};
 }
 
 function indices(d,field){
   const ext=d?.message_scene?.ext;
   if(!Array.isArray(ext))return [];
-  return ext.filter(x=>typeof x==='string'&&x.startsWith(field+'=')).map(x=>x.slice(field.length+1));
+  return ext.filter(x=>typeof x==='string'&&x.includes('=')&&x.slice(0,x.indexOf('=')).trim()===field)
+    .map(x=>x.slice(x.indexOf('=')+1).trim()).filter(Boolean);
 }
 
 export function addressed(event,cfg,state,user,lib,now){
@@ -41,27 +47,36 @@ export function addressed(event,cfg,state,user,lib,now){
   if(mode==='mentions'||event.other)return false;
   if(mode==='all')return true;
   if(event.refs.length)return event.refs.some(id=>state?.qqReplies?.some(r=>r.id===id&&now-r.at<86400000));
-  if(/^[／/]/.test(event.text))return true;
+  if(/^[／/]/.test(event.text)||plainCheck(event.text))return true;
   const player=state?.people?.[user];
-  if(player?.qqLastAnswer&&now-player.qqLastAnswer<90000)return true;
+  // Accept a second line while the first reply is being generated as well.
+  const last=Math.max(player?.qqLastAnswer||0,player?.qqChatStarted||0);
+  if(last&&now>=last&&now-last<300000)return true;
   const role=lib.roles.find(r=>r.id===(player?.role??cfg.role));
   const names=['餘溫','warmth',role?.name,...(role?.aliases||[])];
   if(/^[\u3400-\u9fff]{4}$/.test(role?.name))names.push(role.name.slice(-2));
-  const value=standardName(event.text).replace(/^[@＠]/,'');
-  return names.some(name=>name&&name.length>=2&&value.startsWith(standardName(name)));
+  const value=standardName(event.text).replace(/^[@＠]/,'').replace(/[?!。~～,，、☆★]+$/u,'');
+  const greeting=value.replace(/^(?:嗨|哈囉|哈啰|你好|早安|晚安|喂|欸|嘿|請問|请问|hi|hello)[,、!~。]*/,'');
+  return names.some(name=>{
+    const key=standardName(name);
+    if(key.length<2)return false;
+    if(value.startsWith(key)||greeting.startsWith(key))return true;
+    if(!value.endsWith(key))return false;
+    return /(?:[,、?!。~]|[嗎吗呢呀啊]|在不在|怎麼樣|怎么样)$/.test(value.slice(0,-key.length));
+  });
 }
 
 export function rememberAnswer(s,user,response,at){
   if(!s)return;
   if(user&&s.people?.[user])s.people[user].qqLastAnswer=at;
-  const ids=[response?.id,response?.msg_idx,...indices(response,'msg_idx')].filter(x=>typeof x==='string'&&x.length<=256);
+  const ids=[response?.id,response?.msg_idx,...indices(response,'msg_idx')].map(replyIndex).filter(x=>x&&x.length<=256);
   s.qqReplies=[...(s.qqReplies||[]).filter(r=>at-r.at<86400000),...ids.map(id=>({id,at}))].slice(-24);
   return s;
 }
 
 // Keep a separate encrypted registry for permission signals and topic timers.
 // Never add a group just because an unrelated conversation was delivered.
-export async function groupRecord(store,key,group,type,at=Date.now()){
+export async function groupRecord(store,key,group,type,at=Date.now(),direct=true){
   const tag=await groupTag(group);
   return store.change(key,(rows=[])=>{
     const active=rows.filter(row=>row.group!==group);
@@ -72,8 +87,31 @@ export async function groupRecord(store,key,group,type,at=Date.now()){
     row.seen=at;
     if(groupEvents.includes(type))row.received=at;
     if(type==='GROUP_MESSAGE_CREATE')row.regular=at;
+    if(type==='GROUP_MESSAGE_CREATE'&&!direct)row.plain=at;
     return [row,...active].slice(0,60);
   });
+}
+
+// Record delivery independently of our decision to reply. Do not register
+// unrelated groups, store their content, or change the proactive topic timer.
+export async function notePlain(store,key,group,at){
+  return store.change(key,rows=>{
+    const row=rows?.find(x=>x.group===group);
+    if(!row?.received||at-row.plain<60000)return;
+    row.plain=at;
+    return rows;
+  });
+}
+
+export function groupStatus(cfg,row,direct,quiet){
+  const mode=groupMode(cfg);
+  const label={natural:'自然接話',mentions:'只回應 @',all:'回覆每則群訊息',off:'群聊已關閉'}[mode];
+  const delivery=!direct?'已收到這則未 @ 的訊息。':row?.plain?
+    '上次收到未 @ 訊息 · '+new Date(row.plain+28800000).toISOString().slice(5,16).replace('T',' ')+ '（台北）':
+    '尚未確認收到未 @ 訊息。請群主在 QQ 群成員列表點我 → 右上角設定 →「机器人可获取的群聊消息范围」→「获取群内全部消息」。';
+  const hint=quiet?'本群開啟了安靜模式。':mode==='mentions'?'請管理員在餘溫切換到「自然接話」。':
+    direct?'不用 @，直接傳「免@測試」即可檢查。':'';
+  return [label+' · '+delivery,hint].filter(Boolean).join('\n');
 }
 
 export async function groupTag(group){
