@@ -922,3 +922,21 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 王馬小吉 | /avatars/dr-kokichi-left.jpg | [新彈丸論破 V3 人物頁](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/v3/sp/images/character/character03/main.jpg) |
 | 最原終一 | /avatars/dr-shuichi-left.jpg | [新彈丸論破 V3 人物頁](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/v3/sp/images/character/character09/main.jpg) |
 | 赤松楓 | /avatars/dr-kaede-left.jpg | [新彈丸論破 V3 人物頁](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/v3/sp/images/character/character01/main.jpg) |
+
+## 女神異聞錄系列｜遊戲版
+
+人物以 [P5R 角色介紹](https://p5r.jp/character/)、[P3 Reload](https://p3re.jp/) 及 [P4G](https://p-atlus.jp/p4g/) 的遊戲世界為範圍。三位主角均可由玩家命名，卡名依清單採用雨宮蓮、結城理與鳴上悠。聲優、生日、身高、血型與年齡另參考日文遊戲資料的[第三代](https://ja.wikipedia.org/wiki/ペルソナ3)、[第四代](https://ja.wikipedia.org/wiki/ペルソナ4)、[第五代](https://ja.wikipedia.org/wiki/ペルソナ5)，以及 Megami Tensei Wiki 的[雨宮蓮](https://megatenwiki.com/wiki/Ren_Amamiya)、[明智吾郎](https://megatenwiki.com/wiki/Goro_Akechi)、[坂本龍司](https://megatenwiki.com/wiki/Ryuji_Sakamoto)、[高卷杏](https://megatenwiki.com/wiki/Ann_Takamaki)、[喜多川祐介](https://megatenwiki.com/wiki/Yusuke_Kitagawa)、[佐倉雙葉](https://megatenwiki.com/wiki/Futaba_Sakura)、[望月綾時](https://megatenwiki.com/wiki/Ryoji_Mochizuki)及[鳴上悠](https://megatenwiki.com/wiki/Yu_Narukami)條目。P5R 採十一月初的進度，杏尚未過生日。依日本一般學年與生日推算的年齡只在人物說明標出，未填入確定歲數欄位。
+
+五張頭像取自 ATLUS [P5S 社群圖示](https://p-ch.jp/news/4932/)，明智採 P5R 人物圖，結城理採 P3 Reload 宣傳圖，綾時採 Megami Tensei Wiki 收錄的 P3 遊戲立繪，鳴上悠採 [P4 Revival](https://p4re.jp/) 人物圖。保留原檔，僅以 CSS 調整取景。著作權歸 ATLUS、SEGA 等原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 角色 | 檔案 | 遊戲圖源 |
+|---|---|---|
+| 雨宮蓮 | /avatars/persona-ren.png | [ATLUS《女神異聞錄 5 亂戰》官方社群圖示](https://p-ch.jp/wp-content/uploads/2019/12/P5S_icon_hero.png) |
+| 明智吾郎 | /avatars/persona-akechi.png | [ATLUS《P5R》人物頁](https://p5r.jp/resources/img/character/akechi/costume1_9fefb2bee52a2f35faa8c9179dc805cc.png) |
+| 坂本龍司 | /avatars/persona-ryuji.png | [ATLUS《女神異聞錄 5 亂戰》官方社群圖示](https://p-ch.jp/wp-content/uploads/2019/12/P5S_icon_ryuji.png) |
+| 高卷杏 | /avatars/persona-ann.png | [ATLUS《女神異聞錄 5 亂戰》官方社群圖示](https://p-ch.jp/wp-content/uploads/2019/12/P5S_icon_anne.png) |
+| 喜多川祐介 | /avatars/persona-yusuke.png | [ATLUS《女神異聞錄 5 亂戰》官方社群圖示](https://p-ch.jp/wp-content/uploads/2019/12/P5S_icon_yusuke.png) |
+| 佐倉雙葉 | /avatars/persona-futaba.png | [ATLUS《女神異聞錄 5 亂戰》官方社群圖示](https://p-ch.jp/wp-content/uploads/2019/12/P5S_icon_futaba.png) |
+| 結城理 | /avatars/persona-makoto.webp | [ATLUS《P3 Reload》人物頁](https://p3re.jp/resources/img/top/character1_badbd990dcbabe1f25c22de113f772a0.webp) |
+| 望月綾時 | /avatars/persona-ryoji.png | [Megami Tensei Wiki 收錄《P3》遊戲人物圖](https://megatenwiki.com/images/thumb/5/50/P3_Ryoji_Mochizuki_Portrait_Graphic.png/238px-P3_Ryoji_Mochizuki_Portrait_Graphic.png) |
+| 鳴上悠 | /avatars/persona-yu.png | [ATLUS《P4 Revival》人物圖](https://p4re.jp/resources/img/top/character_portrait_1.Blq3QBii.png) |

@@ -89,3 +89,9 @@ nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bot
   .tags { padding: 9px }
   dialog { width: 100vw; height: 100vh; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0 }
 }
+
+/* 遊戲官網的透明直幅人像從頭部取景，保留所有原始圖檔。 */
+img[src$="/avatars/persona-akechi.png"] { object-position: center top !important; background: linear-gradient(145deg,#fce5bc,#99794d) }
+img[src$="/avatars/persona-ryoji.png"] { object-position: center top !important; background: linear-gradient(145deg,#b1c3ec,#3b486c) }
+img[src$="/avatars/persona-yu.png"] { background: linear-gradient(145deg,#fae983,#b0791c) }
+img[src$="/avatars/persona-makoto.webp"] { object-position: center top !important; background: linear-gradient(145deg,#98e6f8,#085e9b) }

@@ -1,10 +1,22 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 220 人。57 張卡列單一歲數，42 張有約數、時期、學年或外貌說明，121 張待核對。
+圖鑑共 229 人。58 張卡列單一歲數，50 張有約數、時期、學年或外貌說明，121 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [女神異聞錄](https://watermelon0307.github.io/roles/?work=persona) · 9 位
+
+- **卡片歲數**　[結城理](https://watermelon0307.github.io/roles/?work=persona#official_persona_makoto) 17 歲
+- **補充說明**　[雨宮蓮](https://watermelon0307.github.io/roles/?work=persona#official_persona_ren)　秀盡學園高二，約 16 至 17 歲，生日未明
+- **補充說明**　[明智吾郎](https://watermelon0307.github.io/roles/?work=persona#official_persona_akechi)　高三，11 月初約 18 歲（依學年與生日推算）
+- **補充說明**　[坂本龍司](https://watermelon0307.github.io/roles/?work=persona#official_persona_ryuji)　高二，11 月初約 17 歲（依學年與生日推算）
+- **補充說明**　[高卷杏](https://watermelon0307.github.io/roles/?work=persona#official_persona_ann)　高二，11 月初約 16 歲（當年生日尚未到，依學年推算）
+- **補充說明**　[喜多川祐介](https://watermelon0307.github.io/roles/?work=persona#official_persona_yusuke)　高二，11 月初約 16 歲（依學年與生日推算）
+- **補充說明**　[佐倉雙葉](https://watermelon0307.github.io/roles/?work=persona#official_persona_futaba)　比主角小一個學年，11 月初約 15 歲（依學年與生日推算）
+- **補充說明**　[望月綾時](https://watermelon0307.github.io/roles/?work=persona#official_persona_ryoji)　以高二轉學生的樣貌出現，實際存在時間與外貌年齡不同
+- **補充說明**　[鳴上悠](https://watermelon0307.github.io/roles/?work=persona#official_persona_yu)　八十神高中二年級，約 16 至 17 歲，確切生日未明
 
 ## [靈籠](https://watermelon0307.github.io/roles/?work=linglong) · 3 位
 

@@ -1711,5 +1711,129 @@
     "ageNotes": {
       "bai": "曾在舊世界任腦科學家，經歷災變至今，確切歲數待核對"
     }
+  },
+  "persona": {
+    "title": "女神異聞錄",
+    "en": "Persona",
+    "author": "ATLUS",
+    "credit": "ATLUS 製作的遊戲",
+    "world": "urban",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "labels": {
+      "P5S_icon_hero": "ATLUS《女神異聞錄 5 亂戰》官方社群圖示",
+      "akechicostume1": "ATLUS《P5R》人物頁",
+      "P5S_icon_ryuji": "ATLUS《女神異聞錄 5 亂戰》官方社群圖示",
+      "P5S_icon_anne": "ATLUS《女神異聞錄 5 亂戰》官方社群圖示",
+      "P5S_icon_yusuke": "ATLUS《女神異聞錄 5 亂戰》官方社群圖示",
+      "P5S_icon_futaba": "ATLUS《女神異聞錄 5 亂戰》官方社群圖示",
+      "p3homecharacter1": "ATLUS《P3 Reload》人物頁",
+      "ryoji01": "Megami Tensei Wiki 收錄《P3》遊戲人物圖",
+      "p4revcharacter_portrait_1.Blq3QBii": "ATLUS《P4 Revival》人物圖"
+    },
+    "profiles": {
+      "ren": {
+        "cast": "福山潤",
+        "portraitNote": "ATLUS《女神異聞錄 5 亂戰》官方社群圖示"
+      },
+      "akechi": {
+        "cast": "保志總一朗",
+        "portraitNote": "ATLUS《P5R》人物頁",
+        "height": "178 公分",
+        "birthday": "06-02",
+        "blood": "AB"
+      },
+      "ryuji": {
+        "cast": "宮野真守",
+        "portraitNote": "ATLUS《女神異聞錄 5 亂戰》官方社群圖示",
+        "height": "175 公分",
+        "birthday": "07-03",
+        "blood": "B"
+      },
+      "ann": {
+        "cast": "水樹奈奈",
+        "portraitNote": "ATLUS《女神異聞錄 5 亂戰》官方社群圖示",
+        "height": "168 公分",
+        "birthday": "11-12",
+        "blood": "B"
+      },
+      "yusuke": {
+        "cast": "杉田智和",
+        "portraitNote": "ATLUS《女神異聞錄 5 亂戰》官方社群圖示",
+        "height": "181 公分",
+        "birthday": "01-28",
+        "blood": "O"
+      },
+      "futaba": {
+        "cast": "悠木碧",
+        "portraitNote": "ATLUS《女神異聞錄 5 亂戰》官方社群圖示",
+        "height": "149 公分",
+        "birthday": "02-19",
+        "blood": "AB"
+      },
+      "makoto": {
+        "cast": "石田彰",
+        "portraitNote": "ATLUS《P3 Reload》人物頁"
+      },
+      "ryoji": {
+        "cast": "石田彰",
+        "portraitNote": "Megami Tensei Wiki 收錄《P3》遊戲人物圖"
+      },
+      "yu": {
+        "cast": "浪川大輔",
+        "portraitNote": "ATLUS《P4 Revival》人物圖"
+      }
+    },
+    "sources": {
+      "P5S_icon_hero": "https://p-ch.jp/wp-content/uploads/2019/12/P5S_icon_hero.png",
+      "akechicostume1": "https://p5r.jp/resources/img/character/akechi/costume1_9fefb2bee52a2f35faa8c9179dc805cc.png",
+      "P5S_icon_ryuji": "https://p-ch.jp/wp-content/uploads/2019/12/P5S_icon_ryuji.png",
+      "P5S_icon_anne": "https://p-ch.jp/wp-content/uploads/2019/12/P5S_icon_anne.png",
+      "P5S_icon_yusuke": "https://p-ch.jp/wp-content/uploads/2019/12/P5S_icon_yusuke.png",
+      "P5S_icon_futaba": "https://p-ch.jp/wp-content/uploads/2019/12/P5S_icon_futaba.png",
+      "p3homecharacter1": "https://p3re.jp/resources/img/top/character1_badbd990dcbabe1f25c22de113f772a0.webp",
+      "ryoji01": "https://megatenwiki.com/images/thumb/5/50/P3_Ryoji_Mochizuki_Portrait_Graphic.png/238px-P3_Ryoji_Mochizuki_Portrait_Graphic.png",
+      "p4revcharacter_portrait_1.Blq3QBii": "https://p4re.jp/resources/img/top/character_portrait_1.Blq3QBii.png"
+    },
+    "count": 9,
+    "chapters": true,
+    "category": "fantasy",
+    "imageCredit": "以 P5R、P3 及 P4G 的本篇遊戲為準。主角可由玩家命名，這裡採用雨宮蓮、結城理、鳴上悠作為卡名。跨代對讀只比較各自的經驗，不加入共同記憶。頭像採遊戲宣傳人物圖與遊戲角色圖，版別詳見個人資料",
+    "imageFormat": "png",
+    "imageFormats": {
+      "makoto": "webp"
+    },
+    "origins": {
+      "ren": "game",
+      "akechi": "game",
+      "ryuji": "game",
+      "ann": "game",
+      "yusuke": "game",
+      "futaba": "game",
+      "makoto": "game",
+      "ryoji": "game",
+      "yu": "game"
+    },
+    "students": [
+      "ren",
+      "akechi",
+      "ryuji",
+      "ann",
+      "yusuke",
+      "futaba",
+      "makoto",
+      "ryoji",
+      "yu"
+    ],
+    "ageNotes": {
+      "ren": "秀盡學園高二，約 16 至 17 歲，生日未明",
+      "akechi": "高三，11 月初約 18 歲（依學年與生日推算）",
+      "ryuji": "高二，11 月初約 17 歲（依學年與生日推算）",
+      "ann": "高二，11 月初約 16 歲（當年生日尚未到，依學年推算）",
+      "yusuke": "高二，11 月初約 16 歲（依學年與生日推算）",
+      "futaba": "比主角小一個學年，11 月初約 15 歲（依學年與生日推算）",
+      "ryoji": "以高二轉學生的樣貌出現，實際存在時間與外貌年齡不同",
+      "yu": "八十神高中二年級，約 16 至 17 歲，確切生日未明"
+    }
   }
 }
