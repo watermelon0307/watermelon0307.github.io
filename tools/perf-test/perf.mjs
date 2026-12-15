@@ -364,7 +364,7 @@ async function openLong(p, c, mf, N) {
   });
   await sleep(400);
   const m3 = await metrics(c), sec = (Date.now() - t2) / 1000;
-  const tr = await mf.evaluate(() => { const T = window.__trk; T.on = false; const a = T.ft.slice().sort((x, y) => x - y); const q = (f) => a.length ? +a[Math.min(a.length - 1, Math.floor(a.length * f))].toFixed(1) : 0; return { jump: Math.round(T.jump), n: a.length, p50: q(0.5), p95: q(0.95), max: q(1), slow: a.filter((x) => x > 50).length, blocked: Math.round(window.__lt || 0) }; });
+  const tr = await mf.evaluate(() => { const T = window.__trk; T.on = false; const a = T.ft.slice().sort((x, y) => x - y); const q = (f) => a.length ? +a[Math.min(a.length - 1, Math.floor(a.length * f))].toFixed(1) : 0; return { jump: Math.round(T.jump), n: a.length, p50: q(0.5), p95: q(0.95), p99: q(0.99), max: q(1), over25: a.filter(x=>x>25).length, slow: a.filter((x) => x > 50).length, blocked: Math.round(window.__lt || 0) }; });
   const e2 = await els();
   r.older = { loaded: n2, sec: +sec.toFixed(1), taskMs: +(((m3.TaskDuration - m2.TaskDuration) * 1000) / sec).toFixed(1), frame: tr, els: e2 };
   console.log('  往上滑 ' + r.older.sec + ' 秒：補到 ' + n2 + ' 則（元素 ' + e2.all + '）｜主線程每秒 ' + r.older.taskMs + ' 毫秒、卡住合計 ' + tr.blocked + ' 毫秒');
@@ -465,6 +465,12 @@ async function run() {
   // character navigation has actually reached the intended conversation.
   await mf.waitForFunction(cid=>window.WOS?.instance()?.__viewingConv?.()===cid &&
     document.querySelector('#msglist .xp-bub'),cid,{timeout:30000});
+  if(process.env.PERF_ONLY==='memory') {
+    const result=await (await import('./memory.mjs')).verifyMemories({p,mf,cid,ch,api,page,errs,shot});
+    if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT), JSON.stringify(result,null,2)+'\n');
+    await ctx.close();
+    return;
+  }
   if(process.env.PERF_ONLY==='group') {
     await (await import('./group.mjs')).verifyGroup({p,mf,cid,ch,api,page,errs});
     await ctx.close();
@@ -505,6 +511,7 @@ async function run() {
 
   if (process.env.PERF_ONLY === 'search') {
     OUT.search=await (await import('./search.mjs')).verifySearch({p,mf,cid,N,errs});
+    if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT),JSON.stringify(OUT,null,2)+'\n');
     await ctx.close();
     return;
   }

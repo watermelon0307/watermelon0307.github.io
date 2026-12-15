@@ -41,21 +41,48 @@
   ];
 
   // ---------- 快取（每位角色一份，保留 6 個版本） ----------
-  function key() { return 'warmth.mem.eyes.' + S.cid; }
-  function cache() { var c = MM.ls(key()) || {}; c.versions = c.versions || []; c.fixes = c.fixes || {}; c.hidden = c.hidden || {}; c.sel = c.sel || 0; return c; }
-  function saveCache(c) { c.versions = c.versions.slice(0, 6); MM.ls(key(), c); }
+  function key(cid) { return 'warmth.mem.eyes.' + (cid || S.cid); }
+  function cache(cid) {
+    var c=MM.ls(key(cid));
+    if (!c || typeof c!=='object' || (c.owner!==undefined && c.owner!==S.owner)) c={};
+    c.versions=Array.isArray(c.versions)?c.versions.filter(x=>x?.fields && typeof x.fields==='object').slice(0,6):[];
+    c.fixes=c.fixes || {}; c.hidden=c.hidden || {}; c.sel=c.sel || 0;
+    return c;
+  }
+  // Exports, source sheets and corrections use the same visibility rules as the main list.
+  const visibleField = f => f && Array.isArray(f.sources) &&
+    f.sources.every(id=>['active','history'].includes(MM.byId(id) && MM.status(MM.byId(id)))) ? f : null;
+  const visibleFix = fix => fix && (!fix.source || (MM.byId(fix.source) && !MM.byId(fix.source).retracted)) ? fix : null;
+  MM.exportObservations = function () {
+    if (S.revoked || S.owner!==window.WOS.draftOwner()) return null;
+    const {versions,fixes,sel,hidden}=cache();
+    if (!versions.length && !Object.keys(fixes).length) return null;
+    const filter = (obj,valid)=>Object.fromEntries(Object.entries(obj).filter(([k,v])=>valid(v)));
+    return {versions:versions.map(v=>({...v,fields:filter(v.fields,visibleField)})),fixes:filter(fixes,visibleFix),sel,hidden};
+  };
+  function saveCache(c) {
+    if (S.revoked || S.owner!==window.WOS.draftOwner()) return false;
+    const old=MM.ls(key());
+    if (old?.owner!==undefined && old.owner!==S.owner) {
+      MM.toast('這份印象屬於另一個帳號，未覆寫');
+      return false;
+    }
+    c.owner=S.owner;
+    c.versions=c.versions.slice(0,6);
+    try { localStorage.setItem(key(),JSON.stringify(c)); return true; }
+    catch { MM.toast('本機空間不足，印象沒有儲存'); return false; }
+  }
 
   // ---------- 規則整理（沒有 AI 也能用，只根據真的記憶） ----------
   function clip(t, n) { t = String(t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; }
   function strip(t) { return String(t).replace(/^.{0,14}?說：「/, '').replace(/」(（[^）]*）)?$/, ''); }
   function pickBy(re, list) { return list.filter(function (m) { return re.test(m.content); }); }
-  function cert(ms) { return ms.length && ms.every(MM.confirmed) ? 'confirmed' : 'inferred'; }
   function quoteList(ms, n) { var seen = {}, out = []; ms.forEach(function (m) { var q = clip(strip(m.content), 26); if (out.length < n && !seen[q]) { seen[q] = 1; out.push('「' + q + '」'); } }); return out.join('、'); }
   function uniq(ms) { var seen = {}; return ms.filter(function (m) { var q = strip(m.content); if (seen[q]) return false; seen[q] = 1; return true; }); }
 
   function localEyes(msgs) {
     var name = S.ch.name, act = S.active.slice().sort(function (a, b) { return a.createdAt - b.createdAt; }), out = {};
-    function put(k, text, tags, src) { if (text) out[k] = { text: text, tags: tags || [], sources: (src || []).map(function (m) { return m.id; }), certainty: cert(src || []) }; }
+    function put(k, text, tags, src) { if (text) out[k] = { text: text, tags: tags || [], sources: (src || []).map(function (m) { return m.id; }), certainty:'inferred' }; }
     if (act.length) {
       var first = uniq(act).slice(0, 2);
       put('first', '剛認識的時候，我先記下的是' + quoteList(first, 2) + '。那時候我還在猜你是什麼樣的人。', [], first);
@@ -99,12 +126,33 @@
   }
 
   // ---------- 用 AI 整理（有接模型時） ----------
-  function aiEyes(msgs) {
+  function aiEyes(msgs,signal) {
     var list = S.active.slice().sort(function (a, b) { return b.importance - a.importance || b.createdAt - a.createdAt; }).slice(0, 60);
-    var idx = {}; list.forEach(function (m, i) { idx['M' + (i + 1)] = m.id; });
-    var memText = list.map(function (m, i) { return 'M' + (i + 1) + '｜' + MM.fmtD(m.createdAt) + '｜' + (MM.KIND[m.kind] || '記憶') + '｜' + (MM.confirmed(m) ? '對方親自確認' : '從對話記下') + '｜' + m.content + (m.state ? '（現在：' + m.state + '）' : ''); }).join('\n');
-    var facts = S.facts.map(function (f) { return '- ' + f.label + '：' + f.value + '（對方親自填寫）'; }).join('\n');
-    var said = (msgs || []).slice(-20).map(function (m) { return '- ' + String(m.content || '').slice(0, 60); }).join('\n');
+    // Reserve room for each kind of evidence. Never cite an entry cut off by the input budget.
+    const idx = new Map(), lines = [];
+    const compact = (t,n)=>Array.from(String(t || '').replace(/\s+/g,' ').trim()).slice(0,n).join('');
+    const data = (heading, rows, limit) => {
+      let text = '';
+      for (const row of rows) {
+        if (text.length + row.length + 1 > limit) continue;
+        text += '\n' + row;
+      }
+      return text ? '\n\n' + heading + text : '';
+    };
+    const facts = data('對方親自填寫的資料', S.facts.filter(f=>f?.value && !f.expired).map(f=>'- '+compact(f.label,30)+'　'+compact(f.value,160)),520);
+    const said = data('對方最近傳的訊息', (msgs || []).slice(-20).reverse().map(m=>'- '+compact(m.content,60)),760);
+    const start = '記憶（M 編號）\n';
+    let remaining = 3900 - start.length - facts.length - said.length;
+    for (const m of list) {
+      const key='M'+(idx.size+1);
+      const line = key+'｜'+MM.fmtD(m.createdAt)+'｜'+(MM.KIND[m.kind] || '記憶')+'｜'+
+        (MM.confirmed(m)?'對方親自確認':'從對話記下')+'｜'+compact(m.content,350)+(m.state?'（'+compact(m.state,55)+'）':'');
+      if (line.length+1>remaining) continue;
+      lines.push(line);
+      idx.set(key,m.id);
+      remaining-=line.length+1;
+    }
+    if (!idx.size) throw new Error('沒有可以整理的記憶');
     var system = '你是「' + S.ch.name + '」。你在寫一份只有自己看的觀察手記：關於對方，你理解到了什麼。\n' +
       '規則：\n- 只能根據提供的記憶與訊息，不可以編造；沒有依據的欄位就不要寫，並在 unknown 說明還不了解什麼。\n' +
       '- 用第一人稱（我），溫柔、具體、像私人手記；不下心理診斷、不打分數、不貼負面標籤、不評價對方的價值。\n' +
@@ -112,8 +160,9 @@
       '- certainty：只有依據全部是「對方親自確認」時寫 "confirmed"，其他一律 "inferred"。\n' +
       '- 欄位：first（第一印象）now（現在的印象）persona（性格觀察）speech（說話習慣）aesthetic（審美偏好）interest（興趣）life（生活習慣）values（價值觀）create（創作中的你）change（你的變化）unknown（尚未理解，一定要寫）。\n' +
       '只輸出 JSON：{"fields":{"first":{"text":"…","tags":[],"sources":["M1"],"certainty":"inferred"}, …}}';
-    var prompt = '記憶（M 編號）：\n' + (memText || '（還沒有）') + (facts ? '\n\n對方親自填寫的資料：\n' + facts : '') + (said ? '\n\n對方最近傳的訊息：\n' + said : '');
-    return api('/api/ai/design', { body: { system: system, prompt: prompt.slice(0, 3900), maxTokens: 1600 } }).then(function (r) {
+    var prompt = start + lines.join('\n') + facts + said;
+    return api('/api/ai/design', { signal, body: { timeoutMs:60000, system: system, prompt, maxTokens: 1600 } }).then(function (r) {
+      if (signal.aborted) return;
       var t = String((r && r.text) || ''), j = t.indexOf('{'), k = t.lastIndexOf('}');
       var obj = null; try { obj = JSON.parse(t.slice(j, k + 1)); } catch (e) { obj = null; }
       var f = obj && (obj.fields || obj);
@@ -121,39 +170,68 @@
       var out = {};
       FIELDS.forEach(function (fd) {
         var v = f[fd.k]; if (!v || !v.text) return;
-        var src = (Array.isArray(v.sources) ? v.sources : []).map(function (s) { return idx[String(s).trim()]; }).filter(Boolean);
-        var ms = src.map(MM.byId).filter(Boolean);
-        out[fd.k] = { text: String(v.text).slice(0, 160), tags: (Array.isArray(v.tags) ? v.tags : []).slice(0, 4).map(function (x) { return String(x).slice(0, 8); }), sources: src, certainty: ms.length && ms.every(MM.confirmed) && v.certainty === 'confirmed' ? 'confirmed' : 'inferred' };
+        const citations=Array.isArray(v.sources)?v.sources:[];
+        if (citations.some(s=>typeof s!=='string' || !idx.has(s.trim()))) return;
+        const src=[...new Set(citations.map(s=>idx.get(s.trim())))];
+        // Model prose remains an inference even if every cited fact was confirmed.
+        // Unsupported claims and citations outside this role's active set are excluded.
+        if (!src.length && !(fd.k==='speech' && said)) return;
+        if (!src.every(id => MM.status(MM.byId(id) || {})==='active' && MM.byId(id)?.characterId===S.cid)) return;
+        out[fd.k] = { text: String(v.text).slice(0, 160), tags: (Array.isArray(v.tags) ? v.tags : []).slice(0, 4).map(function (x) { return String(x).slice(0, 8); }), sources: src, certainty:'inferred' };
       });
+      if (!Object.keys(out).length) throw new Error('模型未提供有效依據');
       if (!out.unknown) out.unknown = localEyes(msgs).unknown;
-      return out;
+      return {fields:out, count:idx.size};
     });
   }
 
-  function myMessages() {
+  function myMessages(signal) {
     if (!S.conv) return Promise.resolve([]);
-    return api('/api/conversations/' + encodeURIComponent(S.conv.id) + '/messages?limit=100').then(function (r) {
+    return api('/api/conversations/' + encodeURIComponent(S.conv.id) + '/messages?limit=100',{signal}).then(function (r) {
       var list = (r && (r.messages || r)) || [];
-      return (Array.isArray(list) ? list : []).filter(function (m) { return m.sender === 'user' && (m.kind === 'text' || m.kind === 'voice') && !(m.meta && m.meta.recalled); });
+      return (Array.isArray(list) ? list : []).filter(function (m) { return m.sender === 'user' && (m.kind === 'text' || m.kind === 'voice') && !m.meta?.recalled && !m.meta?.forgot && !m.meta?.noMem && !m.meta?.visit && !m.meta?.error; });
     }).catch(function () { return []; });
   }
 
-  var busy = false;
-  function generate(force) {
-    if (busy) return;
-    var c = cache();
-    if (!force && c.versions.length) return;
-    busy = true; MM.render();
-    myMessages().then(function (msgs) {
-      var useAI = !S.mock && S.active.length >= 3;
-      return (useAI ? aiEyes(msgs).then(function (f) { return { f: f, by: 'ai' }; }, function (e) { return { f: localEyes(msgs), by: 'local', err: e && e.message }; }) : Promise.resolve({ f: localEyes(msgs), by: 'local' }));
-    }).then(function (r) {
-      var c2 = cache();
-      c2.versions.unshift({ at: Date.now(), by: r.by, basis: S.active.length, fields: r.f });
-      c2.sel = 0; saveCache(c2);
-      busy = false; MM.render();
-      if (force) MM.toast(r.by === 'ai' ? S.ch.name + ' 重新整理了對你的印象' : r.err ? 'AI 沒有回應，先用記憶整理了一版' : '用現有的記憶整理了一版');
-    }, function () { busy = false; MM.render(); MM.toast('整理失敗，等一下再試'); });
+  var busy=null, scheduled=0, tried=null;
+  MM.cancelObservations=function(drop) {
+    clearTimeout(scheduled);
+    busy?.abort(); busy=null;
+    if (drop) { stateSnap=null; innerSelf=null; tried=null; }
+  };
+  async function generate(force) {
+    if (busy || S.revoked || S.view!=='eyes' || !S.cid) return;
+    if (!force && (cache().versions.length || tried===S.cid)) return;
+    const cid=S.cid, owner=S.owner, rows=S.list;
+    const useAI=force && !S.mock && S.active.length>=3;
+    if (useAI && !confirm('將這位角色最多 60 段使用中的記憶、已填寫的個人資料及最近 20 則可用的本人訊息送交目前的模型整理印象？')) return;
+    tried=cid;
+    const ctrl=busy=new AbortController();
+    const valid=()=>busy===ctrl && !ctrl.signal.aborted && !S.revoked && rows===S.list &&
+      cid===S.cid && owner===window.WOS.draftOwner() && S.view==='eyes';
+    MM.render();
+    try {
+      const msgs=MM.prefs().longTerm?await myMessages(ctrl.signal):[];
+      if (!valid()) return;
+      var fields,by='local',missed=false,basis=S.active.length;
+      if (useAI) {
+        try { const result=await aiEyes(msgs,ctrl.signal); fields=result.fields; basis=result.count; by='ai'; }
+        catch { missed=true; }
+      }
+      if (!valid()) return;
+      if (!fields) fields=localEyes(msgs);
+      const c=cache();
+      c.versions.unshift({at:Date.now(),by,basis,fields});
+      c.sel=0;
+      if (saveCache(c) && force) MM.toast(missed?'模型未回覆，已在本機整理':'已整理一版印象');
+    } catch {
+      if (valid()) MM.toast('整理失敗，請稍後重試');
+    } finally {
+      if (busy===ctrl) {
+        busy=null;
+        if (!S.revoked && S.view==='eyes' && S.cid===cid) MM.render();
+      }
+    }
   }
 
   // ---------- 02 你眼中的我 ----------
@@ -164,39 +242,45 @@
   }
   MM.VIEWS.eyes = function () {
     var c = cache(), v = c.versions[c.sel] || c.versions[0];
-    var h = MM.tabs() + '<header class="mm-head"><h1>你眼中的我</h1><p>不是一份固定的人格定義，而是隨著對話逐漸更新的印象。每一條都能看到來源，也都可以由你更正。</p></header>';
-    h += '<div class="mm-portrait"><div class="fr"><img src="' + esc(S.ch.avatar || '') + '" alt=""></div><p><b>' + esc(S.ch.name) + '</b> 的私人手記<br>' +
-      (v ? '依據 ' + v.basis + ' 段記憶 · ' + MM.fmtFull(v.at) + '<br>' + (v.by === 'ai' ? '由 TA 用自己的語氣整理' : '用記憶整理（接上 AI 模型後會更像 TA 的口吻）') : '還沒有整理過') + '</p></div>';
+    var h = MM.tabs() + '<header class="mm-head"><h1>你眼中的我</h1><p>初次在本機整理。你可以查看依據、修正印象，或選擇交給目前的模型重新整理。</p></header>';
+    h += '<div class="mm-portrait"><div class="fr">' + MM.pickPortrait(S.ch) + '</div><p><b>' + esc(S.ch.name) + '</b> 的私人手記<br>' +
+      (v ? '依據 ' + (Number(v.basis)||0) + ' 段記憶 · ' + MM.fmtFull(v.at) + '<br>' + (v.by === 'ai' ? '由 TA 用自己的語氣整理' : '用記憶整理（接上 AI 模型後會更像 TA 的口吻）') : '還沒有整理過') + '</p></div>';
     if (c.versions.length > 1) h += '<div class="mm-vers" aria-label="印象版本">' + c.versions.map(function (x, i) { return '<button class="mm-chip' + (i === c.sel ? ' on' : '') + '" data-m="eyes-ver" data-v="' + i + '">v' + (c.versions.length - i) + ' · ' + MM.fmtD(x.at) + '</button>'; }).join('') + '</div>';
-    if (busy) return h + '<div class="mm-empty"><b>正在整理</b>' + esc(S.ch.name) + ' 正在翻記憶，整理對你的印象<div style="margin-top:12px"><span class="mm-think"><i></i><i></i><i></i></span></div></div>';
+    if (busy) return h + '<div class="mm-empty"><b>正在整理</b>' + esc(S.ch.name) + ' 正在翻記憶，整理對你的印象<div style="margin-top:12px"><span class="mm-think"><i></i><i></i><i></i></span></div><button class="mm-btn" data-m="eyes-stop">取消</button></div>';
     if (!v) return h + '<div class="mm-empty"><b>還沒有印象</b>' + (S.active.length ? '還沒有整理過對你的印象。' : '還沒有記憶可以整理，先多聊一聊吧。') + '<div style="margin-top:14px"><button class="mm-btn pri" data-m="eyes-gen">整理印象</button></div></div>';
     FIELDS.forEach(function (fd) {
       if (c.hidden[fd.k]) return;
-      var o = v.fields[fd.k], fix = c.fixes[fd.k];
+      var o=visibleField(v.fields[fd.k]), fix=visibleFix(c.fixes[fd.k]);
       var text = fix ? fix.text : o ? o.text : null;
       var cls = 'mm-obs' + (fix ? ' fixed' : '') + (!text || fd.k === 'unknown' ? ' fogged' : '');
       h += '<article class="' + cls + '"><div class="k">' +
-        (fix ? '<span class="mm-tag ok">你確認過</span>' : o && o.certainty === 'confirmed' ? '<span class="mm-tag ok">你確認過</span>' : text ? '<span class="mm-tag guess">推測</span>' : '') + '</div>' +
+        (fix ? '<span class="mm-tag ok">你確認過</span>' : text ? '<span class="mm-tag guess">推測</span>' : '') + '</div>' +
         '<h3>' + esc(fd.zh) + '</h3><p class="tx">' + esc(text || '還沒有足夠的記憶，聊得更多之後會慢慢清楚。') + '</p>' +
         (!fix && outdated(o) ? '<p class="mm-srcnote">這一條依據的記憶後來被更正了；按下面的「重新整理印象」，會照新的版本重寫。</p>' : '');
       if (!fix && o && o.tags && o.tags.length) h += '<div class="tags">' + o.tags.map(function (t) { return '<span class="mm-tag">' + esc(t) + '</span>'; }).join('') + '</div>';
       h += '<div class="row">' + (text && fd.k !== 'unknown' ? '<button class="mm-link" data-m="eyes-why" data-v="' + fd.k + '">為什麼這樣理解我？</button>' : '') + '<button class="mm-link" data-m="eyes-fix" data-v="' + fd.k + '">' + (fd.k === 'unknown' ? '告訴 TA' : '更正') + '</button>' + (fix ? '<button class="mm-link" data-m="eyes-unfix" data-v="' + fd.k + '">還原推測</button>' : '') + '</div></article>';
     });
     var hid = Object.keys(c.hidden).filter(function (k) { return c.hidden[k]; });
-    if (hid.length) h += '<p class="mm-note">你隱藏了 ' + hid.map(function (k) { return FBY[k].zh; }).join('、') + '。<button class="mm-link" data-m="eyes-unhide">全部顯示</button></p>';
+    if (hid.length) h += '<p class="mm-note">你隱藏了 ' + hid.map(function (k) { return FBY[k]?.zh || ''; }).join('、') + '。<button class="mm-link" data-m="eyes-unhide">全部顯示</button></p>';
     h += '<div class="mm-gen"><button class="mm-btn" data-m="eyes-gen">重新整理印象</button></div>';
     // 不同角色眼中的你
-    var others = S.chars.filter(function (x) { return x.id !== S.cid; }).map(function (x) { var cc = MM.ls('warmth.mem.eyes.' + x.id); var vv = cc && cc.versions && cc.versions[0]; var nf = cc && cc.fixes && cc.fixes.now; return { c: x, t: nf ? nf.text : vv && vv.fields && vv.fields.now && vv.fields.now.text }; }).filter(function (o) { return o.t; });
+    var others = S.chars.filter(function (x) { return x.id !== S.cid; }).map(function (x) { var cc = cache(x.id); if (cc.hidden.now) return {c:x}; var vv = cc && cc.versions && cc.versions[0]; var nf = cc && cc.fixes && cc.fixes.now; return { c: x, t: nf ? nf.text : vv && vv.fields && vv.fields.now && vv.fields.now.text }; }).filter(function (o) { return o.t; });
     h += '<div class="mm-secthead"><h2>不同角色眼中的你</h2></div>';
-    h += others.length ? '<div class="mm-others">' + others.map(function (o) { return '<button class="mm-other" data-m="pick-char" data-id="' + esc(o.c.id) + '"><div class="h"><img src="' + esc(o.c.avatar || '') + '" alt=""><b>' + esc(o.c.name) + '</b></div><p>' + esc(o.t) + '</p></button>'; }).join('') + '</div>'
+    h += others.length ? '<div class="mm-others">' + others.map(function (o) { return '<button class="mm-other" data-m="pick-char" data-id="' + esc(o.c.id) + '"><div class="h">' + MM.pickPortrait(o.c) + '<b>' + esc(o.c.name) + '</b></div><p>' + esc(o.t) + '</p></button>'; }).join('') + '</div>'
       : '<p class="mm-note">每位角色都有自己獨立的觀察檔案，依各自的記憶形成。走進其他角色的記憶館整理一次，就會出現在這裡。</p>';
     h += '<p class="mm-note">這裡的觀察只根據有來源的記憶整理，不是模型的隱藏推理，也不代表 AI 擁有真實的私人想法。不會用排名或分數衡量你。</p>';
     return h;
   };
-  MM.VIEWS.eyesAfter = function () { if (!cache().versions.length && S.active.length && !busy) setTimeout(function () { generate(false); }, 120); };
+  MM.VIEWS.eyesAfter = function () {
+    clearTimeout(scheduled);
+    if (!cache().versions.length && S.active.length && !busy && tried!==S.cid) {
+      const cid=S.cid;
+      scheduled=setTimeout(()=>{ if (cid===S.cid) generate(false); },0);
+    }
+  };
 
   function whySheet(k) {
-    var c = cache(), v = c.versions[c.sel] || c.versions[0], o = v && v.fields[k], fd = FBY[k];
+    var c = cache(), v = c.versions[c.sel] || c.versions[0], o = visibleField(v?.fields[k]), fd = FBY[k];
     var h = '<p class="mm-st">為什麼這樣理解你：' + esc(fd.zh) + '</p>';
     var ms = o ? (o.sources || []).map(MM.byId).filter(Boolean) : [];
     if (ms.length) h += '<p class="mm-note" style="margin:8px 0 10px">這一條是根據下面 ' + ms.length + ' 段記憶整理的：</p><div class="mm-list" style="padding:0">' + ms.map(MM.card).join('') + '</div>';
@@ -205,7 +289,7 @@
     MM.openSheet(h, '觀察來源');
   }
   function fixSheet(k) {
-    var c = cache(), v = c.versions[c.sel] || c.versions[0], o = v && v.fields[k], fd = FBY[k], cur = c.fixes[k] ? c.fixes[k].text : o ? o.text : '';
+    var c = cache(), v = c.versions[c.sel] || c.versions[0], o = visibleField(v?.fields[k]), fd = FBY[k], cur = visibleFix(c.fixes[k])?.text || o?.text || '';
     var h = '<p class="mm-st">' + (k === 'unknown' ? '告訴 ' + esc(S.ch.name) + ' 一件 TA 還不知道的事' : '你自己的版本：' + esc(fd.zh)) + '</p>' +
       '<label class="mm-field"><span>YOUR WORDS</span><textarea id="ef-t" maxlength="160" placeholder="' + esc(fd.hint) + '">' + esc(k === 'unknown' ? '' : cur) + '</textarea></label>' +
       '<p class="mm-note" style="margin:10px 0 0">儲存後會標成「你確認過」，也會寫進 ' + esc(S.ch.name) + ' 的記憶，之後聊天 TA 會照你說的理解你。</p>' +
@@ -217,10 +301,21 @@
     var t = (document.getElementById('ef-t').value || '').trim(); if (!t) { MM.toast('先寫下內容'); return; }
     var fd = FBY[k];
     var content = k === 'unknown' ? t : '關於我的「' + fd.zh + '」，我親口說：' + t;
-    api('/api/characters/' + encodeURIComponent(S.cid) + '/memories', { body: { kind: 'fact', content: content.slice(0, 480), importance: 4 } }).then(function () {
-      var c = cache(); if (k !== 'unknown') c.fixes[k] = { text: t, at: Date.now() }; saveCache(c);
-      MM.closeSheet(); MM.toast(S.ch.name + ' 記住了你的版本'); return MM.reload();
-    }, function (e) { MM.toast(e && e.message ? e.message : '沒有存成功'); });
+    const cid=S.cid, ctx=MM.ctx(), owner=S.owner;
+    if (ctx.pending) return;
+    ctx.pending=true;
+    const valid=()=>!S.revoked && ctx===MM.ctx() && cid===S.cid && owner===window.WOS.draftOwner();
+    api('/api/characters/'+encodeURIComponent(cid)+'/memories',{body:{kind:'fact',content:content.slice(0,480),importance:4}}).then(function (r) {
+      if (!valid()) return;
+      ctx.pending=false;
+      if (!r?.id || r.characterId!==cid) return MM.toast('記憶未確認，請核對');
+      var c=cache();
+      if (k!=='unknown') c.fixes[k]={text:t,at:Date.now(),source:r.id};
+      var saved=saveCache(c);
+      MM.closeSheet();
+      MM.toast(saved?'已儲存更正':'更正已存為記憶，本機印象未更新');
+      return MM.reload();
+    },function(e){ if(valid()) {ctx.pending=false; MM.toast(e?.message||'沒有存成功');} });
   }
 
   // ---------- 05 觀察手記 ----------
@@ -249,7 +344,7 @@
   var stateSnap = null, innerSelf = null;
   MM.VIEWS.notes = function () {
     var h = MM.tabs() + MM.head('05', 'Observation Notes', '觀察手記', esc(S.ch.name) + ' 一邊相處一邊寫下的筆記：為什麼記得、還掛在心上的事、你提醒過的話。');
-    if (stateSnap && window.WarmthState) {
+    if (stateSnap?.cid===S.cid && window.WarmthState) {
       var WS = window.WarmthState, vals = stateSnap.values, idx = vals.map(function (v, i) { return i; }).filter(function (i) { return WS.DEFS[i].g !== 'axis'; }).sort(function (a, b) { return vals[b] - vals[a]; }).slice(0, 3);
       h += '<section class="mm-paper"><div class="k">此刻的 TA（模擬）</div><h3>' + esc(stateSnap.moodEmoji || '') + ' ' + esc(stateSnap.mood || '平靜') + (stateSnap.doing ? ' · 正在' + esc(stateSnap.doing.label || '') : '') + '</h3><ul>' +
         idx.map(function (i) { var d = WS.DEFS[i]; return '<li><span style="color:' + d.c + '">●</span><span>' + esc(d.zh) + '　<span class="mm-mono" style="font-size:12px;color:var(--sub)">' + (vals[i] / 100).toFixed(2) + '</span>　<small style="color:var(--dim)">' + esc(WS.band(vals[i])) + '</small></span></li>'; }).join('') +
@@ -260,7 +355,7 @@
     var whys = S.active.filter(function (m) { return m.why; }).slice(0, 8);
     h += '<section class="mm-paper"><div class="k">為什麼記得</div><h3>那些我特別留下來的</h3>' + (whys.length ? '<ul>' + whys.map(function (m) { return '<li><span class="hand" style="font-size:14px;line-height:1.9">「' + esc(m.why) + '」</span><button class="x" data-m="mem" data-id="' + esc(m.id) + '">原文 ›</button></li>'; }).join('') + '</ul>' : '<p class="mm-note" style="margin:0">重要的事（重要程度 4 以上）TA 會寫下為什麼記得，目前還沒有。</p>') + '</section>';
     h += '<section class="mm-paper"><div class="k">還沒結束的事</div><h3>還掛在心上</h3><ul>' + (S.unresolved.map(function (u) { return '<li><span>' + esc(u.content) + (u.when ? '<small class="mm-when">' + esc(u.when) + '</small>' : '') + '</span><button class="x" data-m="un-close" data-id="' + esc(u.id) + '" aria-label="這件事結束了">結束了 ✓</button></li>'; }).join('') || '<li style="color:var(--dim)">目前沒有。</li>') + '</ul><div class="add"><input id="un-new" maxlength="120" placeholder="例如：等面試結果、下週要一起看電影"><button class="mm-btn sm" data-m="un-add">記下</button></div></section>';
-    var selfs = (innerSelf || []).slice(0, 3);
+    var selfs = innerSelf?.cid===S.cid ? innerSelf.slice(0,3) : [];
     if (selfs.length) h += '<section class="mm-paper"><div class="k">TA 眼中的自己</div><h3>' + esc(S.ch.name) + ' 怎麼看自己</h3><ul>' + selfs.map(function (s) {
       var t = [s.base, s.current].filter(Boolean).join(' '); return '<li><span' + (s.vetoed ? ' style="text-decoration:line-through;color:var(--dim)"' : '') + '>' + esc(t || s.unsure || '') + (s.unsure && t ? '<br><small style="color:var(--dim)">還不確定：' + esc(s.unsure) + '</small>' : '') + '</span><button class="x" data-m="self-veto" data-v="' + s.version + '" data-undo="' + (s.vetoed ? 1 : 0) + '">' + (s.vetoed ? '恢復' : '不像 TA') + '</button></li>';
     }).join('') + '</ul></section>';
@@ -270,7 +365,7 @@
   MM.VIEWS.notesAfter = function () {
     var cid = S.cid;
     if (window.WarmthState && (!stateSnap || stateSnap.cid !== cid)) window.WarmthState.capture(cid, '觀察手記').then(function (s) { if (S.cid !== cid) return; s.cid = cid; stateSnap = s; if (S.view === 'notes') MM.render(); }).catch(function () {});
-    if (innerSelf === null || innerSelf.cid !== cid) api('/api/characters/' + encodeURIComponent(cid) + '/inner').then(function (r) { innerSelf = (r && r.self) || []; innerSelf.cid = cid; if (S.view === 'notes' && innerSelf.length) MM.render(); }).catch(function () { innerSelf = []; innerSelf.cid = cid; });
+    if (innerSelf === null || innerSelf.cid !== cid) api('/api/characters/' + encodeURIComponent(cid) + '/inner').then(function (r) { if (S.cid!==cid || S.revoked) return; innerSelf = Array.isArray(r?.self)?r.self:[]; innerSelf.cid = cid; if (S.view === 'notes' && innerSelf.length) MM.render(); }).catch(function () { if (S.cid===cid) { innerSelf = []; innerSelf.cid = cid; } });
   };
 
   // ---------- 動作 ----------
@@ -279,6 +374,7 @@
       var v = b.getAttribute('data-v'), id = b.getAttribute('data-id'), c;
       switch (a) {
         case 'gallery': try { sessionStorage.setItem('warmth.gallery.char', S.cid); } catch (e) { /* 略過 */ } window.WOS.go('Gallery.html'); return true;
+        case 'eyes-stop': MM.cancelObservations(); MM.render(); return true;
         case 'eyes-gen': generate(true); return true;
         case 'eyes-ver': c = cache(); c.sel = +v; saveCache(c); MM.render(); return true;
         case 'eyes-why': whySheet(v); return true;

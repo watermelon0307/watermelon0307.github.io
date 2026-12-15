@@ -58,6 +58,33 @@
       return ()=>TOP.removeEventListener(type,listener);
     });
   }
+  // Auth dispatches on the parent document, storage changes in other tabs
+  // arrive on window. A bfcache resume also needs to check the current owner.
+  function onOwnerChange(listener) {
+    const owner=draftOwner();
+    let changed=false;
+    return bindHost(()=>{
+      function check(event) {
+        if (changed || (event?.type==='storage' && event.key && event.key!=='yowen_session')) return;
+        const id=event?.type==='yowen:logout' ? '' : (event?.detail?.id || draftOwner());
+        if (id===owner && draftOwner()===owner) return;
+        changed=true;
+        listener();
+      }
+      const doc=TOP.document;
+      doc.addEventListener('yowen:authenticated',check);
+      doc.addEventListener('yowen:logout',check);
+      TOP.addEventListener('storage',check);
+      window.addEventListener('pageshow',check);
+      check();
+      return ()=>{
+        doc.removeEventListener('yowen:authenticated',check);
+        doc.removeEventListener('yowen:logout',check);
+        TOP.removeEventListener('storage',check);
+        window.removeEventListener('pageshow',check);
+      };
+    });
+  }
   function detachHost() {
     if(detached) return;
     detached=true;
@@ -1411,7 +1438,7 @@
 
   window.WOS = {
     pageFile:pageFile,
-    listenHost:listenHost, bindHost:bindHost,
+    listenHost:listenHost, bindHost:bindHost, onOwnerChange:onOwnerChange,
     // 送出前的寫入日誌。只保存可重新編輯的純文字，不記錄悄悄話、工具或付款參數。
     beginMessage: beginMessage,
     confirmMessage: confirmMessage,

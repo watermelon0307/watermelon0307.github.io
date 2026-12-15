@@ -75,18 +75,19 @@ module.exports = function (t) {
   t.section('忘記一條記憶，出處訊息也不再被想起');
   {
     const run = (rows) => {
-      const meta = {}, sql = [], forgot = [], refreshed = [];
-      const c2 = { e: null, globalThis: { YWVecMem: { forget: (type, id) => forgot.push(type + ':' + id) } }, st: (x, d) => { try { return JSON.parse(x); } catch { return d; } }, console };
+      const meta = {}, sql = [], forgot = [], scoped = [], refreshed = [];
+      const c2 = { e: null, globalThis: { YWVecMem: { forget: (type,id,owner) => { forgot.push(type + ':' + id); if (owner) scoped.push([id,owner]); } } }, st: (x, d) => { try { return JSON.parse(x); } catch { return d; } }, console };
       vm.runInNewContext(fn('ywMemForgetSrc') + '\nthis.f = ywMemForgetSrc;', c2);
       const e = { now: () => new Date(1000), bus: { publish: (x) => refreshed.push(x.scope) }, db: {
         get: (q, id) => rows[id] ? { conversation_id: 'c1', meta: rows[id] } : null,
         run: (q, m, id) => { sql.push(q); meta[id] = JSON.parse(m); },
       } };
-      c2.f(e, ['m1', 'm1', null, 'm2', 'gone']);
-      return { meta, sql, forgot, refreshed };
+      c2.f(e, ['m1', 'm1', null, 'm2', 'gone'], 'role1');
+      return { meta, sql, forgot, scoped, refreshed };
     };
     const r = run({ m1: '{"quote":1}', m2: '{"noMem":5}' });
     t.eq(r.forgot, ['msg:m1', 'msg:m2', 'msg:gone'], '向量記憶裡的出處訊息都刪掉（同一則只刪一次）');
+    t.eq(r.scoped, [['gone','role1']], '出處不存在或非角色可見，只清理本角色殘留向量');
     t.ok(r.meta.m1 && r.meta.m1.noMem === 1000 && r.meta.m1.forgot === true && r.meta.m1.quote === 1, '出處訊息標成不納入記憶，原本的資料留著');
     t.ok(!r.meta.m2, '已經不納入記憶的不重寫');
     t.eq(r.refreshed, ['conversation:c1'], '聊天室重新整理一次');

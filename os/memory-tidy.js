@@ -53,7 +53,7 @@
   function sheetHTML() {
     var P = ui.plan, name = esc(S.ch ? S.ch.name : 'TA');
     var h = '<p class="mm-st">整理 ' + name + ' 的記憶</p>';
-    if (P.mock) h += '<p class="mt-demo">示範建議：還沒接 AI，這些是用固定規則找出來的。接上 AI 之後會由 AI 看過全部記憶再建議。</p>';
+    if (P.mock) h += '<p class="mt-demo">示範建議：還沒接 AI，這些是用固定規則找出來的。接上 AI 之後會由 AI 查看這位角色最多 80 段可整理的記憶與 30 個待辦事項。</p>';
     if (!P.items.length) return h + '<p class="mt-none">看過一遍了，現在沒有需要整理的地方。</p><div class="mm-sfoot"><button class="mm-btn pri" data-m="close">好</button></div>';
     h += '<p class="mt-lead">勾選的會照著改，取消勾選就是略過。沒按「確定」之前什麼都不會動。</p>';
     CAT.forEach(function (c) {
@@ -67,36 +67,43 @@
     if (ui.busy) return;
     ui.busy = true; if (b) b.disabled = true;
     MM.openSheet('<p class="mm-st">整理 ' + esc(S.ch ? S.ch.name : 'TA') + ' 的記憶</p><div class="mt-wait"><span class="mm-think"><i></i><i></i><i></i></span><p>' + (S.mock ? '正在用固定規則找…' : 'AI 正在看全部的記憶…') + '</p></div>', '整理記憶');
-    var cid = S.cid;
+    var cid = S.cid, ctx=MM.ctx(), owner=window.WOS.draftOwner();
+    var valid=()=>ctx===MM.ctx() && S.cid===cid && owner===window.WOS.draftOwner();
     MM.api('/api/characters/' + encodeURIComponent(cid) + '/memories/tidy', { body: {} }).then(function (r) {
       ui.busy = false; if (b) b.disabled = false;
-      if (S.cid !== cid) return;
+      if (!valid()) return;
       ui.plan = r || { items: [] }; ui.pick = {};
       MM.openSheet(sheetHTML(), '整理記憶');
+      MM.ctx().plan = ui.plan;
       paintFoot();
     }, function (e) {
       ui.busy = false; if (b) b.disabled = false;
+      if (!valid()) return;
       MM.openSheet('<p class="mm-st">整理記憶</p><p class="mt-none">' + esc(e && e.message ? e.message : '沒辦法整理') + '</p><div class="mm-sfoot"><button class="mm-btn" data-m="close">關閉</button><button class="mm-btn pri" data-mt="start">再試一次</button></div>', '整理記憶');
     });
   }
   function apply() {
     var P = ui.plan, acc = chosen().map(function (it) { return it.id; });
-    if (!P || !acc.length || ui.busy) return;
-    ui.busy = true; paintFoot();
+    var ctx=MM.ctx(), cid=S.cid, owner=window.WOS.draftOwner();
+    if (!P || !acc.length || ui.busy || ctx.plan!==P || S.owner!==owner) return;
+    var valid=()=>MM.ctx()===ctx && cid===S.cid && window.WOS.draftOwner()===owner;
+    ui.busy = ctx.pending = true; paintFoot();
     MM.api('/api/characters/' + encodeURIComponent(S.cid) + '/memories/tidy/apply', { body: { planId: P.planId, accept: acc } }).then(function (r) {
-      ui.busy = false; ui.plan = null;
+      ui.busy=ctx.pending=false; ui.plan = null;
+      if (!valid()) return;
+      var expiry=MM.transferExpiry(r?.replacements);
       MM.closeSheet();
       var n = (r && r.done) || 0, sk = (r && r.skipped && r.skipped.length) || 0;
-      toast('整理好了：改了 ' + n + ' 條' + (sk ? '，' + sk + ' 條因為記憶已經變了而略過' : ''), 3200);
+      toast('已更新 ' + n + ' 條' + (sk ? '，未套用 ' + sk + ' 條，請重新核對' : '') + (expiry ? '' : '，請檢查保存期限'),3200);
       MM.reload();
-    }, function (e) { ui.busy = false; paintFoot(); toast(e && e.message ? e.message : '沒有整理成功'); });
+    }, function (e) { ui.busy=ctx.pending=false; if (!valid()) return; paintFoot(); toast(e && e.message ? e.message : '沒有整理成功'); });
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-mt]'); if (!b || b.disabled) return;
     var k = b.getAttribute('data-mt');
     if (k === 'start') start(b.tagName === 'BUTTON' ? b : null);
     else if (k === 'apply') apply();
-    else if (k === 'skip') { ui.plan = null; MM.closeSheet(); toast('先不整理，什麼都沒改'); }
+    else if (k === 'skip' && !ui.busy) { ui.plan = null; MM.closeSheet(); toast('先不整理，什麼都沒改'); }
   });
   document.addEventListener('change', function (e) {
     var t = e.target; if (!t || t.getAttribute('data-mt') !== 'pick') return;

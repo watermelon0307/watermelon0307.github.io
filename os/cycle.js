@@ -83,7 +83,26 @@
     if (!share()) toast('紀錄已儲存，角色聯動暫停。請檢查裝置空間');
     return true;
   }
+  function accountChanged() {
+    if (reloading) return;
+    reloading=true;
+    epoch++; photoSeq++; assistant?.abort();
+    if (reader?.readyState===1) reader.abort();
+    clearTimeout(toastT);
+    Object.assign(S,{db:M.blank(),st:null,unlocked:false,lockVal:'',sheet:null,queue:[],confirmFn:null,
+      chat:[],busy:false,_askDraft:'',chars:null,undo:null,log:{d:M.today(),draft:null,draftD:'',dirty:false}});
+    document.getElementById('mprint').replaceChildren();
+    const notice=document.createElement('p'), back=document.createElement('button');
+    notice.setAttribute('role','status');
+    notice.style.cssText='margin:auto;padding:32px;text-align:center';
+    notice.textContent='帳號已切換，請重新開啟月汐。';
+    back.type='button'; back.className='m-chip'; back.textContent='返回';
+    back.addEventListener('click',()=>W()?.back());
+    notice.append(document.createElement('br'),back);
+    root.replaceChildren(notice);
+  }
   function privatePause() {
+    if (reloading) return;
     if (S.log.dirty) saveDraft(true);
     epoch++; photoSeq++;
     if (reader?.readyState===1) reader.abort();
@@ -106,6 +125,7 @@
   // ---------- 外框 ----------
   const TABS = [['home', '首頁', I.home], ['cal', '日曆', I.cal], ['log', '記錄', I.log], ['ana', '分析', I.ana], ['me', '我的', I.me]];
   function render(keepScroll) {
+    if (reloading) return;
     const id = themeId(), t = M.THEMES[id];
     root.setAttribute('style', M.themeVars(id));
     root.classList.toggle('m-dark', !!t.dark);
@@ -1390,6 +1410,7 @@
         const t=M.today(); if (t!==S.T) { S.T=t; S.st=null; render(true); }
       } else privatePause();
     });
+    W()?.onOwnerChange?.(accountChanged);
     document.addEventListener('wos:hidden',privatePause);
     window.addEventListener('pagehide',privatePause);
     window.addEventListener('wos:discard',privatePause);

@@ -125,7 +125,7 @@ function forceLayout(nodes, edges) {
 
 // ---------- 掛載 ----------
 function mount(el, mode, graph, cb) {
-  unmount();
+  unmount(); clearTimeout(disposeTimer);
   const r = renderer(); if (!r) return false;
   const w = el.clientWidth || 390, h = el.clientHeight || 452;
   r.setSize(w, h, false);
@@ -225,8 +225,10 @@ function mount(el, mode, graph, cb) {
     if (mode === 'core' && dt < 280 && Math.abs(dx) > 110 && Math.abs(dy) < 50) { st.vy = 0.0022; cb.flick && cb.flick(dx < 0 ? 1 : -1); }
   }
   dom.addEventListener('pointerdown', down); dom.addEventListener('pointermove', move);
-  dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
-  dom.addEventListener('wheel', (e) => { e.preventDefault(); st.dist = Math.max(st.minD, Math.min(st.maxD, st.dist * (1 + e.deltaY * 0.001))); if (mode === 'core' && st.dist <= st.minD + 0.01 && e.deltaY < 0) cb.pinch && cb.pinch(); }, { passive: false });
+  function cancel() { clearTimeout(longT); drag=null; ptrs.clear(); pinch0=0; highlight(-1); }
+  dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', cancel);
+  function wheel(e) { e.preventDefault(); st.dist = Math.max(st.minD, Math.min(st.maxD, st.dist * (1 + e.deltaY * 0.001))); if (mode === 'core' && st.dist <= st.minD + 0.01 && e.deltaY < 0) cb.pinch && cb.pinch(); }
+  dom.addEventListener('wheel',wheel,{passive:false});
 
   const ro = new ResizeObserver(() => { const W2 = el.clientWidth, H2 = el.clientHeight; if (!W2 || !H2) return; r.setSize(W2, H2, false); cam.aspect = W2 / H2; cam.updateProjectionMatrix(); });
   ro.observe(el);
@@ -235,10 +237,26 @@ function mount(el, mode, graph, cb) {
   // 自己算時間（T.Clock 在新版 three.js 已經不建議使用）
   const clock = { t0: performance.now(), last: performance.now(), elapsedTime: 0, getDelta() { const n = performance.now(), d = (n - this.last) / 1000; this.last = n; this.elapsedTime = (n - this.t0) / 1000; return d; } };
   let raf = 0, alive = true;
+  function dropFly() {
+    if (!st.fly) return;
+    const m = st.fly.mesh;
+    scene.remove(m); m.geometry.dispose(); m.material.dispose(); st.fly=null;
+  }
+  function visibility() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    if (!alive || document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) {
+      cancel();
+      return;
+    }
+    clock.last = performance.now();
+    raf=requestAnimationFrame(frame);
+  }
+  const events=['visibilitychange','wos:hidden','wos:shown','wos:covered','wos:uncovered'];
   function frame() {
-    if (!alive) return;
+    if (!alive || document.hidden || !el.isConnected) return;
     const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
-    if (!drag) { st.ry += st.vy * (REDUCE ? 0.2 : 1); st.vy += (0.0022 - st.vy) * 0.02; st.rx += st.vx; st.vx *= 0.92; }
+    if (!drag && !REDUCE && window.WarmthFluid?.policy?.motion!==false) { st.ry += st.vy; st.vy += (0.0022 - st.vy) * 0.02; st.rx += st.vx; st.vx *= 0.92; }
     world.rotation.set(st.rx, st.ry, 0);
     const z = cam.position.z + (st.dist - cam.position.z) * 0.12; cam.position.z = z;
     if (glass) {
@@ -254,22 +272,26 @@ function mount(el, mode, graph, cb) {
       const f = st.fly, k = Math.min(1, (t - f.t0) / 1.6), e2 = 1 - Math.pow(1 - k, 3);
       f.mesh.position.set(f.from.x * (1 - e2), f.from.y * (1 - e2) + Math.sin(k * Math.PI) * 0.6, f.from.z * (1 - e2));
       f.mesh.material.uniforms.uT.value = t;
-      if (k >= 1) { scene.remove(f.mesh); st.fly = null; st.pulse = 1; }
+      if (k >= 1) { dropFly(); st.pulse = 1; }
     }
     r.render(scene, cam);
     raf = requestAnimationFrame(frame);
   }
-  frame();
+  events.forEach(name=>document.addEventListener(name,visibility));
+  visibility();
   ctx = {
     el, mode, scene, st,
     stop() {
+      events.forEach(name=>document.removeEventListener(name,visibility));
       alive = false; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(longT);
-      dom.removeEventListener('pointerdown', down); dom.removeEventListener('pointermove', move); dom.removeEventListener('pointerup', up); dom.removeEventListener('pointercancel', up);
+      dom.removeEventListener('pointerdown', down); dom.removeEventListener('pointermove', move); dom.removeEventListener('pointerup', up); dom.removeEventListener('pointercancel', cancel);
+      dom.removeEventListener('wheel', wheel);
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
       if (dom.parentNode) dom.parentNode.removeChild(dom);
     },
     fly() {
-      if (mode !== 'core') return;
+      if (mode !== 'core' || REDUCE || window.WarmthFluid?.policy?.motion===false) return;
+      dropFly();
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, 0]), 3));
       g.setAttribute('aColor', new T.BufferAttribute(new Float32Array([0.9, 0.82, 0.64]), 3)); g.setAttribute('aSize', new T.BufferAttribute(new Float32Array([1.4]), 1));
       g.setAttribute('aAlpha', new T.BufferAttribute(new Float32Array([1]), 1)); g.setAttribute('aRing', new T.BufferAttribute(new Float32Array([0]), 1)); g.setAttribute('aHi', new T.BufferAttribute(new Float32Array([1]), 1));
@@ -277,12 +299,17 @@ function mount(el, mode, graph, cb) {
       st.fly = { mesh: m, t0: clock.elapsedTime, from: new T.Vector3(3.2, 3.6, 1.5) };
     }
   };
-  // 頁面看不到時停下來省電
-  document.addEventListener('visibilitychange', vis);
   return true;
 }
-function vis() { if (!ctx) return; /* requestAnimationFrame 在背景本來就會停，這裡不用額外處理 */ }
-function unmount() { if (ctx) { ctx.stop(); ctx = null; } }
+let disposeTimer;
+function unmount() {
+  clearTimeout(disposeTimer);
+  if (ctx) { ctx.stop(); ctx=null; }
+  if (R) disposeTimer=setTimeout(()=>{
+    if (ctx || !R) return;
+    R.dispose(); R.forceContextLoss?.(); R=null;
+  }, 15000);
+}
 function fly() { if (ctx && ctx.fly) ctx.fly(); }
 
 window.MM3DLite = { mount, unmount, fly };

@@ -1,0 +1,442 @@
+{
+  "seconds": 7200.394,
+  "opens": 360,
+  "cold": {
+    "n": 181,
+    "p50": 1403,
+    "p95": 3004,
+    "p99": 6003,
+    "max": 8991
+  },
+  "warm": {
+    "n": 179,
+    "p50": 663,
+    "p95": 1407,
+    "p99": 2255,
+    "max": 2354
+  },
+  "warmInteractive": {
+    "n": 179,
+    "p50": 495,
+    "p95": 1306,
+    "p99": 2189,
+    "max": 2289
+  },
+  "coldInteractive": {
+    "n": 181,
+    "p50": 1397,
+    "p95": 2919,
+    "p99": 5738,
+    "max": 8839
+  },
+  "samples": [
+    {
+      "opens": 0,
+      "sec": 1.2,
+      "frames": 2,
+      "wallpaper": "still",
+      "heapMiB": 18.46,
+      "documents": 41,
+      "nodes": 10105,
+      "listeners": 812,
+      "taskSeconds": 1.54
+    },
+    {
+      "opens": 10,
+      "sec": 200.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.46,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2080,
+      "taskSeconds": 45.55
+    },
+    {
+      "opens": 20,
+      "sec": 401.2,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.37,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2080,
+      "taskSeconds": 81.55
+    },
+    {
+      "opens": 30,
+      "sec": 601,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.68,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2082,
+      "taskSeconds": 123.02
+    },
+    {
+      "opens": 40,
+      "sec": 801.8,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.65,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2081,
+      "taskSeconds": 187.46
+    },
+    {
+      "opens": 50,
+      "sec": 1001.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.77,
+      "documents": 64,
+      "nodes": 27985,
+      "listeners": 2095,
+      "taskSeconds": 268.89
+    },
+    {
+      "opens": 60,
+      "sec": 1202.7,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.89,
+      "documents": 67,
+      "nodes": 27997,
+      "listeners": 2125,
+      "taskSeconds": 346.16
+    },
+    {
+      "opens": 70,
+      "sec": 1401.3,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.15,
+      "documents": 64,
+      "nodes": 27985,
+      "listeners": 2089,
+      "taskSeconds": 415.05
+    },
+    {
+      "opens": 80,
+      "sec": 1600.9,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.49,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2081,
+      "taskSeconds": 467.52
+    },
+    {
+      "opens": 90,
+      "sec": 1800.7,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.77,
+      "documents": 64,
+      "nodes": 27985,
+      "listeners": 2089,
+      "taskSeconds": 514.21
+    },
+    {
+      "opens": 100,
+      "sec": 2000.7,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.78,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2080,
+      "taskSeconds": 551.04
+    },
+    {
+      "opens": 110,
+      "sec": 2201,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.79,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2079,
+      "taskSeconds": 605.69
+    },
+    {
+      "opens": 120,
+      "sec": 2400.8,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.93,
+      "documents": 65,
+      "nodes": 27989,
+      "listeners": 2109,
+      "taskSeconds": 674.41
+    },
+    {
+      "opens": 130,
+      "sec": 2600.8,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.94,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2081,
+      "taskSeconds": 722.85
+    },
+    {
+      "opens": 140,
+      "sec": 2800.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.85,
+      "documents": 64,
+      "nodes": 27985,
+      "listeners": 2095,
+      "taskSeconds": 765.31
+    },
+    {
+      "opens": 150,
+      "sec": 3000.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.87,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2081,
+      "taskSeconds": 803.23
+    },
+    {
+      "opens": 160,
+      "sec": 3200.9,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.92,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2081,
+      "taskSeconds": 846.41
+    },
+    {
+      "opens": 170,
+      "sec": 3401.1,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.94,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2080,
+      "taskSeconds": 884.52
+    },
+    {
+      "opens": 180,
+      "sec": 3600.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.92,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2079,
+      "taskSeconds": 920.34
+    },
+    {
+      "opens": 190,
+      "sec": 3800.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.21,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2081,
+      "taskSeconds": 962.09
+    },
+    {
+      "opens": 200,
+      "sec": 4000.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.96,
+      "documents": 64,
+      "nodes": 27985,
+      "listeners": 2095,
+      "taskSeconds": 1002.99
+    },
+    {
+      "opens": 210,
+      "sec": 4200.7,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.1,
+      "documents": 64,
+      "nodes": 27985,
+      "listeners": 2095,
+      "taskSeconds": 1047.09
+    },
+    {
+      "opens": 220,
+      "sec": 4400.8,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.3,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2081,
+      "taskSeconds": 1092.36
+    },
+    {
+      "opens": 230,
+      "sec": 4600.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.18,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2082,
+      "taskSeconds": 1137
+    },
+    {
+      "opens": 240,
+      "sec": 4804,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.02,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2081,
+      "taskSeconds": 1183.92
+    },
+    {
+      "opens": 250,
+      "sec": 5000.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.09,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2080,
+      "taskSeconds": 1224.37
+    },
+    {
+      "opens": 260,
+      "sec": 5201.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.14,
+      "documents": 64,
+      "nodes": 27985,
+      "listeners": 2088,
+      "taskSeconds": 1267.33
+    },
+    {
+      "opens": 270,
+      "sec": 5400.7,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.11,
+      "documents": 64,
+      "nodes": 27985,
+      "listeners": 2095,
+      "taskSeconds": 1315.9
+    },
+    {
+      "opens": 280,
+      "sec": 5600.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.28,
+      "documents": 65,
+      "nodes": 27989,
+      "listeners": 2102,
+      "taskSeconds": 1372.4
+    },
+    {
+      "opens": 290,
+      "sec": 5802.2,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.23,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2081,
+      "taskSeconds": 1429.57
+    },
+    {
+      "opens": 300,
+      "sec": 6001.3,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.12,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2082,
+      "taskSeconds": 1475.64
+    },
+    {
+      "opens": 310,
+      "sec": 6201.7,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.12,
+      "documents": 65,
+      "nodes": 27989,
+      "listeners": 2107,
+      "taskSeconds": 1553.18
+    },
+    {
+      "opens": 320,
+      "sec": 6400.7,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.22,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2081,
+      "taskSeconds": 1594.04
+    },
+    {
+      "opens": 330,
+      "sec": 6600.7,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.34,
+      "documents": 64,
+      "nodes": 27985,
+      "listeners": 2089,
+      "taskSeconds": 1630.4
+    },
+    {
+      "opens": 340,
+      "sec": 6800.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.25,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2081,
+      "taskSeconds": 1663.93
+    },
+    {
+      "opens": 350,
+      "sec": 7000.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.25,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2080,
+      "taskSeconds": 1701.76
+    },
+    {
+      "opens": 360,
+      "sec": 7200.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.44,
+      "documents": 63,
+      "nodes": 27981,
+      "listeners": 2080,
+      "taskSeconds": 1745.64
+    }
+  ],
+  "errors": []
+}

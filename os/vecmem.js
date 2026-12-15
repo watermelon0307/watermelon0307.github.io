@@ -543,12 +543,32 @@
   // 不在了的一律拿掉；新的只在開著、而且不是剛按過「清除」的時候補進來
   // （按了「清除」之後，記憶館只是看看不會又自己長回來；下一次聊天、搜尋或重建才會再收）
   var syncing = Object.create(null), HOLD = Object.create(null);
+  // Invalidate in-flight recall before returning to the editor. A previously
+  // cleared index stays cleared. Subsequent searches join only a fresh sync.
+  function changed(cid,retired=[]) {
+    const session=APP;
+    if(!cid||!session)return;
+    cancelBuild(cid);
+    delete LAST[cid];
+    delete syncing[cid];
+    if(retired.length){
+      const keys=retired.map(id=>key(cid,'mem',id));
+      for(const k of keys)if(queue[cid])delete queue[cid][k];
+      delKeys(cid,keys).catch(()=>{});
+    }
+    if(CACHE[cid]&&!HOLD[cid]&&allowed(cid)) {
+      const rev=revision(cid);
+      const sync=()=>APP===session&&rev===revision(cid)&&syncMem(cid,false);
+      const tasks=W?.WarmthTasks;
+      (tasks?tasks.run(sync,{owner:session,key:'mem:'+cid+':'+rev,priority:3,disposable:true}):Promise.resolve().then(sync)).catch(()=>{});
+    }
+  }
   function syncMem(cid, force) {
     if (force) delete HOLD[cid];
     if (syncing[cid]) return syncing[cid];
     const session=APP, version=revision(cid), pool=syncing;
     const valid=()=>APP===session && revision(cid)===version && !HOLD[cid];
-    syncing[cid] = Promise.all([load(cid), activeMems(cid)]).then(function (r) {
+    const pending=syncing[cid] = Promise.all([load(cid), activeMems(cid)]).then(function (r) {
       if (!valid()) return {added:0,dropped:0};
       var m = r[0], mems = r[1], want = {}, add2 = [], drop = [];
       var ok2 = allowed(cid) && !HOLD[cid];
@@ -565,7 +585,7 @@
         if (add2.length && valid()) fillApi(cid, add2.filter(function (x) { return !x.av; }),null,valid).catch(function () {});
         return { added: add2.length, dropped: drop.length };
       });
-    }).finally(()=>{delete pool[cid]});
+    }).finally(()=>{if(pool[cid]===pending)delete pool[cid]});
     return syncing[cid];
   }
 
@@ -633,9 +653,16 @@
     await tx('readwrite', function (store) { keys.forEach(function (k) { store.delete(k); }); });
     return true;
   }
-  function forget(type, id) {
+  function forget(type, id, onlyCharacter) {
     id = String(id || ''); if (!id) return Promise.resolve(0);
     var cid = null;
+    if (type==='msg' && typeof onlyCharacter==='string' && onlyCharacter) {
+      cancelBuild(onlyCharacter);
+      invalidateNote(onlyCharacter,[id]);
+      const k=key(onlyCharacter,type,id);
+      if(queue[onlyCharacter]) delete queue[onlyCharacter][k];
+      return delKeys(onlyCharacter,[k]).then(()=>1);
+    }
     if (APP && type === 'mem') { var r = q1('SELECT character_id FROM memories WHERE id = ?', id); cid = r ? String(r.character_id) : null; }
     var cids0 = null;
     if (APP && type === 'msg') { var r2 = q1('SELECT conversation_id FROM messages WHERE id = ?', id); cids0 = r2 ? convOwners(r2.conversation_id) : null; if (cids0 && cids0.length) cid = cids0[0]; else cids0 = null; }
@@ -950,7 +977,7 @@
 
   var api2 = {
     v: 1, D: D, TL: TL, TA: TA,
-    attach: attach, note: note, forget: forget, forgetMemories: forgetMemories, clear: clear,
+    attach: attach, note: note, changed:changed, forget: forget, forgetMemories: forgetMemories, clear: clear,
     enabled: enabled, setEnabled: setEnabled, allowed: allowed, cfg: cfg, setCfg: setCfg, source: source,
     count: count, pending: pending, rebuild: rebuild, cancel: cancelBuild, building: isBuilding, search: search, sync: syncMem, lastNote: lastNote, prune: prune,
     embedLocal: embedLocal, cos: cos, mix: mix, feats: feats, rankRecs: rankRecs, shares: shares,

@@ -230,10 +230,11 @@
 .mm-gen { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 20px 0; }
 
 /* ---------- 星圖 ---------- */
-.mm-starsv { position: absolute; inset: 0; padding: 0; overflow: hidden; }
-.mm-starsv .mm-stage { position: absolute; inset: 0; }
-.mm-starsv .mm-over { position: absolute; left: 0; right: 0; top: 74px; pointer-events: none; }
-.mm-starsv .mm-over > * { pointer-events: auto; }
+.mm-starsv { position: absolute; inset: 0; padding: 74px 0 0; overflow: hidden; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.mm-starsv .mm-stage { position: relative; grid-row: 2; background: #090e19; min-height: 0; }
+.mm-starsv .mm-over { position: relative; grid-row: 1; padding-bottom: 6px; }
+.mm-starsv .mm-legend { background: var(--bg); }
+.mm-starsv .mm-empty { color: #e8edf6; pointer-events: none; }
 .mm-legend { position: absolute; left: 14px; right: 14px; bottom: 16px; padding: 12px 14px; border-radius: 18px; background: var(--glass2); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: inset 0 0 0 1px var(--line); }
 .mm-legend summary { list-style: none; display: flex; align-items: center; justify-content: space-between; font: 500 10.5px var(--mono); letter-spacing: .2em; color: var(--sub); cursor: pointer; }
 .mm-legend summary::-webkit-details-marker { display: none; }
@@ -329,7 +330,25 @@ html[data-mm3d^="lite"] .mm-only3d { display: none; }
 .mm-shelfb.on b { color: var(--ink); }
 .mm-shelfb.on small { color: var(--glow); }
 .mm-shelfb.dim { opacity: .5; }
-.mm-shelf.no3d { height: 58px; }
+.mm-shelf.no3d { height: 94px; }
+/* Show the six material swatches immediately, even when WebGL or a model is unavailable. */
+.mm-shelf:not(:has(.mm3d-host.on)) .mm-shelfb::before {
+  content: ""; width: 29px; height: 36px; margin-bottom: auto; margin-top: auto;
+  background: linear-gradient(130deg, #fff9, transparent 42%), conic-gradient(from 10deg at 46% 36%, var(--gem), #fff9, var(--gem), #27365755, var(--gem));
+  box-shadow: inset 2px 2px 6px #fff6, inset -3px -4px 8px #1924424d, 0 0 12px -3px var(--gem);
+  border-radius: 48% 48% 38% 38%;
+}
+.mm-shelfb[data-v=crystal] { --gem: #92bff0; }
+.mm-shelfb[data-v=crystal]::before { clip-path: polygon(40% 0, 89% 22%, 100% 68%, 54% 100%, 6% 73%, 14% 25%); }
+.mm-shelfb[data-v=amber] { --gem: #edb164; }
+.mm-shelfb[data-v=iris] { --gem: #bb9de9; }
+.mm-shelfb[data-v=iris]::before { clip-path: polygon(50% 0, 100% 42%, 50% 100%, 0 42%); }
+.mm-shelfb[data-v=fog] { --gem: #9fc6c7; }
+.mm-shelfb[data-v=fog]::before { transform: rotate(18deg) scaleY(.86); }
+.mm-shelfb[data-v=film] { --gem: #f4bdc7; }
+.mm-shelfb[data-v=film]::before { clip-path: polygon(12% 6%,88% 6%,88% 94%,12% 94%); }
+.mm-shelfb[data-v=obsidian] { --gem: #575779; }
+.mm-shelfb[data-v=obsidian]::before { clip-path: polygon(50% 0, 93% 23%, 100% 80%, 58% 99%, 0 76%, 12% 24%); }
 .mm-shelfnote { margin: 10px 20px 0; font-size: 12px; color: var(--sub); display: flex; align-items: baseline; gap: 4px; }
 .mm-shelfnote b { color: var(--ink); font-weight: 500; }
 .mm-shelfnote .mm-link { margin-left: auto; }
@@ -378,3 +397,23 @@ html[data-mm3d^="lite"] .mm-only3d { display: none; }
 .mv-last small { display: block; margin-bottom: 4px; font-size: 11px; letter-spacing: .08em; color: var(--dim); }
 .mv-last p { margin: 2px 0; font-size: 12.5px; line-height: 1.7; color: var(--sub); overflow-wrap: anywhere; }
 .mv-tip { margin: 6px 0 12px; font-size: 11.5px; line-height: 1.75; color: var(--dim); }
+
+/* 貼近搜尋列的鍵盤分頁，留出頂端導覽位置。 */
+#mm-results, #mm-archived, #mm-pending, .mm-tl, .mm-film { scroll-margin-top: 144px; }
+.mm-pager { display: flex; align-items: center; justify-content: center; gap: clamp(6px, 3vw, 14px); padding: 10px 8px; }
+.mm-pager span { color: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mm-pager .mm-btn { min-height: 36px; padding-inline: 12px; }
+.mm-pager .mm-btn:disabled { opacity: .45; cursor: default; }
+.mm-pager button:focus-visible, .mm-ex:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mm-starsv .mm-pager { pointer-events: none; padding-top: 0; }
+.mm-starsv .mm-pager button { pointer-events: auto; }
+
+/* The name remains available when the portrait is missing, offline or still decoding. */
+.mm-av, .mm-face { position: relative; border-radius: 50%; overflow: hidden; isolation: isolate; }
+.mm-face { width: 40px; height: 40px; flex: none; }
+.mm-av::before, .mm-face::before { content: attr(data-initial); position: absolute; inset: 0; display: grid; place-items: center; font: 600 16px/1 var(--serif); color: var(--ink); background: linear-gradient(145deg,var(--bg),var(--line2)); }
+.mm-av img, .mm-face img { position: relative; display: block; background: var(--bg); }
+#mroot .mm-av img:not([src]), #mroot .mm-face img:not([src]) { display: none; }
+.mm-portrait .fr .mm-face { display: block; width: 100%; height: 100%; border-radius: 36px 36px 9px 9px; }
+.mm-portrait .fr .mm-face::before { font-size: 28px; }
+.mm-other .mm-face { width: 28px; height: 28px; }

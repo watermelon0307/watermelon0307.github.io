@@ -12818,14 +12818,23 @@ CREATE TABLE IF NOT EXISTS npc_state (
   npc_id TEXT PRIMARY KEY, affinity INTEGER NOT NULL DEFAULT 0, met INTEGER NOT NULL DEFAULT 0,
   flags TEXT NOT NULL DEFAULT '{}', last_seen_day INTEGER, updated_at INTEGER NOT NULL DEFAULT 0
 );
-`, QCA = [["posts", "images", "TEXT NOT NULL DEFAULT '[]'"], ["memories", "card", "TEXT"], ["rules", "source", "TEXT NOT NULL DEFAULT 'user'"], ["memories", "valence", "REAL"], ["memories", "arousal", "REAL"], ["memories", "why", "TEXT"], ["memories", "resolved_at", "INTEGER"], ["memories", "flash_at", "INTEGER"], ["usage", "cache_read_tokens", "INTEGER NOT NULL DEFAULT 0"], ["usage", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"], ["posts", "category", "TEXT"], ["posts", "club_id", "TEXT"], ["posts", "repost_of", "TEXT"], ["posts", "saved", "INTEGER NOT NULL DEFAULT 0"], ["posts", "shares", "INTEGER NOT NULL DEFAULT 0"], ["posts", "art", "TEXT"], ["neon_ledger", "currency", "TEXT NOT NULL DEFAULT 'free'"], ["memories", "source_quote", "TEXT"], ["memories", "fix_kind", "TEXT"], ["memories", "fix_quote", "TEXT"], ["memories", "fixed_at", "INTEGER"], ["unresolved", "importance", "INTEGER"], ["unresolved", "arousal", "REAL"], ["unresolved", "source_message_id", "TEXT"], ["memories", "kwords", "TEXT"]];
+`, QCA = [["memories", "superseded_by", "TEXT"], ["posts", "images", "TEXT NOT NULL DEFAULT '[]'"], ["memories", "card", "TEXT"], ["rules", "source", "TEXT NOT NULL DEFAULT 'user'"], ["memories", "valence", "REAL"], ["memories", "arousal", "REAL"], ["memories", "why", "TEXT"], ["memories", "resolved_at", "INTEGER"], ["memories", "flash_at", "INTEGER"], ["usage", "cache_read_tokens", "INTEGER NOT NULL DEFAULT 0"], ["usage", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"], ["posts", "category", "TEXT"], ["posts", "club_id", "TEXT"], ["posts", "repost_of", "TEXT"], ["posts", "saved", "INTEGER NOT NULL DEFAULT 0"], ["posts", "shares", "INTEGER NOT NULL DEFAULT 0"], ["posts", "art", "TEXT"], ["neon_ledger", "currency", "TEXT NOT NULL DEFAULT 'free'"], ["memories", "source_quote", "TEXT"], ["memories", "fix_kind", "TEXT"], ["memories", "fix_quote", "TEXT"], ["memories", "fixed_at", "INTEGER"], ["unresolved", "importance", "INTEGER"], ["unresolved", "arousal", "REAL"], ["unresolved", "source_message_id", "TEXT"], ["memories", "kwords", "TEXT"]];
 class dCA {
   raw;
   constructor(A) {
     A !== ":memory:" && Dn.mkdirSync(Xs.dirname(A)), this.raw = new FIA(A), this.raw.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = OFF; PRAGMA busy_timeout = 3000;"), this.raw.exec(ECA), this.migrate();
   }
   migrate() {
-    for (const [A, t, i] of QCA) this.all(`PRAGMA table_info(${A})`).map((s) => s.name).includes(t) || this.raw.exec(`ALTER TABLE ${A} ADD COLUMN ${t} ${i}`);
+    const tables = new Map();
+    for (const [table, column, declaration] of QCA) {
+      if (!tables.has(table)) tables.set(table,new Set(this.all(`PRAGMA table_info(${table})`).map(row=>row.name)));
+      const known=tables.get(table);
+      if (!known.has(column)) {
+        this.raw.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${declaration}`);
+        known.add(column);
+      }
+    }
+    this.raw.exec("CREATE INDEX IF NOT EXISTS idx_memories_versions ON memories(character_id,superseded_by) WHERE superseded_by IS NOT NULL");
   }
   all(A, ...t) {
     const measure = window.ywMeasureSQL;
@@ -26171,8 +26180,22 @@ function ywMemPut(e, A, t, i) {
 const ywTidyPlans = new Map(), ywTidyKinds = { event: "事件", fact: "事實", preference: "喜好", promise: "約定" };
 const ywTidyDict = [["寶可夢", ["抓寶", "寶可夢GO"]], ["貓", ["貓咪", "主子"]], ["狗", ["狗狗", "毛孩"]], ["期末考", ["考試", "期末"]], ["考試", ["考試週"]], ["吉他", ["練琴", "彈吉他"]], ["咖啡", ["拿鐵", "咖啡廳"]], ["綠茶", ["手搖", "飲料"]], ["聖誕節", ["耶誕", "過節"]], ["生日", ["慶生"]], ["媽媽", ["家人", "老媽"]], ["搬家", ["搬去", "新家"]], ["面試", ["找工作"]], ["健身", ["運動", "重訓"]]];
 const ywTidyDone = /已經|考完|結束|出院|搞定|過了|解決|完成|拿到|順利|放榜|有結果|做完|去過了/;
+function ywMemLocal(cid) {
+  // This optional device-local lock supplements character and account checks.
+  try { return JSON.parse(globalThis.localStorage?.getItem("warmth.mem.meta."+cid)||"{}") || {}; }
+  catch { throw new ZE("讀不到本機記憶鎖定狀態，請稍後重試"); }
+}
+function ywMemStale(m,original) {
+  return !!original && ["content","state","kind","importance","resolved","pinned"].some(k=>
+    Object.hasOwn(original,k) && original[k]!==m[k]);
+}
 function ywTidyCands(e, cid) {
-  const mems = Kl(e, cid).filter((m) => Of(m.kind) && !m.card && m.kind !== "milestone" && m.state !== "待你同意").slice(0, 80), loops = pc(e, cid).slice(0, 30);
+  const locked = ywMemLocal(cid).locks || {};
+  const mems = e.db.all(`SELECT * FROM memories WHERE character_id=? AND retracted_at IS NULL
+    AND (card IS NULL OR card='null') AND trim(lower(kind)) NOT IN ('dream','milestone') AND coalesce(state,'')<>'待你同意'
+    AND id NOT IN (SELECT key FROM json_each(?) WHERE value)
+    ORDER BY pinned DESC,created_at DESC LIMIT 80`,cid,JSON.stringify(locked)).map(ec);
+  const loops=pc(e,cid).slice(0,30);
   return { mems, loops, mref: new Map(mems.map((m, k) => [`m${k + 1}`, m])), uref: new Map(loops.map((u, k) => [`u${k + 1}`, u])) };
 }
 function ywTidyCut(t, n) {
@@ -26275,6 +26298,7 @@ function ywTidyView(C, items) {
 async function ywTidyPlan(e, cid) {
   const ch = zA(e.db, cid);
   if (!ch) throw new ZE("找不到這位角色");
+  const owner=ywSessionOwner(), db=e.db;
   const C = ywTidyCands(e, cid), B = e.llm.get({ characterId: cid }), mock = !B || B.name === "mock";
   let raw = [];
   if (C.mems.length || C.loops.length) {
@@ -26292,53 +26316,75 @@ ${[...C.uref].map(([r, u]) => `- [${r}] ${ywTidyCut(u.content, 100)}（${Ye(new 
       raw = ywTidyFromAi(C, p);
     }
   }
+  if(owner!==ywSessionOwner()||db!==e.db)throw new ZE("帳號已切換，請重新整理");
   const items = ywTidyView(C, raw), planId = Ze("tp_");
   for (const [k, v] of ywTidyPlans) e.now().getTime() - v.at > 18e5 && ywTidyPlans.delete(k);
-  return ywTidyPlans.set(planId, { cid, items, at: e.now().getTime() }), { mock, planId, items };
+  while(ywTidyPlans.size>=24)ywTidyPlans.delete(ywTidyPlans.keys().next().value);
+  ywTidyPlans.set(planId, { cid, db, owner, items, at:e.now().getTime(),
+    originals:new Map(C.mems.map(m=>[m.id,m])), loops:new Map(C.loops.map(u=>[u.id,u.content])) });
+  return {mock,planId,items};
 }
 function ywTidyApply(e, cid, planId, accept) {
   const P = ywTidyPlans.get(String(planId || ""));
-  if (!P || P.cid !== cid) throw new ZE("這份建議過期了，重新整理一次");
+  if (!P || P.cid !== cid || P.owner!==ywSessionOwner() || P.db!==e.db || e.now().getTime()-P.at>18e5)
+    throw new ZE("這份建議過期了，重新整理一次");
+  const locks=ywMemLocal(cid).locks || {}, retired=[], replacements=[];
   const want = new Set(Array.isArray(accept) ? accept.map(String) : []), now = e.now().getTime(), done = [], skipped = [];
   const live = (id) => {
     const r = e.db.get("SELECT * FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL", id, cid);
-    return r ? ec(r) : null;
+    const m=r&&ec(r), before=P.originals.get(id);
+    return m && before && !locks[id] && !ywMemStale(m,before) && JSON.stringify(m.keys)===JSON.stringify(before.keys) ? m : null;
   };
   for (const it of P.items) {
     if (!want.has(it.id)) continue;
     try {
-      if (it.type === "tag") {
-        const m = live(it.mem);
-        if (!m) throw 0;
-        e.db.run("UPDATE memories SET kind = ? WHERE id = ?", it.to, m.id);
-      } else if (it.type === "keys") {
-        const m = live(it.mem);
-        if (!m) throw 0;
-        e.db.run("UPDATE memories SET kwords = ? WHERE id = ?", JSON.stringify([...new Set([...m.keys || [], ...it.keys])].slice(0, 8)), m.id);
-      } else if (it.type === "file" || it.type === "merge") {
-        const ms2 = it.mems.map(live);
-        if (ms2.some((m) => !m)) throw 0;
-        const last = [...ms2].sort((a, b) => b.createdAt - a.createdAt)[0], kind = it.type === "file" ? (ms2.every((m) => m.kind === "preference") ? "preference" : "fact") : last.kind;
-        const nw = $s(e, cid, { content: it.content, state: it.state || (it.type === "merge" ? last.state : ""), kind, importance: Math.max(...ms2.map((m) => m.importance)), pinned: ms2.some((m) => m.pinned), source: "user", at: last.createdAt });
-        if (!nw || !nw.id || nw.id === "mem_off") throw 0;
-        e.db.run("UPDATE memories SET kwords = ? WHERE id = ?", JSON.stringify([...new Set(ms2.flatMap((m) => m.keys || []))].slice(0, 8)), nw.id);
-        for (const m of ms2) e.db.run("UPDATE memories SET retracted_at = ?, superseded_by = ?, fix_kind = 'tidy', fixed_at = ? WHERE id = ?", now, nw.id, now, m.id), globalThis.YWVecMem?.forget?.("mem", m.id);
-      } else if (it.type === "resolve") {
-        if (it.loop) {
-          if (!e.db.get("SELECT id FROM unresolved WHERE id = ? AND character_id = ? AND closed_at IS NULL", it.loop, cid)) throw 0;
-          jm(e, it.loop);
-        } else {
+      const update=e.db.tx(()=>{
+        if (it.type === "tag") {
           const m = live(it.mem);
           if (!m) throw 0;
-          o$(e, m.id, true);
-        }
-      } else throw 0;
+          e.db.run("UPDATE memories SET kind = ? WHERE id = ?", it.to, m.id);
+        } else if (it.type === "keys") {
+          const m = live(it.mem);
+          if (!m) throw 0;
+          e.db.run("UPDATE memories SET kwords = ? WHERE id = ?", JSON.stringify([...new Set([...m.keys || [], ...it.keys])].slice(0, 8)), m.id);
+        } else if (it.type === "file" || it.type === "merge") {
+          const ms2 = it.mems.map(live);
+          if (ms2.some((m) => !m)) throw 0;
+          const last = [...ms2].sort((a, b) => b.createdAt - a.createdAt)[0], kind = it.type === "file" ? (ms2.every((m) => m.kind === "preference") ? "preference" : "fact") : last.kind;
+          const nw = $s(e, cid, { content: it.content, state: it.state || (it.type === "merge" ? last.state : ""), kind, importance: Math.max(...ms2.map((m) => m.importance)), pinned: ms2.some((m) => m.pinned), source: "user", at: last.createdAt });
+          if (!nw || !nw.id || nw.id === "mem_off") throw 0;
+          e.db.run("UPDATE memories SET kwords = ? WHERE id = ?", JSON.stringify([...new Set(ms2.flatMap((m) => m.keys || []))].slice(0, 8)), nw.id);
+          for (const m of ms2) e.db.run("UPDATE memories SET retracted_at = ?, superseded_by = ?, fix_kind = 'tidy', fixed_at = ? WHERE id = ?", now, nw.id, now, m.id);
+          return {from:ms2.map(m=>m.id), to:nw.id};
+        } else if (it.type === "resolve") {
+          if (it.loop) {
+            if (!P.loops.has(it.loop) || e.db.get("SELECT content FROM unresolved WHERE id = ? AND character_id = ? AND closed_at IS NULL", it.loop, cid)?.content!==P.loops.get(it.loop)) throw 0;
+            jm(e, it.loop);
+          } else {
+            const m = live(it.mem);
+            if (!m) throw 0;
+            o$(e, m.id, true);
+          }
+        } else throw 0;
+        return null;
+      });
+      // The same proposal may contain both keyword and label edits on one row.
+      if (it.mem) {
+        const row=e.db.get("SELECT * FROM memories WHERE id=? AND character_id=?",it.mem,cid);
+        if(row)P.originals.set(it.mem,ec(row));
+      }
+      if (update) {
+        retired.push(...update.from);
+        replacements.push(update);
+      }
       done.push(it.id);
     } catch (x) {
       x && console.warn("[tidy]", x && x.message), skipped.push(it.id);
     }
   }
-  return ywTidyPlans.delete(String(planId)), done.length && e.bus.publish({ type: "refresh", scope: "memories" }), { done: done.length, skipped };
+  ywTidyPlans.delete(String(planId));
+  if(done.length)ywMemoryChanged(e,cid,retired);
+  return {done:done.length,skipped,replacements};
 }
 function ywClearDirectEpisodes(db, id) {
   for (const row of db.all("SELECT id FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([id]))) {
@@ -26357,19 +26403,22 @@ function ywMemHard(e, id, owner) {
     ) SELECT * FROM versions`, id, owner, owner);
     for (const row of rows) e.db.run("DELETE FROM memories WHERE id = ? AND character_id = ?", row.id, owner);
     ywPMForget(e, owner, [...new Set(rows.map(r => r.content).filter(Boolean))]);
-    if (rows.length) ywMemForgetSrc(e, rows.map(r => r.source_message_id));
+    if (rows.length) ywMemForgetSrc(e, rows.map(r => r.source_message_id), owner);
     return rows.map(r => r.id);
   });
 }
 // 永久刪除（忘記）一條記憶時，它出處的那則訊息也不再被「想起」（12/14）：
 // 從向量記憶刪掉那則訊息、標成「不納入記憶」（forgot），TA 不會再從語意檢索或引用裡翻出來。
 // 訊息本身留在聊天裡（那是你自己的對話）；訊息選單可以「恢復記憶使用」。
-function ywMemForgetSrc(e, srcIds) {
+function ywMemForgetSrc(e, srcIds, owner) {
   const now = e.now().getTime(), convs = new Set();
   for (const sid of [...new Set(srcIds.filter(Boolean).map(String))]) {
     try {
-      globalThis.YWVecMem?.forget?.("msg", sid);
-      const m = e.db.get("SELECT conversation_id, meta FROM messages WHERE id = ?", sid);
+      const m=e.db.get(`SELECT m.conversation_id,m.meta FROM messages m JOIN conversations c ON c.id=m.conversation_id
+        WHERE m.id=? AND EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(c.members) THEN c.members ELSE '[]' END) WHERE value=?)`,sid,owner);
+      // A missing source can still have an IndexedDB vector. If the row
+      // belongs elsewhere, drop only a stale entry in this character's index.
+      globalThis.YWVecMem?.forget?.("msg",sid,m?undefined:owner)?.catch?.(()=>{});
       if (!m) continue;
       const meta = st(m.meta, {}) || {};
       if (!meta.noMem) e.db.run("UPDATE messages SET meta = ? WHERE id = ?", JSON.stringify({ ...meta, noMem: now, forgot: true }), sid), convs.add(m.conversation_id);
@@ -26415,37 +26464,72 @@ function K3(e, A, t, i) {
 function o$(e, A, t) {
   e.db.run("UPDATE memories SET resolved_at = ? WHERE id = ?", t ? e.now().getTime() : null, A);
 }
-function r$(e, A) {
-  const t = e.db.get("SELECT * FROM memories WHERE id = ?", A);
-  if (!t) return null;
-  const i = ec(t);
-  let n = null;
-  if (i.sourceMessageId) {
-    const I = e.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", i.sourceMessageId);
-    if (I) {
-      const C = ea(I), B = C.kind === "image" ? C.meta.caption ? `[圖片] ${C.meta.caption}` : "[圖片]" : C.meta.recalled ? "（已撤回的訊息）" : C.content;
-      n = { messageId: C.id, conversationId: C.conversationId, text: B.replace(/\s+/g, " ").slice(0, 120), sender: C.sender, at: C.createdAt, quote: i.sourceQuote };
-    }
-  }
-  !n && i.sourceQuote && (n = { messageId: null, conversationId: null, text: i.sourceQuote, sender: "user", at: i.createdAt, quote: i.sourceQuote, gone: true });
-  const s = [];
-  let a = A;
-  for (let I = 0; I < 10; I++) {
-    const C = e.db.get("SELECT * FROM memories WHERE superseded_by = ? ORDER BY created_at DESC LIMIT 1", a);
-    if (!C) break;
-    const B = ec(C);
-    s.unshift(B), a = B.id;
-  }
-  const r = e.db.get("SELECT superseded_by FROM memories WHERE id = ?", A)?.superseded_by, g = r ? e.db.get("SELECT * FROM memories WHERE id = ?", r) : null;
-  return { memory: i, source: n, previous: s, supersededBy: g ? ec(g) : null };
+// A merge can have several parents. UNION terminates even if a malformed
+// import contains a cycle. Never traverse a link into a different character.
+const ywMemoryHistory=`WITH RECURSIVE parents(id) AS (
+  SELECT id FROM memories WHERE character_id=? AND superseded_by=?
+  UNION
+  SELECT m.id FROM memories m JOIN parents p ON p.id=m.superseded_by WHERE m.character_id=?
+) SELECT m.* FROM parents p JOIN memories m ON m.id=p.id WHERE m.id<>?`;
+function ywPriorMem(e,m,id) {
+  return e.db.get(ywMemoryHistory+" AND m.id=? AND m.retracted_at IS NOT NULL",
+    m.characterId,m.id,m.characterId,m.id,id);
 }
-function g$(e, A, t, i) {
+function r$(e, A, characterId, beforeId) {
+  const t=e.db.get("SELECT * FROM memories WHERE id = ?",A);
+  if(!t||characterId!==undefined&&characterId!==t.character_id)return null;
+  const i=ec(t);
+  let source=null;
+  if(i.sourceMessageId) {
+    const row=e.db.get(`SELECT m.* FROM messages m JOIN conversations c ON c.id=m.conversation_id
+      LEFT JOIN turns v ON v.id=m.turn_id
+      WHERE m.id=? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant=v.active_variant)
+        AND EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(c.members) THEN c.members ELSE '[]' END) WHERE value=?)`,i.sourceMessageId,i.characterId);
+    if(row){
+      const m=ea(row);
+      if(!m.meta?.recalled&&!m.meta?.visit&&!m.meta?.forgot&&!m.meta?.noMem) {
+        const full=ywQText(m).replace(/\s+/g," ").trim();
+        source={messageId:m.id,conversationId:m.conversationId,text:full.slice(0,120),
+          sender:m.sender,at:m.createdAt,quote:i.sourceQuote&&full.includes(i.sourceQuote)?i.sourceQuote:null};
+      }
+    }
+  } else if(i.sourceQuote)source={messageId:null,conversationId:null,text:i.sourceQuote,sender:"user",at:i.createdAt,quote:i.sourceQuote,gone:true};
+  const cursor=beforeId&&ywPriorMem(e,i,beforeId);
+  if(beforeId&&!cursor)return null;
+  const previous=e.db.all(ywMemoryHistory+" AND m.retracted_at IS NOT NULL"+
+    (cursor?" AND (coalesce(m.fixed_at,0),m.created_at,m.id)<(?,?,?)":"")+
+    " ORDER BY coalesce(m.fixed_at,0) DESC, m.created_at DESC, m.id DESC LIMIT 51",
+    i.characterId,A,i.characterId,A,...(cursor?[cursor.fixed_at??0,cursor.created_at,cursor.id]:[]));
+  const next=i.supersededBy&&e.db.get("SELECT * FROM memories WHERE id=? AND character_id=?",i.supersededBy,i.characterId);
+  return {memory:i,source,previous:previous.slice(0,50).reverse().map(ec),hasMore:previous.length>50,supersededBy:next?ec(next):null};
+}
+function g$(e, A, t, i, importance, prior, other) {
   const n = e.db.get("SELECT * FROM memories WHERE id = ?", A);
   if (!n) return null;
   const s = ec(n);
   if (!Of(s.kind)) throw new ZE("這一條是夢，夢不會寫成真的記憶，所以不能更正；不想留著可以刪掉，真的發生過的事請另外新增一條記憶");
-  const a = $s(e, s.characterId, { content: t, state: i, importance: s.importance, kind: s.kind, source: "user", pinned: s.pinned });
-  return e.db.run("UPDATE memories SET retracted_at = ?, superseded_by = ?, fix_kind = 'user', fixed_at = ? WHERE id = ?", e.now().getTime(), a.id, e.now().getTime(), A), ywMindStale(e, s.characterId, s.content, a.content), a;
+  const original=prior||n, now=e.now().getTime();
+  const restore=!!prior&&t===prior.content&&i===(prior.state??"");
+  const next=$s(e,s.characterId,{content:t,state:i,importance:importance??original.importance,
+    kind:original.kind,source:"user",pinned:s.pinned||other?.pinned});
+  e.db.run("UPDATE memories SET hits=?, last_hit_at=?, resolved_at=?, kwords=? WHERE id=?",
+    n.hits+(other?.hits||0),n.last_hit_at,other&&!other.resolved?null:original.resolved_at,
+    other?JSON.stringify([...new Set([...s.keys,...other.keys])].slice(0,8)):restore?prior.kwords:"[]",next.id);
+  e.db.run("UPDATE memories SET retracted_at=?, superseded_by=?, fix_kind=?, fixed_at=? WHERE id=?",
+    now,next.id,other?"tidy":restore?"restore":"user",now,A);
+  if(other) {
+    e.db.run("UPDATE memories SET retracted_at=?, superseded_by=?, fix_kind='tidy', fixed_at=? WHERE id=?",
+      now,next.id,now,other.id);
+    ywMindStale(e,s.characterId,other.content,next.content);
+  }
+  ywMindStale(e,s.characterId,s.content,next.content);
+  return ec(e.db.get("SELECT * FROM memories WHERE id=?",next.id));
+}
+function ywMemoryChanged(e,cid,retired=[]) {
+  if(ywPMLast?.id===cid)ywPMLast=null;
+  if(ywMemLast?.id===cid)ywMemLast=null;
+  try {globalThis.YWVecMem?.changed?.(cid,retired);} catch {console.warn("[memory] 索引稍後重建");}
+  try {e.bus.publish({type:"memory_change",characterId:cid});} catch {console.warn("[memory] 需要重新整理");}
 }
 function l$(e, A) {
   e.db.run("UPDATE memories SET retracted_at = ? WHERE id = ?", e.now().getTime(), A);
@@ -38227,7 +38311,7 @@ function ywPick(e, A, actors, text, roster, mode, options) {
 }
 
 const ywGroupQueues=new WeakMap();
-function ywGroupOwner(){
+function ywSessionOwner(){
   try {return JSON.stringify([JSON.parse(globalThis.localStorage.getItem("yowen_session")||"{}")?.id||"",globalThis.YWIdn?.scope||""]);}
   catch {return "";}
 }
@@ -38236,10 +38320,10 @@ function ywGroupOwner(){
 async function bQ(e,A,t,i={}) {
   let queues=ywGroupQueues.get(e);
   if(!queues)ywGroupQueues.set(e,queues=new Map());
-  const previous=queues.get(A.id),ctrl=ywReg(null,A.id),owner=ywGroupOwner();
+  const previous=queues.get(A.id),ctrl=ywReg(null,A.id),owner=ywSessionOwner();
   const pending=(async()=>{
     if(previous)await previous.catch(()=>{});
-    if(ctrl.signal.aborted||owner!==ywGroupOwner())return [];
+    if(ctrl.signal.aborted||owner!==ywSessionOwner())return [];
     const current=Xn(e.db,A.id);
     if(!current)return [];
     return ywGroupTurn(e,current,i,ctrl,owner);
@@ -38320,7 +38404,7 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
   const lastUser=[...history].reverse().find(m=>m.sender==="user");
   const text=lastUser?.content||"",crisis=!!lastUser?.meta?.crisis&&!options.directorNote;
   const engine=await import("./os/group-turns.mjs");
-  if(signal.aborted||owner!==ywGroupOwner())return [];
+  if(signal.aborted||owner!==ywSessionOwner())return [];
   const roster=engine.roster(listed,cfg.nicknames,user);
   const {mode,limit}=engine.strategy(cfg,provider,options.directorNote||crisis);
   const picks=ywPick(e,A,actors,text,roster,mode,options);
@@ -38336,7 +38420,7 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
     e.bus.publish({type:"typing",conversationId:A.id,sender:id,on});
   };
   const current=(id)=>{
-    if(owner!==ywGroupOwner())return false;
+    if(owner!==ywSessionOwner())return false;
     const row=Xn(e.db,A.id);
     if(!row||Number(row.settings?.sealAt||0)!==Number(cfg.sealAt||0))return false;
     if(e.db.get("SELECT active_variant FROM turns WHERE id=? AND conversation_id=?",turn,A.id)?.active_variant!==variant)return false;
@@ -44008,8 +44092,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     } catch {
       return c.json({ error: "清空失敗" }, 500);
     }
-    if (ywPMLast?.id === id) ywPMLast = null;
-    if (ywMemLast?.id === id) ywMemLast = null;
+    ywMemoryChanged(A,id);
     let indexed = false;
     try { indexed = await globalThis.YWVecMem.forgetMemories(id, ids); } catch {}
     return c.json({ ok: true, deleted: ids.length, indexed });
@@ -44031,40 +44114,91 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/characters/:id/memories", async (c) => {
     const E = await c.req.json();
     try {
-      return c.json($s(A, c.req.param("id"), { ...E, source: E.source === "chat" ? "chat" : "user" }));   // source:"chat"：TA 在聊天裡用「餘溫記憶」memory.add 記的（os/mcp.js），照「從對話記下」算、也照長期記憶開關
+      const cid=c.req.param("id");
+      if(!zA(A.db,cid))return c.json({error:"找不到角色"},404);
+      if(typeof E.content!=="string"||!E.content.trim())return c.json({error:"請填寫記憶內容"},400);
+      if(typeof E.importance==="string"&&/^[1-5]$/.test(E.importance)) E.importance=Number(E.importance);
+      if(E.importance!==undefined&&(!Number.isInteger(E.importance)||E.importance<1||E.importance>5))
+        return c.json({error:"重要程度應為 1 到 5"},400);
+      const added=$s(A,cid,{...E,source:E.source==="chat"?"chat":"user"});
+      if(added.id!=="mem_off")ywMemoryChanged(A,cid);
+      return c.json(added);   // source:"chat"：TA 在聊天裡用「餘溫記憶」memory.add 記的（os/mcp.js），照「從對話記下」算、也照長期記憶開關
     } catch (d) {
       if (d instanceof ZE) return c.json({ error: d.message }, 400);
       throw d;
     }
+  }), i.post("/api/characters/:id/memories/archive", async c=>{
+    // Only expire a deadline that still exists on this device. A newer lock
+    // or expiry in another window wins over the earlier scan.
+    const cid=c.req.param("id"), {ids}=await c.req.json();
+    if(!Array.isArray(ids)||!ids.length||ids.length>200||!ids.every(id=>typeof id==="string"))
+      return c.json({error:"請選擇 1 到 200 段到期記憶"},400);
+    const mt=ywMemLocal(cid), now=Date.now();
+    const due=ids.filter(id=>!mt.locks?.[id]&&mt.exp?.[id]>0&&mt.exp[id]<=now);
+    const archived=A.db.tx(()=>{
+      const rows=A.db.all(`SELECT id FROM memories WHERE character_id=? AND retracted_at IS NULL
+        AND id IN (SELECT value FROM json_each(?))`,cid,JSON.stringify(due)).map(r=>r.id);
+      if(rows.length)A.db.run(`UPDATE memories SET retracted_at=? WHERE character_id=? AND retracted_at IS NULL
+        AND id IN (SELECT value FROM json_each(?))`,now,cid,JSON.stringify(rows));
+      return rows;
+    });
+    if(archived.length)ywMemoryChanged(A,cid,archived);
+    return c.json({archived});
   }), i.put("/api/memories/:id", async (c) => {
     const E = await c.req.json();
     const id = c.req.param("id");
     try {
-      return A.db.tx(() => {
-        const current = A.db.get("SELECT character_id, retracted_at, superseded_by, content, state FROM memories WHERE id = ?", id);
-        if (!current || (E.characterId !== undefined && E.characterId !== current.character_id))
-          return c.json({error:"找不到記憶"}, 404);
-        if (E.content !== undefined) {
-          if (current.retracted_at != null || current.superseded_by ||
-              (E.original && (E.original.content !== current.content || E.original.state !== (current.state || ""))))
-            return c.json({error:"記憶已變動，請保留修改並重新核對最新版本"}, 409);
-          if (typeof E.content !== "string" || !E.content.trim()) return c.json({error:"請填寫記憶內容"}, 400);
+      const result=A.db.tx(()=>{
+        const row=A.db.get("SELECT * FROM memories WHERE id=?",id);
+        if(!row||E.characterId!==undefined&&E.characterId!==row.character_id)
+          return {status:404,error:"找不到記憶"};
+        const current=ec(row), original=E.original;
+        if(current.retracted||current.supersededBy||!Of(current.kind)||ywMemStale(current,original))
+          return {status:409,error:"記憶已變動，請保留修改並重新核對最新版本"};
+        if(E.importance!==undefined&&(!Number.isInteger(E.importance)||E.importance<1||E.importance>5))
+          return {status:400,error:"重要程度應為 1 到 5"};
+        if(E.content!==undefined&&(typeof E.content!=="string"||!E.content.trim()||E.content.length>500))
+          return {status:400,error:"記憶內容請填寫 1 到 500 字"};
+        if(E.state!==undefined&&(typeof E.state!=="string"||E.state.length>200))
+          return {status:400,error:"記憶狀態請填寫 200 字以內"};
+        const locks=ywMemLocal(current.characterId).locks||{};
+        if(locks[id])return {status:409,error:"請先解除本機鎖定"};
+        let other=null;
+        if(E.mergeId!==undefined) {
+          const row=typeof E.mergeId==="string"&&A.db.get("SELECT * FROM memories WHERE id=? AND character_id=? AND retracted_at IS NULL",E.mergeId,current.characterId);
+          other=row&&ec(row);
+          if(!other || E.fromVersion!==undefined || other.id===id || !E.content || !E.mergeOriginal ||
+              [current,other].some(m=>!Of(m.kind)||m.card||m.kind==="milestone"||m.state==="待你同意"||m.supersededBy||locks[m.id]) ||
+              ywMemStale(other,E.mergeOriginal))
+            return {status:409,error:"合併來源已更動或鎖定，請重新選擇"};
         }
-        if (E.pinned !== undefined) I$(A, id, E.pinned);
-        if (E.resolved !== undefined) o$(A, id, !!E.resolved);
-        return c.json(E.content === undefined ? {ok:true} : g$(A, id, E.content, E.state ?? ""));
+        const prior=typeof E.fromVersion==="string"&&ywPriorMem(A,current,E.fromVersion);
+        if(E.fromVersion!==undefined&&(!prior||!Of(prior.kind)||prior.state==="待你同意"))
+          return {status:409,error:"這個歷史版本已失效，請重新核對"};
+        if(E.pinned!==undefined)I$(A,id,E.pinned);
+        if(E.resolved!==undefined)o$(A,id,!!E.resolved);
+        const text=E.content?.trim()??prior?.content??current.content;
+        const state=E.state??prior?.state??current.state;
+        if(prior||other||text!==current.content||state!==current.state)
+          return g$(A,id,text,state,E.importance,prior,other);
+        if(E.importance!==undefined)A.db.run("UPDATE memories SET importance=? WHERE id=?",E.importance,id);
+        return {...ec(A.db.get("SELECT * FROM memories WHERE id=?",id)),ok:true};
       });
+      if(result.status)return c.json({error:result.error},result.status);
+      ywMemoryChanged(A,result.characterId,id!==result.id?(E.mergeId?[id,E.mergeId]:[id]):[]);
+      return c.json(result);
     } catch (d) {
       if (d instanceof ZE) return c.json({ error: d.message }, 400);
       throw d;
     }
   }), i.get("/api/memories/:id/detail", (c) => {
-    const E = r$(A, c.req.param("id"));
+    const E = r$(A,c.req.param("id"),c.req.query("characterId"),c.req.query("before"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
   }), i.delete("/api/memories/:id", async (c) => {
     const id = c.req.param("id"), owner = A.db.get("SELECT character_id FROM memories WHERE id = ?", id)?.character_id;
     const expected = c.req.query("characterId");
     if (!owner || (expected !== undefined && expected !== owner)) return c.json({ error: "找不到記憶" }, 404);
+    if(ywMemLocal(owner).locks?.[id])return c.json({error:"請先解除本機鎖定"},409);
     let ids = [id], indexed = false;
     try {
       if (c.req.query("hard") === "1") ids = ywMemHard(A, id, owner);
@@ -44072,16 +44206,48 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     } catch {
       return c.json({ error: "記憶未更新" }, 500);
     }
-    if (ywPMLast?.id === owner) ywPMLast = null;
-    if (ywMemLast?.id === owner) ywMemLast = null;
+    ywMemoryChanged(A,owner);
     try { indexed = await globalThis.YWVecMem.forgetMemories(owner, ids); } catch {}
     return c.json({ ok: true, affected: ids.length, indexed });
+  }), i.post("/api/memories/:id/share",async c=>{
+    const id=c.req.param("id"), {characterId:cid,recipient,original,confirmed}=await c.req.json();
+    if(typeof cid!=="string")return c.json({error:"請指定來源角色"},400);
+    const src=A.db.get("SELECT * FROM memories WHERE id=? AND character_id=? AND retracted_at IS NULL",id,cid);
+    if(!src || src.superseded_by || src.state==="待你同意" || !Of(src.kind))
+      return c.json({error:"找不到可分享的記憶"},404);
+    if(confirmed!==true || zA(A.db,cid)?.data?.memoryPrefs?.share!==true || ywMemLocal(cid).locks?.[id])
+      return c.json({error:"記憶分享未獲授權，請檢查角色和本機鎖定設定"},403);
+    const dst=typeof recipient==="string"&&zA(A.db,recipient);
+    if(!dst || recipient===cid || dst.kind==="npc")return c.json({error:"請重新選擇接收角色"},400);
+    const m=ec(src);
+    if(!original || original.content!==m.content || ywMemStale(m,original))return c.json({error:"記憶已變更，請先核對要分享的內容"},409);
+    const kind=m.kind==="milestone"?"event":m.kind;
+    // A second confirmation after a dropped response must not duplicate a copy.
+    const duplicate=A.db.get(`SELECT id FROM memories WHERE character_id=? AND retracted_at IS NULL AND kind=? AND content=? AND coalesce(state,'')=? AND source='user' LIMIT 1`,
+      recipient,kind,m.content,m.state);
+    if(duplicate)return c.json({ok:true,duplicate:true});
+    try {
+      A.db.tx(()=>{
+        const added=$s(A,recipient,{source:"user",kind,content:m.content,state:m.state,importance:m.importance});
+        if(m.resolved)o$(A,added.id,true);
+      });
+    } catch(e) {
+      if(e instanceof ZE)return c.json({error:e.message},400);
+      throw e;
+    }
+    ywMemoryChanged(A,recipient);
+    return c.json({ok:true,duplicate:false});
   }), i.post("/api/memories/:id/restore", async (c) => {
-    const E = c.req.param("id"), d = A.db.get("SELECT * FROM memories WHERE id = ?", E);
-    if (!d) return c.json({ error: "not found" }, 404);
-    if (d.superseded_by) return c.json({ error: "這一條已經被更新過，取回最新的那一條就好" }, 400);
-    A.db.run("UPDATE memories SET retracted_at = NULL, state = CASE WHEN state = '待你同意' THEN '' ELSE state END WHERE id = ?", E);
-    return c.json(ec(A.db.get("SELECT * FROM memories WHERE id = ?", E)));
+    const E=c.req.param("id"), body=await c.req.json().catch(()=>null);
+    const d=A.db.get("SELECT * FROM memories WHERE id=?",E);
+    if(!d||body?.characterId!==undefined&&body.characterId!==d.character_id)return c.json({error:"找不到記憶"},404);
+    if(d.superseded_by||!Of(d.kind))return c.json({error:"請選擇可取回的最新版本"},409);
+    if(d.retracted_at!=null){
+      A.db.run("UPDATE memories SET retracted_at=NULL,state=CASE WHEN state='待你同意' THEN '' ELSE state END WHERE id=? AND character_id=? AND superseded_by IS NULL",E,d.character_id);
+      ywMemoryChanged(A,d.character_id);
+    }
+    const live=A.db.get("SELECT * FROM memories WHERE id=? AND character_id=? AND retracted_at IS NULL AND superseded_by IS NULL",E,d.character_id);
+    return live?c.json(ec(live)):c.json({error:"版本已變動，請重新核對"},409);
   }), i.post("/api/characters/:id/rules", async (c) => {
     const E = await c.req.json();
     return E.content?.trim() ? (bJ(A, E.global ? null : c.req.param("id"), E.content.trim()), c.json(KD(A, c.req.param("id")))) : c.json({ error: "空的規則" }, 400);

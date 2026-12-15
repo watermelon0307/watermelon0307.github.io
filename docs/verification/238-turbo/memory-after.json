@@ -1,0 +1,20 @@
+{
+  "n": 2000,
+  "baseline": false,
+  "mounted": 24,
+  "openTask": 71.7,
+  "openFrames": 128.8,
+  "samples": 10,
+  "filterTask": {
+    "p50": 0.2,
+    "p95": 1.9
+  },
+  "filterFrames": {
+    "p50": 72.4,
+    "p95": 167.1
+  },
+  "previous": [
+    "mem_test_0",
+    "mem_test_1"
+  ]
+}

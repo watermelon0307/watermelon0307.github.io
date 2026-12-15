@@ -125,7 +125,6 @@ function injectCss() {
   st.textContent = '.mm3d-host{position:absolute;inset:0;opacity:0;transition:opacity .7s cubic-bezier(.22,1,.36,1)}.mm3d-host.on{opacity:1}' +
     '.mm3d-host canvas{display:block;width:100%!important;height:100%!important;touch-action:none}' +
     '.mm-core .mm3d-host{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 20%,#000 74%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 20%,#000 74%,transparent 100%)}' +
-    '.mm-starsv .mm3d-host{-webkit-mask-image:linear-gradient(180deg,transparent 40px,#000 190px);mask-image:linear-gradient(180deg,transparent 40px,#000 190px)}' +
     '.mm-shelf .mm3d-host{pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 64%,transparent 96%);mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 64%,transparent 96%)}' +
     '.mm-stage .mm-fallback{transition:opacity .6s}.mm-stage .mm-fallback.out{opacity:0}' +
     '@media (prefers-reduced-motion:reduce){.mm3d-host{transition:none}}';
@@ -534,6 +533,20 @@ function gestures(R) {
 }
 
 /* ───────────────────────── 掛上去／拿下來 ───────────────────────── */
+function reveal(R, el) {
+  // A software renderer can keep the canvas hidden through shader compilation.
+  // Keep material swatches and the core visible until the renderer has real pixels.
+  const ready = R.stage.canvas.style.visibility === 'hidden' ? R.stage.warm() : Promise.resolve();
+  ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (R!==rt || R.host.parentNode!==el || !el.isConnected || R.stage.disposed) return;
+    R.host.classList.add('on');
+    const fb=el.querySelector('.mm-fallback');
+    if (fb) {
+      fb.classList.add('out');
+      fb.addEventListener('transitionend',()=>fb.remove(),{once:true});
+    }
+  })));
+}
 function attach(R, el, mode, graph, cb) {
   const first = !R.mode, modeChanged = R.mode !== mode;
   if (R.host.parentNode !== el) { el.appendChild(R.host); R.st.touched = false; }      // 換了一個新的 #mstage＝頁面重畫過，提示文字也是新的
@@ -544,7 +557,7 @@ function attach(R, el, mode, graph, cb) {
   if (shelfMode) {
     if (modeChanged) { R.mode = mode; R.shelfItems.forEach((it) => { it.s = 0; it.a = 0; }); }
     R.stage.resize(); R.stage.start(); R.stage.fps = 30;
-    requestAnimationFrame(() => requestAnimationFrame(() => R.host.classList.add('on')));
+    reveal(R,el);
     return;
   }
   if (modeChanged) {
@@ -557,30 +570,35 @@ function attach(R, el, mode, graph, cb) {
   const s2 = sig(graph);
   if (modeChanged || s2 !== R.sig) { R.trDone = false; setGraph(R, graph, mode, false); }
   R.stage.resize(); R.stage.start(); R.boost();
-  // 佔位的光球：等真的畫出一幀再淡掉
-  const fb = el.querySelector('.mm-fallback');
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    R.host.classList.add('on');
-    if (fb) { fb.classList.add('out'); setTimeout(() => { if (fb.parentNode) fb.remove(); }, 700); }
-  }));
+  reveal(R,el);
 }
 function mount(el, mode, graph, cb) {
   const my = ++seq; clearTimeout(idleT);
   last = { el, mode, graph, cb };
-  if (backend === 'lite') return mode === 'shelf' ? false : liteMount(my);
+  if (backend === 'lite') {
+    if (mode === 'shelf') { window.MM3DLite?.unmount(); return false; }
+    return liteMount(my);
+  }
   if (rt) { try { attach(rt, el, mode, graph, cb); return 'async'; } catch (e) { console.warn('[MM3D]', e); return toLite('attach') && 'async'; } }
   if (!building) building = build(el).then((R) => { rt = R; backend = 'w3d'; building = null; return R; }, (e) => { building = null; throw e; });
   building.then((R) => {
-    if (my !== seq || !last || !last.el.isConnected) { parkSoon(); return; }
+    // Older awaiters must never dispose a newer active scene.
+    if (my !== seq) {
+      if (!last || !last.el.isConnected) parkSoon();
+      return;
+    }
+    if (!last?.el.isConnected) { parkSoon(); return; }
+    clearTimeout(idleT);
     attach(R, last.el, last.mode, last.graph, last.cb);
   }).catch((e) => { console.warn('[MM3D] 改用輕量版：', e && e.message); if (backend !== 'lite') toLite('build'); });
   return 'async';
 }
 function parkSoon() { clearTimeout(idleT); idleT = setTimeout(destroy, IDLE_MS); }
 function unmount() {
-  seq++;
+  seq++; last = null;
   if (backend === 'lite') { if (window.MM3DLite) window.MM3DLite.unmount(); return; }
   if (!rt) return;
+  clearTimeout(rt.calmT);
   rt.stage.stop(); rt.host.classList.remove('on');
   if (rt.host.parentNode) rt.host.parentNode.removeChild(rt.host);
   parkSoon();

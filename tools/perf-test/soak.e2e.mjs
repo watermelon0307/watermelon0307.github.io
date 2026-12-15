@@ -64,7 +64,20 @@ try {
   }
   function report() {
     const group=(warm,k="ms")=>summary(nav.filter(x=>x.warm===warm).map(x=>x[k]));
-    const record={seconds:(Date.now()-started)/1000, opens:nav.length, cold:group(false), warm:group(true), warmInteractive:group(true,"interactive"),coldInteractive:group(false,"interactive"),samples,errors};
+    const byRoute={};
+    for (const route of routes) {
+      const rows=nav.filter(x=>x.route===route);
+      if (!rows.length) continue;
+      byRoute[route]={};
+      for(const type of ['cold','warm']){
+        const subset=rows.filter(x=>x.warm===(type==='warm'));
+        if(subset.length)byRoute[route][type]={
+          interactive:summary(subset.map(x=>x.interactive)),
+          complete:summary(subset.map(x=>x.ms))
+        };
+      }
+    }
+    const record={byRoute,seconds:(Date.now()-started)/1000, opens:nav.length, cold:group(false), warm:group(true), warmInteractive:group(true,"interactive"),coldInteractive:group(false,"interactive"),samples,errors};
     if (process.env.SOAK_OUT) writeFileSync(process.env.SOAK_OUT,JSON.stringify(record,null,2));
     return record;
   }
@@ -102,12 +115,12 @@ try {
           window.__interactive=Math.round(performance.now()-__navStart);
         return !document.querySelector('.wos-moving,.wos-slash') && __interactive!==null;
       },route);
-      nav.push(await page.evaluate(()=>{
+      nav.push(await page.evaluate(route=>{
         const doc=document.querySelector('.wos-win.top.ready iframe').contentDocument;
         const warm=__soakSeen.has(doc);
         __soakSeen.add(doc);
-        return {warm,ms:Math.round(performance.now()-__navStart),interactive:__interactive};
-      }));
+        return {route,warm,ms:Math.round(performance.now()-__navStart),interactive:__interactive};
+      },route));
       await page.evaluate(()=>WarmthOS.home());
       await page.waitForFunction(()=>WarmthOS.depth===0 && !document.querySelector('.wos-moving,.wos-slash'));
       const left=started+duration*(i+1)/opens-Date.now();

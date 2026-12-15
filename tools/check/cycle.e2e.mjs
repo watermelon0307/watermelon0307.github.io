@@ -72,6 +72,13 @@ try {
   await importFile({v:2,periods:[],days:{'2023-02-29':{note:'bad'}}});
   await page.waitForFunction(()=>document.getElementById('mtoast').textContent.includes('無法驗證'));
   assert.deepEqual(await data(),restored);
+  await page.evaluate(()=>{
+    localStorage.setItem('yowen_session',JSON.stringify({id:'changed-account'}));
+    document.dispatchEvent(new CustomEvent('yowen:authenticated',{detail:{id:'changed-account'}}));
+  });
+  assert.match(await by('#moon').textContent(),/帳號已切換/);
+  assert.equal(await page.evaluate(()=>Object.keys(MoonApp.S.db.days).length),0);
+  assert.deepEqual(await data(),restored);
   assert.deepEqual(errors,[]);
   console.log('月汐照片、私密摘要、離頁重新上鎖、加密備份、錯誤密碼、儲存不足、匯入復原通過');
 } finally { await browser.close(); srv.close(); }
