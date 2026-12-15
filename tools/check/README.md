@@ -39,6 +39,8 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 
 瀏覽器測試讀取本機檔案。正式站另用 `node tools/check/public-library.mjs` 比對每一部作品的公開設定集、網頁版本、主程式、索引與圖鑑檔案，並抽查最近新增作品的頭像。核對設定集時使用讀者實際取得的網址，保留未更新的檔名供重試。
 
+Pages 部署與公開圖鑑驗收同時啟動。先比對首頁、快取腳本與角色清單，三者均與提交一致才會讀設定集。每隔 25 秒重試，整體最多等 8 分 30 秒。結束前再核對這三份檔案，中途讀到其他版本會重驗整批。超時、缺檔或內容不同仍會讓驗收失敗。可離線執行 `node --test tools/check/library-release.test.mjs` 模擬延遲與版本切換。
+
 ### GitHub Actions
 
 `.github/workflows/check.yml`：每次推送（任何分支）和每個要合併到 main 的 PR 都會跑，有問題就是紅色 ✗，
