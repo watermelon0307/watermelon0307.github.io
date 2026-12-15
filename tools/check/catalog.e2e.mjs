@@ -127,8 +127,12 @@ try {
     await page.waitForSelector('#story h3');
     assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
     assert.match(await page.locator('.same-work').getAttribute('href'),/type=game&read=story/);
+    const sameEdition = page.locator('#bio .same-edition');
+    assert.equal(await sameEdition.count(),1,'遊戲角色須提供同版清單');
+    assert.equal(await sameEdition.getAttribute('href'),'?work=persona&type=game&read=story&edition=P5R');
     await page.locator('[data-read=all]').click();
     assert.doesNotMatch(await page.locator('.same-work').getAttribute('href'),/read=/);
+    assert.equal(await sameEdition.getAttribute('href'),'?work=persona&type=game&edition=P5R');
     await page.locator('#back').click();
     await page.locator('#reader').waitFor({state:'hidden'});
     assert(!new URL(page.url()).searchParams.has('read'));
@@ -140,6 +144,11 @@ try {
     await page.locator('#guard').click();
     assert.equal(await page.locator('.card-age,.tags').count(),0);
     assert(!await page.locator('.card').evaluateAll(links=>links.some(l=>l.getAttribute('aria-label').includes('年齡'))));
+    await page.locator('.card').first().click();
+    await page.waitForSelector('#protected');
+    assert.equal(await sameEdition.count(),0);
+    await page.locator('#back').click();
+    await page.locator('#reader').waitFor({state:'hidden'});
     await page.locator('#guard').click();
     await typeTab('anime').press('Enter');
     assert.deepEqual(await page.locator('.series h2').allTextContents(),showsByTitle);
@@ -483,6 +492,7 @@ try {
       await page.locator('.card').first().click();
       await view(group[0].name,Boolean(group[0].brief));
       assert.equal(await page.locator('#bio .edition-link').getAttribute('href'),origin+'/roles/?work='+book+'&world=1');
+      assert.equal(await sameEdition.count(),0);
       await page.keyboard.press('Escape');
       await page.locator('dialog').waitFor({state:'hidden'});
     }
@@ -721,8 +731,25 @@ try {
     for (const c of list.filter(c=>c.edition)) {
       await page.goto(origin + '/roles/?work='+c.book+'&edition='+c.edition+'&read=story#'+c.id);
       await checkExcerpt(c.name,c.edition);
+      const peers = games.filter(p=>p.book===c.book && p.edition===c.edition);
+      assert.equal(await sameEdition.innerText(),'只看 '+c.edition+' '+peers.length+' 位角色 ›');
+      assert.equal(await sameEdition.getAttribute('href'),'?work='+c.book+'&read=story&edition='+c.edition);
+      assert.equal(await page.locator('.same-work').getAttribute('href'),'?work='+c.book+'&read=story');
       if (['official_persona_ryoji','official_persona_akechi','official_dr_kyoko','official_dr_kaede'].includes(c.id)) {
         await shot('read-'+c.id.split('_').pop());
+      }
+      if (peers[0].id===c.id) {
+        // 從全系列跨到單一遊戲。結果只顯示這版角色，保持閱讀偏好且不自動展開劇透。
+        await page.goto(origin + '/roles/?work='+c.book+'&type=game&read=story#'+c.id);
+        await sameEdition.press('Enter');
+        await page.waitForSelector('.card');
+        assert.equal(new URL(page.url()).search,'?work='+c.book+'&type=game&read=story&edition='+c.edition);
+        assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),c.edition);
+        assert.equal(await page.locator('#world details[open]').count(),0);
+        assert.deepEqual(await page.locator('.card h2').allTextContents(),peers.map(p=>p.name));
+        if (c.edition==='DRV3') await shot('edition-DRV3');
+        await page.locator('.card').last().click();
+        await checkExcerpt(peers.at(-1).name,c.edition);
       }
     }
     console.log(width+'px 全部遊戲版角色直連、正文和年齡通過');

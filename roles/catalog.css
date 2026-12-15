@@ -77,8 +77,10 @@ nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bot
 #reading button[aria-pressed=true] { background: #304762; color: var(--gold); font-weight: 650 }
 #reading button:focus-visible { outline-offset: -2px }
 #reader.story-only #bio .tags { display: none }
-.same-work { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); font-size: 15px }
-.same-work:hover, .same-work:focus-visible { text-decoration: underline }
+.same-work, .same-edition { display: flex; width: fit-content; align-items: center; min-height: 44px; color: var(--gold); font-size: 15px }
+.same-edition { font-weight: 600 }
+.same-edition + .same-work { color: #bfddff }
+:is(.same-work, .same-edition):is(:hover, :focus-visible) { text-decoration: underline }
 #relations { margin-bottom: 22px; padding: 0 14px; background: #1c3047; border-radius: 12px }
 #relations summary { color: var(--gold); cursor: pointer; padding: 11px 0 }
 #people { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(236px,100%),1fr)); column-gap: 16px; padding-bottom: 6px }

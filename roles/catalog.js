@@ -35,9 +35,13 @@ function workHref(c) {
 }
 function setWorkLinks(c) {
   const sameWork = $('bio').querySelector('.same-work');
-  sameWork.href = workHref(c);
+  const href = workHref(c);
+  sameWork.href = href;
+  const version = c.edition ? '&edition=' + encodeURIComponent(c.edition) : '';
+  const sameEdition = $('bio').querySelector('.same-edition');
+  if (sameEdition) sameEdition.href = href + version;
   const world = $('bio').querySelector('.edition-link');
-  if (world) world.href = sameWork.href + (c.edition ? '&edition=' + encodeURIComponent(c.edition) : '') + '&world=1';
+  if (world) world.href = sameWork.href + version + '&world=1';
 }
 
 function el(tag, text, cls) {
@@ -319,10 +323,15 @@ async function route(restore, reveal = false) {
   document.title = c.name + '・' + c.title + '｜餘溫角色圖鑑';
   const details = el('div'), name = el('h2', c.name);
   name.id = 'name';
-  const sameWork = el('a', '查看同作 ' + groups.get(c.title).length + ' 位角色 ›', 'same-work');
+  const group = groups.get(c.title);
+  const sameWork = el('a', '查看同作 ' + group.length + ' 位角色 ›', 'same-work');
   details.append(el('small', c.title + (c.edition ? ' · ' + c.edition : '') + (c.brief ? ' · 二創簡介' : ' · 二創')), name);
   if (!masked) {
     details.append(el('div', '年齡　' + (c.ageText || '本篇歲數待核對'), 'age'), tags(c.tags));
+  }
+  if (c.edition && !guarded) {
+    const count = group.filter(p => p.book === c.book && p.edition === c.edition).length;
+    details.append(el('a', '只看 ' + c.edition + ' ' + count + ' 位角色 ›', 'same-edition'));
   }
   details.append(sameWork);
   if ((c.edition || c.animeWorld) && !guarded) {
