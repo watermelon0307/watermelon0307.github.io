@@ -542,7 +542,13 @@ try {
       const background = profile.split('### 故事背景')[1].split('### 人格與內心')[0].trim();
       assert.equal(background.split('\n\n').length, 5, name+' 經歷段落');
       assert(!background.includes('\\n'), name+' 分段符號不應顯示');
-      if (book === 'jjk') {
+      if (book === 'aot') {
+        assert.match(excerpt,/第 57 次壁外調查前/);
+        assert.doesNotMatch(excerpt,/肯尼|庫謝爾|雷貝里歐|瑪雷|女巨人|馬賽|帕拉迪島|獸之巨人|後續篇章劇透|動過人們的記憶/);
+        if (name==='艾連') assert.match(background,/希干希納區[\s\S]*托洛斯特區[\s\S]*里維特別作戰班/);
+        if (name==='漢吉') assert.match(background,/索尼與賓[\s\S]*沒有立刻得出結論/);
+      }
+      if (book === 'jjk' || book === 'aot') {
         assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
         assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
         if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
@@ -601,6 +607,22 @@ try {
       if (['夏油傑','釘崎野薔薇'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
+    const aot = list.filter(c=>c.book==='aot');
+    const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人']]);
+    assert.equal(aot.length,8);
+    for (const c of aot) {
+      await page.goto(origin+'/roles/?work=aot&type=anime&read=story#'+c.id);
+      await checkExcerpt(c.name,c.title);
+      if (['萊納','亞妮'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+      await everything.click();
+      await view(c.name);
+      const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});
+      assert.equal(await section.count(),Number(later.has(c.name)));
+      if (later.has(c.name)) assert((await page.locator('#story').innerText()).includes(later.get(c.name)));
+      await only.click();
+      await checkExcerpt(c.name,c.title);
+    }
+    console.log(width+'px 進擊的巨人八人經歷、四段後續揭露、閱讀切換和年齡通過');
     const gameUrl = origin+'/roles/?work=dr&edition=SDR2';
     await page.goto(gameUrl+'#official_dr_chiaki');
     await checkExcerpt('七海千秋','SDR2');

@@ -333,6 +333,10 @@ SOFTWARE.
 
 ## 進擊的巨人（Attack on Titan）角色頭像
 
+八人的故事背景寫到[第一季第 16 集](https://shingeki.tv/season1/story/episode_16.php)選擇兵團後、第 57 次壁外調查開始前。對照[希干希納區](https://shingeki.tv/season1/story/episode_01.php)、[撤離](https://shingeki.tv/season1/story/episode_02.php)、[三年訓練](https://shingeki.tv/season1/story/episode_04.php)、[米卡莎的回憶](https://shingeki.tv/season1/story/episode_06.php)、[阿爾敏的說明](https://shingeki.tv/season1/story/episode_10.php)、[托洛斯特區](https://shingeki.tv/season1/story/episode_13.php)、[審議](https://shingeki.tv/season1/story/episode_14.php)與[特別作戰班](https://shingeki.tv/season1/story/episode_15.php)。官網簡介提供篇章索引，未逐句列出所有細節。
+
+完整設定另列「本人已知的往事」，含外傳《無悔的選擇》、[第三季](https://shingeki.tv/season3/story/)和[最終季](https://shingeki.tv/final/story/)才交代的過去。這些是當事人已經歷的事，和當時其他人的認知分開。頭像來源集數不代表聊天角色已知該集劇情。
+
 [動畫第 1 季人物介紹](https://shingeki.tv/season1/character/)及[第 2 季人物介紹](https://shingeki.tv/season2/character/)用於比對人物。下列劇照來自動畫官網各集介紹，未修改圖片檔。萊納使用第 52 集雙人劇照，頭像取景偏左。© 諫山創・講談社／「進撃の巨人」製作委員会。圖片不適用本專案授權，未核實另行公開再散布的權利。角色設定中的心理詮釋及對話為非官方二創。
 
 | 角色 | 檔案 | 動畫官網原圖 |

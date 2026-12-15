@@ -130,6 +130,13 @@ function buildPack(series,pack) {
       card.fanNote=card.fanNote.replace('劇照權利歸原權利人。',missing+'。');
       card.showcase.pendingAvatar=missing;
     }
+    // 本人當時知道、讀者在後續篇章才得知的經歷，和當期可讀的故事分開。
+    const reveal=pack.reveals?.[key];
+    if (reveal) {
+      assert(typeof reveal==='string' && !reveal.includes('\n') && !background.includes(reveal),name+' 後續揭露格式');
+      data.secrets.push({text:reveal,revealed:false});
+      data.systemExtra+='\n以下是後續篇章才揭露、此時本人已知的往事。不要主動揭露，不預設對方或其他人知道。\n'+reveal;
+    }
     if(pack.dialogues){
       const dialogue=dialogues.get(key);
       assert(dialogue,key);
@@ -140,6 +147,9 @@ function buildPack(series,pack) {
     assert(!cards.has(key) && !related.has(key)); cards.set(key,card);
   }
   assert.equal(cards.size,pack.count);
+  for (const [key,text] of Object.entries(pack.reveals || {})) {
+    assert(text && cards.get(key)?.data.secrets[1]?.text===text,series+' 後續揭露找不到人物 '+key);
+  }
   for (const key of Object.keys(pack.ageNotes || {})) assert(cards.get(key)?.showcase.ageNote, series + ' 年齡說明找不到角色 ' + key);
   assert(Object.keys(pack.imageFormats||{}).every(k=>cards.has(k)));
   assert(Object.keys(pack.profiles||{}).every(k=>cards.has(k)));
@@ -190,6 +200,7 @@ function buildPack(series,pack) {
       d.appearance,
       '### 故事背景',...d.background.split('\n'),'### 人格與內心',...d.persona.split('\n'),d.secrets[0].text,
       '偏好｜'+d.likes.join('、')+'\n\n介意｜'+d.dislikes.join('、'),
+      ...(d.secrets.length>1?['### 本人已知的往事（後續篇章劇透）',d.secrets[1].text]:[]),
       ...portrayalText(c),
       '### 人物關係',d.circle.map(x=>'- **'+x.name+'**（'+x.role+'）　'+x.personaLine).join('\n'),
       '### 說話風格與示例（二創）','**自我介紹**　'+d.voiceSamples[0],'**開場白**　'+d.opening,
