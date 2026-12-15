@@ -7,6 +7,10 @@ process.chdir(fileURLToPath(new URL('../../',import.meta.url)));
 const read=p=>fs.readFileSync(p,'utf8').trim();
 const packs=JSON.parse(read('tools/roles/series.json'));
 const worlds=JSON.parse(read('roles/worlds.json'));
+function indexWorld(card,series){
+  if(worlds[series]?.anime)card.showcase.animeBook=series;
+  else delete card.showcase.animeBook;
+}
 const selected=process.argv.slice(2).find(arg=>!arg.startsWith('-'));
 const check=process.argv.includes('--check');
 assert(!selected || Object.hasOwn(packs,selected), '未知作品');
@@ -76,7 +80,7 @@ function buildPack(series,pack) {
       fanNote:name+'出自'+(pack.credit||author+'原作')+'《'+title+'》。本卡為非官方二創，含劇情資訊。心理詮釋、數值、喜好延伸、與使用者的關係及台詞均為創作。劇照權利歸原權利人。',
       source:{type:pack.origins?.[key]||'anime',work:title,en},showcase:{traits:[['理性',rational],['幽默',humor],['共情',empathy],['直率',candor]],lexicon},data};
     Object.assign(card.showcase,{world:pack.world,selfIntro:intro,speaking:notes,boundary:guard});
-    if(worlds[series]?.anime)card.showcase.animeBook=series;
+    indexWorld(card,series);
     // 外貌、其他篇章和推算值只供讀者參考，不能用來分級或當作角色當前的歲數。
     const ageNote = pack.ageNotes?.[key];
     if (ageNote) {
@@ -148,6 +152,7 @@ function buildPack(series,pack) {
   }
   const additions=[];
   extendCards({list,pack,series,dialogues,book:additions,images});
+  for(const row of Object.values(pack.reviewed || {}))indexWorld(list.find(c=>c.id===row.id),series);
   const ids=new Set([...cards.values()].map(c=>c.id));
   // 在原位置更新，讓逐部重建不改變其他作品的順序和索引。
   const byId=new Map([...cards.values()].map(c=>[c.id,c]));
@@ -200,7 +205,9 @@ if(!selected){
   const encoded=src.match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
   const list=JSON.parse(Buffer.from(encoded,'base64'));
   const notes=JSON.parse(read('tools/roles/brief-ages.json'));
-  for(const c of list.filter(c=>c.fan && c.library && ['鬼滅之刃','黑執事'].includes(c.source?.work))){
+  const briefs=new Map([['鬼滅之刃','kny'],['黑執事','blackbutler']]);
+  for(const c of list.filter(c=>c.fan && c.library && briefs.has(c.source?.work))){
+    indexWorld(c,briefs.get(c.source.work));
     const note=notes[c.id];
     if(note){
       assert(!c.data.age && typeof note==='string' && note.length<=48,c.name);

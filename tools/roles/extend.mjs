@@ -18,7 +18,7 @@ export function extendCards({list,pack,series,dialogues,book,images}){
     delete sc.chapter;
     Object.assign(sc,{still,...(row.stillNote?{stillNote:row.stillNote}:{}),dialogue,selfIntro:row.intro,speaking:d.speech.notes,boundary:d.neverDo.join('。')+'。'});
     if(row.cast)sc.profile=[['日語配音',row.cast]];
-    const facts=[d.gender,d.occupation,d.district,row.stage].filter(Boolean);
+    const facts=[d.gender,d.occupation,d.district].filter(Boolean);
     const lines=['## '+c.name,'![動畫劇照](..'+still+')',
       (row.stillNote?'劇照選用'+row.stillNote+'的畫面。':'')+'原本的[角色頭像](..'+c.avatar+')仍保留。首次認識時可選動畫劇照或原圖。',
       d.tags.core.map(t=>'「'+t+'」').join(' ')+' · '+d.tags.contrast,
@@ -26,7 +26,7 @@ export function extendCards({list,pack,series,dialogues,book,images}){
       '### 故事背景',d.background,'### 人格與內心',d.persona,
       '偏好｜'+d.likes.join('、'),'介意｜'+d.dislikes.join('、'),
       '### 人物關係',d.circle.map(x=>'- **'+x.name+'**（'+x.role+'）　'+x.personaLine).join('\n'),
-      '### 說話風格與示例（二創）','**自我介紹**　'+sc.selfIntro,'**開場白**　'+d.opening,
+      '### 說話風格與示例（二創）','**互動情境**　'+row.stage,'**自我介紹**　'+sc.selfIntro,'**開場白**　'+d.opening,
       '**語言習慣**　'+sc.speaking,d.speech.catchphrases.map(t=>'「'+t+'」').join(' '),
       '### 對話示例（二創）',...dialogue.map(([q,a])=>'**你**　'+q+'\n\n**'+c.name+'**　'+a),
       '### 世界觀詞條',sc.lexicon.map(([word,desc])=>'- **'+word+'**　'+desc).join('\n'),

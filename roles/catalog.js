@@ -198,7 +198,7 @@ function story(section, current) {
     // 只保留人物資料列與故事背景。新增加的章節也要經過確認才能在這個模式顯示。
     if (storyOnly && !inBackground) {
       const profileRow = inProfile && !line.startsWith('「') &&
-        (line.includes(' · ') || /^\*\*(動畫|遊戲)人物資料\*\*/.test(line));
+        (line.includes(' · ') || /^\*\*(?:動畫人物資料|遊戲人物資料|日語配音)\*\*/.test(line));
       if (!profileRow) continue;
     }
     // 設定集單獨閱讀時保留年齡。圖鑑頂部已顯示，只去掉檔案列中完全相同的一欄。

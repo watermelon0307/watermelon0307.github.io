@@ -59,9 +59,7 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     } else if (note) assert(section.includes(note), '公開設定集未列年齡說明 ' + name);
     const ageText = hub.fanAge(card.id, age, note);
     const animeWorld = Boolean(worlds[book]?.anime);
-    if (!brief && !Object.values(pack.related || {}).includes(card.id)) {
-      assert.equal(card.showcase?.animeBook, animeWorld ? book : undefined, name + ' 動漫世界觀索引不同步');
-    }
+    assert.equal(card.showcase?.animeBook, animeWorld ? book : undefined, name + ' 動漫世界觀索引不同步');
     rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [], ...(brief ? {brief:true} : {}),
       ...(animeWorld ? {animeWorld:true} : {}),
       ...(card.showcase?.edition ? {edition:card.showcase.edition} : {}),

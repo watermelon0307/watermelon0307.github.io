@@ -331,7 +331,7 @@ try {
     await page.locator('#reset').click();
     console.log(width+'px 六個遊戲版本的世界觀、直連、來源、重試與劇透保護通過');
     const shows = Object.entries(worlds).filter(([, entry]) => entry.anime);
-    for (const book of ['mygo','ave','jjk','aot','spy','frieren','csm','kami','dn','tpn','aod','hsl']) {
+    for (const book of new Set(list.filter(c=>!c.edition).map(c=>c.book))) {
       assert(worlds[book]?.anime, book);
     }
     for (const [book, {anime:entry}] of shows) {
@@ -348,7 +348,7 @@ try {
       }
       assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
       assert.equal(await page.locator('.card').count(),group.length);
-      if (book === 'mygo' || book === 'jjk') {
+      if (['mygo','jjk','lc','kny','linglong'].includes(book)) {
         await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
         await shot('world-'+book);
       }
@@ -359,6 +359,16 @@ try {
       await page.locator('dialog').waitFor({state:'hidden'});
     }
     assert.equal(worldLoads,3);
+    await page.selectOption('#work','時光代理人');
+    await page.locator('.card[href="#official_litianxi"]').click();
+    await view('李天希');
+    assert.match(await page.locator('#story').innerText(),/互動情境\s+平行日常/);
+    await page.locator('[data-read=story]').click();
+    assert.doesNotMatch(await page.locator('#story').innerText(),/圖書車|平行日常|互動情境/);
+    assert.match(await page.locator('#story').innerText(),/日語配音/);
+    await page.locator('[data-read=all]').click();
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({state:'hidden'});
     const showUrl = origin + '/roles/?work=ave&world=1';
     await page.goto(showUrl);
     await page.locator('#world h2').waitFor();
