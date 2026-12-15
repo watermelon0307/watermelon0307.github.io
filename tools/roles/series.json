@@ -2102,5 +2102,82 @@
       "anon": "png"
     },
     "imageCredit": "以電視動畫第 12 集演出結束時為準。頭像採嗶哩嗶哩分集封面與《電ファミニコゲーマー》刊載的動畫畫面"
+  },
+  "ave": {
+    "title": "BanG Dream! Ave Mujica",
+    "en": "BanG Dream! Ave Mujica",
+    "author": "武士道",
+    "credit": "武士道企劃",
+    "count": 5,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "sakiko",
+      "mutsumi",
+      "uika",
+      "umiri",
+      "nyamu"
+    ],
+    "profiles": {
+      "sakiko": {
+        "birthday": "02-14",
+        "height": "155 公分",
+        "cast": "高尾奏音"
+      },
+      "mutsumi": {
+        "birthday": "01-14",
+        "height": "153 公分",
+        "cast": "渡瀬結月"
+      },
+      "uika": {
+        "birthday": "06-26",
+        "height": "160 公分",
+        "cast": "佐々木李子"
+      },
+      "umiri": {
+        "birthday": "04-07",
+        "height": "158 公分",
+        "cast": "岡田夢以"
+      },
+      "nyamu": {
+        "birthday": "06-01",
+        "height": "164 公分",
+        "cast": "米澤茜"
+      }
+    },
+    "ageNotes": {
+      "sakiko": "羽丘女子學園高一，依學年推算約 15 至 16 歲",
+      "mutsumi": "月之森女子學園高一，依學年推算約 15 至 16 歲",
+      "uika": "花咲川女子學園高一，依學年推算約 15 至 16 歲",
+      "umiri": "花咲川女子學園高一，依學年推算約 15 至 16 歲",
+      "nyamu": "藝術學院高中一年級，依學年推算約 15 至 16 歲"
+    },
+    "portraitFocus": {
+      "sakiko": 42,
+      "mutsumi": 56,
+      "uika": 53,
+      "umiri": 32,
+      "nyamu": 28
+    },
+    "sources": {
+      "still0_2.jpg": "https://i0.hdslb.com/bfs/archive/15f66c223943daba8c46bdd4529ad4c481d9769f.jpg",
+      "ep2.png": "https://i0.hdslb.com/bfs/archive/ff02b0bef067d67237aa540603dc3f6f8cdd71c1.png",
+      "still3_24.jpg": "https://i0.hdslb.com/bfs/archive/e66ea47f0af67e1179df7b185354038ae9d508e1.jpg",
+      "still3_34.jpg": "https://i0.hdslb.com/bfs/archive/83e7eaad4ee374e6e2899d02f6b422e62de507dd.jpg",
+      "still3_36.jpg": "https://i0.hdslb.com/bfs/archive/cb0719888b66f9c8579725e5f9bc3d87ec3580e7.jpg"
+    },
+    "labels": {
+      "still0_2.jpg": "嗶哩嗶哩・豐川祥子角色介紹",
+      "ep2.png": "嗶哩嗶哩第 2 集封面",
+      "still3_24.jpg": "嗶哩嗶哩・三角初華動畫片段",
+      "still3_34.jpg": "嗶哩嗶哩・八幡海鈴動畫片段",
+      "still3_36.jpg": "嗶哩嗶哩・祐天寺若麥動畫片段"
+    },
+    "imageFormats": {
+      "mutsumi": "png"
+    },
+    "imageCredit": "以電視動畫第 1 集武道館演出結束時為準。頭像採嗶哩嗶哩動畫角色介紹、分集與片段封面"
   }
 }

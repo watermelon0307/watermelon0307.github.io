@@ -1009,3 +1009,17 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 要樂奈 | /avatars/mygo-rana.jpg | [嗶哩嗶哩第 6 集封面](https://i0.hdslb.com/bfs/archive/ef4e055b303d648c8c8a92cc1ba9c1f2f98d52e0.jpg) |
 | 長崎爽世 | /avatars/mygo-soyo.jpg | [嗶哩嗶哩第 2 集封面](https://i0.hdslb.com/bfs/archive/83aa6c3e278f8ba7a3cf17fd0ef9a244719083bd.jpg) |
 | 椎名立希 | /avatars/mygo-taki.jpg | [嗶哩嗶哩第 9 集封面](https://i0.hdslb.com/bfs/archive/1986ce791f838ba697d7edcbc831de57753107a7.jpg) |
+
+## BanG Dream! Ave Mujica｜電視動畫
+
+以第 1 集武道館揭面為止，另整理前作《It's MyGO!!!!!》可見的前情。參考[動畫節目頁](https://www.bilibili.com/bangumi/media/md23679586)、[分集及角色影像清單](https://api.bilibili.com/pgc/view/web/season?season_id=73081)、[五人訪談](https://www.lisani.jp/0000239390/)、[人物資料彙整](https://ja.wikipedia.org/wiki/BanG_Dream!の登場人物)及[電視動畫分集條目](https://zh.wikipedia.org/wiki/BanG_Dream!_Ave_Mujica)。生日、身高、在學資料參照人物條目，年齡範圍由學年推算。心理分析、第一人稱自介、語氣和相處方式屬二創，未增寫原創短篇。
+
+頭像使用[祥子介紹](https://www.bilibili.com/bangumi/play/ep1395769)、第 2 集封面、[初華](https://www.bilibili.com/bangumi/play/ep1433573)、[海鈴](https://www.bilibili.com/bangumi/play/ep1433571)、[若麥](https://www.bilibili.com/bangumi/play/ep1430686)的動畫片段封面。畫面僅用於辨認外貌，後續片段的情節不加入本卡。檔案保留原圖，以 CSS 調整取景。作品及圖像權利歸 BanG Dream! Project、動畫製作委員會等原權利人。公開轉載許可尚未確認。
+
+| 人物 | 檔案 | 動畫畫面 |
+|---|---|---|
+| 豐川祥子 | /avatars/ave-sakiko.jpg | [嗶哩嗶哩・豐川祥子角色介紹](https://i0.hdslb.com/bfs/archive/15f66c223943daba8c46bdd4529ad4c481d9769f.jpg) |
+| 若葉睦 | /avatars/ave-mutsumi.png | [嗶哩嗶哩第 2 集封面](https://i0.hdslb.com/bfs/archive/ff02b0bef067d67237aa540603dc3f6f8cdd71c1.png) |
+| 三角初華 | /avatars/ave-uika.jpg | [嗶哩嗶哩・三角初華動畫片段](https://i0.hdslb.com/bfs/archive/e66ea47f0af67e1179df7b185354038ae9d508e1.jpg) |
+| 八幡海鈴 | /avatars/ave-umiri.jpg | [嗶哩嗶哩・八幡海鈴動畫片段](https://i0.hdslb.com/bfs/archive/83e7eaad4ee374e6e2899d02f6b422e62de507dd.jpg) |
+| 祐天寺若麥 | /avatars/ave-nyamu.jpg | [嗶哩嗶哩・祐天寺若麥動畫片段](https://i0.hdslb.com/bfs/archive/cb0719888b66f9c8579725e5f9bc3d87ec3580e7.jpg) |
