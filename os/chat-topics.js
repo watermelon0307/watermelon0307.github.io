@@ -52,7 +52,14 @@
     function load() {
       var o = {};
       try { o = JSON.parse((LS && LS.getItem(KEY)) || '{}') || {}; } catch (e) { o = {}; }
-      return { fav: arr(o.fav), recent: arr(o.recent), hidden: arr(o.hidden), custom: arr(o.custom), use: obj(o.use), hans: o.hans === true || o.hans === false ? o.hans : null, fic: !!o.fic, wait: o.wait !== false, game: obj(o.game), tab: o.tab || 'gen', deepLog: obj(o.deepLog) };
+      return { fav: arr(o.fav), recent: arr(o.recent), hidden: arr(o.hidden), custom: arr(o.custom), use: obj(o.use), hans: o.hans === true || o.hans === false ? o.hans : null, fic: !!o.fic, wait: o.wait !== false, game: obj(o.game), tab: o.tab || 'gen', deepLog: obj(o.deepLog), pos: okPos(o.pos) };
+    }
+    // 面板的位置與大小（拖曳標題列移動、拖右下角改大小）：存成聊天畫面的比例，換裝置方向也放得下；null＝貼底的原樣
+    function okPos(p) {
+      if (!p || typeof p !== 'object') return null;
+      var o = {}, ok = true;
+      ['x', 'y', 'w', 'h'].forEach(function (k) { var v = Number(p[k]); if (!isFinite(v) || v < 0 || v > 1) ok = false; o[k] = v; });
+      return ok && o.w > 0.2 && o.h > 0.2 ? o : null;
     }
     var ST = load();
     function save() {
@@ -260,7 +267,19 @@
         '.tp-dim{position:absolute;inset:0;background:rgba(4,7,20,.55);opacity:0;transition:opacity .24s}',
         '.tp-sheet{position:absolute;left:0;right:0;bottom:0;height:80%;display:flex;flex-direction:column;border-radius:26px 26px 0 0;padding:6px 0 calc(10px + env(safe-area-inset-bottom,0px));background:radial-gradient(90% 50% at 100% 0%,rgba(255,170,205,.13),transparent 60%),radial-gradient(70% 40% at 0% 0%,rgba(160,150,255,.14),transparent 60%),linear-gradient(180deg,rgba(24,31,68,.98),rgba(12,17,42,.99));box-shadow:0 -18px 50px -20px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08);transform:translateY(100%);transition:transform .32s cubic-bezier(.22,1,.36,1)}',
         '.tp-ov.in .tp-dim{opacity:1}.tp-ov.in .tp-sheet{transform:none}.tp-ov.out .tp-dim{opacity:0}.tp-ov.out .tp-sheet{transform:translateY(100%)}',
-        '.tp-grab{width:40px;height:5px;border-radius:3px;background:rgba(220,230,255,.28);margin:4px auto 6px;flex:none}',
+        '.tp-grab{width:40px;height:5px;border-radius:3px;background:rgba(220,230,255,.28);margin:9px auto 7px;flex:none;pointer-events:none}',
+        '.tp-grip{flex:none;margin:-6px 0 0;padding:0 60px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}',
+        '.tp-head .tp-tt{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}',
+        '.tp-ov.drag .tp-grip,.tp-ov.drag .tp-tt{cursor:grabbing}',
+        '.tp-ov.fl{pointer-events:none}.tp-ov.fl .tp-dim{display:none}',
+        '.tp-ov.fl .tp-sheet{box-sizing:border-box;pointer-events:auto;right:auto;bottom:auto;border-radius:22px;padding-bottom:10px;box-shadow:0 22px 60px -18px rgba(0,0,0,.85),inset 0 0 0 1px rgba(190,215,255,.16)}',
+        '.tp-ov.fl .tp-sheet{transform:scale(.96);opacity:0;transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .18s}',
+        '@media (prefers-reduced-motion:reduce){.tp-sheet,.tp-ov.fl .tp-sheet,.tp-dim{transition:none!important}}',
+        '.tp-ov.fl.in .tp-sheet{transform:none;opacity:1}.tp-ov.fl.out .tp-sheet{transform:scale(.96);opacity:0}',
+        '.tp-ov.drag .tp-sheet{transition:none!important}',
+        '.tp-rs{display:none;position:absolute;right:2px;bottom:2px;width:32px;height:32px;touch-action:none;cursor:nwse-resize;align-items:flex-end;justify-content:flex-end;padding:7px;color:rgba(220,230,255,.42)}',
+        '.tp-ov.fl .tp-rs{display:flex}',
+        '.tp-ibtn.dock{display:none}.tp-ov.fl .tp-ibtn.dock{display:flex}',
         '.tp-head{display:flex;align-items:center;gap:8px;padding:0 14px 8px;flex:none}',
         '.tp-head h2{margin:0;font-size:18px;font-weight:800;letter-spacing:.02em}',
         '.tp-head small{display:block;font-size:12.5px;color:#9EAED6;font-weight:600;margin-top:1px}',
@@ -344,12 +363,15 @@
       var el = document.createElement('div');
       el.className = 'tp-ov';
       el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '話題靈感');
-      el.innerHTML = '<div class="tp-dim" data-tp="close"></div><div class="tp-sheet"><div class="tp-grab" aria-hidden="true"></div>'
-        + '<div class="tp-head"><div class="tp-tt"><h2>話題靈感</h2><small class="tp-who"></small></div>'
+      el.innerHTML = '<div class="tp-dim" data-tp="close"></div><div class="tp-sheet"><div class="tp-grip" title="拖曳可以移動"><div class="tp-grab" aria-hidden="true"></div></div>'
+        + '<div class="tp-head"><div class="tp-tt" title="拖曳可以移動"><h2>話題靈感</h2><small class="tp-who"></small></div>'
+        + '<button class="tp-ibtn dock" data-tp="dock" aria-label="放回底部" title="放回底部"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>'
         + '<button class="tp-ibtn" data-tp="hans" aria-label="切換繁體／簡體"></button>'
         + '<button class="tp-ibtn" data-tp="close" aria-label="關閉">✕</button></div>'
-        + '<div class="tp-main"></div></div>';
+        + '<div class="tp-main"></div>'
+        + '<div class="tp-rs" aria-hidden="true" title="拖曳改變大小"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 5L5 13M13 10l-3 3"/></svg></div></div>';
       root.appendChild(el);
+      moveable(el);
       P = { el: el, who: who, C: context(who), tab: ['gen', 'deep', 'meme', 'my'].indexOf(ST.tab) >= 0 ? ST.tab : 'gen', sub: 'all', q: '', limit: PAGE, recIds: [], recSeen: {}, view: 'list', edit: null };
       el.addEventListener('click', onClick);
       el.addEventListener('input', onInput);
@@ -368,6 +390,77 @@
         if (!P || P.el !== el) return;
         main('<div class="tp-empty">題庫打不開：' + esc(e && e.message ? e.message : '不明原因') + '<br><button class="tp-pill go" data-tp="retry" style="margin-top:12px">再試一次</button></div>');
       });
+    }
+    // ---------- 移動與改大小 ----------
+    // 拖標題列（或上面那條小把手）：面板變成浮動的卡片，聊天看得到、也點得到；拖右下角改大小；「放回底部」還原。
+    // 位置存成聊天畫面的比例（ST.pos），下次打開放在同一個地方。只用 transform 以外的 left/top 定位，拖曳時不做過場動畫。
+    function rootBox() {
+      var rr = root.getBoundingClientRect(), k = rr.width / (root.offsetWidth || rr.width) || 1;
+      return { rr: rr, k: k, W: root.offsetWidth || rr.width, H: root.offsetHeight || rr.height };
+    }
+    function clampPos(p, B) {
+      var minW = Math.min(1, 280 / B.W), minH = Math.min(1, 260 / B.H);
+      var w = Math.max(minW, Math.min(1, p.w)), h = Math.max(minH, Math.min(1, p.h));
+      return { x: Math.max(0, Math.min(1 - w, p.x)), y: Math.max(0, Math.min(1 - h, p.y)), w: w, h: h };
+    }
+    function applyPos(el) {
+      var sh = el.querySelector('.tp-sheet'); if (!sh) return;
+      if (!ST.pos) {
+        el.classList.remove('fl'); el.setAttribute('aria-modal', 'true');
+        sh.style.left = sh.style.top = sh.style.width = sh.style.height = '';
+        return;
+      }
+      var B = rootBox(), p = clampPos(ST.pos, B);
+      el.classList.add('fl'); el.setAttribute('aria-modal', 'false');
+      sh.style.left = (p.x * B.W) + 'px'; sh.style.top = (p.y * B.H) + 'px';
+      sh.style.width = (p.w * B.W) + 'px'; sh.style.height = (p.h * B.H) + 'px';
+    }
+    function moveable(el) {
+      var sh = el.querySelector('.tp-sheet'), drag = null;
+      applyPos(el);
+      function start(e, mode) {
+        if (e.button > 0) return;
+        if (e.target.closest('button,input,textarea,select')) return;
+        var B = rootBox(), r = sh.getBoundingClientRect();
+        var cur = { x: (r.left - B.rr.left) / B.k / B.W, y: (r.top - B.rr.top) / B.k / B.H, w: r.width / B.k / B.W, h: r.height / B.k / B.H };
+        // 從貼底的樣子第一次拖：先變成一張比較小的浮動卡片，中心跟著手指
+        if (!ST.pos && mode === 'move') {
+          var w0 = Math.min(1, Math.max(cur.w * 0.94, Math.min(1, 300 / B.W))), h0 = Math.min(cur.h, 0.7);
+          var fx = (e.clientX - B.rr.left) / B.k / B.W, fy = (e.clientY - B.rr.top) / B.k / B.H;
+          cur = { x: fx - w0 / 2, y: fy - 0.04, w: w0, h: h0 };
+        }
+        drag = { mode: mode, id: e.pointerId, sx: e.clientX, sy: e.clientY, p: cur, B: B, moved: false, dock: !ST.pos };
+        try { (e.currentTarget || sh).setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ }
+      }
+      function move(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var dx = (e.clientX - drag.sx) / drag.B.k / drag.B.W, dy = (e.clientY - drag.sy) / drag.B.k / drag.B.H;
+        if (!drag.moved) {
+          if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 6) return;
+          drag.moved = true; el.classList.add('drag');
+        }
+        e.preventDefault();
+        var p = drag.p, n = drag.mode === 'move' ? { x: p.x + dx, y: p.y + dy, w: p.w, h: p.h } : { x: p.x, y: p.y, w: p.w + dx, h: p.h + dy };
+        ST.pos = clampPos(n, drag.B);
+        applyPos(el);
+      }
+      function end(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var moved = drag.moved, wasDock = drag.dock; drag = null;
+        el.classList.remove('drag');
+        if (moved) { save(); if (wasDock) flash('面板可以隨意擺；按 ⤓ 放回底部'); }
+      }
+      [[sh.querySelector('.tp-grip'), 'move'], [sh.querySelector('.tp-tt'), 'move'], [sh.querySelector('.tp-rs'), 'size']].forEach(function (pr) {
+        if (!pr[0]) return;
+        pr[0].addEventListener('pointerdown', function (e) { start(e, pr[1]); });
+        pr[0].addEventListener('pointermove', move);
+        pr[0].addEventListener('pointerup', end);
+        pr[0].addEventListener('pointercancel', end);
+        pr[0].addEventListener('lostpointercapture', end);
+      });
+      // 轉向、視窗變大小：照比例重新放，不會跑到畫面外
+      function onRs() { if (el.isConnected) applyPos(el); else window.removeEventListener('resize', onRs); }
+      window.addEventListener('resize', onRs);
     }
     function close(then) {
       if (!P) return;
@@ -845,6 +938,7 @@
       if (a === 'q' || a === 'newtext' || a === 'newcat' || a === 'newwho' || a === 'file' || /^set/.test(a) && a !== 'set') return;
       e.preventDefault();
       if (a === 'close') close();
+      else if (a === 'dock') { ST.pos = null; save(); applyPos(P.el); try { P.el.querySelector('[data-tp="close"].tp-ibtn').focus({ preventScroll: true }); } catch (e2) { /* 略過 */ } }
       else if (a === 'retry') { close(function () { open(); }); }
       else if (a === 'hans') { ST.hans = !hansOn(); save(); (ST.hans ? loadHans() : Promise.resolve(true)).then(function (ok) { if (ST.hans && !ok) flash('簡體字表載入失敗'); paintHead(); if (P && P.view === 'list') paintBody(); }); }
       else if (a === 'tab') { P.tab = b.getAttribute('data-v'); P.sub = P.tab === 'my' ? 'fav' : 'all'; P.limit = PAGE; P.recIds = []; ST.tab = P.tab; save(); paintList(true); }
