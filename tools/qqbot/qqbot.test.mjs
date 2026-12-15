@@ -343,6 +343,15 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   assert.equal(prompts.at(-1).at(-1).content,'下午好');
   assert.doesNotMatch(JSON.stringify(prompts.at(-1)),/私人資訊ABC|愛音醬/);
   const reference='sent-'+sent.length;
+  const used=requests.length;
+  const ask=async text=>(await publish('<@!987654> '+text,'g1','GROUP_AT_MESSAGE_CREATE'))[0]?.content;
+  assert.match(prompts.at(-1)[0].content,/節奏吉他手/);
+  assert.match(prompts.at(-1)[0].content,/Soyorin（そよりん）是你給團員長崎爽世取的暱稱/);
+  assert.match(await ask('角色库大全'),/^角色庫 1/);
+  assert.match(await ask('能发语音吗'),/只能打字/);
+  assert.match(await ask('Soyorin 是誰？'),/我給她取的/);
+  assert.match(await ask('粉丝？不是你取的吗？'),/我給爽世取的/);
+  assert.equal(requests.length,used);
   assert.deepEqual(await publish('路人乙','g1',undefined,'u2'),[]);
   assert.deepEqual(await publish('路人甲','g2'),[]);
   assert.deepEqual(await publish('<@!someone> 好啊','g1'),[]);
@@ -386,4 +395,37 @@ test('proactive group messages require opt-in, honor QQ rejection, daytime and m
   const rejected=await groupRecord(store,'book','example','GROUP_MSG_REJECT',now);
   assert.equal(rejected[0].blocked,true);assert.equal(rejected[0].topics,false);
   assert.deepEqual(await groupRecord(store,'book','example','GROUP_DEL_ROBOT',now),[]);
+});
+
+test('published dialogue profiles are isolated, bounded and grounded in the selected role',async()=>{
+  const {checkedDialogue,roleMessages,localChat,qqIntent}=await import('./chat.mjs');
+  const role='official_mygo_anon';
+  const job={role,name:'聊天',persona:{name:'千早愛音'},group:true,limit:180,input:'你和 Soyorin 熟嗎？'};
+  const prompt=roleMessages(job,lib.profiles)[0].content;
+  assert.match(prompt,/先開一句玩笑/);
+  assert.match(prompt,/最肯聽她說話/);
+  assert.match(prompt,/沒有親身參與 CRYCHIC/);
+  assert.doesNotMatch(prompt,/讓爽世很難繼續維持客氣|systemExtra|voiceId|secrets/);
+  assert.equal(localChat(job,false),undefined);
+  assert.match(checkedDialogue(job,'Soyorin 是粉絲對長崎爽世的暱稱'),/我給爽世取的/);
+  const accurate='Soyorin 是我取的，不是粉絲給她取的。';
+  assert.equal(checkedDialogue(job,accurate),accurate);
+  for(const name of ['Soyorin','そよりん','Soyo-rin']){
+    const a=localChat({...job,input:name+'是谁起的外号？'},false);
+    assert.match(a,/我取的/);
+  }
+  assert.match(localChat({...job,input:'你可以發語音嗎？'},true),/語音/);
+  assert.equal(localChat({...job,input:'我昨天轉了一段語音給她'},false),undefined);
+  assert.equal(qqIntent('角色庫大全'),'/角色列表');
+  assert.equal(qqIntent('/角色列表 爽世'),'/角色列表 爽世');
+  const other={...job,role:'official_mygo_soyo',persona:{name:'長崎爽世'},input:'Soyorin 是誰？'};
+  assert.equal(localChat(other,false),undefined);
+  assert.doesNotMatch(roleMessages(other,lib.profiles)[0].content,/是你給團員長崎爽世取的/);
+  assert.ok(Object.keys(lib.profiles).length>200);
+  for(const r of lib.roles){
+    if(r.brief)assert.equal(lib.profiles[r.id],undefined);
+    const messages=roleMessages({...job,role:r.id,persona:{name:r.name,tags:r.tags,world:lib.worlds[r.book]?.anime},
+      memo:Array.from({length:10},()=>({day:'2026-01-01',text:'字'.repeat(300)}))},lib.profiles);
+    assert.ok(messages[0].content.length<=8000,r.id);
+  }
 });

@@ -11,6 +11,27 @@ require('./os/academy-data.js');
 require('./yowen-auth-config.js');
 const {supabaseUrl,supabasePublishableKey}=window.YOWEN_AUTH_CONFIG;
 export const lib=library(data('roles/catalog.json'),data('roles/worlds.json'),data('os/academy/ja.json'),data('os/academy/ko.json'),window.AcademyData.LANGS);
+// The public catalogue has tags, but omits how a character actually speaks.
+// Use the same published cards as tools/roles/catalog.mjs. Export only public
+// characterization, never unrevealed secrets, raw system prompts or audio keys.
+const encoded=read('index.app.js').match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)?.[1];
+if(!encoded)throw Error('找不到餘溫角色庫');
+const cards=new Map(JSON.parse(Buffer.from(encoded,'base64')).map(row=>[row.id,row]));
+const clip=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
+lib.profiles={};
+for(const r of lib.roles){
+  if(r.brief)continue;
+  const card=cards.get(r.id);
+  if(!card?.library||!card.fan||card.name!==r.name)continue;
+  const d=card.data||{},show=card.showcase||{};
+  lib.profiles[r.id]={
+    identity:clip(d.occupation,100),point:clip(d.district,130),
+    voice:clip(show.speaking||d.voice?.desc,180),motives:clip(show.portrayal?.basis||d.persona,160),
+    limits:clip(show.boundary,200),attitude:clip(d.relation,110),
+    circle:(d.circle||[]).slice(0,12).map(v=>[clip(v.name,28),clip(v.role,46),clip(v.personaLine,96)]),
+    terms:(show.lexicon||[]).slice(0,12).map(([word,text])=>[clip(word,28),clip(text,84)])
+  };
+}
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const opts=lib.roles.map(r=>'<option value="'+escape(r.id)+'">'+escape(r.name)+' · '+escape(r.title)+'</option>').join('');
 export const html=read('tools/qqbot/admin.html').replace('<!-- ROLE_OPTIONS -->',()=>opts);

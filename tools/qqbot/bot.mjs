@@ -1,4 +1,4 @@
-import {roleMessages,signedChat} from './chat.mjs';
+import {checkedDialogue,localChat,qqIntent,roleMessages,signedChat} from './chat.mjs';
 import {groupEvents,groupTag,lifecycle,groupMode,groupText,groupRecord,rememberAnswer,addressed,takeTopic} from './groups.mjs';
 import {background} from './background.mjs';
 import {foreground} from './foreground.mjs';
@@ -18,7 +18,7 @@ function servicesFor(cfg,env,account){
     media:!!(cfg.images&&env.WARMTH_MEDIA_URL&&env.WARMTH_MEDIA_KEY),
     mcp:!!selected,connector:selected,tools:Object.keys(selected?.tools||{}),workflows:Object.keys(selected?.flows||{})};
 }
-async function runJob(job,services,env,signal){
+async function runJob(job,services,env,signal,profiles){
   async function post(url,token,body,headers={}){
     if(new URL(url).protocol!=='https:'||!token)throw Error('service');
     const res=await fetch(url,{method:'POST',redirect:'manual',signal,body:JSON.stringify(body),headers:{...headers,'Content-Type':'application/json',Authorization:'Bearer '+token}});
@@ -33,16 +33,16 @@ async function runJob(job,services,env,signal){
     return {text:'已完成 '+job.name,media:{url:data.url,voice:/語音|音效/.test(job.name)}};
   }
   if(job.type==='ai'){
-    const messages=roleMessages(job);
+    const messages=roleMessages(job,profiles);
     if(env.QQ_CHAT_SIGNING_KEY){
       const text=await signedChat(env,job.requestId,messages,signal);
       console.info('qq-chat generated');
-      return {text:text.slice(0,job.limit)};
+      return {text:checkedDialogue(job,text).slice(0,job.limit)};
     }
     const {data}=await post(env.WARMTH_AI_URL,env.WARMTH_AI_KEY,{model:services.models.includes(job.model)?job.model:services.models[0],messages,max_tokens:Math.min(1800,job.limit*3)});
     const text=data.choices?.[0]?.message?.content?.trim();
     if(!text)throw Error('response');
-    return {text:text.slice(0,job.limit)};
+    return {text:checkedDialogue(job,text).slice(0,job.limit)};
   }
   // Only operator-mapped, explicitly read-only MCP tools are eligible.
   const m=services.connector, headers={Accept:'application/json, text/event-stream'};
@@ -82,7 +82,7 @@ async function sendReply(store,key,user,cfg,route,text,seq,media){
   return accepted;
 }
 
-async function drain(store,key,user,cfg,env){
+async function drain(store,key,user,cfg,env,lib){
   let accepted;
   for(let pass=0;pass<4;pass++){
     const lease=randomId(),now=Date.now();
@@ -105,7 +105,7 @@ async function drain(store,key,user,cfg,env){
       const services=servicesFor(cfg,env,saved.account);
       if(!services[t.type]||(t.type==='mcp'&&!saved.people[user].permission))throw Error('permission');
       for(attempt=1;attempt<=2;attempt++){
-        try{result=await runJob(t,services,env,AbortSignal.any([ctrl.signal,AbortSignal.timeout(signed?28000:8500)]));break}
+        try{result=await runJob(t,services,env,AbortSignal.any([ctrl.signal,AbortSignal.timeout(signed?28000:8500)]),lib.profiles);break}
         catch(err){notice=err.notice;if(signed||ctrl.signal.aborted||t.type==='media'||attempt===2)break}
       }
     }catch{}finally{cancellations.delete(handle)}
@@ -151,10 +151,16 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
     if(e.group&&!addressed(e,cfg,s,e.user,lib,e.now)){reply=null;return}
     const service=servicesFor(cfg,env,s.account);
     if(route&&!e.group)service.code=code;
-    reply=play(s,e,lib,service);
+    reply=play(s,{...e,text:qqIntent(e.text)},lib,service);
     if(reply?.bind)s.challenge={digest,expires:e.now+300000};
     if(reply?.job){
       const task=s.people[e.user].tasks.find(v=>v.id===reply.job);
+      const local=localChat(task,service.media);
+      if(local){
+        complete(s,e.user,task,local,e.now);
+        reply.text=local;delete reply.job;
+        return s;
+      }
       task.requestId=requestId;
       task.group=!!e.group;
       if(route){
@@ -191,9 +197,9 @@ async function onQQ({event,cfg,store,env},lib){
     await groupRecord(store,'groups/'+await hash(cfg.hook),d.group,event.t);
   }
   await record(cfg,store,route,reply,event.d.attachments);
-  if(reply.directAnswer)return drain(store,key,user,cfg,env);
+  if(reply.directAnswer)return drain(store,key,user,cfg,env,lib);
   const accepted=await sendReply(store,key,user,cfg,route,reply.text,1);
-  if(reply.job)await drain(store,key,user,cfg,env);
+  if(reply.job)await drain(store,key,user,cfg,env,lib);
   return accepted;
 }
 
@@ -237,7 +243,7 @@ async function appRequest(req,env,ctx,lib,auth){
   const e={id:randomId(),text:String(text).slice(0,1300),user:link.user,now:Date.now(),role:'user'};
   const reply=await applyCommand(store,link.key,cfg,env,lib,e,null,account);
   if(!reply)return out('請先確認 QQ 綁定狀態。',403);
-  if(reply.job)ctx.waitUntil(drain(store,link.key,link.user,cfg,env));
+  if(reply.job)ctx.waitUntil(drain(store,link.key,link.user,cfg,env,lib));
   return out(reply.text);
 }
 export function start(html,lib,auth){
@@ -267,10 +273,10 @@ export async function openTopic(store,cfg,env,lib){
   }
   if(!await allowed())return;
   const role=lib.roles.find(r=>r.id===cfg.role);
-  const job={name:'聊天',type:'ai',group:true,limit:80,persona:role?{name:role.name,tags:role.tags}:null,
+  const job={name:'聊天',type:'ai',group:true,limit:80,role:role?.id,persona:role?{name:role.name,tags:role.tags}:null,
     requestId:await hash('topic:'+key+':'+now),
     input:'向群友自然地開一個輕鬆的日常話題，最多兩句。不要提任何人、引用先前對話、索取個資或催促回覆。'};
-  const result=await runJob(job,servicesFor(cfg,env),env,AbortSignal.timeout(26000));
+  const result=await runJob(job,servicesFor(cfg,env),env,AbortSignal.timeout(26000),lib.profiles);
   if(!await allowed())return;
   const ok=await sendReply(store,key,null,cfg,{group,proactive:true},result.text,1);
   console.info(ok?'qq-link topic-sent':'qq-link topic-rejected');

@@ -68,6 +68,7 @@ try{
   await page.getByRole('button',{name:'啟用雲端連線'}).click();
   await page.getByRole('button',{name:'暫停雲端連線'}).waitFor();
   assert.ok((await page.innerText('#linkState')).includes('QQ 已登入'));
+  assert.match(await page.innerText('#chatService'),/共用每日 100 次/);
   assert.ok((await page.innerText('#lastAck')).includes('上次心跳確認'));
   await page.setViewportSize({width:320,height:640});await fitted();await shot('cloud-qq');
   await page.selectOption('#groupMode','mentions');
