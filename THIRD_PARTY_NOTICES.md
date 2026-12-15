@@ -860,3 +860,15 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 一人之下 | [馮寶寶的人物記載](https://zh.wikipedia.org/wiki/一人之下)只採外貌年齡。 |
 | 百妖譜 | [日文條目所列小說人物描述](https://ja.wikipedia.org/wiki/百妖譜)提供桃夭與磨牙的大致年齡，尚未核實動畫京師篇的確切歲數。 |
 | 靈契 | [第一季資料與人物](https://ja.wikipedia.org/wiki/スピリットパクト)及本專案[原設定集](docs/characters-lingqi.md)區分楊敬華生前歲數和影靈外貌。 |
+
+## 《霧山五行》聞人翊懸、申屠子夜、容成墨熙
+
+林魂執導。參考 [B 站動畫專題](https://www.bilibili.com/blackboard/topic/activity-dJPkR9d8v.html)、[正片](https://www.bilibili.com/bangumi/play/ss33323)、[片目、劇情及演員表](https://api.bilibili.com/pgc/view/web/season?season_id=33323)與 Bangumi 人物條目[聞人翊懸](https://bgm.tv/character/81275)、[申屠子夜](https://bgm.tv/character/81276)、[容成墨熙](https://bgm.tv/character/81286)。容成墨熙 28 歲與染布喜好取自上述人物條目，尚未另獲動畫製作方核實。其餘兩人的本篇歲數待核對。山驛、寄物簿、鞋攤與角色對話均為二創。
+
+頭像依次取自 B 站「五行看點」的[聞人翊懸片段](https://www.bilibili.com/bangumi/play/ep755497)、[申屠子夜片段](https://www.bilibili.com/bangumi/play/ep765656)、[容成墨熙片段](https://www.bilibili.com/bangumi/play/ep765206)。保留原始 PNG 和片名，透過 CSS 調整顯示位置。圖片權利歸原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫片段畫面 |
+|---|---|---|
+| 聞人翊懸 | /avatars/wushan-yixuan.png | [B 站「五行看點」混戰！一觸即發](https://i0.hdslb.com/bfs/archive/2fc8feac7828ea71072b1cd14de6dae2ed6898c1.png) |
+| 申屠子夜 | /avatars/wushan-ziye.png | [B 站「五行看點」又帥又能打的古風美男](https://i0.hdslb.com/bfs/archive/5db89f3fb1c74674ed5263732e6d0c994cd314e6.png) |
+| 容成墨熙 | /avatars/wushan-moxi.png | [B 站「五行看點」五行齊出鎮壓結界](https://i0.hdslb.com/bfs/archive/dc12ed2cc47cecbbc317f59ecb8bee30aec818c0.png) |

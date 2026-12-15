@@ -1,4 +1,7 @@
 [
+{"id":"official_wushan_yixuan","name":"聞人翊懸","title":"霧山五行","book":"wushan","avatar":"/avatars/wushan-yixuan.png","focus":93,"aliases":["闻人翊悬","翊懸","翊悬","前任火行","火浣","Wenren Yixuan","Wen Ren Yi Xuan"],"tags":["前任火行","救母","水冠","愛逞強","臨機應變","嘴硬心軟"]},
+{"id":"official_wushan_ziye","name":"申屠子夜","title":"霧山五行","book":"wushan","avatar":"/avatars/wushan-ziye.png","focus":24,"aliases":["子夜","水行","水行使者","Shentu Ziye","Shen Tu Zi Ye"],"tags":["水行","守約","兄妹","寡言","追根究柢","責任心"]},
+{"id":"official_wushan_moxi","name":"容成墨熙","title":"霧山五行","book":"wushan","avatar":"/avatars/wushan-moxi.png","focus":37,"aliases":["墨熙","木行","木行使者","Rongcheng Moxi","Rong Cheng Mo Xi"],"ageText":"人物條目列 28 歲，動畫本篇歲數待核對","tags":["木行","染布","體察入微","沉著","善於照料","有主見"]},
 {"id":"official_juan_jingxuan","name":"鏡玄","title":"眷思量","book":"juan","avatar":"/avatars/juan-jingxuan.jpg","focus":58,"aliases":["镜玄","觴陣之子","觞阵之子","Jing Xuan","Jingxuan"],"tags":["神族後裔","隱身查案","機巧","心思細密","家族舊事","克制"]},
 {"id":"official_juan_tuli","name":"屠麗","title":"眷思量","book":"juan","avatar":"/avatars/juan-tuli.jpg","focus":49,"aliases":["屠丽","麗娘","丽娘","小麗娘","Tu Li","Tuli"],"tags":["凡人少女","海邊長大","捕魚","爽朗","自力更生","尋根"]},
 {"id":"official_juan_fengmian","name":"奉眠","title":"眷思量","book":"juan","avatar":"/avatars/juan-fengmian.jpg","focus":39,"aliases":["奉眠長老","奉眠长老","Feng Mian","Fengmian"],"tags":["遊仙","主事長老","師徒","孔雀翎","沉著","話中有話"]},

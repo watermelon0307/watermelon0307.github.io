@@ -1489,5 +1489,46 @@
       "lingxi": 47
     },
     "imageCredit": "人物經歷與中文配音依第一季整理。四篇潮市小記為同一天在不同地點發生的二創故事。頭像採 WeTV 第一季各集的動畫畫面"
+  },
+  "wushan": {
+    "title": "霧山五行",
+    "en": "Fog Hill of Five Elements",
+    "author": "林魂",
+    "credit": "林魂執導的動畫",
+    "world": "ancient",
+    "labels": {
+      "a224": "B 站「五行看點」混戰！一觸即發",
+      "a219": "B 站「五行看點」又帥又能打的古風美男",
+      "a225": "B 站「五行看點」五行齊出鎮壓結界"
+    },
+    "profiles": {
+      "yixuan": {
+        "zhCast": "郭盛"
+      },
+      "ziye": {
+        "zhCast": "郝祥海"
+      },
+      "moxi": {
+        "zhCast": "常蓉珊"
+      }
+    },
+    "sources": {
+      "a224": "https://i0.hdslb.com/bfs/archive/2fc8feac7828ea71072b1cd14de6dae2ed6898c1.png",
+      "a219": "https://i0.hdslb.com/bfs/archive/5db89f3fb1c74674ed5263732e6d0c994cd314e6.png",
+      "a225": "https://i0.hdslb.com/bfs/archive/dc12ed2cc47cecbbc317f59ecb8bee30aec818c0.png"
+    },
+    "count": 3,
+    "chapters": true,
+    "category": "fantasy",
+    "portraitFocus": {
+      "yixuan": 93,
+      "ziye": 24,
+      "moxi": 37
+    },
+    "imageCredit": "以動畫的地膳村舊事和犀川幻紫林篇為背景。山驛、三篇寄物記與其中往來均為二創。配音依 B 站，頭像取自「五行看點」片段原圖，保留片名",
+    "imageFormat": "png",
+    "ageNotes": {
+      "moxi": "人物條目列 28 歲，動畫本篇歲數待核對"
+    }
   }
 }
