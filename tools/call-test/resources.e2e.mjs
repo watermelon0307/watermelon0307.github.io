@@ -46,7 +46,7 @@ try {
     window.YWSTT = {canListen:true, engine:'browser',use:()=>false,
       auto(fin, part, cont, opt){ a.last = opt; if (a.syncFail) opt.onError('not-allowed'); return () => a.offs++; }};
     window.fetch = async (url,opt={}) => {
-      if (url === '/api/characters') return Response.json([]);
+      if (url === '/api/characters/a') return Response.json({id:'a',data:{voice:{provider:'browser'}}});
       if (url === '/api/tts') {
         a.requests.push(opt.signal);
         if (a.mode === 'wait') return new Promise(ok=>a.pending.push(()=>ok(new Response('audio'))));

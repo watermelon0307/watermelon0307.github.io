@@ -1,0 +1,461 @@
+{
+  "base": "317537c8c7a2dac9bd6d0557889a2c680c67914d",
+  "candidate": "2026-12-15turbon1",
+  "node": "v24.22.3",
+  "browser": "Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)",
+  "conditions": "Local isolated Chromium. Controlled camera and character responses, renderer probes and in-memory SQLite. Common scenario for comparison. No live microphone, cloud, vendor model, payment or external account.",
+  "sha256": {
+    "index.app.js": "59af1ecee9807b9adb6a74b2d357f3bd66465309b06d09fbbfff8d7e6f1bc170",
+    "index.html": "eac2cd4fb0e2ba1a4018fd865ccd4e2199a5b9a7497c79f5d6b166273bbd94f3",
+    "os/l2d.js": "fb3f8265072e87fd194eaca20ddb414190e85694e7cbbb7b0f468656f240f086",
+    "sw.js": "1487d5aae19e564e4562a7529ff9a38488089d73992e04ce487dcc13713a778f",
+    "tools/call-test/call.e2e.mjs": "1c69a1500e231ab6c30b15d9dc54aac3347be2162bd9fcab6072399636f1162c",
+    "tools/call-test/camera-owner.e2e.mjs": "5a7e2d2bbc789a6ecce8a8e6965d72b02b9a30a7f60019e797eac628f99e037f",
+    "tools/call-test/consent.e2e.mjs": "a808466dc32f4190c3d5cf80cfe789f68a68b4b3704708bfe23f19e548ce4b17",
+    "tools/call-test/order.test.mjs": "4248aac5cfa6f493c1f26eeb28c3226a3b7b3177260d43bf74587e59d0820b09",
+    "tools/call-test/resources.e2e.mjs": "6bb0f91e6e91cae45309ad8eb3d003c00ec5859bea86db77bf457cd78eff54ec",
+    "tools/call-test/view-lifecycle.e2e.mjs": "2983afaea1afc9108c3f7e4b1f0b49b9021a3988ebc1be607e316c2a9399db60",
+    "yw-call-avatar.js": "ded5a077e2436596523d787bed2cefcbdcdc5655c918c40b1f322f1026b57d74",
+    "yw-call-l2d.js": "e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c",
+    "yw-call-monitor.js": "ae86f9967aa87715b5198f5c9de2ddbaac9cb3e2a9ad6e7469199a78545aaf08"
+  },
+  "before": {
+    "view": {
+      "idleReads": 12,
+      "firstReads": [
+        "/api/characters",
+        "/api/characters/role"
+      ],
+      "unrelatedStop": 1,
+      "liveAfterHangup": 1,
+      "afterEdit": [
+        "version-1",
+        "version-1"
+      ],
+      "during": 1,
+      "aborted": false,
+      "lateMount": 1,
+      "afterRemoval": [
+        "d",
+        1
+      ],
+      "afterOwnerExit": [
+        "e",
+        1,
+        1
+      ],
+      "urls": [
+        "/api/characters",
+        "/api/characters/role",
+        "/api/characters",
+        "/api/characters",
+        "/api/characters/slow",
+        "/api/characters",
+        "/api/characters"
+      ],
+      "created": 5,
+      "destroyed": 4
+    },
+    "camera": {
+      "pending": {
+        "stops": [
+          0
+        ],
+        "active": true,
+        "preview": true
+      },
+      "requests": 2,
+      "ready": {
+        "stops": [
+          1,
+          0
+        ],
+        "active": true,
+        "preview": true
+      },
+      "hidden": {
+        "stops": [
+          1,
+          0
+        ],
+        "active": true,
+        "preview": true
+      },
+      "restored": {
+        "stops": [
+          1,
+          0
+        ],
+        "active": true,
+        "preview": true
+      }
+    },
+    "callRows": {
+      "rejected": {
+        "requests": 2,
+        "status": "active",
+        "stopped": false,
+        "lines": [
+          "太遲"
+        ]
+      },
+      "pick": {
+        "requests": 2,
+        "status": "active",
+        "lines": [
+          "你好"
+        ]
+      },
+      "closed": {
+        "status": "active",
+        "stopped": false,
+        "lines": [
+          "收到",
+          "延遲回覆"
+        ],
+        "value": "延遲回覆",
+        "cards": 1,
+        "memories": 0
+      },
+      "ordered": {
+        "lines": [
+          "第二句",
+          "較新的答案"
+        ],
+        "other": [
+          "另一個帳號",
+          "獨立答案"
+        ],
+        "stopped": [
+          false,
+          false
+        ]
+      },
+      "mixed": {
+        "lines": [
+          "先打字",
+          "延遲"
+        ],
+        "stopped": false,
+        "done": 1
+      },
+      "streamEnd": {
+        "status": "ended",
+        "stopped": false,
+        "lines": [
+          "還在說話"
+        ]
+      },
+      "recreated": true,
+      "cancelled": {
+        "lines": [
+          "已送出",
+          "已取消"
+        ],
+        "stopped": false
+      }
+    }
+  },
+  "after": {
+    "view": {
+      "idleReads": 0,
+      "firstReads": [
+        "/api/characters/role"
+      ],
+      "unrelatedStop": 1,
+      "liveAfterHangup": 0,
+      "afterEdit": [
+        "version-1",
+        "version-2"
+      ],
+      "during": 1,
+      "aborted": true,
+      "lateMount": 0,
+      "afterRemoval": [
+        "",
+        0
+      ],
+      "afterOwnerExit": [
+        "",
+        0,
+        0
+      ],
+      "urls": [
+        "/api/characters/role",
+        "/api/characters/role",
+        "/api/characters/slow",
+        "/api/characters/role",
+        "/api/characters/role"
+      ],
+      "created": 4,
+      "destroyed": 4
+    },
+    "camera": {
+      "pending": {
+        "stops": [
+          1
+        ],
+        "active": false,
+        "preview": false
+      },
+      "requests": 1,
+      "ready": {
+        "stops": [
+          1,
+          0
+        ],
+        "active": true,
+        "preview": true
+      },
+      "hidden": {
+        "stops": [
+          1,
+          1
+        ],
+        "active": false,
+        "preview": false
+      },
+      "restored": {
+        "stops": [
+          1,
+          1
+        ],
+        "active": false,
+        "preview": false
+      }
+    },
+    "callRows": {
+      "rejected": {
+        "requests": 1,
+        "status": "declined",
+        "stopped": true,
+        "lines": []
+      },
+      "pick": {
+        "requests": 1,
+        "status": "active",
+        "lines": [
+          "你好"
+        ]
+      },
+      "closed": {
+        "status": "ended",
+        "stopped": true,
+        "lines": [
+          "收到"
+        ],
+        "value": "",
+        "cards": 1,
+        "memories": 1
+      },
+      "ordered": {
+        "lines": [
+          "第一句",
+          "第二句",
+          "較新的答案"
+        ],
+        "other": [
+          "另一個帳號",
+          "獨立答案"
+        ],
+        "stopped": [
+          true,
+          false
+        ]
+      },
+      "mixed": {
+        "lines": [
+          "先打字",
+          "再說話",
+          "最新回覆"
+        ],
+        "stopped": true,
+        "done": 1
+      },
+      "streamEnd": {
+        "status": "ended",
+        "stopped": true,
+        "lines": [
+          "還在說話"
+        ]
+      },
+      "recreated": false,
+      "cancelled": {
+        "lines": [
+          "已送出"
+        ],
+        "stopped": true
+      }
+    }
+  },
+  "additionalScenarios": {
+    "view": {
+      "idleReads": 0,
+      "firstReads": [
+        "/api/characters/role"
+      ],
+      "unrelatedStop": 1,
+      "liveAfterHangup": 0,
+      "afterEdit": [
+        "version-1",
+        "version-2"
+      ],
+      "during": 1,
+      "aborted": true,
+      "lateMount": 0,
+      "afterRemoval": [
+        "",
+        0
+      ],
+      "afterOwnerExit": [
+        "",
+        0,
+        0
+      ],
+      "transitions": {
+        "hidden": [
+          "e",
+          1,
+          false
+        ],
+        "custom": [
+          "e",
+          [
+            "a",
+            "b"
+          ],
+          [
+            "role"
+          ],
+          1,
+          1
+        ],
+        "builtin": [
+          1,
+          1
+        ],
+        "recovered": [
+          "e",
+          1,
+          1
+        ],
+        "suspended": [
+          "",
+          0,
+          0
+        ],
+        "stillClosed": [
+          "",
+          0
+        ],
+        "resumed": "fresh"
+      },
+      "urls": [
+        "/api/characters/role",
+        "/api/characters/role",
+        "/api/characters/slow",
+        "/api/characters/role",
+        "/api/characters/role",
+        "/api/characters/role"
+      ],
+      "created": 7,
+      "destroyed": 7
+    },
+    "live2d": {
+      "result": {
+        "shown": true,
+        "dismissed": false,
+        "again": false,
+        "after": 0,
+        "race": "declined",
+        "replies": 1,
+        "sheets": 1,
+        "reason": "declined",
+        "settled": true,
+        "children": 0,
+        "handles": 0,
+        "granted": false
+      },
+      "closed": {
+        "state": "destroyed",
+        "prompt": false,
+        "handles": 0,
+        "granted": false,
+        "settled": true
+      },
+      "errors": [],
+      "requests": []
+    },
+    "media": {
+      "calls": {
+        "parallel": 2,
+        "aborted": true,
+        "late": true,
+        "buffered": 3,
+        "left": 0,
+        "unloaded": true,
+        "once": [
+          "這句只播一次。"
+        ],
+        "done": true,
+        "afterPlay": 1,
+        "failure": [
+          2,
+          0,
+          3
+        ],
+        "noRetries": true,
+        "redial": [
+          true,
+          "two",
+          true,
+          "月亮很亮。",
+          false
+        ],
+        "foreground": 1,
+        "lateMic": [
+          1,
+          1,
+          false
+        ],
+        "stale": [
+          true,
+          true,
+          2
+        ],
+        "syncFail": [
+          false,
+          0,
+          3
+        ],
+        "clean": [
+          "",
+          0,
+          0
+        ]
+      },
+      "recordings": {
+        "shared": [
+          0,
+          0,
+          0
+        ],
+        "success": [
+          1,
+          1,
+          1
+        ],
+        "cancelled": [
+          1,
+          2,
+          2
+        ],
+        "failed": [
+          1,
+          3,
+          3
+        ]
+      }
+    }
+  }
+}

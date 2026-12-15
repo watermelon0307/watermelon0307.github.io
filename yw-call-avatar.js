@@ -62,6 +62,7 @@
   // ---------- 掛上、拿掉 ----------
   function start(call, id, charId) {
     const gen = ++S.gen, b = bindOf(charId);
+    S.paused = false; S.ready = false;
     Object.assign(S, { call, id, charId, host: null, frame: null, stage: null, speaking: false, talking: false, phase: "", lastLine: "", cfgSig: JSON.stringify(b) });
     const host = document.createElement("div"); host.className = "ycl-stage yca-stage"; host.setAttribute("aria-hidden", "true");
     const bg = $(".blur-bg", call);
@@ -78,18 +79,36 @@
       const w = f.contentWindow, stage = w && w.YWAvatarStage;
       if (!stage) { fail("形象的畫面打不開"); return; }
       S.stage = stage;
-      stage.onstate = (d) => { if (gen !== S.gen) return; if (d.state === "ready") ready(); else if (d.state === "error") fail(d.message); };
-      stage.onmove = (p) => { try { w.YWAvatars && w.YWAvatars.update(S.charId, p); S.cfgSig = JSON.stringify(bindOf(S.charId)); } catch { /* 略過 */ } };
-      stage.open(b.model, b, { charId, edit: true, inset: insets() });
+      syncVisual();
+      const current = () => gen === S.gen && S.stage === stage && S.charId === charId;
+      const failed = () => { if (current()) fail("形象載入失敗"); };
+      stage.onstate = d => {
+        if (!current()) return;
+        if (d.state === "ready") ready();
+        else if (d.state === "error") fail(d.message);
+      };
+      stage.onmove = p => {
+        if (!current()) return;
+        try {
+          w.YWAvatars?.update(charId, p);
+          S.cfgSig = JSON.stringify(bindOf(charId));
+        } catch { /* frame removed */ }
+      };
+      try {
+        Promise.resolve(stage.open(b.model, b, { charId, edit: true, inset: insets() }))
+          .then(ok => { if (ok === false) failed(); }, failed);
+      } catch { failed(); }
     });
   }
   function nameOf() { const h = S.call && $(".top h2", S.call); const t = h ? (h.textContent || "").trim() : ""; return t && t !== "…" ? t : "TA"; }
   function ready() {
     const call = S.call; if (!call) return;
+    S.ready = true;
     chip(null);
-    requestAnimationFrame(() => requestAnimationFrame(() => { if (S.call === call) call.classList.add("ycl-in", "ycl-live", "yca-in"); }));
+    const gen = S.gen;
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (gen === S.gen && S.call === call) call.classList.add("ycl-in", "ycl-live", "yca-in"); }));
     try { S.stage.emotion("neutral"); } catch { /* 略過 */ }
-    S.phase = ""; S.lastLine = ""; loop();
+    S.phase = ""; S.lastLine = ""; syncVisual();
     exTray();
   }
   // 通話中換表情：模型有表情檔才出現
@@ -118,51 +137,80 @@
     call.appendChild(box);
     S.ex = box;
   }
+  function clearNotice() {
+    clearTimeout(S.noticeTimer);
+    S.notice?.remove(); S.notice = null;
+  }
   function fail(msg) {
     const id = S.id;
     console.warn("[通話形象]", msg);
-    stop(true);
+    stop();
     S.failed = id;
     // 名字下方說一聲；內建形象（yw-call-l2d.js）下一次檢查就會接手
-    const call = $(".call");
+    const call = window.YWCall?.viewNode;
     if (call) {
       const b = document.createElement("button"); b.type = "button"; b.className = "ycl-chip"; b.disabled = true; b.style.top = "calc(var(--safe-t, 0px) + 14px)";   // 版面已經回到圓頭像：放最上面，不蓋住頭像
       b.textContent = String(msg || "形象載不起來").slice(0, 60);
+      clearNotice();
+      S.notice = b;
       call.appendChild(b);
-      requestAnimationFrame(() => b.classList.add("on"));
-      setTimeout(() => { b.classList.remove("on"); setTimeout(() => b.remove(), 400); }, 5200);
+      requestAnimationFrame(() => { if (S.notice === b) b.classList.add("on"); });
+      S.noticeTimer = setTimeout(() => {
+        b.classList.remove("on");
+        S.noticeTimer = setTimeout(clearNotice,400);
+      },5200);
     }
   }
-  function stop(now) {
+  function stop() {
     S.gen++;
+    clearTimeout(rz);
+    S.ready = false;
+    if (S.stage) S.stage.onmove = S.stage.onstate = null;
     cancelAnimationFrame(S.raf); S.raf = 0; clearTimeout(S.idleT);
     const call = S.call, host = S.host, stage = S.stage, ch = S.chip;
     if (S.ex) { S.ex.remove(); S.ex = null; }
     Object.assign(S, { call: null, id: "", charId: "", host: null, frame: null, stage: null, chip: null, speaking: false, talking: false, phase: "", lastLine: "" });
+    clearTimeout(S.chipTimer);
     if (ch) ch.remove();
     if (call) call.classList.remove("ycl-in", "ycl-live", "yca-in");
     document.documentElement.classList.remove("ycl-call");
-    const done = () => { try { stage && stage.destroy(); } catch { /* 略過 */ } if (host) host.remove(); if (call && !call.querySelector(".ycl-stage")) call.classList.remove("ycl"); };
-    if (now || !call || !call.isConnected) done(); else setTimeout(done, 380);
+    try { stage?.destroy(); } catch { /* already disposed */ }
+    host?.remove();
+    if (call && !call.querySelector(".ycl-stage")) call.classList.remove("ycl");
   }
   function chip(text, btn) {
     const call = S.call; if (!call) return;
     let b = S.chip;
-    if (!text) { if (b) { b.classList.remove("on"); const x = b; S.chip = null; setTimeout(() => x.remove(), 400); } return; }
+    if (!text) {
+      if (b) {
+        b.classList.remove("on");
+        clearTimeout(S.chipTimer);
+        S.chipTimer = setTimeout(() => { if (S.chip === b) { b.remove(); S.chip = null; } },400);
+      }
+      return;
+    }
     if (!b) { b = S.chip = document.createElement("button"); b.type = "button"; b.className = "ycl-chip"; call.appendChild(b); }
     b.textContent = text; b.disabled = !btn;
     requestAnimationFrame(() => { if (S.chip === b) b.classList.add("on"); });
   }
 
   // ---------- 每一格：嘴、表情 ----------
-  function loop() { if (!S.raf && S.stage && !document.hidden) S.raf = requestAnimationFrame(tick); }
+  function syncVisual() {
+    if (!S.stage) return;
+    const hidden = document.hidden || !!window.YWCall?.viewHidden;
+    if (hidden !== S.paused) {
+      S.paused = hidden;
+      if (hidden) { cancelAnimationFrame(S.raf); S.raf = 0; }
+      try { S.stage.pause(hidden); } catch { /* disposed frame */ }
+    }
+    if (!hidden && S.ready) loop();
+  }
+  function loop() { if (!S.raf && S.stage && !S.paused && !document.hidden) S.raf = requestAnimationFrame(tick); }
   function tick() {
     S.raf = 0;
     const st = S.stage;
     if (!st || !S.call || !S.call.isConnected) return;
-    // 通話畫面被收起來（縮成小視窗、切到別的 App）：形象也停
-    const hidden = S.call.offsetParent === null && getComputedStyle(S.call).position !== "fixed";
-    try { st.pause(hidden); } catch { /* 略過 */ }
+    if (document.hidden || S.paused) return;
     const M = window.__ywCallMonitor;
     if (M && M.drawSource === "out") { S.speaking = true; S.talking = false; try { st.level(Math.min(1, (+M.level || 0) * 1.15)); } catch { /* 略過 */ } }
     else if (S.speaking) { S.speaking = false; try { st.quiet(); } catch { /* 略過 */ } }
@@ -196,9 +244,10 @@
 
   // ---------- 通話畫面出現、消失 ----------
   function check() {
-    const call = $(".call"), C = window.YWCall, st = C && C.state, id = st && st.id, charId = st && st.charId;
+    const C = window.YWCall, call = C?.viewNode, st = C?.state;
+    const id = st?.id, charId = st?.charId;
     if (S.failed && (!id || S.failed !== id)) S.failed = "";
-    if (!call || !id || !charId || !claims(charId)) { if (S.call) stop(false); return; }
+    if (!call || !id || !charId || !claims(charId)) { if (S.call) stop(); return; }
     // 內建的 Live2D 先掛上了（綁定是通話中才換的）：讓它下來
     const l2d = call.querySelector(".ycl-stage:not(.yca-stage)");
     if (l2d && window.YWCallL2D && window.YWCallL2D.handle) return;   // yw-call-l2d.js 下一次檢查會自己收掉，收完再換我
@@ -209,26 +258,34 @@
       if (sig !== S.cfgSig) {
         const b = bindOf(charId), prev = S.cfgSig ? JSON.parse(S.cfgSig) : null;
         S.cfgSig = sig;
-        if (!prev || prev.model !== b.model) { stop(true); start($(".call"), id, charId); }
+        if (!prev || prev.model !== b.model) { stop(); start(call, id, charId); }
         else if (S.stage) { try { S.stage.config(Object.assign({}, b, { bgRev: Date.now() })); } catch { /* 略過 */ } if (JSON.stringify(prev.label || {}) !== JSON.stringify(b.label || {})) exTray(); }
       }
       return;
     }
-    if (S.call) stop(true);
+    if (S.call) stop();
     start(call, id, charId);
   }
-  let queued = false;
-  const later = () => { if (queued) return; queued = true; setTimeout(() => { queued = false; check(); }, 300); };
-  new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
-  addEventListener("storage", (e) => { if (e.key === BIND_KEY || e.key === "warmth.avatar.rev" || (e.key || "").endsWith(":" + BIND_KEY)) later(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) loop(); });
   let rz = 0;
-  addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { try { S.stage && S.stage.inset(insets()); } catch { /* 略過 */ } }, 160); });
-  addEventListener("pagehide", () => { if (S.call) stop(true); });
+  document.addEventListener("yw:call-view", check);
+  document.addEventListener("yw:call-end", () => {
+    if (S.call) stop();
+    clearNotice();
+    S.failed = "";
+  });
+  document.addEventListener("visibilitychange",syncVisual);
+  document.addEventListener("yw:call-visibility",syncVisual);
+  addEventListener("resize", () => {
+    if (!S.stage) return;
+    clearTimeout(rz);
+    rz = setTimeout(() => { try { S.stage?.inset(insets()); } catch { /* disposed frame */ } },160);
+  });
+  addEventListener("pagehide", () => { if (S.call) stop(); });
 
   window.YWCallAvatar = {
     claims,
     get stage() { return S.stage; },
     get state() { return { on: !!S.stage, charId: S.charId, callId: S.id, failed: S.failed, speaking: S.speaking, talking: S.talking, phase: S.phase, stage: S.stage ? S.stage.state : null }; },
   };
+  if (window.YWCall?.state?.id) check();
 })();

@@ -29106,22 +29106,76 @@ async function pAA(e, A) {
   const i = e.now().getTime(), n = { id: Ze("call_"), characterId: A, status: "active", kind: "user", reason: "對方打電話給你", attempt: 1, createdAt: i, startedAt: i, endedAt: null, transcript: [] }, s = await OJ(e, n, null);
   return n.transcript.push({ who: "char", text: s }), ru(e, n), { call: n, line: s };
 }
-async function wAA(e, A) {
+// Requests from different local databases may share a call ID. Keep only
+// unfinished work, and cancel only the previous turn in this database.
+const ywCallTurns = new WeakMap();
+function ywCallJob(e, id, request, signal, wake) {
+  let turns = ywCallTurns.get(e.db);
+  if (!turns) ywCallTurns.set(e.db, turns = new Map());
+  turns.get(id)?.cancel();
+  const job = {
+    release() {
+      signal?.removeEventListener("abort", job.cancel);
+      if (turns.get(id) === job) turns.delete(id);
+    },
+    cancel() {
+      if (turns.get(id) !== job) return;
+      job.release();
+      request.cut = true;
+      request.ac.abort();
+      request.abort?.();
+      wake?.();
+    }
+  };
+  turns.set(id, job);
+  if (signal?.aborted) job.cancel();
+  else signal?.addEventListener("abort", job.cancel, { once: true });
+  return job;
+}
+function ywLatestCall(e, call, status) {
+  if (globalThis.YWIdn?.isCurrent?.() === false) return null;
+  const live = ou(e, call.id);
+  return live && live.characterId === call.characterId && live.createdAt === call.createdAt &&
+    live.status === status && live.replySeq === call.replySeq ? live : null;
+}
+async function wAA(e, A, signal) {
+  if (signal?.aborted) return null;
+  const queued = ywCallTurns.get(e.db)?.get(A);
+  if (queued?.answer) return queued.answer;
   const t = ou(e, A);
   if (!t || t.status !== "ringing" && t.status !== "missed") return t ? { call: t, line: "" } : null;
-  t.status = "active", t.startedAt = e.now().getTime();
+  const status = t.status;
+  t.status = "active"; t.startedAt = e.now().getTime();
   const i = fAA(e, t)?.topic;
   i && dAA(e, t.characterId, i.kind, i.ref);
-  const n = await OJ(e, t, null);
-  return t.transcript.push({ who: "char", text: n }), ru(e, t), { call: t, line: n };
+  const request = { ac: new AbortController() }, job = ywCallJob(e, A, request, signal);
+  job.answer = OJ(e, t, null, request).then(line => {
+    if (request.cut) return null;
+    const live = ywLatestCall(e, t, status);
+    if (!live) return null;
+    live.status = "active"; live.startedAt = t.startedAt; live.endedAt = null;
+    live.transcript.push({ who: "char", text: line });
+    ru(e, live);
+    return { call: live, line };
+  }).finally(job.release);
+  return job.answer;
 }
-async function yAA(e, A, t) {
+async function yAA(e, A, t, signal) {
   const i = ou(e, A);
-  if (!i || i.status !== "active") return "";
+  if (!i || i.status !== "active" || signal?.aborted) return "";
   i.transcript.push({ who: "user", text: t.slice(0, 1e3) });
   ywCallMark(e, i, t);
-  const n = await OJ(e, i, t);
-  return i.transcript.push({ who: "char", text: n }), ru(e, i), n;
+  i.replySeq = (Number(i.replySeq) || 0) + 1;
+  ru(e, i);
+  const request = { ac: new AbortController() }, job = ywCallJob(e, A, request, signal);
+  try {
+    const line = await OJ(e, i, t, request);
+    const live = !request.cut && ywLatestCall(e, i, "active");
+    if (!live) return "";
+    live.transcript.push({ who: "char", text: line });
+    ru(e, live);
+    return line;
+  } finally { job.release(); }
 }
 function ywCallRules(e, i, o10, C) {
   const Y = globalThis.YWTurn, k = ywCrOn(e, C), mn = C && C.ywMinor ? (delete C.ywMinor, ywMinorNote(1)) : "";
@@ -29218,7 +29272,7 @@ function ywCallSay(c, e, A, E) {
     const put = (o11) => {
       q.push(JSON.stringify(o11)), w && w();
     }, i = ou(e, A);
-    if (!i || i.status !== "active") {
+    if (!i || i.status !== "active" || c.req.raw?.signal?.aborted) {
       await s.writeSSE({ data: JSON.stringify({ done: 1, line: "" }) });
       return;
     }
@@ -29236,7 +29290,7 @@ function ywCallSay(c, e, A, E) {
       ywCallMark(e, i, t);
     }
     // 快速插話、掛斷或延遲的供應商回應不得以舊的整份通話覆寫最新紀錄。
-    const replySeq = i.replySeq = (Number(i.replySeq) || 0) + 1;
+    i.replySeq = (Number(i.replySeq) || 0) + 1;
     ru(e, i);
     const may = !!(Y && E.mayContinue && !idle), f = Y ? Y.filter({ zh: 1 }) : null, night = typeof E.night == "boolean" ? E.night : Y ? Y.isNight(e.now()) : false;
     let all = "", hold = may;
@@ -29255,20 +29309,8 @@ function ywCallSay(c, e, A, E) {
       ywTc && (o10.note = (o10.note || "") + `
 [對方剛剛${ywTc}，你感覺得到。] 這次回話照你的個性，自然地帶一句你的感覺或反應，一句就好；不要提螢幕、模型、程式這些字。`);
     }
-    o10.abort = () => {
-      try {
-        o10.ac.abort();
-      } catch {
-      }
-    };
-    s.onAbort(() => {
-      o10.cut = true;
-      try {
-        o10.abort && o10.abort();
-      } catch {
-      }
-      w && w();
-    });
+    const job = ywCallJob(e, A, o10, c.req.raw?.signal, () => w?.());
+    s.onAbort(job.cancel);
     ((idle || E.sing === true && Y && Y.singLine) && e.llm.get({ characterId: i.characterId }).name === "mock" ? Promise.resolve(ywNL.alt(zA(e.db, i.characterId), !idle ? Y.singLine() : bye ? Y.byeLine(bye) : Y.idleLine(idle, night), !idle ? "sing" : bye === "asleep" ? "byenight" : bye ? "bye" : "idle")) : OJ(e, i, t, o10)).then((n) => {
       if (o10.cut) return;
       if (may && Y.isWait(o10.raw ?? "")) {
@@ -29285,12 +29327,13 @@ function ywCallSay(c, e, A, E) {
       const x = f && !hold ? f.flush() : "";
       x && put({ d: x });
       const k = f ? f.flags() : {};
-      const live = ou(e, A);
-      if (!live || live.status !== "active" || live.replySeq !== replySeq || c.req.raw?.signal?.aborted) return;
+      const live = ywLatestCall(e, i, "active");
+      if (!live || c.req.raw?.signal?.aborted) return;
       live.transcript.push({ who: "char", text: n }), ru(e, live), put({ done: 1, line: n, ...k.hangup && !idle ? { hangup: 1 } : {}, ...k.stay || ywCrOn(e, i) ? { stay: 1 } : {}, ...k.sing ? { sing: 1 } : {} });
     }, (n) => {
-      put({ done: 1, line: "", error: String(n && n.message || n).slice(0, 200) });
+      if (!o10.cut) put({ done: 1, line: "", error: String(n && n.message || n).slice(0, 200) });
     }).finally(() => {
+      job.release();
       fin = true, w && w();
     });
     for (; ; ) {
@@ -29307,6 +29350,7 @@ async function DAA(e, A) {
   if (!t) return null;
   if (t.status !== "active") return t;
   t.status = "ended", t.endedAt = e.now().getTime(), ru(e, t), TJ(e, t);
+  ywCallTurns.get(e.db)?.get(A)?.cancel();
   const i = Math.max(1, Math.round((t.endedAt - (t.startedAt ?? t.endedAt)) / 1e3)), n = Rt(e, t.characterId);
   Et(e, { conversationId: n.id, sender: t.kind === "user" ? "user" : t.characterId, kind: "call", content: `通話 ${cv(i)}`, meta: { durationSec: i, transcript: t.transcript, callId: t.id } }), Wi(e, t.characterId, "call", `和你通了 ${cv(i)} 的電話`);
   const s = t.transcript.filter((a) => a.who === "user").map((a) => a.text);
@@ -29320,6 +29364,7 @@ async function bAA(e, A) {
   const t = ou(e, A);
   if (!t || t.status !== "ringing") return;
   t.status = "declined", t.endedAt = e.now().getTime(), ru(e, t), TJ(e, t);
+  ywCallTurns.get(e.db)?.get(A)?.cancel();
   const i = Rt(e, t.characterId);
   Et(e, { conversationId: i.id, sender: t.characterId, kind: "call", content: "對方已拒接", meta: { declined: true, callId: t.id } });
   const n = zA(e.db, t.characterId);
@@ -29329,6 +29374,7 @@ async function SAA(e, A) {
   const t = ou(e, A);
   if (!t || t.status !== "ringing") return;
   t.status = "missed", t.endedAt = e.now().getTime(), ru(e, t), TJ(e, t);
+  ywCallTurns.get(e.db)?.get(A)?.cancel();
   const i = zA(e.db, t.characterId), n = Rt(e, t.characterId);
   Et(e, { conversationId: n.id, sender: t.characterId, kind: "call", content: "未接來電", meta: { missed: true, callId: t.id } }), Wi(e, t.characterId, "call", "你沒接電話", t.reason);
   const s = e.data.tuning.reminders;
@@ -29355,6 +29401,7 @@ async function OJ(e, A, t, ywO) {
     else ywK && ywK.on && !ywK.sees && ywK.id === A.id && ywK.track?.readyState !== "ended" && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + (globalThis.ywCamBlindNote || "\n（對方開著鏡頭，但你看不到畫面。不用主動提；對方問你看不看得到、看到什麼，就老實說你看不到，不要假裝看得到，也不要描述畫面。）") });
   }
   const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id), memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4), facts: QJ(e, i.id), careHints: CiA(e, i.id) });
+  if (ywO?.cut || ywO?.ac?.signal.aborted) return "";
   try {
     const ywB = new Set(globalThis.__ywGen || []), ywP = e.llm.get({ characterId: A.characterId }).stream({ system: s + ywCallRules(e, i, ywO, A), context: C, messages: g, maxTokens: 320, fast: true, signal: ywO?.ac?.signal, purpose: "chat", mock: { nl: ywNL.code(i), kind: "call", name: i.name, catchphrases: i.data.speech.catchphrases, emojis: [], callUser: i.data.speech.callUser || n.nickname, lastUser: t ?? "", extra: { opening: !t, callKind: A.kind } } }, ywO?.on), ywM = [...globalThis.__ywGen || []].filter((a10) => !ywB.has(a10));
     ywO && (ywO.abort = () => {
@@ -45377,10 +45424,10 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.get("/api/calls/:id", (c) => {
     const E = ou(A, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
-  }), i.post("/api/calls/:id/answer", async (c) => c.json(await wAA(A, c.req.param("id")))), i.post("/api/calls/:id/say", async (c) => {
+  }), i.post("/api/calls/:id/answer", async (c) => c.json(await wAA(A, c.req.param("id"), c.req.raw?.signal))), i.post("/api/calls/:id/say", async (c) => {
     const E = await c.req.json();
     if (E.stream) return ywCallSay(c, A, c.req.param("id"), E);
-    return c.json({ line: await yAA(A, c.req.param("id"), E.text ?? "") });
+    return c.json({ line: await yAA(A, c.req.param("id"), E.text ?? "", c.req.raw?.signal) });
   }), i.get("/api/safety", (c) => c.json(ywSafety(A))), i.post("/api/safety/minor", async (c) => {
     const E = await c.req.json().catch(() => null);
     if (E && E.clear === true) {
@@ -50063,18 +50110,76 @@ function mTA({ open: e, onClose: A, characterId: t }) {
 function pTA() {
   const { id: e = "" } = Zo(), A = ia(), t = Ct(), i = Lt((IA) => IA.boot), [n, s] = M.useState(null), [a, r] = M.useState(A.state?.line ?? ""), [g, I] = M.useState(""), [C, B] = M.useState(false), [c, E] = M.useState(false), [d, f] = M.useState(false), [m, p] = M.useState(""), [y, S] = M.useState(0), [b, L] = M.useState(false), x = M.useRef(null), J = M.useRef(null), R = M.useRef(() => {
   }), Y = M.useRef(false), O = M.useRef(""), P = M.useRef(null), z = M.useRef(null), q = n ? i.characters.find((IA) => IA.id === n.characterId) : void 0;
-  M.useEffect(() => (_A.get().incoming?.callId === e && _A.set({ incoming: null }), oA.get(`/api/calls/${e}`).then((IA) => {
-    s(IA);
-    let ywL = null;
-    try {
-      ywL = sessionStorage.getItem("yw.call.line." + e), ywL && sessionStorage.removeItem("yw.call.line." + e);
-    } catch {
+  const session = M.useRef(null);
+  const current = (owner) => owner && session.current === owner && owner.id === e &&
+    !owner.ending && !owner.closed && window.YWIdn?.isCurrent?.() !== false;
+  const releaseCamera = (owner) => {
+    if (!owner || owner !== session.current) return;
+    owner.camera = null;
+    cancelAnimationFrame(owner.frame);
+    const stream = J.current;
+    J.current = null;
+    if (x.current) x.current.srcObject = null;
+    if (globalThis.ywCam?.id === owner.id) globalThis.ywCam = null;
+    if (stream) for (const track of stream.getTracks()) {
+      track.onmute = track.onunmute = track.onended = null;
+      track.stop();
     }
-    const V = A.state?.line ?? ywL, EA = i.characters.find((cA) => cA.id === IA.characterId);
-    IA.status === "active" && V && EA && H(V, EA);
-  }), () => {
-    R.current(), ff(), window.YWCall?.stop(e), J.current?.getTracks().forEach((IA) => IA.stop()), globalThis.ywCam?.id === e && (globalThis.ywCam = null), x.ywGen = (x.ywGen || 0) + 1, z.current?.stop();
-  }), [e]), M.useEffect(() => {
+  };
+  const releaseMedia = (owner) => {
+    if (!owner || owner !== session.current) return;
+    releaseCamera(owner);
+    owner.answer?.abort();
+    clearTimeout(P.current); P.current = null; O.current = "";
+    if (owner.asr) {
+      document.removeEventListener("yw-asr-status", owner.asr);
+      if (window.__ywCallErr === owner.asr) window.__ywCallErr = null;
+      owner.asr = null;
+    }
+    R.current(); ff(); window.YWCall?.stop(owner.id); z.current?.stop();
+  };
+  M.useEffect(() => {
+    const owner = session.current = { id: e };
+    if (_A.get().incoming?.callId === e) _A.set({ incoming: null });
+    const hide = () => {
+      if (owner !== session.current) return;
+      owner.closed = true;
+      releaseMedia(owner);
+      E(false); B(false);
+    };
+    const restore = ev => {
+      if (ev.persisted && !owner.left && owner === session.current) owner.closed = false;
+    };
+    const leave = () => { owner.left = true; hide(); };
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", restore);
+    document.addEventListener("yw:owner-leaving", leave);
+    const load = new AbortController();
+    fh("GET", `/api/calls/${e}`, void 0, load.signal).then((IA) => {
+      if (!current(owner) || load.signal.aborted) return;
+      s(IA);
+      let ywL = null;
+      try {
+        ywL = sessionStorage.getItem("yw.call.line." + e);
+        if (ywL) sessionStorage.removeItem("yw.call.line." + e);
+      } catch {}
+      const V = A.state?.line ?? ywL, EA = i.characters.find((cA) => cA.id === IA.characterId);
+      if (IA.status === "active" && V && EA) H(V, EA);
+    }).catch(() => {
+      if (!current(owner) || load.signal.aborted) return;
+      _A.toast({ title: "無法讀取通話", body: "請回到聊天，從通話記錄重新開啟。" });
+      BA();
+    });
+    return () => {
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", restore);
+      document.removeEventListener("yw:owner-leaving", leave);
+      owner.closed = true;
+      load.abort();
+      releaseMedia(owner);
+      if (session.current === owner) session.current = null;
+    };
+  }, [e]), M.useEffect(() => {
     if (n?.status !== "ringing") {
       z.current?.stop();
       return;
@@ -50091,22 +50196,39 @@ function pTA() {
       Y.current = false;
     }));
   }, W = async () => {
+    const owner = session.current;
+    if (!current(owner) || owner.answering) return;
+    owner.answering = true;
+    const request = owner.answer = new AbortController();
     window.YWAudioUnlock?.();
     window.YWCall?.unlock();
-    const IA = await oA.post(`/api/calls/${e}/answer`);
-    s(IA.call), IA.line && H(IA.line);
+    try {
+      const IA = await fh("POST", `/api/calls/${e}/answer`, {}, request.signal);
+      if (!current(owner) || request.signal.aborted) return;
+      if (!IA?.call) throw Error("call");
+      s(IA.call);
+      if (IA.call.status === "active" && IA.line) H(IA.line);
+    } catch {
+      if (current(owner) && !request.signal.aborted) _A.toast({ title: "接聽失敗", body: "請再試一次。" });
+    } finally { owner.answering = false; owner.answer = null; }
   }, _ = async (IA) => {
+    const owner = session.current;
+    if (!current(owner)) return;
     if (window.YWCall) return window.YWCall.send(ywCX(), IA);
     if (IA.trim()) {
       I(IA), L(true);
       try {
         const V = await oA.post(`/api/calls/${e}/say`, { text: IA });
-        V.line && H(V.line);
+        if (current(owner) && V.line) H(V.line);
+      } catch {
+        if (current(owner)) _A.toast({ title: "訊息未送出", body: "請稍後再試。" });
       } finally {
-        L(false);
+        if (current(owner)) L(false);
       }
     }
   }, nA = () => {
+    const owner = session.current;
+    if (!current(owner)) return;
     window.YWAudioUnlock?.();
     if (window.YWCall) return window.YWCall.toggleMic(ywCX());
     if (window.__ywCallErr) document.removeEventListener("yw-asr-status", window.__ywCallErr), window.__ywCallErr = null;
@@ -50119,7 +50241,8 @@ function pTA() {
       return;
     }
     B(true);
-    window.__ywCallErr = (ywE) => {
+    window.__ywCallErr = owner.asr = (ywE) => {
+      if (!current(owner)) return;
       const ywD = ywE.detail || {};
       if (ywD.state !== "error" || !["not-allowed", "service-not-allowed", "audio-capture", "audio-session", "language-not-supported", "no-start", "network-repeat", "insecure", "no-device", "unknown"].includes(ywD.error)) return;
       document.removeEventListener("yw-asr-status", window.__ywCallErr), window.__ywCallErr = null;
@@ -50137,28 +50260,31 @@ function pTA() {
       }, 1200);
     }, V = (EA) => Y.current ? EA.replace(/[\s，。,.!?！？]/g, "").length < 4 ? false : (ff(), Y.current = false, true) : true;
     R.current = JaA((EA) => {
-      V(EA) && (O.current += (O.current ? "，" : "") + EA, I(O.current), IA());
+      current(owner) && V(EA) && (O.current += (O.current ? "，" : "") + EA, I(O.current), IA());
     }, (EA) => {
-      V(EA) && (I(O.current + (O.current ? "，" : "") + EA), P.current && clearTimeout(P.current));
+      current(owner) && V(EA) && (I(O.current + (O.current ? "，" : "") + EA), P.current && clearTimeout(P.current));
     }, true);
   }, rA = async () => {
-    if (c) {
-      J.current?.getTracks().forEach((IA) => IA.stop()), J.current = null, E(false), globalThis.ywCam = null;
+    const owner = session.current;
+    if (!current(owner)) return;
+    if (c || J.current) {
+      releaseCamera(owner);
+      E(false);
       return;
     }
-    if (x.ywBusy) return;
-    x.ywBusy = 1;
+    if (owner.camera) return;
+    const request = owner.camera = {};
+    const valid = () => current(owner) && owner.camera === request;
     let ywS = null;
-    const ywG = x.ywGen;
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new DOMException("camera api unavailable", "SecurityError");
       try {
         ywS = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
       } catch (ywX) {
-        if (ywX?.name !== "OverconstrainedError" || x.ywGen !== ywG) throw ywX;
+        if (ywX?.name !== "OverconstrainedError" || !valid()) throw ywX;
         ywS = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
-      if (x.ywGen !== ywG) {
+      if (!valid()) {
         ywS.getTracks().forEach((IA) => IA.stop());
         ywS = null;
         return;
@@ -50166,32 +50292,33 @@ function pTA() {
       J.current = ywS;
       const ywT = ywS.getVideoTracks()[0] || null, ywP = (k) => {
         const v = x.current;
-        v && (k ? v.setAttribute("data-paused", "") : v.removeAttribute("data-paused"));
+        J.current === ywS && v && (k ? v.setAttribute("data-paused", "") : v.removeAttribute("data-paused"));
       };
       globalThis.ywCam = { on: true, since: Date.now(), id: e, track: ywT };
       if (ywT) {
         ywT.onmute = () => ywP(1), ywT.onunmute = () => ywP(0), ywT.onended = () => {
           if (J.current !== ywS) return;
-          ywS.getTracks().forEach((IA) => IA.stop()), J.current = null, E(false), globalThis.ywCam?.track === ywT && (globalThis.ywCam = null), _A.toast({ title: "鏡頭被系統關掉了", body: "可能是別的 App 用了相機。想再開，按一次「鏡頭」。" });
+          releaseCamera(owner), E(false), _A.toast({ title: "鏡頭被系統關掉了", body: "可能是別的 App 用了相機。想再開，按一次「鏡頭」。" });
         };
       }
       E(true);
       const ywV = (k) => {
+        if (!current(owner) || J.current !== ywS) return;
         const v = x.current;
         if (v) {
           v.srcObject !== J.current && J.current && (v.srcObject = J.current), ywP(ywT?.muted);
           return;
         }
-        k > 0 && J.current === ywS && requestAnimationFrame(() => ywV(k - 1));
+        if (k > 0) owner.frame = requestAnimationFrame(() => ywV(k - 1));
       };
-      requestAnimationFrame(() => ywV(60));
+      owner.frame = requestAnimationFrame(() => ywV(60));
     } catch (ywX) {
       ywS?.getTracks().forEach((IA) => IA.stop());
-      if (x.ywGen !== ywG) return;
+      if (!valid()) return;
       const ywN = String(ywX?.name || ""), ywA2 = ["鏡頭沒有權限", "到「設定」→ App → Safari（或你用的瀏覽器）→ 相機，改成允許。"], ywB = ["這台裝置找不到相機", "通話照常，只是開不了鏡頭。"], ywC = ["相機正被別的地方用", "可能是 FaceTime、相機 App 或分割畫面的另一邊。關掉再按一次「鏡頭」。"], ywM = { NotAllowedError: ywA2, PermissionDeniedError: ywA2, NotFoundError: ywB, DevicesNotFoundError: ywB, NotReadableError: ywC, TrackStartError: ywC, AbortError: ywC, OverconstrainedError: ["這台相機不支援需要的設定", "已經換成最基本的設定再試，還是開不起來。"], SecurityError: ["這個頁面不能用相機", "這裡被擋住了。直接打開餘溫再試一次。"] }[ywN] || ["相機開不起來", "錯誤：" + (ywN || String(ywX?.message || ywX).slice(0, 60)) + "。可以再按一次「鏡頭」試試。"];
       _A.toast({ title: ywM[0], body: ywM[1] });
     } finally {
-      x.ywBusy = 0;
+      if (owner.camera === request) owner.camera = null;
     }
   }, ywVid = M.useEffect(() => {
     try {
@@ -50203,12 +50330,30 @@ function pTA() {
     } catch {
     }
   }, [n?.status]), CA = async () => {
-    R.current(), ff(), window.YWCall?.stop(e), J.current?.getTracks().forEach((IA) => IA.stop()), n?.status === "ringing" ? await oA.post(`/api/calls/${e}/decline`) : await oA.post(`/api/calls/${e}/end`), BA();
+    const owner = session.current;
+    if (!current(owner)) return;
+    owner.ending = true;
+    releaseMedia(owner);
+    E(false); B(false);
+    try {
+      if (n?.status === "ringing") {
+        await oA.post(`/api/calls/${e}/decline`);
+        if (session.current !== owner || owner.closed || window.YWIdn?.isCurrent?.() === false) return;
+        // Answer could have won the race just before the decline arrived.
+        const state = await oA.get(`/api/calls/${e}`);
+        if (state?.status === "active" && session.current === owner && !owner.closed)
+          await oA.post(`/api/calls/${e}/end`);
+      } else await oA.post(`/api/calls/${e}/end`);
+      if (session.current === owner && !owner.closed) BA();
+    } catch {
+      owner.ending = false;
+      if (current(owner)) _A.toast({ title: "未能確認掛斷", body: "鏡頭與麥克風已關閉，請再按一次掛斷。" });
+    }
   }, BA = () => {
     const IA = _A.get().boot?.conversations.find((V) => V.type === "direct" && V.members[0] === n?.characterId);
     t(IA ? `/chat/${IA.id}` : "/", { replace: true });
   }, hA = (IA) => `${String(Math.floor(IA / 60)).padStart(2, "0")}:${String(IA % 60).padStart(2, "0")}`, mA = n?.status;
-  return o.jsxs("div", { className: ("call " + (window.YWCharacterTheme?.className(n?.characterId) || "")).trim(), children: [o.jsx("div", { className: `blur-bg ${q?.avatar ? "" : "mono"}`, style: q?.avatar ? { backgroundImage: `url(${q.avatar})` } : void 0 }), c && o.jsx("video", { ref: x, className: "self-view", autoPlay: true, playsInline: true, muted: true }), c && o.jsxs("div", { className: "self-note", "aria-live": "polite", children: [o.jsx("span", { children: "相機被系統" }), o.jsx("span", { children: "暫停了" })] }), o.jsxs("div", { className: "top", children: [o.jsx("div", { className: mA === "ringing" ? "pulse" : "", style: { display: "inline-block" }, children: o.jsx(Xi, { ch: q, size: 108 }) }), o.jsx("h2", { children: q?.name ?? "…" }), o.jsxs("div", { className: "st", children: [mA === "ringing" && (n?.kind === "wake" ? "打來叫你起床…" : "邀請你語音通話…"), mA === "active" && (b ? "對方正在說話…" : hA(y)), (mA === "ended" || mA === "declined") && "通話已結束", mA === "missed" && "未接來電"] })] }), mA === "active" && o.jsxs("div", { className: "subs", "aria-live": "polite", children: [o.jsx("div", { children: a }), g && o.jsxs("div", { className: "me", children: ["你：", g] })] }), o.jsxs("div", { className: "ctrls", children: [mA === "ringing" && o.jsxs(o.Fragment, { children: [o.jsxs("div", { className: "row3", style: { marginBottom: 34 }, children: [o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(o8, { size: 24 }) }), "麥克風（已關閉）"] }), o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(i8, { size: 24 }) }), "鏡頭（已關閉）"] })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "拒接"] }), o.jsxs("button", { className: "cbtn", onClick: W, children: [o.jsx("span", { className: "c green", children: o.jsx(vE, { size: 28 }) }), "接聽"] })] })] }), mA === "active" && o.jsxs(o.Fragment, { children: [d && o.jsxs("form", { className: "typebox", onSubmit: (IA) => {
+  return o.jsxs("div", { ref: window.YWCall?.view, className: ("call " + (window.YWCharacterTheme?.className(n?.characterId) || "")).trim(), children: [o.jsx("div", { className: `blur-bg ${q?.avatar ? "" : "mono"}`, style: q?.avatar ? { backgroundImage: `url(${q.avatar})` } : void 0 }), c && o.jsx("video", { ref: x, className: "self-view", autoPlay: true, playsInline: true, muted: true }), c && o.jsxs("div", { className: "self-note", "aria-live": "polite", children: [o.jsx("span", { children: "相機被系統" }), o.jsx("span", { children: "暫停了" })] }), o.jsxs("div", { className: "top", children: [o.jsx("div", { className: mA === "ringing" ? "pulse" : "", style: { display: "inline-block" }, children: o.jsx(Xi, { ch: q, size: 108 }) }), o.jsx("h2", { children: q?.name ?? "…" }), o.jsxs("div", { className: "st", children: [mA === "ringing" && (n?.kind === "wake" ? "打來叫你起床…" : "邀請你語音通話…"), mA === "active" && (b ? "對方正在說話…" : hA(y)), (mA === "ended" || mA === "declined") && "通話已結束", mA === "missed" && "未接來電"] })] }), mA === "active" && o.jsxs("div", { className: "subs", "aria-live": "polite", children: [o.jsx("div", { children: a }), g && o.jsxs("div", { className: "me", children: ["你：", g] })] }), o.jsxs("div", { className: "ctrls", children: [mA === "ringing" && o.jsxs(o.Fragment, { children: [o.jsxs("div", { className: "row3", style: { marginBottom: 34 }, children: [o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(o8, { size: 24 }) }), "麥克風（已關閉）"] }), o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(i8, { size: 24 }) }), "鏡頭（已關閉）"] })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "拒接"] }), o.jsxs("button", { className: "cbtn", onClick: W, children: [o.jsx("span", { className: "c green", children: o.jsx(vE, { size: 28 }) }), "接聽"] })] })] }), mA === "active" && o.jsxs(o.Fragment, { children: [d && o.jsxs("form", { className: "typebox", onSubmit: (IA) => {
     IA.preventDefault(), _(m), p("");
   }, children: [o.jsx("input", { autoFocus: true, value: m, onChange: (IA) => p(IA.target.value), placeholder: "打字跟 TA 說…" }), o.jsx("button", { className: "cbtn", type: "submit", "aria-label": "送出", children: o.jsx("span", { className: "c", style: { width: 42, height: 42 }, children: o.jsx(CaA, { size: 18 }) }) })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: nA, children: [o.jsx("span", { className: `c ${C ? "on" : ""}`, children: C ? o.jsx(raA, { size: 24 }) : o.jsx(o8, { size: 24 }) }), C ? "麥克風開" : "麥克風關"] }), o.jsxs("button", { className: "cbtn", onClick: () => f((IA) => !IA), children: [o.jsx("span", { className: `c ${d ? "on" : ""}`, children: o.jsx(MJA, { size: 24 }) }), "打字"] }), o.jsxs("button", { className: "cbtn", onClick: rA, children: [o.jsx("span", { className: `c ${c ? "on" : ""}`, children: c ? o.jsx(Db, { size: 24 }) : o.jsx(i8, { size: 24 }) }), c ? "鏡頭開" : "鏡頭關"] })] }), o.jsx("div", { className: "row3", style: { marginTop: 26 }, children: o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "掛斷"] }) })] }), (mA === "ended" || mA === "missed" || mA === "declined") && o.jsx("div", { className: "row3", children: o.jsxs("button", { className: "cbtn", onClick: BA, children: [o.jsx("span", { className: "c", children: o.jsx(pr, { size: 26 }) }), "回到聊天"] }) })] })] });
 }

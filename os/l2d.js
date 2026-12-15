@@ -131,8 +131,10 @@
     terms: TERMS, coreUrl: CORE_URL,
     /** 在 hostEl 裡顯示同意畫面；回傳 Promise<boolean>。已經同意過就直接回 true。 */
     ask: function (hostEl, info) {
-      if (consent.given()) return Promise.resolve(true);
       info = info || {};
+      var signal = info.signal;
+      if (signal && signal.aborted) return Promise.resolve(false);
+      if (consent.given()) return Promise.resolve(true);
       return new Promise(function (resolve) {
         var who = esc(info.name || 'TA');
         var box = el('div', 'l2d-sheet l2d-consent',
@@ -145,16 +147,29 @@
           '<div class="l2d-acts"><button type="button" class="l2d-btn ghost" data-a="no">先不要</button><button type="button" class="l2d-btn" data-a="yes">同意並載入</button></div>' +
           '</div>');
         hostEl.appendChild(box);
-        requestAnimationFrame(function () { box.classList.add('on'); });
-        box.addEventListener('click', function (e) {
-          var b = e.target.closest ? e.target.closest('[data-a]') : null;
-          if (!b) return;
-          var yes = b.getAttribute('data-a') === 'yes';
+        var settled = false;
+        var frame = requestAnimationFrame(function () { if (!settled) box.classList.add('on'); });
+        function finish(yes, immediate) {
+          if (settled) return;
+          settled = true;
+          cancelAnimationFrame(frame);
+          box.removeEventListener('click', choose);
+          if (signal) signal.removeEventListener('abort', cancel);
           if (yes) consent.grant();
           box.classList.remove('on');
-          setTimeout(function () { try { box.remove(); } catch (x) { /* 略過 */ } }, 260);
+          if (immediate) box.remove();
+          else setTimeout(function () { box.remove(); }, 260);
           resolve(yes);
-        });
+        }
+        function cancel() { finish(false, true); }
+        function choose(e) {
+          if (!box.isConnected || box.parentNode !== hostEl || (signal && signal.aborted)) return cancel();
+          var b = e.target.closest ? e.target.closest('[data-a]') : null;
+          if (!b || !box.contains(b)) return;
+          finish(b.getAttribute('data-a') === 'yes', false);
+        }
+        box.addEventListener('click', choose);
+        if (signal) signal.addEventListener('abort', cancel, { once: true });
       });
     }
   };
@@ -574,14 +589,23 @@
       sec(h).profile = profile; t.profile = now();
       h._measure(); h._placePoster();
       if (!consent.given()) {
-        if (opts.ui === false) { h._setState('consent'); return new Promise(function (resolve) { h._consentResolve = resolve; }); }
-        h._setState('consent'); h._veil.innerHTML = '';
+        if (opts.ui === false) {
+          return new Promise(function (resolve) {
+            h._consentResolve = resolve;
+            h._setState('consent');
+          });
+        }
+        h._setState('consent');
+        if (stale()) return;
+        h._veil.innerHTML = '';
+        h._consentController = new AbortController();
         var est = 0; planFiles(profile, profile.textures.default || 'std').forEach(function (f) { est += f.bytes; });
-        return consent.ask(h.el, { name: opts.name || profile.name, bytes: est });
+        return consent.ask(h.el, { name: opts.name || profile.name, bytes: est, signal: h._consentController.signal });
       }
       return true;
     }).then(function (ok) {
       if (stale() || ok === undefined) return;
+      h._consentController = null;
       if (!ok) throw L2DError('declined', '還沒同意載入 Live2D 核心');
       h._setState('loading'); h._showProgress(null);
       return loadDeps().then(function () { return loadCore(); }).then(function () { return loadLib(); });
@@ -633,23 +657,39 @@
     if (reason === 'load' || reason === 'missing') message = copy[1];
     h._teardown();
     h.el.classList.remove('l2d-live');
+    var gen = h._gen;
+    h._settle();
     h._setState(reason === 'lost' ? 'lost' : 'error', reason, message || copy[1]);
-    if (h.opts.ui === false) return;
+    if (h.opts.ui === false || gen !== h._gen || !h._alive) return;
     h._veil.innerHTML = '<div class="l2d-note" role="alert"><b>' + copy[0] + '</b><p>' + copy[1] + '</p>' + (copy[2] ? '<button type="button" class="l2d-btn" data-a="retry">' + copy[2] + '</button>' : '') + '</div>';
     var btn = h._veil.querySelector('[data-a="retry"]');
     if (btn) btn.addEventListener('click', function () { h.retry(); });
-    h._settle();
   };
   /** 重新試一次（載入失敗、還沒同意、畫面被收走之後）。 */
   HP.retry = function () {
     var h = this;
     if (!h._alive) return;
+    h._cancelConsent();
     h._veil.innerHTML = '';
     if (h.reason === 'lost' && h.quality && h.quality !== 'lite') h.opts.quality = h.quality === 'hi' ? 'std' : 'lite';   // 降一級再來
     h._boot();
   };
   /** opts.ui === false 時由呼叫端自己畫同意畫面，使用者回答後呼叫這個。 */
-  HP.answerConsent = function (yes) { if (yes) consent.grant(); if (this._consentResolve) { var r = this._consentResolve; this._consentResolve = null; r(!!yes); } };
+  HP.answerConsent = function (yes) {
+    var resolve = this._consentResolve;
+    if (!resolve || !this._alive || this.state !== 'consent') return;
+    this._consentResolve = null;
+    var accepted = !!yes && this.el.isConnected && !(root.YWIdn && root.YWIdn.isCurrent && !root.YWIdn.isCurrent());
+    if (accepted && !consent.given()) consent.grant();
+    resolve(accepted);
+  };
+  HP._cancelConsent = function () {
+    if (this._consentController) this._consentController.abort();
+    this._consentController = null;
+    var resolve = this._consentResolve;
+    this._consentResolve = null;
+    if (resolve) resolve(false);
+  };
 
   HP._showProgress = function (p) {
     var h = this;
@@ -1663,6 +1703,7 @@
     var h = this;
     if (!h._alive) return;
     h._alive = false; h._gen++;
+    h._cancelConsent();
     clearTimeout(h._releaseT); clearTimeout(h._bubbleT); clearTimeout(h._markT); clearTimeout(h._rsT);
     h._teardown();
     document.removeEventListener('visibilitychange', h._onVis);

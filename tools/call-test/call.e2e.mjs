@@ -70,6 +70,12 @@ async function mockModel(ctx) {
     const wantsJson = !!body.response_format || /JSON/.test(sys.slice(0, 400));
     const all = JSON.stringify(msgs);
     LLM.calls.push({ sys, all, json: wantsJson, stream: !!body.stream });
+    if (body.stream && !wantsJson && all.includes('確認遲到的通話回覆')) {
+      await new Promise(resolve=>{
+        const timer=setTimeout(resolve,12000);
+        LLM.releaseCall=()=>{clearTimeout(timer);resolve();};
+      });
+    }
     const text = /整理長期記憶/.test(sys) ? (LLM.memo || '{}') : wantsJson ? '{}' : (body.stream && /「小雪」/.test(sys) ? replyFor(msgs) : '嗯，我在。');   // 生成記憶的草稿：LLM.memo（沒設就回空的，走「先放原話」）
     if (body.stream) {
       const sse = 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: text }, finish_reason: null }] }) + '\n\n' +
@@ -238,6 +244,8 @@ async function run() {
   await p.click('.wos-pill'); await sleep(900);
   s = await onCall(p);
   ok(s.shell && !s.legacy && /^#\/call\//.test(s.hash), '按「縮小」：回到剛才的聊天，電話沒掛（通話畫面還在後面）', s);
+  ok(await p.evaluate(id=>YWCall.viewHidden && !window.__ywCallMonitor.rafActive && YWCall.state.id===id,callId),
+    '縮小後停止波形和畫面更新，仍保留原本的通話');
   let ps = await waitFor(async () => { const x = await pillSt(p); return x && x.shown && /很會/.test(x.last) ? x : null; }, 40);
   ok(ps && ps.name === '小雪' && /芒果今天又把紙箱咬爛了？牠真的很會/.test(ps.last), '浮窗：名字、TA 剛說的那一句', ps);
   ok(ps && /^\d\d:\d\d$/.test(ps.tm) && ps.x >= 0 && ps.x + ps.w <= ps.vw && ps.h >= 56 && ps.end >= 44, '浮窗：通話時間（mm:ss）、沒超出畫面、掛斷鍵夠大', ps);
@@ -266,6 +274,7 @@ async function run() {
   await p.click('#wos-callpill .go'); await sleep(900);
   s = await onCall(p);
   ok(s.legacy && !s.shell && s.ui, '點浮窗：回到通話畫面', s);
+  ok(await p.evaluate(id=>!YWCall.viewHidden && YWCall.state.id===id,callId),'展開原本的通話並恢復畫面');
   await p.click('.wos-pill'); await sleep(900);
 
   // ---- 從浮窗掛斷 ----
@@ -349,8 +358,18 @@ async function run() {
   // ---- 後端：講到一半的不能從記錄刪 ----
   const live = (await api(p, '/api/calls', { body: { characterId: ch.id } })).body.call;
   eq((await api(p, '/api/calls/' + live.id, { method: 'DELETE' })).status, 409, '講到一半的那通不能從記錄刪掉');
+  // Keep the provider unresolved while the user hangs up and deletes the
+  // call. Even if the provider ignores cancellation, the old row stays gone.
+  const delayed=api(p,'/api/calls/'+live.id+'/say',{body:{text:'確認遲到的通話回覆'}});
+  ok(await waitFor(()=>!!LLM.releaseCall,30),'語音模型未回覆時仍可操作');
   await api(p, '/api/calls/' + live.id + '/end', { body: {} });
+  const final=(await api(p,'/api/calls/'+live.id)).body;
+  ok(final.status==='ended' && final.transcript.at(-1)?.text==='確認遲到的通話回覆','掛斷前已送出的話仍保留在紀錄中');
   eq((await api(p, '/api/calls/' + live.id, { method: 'DELETE' })).status, 200, '結束之後可以刪');
+  LLM.releaseCall?.();
+  const result=await delayed;
+  ok(result.body?.line==='','掛斷後不再播出舊回覆');
+  eq((await api(p,'/api/calls/'+live.id)).status,404,'延遲的模型回覆沒有重建已刪除的通話紀錄');
 
   ok(!errs.length, '沒有程式錯誤', errs.slice(0, 4));
   await ctx.close();

@@ -1,0 +1,119 @@
+// In-memory SQLite with the application's call handlers and deliberately
+// delayed model promises. No account, credit or real provider is used.
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+
+const source=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8');
+const between=(start,end)=>{
+  const a=source.indexOf(start),b=source.indexOf(end,a+start.length);
+  assert.ok(a>=0 && b>a);
+  return source.slice(a,b);
+};
+const pending=[],cards=[],memories=[],stores=[];
+const context={
+  AbortController,st:JSON.parse,cv:String,Wi(){},ywCrOn:()=>false,ywCallMark(){},ywTouchCtx(){},
+  Rt:()=>({id:'chat'}),ot:()=>({nickname:'測試'}),zA:()=>null,
+  Et(e,m){cards.push(m.meta.callId);},$s(e,id,m){memories.push(m.content);},
+  OJ(e,c,text,ctrl){
+    return new Promise(resolve=>pending.push({id:c.id,text,resolve,signal:ctrl?.ac.signal}));
+  },
+  cGA(c,write){return write({onAbort(fn){c.abort=fn;},async writeSSE(data){c.out.push(JSON.parse(data.data));}});}
+};
+const calls=runInNewContext([
+  between('function ou(e, A) {','function mAA('),
+  between('async function pAA(e, A) {','function ywCallRules('),
+  between('function ywCallSay(c, e, A, E) {','async function SAA('),
+  '({get:ou,save:ru,accept:wAA,say:yAA,stream:ywCallSay,end:DAA,decline:bAA})'
+].join('\n'),context);
+const create=()=>{
+  const sql=new DatabaseSync(':memory:');
+  stores.push(sql);
+  sql.exec(`CREATE TABLE collection(kind TEXT,id TEXT,data TEXT,created_at INTEGER,PRIMARY KEY(kind,id));
+    CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);`);
+  return {now:()=>new Date(1000),db:{
+    run:(query,...args)=>sql.prepare(query).run(...args),
+    get:(query,...args)=>sql.prepare(query).get(...args),
+    getSetting:()=>null
+  }};
+};
+const add=(e,id,status='active')=>calls.save(e,{id,characterId:'c',status,createdAt:10,startedAt:15,kind:'user',transcript:[]});
+const record=(e,id)=>calls.get(e,id).transcript.map(x=>x.text);
+const jobs=id=>pending.filter(x=>x.id===id);
+const last=id=>jobs(id).at(-1);
+const stream=()=>({req:{raw:{signal:new AbortController().signal}},out:[]});
+try {
+  const e=create(),other=create(),report={};
+  add(e,'reject','ringing');
+  const answer=calls.accept(e,'reject'),second=calls.accept(e,'reject');
+  await calls.decline(e,'reject');
+  jobs('reject').forEach(x=>x.resolve('太遲'));
+  await Promise.all([answer,second]);
+  report.rejected={requests:jobs('reject').length,status:calls.get(e,'reject').status,
+    stopped:!!last('reject').signal?.aborted,lines:record(e,'reject')};
+
+  add(e,'pick','ringing');
+  const both=[calls.accept(e,'pick'),calls.accept(e,'pick')];
+  jobs('pick').forEach(x=>x.resolve('你好'));
+  await Promise.all(both);
+  report.pick={requests:jobs('pick').length,status:calls.get(e,'pick').status,lines:record(e,'pick')};
+
+  add(e,'close');
+  const late=calls.say(e,'close','收到');
+  await Promise.all([calls.end(e,'close'),calls.end(e,'close')]);
+  last('close').resolve('延遲回覆');
+  const value=await late;
+  report.closed={status:calls.get(e,'close').status,stopped:!!last('close').signal?.aborted,
+    lines:record(e,'close'),value,cards:cards.filter(x=>x==='close').length,memories:memories.length};
+
+  add(e,'next');add(other,'next');
+  const old=calls.say(e,'next','第一句'),unrelated=calls.say(other,'next','另一個帳號');
+  const newer=calls.say(e,'next','第二句');
+  const [one,two,three]=jobs('next');
+  three.resolve('較新的答案');two.resolve('獨立答案');one.resolve('舊的答案');
+  await Promise.all([old,unrelated,newer]);
+  report.ordered={lines:record(e,'next'),other:record(other,'next'),
+    stopped:[!!one.signal?.aborted,!!two.signal?.aborted]};
+
+  add(e,'mixed');
+  const plain=calls.say(e,'mixed','先打字'),first=last('mixed');
+  const req=stream(),next=calls.stream(req,e,'mixed',{text:'再說話'});
+  last('mixed').resolve('最新回覆');
+  await next;
+  first.resolve('延遲');await plain;
+  report.mixed={lines:record(e,'mixed'),stopped:!!first.signal?.aborted,done:req.out.filter(x=>x.done).length};
+
+  add(e,'live');
+  const outgoing=stream(),live=calls.stream(outgoing,e,'live',{text:'還在說話'});
+  await calls.end(e,'live');
+  last('live').resolve('太遲');await live;
+  report.streamEnd={status:calls.get(e,'live').status,stopped:!!last('live').signal?.aborted,lines:record(e,'live')};
+
+  add(e,'deleted');
+  const stale=calls.say(e,'deleted','刪除前');
+  await calls.end(e,'deleted');
+  e.db.run("DELETE FROM collection WHERE kind='call' AND id=?",'deleted');
+  last('deleted').resolve('遲到');await stale;
+  report.recreated=!!calls.get(e,'deleted');
+
+  add(e,'cancel');
+  const ac=new AbortController();
+  const aborted=calls.say(e,'cancel','已送出',ac.signal);
+  ac.abort();
+  last('cancel').resolve('已取消');await aborted;
+  report.cancelled={lines:record(e,'cancel'),stopped:!!last('cancel').signal?.aborted};
+
+  const result=JSON.parse(JSON.stringify(report));
+  console.log(JSON.stringify(result));
+  if(process.env.CALL_ORDER_OUT)writeFileSync(process.env.CALL_ORDER_OUT,JSON.stringify(result,null,2)+'\n');
+  if(process.env.CALL_ORDER_BASELINE!=='1')assert.deepEqual(result,{
+    rejected:{requests:1,status:'declined',stopped:true,lines:[]},
+    pick:{requests:1,status:'active',lines:['你好']},
+    closed:{status:'ended',stopped:true,lines:['收到'],value:'',cards:1,memories:1},
+    ordered:{lines:['第一句','第二句','較新的答案'],other:['另一個帳號','獨立答案'],stopped:[true,false]},
+    mixed:{lines:['先打字','再說話','最新回覆'],stopped:true,done:1},
+    streamEnd:{status:'ended',stopped:true,lines:['還在說話']},
+    recreated:false,cancelled:{lines:['已送出'],stopped:true}
+  });
+} finally {for(const db of stores)db.close();}

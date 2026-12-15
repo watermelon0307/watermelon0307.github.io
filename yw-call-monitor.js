@@ -104,7 +104,7 @@
 
   function setPhase(p) { if (S.phase === p) { paint(); return; } S.phase = p; paint(); ensureLoop(); }
   function paint() {
-    const call = $(".call"); if (!call) return;
+    const call = callView; if (!call?.isConnected) return;
     const speak = S.phase === "speak", think = S.phase === "think", listening = S.phase === "idle";
     const sing = S.phase === "sing", tap = talking() || F.playing || S.leaving || sing;
     call.classList.add("yc-on");
@@ -556,6 +556,7 @@
     S.quietSince = 0; S.idleStage = 0; S.lastIdle = ""; S.still = false; S.lastEnd = 0; S.lastText = ""; S.carry = "";
   }
   function adopt(x, ch) {
+    if (viewClosed || window.YWIdn?.isCurrent?.() === false) return false;
     const changed = !!(x && x.id && x.id !== S.id);
     if (changed && S.id) stop(S.id);
     if (x) S.x = x;
@@ -567,20 +568,34 @@
     if (c && (!S.ch || S.ch.id !== c.id || S.fresh !== c.id)) {
       S.callController?.abort(); clearHum();
       const signal = (S.callController = new AbortController()).signal;
-      S.ch = c; S.fresh = c.id;
+      S.ch = c; S.fresh = c.id; S.voice = null;
       // 語音偏好可能已更新。相同角色再次接通時也不能沿用上一通的回應。
-      fetch("/api/characters", { signal }).then(r => r.ok ? r.json() : []).then(l => {
-        if (signal.aborted) return;
-        const f = (l || []).find(o => o.id === c.id);
-        if (f && S.ch && S.ch.id === c.id) { S.ch = f; S.voice = f.data?.voice || null; }
-      }).catch(() => {}).then(() => {
+      // One detail read per call, shared with the visual adapter. Neither a
+      // previous call nor a different character can change the current voice.
+      S.appearance = fetch("/api/characters/" + encodeURIComponent(c.id), { signal })
+        .then(r => r.ok ? r.json() : null)
+        .then(f => {
+          if (signal.aborted || !f || f.id !== c.id || S.ch?.id !== c.id) return null;
+          S.ch = f; S.voice = f.data?.voice || null;
+          return { id: f.id, name: f.name, data: { stage: f.data?.stage } };
+        }, () => null);
+      S.appearance.then(() => {
         if (!signal.aborted && S.id && opt.hum()) F.loadTimer = setTimeout(loadHum, 1500);
       });
     }
+    if (!callView?.isConnected) view($(".call"));
+    if (callView) scheduleView();
     paint();
+    return true;
+  }
+  function appearance(id, callId) {
+    if (!callId || callId !== S.id || id !== S.ch?.id) return Promise.resolve(null);
+    const pending = S.appearance;
+    return Promise.resolve(pending).then(data =>
+      !viewClosed && callId === S.id && pending === S.appearance ? data : null);
   }
   function speak(x, line, ch) {
-    adopt(x, ch);
+    if (!adopt(x, ch)) return;
     cut();
     S.said = []; S.lineAll = ""; S.genDone = true; S.lastEnd = 0; turn = null;
     if (x) x.line("");
@@ -591,7 +606,8 @@
   function send(x, text) {
     text = String(text || "").trim();
     if (!text) return;
-    adopt(x); unlock(); heard();
+    if (!adopt(x)) return;
+    unlock(); heard();
     clearTimeout(S.mergeT); S.acc = "";
     return ask(text, { byVoice: false });
   }
@@ -873,7 +889,8 @@
     stopMeter(); paint();
   }
   function toggleMic(x) {
-    adopt(x); unlock(); heard();
+    if (!adopt(x)) return;
+    unlock(); heard();
     if (S.micOn) { stopMic(); if (S.acc || S.prefix) flush(); x.mic(false); if (!talking()) armIdle(); return; }
     const Y = window.YWSTT;
     if (!Y || !Y.auto || !Y.canListen) { x.toast(hint("unsupported")); x.typing(true); return; }
@@ -903,7 +920,7 @@
     clearTimeout(S.mergeT); S.acc = ""; S.cutHeard = null; S.pend = null;
     G.lyr = null; songStop(); songAfterOff(true);
     stopMic(); cut(); resetCall(); clearHum();
-    S.callController?.abort(); S.callController = null;
+    S.callController?.abort(); S.callController = S.appearance = null;
     S.release?.(); S.release = null;
     S.sit = []; S.zq = []; S.ch = null; S.fresh = ""; S.engine = "";
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -914,6 +931,7 @@
     }
     if (silent) { URL.revokeObjectURL(silent); silent = ""; }
     S.said = []; S.lineAll = ""; S.x = null; S.id = ""; S.voice = null; S.phase = "idle"; S.cardSing = false;
+    document.dispatchEvent(new Event("yw:call-end"));
   }
 
   // ---------- 在電話裡唱歌 ----------
@@ -1317,10 +1335,10 @@
     return 0;
   }
   const N = 40; let bars = new Array(N).fill(0), level = 0, raf = 0, src = "idle", lastLv = -1, phaseT = 0;
-  function ensureLoop() { if (!raf && !document.hidden && $(".call")) raf = requestAnimationFrame(tick); }
+  function ensureLoop() { if (!raf && !document.hidden && !viewHidden && callView?.isConnected) raf = requestAnimationFrame(tick); }
   function tick(now) {
     raf = 0;
-    const call = $(".call"); if (!call) { src = "idle"; return; }
+    const call = callView; if (!call?.isConnected || viewHidden) { src = "idle"; return; }
     let target = 0, next = "idle";
     if (S.phase === "speak") { target = outLevel(); next = "out"; }
     else if (S.phase === "sing") { songTick(); if (G.st === "play" && !G.needTap) { target = songLevel(); next = "out"; } }
@@ -1367,20 +1385,97 @@
     if (canvas.dataset.src !== lab) { canvas.dataset.src = lab; canvas.setAttribute("aria-label", lab); }
   }
 
-  // 通話畫面消失（掛斷、切走）：收乾淨
-  let queued = false;
-  new MutationObserver(() => {
-    if (queued) return; queued = true;
-    setTimeout(() => { queued = false; if (!$(".call")) { if (S.id || S.micOn || cur || Q.items.length || mStream) stop(); } else { paint(); ensureLoop(); } }, 300);
-  }).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) ensureLoop();
-    else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  // React attaches the root via a stable ref. Only observe a mounted call,
+  // never every message, clock or widget update on the desktop.
+  let callView = null, viewQueued = false, viewClosed = false, viewHidden = false;
+  let offscreen = false, leaving = false, measure = false;
+  const viewChanges = new MutationObserver(records => {
+    if (!callView?.isConnected || records.some(r => callView.contains(r.target))) scheduleView();
   });
-  window.addEventListener("pagehide", () => { stop(); });
+  const displayChanges = new MutationObserver(syncVisibility);
+  const exposure = typeof IntersectionObserver === "function" ? new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.target !== callView) continue;
+      offscreen = !entry.isIntersecting;
+      syncVisibility();
+    }
+  }) : null;
+  function syncVisibility() {
+    const el = callView;
+    const hidden = !el || viewClosed || document.hidden || offscreen || el.hidden ||
+      !el.getClientRects().length || getComputedStyle(el).visibility === "hidden";
+    measure = false;
+    if (hidden === viewHidden) return;
+    viewHidden = hidden;
+    if (hidden) { cancelAnimationFrame(raf); raf = 0; }
+    else ensureLoop();
+    document.dispatchEvent(new Event("yw:call-visibility"));
+  }
+  function view(node) {
+    if (viewClosed || callView === node) return;
+    viewChanges.disconnect();
+    displayChanges.disconnect();
+    exposure?.disconnect();
+    callView = node;
+    offscreen = false;
+    if (node) {
+      viewChanges.observe(node,{subtree:true, childList:true});
+      measure = true;
+      for (let p=node; p; p=p.parentElement) {
+        displayChanges.observe(p,{attributeFilter:["hidden","class","style"]});
+      }
+      // Also handle removal outside React, without observing unrelated subtrees.
+      for (let p=node.parentElement; p; p=p.parentElement) viewChanges.observe(p,{childList:true});
+      exposure?.observe(node);
+    }
+    scheduleView();
+  }
+  function scheduleView() {
+    if (viewQueued || viewClosed) return;
+    viewQueued = true;
+    queueMicrotask(() => {
+      viewQueued = false;
+      if (viewClosed) return;
+      if (!callView?.isConnected) {
+        const current = $(".call");
+        if (current) { view(current); return; }
+        if (callView) view(null);
+        if (S.id || S.micOn || cur || Q.items.length || mStream) stop();
+        return;
+      }
+      if (measure) syncVisibility();
+      paint(); ensureLoop();
+      document.dispatchEvent(new Event("yw:call-view"));
+    });
+  }
+  function closeView() {
+    viewClosed = true;
+    viewChanges.disconnect();
+    displayChanges.disconnect();
+    exposure?.disconnect();
+    callView = null;
+    offscreen = false;
+    viewHidden = true;
+    stop();
+  }
+  document.addEventListener("visibilitychange", syncVisibility);
+  document.addEventListener("yw:owner-leaving", () => { leaving = true; closeView(); }, {once:true});
+  window.addEventListener("pagehide", closeView);
+  window.addEventListener("pageshow", e => {
+    if (!e.persisted || leaving || window.YWIdn?.isCurrent?.() === false) return;
+    viewClosed = false;
+    view($(".call"));
+  });
+  window.addEventListener("storage", e => {
+    if (!callView || !S.id) return;
+    if (e.key === null || /(?:^|:)(yw_call_(?:l2d|avatar)|warmth\.avatar\.(?:bind|rev))$/.test(e.key))
+      scheduleView();
+  });
 
   window.YWCall = {
-    speak, send, toggleMic, stop, unlock, splitter, interrupt, sing,
+    speak, send, toggleMic, stop, unlock, splitter, interrupt, sing, view, appearance,
+    get viewHidden() { return viewHidden; },
+    get viewNode() { return callView; },
     get turns() { return turns; }, get last() { return turns[turns.length - 1] || null; },
     get state() {
       return {
@@ -1392,6 +1487,7 @@
       };
     },
   };
+  view($(".call"));
   // 舊介面（其他檔案可能還在讀）
   window.__ywCallMonitor = { get micState() { return S.micOn ? (S.userVoice ? "speaking" : "active") : "idle"; }, get level() { return level; }, get drawSource() { return src; }, get running() { return S.micOn; }, get rafActive() { return !!raf; }, stop: stopMic };
 })();
