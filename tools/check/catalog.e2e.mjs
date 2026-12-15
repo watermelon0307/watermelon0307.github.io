@@ -475,10 +475,19 @@ try {
       const excerpt = await page.locator('#story').innerText();
       assert.deepEqual(await page.locator('#story strong').allTextContents(),['遊戲人物資料']);
       assert.equal(await page.locator('#story blockquote, #story a').count(),0);
-      const book = code === 'P5R' ? 'persona' : 'dr';
+      const book = code.startsWith('P') ? 'persona' : 'dr';
       const text = readFileSync(new URL('docs/characters-'+book+'.md',base),'utf8');
       const profile = text.split(/^## /m).find(s => s.startsWith(name+'\n'));
       const background = profile.split('### 故事背景')[1].split('### 人格與內心')[0].trim();
+      if (book === 'persona') {
+        assert.equal(background.split('\n\n').length, 5, name+' 遊戲經歷段落');
+        assert(!background.includes('\\n'), name+' 分段符號不應顯示');
+      }
+      if (name === '望月綾時') {
+        assert.match(background,/十一月[\s\S]*京都[\s\S]*埃癸斯/);
+        assert.doesNotMatch(background,/死亡存在|死神|十年前|十二月|法洛斯|倪克斯/);
+      }
+      if (name === '明智吾郎') assert.match(background,/正義社群[\s\S]*玩家[\s\S]*十一月初/);
       assert.equal(excerpt.slice(excerpt.indexOf('故事背景')+'故事背景'.length).trim(),background);
       for (const id of ['#bio .tags','#relations']) assert(await page.locator(id).isHidden());
       assert(await page.locator('#bio .age').isVisible());
@@ -498,6 +507,14 @@ try {
       await checkExcerpt('雨宮蓮','P5R');
       await page.setViewportSize({width,height:844});
     }
+    for (const c of list.filter(c=>c.edition)) {
+      await page.goto(origin + '/roles/?work='+c.book+'&edition='+c.edition+'&read=story#'+c.id);
+      await checkExcerpt(c.name,c.edition);
+      if (['official_persona_ryoji','official_persona_akechi','official_dr_kyoko','official_dr_kaede'].includes(c.id)) {
+        await shot('read-'+c.id.split('_').pop());
+      }
+    }
+    console.log(width+'px 全部遊戲版角色直連、正文和年齡通過');
     const gameUrl = origin+'/roles/?work=dr&edition=SDR2';
     await page.goto(gameUrl+'#official_dr_chiaki');
     await checkExcerpt('七海千秋','SDR2');

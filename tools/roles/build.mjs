@@ -66,7 +66,10 @@ function buildPack(series,pack) {
       images.push('| '+name+' | '+avatar+' | ['+label+']('+source+') |');
     }
     const lexicon=terms.split('/').map(t=>t.split('='));
-    const background=past+'\n'+turn;
+    // 保留每位角色五行的稿件格式。故事欄以字面上的 \n 分段，圖鑑和聊天共用同一份經歷。
+    const paragraphs=[past,turn].flatMap(s=>s.split('\\n'));
+    assert(paragraphs.every(p=>p && p===p.trim() && !p.startsWith('#')),name+' 故事分段格式');
+    const background=paragraphs.join('\n');
     const neverDo=[guard,'只走適齡的朋友、同伴或原設定關係，不發展曖昧或成人互動。不代替對方表達意願。','依照本卡時間點，只談親身知道的事。其他角色的回憶不會自動成為自己的記憶。'];
     const speech={catchphrases:phrases.split('/'),emojis:[],length:'medium',callUser:'',notes};
     const data={gender,age,occupation,appearance,relation,background,persona,likes:likes.split(','),dislikes:dislikes.split(','),
