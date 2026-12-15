@@ -153,6 +153,35 @@
 - 試聊：每位角色每天 5 句，免費，不會存進聊天記憶，送不出去的那句不算。
 - 底部按鈕：比較、喜歡（社群角色）、角色設定（自己的或已認識的）、認識 TA 或去聊天。
 
+### 二創角色的人格與防 OOC
+
+「人格」分頁的「角色演繹（二創）」可隨防劇透設定展開。人物依據摘述卡片所採時期的人物身分、經歷或性格。情境反應示範如何把性格寫進具體選擇，防 OOC 提醒則指出這位角色最容易被寫偏的地方。示例不當作原作台詞或共同記憶。
+
+- [逐角演繹稿](../tools/roles/portrayals.txt)涵蓋 45 個作品或來源的 262 張內建二創卡。每行依序為角色 ID（省略 `official_`）、名字、人物依據、情境反應、防 OOC 提醒，以 `|` 分隔。同名角色按 ID 分開，糖糖和超天醬依當前形態取稿。大肥魚沿用民間擬人的設定。
+- 試聊讀取角色庫的演繹稿、語氣與禁則。私聊和群聊依卡片 ID 和版本讀同一份稿。玩家改寫性格、背景、時期或切到自訂版本時，沿用該版本。預設時期與禁則若在存檔時被截短，只在組合提示時還原，沒有覆寫存檔。
+- [公開圖鑑](../roles/index.html)中，229 張完整設定同步顯示演繹稿。《黑執事》《鬼滅之刃》27 張維持公開簡介，其餘 6 張只在 App 內提供。
+- 修改逐角稿後執行 `node tools/roles/build.mjs`，再用 `node tools/roles/build.mjs --check` 和 `node tools/roles/portrayals.test.mjs` 檢查重建結果與聊天提示。
+
+#### 本次對照的官方資料
+
+下列頁面用於核對表中列出的身分、性格或時期。其他細節沿用既有故事稿與[資料來源紀錄](../THIRD_PARTY_NOTICES.md)，尚未逐項取得官方確認。情境反應和防 OOC 建議均為二創詮釋。
+
+| 作品與官方頁面 | 核對範圍 |
+|---|---|
+| [時光代理人第二季](https://link-click.jp/2nd/character/)、[英都篇](https://link-click.jp/character/) | 程小時的衝動、陸光的觀測範圍、喬苓的委託工作與英都篇人物身分 |
+| [黑執事寄宿學校篇](https://www.kuroshitsuji.tv/publicschool/character/) | 賽巴斯欽的契約對象與謝爾的雙重職責 |
+| [鬼滅之刃柱訓練篇](https://kimetsu.com/anime/hashirageikohen/character/) | 炭治郎的嗅覺、禰豆子的意志、善逸的聽覺與天元退役。早期禰豆子卡不沿用後期能力 |
+| [咒術迴戰](https://jujutsukaisen.jp/character/) | 乙骨的年級、等級與祈本里香解咒的先後 |
+| [進擊的巨人第一季](https://shingeki.tv/season1/character/) | 艾連的訓練表現、米卡莎的畢業順位與阿爾敏的長處 |
+| [鏈鋸人電視版](https://chainsawman.dog/tvseries/character/)、[蕾塞篇](https://chainsawman.dog/movie_reze/character/) | 電次與波奇塔的經歷、公安成員與蕾塞的身分 |
+| [約定的夢幻島第一季](https://neverland-anime.com/1st/character/) | 艾瑪、諾曼、雷各自的強項 |
+| [彈丸論破 V3 赤松楓](https://www.danganronpa.com/v3/sp/character/character01.html)、[王馬小吉](https://www.danganronpa.com/v3/sp/character/character02.html)、[最原終一](https://www.danganronpa.com/v3/sp/character/character09.html) | 赤松鼓舞同伴、王馬自稱與實情的落差、最原的自我懷疑與觀察力 |
+| [魔道祖師 魏無羨](https://mdzs.jp/anime/character/wei.html)、[藍忘機](https://mdzs.jp/anime/character/lan.html) | 魏無羨的天分與隨性、藍忘機的自律及兩人早期的衝突 |
+| [天官賜福](https://tgcf-anime.com/chara/)、[羅小黑戰記](https://luoxiaohei-movie.com/1st/character/)、[萬聖街](https://banseigai.com/character/) | 謝憐的性情與救人經歷、小黑的年齡與喜好、尼尼來到人間的動機與變身限制 |
+| [凸變英雄 X](https://tbhx.net/character/) | 奈斯與林凌的身分差別、楊澄與初代魂電的關係、英雄各自的背景 |
+| [百妖譜人物資料](https://b8station.tv/hyakuyoufu/3assets/js/characters.js) | 桃夭的行醫對象、磨牙勸止同伴的一面、柳公子的人情帳 |
+| [芙莉蓮](https://frieren-anime.jp/character/chara_group1/1-1/)、[費倫](https://frieren-anime.jp/character/chara_group1/1-5/)、[修塔爾克](https://frieren-anime.jp/character/chara_group1/1-6/) | 芙莉蓮的求知欲、費倫的修習與日常、修塔爾克的膽怯和親和力。這三張卡停在第一季第十七集 |
+
 ### 其他畫面
 - **比較**：最多 4 位，項目包括人格雷達疊圖、基本資料、標籤、世界觀、和你的關係。底部的比較列會一直在。
 - **收藏**：

@@ -71,6 +71,7 @@ async function mockModel(ctx) {
         : JSON.stringify({ should: { tags: ['溫柔'] }, must: { jobs: ['doctor'] }, keywords: [], explain: '想找溫柔、職業是醫生的人' });
     } else if (/試聊/.test(sys)) {
       LLM.trial++;
+      LLM.trialSys = sys;
       if (LLM.failTrial) return route.fulfill({ status: 500, headers: { 'content-type': 'application/json', ...cors }, body: '{"error":{"message":"boom"}}' });
       text = '你好呀，第一次見面。';
     }
@@ -177,6 +178,25 @@ async function chatTab() {
   const a2 = await hf.evaluate(() => document.querySelectorAll('.hb-ai-a')[1].textContent);
   ok(/主動/.test(a2), '第二輪：照「太冷淡了」加上主動', a2.slice(0, 160));
   await shot(p, 'chat-hub-ai');
+
+  // ---- 二創演繹稿與試聊讀同一張卡 ----
+  const fan = await hf.evaluate(() => {
+    const id = 'off:official_jjk_inumaki';
+    YWHub.openDetail(id, 'persona');
+    return YWHub.S.raw[id];
+  });
+  const guide = fan.showcase.portrayal;
+  const panel = hf.locator('.hb-page .hb-spoil:has([data-v="portrayal"])');
+  if (await panel.locator('button').isVisible()) await panel.locator('button').click();
+  const shown = await panel.innerText();
+  ok(shown.includes(guide.reaction) && shown.includes(guide.guard), '人格頁顯示狗卷棘的情境反應與防 OOC');
+  await hf.click('.hb-page [data-a="dtab"][data-v="talk"]');
+  await hf.click('.hb-page [data-a="trial-start"]');
+  await hf.fill('#hbtrial', '剛剛沒聽懂，能說明一下嗎？');
+  await hf.press('#hbtrial', 'Enter');
+  await until(() => hf.evaluate(() => /第一次見面/.test(document.querySelector('.hb-trial')?.textContent)), '二創試聊有回覆', 20000);
+  ok([guide.basis, guide.reaction, guide.guard, fan.speechNotes, ...fan.neverDo].every(line => LLM.trialSys?.includes(line)), '試聊送出完整演繹稿、語氣與禁則');
+  await hf.click('.hb-page [data-a="page-x"]');
 
   // ---- 角色詳情、試聊、收藏、比較 ----
   const id = await hf.evaluate(() => { const c = YWHub.S.list.find((x) => x.src === 'official' && !x.added && x.opening); return c && c.id; });
