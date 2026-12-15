@@ -193,6 +193,24 @@ function buildPack(series,pack) {
 for(const [series,pack] of Object.entries(packs)){
   if(!selected || selected===series)buildPack(series,pack);
 }
+// 《鬼滅之刃》《黑執事》沿用舊卡，不套用整套新卡模板。
+if(!selected){
+  const encoded=src.match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
+  const list=JSON.parse(Buffer.from(encoded,'base64'));
+  const notes=JSON.parse(read('tools/roles/brief-ages.json'));
+  for(const c of list.filter(c=>c.fan && c.library && ['鬼滅之刃','黑執事'].includes(c.source?.work))){
+    const note=notes[c.id];
+    if(note){
+      assert(!c.data.age && typeof note==='string' && note.length<=48,c.name);
+      c.showcase.ageNote=note;
+      delete notes[c.id];
+    } else assert(!c.showcase?.ageNote,c.name+' 的年齡說明須先核對');
+  }
+  assert.deepEqual(Object.keys(notes), [], '找不到原有角色');
+  const next=src.replace(encoded,()=>Buffer.from(JSON.stringify(list)).toString('base64'));
+  if(check)assert(next===src,'原有角色年齡未更新');
+  src=next;
+}
 if(!check){
   for(const [path,md] of outputs)fs.writeFileSync(path,md);
   fs.writeFileSync('index.app.js',src);

@@ -267,10 +267,14 @@ try {
       ['official_yiren_baobao','馮寶寶','外貌約 18 歲，實際歲數不明'],
       ['official_baiyao_moya','磨牙','小說出場描寫約 6 至 7 歲，動畫本篇歲數待核對'],
       ['official_vein','Vein','約 25 歲'],
+      ['official_doma','童磨','約 20 歲時從人類變成鬼，本篇實齡未明'],
+      ['official_muzan','鬼舞辻無慘','生於平安時代，至大正時代已超過千歲'],
+      ['official_snake','斯內克','1871 年 3 月 15 日生，1889 年約 17 至 18 歲（依漫畫日期推算）'],
+      ['official_undertaker','葬儀屋','離開死神派遣協會已有數十年，確切歲數未明'],
       ['official_daki','墮姬','人類時期 13 歲']
     ]) {
       await page.goto(origin + '/roles/#' + id);
-      await view(name,id === 'official_daki');
+      await view(name,Boolean(list.find(c => c.id === id).brief));
       assert.equal(await page.locator('#bio .age').innerText(),'年齡　' + age);
       const profile = (await page.locator('#story').innerText()).split('故事背景')[0];
       assert(!profile.split(/[\n·]/).some(field => field.trim() === age), name + ' 年齡重複');
@@ -283,6 +287,8 @@ try {
       if (name === '夜神月') await shot('period');
       if (name === '早川秋') await shot('aki');
       if (name === '釘崎野薔薇') await shot('nobara');
+      if (name === '童磨') await shot('doma');
+      if (name === '斯內克') await shot('snake');
       await page.locator('#back').click();
     }
     const guard = page.locator('#guard');

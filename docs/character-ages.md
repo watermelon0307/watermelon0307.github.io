@@ -1,6 +1,6 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 246 人。61 張卡列單一歲數，77 張有約數、時期、學年或外貌說明，108 張待核對。
+圖鑑共 246 人。61 張卡列單一歲數，87 張有約數、時期、學年或外貌說明，98 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
@@ -238,10 +238,18 @@
 ## [鬼滅之刃](https://watermelon0307.github.io/roles/?work=kny) · 22 位
 
 - **卡片歲數**　[竈門炭治郎](https://watermelon0307.github.io/roles/?work=kny#official_tanjiro) 15 歲、[竈門禰豆子](https://watermelon0307.github.io/roles/?work=kny#official_nezuko) 14 歲、[我妻善逸](https://watermelon0307.github.io/roles/?work=kny#official_zenitsu) 16 歲、[嘴平伊之助](https://watermelon0307.github.io/roles/?work=kny#official_inosuke) 15 歲、[栗花落香奈乎](https://watermelon0307.github.io/roles/?work=kny#official_kanao) 16 歲、[不死川玄彌](https://watermelon0307.github.io/roles/?work=kny#official_genya) 16 歲、[時透無一郎](https://watermelon0307.github.io/roles/?work=kny#official_muichiro) 14 歲、[冨岡義勇](https://watermelon0307.github.io/roles/?work=kny#official_giyu) 21 歲、[煉獄杏壽郎](https://watermelon0307.github.io/roles/?work=kny#official_rengoku) 20 歲、[胡蝶忍](https://watermelon0307.github.io/roles/?work=kny#official_shinobu) 18 歲、[宇髄天元](https://watermelon0307.github.io/roles/?work=kny#official_tengen) 23 歲、[甘露寺蜜璃](https://watermelon0307.github.io/roles/?work=kny#official_mitsuri) 19 歲、[伊黑小芭內](https://watermelon0307.github.io/roles/?work=kny#official_obanai) 21 歲、[不死川實彌](https://watermelon0307.github.io/roles/?work=kny#official_sanemi) 21 歲、[悲鳴嶼行冥](https://watermelon0307.github.io/roles/?work=kny#official_gyomei) 27 歲
+- **補充說明**　[鬼舞辻無慘](https://watermelon0307.github.io/roles/?work=kny#official_muzan)　生於平安時代，至大正時代已超過千歲
+- **補充說明**　[猗窩座](https://watermelon0307.github.io/roles/?work=kny#official_akaza)　人類時期名為狛治，生於江戶時代，確切歲數未明
+- **補充說明**　[黑死牟](https://watermelon0307.github.io/roles/?work=kny#official_kokushibo)　生於戰國時代，至大正時代已活了數百年
+- **補充說明**　[童磨](https://watermelon0307.github.io/roles/?work=kny#official_doma)　約 20 歲時從人類變成鬼，本篇實齡未明
+- **補充說明**　[妓夫太郎](https://watermelon0307.github.io/roles/?work=kny#official_gyutaro)　比妹妹墮姬年長，兄妹共列上弦之陸逾百年
 - **補充說明**　[墮姬](https://watermelon0307.github.io/roles/?work=kny#official_daki)　人類時期 13 歲
-- **待核對**　[鬼舞辻無慘](https://watermelon0307.github.io/roles/?work=kny#official_muzan)、[猗窩座](https://watermelon0307.github.io/roles/?work=kny#official_akaza)、[黑死牟](https://watermelon0307.github.io/roles/?work=kny#official_kokushibo)、[童磨](https://watermelon0307.github.io/roles/?work=kny#official_doma)、[妓夫太郎](https://watermelon0307.github.io/roles/?work=kny#official_gyutaro)、[獪岳](https://watermelon0307.github.io/roles/?work=kny#official_kaigaku)
+- **補充說明**　[獪岳](https://watermelon0307.github.io/roles/?work=kny#official_kaigaku)　以少年外貌出現，繼任上弦之陸時的確切歲數未明
 
 ## [黑執事](https://watermelon0307.github.io/roles/?work=blackbutler) · 5 位
 
 - **卡片歲數**　[謝爾](https://watermelon0307.github.io/roles/?work=blackbutler#official_ciel) 13 歲
-- **待核對**　[格雷爾](https://watermelon0307.github.io/roles/?work=blackbutler#official_grell)、[賽巴斯欽](https://watermelon0307.github.io/roles/?work=blackbutler#official_sebastian)、[斯內克](https://watermelon0307.github.io/roles/?work=blackbutler#official_snake)、[葬儀屋](https://watermelon0307.github.io/roles/?work=blackbutler#official_undertaker)
+- **補充說明**　[格雷爾](https://watermelon0307.github.io/roles/?work=blackbutler#official_grell)　重回死神派遣協會任職的時期，實際年歲未明
+- **補充說明**　[賽巴斯欽](https://watermelon0307.github.io/roles/?work=blackbutler#official_sebastian)　以成年執事的樣貌與謝爾相處，惡魔的實際年歲未明
+- **補充說明**　[斯內克](https://watermelon0307.github.io/roles/?work=blackbutler#official_snake)　1871 年 3 月 15 日生，1889 年約 17 至 18 歲（依漫畫日期推算）
+- **補充說明**　[葬儀屋](https://watermelon0307.github.io/roles/?work=blackbutler#official_undertaker)　離開死神派遣協會已有數十年，確切歲數未明

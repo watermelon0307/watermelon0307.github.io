@@ -13,7 +13,8 @@ for (const card of db.filter(c => c.fan && c.library)) {
   assert(!card.showcase?.chapter, card.name + ' 角色卡仍含短篇');
   assert.doesNotMatch(JSON.stringify(card), shortStory, card.name);
 }
-// 這兩部原有作品的正文僅限已選定的簡介。歲數沿用公開索引的年齡欄，其他設定不匯出。
+// 這兩部原有作品只公開簡介及核對過的年齡說明。
+const briefNotes = JSON.parse(read('tools/roles/brief-ages.json'));
 const briefs = {
   kny: { title: '鬼滅之刃', brief: true },
   blackbutler: { title: '黑執事', brief: true },
@@ -50,8 +51,11 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     const focus = pack.portraitFocus?.[key] ?? (side === 'left' ? 0 : side === 'right' ? 100 : 50);
     const age = card.data.age;
     if (age) assert(/^(?:約\s*)?\d{1,4}(?:\s*歲)?$/.test(age), name + ' 請確認可公開的歲數格式');
-    const note = !brief && card.showcase?.ageNote;
-    if (note) assert(section.includes(note), '公開設定集未列年齡說明 ' + name);
+    const note = card.showcase?.ageNote;
+    if (brief) {
+      assert.equal(note, briefNotes[card.id], name + ' 簡介年齡與核對清單不同');
+      assert(!(age && note), name + ' 簡介歲數與時期說明重複');
+    } else if (note) assert(section.includes(note), '公開設定集未列年齡說明 ' + name);
     const ageText = hub.fanAge(card.id, age, note);
     rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [], ...(brief ? {brief:true} : {}),
       ...(card.showcase?.edition ? {edition:card.showcase.edition} : {}),
@@ -60,6 +64,7 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
   }
 }
 assert.equal(new Set(rows.map(r => r.id)).size, rows.length);
+for (const id of Object.keys(briefNotes)) assert(rows.some(c => c.brief && c.id === id), '核對清單中缺少對應簡介 ' + id);
 const worlds = JSON.parse(read('roles/worlds.json'));
 const editions = Object.entries(packs).filter(([, p]) => p.editions);
 assert.deepEqual(Object.keys(worlds).sort(), editions.map(([book]) => book).sort());

@@ -151,10 +151,14 @@ async function run(BR) {
       await hint.getByRole('button', { name: '知道了', exact: true }).click();
     });
     const mf = await page(p, 'Main.dc.html');
+    // 聊天外觀會取代原始 HTML 的導覽，等實際可見的分頁綁定完成。
+    const currentTab = tab => mf.locator('[data-wx-tab="' + tab + '"][aria-current="page"]:visible').first();
+    await currentTab('inbox').waitFor();
     const [hf] = await Promise.all([
       p.waitForEvent('framenavigated', { predicate: f => f.url().includes('/os/Library.html?in=chat') }),
       mf.getByRole('button', { name: '角色', exact: true }).click()
     ]);
+    await currentTab('hub').waitFor();
     await hf.waitForFunction(() => window.YWHub?.S.st.off === 'ready' && window.YWHub.S.list.length);
     const audit = await hf.evaluate(() => {
       const index = YWHub.S.list, E = YWHubEngine, expected = new Map();

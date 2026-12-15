@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import hub from '../../os/hub-data.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = resolve(ROOT, 'index.app.js'), OUT = resolve(ROOT, 'ops/data/officials.json');
@@ -25,10 +26,12 @@ const out = {
   count: list.length,
   list: list.map((c) => {
     const d = c.data || {};
+    const ageText = c.fan && hub.fanAge(c.id, d.age, c.showcase?.ageNote);
+    const ageNote = ageText && ageText !== hub.fanAge('', d.age) ? ageText : '';
     return {
       ...pick(c, ['id', 'name', 'avatar', 'cat', 'nation', 'library', 'fan', 'fanNote']),
       ...pick(d, ['tagline', 'relation', 'gender', 'age', 'occupation', 'persona', 'opening']),
-      ...pick(c.showcase, ['ageNote']),
+      ...(ageNote ? {ageNote} : {}),
       voice: d.voice ? pick(d.voice, ['provider', 'voiceId', 'model', 'language']) : null,
     };
   }),

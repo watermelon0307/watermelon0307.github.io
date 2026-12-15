@@ -989,3 +989,9 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 - 《鏈鋸人》參照[動畫官網](https://chainsawman.dog/tvseries/character/)與[蕾塞篇人物介紹](https://chainsawman.dog/movie_reze/character/)。早川秋是電次的三年前輩，指公安年資。兩位尚未核對配音的角色留空。
 - 《元氣少女緣結神》依[東京電視台角色介紹](https://www.tv-tokyo.co.jp/anime/kamisama/chara/)及[日文人物資料](https://ja.wikipedia.org/wiki/神様はじめました)核對三人的配音和瑞希的身分。外貌不作實齡依據。
 - 《殺戮的天使》核對官網的[丹尼](https://satsuriku.com/chara03.html)、[艾迪](https://satsuriku.com/chara04.html)、[凱西](https://satsuriku.com/chara05.html)、[葛雷](https://satsuriku.com/chara06.html)。[人物條目](https://zh.wikipedia.org/wiki/殺戮的天使)描述艾迪與瑞吉兒年齡相近，未據此填入相同歲數。
+
+## 鬼滅之刃、黑執事｜原有簡介的年齡說明
+
+- 《鬼滅之刃》依[無限城篇人物介紹](https://kimetsu.com/anime/mugenjyohen_movie/character/)、[日文作品條目](https://ja.wikipedia.org/wiki/鬼滅の刃)及[人物索引](https://zh.wikipedia.org/wiki/鬼滅之刃角色列表)。鬼舞辻無慘生於平安時代，黑死牟與猗窩座分別生於戰國及江戶時代。童磨約 20 歲與墮姬 13 歲均指人類時期。妓夫太郎依兄妹一同變成鬼及上弦百餘年未更迭的記載說明。獪岳的「兄弟子」說明入門先後，無法由此得出歲數。
+- 《黑執事》參照[寄宿學校篇](https://www.kuroshitsuji.tv/character/)、[綠之魔女篇](https://www.kuroshitsuji.tv/emeraldwitch/character/)及[日文人物條目](https://ja.wikipedia.org/wiki/黒執事の登場人物)。格雷爾與葬儀屋的經歷只用來標示時期，賽巴斯欽的外貌無法證實年齡。斯內克的生日依[中文人物條目](https://zh.wikipedia.org/wiki/黑執事角色列表)所引漫畫第 206 話，未直接查對該話原頁。按 1871 年 3 月 15 日出生計算，1889 年生日前 17 歲，生日後 18 歲。舊卡採莊園時期，未指定月份。
+- 這些補充僅供閱讀。設定集保留舊卡節錄，圖鑑及[按作品排列的年齡表](docs/character-ages.md)另列說明。
