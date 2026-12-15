@@ -125,6 +125,7 @@
 //   GET  /llm/market/list?kind=app|theme|statusbar|wallpaper|icons|bubble&sort=new|hot&q=&offset=&limit=&mine=1   作品清單（不用登入；mine=1 要登入，含審核中、退回）
 //   GET  /llm/market/item?id=          一件作品（完整內容 content）；POST /llm/market/download { id, d: 裝置代號 } 算一次下載（不用登入）
 //   POST /llm/market/upload            { kind, title, desc, tags, version, content, preview, author_name } 上傳送審（要登入；content 只收白名單欄位，見 marketCheck）
+//   POST /llm/market/submit            新版送審，另帶 operationId、rights 與選填的 previousId
 //   POST /llm/market/like { id, on }；POST /llm/market/report { id, kind, reason }；POST /llm/market/delete { id } 刪自己的
 //   GET  /llm/admin/market?status=pending|reported|approved|rejected|hidden&limit=｜admin/market/counts｜admin/market/item?id=
 //   POST /llm/admin/market/review      { id, action: approve|reject|hide|delete, reason }
@@ -189,7 +190,7 @@ export const BUNDLES: Record<string, { title: string; price: number; coins: numb
 
 // 聊天長度（回覆篇幅）：每一種一個價格（虹幣／次）。免費額度內不扣虹幣（只照長度多算一點點數），
 // 額度用完、使用者同意後才扣虹幣：先扣這個模式的上限，回覆寫完照實際字數結算，多扣的退回；生成失敗全部退回。
-// 2026-12-05：名稱照新版（詳細、長篇），多一種「超長篇模式」（4,001～8,000 字）；扣幾次照 quota.ts 的 LEN_COST
+// 現行六檔與前端 yw-len.js 同步。歷史訂單和超過上限的計量仍使用 quota.ts。
 export const LENS = [
   { id: "minimal", name: "極簡模式", en: "MINIMAL", min: 1, max: 50, rc: COIN_PER_REPLY.minimal },
   { id: "daily", name: "日常模式", en: "DAILY", min: 51, max: 300, rc: COIN_PER_REPLY.daily },
@@ -199,6 +200,14 @@ export const LENS = [
   { id: "novel", name: "長篇模式", en: "NOVEL", min: 2001, max: 4000, rc: COIN_PER_REPLY.novel },
 ] as const;
 type Len = typeof LENS[number];
+const REPLY_STYLE: Record<Len["id"], string> = {
+  minimal: "直接回應眼前的問題或感受，只留最關鍵的一點，省去鋪陳。",
+  daily: "用角色平常的口吻接住上一句，順著話題自然交流，避免複述或連續追問。",
+  detailed: "先說明觀點，再依對話補充具體原因、例子或情緒細節，區分事實與推測。",
+  immersive: "從角色能感知的細節帶入當下場景，讓動作、停頓和對白呈現情緒。",
+  story: "沿用已發生的事件，透過人物互動推進一個合乎因果的新進展，在需要使用者選擇時停下。",
+  novel: "沿著既有時間線分段敘事，以場景轉折承接前文、發展衝突並收束本段，保留尚未揭曉的線索。"
+};
 // 思考的預算（reasoning_effort → 大約會用掉的 token；Gemini：low 1,024、medium 8,192、high 24,576，這裡多留一點）
 export const THINK_TOK: Record<string, number> = { minimal: 512, low: 1536, medium: 8192, high: 16384 };
 const LEN: Record<string, Len> = Object.fromEntries(LENS.map((l) => [l.id, l]));
@@ -886,8 +895,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   }
 
   // 官方對話的 system 最後加上：這次的回覆長度，以及「不要催使用者花錢」
-  function withRules(messages: any[], l: Len | null) {
+  function withRules(messages: any[], l: Len | null, narrative: boolean) {
     const note = (l ? `【回覆長度】這一則回覆寫約 ${l.min}～${l.max} 個字（${l.name}）${l.max <= 50 ? "，一兩句話就好" : ""}；照角色原本的語氣，寫完整，不要用省略號帶過。\n` : "") +
+      (l && narrative ? "【本輪表達】" + REPLY_STYLE[l.id] + "遵守原本的人設、知識範圍、輸出格式和使用者界線。尊重明確的簡短要求，勿湊字、代替對方決定、虛構共同記憶或用內疚感挽留對方。\n" : "") +
       "【原則】不要主動要求、暗示或催促使用者充值、買東西或開通會員；使用者自己問到時，照實回答就好。";
     const i = messages.findIndex((m) => m && m.role === "system" && typeof m.content === "string");
     if (i >= 0) { const c = messages.slice(); c[i] = { ...c[i], content: c[i].content + "\n\n" + note }; return c; }
@@ -906,6 +916,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return t.replace(/("model"\s*:\s*)"[^"]*"/g, '$1"' + pub + '"').replace(/gemini[-\w.]*|google|sublyx/gi, "餘溫模型");
   }
   function maskLine(line: string, pub: string) {
+    // Billing comments belong to this gateway, never to the upstream stream.
+    if (/^:\s*warmth-(?:pts|rc|pending)\b/.test(line)) return "";
     const m = /^data:\s*(.*)$/.exec(line.replace(/\r$/, ""));
     if (!m || !m[1] || m[1] === "[DONE]") return line;
     try { return "data: " + JSON.stringify(scrub(JSON.parse(m[1]), pub)); } catch { return line.replace(/("model"\s*:\s*)"[^"]*"/g, '$1"' + pub + '"'); }
@@ -932,17 +944,42 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const d = line.slice(5).trim(); if (!d || d === "[DONE]") return;
       try { const c = JSON.parse(d)?.choices?.[0]?.delta?.content; if (typeof c === "string") chars += [...c.replace(/\s+/g, "")].length; } catch { /* 不是 JSON 的行 */ }
     };
-    const end = async () => { if (fin) return null; fin = true; if (buf) take(buf); buf = ""; return await done(chars).catch((e) => { console.error("[llm] 結算虹幣：", Number(e?.http) || 0); }) || null; };
+    let cancelled = false;
+    let settlement: Promise<string | void> | undefined;
+    function end() {
+      if (!fin) {
+        fin = true;
+        buf += dec.decode();
+        const separator = buf ? "\n\n" : "";
+        if (buf) take(buf);
+        buf = "";
+        settlement = done(chars).then(tail => tail && separator + tail).catch(() => {
+          console.error("[llm] 結算待確認");
+          return separator + ": warmth-pending\n\n";
+        });
+      }
+      return settlement!;
+    }
     return new ReadableStream<Uint8Array>({
       async pull(ctl) {
         let r;
-        try { r = await reader.read(); } catch (e) { await end(); ctl.error(e); return; }
-        if (r.done) { const tail = await end(); if (tail) ctl.enqueue(te.encode(tail)); ctl.close(); return; }
+        try { r = await reader.read(); } catch (e) { await end(); if (!cancelled) ctl.error(e); return; }
+        if (cancelled) return;
+        if (r.done) {
+          const tail = await end();
+          if (cancelled) return;
+          if (tail) ctl.enqueue(te.encode(tail));
+          ctl.close();
+          return;
+        }
         ctl.enqueue(r.value);
         buf += dec.decode(r.value, { stream: true });
         let i; while ((i = buf.indexOf("\n")) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 1); }
       },
-      async cancel(reason) { await end(); await reader.cancel(reason).catch(() => null); },     // 使用者按停止：照已經寫出來的字數算
+      async cancel(reason) {
+        cancelled = true;
+        await Promise.all([reader.cancel(reason).catch(() => null), end()]);
+      },     // 使用者按停止：照已經寫出來的字數算
     });
   }
 
@@ -1049,7 +1086,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const think = effort === "off" || effort === "none" ? 0 : (THINK_TOK[effort] ?? 2048);
     const maxTok = (lm ? Math.max(400, Math.min(lm.max * 2 + 200, Number(get("WARMTH_MAX_TOKENS_LONG")) || 8000)) : Math.max(200, Number(get("WARMTH_MAX_TOKENS")) || 1200)) + think;
     let msgs = vision ? body.messages : noImages(body.messages);
-    if (talk || cat === "multi" || cat === "proactive") msgs = withRules(msgs, lm);
+    if (talk || cat === "multi" || cat === "proactive") msgs = withRules(msgs, lm, w.p !== "task");
     const up: any = { ...body, model: adv ? LC.adv : core && !adv ? core.model : LC.basic, messages: [{ role: "system", content: core && !adv ? brandOf(core.name) : BRAND }, ...msgs] };
     const pubModel = adv ? "warmth-advanced" : core ? core.id : "warmth-basic";
     if (up.reasoning_effort === undefined && effort !== "off") up.reasoning_effort = effort;
@@ -1080,6 +1117,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         { warmth: { err: { code: U.code, status: U.status, retry, refunded, tried: U.tried.length } } }, retry ? {} : { "x-should-retry": "false" });
     }
     const res = U.res;
+    // A provider can disconnect after a successful HTTP status. No JSON was delivered,
+    // so release this hold only. Never replay a charge with an uncertain outcome.
+    const interrupted = async (release: () => Promise<unknown>) => {
+      try { await release(); }
+      catch { return oaiErr(req, 503, "billing_unknown", "連線中斷，退款待確認，請查看交易紀錄", {}, { "x-should-retry": "false" }); }
+      return oaiErr(req, 502, "upstream_network", "連線中斷，已退回本次預扣", {}, { "x-should-retry": "false" });
+    };
     const h: Record<string, string> = { ...cors(req), "Content-Type": res.headers.get("content-type") || "application/json", "Cache-Control": "no-store", "x-warmth-used": String(r.ok ? r.used : limit), "x-warmth-limit": String(limit), "x-warmth-cat": cat, "x-warmth-cost": String(r.ok ? cost : 0) };
     if (wantAdv && !adv) h["x-warmth-fallback"] = "basic";
     else if (U.fallback) h["x-warmth-fallback"] = "backup";
@@ -1093,16 +1137,22 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const settleQ = async (chars: number) => {
         const due = chars > 0 ? Math.min(cost, settlePoints(lenPoints(lm), chars) + extra) : 0;
         const st = await rpc("warmth_settle", { p_charge: charge, p_cost: due });
-        return { due, back: Number(st && st.back || 0) };
+        if (st?.ok !== true || Number(st.cost) !== due || !Number.isSafeInteger(st.back) || st.back < 0) throw new Error("quota settlement pending");
+        return { due, back: st.back };
       };
       h["x-warmth-settle"] = "1";
       if (/event-stream/.test(h["Content-Type"]) && res.body) {
         return new Response(meter(masked(res.body, pubModel), async (chars) => { const q = await settleQ(chars); return `: warmth-pts ${q.due} ${q.back} ${r.src || "day"}\n\n`; }), { status: 200, headers: h });
       }
-      const txt0 = await res.text();
+      const txt0 = await res.text().catch(() => null);
+      if (txt0 === null) return interrupted(() => settleQ(0));
       let ch0 = 0;
       try { const j = JSON.parse(txt0); ch0 = [...String(j?.choices?.[0]?.message?.content || "").replace(/\s+/g, "")].length; } catch { /* 不是 JSON */ }
-      const q0 = await settleQ(ch0);
+      const q0 = await settleQ(ch0).catch(() => null);
+      if (!q0) {
+        h["x-warmth-settle"] = "pending";
+        return new Response(hideModel(txt0, pubModel), { status: 200, headers: h });
+      }
       h["x-warmth-cost"] = String(q0.due);
       if (r.src === "day") h["x-warmth-used"] = String(Math.max(0, Number(r.used) - q0.back));
       return new Response(hideModel(txt0, pubModel), { status: 200, headers: h });
@@ -1113,17 +1163,25 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const settle = async (chars: number) => {
       const due = rcFor(chars, hold), back = hold - due;
       let coins = left;
-      if (back > 0) { const rf = await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: holdRef, p_amount: back, p_note: chars ? `照實際字數結算（${chars} 字，${due} 虹幣）` : "沒有回覆，退回" }); if (rf && rf.coins != null) coins = Number(rf.coins); }
+      if (back > 0) { const rf = await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: holdRef, p_amount: back, p_note: chars ? `照實際字數結算（${chars} 字，${due} 虹幣）` : "沒有回覆，退回" });
+        if (rf?.ok !== true || Number(rf.refunded) !== back) throw new Error("coin settlement pending");
+        if (rf.coins != null) coins = Number(rf.coins);
+      }
       return { due, coins };
     };
     if (/event-stream/.test(h["Content-Type"]) && res.body) {
       // 串流最後補一行註解（SSE 的 : 開頭，App 會略過）：這句實際扣了多少、剩多少
       return new Response(meter(masked(res.body, pubModel), async (chars) => { const s2 = await settle(chars); return `: warmth-rc ${s2.due} ${s2.coins ?? ""}\n\n`; }), { status: 200, headers: h });
     }
-    const txt = await res.text();
+    const txt = await res.text().catch(() => null);
+    if (txt === null) return interrupted(() => settle(0));
     let chars = 0;
     try { const j = JSON.parse(txt); chars = [...String(j?.choices?.[0]?.message?.content || "").replace(/\s+/g, "")].length; } catch { /* 不是 JSON */ }
-    const s2 = await settle(chars);
+    const s2 = await settle(chars).catch(() => null);
+    if (!s2) {
+      h["x-warmth-settle"] = "pending";
+      return new Response(hideModel(txt, pubModel), { status: 200, headers: h });
+    }
     h["x-warmth-rc"] = String(s2.due);
     if (s2.coins != null) h["x-warmth-coins"] = String(s2.coins);
     return new Response(hideModel(txt, pubModel), { status: 200, headers: h });
@@ -1894,7 +1952,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         return json(req, st, { error: hit[2].trim(), code: "MARKET_" + k });
       }
       if (/warmth_market_items_\w+_ck/.test(m)) return json(req, 400, { error: "內容格式不對或太大", code: "MARKET_SHAPE" });
-      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "應用市場還沒開通：要先套用 20261230_warmth_market.sql（後端部署 → apply），再重新部署 llm", code: "not_ready" });
+      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "應用市場暫時無法使用，請確認已套用 20261230_warmth_market.sql 和 20270106_warmth_market_submissions.sql 並更新 llm", code: "not_ready" });
       throw e;
     }
   }
@@ -1928,7 +1986,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (forumBurst("m:" + who.uid)) return json(req, 429, { error: "太頻繁了，等一下再試", code: "MARKET_RATE" });
     if (Number(req.headers.get("content-length") || 0) > 900_000) return json(req, 413, { error: "上傳的內容太大了（最多約 600KB）", code: "MARKET_SIZE" });
     const b = await req.json().catch(() => ({})) || {};
-    if (path === "/market/upload") {
+    if (path === "/market/upload" || path === "/market/submit") {
       const kind = String(b.kind || "");
       if (!MARKET_KINDS.includes(kind)) return json(req, 400, { error: "選一個種類", code: "MARKET_KIND" });
       const title = str(b.title, 30), descr = str(b.desc, 300), version = str(b.version, 16) || "1", name = str(b.author_name, 24);
@@ -1941,7 +1999,16 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (bad) return json(req, 400, { error: FORUM_MSG[bad].replace("論壇", "應用市場"), code: "MARKET_TEXT", why: bad });
       const preview = b.preview == null || b.preview === "" ? null : b.preview;
       if (preview !== null && !okImg(preview, 160_000)) return json(req, 400, { error: "預覽圖格式不對或太大（壓縮後要小於 120KB）", code: "MARKET_IMAGE" });
-      return await marketDb(req, () => rpc("warmth_market_upload", { p_user: who.uid, p_author_name: name, p_kind: kind, p_title: title, p_descr: descr, p_tags: tags, p_version: version, p_content: c.content, p_preview: preview }));
+      const payload = { p_user: who.uid, p_author_name: name, p_kind: kind, p_title: title, p_descr: descr, p_tags: tags, p_version: version, p_content: c.content, p_preview: preview };
+      // Existing released clients use the original RPC. Never replay a new
+      // submission through that RPC if the receipt migration isn't installed.
+      if (path === "/market/upload" && b.operationId === undefined && b.rights === undefined && b.previousId === undefined)
+        return await marketDb(req, () => rpc("warmth_market_upload", payload));
+      if (typeof b.operationId !== "string" || !/^[0-9a-f]{32}$/.test(b.operationId) || !["original","licensed"].includes(b.rights))
+        return json(req, 400, { error: "需要送審識別碼和作品授權聲明", code: "MARKET_FIELD" });
+      if (b.previousId != null && (!Number.isSafeInteger(b.previousId) || b.previousId <= 0))
+        return json(req, 400, { error: "原始作品編號不正確", code: "MARKET_FIELD" });
+      return await marketDb(req, () => rpc("warmth_market_submit", { ...payload, p_operation:b.operationId, p_rights:b.rights, p_previous:b.previousId ?? null }));
     }
     const id = idOf(b.id);
     if (!id) return json(req, 400, { error: "缺少作品編號" });

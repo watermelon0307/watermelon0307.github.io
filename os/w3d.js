@@ -234,7 +234,7 @@ function probe() {
   return gpu;
 }
 // 流暢優先（設定裡的開關，localStorage warmth.lowpower）
-function lowPower() { try { return localStorage.getItem('warmth.lowpower') === '1'; } catch (e) { return false; } }
+function lowPower() { try { return window.WarmthFluid?.policy.lowQuality || localStorage.getItem('warmth.lowpower') === '1'; } catch (e) { return false; } }
 function detectTier() {
   if (lowPower()) return 'low';   // 流暢優先：自動畫質一律用省力的
   const g = probe(), nav = typeof navigator !== 'undefined' ? navigator : {};
@@ -281,6 +281,12 @@ Object.defineProperty(W3D, 'quality', {
 W3D.Q = Q;
 // 別的畫面（設定）切了流暢優先或 3D 畫質：這一頁的場景跟著換
 try {
+  window.addEventListener('wos:fluid', () => {
+    if (qSetting !== 'auto') return;
+    const prev = Q.tier;
+    resolveQ();
+    if (Q.tier !== prev) { stages.forEach(st => st._applyQuality()); qBus.emit('q',Q,prev); assets.sweep(); }
+  });
   window.addEventListener('storage', (e) => {
     if (e.key !== 'warmth.lowpower' && e.key !== QKEY) return;
     if (e.key === QKEY) { const v = e.newValue || 'auto'; if (v === 'high' || v === 'mid' || v === 'low' || v === 'auto') qSetting = v; }
@@ -294,7 +300,7 @@ W3D.onQuality = (cb) => qBus.on('q', cb);
 W3D.tiers = TIERS;
 const reduceMQ = (() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { return null; } })();
 let reduceOverride = null;
-Object.defineProperty(W3D, 'reduced', { enumerable: true, get() { return reduceOverride != null ? reduceOverride : !!(reduceMQ && reduceMQ.matches); }, set(v) { reduceOverride = v == null ? null : !!v; } });
+Object.defineProperty(W3D, 'reduced', { enumerable: true, get() { return reduceOverride != null ? reduceOverride : window.WarmthFluid?.policy.motion === false || !!(reduceMQ && reduceMQ.matches); }, set(v) { reduceOverride = v == null ? null : !!v; } });
 Object.defineProperty(W3D, 'supported', { enumerable: true, get() { return probe().ok; } });
 Object.defineProperty(W3D, 'gpu', { enumerable: true, get() { return probe(); } });
 
@@ -1911,7 +1917,9 @@ function stage(el, o) {
     raf = 0;
     if (!active()) { B.emit('pause'); return; }
     raf = requestAnimationFrame(loop);
-    if (S.fps && lastTs && ts - lastTs < 1000 / S.fps - 2) return;
+    const target = window.WarmthFluid?.policy.hz || 0;
+    const cap = target && S.fps ? Math.min(target,S.fps) : target || S.fps;
+    if (cap && lastTs && ts - lastTs < 1000 / cap - 2) return;
     const raw = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 1 / 60; lastTs = ts;
     fpsN++; fpsT += raw; if (fpsT >= 0.5) { S.stats.fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; }
     step(raw * S.timeScale, ts);

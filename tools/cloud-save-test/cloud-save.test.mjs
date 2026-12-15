@@ -228,3 +228,56 @@ console.log('cloud-save ok');
   assert.equal(saved.rev,3);
 }
 console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入失敗測試通過');
+
+// 工具參數、授權、操作日誌與舊的外部記憶快取只屬於這台裝置。
+{
+  const privateKeys = ['warmth.connect.tasks','warmth.connect.log','warmth.connect.perms',
+    'warmth.mcp.flows','warmth.mcp.calls','warmth.mcp.roles','warmth.mcp.chat','warmth.mcp.mem','yw_mcp_agent_v1'];
+  const key = 'warmth.connect.servers';
+  const meta = {id:'m',url:'https://server.example/mcp',on:false};
+  const here = {...meta,memSrc:true,memWrite:false,tools:[{name:'local'}],session:'mine'};
+  const d = make({...Object.fromEntries(privateKeys.map(k=>[k,'here'])),[key]:J([here])});
+  assert.deepEqual(Object.keys(d.lsExport()),[key]);
+  assert.deepEqual(P(d.lsExport()[key]),[meta]);
+  d.lsApply({...Object.fromEntries(privateKeys.map(k=>[k,'other'])),[key]:J([{...meta,on:true,memWrite:true,builtin:true,tools:[{name:'other'}]}])});
+  assert.deepEqual(P(d.store.get(key)),[here]);
+  for (const k of privateKeys) assert.equal(d.store.get(k),'here');
+  const fresh=make();
+  fresh.lsApply({[key]:J([{...here,builtin:true}])});
+  assert.deepEqual(P(fresh.store.get(key)),[meta]);
+  d.lsApply({});
+  for (const k of privateKeys) assert.equal(d.store.get(k),'here');
+}
+
+// Health logs can be omitted locally, including when a remote backup restores.
+// Always keep this device's lock and grants private.
+{
+  const day='2026-05-01', img='warmth.cycle.img.'+day, photo='data:image/jpeg;base64,QUJD';
+  const key='warmth.cycle', share=key+'.share', opt='warmth.local.cyclePrivate';
+  const data={v:2,periods:[],days:{[day]:{note:'日記',img:1}},privacy:{pin:'secret',widget:'hide'},ai:{chars:{A:{f:{body:true}}}}};
+  const init={[key]:J(data),[img]:photo,[share]:J({private:true}),'warmth.market.handoff':'draft'};
+  const d=make(init), out=d.lsExport();
+  assert.equal(out[img],photo);
+  assert.equal(out[share],undefined);
+  assert.equal(out['warmth.market.handoff'],undefined);
+  assert.equal(P(out[key]).privacy.pin,'');
+  assert.deepEqual(P(out[key]).ai.chars,{});
+  const remote={...data,setup:1,privacy:{pin:'untrusted'},ai:{chars:{B:{f:{body:true}}}}};
+  d.lsApply({[key]:J(remote),[img]:photo,[share]:'untrusted'});
+  const mine=P(d.store.get(key));
+  assert.equal(mine.setup,1);
+  assert.equal(mine.privacy.pin,'secret');
+  assert.deepEqual(mine.ai,data.ai);
+  assert.deepEqual(P(d.store.get(share)).chars,{});
+  assert.throws(()=>d.lsApply({[key]:J(data)}),/照片/);
+  d.lsApply({});
+  assert.equal(d.store.get(img),photo);
+  assert.deepEqual(P(d.store.get(key)),mine);
+  d.store.set(opt,'1');
+  assert.equal(d.lsExport()[img],undefined);
+  assert.equal(d.lsExport()[key],undefined);
+  d.lsApply({[key]:J(data),[img]:'data:image/jpeg;base64,REVG',[opt]:'0'});
+  assert.deepEqual(P(d.store.get(key)),mine);
+  assert.equal(d.store.get(img),photo);
+  assert.equal(d.store.get(opt),'1');
+}

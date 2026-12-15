@@ -460,6 +460,6 @@
     }, function (x) { stateOnly('登入元件沒有載入', msgOf(x)); });
   }
   // 別的分頁或外殼登出／換帳號：重新讀一次
-  try { TOP.addEventListener('yowen:status', function () { if (P && U) refresh(); }); } catch (e) { /* 略過 */ }
+  try { (W?.listenHost || TOP.addEventListener.bind(TOP))('yowen:status', function () { if (P && U) refresh(); }); } catch (e) { /* 略過 */ }
   start();
 })();

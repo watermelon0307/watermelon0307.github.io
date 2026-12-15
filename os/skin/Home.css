@@ -127,3 +127,7 @@ html.wk.wk-lite .hroot.wimg .gw[aria-hidden="true"] { background: rgba(var(--hw-
   html.wk .hroot.wimg .wgt { --hw-ga: .8; }
   html.wk .hroot.wimg .gw[aria-hidden="true"] { background: rgba(var(--hw-rgb), .8); }
 }
+
+/* Software compositing and power saving keep the hand-drawn wallpaper. */
+html.wk:is([data-fluid-still],[data-fluid-lite]) .hatmo i { display:none; }
+html.wk[data-fluid-lite] .hroot.wimg .wgt { --hw-ga:.8; --hw-blur:none; }

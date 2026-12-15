@@ -267,19 +267,29 @@
   }
   function aiSet() {
     var s = st(g()), act = s.activity || { enabled: false, time: '20:30' }, md = s.speakMode || 'natural', ctx = Number(s.contextSize) || 40, style = s.mode || 'chat';
+    const order=['parallel','chain'].includes(s.speakerOrder)?s.speakerOrder:'shared';
+    const chip=(key,id,text,current)=>'<button type="button" class="g-chip" data-sx="'+key+'" data-v="'+id+'" aria-pressed="'+(id===current)+'">'+text+'</button>';
+    const scheduling=S.ownModel ?
+      '<div class="g-chips">'+chip('order','shared','一次回覆',order)+chip('order','parallel','各自回覆',order)+chip('order','chain','依序接話',order)+'</div>'+
+      '<div class="g-limit"'+(order==='parallel'?'':' hidden')+'><div class="g-sec">同時回覆上限</div><div class="g-chips">'+[2,3].map(n=>chip('limit',n,n+' 位',s.parallelism===3?3:2)).join('')+'</div></div>'+
+      '<p class="g-note">「各自回覆」只讀本人的設定。「依序接話」還會讀前一位的發言。兩者會向自接 API 為每位發言者各送一次請求，每輪最多 5 位，費用依供應商計算。群組活動沿用單次請求。</p>' :
+      '<p class="g-note">目前使用單次請求。改用自接 API 後，可選擇各自回覆或依序接話，每位成員分開計算用量。</p>';
     G.sheet(G.sheetHead('AI 成員設定', '決定 TA 們在群裡怎麼說話') + '<div class="g-sbody"><div class="g-sec">發言模式</div><div class="g-radios">' + G.MODES.map(function (x) { return '<button type="button" class="g-radio" data-sx="md" data-v="' + x.id + '" aria-pressed="' + (md === x.id) + '"><i></i><b>' + x.zh + '</b><small>' + x.d + '</small></button>'; }).join('') + '</div>' +
+      '<div class="g-sec">多人生成方式</div>'+scheduling+
       '<div class="g-sec">回覆長短</div><div class="g-chips">' + [['chat', '閒聊'], ['face', '面對面'], ['novel', '小說'], ['long', '長篇']].map(function (x) { return '<button type="button" class="g-chip" data-sx="sty" data-v="' + x[0] + '" aria-pressed="' + (style === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="g-sec">記得多少對話</div><div class="g-chips">' + [20, 40, 60, 80].map(function (n) { return '<button type="button" class="g-chip" data-sx="ctx" data-v="' + n + '" aria-pressed="' + (ctx === n) + '">' + n + ' 則</button>'; }).join('') + '</div>' +
       '<label class="g-fld"><span>世界觀與場景<em>劇情模式會照這個演出</em></span><textarea class="g-ta" data-in="wd" rows="3" maxlength="600">' + esc(s.world || '') + '</textarea></label>' +
       '<button type="button" class="g-irow sw" data-sx="act" role="switch" aria-checked="' + !!act.enabled + '"><span class="t"><b>定時群組活動</b><small>每天到了時間，打開群聊時大家會開啟一個話題</small></span><i class="g-swi"></i></button>' +
       '<label class="g-fld"><span>活動時間</span><input class="g-inp" type="time" data-in="at" value="' + esc(act.time || '20:30') + '"></label>' +
       '<div class="g-row2"><button type="button" class="g-btn" data-sx="close">取消</button><button type="button" class="g-btn p" data-sx="ok">儲存</button></div></div>', 'AI 成員設定', function (k, b) {
-      if (k === 'md' || k === 'sty' || k === 'ctx') { G.$$('[data-sx="' + k + '"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); return; }
+      if(k==='order')$('.g-limit').hidden=b.dataset.v!=='parallel';
+      if (k === 'md' || k === 'sty' || k === 'ctx' || k==='order' || k==='limit') { G.$$('[data-sx="' + k + '"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); return; }
       if (k === 'act') { b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); return; }
       if (k === 'ok') {
         var pick = function (n) { var el = document.querySelector('[data-sx="' + n + '"][aria-pressed="true"]'); return el ? el.getAttribute('data-v') : null; };
         var on = document.querySelector('[data-sx="act"]').getAttribute('aria-checked') === 'true', tm = ($('[data-in="at"]') || {}).value || '20:30';
         var patch = { speakMode: pick('md') || md, mode: pick('sty') || style, contextSize: +(pick('ctx') || ctx), world: (($('[data-in="wd"]') || {}).value || '').trim(), activity: Object.assign({}, act, { enabled: on, time: tm }) };
+        if(S.ownModel){patch.speakerOrder=pick('order')||'shared';patch.parallelism=Number(pick('limit'))===3?3:2;}
         G.closeSheet(); save(patch, '已更新 AI 成員設定');
       }
     });

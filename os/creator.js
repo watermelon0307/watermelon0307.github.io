@@ -25,6 +25,11 @@
     'cm.t7': ['成交後 7 天（T+7）轉為可提現', '成交后 7 天（T+7）转为可提现', '成約から 7 日後（T+7）に出金可能になります', '거래 7일 후(T+7) 출금 가능', 'Becomes available 7 days after the sale (T+7)'],
     'cm.tier': ['目前等級', '目前等级', '現在のランク', '현재 등급', 'Current tier'],
     'cm.sales': ['成交明細', '成交明细', '売上明細', '판매 내역', 'Sales'],
+    'cm.prev': ['上一頁','上一页','前へ','이전','Previous'],
+    'cm.next': ['下一頁','下一页','次へ','다음','Next'],
+    'cm.allCsv': ['匯出全部 CSV','导出全部 CSV','すべて CSV 出力','CSV 전체 내보내기','Export all CSV'],
+    'cm.csvStop': ['取消匯出','取消导出','出力を中止','내보내기 취소','Cancel export'],
+    'cm.csvFail': ['匯出中斷，未下載不完整的帳單','导出中断，未下载不完整的账单','中断しました。部分データは保存されません','중단되어 불완전한 내역을 저장하지 않았어요','Export interrupted. No partial file was saved.'],
     'cm.csv': ['匯出 CSV', '导出 CSV', 'CSV 出力', 'CSV 내보내기', 'Export CSV'],
     'cm.none': ['還沒有成交。商品上架、有人購買並完成付款驗證後，這裡會逐筆列出。', '还没有成交。商品上架、有人购买并完成付款验证后，这里会逐笔列出。', 'まだ売上はありません。購入と支払い確認が済むと、ここに 1 件ずつ表示されます。', '아직 판매가 없어요. 구매와 결제 확인이 끝나면 여기에 한 건씩 표시돼요.', 'No sales yet. Each verified purchase will be listed here.'],
     'cm.amount': ['成交額', '成交额', '売上', '판매액', 'Sale'],
@@ -100,14 +105,20 @@
     return Promise.resolve('');
   }
   function err(code, msg, status) { var e = new Error(msg || code); e.code = code; e.status = status; return e; }
-  function http(method, path, body) {
+  function owner() {
+    try { return JSON.stringify([TOP.YowenID?.session?.()?.id || '', TOP.YWIdn?.scope || '']); }
+    catch (_) { return ''; }
+  }
+  function http(method, path, body, signal) {
+    var expected=owner();
+    function verify() { if (expected!==owner() || signal?.aborted) throw err('CANCEL'); }
     if (!SB) return Promise.reject(err('OFF'));
     return token().then(function (tok) {
-      if (!tok) throw err('AUTH');
+      verify(); if (!tok) throw err('AUTH');
       var h = { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }; if (APIKEY) h.apikey = APIKEY;
-      return fetch(SB + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+      return fetch(SB + path, { method: method, signal:signal, cache:'no-store', headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
         return r.json().catch(function () { return null; }).then(function (j) {
-          if (r.ok) return j;
+          verify(); if (r.ok) return j;
           var msg = String((j && (j.message || j.error)) || r.status), m = /^MARKET_([A-Z]+):\s*(.*)$/.exec(msg);
           if (m) throw err(m[1], m[2], r.status);
           if (r.status === 404 || (j && (j.code === 'PGRST202' || j.code === 'PGRST205' || j.code === '42P01'))) throw err('OFF', msg, r.status);
@@ -118,14 +129,80 @@
     });
   }
   var S = { tab: /rules/.test(location.hash) ? 'rules' : 'earn', state: 'loading', sum: null, orders: [], wds: [], calc: { price: '30', channel: 'ios_cn', tier: 'free', cat: 'character_card' } };
+  var sales = '/rest/v1/warmth_market_orders?select=id,title,sku,category,channel,amount_fen,channel_bp,channel_fen,take_bp,take_by,platform_fen,creator_fen,refunded_fen,status,paid_at,settle_at&order=paid_at.desc,id.desc';
+  var pageSize=40, query, paging, exporting, identity=owner(), suspended=false, historyKeys=[null];
+  // A timeout ends the read even when the token provider never resolves.
+  function read(method,path,body,parent) {
+    var c=new AbortController(), stop, timeout;
+    var gone=new Promise(function(_,reject) { stop=function() { c.abort(); reject(err('CANCEL')); }; });
+    if (parent.aborted) return Promise.reject(err('CANCEL'));
+    parent.addEventListener('abort',stop,{once:true});
+    timeout=setTimeout(stop,15000);
+    return Promise.race([http(method,path,body,c.signal),gone]).finally(function() {
+      clearTimeout(timeout); parent.removeEventListener('abort',stop);
+    });
+  }
+  async function rowsAfter(last,n,signal) {
+    var url=sales+'&limit='+(n+1);
+    if (last) {
+      if (!/^[a-f0-9-]{36}$/i.test(last.id) || !/^[0-9T:.Z+\- ]+$/.test(last.paid_at)) throw err('HTTP');
+      url+='&or='+encodeURIComponent('(paid_at.lt.'+last.paid_at+',and(paid_at.eq.'+last.paid_at+',id.lt.'+last.id+'))');
+    }
+    var rows=await read('GET',url,undefined,signal);
+    if (!Array.isArray(rows) || (last && rows.some(function(r){return r.id===last.id;}))) throw err('HTTP');
+    return {items:rows.slice(0,n),more:rows.length>n};
+  }
+  function stopReads() {
+    if (query) query.abort();
+    if (paging) paging.abort();
+    if (exporting) exporting.abort();
+    query=paging=exporting=null;
+  }
+  function resetData() {
+    S.state='loading'; S.orders=[]; S.wds=[]; S.sum=null; S.more=false; historyKeys=[null];
+  }
   function load() {
-    S.state = 'loading'; render();
+    if (query) return;
+    stopReads(); resetData(); render();
+    if (suspended) return;
+    var job=query=new AbortController(), signal=job.signal;
     Promise.all([
-      http('POST', '/rest/v1/rpc/warmth_creator_summary', {}),
-      http('GET', '/rest/v1/warmth_market_orders?select=id,title,sku,category,channel,amount_fen,channel_bp,channel_fen,take_bp,take_by,platform_fen,creator_fen,refunded_fen,status,paid_at,settle_at&order=paid_at.desc&limit=500'),
-      http('GET', '/rest/v1/warmth_creator_withdrawals?select=id,amount_fen,fee_fen,status,requested_at,done_at,note&order=requested_at.desc&limit=100')
-    ]).then(function (r) { S.sum = r[0] || {}; S.orders = r[1] || []; S.wds = r[2] || []; S.state = 'ok'; render(); },
-      function (e) { S.state = e.code === 'AUTH' ? 'auth' : e.code === 'OFF' ? 'off' : 'net'; render(); });
+      read('POST','/rest/v1/rpc/warmth_creator_summary',{},signal),
+      rowsAfter(null,pageSize,signal),
+      read('GET','/rest/v1/warmth_creator_withdrawals?select=id,amount_fen,fee_fen,status,requested_at,done_at,note&order=requested_at.desc&limit=100',undefined,signal)
+    ]).then(function (r) {
+      if (query!==job || identity!==owner()) return;
+      if (!r[0] || !r[0].balance || !Array.isArray(r[2])) throw err('HTTP');
+      S.sum=r[0]; S.orders=r[1].items; S.more=r[1].more; S.wds=r[2]; S.state='ok'; render();
+    }).catch(function(e) {
+      if (query!==job || identity!==owner()) return;
+      job.abort(); S.state=e.code==='AUTH'?'auth':e.code==='OFF'?'off':'net'; render();
+    }).finally(function() { if (query===job) { query=null; refreshIdentity(); } });
+  }
+  function refreshIdentity() {
+    if (identity===owner()) return;
+    identity=owner(); stopReads(); resetData(); render();
+    if (!suspended) load();
+  }
+  async function turnPage(forward) {
+    if (paging || query || S.state!=='ok' || (forward ? !S.more : historyKeys.length===1)) return;
+    var last=forward ? S.orders[S.orders.length-1] : historyKeys[historyKeys.length-2];
+    var key=last && {id:last.id,paid_at:last.paid_at};
+    var job=paging=new AbortController();
+    view.querySelectorAll('[data-c="next"],[data-c="prev"]').forEach(function(x){ x.disabled=true; });
+    try {
+      var page=await rowsAfter(key,pageSize,job.signal);
+      if (paging!==job || identity!==owner()) return;
+      if (forward && !page.items.length) { S.more=false; return; }
+      if (forward) historyKeys.push(key); else historyKeys.pop();
+      S.orders=page.items; S.more=page.more; view.scrollTop=0;
+    } catch (e) { if (!job.signal.aborted) toast(t('cm.net.t')); }
+    finally { if (paging===job) { paging=null; refreshIdentity(); if (S.tab==='earn') render(); } }
+  }
+  function pager() {
+    return historyKeys.length===1 && !S.more ? '' : '<div class="cm-row"><button class="cm-btn ghost" data-c="prev"' +
+      (historyKeys.length===1 || paging ? ' disabled':'') + '>' + esc(t('cm.prev')) + '</button><span aria-live="polite">' + historyKeys.length +
+      '</span><button class="cm-btn ghost" data-c="next"' + (!S.more || paging ? ' disabled':'') + '>' + esc(t('cm.next')) + '</button></div>';
   }
 
   // ------------------------------------------------------------ 畫面
@@ -160,8 +237,8 @@
   }
   function earn() {
     if (S.state !== 'ok') return state();
-    return balance() + '<div class="cm-lab"><span>' + esc(t('cm.sales')) + '</span>' + (S.orders.length ? '<button type="button" class="cm-link" data-c="csv">' + esc(t('cm.csv')) + '</button>' : '') + '</div>' +
-      (S.orders.length ? S.orders.map(orderRow).join('') : '<p class="cm-quiet">' + esc(t('cm.none')) + '</p>');
+    return balance() + '<div class="cm-lab"><span>' + esc(t('cm.sales')) + '</span>' + (S.orders.length ? '<button type="button" class="cm-link" data-c="csv">' + esc(t(exporting ? 'cm.csvStop' : 'cm.allCsv')) + '</button>' : '') + '</div>' +
+      (S.orders.length ? S.orders.map(orderRow).join('') + pager() : '<p class="cm-quiet">' + esc(t('cm.none')) + '</p>');
   }
   function out() {
     if (S.state !== 'ok') return state();
@@ -209,14 +286,34 @@
   }
 
   // ------------------------------------------------------------ CSV（帳單匯出，免費）
-  function csv() {
+  async function csv() {
+    if (exporting) { exporting.abort(); return; }
+    if (S.state!=='ok' || owner()!==identity) { refreshIdentity(); return; }
+    var job=exporting=new AbortController(), last=null;
+    function label(key) { var btn=view.querySelector('[data-c="csv"]'); if (btn) btn.textContent=t(key); }
+    label('cm.csvStop');
     var head = ['paid_at', 'title', 'sku', 'category', 'channel', 'amount', 'channel_rate', 'channel_fee', 'platform_rate', 'platform_fee', 'my_income', 'refunded', 'status', 'settle_at'];
     var f = function (fen) { return ((Number(fen) || 0) / 100).toFixed(2); };
-    var q = function (s) { s = String(s == null ? '' : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    var rows = S.orders.map(function (o) { return [o.paid_at, o.title, o.sku, o.category, o.channel, f(o.amount_fen), M.pct(o.channel_bp), f(o.channel_fen), M.pct(o.take_bp), f(o.platform_fen), f(o.creator_fen), f(o.refunded_fen), o.status, o.settle_at].map(q).join(','); });
-    var blob = new Blob(['﻿' + head.join(',') + '\n' + rows.join('\n')], { type: 'text/csv;charset=utf-8' });
-    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'warmth-creator-sales-' + new Date().toISOString().slice(0, 10) + '.csv';
-    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    var q = function (s,i) {
+      s=String(s==null?'':s);
+      if (i>=1 && i<=4 && /^[\s\uFEFF]*[=+\-@]/.test(s)) s="'"+s;
+      return /[",\n\r]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+    };
+    try {
+      var parts=['\uFEFF'+head.join(',')+'\r\n'];
+      for (;;) {
+        var page=await rowsAfter(last,200,job.signal);
+        if (job.signal.aborted || owner()!==identity) return;
+        var rows=page.items.map(function(o) { return [o.paid_at, o.title, o.sku, o.category, o.channel, f(o.amount_fen), M.pct(o.channel_bp), f(o.channel_fen), M.pct(o.take_bp), f(o.platform_fen), f(o.creator_fen), f(o.refunded_fen), o.status, o.settle_at].map(q).join(','); });
+        parts.push(new Blob([rows.join('\r\n')+'\r\n']));
+        if (!page.more) break;
+        last=page.items[page.items.length-1];
+      }
+      var blob=new Blob(parts,{type:'text/csv;charset=utf-8'});
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'warmth-creator-sales-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    } catch (e) { if (!job.signal.aborted) toast(t('cm.csvFail')); }
+    finally { if (exporting===job) { exporting=null; label('cm.allCsv'); refreshIdentity(); } }
   }
 
   function withdraw(btn) {
@@ -235,6 +332,7 @@
     else if (a === 'tab') { S.tab = b.getAttribute('data-t'); render(); view.scrollTop = 0; }
     else if (a === 'retry') load();
     else if (a === 'csv') csv();
+    else if (a === 'next' || a === 'prev') turnPage(a==='next');
     else if (a === 'withdraw') withdraw(b);
   });
   root.addEventListener('change', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (k) { S.calc[k] = e.target.value; render(); } });
@@ -243,5 +341,23 @@
     if (k === 'price') { S.calc.price = e.target.value; var pos = e.target.selectionStart; render(); var n = view.querySelector('[data-k="price"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (er) { /* 略過 */ } } }
   });
   document.addEventListener('warmth:lang', render);
+  function hide() { suspended=true; stopReads(); }
+  function show() {
+    suspended=false; refreshIdentity();
+    if (S.state==='loading') load();
+    else if (S.tab==='earn') render();
+  }
+  if (W.bindHost) W.bindHost(function () {
+    TOP.document.addEventListener('yowen:logout',refreshIdentity);
+    TOP.document.addEventListener('yowen:authenticated',refreshIdentity);
+    return function () {
+      TOP.document.removeEventListener('yowen:logout',refreshIdentity);
+      TOP.document.removeEventListener('yowen:authenticated',refreshIdentity);
+    };
+  });
+  window.addEventListener('storage',function (e) { if (!e.key || e.key==='yowen_session') refreshIdentity(); });
+  document.addEventListener('wos:hidden',hide); document.addEventListener('wos:shown',show);
+  window.addEventListener('pagehide',hide); window.addEventListener('wos:discard',hide);
+  window.addEventListener('pageshow',show);
   load();
 })();

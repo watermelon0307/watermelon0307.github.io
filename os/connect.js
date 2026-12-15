@@ -52,7 +52,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function svg(d, cls) { return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '>' + d + '</svg>'; }
   function lsGet(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存不下就算了 */ } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function storageError() { toast('無法儲存變更。請檢查本機儲存空間，重新載入前再次確認權限。'); return true; }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   var toast = window.WOS.ui.notice(toastEl, 3200);
   function when(ts) {
@@ -432,9 +433,9 @@
   var FK = 'warmth.mcp.fav', RK = 'warmth.mcp.roles', FLK = 'warmth.mcp.flows', CK = 'warmth.mcp.calls';
   function favs() { return lsGet(FK, []) || []; }
   function calls() { return lsGet(CK, []) || []; }
-  function addCall(c) { var a = calls(); a.unshift(c); lsSet(CK, a.slice(0, 300)); }
+  function addCall(c) { var a = calls(); a.unshift({...c,note:c.ok ? '已收到回應' : '工具執行未完成'}); lsSet(CK, a.slice(0, 300)); }
   function flows() { return lsGet(FLK, []) || []; }
-  function saveFlows(a) { lsSet(FLK, a.slice(0, 40)); }
+  function saveFlows(a) { return lsSet(FLK, a); }
 
   /* ---------- 權限等級 L0–L4 ----------
      規則與存檔（warmth.mcp.roles）都在 os/mcp.js 的 WMCP.role：聊天裡的 TA（外殼的 os/mcp-agent.js）照同一份檢查 */
@@ -445,7 +446,7 @@
   function moderate(tool) { return !!(M.moderate && M.moderate(tool)); }
   function maxLv(tool) { return R.maxLv(tool); }
   function level(cid, sid, tool) { return R.level(cid, sid, tool); }
-  function setLevel(cid, sid, tool, v) { R.setLevel(cid, sid, tool, v); }
+  function setLevel(cid, sid, tool, v) { return R.setLevel(cid, sid, tool, v); }
   function roleGate(cid, sid, tool) { return R.gate(cid, sid, tool); }
   window.WMCPRole = { LEVELS: LV, level: level, setLevel: setLevel, gate: roleGate, sensitive: sensitive };
 
@@ -531,7 +532,7 @@
     if (name === 'douyin_browser_login' && !ctx.manual) return Promise.reject(new Error('請從抖音的工具清單手動掃碼登入'));
     var g = M.gate(tool.need);
     if (!g.ok) { M.log({ kind: 'blocked', sid: sid, tool: name, need: tool.need, ok: false, note: g.why }); return Promise.reject(new Error(g.why + '（到「工具權限」打開）')); }
-    var needConfirm = g.confirm || sensitive(tool) || userOnly(tool) || moderate(tool);
+    var needConfirm = ctx.review || g.confirm || sensitive(tool) || userOnly(tool) || moderate(tool);
     if (ctx.cid) {
       var rg = roleGate(ctx.cid, sid, tool);
       if (!rg.ok) { M.log({ kind: 'blocked', sid: sid, tool: name, need: tool.need, ok: false, note: rg.why }); return Promise.reject(new Error(rg.why)); }
@@ -544,7 +545,7 @@
       var cur = M.server(sid);
       if (!cur || !cur.on || cur.url !== s.url || cur.auth !== s.auth || cur.via !== s.via || !M.gate(tool.need).ok) throw new Error('連線或權限已變更，請重新操作');
       var t0 = performance.now();
-      return M.callVia(s, name, args || {}).then(function (r) {
+      return M.callVia(s, name, args || {}, {cid:ctx.cid, signal:ctx.signal, confirmed:!!(needConfirm || ctx.confirmed)}).then(function (r) {
         var ms = Math.round(performance.now() - t0);
         var summary = ctx.manual || userOnly(tool) ? (r.ok ? '已取得回應' : '服務回報失敗') : String(r.text || '');
         addCall({ at: Date.now(), sid: sid, sname: s.name, tool: name, ms: ms, ok: r.ok, note: summary.slice(0, 140), cid: ctx.cid || '' });
@@ -565,7 +566,12 @@
     if (!g.ok) return Promise.reject(new Error(g.why + '（到「工具權限」打開）'));
     if (ctx.cid) { var rg = roleGate(ctx.cid, b.id, tool); if (!rg.ok) return Promise.reject(new Error(rg.why)); }
     var t0 = performance.now();
-    return Promise.resolve().then(function () { return tool.run(args || {}); }).then(function (data) {
+    return Promise.resolve().then(function () {
+      if (ctx.signal?.aborted || ctx.cancelled?.()) throw new Error('已取消');
+      if (!M.gate(tool.need).ok || (ctx.cid && !roleGate(ctx.cid,b.id,tool).ok)) throw new Error('工具權限已變更');
+      return tool.run(args || {},ctx.signal);
+    }).then(function (data) {
+      if (ctx.signal?.aborted || ctx.cancelled?.()) throw new Error('已取消');
       var ms = Math.round(performance.now() - t0), text = JSON.stringify(data);
       addCall({ at: Date.now(), sid: b.id, sname: b.name, tool: name, ms: ms, ok: true, note: text.slice(0, 140), cid: ctx.cid || '' });
       return { ok: true, text: text, structured: data };
@@ -588,7 +594,8 @@
     return ask.then(function (yes) {
       if (!yes) throw new Error('你沒有確認，這一步沒有執行');
       var t0 = performance.now();
-      return M.MEM.run(name, args || {}, cid).then(function (r) {
+      M.checkAccess(memServer(),tool,{cid,signal:ctx.signal,confirmed:!!(rg.confirm || ctx.confirmed)});
+      return M.MEM.run(name, args || {}, cid, {signal:ctx.signal}).then(function (r) {
         var ms = Math.round(performance.now() - t0);
         addCall({ at: Date.now(), sid: M.MEM.id, sname: M.MEM.name, tool: name, ms: ms, ok: r.ok, note: String(r.text || '').slice(0, 140), cid: cid });
         M.log({ kind: 'call', sid: M.MEM.id, tool: name, need: tool.need, ok: r.ok, note: String(r.text || '').slice(0, 120) });
@@ -1020,13 +1027,13 @@
     var cur = M.server(s.id);
     if (!cur || cur.url !== s.url || cur.via !== s.via || cur.auth !== s.auth || cur.transport !== s.transport) return;
     ['tools', 'info', 'session', 'err', 'okAt'].forEach(function (k) { cur[k] = s[k]; });
-    M.putServer(cur);
+    return !!M.putServer(cur);
   }
   function quickTest(id, btn) {
     var s = M.server(id); if (!s) return;
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.innerHTML = svg(IC.spin, 'spin') + '測試中…'; }
     testServer(s).then(function (r) {
-      saveTest(s);
+      if (!saveTest(s)) { soft(); return storageError(); }
       toast(r.ok ? '連上了，找到 ' + (r.tools || []).length + ' 個工具' : (r.err || '沒有連上'));
       soft();
     });
@@ -1085,7 +1092,7 @@
   RENDER.flows = function () {
     var fl = flows(), tools = allTools();
     var run = S.flowRun;
-    return '<p class="cn-lead">觸發條件 → 一串工具步驟。每一步都過權限與確認；隨時可以取消。定時觸發只有在這個 App 開著時才會跑（還沒有雲端排程）。</p>' +
+    return '<p class="cn-lead">觸發條件 → 一串工具步驟。每一步都過權限與確認；隨時可以取消。工作流只保存在這台裝置，定時檢查會在控制台隱藏時暫停。</p>' +
       '<button type="button" class="cn-btn cn-add" data-a="flow-new">' + svg(IC.plus) + '新增工作流</button>' +
       (run ? '<div class="cn-run">' + (C ? C.render('progress', { title: run.name + (run.done ? (run.cancelled ? '（已取消）' : '（結束）') : '（執行中）'), steps: run.steps }, { source: '工作流 · 真實執行' }) : '') +
         '<div class="cn-acts">' + (run.done ? '<button type="button" class="cn-mini" data-a="run-clear">收起</button>' : '<button type="button" class="cn-mini warn" data-a="run-cancel">' + svg(IC.stop) + '取消執行</button>') + '</div>' + (run.err ? '<p class="cn-err">' + esc(run.err) + '</p>' : '') + '</div>' : '') +
@@ -1116,20 +1123,22 @@
       var box = document.getElementById('ffsteps');
       if (a === 'step-add') { var div = document.createElement('div'); div.innerHTML = stepHtml({}, box.children.length); box.appendChild(div.firstChild); return true; }
       if (a === 'step-del') { var row = el.closest('.cn-step'); if (row && box.children.length > 1) row.remove(); return true; }
-      if (a === 'flow-del') { saveFlows(flows().filter(function (x) { return x.id !== f.id; })); closeSheet(); paint(true); toast('已刪除'); return true; }
+      if (a === 'flow-del') { if (!saveFlows(flows().filter(function (x) { return x.id !== f.id; }))) return storageError(); closeSheet(); paint(true); toast('已刪除'); return true; }
       if (a === 'flow-save') {
         var steps = [], bad = '';
         Array.prototype.forEach.call(box.querySelectorAll('.cn-step'), function (r) {
           var v = r.querySelector('[data-f="tool"]').value, ar = r.querySelector('[data-f="args"]').value.trim();
           if (!v) return;
-          if (ar) { try { JSON.parse(ar); } catch (e) { bad = '第 ' + (steps.length + 1) + ' 步的參數不是正確的 JSON'; } }
+          if (ar) { try { const o=JSON.parse(ar); if (!o || typeof o !== 'object' || Array.isArray(o)) throw Error(); } catch (e) { bad = '第 ' + (steps.length + 1) + ' 步的參數不是正確的 JSON'; } }
           var p = v.split('::'); steps.push({ sid: p[0], tool: p.slice(1).join('::'), args: ar });
         });
         if (bad) { toast(bad); return true; }
-        var nf = { id: f.id || uid(), name: document.getElementById('ffn').value.trim() || '未命名工作流', trig: document.getElementById('fft').value, at: document.getElementById('ffa').value, mins: Math.max(5, +document.getElementById('ffm').value || 30), word: document.getElementById('ffw').value.trim(), steps: steps, on: f.id ? f.on : true, last: f.last || 0 };
+        if (!steps.length) { toast('請先選擇工具'); return true; }
+        var nf = { id: f.id || uid(), name: document.getElementById('ffn').value.trim() || '未命名工作流', trig: document.getElementById('fft').value, at: document.getElementById('ffa').value, mins: Math.max(5, +document.getElementById('ffm').value || 30), word: document.getElementById('ffw').value.trim(), steps: steps, on: f.id ? f.on : true, last: f.last || 0, scheduledAt:Date.now(), lastSlot:f.lastSlot || '' };
         var all = flows(), i = -1; all.forEach(function (x, n) { if (x.id === nf.id) i = n; });
+        if (i < 0 && all.length >= 40) { toast('目前最多可以儲存 40 個工作流'); return true; }
         if (i >= 0) all[i] = nf; else all.unshift(nf);
-        saveFlows(all); closeSheet(); paint(true); toast('已儲存'); return true;
+        if (!saveFlows(all)) return storageError(); closeSheet(); paint(true); toast('已儲存'); return true;
       }
     });
   }
@@ -1139,6 +1148,7 @@
     if (S.flowRun && !S.flowRun.done) { toast('有一個工作流正在跑，先取消它'); return; }
     if (!f.steps || !f.steps.length) { toast('這個工作流沒有步驟'); return; }
     var run = S.flowRun = { id: f.id, name: f.name, steps: f.steps.map(function (s) { return { title: s.tool, state: 'wait' }; }), done: false, cancelled: false, err: '' };
+    run.controller = new AbortController();
     var cancelled = function () { return run.cancelled; };
     var i = 0, firstText = '';
     function next() {
@@ -1147,36 +1157,59 @@
       var st = f.steps[i], ui = run.steps[i];
       if (i === 1 && f.trig === 'cond' && f.word && firstText.indexOf(f.word) < 0) { run.err = '第一步的結果沒有「' + f.word + '」，後面的步驟不執行'; run.steps.slice(1).forEach(function (s) { s.state = 'skip'; }); return finish(); }
       ui.state = 'run'; if (S.page === 'flows') soft();
-      var args = {}; try { args = st.args ? JSON.parse(st.args) : {}; } catch (e) { args = {}; }
-      return exec(st.sid, st.tool, args, { who: '工作流「' + f.name + '」', cid: S.cid !== '*' ? S.cid : '', cancelled: cancelled }).then(function (r) {
+      var args;
+      try {
+        args = st.args ? JSON.parse(st.args) : {};
+        if (!args || typeof args !== 'object' || Array.isArray(args)) throw Error();
+      } catch (e) { ui.state = 'fail'; run.err = '第 ' + (i+1) + ' 步的工具參數格式錯誤，請編輯工作流'; return finish(); }
+      return exec(st.sid, st.tool, args, { who: '工作流「' + f.name + '」', cid: S.cid !== '*' ? S.cid : '', cancelled: cancelled, signal:run.controller.signal }).then(function (r) {
+        if (run.cancelled) return next();
         ui.state = r.ok ? 'done' : 'fail';
         if (i === 0) firstText = String(r.text || '');
         if (!r.ok) { run.err = '「' + st.tool + '」回報失敗：' + String(r.text || '').slice(0, 160); return finish(); }
         i++; return next();
       }, function (e) {
-        ui.state = run.cancelled ? 'skip' : 'fail'; run.err = (e && e.message) || '失敗';
+        ui.state = run.cancelled ? 'skip' : 'fail'; if (!run.cancelled) run.err = (e && e.message) || '失敗';
         run.steps.slice(i + 1).forEach(function (s) { s.state = 'skip'; });
         return finish();
       });
     }
     function finish() {
       run.done = true;
-      var all = flows(); all.forEach(function (x) { if (x.id === f.id) x.last = Date.now(); }); saveFlows(all);
+      var all = flows(); all.forEach(function (x) { if (x.id === f.id) x.last = Date.now(); }); if (!saveFlows(all)) storageError();
       if (S.page === 'flows') soft();
     }
     go('flows');
     next();
   }
-  // 定時觸發：只在這個 App 開著時跑；每 30 秒看一次
-  var lastTick = {};
-  setInterval(function () {
-    var now = new Date(), hm = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
-    flows().forEach(function (f) {
-      if (!f.on || S.flowRun && !S.flowRun.done) return;
-      if (f.trig === 'daily' && f.at === hm && lastTick[f.id] !== hm) { lastTick[f.id] = hm; runFlow(f.id); }
-      if (f.trig === 'every' && Date.now() - (f.last || 0) >= (f.mins | 0 || 30) * 60000 && f.last) runFlow(f.id);
-    });
-  }, 30000);
+  // 只在這個控制台可見時檢查。依本地日期記錄每日執行，切換視窗和重載不重播同一時段。
+  let flowTimer = 0, parked = false;
+  function checkScheduled() {
+    if (parked || document.hidden || (S.flowRun && !S.flowRun.done)) return;
+    const all = flows(), now = new Date();
+    for (const f of all) {
+      const slot = M.scheduleSlot(f,now);
+      if (!slot) continue;
+      f.lastSlot = slot; f.scheduledAt = now.getTime();
+      if (!saveFlows(all)) { clearInterval(flowTimer); flowTimer = 0; storageError(); return; }
+      runFlow(f.id); return;
+    }
+  }
+  function updateTimer() {
+    clearInterval(flowTimer); flowTimer = 0;
+    if (!parked && !document.hidden) flowTimer = setInterval(checkScheduled, 30000);
+  }
+  function unloadFlows() {
+    parked = true; updateTimer();
+    if (S.flowRun && !S.flowRun.done) { S.flowRun.cancelled = true; S.flowRun.controller?.abort(); }
+  }
+  document.addEventListener('visibilitychange',updateTimer);
+  document.addEventListener('wos:hidden',()=>{ parked = true; updateTimer(); });
+  document.addEventListener('wos:shown',()=>{ parked = false; updateTimer(); });
+  window.addEventListener('wos:discard',unloadFlows);
+  window.addEventListener('pagehide',unloadFlows);
+  window.addEventListener('pageshow',()=>{ parked = false; updateTimer(); });
+  updateTimer();
 
   /* ===== 任務與紀錄 ===== */
   var KN = { call: '工具呼叫', connect: '連線', server: 'Server', perm: '權限', blocked: '被擋下', ask: '等你確認', cancel: '取消' };
@@ -1205,7 +1238,7 @@
       h += '<div class="cn-task"><div class="hd"><b>' + esc(t.title || t.tool) + '</b><i class="cn-tag ' + cls + '">' + esc(M.STATES[t.state] || t.state) + '</i></div>' +
         '<small>' + esc(t.sname || '') + '　' + when(t.at) + '</small>' +
         (t.why ? '<p class="bad">' + esc(t.why) + '</p>' : t.result ? '<p>' + esc(String(t.result).slice(0, 140)) + '</p>' : '') +
-        (t.state === 'confirm' ? '<div class="row"><button type="button" class="cn-mini go" data-a="okjob" data-id="' + esc(t.id) + '">確認執行</button><button type="button" class="cn-mini dim" data-a="nojob" data-id="' + esc(t.id) + '">取消</button></div>' : '') +
+        (t.state === 'confirm' ? '<div class="row"><button type="button" class="cn-mini go" data-a="okjob" data-id="' + esc(t.id) + '">查看並確認</button><button type="button" class="cn-mini dim" data-a="nojob" data-id="' + esc(t.id) + '">取消</button></div>' : '') +
         '</div>';
     });
     if (real.length) {
@@ -1597,7 +1630,7 @@
     if (a === 'srv-cancel') { S.editing = null; S.tested = null; paint(true); return; }
     if (a === 'srv-qtest') { quickTest(sid, el); return; }
     if (a === 'mem-tog') {
-      var mon = !M.MEM.on(); M.MEM.setOn(mon);
+      var mon = !M.MEM.on(); if (!M.MEM.setOn(mon)) { paint(true); return storageError(); }
       M.log({ kind: 'server', sid: M.MEM.id, ok: true, note: (mon ? '啟用' : '停用') + '「餘溫記憶」' });
       if (sheetOpen()) closeSheet();
       paint(true); toast(mon ? '餘溫記憶開了：TA 在聊天裡可以翻記憶、記下來' : '餘溫記憶關了：TA 在聊天裡不會用它');
@@ -1605,13 +1638,14 @@
     }
     if (a === 'old-import') {
       var got = (olds || []).map(function (o) { return M.putServer({ name: o.name, url: o.url, desc: '從舊版帶過來', transport: 'http', via: 'relay', ms: 30, authType: o.token ? 'bearer' : 'none', auth: '', on: o.enabled, tools: [], err: o.token ? '舊版的 Token 帶不過來：按「編輯」重填一次再測連線' : '' }); });
+      if (got.some(x=>!x)) { olds = olds.filter((o,i)=>!got[i]); paint(true); return storageError(); }
       M.log({ kind: 'server', ok: true, note: '從舊版帶過來 ' + got.length + ' 台' });
       olds = []; paint(true); toast('帶過來 ' + got.length + ' 台，記得測連線' + (got.some(function (x) { return x.err; }) ? '、重填 Token' : ''));
       return;
     }
     if (a === 'srv-tog') {
       var st = M.server(sid); if (!st) return;
-      st.on = !st.on; M.putServer(st);
+      st.on = !st.on; if (!M.putServer(st)) { paint(true); return storageError(); }
       M.log({ kind: 'server', sid: st.id, ok: true, note: (st.on ? '啟用' : '停用') + '「' + (st.name || maskUrl(st.url)) + '」' });
       paint(true); toast(st.on ? '已啟用' : '已停用');
       return;
@@ -1619,7 +1653,7 @@
     if (a === 'srv-del') {
       var sd = M.server(sid); if (!sd) return;
       openSheet('<h3 class="cn-sh3">刪除「' + esc(sd.name || 'Server') + '」？</h3><p class="cn-p">會一起刪掉這台裝置上存的 Token 與探索到的工具，用到它的工作流步驟會變成「未連接」。</p><div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="sheet-x">取消</button><button type="button" class="cn-btn danger" data-a="yes">刪除</button></div>', '刪除 Server', function (x) {
-        if (x === 'yes') { M.delServer(sd.id); M.log({ kind: 'server', sid: sd.id, ok: true, note: '刪除了「' + (sd.name || maskUrl(sd.url)) + '」' }); closeSheet(); paint(true); toast('已刪除'); return true; }
+        if (x === 'yes') { if (!M.delServer(sd.id)) { paint(true); return storageError(); } M.log({ kind: 'server', sid: sd.id, ok: true, note: '刪除了「' + (sd.name || maskUrl(sd.url)) + '」' }); closeSheet(); paint(true); toast('已刪除'); return true; }
       });
       return;
     }
@@ -1635,7 +1669,9 @@
       var missing = M.credentialError(s2); if (missing) { toast(missing); return; }
       var fresh = !!(S.tested && S.tested.url === s2.url && S.tested.via === s2.via && S.tested.auth === s2.auth);
       var isNew = !s2.id;
-      M.putServer(s2); S.editing = null; S.tested = null;
+      if (isNew && M.servers().length >= 40) return toast('最多可儲存 40 台伺服器。請先整理已有的連線。');
+      if (!M.putServer(s2)) return storageError();
+      S.editing = null; S.tested = null;
       M.log({ kind: 'server', sid: s2.id, ok: true, note: (isNew ? '新增了「' : '改了「') + s2.name + '」' });
       paint(true); toast('已儲存');
       if (!fresh && s2.on && s2.transport !== 'stdio') quickTest(s2.id, null);
@@ -1643,7 +1679,7 @@
     }
     if (a === 'perm') {
       var k = el.getAttribute('data-k'), now = el.getAttribute('aria-checked') === 'true';
-      M.setPerm(k, !now);
+      if (!M.setPerm(k, !now)) { paint(true); return storageError(); }
       var pn = M.PERMS.filter(function (x) { return x.k === k; })[0];
       M.log({ kind: 'perm', need: k, ok: true, note: (!now ? '開放' : '關閉') + '「' + (pn ? pn.n : k) + '」' });
       paint(true);
@@ -1654,24 +1690,30 @@
     if (a === 'lv') {
       var sv = anyServer(sid); if (!sv) return;
       var tool = (sv.tools || []).filter(function (x) { return x.name === el.getAttribute('data-tool'); })[0]; if (!tool) return;
-      setLevel(S.cid, sv.id, tool, +el.getAttribute('data-lv')); paint(true); return;
+      if (!setLevel(S.cid, sv.id, tool, +el.getAttribute('data-lv'))) storageError();
+      paint(true); return;
     }
     if (a === 'flow-new') { flowEditor(null); return; }
     if (a === 'flow-edit') { flowEditor(flows().filter(function (x) { return x.id === id; })[0]); return; }
-    if (a === 'flow-tog') { var all = flows(); all.forEach(function (x) { if (x.id === id) x.on = !x.on; }); saveFlows(all); paint(true); return; }
+    if (a === 'flow-tog') {
+      var all = flows(); all.forEach(function (x) { if (x.id === id) { x.on = !x.on; x.scheduledAt = Date.now(); } });
+      if (!saveFlows(all)) return storageError();
+      paint(true); return;
+    }
     if (a === 'flow-run') { runFlow(id); return; }
-    if (a === 'run-cancel') { if (S.flowRun) { S.flowRun.cancelled = true; S.flowRun.err = '你取消了；已經送出的那一步無法收回，後面的不會再執行'; paint(true); } return; }
+    if (a === 'run-cancel') { if (S.flowRun) { S.flowRun.cancelled = true; S.flowRun.controller?.abort(); S.flowRun.err = '你取消了；已經送出的那一步無法收回，後面的不會再執行'; paint(true); } return; }
     if (a === 'run-clear') { S.flowRun = null; paint(true); return; }
-    if (a === 'cleartask') { M.clearTasks(); paint(true); return; }
+    if (a === 'cleartask') { if (!M.clearTasks()) return storageError(); paint(true); return; }
     if (a === 'log-clear') { lsSet(CK, []); M.clearLogs(); paint(true); return; }
-    if (a === 'nojob') { M.upTask(id, { state: 'cancelled' }); M.log({ kind: 'cancel', ok: false, note: '你取消了' }); paint(true); return; }
+    if (a === 'nojob') { if (!M.upTask(id, { state: 'cancelled' })) return storageError(); M.log({ kind: 'cancel', ok: false, note: '你取消了' }); paint(true); return; }
     if (a === 'okjob') {
       var t = M.tasks().filter(function (x) { return x.id === id; })[0];
-      if (!t) return;
-      M.upTask(t.id, { state: 'running' });
+      if (!t || t.state !== 'confirm') return;
+      if (!M.upTask(t.id, { state: 'running' })) return storageError();
       paint(true);
-      // 你按的「確認執行」就是這一次的確認；權限與 Server 狀態還是照順序再檢查一次
-      exec(t.sid, t.tool, t.args, { confirmed: true, who: '任務' }).then(function (r) {
+      // The queue only shows a summary. Show the current server, role and
+      // arguments in the same confirmation sheet used for an immediate call.
+      exec(t.sid, t.tool, t.args, { cid:t.cid || '', who: '任務', review:true }).then(function (r) {
         M.upTask(t.id, { state: r.ok ? 'done' : 'failed', result: String(r.text || '').slice(0, 2000) });
         toast(r.ok ? '做完了' : '對方回報失敗'); paint(true);
       }, function (er) {

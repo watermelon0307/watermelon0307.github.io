@@ -1,0 +1,34 @@
+// Shared fixture for local app and fault-injection tests. Only loopback files
+// are served. Each run gets a clean browser context and no service worker.
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {extname,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const root=fileURLToPath(new URL('../../',import.meta.url));
+const types={
+  '.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.html':'text/html',
+  '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg',
+  '.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.mp3':'audio/mpeg'
+};
+export async function localBrowser(viewport={width:390,height:844},args=[]) {
+  const srv=createServer(async(req,res)=>{
+    try {
+      const path=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
+      if (!path.startsWith(root)) return res.writeHead(403).end();
+      const bytes=await readFile(path);
+      res.writeHead(200,{'content-type':types[extname(path)]||'application/octet-stream'}).end(bytes);
+    } catch {res.writeHead(404).end();}
+  });
+  let browser;
+  try {
+    await new Promise((ok,reject)=>srv.once('error',reject).listen(0,'127.0.0.1',ok));
+    const base='http://127.0.0.1:'+srv.address().port;
+    browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args});
+    const context=await browser.newContext({viewport,locale:'zh-TW',serviceWorkers:'block'});
+    await context.route('**/*',route=>new URL(route.request().url()).origin===base ? route.continue() : route.abort());
+    const page=await context.newPage();
+    page.setDefaultTimeout(12000);
+    return {browser,context,page,base,srv};
+  } catch (e) { await browser?.close();srv.close();throw e; }
+}

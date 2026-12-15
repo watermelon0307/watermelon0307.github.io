@@ -9,6 +9,8 @@
    場景：桌面停著、聊天（200 則）停著、聊天往上滑、蓋在別頁下面的桌面、切到背景。
    PERF_ONLY=open（搭配 PERF_MSGS=1000）：長對話——從列表點開到釘在最新一則要多久、往上滑補舊訊息順不順（每一格多久、畫面有沒有跳）、
      回到最新有沒有收回、每打一個字主線程忙多久、每補一頁多久。PERF_PROFILE=1 多印「腳本花在哪個檔案／函式」；PERF_DOM=1 印元素分布。
+   PERF_INPUT=1：額外量測輸入事件到下一個 rAF 回呼，不等於畫面已完成顯示或完整 INP。
+   PERF_RELOAD=1：強制寫入 IndexedDB，重載再核對訊息數和最新訊息。
    PERF_SWEEP=1：改成逐頁掃一遍（os/ 底下每一頁打開停 3 秒），列出最花力氣的頁、每格都在排版的、一直被改寫的；PERF_PAGES=Music,Moments 只掃這幾頁。
    這支只量不改；數字會隨機器浮動，看的是前後對照和「誰在空轉」。測試架子跟 tools/chat-ops-test 是同一套。 */
 import { createServer } from 'node:http';
@@ -110,9 +112,10 @@ async function open(w, h) {
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
   // 不自動跳出「先建立角色」、不看開場（這裡自己打開角色創建）
-  const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
+  const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.beta.welcome.v1':'1', 'warmth.guide.offer.v1':'1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
   if (process.env.CHAT_STYLE) ls['warmth.chat.look.style'] = process.env.CHAT_STYLE;   // 換一種聊天排版跑同一套（mono、pixel、night…，見 os/chat-styles.js）
   await ctx.addInitScript(PROBE);
+  if(['stream','group'].includes(process.env.PERF_ONLY)) await ctx.addInitScript((await import('./stream.mjs')).installStreamFixture, MOCK_HOST);
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
   await boot(p);
   return { ctx, p, errs };
@@ -313,6 +316,22 @@ async function profile(c, label, during) {
   (pr.samples || []).forEach((id, i) => { const n = node[id], cf = n.callFrame, d = (dt[i] || 0) / 1000; if (/^\((idle|program|garbage collector)\)$/.test(cf.functionName) && cf.functionName !== '(garbage collector)') return; const file = (cf.url || '').split('/').pop().split('?')[0] || '(內建)'; const k = (cf.functionName || '(匿名)') + ' ' + file + ':' + (cf.lineNumber + 1); self[k] = (self[k] || 0) + d; byFile[file] = (byFile[file] || 0) + d; total += d; });
   const top = (bag, n) => Object.entries(bag).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => '    ' + v.toFixed(0).padStart(5) + ' 毫秒  ' + k).join('\n');
   console.log('  ▸ 腳本花在哪（' + label + '，共 ' + total.toFixed(0) + ' 毫秒）· 照檔案：\n' + top(byFile, 10) + '\n  ▸ 照函式：\n' + top(self, 22));
+  if (process.env.PERF_STACKS) {
+    const parents = {}, stacks = {};
+    for (const n of pr.nodes) for (const child of n.children || []) parents[child] = n.id;
+    for (const [i,id] of (pr.samples || []).entries()) {
+      if (!/^(getClientRects|querySelectorAll|getAnimations|tick|gapOf|removeChild)$/.test(node[id].callFrame.functionName)) continue;
+      const parts = [];
+      for (let ptr=id; ptr && parts.length < 4; ptr=parents[ptr]) {
+        const f=node[ptr].callFrame;
+        parts.push((f.functionName||'-')+' '+(f.url||'').split('/').pop().split('?')[0]+':'+(f.lineNumber+1));
+      }
+      const trace = parts.join(' ← ');
+      stacks[trace] = (stacks[trace] || 0) + (dt[i]||0)/1000;
+    }
+    console.log('  ▸ 呼叫位置\n'+top(stacks,14));
+  }
+  await c.send('Profiler.disable');
   return out;
 }
 
@@ -340,7 +359,9 @@ async function openLong(p, c, mf, N) {
   const box = await p.viewportSize(); await p.mouse.move(box.width / 2, box.height / 2);
   await mf.evaluate(() => { window.__lt = 0; const el = document.getElementById('msglist'); const T = window.__trk = { on: true, jump: 0, ft: [], last: null, lt: 0 }; const tick = (t) => { if (!T.on) return; const g = el.scrollHeight - el.clientHeight - el.scrollTop; if (T.last != null) { T.jump = Math.max(T.jump, Math.abs(g - T.last)); T.ft.push(t - T.lt); } T.last = g; T.lt = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
   const m2 = await metrics(c), t2 = Date.now(), want = Math.min(N, n1 + 160); let n2 = n1;
-  for (let i = 0; i < 700 && n2 < want; i++) { await p.mouse.wheel(0, -160); await sleep(28); if (i % 5 === 4) n2 = (await st(mf)).n; }
+  await profile(c,'連續向上滑動',async()=>{
+    for (let i = 0; i < 700 && n2 < want; i++) { await p.mouse.wheel(0, -160); await sleep(28); if (i % 5 === 4) n2 = (await st(mf)).n; }
+  });
   await sleep(400);
   const m3 = await metrics(c), sec = (Date.now() - t2) / 1000;
   const tr = await mf.evaluate(() => { const T = window.__trk; T.on = false; const a = T.ft.slice().sort((x, y) => x - y); const q = (f) => a.length ? +a[Math.min(a.length - 1, Math.floor(a.length * f))].toFixed(1) : 0; return { jump: Math.round(T.jump), n: a.length, p50: q(0.5), p95: q(0.95), max: q(1), slow: a.filter((x) => x > 50).length, blocked: Math.round(window.__lt || 0) }; });
@@ -374,10 +395,37 @@ async function openLong(p, c, mf, N) {
     console.log('  VM 比對：', JSON.stringify(diff, null, 1));
   }
   // 打字：每打一個字主線程要忙多久（聊天室每次改狀態都會重畫，則數多了會不會拖慢打字）
+  async function inputFrames(){
+    await mf.click('#draft');
+    await sleep(300);
+    await mf.evaluate(()=>{
+      const values=window.__inputFrames=[];
+      const f=window.__inputProbe=ev=>{
+        if(ev.target.id!=='draft') return;
+        const at=performance.now();
+        requestAnimationFrame(()=>values.push(performance.now()-at));
+      };
+      document.addEventListener('input',f,true);
+    });
+    const text='落日把雲染成橙紅色。今晚的海面有幾盞漁火，還有一座燈塔，波浪在沙灘上輕輕地唱歌。';
+    for (const ch of text) { await p.keyboard.insertText(ch); await sleep(70); }
+    await mf.waitForFunction(n=>window.__inputFrames.length>=n, text.length,{timeout:10000});
+    const times=await mf.evaluate(()=>{
+      document.removeEventListener('input',window.__inputProbe,true);
+      return window.__inputFrames;
+    });
+    ok(await mf.inputValue('#draft')===text,'所有輸入完整保留');
+    await mf.fill('#draft','');
+    await sleep(300);
+    times.sort((a,b)=>a-b);
+    const q=p=>+times[Math.ceil(times.length*p)-1].toFixed(1);
+    return {n:times.length,p50:q(.5),p95:q(.95),p99:q(.99)};
+  }
   const typeCost = async (label) => { await mf.click('#draft'); await sleep(300); const a = await metrics(c); await profile(c, '打 12 個字', async () => { for (const ch of '今天晚上想吃什麼好呢我想想') { await p.keyboard.insertText(ch); await sleep(120); } }); const b = await metrics(c); await mf.fill('#draft', ''); await sleep(200);
     const per = (k) => +(((b[k] - a[k]) * 1000) / 12).toFixed(1); const o = { n: (await st(mf)).n, taskMs: per('TaskDuration'), scriptMs: per('ScriptDuration'), layoutMs: per('LayoutDuration'), styleMs: per('RecalcStyleDuration') };
     console.log('  打字（' + label + '，' + o.n + ' 則）：每個字主線程 ' + o.taskMs + ' 毫秒（腳本 ' + o.scriptMs + '、排版 ' + o.layoutMs + '、樣式 ' + o.styleMs + '）'); return o; };
   r.type60 = await typeCost('只裝最新的');
+  if(process.env.PERF_INPUT) r.input60 = await inputFrames();
   // 每補一頁要多久（從要資料到畫面畫好），看是不是越補越慢
   await mf.evaluate(() => { const el = document.getElementById('msglist'); WOS.chatScroll.release(); el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 900); });
   await sleep(300);
@@ -389,6 +437,7 @@ async function openLong(p, c, mf, N) {
   const pm1 = await metrics(c); const d = (k) => Math.round((pm1[k] - pm0[k]) * 1000);
   console.log('  其中一頁拆開看（到 ' + one.total + ' 則，' + one.ms + ' 毫秒）：主線程 ' + d('TaskDuration') + '（腳本 ' + d('ScriptDuration') + '、排版 ' + d('LayoutDuration') + '、樣式 ' + d('RecalcStyleDuration') + '）');
   r.type300 = await typeCost('翻了很多舊的');
+  if(process.env.PERF_INPUT) r.input300 = await inputFrames();
   r.pages = pages;
   console.log('  每補一頁（要資料＋重畫）：' + pages.map((x) => '到 ' + x.total + ' 則 ' + x.ms + ' 毫秒').join('、'));
   await mf.evaluate(() => { const el = document.getElementById('msglist'); el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event('scroll')); }); await sleep(600);
@@ -398,6 +447,11 @@ async function openLong(p, c, mf, N) {
 async function run() {
   const { ctx, p, errs } = await open(390, 844);
   const c = await ctx.newCDPSession(p); await c.send('Performance.enable');
+  if(process.env.PERF_ONLY==='angel'){
+    await (await import('./angel.mjs')).verifyAngel({p,api,page,errs,shot});
+    await ctx.close();
+    return;
+  }
   const prov = await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'perf-dummy', model: 'perf-model', makeDefault: true } });
   ok(prov.status === 200, '（準備）接上測試用的假模型', prov.status);
   LLM.replies.push(['', '嗯，我在。']);
@@ -405,17 +459,73 @@ async function run() {
   if (process.env.PERF_SWEEP) { await home(p); await sweep(p, c); if (process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT), JSON.stringify(OUT, null, 1)); await ctx.close(); return; }
   await fr.click('.cr-done [data-act="cset"]'); await hubReady(fr);
   await fr.click('[data-act="cs-chat"]');
-  let mf = await waitFrame(p, 'Main.dc.html'); await sleep(2000);
+  let mf = await waitFrame(p, 'Main.dc.html');
   const cid = await convId(p), ch = await byName(p, '小雪');
+  // The inbox keeps an offscreen textarea mounted. Only start once the
+  // character navigation has actually reached the intended conversation.
+  await mf.waitForFunction(cid=>window.WOS?.instance()?.__viewingConv?.()===cid &&
+    document.querySelector('#msglist .xp-bub'),cid,{timeout:30000});
+  if(process.env.PERF_ONLY==='group') {
+    await (await import('./group.mjs')).verifyGroup({p,mf,cid,ch,api,page,errs});
+    await ctx.close();
+    return;
+  }
+  if(process.env.PERF_ONLY==='inbox') {
+    await (await import('./inbox.mjs')).verifyInbox({p,mf,cid,ch,errs});
+    await ctx.close();
+    return;
+  }
+  if(process.env.PERF_ONLY==='stream') {
+    await (await import('./stream.mjs')).verifyStream({p,mf,cid,api,errs});
+    await ctx.close();
+    return;
+  }
   // 補 200 則（長短不一），不觸發回覆
   const N = Number(process.env.PERF_MSGS || 200);
-  const seeded = await p.evaluate(async ([cid, chId, N]) => { let n = 0; const L = ['好', '嗯嗯，我也這麼覺得', '今天下班路上看到一隻橘貓趴在機車坐墊上曬太陽，整個攤成一片，路過的人都在拍牠。', '晚餐想吃什麼？', '那家店的布丁真的很好吃，下次一起去，我請你。順便去旁邊的書店逛一下，你上次說想找的那本應該有。', '哈哈哈']; for (let i = 0; i < N; i++) { const r = await fetch('/api/conversations/' + cid + '/insert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ as: i % 2 ? chId : 'user', text: L[i % L.length] + '（' + (i + 1) + '）' }) }); if (r.ok) n++; } return n; }, [cid, ch.id, N]);
+  // 隔離的測試資料庫。測讀取時排除 10,000 次手動補記事件，原有的逐筆壓力測試仍是預設。
+  const seedStart=Date.now();
+  const seeded = process.env.PERF_FIXTURE === 'sqlite' ? await p.evaluate(([cid, who, n]) => {
+    const db = window.YWVecMemApp.db;
+    const start = Math.max(Date.now(), db.get("SELECT MAX(created_at) AS t FROM messages WHERE conversation_id=?", cid).t);
+    db.tx(() => {
+      for (let i=1; i<=n; i++) {
+        db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,created_at,variant,meta) VALUES(?,?,?,?,?,?,0,'{}')",
+          'perf_'+i, cid, i%2 ? 'user' : who, 'text', '第'+i+'則 '+'午後散步去看海。'.repeat(1+i%7), start+i);
+      }
+      db.run('UPDATE conversations SET last_message_at=?,last_read_at=? WHERE id=?',start+n,start+n,cid);
+    });
+    return db.get("SELECT COUNT(*) AS n FROM messages WHERE conversation_id=? AND id GLOB 'perf_*'",cid).n;
+  }, [cid,ch.id,N]) : await p.evaluate(async ([cid, chId, N]) => { let n = 0; const L = ['好', '嗯嗯，我也這麼覺得', '今天下班路上看到一隻橘貓趴在機車坐墊上曬太陽，整個攤成一片，路過的人都在拍牠。', '晚餐想吃什麼？', '那家店的布丁真的很好吃，下次一起去，我請你。順便去旁邊的書店逛一下，你上次說想找的那本應該有。', '哈哈哈']; for (let i = 0; i < N; i++) { const r = await fetch('/api/conversations/' + cid + '/insert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ as: i % 2 ? chId : 'user', text: L[i % L.length] + '（' + (i + 1) + '）' }) }); if (r.ok) n++; } return n; }, [cid, ch.id, N]);
+  OUT.seed={kind:process.env.PERF_FIXTURE==='sqlite'?'sqlite':'api',count:seeded,ms:Date.now()-seedStart};
+  console.log('建立資料',OUT.seed);
   ok(seeded === N, '（準備）補了 ' + N + ' 則訊息', seeded);
   await mf.evaluate(() => { const I = WOS.instance(); return I.__live && I.__live.reload && I.__live.reload(); }); await sleep(2500);
   const n0 = (await st(mf)).n; console.log('  聊天裡現在有 ' + n0 + ' 則；畫面上的泡泡 ' + await mf.evaluate(() => document.querySelectorAll('.xp-bub').length) + ' 個');
   await c.send('Emulation.setCPUThrottlingRate', { rate: CPU });
 
-  if (process.env.PERF_ONLY === 'open') { await openLong(p, c, mf, N); ok(!errs.length, '沒有程式錯誤', errs.slice(0, 4)); if (process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT), JSON.stringify(OUT, null, 1)); await ctx.close(); return; }
+  if (process.env.PERF_ONLY === 'search') {
+    OUT.search=await (await import('./search.mjs')).verifySearch({p,mf,cid,N,errs});
+    await ctx.close();
+    return;
+  }
+  if (process.env.PERF_ONLY === 'open') {
+    await openLong(p, c, mf, N);
+    if(process.env.PERF_RELOAD){
+      await c.send('Emulation.setCPUThrottlingRate',{rate:1});
+      const check=async()=>p.evaluate(cid=>{
+        const db=window.YWVecMemApp.db;
+        return {count:db.get('SELECT COUNT(*) n FROM messages WHERE conversation_id=?',cid).n,
+          last:db.get('SELECT id FROM messages WHERE conversation_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1',cid).id};
+      },cid);
+      const before=await check();
+      await p.evaluate(()=>window.__yuwenLocal.flush());
+      await boot(p);
+      await p.waitForFunction(()=>!!window.YWVecMemApp?.db);
+      const after=await check();
+      OUT.reloaded={count:after.count,latestUnchanged:before.last===after.last};
+      ok(before.count>=N && after.count===before.count && after.last===before.last,'重新載入後的資料庫筆數和最後一筆完全相符',OUT.reloaded);
+    }
+    ok(!errs.length, '沒有程式錯誤', errs.slice(0, 4)); if (process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT), JSON.stringify(OUT, null, 1)); await ctx.close(); return; }
   if (process.env.PERF_ONLY !== 'home') {
   // ---- 聊天停著 ----
   await sleep(2500);
@@ -454,7 +564,7 @@ async function run() {
 
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-BR = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+BR = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--autoplay-policy=no-user-gesture-required'] });
 try { await run(); } catch (e) { fail++; failed.push('量測中斷：' + (e && e.message)); console.error(e); }
 await BR.close(); srv.close();
 console.log('\n截圖：' + SHOTS);

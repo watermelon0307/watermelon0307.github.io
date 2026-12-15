@@ -154,19 +154,37 @@
   // 真的算「使用者手勢」的事件（放開手指、點擊、按鍵）才解鎖得了；一直試到成功為止
   ["pointerup", "touchend", "click", "keydown"].forEach((t) => document.addEventListener(t, () => { if (!unlocked || !warmed) unlock(); }, { capture: true, passive: true }));
 
-  async function synth(text, prev) {
-    // prev＝這一輪前面已經說的話：一句一句合成時語氣才接得上（低延遲關掉、改用一般模型時也帶；後端看模型決定用不用）
+  function pauseUntil(ms, signal) {
+    if (signal.aborted) return Promise.resolve();
+    return new Promise(resolve => {
+      const timer = setTimeout(done, ms);
+      function done() { clearTimeout(timer); signal.removeEventListener("abort", done); resolve(); }
+      signal.addEventListener("abort", done, { once: true });
+    });
+  }
+  // 只有服務明確拒絕的限流才可重試。連線中斷時，供應商可能已合成及計費。
+  async function synth(text, prev, controller) {
+    const signal = controller.signal;
     const body = JSON.stringify({ text, characterId: S.ch && S.ch.id, fast: opt.fast() || undefined, prev: prev ? prev.slice(-240) : undefined });
-    for (let i = 0, busy = 0; i < 2 + busy; i++) {
-      let r = null;
-      try { r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body }); } catch { r = null; }
-      if (r && r.status === 200) { const buf = await r.arrayBuffer(); return { url: URL.createObjectURL(new Blob([buf], { type: r.headers.get("content-type") || "audio/mpeg" })), buf }; }
-      if (r && (r.status === 204 || r.status === 404)) return { browser: true };   // 這個角色用裝置內建的聲音
-      // 語音服務說同時太多請求（429，例如正在錄歌）：等一下再試，最多三次；不要一句話突然換成裝置的聲音
-      let msg = ""; if (r && r.status !== 200) { try { msg = String((await r.json()).error || ""); } catch { msg = ""; } }
-      if (r && (r.status === 429 || /錯誤 429/.test(msg)) && busy < 3) { busy++; await sleep([500, 1100, 2200][busy - 1]); continue; }
-      if (i === 0) await sleep(350);                                               // 雲端語音單次失敗：安靜再試一次
-    }
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      for (let busy = 0; !signal.aborted; busy++) {
+        const r = await fetch("/api/tts", { method: "POST", signal, headers: { "content-type": "application/json" }, body });
+        if (signal.aborted) break;
+        if (r.status === 200) {
+          const buf = await r.arrayBuffer();
+          if (signal.aborted || !buf.byteLength) break;
+          return { buf, type: r.headers.get("content-type") || "audio/mpeg" };
+        }
+        if (r.status === 204 || r.status === 404) return { browser: true };
+        let msg = ""; try { msg = String((await r.json()).error || ""); } catch { /* 無錯誤內文 */ }
+        if (busy >= 3 || r.headers.get("x-yw-retry") === "handled" || !(r.status === 429 || /錯誤 429/.test(msg))) break;
+        const retry = Number(r.headers.get("retry-after")) * 1000;
+        if (retry >= 30000) break;
+        await pauseUntil(Math.max([500, 1100, 2200][busy], retry || 0), signal);
+      }
+    } catch { /* 中斷、逾時或讀取失敗，仍在本輪才改用裝置聲音 */ }
+    finally { clearTimeout(timer); }
     return { browser: true, failed: true };
   }
   // 這一句的音量包絡（每 40ms 一格）：播放時聲波跟著真的聲音動，不用把播放器接進 Web Audio
@@ -189,33 +207,45 @@
     return humDb;
   }
   const idbReq = (mode, fn) => idb().then((d) => (d ? new Promise((res) => { try { const q = fn(d.transaction("a", mode).objectStore("a")); q.onsuccess = () => res(q.result == null ? null : q.result); q.onerror = () => res(null); } catch { res(null); } }) : null));
+  function clearHum() {
+    clearTimeout(F.loadTimer);
+    F.controller?.abort(); F.controller = null;
+    stopHum();
+    for (const x of F.items) URL.revokeObjectURL(x.url);
+    F.items = []; F.key = ""; F.last = -1; F.at = 0;
+  }
   async function loadHum() {
     if (!T || !opt.hum() || !S.ch || !S.id) return;
     const v = voiceOf(), id = S.ch.id;
-    if (!cloudVoice()) { F.key = ""; F.items = []; return; }                // 沒有雲端聲音就不放
+    if (!cloudVoice()) { clearHum(); return; }                // 沒有雲端聲音就不放
     const key = [id, v.provider, v.voiceId || "", v.model || "", v.rate || 1, v.stability == null ? "" : v.stability, v.similarity == null ? "" : v.similarity, opt.fast() ? "f" : "n"].join("|");
     if (F.key === key) return;
-    F.items.forEach((x) => { try { URL.revokeObjectURL(x.url); } catch { /* 略過 */ } });
-    F.key = key; F.items = [];
+    clearHum();
+    F.key = key;
+    const controller = F.controller = new AbortController(), signal = controller.signal;
     for (const text of T.fillerLines(style())) {
-      for (let n = 0; n < 60 && Q.items.some((it) => it.state === "loading"); n++) await sleep(250);    // 不跟 TA 正要說的話搶語音服務
-      if (F.key !== key || !S.id) return;
-      let rec = await idbReq("readonly", (st) => st.get(key + "|" + text));
+      for (let n = 0; n < 60 && !signal.aborted && Q.items.some(it => it.state === "loading"); n++) await pauseUntil(250, signal);
+      if (signal.aborted || !S.id) return;
+      let rec = await idbReq("readonly", st => st.get(key + "|" + text));
+      if (signal.aborted) return;
       if (!rec || !rec.buf) {
-        let r = null;
-        try { r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, characterId: id, fast: opt.fast() || undefined }) }); } catch { r = null; }
-        if (!r || r.status !== 200) { if (F.key === key && !F.items.length) F.key = ""; return; }      // 這個聲音現在合成不了：不放，下次再試
-        rec = { buf: await r.arrayBuffer(), type: r.headers.get("content-type") || "audio/mpeg", at: Date.now() };
-        idbReq("readwrite", (st) => st.put(rec, key + "|" + text));
+        const timer = setTimeout(() => controller.abort(), 30000);
+        try {
+          const r = await fetch("/api/tts", { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ text, characterId: id, fast: opt.fast() || undefined }) });
+          if (r.status !== 200 || signal.aborted) return;
+          rec = { buf: await r.arrayBuffer(), type: r.headers.get("content-type") || "audio/mpeg", at: Date.now() };
+          if (signal.aborted || !rec.buf.byteLength) return;
+          idbReq("readwrite", st => st.put(rec, key + "|" + text));
+        } catch { return; }
+        finally { clearTimeout(timer); }
       }
-      if (F.key !== key) return;
       const env = await envelope(rec.buf), sec = env ? env.length * 0.04 : 0;
-      if (F.key !== key) return;
+      if (signal.aborted) return;
       if (sec > HUM_MAX_S) continue;                          // 這個聲音把它唸得太長：不用（TA 的回答不該被一聲「嗯」拖住）
       F.items.push({ text, sec, url: URL.createObjectURL(new Blob([rec.buf], { type: rec.type || "audio/mpeg" })) });
     }
     // 這個角色換過聲音設定：舊的那一份丟掉
-    idbReq("readonly", (st) => st.getAllKeys()).then((ks) => { (ks || []).forEach((k) => { if (String(k).indexOf(id + "|") === 0 && String(k).indexOf(key + "|") !== 0) idbReq("readwrite", (st) => st.delete(k)); }); });
+    idbReq("readonly", (st) => st.getAllKeys()).then((ks) => { if (signal.aborted) return; (ks || []).forEach((k) => { if (String(k).indexOf(id + "|") === 0 && String(k).indexOf(key + "|") !== 0) idbReq("readwrite", (st) => st.delete(k)); }); });
   }
   function hum(my) {
     if (my !== S.turnNo || F.playing || !F.items.length || !opt.hum() || (cur && !cur.done) || S.userVoice || S.gate || S.held || S.leaving) return false;   // cur 播完了還會留著，要看 done
@@ -247,6 +277,15 @@
   // ---------- 一句一句排隊播 ----------
   const Q = { items: [], gen: 0, busy: false };
   let cur = null;
+  function freeSpeech(it) {
+    if (!it || it.released) return;
+    it.released = true;
+    clearTimeout(it.gapT);
+    it.controller?.abort();
+    if (it.audioUrl) URL.revokeObjectURL(it.audioUrl);
+    it.audioUrl = ""; it.controller = it.prep = it.env = null;
+    it.prev = it.say = ""; // 字幕與通話記錄只需 text / sub
+  }
   function prefetch() {
     let flying = 0;
     for (const it of Q.items) if (it.state === "loading") flying++;
@@ -255,7 +294,20 @@
       if (it.state) continue;
       it.state = "loading"; flying++;
       if (it.first) mark("tts1Req");
-      it.prep = synth(it.say, it.prev).then((r) => { it.state = "ready"; if (it.first) mark("tts1Back"); if (r.buf) envelope(r.buf).then((e) => { it.env = e; }); prefetch(); return r; }, () => { it.state = "ready"; prefetch(); return { browser: true, failed: true }; });
+      const gen = Q.gen;
+      it.controller = new AbortController();
+      it.prep = synth(it.say, it.prev, it.controller).then(r => {
+        if (gen !== Q.gen || it.released) return null;
+        it.state = "ready";
+        if (it.first) mark("tts1Back");
+        prefetch();
+        if (!r.buf) return r;
+        try {
+          it.audioUrl = URL.createObjectURL(new Blob([r.buf], { type: r.type }));
+          envelope(r.buf).then(e => { if (gen === Q.gen && !it.released) it.env = e; });
+          return { url: it.audioUrl };
+        } catch { return { browser: true, failed: true }; }
+      });
     }
   }
   function enqueue(raw, o) {
@@ -276,15 +328,14 @@
     while (Q.gen === gen && Q.items.length) {
       const it = Q.items[0];
       if (!it.prep) prefetch();
-      let gapT = 0;
-      if (it.state !== "ready" && !it.quiet) { const tn = S.turnNo; gapT = setTimeout(() => hum(tn), HUM_GAP_MS); }
+      if (it.state !== "ready" && !it.quiet) { const tn = S.turnNo; it.gapT = setTimeout(() => hum(tn), HUM_GAP_MS); }
       const res = await it.prep;
-      clearTimeout(gapT);
+      clearTimeout(it.gapT);
       if (Q.gen !== gen) return;
       if (F.playing) { await F.done; if (Q.gen !== gen) return; }            // 「嗯」還沒收尾：等它說完再接
       if (S.gate) { await new Promise((r) => { S.gateWait = r; }); if (Q.gen !== gen) return; }   // 使用者好像還在說：先不要開口
       const gap = T ? T.segmentPause(S.lastText, performance.now() - S.lastEnd, !!S.lastEnd) : 0;  // 句與句之間的停頓（等語音的時間已經算進去）
-      if (gap > 0) { await sleep(gap); if (Q.gen !== gen) return; }
+      if (gap > 0) { await pauseUntil(gap, it.controller.signal); if (Q.gen !== gen) return; }
       await play(it, res);
       if (Q.gen !== gen) return;
       S.lastText = it.text; S.lastEnd = performance.now();
@@ -313,17 +364,35 @@
       }
       setPhase("speak");
       playback(true);
-      const finish = () => { if (me.done) return; me.done = true; if (res && res.url) setTimeout(() => { try { URL.revokeObjectURL(res.url); } catch { /* 略過 */ } }, 4000); resolve(); };
+      const detach = () => {
+        const a = me.a;
+        if (!a) return;
+        a.onended = a.onerror = a.onplaying = null;
+        try { a.pause(); a.removeAttribute("src"); a.load(); } catch { /* 裝置差異 */ }
+        me.a = null;
+      };
+      const finish = () => {
+        if (me.done) return;
+        me.done = true; clearTimeout(me.guard); clearTimeout(me.startTimer);
+        detach(); freeSpeech(it); resolve();
+      };
       me.finish = finish;
-      const viaBrowser = () => { if (me.gone || me.done) return; if (it.quiet) { finish(); return; } me.kind = "ss"; speakBrowser(me, finish); };   // 小動靜只用 TA 自己的聲音，合成不了就算了
+      const viaBrowser = () => {
+        if (me.gone || me.done || me.kind === "ss") return;
+        // 播出半句之後中斷，保留字幕，不把句子從頭再念一遍。
+        if (it.quiet || me.started) return finish();
+        me.kind = "ss"; detach(); speakBrowser(me, finish);
+      };
       if (res && res.url) {
         const a = player(); me.kind = "el"; me.a = a;
-        a.onended = () => { if (cur === me) finish(); };
-        a.onerror = () => { if (cur === me && !me.gone) viaBrowser(); };
-        a.onplaying = () => { mark("audio1"); };
-        try { a.muted = false; a.src = res.url; } catch { /* 略過 */ }
-        const p = a.play();
-        if (p && p.catch) p.then(() => { unlocked = true; }, (e) => { if (me.gone || me.done || S.held || (e && e.name === "AbortError")) return; viaBrowser(); });
+        a.onended = () => { if (cur === me && me.kind === "el") finish(); };
+        a.onerror = () => { if (cur === me && !S.held) viaBrowser(); };
+        a.onplaying = () => { if (cur === me && me.kind === "el" && !me.done) { me.started = true; mark("audio1"); } };
+        try {
+          a.muted = false; a.src = res.url;
+          const p = a.play();
+          if (p && p.catch) p.then(() => { unlocked = true; }, () => { if (!S.held) viaBrowser(); });
+        } catch { viaBrowser(); }
       } else viaBrowser();
     });
   }
@@ -332,7 +401,9 @@
     const ss = window.speechSynthesis, text = me.it.text, v = voiceOf();
     const natural = 350 + Array.from(text).length * 210;
     let started = false;
-    const end = () => { clearTimeout(me.guard); if (S.held && cur === me && !me.gone) { me.again = true; return; } finish(); };
+    const serial = me.ssSerial = (me.ssSerial || 0) + 1;
+    clearTimeout(me.guard); clearTimeout(me.startTimer);
+    const end = () => { if (me.ssSerial !== serial || me.done) return; clearTimeout(me.guard); if (S.held && cur === me && !me.gone) { me.again = true; return; } finish(); };
     me.guard = setTimeout(end, ss && !ssDead ? natural * 2 + 2500 : natural);
     if (!ss || ssDead) return;                    // 出不了聲：字幕照正常語速走，通話不會卡住
     try {
@@ -342,10 +413,10 @@
       if (mine) u.voice = mine;
       if (N && N.fit) N.fit(u, { who: S.ch, voices: vs });   // 數字、符號整理成念得出來的樣子；沒選裝置聲音就挑最自然、同性別的那個
       else { const pick = vs.find((o) => o.lang === u.lang) || vs.find((o) => /^zh/.test(o.lang) && /^zh/.test(u.lang)); if (!mine && pick) u.voice = pick; }
-      u.onstart = () => { started = true; mark("audio1"); };
+      u.onstart = () => { if (!me.done && me.ssSerial === serial) { started = true; mark("audio1"); } };
       u.onend = end; u.onerror = end;
       ss.speak(u);
-      setTimeout(() => { if (!started && !me.done && cur === me && !ss.speaking) { ssDead = !warmed; clearTimeout(me.guard); me.guard = setTimeout(end, natural); } }, 900);
+      if (!me.done) me.startTimer = setTimeout(() => { if (!started && !me.done && cur === me && !ss.speaking) { ssDead = !warmed; clearTimeout(me.guard); me.guard = setTimeout(end, natural); } }, 900);
     } catch { end(); }
   }
   function hold() {
@@ -361,7 +432,7 @@
     const me = cur;
     if (me && !me.done && !me.gone) {
       try {
-        if (me.kind === "el") { const p = me.a.play(); if (p && p.catch) p.catch(() => {}); }
+        if (me.kind === "el") { const p = me.a.play(); if (p && p.catch) p.catch(() => { if (!S.held) me.finish(); }); }
         else if (me.again) { me.again = false; speakBrowser(me, me.finish); }
       } catch { /* 略過 */ }
     }
@@ -373,14 +444,20 @@
     // 最後一句已經快講完才插話：當成 TA 講完了，通話紀錄不用改
     const nearEnd = S.genDone && Q.items.length <= 1 && !!cur && !cur.done && cur.kind === "el" && cur.a.duration > 0 && cur.a.currentTime > cur.a.duration - 0.35;
     const heard = active && !nearEnd ? saidRaw() : null;
-    Q.gen++; Q.items = []; Q.busy = false;
+    Q.gen++; Q.items.forEach(freeSpeech); Q.items = []; Q.busy = false;
     S.turnNo++;                                   // 還在讀的串流從這裡失效（不然剩下的半句會在被打斷之後才冒出來）
     clearTimeout(S.holdT); S.held = false;
     clearTimeout(S.gateT); S.gate = false;
     if (S.gateWait) { const w = S.gateWait; S.gateWait = null; w(); }
     stopHum();
-    if (cur) { const me = cur; me.gone = true; cur = null; clearTimeout(me.guard); try { if (me.kind === "el") me.a.pause(); else if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch { /* 略過 */ } me.resolve(); }
-    if (S.reader) { try { S.reader.cancel(); } catch { /* 略過 */ } S.reader = null; }
+    if (cur) {
+      const me = cur; me.gone = true; cur = null;
+      try { if (me.kind === "ss" && !me.done) window.speechSynthesis?.cancel(); } catch { /* 略過 */ }
+      me.finish();
+    }
+    S.sayController?.abort(); S.sayController = null;
+    S.subController?.abort(); S.subController = null;
+    if (S.reader) { try { S.reader.cancel().catch(() => {}); } catch { /* 略過 */ } S.reader = null; }
     S.genDone = true; S.carry = "";
     playback(false);
     return heard;
@@ -411,8 +488,9 @@
     const parts = q.map((o) => o.text);
     const done = (z) => { q.forEach((o, k) => { if (o.sub != null) return; if (z) o.sub = k === 0 ? z : ""; else o.nl = false; }); if (q.some((o) => (S.sit || []).indexOf(o) >= 0)) capLine(); };
     if (!S.id) { done(""); return; }
-    fetch("/api/calls/" + encodeURIComponent(S.id) + "/subtitle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: parts.reduce(glue, ""), parts }) })
-      .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => done(j && j.sub ? clean(unq(j.sub)) : ""));
+    const signal = (S.subController = new AbortController()).signal;
+    fetch("/api/calls/" + encodeURIComponent(S.id) + "/subtitle", { signal, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: parts.reduce(glue, ""), parts }) })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { if (!signal.aborted) done(j && j.sub ? clean(unq(j.sub)) : ""); });
   }
   /** 寫死的中文台詞：只說原文的角色換成同樣意思的「原文 [[zh 中文]]」（ywNL.alt；沒有 yw-nl.js 就照舊） */
   const alt = (zh, kind) => { try { return window.ywNL && window.ywNL.alt && S.ch ? window.ywNL.alt(S.ch, zh, kind) : zh; } catch { return zh; } };
@@ -478,13 +556,26 @@
     S.quietSince = 0; S.idleStage = 0; S.lastIdle = ""; S.still = false; S.lastEnd = 0; S.lastText = ""; S.carry = "";
   }
   function adopt(x, ch) {
+    const changed = !!(x && x.id && x.id !== S.id);
+    if (changed && S.id) stop(S.id);
     if (x) S.x = x;
     const c = ch || (x && x.ch) || S.ch;
-    if (x && x.id && x.id !== S.id) { S.id = x.id; S.voice = null; S.fresh = ""; S.turnNo = 0; resetCall(); }
+    if (changed) {
+      S.id = x.id; S.voice = null; S.fresh = ""; resetCall();
+      S.release = window.WarmthTasks?.foreground();
+    }
     if (c && (!S.ch || S.ch.id !== c.id || S.fresh !== c.id)) {
+      S.callController?.abort(); clearHum();
+      const signal = (S.callController = new AbortController()).signal;
       S.ch = c; S.fresh = c.id;
-      // 舊 App 的角色資料只在開機時讀一次：聲音設定以後端現在的為準
-      fetch("/api/characters").then((r) => (r.ok ? r.json() : [])).then((l) => { const f = (l || []).find((o) => o.id === c.id); if (f && S.ch && S.ch.id === c.id) { S.ch = f; S.voice = (f.data && f.data.voice) || null; } }).catch(() => {}).then(() => setTimeout(loadHum, 1500));
+      // 語音偏好可能已更新。相同角色再次接通時也不能沿用上一通的回應。
+      fetch("/api/characters", { signal }).then(r => r.ok ? r.json() : []).then(l => {
+        if (signal.aborted) return;
+        const f = (l || []).find(o => o.id === c.id);
+        if (f && S.ch && S.ch.id === c.id) { S.ch = f; S.voice = f.data?.voice || null; }
+      }).catch(() => {}).then(() => {
+        if (!signal.aborted && S.id && opt.hum()) F.loadTimer = setTimeout(loadHum, 1500);
+      });
     }
     paint();
   }
@@ -551,8 +642,9 @@
       if (!Q.items.length && !Q.busy) idle();
     };
     let res = null;
-    try { res = await fetch("/api/calls/" + encodeURIComponent(S.id) + "/say", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); } catch { res = null; }
-    if (my !== S.turnNo) { try { res && res.body && res.body.cancel(); } catch { /* 略過 */ } return; }
+    const signal = (S.sayController = new AbortController()).signal;
+    try { res = await fetch("/api/calls/" + encodeURIComponent(S.id) + "/say", { signal, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); } catch { res = null; }
+    if (my !== S.turnNo) { try { res?.body?.cancel().catch(() => {}); } catch { /* 略過 */ } return; }
     if (!res || !res.ok) return failLine();
     const sp = splitter(enqueue);
     if (!/event-stream/.test(res.headers.get("content-type") || "") || !res.body) {      // 後端不支援串流：一次回傳
@@ -568,19 +660,27 @@
       for (;;) {
         const { value, done } = await reader.read();
         if (my !== S.turnNo) return;
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
+        buf += dec.decode(value, { stream: !done });
+        // CRLF 可跨讀取邊界。保留最後未終止的片段，到 EOF 才沖出。
+        buf = buf.replace(/\r\n/g, "\n");
+        if (done) buf += "\n\n";
         let i;
         while ((i = buf.indexOf("\n\n")) >= 0) {
-          const data = buf.slice(0, i).split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).replace(/^ /, "")).join("\n");
+          const data = buf.slice(0, i).split("\n").filter(l => l.startsWith("data:")).map(l => l.slice(5).replace(/^ /, "")).join("\n");
           buf = buf.slice(i + 2);
           let d = null; try { d = JSON.parse(data); } catch { d = null; }
           if (!d) continue;
           if (d.d) { got = true; mark("first"); sp.feed(d.d); }
-          if (d.done) { finished = true; flags = d; if (!got && d.line && !d.wait) sp.feed(stripCtrl(d.line)); }   // 沒有串流片段（例如模型出錯時的替代句）：用整句
+          if (d.done) { finished = true; flags = d; if (!got && d.line && !d.wait) sp.feed(stripCtrl(d.line)); break; }   // 沒有串流片段（例如模型出錯時的替代句）：用整句
         }
+        if (done || finished) break;
       }
-    } catch { /* 讀取中斷：當成講完 */ }
+    } catch { /* 保留完整收到的片段 */ }
+    finally {
+      if (finished) reader.cancel().catch(() => {});
+      try { reader.releaseLock(); } catch { /* 已由打斷流程釋放 */ }
+      if (S.reader === reader) S.reader = null;
+    }
     if (my !== S.turnNo) return;
     S.reader = null; S.genDone = true; clearTimeout(F.t1);
     if (flags.wait && may) return onWait(text);                  // 模型覺得話還沒說完：繼續聽
@@ -588,7 +688,8 @@
     if (flags.stay) S.stay = true;
     if (flags.hangup && !idleMin) S.hangAfter = "bye";
     if (flags.sing && !idleMin && !G.on && !S.hangAfter) songPrep(text, Y && Y.wants ? Y.wants(text) : null);   // 模型自己決定要唱（對方的說法這裡沒認出來）
-    if (!finished && !S.lineAll) return failLine();
+    if ((!finished || flags.error) && !S.lineAll) return failLine();
+    if ((!finished || flags.error) && S.lineAll && S.x?.toast) S.x.toast({ title: "通話回覆中斷", body: "已保留收到的字幕，可以繼續說話或打字。" });
     if (!Q.items.length && !Q.busy) idle();
   }
   function onWait(text) {
@@ -766,8 +867,9 @@
     return out.filter((v, i) => v && out.indexOf(v) === i);
   }
   function stopMic() {
+    S.micToken = null;
     const f = S.stopListen; S.stopListen = null; S.micOn = false; S.userVoice = false;
-    if (f) try { f(); } catch { /* 略過 */ }
+    if (f) try { if (f.abort) f.abort(); else f(); } catch { /* 略過 */ }
     stopMeter(); paint();
   }
   function toggleMic(x) {
@@ -776,15 +878,23 @@
     const Y = window.YWSTT;
     if (!Y || !Y.auto || !Y.canListen) { x.toast(hint("unsupported")); x.typing(true); return; }
     S.micOn = true; x.mic(true); S.engine = Y.engine || "";
-    S.stopListen = Y.auto(onFinal, onInterim, true, {
-      hints, onState,
-      onError: (code) => {                           // 真的不能用，而且需要使用者處理：說一次，切到打字讓通話繼續
-        stopMic();
-        if (S.x) { const h = hint(code); S.x.mic(false); S.x.typing(true); S.x.toast({ title: h.title, body: /打字/.test(h.body) ? h.body : h.body + " 先幫你切到打字，通話不會斷。" }); }
-        if (S.acc || S.prefix) flush();
-        if (!talking()) armIdle();
-      },
+    const token = S.micToken = {};
+    const live = fn => (...args) => { if (token === S.micToken && S.micOn) return fn(...args); };
+    const onError = live(code => {
+      stopMic();
+      if (S.x) {
+        const h = hint(code);
+        S.x.mic(false); S.x.typing(true);
+        S.x.toast({ title: h.title, body: /打字/.test(h.body) ? h.body : h.body + " 先幫你切到打字，通話不會斷。" });
+      }
+      if (S.acc || S.prefix) flush();
+      if (!talking()) armIdle();
     });
+    try {
+      const off = Y.auto(live(onFinal), live(onInterim), true, { hints, onState: live(onState), onError });
+      if (token !== S.micToken) { if (off?.abort) off.abort(); else if (off) off(); return; }
+      S.stopListen = off;
+    } catch { onError("unsupported"); return; }
     startMeter(); paint(); ensureLoop();
     if (!talking()) armIdle();
   }
@@ -792,7 +902,17 @@
     if (id && S.id && id !== S.id) return;
     clearTimeout(S.mergeT); S.acc = ""; S.cutHeard = null; S.pend = null;
     G.lyr = null; songStop(); songAfterOff(true);
-    stopMic(); cut(); resetCall();
+    stopMic(); cut(); resetCall(); clearHum();
+    S.callController?.abort(); S.callController = null;
+    S.release?.(); S.release = null;
+    S.sit = []; S.zq = []; S.ch = null; S.fresh = ""; S.engine = "";
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    const a = window.__ywCallAud;
+    if (a) {
+      a.onended = a.onerror = a.onplaying = null;
+      try { a.pause(); a.removeAttribute("src"); a.load(); } catch { /* 略過 */ }
+    }
+    if (silent) { URL.revokeObjectURL(silent); silent = ""; }
     S.said = []; S.lineAll = ""; S.x = null; S.id = ""; S.voice = null; S.phase = "idle"; S.cardSing = false;
   }
 
@@ -1160,7 +1280,7 @@
   // ---------- 聲波：真的聲音才會動 ----------
   // 雲端辨識用它已經打開的麥克風（YWSTT.level）；電腦上的瀏覽器辨識另外開一條只量音量的麥克風；
   // iPhone／iPad 的瀏覽器辨識不能再開第二條（會互搶），那時聲波只跟著辨識的狀態亮。
-  let mStream = null, mCtx = null, mAn = null, mBuf = null, mTok = 0;
+  let mStream = null, mSource = null, mCtx = null, mAn = null, mBuf = null, mTok = 0;
   async function startMeter() {
     const Y = window.YWSTT;
     if (!Y || (Y.use && Y.use()) || Y.ios || mStream || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
@@ -1170,12 +1290,14 @@
       if (tok !== mTok || !S.micOn || S.engine === "cloud") { s.getTracks().forEach((t) => t.stop()); return; }
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { s.getTracks().forEach((t) => t.stop()); return; }
       mStream = s; mCtx = new AC(); mAn = mCtx.createAnalyser(); mAn.fftSize = 1024; mAn.smoothingTimeConstant = 0; mBuf = new Float32Array(mAn.fftSize);
-      mCtx.createMediaStreamSource(s).connect(mAn);          // 不接到喇叭
+      mSource = mCtx.createMediaStreamSource(s); mSource.connect(mAn);          // 不接到喇叭
       if (mCtx.resume) mCtx.resume().catch(() => {});
-    } catch { /* 量不到音量沒關係，辨識照常 */ }
+    } catch { if (tok === mTok) stopMeter(); }
   }
   function stopMeter() {
     mTok++;
+    try { mSource?.disconnect(); mAn?.disconnect(); } catch { /* 未接上音訊節點 */ }
+    mSource = null;
     if (mStream) mStream.getTracks().forEach((t) => { try { t.stop(); } catch { /* 略過 */ } });
     try { if (mCtx && mCtx.close) mCtx.close().catch(() => {}); } catch { /* 略過 */ }
     mStream = null; mCtx = null; mAn = null; mBuf = null;
@@ -1195,7 +1317,7 @@
     return 0;
   }
   const N = 40; let bars = new Array(N).fill(0), level = 0, raf = 0, src = "idle", lastLv = -1, phaseT = 0;
-  function ensureLoop() { if (!raf && $(".call")) raf = requestAnimationFrame(tick); }
+  function ensureLoop() { if (!raf && !document.hidden && $(".call")) raf = requestAnimationFrame(tick); }
   function tick(now) {
     raf = 0;
     const call = $(".call"); if (!call) { src = "idle"; return; }
@@ -1210,7 +1332,7 @@
     const lv = Math.round(level * 50) / 50;
     if (lv !== lastLv) { call.style.setProperty("--yc-lv", String(lv)); lastLv = lv; }
     const canvas = $(".ywa-callviz canvas", call);
-    if (canvas) draw(canvas, now);
+    if (canvas && canvas.getClientRects().length) draw(canvas, now);
     const live = S.micOn || S.phase === "speak" || S.phase === "think" || S.phase === "sing" || F.playing || S.leaving || !!S.prefix || level > 0 || bars.some((v) => v > 0.004);
     if (live && !document.hidden) raf = requestAnimationFrame(tick);
   }
@@ -1251,7 +1373,10 @@
     if (queued) return; queued = true;
     setTimeout(() => { queued = false; if (!$(".call")) { if (S.id || S.micOn || cur || Q.items.length || mStream) stop(); } else { paint(); ensureLoop(); } }, 300);
   }).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) ensureLoop(); });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) ensureLoop();
+    else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  });
   window.addEventListener("pagehide", () => { stop(); });
 
   window.YWCall = {

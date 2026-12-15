@@ -98,7 +98,7 @@ class ThemeStudio {
     this.projects = await this.repository.listProjects(); let document = null;
     const latest = [...this.projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]; if (latest) document = await this.repository.getDraft(latest.id);
     this.setDocument(document || forkTheme(this.official['liquid-aurora'], `my-theme-${Date.now().toString(36)}`, '我的 Liquid Aurora'), { save: !document });
-    this.setupScene(); this.renderLibrary(); this.renderInspector(); this.renderBottom(); this.refreshPreview(); this.resize();
+    this.setupScene(); this.refreshPreview(); this.renderLibrary(); this.renderInspector(); this.renderBottom();
     this.unsubscribe = this.repository.onChange(change => {
       if (change.projectId === this.draft?.id && change.source !== this.autosaver?.source && change.revision > (this.autosaver?.savedRevision || 0)) {
         this.toast(`另一分頁已保存 revision ${change.revision}；目前草稿未自動覆寫，請先匯出或重新載入。`, true); this.setSaveStatus('conflict');
@@ -110,7 +110,7 @@ class ThemeStudio {
     this.draft = safeClone(document); this.transientDraft = null; this.history = new CommandHistory(this.draft); this.autosaver?.dispose();
     this.autosaver = new DraftAutosaver(this.repository, { savedRevision: save ? 0 : document.revision, onStatus: (status, detail) => this.setSaveStatus(status, detail) });
     if (save) this.autosaver.schedule(this.draft); else this.setSaveStatus('saved');
-    this.refreshPreview?.(); this.renderInspector?.(); this.renderBottom?.();
+    if (this.runtime) { this.refreshPreview(); this.renderInspector(); this.renderBottom(); }
   }
   async switchProject(load, options) {
     if (this.switching || this.disposed) return null;
@@ -133,16 +133,23 @@ class ThemeStudio {
     }
   }
   setupScene() {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(16_000_000 / Math.max(1, innerWidth * innerHeight)));
     this.provider = new OwnedCanvasSceneProvider(innerWidth, innerHeight, (ctx, size) => this.drawScene(ctx, size), { pixelRatio: dpr });
     this.sceneCanvas = this.root.querySelector('.ts-scene'); this.sceneContext = this.sceneCanvas.getContext('2d');
-    this.runtime = new GlassRuntime(this.root.querySelector('.ts-compositor'), this.provider, { onStatus: stats => this.onGlassStatus(stats) });
-    for (const name of ['a', 'b', 'c', 'compare']) this.surfaceIds[name] = this.runtime.register(this.root.querySelector(`[data-surface="${name}"]`), this.material(), { fallbackColor: '#F4F0EA' });
-    this.provider.capture(); this.drawVisibleScene();
+    this.runtime = new GlassRuntime(this.root.querySelector('.ts-compositor'), this.provider, {
+      beforeRender: reasons => this.preparePreview(reasons),
+      onStatus: stats => this.onGlassStatus(stats)
+    });
+    const material = this.material();
+    for (const name of ['a', 'b', 'c', 'compare']) this.surfaceIds[name] = this.runtime.register(this.root.querySelector(`[data-surface="${name}"]`), material, { fallbackColor: '#F4F0EA' });
+
   }
   material(document = this.transientDraft || this.draft) {
     if (!document) return { ...DEFAULT_MATERIAL };
-    const resolved = resolveTheme(document, this.context, { themes: this.official }); return { ...DEFAULT_MATERIAL, ...resolved.tokens['primitive.material.default'] };
+    if (this.pendingInput?.path === 'primitive.material.default' && !arguments.length) return this.pendingInput.token.value;
+    const resolved = document === this.previewDocument && this.previewContext === JSON.stringify(this.context)
+      ? this.resolved : resolveTheme(document, this.context, { themes: this.official });
+    return { ...DEFAULT_MATERIAL, ...resolved.tokens['primitive.material.default'] };
   }
   drawScene(ctx, { width, height }) {
     const resolved = this.resolved || resolveTheme(this.draft, this.context, { themes: this.official }), t = resolved.tokens;
@@ -156,25 +163,72 @@ class ThemeStudio {
     ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(width - 92, height * .52); ctx.lineTo(width - 42, height * .52 - 35); ctx.lineTo(width - 42, height * .52 + 35); ctx.closePath(); ctx.stroke();
   }
   drawVisibleScene() {
-    if (!this.provider?.source || !this.sceneContext) return;
+    if (!this.provider?.source || !this.sceneContext || this.copiedRevision === this.provider.revision) return;
+    this.copiedRevision = this.provider.revision;
     if (this.sceneCanvas.width !== this.provider.source.width) this.sceneCanvas.width = this.provider.source.width;
     if (this.sceneCanvas.height !== this.provider.source.height) this.sceneCanvas.height = this.provider.source.height;
     this.sceneContext.setTransform(1, 0, 0, 1, 0, 0); this.sceneContext.clearRect(0, 0, this.sceneCanvas.width, this.sceneCanvas.height); this.sceneContext.drawImage(this.provider.source, 0, 0);
   }
-  resize() {
-    if (this.disposed || !this.provider) return; const dpr = Math.min(devicePixelRatio || 1, 2); this.provider.resize(innerWidth, innerHeight, dpr); this.context.viewportWidth = innerWidth;
-    this.runtime.invalidateScene('viewport-resize'); this.refreshPreview(false);
-  }
+  resize() { this.runtime?.scheduler.invalidate('resize'); }
   onGlassStatus(stats) { this.lastStats = stats; this.drawVisibleScene(); this.renderStatus(); if (this.bottomTab === 'performance') this.renderBottom(); }
+  stageToken(path, token) {
+    // Validate the latest slider position once per paint. A change event always
+    // validates synchronously and goes through normal history and persistence.
+    this.pendingInput = { path, token };
+    this.refreshPreview(false);
+  }
   refreshPreview(renderNow = true) {
-    if (!this.draft || !this.runtime) return;
-    const document = this.transientDraft || this.draft; this.resolved = resolveTheme(document, this.context, { themes: this.official });
-    const baseline = resolveTheme(this.official[document.parent?.id] || this.official['liquid-aurora'], this.context, { themes: this.official }); this.baselineResolved = baseline;
-    this.root.querySelectorAll('.ts-copy,.ts-surface').forEach(copy => { const compiled = compileTheme(copy.dataset.copy === 'compare' || copy.dataset.surface === 'compare' ? baseline : this.resolved); for (const [key, value] of Object.entries(compiled.variables)) copy.style.setProperty(key, value); });
-    const content = fixtureContent[this.fixture]; for (const element of this.root.querySelectorAll('[data-copy="main"],[data-copy="compare"]')) element.innerHTML = `<span class="eyebrow">${esc(content.eyebrow)}${element.dataset.copy === 'compare' ? ' / BASELINE' : ''}</span><h2>${esc(content.title)}</h2><p>${esc(content.body)}</p><div class="ts-chat-line"><span class="ts-avatar"></span><span class="ts-bubble">${esc(content.bubble)}</span></div><span class="ts-action">${esc(content.action)}</span>`;
-    this.runtime.update(this.surfaceIds.a, this.resolved.tokens['primitive.material.default']); this.runtime.update(this.surfaceIds.b, this.resolved.tokens['primitive.material.default']); this.runtime.update(this.surfaceIds.c, this.resolved.tokens['primitive.material.default']);
-    this.runtime.update(this.surfaceIds.compare, baseline.tokens['primitive.material.default']); this.provider.invalidate('theme'); if (renderNow) this.runtime.render(['theme', 'fixture']); else this.runtime.scheduler.invalidate('theme');
-    this.renderStatus();
+    if (renderNow) this.pendingInput = null;
+    if (!this.draft || !this.runtime || this.disposed) return;
+    this.runtime.scheduler.invalidate('theme');
+    if (renderNow) this.runtime.scheduler.flush();
+  }
+  preparePreview(reasons) {
+    if (this.disposed) return;
+    const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(16_000_000 / Math.max(1, innerWidth * innerHeight)));
+    const resized = innerWidth && innerHeight && this.provider.resize(innerWidth, innerHeight, ratio);
+    if (resized) this.context.viewportWidth = innerWidth;
+    if (!resized && !reasons.includes('theme') && this.resolved) return;
+    if (this.pendingInput) {
+      const { path, token } = this.pendingInput;
+      this.pendingInput = null;
+      try { this.transientDraft = updateToken(this.draft, path, token); }
+      catch { /* A number field may be incomplete until its change event. */ }
+    }
+    const document = this.transientDraft || this.draft;
+    const contextKey = JSON.stringify(this.context);
+    const base = this.official[document.parent?.id] || this.official['liquid-aurora'];
+    if (base !== this.baselineDocument || contextKey !== this.previewContext) {
+      this.baselineResolved = resolveTheme(base, this.context, { themes: this.official });
+      this.baselineVariables = compileTheme(this.baselineResolved).variables;
+      this.baselineDocument = base;
+    }
+    if (document !== this.previewDocument || contextKey !== this.previewContext) {
+      this.resolved = resolveTheme(document, this.context, { themes: this.official });
+      const variables = compileTheme(this.resolved).variables;
+      this.previewContext = contextKey;
+      this.previewDocument = document;
+      this.appliedVariables ??= new WeakMap();
+      this.root.querySelectorAll('.ts-copy,.ts-surface').forEach(copy => {
+        const next = copy.dataset.copy === 'compare' || copy.dataset.surface === 'compare' ? this.baselineVariables : variables;
+        const previous = this.appliedVariables.get(copy);
+        if (next === previous) return;
+        if (previous) for (const key of Object.keys(previous)) if (!Object.hasOwn(next, key)) copy.style.removeProperty(key);
+        for (const [key, value] of Object.entries(next)) if (previous?.[key] !== value) copy.style.setProperty(key, value);
+        this.appliedVariables.set(copy, next);
+      });
+      for (const [name, id] of Object.entries(this.surfaceIds)) {
+        const source = name === 'compare' ? this.baselineResolved : this.resolved;
+        this.runtime.update(id, source.tokens['primitive.material.default'], { schedule: false });
+      }
+      const t = this.resolved.tokens;
+      const background = [t['semantic.background.default'], t['semantic.surface.default'], t['semantic.action.primary'], t['semantic.text.primary']].join('|');
+      if (this.background !== background) { this.background = background; this.provider.invalidate('theme'); }
+    }
+    if (this.renderedFixture !== this.fixture) {
+      const content = fixtureContent[this.fixture]; for (const element of this.root.querySelectorAll('[data-copy="main"],[data-copy="compare"]')) element.innerHTML = `<span class="eyebrow">${esc(content.eyebrow)}${element.dataset.copy === 'compare' ? ' / BASELINE' : ''}</span><h2>${esc(content.title)}</h2><p>${esc(content.body)}</p><div class="ts-chat-line"><span class="ts-avatar"></span><span class="ts-bubble">${esc(content.bubble)}</span></div><span class="ts-action">${esc(content.action)}</span>`;
+      this.renderedFixture = this.fixture;
+    }
   }
   commit(next, label) {
     try { const document = this.history.execute(label, next, { affectedIds: [this.draft.id] }); this.draft = document; this.transientDraft = null; this.autosaver.schedule(document); this.refreshPreview(); this.renderInspector(); this.renderBottom(); this.renderLibrary(); return true; }
@@ -192,13 +246,13 @@ class ThemeStudio {
     sampling.textContent = stats?.sampling === 'owned-scene' ? 'ACTUAL SCENE SAMPLING' : stats?.sampling === 'wallpaper-only' ? 'WALLPAPER ONLY' : 'NO SCENE TEXTURE';
     numbers.textContent = stats ? `${stats.quality || '—'} · DRAW ${stats.drawn || 0} · UPLOAD ${stats.uploadCount || 0} · ${(stats.frameMs || 0).toFixed(1)} ms` : '';
   }
-  toast(message, error = false) { const element = this.root.querySelector('.ts-toast'); element.textContent = message; element.classList.toggle('error', error); element.classList.add('show'); clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => element.classList.remove('show'), error ? 6500 : 2800); }
+  toast(message, error = false) { if (this.disposed || !this.root) return; const element = this.root.querySelector('.ts-toast'); element.textContent = message; element.classList.toggle('error', error); element.classList.add('show'); clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => element.classList.remove('show'), error ? 6500 : 2800); }
 
   async renderLibrary() {
     const library = this.root?.querySelector('[data-library]'); if (!library) return;
     const officialRows = Object.values(this.official).map(doc => `<button class="ts-template${this.draft?.parent?.id === doc.id && !this.projects.some(p => p.id === this.draft?.id) ? ' active' : ''}" data-official="${doc.id}"><span class="ts-swatch" style="background:${doc.tokens.primitive['color.bg'].value}"><i style="background:${doc.tokens.primitive['color.accent'].value}"></i></span><span><strong>${esc(doc.name)}</strong><code>${doc.id}</code></span><span class="ts-mode">${doc.defaultMode}</span></button>`).join('');
     const drafts = [...this.projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(project => `<button class="ts-template${project.id === this.draft?.id ? ' active' : ''}" data-draft="${esc(project.id)}"><span class="ts-swatch" style="background:#1e1e24"><i style="background:#00aaff"></i></span><span><strong>${esc(project.name)}</strong><code>rev ${project.revision} · ${esc(project.id)}</code></span><span class="ts-mode">draft</span></button>`).join('');
-    library.innerHTML = `<div data-rescues></div><div class="ts-section-label">Official templates · 8</div>${officialRows}<div class="ts-section-label">Private drafts · ${drafts.length}</div>${drafts || '<div class="ts-empty">編輯官方模板會建立私人草稿。</div>'}`;
+    library.innerHTML = `<div data-rescues></div><div class="ts-section-label">Official templates · ${Object.keys(this.official).length}</div>${officialRows}<div class="ts-section-label">Private drafts · ${drafts.length}</div>${drafts || '<div class="ts-empty">編輯官方模板會建立私人草稿。</div>'}`;
     const panel = library.querySelector('[data-rescues]');
     try {
       const rows = await this.repository.listRescues();
@@ -311,6 +365,7 @@ class ThemeStudio {
   }
 
   onInput(event, commit) {
+    if (this.disposed || this.switching) return;
     const target = event.target;
     if (target.dataset.context) {
       if (!commit) return; const key = target.dataset.context, value = target.value;
@@ -327,13 +382,18 @@ class ThemeStudio {
       if (typeof value === 'number' && !Number.isFinite(value)) { if (commit) this.renderInspector(); return; }
       const nextMaterial = { ...current, [materialKey]: value };
       if (materialKey === 'tint' && !hexToRgb(value)) return;
-      try { this.transientDraft = updateToken(this.draft, 'primitive.material.default', { type: 'material', value: nextMaterial }); this.refreshPreview(!commit); if (commit) this.commit(this.transientDraft, `Material ${materialKey}`); else this.updateControlEcho(materialKey, value); }
+      const token = { type: 'material', value: nextMaterial };
+      if (!commit) { this.stageToken('primitive.material.default', token); this.updateControlEcho(materialKey, value); return; }
+      try { this.commit(updateToken(this.draft, 'primitive.material.default', token), `Material ${materialKey}`); }
       catch (error) { if (commit) { this.toast(error.message, true); this.transientDraft = null; this.renderInspector(); this.refreshPreview(); } }
       return;
     }
     if (target.dataset.radius != null) {
       const index = Number(target.dataset.radius), current = this.material(), radius = [...current.radius], value = Number(target.value); if (!Number.isFinite(value)) return; radius[index] = value;
-      try { this.transientDraft = updateToken(this.draft, 'primitive.material.default', { type: 'material', value: { ...current, radius } }); if (commit) this.commit(this.transientDraft, `Radius ${index + 1}`); else this.refreshPreview(false); } catch (error) { if (commit) { this.toast(error.message, true); this.renderInspector(); } }
+      const token = { type: 'material', value: { ...current, radius } };
+      if (!commit) { this.stageToken('primitive.material.default', token); return; }
+      try { this.commit(updateToken(this.draft, 'primitive.material.default', token), `Radius ${index + 1}`); }
+      catch (error) { this.toast(error.message, true); this.transientDraft = null; this.refreshPreview(); this.renderInspector(); }
       return;
     }
     if (target.dataset.materialHex) {
@@ -344,7 +404,10 @@ class ThemeStudio {
     if (colorPath) {
       const value = target.value.trim(); if (!hexToRgb(value)) { if (commit) { this.toast('顏色格式無效；已保留最後合法樣式', true); this.renderInspector(); } return; }
       const parsed = colorPath.split('.'), key = parsed.slice(2).join('.');
-      try { this.transientDraft = updateToken(this.draft, colorPath, { type: 'color', value }); if (commit || target.dataset.tokenHex) this.commit(this.transientDraft, `Token ${key}`); else { this.refreshPreview(false); this.updateTokenEcho(colorPath, value); } } catch (error) { if (commit) this.toast(error.message, true); }
+      const token = { type: 'color', value };
+      if (!commit) { this.stageToken(colorPath, token); this.updateTokenEcho(colorPath, value); return; }
+      try { this.commit(updateToken(this.draft, colorPath, token), `Token ${key}`); }
+      catch (error) { this.toast(error.message, true); this.transientDraft = null; this.refreshPreview(); this.renderInspector(); }
       return;
     }
     if (target.dataset.dimension && commit) {
@@ -399,12 +462,19 @@ class ThemeStudio {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); this.root.querySelector('[data-action="save"]')?.click(); }
   }
   async dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     this.root?.querySelector('.ts-lab[open]')?.close();
     window.removeEventListener('pagehide', this.flushHidden);
     document.removeEventListener('visibilitychange', this.visibility);
-    if (this.disposed) return; this.disposed = true; clearTimeout(this.toastTimer); this.unsubscribe?.(); await this.autosaver?.flush().catch(() => {}); await this.autosaver?.dispose();
+    clearTimeout(this.toastTimer); this.unsubscribe?.();
+    this.root?.querySelector('[data-file]')?.removeEventListener('change', this.handleFile);
     this.runtime?.dispose(); this.root?.removeEventListener('click', this.handleClick); this.root?.removeEventListener('input', this.handleInput); this.root?.removeEventListener('change', this.handleChange); window.removeEventListener('resize', this.handleResize); window.removeEventListener('keydown', this.handleKey);
-    this.activation.controller?.abort(); this.repository.dispose(); this.container.innerHTML = ''; this.root = null;
+    this.activation.controller?.abort();
+    this.provider?.dispose();
+    this.root?.remove(); this.root = null; this.pendingInput = null;
+    try { await this.autosaver?.flush().catch(() => {}); }
+    finally { this.autosaver?.dispose(); this.repository.dispose(); }
   }
 }
 let cssPromise;
@@ -412,5 +482,7 @@ function ensureCSS() { if (document.querySelector('link[data-warmth-studio]')) r
 export async function mountThemeStudio(container, { registryURL = new URL('../design-system/theme-index.json', import.meta.url) } = {}) {
   if (!container) throw new Error('找不到 Theme Studio route container'); await ensureCSS();
   const response = await fetch(registryURL); if (!response.ok) throw new Error(`主題 registry 載入失敗：${response.status}`); const registry = await response.json();
-  const studio = new ThemeStudio(container, registry); return studio.init();
+  const studio = new ThemeStudio(container, registry);
+  try { return await studio.init(); }
+  catch (error) { await studio.dispose(); throw error; }
 }

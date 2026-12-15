@@ -35,7 +35,7 @@
           toggle: function () {
             if (!ch || !mc) return;
             var next = !mc.chatOn(ch.id);
-            mc.setChatOn(ch.id, next);
+            if (!mc.setChatOn(ch.id, next)) { flash('無法儲存權限，請檢查本機空間並在重新載入前再次確認'); refresh(); return; }
             flash(next ? '好，' + (ch.name || 'TA') + ' 可以用你允許的工具了' : '關了：' + (ch.name || 'TA') + ' 不會在聊天裡用工具');
             refresh();
           },

@@ -102,7 +102,7 @@
 
   const readMode = () => "os";
   const writeMode = () => { try { localStorage.removeItem(MODE_KEY); } catch { /* 略過 */ } };
-  const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+  const reduced = () => { try { return window.WarmthFluid?.policy.motion === false || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const topW = () => wins[wins.length - 1] || null;
   const topWin = () => { try { return topW()?.frame.contentWindow || null; } catch { return null; } };
@@ -523,12 +523,44 @@
   const LIVE_KEY = "warmth.livewall";
   const LIVE_AUTO = "warmth.livewall.auto";   // 這台裝置畫不動動態桌布時自動記下 "off"（watchWall）；自己再打開（LIVE_KEY＝"on"）就以自己選的為準
   // 動態桌布開著：沒有自己關掉、沒開省電模式；裝置要求減少動態效果時預設關（開場設定裡關掉「減少動態效果」或自己打開就照開）
+  // Only probe once, on idle, for automatic wallpaper. Respect an explicit
+  // choice without creating a second graphics context. Never store the GPU name.
+  let fallbackGraphics = false, graphicsChecked = false;
+  function probeWallpaper() {
+    if (graphicsChecked || liveForced()) return;
+    graphicsChecked = true;
+    let gl;
+    try {
+      let cached;
+      try { cached = JSON.parse(sessionStorage.getItem("warmth.3d.gpu")); } catch {}
+      if (typeof cached?.soft === "boolean" && typeof cached.ok === "boolean") {
+        fallbackGraphics = !cached.ok || cached.soft;
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      gl = canvas.getContext("webgl2",{failIfMajorPerformanceCaveat:true,powerPreference:"low-power"});
+      if (!gl) { fallbackGraphics = true; return; }
+      const info=gl.getExtension("WEBGL_debug_renderer_info");
+      const renderer=String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL || gl.RENDERER));
+      fallbackGraphics = /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i.test(renderer);
+    } catch { fallbackGraphics = true; }
+    finally { try { gl?.getExtension("WEBGL_lose_context")?.loseContext(); } catch {} }
+  }
+  function stillPreferred() {
+    const fluid = window.WarmthFluid;
+    return document.hidden || reduced() || fluid?.config.mode === "eco" ||
+      (fluid?.policy.lowQuality && !fluid?.policy.adaptive);
+  }
+  function automaticStill() {
+    return fallbackGraphics || liteDevice() || !!window.WarmthFluid?.policy.lowQuality;
+  }
   function liveOn() {
     let v = null, low = false, auto = null;
     try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; auto = localStorage.getItem(LIVE_AUTO); } catch { /* 略過 */ }
-    if (v === "off" || low) return false;
+    if (v === "off" || low || stillPreferred()) return false;
     if (v === "on") return true;
-    if (auto === "off" || liteDevice()) return false;   // 量過畫不動，或低階裝置／省流量：不自動載（自己打開就照自己的）
+    if (auto === "off" || automaticStill()) return false;   // 量過畫不動，或低階裝置／省流量：不自動載（自己打開就照自己的）
     return !reduced() || introSettings().reduce === false;
   }
   function liveForced() { try { return localStorage.getItem(LIVE_KEY) === "on"; } catch { return false; } }
@@ -574,7 +606,7 @@
     let v = null, low = false;
     let auto = null;
     try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; auto = localStorage.getItem(LIVE_AUTO); } catch { /* 略過 */ }
-    return v === "off" || low || (auto === "off" && v !== "on");
+    return v === "off" || low || stillPreferred() || (v !== "on" && (auto === "off" || automaticStill()));
   }
   // 手機的動態桌布（沒有開場要播時）也一樣：不在開機時跟主畫面一起載，等主畫面好了、停手、閒下來才載，這段時間是靜態桌布。
   // 平板的背景場景很重（載入時主執行緒會整段卡住），所以不跟使用者搶：
@@ -590,7 +622,7 @@
     waitReady(h, 12000).then(() => { poke(); dreamHold = false; armDream(); });   // 主畫面剛出現時使用者多半正要點東西：從這一刻起算停手時間
   }
   function armDream() {
-    if (dreamHold || dreamArmT || dream) return;
+    if (dreamHold || dreamArmT || dream || document.hidden) return;
     dreamArmT = setTimeout(checkDream, 500);
   }
   function dreamQuiet() { return booted && wins.length === 1 && busy === 0 && !dreamFront && Date.now() - lastPoke >= DREAM_QUIET && !document.getElementById("ywn"); }   // 公告開著時也不載（正要按「我知道了」）
@@ -604,6 +636,9 @@
       dreamArmT = 0;
       if (dream) return;
       if (!dreamQuiet()) { armDream(); return; }   // 等的這段時間又被點了、或開了 App
+      if (document.hidden) return;
+      probeWallpaper();
+      window.WarmthFluid?.software?.(fallbackGraphics);
       dreamGo = true;
       try { syncDream(); } finally { dreamGo = false; }
     };
@@ -670,7 +705,7 @@
     if (html.classList.contains("wos-livewall") !== on) html.classList.toggle("wos-livewall", on);
     if (html.classList.contains("wos-livewall-wait") !== wait) html.classList.toggle("wos-livewall-wait", wait);
     paintStill();
-    if (on) watchWall();
+    if (on || (dreamLive && !dreamFront && geom().tablet)) watchWall();
   }
   // 動態桌布畫不畫得動：場景畫出來、主畫面露著的時候數外殼的 rAF。先讓場景自己降畫質（前 WALL_WARM 毫秒不算），
   // 之後連續 WALL_BAD 個 2 秒的區間都不到 WALL_FPS 格，就當這台裝置畫不動：收掉場景、改用靜態桌布，並記下來（之後開機不再載）。
@@ -679,7 +714,7 @@
   let wallRaf = 0, wallT0 = 0, wallN = 0, wallBad = 0, wallGood = 0, wallFor = null, wallDone = false;
   function wallSeen() {
     return !!dream && !dreamFront && dreamLive && !holdLive && !document.hidden && busy === 0 && wins.length === 1 &&
-      dream.classList.contains("wall") && !dream.classList.contains("covered");
+      (dream.classList.contains("wall") || geom().tablet) && !dream.classList.contains("covered");
   }
   function watchWall() {
     if (wallFor !== dreamFrame) { wallFor = dreamFrame; wallBad = 0; wallGood = 0; wallDone = false; }
@@ -711,7 +746,8 @@
     syncDream();   // liveWall() 變成 false：收掉場景，主畫面回到靜態桌布
     toast("這台裝置跑動態桌布會卡，已改用靜態桌布。想再打開：設定 → 動效、靈動島與開場 → 動態桌布");
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && dream && !dreamFront) paintLive(); });   // 回到這個分頁：接著量
+  window.addEventListener("warmth:fluid", () => { if (booted && !dreamFront) syncDream(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && booted && !dreamFront) syncDream(); });   // 回到這個分頁：接著量
   // 平板：手機上面開著 App 時背景暫停繪製；手機：桌布是開場主題的就留著當動態桌布（App 蓋滿主畫面時暫停），否則收掉省電
   function syncDream() {
     if (!layer || dreamFront) return;
@@ -915,12 +951,25 @@
   let shownTheme = dreamTheme();
 
   // ---------- 動畫小工具：先寫好最終樣式，再用 Web Animations 從起點補過去 ----------
+  // 正在切頁時只保留最後一次導覽，結束舊動畫和就緒等待；
+  // 由原本的 finally 依序收好焦點、堆疊、歷史和視窗，不跳過清理。
+  const transitions = new Set();
+  let tabWait = null;
+  function interrupt(next) {
+    queued = next;
+    tabWait?.abort();
+    for (const animation of transitions) {
+      try { animation.finish(); } catch { animation.cancel(); }
+    }
+  }
   function frames(el, kf, dur, easing, final) {
     for (const k in final || {}) el.style[k] = final[k];
     if (reduced() || !el.animate) return Promise.resolve();
     try {
-      const a = el.animate(kf, { duration: dur, easing, fill: "backwards" });
-      return a.finished.then(() => {}, () => {});
+      const a = el.animate(kf, { duration: dur * (window.WarmthFluid?.policy.speed || 1), easing, fill: "backwards" });
+      if (busy) transitions.add(a);
+      const release = () => { transitions.delete(a); };
+      return a.finished.then(release,release);
     } catch { return Promise.resolve(); }
   }
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
@@ -1025,11 +1074,19 @@
     if (w === wins[0]) { clearTimeout(stuckT); stuckT = 0; const st = document.getElementById("wos-stuck"); if (st) st.remove(); }
     if (w === wins[0] && !dreamFront) uncover();   // 主畫面好了才拿掉開機遮罩（開場在前面時等開場）
   }
-  function waitReady(w, ms) {
-    return new Promise((res) => {
-      if (w.ready) { res(true); return; }
-      const t = setTimeout(() => res(false), ms);
-      w.waiters.push(() => { clearTimeout(t); res(true); });
+  function waitReady(w, ms, signal) {
+    return new Promise(res => {
+      if (w.ready || signal?.aborted) { res(w.ready); return; }
+      const done = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort",done);
+        const at = w.waiters.indexOf(done);
+        if (at!==-1) w.waiters.splice(at,1);
+        res(w.ready);
+      };
+      const timer = setTimeout(done,ms);
+      w.waiters.push(done);
+      signal?.addEventListener("abort",done,{once:true});
     });
   }
   // 主畫面露出來或藏起來時，手機的動態桌布跟著繼續或暫停（開關 App 的轉場中主畫面看得到，桌布還在動）
@@ -1057,7 +1114,21 @@
   function showWin(w) { setCover(w, false); w.el.classList.remove("hid", "pre"); if (w === wins[0]) syncDream(); }
   function hideWin(w) { if (!w.el.classList.contains("warm")) setCover(w, true); w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.willChange = ""; w.shade.style.opacity = ""; if (w === wins[0]) syncDream(); }
   function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); if (w.body) { stopAnims(w.body); w.body.style.transform = ""; } w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.el.style.willChange = ""; w.shade.style.opacity = ""; }
-  function removeWin(w) { clearTimeout(w.loadT); clearTimeout(w.warmT); w.unloaded = true; try { w.frame.src = "about:blank"; } catch { /* 略過 */ } w.el.remove(); }
+  function discardFrame(w) {
+    clearTimeout(w.loadT);
+    clearTimeout(w.warmT);
+    w.waiters.splice(0).forEach(done => done());
+    if (w.unloaded) return;
+    w.unloaded=true;
+    try {
+      const frame=w.frame.contentWindow;
+      frame?.dispatchEvent(new frame.CustomEvent("wos:discard"));
+    } catch {}
+  }
+  function removeWin(w) {
+    discardFrame(w);
+    w.el.remove();
+  }
   // 最近關掉的 App 先留著（藏起來、不畫），再打開就直接接著用，不用重新載入；四分鐘沒用就收掉。
   // 留幾個看記憶體：瀏覽器說這台有 8 GB 以上留 4 個、4 GB 留 3 個，其他（包括 iPhone，不告訴網頁記憶體大小）照舊留 2 個
   const WARM_MAX = (() => { let m = 0; try { m = Number(navigator.deviceMemory) || 0; } catch { m = 0; } return m >= 8 ? 4 : m >= 4 ? 3 : 2; })();
@@ -1076,7 +1147,8 @@
     const expire = () => { if (warm.get(w.page) !== w) return; if (keepsAlive(w)) { w.warmT = setTimeout(expire, 60000); return; } warm.delete(w.page); removeWin(w); };
     w.warmT = setTimeout(expire, 240000);
     // 太多留著的畫面：先收最久沒用的，但正在背景放歌的（一起聽）不收，歌才不會斷
-    while (warm.size > WARM_MAX) {
+    const cap = window.WarmthFluid?.config.mode === "eco" ? 1 : WARM_MAX;
+    while (warm.size > cap) {
       let k = null; for (const [kk, v] of warm) { if (!keepsAlive(v)) { k = kk; break; } }
       if (k == null) break;
       const v = warm.get(k); warm.delete(k); removeWin(v);
@@ -1138,8 +1210,8 @@
     for (let i = 1; i < wins.length - (innerWidth>=640?4:2); i++) {
       const w = wins[i];
       if (w.unloaded) continue;
-      w.unloaded = true; w.ready = false; w.el.classList.remove("ready");
-      clearTimeout(w.loadT);
+      discardFrame(w);
+      w.ready = false; w.el.classList.remove("ready");
       try { w.frame.src = "about:blank"; } catch { /* 略過 */ }
     }
   }
@@ -1866,9 +1938,12 @@
   const transMode = () => { try { const v = localStorage.getItem(TRANS_KEY); return v === "classic" || v === "off" ? v : "veil"; } catch { return "veil"; } };   // 光幕／經典／關閉
   const slashOn = () => transMode() === "veil";
   const transOff = () => transMode() === "off";
+  function autoTransition() {
+    try { return !localStorage.getItem(TRANS_KEY); } catch { return false; }
+  }
   // 同一幀啟動光幕與視窗，讓合成器處理交接，不靠計時器猜主執行緒何時有空。
   function lightMotion() {
-    try { return localStorage.getItem("warmth.lowpower") === "1" || liteDevice(); }
+    try { return window.WarmthFluid?.policy.light || localStorage.getItem("warmth.lowpower") === "1" || liteDevice(); }
     catch { return liteDevice(); }
   }
   function slashFx(label, dir, duration, lite = false) {
@@ -1919,16 +1994,21 @@
     if (d > want) { ignorePop++; history.go(want - d); }
   }
   async function push(page, url, rect) {
+    const start = performance.now();
+    window.WarmthFluid?.sample();
     begin();
     const from = topW();
     let w = unpark(page, url);
+    const reused = !!w;
     if (w) { setCover(w, false); w.el.classList.remove("hid"); w.el.classList.add("pre"); }
     else { w = makeWin(page, url); w.el.classList.add("pre"); layer.appendChild(w.el); }
     wins.push(w);
+    w.el.classList.add("wos-opening");
     markTop(); relabel(); pushHistory();
     try {
       if (transOff() || reduced()) showWin(w);
-      else if (lightMotion()) await fadeWindow(w);
+      // 已在記憶體裡的頁面直接接回原位置。保留明確指定的經典／光幕偏好。
+      else if (lightMotion() || (reused && autoTransition())) await fadeWindow(w);
       else if (slashOn()) await veilTransition(w);
       // 經典：馬上帶著開啟畫面（App 的底色、圖示和名字）放大／滑進來，畫面好了再淡進來（剛關掉留著的 App 本來就好了，直接看到內容）。
       // 以前最多乾等 0.7 秒才開始動，手機上幾乎每次都等滿，點下去像沒反應；而且新頁一開始載入就佔住主執行緒，
@@ -1936,7 +2016,9 @@
       else if (rect && from === wins[0]) await openZoom(w, rect);
       else await openSlide(w, from);
       resetWin(from); hideWin(from);
-    } finally { end(); }
+    } finally { w.el.classList.remove("wos-opening"); end(); }
+    window.WarmthFluid?.note('navigation',performance.now()-start);
+    if (reused) window.WarmthFluid?.note('warm',performance.now()-start);
     trimDeep();
   }
   async function popTo(i, opt = {}) {
@@ -1965,20 +2047,34 @@
       if (i === 0 && booted) maybeCreate();
     }
   }
-  async function swapTop(page, url) {   // 分頁列互換：原地淡入，不加深堆疊
+  async function swapTop(page, url) {
     begin();
-    const old = topW(), w = makeWin(page, url);
+    const old = topW(), cached = unpark(page,url);
+    const w = cached || makeWin(page,url);
+    if (cached) { setCover(w,false); w.el.classList.remove("hid"); }
     w.el.classList.add("pre");
-    layer.appendChild(w.el);
+    if (!cached) layer.appendChild(w.el);
+    let accent, committed = false;
     try {
-      await waitReady(w, 900);
-      const accent = slashOn() && !reduced() && !lightMotion() ? slashFx("", 1, 220, true) : null;
+      tabWait = new AbortController();
+      await waitReady(w,900,tabWait.signal);
+      if (tabWait.signal.aborted) return;
+      tabWait = null;
+      const duration = cached ? 155 : 220;
+      accent = slashOn() && !reduced() && !lightMotion() && !cached ? slashFx("",1,duration,true) : null;
       showWin(w);
-      wins[wins.length - 1] = w;
+      wins[wins.length-1] = w;
+      committed = true;
+      w.el.classList.add("wos-opening");
       markTop(); relabel();
-      if (!transOff()) await frames(w.el, [{ opacity: 0 }, { opacity: 1 }], 220, "ease-out", {});
+      if (!transOff()) await frames(w.el,[{opacity:0},{opacity:1}],duration,"ease-out",{});
+    } finally {
+      tabWait = null;
       accent?.remove();
-    } finally { park(old); end(); }
+      w.el.classList.remove("wos-opening");
+      park(committed ? old : w);
+      end();
+    }
   }
   /** 從畫面打開另一個畫面。opts.from＝點到的元素位置（從主畫面打開時用來放大）；opts.mode＝"tab" 時原地切換 */
   // 併掉的畫面：舊頁名 → [現在的頁名, 沒帶 #分頁 時開哪一頁]（舊頁只剩轉址；這裡直接開新的，免得同一個 App 開成兩個視窗）
@@ -1989,7 +2085,7 @@
     let page = pageOf(url), into = "";
     if (!page) return false;
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
-    if (busy) { queued = () => nav(url, opts); return true; }
+    if (busy) { interrupt(() => nav(url, opts)); return true; }
     if (page === "Settings") into = new URL(url, OS_BASE).hash;
     if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
@@ -2008,11 +2104,11 @@
     return true;
   }
   function back() {
-    if (busy) { queued = back; return; }
+    if (busy) { interrupt(back); return; }
     try { const tw = topWin(); if (tw && tw.WOS && tw.WOS.handleBack && tw.WOS.handleBack()) return; } catch { /* 略過 */ }   // 畫面裡疊開的那一層（聊天裡的朋友圈）先收起來
     if (wins.length > 1) popTo(wins.length - 2);
   }
-  function home() { if (busy) { queued = home; return; } if (wins.length > 1) popTo(0); }
+  function home() { if (busy) { interrupt(home); return; } if (wins.length > 1) popTo(0); }
 
   window.addEventListener("storage", (e) => { if (e.key === "warmth.ai.rev" && booted) maybeCreate(); });   // 剛把 API 設好：回到主畫面就跳出角色創建
   window.addEventListener("popstate", (e) => {
@@ -2022,7 +2118,7 @@
     // 手機／瀏覽器的返回鍵只退一格時，跟外殼的返回一樣先問畫面：有疊開的一層（聊天的表情面板…）就先收起來，補回剛被退掉的那格歷史
     if (d === wins.length - 2 && !busy) { try { const tw = topWin(); if (tw && tw.WOS && tw.WOS.handleBack && tw.WOS.handleBack()) { pushHistory(); return; } } catch { /* 略過 */ } }
     // iOS 的左滑返回自己會播一段動畫，這裡就直接切；其他平台（Android 返回鍵）播正常的返回動畫
-    if (d < wins.length - 1) { if (busy) { queued = () => popTo(Math.min(d, wins.length - 2), { instant: IOS, noHistory: true }); return; } popTo(d, { instant: IOS, noHistory: true }); }
+    if (d < wins.length - 1) { if (busy) { interrupt(() => popTo(Math.min(d, wins.length - 2), { instant: IOS, noHistory: true })); return; } popTo(d, { instant: IOS, noHistory: true }); }
   });
 
   // ---------- 手勢：左緣往右拖＝上一頁；底部 Home 條往上推＝回主畫面 ----------

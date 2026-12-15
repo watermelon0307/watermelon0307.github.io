@@ -28,9 +28,29 @@
 
   function ls() { try { return TOP.localStorage || localStorage; } catch (e) { return localStorage; } }
   function get(k, d) { try { var v = ls().getItem(k); return v == null ? d : v; } catch (e) { return d; } }
-  function set(k, v) { try { ls().setItem(k, v); } catch (e) { /* 存不下就算了 */ } }
+  function set(k, v) { try { ls().setItem(k, v); return true; } catch (e) { return false; } }
   function load(k, d) { try { var v = JSON.parse(get(k, '')); return v == null ? d : v; } catch (e) { return d; } }
-  function save(k, v) { set(k, JSON.stringify(v)); }
+  function save(k, v) { try { return set(k, JSON.stringify(v)); } catch (e) { return false; } }
+
+  // 同一個身分的 iframe 共用未成功寫入的撤銷。只有重試成功才移除限制。
+  const blocked = TOP.__warmthToolRevocations || (TOP.__warmthToolRevocations = new Set());
+  function grantId(key, id) {
+    return JSON.stringify([TOP.YWIdn?.scope || '', key, id || '']);
+  }
+  function grantSave(key, value, id, revoke) {
+    const ref = grantId(key,id), saved = save(key,value);
+    if (saved) blocked.delete(ref);
+    else if (revoke) blocked.add(ref);
+    return saved;
+  }
+  function readGrant(key) {
+    try {
+      const value = ls().getItem(key);
+      if (value == null) return null;
+      const obj = JSON.parse(value);
+      return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : false;
+    } catch { return false; }
+  }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   /* ---------- 轉送函式 ---------- */
@@ -96,12 +116,76 @@
   }
 
   /* ---------- 一則 JSON-RPC ---------- */
+  function cancelled() {
+    return Object.assign(new Error('已停止等待。若請求已送出，請先核對執行結果。'), { name:'AbortError', code:'CANCELLED' });
+  }
+  // Headers alone are not completion. Stop waiting even when a server keeps a
+  // body open, and release the caller's listener on every exit path.
+  function exchange(url, init, opt, read) {
+    const parent = opt.signal;
+    if (parent?.aborted) return Promise.reject(cancelled());
+    const ctl = window.AbortController ? new AbortController() : null;
+    const ms = Math.min(180000, Math.max(1, Number(opt.ms) || 28000));
+    let timer, stop;
+    const stopped = new Promise((_, reject) => {
+      stop = () => { reject(cancelled()); ctl?.abort(); };
+      parent?.addEventListener('abort', stop, {once:true});
+      timer = setTimeout(() => {
+        reject(Object.assign(new Error('MCP 回應逾時。請先確認先前操作的結果。'),{name:'TimeoutError',code:'TIMEOUT'}));
+        ctl?.abort();
+      }, ms);
+    });
+    const work = Promise.resolve().then(() => {
+      if (parent?.aborted) throw cancelled();
+      return fetch(url, {...init, signal:ctl?.signal});
+    }).then(r => read(r,ctl?.signal));
+    return Promise.race([work, stopped]).finally(() => {
+      clearTimeout(timer);
+      parent?.removeEventListener('abort',stop);
+    });
+  }
+  async function rpcBody(response,id,signal) {
+    if (!response.ok || !/event-stream/i.test(response.headers.get('content-type') || ''))
+      return response.text();
+    // A stream can carry progress notifications and responses for other IDs.
+    // Consume complete events, including CRLF and UTF-8 split across chunks.
+    const reader = response.body?.getReader?.();
+    const decoder = reader ? new TextDecoder() : null;
+    const cancel = () => { if (reader) reader.cancel().catch(() => {}); };
+    let buf = '', size = 0;
+    const parse = event => {
+      const text = event.split(/\r?\n/).filter(l => l.startsWith('data:')).map(l => l.slice(5).trimStart()).join('\n');
+      try {
+        const value = JSON.parse(text);
+        if (value?.id === id && ('result' in value || 'error' in value)) return text;
+      } catch { /* Keep-alive or partial event */ }
+      return '';
+    };
+    signal?.addEventListener('abort',cancel,{once:true});
+    try {
+      while (!signal?.aborted) {
+        const chunk = reader ? await reader.read() : {done:true};
+        buf += reader ? decoder.decode(chunk.value,{stream:!chunk.done}) : await response.text();
+        size += chunk.value?.byteLength || 0;
+        if (size > 8 * 1024 * 1024) throw new Error('工具回應過大，請縮小查詢範圍');
+        const events = buf.split(/\r?\n\r?\n/);
+        buf = chunk.done ? '' : events.pop();
+        for (const event of events) { const text = parse(event); if (text) return text; }
+        if (chunk.done) return '';
+      }
+      throw cancelled();
+    } finally { signal?.removeEventListener('abort',cancel); cancel(); }
+  }
+  function checkResponse(message, id) {
+    // Some existing local adapters omit the id. A different id is never accepted.
+    if (message && message.id !== undefined && message.id !== id) throw new Error('MCP 回應編號不符，已忽略過時的回應');
+  }
   var seq = 0;
   function rpc(srv, method, params, opt) {
     opt = opt || {};
     var err = credentialError(srv);
     if (err) return Promise.reject(new Error(err));
-    if (srv.via === 'direct') return directRpc(srv, method, params, opt.notify);
+    if (srv.via === 'direct') return directRpc(srv, method, params, opt.notify, opt);
     var f = fn();
     if (!f) return Promise.reject(new Error('這個網站還沒設定 Supabase'));
     var msg = { jsonrpc: '2.0', method: method };
@@ -112,10 +196,11 @@
     if (srv.session) body.session = srv.session;
     var h = { 'Content-Type': 'application/json' };
     if (f.key) { h.apikey = f.key; h.Authorization = 'Bearer ' + (token() || f.key); }
-    var ctl = window.AbortController ? new AbortController() : null;
-    var tm = setTimeout(function () { if (ctl) ctl.abort(); }, (opt.ms || 28000));
-    return fetch(f.url, { method: 'POST', headers: h, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
-      .then(function (r) { clearTimeout(tm); return r.json().then(function (j) { return { st: r.status, j: j }; }, function () { return { st: r.status, j: null }; }); })
+    return exchange(f.url, { method:'POST', headers:h, body:JSON.stringify(body) }, opt, async r => {
+      let j;
+      try { j = await r.json(); } catch { j = null; }
+      return { st:r.status,j };
+    })
       .then(function (x) {
         var j = x.j;
         if (!j) throw new Error('轉送函式回了看不懂的東西（' + x.st + '）');
@@ -127,24 +212,22 @@
         var m = j.rpc;
         if (opt.notify) { if (j.session && j.ok !== false) srv.session = j.session; return null; }
         if (!m) throw new Error('這個 MCP Server 沒有回應');
+        checkResponse(m, msg.id);
         if (m.error) throw rpcError(srv, m.error);
         if (j.ok === false || m.result == null) throw new Error('MCP 服務未回傳有效結果，請檢查金鑰與網址');
         if (j.session) srv.session = j.session;
         return m.result;
-      }, function (e) {
-        clearTimeout(tm);
-        throw (e && e.name === 'AbortError') ? new Error('等太久了，這個 MCP Server 沒有回應') : e;
       });
   }
 
   /* ---------- 連上一台、問它有哪些工具 ---------- */
-  function connect(srv) {
+  function connect(srv,opt = {}) {
     srv.session = '';
     return rpc(srv, 'initialize', {
       protocolVersion: PROTO,
       capabilities: {},
       clientInfo: { name: 'WARMTH CONNECT', version: '1' }
-    }).then(function (r) {
+    }, opt).then(function (r) {
       srv.info = {
         name: (r && r.serverInfo && r.serverInfo.name) || '',
         version: (r && r.serverInfo && r.serverInfo.version) || '',
@@ -152,7 +235,7 @@
         caps: Object.keys((r && r.capabilities) || {})
       };
       // 照規格要回一則「我準備好了」，對方沒收到也不影響後面
-      return rpc(srv, 'notifications/initialized', {}, { notify: true, ms: 8000 }).catch(function () { return null; }).then(function () { return srv.info; });
+      return rpc(srv, 'notifications/initialized', {}, { notify:true, ms:8000, signal:opt.signal }).catch(function (error) { if (opt.signal?.aborted) throw error; return null; }).then(function () { return srv.info; });
     });
   }
   function list(srv) {
@@ -319,20 +402,21 @@
   var ALWAYS = { order: 1, pay: 1, post: 1, music: 1, account: 1, local: 1 };
   var DEFP = { search: 1, read: 1 };                           // 預設只開這兩項唯讀的
   function perms() {
-    var p = load(PK, null), first = !p || typeof p !== 'object';
+    var p = readGrant(PK), first = p === null;
     var out = {};
-    PERMS.forEach(function (x) { out[x.k] = first ? !!DEFP[x.k] : p[x.k] === true; });
+    PERMS.forEach(function (x) { out[x.k] = !blocked.has(grantId(PK,x.k)) && (first ? !!DEFP[x.k] : p[x.k] === true); });
     return out;
   }
   function setPerm(k, on) {
     var p = perms();
-    if (!(k in p)) return false;
-    p[k] = !!on; save(PK, p); return true;
+    if (!Object.hasOwn(p,k)) return false;
+    if (on) p[k] = true; else delete p[k]; // 部分設定內的缺省項一律關閉
+    return grantSave(PK,p,k,!on);
   }
   // 現在可不可以跑這個工具：{ ok, need, confirm, why }
   function gate(need) {
     var p = perms();
-    if (!(need in p)) need = 'order';
+    if (!Object.hasOwn(p,need)) return { ok:false, need:'unknown', confirm:false, why:'沒有對應的工具權限，請重新取得工具清單' };
     if (!p[need]) {
       var it = PERMS.filter(function (x) { return x.k === need; })[0];
       return { ok: false, need: need, confirm: false, why: '還沒開放「' + (it ? it.n : need) + '」這項權限' };
@@ -386,22 +470,28 @@
 
   /* ---------- Server 清單 ---------- */
   function servers() {
-    var all = load(SK, []) || [];
+    var all = load(SK, []);
+    if (!Array.isArray(all)) return [];
+    all = all.filter(s => s && s.id && s.id !== MEMID && typeof s === 'object');
     // 舊清單也要套用已知工具的新權限，不能等到下一次重新測連線。
     all.forEach(function (s) {
-      (s.tools || []).forEach(function (t) { if (knownNeed(t.name)) t.need = needOf(t); });
+      if (blocked.has(grantId(SK,s.id))) s.on = false;
+      delete s.builtin;
+      s.tools = Array.isArray(s.tools) ? s.tools.filter(t=>t && typeof t.name === 'string') : [];
+      s.tools.forEach(function (t) { if (knownNeed(t.name)) t.need = needOf(t); });
       if (credentialError(s)) { s.err = credentialError(s); s.tools = []; s.session = ''; }
     });
     return all;
   }
   function putServer(s) {
+    if (!s || s.id === MEMID || s.builtin) return null;
     var all = servers(), i = -1;
     all.forEach(function (x, n) { if (x.id === s.id) i = n; });
     if (i >= 0) all[i] = s; else { s.id = s.id || uid(); s.at = Date.now(); all.push(s); }
-    save(SK, all.slice(0, 40));
-    return s;
+    if (all.length > 40 && i < 0) return null;
+    return grantSave(SK,all,s.id,i >= 0) ? s : null;
   }
-  function delServer(id) { save(SK, servers().filter(function (x) { return x.id !== id; })); return true; }
+  function delServer(id) { return grantSave(SK, servers().filter(function (x) { return x.id !== id; }), id, true); }
   function server(id) { return servers().filter(function (x) { return x.id === id; })[0] || null; }
   // 現在能用的工具（Server 開著、而且那項權限開著）
   function tools(opt) {
@@ -419,23 +509,34 @@
 
   /* ---------- 任務中心 ---------- */
   var ST = { wait_auth: '等待授權', running: '執行中', confirm: '等待確認', done: '已完成', failed: '失敗', cancelled: '已取消' };
-  function tasks() { return load(TK, []) || []; }
+  function tasks() {
+    const list = load(TK, []);
+    return Array.isArray(list) ? list.filter(t => t && typeof t.id === 'string') : [];
+  }
   function task(t) {
     var all = tasks();
     t.id = t.id || uid(); t.at = t.at || Date.now(); t.state = t.state || 'running';
-    all.unshift(t); save(TK, all.slice(0, 60));
+    if (t.state !== 'confirm') delete t.args;
+    all.unshift(t);
+    if (!save(TK, all.slice(0, 60))) return null;
     return t;
   }
   function upTask(id, patch) {
     var all = tasks(), hit = null;
     all.forEach(function (t) { if (t.id === id) { for (var k in patch) t[k] = patch[k]; t.upAt = Date.now(); hit = t; } });
-    if (hit) save(TK, all);
+    if (hit) {
+      if (patch.state && patch.state !== 'confirm') delete hit.args;
+      if (patch.result != null) hit.result = hit.state === 'done' ? '已完成' : hit.state === 'cancelled' ? '已停止等待' : '未完成，請確認工具服務和權限';
+      if (!save(TK, all)) return null;
+    }
     return hit;
   }
-  function clearTasks() { save(TK, []); return true; }
+  function clearTasks() { return save(TK, []); }
 
   /* ---------- 操作紀錄 ---------- */
   function log(e) {
+    // Keep outcomes for diagnosis, not request text, private tool results or credentials.
+    if (e.kind === 'call') e = {...e, note:e.ok === false ? '工具執行未完成' : '已收到回應'};
     var all = load(LK, []) || [];
     all.unshift({ id: uid(), at: Date.now(), kind: e.kind || 'call', sid: e.sid || '', tool: e.tool || '', need: e.need || '', ok: e.ok !== false, note: String(e.note || '').slice(0, 200) });
     save(LK, all.slice(0, 200));
@@ -454,8 +555,14 @@
     if (!t) return Promise.reject(new Error('這台 Server 沒有「' + name + '」這個工具'));
     args = argsFor(t, args);
     var g = userOnly(t) && opt.cid ? { ok: false, need: t.need, confirm: false, why: '「' + name + '」只有你自己能用，角色不能呼叫' } : gate(t.need);
+    if (g.ok && opt.cid) {
+      const role = roleGate(opt.cid,sid,t);
+      if (!role.ok) g = {...g, ok:false, why:role.why};
+      else if (role.confirm) g.confirm = true;
+    }
     if (g.ok && (userOnly(t) || moderate(t) || sensitive(t))) g.confirm = true;
-    var job = task({ sid: sid, sname: s.name || '', tool: name, title: t.title || name, need: t.need, args: args || {}, state: g.ok ? (g.confirm && !opt.confirmed ? 'confirm' : 'running') : 'wait_auth', why: g.why });
+    var job = task({ sid: sid, sname: s.name || '', tool: name, title: t.title || name, need: t.need, cid: opt.cid || '', args: g.ok && g.confirm && !opt.confirmed ? args : undefined, state: g.ok ? (g.confirm && !opt.confirmed ? 'confirm' : 'running') : 'wait_auth', why: g.why });
+    if (!job) return Promise.reject(new Error('無法保存工具工作，請檢查本機儲存空間後再試'));
     if (!g.ok) { log({ kind: 'blocked', sid: sid, tool: name, need: t.need, ok: false, note: g.why }); return Promise.reject(Object.assign(new Error(g.why), { task: job, need: t.need })); }
     if (g.confirm && !opt.confirmed) {
       log({ kind: 'ask', sid: sid, tool: name, need: t.need, note: '等你確認' });
@@ -466,7 +573,7 @@
       log({ kind: 'call', sid: sid, tool: name, need: t.need, ok: r.ok, note: String(r.text || '').slice(0, 120) });
       return r;
     }, function (e) {
-      upTask(job.id, { state: 'failed', result: (e && e.message) || '失敗' });
+      upTask(job.id, { state: e?.name === 'AbortError' ? 'cancelled' : 'failed', result: (e && e.message) || '失敗' });
       log({ kind: 'call', sid: sid, tool: name, need: t.need, ok: false, note: (e && e.message) || '失敗' });
       throw e;
     });
@@ -474,45 +581,81 @@
 
   /* ---------- 瀏覽器直連（對方有開 CORS 才行；本機橋接器 http://localhost 常用這條） ---------- */
   var dseq = 0;
-  function directRpc(srv, method, params, notify) {
+  function directRpc(srv, method, params, notify, opt = {}) {
     var msg = { jsonrpc: '2.0', method: method };
     if (!notify) msg.id = ++dseq;
     if (params) msg.params = params;
     var h = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': PROTO };
     if (srv.session) h['Mcp-Session-Id'] = srv.session;
     if (srv.auth) h.Authorization = /^(Bearer|Basic|Token)\s/i.test(srv.auth) ? srv.auth : 'Bearer ' + srv.auth;
-    var ctl = window.AbortController ? new AbortController() : null;
-    var tm = setTimeout(function () { if (ctl) ctl.abort(); }, (srv.ms || 30) * 1000);
-    return fetch(srv.url, { method: 'POST', headers: h, body: JSON.stringify(msg), signal: ctl ? ctl.signal : undefined, mode: 'cors', redirect: 'error' }).then(function (r) {
-      clearTimeout(tm);
-      var sid = r.headers.get('mcp-session-id');
-      return r.text().then(function (txt) {
-        if (notify) { if (sid && r.ok) srv.session = sid; return null; }
-        if (!r.ok) { var er = new Error('HTTP ' + r.status + (txt ? '：' + maskError(srv, txt).slice(0, 160) : '')); er.status = r.status; throw er; }
-        var m = null;
-        if (/event-stream/i.test(r.headers.get('content-type') || '')) String(txt).split(/\r?\n/).forEach(function (ln) { if (/^data:/.test(ln)) { try { m = JSON.parse(ln.slice(5).trim()); } catch (e) { /* 略過 */ } } });
-        else { try { m = txt ? JSON.parse(txt) : null; } catch (e) { m = null; } }
-        if (!m) throw new Error('回應不是 JSON-RPC（HTTP ' + r.status + '）');
-        if (m.error) throw rpcError(srv, m.error);
+    return exchange(srv.url, {method:'POST',headers:h,body:JSON.stringify(msg),mode:'cors',redirect:'error'},
+      {signal:opt.signal,ms:opt.ms || (srv.ms || 30)*1000}, async (r,signal) => {
+        const sid = r.headers.get('mcp-session-id');
+        if (notify) {
+          r.body?.cancel?.().catch(() => {});
+          return {sid, ok:r.ok, notice:true};
+        }
+        return {sid, ok:r.ok, status:r.status, text:await rpcBody(r,msg.id,signal)};
+      }).then(({sid,ok,status,notice,text}) => {
+        if (notice) { if (ok && sid) srv.session = sid; return null; }
+        if (!ok) throw Object.assign(new Error('HTTP ' + status + (text ? '：' + maskError(srv,text).slice(0,160) : '')), {status});
+        let message;
+        try { message = JSON.parse(text); } catch {}
+        if (!message) throw new Error('回應不是 JSON-RPC（HTTP ' + status + '）');
+        checkResponse(message,msg.id);
+        if (message.error) throw rpcError(srv,message.error);
+        if (message.result == null) throw new Error('MCP 服務未回傳有效結果');
         if (sid) srv.session = sid;
-        return m.result;
+        return message.result;
+      }, error => {
+        if (error?.name !== 'TypeError') throw error;
+        throw new Error('無法連線至 MCP，請檢查網路與跨來源存取設定');
       });
-    }, function (e) {
-      clearTimeout(tm);
-      if (e && e.name === 'AbortError') throw new Error('等了 ' + (srv.ms || 30) + ' 秒沒有回應');
-      throw new Error('瀏覽器擋下了這次請求（多半是對方沒開跨網域 CORS，或連不上）');
-    });
   }
-  // 照這台 Server 的連線方式呼叫一個工具（經轉送函式或瀏覽器直連）。session 過期（對方重開過）就重新握手再試一次。
-  // 不檢查權限：權限由呼叫的一方（萬物互聯的 exec、聊天裡的 mcp-agent.js）先檢查好。
+  // Re-read permissions after a confirmation sheet or a session handshake.
+  // An old approval is invalid if the server, tool definition or role changed.
+  function checkAccess(srv, t, opt = {}) {
+    if (opt.signal?.aborted) throw cancelled();
+    if (opt.chat && (!opt.cid || !chatOn(opt.cid))) throw new Error('角色工具權限已關閉');
+    const builtin = srv.id === MEM.id && srv.builtin && t?.builtin && MEM.tools.includes(t);
+    if (srv.id === MEM.id && !builtin) throw new Error('本機工具身分無效');
+    const active = builtin ? {on:MEM.on(),tools:MEM.tools} : server(srv.id);
+    const tool = active?.tools?.find(entry => entry.name === t?.name);
+    if (!active?.on || !tool || !t) throw new Error('工具已停用或移除，請重新選擇');
+    if (!builtin && (active.url !== srv.url || active.auth !== srv.auth || active.via !== srv.via ||
+        active.transport !== srv.transport || active.err || JSON.stringify(tool) !== JSON.stringify(t)))
+      throw new Error('連線或工具內容已變更，請重新檢查並確認');
+    if (opt.mirror && (!active.memSrc || !active.memWrite || !memOn())) throw new Error('記憶同步已停用');
+    if (opt.memory && (!active.memSrc || !['read','search'].includes(tool.need))) throw new Error('記憶來源已停用或不是唯讀工具');
+    const globalGrant = builtin ? {ok:true} : gate(tool.need);
+    if (!globalGrant.ok) throw new Error(globalGrant.why);
+    const role = opt.cid ? roleGate(opt.cid,srv.id,tool) : {ok:true};
+    if (!role.ok) throw new Error(role.why);
+    if ((globalGrant.confirm || role.confirm || userOnly(tool) || moderate(tool) || sensitive(tool)) && !opt.confirmed)
+      throw new Error('這個操作要你先確認');
+    return active;
+  }
   function callVia(srv, name, args, opt) {
     opt = opt || {};
     if (srv.transport === 'stdio' || srv.transport === 'sse') return Promise.reject(new Error(srv.transport === 'sse' ? '舊版 SSE 還不能呼叫工具' : 'STDIO 要先用橋接器包成 HTTP'));
-    var once = function () { return call(srv, name, args || {}, opt); };
-    return once().catch(function (e) {
-      // 只在服務明確表示未初始化或 session 失效時重握手，避免重送已經生效的動作。
+    const tool = srv.tools?.find(t => t.name === name);
+    const check = () => {
+      if (opt.signal?.aborted) throw cancelled();
+      if (srv.id === MEM.id) throw new Error('本機工具不能透過外部服務呼叫');
+      if (srv.id) checkAccess(srv, tool, opt);
+    };
+    const once = () => {
+      check();
+      return call(srv, name, args || {}, opt);
+    };
+    return Promise.resolve().then(once).catch(function (e) {
       if (!/session (?:not found|expired|invalid)|invalid session|not initiali[sz]ed|未初始化/i.test(String(e && e.message)) && !(srv.session && e.status === 404)) throw e;
-      return connect(srv).then(once);
+      check();
+      // Retry a known read only. A timeout or ambiguous result from a write
+      // must be checked by the user before another external operation.
+      if (!tool || !['search','read'].includes(tool.need) || sensitive(tool) || userOnly(tool) || moderate(tool))
+        throw Object.assign(new Error('MCP 工作階段失效，請先核對執行結果再重新連線。'),{code:'SESSION_EXPIRED'});
+      return connect(srv,{signal:opt.signal}).then(once);
     }).then(function (r) {
       var cur = server(srv.id);
       if (cur && cur.url === srv.url && cur.auth === srv.auth && cur.via === srv.via && cur.session !== srv.session) {
@@ -536,16 +679,25 @@
   var DEL = /delete|remove|drop|destroy|erase|purge|unlink|刪除|删除|清空/i;
   function sensitive(t) { if (!t) return false; return !!ALWAYS[t.need] || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
   function maxLv(t) { return userOnly(t) ? 0 : sensitive(t) ? 3 : 4; }
-  function roles() { return load(RK, {}) || {}; }
+  function roles() { return readGrant(RK) ?? {}; }
   function level(cid, sid, t) {
-    var r = roles(), m = r[cid] || r['*'] || {};
+    var r = roles();
+    if (r === false || blocked.has(grantId(RK,[cid,sid,t.name])) || blocked.has(grantId(RK,['*',sid,t.name]))) return 0;
+    var m = r[cid] || r['*'] || {};
     var v = m[sid + '::' + t.name];
     if (v == null) v = (r['*'] || {})[sid + '::' + t.name];
     // 沒設過：唯讀給 L1；購物車、行程給 L2（只能建草稿）；叫車、下單、付款給 L3（每次確認）；發文、刪除、看不懂的禁止
     if (v == null) v = DEL.test(t.name || '') ? 0 : ({ search: 1, read: 1, cart: 2, plan: 2, order: 3, pay: 3, music: 3, account: 3 })[t.need] || 0;
     return Math.min(v | 0, maxLv(t));
   }
-  function setLevel(cid, sid, t, v) { var r = roles(); r[cid] = r[cid] || {}; r[cid][sid + '::' + t.name] = Math.min(v | 0, maxLv(t)); save(RK, r); }
+  function setLevel(cid, sid, t, v) {
+    const r = roles(), key = [cid,sid,t.name];
+    if (!r || !cid || ['__proto__','prototype','constructor'].includes(cid)) return false;
+    const next = Math.max(0,Math.min(v | 0,maxLv(t)));
+    const revoke = next < level(cid,sid,t) || !next;
+    r[cid] = {...r[cid], [sid+'::'+t.name]:next};
+    return grantSave(RK,r,key,revoke);
+  }
   // 這個角色現在能不能跑這個工具：{ ok, confirm, why }
   function roleGate(cid, sid, t) {
     var lv = level(cid, sid, t), need = t.need;
@@ -557,8 +709,16 @@
   }
   // 每位角色「在聊天裡用工具」的總開關（預設開；資料卡可以關）：warmth.mcp.chat { off: { 角色 id: 1 } }
   var CHK = 'warmth.mcp.chat';
-  function chatOn(cid) { var o = load(CHK, null); return !!cid && !(o && o.off && o.off[cid]); }
-  function setChatOn(cid, on) { var o = load(CHK, null) || {}; o.off = o.off || {}; if (on) delete o.off[cid]; else o.off[cid] = 1; save(CHK, o); }
+  function chatOn(cid) {
+    const o = readGrant(CHK);
+    return !!cid && o !== false && !blocked.has(grantId(CHK,cid)) && !o?.off?.[cid];
+  }
+  function setChatOn(cid, on) {
+    const o = readGrant(CHK) ?? {};
+    if (!o || !cid) return false;
+    o.off = {...o.off}; if (on) delete o.off[cid]; else o.off[cid] = 1;
+    return grantSave(CHK,o,cid,!on);
+  }
 
   /* ---------- 內建：「餘溫記憶」本機 MCP 服務 ----------
      把餘溫自己的長期記憶（事件簿，頁內後端的 /api/characters/:id/memories，記憶館 os/memory.js 用的同一份）
@@ -579,14 +739,15 @@
       schema: { type: 'object', properties: { content: { type: 'string', description: '發生了什麼（平實地寫，一句話）' }, kind: { type: 'string', description: 'event／fact／preference／promise' }, importance: { type: 'integer', description: '1–5，預設 3' }, state: { type: 'string', description: '這件事現在的狀態（選填）' } }, required: ['content'] } }
   ];
   MEMT.forEach(function (t) { t.builtin = true; });
-  function memOn() { var o = load(MEMK, null); return !(o && o.on === false); }
-  function setMemOn(on) { save(MEMK, { on: !!on, at: Date.now() }); }
+  function memOn() { const o = readGrant(MEMK); return o !== false && !blocked.has(grantId(MEMK)) && o?.on !== false; }
+  function setMemOn(on) { return grantSave(MEMK, { on: !!on, at: Date.now() }, '', !on); }
   // 頁內後端：在外殼（top）上用 fetch 打 /api/…；從 iframe 呼叫也是交給 top
   function api(path, opt) {
     opt = opt || {};
     var f = null; try { f = TOP.fetch ? TOP.fetch.bind(TOP) : null; } catch (e) { f = null; }
     if (!f) f = window.fetch.bind(window);
-    var init = { method: opt.method || (opt.body !== undefined ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json' }, cache: 'no-store' };
+    if (opt.signal?.aborted) return Promise.reject(cancelled());
+    var init = { signal: opt.signal, method: opt.method || (opt.body !== undefined ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json' }, cache: 'no-store' };
     if (opt.body !== undefined) init.body = JSON.stringify(opt.body);
     return f(path, init).then(function (r) {
       return r.text().then(function (t) {
@@ -594,14 +755,15 @@
         if (!r.ok || !j) throw new Error((j && j.error) || (r.status === 404 ? '要從餘溫主畫面打開才讀得到記憶' : '讀不到記憶（HTTP ' + r.status + '）'));
         return j;
       });
-    }, function () { throw new Error('讀不到記憶'); });
+    }, function (e) { if (e?.name === 'AbortError') throw e; throw new Error('讀不到記憶'); });
   }
   function memLine(m) {
     var d = new Date(Number(m.createdAt) || Date.now());
     return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(m.content || '').replace(/\s+/g, ' ').slice(0, 120) + (m.state ? '（現在：' + String(m.state).slice(0, 40) + '）' : '');
   }
-  function memList(cid) {
-    return api('/api/characters/' + encodeURIComponent(cid) + '/memories').then(function (j) {
+  function memList(cid,signal) {
+    return api('/api/characters/' + encodeURIComponent(cid) + '/memories',{signal}).then(function (j) {
+      if (signal?.aborted) throw cancelled();
       return ((j && j.memories) || []).filter(function (m) { return m && m.content && !m.retracted; });
     });
   }
@@ -609,7 +771,9 @@
     var lines = items.map(function (m, i) { return (i + 1) + '. ' + memLine(m); });
     return { ok: true, text: lines.length ? lines.join('\n') : empty, structured: { items: items.map(function (m) { return { id: m.id, content: m.content, state: m.state || '', kind: m.kind, importance: m.importance, at: m.createdAt }; }) } };
   }
-  function memRun(name, args, cid) {
+  function memRun(name, args, cid, opt = {}) {
+    const signal = opt.signal;
+    if (signal?.aborted) return Promise.reject(cancelled());
     args = args && typeof args === 'object' ? args : {};
     cid = cid || String(args.character_id || '');
     if (!memOn()) return Promise.reject(new Error('「餘溫記憶」在萬物互聯裡關著'));
@@ -617,13 +781,14 @@
     if (name === 'memory.search') {
       var q = String(args.query || args.q || '').trim().slice(0, 120), n = Math.max(1, Math.min(10, args.limit | 0 || 5));
       if (!q) return Promise.reject(new Error('要給搜尋的字（query）'));
-      return memList(cid).then(function (all) {
+      return memList(cid,signal).then(function (all) {
         var mind = null; try { mind = TOP.ywMind || window.ywMind || null; } catch (e) { mind = window.ywMind || null; }
         var kw = function () { return mind && mind.rank ? mind.rank(all, q, { limit: n }) : all.filter(function (m) { return String(m.content + ' ' + (m.state || '')).indexOf(q) >= 0; }).slice(0, n); };
         // 優先用向量記憶（os/vecmem.js）：意思相近也找得到；不夠的再用關鍵字補，向量那邊不能用就照舊
         var V = null; try { V = TOP.YWVecMem || window.YWVecMem || null; } catch (e) { V = window.YWVecMem || null; }
         if (!V || !V.search || (V.enabled && !V.enabled(cid))) return memOut(kw(), '沒有找到和「' + q + '」有關的記憶');
-        return V.search(cid, q, { limit: n + 2 }).then(function (vh) {
+        return V.search(cid, q, { limit: n + 2,signal }).then(function (vh) {
+          if (signal?.aborted) throw cancelled();
           var byId = {}; all.forEach(function (m) { byId[m.id] = m; });
           var hit = [], seen = {}, chats = [];
           vh.forEach(function (h) {
@@ -640,12 +805,12 @@
           }
           out.structured.semantic = true;
           return out;
-        }, function () { return memOut(kw(), '沒有找到和「' + q + '」有關的記憶'); });
+        }, function () { if (signal?.aborted) throw cancelled(); return memOut(kw(), '沒有找到和「' + q + '」有關的記憶'); });
       });
     }
     if (name === 'memory.list') {
       var k = KINDS.indexOf(String(args.kind || '')) >= 0 ? String(args.kind) : '', c = Math.max(1, Math.min(20, args.limit | 0 || 6));
-      return memList(cid).then(function (all) {
+      return memList(cid,signal).then(function (all) {
         var a = all.filter(function (m) { return !k || m.kind === k; }).sort(function (x, y) { return (Number(y.createdAt) || 0) - (Number(x.createdAt) || 0); }).slice(0, c);
         return memOut(a, '事件簿裡還沒有記下任何事');
       });
@@ -654,9 +819,9 @@
       var content = String(args.content || args.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
       if (!content) return Promise.reject(new Error('沒有內容可以記'));
       var body = { content: content, kind: KINDS.indexOf(String(args.kind || '')) >= 0 ? String(args.kind) : 'event', importance: Math.max(1, Math.min(5, args.importance | 0 || 3)), state: String(args.state || '').slice(0, 120), source: 'chat' };
-      return api('/api/characters/' + encodeURIComponent(cid) + '/memories', { body: body }).then(function (m) {
+      return api('/api/characters/' + encodeURIComponent(cid) + '/memories', { body: body,signal }).then(function (m) {
         if (!m || m.id === 'mem_off') return { ok: false, text: '這位角色的長期記憶是關著的，沒有記下來（記憶館裡可以打開）' };
-        mirror(cid, content);
+        if (!signal?.aborted) mirror(cid, content);
         return { ok: true, text: '記下了：「' + content + '」', structured: { id: m.id, content: m.content } };
       });
     }
@@ -698,7 +863,7 @@
     return Promise.all(list.map(function (s) {
       var t = memTool(s, 'search');
       if (!t) return { sid: s.id, sname: s.name || 'MCP', hits: [], err: '找不到搜尋類的工具' };
-      return callVia(s, t.name, argsFill(t, 'search', query, cid), { ms: 12000 }).then(function (r) {
+      return callVia(s, t.name, argsFill(t, 'search', query, cid), { ms:12000, cid:cid, chat:true, memory:true }).then(function (r) {
         log({ kind: 'call', sid: s.id, tool: t.name, need: 'read', ok: r.ok, note: '記憶來源：' + hitsOf(r).length + ' 條' });
         return { sid: s.id, sname: s.name || 'MCP', hits: r.ok ? hitsOf(r) : [], err: r.ok ? '' : String(r.text || '').slice(0, 80) };
       }, function (e) { return { sid: s.id, sname: s.name || 'MCP', hits: [], err: (e && e.message) || '連不上' }; });
@@ -707,7 +872,7 @@
   function mirror(cid, content) {
     servers().filter(function (s) { return s.on && s.memSrc && s.memWrite; }).forEach(function (s) {
       var t = memTool(s, 'add'); if (!t) return;
-      callVia(s, t.name, argsFill(t, 'add', content, cid), { ms: 12000 }).then(function (r) {
+      callVia(s, t.name, argsFill(t, 'add', content, cid), { ms: 12000, cid, mirror:true }).then(function (r) {
         log({ kind: 'call', sid: s.id, tool: t.name, need: 'cart', ok: r.ok, note: '同步寫入記憶來源' });
       }, function (e) { log({ kind: 'call', sid: s.id, tool: t.name, need: 'cart', ok: false, note: '同步寫入失敗：' + ((e && e.message) || '') }); });
     });
@@ -718,12 +883,27 @@
     sources: memSources, searchExt: memSearchExt, toolOf: memTool
   };
 
+  function scheduleSlot(f,now) {
+    if (!f?.on || !Array.isArray(f.steps) || !f.steps.length) return '';
+    const hm = String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    if (f.trig === 'daily' && f.at === hm) {
+      const slot = [now.getFullYear(),now.getMonth()+1,now.getDate(),hm].join('-');
+      return slot === f.lastSlot ? '' : slot;
+    }
+    if (f.trig === 'every') {
+      const last = Math.max(+f.last || 0,+f.scheduledAt || 0);
+      if (last && now.getTime()-last >= Math.max(5,f.mins|0 || 30)*60000) return 'interval-'+now.getTime();
+    }
+    return '';
+  }
+
   window.WMCP = {
+    scheduleSlot: scheduleSlot,
     PERMS: PERMS, ALWAYS: ALWAYS, STATES: ST, PROTO: PROTO,
     ready: ready, relay: fn, credentialError: credentialError,
     connect: connect, list: list, call: call, run: run, rpc: rpc, callVia: callVia, direct: directRpc,
     servers: servers, server: server, putServer: putServer, delServer: delServer, tools: tools,
-    perms: perms, setPerm: setPerm, gate: gate, needOf: needOf,
+    checkAccess: checkAccess, perms: perms, setPerm: setPerm, gate: gate, needOf: needOf,
     userOnly: userOnly, moderate: moderate, actionWarning: actionWarning, fixedArgs: fixedArgs, argsFor: argsFor, targets: targets,
     tasks: tasks, task: task, upTask: upTask, clearTasks: clearTasks,
     log: log, logs: logs, clearLogs: clearLogs,

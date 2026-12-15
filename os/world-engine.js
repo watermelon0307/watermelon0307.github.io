@@ -1,10 +1,43 @@
 // Shared by the editor and chat. Expressions are only evaluated inside a disposable worker.
-export const tokens = text => Math.ceil([...text].reduce((n,c)=>n+(c.codePointAt(0)>127?1.3:0.32),0))
+export function tokens(text){
+  let n=0
+  for(const c of text)n+=c.codePointAt(0)>127?1.3:0.32
+  return Math.ceil(n)
+}
 const bound=(x,max,fallback=0)=>Number.isFinite(x)?Math.min(max,Math.max(0,Math.floor(x))):fallback
 export const words=s=>String(s??'').split(/[,，、\n]/).map(x=>x.trim()).filter(Boolean)
 export const positions=['歷史之前','當前訊息之前','指定深度']
+// Only configured trigger words are used as semantic targets. Entry text (including
+// spoilers) is never sent to a remote embedding service or the long-term memory index.
+function conceptMatcher(vectors){
+  const queries=new WeakMap(),targets=new Map()
+  return (keys,history,row,threshold)=>{
+    if(!vectors?.embedLocal || !vectors?.cos || !vectors?.shares)return null
+    const floor=Math.max(35,bound(threshold,100,65))/100
+    let best=0,word=''
+    for(const msg of history){
+      if(!msg.text?.trim())continue
+      if(!queries.has(msg))queries.set(msg,vectors.embedLocal(msg.text))
+      for(const {key} of keys){
+        if(!key.trim())continue
+        const target=targets.get(key) || vectors.embedLocal(key)
+        if(targets.size<256)targets.set(key,target)
+        const score=vectors.cos(queries.get(msg),target)
+        if(Number.isFinite(score)&&score>best&&vectors.shares(msg.text,key)){
+          best=Math.min(1,score)
+          word=key
+        }
+      }
+    }
+    row.similarity=best
+    row.threshold=floor
+    if(best<floor || !word)return null
+    return {word,reason:'本機語義 · '+word+' · '+best.toFixed(3)}
+  }
+}
 export function select(data,ctx,state={},random=Math.random){
-  const budget=bound(data.budget,8192,2048), rows=[], picks=[], next={}, groups=new Set(), seen=new Set()
+  const budget=bound(data.budget,8192,2048), rows=[], picks=[], next={}, seen=new Set()
+  const semantic=conceptMatcher(globalThis.YWVecMem)
   // 索引只活在這次判斷內，不跨角色、訊息編輯或世界書版本共用。
   const windows=new Map(), folded=new WeakMap(), terms=new Map()
   function scanWindow(scan,source){
@@ -33,6 +66,7 @@ export function select(data,ctx,state={},random=Math.random){
   }
   let used=0
   for(const b of data.books){
+    const groups=new Set()
     for(const e of b.entries){
       if(e.deleted)continue
       const row={id:e.id,title:e.title,reason:'未命中',cost:0}
@@ -42,8 +76,12 @@ export function select(data,ctx,state={},random=Math.random){
       const deny=reason=>row.reason=reason
       if(!b.enabled||!e.enabled){deny('未啟用');continue}
       if((b.character&&b.character!==ctx.character)||(e.character&&e.character!==ctx.character)){deny('角色權限不足');continue}
+      if(b.conversation&&b.conversation!==ctx.conversation){deny('對話範圍不符');continue}
       if(e.line&&e.line!==b.line){deny('世界線不同');continue}
-      if(e.chapter>Number(b.chapter||0)){deny('章節未解鎖');continue}
+      const chapter=Number(b.chapter??0),required=Number(e.chapter??0)
+      if(!Number.isInteger(chapter)||!Number.isInteger(required)||chapter<0||required<0||required>chapter){
+        deny('章節未解鎖');continue
+      }
       if(e.weather&&e.weather!==b.weather){deny('天氣不符');continue}
       if(e.place&&e.place!==b.place){deny('地點不符');continue}
       if(e.after&&(!b.time||b.time<e.after)){deny('未到指定時間');continue}
@@ -72,23 +110,32 @@ export function select(data,ctx,state={},random=Math.random){
           if(k)return m.source+' · '+k
         }
       }
-      picks.push({e,row,prev,hit,history,keys,sticky:prev.left>0})
+      picks.push({b,e,row,prev,hit,history,keys,groups,sticky:prev.left>0})
     }
   }
   picks.sort((a,b)=>(b.e.priority-a.e.priority)||(a.e.order-b.e.order))
-  let links=[]
+  let links=new Map()
   for(let level=0;level<=3;level++){
-    const future=[]
+    const future=new Map()
     for(const item of picks){
-      const {e,prev,row,hit,history,sticky}=item
+      const {b,e,prev,row,hit,history,sticky,groups}=item
       if(item.done||level&&e.noIncoming)continue
-      const reason=level?hit(links):sticky?'持續生效 · '+prev.left:e.constant?'常駐':e.conditional?'情境成立':hit(history)
+      // A link can only trigger another entry in the same book. Sticky effects
+      // still have to pass all current permissions and scene conditions above.
+      const incoming=links.get(b)
+      if(level && !incoming)continue
+      let reason=level?hit(incoming):sticky?'持續生效 · '+prev.left:e.constant?'常駐':e.conditional?'情境成立':hit(history)
+      let related
+      if(!reason && !level && e.semantic===true && !e.regex && !e.sensitive){
+        related=semantic(item.keys,history,row,e.threshold)
+        reason=related?.reason
+      }
       if(!reason)continue
       if(ctx.debug){
         row.level=level
         if(level||(!sticky&&!e.constant&&!e.conditional)){
-          const candidates=level?links:history
-          row.matched=e.regex?[e.keys]:[...new Set(item.keys.filter(k=>candidates.some(k.test)).map(k=>k.key))]
+          const candidates=level?incoming:history
+          row.matched=related?[related.word]:e.regex?[e.keys]:[...new Set(item.keys.filter(k=>candidates.some(k.test)).map(k=>k.key))]
         }
       }
       item.done=true
@@ -103,12 +150,15 @@ export function select(data,ctx,state={},random=Math.random){
       seen.add(content)
       if(e.group)groups.add(e.group)
       Object.assign(row,{imported:!!e.imported,cost,reason,text,position:bound(e.position,2),depth:bound(e.depth,40),order:e.order})
-      if(e.recursive)future.push({source:(level?reason+' → ':'遞迴 · ')+e.title,text:content})
+      if(e.recursive){
+        if(!future.has(b))future.set(b,[])
+        future.get(b).push({source:(level?reason+' → ':'遞迴 · ')+e.title,text:content})
+      }
       const left=sticky?prev.left-1:Math.max(0,bound(e.sticky,100)-1)
       if(left)next[e.id]={left}
       else if(e.cooldown)next[e.id]={cool:bound(e.cooldown,100)}
     }
-    if(!future.length)break
+    if(!future.size)break
     links=future
   }
   const active=rows.filter(r=>r.cost).sort((a,b)=>a.position-b.position||a.order-b.order)
@@ -142,18 +192,35 @@ function evaluateTurn(data,ctx,state,seed){
   })
 }
 export function evaluate(data,ctx,state,seed){
-  if(!data.books.some(b=>b.entries.some(e=>e.regex&&e.enabled&&!e.deleted)))return Promise.resolve(evaluateTurn(data,ctx,state,seed))
+  let regex=false, semantic=false, count=0
+  for(const book of data.books){
+    if(!book.enabled)continue
+    count+=book.entries.length
+    for(const entry of book.entries){
+      if(entry.deleted||!entry.enabled)continue
+      if(entry.regex&&!entry.constant)regex=true
+      if(entry.semantic)semantic=true
+    }
+  }
+  if(!regex && ((!semantic && count<400)||typeof Worker==='undefined'))
+    return Promise.resolve(evaluateTurn(data,ctx,state,seed))
+  if(typeof Worker==='undefined')return Promise.reject(Error('此環境無法隔離正則運算'))
   return new Promise((resolve,reject)=>{
     const worker=new Worker(new URL('./world-engine.js',import.meta.url),{type:'module'})
     function stop(){clearTimeout(timer);worker.terminate()}
-    const timer=setTimeout(()=>{stop();reject(Error('正則運算逾時，請簡化規則'))},800)
+    const timer=setTimeout(()=>{stop();reject(Error(regex?'正則運算逾時，請簡化規則':'世界書檢索逾時'))},regex?800:1800)
     worker.onmessage=ev=>{stop();resolve(ev.data)}
-    worker.onerror=()=>{stop();reject(Error('無法執行正則測試'))}
-    worker.postMessage([data,ctx,state,seed])
+    worker.onerror=worker.onmessageerror=()=>{stop();reject(Error('無法執行世界書檢索'))}
+    try{worker.postMessage([data,ctx,state,seed,semantic])}
+    catch(error){stop();reject(error)}
   })
 }
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope)
-  self.onmessage=ev=>self.postMessage(evaluateTurn(...ev.data))
+  self.onmessage=async ev=>{
+    const [data,ctx,state,seed,semantic]=ev.data
+    if(semantic)await import('./vecmem.js')
+    self.postMessage(evaluateTurn(data,ctx,state,seed))
+  }
 
 // 僅供單次除錯預覽。使用本機概念向量，不讀取記憶索引或改變觸發結果。
 export function semanticScores(rows,entries,messages,vectors){

@@ -94,3 +94,41 @@ assert.equal(recordHits(Array(201).fill(history[0]),[],'turn-2').length,200)
   ctx.messages[1].text='STAR'
   assert.deepEqual(ids(select(data,ctx)),['case','source','short'])
 }
+
+// No cross-book recursive links. Identical group labels in unrelated books
+// cannot suppress a valid hit, and a stale sticky counter cannot bypass a gate.
+{
+  const data={books:[
+    {id:'left',chapter:1,enabled:true,conversation:'one',entries:[{...A,group:'scene'},B]},
+    {id:'right',enabled:true,entries:[entry('leak','劇院'),entry('local','星港',{group:'scene'})]}
+  ]}
+  const ctx={character:'speaker',conversation:'one',messages:[{source:'使用者',text:'星港'}]}
+  assert.deepEqual(ids(select(data,ctx)),['a','b','local'])
+  assert.deepEqual(ids(select(data,{...ctx,conversation:'two'},{b:{left:5}})),['local'])
+  assert.deepEqual(ids(run([{...A,chapter:2}],'星港',{chapter:'invalid'})),[])
+  assert.deepEqual(ids(run([{...A,chapter:'invalid'}],'星港',{chapter:7})),[])
+}
+{
+  const {createRequire}=await import('node:module')
+  const vectors=createRequire(import.meta.url)('../../os/vecmem.js')
+  const old=globalThis.YWVecMem
+  const calls=[]
+  globalThis.YWVecMem={...vectors,embedLocal(text){calls.push(text);return vectors.embedLocal(text)}}
+  try{
+    const dog=entry('dog','小狗',{semantic:true,content:'草地上的足印',chapter:1})
+    const book={chapter:1}
+    assert.deepEqual(ids(run([dog],'狗狗',book)),['dog'])
+    assert.ok(calls.includes('小狗') && calls.includes('狗狗') && !calls.includes(dog.content))
+    assert.deepEqual(ids(run([dog],'星球',book)),[])
+    for(const opts of [{semantic:false},{threshold:95},{exclude:'狗狗'},{source:'AI'},{sensitive:true},{regex:true},{secondary:'太空'}])
+      assert.deepEqual(ids(run([{...dog,...opts}],'狗狗',book)),[])
+    calls.length=0
+    assert.deepEqual(ids(run([dog],'狗狗',{chapter:0})),[])
+    assert.deepEqual(ids(run([dog],'狗狗',{...book,character:'other'})),[])
+    assert.equal(calls.length,0)
+  }finally{
+    if(old)globalThis.YWVecMem=old
+    else delete globalThis.YWVecMem
+  }
+}
+console.log('跨書遞迴隔離、對話範圍、異常章節、語義門檻與排除規則通過')

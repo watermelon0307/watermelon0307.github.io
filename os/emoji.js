@@ -103,17 +103,38 @@
       if (node.parentNode) node.parentNode.replaceChild(frag, node);
     });
   }
-  function paintAll(root) {
-    var list = root.querySelectorAll('.xp-bub, .xp-card, .stkm');
-    for (var i = 0; i < list.length; i++) paintNode(list[i]);
-  }
   function paintOn(root) {
     if (!WE || !root || root.__wemiOn) return;
     root.__wemiOn = true;
-    var busy = false;
-    function go() { if (busy) return; busy = true; requestAnimationFrame(function () { busy = false; try { paintAll(root); } catch (e) { /* 略過 */ } }); }
-    new MutationObserver(go).observe(root, { childList: true, subtree: true, characterData: true });
-    go();
+    const selector = '.xp-bub,.xp-card,.stkm', dirty = new Set();
+    let queued = false;
+    function schedule() {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () {
+        queued = false;
+        const todo = [...dirty];
+        dirty.clear();
+        for (const el of todo) if (root.contains(el) && el.textContent.includes('[')) paintNode(el);
+      });
+    }
+    function check(node) {
+      if (!node.textContent?.includes('[')) return;
+      const element = node.nodeType === 1 ? node : node.parentElement;
+      if (!element) return;
+      const owner = element.closest(selector);
+      if (owner) dirty.add(owner);
+      else if (element.firstElementChild) element.querySelectorAll(selector).forEach(el => dirty.add(el));
+    }
+    new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === 'characterData') check(record.target);
+        else for (const node of record.addedNodes) check(node);
+      }
+      if (dirty.size) schedule();
+    }).observe(root, { childList: true, subtree: true, characterData: true });
+    check(root);
+    if (dirty.size) schedule();
   }
 
   W.adapt('Main', function (inst) {

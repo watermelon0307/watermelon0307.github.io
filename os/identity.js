@@ -1637,7 +1637,14 @@
   });
   // 在別的畫面登入、登出、切換：跟著更新
   window.addEventListener('storage', function (e) { if (e.key === 'yowen_supabase_auth_v1') { if (online()) sync(); else render(); } });
-  if (I && typeof I.on === 'function') I.on(function () { scheduleRender(false); });
+  if (I && typeof I.on === 'function') {
+    const subscribe=()=>I.on(()=>scheduleRender(false));
+    if(WOS?.bindHost) WOS.bindHost(subscribe);
+    else {
+      const release=subscribe();
+      window.addEventListener('pagehide',()=>release?.(),{once:true});
+    }
+  }
 
   // ---------------------------------------------------------------- 開始
   R = parse(location.hash);

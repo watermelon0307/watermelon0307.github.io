@@ -4,11 +4,11 @@ import { DirtyScheduler } from './materials/scheduler.mjs';
 import { AdaptiveQuality, selectInitialQuality } from './materials/quality.mjs';
 import { SVGDisplacementAdapter } from './materials/svg-adapter.mjs';
 export class GlassRuntime {
-  constructor(canvas, provider, { onStatus = () => {}, quality = null, svgAdapter = null, preserveDrawingBuffer = false } = {}) {
+  constructor(canvas, provider, { onStatus = () => {}, beforeRender = null, quality = null, svgAdapter = null, preserveDrawingBuffer = false } = {}) {
     this.canvas = canvas; this.provider = provider; this.onStatus = onStatus; this.surfaces = new Map(); this.nextId = 1; this.frame = null; this.frameRevision = -1; this.disposed = false;
     this.quality = quality || new AdaptiveQuality({ initial: selectInitialQuality({ deviceMemory: navigator.deviceMemory || 4, hardwareConcurrency: navigator.hardwareConcurrency || 4, reducedTransparency: matchMedia('(prefers-reduced-transparency: reduce)').matches }) });
     this.svg = svgAdapter || new SVGDisplacementAdapter(); this.renderer = null; this.rendererError = null;
-    this.scheduler = new DirtyScheduler(reasons => this.render(reasons)); this.initializeRenderer();
+    this.scheduler = new DirtyScheduler(reasons => { beforeRender?.(reasons); this.render(reasons); }); this.initializeRenderer();
   }
   initializeRenderer() {
     try {
@@ -25,7 +25,7 @@ export class GlassRuntime {
     if (typeof IntersectionObserver === 'undefined' || !surface.target.addEventListener) return;
     surface.observer = new IntersectionObserver(entries => { surface.visible = entries[0]?.isIntersecting !== false; this.scheduler.invalidate('intersection'); }, { rootMargin: '80px' }); surface.observer.observe(surface.target);
   }
-  update(id, patch) { const surface = this.surfaces.get(id); if (!surface) return false; surface.material = { ...surface.material, ...patch }; if (surface.rendererId) this.renderer?.update(surface.rendererId, surface.material); this.scheduler.invalidate('material'); return true; }
+  update(id, patch, { schedule = true } = {}) { const surface = this.surfaces.get(id); if (!surface) return false; surface.material = { ...surface.material, ...patch }; if (surface.rendererId) this.renderer?.update(surface.rendererId, surface.material); if (schedule) this.scheduler.invalidate('material'); return true; }
   unregister(id) { const surface = this.surfaces.get(id); if (!surface) return; surface.observer?.disconnect(); if (surface.rendererId) this.renderer?.unregister(surface.rendererId); this.svg.remove(surface.target); surface.target.removeAttribute?.('data-glass-backend'); this.surfaces.delete(id); this.scheduler.invalidate('surface-remove'); }
   setQuality(level) { this.quality.setLevel(level, 'user'); this.scheduler.invalidate('quality'); }
   invalidateScene(reason = 'scene') { this.provider.invalidate(reason); this.scheduler.invalidate(reason); }
@@ -54,8 +54,12 @@ export class GlassRuntime {
     if (this.disposed) return null;
     const started = performance.now(), webglCount = this.prepareBackends(); let stats = { backend: webglCount ? 'webgl' : this.quality.level === 'Safe' ? 'solid' : 'css', drawn: 0, uploadCount: this.renderer?.textureUploadCount || 0 };
     try {
+      // Safe and CSS modes still use the visible 2D backdrop.
+      if ((webglCount || this.provider.kind === 'owned-scene') && (!this.frame || this.frameRevision !== this.provider.revision)) {
+        this.frame = this.provider.capture();
+        this.frameRevision = this.provider.revision;
+      }
       if (webglCount) {
-        if (!this.frame || this.frameRevision !== this.provider.revision) { this.frame = this.provider.capture(); this.frameRevision = this.provider.revision; }
         stats = this.renderer.render(this.frame, { width: innerWidth, height: innerHeight, dpr: devicePixelRatio || 1, qualityScale: this.quality.settings.scale, blurQuality: this.quality.settings.blurQuality });
         stats = { ...stats, backend: 'webgl', sampling: this.frame.kind };
       } else this.applyFallbacks(this.quality.level === 'Safe' ? 'safe-quality' : 'backend-unavailable');

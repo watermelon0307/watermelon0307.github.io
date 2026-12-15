@@ -3105,7 +3105,7 @@
       case 'newer': hideNewer(); show(v.idx + 1); break;
       case 'l2dask': l2dAsk(); break;
       case 'saymore': setMode('input'); setTimeout(function () { try { v.ta.focus(); } catch (e) { /* 略過 */ } }, 60); break;
-      case 'stop': W.api('/api/generation/stop', { body: {} }).then(function (r) { toast(r && r.stopped ? '已停止，這次回覆到這裡' : '已經回完了'); }).catch(function () { toast('停不下來，請再試一次'); }); break;
+      case 'stop': W.api('/api/generation/stop', { body: { conversationId: v.conv } }).then(function (r) { toast(r && r.stopped ? '已停止，這次回覆到這裡' : '已經回完了'); }).catch(function () { toast('停不下來，請再試一次'); }); break;
       case 'vtoggle': setVoice(!voiceOn()); break;
       case 'voice': { var l = v.lines[v.idx]; unlockAudio(); if (v.voice && v.voice.line === l) stopVoice(v); else if (l) speak(l, l.kind === 'say' ? v.pages[v.page] : null); break; }
       case 'money': { var lm = v.lines[v.idx]; if (lm && !v.src.openMoney(lm.m)) toast('到一般聊天裡就能打開'); break; }

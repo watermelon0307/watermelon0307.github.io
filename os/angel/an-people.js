@@ -18,15 +18,17 @@
   AN.openProfile = function (id) {
     if (!id) return;
     var box = AN.panel({ title: '個人頁', aside: true, key: 'acc:' + id, body: AN.skel(2) });
+    let revision=0;
     function load() {
+      const current=++revision;
       return AN.api('/api/an/account/' + encodeURIComponent(id)).then(function (a) {
-        if (!box.isConnected) return;
+        if (!box.isConnected || current!==revision) return;
         AN.remember(a.feed);
         var me = a.id === 'me', blocked = a.block === 'block', muted = a.block === 'mute';
         var h = '<section class="an-prof"><div class="an-prof-h">' + AN.av(a, 72) + '<div style="min-width:0"><h3>' + esc(a.name) + AN.badge(a) + '</h3><div class="an-sub">' + esc(a.handle) + (a.tag ? '<span aria-hidden="true">·</span>' + esc(a.tag) : '') + (a.gone ? '<span aria-hidden="true">·</span>已停用' : '') + '</div></div></div>';
         if (a.bio) h += '<p class="an-bio">' + esc(a.bio) + '</p>';
         if (a.interests && a.interests.length) h += '<div class="an-chips">' + a.interests.map(function (x) { return '<span class="an-chip">' + esc(x) + '</span>'; }).join('') + '</div>';
-        h += '<div class="an-stats"><div><b>' + a.posts + '</b><small>貼文</small></div><div><b>' + a.followers + '</b><small>追蹤者</small></div><div><b>' + a.following + '</b><small>追蹤中</small></div></div>';
+        h += '<div class="an-stats"><div><b>' + a.posts + '</b><small>貼文</small></div><div><b data-followers>' + a.followers + '</b><small>追蹤者</small></div><div><b>' + a.following + '</b><small>追蹤中</small></div></div>';
         if (!me) {
           h += '<div class="an-btns">' + (blocked ? '<button type="button" class="an-btn ghost sm" data-op="none">解除封鎖</button>' :
             '<button type="button" class="an-btn sm' + (a.followed ? ' ghost' : '') + '" data-op="follow" aria-pressed="' + a.followed + '">' + (a.followed ? '已追蹤' : '追蹤') + '</button>' +
@@ -59,18 +61,46 @@
         }
         h += '<section><div class="an-sec"><h2>貼文</h2></div>' + (blocked ? '<p class="an-hint">封鎖中，不顯示貼文。</p>' : a.feed.length ? AN.listHTML(a.feed) : '<p class="an-hint">還沒有貼文。</p>') + '</section>';
         box.innerHTML = h;
+        const follow=box.querySelector('[data-op=follow]'), count=box.querySelector('[data-followers]');
+        let target=!!a.followed, pending=false;
+        function paintFollow() {
+          if (current!==revision || !follow) return;
+          follow.setAttribute('aria-pressed',String(target));
+          follow.setAttribute('aria-busy',String(pending));
+          follow.classList.toggle('ghost',target);
+          follow.textContent=target?'已追蹤':'追蹤';
+          if (count) count.textContent=String(Math.max(0,a.followers + Number(target) - Number(a.followed)));
+        }
+        async function setFollow() {
+          target=!target;
+          if (pending) return paintFollow();
+          pending=true; paintFollow();
+          try {
+            while (target!==a.followed && current===revision) {
+              const on=target;
+              const result=await AN.api('/api/an/follow',{target:a.id,on});
+              if (result?.follow!==on) throw new Error('沒有收到追蹤確認');
+              a.followers=Math.max(0,a.followers+(on?1:-1));
+              a.followed=on;
+              paintFollow();
+            }
+            if (current===revision && box.isConnected) AN.toast(target?'已追蹤 '+a.name:'已取消追蹤');
+            if (AN.S.tab==='follow') AN.reload(true);
+          } catch(e) {
+            target=a.followed;
+            if (current===revision && box.isConnected) AN.toast(AN.why(e));
+          } finally { pending=false; paintFollow(); }
+        }
         box.querySelectorAll('[data-op]').forEach(function (b) {
           b.addEventListener('click', function () {
             var op = b.getAttribute('data-op');
             if (op === 'follow') {
-              var on = !a.followed; b.disabled = true;
-              AN.api('/api/an/follow', { target: a.id, on: on }).then(function () { AN.toast(on ? '已追蹤 ' + a.name : '已取消追蹤'); return load(); })
-                .catch(function (e) { b.disabled = false; AN.toast('沒有成功：' + AN.why(e)); });
+              setFollow();
             } else AN.setBlock(a, op).then(function (ok) { if (ok && box.isConnected) load(); });
           });
         });
       }).catch(function (e) {
-        if (!box.isConnected) return;
+        if (!box.isConnected || current!==revision) return;
         box.innerHTML = AN.fail(e, 'retry-acc');
         var r = box.querySelector('[data-a="retry-acc"]');
         if (r) r.addEventListener('click', function (ev) { ev.stopPropagation(); box.innerHTML = AN.skel(2); load(); });

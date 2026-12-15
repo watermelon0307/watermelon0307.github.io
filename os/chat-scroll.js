@@ -28,10 +28,76 @@
       '.yw-newmsg:active{transform:scale(.96)}.yw-newmsg:focus-visible{outline:2px solid #8FB8FF;outline-offset:2px}' +
       '@keyframes ywNmIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
       '@media (prefers-reduced-motion:reduce){.yw-newmsg{animation:none}}';
-    // 先量出真實尺寸再允許瀏覽器跳過離屏內容，保留引用跳轉與頁內搜尋的 DOM。
+    // 補舊訊息時不需要讓整頁氣泡一起重新播放 pop。
+    st.textContent += '#msglist>.in:nth-last-child(n+6){animation:none}';
+    // 先量出真實尺寸。很遠的列卸載氣泡、按鈕和媒體，留下等高且可搜尋的文字。
+    st.textContent += '#msglist>.cr-row[data-window-mid]{height:var(--row-h);width:var(--row-w);flex:none;overflow:hidden}'+
+      '#msglist>.cr-row[data-window-mid]>span{pointer-events:none;opacity:0;white-space:pre-wrap}';
     st.textContent += '#msglist[data-long-chat] > .cr-row[data-row-size]:not(.cr-typing){'+
       'flex-shrink:0;content-visibility:auto;contain-intrinsic-size:var(--row-w) var(--row-h);overflow-clip-margin:48px}';
     document.head.appendChild(st);
+  }
+
+  // One observer per scroller. Reuse the real row measurements from makeStick,
+  // and always keep the focused control, a selection or an active player mounted.
+  const windows = new WeakMap(), rowRecords = new WeakMap();
+  function watchRow(node, change) {
+    const box = node?.parentElement;
+    if (box?.id !== 'msglist' || !window.IntersectionObserver || !window.ResizeObserver ||
+        !window.MutationObserver) return;
+    let observer = windows.get(box);
+    if (!observer) {
+      const rows = new Set();
+      const io = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          const rec = rowRecords.get(entry.target);
+          if (!rec) continue;
+          rec.outside = !entry.isIntersecting;
+          rec.refresh();
+        }
+      }, { root:box, rootMargin:'1950px 0px' });
+      let active = false;
+      const toggle = () => {
+        const enabled = box.hasAttribute('data-long-chat');
+        if (active === enabled) return;
+        active = enabled;
+        if (active) for (const row of rows) io.observe(row);
+        else {
+          io.disconnect();
+          for (const row of rows) rowRecords.get(row)?.refresh();
+        }
+      };
+      const mo = new MutationObserver(toggle);
+      mo.observe(box,{attributes:true,attributeFilter:['data-long-chat']});
+      observer = { rows, io, mo, get active(){return active;} };
+      windows.set(box,observer);
+      toggle();
+    }
+    let collapsed = false;
+    const rec = { outside:false, refresh() {
+      const off = observer.active && rec.outside && !!node.dataset.rowSize;
+      if (off === collapsed) return;
+      if (off) {
+        const selection = window.getSelection();
+        if (node.contains(document.activeElement) || (!selection?.isCollapsed && selection?.containsNode(node,true)) ||
+            node.querySelector('audio,video,.xp-playing,.xp-play,.xo-sel,[aria-busy=true]')) return;
+      }
+      collapsed = off;
+      change(off);
+    }};
+    rowRecords.set(node,rec);
+    observer.rows.add(node);
+    if (observer.active) observer.io.observe(node);
+    return () => {
+      observer.io.unobserve(node);
+      rowRecords.delete(node);
+      observer.rows.delete(node);
+      if (!observer.rows.size) {
+        observer.io.disconnect();
+        observer.mo.disconnect();
+        windows.delete(box);
+      }
+    };
   }
 
   /**
@@ -71,7 +137,7 @@
       host.appendChild(btn);
       return btn;
     }
-    function paint() {
+    function paint(scrolling) {
       var el = box, show = false;
       if (el && el.isConnected && active() && !stick) show = unseen > 0 || gapOf(el) > el.clientHeight * 0.8;
       var b = show ? ensureBtn() : btn;
@@ -80,6 +146,7 @@
         var t = unseen > 0 ? (unseen > 99 ? '99+' : unseen) + ' 則新訊息' : '回到最新';
         if (t !== btnLast) { btnLast = t; btnTxt.textContent = t; b.setAttribute('aria-label', unseen > 0 ? '有 ' + unseen + ' 則新訊息，回到最新' : '回到最新的訊息'); }
         b.classList.toggle('has', unseen > 0);
+        if (scrolling && !b.hidden && btnBottom !== -1) return;
         // 放在訊息區的右下角（輸入列、表情面板、鍵盤高度不同時跟著動）；畫面有縮放時換回設計稿的 px
         try {
           var hr = btnHost.getBoundingClientRect(), br = el.getBoundingClientRect(), k = (hr.height / btnHost.offsetHeight) || 1;
@@ -131,7 +198,7 @@
       if (g <= NEAR) { if (!stick || unseen) dbg('回到最新'); stick = true; unseen = 0; }
       else if (up && byUser && Date.now() > progUntil) { if (stick) dbg('往上看舊訊息（離最新 ' + Math.round(g) + 'px）'); stick = false; }
       else if (stick) soon(false);
-      paint();
+      paint(true);
     }
     function onDown() { touching = true; lastInput = Date.now(); }
     function onUp() { if (!touching) return; touching = false; lastInput = Date.now(); if (stick) soon(false); }
@@ -150,6 +217,7 @@
         target.style.setProperty('--row-w', width + 'px');
         target.style.setProperty('--row-h', height + 'px');
         target.dataset.rowSize = size;
+        rowRecords.get(target)?.refresh();
       }
     }
     let watched = new WeakSet();
@@ -230,6 +298,7 @@
       follow: function () { soon(false); },
       added: function (n) { n = Math.max(0, n | 0); if (!stick && n) { unseen += n; dbg('看舊訊息中，新訊息 ' + unseen); } soon(false); },
       release: function () { wantForce = false; stick = false; paint(); },
+      atLatest: function () { return stick; },
       state: function () { var el = cur(); return { stick: stick, unseen: unseen, gap: el ? Math.round(gapOf(el)) : null }; }
     };
   }
@@ -245,6 +314,14 @@
     var root = W.root();
     if (!root) return;
     inst.__cscroll = true;
+    inst.__watchChatRow = watchRow;
+    // Input-to-next-frame (includes event queuing). Never record input contents.
+    root.addEventListener('input', ev=>{
+      if (ev.target?.id !== 'draft' || document.hidden) return;
+      requestAnimationFrame(()=>{
+        try { window.top.WarmthFluid?.note('input',performance.now()-ev.timeStamp); } catch {}
+      });
+    },true);
     function inChat() { var s = inst.state || {}; return s.view === 'chat'; }
     var S = makeStick({ name: '聊天捲動', find: function () { return document.getElementById('msglist'); }, host: function () { return W.root(); }, active: inChat });
 
@@ -293,13 +370,18 @@
     function threadLen() { var s = inst.state || {}; return ((s.threads || {})[s.who] || []).length; }
     function mark() {
       var el = listEl(), f = el && firstMsg(el);
-      older.anchor = f ? { who:inst.state.who, el: el, id: f.getAttribute('data-xmid'), y: f.getBoundingClientRect().top - el.getBoundingClientRect().top } : null;
+      older.anchor = f ? { node:f, who:inst.state.who, el: el, id: f.getAttribute('data-xmid'), y: f.getBoundingClientRect().top - el.getBoundingClientRect().top } : null;
     }
     function settle() {
       var a = older.anchor; if (!a) return;
       var el = listEl(); if (inst.state.who !== a.who || el !== a.el) { older.anchor = null; return; }
-      var f = null, l = el.querySelectorAll('[data-xmid]');
-      for (var i = 0; i < l.length; i++) { if (l[i].getAttribute('data-xmid') === a.id && l[i].getClientRects().length) { f = l[i]; break; } }
+      var f = a.node;
+      if (!f || !f.isConnected || f.getAttribute('data-xmid') !== a.id) {
+        f = null;
+        for (var node of el.querySelectorAll('[data-xmid]')) {
+          if (node.getAttribute('data-xmid') === a.id && node.getClientRects().length) { f = node; a.node = node; break; }
+        }
+      }
       if (!f) return;
       var d = (f.getBoundingClientRect().top - el.getBoundingClientRect().top - a.y) / scaleOf(el);
       if (Math.abs(d) >= 1) el.scrollTop += d;
@@ -337,7 +419,7 @@
     function wantOlder(retry) {
       var el = listEl(), s = inst.state || {};
       if (!el || older.busy || !inChat() || !inst.__loadOlder) return;
-      if (!retry && (S.state().stick || inst.__threadStatus?.(s.who)==='older')) return;
+      if (!retry && (S.atLatest() || inst.__threadStatus?.(s.who)==='older')) return;
       if (!retry && el.scrollTop > Math.max(700, el.clientHeight * 1.5)) return;
       if (inst.__olderEnd && inst.__olderEnd(s.who)) {
         if (el.scrollTop < 4 && endShown !== s.who) { endShown = s.who; showTip('end', '已經是最早的訊息'); }
@@ -370,13 +452,13 @@
       older.trimT = setTimeout(function () {
         if (older.busy || !inst.__trimThread || threadLen() < TRIM_AT || busyUi()) return;
         var s = inst.state || {};
-        if (inChat() && !S.state().stick) return;   // 還在看舊的：不收
+        if (inChat() && !S.atLatest()) return;   // 還在看舊的：不收
         inst.__trimThread(s.who, KEEP);
       }, 900);
     }
     document.addEventListener('scroll', function (e) {
       if (!e.target || e.target.id !== 'msglist') return;
-      if (S.state().stick) wantTrim(); else { clearTimeout(older.trimT); wantOlder(); }
+      if (S.atLatest()) wantTrim(); else { clearTimeout(older.trimT); wantOlder(); }
     }, true);
     var oCdu2 = inst.componentDidUpdate, lastWho = (inst.state || {}).who, lastView = (inst.state || {}).view;
     inst.componentDidUpdate = function () {

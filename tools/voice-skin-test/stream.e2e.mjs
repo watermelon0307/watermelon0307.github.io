@@ -35,9 +35,23 @@ try {
     sessionStorage.setItem('warmth.intro.session','1');
     const original = window.fetch;
     window.calls = [];
+    window.retryProbe = {rate:0,fail:0,stt:0};
     window.fetch = async (url, init) => {
       if (!String(url).startsWith('https://api.elevenlabs.io/')) return original(url,init);
+      if (String(url).includes('/speech-to-text')) {
+        retryProbe.stt++;
+        return new Promise((ok,fail) => {
+          init.signal?.addEventListener('abort',()=>{ retryProbe.cancelled=true; fail(new DOMException('Aborted','AbortError')); });
+        });
+      }
       const req = {url, text:JSON.parse(init.body).text, aborted:false};
+      if (req.text.includes('限流測試')) {
+        retryProbe.rate++;
+        return new Response('{}',{status:429,headers:{'retry-after':'60'}});
+      }
+      if (req.text.includes('中途斷網測試')) {
+        retryProbe.fail++; throw new TypeError('offline');
+      }
       calls.push(req);
       init.signal?.addEventListener('abort',()=>{req.aborted=true});
       return new Response(new ReadableStream({
@@ -194,4 +208,24 @@ try {
   });
   assert.deepEqual(changes,[0,true,true]);
   console.log('音樂膠囊 100 次進度更新零重寫，換歌、暫停與停止正常');
+  const rate = await page.evaluate(async () => {
+    const post = text => fetch('/api/tts',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({text,fast:true,voice:{provider:'elevenlabs',voiceId:'testVoiceId'}})});
+    const one = await post('限流測試');
+    const two = await post('中途斷網測試');
+    return [one.status, one.headers.get('x-yw-retry'), one.headers.get('retry-after'), two.status, retryProbe.rate, retryProbe.fail];
+  });
+  assert.deepEqual(rate,[429,'handled','60',502,1,1]);
+  await page.evaluate(() => {
+    const data = new FormData(); data.append('file',new File([new Uint8Array(2200)],'test.wav',{type:'audio/wav'}));
+    const ctl = window.asrController = new AbortController();
+    window.asrResult = fetch('/api/stt',{method:'POST',body:data,signal:ctl.signal}).then(r=>r.status,e=>e.name);
+  });
+  await page.waitForFunction(()=>retryProbe.stt===1,null,{timeout:4000});
+  await page.evaluate(()=>asrController.abort());
+  await page.waitForFunction(()=>retryProbe.cancelled,null,{timeout:4000});
+  assert.ok([499,'AbortError'].includes(await page.evaluate(()=>asrResult)));
+  assert.equal(await page.evaluate(()=>retryProbe.stt),1);
+  assert.deepEqual(errors,[]);
+  console.log('限流只處理一次、斷網不重送、關閉麥克風後中止上游聽寫通過');
 } finally { await browser.close(); srv.close(); }

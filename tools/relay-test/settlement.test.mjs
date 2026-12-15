@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const code=readFileSync(new URL('../../yw-official.js',import.meta.url),'utf8');
+const paid=[],notices=[],streams=[];
+let owner='a',requests=0;
+const ctx=vm.createContext({
+  URL,Request,Response,TextDecoder,TransformStream,AbortController,Headers,
+  location:new URL('https://warmth.test/'),navigator:{userAgent:'test'},
+  setTimeout(){},setInterval(){},addEventListener(){},document:{addEventListener(){}},
+  YOWEN_AUTH_CONFIG:{supabaseUrl:'https://warmth.test'},
+  YWLen:{paid:(...args)=>paid.push(args)},
+  WarmthOS:{toast:t=>notices.push(t)},
+  localStorage:{
+    getItem:k=>k==='yowen_supabase_auth_v1'?JSON.stringify({access_token:'token-'+owner,user:{id:owner}}):null,
+    setItem(){}
+  },
+  async fetch(input){
+    const url=new URL(input.url||input);
+    if(url.pathname.endsWith('/quota')){
+      requests++;
+      return Response.json({limits:{chat:100},used:{chat:3},tier:owner});
+    }
+    const headers={'content-type':'text/event-stream','x-warmth-cat':url.searchParams.get('cat'),
+      'x-warmth-used':'10','x-warmth-limit':'50','x-warmth-cost':'5'};
+    if(url.searchParams.has('coins'))headers['x-warmth-rc']='100';
+    else headers['x-warmth-settle']='1';
+    return new Response(new ReadableStream({start(c){streams.push(tail=>{
+      const buf=new TextEncoder().encode(tail);
+      for (const byte of buf) c.enqueue(Uint8Array.of(byte));
+      c.close();
+    });}}),{headers});
+  }
+});
+ctx.window=ctx;
+vm.runInContext(code,ctx);
+const api=ctx.YWOfficial;
+const chat=async q=>ctx.fetch(api.base+'/v1/chat/completions?cat='+q,{method:'POST',body:'{}'});
+await Promise.all(Array.from({length:20},()=>api.quota()));
+assert.equal(requests,1);
+const earlier=await chat('chat'),later=await chat('adv');
+streams.shift()(': warmth-pts 1 4 day\n\n');
+await earlier.text();
+assert.equal(api.usage.cat,'adv');
+assert.equal(api.usage.used,10);
+streams.shift()(': warmth-pts 2 3 day\n\n');
+await later.text();
+assert.equal(api.usage.used,7);
+assert.equal(api.usage.cost,2);
+const coin=await chat('chat&coins=1');
+streams.shift()('data: {"text":"春風 : warmth-rc 999 888"}\n\n: warmth-rc 45 955\n\n');
+await coin.text();
+assert.deepEqual(paid,[[45,955]]);
+const pending=await chat('chat&coins=1');
+streams.shift()('data: {"text":"春風 : warmth-rc 999 888"}\n\n: warmth-pending\n\n');
+await pending.text();
+assert.equal(paid.length,1);
+assert.equal(notices.length,1);
+const stale=await chat('chat&coins=1');
+owner='b';
+assert.equal((await api.quota()).tier,'b');
+streams.shift()(': warmth-rc 100 900\n\n');
+await stale.text();
+assert.equal(paid.length,1);
+assert.equal(api.usage,null);
+console.log('✓ 並行額度查詢合併、跨帳號與逆序結算、分片 SSE、結算未確認');

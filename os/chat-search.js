@@ -37,5 +37,5 @@
       submit();
     });
   }
-  window.WarmthSearch = {fold, mark, bind};
+  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, bind};
 })();

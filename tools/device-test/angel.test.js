@@ -218,6 +218,92 @@ module.exports = async function (t) {
     t.eq(cnt(D.db, 'SELECT COUNT(*) n FROM an_reacts WHERE post = ?', hurt.id) + cnt(D.db, "SELECT COUNT(*) n FROM an_comments WHERE post = ? AND gen = 'ai'", hurt.id), 0, '那則貼文不會被按讚，也不拿去給角色接話');
   }
 
+  t.section('社交動態穩定分頁、權限與重送');
+  {
+    const D = mkD();
+    A.sync(D);
+    const put = (id, author, vis, time) => D.db.run(
+      "INSERT INTO an_posts(id,author,kind,text,gen,basis,vis,created_at) VALUES(?,?,'post',?,'ai','{}',?,?)",
+      id,author,id,vis,time);
+    for (let i=0;i<53;i++) put('visible-'+i,'c_b','public',T0-2);
+    for (let i=0;i<95;i++) put('hidden-'+i,'c_a','public',T0-1);
+    A.block(D,'c_a','mute');
+    A.follow(D,'c_b',true);
+    const h=A.home(D,{tab:'follow'});
+    t.eq(h.feed.length,20,'先篩選再取前二十則，略過九十五則未追蹤與靜音貼文');
+    const got=h.feed.map(p=>p.id);
+    let page=h;
+    for(let i=0;page.more && i<5;i++) {
+      page=A.feed(D,{tab:'follow',before:page.more,beforeId:page.moreId});
+      got.push(...page.posts.map(p=>p.id));
+    }
+    t.eq(got.length,53,'跨三頁不漏同毫秒的貼文');
+    t.ok(new Set(got).size===53 && got.every(id=>id.startsWith('visible-')),'每則可見貼文恰好讀取一次');
+    t.ok(!page.more && !page.moreId,'最後一頁停在正確位置');
+    t.eq(A.feed(D,{before:T0-2}).posts.length,0,'原有單一時間戳記游標仍採嚴格小於');
+    put('private','c_b','private',T0);
+    t.ok(A.react(D,'private','like',true).error && A.comment(D,'private',{text:'留言'}).error &&
+      A.write(D,{text:'引用',quote:'private'}).error,'私有貼文不能被不可見的帳號引用、按讚、留言');
+    const quote=A.write(D,{text:'本週展覽',quote:'visible-1'}).id;
+    A.react(D,'visible-1','like',true);
+    A.react(D,'visible-1','like',true);
+    t.eq(cnt(D.db,"SELECT COUNT(*) n FROM an_log WHERE actor='me' AND act='like'"),1,'重送同一個讚只記一次活動');
+    A.block(D,'c_b','block');
+    t.ok(A.post(D,quote).quote.gone && A.feed(D,{}).posts.find(p=>p.id===quote).quote.gone,'封鎖後首頁及詳細頁都隱藏先前引用的原文');
+    const input={text:'週末讀書會',title:'讀書會',event:true,operationId:'warmth_test_post_123'};
+    const first=A.write(D,input), retry=A.write(D,input);
+    t.ok(first.id && retry.duplicate && first.id===retry.id,'同一份草稿安全重試');
+    t.eq(cnt(D.db,'SELECT COUNT(*) n FROM an_events WHERE ref=?',first.id),1,'重送不重複建立活動');
+    t.eq(A.write(D,{...input,text:'其他內容'}).status,409,'相同操作編號的不同內容被拒絕');
+  }
+
+  t.section('跨入口的貼文權限、過期與非同步回應');
+  {
+    const D=mkD(); A.sync(D);
+    const mine=A.write(D,{text:'只留在日記裡',vis:'private'}).id;
+    const quote=A.write(D,{text:'日記的註解',vis:'public',quote:mine}).id;
+    t.eq(A.post(D,quote).vis,'private','引用不能放寬可見範圍');
+    t.ok(A.write(D,{text:'不要公開',vis:'private',event:true}).error,'不能把私密草稿逕自改成活動');
+    t.ok(A.write(D,{text:'失效',quote:mine,event:true}).error,'公開活動不可夾帶私人引用');
+    t.eq(A.events(D).length,0,'不留下失敗的活動');
+    const input={text:'這則回覆只收一次',operationId:'1e00e3342a139af6'};
+    const first=A.comment(D,mine,input);
+    t.ok(first.id && A.comment(D,mine,input).duplicate && A.post(D,mine).thread.length===1,'相同留言重送只寫一次');
+    t.eq(A.comment(D,mine,{...input,text:'其他文字'}).status,409,'修改過的內容不能沿用已確認的識別碼');
+    const insert=(id,kind,vis,expiry=null)=>D.db.run("INSERT INTO an_posts(id,author,kind,text,gen,vis,created_at,expires_at) VALUES(?,'c_a',?,?,'ai',?,?,?)",id,kind,id,vis,T0-1,expiry);
+    insert('friends','post','friends');
+    A.follow(D,'c_a',true);
+    t.ok(A.post(D,'friends') && A.react(D,'friends','fav',true).faved,'互相追蹤時可見');
+    A.follow(D,'c_a',false);
+    t.ok(!A.post(D,'friends') && !A.favs(D).some(p=>p.id==='friends') && !A.feed(D,{}).posts.some(p=>p.id==='friends'),'取消追蹤後個人頁、收藏與首頁套用同一規則');
+    t.ok(A.follow(D,'c_a',false).duplicate,'重複取消不重複寫入活動');
+    insert('expires','story','public',T0+10);
+    t.eq(A.stories(D)[0].items[0].expires,T0+10,'限時動態回傳實際有效期限');
+    D.set(T0+10);
+    t.ok(!A.post(D,'expires') && !A.stories(D).length && A.comment(D,'expires',{text:'回覆'}).error,'到期後直接網址和留言同樣失效');
+    const ev=A.write(D,{text:'河畔寫生活動',event:true,vis:'public'});
+    await A.tick(D);
+    t.ok(A.events(D).some(e=>e.id===ev.event),'已發布活動可讀');
+    A.remove(D,ev.id);
+    t.ok(!A.events(D).some(e=>e.id===ev.event) && !A.feed(D,{}).posts.some(p=>p.event===ev.event)
+      && !A.ctxFor(D.db,'c_a',D.now()).includes('河畔寫生活動'),'刪除活動後不再顯示新聞、活動與聊天資訊');
+  }
+  {
+    const llm=mkLlm(), stream=llm.stream;
+    const D=mkD({llm}); A.sync(D);
+    const id=A.write(D,{text:'週末到山上散步',vis:'public'}).id;
+    llm.stream=async req=>{const answer=await stream(req); A.remove(D,id); return answer;};
+    await A.tick(D);
+    t.ok(llm.calls.length && /週末到山上散步/.test(llm.calls[0].system),'確實有模型工作讀到這則貼文');
+    t.eq(cnt(D.db,'SELECT COUNT(*) n FROM an_comments WHERE post=?',id),0,'貼文撤回後晚到的回應不寫入');
+    const ctl=new AbortController();
+    let stopped=false;
+    const interrupted=mkD({llm:{stream(req){req.signal.addEventListener('abort',()=>{stopped=true;});ctl.abort();return new Promise(()=>{});}}});
+    A.write(interrupted,{text:'公園裡的花',vis:'public'});
+    const result=await A.tick(interrupted,{signal:ctl.signal,timeout:3000});
+    t.ok(stopped && result.ai===0,'取消背景工作中止上游模型，沒有遲到的動態');
+  }
+
   t.section('封鎖與靜音');
   {
     const D = mkD();

@@ -219,12 +219,39 @@
   function setEnabled(cid, on) { if (!on) { cancelBuild(cid); delete LAST[cid]; delete queue[cid]; } var o = ls(ONK) || {}; o.off = o.off || {}; if (on) delete o.off[cid]; else o.off[cid] = 1; ls(ONK, o); }
 
   /* ================= 頁內後端 ================= */
-  var APP = null;
+  var APP = null, detachApp, pruneTimer;
+  // A generation invalidates searches and index writes started before a privacy
+  // or ownership change. The application's own IndexedDB namespace stays intact.
+  const revisions = new Map();
+  const revision = cid => revisions.get(cid) || 0;
+  function invalidateSearch(cid) {
+    revisions.set(cid,revision(cid)+1);
+    for (const task of embeddingJobs) if (task.cid===cid) task.controller.abort();
+  }
   function attach(app) {
     if (!app || APP === app) return;
+    if (APP) {
+      if (typeof detachApp === 'function') detachApp();
+      clearTimeout(pruneTimer);
+      clearTimeout(qT);
+      W.WarmthFluid?.tasks?.cancelOwner(APP);
+      for (const job of embeddingJobs) job.controller.abort();
+      for (const id of Object.keys(building)) cancelBuild(id);
+      queue = Object.create(null);
+      CACHE = Object.create(null);
+      cachedCharacters.clear();
+      pendingQueries.clear();
+      revisions.clear();
+      LAST = Object.create(null);
+      GRP = Object.create(null);
+      HOLD = Object.create(null);
+      syncing = Object.create(null);
+      if (dbp) dbp.then(d=>d.close(),()=>{});
+      dbp = null;
+    }
     APP = app;
-    try { app.bus && app.bus.subscribe(onBus); } catch (e) { /* 略過 */ }
-    setTimeout(function () { prune().catch(function () {}); }, 8000);
+    try { detachApp = app.bus?.subscribe(onBus); } catch { detachApp = null; }
+    pruneTimer = setTimeout(function () { if (app===APP) prune().catch(function () {}); }, 8000);
   }
   // 開機後整理一次：角色、訊息、記憶已經不在的（例如清除全部資料、還原備份、在別處刪掉的），索引也拿掉
   function prune() {
@@ -367,11 +394,17 @@
     return { ok: true, base: base, key: p.apiKey, model: model, sig: sig, name: p.name };
   }
   function markBad(sig, why, hard) { var b = ls(BADK) || {}; b[sig] = { at: now(), why: str(why).slice(0, 60), hard: !!hard }; ls(BADK, b); }
-  function embedApi(conf, texts, ms) {
+  const embeddingJobs = new Set();
+  function embedApi(conf, texts, ms, cid, signal) {
     var f = (W && W.ywFx) || (W && W.fetch && W.fetch.bind(W));
     if (!f) return Promise.reject(new Error('沒有網路功能'));
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = null;
-    var run = f(conf.base + '/embeddings', { method: 'POST', signal: ctl ? ctl.signal : undefined, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + conf.key }, body: JSON.stringify({ model: conf.model, input: texts }) })
+    if (signal?.aborted) return Promise.reject(signal.reason || new Error('已取消'));
+    const job = {cid,controller:ctl};
+    const cancel = () => ctl?.abort();
+    if (ctl) embeddingJobs.add(job);
+    signal?.addEventListener('abort',cancel,{once:true});
+    var run = Promise.resolve().then(()=>f(conf.base + '/embeddings', { method: 'POST', signal: ctl ? ctl.signal : undefined, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + conf.key }, body: JSON.stringify({ model: conf.model, input: texts }) }))
       .then(function (r) {
         return r.text().then(function (t) {
           var j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
@@ -380,14 +413,29 @@
             markBad(conf.sig, why, r.status === 404 || r.status === 400 || r.status === 401 || r.status === 403 || r.status === 405 || r.ok);
             throw new Error(why);
           }
-          var out = new Array(texts.length);
-          j.data.forEach(function (d, i) { var ix = typeof d.index === 'number' ? d.index : i; if (Array.isArray(d.embedding)) out[ix] = unit(Float32Array.from(d.embedding)); });
-          if (out.some(function (x) { return !x; })) { markBad(conf.sig, '回應少了向量', true); throw new Error('回應少了向量'); }
+          // Array.prototype.some skips holes. Reject partial, duplicate and
+          // inconsistent embeddings instead of attaching one source to another.
+          const out = new Array(texts.length).fill(null);
+          let dims, invalid = j.data.length!==texts.length;
+          for (let i=0;i<j.data.length && !invalid;i++) {
+            const d=j.data[i], ix=d?.index ?? i, v=d?.embedding;
+            if (!Number.isSafeInteger(ix) || ix<0 || ix>=out.length || out[ix] || !Array.isArray(v) ||
+                !v.length || (dims && v.length!==dims) || !v.every(Number.isFinite)) { invalid=true; break; }
+            dims=v.length;
+            out[ix]=unit(Float32Array.from(v));
+          }
+          if (invalid || out.some(x=>!x)) { markBad(conf.sig, '向量格式錯誤', true); throw new Error('向量格式錯誤'); }
           return out;
         });
       }, function (e) { if (!(e && e.name === 'AbortError')) markBad(conf.sig, '連不上', false); throw e; });
-    if (!ms) return run;
-    return Promise.race([run, new Promise(function (_, no) { tm = setTimeout(function () { try { ctl && ctl.abort(); } catch (e) { /* 略過 */ } no(new Error('逾時')); }, ms); })]).then(function (x) { clearTimeout(tm); return x; }, function (e) { clearTimeout(tm); throw e; });
+    if (ms) run = Promise.race([run,new Promise((_,reject)=>{
+      tm=setTimeout(()=>{cancel();reject(new Error('逾時'));},ms);
+    })]);
+    return run.finally(()=>{
+      clearTimeout(tm);
+      embeddingJobs.delete(job);
+      signal?.removeEventListener('abort',cancel);
+    });
   }
   function source(cid) {
     var c = apiConf(cid);
@@ -418,8 +466,22 @@
       });
     });
   }
-  var CACHE = {};   // 角色 id → Promise<Map(k → 紀錄)>
+  var CACHE = Object.create(null);   // 角色 id → Promise<Map(k → 紀錄)>
+  const cachedCharacters = new Set();
+  function touch(cid) {
+    cachedCharacters.delete(cid);
+    cachedCharacters.add(cid);
+    // Only secondary indexes are evicted. SQL is authoritative. Never interrupt a build.
+    if (cachedCharacters.size <= 6) return;
+    for (const old of cachedCharacters) {
+      if (old===cid || building[old] || syncing[old] || queue[old]) continue;
+      cachedCharacters.delete(old);
+      delete CACHE[old];
+      if (cachedCharacters.size<=6) break;
+    }
+  }
   function load(cid) {
+    touch(cid);
     if (CACHE[cid]) return CACHE[cid];
     CACHE[cid] = tx('readonly', function (s) { return s.index('cid').getAll(cid); }).then(function (rows) {
       var m = new Map(); (rows || []).forEach(function (r) { m.set(r.k, r); }); return m;
@@ -453,7 +515,15 @@
     function step(i) {
       if (i >= need.length || (valid && !valid()) || HOLD[cid] || !allowed(cid) || apiConf(cid).sig !== conf.sig) return Promise.resolve(done);
       var part = need.slice(i, i + B);
-      return embedApi(conf, part.map(function (r) { return r.text; }), 30000).then(function (vs) {
+      const tasks = W.WarmthFluid?.tasks;
+      const request = signal => {
+        if ((valid && !valid()) || HOLD[cid] || !allowed(cid) || apiConf(cid).sig !== conf.sig)
+          throw new Error('索引設定已變更');
+        return embedApi(conf,part.map(r=>r.text),30000,cid,signal);
+      };
+      const embedding = tasks ? tasks.run(request,{owner:APP,priority:onStep?2:5,disposable:!onStep,timeout:60000})
+        : Promise.resolve().then(()=>request());
+      return embedding.then(function (vs) {
         // 等待雲端計算期間可能已編輯、刪除或重建，舊向量不能把過期資料寫回。
         return load(cid).then(function (m) {
           if ((valid && !valid()) || HOLD[cid] || !allowed(cid) || apiConf(cid).sig !== conf.sig) return;
@@ -472,11 +542,14 @@
   /* ================= 記憶條目：和記憶表對齊 ================= */
   // 不在了的一律拿掉；新的只在開著、而且不是剛按過「清除」的時候補進來
   // （按了「清除」之後，記憶館只是看看不會又自己長回來；下一次聊天、搜尋或重建才會再收）
-  var syncing = {}, HOLD = {};
+  var syncing = Object.create(null), HOLD = Object.create(null);
   function syncMem(cid, force) {
     if (force) delete HOLD[cid];
     if (syncing[cid]) return syncing[cid];
+    const session=APP, version=revision(cid), pool=syncing;
+    const valid=()=>APP===session && revision(cid)===version && !HOLD[cid];
     syncing[cid] = Promise.all([load(cid), activeMems(cid)]).then(function (r) {
+      if (!valid()) return {added:0,dropped:0};
       var m = r[0], mems = r[1], want = {}, add2 = [], drop = [];
       var ok2 = allowed(cid) && !HOLD[cid];
       mems.forEach(function (x) {
@@ -488,16 +561,16 @@
         else if (old.imp !== x.importance) { old.imp = x.importance; add2.push(old); }
       });
       m.forEach(function (v, k) { if (v.type === 'mem' && !want[k]) drop.push(k); });
-      return delKeys(cid, drop).then(function () { return putAll(cid, add2); }).then(function () {
-        if (add2.length) fillApi(cid, add2.filter(function (x) { return !x.av; })).catch(function () {});
+      return delKeys(cid, drop).then(function () { return putAll(cid, add2,valid); }).then(function () {
+        if (add2.length && valid()) fillApi(cid, add2.filter(function (x) { return !x.av; }),null,valid).catch(function () {});
         return { added: add2.length, dropped: drop.length };
       });
-    }).then(function (x) { delete syncing[cid]; return x; }, function (e) { delete syncing[cid]; throw e; });
+    }).finally(()=>{delete pool[cid]});
     return syncing[cid];
   }
 
   /* ================= 新訊息自動建索引（頁內後端的事件） ================= */
-  var queue = {}, qT = null;
+  var queue = Object.create(null), qT = null;
   function convOwner(convId) {
     var c = q1('SELECT type, members FROM conversations WHERE id = ?', convId);
     if (!c || c.type !== 'direct') return null;
@@ -514,6 +587,8 @@
     if (!ev || !ev.type) return;
     try {
       if (ev.type === 'message' || ev.type === 'message_update') {
+        // A stream checkpoint is a recovery copy. Only index the final event.
+        if (ev.generation) return;
         var m = ev.message; if (!m || !m.id) return;
         convOwners(m.conversationId).forEach(function (cid) {
           if (m.sender !== 'user' && m.sender !== cid) return;
@@ -526,7 +601,7 @@
           clearTimeout(qT); qT = setTimeout(flush, 1500);
         });
       } else if (ev.type === 'messages_removed') {
-        if (!Array.isArray(ev.ids)) return;
+        if (!Array.isArray(ev.ids) || !ev.ids.length) return;
         convOwners(ev.conversationId).forEach(function (c2) {
           cancelBuild(c2);
           invalidateNote(c2, ev.ids);
@@ -537,10 +612,11 @@
     } catch (e) { /* 建索引失敗不影響聊天 */ }
   }
   function flush() {
-    var q = queue; queue = {};
+    var q = queue; queue = Object.create(null);
     Object.keys(q).forEach(function (cid) {
       var recs = Object.keys(q[cid]).map(function (k) { return q[cid][k]; });
-      putAll(cid, recs).then(function () { return fillApi(cid, recs); }).catch(function () {});
+      const app=APP, rev=revision(cid), valid=()=>APP===app && revision(cid)===rev;
+      putAll(cid, recs,valid).then(function () { return fillApi(cid, recs,null,valid); }).catch(function () {});
     });
   }
 
@@ -584,7 +660,7 @@
       return tx('readwrite', function (s) {
         var rq = s.index('cid').openKeyCursor(IDBKeyRange.only(cid));
         rq.onsuccess = function () { var cu = rq.result; if (!cu) return; s.delete(cu.primaryKey); cu.continue(); };
-      }).catch(function () {}).then(function () { return n; });
+      }).then(function () { return n; });
     });
   }
   function count(cid) {
@@ -603,6 +679,7 @@
   // 每個角色只保留一個重建要求，跨角色最多同時兩個。取消後立即容許重新排隊。
   var building = Object.create(null), waiting = [], running = 0;
   function cancelBuild(cid) {
+    invalidateSearch(cid);
     var job = building[cid];
     if (!job) return;
     delete building[cid];
@@ -697,6 +774,7 @@
       if (types.indexOf(r.type) < 0) return;
       if (ex && (ex[r.id] || ex[r.k])) return;
       if (opt.before && r.type === 'msg' && r.at >= opt.before) return;
+      if (r.type === 'msg' && ((opt.after && r.at<=opt.after) || (opt.conversation && r.conv!==opt.conversation))) return;
       var s, rel, via;
       if (opt.aq && r.av && r.as === opt.sig && r.av.length === opt.aq.length) { s = cos(opt.aq, r.av); rel = (s - TA) / (1 - TA); via = 'api'; }
       else { s = cos(opt.lq, r.lv); rel = (s - TL) / (1 - TL); via = 'local'; }
@@ -736,26 +814,38 @@
     });
     return delKeys(cid, gone).then(function () { return ok3; });
   }
-  var qCache = {};
-  function queryApi(conf, text, ms) {
-    var k = conf.sig + '|' + text;
-    if (qCache[k]) return Promise.resolve(qCache[k]);
-    return embedApi(conf, [text], ms).then(function (v) { qCache = {}; qCache[k] = v[0]; return v[0]; });
+  // Do not retain a plaintext search after it settles or share it across
+  // characters. Explicitly cancellable searches own their request.
+  const pendingQueries = new Map();
+  function queryApi(cid,conf,text,ms,signal) {
+    const run=()=>embedApi(conf,[text],ms,cid,signal).then(v=>v[0]);
+    if (signal) return run();
+    const key=JSON.stringify([cid,revision(cid),conf.sig,text,ms]);
+    if (pendingQueries.has(key)) return pendingQueries.get(key);
+    const p=run().finally(()=>{if(pendingQueries.get(key)===p)pendingQueries.delete(key)});
+    pendingQueries.set(key,p);
+    return p;
   }
   // search(cid, '使用者這句', { recent: '最近幾句', limit, types, exclude: { id: 1 }, before: 時間, timeout })
   // → [{ type, id, text, at, conv, sender, score, via }]
   function search(cid, q, opt) {
     opt = opt || {}; cid = String(cid || ''); q = str(q).trim().slice(0, 500);
-    if (!cid || !q) return Promise.resolve([]);
-    return syncMem(cid, true).catch(function () {}).then(function () { return load(cid); }).then(function (m) {
+    const app=APP, rev=revision(cid);
+    const active=()=>APP===app && !opt.signal?.aborted && rev===revision(cid) && !HOLD[cid] && allowed(cid);
+    if (!cid || !q || !active()) return Promise.resolve([]);
+    return syncMem(cid,false).catch(function () {}).then(()=>active()?load(cid):null).then(function (m) {
+      if (!m || !active()) return [];
       var list = Array.from(m.values()), conf = apiConf(cid);
       var lq = mix(q, opt.recent ? str(opt.recent).slice(-400) : '');
       var hasApi = conf.ok && list.some(function (r) { return r.as === conf.sig; });
-      var aqP = hasApi ? queryApi(conf, opt.recent ? q + '\n' + str(opt.recent).slice(-300) : q, opt.timeout || 2500).catch(function () { return null; }) : Promise.resolve(null);
+      var aqP = hasApi && secretOk(q) ? queryApi(cid, conf, opt.recent ? q + '\n' + str(opt.recent).slice(-300) : q, opt.timeout || 2500, opt.signal).catch(function () { return null; }) : Promise.resolve(null);
       return aqP.then(function (aq) {
-        var hits = rankRecs(list, { lq: lq, aq: aq, sig: conf.sig, types: opt.types, exclude: opt.exclude, limit: (opt.limit || 5) + 3, before: opt.before, strict: !!opt.strict, qtext: q });
+        if (!active()) return [];
+        if (aq && apiConf(cid).sig!==conf.sig) aq=null;
+        var hits = rankRecs(list, { lq: lq, aq: aq, sig: conf.sig, types: opt.types, exclude: opt.exclude, limit: (opt.limit || 5) + 3, before: opt.before, after:opt.after, conversation:opt.conversation, strict: !!opt.strict, qtext: q });
         return stillThere(cid, hits);
       }).then(function (hits) {
+        if (!active()) return [];
         return hits.slice(0, opt.limit || 5).map(function (h) { var r = h.r; return { type: r.type, id: r.id, text: r.text, at: r.at, conv: r.conv, sender: r.sender, score: h.score, via: h.via }; });
       });
     });
@@ -772,33 +862,33 @@
   }
   function cut(s, n) { var a = Array.from(str(s)); return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); }
   // 訊息前後那一句（你問的、TA 回的），讓舊對話讀得懂
-  function neighbor(h, cid) {
+  function neighbor(h, cid, seal) {
     if (!APP || h.type !== 'msg' || !h.conv) return null;
     var live = " AND deleted_at IS NULL AND kind IN ('text','voice','action') AND (turn_id IS NULL OR variant = (SELECT active_variant FROM turns WHERE turns.id = messages.turn_id))";
     var r = h.sender === 'user'
       ? q1('SELECT id, sender, kind, content, meta FROM messages WHERE conversation_id = ? AND created_at > ? AND sender = ?' + live + ' ORDER BY created_at LIMIT 1', h.conv, h.at, cid)
-      : q1("SELECT id, sender, kind, content, meta FROM messages WHERE conversation_id = ? AND created_at < ? AND sender = 'user'" + live + ' ORDER BY created_at DESC LIMIT 1', h.conv, h.at);
+      : q1("SELECT id, sender, kind, content, meta FROM messages WHERE conversation_id = ? AND created_at < ? AND created_at > ? AND sender = 'user'" + live + ' ORDER BY created_at DESC LIMIT 1', h.conv, h.at, seal || 0);
     var t = r ? msgText(r) : null;
     return t ? { id: String(r.id), sender: r.sender, text: t } : null;
   }
-  var GRP = {};
+  var GRP = Object.create(null);
   function grpConv(id) {
     if (!APP || !id) return false;
     if (!(id in GRP)) { var c = q1('SELECT type FROM conversations WHERE id = ?', id); GRP[id] = !!(c && c.type === 'group'); }
     return GRP[id];
   }
   // used：已經寫進去的訊息 id（一問一答兩句都被找到時，只寫一行）
-  function line(h, cid, used) {
+  function line(h, cid, used, seal) {
     if (h.type === 'mem') return '- ' + when(h.at) + ' 記得：' + cut(h.text, 110);
     if (used && used[h.id]) return '';
     var who = function (s) { return s === 'user' ? '對方說' : '你說'; };
-    var nb = neighbor(h, cid), a = who(h.sender) + '「' + cut(h.text, 70) + '」';
+    var nb = neighbor(h, cid, seal), a = who(h.sender) + '「' + cut(h.text, 70) + '」';
     if (nb) a = h.sender === 'user' ? a + '，你回「' + cut(nb.text, 50) + '」' : '對方說「' + cut(nb.text, 50) + '」，' + a;
     if (used) { used[h.id] = 1; if (nb) used[nb.id] = 1; }
     return '- ' + when(h.at) + (grpConv(h.conv) ? ' 在群聊裡聊過：' : ' 聊過：') + a;
   }
   // 最近一次聊天時想起了什麼（記憶館顯示給你看，只放在記憶體裡）
-  var LAST = {};
+  var LAST = Object.create(null);
   function invalidateNote(cid, ids) {
     var note = LAST[cid];
     if (note && ids.some(function (id) { return note.sources.indexOf(String(id)) >= 0; })) delete LAST[cid];
@@ -811,7 +901,9 @@
     try {
       attach(app);
       var cid = ch && ch.id ? String(ch.id) : '';
-      if (!cid || !conv || conv.type !== 'direct' || !allowed(cid)) return Promise.resolve('');
+      if (!cid || !conv || conv.type !== 'direct' || !allowed(cid) || HOLD[cid]) return Promise.resolve('');
+      const seal=Number(conv.settings?.sealAt)||0, rev=revision(cid);
+      const controller=typeof AbortController==='function' ? new AbortController() : null;
       hist = Array.isArray(hist) ? hist : [];
       var last = null;
       for (var i = hist.length - 1; i >= 0; i--) if (hist[i] && hist[i].sender === 'user' && msgText(hist[i])) { last = hist[i]; break; }
@@ -830,7 +922,7 @@
         });
       }
       var timer, expired = false;
-      var work = kwP.then(function () { return search(cid, msgText(last), { recent: recent, limit: 5, exclude: ex, before: oldest || undefined, timeout: 2200, strict: true }); }).then(function (hits) {
+      var work = kwP.then(function () { return search(cid, msgText(last), { recent: recent, limit: 5, exclude: ex, before: oldest || undefined, after:seal, conversation:conv.id, signal:controller?.signal, timeout: 2200, strict: true }); }).then(function (hits) {
         // 已經在最近對話裡出現過的就不再塞
         hits = hits.filter(function (h) {
           var nd = normDup(h.text).slice(0, 24);
@@ -838,18 +930,20 @@
         });
         var lines = [], used = 0, BUD = opt.chars || 460, done = {};
         for (var j = 0; j < hits.length && lines.length < 3; j++) {
-          var l = line(hits[j], cid, done);
+          var l = line(hits[j], cid, done,seal);
           if (!l || used + l.length > BUD) continue;
           done[hits[j].id] = 1; lines.push(l); used += l.length;
         }
-        if (!allowed(cid) || HOLD[cid] || expired) return '';
+        if (APP!==app || revision(cid)!==rev || !allowed(cid) || HOLD[cid] || expired) return '';
         done[last.id] = 1;
-        LAST[cid] = { at: now(), query: msgText(last), lines: lines.slice(), sources: Object.keys(done) };
+        const snapshot = LAST[cid] = { at: now(), query: msgText(last), lines: lines.slice(), sources: Object.keys(done) };
+        opt.onReady?.(() => APP===app && snapshot===LAST[cid] && revision(cid)===rev &&
+          allowed(cid) && !HOLD[cid] && !expired && (Number(conv.settings?.sealAt)||0)===seal);
         if (!lines.length) return '';
         return '\n\n【隱約想起的舊事】下面是從很久以前的對話和記憶裡，跟現在聊的事意思相近的片段（不一定用得上）。適合時自然地帶到就好：不要逐條覆述、不要說你在翻紀錄，記不清的不要硬說。\n' + lines.join('\n');
       });
       return Promise.race([work, new Promise(function (ok) {
-        timer = setTimeout(function () { expired = true; ok(''); }, opt.timeout || 2800);
+        timer = setTimeout(function () { expired = true; controller?.abort(); ok(''); }, opt.timeout || 2800);
       })]).catch(function () { return ''; }).finally(function () { clearTimeout(timer); });
     } catch (e) { return Promise.resolve(''); }
   }
@@ -858,11 +952,14 @@
     v: 1, D: D, TL: TL, TA: TA,
     attach: attach, note: note, forget: forget, forgetMemories: forgetMemories, clear: clear,
     enabled: enabled, setEnabled: setEnabled, allowed: allowed, cfg: cfg, setCfg: setCfg, source: source,
-    count: count, pending: pending, rebuild: rebuild, building: isBuilding, search: search, sync: syncMem, lastNote: lastNote, prune: prune,
+    count: count, pending: pending, rebuild: rebuild, cancel: cancelBuild, building: isBuilding, search: search, sync: syncMem, lastNote: lastNote, prune: prune,
     embedLocal: embedLocal, cos: cos, mix: mix, feats: feats, rankRecs: rankRecs, shares: shares,
     _app: function () { return APP; }
   };
   if (typeof module === 'object' && module.exports) module.exports = api2;
+  // World Studio workers have no application or storage handle.
+  if (!W && typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope)
+    self.YWVecMem = Object.freeze({embedLocal,cos,shares});
   if (W) {
     W.YWVecMem = api2;
     // index.app.js 可能比這支早開機：它會把後端物件留在 YWVecMemApp

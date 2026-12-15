@@ -17,12 +17,33 @@
     }).join('');
     AN.main.setAttribute('aria-labelledby', 'an-tab-' + S.tab);
   }
+  // Keep one fragment per timeline while the user visits another tab. No
+  // subscriptions or animation run on a detached fragment.
+  const saved=new Map();
+  AN.invalidateTabs=()=>saved.clear();
+  function timeline(tab){return tab==='feed' || tab==='follow';}
   function setTab(t) {
     if (!TABS.some(function (x) { return x[0] === t; })) return;
+    if(t===S.tab) { AN.main.scrollTo({top:0,behavior:AN.reduce()?'auto':'smooth'}); return; }
+    ++seq;
+    AN.stopFeed();
+    if(timeline(S.tab) && AN.main.querySelector(':scope > .an-list')) {
+      const top=AN.main.scrollTop, fragment=document.createDocumentFragment();
+      fragment.append(...AN.main.childNodes);
+      saved.set(S.tab,{fragment,top,stamp:Date.now()});
+    }
     S.tab = t;
     try { sessionStorage.setItem('an:tab', t); } catch (e) { /* 略過 */ }
     nav.querySelectorAll('[role="tab"]').forEach(function (b) { var on = b.getAttribute('data-tab') === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
     AN.main.setAttribute('aria-labelledby', 'an-tab-' + t);
+    const prior=saved.get(t);
+    saved.delete(t);
+    if(prior && Date.now()-prior.stamp<300000){
+      AN.main.replaceChildren(prior.fragment);
+      AN.main.scrollTop=prior.top;
+      AN.watchFeed(true);
+      return;
+    }
     AN.main.scrollTop = 0;
     render(t);
   }
@@ -36,19 +57,21 @@
   });
 
   // ---------- 畫內容：先畫在畫面外，畫好才換上（不閃、切太快時只留最後一次） ----------
-  var seq = 0;
+  var seq = 0, homeSeq=0;
   function refreshHome() {
+    const id=++homeSeq;
     return AN.api('/api/an/home').then(function (h) {
+      if(id!==homeSeq) return h;
       S.home = h; S.cfg = h.cfg; S.me = h.me; S.unread = h.unread; S.model = h.model; S.quiet = h.quiet; S.accounts = h.accounts;
       chrome();
       return h;
     });
   }
-  function render(tab, quiet) {
+  function render(tab, quiet, initialHome) {
     var my = ++seq, el = AN.main, tmp = document.createElement('div'), top = el.scrollTop;
     if (!quiet || !el.firstChild) el.innerHTML = AN.skel(3);
-    var p = tab === 'feed' ? refreshHome().then(function (h) { AN.renderFeed(tmp, h, 'feed'); })
-      : tab === 'follow' ? AN.api('/api/an/feed?tab=follow').then(function (r) { AN.renderFeed(tmp, { feed: r.posts, more: r.more, accounts: S.accounts }, 'follow'); })
+    var p = tab === 'feed' ? (initialHome?Promise.resolve(initialHome):refreshHome()).then(function (h) { if(my===seq) AN.renderFeed(tmp, h, 'feed'); })
+      : tab === 'follow' ? AN.api('/api/an/feed?tab=follow').then(function (r) { if(my===seq) AN.renderFeed(tmp, { feed: r.posts, more: r.more, moreId:r.moreId, accounts: S.accounts }, 'follow'); })
       : tab === 'comm' ? AN.renderComms(tmp)
       : tab === 'events' ? AN.renderEvents(tmp)
       : AN.renderPeople(tmp);
@@ -56,6 +79,9 @@
       if (my !== seq) return;
       el.replaceChildren.apply(el, Array.prototype.slice.call(tmp.childNodes));
       if (quiet) el.scrollTop = top;
+      AN.watchFeed(true);
+      AN.pruneFeed(Array.from(saved.values(),value=>value.fragment));
+      return true;
     }).catch(function (e) {
       if (my !== seq) return;
       if (quiet && el.firstChild && !el.querySelector('.an-skel, .an-state')) { AN.toast('沒有更新成功：' + AN.why(e)); return; }
@@ -63,11 +89,13 @@
     });
   }
   AN.reload = function (quiet) {
+    saved.clear();
+    const tab=S.tab, current=seq;
     var p = S.tab === 'feed' ? Promise.resolve() : refreshHome().catch(noop);
-    return p.then(function () { return render(S.tab, quiet); });
+    return p.then(function () { if(current===seq && tab===S.tab) return render(tab, quiet); });
   };
   AN.on('reload', function () { render(S.tab); });
-  AN.on('fresh', function () { render(S.tab, true).then(function () { AN.main.scrollTo({ top: 0, behavior: AN.reduce() ? 'auto' : 'smooth' }); }); });
+  AN.on('fresh', function () { render(S.tab, true).then(function (ok) { if(ok) AN.main.scrollTo({ top: 0, behavior: AN.reduce() ? 'auto' : 'smooth' }); }); });
 
   // ---------- 狀態、橫幅、未讀 ----------
   function chrome() {
@@ -94,31 +122,47 @@
     fab.hidden = !AN.LIVE;
   }
   AN.onUnread = chrome;
-  AN.onCfg = function () { chrome(); refreshHome().then(function () { if (S.tab === 'feed') render('feed', true); }).catch(noop); };
+  AN.onCfg = function () { chrome(); planTick(); if(S.tab==='feed') render('feed',true); else refreshHome().catch(noop); };
   AN.on('model', function () { try { W.go('Settings'); } catch (e) { AN.toast('到餘溫的「設定」裡選一個模型'); } });
   window.addEventListener('online', function () { chrome(); tick(); });
   window.addEventListener('offline', chrome);
 
   // ---------- 背景更新 ----------
-  var lastTick = 0;
+  var lastTick = 0, tickTimer;
+  function active(){return !document.hidden && !document.documentElement.matches('.wos-parked,.wos-covered');}
   function tick(o) {
-    if (!AN.LIVE || S.ticking || document.hidden) return Promise.resolve(null);
+    if (!AN.LIVE || S.ticking || !active()) return Promise.resolve(null);
     S.ticking = true; lastTick = Date.now(); chrome();
-    return AN.api('/api/an/tick', o || {}).then(function (r) {
+    const tasks=window.WarmthFluid?.tasks;
+    const execute=signal=>active() && (o?.force || S.cfg?.freq!=='off')
+      ? AN.api('/api/an/tick',o || {},'POST',signal) : null;
+    const promise=tasks ? tasks.run(execute,{owner:document,key:'angel-tick',priority:o?.force ? 2 : 4,
+      timeout:120000,disposable:!o?.force}) : Promise.resolve().then(()=>execute());
+    return promise.then(function (r) {
+      if (!r || !active()) return null;
       S.tickErr = null; S.lastTick = r;
       var changed = r && (r.made || r.stories || r.likes || r.ai || r.news);
-      if (!changed) return refreshHome().catch(noop).then(function () { return r; });
+      if (!changed) return r;
       // 正在往下看時不要把內容換掉：顯示「有新動態」讓使用者自己點
       if (S.tab === 'feed' && AN.main.scrollTop > 160 && !AN.sheetOpen()) {
         if (!AN.main.querySelector('.an-new')) AN.main.insertAdjacentHTML('afterbegin', '<button type="button" class="an-new" data-a="fresh">有新動態</button>');
         return refreshHome().catch(noop).then(function () { return r; });
       }
       return AN.reload(true).then(function () { return r; });
-    }).catch(function (e) { S.tickErr = e; return null; }).then(function (r) { S.ticking = false; S.firstTick = false; chrome(); return r; });
+    }).catch(function (e) { if(e.name!=='AbortError') S.tickErr = e; return null; }).then(function (r) { S.ticking = false; S.firstTick = false; chrome(); return r; });
   }
   AN.on('tick', function () { S.tickErr = null; tick({ force: true }); });
-  setInterval(function () { if (!document.hidden && Date.now() - lastTick > 5 * 6e4) tick(); }, 6e4);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && lastTick && Date.now() - lastTick > 5 * 6e4) tick(); });
+  function planTick() {
+    clearTimeout(tickTimer);
+    if(!active() || !AN.LIVE || !S.home || S.cfg?.freq==='off') return;
+    const delay=lastTick ? Math.max(250,300000-(Date.now()-lastTick)) : 600;
+    tickTimer=setTimeout(()=>{ if(active()) tick().finally(planTick); },delay);
+  }
+  for(const type of ['visibilitychange','wos:shown','wos:uncovered','wos:hidden','wos:covered']) {
+    document.addEventListener(type,planTick);
+  }
+  window.addEventListener('pagehide',()=>{ clearTimeout(tickTimer); AN.stopFeed(); });
+  window.addEventListener('pageshow',e=>{if(e.persisted){ AN.watchFeed(true); planTick(); }});
 
   // ---------- 返回：先收起最上面的抽屜、側欄，再離開 ----------
   AN.on('back', function () { if (AN.closeSheet()) return; if (AN.closeAside()) return; if (W.back) W.back(); else history.back(); });
@@ -139,11 +183,11 @@
   AN.main.innerHTML = AN.skel(3);
   S.firstTick = true;
   refreshHome().then(function (h) {
-    if (h.seeded) { render(S.tab, true); setTimeout(tick, 600); return; }
+    if (h.seeded) { render(S.tab, true,h); planTick(); return; }
     // 第一次打開：先把角色整理成帳號（不呼叫模型，很快），畫出來，再在背景寫第一批內容
     S.syncing = true; chrome();
     AN.main.innerHTML = '<div class="an-state"><h3>正在建立角色帳號</h3><p>第一次打開：把你的角色、他們之間的關係和興趣整理成帳號，幾秒就好。</p></div>' + AN.skel(2);
-    return AN.api('/api/an/tick', { sync: true, syncOnly: true }).catch(noop).then(function () { S.syncing = false; return render(S.tab, true); }).then(function () { setTimeout(tick, 300); });
+    return AN.api('/api/an/tick', { sync: true, syncOnly: true }).catch(noop).then(function () { S.syncing = false; return render(S.tab, true); }).then(function () { planTick(); });
   }).catch(function (e) {
     AN.main.innerHTML = AN.fail(e, 'reload');
     stat.textContent = '沒有載入成功';

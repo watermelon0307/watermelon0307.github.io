@@ -35,33 +35,65 @@
   var CODE = { MARKET_AUTH: 'login', MARKET_RATE: 'rate', MARKET_TEXT: 'text', MARKET_UNSAFE: 'unsafe', MARKET_FIELD: 'field', MARKET_VALUE: 'field', MARKET_SHAPE: 'field', MARKET_SIZE: 'bad', MARKET_IMAGE: 'bad', MARKET_KIND: 'bad', MARKET_EMPTY: 'bad', MARKET_GONE: 'gone', MARKET_NONE: 'gone', MARKET_DUP: 'dup', MARKET_SELF: 'bad', not_ready: 'not_ready' };
 
   /** opt：{ method, body, auth: 'need'（一定要登入）| 'try'（有登入就帶） } */
-  function req(path, opt) {
+  function owner() {
+    var out = [String((account() || {}).id || '')];
+    try { var idn = top().YWIdn; if (idn) out.push(String(idn.scope || '')); } catch (_) {}
+    return JSON.stringify(out);
+  }
+  async function req(path, opt) {
     opt = opt || {};
-    var c = cfg();
-    if (!c.url) return Promise.reject(fail('nocloud', '這個版本沒有連上餘溫雲端，玩家分享的作品要連上雲端才看得到'));
-    return (opt.noTk ? Promise.resolve('') : token()).then(function (tk) {
+    var c = cfg(), expect = owner(), signal = opt.signal;
+    if (!c.url) throw fail('nocloud', '這個版本沒有連上餘溫雲端，玩家分享的作品要連上雲端才看得到');
+    var ctl = new AbortController(), timedOut = false, end;
+    var stopped = new Promise(function (_, reject) { end = reject; });
+    function abort() {
+      ctl.abort();
+      end(fail(timedOut ? 'timeout' : 'cancelled', timedOut ? '應用市場回應逾時，請稍後再試' : '已取消等候'));
+    }
+    function check() {
+      if (owner() !== expect) throw fail('account', '帳號已切換，請重新載入');
+      if (ctl.signal.aborted) throw fail(timedOut ? 'timeout' : 'cancelled', timedOut ? '應用市場回應逾時，請稍後再試' : '已取消等候');
+    }
+    var timer = setTimeout(function () { timedOut = true; abort(); }, /\/(?:upload|submit)$/.test(path) ? 45000 : 12000);
+    if (signal) signal.addEventListener('abort', abort, { once:true });
+    try {
+      if (signal && signal.aborted) throw fail('cancelled', '已取消等候');
+      var tk = await Promise.race([token(), stopped]), method = opt.method || 'GET';
+      check();
       if (opt.auth === 'need' && !tk) throw fail('login', '要登入餘溫帳號才能這樣做（設定 → 帳號與身分）');
-      var h = { 'Content-Type': 'application/json' };
-      if (tk) h.Authorization = 'Bearer ' + tk;
-      return fetch(c.url + '/functions/v1/llm' + path, { method: opt.method || 'GET', headers: h, body: opt.body === undefined ? undefined : JSON.stringify(opt.body), cache: 'no-store' })
-        .then(function (r) {
-          return r.text().then(function (txt) {
-            var d = null; try { d = txt ? JSON.parse(txt) : null; } catch (e) { d = null; }
-            if (r.ok) return d;
-            var code = d && d.code, msg = String((d && (d.error && d.error.message || d.error)) || '');
-            if (r.status === 401 && tk && opt.auth !== 'need' && (opt.method || 'GET') === 'GET') return req(path, Object.assign({}, opt, { noTk: true }));
-            // 舊版後端（還沒有市場）把不認得的路徑當成要登入：回 401 但沒有 MARKET_AUTH
-            if (r.status === 401 && code !== 'MARKET_AUTH') throw fail('not_ready', '應用市場還沒開通：伺服器還沒有市場的功能（要先更新後端）');
-            if (r.status === 401) throw fail('login', '要登入餘溫帳號才能這樣做（設定 → 帳號與身分）');
-            if (code && CODE[code]) throw fail(CODE[code], msg || '後端回了錯誤');
-            if (r.status === 404 && !code) throw fail('not_ready', '應用市場還沒開通：伺服器還沒有市場的功能（要先更新後端）');
-            if (r.status === 503) throw fail('not_ready', msg || '應用市場還沒開通');
-            if (r.status === 413) throw fail('bad', msg || '內容太大了');
-            if (r.status === 429) throw fail('rate', msg || '太頻繁了，等一下再試');
-            throw fail('error', msg || ('後端出錯了（HTTP ' + r.status + '）'));
-          });
-        }, function () { throw fail('offline', '連不上應用市場，檢查網路後再試一次'); });
-    });
+      for (;;) {
+        var h = { 'Content-Type': 'application/json' };
+        if (tk) h.Authorization = 'Bearer ' + tk;
+        var r = await Promise.race([fetch(c.url + '/functions/v1/llm' + path, { method: method, headers: h, signal:ctl.signal, body: opt.body === undefined ? undefined : JSON.stringify(opt.body), cache: 'no-store' }), stopped]);
+        var txt = await Promise.race([r.text(), stopped]), d = null;
+        check();
+        try { d = txt ? JSON.parse(txt) : null; } catch (_) {}
+        if (r.ok) {
+          if (!d || typeof d !== 'object' || Array.isArray(d) ||
+              (/^\/market\/list\?/.test(path) && !Array.isArray(d.list)) ||
+              (/^\/market\/(?:submit|upload)$/.test(path) && (!Number.isSafeInteger(d.id) || d.id < 1 || !['pending','approved','rejected','hidden'].includes(d.status))))
+            throw fail('invalid', '未取得完整回應，請先確認作品狀態');
+          return d;
+        }
+        var code = d && d.code, msg = String((d && (d.error && d.error.message || d.error)) || '');
+        if (r.status === 401 && tk && opt.auth !== 'need' && method === 'GET') { tk = ''; continue; }
+        if (r.status === 401) throw fail('login', '登入已過期，請到設定重新登入');
+        if (code && CODE[code]) throw fail(CODE[code], msg || '後端回了錯誤');
+        if (r.status === 403) throw fail('forbidden', msg || '這個帳號沒有使用權限');
+        if (r.status === 404 && !code) throw fail('not_ready', '伺服器還沒有這項市場功能，請先更新後端');
+        if (r.status === 503) throw fail('not_ready', msg || '應用市場暫時無法使用');
+        if (r.status === 413) throw fail('bad', msg || '內容太大了');
+        if (r.status === 429) throw fail('rate', msg || '太頻繁了，等一下再試');
+        throw fail('error', msg || ('後端出錯了（HTTP ' + r.status + '）'));
+      }
+    } catch (err) {
+      check();
+      if (err && typeof err.code === 'string') throw err;
+      throw fail('offline','連不上應用市場，檢查網路後再試一次');
+    } finally {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort',abort);
+    }
   }
   function qs(o) {
     var a = [];
@@ -78,32 +110,42 @@
     var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(img, 0, 0, w, h);
     return cv.toDataURL(type, q);
   }
-  function shrink(file, max, limit) {
+  function shrink(file, max, limit, signal) {
     return new Promise(function (res, rej) {
       if (!file || !/^image\//.test(file.type || '')) { rej(fail('bad', '只能選圖片')); return; }
       if (file.size > 20 * 1024 * 1024) { rej(fail('bad', '圖片超過 20MB，換一張小一點的')); return; }
       var url = URL.createObjectURL(file), img = new Image();
+      function release() {
+        if (signal) signal.removeEventListener('abort',abort);
+        img.onload = img.onerror = null;
+        URL.revokeObjectURL(url);
+      }
+      function abort() {
+        release(); img.removeAttribute('src'); rej(fail('cancelled','已取消處理圖片'));
+      }
+      if (signal) { if (signal.aborted) { abort(); return; } signal.addEventListener('abort',abort,{once:true}); }
+      img.decoding='async';
       img.onload = function () {
         try {
           var type = 'image/webp', out = draw(img, max, 0.82, type), q = 0.82, m = max;
           if (!/^data:image\/webp/.test(out)) { type = 'image/jpeg'; out = draw(img, max, 0.82, type); }
           while (out.length > limit && (q > 0.4 || m > 320)) { if (q > 0.4) q -= 0.12; else m = Math.round(m * 0.8); out = draw(img, m, q, type); }
-          URL.revokeObjectURL(url);
+          release();
           if (out.length > limit) { rej(fail('bad', '這張圖太大了，換一張小一點的')); return; }
           res(out);
-        } catch (e) { URL.revokeObjectURL(url); rej(fail('bad', '這張圖讀不出來，換一張試試')); }
+        } catch (e) { release(); rej(fail('bad', '這張圖讀不出來，換一張試試')); }
       };
-      img.onerror = function () { URL.revokeObjectURL(url); rej(fail('bad', '這張圖讀不出來，換一張試試')); };
+      img.onerror = function () { release(); rej(fail('bad', '這張圖讀不出來，換一張試試')); };
       img.src = url;
     });
   }
 
   root.WarmthMarket = {
-    v: 1, account: account, signedIn: signedIn, nick: nick, shrink: shrink,
-    list: function (o) { o = o || {}; return req('/market/list' + qs({ kind: o.kind, sort: o.sort, q: o.q, mine: !!o.mine, offset: o.offset || 0, limit: o.limit || 20 }), { auth: o.mine ? 'need' : 'try' }); },
-    get: function (id) { return req('/market/item' + qs({ id: id }), { auth: 'try' }); },
+    v: 2, owner: owner, account: account, signedIn: signedIn, nick: nick, shrink: shrink,
+    list: function (o) { o = o || {}; return req('/market/list' + qs({ kind: o.kind, sort: o.sort, q: o.q, mine: !!o.mine, offset: o.offset || 0, limit: o.limit || 20 }), { auth: o.mine ? 'need' : 'try', signal: o.signal }); },
+    get: function (id, opt) { return req('/market/item' + qs({ id: id }), { auth:'try', signal:opt && opt.signal }); },
     download: function (id) { return req('/market/download', { method: 'POST', auth: 'try', body: { id: id, d: device() } }); },
-    upload: function (o) { return req('/market/upload', { method: 'POST', auth: 'need', body: Object.assign({ author_name: nick() }, o) }); },
+    upload: function (o, opt) { return req(o.operationId || o.rights || o.previousId ? '/market/submit' : '/market/upload', { method: 'POST', auth: 'need', signal:opt && opt.signal, body: Object.assign({ author_name: nick() }, o) }); },
     like: function (id, on) { return req('/market/like', { method: 'POST', auth: 'need', body: { id: id, on: !!on } }); },
     report: function (o) { return req('/market/report', { method: 'POST', auth: 'need', body: o }); },
     del: function (id) { return req('/market/delete', { method: 'POST', auth: 'need', body: { id: id } }); }

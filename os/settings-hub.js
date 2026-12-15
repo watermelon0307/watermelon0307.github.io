@@ -24,7 +24,7 @@
   ];
   function catN(c) { return T('set.cat.' + c.k, c.n); }
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
-  var BY_ID = { frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
+  var BY_ID = { fluid:'look', frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
     widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
@@ -352,6 +352,28 @@
         card.appendChild(dv); card.appendChild(r);
       }
       move('frames', dress); move('trans', motion); move('fx', motion);
+      if (motion && window.WarmthFluid && !motion.querySelector('[data-wos="fluid"]')) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'row';
+        row.dataset.wos = 'fluid';
+        row.dataset.shKeys = '效能 性能 流暢度 動畫 省電 玻璃 預載 fps hz performance monitor';
+        row.setAttribute('aria-haspopup','dialog');
+        row.innerHTML = '<span class="tile" style="background:linear-gradient(135deg,#786bdb,#4d96d8);color:white">'+
+          icon('M3 18a10 10 0 1 1 18 0M12 14l5-6M5 18h14')+'</span><span style="flex:1;min-width:0"><span class="rt">'+
+          esc(T('fluid.title','性能與流暢度'))+'</span><span class="rs">'+esc(T('fluid.hint','性能模式、目標幀率、即時診斷'))+'</span></span>';
+        row.onclick = async () => {
+          if (row.getAttribute('aria-busy') === 'true') return;
+          row.setAttribute('aria-busy','true');
+          try {
+            const {openPanel} = await import('./fluid-panel.js');
+            if (row.isConnected) openPanel();
+          } catch { W.toast(T('fluid.error','無法載入，請再試一次')); }
+          finally { row.removeAttribute('aria-busy'); }
+        };
+        const dv=document.createElement('div'); dv.className='dv';
+        motion.append(dv,row);
+      }
     }
     var HERO_KEYS = /工作室|外觀|外观|主題|主题|配色|顏色|颜色|桌布|壁紙|壁纸|字體|字体|字型|圖示|图标|icon|鍵盤|键盘|keyboard|聊天室|氣泡|气泡|材質|材质|玻璃|studio|theme/;
     function apply() {
@@ -448,11 +470,11 @@
       var sub = cloudSub(C), el = cloudEl.querySelector('.rs');
       if (el && el.textContent !== sub) el.textContent = sub;
     }
-    var onCloud = function () {
-      if (!sc.isConnected) { try { window.top.removeEventListener('yw-cloud-change', onCloud); } catch (e) { /* 略過 */ } return; }
+    var offCloud, onCloud = function () {
+      if (!sc.isConnected) { try { offCloud?.(); } catch (e) { /* 略過 */ } return; }
       apply();
     };
-    try { window.top.addEventListener('yw-cloud-change', onCloud); } catch (e) { /* 不同源：沒有雲端存檔 */ }
+    try { offCloud=W.listenHost('yw-cloud-change', onCloud); } catch (e) { /* 不同源：沒有雲端存檔 */ }
 
     // ---------- 直接開到某一類（Settings.dc.html#notify；或 warmth.settings.open） ----------
     var ALIAS = { notifications: 'notify', notification: 'notify', dnd: 'notify', sound: 'notify', appearance: 'look', theme: 'look', ui: 'look', cloud: 'account', wallet: 'account', data: 'device', about: 'help' };

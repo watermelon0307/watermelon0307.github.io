@@ -843,7 +843,10 @@
     return !!(h._speech || h._ptr || h._pet.comfort > 0.02 || t - h._lastAct < 2500 || h._hand.busy);
   };
   HP._targetFps = function () {
-    var h = this, want = h._busy() ? h._maxFps : h._idleFps, cap = h._perf.cap;
+    var h = this, busy = h._busy(), want = busy ? h._maxFps : h._idleFps, cap = h._perf.cap;
+    var policy = root.WarmthFluid && root.WarmthFluid.policy;
+    if (policy && policy.lowQuality) want = Math.min(want, busy ? 30 : 15);
+    else if (policy && !policy.motion && !busy) want = Math.min(want, 15);
     return cap ? Math.min(want, cap) : want;
   };
   HP._step = function (dt) {
@@ -1617,6 +1620,7 @@
     doc.addEventListener('wos:covered', h._onCover); doc.addEventListener('wos:uncovered', h._onUncover);
     root.addEventListener('resize', h._onResize);
     root.addEventListener('pagehide', h._onHide);
+    h._onVis();
     if (root.ResizeObserver) { h._ro = new ResizeObserver(h._onResize); h._ro.observe(h.el); }
   };
   /** 離開太久：把顯示記憶體還給系統，回來時再從快取叫回來 */

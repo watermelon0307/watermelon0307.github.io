@@ -127,7 +127,7 @@
       if (op.name === SEARCH) rows = [];
       draw();
       try {
-        var result = interpret(await M.callVia(s, op.name, op.args), op.name, op.args.action);
+        var result = interpret(await M.callVia(s, op.name, op.args, {confirmed:!!confirmed}), op.name, op.args.action);
         log('call', true, 'Spotify · ' + (op.args.action || 'search'));
         if (sid === s.id) {
           if (result.rows) rows = result.rows;

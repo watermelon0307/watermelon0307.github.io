@@ -158,3 +158,15 @@ img[src$="/avatars/persona-akechi.png"] { object-position: center top; backgroun
 img[src$="/avatars/persona-ryoji.png"] { object-position: center top; background: linear-gradient(145deg,#b1c3ec,#3b486c); }
 img[src$="/avatars/persona-yu.png"] { background: linear-gradient(145deg,#fae983,#b0791c); }
 img[src$="/avatars/persona-makoto.webp"] { object-position: center top; background: linear-gradient(145deg,#98e6f8,#085e9b); }
+
+/* User motion and glass preferences follow every live OS window. */
+html[data-fluid-still] *, html[data-fluid-still] *::before, html[data-fluid-still] *::after {
+  animation-duration:.01ms!important; animation-iteration-count:1!important;
+  transition-duration:.01ms!important; scroll-behavior:auto!important;
+}
+html[data-fluid-clear] *, html[data-fluid-clear] *::before, html[data-fluid-clear] *::after {
+  backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
+}
+html[data-fluid-lite] :is(.lg-wall,.wos-nest-shade,.gc,.cr-list) {
+  backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
+}

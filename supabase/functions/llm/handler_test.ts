@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { makeHandler, forumCheck, forumNeedsReview, marketCheck, marketScanApp } from "./index.ts";
 
 type Call = { fn: string; args: any };
-function setup(opts: { notify?: (url: URL, init: RequestInit) => Response; feedbackTable?: (url: URL, init: RequestInit) => Response; auth?: () => Response; voice?: () => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
+function setup(opts: { upstream?: (body: any) => Response; notify?: (url: URL, init: RequestInit) => Response; feedbackTable?: (url: URL, init: RequestInit) => Response; auth?: () => Response; voice?: () => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
   const calls: Call[] = [];
   const env: Record<string, string> = {
     SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon",
@@ -29,6 +29,7 @@ function setup(opts: { notify?: (url: URL, init: RequestInit) => Response; feedb
       return new Response("[]");
     }
     if (u.host === "llm.test") {
+      if (opts.upstream) return opts.upstream(JSON.parse(init.body || "{}"));
       const content = opts.reply ?? "嗨";
       return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content } }] }), { headers: { "content-type": "application/json" } });
     }
@@ -96,13 +97,49 @@ for (const [auth, status] of [
   assert.equal(r.headers.get("x-warmth-used"), "1");
 }
 
+// A frozen mode changes the actual instruction, output limit and existing quota.
+// The style instruction must not override a design task or remove the character setting.
+{
+  const seen: any[] = [];
+  const {calls, call} = setup({
+    rpc: {
+      warmth_consume2: (a) => ({ok:true,src:"day",used:a.p_cost,month:a.p_cost,pack:0}),
+      warmth_settle: (a) => ({ok:true,cost:a.p_cost})
+    },
+    upstream: body => {
+      seen.push(body);
+      return Response.json({choices:[{message:{role:"assistant",content:"早安"}}]});
+    }
+  });
+  const modes = ["minimal","daily","detailed","immersive","story","novel"];
+  const intent = ["最關鍵","平常的口吻","具體原因","角色能感知","因果","時間線"];
+  for (const [i,id] of modes.entries()) {
+    const b = chatBody(id, "mode-" + i);
+    b.messages.unshift({role:"system",content:"書店管理員。"});
+    const res=await call("POST","/v1/chat/completions",b);
+    assert.equal(res.status,200);
+    await res.text();
+    const prompt = seen[i].messages.find((m:any) => m.content.startsWith("書店管理員。")).content;
+    assert.ok(prompt.includes(intent[i]));
+    assert.ok(prompt.includes("使用者界線") && prompt.includes("知識範圍"));
+    assert.equal(seen[i].messages.at(-1).content,"早安");
+    if (i) assert.ok(seen[i].max_tokens>seen[i-1].max_tokens);
+  }
+  assert.deepEqual(calls.filter(c=>c.fn==="warmth_consume2").map(c=>c.args.p_cost),[1,1,2,3,5,10]);
+  const design = chatBody("story","design-1");
+  const result = await call("POST","/v1/chat/completions",{...design,warmth:{...design.warmth,p:"task"}});
+  assert.equal(result.status,200);
+  await result.text();
+  assert.ok(!JSON.stringify(seen.at(-1).messages).includes("【本輪表達】"));
+}
+
 // 計費方式 coins：一對一聊天每句直接扣虹幣（照實際字數結算、退回多的），不動每日額度
 {
   const { calls, call } = setup({
     env: { WARMTH_CHAT_BILLING: "coins" },
     rpc: {
       warmth_coins_spend: () => ({ ok: true, coins: 9000 }),
-      warmth_coins_refund: (a) => ({ ok: true, coins: 9000 + a.p_amount }),
+      warmth_coins_refund: (a) => ({ ok: true, refunded: a.p_amount, coins: 9000 + a.p_amount }),
       warmth_consume2: () => ({ ok: true, src: "day", used: 1, month: 1, pack: 0 }),
     },
     reply: "好".repeat(40),
@@ -493,6 +530,7 @@ const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ at: Date.no
   const { calls, call, raw } = setup({ env: { WARMTH_ADMIN_TOKEN: T }, rpc: {
     warmth_market_list: (a) => [{ id: 1, kind: "theme", title: "夜藍", mine: a.p_user === "11111111-2222-3333-4444-555555555555" }],
     warmth_market_get: (a) => a.p_id === 1 ? { id: 1, kind: "theme", content: { schema: "warmth.theme" } } : null,
+    warmth_market_submit: (a) => { up.push(a); return { id: 8, status: "pending", size: 100 }; },
     warmth_market_upload: (a) => { up.push(a); return { id: 7, status: "pending", size: 100 }; },
     warmth_market_download: (a) => ({ ok: true, downloads: a.p_key ? 5 : 4 }),
     warmth_market_like: (a) => ({ liked: a.p_on, likes: 2 }),
@@ -535,6 +573,17 @@ const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ at: Date.no
   const okr = await call("POST", "/market/upload", { kind: "statusbar", title: " 小熊狀態欄 ", desc: "可愛", tags: ["#可愛", "小熊", 3, "a,b", "x", "y", "z"], version: "1.2", content: sbc, author_name: "星野", extra: 1 });
   assert.equal(okr.status, 200);
   assert.deepEqual(up[0], { p_user: "11111111-2222-3333-4444-555555555555", p_author_name: "星野", p_kind: "statusbar", p_title: "小熊狀態欄", p_descr: "可愛", p_tags: ["可愛", "小熊", "a b", "x", "y"], p_version: "1.2", p_content: sbc, p_preview: null });
+  assert.equal((await call("POST","/market/submit",{kind:"statusbar",title:"x",content:sbc})).status,400);
+  const versioned = { kind:"statusbar",title:"時鐘",content:sbc,operationId:"a".repeat(32),rights:"original",previousId:7,version:"2.0" };
+  for (const wrong of [{rights:""}, {operationId:"abc"}, {previousId:0}, {previousId:1.2}]) {
+    assert.equal((await call("POST","/market/submit",{...versioned,...wrong})).status,400);
+  }
+  assert.equal(up.length,1);
+  assert.equal((await call("POST","/market/submit",{...versioned,p_user:"ignored"})).status,200);
+  assert.equal(up[1].p_previous,7);
+  assert.equal(up[1].p_rights,"original");
+  assert.equal(up[1].p_operation,versioned.operationId);
+  assert.equal(up[1].p_user,up[0].p_user);
   // 按讚、檢舉（資料庫說重複 → 409）、刪除、我的上傳
   assert.equal(((await (await call("POST", "/market/like", { id: 1, on: true })).json()) as any).likes, 2);
   assert.equal((await call("POST", "/market/report", { id: 1, kind: "nope" })).status, 400);
@@ -1149,3 +1198,78 @@ console.log("origins ok");
   } finally { console.error = original; }
   console.log("營運通知與故障日誌脫敏通過");
 }
+
+// HTTP 200 之後才斷線、取消、沒有換行的尾段、與退款結果不明。
+for (const coins of [false, true]) {
+  for (const kind of ["json-error", "sse-error", "cancel", "tail", "pending", "json-pending"]) {
+    const pending = kind.endsWith("pending");
+    const json = kind.startsWith("json");
+    let source!: ReadableStreamDefaultController<Uint8Array>;
+    let cancelled = false;
+    const encode = (s: string) => new TextEncoder().encode(s);
+    const {calls, call} = setup({
+      env: {WARMTH_CHAT_BILLING: coins ? "coins" : ""},
+      rpc: {
+        warmth_coins_spend: () => ({ok: true, coins: 500}),
+        warmth_consume2: () => ({ok: true, src: "day", used: 5, pack: 0}),
+        warmth_settle: a => ({ok: !pending, cost: a.p_cost, back: 5-a.p_cost}),
+        warmth_coins_refund: a => ({ok: !pending, refunded: a.p_amount, coins: 500+a.p_amount}),
+      },
+      upstream: () => new Response(new ReadableStream<Uint8Array>({
+        start(c) {
+          source = c;
+          if (kind === "json-error") return c.error(new Error("disconnected"));
+          if (json) {
+            c.enqueue(encode('{"choices":[{"message":{"content":"回覆"}}]}'));
+            return c.close();
+          }
+          const data = encode(': warmth-rc 999 999\n\ndata: {"choices":[{"delta":{"content":"春風🌿"}}]}');
+          c.enqueue(data.slice(0,-9));
+          c.enqueue(data.slice(-9));
+          if (kind === "tail" || pending) c.close();
+          else c.enqueue(encode("\n\n"));
+        },
+        cancel() { cancelled = true; }
+      }), {headers: {"content-type": json ? "application/json" : "text/event-stream"}})
+    });
+    const r = await call("POST", "/v1/chat/completions", chatBody("story", kind));
+    if (kind === "json-error") {
+      assert.equal(r.status,502);
+      assert.equal(r.headers.get("x-should-retry"),"false");
+    } else if (kind === "sse-error" || kind === "cancel") {
+      const reader = r.body!.getReader();
+      let text = "";
+      while (!text.includes("春風🌿")) {
+        const chunk = await reader.read();
+        assert.ok(!chunk.done);
+        text += new TextDecoder().decode(chunk.value);
+      }
+      if (kind === "cancel") {
+        await reader.cancel();
+        assert.ok(cancelled);
+      } else {
+        source.error(new Error("offline"));
+        await assert.rejects(reader.read());
+      }
+    } else {
+      const text = await r.text();
+      assert.doesNotMatch(text,/999 999/);
+      if (json) {
+        assert.match(text,/回覆/);
+        assert.equal(r.headers.get("x-warmth-settle"),"pending");
+      } else {
+        assert.match(text,/春風🌿/);
+        assert.match(text,pending ? /\n: warmth-pending\n\n$/ : coins ? /\n: warmth-rc 45 \d+\n\n$/ : /\n: warmth-pts 1 4 day\n\n$/);
+      }
+    }
+    const changes = calls.filter(c => c.fn === (coins ? "warmth_coins_refund" : "warmth_settle"));
+    assert.equal(changes.length,1,kind);
+    const args = changes[0].args;
+    if (coins) {
+      const hold = calls.find(c => c.fn === "warmth_coins_spend")!.args;
+      assert.equal(args.p_ref,hold.p_ref);
+      assert.equal(args.p_amount,hold.p_amount - (kind === "json-error" ? 0 : 45));
+    } else assert.equal(args.p_cost,kind === "json-error" ? 0 : 1);
+  }
+}
+console.log("串流與 JSON 斷線、取消、分段及結算失敗通過");

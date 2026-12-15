@@ -252,3 +252,8 @@ html.wk-night .an-toast { color: var(--wk-bg0, #141B24); background: color-mix(i
   #anroot *, #anroot *::before, #anroot *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .an-sv-bars i.on b { animation: none; transform: scaleX(1); }
 }
+
+/* Long timelines retain the focus target and the measured scroll extent. */
+.an-main .an-post[data-paused] { box-sizing:border-box; animation:none; }
+.an-main .an-post.an-awake { animation:none; }
+.an-main .an-post:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }

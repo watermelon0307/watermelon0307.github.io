@@ -87,6 +87,9 @@
   }
   function content(id) {
     var r = S.full[id], c = r && r.content || {}, h = '';
+    var rights = r.rights === 'original' ? '作者聲明原創' : r.rights === 'licensed' ? '作者聲明已取得分享授權' : '未提供授權聲明';
+    h += '<p class="op-fine">' + rights + (r.version ? ' · v' + esc(r.version) : '') +
+      (r.previous_id ? ' · 前一版 #' + esc(r.previous_id) + (r.previous_version ? ' v' + esc(r.previous_version) : '（已移除）') : '') + '</p>';
     if (r.kind === 'app') {
       var w = scan(c.html);
       h += w.length ? '<div class="ol-reports"><b>要留意</b>' + w.map(function (t) { return '<div>' + esc(t) + '</div>'; }).join('') + '</div>' : '<p class="op-fine">沒有看到需要特別留意的寫法。</p>';

@@ -260,14 +260,17 @@ async function run() {
     const wait = () => new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
     const count = () => [...box.querySelectorAll('.cr-row .xp-bub')].filter(b=>b.checkVisibility({contentVisibilityAuto:true})).length;
     const height=box.scrollHeight, top=box.scrollTop, active=count();
+    const mounted=box.querySelectorAll('.cr-row .xp-bub').length;
+    const virtual=box.querySelectorAll('[data-window-mid]').length;
     box.removeAttribute('data-long-chat');
     await wait();
     const all=count(), fullHeight=box.scrollHeight;
     box.toggleAttribute('data-long-chat',true);
     await wait();
-    return {active,all,height,fullHeight,after:box.scrollHeight,shift:Math.abs(box.scrollTop-top)};
+    return {active,all,height,fullHeight,mounted,virtual,after:box.scrollHeight,shift:Math.abs(box.scrollTop-top)};
   });
   console.log('長列表排版',skip);
+  ok(skip.virtual>150 && skip.mounted<110 && skip.virtual+skip.mounted===skip.all,'離屏氣泡和媒體已卸載，所有列仍可定位',skip);
   ok(skip.all>250 && skip.active>0 && skip.active<skip.all/2, '離屏訊息由瀏覽器跳過渲染',skip);
   ok(skip.height===skip.fullHeight && skip.after===skip.height && skip.shift<2,'切換離屏渲染時列表等高且不跳位',skip);
   ok(await mf.evaluate(() => { const I = WOS.instance(); return I.__olderEnd(I.state.who); }), '已經到第一則：記下來不再問');

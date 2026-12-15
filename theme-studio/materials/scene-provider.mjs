@@ -89,15 +89,18 @@ export class CanvasSceneProvider {
 }
 export class OwnedCanvasSceneProvider extends CanvasSceneProvider {
   constructor(width, height, draw, options = {}) {
-    const canvas = makeCanvas(width, height);
+    const ratio = options.pixelRatio ?? 1;
+    if (![width, height, ratio].every(Number.isFinite) || width <= 0 || height <= 0 || ratio > 4 || ratio <= 0) throw new SceneProviderError('INVALID_SIZE', 'owned scene 尺寸無效');
+    const canvas = makeCanvas(Math.ceil(width * ratio), Math.ceil(height * ratio));
     super(canvas, { ...options, kind: 'owned-scene', bounds: options.bounds || { left: 0, top: 0, width, height } });
-    this.draw = draw; this.pixelRatio = options.pixelRatio || 1; this.cssWidth = width; this.cssHeight = height;
+    this.draw = draw; this.pixelRatio = ratio; this.cssWidth = width; this.cssHeight = height;
   }
   resize(width, height, pixelRatio = this.pixelRatio) {
     if (![width, height, pixelRatio].every(Number.isFinite) || width <= 0 || height <= 0 || pixelRatio <= 0 || pixelRatio > 4) throw new SceneProviderError('INVALID_SIZE', 'owned scene 尺寸無效');
+    if (this.cssWidth === width && this.cssHeight === height && this.pixelRatio === pixelRatio) return false;
     this.cssWidth = width; this.cssHeight = height; this.pixelRatio = pixelRatio;
     this.source.width = Math.ceil(width * pixelRatio); this.source.height = Math.ceil(height * pixelRatio);
-    this.bounds = { left: 0, top: 0, width, height }; this.invalidate('resize');
+    this.bounds = { left: 0, top: 0, width, height }; this.invalidate('resize'); return true;
   }
   capture() {
     const context = this.source.getContext('2d');

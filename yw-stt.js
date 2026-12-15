@@ -260,6 +260,9 @@
     capStop();
     try { if (srcNode) srcNode.disconnect(); } catch (e) { /* 略過 */ }
     srcNode = null; an = null; buf = null;
+    if (capUrl) { URL.revokeObjectURL(capUrl); capUrl = null; }
+    var old = actx; actx = null;
+    try { if (old && old.close) Promise.resolve(old.close()).catch(function () {}); } catch (e) { /* 略過 */ }
     if (stream) { stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* 略過 */ } }); stream = null; }
   }
   function rms() {
@@ -301,7 +304,7 @@
     fd.append('pri', String(pri));
     var secs = opts && opts.secs > 0 ? opts.secs : /wav/.test(blob.type) ? Math.max(0, (blob.size - 44) / 32000) : 0;
     if (secs) fd.append('secs', secs.toFixed(1));
-    return fetch('/api/stt', { method: 'POST', body: fd }).then(function (r) {
+    return fetch('/api/stt', { method: 'POST', body: fd, signal: opts && opts.signal }).then(function (r) {
       return r.text().then(function (t) {
         var j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
         if (!r.ok) { var er = new Error((j && j.error) || '聽寫失敗（' + r.status + '）'); er.status = r.status; throw er; }
@@ -400,6 +403,7 @@
   function listen(onFinal, onInterim, continuous, opts) {
     opts = opts || {};
     var say = opts.status || status;
+    var controller = new AbortController(), signal = controller.signal;
     var keep = Array.isArray(opts.keep) ? opts.keep : null;
     var stopped = false, opened = false, legacyStop = null, wd = 0, ended = false, waiters = [];
     var rs = null, rsRate = 0, left = new Int16Array(0);
@@ -416,26 +420,26 @@
     function hintsNow() { try { return typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { return null; } }
     function send(frames, total, voicedMs, endWall) {
       pending++;
-      var blob = wavBlob(frames, total), tries = 0;
+      var blob = wavBlob(frames, total);
       var run = function () {
-        return transcribe(blob, { hints: hintsNow(), pri: opts.pri, secs: total / 16000 }).catch(function (e) {
-          var st = e && e.status, msg = String(e && e.message || '');
+        if (signal.aborted) return;
+        return transcribe(blob, { signal: signal, hints: hintsNow(), pri: opts.pri, secs: total / 16000 }).catch(function (e) {
+          var msg = String(e && e.message || '');
           var code = /\b40[13]\b/.test(msg) ? 'cloud-key' : /\b(402|429)\b|quota|額度|余额|餘額/i.test(msg) ? 'cloud-quota' : '';
           if (code === 'cloud-key') { e.fatal = code; throw e; }
-          // 額度不足／太密集（429）：後端的共用排隊器已經退避重試過了，這裡不再重送（計畫 §1.5）；網路或 5xx 才安靜地再試一次
-          if (code !== 'cloud-quota' && ++tries < 2 && !stopped && st !== 400) return new Promise(function (r) { setTimeout(r, code ? 900 : 450); }).then(run);   // 單次失敗：安靜地再試一次
+          // 限流由服務端統一處理。連線斷開時上游可能已收到錄音，不能自動重送。
           if (code) e.fatal = code;
           throw e;
         });
       };
       chain = chain.then(run).then(function (t) {
-        pending--; fails = 0;
+        pending--; if (signal.aborted) { done(); return; } fails = 0;
         t = cleanFinal(t, voicedMs);
         if (t) { try { onFinal(t, { voicedMs: voicedMs, endAt: endWall, sttAt: Date.now() }); } catch (e) { /* 略過 */ } }
         else if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ }
         done();
       }, function (e) {
-        pending--;
+        pending--; if (signal.aborted) { done(); return; }
         try { console.warn('[stt]', e && e.message); } catch (er) { /* 略過 */ }
         if (onInterim) try { onInterim(''); } catch (er) { /* 略過 */ }
         if (e && e.fatal === 'cloud-key') fail('cloud-key', rawOf(e));
@@ -507,7 +511,7 @@
       if (live === me) live = null;
       clearTimeout(wd); clearTimeout(muteT);
       var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
-      if (legacyStop) { try { legacyStop(); } catch (e) { /* 略過 */ } legacyStop = null; return; }
+      if (legacyStop) { try { if (signal.aborted && legacyStop.abort) legacyStop.abort(); else legacyStop(); } catch (e) { /* 略過 */ } legacyStop = null; return; }
       if (!internal && speaking && voiced * FR_MS >= 160) { var n = Math.min(ring.length, lastVoice + 1 + TAIL); send(ring.slice(0, n), n * FR, voiced * FR_MS, Date.now()); }
       speaking = false; ring = [];
       detach();
@@ -515,8 +519,10 @@
       done();
     }
     // ---------- 收音軌：結束就重開；被系統暫停（mute）時先等，10 秒沒恢復就重開 ----------
-    var reopens = [], track = null;   // 最近重開的時間：60 秒內超過 3 次才放棄（一通長電話裡偶爾被打斷不會累積成錯誤）
+    var reopens = [], track = null, vis = null, reopenTimer = 0;   // 最近重開的時間：60 秒內超過 3 次才放棄（一通長電話裡偶爾被打斷不會累積成錯誤）
     function detach() {
+      if (vis) document.removeEventListener('visibilitychange', vis);
+      vis = null; clearTimeout(reopenTimer);
       try { if (track && track.removeEventListener) { track.removeEventListener('ended', onTrackEnd); track.removeEventListener('mute', onMute); track.removeEventListener('unmute', onUnmute); } } catch (e) { /* 略過 */ }
       track = null;
     }
@@ -528,7 +534,7 @@
       closeMic();
       var now = Date.now(); reopens = reopens.filter(function (t) { return now - t < 60000; }); reopens.push(now);
       if (reopens.length > 3) { stopped = true; say('error', 'audio-capture', 'track ' + why); settle(); return; }
-      setTimeout(start, 350);
+      reopenTimer = setTimeout(start, 350);
     }
     function onTrackEnd() { reopen('ended'); }
     function onMute() {
@@ -547,7 +553,8 @@
     function muteLong() {
       if (stopped || !muted) return;
       if (document.hidden) {   // 在背景：等回到前景再看
-        var vis = function () { if (document.hidden) return; document.removeEventListener('visibilitychange', vis); if (!stopped && muted) reopen('muted'); };
+        if (vis) document.removeEventListener('visibilitychange', vis);
+        vis = function () { if (document.hidden) return; document.removeEventListener('visibilitychange', vis); if (!stopped && muted) reopen('muted'); };
         document.addEventListener('visibilitychange', vis);
         return;
       }
@@ -583,7 +590,7 @@
     say('listening');
     start();
     var api = function () { stop(false); };
-    api.abort = function () { stop(true); };
+    api.abort = function () { controller.abort(); stop(true); };
     api.idle = function () { return ended ? Promise.resolve() : new Promise(function (r) { waiters.push(r); }); };
     api.audio = function () { return keep && keep.length ? wavBlob(keep, keep.length * FR) : null; };
     return api;
@@ -592,17 +599,18 @@
   // 舊的錄音方式（MediaRecorder＋計時器抽樣音量）：只在拿不到 PCM 時當備援
   function listenLegacy(onFinal, onInterim, continuous, say, opts) {
     opts = opts || {};
+    var opened = false, controller = new AbortController(), signal = controller.signal;
     var stopped = false, cur = null, speaking = false, voiceMs = 0, quietMs = 0, noise = 0.008, timer = 0, last = 0, pending = 0;
     function finish(rec, keep) {
       pending++;
-      rec.stop().then(function (b) { var h = null; try { h = typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { h = null; } return transcribe(b, { hints: h, pri: opts.pri }); }).then(function (t) {
-        pending--;
+      rec.stop().then(function (b) { if (signal.aborted) return; var h = null; try { h = typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { h = null; } return transcribe(b, { signal: signal, hints: h, pri: opts.pri }); }).then(function (t) {
+        pending--; if (signal.aborted) { if (!pending) say('ended'); return; }
         t = cleanFinal(t);
         if (t) { try { onFinal(t); } catch (e) { /* 略過 */ } }
         else if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ }
         if (stopped && !pending) say('ended');
       }, function (e) {
-        pending--;
+        pending--; if (signal.aborted) { if (!pending) say('ended'); return; }
         say('error', 'network', rawOf(e), true);
         try { console.warn('[stt]', e && e.message); } catch (er) { /* 略過 */ }
         if (stopped && !pending) say('ended');
@@ -631,17 +639,20 @@
       if (stopped) return;
       stopped = true;
       clearTimeout(timer);
-      if (!internal && cur && speaking) finish(cur, false); else if (cur && !internal) cur.stop();
+      if (!internal && cur && speaking) finish(cur, false); else if (cur) cur.stop();
       cur = null;
-      closeMic();
+      if (opened) { opened = false; closeMic(); }
       if (!pending) say('ended');
     }
     openMic().then(function () {
       if (stopped) { closeMic(); return; }
-      cur = recorder();
-      tick();
-    }, function (e) { say('error', errCode(e), rawOf(e)); stopped = true; });
-    return function () { stop(false); };
+      opened = true;
+      try { cur = recorder(); tick(); }
+      catch (e) { stop(true); say('error', errCode(e), rawOf(e)); }
+    }, function (e) { if (!stopped) say('error', errCode(e), rawOf(e)); stopped = true; });
+    var api = function () { stop(false); };
+    api.abort = function () { controller.abort(); stop(true); };
+    return api;
   }
 
   // ---------- 瀏覽器內建辨識：邊說邊出字、斷線自己重開、單次錯誤不打擾 ----------
@@ -698,6 +709,7 @@
     var idx = 0, stopFn = null, stopped = false, reported = false;
     function report(code, raw) { if (reported) return; reported = true; status('error', code, raw); if (opts.onError) try { opts.onError(code); } catch (e) { /* 略過 */ } }
     function run() {
+      if (stopped) return;
       var kind = order[idx];
       var st = function (state, err, raw, soft) {
         if (stopped && state !== 'ended') return;
@@ -714,23 +726,42 @@
     }
     if (!order.length) { setTimeout(function () { report('unsupported'); }, 0); return function () {}; }
     run();
-    return function () { if (stopped) return; stopped = true; try { if (stopFn) stopFn(); } catch (e) { /* 略過 */ } };
+    var off = function () { if (stopped) return; stopped = true; try { if (stopFn) stopFn(); } catch (e) { /* 略過 */ } };
+    off.abort = function () { if (stopped) return; if (!stopFn || !stopFn.abort) return off(); stopped = true; stopFn.abort(); };
+    return off;
   }
 
   // ---------- 舊的按住說話：錄完一段再辨識（拿不到 PCM、或外面還在用舊介面時） ----------
   function record(opts) {
     opts = opts || {};
-    var rec = null, gone = false, ready = openMic().then(function () { if (gone) { closeMic(); return null; } rec = recorder(); status('listening'); return rec; });
-    return {
-      ready: ready,
-      level: function () { return rms(); },
-      stop: function () {
-        return ready.then(function (r) {
-          if (!r) return '';
-          return r.stop().then(function (b) { closeMic(); status('ended'); var h = null; try { h = typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { h = null; } return transcribe(b, { hints: h, pri: opts.pri }); });
+    // 每筆錄音只持有一個麥克風使用權。取消、正常停止和失敗只歸還一次。
+    var controller = new AbortController(), released = false, finishing = null;
+    function release() {
+      if (released) return;
+      released = true; closeMic(); status('ended');
+    }
+    var ready = openMic().then(function () {
+      if (controller.signal.aborted) { release(); return null; }
+      try { var rec = recorder(); status('listening'); return rec; }
+      catch (e) { release(); throw e; }
+    });
+    function finish() {
+      if (!finishing) finishing = ready.then(function (r) {
+        if (!r) return '';
+        var blob;
+        try { blob = r.stop(); } finally { release(); }
+        return blob.then(function (b) {
+          if (controller.signal.aborted) return '';
+          var h = null;
+          try { h = typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { h = null; }
+          return transcribe(b, { signal: controller.signal, hints: h, pri: opts.pri });
         });
-      },
-      cancel: function () { gone = true; ready.then(function (r) { if (r) { r.stop(); closeMic(); status('ended'); } }, function () {}); }
+      });
+      return finishing;
+    }
+    return {
+      ready: ready, level: rms, stop: finish,
+      cancel: function () { controller.abort(); finish().catch(function () {}); }
     };
   }
 

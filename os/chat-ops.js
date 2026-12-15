@@ -1,4 +1,4 @@
-/* WARMTH OS 聊天：基本操作補完（os/chat-ops.js，接在 chat-menu.js 後面載入）
+/* WARMTH OS 聊天：基本操作補完（os/chat-ops.js，與 chat-menu.js 共用就緒通知）
    - 引用：點泡泡、往左拖泡泡（從氣泡上開始拖才算；空白處左滑仍是心情面板、右滑仍是記憶館）、長按「引用」；
      「選取引用」只引用其中一段（點句子選範圍，或直接用手指選字）；多選後一次引用好幾則（最多 5 則）。
    - 引用框：顯示是誰說的；點一下跳回原文並短暫高亮（原文太舊沒載入就往前載；撤回／刪除的顯示「原訊息已撤回／已刪除」）。
@@ -15,12 +15,9 @@
 
   W.adapt('Main', function (inst) {
     if (!inst || inst.__xo) return;
-    var n0 = 0;
-    (function wait() {
-      if (inst.__xo) return;
-      if (inst.__xmApi && W.root()) { setup(); return; }
-      if (n0++ < 60) setTimeout(wait, 100);
-    })();
+    // 選單開放前裝好所有動作。兩種腳本載入順序皆可，不輪詢。
+    if (inst.__xmApi && W.root()) setup();
+    else inst.__onChatMenuReady = setup;
 
     function setup() {
       inst.__xo = true;
@@ -128,7 +125,12 @@
         var key = o.who || inst.state.who, hit = findSid(key, sid);
         var go = function (m, tries) {
           setTimeout(function () {
+            if (inst.state.who !== key || inst.state.view !== 'chat') return;
             var el = root.querySelector('[data-xmid="' + cssId(m.id) + '"]');
+            if (!el) {
+              const placeholder = root.querySelector('[data-window-mid="' + cssId(m.id) + '"]');
+              if (placeholder) scrollToEl(placeholder);
+            }
             if (!el) { if ((tries || 0) < 4) { go(m, (tries || 0) + 1); return; } if (m.from === 'sys' && m.recalled) flash('原訊息已撤回'); else peek(sid); return; }
             var row = el.closest('.cr-row') || el;
             scrollToEl(row); hilite(row);
@@ -139,7 +141,11 @@
         if (!inst.__loadUntil) { peek(sid); return; }
         unstick();
         flash('往前找原訊息…');
-        inst.__loadUntil(key, sid, 40).then(function (ok) { var m = findSid(key, sid); if (ok && m) go(m); else peek(sid); }, function () { peek(sid); });
+        inst.__loadUntil(key, sid, 40).then(function (ok) {
+          if (inst.state.who !== key || inst.state.view !== 'chat') return;
+          const m = findSid(key, sid);
+          if (ok && m) go(m); else peek(sid);
+        }, function () { if (inst.state.who === key && inst.state.view === 'chat') peek(sid); });
       }
       // 聊天室裡找不到（很久以前、或在別的版本裡）：直接讀那一則給你看
       function peek(sid) {

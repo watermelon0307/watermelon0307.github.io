@@ -1,0 +1,150 @@
+// PERF_ONLY=stream node tools/perf-test/perf.mjs
+// Drive deterministic SSE boundaries without any provider, account or actual charge.
+import assert from 'node:assert/strict';
+export function installStreamFixture(host) {
+  if (window !== top) return;
+  const request = window.fetch;
+  const encoder = new TextEncoder();
+  window.__chunks = [];
+  window.fetch = function (url, options) {
+    const full = String(url?.url || url);
+    if (!full.startsWith('https://' + host + '/') || !full.includes('/chat/completions') || !options?.body)
+      return request.call(this, url, options);
+    const b=JSON.parse(options.body);
+    if (!b.stream || !JSON.stringify(b.messages).includes('測試海風'))
+      return request.call(this, url, options);
+    let controller;
+    const scenario = {
+      messages:b.messages,
+      data(content,stop=false) {
+        const chunk={id:'stream', model:b.model, choices:[{index:0, delta:content ? {content} : {},finish_reason:stop?'stop':null}]};
+        controller.enqueue(encoder.encode('data: '+JSON.stringify(chunk)+'\n\n'));
+      },
+      end() {
+        scenario.data('',true);
+        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+        controller.close();
+      },
+      cut(){ controller.error(new TypeError('Failed to fetch')); }
+    };
+    const body=new ReadableStream({
+      start(c) {
+        controller=c;
+        options.signal?.addEventListener('abort',()=>{
+          scenario.aborted=true;
+          c.error(new DOMException('aborted','AbortError'));
+        },{once:true});
+      }
+    });
+    window.__chunks.push(scenario);
+    return Promise.resolve(new Response(body,{headers:{'Content-Type':'text/event-stream'}}));
+  };
+}
+export async function verifyStream({p,mf,cid,api,errs}) {
+  await mf.waitForFunction(()=>window.WOS?.instance()?.__xp && WOS.instance().__xm);
+  const base='/api/conversations/'+cid;
+  const res=await api(p,base,{method:'PUT',body:{settings:{mode:'novel'}}});
+  assert.equal(res.status,200);
+  await mf.evaluate(()=>{
+    const i=WOS.instance();
+    window.__observed={events:[],renders:0};
+    WOS.on(e=>{
+      if (e.type==='message_preview') __observed.events.push(e);
+    });
+    const orig=i.renderVals;
+    i.renderVals=function(...args){__observed.renders++;return orig.apply(this,args)};
+  });
+  const view=()=>mf.evaluate(()=>Array.from(document.querySelectorAll('.cr-their .xs-orig'),e=>e.textContent));
+  const waitText=async text=>{
+    try { await mf.waitForFunction(text=>Array.from(document.querySelectorAll('.cr-their .xs-orig')).some(e=>e.textContent.includes(text)),text,{timeout:6000}); }
+    catch(e){ console.error(await view(),errs,await mf.evaluate(()=>[WOS.instance().__textStreams.size,__observed,WOS.instance().state.view])); throw e; }
+  };
+  const start=async n=>{
+    const m=await api(p,base+'/messages',{body:{text:'測試海風 '+n,replyAs:'text',operationId:'stream_test_'+n}});
+    assert.equal(m.status,200);
+    await p.waitForFunction(n=>__chunks.length>=n,n,{timeout:18000});
+    await p.evaluate(n=>__chunks[n-1].data('風來了'+n),n);
+    await waitText('風來了'+n);
+  };
+  const done=async()=>{
+    await mf.waitForFunction(()=>!WOS.instance().__textStreams.size && !WOS.instance().__generating(WOS.instance().state.who),null,{timeout:13000});
+    return (await api(p,base+'/messages?limit=60')).body;
+  };
+  await mf.waitForFunction(()=>WOS.instance().__refreshComposer && document.querySelector('#draft'));
+  const composer=await mf.evaluate(()=>{
+    const input=document.querySelector('#draft'), logic=WOS.instance();
+    const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;
+    const before=__observed.renders;
+    const rows=['好','好呀',' ','','晚點回來',''].map(value=>{
+      set.call(input,value);
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      const send=document.querySelector('.cr-send');
+      const {xmic,sendOp}=logic.__composerState(value);
+      return input.value===value && logic.state.draft===value && +send.style.opacity===sendOp &&
+        !!document.querySelector('.xp-mic')===!!xmic.on && (send.style.display==='none')===!!xmic.on;
+    });
+    return {rows,renders:__observed.renders-before};
+  });
+  assert.deepEqual(composer,{rows:Array(6).fill(true),renders:0});
+  await start(1);
+  await mf.fill('#draft','未送出');
+  // Cross an actual SQL checkpoint before the next group of chunks.
+  await new Promise(done=>setTimeout(done,850));
+  await p.evaluate(()=>{for(const c of '，海面上閃著柔和的光。')__chunks[0].data(c)});
+  await waitText('柔和的光。');
+  const seq=await mf.evaluate(()=> {
+    const last=__observed.events.at(-1);
+    if (!last) return null;
+    const store=WOS.instance().__textStreams.get(last.id);
+    const accepted=store.read();
+    for (const bad of [{seq:0},{conversationId:'other'},{generation:'other'},{turnId:'other'},{sender:'other'}])
+      store.accept({...last,seq:last.seq+1,...bad,text:'錯誤的過時內容'});
+    return [__observed.events.length,store.read()===accepted];
+  });
+  assert.ok(seq && seq[0]>=1 && seq[0]<10 && seq[1],JSON.stringify(seq));
+  assert.equal(await mf.inputValue('#draft'),'未送出');
+  const before=await mf.evaluate(()=>__observed.renders);
+  await p.evaluate(()=>__chunks[0].data('海鳥'));
+  await waitText('海鳥');
+  const after=await mf.evaluate(()=>__observed.renders);
+  const timings=await p.evaluate(()=>WarmthFluid.snapshot().stream);
+  assert.ok(timings?.n>0,JSON.stringify(timings));
+  console.log('✓ 串流預覽合併、過時事件隔離、保留草稿', {timings,hostRenders:after-before});
+  await p.evaluate(()=>{__chunks[0].data('飛來');__chunks[0].end()});
+  const complete=await done();
+  const first=complete.filter(m=>m.content.includes('風來了1'));
+  assert.equal(first.length,1);
+  assert.equal(first[0].content,'風來了1，海面上閃著柔和的光。海鳥飛來');
+  await waitText('海鳥飛來');
+  console.log('✓ 結尾不等待計時器，實際資料庫只落一則完整訊息');
+  await start(2);
+  await p.evaluate(()=>__chunks[1].data('保留停止前的字'));
+  await waitText('保留停止前的字');
+  assert.equal((await api(p,'/api/generation/stop',{body:{}})).status,400);
+  assert.equal((await api(p,'/api/generation/stop',{body:{conversationId:'wrong'}})).body.stopped,0);
+  await mf.locator('[aria-label="停止 TA 這次的回覆"]').click({timeout:5000});
+  const stopped=await done();
+  assert.ok(await p.evaluate(()=>__chunks[1].aborted));
+  assert.equal(stopped.filter(m=>m.content==='風來了2保留停止前的字').length,1);
+  console.log('✓ 其他對話無法取消，首段後仍可停止，保留部分內容');
+  await start(3);
+  await p.evaluate(()=>{__chunks[2].data('最後一段');__chunks[2].cut()});
+  const partial=await done();
+  assert.equal(partial.filter(m=>m.content==='風來了3最後一段').length,1);
+  assert.ok(partial.some(m=>m.kind==='system' && m.meta.cut && m.meta.errActs?.includes('continue')));
+  assert.equal(await p.evaluate(()=>__chunks.length),3);
+  assert.deepEqual(errs,[]);
+  console.log('✓ 斷線保留最後一段，可繼續，沒有自動重複發送');
+  await start(4);
+  const streaming=await mf.evaluate(()=>[...WOS.instance().__textStreams.keys()][0]);
+  assert.ok(streaming);
+  const removed=await api(p,'/api/messages/'+streaming,{method:'DELETE'});
+  assert.equal(removed.status,200);
+  await p.evaluate(()=>{__chunks[3].data('刪除後不該寫入');__chunks[3].end()});
+  const gone=await done();
+  assert.ok(!gone.some(m=>m.id===streaming || m.content.includes('刪除後不該寫入')));
+  const trash=await p.evaluate(id=>YWVecMemApp.db.get('SELECT content,deleted_at FROM messages WHERE id=?',id),streaming);
+  assert.ok(!trash || (trash.deleted_at && trash.content==='風來了4'));
+  console.log('✓ 刪除串流中的訊息後，晚到的內容也不覆寫垃圾桶');
+  assert.deepEqual(errs,[]);
+}

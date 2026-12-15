@@ -1,0 +1,131 @@
+{
+  "seconds": 99.255,
+  "opens": 100,
+  "cold": {
+    "n": 14,
+    "p50": 674,
+    "p95": 1888,
+    "p99": 1888,
+    "max": 1888
+  },
+  "warm": {
+    "n": 86,
+    "p50": 429,
+    "p95": 753,
+    "p99": 855,
+    "max": 855
+  },
+  "samples": [
+    {
+      "opens": 0,
+      "sec": 0.5,
+      "frames": 2,
+      "heapMiB": 18.74,
+      "documents": 41,
+      "nodes": 10100,
+      "listeners": 801,
+      "taskSeconds": 0.54
+    },
+    {
+      "opens": 10,
+      "sec": 15.5,
+      "frames": 6,
+      "heapMiB": 31.81,
+      "documents": 63,
+      "nodes": 27975,
+      "listeners": 2062,
+      "taskSeconds": 9.95
+    },
+    {
+      "opens": 20,
+      "sec": 24.1,
+      "frames": 6,
+      "heapMiB": 32.08,
+      "documents": 63,
+      "nodes": 27975,
+      "listeners": 2062,
+      "taskSeconds": 15.3
+    },
+    {
+      "opens": 30,
+      "sec": 31.6,
+      "frames": 6,
+      "heapMiB": 32.24,
+      "documents": 63,
+      "nodes": 27975,
+      "listeners": 2062,
+      "taskSeconds": 20.02
+    },
+    {
+      "opens": 40,
+      "sec": 41.4,
+      "frames": 6,
+      "heapMiB": 32.39,
+      "documents": 63,
+      "nodes": 27974,
+      "listeners": 2062,
+      "taskSeconds": 27.08
+    },
+    {
+      "opens": 50,
+      "sec": 50.9,
+      "frames": 6,
+      "heapMiB": 32.5,
+      "documents": 63,
+      "nodes": 27970,
+      "listeners": 2062,
+      "taskSeconds": 34.01
+    },
+    {
+      "opens": 60,
+      "sec": 59.3,
+      "frames": 6,
+      "heapMiB": 32.56,
+      "documents": 63,
+      "nodes": 27974,
+      "listeners": 2062,
+      "taskSeconds": 39.64
+    },
+    {
+      "opens": 70,
+      "sec": 69.3,
+      "frames": 6,
+      "heapMiB": 32.63,
+      "documents": 63,
+      "nodes": 27970,
+      "listeners": 2062,
+      "taskSeconds": 47.05
+    },
+    {
+      "opens": 80,
+      "sec": 77.7,
+      "frames": 6,
+      "heapMiB": 32.56,
+      "documents": 63,
+      "nodes": 27975,
+      "listeners": 2062,
+      "taskSeconds": 52.4
+    },
+    {
+      "opens": 90,
+      "sec": 89,
+      "frames": 6,
+      "heapMiB": 32.64,
+      "documents": 63,
+      "nodes": 27970,
+      "listeners": 2062,
+      "taskSeconds": 61.15
+    },
+    {
+      "opens": 100,
+      "sec": 99.2,
+      "frames": 6,
+      "heapMiB": 32.68,
+      "documents": 63,
+      "nodes": 27975,
+      "listeners": 2062,
+      "taskSeconds": 68.64
+    }
+  ],
+  "errors": []
+}

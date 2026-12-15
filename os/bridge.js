@@ -39,6 +39,61 @@
       return;
     }
   } catch (e) { /* 不同網域、或存不了：略過 */ }
+  // The parent outlives this iframe. Release every listener synchronously on
+  // eviction and restore only for an actual back/forward cache resume.
+  const external = new Set();
+  let detached = false;
+  function bindHost(connect) {
+    const rec={connect,release:detached ? null : connect()};
+    external.add(rec);
+    return () => {
+      if (!external.delete(rec)) return;
+      try { rec.release?.(); } catch {}
+      rec.release=null;
+    };
+  }
+  function listenHost(type, listener) {
+    return bindHost(()=>{
+      TOP.addEventListener(type,listener);
+      return ()=>TOP.removeEventListener(type,listener);
+    });
+  }
+  function detachHost() {
+    if(detached) return;
+    detached=true;
+    try { window.WarmthFluid?.tasks?.cancelOwner(document); } catch {}
+    for(const rec of external) {
+      try { rec.release?.(); } catch {}
+      rec.release=null;
+    }
+  }
+  window.addEventListener('wos:discard',detachHost);
+  window.addEventListener('pagehide',detachHost);
+  window.addEventListener('pageshow',event=>{
+    if(!event.persisted || !detached) return;
+    detached=false;
+    for(const rec of external) {
+      try { rec.release=rec.connect(); } catch {}
+    }
+  });
+  // The outer window owns the policy. One listener per live frame, removed on unload.
+  try {
+    const engine = TOP.WarmthFluid;
+    if (engine) {
+      window.WarmthFluid = engine;
+      const sync = () => {
+        const html = document.documentElement;
+        html.toggleAttribute('data-fluid-still', !engine.policy.motion);
+        // Keep small, visible text surfaces legible when only scene quality is reduced.
+        html.toggleAttribute('data-fluid-clear', !engine.policy.glass && !(engine.policy.adaptive && engine.config.glass));
+        html.toggleAttribute('data-fluid-lite', !engine.policy.glass && engine.policy.adaptive);
+        window.dispatchEvent(new CustomEvent('wos:fluid'));
+      };
+      sync();
+      listenHost('warmth:fluid',sync);
+      window.addEventListener('pageshow',sync);
+    }
+  } catch {}
   var script = document.currentScript;
   // 簡體中文：這個 App 視窗也載入 yw-hans.js（畫面上的字轉成簡體）
   try { if (localStorage.getItem('warmth.lang') === 'zh-Hans' && !window.YWHans) { var hs = document.createElement('script'); hs.src = new URL('../yw-hans.js', script && script.src ? script.src : location.href).href; (document.head || document.documentElement).appendChild(hs); } } catch (e) { /* 略過 */ }
@@ -621,6 +676,7 @@
     if (!host) return Promise.reject(new Error('offline'));
     opts = opts || {};
     var init = { method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json' } };
+    if (opts.signal) init.signal = opts.signal;
     if (opts.body !== undefined) init.body = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
     return host.fetch(path, init).then(function (res) {
       return res.text().then(function (txt) {
@@ -633,10 +689,7 @@
 
   // 畫面自己換頁時（少數沒經過外殼的情況）讓外殼先淡出，避免看到半畫好的畫面
   // 頁面要走了：退掉向外殼訂的即時事件（不退的話外殼一直抓著這一頁的回呼，關掉的 App 整頁留在記憶體裡）
-  var offs = [];
   window.addEventListener('pagehide', function () {
-    var q = offs; offs = [];
-    q.forEach(function (f) { try { f(); } catch (e) {} });
     if (host && host.navStart) try { host.navStart(window); } catch (e) {}
   });
 
@@ -810,11 +863,17 @@
   function prewarm() {
     if (!host || NEST || !NESTABLE[PAGE] || !PREWARM[PAGE] || nest) return;
     var lowMem = false; try { lowMem = navigator.deviceMemory && navigator.deviceMemory < 3; } catch (e) { lowMem = false; }
-    if (lowMem) return;
+    if (lowMem || gated() || document.hidden || window.WarmthFluid?.policy.preload === false) return;
     nestFrame(NESTABLE[PAGE][0]);
   }
   if (host && !NEST && NESTABLE[PAGE] && PREWARM[PAGE]) {
-    var pw = function () { if (window.requestIdleCallback) requestIdleCallback(prewarm, { timeout: 4000 }); else prewarm(); };
+    const warmIfVisible = () => {
+      if (detached || gated() || document.hidden) return;
+      const tasks = window.WarmthFluid?.tasks;
+      if (!tasks) { prewarm(); return; }
+      tasks.run(prewarm,{owner:document,key:'nested',priority:5,disposable:true,timeout:20000}).catch(()=>{});
+    };
+    var pw = function () { if (window.requestIdleCallback) requestIdleCallback(warmIfVisible, { timeout: 4000 }); else warmIfVisible(); };
     window.addEventListener('load', function () { setTimeout(pw, 3500); });
   }
 
@@ -1352,6 +1411,7 @@
 
   window.WOS = {
     pageFile:pageFile,
+    listenHost:listenHost, bindHost:bindHost,
     // 送出前的寫入日誌。只保存可重新編輯的純文字，不記錄悄悄話、工具或付款參數。
     beginMessage: beginMessage,
     confirmMessage: confirmMessage,
@@ -1385,10 +1445,7 @@
     /** 訂閱後端即時事件（message／typing／refresh…），回傳取消函式 */
     on: function (fn) {
       if (!(host && host.subscribe)) return function () {};
-      var off = host.subscribe(fn), done = false;
-      var once = function () { if (done) return; done = true; var i = offs.indexOf(once); if (i >= 0) offs.splice(i, 1); try { off(); } catch (e) {} };
-      offs.push(once);
-      return once;
+      return bindHost(()=>host.subscribe(fn));
     },
     /** 跳到舊版 App 的某個路由（例：'#/chat/xxx'），外層會收起桌面 */
     openApp: function (route) { if (host && host.openApp) host.openApp(route); else toast('請從餘溫主畫面打開完整 App'); },

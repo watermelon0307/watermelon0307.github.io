@@ -6,6 +6,9 @@
   var VIS = { public: '公開', friends: '熟人', private: '只有自己' };
   var drafts = W.draftStore ? W.draftStore('angel', 500) : { get: function () { return ''; }, set: function () {} };
 
+  const composeDrafts=W.draftStore ? W.draftStore('angel-compose',4096) : drafts;
+  const replyDrafts=W.draftStore ? W.draftStore('angel-reply',2048) : drafts;
+  const operation = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
   // ---------- 貼文卡片 ----------
   function quoteHTML(q) {
     if (!q) return '';
@@ -41,36 +44,75 @@
   };
   // 頁面上所有出現過的貼文資料（主欄、側欄、詳細）都放這裡，按讚等動作直接拿
   var POSTS = AN.POSTS = new Map();
-  AN.remember = function (list) { (list || []).forEach(function (p) { if (p && p.id) { POSTS.set(p.id, p); if (p.quote && p.quote.id) POSTS.set(p.quote.id, Object.assign(POSTS.get(p.quote.id) || {}, p.quote, { partial: !POSTS.has(p.quote.id) })); } }); };
-  AN.listHTML = function (list) { AN.remember(list); return '<div class="an-list">' + list.map(function (p) { return AN.postHTML(p); }).join('') + '</div>'; };
-
-  // 同一則貼文在畫面上的每一份都更新
-  function paint(id) {
-    var p = POSTS.get(id);
-    if (!p) return;
-    AN.root.querySelectorAll('[data-post="' + CSS.escape(id) + '"]').forEach(function (el) {
-      var l = el.querySelector('[data-a="like"]'), f = el.querySelector('[data-a="fav"]'), c = el.querySelector('[data-a="open"].an-act');
-      if (l) { l.classList.toggle('on', !!p.liked); l.setAttribute('aria-pressed', !!p.liked); l.querySelector('span').textContent = p.likes || ''; }
-      if (f) { f.classList.toggle('on', !!p.faved); f.setAttribute('aria-pressed', !!p.faved); }
-      if (c) { c.querySelector('span').textContent = p.comments || ''; c.setAttribute('aria-label', '留言（' + (p.comments || 0) + '）'); }
+  var reactions = new Map();
+  AN.remember = function (list) {
+    (list || []).forEach(function (p) {
+      if (!p || !p.id) return;
+      const old = POSTS.get(p.id);
+      // A refresh can finish between a tap and its response. Keep the optimistic
+      // fields for that operation, never replace a full post with a quote preview.
+      if (old) for (const kind of ['like','fav']) {
+        if (!reactions.has(kind+':'+p.id)) continue;
+        const flag=kind==='like'?'liked':'faved';
+        p[flag]=old[flag];
+        p[kind+'s']=old[kind+'s'];
+      }
+      POSTS.set(p.id,p);
+      if (p.quote?.id && !POSTS.has(p.quote.id)) POSTS.set(p.quote.id,{...p.quote,partial:true});
     });
+  };
+  AN.listHTML = function (list) { AN.remember(list); return '<div class="an-list">' + list.map(function (p) { return AN.postHTML(p); }).join('') + '</div>'; };
+  function paintCard(el,p) {
+    if (!p || el.hasAttribute('data-paused')) return;
+    var l = el.querySelector('[data-a="like"]'), f = el.querySelector('[data-a="fav"]'), c = el.querySelector('[data-a="open"].an-act');
+    if (l) { l.classList.toggle('on', !!p.liked); l.setAttribute('aria-pressed', !!p.liked); l.querySelector('span').textContent = p.likes || ''; }
+    if (f) { f.classList.toggle('on', !!p.faved); f.setAttribute('aria-pressed', !!p.faved); }
+    if (c) { c.querySelector('span').textContent = p.comments || ''; c.setAttribute('aria-label', '留言（' + (p.comments || 0) + '）'); }
+  }
+  function paint(id) {
+    AN.root.querySelectorAll('[data-post="' + CSS.escape(id) + '"]').forEach(el=>paintCard(el,POSTS.get(id)));
   }
   AN.paint = paint;
-
+  // All copies of a post share one queue per action. A slow like must not
+  // overwrite a newer favourite, and rapid toggles settle on the last tap.
   function toggle(kind, el) {
-    var id = el.getAttribute('data-id'), p = POSTS.get(id);
-    if (!p || el.__busy) return;
-    var on = kind === 'like' ? !p.liked : !p.faved, prev = { liked: p.liked, faved: p.faved, likes: p.likes, favs: p.favs };
-    if (kind === 'like') { p.liked = on; p.likes = Math.max(0, (p.likes || 0) + (on ? 1 : -1)); } else { p.faved = on; p.favs = Math.max(0, (p.favs || 0) + (on ? 1 : -1)); }
-    paint(id);
-    el.__busy = true;
-    AN.api('/api/an/post/' + encodeURIComponent(id) + '/react', { kind: kind, on: on }).then(function (r) {
-      Object.assign(p, r); paint(id);
-      if (kind === 'fav') AN.toast(on ? '已收藏' : '已取消收藏');
-    }).catch(function (e) {
-      Object.assign(p, prev); paint(id);
-      AN.toast((kind === 'like' ? '按讚沒有成功：' : '收藏沒有成功：') + AN.why(e));
-    }).then(function () { el.__busy = false; });
+    const id=el.dataset.id, p=POSTS.get(id);
+    if(!p || p.partial) return;
+    const k=kind+':'+id, flag=kind==='like'?'liked':'faved', count=kind+'s';
+    let job=reactions.get(k);
+    if (!job) {
+      job={on:!!p[flag],n:p[count]||0,target:!!p[flag]};
+      reactions.set(k,job);
+    }
+    job.target=!job.target;
+    function show() {
+      const row=POSTS.get(id);
+      if(!row) return;
+      row[flag]=job.target;
+      row[count]=Math.max(0,job.n+Number(job.target)-Number(job.on));
+      paint(id);
+    }
+    show();
+    if(job.busy) return;
+    job.busy=true;
+    async function submit() {
+      try {
+        while (job.target!==job.on) {
+          const on=job.target;
+          const result=await AN.api('/api/an/post/'+encodeURIComponent(id)+'/react',{kind,on});
+          if (!!result[flag]!==on) throw new Error('伺服器沒有確認這次操作');
+          job.on=on;
+          job.n=Number(result[count])||0;
+          show();
+        }
+        if (kind==='fav') AN.toast(job.on?'已收藏':'已取消收藏');
+      } catch(e) {
+        job.target=job.on;
+        show();
+        AN.toast((kind==='like'?'按讚沒有成功：':'收藏沒有成功：')+AN.why(e));
+      } finally { reactions.delete(k); }
+    }
+    submit();
   }
   AN.on('like', function (el) { toggle('like', el); });
   AN.on('fav', function (el) { toggle('fav', el); });
@@ -160,19 +202,23 @@
   AN.openPost = function (id) {
     if (!id) return;
     var box = AN.panel({ title: '貼文', aside: true, key: 'post:' + id, body: AN.skel(2) });
-    var replyTo = null, sending = false;
+    let initial={};
+    try { initial=JSON.parse(replyDrafts.get(id)) || {}; } catch {}
+    let replyTo=initial.replyTo || null, sending=false, request=initial.operationId || '', revision=0;
     function load(keep) {
+      const current=++revision;
       return AN.api('/api/an/post/' + encodeURIComponent(id)).then(function (p) {
-        if (!box.isConnected) return;
+        if (!box.isConnected || current!==revision) return;
         AN.remember([p]);
         var likers = (p.likers || []).filter(function (l) { return l.who && l.who.id; });
-        var draft = keep && box.querySelector('textarea') ? box.querySelector('textarea').value : '';
+        const byId=new Map(p.thread.map(c=>[c.id,c]));
+        var draft = keep && box.querySelector('textarea') ? box.querySelector('textarea').value : String(initial.text||'').slice(0,300);
         box.innerHTML = AN.postHTML(p, { full: true }) +
           (likers.length ? '<section><div class="an-sec" style="margin-top:4px"><h2>誰按了讚</h2><small>' + likers.length + '</small></div><div class="an-likers">' +
             likers.map(function (l) { return '<div class="an-liker">' + AN.av(l.who, 28) + '<span>' + AN.name(l.who) + '</span>' + (l.why ? '<small>' + esc(l.why) + '</small>' : '') + '</div>'; }).join('') + '</div></section>' : '') +
           '<section class="an-thread" aria-label="留言"><div class="an-sec" style="margin-top:4px"><h2>留言</h2><small>' + p.thread.length + '</small></div>' +
           (p.thread.length ? p.thread.map(function (c) {
-            var rt = c.replyTo && p.thread.find(function (x) { return x.id === c.replyTo; });
+            var rt = c.replyTo && byId.get(c.replyTo);
             return '<div class="an-c" data-cid="' + esc(c.id) + '"><button type="button" data-a="profile" data-id="' + esc(c.author.id) + '" aria-label="' + esc(c.author.name) + ' 的個人頁">' + AN.av(c.author, 32) + '</button><div class="an-pm">' +
               '<div class="an-who">' + AN.name(c.author) + '<time datetime="' + new Date(c.at).toISOString() + '" title="' + AN.full(c.at) + '">' + AN.when(c.at) + '</time></div>' +
               (rt ? '<div class="an-sub">回覆 ' + esc(rt.author.name) + '</div>' : '') +
@@ -183,25 +229,47 @@
           '<form class="an-reply" novalidate><textarea rows="1" maxlength="300" placeholder="寫留言…" aria-label="留言"></textarea><button type="submit" class="an-btn sm" disabled>' + svg(IC.send) + '<span>送出</span></button></form>';
         var ta = box.querySelector('textarea'), btn = box.querySelector('.an-reply button');
         ta.value = draft; btn.disabled = !draft.trim();
-        ta.addEventListener('input', function () { btn.disabled = !ta.value.trim() || sending; ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; });
+        function saveReply(edit) {
+          if (edit) request='';
+          const snap=ta.value ? JSON.stringify({text:ta.value,replyTo,operationId:request}) : '';
+          replyDrafts.set(id,snap);
+          return snap;
+        }
+        if (replyTo && byId.has(replyTo)) ta.placeholder='回覆 '+byId.get(replyTo).author.name+'…';
+        else if (replyTo) { replyTo=null; request=''; AN.toast('原留言已不存在，請重新選擇回覆對象。'); }
+        ta.addEventListener('input', function () { saveReply(true); btn.disabled = !ta.value.trim() || sending; ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; });
         ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } });
         box.querySelector('.an-reply').addEventListener('submit', function (e) { e.preventDefault(); send(); });
         box.querySelectorAll('[data-reply]').forEach(function (b) {
-          b.addEventListener('click', function () { replyTo = b.getAttribute('data-reply'); ta.placeholder = '回覆 ' + b.getAttribute('data-name') + '…'; ta.focus(); });
+          b.addEventListener('click', function () { replyTo = b.getAttribute('data-reply'); saveReply(true); ta.placeholder = '回覆 ' + b.getAttribute('data-name') + '…'; ta.focus(); });
         });
         function send() {
           var text = ta.value.trim();
           if (!text || sending) return;
           sending = true; btn.disabled = true;
-          AN.api('/api/an/post/' + encodeURIComponent(id) + '/comment', { text: text, replyTo: replyTo }).then(function (r) {
-            ta.value = ''; replyTo = null;
-            var q = POSTS.get(id); if (q) { q.comments = (q.comments || 0) + 1; paint(id); }
+          request ||= operation();
+          const snapshot=saveReply(false);
+          replyDrafts.flush?.();
+          AN.api('/api/an/post/' + encodeURIComponent(id) + '/comment', { text, replyTo, operationId:request }).then(function (r) {
+            const same=replyDrafts.get(id)===snapshot;
+            if (same) {
+              replyDrafts.set(id,''); replyDrafts.flush?.(); initial={};
+              ta.value=''; request=''; replyTo=null;
+            }
+            const q=POSTS.get(id);
+            if (q) { q.comments=(q.comments||0)+1; paint(id); }
             if (r && r.help) AN.help(r.help);
-            return load(false).then(function () { var last = box.querySelector('.an-c:last-of-type'); if (last) last.scrollIntoView({ block: 'nearest', behavior: AN.reduce() ? 'auto' : 'smooth' }); });
-          }).catch(function (e) { AN.toast('留言沒有送出：' + AN.why(e)); btn.disabled = false; }).then(function () { sending = false; });
+            if (!box.isConnected || current!==revision) return;
+            return load(!same).then(function () {
+              if (!same || !box.isConnected) return;
+              const last=box.querySelector('.an-c:last-of-type');
+              if (last) last.scrollIntoView({block:'nearest',behavior:AN.reduce()?'auto':'smooth'});
+            });
+          }).catch(function (e) { AN.toast('留言尚未確認。'+AN.why(e)); })
+            .finally(function () { sending=false; if (ta.isConnected) btn.disabled=!ta.value.trim(); });
         }
       }).catch(function (e) {
-        if (!box.isConnected) return;
+        if (!box.isConnected || current!==revision) return;
         box.innerHTML = AN.fail(e, 'retry-post');
         var r = box.querySelector('[data-a="retry-post"]');
         if (r) r.addEventListener('click', function (ev) { ev.stopPropagation(); box.innerHTML = AN.skel(2); load(); });
@@ -216,63 +284,102 @@
   AN.compose = function (o) {
     o = o || {};
     if (!AN.LIVE) { AN.toast('請從餘溫主畫面打開 ANGEL.NET 再發文'); return; }
-    var cfg = AN.S.cfg || {}, vis = o.event ? 'public' : cfg.vis || 'public', isEv = !!o.event, q = o.quote ? POSTS.get(o.quote) : null, sending = false;
+    const dkey=JSON.stringify([o.event?'event':'post',o.quote||'',o.community||'']);
+    const legacy=!o.quote && !o.community && !o.event;
+    let restored;
+    try { restored=JSON.parse(composeDrafts.get(dkey)) || {}; } catch { restored={}; }
+    const cfg=AN.S.cfg || {}, q=o.quote ? POSTS.get(o.quote) : null;
+    let postVis=Object.hasOwn(VIS,restored.vis) ? restored.vis : cfg.vis || 'public';
+    const protectedQuote = k => q?.vis==='private' ? k!=='private' : q?.vis==='friends' && k==='public';
+    if (protectedQuote(postVis)) postVis=q.vis;
+    let isEv=!!o.event || (!o.quote && !o.community && restored.event===true);
+    let vis=isEv?'public':postVis, sending=false;
+    let community=o.community || String(restored.community||'');
+    let operationId=restored.operationId||'', pendingCommunity=!!community;
     var body = AN.panel({ title: o.quote ? '引用貼文' : '發布', key: 'compose', body:
       '<div class="an-seg" role="group" aria-label="類型"' + (o.quote || o.community ? ' hidden' : '') + '><button type="button" data-kind="post" aria-pressed="' + !isEv + '">動態</button><button type="button" data-kind="event" aria-pressed="' + isEv + '">發起活動</button></div>' +
       '<div class="an-field" data-ev' + (isEv ? '' : ' hidden') + '><label for="an-ev-t">活動名稱</label><input id="an-ev-t" maxlength="40" placeholder="例如：週六晚上去天文台看星星" autocomplete="off"></div>' +
       '<div class="an-field"><label for="an-c-t">' + (o.quote ? '你想說的話' : '內容') + '</label><textarea id="an-c-t" maxlength="500" rows="5" data-focus placeholder="' + (isEv ? '時間、地點、想找誰一起……' : '分享一點今天的事') + '"></textarea><span class="an-count" aria-live="polite">0 / 500</span></div>' +
       (o.quote ? '<div data-q>' + (q ? quoteHTML(q.partial ? q : { id: q.id, text: Array.from(q.text || '').slice(0, 120).join(''), author: q.author, at: q.at }) : '<p class="an-hint">引用的貼文</p>') + '</div>' : '') +
       '<div class="an-field"' + (isEv ? ' hidden' : '') + ' data-comm><label for="an-c-c">發到社群</label><select id="an-c-c"><option value="">不發到社群</option></select></div>' +
-      '<div class="an-field" data-vis><span>誰看得到</span><div class="an-seg" role="group" aria-label="誰看得到">' + ['public', 'friends', 'private'].map(function (k) { return '<button type="button" data-vis="' + k + '" aria-pressed="' + (vis === k) + '"' + (isEv && k !== 'public' ? ' disabled' : '') + '>' + VIS[k] + '</button>'; }).join('') + '</div>' +
+      '<div class="an-field" data-vis><span>誰看得到</span><div class="an-seg" role="group" aria-label="誰看得到">' + ['public', 'friends', 'private'].map(function (k) { return '<button type="button" data-vis="' + k + '" aria-pressed="' + (vis === k) + '"' + ((isEv && k !== 'public') || protectedQuote(k) ? ' disabled' : '') + '>' + VIS[k] + '</button>'; }).join('') + '</div>' +
       '<p class="an-hint" data-vh></p></div>' +
       '<div class="an-btns"><button type="button" class="an-btn wide" data-send disabled>發布</button></div>' });
     var ta = body.querySelector('#an-c-t'), cnt = body.querySelector('.an-count'), send = body.querySelector('[data-send]'), evT = body.querySelector('#an-ev-t'), sel = body.querySelector('#an-c-c'), vh = body.querySelector('[data-vh]');
-    var dkey = o.quote || o.community ? '' : 'compose';
-    if (dkey) ta.value = drafts.get(dkey) || '';
+    ta.value=String(restored.text ?? (legacy?drafts.get('compose'):'')).slice(0,500);
+    evT.value=String(restored.title||'').slice(0,40);
+    function saveDraft(edit) {
+      if (edit) operationId='';
+      const value=(ta.value || evT.value) ? JSON.stringify({text:ta.value,title:evT.value,
+        community,event:isEv,vis:postVis,operationId}) : '';
+      composeDrafts.set(dkey,value);
+      if(legacy && !value) drafts.set('compose','');
+      return value;
+    }
     function hint() {
-      vh.textContent = isEv ? '活動一律公開：城市新聞會報導，角色可能留言說要不要參加。' : vis === 'public' ? '角色都看得到，追蹤你、和你熟的角色可能會按讚或留言。' : vis === 'friends' ? '只有和你熟的角色看得到，也只有他們會回應。' : '只有你自己看得到，角色不會看到也不會回應。';
+      vh.textContent = (q && q.vis && q.vis!=='public' ? '引用範圍不能超過原文。' : '') + (isEv ? '活動一律公開：城市新聞會報導，角色可能留言說要不要參加。' : vis === 'public' ? '角色都看得到，追蹤你、和你熟的角色可能會按讚或留言。' : vis === 'friends' ? '只有互相追蹤的角色能看到，熟悉的角色可能會回應。' : '只有你自己看得到，角色不會看到也不會回應。');
     }
     function upd() {
       var n = Array.from(ta.value).length;
       cnt.textContent = n + ' / 500';
-      send.disabled = sending || (!ta.value.trim() && !(isEv && evT.value.trim()));
+      send.disabled = sending || (!isEv && pendingCommunity) || (!ta.value.trim() && !(isEv && evT.value.trim()));
       send.textContent = sending ? '發布中…' : isEv ? '發起活動' : '發布';
     }
     hint(); upd();
-    ta.addEventListener('input', function () { upd(); if (dkey) drafts.set(dkey, ta.value); });
-    evT.addEventListener('input', upd);
+    for (const el of [ta,evT]) el.addEventListener('input',()=>{ upd(); saveDraft(true); });
+    sel.addEventListener('change',()=>{community=sel.value;pendingCommunity=false;saveDraft(true);upd();});
     body.querySelectorAll('[data-kind]').forEach(function (b) {
       b.addEventListener('click', function () {
         isEv = b.getAttribute('data-kind') === 'event';
         body.querySelectorAll('[data-kind]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
         body.querySelector('[data-ev]').hidden = !isEv; body.querySelector('[data-comm]').hidden = isEv;
-        if (isEv) vis = 'public';
+        vis = isEv ? 'public' : postVis;
+        saveDraft(true);
         body.querySelectorAll('[data-vis]').forEach(function (x) { if (x.tagName === 'BUTTON') { x.disabled = isEv && x.getAttribute('data-vis') !== 'public'; x.setAttribute('aria-pressed', x.getAttribute('data-vis') === vis); } });
         ta.placeholder = isEv ? '時間、地點、想找誰一起……' : '分享一點今天的事';
         hint(); upd();
       });
     });
     body.querySelectorAll('button[data-vis]').forEach(function (b) {
-      b.addEventListener('click', function () { vis = b.getAttribute('data-vis'); body.querySelectorAll('button[data-vis]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); hint(); });
+      b.addEventListener('click', function () { vis = postVis = b.getAttribute('data-vis'); saveDraft(true); body.querySelectorAll('button[data-vis]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); hint(); });
     });
     // 社群：只列你加入的
+    // Never silently publish a restored community draft to the general feed.
+    function missingGroup() {
+      if (!community) { body.querySelector('[data-comm]').hidden=true; return; }
+      sel.innerHTML='<option disabled selected>無法確認原社群，請重新選擇</option>'+
+        (o.community?'':'<option value="">不發到社群</option>');
+      pendingCommunity=true;
+      upd();
+    }
     AN.loadComms().then(function (list) {
-      var mine = list.filter(function (c) { return c.joined || c.id === o.community; });
-      if (!mine.length) { body.querySelector('[data-comm]').hidden = true; return; }
-      sel.innerHTML = '<option value="">不發到社群</option>' + mine.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === o.community ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
-      if (o.community) sel.disabled = true;
-    }).catch(function () { body.querySelector('[data-comm]').hidden = true; });
+      const mine=list.filter(c=>c.joined);
+      if(!mine.length) return missingGroup();
+      if(community && !mine.some(c=>c.id===community)) missingGroup();
+      else { sel.innerHTML='<option value="">不發到社群</option>'; pendingCommunity=false; }
+      for (const c of mine) sel.append(new Option(c.name,c.id,false,c.id===community));
+      if(o.community) sel.disabled=true;
+      upd();
+    }).catch(missingGroup);
     if (q && q.partial) AN.api('/api/an/post/' + encodeURIComponent(q.id)).then(function (full) { AN.remember([full]); }).catch(function () { /* 只是預覽 */ });
     send.addEventListener('click', function () {
       var text = ta.value.trim(), title = evT.value.trim();
       if (isEv && !text) text = title;
-      if (!text || sending) return;
+      if (!text || sending || (!isEv && pendingCommunity)) return;
       sending = true; upd();
-      AN.api('/api/an/post', { text: text, vis: vis, quote: o.quote || null, community: isEv ? null : (sel.value || o.community || null), event: isEv, title: title }).then(function (r) {
-        if (dkey) drafts.set(dkey, '');
-        AN.closeSheet();
+      const eventAtSend=isEv;
+      operationId ||= operation();
+      const snapshot=saveDraft(false);
+      composeDrafts.flush();
+      AN.api('/api/an/post', { text: text, vis: vis, quote: o.quote || null, community: isEv ? null : (community || null), event: isEv, title: title, operationId }).then(function (r) {
+        sending=false;
+        if(composeDrafts.get(dkey)===snapshot) {
+          composeDrafts.set(dkey,'');
+          if(legacy) drafts.set('compose','');
+          if(body.isConnected) AN.closeSheet();
+        } else upd();
         if (o.done) o.done();
-        AN.toast(isEv ? '活動已發起，城市新聞會報導' : '已發布');
+        AN.toast(eventAtSend ? '活動已發起，城市新聞會報導' : '已發布');
         if (AN.reload) AN.reload(true);
         if (r && r.help) setTimeout(function () { AN.help(r.help); }, 380);
       }).catch(function (e) {
@@ -293,36 +400,137 @@
   AN.on('story', function (el) {
     var list = AN.S.stories || [], gi = +el.getAttribute('data-i') || 0, ii = 0, timer = 0;
     var b = AN.panel({ title: '限時動態', key: 'story', body: '' });
+    let start=0, remain=5000, current=null;
+    const events=['visibilitychange','wos:shown','wos:hidden','wos:covered','wos:uncovered'];
+    function pause() {
+      if (timer) {
+        clearTimeout(timer); timer=0;
+        remain=Math.max(0,remain-(performance.now()-start));
+      }
+    }
+    function exit() {
+      pause(); obs.disconnect();
+      events.forEach(type=>document.removeEventListener(type,schedule));
+      window.removeEventListener('pagehide',exit);
+    }
+    function schedule(ev) {
+      pause();
+      if (!b.isConnected || !AN.sheetOpen()) return exit();
+      if (document.hidden || document.documentElement.matches('.wos-parked,.wos-covered') || ['wos:hidden','wos:covered'].includes(ev?.type)) return;
+      const expires=current?.expires ? current.expires-Date.now() : Infinity;
+      if (expires<=0) return step(1);
+      const delay=Math.min(AN.reduce()?Infinity:remain,expires);
+      if (Number.isFinite(delay)) {
+        start=performance.now();
+        timer=setTimeout(()=>{timer=0; if (AN.sheetOpen() && b.isConnected) step(1);},Math.min(delay,2147483647));
+      }
+    }
     function show() {
       clearTimeout(timer);
-      var g = list[gi]; if (!g || !b.isConnected) { AN.closeSheet(); return; }
-      var it = g.items[ii];
+      if (!b.isConnected || !AN.sheetOpen()) return exit();
+      while (gi<list.length) {
+        const it=list[gi].items[ii];
+        if (it && (!it.expires || it.expires>Date.now())) break;
+        if (++ii>=list[gi].items.length) {gi++; ii=0;}
+      }
+      const g=list[gi];
+      if (!g) { exit(); AN.closeSheet(); return; }
+      const it=current=g.items[ii];
+      remain=5000; timer=0;
       b.innerHTML = '<div class="an-sv"><div class="an-sv-bars" aria-hidden="true">' + g.items.map(function (_, k) { return '<i class="' + (k < ii ? 'done' : k === ii ? 'on' : '') + '"><b></b></i>'; }).join('') + '</div>' +
         '<div class="an-who">' + AN.av(g.who, 32) + AN.name(g.who) + '<time>' + AN.when(it.at) + '</time></div>' +
         '<p class="an-sv-text">' + esc(it.text) + '</p>' +
         '<div class="an-meta">' + (it.genLabel ? '<span class="an-gen">' + esc(it.genLabel) + '</span>' : '') + (it.basis ? '<span>' + esc(it.basis) + '</span>' : '') + '<span>24 小時後消失</span></div>' +
         '<div class="an-sv-nav"><button type="button" class="an-btn ghost" data-sv="-1"' + (gi === 0 && ii === 0 ? ' disabled' : '') + '>上一則</button><button type="button" class="an-btn ghost" data-sv="1">' + (gi === list.length - 1 && ii === g.items.length - 1 ? '看完了' : '下一則') + '</button></div>' +
         (g.who.id && g.who.id !== 'me' ? '<button type="button" class="an-link" data-sv="p">看 ' + esc(g.who.name) + ' 的個人頁</button>' : '') + '</div>';
-      if (!AN.reduce()) timer = setTimeout(function () { step(1); }, 5000);
+      schedule();
     }
     function step(d) {
       var g = list[gi];
       ii += d;
       if (ii >= g.items.length) { gi++; ii = 0; }
       else if (ii < 0) { gi = Math.max(0, gi - 1); ii = list[gi].items.length - 1; }
-      if (gi >= list.length) { AN.closeSheet(); return; }
+      if (gi >= list.length) { exit(); AN.closeSheet(); return; }
       show();
     }
     b.addEventListener('click', function (e) {
       var s = e.target.closest('[data-sv]'); if (!s) return;
       var v = s.getAttribute('data-sv');
-      if (v === 'p') { clearTimeout(timer); var id = list[gi].who.id; AN.closeSheet(true); AN.openProfile(id); return; }
+      if (v === 'p') { exit(); var id = list[gi].who.id; AN.closeSheet(true); AN.openProfile(id); return; }
       step(+v);
     });
-    var obs = new MutationObserver(function () { if (!b.isConnected) { clearTimeout(timer); obs.disconnect(); } });
+    const obs = new MutationObserver(function () { if (!b.isConnected) exit(); });
+    events.forEach(type=>document.addEventListener(type,schedule));
+    window.addEventListener('pagehide',exit);
     obs.observe(AN.sheetEl, { childList: true });
     show();
   });
+
+  // Keep the row and its measured height. Remove the expensive contents of
+  // off-screen cards only, and rehydrate from the same in-memory post on entry.
+  let observer, activeList;
+  const seenRows = new WeakSet();
+  function wake(row) {
+    if (!row.hasAttribute('data-paused')) return;
+    const p=POSTS.get(row.dataset.post);
+    if(!p) return;
+    const template=document.createElement('template');
+    template.innerHTML=AN.postHTML(p);
+    row.replaceChildren(...template.content.firstElementChild.childNodes);
+    row.style.removeProperty('height');
+    row.removeAttribute('data-paused');
+    row.removeAttribute('aria-label');
+    row.removeAttribute('tabindex');
+    row.classList.add('an-awake');
+  }
+  AN.main.addEventListener('focusin',e=>{
+    const row=e.target.closest?.('[data-paused]');
+    if(row) wake(row);
+  });
+  AN.stopFeed=function(){
+    observer?.disconnect();
+    observer=null;
+    activeList=null;
+  };
+  AN.watchFeed=function(reset){
+    if (reset) AN.stopFeed();
+    const list=AN.main.querySelector(':scope > .an-list');
+    if (!list || !['feed','follow'].includes(AN.S.tab)) return;
+    if(reset) list.querySelectorAll('.an-post:not([data-paused])').forEach(row=>paintCard(row,POSTS.get(row.dataset.post)));
+    if (!window.IntersectionObserver || list.childElementCount<25) return;
+    if(!observer) {
+      activeList=list;
+      observer=new IntersectionObserver(entries=>{
+        for(const entry of entries) {
+          const row=entry.target;
+          if(row.parentElement!==activeList || !row.isConnected || !entry.boundingClientRect.height) continue;
+          if(entry.isIntersecting) { wake(row); continue; }
+          if(row.hasAttribute('data-paused') || row.contains(document.activeElement) || !POSTS.has(row.dataset.post)) continue;
+          row.style.height=entry.boundingClientRect.height+'px';
+          row.tabIndex=0;
+          row.setAttribute('aria-label','查看 '+(POSTS.get(row.dataset.post).author?.name||'')+' 的貼文');
+          row.setAttribute('data-paused','');
+          row.replaceChildren();
+        }
+      },{root:AN.main,rootMargin:'1000px 0px'});
+    }
+    for(const row of list.children) {
+      if(!reset && seenRows.has(row)) continue;
+      seenRows.add(row);
+      observer.observe(row);
+    }
+  };
+  AN.pruneFeed=function(fragments){
+    if(POSTS.size<160) return;
+    const live=new Set();
+    for(const root of [AN.root,...fragments]) {
+      root.querySelectorAll('[data-post]').forEach(row=>live.add(row.dataset.post));
+    }
+    for(const id of POSTS.keys()) {
+      if (POSTS.size<=120) break;
+      if(!live.has(id) && !reactions.has('like:'+id) && !reactions.has('fav:'+id)) POSTS.delete(id);
+    }
+  };
 
   // ---------- 動態分頁 ----------
   AN.renderFeed = function (el, d, tab) {
@@ -333,18 +541,32 @@
       else if (!d.accounts) html += AN.empty('還沒有角色', '在餘溫建立或收藏角色後，他們會在這裡有自己的帳號。', '<button type="button" class="an-btn sm" data-a="compose">先寫第一則</button>');
       else html += AN.empty('還沒有動態', '角色會依照自己的作息、彼此的關係和發生的事發文。也可以先寫第一則，熟的角色會來留言。', '<button type="button" class="an-btn sm" data-a="compose">寫第一則</button>');
     } else html += AN.listHTML(d.feed);
-    if (d.more) html += '<button type="button" class="an-btn ghost sm an-more" data-a="more" data-before="' + d.more + '">載入更早的動態</button>';
+    if (d.more) html += '<button type="button" class="an-btn ghost sm an-more" data-a="more" data-before="' + d.more + '" data-cursor="' + esc(d.moreId||'') + '">載入更早的動態</button>';
     el.innerHTML = html;
   };
   AN.on('more', function (btn) {
-    var before = btn.getAttribute('data-before'), tab = AN.S.tab;
-    btn.disabled = true; btn.textContent = '載入中…';
-    AN.api('/api/an/feed?tab=' + (tab === 'follow' ? 'follow' : '') + '&before=' + encodeURIComponent(before)).then(function (r) {
-      var list = AN.main.querySelector('.an-list');
-      AN.remember(r.posts);
-      if (list) list.insertAdjacentHTML('beforeend', r.posts.map(function (p) { return AN.postHTML(p); }).join(''));
-      if (r.more) { btn.setAttribute('data-before', r.more); btn.disabled = false; btn.textContent = '載入更早的動態'; }
-      else btn.outerHTML = '<p class="an-hint" style="text-align:center;padding:14px 0">沒有更早的了</p>';
-    }).catch(function (e) { btn.disabled = false; btn.textContent = '再試一次'; AN.toast('沒有載入：' + AN.why(e)); });
+    const before=btn.dataset.before, cursor=btn.dataset.cursor||'', tab=AN.S.tab;
+    const list=AN.main.querySelector(':scope > .an-list');
+    if(btn.disabled || !list || !AN.main.contains(btn)) return;
+    const current=()=>AN.S.tab===tab && btn.isConnected && list.isConnected && btn.dataset.before===before;
+    btn.disabled=true;
+    btn.textContent='載入中…';
+    AN.api('/api/an/feed?tab='+(tab==='follow'?'follow':'')+'&before='+encodeURIComponent(before)+'&beforeId='+encodeURIComponent(cursor)).then(function (r) {
+      if (!current()) return;
+      const ids=new Set(Array.from(list.children,row=>row.dataset.post));
+      const fresh=r.posts.filter(p=>!ids.has(p.id));
+      AN.remember(fresh);
+      list.insertAdjacentHTML('beforeend',fresh.map(p=>AN.postHTML(p)).join(''));
+      AN.watchFeed(false);
+      if (r.more && (String(r.more)!==before || (r.moreId||'')!==cursor)) {
+        btn.dataset.before=r.more;
+        btn.dataset.cursor=r.moreId||'';
+      } else btn.outerHTML='<p class="an-hint" style="text-align:center;padding:14px 0">沒有更早的了</p>';
+    }).catch(function (e) {
+      if(current()) { btn.textContent='再試一次'; AN.toast('沒有載入：'+AN.why(e)); }
+    }).finally(function(){
+      btn.disabled=false;
+      if(btn.textContent==='載入中…') btn.textContent='載入更早的動態';
+    });
   });
 })();

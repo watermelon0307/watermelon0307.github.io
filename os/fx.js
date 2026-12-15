@@ -22,7 +22,7 @@
   var flags = read(), subs = [];
   var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   function lowPower() { try { return localStorage.getItem('warmth.lowpower') === '1'; } catch (e) { return false; } }
-  function reduced() { return !!(mq && mq.matches) || lowPower(); }
+  function reduced() { return window.WarmthFluid?.policy.motion === false || !!(mq && mq.matches) || lowPower(); }
   function on(k) { return !!flags[k] && !(MOVING[k] && reduced()); }
   function notify() { subs.slice().forEach(function (fn) { try { fn(flags); } catch (e) { console.warn('[FX]', e); } }); }
   function set(k, v) {
@@ -34,6 +34,7 @@
   }
   function watch(fn) { subs.push(fn); return function () { subs = subs.filter(function (f) { return f !== fn; }); }; }
   window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === 'warmth.lowpower') { flags = read(); notify(); } });
+  window.addEventListener('wos:fluid', notify);
   if (mq && mq.addEventListener) mq.addEventListener('change', notify);
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }

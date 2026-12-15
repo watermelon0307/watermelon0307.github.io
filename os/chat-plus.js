@@ -233,6 +233,7 @@
     function enhance(vm, m, who) {
       if (!vm || !m) return vm;
       var o = { xid: String(m.id), xPic: false, xVoice: false, xCard: false }, txt = String(m.text || '').trim(), mine = m.from === 'me';
+      if (m.sid && m.from === 'npc' && inst.__textStreams?.has(m.sid)) o.xStream = m.sid;
       // 照片
       if (m.pic || m.picGrad || m.picCap) {
         var src = m.pic || '', url = src ? mediaURL(src) : '', box = src ? picBox(src, 176, 232) : { w: 168, h: 212 }, cap = String(m.picCap || '');
@@ -323,14 +324,20 @@
     }
     // 快捷鈕不用 emoji：開頭的 emoji 拿掉，改用線條圖示（ic）
     function noEmoji(t) { return String(t || '').replace(/^(?:[\u2190-\u2BFF\u2600-\u27BF\uFE0F\u200D\s]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF])+/, ''); }
+    // Keep the microphone, send action and keyboard state in the same composer.
+    // Whitespace-only drafts still allow the microphone.
+    inst.__composerState = function (draft) {
+      var has = !!String(draft || '').trim(), mic = !has && canMic();
+      return { draft: draft, sendOp: has ? 1 : .4, sendT: has ? 'scale(1)' : 'scale(.88)',
+        xmic: { on: mic, sendD: mic ? 'none' : '' } };
+    };
     inst.renderVals = function () {
       var v = origVals.apply(this, arguments);
       try {
         var s = inst.state, who = s.who, list = (s.threads && s.threads[who]) || [];
         if (v && Array.isArray(v.msgs)) v.msgs = v.msgs.map(function (vm, i) { return enhance(vm, list[i], who); });
         if (v && Array.isArray(v.tools)) v.tools = tools(v.tools, who);
-        var micOn = canMic() && !String(s.draft || '').trim();
-        v.xmic = { on: micOn, sendD: micOn ? 'none' : '' };
+        v.xmic = inst.__composerState(s.draft).xmic;
         // 快捷鈕最前面加「請 TA 唱歌」（真的角色才有）
         var chS = chOf(who);
         if (W.live && chS && v && Array.isArray(v.chips) && v.chips.length && !v.chips.some(function (c) { return c && c.__sing; })) {
@@ -791,13 +798,13 @@
     root.appendChild(stopBtn);
     stopBtn.addEventListener('click', function () {
       stopBtn.disabled = true;
-      W.api('/api/generation/stop', { body: {} }).then(function (r) {
+      W.api('/api/generation/stop', { body: { conversationId: convOf(inst.state.who)?.id } }).then(function (r) {
         flash(r && r.stopped ? '已停止，這次回覆到這裡為止' : 'TA 已經回完了');
       }).catch(function () { flash('停不下來，請再試一次'); }).then(function () { stopBtn.disabled = false; });
     });
     setInterval(function () {
       var s = inst.state || {};
-      var on = !!(W.live && s.view === 'chat' && s.typing && s.typing === s.who);
+      var on = !!(W.live && s.view === 'chat' && (inst.__generating?.(s.who) || (s.typing && s.typing === s.who)));
       if (stopBtn.hidden === on) stopBtn.hidden = !on;
     }, 250);
 
@@ -823,7 +830,7 @@
       coinBusy = true;
       O.wallet(1).then(function (w) { if (w && w.coins != null) { coinVal = Number(w.coins); coinAt = Date.now(); coinShow(); } }, function () { /* 沒登入或後端沒開：不顯示 */ }).then(function () { coinBusy = false; });
     }
-    try { window.top.addEventListener('yw-len-paid', function (e) { var c = e && e.detail && e.detail.coins; if (c != null && c !== '') { coinVal = Number(c); coinAt = Date.now(); coinShow(); } else coinLoad(true); }); } catch (e) { /* 略過 */ }
+    try { W.listenHost('yw-len-paid', function (e) { var c = e && e.detail && e.detail.coins; if (c != null && c !== '') { coinVal = Number(c); coinAt = Date.now(); coinShow(); } else coinLoad(true); }); } catch (e) { /* 略過 */ }
     setInterval(function () {
       var s = inst.state || {}, on = !!(W.live && s.view === 'chat');
       if (on) coinLoad(false);

@@ -119,7 +119,7 @@
     if (ch) ch.remove();
     if (call) call.classList.remove("ycl-in", "ycl-live");
     document.documentElement.classList.remove("ycl-call");
-    const done = () => { try { h && h.destroy(); } catch { /* 略過 */ } if (host) host.remove(); if (call) call.classList.remove("ycl"); };
+    const done = () => { try { h && h.destroy(); } catch { /* 略過 */ } if (host) host.remove(); if (call && call !== S.call) call.classList.remove("ycl"); };
     if (now || reduced.matches || !call || !call.isConnected) done(); else setTimeout(done, 380);
   }
 
@@ -178,15 +178,19 @@
   }
 
   // ---------- 每一格：嘴、表情 ----------
-  function loop() { if (!S.raf && S.h && !document.hidden) S.raf = requestAnimationFrame(tick); }
-  function tick() {
+  function loop() { if (!S.raf && S.h && !document.hidden && S.h._visible !== false) S.raf = requestAnimationFrame(tick); }
+  function tick(at) {
     S.raf = 0;
+    if (document.hidden || S.h?._visible === false) return;
+    const hz = window.WarmthFluid?.policy?.lowQuality ? 30 : 60;
+    if (S.frame && at - S.frame < 1000 / hz - 1) return loop();
+    S.frame = at;
     const h = S.h; if (!h || !S.call || !S.call.isConnected || h.state !== "ready") { if (h && S.speaking) { S.speaking = false; try { h.speakEnd(); } catch { /* 略過 */ } } return; }
     const M = window.__ywCallMonitor;
     if (M && M.drawSource === "out") { S.speaking = true; h.speakLevel(Math.min(1, (+M.level || 0) * 1.15)); }
     else if (S.speaking) { S.speaking = false; h.speakEnd(); }
     if (++S.n % 6 === 0) poll(h);
-    if (!document.hidden) S.raf = requestAnimationFrame(tick);
+    loop();
   }
   function poll(h) {
     const C = window.YWCall; if (!C) return;
@@ -219,7 +223,12 @@
   }
   let queued = false;
   new MutationObserver(() => { if (queued) return; queued = true; setTimeout(() => { queued = false; check(); }, 300); }).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) loop(); });
+  for (const event of ["visibilitychange","wos:shown","wos:uncovered"]) {
+    document.addEventListener(event, () => {
+      if (document.hidden) { cancelAnimationFrame(S.raf); S.raf = 0; }
+      else queueMicrotask(loop);
+    });
+  }
   let rz = 0;
   addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(relayout, 160); });
   addEventListener("pagehide", () => { if (S.call) stop(true); });

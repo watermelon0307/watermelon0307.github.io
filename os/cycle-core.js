@@ -2,10 +2,10 @@
    月汐 App（Cycle.dc.html）與主畫面的月汐小組件（Home.dc.html）共用；只讀寫這台裝置的 localStorage。
    ─ 存在哪裡 ─
    warmth.cycle          全部紀錄與設定（v2；v1 會在第一次打開時原地升級，原本那份另外留在 warmth.cycle.v1bak）
-   warmth.cycle.img.<日期> 日記照片（沿用 v1）
+   warmth.cycle.img.<日期>[.<版本>] 日記照片（沿用 v1，更新時先寫入獨立版本）
    warmth.cycle.share    只給「AI 角色聯動」用的最小摘要：哪些角色可以知道哪幾種資訊，加上那幾種資訊本身。
                          親密紀錄、私人日記、照片永遠不會放進來。後端（index.app.js 的 ywCycle*）只讀這一份。
-   這三個鍵都會跟著餘溫原本的備份（設定 → 備份、雲端存檔）走，沒有新增任何上傳。
+   自動雲端存檔遵守本機隱私選項。角色摘要、權限及裝置鎖不隨雲端設定轉移。
    ─ 預測 ─
    用你自己的紀錄：最近 6 次週期長度的加權平均（越近的權重越高）；不到 2 次週期時用你設定的「平常大約幾天」；
    沒設定也沒有紀錄時不給單一日期，只說常見範圍 21～35 天。可能範圍＝± 標準差（至少 2 天），並標出可信度。 */
@@ -26,7 +26,7 @@
   function add(s, n) { var d = dOf(s); d.setDate(d.getDate() + n); return iso(d); }
   function diff(a, b) { return Math.round((dOf(b).getTime() - dOf(a).getTime()) / 86400000); }
   function today() { return iso(new Date()); }
-  function isISO(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(dOf(s).getTime()); }
+  function isISO(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(dOf(s)) === s; }
   var WK = ['日', '一', '二', '三', '四', '五', '六'];
   function md(s) { var d = dOf(s); return (d.getMonth() + 1) + '/' + d.getDate(); }
   function mdz(s) { var d = dOf(s); return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
@@ -134,29 +134,138 @@
     if (!n.ai.chars || typeof n.ai.chars !== 'object') n.ai.chars = {};
     return n;
   }
-  var cache = { raw: null, db: null };
+  var cache = { raw: null, db: null, blocked:false };
+  var lastError = '';
+  function localOnly(value) {
+    var key='warmth.local.cyclePrivate';
+    if (typeof value==='boolean' && !lsSet(key,value?'1':'0')) return null;
+    return lsGet(key)==='1';
+  }
   function load() {
     var raw = lsGet(KEY), d = null;
     if (raw && raw === cache.raw && cache.db) return JSON.parse(JSON.stringify(cache.db));
     try { d = JSON.parse(raw || 'null'); } catch (e) { d = null; }
     var out;
-    if (d && d.v === 2) out = fix(d);
+    cache.blocked=false;
+    if (d && d.v === 2 && Array.isArray(d.periods) && record(d.days)) out = fix(d);
     else if (d && d.v === 1 && Array.isArray(d.periods)) {
-      if (!lsGet(BAK)) lsSet(BAK, raw);   // 原本那份留著，萬一升級有問題可以找回
+      var backed = !!lsGet(BAK) || lsSet(BAK,raw);
       out = migrate(d);
-      lsSet(KEY, JSON.stringify(out));
-    } else out = blank();
+      if (backed) lsSet(KEY,JSON.stringify(out)); else cache.blocked=true;
+    } else { out = blank(); cache.blocked = raw != null; }
     cache.raw = lsGet(KEY); cache.db = out;
     return JSON.parse(JSON.stringify(out));
   }
-  function save(db) {
-    var raw = JSON.stringify(db);
-    if (!lsSet(KEY, raw)) return false;
-    cache.raw = raw; cache.db = JSON.parse(raw);
+  function record(o) { return o && typeof o==='object' && !Array.isArray(o); }
+  function photoKey(day,r) {
+    return IMG + day + (r && typeof r.imgKey==='string' && /^[a-f0-9]{24}$/.test(r.imgKey) ? '.'+r.imgKey : '');
+  }
+  function validImage(url) {
+    return typeof url==='string' && /^data:image\/(?:png|webp|jpe?g);base64,[a-z0-9+/]+={0,2}$/i.test(url);
+  }
+  // Each new image has a separate key. The final setItem(KEY) publishes all
+  // references at once. Only then can superseded image keys be removed.
+  function save(db,photos,replace) {
+    lastError='';
+    if (cache.blocked && !replace) { lastError='damaged'; return false; }
+    if (!LS || lsGet(KEY)!==cache.raw) { lastError='changed'; return false; }
+    var staged=[], next=db, raw;
+    var old=cache.db || blank(), obsolete=[];
+    try {
+      if (photos || replace) {
+        next=Object.assign({},db,{days:Object.assign({},db.days)});
+        Object.keys(photos || {}).forEach(function(day) {
+          var url=photos[day];
+          if (!isISO(day)) throw Error();
+          var r=next.days[day];
+          if (url && (!r || !validImage(url))) throw Error();
+          if (r) {
+            r=next.days[day]=Object.assign({},r);
+            delete r.imgKey; delete r.img;
+            if (url) {
+              r.imgKey=Array.from(window.crypto.getRandomValues(new Uint8Array(12)),function(n){return n.toString(16).padStart(2,'0');}).join('');
+              r.img=1;
+              var key=photoKey(day,r);
+              if (lsGet(key)!=null || !lsSet(key,url)) throw Error();
+              staged.push(key);
+            }
+          }
+        });
+        Object.keys(old.days).forEach(function(day) {
+          var before=old.days[day], after=next.days[day];
+          if (before && before.img && (!after || !after.img || photoKey(day,before)!==photoKey(day,after))) obsolete.push(photoKey(day,before));
+        });
+      }
+      raw=JSON.stringify(next);
+      if (lsGet(KEY)!==cache.raw) { lastError='changed'; throw Error(); }
+      if (!lsSet(KEY,raw)) throw Error();
+    } catch (_) {
+      staged.forEach(lsDel);
+      if (!lastError) lastError='space';
+      return false;
+    }
+    db.days=next.days;
+    cache.raw=raw; cache.db=JSON.parse(raw); cache.blocked=false;
+    obsolete.forEach(lsDel);
     return true;
   }
-  function imgGet(k) { return lsGet(IMG + k) || ''; }
-  function imgPut(k, v) { if (v) return lsSet(IMG + k, v); lsDel(IMG + k); return true; }
+  function imgGet(day) {
+    var r=cache.db && cache.db.days[day];
+    return lsGet(photoKey(day,r)) || '';
+  }
+  function imgPut(day,v) {
+    if (!isISO(day) || (v && !validImage(v))) return false;
+    var key=photoKey(day,cache.db && cache.db.days[day]);
+    if (v) return lsSet(key,v);
+    lsDel(key); return lsGet(key)==null;
+  }
+  function backup(db) {
+    var img={}, data=JSON.parse(JSON.stringify(db));
+    Object.keys(data.days).forEach(function(day) {
+      var r=data.days[day];
+      if (r.img) { var url=imgGet(day); if (!validImage(url)) throw new Error('部分照片讀不到，請檢查後再匯出'); img[day]=url; }
+      delete r.imgKey;
+    });
+    // A PIN and the authority to send data to a character belong to this device.
+    data.privacy.pin='';
+    data.ai={mode:'chosen',decided:true,checked:true,asked:true,chars:{}};
+    return {app:'warmth.cycle',v:2,at:new Date().toISOString(),data:data,img:img};
+  }
+  function prepareBackup(o,current) {
+    var input=o && o.app==='warmth.cycle' ? o.data : o;
+    var error=new Error('備份格式、日期或照片不完整，原資料沒有變動');
+    if (!record(input) || ![1,2].includes(input.v) || !Array.isArray(input.periods) || !record(input.days || {})) throw error;
+    var copy=JSON.parse(JSON.stringify(input,function(k,v) {
+      if (['__proto__','prototype','constructor'].includes(k)) throw error;
+      return v;
+    }));
+    if (copy.periods.some(function(p){return !record(p) || !isISO(p.s) || (p.e && (!isISO(p.e)||p.e<p.s));})) throw error;
+    var images=o.img || {};
+    if (!record(images)) throw error;
+    if (copy.v===2 && !record(copy.days)) throw error;
+    Object.keys(copy.days||{}).forEach(function(d) {
+      var r=copy.days[d];
+      if (!isISO(d) || !record(r) || (r.img && !validImage(images[d]))) throw error;
+      ['mood','moods','sym'].forEach(function(k) {
+        if (r[k]!=null && !Array.isArray(r[k])) throw error;
+      });
+      if (r.note!=null && typeof r.note!=='string') throw error;
+      delete r.imgKey;
+    });
+    Object.keys(images).forEach(function(day){
+      if (!isISO(day) || !copy.days || !copy.days[day] || !validImage(images[day])) throw error;
+    });
+    if (copy.v===2) {
+      ['cfg','care','supplies','privacy','imported'].forEach(function(k){ if (copy[k]!=null && !record(copy[k])) throw error; });
+      var sup=copy.supplies||{};
+      [sup.items,sup.log,sup.shop,copy.custom].forEach(function(list){if (list!=null && (!Array.isArray(list)||list.some(function(it){return it==null;}))) throw error;});
+    }
+    var data=copy.v===1 ? migrate(copy) : fix(copy);
+    data.ai={mode:'chosen',decided:true,checked:true,asked:true,chars:{}};
+    data.privacy.pin=current?.privacy?.pin || '';
+    data.privacy.widget='hide';
+    return {db:data,photos:images};
+  }
 
   // ---------- 統計與預測 ----------
   function sorted(db) { return (db.periods || []).slice().sort(function (a, b) { return a.s < b.s ? -1 : a.s > b.s ? 1 : 0; }); }
@@ -270,7 +379,7 @@
     if (m <= 0) m += 1440;
     return Math.round(m / 30) / 2;
   }
-  function hasRec(r) { if (!r) return false; return Object.keys(r).some(function (k) { return k !== 'at' && k !== '_v1' && k !== 'img'; }); }
+  function hasRec(r) { if (!r) return false; return Object.keys(r).some(function (k) { return k !== 'at' && k !== '_v1' && k !== 'imgKey'; }); }
 
   // ---------- AI 角色聯動：只把勾選的資訊寫進 warmth.cycle.share ----------
   var FIELDS = [['status', '經期狀態', '在不在經期、第幾天、距離下次幾天'], ['body', '身體症狀與疼痛', '今天的經血量、症狀和疼痛程度'], ['mood', '心情', '今天的心情和壓力'], ['sleep', '睡眠', '昨晚睡得好不好、醒來幾次'], ['supplies', '用品庫存', '衛生棉等用品還剩多少']];
@@ -307,15 +416,22 @@
   }
   function writeShare(db) {
     var s = buildShare(db), raw = JSON.stringify(s);
-    if (lsGet(SHARE) !== raw) lsSet(SHARE, raw);
+    var prev=lsGet(SHARE);
+    if (prev) {
+      try {
+        var value=JSON.parse(prev); value.at=s.at;
+        if (JSON.stringify(value)===raw) return s;
+      } catch (_) {}
+    }
+    if (!lsSet(SHARE,raw)) { lsDel(SHARE); return null; }
     return s;
   }
 
   // ---------- 主畫面小組件 ----------
   var wcache = { key: '', vm: null };
   function widget(sz) {
-    var raw = lsGet(KEY) || '', T = today(), tone = globalTone(), key = raw.length + ':' + raw.slice(-80) + '|' + T + '|' + tone + '|' + sz;
-    if (wcache.key === key && wcache.vm) return wcache.vm;
+    var raw = lsGet(KEY) || '', T = today(), tone = globalTone(), key = T + '|' + tone + '|' + sz;
+    if (wcache.key === key && wcache.raw === raw && wcache.vm) return wcache.vm;
     var db = load(), id = resolveTheme(db.cfg.wtheme || db.cfg.theme), t = THEMES[id], st = stats(db, T), ph = phase(db, st), hide = db.privacy.widget === 'hide';
     var line = '還沒有記錄', btn = '記錄今日', pct = 0, sub = '';
     if (hide) { line = '點一下打開月汐'; }
@@ -329,7 +445,7 @@
       else { var left = diff(T, st.next); line = left === 0 ? '預計今天開始' : '距離預計經期 ' + left + ' 天'; sub = '大約 ' + md(st.lo) + '～' + md(st.hi); }
     }
     var C = 2 * Math.PI * 26;
-    wcache.key = key;
+    wcache.key = key; wcache.raw = raw;
     wcache.vm = { theme: id, name: t.n, bg: t.bg, card: t.card, title: t.title, ink: t.ink, ink2: t.ink2, acc: t.acc, track: t.track, btn: t.btn, btnInk: t.btnInk, dark: t.dark,
       emS: EM[id].s || 'M0 0', emF: EM[id].f || 'M0 0', moon: MOON, line: line, sub: hide ? '' : sub, btnT: btn, pct: pct, da: (pct * C).toFixed(1) + ' ' + C.toFixed(1), hide: hide,
       aria: '月汐，' + (hide ? '點一下打開' : line) };
@@ -337,6 +453,8 @@
   }
 
   window.MoonCore = {
+    saveError: function() { return lastError; }, readable: function() { return !cache.blocked; },
+    localOnly:localOnly, backup:backup, prepareBackup:prepareBackup,
     KEY: KEY, SHARE: SHARE, IMG: IMG, BAK: BAK,
     p2: p2, iso: iso, dOf: dOf, add: add, diff: diff, today: today, isISO: isISO, md: md, mdz: mdz, wk: wk, WK: WK,
     FLOW: FLOW, SYM: SYM, SYM_MORE: SYM_MORE, MOOD: MOOD, MOOD_MORE: MOOD_MORE, MOOD_V: MOOD_V, SLEEP: SLEEP, DIS: DIS, LOVE: LOVE, PAIN_T: PAIN_T, SUP_KIND: SUP_KIND, FIELDS: FIELDS, BEHAV: BEHAV,

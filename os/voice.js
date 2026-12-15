@@ -455,7 +455,9 @@
   function stopPlay() {
     if (!playing) return;
     var p = playing; playing = null;
-    try { if (p.audio) { p.audio.onended = p.audio.onerror = null; p.audio.pause(); } } catch (e) { /* 略過 */ }
+    if (p.controller) p.controller.abort();
+    clearTimeout(p.timeout); cancelAnimationFrame(printRaf);
+    try { if (p.audio) { p.audio.onended = p.audio.onerror = null; p.audio.pause(); p.audio.removeAttribute("src"); p.audio.load(); } } catch (e) { /* 略過 */ }
     try { if (p.url) URL.revokeObjectURL(p.url); } catch (e) { /* 略過 */ }
     try { if (p.speech && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
     paintPlay();
@@ -571,13 +573,16 @@
     if (why) { toast(why === 'nokey' ? PROV[p] + ' 還沒連上，先用這台裝置的聲音唸給你聽。' : '還沒替 TA 挑聲音，先用這台裝置的聲音唸給你聽。'); deviceSay(key, text, v); return; }
     var me = playing = { key: key, st: 'load', dur: Math.max(1.5, Array.from(text).length * .2) };
     paintPlay();
-    TOP.fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: text, characterId: c.id, voice: v }) }).then(function (res) {
+    me.controller = new AbortController();
+    me.timeout = setTimeout(function () { if (playing === me) me.controller.abort(); }, 30000);
+    TOP.fetch('/api/tts', { method: 'POST', signal: me.controller.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: text, characterId: c.id, voice: v }) }).then(function (res) {
       if (playing !== me) return null;
       if (res.status === 200) return res.blob();
       if (res.status === 204) throw { kind: 'empty' };
       // 只取狀態碼換成人話；供應商連不上時後端回的是瀏覽器的「Failed to fetch」之類，沒有狀態碼
       return res.json().then(function (j) { var er = String(j && j.error || ''), m = /語音服務錯誤\s*(\d+)/.exec(er); throw { kind: m ? Number(m[1]) : /Failed to fetch|NetworkError|Load failed|aborted|timed? ?out/i.test(er) ? 'network' : 'fail' }; }, function () { throw { kind: 'fail' }; });
     }, function () { throw { kind: 'network' }; }).then(function (blob) {
+      clearTimeout(me.timeout);
       if (!blob || playing !== me) return;
       return playBlob(me, blob);
     }).catch(function (e) {
@@ -782,9 +787,9 @@
     return R.custom.update(e.id, { name: e.name, start: e.start, len: e.len }).then(function (c) { ring.custom = R.custom.cached; renderRing(); if (then) then(c); }).catch(function (er) { toast(er && er.message || '沒有存成功'); });
   }
   try {
-    TOP.addEventListener('yw-ring-change', function () { var R = RG(); if (R) ring.custom = R.custom.cached; var ae = document.activeElement; if (ae && ae.matches && ae.matches('[data-rvol]')) return; renderRing(); if (!stack.length) renderHub(); });
-    var offState = RG() && RG().onState(function (st) { var was = ring.pv; ring.pv = st.kind === 'preview' && (st.playing || st.pending) ? st.tone : ''; if (was !== ring.pv) renderRing(); });
-    window.addEventListener('pagehide', function () { if (offState) offState(); var R = RG(); if (R && R.state().kind === 'preview') R.stop(false); });
+    W.listenHost('yw-ring-change', function () { var R = RG(); if (R) ring.custom = R.custom.cached; var ae = document.activeElement; if (ae && ae.matches && ae.matches('[data-rvol]')) return; renderRing(); if (!stack.length) renderHub(); });
+    W.bindHost(()=>RG()?.onState(function (st) { var was = ring.pv; ring.pv = st.kind === 'preview' && (st.playing || st.pending) ? st.tone : ''; if (was !== ring.pv) renderRing(); }));
+    window.addEventListener('pagehide', function () { var R = RG(); if (R && R.state().kind === 'preview') R.stop(false); });
   } catch (e) { /* 單獨打開時沒有外殼 */ }
 
   // ============================================================
@@ -1206,10 +1211,10 @@
     if (!test) return;
     var t = test; test = null;
     cancelAnimationFrame(t.raf); clearTimeout(t.timer); clearTimeout(t.wd);
-    try { if (t.rec) { t.rec.onend = null; t.rec.stop(); } } catch (e) { /* 略過 */ }
-    try { if (t.cloud && t.cloud.stop) t.cloud.stop().catch(function () {}); } catch (e) { /* 略過 */ }
+    try { if (t.rec) { t.rec.onend = t.rec.onerror = t.rec.onresult = t.rec.onaudiostart = t.rec.onstart = null; t.rec.stop(); } } catch (e) { /* 略過 */ }
+    try { if (t.cloud && t.cloud.cancel) t.cloud.cancel(); } catch (e) { /* 略過 */ }
     try { if (t.stream) t.stream.getTracks().forEach(function (k) { k.stop(); }); } catch (e) { /* 略過 */ }
-    try { if (t.ctx) t.ctx.close(); } catch (e) { /* 略過 */ }
+    try { if (t.ctx) Promise.resolve(t.ctx.close()).catch(function () {}); } catch (e) { /* 略過 */ }
     var m = $('#meter'); if (m) { m.classList.remove('on'); $$('i', m).forEach(function (b) { b.style.transform = ''; }); }
     var b = $('#testBtn'); if (b) b.textContent = '測試麥克風';
     if (msg) heard(msg);
@@ -1232,18 +1237,23 @@
     if (y && y.use && y.use()) {
       // 雲端：錄 5 秒送去辨識
       var me = test;
-      me.cloud = y.record();
+      try { me.cloud = y.record(); } catch (er) { failTest(y.errCode ? y.errCode(er) : "unknown"); return; }
       me.cloud.ready.then(function () { if (test === me) meterLoop(); }, function (er) { if (test === me) { me.cloud = null; failTest(y.errCode ? y.errCode(er) : 'unknown'); } });
       me.timer = setTimeout(function () {
         if (test !== me) return;
         heard('<span class="ph">辨識中…</span>');
-        var c = me.cloud; me.cloud = null;
-        stopTest();
-        c.stop().then(function (t) { heard(t ? esc(t) + '<br><span class="ph">雲端聽寫正常</span>' : '<span class="ph">沒有聽到聲音。靠近麥克風再試一次。</span>'); }, function (er) { var hh = hint(y.errCode ? y.errCode(er) : 'cloud-fail'); heard('<b>' + esc(hh.title) + '</b><br><span class="ph">' + esc(hh.body) + '</span>'); });
+        cancelAnimationFrame(me.raf);
+        me.cloud.stop().then(function (t) {
+          if (test !== me) return;
+          me.cloud = null;
+          stopTest(t ? esc(t) + '<br><span class="ph">雲端聽寫正常</span>' : '<span class="ph">沒有聽到聲音。靠近麥克風再試一次。</span>');
+        }, function (er) {
+          if (test === me) failTest(y.errCode ? y.errCode(er) : 'cloud-fail');
+        });
       }, 5000);
       return;
     }
-    if (!SR) { failTest('unsupported'); return; }
+    if (!SR || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { failTest('unsupported'); return; }
     var me2 = test;
     // 先開麥克風拿音量（同時觸發權限詢問），再開瀏覽器辨識
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
@@ -1256,7 +1266,7 @@
         if (me2.ctx.state !== 'running') me2.ctx.resume().catch(function () {});
       } catch (e) { me2.an = null; }
       meterLoop();
-      var rec = new SR();
+      var rec; try { rec = new SR(); } catch (e) { failTest("unsupported"); return; }
       me2.rec = rec;
       rec.lang = lsGet('yw_asr_lang') || 'zh-TW'; rec.interimResults = true; rec.continuous = false;
       me2.wd = setTimeout(function () { if (test === me2 && !me2.started) failTest('no-start'); }, 4500);
@@ -1281,7 +1291,7 @@
         stopTest(t ? esc(t) + '<br><span class="ph">瀏覽器聽寫正常</span>' : '<span class="ph">沒有聽到聲音。靠近麥克風再試一次。</span>');
         refreshMic();
       };
-      try { rec.start(); } catch (e) { failTest('no-start'); }
+      try { rec.start(); } catch (e) { failTest('no-start'); return; }
       me2.timer = setTimeout(function () { if (test === me2) { try { rec.stop(); } catch (e) { stopTest(); } } }, 8000);
     }, function (er) {
       if (test !== me2) return;
@@ -1536,7 +1546,9 @@
     }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (sheetOpen()) closeSheetEl(); else if (stack.length) up(); } });
-  window.addEventListener('pagehide', function () { stopTest(); stopPlay(); });
+  ['pagehide','wos:hidden','wos:discard'].forEach(function (type) {
+    (type === 'wos:hidden' ? document : window).addEventListener(type, function () { stopTest(); stopPlay(); });
+  });
   window.addEventListener('hashchange', function () {
     var r = routeOfHash();
     if (r === cur() || state.loading) return;

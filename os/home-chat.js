@@ -31,7 +31,7 @@
     '.ywhc .x{position:absolute;right:6px;top:6px;width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#7A8796}' +
     '.ywhc .x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}' +
     '.ywhc i.tip{position:absolute;bottom:-7px;left:var(--ax,50%);width:14px;height:14px;margin-left:-7px;background:inherit;transform:rotate(45deg);border-radius:0 0 3px 0;box-shadow:3px 3px 6px rgba(20,32,52,.08)}' +
-    SEL + '.ywhc-on>.tile{animation:ywhcPulse 1.8s ease-in-out infinite}' +
+    SEL + '.ywhc-on>.tile{animation:ywhcPulse 1.8s ease-in-out 3}' +
     '@keyframes ywhcPulse{0%,100%{outline-offset:3px;outline-color:color-mix(in srgb,var(--hw-acc,var(--wk-acc,#557DA6)) 70%,transparent)}50%{outline-offset:7px;outline-color:color-mix(in srgb,var(--hw-acc,var(--wk-acc,#557DA6)) 10%,transparent)}}' +
     'html.wk-night .ywhc{background:rgba(30,38,54,.94);color:#E6EBF2;box-shadow:0 10px 30px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.08) inset}html.wk-night .ywhc p{color:#A3AFBE}' +
     '@media (prefers-reduced-motion:reduce){.ywhc{transition:opacity .2s}' + SEL + '.ywhc-on>.tile{animation:none}}';
@@ -74,7 +74,16 @@
     bub.style.left = x + 'px'; bub.style.top = y + 'px';
     bub.style.setProperty('--ax', Math.max(18, Math.min(bw - 18, cx - x)) + 'px');
   }
-  function loop() { place(); raf = bub ? requestAnimationFrame(loop) : 0; }
+  // The hint is anchored to a static icon. Measure once per gesture or resize
+  // instead of forcing layout on every frame until the user dismisses it.
+  function reposition() {
+    if (!raf && bub && !document.hidden) raf=requestAnimationFrame(()=>{raf=0;place();});
+  }
+  const watch=window.ResizeObserver ? new ResizeObserver(reposition) : null;
+  window.addEventListener('resize',reposition);
+  document.addEventListener('scroll',reposition,{capture:true,passive:true});
+  document.addEventListener('transitionend',reposition);
+  document.addEventListener('wos:covered',()=>{if(bub) hide(false);});
   function show(a) {
     if (bub) return;
     app = a;
@@ -87,7 +96,8 @@
     a.classList.add('ywhc-on');
     place();
     requestAnimationFrame(function () { requestAnimationFrame(function () { if (bub) bub.classList.add('on'); }); });
-    raf = requestAnimationFrame(loop);
+    watch?.observe(a);
+    watch?.observe(bub);
     bub.addEventListener('click', function (e) {
       var b = e.target.closest('[data-h]'); if (!b) return;
       var go = b.getAttribute('data-h') === 'go', target = app;
@@ -97,6 +107,7 @@
   }
   function hide(done) {
     if (done) mark();
+    watch?.disconnect();
     cancelAnimationFrame(raf); raf = 0;
     Array.prototype.forEach.call(document.querySelectorAll('.ywhc-on'), function (a) { a.classList.remove('ywhc-on'); });
     var b = bub; bub = null; app = null;
@@ -109,13 +120,22 @@
   function tick() {
     timer = 0;
     if (seen()) { if (bub) hide(false); return; }
+    if(document.hidden || document.documentElement.matches('.wos-covered,.wos-parked')) {
+      if (bub) hide(false);
+      return;
+    }
     var a = chatApp();
     var ok = a && welcomeDone() && !editing() && front(a);
+    if(ok && bub && a!==app) hide(false);
     if (ok && !bub) show(a);
+    else if (ok) reposition();
     else if (!ok && bub) hide(false);   // 被蓋住、換頁、進入編輯：先收起來，之後再出現（還沒算看過）
     timer = setTimeout(tick, bub ? 1200 : 2000);
   }
-  function start() { if (!seen()) timer = setTimeout(tick, 2400); }
+  function start() { if (!timer && !seen()) timer = setTimeout(tick, 2400); }
+  document.addEventListener('wos:uncovered',start);
+  document.addEventListener('wos:shown',start);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) start(); });
   W.adapt('Home', function () { start(); });
   window.addEventListener('storage', function (e) { if (e.key === KEY && seen() && bub) hide(false); });
   window.YWHomeChat = { reset: function () { try { localStorage.removeItem(KEY); } catch (e) { /* 略過 */ } if (!timer) start(); }, shown: function () { return !!bub; } };

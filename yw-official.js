@@ -78,33 +78,47 @@
       return Object.assign({}, init, { body: JSON.stringify(j) });
     } catch (e) { return init; }
   }
-  // 串流最後有一行 ": warmth-rc 實收 餘額"（SSE 註解，App 會略過）：讀出來告訴使用者這句收了多少
-  function watchRc(r, account) {
-    if (!r.body || !r.headers.get('x-warmth-rc') || !window.TransformStream || !window.YWLen) return r;
-    var dec = new TextDecoder(), tail = '';
-    var ts = new TransformStream({
-      transform: function (chunk, ctl) { ctl.enqueue(chunk); try { tail = (tail + dec.decode(chunk, { stream: true })).slice(-200); } catch (e) { /* 略過 */ } },
-      flush: function () { if (!sameSession(account, storedAuth())) return; var m = /: warmth-rc (\d+) (\d*)/.exec(tail); if (m) { try { window.YWLen.paid(+m[1], m[2] === '' ? null : +m[2]); } catch (e) { /* 略過 */ } state.quotaAt = 0; } }
-    });
-    return new Response(r.body.pipeThrough(ts), { status: r.status, statusText: r.statusText, headers: r.headers });
+  // 只認網關最後一行 SSE 註解，模型輸出的字串不能當成結算。
+  function pendingSettlement() {
+    state.quotaAt = 0;
+    emit('yw-official-settlement-pending', null);
+    window.WarmthOS?.toast?.('回覆已收到，費用待確認。請查看交易紀錄。');
   }
-  // 用額度聊的這句：串流最後有一行 ": warmth-pts 實扣 退回 來源"（day＝每日額度、pack＝額外對話包），照實際字數結算後更新用量
-  function watchPts(r, account) {
-    if (!r.body || !r.headers.get('x-warmth-settle') || !window.TransformStream) return r;
-    var dec = new TextDecoder(), tail = '';
+  function watchSettlement(r, account) {
+    var mode = r.headers.get('x-warmth-settle');
+    if (mode === 'pending') { pendingSettlement(); return r; }
+    var coins = r.headers.get('x-warmth-rc') != null;
+    if (!coins && !mode) return r;
+    state.quotaAt = 0;
+    if (!/event-stream/i.test(r.headers.get('content-type') || '')) {
+      if (coins) window.YWLen?.paid?.(+r.headers.get('x-warmth-rc'), r.headers.has('x-warmth-coins') ? +r.headers.get('x-warmth-coins') : null);
+      return r;
+    }
+    if (!r.body || !window.TransformStream) return r;
+    var usage = state.usage, owner = quotaOwner, dec = new TextDecoder(), tail = '';
     var ts = new TransformStream({
-      transform: function (chunk, ctl) { ctl.enqueue(chunk); try { tail = (tail + dec.decode(chunk, { stream: true })).slice(-200); } catch (e) { /* 略過 */ } },
+      transform: function (chunk, ctl) {
+        ctl.enqueue(chunk);
+        tail = (tail + dec.decode(chunk, { stream: true })).slice(-200);
+      },
       flush: function () {
-        if (!sameSession(account, storedAuth())) return;
-        var m = /: warmth-pts (\d+) (\d+) (\w+)/.exec(tail); if (!m) return;
-        var due = +m[1], back = +m[2], src = m[3];
-        if (state.usage) {
-          state.usage.cost = due; state.usage.src = src;
-          if (src === 'day') state.usage.used = Math.max(0, state.usage.used - back);
-          else if (state.usage.pack != null) state.usage.pack += back;
-          if (state.quota && state.quota.used && src === 'day') state.quota.used[state.usage.cat] = state.usage.used;
-          if (state.quota && src === 'pack' && state.usage.pack != null) state.quota.pack = state.usage.pack;
-          emit('yw-official-usage', state.usage);
+        if (owner !== checkAccount() || !sameSession(account, storedAuth())) return;
+        state.quotaAt = 0;
+        var line = (tail + dec.decode()).trimEnd().split('\n').pop();
+        if (line === ': warmth-pending') return pendingSettlement();
+        var m = coins ? /^: warmth-rc (\d+)(?: (\d+))?$/.exec(line) : /^: warmth-pts (\d+) (\d+) (day|pack)$/.exec(line);
+        if (!m) return;
+        // 並行回覆可能逆序結束。舊串流不能把另一筆交易的預扣改成自己的實扣。
+        if (usage !== state.usage) return;
+        if (coins) {
+          try { window.YWLen?.paid?.(+m[1], m[2] == null ? null : +m[2]); } catch {}
+        } else if (usage) {
+          usage.cost = +m[1]; usage.src = m[3];
+          if (usage.src === 'day') usage.used = Math.max(0, usage.used - +m[2]);
+          else if (usage.pack != null) usage.pack += +m[2];
+          if (state.quota?.used && usage.src === 'day') state.quota.used[usage.cat] = usage.used;
+          if (state.quota && usage.src === 'pack' && usage.pack != null) state.quota.pack = usage.pack;
+          emit('yw-official-usage', usage);
         }
       }
     });
@@ -235,7 +249,7 @@
           if (state.quota && state.quota.used) state.quota.used[state.usage.cat] = state.usage.used;
           emit('yw-official-usage', state.usage);
         }
-        if (r.status !== 402) return r.headers.get('x-warmth-settle') ? watchPts(r, account) : watchRc(r, account);
+        if (r.status !== 402) return watchSettlement(r, account);
         return r.clone().json().then(function (j) {
           var offer = j && j.warmth && j.warmth.pay;
           // 免費額度用完、但可以用虹幣：問使用者；同意就把同一句帶著 pay 重送一次，聊天不中斷
@@ -326,11 +340,12 @@
     var message = messages[result.problem] || '官方對話服務已連線，模型尚未就緒。';
     return result.status >= 400 ? message + '（HTTP ' + result.status + '）' : message;
   }
-  var quotaOwner = storedAuth();
+  var quotaOwner = storedAuth(), quotaRequest = null;
   function checkAccount() {
     var current = storedAuth();
     if (!sameSession(quotaOwner, current)) {
       quotaOwner = current;
+      quotaRequest = null;
       state.quota = state.usage = state.tip = null;
       state.quotaAt = state.warnedAt = 0;
       emit('yw-official-account', null);
@@ -353,7 +368,8 @@
   function quota(force) {
     var owner = checkAccount();
     if (!force && state.quota && Date.now() - state.quotaAt < 30000) return Promise.resolve(state.quota);
-    return api('/quota').then(function (q) {
+    if (quotaRequest) return quotaRequest;
+    var request = quotaRequest = api('/quota').then(function (q) {
       if (!q || !Number.isFinite(q.limits?.chat) || !q.used || typeof q.used !== 'object' || Array.isArray(q.used)) throw new Error('官方服務傳回的額度不完整。');
       if (owner !== checkAccount()) throw new Error('帳號已變更，請重新查詢額度。');
       state.quota = q;
@@ -366,7 +382,8 @@
         } catch { /* 本次仍可使用已確認的額度 */ }
       }
       return q;
-    });
+    }).finally(function () { if (quotaRequest === request) quotaRequest = null; });
+    return request;
   }
   function plans() {
     if (state.plans) return Promise.resolve(state.plans);

@@ -27,6 +27,28 @@
   var ST = { pending: ['審核中', 'wait'], approved: ['已上架', 'ok'], rejected: ['被退回', 'bad'], hidden: ['已下架', 'bad'] };
   var S = { tab: 'explore', kind: '', sort: 'hot', q: '', cloud: null, cloudErr: null, busy: false, more: false, mine: null, mineErr: null, signed: false, sheet: null, run: null, cache: {} };
 
+  var activeOwner = API.owner(), reads = Object.create(null), focusTimer;
+  function cancelRead(key) {
+    if (reads[key]) reads[key].abort();
+    delete reads[key];
+  }
+  function beginRead(key) {
+    cancelRead(key);
+    var c = reads[key] = new AbortController();
+    return c.signal;
+  }
+  function cancelAllReads() { clearTimeout(qT); Object.keys(reads).forEach(cancelRead); }
+  function changeOwner() {
+    if (activeOwner === API.owner()) return;
+    activeOwner = API.owner();
+    cancelAllReads(); ++seq;
+    if (S.sheet) close();
+    cur = null; S.cache = {}; S.mine = S.cloud = S.cloudErr = S.mineErr = null;
+    S.busy = S.more = S.signed = false;
+    S.q = $('mk-q').value = ''; $('mk-mine').textContent = ''; $('mk-installed').textContent = '';
+    $('mk-cloud').textContent = '';
+    tab('explore'); loadCloud(false);
+  }
   // ---------- 預覽圖 ----------
   function themeCols(c) {
     var t = (c && c.tokens) || {}, b = TPLC[t.tpl] || TPLC[c && c.base] || TPLC['star-glass'];
@@ -91,7 +113,7 @@
 
   // ---------- 卡片 ----------
   function pickItem(p) { return { src: 'pick', id: p.id, kind: p.kind, title: p.title, desc: p.desc, tags: p.tags || [], version: p.version, author: p.author, content: p.content }; }
-  function cloudItem(x) { return { src: 'cloud', id: x.id, kind: x.kind, title: x.title, desc: x.descr || '', tags: x.tags || [], version: x.version, author: x.author_name || '玩家', author_tag: x.author_tag, peek: x.peek, preview: x.preview, size: x.size, downloads: x.downloads, likes: x.likes, liked: x.liked, mine: x.mine, status: x.status, note: x.review_note, at: x.created_at }; }
+  function cloudItem(x) { return { src: 'cloud', id: x.id, kind: x.kind, title: x.title, desc: x.descr || '', tags: x.tags || [], version: x.version, author: x.author_name || '玩家', author_tag: x.author_tag, peek: x.peek, preview: x.preview, size: x.size, downloads: x.downloads, likes: x.likes, liked: x.liked, mine: x.mine, status: x.status, note: x.review_note, rights:x.rights, previousId:x.previous_id, at: x.created_at }; }
   function keyOf(it) { return it.src + ':' + it.id; }
   function card(it) {
     var inst = K.findInst(keyOf(it)), st = it.src === 'cloud' && it.status && it.status !== 'approved' ? ST[it.status] : null;
@@ -171,14 +193,34 @@
   }
   var qT = 0, seq = 0;
   function loadCloud(more) {
-    var my = ++seq;
-    if (!more) { S.cloud = null; S.cloudErr = null; drawCloud(); }
+    clearTimeout(qT);
+    if (more && (S.busy || !S.more)) return;
+    var my = ++seq, signal = beginRead('cloud'), el = $('mk-cloud');
+    var next = el.querySelector('[data-m="more"]');
+    if (!more) {
+      for (var old of S.cloud || []) if (S.cache[keyOf(old)] === old) delete S.cache[keyOf(old)];
+      S.offset = 0; S.cloud = null; S.cloudErr = null; drawCloud();
+    } else if (next) { next.disabled = true; next.textContent = '讀取中…'; }
     S.busy = true;
-    API.list({ kind: S.kind, sort: S.sort, q: S.q.trim(), offset: more && S.cloud ? S.cloud.length : 0, limit: 20 }).then(function (r) {
-      if (my !== seq) return;
-      var a = ((r && r.list) || []).map(cloudItem);
-      S.signed = !!(r && r.signedIn); S.cloud = (more && S.cloud ? S.cloud : []).concat(a); S.more = a.length >= 20; S.busy = false; drawCloud();
-    }, function (e) { if (my !== seq) return; S.busy = false; S.cloudErr = e; drawCloud(); });
+    API.list({ kind:S.kind, sort:S.sort, q:S.q.trim(), offset:S.offset, limit:20, signal:signal }).then(function (r) {
+      if (signal.aborted || my !== seq) return;
+      var seen = new Set((S.cloud || []).map(keyOf));
+      var a = r.list.map(cloudItem).filter(function (it) { var k = keyOf(it); if (seen.has(k)) return false; seen.add(k); return true; });
+      S.signed = !!r.signedIn; S.cloud = (S.cloud || []).concat(a);
+      S.offset += r.list.length;
+      S.more = r.list.length >= 20 && S.offset <= 2000; S.busy = false;
+      var grid = el.querySelector('.mk-grid');
+      if (more && grid && next) {
+        grid.insertAdjacentHTML('beforeend',a.map(card).join(''));
+        if (S.more) { next.disabled=false; next.textContent='再多看一些'; } else next.remove();
+      } else drawCloud();
+    }, function (e) {
+      if (signal.aborted || my !== seq) return;
+      S.busy = false;
+      if (e.code === 'account') return changeOwner();
+      if (more && next) { next.disabled = false; next.textContent = '再試一次'; toast(e.message); return; }
+      S.cloudErr = e; drawCloud();
+    });
   }
 
   // ---------- 已安裝 ----------
@@ -228,11 +270,21 @@
     el.innerHTML = h;
   }
   function loadMine() {
+    var signal=beginRead('mine');
+    for (var old of S.mine || []) if (S.cache[keyOf(old)] === old) delete S.cache[keyOf(old)];
     S.mine = null; S.mineErr = null; drawMine();
-    API.list({ mine: true, limit: 50 }).then(function (r) { S.mine = ((r && r.list) || []).map(cloudItem); drawMine(); }, function (e) { S.mineErr = e; drawMine(); });
+    API.list({ mine:true, limit:50, signal:signal }).then(function (r) {
+      if (signal.aborted) return;
+      S.mine = r.list.map(cloudItem); drawMine();
+    }, function (e) {
+      if (signal.aborted) return;
+      if (e.code === 'account') return changeOwner();
+      S.mineErr = e; drawMine();
+    });
   }
 
   function tab(v) {
+    if (v !== 'mine') cancelRead('mine');
     S.tab = v;
     Array.prototype.forEach.call($('mk-tab').children, function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-v') === v)); });
     $('mk-explore').hidden = v !== 'explore'; $('mk-installed').hidden = v !== 'installed'; $('mk-mine').hidden = v !== 'mine';
@@ -245,14 +297,19 @@
   // ---------- 底部面板 ----------
   var lastFocus = null;
   function sheet(title, html, kind) {
+    if (S.sheet === 'upload' && kind !== 'upload') endUpload();
+    if (kind !== 'item') cancelRead('detail');
     stopRun();
     if (!S.sheet) lastFocus = document.activeElement;
     S.sheet = kind || 'x';
     $('mk-sht').textContent = title; $('mk-shb').innerHTML = html; $('mk-shb').scrollTop = 0;
     $('mk-sheet').hidden = false; $('mk-scrim').hidden = false;
-    setTimeout(function () { var x = $('mk-sheet').querySelector('.mk-x'); if (x) x.focus(); }, 30);
+    clearTimeout(focusTimer);
+    focusTimer = setTimeout(function () { var x = $('mk-sheet').querySelector('.mk-x'); if (x && S.sheet && !$('mk-shb').contains(document.activeElement)) x.focus({preventScroll:true}); }, 0);
   }
   function close() {
+    if (UP) endUpload();
+    clearTimeout(focusTimer); cancelRead('detail'); cancelRead('draft'); draftChoice = null; cur = null;
     stopRun(); S.sheet = null; $('mk-sheet').hidden = true; $('mk-scrim').hidden = true; $('mk-shb').innerHTML = '';
     if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus();
     if (S.tab === 'installed') drawInstalled(); else if (S.tab === 'explore') drawPicks();
@@ -273,14 +330,16 @@
   }
   function openItem(key) {
     var it = S.cache[key]; if (!it) return;
-    cur = it;
+    cancelRead('detail'); cur = it;
     if (it.src === 'cloud' && !it.content) {
       sheet(it.title, '<div class="mk-state">讀取中…</div>', 'item');
-      API.get(it.id).then(function (r) {
-        if (!r || cur !== it) return;
+      var signal = beginRead('detail');
+      API.get(it.id, { signal:signal }).then(function (r) {
+        if (signal.aborted || cur !== it || S.sheet !== 'item') return;
+        if (String(r.id) !== String(it.id) || !r.content || r.kind !== it.kind) { $('mk-shb').textContent = '作品資料不完整，請稍後重試'; return; }
         Object.assign(it, cloudItem(r), { content: r.content });
         S.cache[key] = it; drawItem(it);
-      }, function (e) { if (cur === it) $('mk-shb').innerHTML = '<div class="mk-state"><b>打不開這件作品</b>' + esc(e.message) + '</div>'; });
+      }, function (e) { if (e.code==='account') return changeOwner(); if (!signal.aborted && cur === it && S.sheet === 'item') $('mk-shb').innerHTML = '<div class="mk-state"><b>打不開這件作品</b>' + esc(e.message) + '</div>'; });
       return;
     }
     drawItem(it);
@@ -296,12 +355,16 @@
       (it.src === 'cloud' ? '<div><b>' + nf(it.downloads) + '</b><small>下載</small></div><div><b>' + nf(it.likes) + '</b><small>按讚</small></div><div><b>' + esc(it.author || '玩家') + '</b><small>作者</small></div>' : '<div style="grid-column:span 3"><b>' + esc(it.author) + '</b><small>離線也能裝</small></div>') + '</div>';
     if (it.kind === 'theme' && c) h += '<p class="mk-has">包含：' + esc(has(c).join('・')) + '</p>';
     if (app) h += '<p class="mk-has">上面是試玩（在沙盒裡跑，不能連網；試玩存的資料只是暫時的）。安裝之後會放進「我的 App」。</p>';
+    if (it.rights === 'original' || it.rights === 'licensed') h += '<p class="mk-has">' +
+      (it.rights === 'original' ? '作者聲明為原創作品' : '作者聲明已取得分享授權') +
+      (it.previousId ? ' · 前一版 #' + esc(it.previousId) : '') + '</p>';
     var acts = '';
     if (it.src === 'cloud' && it.status && it.status !== 'approved') acts = '';
     else if (app) acts = inst && APPS.meta(inst.ref) ? '<div class="mk-row2"><button type="button" class="wk-btn" data-d="open">打開</button><button type="button" class="wk-btn-ghost" data-d="install">' + (inst.ver !== String(it.version || '1') ? '更新到新版' : '重新安裝') + '</button></div>' : '<button type="button" class="wk-btn" data-d="install">安裝到我的 App</button>';
     else acts = '<button type="button" class="wk-btn" data-d="apply">' + (inst ? '套用' : '安裝並套用') + '</button>' + (inst ? '' : '<button type="button" class="wk-btn-ghost" data-d="install">只安裝，先不套用</button>');
     if (it.src === 'cloud') acts += '<div class="mk-row2">' + (it.status === 'approved' ? '<button type="button" class="wk-btn-ghost" data-d="like" aria-pressed="' + !!it.liked + '">' + (it.liked ? '♥ 已按讚' : '♡ 按讚') + '</button>' : '') +
       (it.mine ? '<button type="button" class="wk-btn-ghost" data-d="del">刪除我的作品</button>' : '<button type="button" class="wk-btn-ghost" data-d="report">檢舉</button>') + '</div>';
+    if (it.src === 'cloud' && it.mine) acts += '<button type="button" class="wk-btn-ghost" data-d="version">建立新版本</button>';
     h += '<div class="mk-btns">' + acts + '</div>';
     sheet(it.title, h, 'item');
     if (app && c && APPS) {
@@ -321,7 +384,87 @@
   }
 
   // 上傳
-  var UP = null;   // { kind, src, content, title, desc, tags, version, preview, file }
+  // A single recoverable upload per account and identity. Only whitelist-cleaned
+  // content goes into the draft store. Never retain the bearer token or File.
+  var UP = null, draftTimer, draftChoice, uploadRequest, imageRequest;
+  var drafts = W.draftStore && W.draftStore('market',820000);
+  function rightsOf(x) { return x === 'original' || x === 'licensed' ? x : ''; }
+  function uploadStatus(msg) {
+    var el = $('mk-draft-state');
+    if (el) el.textContent = msg;
+  }
+  function savedMessage() {
+    if (UP && UP.operationId) return '尚未確認送審結果。請到「我的上傳」核對，或用同一編號重試。';
+    try { if (W.localDrafts && W.localDrafts()) return '草稿已儲存在本機'; } catch (_) {}
+    return '草稿已儲存在這個分頁';
+  }
+  function saveUpload() {
+    clearTimeout(draftTimer);
+    if (!UP || !drafts || UP.owner !== API.owner()) return false;
+    var ok = false;
+    try {
+      var clean = UP.content ? K.clean(UP.kind,UP.content) : null;
+      if (clean && !clean.ok) { uploadStatus('來源檢查失敗，保留先前的草稿'); return false; }
+      var data = { v:1, kind:UP.kind, content:clean && clean.content, preview:okImg(UP.preview),
+        title:UP.title, desc:UP.desc, tags:UP.tags, version:UP.version, rights:UP.rights,
+        previousId:UP.previousId, previousVersion:UP.previousVersion, author:UP.author,
+        operationId:UP.operationId, at:Date.now() };
+      ok = drafts.saveNow(UP.owner,JSON.stringify(data));
+    } catch (_) {}
+    if (ok) UP.dirty=false;
+    uploadStatus(ok ? savedMessage() : '無法儲存草稿，請保留此分頁並檢查儲存空間或其他分頁的版本');
+    return ok;
+  }
+  function dirtyUpload() {
+    if (!UP || UP.operationId || uploadRequest) return;
+    UP.dirty = true;
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveUpload,200);
+    uploadStatus('正在儲存草稿…');
+  }
+  function flushUpload() { if (UP && UP.dirty) saveUpload(); }
+  function stopImage() {
+    if (imageRequest) imageRequest.abort();
+    imageRequest=null;
+  }
+  function endUpload() {
+    flushUpload(); clearTimeout(draftTimer); stopImage();
+    if (uploadRequest) {
+      uploadRequest.abort(); uploadRequest = null;
+      if (UP && UP.owner === API.owner()) toast('已停止等候，送審可能已完成。請至「我的上傳」核對');
+    }
+    UP = null;
+  }
+  function fillUpload(pre,restored) {
+    if (UP) endUpload();
+    draftChoice = null;
+    var previousId = Number.isSafeInteger(pre.previousId) && pre.previousId>0 ? pre.previousId : null;
+    UP = { owner:API.owner(), kind:K.KINDS.includes(pre.kind) ? pre.kind : 'theme', src:pre.content ? 'hand' : '',
+      content:pre.content || null, title:String(pre.title || '').slice(0,30), desc:String(pre.desc || '').slice(0,300),
+      tags:String(pre.tags || '').slice(0,70), version:String(pre.version || (previousId ? '' : '1')).slice(0,16),
+      rights:rightsOf(pre.rights), previousId:previousId, previousVersion:String(pre.previousVersion || ''),
+      preview:okImg(pre.preview), author:String(pre.author || ''), restored:!!restored,
+      operationId:restored && /^[a-f0-9]{32}$/.test(pre.operationId) ? pre.operationId : '' };
+    drawUpload();
+    if (restored) uploadStatus(savedMessage());
+    else if (pre.content) dirtyUpload();
+    var form = UP;
+    API.signedIn().then(function (ok) { var n = $('mk-uplogin'); if (n && form === UP) n.hidden = ok; });
+  }
+  function readUpload(id) {
+    var raw = drafts && drafts.get(id);
+    if (!raw) return null;
+    var d = JSON.parse(raw);
+    if (!d || d.v !== 1 || K.KINDS.indexOf(d.kind) < 0) throw new Error('草稿格式不相容');
+    return d;
+  }
+  function lockUpload(lock) {
+    Array.prototype.forEach.call($('mk-shb').querySelectorAll('button,input,textarea,select'),function (el) {
+      if (el.matches('[data-m="revise"],[data-m="discard"],[data-m="send"]')) return;
+      if (lock && !el.disabled) { el.dataset.locked = '1'; el.disabled = true; }
+      else if (!lock && el.dataset.locked) { el.disabled = false; delete el.dataset.locked; }
+    });
+  }
   function srcOpts(kind) {
     var a = [];
     if (kind === 'app') (APPS ? APPS.list() : []).forEach(function (m) { a.push({ id: 'app:' + m.id, n: m.name, s: '我的 App・版本 ' + (m.ver || 1), get: function () { return APPS.exportObj(m.id); }, title: m.name, ver: String(m.ver || 1), desc: m.desc || '' }); });
@@ -342,26 +485,44 @@
     if (kind === 'bubble') { var b = K.currentBubble(); a.push({ id: 'cur', n: '現在的聊天外觀', s: (b.theme ? '主題 ' + b.theme : '單色') + '・排版 ' + b.style, get: function () { return Object.assign({ schema: 'warmth.bubble', schemaVersion: 1, name: '我的聊天氣泡' }, b); }, title: '我的聊天氣泡' }); }
     return a;
   }
-  function openUpload(pre) {
+  async function openUpload(pre) {
     pre = pre || {};
-    UP = { kind: pre.kind || UP && UP.kind || 'theme', src: pre.src || '', content: pre.content || null, title: pre.title || '', desc: pre.desc || '', tags: pre.tags || '', version: pre.version || '1', preview: '' };
-    if (UP.content) UP.src = 'hand';
-    drawUpload();
-    API.signedIn().then(function (ok) { var n = $('mk-uplogin'); if (n) n.hidden = ok; });
+    if (UP) endUpload();
+    var who = API.owner(), signal = beginRead('draft');
+    sheet('上傳到市場','<p class="mk-fine">讀取草稿中…</p>','draft');
+    try {
+      if (drafts) await drafts.ready;
+      if (signal.aborted || who !== API.owner() || S.sheet !== 'draft') return;
+      var prior = readUpload(who);
+      if (prior && pre.content) {
+        draftChoice = { old:prior, next:pre, owner:who };
+        sheet('已有草稿','<p class="mk-desc">「' + esc(prior.title || KN[prior.kind]) + '」尚未完成。' +
+          (prior.operationId ? '請先到「我的上傳」核對送審結果。' : '') +
+          '</p><div class="mk-btns"><button class="wk-btn" data-m="resume">繼續原稿</button>' +
+          '<button class="wk-btn-ghost" data-m="replace">以新內容取代草稿</button></div>','draft');
+        return;
+      }
+      fillUpload(prior || pre,!!prior);
+    } catch (_) {
+      if (!signal.aborted) $('mk-shb').textContent = '無法讀取草稿，已保留原資料。請確認儲存空間後再試。';
+    }
   }
   function pickSrc(id) {
     var o = srcOpts(UP.kind).filter(function (x) { return x.id === id; })[0];
+    if (o && o.file) { var f = $('mk-upfile'); if (f) f.click(); return; }
+    stopImage();
     UP.src = id;
-    if (o && o.file) { UP.content = null; var f = $('mk-upfile'); if (f) f.click(); drawUpload(); return; }
     UP.content = o && o.get ? o.get() : null;
-    if (o) { if (!UP.title || UP.autoTitle) { UP.title = String(o.title || '').slice(0, 30); UP.autoTitle = true; } if (o.ver) UP.version = o.ver; if (o.desc && !UP.desc) UP.desc = o.desc; }
+    if (o) { if (!UP.title || UP.autoTitle) { UP.title = String(o.title || '').slice(0, 30); UP.autoTitle = true; } if (o.ver && !UP.previousId) UP.version = o.ver; if (o.desc && !UP.desc) UP.desc = o.desc; }
     drawUpload();
   }
   function drawUpload() {
-    var opts = UP.src === 'hand' ? [{ id: 'hand', n: '從編輯畫面帶過來的', s: UP.title || '' }] : srcOpts(UP.kind);
+    var opts = srcOpts(UP.kind);
+    if (UP.src === 'hand') opts.unshift({ id:'hand', n:UP.restored ? '草稿中保存的內容' : UP.previousId ? '前一版的內容' : '從編輯畫面帶過來的', s:UP.title || '' });
     if (!UP.src && opts.length && !opts[0].file) { pickSrc(opts[0].id); return; }
     var c = UP.content ? K.clean(UP.kind, UP.content) : null;
-    var h = '<label class="mk-lbl">種類</label><div class="mk-seg2" role="group" aria-label="種類">' + K.KINDS.map(function (k) { return '<button type="button" data-uk="' + k + '" aria-pressed="' + (UP.kind === k) + '"' + (UP.src === 'hand' && UP.kind !== k ? ' disabled' : '') + '>' + KN[k] + '</button>'; }).join('') + '</div>';
+    var h = '<label class="mk-lbl">種類</label><div class="mk-seg2" role="group" aria-label="種類">' + K.KINDS.map(function (k) { return '<button type="button" data-uk="' + k + '" aria-pressed="' + (UP.kind === k) + '"' + (UP.previousId && UP.kind !== k ? ' disabled' : '') + '>' + KN[k] + '</button>'; }).join('') + '</div>';
+    if (UP.previousId) h += '<p class="mk-check">這會建立新作品，原版本 v' + esc(UP.previousVersion) + ' 和審核紀錄將保留。請選擇更新後的內容並填寫新版本號。</p>';
     h += '<label class="mk-lbl">要分享哪一個</label>';
     h += opts.length ? '<div class="mk-opts" role="radiogroup" aria-label="來源">' + opts.map(function (o) { return '<button type="button" class="mk-opt" role="radio" data-us="' + esc(o.id) + '" aria-checked="' + (UP.src === o.id) + '"><span>' + esc(o.n) + '<small>' + esc(o.s || '') + '</small></span></button>'; }).join('') + '</div>'
       : '<div class="mk-state">' + (UP.kind === 'app' ? '還沒有做好的 App。先到 APP 工坊做一個，存成我的 App 再回來。' : UP.kind === 'statusbar' ? '還沒有自己的狀態欄。' : '現在沒有可以分享的設定。') + '</div>';
@@ -379,23 +540,73 @@
       '<div style="flex:0 0 96px"><label class="mk-lbl" for="mk-uv">版本</label><input class="mk-in" id="mk-uv" maxlength="16" value="' + esc(UP.version) + '"></div></div>';
     h += '<label class="mk-lbl">預覽圖（選填，例如套用後的截圖）</label><div class="mk-pvimg">' + (UP.preview ? '<img src="' + esc(UP.preview) + '" alt="預覽圖">' : '') +
       '<button type="button" class="mk-mini" data-m="pvpick">' + (UP.preview ? '換一張' : '選一張圖片') + '</button>' + (UP.preview ? '<button type="button" class="mk-mini" data-m="pvdel">拿掉</button>' : '') + '<input type="file" id="mk-pvfile" accept="image/*" hidden></div>';
+    h += '<label class="mk-lbl" for="mk-rights">授權聲明</label><select required class="mk-in" id="mk-rights">' +
+      '<option value="">請選擇作品的分享權利</option>' +
+      '<option value="original"' + (UP.rights === 'original' ? ' selected' : '') + '>我創作了這件作品，並同意在市場分享</option>' +
+      '<option value="licensed"' + (UP.rights === 'licensed' ? ' selected' : '') + '>我已取得在市場分享這件作品的授權</option></select>';
     h += '<p class="mk-check" id="mk-uplogin" hidden>要先登入餘溫帳號（設定 → 帳號與身分）才能上傳。</p>';
-    h += '<div class="mk-btns"><button type="button" class="wk-btn" data-m="send"' + (!c || !c.ok ? ' disabled' : '') + '>送出審核</button></div>';
+    h += '<p class="mk-fine" role="status" id="mk-draft-state"></p><div class="mk-btns">' +
+      '<button type="button" class="wk-btn" data-m="send"' + (!c || !c.ok ? ' disabled' : '') + '>' + (UP.operationId ? '用同一編號重試' : '送出審核') + '</button>' +
+      (UP.operationId ? '<button type="button" class="wk-btn-ghost" data-m="revise">另編新稿</button>' : '') +
+      '<button type="button" class="wk-btn-ghost" data-m="discard">捨棄草稿</button></div>';
     h += '<p class="mk-fine">送出後先「審核中」，營運看過才會上架，只有你看得到審核進度。內容只會帶上面列出的設定；App 不能從外部網址載入東西、不能連網。標題、說明要符合全年齡的守則。</p>';
-    sheet('上傳到市場', h, 'upload');
+    var priorScroll = S.sheet === 'upload' ? $('mk-shb').scrollTop : 0;
+    sheet(UP.previousId ? '建立新版本' : '上傳到市場', h, 'upload');
+    if (priorScroll) $('mk-shb').scrollTop = priorScroll;
+    if (UP.operationId) lockUpload(true);
+    if (UP.restored || UP.operationId) uploadStatus(savedMessage());
   }
-  function readUpFields() { var t = $('mk-ut'), d = $('mk-ud'), g = $('mk-ug'), v = $('mk-uv'); if (t) { if (t.value !== UP.title) UP.autoTitle = false; UP.title = t.value; } if (d) UP.desc = d.value; if (g) UP.tags = g.value; if (v) UP.version = v.value; }
+  function readUpFields() { var t = $('mk-ut'), d = $('mk-ud'), g = $('mk-ug'), v = $('mk-uv'); if (t) { if (t.value !== UP.title) UP.autoTitle = false; UP.title = t.value; } if (d) UP.desc = d.value; if (g) UP.tags = g.value; if (v) UP.version = v.value; if ($('mk-rights')) UP.rights = rightsOf($('mk-rights').value); }
   function sendUpload(btn) {
+    if (!UP || uploadRequest) return;
+    if (UP.owner !== API.owner()) { changeOwner(); return; }
+    if (imageRequest) { toast('請等圖片壓縮完成'); return; }
     readUpFields();
     var c = K.clean(UP.kind, UP.content);
     if (!c.ok) { toast(c.errors[0] || '內容不能上傳'); return; }
     if (!UP.title.trim()) { toast('幫作品取個名字'); var t = $('mk-ut'); if (t) t.focus(); return; }
     if (!/^[\w.\- ]{1,16}$/.test(UP.version.trim() || '1')) { toast('版本只能用英文字母、數字、點和減號'); return; }
-    btn.disabled = true; btn.textContent = '送出中…';
-    API.upload({ kind: UP.kind, title: UP.title.trim(), desc: UP.desc.trim(), tags: UP.tags.split(/[\s,，、#]+/).filter(Boolean).slice(0, 5), version: UP.version.trim() || '1', content: c.content, preview: UP.preview || null }).then(function (r) {
-      toast(r && r.status === 'approved' ? '上架了！' : '送出了，營運看過就會上架');
+    if (UP.previousId && (!UP.version.trim() || UP.version.trim() === UP.previousVersion)) { toast('請填寫新的版本號'); $('mk-uv').focus(); return; }
+    if (!UP.rights) { toast('請確認分享權利'); $('mk-rights').focus(); return; }
+    if (!API.account()) { $('mk-uplogin').hidden=false; toast('請先登入餘溫帳號'); return; }
+    if (!UP.operationId) {
+      if (!window.crypto || !crypto.getRandomValues) { toast('無法建立送審編號，請更新瀏覽器'); return; }
+      UP.author = API.nick();
+      UP.operationId = Array.from(crypto.getRandomValues(new Uint8Array(16)),function(n) { return n.toString(16).padStart(2,'0'); }).join('');
+    }
+    var wasLocked = !!$('mk-shb').querySelector('[data-m="revise"]');
+    if (!saveUpload()) {
+      if (!wasLocked) UP.operationId='';
+      UP.dirty=true; toast('尚未送出。請先解決草稿儲存問題'); return;
+    }
+    var form=UP, controller = uploadRequest = new AbortController();
+    btn.disabled=true; btn.textContent='送出中…'; lockUpload(true);
+    var revise=$('mk-shb').querySelector('[data-m="revise"]');
+    if (revise) revise.disabled=true;
+    $('mk-shb').querySelector('[data-m="discard"]').disabled=true;
+    uploadStatus('正在送審。關閉面板會停止等候，已送出的申請仍可能完成。');
+    API.upload({kind:form.kind, title:form.title.trim(), desc:form.desc.trim(), author_name:form.author,
+      tags:form.tags.split(/[\s,，、#]+/).filter(Boolean).slice(0,5), version:form.version.trim() || '1',
+      content:c.content, preview:form.preview || null, rights:form.rights, previousId:form.previousId,
+      operationId:form.operationId}, {signal:controller.signal}).then(function (r) {
+      if (UP !== form || controller.signal.aborted || form.owner !== API.owner()) return;
+      uploadRequest=null;
+      var cleared=false;
+      try { cleared=drafts.saveNow(form.owner,''); } catch (_) {}
+      toast((r.duplicate ? '已確認先前的申請' : '送審成功') + ' · ' + ST[r.status][0] + (cleared ? '' : '，請核對本機草稿'));
       UP = null; close(); tab('mine');
-    }, function (e) { btn.disabled = false; btn.textContent = '送出審核'; toast(e.message); if (e.code === 'login') { var n = $('mk-uplogin'); if (n) n.hidden = false; } });
+    }, function (e) {
+      if (UP !== form || controller.signal.aborted) return;
+      uploadRequest=null;
+      if (form.owner !== API.owner()) return changeOwner();
+      // Only clear an operation ID when the server definitively rejected the request.
+      if (!wasLocked && ['field','rate','text','bad','unsafe','login','forbidden','not_ready'].includes(e.code)) {
+        form.operationId=''; form.dirty=true; saveUpload();
+      }
+      drawUpload(); toast(e.message);
+      uploadStatus(e.message + (form.operationId ? '。' + savedMessage() : ''));
+      if (e.code === 'login') $('mk-uplogin').hidden=false;
+    });
   }
 
   // 檢舉
@@ -455,7 +666,7 @@
     if (m === 'close') { close(); return; }
     if (m === 'upload') { openUpload({ kind: S.kind || 'theme' }); return; }
     if (m === 'retry') { loadCloud(false); return; }
-    if (m === 'more') { loadCloud(true); drawCloud(); return; }
+    if (m === 'more') { loadCloud(true); return; }
     if (m === 'undo') { if (K.undo()) toast('換回上一次套用之前的樣子了'); drawInstalled(); return; }
     if (m === 'sbtoggle') { var c0 = K.sbCurrent(); if (c0 && c0.on) { K.statusbarOff(); toast('主畫面不顯示狀態欄了'); } else { var L0 = K.sbList(); if (L0.length) { K.apply('statusbar', { schema: 'warmth.statusbar', style: L0[0].style }, { ref: L0[0].id, title: L0[0].name, key: L0[0].src || '' }); toast('用「' + L0[0].name + '」'); } else { openSb(); return; } } drawInstalled(); return; }
     if (m === 'sbnew') { openSb(); return; }
@@ -464,14 +675,29 @@
     if (m === 'sbapply') { var id = sbStore(); if (id) { K.apply('statusbar', { schema: 'warmth.statusbar', style: SE.style }, { ref: id, title: SE.name }); toast('套用了，回主畫面看看'); close(); } return; }
     if (m === 'sbup') { sbStore(); openUpload({ kind: 'statusbar', content: { schema: 'warmth.statusbar', schemaVersion: 1, name: SE.name, style: SE.style }, title: SE.name }); return; }
     if (m === 'toapplab') { close(); go('AppLab.html'); return; }
+    if (m === 'resume' || m === 'replace') {
+      if (!draftChoice || draftChoice.owner !== API.owner()) { changeOwner(); return; }
+      if (m === 'replace' && !b.dataset.sure) { b.dataset.sure='1'; b.textContent='確定取代舊草稿？'; return; }
+      fillUpload(m === 'resume' ? draftChoice.old : draftChoice.next,m === 'resume'); return;
+    }
+    if (m === 'discard' || m === 'revise') {
+      if (!UP || UP.owner !== API.owner() || uploadRequest) return;
+      if (!b.dataset.sure) { b.dataset.sure='1'; b.textContent=m === 'discard' ? '確定捨棄？已送出的申請不會撤回' : '已核對上傳紀錄，確定另建新稿？'; return; }
+      if (m === 'discard') {
+        try { if (!drafts || !drafts.saveNow(UP.owner,'')) throw Error(); }
+        catch (_) { toast('草稿刪除失敗，請核對本機其他版本'); return; }
+        UP.dirty=false; close(); toast('已捨棄草稿'); return;
+      }
+      UP.operationId=''; UP.rights=''; UP.author=''; drawUpload(); dirtyUpload(); return;
+    }
     if (m === 'send') { sendUpload(b); return; }
     if (m === 'pvpick') { readUpFields(); var f = $('mk-pvfile'); if (f) f.click(); return; }
-    if (m === 'pvdel') { readUpFields(); UP.preview = ''; drawUpload(); return; }
+    if (m === 'pvdel') { stopImage(); readUpFields(); UP.preview = ''; drawUpload(); dirtyUpload(); return; }
     if (m === 'del') { var did = b.getAttribute('data-id'); if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = '確定刪除？'; return; } b.disabled = true; API.del(did).then(function () { toast('刪掉了'); loadMine(); }, function (x) { b.disabled = false; toast(x.message); }); return; }
     if (m === 'sendrep') {
       var rk = ($('mk-shb').querySelector('[data-rk][aria-checked="true"]') || {}).getAttribute ? $('mk-shb').querySelector('[data-rk][aria-checked="true"]').getAttribute('data-rk') : 'other';
       b.disabled = true;
-      API.report({ id: cur.id, kind: rk, reason: ($('mk-rr') || {}).value || '' }).then(function () { toast('收到了，營運會盡快處理'); close(); }, function (x) { b.disabled = false; toast(x.message); });
+      API.report({ id: cur.id, kind: rk, reason: ($('mk-rr') || {}).value || '' }).then(function () { toast('收到了，營運會盡快處理'); if (b.isConnected) close(); }, function (x) { b.disabled = false; toast(x.message); });
       return;
     }
     var open = b.getAttribute('data-open'); if (open) { openItem(open); return; }
@@ -484,9 +710,13 @@
       if (d === 'install') { if (doInstall(cur, false)) drawItem(cur); return; }
       if (d === 'apply') { if (!K.findInst(keyOf(cur))) { if (doInstall(cur, true)) drawItem(cur); return; } var ins = K.findInst(keyOf(cur)), a = K.apply(cur.kind, cur.content, { key: ins.key, ref: ins.ref, title: cur.title }); toast(a.ok ? '套用了：' + a.done.join('、') : a.msg); return; }
       if (d === 'open') { var i2 = K.findInst(keyOf(cur)); if (i2) { close(); go('MyApp.html#' + i2.ref); } return; }
-      if (d === 'like') { var on = !cur.liked; b.disabled = true; API.like(cur.id, on).then(function (r) { cur.liked = !!r.liked; cur.likes = r.likes; drawItem(cur); }, function (x) { b.disabled = false; toast(x.message); }); return; }
+      if (d === 'like') { var item = cur, on = !item.liked; b.disabled = true; API.like(item.id, on).then(function (r) { item.liked = !!r.liked; item.likes = r.likes; if (cur === item && b.isConnected) drawItem(item); }, function (x) { b.disabled = false; toast(x.message); }); return; }
+      if (d === 'version' && cur.mine) {
+        openUpload({kind:cur.kind, title:cur.title, desc:cur.desc, tags:cur.tags.join(' '), content:cur.content,
+          preview:cur.preview, previousId:cur.id, previousVersion:cur.version, version:''}); return;
+      }
       if (d === 'report') { openReport(cur); return; }
-      if (d === 'del') { if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = '確定刪除？（找不回來）'; return; } b.disabled = true; API.del(cur.id).then(function () { toast('刪掉了'); close(); if (S.tab === 'mine') loadMine(); else loadCloud(false); }, function (x) { b.disabled = false; toast(x.message); }); return; }
+      if (d === 'del') { if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = '確定刪除？（找不回來）'; return; } b.disabled = true; API.del(cur.id).then(function () { toast('刪掉了'); if (b.isConnected) close(); if (S.tab === 'mine') loadMine(); else loadCloud(false); }, function (x) { b.disabled = false; toast(x.message); }); return; }
     }
     // 已安裝的按鈕
     var din = b.getAttribute('data-in'), k2 = b.getAttribute('data-k');
@@ -506,8 +736,16 @@
       if (sbA === 'del') { if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = '確定刪除？'; return; } K.sbSave(K.sbList().filter(function (y) { return y.id !== sbId; })); var cc = K.sbCurrent(); if (cc && cc.id === sbId) K.statusbarOff(); drawInstalled(); return; }
     }
     // 上傳面板
-    var uk = b.getAttribute('data-uk'); if (uk) { readUpFields(); UP.kind = uk; UP.src = ''; UP.content = null; UP.autoTitle = true; UP.title = ''; drawUpload(); return; }
-    var us = b.getAttribute('data-us'); if (us) { readUpFields(); if (us !== 'hand') pickSrc(us); return; }
+    var uk = b.getAttribute('data-uk'); if (uk && UP && uk !== UP.kind && !UP.previousId) {
+      readUpFields(); stopImage();
+      UP.kind=uk; UP.src=''; UP.content=null; UP.autoTitle=true; UP.title=''; UP.rights=''; UP.preview='';
+      drawUpload(); dirtyUpload(); return;
+    }
+    var us = b.getAttribute('data-us'); if (us && UP) {
+      readUpFields();
+      if (us !== 'hand') { pickSrc(us); if (us !== 'file') dirtyUpload(); }
+      return;
+    }
     var rkb = b.getAttribute('data-rk'); if (rkb) { Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-checked', String(x === b)); }); return; }
     // 狀態欄編輯
     var sf = b.getAttribute('data-sf'); if (sf && SE) { SE.style[sf] = b.getAttribute('data-v'); Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); sbPreview(); return; }
@@ -515,7 +753,8 @@
   });
   document.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.id === 'mk-q') { S.q = t.value; drawPicks(); clearTimeout(qT); qT = setTimeout(function () { loadCloud(false); }, 400); return; }
+    if (t.id === 'mk-q') { S.q = t.value; cancelRead('cloud'); ++seq; S.busy = true; drawPicks(); clearTimeout(qT); qT = setTimeout(function () { loadCloud(false); }, 400); return; }
+    if (UP && !UP.operationId && /^(mk-u[tdgv]|mk-rights)$/.test(t.id)) { readUpFields(); dirtyUpload(); return; }
     if (!SE) return;
     var k = t.getAttribute('data-sc'); if (k) { SE.style[k] = t.value.toUpperCase(); sbPreview(); return; }
     k = t.getAttribute('data-st'); if (k) { SE.style[k] = k === 'emoji' ? Array.from(t.value.replace(/[<>]/g, '')).slice(0, 4).join('') : t.value.replace(/[<>]/g, '').slice(0, 16); sbPreview(); return; }
@@ -523,12 +762,26 @@
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.id === 'mk-upfile' && t.files && t.files[0]) {
-      readUpFields(); toast('壓縮圖片中…');
-      API.shrink(t.files[0], 1440, 440000).then(function (u) { UP.content = { schema: 'warmth.wallpaper', schemaVersion: 1, name: '我的桌布', type: 'image', image: u, dim: 0, blur: 0 }; UP.src = 'file'; if (!UP.title) UP.title = '我的桌布'; drawUpload(); }, function (x) { toast(x.message); });
-    }
-    if (t.id === 'mk-pvfile' && t.files && t.files[0]) {
-      API.shrink(t.files[0], 720, 118000).then(function (u) { UP.preview = u; drawUpload(); }, function (x) { toast(x.message); });
+    if (!UP || UP.operationId) return;
+    if (t.id === 'mk-rights') { readUpFields(); dirtyUpload(); return; }
+    if ((t.id === 'mk-upfile' || t.id === 'mk-pvfile') && t.files && t.files[0]) {
+      readUpFields(); stopImage();
+      var image=imageRequest=new AbortController(), form=UP, wall=t.id==='mk-upfile';
+      uploadStatus('壓縮圖片中…');
+      API.shrink(t.files[0],wall ? 1440 : 720,wall ? 440000 : 118000,image.signal).then(function (u) {
+        if (image.signal.aborted || UP !== form || form.owner !== API.owner()) return;
+        imageRequest=null;
+        readUpFields();
+        if (wall) {
+          UP.content={schema:'warmth.wallpaper',schemaVersion:1,name:'我的桌布',type:'image',image:u,dim:0,blur:0};
+          UP.src='file'; if (!UP.title) UP.title='我的桌布';
+        } else UP.preview=u;
+        drawUpload(); dirtyUpload();
+      }, function (x) {
+        if (image.signal.aborted || UP !== form) return;
+        imageRequest=null; uploadStatus(x.message); toast(x.message);
+      });
+      t.value='';
     }
   });
   $('mk-scrim').addEventListener('click', close);
@@ -543,7 +796,7 @@
 
   // ---------- 開始 ----------
   function fromHash() {
-    var h = decodeURIComponent(String(location.hash || '').slice(1));
+    var h; try { h = decodeURIComponent(String(location.hash || '').slice(1)); } catch (_) { toast('無法辨識市場連結'); return; }
     if (!h) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 略過 */ }
     var m = /^upload=app:([a-z0-9]{4,24})$/i.exec(h);
@@ -554,6 +807,30 @@
   }
   if (SBR) SBR.css(document);   // 狀態欄預覽要用的樣式
   drawKinds(); drawSort(); tab('explore'); loadCloud(false); fromHash();
+  function dispose() {
+    cancelAllReads(); clearTimeout(focusTimer); clearTimeout(tT); stopRun();
+    if (UP) endUpload();
+  }
+  function resumePage(e) {
+    changeOwner();
+    if (e.persisted) { if (S.sheet) close(); loadCloud(false); if (S.tab==='mine') loadMine(); }
+  }
+  if (W.bindHost) W.bindHost(function () {
+    var parentDoc = window.top.document;
+    parentDoc.addEventListener('yowen:logout',changeOwner);
+    parentDoc.addEventListener('yowen:authenticated',changeOwner);
+    return function () {
+      parentDoc.removeEventListener('yowen:logout',changeOwner);
+      parentDoc.removeEventListener('yowen:authenticated',changeOwner);
+    };
+  });
+  document.addEventListener('wos:hidden',flushUpload);
+  document.addEventListener('wos:shown',changeOwner);
+  document.addEventListener('visibilitychange',function () { if (document.hidden) flushUpload(); else changeOwner(); });
+  window.addEventListener('storage',function (e) { if (!e.key || e.key==='yowen_session') changeOwner(); });
+  window.addEventListener('pagehide',dispose);
+  window.addEventListener('wos:discard',dispose);
+  window.addEventListener('pageshow',resumePage);
   window.addEventListener('hashchange', fromHash);
   window.addEventListener('yw-myapps', function () { if (S.tab === 'installed') drawInstalled(); });
 })();

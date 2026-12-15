@@ -65,12 +65,27 @@
   function isDark() { var c = document.documentElement.classList; return c.contains('wk-night') || c.contains('dark'); }
 
   /* ───────── 全部瓶子共用一個 requestAnimationFrame ───────── */
+  var wakeTimer=0;
   function loop(now) {
-    raf = 0; var any = false;
-    for (var i = 0; i < all.length; i++) { var b = all[i]; if (!b.running) continue; any = true; if (now - b.last >= b.gap - 2) b.tick(now); }
-    if (any) raf = requestAnimationFrame(loop);
+    raf=0;
+    let next=Infinity;
+    for (const b of all) {
+      if (!b.running) continue;
+      if (now-b.last>=b.gap-2) b.tick(now);
+      next=Math.min(next,b.last+b.gap-now);
+    }
+    if(next===Infinity) return;
+    if(next>36) wakeTimer=setTimeout(kickLoop,next-12);
+    else kickLoop();
   }
-  function kickLoop() { if (!raf) raf = requestAnimationFrame(loop); }
+  function kickLoop() {
+    clearTimeout(wakeTimer);
+    wakeTimer=0;
+    if(!raf) raf=requestAnimationFrame(loop);
+  }
+  window.addEventListener('wos:fluid',function(){
+    for(const b of all) { if(!b.dead) {b.applyCfg(); b.resize(true);} }
+  });
   function syncAll() { all.forEach(function (b) { b.sync(); }); }
   document.addEventListener('visibilitychange', syncAll);
   window.addEventListener('pagehide', syncAll);
@@ -109,7 +124,7 @@
       this.src = o.source || cfg.src;
       this.city = o.city ? C.cleanCity(o.city) : o.slot === 2 ? cfg.city2 : cfg.city;
       this.skin = o.skin || cfg.skin; this.biome = o.biome || cfg.biome; this.residents = o.residents || cfg.residents;
-      var red = cfg.reduce === 'auto' ? prefersReduce() : !!cfg.reduce; this.reduced = o.reduced == null ? red : !!o.reduced;
+      var red = cfg.reduce === 'auto' ? prefersReduce() : !!cfg.reduce; this.reduced = window.WarmthFluid?.policy.motion===false || (o.reduced == null ? red : !!o.reduced);
       // 系統的「低效能／減少動態」不再把瓶子換成 2D：改用省電 3D（30 幀、解析度低一點）。只有自己在瓶子設定選 2D 才是 2D
       var q = o.quality || cfg.quality, low = ls('warmth.lowpower') === '1' || ls('warmth.3d.quality') === 'low';
       this.want = q === '2d' ? '2d' : q === 'high' || q === 'eco' ? q : low ? 'eco' : 'auto';
@@ -126,8 +141,8 @@
       var tier = this.want;
       if (tier === 'auto') {
         // 自動：軟體繪圖（沒有真的顯示卡）→ 2D；記憶體或核心少、或整體畫質設成中 → 省電 3D；其餘 → 高
-        if (W3.soft) { use2d(); return; }
-        tier = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || ls('warmth.3d.quality') === 'mid' || this.o.maxTier === 'eco' ? 'eco' : 'high';
+        if (W3.soft || window.WarmthFluid?.policy.software) { use2d(); return; }
+        tier = window.WarmthFluid?.policy.lowQuality || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || ls('warmth.3d.quality') === 'mid' || this.o.maxTier === 'eco' ? 'eco' : 'high';
       }
       if (this.mode === '3d' && this.tier === tier) { this.r.setSkin(this.skin); this.r.setWorld(this.biome, this.residents); this.r.setDark(dark); return; }
       var r = W3.create({ skin: this.skin, biome: this.biome, residents: this.residents, tier: tier, dark: dark });
@@ -142,7 +157,7 @@
       var cap = this.mode === '3d' ? W3.TIERS[this.tier].dpr : 2, d = Math.min(window.devicePixelRatio || 1, cap), pw = Math.round(w * d), ph = Math.round(h * d);
       if (!force && pw === this.cv.width && ph === this.cv.height) return;
       this.cv.width = pw; this.cv.height = ph; this.r.size(pw, ph);
-      this.gap = this.reduced ? 100 : this.mode === '3d' && this.tier === 'high' && !this.o.maxTier ? 16 : 33;
+      this.gap = this.reduced ? 100 : !this.o.interactive && window.WarmthFluid?.policy.lowQuality ? 83 : this.mode === '3d' && this.tier === 'high' && !this.o.maxTier ? 16 : 33;
       this.draw(0);
     },
     /* 現在該顯示什麼天氣 */

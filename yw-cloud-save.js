@@ -27,10 +27,11 @@
   const K_REC = 'warmth.cloud.sync', K_ACT = 'warmth.cloud.act', K_NOTE = 'warmth.cloud.note';          // 每個身分自己的
   // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）、
   // 網易雲的登入通行證（warmth.ncm.auth，整個值就是憑證）
-  const EXCL = /^(warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  // 工具的確認只在原裝置成立。舊備份不能恢復待執行參數、結果快取或提高權限。
+  const EXCL = /^(warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
-    'warmth.connect.servers': { list: true, fields: ['auth', 'session'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
+    'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
     'warmth.ocr': { fields: ['key'] },                             // 讀字用的 Google Vision／Gemini 金鑰（os/ocr.js）
     'warmth.ncm.cloud': { fields: ['token'] },                     // 網易雲雲端播放器的鑰匙 MUSIC_SECRET（warmth-os.js）
     'warmth.sing.server': { fields: ['token'] },                   // 自己架的唱歌服務的密碼（os/sing-client.js）；網址照常同步
@@ -300,6 +301,9 @@
         if (!m || !url || mcpPublicUrl(m.url) !== url || (m.via || 'relay') !== (y.via || 'relay') ||
             (m.transport || 'http') !== (y.transport || 'http')) m = null;
         y.url = m ? m.url : url;
+        // 不允許外部伺服器從備份取得內建工具身分。已在本機停用的端點仍維持停用。
+        delete y.builtin;
+        if (m && m.on === false) y.on = false;
       }
       d.fields.forEach(function (f) { if (isObj(m) && m[f] != null && m[f] !== '') y[f] = m[f]; else delete y[f]; });
       return y;
@@ -328,9 +332,46 @@
     }
     return Object.keys(records).length ? JSON.stringify(records) : null;
   }
+  // A missing cycle snapshot can mean the source device opted out. Never
+  // interpret that omission as a request to wipe the destination's health log.
+  function privateCycle() {
+    try { return localStorage.getItem('warmth.local.cyclePrivate')==='1'; } catch (_) { return true; }
+  }
+  function cycleKey(k) { return k==='warmth.cycle' || k.startsWith('warmth.cycle.img.'); }
+  function cycleSnapshot(value,local,photo) {
+    const data=JSON.parse(value), mine=local ? JSON.parse(local) : {};
+    if (![1,2].includes(data?.v) || !Array.isArray(data.periods) ||
+        (data.v===2 && (!data.days || typeof data.days!=='object' || Array.isArray(data.days)))) throw Error('月汐備份不完整');
+    const keys=new Set();
+    for (const [day,r] of Object.entries(data.days || {})) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !r || typeof r!=='object' || Array.isArray(r)) throw Error('月汐紀錄格式錯誤');
+      if (r.img) {
+        const k='warmth.cycle.img.'+day+(/^[a-f0-9]{24}$/.test(r.imgKey || '') ? '.'+r.imgKey : '');
+        if (!/^data:image\/(?:png|webp|jpe?g);base64,[A-Za-z0-9+/]+={0,2}$/i.test(photo(k) || '')) throw Error('月汐照片不完整');
+        keys.add(k);
+      }
+    }
+    const pin=mine?.privacy?.pin || mine?.pin || '';
+    delete data.pin;
+    delete data.ai;
+    if (data.v===1) { if (pin) data.pin=pin; }
+    else {
+      data.privacy={widget:mine?.privacy?.widget || 'hide',pin};
+      data.ai=mine?.ai || {mode:'chosen',decided:true,checked:true,asked:true,chars:{}};
+    }
+    return {text:JSON.stringify(data),keys};
+  }
   function lsExport() {
     const o = {};
+    const log=privateCycle() ? null : lsGet('warmth.cycle');
+    const cycle=log && cycleSnapshot(log,null,lsGet);
     lsKeys().forEach(function (k) {
+      if (cycleKey(k)) {
+        if (!cycle) return;
+        if (k==='warmth.cycle') o[k]=cycle.text;
+        else if (cycle.keys.has(k)) o[k]=lsGet(k);
+        return;
+      }
       const value = lsGet(k);
       const v = k === 'warmth.char.src' ? characterSources(value) : secretFix(k,value,null);
       if (v != null) o[k] = v;
@@ -339,7 +380,10 @@
   }
   function lsApply(o) {
     const changes = [];
+    const log=privateCycle() ? null : o['warmth.cycle'];
+    const cycle=typeof log==='string' && cycleSnapshot(log,lsGet('warmth.cycle'),k=>o[k]);
     for (const key of lsKeys()) {
+      if (cycleKey(key) && !cycle) continue;
       if (!Object.hasOwn(o, key)) {
         const previous = localStorage.getItem(key);
         const next = key === 'warmth.char.src' ? characterSources(null,previous) : null;
@@ -349,8 +393,15 @@
     for (const [key, value] of Object.entries(o)) {
       if (isShared(key) || EXCL.test(key) || typeof value !== 'string') continue;
       const previous = localStorage.getItem(key);
-      const next = key === 'warmth.char.src' ? characterSources(value, previous) : secretFix(key, value, secretMine(key));
+      if (cycleKey(key) && (!cycle || (key!=='warmth.cycle' && !cycle.keys.has(key)))) continue;
+      const next = key==='warmth.cycle' ? cycle.text :
+        key === 'warmth.char.src' ? characterSources(value, previous) : secretFix(key, value, secretMine(key));
       if (next !== null && next !== previous) changes.push([key, previous, next]);
+    }
+    if (cycle && changes.some(([k])=>k==='warmth.cycle')) {
+      // A cached character summary belongs to the previous record revision.
+      const key='warmth.cycle.share';
+      changes.push([key,lsGet(key),JSON.stringify({v:1,mode:'chosen',chars:{},snap:{}})]);
     }
     const write = (key, value) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
     let applied = 0;

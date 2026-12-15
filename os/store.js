@@ -889,7 +889,7 @@
       : done ? '轉發好了，可以領取了' : '';
     if (m && msg) m.textContent = msg;
   }
-  try { TOP.addEventListener('ywshare', function () { paintShareRow(null); }); } catch (e) {}
+  try { W.listenHost('ywshare', function () { paintShareRow(null); }); } catch (e) {}
   // 只放今天真的有的四件事（虹幣不能轉給別的帳號，所以沒有轉贈、收款）
   function actsHtml() {
     var a = function (attr, d, n) { return '<button type="button" ' + attr + '><i>' + svg(d) + '</i><span>' + n + '</span></button>'; };
@@ -1392,7 +1392,7 @@
     }
     else if (a === 'close') closeSheet();
   });
-  if (TOP.addEventListener) TOP.addEventListener('yw-official-usage', function () { if (S.q && OF && OF.usage) { S.q.used[OF.usage.cat] = OF.usage.used; if (S.tab !== 'shop' && sheetWrap.hidden) { var y = view.scrollTop; setTab(S.tab); view.scrollTop = y; } } });
+  if (TOP.addEventListener) W.listenHost('yw-official-usage', function () { if (S.q && OF && OF.usage) { S.q.used[OF.usage.cat] = OF.usage.used; if (S.tab !== 'shop' && sheetWrap.hidden) { var y = view.scrollTop; setTab(S.tab); view.scrollTop = y; } } });
 
   // ---------- 啟動 ----------
   var ret = null; try { ret = JSON.parse(sessionStorage.getItem('warmth.store.return') || 'null'); sessionStorage.removeItem('warmth.store.return'); } catch (e) { ret = null; }
@@ -1426,7 +1426,7 @@
   }
   // 切換帳號時一併重建錢包、訂單及已開啟的商品畫面。
   function reloadAccount() { location.reload(); }
-  TOP.addEventListener('yw-official-account', reloadAccount);
+  W.listenHost('yw-official-account', reloadAccount);
   window.addEventListener('pagehide', function () { TOP.removeEventListener('yw-official-account', reloadAccount); });
   var accountLoad;
   function loadAccountStatus(force) {

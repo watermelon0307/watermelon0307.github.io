@@ -259,6 +259,7 @@
     function closeSheet() {
       if (!sheet) return;
       var el = sheet; sheet = null;
+      el.searchRequest?.abort();
       if (el.trigger?.isConnected) el.trigger.focus({preventScroll:true});
       el.classList.remove('in'); el.classList.add('out');
       setTimeout(function () { el.remove(); }, REDUCE ? 10 : 260);
@@ -1173,49 +1174,46 @@
     }
     var KINDS = [['', '全部'], ['text', '文字'], ['image', '圖片'], ['voice', '語音'], ['sticker', '表情'], ['money', '紅包轉帳'], ['quote', '引用過的'], ['link', '連結']];
     function nameOfKey(k) { var c = chOf(k); return (c && c.name) || 'TA'; }
-    // 日期搜尋時用類型過濾（後端資料的 kind／action）
-    function kindOk(m, kind) {
-      var a = (m.meta && m.meta.action) || {};
-      if (!kind) return m.kind === 'text' || m.kind === 'voice' || m.kind === 'image';
-      if (kind === 'image') return m.kind === 'image' || (m.kind === 'action' && a.type === 'photo');
-      if (kind === 'money') return m.kind === 'action' && (a.type === 'redpacket' || a.type === 'transfer');
-      if (kind === 'quote') return !!(m.meta && m.meta.quote);
-      if (kind === 'link') return /https?:\/\//.test(String(m.content || ''));
-      return m.kind === kind;
-    }
     function doSearch() {
       if (!sheet) return;
+      sheet.searchRequest?.abort();
+      sheet.searchRequest = null;
       var q = String(sheet.querySelector('[data-in="q"]').value || '').trim(), d = sheet.querySelector('[data-in="d"]').value, box = sheet.querySelector('.xm-results');
       var kb = sheet.querySelector('[data-xm="kind"][aria-pressed="true"]'), kind = kb ? kb.getAttribute('data-v') : '';
       if (!q && !d && !kind) { box.innerHTML = '<p class="xm-wait">輸入關鍵字、選一個日期，或選一種訊息類型</p>'; return; }
       box.innerHTML = '<p class="xm-wait">搜尋中…</p>';
       var me = sheet, ks = me.searchWho ? [me.searchWho] : keys(), failed = 0;
-      const request = me.searchRequest = {};
-      var jobs = ks.map(function (k) {
+      const request = me.searchRequest = new AbortController();
+      const scope = ks.length > 1 ? '&indexed=0' : '';
+      let cursor = 0, dates = '';
+      if (d) {
+        // Local civil days can have 23 or 25 hours. Bound the query in SQL
+        // before applying the result limit, even with identical timestamps.
+        const start = new Date(d + 'T00:00:00'), end = new Date(start);
+        end.setDate(end.getDate()+1);
+        dates = '&after=' + start.getTime() + '&until=' + end.getTime();
+      }
+      function search(k) {
         var conv = convOf(k); if (!conv) return Promise.resolve([]);
-        if (d) {
-          var start = new Date(d + 'T00:00:00').getTime(), end = start + 864e5;
-          // 一天超過 100 則時往前多翻幾頁（以前只看最後 100 則，早上的訊息會漏掉）；同一毫秒的訊息用 id 去重
-          var seen = {}, acc = [];
-          var page = function (before, n) {
-            return api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=100&before=' + before).then(function (rows) {
-              rows = Array.isArray(rows) ? rows : [];
-              var oldest = before;
-              rows.forEach(function (m) { if (!m || seen[m.id]) return; seen[m.id] = 1; if (m.createdAt < oldest) oldest = m.createdAt; acc.push(m); });
-              if (rows.length >= 100 && oldest >= start && oldest < before && n < 30) return page(oldest + 1, n + 1);
-              return acc.filter(function (m) { return m.createdAt >= start && m.createdAt < end && kindOk(m, kind) && (!q || WarmthSearch.fold(m.content).includes(WarmthSearch.fold(q))); }).map(function (m) { return { k: k, m: m.kind === 'image' ? Object.assign({}, m, { content: '［圖片］' + ((m.meta && m.meta.caption) || '') }) : m }; });
-            });
-          };
-          return page(end, 0).catch(function () { failed++; return []; });
-        }
-        return api('/api/conversations/' + encodeURIComponent(conv.id) + '/search?q=' + encodeURIComponent(q) + (kind ? '&kind=' + encodeURIComponent(kind) : '')).then(function (r) {
+        const path = '/api/conversations/' + encodeURIComponent(conv.id) + '/search?q=' +
+          encodeURIComponent(q) + (kind ? '&kind=' + encodeURIComponent(kind) : '') + dates + scope;
+        return api(path, { signal:request.signal }).then(function (r) {
           var arr = Array.isArray(r) ? r : (r && (r.results || r.messages || r.hits)) || [];
           // 後端搜尋回 { id, sender, text, createdAt }，統一成 content
           return arr.map(function (m) { var x = m.message || m; return { k: k, m: { id: x.id, sender: x.sender, content: x.content != null ? x.content : x.text, createdAt: x.createdAt } }; });
-        }, function () { failed++; return []; });
-      });
-      Promise.all(jobs).then(function (all) {
-        if (sheet !== me || me.searchRequest !== request) return;
+        }, function () { if (!request.signal.aborted) failed++; return []; });
+      }
+      async function run() {
+        const hits = [];
+        while (!request.signal.aborted && cursor < ks.length) {
+          hits.push(...await search(ks[cursor++]));
+          if (cursor < ks.length && !request.signal.aborted)
+            await new Promise(done => setTimeout(done,0));
+        }
+        return hits;
+      }
+      Promise.all(Array.from({length:Math.min(3,ks.length)}, run)).then(function (all) {
+        if (sheet !== me || me.searchRequest !== request || request.signal.aborted) return;
         var hits = [].concat.apply([], all).filter(function (h) { return h.m && h.m.content; }).sort(function (a, b) { return (b.m.createdAt || 0) - (a.m.createdAt || 0); }).slice(0, 60);
         // 搜尋失敗和「沒有找到」分開說；失敗的可以重試
         if (!hits.length && failed) { box.innerHTML = '<p class="xm-wait">' + (!navigator.onLine ? '這台裝置現在沒有網路，' : '') + '搜尋沒有完成（' + failed + ' 段對話讀取失敗）。<button type="button" class="xm-retry" data-xm="research">重試</button></p>'; var rb = box.querySelector('[data-xm="research"]'); if (rb) rb.onclick = function (e) { e.stopPropagation(); doSearch(); }; return; }
@@ -1239,6 +1237,11 @@
     // 給 chat-ops.js（多選、選取引用、訊息詳情、記憶標記、截圖）共用同一套抽屜與工具
     inst.__xmApi = { openSheet: openSheet, closeSheet: closeSheet, confirmSheet: confirmSheet, copyText: copyText, flash: flash, esc: esc, IC: IC, act: act, ico: ico,
       chOf: chOf, convOf: convOf, thread: thread, msgById: msgById, textOf: textOf, keys: keys, nlOf: nlOf, sheet: function () { return sheet; }, suppress: function (ms) { suppressUntil = Date.now() + (ms || 500); } };
+    if (inst.__onChatMenuReady) {
+      var setupOps = inst.__onChatMenuReady;
+      delete inst.__onChatMenuReady;
+      try { setupOps(); } catch (e) { console.warn('[chat-ops]', e); }
+    }
     var sw = null, tab = null;
     function tabEl() {
       if (tab) return tab;

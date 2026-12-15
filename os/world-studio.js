@@ -8,7 +8,7 @@ const colors=['#8ca9de','#c5b9e8','#a9cabb','#e9d5b9','#e6b9c3']
 const categories='世界觀 人物 地理 人際關係 歷史 事件 道具 能力 世界線 秘密 語言習慣 防OOC 環境 組織 系統規則 劇情'.split(' ')
 const types=['原創世界','動漫世界','平行世界','劇情世界']
 const tabs=['基本設定','觸發規則','注入配置','進階設定','測試']
-const entry=(title='新詞條',keys='',content='')=>({id:uid(),title,keys,content,category:categories[0],enabled:true,constant:false,scan:4,prob:100,priority:50,order:0,position:1,depth:3,limit:2048,sticky:0,cooldown:0})
+const entry=(title='新詞條',keys='',content='')=>({id:uid(),title,keys,content,category:categories[0],enabled:true,constant:false,semantic:false,threshold:65,scan:4,prob:100,priority:50,order:0,position:1,depth:3,limit:2048,sticky:0,cooldown:0})
 const book=title=>({id:uid(),title,type:types[0],enabled:false,entries:[]})
 const templates = [
   ['新霓市・六區誌','原創世界',[
@@ -37,7 +37,7 @@ const templates = [
     ['缺頁的節目單','劇情','節目單,序曲','今晚的節目單少了一頁，樂師手上留有序曲。循著園丁的工作紀錄可以找出最後翻閱節目單的人。']
   ]]
 ]
-let data,chars=[],b,e,folder='',q='',tab=0,pane='list',view='edit',test='今天想去新霓市的星港看演唱會。',speaker='',serial=0
+let data,chars=[],conversations=[],b,e,folder='',q='',tab=0,pane='list',view='edit',test='今天想去新霓市的星港看演唱會。',speaker='',serial=0
 let simulation={},future=null,round=1,latestHits=null,selectedCase=null
 function resetSimulation(){simulation={};future=null;round=1;selectedCase=null;latestHits=null}
 const status=(text,bad=false)=>{$('#status').textContent=text;$('#status').classList.toggle('fail',bad)}
@@ -68,13 +68,14 @@ async function flush(){
 const btn=(action,label,cl='',i='')=>`<button data-action="${action}" data-i="${i}" class="${cl}">${label}</button>`
 const opt=(value,label,current)=>`<option value="${esc(value)}" ${String(current)===String(value)?'selected':''}>${esc(label)}</option>`
 function field(k,label,kind='text',obj=e){
-  const v=obj[k]??'',attr=`data-field="${k}" data-owner="${obj===b?'book':obj===data?'data':'entry'}"`
+  const v=obj[k]??(k==='threshold'?65:''),attr=`data-field="${k}" data-owner="${obj===b?'book':obj===data?'data':'entry'}"`
   if(kind==='check')return `<label><input type="checkbox" ${attr} ${v?'checked':''}>${label}</label>`
   let html
   if(Array.isArray(kind))html=`<select ${attr}>${kind.map(x=>opt(x,x,v)).join('')}</select>`
   else if(kind==='area')html=`<textarea ${attr}>${esc(v)}</textarea>`
+  else if(kind==='conversation')html=`<select ${attr}>${opt('','不限對話',v)}${conversations.map(c=>opt(c.id,c.title||'未命名對話',v)).join('')}${v&&!conversations.some(c=>c.id===v)?opt(v,'原對話無法使用 · 保持限制',v):''}</select>`
   else if(kind==='char')html=`<select ${attr}>${opt('','不限定角色',v)}${chars.map(c=>opt(c.id,c.name,v)).join('')}${v&&!chars.some(c=>c.id===v)?opt(v,'角色不存在 · 禁止載入',v):''}</select>`
-  else html=`<input ${attr} type="${typeof kind==='number'?'number" min="0" max="'+kind:kind}" value="${esc(v)}">`
+  else html=`<input ${attr} type="${typeof kind==='number'?'number" min="'+(k==='threshold'?35:0)+'" max="'+kind:kind}" value="${esc(v)}">`
   return `<label>${label}${html}</label>`
 }
 const search=()=>`<input type="search" id="query" aria-label="搜尋" placeholder="搜尋${b?'詞條、標籤或內容':'世界書或分類'}" value="${esc(q)}">`
@@ -96,13 +97,13 @@ function list(){
   }).join('')||'<p class="fine">這裡還沒有詞條。</p>'
 }
 function editor(){
-  if(view==='settings')return `<small>WORLD OVERVIEW</small><h2>世界設定</h2>${field('title','書名','text',b)}${field('type','分類',types,b)}${field('description','簡介（不注入）','text',b)}${field('character','綁定角色','char',b)}${field('enabled','啟用這本書','check',b)}<p class="fine">未綁定時所有角色皆可使用。詞條限制會再縮小範圍。</p><h3>目前情境</h3><p class="fine">以下狀態只影響本書的檢索，不會修改遊戲存檔。</p>${city.has('place')?btn('scene','帶入新霓市當前場景'):''}<div class="fields">${field('line','世界線','text',b)}${field('chapter','章節',9999,b)}${field('weather','天氣','text',b)}${field('time','遊戲時間','time',b)}${field('place','所在地','text',b)}</div>${field('budget','所有工作室世界書共用預算 · T',[1024,2048,4096,8192],data)}${btn('drop','刪除整本書')}`
+  if(view==='settings')return `<small>WORLD OVERVIEW</small><h2>世界設定</h2>${field('title','書名','text',b)}${field('type','分類',types,b)}${field('description','簡介（不注入）','text',b)}${field('character','綁定角色','char',b)}${field('conversation','限定對話或分支','conversation',b)}${field('enabled','啟用這本書','check',b)}<p class="fine">角色和對話限制同時生效。兩者留空時，所有對話都能使用本書。遞迴觸發只在本書內進行。</p><h3>目前情境</h3><p class="fine">以下狀態只影響本書的檢索，不會修改遊戲存檔。</p>${city.has('place')?btn('scene','帶入新霓市當前場景'):''}<div class="fields">${field('line','世界線','text',b)}${field('chapter','章節',9999,b)}${field('weather','天氣','text',b)}${field('time','遊戲時間','time',b)}${field('place','所在地','text',b)}</div>${field('budget','所有工作室世界書共用預算 · T',[1024,2048,4096,8192],data)}${btn('drop','刪除整本書')}`
   if(tab===4)return `<small>TRIGGER PLAYGROUND</small><h2>觸發測試</h2><label>模擬發言角色<select id="speaker">${opt('','未指定',speaker)}${chars.map(c=>opt(c.id,c.name,speaker)).join('')}</select></label><label>測試對話（每行一則，角色訊息以 AI: 開頭）<textarea id="sample">${esc(test)}</textarea></label>${field('budget','工作室共用預算 · T',[1024,2048,4096,8192],data)}<div class="bar">${btn('advance','模擬下一輪')}${btn('reset','重置輪數')}</div><div id="results" aria-live="polite"></div><h3>回歸案例</h3><div class="bar">${btn('save-case','儲存本輪案例')}${(data.testCases||[]).some(c=>c.book===b.id)?btn('batch-cases','測試本書所有案例'):''}${(data.testCases||[]).filter(c=>c.book===b.id).map(c=>btn('run-case',esc(c.name),'',esc(c.id))).join('')}${selectedCase?btn('delete-case','刪除所選案例'):''}</div><div id="batch-results" aria-live="polite"></div>`
   if(!e)return '<p>選擇或新增詞條開始編輯。</p>'
   if(e.deleted)return esc(e.title)+'　'+btn('restore','復原詞條')
   const fields=[
     field('title','詞條名稱')+field('category','分類',categories)+field('keys',e.regex?'正則表達式':'主要觸發詞（逗號分隔）')+field('content','注入內容','area')+field('constant','常駐載入','check')+field('tags','標籤')+field('note','管理備註（不注入）'),
-    field('keys','主要觸發詞或單一正則')+field('regex','使用正則表達式','check')+field('sensitive','區分大小寫','check')+field('secondary','次級詞')+field('logic','次級邏輯',['AND ANY','AND ALL','NOT ANY','NOT ALL'])+field('exclude','排除詞')+field('source','掃描來源',['全部','使用者','AI'])+field('scan','最近訊息數',40)+field('prob','觸發機率 %',100),
+    field('keys','主要觸發詞或單一正則')+field('regex','使用正則表達式','check')+field('sensitive','區分大小寫','check')+field('semantic','本機語義觸發','check')+field('threshold','相似度門檻 %（35–100）',100)+'<p class="fine">只比對主要觸發詞的近義概念。正則、區分大小寫或未開啟本機語義時，只依原規則。預設門檻為 65%。</p>'+field('secondary','次級詞')+field('logic','次級邏輯',['AND ANY','AND ALL','NOT ANY','NOT ALL'])+field('exclude','排除詞')+field('source','掃描來源',['全部','使用者','AI'])+field('scan','最近訊息數',40)+field('prob','觸發機率 %',100),
     `<label>插入位置<select data-field="position">${positions.map((x,i)=>opt(i,x,e.position)).join('')}</select></label>`+field('depth','指定深度（往前幾則）',40)+field('priority','優先級',999)+field('order','同位置排序',999)+field('limit','詞條上限 · T',8192)+'<p class="fine">按優先級分配預算，超限整條略過。只作為對話背景資料。</p>',
     field('character','限定角色','char')+field('line','限定世界線')+field('chapter','最低章節',9999)+field('weather','限定天氣')+field('after','時間不早於','time')+field('place','限定所在地')+field('conditional','符合狀態即可觸發（免主詞）','check')+field('sticky','持續輪數（含首輪）',100)+field('cooldown','冷卻輪數',100)+field('group','互斥組')+field('recursive','內容可再觸發其他詞條','check')+field('noIncoming','拒絕遞迴觸發','check')+`<small>ID · ${esc(e.id)}</small>`
   ]
@@ -124,7 +125,7 @@ function sampleMessages(sample){
   return sample.split('\n').map(text=>({text:text.replace(/^AI[:：]/,''),source:/^AI[:：]/.test(text)?'AI':'使用者'}))
 }
 function evaluateSample(messages,character,state,seed){
-  return evaluate({budget:data.budget,books:[{...b,enabled:true}]},{character,messages,debug:true},state,seed)
+  return evaluate({budget:data.budget,books:[{...b,enabled:true}]},{character,conversation:b.conversation,messages,debug:true},state,seed)
 }
 function compareHits(expected,actual){
   if(expected.length===actual.length && expected.every((id,i)=>actual[i]===id))return '命中結果相符'
@@ -171,8 +172,8 @@ async function preview(){
     insert(prompt,active)
     const warnings=result.warnings.map(w=>`<p role="status">關鍵詞過度觸發警告 · 「${esc(w.word)}」符合 ${w.count} 條候選，建議加入次級條件。</p>`).join('')
     const scores=semanticScores(rows,b.entries,messages,window.YWVecMem)
-    const trace=r=>`<small>語義匹配 ${scores.has(r.id)?scores.get(r.id).toFixed(3):"未評分"} · 優先級 ${r.priority} · ${r.level?'遞迴第 '+r.level+' 層':'直接判定'}${r.matched.length?' · 命中詞：'+esc(r.matched.join('、')):''}</small><small>持續 ${r.remaining} → ${r.nextLeft} 輪 · 冷卻 ${r.cooling} → ${r.nextCool} 輪</small>`
-    $('#results').innerHTML=`<small>${comparison?esc(selectedCase.name)+' · '+comparison+' · ':''}本書${b.enabled?"":"（模擬啟用）"} · 第 ${round} 輪 · ${active.length} / ${rows.length} 命中</small><progress max="${budget}" value="${used}"></progress>預估 ${used} / ${budget} T<small>本機概念向量餘弦相似度（−1 至 1），僅供參考，不影響注入。無可用上下文或未進入掃描時不評分。</small>${warnings}${rows.map(r=>`<div class="row ${r.cost?'hit':''}"><b>${esc(r.title)}</b><small>${esc(r.reason)} · ${r.cost} T</small>${trace(r)}</div>`).join('')}<details><summary>對話與注入預覽</summary><pre>${esc(JSON.stringify(prompt,null,2))}</pre></details>`
+    const trace=r=>`<small>${r.threshold!=null?'觸發分數 '+r.similarity.toFixed(3)+' ／ 門檻 '+r.threshold.toFixed(2)+' · ':''}語義匹配 ${scores.has(r.id)?scores.get(r.id).toFixed(3):"未評分"} · 優先級 ${r.priority} · ${r.level?'遞迴第 '+r.level+' 層':'直接判定'}${r.matched.length?' · 命中詞：'+esc(r.matched.join('、')):''}</small><small>持續 ${r.remaining} → ${r.nextLeft} 輪 · 冷卻 ${r.cooling} → ${r.nextCool} 輪</small>`
+    $('#results').innerHTML=`<small>${comparison?esc(selectedCase.name)+' · '+comparison+' · ':''}本書${b.enabled?"":"（模擬啟用）"} · 第 ${round} 輪 · ${active.length} / ${rows.length} 命中</small><progress max="${budget}" value="${used}"></progress>預估 ${used} / ${budget} T<small>開啟語義觸發時，觸發分數會比對主要詞與訊息。語義匹配另外顯示整條內容的相似度，僅供參考，不影響注入。</small>${warnings}${rows.map(r=>`<div class="row ${r.cost?'hit':''}"><b>${esc(r.title)}</b><small>${esc(r.reason)} · ${r.cost} T</small>${trace(r)}</div>`).join('')}<details><summary>對話與注入預覽</summary><pre>${esc(JSON.stringify(prompt,null,2))}</pre></details>`
   }catch(err){if(id===serial)$('#results').textContent=err.message}
 }
 function open(x,settings=false){
@@ -182,7 +183,8 @@ function open(x,settings=false){
 function add(x){data.books.push(x);open(x,true);change()}
 function exportBook(){
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({...b,format:'warmth-world-1'},null,2)],{type:'application/json'}))
+  const {conversation,...shared}=b
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({...shared,format:'warmth-world-1'},null,2)],{type:'application/json'}))
   a.download=b.title+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 function draft(src,name){
@@ -202,8 +204,8 @@ function draft(src,name){
     const item=entry(String(r.title||r.comment||r.name||r.content.slice(0,16)),String(r.keys||r.key||r.keywords||''),r.content)
     if(native){
       for(const key of ['secondary','exclude','logic','source','group','note','tags','character','line','weather','after','place'])item[key]=String(r[key]??'')
-      for(const key of ['chapter','priority','order','position','depth','limit','scan','prob','sticky','cooldown'])if(Number.isFinite(r[key]))item[key]=r[key]
-      for(const key of ['conditional','sensitive','recursive','noIncoming','deleted','regex'])item[key]=r[key]===true
+      for(const key of ['chapter','priority','order','position','depth','limit','scan','prob','sticky','cooldown','threshold'])if(Number.isFinite(r[key]))item[key]=r[key]
+      for(const key of ['conditional','sensitive','recursive','noIncoming','deleted','regex','semantic'])item[key]=r[key]===true
       if(categories.includes(r.category))item.category=r.category
     }
     item.imported=true
@@ -310,7 +312,7 @@ main.oninput=ev=>{
   if(k){
     resetSimulation()
     const obj=owner==='book'?b:owner==='data'?data:e
-    obj[k]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(0,Math.min(Number(el.max),Math.floor(Number(el.value)))):['position','budget'].includes(k)?Number(el.value):el.value
+    obj[k]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(k==='threshold'?35:0,Math.min(Number(el.max),Math.floor(Number(el.value)))):['position','budget'].includes(k)?Number(el.value):el.value
     if(owner==='book'){
       $('.bar h2').innerHTML=esc(b.title)+'　<small style="display:inline">'+(b.enabled?'已啟用':'尚未啟用')+'</small>'
       speaker=b.character||''
@@ -333,7 +335,9 @@ async function loadStudio(){
   main.textContent='正在讀取世界書…'
   try{
     if(!W.live)throw Error('請從餘溫主畫面的 App 資料庫開啟世界書。')
-    ;[data,chars]=await Promise.all([W.api('/api/world-studio'),W.api('/api/characters')])
+    ;[data,chars,conversations]=await Promise.all([W.api('/api/world-studio'),W.api('/api/characters'),
+      W.api('/api/conversations').catch(()=>[])])
+    if(!Array.isArray(conversations))conversations=[]
     if(!data.books.length&&!data.revision){
       const x=book('新霓市')
       x.entries=[{...entry('新霓市基礎世界觀','','新霓市由六大行政區組成，市民有各自的生活日程與職業。'),constant:true,priority:100},

@@ -1,0 +1,161 @@
+// Run the actual call queue and recorder against controlled media devices.
+// No microphone permission, remote request, model credit or personal data required.
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+const script = name => fileURLToPath(new URL('../../'+name, import.meta.url));
+const errors = [];
+try {
+  const page = await browser.newPage({serviceWorkers:'block'});
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/*', route => route.request().url() === 'http://localhost/'
+    ? route.fulfill({contentType:'text/html',body:'<div class="call"></div>'}) : route.abort());
+  await page.goto('http://localhost/');
+  await page.evaluate(() => {
+    localStorage.yw_call_hum = 'off';
+    localStorage.yw_call_idle = 'off';
+    const a = window.probe = {
+      requests:[], pending:[], mic:[], fallback:[], live:new Set(), freed:0, stopped:0, tracks:0,
+      mode:'cloud', lines:[], toasts:[], offs:0, play:'ok', spoken:0, seq:0, contextClosed:0,
+      start(id) { return { id, ch:{id:'a',data:{voice:{provider:'browser'}}},
+        line:t=>a.lines.push([id,t]), mine(){}, toast:t=>a.toasts.push(t), typing(){}, mic(){} }; },
+      audio() { return {active:true,getTracks:()=>[{stop:()=>a.tracks++}]}; }
+    };
+    const realURL = URL.createObjectURL.bind(URL), free = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = blob => { const u = realURL(blob); a.live.add(u); return u; };
+    URL.revokeObjectURL = url => { if (!a.live.delete(url)) throw Error('double release'); a.freed++; free(url); };
+    window.OfflineAudioContext = window.webkitOfflineAudioContext = null;
+    window.Audio = class {
+      paused = true; src = ''; duration = 30; currentTime = 0;
+      pause(){ this.paused = true; }
+      load(){}
+      removeAttribute(){ this.src = ''; }
+      play(){
+        this.paused = false;
+        if (a.play === 'reject') { this.onerror?.(); return Promise.reject(new Error('test')); }
+        this.onplaying?.(); return Promise.resolve();
+      }
+    };
+    Object.defineProperty(window,'speechSynthesis',{value:{
+      getVoices:()=>[], cancel(){},
+      speak(u){ if (u.text.trim()) a.fallback.push(u.text); u.onstart?.(); queueMicrotask(() => u.onend?.()); }
+    }});
+    window.SpeechSynthesisUtterance = class { constructor(t){this.text=t;} };
+    navigator.mediaDevices.getUserMedia = () => new Promise(r => a.mic.push(r));
+    window.YWSTT = {canListen:true, engine:'browser',use:()=>false,
+      auto(fin, part, cont, opt){ a.last = opt; if (a.syncFail) opt.onError('not-allowed'); return () => a.offs++; }};
+    window.fetch = async (url,opt={}) => {
+      if (url === '/api/characters') return Response.json([]);
+      if (url === '/api/tts') {
+        a.requests.push(opt.signal);
+        if (a.mode === 'wait') return new Promise(ok=>a.pending.push(()=>ok(new Response('audio'))));
+        if (a.mode === 'broken') return {status:200, arrayBuffer:()=>Promise.reject(new Error('closed'))};
+        if (a.mode === 'limited') return new Response('{}',{status:429});
+        if (a.mode === 'offline') throw new TypeError('disconnected');
+        return new Response('audio');
+      }
+      if (url.endsWith('/say')) {
+        if (a.mode === 'old') {
+          a.oldSignal = opt.signal;
+          return new Promise(ok => { a.old = () => ok(Response.json({line:'過時的話。'})); });
+        }
+        const chunk = new TextEncoder().encode('data: {"d":"月亮很亮。"}\r\n\r\ndata: {"done":1,"stay":1}');
+        return new Response(new ReadableStream({start(c){ for (const b of chunk) c.enqueue(Uint8Array.of(b)); c.close(); }}),
+          {headers:{'content-type':'text/event-stream'}});
+      }
+      if (url === '/api/stt') {
+        if (!opt.body) return Response.json({openai:true});
+        a.spoken++; a.sttSignal=opt.signal;
+        return Response.json({text:'測試完畢'});
+      }
+      throw Error('unexpected '+url);
+    };
+  });
+  for (const name of ['os/tasks.js','yw-call-monitor.js']) await page.addScriptTag({path:script(name)});
+  const calls = await page.evaluate(async () => {
+    const a = probe, tick = () => new Promise(r=>setTimeout(r,0)), x = a.start('one');
+    const result = {}, C = YWCall;
+    async function until(fn) {
+      const t0 = Date.now();
+      while (!fn()) {
+        if (Date.now() - t0 > 3000) throw Error(String(fn)+' '+JSON.stringify({result,state:C.state,live:a.live.size,requests:a.requests.length}));
+        await tick();
+      }
+    }
+    a.mode = 'wait';
+    C.speak(x,'第一句話。第二句話。第三句話。');
+    result.parallel = a.requests.length; C.interrupt();
+    result.aborted = a.requests.every(s=>s?.aborted);
+    a.pending.splice(0).forEach(done=>done()); await tick();
+    result.late = C.state.queue === 0 && !C.state.speaking && a.live.size === 1; // one silent unlock tone
+    C.stop();
+    a.mode = 'cloud';
+    C.speak(x,'第一句話。第二句話。第三句話。第四句話。'); await until(()=>a.live.size===3);
+    result.buffered = a.live.size;
+    C.stop('one'); result.left = a.live.size; result.unloaded = !window.__ywCallAud.src;
+    a.play = 'reject'; C.speak(x,'這句只播一次。'); await until(()=>!C.state.queue);
+    result.once = a.fallback.slice(); result.done = !C.state.queue;
+    a.play = 'ok'; C.speak(x,'不要重播。'); await until(()=>window.__ywCallAud.onerror); window.__ywCallAud.onerror(); await until(()=>!C.state.queue);
+    result.afterPlay = a.fallback.length;
+    const before = a.requests.length;
+    for (const mode of ['offline','broken']) { a.mode = mode; C.speak(x, '中斷之後可繼續。'); await until(()=>!C.state.queue); }
+    result.failure = [a.requests.length-before,C.state.queue,a.fallback.length];
+    a.mode = 'limited'; C.speak(x, '不重試。'); await tick(); C.interrupt();
+    const count = a.requests.length; await new Promise(r=>setTimeout(r,550));
+    result.noRetries = count === a.requests.length;
+    a.mode = 'old'; const old = C.send(x,'第一通'); await tick();
+    a.mode = 'cloud'; const next = a.start('two');
+    await C.send(next,'第二通'); await until(()=>C.state.said.length); a.old(); await old; await tick();
+    result.redial = [a.oldSignal.aborted,C.state.id,C.state.stay,C.state.said.join(''),a.lines.some(x=>/過時/.test(x[1]))];
+    result.foreground = WarmthTasks.snapshot().foreground;
+    C.stop();
+    C.toggleMic(x); const stale=a.last; C.stop(); a.mic.shift()(a.audio()); await tick();
+    result.lateMic = [a.offs, a.tracks, C.state.micOn];
+    window.AudioContext = class { constructor(){ throw Error('no device'); } };
+    C.toggleMic(next); a.mic.shift()(a.audio()); await tick(); const n=a.toasts.length;
+    stale.onError('not-allowed'); result.stale = [C.state.micOn,a.toasts.length===n,a.tracks];
+    C.stop(); a.syncFail = true; C.toggleMic(next);
+    result.syncFail = [C.state.micOn,a.mic.length,a.offs];
+    C.stop(); C.stop();
+    result.clean = [C.state.charId, a.live.size, WarmthTasks.snapshot().foreground];
+    return result;
+  });
+  assert.deepEqual(calls,{
+    parallel:2,aborted:true,late:true,buffered:3,left:0,unloaded:true,once:['這句只播一次。'],done:true,
+    afterPlay:1,failure:[2,0,3],noRetries:true,redial:[true,'two',true,'月亮很亮。',false],
+    foreground:1,lateMic:[1,1,false],stale:[true,true,2],syncFail:[false,0,3],clean:['',0,0]
+  });
+  await page.evaluate(() => {
+    const a = probe;
+    a.tracks=0; delete window.YWSTT;
+    window.AudioContext = class {
+      state = 'running'; close(){ a.contextClosed++; }
+      createAnalyser(){ return {}; }
+      createMediaStreamSource(){ return {connect(){},disconnect(){}}; }
+    };
+    navigator.mediaDevices.getUserMedia = async () => a.audio();
+    window.MediaRecorder = class {
+      state='inactive'; start(){ this.state='recording'; }
+      stop(){ this.state='inactive'; this.ondataavailable({data:new Blob([new Uint8Array(2300)])}); this.onstop(); }
+    };
+  });
+  await page.addScriptTag({path:script('yw-stt.js')});
+  const recordings = await page.evaluate(async () => {
+    const a = probe, s = YWSTT;
+    const r1=s.record(), r2=s.record();
+    await Promise.all([r1.ready,r2.ready]);
+    r1.cancel(); r1.cancel(); await r1.stop();
+    const shared=[a.spoken, a.tracks, a.contextClosed];
+    await Promise.all([r2.stop(), r2.stop()]);
+    const success=[a.spoken, a.tracks, a.contextClosed];
+    const r3=s.record(); r3.cancel(); await r3.stop();
+    const cancelled=[a.spoken, a.tracks, a.contextClosed];
+    window.MediaRecorder = class {constructor(){throw Error('no recorder');}};
+    try { await s.record().ready; } catch { /* expected */ }
+    return {shared,success,cancelled,failed:[a.spoken, a.tracks, a.contextClosed]};
+  });
+  assert.deepEqual(recordings,{shared:[0,0,0],success:[1,1,1],cancelled:[1,2,2],failed:[1,3,3]});
+  assert.deepEqual(errors,[]);
+  console.log('通話、語音、麥克風生命週期通過', JSON.stringify({calls,recordings}));
+} finally { await browser.close(); }

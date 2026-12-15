@@ -61,6 +61,7 @@
       var convs = Array.isArray(r[1]) ? r[1] : [];
       S.groups = convs.filter(function (c) { return c.type === 'group'; });
       S.directs = convs.filter(function (c) { return c.type === 'direct'; });
+      S.ownModel = r[2]?.groupIndependent === true;
       S.mock = !!(r[2] && r[2].active && r[2].active.provider === 'mock');
       S.loading = false;
       if (S.conv) { var fresh = S.groups.filter(function (g) { return g.id === S.conv.id; })[0]; if (fresh) S.conv = fresh; }
@@ -122,6 +123,12 @@
 
   // ---------- 小元件 ----------
   function nameOf(id, g) { g = g || S.conv; if (id === 'user') return (st(g).myNick) || '你'; var c = S.byId[id]; var nk = st(g).nicknames || {}; return nk[id] || (c ? c.name : '角色'); }
+  let mentionRoster;
+  import('./group-turns.mjs').then(({roster})=>{mentionRoster=roster;}).catch(()=>{});
+  function memberLabels(g){
+    const members=g.members.map(id=>S.byId[id]).filter(Boolean);
+    return mentionRoster?.(members,st(g).nicknames,st(g).myNick||'你');
+  }
   function realName(id) { var c = S.byId[id]; return c ? c.name : id === 'user' ? '你' : '角色'; }
   function av(c, size, cls) {
     var n = String(c && c.name || '?').slice(0, 1);
@@ -303,6 +310,7 @@
     var nlc = !mine && (m.kind === 'text' || m.kind === 'voice') ? nlTag(c) : '';
     if (nlc) body = '<span class="xs-orig" lang="' + nlc + '">' + body + '</span>';
     if (nlc && typeof meta.sub === 'string' && meta.sub && !subsHidden(m.sender)) body += '<span class="xs-sub g-sub" lang="zh-Hant-TW">' + esc(meta.sub) + '</span>';
+    if (meta.partial) body += '<span class="g-sub">回覆未完成</span>';
     var q = meta.quote && meta.quote.text ? '<span class="g-q">' + esc(meta.quote.text) + '</span>' : '';
     var reacts = meta.reactions ? Object.keys(meta.reactions).map(function (k) { return meta.reactions[k]; }).filter(Boolean) : [];
     var foot = (reacts.length || meta.edited) ? '<span class="g-mfoot">' + esc(reacts.join(' ')) + (meta.edited ? (reacts.length ? ' · ' : '') + '已編輯' : '') + '</span>' : '';
@@ -387,7 +395,8 @@
     if (strip) h += '<div class="g-strip">' + strip + '</div>';
     h += '<main class="g-msgs" id="gmsgs" tabindex="0" aria-label="群聊訊息" aria-live="polite">' + msgsInner() + '</main>';
     h += '<button type="button" class="g-stop" data-g="stop" hidden><i aria-hidden="true"></i>停止回覆</button>';
-    h += '<div class="g-mention" id="gment" hidden>' + g.members.map(function (id) { return '<button type="button" data-g="at" data-id="' + esc(id) + '">' + av(S.byId[id], 26) + esc(nameOf(id)) + '</button>'; }).join('') + '<button type="button" data-g="at" data-id="*">所有人</button></div>';
+    const labels=memberLabels(g);
+    h += '<div class="g-mention" id="gment" hidden>' + g.members.map(function (id) { return '<button type="button" data-g="at" data-id="' + esc(id) + '">' + av(S.byId[id], 26) + esc(labels?.mentionLabel(id)||nameOf(id)) + '</button>'; }).join('') + '<button type="button" data-g="at" data-id="*">所有人</button></div>';
     h += '<div class="g-tools" id="gtools" hidden>' + [['t-photo', '照片', I.photo], ['t-rp', '群紅包', 'M5 4h14v16H5zM5 9.5c4 2.6 10 2.6 14 0M12 12.5a1.8 1.8 0 1 0 0 .01'], ['t-chain', '接龍', I.chain], ['t-act', '群活動', I.act], ['ann', '公告', I.ann], ['t-story', '推進劇情', I.story], ['mem', '群組記憶', I.mem], ['search', '搜尋', I.search], ['t-sing', '一起唱歌', 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z']].map(function (x) { return '<button type="button" data-g="' + x[0] + '"><span>' + ico(x[2]) + '</span>' + x[1] + '</button>'; }).join('') + '<input type="file" accept="image/*" data-in="t-file" hidden></div>';
     h += '<div class="g-replying" id="greply" hidden></div>';
     h += '<footer class="g-composer"><button type="button" class="g-cbtn" data-g="tools" aria-label="更多功能">' + ico(I.plus) + '</button><textarea id="gdraft" aria-label="群聊訊息" rows="1" maxlength="2000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…">' + esc(S.draft || '') + '</textarea><button type="button" class="g-cbtn" data-g="atmenu" aria-label="提到某人">' + ico(I.at) + '</button><button type="button" class="g-send" data-g="send" aria-label="送出">' + ico(I.send) + '</button></footer>';
@@ -406,7 +415,8 @@
   function errRetry(m) {
     if (!m || ERR.busy[m.id] || !m.turnId) return;
     var id = m.id; ERR.busy[id] = Date.now(); repaintMsgs();
-    api('/api/turns/' + encodeURIComponent(m.turnId) + '/regenerate', { body: {} }).then(function () {
+    const retry=m.meta?.groupRetry;
+    api('/api/turns/' + encodeURIComponent(m.turnId) + (retry?'/retry-group':'/regenerate'), { body: retry?{messageId:m.id}:{} }).then(function () {
       // 後端換成新的一版：舊的卡跟著那一版一起拿掉（messages_removed → 重新載入）。萬一一直沒動靜，二十秒後按鈕回來
       setTimeout(function () { if (ERR.busy[id]) { delete ERR.busy[id]; if (S.view === 'room') repaintMsgs(); } }, 20000);
     }, function (e) { delete ERR.busy[id]; repaintMsgs(); toast('沒辦法重試：' + (e && e.message || '連線失敗')); });
@@ -456,6 +466,7 @@
   }
   function bindBatches(box) {
     disconnectBatches();
+    if(box){box.__count=S.msgs.length;updateStop();}
     if (!box?.querySelector('.g-batch')) return;
     batches = new IntersectionObserver(entries => {
       for (const {target:el,isIntersecting} of entries) {
@@ -471,11 +482,12 @@
         el.replaceChildren();
       }
     }, {root:box,rootMargin:'700px 0px'});
-    for (const el of box.querySelectorAll('.g-batch')) {
+    for (const el of box.querySelectorAll('.g-batch')) watchBatch(el);
+  }
+  function watchBatch(el) {
       el._rows = el.innerHTML;
       el.onfocus = () => { showBatch(el); el.querySelector('button,[tabindex="0"]')?.focus(); };
       batches.observe(el);
-    }
   }
   function findRow(id) {
     const idx = S.msgs.findIndex(m => m.id === id);
@@ -504,6 +516,39 @@
     if (e.key === 'End') { e.preventDefault(); scrollEnd(); }
   });
   function scrollEnd() { if (STK) { STK.force(); return; } var box = $('#gmsgs'); if (box) box.scrollTop = box.scrollHeight; }
+  let generationSeq=0;
+  function updateStop() {
+    const stop=$('.g-stop');
+    if(stop)stop.hidden=!S.generating&&!Object.values(S.typing).some(Boolean);
+  }
+  // New lines do not replace the transcript or disturb an older batch.
+  function appendLine(m) {
+    const box=$('#gmsgs'), end=box?.querySelector('#gtyping'), n=S.msgs.length;
+    if(!end||box.__count!==n-1||n===120||m.sender==='user'&&box.querySelector('.g-errw'))return repaintMsgs();
+    const near=box.scrollHeight-box.scrollTop-box.clientHeight<160;
+    const html=msgHtml(m,S.msgs[n-2]);
+    if(n>=120&&batches) {
+      if((n-1)%25===0) {
+        end.insertAdjacentHTML('beforebegin','<div class="g-batch" style="display:flow-root" role="group" aria-label="訊息 '+n+'">'+html+'</div>');
+        watchBatch(end.previousElementSibling);
+      } else {
+        const last=end.previousElementSibling;
+        if(!last?.classList.contains('g-batch'))return repaintMsgs();
+        last.setAttribute('aria-label','訊息 '+(Math.floor((n-1)/25)*25+1)+' 至 '+n);
+        if(last.dataset.empty) {
+          last._rows+=html;
+          showBatch(last);
+          batches.unobserve(last);batches.observe(last);
+        } else {last.insertAdjacentHTML('beforeend',html);last._rows+=html;}
+      }
+    } else {
+      box.querySelector('.g-empty')?.remove();
+      end.insertAdjacentHTML('beforebegin',html);
+    }
+    box.__count=n;box.__messages=null;
+    end.innerHTML=typingLine();updateStop();
+    if(STK)STK.follow();else if(near)scrollEnd();
+  }
   function repaintMsgs(typingOnly) {
     var box = $('#gmsgs'); if (!box) return;
     var near = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
@@ -515,13 +560,18 @@
     }
     if (typing) box.__messages = null;
     if (STK) STK.follow(); else if (near) scrollEnd();
-    var stop = $('.g-stop'); if (stop) stop.hidden = !Object.keys(S.typing).some(function (k) { return S.typing[k]; });
+    updateStop();
   }
   function refreshStrip() { if (S.view !== 'room') return; var d = $('#gdraft'); S.draft = d ? d.value : S.draft; render(); }
   function openGroup(id) {
     var g = S.groups.filter(function (x) { return x.id === id; })[0];
     if (!g) return;
     olderCursor = null;
+    S.generating=false;
+    const seq=++generationSeq;
+    api('/api/generation?conversationId='+encodeURIComponent(id)).then(r=>{
+      if(seq===generationSeq&&active(id)){S.generating=!!r?.active;updateStop();}
+    }).catch(()=>{});
     S.conv = g; S.msgs = []; S.typing = {}; S.draft = drafts.get(id); S.reply = null; S.view = 'room'; render();
     if (S.draft) autosize($('#gdraft'));
     loadMsgs().then(function () { if (active(id) && S.view === 'room') { repaintMsgs(); scrollEnd(); scheduledActivity(); } });
@@ -914,11 +964,11 @@
     if (a === 'send') { send(); return; }
     if (a === 'unreply') { S.reply = null; $('#greply').hidden = true; return; }
     if (a === 'ai') { W.go('AI.html', b); return; }
-    if (a === 'stop') { api('/api/generation/stop', { body: {} }).then(function (r) { toast(r && r.stopped ? '已停止這次回覆' : 'TA 們已經說完了'); }); return; }
+    if (a === 'stop') { api('/api/generation/stop', { body: { conversationId: S.conv?.id } }).then(function (r) { toast(r && r.stopped ? '已停止這次回覆' : 'TA 們已經說完了'); }); return; }
     if (a === 'atmenu') { var m = $('#gment'); $('#gtools').hidden = true; if (m) m.hidden = !m.hidden; return; }
     if (a === 'tools') { var tl = $('#gtools'); $('#gment').hidden = true; if (tl) tl.hidden = !tl.hidden; b.classList.toggle('on', !tl.hidden); return; }
     if (a === 'at') {
-      var ta = $('#gdraft'), nm = b.getAttribute('data-id') === '*' ? '所有人' : nameOf(b.getAttribute('data-id'));
+      var ta = $('#gdraft'), nm = b.getAttribute('data-id') === '*' ? '所有人' : (memberLabels(S.conv)?.mentionLabel(b.dataset.id)||nameOf(b.dataset.id));
       if (ta) { var pos = ta.selectionStart || ta.value.length; ta.value = ta.value.slice(0, pos) + '@' + nm + ' ' + ta.value.slice(pos); ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); var np = pos + nm.length + 2; ta.setSelectionRange(np, np); autosize(ta); }
       $('#gment').hidden = true; return;
     }
@@ -977,12 +1027,18 @@
     var cid = ev.conversationId || (ev.message && ev.message.conversationId);
     if (S.view === 'list' && (ev.type === 'message' || ev.type === 'refresh')) { loadAll().then(function () { if (S.view === 'list') render(); }); return; }
     if (!S.conv || cid !== S.conv.id) return;
+    if (ev.type === 'group_generation') {
+      generationSeq++;S.generating=!!ev.on;
+      if(!S.generating)S.typing={};
+      if(S.view==='room')repaintMsgs(true);
+      return;
+    }
     if (ev.type === 'message' && ev.message) {
       var m = ev.message; if (m.kind === 'tool' || m.kind === 'thinking') return;
       if (S.msgs.some(function (x) { return x.id === m.id; })) return;
       if (m.sender === 'user') { var li = -1; S.msgs.forEach(function (x, i) { if (x.local && x.content === m.content) li = i; }); if (li >= 0) { S.msgs[li] = m; if (S.view === 'room') repaintMsgs(); return; } }
       if (m.sender !== 'user') { S.typing[m.sender] = false; if (m.sender !== 'system' && !st(S.conv).dnd) tone(st(S.conv).tone || ''); captureChain(m); }
-      S.msgs.push(m); if (S.view === 'room') { if (STK && m.sender !== 'user') STK.added(1); repaintMsgs(); }
+      S.msgs.push(m); if (S.view === 'room') { if (STK && m.sender !== 'user') STK.added(1); appendLine(m); }
     } else if (ev.type === 'message_update' && ev.message) {
       S.msgs = S.msgs.map(function (x) { return x.id === ev.message.id ? ev.message : x; }); if (S.view === 'room') repaintMsgs();
     } else if (ev.type === 'typing') {

@@ -174,6 +174,8 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 @keyframes wosLaunch { from { opacity: 0; transform: scale(.9); } }
 @media (prefers-reduced-motion: reduce) { .wos-launch .lt { animation: none; } }
 .wos-win:not(.top) .wos-frame, .wos-moving .wos-frame, .wos-moving .wos-crumb, .wos-moving .wos-homebar { pointer-events: none; }
+/* Only the ready incoming document may receive input while the layers overlap. */
+.wos-moving .wos-win.wos-opening.top.ready:not(.pre,.hid) :is(.wos-frame,.wos-crumb,.wos-homebar) { pointer-events:auto; }
 .wos-shade { position: absolute; inset: 0; z-index: 5; background: rgb(var(--wos-ink-rgb)); opacity: 0; pointer-events: none; }
 
 /* 左上「‹ 上一頁」：畫面自己沒有返回鍵時才出現，蓋在設計稿的假狀態列上 */
@@ -469,3 +471,12 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-tile-dialog .wos-desk-rename {min-height:36px;margin-top:6px;background:transparent;color:#5b5275;font-size:14px}
 .wos-tile-dialog .wos-desk-rename-form {display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin-top:6px}
 .wos-tile-dialog .wos-desk-rename-form button {width:auto;margin-top:0;padding:0 12px}
+
+/* User motion and glass preferences follow every live OS window. */
+html[data-fluid-still] *, html[data-fluid-still] *::before, html[data-fluid-still] *::after {
+  animation-duration:.01ms!important; animation-iteration-count:1!important;
+  transition-duration:.01ms!important; scroll-behavior:auto!important;
+}
+html[data-fluid-clear] *, html[data-fluid-clear] *::before, html[data-fluid-clear] *::after {
+  backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
+}

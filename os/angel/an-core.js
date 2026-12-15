@@ -58,10 +58,15 @@
 
   // ---------- 呼叫後端 ----------
   // 錯誤分類：offline（沒有接上餘溫）／denied（403）／missing（404）／busy（503）／bad（400）／server（其他）
-  AN.api = function (path, body, method) {
+  AN.api = function (path, body, method, signal) {
     if (!AN.LIVE) { var e0 = new Error('沒有接上餘溫'); e0.kind = 'offline'; return Promise.reject(e0); }
     var opt = body === undefined ? (method ? { method: method } : {}) : { method: method || 'POST', body: body };
-    return W.api(path, opt).catch(function (e) {
+    if (signal) opt.signal=signal;
+    return W.api(path,opt).then(result=>{
+      const unchangedTick=path==='/api/an/tick' && !(result?.made || result?.stories || result?.likes || result?.ai || result?.news);
+      if (opt.method && opt.method!=='GET' && !path.endsWith('/react') && !unchangedTick) AN.invalidateTabs?.();
+      return result;
+    }).catch(function (e) {
       var s = e && e.status;
       e.kind = s === 403 ? 'denied' : s === 404 ? 'missing' : s === 503 ? 'busy' : s === 400 ? 'bad' : !s && /offline|Failed to fetch|NetworkError/i.test(String(e && e.message)) ? 'offline' : 'server';
       throw e;

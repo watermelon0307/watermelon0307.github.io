@@ -161,7 +161,7 @@
       if (S.ai.mode === 'official' && O && O.wallet) O.wallet(1).then(function (w) { if (w && w.coins != null) { S.coins = Number(w.coins); if (S.view === 'new') render(); } }, function () { /* 沒登入：不顯示餘額 */ });
     }, function () { S.ai = { mode: 'demo', name: '' }; });
   }
-  try { TOP.addEventListener('yw-len-paid', function (e) { var c = e && e.detail && e.detail.coins; if (c != null && c !== '') S.coins = Number(c); }); } catch (e) { /* 略過 */ }
+  try { W.listenHost('yw-len-paid', function (e) { var c = e && e.detail && e.detail.coins; if (c != null && c !== '') S.coins = Number(c); }); } catch (e) { /* 略過 */ }
 
   // ---------- 角色、分級 ----------
   function loadChars() {

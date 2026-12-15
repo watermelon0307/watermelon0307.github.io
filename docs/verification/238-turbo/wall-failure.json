@@ -1,0 +1,55 @@
+{
+  "seconds": 245.432,
+  "opens": 10,
+  "cold": {
+    "n": 6,
+    "p50": 3152,
+    "p95": 6293,
+    "p99": 6293,
+    "max": 6293
+  },
+  "warm": {
+    "n": 4,
+    "p50": 2846,
+    "p95": 4398,
+    "p99": 4398,
+    "max": 4398
+  },
+  "warmInteractive": {
+    "n": 4,
+    "p50": 2805,
+    "p95": 4053,
+    "p99": 4053,
+    "max": 4053
+  },
+  "coldInteractive": {
+    "n": 6,
+    "p50": 3135,
+    "p95": 6235,
+    "p99": 6235,
+    "max": 6235
+  },
+  "samples": [
+    {
+      "opens": 0,
+      "sec": 1,
+      "frames": 2,
+      "heapMiB": 18.43,
+      "documents": 41,
+      "nodes": 10105,
+      "listeners": 801,
+      "taskSeconds": 1.29
+    },
+    {
+      "opens": 10,
+      "sec": 221.8,
+      "frames": 7,
+      "heapMiB": 42.94,
+      "documents": 76,
+      "nodes": 39938,
+      "listeners": 2267,
+      "taskSeconds": 207.95
+    }
+  ],
+  "errors": []
+}

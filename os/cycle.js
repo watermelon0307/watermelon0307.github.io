@@ -66,10 +66,34 @@
   let root, view, nav, sheetEl, toastEl, lockEl, toastT = 0;
   const st = () => S.st || (S.st = M.stats(S.db, S.T));
   const themeId = () => M.resolveTheme(S.db.cfg.theme);
-  const share = () => { if (S.db.ai.decided || S.db.ai.checked || !live()) M.writeShare(S.db); };
-  function persist() {
-    if (!M.save(S.db)) { toast('裝置空間不足，這次沒有存起來。可以先刪掉一些日記照片再試。'); return false; }
-    S.st = null; share(); return true;
+  let epoch=0, reader, photoSeq=0, assistant, reloading=false;
+  function locked() { return reloading || (S.db.privacy.pin && !S.unlocked); }
+  function share() {
+    if (S.db.ai.decided || S.db.ai.checked || !live()) return !!M.writeShare(S.db);
+    return true;
+  }
+  function persist(photos,replace) {
+    if (reloading || !M.save(S.db,photos,replace)) {
+      const why=M.saveError();
+      toast(why==='changed' ? '另一個分頁已更新紀錄，請先保留本次變更，重新載入後核對' :
+        why==='damaged' ? '未能讀取原資料，已停止覆寫。請先備份並檢查。' : '裝置空間不足，原紀錄已保留。請騰出空間再儲存。');
+      return false;
+    }
+    S.st = null;
+    if (!share()) toast('紀錄已儲存，角色聯動暫停。請檢查裝置空間');
+    return true;
+  }
+  function privatePause() {
+    if (S.log.dirty) saveDraft(true);
+    epoch++; photoSeq++;
+    if (reader?.readyState===1) reader.abort();
+    if (S.db.privacy.pin) {
+      assistant?.abort(); S.busy=false; S.chat=[]; S._askDraft='';
+      S.unlocked=false; S.lockVal=''; S.sheet=null; S.queue=[]; S.confirmFn=null;
+      clearTimeout(toastT); toastEl.classList.remove('on'); toastEl.textContent='';
+      document.getElementById('mprint').textContent='';
+      render(true);
+    } else if (S.sheet?.k==='secureBackup') { S.sheet=null; renderSheet(); }
   }
   function toast(msg, undo) {
     if (!toastEl) return;
@@ -87,8 +111,7 @@
     root.classList.toggle('m-dark', !!t.dark);
     root.setAttribute('data-theme', id);
     try { document.documentElement.style.setProperty('--wos-bg', t.bg); document.documentElement.style.colorScheme = t.dark ? 'dark' : 'light'; } catch (e) { /* 略過 */ }
-    const locked = !!(S.db.privacy.pin && !S.unlocked);
-    if (locked) { view.innerHTML = ''; nav.hidden = true; sheetEl.innerHTML = ''; lockEl.hidden = false; lockEl.innerHTML = vLock(); return; }
+    if (locked()) { document.getElementById('mfab')?.remove(); view.innerHTML = ''; nav.hidden = true; sheetEl.innerHTML = ''; lockEl.hidden = false; lockEl.innerHTML = vLock(); return; }
     lockEl.hidden = true; lockEl.innerHTML = ''; nav.hidden = false;
     const key = S.tab + '|' + (S.tab === 'me' ? S.me : '') + '|' + (S.tab === 'cal' ? S.cal.mode : '');
     const fresh = key !== S.viewKey;
@@ -109,7 +132,7 @@
   }
   function markDirty() { S.log.dirty = true; const dt = document.getElementById('mdirty'); if (dt) dt.textContent = '有還沒儲存的變更（離開時會自動儲存）'; fab(); }
   function go(tab, me) {
-    if (S.tab === 'log' && tab !== 'log' && S.log.dirty) saveDraft(true);
+    if (S.tab === 'log' && tab !== 'log' && S.log.dirty && !saveDraft(true)) return;
     S.tab = tab; S.me = me || ''; render();
   }
 
@@ -349,9 +372,13 @@
   }
   function saveDraft(silent) {
     const L = S.log, d = L.d, r = clean(ensureDraft());
-    if (L.img !== undefined) { if (!M.imgPut(d, L.img || '')) { toast('照片太大，裝置空間不夠。'); return false; } if (L.img) r.img = 1; else delete r.img; }
-    if (M.hasRec(r)) { r.at = Date.now(); S.db.days[d] = r; } else delete S.db.days[d];
-    if (!persist()) return false;
+    const before=S.db.days[d];
+    if (L.img !== undefined) { if (L.img) r.img=1; else { delete r.img; delete r.imgKey; } }
+    if (M.hasRec(r)) { r.at=Date.now(); S.db.days[d]=r; } else delete S.db.days[d];
+    if (!persist(L.img===undefined ? undefined : {[d]:L.img || ''})) {
+      if (before) S.db.days[d]=before; else delete S.db.days[d];
+      return false;
+    }
     L.dirty = false; L.img = undefined; L.draft = JSON.parse(JSON.stringify(S.db.days[d] || {}));
     toast(silent ? '已幫你儲存 ' + M.md(d) + ' 的紀錄' : '已儲存 ' + M.md(d) + ' 的紀錄');
     return true;
@@ -716,9 +743,10 @@
     privacy() {
       const p = S.db.privacy;
       let h = subTop('隱私', '你的紀錄只屬於你');
-      h += '<section class="m-card"><div class="m-h2">' + ic(I.shield) + '資料存在哪裡</div><p class="m-p" style="margin-top:6px">月汐的紀錄只存在這台裝置，會跟著餘溫原本的備份和雲端存檔一起備份，和其他 App 一樣。</p>' +
-        '<p class="m-p"><b>除了你在「AI 角色聯動」裡勾選給角色的資訊、以及你自己按下送出給健康小助手的問題，沒有任何新的資料會離開這台裝置。</b>這兩種情況，內容會送到你在餘溫設定的 AI 服務。</p>' +
-        '<p class="m-p">親密紀錄、私人日記和照片，永遠不會給角色，也不會出現在就醫摘要、匯出和 AI 整理裡（日記只有在你勾選時才會放進就醫摘要）。</p></section>';
+      h += '<section class="m-card"><div class="m-h2">' + ic(I.shield) + '資料存在哪裡</div><p class="m-p" style="margin-top:6px">月汐的紀錄與照片儲存在瀏覽器。啟用餘溫雲端存檔後，預設會一起備份。可在下方將月汐排除。</p>' +
+        '<p class="m-p">角色只會收到你授權的項目。向健康小助手提問或要求 AI 整理時，相關內容會送至你設定的服務。</p>' +
+        '<p class="m-p">完整備份含私人日記和照片。裝置的四位數隱私鎖用於遮蔽畫面，瀏覽器內的紀錄仍是明文。外存時建議選擇加密備份。</p></section>' +
+        '<div class="m-list">' + rowSw('將月汐排除於雲端同步','僅影響這個身分在本裝置後續的雲端存取。已上傳的備份不會立刻移除。',M.localOnly(),'localOnly') + '</div>';
       h += '<div class="m-sec">隱私鎖</div><div class="m-list">' + rowSw('打開月汐時要輸入密碼', '4 位數字', !!p.pin, 'pinTog') + (p.pin ? '<button type="button" class="m-li" data-a="pinChange"><span class="t"><b>更改密碼</b></span>' + ic(I.chev, 'm-go') + '</button>' : '') + '</div>';
       h += '<div class="m-sec">主畫面小組件</div><section class="m-card"><div class="m-seg" role="group" aria-label="主畫面小組件">' + [['show', '顯示內容'], ['hide', '不在主畫面顯示']].map((x) => '<button type="button" aria-pressed="' + (p.widget === x[0]) + '" data-a="widgetPriv" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
         '<p class="m-hint" style="margin-top:8px">' + (p.widget === 'hide' ? '小組件只顯示「點一下打開月汐」，不顯示經期天數。' : '小組件會顯示距離預計經期幾天、或經期第幾天。') + '</p></section>';
@@ -726,7 +754,8 @@
     },
     data() {
       let h = subTop('備份與資料', '只影響月汐，不會動到其他 App');
-      h += '<div class="m-list">' + li('exportJ', null, I.dl, '匯出月汐備份', '一個 JSON 檔，包含紀錄、照片和設定') +
+      h += '<div class="m-list">' + li('sealJ',null,I.shield,'匯出加密備份','用獨立密碼保護完整紀錄與照片') +
+        li('exportJ', null, I.dl, '匯出明文備份', 'JSON 包含私人紀錄和照片，請妥善保管') +
         '<label class="m-li" style="cursor:pointer"><i>' + ic(I.up) + '</i><span class="t"><b>匯入月汐備份</b><span>用備份檔取代目前的月汐資料</span></span>' + ic(I.chev, 'm-go') + '<input type="file" accept="application/json,.json" class="m-sr" data-f="importJ"></label>' +
         (live() ? li('legacyImport', null, I.book, '從舊版「經期照顧」匯入', S.legacyN ? '之前匯入了 ' + S.legacyN + ' 筆' : '找找看有沒有以前記錄的經期') : '') + '</div>';
       try { if (localStorage.getItem(M.BAK)) h += '<div class="m-list" style="margin-top:12px">' + li('exportBak', null, I.dl, '下載升級前的原始資料', '月汐換新版時留下的舊版資料') + '</div>'; } catch (e) { /* 略過 */ }
@@ -766,7 +795,7 @@
   // ---------- 抽屜 ----------
   function renderSheet() {
     const k = S.sheet && S.sheet.k;
-    if (!k) { sheetEl.innerHTML = ''; return; }
+    if (!k || locked()) { sheetEl.innerHTML = ''; return; }
     const body = SH[k] ? SH[k](S.sheet) : '';
     const wasOpen = sheetEl.firstChild && sheetEl.firstChild.getAttribute && sheetEl.firstChild.getAttribute('data-k') === k;
     const sc = wasOpen ? sheetEl.querySelector('.m-sheet').scrollTop : 0;
@@ -779,6 +808,7 @@
   function closeSheet() {
     const k = S.sheet && S.sheet.k;
     S.sheet = null;
+    if (k==='confirm') S.confirmFn=null;
     if (k === 'first') { S.db.setup = 1; persist(); }
     if (k === 'legacy') { S.db.ai.asked = true; persist(); }
     if (S.queue.length) { S.sheet = S.queue.shift(); }
@@ -787,6 +817,14 @@
   const shd = (t, sub, x) => '<div class="shd"><h2 id="msh-t">' + t + (sub ? '<small>' + sub + '</small>' : '') + '</h2>' + (x === false ? '' : '<button type="button" class="m-ib" data-a="sheetClose" aria-label="關閉">' + ic(I.x) + '</button>') + '</div>';
   function pad(a) { return '<div class="m-pad" role="group" aria-label="數字鍵">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k) => k === '' ? '<span></span>' : '<button type="button" class="' + (k === 'del' ? 'x' : '') + '" data-a="' + a + '" data-v="' + k + '"' + (k === 'del' ? ' aria-label="刪除"' : '') + '>' + (k === 'del' ? '刪除' : k) + '</button>').join('') + '</div>'; }
   const SH = {
+    secureBackup(o) {
+      const restore=!!o.input;
+      return shd(restore ? '解開加密備份' : '匯出加密備份','AES-256-GCM') +
+        '<p class="m-p">' + (restore ? '輸入匯出時的密碼。檢查成功後可再確認是否匯入。' : '請設定至少 10 個字元的獨立密碼。密碼不會儲存在餘溫，遺失後就無法還原。') + '</p>' +
+        '<label class="m-field">備份密碼<input type="password" id="moon-pass" autocomplete="off" maxlength="256" class="m-in"></label>' +
+        (restore ? '' : '<label class="m-field">確認密碼<input type="password" id="moon-again" autocomplete="off" maxlength="256" class="m-in"></label>') +
+        '<p id="moon-progress" role="status" class="m-hint"></p><button type="button" class="m-btn" data-a="runBackup">' + (restore ? '解密並檢查' : '加密並下載') + '</button>';
+    },
     first(o) {
       const stepper = (k, v, unk, lo, hi) => '<div class="m-field"><span class="m-step"><button type="button" data-a="obN" data-v="' + k + ':-1" aria-label="減少"' + (!unk && v <= lo ? ' disabled' : '') + '>' + ic(I.minus) + '</button><b>' + (unk ? '—' : v + ' 天') + '</b><button type="button" data-a="obN" data-v="' + k + ':1" aria-label="增加"' + (!unk && v >= hi ? ' disabled' : '') + '>' + ic(I.plus) + '</button></span><span></span>' + chip(unk, 'obUnk', k, '不確定', 'sm') + '</div>';
       return shd('歡迎使用月汐', '回答三個問題，月汐就能開始估計', false) +
@@ -859,10 +897,12 @@
     if (S.model) {
       S.busy = true; S.chat.push({ wait: 1 }); renderSheet();
       const prev = S.chat.filter((x) => !x.wait).slice(-6, -1).filter((x) => x.me || (!x.red && x.t)).map((x) => (x.me ? '使用者：' : '小助手：') + x.t).join('\n').slice(-1200);
-      W().api('/api/ai/design', { body: { system: K.SYS, prompt: (prev ? '先前的對話：\n' + prev + '\n\n' : '') + '問題：' + q, maxTokens: 800 } }).then((r) => {
+      const ctl=assistant=new AbortController();
+      W().api('/api/ai/design', { signal:ctl.signal, body: { system: K.SYS, prompt: (prev ? '先前的對話：\n' + prev + '\n\n' : '') + '問題：' + q, maxTokens: 800 } }).then((r) => {
+        if (ctl.signal.aborted || locked()) return;
         S.chat = S.chat.filter((x) => !x.wait); S.chat.push({ t: String((r && r.text) || '').trim() || '（沒有收到回答）', src: '由你設定的 AI 服務回答 · 一般資訊，不是診斷' });
-      }).catch(() => { S.chat = S.chat.filter((x) => !x.wait); S.chat.push({ t: 'AI 服務暫時連不上，先用內建的健康知識回答。', src: '' }); offlineAnswer(m); })
-        .then(() => { S.busy = false; renderSheet(); });
+      }).catch(() => { if (ctl.signal.aborted || locked()) return; S.chat = S.chat.filter((x) => !x.wait); S.chat.push({ t: 'AI 服務暫時連不上，先用內建的健康知識回答。', src: '' }); offlineAnswer(m); })
+        .then(() => { if (ctl!==assistant || ctl.signal.aborted) return; assistant=null; S.busy = false; renderSheet(); });
     } else { offlineAnswer(m); renderSheet(); }
     renderSheet();
   }
@@ -872,7 +912,10 @@
     const P = s.P.filter((p) => (p.e || S.T) >= from);
     L.push(P.length ? '經期：' + P.map((p) => p.s + (p.open ? ' 開始（進行中）' : ' 至 ' + p.e)).join('；') : '這段時間沒有經期紀錄');
     if (s.n >= 2) L.push('平均週期 ' + s.cyc.toFixed(1) + ' 天，平均經期 ' + s.per + ' 天');
-    days.forEach((d) => L.push(M.dayText(db, d, { st: s, lean: true })));   // 送給模型的只有經期、症狀、心情、睡眠、喝水（卡片上說的範圍）；沒有體重、體溫、分泌物、日記、親密
+    days.forEach((d) => {
+      const r=db.days[d];
+      if (['flow','sym','mood','pain','stress','sleepQ','bed','wake','wakes','water'].some(k=>r[k]!=null)) L.push(M.dayText(db,d,{st:s,lean:true}));
+    });   // 送給模型的只有經期、症狀、心情、睡眠、喝水（卡片上說的範圍）；沒有體重、體溫、分泌物、日記、親密
     return { text: L.join('\n').slice(0, 3800), days: days, P: P, s: s };
   }
   function localSummary() {
@@ -897,10 +940,67 @@
     S.chat.push({ me: 1, t: '幫我整理這個月' });
     if (S.model) {
       S.busy = true; S.chat.push({ wait: 1 }); renderSheet();
-      W().api('/api/ai/design', { body: { system: K.SYS_SUM, prompt: monthData().text, maxTokens: 900 } }).then((r) => {
+      const ctl=assistant=new AbortController();
+      W().api('/api/ai/design', { signal:ctl.signal, body: { system: K.SYS_SUM, prompt: monthData().text, maxTokens: 900 } }).then((r) => {
+        if (ctl.signal.aborted || locked()) return;
         S.chat = S.chat.filter((x) => !x.wait); S.chat.push({ t: String((r && r.text) || '').trim() || localSummary(), src: '由你設定的 AI 服務整理 · 不是診斷' });
-      }).catch(() => { S.chat = S.chat.filter((x) => !x.wait); S.chat.push({ t: localSummary(), src: 'AI 服務連不上，改在這台裝置上整理 · 不是診斷' }); }).then(() => { S.busy = false; renderSheet(); });
+      }).catch(() => { if (ctl.signal.aborted || locked()) return; S.chat = S.chat.filter((x) => !x.wait); S.chat.push({ t: localSummary(), src: 'AI 服務連不上，改在這台裝置上整理 · 不是診斷' }); }).then(() => { if (ctl!==assistant || ctl.signal.aborted) return; assistant=null; S.busy = false; renderSheet(); });
     } else { S.chat.push({ t: localSummary(), src: '在這台裝置上整理 · 不是診斷' }); renderSheet(); }
+  }
+
+  // Backup encryption is independent of the four-digit screen lock. Do not
+  // persist passwords or accept work factors supplied by untrusted files.
+  const backupType='warmth.cycle.encrypted';
+  function pack(bytes) {
+    let bin='';
+    for (let i=0;i<bytes.length;i+=16384) bin+=String.fromCharCode(...bytes.subarray(i,i+16384));
+    return btoa(bin);
+  }
+  function unpack(value) {
+    if (typeof value!=='string') throw Error();
+    return Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+  }
+  async function cryptBackup(password,input) {
+    const c=window.crypto, utf=new TextEncoder();
+    const salt=input ? unpack(input.salt) : c.getRandomValues(new Uint8Array(16));
+    const iv=input ? unpack(input.iv) : c.getRandomValues(new Uint8Array(12));
+    if (salt.length!==16 || iv.length!==12 || (input && (input.app!==backupType || input.v!==1))) throw Error();
+    const key=await c.subtle.importKey('raw',utf.encode(password),'PBKDF2',false,['deriveKey']);
+    const aes=await c.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},key,
+      {name:'AES-GCM',length:256},false,[input ? 'decrypt':'encrypt']);
+    const algorithm={name:'AES-GCM',iv,additionalData:utf.encode(backupType+'.v1')};
+    if (input) {
+      const bytes=await c.subtle.decrypt(algorithm,aes,unpack(input.data));
+      return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+    }
+    const plain=utf.encode(JSON.stringify(M.backup(S.db)));
+    const result=await c.subtle.encrypt(algorithm,aes,plain);
+    return {app:backupType,v:1,salt:pack(salt),iv:pack(iv),data:pack(new Uint8Array(result))};
+  }
+  function resetRecords(next) {
+    epoch++; photoSeq++; assistant?.abort();
+    S.busy=false; S.chat=[]; S._askDraft=''; S.undo=null;
+    S.db=next; S.st=null; S.queue=[]; S.sheet=null; S.chars=null;
+    S.log={d:S.T,draft:null,draftD:'',dirty:false,img:undefined};
+    document.getElementById('mprint').textContent='';
+  }
+  function confirmImport(o) {
+    const {db,photos}=M.prepareBackup(o,S.db);
+    // Validate the derived calendar before offering to commit.
+    M.stats(db,S.T);
+    M.buildShare(db);
+    const guard=epoch;
+    S.confirmFn=()=>{
+      if (guard!==epoch || locked()) return;
+      const prev=S.db;
+      S.db=db;
+      if (!persist(photos,true)) { S.db=prev; return; }
+      resetRecords(db);
+      toast('已匯入 ' + db.periods.length + ' 次經期與 ' + Object.keys(db.days).length + ' 天紀錄');
+    };
+    openSheet({k:'confirm',title:'用備份取代目前的月汐資料？',
+      body:'共 ' + db.periods.length + ' 次經期、' + Object.keys(db.days).length + ' 天紀錄與 ' +
+        Object.keys(photos).length+' 張照片。匯入將取代本機紀錄。保留這台裝置的隱私鎖，隱藏小組件內容，角色分享需另行設定。建議先匯出現有紀錄。',ok:'匯入'});
   }
 
   // ---------- 隱私鎖 ----------
@@ -918,9 +1018,9 @@
     meBack() { S.me = ''; render(); },
     note(v) { if (v === 'sup') A.me('supplies'); else if (v === 'logToday') A.logToday(); else if (v.indexOf('art:') === 0) A.me(v); },
     leave() { const w = W(); if (w && w.home) w.home(); },
-    logToday() { if (S.tab === 'log' && S.log.dirty && S.log.d !== S.T) saveDraft(true); S.log.d = S.T; go('log'); },
+    logToday() { if (S.tab === 'log' && S.log.dirty && S.log.d !== S.T && !saveDraft(true)) return; S.log.d = S.T; go('log'); },
     logMood() { A.logToday(); setTimeout(() => { const el = document.getElementById('msec-mood'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); },
-    logDate(v) { if (!M.isISO(v) || v > S.T) return; if (S.log.dirty && S.log.d !== v) saveDraft(true); S.log.d = v; S.tab = 'log'; S.viewKey = ''; render(); },
+    logDate(v) { if (!M.isISO(v) || v > S.T) return; if (S.log.dirty && S.log.d !== v && !saveDraft(true)) return; S.log.d = v; S.tab = 'log'; S.viewKey = ''; render(); },
     logDay(v) { const d = M.add(S.log.d, +v); if (d > S.T) return; A.logDate(d); },
     perStartToday() { perStart(S.T); },
     perEndToday() { perEnd(S.T); },
@@ -973,7 +1073,7 @@
     clr(v) { setD({ [v]: null }); },
     wakes(v) { const r = ensureDraft(), n = typeof r.wakes === 'number' ? r.wakes + (+v) : (+v > 0 ? 1 : 0); setD({ wakes: Math.max(0, Math.min(20, n)) }); },
     water(v) { const r = ensureDraft(), n = Math.max(0, Math.min(30, (r.water || 0) + (+v))); setD({ water: n || null }); },
-    photoDel() { S.log.img = ''; setD({ img: null }); },
+    photoDel() { photoSeq++; S.log.img = ''; setD({ img: null }); },
     symAdd() { openSheet({ k: 'symAdd', v: '' }); },
     symSave() { const n = String(S.sheet.v || '').trim().slice(0, 8); if (!n) return; const k = 'c_' + Date.now().toString(36); S.db.custom.push({ k: k, n: n }); persist(); S.sheet = null; const r = ensureDraft(); setD({ sym: (r.sym || []).filter((x) => x !== 'none').concat([k]) }); },
     logSave() { saveDraft(false); render(true); },
@@ -983,7 +1083,9 @@
     },
     logClear() {
       const d = S.log.d;
-      S.confirmFn = () => { delete S.db.days[d]; M.imgPut(d, ''); persist(); S.log.draft = null; toast('清除了 ' + M.md(d) + ' 的紀錄'); };
+      S.confirmFn = () => { const before=S.db.days[d]; delete S.db.days[d];
+        if (!persist({[d]:''})) { if (before) S.db.days[d]=before; return; }
+        S.log.dirty=false; S.log.img=undefined; S.log.draft = null; toast('清除了 ' + M.md(d) + ' 的紀錄'); };
       openSheet({ k: 'confirm', title: '清除這天的紀錄？', body: M.mdz(d) + ' 的身體、心情、睡眠、日記和照片都會刪掉（經期日期不會動）。', ok: '清除', danger: 1 });
     },
     supUse(v) { supStep(v, -1, true); },
@@ -1005,15 +1107,20 @@
     charOn(v) {
       const a = S.db.ai, c = (S.chars || []).filter((x) => x.id === v)[0], cc = a.chars[v], on = !!(cc && cc.f && Object.keys(cc.f).some((k) => cc.f[k]));
       if (on) delete a.chars[v]; else a.chars[v] = { n: c ? c.name : '', f: { status: true }, b: {} };
-      a.decided = true; a.mode = 'chosen'; persist(); render(true);
+      a.decided = true; a.mode = 'chosen';
+      if (!persist()) {
+        if (on) share(); else delete a.chars[v];
+        render(true); return;
+      }
+      render(true);
       toast(on ? (c ? c.name : '角色') + ' 不會再知道你的月汐資訊' : (c ? c.name : '角色') + ' 可以知道你的經期狀態了，其他的可以再勾');
     },
     charF(v) { const a = v.split(':'), cc = S.db.ai.chars[a[0]]; if (!cc) return; cc.f[a[1]] = !cc.f[a[1]]; if (!cc.f[a[1]]) delete cc.f[a[1]]; M.BEHAV.forEach((b) => { if (b[3] === a[1] && !cc.f[a[1]] && cc.b) delete cc.b[b[0]]; }); persist(); render(true); },
     charB(v) { const a = v.split(':'), cc = S.db.ai.chars[a[0]]; if (!cc) return; cc.b = cc.b || {}; cc.b[a[1]] = !cc.b[a[1]]; if (!cc.b[a[1]]) delete cc.b[a[1]]; persist(); render(true); },
     preview(v) {
       share(); openSheet({ k: 'preview', id: v });
-      W().api('/api/life/cycle-preview?c=' + encodeURIComponent(v)).then((d) => { if (S.sheet && S.sheet.k === 'preview') { S.sheet.data = { ctx: (d && d.ctx) || [], seeds: (d && d.seeds) || [] }; renderSheet(); } })
-        .catch(() => { if (S.sheet && S.sheet.k === 'preview') { S.sheet.err = '現在讀不到，稍後再試。'; renderSheet(); } });
+      W().api('/api/life/cycle-preview?c=' + encodeURIComponent(v)).then((d) => { if (S.sheet && S.sheet.k === 'preview' && S.sheet.id === v) { S.sheet.data = { ctx: (d && d.ctx) || [], seeds: (d && d.seeds) || [] }; renderSheet(); } })
+        .catch(() => { if (S.sheet && S.sheet.k === 'preview' && S.sheet.id === v) { S.sheet.err = '現在讀不到，稍後再試。'; renderSheet(); } });
     },
     legacyPick(v) {
       const a = S.db.ai; a.decided = true; a.asked = true; a.mode = 'chosen';
@@ -1028,7 +1135,12 @@
       if (v === 'choose') { toast('現在沒有角色知道。挑選想分享的角色吧'); A.me('ai'); } else toast('所有角色都不會知道你的經期資訊');
     },
     // 隱私
-    pinTog() { if (S.db.privacy.pin) { S.confirmFn = () => { S.db.privacy.pin = ''; persist(); toast('隱私鎖已關閉'); }; openSheet({ k: 'confirm', title: '關閉隱私鎖？', body: '之後打開月汐不用再輸入密碼。', ok: '關閉' }); } else openSheet({ k: 'pin', step: 1, first: '', val: '', err: '' }); },
+    localOnly() {
+      const on=M.localOnly(!M.localOnly());
+      if (on===null) { toast('隱私偏好無法儲存，請確認空間'); return; }
+      toast(on ? '月汐已排除於後續雲端同步' : '月汐將跟隨餘溫的雲端存檔設定'); render(true);
+    },
+    pinTog() { if (S.db.privacy.pin) { S.confirmFn = () => { const old=S.db.privacy.pin; S.db.privacy.pin = ''; if (!persist()) { S.db.privacy.pin=old; return; } toast('隱私鎖已關閉'); }; openSheet({ k: 'confirm', title: '關閉隱私鎖？', body: '之後打開月汐不用再輸入密碼。', ok: '關閉' }); } else openSheet({ k: 'pin', step: 1, first: '', val: '', err: '' }); },
     pinChange() { openSheet({ k: 'pin', step: 1, first: '', val: '', err: '' }); },
     pinKey(v) {
       const o = S.sheet; if (!o) return;
@@ -1036,7 +1148,10 @@
       if (o.val.length === 4) {
         if (o.step === 1) { o.first = o.val; o.val = ''; o.step = 2; o.err = ''; }
         else if (o.val !== o.first) { o.step = 1; o.first = ''; o.val = ''; o.err = '兩次輸入不一樣，再設定一次。'; }
-        else { const first = !S.db.privacy.pin; S.db.privacy.pin = pinHash(o.val); if (first) S.db.privacy.widget = 'hide'; S.unlocked = true; persist(); S.sheet = null; toast(first ? '隱私鎖已開啟；主畫面小組件也改成不顯示內容' : '密碼已更改'); render(true); return; }
+        else { const before={...S.db.privacy}, first = !before.pin;
+          S.db.privacy.pin = pinHash(o.val); if (first) S.db.privacy.widget = 'hide';
+          if (!persist()) { S.db.privacy=before; o.val=''; renderSheet(); return; }
+          S.unlocked = true; S.sheet = null; toast(first ? '隱私鎖已開啟；主畫面小組件也改成不顯示內容' : '密碼已更改'); render(true); return; }
       }
       renderSheet();
     },
@@ -1048,19 +1163,50 @@
       }
       lockEl.innerHTML = vLock();
     },
-    widgetPriv(v) { S.db.privacy.widget = v === 'hide' ? 'hide' : 'show'; persist(); render(true); },
+    widgetPriv(v) { const before=S.db.privacy.widget; S.db.privacy.widget = v === 'hide' ? 'hide' : 'show'; if (!persist()) S.db.privacy.widget=before; render(true); },
     // 資料
+    sealJ() {
+      if (!window.crypto?.subtle) { toast('此環境不支援加密備份，請使用 HTTPS 或本機安全環境'); return; }
+      openSheet({k:'secureBackup'});
+    },
+    async runBackup(v,btn) {
+      const o=S.sheet, guard=epoch;
+      if (o?.k!=='secureBackup' || o.busy || locked()) return;
+      const pass=document.getElementById('moon-pass'), again=document.getElementById('moon-again');
+      const msg=document.getElementById('moon-progress');
+      if (!pass.value || (!o.input && Array.from(pass.value).length<10)) { msg.textContent='請確認備份密碼長度'; pass.focus(); return; }
+      if (again && again.value!==pass.value) { msg.textContent='兩次密碼不一致'; again.focus(); return; }
+      o.busy=true; btn.disabled=true; msg.textContent='處理中…';
+      try {
+        const data=await cryptBackup(pass.value,o.input);
+        if (guard!==epoch || locked() || S.sheet!==o) return;
+        pass.value=''; if (again) again.value='';
+        if (o.input) confirmImport(data);
+        else { download('月汐加密備份-'+S.T+'.json',JSON.stringify(data),'application/json'); closeSheet(); }
+      } catch (_) {
+        if (S.sheet===o) msg.textContent=o.input ? '無法解密或檔案不完整，請核對備份與密碼。' : '加密失敗，請確認資料完整，並使用支援 Web Crypto 的瀏覽器。';
+      } finally { o.busy=false; btn.disabled=false; }
+    },
     exportJ() {
-      const img = {}; Object.keys(S.db.days).forEach((d) => { if (S.db.days[d].img) { const v = M.imgGet(d); if (v) img[d] = v; } });
-      download('月汐備份-' + S.T + '.json', JSON.stringify({ app: 'warmth.cycle', v: 2, at: new Date().toISOString(), data: S.db, img: img }), 'application/json');
+      try { download('月汐備份-'+S.T+'.json',JSON.stringify(M.backup(S.db)),'application/json'); }
+      catch (e) { toast(e.message || '備份失敗，請稍後重試'); }
     },
     exportBak() { try { download('月汐-升級前的資料.json', localStorage.getItem(M.BAK) || '{}', 'application/json'); } catch (e) { /* 略過 */ } },
     legacyImport() { legacyCheck(true); },
     clearAll() {
       S.confirmFn = () => {
-        const keep = S.db.imported, keys = [];
-        try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && (k === M.KEY || k === M.SHARE || k === M.BAK || k.indexOf(M.IMG) === 0)) keys.push(k); } keys.forEach((k) => localStorage.removeItem(k)); } catch (e) { /* 略過 */ }
-        S.db = M.blank(); S.db.setup = 1; S.db.imported = keep; S.db.ai.decided = true; S.db.ai.checked = true; S.log.draft = null; S.unlocked = false; persist();
+        const previous=S.db, next=M.blank(), keys=[];
+        next.setup=1; next.imported=previous.imported; next.ai.decided=true; next.ai.checked=true;
+        S.db=next;
+        if (!persist({},true)) { S.db=previous; return; }
+        resetRecords(next); S.unlocked=false;
+        try {
+          for (let i=0;i<localStorage.length;i++) {
+            const k=localStorage.key(i);
+            if (k===M.BAK || k?.startsWith(M.IMG)) keys.push(k);
+          }
+          keys.forEach(k=>localStorage.removeItem(k));
+        } catch (_) { toast('已清除紀錄，但無法確認舊照片與備份已移除'); return; }
         toast('月汐的資料都清除了');
       };
       openSheet({ k: 'confirm', title: '清除月汐的所有資料？', body: '經期、每天的紀錄、日記照片、用品、AI 角色聯動和設定都會從這台裝置刪掉，不能復原。建議先「匯出月汐備份」。其他 App 的資料不受影響。', ok: '全部清除', danger: 1 });
@@ -1139,9 +1285,21 @@
     logDate(v, el, t) { if (t === 'change' && M.isISO(v)) A.logDate(v > S.T ? S.T : v); },
     photo(v, el, t) {
       if (t !== 'change') return; const f = el.files && el.files[0]; if (!f) return;
-      const fr = new FileReader();
-      fr.onload = () => { const im = new Image(); im.onload = () => { try { const k = Math.min(1, 900 / Math.max(im.naturalWidth || 1, im.naturalHeight || 1)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); S.log.img = c.toDataURL('image/jpeg', 0.82); } catch (e) { S.log.img = String(fr.result || ''); } S.log.dirty = true; ensureDraft().img = 1; render(true); }; im.onerror = () => toast('這張照片讀不出來'); im.src = String(fr.result || ''); };
-      fr.readAsDataURL(f);
+      if (!/^image\/(jpeg|png|webp|gif|avif)$/i.test(f.type) || f.size>20*1024*1024) { toast('請選擇 20 MB 內的照片'); return; }
+      const seq=++photoSeq, day=S.log.d, im=new Image(), url=URL.createObjectURL(f);
+      im.decoding='async';
+      im.onload=()=>{
+        try {
+          if (seq!==photoSeq || locked() || S.log.d!==day || S.tab!=='log') return;
+          const k=Math.min(1,900/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement('canvas');
+          c.width=Math.max(1,Math.round(im.naturalWidth*k)); c.height=Math.max(1,Math.round(im.naturalHeight*k));
+          c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+          ensureDraft().img=1; S.log.img=c.toDataURL('image/jpeg',0.82); markDirty(); render(true);
+        } catch (_) { toast('照片無法縮放，請試試另一張'); }
+        finally { URL.revokeObjectURL(url); }
+      };
+      im.onerror=()=>{ URL.revokeObjectURL(url); if (seq===photoSeq && !locked()) toast('這張照片讀不出來'); };
+      im.src=url; el.value='';
     },
     pS(v) { if (S.sheet) S.sheet.s = v; }, pE(v) { if (S.sheet) S.sheet.e = v; },
     supName(v) { if (S.sheet && S.sheet.it) S.sheet.it.name = v; },
@@ -1152,28 +1310,32 @@
     obLast(v, el, t) { if (S.sheet) { S.sheet.last = M.isISO(v) && v <= S.T ? v : ''; } },
     importJ(v, el, t) {
       if (t !== 'change') return; const f = el.files && el.files[0]; if (!f) return;
-      const fr = new FileReader();
-      fr.onload = () => {
-        let o = null; try { o = JSON.parse(String(fr.result || '')); } catch (e) { o = null; }
-        let data = o && o.app === 'warmth.cycle' ? o.data : o;
-        if (!data || !Array.isArray(data.periods) || (data.v !== 1 && data.v !== 2)) { toast('這不是月汐的備份檔'); return; }
-        S.confirmFn = () => {
-          const raw = JSON.stringify(data);
-          try { localStorage.removeItem(M.KEY); localStorage.setItem(M.KEY, raw); } catch (e) { toast('裝置空間不足，匯入失敗'); return; }
-          S.db = M.load(); if (data.v === 1) S.db.ai.checked = false;
-          const img = (o && o.img) || {}; Object.keys(img).forEach((d) => { if (M.isISO(d) && typeof img[d] === 'string' && img[d].indexOf('data:image/') === 0) M.imgPut(d, img[d]); });
-          S.log.draft = null; S.st = null; persist(); toast('匯入完成：' + S.db.periods.length + ' 次經期、' + Object.keys(S.db.days).length + ' 天紀錄');
-        };
-        openSheet({ k: 'confirm', title: '用備份取代目前的月汐資料？', body: '備份裡有 ' + data.periods.length + ' 次經期、' + Object.keys(data.days || {}).length + ' 天紀錄。目前月汐的資料會被取代（建議先匯出一份）。', ok: '匯入' });
+      el.value='';
+      if (f.size>32*1024*1024) { toast('備份超過 32 MB，請先核對檔案'); return; }
+      if (reader?.readyState===1) reader.abort();
+      const fr=reader=new FileReader(), guard=epoch;
+      fr.onload=()=>{
+        if (guard!==epoch || locked() || reader!==fr || S.tab!=='me' || S.me!=='data') return;
+        try {
+          const o=JSON.parse(String(fr.result||''));
+          if (o?.app===backupType) {
+            if (!window.crypto?.subtle) { toast('請在支援 Web Crypto 的安全環境解密'); return; }
+            openSheet({k:'secureBackup',input:o});
+          } else confirmImport(o);
+        } catch (_) { toast('無法驗證備份資料、日期或照片。未更改任何紀錄。'); }
+        finally { reader=null; }
       };
-      fr.readAsText(f); el.value = '';
+      fr.onerror=()=>{ if (reader===fr) { reader=null; toast('無法讀取檔案'); } };
+      fr.readAsText(f);
     }
   };
 
   // ---------- 舊版「經期照顧」：匯入與第一次的詢問 ----------
   function legacyCheck(manual) {
     if (!live()) return;
+    const guard=epoch;
     W().api('/api/life/period').then((r) => {
+      if (guard!==epoch || locked()) return;
       const logs = (r && Array.isArray(r.logs) ? r.logs : []).filter((l) => l && M.isISO(l.start));
       const db = S.db, imp = db.imported.legacy = db.imported.legacy || []; let n = 0;
       logs.forEach((l) => {
@@ -1198,6 +1360,7 @@
     hashRoute();
   }
   function hashRoute() {
+    if (locked()) return;
     const h = String(location.hash || '').replace('#', '');
     if (!h) return;
     if (h === 'log') A.logToday(); else if (h === 'cal') go('cal'); else if (h === 'ana') go('ana'); else if (h === 'assist') A.assist(); else if (h === 'supplies' || h === 'ai' || h === 'theme' || h === 'privacy') A.me(h);
@@ -1210,7 +1373,7 @@
     view = root.querySelector('.m-view'); nav = root.querySelector('.m-nav'); sheetEl = document.getElementById('msheet'); toastEl = document.getElementById('mtoast'); lockEl = document.getElementById('mlock');
     root.addEventListener('click', (e) => {
       const el = e.target.closest && e.target.closest('[data-a]');
-      if (!el || !root.contains(el) || el.disabled) return;
+      if (!el || !root.contains(el) || el.disabled || reloading || (locked() && !['lockKey','leave'].includes(el.getAttribute('data-a')))) return;
       const fn = A[el.getAttribute('data-a')];
       if (fn) { e.preventDefault(); fn(el.getAttribute('data-v') || '', el, e); }
     });
@@ -1222,12 +1385,18 @@
       if (e.key === 'Enter' && !e.shiftKey && e.target && e.target.getAttribute && e.target.getAttribute('data-f') === 'askIn') { e.preventDefault(); ask(e.target.value); }
       if (e.key === 'Enter' && e.target && e.target.id === 'mshop') { e.preventDefault(); A.shopAdd(); }
     });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { const t = M.today(); if (t !== S.T) { S.T = t; S.st = null; render(true); } } else if (S.log.dirty) saveDraft(true); });
-    window.addEventListener('pagehide', () => { if (S.log.dirty) saveDraft(true); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState==='visible') {
+        const t=M.today(); if (t!==S.T) { S.T=t; S.st=null; render(true); }
+      } else privatePause();
+    });
+    document.addEventListener('wos:hidden',privatePause);
+    window.addEventListener('pagehide',privatePause);
+    window.addEventListener('wos:discard',privatePause);
     window.addEventListener('hashchange', hashRoute);
     window.addEventListener('storage', (e) => { if (e.key === 'warmth.ui.tone' && !S.db.cfg.theme) setTimeout(() => render(true), 60); });
     try { new MutationObserver(() => { if (!S.db.cfg.theme) render(true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-wos-tone'] }); } catch (e) { /* 略過 */ }
-    share();
+    if (M.readable()) share(); else toast('本機資料暫時無法讀取，已阻止覆寫');
     render();
     if (!(S.db.privacy.pin && !S.unlocked)) afterUnlock();
   }

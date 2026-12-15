@@ -220,7 +220,7 @@
   function addCall(c) {
     let a = [];
     try { a = JSON.parse(localStorage.getItem("warmth.mcp.calls") || "[]") || []; } catch { a = []; }
-    a.unshift(c);
+    a.unshift({...c,note:c.ok ? '已收到回應' : '工具執行未完成'});
     try { localStorage.setItem("warmth.mcp.calls", JSON.stringify(a.slice(0, 300))); } catch { /* 略過 */ }
   }
   /** 回傳 { label, st:'done'|'fail'|'blocked'|'denied', text（給 TA）, small（給你看的小字） } */
@@ -252,7 +252,9 @@
     }
     const t0 = performance.now();
     try {
-      const r = builtin ? await M.MEM.run(t.name, args, cid) : await M.callVia(s, t.name, args);
+      const grant = {cid,chat:true,confirmed:confirm};
+      M.checkAccess(s,t,grant);
+      const r = builtin ? await M.MEM.run(t.name, args, cid) : await M.callVia(s, t.name, args,grant);
       const ms = Math.round(performance.now() - t0);
       let txt = String((r && r.text) || "").trim();
       if (!txt && r && r.structured) { try { txt = JSON.stringify(r.structured); } catch { txt = ""; } }

@@ -9,14 +9,23 @@
   var S = MM.S, esc = MM.esc, toast = MM.toast;
 
   var ui = { cid: null, prog: null, res: null, q: '' };
+  let request = null;
+  function reset(cid) {
+    request?.abort();
+    request=null;
+    ui={cid,prog:null,res:null,q:''};
+  }
+  window.addEventListener('pagehide',()=>reset(null));
   function fmtD(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); }
 
   function section() {
     var cid = S.cid, on = V.enabled(cid), pf = MM.prefs ? MM.prefs() : { longTerm: true }, c = V.cfg();
+    if (ui.cid!==cid) reset(cid);
     var h = '<section class="mm-panel mv-panel" id="mvec" aria-label="向量記憶"><h3>向量記憶</h3>';
     h += '<button class="mm-tog" role="switch" aria-checked="' + on + '" data-vm="on"><span class="tx"><b>憑意思想起舊事</b><small>聊天時，用「意思相近」從很久以前的對話和記憶裡找回有關的事，不只看關鍵字（例如你說「喵星人」，TA 想得起你提過的「貓咪」）。索引只存在這台裝置。</small></span><span class="mm-sw2" aria-hidden="true"></span></button>';
     if (pf.longTerm === false) h += '<p class="mv-warn">「長期記憶」關著：這位角色不建索引、聊天時也不會用。</p>';
     h += '<div class="mm-line"><span class="tx">索引<small id="mv-count">計算中…</small></span><button class="mm-btn sm" data-vm="rebuild"' + (on && pf.longTerm !== false ? '' : ' disabled') + '>重建索引</button><button class="mm-btn sm warn" data-vm="clear">清除</button></div>';
+    if (V.building(cid)) h+='<button class="mm-btn sm" data-vm="cancel">停止重建</button>';
     h += '<div class="mv-prog" id="mv-prog" hidden><div class="mv-bar"><i id="mv-bar"></i></div><small id="mv-ptx"></small></div>';
     h += '<div class="mm-line mv-src"><span class="tx">向量從哪裡來<small id="mv-src">' + esc(srcText(cid)) + '</small></span></div>';
     h += '<div class="mm-seg wk-cap-soft mv-seg" role="radiogroup" aria-label="向量來源">' +
@@ -69,16 +78,31 @@
     switch (a) {
       case 'on':
         var nv = b.getAttribute('aria-checked') !== 'true';
+        reset(cid);
         V.setEnabled(cid, nv); b.setAttribute('aria-checked', String(nv));
         toast('向量記憶：' + (nv ? '開' : '關') + (nv ? '' : '（索引還留著，要刪可以按「清除」）'));
         MM.render(); return;
+      case 'cancel':
+        V.cancel(cid);
+        MM.render();
+        return;
       case 'rebuild':
         b.disabled = true;
-        V.rebuild(cid, function (p) { if (S.cid === cid) progress(p); }).then(function (c) {
+        const job=V.rebuild(cid, function (p) { if (S.cid === cid) progress(p); });
+        if(V.building(cid)){
+          const stop=document.createElement('button');
+          stop.type='button';stop.className='mm-btn sm';stop.dataset.vm='cancel';
+          stop.textContent='停止重建';
+          b.insertAdjacentElement('afterend',stop);
+        }
+        job.then(function (c) {
+          if (S.cid !== cid) return;
+          document.querySelector('[data-vm="cancel"]')?.remove();
           toast('重建好了：' + c.total + ' 筆' + (c.apiNew ? '（' + c.apiNew + ' 筆用你的 AI）' : ''));
-          if (S.cid === cid) { fill(); var bt = document.querySelector('[data-vm="rebuild"]'); if (bt) bt.disabled = false; setTimeout(function () { var x = document.getElementById('mv-prog'); if (x) x.hidden = true; }, 1600); }
+          if (S.cid === cid) { fill(); var bt = document.querySelector('[data-vm="rebuild"]'); if (bt) bt.disabled = false; setTimeout(function () { var x = document.getElementById('mv-prog'); if (x && S.cid===cid && !V.building(cid)) x.hidden = true; }, 1600); }
         }, function (e) {
           if (S.cid !== cid || V.building(cid)) return;
+          document.querySelector('[data-vm="cancel"]')?.remove();
           var prog = document.getElementById('mv-prog');
           if (prog) prog.hidden = true;
           toast(e && e.message ? e.message : '沒有重建成功');
@@ -88,22 +112,30 @@
         return;
       case 'clear':
         if (!confirm('清除 ' + S.ch.name + ' 的向量索引？記憶和對話都不會動，之後可以再重建。')) return;
-        V.clear(cid).then(function (n) { ui.res = null; toast('清掉了 ' + n + ' 筆索引'); MM.render(); });
+        reset(cid);
+        b.disabled=true;
+        V.clear(cid).then(function (n) {
+          if (S.cid!==cid) return;
+          toast('清掉了 ' + n + ' 筆索引'); MM.render();
+        },()=>{ if(S.cid===cid){b.disabled=false;toast('儲存空間目前無法清除索引，請重試。');} });
         return;
       case 'mode':
+        reset(cid);
         V.setCfg({ mode: b.getAttribute('data-v') }); MM.render(); toast(b.getAttribute('data-v') === 'local' ? '只用本機的向量' : '能用你的 AI 就用');
         return;
       case 'try':
         var q = (document.getElementById('mv-q').value || '').trim();
         if (!q) { toast('先打一句話'); return; }
-        ui.q = q; ui.cid = cid;
+        reset(cid);ui.q=q;
+        const current=request=new AbortController();
         var box = document.getElementById('mv-res'); box.innerHTML = '<p class="mv-empty">找找看…</p>';
-        V.search(cid, q, { limit: 6 }).then(function (r) {
+        V.search(cid, q, { limit: 6, signal:current.signal }).then(function (r) {
+          if (S.cid!==cid || request!==current || current.signal.aborted) return;
           ui.res = r.length ? r.map(function (h) {
             return '<div class="mv-hit"><span class="mv-k">' + (h.type === 'mem' ? '記憶' : (h.sender === 'user' ? '你說' : esc(S.ch.name) + '說')) + '</span><span class="tx">' + esc(h.text) + '<small>' + fmtD(h.at) + '・相似度 ' + h.score.toFixed(2) + '・' + (h.via === 'api' ? '你的 AI' : '本機') + '</small></span></div>';
           }).join('') : '<p class="mv-empty">沒有找到意思相近的舊事' + (V.allowed(cid) ? '' : '（向量記憶或長期記憶關著）') + '</p>';
           if (S.cid === cid && document.getElementById('mv-res')) document.getElementById('mv-res').innerHTML = ui.res;
-        }, function (e) { box.innerHTML = '<p class="mv-empty">' + esc(e && e.message ? e.message : '搜尋失敗') + '</p>'; });
+        }, function (e) { if(S.cid!==cid || request!==current) return; box.innerHTML = '<p class="mv-empty">' + esc(e && e.message ? e.message : '搜尋失敗') + '</p>'; });
         return;
     }
   }
