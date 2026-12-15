@@ -41,6 +41,22 @@ try {
     await view('李餅');
     await page.waitForFunction(() => document.querySelector('#bio img')?.naturalWidth > 0);
     await shot('libing');
+    assert.equal(await page.locator('#relations').getAttribute('open'),null);
+    await page.locator('#relations summary').click();
+    assert.deepEqual(await page.locator('#people strong').allTextContents(),['陳拾','丘神紀','崔倍','阿里巴巴']);
+    await page.locator('#people img').evaluateAll(images => Promise.all(images.map(i => i.decode())));
+    await shot('relations');
+    await page.locator('#people a').first().press('Enter');
+    await view('陳拾');
+    await page.locator('#story a').filter({hasText:'崔倍'}).click();
+    await view('崔倍');
+    await page.locator('#previous').click();
+    await view('陳拾');
+    assert.equal(await page.locator('#story a:focus').innerText(),'崔倍');
+    await page.locator('#previous').click();
+    await view('李餅');
+    assert.equal(await page.locator('#people a:focus strong').innerText(),'陳拾');
+    assert(await page.locator('#previous').isHidden());
     await page.getByRole('button', {name:'‹ 返回圖鑑'}).click();
     await page.locator('dialog').waitFor({state:'hidden'});
     assert.equal(new URL(page.url()).hash, '');
@@ -69,6 +85,9 @@ try {
     await search.fill('邱神紀');
     await page.locator('.card').click();
     await view('丘神紀');
+    await page.locator('#relations summary').click();
+    await page.locator('#people a').click();
+    await view('李餅');
     await page.keyboard.press('Escape');
     await page.locator('dialog').waitFor({state:'hidden'});
     assert.equal(await search.inputValue(),'邱神紀');
@@ -77,6 +96,9 @@ try {
     await page.selectOption('#work','非人哉');
     await page.locator('.card').click();
     await view('哪吒');
+    for (const id of await page.locator('#people a').evaluateAll(links => links.map(a => a.hash.slice(1)))) {
+      assert.equal(list.find(c => c.id === id).title,'非人哉');
+    }
     await page.goBack();
     await page.locator('dialog').waitFor({state:'hidden'});
     await page.locator('#reset').click();
@@ -95,6 +117,10 @@ try {
       const profile = group.find(c => c.id === id);
       await page.goto(origin + '/roles/#' + id);
       await view(profile.name, Boolean(profile.brief));
+      if (profile.brief) {
+        assert(await page.locator('#relations').isHidden());
+        assert.equal(await page.locator('#story a').count(),0);
+      }
       if (profile.avatar) await page.waitForFunction(() => document.querySelector('#bio img')?.naturalWidth > 0);
       if (book === 'lingqi') await shot('jinghua');
       await page.getByRole('link', {name:'查看同作 ' + group.length + ' 位角色 ›'}).click();
@@ -110,7 +136,7 @@ try {
       assert.equal(await page.locator('.series').count(),works.size);
     }
     assert.deepEqual(errors, []);
-    console.log(width + 'px 免登入直連、劇照、姓名與別名、同名、' + works.size + ' 部作品人數、同作連結、簡介、返回、載入更多及缺圖通過');
+    console.log(width + 'px 免登入直連、劇照、姓名與別名、同名、' + works.size + ' 部作品人數、同作連結、關係跳轉與返回焦點、簡介、返回、載入更多及缺圖通過');
     await page.close();
   }
 } finally {

@@ -4,6 +4,7 @@ const query = $('query'), work = $('work'), reader = $('reader');
 const norm = s => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 const github = 'https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/';
 const books = new Map(), groups = new Map();
+const relations = $('relations'), trail = [];
 let cards = [], shown = 20, active = '', fromList = false;
 
 function el(tag, text, cls) {
@@ -82,14 +83,54 @@ function display(append = false) {
   if (append) $('list').children[start]?.focus();
 }
 
-function story(section) {
+// 只從正在閱讀的公開設定集取用關係。簡介與同名的其他作品都不補推測資料。
+function relatedLink(person, label) {
+  const link = el('a');
+  link.href = '#' + person.id;
+  link.addEventListener('click', e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    // 整段試讀共用一個歷史項目，返回鍵可直接回到原查詢。
+    trail.push({ hash: location.hash, top: reader.scrollTop, open: relations.open, anchor: link.id });
+    history.replaceState(history.state, '', link.href);
+    route();
+  });
+  if (label) {
+    const text = el('div');
+    text.append(el('strong', person.name), el('small', label));
+    link.append(person.avatar ? avatar(person) : el('span', person.name[0]), text);
+  } else link.textContent = person.name;
+  return link;
+}
+function story(section, current) {
   const out = document.createDocumentFragment();
+  const people = new Map();
+  let inRelations = false;
   for (const line of section.split('\n').slice(1)) {
     if (!line.trim() || line.startsWith('![') || line === '---') continue;
+    if (line.startsWith('### ')) inRelations = line === '### 人物關係';
+    const match = inRelations && line.match(/^- \*\*([^*]+)\*\*（([^）]+)）/);
+    const person = match && groups.get(current.title).find(c => c.book === current.book && c.name === match[1] && c.id !== current.id);
+    if (person && !people.has(person.id)) {
+      const link = relatedLink(person, match[2]);
+      link.id = 'person-' + person.id;
+      people.set(person.id, link);
+    }
     const node = el(line.startsWith('### ') ? 'h3' : line.startsWith('> ') ? 'blockquote' : 'p');
     const parts = line.replace(/^(?:「[^」]+」 )+· /, '').replace(/^(### |>[ ]?|- )/, '').split('**');
-    parts.forEach((part, i) => node.append(i % 2 ? el('strong', part) : part));
+    parts.forEach((part, i) => {
+      if (person && i === 1) {
+        const link = relatedLink(person);
+        link.id = 'mention-' + person.id;
+        node.append(link);
+      } else node.append(i % 2 ? el('strong', part) : part);
+    });
     out.append(node);
+  }
+  if (people.size) {
+    relations.querySelector('summary').textContent = '人物關係 · ' + people.size + ' 位';
+    $('people').replaceChildren(...people.values());
+    relations.hidden = false;
   }
   return out;
 }
@@ -98,10 +139,11 @@ async function load(url) {
   if (!response.ok) throw Error(response.status);
   return response.text();
 }
-async function route() {
+async function route(restore) {
   const c = cards.find(r => '#' + r.id === location.hash);
   if (!c) {
     active = '';
+    trail.length = 0;
     fromList = false;
     if (reader.open) reader.close();
     if (location.hash) $('count').textContent = '找不到這張角色卡，可在下方搜尋。';
@@ -109,6 +151,10 @@ async function route() {
     return;
   }
   active = c.id;
+  $('previous').hidden = !trail.length;
+  relations.open = false;
+  relations.hidden = true;
+  $('people').replaceChildren();
   document.title = c.name + '・' + c.title + '｜餘溫角色圖鑑';
   const details = el('div'), name = el('h2', c.name);
   name.id = 'name';
@@ -121,13 +167,19 @@ async function route() {
   $('source').href = github + file + '#' + encodeURIComponent(c.name);
   $('story').textContent = '正在載入故事…';
   if (!reader.open) reader.showModal();
+  else $('back').focus({preventScroll:true});
   reader.scrollTop = 0;
   try {
     if (!books.has(file)) books.set(file, await load('../docs/' + file));
     if (active !== c.id) return;
     const section = books.get(file).split(/^## /m).slice(1).find(s => s.split('\n')[0].trim() === c.name);
     if (!section) throw Error('missing profile');
-    $('story').replaceChildren(story(section));
+    $('story').replaceChildren(story(section, c));
+    if (restore) {
+      relations.open = restore.open;
+      reader.scrollTop = restore.top;
+      $(restore.anchor)?.focus({preventScroll:true});
+    }
   } catch {
     if (active === c.id) $('story').textContent = '暫時讀不到故事。請點右上角的連結閱讀原文。';
   }
@@ -155,8 +207,14 @@ async function init() {
   $('reset').onclick = () => { work.value = query.value = ''; syncWork(); query.focus(); };
   $('more').onclick = () => { shown += 20; display(true); };
   $('back').onclick = closeReader;
+  $('previous').onclick = () => {
+    const prev = trail.pop();
+    if (!prev) return;
+    history.replaceState(history.state, '', prev.hash);
+    route(prev);
+  };
   reader.oncancel = e => { e.preventDefault(); closeReader(); };
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', () => { trail.length = 0; route(); });
   display();
   route();
 }

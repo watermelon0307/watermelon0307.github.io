@@ -57,6 +57,15 @@ nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bot
 #bio .tags { padding: 5px 0 }
 .same-work { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); font-size: 15px }
 .same-work:hover, .same-work:focus-visible { text-decoration: underline }
+#relations { margin-bottom: 22px; padding: 0 14px; background: #1c3047; border-radius: 12px }
+#relations summary { color: var(--gold); cursor: pointer; padding: 11px 0 }
+#people { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(236px,100%),1fr)); column-gap: 16px; padding-bottom: 6px }
+#people a { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line) }
+#people a::after { content: '›'; margin-left: auto; color: var(--gold); font-size: 21px }
+#people img, #people span { flex: none; width: 44px; height: 44px; object-fit: cover; border-radius: 50%; background: #355273; display: grid; place-items: center }
+#people small { display: block; font-size: 13px }
+#story a { color: #bee0fb; font-weight: bold; text-decoration: underline; text-underline-offset: .2em }
+#story a:hover { color: var(--gold) }
 #story { line-height: 1.95; color: #e2e8f2 }
 #story h3 { color: var(--gold); margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--line) }
 #story strong { color: #bee0fb }
