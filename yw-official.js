@@ -126,19 +126,91 @@
   }
   // 官方語音：App 用佔位金鑰 warmth-official 打 ElevenLabs 時，改送到官方後端（真正的金鑰在後端），身分照樣補上登入憑證
   var EL = 'https://api.elevenlabs.io/';
+  // Create the receipt once per logical request, before the provider queue
+  // can retry a rate limit or the gateway has to refresh authentication.
+  function voiceHeaders(key) {
+    if (key !== 'warmth-official' || !state.ready?.voiceReceipts || !window.crypto?.randomUUID) return {};
+    return { 'x-warmth-voice-id': window.crypto.randomUUID() };
+  }
   function elOfficial(input, init) {
     if (typeof input !== 'string' || input.indexOf(EL) !== 0 || !init || !init.headers) return null;
     var h = new Headers(init.headers);
     if (h.get('xi-api-key') !== 'warmth-official' || !BASE) return null;
     h['delete']('xi-api-key');
+    if (!h.has('x-warmth-voice-id')) {
+      const id = voiceHeaders('warmth-official')['x-warmth-voice-id'];
+      if (id) h.set('x-warmth-voice-id', id);
+    }
     return { url: BASE + '/el/' + input.slice(EL.length), init: Object.assign({}, init, { headers: h }) };
   }
   // 官方語音失敗（虹幣不夠、沒登入、後端暫時連不上）：不要讓角色的語音默默消失，提示一次，這句改用裝置的聲音
-  var vfAt = 0;
-  function voiceFail(code) {
-    if (Date.now() - vfAt < 60000) return; vfAt = Date.now();
-    var m = code === 402 ? '虹幣不夠，這句沒有用官方語音（每句 250 虹幣），先用裝置的聲音念' : (code === 401 || code === 403) ? '要先登入餘溫帳號才能用官方語音，先用裝置的聲音念' : '官方語音暫時連不上，先用裝置的聲音念';
-    try { if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast(m); } catch (e) { /* 略過 */ }
+  var vfAt = 0, vfLast = '';
+  function voiceFail(code, reason) {
+    const kind = reason || String(code);
+    if (vfLast === kind && Date.now() - vfAt < 60000) return;
+    vfAt = Date.now(); vfLast = kind;
+    const detail = {
+      voice_duplicate:'這句語音已送出，沒有再次扣款。',
+      voice_pending:'語音交易待確認，請先查看錢包明細。',
+      voice_quota:'今天的官方語音字數已用完。',
+      cap:'已達每日虹幣上限。',
+      voice_timeout:'語音逾時，已依原交易退回。',
+      voice_returned:'語音生成失敗，已依原交易退回。'
+    };
+    const msg = detail[reason] || (code === 402 ? '目前餘額無法支付這句官方語音。' :
+      code === 401 || code === 403 ? '登入後才能用官方語音。' :
+      code === 429 ? '語音請求過於頻繁。' : '官方語音暫時無法使用。');
+    try { window.WarmthOS?.toast?.(msg + '先用裝置的聲音朗讀。'); } catch {}
+  }
+  function watchVoice(r, account) {
+    state.quotaAt = 0;
+    if (!r.ok || !r.body) return r;
+    const coins = Number(r.headers.get('x-warmth-voice-coins') || NaN);
+    const rc = Number(r.headers.get('x-warmth-voice-rc'));
+    const current = () => ownsPage() && sameSession(account,storedAuth());
+    const reader = r.body.getReader();
+    let stopped = false, bytes = 0;
+    // Do not record a payment in the local history at HTTP 200. The server
+    // closes the stream only after the terminal ledger transition succeeded.
+    const output = new ReadableStream({
+      async pull(controller) {
+        try {
+          const chunk = await reader.read();
+          if (stopped) return;
+          if (!current()) {
+            stopped = true;
+            reader.cancel().catch(()=>{});
+            controller.error(new DOMException('帳號已變更', 'AbortError'));
+            return;
+          }
+          if (!chunk.done) {
+            bytes += chunk.value.byteLength;
+            controller.enqueue(chunk.value);
+            return;
+          }
+          stopped = true; state.quotaAt = 0;
+          if (bytes && Number.isSafeInteger(rc) && rc>0) {
+            try { window.YWLen?.paid?.(rc,Number.isSafeInteger(coins) ? coins : null); } catch {}
+          }
+          controller.close();
+        } catch (e) {
+          if (stopped) return;
+          stopped = true;
+          if (current()) {
+            state.quotaAt = 0;
+            emit('yw-official-settlement-pending', {kind:'voice'});
+            try { window.WarmthOS?.toast?.('語音已中斷，請在錢包明細確認是否退回。'); } catch {}
+          }
+          controller.error(e);
+        }
+      },
+      cancel(reason) {
+        stopped = true;
+        if (current()) state.quotaAt = 0;
+        return reader.cancel(reason);
+      }
+    });
+    return new Response(output,{status:r.status,statusText:r.statusText,headers:r.headers});
   }
   function voiceOn() { return !!(BASE && storedToken() && state.ready && state.ready.voice); }   // 官方語音：每句扣虹幣；自己填了金鑰的人優先用自己的
   // 第三方 AI 資料分享同意（Apple 5.1.2(i)、Google Play AI 政策）：第一次把聊天送到官方對話服務前問一次，同意存在本機；不同意就不送出去
@@ -235,9 +307,13 @@
         }
       }
       function handle(r, again) {
-        if (!ownsPage() || (!sameSession(account, storedAuth()) && r.status !== 401)) return sessionChanged();
+        if (!ownsPage() || (!sameSession(account, storedAuth()) && r.status !== 401)) {
+          r.body?.cancel().catch(()=>{});
+          return sessionChanged();
+        }
+        if (r.headers.has('x-warmth-voice-error')) return r;
         var vc = r.headers.get('x-warmth-voice-coins');
-        if (vc != null && vc !== '') { try { window.YWLen && window.YWLen.paid(+(r.headers.get('x-warmth-voice-rc') || 250), +vc); } catch (e) { /* 略過 */ } }   // 官方語音：這句扣了虹幣，更新餘額
+        if (vc != null && vc !== '') return watchVoice(r, account);
         var used = r.headers.get('x-warmth-used');
         if (used != null) {
           var pk = r.headers.get('x-warmth-pack');
@@ -276,11 +352,52 @@
     try { if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast(msg); } catch (e) { /* 略過 */ }
   }
 
-  function api(path, opt) {
-    if (!BASE) return Promise.reject(new Error('沒有設定後端'));
+  async function api(path, opt) {
+    if (!BASE) throw new Error('沒有設定後端');
+    const account = checkAccount();
     opt = opt || {};
-    return window.fetch(BASE + path, { method: opt.body ? 'POST' : 'GET', headers: Object.assign({ 'content-type': 'application/json' }, opt.headers || {}), body: opt.body ? JSON.stringify(opt.body) : undefined })
-      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) { var e = new Error((j && (j.error && j.error.message || j.error)) || ('後端回應錯誤（' + r.status + '）')); e.status = r.status; if (j && j.code) e.code = j.code; if (j) e.data = j; throw e; } return j; }); });
+    const r = await window.fetch(BASE + path, {
+      method: opt.body ? 'POST' : 'GET',
+      headers: Object.assign({ 'content-type': 'application/json' }, opt.headers || {}),
+      body: opt.body ? JSON.stringify(opt.body) : undefined,
+      signal: opt.signal
+    });
+    const j = await r.json().catch(()=>null);
+    // The response headers may have arrived before an account switch.
+    if (!ownsPage() || account !== checkAccount()) throw new Error('帳號已變更，請重新查詢。');
+    if (!r.ok) {
+      const e = new Error((j && (j.error && j.error.message || j.error)) || ('後端回應錯誤（' + r.status + '）'));
+      e.status = r.status;
+      if (j?.code || j?.error?.code) e.code = j.code || j.error.code;
+      if (j) e.data = j;
+      throw e;
+    }
+    if (j == null && r.status!==204) throw new Error('後端未傳回完整資料，請稍後核對。');
+    return j;
+  }
+  const walletReads=new Map();
+  function wallet(n) {
+    const limit=Math.min(200,Math.max(40,Math.floor(Number(n) || 40)));
+    const owner=checkAccount();
+    const old=walletReads.get(limit);
+    if (old && old.owner===owner) return old.request;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),20000);
+    const request=api('/wallet?limit='+limit,{signal:controller.signal}).then(w=>{
+      if (owner!==checkAccount() || !ownsPage()) throw new Error('帳號已變更，請重新查詢。');
+      if (!Number.isSafeInteger(w?.coins) || w.coins<0 || !Array.isArray(w.tx))
+        throw new Error('錢包資料不完整，請稍後重新核對。');
+      shareNeed(w.welcome);
+      return w;
+    }).catch(error=>{
+      if (controller.signal.aborted) throw new Error('核對錢包逾時，請稍後重試。');
+      throw error;
+    }).finally(()=>{
+      clearTimeout(timer);
+      if (walletReads.get(limit)?.request===request) walletReads.delete(limit);
+    });
+    walletReads.set(limit,{owner,request});
+    return request;
   }
   // 這台裝置的代碼（和雲端存檔共用 warmth.cloud.dev，所有身分、所有帳號共用）：新人禮、每日任務領取時帶上，
   // 後端用它（只存雜湊）限制同一台裝置開小帳號一直領。隨機產生，不含任何個人資料。
@@ -348,6 +465,7 @@
     if (!sameSession(quotaOwner, current)) {
       quotaOwner = current;
       quotaRequest = null;
+      walletReads.clear();
       state.quota = state.usage = state.tip = null;
       state.quotaAt = state.warnedAt = 0;
       emit('yw-official-account', null);
@@ -477,7 +595,7 @@
   })();
 
   window.YWOfficial = {
-    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, statusMessage: statusMessage, voiceOn: voiceOn, voiceFail: voiceFail, quota: quota, plans: plans,
+    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, statusMessage: statusMessage, voiceOn: voiceOn, voiceHeaders:voiceHeaders, voiceFail: voiceFail, quota: quota, plans: plans,
     order: function (kind, sku, channel, mobile) { return api('/order', { body: { kind: kind, sku: sku, channel: channel || '', mobile: !!mobile } }); },
     claim: function (code, payer) { return api('/order/claim', { body: { code: code, payer: payer || '' } }); },
     check: function (code) { return api('/order/check', { body: { code: code } }); },
@@ -486,7 +604,7 @@
     myFeedback: function () { return api('/feedback'); },
     cancel: function (code) { return api('/order/cancel', { body: { code: code } }); },
     spend: function (kind, sku) { return api('/spend', { body: { kind: kind, sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
-    wallet: function (n) { return api('/wallet' + (n ? '?limit=' + n : '')).then(function (w) { shareNeed(w && w.welcome); return w; }); },
+    wallet: wallet,
     limits: function (b) { return b ? api('/limits', { body: b }) : api('/limits'); },
     // 新人禮：連同本機偵測到的「轉發到 QQ／微信」紀錄一起送（yw-share.js；伺服器要求 welcome.shares 次）
     welcome: function () { var S = window.YWShare; return api('/welcome', { body: { shares: S ? S.list() : [] }, headers: devHeader() }).catch(function (e) { if (e && e.code === 'need_share' && e.data) shareNeed({ shares: e.data.need }); throw e; }); },

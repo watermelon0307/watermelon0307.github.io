@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { makeHandler, forumCheck, forumNeedsReview, marketCheck, marketScanApp } from "./index.ts";
 
 type Call = { fn: string; args: any };
-function setup(opts: { upstream?: (body: any) => Response; notify?: (url: URL, init: RequestInit) => Response; feedbackTable?: (url: URL, init: RequestInit) => Response; auth?: () => Response; voice?: () => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
+function setup(opts: { upstream?: (body: any) => Response; notify?: (url: URL, init: RequestInit) => Response; feedbackTable?: (url: URL, init: RequestInit) => Response; auth?: () => Response; voice?: (path:string) => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
   const calls: Call[] = [];
   const env: Record<string, string> = {
     SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon",
@@ -33,7 +33,7 @@ function setup(opts: { upstream?: (body: any) => Response; notify?: (url: URL, i
       const content = opts.reply ?? "嗨";
       return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content } }] }), { headers: { "content-type": "application/json" } });
     }
-    if (u.host === "api.elevenlabs.io") { calls.push({ fn: "eleven:" + u.pathname + u.search, args: { key: (init.headers || {})["xi-api-key"], body: init.body } }); return opts.voice?.() ?? new Response(new Uint8Array([1, 2, 3, 4]), { headers: { "content-type": "audio/mpeg" } }); }
+    if (u.host === "api.elevenlabs.io") { calls.push({ fn: "eleven:" + u.pathname + u.search, args: { key: (init.headers || {})["xi-api-key"], body: init.body } }); return opts.voice?.(u.pathname) ?? new Response(new Uint8Array([1, 2, 3, 4]), { headers: { "content-type": "audio/mpeg" } }); }
     return new Response("?", { status: 599 });
   }) as unknown as typeof fetch;
   const h = makeHandler({ get: (k: string) => env[k] }, fx);
@@ -165,12 +165,34 @@ for (const [auth, status] of [
   await r.text();
 }
 
+// Only emulate the two RPC boundaries here. The SQL and the real handler
+// are exercised together by tools/relay-test/voice-ledger.test.mjs.
+function voiceRpc(coins=9000) {
+  let used=0;
+  const reserved=new Map<string,number>();
+  return {
+    warmth_voice_begin: (a:any) => {
+      if (a.p_chars+used>a.p_daily) return {ok:false,quota:true};
+      used+=a.p_chars;
+      reserved.set(a.p_request,a.p_chars);
+      return {ok:true,state:"reserved",remaining:a.p_daily-used,coins};
+    },
+    warmth_voice_finish: (a:any) => {
+      const n=reserved.get(a.p_request);
+      if(!n) throw Error("unexpected receipt");
+      reserved.delete(a.p_request);
+      if (!a.p_complete) used-=n;
+      return {ok:true,state:a.p_complete ? "complete":"returned"};
+    }
+  };
+}
+
 // 每日字數只保留成功的請求。空串流不留扣款，並發不能一起通過最後一份額度。
 {
   let attempt = 0;
   const { call, calls } = setup({
     env: { WARMTH_ELEVEN_KEY: "test", WARMTH_VOICE_DAILY: "3" },
-    rpc: { warmth_coins_spend: () => ({ok:true, coins:500}), warmth_coins_refund: () => ({ok:true}) },
+    rpc: voiceRpc(500),
     voice: () => ++attempt === 1 ? new Response(new Uint8Array()) : new Response(new ReadableStream({
       start(c) { c.enqueue(new Uint8Array([1])); c.enqueue(new Uint8Array([2,3])); c.close(); }
     }))
@@ -182,28 +204,32 @@ for (const [auth, status] of [
   const good = pair.find(r=>r.ok)!;
   assert.equal(good.headers.get("x-warmth-voice-left"),"1");
   assert.deepEqual([...new Uint8Array(await good.arrayBuffer())],[1,2,3]);
-  const spent = calls.filter(c=>c.fn==="warmth_coins_spend"), returned = calls.filter(c=>c.fn==="warmth_coins_refund");
-  assert.equal(spent.length,2);
-  assert.equal(returned.length,1);
-  assert.equal(returned[0].args.p_ref,spent[0].args.p_ref);
-  assert.equal(returned[0].args.p_amount,spent[0].args.p_amount);
+  const reserved = calls.filter(c=>c.fn==="warmth_voice_begin"), done = calls.filter(c=>c.fn==="warmth_voice_finish");
+  assert.equal(reserved.length,3); // one over quota
+  assert.equal(done.length,2);
+  assert.deepEqual(done.map(x=>x.args.p_complete),[false,true]);
+  assert.equal(done[0].args.p_request,reserved[0].args.p_request);
+  assert.ok(reserved.every(x=>x.args.p_amount===250));
 }
 
 // 同一條授權路徑，可選擇串流；對齊請求仍然使用原來的 JSON 端點。
 {
-  const { calls, raw } = setup({ env: { WARMTH_ELEVEN_KEY: "test" }, rpc: { warmth_coins_spend: () => ({ ok: true, coins: 9000 }) } });
+  const { calls, raw } = setup({ env: { WARMTH_ELEVEN_KEY: "test" }, rpc: voiceRpc(),
+    voice:path=>path.endsWith("/with-timestamps") ? Response.json({audio_base64:"AQIDBA=="}) : new Response(new Uint8Array([1,2,3,4])) });
   for (const suffix of ["", "/with-timestamps"]) {
     const r = await raw("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL" + suffix,
       { authorization: "Bearer tok", accept: "audio/mpeg", origin: "https://watermelon0307.github.io" }, JSON.stringify({text:"早安"}));
     assert.equal(r.status, 200);
-    assert.deepEqual([...new Uint8Array(await r.arrayBuffer())], [1,2,3,4]);
+    if (suffix) assert.deepEqual(await r.json(),{audio_base64:"AQIDBA=="});
+    else assert.deepEqual([...new Uint8Array(await r.arrayBuffer())], [1,2,3,4]);
     assert.equal(calls.filter(c => c.fn.startsWith("eleven:")).at(-1)?.fn, "eleven:/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL" + (suffix || "/stream") + "?output_format=mp3_44100_128");
   }
-  assert.equal(calls.filter(c => c.fn === "warmth_coins_spend").length, 2);
+  assert.equal(calls.filter(c => c.fn === "warmth_voice_begin").length, 2);
+  assert.equal(calls.filter(c => c.fn === "warmth_voice_finish" && c.args.p_complete).length, 2);
 }
 // 官方語音：登入的人不用自己的金鑰，後端代轉 ElevenLabs（只轉文字轉語音），每人每天有字數上限
 {
-  const { calls, call } = setup({ env: { WARMTH_ELEVEN_KEY: "k-eleven", WARMTH_VOICE_DAILY: "30" }, rpc: { warmth_coins_spend: () => ({ ok: true, coins: 9000 }) } });
+  const { calls, call } = setup({ env: { WARMTH_ELEVEN_KEY: "k-eleven", WARMTH_VOICE_DAILY: "30" }, rpc: voiceRpc() });
   const st: any = await (await call("GET", "/")).json();
   assert.equal(st.voice, true);
   const r = await call("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL?output_format=mp3_44100_128", { text: "你今天又點了燕麥拿鐵。", model_id: "eleven_v3" });
@@ -217,10 +243,10 @@ for (const [auth, status] of [
   const r2 = await call("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL/with-timestamps", { text: "這一句字數很多，會超過今天的上限，所以要被擋下來。" });
   assert.equal(r2.status, 402);                                           // 11 + 24 > 30
   assert.equal(calls.filter((x) => x.fn.startsWith("eleven:")).length, 1);
-  assert.equal(calls.find((x) => x.fn === "warmth_coins_spend")!.args.p_amount, 250);   // 一句 250 虹幣
+  assert.equal(calls.find((x) => x.fn === "warmth_voice_begin")!.args.p_amount, 250);   // 一句 250 虹幣
 }
 {
-  const { calls, call } = setup({ env: { WARMTH_ELEVEN_KEY: "k-eleven" }, rpc: { warmth_coins_spend: () => ({ ok: false, coins: 10 }) } });   // 虹幣不夠
+  const { calls, call } = setup({ env: { WARMTH_ELEVEN_KEY: "k-eleven" }, rpc: { warmth_voice_begin: () => ({ ok: false, coins: 10 }) } });   // 虹幣不夠
   const r = await call("POST", "/el/v1/text-to-speech/G1BBVoPgcaqt7sv34ZBL", { text: "哈囉" });
   assert.equal(r.status, 402);
   assert.equal(calls.filter((x) => x.fn.startsWith("eleven:")).length, 0);

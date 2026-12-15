@@ -105,7 +105,8 @@
     }
     const cap = signedIn() && LIM && LIM.caps ? +LIM.caps.day_rc || 0 : 0;
     if (cap > 0) {
-      const used = (+((LIM.used || {}).day_rc) || 0) + D.spent.d;
+      if (!Number.isSafeInteger(LIM.used?.day_rc) || LIM.used.day_rc < 0) return "暫時無法核對今日用量，請稍後再試";
+      const used = LIM.used.day_rc + D.spent.d;
       if (used + total > cap) return "超過你設定的每日虹幣花費上限（" + nf(cap) + "，今天已經 " + nf(used) + "）";
     }
     return "";

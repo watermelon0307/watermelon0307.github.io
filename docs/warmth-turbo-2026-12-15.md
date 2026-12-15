@@ -288,3 +288,33 @@
 ### 本批驗證與下一步
 
 `tools/char-test/settings.e2e.mjs` 104 項、`tools/voice-skin-test/voice-skin.e2e.mjs` 63 項、`tools/chat-time-test/time.e2e.mjs` 17 項通過。主畫面、論壇、相簿共用選單及天氣頁回歸通過。架構、打包來源、任務、診斷、離線和聊天品質檢查通過。`node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy` 初次遇到子程序啟動失敗，獨立核對 4,504 則話題的產物，再跑 862 項通過。這是邏輯與瀏覽器驗證，未驗證實機體感。下一階段優先驗證雲端語音重送、串流中斷和每日上限。
+
+## 第二、五、七階段補測　官方語音與錢包
+
+**第八批以 `b770fd1c` 為對照。** 範圍是官方文字轉語音、扣費和明細。未改會員售價、對話費率、分成及通話費率。所有帳號、音訊位元組和交易都是在測試程序內建立的隔離資料，未使用正式金鑰、真人錄音或正式帳戶。
+
+### 變更、驗證與已知限制
+
+* `index.app.js`、`yw-official.js` 在重送前分配語音操作編號，401 換證沿用編號，讀完音訊才寫本機費用。使用者取消、網路中斷、切換帳號都會停止接收。錢包合併同一帳號同一範圍的查詢，接收完整回應後再核對身分。20 個同時讀取同一範圍的請求只送出一次。
+* `supabase/functions/llm/index.ts`、`supabase/migrations/20270107_warmth_voice_reservations.sql` 把原先只存在個別工作程序的字數與扣費狀態移至按帳號隔離的資料庫交易。一次預留只接受一次終態，待核對交易不可擅自重送。今日虹幣用量包含語音及跨功能支出。同日退回抵銷原扣款，前一日退款不抵銷今日支出。額度查詢失敗保留未知狀態。
+* `os/Store.html`、`os/store.js`、`os/store.css`、`os/shop-agent.js` 支援語音明細、展開編號、重新核對、失敗時保留上次成功資料及用量未知時的保護。舊外殼更新和橋接檔下載中斷可恢復。`index.html`、`sw.js` 同步快取版號。`docs/architecture-inventory.md` 已重建。
+* [語音對照](verification/238-turbo/wallet/replay-before.json)與[修正後](verification/238-turbo/wallet/replay-after.json)在相同資料庫結構與測試邊界下，重送同一請求兩次，供應商呼叫和扣款各由 2 次降為 1 次。收到首段後中斷和取消，兩個案例各由 0 筆退回變成 1 筆。另驗證空音訊、截斷、錯誤格式、429、標頭與主體逾時、遲到結算、退款服務故障與交易回滾。伺服器只能確認自己收到完整上游音訊，無法證明使用者已聽到音訊。前端在伺服器完成結算後才失聯仍須核對流水。
+* [PostgreSQL 17.12 多連線實測](verification/238-turbo/wallet/concurrency.txt)先鎖住同一測試帳號，確認 16 個不同後端程序在等鎖後放行。同編號競爭只預扣一次，並行取消只退一次。16 個不同編號、每次 250、每日上限 750，只有 3 筆扣款。並行聊天和語音也共用同一上限。PGlite 另驗證超過一千筆交易、跨帳號、字數上限、跨日過期及遷移執行兩次。
+* [Chromium 實測](verification/238-turbo/wallet/browser.txt)從瀏覽器經回環 HTTP、真實網關處理函式連到 PGlite。200 筆明細測到清單底部，切換篩選、鍵盤展開、錯誤、重試及切換帳號均有斷言。直向寬 320、349、350、390、768、1440，橫向 844×390、667×320，八個操作目標短邊至少 44 CSS 像素。修正原本 320 寬時按鈕高度 39.38、聚焦後向左 21 及向上 53 像素的偏移。見[窄屏](verification/238-turbo/wallet/wallet-320.png)及[橫向](verification/238-turbo/wallet/wallet-844.png)。
+
+### 錢包讀取效能
+
+Node 24.22.3 搭配 PGlite 0.3.14，建 240 筆、取 200 筆，暖機 5 次後各測 50 次。時間包含本機處理函式與資料轉換，未計遠端延遲。表內為加入最後一筆編號範圍條件後的結果，取代開發中間版本。
+
+| 版本 | 每次資料服務請求 | P50 毫秒 | P95 毫秒 | P99 毫秒 |
+|---|---:|---:|---:|---:|
+| [第七批](verification/238-turbo/wallet/before.json) | 5 | 9.526 | 17.827 | 23.718 |
+| [第八批](verification/238-turbo/wallet/after.json) | 1 | 6.519 | 8.689 | 17.580 |
+
+[十萬筆 SQL 測試](verification/238-turbo/wallet/index.json)使用 PostgreSQL 17.12、相同的 `VACUUM ANALYZE`、暖機 5 次與 50 次 `EXPLAIN ANALYZE`，只測最近 200 筆的查詢。先建立一萬筆，再由另一帳號寫入九萬筆。舊帳號 P95 由 35.208 降至 0.375 毫秒，命中及讀取的共享區塊合計由 1,700 降至 12。活躍帳號 P95 則由 0.164 增至 0.295 毫秒，區塊由 8 增至 11。[對調帳號排序](verification/238-turbo/wallet/index-reversed.json)後對應數字為 29.965 → 0.256 及 0.256 → 0.262 毫秒。新增索引在此樣本為 4,087,808 位元組。單純新增索引時兩組計畫不同，最終查法另限制了帳號最後編號。資料分布、可見性與資料庫版本都會影響計畫，不能將此樣本當成正式環境延遲。
+
+### 復測和回滾
+
+`tools/relay-test/` 的 `voice-fixture.mjs`、`postgres-fixture.mjs` 是隔離測試工具。`voice-ledger.test.mjs`、`voice-gateway.test.mjs`、`voice-replay.test.mjs`、`wallet-read.perf.mjs`、`voice-wallet.e2e.mjs` 使用 PGlite，最後一支另需 Playwright 與 Chromium。`voice-concurrency.test.mjs`、`wallet-index.perf.mjs` 使用 Unix 私有插座，需一般使用者權限、`pg` 8.16.3 與 `PG_BIN` 指向 PostgreSQL 的 `initdb`、`postgres` 目錄。`wallet-index.perf.mjs --reverse` 可對調帳號。`voice-replay.test.mjs` 及 `wallet-read.perf.mjs` 可另帶先前工作樹的 `supabase/functions/llm/index.ts` 路徑。`supabase/functions/llm/handler_test.ts` 與 `tools/relay-test/official-status.e2e.mjs` 同步補測，外殼升級與橋接檔失敗連跑三輪通過。
+
+[部署順序與回滾](../supabase/functions/llm/README.md#官方語音預留與錢包快照)包含可選的 `supabase/sql/wallet-recent-index.sql`。先遷移、再部署網關、最後更新客戶端。回滾先停止新增語音，核對待處理交易，保留帳本與收據。舊客戶端未提供編號的獨立重送無法保證去重。沒有安裝排程，沒有後續活動的帳號要另由服務端核對逾時交易。正式遷移、外部音色、真機弱網與服務可用性仍待驗證。下一步繼續檢查多視窗長時間運行及跨模組恢復。

@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url)), origin = 'https:
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
   const context = await browser.newContext({ serviceWorkers: 'block' });
-  let conversations = 0;
+  let conversations = 0, legacyLoads=0, missingBridge=false;
   let health = { status: 503, body: { message: 'busy' } }, probes = 0, quotaCalls = 0;
   let providers = [], defaultId = 'user-choice', creates = 0, failCreate = false, confirmDefault = false, listStatus = 200;
   // 測手動切換模型的帳號可自接 API，避免免費帳號的背景強制切換同時操作測試清單。
@@ -17,6 +17,12 @@ try {
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/old-shell') {
+      legacyLoads++;
+      return route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8">
+        <script>window.WarmthOS={rev:1,fetch:(url,init)=>fetch(url,init)};</script><iframe src="/os/Store.html"></iframe>`});
+    }
+    if (missingBridge && url.pathname==='/os/bridge.js') return route.abort();
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body:
       `<!doctype html><meta charset="utf-8"><script>window.YOWEN_AUTH_CONFIG = { supabaseUrl: location.origin, supabasePublishableKey: 'test' };
       localStorage.setItem('yowen_supabase_auth_v1', JSON.stringify({access_token:'test',user:{id:'a'}}));</script>
@@ -89,7 +95,7 @@ try {
 
   await page.evaluate(() => {
     localStorage.setItem('warmth.official.auto2', 'done');
-    window.WarmthOS = { fetch: (url, init) => fetch(url, init) };
+    window.WarmthOS = { rev: 2, fetch: (url, init) => fetch(url, init) };
   });
   await store.getByRole('tab', { name: '我的' }).click();
   const install = store.getByRole('button', { name: '把「餘溫官方」設成對話模型' });
@@ -187,6 +193,23 @@ try {
   assert.equal(await page.evaluate(() => YWOfficial.tierCached()), 'free');
   assert.deepEqual(errors, []);
   console.log('換帳號後清除前一位會員權限並在原商城顯示新額度');
+  const legacy = await context.newPage();
+  legacy.on('pageerror',error=>errors.push(error.message));
+  await legacy.goto(origin+'/old-shell',{waitUntil:'commit'});
+  const old=legacy.frameLocator('iframe');
+  await old.locator('#stroot.wos-fit').waitFor();
+  assert.equal(legacyLoads,2);
+  assert.equal(await legacy.evaluate(()=>sessionStorage.getItem('warmth.shellRev')),'2');
+  missingBridge=true;
+  await legacy.goto(origin+'/os/Store.html');
+  const retry=legacy.getByRole('button',{name:'重新載入錢包'});
+  await retry.waitFor();
+  assert.equal(await legacy.locator('#stroot').count(),0);
+  missingBridge=false;
+  await retry.click();
+  await legacy.locator('#stroot.wos-fit').waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('舊外殼只升級一次，橋接檔下載失敗可重新載入，無殘留錢包資料');
 } finally {
   await browser.close();
 }

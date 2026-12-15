@@ -1,4 +1,10 @@
 /* 餘溫商城 WARMTH STORE — 深藍夜色、香檳金細線、玻璃卡 */
+/* 縮小設計稿時，瀏覽器對焦原生 summary 可能把外層 body 一起捲走。
+   錢包只允許內容與面板捲動，舊瀏覽器保留 bridge.css 的 hidden。 */
+@supports (overflow:clip) { body { overflow:clip; } }
+body.st-reconnect { box-sizing:border-box; display:grid; align-content:center; justify-items:center; gap:12px; padding:22px;
+  overflow:auto; background:var(--wk-bg1,#0d1424); color:var(--wk-ink,#e8edf6); font:15px/1.6 system-ui,sans-serif; }
+.st-reconnect button { min-height:44px; padding:0 20px; border:1px solid currentColor; color:inherit; background:none; border-radius:22px; cursor:pointer; }
 #stroot {
   --ink: #E8EDF6; --sub: #9AAAC3; --dim: #6C7A93; --gold: #CDB58A; --gold2: #E9D7AE; --ice: #AEC8F5; --vio: #B9A5FF; --coral: #F0A39A; --mint: #8FD9C0;
   --line: rgba(205, 181, 138, .16); --line2: rgba(174, 200, 245, .12); --card: rgba(255, 255, 255, .035);
@@ -538,6 +544,32 @@ a.st-btn { color: inherit; text-decoration: none; }
 .st-lens .call { background: rgba(185, 165, 255, .06); }
 
 /* ---------- 明細、上限 ---------- */
+/* bridge.js 在 390px 以下及矮視窗等比縮放，按實際可點範圍補足最小尺寸。 */
+.st-tx-sheet { --tx-target:max(44px,calc(44.25px / var(--wos-s, 1))); display:flex; flex-direction:column; }
+.st-tx-sheet > :not(#sttxl) { flex-shrink:0; }
+.st-tx-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.st-tx-actions .st-btn { min-width:0; min-height:var(--tx-target); white-space:normal; border-radius:999px; }
+.st-tx-actions button:disabled { opacity:.6; }
+.st-tx-sheet [data-wk-capsule="st-txf"] { display:grid; grid-template-columns:repeat(6,minmax(var(--tx-target),1fr)); }
+.st-tx-sheet [data-wk-capsule="st-txf"] button { font-size:max(12.5px,calc(11px / var(--wos-s,1))); min-height:var(--tx-target); padding:0 5px; border-radius:999px; }
+@media (max-width:349px), (max-width:599px) and (max-height:566px), (max-height:239px) {
+  .st-tx-sheet [data-wk-capsule="st-txf"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+#sttxl { overflow-y:auto; min-height:var(--tx-target); overscroll-behavior:contain; }
+#sttxl .tx small { overflow-wrap:anywhere; font-size:max(11.5px,calc(10.5px / var(--wos-s,1))); line-height:1.5; letter-spacing:0; }
+#sttxl .st-li b { font-size:max(13.5px,calc(12px / var(--wos-s,1))); white-space:normal; overflow-wrap:anywhere; }
+#sttxl .st-li span.tx { font-size:max(15px,calc(12px / var(--wos-s,1))); }
+.st-tx-actions .st-btn { font-size:max(14px,calc(13px / var(--wos-s,1))); }
+.st-sheet.st-tx-sheet h2 { font-size:max(18px,calc(15px / var(--wos-s,1))); }
+.st-sheet.st-tx-sheet .sub { font-size:max(12px,calc(10.5px / var(--wos-s,1))); }
+#sttxl summary { display:flex; flex-direction:column; justify-content:center; min-height:var(--tx-target); cursor:pointer; list-style:none; }
+#sttxl summary::-webkit-details-marker { display:none; }
+#sttxl summary b::after { content:""; display:inline-block; width:6px; height:6px; margin:0 0 3px 9px;
+  border-right:1.5px solid; border-bottom:1.5px solid; transform:rotate(45deg); transition:transform .16s var(--ease); }
+#sttxl details[open] summary b::after { transform:rotate(-135deg) translate(-2px,-2px); }
+#sttxl .st-ref { margin-top:5px; user-select:text; -webkit-user-select:text; }
+#sttxl .wl-foot { line-height:1.6; overflow-wrap:anywhere; }
+
 .st-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 8px; }
 .st-chips button { height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12.5px; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line); }
 .st-chips button[aria-pressed="true"] { color: #14110A; font-weight: 600; background: var(--gold2); box-shadow: none; }
