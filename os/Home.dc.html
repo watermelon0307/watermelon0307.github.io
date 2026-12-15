@@ -20,6 +20,18 @@
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
+<template id="home-phone-row">
+          <div role="listitem" style="position:absolute;left:0;right:0;height:68px;display: flex; align-items: center; padding: 0 10px 0 14px; min-height: 68px; box-shadow: inset 0 -1px 0 var(--wk-line)">
+            <button type="button" style="flex: 1; min-width: 0; min-height: 68px; display: flex; align-items: center; gap: 12px; text-align: left">
+              <span data-phone-avatar style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 22px;  display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600"><span></span><span style="position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 6px;  box-shadow: 0 0 0 2.5px var(--wk-surface-solid)"></span></span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span data-phone-name style="font-size:16px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></span>
+                <span data-phone-status style="font-size:12.5px;color:var(--wk-ink-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></span>
+              </span>
+            </button>
+            <button type="button" data-phone-call style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: color-mix(in srgb, var(--wk-ok) 14%, transparent); color: var(--wk-ok); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-ok) 25%, transparent)"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></button>
+          </div>
+</template>
 <x-dc>
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -839,7 +851,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
 .csgo{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
 </style>
 </helmet>
-<div class="{{wall.cls}}" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--hink); background: {{wall.base}}">
+<div data-wos-root="Home" class="{{wall.cls}}" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--hink); background: {{wall.base}}">
   <svg aria-hidden="true" width="0" height="0" style="position: absolute">
     <defs>
       <linearGradient id="gChat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8FD3FF"></stop><stop offset="1" stop-color="#A68FFF"></stop></linearGradient>
@@ -1238,23 +1250,17 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
         <span style="width: 54px; height: 54px; flex: none; border-radius: 27px; background: var(--wk-acc-soft); color: var(--wk-ink); display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 600">我</span>
         <span style="flex: 1; min-width: 0">
           <span style="display: block; font-size: 17px; font-weight: 600">我的名片</span>
-          <span style="display: block; font-size: 12.5px; color: var(--wk-ink-2); margin-top: 2px">餘溫 ID · warmth_0127</span>
+          <span style="display: block; font-size: 12.5px; color: var(--wk-ink-2); margin-top: 2px">本機角色通訊錄</span>
         </span>
       </div>
       <div class="kick" style="margin: 6px 4px 0">餘溫聯絡人</div>
-      <div class="gls" style="border-radius: 24px; overflow: hidden">
-        <sc-for list="{{contacts}}" as="c" hint-placeholder-count="3">
-          <div style="display: flex; align-items: center; padding: 0 10px 0 14px; min-height: 68px; box-shadow: inset 0 -1px 0 var(--wk-line)">
-            <button sc-camel-on-click="{{c.open}}" aria-label="{{c.aria}}" style="flex: 1; min-width: 0; min-height: 68px; display: flex; align-items: center; gap: 12px; text-align: left">
-              <span style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{c.color}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600">{{c.mark}}<span style="position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 6px; background: {{c.dot}}; box-shadow: 0 0 0 2.5px var(--wk-surface-solid)"></span></span>
-              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
-                <span style="font-size: 16px; font-weight: 700">{{c.who}}</span>
-                <span style="font-size: 12.5px; color: var(--wk-ink-2)">{{c.status}}</span>
-              </span>
-            </button>
-            <button sc-camel-on-click="{{c.call}}" aria-label="{{c.callAria}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: color-mix(in srgb, var(--wk-ok) 14%, transparent); color: var(--wk-ok); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wk-ok) 25%, transparent)"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></button>
-          </div>
-        </sc-for>
+      <div data-home-contacts="" style="display:flex;flex-direction:column;gap:10px;flex:1;min-height:0">
+        <div style="display:flex;align-items:center;gap:8px">
+          <input type="search" autocomplete="off" aria-label="搜尋聯絡人" placeholder="搜尋聯絡人" style="flex:1;min-width:0;padding:9px 13px;border:0;border-radius:18px;background:var(--wk-surface-2);font-size:16px">
+          <span role="status" style="font-size:12px;color:var(--wk-ink-2)"></span>
+          <button data-phone-retry="" type="button" hidden="" style="min-height:40px;color:var(--wk-acc)">重試</button>
+        </div>
+        <div data-phone-list="" role="list" aria-label="餘溫聯絡人" class="gls" style="border-radius:24px;min-height:0;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain;touch-action:pan-y"></div>
       </div>
     </div>
 
@@ -1425,6 +1431,142 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
+// Only the visible phone rows own DOM. Scroll, focus and filtering stay
+// inside this controller so the rest of the Home scene never re-renders.
+function mountPhoneList(inst, root) {
+  const search=root.querySelector('input'), box=root.querySelector('[data-phone-list]');
+  const body=document.createElement('div'), note=root.querySelector('[role=status]');
+  const retry=root.querySelector('[data-phone-retry]');
+  const template=document.getElementById('home-phone-row');
+  const size=68, nodes=new Map();
+  let keys=[], start=-1, end=-1, source, status, revision, frame=0, offset=0;
+  body.style.position='relative';
+  box.appendChild(body);
+  function row(i) {
+    const key=keys[i], contact=inst.WHO[key];
+    const item=template.content.firstElementChild.cloneNode(true);
+    item.dataset.phoneIndex=i;
+    item.setAttribute('aria-posinset',i+1);
+    item.setAttribute('aria-setsize',keys.length);
+    item.style.top=i*size+'px';
+    const [open,call]=item.querySelectorAll('button');
+    open.setAttribute('aria-label',contact.who+'，'+contact.status);
+    call.setAttribute('aria-label','撥給 '+contact.who);
+    const avatar=item.querySelector('[data-phone-avatar]');
+    avatar.style.background=contact.color;
+    avatar.style.color=contact.ink;
+    avatar.firstElementChild.textContent=contact.mark;
+    avatar.lastElementChild.style.background=contact.dot;
+    item.querySelector('[data-phone-name]').textContent=contact.who;
+    item.querySelector('[data-phone-status]').textContent=contact.status;
+    return item;
+  }
+  function paint(force=false) {
+    const lo=Math.max(0,Math.floor(box.scrollTop/size)-4);
+    const hi=Math.min(keys.length,lo+18);
+    if (lo===start && hi===end && !force) return;
+    start=lo; end=hi;
+    const focus=document.activeElement;
+    for (const [i,item] of nodes) {
+      if ((i<lo || i>=hi) && !item.contains(focus)) {
+        item.remove();
+        nodes.delete(i);
+      }
+    }
+    // If keyboard focus stayed beyond the viewport, keep that single
+    // row in order so Tab still follows the visual order.
+    const kept=focus?.closest('[data-phone-index]');
+    let next=kept && body.contains(kept) && Number(kept.dataset.phoneIndex)>=hi ? kept : null;
+    for (let i=hi-1;i>=lo;i--) {
+      let item=nodes.get(i);
+      if (!item) {
+        item=row(i);
+        body.insertBefore(item,next);
+        nodes.set(i,item);
+      }
+      next=item;
+    }
+  }
+  function clear() {
+    cancelAnimationFrame(frame);
+    frame=0;
+    body.replaceChildren();
+    nodes.clear();
+    start=end=-1;
+  }
+  function filter(reset=false) {
+    clear();
+    const q=search.value.trim().normalize('NFKC').toLowerCase();
+    keys=Object.keys(inst.WHO).filter(k=>!q || String(inst.WHO[k].who).normalize('NFKC').toLowerCase().includes(q));
+    body.style.height=keys.length*size+'px';
+    retry.hidden=status!=='error';
+    note.textContent=status==='error' ? '聯絡人更新失敗' : status==='loading' ? '讀取中…' :
+      keys.length ? keys.length+' 位聯絡人' : q ? '找不到聯絡人' : '尚無聯絡人';
+    box.scrollTop=reset?0:offset;
+    paint();
+  }
+  const input=()=>filter(true);
+  function scroll() {
+    if (!source || frame) return;
+    frame=requestAnimationFrame(()=>{ frame=0; paint(); });
+  }
+  function click(e) {
+    const btn=e.target.closest('button');
+    if (!btn || source!==inst.WHO || revision!==inst.wosPhone?.revision) return;
+    const key=keys[Number(btn.closest('[data-phone-index]').dataset.phoneIndex)];
+    if (key && inst.WHO[key]) {
+      if (btn.hasAttribute('data-phone-call')) inst.dialOut(key);
+      else inst.setState({contact:key});
+    }
+  }
+  function keydown(e) {
+    const item=e.target.closest('[data-phone-index]');
+    if (!item || e.altKey || e.ctrlKey || e.metaKey) return;
+    const i=Number(item.dataset.phoneIndex);
+    const pick={ArrowDown:i+1,ArrowUp:i-1,Home:0,End:keys.length-1,PageDown:i+6,PageUp:i-6};
+    if (!Object.hasOwn(pick,e.key)) return;
+    e.preventDefault();
+    const j=Math.min(keys.length-1,Math.max(0,pick[e.key]));
+    const call=e.target.hasAttribute('data-phone-call');
+    if (j*size<box.scrollTop) box.scrollTop=j*size;
+    else if ((j+1)*size>box.scrollTop+box.clientHeight) box.scrollTop=(j+1)*size-box.clientHeight;
+    paint();
+    nodes.get(j)?.querySelector(call?'[data-phone-call]':'button')?.focus({preventScroll:true});
+  }
+  function reload() { inst.wosPhone?.retry(); }
+  retry.addEventListener('click',reload);
+  search.addEventListener('input',input);
+  box.addEventListener('scroll',scroll,{passive:true});
+  box.addEventListener('click',click);
+  box.addEventListener('keydown',keydown);
+  return {
+    sync(show) {
+      const book=inst.wosPhone;
+      if (!show || book?.status==='closed') {
+        if (book?.status==='closed') { search.value=''; note.textContent=''; }
+        if (source) {
+          offset=box.scrollTop;
+          clear(); keys=[]; source=null;
+        }
+        return;
+      }
+      if (source===inst.WHO && status===book?.status && revision===book?.revision) return;
+      if (source) offset=box.scrollTop;
+      source=inst.WHO; status=book?.status; revision=book?.revision;
+      filter();
+    },
+    destroy() {
+      clear();
+      retry.removeEventListener('click',reload);
+      search.removeEventListener('input',input);
+      box.removeEventListener('scroll',scroll);
+      box.removeEventListener('click',click);
+      box.removeEventListener('keydown',keydown);
+      body.remove();
+    }
+  };
+}
+
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;
   WPLATLAS = '/_blob/23a174b2ceabe5d209c5b576e10e8c65';
@@ -1897,7 +2039,7 @@ class Component extends DCLogic {
       ed: s.edit && !dragging, pe: s.edit ? 'none' : 'auto', href: T[5] || '', isLink: !!T[5], aria: T[0] + (s.edit ? '，點一下編輯' : ''), rm: () => this.wRm(x.id),
       s: x.sz === 's', m: x.sz === 'm', l: x.sz === 'l', ml: x.sz !== 's',
       isBottle: x.k === 'bottle', sz: x.sz,   // 天氣瓶小組件（weather-bottle/home-widget.js）
-      isClock: x.k === 'clock', isDate: x.k === 'date', isWx: x.k === 'wx', isMail: x.k === 'mail', ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, ml: this.wosMail || { t: '沈硯 寄來一封信', s: '還沒拆開 · 今天' }, isMusic: x.k === 'music', isNote: x.k === 'note', isPhoto: x.k === 'photo', isCount: x.k === 'count', isTodo: x.k === 'todo', isSms: x.k === 'sms', isWallet: x.k === 'wallet', isNeon: x.k === 'neon', isGacha: x.k === 'gacha', ga: x.k === 'gacha' ? this.gaInfo() : { n: '', t: '', sub: '', num: false }, isStatus: x.k === 'status', isMood: x.k === 'mood', isCycle: x.k === 'cycle', cy: { bg: 'none', ink: '', title: '', name: '月汐', moon: '', acc: '', track: '', da: '0 999', pOp: 0, emS: '', emF: '', line: '', btn: '', btnInk: '', btnT: '記錄今日' }, isListen: x.k === 'listen', isQuote: x.k === 'quote',
+      isClock: x.k === 'clock', isDate: x.k === 'date', isWx: x.k === 'wx', isMail: x.k === 'mail', ml: this.wosMail || { t: window.WOS?.live ? '正在讀取信箱' : '信箱', s: '開啟信箱查看' }, isMusic: x.k === 'music', isNote: x.k === 'note', isPhoto: x.k === 'photo', isCount: x.k === 'count', isTodo: x.k === 'todo', isSms: x.k === 'sms', isWallet: x.k === 'wallet', isNeon: x.k === 'neon', isGacha: x.k === 'gacha', ga: x.k === 'gacha' ? this.gaInfo() : { n: '', t: '', sub: '', num: false }, isStatus: x.k === 'status', isMood: x.k === 'mood', isCycle: x.k === 'cycle', cy: { bg: 'none', ink: '', title: '', name: '月汐', moon: '', acc: '', track: '', da: '0 999', pOp: 0, emS: '', emF: '', line: '', btn: '', btnInk: '', btnT: '記錄今日' }, isListen: x.k === 'listen', isQuote: x.k === 'quote',
       ck: { hm: '', ss: '', date: '', digital: false, analog: false, flip: false, word: false, ha: 0, ma: 0, sa: 0, sec: false, secOp: 0, h1: '', h2: '', wtxt: '', ap: '', city: '', hasCity: false },
       dt: { dd: '', wd: '', ym: '', week: [], days: [], mon: '' },
       wx: { temp: 0, name: '', hi: 0, lo: 0, d: '', fc: [], sync: () => {}, anim: 'none' },
@@ -2112,7 +2254,7 @@ class Component extends DCLogic {
   wppVals() {
     const s = this.state, w = s.wall;
     if (s.wpOn && !this._wpMineAsk) setTimeout(() => this.wpMineLoad(), 0);
-    if (!s.wpOn) this._wpMineAsk = false;
+    if (!s.wpOn) { this._wpMineAsk = false; return {on:false}; }
     const mine = s.wpMine || [], fam = s.wpFam || 'all', curImg = w.id === 'upload' ? w.bg : '';
     let ph = null; try { const o = JSON.parse(window.localStorage.getItem('warmth.wallpaper') || 'null'); if (o && o.bg && o.id !== 'upload' && !/^lib:/.test(String(o.id)) && !this.wallPresets().some((x) => x.id === o.id)) ph = o; } catch (e) { ph = null; }
     return {
@@ -2170,8 +2312,14 @@ class Component extends DCLogic {
       this.npRead();
       this.extRead();
     };
-    this._resumeWidgets = () => { if (this._widgetDirty) this._readWidgets(); };
-    this._widgetEvents = ['wos:uncovered','wos:shown','visibilitychange'];
+    this._resumeWidgets = () => {
+      this.syncAudioMeter();
+      if (!this.homeVisible()) return;
+      this.updateHomeTime(Date.now());
+      if (this.csHomeBoard()) this.setState({csNow:Date.now()});
+      if (this._widgetDirty) this._readWidgets();
+    };
+    this._widgetEvents = ['wos:covered','wos:hidden','wos:uncovered','wos:shown','visibilitychange'];
     this._widgetEvents.forEach(ev => document.addEventListener(ev,this._resumeWidgets));
     this.npRead(); this.extRead(); this.npI = setInterval(this._readWidgets, 4000);
     this._onSt = e => {
@@ -2182,13 +2330,46 @@ class Component extends DCLogic {
     };
     try { window.addEventListener('storage', this._onSt); } catch (x) {}
     this._onMy = (e) => this.myAppsSync(e); try { window.addEventListener('storage', this._onMy); } catch (x) {}
-    this.tick = setInterval(() => {
-      const c = this.state.call, live = c && c.phase === 'live';
-      if (!live && ((this.g && this.g.mode === 'swipe') || document.hidden || document.documentElement.classList.contains('wos-covered'))) return;
-      this.setState({ now: Date.now(), secs: live ? this.state.secs + 1 : this.state.secs });
-    }, 1000);
+    this.tick = setInterval(() => this.updateHomeTime(Date.now(),true), 1000);
+  }
+  // Poll the wall clock cheaply, but invalidate the desktop only when
+  // a displayed value changes. Live call duration has its own cadence.
+  homeVisible() {
+    return !document.hidden && !document.documentElement.matches('.wos-covered,.wos-parked');
+  }
+  updateHomeTime(now,advanceCall=false) {
+    const s=this.state, live=s.call?.phase==='live';
+    if (live) {
+      if (advanceCall) this.setState({now,secs:s.secs+1});
+      return;
+    }
+    if (this.g?.mode==='swipe' || !this.homeVisible()) return;
+    const moved=step=>Math.floor(now/step)!==Math.floor(s.now/step);
+    const expired=(at,age)=>at && s.now-at<age && now-at>=age;
+    if (moved(60000) || s.wl.some(w=>{
+      if (w.p!==s.page && w.id!==s.wed) return false;
+      if (w.k==='clock') return (w.c.face==='analog' || w.c.sec) && moved(1000);
+      if (w.k==='sms') return moved(4000);
+      if (w.k==='status') return moved(6000);
+      return false;
+    }) || expired(s.np?.at,3*3600000) || expired(s.np?.at,20*60000) || expired(s.ext?.listen?.at,6*3600000) ||
+        s.rec.some(r=>r.dir==='missed' && expired(r.at,3600000))) this.setState({now});
+  }
+  needsPair() {
+    return this.state.wl.some(w=>w.k==='duo' || w.k==='aff');
+  }
+  componentDidUpdate() {
+    this.wosSyncPair?.();
+    if (this._meterWanted) this.syncAudioMeter();
+    const show=this.state.phone && this.state.tab==='contacts';
+    if (show && !this.phoneList) {
+      const root=document.querySelector('#dc-root [data-home-contacts]');
+      if (root) this.phoneList=mountPhoneList(this,root);
+    }
+    this.phoneList?.sync(show);
   }
   componentWillUnmount() {
+    this.phoneList?.destroy();
     if (this._widgetEvents) this._widgetEvents.forEach(ev => document.removeEventListener(ev,this._resumeWidgets));
     this.stopSwipe(); this.csUnmount(); try { window.removeEventListener('storage', this._onSt); window.removeEventListener('storage', this._onMy); } catch (x) {} clearTimeout(this.wEdgeT); clearTimeout(this._wsT); clearTimeout(this.mgT); clearInterval(this.npI); clearInterval(this.tick); clearTimeout(this.lpT); clearTimeout(this.edgeT); this.timers.forEach(clearTimeout); }
   p2(n) { return (n < 10 ? '0' : '') + n; }
@@ -2805,6 +2986,9 @@ class Component extends DCLogic {
     const aid = s.aid, aa = A[aid || 'settings'], org = this.originOf(aid), po = this.originOf('phone');
     const wpv = this.WPS[s.wp];
     const hasW = (k) => s.wl.some((x) => x.k === k);
+    // Keep the panel's outer layer for the slide transition. Create its
+    // buttons on first open, then preserve focus and the scroll position.
+    if (s.libOn) this.libraryMounted=true;
     const sw = (on) => ({ bg: on ? 'var(--wk-acc)' : 'var(--wk-line-2)', t: on ? 'translateX(20px)' : 'none', on: on ? 'true' : 'false' });
     return {
       stars: this.STARS, wp: wpv, par: (stripX * 0.06).toFixed(1),
@@ -2815,7 +2999,7 @@ class Component extends DCLogic {
       hpd: this.hpd, hpm: this.hpm, hpu: this.hpu, hlost: this.hlost,
       csPg: this.csHomeVals(), csGoHref: s.csGoHref || 'Components.dc.html',
       stripX,
-      wgs: this.wgsVals(), wlib: this.wlibVals(), we: this.weVals(), wpp: this.wppVals(), wall: this.wallVals(), lift: this.liftVals(), openWp: () => this.setState({ wpOn: true, libOn: false }),
+      wgs: this.wgsVals(), wlib: this.libraryMounted ? this.wlibVals() : [], we: s.wed ? this.weVals() : {on:false}, wpp: this.wppVals(), wall: this.wallVals(), lift: this.liftVals(), openWp: () => this.setState({ wpOn: true, libOn: false }),
       dots: L.pages.map((p, i) => ({ n: i + 1, cur: i === s.page ? 'page' : 'false', bg: i === s.page ? 'var(--hink)' : 'color-mix(in srgb, var(--hink) 30%, transparent)', t: i === s.page ? 'scale(1.1)' : 'none', go: () => this.setState({ page: i }) })).concat(this.csHomeDots()),
       iconLayers: [grid, dock], fo,
       eb: { op: s.edit ? 1 : 0, t: s.edit ? 'none' : 'translateY(-14px)', vis: s.edit ? 'visible' : 'hidden', hint: s.dr ? (s.dr.tg && s.dr.tg.merge ? (s.F[s.dr.tg.merge] ? '放開就會放進資料夾' : '放開就會建立資料夾') : '停在另一個 App 上可以建立資料夾') : s.wdr ? '拖到邊緣可以換頁' : '點小組件可以改樣式' },
@@ -2825,7 +3009,7 @@ class Component extends DCLogic {
         wxOn: hasW('wx') ? 'true' : 'false', wxTxt: hasW('wx') ? '已在主畫面，點一下收起' : '點一下加到主畫面', wxC: hasW('wx') ? 'var(--wk-ok)' : 'var(--wk-ink-2)',
         mailOn: hasW('mail') ? 'true' : 'false', mailTxt: hasW('mail') ? '已在主畫面，點一下收起' : '點一下加到主畫面', mailC: hasW('mail') ? 'var(--wk-ok)' : 'var(--wk-ink-2)',
         togWx: () => this.togWidget('wx'), togMail: () => this.togWidget('mail'),
-        apps: s.lib.map((id) => ({ n: A[id].n, d: A[id].d, g: A[id].g, glow: A[id].glow, art: id === 'cycle', noArt: id !== 'cycle' && !A[id].img, pic: !!A[id].img, bgi: A[id].img ? 'url(' + A[id].img + ')' : '', add: () => this.addApp(id) })), none: s.lib.length === 0
+        apps: (this.libraryMounted ? s.lib : []).map((id) => ({ n: A[id].n, d: A[id].d, g: A[id].g, glow: A[id].glow, art: id === 'cycle', noArt: id !== 'cycle' && !A[id].img, pic: !!A[id].img, bgi: A[id].img ? 'url(' + A[id].img + ')' : '', add: () => this.addApp(id) })), none: s.lib.length === 0
       },
       ap: { t: s.aon ? 'none' : 'scale(.16)', op: s.aon ? 1 : 0, vis: s.aon ? 'visible' : 'hidden', r: s.aon ? '0px' : '60px', ox: org.x, oy: org.y, n: aa.n, d: aa.d, g: aa.g, glow: aa.glow, isSet: aid === 'settings', isPh: aid !== 'settings' },
       closeApp: () => this.setState({ aon: false }),
@@ -2851,11 +3035,6 @@ class Component extends DCLogic {
       rfAllOn: s.rf === 'all' ? 'true' : 'false', rfMissOn: s.rf === 'missed' ? 'true' : 'false',
       rfAll: () => this.setState({ rf: 'all' }), rfMiss: () => this.setState({ rf: 'missed' }),
       rec: recRows, recEmpty: recRows.length === 0,
-      contacts: Object.keys(W).map((k) => ({
-        who: W[k].who, mark: W[k].mark, color: W[k].color, ink: W[k].ink, status: W[k].status, dot: W[k].dot,
-        aria: W[k].who + '，' + W[k].status, callAria: '撥給 ' + W[k].who,
-        open: () => this.setState({ contact: k }), call: () => this.dialOut(k)
-      })),
       cs: {
         op: ck ? 1 : 0, pe: ck ? 'auto' : 'none', t: ck ? 'none' : 'translateY(110%)', vis: ck ? 'visible' : 'hidden',
         who: cw.who, mark: cw.mark, color: cw.color, ink: cw.ink, status: cw.status,
@@ -4017,12 +4196,13 @@ class Component extends DCLogic {
   }
   // ---------- 每秒更新：小人、計時器、白噪音定時、規則 ----------
   csTick(board, live) {
+    const visible=this.homeVisible();
     const now = Date.now(), up = { csNow: now }, R = Object.assign({}, this.state.csRt); let rch = false;
     const au = this.state.csAu || {};
     if (au.nz && au.nzEnd && now >= au.nzEnd) { this.csNzStop(); this.csToast('白噪音定時結束'); }
     (board ? board.items : []).forEach((it) => {
       const rt = R[it.id] || {};
-      if (it.type === 'buddy') {
+      if (visible && it.type === 'buddy') {
         let n = null;
         if (rt.bwu && now > rt.bwu) n = Object.assign({}, rt, { bp: '', bwu: 0 });
         if (!rt.bn || now > rt.bn) {
@@ -4042,7 +4222,8 @@ class Component extends DCLogic {
     });
     if (board && board.items.some((x) => x.type === 'timelab')) this.csTlTick(now);
     if (rch) up.csRt = R;
-    this.setState(up);
+    // A covered board still honours timers, rules and scheduled audio stops.
+    if (rch || visible) this.setState(up);
     if (live && board) this.csRuleTick(board);
   }
   csRuleTick(b) {
@@ -4105,15 +4286,25 @@ class Component extends DCLogic {
     sched(); this._csSeq = setInterval(sched, 70);
   }
   csLvStart() {
+    this._meterWanted=true;
+    this.syncAudioMeter();
+  }
+  syncAudioMeter() {
+    if (!this._meterWanted || !this.homeVisible() || !this.csHomeBoard()) {
+      clearInterval(this._csLvT); this._csLvT=0;
+      return;
+    }
     if (this._csLvT) return;
     this._csLvT = setInterval(() => {
       const an = this._csan; if (!an || !an.getByteFrequencyData) return;
-      const d = new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(d);
+      if (!this.homeVisible() || !this.csHomeBoard()) { this.syncAudioMeter(); return; }
+      if (this._meterBytes?.length!==an.frequencyBinCount) this._meterBytes=new Uint8Array(an.frequencyBinCount);
+      const d=this._meterBytes; an.getByteFrequencyData(d);
       const bars = Array.from(d.slice(1, 25), (x) => +(x / 255).toFixed(2)), lv = bars.reduce((a, b) => a + b, 0) / Math.max(1, bars.length);
       this.setState({ csLv: Math.min(1, lv * 1.6), csBars: bars });
     }, 110);
   }
-  csLvStop() { clearInterval(this._csLvT); this._csLvT = 0; this.setState({ csLv: 0, csBars: [] }); }
+  csLvStop() { this._meterWanted=false; this._meterBytes=null; clearInterval(this._csLvT); this._csLvT = 0; this.setState({ csLv: 0, csBars: [] }); }
   csNzBuf(kind) {
     const C = this._csNzB || (this._csNzB = {}); if (C[kind]) return C[kind];
     const ac = this._csac, sr = ac.sampleRate, len = Math.floor(sr * 6), buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0), R = this.csRnd(this.csHash(kind));
@@ -4159,7 +4350,7 @@ class Component extends DCLogic {
     const ac = this.csAC(); if (!ac) return;
     try { if (ac.state === 'suspended' && ac.resume) ac.resume(); [0, 0.22].forEach((dl) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + dl; o.frequency.value = 880; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.2); }); } catch (e) {}
   }
-  csAudioOff() { this.csSeqStop(); this.csNzStop(true); clearInterval(this._csLvT); this._csLvT = 0; try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {} }
+  csAudioOff() { this._meterWanted=false; this._meterBytes=null; this.csSeqStop(); this.csNzStop(true); clearInterval(this._csLvT); this._csLvT = 0; try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {} }
   // ================= 主畫面 × Component Studio：套用的畫板成為主畫面的頁面 =================
   CS_ROOT = 'hmroot';
   _csInit = (this.state = Object.assign(this.csInitState(), this.state || {}, { csGoHref: 'Components.dc.html', csFl: null, csPar: null }));
@@ -4170,7 +4361,7 @@ class Component extends DCLogic {
       if (this._csK % 3 === 0 && !this._csSv && this.csSync()) setTimeout(() => { const mx = this.state.L.pages.length - 1 + this.csHomeN(); if (this.state.page > mx) this.setState({ page: mx }); }, 0);
       const b = this.csHomeBoard();
       if (b) this.csTick(b, true);
-      else if (this.state.csAu && (this.state.csAu.playing || this.state.csAu.nz) && this._csK % 2 === 0) this.setState({ csNow: Date.now() });
+      else if (this.state.csAu?.nz && this.state.csAu.nzEnd && Date.now()>=this.state.csAu.nzEnd) this.csTick(null,false);
     }, 1000);
   }
   csUnmount() { clearInterval(this._csT); this.csAudioOff(); }

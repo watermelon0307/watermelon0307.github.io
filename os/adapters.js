@@ -30,70 +30,91 @@
     if (/busy|sleep|work|away|忙|睡|上班|上課/.test(busy)) ms += 2200;
     return Math.min(6000, ms);
   }
-  // 已經在後端建立的通話被取消：結束它，並把那則「通話 00:01」紀錄收掉（沒有真的講到話）
-  function endQuiet(callId, characterId) {
-    W.api('/api/calls/' + encodeURIComponent(callId) + '/end', { body: {} }).then(function () {
-      return W.api('/api/conversations');
-    }).then(function (convs) {
-      var conv = (Array.isArray(convs) ? convs : []).filter(function (c) { return c.type === 'direct' && c.members && c.members[0] === characterId; })[0];
-      if (!conv) return null;
-      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=8');
-    }).then(function (rows) {
-      (Array.isArray(rows) ? rows : []).forEach(function (m) {
-        if (m && m.kind === 'call' && m.meta && m.meta.callId === callId) W.api('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' }).catch(function () {});
-      });
-    }).catch(function () {});
-  }
-  /** o：{ ch, show(), hide(), fail(message), open(call, line) }；回傳 { cancel() → 有沒有取消到 } */
-  function ringOut(o) {
-    var R = topRing(), h = null, st = { cancelled: false, call: null, done: false }, t0 = Date.now(), minMs = ringMs(o.ch);
-    try { window.top.YWAudioUnlock && window.top.YWAudioUnlock(); } catch (e) { /* 略過 */ }
-    try { if (R) { R.unlock(); h = R.play('out', o.ch.id); } } catch (e) { h = null; }
-    o.show();
-    // 響鈴中離開這一頁（回主畫面、切到別的 App）：視同掛斷，不要在背景繼續響、幾秒後突然跳出通話
-    var onPark = function () {
-      if (st.done || st.cancelled) return;
-      st.cancelled = true; clearTimeout(postT);
-      if (h) h.stop(false);
-      if (st.call) endQuiet(st.call.id, o.ch.id);
-      try { o.hide(); } catch (e) { /* 略過 */ }
-      window.removeEventListener('wos:park', onPark);
-    };
-    window.addEventListener('wos:park', onPark);
-    // 稍等一下才真的撥：按錯馬上掛斷的話，後端什麼都不會留下
-    var postT = setTimeout(function () {
-      if (st.cancelled) return;
-      W.api('/api/calls', { body: { characterId: o.ch.id } }).then(function (r) {
-        var call = r && r.call ? r.call : r;   // 後端回 { call, line }
-        if (!call || !call.id) throw new Error('對方沒有接通');
-        st.call = call;
-        if (st.cancelled) { endQuiet(call.id, o.ch.id); return; }
-        setTimeout(function () {
-          if (st.cancelled) return;
-          st.done = true; window.removeEventListener('wos:park', onPark);
-          if (h) h.stop(true);
-          o.hide();
-          o.open(call, r && r.line);
-        }, Math.max(0, minMs - (Date.now() - t0)));
-      }).catch(function (e) {
-        if (st.cancelled) return;
-        st.done = true; window.removeEventListener('wos:park', onPark);
-        if (h) h.stop(false);
-        o.hide();
-        o.fail(e && e.message ? e.message : '撥不出去');
-      });
-    }, 700);
-    return {
-      cancel: function () {
-        if (st.done || st.cancelled) return false;
-        st.cancelled = true;
-        clearTimeout(postT);
-        window.removeEventListener('wos:park', onPark);
-        if (h) h.stop(false);
-        if (st.call) endQuiet(st.call.id, o.ch.id);
-        return true;
+  // A call that started in a previous profile must not dispatch new
+  // requests against its replacement, even if the old host ignores abort.
+  const dialing=new Set();
+  const dialScope=LIVE && (W.page==='Home' || W.page==='Main') ? new AbortController() : null;
+  const dialOwner=dialScope && W.draftOwner?.();
+  const canDial=()=>!dialScope || (!dialScope.signal.aborted &&
+    W.isCurrentProfile?.()!==false && dialOwner===W.draftOwner?.());
+  if (dialScope) W.onOwnerChange?.(()=>{
+    dialScope.abort();
+    for (const stop of dialing) stop();
+  });
+  // Unanswered calls can leave a transient call marker. Only clean up the
+  // marker for this exact call and only while its original owner is active.
+  async function endQuiet(callId,characterId) {
+    if (!canDial()) return;
+    const signal=dialScope?.signal;
+    try {
+      await W.api('/api/calls/'+encodeURIComponent(callId)+'/end',{body:{},signal});
+      if (!canDial()) return;
+      const convs=await W.api('/api/conversations',{signal});
+      const conv=Array.isArray(convs) && convs.find(c=>c.type==='direct' && c.members?.[0]===characterId);
+      if (!conv || !canDial()) return;
+      const rows=await W.api('/api/conversations/'+encodeURIComponent(conv.id)+'/messages?limit=8',{signal});
+      if (!canDial() || !Array.isArray(rows)) return;
+      for (const m of rows) {
+        if (!canDial()) return;
+        if (m?.kind==='call' && m.meta?.callId===callId)
+          await W.api('/api/messages/'+encodeURIComponent(m.id),{method:'DELETE',signal});
       }
-    };
+    } catch (err) {
+      if (canDial()) console.warn('[WOS] 未能完成取消通話的清理',err?.status || 'offline');
+    }
+  }
+  function ringOut(o) {
+    if (!canDial()) return null;
+    const R=topRing(),t0=Date.now(),minMs=ringMs(o.ch);
+    let h=null,call=null,closed=false,postTimer,openTimer;
+    function finish(connected) {
+      if (closed) return false;
+      closed=true;
+      clearTimeout(postTimer);
+      clearTimeout(openTimer);
+      dialing.delete(onPark);
+      window.removeEventListener('wos:park',onPark);
+      window.removeEventListener('wos:discard',onPark);
+      try { h?.stop(connected); } catch {}
+      return true;
+    }
+    function cancel() {
+      if (!finish(false)) return false;
+      if (call) endQuiet(call.id,o.ch.id);
+      return true;
+    }
+    function onPark() {
+      if (cancel()) o.hide();
+    }
+    try { window.top.YWAudioUnlock?.(); } catch {}
+    try { if (R) { R.unlock(); h=R.play('out',o.ch.id); } } catch {}
+    dialing.add(onPark);
+    window.addEventListener('wos:park',onPark);
+    window.addEventListener('wos:discard',onPark);
+    o.show();
+    // Keep the original short cancellation window before creating a call.
+    postTimer=setTimeout(async()=>{
+      if (closed) return;
+      if (!canDial()) return onPark();
+      try {
+        const r=await W.api('/api/calls',{body:{characterId:o.ch.id},signal:dialScope?.signal});
+        call=r?.call || r;
+        if (!call?.id) throw new Error('對方沒有接通');
+        if (closed) return endQuiet(call.id,o.ch.id);
+        if (!canDial()) return onPark();
+        openTimer=setTimeout(()=>{
+          if (!canDial()) return onPark();
+          if (!finish(true)) return;
+          o.hide();
+          o.open(call,r?.line);
+        },Math.max(0,minMs-(Date.now()-t0)));
+      } catch (err) {
+        if (!finish(false)) return;
+        o.hide();
+        if (canDial()) o.fail(err?.message || '撥不出去');
+      }
+    },700);
+    return {cancel};
   }
 
   // ---------- 共用 ----------
@@ -356,7 +377,14 @@
         inst.wosMail=mail;
         W.refresh();
       } catch (err) {
-        if (!ctrl.signal.aborted) { pending=true; console.warn('[WOS] home badges',err); }
+        if (!ctrl.signal.aborted && !retired && version===sequence) {
+          pending=true;
+          if (!inst.wosMail) {
+            inst.wosMail={t:'信箱暫時無法更新',s:'開啟信箱重試'};
+            W.refresh();
+          }
+          console.warn('[WOS] home badges',err?.status || 'offline');
+        }
       } finally { if (controller===ctrl) controller=null; }
     }
     function refresh() {
@@ -372,31 +400,39 @@
       if (controller) pending=true;
       clear();
     });
-    window.addEventListener('wos:discard',()=>{ retired=true; clear(); });
-    W.onOwnerChange?.(()=>{
+    function stopHome() {
       retired=true;
       clear();
+      if (dialRing) { dialRing.cancel(); dialRing=null; }
+      realChar=Object.create(null);
+    }
+    window.addEventListener('wos:discard',stopHome);
+    W.onOwnerChange?.(()=>{
+      stopHome();
       if (inst.A?.chat) inst.A.chat.badge=0;
       if (inst.A?.mail) inst.A.mail.badge=0;
       inst.wosMail=null;
-      realChar={};
-      W.refresh();
+      inst.setState({phone:false,contact:null,call:null,rec:[],missed:0});
     });
     refresh();
 
 
     // 電話 App：打給 App 裡的角色時改用 App 本體的真通話（AI 語音）；其他號碼維持原型
-    var realChar = {};
-    W.api('/api/characters?view=phone').then(function (list) {
+    // New shells share the phone book supplied by demo-chars.js. Keep
+    // the fallback for already cached pages that lack the shared adapter.
+    var realChar = Object.create(null);
+    if (!W.homePhone) W.api('/api/characters?view=phone').then(function (list) {
       if (retired || W.isCurrentProfile?.()===false) return;
       // 電話聯絡人換成 App 裡真的角色（os/demo-chars.js 用同一套代號）：每一位都打真通話
-      (Array.isArray(list) ? list : []).forEach(function (c) { if (c && c.id && c.name && c.kind !== 'npc') realChar[slotKey(c)] = c; });
+      (Array.isArray(list) ? list : []).forEach(function (c) { if (c && c.id && c.name && c.kind !== 'npc') realChar[slotKey(c)] ||= c; });
     }).catch(function () {});
     var origDial = inst.dialOut, dialRing = null;
     if (typeof origDial === 'function') {
       // 響鈴畫面用電話 App 原本的「正在撥號」；響完才接到真通話
       inst.dialOut = function (k, num, video) {
-        var ch = k && realChar[k];
+        if (retired || W.isCurrentProfile?.()===false) return;
+        var ch = k && (W.homePhone ? inst.wosPhone?.rows.get(k) : realChar[k]);
+        if (k && W.homePhone && !ch) { W.toast('請重新選擇聯絡人'); return; }
         if (!ch) return origDial.call(inst, k, num, video);
         if (inst.state.call) return;
         dialRing = ringOut({
@@ -437,8 +473,12 @@
     }
     var duoData = null, duoVersion=0, ended=false, duoDirty=true, pairRequest=null;
     function bondTitle(ch) { try { var b = JSON.parse(localStorage.getItem('warmth.bond.' + ch.id) || 'null'); return b && b.t ? String(b.t) : ''; } catch (e) { return ''; } }
-    const updateDuo = debounce(function () {
-      if (!homeVisible() || !duoDirty || ended || W.isCurrentProfile?.()===false) return;
+    let installed=false, pairScripts;
+    const updateDuo = debounce(async function () {
+      if (!installed || !homeVisible() || !duoDirty || ended || W.isCurrentProfile?.()===false) return;
+      if (!pairScripts) pairScripts=Promise.all([loadScript('together.js'),loadScript('me-avatar.js'),loadScript('duo-cfg.js')]);
+      await pairScripts;
+      if (!installed || !homeVisible() || !duoDirty || ended || W.isCurrentProfile?.()===false) return;
       duoDirty=false;
       const rev=++duoVersion;
       const request=pairRequest=new AbortController();
@@ -481,7 +521,7 @@
       if (ended) return;
       pauseDuo();
       duoDirty=true;
-      if (homeVisible()) updateDuo();
+      if (installed && homeVisible()) updateDuo();
     }
     homeLifetime(()=>{if (duoDirty) refresh();},pauseDuo);
     // 主卡設定：點兩個頭像或在編輯小組件時打開（os/duo-cfg.js）；改了馬上重畫
@@ -509,7 +549,20 @@
         if (window.WarmthTogether) window.WarmthTogether.open({ id: id, name: name, done: function () { W.refresh(); } });
       });
     };
-    Promise.all([loadScript('together.js'), loadScript('me-avatar.js'), loadScript('duo-cfg.js')]).then(function () { refresh(); });
+    // An older cached Home has no widget lifecycle hook. Keep its eager path.
+    inst.wosSyncPair=function () {
+      if (ended) return;
+      const needs=typeof inst.needsPair!=='function' || inst.needsPair();
+      if (needs===installed) return;
+      installed=needs;
+      if (installed) refresh();
+      else {
+        pauseDuo();
+        duoVersion++; duoDirty=true; duoData=null; affCh=null;
+        inst.wosDuo=null; inst.wosAff=null;
+      }
+    };
+    inst.wosSyncPair();
     W.on(function (ev) {
       if (ev?.type==='message' || (ev?.type==='refresh' && (!ev.scope || /^(all$|conversations?($|:)|characters?($|:)|profile$|user$)/.test(ev.scope)))) refresh();
     });
@@ -521,7 +574,7 @@
     // 聊天頁在別的畫面改了好感、在一起的日期、你的頭像：同一個網域的 localStorage 會通知這一頁
     window.addEventListener('storage', function (e) {
       if (affCh && e.key === 'warmth.aff.' + affCh.id) { setAff(); W.refresh(); }
-      else if (e.key && e.key.indexOf('warmth.together.') === 0) W.refresh();
+      else if (installed && e.key && e.key.indexOf('warmth.together.') === 0) W.refresh();
       else if (e.key === 'warmth.home.duo.cfg' || e.key === 'warmth.local.meav.at' || e.key === null) refresh();
     });
   });

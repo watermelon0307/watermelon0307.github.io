@@ -30,7 +30,7 @@
   function colorsOf(ch) { var h = hashHue(ch.name + ch.id); return { bg: hex(h, 34, 62), ink: hex(h, 40, 14), tint: 'hsla(' + h + ',40%,62%,.45)' }; }
   var cache = null;
   function chars() {
-    if (!cache) cache = W.api(W.page==='Home' ? '/api/characters?view=contacts' : '/api/characters').then(function (l) {
+    if (!cache) cache = W.api('/api/characters').then(function (l) {
       var seen = {};
       return (Array.isArray(l) ? l : []).filter(function (c) {
         if (!c || !c.id || !c.name || c.kind === 'npc') return false;
@@ -65,34 +65,92 @@
   // ============================================================
   // 主畫面：電話（聯絡人、通話紀錄）、「大家在做什麼」「TA 的心情」小組件、桌面朋友圈小組件的名字
   // ============================================================
+  // The phone book and the dialer must share one exact role ID, including
+  // when two roles have identical names or the same shortened slot.
+  if (W.page==='Home' && W.live) W.homePhone=true;
   W.adapt('Home', function (inst) {
     if (!W.live || !inst || !inst.WHO || inst.__demoChars) return;
     inst.__demoChars = true;
-    var base = inst.WHO, T = {};
-    TPL3.forEach(function (k) { if (base[k]) T[k] = Object.assign({}, base[k]); });
-    var first = true;
-    function apply() {
-      chars().then(function (list) {
-        if (!list) return;
-        var keys = {};
-        list.forEach(function (ch, i) {
-          var k = keyOf(ch), c = colorsOf(ch); keys[k] = 1;
-          base[k] = T[k] ? Object.assign({}, T[k], { who: ch.name }) : { who: ch.name, mark: lastChar(ch.name), color: c.bg, ink: c.ink, tint: c.tint, status: '在線', dot: 'var(--wk-ok)' };
-          if (inst.CTN) inst.CTN[k] = [ch.name, base[k].mark, base[k].color, base[k].ink];
-          if (inst.CSCTN) inst.CSCTN[k] = [ch.name, base[k].mark, base[k].color];
-        });
-        Object.keys(base).forEach(function (k) { if (!keys[k]) delete base[k]; });
-        // 桌面朋友圈小組件讀的是朋友圈存的動態：朋友圈那邊的代號（玄 xuan、喬安 qiao）也對上名字
-        if (inst.CSCTN) list.forEach(function (ch) { var mk = ch.name === '玄' ? 'xuan' : ch.name === '喬安' ? 'qiao' : ''; if (mk) inst.CSCTN[mk] = [ch.name, lastChar(ch.name), base[keyOf(ch)].color]; });
-        // 示範的通話紀錄（設計稿寫的五通）第一次就拿掉；之後只留還在的人
-        var rec = (inst.state.rec || []).filter(function (r) { return !(first && r.id <= 5) && (!r.k || keys[r.k]); });
-        first = false;
-        var st = { rec: rec };
-        if (inst.state.contact && !keys[inst.state.contact]) st.contact = null;
-        inst.setState(st);
-      });
+    const templates=inst.WHO, book=inst.wosPhone={
+      rows:new Map(), status:'loading', retry:load, revision:0
+    };
+    let active=null, stopped=false;
+    function valid() { return !stopped && W.isCurrentProfile?.()!==false; }
+    function replace(list,status) {
+      const previous=book.rows, slots=new Map(), rows=new Map(), people=Object.create(null);
+      for (const [key,ch] of previous) slots.set(ch.id,key);
+      const unique=new Map();
+      for (const ch of list) {
+        if (!ch?.id || !ch.name || ch.kind==='npc' || unique.has(ch.id)) continue;
+        unique.set(ch.id,ch);
+      }
+      // Keep surviving slots stable on rename and reorder. Do not attach
+      // an old call or an open contact sheet to a new owner of the slot.
+      const reserved=new Set([...unique.keys()].map(id=>slots.get(id)).filter(Boolean));
+      for (const ch of unique.values()) {
+        let k=slots.get(ch.id);
+        if (!k) {
+          k=Object.hasOwn(SLOT,ch.name) ? SLOT[ch.name] : 'c'+String(ch.id).replace(/[^\w]/g,'').slice(-12);
+          if (reserved.has(k) || rows.has(k)) k='phone:'+ch.id;
+        }
+        rows.set(k,ch);
+        const color=colorsOf(ch);
+        const t=Object.hasOwn(templates,k) ? templates[k] : {};
+        const presence=typeof ch.presence==='string' ? ch.presence.trim() : '';
+        const person=people[k]={...t, who:ch.name, mark:t.mark || lastChar(ch.name),
+          color:t.color || color.bg, ink:t.ink || color.ink, tint:t.tint || color.tint,
+          status:presence || '餘溫角色',dot:presence ? (/離線|忙碌|offline|busy/i.test(presence)?'var(--wk-line-2)':'var(--wk-ok)') : 'var(--wk-ink-3)'};
+        if (inst.CTN) inst.CTN[k]=[ch.name,person.mark,person.color,person.ink];
+        if (inst.CSCTN) {
+          const label=inst.CSCTN[k]=[ch.name,person.mark,person.color];
+          if (ch.name==='玄') inst.CSCTN.xuan=label;
+          if (ch.name==='喬安') inst.CSCTN.qiao=label;
+        }
+      }
+      for (const key of previous.keys()) if (!rows.has(key)) {
+        if (inst.CTN) delete inst.CTN[key];
+        if (inst.CSCTN) delete inst.CSCTN[key];
+      }
+      const same=k=>!k || rows.has(k) && rows.get(k).id===previous.get(k)?.id;
+      const rec=inst.state.rec.filter(r=>r.id>5 && same(r.k));
+      if (!same(inst.state.contact)) inst.setState({contact:null});
+      book.rows=rows;
+      book.status=status;
+      book.revision++;
+      inst.WHO=people;
+      inst.setState({rec});
     }
-    apply(); refreshOn(apply);
+    async function load() {
+      if (!valid()) return;
+      active?.abort();
+      const ctrl=active=new AbortController();
+      if (book.status==='error') { book.status='loading'; W.refresh(); }
+      try {
+        const list=await W.api('/api/characters?view=phone',{signal:ctrl.signal});
+        if (active!==ctrl || !valid()) return;
+        if (!Array.isArray(list)) throw new Error('聯絡人格式錯誤');
+        replace(list,'ready');
+      } catch (err) {
+        if (active!==ctrl || !valid() || ctrl.signal.aborted) return;
+        // A failed read must not discard prior contacts or a valid call log.
+        book.status='error';
+        W.refresh();
+      } finally {
+        if (active===ctrl) active=null;
+      }
+    }
+    function stop() {
+      if (stopped) return;
+      stopped=true; active?.abort(); active=null;
+      replace([],'closed');
+    }
+    W.onOwnerChange?.(stop);
+    window.addEventListener('wos:discard',stop,{once:true});
+    W.on(ev=>{
+      if (ev?.type==='refresh' && (!ev.scope || /^(all$|characters?($|:))/.test(ev.scope))) load();
+    });
+    inst.WHO=Object.create(null);
+    load();
   });
 
   // ============================================================

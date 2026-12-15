@@ -18,10 +18,18 @@ function trackLocalReads({debug,phases}) {
       }).observe({type:'longtask',buffered:true});
     }
     const ready=()=>!!window.WarmthOS?.homeReady;
-    const mark=()=>{
-      if (ready()) times.home=now();
-      else if (performance.now()<60000) requestAnimationFrame(mark);
-    };
+    times.probe=now();
+    function mark() {
+      const t=now(), root=document.getElementById('root');
+      if(!times.mount && root?.childElementCount)times.mount=t;
+      if(!times.entry && root?.childElementCount && !root.querySelector('.cy-boot, .ui-boot, .yid-gate') && window.EventSource)times.entry=t;
+      if(!times.island && document.getElementById('wos-island'))times.island=t;
+      if(!times.shell && window.WarmthOS?.visible)times.shell=t;
+      if(!times.home && ready())times.home=t;
+      if(!times.window && document.querySelector('.wos-win iframe[src*="Home.dc"]'))times.window=t;
+      if(!times.uncover && !document.documentElement.classList.contains('wos-boot') && times.window)times.uncover=t;
+      if((!times.home||!times.uncover||!times.island) && t<60000)requestAnimationFrame(mark);
+    }
     requestAnimationFrame(mark);
     attach=()=>{
       const db=window.YWVecMemApp?.db, sql=db?.raw?.db;
@@ -106,6 +114,25 @@ async function reload(p,n){
     if(phases){
       phases.dom=Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd);
       phases.captured=Math.round(performance.now());
+      const res=performance.getEntriesByType('resource');
+      const named=(perf,name)=>perf.getEntriesByType('resource').find(r=>r.name.split(/[?#]/)[0].endsWith('/'+name));
+      const capture=r=>r && ({
+        start:Math.round(r.startTime),response:Math.round(r.responseStart),end:Math.round(r.responseEnd),
+        wire:r.transferSize,body:r.decodedBodySize
+      });
+      const stats=window.WarmthFluid?.snapshot?.()||{};
+      phases.network={script:capture(named(performance,'index.app.js')),wasm:capture(named(performance,'yw-sqlite.wasm')),
+        shell:capture(named(performance,'warmth-os.js')),resources:res.length,
+        scripts:res.filter(r=>r.initiatorType==='script').length,
+        wire:res.reduce((sum,r)=>sum+r.transferSize,0)};
+      phases.catalog=stats.catalog;
+      phases.paint=Object.fromEntries(performance.getEntriesByType('paint').map(p=>[p.name,Math.round(p.startTime)]));
+      const h=document.querySelector('.wos-win.ready iframe[src*="Home.dc"]')?.contentWindow?.performance;
+      if(h){
+        const nav=h.getEntriesByType('navigation')[0];
+        phases.frame={start:Math.round(h.timeOrigin-performance.timeOrigin),response:Math.round(nav.responseEnd),
+          dom:Math.round(nav.domContentLoadedEventEnd),load:Math.round(nav.loadEventEnd),scripts:h.getEntriesByType('resource').filter(r=>r.initiatorType==='script').length};
+      }
     }
     return {visible,calls:{...startupCounts},...(phases?{phases}:{})};
   },{visible,n});

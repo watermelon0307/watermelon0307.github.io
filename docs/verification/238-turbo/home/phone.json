@@ -1,0 +1,75 @@
+{
+  "previous": "c60d6fb8d1c3c8eda00495a761a3cc539dd05db6",
+  "chromium": "156.0.8078.79",
+  "viewport": [
+    390,
+    844
+  ],
+  "fixture": "Disposable profile on loopback, synthetic account, no service worker.",
+  "test": "tools/perf-test/home-phone.e2e.mjs",
+  "baselineFlag": "PHONE_BASELINE=1",
+  "notes": "500 characters, including a shared numeric suffix and duplicate names. Local call receipts, no real calls or billing. The baseline triggers a DOM click to bypass the clipped list. The new list is exercised with real browser clicks.",
+  "before": {
+    "queries": {
+      "phone": 1,
+      "contacts": 1,
+      "labels": 1
+    },
+    "nodes": 7745,
+    "hidden": 499,
+    "contacts": 499,
+    "openRows": 499,
+    "called": [
+      "bb012345678901"
+    ],
+    "errors": []
+  },
+  "after": {
+    "queries": {
+      "phone": 1,
+      "labels": 1
+    },
+    "nodes": 957,
+    "hidden": 0,
+    "contacts": 500,
+    "openRows": 18,
+    "scroll": {
+      "max": 18,
+      "min": 11,
+      "renders": 0,
+      "bottom": "499",
+      "top": 33580
+    },
+    "stale": {
+      "cancelled": true,
+      "count": 499,
+      "duplicate": false
+    },
+    "recovered": true,
+    "cancelledReads": {
+      "stopped": [
+        true,
+        true
+      ],
+      "log": [
+        "dial1",
+        "end1",
+        "conversations",
+        "messages",
+        "remove:transient",
+        "dial2",
+        "end2",
+        "conversations",
+        "dial3"
+      ]
+    },
+    "ownerCleared": true,
+    "called": [
+      "aa012345678901",
+      "bb012345678901",
+      "phone_3",
+      "bb012345678901"
+    ],
+    "errors": []
+  }
+}

@@ -31,8 +31,12 @@
         return {};
       };
       const labels=read();
+      let changed=false;
       for(const [id,name] of Object.entries(labels)){
-        if(Object.hasOwn(inst.A,id)&&typeof name==='string'&&name.trim())inst.A[id].n=name.slice(0,20);
+        if(Object.hasOwn(inst.A,id)&&typeof name==='string'&&name.trim()&&inst.A[id].n!==name.slice(0,20)){
+          inst.A[id].n=name.slice(0,20);
+          changed=true;
+        }
       }
       // 改過的名稱也告訴外殼：視窗標題、最近使用、拖曳列跟主畫面同一個名字（來源仍只有 warmth.home.labels.v1）
       const publish=()=>{
@@ -45,7 +49,7 @@
         try{window.parent!==window&&window.parent.WarmthOS?.setAppNames?.(map);}catch{}
       };
       publish();
-      inst.setState({});
+      if(changed)inst.setState({});
       const original=inst.longPress;
       inst.longPress=function(){
         if(!this.state.edit&&this.g?.wid)return;

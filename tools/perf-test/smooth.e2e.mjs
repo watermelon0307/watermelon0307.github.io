@@ -40,6 +40,37 @@ try {
   await sleep(400);
   const tpl = await probe.evaluate(() => ({ html: document.querySelector('x-dc').innerHTML, cap: document.getElementById('tplCap').className, wb: document.getElementById('tplWb').childElementCount }));
   assert.equal(tpl.html, before, '樣板原稿被改了：' + JSON.stringify(tpl));
+  await probe.evaluate(()=>{
+    const box=window.hiddenBox=document.createElement('div');
+    box.hidden=true;
+    box.dataset.wkCapsule='constructor';
+    box.innerHTML='<button class="on">甲</button><button>乙</button>';
+    document.body.appendChild(box);
+    WKMotion.scan();
+  });
+  await probe.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await probe.evaluate(()=>!!hiddenBox.__wkcap),false);
+  await probe.evaluate(()=>{ hiddenBox.hidden=false; });
+  await probe.waitForFunction(()=>hiddenBox.querySelector('.wk-cap-cur') && !!hiddenBox.__wkcap);
+  assert.deepEqual(await probe.evaluate(()=>{
+    const first=hiddenBox.__wkcap;
+    hiddenBox.remove();
+    WKMotion.scan();
+    const cleaned=!hiddenBox.__wkcap && !hiddenBox.querySelector('.wk-cap,.wk-cap-cur');
+    document.body.appendChild(hiddenBox);
+    WKMotion.scan();
+    const original=document.querySelector('#tplCap');
+    return {cleaned,manual:WKMotion.capsule(hiddenBox),fresh:first!==hiddenBox.__wkcap,
+      template:WKMotion.capsule(original)};
+  }),{cleaned:true,manual:true,fresh:true,template:false});
+  await probe.evaluate(()=>{
+    const buttons=hiddenBox.querySelectorAll('button');
+    buttons[0].classList.remove('on');
+    buttons[1].classList.add('on');
+  });
+  await probe.waitForFunction(()=>hiddenBox.querySelector('.wk-cap-cur')?.textContent==='乙');
+  assert.equal(await probe.evaluate(()=>hiddenBox.querySelectorAll('.wk-cap').length),1);
+  assert.equal(await probe.evaluate(()=>document.querySelector('x-dc').innerHTML),before);
   await probe.close();
   console.log('樣板原稿沒被動到（膠囊和天氣瓶只裝在畫出來的那一份上）');
 

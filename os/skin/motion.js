@@ -13,7 +13,7 @@
   var W = window, D = document, DE = D.documentElement;
   if (W.WKMotion) return;
   var ON = '.on,.active,.sel,.cur,.is-on,.is-active,[aria-selected="true"],[aria-checked="true"],[aria-pressed="true"],[aria-current]:not([aria-current="false"])';
-  var boxes = [], memo = {}, scanT = 0, mq = null, reduce = false;
+  var boxes = [], memo = new Map(), scanT = 0, mq = null, reduce = false;
   try { mq = W.matchMedia('(prefers-reduced-motion: reduce)'); reduce = mq.matches; if (mq.addEventListener) mq.addEventListener('change', function () { reduce = mq.matches; }); } catch (e) { /* 舊瀏覽器 */ }
   function calm() { return reduce || DE.classList.contains('wk-lite'); }
   function raf(fn) { return (W.requestAnimationFrame || function (f) { return setTimeout(function () { f(Date.now()); }, 16); })(fn); }
@@ -49,7 +49,7 @@
   }
   function tick(b, now) {
     b.raf = 0;
-    if (!b.c.isConnected) return;
+    if (!b.c.isConnected || b.c.__wkcap!==b) return;
     var dt = clamp((now - b.t) / 1000, 0.001, 0.034); b.t = now;
     var n = dt > 0.018 ? 2 : 1, h = dt / n, i, j, go = false;
     for (j = 0; j < n; j++) for (i = 0; i < 4; i++) {
@@ -73,7 +73,7 @@
     if (!b.raf) { b.t = (W.performance && performance.now ? performance.now() : Date.now()); b.raf = raf(function (t) { tick(b, t); }); }
   }
   function sync(b, instant) {
-    if (!b.c.isConnected) return;
+    if (!b.c.isConnected || b.c.__wkcap!==b) return;
     if (b.ind.parentNode !== b.c) { try { b.c.appendChild(b.ind); } catch (e) { return; } }   // 容器裡面被重畫了：膠囊放回去
     var act = activeOf(b);
     if (b.cur && b.cur !== act) b.cur.classList.remove('wk-cap-cur');
@@ -92,9 +92,27 @@
       if (!same || b.nudged) aim(b, tg);
     }
     b.nudged = false;
-    if (b.key) memo[b.key] = tg.slice();
+    if (b.key) {
+      memo.delete(b.key);
+      memo.set(b.key,tg.slice());
+      if (memo.size>96) memo.delete(memo.keys().next().value);
+    }
   }
+  // Hidden dialogs and off-screen widget editors often contain several
+  // switch groups. Wait for first visibility before measuring their boxes.
+  var pending = new Set();
+  var firstView = W.IntersectionObserver && new W.IntersectionObserver(function (items) {
+    items.forEach(function (entry) {
+      var c=entry.target;
+      if (!entry.isIntersecting || !pending.has(c)) return;
+      firstView.unobserve(c);
+      pending.delete(c);
+      if (c.isConnected && !c.closest('x-dc')) make(c);
+    });
+  });
   function make(c) {
+    if (!c || c.closest('x-dc')) return;
+    if (firstView && pending.delete(c)) firstView.unobserve(c);
     if (c.__wkcap) return c.__wkcap;
     var ind = D.createElement('i'); ind.className = 'wk-cap'; ind.setAttribute('aria-hidden', 'true');
     var b = { c: c, ind: ind, key: c.getAttribute('data-wk-capsule') || '', sel: c.getAttribute('data-wk-capsule-on') || ON,
@@ -105,10 +123,12 @@
     c.classList.add('wk-capbox');
     c.appendChild(ind);
     // 容器之前被整個重畫過：先放在舊位置，再流到新的
-    var old = b.key && memo[b.key];
+    var old = b.key && memo.get(b.key);
     if (old && !calm()) { b.has = true; b.p = old.slice(); b.tg = old.slice(); b.st = old.slice(); paint(b); }
     try {
-      b.mo = new MutationObserver(function () { if (!b.syncQ) { b.syncQ = true; raf(function () { b.syncQ = false; sync(b); }); } });
+      b.mo = new MutationObserver(function () {
+        if (!b.syncQ) b.syncQ=raf(function () { b.syncQ=0; sync(b); });
+      });
       b.mo.observe(c, { attributes: true, attributeFilter: ['class', 'aria-selected', 'aria-checked', 'aria-current', 'aria-pressed', 'hidden'], childList: true, subtree: true });
     } catch (e) { /* 略過 */ }
     try { if (W.ResizeObserver) { b.ro = new ResizeObserver(function () { sync(b, !b.moving); }); b.ro.observe(c); } } catch (e) { /* 略過 */ }
@@ -117,14 +137,29 @@
     return b;
   }
   function scan() {
+    clearTimeout(scanT);
     scanT = 0;
     for (var i = boxes.length - 1; i >= 0; i--) if (!boxes[i].c.isConnected) {
       var x = boxes[i]; try { x.mo && x.mo.disconnect(); x.ro && x.ro.disconnect(); } catch (e) { /* 略過 */ }
+      if (x.raf) (W.cancelAnimationFrame || W.clearTimeout).call(W,x.raf);
+      if (x.syncQ) (W.cancelAnimationFrame || W.clearTimeout).call(W,x.syncQ);
+      if (x.cur) x.cur.classList.remove('wk-cap-cur');
+      x.c.classList.remove('wk-capbox');
+      x.ind.remove();
+      delete x.c.__wkcap;
       boxes.splice(i, 1);
     }
+    pending.forEach(function (c) {
+      if (!c.isConnected || !c.hasAttribute('data-wk-capsule')) { firstView.unobserve(c); pending.delete(c); }
+    });
     var list = D.querySelectorAll('[data-wk-capsule]');
     // <x-dc> 裡的是頁面樣板的原稿、還沒畫出來：不能動（慢的裝置上會搶在樣板被讀走之前改到它，之後整頁要重新編譯、重畫一次）
-    for (var j = 0; j < list.length; j++) if (!list[j].__wkcap && !list[j].closest('x-dc')) make(list[j]);
+    for (var j=0;j<list.length;j++) {
+      var c=list[j];
+      if (c.__wkcap || pending.has(c) || c.closest('x-dc')) continue;
+      if (!firstView) make(c);
+      else { pending.add(c); firstView.observe(c); }
+    }
   }
   function later() { if (!scanT) scanT = setTimeout(scan, 90); }
 

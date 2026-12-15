@@ -37678,12 +37678,17 @@ function ywVisitTick(e) {
   if (ywVisitCur || now - ywVisitAutoAt < 3e5) return;
   if (ywVisitAutoAt = now, globalThis.document && globalThis.document.visibilityState !== "visible") return;
   const t = e.now().getTime(), hr = e.now().getHours();
-  if (hr < 8 || hr >= 23) return;
+  if (hr < 8 || hr >= 23 || ywInitMode(e)==="none") return;
   const lastU = e.db.get("SELECT MAX(created_at) t FROM messages WHERE sender = 'user' AND deleted_at IS NULL")?.t ?? 0;
   if (t - lastU < 3 * 6e4) return;
   const GAP = { low: 20 * 36e5, mid: 5 * 36e5 }, CH = { low: 0.04, mid: 0.12 };
-  for (const c of En(e.db)) {
-    const fq = ywVisitCfg(c).freq;
+  // A role without any saved friends can never initiate a visit. Preserve
+  // the roster order and all subsequent permission and schedule checks.
+  const visitors=e.db.all(`SELECT * FROM characters WHERE kind <> 'npc'
+    AND CASE WHEN json_valid(data) THEN json_array_length(data,'$.visit.friends') END > 0
+    ORDER BY pinned DESC, kind = 'official', created_at`);
+  for (const row of visitors) {
+    const c=Q7(row), fq = ywVisitCfg(c).freq;
     if (!GAP[fq] || !ywRelOf(e, c).proactive || ywInitOff(e, c) || t - Number(e.db.getSetting(`visitLast:${c.id}`, 0) || 0) < GAP[fq] || !ywVisitAllowed(e, c, true).length) continue;
     if (e.rand() < CH[fq]) {
       ywVisitGo(e, c.id, "auto").catch((x) => console.error("[visit]", x));

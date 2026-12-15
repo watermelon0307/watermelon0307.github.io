@@ -1,0 +1,160 @@
+{
+  "previous": "c60d6fb8d1c3c8eda00495a761a3cc539dd05db6",
+  "chromium": "156.0.8078.79",
+  "viewport": [
+    390,
+    844
+  ],
+  "fixture": "Disposable profile on loopback, synthetic account, no service worker.",
+  "test": "tools/perf-test/home-clock.e2e.mjs",
+  "baselineFlag": "HOME_BASELINE=1",
+  "notes": "Real timer, synthetic audio using OfflineAudioContext and local pair responses. A minute boundary can fall in a 6.2 second sample.",
+  "before": {
+    "flags": [
+      "wx",
+      "bottle",
+      "mail"
+    ],
+    "renders": 6,
+    "updates": [
+      407,
+      1271,
+      2271,
+      3271,
+      4271,
+      5361
+    ],
+    "duration": 6200,
+    "scripts": [
+      "together.js",
+      "me-avatar.js",
+      "duo-cfg.js"
+    ],
+    "nodes": 1259,
+    "items": 22,
+    "meter": {
+      "visible": 6,
+      "covered": 7,
+      "changed": true,
+      "coveredTimer": true,
+      "resumed": 6,
+      "offPage": 4,
+      "allocations": 23,
+      "expired": true,
+      "stopped": true
+    },
+    "errors": []
+  },
+  "after": {
+    "flags": [
+      "wx",
+      "bottle",
+      "mail"
+    ],
+    "renders": 0,
+    "updates": [],
+    "duration": 6201,
+    "scripts": [],
+    "nodes": 958,
+    "items": 0,
+    "tick": {
+      "minuteBefore": 0,
+      "minute": 60000,
+      "analog": 1000,
+      "clockFrames": [
+        [
+          5,
+          "00"
+        ],
+        [
+          19,
+          "02"
+        ]
+      ],
+      "seconds": 2000,
+      "sShown": "02",
+      "noSeconds": 0,
+      "sms": 4000,
+      "status": 6000,
+      "missed": 1000,
+      "player": 1000,
+      "covered": 0,
+      "resumed": true,
+      "live": 3
+    },
+    "pair": {
+      "requests": 2,
+      "publicName": "日光",
+      "aborted": true
+    },
+    "meter": {
+      "visible": 6,
+      "covered": 0,
+      "changed": false,
+      "coveredTimer": false,
+      "resumed": 6,
+      "offPage": 0,
+      "allocations": 2,
+      "expired": true,
+      "stopped": true
+    },
+    "errors": []
+  },
+  "earlierCandidate": {
+    "flags": [
+      "wx",
+      "bottle",
+      "mail"
+    ],
+    "renders": 1,
+    "updates": [
+      1422
+    ],
+    "duration": 6205,
+    "scripts": [],
+    "nodes": 958,
+    "items": 0,
+    "tick": {
+      "minuteBefore": 0,
+      "minute": 60000,
+      "analog": 1000,
+      "clockFrames": [
+        [
+          6,
+          "00"
+        ],
+        [
+          20,
+          "02"
+        ]
+      ],
+      "seconds": 2000,
+      "sShown": "02",
+      "noSeconds": 0,
+      "sms": 4000,
+      "status": 6000,
+      "missed": 1000,
+      "player": 1000,
+      "covered": 0,
+      "resumed": true,
+      "live": 3
+    },
+    "pair": {
+      "requests": 2,
+      "publicName": "日光",
+      "aborted": true
+    },
+    "meter": {
+      "visible": 6,
+      "covered": 0,
+      "changed": false,
+      "coveredTimer": false,
+      "resumed": 6,
+      "offPage": 0,
+      "allocations": 2,
+      "expired": true,
+      "stopped": true
+    },
+    "errors": []
+  }
+}

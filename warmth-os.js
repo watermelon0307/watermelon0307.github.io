@@ -2546,15 +2546,36 @@
   }
   const appReady = () => !document.querySelector(".cy-boot, .ui-boot, .yid-gate") && !!document.getElementById("root")?.children.length && !!window.EventSource;
 
+  // React can replace the loading or login view just after a timer poll.
+  // Watch only while waiting. The timer also covers a late EventSource.
+  let bootTimer, bootObserver;
+  function waitForApp(ms) {
+    clearTimeout(bootTimer);
+    bootObserver?.disconnect();
+    const root=document.getElementById('root');
+    if (root && window.MutationObserver) {
+      bootObserver=new MutationObserver(()=>{
+        if (!appReady()) return;
+        bootObserver.disconnect();
+        clearTimeout(bootTimer);
+        bootTimer=setTimeout(boot,0);
+      });
+      bootObserver.observe(root,{childList:true,subtree:true});
+    }
+    bootTimer=setTimeout(boot,ms);
+  }
   async function boot() {
+    bootObserver?.disconnect();
+    bootObserver=null;
+    clearTimeout(bootTimer);
     if (booted) return;
     cover();
     writeMode();
-    if (document.querySelector(".yid-gate")) { uncover(); setTimeout(boot, 700); return; }   // 先登入
+    if (document.querySelector(".yid-gate")) { uncover(); waitForApp(700); return; }   // 先登入
     // 舊介面的開場動畫在遮罩底下看不到，直接跳過
     const intro = document.querySelector(".cy-boot, .ui-boot");
     if (intro) { try { intro.click(); } catch { /* 略過 */ } }
-    if (!appReady()) { setTimeout(boot, 250); return; }
+    if (!appReady()) { waitForApp(250); return; }
     booted = true;
     build();
     IDN.boot();   // 多重身分：對一次身分清單；新身分第一次打開時把身分資料帶進「關於你」
@@ -3502,6 +3523,6 @@
   })();
 
   cover();
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 60), { once: true });
-  else setTimeout(boot, 60);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  else setTimeout(boot, 0);
 })();

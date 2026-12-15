@@ -518,7 +518,10 @@
   }
   function findRoot() {
     if (root && root.isConnected) return root;
-    var all = document.body ? document.body.querySelectorAll('div') : [];
+    // Explicit DC roots can be fitted before measuring. Keep the original
+    // size-based lookup for documents without a root marker.
+    root=PAGE==='Home' ? document.querySelector('#dc-root > .sc-host > div[data-wos-root="Home"]') : null;
+    var all = !root && document.body ? document.body.querySelectorAll('div') : [];
     for (var i = 0; i < all.length && i < 400; i++) {
       var el = all[i];
       if (el.offsetWidth === DESIGN_W && el.offsetHeight === DESIGN_H) { root = el; break; }

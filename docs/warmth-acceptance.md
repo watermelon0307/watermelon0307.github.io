@@ -36,7 +36,7 @@
 | 01　載入萬則聊天 | 已驗證 | [同一資料集的聊天測量](verification/238-turbo/paired/chat1-after.json)與[讀取更舊訊息](../tools/perf-test/older.e2e.mjs)。 |
 | 02　五位角色生成中持續輸入 | 部分驗證 | 以[五人工作排程](../tools/perf-test/group.mjs)驗證回覆、順序和取消。並行上限見[實測](verification/238-turbo/group-after.json)，未同時使用五條付費串流。 |
 | 03　長文生成中快速捲動 | 部分驗證 | [文字串流和捲動](../tools/perf-test/stream.mjs)可重現，仍需跨裝置連續手勢及長文的幀時間分布。 |
-| 04　快速切換 20 次聊天室 | 部分驗證 | [重開同一個聊天視窗 100 次](verification/238-turbo/reopens/parked-chat.json)已量測。仍需快速輪替不同角色並核對草稿和閱讀位置。 |
+| 04　快速切換 20 次聊天室 | 部分驗證 | [20 間對話切換](../tools/perf-test/inbox.mjs)已測快取上限、失敗重送與延遲回應隔離，見[測試結果](verification/238-turbo/home/checks.json)。另有[重開視窗 100 次](verification/238-turbo/reopens/parked-chat.json)。仍需逐間核對草稿和閱讀位置。 |
 | 05　斷線後恢復聊天 | 部分驗證 | [待送佇列](../tools/cloud-save-test/chat-queue.test.mjs)和[離線行為](../tools/check/offline.test.mjs)可重現，需補網路切換實測。 |
 | 06　連續切換九套主題 | 已驗證 | [實際點擊與三個寬度](verification/238-turbo/themes/interaction-timings.json)涵蓋 108 次操作。 |
 | 07　同時五個視窗 | 部分驗證 | [多視窗與桌面](../tools/perf-test/windows.e2e.mjs)已有操作測試，需固定五個同時可見視窗驗證各自更新範圍。 |
