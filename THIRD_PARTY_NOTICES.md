@@ -814,3 +814,21 @@ R·C 原作，好傳動畫製作。[嗶哩嗶哩第一季](https://www.bilibili.
 | 莫日根 | /avatars/tianbao-morigen.jpg | [B 站動畫第一季第 7 集](https://i0.hdslb.com/bfs/archive/51fee378f195aaa993ba335a79959b21263363c3.jpg) |
 | 陸許 | /avatars/tianbao-luxu.jpg | [B 站動畫第二季第 10 集](https://i0.hdslb.com/bfs/archive/a6678503ec51d8afe373a25c6a9fb9817a61699f.jpg) |
 | 裘永思 | /avatars/tianbao-yongsi.jpg | [B 站動畫第一季第 8 集](https://i0.hdslb.com/bfs/archive/838ef78f9713ed003c1ea7d58eef7c4ec4124c92.jpg) |
+
+## 《定海浮生錄》陳星與項述角色頭像
+
+非天夜翔原作，福煦影視製作。[動畫作品頁](https://www.bilibili.com/bangumi/media/md28230728)與[片目及中文配音](https://api.bilibili.com/pgc/view/web/season?season_id=35206)、[動畫人物造型](https://bgm.tv/subject/305670/characters)、[原作與改編資料](https://zh.moegirl.org.cn/定海浮生录)。分集畫面選自[第 6 集](https://www.bilibili.com/bangumi/play/ep415544)和[第 10 集](https://www.bilibili.com/bangumi/play/ep433632)，另有[陳星](https://www.bilibili.com/bangumi/play/ep408268)、[項述](https://www.bilibili.com/bangumi/play/ep408269)的角色介紹。兩份 JPG 保留原圖及片名，使用 CSS 指定顯示位置。圖片權利歸原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 角色 | 檔案 | 分集封面 |
+|---|---|---|
+| 陳星 | /avatars/dinghai-chenxing.jpg | [B 站動畫第 6 集](https://i0.hdslb.com/bfs/archive/5526461e967d6a5b165340970a74d0eddd4e753c.jpg) |
+| 項述 | /avatars/dinghai-xiangshu.jpg | [B 站動畫第 10 集](https://i0.hdslb.com/bfs/archive/bfc1715db1448bcd3a9cda5a0a6b46342dea389e.jpg) |
+
+## 《烈火澆愁》宣璣與盛靈淵角色頭像
+
+priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/bangumi/media/md28230730)、[分集與中文配音](https://api.bilibili.com/pgc/view/web/season?season_id=35208)、[中日配音和造型對照](https://api.bgm.tv/v0/subjects/320237/characters)、[動畫版人物資料](https://zh.moegirl.org.cn/烈火浇愁)。頭像取自[第 8 集](https://www.bilibili.com/bangumi/play/ep429379)與[第 5 集](https://www.bilibili.com/bangumi/play/ep426551)的分集封面，另附[宣璣](https://www.bilibili.com/bangumi/play/ep423377)、[盛靈淵](https://www.bilibili.com/bangumi/play/ep423378)的角色介紹。保留原始 JPG 及片名，顯示位置由 CSS 調整。圖片權利歸原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 角色 | 檔案 | 分集封面 |
+|---|---|---|
+| 宣璣 | /avatars/liehuo-xuanji.jpg | [B 站動畫第 8 集](https://i0.hdslb.com/bfs/archive/0e1807ef1f68ea33aa1b5785244541e2dce04d7e.jpg) |
+| 盛靈淵 | /avatars/liehuo-lingyuan.jpg | [B 站動畫第 5 集](https://i0.hdslb.com/bfs/archive/0532f292888e8ba06f9388b59e1bba47285ebab3.jpg) |
