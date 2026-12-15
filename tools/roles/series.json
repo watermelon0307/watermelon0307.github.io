@@ -65,15 +65,15 @@
       "reze": {"cast":"上田麗奈"},
       "kobeni": {"cast":"高橋花林"},
       "angel": {"cast":"内田真礼"},
-      "kishibe": {"cast":"津田健次郎"}
+      "kishibe": {"cast":"津田健次郎","portraitNote":"MyAnimeList 岸邊動畫版角色圖，集數待核對"}
     },
     "homeStyle": "japanese", "dialogues": true,
     "images": "https://chainsawman.dog/tvseries/episodes/img/{ep}_{number}.jpg",
-    "sources": {"film": "https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg"},
-    "labels": {"film": "劇場版〈蕾塞篇〉本預告劇照 2"},
+    "imageCredit": "電視版與劇場版劇照採動畫官網。岸邊採 MyAnimeList 動畫版角色圖，集數待核對。吉田寬文及三鷹朝尚缺動畫截圖",
+    "sources": {"film": "https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg", "mal488553": "https://cdn.myanimelist.net/images/characters/3/488553.jpg"},
+    "labels": {"film": "劇場版〈蕾塞篇〉本預告劇照 2", "mal488553": "MyAnimeList 岸邊動畫版角色圖，集數待核對"},
     "pending": {
       "yoshida": "已查刺客篇預告頁，未核實吉田寬文的單人劇照",
-      "kishibe": "電視版官網有角色立繪，待核對岸邊的動畫截圖",
       "asa": "本卡依漫畫第二部撰寫，尚未找到可核實的三鷹朝動畫截圖"
     },
     "students": ["denji", "yoshida", "asa", "reze"],
@@ -458,6 +458,7 @@
     }
   },
   "svsss": {
+    "imageFormats": {"mobei":"png"},
     "title": "人渣反派自救系統",
     "en": "The Scum Villain’s Self-Saving System",
     "author": "墨香銅臭",
@@ -467,7 +468,7 @@
     "students": [
       "binghe"
     ],
-    "imageCredit": "沈清秋、洛冰河、柳清歌採 WeTV《穿書自救指南》的分集與精彩片段劇照。尚清華、漠北君採小說時間線，頭像待補",
+    "imageCredit": "沈清秋、洛冰河、柳清歌採 WeTV《穿書自救指南》的分集與精彩片段劇照。尚清華、漠北君保留小說時間線。漠北君採 MyAnimeList 動畫版角色圖，集數待核對。尚清華的動畫截圖待補",
     "portraitSide": {},
     "portraitFocus": {
       "qingqiu": 40,
@@ -476,12 +477,14 @@
     "labels": {
       "09_1": "第 9 集",
       "08_5": "第 8 集精彩片段 4",
-      "06_4": "第 6 集精彩片段 3"
+      "06_4": "第 6 集精彩片段 3",
+      "mal449254": "MyAnimeList 漠北君動畫版角色圖，集數待核對"
     },
     "sources": {
       "09_1": "https://newpic.wetvinfo.com/vpic_cover/z00348ifdti/z00348ifdti_hz.jpg/1280",
       "08_5": "https://newpic.wetvinfo.com/vpic_cover/i00348r1ndf/i00348r1ndf_hz.jpg/1280",
-      "06_4": "https://newpic.wetvinfo.com/vpic_cover/b0034zqfdsh/b0034zqfdsh_hz.jpg/1280"
+      "06_4": "https://newpic.wetvinfo.com/vpic_cover/b0034zqfdsh/b0034zqfdsh_hz.jpg/1280",
+      "mal449254": "https://cdn.myanimelist.net/images/characters/8/449254.jpg"
     },
     "profiles": {
       "qingqiu": {
@@ -492,6 +495,9 @@
       },
       "qingge": {
         "cast": "梅原裕一郎"
+      },
+      "mobei": {
+        "portraitNote": "MyAnimeList 漠北君動畫版角色圖，集數待核對"
       }
     },
     "origins": {
@@ -499,8 +505,7 @@
       "mobei": "novel"
     },
     "pending": {
-      "shangqinghua": "採原著小說相認後的尚清華，未在已核對的動畫分集與精彩片段圖片中確認其形貌",
-      "mobei": "採原著小說北疆繼承人時期，尚未找到可確認為漠北君的動畫截圖"
+      "shangqinghua": "採原著小說相認後的尚清華，未在已核對的動畫分集與精彩片段圖片中確認其形貌"
     }
   },
   "aotu": {
