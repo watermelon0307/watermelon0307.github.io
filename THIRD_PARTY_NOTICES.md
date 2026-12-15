@@ -1151,3 +1151,15 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 霍爾 | /avatars/howl-howl.jpg | [吉卜力官網劇照 027](https://www.ghibli.jp/gallery/howl027.jpg) |
 | 蘇菲 | /avatars/howl-sophie.jpg | [吉卜力官網劇照 021](https://www.ghibli.jp/gallery/howl021.jpg) |
 | 卡西法 | /avatars/howl-calcifer.jpg | [吉卜力官網劇照 012](https://www.ghibli.jp/gallery/howl012.jpg) |
+
+## 聲之形｜京都動畫電影
+
+採山田尚子執導的動畫電影，依[故事介紹](https://koenokatachi-movie.com/introduction/)、[石田將也](https://koenokatachi-movie.com/character/shoya/)、[西宮硝子](https://koenokatachi-movie.com/character/shoko/)、[西宮結絃](https://koenokatachi-movie.com/character/yuzuru/)及[配音表](https://koenokatachi-movie.com/cast/)核對五年後的重逢、三人的身分和聲優。參照[電影情節](https://en.wikipedia.org/wiki/A_Silent_Voice_(film))整理至文化祭。依[日文作品資料](https://ja.wikipedia.org/wiki/聲の形)記載的高三重逢及姊妹約三歲的年齡差，推算兩名高中生約 17 至 18 歲、結絃約 14 至 15 歲。電影官網沒有列出確切歲數，不以推算值填實齡。心理解讀、語氣與聊天示例屬二創。
+
+© 大今良時・講談社／映画聲の形製作委員会。前兩張來自 [GKIDS 發行頁](https://gkids.com/films/a-silent-voice/)。結絃使用 [MyAnimeList 人物頁](https://myanimelist.net/character/97581/Yuzuru_Nishimiya)的單人圖片，與電影角色外觀一致，尚未核實原始幀次。三張圖片保留來源檔，未使用電影官網限定的社群頭像。圖片權利屬原權利人，未核實另行散布授權，專案程式授權不包含這些圖片。
+
+| 人物 | 檔案 | 來源 |
+|---|---|---|
+| 石田將也 | /avatars/koe-shoya.jpg | [GKIDS 電影劇照，走廊裡的將也](https://gkids.com/wp-content/uploads/2024/10/70_12_00229.jpg) |
+| 西宮硝子 | /avatars/koe-shoko.jpg | [GKIDS 電影劇照，站在窗前的硝子](https://gkids.com/wp-content/uploads/2024/10/main_2.jpg) |
+| 西宮結絃 | /avatars/koe-yuzuru.jpg | [MyAnimeList 西宮結絃人物圖](https://cdn.myanimelist.net/images/characters/10/330472.jpg) |

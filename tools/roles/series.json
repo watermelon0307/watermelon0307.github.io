@@ -2631,5 +2631,55 @@
       "calcifer": "吉卜力官網劇照 012"
     },
     "imageCredit": "頭像採吉卜力官方網站公開的電影劇照。適用原站所述常識範圍內的使用條件"
+  },
+  "koe": {
+    "title": "聲之形",
+    "en": "A Silent Voice",
+    "credit": "大今良時原作、山田尚子執導的動畫電影",
+    "author": "大今良時",
+    "dialogues": true,
+    "count": 3,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "shoya",
+      "shoko",
+      "yuzuru"
+    ],
+    "profiles": {
+      "shoya": {
+        "cast": "入野自由（高中）、松岡茉優（小學）"
+      },
+      "shoko": {
+        "cast": "早見沙織"
+      },
+      "yuzuru": {
+        "cast": "悠木碧",
+        "portraitNote": "MyAnimeList 西宮結絃人物圖，原始幀次待核對"
+      }
+    },
+    "ageNotes": {
+      "shoya": "高中三年級，約 17 至 18 歲（依學年推算）",
+      "shoko": "高中三年級，約 17 至 18 歲（依學年推算）",
+      "yuzuru": "國中生，約 14 至 15 歲（依與姊姊的年齡差推算）"
+    },
+    "portraitFocus": {
+      "shoya": 50,
+      "shoko": 50,
+      "yuzuru": 50
+    },
+    "sources": {
+      "shoya": "https://gkids.com/wp-content/uploads/2024/10/70_12_00229.jpg",
+      "shoko": "https://gkids.com/wp-content/uploads/2024/10/main_2.jpg",
+      "yuzuru": "https://cdn.myanimelist.net/images/characters/10/330472.jpg"
+    },
+    "labels": {
+      "shoya": "GKIDS 電影劇照，走廊裡的將也",
+      "shoko": "GKIDS 電影劇照，站在窗前的硝子",
+      "yuzuru": "MyAnimeList 西宮結絃人物圖"
+    },
+    "imageCredit": "石田將也與西宮硝子採 GKIDS 發行頁的動畫電影劇照，西宮結絃採 MyAnimeList 角色圖，原始幀次待核對"
   }
 }
