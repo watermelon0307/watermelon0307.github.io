@@ -116,7 +116,7 @@ export function studioDecorate(x){
   const info=(title,actions,extra='')=>makeCard(title,reply.text+(extra?'\n'+extra:''),actions);
   if(!card){
     if(n==='簽到')card=info('每日簽到',buttons('簽到記錄','每日任務','我的',...trial),'連續 '+(p.streak||1)+' 天　·　'+today);
-    else if(n==='我的'||n==='成就')card={...info(n==='我的'?'個人檔案':'我的成就',buttons('背包','主題','每日任務','使用記錄',...trial),e.group?profile:'星光 '+(p.stars||0)),avatar:e.avatar};
+    else if(n==='我的'||n==='成就')card={...info(n==='我的'?'個人檔案':'我的成就',buttons('背包','主題','每日任務','使用記錄',...trial),e.group?profile:'星光 '+(p.stars||0)),kind:e.avatar?'portrait':'hub',avatar:e.avatar};
     else if(n==='群規'&&e.group&&!arg){
       const j=journey(p,s);
       p.ruleTicket={text:j.rules,until:e.now+300000};
@@ -137,7 +137,7 @@ export function studioDecorate(x){
       card=info('角色中心',actions);
     }else if(['召喚','切換','角色資料','角色世界書'].includes(n)){
       const active=lib.roles.find(r=>r.id===p.role);
-      card={...info('角色中心',active?buttons('角色資料','角色世界書','角色心情','角色列表'):buttons('角色列表')),avatar:active?'https://watermelon0307.github.io'+active.avatar:''};
+      card={...info('角色中心',active?buttons('角色資料','角色世界書','角色心情','角色列表'):buttons('角色列表')),kind:active&&n==='角色資料'?'portrait':'hub',avatar:active?'https://watermelon0307.github.io'+active.avatar:''};
     }else if(commands.some(c=>c.name===n&&c.category==='遊戲'))card=gameCard(x);
 
     else if(['今日運勢','今日人設','今日身份'].includes(n))card=info('今天的你',buttons('今日運勢','今日人設','今日身份','吃什麼',...trial));
@@ -160,7 +160,7 @@ export function studioDecorate(x){
   const filtered=(card.buttons||[]).filter(v=>usablePanelButton(v,!!e.group,trusted,s.policy,services));
   const actions=filtered.slice(0,8);
   if(!actions.some(v=>v.command==='菜單'))actions.push({...homeBtn(),wide:true});
-  return angelPanel({theme:p.theme||desk.theme,...card,buttons:actions,group:!!e.group,callback:services.callback});
+  return angelPanel({theme:p.theme||desk.theme,...card,buttons:actions});
 }
 
 function helpCard(query,group,trusted,pol,services){

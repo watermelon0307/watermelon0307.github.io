@@ -41,6 +41,7 @@ export function welcomeSpec(desk,who={},day=angelDay(Date.now()),seed=0){
   const people=who.total>1?'本次加入 '+who.total+' 人':nickname;
   const title=preview?'歡迎卡預覽':returning?'歡迎回來！':'初次見面，歡迎來到這裡！';
   const buttons=desk.labels.map((label,i)=>angelBtn(label,welcomeActions[label],{primary:label==='開啟新人旅程',wide:i===desk.labels.length-1&&desk.labels.length%2===1}));
+  if(!preview)buttons.push(angelBtn('查看歡迎圖','歡迎卡',{primary:true,wide:true}));
   return {kind:'welcome',theme:day.endsWith('12-25')?'stars':day.endsWith('10-31')?'gothic':desk.theme,title,art:desk.art,avatar:who.avatar||desk.avatar,
     mentions:desk.mention?mentions:[],body:[festival,people, msg,groupName?'所屬群聊　'+groupName:'',memberCount!=null?'群組成員　'+memberCount+' 人':'',who.total>1?'新人任務　各自點選旅程查詢':'新人任務　'+count+' / 3'].filter(Boolean).join('\n'),buttons,foot:'ANGEL.NET　·　'+day};
 }

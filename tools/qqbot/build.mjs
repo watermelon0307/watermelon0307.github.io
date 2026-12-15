@@ -32,7 +32,7 @@ if(process.argv[1]?.endsWith('/build.mjs')&&process.argv[2]){
     const name=theme+'-'+kind+'.png';
     const bytes=readFileSync(new URL('qqbot/angel/'+name,root));
     const digest=alg=>createHash(alg).update(bytes).digest('hex');
-    posters[artRoot+name]={md5:digest('md5'),sha1:digest('sha1'),sha256:digest('sha256'),size:bytes.length};
+    posters[artRoot+name]={sha256:digest('sha256'),size:bytes.length};
   }
   const files=['qqbot/commands','qqbot/library','qqbot/games','qqbot/world','tools/qqbot/profiles','tools/qqbot/panels','tools/qqbot/concierge','tools/qqbot/studio','tools/qqbot/arrival','tools/qqbot/menu','tools/qqbot/groups','tools/qqbot/chat','tools/qqbot/gateway','tools/qqbot/material','tools/qqbot/transport','tools/qqbot/foreground','tools/qqbot/background','tools/qqbot/bot'];
   const src=files.map(f=>read(f+'.mjs').replace(/^import .*?;\n/gm,'').replace(/^export /gm,'')).join('\n');

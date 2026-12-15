@@ -95,7 +95,7 @@ export async function background(store,dispatch,env,ctx,topics){
             const fresh=await current();
             if(!fresh||done||canceled||Date.now()>=until)return end('stop');
             // Replayed events use the same message ID and the same atomic deduplication as Webhook.
-            const job=dispatch({event,cfg:fresh,store,env,ctx,callbacks:!!(intents&(1<<26))});
+            const job=dispatch({event,cfg:fresh,store,env,ctx});
             ctx.waitUntil(job.then(accepted=>{
               if(accepted!=null)console.info('qq-link '+(event.t.startsWith('GROUP_')?'group-':'')+(accepted?'replied':'delivery-failed'));
             }).catch(()=>console.warn('qq-link dispatch-failed')));

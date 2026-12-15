@@ -35,20 +35,21 @@ export function allowedTap(s){
   const [first]=s.replace(/^\//,'').split(' ');
   return navCommands.has(first)&&!/^\/(?:群規|群活動|群公告|設定|回覆模式) /.test(s);
 }
-function keyButton(b,i,callback){
+// QQ command buttons insert a real message. They do not time out while
+// the cloud WebSocket is rotating. Continue accepting older callback cards.
+function keyButton(b,i){
   const command='/'+b.command;
-  const tap=callback&&!b.input&&!b.admin&&!b.confirm&&allowedTap(command);
-  const action={type:tap?1:2,permission:{type:2},data:tap?'angel:'+command:command,unsupport_tips:'請輸入 '+command};
-  if(!tap)action.enter=!b.input;
+  const label=angelClean(b.label,10);
+  const action={type:2,permission:{type:2},data:command,enter:!b.input,unsupport_tips:'請輸入 '+command};
   if(b.confirm)action.modal={content:angelClean(b.confirm,38),confirm_text:'確認',cancel_text:'取消'};
-  return {id:'ag'+i,render_data:{label:angelClean(b.label,10),style:b.primary?4:b.muted?0:1},action};
+  return {id:'ag'+i,render_data:{label,visited_label:label,style:b.primary?4:b.muted?0:1},action};
 }
-function keyboard(buttons,callback){
+function keyboard(buttons){
   const rows=[];let pair=[];
   const flush=()=>{if(pair.length)rows.push({buttons:pair});pair=[]};
   buttons.forEach((b,i)=>{
     if(b.wide)flush();
-    pair.push(keyButton(b,i,callback));
+    pair.push(keyButton(b,i));
     if(b.wide||pair.length===2)flush();
   });
   flush();
@@ -57,9 +58,9 @@ function keyboard(buttons,callback){
 }
 
 // One card, independent text / markup / native controls. No user strings in commands.
-export function angelPanel({title,body='',theme,kind='hub',buttons=[],art,avatar,mentions=[],callback=false,foot='',group=false}){
+export function angelPanel({title,body='',theme,kind='hub',buttons=[],art,avatar,mentions=[],foot=''}){
   const palette=themeOf(theme);
-  const banner=safeArt(art)||artRoot+palette[0]+'-'+(kind==='welcome'?'welcome':'hub')+'.png';
+  let banner=safeArt(art)||artRoot+palette[0]+'-'+(kind==='welcome'?'welcome':'hub')+'.png';
   const photo=safeArt(avatar);
   const tag=mentions.filter(x=>typeof x==='string'&&/^[\w-]{1,128}$/.test(x)).slice(0,8).map(x=>'<qqbot-at-user id="'+x+'" />').join(' ');
   const head=angelClean(title,62);
@@ -68,11 +69,11 @@ export function angelPanel({title,body='',theme,kind='hub',buttons=[],art,avatar
   const hints=links.filter(b=>b.command!=='菜單').map(b=>'/'+b.command);
   const fallback=[head,copy,foot,hints.length?hints.join('　'):'',links.some(b=>b.command==='菜單')?'/菜單':''].filter(Boolean).join('\n').slice(0,1920);
   const words=[tag,'## '+md(head),md(copy).replaceAll('\n','\r'),md(foot)].filter(Boolean);
-  const images=['!['+palette[5]+' #1200px #480px]('+banner+')',photo?'![portrait #96px #96px]('+photo+')':''].filter(Boolean);
-  const rich=[...images,...words].join('\r');
-  const plainKeys=links.length?keyboard(links,false):undefined;
-  return {angel:true,text:fallback,markdown:rich,shortMarkdown:words.join('\r'),keyboard:group&&callback&&links.length?keyboard(links,true):plainKeys,
-    ordinary:plainKeys,theme:palette[0],kind,banner};
+  // Leave image syntax out of Markdown even on a successful QQ response.
+  if(kind==='portrait')banner=photo;
+  const keys=links.length?keyboard(links):undefined;
+  const content=words.join('\r');
+  return {angel:true,text:fallback,markdown:content,keyboard:keys,theme:palette[0],kind,banner};
 }
 
 export function turnKeys(page,count,cmd='菜單'){

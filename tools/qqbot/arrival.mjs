@@ -1,4 +1,4 @@
-import {access,hash,linkKey} from './gateway.mjs';
+import {access,hash} from './gateway.mjs';
 import {groupMode} from './groups.mjs';
 import {angelPanel,angelDay,angelClean,angelBtn,homeBtn,safeArt} from './panels.mjs';
 import {deskFor,welcomeSpec,journey} from './concierge.mjs';
@@ -62,9 +62,8 @@ async function announce(store,cfg,group,key,spec,kind,check){
   let sent=false;
   if(pushGrant(status,row)===true){
     try{
-      const link=(await store.get(await linkKey(cfg))).value;
-      const panel=angelPanel({...spec,group:true,callback:!!(link?.ready&&link.intents&(1<<26))});
-      await qqSend(live,{group,proactive:true,panel},panel.text,1,undefined,store);
+      const panel=angelPanel(spec);
+      await qqSend(live,{group,proactive:true,panel},panel.text,1);
       sent=true;msg='QQ 已接受';
     }catch{msg='QQ 未確認送達'}
   }

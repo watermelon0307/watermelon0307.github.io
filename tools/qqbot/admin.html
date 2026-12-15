@@ -209,7 +209,7 @@ function updateGroup(data){
   $('welcome').checked=!!data.welcome;
   $('cards').checked=data.cards!==false;
   const mask=data.link?.intents;
-  $('capabilities').textContent=!mask?'等待 QQ 回報雲端訂閱狀態。':((mask&(1<<24))?'已訂閱成員事件':'未訂閱成員事件')+' · '+((mask&(1<<26))?'已訂閱按鈕事件':'使用指令按鈕');
+  $('capabilities').textContent=!mask?'等待 QQ 回報雲端訂閱狀態。':((mask&(1<<24))?'已訂閱成員事件':'未訂閱成員事件')+' · '+'新面板使用指令按鈕'+((mask&(1<<26))?' · 支援舊版按鈕':'');
   $('groupMode').value=data.groupMode||'natural';
   const last=data.groupDelivery;
   const rows=(data.groupsSeen||[]).filter(r=>r.received);

@@ -75,7 +75,7 @@ export async function foreground(store,dispatch,env,ctx){
             if(!current||current.hook!==cfg.hook||linkEnabled(env,current))return end('綁定已變更。');
             if(done)return;
             if(event.t==='C2C_MESSAGE_CREATE')status('收到一則私聊，正在處理…');
-            const accepted=await dispatch({event,cfg:current,store,env,ctx,callbacks:true});
+            const accepted=await dispatch({event,cfg:current,store,env,ctx});
             if(accepted!=null)status(accepted?'QQ 已接受回覆。':'QQ 尚未確認送達，請檢查機器人權限。');
           }
         }catch{end('本次閘道處理失敗，請稍後再試。')}

@@ -1,7 +1,7 @@
 import {angelPanel,angelBtn,turnKeys,usablePanelButton,occasion,angelDay} from './panels.mjs';
 import {norm} from '../../qqbot/commands.mjs';
 
-// QQ interactions and command buttons both return through normal routing.
+// New menu buttons submit normal QQ commands.
 const pages=[
   ['今日精選','簽到','今日運勢','吃什麼','天氣','歡迎預覽','學習'],
   ['角色時光','角色列表','角色資料','角色世界書','表情','音樂','寵物'],
@@ -20,10 +20,10 @@ export function menuIntent(input,previous){
 
 const menuLabels={歡迎預覽:'歡迎卡片',我的:'個人檔案',設定:'偏好設定',幫助:'幫助中心',學習:'語言學習',表情:'表情工坊',音樂:'音樂中心',寵物:'寵物中心',主題:'主題工坊',角色列表:'選擇角色',吃什麼:'美食助手',簽到:'每日簽到',天氣:'天氣預報',管理面板:'群管理'};
 export function rolePanel(role,page=1,welcome=false,opts={}){
-  const {group=false,trusted=false,theme,pol,services={},now=Date.now(),callback=false}=opts;
+  const {group=false,trusted=false,theme,pol,services={},now=Date.now()}=opts;
   const [title,...items]=pages[page-1]||pages[0];
   const speaker=role?.name||'Angel';
-  if(welcome)return angelPanel({title:'大家好，我是'+speaker+'！',body:'很高興加入這裡！想聊天就 @ 我，傳「菜單」看看能玩什麼。',kind:'welcome',group:true,callback,theme,buttons:[angelBtn('開啟菜單','菜單',{primary:true})]});
+  if(welcome)return angelPanel({title:'大家好，我是'+speaker+'！',body:'很高興加入這裡！想聊天就 @ 我，傳「菜單」看看能玩什麼。',kind:'welcome',theme,buttons:[angelBtn('開啟菜單','菜單',{primary:true})]});
   if(!group&&page===1)items[3]='MCP';
   if(!group&&page===3)items[5]='工作流';
   if(group&&trusted&&page===3)items[5]='管理面板';
@@ -31,5 +31,5 @@ export function rolePanel(role,page=1,welcome=false,opts={}){
     .filter(b=>usablePanelButton(b,group,trusted,pol,services));
   const greeting=occasion(angelDay(now))||['今天想做點什麼？','挑個角色聊聊，或換一種心情。','挑戰一局，或練習一門語言。','在這裡查看進度，調整你的偏好。'][page-1];
   return angelPanel({title:speaker+'  ·  '+title+'   '+page+'/'+pages.length,
-    body:greeting,group,callback,theme,buttons:[...keys,...turnKeys(page,pages.length)]});
+    kind:page===1?'home':'hub',body:greeting,foot:group&&page===1?'點按後若指令停在輸入框，請按傳送。':'',theme,buttons:[...keys,...turnKeys(page,pages.length)]});
 }

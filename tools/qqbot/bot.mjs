@@ -10,7 +10,6 @@ import {groupEvents,groupTag,lifecycle,groupMode,groupText,groupRecord,rememberA
 import {background} from './background.mjs';
 import {foreground} from './foreground.mjs';
 import {vault,hash,randomId,json,handler} from './gateway.mjs';
-import {warmWelcome} from './material.mjs';
 import {qqSend,deliveryReason,record,mcpHttp} from './transport.mjs';
 import {play,complete,discard} from '../../qqbot/world.mjs';
 import {parse} from '../../qqbot/commands.mjs';
@@ -87,7 +86,7 @@ async function runJob(job,services,env,signal,lib){
 async function sendReply(store,key,user,cfg,route,text,seq,media){
   const now=Date.now();
   let response,reason;
-  try{response=await qqSend(cfg,route,text,seq,media,store)}catch(error){
+  try{response=await qqSend(cfg,route,text,seq,media)}catch(error){
     reason=deliveryReason(error);
     console.warn('qq-link send-'+reason);
   }
@@ -181,7 +180,7 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
     if(e.group&&!addressed(e,cfg,s,e.user,lib,e.now)){reply=null;return}
     const service=servicesFor(cfg,env,s.account);
     if(route&&!e.group)service.code=code;
-    if(route)Object.assign(service,{dispatch:studioDispatch,lookup:studioParse,callback:e.callback});
+    if(route)Object.assign(service,{dispatch:studioDispatch,lookup:studioParse});
     const last=s.people?.[e.user]?.menu;
     const page=last&&e.now-last.at<300000?last.page:0;
     const readable=e.text.replace(/[\u200b-\u200f\u2060\ufeff]/gu,'').trim();
@@ -197,7 +196,7 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
       const page=Number.isInteger(index)&&index>=1&&index<=4?index:1;
       p.menu={page,at:e.now};
       reply.panel=rolePanel(lib.roles.find(r=>r.id===p.role),page,false,{group:!!e.group,trusted,pol:s.policy,
-        services:service,now:e.now,theme:p.theme||deskFor(s).theme,callback:e.callback});
+        services:service,now:e.now,theme:p.theme||deskFor(s).theme});
       reply.text=reply.panel.text;
       if(simple)delete reply.panel;
     }
@@ -240,7 +239,7 @@ async function applyCommand(store,key,cfg,env,lib,e,route,webAccount){
   return reply;
 }
 
-async function onQQ({event,cfg,store,env,ctx,callbacks=false},lib){
+async function onQQ({event,cfg,store,env,ctx},lib){
   if(memberEvents.includes(event.t))return receiveMember({event,cfg,store});
 
   if(lifecycle.includes(event.t)){
@@ -270,7 +269,7 @@ async function onQQ({event,cfg,store,env,ctx,callbacks=false},lib){
       if(!reserved)return;
       const current=(await store.get('account')).value;
       if(current?.hook!==cfg.hook||!current.welcome||groupMode(current)==='off')return;
-      const panel=rolePanel(lib.roles.find(r=>r.id===current.role),1,true,{callback:callbacks});
+      const panel=rolePanel(lib.roles.find(r=>r.id===current.role),1,true);
       return sendReply(store,key,null,current,{group,eventId:event.id,panel},panel.text,1);
     }
     return;
@@ -289,7 +288,7 @@ async function onQQ({event,cfg,store,env,ctx,callbacks=false},lib){
     event.t!=='INTERACTION_CREATE'&&['owner','admin'].includes(event.d.author?.member_role))?'admin':'user';
   const route={id:d.id,user:d.user,group:d.group,eventId:d.eventId};
   const a=event.d.author;
-  const e={...d,user,target,id:await hash(d.id),role,now:Date.now(),callback:callbacks,
+  const e={...d,user,target,id:await hash(d.id),role,now:Date.now(),
     nick:angelClean(a?.member_nickname||a?.username,24),avatar:safeArt(a?.avatar),
     attachedArt:safeArt(event.d.attachments?.[0]?.url),birthdayUser:d.user};
   const reception=d.group&&studioParse(d.text)?.name;
@@ -309,7 +308,7 @@ async function onQQ({event,cfg,store,env,ctx,callbacks=false},lib){
     if(reply.groupState)reply.text=(reply.groupState.summary||reply.text)+'\n群組代碼 '+await groupTag(d.group)+'\n'+
       groupStatus(cfg,rows?.find(r=>r.group===d.group),d.direct,reply.groupState.quiet);
     if(reply.groupState&&reply.panel){
-      reply.panel=angelPanel({title:'系統狀態',body:reply.text,theme:reply.panel.theme,buttons:[angelBtn('刷新','狀態'),homeBtn()],group:true,callback:callbacks});
+      reply.panel=angelPanel({title:'系統狀態',body:reply.text,theme:reply.panel.theme,buttons:[angelBtn('刷新','狀態'),homeBtn()]});
       reply.text=reply.panel.text;
     }
     console.info('qq-link group-in');
@@ -318,7 +317,7 @@ async function onQQ({event,cfg,store,env,ctx,callbacks=false},lib){
     if(event.t==='GROUP_MESSAGE_CREATE'&&!d.direct)console.info('qq-link group-plain-matched');
   }
   if(reply.city){
-    reply.panel=angelPanel({...await weatherCard(reply.city),theme:reply.panel?.theme,callback:callbacks,group:!!d.group});
+    reply.panel=angelPanel({...await weatherCard(reply.city),theme:reply.panel?.theme});
     reply.text=reply.panel.text;
   }
   if(reply.panel?.kind==='welcome')console.info('qq-link welcome-preview');
@@ -374,7 +373,7 @@ async function appRequest(req,env,ctx,lib,auth){
   return out(reply.text);
 }
 export function start(html,lib,auth){
-  const cloud=(store,dispatch,env,ctx)=>background(store,dispatch,env,ctx,cfg=>Promise.all([openTopic(store,cfg,env,lib),receptionTick(store,cfg),warmWelcome(store,cfg)]));
+  const cloud=(store,dispatch,env,ctx)=>background(store,dispatch,env,ctx,cfg=>Promise.all([openTopic(store,cfg,env,lib),receptionTick(store,cfg)]));
   return handler(html,event=>onQQ(event,lib),(req,env,ctx)=>appRequest(req,env,ctx,lib,auth),lib.roles,foreground,cloud);
 }
 

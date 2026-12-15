@@ -571,7 +571,7 @@ test('menu gracefully degrades without duplicating an ambiguous send',async t=>{
   assert.equal((await qqSend(cfg,route,panel.text)).id,'done');
   assert.deepEqual(calls.map(x=>x.msg_type),[2,0,0]);
   assert.ok(calls.every(x=>x.msg_id==='one'&&x.msg_seq===1));
-  assert.match(calls[0].markdown.content,/angel-hub\.png/);
+  assert.doesNotMatch(calls[0].markdown.content,/!\[|qqbot-media:/);
   assert.match(calls[2].content,/菜單 2/);
   fail=true;
   await assert.rejects(qqSend(cfg,route,panel.text),/timeout/);
@@ -604,10 +604,11 @@ test('ANGEL menus round trip through the command router with real action and per
   function verify(card,group,trusted){
     assert.ok(card?.keyboard,card?.text);
     assert.ok(card.keyboard.content.rows.length<=5);
-    assert.match(card.markdown,/\.png\)/);
+    assert.doesNotMatch(card.markdown,/!\[|qqbot-media:/);
     for(const {buttons} of card.keyboard.content.rows){
       assert.ok(buttons.length<=2);
-      for(const {action} of buttons){
+      for(const {action,render_data} of buttons){
+        assert.equal(action.type,2);assert.equal(render_data.visited_label,render_data.label);
         const raw=action.type===1?panelCommand(action.data):action.data;
         if(action.type===1)assert.ok(group&&allowedTap(raw),raw);
         const cmd=studioParse(raw)||parse(raw);
@@ -715,7 +716,8 @@ test('signed membership with verified opt-in, batching, scoped owner controls an
   assert.match(welcome.markdown.content,/星空同好會/);
   assert.match(welcome.markdown.content,/<qqbot-at-user id="a" \/>/);
   assert.equal(welcome.msg_id,undefined);assert.equal(welcome.event_id,undefined);
-  assert.equal(welcome.keyboard.content.rows.length,3);
+  assert.equal(welcome.keyboard.content.rows.length,4);
+  assert.equal(welcome.keyboard.content.rows.at(-1).buttons[0].action.data,'/歡迎卡');
   proactive=false;
   await join('later');assert.equal(sent.length,4);
   assert.match((await (await owner(query)).json()).delivery,/未確認主動發言/);
@@ -802,7 +804,7 @@ test('QQ rich-message rejections downgrade once, explicit refusals and unknown r
     calls.length=0;replies=[[code,400]];
     await qqSend(cfg,route,panel.text);
     assert.equal(calls.length,2);
-    assert.doesNotMatch(calls[1].markdown.content,/https:/);
+    assert.ok(!calls[1].markdown);
     assert.ok(calls[1].keyboard);
   }
   for(const [code,status] of [[40034006,400],[40034024,400],[40034105,403],[40054005,400],[40034100,429],[50055001,500],[-1,0]]){
@@ -815,10 +817,10 @@ test('QQ rich-message rejections downgrade once, explicit refusals and unknown r
   }
 });
 
-test('native welcome uploads pinned art only, caches the QQ reference and delivers a PNG on explicit format rejection',async t=>{
+test('requested welcome uses native PNG, command guide and no inline images even when Markdown succeeds',async t=>{
   const {createHash}=await import('node:crypto');
   const {readFileSync}=await import('node:fs');
-  const {nativePoster,posterManifest}=await import('./material.mjs');
+  const {posterManifest}=await import('./material.mjs');
   const {artRoot,angelPanel}=await import('./panels.mjs');
   const {welcomeSpec,deskDefaults}=await import('./concierge.mjs');
   const {qqSend}=await import('./transport.mjs');
@@ -830,57 +832,45 @@ test('native welcome uploads pinned art only, caches the QQ reference and delive
   const digest=a=>createHash(a).update(bytes).digest('hex');
   posterManifest[url]={size:bytes.length,md5:digest('md5'),sha1:digest('sha1'),sha256:digest('sha256')};
   t.after(()=>{delete posterManifest[url]});
-  const ref='qqbot-media://image/v1/qq_demo_token';
-  let uploaded=0,prepared=0,reject=false,images=0,timeout=false;
+  let images=0,timeout=false,deny=false;
   const sent=[];
   t.mock.method(globalThis,'fetch',async (u,opts)=>{
     if(u.endsWith('getAppAccessToken'))return Response.json({access_token:'mock-token',expires_in:600});
     if(u===url){assert.equal(opts.redirect,'manual');return new Response(bytes)}
-    if(u.startsWith('https://test.cos.ap-guangzhou.myqcloud.com/')){
-      assert.equal(opts.method,'PUT');
-      assert.equal(new Headers(opts.headers).has('authorization'),false);
-      assert.ok(Buffer.from(opts.body).equals(bytes));
-      uploaded++;return new Response(null,{headers:{etag:'"'+digest('md5')+'"'}});
-    }
     const data=JSON.parse(opts.body);
-    if(u.endsWith('/prepare')){
-      assert.equal(opts.redirect,'manual');
-      assert.equal(data.file_size,bytes.length);
-      assert.equal(data.sha1,digest('sha1'));prepared++;
-      return Response.json({presigned_url:'https://test.cos.ap-guangzhou.myqcloud.com/upload',upload_id:'mock'});
-    }
-    if(u.endsWith('/complete')){
-      assert.equal(data.md5,digest('md5'));
-      return Response.json({url:ref,ttl:7776000});
-    }
     if(u.endsWith('/files')){
       assert.equal(data.srv_send_msg,false);assert.equal(data.url,undefined);
       assert.ok(Buffer.from(data.file_data,'base64').equals(bytes));images++;
+      if(deny)return Response.json({code:11253},{status:403});
       return Response.json({file_info:'qq-demo-file'});
     }
     assert.ok(u.endsWith('/messages'));sent.push(data);
-    if(reject&&data.msg_type===2)return Response.json({code:40034141},{status:400});
     if(timeout&&data.msg_type===7)throw Error('timeout');
     return Response.json({id:'msg'});
   });
-  assert.equal(await nativePoster(store,cfg,'https://untrusted.invalid/card.png',true),undefined);
-  assert.equal(await nativePoster(store,cfg,url,true),ref);
-  assert.equal(await nativePoster(store,cfg,url,true),ref);
-  assert.equal(prepared,1);assert.equal(uploaded,1);
   const panel=angelPanel({...welcomeSpec(deskDefaults(),{preview:true}),group:true,callback:true});
   const route={id:'original',group:'group',panel};
   const send=r=>qqSend(cfg,r,panel.text,1,undefined,store);
   await send(route);
-  assert.ok(sent[0].markdown.content.includes(ref));assert.ok(sent[0].keyboard);
-  assert.ok(!sent[0].markdown.content.includes('https://'));
-  reject=true;sent.length=0;
-  await send(route);assert.equal(images,1);
-  assert.deepEqual(sent.map(s=>s.msg_type),[2,7,0]);assert.equal(sent[1].media.file_info,'qq-demo-file');
-  assert.equal(sent[2].msg_seq,2);assert.ok(sent[2].content.includes('新人旅程'));
+  assert.equal(images,1);
+  assert.deepEqual(sent.map(s=>s.msg_type),[7,2]);
+  assert.equal(sent[0].media.file_info,'qq-demo-file');
+  assert.equal(sent[0].msg_seq,1);assert.equal(sent[1].msg_seq,2);
+  assert.equal(sent[0].msg_id,sent[1].msg_id);
+  assert.match(sent[1].markdown.content,/歡迎卡預覽/);
+  assert.doesNotMatch(sent[1].markdown.content,/qqbot-media:|https:|!\[/);
+  for(const key of sent[1].keyboard.content.rows.flatMap(row=>row.buttons)){
+    assert.equal(key.action.type,2);
+    assert.equal(key.render_data.visited_label,key.render_data.label);
+  }
   sent.length=0;
   await send({group:'group',panel,proactive:true});
-  assert.deepEqual(sent.map(s=>s.msg_type),[2,7]);
-  sent.length=0;timeout=true;
+  assert.deepEqual(sent.map(s=>s.msg_type),[2]);assert.equal(images,1);
+  sent.length=0;deny=true;
+  await send(route);assert.equal(images,2);
+  assert.deepEqual(sent.map(s=>s.msg_type),[2]);
+  assert.equal(sent[0].msg_seq,1);
+  sent.length=0;deny=false;timeout=true;
   await assert.rejects(send(route),/timeout/);
-  assert.deepEqual(sent.map(s=>s.msg_type),[2,7]);
+  assert.deepEqual(sent.map(s=>s.msg_type),[7]);
 });

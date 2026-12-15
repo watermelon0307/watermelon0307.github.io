@@ -42,9 +42,9 @@
 
 - 雲端閘道訂閱 [GROUP_MEMBER_ADD](https://bot.q.qq.com/wiki/develop/api-v2/autogen/event/group_member_add.html)、GROUP_MEMBER_REMOVE 和按鈕互動。若 QQ 拒絕訂閱，逐步降級以保留基礎收訊。使用 Webhook 時須在 QQ 端自行訂閱所需事件。
 - 新人入群前後以 QQ 所提供的成員與事件時間去重。發送前核對群組設定、禁用名單、安靜模式和 [QQ 主動發言權限](https://bot.q.qq.com/wiki/develop/api-v2/autogen/api/v2_groups_group_openid_bot_state.get.html)。若查詢僅開放白名單，須在最近 24 小時收到 QQ 簽名或閘道送達的主動發言允許事件。撤回授權時立即停用，無法確認時略過。新人事件不能當成被動回覆的事件編號。
-- [QQ 消息](https://bot.q.qq.com/wiki/develop/api-v2/autogen/api/v2_groups_group_openid_messages.post.html) 使用 Markdown、原生鍵盤與文字降級。群內安全導覽使用回調按鈕，需輸入資料或驗證管理員身分時使用指令按鈕。連線逾時不重送，避免重複發言。
-- 內建歡迎圖優先透過 [QQ 素材管理](https://bot.q.qq.com/wiki/develop/api-v2/server-inter/message/material-management.html) 上傳。只傳經建置清單核對的公開 PNG。QQ 的素材引用分機器人加密快取，不保存上傳用的簽名網址。
-- QQ 拒絕圖文格式時，歡迎卡會嘗試 [富媒體直傳](https://bot.q.qq.com/wiki/develop/api-v2/autogen/api/v2_groups_group_openid_files.post.html)。伺服器確認上傳後才發圖。被動回覆的預覽可附一則獨立導覽，主動歡迎只送一則。純圖片模式無法同時顯示標註與個人資料，另用 `/新人旅程` 查詢進度。
+- [QQ 消息](https://bot.q.qq.com/wiki/develop/api-v2/autogen/api/v2_groups_group_openid_messages.post.html) 使用 Markdown、原生指令按鈕與純文字降級。按鈕保留點擊後的名稱。若指令停在輸入框，按傳送即可。舊卡片的回調仍會驗證權限並回應。
+- 輸入 `/歡迎卡` 或 `/菜單` 時，先將內建 PNG 核對大小和 SHA-256，再透過 [QQ 富媒體](https://bot.q.qq.com/wiki/develop/api-v2/autogen/api/v2_groups_group_openid_files.post.html) 傳送一般圖片和一則獨立導覽。Markdown 不含內嵌圖片，群規等後續頁面只送一則。QQ 拒絕上傳時仍可用文字導覽，送達結果不明時不重發。
+- 主動歡迎每批只發一則導覽，按「查看歡迎圖」可取得圖片和個人進度。`/文字菜單` 可直接取得純文字版。
 - 執行 `node tools/qqbot/render-art.mjs` 以 Playwright 將公開 HTML 橫幅預先轉成 1200 × 480 PNG。CDN 只放公開素材，個人資料與進度即時寫入 QQ 訊息。QQ 客戶端控制按鈕和字體外觀。
 - 執行 `node tools/qqbot/qqbot.test.mjs` 和 `node tools/qqbot/mobile.test.mjs` 做簽名事件、權限、資料隔離和手機版檢查。測試不連接真實群聊。
 
