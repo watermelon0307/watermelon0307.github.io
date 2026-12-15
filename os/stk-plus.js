@@ -39,17 +39,104 @@
     try { TOP = window.top && window.top.FormData ? window.top : window; } catch (e) { TOP = window; }
 
     // ---------- 圖片：/uploads/ 在外殼的記憶體裡，要先拿回來變成 blob 網址 ----------
-    var media = {};
-    function mediaURL(src) {
-      src = String(src || '');
-      if (!/^\/uploads\//.test(src)) return src;
-      var e = media[src];
-      if (e) return e.url;
-      media[src] = { url: '' };
-      Promise.resolve(host && host.fetch ? host.fetch(src) : fetch(src)).then(function (r) { if (!r || !r.ok) throw new Error('HTTP'); return r.blob(); })
-        .then(function (b) { media[src] = { url: URL.createObjectURL(b) }; bump(); }, function () { media[src] = { url: '', err: true }; });
-      return '';
+    // 管理、分類、預覽及聊天室共用同一個檢視範圍。只把真正可見的圖片交給瀏覽器解碼。
+    var thumbFill='var(--stk-image,none)';
+    function thumb(src) {
+      return '<i data-stk-src="'+esc(src || '')+'" style="background-image:'+thumbFill+'"></i>';
     }
+    var startThumbs=null;
+    function watchThumbs() {
+      if (startThumbs) return startThumbs();
+      if (!window.MutationObserver || !W.onVisibility) return;
+      var seen=new Map(), running=false, meter=null, attached=false;
+      var query='[data-stk-src]';
+      function unpaint(el,state) {
+        if (state.cancel) state.cancel();
+        state.cancel=null;
+        state.showing=false;
+        el.style.removeProperty('--stk-image');
+        el.removeAttribute('data-stk-error');
+      }
+      function paint(el,state) {
+        if (state.showing || !running || !el.isConnected) return;
+        state.showing=true;
+        function place(url) {
+          if (!running || !state.showing || !el.isConnected || seen.get(el)!==state ||
+              state.src!==el.getAttribute('data-stk-src')) return;
+          if (url) el.style.setProperty('--stk-image',cssURL(url));
+          else el.setAttribute('data-stk-error','');
+        }
+        if (/^\/uploads\//.test(state.src)) {
+          state.cancel=W.watchUpload ? W.watchUpload(state.src,place) : null;
+          if (!W.watchUpload) place('');
+        } else place(state.src);
+      }
+      function observe(el) {
+        var state=seen.get(el), src=el.getAttribute('data-stk-src');
+        if (state) {
+          if (state.src===src && el.isConnected) return;
+          if (meter) meter.unobserve(el);
+          unpaint(el,state);
+          seen.delete(el);
+        }
+        if (!src || !el.isConnected || !running) return;
+        state={src:src,showing:false};
+        seen.set(el,state);
+        if (meter) meter.observe(el);
+        else paint(el,state);
+      }
+      function scan(el) {
+        if (!el || el.nodeType!==1) return;
+        if (el.matches(query)) observe(el);
+        if (el.firstElementChild) el.querySelectorAll(query).forEach(observe);
+      }
+      var changes=new MutationObserver(function (records) {
+        records.forEach(function (record) {
+          if (record.type==='attributes') observe(record.target);
+          else {
+            if (seen.size) record.removedNodes.forEach(scan);
+            record.addedNodes.forEach(scan);
+          }
+        });
+        // Ordinary chat changes should cost nothing while the tray is closed.
+        if (!seen.size) {
+          changes.disconnect();
+          attached=false;
+        }
+      });
+      startThumbs=function () {
+        if (!running || attached) return;
+        attached=true;
+        changes.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['data-stk-src']});
+        scan(root);
+      };
+      W.onVisibility(function (active) {
+        running=active;
+        if (!active) {
+          changes.disconnect();
+          attached=false;
+          if (meter) meter.disconnect();
+          meter=null;
+          seen.forEach(function (state,el) { unpaint(el,state); });
+          seen.clear();
+          return;
+        }
+        if (window.IntersectionObserver) {
+          meter=new IntersectionObserver(function (entries,source) {
+            if (source!==meter) return;
+            entries.forEach(function (entry) {
+              var el=entry.target,state=seen.get(el);
+              if (!state) return;
+              if (entry.isIntersecting && entry.intersectionRatio>0) paint(el,state);
+              else unpaint(el,state);
+            });
+          },{threshold:[0,0.001]});
+        }
+        if (root.querySelector(query)) startThumbs();
+      });
+      startThumbs();
+    }
+
     var bumpT = 0;
     function bump() { if (bumpT) return; bumpT = setTimeout(function () { bumpT = 0; refresh(); paintMgr(); paintCats(); }, 60); }
 
@@ -158,9 +245,8 @@
       GEAR = ICON('M28 22.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zM28 15v4M28 37v4M15 28h4M37 28h4M18.8 18.8l2.8 2.8M34.4 34.4l2.8 2.8M18.8 37.2l2.8-2.8M34.4 21.6l2.8-2.8', '#FFD36B', '#FF9FCF');
     var lpT = 0, lpHit = false;
     function cellOf(st) {
-      var u = mediaURL(st.url);
       return {
-        id: st.id, bp: 'center', bi: u ? cssURL(u) : 'none', bs: 'contain',
+        id: st.id, src: st.url, bp: 'center', bi: thumbFill, bs: 'contain',
         aria: '傳送表情：' + st.name + (st.meaning ? '（' + st.meaning + '）' : '') + '，長按可以整理',
         go: function () { if (lpHit) { lpHit = false; return; } sendMine(st); },
         down: function () { clearTimeout(lpT); lpHit = false; lpT = setTimeout(function () { lpHit = true; editSheet(st); }, 480); },
@@ -177,22 +263,19 @@
     }
     // 分頁：長按分類分頁＝分類設定（長按完不要再當成點一下）
     var tlpT = 0, tlpHit = false;
-    function tabOf(key, n, aria, ic, bi, on, go, hold) {
+    function tabOf(key, n, aria, ic, src, on, go, hold) {
       return {
-        n: n, aria: aria || n, ic: ic || '0', bi: bi || 'none', on: String(!!on),
+        n: n, aria: aria || n, ic: ic || '0', src: src, bi: src ? thumbFill : 'none', on: String(!!on),
         go: function () { if (tlpHit) { tlpHit = false; return; } go(); },
         down: hold ? function () { clearTimeout(tlpT); tlpHit = false; tlpT = setTimeout(function () { tlpHit = true; hold(); }, 520); } : noop,
         up: hold ? function () { clearTimeout(tlpT); } : noop
       };
     }
-    function coverBI(c) {
-      var u = c && c.coverUrl ? mediaURL(c.coverUrl) : '';
-      return u ? cssURL(u) : 'none';
-    }
     var origPanel = inst.stkPanelVals;
     inst.stkPanelVals = function () {
       var v = origPanel.apply(this, arguments);
       if (!v || !v.on) return v;
+      if (lib.mine.length || lib.cats.length) watchThumbs();
       var s = inst.state, tab = s.stkTab || 'all', q = (s.stkQ || '').trim().toLowerCase();
       if (!lib.loaded) load();
       // 分類被刪掉了：回到「我的」
@@ -207,7 +290,7 @@
         var nUnc = inCat('none').length;
         mid.push(tabOf('unc', '未分類' + (nUnc ? ' ' + nUnc : ''), '未分類的表情包（' + nUnc + ' 張）', '0', '', !q && tab === 'unc', set('unc')));
         lib.cats.forEach(function (c) {
-          mid.push(tabOf('cat:' + c.id, c.name, '表情包分類：' + c.name + '（' + c.count + ' 張），長按可以設定', '1', coverBI(c), !q && tab === 'cat:' + c.id, set('cat:' + c.id), function () { catSheet(c.id); }));
+          mid.push(tabOf('cat:' + c.id, c.name, '表情包分類：' + c.name + '（' + c.count + ' 張），長按可以設定', '1', c.coverUrl, !q && tab === 'cat:' + c.id, set('cat:' + c.id), function () { catSheet(c.id); }));
         });
       }
       if (lib.hasCats) mid.push(tabOf('new', '＋', '新增表情包分類', '2', '', false, function () { newCat(function (c) { inst.setState({ stkTab: 'cat:' + c.id, stkQ: '' }); }); }));
@@ -450,6 +533,7 @@
       el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
       if (label) el.setAttribute('aria-label', label);
       el.innerHTML = html;
+      if (html.includes('data-stk-src')) watchThumbs();
       root.appendChild(el);
       requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('xp-in'); }); });
       return el;
@@ -541,12 +625,13 @@
       var base = mgrCat === 'all' ? lib.mine : inCat(mgrCat);
       return base.filter(function (s) { return !mgrQ || (s.name + ' ' + (s.meaning || '')).toLowerCase().indexOf(mgrQ) >= 0; });
     }
-    function chip(v, label, n, bi, on) {
-      return '<button type="button" role="tab" class="sp-chip' + (bi ? ' sp-chip-ic' : '') + '" data-x="mcat" data-v="' + esc(v) + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label + '（' + n + ' 張）') + '">' +
-        (bi ? '<i style="background-image:' + esc(bi) + '"></i>' : '') + '<span>' + esc(label) + '</span><em>' + n + '</em></button>';
+    function chip(v, label, n, src, on) {
+      return '<button type="button" role="tab" class="sp-chip' + (src ? ' sp-chip-ic' : '') + '" data-x="mcat" data-v="' + esc(v) + '" aria-selected="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label + '（' + n + ' 張）') + '">' +
+        (src ? thumb(src) : '') + '<span>' + esc(label) + '</span><em>' + n + '</em></button>';
     }
     function paintMgr() {
       if (!mgr) return;
+      if (lib.mine.length || lib.cats.length) watchThumbs();
       var L = mgrList(), c0 = catOf(mgrCat);
       var nOff = lib.mine.filter(function (s) { return lib.off[s.id]; }).length;
       mgr.querySelector('[data-cnt]').textContent = lib.mine.length + ' 張' + (lib.cats.length ? '・' + lib.cats.length + ' 個分類' : '') + (nOff ? '・' + nOff + ' 張角色不用' : '') + '・內建 ' + Object.keys(lib.builtin).length + ' 張也給角色用';
@@ -555,7 +640,7 @@
       up.setAttribute('aria-label', c0 ? '上傳表情包到「' + c0.name + '」（可以一次選很多張）' : '上傳表情包（可以一次選很多張）');
       var cats = mgr.querySelector('[data-cats]'), sl = cats.scrollLeft;
       cats.innerHTML = chip('all', '全部', lib.mine.length, '', mgrCat === 'all') + chip('none', '未分類', inCat('none').length, '', mgrCat === 'none') +
-        lib.cats.map(function (c) { var bi = coverBI(c); return chip(c.id, c.name, c.count, bi === 'none' ? '' : bi, mgrCat === c.id); }).join('') +
+        lib.cats.map(function (c) { return chip(c.id, c.name, c.count, c.coverUrl, mgrCat === c.id); }).join('') +
         (lib.hasCats ? '<button type="button" class="sp-chip sp-chip-add" data-x="newcat" aria-label="新增表情包分類">＋ 新分類</button>' : '');
       cats.scrollLeft = sl;
       var cb = mgr.querySelector('[data-catbar]');
@@ -563,9 +648,9 @@
         (c0 ? '<button type="button" class="sp-link" data-x="cset">設定這包</button>' : '') +
         (lib.hasCats && lib.mine.length ? '<button type="button" class="sp-link" data-x="pick" aria-pressed="' + pickOn + '">' + (pickOn ? '取消選取' : '選取搬移') + '</button>' : '');
       mgr.querySelector('[data-grid]').innerHTML = L.length ? L.map(function (s) {
-        var u = mediaURL(s.url), sel = pickOn && picked[s.id];
+        var sel = pickOn && picked[s.id];
         return '<button type="button" class="sp-cell' + (lib.off[s.id] ? ' sp-off' : '') + (pickOn ? ' sp-pickable' : '') + (sel ? ' sp-picked' : '') + '" data-id="' + esc(s.id) + '"' + (pickOn ? ' aria-pressed="' + (sel ? 'true' : 'false') + '"' : '') + ' aria-label="' + esc(s.name + (s.meaning ? '，' + s.meaning : '') + (lib.off[s.id] ? '，角色不用' : '') + (mgrCat === 'all' && s.catId ? '，分類：' + catName(s.catId) : '')) + '">' +
-          '<i style="background-image:' + esc(u ? cssURL(u) : 'none') + '"></i><b>' + esc(s.name) + '</b></button>';
+          thumb(s.url) + '<b>' + esc(s.name) + '</b></button>';
       }).join('') : '<p class="sp-empty">' + (mgrQ ? '找不到符合的表情包' : c0 ? '這個分類還沒有表情包：按「＋ 上傳到這包」，或在別的分類「選取搬移」過來' : mgrCat === 'none' ? '每一張都分好類了' : '還沒有表情包，按「＋ 上傳」一次選很多張（GIF、PNG、WebP、JPG 都可以）') + '</p>';
       var sb = mgr.querySelector('[data-selbar]'), n = Object.keys(picked).length;
       sb.hidden = !pickOn;
@@ -587,9 +672,9 @@
     // ---------- 單張：名字、用途、角色用不用、刪除 ----------
     function editSheet(st) {
       if (!st) return;
-      var u = mediaURL(st.url), on = !lib.off[st.id];
+      var on = !lib.off[st.id];
       var el = overlay('xp-sheet sp-ed', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
-        '<div class="sp-pv"><i style="background-image:' + esc(u ? cssURL(u) : 'none') + '"></i></div>' +
+        '<div class="sp-pv">' + thumb(st.url) + '<button type="button" class="sp-x" data-x="close" aria-label="取消編輯">取消</button></div>' +
         '<label class="xp-field"><span class="sp-lb">名字</span><input data-n maxlength="16" value="' + esc(st.name) + '" autocomplete="off"></label>' +
         '<label class="xp-field"><span class="sp-lb">什麼時候用（角色看這個挑）</span><input data-m maxlength="40" value="' + esc(st.meaning || '') + '" placeholder="例如：開心到轉圈、想撒嬌的時候" autocomplete="off"></label>' +
         (lib.hasCats ? '<label class="xp-field"><span class="sp-lb">分類</span><span class="sp-selwrap"><select data-c aria-label="這張表情包的分類">' + catOptions(st.catId || '') + '</select></span></label>' +
@@ -701,7 +786,7 @@
       var L = inCat(id), who = catWho(id), nOff = L.filter(function (s) { return lib.off[s.id]; }).length, cover = c.cover || '';
       var cov = function () {
         return '<button type="button" class="sp-cv" data-x="cov" data-v="" aria-pressed="' + (!cover ? 'true' : 'false') + '" aria-label="封面用第一張（預設）"><span>第一張</span></button>' +
-          L.map(function (s) { var u = mediaURL(s.url); return '<button type="button" class="sp-cv" data-x="cov" data-v="' + esc(s.id) + '" aria-pressed="' + (cover === s.id ? 'true' : 'false') + '" aria-label="' + esc('用「' + s.name + '」當封面') + '"><i style="background-image:' + esc(u ? cssURL(u) : 'none') + '"></i></button>'; }).join('');
+          L.map(function (s) { return '<button type="button" class="sp-cv" data-x="cov" data-v="' + esc(s.id) + '" aria-pressed="' + (cover === s.id ? 'true' : 'false') + '" aria-label="' + esc('用「' + s.name + '」當封面') + '">' + thumb(s.url) + '</button>'; }).join('');
       };
       var el = catSheetEl = overlay('xp-sheet sp-cset', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
         '<div class="sp-hd"><h3>分類設定</h3><button type="button" class="sp-x" data-x="close">取消</button></div>' +
@@ -797,10 +882,10 @@
     }
     function paintCats() {
       if (!catsEl) return;
+      if (lib.cats.length) watchThumbs();
       var n = lib.cats.length;
       catsEl.querySelector('[data-list]').innerHTML = n ? lib.cats.map(function (c, i) {
-        var bi = coverBI(c);
-        return '<div class="sp-crow"><i style="background-image:' + esc(bi) + '"></i><span><b>' + esc(c.name) + '</b><small>' + c.count + ' 張' + esc(whoLabel(c.id)) + '</small></span>' +
+        return '<div class="sp-crow">' + thumb(c.coverUrl) + '<span><b>' + esc(c.name) + '</b><small>' + c.count + ' 張' + esc(whoLabel(c.id)) + '</small></span>' +
           '<button type="button" class="sp-ib" data-x="cup" data-id="' + esc(c.id) + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="' + esc('「' + c.name + '」往前') + '">↑</button>' +
           '<button type="button" class="sp-ib" data-x="cdown" data-id="' + esc(c.id) + '"' + (i === n - 1 ? ' disabled' : '') + ' aria-label="' + esc('「' + c.name + '」往後') + '">↓</button>' +
           '<button type="button" class="sp-ib sp-ibt" data-x="cset" data-id="' + esc(c.id) + '" aria-label="' + esc('「' + c.name + '」的設定') + '">設定</button></div>';
@@ -810,8 +895,7 @@
     function moveSheet(ids, then) {
       var el = overlay('xp-sheet sp-move', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div><h3>' + ids.length + ' 張移到哪裡？</h3>' +
         '<div class="sp-clist">' + [{ id: '', name: '未分類', coverUrl: '' }].concat(lib.cats).map(function (c) {
-          var bi = c.id ? coverBI(c) : 'none';
-          return '<button type="button" class="sp-crow sp-cbtn" data-x="to" data-id="' + esc(c.id) + '"><i style="background-image:' + esc(bi) + '"></i><span><b>' + esc(c.name) + '</b>' + (c.id ? '<small>' + c.count + ' 張</small>' : '') + '</span></button>';
+          return '<button type="button" class="sp-crow sp-cbtn" data-x="to" data-id="' + esc(c.id) + '">' + thumb(c.coverUrl) + '<span><b>' + esc(c.name) + '</b>' + (c.id ? '<small>' + c.count + ' 張</small>' : '') + '</span></button>';
         }).join('') + '</div>' +
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="new">＋ 新分類</button><button type="button" class="xp-go" data-x="close">取消</button></div></div>', '移到分類');
       var go = function (cid, nm) {
@@ -845,7 +929,7 @@
         '.sp-cell:active{transform:scale(.94)}.sp-cell i{display:block;width:58px;height:58px;background:center/contain no-repeat}.sp-cell b{max-width:100%;font-size:11px;font-weight:700;color:#D8E2FA;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}' +
         '.sp-cell.sp-off{opacity:.45}.sp-cell.sp-off b::after{content:" ・自用"}.sp-empty{grid-column:1/-1;margin:18px 0;text-align:center;font-size:13px;color:#A9B6D6}' +
         '.sp-link{border:0;padding:0;background:none;color:#9FCAFF;font-weight:800;text-decoration:underline;text-underline-offset:3px;font-size:12px}' +
-        '.sp-pv{display:flex;justify-content:center;margin:2px 0 6px}.sp-pv i{display:block;width:132px;height:132px;background:center/contain no-repeat;border-radius:20px}' +
+        '.sp-pv>.sp-x{position:absolute;right:0;top:0;height:44px}.sp-pv{position:relative;display:flex;justify-content:center;margin:2px 0 6px}.sp-pv i{display:block;width:132px;height:132px;background:center/contain no-repeat;border-radius:20px}' +
         '.sp-lb{display:block;margin:0 4px 6px;font-size:12px;font-weight:700;color:#A9B6D6}' +
         '.sp-sw{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.06)}.sp-sw span{flex:1}.sp-sw b{display:block;font-size:14px}.sp-sw small{display:block;font-size:12px;color:#A9B6D6}' +
         '.sp-sw input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:50px;height:30px;margin:0;border-radius:15px;background:rgba(255,255,255,.18);transition:background .25s;cursor:pointer}' +
@@ -857,6 +941,7 @@
         '.sp-acts{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sp-acts button{min-width:0;padding:0 8px;white-space:nowrap}' +
         /* 分類 */
         '.sp-cath{display:flex;align-items:center;justify-content:space-between;margin-top:14px}.sp-cath .sp-lb{margin:0 2px}' +
+        '[data-stk-error]::before{content:"未載入";font:12px/1.4 sans-serif;font-style:normal;opacity:.8;display:block;text-align:center}' +
         '.sp-cats{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 4px;scrollbar-width:none;overscroll-behavior-x:contain}.sp-cats::-webkit-scrollbar{display:none}' +
         '.sp-chip{flex:none;display:flex;align-items:center;gap:6px;height:44px;max-width:170px;padding:0 12px;border:0;border-radius:22px;background:rgba(255,255,255,.08);color:#C9D6F5;font-weight:800;font-size:13px;box-shadow:inset 0 0 0 1px rgba(190,215,255,.12)}' +
         '.sp-chip span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.sp-chip em{font-style:normal;font-weight:700;font-size:11.5px;opacity:.7;font-variant-numeric:tabular-nums}' +

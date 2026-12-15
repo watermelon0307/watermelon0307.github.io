@@ -1746,16 +1746,16 @@
     if (e.url) { URL.revokeObjectURL(e.url); bytes-=e.size; }
     e.wait=null;
   }
-  function trim(all) {
+  function trim(all,reserve=false) {
     clearTimeout(timer); timer=0;
-    if (!all && !overBudget()) return;
+    if (!all && !reserve && !overBudget()) return;
     const visible=new Set();
     if (!all) for (const el of document.querySelectorAll('img[src^="blob:"],[style*="blob:"]')) {
       if (el.tagName==='IMG') visible.add(el.src);
       for (const match of (el.getAttribute('style')||'').matchAll(/blob:[^"')\s]+/g)) visible.add(match[0]);
     }
     for (const [key,e] of cache) {
-      if (!all && !overBudget()) break;
+      if (!all && (reserve ? cache.size<=maxCount*.75 && bytes<=maxBytes*.75 : !overBudget())) break;
       if (all || (e.url && !visible.has(e.url))) release(key,e);
     }
   }
@@ -1788,6 +1788,9 @@
     }).then(blob=>{
       if (cache.get(p)!==e) return;
       if (retired || !window.WOS.isCurrentProfile() || owner!==window.WOS.draftOwner()) return release(p,e);
+      // During rapid scrolling the idle pass may be hundreds of images away.
+      // Evict a small batch of inactive entries before creating the next URL.
+      if (e.thumbnail && (cache.size>maxCount || bytes+blob.size>maxBytes)) trim(false,true);
       e.controller=null;
       e.url=URL.createObjectURL(blob);
       e.size=blob.size; bytes+=e.size;
@@ -1797,10 +1800,33 @@
       later();
     }).catch(()=>{
       // 下次呈現可重試，避免短暫失敗永久污染快取。
-      if (cache.get(p)===e) release(p,e);
+      if (cache.get(p)===e) {
+        const pending=e.wait;
+        release(p,e);
+        pending?.forEach(apply=>apply.failed?.());
+      }
     });
     return e;
   }
+  // Visible thumbnails share uploaded bytes with avatars and chat images.
+  // Dropping the last listener cancels work that hasn't produced a URL yet.
+  window.WOS.watchUpload=function(path,paint) {
+    if (!/^\/uploads\/(?!\.)[\w.-]{1,180}$/.test(path)) { paint(''); return null; }
+    const e=get(path);
+    if (e.url) { paint(e.url); return null; }
+    if (!e.wait) { paint(''); return null; }
+    e.thumbnail=true;
+    const apply=url=>paint(url);
+    apply.failed=()=>paint('');
+    e.wait.push(apply);
+    return ()=>{
+      if (!e.wait) return;
+      const i=e.wait.indexOf(apply);
+      if (i!==-1) e.wait.splice(i,1);
+      if (!e.wait.length && cache.get(path)===e) release(path,e);
+    };
+  };
+
   function want(p, f) { var e = get(p); if (e.url) f(e.url); else if (e.wait) e.wait.push(f); }
   function fixImg(el) {
     var m = RE.exec(el.getAttribute('src') || '');

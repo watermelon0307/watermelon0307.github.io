@@ -39,9 +39,9 @@
 | 04　快速切換 20 次聊天室 | 已驗證 | [同一批 20 間對話各測兩輪](verification/238-turbo/drafts/rooms.json)，切換時不等捲動停止，回訪 40 次全數取回草稿和閱讀位置。另測[快取上限及回應隔離](../tools/perf-test/inbox.mjs)。 |
 | 05　斷線後恢復聊天 | 部分驗證 | [待送佇列](../tools/cloud-save-test/chat-queue.test.mjs)和[離線行為](../tools/check/offline.test.mjs)可重現，需補網路切換實測。 |
 | 06　連續切換九套主題 | 已驗證 | [實際點擊與三個寬度](verification/238-turbo/themes/interaction-timings.json)涵蓋 108 次操作。 |
-| 07　同時五個視窗 | 部分驗證 | [多視窗與桌面](../tools/perf-test/windows.e2e.mjs)已有操作測試，需固定五個同時可見視窗驗證各自更新範圍。 |
-| 08　拖曳及縮放 | 部分驗證 | 已測移動、邊界、縮放和狀態保存。長時間連續拖曳的幀時間及寫入量仍需單獨量測。 |
-| 09　大量 GIF 列表 | 待驗證 | 需量測解碼、離屏停播、記憶體上限及重進列表。靜態圖片解碼不涵蓋動圖。 |
+| 07　同時五個視窗 | 已驗證 | [五個可見文件](verification/238-turbo/windows/comparison.json)可同時顯示和還原，操作一個視窗不重寫其他四窗的布局或重建文件。另測縮至手機尺寸。 |
+| 08　拖曳及縮放 | 部分驗證 | [連續拖曳、縮放和取消](../tools/perf-test/window-load.e2e.mjs)驗證 1,800 次移動、放開後 100 次位置提交。五窗長測幀間隔 P95 為 99.9 ms，仍需改善。 |
+| 09　大量 GIF 列表 | 部分驗證 | [480 張雙幀動圖](verification/238-turbo/stickers/comparison.json)驗證捲動、移除離屏背景、遮蔽喚回、編輯與重開。物件網址峰值 480 降為 92，捲動 P95 增至 33.3 ms。尚無 GPU 記憶體或解碼器停用量測。 |
 | 10　反覆進出主題工坊 | 已驗證 | [編輯器生命週期](../tools/perf-test/studio-lifecycle.e2e.mjs)與[工坊回歸](verification/238-turbo/studio-after.json)。 |
 | 11　城市高密度場景 | 略過 | 新霓市不在本次範圍。 |
 | 12　城市地圖分區穿越 | 略過 | 同上。 |

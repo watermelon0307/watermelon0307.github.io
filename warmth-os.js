@@ -1272,8 +1272,14 @@
     w.unloaded = false; w.ready = false; w.cov = false; w.covSent = false; w.el.classList.remove("ready");
     w.frame.src = w.url;
   }
+  const desktopApps=new Map([['Main','聊天'],['Notes','備忘錄'],['WorldBook','世界書'],['Album','相簿'],['Clock','時鐘']]);
+  const freeLimit=5;
   function trimDeep() {   // 疊太深就先卸載中間的視窗省記憶體，回來時再重新載入
-    for (let i = 1; i < wins.length - (innerWidth>=640?4:2); i++) {
+    // Keep the original depth for normal navigation and phone screens.
+    const five=tiles.length===freeLimit || (wins.length>freeLimit &&
+      wins.slice(-freeLimit).every(w=>desktopApps.has(w.page)));
+    const depth=innerWidth<640?2:five?freeLimit:4;
+    for (let i = 1; i < wins.length - depth; i++) {
       const w = wins[i];
       if (w.unloaded) continue;
       discardFrame(w);
@@ -1287,6 +1293,7 @@
   let tiles=[], tileMode='';
   function leaveTiles(){
     for(const w of tiles){
+      w.finishGesture?.();
       if(w.el.classList.contains('wos-pinned'))w.el.style.zIndex=String(wins.indexOf(w)+1);
       w.el.classList.remove('wos-tiled','wos-free','wos-pinned','wos-max','wos-min');
       labelWindow(w);
@@ -1321,18 +1328,26 @@
     try{localStorage.setItem(geometryKey,JSON.stringify(boxes));}
     catch{toast('無法保存視窗位置');}
   }
+  function drawBox(win){
+    const style=win.el.style;
+    for(const k of ['x','y','w','h']){
+      const prop='--tile-'+k, value=win.freeBox[k]+'px';
+      if(style.getPropertyValue(prop)!==value)style.setProperty(prop,value);
+    }
+  }
   function fitTiles(){
     if(!tiles.length)return;
     if(tileMode==='free'){
       const W=layer.clientWidth,H=layer.clientHeight;
       if(W<640 || H<340)return leaveTiles();
       tiles.forEach((win,i)=>{
+        win.finishGesture?.();
         const box=win.freeBox ||= readBox(win.page) || {x:16+i*64,y:12+i*48,w:W*.57,h:H*.7};
         box.w=Math.max(320,Math.min(W,box.w));
         box.h=Math.max(340,Math.min(H,box.h));
         box.x=Math.max(0,Math.min(W-box.w,box.x));
         box.y=Math.max(0,Math.min(H-box.h,box.y));
-        for(const [k,v] of Object.entries(box))win.el.style.setProperty('--tile-'+k,v+'px');
+        drawBox(win);
       });
       return;
     }
@@ -1347,7 +1362,7 @@
   function tileWindows(mode){
     if(busy)return;
     if(mode==='single'){ leaveTiles(); return; }
-    const count=mode==='free'?Math.min(4,Math.max(1,wins.length-1)):mode==='grid'?4:2;
+    const count=mode==='free'?Math.min(freeLimit,Math.max(1,wins.length-1)):mode==='grid'?4:2;
     if(wins.length<=count){ toast('請先開啟 '+count+' 個應用'); return; }
     if(mode!=='free' && mode!=='cols' && layer.clientHeight<680){ toast('視窗高度不足，請改用左右分割'); return; }
     leaveTiles();
@@ -1377,39 +1392,79 @@
     (win.relabelers||(win.relabelers=[])).push(label);
     win.frame.addEventListener('load',()=>queueMicrotask(label));
     b.onfocus=()=>activateTile(win);
-    function adjust(start,dx,dy){
-      if(tileMode!=='free'||!tiles.includes(win))return;
+    let drag=null, frame=0;
+    const enabled=()=>tileMode==='free' && tiles.includes(win) &&
+      !win.el.classList.contains('wos-max') && !win.el.classList.contains('wos-min');
+    function adjust(start,dx,dy,preview){
       const box=win.freeBox;
       if(resize){
-        box.w=Math.min(layer.clientWidth-box.x,start.w+dx);
-        box.h=Math.min(layer.clientHeight-box.y,start.h+dy);
+        box.w=Math.max(320,Math.min(start.width-box.x,start.w+dx));
+        box.h=Math.max(340,Math.min(start.height-box.y,start.h+dy));
       }else{
-        box.x=start.x+dx; box.y=start.y+dy;
+        box.x=Math.max(0,Math.min(start.width-box.w,start.x+dx));
+        box.y=Math.max(0,Math.min(start.height-box.h,start.y+dy));
+        // Move one compositor layer. Commit layout when the pointer is released.
+        if(preview && 'translate' in win.el.style){
+          win.el.style.translate=(box.x-start.x)+'px '+(box.y-start.y)+'px';
+          return;
+        }
       }
-      fitTiles();
+      drawBox(win);
     }
-    let start;
+    function origin(){
+      return {...win.freeBox,width:layer.clientWidth,height:layer.clientHeight};
+    }
+    function paint(){
+      frame=0;
+      if(drag && enabled())adjust(drag,drag.dx,drag.dy,true);
+    }
+    function finish(cancel=false){
+      if(!drag)return;
+      const last=drag;
+      drag=null;
+      win.finishGesture=null;
+      cancelAnimationFrame(frame);
+      frame=0;
+      if(b.hasPointerCapture(last.pointer))b.releasePointerCapture(last.pointer);
+      win.el.style.removeProperty('translate');
+      if(!enabled())return;
+      adjust(last,cancel?0:last.dx,cancel?0:last.dy,false);
+      if(!cancel && (last.dx||last.dy))persistBoxes([win]);
+    }
+    function track(e){
+      if(!drag || e.pointerId!==drag.pointer)return false;
+      drag.dx=e.clientX-drag.left;
+      drag.dy=e.clientY-drag.top;
+      return true;
+    }
     b.onpointerdown=e=>{
-      if(e.button!==0||!e.isPrimary)return;
+      if(e.button!==0||!e.isPrimary||!enabled()||win.finishGesture)return;
       activateTile(win);
       b.setPointerCapture(e.pointerId);
-      start={...win.freeBox,left:e.clientX,top:e.clientY};
+      drag={...origin(),left:e.clientX,top:e.clientY,pointer:e.pointerId,dx:0,dy:0};
+      win.finishGesture=finish;
     };
     b.onpointermove=e=>{
-      if(start&&b.hasPointerCapture(e.pointerId))adjust(start,e.clientX-start.left,e.clientY-start.top);
+      if(track(e)&&!frame)frame=requestAnimationFrame(paint);
     };
-    b.onlostpointercapture=()=>{start=null;persistBoxes([win]);};
+    b.onpointerup=e=>{if(track(e))finish();};
+    b.onpointercancel=e=>{if(drag?.pointer===e.pointerId)finish(true);};
+    b.onlostpointercapture=e=>{if(drag?.pointer===e.pointerId)finish();};
     b.onkeydown=e=>{
+      if(drag&&e.key==='Escape'){
+        e.preventDefault(); e.stopPropagation(); finish(true); return;
+      }
       const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
-      if(!delta)return;
+      if(!delta||win.finishGesture||!enabled())return;
       e.preventDefault(); e.stopPropagation();
       const step=e.shiftKey?1:12;
-      adjust(win.freeBox,delta[0]*step,delta[1]*step);
+      adjust(origin(),delta[0]*step,delta[1]*step,false);
       persistBoxes([win]);
     };
     win.el.append(b);
   }
   function maximizeFree(target){
+    for(const win of tiles)win.finishGesture?.();
     rememberDesktop();
     for(const item of tiles){
       item.el.classList.toggle('wos-max',item===target);
@@ -1443,7 +1498,7 @@
     const {mode,items,active}=data;
     if(!Array.isArray(items)||!['','cols','rows','grid','free'].includes(mode))return;
     const count=items.length;
-    if(!count||count>4||(mode!=='free'&&count!==(!mode?1:mode==='grid'?4:2)))return;
+    if(!count||count>freeLimit||(mode!=='free'&&count!==(!mode?1:mode==='grid'?4:2)))return;
     if(new Set(items.map(i=>i.page)).size!==count)return;
     const restored=[];
     for(const item of items){
@@ -1459,7 +1514,6 @@
     if(!focus||focus.minimized||restored.some(i=>i.maximized&&i!==focus)||restored.filter(i=>i.pinned).length>1)return;
     return {items:restored,mode,active:focus.win,activePage:active,persistent:true};
   }
-  const desktopApps=new Set(['Main','Notes','WorldBook','Album']);
   async function restoreDesktop(state){
     if(busy||layer.clientWidth<640||layer.clientHeight<340)return false;
     for(const item of state.items){
@@ -1516,6 +1570,7 @@
     localStorage.setItem(key,JSON.stringify(valid?data:{}));
   }
   function checkpointDesktop(){
+    if(tiles.some(win=>win.finishGesture))return;
     try{
       if(bootResumeKey&&bootResumeKey===resumeKey()&&localStorage.getItem(bootResumeKey))saveLastDesktop(bootResumeKey);
     }catch{toast('上次布局未能儲存');}
@@ -1525,8 +1580,12 @@
     clearTimeout(desktopTimer);
     desktopTimer=setTimeout(checkpointDesktop,450);
   }
-  window.addEventListener('pagehide',checkpointDesktop);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpointDesktop();});
+  function suspendDesktop(){
+    for(const win of tiles)win.finishGesture?.(true);
+    checkpointDesktop();
+  }
+  window.addEventListener('pagehide',suspendDesktop);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendDesktop();});
   async function resumeDesktop(){
     try{
       bootResumeKey=resumeKey();
@@ -1698,7 +1757,7 @@
         const toggle=document.createElement('button');
         toggle.dataset.resumeDesktop='';
         const enabled=!!localStorage.getItem(key);
-        toggle.textContent=enabled?'關閉啟動還原並清除紀錄':'啟動時還原上次布局（聊天、筆記、世界書、相簿）';
+        toggle.textContent=enabled?'關閉啟動還原並清除紀錄':'啟動時還原上次布局（聊天、備忘錄、世界書、相簿、時鐘）';
         toggle.onclick=()=>{
           try{
             if(key!==resumeKey()||(bootResumeKey&&bootResumeKey!==key)){
@@ -1788,6 +1847,7 @@
         min.onclick=()=>{
           dialog.close();
           if(busy||!next||tileMode!=='free'||!tiles.includes(next))return;
+          w.finishGesture?.();
           w.el.classList.add('wos-min');
           switchRecent(next);
         };
@@ -1825,7 +1885,7 @@
       dialog.append(close);
       const apps=document.createElement('div');
       apps.textContent='加入應用';
-      for(const [page,label] of [['Main','聊天'],['Notes','備忘錄'],['WorldBook','世界書'],['Album','相簿']]){
+      for(const [page,label] of desktopApps){
         if(wins.some(item=>item.page===page))continue;
         const add=document.createElement('button');
         add.textContent=label; add.dataset.open=page;

@@ -1,0 +1,728 @@
+{
+  "previous": "6516e9222e02eeffc6f8a5e3dafa782ef9cc7826",
+  "scope": "Local Chromium at 1440x960 with the desktop reopen soak in the background. The final 25 cycles also overlapped sticker smoke tests. Pointer event to next rAF, no claim of display presentation. Only geometry custom property writes and explicit storage calls are counted.",
+  "test": "tools/perf-test/window-load.e2e.mjs",
+  "sha256": {
+    "main": "069cef8c9b8be1565d2553a27c78cd4277a55e627ba895fe7dd7f521085aced9",
+    "candidate": "f8e10fe0ac70c1a2f149081a6c1c3e6097bc8ab7917b674dea19506276db83e1"
+  },
+  "comparison": "Four windows measured in candidate, main, main, candidate order. Main retained only four apps when opening Clock as the fifth. The latter pair is functional coverage, not an equal-load speed comparison.",
+  "fourWindows": {
+    "main": {
+      "inputToRafMs": {
+        "n": 864,
+        "p50": 8.9,
+        "p95": 33.4,
+        "p99": 74.9,
+        "max": 236.5
+      },
+      "intervalMs": {
+        "n": 2344,
+        "p50": 16.7,
+        "p95": 50,
+        "p99": 83.4,
+        "max": 233.4
+      },
+      "intervalsAbove33_5": 164,
+      "movingWindowProperties": 3456,
+      "otherWindowProperties": 10368,
+      "storageSets": 48,
+      "elapsedMs": [
+        26876,
+        25443
+      ]
+    },
+    "candidate": {
+      "inputToRafMs": {
+        "n": 864,
+        "p50": 8.2,
+        "p95": 30.9,
+        "p99": 61.4,
+        "max": 98.4
+      },
+      "intervalMs": {
+        "n": 2446,
+        "p50": 16.7,
+        "p95": 50,
+        "p99": 83.4,
+        "max": 200
+      },
+      "intervalsAbove33_5": 231,
+      "movingWindowProperties": 912,
+      "otherWindowProperties": 0,
+      "storageSets": 48,
+      "elapsedMs": [
+        24643,
+        32637
+      ]
+    }
+  },
+  "fiveRequested": {
+    "main": {
+      "inputToRafMs": {
+        "n": 432,
+        "p50": 17.3,
+        "p95": 76.8,
+        "p99": 167.1,
+        "max": 241.9
+      },
+      "intervalMs": {
+        "n": 980,
+        "p50": 33.3,
+        "p95": 100,
+        "p99": 216.5,
+        "max": 300.1
+      },
+      "intervalsAbove33_5": 252,
+      "movingWindowProperties": 1728,
+      "otherWindowProperties": 5184,
+      "storageSets": 24,
+      "elapsedMs": [
+        36255
+      ]
+    },
+    "candidate": {
+      "inputToRafMs": {
+        "n": 432,
+        "p50": 11.4,
+        "p95": 65.1,
+        "p99": 140,
+        "max": 285.9
+      },
+      "intervalMs": {
+        "n": 941,
+        "p50": 33.2,
+        "p95": 83.3,
+        "p99": 133.4,
+        "max": 516.6
+      },
+      "intervalsAbove33_5": 250,
+      "movingWindowProperties": 456,
+      "otherWindowProperties": 0,
+      "storageSets": 24,
+      "elapsedMs": [
+        33088
+      ]
+    }
+  },
+  "fiveSustained": {
+    "inputToRafMs": {
+      "n": 1800,
+      "p50": 15.7,
+      "p95": 75.9,
+      "p99": 139.3,
+      "max": 344.4
+    },
+    "intervalMs": {
+      "n": 3792,
+      "p50": 33.3,
+      "p95": 99.9,
+      "p99": 183.3,
+      "max": 600
+    },
+    "intervalsAbove33_5": 1084,
+    "movingWindowProperties": 1900,
+    "otherWindowProperties": 0,
+    "storageSets": 100,
+    "elapsedMs": [
+      144006
+    ]
+  },
+  "runs": {
+    "1": {
+      "version": "candidate",
+      "startUTC": "2026-12-15T19:12:10Z",
+      "engine": "156.0.8078.79",
+      "requested": 4,
+      "loops": 6,
+      "errors": [],
+      "loaded": 4,
+      "states": [
+        {
+          "name": "Main",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Notes",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "WorldBook",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Album",
+          "body": true,
+          "visible": true,
+          "inside": true
+        }
+      ],
+      "sameChat": true,
+      "performance": {
+        "frame": {
+          "n": 1162,
+          "p50": 16.7,
+          "p95": 49.9,
+          "p99": 66.7,
+          "max": 133.3
+        },
+        "eventToFrame": {
+          "n": 432,
+          "p50": 7.9,
+          "p95": 24.9,
+          "p99": 41.4,
+          "max": 69.4
+        },
+        "writes": 24,
+        "over33": 62,
+        "events": 432,
+        "elapsedMs": 24643,
+        "box": {
+          "--tile-x": 12,
+          "--tile-y": 12,
+          "--tile-w": 216,
+          "--tile-h": 216
+        },
+        "other": 0
+      },
+      "unchangedDocuments": true,
+      "escaped": true,
+      "resumed": true,
+      "restored": [
+        {
+          "name": "Main",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Notes",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "WorldBook",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Album",
+          "body": true,
+          "visible": true,
+          "inside": true
+        }
+      ],
+      "mobile": 1,
+      "samples": "samples-1.json"
+    },
+    "2": {
+      "version": "main",
+      "startUTC": "2026-12-15T19:12:57Z",
+      "engine": "156.0.8078.79",
+      "requested": 4,
+      "loops": 6,
+      "errors": [],
+      "loaded": 4,
+      "states": [
+        {
+          "name": "Main",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Notes",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "WorldBook",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Album",
+          "body": true,
+          "visible": true,
+          "inside": true
+        }
+      ],
+      "sameChat": true,
+      "performance": {
+        "frame": {
+          "n": 1179,
+          "p50": 16.7,
+          "p95": 50,
+          "p99": 116.7,
+          "max": 200
+        },
+        "eventToFrame": {
+          "n": 432,
+          "p50": 8.5,
+          "p95": 32.8,
+          "p99": 80,
+          "max": 236.5
+        },
+        "writes": 24,
+        "over33": 88,
+        "events": 432,
+        "elapsedMs": 26876,
+        "box": {
+          "--tile-x": 432,
+          "--tile-y": 432,
+          "--tile-w": 432,
+          "--tile-h": 432
+        },
+        "other": 5184
+      },
+      "unchangedDocuments": true,
+      "samples": "samples-2.json"
+    },
+    "3": {
+      "version": "main",
+      "startUTC": "2026-12-15T19:13:35Z",
+      "engine": "156.0.8078.79",
+      "requested": 4,
+      "loops": 6,
+      "errors": [],
+      "loaded": 4,
+      "states": [
+        {
+          "name": "Main",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Notes",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "WorldBook",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Album",
+          "body": true,
+          "visible": true,
+          "inside": true
+        }
+      ],
+      "sameChat": true,
+      "performance": {
+        "frame": {
+          "n": 1165,
+          "p50": 16.7,
+          "p95": 50,
+          "p99": 66.8,
+          "max": 233.4
+        },
+        "eventToFrame": {
+          "n": 432,
+          "p50": 9.2,
+          "p95": 34.9,
+          "p99": 62.2,
+          "max": 138.8
+        },
+        "writes": 24,
+        "over33": 76,
+        "events": 432,
+        "elapsedMs": 25443,
+        "box": {
+          "--tile-x": 432,
+          "--tile-y": 432,
+          "--tile-w": 432,
+          "--tile-h": 432
+        },
+        "other": 5184
+      },
+      "unchangedDocuments": true,
+      "samples": "samples-3.json"
+    },
+    "4": {
+      "version": "candidate",
+      "startUTC": "2026-12-15T19:14:14Z",
+      "engine": "156.0.8078.79",
+      "requested": 4,
+      "loops": 6,
+      "errors": [],
+      "loaded": 4,
+      "states": [
+        {
+          "name": "Main",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Notes",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "WorldBook",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Album",
+          "body": true,
+          "visible": true,
+          "inside": true
+        }
+      ],
+      "sameChat": true,
+      "performance": {
+        "frame": {
+          "n": 1284,
+          "p50": 16.7,
+          "p95": 66.6,
+          "p99": 100,
+          "max": 200
+        },
+        "eventToFrame": {
+          "n": 432,
+          "p50": 8.6,
+          "p95": 33.2,
+          "p99": 65.2,
+          "max": 98.4
+        },
+        "writes": 24,
+        "over33": 169,
+        "events": 432,
+        "elapsedMs": 32637,
+        "box": {
+          "--tile-x": 12,
+          "--tile-y": 12,
+          "--tile-w": 216,
+          "--tile-h": 216
+        },
+        "other": 0
+      },
+      "unchangedDocuments": true,
+      "escaped": true,
+      "resumed": true,
+      "restored": [
+        {
+          "name": "Main",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Notes",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "WorldBook",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Album",
+          "body": true,
+          "visible": true,
+          "inside": true
+        }
+      ],
+      "mobile": 1,
+      "samples": "samples-4.json"
+    },
+    "5": {
+      "version": "main",
+      "startUTC": "2026-12-15T19:15:03Z",
+      "engine": "156.0.8078.79",
+      "requested": 5,
+      "loops": 6,
+      "errors": [],
+      "loaded": 4,
+      "states": [
+        {
+          "name": "Notes",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "WorldBook",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Album",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Clock",
+          "body": true,
+          "visible": true,
+          "inside": true
+        }
+      ],
+      "sameChat": false,
+      "performance": {
+        "frame": {
+          "n": 980,
+          "p50": 33.3,
+          "p95": 100,
+          "p99": 216.5,
+          "max": 300.1
+        },
+        "eventToFrame": {
+          "n": 432,
+          "p50": 17.3,
+          "p95": 76.8,
+          "p99": 167.1,
+          "max": 241.9
+        },
+        "writes": 24,
+        "over33": 252,
+        "events": 432,
+        "elapsedMs": 36255,
+        "box": {
+          "--tile-x": 432,
+          "--tile-y": 432,
+          "--tile-w": 432,
+          "--tile-h": 432
+        },
+        "other": 5184
+      },
+      "unchangedDocuments": true,
+      "samples": "samples-5.json"
+    },
+    "6": {
+      "version": "candidate",
+      "startUTC": "2026-12-15T19:15:53Z",
+      "engine": "156.0.8078.79",
+      "requested": 5,
+      "loops": 6,
+      "errors": [],
+      "loaded": 5,
+      "states": [
+        {
+          "name": "Main",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Notes",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "WorldBook",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Album",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Clock",
+          "body": true,
+          "visible": true,
+          "inside": true
+        }
+      ],
+      "sameChat": true,
+      "performance": {
+        "frame": {
+          "n": 941,
+          "p50": 33.2,
+          "p95": 83.3,
+          "p99": 133.4,
+          "max": 516.6
+        },
+        "eventToFrame": {
+          "n": 432,
+          "p50": 11.4,
+          "p95": 65.1,
+          "p99": 140,
+          "max": 285.9
+        },
+        "writes": 24,
+        "over33": 250,
+        "events": 432,
+        "elapsedMs": 33088,
+        "box": {
+          "--tile-x": 12,
+          "--tile-y": 12,
+          "--tile-w": 216,
+          "--tile-h": 216
+        },
+        "other": 0
+      },
+      "unchangedDocuments": true,
+      "escaped": true,
+      "resumed": true,
+      "restored": [
+        {
+          "name": "Main",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Notes",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "WorldBook",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Album",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Clock",
+          "body": true,
+          "visible": true,
+          "inside": true
+        }
+      ],
+      "mobile": 1,
+      "samples": "samples-6.json"
+    },
+    "7": {
+      "version": "candidate",
+      "startUTC": "2026-12-15T19:16:46Z",
+      "engine": "156.0.8078.79",
+      "requested": 5,
+      "loops": 25,
+      "errors": [],
+      "loaded": 5,
+      "states": [
+        {
+          "name": "Main",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Notes",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "WorldBook",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Album",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Clock",
+          "body": true,
+          "visible": true,
+          "inside": true
+        }
+      ],
+      "sameChat": true,
+      "performance": {
+        "frame": {
+          "n": 3792,
+          "p50": 33.3,
+          "p95": 99.9,
+          "p99": 183.3,
+          "max": 600
+        },
+        "eventToFrame": {
+          "n": 1800,
+          "p50": 15.7,
+          "p95": 75.9,
+          "p99": 139.3,
+          "max": 344.4
+        },
+        "writes": 100,
+        "over33": 1084,
+        "events": 1800,
+        "elapsedMs": 144006,
+        "box": {
+          "--tile-x": 50,
+          "--tile-y": 50,
+          "--tile-w": 900,
+          "--tile-h": 900
+        },
+        "other": 0
+      },
+      "unchangedDocuments": true,
+      "escaped": true,
+      "resumed": true,
+      "restored": [
+        {
+          "name": "Main",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Notes",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "WorldBook",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Album",
+          "body": true,
+          "visible": true,
+          "inside": true
+        },
+        {
+          "name": "Clock",
+          "body": true,
+          "visible": true,
+          "inside": true
+        }
+      ],
+      "mobile": 1,
+      "samples": "samples-7.json"
+    }
+  }
+}

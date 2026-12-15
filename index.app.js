@@ -2662,7 +2662,9 @@ class FIA {
     } finally {
       if (writing && this.pendingSave === writing) {
         this.pendingSave = null;
-        if (this.changed && !this.saveFailed && DD.has(this)) this.autoFlush();
+        // A new write already has a deadline. Keep it, unless an explicit API
+        // save or the timer requested a flush while this copy was in flight.
+        if (this.changed && !this.timer && !this.saveFailed && DD.has(this)) this.autoFlush();
       }
     }
   }
@@ -24578,13 +24580,18 @@ function Et(e, A) {
   const t = Ze("m_"), i = e.db.get("SELECT MAX(created_at) t FROM messages WHERE conversation_id = ?", A.conversationId)?.t ?? 0, n = Math.max(A.at ?? e.now().getTime(), i + 1);
   e.db.run("INSERT INTO messages(id, conversation_id, turn_id, variant, sender, kind, content, meta, created_at) VALUES(?,?,?,?,?,?,?,?,?)", t, A.conversationId, A.turnId ?? null, A.variant ?? 0, A.sender, A.kind ?? "text", A.content, JSON.stringify(A.meta ?? {}), n), e.db.run("UPDATE conversations SET last_message_at = ? WHERE id = ?", n, A.conversationId), A.sender === "user" && e.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", n, A.conversationId);
   const s = ea(e.db.get("SELECT * FROM messages WHERE id = ?", t));
-  return e.bus.publish({ type: "message", message: s, generation: A.ywGeneration }), ywNL.et1(e, s, pa, ea), s;
+  e.bus.publish({ type: "message", message: s, generation: A.ywGeneration });
+  // Non-final prose checkpoints are not separate translatable bubbles.
+  if (!A.ywGeneration) ywNL.et1(e, s, pa, ea);
+  return s;
 }
 function pa(e, A, t, i, generation) {
   [t, i] = ywNL.pa0(e, A, t, i);
   i ? e.db.run("UPDATE messages SET content = ?, meta = ? WHERE id = ?", t, JSON.stringify(i), A) : e.db.run("UPDATE messages SET content = ? WHERE id = ?", t, A);
   const n = ea(e.db.get("SELECT * FROM messages WHERE id = ?", A));
-  return e.bus.publish({ type: "message_update", message: n, generation }), ywNL.et1(e, n, pa, ea), n;
+  e.bus.publish({ type: "message_update", message: n, generation });
+  if (!generation) ywNL.et1(e, n, pa, ea);
+  return n;
 }
 function ta(e, A, t, i, beforeId) {
   const metrics = globalThis.WarmthFluid, start = metrics && performance.now();
@@ -36986,22 +36993,27 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
   function writeProse(state, text, final, os) {
     if (state.discarded || !text) return false;
     const discard = () => { state.discarded = true; return false; };
-    const turn = e.db.get("SELECT active_variant FROM turns WHERE id=? AND conversation_id=?",I,t.id);
-    if (!turn || Number(turn.active_variant) !== C) return discard();
-    if (ywPrompt) {
-      const source = e.db.get("SELECT content,meta FROM messages WHERE id=? AND conversation_id=? AND deleted_at IS NULL",ywPrompt.id,t.id);
-      if (!source || source.content !== ywPrompt.content || st(source.meta,{}).recalled) return discard();
-    }
+    // One lookup by primary keys verifies the variant, source and last saved
+    // reply together. Missing or soft-deleted messages have null content.
+    const row = e.db.get(`SELECT tr.active_variant,
+        src.content AS promptContent, src.meta AS promptMeta, reply.content, reply.meta
+      FROM turns tr
+      LEFT JOIN messages src ON src.id=? AND src.conversation_id=tr.conversation_id AND src.deleted_at IS NULL
+      LEFT JOIN messages reply ON reply.id=? AND reply.conversation_id=tr.conversation_id
+        AND reply.turn_id=tr.id AND reply.variant=tr.active_variant AND reply.sender=?
+        AND reply.kind='text' AND reply.deleted_at IS NULL
+      WHERE tr.id=? AND tr.conversation_id=?`,
+      ywPrompt?.id ?? null, state.msg?.id ?? null, i.id, I, t.id);
+    if (!row || Number(row.active_variant) !== C) return discard();
+    if (ywPrompt && (row.promptContent == null || row.promptContent !== ywPrompt.content ||
+        st(row.promptMeta,{}).recalled)) return discard();
     const generation = final || A.ywVisit ? undefined : ywGeneration;
     if (!state.msg) {
       state.msg = Et(e, {conversationId:t.id,sender:i.id,content:text,turnId:I,
         variant:C,meta:os ? {os} : {},ywGeneration:generation});
       if (state.msg.deletedAt != null) return discard();
     } else {
-      const row = e.db.get(`SELECT content, meta FROM messages WHERE id=? AND conversation_id=?
-        AND turn_id=? AND variant=? AND sender=? AND kind='text' AND deleted_at IS NULL`,
-        state.msg.id,t.id,I,C,i.id);
-      if (!row || row.content !== state.msg.content) return discard();
+      if (row.content == null || row.content !== state.msg.content) return discard();
       const meta = st(row.meta,{});
       if (meta.edited || meta.recalled) return discard();
       state.msg = pa(e,state.msg.id,text,os ? {...meta,os} : undefined,generation);

@@ -146,5 +146,41 @@ export async function verifyStream({p,mf,cid,api,errs}) {
   const trash=await p.evaluate(id=>YWVecMemApp.db.get('SELECT content,deleted_at FROM messages WHERE id=?',id),streaming);
   assert.ok(!trash || (trash.deleted_at && trash.content==='風來了4'));
   console.log('✓ 刪除串流中的訊息後，晚到的內容也不覆寫垃圾桶');
+  // Interleave a change after the first SQLite checkpoint, before the last
+  // chunk. The pending writer must never undo a newer edit or a withdrawal.
+  let n=4;
+  for(const kind of ['source-edit','source-recall','source-delete','reply-edit','reply-recall','variant']){
+    await start(++n);
+    const mid=await mf.evaluate(()=>[...WOS.instance().__textStreams.keys()][0]);
+    assert.ok(mid,kind);
+    await p.evaluate(({mid,cid,n,kind})=>{
+      const {db}=YWVecMemApp;
+      const reply=db.get('SELECT * FROM messages WHERE id=? AND conversation_id=?',mid,cid);
+      const source=db.get("SELECT * FROM messages WHERE conversation_id=? AND sender='user' AND content=? AND deleted_at IS NULL",cid,'測試海風 '+n);
+      if(!reply||!source)throw Error('lost test turn');
+      if(kind==='variant')db.run('UPDATE turns SET active_variant=active_variant+1 WHERE id=?',reply.turn_id);
+      else if(kind==='source-delete')db.run('UPDATE messages SET deleted_at=? WHERE id=?',Date.now(),source.id);
+      else if(kind==='source-edit')db.run('UPDATE messages SET content=? WHERE id=?','修改後的原文',source.id);
+      else{
+        const row=kind.startsWith('source')?source:reply;
+        const field=kind==='reply-edit'?'edited':'recalled';
+        db.run('UPDATE messages SET meta=? WHERE id=?',JSON.stringify({...JSON.parse(row.meta),[field]:true}),row.id);
+      }
+      __chunks[n-1].data('已過時的尾段');
+      __chunks[n-1].end();
+    },{mid,cid,n,kind});
+    await done();
+    const saved=await p.evaluate(({mid,cid})=>{
+      const {db}=YWVecMemApp;
+      const row=db.get('SELECT content,meta FROM messages WHERE id=?',mid);
+      return {...row,meta:JSON.parse(row.meta),extras:db.get("SELECT COUNT(*) n FROM messages WHERE conversation_id=? AND content LIKE '%已過時的尾段%'",cid).n};
+    },{mid,cid});
+    assert.equal(saved.content,'風來了'+n,kind);
+    assert.equal(saved.extras,0,kind);
+    if(kind==='reply-edit')assert.ok(saved.meta.edited);
+    if(kind==='reply-recall')assert.ok(saved.meta.recalled);
+    console.log('✓ 避免過時串流覆寫',kind);
+  }
+  assert.deepEqual(errs,[]);
   assert.deepEqual(errs,[]);
 }

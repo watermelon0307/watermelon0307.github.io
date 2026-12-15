@@ -104,6 +104,38 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
       return null;
     };
   });
+  // Count real SQLite operations and the synchronous structured clone cost.
+  // No SQL text, user input, file names or message bodies are exported.
+  if(process.env.FLOW_STORAGE==='1')await p.evaluate(()=>{
+    const {db}=YWVecMemApp, sql=db.raw.db;
+    const write=IDBObjectStore.prototype.put, dump=sql.export, prepare=sql.prepare;
+    const metrics={snapshots:[],puts:[],bytes:0,prepared:0,checkpoints:0,readChecks:0};
+    function timed(list,fn,self,args){
+      const start=performance.now();
+      try{return Reflect.apply(fn,self,args);}
+      finally{list.push(+(performance.now()-start).toFixed(2));}
+    }
+    IDBObjectStore.prototype.put=function(bytes,key){
+      if(key!==db.raw.key)return Reflect.apply(write,this,arguments);
+      metrics.bytes+=bytes.byteLength;
+      return timed(metrics.puts,write,this,arguments);
+    };
+    sql.export=function(){return timed(metrics.snapshots,dump,this,arguments);};
+    sql.prepare=function(query){
+      metrics.prepared++;
+      if(typeof query==='string'){
+        if(query.startsWith('UPDATE messages SET content = ?'))metrics.checkpoints++;
+        if(/^(?:SELECT (?:active_variant FROM turns|tr\.active_variant|content,meta FROM messages WHERE id=\? AND conversation_id=|content, meta FROM messages WHERE id=\? AND conversation_id=))/.test(query))metrics.readChecks++;
+      }
+      return Reflect.apply(prepare,this,arguments);
+    };
+    window.endStorageTrace=()=>{
+      IDBObjectStore.prototype.put=write;
+      sql.export=dump;
+      sql.prepare=prepare;
+      return metrics;
+    };
+  });
   const started=Date.now();
   const openTimes=[],submitted=[];
   for(const [n,room] of rooms.entries()){
@@ -271,6 +303,12 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     return {...loadStats,after:position(),scroll:WOS.chatScroll.state(),loaded:i.state.threads[i.state.who].length,
       active:document.activeElement?.id==='draft'};
   });
+  const storage=await p.evaluate(()=>window.endStorageTrace?.());
+  if(storage){
+    console.log('storage',storage.prepared,storage.checkpoints,storage.readChecks,storage.puts.length,storage.bytes);
+    assert.ok(storage.prepared>0&&storage.readChecks>0&&storage.checkpoints>=5);
+    assert.ok(storage.puts.length>0&&storage.snapshots.length>=storage.puts.length);
+  }
   const {after,scroll,loaded,active,inputs,frames,long,previews,events,whole,maxMounted}=observation;
   const idle=await mf.evaluate(()=>{
     const i=WOS.instance();
@@ -311,5 +349,5 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     }else await mf.waitForFunction(v=>document.getElementById('draft').value===v,typed);
     revisited.push(n);
   }
-  return {...data,revisited};
+  return {...data,storage,revisited};
 }

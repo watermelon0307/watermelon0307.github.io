@@ -519,6 +519,8 @@ async function run() {
   const fr = await quickCreate(p, '小雪', '冷淡但很照顧人的大學學姊。', '今天在路上看到一家新開的甜品店，下次可以去看看。');
   if (process.env.PERF_SWEEP) { await home(p); await sweep(p, c); if (process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT), JSON.stringify(OUT, null, 1)); await ctx.close(); return; }
   await fr.click('.cr-done [data-act="cset"]'); await hubReady(fr);
+  const gifTest=process.env.PERF_ONLY==='stickers'?await import('./stickers.mjs'):null;
+  const seed=gifTest && await gifTest.seedStickers(p);
   await fr.click('[data-act="cs-chat"]');
   let mf = await waitFrame(p, 'Main.dc.html');
   const cid = await convId(p), ch = await byName(p, '小雪');
@@ -535,6 +537,12 @@ async function run() {
   if(process.env.PERF_ONLY==='memory') {
     const result=await (await import('./memory.mjs')).verifyMemories({p,mf,cid,ch,api,page,errs,shot});
     if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT), JSON.stringify(result,null,2)+'\n');
+    await ctx.close();
+    return;
+  }
+  if(gifTest){
+    const result=await gifTest.verifyStickers({p,mf,c,errs,seed});
+    if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT),JSON.stringify(result,null,2)+'\n');
     await ctx.close();
     return;
   }
