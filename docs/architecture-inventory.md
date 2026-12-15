@@ -4,18 +4,18 @@
 
 ## 範圍
 
-掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 904 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 135 份 HTML、117 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 928 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 136 份 HTML、118 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 533 | 151 |
-| API 路徑或前綴 | 287 | 186 |
+| warmth.* 鍵名或前綴 | 541 | 154 |
+| API 路徑或前綴 | 290 | 187 |
 | 建表語句中的表名 | 169 | 1 |
 | 常見介面函式名稱 | 10 | 9 |
 
 ## 路由、資料結構與狀態
 
-找到 52 種前端路徑、422 種 HTTP 方法與路徑組合、169 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
+找到 52 種前端路徑、424 種 HTTP 方法與路徑組合、169 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
 
 | 重複候選 | 名稱 | 宣告或寫入位置 |
 |---|---|---|
@@ -54,8 +54,8 @@
 
 共用動作註冊及程式呼叫涉及 19 份檔案。原生事件也可能僅用於阻止系統選單或處理繪圖手勢。
 
-- `contextmenu` [index.app.js#L10504](../index.app.js#L10504)、[index.app.js#L10592](../index.app.js#L10592)、[index.app.js#L4157](../index.app.js#L4157)、[index.app.js#L4371](../index.app.js#L4371)、[index.app.js#L70714](../index.app.js#L70714)、[index.app.js#L70717](../index.app.js#L70717)、[index.app.js#L8592](../index.app.js#L8592)、[index.app.js#L8714](../index.app.js#L8714)、[index.app.js#L8809](../index.app.js#L8809)、[os/Gashapon.html#L4107](../os/Gashapon.html#L4107)、[os/adapters.js#L2396](../os/adapters.js#L2396)、[os/chat-menu.js#L228](../os/chat-menu.js#L228)、[os/chat-plus.js#L1082](../os/chat-plus.js#L1082)、[os/chat-taisho.js#L363](../os/chat-taisho.js#L363)、[os/context-menu.js#L174](../os/context-menu.js#L174)、[os/context-menu.js#L183](../os/context-menu.js#L183)、[os/debate.js#L602](../os/debate.js#L602)、[os/island.js#L435](../os/island.js#L435)、[os/l2d.js#L1474](../os/l2d.js#L1474)、[os/lumina/lumina.js#L11251](../os/lumina/lumina.js#L11251)、[os/lumina/lumina.js#L11449](../os/lumina/lumina.js#L11449)、[os/lumina/lumina.js#L1906](../os/lumina/lumina.js#L1906)、[os/lumina/lumina.js#L2757](../os/lumina/lumina.js#L2757)、[os/lumina/lumina.js#L3527](../os/lumina/lumina.js#L3527)、[os/lumina/lumina.js#L3704](../os/lumina/lumina.js#L3704)、[os/lumina/lumina.js#L6150](../os/lumina/lumina.js#L6150)、[os/lumina/lumina.js#L6553](../os/lumina/lumina.js#L6553)、[os/lumina/lumina.js#L7575](../os/lumina/lumina.js#L7575)、[os/lumina/lumina.js#L938](../os/lumina/lumina.js#L938)、[os/neon/mini-toast.js#L175](../os/neon/mini-toast.js#L175)、[os/phone-agent.js#L813](../os/phone-agent.js#L813)、[os/tycoon-app.js#L100](../os/tycoon-app.js#L100)、[os/w3d.js#L1523](../os/w3d.js#L1523)、[os/w3d.js#L1529](../os/w3d.js#L1529)、[os/weather-bottle/wb.js#L320](../os/weather-bottle/wb.js#L320)
-- `oncontextmenu` [index.app.js#L47221](../index.app.js#L47221)
+- `contextmenu` [index.app.js#L10504](../index.app.js#L10504)、[index.app.js#L10592](../index.app.js#L10592)、[index.app.js#L4157](../index.app.js#L4157)、[index.app.js#L4371](../index.app.js#L4371)、[index.app.js#L70776](../index.app.js#L70776)、[index.app.js#L70779](../index.app.js#L70779)、[index.app.js#L8592](../index.app.js#L8592)、[index.app.js#L8714](../index.app.js#L8714)、[index.app.js#L8809](../index.app.js#L8809)、[os/Gashapon.html#L4107](../os/Gashapon.html#L4107)、[os/adapters.js#L2396](../os/adapters.js#L2396)、[os/chat-menu.js#L228](../os/chat-menu.js#L228)、[os/chat-plus.js#L1082](../os/chat-plus.js#L1082)、[os/chat-taisho.js#L363](../os/chat-taisho.js#L363)、[os/context-menu.js#L174](../os/context-menu.js#L174)、[os/context-menu.js#L183](../os/context-menu.js#L183)、[os/debate.js#L602](../os/debate.js#L602)、[os/island.js#L435](../os/island.js#L435)、[os/l2d.js#L1474](../os/l2d.js#L1474)、[os/lumina/lumina.js#L11251](../os/lumina/lumina.js#L11251)、[os/lumina/lumina.js#L11449](../os/lumina/lumina.js#L11449)、[os/lumina/lumina.js#L1906](../os/lumina/lumina.js#L1906)、[os/lumina/lumina.js#L2757](../os/lumina/lumina.js#L2757)、[os/lumina/lumina.js#L3527](../os/lumina/lumina.js#L3527)、[os/lumina/lumina.js#L3704](../os/lumina/lumina.js#L3704)、[os/lumina/lumina.js#L6150](../os/lumina/lumina.js#L6150)、[os/lumina/lumina.js#L6553](../os/lumina/lumina.js#L6553)、[os/lumina/lumina.js#L7575](../os/lumina/lumina.js#L7575)、[os/lumina/lumina.js#L938](../os/lumina/lumina.js#L938)、[os/neon/mini-toast.js#L175](../os/neon/mini-toast.js#L175)、[os/phone-agent.js#L813](../os/phone-agent.js#L813)、[os/tycoon-app.js#L100](../os/tycoon-app.js#L100)、[os/w3d.js#L1523](../os/w3d.js#L1523)、[os/w3d.js#L1529](../os/w3d.js#L1529)、[os/weather-bottle/wb.js#L320](../os/weather-bottle/wb.js#L320)
+- `oncontextmenu` [index.app.js#L47283](../index.app.js#L47283)
 - `registerMenu` [os/Forum.dc.html#L725](../os/Forum.dc.html#L725)、[os/Moments.dc.html#L1605](../os/Moments.dc.html#L1605)、[os/NeonEntry.html#L20951](../os/NeonEntry.html#L20951)、[os/album.js#L1846](../os/album.js#L1846)、[os/angel/an-feed.js#L123](../os/angel/an-feed.js#L123)、[os/chat-fav-lite.js#L28](../os/chat-fav-lite.js#L28)、[os/chat-menu.js#L150](../os/chat-menu.js#L150)、[os/chat-menu.js#L158](../os/chat-menu.js#L158)、[os/context-menu.js#L4](../os/context-menu.js#L4)、[os/emoji.js#L221](../os/emoji.js#L221)、[os/group.js#L643](../os/group.js#L643)、[os/home-library.js#L55](../os/home-library.js#L55)、[os/home-library.js#L95](../os/home-library.js#L95)、[os/hub-ui.js#L891](../os/hub-ui.js#L891)、[os/ledger.js#L261](../os/ledger.js#L261)、[os/link.js#L1131](../os/link.js#L1131)、[os/lumina/lumina.js#L9805](../os/lumina/lumina.js#L9805)、[os/lumina/lumina.js#L9806](../os/lumina/lumina.js#L9806)、[os/memory.js#L391](../os/memory.js#L391)、[os/vn.js#L2584](../os/vn.js#L2584)、[os/world-studio.js#L352](../os/world-studio.js#L352)、[os/wx-manage.js#L200](../os/wx-manage.js#L200)
 - `openMenuFor` [os/context-menu.js#L15](../os/context-menu.js#L15)、[os/link.js#L1135](../os/link.js#L1135)、[os/lumina/lumina.js#L9813](../os/lumina/lumina.js#L9813)、[os/wx-manage.js#L208](../os/wx-manage.js#L208)
 
@@ -120,7 +120,7 @@
 | API | `/api/bootstrap` | 14 | index.app.js、os/adapters.js、os/bond.js |
 | API | `/api/messages/` | 12 | index.app.js、os/adapters.js、os/chat-live.js |
 | 資料表 | `warmth_config` | 6 | supabase/migrations/20261202_warmth_billing.sql、supabase/migrations/20261204_warmth_identities.sql、supabase/migrations/20261206_warmth_cloud_save.sql |
-| 同名介面函式 | `toast` | 86 | ncm_web/index.html、ops/ops.js、os/GameCreator.html |
+| 同名介面函式 | `toast` | 87 | ncm_web/index.html、ops/ops.js、os/GameCreator.html |
 | 同名介面函式 | `sheet` | 31 | os/Read.html、os/album.js、os/alts.js |
 | 同名介面函式 | `toggle` | 13 | ncm_web/index.html、os/Percept.html、os/angel/an-feed.js |
 | 同名介面函式 | `menu` | 9 | os/bg-play.js、os/bgw-app.js、os/connect.js |
@@ -161,19 +161,20 @@
 | [Clock](../os/Clock.dc.html) | 4 | 10 | 67 | 6 | 6 | 15 | 1 | 7 | 0 |
 | [Closet](../os/Closet.dc.html) | 8 | 7 | 206 | 23 | 7 | 97 | 3 | 7 | 0 |
 | [Components](../os/Components.dc.html) | 1 | 7 | 239 | 35 | 6 | 204 | 1 | 7 | 0 |
-| [Connect](../os/Connect.html) | 11 | 5 | 90 | 24 | 3 | 6 | 0 | 1 | 0 |
+| [Connect](../os/Connect.html) | 14 | 6 | 98 | 27 | 3 | 6 | 0 | 1 | 0 |
 | [Couple](../os/Couple.html) | 3 | 5 | 86 | 20 | 3 | 9 | 2 | 1 | 0 |
 | [Create](../os/Create.html) | 14 | 16 | 194 | 51 | 18 | 4 | 20 | 1 | 0 |
 | [Creator](../os/Creator.html) | 2 | 6 | 8 | 6 | 1 | 0 | 1 | 1 | 0 |
 | [Cycle](../os/Cycle.dc.html) | 8 | 5 | 104 | 19 | 6 | 6 | 0 | 1 | 0 |
 | [Debate](../os/Debate.html) | 2 | 9 | 151 | 22 | 3 | 26 | 0 | 1 | 0 |
-| [Device](../os/Device.html) | 7 | 3 | 38 | 8 | 3 | 9 | 1 | 1 | 0 |
+| [Device](../os/Device.html) | 8 | 3 | 38 | 8 | 3 | 9 | 1 | 1 | 0 |
 | [Diary](../os/Diary.dc.html) | 6 | 7 | 190 | 20 | 25 | 65 | 2 | 7 | 0 |
 | [Dream](../os/Dream.html) | 4 | 5 | 47 | 8 | 3 | 0 | 2 | 1 | 0 |
 | [Eats](../os/Eats.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [EternalNight](../os/EternalNight.html) | 1 | 9 | 67 | 6 | 6 | 10 | 0 | 1 | 0 |
 | [Favorites](../os/Favorites.html) | 4 | 14 | 40 | 24 | 16 | 0 | 0 | 1 | 0 |
 | [Feedback](../os/Feedback.html) | 6 | 3 | 13 | 5 | 2 | 0 | 0 | 1 | 0 |
+| [Flow](../os/Flow.html) | 2 | 6 | 7 | 28 | 11 | 0 | 0 | 1 | 0 |
 | [Forum](../os/Forum.dc.html) | 6 | 10 | 97 | 10 | 9 | 22 | 1 | 7 | 0 |
 | [Frames](../os/Frames.html) | 3 | 8 | 91 | 23 | 4 | 0 | 0 | 1 | 0 |
 | [Gallery](../os/Gallery.html) | 3 | 13 | 176 | 22 | 9 | 11 | 0 | 1 | 0 |
