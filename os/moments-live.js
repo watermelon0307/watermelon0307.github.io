@@ -21,7 +21,6 @@
   function lastChar(name) { var a = Array.from(String(name || '？')); return a[a.length - 1] || '？'; }
   function hashHue(str) { var h = 0; str = String(str || ''); for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h % 360; }
   function hsl(h, s, l) { return 'hsl(' + h + ' ' + s + '% ' + l + '%)'; }
-  function host() { try { return window.top !== window ? window.top.WarmthOS : null; } catch (e) { return null; } }
 
   W.adapt('Moments', function (inst) {
     if (!W.live || !inst || !inst.WHO || !Array.isArray(inst.NPCS) || typeof inst.setData !== 'function' || inst.__live) return;
@@ -39,32 +38,30 @@
 
     function isGone(k) { return !!k && k !== 'me' && !/^alt_/.test(String(k)) && !real[k]; }
 
-    function picOf(ch, key) {
-      var a = ch && typeof ch.avatar === 'string' ? ch.avatar.trim() : '';
-      var up = /^(?:https?:\/\/[^/]+)?(\/uploads\/[\w.-]+)$/.exec(a);
+    // Do not put ephemeral blob URLs into posts or the roster. The shared
+    // bridge resolves mounted backgrounds and releases the upload on eviction.
+    function avatar(ch, item) {
+      var src=typeof ch.avatar === 'string' ? ch.avatar.trim() : '';
+      var up=/^(?:https?:\/\/[^/]+)?(\/uploads\/[\w.-]+)$/.exec(src);
       if (up) {
-        var H = host();
-        Promise.resolve(H && typeof H.fetch === 'function' ? H.fetch(up[1]) : fetch(up[1])).then(function (r) { if (!r || !r.ok) throw new Error('HTTP'); return r.blob(); })
-          .then(function (b) { if (base[key]) { base[key].pic = URL.createObjectURL(b); inst.setState({}); } }, function () { /* 拿不到：底色＋一個字 */ });
-        return '';
-      }
-      if (/^(https?:|data:image\/|blob:)/.test(a) && !/\.svg(?:[?#]|$)/i.test(a)) return a;
-      return '';
+        var fill=W.uploadFill?.(up[1],true);
+        if (fill) item.color=fill+' '+item.color;
+      } else if (/^data:image\/(?:png|webp|gif|jpeg);base64,[A-Za-z0-9+/=]+$/i.test(src)) {
+        item.color='url("'+src+'") center / cover no-repeat';
+        item.mark='';
+        item.pic=src;
+      } else if (/^(?:https?:\/\/|blob:)/.test(src) && !/\.svg(?:[?#]|$)/i.test(src)) item.pic=src;
     }
     function imgOf(u) {
       u = String(u || '');
       if (/^(https:\/\/|data:image\/|blob:)/.test(u)) return { url: u };
-      var up = /^\/uploads\/[\w.-]+$/.test(u) ? u : '';
-      if (!up) return null;
-      var o = { k: 'night', up: up };
-      var H = host();
-      Promise.resolve(H && typeof H.fetch === 'function' ? H.fetch(up) : fetch(up)).then(function (r) { if (!r || !r.ok) throw new Error('HTTP'); return r.blob(); })
-        .then(function (b) { BLOB[up] = URL.createObjectURL(b); inst.setState({}); }, function () { /* 拿不到就用示意底圖 */ });
-      return o;
+      if (/^\/uploads\/[\w.-]+$/.test(u)) return {k:'night',up:u};
+      return null;
     }
-    var BLOB = {};
     var origBg = inst.imgBg;
-    inst.imgBg = function (im) { if (im && im.up && BLOB[im.up]) return 'url("' + BLOB[im.up] + '") center / cover no-repeat'; return origBg.call(inst, im); };
+    inst.imgBg = function (im) {
+      return (im?.up && W.uploadFill?.(im.up,false)) || origBg.call(inst, im);
+    };
     var origFace = inst.face;
     inst.face = function (k) { var f = origFace.call(inst, k), w = base[k]; if (w && w.pic) f.pic = w.pic; return f; };
 
@@ -78,12 +75,13 @@
         if (real[k]) return;
         real[k] = 1; keys.push(k); keyOf[ch.id] = k; idOf[k] = ch.id;
         var d = ch.data || {}, job = String(d.occupation || d.relation || '').slice(0, 20);
-        if (TPLW[k]) base[k] = Object.assign({}, TPLW[k], { who: ch.name, pic: picOf(ch, k) });
+        if (TPLW[k]) base[k] = Object.assign({}, TPLW[k], { who: ch.name });
         else {
           custom[k] = 1;
           var h = hashHue(ch.name + ch.id);
-          base[k] = { who: ch.name, mark: lastChar(ch.name), color: hsl(h, 34, 62), ink: hsl(h, 40, 14), job: job || '好友', tag: String(d.persona || '').split(/[。\n]/)[0].slice(0, 22), pic: picOf(ch, k) };
+          base[k] = { who: ch.name, mark: lastChar(ch.name), color: hsl(h, 34, 62), ink: hsl(h, 40, 14), job: job || '好友', tag: String(d.persona || '').split(/[。\n]/)[0].slice(0, 22) };
         }
+        avatar(ch, base[k]);
       });
       Object.keys(base).forEach(function (k) { if (isGone(k)) delete base[k]; });
       inst.NPCS = keys;
@@ -286,10 +284,27 @@
     };
 
     // ---------- 載入、之後的更新 ----------
-    var t = null, iv = null;
-    function later() {
+    var t = null, iv = null, rosterChanged = false, eventId = 0;
+    function later(roster) {
       clearTimeout(t);
-      if (active) t = setTimeout(load, 600);
+      if (!active) return;
+      if (roster) rosterChanged = true;
+      var event = ++eventId;
+      t = setTimeout(function () {
+        if (!active || event !== eventId) return;
+        if (rosterChanged || !loaded) {
+          rosterChanged = false;
+          load();
+          return;
+        }
+        // Likes, comments and new posts do not invalidate every portrait.
+        // A notification while a pull is in flight may contain newer data.
+        // Read once after that pull, without aborting the user's gesture.
+        var id = generation, pending = loading || reading;
+        function update() { if (event === eventId && current(id)) sync(); }
+        if (pending) pending.then(update);
+        else update();
+      }, 600);
     }
     function load() {
       if (!active) return;
@@ -320,7 +335,7 @@
         inst.NPCS = inst.NPCS.filter(function (k) { return k !== key; });
         prune();
       }
-      later();
+      later(true);
     }
     // Character removal is immediate even for a parked document. Listen
     // on the top-level shell, including when the feed is nested inside chat.
@@ -330,10 +345,13 @@
       // An asynchronous notification can arrive after a reveal has already
       // observed that insert. Edits/deletions still invalidate the roster.
       if (ev.type === 'refresh' && ev.scope === 'characters' && ev.createdId && keyOf[ev.createdId]) return;
-      if (ev.type === 'feed' || (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'characters'))) later();
+      if (ev.type === 'feed') later(false);
+      if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'characters')) later(true);
     });
     W.onVisibility(function (visible) {
       active = visible;
+      eventId++;
+      rosterChanged = false;
       clearTimeout(t);
       clearInterval(iv);
       if (!visible) {

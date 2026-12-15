@@ -27,6 +27,12 @@ try {
     if(!r.ok)throw Error('create failed '+r.status);
     return (await r.json()).character.id;
   },name);
+  // Isolate the visibility-only measurement from the independent ANGEL.NET
+  // simulator. Exercise genuine changes separately below with the local bus.
+  await page.evaluate(()=>{
+    YWVecMemApp.db.setSetting('angel:sim',false);
+    YWVecMemApp.db.setSetting('yw:initMode','none');
+  });
   const uid=await create('第一位編輯');
   async function chat(){
     await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
@@ -98,6 +104,26 @@ try {
     const i=WOS.instance();
     return i.NPCS.some(k=>i.WHO[k]?.who==='第二位編輯');
   });
+  // Send four real feed events in one burst. A roster *edit* in the next
+  // burst must still update names while the page is visible.
+  await clear();
+  await page.evaluate(uid=>{
+    const app=YWVecMemApp;
+    app.db.run("INSERT INTO posts(id,author_type,author_id,content,created_at) VALUES('feed-pulse','character',?,'校刊截稿',?)",uid,Date.now());
+    for(let n=0;n<4;n++)app.bus.publish({type:'feed',postId:'feed-pulse'});
+  },uid);
+  await child.waitForFunction(()=>WOS.instance().state.data.posts.some(p=>p.srv==='feed-pulse'));
+  const feedBurst=await counters();
+  await clear();
+  await page.evaluate(uid=>{
+    const app=YWVecMemApp;
+    app.db.run('UPDATE characters SET name=? WHERE id=?','主編',uid);
+    app.bus.publish({type:'refresh',scope:'characters'});
+    app.bus.publish({type:'feed',postId:'feed-pulse'});
+  },uid);
+  await sees('主編');
+  await child.waitForFunction(()=>counts.feed>0);
+  const mixedBurst=await counters();
   await clear();
   await child.evaluate(()=>{
     window.hold=true;
@@ -114,7 +140,7 @@ try {
     return {aborted,calls:counts.feed};
   });
   const delivery=await verifyDelivery({child,show,hide,page,uid});
-  const results={hidden,dirty,visible,fresh,late,notifications,delivery,errors};
+  const results={hidden,dirty,visible,fresh,late,notifications,feedBurst,mixedBurst,delivery,errors};
   console.log(JSON.stringify(results));
   if(process.env.MOMENTS_OUT)writeFileSync(process.env.MOMENTS_OUT,JSON.stringify(results,null,2)+'\n');
   assert.deepEqual(errors,[]);
@@ -124,6 +150,8 @@ try {
   assert.equal(visible.feed,1);
   assert.equal(visible.queue,1);
   assert.ok(fresh);
+  assert.deepEqual(feedBurst,{characters:0,feed:1,queue:0});
+  assert.deepEqual(mixedBurst,{characters:1,feed:1,queue:0});
   assert.deepEqual(late,{aborted:true,calls:1});
   assert.deepEqual(delivery.schedule,{pending:0,posts:1,public:0});
   assert.deepEqual(delivery.full,{pending:1,posts:0,stored:0,logged:0});

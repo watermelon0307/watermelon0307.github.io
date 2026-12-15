@@ -1637,17 +1637,34 @@
 (function () {
   'use strict';
   var host = null;
-  try { if (window.parent !== window && window.parent.WarmthOS && window.parent.location.origin === location.origin) host = window.parent.WarmthOS; } catch (e) { host = null; }
+  try { if (window.top !== window && window.top.location.origin === location.origin) host = window.top.WarmthOS; } catch (e) { host = null; }
   if (!host || typeof host.fetch !== 'function' || !window.MutationObserver) return;
   var RE = /^(?:\.\.)?(\/uploads\/[\w.-]+)$/, BG = /url\((["']?)(?:\.\.)?(\/uploads\/[\w.-]+)\1\)/g;
   // 圖片網址只在這個視窗、這個登入帳號使用。只回收已經沒有顯示的圖片。
   const cache = new Map();
+  let observingOwner=false, retired=false, observer;
+  // Local uploads exist in the shell, never at a public URL. A CSS variable
+  // is a placeholder, so preparing a hidden profile or a long contact list
+  // cannot start a download. Only renderers that mount a node call get().
+  const localFill=/var\(--wos-upload-(avatar|image)-([\w-]+),\s*none\)/;
+  const pendingFills=new WeakMap();
+  window.WOS.uploadFill=function(path,avatar) {
+    if (!/^\/uploads\/(?!\.)[\w.-]{1,180}$/.test(path)) return '';
+    const id=btoa(path).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+    return 'var(--wos-upload-'+(avatar?'avatar':'image')+'-'+id+',none) center / cover no-repeat';
+  };
+  function stopUploads() {
+    retired=true;
+    observer?.disconnect();
+    trim(true);
+  }
   const compact = navigator.deviceMemory<=4 || navigator.connection?.saveData;
   const maxCount = compact ? 40 : 96, maxBytes = (compact?12:32)*1048576;
   let bytes=0, timer=0;
   function overBudget() { return cache.size>maxCount || bytes>maxBytes; }
   function release(key,e) {
     cache.delete(key);
+    e.controller?.abort();
     if (e.url) { URL.revokeObjectURL(e.url); bytes-=e.size; }
     e.wait=null;
   }
@@ -1667,22 +1684,33 @@
   function later() {
     if (!timer && overBudget()) timer=setTimeout(()=>trim(false),800);
   }
-  window.addEventListener('pagehide',ev=>trim(!ev.persisted));
+  window.addEventListener('pagehide',ev=>ev.persisted ? trim(false) : stopUploads());
+  window.addEventListener('wos:discard',stopUploads);
   window.addEventListener('storage',ev=>{if (!ev.key || ev.key==='yowen_session') trim(true);});
   document.addEventListener('wos:hidden',()=>trim(false));
   function get(p) {
+    if (!observingOwner) {
+      observingOwner=true;
+      window.WOS.onOwnerChange(stopUploads);
+    }
+    if (retired || !window.WOS.isCurrentProfile()) return {};
     let e=cache.get(p);
     const owner=window.WOS.draftOwner();
     if (e && e.owner!==owner) { release(p,e); e=null; }
     if (e) { cache.delete(p); cache.set(p,e); return e; }
-    e={url:'',wait:[],owner,size:0};
+    e={url:'',wait:[],owner,size:0,controller:new AbortController()};
     cache.set(p,e);
-    Promise.resolve().then(()=>host.fetch(p)).then(r=>{
+    Promise.resolve().then(()=>{
+      if (retired || !window.WOS.isCurrentProfile() || owner!==window.WOS.draftOwner() || cache.get(p)!==e)
+        throw Error('inactive');
+      return host.fetch(p,{signal:e.controller.signal});
+    }).then(r=>{
       if (!r?.ok) throw Error('HTTP');
       return r.blob();
     }).then(blob=>{
       if (cache.get(p)!==e) return;
-      if (owner!==window.WOS.draftOwner()) return release(p,e);
+      if (retired || !window.WOS.isCurrentProfile() || owner!==window.WOS.draftOwner()) return release(p,e);
+      e.controller=null;
       e.url=URL.createObjectURL(blob);
       e.size=blob.size; bytes+=e.size;
       const waiting=e.wait;
@@ -1707,6 +1735,26 @@
   }
   function fixBg(el) {
     var s = el.getAttribute('style') || '';
+    if (s.includes('--wos-upload-')) {
+      const token = localFill.exec(s);
+      if (!token) return;
+      let path;
+      try { path=atob(token[2].replaceAll('-','+').replaceAll('_','/')); } catch { return; }
+      if (!/^\/uploads\/(?!\.)[\w.-]{1,180}$/.test(path)) return;
+      const e=get(path);
+      if (pendingFills.get(el)===e && !e.url) return;
+      function apply(url) {
+        if (pendingFills.get(el)===e) pendingFills.delete(el);
+        if (retired || !el.isConnected) return;
+        const style=el.getAttribute('style')||'';
+        if (!style.includes(token[0])) return;
+        el.setAttribute('style',style.replace(token[0],'url("'+url+'")'));
+        if (token[1]==='avatar') el.style.color='transparent';
+      }
+      if (e.url) apply(e.url);
+      else if (e.wait) { pendingFills.set(el,e); e.wait.push(apply); }
+      return;
+    }
     if (s.indexOf('/uploads/') < 0) return;
     s.replace(BG, function (all, q, p) {
       want(p, function (u) {
@@ -1721,21 +1769,23 @@
     if (!n || n.nodeType !== 1) return;
     if (n.tagName === 'IMG') fixImg(n); else if (n.hasAttribute('style')) fixBg(n);
     if (!n.firstElementChild) return;
-    var a = n.querySelectorAll('img[src*="/uploads/"]'), i;
-    for (i = 0; i < a.length; i++) fixImg(a[i]);
-    a = n.querySelectorAll('[style*="/uploads/"]');
-    for (i = 0; i < a.length; i++) fixBg(a[i]);
+    var a = n.querySelectorAll('img[src*="/uploads/"],[style*="/uploads/"],[style*="--wos-upload-"]');
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].tagName==='IMG') fixImg(a[i]);
+      if (a[i].hasAttribute('style')) fixBg(a[i]);
+    }
   }
   function start() {
     scan(document.documentElement);
-    new MutationObserver(function (list) {
+    observer=new MutationObserver(function (list) {
       later();
       for (var i = 0; i < list.length; i++) {
         var r = list[i];
         if (r.type === 'attributes') { if (r.attributeName === 'src' && r.target.tagName === 'IMG') fixImg(r.target); else if (r.attributeName === 'style') fixBg(r.target); }
         else for (var j = 0; j < r.addedNodes.length; j++) scan(r.addedNodes[j]);
       }
-    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'style'] });
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'style'] });
   }
   if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
