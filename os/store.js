@@ -1032,7 +1032,7 @@
   }
   function buyLabel() { var p = pack(S.pack); return '充值 ¥' + p.cny + ' · 到帳 ' + arrive(p).toLocaleString('en-US') + ' 虹幣'; }
   function renderTopup() {
-    var rate = DATA.rate || 500, welcome = DATA.welcome == null ? 3500 : DATA.welcome;
+    var rate = DATA.rate || 500;
     if (S.tasks && S.tasks.day !== ymd(Date.now())) S.tasks = null;     // 過了台北時間的午夜：昨天的任務不拿出來顯示
     var html = walletHtml() +
       starterHtml() +
@@ -1040,18 +1040,14 @@
       tiersHtml() +
       '<button type="button" class="st-btn pri" data-s="buy" data-kind="coins" data-sku="' + S.pack + '" style="margin-top:14px">' + esc(buyLabel()) + '</button>' +
       '<div class="st-pay">' + svg('<path d="M12 3.5l7 3v5.2c0 4.3-3 7.6-7 8.8-4-1.2-7-4.5-7-8.8V6.5z"/><path d="M9 12l2.2 2.2L15.5 10"/>') + '<span>' + payNote() + '</span></div>' +
-      '<p class="st-note" style="text-align:center">所有金額均為人民幣 · 虹幣與會員訂閱分開計算' + (welcome ? ' · ' + esc(gift().title) + '：' + welcome.toLocaleString('en-US') + ' 贈送虹幣＋' + gift().chats + ' 次額外對話＋語音、視訊各 ' + gift().voiceSec + ' 秒＋紀念徽章（每個新帳號一次）' : '') + '</p>' +
       '<div class="st-h"><b>充值與消費規則</b><small></small></div>' +
       '<ol class="st-rules"><li>1 元人民幣＝' + rate + ' 虹幣，最低充值 ¥' + ((DATA.packs || FALLBACK.packs)[0].cny) + '；虹幣永久有效。</li>' +
         '<li>首充雙倍：¥30 以上每個檔位第一次充值，基礎虹幣雙倍（不再疊加常規贈送）；之後照檔位的常規贈送。¥6 沒有首充雙倍。</li>' +
         '<li>虹幣與會員權益分開計算。會員每天的免費額度用完後，可以選擇用虹幣繼續聊。</li>' +
         '<li>付費的充值虹幣和贈送虹幣（首充、加贈、新人禮、活動）分開記帳；花的時候先用贈送虹幣。</li>' +
-        '<li>每次用虹幣聊天前都會先告訴你這句最多扣多少；生成失敗會自動退回。</li>' +
-        '<li>不會預設開啟自動充值，也不會自動扣款。</li>' +
         '<li>支援每日、每月消費上限與未成年消費保護。</li>' +
-        '<li>充值、扣款、退款與餘額變動都有完整紀錄（消費明細）。虹幣不能換回現金，也不能轉給別的帳號。</li></ol>' +
-      '<button type="button" class="st-btn" data-s="limits">消費上限與未成年保護</button>' +
-      '<p class="st-note">付款有問題、扣款了卻沒到帳，把訂單代碼給營運方查。「虹幣錢包」App 裡的虹幣是送給角色的遊戲幣，和這裡充值的帳號虹幣分開。</p>';
+        '<li>充值、扣款、退款與餘額變動都有完整紀錄（消費明細）。</li></ol>' +
+      '<button type="button" class="st-btn" data-s="limits">消費上限與未成年保護</button>';
     view.innerHTML = '<div>' + html + '</div>';
     if (!signed()) return;
     if (!(S.st && S.st.missing)) loadWallet();                        // 後端還沒部署就不用再問一次

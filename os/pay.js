@@ -123,7 +123,6 @@
       : '<div class="py-box py-empty">還沒有角色給你卡。關係夠親近時，TA 可能會在聊天裡把副卡給你。</div>';
     h += '</section>';
     h += '<section class="py-sec"><div class="py-sh"><b>最近交易</b><button type="button" data-a="ledger">全部 ›</button></div><div class="py-box" style="padding:4px 16px">' + (d.tx.length ? d.tx.slice(0, 8).map(txRow).join('') : '<p class="py-empty">還沒有交易</p>') + '</div></section>';
-    h += '<p class="py-note">所有資產均為模擬資產，不涉及真實金錢；和虹幣完全分開，不能拿來買虹幣、語言包或付 AI 費用。</p>';
     return h;
   }
   function txRow(t) {

@@ -626,7 +626,6 @@
       sw('spoil', '防劇透', '角色的背景、秘密先模糊，點一下才打開。') +
       '<div class="hb-li"><span class="tx">年齡分級<small>' + (S.gateOk ? (S.adult ? '成年・可以搜尋戀愛向的關係' : '未滿 18 歲或還沒設定年齡・戀愛向的關係不會出現在搜尋裡') : '讀取中…') + '</small></span></div>' +
       '</div></section>';
-    h += '<section class="hb-sec"><div class="hb-sech"><h2>推薦怎麼算</h2></div><div class="hb-panel" style="font-size:13px;line-height:1.75;color:var(--sub)">每位角色的推薦分數＝關鍵字 35%＋人格 25%＋世界觀 15%＋互動 15%＋人設完整度 10%。沒設條件的項目不算，權重重新分配。<br>・你排除的標籤，人氣再高也不會出現。<br>・新角色、小眾角色有自己的推薦位置，不會被熱門角色蓋掉。<br>・不會用「孤單」「依賴」之類的情緒來推薦角色。<br>・標籤分三種：<b style="color:var(--ok)">官方</b>認證、<b style="color:var(--ice)">作者</b>自訂、系統<b>推測</b>（可能不準）。<br>・MBTI、人格雷達都是角色設定，不是心理測驗。<br>・基本搜尋永遠免費。</div></section>';
     return h;
   };
   function sw(k, t, s) { return '<div class="hb-li"><span class="tx">' + esc(t) + '<small>' + esc(s) + '</small></span><button class="hb-sw" role="switch" aria-checked="' + !!prefs[k] + '" data-a="pref" data-v="' + k + '" aria-label="' + esc(t) + '"></button></div>'; }

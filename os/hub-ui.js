@@ -453,7 +453,7 @@
   function ctx() { return { favs: Object.keys(FAV.items).filter(isFav), views: prefs.personal ? VIEWS.r : [], log: prefs.personal ? ls(K.log, []) : [], viewCount: function (c) { return VIEWS.n[c.id] || 0; }, now: Date.now() }; }
   H.ctx = ctx;
   function homeHtml() {
-    var h = '<section class="hb-hero"><div class="kick">ANGEL.NET // CHARACTER HUB</div><h1>遇見一個新的人。</h1><p>' + (S.list.length ? S.list.length + ' 位角色・用名字、性格、世界觀、關係，或直接說你想找什麼樣的人。' : '用名字、性格、世界觀、關係，或直接說你想找什麼樣的人。') + '</p>';
+    var h = '<section class="hb-hero"><div class="kick">ANGEL.NET // CHARACTER HUB</div><h1>遇見一個新的人。</h1>';
     var hot = E.boards(ls(K.log, []), S.list).tags.slice(0, 6).map(function (x) { return x[0]; });
     var quick = D.uniq(hot.concat(['溫柔', '傲嬌', '外冷內熱', '幽默', '黏人', '理性', '腹黑', '毒舌'])).slice(0, 10);
     h += '<div class="hb-quick">' + quick.map(function (t) { return '<button class="hb-tag" data-a="qtag" data-v="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div></section>';
@@ -556,7 +556,6 @@
     if (S.st.cm === 'loading') h += loader('社群角色還在讀…');
     else if (S.st.cm === 'not_ready') h += '<p class="hb-note">' + ic('shield') + '社群角色庫還沒開通，結果只有官方、二創與你自己的角色。</p>';
     else if (S.st.cm !== 'ready') h += '<p class="hb-note">' + ic('shield') + '社群角色暫時讀不到。<button class="hb-clear" data-a="retry">重試</button></p>';
-    h += '<p class="hb-note">推薦分數＝關鍵字 35%＋人格 25%＋世界觀 15%＋互動 15%＋人設完整度 10%（沒設條件的項目不算）。被你排除的標籤，人氣再高也不會出現。</p>';
     return h;
   }
 
