@@ -271,6 +271,8 @@ try {
       ['official_lxh_nezha','哪吒','本篇歲數待核對'],
       ['official_feiren_nezha','哪吒','三千多歲，本作以小學生的樣貌生活'],
       ['official_sseven_thirteen','梅花十三','人物條目列 17 歲，未標明對應季度'],
+      ['official_btr_hitori','後藤一里','秀華高中一年級，秋季文化祭時約 15 歲（依學年與生日推算）'],
+      ['official_btr_kikuri','廣井菊里','人物資料列 25 至 27 歲，動畫文化祭當年的確切歲數未明'],
       ['official_kavatar_yexiu','葉修','原著開篇 25 歲，本卡取動畫第八賽季退役後'],
       ['official_foxmatch_honghong','塗山紅紅','人物條目列 600 歲以上，未標明月紅篇回憶當時的歲數'],
       ['official_mdzs_wangji','藍忘機','6 歲時母親離世，完結篇的歲數未明'],
@@ -310,6 +312,13 @@ try {
       if (name === '童磨') await shot('doma');
       if (name === '葉修') await shot('yexiu');
       if (name === '梅花十三') await shot('thirteen');
+      if (name === '後藤一里') {
+        await page.locator('[data-read=story]').click();
+        assert.match(await page.locator('#story').innerText(), /颱風夜[\s\S]+秀華文化祭[\s\S]+滑音/);
+        assert.doesNotMatch(await page.locator('#story').innerText(), /自我介紹|情境反應|演繹|說話風格/);
+        await shot('hitori');
+        await page.locator('[data-read=all]').click();
+      }
       if (name === '斯內克') await shot('snake');
       await page.locator('#back').click();
     }
@@ -356,7 +365,7 @@ try {
       }
       assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
       assert.equal(await page.locator('.card').count(),group.length);
-      if (['mygo','jjk','lc','kny','linglong'].includes(book)) {
+      if (['mygo','jjk','lc','kny','linglong','btr'].includes(book)) {
         await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
         await shot('world-'+book);
       }

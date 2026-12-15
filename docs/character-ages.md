@@ -1,10 +1,18 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 256 人。61 張卡列單一歲數，113 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 261 人。61 張卡列單一歲數，118 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [孤獨搖滾！](https://watermelon0307.github.io/roles/?work=btr) · 5 位
+
+- **補充說明**　[後藤一里](https://watermelon0307.github.io/roles/?work=btr#official_btr_hitori)　秀華高中一年級，秋季文化祭時約 15 歲（依學年與生日推算）
+- **補充說明**　[伊地知虹夏](https://watermelon0307.github.io/roles/?work=btr#official_btr_nijika)　下北澤高中二年級，秋季文化祭時約 17 歲（依學年與生日推算）
+- **補充說明**　[山田涼](https://watermelon0307.github.io/roles/?work=btr#official_btr_ryo)　下北澤高中二年級，9 月生日後約 17 歲（依學年推算）
+- **補充說明**　[喜多郁代](https://watermelon0307.github.io/roles/?work=btr#official_btr_ikuyo)　秀華高中一年級，秋季文化祭時約 16 歲（依學年與生日推算）
+- **補充說明**　[廣井菊里](https://watermelon0307.github.io/roles/?work=btr#official_btr_kikuri)　人物資料列 25 至 27 歲，動畫文化祭當年的確切歲數未明
 
 ## [BanG Dream! Ave Mujica](https://watermelon0307.github.io/roles/?work=ave) · 5 位
 

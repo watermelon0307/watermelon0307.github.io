@@ -1038,3 +1038,19 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 狐妖小紅娘 | [塗山紅紅](https://zh.moegirl.org.cn/%E6%B6%82%E5%B1%B1%E7%BA%A2%E7%BA%A2)、[塗山蘇蘇](https://zh.moegirl.org.cn/%E6%B6%82%E5%B1%B1%E8%8B%8F%E8%8B%8F)、[塗山雅雅](https://zh.moegirl.org.cn/%E6%B6%82%E5%B1%B1%E9%9B%85%E9%9B%85)、[王權富貴](https://zh.moegirl.org.cn/%E7%8E%8B%E6%9D%83%E5%AF%8C%E8%B4%B5) | 三位狐妖的歲數下限，王權富貴的少年經歷。 |
 
 另查[日文維基百科《魔道祖師》人物條目](https://ja.wikipedia.org/wiki/魔道祖師)，分列藍忘機六歲喪母、薛洋七歲遇常慈安。
+
+## 孤獨搖滾！｜電視動畫第一季
+
+原作為はまじあき《ぼっち・ざ・ろっく！》。角色經歷涵蓋[電視動畫官網人物介紹](https://bocchi.rocks/tv/character/)與[第一季第 1 集](https://bocchi.rocks/tv/story/?id=01)至[第 12 集](https://bocchi.rocks/tv/story/?id=12)。經歷以動畫的文化祭和買琴為止，不延伸到漫畫後續。表演習慣與對話欄屬二創詮釋。
+
+生日、學年、身高、血型、配音等依[日文維基百科人物條目](https://ja.wikipedia.org/wiki/ぼっち・ざ・ろっく!)及萌娘百科的[後藤一里](https://zh.moegirl.org.cn/后藤一里)、[伊地知虹夏](https://zh.moegirl.org.cn/伊地知虹夏)、[山田涼](https://zh.moegirl.org.cn/山田凉)、[喜多郁代](https://zh.moegirl.org.cn/喜多郁代)、[廣井菊里](https://zh.moegirl.org.cn/广井菊里)相互核對。四名學生的歲數依秋季文化祭時的學年與生日推算，未當作明示的實齡。菊里的範圍涵蓋不同時期，未確認文化祭當年歲數。
+
+五張頭像採官網 STORY 欄分集公開劇照。檔案保留原圖，以 CSS 定位。圖像權利屬原權利人，未確認另行散布授權。
+
+| 角色 | 檔案 | 動畫官網分集劇照 |
+|---|---|---|
+| 後藤一里 | /avatars/btr-hitori.jpg | [動畫官網第 9 集・1](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2446_photo_16697044012351988) |
+| 伊地知虹夏 | /avatars/btr-nijika.jpg | [動畫官網第 7 集・1](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2438_photo_1668488627118530938) |
+| 山田涼 | /avatars/btr-ryo.jpg | [動畫官網第 3 集・4](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2381_photo_1666066115333922073) |
+| 喜多郁代 | /avatars/btr-ikuyo.jpg | [動畫官網第 5 集・1](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2413_photo_1667287423005740818) |
+| 廣井菊里 | /avatars/btr-kikuri.jpg | [動畫官網第 6 集・4](https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2433_photo_1667892341717627189) |

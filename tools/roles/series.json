@@ -2204,5 +2204,82 @@
       "mutsumi": "png"
     },
     "imageCredit": "以電視動畫第 1 集武道館演出結束時為準。頭像採嗶哩嗶哩動畫角色介紹、分集與片段封面"
+  },
+  "btr": {
+    "dialogues": true,
+    "title": "孤獨搖滾！",
+    "en": "BOCCHI THE ROCK!",
+    "author": "はまじあき",
+    "count": 5,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "hitori",
+      "nijika",
+      "ryo",
+      "ikuyo"
+    ],
+    "profiles": {
+      "hitori": {
+        "birthday": "02-21",
+        "height": "156 公分",
+        "cast": "青山吉能",
+        "blood": "O"
+      },
+      "nijika": {
+        "birthday": "05-29",
+        "height": "154 公分",
+        "cast": "鈴代紗弓",
+        "blood": "A"
+      },
+      "ryo": {
+        "birthday": "09-18",
+        "height": "163 公分",
+        "cast": "水野朔",
+        "blood": "AB"
+      },
+      "ikuyo": {
+        "birthday": "04-21",
+        "height": "158 公分",
+        "cast": "長谷川育美",
+        "blood": "A"
+      },
+      "kikuri": {
+        "birthday": "09-28",
+        "height": "158 公分",
+        "cast": "千本木彩花"
+      }
+    },
+    "ageNotes": {
+      "hitori": "秀華高中一年級，秋季文化祭時約 15 歲（依學年與生日推算）",
+      "nijika": "下北澤高中二年級，秋季文化祭時約 17 歲（依學年與生日推算）",
+      "ryo": "下北澤高中二年級，9 月生日後約 17 歲（依學年推算）",
+      "ikuyo": "秀華高中一年級，秋季文化祭時約 16 歲（依學年與生日推算）",
+      "kikuri": "人物資料列 25 至 27 歲，動畫文化祭當年的確切歲數未明"
+    },
+    "portraitFocus": {
+      "hitori": 29,
+      "nijika": 22,
+      "ryo": 37,
+      "ikuyo": 44,
+      "kikuri": 90
+    },
+    "sources": {
+      "ep09_0.jpg": "https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2446_photo_16697044012351988",
+      "ep07_0.jpg": "https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2438_photo_1668488627118530938",
+      "ep03_3.jpg": "https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2381_photo_1666066115333922073",
+      "ep05_0.jpg": "https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2413_photo_1667287423005740818",
+      "ep06_3.jpg": "https://bocchi.rocks/tv/story/SYS/CONTENTS/story_2433_photo_1667892341717627189"
+    },
+    "labels": {
+      "ep09_0.jpg": "動畫官網第 9 集・1",
+      "ep07_0.jpg": "動畫官網第 7 集・1",
+      "ep03_3.jpg": "動畫官網第 3 集・4",
+      "ep05_0.jpg": "動畫官網第 5 集・1",
+      "ep06_3.jpg": "動畫官網第 6 集・4"
+    },
+    "imageCredit": "頭像取自電視動畫官網分集劇照"
   }
 }
