@@ -288,7 +288,8 @@
     var c = {}, k; for (k in CFG0) c[k] = CFG0[k];
     if (!o || typeof o !== 'object') { c.own = {}; c.residents = ['house']; c.city = deviceRegionCity(); return c; }
     c.city = cleanCity(o.city); c.city2 = cleanCity(o.city2);
-    if (!c.city || c.city.auto) c.city = deviceRegionCity() || null;   // 沒自己選過：跟著手機的國家／地區 c.dual = !!o.dual && !!c.city2;
+    if (!c.city || c.city.auto) c.city = deviceRegionCity() || null;   // 沒自己選過：跟著手機的國家／地區
+    c.dual = !!o.dual && !!c.city2;
     c.src = o.src === 'neon' ? 'neon' : 'real';
     c.own = {}; if (o.own && typeof o.own === 'object') SKINS.forEach(function (s) { if (o.own[s[0]]) c.own[s[0]] = +o.own[s[0]] || 1; });
     c.skin = SKINS.some(function (s) { return s[0] === o.skin && (s[3] === 0 || c.own[s[0]]); }) ? o.skin : 'classic';
@@ -300,30 +301,98 @@
     c.refresh = REFRESH_CHOICES.indexOf(+o.refresh) >= 0 ? +o.refresh : 30;
     return c;
   }
-  function makeStore(ls) {
-    function read(k) { try { return JSON.parse(ls.getItem(k) || 'null'); } catch (e) { return null; } }
-    function write(k, v) { try { ls.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function makeStore(ls, current) {
+    const balanceKey = 'warmth.coins', historyKey = 'warmth.coinlog';
+    const active = () => !current || current();
+    function read(k) { try { return active() ? JSON.parse(ls.getItem(k) || 'null') : null; } catch { return null; } }
+    function write(k, v) { try { if (!active()) return false; ls.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+    function balance(raw) {
+      if (raw == null) return 1280;
+      return raw.trim() && Number.isSafeInteger(+raw) && +raw >= 0 ? +raw : null;
+    }
+    function config(raw) {
+      const data = raw == null ? {} : JSON.parse(raw);
+      if (!data || typeof data !== 'object' || Array.isArray(data) ||
+          (data.own != null && (typeof data.own !== 'object' || Array.isArray(data.own)))) throw Error('format');
+      return data;
+    }
+    function encode(data, cfg) {
+      // Preserve extensions and ownership of skins unknown to this build.
+      return JSON.stringify({...data, ...cfg, own:{...data.own, ...cfg.own}});
+    }
+    // Local storage has no multi-key transaction. Check the exact snapshots,
+    // debit last, and undo only our own writes if storage rejects any key.
+    // Never overwrite an intervening change while compensating.
+    function commit(changes) {
+      const done = [];
+      try {
+        for (const [key, before, after] of changes) {
+          if (!active() || ls.getItem(key) !== before) throw Error('changed');
+          if (before === after) continue;
+          ls.setItem(key, after);
+          done.push([key,before,after]);
+          if (ls.getItem(key) !== after) throw Error('write');
+        }
+        if (!active() || changes.some(([key,,value]) => ls.getItem(key) !== value)) throw Error('changed');
+        return {ok:true};
+      } catch {
+        let restored = true;
+        for (const [key, before, after] of done.reverse()) {
+          try {
+            if (!active()) { restored = false; continue; }
+            const seen = ls.getItem(key);
+            if (seen === before) continue;
+            if (seen !== after) { restored = false; continue; }
+            if (before == null) ls.removeItem(key); else ls.setItem(key, before);
+            if (ls.getItem(key) !== before) restored = false;
+          } catch { restored = false; }
+        }
+        return {ok:false, err:restored ? 'save' : 'check'};
+      }
+    }
     var S = {
       cfg: function () { return cleanCfg(read(CFG_KEY)); },
-      set: function (patch) { var c = S.cfg(), k; for (k in patch) c[k] = patch[k]; c = cleanCfg(c); write(CFG_KEY, c); return c; },
+      update: function (patch) {
+        try {
+          if (!active()) return {ok:false, err:'profile'};
+          const before = ls.getItem(CFG_KEY), data = config(before);
+          const cfg = cleanCfg({...cleanCfg(data), ...patch});
+          const result = commit([[CFG_KEY,before,encode(data,cfg)]]);
+          return result.ok ? {ok:true,cfg} : result;
+        } catch { return {ok:false,err:'format'}; }
+      },
+      set: function (patch) { return S.update(patch).cfg || S.cfg(); },
       read: read, write: write,
-      // 虹幣：和錢包、外賣、組件工坊共用的那一份（warmth.coins／warmth.coinlog，只在這台裝置，遊戲內的虛構貨幣）
-      coins: function () { var r = null; try { r = ls.getItem('warmth.coins'); } catch (e) { r = null; } return r === null || r === undefined || isNaN(+r) ? 1280 : Math.max(0, Math.round(+r)); },
+      coins: function () { try { return active() ? balance(ls.getItem(balanceKey)) : null; } catch { return null; } },
       owned: function (id) { var s = SKINS.filter(function (x) { return x[0] === id; })[0]; return !!s && (s[3] === 0 || !!S.cfg().own[id]); },
-      /** 買外觀：只扣一次；餘額不夠、存不進去都不扣款。回傳 { ok, err, coins } */
-      buy: function (id, now) {
-        var s = SKINS.filter(function (x) { return x[0] === id; })[0];
-        if (!s) return { ok: false, err: 'unknown' };
-        if (S.owned(id)) return { ok: true, already: true, coins: S.coins() };
-        var bal = S.coins(), price = s[3];
-        if (bal < price) return { ok: false, err: 'coins', need: price - bal, coins: bal };
-        var log = read('warmth.coinlog'); if (!Array.isArray(log)) log = [];
-        var at = now || Date.now(), tx = { id: 'W' + at.toString(36).toUpperCase().slice(-6), at: at, kind: 'shop', n: '天氣瓶外觀 · ' + s[1], amt: -price };
-        var ok = true;
-        try { ls.setItem('warmth.coins', String(bal - price)); ls.setItem('warmth.coinlog', JSON.stringify([tx].concat(log).slice(0, 40))); } catch (e) { ok = false; }
-        if (!ok) { try { ls.setItem('warmth.coins', String(bal)); } catch (e) { /* 略過 */ } return { ok: false, err: 'save', coins: bal }; }
-        var c = S.cfg(); c.own[id] = at; if (!write(CFG_KEY, cleanCfg(c))) { try { ls.setItem('warmth.coins', String(bal)); } catch (e) { /* 略過 */ } return { ok: false, err: 'save', coins: bal }; }
-        return { ok: true, coins: bal - price };
+      /** Local game tokens only. Re-entering the same redemption is safe. */
+      buy: function (id, now, equip) {
+        const skin = SKINS.find(item => item[0] === id);
+        if (!skin) return {ok:false,err:'unknown'};
+        try {
+          if (!active()) return {ok:false,err:'profile'};
+          const prior = ls.getItem(CFG_KEY), data = config(prior), cfg = cleanCfg(data);
+          const saved = ls.getItem(balanceKey), coins = balance(saved), price = skin[3];
+          if (coins == null) return {ok:false,err:'format'};
+          if (price === 0 || cfg.own[id]) {
+            const result = equip && cfg.skin !== id ? S.update({skin:id}) : {ok:true};
+            return result.ok ? {ok:true,already:true,coins} : result;
+          }
+          if (coins < price) return {ok:false,err:'coins',need:price-coins,coins};
+          const previous = ls.getItem(historyKey), log = previous == null ? [] : JSON.parse(previous);
+          if (!Array.isArray(log)) return {ok:false,err:'format'};
+          const at = now || Date.now();
+          const tx = { id:'W' + at.toString(36).toUpperCase() + '-' + id, at, kind:'shop',
+            n:'天氣瓶外觀 · ' + skin[1], amt:-price };
+          cfg.own[id] = at;
+          if (equip) cfg.skin = id;
+          const result = commit([
+            [CFG_KEY, prior, encode(data,cfg)],
+            [historyKey, previous, JSON.stringify([tx].concat(log).slice(0,40))],
+            [balanceKey, saved, String(coins-price)]
+          ]);
+          return result.ok ? {ok:true,coins:coins-price} : result;
+        } catch { return {ok:false,err:'format'}; }
       }
     };
     return S;
@@ -415,7 +484,7 @@
   function retryGap(entry) { return RETRY_MS[Math.min(RETRY_MS.length - 1, Math.max(0, (entry.fails || 1) - 1))]; }
   /** 天氣資料的讀取與快取。env：{ fetch(url) → Promise<{ ok, status, json() }>, now() → 毫秒, store（makeStore 的結果）, online() → bool } */
   function makeWeather(env) {
-    var mem = null, flying = {}, subs = [];
+    var mem = null, flying = Object.create(null), subs = [];
     function all() { if (!mem) { var o = env.store.read(WX_KEY); mem = o && typeof o === 'object' ? o : {}; } return mem; }
     function save() {
       var o = all(), ks = Object.keys(o);
@@ -423,45 +492,146 @@
       env.store.write(WX_KEY, o);
     }
     function emit(key) { subs.slice().forEach(function (fn) { try { fn(key); } catch (e) { /* 略過 */ } }); }
-    function getJson(url) {
-      return env.fetch(url).then(function (r) { return r.json().then(function (j) { if (!r.ok || (j && j.error)) { var e = new Error((j && j.reason) || ('HTTP ' + r.status)); e.status = r.status; e.limit = r.status === 429 || /limit/i.test((j && j.reason) || ''); throw e; } return j; }); });
+    // One deadline covers request headers and the body. A transport ignoring
+    // AbortSignal must not keep the entry in flight or commit a late result.
+    var air = Object.create(null), queries = new Set();
+    var timeout = Number(env.timeoutMs) > 0 ? Number(env.timeoutMs) : 12000;
+    function profile() { return !env.current || env.current(); }
+    function getJson(url, signal) {
+      var controller = typeof AbortController === 'function' ? new AbortController() : null;
+      var done = false, timer, resolve, reject;
+      var promise = new Promise(function (ok, fail) { resolve = ok; reject = fail; });
+      function finish(err, value) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', cancel);
+        if (err) reject(err); else resolve(value);
+      }
+      function stop(name) {
+        if (done) return;
+        var e = new Error(name);
+        e.name = name;
+        finish(e);
+        if (controller) controller.abort();
+      }
+      function cancel() { stop('AbortError'); }
+      if ((signal && signal.aborted) || !profile()) cancel();
+      else {
+        if (signal) signal.addEventListener('abort', cancel, { once: true });
+        timer = setTimeout(function () { stop('TimeoutError'); }, timeout);
+        Promise.resolve().then(function () {
+          if (done) return;
+          return env.fetch(url, controller ? { signal: controller.signal } : {});
+        }).then(async function (r) {
+          if (done) return;
+          var data;
+          try { data = await r.json(); } catch (e) { if (r.ok) throw e; }
+          if (!r.ok || (data && data.error)) {
+            var error = new Error('HTTP ' + r.status);
+            error.status = r.status;
+            error.limit = r.status === 429 || /limit/i.test((data && data.reason) || '');
+            throw error;
+          }
+          finish(null, data);
+        }).catch(function (e) { finish(e || new Error('network')); });
+      }
+      return { result: promise, cancel: cancel };
+    }
+    function stopRequest(table, key) {
+      var request = table[key];
+      if (!request) return;
+      delete table[key];
+      request.cancel();
+    }
+    function stopPlace(key) {
+      stopRequest(flying, key);
+      stopRequest(air, key);
+    }
+    function updateAir(city, key) {
+      stopRequest(air, key);
+      var request = air[key] = getJson(airUrl(city));
+      request.result.then(function (reply) {
+        if (air[key] !== request || !profile()) return;
+        var value = parseDust(reply), entry = all()[key];
+        if (!entry || value == null) return;
+        entry.dust = value;
+        entry.dustAt = env.now();
+        save();
+        emit(key);
+      }).catch(function () { /* An optional reading never invalidates the forecast. */ })
+        .finally(function () { if (air[key] === request) delete air[key]; });
     }
     var W = {
-      entry: function (city) { return city ? all()[locKey(city)] || null : null; },
+      entry: function (city) { return city && profile() ? all()[locKey(city)] || null : null; },
       view: function (city, intervalMin) { return view(W.entry(city), env.now(), clamp(+intervalMin || 30, 15, 60) * 6e4); },
       on: function (fn) { subs.push(fn); return function () { var i = subs.indexOf(fn); if (i >= 0) subs.splice(i, 1); }; },
-      /** 需要的話更新一次。回傳 Promise<view>（失敗不會丟例外：回離線或空的 view） */
+      /** Failure leaves the last usable reading available offline. */
       refresh: function (city, opts) {
         opts = opts || {};
-        var key = locKey(city), now = env.now(), cur = W.entry(city), iv = opts.interval || 30;
-        if (!city) return Promise.resolve(view(null, now));
+        var now = env.now(), iv = opts.interval || 30;
+        if (!city || !profile()) return Promise.resolve(view(null, now));
+        var key = locKey(city), cur = W.entry(city);
+        if (flying[key]) return flying[key].promise;
         if (!shouldRefresh(cur, now, iv, opts.force)) return Promise.resolve(W.view(city, iv));
-        if (flying[key]) return flying[key];
-        var fail = function (err) {
+        function fail(err) {
           var o = all(), e = o[key] || (o[key] = { at: 0, data: null });
-          e.tried = env.now(); e.fails = (e.fails || 0) + 1; e.err = err && err.limit ? 'limit' : (env.online && !env.online()) ? 'offline' : 'network';
+          e.tried = env.now();
+          e.fails = (e.fails || 0) + 1;
+          e.err = err && err.limit ? 'limit' : (env.online && !env.online()) ? 'offline'
+            : err && err.name === 'TimeoutError' ? 'timeout' : 'network';
           save(); emit(key); return W.view(city, iv);
-        };
+        }
         if (env.online && !env.online()) return Promise.resolve(fail(null));
-        var p = getJson(forecastUrl(city)).then(function (j) {
+        var request = flying[key] = getJson(forecastUrl(city));
+        function active() { return flying[key] === request && profile(); }
+        request.promise = request.result.then(function (j) {
+          if (!active()) return W.view(city, iv);
           var t = env.now(), data = parseForecast(j, t);
           if (!data) throw new Error('format');
           var o = all(), prev = o[key] || {};
           o[key] = { at: t, seen: t, data: data, dust: prev.dust == null || t - (prev.dustAt || 0) > 3 * 36e5 ? null : prev.dust, dustAt: prev.dustAt || 0, tried: t, fails: 0, err: '' };
           save(); emit(key);
-          // 沙塵：另一支免費 API（CAMS 的沙塵濃度）。拿不到就當作沒有這項資料，不影響其他
-          getJson(airUrl(city)).then(function (a) { var v = parseDust(a), e2 = all()[key]; if (e2 && v != null) { e2.dust = v; e2.dustAt = env.now(); save(); emit(key); } }, function () { /* 沒有沙塵資料 */ });
+          if (active()) updateAir(city, key);
           return W.view(city, iv);
-        }, fail).then(function (v) { delete flying[key]; return v; }, function (e) { delete flying[key]; return fail(e); });
-        flying[key] = p;
-        return p;
+        }).catch(function (e) {
+          return active() && e.name !== 'AbortError' ? fail(e) : W.view(city, iv);
+        }).finally(function () { if (flying[key] === request) delete flying[key]; });
+        return request.promise;
       },
-      search: function (q) {
-        q = String(q || '').trim(); if (q.length < 1) return Promise.resolve([]);
-        return getJson(geoUrl(q)).then(parseGeo);
+      search: function (q, opts) {
+        q = String(q || '').trim(); if (!q || !profile()) return Promise.resolve([]);
+        var request = getJson(geoUrl(q), opts && opts.signal);
+        queries.add(request);
+        return request.result.then(function (data) { return profile() ? parseGeo(data) : []; })
+          .finally(function () { queries.delete(request); });
       },
-      forget: function (city) { var o = all(); delete o[locKey(city)]; save(); },
-      _reset: function () { mem = null; }
+      forget: function (city) {
+        if (!city || !profile()) return;
+        var key = locKey(city);
+        stopPlace(key);
+        delete all()[key];
+        save();
+        emit(key);
+      },
+      cancel: function () {
+        Object.keys(flying).forEach(stopPlace);
+        Object.keys(air).forEach(stopPlace);
+        queries.forEach(function (q) { q.cancel(); });
+        queries.clear();
+      },
+      _reset: function () {
+        // A storage event in another window may replace or remove just one
+        // place. Preserve independent requests for other places.
+        var prior = mem;
+        mem = null;
+        if (!profile()) { W.cancel(); return; }
+        if (!prior) return;
+        var next = all();
+        Object.keys(flying).concat(Object.keys(air)).forEach(function (key) {
+          if (JSON.stringify(prior[key]) !== JSON.stringify(next[key])) stopPlace(key);
+        });
+      }
     };
     return W;
   }
@@ -503,6 +673,7 @@
   }
   /** 狀態列那一行字：即時／離線／沒有資料 */
   function statusLine(v, now) {
+    if (v && v.status === 'empty' && v.err === 'timeout') return '天氣服務回應逾時，稍後再試';
     if (!v || v.status === 'empty') return v && v.err === 'limit' ? '天氣服務今天的查詢額度用完了' : v && (v.err === 'offline' || v.err === 'network') ? '連不上天氣服務' : '還沒有天氣資料';
     var s = stamp(v.at, now);
     if (v.status === 'live') return '即時天氣 · ' + s + ' 更新';
@@ -512,20 +683,84 @@
 
   /* ───────────── 收藏（IndexedDB warmth-bottle／shots；只在瀏覽器裡用） ───────────── */
   var SHOT_MAX = 24;
-  function makeShots(idb) {
-    var dbp = null;
-    function db() { if (!dbp) dbp = new Promise(function (res, rej) { var rq = idb.open('warmth-bottle', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('shots', { keyPath: 'id' }); }; rq.onsuccess = function () { res(rq.result); }; rq.onerror = function () { rej(rq.error); }; }); return dbp; }
-    function tx(mode, fn) { return db().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction('shots', mode), r = fn(t.objectStore('shots')); t.oncomplete = function () { res(r && r.result); }; t.onerror = function () { rej(t.error); }; }); }); }
+  function makeShots(idb, current) {
+    let connected;
+    const active = () => !current || current();
+    function db() {
+      if (connected) return connected;
+      const opened = new Promise((resolve, reject) => {
+        if (!active()) throw Error('profile');
+        let blocked = false;
+        const request = idb.open('warmth-bottle', 1);
+        request.onupgradeneeded = () => {
+          if (!active() || blocked) { request.transaction.abort(); return; }
+          request.result.createObjectStore('shots', {keyPath:'id'});
+        };
+        request.onblocked = () => { blocked = true; reject(Error('blocked')); };
+        request.onerror = () => reject(request.error || Error('open'));
+        request.onsuccess = () => {
+          const connection = request.result;
+          if (!active() || blocked) { connection.close(); reject(Error('profile')); return; }
+          connection.onclose = () => { if (connected === opened) connected = null; };
+          connection.onversionchange = () => { connection.close(); connection.onclose(); };
+          resolve(connection);
+        };
+      });
+      connected = opened;
+      opened.catch(() => { if (connected === opened) connected = null; });
+      return opened;
+    }
+    async function tx(mode, fn) {
+      const connection = await db();
+      return new Promise((resolve, reject) => {
+        if (!active()) throw Error('profile');
+        const transaction = connection.transaction('shots',mode);
+        let reply, error;
+        const abort = reason => {
+          error = reason;
+          try { transaction.abort(); } catch { reject(error); }
+        };
+        transaction.onabort = () => reject(error || transaction.error || Error('aborted'));
+        transaction.oncomplete = () => active() ? resolve(reply?.result) : reject(Error('profile'));
+        try { reply = fn(transaction.objectStore('shots'), abort); }
+        catch (e) { abort(e); }
+      });
+    }
     return {
       max: SHOT_MAX,
-      list: function () { return tx('readonly', function (s) { return s.getAll(); }).then(function (L0) { return (L0 || []).sort(function (a, b) { return b.at - a.at; }); }); },
-      /** 存一張：{ img（dataURL）, state, name, city, temp, skin, preview, fictional }。超過上限會把最舊的拿掉。 */
-      add: function (o) {
+      close() {
+        const opening = connected;
+        connected = null;
+        opening?.then(d => d.close(), () => {});
+      },
+      async list() {
+        const rows = await tx('readonly', store => store.getAll());
+        return rows.sort((a,b) => b.at - a.at);
+      },
+      // Keep the existing store and cap. A new snapshot may replace only
+      // the specific entry the user reviewed, within the same transaction.
+      async add(o, replaceId) {
+        if (replaceId != null && (typeof replaceId !== 'string' || !replaceId)) throw Error('invalid');
         var rec = { id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: Date.now(), img: String(o.img || ''), state: o.state || '', name: o.name || '', city: o.city || '', temp: o.temp == null ? null : +o.temp, skin: o.skin || 'classic', preview: !!o.preview, fictional: !!o.fictional };
         if (!/^data:image\/(png|jpeg|webp);base64,/.test(rec.img) || rec.img.length > 400000) return Promise.reject(new Error('image'));
-        return this.list().then(function (L0) { var drop = L0.slice(SHOT_MAX - 1); return tx('readwrite', function (s) { drop.forEach(function (x) { s.delete(x.id); }); return s.put(rec); }); }).then(function () { return rec; });
+        await tx('readwrite', (store, abort) => {
+          const count = store.count();
+          count.onsuccess = () => {
+            if (!active()) return abort(Error('profile'));
+            if (count.result < SHOT_MAX) { store.add(rec); return; }
+            if (count.result > SHOT_MAX || !replaceId) return abort(Error('full'));
+            const chosen = store.count(replaceId);
+            chosen.onsuccess = () => {
+              if (!active()) return abort(Error('profile'));
+              if (chosen.result !== 1) return abort(Error('changed'));
+              store.delete(replaceId);
+              store.add(rec);
+            };
+          };
+        });
+        return rec;
       },
-      remove: function (id) { return tx('readwrite', function (s) { return s.delete(id); }); }
+      remove(id) { return tx('readwrite', store => store.delete(id)); }
     };
   }
 

@@ -22,7 +22,7 @@
   if (window.WeatherBottle) return;
   var here = document.currentScript && document.currentScript.src ? document.currentScript.src : '', BASE = here.replace(/[^/]*$/, '');
   var C = null, SH = null, store = null, wx = null, W3 = null, w3p = null, w3bad = false, deps = null;
-  var all = [], raf = 0, parked = false, covered = false;
+  var all = [], raf = 0, parked = false, covered = false, away = false;
 
   function loadScript(name, test) {
     if (test()) return Promise.resolve();
@@ -35,15 +35,17 @@
       .then(function () { return loadScript('wb-2d.js', function () { return !!window.WB2D; }); })
       .then(function () {
         C = window.WBCore; SH = window.WBShapes;
-        store = C.makeStore(window.localStorage);
+        const current = () => (window.WOS?.isCurrentProfile?.() ?? window.YWIdn?.isCurrent?.()) !== false;
+        store = C.makeStore(window.localStorage, current);
         wx = C.makeWeather({
           // 只送經緯度（兩位小數）出去：不帶 cookie、不帶來源頁
-          fetch: function (url) { return window.fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); },
+          current: current,
+          fetch: function (url, options) { return window.fetch(url, { signal: options?.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); },
           now: function () { return Date.now(); }, store: store, online: function () { return navigator.onLine !== false; }
         });
         // 別的頁面（例如主畫面和 App 是兩個 iframe）更新了設定或天氣 → 這邊也跟上
         window.addEventListener('storage', function (e) {
-          if (e.key === C.WX_KEY) { wx._reset(); all.forEach(function (b) { b.compute(); }); }
+          if (e.key === C.WX_KEY || e.key === null) { wx._reset(); all.forEach(function (b) { b.compute(); }); }
           if (e.key === C.CFG_KEY || e.key === 'warmth.lowpower' || e.key === 'warmth.neon.save') all.forEach(function (b) { b.applyCfg(); });
         });
         wx.on(function () { all.forEach(function (b) { b.compute(); }); });
@@ -86,14 +88,27 @@
   window.addEventListener('wos:fluid',function(){
     for(const b of all) { if(!b.dead) {b.applyCfg(); b.resize(true);} }
   });
-  function syncAll() { all.forEach(function (b) { b.sync(); }); }
+  function syncAll() {
+    if (document.hidden || parked || covered || away) {
+      wx?.cancel?.();
+      if (raf) cancelAnimationFrame(raf);
+      clearTimeout(wakeTimer);
+      raf = wakeTimer = 0;
+    }
+    all.forEach(function (b) { b.sync(); });
+  }
   document.addEventListener('visibilitychange', syncAll);
-  window.addEventListener('pagehide', syncAll);
+  window.addEventListener('pagehide', function () { away = true; syncAll(); });
+  window.addEventListener('pageshow', function () { away = false; syncAll(); });
+  window.addEventListener('wos:discard', function () {
+    away = true; syncAll();
+    all.slice().forEach(function (b) { b.destroy(); });
+  });
   window.addEventListener('wos:park', function () { parked = true; syncAll(); });
   window.addEventListener('wos:unpark', function () { parked = false; syncAll(); });
   window.addEventListener('wos:cover', function () { covered = true; syncAll(); });
   window.addEventListener('wos:uncover', function () { covered = false; syncAll(); });
-  window.addEventListener('online', function () { all.forEach(function (b) { b.refresh(false); }); });
+  window.addEventListener('online', function () { all.forEach(function (b) { if (b.running) b.refresh(false); }); });
 
   /* ───────── 一顆瓶子 ───────── */
   function Bottle(el, o) {
@@ -111,7 +126,7 @@
     if (window.ResizeObserver) { this.ro = new ResizeObserver(function () { self.resize(); }); this.ro.observe(el); }
     if (window.IntersectionObserver) { this.io = new IntersectionObserver(function (es) { self.inView = es[es.length - 1].isIntersecting; self.sync(); }, { threshold: 0.01 }); this.io.observe(el); }
     if (this.o.interactive) this.bind();
-    this.minute = setInterval(function () { if (self.running) { self.compute(); self.refresh(false); } }, 60000);
+    this.minute = 0;
     this.applyCfg(); this.resize(); this.sync(); this.refresh(false);
   }
   Bottle.prototype = {
@@ -201,16 +216,31 @@
     refresh: function (force) {
       var self = this;
       if (this.dead || this.src === 'neon' || !this.city) return Promise.resolve(this.info());
-      return wx.refresh(this.city, { force: !!force, interval: this.cfg.refresh }).then(function () { self.compute(); return self.info(); });
+      if (document.hidden || parked || covered || away) return Promise.resolve(this.info());
+      var requested = C.locKey(this.city);
+      return wx.refresh(this.city, { force: !!force, interval: this.cfg.refresh }).then(function () {
+        if (!self.dead && self.city && requested === C.locKey(self.city)) self.compute();
+        return self.info();
+      });
     },
     /* 要不要動 */
     sync: function () {
       if (this.dead) return;
-      var run = !this.userPaused && !document.hidden && !parked && !covered && this.inView;
+      var run = !this.userPaused && !document.hidden && !parked && !covered && !away && this.inView;
       if (run === this.running) return;
       this.running = run;
-      if (run) { this.last = 0; this.compute(); this.refresh(false); kickLoop(); }
-      else this.audio();
+      if (this.motionWanted || this.mh) this.motion(this.motionWanted);
+      clearInterval(this.minute);
+      this.minute = 0;
+      if (run) {
+        this.last = 0; this.compute(); this.refresh(false); kickLoop();
+        this.minute = setInterval(() => {
+          if (this.running) { this.compute(); this.refresh(false); }
+        },60000);
+      } else {
+        this.cancelPointer?.();
+        this.audio();
+      }
     },
     tick: function (now) {
       var dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0.016; this.last = now;
@@ -310,7 +340,9 @@
         // 放手時還在快速移動 → 甩一下
         if (p.moved && !p.wipe && Math.abs(p.vx) > 0.9) { self.shake(C.clamp(p.vx * 0.5, -1.2, 1.2), 0.3, Math.abs(p.vx) * 0.5); }
       };
+      this.cancelPointer = function () { up(null, true); };
       cv.addEventListener('pointerdown', function (e) {
+        if (!self.running || self.dead) return;
         if (P || (e.pointerType === 'mouse' && e.button !== 0)) return;
         P = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), tm: performance.now(), vx: 0, moved: false, long: false, wipe: false, flips: 0, lastSign: 0 };
         try { cv.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
@@ -338,7 +370,8 @@
     motion: function (on) {
       var self = this;
       if (this.mh) { window.removeEventListener('devicemotion', this.mh); this.mh = null; }
-      this.tiltOn = false; if (!on) return;
+      this.motionWanted = !!on && !this.dead;
+      this.tiltOn = false; if (!this.motionWanted || !this.running) return;
       var lastMag = 0, lastKick = 0;
       this.mh = function (e) {
         var g = e.accelerationIncludingGravity, a = e.acceleration; if (!g || g.x == null) return;
@@ -353,10 +386,12 @@
     destroy: function () {
       if (this.dead) return;
       this.dead = true; this.running = false; clearInterval(this.minute); this.motion(false);
+      this.cancelPointer?.();
       if (this.ro) this.ro.disconnect(); if (this.io) this.io.disconnect();
       this.drop(); if (this.o.sound && window.WBAudio) window.WBAudio.stop();
       if (this.cv.parentNode) this.cv.parentNode.removeChild(this.cv);
       var i = all.indexOf(this); if (i >= 0) all.splice(i, 1);
+      if (!all.length) wx?.cancel?.();
     }
   };
 

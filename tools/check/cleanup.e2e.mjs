@@ -74,6 +74,9 @@ try {
     for (const patch of [{compactHistory:'false'},{mode:'unknown'},{contextSize:-1},{burst:''}]) {
       await api('characters/'+id,{chatSettings:{id:conversationId,patch}},'PUT',400);
     }
+    await api('characters/'+id,{data:{speech:{callUser:'舊稱呼'}},
+      chatSettings:{id:conversationId,patch:{compactHistory:false},previousCharacter:{speech:{callUser:'另一人'}}}},'PUT',409);
+    if(!(await api(direct,undefined,'GET')).settings.compactHistory) throw Error('角色衝突時應保留對話設定');
     config.chatSettings.previous={compactHistory:false};
     config.data.speech.callUser='舊名字';
     await api('characters/'+id,config,'PUT',409);

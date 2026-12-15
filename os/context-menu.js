@@ -17,6 +17,8 @@ export function openMenuFor(node, resolve) {
   show({node,resolve},box.left,box.bottom)
 }
 function show({node,resolve},x,y){
+  const currentProfile=()=>(window.WOS?.isCurrentProfile?.() ?? window.YWIdn?.isCurrent?.())!==false
+  if(!currentProfile())return
   const owner=window.WOS?.draftOwner?.()
   if(!node.isConnected || node.closest('[inert]'))return
   const actions=resolve(node)
@@ -47,7 +49,7 @@ function show({node,resolve},x,y){
   view?.addEventListener('scroll',position,{signal:watch.signal})
   document.addEventListener('wos:hidden',()=>menu.close(),{signal:watch.signal})
   window.addEventListener('storage',e=>{
-    if(!e.key||e.key==='yowen_session'||e.key.startsWith('yw.idn'))menu.close()
+    if(!e.key||e.key==='yowen_session'||e.key==='yowen_supabase_auth_v1'||e.key.startsWith('yw.idn'))menu.close()
   },{signal:watch.signal})
   function render(items){
     menu.replaceChildren()
@@ -82,7 +84,7 @@ function show({node,resolve},x,y){
         const valid=()=>{
           const current=target()
           return current?.isConnected && !current.closest('[inert]') &&
-            owner===window.WOS?.draftOwner?.() && (!a.valid || a.valid(current))
+            currentProfile() && owner===window.WOS?.draftOwner?.() && (!a.valid || a.valid(current))
         }
         if(!valid()){
           menu.close()

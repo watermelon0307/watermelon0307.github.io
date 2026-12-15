@@ -43800,15 +43800,24 @@ function zUA(e) {
         if (chat.previous && JSON.stringify(chat.previous[k]) !== JSON.stringify(conv.settings?.[k]))
           return c.json({error:"其他視窗已修改聊天設定，請重新開啟核對"},409);
       }
+      if (chat.previousCharacter !== undefined) {
+        if (!chat.previousCharacter || typeof chat.previousCharacter !== "object" || Array.isArray(chat.previousCharacter))
+          return c.json({error:"請重新核對角色設定"},400);
+        for (const k of Object.keys(E.data || {})) {
+          if (JSON.stringify(chat.previousCharacter[k]) !== JSON.stringify(d.data[k]))
+            return c.json({error:"其他視窗已修改角色設定，請重新開啟核對"},409);
+        }
+      }
       if (chat.previousSpeech !== undefined && JSON.stringify(chat.previousSpeech) !== JSON.stringify(d.data.speech || {}))
         return c.json({error:"角色稱呼或說話設定已有修改，請重新開啟核對"},409);
     }
     const save = () => sc(A,d.id,E);
     let settings;
     const f = chat ? A.db.tx(() => {
-      const character=save();
+      const changeRole=Object.keys(E).some(k=>k!=="chatSettings" && k!=="data") || Object.keys(E.data || {}).length;
+      const character=changeRole ? save() : d;
       if (!character) throw Error("無法儲存角色設定");
-      settings=ywConvSet(A,chat.id,chat.patch);
+      settings=Object.keys(chat.patch).length ? ywConvSet(A,chat.id,chat.patch) : Xn(A.db,chat.id)?.settings || {};
       if (!settings) throw Error("無法儲存聊天設定");
       return character;
     }) : save();

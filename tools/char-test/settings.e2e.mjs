@@ -7,7 +7,7 @@
      建立角色 → 從三個入口（建立完成的畫面、聊天室的資料卡、角色搜尋的角色頁）各進一次「角色設定」→
      改名字、人設、背景、說話風格、關係、開場白 → 回聊天傳一句話，確認送給 AI 的人設已經是新的（假的模型，只在測試瀏覽器裡）→ 重新整理後還在 → 還原 → 刪除要先確認。
      另外：匯入角色卡之後能改、沒有留到建立內容的舊角色能讀回欄位、內建角色說明為什麼不能改＋複製成自己的、
-     戀愛路線不設角色年齡限制、手機與桌機都不溢出、新加的按鈕都至少 44px 高。
+     角色年齡限制生效、手機與桌機都不溢出、新加的按鈕都至少 44px 高。
    需要 Playwright（Chromium）：本機沒有的話 npm i --no-save playwright && npx playwright install chromium。 */
 import { createServer } from 'node:http';
 import { createReadStream, mkdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
@@ -341,14 +341,15 @@ async function phone() {
   eq(await fr.inputValue('[data-f="name"]'), '阿澈', '表單也跟著變回來');
   await fr.click('#bar [data-act="back"]'); await sleep(300);
 
-  // ---- 戀愛路線不設角色年齡限制：未滿 18 歲也能選戀人並真的存進去 ----
+  // ---- 年齡限制需清楚說明，無效組合不得寫入或破壞原先設定 ----
   await openSection(fr, 'basic'); await fr.fill('[data-f="age"]', '16');
   await fr.click('.cr-nav [data-v="rel"]'); await sleep(300);
   await fr.click('[data-act="rel"][data-v="lover"]'); await sleep(300);
-  ok(!/必須年滿 18 歲|需要填寫年齡|不能未滿 18 歲/.test(await text(fr, '[data-relwarn]')), '角色年齡不再觸發戀愛路線警告');
+  ok(/必須年滿 18 歲/.test(await text(fr, '[data-relwarn]')), '表單明確警告角色年齡不符');
   await fr.click('#foot [data-act="esave"]'); await sleep(900);
   const g0 = (await api(p, '/api/characters/' + me.id)).body;
-  ok(g0.data.age === '16' && g0.data.relation !== '普通朋友' && g0.data.growth.track === 'romance', '未滿 18 歲的角色也能儲存戀愛路線', [g0.data.age, g0.data.relation, g0.data.growth]);
+  eq([g0.data.age, g0.data.relation, g0.data.growth], [un.data.age, un.data.relation, un.data.growth],
+    '年齡不符時擋下儲存，原本的年齡、關係與成長設定全部保留');
   await fr.click('[data-act="rel"][data-v="family"]'); await sleep(300);
   ok(/家人線只能在建立角色的時候選/.test(await toastOf(fr)), '家人線不能事後改（選了就鎖住的規則不變）');
   p.once('dialog', (d) => d.accept());   // 還原會先問「放棄目前的修改？」
@@ -368,7 +369,7 @@ async function phone() {
   const mains = p.frames().filter((f) => f.url().indexOf('/os/Main.dc.html') >= 0);
   let sheetTxt = '';
   for (let i = 0; i < 40 && !sheetTxt; i++) {
-    for (const f of mains) { const t = await f.evaluate(() => { const q = (r) => { const e = r.querySelector('.xm-sheet'); if (e) return e.innerText; for (const x of r.querySelectorAll('*')) if (x.shadowRoot) { const v = q(x.shadowRoot); if (v) return v; } return ''; }; return q(document); }).catch(() => ''); if (t) sheetTxt = t; }
+    for (const f of mains) { const t = await f.evaluate(() => { const q = (r) => { const e = r.querySelector('.xm-sheet.in[aria-label="聊天設定"]'); if (e?.querySelector('[data-xm="save"]')) return e.innerText; for (const x of r.querySelectorAll('*')) if (x.shadowRoot) { const v = q(x.shadowRoot); if (v) return v; } return ''; }; return q(document); }).catch(() => ''); if (t) sheetTxt = t; }
     if (!sheetTxt) await sleep(200);
   }
   ok(/人設貼合/.test(sheetTxt), '「聊天設定」打開聊天室並直接開好聊天設定', sheetTxt.slice(0, 60));

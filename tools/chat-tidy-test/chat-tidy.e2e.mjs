@@ -516,12 +516,40 @@ async function run() {
   await mf.fill('.xm-sheet.in [data-in="k"]', '(=^･ω･^=)'); await mf.click('.xm-sheet.in [data-xm="ok"]'); await sleep(300);
   ok((await flashes(mf)).some((x) => /已經加過了/.test(x)) && !!(await mf.$('.xm-sheet.in')), '重複的不會再加一次');
   await mf.click('.xm-sheet.in [data-xm="close"]'); await sleep(400);
-  await mf.locator('.emog .emoc-kao').nth(1).click({ button: 'right' }); await mf.waitForSelector('.xm-sheet.in [data-xm="drop"]', { timeout: 5000 });
-  await mf.click('.xm-sheet.in [data-xm="drop"]'); await sleep(500);
+  const kaoMenu=mf.locator('.warmth-context[open]');
+  const kaoItem=name=>kaoMenu.getByRole('menuitem',{name,exact:true});
+  const openKao=async name=>{
+    await mf.locator('.emog .emoc-kao').nth(1).click({button:'right'});
+    await kaoItem(name).click({timeout:5000});
+  };
+  const dropConfirm=kaoMenu.getByRole('alertdialog');
+  await openKao('刪掉');
+  ok(await dropConfirm.locator('[data-confirm=no]').evaluate(b=>b===document.activeElement),
+    '刪除自訂顏文字先確認，預設焦點在取消');
+  await dropConfirm.locator('[data-confirm=no]').click();
+  eq(await mf.locator('.emog .emoc-kao').nth(1).innerText(),'(=^･ω･^=)','取消後仍保留自訂顏文字');
+  await kaoItem('刪掉').click();
+  await mf.evaluate(()=>{
+    const set=Storage.prototype.setItem;
+    window.restoreKaoTest=()=>{Storage.prototype.setItem=set;delete window.restoreKaoTest;};
+    Storage.prototype.setItem=function(key,value){
+      if (key==='warmth.kaomoji.v1') throw new DOMException('quota','QuotaExceededError');
+      return set.call(this,key,value);
+    };
+  });
+  try {
+    await dropConfirm.locator('[data-confirm=ok]').click();
+    await kaoMenu.waitFor({state:'detached'});
+    ok((await flashes(mf)).some(x=>x.includes('顏文字未儲存')),'儲存失敗會提示未儲存');
+    eq(await mf.evaluate(()=>JSON.parse(localStorage.getItem('warmth.kaomoji.v1')).mine),['(=^･ω･^=)'],'容量不足未刪除顏文字');
+  } finally { await mf.evaluate(()=>window.restoreKaoTest()); }
+  await openKao('刪掉');
+  await dropConfirm.locator('[data-confirm=ok]').click();
+  await mf.waitForFunction(()=>document.querySelectorAll('.emog .emoc-kao').length===1);
   eq(await mf.$$eval('.emog .emoc-kao', (a) => a.map((b) => b.textContent)), ['＋ 新增'], '長按自己加的：刪掉');
   await mf.click('.emok [data-k="joy"]'); await sleep(350);
-  await mf.locator('.emog .emoc-kao').nth(1).click({ button: 'right' }); await mf.waitForSelector('.xm-sheet.in [data-xm="drop"]', { timeout: 5000 });
-  await mf.click('.xm-sheet.in [data-xm="drop"]'); await sleep(500);
+  await openKao('不要這個');
+  await mf.waitForFunction(()=>document.querySelectorAll('.emog .emoc-kao').length===11);
   ok((await mf.$$eval('.emog .emoc-kao', (a) => a.length)) === 11, '長按預設的：收起來（剩 11 個）');
   await mf.click('.emok [data-k="mine"]'); await sleep(350);
   eq(await mf.$$eval('.emog .emoc-kao', (a) => a.map((b) => b.textContent)), ['＋ 新增', '還原預設（1）'], '「我的」裡出現「還原預設（1）」');
@@ -555,8 +583,12 @@ async function run() {
   await mf.click('.xm-sheet.in [data-k="memShow"][data-v="off"]'); await sleep(200);
   ok(/照樣記得、照樣會想/.test(await mf.evaluate(() => document.querySelector('.xm-sheet.in .xm-card').innerText)), '選「不顯示」：說明寫清楚 TA 照樣會想起');
   await shot(p, 'settings-memshow');
+  // Another view can change an unrelated field while this sheet is edited.
+  await api(p,'/api/conversations/'+cid,{method:'PUT',body:{settings:{web:false}}});
   await mf.click('.xm-sheet.in [data-xm="save"]'); await sleep(900);
   const mc1 = await memCards();
+  ok((await settings(p,cid)).web===false,'編輯中另一個視窗關掉聯網搜尋，這次儲存不會覆寫');
+  ok((await settings(p,cid)).os===true,'只改記憶顯示，保留另一個視窗開啟的內心獨白');
   ok((await settings(p, cid)).memShow === false && mc1.n === 0 && !mc1.labels.some((l) => /想起/.test(l)), '存好之後：回覆上方不再寫「想起了…段記憶」', mc1);
   ok((await msgs(p, cid)).some((m) => m.meta && Array.isArray(m.meta.mems) && m.meta.mems.length), '想起的內容還留著，只是沒顯示');
   await mf.evaluate(() => { const I = WOS.instance(); I.__chatSettings(I.state.who); });
@@ -568,8 +600,20 @@ async function run() {
   await mf.click('.xm-sheet.in [data-xm="save"]'); await sleep(900);
   eq((await memCards()).n, mc0.n, '改回「顯示」：以前想起的都回來了');
 
+  await mf.evaluate(() => { const I = WOS.instance(); I.__chatSettings(I.state.who); });
+  await mf.click('.xm-sheet.in [data-k="os"][data-v="off"]');
+  await api(p,'/api/conversations/'+cid,{method:'PUT',body:{settings:{os:false}}});
+  await mf.click('.xm-sheet.in [data-xm="save"]');
+  await mf.waitForFunction(()=>window.__flashLog.some(x=>x.includes('其他視窗已修改聊天設定')));
+  ok(await mf.locator('.xm-sheet.in [data-xm="save"]').isVisible(),'同一欄位已變更時提示重新核對，保留編輯中的面板');
+  await mf.locator('.xm-sheet.in .xm-card [data-xm="close"]').first().click();
+  await api(p,'/api/conversations/'+cid,{method:'PUT',body:{settings:{os:true}}});
   // ---- 06 夜間 ----
   await mf.evaluate(() => { const I = WOS.instance(), c = I.__live.convOf[I.state.who]; c.settings.os = true; document.documentElement.classList.add('wk-night'); I.setState({}); });
+  // The early message can now be outside the virtual window. Navigate to
+  // its true row before opening the night-mode menu, just like a quote.
+  await mf.evaluate(sid=>WOS.instance().__xops.jump(sid),rice.sid);
+  await (await bub(mf,rice)).waitFor({ state:'visible',timeout:6000 });
   await menu(mf, rice); await act(mf, '封檔到這裡'); await mf.click('.xm-sheet.in [data-xm="ok"]');
   await sleep(1800);
   await shot(p, 'night');

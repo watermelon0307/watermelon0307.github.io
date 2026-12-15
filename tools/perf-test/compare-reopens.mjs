@@ -35,8 +35,8 @@ for (const variant of ['before','after']) {
     data.push({name:'room'+cpu+'-'+variant,...spread(all.map(x=>x.openMs))});
     data.push({name:'blocked'+cpu+'-'+variant,...spread(all.map(x=>x.blockedMs))});
   }
-  for (const round of ['a','b']) {
-    const name='os'+round+'-'+variant;
+  for (const round of ['a','b','settled']) {
+    const name=(round==='settled' ? round : 'os'+round)+'-'+variant;
     const run=load(name);
     assert.equal(run.opens,100);
     assert.deepEqual(run.errors,[]);
@@ -46,6 +46,16 @@ for (const variant of ['before','after']) {
     const byRoute=Object.values(run.byRoute);
     assert.equal(byRoute.reduce((n,x)=>n+(x.warm?.interactive.n||0),0),run.warm.n);
     data.push({name,...run.warmInteractive},{name:name+'-end',...run.warm});
+    if (round==='settled') {
+      const now=run.samples.at(-2), settled=run.samples.at(-1);
+      assert.equal(now.opens,100);
+      assert.ok(settled.settled && settled.sec>=now.sec && settled.frames===now.frames);
+      assert.ok(Array.isArray(run.timings));
+      const cold=run.timings.filter(x=>!x.warm);
+      assert.deepEqual(spread(cold.map(x=>x.interactive)),run.coldInteractive);
+      assert.deepEqual(spread(cold.map(x=>x.ms)),run.cold);
+      data.push({name:name+'-cold',...run.coldInteractive});
+    }
     if (run.timings) {
       const warm=run.timings.filter(x=>x.warm);
       assert.equal(run.timings.length,100);
@@ -54,4 +64,7 @@ for (const variant of ['before','after']) {
     }
   }
 }
+const control=load('settled-before'), candidate=load('settled-after');
+const sequence=r=>r.timings.map(x=>[x.route,x.warm]);
+assert.deepEqual(sequence(candidate),sequence(control));
 console.table(data);

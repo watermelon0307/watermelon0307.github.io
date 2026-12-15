@@ -40,11 +40,30 @@
     ['meh', '無奈', ['╮(╯▽╰)╭', '¯\\_(ツ)_/¯', '(￣▽￣)"', '┐(´д｀)┌', '(=_=)', '( ˘･з･)', '(；一_一)', '(ー_ー)!!', '┑(￣Д ￣)┍', '_(:з」∠)_', '(－_－) zzZ', '(¬‿¬)']],
     ['hi', '招呼', ['(｡･∀･)ﾉﾞ', 'ヾ(•ω•`)o', '( ´ ▽ ` )ﾉ', 'ヾ(＾∇＾)', '(｡･ω･)ﾉﾞ', '(＾Ｕ＾)ノ~ＹＯ', '(*´∀`)~♥', '( ˘ω˘ )ｽﾔｧ', '(｡-ω-)zzz', '(っ˘ω˘ς )', 'ヾ(￣▽￣)Bye~', '(๑•̀ㅂ•́)و✧']]
   ];
+  var originals = new WeakMap();
   function kaoStore() {
-    try { var o = JSON.parse(localStorage.getItem(KK) || '{}'); o = o && typeof o === 'object' ? o : {}; return { mine: Array.isArray(o.mine) ? o.mine.map(String).filter(Boolean).slice(0, K_MAX) : [], hide: Array.isArray(o.hide) ? o.hide.map(String) : [] }; }
-    catch (e) { return { mine: [], hide: [] }; }
+    var empty = { mine: [], hide: [] };
+    if (W.isCurrentProfile?.() === false) return empty;
+    try {
+      var raw = localStorage.getItem(KK), value = raw === null ? {} : JSON.parse(raw);
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return empty;
+      var list = items => Array.isArray(items) && items.every(t=>typeof t==='string' && t);
+      if (('mine' in value && !list(value.mine)) || ('hide' in value && !list(value.hide))) return empty;
+      var copy = { mine: (value.mine || []).slice(0, K_MAX), hide: (value.hide || []).slice() };
+      if (!value.mine || value.mine.length<=K_MAX) originals.set(copy,{raw,value});
+      return copy;
+    } catch { return empty; }
   }
-  function kaoSave(o) { try { localStorage.setItem(KK, JSON.stringify(o)); return true; } catch (e) { return false; } }
+  function kaoSave(o) {
+    var base=originals.get(o);
+    try {
+      if (!base || W.isCurrentProfile?.()===false || localStorage.getItem(KK)!==base.raw) return false;
+      var next=JSON.stringify({...base.value,mine:o.mine,hide:o.hide});
+      localStorage.setItem(KK,next);
+      return localStorage.getItem(KK)===next;
+    } catch { return false; }
+  }
+  var KA_FAIL='顏文字未儲存，請重新開啟並檢查儲存空間';
   function kaoTidy(t) { return String(t || '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, K_LEN); }
   function kaoAdd(t) {
     t = kaoTidy(t); if (!t) return '寫一個顏文字再加';
@@ -52,13 +71,12 @@
     if (o.mine.indexOf(t) >= 0) return '這個已經加過了';
     if (o.mine.length >= K_MAX) return '最多放 ' + K_MAX + ' 個，先刪掉幾個吧';
     o.mine.unshift(t);
-    return kaoSave(o) ? '' : '這台裝置存不下了';
+    return kaoSave(o) ? '' : KA_FAIL;
   }
   function kaoDrop(t) {   // 自己加的＝真的刪掉；預設的＝收起來（可以還原）
     var o = kaoStore(), i = o.mine.indexOf(t);
     if (i >= 0) o.mine.splice(i, 1); else if (o.hide.indexOf(t) < 0) o.hide.push(t);
-    kaoSave(o);
-    return i >= 0;
+    return kaoSave(o) ? i >= 0 : null;
   }
   function kaoList(k) {
     var o = kaoStore();
@@ -164,7 +182,7 @@
           X.closeSheet(); flashK('加進「我的」了'); inst.setState({ emoK: 'kao', emoKK: 'mine' });
         });
       var inp = el.querySelector('[data-in="k"]');
-      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.querySelector('[data-xm="ok"]').click(); } });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); el.querySelector('[data-xm="ok"]').click(); } });
       setTimeout(function () { try { inp.focus(); } catch (e) { /* 略過 */ } }, 140);
     }
     function kaoActions(node) {
@@ -174,14 +192,19 @@
       return [
         {label:'複製', icon:'▣', run:()=>X.copyText(t)},
         {label:mine?'刪掉':'不要這個',icon:'×',confirm:mine?'確定刪掉「'+t+'」？':null,
-          valid:()=>kaoStore().mine.includes(t)===mine,
-          run:()=>{const was=kaoDrop(t);flashK(was?'刪掉了':'收起來了，「我的」裡可以還原'); inst.setState({});}}
+          valid:current=>current.dataset.e===t && kaoStore().mine.includes(t)===mine,
+          run:()=>{
+            const was=kaoDrop(t);
+            if (was===null) return flashK(KA_FAIL);
+            flashK(was?'刪掉了':'收起來了，「我的」裡可以還原');
+            inst.setState({});
+          }}
       ];
     }
     function insert(e) {
       if (tab() === 'kao') {
         if (e === K_ADD) { kaoAddSheet(); return; }
-        if (e === K_BACK) { var o = kaoStore(); o.hide = []; kaoSave(o); flashK('預設的顏文字都回來了'); inst.setState({}); return; }
+        if (e === K_BACK) { var o = kaoStore(); o.hide = []; if (!kaoSave(o)) return flashK(KA_FAIL); flashK('預設的顏文字都回來了'); inst.setState({}); return; }
         insertKao(e); return;
       }
       push(e);
