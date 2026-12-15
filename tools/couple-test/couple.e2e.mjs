@@ -85,7 +85,7 @@ async function open(w, h, scheme) {
   await mockModel(ctx);
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
-  const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', 'warmth.guide.offer.v1': '1' /* 新手引導的邀請卡會蓋住畫面：當作看過 */, yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
+  const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', 'warmth.guide.offer.v1': '1' /* 新手引導的邀請卡會蓋住畫面：當作看過 */, 'warmth.beta.welcome.v1': '1' /* 內測歡迎卡也一樣；機器忙時準備資料變慢，卡片會在測試途中跳出來擋住按鈕 */, yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
   await boot(p);
   return { ctx, p, errs };
