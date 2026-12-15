@@ -1,10 +1,19 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 239 人。60 張卡列單一歲數，58 張有約數、時期、學年或外貌說明，121 張待核對。
+圖鑑共 246 人。62 張卡列單一歲數，63 張有約數、時期、學年或外貌說明，121 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [SPY×FAMILY 間諜過家家](https://watermelon0307.github.io/roles/?work=spy) · 7 位
+
+- **卡片歲數**　[約兒](https://watermelon0307.github.io/roles/?work=spy#official_spy_yor) 27 歲、[尤利](https://watermelon0307.github.io/roles/?work=spy#official_spy_yuri) 20 歲
+- **補充說明**　[安妮亞](https://watermelon0307.github.io/roles/?work=spy#official_spy_anya)　自稱 6 歲，洛伊德推估約 4 至 5 歲，確切年齡未明
+- **補充說明**　[洛伊德](https://watermelon0307.github.io/roles/?work=spy#official_spy_loid)　以成年醫師身分生活，真實年齡未公開
+- **補充說明**　[達米安](https://watermelon0307.github.io/roles/?work=spy#official_spy_damian)　伊甸學園一年級，依入學年齡推估約 6 歲
+- **補充說明**　[貝琪](https://watermelon0307.github.io/roles/?work=spy#official_spy_becky)　伊甸學園一年級，依入學年齡推估約 6 歲
+- **補充說明**　[費歐娜](https://watermelon0307.github.io/roles/?work=spy#official_spy_fiona)　已是西國情報員，確切歲數未公開
 
 ## [葬送的芙莉蓮](https://watermelon0307.github.io/roles/?work=frieren) · 10 位
 

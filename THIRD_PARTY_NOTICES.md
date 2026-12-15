@@ -963,3 +963,19 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 蘭特 | /avatars/frieren-land.jpg | [動畫第一季第 20 集・劇照 4](https://frieren-anime.jp/wp-content/uploads/2024/01/01_03-4.jpg) |
 | 賽莉耶 | /avatars/frieren-serie.jpg | [動畫第一季第 27 集・劇照 6](https://frieren-anime.jp/wp-content/uploads/2024/03/01_04-2.jpg) |
 | 阿烏拉 | /avatars/frieren-aura.jpg | [動畫第一季第 9 集・劇照 2](https://frieren-anime.jp/wp-content/uploads/2023/10/01_02-6.jpg) |
+
+## SPY×FAMILY 間諜過家家｜第一季
+
+遠藤達哉原作。出處見[電視動畫角色介紹及配音](https://spy-family.net/tvseries/#tCharacter)、[分集目錄](https://spy-family.net/tvseries/episodes/)，包括[入學面試](https://spy-family.net/tvseries/episodes/episode4.php)、[夜帷](https://spy-family.net/tvseries/episodes/episode21.php)、[百貨公司](https://spy-family.net/tvseries/episodes/episode24.php)與[第一季最終集](https://spy-family.net/tvseries/episodes/episode25.php)。參照[日文維基百科人物與學制條目](https://ja.wikipedia.org/wiki/SPY%C3%97FAMILY)核對入學條件、約兒 27 歲、尤利 20 歲。安妮亞自稱 6 歲與洛伊德的目測分列。達米安及貝琪的約數按一年級入學年齡推估。洛伊德、費歐娜實齡未確定。資料採第一季資訊，性格分析、語氣及自我介紹屬非官方詮釋。
+
+劇照權利歸遠藤達哉、集英社及 SPY×FAMILY 製作委員會等原權利人。收錄官網原始圖片，使用樣式調整取景，專案授權不涵蓋圖片。尚未核實公開轉載許可。
+
+| 人物 | 檔案 | 動畫官網劇照 |
+|---|---|---|
+| 安妮亞 | /avatars/spy-anya.jpg | [第 4 集・4](https://spy-family.net/tvseries/assets/img/episodes/episode4_4.jpg) |
+| 洛伊德 | /avatars/spy-loid.jpg | [第 4 集・2](https://spy-family.net/tvseries/assets/img/episodes/episode4_2.jpg) |
+| 約兒 | /avatars/spy-yor.jpg | [第 4 集・5](https://spy-family.net/tvseries/assets/img/episodes/episode4_5.jpg) |
+| 達米安 | /avatars/spy-damian.jpg | [第 6 集・5](https://spy-family.net/tvseries/assets/img/episodes/episode6_5.jpg) |
+| 貝琪 | /avatars/spy-becky.jpg | [第 6 集・6](https://spy-family.net/tvseries/assets/img/episodes/episode6_6.jpg) |
+| 尤利 | /avatars/spy-yuri.jpg | [第 8 集・6](https://spy-family.net/tvseries/assets/img/episodes/episode8_6.jpg) |
+| 費歐娜 | /avatars/spy-fiona.jpg | [第 21 集・1](https://spy-family.net/tvseries/assets/img/episodes/episode21_1.jpg) |

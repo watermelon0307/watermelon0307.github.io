@@ -1921,5 +1921,55 @@
       "land": 72,
       "aura": 84
     }
+  },
+  "spy": {
+    "title": "SPY×FAMILY 間諜過家家",
+    "en": "SPY×FAMILY",
+    "author": "遠藤達哉",
+    "count": 7,
+    "world": "urban",
+    "category": "urban",
+    "students": [
+      "anya",
+      "damian",
+      "becky"
+    ],
+    "images": "https://spy-family.net/tvseries/assets/img/episodes/episode{episode}_{number}.jpg",
+    "profiles": {
+      "anya": {
+        "cast": "種﨑敦美"
+      },
+      "loid": {
+        "cast": "江口拓也"
+      },
+      "yor": {
+        "cast": "早見沙織"
+      },
+      "damian": {
+        "cast": "藤原夏海"
+      },
+      "becky": {
+        "cast": "加藤英美里"
+      },
+      "yuri": {
+        "cast": "小野賢章"
+      },
+      "fiona": {
+        "cast": "佐倉綾音"
+      }
+    },
+    "ageNotes": {
+      "anya": "自稱 6 歲，洛伊德推估約 4 至 5 歲，確切年齡未明",
+      "loid": "以成年醫師身分生活，真實年齡未公開",
+      "damian": "伊甸學園一年級，依入學年齡推估約 6 歲",
+      "becky": "伊甸學園一年級，依入學年齡推估約 6 歲",
+      "fiona": "已是西國情報員，確切歲數未公開"
+    },
+    "portraitFocus": {
+      "yor": 69,
+      "becky": 26,
+      "yuri": 32
+    },
+    "imageCredit": "資料範圍至動畫第一季第 25 集，各人只知道自己在劇中接觸的資訊。頭像採動畫官網各集劇照，日語配音依動畫製作名單"
   }
 }
