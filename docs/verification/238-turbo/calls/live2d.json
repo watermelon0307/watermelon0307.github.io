@@ -1,0 +1,289 @@
+{
+  "base": "00c53a6903fbb04c0dbfacc81b97e6cc1d653c72",
+  "candidate": "2026-12-15turboo1",
+  "sha256": {
+    "index.html": "f8c24b6f7da5cc0e96b99ed4d968d3750ab6d7059e773e83e649b45148698c55",
+    "os/l2d.js": "f058f7945e19b4d12f464ac1630d86578530dbe8d7ca8dd800f76b1ee0b09cfa",
+    "sw.js": "5c13f01344ae17d18389db4a04aeba88c1ae537c95db90ace3e29d50c6ff92db",
+    "tools/live2d/cache.e2e.mjs": "0b1197aea764024975f379295cb1963e5c8b3ac211ac242b84021a572350068d",
+    "tools/live2d/lifecycle.e2e.mjs": "6a5eeb72b80fc728f4c2e527d95f91447184137edd3d793681a7c50742a4f560",
+    "tools/live2d/resources.test.mjs": "cdc46aae2ba7e9247863c99431db69126d3232409d754eaf837e81dba98fda13"
+  },
+  "environment": {
+    "node": "v24.22.3",
+    "browser": "Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)"
+  },
+  "method": "Browser lifecycle to first-use prompt with local profile only. No model or external script. Storage uses real browser backends with synthetic index entries at capacity. Node isolates audio and texture ownership with controlled promises and disposable test objects.",
+  "before": {
+    "lifecycle": {
+      "report": {
+        "cold": {
+          "reads": 1,
+          "visible": true,
+          "consents": 1
+        },
+        "covered": 1,
+        "active": {
+          "reads": 1,
+          "visible": true
+        },
+        "pause": {
+          "prompts": 1,
+          "peer": "consent",
+          "reads": 1
+        },
+        "stillHidden": 1,
+        "visibleAgain": 1,
+        "abort": {
+          "solo": false,
+          "shared": false
+        },
+        "isolated": true,
+        "rereads": 1,
+        "ownerReads": 1,
+        "cache": {
+          "sheets": 1,
+          "visible": true
+        },
+        "afterRestore": {
+          "sheets": 1,
+          "visible": true
+        },
+        "discard": [
+          1,
+          "consent",
+          5
+        ],
+        "ownerExit": [
+          1,
+          "consent",
+          4
+        ],
+        "removed": [
+          1,
+          "consent",
+          4
+        ],
+        "granted": false
+      },
+      "errors": [],
+      "external": []
+    },
+    "resources": {
+      "listeners": 50,
+      "outOfOrder": {
+        "owned": false,
+        "players": 2
+      },
+      "released": 0,
+      "settled": false,
+      "startedAfterRelease": true,
+      "failedTexture": {
+        "urls": 2,
+        "old": 0,
+        "partial": 0
+      },
+      "staleTexture": {
+        "urls": 0,
+        "kept": false,
+        "old": 1,
+        "late": 0
+      },
+      "replaced": {
+        "old": 0,
+        "current": 1,
+        "quality": "hi"
+      },
+      "latest": {
+        "requests": 1,
+        "aborted": false,
+        "quality": "hi",
+        "urls": 0
+      }
+    }
+  },
+  "after": {
+    "lifecycle": {
+      "report": {
+        "cold": {
+          "reads": 0,
+          "visible": false,
+          "consents": 0
+        },
+        "covered": 0,
+        "active": {
+          "reads": 1,
+          "visible": true
+        },
+        "pause": {
+          "prompts": 0,
+          "peer": "consent",
+          "reads": 1
+        },
+        "stillHidden": 0,
+        "visibleAgain": 1,
+        "abort": {
+          "solo": true,
+          "shared": false
+        },
+        "isolated": true,
+        "rereads": 2,
+        "ownerReads": 3,
+        "cache": {
+          "sheets": 0,
+          "visible": false
+        },
+        "afterRestore": {
+          "sheets": 1,
+          "visible": true
+        },
+        "discard": [
+          0,
+          "destroyed",
+          0
+        ],
+        "ownerExit": [
+          0,
+          "destroyed",
+          0
+        ],
+        "removed": [
+          0,
+          "destroyed",
+          0
+        ],
+        "granted": false
+      },
+      "errors": [],
+      "external": []
+    },
+    "resources": {
+      "listeners": 0,
+      "outOfOrder": {
+        "owned": true,
+        "players": 1
+      },
+      "released": 0,
+      "settled": true,
+      "startedAfterRelease": false,
+      "failedTexture": {
+        "urls": 0,
+        "old": 0,
+        "partial": 1
+      },
+      "staleTexture": {
+        "urls": 0,
+        "kept": true,
+        "old": 0,
+        "late": 1
+      },
+      "replaced": {
+        "old": 0,
+        "current": 0,
+        "quality": "std"
+      },
+      "latest": {
+        "requests": 2,
+        "aborted": true,
+        "quality": "lite",
+        "urls": 0
+      }
+    },
+    "cache": {
+      "cache": {
+        "backend": "cache",
+        "files": [
+          2,
+          1,
+          0
+        ],
+        "reads": 2,
+        "isolated": true,
+        "offline": true,
+        "cleared": false,
+        "maxFiles": 1024,
+        "maxBytes": 134217728
+      },
+      "limits": {
+        "bytes": 0,
+        "count": 0,
+        "keptBytes": true,
+        "keptFiles": true,
+        "failed": 0,
+        "recovered": 1,
+        "renderable": true
+      },
+      "idb": {
+        "backend": "idb",
+        "files": [
+          2,
+          1,
+          0
+        ],
+        "reads": 2,
+        "isolated": true,
+        "offline": true,
+        "cleared": false,
+        "maxFiles": 1024,
+        "maxBytes": 134217728
+      },
+      "none": {
+        "backend": "none",
+        "files": [
+          0,
+          0,
+          0
+        ],
+        "reads": 2,
+        "isolated": true,
+        "offline": false,
+        "cleared": false,
+        "maxFiles": 1024,
+        "maxBytes": 134217728
+      }
+    }
+  },
+  "nodeExitCodes": {
+    "tasks.test.mjs": 0,
+    "runtime.test.mjs": 0,
+    "weather.test.mjs": 0,
+    "account-storage.test.mjs": 0,
+    "diagnostics.test.mjs": 0,
+    "offline.test.mjs": 0,
+    "world.test.mjs": 0,
+    "world-hits.test.mjs": 0,
+    "group-turns.test.mjs": 0,
+    "group-memory.test.mjs": 0,
+    "chat-quality.test.mjs": 0,
+    "branch-rows.test.mjs": 0,
+    "cycle.test.mjs": 0,
+    "library-release.test.mjs": 0,
+    "publication.test.mjs": 0,
+    "chat-queue.test.mjs": 0,
+    "cloud-save.test.mjs": 0,
+    "summary.test.mjs": 0,
+    "transfer.test.mjs": 0,
+    "portrayals.test.mjs": 0,
+    "engine.test.mjs": 0,
+    "home-ready.test.mjs": 0,
+    "theme-documents.test.mjs": 0,
+    "order.test.mjs": 0,
+    "l2d-emotion.test.js": 0,
+    "yw-stage-drivers.test.js": 0,
+    "resources.test.mjs": 0
+  },
+  "browserExitCodes": {
+    "lifecycle.e2e.mjs": 0,
+    "cache.e2e.mjs": 0,
+    "consent.e2e.mjs": 0,
+    "view-lifecycle.e2e.mjs": 0,
+    "resources.e2e.mjs": 0,
+    "camera-owner.e2e.mjs": 0,
+    "voice-owner.e2e.mjs": 0,
+    "call.e2e.mjs": 0,
+    "hidden.e2e.mjs": 0,
+    "voice-cache.e2e.mjs": 0,
+    "windows.e2e.mjs": 0,
+    "stream.e2e.mjs": 0
+  }
+}

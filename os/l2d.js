@@ -177,8 +177,33 @@
   // ───────── 存放層：Cache Storage → IndexedDB → 不存（三條路同一個介面）─────────
   var Store = (function () {
     var backend = null, cacheP = null, dbP = null;
-    function index() { return lsJSON(INDEX_KEY) || {}; }
-    function saveIndex(ix) { ls(INDEX_KEY, JSON.stringify(ix)); }
+    // Only downloaded copies are subject to admission control. A full
+    // cache must not evict an imported asset or block the current render.
+    var MAX_BYTES = 128 * 1024 * 1024, MAX_FILES = 1024;
+    var lastIndex = {}, localOnly = false, writes = Promise.resolve(), indexed = false;
+    function index() { return localOnly ? lastIndex : lsJSON(INDEX_KEY) || lastIndex; }
+    function saveIndex(ix) {
+      var text = JSON.stringify(ix);
+      lastIndex = ix;
+      ls(INDEX_KEY, text);
+      localOnly = ls(INDEX_KEY) !== text;
+    }
+    function write(fn) {
+      var next = writes.then(function () {
+        var locks = root.navigator && root.navigator.locks;
+        return locks && locks.request ? locks.request(CACHE_NAME, function () { return fn(); }) : fn();
+      });
+      writes = next.catch(function () { /* a quota error must not poison the queue */ });
+      return next;
+    }
+    function canStore(ix, url, blob) {
+      var bytes = blob.size, count = 1;
+      for (var name in ix) if (name !== url) {
+        bytes += Number(ix[name].b) || 0;
+        count++;
+      }
+      return bytes <= MAX_BYTES && count <= MAX_FILES;
+    }
     function openDB() {
       if (dbP) return dbP;
       dbP = new Promise(function (resolve, reject) {
@@ -216,22 +241,46 @@
         }).catch(function () { return null; });
       },
       put: function (url, blob, group) {
-        return detect().then(function (b) {
-          if (b === 'none') return false;
-          var p = b === 'cache'
-            ? cacheP.then(function (c) { return c.put(url, new Response(blob, { headers: { 'Content-Type': blob.type || 'application/octet-stream', 'Content-Length': String(blob.size) } })); })
-            : idb('readwrite', function (st) { return st.put(blob, url); });
-          return p.then(function () { var ix = index(); ix[url] = { b: blob.size, g: group || '' }; saveIndex(ix); return true; });
-        }).catch(function () { return false; });   // 配額滿、私密模式：不存也能用
+        return write(async function () {
+          var b = await detect();
+          if (b === 'none' || blob.size > MAX_BYTES) return false;
+          var ix = index();
+          if (b === 'cache' && !indexed) {
+            // Recover previously unindexed downloads once, including when
+            // localStorage was not available in the previous session.
+            var files = await Store.scan();
+            files.forEach(function (f) {
+              if (!ix[f.url]) ix[f.url] = { b: f.bytes, g: dirOf(f.url) };
+            });
+            indexed = true;
+            if (files.length) saveIndex(ix);
+          }
+          if (!canStore(ix, url, blob)) return false;
+          if (b === 'cache') {
+            var cache = await cacheP;
+            await cache.put(url, new Response(blob, { headers: {
+              'Content-Type': blob.type || 'application/octet-stream', 'Content-Length': String(blob.size)
+            } }));
+          } else await idb('readwrite', function (st) { return st.put(blob, url); });
+          ix[url] = { b: blob.size, g: group || '' };
+          saveIndex(ix);
+          return true;
+        }).catch(function () { return false; });
       },
       del: function (urls) {
-        return detect().then(function (b) {
+        if (!urls.length) return Promise.resolve();
+        return write(async function () {
+          var b = await detect();
+          if (b === 'cache') {
+            var cache = await cacheP;
+            await Promise.all(urls.map(function (url) { return cache.delete(url); }));
+          } else if (b === 'idb') {
+            await idb('readwrite', function (st) { urls.forEach(function (url) { st.delete(url); }); });
+          }
           var ix = index();
-          urls.forEach(function (u) { delete ix[u]; });
+          urls.forEach(function (url) { delete ix[url]; });
           saveIndex(ix);
-          if (b === 'cache') return cacheP.then(function (c) { return Promise.all(urls.map(function (u) { return c.delete(u); })); });
-          if (b === 'idb') return Promise.all(urls.map(function (u) { return idb('readwrite', function (st) { return st.delete(u); }); }));
-        }).catch(function () { /* 略過 */ });
+        }).catch(function () { /* browser storage is optional */ });
       },
       list: function (group) { var ix = index(), out = []; for (var u in ix) if (!group || ix[u].g === group) out.push({ url: u, bytes: ix[u].b, group: ix[u].g }); return out; },
       /** Cache Storage 裡實際有的（localStorage 寫不進去、索引是空的時候也找得到）：[{ url, bytes }] */
@@ -244,8 +293,8 @@
           }); });
         }).catch(function () { return Store.list(group); });
       },
-      usage: function (group) { return detect().then(function (b) { return Store.scan(group).then(function (fs) { var n = 0; fs.forEach(function (f) { n += f.bytes; }); return { bytes: n, files: fs.length, backend: b }; }); }); },
-      clear: function (group) { return Store.scan(group).then(function (fs) { var u = {}; fs.concat(Store.list(group)).forEach(function (f) { u[f.url] = 1; }); return Store.del(Object.keys(u)); }); }
+      usage: function (group) { return writes.then(detect).then(function (b) { return Store.scan(group).then(function (fs) { var n = 0; fs.forEach(function (f) { n += f.bytes; }); return { bytes: n, files: fs.length, backend: b, maxBytes: MAX_BYTES, maxFiles: MAX_FILES }; }); }); },
+      clear: function (group) { return writes.then(function () { return Store.scan(group); }).then(function (fs) { var u = {}; fs.concat(Store.list(group)).forEach(function (f) { u[f.url] = 1; }); return Store.del(Object.keys(u)); }); }
     };
   })();
 
@@ -256,26 +305,82 @@
     // 設定檔一律用模型同一個資料夾的 profile.json：stage.profile 不採用（不然一張角色卡就能把內建模型配上一份不鎖服裝的設定）
     return { model: model, base: base, profile: base + 'profile.json', poster: stage.poster ? abs(stage.poster) : base + 'poster.webp' };
   }
-  var profiles = {};
-  function loadProfile(st) {
-    if (profiles[st.profile]) return profiles[st.profile];
-    var p = fetch(st.profile, { cache: 'no-cache' }).then(function (r) {
+  var profiles = new Map(), profileLoads = new Map();
+  var PROFILE_LIMIT = 16, PROFILE_TTL = 15 * 60 * 1000;
+  function cancelled() { return new DOMException('已停止載入模型', 'AbortError'); }
+  function ensureActive(signal) { if (signal && signal.aborted) throw cancelled(); }
+  function readProfile(st, signal) {
+    return fetch(st.profile, { cache: 'no-cache', signal: signal }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.text();
     }).then(function (txt) {
+      ensureActive(signal);
       var j = JSON.parse(txt);
       Store.put(st.profile, new Blob([txt], { type: 'application/json' }), st.base);
       return deepFreeze(j);
     }, function (e) {
       // 離線：用上次存下來的那一份；伺服器回 404／500 是「網站上找不到」，不是網路斷了
+      ensureActive(signal);
       return Store.get(st.profile).then(function (b) {
+        ensureActive(signal);
         if (!b) throw /^HTTP \d/.test(e && e.message) ? L2DError('missing', '網站上找不到模型的設定檔（' + e.message + '）') : L2DError('offline', '讀不到模型的設定檔');
         return b.text().then(function (t) { return deepFreeze(JSON.parse(t)); });
       });
     });
-    profiles[st.profile] = p;
-    p.catch(function () { delete profiles[st.profile]; });
-    return p;
+  }
+  function forgetProfiles(key) {
+    if (key) profiles.delete(key);
+    else profiles.clear();
+    profileLoads.forEach(function (entry, id) {
+      if (key && key !== id) return;
+      profileLoads.delete(id);
+      entry.controller.abort();
+    });
+  }
+  document.addEventListener('yw:owner-leaving', function () { forgetProfiles(); });
+  function loadProfile(st, signal) {
+    if (signal && signal.aborted) return Promise.reject(cancelled());
+    var key = st.profile, cached = profiles.get(key);
+    if (cached) {
+      profiles.delete(key);
+      if (Date.now() - cached.at < PROFILE_TTL) {
+        profiles.set(key, cached);
+        return Promise.resolve(cached.value);
+      }
+    }
+    var entry = profileLoads.get(key);
+    if (!entry) {
+      entry = { consumers: 0, controller: new AbortController() };
+      profileLoads.set(key, entry);
+      entry.promise = readProfile(st, entry.controller.signal).then(function (value) {
+        ensureActive(entry.controller.signal);
+        profiles.set(key, { at: Date.now(), value: value });
+        while (profiles.size > PROFILE_LIMIT) profiles.delete(profiles.keys().next().value);
+        return value;
+      }).finally(function () {
+        if (profileLoads.get(key) === entry) profileLoads.delete(key);
+      });
+    }
+    // Each window owns one subscription. Cancelling an offscreen window
+    // leaves a shared fetch alive until its last consumer leaves.
+    entry.consumers++;
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      function finish(callback, value) {
+        if (done) return;
+        done = true;
+        if (signal) signal.removeEventListener('abort', stop);
+        entry.consumers--;
+        if (!entry.consumers && profileLoads.get(key) === entry) {
+          profileLoads.delete(key);
+          entry.controller.abort();
+        }
+        callback(value);
+      }
+      function stop() { finish(reject, cancelled()); }
+      if (signal) signal.addEventListener('abort', stop, { once: true });
+      entry.promise.then(function (value) { finish(resolve, value); }, function (error) { finish(reject, error); });
+    });
   }
   function fileEntry(profile, path) { var fs = profile.files || []; for (var i = 0; i < fs.length; i++) if (fs[i].path === path) return fs[i]; return null; }
   function planFiles(profile, tier) {
@@ -292,6 +397,7 @@
       （Wi-Fi 登入頁、錯誤頁也會回 200；快取裡大小不對的舊檔丟掉重抓）。 */
   function fetchFile(url, group, onChunk, signal, expect) {
     return Store.get(url).then(function (hit) {
+      ensureActive(signal);
       if (hit && (!expect || hit.size === expect)) return { blob: hit, cached: true };
       return (hit ? Store.del([url]) : Promise.resolve()).then(function () { return fetch(url, signal ? { signal: signal } : undefined); }).then(function (res) {
         if (!res.ok) throw L2DError('missing', 'HTTP ' + res.status + ' ' + url.replace(/\?.*$/, '').split('/').pop());
@@ -307,17 +413,18 @@
         }
         return pump();
       }).then(function (blob) {
+        ensureActive(signal);
         if (expect && blob.size !== expect) throw L2DError('load', '下載到的檔案不對（' + url.replace(/\?.*$/, '').split('/').pop() + '：' + blob.size + '／' + expect + ' 位元組）。可能是這個網路要先登入，或網站正在更新。');
-        return Store.put(url, blob, group).then(function () { return { blob: blob, cached: false }; });
+        return Store.put(url, blob, group).then(function () { ensureActive(signal); return { blob: blob, cached: false }; });
       });
     });
   }
   /** 靜態圖也存起來（離線重新整理時 <img> 讀不到網路）：存在 poster 網址＋?p=<sha>，換圖時鍵就換了 */
   function posterKey(st, profile) { var f = fileEntry(profile, profile.poster || 'poster.webp'); return f ? st.poster + '?p=' + (f.sha256 || f.bytes) : null; }
-  function cachePoster(st, profile) {
+  function cachePoster(st, profile, signal) {
     var key = posterKey(st, profile), f = fileEntry(profile, profile.poster || 'poster.webp');
     if (!key || st.poster.indexOf(st.base) !== 0) return Promise.resolve(null);
-    return fetchFile(key, st.base, function () {}, null, f.bytes).catch(function () { return null; });
+    return fetchFile(key, st.base, function () {}, signal, f.bytes).catch(function () { return null; });
   }
   function gunzip(blob) {
     return blob.slice(0, 4).arrayBuffer().then(function (head) {
@@ -357,8 +464,8 @@
         });
       });
     });
-    chain = chain.then(function () { return cachePoster(st, profile); });     // 小檔，跟在模型後面
-    return chain.then(function () { return { map: map, total: total, net: net, fromCache: fromCache, files: list.length }; });
+    chain = chain.then(function () { ensureActive(signal); return cachePoster(st, profile, signal); });     // 小檔，跟在模型後面
+    return chain.then(function () { ensureActive(signal); return { map: map, total: total, net: net, fromCache: fromCache, files: list.length }; });
   }
 
   // ───────── 函式庫這一層（要換函式庫只動這裡）─────────
@@ -399,13 +506,28 @@
     size: function (model) { return { w: model.internalModel.originalWidth, h: model.internalModel.originalHeight }; },
     motion: function (model, group) { return model.motion(group, 0, 3); },
     onMotionFinish: function (model, fn) { model.internalModel.motionManager.on('motionFinish', fn); },
-    swapTextures: function (model, blobs) {
-      var P = root.PIXI, old = model.textures.slice(), urls = blobs.map(function (b) { return URL.createObjectURL(b); });
-      return Promise.all(urls.map(function (u) { return P.Texture.fromURL(u); })).then(function (tex) {
-        model.textures = tex;
-        old.forEach(function (t) { try { t.destroy(true); } catch (e) { /* 略過 */ } });
-        urls.forEach(function (u) { URL.revokeObjectURL(u); });
-      });
+    swapTextures: async function (model, blobs, valid) {
+      var P = root.PIXI, urls = [], next = [], applied = false;
+      try {
+        // Wait for all decoders. A late success after another file failed
+        // still owns a texture and must be released.
+        var results = await Promise.allSettled(blobs.map(async function (blob, i) {
+          var url = URL.createObjectURL(blob);
+          urls.push(url);
+          next[i] = await P.Texture.fromURL(url);
+        }));
+        var error = results.find(function (r) { return r.status === 'rejected'; });
+        if (error) throw error.reason;
+        if (valid && !valid()) return false;
+        var old = model.textures;
+        model.textures = next;
+        applied = true;
+        old.forEach(function (t) { try { t.destroy(true); } catch (e) { /* already disposed */ } });
+        return true;
+      } finally {
+        if (!applied) next.forEach(function (t) { try { t.destroy(true); } catch (e) { /* already disposed */ } });
+        urls.forEach(function (url) { URL.revokeObjectURL(url); });
+      }
     },
     coreVersion: function () { try { var v = root.Live2DCubismCore.Version.csmGetVersion(); return ((v >>> 24) & 255) + '.' + ((v >>> 16) & 255) + '.' + (v & 65535); } catch (e) { return ''; } }
   };
@@ -552,18 +674,18 @@
     host.classList.add('l2d-host');
     h._poster = el('img', 'l2d-poster'); h._poster.alt = ''; h._poster.decoding = 'async'; h._poster.draggable = false;
     h._posterOk = false;
-    h._poster.onload = function () { h._posterOk = true; h._poster.style.visibility = ''; };
+    h._poster.onload = function () { if (!h._alive) return; h._posterOk = true; h._poster.style.visibility = ''; };
     h._poster.onerror = function () {
       h._poster.style.visibility = 'hidden';
       // 離線重新整理：網路讀不到就用第一次下載時存下來的那一張
-      if (h._posterTried || !h.stage) return;
+      if (!h._alive || h._posterTried || !h.stage) return;
       h._posterTried = true;
       Store.scan(h.stage.base).then(function (fs) {
         var hit = fs.filter(function (f) { return f.url.indexOf(h.stage.poster + '?p=') === 0; })[0];
         return hit ? Store.get(hit.url) : null;
       }).then(function (b) { if (b && h._alive) { if (h._posterURL) URL.revokeObjectURL(h._posterURL); h._posterURL = URL.createObjectURL(b); h._poster.src = h._posterURL; } });
     };
-    if (h.stage) h._poster.src = h.stage.poster;
+
     h._wrap = el('div', 'l2d-stagewrap');
     h._ui = el('div', 'l2d-ui');
     h._bubble = el('div', 'l2d-bubble'); h._bubble.setAttribute('role', 'status'); h._bubble.setAttribute('aria-live', 'polite');
@@ -579,12 +701,22 @@
   HP._boot = function () {
     var h = this, gen = ++h._gen, opts = h.opts;
     h._newReady();
+    if (!h._visible || h._paused) {
+      h._released = true;
+      h._setState('paused', 'released');
+      return;
+    }
+    h._released = false;
+    if (h.stage && !h._poster.getAttribute('src')) h._poster.src = h.stage.poster;
     function stale() { return !h._alive || gen !== h._gen; }
     if (!h.stage) { h._fail('load', '這位角色沒有 Live2D 模型'); return; }
     if (!supported()) { h._fail('unsupported', '這台裝置的瀏覽器不支援 WebGL'); return; }
-    h._setState('loading'); h._showProgress(null);
+    h._setState('loading');
+    if (stale()) return;
+    h._showProgress(null);
     var t0 = now(), t = { start: t0 };
-    loadProfile(h.stage).then(function (profile) {
+    h._abort = new AbortController();
+    loadProfile(h.stage, h._abort.signal).then(function (profile) {
       if (stale()) return;
       sec(h).profile = profile; t.profile = now();
       h._measure(); h._placePoster();
@@ -607,17 +739,25 @@
       if (stale() || ok === undefined) return;
       h._consentController = null;
       if (!ok) throw L2DError('declined', '還沒同意載入 Live2D 核心');
-      h._setState('loading'); h._showProgress(null);
-      return loadDeps().then(function () { return loadCore(); }).then(function () { return loadLib(); });
+      h._setState('loading');
+      if (stale()) return;
+      h._showProgress(null);
+      return loadDeps().then(function () {
+        if (!stale() && consent.given()) return loadCore();
+      }).then(function () {
+        if (stale()) return;
+        if (!consent.given()) throw L2DError('declined', '載入前已取消同意');
+        return loadLib();
+      });
     }).then(function () {
       if (stale() || h.state !== 'loading') return;
       t.scripts = now();
       h._measure();
       h.quality = h._pickTier(opts.quality || 'auto');
-      h._abort = typeof AbortController === 'function' ? new AbortController() : null;
-      return fetchAll(h.stage, h.profile, h.quality, function (p) { h._showProgress(p); if (typeof opts.onProgress === 'function') opts.onProgress(p); h._emit('progress', p); }, h._abort && h._abort.signal);
+      return fetchAll(h.stage, h.profile, h.quality, function (p) { if (stale()) return; h._showProgress(p); if (typeof opts.onProgress === 'function') opts.onProgress(p); h._emit('progress', p); }, h._abort && h._abort.signal);
     }).then(function (got) {
       if (stale() || !got) return;
+      if (!consent.given()) throw L2DError('declined', '載入中已取消同意');
       t.files = now(); h._dl = { total: got.total, net: got.net, fromCache: got.fromCache, files: got.files };
       h._showProgress({ loaded: got.total, total: got.total, building: true });
       h._texBlobs = h.profile.textures.tiers[h.quality].files.map(function (f) { return got.map[f]; });
@@ -669,7 +809,9 @@
   HP.retry = function () {
     var h = this;
     if (!h._alive) return;
+    h._gen++;
     h._cancelConsent();
+    h._teardown();
     h._veil.innerHTML = '';
     if (h.reason === 'lost' && h.quality && h.quality !== 'lite') h.opts.quality = h.quality === 'hi' ? 'std' : 'lite';   // 降一級再來
     h._boot();
@@ -828,17 +970,29 @@
     try { h._step(16); h._step(16); } catch (e) { console.warn('[YWLive2D] first frame', e); }
     h._veil.innerHTML = ''; h._prog = null;
     h.el.classList.add('l2d-live');
+    var readyGen = h._gen;
     h._setState(h._paused ? 'paused' : 'ready');
+    if (!h._alive || readyGen !== h._gen) return;
     h._loop();
     // 載入途中就被收到背景（回主畫面）：模型建好了，但看不見就照樣排定釋放，不要在背景佔著顯示記憶體
     if (!h._visible) h._armRelease();
     // 大的 blob 網址用完就放掉（動作檔的留著，函式庫可能晚一點才讀）
-    setTimeout(function () { for (var k in urls) if (!/^motions\//.test(k)) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* 略過 */ } } }, 4000);
+    h._revokeTimer = setTimeout(function () {
+      for (var k in urls) if (!/^motions\//.test(k)) {
+        try { URL.revokeObjectURL(urls[k]); } catch (e) { /* already invalid */ }
+        delete urls[k];
+      }
+    }, 4000);
     // 透明度遮罩：畫面出來之後再慢慢算（算好之前的命中測試只看網格範圍）
     var blobs = h._texBlobs || [], gen = h._gen; h._texBlobs = null; h._alpha = [];
     (function next(i) {
       if (i >= blobs.length || gen !== h._gen || !h._model) return;
-      setTimeout(function () { alphaMask(blobs[i], 640).then(function (m) { if (gen === h._gen && h._alpha) { h._alpha[i] = m; next(i + 1); } }); }, 120);
+      h._alphaTimer = setTimeout(function () {
+        if (gen !== h._gen || !h._model) return;
+        alphaMask(blobs[i], 640).then(function (m) {
+          if (gen === h._gen && h._alpha) { h._alpha[i] = m; next(i + 1); }
+        });
+      }, 120);
     })(0);
     h._settle();
     h._emit('ready', h);
@@ -863,7 +1017,7 @@
   // ───────── 每一幀：先算驅動，再由函式庫的兩個事件寫進模型 ─────────
   HP._loop = function () {
     var h = this;
-    if (h._raf || !h._alive) return;
+    if (h._raf || !h._alive || !h._model || !h._visible || h._paused || !h._active) return;
     function tick(t) {
       h._raf = 0;
       if (!h._alive || !h._model || h._paused || !h._visible || !h._active) return;
@@ -1132,7 +1286,9 @@
   // ───────── 說話 ─────────
   HP._startSpeech = function (sp) {
     var h = this;
+    h._cancelPendingSpeech();
     if (h._speech) h._endSpeech('stopped');
+    clearTimeout(h._mouthTimer);
     sp.t0 = now(); h._speech = sp; h._lastAct = now();
     if (h._mouth) h._mouth.reset();
     if (sp.text) h._scanCues(sp.text);
@@ -1154,6 +1310,12 @@
     var s = sp.segs[i];
     if (s.emotion) h.setEmotion(s.emotion, { intensity: s.intensity, hold: Math.max(1500, (dur - st) * 1000 + 1400), source: 'speech' });
   };
+  HP._cancelPendingSpeech = function () {
+    var sp = this._pendingSpeech;
+    if (!sp) return;
+    this._pendingSpeech = null;
+    sp.resolve('stopped');
+  };
   HP._endSpeech = function (result) {
     var h = this, sp = h._speech;
     if (!sp) return;
@@ -1162,7 +1324,10 @@
     if (sp.cleanup) { try { sp.cleanup(); } catch (e) { /* 略過 */ } }
     h._lastAct = now();
     // 保險：300 ms 後嘴一定是閉的
-    setTimeout(function () { if (!h._speech) { h._mouthOut = 0; if (h._mouth) h._mouth.reset(); } }, 300);
+    clearTimeout(h._mouthTimer);
+    if (h._alive) h._mouthTimer = setTimeout(function () {
+      if (h._alive && !h._speech) { h._mouthOut = 0; if (h._mouth) h._mouth.reset(); }
+    }, 300);
     if (sp.resolve) sp.resolve(result);
     h._emit('speak', { stage: 'end', result: result, mode: sp.mode });
   };
@@ -1177,7 +1342,10 @@
     var h = this, D = root.YWStageDrivers; o = o || {};
     var text = o.text || '', sp = { text: text, mode: 'fake', frameSec: o.frameSec || FRAME_SEC };
     var done = new Promise(function (resolve) { sp.resolve = resolve; });
-    var ctl = { done: done, mode: 'fake', stop: function () { if (h._speech === sp) h._endSpeech('stopped'); else if (sp.resolve) { sp.cancelled = true; sp.resolve('stopped'); } if (sp.audio) { try { sp.audio.pause(); } catch (e) { /* 略過 */ } } } };
+    var ctl = { done: done, mode: 'fake', stop: function () {
+      if (h._pendingSpeech === sp) h._cancelPendingSpeech();
+      if (h._speech === sp) h._endSpeech('stopped');
+    } };
     function byElement(a, env) {
       sp.mode = ctl.mode = 'audio'; sp.env = env.env || env; sp.zcr = env.zcr || null; sp.frameSec = env.frameSec || sp.frameSec; sp.duration = env.duration || (sp.env.length * sp.frameSec);
       var lastCT = -1, lastAt = 0;
@@ -1189,9 +1357,19 @@
       sp.done = function () { return a.ended || (sp.started && a.paused && (a.currentTime || 0) > 0.05 && a.currentTime >= (a.duration || 1e9) - 0.05); };
       var onEnd = function () { if (h._speech === sp) h._endSpeech('played'); }, onErr = function () { if (h._speech === sp) h._endSpeech('stopped'); };
       a.addEventListener('ended', onEnd); a.addEventListener('error', onErr);
-      a.addEventListener('playing', function () { sp.started = true; lastCT = -1; });
+      var onPlay = function () { sp.started = true; lastCT = -1; };
+      a.addEventListener('playing', onPlay);
       if (!a.paused && a.currentTime > 0) sp.started = true;     // 別人已經在播的 <audio>
-      sp.cleanup = function () { a.removeEventListener('ended', onEnd); a.removeEventListener('error', onErr); if (sp.ownAudio) { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) { /* 略過 */ } if (sp.url) URL.revokeObjectURL(sp.url); } };
+      sp.cleanup = function () {
+        a.removeEventListener('ended', onEnd);
+        a.removeEventListener('error', onErr);
+        a.removeEventListener('playing', onPlay);
+        if (sp.ownAudio) {
+          try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) { /* detached audio */ }
+          if (sp.url) URL.revokeObjectURL(sp.url);
+          sp.url = null;
+        }
+      };
     }
     function fake() {
       var say = cleanSpeech(text) || text;
@@ -1199,16 +1377,47 @@
       sp.time = function () { return (now() - sp.t0) / 1000; };
       sp.done = function (st) { return st > sp.duration + 0.15; };
     }
-    if (!h._model || !D) { setTimeout(function () { if (sp.resolve) sp.resolve('stopped'); }, 0); return ctl; }
+    h._cancelPendingSpeech();
+    if (!h._alive || !h._model || !D || !h._visible || h._paused) { sp.resolve('stopped'); return ctl; }
     if (o.blob) {
-      decodeEnvelope(o.blob).then(function (env) {
-        if (sp.cancelled || !h._alive) return;
-        var a = document.createElement('audio'); a.preload = 'auto'; sp.url = URL.createObjectURL(o.blob); a.src = sp.url; sp.audio = a; sp.ownAudio = true;
-        if (o.volume != null) a.volume = clamp(+o.volume, 0, 1);
-        byElement(a, env); h._startSpeech(sp);
-        var pr = a.play();
-        if (pr && pr.catch) pr.catch(function () { if (h._speech === sp) { sp.cleanup(); sp.cleanup = null; sp.env = null; sp.zcr = null; sp.mode = ctl.mode = 'fake'; fake(); sp.t0 = now(); h._emit('speak', { stage: 'muted', mode: 'fake' }); } });   // 播不出聲：嘴照樣動
-      }, function () { if (sp.cancelled) return; fake(); h._startSpeech(sp); });
+      // Decode may finish after another line, a model swap or a hangup.
+      var gen = h._gen;
+      if (h._speech) h._endSpeech('stopped');
+      h._pendingSpeech = sp;
+      function play(env) {
+        if (h._pendingSpeech !== sp) return;
+        h._pendingSpeech = null;
+        if (!h._alive || !h._model || !h._visible || h._paused || gen !== h._gen) {
+          sp.resolve('stopped'); return;
+        }
+        if (!env) { fake(); h._startSpeech(sp); return; }
+        function muted() {
+          if (h._speech !== sp) return;
+          if (sp.cleanup) sp.cleanup();
+          sp.cleanup = null; sp.env = null; sp.zcr = null;
+          sp.mode = ctl.mode = 'fake'; fake(); sp.t0 = now();
+          h._emit('speak', { stage: 'muted', mode: 'fake' });
+        }
+        try {
+          var a = document.createElement('audio');
+          a.preload = 'auto';
+          if (o.volume != null) a.volume = clamp(+o.volume, 0, 1);
+          sp.ownAudio = true;
+          byElement(a, env);
+          sp.url = URL.createObjectURL(o.blob); a.src = sp.url;
+          h._startSpeech(sp);
+          if (h._speech !== sp) return;
+          var pr = a.play();
+          if (pr && pr.catch) pr.catch(muted);
+        } catch (e) {
+          if (h._speech === sp) muted();
+          else {
+            if (sp.cleanup) sp.cleanup();
+            sp.resolve('stopped');
+          }
+        }
+      }
+      decodeEnvelope(o.blob).then(play, function () { play(null); });
       return ctl;
     }
     if (o.el && o.env) { byElement(o.el, o.env); h._startSpeech(sp); return ctl; }
@@ -1222,7 +1431,7 @@
     h._startSpeech(sp);
   };
   HP.speakLevel = function (v) { var sp = this._speech; if (!sp || sp.mode !== 'level') { this.speakStart(); sp = this._speech; if (!sp) return; } sp.level = clamp(+v || 0, 0, 1); sp.levelAt = now(); };
-  HP.speakEnd = function () { this._endSpeech('played'); };
+  HP.speakEnd = function () { this._cancelPendingSpeech(); this._endSpeech('played'); };
   /** 桌機可用：直接吃一個 AnalyserNode（iPad 不建議把播放器接進 Web Audio，見 README）。傳 null 拆掉。 */
   HP.attachAnalyser = function (node) {
     var h = this;
@@ -1609,57 +1818,131 @@
     h.opts.quality = q;
     if (!h._model) return Promise.resolve(h.quality);
     var tier = h._pickTier(q);
+    if (h._swap && h._swap.tier === tier && h._swap.model === h._model) return h._swapping;
+    h._cancelSwap();
     if (tier === h.quality) { h._emit('quality', { quality: tier, setting: q }); return Promise.resolve(tier); }
-    if (h._swapping) return h._swapping;
+    var swap = h._swap = { model: h._model, gen: h._gen, tier: tier, controller: new AbortController() };
+    function current() { return h._alive && h._swap === swap && h._gen === swap.gen && h._model === swap.model; }
     var paths = h.profile.textures.tiers[tier].files;
-    h._swapping = Promise.all(paths.map(function (p) { return fetchFile(verURL(h.stage, h.profile, p), h.stage.base, function () {}, null, (fileEntry(h.profile, p) || {}).bytes); })).then(function (rs) {
-      if (!h._model) return h.quality;
-      return Lib.swapTextures(h._model, rs.map(function (r) { return r.blob; })).then(function () { h.quality = tier; h._emit('quality', { quality: tier, setting: q }); h._loop(); return tier; });
+    h._swapping = Promise.all(paths.map(function (p) {
+      return fetchFile(verURL(h.stage, h.profile, p), h.stage.base, function () {},
+        swap.controller.signal, (fileEntry(h.profile, p) || {}).bytes);
+    })).then(function (rs) {
+      if (!current()) return h.quality;
+      return Lib.swapTextures(swap.model, rs.map(function (r) { return r.blob; }), current).then(function (applied) {
+        if (!applied || !current()) return h.quality;
+        h.quality = tier;
+        h._emit('quality', { quality: tier, setting: h.opts.quality });
+        h._loop();
+        return tier;
+      });
     }).catch(function (e) {
+      if (!current()) return h.quality;
+      swap.controller.abort();
       // 換不成（多半是離線、那一級還沒下載過）：留在原本的等級，告訴呼叫端為什麼
       console.warn('[YWLive2D] setQuality', e);
       var why = (e && e.reason) || ((typeof navigator !== 'undefined' && navigator.onLine === false) || /fetch|network|load failed/i.test(String(e && e.message)) ? 'offline' : 'load');
       h._emit('quality', { quality: h.quality, setting: q, failed: tier, reason: why });
       return h.quality;
-    }).then(function (v) { h._swapping = null; return v; });
+    }).finally(function () {
+      if (h._swap === swap) h._swap = h._swapping = null;
+    });
     return h._swapping;
+  };
+  HP._cancelSwap = function () {
+    var swap = this._swap;
+    this._swap = this._swapping = null;
+    if (swap) swap.controller.abort();
   };
   HP.setInteractive = function (on) { this._interactive = !!on; this.el.classList.toggle('l2d-inert', !on); };
   HP.setBubbles = function (on) { this._bubbles = !!on; if (!on) { this._bubble.classList.remove('on'); this._mark.classList.remove('on'); } };
   /** false＝停止更新、畫面留在最後一格（群聊裡退到後面的角色）；true 恢復。 */
   HP.setActive = function (on) { this._active = !!on; if (on) { this._last = now(); this._loop(); } };
-  HP.pause = function () { var h = this; h._paused = true; if (h._raf) { cancelAnimationFrame(h._raf); h._raf = 0; } if (h.state === 'ready') h._setState('paused'); };
+  HP._suspend = function () {
+    var h = this;
+    if (!h._alive || h._released) return;
+    h._gen++;
+    h._released = true;
+    h._cancelConsent();
+    h._teardown();
+    h._veil.innerHTML = '';
+    h._prog = null;
+    h.el.classList.remove('l2d-live');
+    h._setState('paused', 'released');
+  };
+  HP.pause = function () {
+    var h = this;
+    if (!h._alive || h._paused) return;
+    h._paused = true;
+    h._cancelPendingSpeech();
+    if (h._speech && h._speech.mode === 'level') h._endSpeech('stopped');
+    if (h._raf) { cancelAnimationFrame(h._raf); h._raf = 0; }
+    if (h.state === 'loading') h._suspend();
+    else if (h.state === 'ready') h._setState('paused');
+  };
   HP.resume = function () {
     var h = this;
+    if (!h._alive) return;
     h._paused = false;
-    if (h.state === 'paused') h._setState('ready');
-    if (h._released && h._alive) { h._released = false; h._boot(); return; }
+    if (h._released) {
+      if (h._visible) h._boot();
+      return;
+    }
+    if (h.state === 'paused' && h._model) h._setState('ready');
     h._last = now(); h._loop();
   };
   HP._bindLifecycle = function () {
     var h = this, doc = document;
+    h._parked = doc.documentElement.classList.contains('wos-parked');
+    h._covered = doc.documentElement.classList.contains('wos-covered');
     h._onVis = function () {
-      var away = doc.hidden || h._parked, hidden = away || h._covered;      // 被別的 App 蓋住：停畫、停嘴，但不釋放
-      h._visible = !hidden;
+      if (!h._alive) return;
+      var away = doc.hidden || h._parked || h._pageCached;
+      h._visible = !(away || h._covered);
       clearTimeout(h._releaseT);
-      if (hidden) {
+      if (!h._visible) {
+        clearTimeout(h._rsT);
         if (h._raf) { cancelAnimationFrame(h._raf); h._raf = 0; }
+        h._cancelPendingSpeech();
         if (h._speech) h._endSpeech('stopped');
-        if (away) h._armRelease();
-      } else if (h._released && !h._paused) { h._released = false; h._boot(); }
-      else { h._last = now(); h._acc = 0; h._loop(); }
+        // A covered model can be displayed again without rebuilding it.
+        // Pending loads and cached pages have no reason to allocate a GPU.
+        if (h.state === 'loading' || (h._pageCached && (h._model || h.state === 'consent'))) h._suspend();
+        else if (away) h._armRelease();
+      } else if (h._released && !h._paused) h._boot();
+      else if (h._model) {
+        h._last = now(); h._acc = 0;
+        h.resize(); h._loop();
+      }
     };
     h._onPark = function () { h._parked = true; h._onVis(); };
     h._onUnpark = function () { h._parked = false; h._onVis(); };
     h._onCover = function () { h._covered = true; h._onVis(); };
     h._onUncover = function () { h._covered = false; h._onVis(); };
-    h._onResize = function () { clearTimeout(h._rsT); h._rsT = setTimeout(function () { h.resize(); }, 80); };
-    h._onHide = function () { if (h._model) { h._teardown(); h._released = true; } };
+    h._onResize = function () {
+      if (!h._alive || !h._visible) return;
+      clearTimeout(h._rsT);
+      h._rsT = setTimeout(function () { if (h._alive && h._visible) h.resize(); }, 80);
+    };
+    h._onDiscard = function () { h.destroy(); };
+    h._onHide = function (ev) {
+      if (!ev.persisted) { h.destroy(); return; }
+      h._pageCached = true;
+      h._onVis();
+    };
+    h._onShow = function (ev) {
+      if (!ev.persisted || !h._pageCached) return;
+      h._pageCached = false;
+      h._onVis();
+    };
     doc.addEventListener('visibilitychange', h._onVis);
     doc.addEventListener('wos:hidden', h._onPark); doc.addEventListener('wos:shown', h._onUnpark);
     doc.addEventListener('wos:covered', h._onCover); doc.addEventListener('wos:uncovered', h._onUncover);
+    doc.addEventListener('yw:owner-leaving', h._onDiscard);
+    root.addEventListener('wos:discard', h._onDiscard);
     root.addEventListener('resize', h._onResize);
     root.addEventListener('pagehide', h._onHide);
+    root.addEventListener('pageshow', h._onShow);
     h._onVis();
     if (root.ResizeObserver) { h._ro = new ResizeObserver(h._onResize); h._ro.observe(h.el); }
   };
@@ -1668,13 +1951,23 @@
     var h = this, ms = h.opts.releaseAfterMs == null ? 45000 : h.opts.releaseAfterMs;
     clearTimeout(h._releaseT);
     if (!(ms > 0) || !h._model) return;
-    h._releaseT = setTimeout(function () { if (!h._visible && h._alive && h._model && (document.hidden || h._parked)) { h._teardown(); h._released = true; h.el.classList.remove('l2d-live'); h._setState('paused', 'released'); } }, ms);
+    h._releaseT = setTimeout(function () {
+      if (!h._visible && h._alive && h._model && (document.hidden || h._parked)) h._suspend();
+    }, ms);
   };
   HP._teardown = function () {
     var h = this;
+    clearTimeout(h._alphaTimer); clearTimeout(h._revokeTimer);
+    clearTimeout(h._bubbleT); clearTimeout(h._markT);
+    h._texBlobs = null;
+    h._root = null;
+    clearTimeout(h._releaseT);
     if (h._raf) { cancelAnimationFrame(h._raf); h._raf = 0; }
     if (h._abort) { try { h._abort.abort(); } catch (e) { /* 略過 */ } h._abort = null; }
+    h._cancelPendingSpeech();
     if (h._speech) h._endSpeech('stopped');
+    clearTimeout(h._mouthTimer);
+    h._cancelSwap();
     h._ptr = null; if (h._pet) h._pet.on = false;
     var model = h._model, r = h._renderer, cv = h._canvas;
     h._model = null; h._renderer = null; h._canvas = null; h._core = null; h._raw = null; h._reg = null; h._ord = null; h._alpha = null;
@@ -1709,7 +2002,11 @@
     document.removeEventListener('visibilitychange', h._onVis);
     document.removeEventListener('wos:hidden', h._onPark); document.removeEventListener('wos:shown', h._onUnpark);
     document.removeEventListener('wos:covered', h._onCover); document.removeEventListener('wos:uncovered', h._onUncover);
+    document.removeEventListener('yw:owner-leaving', h._onDiscard);
+    root.removeEventListener('wos:discard', h._onDiscard);
     root.removeEventListener('resize', h._onResize); root.removeEventListener('pagehide', h._onHide);
+    root.removeEventListener('pageshow', h._onShow);
+    h._poster.onload = h._poster.onerror = null;
     if (h._posterURL) { try { URL.revokeObjectURL(h._posterURL); } catch (e) { /* 略過 */ } }
     if (h._ro) { try { h._ro.disconnect(); } catch (e) { /* 略過 */ } }
     [h._poster, h._wrap, h._ui, h._veil].forEach(function (n) { try { n.remove(); } catch (e) { /* 略過 */ } });
@@ -1740,7 +2037,7 @@
     preload: function (stage, o) {
       var s = normStage(stage); o = o || {};
       if (!s) return Promise.reject(new Error('not live2d'));
-      return loadProfile(s).then(function (p) { var q = o.quality && p.textures.tiers[o.quality] ? o.quality : (p.textures.default || 'std'); return fetchAll(s, p, q, o.onProgress); }).then(function () { /* 完成 */ });
+      return loadProfile(s, o.signal).then(function (p) { ensureActive(o.signal); var q = o.quality && p.textures.tiers[o.quality] ? o.quality : (p.textures.default || 'std'); return fetchAll(s, p, q, o.onProgress, o.signal); }).then(function () { /* 完成 */ });
     },
     cache: {
       /** 已下載的模型佔多少：{ bytes, backend:'cache'|'idb'|'none' }；可以只問某個 stage */
@@ -1750,7 +2047,7 @@
         if (!s) return Promise.resolve(false);
         return loadProfile(s).then(function (p) { var m = verURL(s, p, p.moc.gz || p.moc.path); return Store.list(s.base).some(function (f) { return f.url === m; }); }).catch(function () { return false; });
       },
-      clear: function (stage) { var s = stage ? normStage(stage) : null; if (s) delete profiles[s.profile]; return Store.clear(s ? s.base : undefined); }
+      clear: function (stage) { var s = stage ? normStage(stage) : null; forgetProfiles(s && s.profile); return Store.clear(s ? s.base : undefined); }
     },
     /** 把她掛進 el。立刻回傳把手（h.ready 是 Promise；狀態看 onState 或 h.on('state')）。 */
     mount: function (hostEl, opts) {
