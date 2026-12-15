@@ -10,7 +10,9 @@ export async function qqSend(cfg,route,text,seq=1,media){
     return r.json();
   }
   const payload={msg_type:0,msg_seq:seq,content:text};
-  if(route.eventId)payload.event_id=route.eventId;else payload.msg_id=route.id;
+  if(route.eventId)payload.event_id=route.eventId;
+  else if(route.id)payload.msg_id=route.id;
+  else if(!route.group||route.proactive!==true)throw Error('missing reply target');
   if(media){
     const url=new URL(media.url);
     if(url.protocol!=='https:'||url.username||url.password||url.href.length>2048)throw Error('media');

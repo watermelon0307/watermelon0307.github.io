@@ -23,6 +23,12 @@ try{
         const data=route.request().postDataJSON();
         if(data?.app)account={app:data.app,role:data.role,callback:'https://gate.test/qq/example',link:{enabled:false}};
         if(typeof data?.background==='boolean')account.link={enabled:data.background,online:data.background,lastAck:Date.now()};
+        if(data?.groupMode)account.groupMode=data.groupMode;
+        if(data?.topicTag)account.groupsSeen[0].topics=data.topics;
+        if(account.app){
+          account.chat=true;
+          account.groupsSeen??=[{tag:'0123456789',received:Date.now(),topics:false}];
+        }
         return route.fulfill({json:account});
       }
       return route.abort();
@@ -59,14 +65,23 @@ try{
   await page.selectOption('#role',{index:1});await page.click('form button');
   await page.waitForSelector('#callback');assert.equal(await page.inputValue('#secret'),'');
   assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('dummy-secret')),false);
-  await page.getByRole('button',{name:'啟用雲端私聊'}).click();
-  await page.getByRole('button',{name:'暫停雲端私聊'}).waitFor();
+  await page.getByRole('button',{name:'啟用雲端連線'}).click();
+  await page.getByRole('button',{name:'暫停雲端連線'}).waitFor();
   assert.ok((await page.innerText('#linkState')).includes('QQ 已登入'));
   assert.ok((await page.innerText('#lastAck')).includes('上次心跳確認'));
   await page.setViewportSize({width:320,height:640});await fitted();await shot('cloud-qq');
+  await page.selectOption('#groupMode','mentions');
+  await page.click('#saveGroup');
+  await page.waitForFunction(()=>!document.querySelector('#saveGroup').disabled);
+  await page.getByRole('button',{name:'啟用主動開話題'}).click();
+  await page.getByRole('button',{name:'停止主動開話題'}).waitFor();
   await page.reload();
-  await page.getByRole('button',{name:'暫停雲端私聊'}).click();
-  await page.getByRole('button',{name:'啟用雲端私聊'}).waitFor();
+  await page.waitForSelector('#groupMode');
+  assert.equal(await page.inputValue('#groupMode'),'mentions');
+  await page.getByRole('button',{name:'停止主動開話題'}).click();
+  await page.getByRole('button',{name:'啟用主動開話題'}).waitFor();
+  await page.getByRole('button',{name:'暫停雲端連線'}).click();
+  await page.getByRole('button',{name:'啟用雲端連線'}).waitFor();
   await page.click('#methods summary');
   await page.waitForSelector('#online');
   await fitted();

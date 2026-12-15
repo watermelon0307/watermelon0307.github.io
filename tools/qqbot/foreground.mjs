@@ -1,3 +1,4 @@
+import {isQQEvent} from './groups.mjs';
 import {access,json,linkEnabled} from './gateway.mjs';
 
 export async function connectQQ(cfg){
@@ -40,7 +41,7 @@ export async function foreground(store,dispatch,env,ctx){
       }
       const hello=setTimeout(()=>end('QQ 登入逾時，請稍後再試。'),16000);
       const lifetime=setTimeout(()=>end('本次測試已滿 15 分鐘。可重新開啟連線。'),900000);
-      const ticker=setInterval(()=>status(ready?'QQ 已登入，請在私聊傳送 /狀態。':'等待 QQ 回應…'),12000);
+      const ticker=setInterval(()=>status(ready?'QQ 已登入，可用 /狀態 測試。':'等待 QQ 回應…'),12000);
       end=message=>{
         if(done)return;
         clearInterval(heartbeat);clearInterval(ticker);clearTimeout(hello);clearTimeout(lifetime);
@@ -68,12 +69,12 @@ export async function foreground(store,dispatch,env,ctx){
           }else if(event.op===7||event.op===9)end('QQ 要求重新連線，請稍後再開啟。');
           else if(event.op===0&&event.t==='READY'){
             ready=true;clearTimeout(hello);
-            status('QQ 已登入。保持此頁開啟，在私聊傳送 /狀態。');
-          }else if(ready&&event.op===0&&event.t==='C2C_MESSAGE_CREATE'){
+            status('QQ 已登入。保持此頁開啟，可用 /狀態 測試。');
+          }else if(ready&&event.op===0&&isQQEvent(event.t)){
             const current=(await store.get('account')).value;
             if(!current||current.hook!==cfg.hook||linkEnabled(env,current))return end('綁定已變更。');
             if(done)return;
-            status('收到一則私聊，正在處理…');
+            if(event.t==='C2C_MESSAGE_CREATE')status('收到一則私聊，正在處理…');
             const accepted=await dispatch({event,cfg:current,store,env,ctx});
             if(accepted!=null)status(accepted?'QQ 已接受回覆。':'QQ 尚未確認送達，請檢查機器人權限。');
           }

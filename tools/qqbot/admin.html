@@ -20,6 +20,10 @@ details{margin:12px 0 16px}summary{cursor:pointer;font-weight:600}main,section{m
 #linkState:before{content:"";height:9px;width:9px;background:currentColor;border-radius:50%}
 #linkState[data-on="true"]{color:#8dedc3}
 #lastAck{margin:6px 0}#methods{padding-top:8px}
+#groupPanel{border-top:1px solid #ffffff21;margin:18px 0 6px;padding-top:4px}
+#groupPanel h3{margin:12px 0 6px}#groupPanel label{margin-top:16px}
+#groupInfo{font-size:14px}#topics>div{padding:14px 0 4px;border-top:1px solid #ffffff21}
+#chatService{margin:10px 0;color:#adf0d8}
 </style></head><body><main>
 <header><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="13" fill="#ffdbab"/><ellipse cx="20" cy="20" rx="21" ry="6" transform="rotate(-32 20 20)" stroke="#ff9a7d" stroke-width="2"/><path fill="#fff" d="m32 0 1.5 4.5L38 6l-4.5 1.5L32 12l-1.5-4.5L26 6l4.5-1.5Z"/></svg>WARMTH<span>QQ Bot　/　管理</span></header>
 <h1>綁定 QQ Bot</h1>
@@ -43,21 +47,38 @@ details{margin:12px 0 16px}summary{cursor:pointer;font-weight:600}main,section{m
 <button class="soft" id="settings" type="button" hidden>只更新角色與設定</button><button class="soft" id="disconnect" hidden>中斷連線並移除密鑰</button></details><output role="status" id="result"></output></section>
 <output role="status" id="notice">正在核對登入身分…</output>
 <section id="callback" hidden><h2>接收 QQ 訊息</h2>
+<small id="chatService"></small>
 <output id="delivery" role="status"></output>
 <div id="cloud" hidden>
-<h3>雲端私聊</h3>
+<h3>雲端連線</h3>
 <div id="linkState" role="status"></div><small id="lastAck"></small>
-<p>手機鎖定或關閉網頁後，餘溫仍會接收 QQ 私聊。系統每分鐘檢查一次，斷線時會自動重連。私人助理只開放建立者使用。</p>
+<p>關閉網頁後仍能接收私聊及 QQ 授權的群訊息。每分鐘檢查連線，斷線自動重連。</p>
 <button id="toggleLink" type="button"></button>
 </div>
 <button class="soft" id="check">更新連線狀態</button>
+<div id="groupPanel">
+<h3>群聊接話</h3>
+<output id="groupInfo" role="status"></output>
+<p>先在群內 @ 機器人傳送 /狀態，然後更新連線狀態。若 QQ 卡片標示「暂不支持进入群聊」，需要可加入群聊的官方機器人。</p>
+<label>回覆方式<select id="groupMode">
+<option value="natural">自然接話</option>
+<option value="mentions">只回應 @ 機器人</option>
+<option value="all">回覆每則群訊息</option>
+<option value="off">關閉群聊</option>
+</select></label>
+<small>自然接話會回應 @、叫名字、引用她、指令及同一人 90 秒內的接話。沒 @ 的訊息需要 QQ 開放一般群訊息。請先讓群友知道，觸發聊天的文字會送至餘溫模型，群聊與私聊記憶分開。</small>
+<button id="saveGroup" type="button" class="soft">儲存群聊設定</button>
+<h3>偶爾開話題</h3>
+<small>收到群訊息後，可逐群開啟。群號代碼可在群內用 /狀態 查看。台北時間 11–20 時，最多每天 1 則、每月 4 則，需 QQ 允許主動訊息。</small>
+<div id="topics"></div>
+</div>
 <details id="methods"><summary>其他接入方式</summary>
 <div id="manual"><h3>手機前景連線</h3>
-<p>如果 QQ 沒有回呼設定，可用這個方式測試私聊。請先關閉其他連線程式。每次最長 15 分鐘，切換 App 或鎖定螢幕可能中斷。</p>
+<p>可用這個方式短暫測試私聊和群聊。請先關閉其他連線程式。每次最長 15 分鐘，切換 App 或鎖定螢幕可能中斷。</p>
 <button id="online">開啟前景連線</button>
 <output id="stream" role="status"></output></div>
 <h3>開發者機器人 · HTTP 回呼</h3>
-<p>私人 QQ 助理可略過此項。若有 Webhook 權限，請先暫停雲端私聊，再到 QQ 開放平台訂閱單聊或群聊 @ 事件，貼上下方的回呼網址。</p>
+<p>私人 QQ 助理可略過此項。若有 Webhook 權限，請先暫停雲端連線，再到 QQ 開放平台訂閱單聊或群聊 @ 事件，貼上下方的回呼網址。</p>
 <code id="url"></code><button class="soft" id="copy">複製回呼網址</button>
 </details></section>
 <section id="mcp" hidden><h2>選用 · MCP 擴充</h2>
@@ -66,7 +87,7 @@ details{margin:12px 0 16px}summary{cursor:pointer;font-weight:600}main,section{m
 <button class="soft" id="revoke" hidden>撤銷 MCP Token</button>
 <label id="once" hidden>僅供萬物互聯使用<input type="password" id="bearer" readonly autocomplete="off"></label>
 <button class="soft" id="copyToken" hidden>複製 Token</button></section>
-<footer>AppSecret 只送往此服務與 QQ 官方驗證端。服務端會加密儲存，不會再次顯示密鑰。角色生成和語音需要另接模型。</footer>
+<footer>AppSecret 只送往此服務與 QQ 官方驗證端。服務端會加密儲存，不會再次顯示密鑰。語音需要另接服務。</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -84,12 +105,32 @@ async function request(body) {
   return data;
 }
 function linkText(link){
-  if(!link?.enabled)return '雲端私聊已暫停';
-  if(link.online)return 'QQ 已登入 · 可接收私聊';
+  if(!link?.enabled)return '雲端連線已暫停';
+  if(link.online)return 'QQ 已登入 · 閘道在線';
   if(link.error)return 'QQ 連線中斷，等待自動重試';
   if(link.lastWake&&Date.now()-link.lastWake>165000)return '排程延遲，尚未確認上線';
   return '等待雲端連線';
 }
+function updateGroup(data){
+  $('chatService').textContent=data.chat?'餘溫文字模型 · 私聊與群聊共用每日 50 次，台北時間午夜重置。':'尚未配置 QQ 專用文字模型。';
+  $('groupMode').value=data.groupMode||'natural';
+  const last=data.groupDelivery;
+  const rows=(data.groupsSeen||[]).filter(r=>r.received);
+  $('groupInfo').textContent=data.groupMode==='off'?'群聊已關閉':last?
+    (last.proactive?'主動訊息':'群聊回覆')+(last.accepted?' · QQ 已接受':' · QQ 未確認送達')+' · '+new Date(last.time).toLocaleString():
+    rows.length?'已收到群訊息，等待回覆結果。':'尚未收到可回覆的群訊息。';
+  $('topics').replaceChildren();
+  for(const r of rows){
+    const div=document.createElement('div'),info=document.createElement('small'),btn=document.createElement('button');
+    info.textContent='群組 '+r.tag+' · '+(r.blocked?'QQ 已拒收主動訊息':r.regular?'已收到一般群訊息':'已收到群互動');
+    btn.type='button';btn.className='soft';
+    btn.textContent=r.topics?'停止主動開話題':'啟用主動開話題';
+    btn.hidden=!!r.blocked||(!r.topics&&(!data.link?.enabled||data.groupMode==='off'||!data.chat));
+    btn.onclick=()=>refresh({topicTag:r.tag,topics:!r.topics});
+    div.append(info,btn);$('topics').append(div);
+  }
+}
+$('saveGroup').onclick=()=>refresh({groupMode:$('groupMode').value});
 function update(data){
   $('secure').hidden=$('callback').hidden=true;
   $('notice').textContent='';
@@ -117,10 +158,11 @@ function update(data){
   $('linkState').textContent=linkText(link);
   $('linkState').dataset.on=String(!!link?.online);
   $('lastAck').textContent=link?.lastAck?'上次心跳確認 · '+new Date(link.lastAck).toLocaleString():link?.enabled?'啟用後請稍候一分鐘，再更新狀態。':'';
-  $('toggleLink').textContent=link?.enabled?'暫停雲端私聊':'啟用雲端私聊';
+  $('toggleLink').textContent=link?.enabled?'暫停雲端連線':'啟用雲端連線';
   $('toggleLink').className=link?.enabled?'soft':'';
   $('toggleLink').onclick=()=>refresh({background:!link?.enabled});
-  $('delivery').textContent=data.delivery?(data.delivery.accepted?'QQ 已接受回覆':'收到事件，QQ 未確認回覆')+' · '+new Date(data.delivery.time).toLocaleString():'';
+  updateGroup(data);
+  $('delivery').textContent=data.delivery?(data.delivery.accepted?'私聊 · QQ 已接受回覆':'私聊 · QQ 未確認回覆')+' · '+new Date(data.delivery.time).toLocaleString():'';
   if(!data.app)stopOnline();
   $('state').textContent=data.app?'已綁定 · AppID '+data.app:'機器人憑證';
   $('summary').textContent=data.app?(link?.enabled?linkText(link):data.received?'已收到 QQ 事件 · '+new Date(data.received).toLocaleString():data.verified?'已回應回呼驗證，請在 QQ 後台確認結果。':'憑證已驗證。請在下方選擇連線方式。'):'只需驗證一次，之後開啟此頁即可查看狀態。';

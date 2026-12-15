@@ -170,7 +170,7 @@ test('owner-only foreground session, QQ identification, private delivery, cancel
     if(url==='https://bots.qq.com/app/getAppAccessToken')return Response.json({access_token:'dummy-token',expires_in:600});
     if(url==='https://api.sgroup.qq.com/gateway')return Response.json({url:'wss://gateway.qq.com/bot'});
     if(url==='https://gateway.qq.com/bot')return {webSocket:ws};
-    if(url==='https://api.sgroup.qq.com/v2/users/abc/messages'){messages.push(JSON.parse(opts.body));return Response.json({})}
+    if(url==='https://api.sgroup.qq.com/v2/groups/test-group/messages'||url==='https://api.sgroup.qq.com/v2/users/abc/messages'){messages.push(JSON.parse(opts.body));return Response.json({})}
     throw Error('unexpected');
   });
   const res=await open(headers);
@@ -184,6 +184,8 @@ test('owner-only foreground session, QQ identification, private delivery, cancel
     const e={op:0,t:'C2C_MESSAGE_CREATE',d:{id:'card-1',author:{user_openid:'abc'},content:'/狀態'}};
     await packet(e);await packet(e);
     assert.equal(messages.length,1);assert.match(messages[0].content,/餘溫在線/);
+    await packet({op:0,t:'GROUP_AT_MESSAGE_CREATE',d:{id:'group-foreground',group_openid:'test-group',author:{member_openid:'abc'},content:'<@!123456> /狀態'}});
+    assert.equal(messages.length,2);assert.match(messages.at(-1).content,/群組代碼/);
     assert.equal((await store.get('account')).value.app,'123456');
   }finally{await res.body.cancel()}
   assert.equal(closed,true);
@@ -243,7 +245,7 @@ test('wake proof, lease exclusivity, session resume, event replay and owner paus
       const events={};listeners.push(events);
       return {webSocket:{accept(){opened++},addEventListener(k,fn){events[k]=fn},send(x){outbound.push(JSON.parse(x))},close(){closed++}}};
     }
-    if(url==='https://api.sgroup.qq.com/v2/users/abc/messages'){sent.push(opts.body);return Response.json({})}
+    if(url==='https://api.sgroup.qq.com/v2/groups/test-group/messages'||url==='https://api.sgroup.qq.com/v2/users/abc/messages'){sent.push(opts.body);return Response.json({})}
     throw Error('unexpected');
   });
   const message=event=>listeners.at(-1).message({data:JSON.stringify(event)});
@@ -274,12 +276,114 @@ test('wake proof, lease exclusivity, session resume, event replay and owner paus
     assert.deepEqual(outbound[1],{op:6,d:{token:'QQBot test',session_id:'sensitive-session',seq:4}});
     await message(incoming);
     await message({op:0,t:'RESUMED',s:5});
+    await message({op:0,t:'GROUP_AT_MESSAGE_CREATE',s:6,d:{id:'group-ws',group_openid:'test-group',author:{member_openid:'abc'},content:'/狀態'}});
+    await jobs.at(-1);
+    assert.match(JSON.parse(sent.at(-1)).content,/群組代碼/);
     assert.equal((await (await admin({background:false})).json()).link.enabled,false);
     assert.equal((await wake()).status,204);
     await message({...incoming,s:6,d:{...incoming.d,id:'event2'}});
     assert.equal((await store.get(key)).value,null);
   }finally{await stream.cancel();await Promise.all(jobs)}
-  assert.equal(sent.length,1);
+  assert.equal(sent.length,2);
   assert.equal(closed,2);
   assert.equal((await (await admin({background:true})).json()).link.online,false);
+});
+
+test('Cloud QQ: signed official role replies, group routing, quote handling, privacy and a shared daily ceiling',async t=>{
+  const {generateKeyPairSync}=await import('node:crypto');
+  const {makeChat}=await import('../../supabase/functions/qq-chat/index.ts');
+  const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+  const fake={SUPABASE_URL:'https://db.test',SUPABASE_SERVICE_ROLE_KEY:'test',WARMTH_LLM_KEY:'test-only',
+    WARMTH_LLM_BASE:'https://model.test',QQ_GATEWAY_PUBLIC_KEY:Buffer.from(publicKey.export({format:'jwk'}).x,'base64url').toString('hex')};
+  const jobs=[],sent=[],requests=[],prompts=[];
+  let limit=false;
+  const service=makeChat({get:k=>fake[k]},async (url,opts)=>{
+    if(url.includes('warmth_config'))return Response.json([{value:{basic:'test'}}]);
+    if(url.includes('warmth_qq_ai_slot'))return Response.json(limit?'limit':'reserved');
+    assert.equal(url,'https://model.test/chat/completions');
+    prompts.push(JSON.parse(opts.body).messages);
+    return Response.json({choices:[{message:{content:'嗨！要去練團嗎？'}}]});
+  });
+  const site=start(html,lib,{}),origin='https://gate.test',env={QQ_WAKE_DIGEST:'',WRAP_KEY:'17'.repeat(32),BUCKET:new Bucket(),
+    SITE_OWNER_EMAIL:'owner@test.invalid',QQ_CHAT_SIGNING_KEY:privateKey.export({type:'pkcs8',format:'der'}).toString('hex')};
+  const cfg={hook:'a1'.repeat(18),secret:'qq-secret',app:'987654',role:'official_mygo_anon',sync:true,inbox:'test'};
+  const store=await vault(env);await store.put('account',cfg);
+  const ctx={waitUntil:p=>jobs.push(p)};
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    if(url.endsWith('/qq-chat')){
+      requests.push(JSON.parse(opts.body));
+      return service(new Request(url,opts));
+    }
+    if(url.endsWith('getAppAccessToken'))return Response.json({access_token:'dummy',expires_in:600});
+    assert.match(url,/\/v2\/(users|groups)\/[\w-]+\/messages$/);
+    sent.push({url,...JSON.parse(opts.body)});return Response.json({id:'sent-'+sent.length});
+  });
+  async function publish(content,group='',kind,user='u1',extra={}){
+    const before=sent.length;
+    const event={op:0,t:kind||(group?'GROUP_MESSAGE_CREATE':'C2C_MESSAGE_CREATE'),d:{
+      id:crypto.randomUUID(),author:{member_openid:user,user_openid:user},group_openid:group||undefined,content,...extra}};
+    const body=JSON.stringify(event),time=String(Math.floor(Date.now()/1000));
+    const headers={'x-signature-timestamp':time,'x-signature-ed25519':await signature(cfg.secret,time+body)};
+    const res=await site.fetch(new Request(origin+'/qq/'+cfg.hook,{method:'POST',headers,body}),env,ctx);
+    assert.equal(res.status,200);
+    await Promise.all(jobs.splice(0));
+    return sent.slice(before);
+  }
+  await publish('/記住 私人資訊ABC');
+  const dm=await publish('愛音醬');
+  assert.equal(dm.length,1);
+  assert.match(dm[0].content,/練團/);
+  assert.match(dm[0].url,/users\/u1/);
+  assert.match(prompts[0][0].content,/千早愛音/);
+  assert.match(prompts[0][0].content,/私人資訊ABC/);
+  assert.deepEqual(await publish('路人甲','g1'),[]);
+  const first=await publish('<@!987654> 下午好','g1','GROUP_AT_MESSAGE_CREATE');
+  assert.equal(first.length,1);
+  assert.equal(first[0].msg_seq,1);assert.match(first[0].url,/groups\/g1/);
+  assert.equal(prompts.at(-1).at(-1).content,'下午好');
+  assert.doesNotMatch(JSON.stringify(prompts.at(-1)),/私人資訊ABC|愛音醬/);
+  const reference='sent-'+sent.length;
+  assert.deepEqual(await publish('路人乙','g1',undefined,'u2'),[]);
+  assert.deepEqual(await publish('路人甲','g2'),[]);
+  assert.deepEqual(await publish('<@!someone> 好啊','g1'),[]);
+  assert.equal((await publish('接著說呢','g1')).length,1);
+  assert.equal((await publish('引用你','g1',undefined,'u2',{message_reference:{message_id:reference}})).length,1);
+  assert.equal((await publish('爱音酱，今天練團嗎','g2')).length,1);
+  assert.equal((await publish('<@!bot-id> /状态','g3',undefined,'u3',{mentions:[{id:'bot-id',is_you:true}]}))[0].content.includes('群組代碼'),true);
+  assert.deepEqual(await publish('愛音','g1',undefined,'u2',{author:{bot:true,member_openid:'u2'}}),[]);
+  assert.deepEqual(await publish('不應轉私聊','','GROUP_MESSAGE_CREATE'),[]);
+  assert.equal((await store.get('inbox/test')).value,undefined);
+  limit=true;
+  const max=await publish('繼續','g1');
+  assert.equal(max.length,1);
+  assert.match(max[0].content,/50 次/);
+  assert.equal(requests.length,prompts.length+1);
+  const headers={origin,'oai-authenticated-user-id':'owner','oai-authenticated-user-email':env.SITE_OWNER_EMAIL,'content-type':'application/json'};
+  const settings=body=>site.fetch(new Request(origin+'/admin/api',{method:'POST',headers,body:JSON.stringify(body)}),env,ctx);
+  assert.equal((await settings({groupMode:'wrong'})).status,400);
+  const data=await (await settings({groupMode:'mentions'})).json();
+  assert.equal(data.groupsSeen.length,3);assert.equal(data.groupDelivery.accepted,true);
+  assert.equal(data.chat,true);assert.ok(!JSON.stringify(data).includes('私人資訊ABC'));
+  assert.deepEqual(await publish('愛音','g1'),[]);
+  assert.equal((await publish('/狀態','g1','GROUP_AT_MESSAGE_CREATE')).length,1);
+  await settings({groupMode:'off'});
+  assert.deepEqual(await publish('/狀態','g1','GROUP_AT_MESSAGE_CREATE'),[]);
+});
+
+test('proactive group messages require opt-in, honor QQ rejection, daytime and monthly cap',async()=>{
+  const {takeTopic,groupRecord}=await import('./groups.mjs');
+  const store=await vault({WRAP_KEY:'36'.repeat(32),BUCKET:new Bucket()});
+  const now=Date.parse('2026-12-15T06:00:00Z');
+  const rows=await groupRecord(store,'book','example','GROUP_AT_MESSAGE_CREATE',now-3600000);
+  rows[0].next=now;
+  assert.equal(takeTopic(rows,now),undefined);
+  rows[0].topics=true;
+  assert.equal(takeTopic(rows,now+8*3600000),undefined);
+  assert.equal(takeTopic(rows,now).count,1);
+  assert.equal(takeTopic(rows,now),undefined);
+  Object.assign(rows[0],{next:now,count:4,sent:now-2*86400000});
+  assert.equal(takeTopic(rows,now),undefined);
+  const rejected=await groupRecord(store,'book','example','GROUP_MSG_REJECT',now);
+  assert.equal(rejected[0].blocked,true);assert.equal(rejected[0].topics,false);
+  assert.deepEqual(await groupRecord(store,'book','example','GROUP_DEL_ROBOT',now),[]);
 });
