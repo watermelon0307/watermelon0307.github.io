@@ -51,6 +51,9 @@
     const html = document.documentElement;
     html.toggleAttribute('data-fluid-still',!policy.motion);
     html.toggleAttribute('data-fluid-clear',!policy.glass);
+    // Retain the geometry of one frequent window only. Power saving and
+    // unknown or low-memory devices keep the regular display:none policy.
+    html.toggleAttribute('data-fluid-keep-chat',!limited && navigator.deviceMemory >= 4);
     window.dispatchEvent(new CustomEvent('warmth:fluid'));
   }
   function save(next) {

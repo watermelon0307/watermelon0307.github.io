@@ -272,10 +272,21 @@
     if (n.cov !== cov) { n.cov = cov; try { w.dispatchEvent(new CustomEvent(cov ? 'wos:cover' : 'wos:uncover')); } catch (e) {} }
     if (n.park !== parkedNow) { n.park = parkedNow; try { w.dispatchEvent(new CustomEvent(parkedNow ? 'wos:park' : 'wos:unpark')); } catch (e) {} }
   }
+  // Home and chat can each have thousands of descendants. Mark only CSS
+  // animation owners, including pseudo-element hosts. No retained node list
+  // or style reads when navigating. Other pages keep the full pause rule.
+  var trackMotion = (PAGE === 'Home' || PAGE === 'Main') && !!document.getAnimations && !!window.CSSAnimation;
+  function markMotion(el) {
+    if (trackMotion && el && el.hasAttribute && !el.hasAttribute('data-wos-motion')) el.setAttribute('data-wos-motion','');
+  }
+  function pauseEffects() {
+    if (!trackMotion) HTML.classList.toggle('wos-pause-all', gated());
+  }
   function setCovered(v) {
     if (v === coveredNow) return;
     coveredNow = v;
     HTML.classList.toggle('wos-covered', v);
+    pauseEffects();
     try { document.dispatchEvent(new CustomEvent(v ? 'wos:covered' : 'wos:uncovered')); } catch (e) {}
     nestSync();
     gateTick();
@@ -285,7 +296,10 @@
     if (v === parkedNow) return;
     parkedNow = v;
     // A park/unpark pair in one task never paints an intermediate frame.
-    if (!reopening) HTML.classList.toggle('wos-parked', v);
+    if (!reopening) {
+      HTML.classList.toggle('wos-parked', v);
+      pauseEffects();
+    }
     nestSync();
     gateTick();
     flushRaf();
@@ -338,6 +352,7 @@
       var fadeO = new Set(), fadeV = new Set(), cs = new Map(), i, a, t;
       for (i = 0; i < list.length; i++) {
         a = list[i]; t = a.effect && a.effect.target; if (!t || a.playState === 'finished' || a.playState === 'idle') continue;
+        if (a instanceof window.CSSAnimation) markMotion(t);
         var fl = fades(a); if (fl & 1) fadeO.add(t); if (fl & 2) fadeV.add(t);
       }
       var style = function (n) { var c = cs.get(n); if (!c) { c = getComputedStyle(n); cs.set(n, c); } return c; };
@@ -399,6 +414,7 @@
       soon();
     }
     function changed(e) {
+      if (e.type==='animationstart') markMotion(e.target);
       // Typing into an editor doesn't change the visibility of ambient effects.
       // Newly created effects are picked up by animationstart.
       if (e.type==='keyup' && e.target?.matches?.('input,textarea,[contenteditable]')) return;

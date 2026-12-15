@@ -36,8 +36,11 @@ html.wos-dskin {
 /* 提示訊息：開場主題風格時也用同一種（霧／夜的變數），不另外換成主題的海色 */
 
 /* ---------- 看不見的時候不畫：被別的 App 蓋住（wos-covered）或收到背景（wos-parked）時，CSS 動畫停在這一格，露出來接著動（bridge.js 同時把 rAF 排隊） ---------- */
-html.wos-covered *, html.wos-covered *::before, html.wos-covered *::after,
-html.wos-parked *, html.wos-parked *::before, html.wos-parked *::after { animation-play-state: paused !important; }
+html.wos-pause-all *, html.wos-pause-all *::before, html.wos-pause-all *::after,
+html.wos-covered [data-wos-motion], html.wos-covered [data-wos-motion]::before, html.wos-covered [data-wos-motion]::after,
+html.wos-parked [data-wos-motion], html.wos-parked [data-wos-motion]::before, html.wos-parked [data-wos-motion]::after {
+  animation-play-state: paused !important;
+}
 
 /* ---------- 自己排版的畫面（<script src="bridge.js" data-fit="flex">）----------
    不把 390 的設計稿放大，整個視窗就是畫布；手機、平板、電腦由頁面自己的 media query 決定。 */

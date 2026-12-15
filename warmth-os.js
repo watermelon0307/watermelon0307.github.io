@@ -1187,6 +1187,7 @@
     const old = warm.get(w.page);
     if (old && old !== w) { warm.delete(w.page); removeWin(old); }
     resetWin(w);
+    if (w.page === "Main") w.el.inert = true;
     w.el.classList.remove("top", "lift"); w.el.classList.add("hid", "warm"); w.el.style.visibility = "";
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:park")); } catch { /* 略過 */ }   // 讓畫面停掉還在播的聲音
     warm.delete(w.page); warm.set(w.page, w);
@@ -1240,6 +1241,7 @@
     clearTimeout(w.warmT);
     if (w.unloaded || (url && w.url !== url)) { removeWin(w); return null; }
     w.el.classList.remove("warm");
+    if (w.page === "Main") w.el.inert = false;
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
     return w;
   }

@@ -112,6 +112,13 @@ html.wos-on, html.wos-on body { overflow: hidden !important; overscroll-behavior
 .wos-tab .wos-win { box-shadow: 0 30px 70px -30px var(--wos-shc, rgba(40, 56, 78, .45)), 0 0 0 1px var(--wk-line); }
 .wos-win.hid { visibility: hidden; }
 .wos-win.warm { display: none; }   /* 最近關掉、先留著的 App：不畫、不排版，再打開直接接著用 */
+/* A parked chat keeps its viewport size, never its input or paint.
+   Older engines and other windows still use display:none above. */
+@supports (content-visibility: hidden) {
+  html[data-fluid-keep-chat] .wos-win.warm[data-page="Main"] {
+    display: block; content-visibility: hidden; pointer-events: none;
+  }
+}
 .wos-win.pre { opacity: 0; pointer-events: none; }
 .wos-win.lift { box-shadow: -14px 0 38px var(--wos-shc, rgba(30, 42, 58, .28)), 0 0 0 1px var(--wk-line); }
 /* （用 html[…] 不用 :root[…]：tools/skin/tones.mjs 會把 「:root[data-wos-tone] {」開頭的行當成產生的色調整段換掉）

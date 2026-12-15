@@ -1,0 +1,100 @@
+{
+  "runtime": "Node 24.22.3, Chromium 156, local fixtures only",
+  "nodeExit": {
+    "tasks.test.mjs": 0,
+    "runtime.test.mjs": 0,
+    "weather.test.mjs": 0,
+    "home-ready.test.mjs": 0,
+    "theme-documents.test.mjs": 0,
+    "bottle-store.test.mjs": 0,
+    "account-storage.test.mjs": 0,
+    "diagnostics.test.mjs": 0,
+    "offline.test.mjs": 0,
+    "world.test.mjs": 0,
+    "world-hits.test.mjs": 0,
+    "group-turns.test.mjs": 0,
+    "group-memory.test.mjs": 0,
+    "chat-quality.test.mjs": 0,
+    "branch-rows.test.mjs": 0,
+    "cycle.test.mjs": 0,
+    "library-release.test.mjs": 0,
+    "publication.test.mjs": 0,
+    "chat-queue.test.mjs": 0,
+    "cloud-save.test.mjs": 0,
+    "summary.test.mjs": 0,
+    "transfer.test.mjs": 0,
+    "portrayals.test.mjs": 0,
+    "engine.test.mjs": 0,
+    "order.test.mjs": 0,
+    "l2d-emotion.test.js": 0,
+    "yw-stage-drivers.test.js": 0,
+    "resources.test.mjs": 0,
+    "restore-login.test.mjs": 0,
+    "settlement.test.mjs": 0,
+    "yw-relay.test.mjs": 0
+  },
+  "browserExit": {
+    "hidden.e2e.mjs": 0,
+    "fluid.e2e.mjs": 0,
+    "windows.e2e.mjs": 0,
+    "smooth.e2e.mjs": 0,
+    "motion.e2e.mjs": 0,
+    "rest.e2e.mjs": 0,
+    "studio-lifecycle.e2e.mjs": 0,
+    "theme-fluid.e2e.mjs": 0,
+    "theme-activation.e2e.mjs": 0,
+    "theme-recovery.e2e.mjs": 0,
+    "desktop-themes.e2e.mjs": 0,
+    "chat-themes.e2e.mjs": 0,
+    "aero.e2e.mjs": 0,
+    "home-menu.e2e.mjs": 0,
+    "album-menu.e2e.mjs": 0,
+    "forum-menu.e2e.mjs": 0,
+    "locale.e2e.mjs": 0,
+    "weather.e2e.mjs": 0,
+    "character-theme.e2e.mjs": 0,
+    "svg-bindings.e2e.mjs": 0,
+    "account-storage.e2e.mjs": 0,
+    "closet.e2e.mjs": 0,
+    "lifecycle.e2e.mjs": 0,
+    "view-lifecycle.e2e.mjs": 0,
+    "session.e2e.mjs": 0,
+    "restore.e2e.mjs": 0
+  },
+  "parked": [
+    {
+      "ram": 8,
+      "first": {
+        "inert": true,
+        "display": "block",
+        "content": "hidden",
+        "visibility": "hidden",
+        "hit": false,
+        "support": true
+      },
+      "counts": [
+        4,
+        4
+      ],
+      "draftPreserved": true,
+      "focusRestored": true
+    },
+    {
+      "ram": 2,
+      "first": {
+        "inert": true,
+        "display": "none",
+        "content": "visible",
+        "visibility": "hidden",
+        "hit": false,
+        "support": true
+      },
+      "counts": [
+        4,
+        4
+      ],
+      "draftPreserved": true,
+      "focusRestored": true
+    }
+  ]
+}

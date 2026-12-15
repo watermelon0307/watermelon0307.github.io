@@ -115,6 +115,9 @@ async function open(w, h) {
   const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.beta.welcome.v1':'1', 'warmth.guide.offer.v1':'1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
   if (process.env.CHAT_STYLE) ls['warmth.chat.look.style'] = process.env.CHAT_STYLE;   // 換一種聊天排版跑同一套（mono、pixel、night…，見 os/chat-styles.js）
   await ctx.addInitScript(PROBE);
+  if(process.env.PERF_ONLY==='park') await ctx.addInitScript((memory)=>{
+    Object.defineProperty(navigator,'deviceMemory',{value:memory||undefined});
+  },Number(process.env.PERF_RAM??8));
   if(['stream','group'].includes(process.env.PERF_ONLY)) await ctx.addInitScript((await import('./stream.mjs')).installStreamFixture, MOCK_HOST);
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
   await boot(p);
@@ -522,6 +525,12 @@ async function run() {
   // character navigation has actually reached the intended conversation.
   await mf.waitForFunction(cid=>window.WOS?.instance()?.__viewingConv?.()===cid &&
     document.querySelector('#msglist .xp-bub'),cid,{timeout:30000});
+  if(process.env.PERF_ONLY==='park') {
+    const result=await (await import('./chat-park.mjs')).verifyPark({p,mf,cid,errs,ram:Number(process.env.PERF_RAM??8)});
+    if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT),JSON.stringify(result,null,2)+'\n');
+    await ctx.close();
+    return;
+  }
   if(process.env.PERF_ONLY==='memory') {
     const result=await (await import('./memory.mjs')).verifyMemories({p,mf,cid,ch,api,page,errs,shot});
     if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT), JSON.stringify(result,null,2)+'\n');

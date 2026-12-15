@@ -1,5 +1,9 @@
 // Exercise real OS windows. SOAK_SECONDS=7200 SOAK_OPENS=600 for a 2h session.
 // Short runs never extrapolate a two-hour result.
+// SOAK_CHAT=1 isolates chat reopens. SOAK_PARKED=1 waits until the closing
+// grace period ends, so a quick reopen cannot mask the cost of real parking.
+// SOAK_NESTED=1 opens and closes Moments once outside the timed section
+// to keep both arms comparable regardless of idle preload timing.
 import {writeFileSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
@@ -122,7 +126,7 @@ try {
     for(let i=0;i<opens;i++) {
       const name=routes[i%routes.length];
       // Alternate bursts that force eviction with re-opening the same cached app.
-      const route=i%10>=5 ? routes[0] : name;
+      const route=process.env.SOAK_CHAT==='1'||i%10>=5 ? routes[0] : name;
       const before=profiling?await perf():null;
       await page.evaluate(route=>{
         window.__navStart=performance.now(); window.__interactive=null;
@@ -153,8 +157,21 @@ try {
         Object.assign(row,await page.evaluate(()=>({sync:__syncNav,
           slow:__soakLoaf.filter(f=>f.start>=__navStart-4).map(f=>({...f,start:Math.round(f.start-__navStart)}))})));
       }
+      if (i===0 && process.env.SOAK_NESTED==='1') {
+        const chat=page.frames().find(f=>f.url().includes('/Main.dc.html'));
+        await chat.evaluate(()=>WOS.openNested('Moments'));
+        await chat.waitForFunction(()=>document.querySelector('.wos-nest iframe')?.contentWindow?.WOS?.instance()?.__live);
+        assert.equal(await chat.evaluate(()=>WOS.closeNested()),true);
+        await chat.waitForFunction(()=>document.querySelector('.wos-nest iframe')
+          ?.contentDocument?.documentElement.classList.contains('wos-covered'));
+      }
       await page.evaluate(()=>WarmthOS.home());
       await page.waitForFunction(()=>WarmthOS.depth===0 && !document.querySelector('.wos-moving,.wos-slash'));
+      if (process.env.SOAK_PARKED==='1') {
+        await page.waitForFunction(()=>[...document.querySelectorAll('.wos-win')].every(win=>
+          win.classList.contains('top') || win.classList.contains('warm')));
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+      }
       const left=started+duration*(i+1)/opens-Date.now();
       if(left>0) await delay(left);
       if((i+1)%10===0 || i===opens-1)await collect();
