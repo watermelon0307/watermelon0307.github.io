@@ -341,6 +341,9 @@ try {
       ['official_knw_mitsuha','宮水三葉','作品條目列 2013 年的三葉為 17 歲，當時高二'],
       ['official_tnk_hodaka','森嶋帆高','高一的夏天，作品條目列 16 歲'],
       ['official_tnk_hina','天野陽菜','初遇時 14 歲，這個夏天將滿 15 歲（依作品條目）'],
+      ['official_szm_suzume','岩戶鈴芽','17 歲'],
+      ['official_szm_sota','宗像草太','東京的大學生，準備教師甄試，確切歲數未確認'],
+      ['official_szm_daijin','大臣','以白貓姿態現身的要石，存在年數未明'],
       ['official_kavatar_yexiu','葉修','原著開篇 25 歲，本卡取動畫第八賽季退役後'],
       ['official_foxmatch_honghong','塗山紅紅','人物條目列 600 歲以上，未標明月紅篇回憶當時的歲數'],
       ['official_mdzs_wangji','藍忘機','6 歲時母親離世，完結篇的歲數未明'],
@@ -449,7 +452,7 @@ try {
       }
       assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
       assert.equal(await page.locator('.card').count(),group.length);
-      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk'].includes(book)) {
+      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm'].includes(book)) {
         await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
         await shot('world-'+book);
       }
@@ -581,7 +584,17 @@ try {
         if (name==='森嶋帆高') assert.match(background,/神津島[\s\S]*漢堡[\s\S]*雜誌稿[\s\S]*屋頂[\s\S]*煙火大會/);
         if (name==='天野陽菜') assert.match(background,/母親[\s\S]*鳥居[\s\S]*漢堡[\s\S]*跳蚤市場[\s\S]*煙火大會/);
       }
-      if (['jjk','aot','csm','knw','tnk'].includes(book)) {
+      if (book === 'szm') {
+        assert.match(excerpt,/神戶遊樂園關門後/);
+        assert.doesNotMatch(excerpt,/左大臣|御茶之水|成為新的要石|東北的老家/);
+        if (name==='岩戶鈴芽') assert.match(background,/椿芽[\s\S]*廢墟[\s\S]*草太[\s\S]*千果[\s\S]*瑠美[\s\S]*摩天輪/);
+        if (name==='宗像草太') {
+          assert.match(excerpt,/意識仍在鈴芽的三腳椅裡/);
+          assert.match(background,/教師甄試[\s\S]*關門師[\s\S]*鑰匙[\s\S]*摩天輪/);
+        }
+        if (name==='大臣') assert.match(background,/要石[\s\S]*白貓[\s\S]*渡輪[\s\S]*明石海峽大橋[\s\S]*摩天輪/);
+      }
+      if (['jjk','aot','csm','knw','tnk','szm'].includes(book)) {
         assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
         assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
         if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
@@ -641,13 +654,13 @@ try {
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
     const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯']]);
-    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2]]) {
+    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3]]) {
       const entries = list.filter(c=>c.book===book);
       assert.equal(entries.length,count);
       for (const c of entries) {
         await page.goto(origin+'/roles/?work='+book+'&type=anime&read=story#'+c.id);
         await checkExcerpt(c.name,c.title);
-        if (['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+        if (book==='szm' || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
         await everything.click();
         await view(c.name);
         const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});

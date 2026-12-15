@@ -2492,5 +2492,50 @@
       "hina": "映画.com 電影劇照・屋頂的陽菜"
     },
     "imageCredit": "頭像採映画.com 收錄的電影劇照。兩人的歲數依作品條目和電影中的生日先後分列"
+  },
+  "szm": {
+    "title": "鈴芽之旅",
+    "en": "Suzume",
+    "author": "新海誠",
+    "credit": "新海誠原作、編劇及導演的動畫電影",
+    "dialogues": true,
+    "count": 3,
+    "world": "fantasy",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "suzume"
+    ],
+    "profiles": {
+      "suzume": {
+        "cast": "原菜乃華"
+      },
+      "sota": {
+        "cast": "松村北斗"
+      },
+      "daijin": {
+        "cast": "山根あん"
+      }
+    },
+    "ageNotes": {
+      "sota": "東京的大學生，準備教師甄試，確切歲數未確認",
+      "daijin": "以白貓姿態現身的要石，存在年數未明"
+    },
+    "portraitFocus": {
+      "suzume": 67,
+      "sota": 22,
+      "daijin": 64
+    },
+    "sources": {
+      "suzume": "https://suzume-tojimari-movie.jp/assets/images/ver3/character/image1.jpg",
+      "sota": "https://suzume-tojimari-movie.jp/assets/images/ver3/character/image2.jpg",
+      "daijin": "https://suzume-tojimari-movie.jp/assets/images/ver3/character/image3.jpg"
+    },
+    "labels": {
+      "suzume": "電影官網人物劇照・岩戶鈴芽",
+      "sota": "電影官網人物劇照・宗像草太",
+      "daijin": "電影官網人物劇照・大臣"
+    },
+    "imageCredit": "三張頭像採用電影官網人物劇照。草太以人類外貌辨識，當前形態依神戶篇旅程標記"
   }
 }

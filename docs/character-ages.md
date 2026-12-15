@@ -1,10 +1,16 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 272 人。61 張卡列單一歲數，129 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 275 人。62 張卡列單一歲數，131 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [鈴芽之旅](https://watermelon0307.github.io/roles/?work=szm) · 3 位
+
+- **卡片歲數**　[岩戶鈴芽](https://watermelon0307.github.io/roles/?work=szm#official_szm_suzume) 17 歲
+- **補充說明**　[宗像草太](https://watermelon0307.github.io/roles/?work=szm#official_szm_sota)　東京的大學生，準備教師甄試，確切歲數未確認
+- **補充說明**　[大臣](https://watermelon0307.github.io/roles/?work=szm#official_szm_daijin)　以白貓姿態現身的要石，存在年數未明
 
 ## [天氣之子](https://watermelon0307.github.io/roles/?work=tnk) · 2 位
 
