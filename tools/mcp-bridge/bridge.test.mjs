@@ -17,7 +17,7 @@ const ok = (c, m) => { assert.ok(c, m); n++; console.log('  ✓ ' + m); };
 const fixture = new URL('./fixtures/fake-stdio-server.mjs', import.meta.url);
 const fakeKey = 'fake-key-testing-only';
 const launch = 'if (process.env.WARMTH_BRIDGE_TOKEN) throw Error("bridge token leaked"); console.error("ak=" + process.env.BAIDU_MAPS_API_KEY); await import(' + JSON.stringify(fixture.href) + ')';
-const br = spawn(process.execPath, [BRIDGE, '--port', String(PORT), '--timeout', '5', '--', process.execPath, '--input-type=module', '-e', launch], {
+const br = spawn(process.execPath, [BRIDGE, '--port', String(PORT), '--origin', 'https://watermelon0307.github.io', '--timeout', '5', '--', process.execPath, '--input-type=module', '-e', launch], {
   stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, WARMTH_BRIDGE_TOKEN: TOKEN, BAIDU_MAPS_API_KEY: fakeKey }
 });
 let log = '';
@@ -30,6 +30,12 @@ const call = (id, name, args, o) => rpc({ jsonrpc: '2.0', id, method: 'tools/cal
 const text = (m) => m && m.result && m.result.content && m.result.content[0].text;
 
 try {
+  const options = origin => fetch(URL_, { method:'OPTIONS', headers:{ Origin:origin } });
+  const allowed = await options('https://watermelon0307.github.io');
+  ok(allowed.status === 204 && allowed.headers.get('Access-Control-Allow-Origin') === 'https://watermelon0307.github.io', '允許正式站的預檢請求');
+  ok((await options('https://other.example')).status === 403, '其他網站無法預檢');
+  ok((await fetch(URL_, { headers:{ Origin:'null', Authorization:'Bearer ' + TOKEN } })).status === 403, '即使有 Token 也不接受不明網頁來源');
+
   // 1. 沒帶 token
   ok((await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, { token: 'wrong' })).status === 401, '沒帶對 token 回 401');
 

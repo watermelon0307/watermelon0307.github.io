@@ -425,6 +425,13 @@
     c.allTags = uniq((c.authorTags || []).concat(c.tags));
     c.text = norm([c.name, (c.aliases || []).join(' '), c.tagline, c.occupation, c.persona, c.background, c.appearance, c.relationText, c.allTags.join(' '), c.contrast, (c.preferences || []).join(' '), (c.catchphrases || []).join(' '), c.workName, c.creator && c.creator.name, c.nation, c.district].join(' '));
     c.nameN = norm([c.name, (c.aliases || []).join(' '), c.roman || ''].join(' '));
+    if (c.editionTitle) {
+      var title = norm(c.editionTitle);
+      var subtitle = title.split(' ').pop();
+      c.editionKeys = [norm(c.edition), title.replace(/\s+/g, '')];
+      if (subtitle.length >= 3) c.editionKeys.push(subtitle);
+      c.nameN += ' ' + title + ' ' + c.editionKeys.join(' ');
+    }
     return c;
   }
   function av(a) { a = String(a || ''); return a.charAt(0) === '/' ? '..' + a : a; }
@@ -435,6 +442,7 @@
       name: o.name, aliases: o.aliases || [], avatar: av(o.avatar), tagline: o.tagline || '', occupation: o.occupation || '', age: o.age || '', gender: o.gender || '',
       ageNote: fan && o.showcase && o.showcase.ageNote || '',
       edition: fan && o.showcase && o.showcase.edition || '',
+      editionTitle: fan && o.showcase && o.showcase.editionTitle || '',
       animeBook: fan && o.showcase && o.showcase.animeBook || '',
       nation: o.nation || '', district: o.district || '', birthday: o.birthday || '', zodiac: String(o.zodiac || '').replace(/座$/, ''), mbti: findMbti(o.mbti),
       persona: o.persona || '', background: o.background || '', appearance: o.appearance || '', relationText: o.relation || '', family: !!o.family,

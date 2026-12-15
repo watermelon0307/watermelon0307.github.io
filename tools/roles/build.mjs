@@ -124,6 +124,9 @@ function buildPack(series,pack) {
         const matches=pack.editions.filter(code=>card.aliases.includes(code));
         assert.equal(matches.length,1,name+' 必須對應一個遊戲版本');
         card.showcase.edition=matches[0];
+        const title=worlds[series]?.[matches[0]]?.name;
+        assert(title, name+' 缺少遊戲版本名稱');
+        card.showcase.editionTitle=title;
       }
     }
     if(missing){

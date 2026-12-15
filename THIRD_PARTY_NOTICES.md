@@ -1279,3 +1279,37 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 牧之原翔子 | /avatars/aobuta-shoko.jpg | [第 7 集・分集劇照 3](https://ao-buta.com/tv/assets/img/story/07/03.jpg) |
 | 古賀朋繪 | /avatars/aobuta-tomoe.jpg | [第 5 集・分集劇照 1](https://ao-buta.com/tv/assets/img/story/05/01.jpg) |
 | 雙葉理央 | /avatars/aobuta-rio.jpg | [第 3 集・分集劇照 3](https://ao-buta.com/tv/assets/img/story/03/03.jpg) |
+
+## 五等分的新娘｜2019 年電視動畫第一季
+
+TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co.jp/anime/5hanayome/1st/chara/)、[中野一花](https://www.tbs.co.jp/anime/5hanayome/1st/chara/chara_ichika.html)、[中野二乃](https://www.tbs.co.jp/anime/5hanayome/1st/chara/chara_nino.html)、[中野三玖](https://www.tbs.co.jp/anime/5hanayome/1st/chara/chara_miku.html)、[中野四葉](https://www.tbs.co.jp/anime/5hanayome/1st/chara/chara_yotsuba.html)、[中野五月](https://www.tbs.co.jp/anime/5hanayome/1st/chara/chara_itsuki.html)。依劇中高二學年估算約 16 至 17 歲，人物頁未列精確歲數。
+
+[1 家教](https://www.tbs.co.jp/anime/5hanayome/1st/story/story01.html)、[2 屋頂](https://www.tbs.co.jp/anime/5hanayome/1st/story/story02.html)、[3 料理](https://www.tbs.co.jp/anime/5hanayome/1st/story/story03.html)、[4 煙火大會](https://www.tbs.co.jp/anime/5hanayome/1st/story/story04.html)、[5 試鏡](https://www.tbs.co.jp/anime/5hanayome/1st/story/story05.html)、[6 期中考前](https://www.tbs.co.jp/anime/5hanayome/1st/story/story06.html)、[7 成績與約定](https://www.tbs.co.jp/anime/5hanayome/1st/story/story07.html)、[8 四葉的謊言](https://www.tbs.co.jp/anime/5hanayome/1st/story/story08.html)、[9 營火傳說](https://www.tbs.co.jp/anime/5hanayome/1st/story/story09.html)、[10 試膽大會](https://www.tbs.co.jp/anime/5hanayome/1st/story/story10.html)、[11 倉庫](https://www.tbs.co.jp/anime/5hanayome/1st/story/story11.html)、[12 林間學校最後一天](https://www.tbs.co.jp/anime/5hanayome/1st/story/)。以高二林間學校為界，不採用婚禮預示來補人物當下知道的事，內心分析及說話示例為二創。
+
+©春場ねぎ・講談社／「五等分の花嫁」製作委員会。TBS 官網分集靜幀保留原檔，頭像位置以 CSS 調整。未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 上杉風太郎 | /avatars/gotoubun-futaro.png | [第 3 集・分集劇照 2](https://www.tbs.co.jp/anime/5hanayome/1st/story/img/story03/02.png) |
+| 中野一花 | /avatars/gotoubun-ichika.png | [第 11 集・分集劇照 1](https://www.tbs.co.jp/anime/5hanayome/1st/story/img/story11/01.png) |
+| 中野二乃 | /avatars/gotoubun-nino.png | [第 7 集・分集劇照 3](https://www.tbs.co.jp/anime/5hanayome/1st/story/img/story07/03.png) |
+| 中野三玖 | /avatars/gotoubun-miku.png | [第 2 集・分集劇照 1](https://www.tbs.co.jp/anime/5hanayome/1st/story/img/story02/01.png) |
+| 中野四葉 | /avatars/gotoubun-yotsuba.png | [第 3 集・分集劇照 1](https://www.tbs.co.jp/anime/5hanayome/1st/story/img/story03/01.png) |
+| 中野五月 | /avatars/gotoubun-itsuki.png | [第 4 集・分集劇照 4](https://www.tbs.co.jp/anime/5hanayome/1st/story/img/story04/04.png) |
+
+## 【我推的孩子】｜2023 年電視動畫第一季
+
+[製作與配音](https://ichigoproduction.com/Season1/staffcast/)及官網人物頁 [星野愛](https://ichigoproduction.com/Season1/chara/index.html)、[星野阿奎亞](https://ichigoproduction.com/Season1/chara/aqua.html)、[星野露比](https://ichigoproduction.com/Season1/chara/ruby.html)、[有馬佳奈](https://ichigoproduction.com/Season1/chara/kana.html)、[黑川茜](https://ichigoproduction.com/Season1/chara/akane.html)、[MEM啾](https://ichigoproduction.com/Season1/chara/memcho.html)。星野愛依第 1 集二十歲生日，MEM 啾依第 9 集向事務所說明的實齡。宣傳用的高三身分另記。阿奎亞與露比採高一，佳奈和茜是高二，年齡依學年推算。阿奎亞署青少年時期的日語配音。
+
+[1 愛與雙胞胎](https://ichigoproduction.com/Season1/story/01.html)、[2 事務所重啟](https://ichigoproduction.com/Season1/story/02.html)、[3 漫改劇](https://ichigoproduction.com/Season1/story/03.html)、[4 還給原作的結局](https://ichigoproduction.com/Season1/story/04.html)、[5 邀請佳奈](https://ichigoproduction.com/Season1/story/05.html)、[6 實境節目](https://ichigoproduction.com/Season1/story/06.html)、[7 幕後影片](https://ichigoproduction.com/Season1/story/07.html)、[8 表演與觀察](https://ichigoproduction.com/Season1/story/08.html)、[9 新團員](https://ichigoproduction.com/Season1/story/09.html)、[10 誰站中間](https://ichigoproduction.com/Season1/story/10.html)、[11 日本偶像音樂祭](https://ichigoproduction.com/Season1/story/11.html)。人物各自所知以第一季為界，對話、主觀視角與心理分析為二創。星野愛不回顧自己身後的事。
+
+©赤坂アカ×横槍メンゴ／集英社・【推しの子】製作委員会。保留官網分集劇照原檔，調整 CSS 取景。未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 星野愛 | /avatars/oshi-ai.jpg | [第 1 集・分集劇照 1](https://ichigoproduction.com/Season1/core_sys/images/contents/00000025/block/00000069/00000065.jpg?1764310246) |
+| 星野阿奎亞 | /avatars/oshi-aqua.jpg | [第 7 集・分集劇照 3](https://ichigoproduction.com/Season1/core_sys/images/contents/00000031/block/00000104/00000103.jpg?1764310246) |
+| 星野露比 | /avatars/oshi-ruby.jpg | [第 2 集・分集劇照 6](https://ichigoproduction.com/Season1/core_sys/images/contents/00000026/block/00000074/00000076.jpg?1764310246) |
+| 有馬佳奈 | /avatars/oshi-kana.jpg | [第 8 集・分集劇照 5](https://ichigoproduction.com/Season1/core_sys/images/contents/00000032/block/00000110/00000111.jpg?1764310246) |
+| 黑川茜 | /avatars/oshi-akane.jpg | [第 6 集・分集劇照 5](https://ichigoproduction.com/Season1/core_sys/images/contents/00000030/block/00000098/00000099.jpg?1764310246) |
+| MEM啾 | /avatars/oshi-memcho.jpg | [第 9 集・分集劇照 2](https://ichigoproduction.com/Season1/core_sys/images/contents/00000033/block/00000116/00000114.jpg?1764310246) |

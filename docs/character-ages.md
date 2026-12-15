@@ -1,10 +1,27 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 316 人。64 張卡列單一歲數，170 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 328 人。66 張卡列單一歲數，180 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [【我推的孩子】](https://watermelon0307.github.io/roles/?work=oshi) · 6 位
+
+- **卡片歲數**　[星野愛](https://watermelon0307.github.io/roles/?work=oshi#official_oshi_ai) 20 歲、[MEM啾](https://watermelon0307.github.io/roles/?work=oshi#official_oshi_memcho) 25 歲
+- **補充說明**　[星野阿奎亞](https://watermelon0307.github.io/roles/?work=oshi#official_oshi_aqua)　高一，約 15 至 16 歲（依第一季學年推算）
+- **補充說明**　[星野露比](https://watermelon0307.github.io/roles/?work=oshi#official_oshi_ruby)　高一，約 15 至 16 歲（依第一季學年推算）
+- **補充說明**　[有馬佳奈](https://watermelon0307.github.io/roles/?work=oshi#official_oshi_kana)　高二，約 16 至 17 歲（依第一季學年推算）
+- **補充說明**　[黑川茜](https://watermelon0307.github.io/roles/?work=oshi#official_oshi_akane)　高二，約 16 至 17 歲（依第一季學年推算）
+
+## [五等分的新娘](https://watermelon0307.github.io/roles/?work=gotoubun) · 6 位
+
+- **補充說明**　[上杉風太郎](https://watermelon0307.github.io/roles/?work=gotoubun#official_gotoubun_futaro)　高二，約 16 至 17 歲（依第一季學年推算）
+- **補充說明**　[中野一花](https://watermelon0307.github.io/roles/?work=gotoubun#official_gotoubun_ichika)　高二，約 16 至 17 歲（依第一季學年推算）
+- **補充說明**　[中野二乃](https://watermelon0307.github.io/roles/?work=gotoubun#official_gotoubun_nino)　高二，約 16 至 17 歲（依第一季學年推算）
+- **補充說明**　[中野三玖](https://watermelon0307.github.io/roles/?work=gotoubun#official_gotoubun_miku)　高二，約 16 至 17 歲（依第一季學年推算）
+- **補充說明**　[中野四葉](https://watermelon0307.github.io/roles/?work=gotoubun#official_gotoubun_yotsuba)　高二，約 16 至 17 歲（依第一季學年推算）
+- **補充說明**　[中野五月](https://watermelon0307.github.io/roles/?work=gotoubun#official_gotoubun_itsuki)　高二，約 16 至 17 歲（依第一季學年推算）
 
 ## [青春豬頭少年](https://watermelon0307.github.io/roles/?work=aobuta) · 5 位
 

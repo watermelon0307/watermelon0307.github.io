@@ -31,6 +31,24 @@ const L = [
 ];
 const names = (r) => r.map((x) => x.c.name);
 
+const gameCard = (id, name, edition, editionTitle) => mk(id, {
+  name, fan:true, source:{type:'game',work:'女神異聞錄'}, aliases:[edition], showcase:{edition,editionTitle}
+});
+const royal = gameCard('persona_ren','雨宮蓮','P5R','女神異聞錄 5 皇家版');
+const golden = gameCard('persona_yu','鳴上悠','P4G','女神異聞錄 4 黃金版');
+const gameIndex = [...L,royal,golden];
+const gameSearch = q => names(E.search(gameIndex,E.parse(q,{index:gameIndex,adult:false}))).join();
+ok(['女神異聞錄５皇家版','女神異聞錄 5 皇家版 雨宮蓮','雨宮蓮 P5R','皇家版 雨宮'].every(q => gameSearch(q)==='雨宮蓮'),
+  '遊戲版本與角色交集不把女神解析成屬性');
+ok(gameSearch('黃金版 雨宮蓮')==='' && gameSearch('黃金版 鳴上悠')==='鳴上悠','不同版名和人名不誤配');
+const conflicting = E.parse('黃金版 雨宮蓮',{index:gameIndex,adult:false});
+const corrected = E.remove(conflicting,{f:'terms',v:'黃金版'});
+ok(!corrected.editionPair && names(E.search(gameIndex,corrected)).join()==='雨宮蓮','移除版名後按保留的人名搜尋');
+ok(['女神異聞錄５皇家版','皇家版','女神異聞錄 5 皇家版','P5R'].every(q => E.termScore(royal,q)===92),
+  '中文遊戲版名、縮寫及全形數字都能直接比對角色');
+ok(E.termScore(royal,'黃金版')<92 && E.termScore(golden,'黃金版')===92 &&
+  E.termScore(golden,'皇家版')<92 && E.termScore(royal,'雨宮蓮')===100, '同一系列仍分版本，姓名精確比對優先');
+
 console.log('\n年齡標示與分組');
 ok(['百里胖胖','漏洞百出','郎千秋','千年的故事','追尋永生'].every(persona => !mk('fan', {persona}).ageBand), '不從名字、性格或傳聞推算年齡');
 ok(['千歲','長生不老','數百年','永生'].every(age => mk('fan', {age}).ageBand === 'ageless'), '明確填在年齡欄的長壽設定可搜尋');

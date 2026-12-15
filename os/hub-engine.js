@@ -88,7 +88,28 @@
   var TOO_RE = /^太(.+?)(了)?$/;   // 「太冷淡了」＝不要冷淡
   function exactTitle(card, q) {
     return norm(card.name) === q || norm(card.workName) === q ||
+      (card.editionKeys && card.editionKeys.includes(q.replace(/\s+/g, ''))) ||
       (card.aliases || []).some(function (a) { return norm(a) === q; });
+  }
+  function gameNameMatches(card, name) {
+    return norm(card.name).includes(name) || (card.aliases || []).some(function (a) { return norm(a).includes(name); });
+  }
+  // 先辨識版名與人名，避免把「女神」和「學園」解讀成屬性。其餘條件仍交給原來的解析器。
+  function editionPair(index, q) {
+    if (!index || !q.includes(' ')) return null;
+    var games = index.filter(function (c) { return c.editionKeys; });
+    var versions = new Set();
+    games.forEach(function (c) { c.editionKeys.forEach(function (key) { versions.add(key); }); });
+    function pair(title, name) {
+      var key = title.replace(/\s+/g, '');
+      if (versions.has(key) && games.some(function (c) { return gameNameMatches(c, name); })) return [key, name];
+    }
+    for (var i = q.indexOf(' '); i !== -1; i = q.indexOf(' ', i + 1)) {
+      var left = q.slice(0, i), right = q.slice(i + 1);
+      var match = pair(left, right) || pair(right, left);
+      if (match) return match;
+    }
+    return null;
   }
   function parse(text, opt) {
     opt = opt || {};
@@ -98,6 +119,12 @@
     if (opt.index && opt.index.some(function (card) { return exactTitle(card, raw); })) {
       c.terms.push(raw);
       c.exactTitle = raw;
+      return c;
+    }
+    var pair = editionPair(opt.index, raw);
+    if (pair) {
+      c.terms = pair;
+      c.editionPair = pair.slice();
       return c;
     }
     // 英文 MBTI、年齡區間、星座
@@ -328,6 +355,10 @@
     // 同名及共用別名的角色全保留，下面仍套用來源、排除條件與分級。
     if (cond.exactTitle && cond.terms.length === 1 && cond.terms[0] === cond.exactTitle) {
       index = index.filter(function (card) { return exactTitle(card, cond.exactTitle); });
+    }
+    var pair = cond.editionPair;
+    if (Array.isArray(pair) && pair.length === 2 && pair.every(function (term) { return cond.terms.includes(term); })) {
+      index = index.filter(function (c) { return c.editionKeys && c.editionKeys.includes(pair[0]) && gameNameMatches(c, pair[1]); });
     }
     var out = [];
     var anyP = cond.must.tags.length + cond.should.tags.length + cond.must.mbti.length + cond.should.mbti.length + Object.keys(cond.dims).length > 0;
@@ -587,6 +618,7 @@
     else if (item.f === 'terms') {
       o.terms = o.terms.filter(function (x) { return x !== item.v; });
       if (o.exactTitle === item.v) delete o.exactTitle;
+      if (Array.isArray(o.editionPair) && o.editionPair.includes(item.v)) delete o.editionPair;
     }
     else ['must', 'should', 'not'].forEach(function (b) { o[b][item.f] = o[b][item.f].filter(function (x) { return x !== item.v; }); });
     return o;

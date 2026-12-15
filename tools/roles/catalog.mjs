@@ -62,7 +62,7 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     assert.equal(card.showcase?.animeBook, animeWorld ? book : undefined, name + ' 動漫世界觀索引不同步');
     rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [], ...(brief ? {brief:true} : {}),
       ...(animeWorld ? {animeWorld:true} : {}),
-      ...(card.showcase?.edition ? {edition:card.showcase.edition} : {}),
+      ...(card.showcase?.edition ? {edition:card.showcase.edition, editionTitle:card.showcase.editionTitle} : {}),
       ...(ageText ? {ageText} : {}),
       tags: card.data.tags.core.filter(t => t !== title) });
   }
@@ -80,7 +80,10 @@ for (const book of Object.keys(worlds)) {
     if (code === 'anime') {
       assert.equal(entry.name, pack.title);
       assert(rows.some(c => c.book === book && c.animeWorld && !c.edition), book);
-    } else assert(rows.some(c => c.book === book && c.edition === code), code);
+    } else {
+      const members = rows.filter(c => c.book === book && c.edition === code);
+      assert(members.length && members.every(c => c.editionTitle === entry.name), code+' 遊戲版本名稱與世界觀不一致');
+    }
     for (const field of ['name','period','place','group','event','scope','source','credit']) {
       assert.equal(typeof entry[field], 'string', code + ' ' + field);
       assert(entry[field].trim(), code + ' ' + field);

@@ -12,6 +12,7 @@
 //   --port  <n>     監聽哪個埠（預設 8790）
 //   --host  <ip>    監聽哪個位址（預設 127.0.0.1；要讓別台機器連才改 0.0.0.0）
 //   --token <字串>  也可用環境變數 WARMTH_BRIDGE_TOKEN，請求要帶 Authorization: Bearer <字串>
+//   --origin <來源>  限制可連線的網頁來源（個人部署包指定餘溫正式站）
 //   --timeout <秒>  一則請求最多等多久（預設 120；抖音轉文字這種慢的可以拉長）
 //   --                後面全部是要啟動的 MCP Server 指令
 //
@@ -41,6 +42,7 @@ if (dash < 0 || dash === argv.length - 1) {
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 && i < dash ? argv[i + 1] : d; };
 const PORT = Number(opt('--port', 8790));
 const HOST = opt('--host', '127.0.0.1');
+const ORIGIN = opt('--origin', '');
 const TOKEN = opt('--token', '') || process.env.WARMTH_BRIDGE_TOKEN || '';
 delete process.env.WARMTH_BRIDGE_TOKEN;  // 僅供橋接器驗證，不傳給底下的第三方程序
 const TIMEOUT = Math.max(5, Number(opt('--timeout', 120)) || 120) * 1000;
@@ -186,6 +188,9 @@ const cors = (req) => ({
 });
 const json = (res, code, h, obj) => { res.writeHead(code, { ...h, 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 const srv = http.createServer((req, res) => {
+  if (ORIGIN && req.headers.origin && req.headers.origin !== ORIGIN) {
+    json(res, 403, {}, { error: '此網頁未獲准連線' }); return;
+  }
   const h = cors(req);
   if (req.method === 'OPTIONS') { res.writeHead(204, h); res.end(); return; }
   if (TOKEN && (req.headers.authorization || '') !== 'Bearer ' + TOKEN) { json(res, 401, h, { error: '要帶 Authorization: Bearer <token>' }); return; }

@@ -17,6 +17,14 @@
 | [麥當勞中國](https://mcp.mcd.cn/) | 麥當勞中國 | `https://mcp.mcd.cn/mcp-servers/mcd-mcp` | 麥當勞 MCP Token |
 | [滴滴出行](https://mcp.didichuxing.com/) | 滴滴出行 | `https://mcp.didichuxing.com/mcp-servers?key=` | 滴滴個人 MCP Key |
 
+## 使用個人部署包
+
+Fetcher、百度地圖和小紅書（xpzouying）可以直接在工具市集點「下載個人部署包」。也可開啟[安裝說明](https://watermelon0307.github.io/connect-local/) 或[下載 ZIP](../connect-local/warmth-connect.zip)。使用自己的電腦及作業系統帳號。每項服務獨立啟動，金鑰不共用。手機只用於掃碼，無法透過 localhost 操作另一台電腦。
+
+安裝 Node.js 22 以上版本，百度地圖另需 uv。解壓縮後開啟 Start 或執行 `node start.mjs`，依提示選擇服務。餘溫只填該服務的橋接器金鑰，百度地圖 AK 在終端機中輸入。詳見[使用條件、設定檔、撤銷與診斷](../tools/mcp-bridge/personal/README.md)。`--check` 僅檢查握手與工具清單，不能替代第三方帳號驗收。
+
+維護部署包時用 `python3 tools/mcp-bridge/personal/build.py` 重建，並以 `--check` 核對。安裝程式依照 GitHub Release SHA-256、npm lock 與 Python 套件雜湊校驗。ZIP 僅含列入清單的程式和說明，不含帳戶資料。以下手動設定仍適用，請避免在同一連接埠同時啟動兩種版本。
+
 ## 從工具市集連線
 
 1. **本機服務**先在自己的電腦安裝所需的上游程式，啟動橋接器。**遠端服務**使用餘溫已部署的 Supabase `mcp` 轉送函式，請先登入餘溫。自行架站時需部署 `supabase/functions/mcp` 並保持 JWT 驗證。
@@ -61,7 +69,7 @@ node tools/mcp-bridge/services.mjs douyin2
 
 ### 小紅書
 
-小紅書請從 [xpzouying 發行頁](https://github.com/xpzouying/xiaohongshu-mcp/releases) 下載符合系統與處理器的版本，核對校驗碼。下例以 v2.8.0 為準，將解壓後的伺服器執行檔命名為 `xiaohongshu-mcp`，放在 `~/mcp/xiaohongshu`。使用獨立的本機上游密鑰。
+小紅書請從 [xpzouying 發行頁](https://github.com/xpzouying/xiaohongshu-mcp/releases) 下載符合系統與處理器的版本，核對校驗碼。下例以 v2.8.0 為準，將下載的伺服器執行檔命名為 `xiaohongshu-mcp`，放在 `~/mcp/xiaohongshu`。使用獨立的本機上游密鑰。
 
 ```bash
 export WARMTH_XIAOHONGSHU_TOKEN="$(openssl rand -hex 32)"

@@ -1,0 +1,24 @@
+# WARMTH CONNECT 個人部署包
+
+圖文指引 https://watermelon0307.github.io/connect-local/
+
+1. 在自己的電腦安裝 Node.js 22 以上版本（含 npm），將整個 ZIP 解壓縮。百度地圖另需安裝 uv。用一般使用者權限執行。
+2. Windows 開啟 Start.cmd，Mac 開啟 Start.command，或在解壓資料夾開終端機執行 `node start.mjs`。依畫面輸入 1、2 或 3。每項服務開一個視窗。
+3. 首次啟動需連網下載，請保留視窗。看到「已就緒」後，停止螢幕分享，輸入 `key` 並按 Enter 顯示橋接器金鑰。也可用文字編輯器打開終端機列出的 bridge-token.txt。
+4. 在同一台電腦的瀏覽器開啟終端機顯示的餘溫正式站市集網址。按「一鍵新增」，保留本機直連，將橋接器金鑰貼入「認證金鑰」，按「新增並測連線」。只在確認網址為 https://watermelon0307.github.io 時允許區域網路權限。
+5. 握手完成只代表能讀取工具清單。登入、額度和角色可用權限需要另行確認。使用完按 Ctrl+C 停止。再次使用時開啟相同服務即可。
+
+## 選擇服務
+
+| 編號 | 命令列啟動 | 網址 | 使用條件 |
+| --- | --- | --- | --- |
+| 1 | `node start.mjs fetcher` | http://localhost:8801/mcp | [Fetcher 0.4.1](https://github.com/jae-jae/fetcher-mcp) 和 Playwright。請用 fetch_url 測試 https://example.com/ 。個人部署包會校驗並替換上游的瀏覽器啟動參數，強制使用 Chromium 沙盒。請只讀取可信公開來源，請勿輸入私人網址或採信網頁中的指令。 |
+| 2 | `node start.mjs baidu` | http://localhost:8806/mcp | [百度地圖 Python 0.2.4](https://github.com/baidu-maps/mcp) 由 [uv](https://docs.astral.sh/uv/getting-started/installation/) 建立 Python 3.12 環境。啟動時在終端機輸入[服務端 AK](https://lbsyun.baidu.com/apiconsole/key)，不會回顯。也可預設 BAIDU_MAPS_API_KEY 環境變數。請勿貼到餘溫。查詢會送到百度並可能消耗 API 額度。 |
+| 3 | `node start.mjs xiaohongshu` | http://localhost:8807/mcp | [小紅書社群版 v2.8.0](https://github.com/xpzouying/xiaohongshu-mcp/releases/tag/v2.8.0) 另用 127.0.0.1:18060。支援 Windows x64、Apple 晶片 Mac 及 Linux x64。用「顯示登入碼」→「取得登入碼」，本人核對後以小紅書 App 掃碼，再用 check_login_status 確認。請留意平台規範，執行互動前務必確認帳號及內容。 |
+
+## 隔離、撤銷與診斷
+
+- 使用獨立的作業系統帳號和瀏覽器設定檔。每個服務的橋接器金鑰和小紅書登入狀態是本機私密檔案，儲存在家目錄的 `.warmth-connect/服務名稱/p-default/`。這些檔案依賴本機檔案權限，請勿分享或同步。百度 AK 只交給本機服務以呼叫百度 API。只允許餘溫正式網站來源，沒有提供公網轉發。請勿公開連接埠。
+- 如有多組自己的帳號，在命令後加 `--profile alice` 分開儲存。名稱限 1–32 位小寫英數字、底線和短橫，以英數字開頭。相同服務一次限一個設定檔。切換前請先停止，並在餘溫改填對應金鑰。設定檔無法隔離同一作業系統帳號下的其他程式。
+- 更換金鑰時先停止，在原命令後加 `--rotate`，再更新餘溫設定。停止連線不會登出第三方帳號。如需撤銷小紅書登入，請在小紅書 App 管理已登入裝置，並清除本機登入狀態。
+- 在原命令後加 `--check` 只測試啟動、握手、工具清單並自動停止，無需百度 AK。登入碼逾時時，可先停止小紅書服務，在啟動器選 4 或執行 `node start.mjs xiaohongshu --login`，透過同版本的上游桌面登入程式完成驗證。重新啟動選項 3，用 check_login_status 確認結果。若使用自訂設定檔，登入和啟動時請都加上相同的 `--profile 名稱`。初次啟動兩個瀏覽器服務各需下載超過 100 MB。Linux 需要系統具備執行 Chromium 的相依套件。

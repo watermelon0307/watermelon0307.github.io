@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>個人部署包 · 餘溫萬物互聯</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:radial-gradient(ellipse at 85% 8%,#dbf5ff 0,transparent 45%),linear-gradient(122deg,#f6faff,#eaf1ff 72%,#f4faff);color:#183459;font:16px/1.75 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}
+main {width:min(1060px,92%);margin:auto;padding:26px 0 54px}
+nav,header,.row {display:flex;align-items:center;justify-content:space-between;gap:14px}
+nav {font-size:14px;padding:0 4px 25px}
+.brand {display:inline-flex;align-items:center;gap:9px;font-size:13px;font-weight:800;letter-spacing:.09em}
+.brand svg {width:32px;height:32px}
+a {color:#1559bc;text-underline-offset:4px}
+a:hover {color:#003780}
+a:focus-visible,summary:focus-visible {outline:3px solid #136acf;outline-offset:4px}
+header,article,section {background:#ffffffdf;border:1px solid #fff;border-radius:24px;box-shadow:0 12px 36px #23558c0c}
+header {padding:36px 44px;background:linear-gradient(108deg,#ffffffef,#f6faffb0);overflow:hidden}
+.art {width:30%;max-width:285px;flex-shrink:0}
+small {color:#416590;font-size:13px;letter-spacing:.08em;font-weight:650}
+h1,h2,h3,p {margin:0}
+h1 {font-size:clamp(32px,4.2vw,46px);line-height:1.24;letter-spacing:.015em;margin:7px 0 12px}
+p,li {color:#405b78}
+header p {max-width:575px}
+.button {display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:13px 22px;font-weight:700;border-radius:15px;text-decoration:none;color:white;background:linear-gradient(110deg,#1b66df,#1860c9);box-shadow:0 7px 20px #1858c82a;margin:22px 0 8px}
+.button:hover {background:#144caa;color:white}
+.sub {font-size:14px}
+h2 {font-size:22px;line-height:1.4;margin:30px 0 15px}
+section {padding:22px 28px}
+section h2 {margin:0 0 10px}
+ol {margin:0;padding-left:1.45em}
+li+li {margin-top:9px}
+li::marker {color:#155fcc;font-weight:bold}
+code {font-size:.93em;overflow-wrap:anywhere;background:#edf4ff;padding:2px 6px;border-radius:6px;color:#154c91}
+.cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 20px}
+article {display:flex;flex-direction:column;gap:12px;padding:22px;scroll-margin-top:30px}
+article:target {outline:2px solid #427be4;box-shadow:0 8px 32px #4483eb30}
+article h3 {font-size:19px}
+article p {font-size:15px;flex:1}
+article small {font-size:12px}
+.row {gap:6px;flex-wrap:wrap}
+.number {font-size:17px;text-align:center;background:#e1efff;color:#1355b9;width:33px;height:33px;border-radius:11px;line-height:33px;font-weight:750}
+article a {font-size:14px}
+.next {display:block;text-decoration:none;text-align:center;background:#e9f2ff;padding:10px;border-radius:12px;font-weight:700}
+.next:hover {background:#daeaff}
+details {border-top:1px solid #dce7f5;padding:12px 0}
+summary {cursor:pointer;font-weight:650}
+details p {font-size:15px;margin-top:10px}
+.faq {padding:0 8px}
+@media(max-width:800px) {
+  header {padding:25px}
+  .art {display:none}
+  .cards {grid-template-columns:1fr}
+  section,article {padding:20px}
+  nav {padding-bottom:16px}
+  .brand {font-size:11px;letter-spacing:.04em}
+  .button {width:100%}
+}
+</style>
+</head>
+<body>
+<main>
+<nav><span class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="12" fill="#256bd9"/><path d="M7 18h5l3-8 5 16 4-11 2 3h3" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/></svg>WARMTH CONNECT</span><a href="../os/Connect.html#market">回工具市集</a></nav>
+<header>
+<div>
+<small>餘溫萬物互聯　/　個人部署</small>
+<h1>在自己的電腦連接工具</h1>
+<p>一個安裝包，三項服務。選擇要用的工具，讓這台電腦上的餘溫直接連線。每個服務都有自己的金鑰，隨時可以關閉。</p>
+<a class="button" href="warmth-connect.zip" download><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下載個人部署包 · ZIP</a>
+<p class="sub">電腦需先安裝 <a href="https://nodejs.org/zh-tw/download">Node.js 22 以上版本</a>。初次啟動會下載所選服務的依賴。</p>
+</div>
+<svg class="art" viewBox="0 0 300 226" fill="none" aria-hidden="true">
+<defs>
+<linearGradient id="blue" x1="0" y1="0" x2=".7" y2=".9"><stop stop-color="#67caff"/><stop offset="1" stop-color="#2467d7"/></linearGradient>
+<linearGradient id="card" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#e2f2ff"/></linearGradient>
+</defs>
+<g stroke="#c7ddfc"><circle cx="150" cy="114" r="108"/><circle cx="150" cy="114" r="81" stroke-dasharray="3 6"/></g>
+<path d="M52 56h45l53 58 70-53h29M150 116v76h72" stroke="#80b8f2" stroke-width="3" stroke-dasharray="5 6" stroke-linecap="round"/>
+<g fill="url(#card)" stroke="#b7d7fa"><rect x="15" y="22" width="67" height="67" rx="21"/><rect x="218" y="27" width="67" height="67" rx="21"/><rect x="196" y="151" width="67" height="67" rx="21"/></g>
+<rect fill="url(#blue)" x="98" y="62" width="104" height="104" rx="32" stroke="#fff" stroke-width="3"/>
+<g stroke-linecap="round" stroke-linejoin="round">
+<path d="M119 115h14l8-23 14 44 11-32 5 11h10" stroke="white" stroke-width="6"/>
+<g stroke="#3376ce" stroke-width="2.6">
+<circle cx="48" cy="55" r="17"/><ellipse cx="48" cy="55" rx="7" ry="17"/><path d="M31 55h34M251 79q-14-14-14-22a14 14 0 0 1 28 0q0 8-14 22Z"/><circle cx="251" cy="57" r="5"/>
+<path d="M215 169h24a5 5 0 0 1 5 5v22h-24q-5 0-5-5zM222 169v27m7-18h8m-8 7h6"/>
+</g></g></svg>
+</header>
+<h2>1　解壓縮，開啟啟動器</h2>
+<section>
+<p>Windows 開啟 <code>Start.cmd</code>，Mac 開啟 <code>Start.command</code>。各平台（含 Linux）都可在解壓資料夾執行 <code>node start.mjs</code>。</p>
+</section>
+<h2>2　輸入服務編號，按 Enter</h2>
+<div class="cards">
+<article id="fetcher">
+<div class="row"><span class="number">1</span><small>localhost · 8801</small></div>
+<h3>Fetcher 網頁閱讀</h3>
+<p>自動安裝 Chromium。可擷取一個或多個公開網頁的文字，不需帳號。部署包會啟用瀏覽器沙盒。請只打開可信的公開網址。</p>
+<a href="https://github.com/jae-jae/fetcher-mcp">查看 Fetcher 原始碼</a>
+<a class="next" href="../os/Connect.html#market/fetcher">前往餘溫設定 Fetcher →</a>
+</article>
+<article id="baidu">
+<div class="row"><span class="number">2</span><small>localhost · 8806</small></div>
+<h3>百度地圖</h3>
+<p>另需安裝 <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>。在啟動視窗輸入自己的<a href="https://lbsyun.baidu.com/apiconsole/key">服務端 AK</a>，輸入時不顯示。地圖查詢會交給百度，可能消耗 API 額度。</p>
+<a href="https://github.com/baidu-maps/mcp">查看百度地圖原始碼</a>
+<a class="next" href="../os/Connect.html#market/baidu">前往餘溫設定百度地圖 →</a>
+</article>
+<article id="xiaohongshu">
+<div class="row"><span class="number">3</span><small>localhost · 8807</small></div>
+<h3>小紅書</h3>
+<p>支援 Windows x64、Apple 晶片 Mac 與 Linux x64。連線後在工具清單按「顯示登入碼」→「取得登入碼」，確認後用自己的小紅書 App 掃碼。</p>
+<a href="https://github.com/xpzouying/xiaohongshu-mcp">查看小紅書社群專案</a>
+<a class="next" href="../os/Connect.html#market/xiaohongshu">前往餘溫設定小紅書 →</a>
+</article>
+</div>
+<section>
+<h2>3　把橋接器金鑰貼到餘溫</h2>
+<ol>
+<li>等視窗顯示「已就緒」，停止螢幕分享後輸入 <code>key</code> 並按 Enter，複製金鑰。也可以開啟視窗列出的 <code>bridge-token.txt</code>。</li>
+<li>在同一台電腦按上方對應的「前往餘溫設定」，選「一鍵新增」。保留本機直連，把金鑰貼入「認證金鑰」，再按「新增並測連線」。百度地圖的 AK 只在啟動視窗輸入。</li>
+<li>若瀏覽器詢問區域網路權限，請先核對餘溫網址。連線成功表示已取得工具清單。請另外檢查小紅書登入狀態或百度地圖查詢結果。</li>
+</ol>
+</section>
+<div class="faq">
+<h2>常見問題</h2>
+<details><summary>如何同時啟動服務、停止或重新連線？</summary><p>每項服務開一個啟動視窗，使用期間保持開啟。按 Ctrl+C 停止該服務，下次重新啟動即可沿用金鑰。同一服務一次只能開一份。手機不能直接使用電腦的 localhost，請勿把連接埠公開到網際網路。</p></details>
+<details><summary>如何保護帳號與金鑰？</summary><p>在自己的作業系統帳號和瀏覽器設定檔內使用。登入狀態與金鑰放在使用者家目錄的 <code>.warmth-connect</code>，受檔案權限保護。不要同步或分享該資料夾。若金鑰外洩，停止後用 <code>node start.mjs fetcher --rotate</code> 更換，其他服務將 fetcher 換為 baidu 或 xiaohongshu，並更新餘溫設定。</p></details>
+<details><summary>小紅書登入碼沒有出現？</summary><p>請先在本機確認能正常開啟小紅書，依平台要求完成驗證，然後重新取得登入碼。若逾時，請先停止服務，重開啟動器選 <b>4</b>，使用上游桌面登入程式完成驗證。再選 <b>3</b> 啟動服務，用 <code>check_login_status</code> 確認是否已登入。切勿分享登入碼。這是第三方社群整合，操作前請核對帳號、內容與平台規範。</p></details>
+</div>
+</main>
+</body>
+</html>

@@ -52,6 +52,11 @@ try {
   });
   await page.goto(origin + '/os/Connect.html#market');
   await $('#mk-mcd-mcp').waitFor();
+  for (const id of ['fetcher', 'baidu', 'xiaohongshu']) {
+    assert.equal(await $('#mk-' + id + ' .cn-kit a[download]').getAttribute('href'), '../connect-local/warmth-connect.zip');
+    assert.equal(await $('#mk-' + id + ' .cn-kit a[target]').getAttribute('href'), '../connect-local/#' + id);
+  }
+  assert.equal(await $('#mk-xhs .cn-kit').count(), 0);
   assert.equal(await $('#mk-cline a[download]').getAttribute('href'), 'cline.example.json');
   assert.equal(await $('#mk-cline [data-a=mk-add]').count(), 0);
   assert.equal(Object.keys(config).length, 10);
@@ -71,6 +76,10 @@ try {
       assert.equal(await $('#mk-' + id + ' a').first().getAttribute('href'), SERVICES[k].repo);
     }
     await click('#mk-' + id + ' [data-a=mk-add]');
+    if (['fetcher', 'baidu', 'xiaohongshu'].includes(id)) {
+      assert.equal(await $('#cnsf .cn-kit a[download]').count(), 1);
+      assert.match(await $('#cnsf').innerText(), /已就緒/);
+    }
     const field = n => $('#cnsf [name=' + n + ']');
     assert.equal(await field('url').inputValue(), entry.url.replace('YOUR_API_KEY', ''));
     assert.equal(await field('via').inputValue(), SERVICES[k] ? 'direct' : 'relay');
