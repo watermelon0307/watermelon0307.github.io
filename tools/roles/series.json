@@ -2412,5 +2412,45 @@
       "tbs216.jpg": "TBS 第二季第 16 集"
     },
     "imageCredit": "頭像採 TBS 第二季分集劇照"
+  },
+  "knw": {
+    "title": "你的名字",
+    "en": "Your Name.",
+    "author": "新海誠",
+    "credit": "新海誠原作、編劇及導演的動畫電影",
+    "dialogues": true,
+    "count": 2,
+    "world": "urban",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "taki",
+      "mitsuha"
+    ],
+    "profiles": {
+      "taki": {
+        "cast": "神木隆之介"
+      },
+      "mitsuha": {
+        "cast": "上白石萌音"
+      }
+    },
+    "ageNotes": {
+      "taki": "作品條目列 2016 年的瀧為 17 歲，當時高二",
+      "mitsuha": "作品條目列 2013 年的三葉為 17 歲，當時高二"
+    },
+    "portraitFocus": {
+      "taki": 20,
+      "mitsuha": 49
+    },
+    "sources": {
+      "taki": "https://media.eiga.com/images/movie/83796/photo/6baf8c31a7c186c4/640.jpg",
+      "mitsuha": "https://media.eiga.com/images/movie/83796/photo/f0136ae924ddde05/640.jpg"
+    },
+    "labels": {
+      "taki": "映画.com 電影劇照・瀧看手機",
+      "mitsuha": "映画.com 電影劇照・三葉照鏡子"
+    },
+    "imageCredit": "頭像採映画.com 刊載的電影劇照，按畫面中的外貌區分。年齡說明取自作品條目"
   }
 }

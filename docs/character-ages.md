@@ -1,10 +1,15 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 268 人。61 張卡列單一歲數，125 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 270 人。61 張卡列單一歲數，127 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [你的名字](https://watermelon0307.github.io/roles/?work=knw) · 2 位
+
+- **補充說明**　[立花瀧](https://watermelon0307.github.io/roles/?work=knw#official_knw_taki)　作品條目列 2016 年的瀧為 17 歲，當時高二
+- **補充說明**　[宮水三葉](https://watermelon0307.github.io/roles/?work=knw#official_knw_mitsuha)　作品條目列 2013 年的三葉為 17 歲，當時高二
 
 ## [K-ON！輕音部](https://watermelon0307.github.io/roles/?work=keion) · 5 位
 

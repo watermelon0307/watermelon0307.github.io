@@ -1093,3 +1093,14 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 田井中律 | /avatars/keion-ritsu.jpg | [TBS 第二季第 18 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story218/story_img.jpg) |
 | 琴吹紬 | /avatars/keion-mugi.jpg | [TBS 第二季第 14 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story214/story_img.jpg) |
 | 中野梓 | /avatars/keion-azusa.jpg | [TBS 第二季第 16 集](https://www.tbs.co.jp/anime/k-on/k-on_tv/story/images/story216/story_img.jpg) |
+
+## 你的名字｜動畫電影《君の名は。》
+
+[電影官網](https://www.kiminona.com/)及 [CoMix Wave Films 作品介紹](https://www.cwfilms.jp/products/article/kiminona.html)列出兩人的生活背景、原作及配音。卡片以影片中兩人在山頂黃昏相遇、交還組紐後為止。[日文作品條目](https://ja.wikipedia.org/wiki/君の名は。)和[中文作品條目](https://zh.wikipedia.org/wiki/你的名字。)記載瀧於 2016 年、三葉於 2013 年各自高二時 17 歲。官網介紹只確認兩人是高中生，這裡保留年份及二手資料標記，不採有疑義的生日。心理、口吻及互動分析是非官方詮釋。
+
+[映画.com 圖集](https://eiga.com/movie/83796/)收錄的電影劇照依畫面中人物的外貌選取，未裁切原檔。© 2016「君の名は。」製作委員会。圖片不適用專案授權，尚未核實另行散布的權利。
+
+| 人物 | 檔案 | 電影劇照 |
+|---|---|---|
+| 立花瀧 | /avatars/knw-taki.jpg | [映画.com 電影劇照・瀧看手機](https://media.eiga.com/images/movie/83796/photo/6baf8c31a7c186c4/640.jpg) |
+| 宮水三葉 | /avatars/knw-mitsuha.jpg | [映画.com 電影劇照・三葉照鏡子](https://media.eiga.com/images/movie/83796/photo/f0136ae924ddde05/640.jpg) |

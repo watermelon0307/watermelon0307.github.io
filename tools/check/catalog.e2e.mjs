@@ -337,6 +337,8 @@ try {
       ['official_hgsn_hikaru','忌堂光','以高二學生的外貌生活，約半年前回村，實際存在時間未明'],
       ['official_keion_yui','平澤唯','高三畢業典禮時約 18 歲（依學年與生日推算）'],
       ['official_keion_azusa','中野梓','學姊畢業時為高二，約 17 歲（依學年與生日推算）'],
+      ['official_knw_taki','立花瀧','作品條目列 2016 年的瀧為 17 歲，當時高二'],
+      ['official_knw_mitsuha','宮水三葉','作品條目列 2013 年的三葉為 17 歲，當時高二'],
       ['official_kavatar_yexiu','葉修','原著開篇 25 歲，本卡取動畫第八賽季退役後'],
       ['official_foxmatch_honghong','塗山紅紅','人物條目列 600 歲以上，未標明月紅篇回憶當時的歲數'],
       ['official_mdzs_wangji','藍忘機','6 歲時母親離世，完結篇的歲數未明'],
@@ -445,7 +447,7 @@ try {
       }
       assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
       assert.equal(await page.locator('.card').count(),group.length);
-      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion'].includes(book)) {
+      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw'].includes(book)) {
         await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
         await shot('world-'+book);
       }
@@ -565,7 +567,13 @@ try {
         }
         if (name==='三鷹朝') assert.match(excerpt,/漫畫第二部・校園篇，水族館之行以前/);
       }
-      if (['jjk','aot','csm'].includes(book)) {
+      if (book === 'knw') {
+        assert.match(excerpt,/動畫電影[\s\S]*山頂黃昏/);
+        assert.doesNotMatch(excerpt,/掌心|避難成功|須賀神社|求職|階梯上|成年後/);
+        if (name==='立花瀧') assert.match(background,/義大利餐廳[\s\S]*飛驒[\s\S]*名冊[\s\S]*山頂[\s\S]*組紐/);
+        if (name==='宮水三葉') assert.match(background,/一葉[\s\S]*東京[\s\S]*電車[\s\S]*剪短[\s\S]*黃昏/);
+      }
+      if (['jjk','aot','csm','knw'].includes(book)) {
         assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
         assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
         if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
@@ -625,13 +633,13 @@ try {
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
     const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯']]);
-    for (const [book,count] of [['aot',8],['csm',10]]) {
+    for (const [book,count] of [['aot',8],['csm',10],['knw',2]]) {
       const entries = list.filter(c=>c.book===book);
       assert.equal(entries.length,count);
       for (const c of entries) {
         await page.goto(origin+'/roles/?work='+book+'&type=anime&read=story#'+c.id);
         await checkExcerpt(c.name,c.title);
-        if (['萊納','亞妮','電次','三鷹朝'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+        if (['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
         await everything.click();
         await view(c.name);
         const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});
