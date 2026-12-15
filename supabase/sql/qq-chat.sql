@@ -10,7 +10,7 @@ revoke all on public.warmth_qq_ai_calls from public, anon, authenticated;
 create or replace function public.warmth_qq_ai_slot(p_id text)
 returns text language plpgsql security definer set search_path = '' as $$
 declare
-  daily_limit constant integer := 100;
+  daily_limit constant integer := 200;
   today date := (now() at time zone 'Asia/Taipei')::date;
 begin
   if p_id is null or p_id !~ '^[0-9a-f]{64}$' then raise exception 'invalid request'; end if;

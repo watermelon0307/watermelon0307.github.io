@@ -205,7 +205,7 @@ function deliveryNote(item){
   return ' · '+(type[item.reason]||item.reason.replace(/^http-(\d+)-/,'HTTP $1 · QQ '));
 }
 function updateGroup(data){
-  $('chatService').textContent=data.chat?'餘溫文字模型 · 私聊與群聊共用每日 100 次，台北時間午夜重置。':'尚未配置 QQ 專用文字模型。';
+  $('chatService').textContent=data.chat?'餘溫文字模型 · 私聊與群聊共用每日 200 次，台北時間午夜重置。':'尚未配置 QQ 專用文字模型。';
   $('welcome').checked=!!data.welcome;
   $('cards').checked=data.cards!==false;
   const mask=data.link?.intents;
