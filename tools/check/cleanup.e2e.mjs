@@ -109,6 +109,7 @@ try {
   await page.evaluate(()=>WarmthOS.nav('Group.html'));
   const windowFrame=page.locator('.wos-win.top.ready iframe[src*="Group.html"]');
   await windowFrame.waitFor();
+  await page.waitForFunction(()=>!document.querySelector('.wos-moving'));
   const frame=await (await windowFrame.elementHandle()).contentFrame();
   await frame.waitForFunction(()=>window.GR?.S.groups.some(g=>g.id==='c_fixture'));
   await frame.evaluate(()=>GR.openGroup('c_fixture'));
@@ -125,13 +126,30 @@ try {
   await frame.locator('#gmsgs').focus();
   await page.keyboard.press('Home');
   await frame.waitForFunction(()=>document.querySelector('#gmsgs').scrollTop===0);
-  await earlier.click();
-  await frame.waitForFunction(()=>GR.S.msgs.length===200 && document.querySelector('.g-batch[data-empty]'));
+  // 第一頁用鍵盤，第二頁用點擊。分開驗證取得訊息與畫面外的批次卸載。
+  async function checkPage(count) {
+    try {
+      await frame.waitForFunction(n=>GR.S.msgs.length===n,count);
+      await frame.waitForFunction(()=>document.querySelector('#gmsgs .g-batch[data-empty]'));
+    } catch (error) {
+      console.error('群聊分頁',await frame.evaluate(()=>{
+        const box=document.getElementById('gmsgs');
+        return {messages:GR.S.msgs.length, batches:box?.querySelectorAll('.g-batch').length,
+          detached:box?.querySelectorAll('.g-batch[data-empty]').length,
+          height:box?.clientHeight, scrollHeight:box?.scrollHeight, scrollTop:box?.scrollTop,
+          visible:document.visibilityState, loading:box?.querySelector('[data-g="earlier"]')?.disabled};
+      }));
+      throw error;
+    }
+  }
+  await earlier.press('Enter');
+  await checkPage(200);
   await frame.locator('#gmsgs').focus();
   await page.keyboard.press('Home');
   await frame.waitForFunction(()=>document.querySelector('#gmsgs').scrollTop===0);
   await earlier.click();
-  await frame.waitForFunction(()=>GR.S.msgs.length===245 && !document.querySelector('[data-g="earlier"]'));
+  await checkPage(245);
+  assert.equal(await earlier.count(),0);
   assert.deepEqual(await frame.evaluate(()=>[...new Set(GR.S.msgs.map(m=>m.id))]),Array.from({length:245},(_,i)=>'m_test'+i));
   await frame.evaluate(()=>GR.findRow('m_test0').scrollIntoView());
   const bubble=frame.locator('.g-bub[data-mid="m_test0"]');
@@ -261,7 +279,10 @@ try {
   assert.ok(!('memories' in exported.draft));
   await page.evaluate(()=>WarmthOS.nav('Settings.dc.html#device'));
   const settings=page.frameLocator('.wos-win.top.ready iframe[src*="Settings.dc.html"]');
-  await settings.locator('[data-wos="recovery"]').click();
+  const recovery=settings.locator('[data-wos="recovery"]');
+  await recovery.waitFor();
+  await page.waitForFunction(()=>!document.querySelector('.wos-moving'));
+  await recovery.click();
   await settings.getByRole('button',{name:'開啟主題草稿'}).click();
   await page.waitForFunction(()=>window.__warmthThemeStudio?.draft);
   await page.evaluate(()=>{location.hash='#/me'});
