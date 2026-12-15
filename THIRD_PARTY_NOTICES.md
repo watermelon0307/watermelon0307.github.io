@@ -995,3 +995,17 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 - 《鬼滅之刃》依[無限城篇人物介紹](https://kimetsu.com/anime/mugenjyohen_movie/character/)、[日文作品條目](https://ja.wikipedia.org/wiki/鬼滅の刃)及[人物索引](https://zh.wikipedia.org/wiki/鬼滅之刃角色列表)。鬼舞辻無慘生於平安時代，黑死牟與猗窩座分別生於戰國及江戶時代。童磨約 20 歲與墮姬 13 歲均指人類時期。妓夫太郎依兄妹一同變成鬼及上弦百餘年未更迭的記載說明。獪岳的「兄弟子」說明入門先後，無法由此得出歲數。
 - 《黑執事》參照[寄宿學校篇](https://www.kuroshitsuji.tv/character/)、[綠之魔女篇](https://www.kuroshitsuji.tv/emeraldwitch/character/)及[日文人物條目](https://ja.wikipedia.org/wiki/黒執事の登場人物)。格雷爾與葬儀屋的經歷只用來標示時期，賽巴斯欽的外貌無法證實年齡。斯內克的生日依[中文人物條目](https://zh.wikipedia.org/wiki/黑執事角色列表)所引漫畫第 206 話，未直接查對該話原頁。按 1871 年 3 月 15 日出生計算，1889 年生日前 17 歲，生日後 18 歲。舊卡採莊園時期，未指定月份。
 - 這些補充僅供閱讀。設定集保留舊卡節錄，圖鑑及[按作品排列的年齡表](docs/character-ages.md)另列說明。
+
+## BanG Dream! MyGO!!!!!｜電視動畫
+
+角色經歷整理至電視動畫第 12 集演出。參考[嗶哩嗶哩節目頁](https://www.bilibili.com/bangumi/media/md23679123)、[分集資料](https://api.bilibili.com/pgc/view/web/season?season_id=73077)、[五位配音者訪談](https://www.lisani.jp/0000226804/)、[人物資料彙整](https://ja.wikipedia.org/wiki/BanG_Dream!の登場人物)與[電視動畫分集條目](https://zh.wikipedia.org/wiki/BanG_Dream!_It's_MyGO!!!!!)。學年用來推算常見年齡範圍。生日、身高等參照人物條目。心理解讀、第一人稱自介、語氣例句、互動界線為二創，沒有另編短篇。
+
+畫面來源為上述平台分集封面及[電ファミニコゲーマー報導](https://news.denfaminicogamer.jp/kikakuthetower/230817b)。保留原圖與標記，顯示時以 CSS 定位。作品及圖像權利歸 BanG Dream! Project、動畫製作委員會等原權利人。公開轉載許可尚未確認。
+
+| 人物 | 檔案 | 動畫畫面 |
+|---|---|---|
+| 高松燈 | /avatars/mygo-tomori.jpg | [嗶哩嗶哩第 7 集封面](https://i0.hdslb.com/bfs/archive/2da3b81c75f4c5aee4c369002c0dddc344917225.jpg) |
+| 千早愛音 | /avatars/mygo-anon.png | [電ファミニコゲーマー・千早愛音](https://news.denfaminicogamer.jp/wp-content/uploads/2023/08/image6-25.png) |
+| 要樂奈 | /avatars/mygo-rana.jpg | [嗶哩嗶哩第 6 集封面](https://i0.hdslb.com/bfs/archive/ef4e055b303d648c8c8a92cc1ba9c1f2f98d52e0.jpg) |
+| 長崎爽世 | /avatars/mygo-soyo.jpg | [嗶哩嗶哩第 2 集封面](https://i0.hdslb.com/bfs/archive/83aa6c3e278f8ba7a3cf17fd0ef9a244719083bd.jpg) |
+| 椎名立希 | /avatars/mygo-taki.jpg | [嗶哩嗶哩第 9 集封面](https://i0.hdslb.com/bfs/archive/1986ce791f838ba697d7edcbc831de57753107a7.jpg) |

@@ -2025,5 +2025,82 @@
       "yuri": 32
     },
     "imageCredit": "資料範圍至動畫第一季第 25 集，各人只知道自己在劇中接觸的資訊。頭像採動畫官網各集劇照，日語配音依動畫製作名單"
+  },
+  "mygo": {
+    "title": "BanG Dream! MyGO!!!!!",
+    "en": "BanG Dream! It's MyGO!!!!!",
+    "author": "武士道",
+    "credit": "武士道企劃",
+    "count": 5,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "tomori",
+      "anon",
+      "rana",
+      "soyo",
+      "taki"
+    ],
+    "profiles": {
+      "tomori": {
+        "birthday": "11-22",
+        "height": "155 公分",
+        "cast": "羊宮妃那"
+      },
+      "anon": {
+        "birthday": "09-08",
+        "height": "160 公分",
+        "cast": "立石凛"
+      },
+      "rana": {
+        "birthday": "02-22",
+        "height": "150 公分",
+        "cast": "青木陽菜"
+      },
+      "soyo": {
+        "birthday": "05-27",
+        "height": "162 公分",
+        "cast": "小日向美香"
+      },
+      "taki": {
+        "birthday": "08-09",
+        "height": "156 公分",
+        "cast": "林鼓子"
+      }
+    },
+    "ageNotes": {
+      "tomori": "羽丘女子學園高一，依學年推算約 15 至 16 歲",
+      "anon": "羽丘女子學園高一，依學年推算約 15 至 16 歲",
+      "rana": "花咲川女子學園國三，依學年推算約 14 至 15 歲",
+      "soyo": "月之森女子學園高一，依學年推算約 15 至 16 歲",
+      "taki": "花咲川女子學園高一，依學年推算約 15 至 16 歲"
+    },
+    "portraitFocus": {
+      "tomori": 74,
+      "anon": 44,
+      "rana": 65,
+      "soyo": 47,
+      "taki": 99
+    },
+    "sources": {
+      "ep7.jpg": "https://i0.hdslb.com/bfs/archive/2da3b81c75f4c5aee4c369002c0dddc344917225.jpg",
+      "image6-25.png": "https://news.denfaminicogamer.jp/wp-content/uploads/2023/08/image6-25.png",
+      "ep6.jpg": "https://i0.hdslb.com/bfs/archive/ef4e055b303d648c8c8a92cc1ba9c1f2f98d52e0.jpg",
+      "ep2.jpg": "https://i0.hdslb.com/bfs/archive/83aa6c3e278f8ba7a3cf17fd0ef9a244719083bd.jpg",
+      "ep9.jpg": "https://i0.hdslb.com/bfs/archive/1986ce791f838ba697d7edcbc831de57753107a7.jpg"
+    },
+    "labels": {
+      "ep7.jpg": "嗶哩嗶哩第 7 集封面",
+      "image6-25.png": "電ファミニコゲーマー・千早愛音",
+      "ep6.jpg": "嗶哩嗶哩第 6 集封面",
+      "ep2.jpg": "嗶哩嗶哩第 2 集封面",
+      "ep9.jpg": "嗶哩嗶哩第 9 集封面"
+    },
+    "imageFormats": {
+      "anon": "png"
+    },
+    "imageCredit": "以電視動畫第 12 集演出結束時為準。頭像採嗶哩嗶哩分集封面與《電ファミニコゲーマー》刊載的動畫畫面"
   }
 }

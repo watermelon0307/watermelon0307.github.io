@@ -1,10 +1,18 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 246 人。61 張卡列單一歲數，87 張有約數、時期、學年或外貌說明，98 張待核對。
+圖鑑共 251 人。61 張卡列單一歲數，92 張有約數、時期、學年或外貌說明，98 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [BanG Dream! MyGO!!!!!](https://watermelon0307.github.io/roles/?work=mygo) · 5 位
+
+- **補充說明**　[高松燈](https://watermelon0307.github.io/roles/?work=mygo#official_mygo_tomori)　羽丘女子學園高一，依學年推算約 15 至 16 歲
+- **補充說明**　[千早愛音](https://watermelon0307.github.io/roles/?work=mygo#official_mygo_anon)　羽丘女子學園高一，依學年推算約 15 至 16 歲
+- **補充說明**　[要樂奈](https://watermelon0307.github.io/roles/?work=mygo#official_mygo_rana)　花咲川女子學園國三，依學年推算約 14 至 15 歲
+- **補充說明**　[長崎爽世](https://watermelon0307.github.io/roles/?work=mygo#official_mygo_soyo)　月之森女子學園高一，依學年推算約 15 至 16 歲
+- **補充說明**　[椎名立希](https://watermelon0307.github.io/roles/?work=mygo#official_mygo_taki)　花咲川女子學園高一，依學年推算約 15 至 16 歲
 
 ## [SPY×FAMILY 間諜過家家](https://watermelon0307.github.io/roles/?work=spy) · 7 位
 
