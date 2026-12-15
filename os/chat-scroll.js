@@ -469,7 +469,7 @@
     root.addEventListener('scrollend',e=>{ if (e.target?.id==='msglist') capture(); },true);
     document.addEventListener('wos:hidden',capture);
     window.addEventListener('pagehide',capture);
-    return {enter,cancel,latest,release,active:()=>!!pending};
+    return {capture,enter,cancel,latest,release,active:()=>!!pending};
   }
 
 
@@ -647,6 +647,7 @@
     // 其他功能要捲到某一則（搜尋結果跳到那則訊息）時先叫 release()，免得被拉回最新
     W.chatScroll = {...S,
       force() { reading.latest(); S.force(); },
+      capture:reading.capture,
       release:reading.release
     };
     sync();

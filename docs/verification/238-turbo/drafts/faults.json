@@ -1,0 +1,161 @@
+{
+  "baseline": "bb672d1b34c1a529256d8e5d7862165839962303",
+  "chromium": "156.0.8078.79",
+  "viewport": [
+    390,
+    844
+  ],
+  "scenario": "Isolated Chromium. Force Page.crash after the final input, then reload the original tab. Direct conversation UI and group draft storage. Storage opt-in only in local=true cases. No browser shutdown, OS reboot or disk power loss.",
+  "commands": [
+    "ROOM_CASE=tab",
+    "ROOM_CASE=local"
+  ],
+  "run": "node tools/perf-test/chat-recovery.e2e.mjs",
+  "baselineFlag": "ROOM_BASELINE=1",
+  "firstTrial": {
+    "before": [
+      {
+        "local": false,
+        "crashObservedMs": 110,
+        "latest": false,
+        "prior": true,
+        "consistent": true,
+        "localCopies": 0,
+        "groupLatest": false,
+        "groupPrior": true
+      },
+      {
+        "local": true,
+        "crashObservedMs": 120,
+        "latest": true,
+        "prior": false,
+        "consistent": true,
+        "localCopies": 1,
+        "groupLatest": true,
+        "groupPrior": false
+      }
+    ],
+    "after": [
+      {
+        "local": false,
+        "crashObservedMs": 72,
+        "latest": true,
+        "prior": false,
+        "consistent": true,
+        "localCopies": 0,
+        "groupLatest": true,
+        "groupPrior": false
+      },
+      {
+        "local": true,
+        "crashObservedMs": 105,
+        "latest": true,
+        "prior": false,
+        "consistent": true,
+        "localCopies": 1,
+        "groupLatest": true,
+        "groupPrior": false
+      }
+    ]
+  },
+  "repeat": {
+    "before": [
+      {
+        "local": false,
+        "crashObservedMs": 219,
+        "latest": false,
+        "prior": true,
+        "consistent": true,
+        "localCopies": 0,
+        "groupLatest": false,
+        "groupPrior": true
+      },
+      {
+        "local": true,
+        "crashObservedMs": 250,
+        "latest": true,
+        "prior": false,
+        "consistent": true,
+        "localCopies": 1,
+        "groupLatest": true,
+        "groupPrior": false
+      }
+    ],
+    "after": [
+      {
+        "local": false,
+        "crashObservedMs": 293,
+        "latest": true,
+        "prior": false,
+        "consistent": true,
+        "localCopies": 0,
+        "groupLatest": true,
+        "groupPrior": false
+      },
+      {
+        "local": true,
+        "crashObservedMs": 203,
+        "latest": true,
+        "prior": false,
+        "consistent": true,
+        "localCopies": 1,
+        "groupLatest": true,
+        "groupPrior": false
+      }
+    ]
+  },
+  "primary": [
+    {
+      "local": false,
+      "crashObservedMs": 74,
+      "latest": true,
+      "prior": false,
+      "consistent": true,
+      "localCopies": 0,
+      "groupLatest": true,
+      "groupPrior": false
+    },
+    {
+      "local": true,
+      "crashObservedMs": 78,
+      "latest": true,
+      "prior": false,
+      "consistent": true,
+      "localCopies": 1,
+      "groupLatest": true,
+      "groupPrior": false
+    }
+  ],
+  "combined": [
+    {
+      "local": false,
+      "crashObservedMs": 616,
+      "latest": true,
+      "prior": false,
+      "consistent": true,
+      "localCopies": 0,
+      "groupLatest": true,
+      "groupPrior": false
+    },
+    {
+      "local": true,
+      "crashObservedMs": 341,
+      "latest": true,
+      "prior": false,
+      "consistent": true,
+      "localCopies": 1,
+      "groupLatest": true,
+      "groupPrior": false
+    }
+  ],
+  "quota": {
+    "full": true,
+    "warning": true,
+    "buffered": true,
+    "noPartial": true,
+    "isolated": true,
+    "recovered": true,
+    "newer": true,
+    "cleared": true
+  }
+}

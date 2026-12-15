@@ -1,0 +1,3450 @@
+{
+  "baseline": "bb672d1b34c1a529256d8e5d7862165839962303",
+  "chromium": "156.0.8078.79",
+  "viewport": [
+    390,
+    844
+  ],
+  "workload": "Local only, 20 conversations with 150 messages each. Separate long-lived Chromium test on the same host. Native textarea setter and input events. Programmatic navigation after scrolling, before scrollend. Each reported duration is in ms.",
+  "switchHandler": "Synchronous JavaScript only, not the time to paint or open the conversation.",
+  "nextFrame": "Event dispatch to next requestAnimationFrame callback. Does not include device input or display latency.",
+  "command": "ROOM_CASE=rooms ROOM_OUT=samples.json node tools/perf-test/chat-recovery.e2e.mjs",
+  "baselineFlag": "ROOM_BASELINE=1",
+  "notes": "Earlier comparison with default device settings. Before deferring hidden Moments rendering. Uncombined with the later measurement.",
+  "summary": {
+    "before": {
+      "saved": 0,
+      "reading": 0,
+      "drafts": 40,
+      "handler": {
+        "n": 262,
+        "p50": 0.5,
+        "p95": 1.9,
+        "p99": 5.8,
+        "max": 13.2
+      },
+      "nextFrame": {
+        "n": 262,
+        "p50": 17.1,
+        "p95": 56,
+        "p99": 135.4,
+        "max": 447.6
+      },
+      "savedBeforeReturn": 0,
+      "switchHandler": {
+        "n": 40,
+        "p50": 4,
+        "p95": 10.5,
+        "p99": 123,
+        "max": 123
+      },
+      "maxRestoredOffsetChange": null
+    },
+    "after": {
+      "saved": 40,
+      "reading": 40,
+      "drafts": 40,
+      "handler": {
+        "n": 262,
+        "p50": 0.8,
+        "p95": 3.6,
+        "p99": 15.1,
+        "max": 62
+      },
+      "nextFrame": {
+        "n": 262,
+        "p50": 16.9,
+        "p95": 58.7,
+        "p99": 189.5,
+        "max": 464.6
+      },
+      "savedBeforeReturn": 262,
+      "switchHandler": {
+        "n": 40,
+        "p50": 5.2,
+        "p95": 13.4,
+        "p99": 21.1,
+        "max": 21.1
+      },
+      "maxRestoredOffsetChange": 0.43
+    }
+  },
+  "rounds": [
+    {
+      "order": 1,
+      "build": "before",
+      "switches": [
+        3.6,
+        15.8,
+        4.3,
+        6,
+        10.5,
+        2.8,
+        4,
+        4.6,
+        3.4,
+        4,
+        1.7,
+        4.4,
+        10,
+        7.7,
+        3.4,
+        3.2,
+        4.7,
+        3,
+        2.5,
+        5.7
+      ],
+      "turns": [
+        {
+          "n": 1,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_1_141"
+        },
+        {
+          "n": 2,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_2_141"
+        },
+        {
+          "n": 3,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_3_141"
+        },
+        {
+          "n": 4,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_4_141"
+        },
+        {
+          "n": 5,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_5_141"
+        },
+        {
+          "n": 6,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_6_141"
+        },
+        {
+          "n": 7,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_7_141"
+        },
+        {
+          "n": 8,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_8_141"
+        },
+        {
+          "n": 9,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_9_141"
+        },
+        {
+          "n": 10,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_10_141"
+        },
+        {
+          "n": 11,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_11_141"
+        },
+        {
+          "n": 12,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_12_141"
+        },
+        {
+          "n": 13,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_13_141"
+        },
+        {
+          "n": 14,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_14_141"
+        },
+        {
+          "n": 15,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_15_141"
+        },
+        {
+          "n": 16,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_16_141"
+        },
+        {
+          "n": 17,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_17_141"
+        },
+        {
+          "n": 18,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_18_141"
+        },
+        {
+          "n": 19,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_19_141"
+        },
+        {
+          "n": 20,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_20_141"
+        }
+      ],
+      "saved": 0,
+      "drafts": 20,
+      "reading": 0,
+      "input": {
+        "count": 131,
+        "savedBeforeReturn": 0,
+        "handler": {
+          "p50": 0.6,
+          "p95": 2.5,
+          "p99": 6.4,
+          "max": 13.2
+        },
+        "nextFrame": {
+          "p50": 17.3,
+          "p95": 61.9,
+          "p99": 135.4,
+          "max": 447.6
+        },
+        "samples": [
+          {
+            "handler": 13.2,
+            "nextFrame": 17.6,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 78.6,
+            "saved": false
+          },
+          {
+            "handler": 1.4,
+            "nextFrame": 28.5,
+            "saved": false
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 35.9,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 11.5,
+            "saved": false
+          },
+          {
+            "handler": 1.8,
+            "nextFrame": 28.8,
+            "saved": false
+          },
+          {
+            "handler": 2.5,
+            "nextFrame": 17.8,
+            "saved": false
+          },
+          {
+            "handler": 1.9,
+            "nextFrame": 66.2,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 61.9,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 447.6,
+            "saved": false
+          },
+          {
+            "handler": 1,
+            "nextFrame": 74.9,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 30.6,
+            "saved": false
+          },
+          {
+            "handler": 2.5,
+            "nextFrame": 17.1,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 23.9,
+            "saved": false
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 13,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 35.1,
+            "saved": false
+          },
+          {
+            "handler": 2.7,
+            "nextFrame": 60.9,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 9.7,
+            "saved": false
+          },
+          {
+            "handler": 3.2,
+            "nextFrame": 9.7,
+            "saved": false
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 19.2,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 8.7,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 37,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 29.8,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.2,
+            "saved": false
+          },
+          {
+            "handler": 1.9,
+            "nextFrame": 4,
+            "saved": false
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 20.6,
+            "saved": false
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 11.5,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 23,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 15.2,
+            "saved": false
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 18.3,
+            "saved": false
+          },
+          {
+            "handler": 3.6,
+            "nextFrame": 24.3,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 48.1,
+            "saved": false
+          },
+          {
+            "handler": 1,
+            "nextFrame": 6,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 22,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 20.5,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 11.8,
+            "saved": false
+          },
+          {
+            "handler": 1,
+            "nextFrame": 16.7,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 12.6,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 12,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 16.7,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.7,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 18.5,
+            "saved": false
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 16.5,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 14.2,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 12.3,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.6,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.3,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 17.4,
+            "saved": false
+          },
+          {
+            "handler": 1.6,
+            "nextFrame": 28.4,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 44.6,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 19.4,
+            "saved": false
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 12.3,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 17.1,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 16.4,
+            "saved": false
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 10.1,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 18.6,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 11.8,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 24.7,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 22.5,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 16.6,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 17.3,
+            "saved": false
+          },
+          {
+            "handler": 1.8,
+            "nextFrame": 5.6,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 33,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 35.6,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 19.2,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 30.5,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 21.3,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 15.9,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 5.7,
+            "saved": false
+          },
+          {
+            "handler": 0.2,
+            "nextFrame": 20.8,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 17.6,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 14.7,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 13,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 17.9,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 15.8,
+            "saved": false
+          },
+          {
+            "handler": 1.4,
+            "nextFrame": 25.4,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 31.5,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 14.7,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 11.1,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.4,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.4,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 17.5,
+            "saved": false
+          },
+          {
+            "handler": 2.4,
+            "nextFrame": 37.6,
+            "saved": false
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 47.7,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 16.8,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 10.2,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 15,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 15.8,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.7,
+            "saved": false
+          },
+          {
+            "handler": 2.1,
+            "nextFrame": 9.7,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 20.6,
+            "saved": false
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 12.3,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 16.8,
+            "saved": false
+          },
+          {
+            "handler": 0.2,
+            "nextFrame": 16.2,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 19.9,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 14.1,
+            "saved": false
+          },
+          {
+            "handler": 1.4,
+            "nextFrame": 24.8,
+            "saved": false
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 28.6,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 13.9,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 15,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 20.9,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 33.3,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 12.3,
+            "saved": false
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 17.5,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 56,
+            "saved": false
+          },
+          {
+            "handler": 1.7,
+            "nextFrame": 23.3,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 13.7,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 14.7,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.8,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 16.7,
+            "saved": false
+          },
+          {
+            "handler": 1.8,
+            "nextFrame": 26.6,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 67.7,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 18.1,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 18.8,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 15.5,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 19.3,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 15.4,
+            "saved": false
+          },
+          {
+            "handler": 6.4,
+            "nextFrame": 43.2,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 10.8,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 13.7,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 17.2,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 16.3,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 16.6,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.8,
+            "saved": false
+          },
+          {
+            "handler": 1.7,
+            "nextFrame": 25.2,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 135.4,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 39.4,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 26.2,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 21.4,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 14.4,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 15.5,
+            "saved": false
+          }
+        ]
+      }
+    },
+    {
+      "order": 2,
+      "build": "after",
+      "switches": [
+        19.3,
+        7.6,
+        3.5,
+        5.3,
+        7.1,
+        3.6,
+        7.2,
+        12.5,
+        8.2,
+        9.7,
+        7.9,
+        5.3,
+        6,
+        5.4,
+        8.1,
+        4.6,
+        13.4,
+        21.1,
+        4.1,
+        4.5
+      ],
+      "turns": [
+        {
+          "n": 1,
+          "draft": true,
+          "reading": true,
+          "delta": 0,
+          "sid": "read_1_136"
+        },
+        {
+          "n": 2,
+          "draft": true,
+          "reading": true,
+          "delta": 0.43,
+          "sid": "read_2_135"
+        },
+        {
+          "n": 3,
+          "draft": true,
+          "reading": true,
+          "delta": 0,
+          "sid": "read_3_135"
+        },
+        {
+          "n": 4,
+          "draft": true,
+          "reading": true,
+          "delta": 0.08,
+          "sid": "read_4_134"
+        },
+        {
+          "n": 5,
+          "draft": true,
+          "reading": true,
+          "delta": 0.2,
+          "sid": "read_5_133"
+        },
+        {
+          "n": 6,
+          "draft": true,
+          "reading": true,
+          "delta": 0.16,
+          "sid": "read_6_137"
+        },
+        {
+          "n": 7,
+          "draft": true,
+          "reading": true,
+          "delta": 0.06,
+          "sid": "read_7_136"
+        },
+        {
+          "n": 8,
+          "draft": true,
+          "reading": true,
+          "delta": 0.03,
+          "sid": "read_8_135"
+        },
+        {
+          "n": 9,
+          "draft": true,
+          "reading": true,
+          "delta": 0.2,
+          "sid": "read_9_135"
+        },
+        {
+          "n": 10,
+          "draft": true,
+          "reading": true,
+          "delta": 0,
+          "sid": "read_10_134"
+        },
+        {
+          "n": 11,
+          "draft": true,
+          "reading": true,
+          "delta": 0.11,
+          "sid": "read_11_133"
+        },
+        {
+          "n": 12,
+          "draft": true,
+          "reading": true,
+          "delta": 0.17,
+          "sid": "read_12_137"
+        },
+        {
+          "n": 13,
+          "draft": true,
+          "reading": true,
+          "delta": 0,
+          "sid": "read_13_136"
+        },
+        {
+          "n": 14,
+          "draft": true,
+          "reading": true,
+          "delta": 0.43,
+          "sid": "read_14_135"
+        },
+        {
+          "n": 15,
+          "draft": true,
+          "reading": true,
+          "delta": 0.12,
+          "sid": "read_15_135"
+        },
+        {
+          "n": 16,
+          "draft": true,
+          "reading": true,
+          "delta": 0.2,
+          "sid": "read_16_134"
+        },
+        {
+          "n": 17,
+          "draft": true,
+          "reading": true,
+          "delta": 0.43,
+          "sid": "read_17_133"
+        },
+        {
+          "n": 18,
+          "draft": true,
+          "reading": true,
+          "delta": 0.2,
+          "sid": "read_18_137"
+        },
+        {
+          "n": 19,
+          "draft": true,
+          "reading": true,
+          "delta": 0.07,
+          "sid": "read_19_136"
+        },
+        {
+          "n": 20,
+          "draft": true,
+          "reading": true,
+          "delta": 0.3,
+          "sid": "read_20_135"
+        }
+      ],
+      "saved": 20,
+      "drafts": 20,
+      "reading": 20,
+      "input": {
+        "count": 131,
+        "savedBeforeReturn": 131,
+        "handler": {
+          "p50": 0.9,
+          "p95": 6.5,
+          "p99": 34.8,
+          "max": 62
+        },
+        "nextFrame": {
+          "p50": 18.1,
+          "p95": 60.7,
+          "p99": 107,
+          "max": 351.8
+        },
+        "samples": [
+          {
+            "handler": 5.7,
+            "nextFrame": 27.2,
+            "saved": true
+          },
+          {
+            "handler": 1.4,
+            "nextFrame": 61.1,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 48.6,
+            "saved": true
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 39.5,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 11.7,
+            "saved": true
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 17.6,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 6.8,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 12.4,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 24.4,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 53,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 22.3,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 18.1,
+            "saved": true
+          },
+          {
+            "handler": 1.4,
+            "nextFrame": 1.9,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 27.8,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 31.1,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 351.8,
+            "saved": true
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 60.7,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 28.5,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 13.3,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 31.2,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 8.6,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 16.6,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 38.5,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 11,
+            "saved": true
+          },
+          {
+            "handler": 3.2,
+            "nextFrame": 15.1,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 31.7,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 6.9,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 12.6,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.4,
+            "saved": true
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 16.9,
+            "saved": true
+          },
+          {
+            "handler": 1.6,
+            "nextFrame": 31.4,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 13.8,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 59.6,
+            "saved": true
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 47.7,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 14.5,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 10.4,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 16.2,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 72.9,
+            "saved": true
+          },
+          {
+            "handler": 62,
+            "nextFrame": 107,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 42.8,
+            "saved": true
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 31.4,
+            "saved": true
+          },
+          {
+            "handler": 6.5,
+            "nextFrame": 25.4,
+            "saved": true
+          },
+          {
+            "handler": 7.1,
+            "nextFrame": 8.5,
+            "saved": true
+          },
+          {
+            "handler": 15.1,
+            "nextFrame": 35.3,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 12.1,
+            "saved": true
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 17.6,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 15.1,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 35.5,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 4.5,
+            "saved": true
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 27.3,
+            "saved": true
+          },
+          {
+            "handler": 3.2,
+            "nextFrame": 22.5,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 24.9,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 37.6,
+            "saved": true
+          },
+          {
+            "handler": 4.5,
+            "nextFrame": 43.9,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 20,
+            "saved": true
+          },
+          {
+            "handler": 1.4,
+            "nextFrame": 20.3,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 16.8,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 22.7,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 16.3,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 47.1,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 21.3,
+            "saved": true
+          },
+          {
+            "handler": 2.5,
+            "nextFrame": 5,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 37.3,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 11.5,
+            "saved": true
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 15.6,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 22.7,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 10.8,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 16.3,
+            "saved": true
+          },
+          {
+            "handler": 1.4,
+            "nextFrame": 18.8,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 25.7,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 12.1,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 18.6,
+            "saved": true
+          },
+          {
+            "handler": 11.6,
+            "nextFrame": 32.1,
+            "saved": true
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 29.6,
+            "saved": true
+          },
+          {
+            "handler": 2,
+            "nextFrame": 17.7,
+            "saved": true
+          },
+          {
+            "handler": 34.8,
+            "nextFrame": 35.7,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 76.1,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 72.8,
+            "saved": true
+          },
+          {
+            "handler": 1.9,
+            "nextFrame": 21.6,
+            "saved": true
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 15.8,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 17.5,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 13.4,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 1.9,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 19.6,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 12,
+            "saved": true
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 14.4,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 19,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 12.3,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 22.8,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 13.7,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 31.6,
+            "saved": true
+          },
+          {
+            "handler": 11,
+            "nextFrame": 43.1,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 21.1,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 21.1,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 10.4,
+            "saved": true
+          },
+          {
+            "handler": 2.2,
+            "nextFrame": 16.4,
+            "saved": true
+          },
+          {
+            "handler": 1.7,
+            "nextFrame": 5.8,
+            "saved": true
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 26.3,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 19.6,
+            "saved": true
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 19.5,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 13.8,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 19.8,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 15.2,
+            "saved": true
+          },
+          {
+            "handler": 1.8,
+            "nextFrame": 6.2,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 20.8,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 13.2,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.1,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 15.6,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 18.9,
+            "saved": true
+          },
+          {
+            "handler": 3.6,
+            "nextFrame": 15.7,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 7.8,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.8,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 12.1,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 16.8,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.6,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 18.5,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 31.6,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 15.1,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 20.3,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 9.8,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.2,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 20.3,
+            "saved": true
+          },
+          {
+            "handler": 1.6,
+            "nextFrame": 13.5,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 16.3,
+            "saved": true
+          },
+          {
+            "handler": 2.3,
+            "nextFrame": 13.9,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 11.6,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 18.1,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 10.4,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 33.5,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 15.1,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 16.9,
+            "saved": true
+          }
+        ]
+      }
+    },
+    {
+      "order": 3,
+      "build": "after",
+      "switches": [
+        5.1,
+        3.9,
+        11.6,
+        4.6,
+        4.2,
+        4.7,
+        5.1,
+        6.9,
+        4.7,
+        3.4,
+        6.7,
+        5.3,
+        4.7,
+        5.2,
+        4.1,
+        3.8,
+        3.7,
+        3.9,
+        4.3,
+        5.7
+      ],
+      "turns": [
+        {
+          "n": 1,
+          "draft": true,
+          "reading": true,
+          "delta": 0,
+          "sid": "read_1_136"
+        },
+        {
+          "n": 2,
+          "draft": true,
+          "reading": true,
+          "delta": 0.11,
+          "sid": "read_2_135"
+        },
+        {
+          "n": 3,
+          "draft": true,
+          "reading": true,
+          "delta": 0.17,
+          "sid": "read_3_135"
+        },
+        {
+          "n": 4,
+          "draft": true,
+          "reading": true,
+          "delta": 0.2,
+          "sid": "read_4_134"
+        },
+        {
+          "n": 5,
+          "draft": true,
+          "reading": true,
+          "delta": 0.02,
+          "sid": "read_5_133"
+        },
+        {
+          "n": 6,
+          "draft": true,
+          "reading": true,
+          "delta": 0.2,
+          "sid": "read_6_137"
+        },
+        {
+          "n": 7,
+          "draft": true,
+          "reading": true,
+          "delta": 0,
+          "sid": "read_7_136"
+        },
+        {
+          "n": 8,
+          "draft": true,
+          "reading": true,
+          "delta": 0.3,
+          "sid": "read_8_135"
+        },
+        {
+          "n": 9,
+          "draft": true,
+          "reading": true,
+          "delta": 0.11,
+          "sid": "read_9_135"
+        },
+        {
+          "n": 10,
+          "draft": true,
+          "reading": true,
+          "delta": 0.3,
+          "sid": "read_10_134"
+        },
+        {
+          "n": 11,
+          "draft": true,
+          "reading": true,
+          "delta": 0.16,
+          "sid": "read_11_133"
+        },
+        {
+          "n": 12,
+          "draft": true,
+          "reading": true,
+          "delta": 0.02,
+          "sid": "read_12_137"
+        },
+        {
+          "n": 13,
+          "draft": true,
+          "reading": true,
+          "delta": 0.2,
+          "sid": "read_13_136"
+        },
+        {
+          "n": 14,
+          "draft": true,
+          "reading": true,
+          "delta": 0.14,
+          "sid": "read_14_135"
+        },
+        {
+          "n": 15,
+          "draft": true,
+          "reading": true,
+          "delta": 0.02,
+          "sid": "read_15_135"
+        },
+        {
+          "n": 16,
+          "draft": true,
+          "reading": true,
+          "delta": 0.01,
+          "sid": "read_16_134"
+        },
+        {
+          "n": 17,
+          "draft": true,
+          "reading": true,
+          "delta": 0.14,
+          "sid": "read_17_133"
+        },
+        {
+          "n": 18,
+          "draft": true,
+          "reading": true,
+          "delta": 0.03,
+          "sid": "read_18_137"
+        },
+        {
+          "n": 19,
+          "draft": true,
+          "reading": true,
+          "delta": 0.17,
+          "sid": "read_19_136"
+        },
+        {
+          "n": 20,
+          "draft": true,
+          "reading": true,
+          "delta": 0.2,
+          "sid": "read_20_135"
+        }
+      ],
+      "saved": 20,
+      "drafts": 20,
+      "reading": 20,
+      "input": {
+        "count": 131,
+        "savedBeforeReturn": 131,
+        "handler": {
+          "p50": 0.7,
+          "p95": 2.8,
+          "p99": 10.1,
+          "max": 11.4
+        },
+        "nextFrame": {
+          "p50": 16.8,
+          "p95": 53.5,
+          "p99": 189.5,
+          "max": 464.6
+        },
+        "samples": [
+          {
+            "handler": 3.6,
+            "nextFrame": 13.1,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 23.4,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 58.7,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 20.6,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 5.9,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 6,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 5.8,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 18.8,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 13.8,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 15.8,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.5,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.4,
+            "saved": true
+          },
+          {
+            "handler": 2.2,
+            "nextFrame": 16.3,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 29.9,
+            "saved": true
+          },
+          {
+            "handler": 1.6,
+            "nextFrame": 36.6,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 18,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 22.7,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.9,
+            "saved": true
+          },
+          {
+            "handler": 3.6,
+            "nextFrame": 17.2,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 19.5,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 18.6,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 13.7,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 48.2,
+            "saved": true
+          },
+          {
+            "handler": 2.1,
+            "nextFrame": 17.1,
+            "saved": true
+          },
+          {
+            "handler": 10.1,
+            "nextFrame": 12.6,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 11.4,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 15,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.1,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 21.2,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 15.3,
+            "saved": true
+          },
+          {
+            "handler": 3.7,
+            "nextFrame": 15.4,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 26.5,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 12.6,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.5,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 41.2,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 53.5,
+            "saved": true
+          },
+          {
+            "handler": 3.4,
+            "nextFrame": 20.9,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 45.9,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 464.6,
+            "saved": true
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 61.2,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 20.2,
+            "saved": true
+          },
+          {
+            "handler": 2.6,
+            "nextFrame": 33.4,
+            "saved": true
+          },
+          {
+            "handler": 1.7,
+            "nextFrame": 9.6,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 18.2,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 25.1,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 19.1,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 15.3,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 18.7,
+            "saved": true
+          },
+          {
+            "handler": 2.8,
+            "nextFrame": 6,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 33.6,
+            "saved": true
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 15.5,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 17.3,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 16,
+            "saved": true
+          },
+          {
+            "handler": 1.4,
+            "nextFrame": 16.5,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 14,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 15,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 13.3,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 17.2,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 17.7,
+            "saved": true
+          },
+          {
+            "handler": 2.4,
+            "nextFrame": 15.1,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.6,
+            "saved": true
+          },
+          {
+            "handler": 2.3,
+            "nextFrame": 12.9,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 23.9,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 9.2,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 17.3,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.8,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 15.8,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 17.6,
+            "saved": true
+          },
+          {
+            "handler": 1.9,
+            "nextFrame": 49.2,
+            "saved": true
+          },
+          {
+            "handler": 1.7,
+            "nextFrame": 99.6,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 49.4,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 27.5,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 18.4,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 16.5,
+            "saved": true
+          },
+          {
+            "handler": 1.6,
+            "nextFrame": 17.4,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 7,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 34.1,
+            "saved": true
+          },
+          {
+            "handler": 1.5,
+            "nextFrame": 13.3,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.5,
+            "saved": true
+          },
+          {
+            "handler": 2.8,
+            "nextFrame": 18.4,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 14.9,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 18,
+            "saved": true
+          },
+          {
+            "handler": 1.6,
+            "nextFrame": 2.9,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 37.1,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 11.4,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 16.2,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 16.7,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.9,
+            "saved": true
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 17.2,
+            "saved": true
+          },
+          {
+            "handler": 2.3,
+            "nextFrame": 15.5,
+            "saved": true
+          },
+          {
+            "handler": 11.4,
+            "nextFrame": 52.6,
+            "saved": true
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 41.9,
+            "saved": true
+          },
+          {
+            "handler": 2,
+            "nextFrame": 12.9,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 11.8,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.2,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 12.9,
+            "saved": true
+          },
+          {
+            "handler": 1.8,
+            "nextFrame": 189.5,
+            "saved": true
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 24.1,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 7.9,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 15.7,
+            "saved": true
+          },
+          {
+            "handler": 2.4,
+            "nextFrame": 16.8,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 18,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 15.5,
+            "saved": true
+          },
+          {
+            "handler": 1.8,
+            "nextFrame": 22.3,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 38.2,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 15.2,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 13.3,
+            "saved": true
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 16.4,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 16.8,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 18.4,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 16,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 145.1,
+            "saved": true
+          },
+          {
+            "handler": 1.5,
+            "nextFrame": 29.5,
+            "saved": true
+          },
+          {
+            "handler": 1,
+            "nextFrame": 5.3,
+            "saved": true
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 15.6,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.5,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 17.4,
+            "saved": true
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 8.8,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 12.9,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 9.8,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 16.9,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.5,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.9,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.6,
+            "saved": true
+          },
+          {
+            "handler": 1.9,
+            "nextFrame": 11.8,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 11.7,
+            "saved": true
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 15.4,
+            "saved": true
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 18.3,
+            "saved": true
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 31.2,
+            "saved": true
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 17,
+            "saved": true
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 18.1,
+            "saved": true
+          }
+        ]
+      }
+    },
+    {
+      "order": 4,
+      "build": "before",
+      "switches": [
+        123,
+        7.1,
+        2.4,
+        2.9,
+        6.9,
+        3.3,
+        3.7,
+        4.5,
+        4.5,
+        5.2,
+        3.8,
+        3.7,
+        3.8,
+        6,
+        3.3,
+        3.2,
+        3.8,
+        7.1,
+        4.8,
+        3.5
+      ],
+      "turns": [
+        {
+          "n": 1,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_1_141"
+        },
+        {
+          "n": 2,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_2_141"
+        },
+        {
+          "n": 3,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_3_141"
+        },
+        {
+          "n": 4,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_4_141"
+        },
+        {
+          "n": 5,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_5_141"
+        },
+        {
+          "n": 6,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_6_141"
+        },
+        {
+          "n": 7,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_7_141"
+        },
+        {
+          "n": 8,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_8_141"
+        },
+        {
+          "n": 9,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_9_141"
+        },
+        {
+          "n": 10,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_10_141"
+        },
+        {
+          "n": 11,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_11_141"
+        },
+        {
+          "n": 12,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_12_141"
+        },
+        {
+          "n": 13,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_13_141"
+        },
+        {
+          "n": 14,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_14_141"
+        },
+        {
+          "n": 15,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_15_141"
+        },
+        {
+          "n": 16,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_16_141"
+        },
+        {
+          "n": 17,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_17_141"
+        },
+        {
+          "n": 18,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_18_141"
+        },
+        {
+          "n": 19,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_19_141"
+        },
+        {
+          "n": 20,
+          "draft": true,
+          "reading": false,
+          "delta": null,
+          "sid": "read_20_141"
+        }
+      ],
+      "saved": 0,
+      "drafts": 20,
+      "reading": 0,
+      "input": {
+        "count": 131,
+        "savedBeforeReturn": 0,
+        "handler": {
+          "p50": 0.5,
+          "p95": 1.7,
+          "p99": 4.2,
+          "max": 5.8
+        },
+        "nextFrame": {
+          "p50": 16.8,
+          "p95": 44.4,
+          "p99": 64.5,
+          "max": 433.7
+        },
+        "samples": [
+          {
+            "handler": 4.2,
+            "nextFrame": 63.9,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 19.9,
+            "saved": false
+          },
+          {
+            "handler": 1.5,
+            "nextFrame": 33.5,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 58.2,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 15.8,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 44.4,
+            "saved": false
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 12.9,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 12.5,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 28.4,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 64.5,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 27.1,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 34.6,
+            "saved": false
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 4.1,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 433.7,
+            "saved": false
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 37.3,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 10.5,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 29.7,
+            "saved": false
+          },
+          {
+            "handler": 1,
+            "nextFrame": 7.5,
+            "saved": false
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 16,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 29.1,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 14.7,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 36.2,
+            "saved": false
+          },
+          {
+            "handler": 2.9,
+            "nextFrame": 29.6,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 21.8,
+            "saved": false
+          },
+          {
+            "handler": 1.5,
+            "nextFrame": 6.9,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 20.5,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 24.9,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 20.9,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 17.1,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.3,
+            "saved": false
+          },
+          {
+            "handler": 1.6,
+            "nextFrame": 5.6,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.4,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 10.3,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.7,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 20.8,
+            "saved": false
+          },
+          {
+            "handler": 1.6,
+            "nextFrame": 13,
+            "saved": false
+          },
+          {
+            "handler": 1.4,
+            "nextFrame": 32.2,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 41.9,
+            "saved": false
+          },
+          {
+            "handler": 5.8,
+            "nextFrame": 37,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 11.8,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 15.2,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.6,
+            "saved": false
+          },
+          {
+            "handler": 1,
+            "nextFrame": 23.1,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 43.3,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 28.5,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 12.3,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.4,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.8,
+            "saved": false
+          },
+          {
+            "handler": 1.7,
+            "nextFrame": 27.3,
+            "saved": false
+          },
+          {
+            "handler": 1,
+            "nextFrame": 22.8,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 13.2,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 57.6,
+            "saved": false
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 29,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 15,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 32.4,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 30.5,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 10.9,
+            "saved": false
+          },
+          {
+            "handler": 1.3,
+            "nextFrame": 20.2,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 12.5,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.5,
+            "saved": false
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 18.6,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 10.1,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 14.8,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 10.6,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 16.8,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.9,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 17.6,
+            "saved": false
+          },
+          {
+            "handler": 2.3,
+            "nextFrame": 17.3,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 19.1,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 23.7,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 12,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 16.6,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 17.2,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.2,
+            "saved": false
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 25.2,
+            "saved": false
+          },
+          {
+            "handler": 1.7,
+            "nextFrame": 20.2,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 28,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 18.8,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 14.6,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 17.4,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.1,
+            "saved": false
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 3.3,
+            "saved": false
+          },
+          {
+            "handler": 1.5,
+            "nextFrame": 27,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 5.4,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 16,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 18.5,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 15.6,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 15.6,
+            "saved": false
+          },
+          {
+            "handler": 1,
+            "nextFrame": 20.4,
+            "saved": false
+          },
+          {
+            "handler": 1.1,
+            "nextFrame": 13.8,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 13.4,
+            "saved": false
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 16.3,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.5,
+            "saved": false
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 16.7,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 19.5,
+            "saved": false
+          },
+          {
+            "handler": 1,
+            "nextFrame": 8.9,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 21.3,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 13.7,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 15.7,
+            "saved": false
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 15.7,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 16.8,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 17.2,
+            "saved": false
+          },
+          {
+            "handler": 1.8,
+            "nextFrame": 27,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 31.1,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 28.1,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 13.4,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 18.2,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 15.4,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 16.6,
+            "saved": false
+          },
+          {
+            "handler": 1.6,
+            "nextFrame": 7.8,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 24.7,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 11.3,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 13.9,
+            "saved": false
+          },
+          {
+            "handler": 0.2,
+            "nextFrame": 22.8,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 10.7,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 16.5,
+            "saved": false
+          },
+          {
+            "handler": 1.2,
+            "nextFrame": 2.8,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 22.8,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 8.1,
+            "saved": false
+          },
+          {
+            "handler": 0.7,
+            "nextFrame": 52.2,
+            "saved": false
+          },
+          {
+            "handler": 0.9,
+            "nextFrame": 16.2,
+            "saved": false
+          },
+          {
+            "handler": 0.8,
+            "nextFrame": 15.6,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 15.7,
+            "saved": false
+          },
+          {
+            "handler": 1.4,
+            "nextFrame": 4.9,
+            "saved": false
+          },
+          {
+            "handler": 0.5,
+            "nextFrame": 22.5,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 12.5,
+            "saved": false
+          },
+          {
+            "handler": 0.3,
+            "nextFrame": 21.5,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 27.9,
+            "saved": false
+          },
+          {
+            "handler": 0.4,
+            "nextFrame": 15.4,
+            "saved": false
+          },
+          {
+            "handler": 0.6,
+            "nextFrame": 17.1,
+            "saved": false
+          }
+        ]
+      }
+    }
+  ]
+}

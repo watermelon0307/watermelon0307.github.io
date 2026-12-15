@@ -2570,6 +2570,13 @@
     inst.setState = function (patch) {
       if (patch && typeof patch === 'object') {
         var state = inst.state, who = patch.who || state.who;
+        var restart = (patch.view && patch.view !== state.view) ||
+          ('call' in patch && !!patch.call !== !!state.call);
+        // A notification or a shortcut can switch rooms before scrollend.
+        // Capture while the old thread and its measured DOM are still paired.
+        if (state.view === 'chat' && (who !== state.who || (patch.view && patch.view !== 'chat'))) {
+          W.chatScroll?.capture?.();
+        }
         var conv = convOf[who];
         if (who !== state.who || (patch.view === 'chat' && state.view !== 'chat')) {
           arguments[0] = Object.assign({}, patch, { draft: drafts.get(conv && conv.id), replyTo: null });
@@ -2577,7 +2584,9 @@
           drafts.set(conv.id, patch.draft);
         }
       }
-      return update.apply(this, arguments);
+      var result = update.apply(this, arguments);
+      if (restart) W.planNested?.();
+      return result;
     };
     var seq = 100000;
 

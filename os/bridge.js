@@ -953,7 +953,15 @@
       if (e.park !== parkedNow) { e.park = parkedNow; try { w.dispatchEvent(new CustomEvent(parkedNow ? 'wos:park' : 'wos:unpark')); } catch (er) { /* 略過 */ } }
     });
   }
-  function dropNest() { if (!nest) return; try { nest.fr.src = 'about:blank'; } catch (e) {} nest.layer.remove(); nest.shade.remove(); nest = null; nestCrumb(); }
+  function dropNest() {
+    if (!nest) return;
+    clearTimeout(nest.idleT);
+    try { nest.fr.src = 'about:blank'; } catch (e) {}
+    nest.layer.remove();
+    nest.shade.remove();
+    nest = null;
+    nestCrumb();
+  }
   // 疊開的那一層自己沒有返回鍵（例：鍵盤工作室）：請外殼在左上角補「‹ 介面工作室」，按了收起這一層
   function nestCrumb() {
     if (!host || NEST || !host.subCrumb) return;
@@ -995,22 +1003,52 @@
     try { window.focus(); } catch (e) {}
     return true;
   }
-  // 聊天打開一陣子之後，先在背景把朋友圈載好，點下去就直接滑進來
-  function prewarm() {
-    if (!host || NEST || !NESTABLE[PAGE] || !PREWARM[PAGE] || nest) return;
-    var lowMem = false; try { lowMem = navigator.deviceMemory && navigator.deviceMemory < 3; } catch (e) { lowMem = false; }
-    if (lowMem || gated() || document.hidden || window.WarmthFluid?.policy.preload === false) return;
-    nestFrame(NESTABLE[PAGE][0]);
-  }
+  // Creating the hidden Moments frame still commits a full React tree.
+  // Only do this once the inbox is quiet. Explicit opens always bypass it.
+  var planNested;
   if (host && !NEST && NESTABLE[PAGE] && PREWARM[PAGE]) {
-    const warmIfVisible = () => {
-      if (detached || gated() || document.hidden) return;
-      const tasks = window.WarmthFluid?.tasks;
-      if (!tasks) { prewarm(); return; }
-      tasks.run(prewarm,{owner:document,key:'nested',tag:'preload',priority:5,disposable:true,timeout:20000}).catch(()=>{});
+    let visible=false, timer=0, idle=0, version=0, completed=false;
+    function available() {
+      return visible && !completed && !detached && !gated() && !document.hidden &&
+        !nest && inst?.state?.view === 'inbox' && !inst.state.call &&
+        !(navigator.deviceMemory && navigator.deviceMemory < 3) &&
+        window.WarmthFluid?.policy.preload !== false;
+    }
+    function cancelWarm() {
+      version++;
+      if (timer) clearTimeout(timer);
+      if (idle) window.cancelIdleCallback?.(idle);
+      idle=timer=0;
+    }
+    planNested = function () {
+      cancelWarm();
+      if (!available() || document.readyState !== 'complete') return;
+      const ticket=version;
+      const current=()=>ticket===version && available() && currentDraftProfile();
+      function prewarm() {
+        if (!current()) return;
+        completed=true;
+        const n=nestFrame(NESTABLE[PAGE][0]);
+        // Even a preloaded frame that is never opened needs an expiry.
+        n.idleT=setTimeout(()=>{ if (nest===n && !n.open) dropNest(); },180000);
+      }
+      function enqueue() {
+        idle=0;
+        if (!current()) return;
+        const tasks=window.WarmthFluid?.tasks;
+        if (!tasks) { prewarm(); return; }
+        tasks.run(prewarm,{owner:document,key:'nested',tag:'preload',priority:5,disposable:true,timeout:20000}).catch(()=>{});
+      }
+      timer=setTimeout(()=>{
+        timer=0;
+        if (!current()) return;
+        if (window.requestIdleCallback) idle=requestIdleCallback(enqueue,{timeout:4000});
+        else enqueue();
+      },3500);
     };
-    var pw = function () { if (window.requestIdleCallback) requestIdleCallback(warmIfVisible, { timeout: 4000 }); else warmIfVisible(); };
-    window.addEventListener('load', function () { setTimeout(pw, 3500); });
+    onVisibility(show=>{ visible=show; planNested(); });
+    window.addEventListener('load',planNested,{once:true});
+    document.addEventListener('wos:mounted',planNested,{once:true});
   }
 
   /** 左上角有沒有看得見的返回鍵（沒有的話外殼會補「‹ 上一頁」） */
@@ -1438,7 +1476,8 @@
   }
   function draftStore(kind, max) {
     var pending = new Map(), timer, fallback = new Map(), seen = new Map();
-    var conflicts = new Map();
+    var conflicts = new Map(), retryTab = new Map();
+    var chat = kind === 'direct' || kind === 'group', warned = false;
     function key(id) {
       return tabPrefix + JSON.stringify([draftOwner(), kind, String(id)]);
     }
@@ -1465,7 +1504,6 @@
           return;
         }
         // 訊息送出或清空時連同舊版一併移除。任務進度不能回退，以免重做。
-        var chat = kind === 'direct' || kind === 'group';
         var next = value ? encodeDraft(k, value, chat ? previous : null) : null;
         if (next) localStorage.setItem(name, next);
         else localStorage.removeItem(name);
@@ -1476,21 +1514,53 @@
         if (value !== undefined) fallback.set(k, value);
       }
     }
-    function flush() {
+    function flushPending() {
       clearTimeout(timer);
       pending.forEach(function (value, k) {
         try {
           if (value) sessionStorage.setItem(k, value);
           else sessionStorage.removeItem(k);
           fallback.delete(k);
+          retryTab.delete(k);
           draftDisk.replaced(k);
           try {
             if (value) sessionStorage.setItem(tabStamp(k), String(Date.now()));
             else sessionStorage.removeItem(tabStamp(k));
           } catch (_) { /* 先保住草稿，時間可略 */ }
-        } catch (e) { fallback.set(k, value); }
+        } catch (e) {
+          fallback.set(k, value);
+          if (!chat) return;
+          if (!warned) toast('分頁草稿暫時無法寫入，關閉前請先複製文字', 5500);
+          warned = true;
+          // Only retry the default per-tab store. Never overwrite a newer
+          // draft, a different profile or an explicitly resolved conflict.
+          try {
+            retryTab.set(k, sessionStorage.getItem(k));
+            window.addEventListener('focus', flush);
+          } catch (_) { /* Keep the edit even if the storage API is blocked. */ }
+        }
       });
       pending.clear();
+      if (warned && !retryTab.size) {
+        window.removeEventListener('focus', flush);
+        if (!fallback.size) warned = false;
+      }
+    }
+    function flush() {
+      if (retryTab.size && currentDraftProfile()) {
+        try {
+          var uid = draftOwner();
+          if (!localDrafts()) retryTab.forEach(function (previous,k) {
+            if (JSON.parse(k.slice(tabPrefix.length))[0] !== uid) return;
+            if (sessionStorage.getItem(k) !== previous || conflicts.has(k)) {
+              retryTab.delete(k);
+              return;
+            }
+            if (fallback.has(k) && !pending.has(k)) pending.set(k, fallback.get(k));
+          });
+        } catch (_) { /* Storage is still unavailable. Keep the in-memory edit. */ }
+      }
+      flushPending();
     }
     window.addEventListener('pagehide', flush);
     document.addEventListener('wos:hidden', flush);
@@ -1529,6 +1599,7 @@
         var value = String(text || '').slice(0, max);
         var k = key(id);
         fallback.delete(k);
+        retryTab.delete(k);
         if (durable(k, value)) {
           draftDisk.replaced(k);
           pending.delete(k);
@@ -1546,8 +1617,10 @@
         }
         pending.set(k, value);
         clearTimeout(timer);
-        if (!value) flush();
-        else timer = setTimeout(flush, 250);
+        // Both chat composers cap the input size. Keep the last edit in this
+        // tab even if the renderer exits before a debounce or pagehide.
+        if (!value || chat) flushPending();
+        else timer = setTimeout(flushPending, 250);
       }
     };
   }
@@ -1599,6 +1672,7 @@
     go: go,
     /** 在這個畫面裡疊開另一個畫面（聊天裡的朋友圈）；不能疊的就照常打開 */
     openNested: function (pg) { openNested(pg); },
+    planNested: planNested,
     closeNested: function () { return closeNested(); },
     /** 給疊在裡面的畫面用：拿到「收起這一層」的控制 */
     nestHost: function (child) {

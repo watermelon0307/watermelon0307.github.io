@@ -1,0 +1,5595 @@
+{
+  "previous": "c60d6fb8d1c3c8eda00495a761a3cc539dd05db6",
+  "chromium": "156.0.8078.79",
+  "viewport": [
+    390,
+    844
+  ],
+  "fixture": "Disposable profile on loopback, synthetic account, no service worker.",
+  "after": "bb672d1b34c1a529256d8e5d7862165839962303",
+  "command": "START_PHASES=1 START_BASELINE=0 START_ROLES=500 START_RUNS=12 START_SAMPLES=4 PERF_ONLY=startup node tools/perf-test/perf.mjs",
+  "scope": "Four fresh Chromium runs. Repeated local navigation with seeded SQLite, 500 characters, 250 direct conversations, one group. No service worker or network cache. Separate two-hour browser workload running throughout. Public site checks may use the same machine. Not a device cold start.",
+  "units": "ms except counts. visible measured at the first ready check for exposed Home with mail action and island. afterHome = visible - homeReady marker. excess sums positive duration minus 50 ms for each Long Task starting before visible. Requests include 1500 ms of observation after ready. Nearest rank percentiles and conventional median.",
+  "probeSHA256": "a232fd9539109b23c1c8e2d9fd7d355b01df27dc67e805f2ee65e3d579c20b95",
+  "final": {
+    "summary": {
+      "before": {
+        "visible": {
+          "count": 24,
+          "p50": 2701,
+          "p95": 3345,
+          "p99": 3521,
+          "max": 3521,
+          "median": 2706.0
+        },
+        "dom": {
+          "count": 24,
+          "p50": 909,
+          "p95": 1342,
+          "p99": 1434,
+          "max": 1434,
+          "median": 913.5
+        },
+        "local": {
+          "count": 24,
+          "p50": 1209,
+          "p95": 1755.6,
+          "p99": 1825.4,
+          "max": 1825.4,
+          "median": 1210.3
+        },
+        "shell": {
+          "count": 24,
+          "p50": 1400.6,
+          "p95": 1992.7,
+          "p99": 2104.6,
+          "max": 2104.6,
+          "median": 1410.4
+        },
+        "home": {
+          "count": 24,
+          "p50": 2098.9,
+          "p95": 2726.4,
+          "p99": 2784.2,
+          "max": 2784.2,
+          "median": 2100.4
+        },
+        "excess": {
+          "count": 24,
+          "p50": 754,
+          "p95": 1203,
+          "p99": 1218,
+          "max": 1218,
+          "median": 777.0
+        },
+        "afterHome": {
+          "count": 24,
+          "p50": 542.1,
+          "p95": 794.6,
+          "p99": 1215.9,
+          "max": 1215.9,
+          "median": 543.0
+        },
+        "homeScripts": {
+          "count": 24,
+          "p50": 28,
+          "p95": 28,
+          "p99": 28,
+          "max": 28,
+          "median": 28.0
+        },
+        "visibleWithin2500": 5,
+        "requestsPerRun": {
+          "/api/characters?view=phone": [
+            1
+          ],
+          "/api/characters?view=contacts": [
+            1
+          ],
+          "/api/home/pair": [
+            1
+          ],
+          "/api/characters?view=labels": [
+            1
+          ]
+        }
+      },
+      "after": {
+        "visible": {
+          "count": 24,
+          "p50": 2034,
+          "p95": 3088,
+          "p99": 3406,
+          "max": 3406,
+          "median": 2063.5
+        },
+        "dom": {
+          "count": 24,
+          "p50": 928,
+          "p95": 1558,
+          "p99": 1965,
+          "max": 1965,
+          "median": 937.0
+        },
+        "local": {
+          "count": 24,
+          "p50": 1190.6,
+          "p95": 1764.1,
+          "p99": 2331.6,
+          "max": 2331.6,
+          "median": 1193.2
+        },
+        "shell": {
+          "count": 24,
+          "p50": 1366.6,
+          "p95": 1978.1,
+          "p99": 2780.3,
+          "max": 2780.3,
+          "median": 1379.9
+        },
+        "home": {
+          "count": 24,
+          "p50": 1894.7,
+          "p95": 3008.2,
+          "p99": 3317.4,
+          "max": 3317.4,
+          "median": 1935.8
+        },
+        "excess": {
+          "count": 24,
+          "p50": 332,
+          "p95": 692,
+          "p99": 727,
+          "max": 727,
+          "median": 348.0
+        },
+        "afterHome": {
+          "count": 24,
+          "p50": 88.7,
+          "p95": 161.9,
+          "p99": 606.3,
+          "max": 606.3,
+          "median": 90.5
+        },
+        "homeScripts": {
+          "count": 24,
+          "p50": 25,
+          "p95": 25,
+          "p99": 25,
+          "max": 25,
+          "median": 25.0
+        },
+        "visibleWithin2500": 19,
+        "requestsPerRun": {
+          "/api/characters?view=phone": [
+            1
+          ],
+          "/api/characters?view=contacts": [
+            0
+          ],
+          "/api/home/pair": [
+            0
+          ],
+          "/api/characters?view=labels": [
+            1
+          ]
+        }
+      }
+    },
+    "runs": [
+      {
+        "version": "before",
+        "samples": [
+          {
+            "visible": 2775,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 596.1,
+            "excess": 824,
+            "long": [
+              [
+                730,
+                61
+              ],
+              [
+                1219,
+                173
+              ],
+              [
+                1425,
+                85
+              ],
+              [
+                1792,
+                245
+              ],
+              [
+                2111,
+                67
+              ],
+              [
+                2216,
+                309
+              ],
+              [
+                2526,
+                234
+              ],
+              [
+                2778,
+                188
+              ],
+              [
+                2987,
+                58
+              ],
+              [
+                3097,
+                109
+              ],
+              [
+                3303,
+                54
+              ],
+              [
+                3878,
+                120
+              ]
+            ],
+            "script": {
+              "start": 97,
+              "response": 246,
+              "end": 921,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1143,
+            "local": 1430.3,
+            "mount": 1419.5,
+            "shell": 1624.5,
+            "home": 2178.9,
+            "uncover": 2178.9,
+            "firstBackgroundWrite": 2959.6,
+            "early": 0,
+            "captured": 4398,
+            "paint": {
+              "first-paint": 360,
+              "first-contentful-paint": 360
+            }
+          },
+          {
+            "visible": 3030,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 744.7,
+            "excess": 1034,
+            "long": [
+              [
+                1188,
+                220
+              ],
+              [
+                1501,
+                99
+              ],
+              [
+                1828,
+                296
+              ],
+              [
+                2223,
+                60
+              ],
+              [
+                2356,
+                350
+              ],
+              [
+                2707,
+                309
+              ],
+              [
+                3056,
+                79
+              ],
+              [
+                3146,
+                85
+              ],
+              [
+                3243,
+                187
+              ],
+              [
+                3865,
+                58
+              ],
+              [
+                4060,
+                59
+              ]
+            ],
+            "script": {
+              "start": 191,
+              "response": 350,
+              "end": 684,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1089,
+            "local": 1489.6,
+            "mount": 1420.4,
+            "shell": 1656.8,
+            "home": 2285.3,
+            "uncover": 2285.3,
+            "firstBackgroundWrite": 3830,
+            "early": 0,
+            "captured": 4580,
+            "paint": {
+              "first-paint": 432,
+              "first-contentful-paint": 432
+            }
+          },
+          {
+            "visible": 3032,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 1215.9,
+            "excess": 1203,
+            "long": [
+              [
+                957,
+                129
+              ],
+              [
+                1111,
+                56
+              ],
+              [
+                1421,
+                265
+              ],
+              [
+                1761,
+                54
+              ],
+              [
+                1852,
+                316
+              ],
+              [
+                2169,
+                668
+              ],
+              [
+                2853,
+                63
+              ],
+              [
+                2972,
+                52
+              ],
+              [
+                3064,
+                60
+              ],
+              [
+                3184,
+                452
+              ],
+              [
+                3863,
+                121
+              ],
+              [
+                4228,
+                60
+              ]
+            ],
+            "script": {
+              "start": 162,
+              "response": 328,
+              "end": 545,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 882,
+            "local": 1113.1,
+            "mount": 1101,
+            "shell": 1279.2,
+            "home": 1816.1,
+            "uncover": 1816.1,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 4582,
+            "paint": {
+              "first-paint": 452,
+              "first-contentful-paint": 452
+            }
+          },
+          {
+            "visible": 3010,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 687.4,
+            "excess": 1012,
+            "long": [
+              [
+                1199,
+                206
+              ],
+              [
+                1468,
+                98
+              ],
+              [
+                1812,
+                370
+              ],
+              [
+                2255,
+                66
+              ],
+              [
+                2378,
+                270
+              ],
+              [
+                2649,
+                302
+              ],
+              [
+                3052,
+                96
+              ],
+              [
+                3620,
+                147
+              ]
+            ],
+            "script": {
+              "start": 119,
+              "response": 259,
+              "end": 748,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1110,
+            "local": 1445.7,
+            "mount": 1421.4,
+            "shell": 1616.6,
+            "home": 2322.6,
+            "uncover": 2322.6,
+            "firstBackgroundWrite": 3616,
+            "early": 0,
+            "captured": 4530,
+            "paint": {
+              "first-paint": 388,
+              "first-contentful-paint": 388
+            }
+          },
+          {
+            "visible": 2711,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 752.8,
+            "excess": 850,
+            "long": [
+              [
+                528,
+                64
+              ],
+              [
+                1001,
+                153
+              ],
+              [
+                1180,
+                74
+              ],
+              [
+                1579,
+                228
+              ],
+              [
+                1887,
+                69
+              ],
+              [
+                1994,
+                313
+              ],
+              [
+                2308,
+                273
+              ],
+              [
+                2606,
+                76
+              ],
+              [
+                2742,
+                59
+              ]
+            ],
+            "script": {
+              "start": 89,
+              "response": 226,
+              "end": 672,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 932,
+            "local": 1181.7,
+            "mount": 1170.1,
+            "shell": 1370.5,
+            "home": 1958.2,
+            "uncover": 1958.2,
+            "firstBackgroundWrite": 3308.4,
+            "early": 0,
+            "captured": 4223,
+            "paint": {
+              "first-paint": 336,
+              "first-contentful-paint": 336
+            }
+          },
+          {
+            "visible": 2010,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 340.4,
+            "excess": 457,
+            "long": [
+              [
+                855,
+                160
+              ],
+              [
+                1050,
+                55
+              ],
+              [
+                1347,
+                200
+              ],
+              [
+                1703,
+                141
+              ],
+              [
+                1845,
+                151
+              ],
+              [
+                2083,
+                82
+              ],
+              [
+                2220,
+                52
+              ],
+              [
+                2524,
+                66
+              ],
+              [
+                2623,
+                138
+              ]
+            ],
+            "script": {
+              "start": 63,
+              "response": 222,
+              "end": 482,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 775,
+            "local": 1051.1,
+            "mount": 1042,
+            "shell": 1195.2,
+            "home": 1669.6,
+            "uncover": 1669.6,
+            "firstBackgroundWrite": 3365.9,
+            "early": 0,
+            "captured": 3524,
+            "paint": {
+              "first-paint": 296,
+              "first-contentful-paint": 296
+            }
+          },
+          {
+            "visible": 2287,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 422.7,
+            "excess": 610,
+            "long": [
+              [
+                853,
+                146
+              ],
+              [
+                1032,
+                63
+              ],
+              [
+                1222,
+                70
+              ],
+              [
+                1471,
+                261
+              ],
+              [
+                1798,
+                65
+              ],
+              [
+                1911,
+                194
+              ],
+              [
+                2107,
+                161
+              ],
+              [
+                2359,
+                81
+              ],
+              [
+                2861,
+                62
+              ]
+            ],
+            "script": {
+              "start": 76,
+              "response": 232,
+              "end": 499,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 757,
+            "local": 1035,
+            "mount": 1024,
+            "shell": 1222.5,
+            "home": 1864.3,
+            "uncover": 1864.3,
+            "firstBackgroundWrite": 3588.2,
+            "early": 0,
+            "captured": 3794,
+            "paint": {
+              "first-paint": 320,
+              "first-contentful-paint": 320
+            }
+          },
+          {
+            "visible": 2538,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 681.1,
+            "excess": 744,
+            "long": [
+              [
+                963,
+                129
+              ],
+              [
+                1113,
+                61
+              ],
+              [
+                1442,
+                279
+              ],
+              [
+                1801,
+                54
+              ],
+              [
+                1909,
+                223
+              ],
+              [
+                2138,
+                214
+              ],
+              [
+                2353,
+                134
+              ],
+              [
+                2556,
+                80
+              ],
+              [
+                2662,
+                91
+              ],
+              [
+                2964,
+                80
+              ],
+              [
+                3372,
+                76
+              ],
+              [
+                3643,
+                88
+              ]
+            ],
+            "script": {
+              "start": 84,
+              "response": 234,
+              "end": 685,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 903,
+            "local": 1114.6,
+            "mount": 1105.3,
+            "shell": 1269,
+            "home": 1856.9,
+            "uncover": 1856.9,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 4048,
+            "paint": {
+              "first-paint": 368,
+              "first-contentful-paint": 368
+            }
+          },
+          {
+            "visible": 2211,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 312.5,
+            "excess": 466,
+            "long": [
+              [
+                1024,
+                135
+              ],
+              [
+                1187,
+                72
+              ],
+              [
+                1508,
+                235
+              ],
+              [
+                1918,
+                147
+              ],
+              [
+                2069,
+                127
+              ],
+              [
+                2240,
+                61
+              ],
+              [
+                2534,
+                57
+              ],
+              [
+                2764,
+                57
+              ]
+            ],
+            "script": {
+              "start": 70,
+              "response": 282,
+              "end": 635,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 909,
+            "local": 1188.6,
+            "mount": 1176.8,
+            "shell": 1345.3,
+            "home": 1898.5,
+            "uncover": 1898.5,
+            "firstBackgroundWrite": 3518.7,
+            "early": 0,
+            "captured": 3716,
+            "paint": {
+              "first-paint": 364,
+              "first-contentful-paint": 364
+            }
+          },
+          {
+            "visible": 2774,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 482.5,
+            "excess": 649,
+            "long": [
+              [
+                1350,
+                160
+              ],
+              [
+                1540,
+                65
+              ],
+              [
+                1871,
+                235
+              ],
+              [
+                2203,
+                86
+              ],
+              [
+                2351,
+                209
+              ],
+              [
+                2561,
+                194
+              ],
+              [
+                2800,
+                56
+              ],
+              [
+                2893,
+                96
+              ],
+              [
+                3430,
+                68
+              ]
+            ],
+            "script": {
+              "start": 294,
+              "response": 542,
+              "end": 947,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1219,
+            "local": 1542.8,
+            "mount": 1520.8,
+            "shell": 1720.4,
+            "home": 2291.5,
+            "uncover": 2291.5,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 4284,
+            "paint": {
+              "first-paint": 676,
+              "first-contentful-paint": 676
+            }
+          },
+          {
+            "visible": 2691,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 761.7,
+            "excess": 945,
+            "long": [
+              [
+                925,
+                157
+              ],
+              [
+                1111,
+                67
+              ],
+              [
+                1211,
+                52
+              ],
+              [
+                1512,
+                268
+              ],
+              [
+                1863,
+                63
+              ],
+              [
+                1980,
+                451
+              ],
+              [
+                2432,
+                237
+              ],
+              [
+                2810,
+                139
+              ],
+              [
+                4094,
+                82
+              ]
+            ],
+            "script": {
+              "start": 65,
+              "response": 205,
+              "end": 625,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 839,
+            "local": 1112.9,
+            "mount": 1101.3,
+            "shell": 1318.6,
+            "home": 1929.3,
+            "uncover": 1929.3,
+            "firstBackgroundWrite": 4072.1,
+            "early": 0,
+            "captured": 4205,
+            "paint": {
+              "first-paint": 276,
+              "first-contentful-paint": 276
+            }
+          },
+          {
+            "visible": 2216,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 537.5,
+            "excess": 557,
+            "long": [
+              [
+                892,
+                120
+              ],
+              [
+                1036,
+                60
+              ],
+              [
+                1344,
+                185
+              ],
+              [
+                1622,
+                55
+              ],
+              [
+                1761,
+                187
+              ],
+              [
+                1949,
+                250
+              ],
+              [
+                2302,
+                113
+              ],
+              [
+                2520,
+                53
+              ],
+              [
+                2871,
+                66
+              ]
+            ],
+            "script": {
+              "start": 63,
+              "response": 346,
+              "end": 622,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 829,
+            "local": 1038.9,
+            "mount": 1023.5,
+            "shell": 1193.9,
+            "home": 1678.5,
+            "uncover": 1678.5,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 3721,
+            "paint": {
+              "first-paint": 388,
+              "first-contentful-paint": 388
+            }
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "samples": [
+          {
+            "visible": 2093,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 108.7,
+            "excess": 289,
+            "long": [
+              [
+                831,
+                131
+              ],
+              [
+                1004,
+                89
+              ],
+              [
+                1135,
+                53
+              ],
+              [
+                1394,
+                56
+              ],
+              [
+                1460,
+                73
+              ],
+              [
+                1670,
+                53
+              ],
+              [
+                1727,
+                176
+              ],
+              [
+                1984,
+                58
+              ],
+              [
+                2162,
+                72
+              ],
+              [
+                2595,
+                90
+              ],
+              [
+                3537,
+                79
+              ]
+            ],
+            "script": {
+              "start": 70,
+              "response": 200,
+              "end": 489,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 707,
+            "local": 1002.9,
+            "mount": 982.9,
+            "shell": 1198.4,
+            "home": 1984.3,
+            "uncover": 1984.3,
+            "firstBackgroundWrite": 2138.9,
+            "early": 0,
+            "captured": 3700,
+            "paint": {
+              "first-paint": 308,
+              "first-contentful-paint": 308
+            }
+          },
+          {
+            "visible": 1864,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 84.5,
+            "excess": 292,
+            "long": [
+              [
+                908,
+                129
+              ],
+              [
+                1075,
+                116
+              ],
+              [
+                1510,
+                197
+              ],
+              [
+                1926,
+                96
+              ],
+              [
+                2500,
+                64
+              ]
+            ],
+            "script": {
+              "start": 70,
+              "response": 196,
+              "end": 635,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 847,
+            "local": 1073.1,
+            "mount": 1046.2,
+            "shell": 1306.2,
+            "home": 1779.5,
+            "uncover": 1779.5,
+            "firstBackgroundWrite": 2622.6,
+            "early": 0,
+            "captured": 3381,
+            "paint": {
+              "first-paint": 288,
+              "first-contentful-paint": 288
+            }
+          },
+          {
+            "visible": 1745,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 92.6,
+            "excess": 410,
+            "long": [
+              [
+                755,
+                296
+              ],
+              [
+                1125,
+                81
+              ],
+              [
+                1422,
+                171
+              ],
+              [
+                1652,
+                62
+              ],
+              [
+                1823,
+                90
+              ],
+              [
+                2378,
+                67
+              ],
+              [
+                3045,
+                80
+              ],
+              [
+                3131,
+                63
+              ]
+            ],
+            "script": {
+              "start": 46,
+              "response": 181,
+              "end": 486,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 660,
+            "local": 1121.1,
+            "mount": 1075.3,
+            "shell": 1260.2,
+            "home": 1652.4,
+            "uncover": 1652.4,
+            "firstBackgroundWrite": 2757.5,
+            "early": 0,
+            "captured": 3286,
+            "paint": {
+              "first-paint": 260,
+              "first-contentful-paint": 260
+            }
+          },
+          {
+            "visible": 1633,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 53.6,
+            "excess": 138,
+            "long": [
+              [
+                978,
+                75
+              ],
+              [
+                1089,
+                86
+              ],
+              [
+                1403,
+                127
+              ],
+              [
+                1750,
+                62
+              ],
+              [
+                1871,
+                77
+              ],
+              [
+                2264,
+                57
+              ]
+            ],
+            "script": {
+              "start": 79,
+              "response": 231,
+              "end": 630,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 880,
+            "local": 1087.8,
+            "mount": 1069.7,
+            "shell": 1211.7,
+            "home": 1579.4,
+            "uncover": 1579.4,
+            "firstBackgroundWrite": 2498.3,
+            "early": 0,
+            "captured": 3172,
+            "paint": {
+              "first-paint": 320,
+              "first-contentful-paint": 320
+            }
+          },
+          {
+            "visible": 2399,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 123.2,
+            "excess": 472,
+            "long": [
+              [
+                1250,
+                211
+              ],
+              [
+                1521,
+                71
+              ],
+              [
+                1855,
+                325
+              ],
+              [
+                2276,
+                65
+              ],
+              [
+                2499,
+                68
+              ]
+            ],
+            "script": {
+              "start": 63,
+              "response": 245,
+              "end": 774,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1103,
+            "local": 1515.6,
+            "mount": 1475.3,
+            "shell": 1663.5,
+            "home": 2275.8,
+            "uncover": 2275.8,
+            "firstBackgroundWrite": 3576.9,
+            "early": 0,
+            "captured": 3924,
+            "paint": {
+              "first-paint": 324,
+              "first-contentful-paint": 324
+            }
+          },
+          {
+            "visible": 1985,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 102.7,
+            "excess": 452,
+            "long": [
+              [
+                807,
+                115
+              ],
+              [
+                966,
+                250
+              ],
+              [
+                1473,
+                102
+              ],
+              [
+                1606,
+                185
+              ],
+              [
+                2129,
+                84
+              ],
+              [
+                2616,
+                87
+              ],
+              [
+                3172,
+                99
+              ],
+              [
+                3469,
+                103
+              ]
+            ],
+            "script": {
+              "start": 69,
+              "response": 193,
+              "end": 409,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 688,
+            "local": 964.1,
+            "mount": 943.7,
+            "shell": 1313.3,
+            "home": 1882.3,
+            "uncover": 1882.3,
+            "firstBackgroundWrite": 3143.2,
+            "early": 0,
+            "captured": 3586,
+            "paint": {
+              "first-paint": 292,
+              "first-contentful-paint": 292
+            }
+          },
+          {
+            "visible": 1884,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 92.3,
+            "excess": 332,
+            "long": [
+              [
+                860,
+                153
+              ],
+              [
+                1060,
+                128
+              ],
+              [
+                1464,
+                201
+              ],
+              [
+                2008,
+                97
+              ],
+              [
+                2425,
+                68
+              ],
+              [
+                2733,
+                57
+              ]
+            ],
+            "script": {
+              "start": 100,
+              "response": 235,
+              "end": 579,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 774,
+            "local": 1056.7,
+            "mount": 1032.8,
+            "shell": 1265.4,
+            "home": 1791.7,
+            "uncover": 1791.7,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 3404,
+            "paint": {
+              "first-paint": 336,
+              "first-contentful-paint": 336
+            }
+          },
+          {
+            "visible": 2182,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 110.3,
+            "excess": 221,
+            "long": [
+              [
+                1271,
+                112
+              ],
+              [
+                1427,
+                81
+              ],
+              [
+                1802,
+                170
+              ],
+              [
+                2072,
+                58
+              ],
+              [
+                2278,
+                90
+              ],
+              [
+                2587,
+                58
+              ],
+              [
+                2842,
+                112
+              ]
+            ],
+            "script": {
+              "start": 97,
+              "response": 277,
+              "end": 834,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1186,
+            "local": 1424.9,
+            "mount": 1402.8,
+            "shell": 1577.6,
+            "home": 2071.7,
+            "uncover": 2071.7,
+            "firstBackgroundWrite": 3643.5,
+            "early": 0,
+            "captured": 3688,
+            "paint": {
+              "first-paint": 388,
+              "first-contentful-paint": 388
+            }
+          },
+          {
+            "visible": 2122,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 71.3,
+            "excess": 478,
+            "long": [
+              [
+                836,
+                142
+              ],
+              [
+                1045,
+                277
+              ],
+              [
+                1693,
+                209
+              ],
+              [
+                2202,
+                99
+              ],
+              [
+                2647,
+                66
+              ]
+            ],
+            "script": {
+              "start": 88,
+              "response": 193,
+              "end": 455,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 746,
+            "local": 1042.2,
+            "mount": 1012.2,
+            "shell": 1420.4,
+            "home": 2050.7,
+            "uncover": 2050.7,
+            "firstBackgroundWrite": 3407.3,
+            "early": 0,
+            "captured": 3665,
+            "paint": {
+              "first-paint": 344,
+              "first-contentful-paint": 344
+            }
+          },
+          {
+            "visible": 1975,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 83.1,
+            "excess": 279,
+            "long": [
+              [
+                222,
+                67
+              ],
+              [
+                1144,
+                136
+              ],
+              [
+                1314,
+                75
+              ],
+              [
+                1629,
+                198
+              ],
+              [
+                1892,
+                53
+              ],
+              [
+                2023,
+                116
+              ],
+              [
+                2520,
+                101
+              ],
+              [
+                2704,
+                52
+              ]
+            ],
+            "script": {
+              "start": 70,
+              "response": 214,
+              "end": 754,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1034,
+            "local": 1312.6,
+            "mount": 1293.3,
+            "shell": 1466.3,
+            "home": 1891.9,
+            "uncover": 1891.9,
+            "firstBackgroundWrite": 3383.7,
+            "early": 0,
+            "captured": 3487,
+            "paint": {
+              "first-paint": 340,
+              "first-contentful-paint": 340
+            }
+          },
+          {
+            "visible": 2181,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 77.5,
+            "excess": 248,
+            "long": [
+              [
+                1201,
+                154
+              ],
+              [
+                1390,
+                94
+              ],
+              [
+                1572,
+                54
+              ],
+              [
+                1910,
+                146
+              ],
+              [
+                2236,
+                111
+              ],
+              [
+                2674,
+                65
+              ],
+              [
+                3510,
+                95
+              ]
+            ],
+            "script": {
+              "start": 94,
+              "response": 283,
+              "end": 721,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1094,
+            "local": 1388.2,
+            "mount": 1371.5,
+            "shell": 1550.7,
+            "home": 2103.5,
+            "uncover": 2103.5,
+            "firstBackgroundWrite": 3504.1,
+            "early": 0,
+            "captured": 3696,
+            "paint": {
+              "first-paint": 536,
+              "first-contentful-paint": 536
+            }
+          },
+          {
+            "visible": 1853,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 73.7,
+            "excess": 263,
+            "long": [
+              [
+                659,
+                113
+              ],
+              [
+                1072,
+                89
+              ],
+              [
+                1197,
+                105
+              ],
+              [
+                1556,
+                156
+              ],
+              [
+                1910,
+                103
+              ],
+              [
+                2919,
+                55
+              ]
+            ],
+            "script": {
+              "start": 60,
+              "response": 211,
+              "end": 592,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 979,
+            "local": 1195.9,
+            "mount": 1176.3,
+            "shell": 1366.6,
+            "home": 1779.3,
+            "uncover": 1779.3,
+            "firstBackgroundWrite": 3345.2,
+            "early": 0,
+            "captured": 3361,
+            "paint": {
+              "first-paint": 308,
+              "first-contentful-paint": 308
+            }
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "samples": [
+          {
+            "visible": 2704,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 88.7,
+            "excess": 443,
+            "long": [
+              [
+                431,
+                70
+              ],
+              [
+                511,
+                66
+              ],
+              [
+                1275,
+                77
+              ],
+              [
+                1444,
+                184
+              ],
+              [
+                1697,
+                120
+              ],
+              [
+                2210,
+                226
+              ],
+              [
+                2817,
+                105
+              ],
+              [
+                3182,
+                50
+              ],
+              [
+                3638,
+                151
+              ]
+            ],
+            "script": {
+              "start": 66,
+              "response": 390,
+              "end": 790,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1368,
+            "local": 1694.9,
+            "mount": 1651.7,
+            "shell": 1917.9,
+            "home": 2615.3,
+            "uncover": 2615.3,
+            "firstBackgroundWrite": 2741.7,
+            "early": 0,
+            "captured": 4232,
+            "paint": {
+              "first-paint": 584,
+              "first-contentful-paint": 584
+            }
+          },
+          {
+            "visible": 2034,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 57.2,
+            "excess": 389,
+            "long": [
+              [
+                307,
+                56
+              ],
+              [
+                979,
+                180
+              ],
+              [
+                1201,
+                104
+              ],
+              [
+                1596,
+                249
+              ],
+              [
+                2092,
+                135
+              ],
+              [
+                2526,
+                62
+              ],
+              [
+                2915,
+                62
+              ]
+            ],
+            "script": {
+              "start": 72,
+              "response": 247,
+              "end": 629,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 904,
+            "local": 1199.6,
+            "mount": 1168.7,
+            "shell": 1393.2,
+            "home": 1976.8,
+            "uncover": 1976.8,
+            "firstBackgroundWrite": 2498.9,
+            "early": 0,
+            "captured": 3594,
+            "paint": {
+              "first-paint": 400,
+              "first-contentful-paint": 400
+            }
+          },
+          {
+            "visible": 1600,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 86.8,
+            "excess": 159,
+            "long": [
+              [
+                831,
+                87
+              ],
+              [
+                951,
+                65
+              ],
+              [
+                1280,
+                157
+              ],
+              [
+                1646,
+                122
+              ],
+              [
+                1802,
+                112
+              ],
+              [
+                2243,
+                65
+              ],
+              [
+                2520,
+                70
+              ]
+            ],
+            "script": {
+              "start": 65,
+              "response": 244,
+              "end": 540,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 761,
+            "local": 950.1,
+            "mount": 931.5,
+            "shell": 1056.2,
+            "home": 1513.2,
+            "uncover": 1513.2,
+            "firstBackgroundWrite": 2622.9,
+            "early": 0,
+            "captured": 3136,
+            "paint": {
+              "first-paint": 320,
+              "first-contentful-paint": 320
+            }
+          },
+          {
+            "visible": 1875,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 36.9,
+            "excess": 287,
+            "long": [
+              [
+                620,
+                117
+              ],
+              [
+                1041,
+                86
+              ],
+              [
+                1167,
+                119
+              ],
+              [
+                1453,
+                59
+              ],
+              [
+                1557,
+                156
+              ],
+              [
+                1936,
+                80
+              ],
+              [
+                2285,
+                57
+              ],
+              [
+                2726,
+                54
+              ]
+            ],
+            "script": {
+              "start": 81,
+              "response": 289,
+              "end": 777,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 975,
+            "local": 1165.6,
+            "mount": 1134.6,
+            "shell": 1336.3,
+            "home": 1838.1,
+            "uncover": 1838.1,
+            "firstBackgroundWrite": 2428.5,
+            "early": 0,
+            "captured": 3395,
+            "paint": {
+              "first-paint": 360,
+              "first-contentful-paint": 360
+            }
+          },
+          {
+            "visible": 1966,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 131.7,
+            "excess": 230,
+            "long": [
+              [
+                1050,
+                98
+              ],
+              [
+                1192,
+                64
+              ],
+              [
+                1286,
+                63
+              ],
+              [
+                1570,
+                188
+              ],
+              [
+                1834,
+                67
+              ],
+              [
+                2052,
+                167
+              ],
+              [
+                2262,
+                63
+              ],
+              [
+                2760,
+                75
+              ]
+            ],
+            "script": {
+              "start": 61,
+              "response": 200,
+              "end": 616,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 946,
+            "local": 1190.6,
+            "mount": 1167.4,
+            "shell": 1361,
+            "home": 1834.3,
+            "uncover": 1834.3,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 3483,
+            "paint": {
+              "first-paint": 268,
+              "first-contentful-paint": 268
+            }
+          },
+          {
+            "visible": 3088,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 79.8,
+            "excess": 479,
+            "long": [
+              [
+                537,
+                63
+              ],
+              [
+                662,
+                73
+              ],
+              [
+                1606,
+                105
+              ],
+              [
+                1766,
+                128
+              ],
+              [
+                2159,
+                88
+              ],
+              [
+                2528,
+                322
+              ],
+              [
+                3196,
+                94
+              ],
+              [
+                3444,
+                52
+              ],
+              [
+                3731,
+                70
+              ],
+              [
+                4127,
+                52
+              ],
+              [
+                4406,
+                63
+              ]
+            ],
+            "script": {
+              "start": 234,
+              "response": 472,
+              "end": 1079,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1558,
+            "local": 1764.1,
+            "mount": 1741.8,
+            "shell": 1973.6,
+            "home": 3008.2,
+            "uncover": 3008.2,
+            "firstBackgroundWrite": 4551.5,
+            "early": 0,
+            "captured": 4602,
+            "paint": {
+              "first-paint": 744,
+              "first-contentful-paint": 744
+            }
+          },
+          {
+            "visible": 1559,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 96.4,
+            "excess": 189,
+            "long": [
+              [
+                780,
+                98
+              ],
+              [
+                946,
+                80
+              ],
+              [
+                1243,
+                155
+              ],
+              [
+                1463,
+                56
+              ],
+              [
+                1619,
+                81
+              ],
+              [
+                2280,
+                55
+              ],
+              [
+                2553,
+                73
+              ],
+              [
+                2717,
+                52
+              ]
+            ],
+            "script": {
+              "start": 87,
+              "response": 207,
+              "end": 406,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 689,
+            "local": 944.6,
+            "mount": 925.6,
+            "shell": 1091.8,
+            "home": 1462.6,
+            "uncover": 1462.6,
+            "firstBackgroundWrite": 2934.3,
+            "early": 0,
+            "captured": 3079,
+            "paint": {
+              "first-paint": 348,
+              "first-contentful-paint": 348
+            }
+          },
+          {
+            "visible": 2501,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 606.3,
+            "excess": 692,
+            "long": [
+              [
+                898,
+                220
+              ],
+              [
+                1175,
+                88
+              ],
+              [
+                1520,
+                252
+              ],
+              [
+                1895,
+                247
+              ],
+              [
+                2214,
+                79
+              ],
+              [
+                2295,
+                74
+              ],
+              [
+                2385,
+                82
+              ],
+              [
+                2636,
+                94
+              ],
+              [
+                2741,
+                69
+              ],
+              [
+                3025,
+                65
+              ],
+              [
+                3230,
+                74
+              ]
+            ],
+            "script": {
+              "start": 73,
+              "response": 219,
+              "end": 580,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 812,
+            "local": 1173,
+            "mount": 1136.9,
+            "shell": 1322.3,
+            "home": 1894.7,
+            "uncover": 1894.7,
+            "firstBackgroundWrite": 3868.5,
+            "early": 0,
+            "captured": 4022,
+            "paint": {
+              "first-paint": 324,
+              "first-contentful-paint": 324
+            }
+          },
+          {
+            "visible": 2406,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 161.9,
+            "excess": 364,
+            "long": [
+              [
+                1039,
+                59
+              ],
+              [
+                1269,
+                117
+              ],
+              [
+                1443,
+                92
+              ],
+              [
+                1601,
+                53
+              ],
+              [
+                1895,
+                250
+              ],
+              [
+                2244,
+                93
+              ],
+              [
+                2486,
+                57
+              ],
+              [
+                2586,
+                182
+              ],
+              [
+                3253,
+                69
+              ]
+            ],
+            "script": {
+              "start": 115,
+              "response": 336,
+              "end": 842,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1165,
+            "local": 1440.8,
+            "mount": 1408.1,
+            "shell": 1588.1,
+            "home": 2244.1,
+            "uncover": 2244.1,
+            "firstBackgroundWrite": 3858.1,
+            "early": 0,
+            "captured": 3925,
+            "paint": {
+              "first-paint": 460,
+              "first-contentful-paint": 460
+            }
+          },
+          {
+            "visible": 2299,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 95.2,
+            "excess": 406,
+            "long": [
+              [
+                1022,
+                168
+              ],
+              [
+                1250,
+                114
+              ],
+              [
+                1407,
+                53
+              ],
+              [
+                1463,
+                89
+              ],
+              [
+                1837,
+                232
+              ],
+              [
+                2367,
+                78
+              ],
+              [
+                2895,
+                58
+              ],
+              [
+                3006,
+                68
+              ]
+            ],
+            "script": {
+              "start": 135,
+              "response": 258,
+              "end": 652,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 928,
+            "local": 1244.7,
+            "mount": 1216.2,
+            "shell": 1552.9,
+            "home": 2203.8,
+            "uncover": 2203.8,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 3872,
+            "paint": {
+              "first-paint": 392,
+              "first-contentful-paint": 392
+            }
+          },
+          {
+            "visible": 3406,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 88.6,
+            "excess": 727,
+            "long": [
+              [
+                575,
+                155
+              ],
+              [
+                2076,
+                192
+              ],
+              [
+                2333,
+                339
+              ],
+              [
+                2957,
+                241
+              ],
+              [
+                3463,
+                95
+              ],
+              [
+                3898,
+                56
+              ],
+              [
+                4058,
+                71
+              ],
+              [
+                4721,
+                72
+              ]
+            ],
+            "script": {
+              "start": 116,
+              "response": 866,
+              "end": 1462,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1965,
+            "local": 2331.6,
+            "mount": 2299.5,
+            "shell": 2780.3,
+            "home": 3317.4,
+            "uncover": 3317.4,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 4918,
+            "paint": {
+              "first-paint": 972,
+              "first-contentful-paint": 972
+            }
+          },
+          {
+            "visible": 2853,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 104.1,
+            "excess": 505,
+            "long": [
+              [
+                1301,
+                203
+              ],
+              [
+                1602,
+                196
+              ],
+              [
+                2343,
+                241
+              ],
+              [
+                2682,
+                65
+              ],
+              [
+                2945,
+                103
+              ],
+              [
+                3558,
+                123
+              ],
+              [
+                3792,
+                91
+              ],
+              [
+                4001,
+                212
+              ]
+            ],
+            "script": {
+              "start": 77,
+              "response": 345,
+              "end": 967,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1206,
+            "local": 1597.2,
+            "mount": 1539.4,
+            "shell": 1978.1,
+            "home": 2748.9,
+            "uncover": 2748.9,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 4372,
+            "paint": {
+              "first-paint": 424,
+              "first-contentful-paint": 424
+            }
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "samples": [
+          {
+            "visible": 2668,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 507.1,
+            "excess": 688,
+            "long": [
+              [
+                1046,
+                391
+              ],
+              [
+                1501,
+                76
+              ],
+              [
+                1815,
+                206
+              ],
+              [
+                2096,
+                63
+              ],
+              [
+                2193,
+                202
+              ],
+              [
+                2776,
+                121
+              ],
+              [
+                3067,
+                88
+              ],
+              [
+                3185,
+                237
+              ],
+              [
+                3667,
+                81
+              ]
+            ],
+            "script": {
+              "start": 68,
+              "response": 199,
+              "end": 595,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 838,
+            "local": 1478.2,
+            "mount": 1461.7,
+            "shell": 1644.8,
+            "home": 2160.9,
+            "uncover": 2160.9,
+            "firstBackgroundWrite": 2685.2,
+            "early": 0,
+            "captured": 4196,
+            "paint": {
+              "first-paint": 316,
+              "first-contentful-paint": 316
+            }
+          },
+          {
+            "visible": 3345,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 560.8,
+            "excess": 1189,
+            "long": [
+              [
+                457,
+                62
+              ],
+              [
+                1271,
+                108
+              ],
+              [
+                1410,
+                299
+              ],
+              [
+                1797,
+                115
+              ],
+              [
+                1920,
+                183
+              ],
+              [
+                2328,
+                311
+              ],
+              [
+                2724,
+                59
+              ],
+              [
+                2827,
+                290
+              ],
+              [
+                3118,
+                212
+              ],
+              [
+                3504,
+                234
+              ],
+              [
+                4227,
+                63
+              ]
+            ],
+            "script": {
+              "start": 73,
+              "response": 201,
+              "end": 875,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1115,
+            "local": 1755.6,
+            "mount": 1726,
+            "shell": 2104.6,
+            "home": 2784.2,
+            "uncover": 2784.2,
+            "firstBackgroundWrite": 4161.5,
+            "early": 0,
+            "captured": 4869,
+            "paint": {
+              "first-paint": 300,
+              "first-contentful-paint": 300
+            }
+          },
+          {
+            "visible": 3521,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 794.6,
+            "excess": 1218,
+            "long": [
+              [
+                1381,
+                308
+              ],
+              [
+                1783,
+                96
+              ],
+              [
+                2243,
+                323
+              ],
+              [
+                2759,
+                425
+              ],
+              [
+                3185,
+                316
+              ],
+              [
+                3622,
+                126
+              ],
+              [
+                4174,
+                53
+              ]
+            ],
+            "script": {
+              "start": 70,
+              "response": 238,
+              "end": 875,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1170,
+            "local": 1733.9,
+            "mount": 1709.3,
+            "shell": 1955,
+            "home": 2726.4,
+            "uncover": 2726.4,
+            "firstBackgroundWrite": 4388,
+            "early": 0,
+            "captured": 5065,
+            "paint": {
+              "first-paint": 376,
+              "first-contentful-paint": 376
+            }
+          },
+          {
+            "visible": 3234,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 722.5,
+            "excess": 1056,
+            "long": [
+              [
+                381,
+                91
+              ],
+              [
+                1456,
+                201
+              ],
+              [
+                1708,
+                65
+              ],
+              [
+                2023,
+                341
+              ],
+              [
+                2454,
+                56
+              ],
+              [
+                2568,
+                341
+              ],
+              [
+                2910,
+                311
+              ],
+              [
+                3306,
+                54
+              ],
+              [
+                3400,
+                96
+              ],
+              [
+                3872,
+                107
+              ],
+              [
+                4094,
+                59
+              ],
+              [
+                4351,
+                134
+              ]
+            ],
+            "script": {
+              "start": 193,
+              "response": 542,
+              "end": 1079,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1342,
+            "local": 1705.5,
+            "mount": 1686.9,
+            "shell": 1861.3,
+            "home": 2511.5,
+            "uncover": 2511.5,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 4776,
+            "paint": {
+              "first-paint": 660,
+              "first-contentful-paint": 660
+            }
+          },
+          {
+            "visible": 2229,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 500.8,
+            "excess": 679,
+            "long": [
+              [
+                829,
+                135
+              ],
+              [
+                989,
+                52
+              ],
+              [
+                1336,
+                289
+              ],
+              [
+                1752,
+                225
+              ],
+              [
+                1978,
+                228
+              ],
+              [
+                2255,
+                81
+              ],
+              [
+                2713,
+                57
+              ],
+              [
+                3428,
+                54
+              ]
+            ],
+            "script": {
+              "start": 73,
+              "response": 212,
+              "end": 459,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 733,
+            "local": 990.4,
+            "mount": 982,
+            "shell": 1186.6,
+            "home": 1728.2,
+            "uncover": 1728.2,
+            "firstBackgroundWrite": 2989,
+            "early": 0,
+            "captured": 3749,
+            "paint": {
+              "first-paint": 304,
+              "first-contentful-paint": 304
+            }
+          },
+          {
+            "visible": 2721,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 693.2,
+            "excess": 908,
+            "long": [
+              [
+                1059,
+                162
+              ],
+              [
+                1257,
+                106
+              ],
+              [
+                1635,
+                261
+              ],
+              [
+                1970,
+                54
+              ],
+              [
+                2074,
+                295
+              ],
+              [
+                2370,
+                330
+              ],
+              [
+                2816,
+                118
+              ],
+              [
+                3052,
+                54
+              ],
+              [
+                3399,
+                56
+              ],
+              [
+                4075,
+                55
+              ]
+            ],
+            "script": {
+              "start": 85,
+              "response": 243,
+              "end": 757,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 963,
+            "local": 1258.4,
+            "mount": 1244.6,
+            "shell": 1468.9,
+            "home": 2027.8,
+            "uncover": 2027.8,
+            "firstBackgroundWrite": 3851.8,
+            "early": 0,
+            "captured": 4268,
+            "paint": {
+              "first-paint": 328,
+              "first-contentful-paint": 328
+            }
+          },
+          {
+            "visible": 2818,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 411.6,
+            "excess": 602,
+            "long": [
+              [
+                1346,
+                187
+              ],
+              [
+                1585,
+                63
+              ],
+              [
+                2006,
+                249
+              ],
+              [
+                2342,
+                62
+              ],
+              [
+                2463,
+                191
+              ],
+              [
+                2655,
+                150
+              ],
+              [
+                2936,
+                57
+              ],
+              [
+                3007,
+                197
+              ],
+              [
+                3589,
+                200
+              ]
+            ],
+            "script": {
+              "start": 416,
+              "response": 551,
+              "end": 1058,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1262,
+            "local": 1587,
+            "mount": 1579.2,
+            "shell": 1729.5,
+            "home": 2406.4,
+            "uncover": 2406.4,
+            "firstBackgroundWrite": 4209.9,
+            "early": 0,
+            "captured": 4332,
+            "paint": {
+              "first-paint": 628,
+              "first-contentful-paint": 628
+            }
+          },
+          {
+            "visible": 2644,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 542.1,
+            "excess": 800,
+            "long": [
+              [
+                923,
+                193
+              ],
+              [
+                1154,
+                102
+              ],
+              [
+                1704,
+                246
+              ],
+              [
+                2033,
+                66
+              ],
+              [
+                2131,
+                220
+              ],
+              [
+                2353,
+                273
+              ],
+              [
+                2685,
+                78
+              ],
+              [
+                3016,
+                63
+              ],
+              [
+                3183,
+                99
+              ],
+              [
+                3426,
+                59
+              ]
+            ],
+            "script": {
+              "start": 71,
+              "response": 245,
+              "end": 583,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 833,
+            "local": 1155.3,
+            "mount": 1134.1,
+            "shell": 1381.3,
+            "home": 2101.9,
+            "uncover": 2101.9,
+            "firstBackgroundWrite": 3920.1,
+            "early": 0,
+            "captured": 4158,
+            "paint": {
+              "first-paint": 312,
+              "first-contentful-paint": 312
+            }
+          },
+          {
+            "visible": 2513,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 414.1,
+            "excess": 628,
+            "long": [
+              [
+                1024,
+                153
+              ],
+              [
+                1208,
+                56
+              ],
+              [
+                1475,
+                113
+              ],
+              [
+                1745,
+                246
+              ],
+              [
+                2130,
+                180
+              ],
+              [
+                2311,
+                180
+              ],
+              [
+                2582,
+                86
+              ],
+              [
+                3037,
+                65
+              ],
+              [
+                3607,
+                53
+              ],
+              [
+                3694,
+                70
+              ],
+              [
+                4005,
+                66
+              ]
+            ],
+            "script": {
+              "start": 58,
+              "response": 256,
+              "end": 602,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 918,
+            "local": 1209,
+            "mount": 1201,
+            "shell": 1400.6,
+            "home": 2098.9,
+            "uncover": 2098.9,
+            "firstBackgroundWrite": 3798.1,
+            "early": 0,
+            "captured": 4116,
+            "paint": {
+              "first-paint": 364,
+              "first-contentful-paint": 364
+            }
+          },
+          {
+            "visible": 2559,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 509,
+            "excess": 838,
+            "long": [
+              [
+                955,
+                207
+              ],
+              [
+                1207,
+                94
+              ],
+              [
+                1584,
+                314
+              ],
+              [
+                1963,
+                85
+              ],
+              [
+                2096,
+                265
+              ],
+              [
+                2363,
+                173
+              ],
+              [
+                2578,
+                89
+              ],
+              [
+                2698,
+                324
+              ],
+              [
+                3109,
+                71
+              ],
+              [
+                3326,
+                100
+              ],
+              [
+                3767,
+                220
+              ]
+            ],
+            "script": {
+              "start": 73,
+              "response": 235,
+              "end": 665,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 887,
+            "local": 1211.6,
+            "mount": 1176.8,
+            "shell": 1420.3,
+            "home": 2050,
+            "uncover": 2050,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 4182,
+            "paint": {
+              "first-paint": 312,
+              "first-contentful-paint": 312
+            }
+          },
+          {
+            "visible": 3027,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 392.6,
+            "excess": 611,
+            "long": [
+              [
+                1525,
+                233
+              ],
+              [
+                1830,
+                88
+              ],
+              [
+                2287,
+                215
+              ],
+              [
+                2673,
+                174
+              ],
+              [
+                2849,
+                151
+              ],
+              [
+                3149,
+                100
+              ],
+              [
+                3711,
+                65
+              ],
+              [
+                3947,
+                57
+              ]
+            ],
+            "script": {
+              "start": 112,
+              "response": 464,
+              "end": 1098,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1434,
+            "local": 1825.4,
+            "mount": 1781.6,
+            "shell": 1992.7,
+            "home": 2634.4,
+            "uncover": 2634.4,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 4533,
+            "paint": {
+              "first-paint": 600,
+              "first-contentful-paint": 600
+            }
+          },
+          {
+            "visible": 2701,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 543.9,
+            "excess": 754,
+            "long": [
+              [
+                938,
+                169
+              ],
+              [
+                1153,
+                116
+              ],
+              [
+                1762,
+                242
+              ],
+              [
+                2105,
+                50
+              ],
+              [
+                2202,
+                297
+              ],
+              [
+                2501,
+                180
+              ],
+              [
+                2743,
+                111
+              ],
+              [
+                3083,
+                111
+              ],
+              [
+                3454,
+                108
+              ],
+              [
+                3740,
+                105
+              ]
+            ],
+            "script": {
+              "start": 70,
+              "response": 196,
+              "end": 529,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 808,
+            "local": 1151.2,
+            "mount": 1126.3,
+            "shell": 1369.1,
+            "home": 2157.1,
+            "uncover": 2157.1,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 4226,
+            "paint": {
+              "first-paint": 280,
+              "first-contentful-paint": 280
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "preview": {
+    "notes": "Early candidate before final changes to audio and call handling. Six navigations per profile. Same probe.",
+    "summary": {
+      "before": {
+        "visible": {
+          "count": 12,
+          "p50": 2770,
+          "p95": 4481,
+          "p99": 4481,
+          "max": 4481,
+          "median": 2847.5
+        },
+        "dom": {
+          "count": 12,
+          "p50": 960,
+          "p95": 2301,
+          "p99": 2301,
+          "max": 2301,
+          "median": 1009.0
+        },
+        "local": {
+          "count": 12,
+          "p50": 1410.6,
+          "p95": 2747.4,
+          "p99": 2747.4,
+          "max": 2747.4,
+          "median": 1412.9
+        },
+        "shell": {
+          "count": 12,
+          "p50": 1567.1,
+          "p95": 2949,
+          "p99": 2949,
+          "max": 2949,
+          "median": 1581.0
+        },
+        "home": {
+          "count": 12,
+          "p50": 2190.9,
+          "p95": 3659,
+          "p99": 3659,
+          "max": 3659,
+          "median": 2212.2
+        },
+        "excess": {
+          "count": 12,
+          "p50": 905,
+          "p95": 1415,
+          "p99": 1415,
+          "max": 1415,
+          "median": 950.5
+        },
+        "afterHome": {
+          "count": 12,
+          "p50": 474.1,
+          "p95": 822,
+          "p99": 822,
+          "max": 822,
+          "median": 519.5
+        },
+        "homeScripts": {
+          "count": 12,
+          "p50": 28,
+          "p95": 28,
+          "p99": 28,
+          "max": 28,
+          "median": 28.0
+        },
+        "visibleWithin2500": 4,
+        "requestsPerRun": {
+          "/api/characters?view=phone": [
+            1
+          ],
+          "/api/characters?view=contacts": [
+            1
+          ],
+          "/api/home/pair": [
+            1
+          ],
+          "/api/characters?view=labels": [
+            1
+          ]
+        }
+      },
+      "after": {
+        "visible": {
+          "count": 12,
+          "p50": 1941,
+          "p95": 3228,
+          "p99": 3228,
+          "max": 3228,
+          "median": 2016.0
+        },
+        "dom": {
+          "count": 12,
+          "p50": 990,
+          "p95": 1472,
+          "p99": 1472,
+          "max": 1472,
+          "median": 992.5
+        },
+        "local": {
+          "count": 12,
+          "p50": 1252,
+          "p95": 2125,
+          "p99": 2125,
+          "max": 2125,
+          "median": 1270.7
+        },
+        "shell": {
+          "count": 12,
+          "p50": 1374.2,
+          "p95": 2389.6,
+          "p99": 2389.6,
+          "max": 2389.6,
+          "median": 1399.7
+        },
+        "home": {
+          "count": 12,
+          "p50": 1833.8,
+          "p95": 3070.4,
+          "p99": 3070.4,
+          "max": 3070.4,
+          "median": 1920.4
+        },
+        "excess": {
+          "count": 12,
+          "p50": 258,
+          "p95": 784,
+          "p99": 784,
+          "max": 784,
+          "median": 311.5
+        },
+        "afterHome": {
+          "count": 12,
+          "p50": 91.5,
+          "p95": 157.6,
+          "p99": 157.6,
+          "max": 157.6,
+          "median": 92.5
+        },
+        "homeScripts": {
+          "count": 12,
+          "p50": 25,
+          "p95": 25,
+          "p99": 25,
+          "max": 25,
+          "median": 25.0
+        },
+        "visibleWithin2500": 11,
+        "requestsPerRun": {
+          "/api/characters?view=phone": [
+            1
+          ],
+          "/api/characters?view=contacts": [
+            0
+          ],
+          "/api/home/pair": [
+            0
+          ],
+          "/api/characters?view=labels": [
+            1
+          ]
+        }
+      }
+    },
+    "runs": [
+      {
+        "version": "before",
+        "samples": [
+          {
+            "visible": 2770,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 579.1,
+            "excess": 1018,
+            "long": [
+              [
+                952,
+                370
+              ],
+              [
+                1414,
+                102
+              ],
+              [
+                1742,
+                295
+              ],
+              [
+                2124,
+                65
+              ],
+              [
+                2270,
+                253
+              ],
+              [
+                2524,
+                233
+              ],
+              [
+                2818,
+                83
+              ],
+              [
+                2915,
+                60
+              ],
+              [
+                2980,
+                108
+              ],
+              [
+                3136,
+                62
+              ],
+              [
+                3227,
+                65
+              ],
+              [
+                3720,
+                74
+              ],
+              [
+                3951,
+                55
+              ]
+            ],
+            "script": {
+              "start": 58,
+              "response": 225,
+              "end": 606,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 884,
+            "local": 1410.6,
+            "mount": 1347.3,
+            "shell": 1567.1,
+            "home": 2190.9,
+            "uncover": 2190.9,
+            "firstBackgroundWrite": 2806.5,
+            "early": 0,
+            "captured": 4291,
+            "paint": {
+              "first-paint": 328,
+              "first-contentful-paint": 328
+            }
+          },
+          {
+            "visible": 3022,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 778.7,
+            "excess": 1018,
+            "long": [
+              [
+                1171,
+                209
+              ],
+              [
+                1461,
+                83
+              ],
+              [
+                1830,
+                281
+              ],
+              [
+                2305,
+                276
+              ],
+              [
+                2582,
+                419
+              ],
+              [
+                3114,
+                72
+              ],
+              [
+                3190,
+                205
+              ],
+              [
+                3591,
+                137
+              ],
+              [
+                4220,
+                75
+              ]
+            ],
+            "script": {
+              "start": 138,
+              "response": 438,
+              "end": 863,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1080,
+            "local": 1463,
+            "mount": 1403.3,
+            "shell": 1649.4,
+            "home": 2243.3,
+            "uncover": 2243.3,
+            "firstBackgroundWrite": 4163.9,
+            "early": 0,
+            "captured": 4554,
+            "paint": {
+              "first-paint": 540,
+              "first-contentful-paint": 540
+            }
+          },
+          {
+            "visible": 3803,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 741.3,
+            "excess": 1415,
+            "long": [
+              [
+                901,
+                53
+              ],
+              [
+                1082,
+                104
+              ],
+              [
+                1419,
+                447
+              ],
+              [
+                1940,
+                50
+              ],
+              [
+                2086,
+                181
+              ],
+              [
+                2297,
+                70
+              ],
+              [
+                2668,
+                320
+              ],
+              [
+                3062,
+                127
+              ],
+              [
+                3221,
+                314
+              ],
+              [
+                3551,
+                249
+              ],
+              [
+                3890,
+                108
+              ],
+              [
+                4259,
+                59
+              ],
+              [
+                4528,
+                86
+              ],
+              [
+                4989,
+                69
+              ]
+            ],
+            "script": {
+              "start": 100,
+              "response": 264,
+              "end": 720,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1075,
+            "local": 1986,
+            "mount": 1914.7,
+            "shell": 2368.9,
+            "home": 3061.7,
+            "uncover": 3061.7,
+            "firstBackgroundWrite": 4458.1,
+            "early": 0,
+            "captured": 5392,
+            "paint": {
+              "first-paint": 332,
+              "first-contentful-paint": 332
+            }
+          },
+          {
+            "visible": 2953,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 448.3,
+            "excess": 905,
+            "long": [
+              [
+                508,
+                51
+              ],
+              [
+                1292,
+                191
+              ],
+              [
+                1525,
+                79
+              ],
+              [
+                1844,
+                390
+              ],
+              [
+                2323,
+                179
+              ],
+              [
+                2537,
+                197
+              ],
+              [
+                2737,
+                168
+              ],
+              [
+                2964,
+                110
+              ],
+              [
+                3737,
+                66
+              ]
+            ],
+            "script": {
+              "start": 94,
+              "response": 297,
+              "end": 790,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1193,
+            "local": 1528,
+            "mount": 1508.7,
+            "shell": 1682.3,
+            "home": 2504.7,
+            "uncover": 2504.7,
+            "firstBackgroundWrite": 3902.2,
+            "early": 0,
+            "captured": 4484,
+            "paint": {
+              "first-paint": 396,
+              "first-contentful-paint": 396
+            }
+          },
+          {
+            "visible": 3920,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 565,
+            "excess": 1060,
+            "long": [
+              [
+                1363,
+                236
+              ],
+              [
+                1671,
+                108
+              ],
+              [
+                1844,
+                65
+              ],
+              [
+                2061,
+                60
+              ],
+              [
+                2689,
+                440
+              ],
+              [
+                3191,
+                63
+              ],
+              [
+                3261,
+                93
+              ],
+              [
+                3355,
+                77
+              ],
+              [
+                3500,
+                206
+              ],
+              [
+                3706,
+                212
+              ],
+              [
+                4099,
+                96
+              ],
+              [
+                4453,
+                65
+              ],
+              [
+                4891,
+                53
+              ]
+            ],
+            "script": {
+              "start": 73,
+              "response": 267,
+              "end": 688,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1058,
+            "local": 1650.1,
+            "mount": 1626.5,
+            "shell": 1911.3,
+            "home": 3355,
+            "uncover": 3355,
+            "firstBackgroundWrite": 4759.9,
+            "early": 0,
+            "captured": 5437,
+            "paint": {
+              "first-paint": 356,
+              "first-contentful-paint": 356
+            }
+          },
+          {
+            "visible": 2231,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 383.6,
+            "excess": 602,
+            "long": [
+              [
+                382,
+                66
+              ],
+              [
+                939,
+                137
+              ],
+              [
+                1095,
+                64
+              ],
+              [
+                1446,
+                209
+              ],
+              [
+                1706,
+                140
+              ],
+              [
+                1885,
+                151
+              ],
+              [
+                2036,
+                185
+              ],
+              [
+                2289,
+                100
+              ],
+              [
+                2470,
+                167
+              ]
+            ],
+            "script": {
+              "start": 94,
+              "response": 256,
+              "end": 630,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 849,
+            "local": 1096.5,
+            "mount": 1088.4,
+            "shell": 1291.1,
+            "home": 1847.4,
+            "uncover": 1847.4,
+            "firstBackgroundWrite": 3292.9,
+            "early": 0,
+            "captured": 3746,
+            "paint": {
+              "first-paint": 352,
+              "first-contentful-paint": 352
+            }
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "samples": [
+          {
+            "visible": 2091,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 84,
+            "excess": 525,
+            "long": [
+              [
+                857,
+                130
+              ],
+              [
+                1027,
+                120
+              ],
+              [
+                1176,
+                172
+              ],
+              [
+                1574,
+                303
+              ],
+              [
+                2162,
+                92
+              ],
+              [
+                2618,
+                57
+              ],
+              [
+                2730,
+                158
+              ],
+              [
+                2904,
+                91
+              ],
+              [
+                3018,
+                77
+              ],
+              [
+                3321,
+                109
+              ]
+            ],
+            "script": {
+              "start": 62,
+              "response": 202,
+              "end": 492,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 786,
+            "local": 1025.3,
+            "mount": 996.1,
+            "shell": 1353.1,
+            "home": 2007,
+            "uncover": 2007,
+            "firstBackgroundWrite": 2110.2,
+            "early": 0,
+            "captured": 3632,
+            "paint": {
+              "first-paint": 288,
+              "first-contentful-paint": 288
+            }
+          },
+          {
+            "visible": 2199,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 21.7,
+            "excess": 418,
+            "long": [
+              [
+                1142,
+                193
+              ],
+              [
+                1389,
+                92
+              ],
+              [
+                1729,
+                134
+              ],
+              [
+                1883,
+                199
+              ],
+              [
+                2282,
+                76
+              ],
+              [
+                2471,
+                63
+              ],
+              [
+                2584,
+                57
+              ],
+              [
+                2821,
+                110
+              ],
+              [
+                3119,
+                50
+              ]
+            ],
+            "script": {
+              "start": 61,
+              "response": 234,
+              "end": 762,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1037,
+            "local": 1382.8,
+            "mount": 1354.2,
+            "shell": 1535.2,
+            "home": 2177.3,
+            "uncover": 2177.3,
+            "firstBackgroundWrite": 2473.4,
+            "early": 0,
+            "captured": 3719,
+            "paint": {
+              "first-paint": 324,
+              "first-contentful-paint": 324
+            }
+          },
+          {
+            "visible": 1821,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 70.8,
+            "excess": 201,
+            "long": [
+              [
+                1058,
+                94
+              ],
+              [
+                1187,
+                79
+              ],
+              [
+                1504,
+                178
+              ],
+              [
+                1933,
+                133
+              ],
+              [
+                2350,
+                52
+              ],
+              [
+                2516,
+                52
+              ]
+            ],
+            "script": {
+              "start": 70,
+              "response": 222,
+              "end": 733,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 985,
+            "local": 1185.5,
+            "mount": 1163.3,
+            "shell": 1331.7,
+            "home": 1750.2,
+            "uncover": 1750.2,
+            "firstBackgroundWrite": 2636,
+            "early": 0,
+            "captured": 3340,
+            "paint": {
+              "first-paint": 344,
+              "first-contentful-paint": 344
+            }
+          },
+          {
+            "visible": 2253,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/summary?view=pending": 1
+            },
+            "afterHome": 132.8,
+            "excess": 491,
+            "long": [
+              [
+                330,
+                53
+              ],
+              [
+                1117,
+                415
+              ],
+              [
+                1584,
+                81
+              ],
+              [
+                1892,
+                142
+              ],
+              [
+                2351,
+                106
+              ],
+              [
+                2724,
+                73
+              ]
+            ],
+            "script": {
+              "start": 93,
+              "response": 313,
+              "end": 770,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1031,
+            "local": 1580.5,
+            "mount": 1545.2,
+            "shell": 1721.4,
+            "home": 2120.2,
+            "uncover": 2120.2,
+            "firstBackgroundWrite": 3167.5,
+            "early": 0,
+            "captured": 3787,
+            "paint": {
+              "first-paint": 452,
+              "first-contentful-paint": 452
+            }
+          },
+          {
+            "visible": 1941,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 107.2,
+            "excess": 258,
+            "long": [
+              [
+                1071,
+                112
+              ],
+              [
+                1226,
+                81
+              ],
+              [
+                1528,
+                212
+              ],
+              [
+                1834,
+                53
+              ],
+              [
+                2028,
+                66
+              ],
+              [
+                2392,
+                56
+              ]
+            ],
+            "script": {
+              "start": 95,
+              "response": 294,
+              "end": 634,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 990,
+            "local": 1224.8,
+            "mount": 1204.2,
+            "shell": 1368,
+            "home": 1833.8,
+            "uncover": 1833.8,
+            "firstBackgroundWrite": 2984.8,
+            "early": 0,
+            "captured": 3467,
+            "paint": {
+              "first-paint": 428,
+              "first-contentful-paint": 428
+            }
+          },
+          {
+            "visible": 1922,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 91.5,
+            "excess": 193,
+            "long": [
+              [
+                144,
+                50
+              ],
+              [
+                217,
+                51
+              ],
+              [
+                1152,
+                100
+              ],
+              [
+                1291,
+                75
+              ],
+              [
+                1602,
+                160
+              ],
+              [
+                1831,
+                57
+              ],
+              [
+                2015,
+                78
+              ],
+              [
+                2355,
+                138
+              ],
+              [
+                2571,
+                61
+              ]
+            ],
+            "script": {
+              "start": 60,
+              "response": 389,
+              "end": 847,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1081,
+            "local": 1289.4,
+            "mount": 1270.6,
+            "shell": 1425.2,
+            "home": 1830.5,
+            "uncover": 1830.5,
+            "firstBackgroundWrite": 2964.7,
+            "early": 0,
+            "captured": 3449,
+            "paint": {
+              "first-paint": 556,
+              "first-contentful-paint": 556
+            }
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "samples": [
+          {
+            "visible": 2119,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 95.1,
+            "excess": 447,
+            "long": [
+              [
+                511,
+                98
+              ],
+              [
+                1095,
+                173
+              ],
+              [
+                1305,
+                93
+              ],
+              [
+                1684,
+                283
+              ],
+              [
+                2242,
+                57
+              ],
+              [
+                2306,
+                76
+              ],
+              [
+                2795,
+                80
+              ]
+            ],
+            "script": {
+              "start": 66,
+              "response": 250,
+              "end": 710,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1002,
+            "local": 1303.5,
+            "mount": 1283.3,
+            "shell": 1482.6,
+            "home": 2023.9,
+            "uncover": 2023.9,
+            "firstBackgroundWrite": 2210.3,
+            "early": 0,
+            "captured": 3648,
+            "paint": {
+              "first-paint": 384,
+              "first-contentful-paint": 384
+            }
+          },
+          {
+            "visible": 1577,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 91.3,
+            "excess": 125,
+            "long": [
+              [
+                939,
+                78
+              ],
+              [
+                1043,
+                61
+              ],
+              [
+                1284,
+                136
+              ],
+              [
+                1635,
+                70
+              ],
+              [
+                1944,
+                87
+              ],
+              [
+                2334,
+                110
+              ],
+              [
+                2948,
+                261
+              ]
+            ],
+            "script": {
+              "start": 74,
+              "response": 333,
+              "end": 694,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 881,
+            "local": 1042,
+            "mount": 1028.7,
+            "shell": 1140.5,
+            "home": 1485.7,
+            "uncover": 1485.7,
+            "firstBackgroundWrite": 2210.7,
+            "early": 0,
+            "captured": 3251,
+            "paint": {
+              "first-paint": 384,
+              "first-contentful-paint": 384
+            }
+          },
+          {
+            "visible": 1870,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 94.2,
+            "excess": 177,
+            "long": [
+              [
+                627,
+                61
+              ],
+              [
+                1073,
+                90
+              ],
+              [
+                1254,
+                72
+              ],
+              [
+                1545,
+                153
+              ],
+              [
+                1776,
+                51
+              ],
+              [
+                1946,
+                136
+              ],
+              [
+                2415,
+                81
+              ],
+              [
+                3238,
+                52
+              ]
+            ],
+            "script": {
+              "start": 76,
+              "response": 227,
+              "end": 714,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 995,
+            "local": 1252,
+            "mount": 1229.5,
+            "shell": 1374.2,
+            "home": 1775.8,
+            "uncover": 1775.8,
+            "firstBackgroundWrite": 2670.5,
+            "early": 0,
+            "captured": 3394,
+            "paint": {
+              "first-paint": 316,
+              "first-contentful-paint": 316
+            }
+          },
+          {
+            "visible": 1827,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 80.6,
+            "excess": 218,
+            "long": [
+              [
+                957,
+                97
+              ],
+              [
+                1088,
+                84
+              ],
+              [
+                1484,
+                187
+              ],
+              [
+                1909,
+                129
+              ],
+              [
+                2495,
+                62
+              ],
+              [
+                2653,
+                66
+              ]
+            ],
+            "script": {
+              "start": 72,
+              "response": 235,
+              "end": 487,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 850,
+            "local": 1087,
+            "mount": 1072.3,
+            "shell": 1227.6,
+            "home": 1746.4,
+            "uncover": 1746.4,
+            "firstBackgroundWrite": 3105.7,
+            "early": 0,
+            "captured": 3343,
+            "paint": {
+              "first-paint": 300,
+              "first-contentful-paint": 300
+            }
+          },
+          {
+            "visible": 2223,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 93.5,
+            "excess": 365,
+            "long": [
+              [
+                842,
+                56
+              ],
+              [
+                1135,
+                165
+              ],
+              [
+                1358,
+                182
+              ],
+              [
+                1901,
+                162
+              ],
+              [
+                2302,
+                75
+              ],
+              [
+                3461,
+                121
+              ]
+            ],
+            "script": {
+              "start": 84,
+              "response": 253,
+              "end": 589,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 980,
+            "local": 1355.8,
+            "mount": 1323.8,
+            "shell": 1631.3,
+            "home": 2129.5,
+            "uncover": 2129.5,
+            "firstBackgroundWrite": 3323.8,
+            "early": 0,
+            "captured": 3786,
+            "paint": {
+              "first-paint": 332,
+              "first-contentful-paint": 332
+            }
+          },
+          {
+            "visible": 3228,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1
+            },
+            "afterHome": 157.6,
+            "excess": 784,
+            "long": [
+              [
+                426,
+                75
+              ],
+              [
+                504,
+                125
+              ],
+              [
+                1079,
+                96
+              ],
+              [
+                1252,
+                67
+              ],
+              [
+                1685,
+                363
+              ],
+              [
+                2133,
+                176
+              ],
+              [
+                2755,
+                213
+              ],
+              [
+                3070,
+                69
+              ],
+              [
+                3398,
+                55
+              ],
+              [
+                3468,
+                111
+              ],
+              [
+                3817,
+                101
+              ],
+              [
+                4065,
+                86
+              ]
+            ],
+            "script": {
+              "start": 76,
+              "response": 318,
+              "end": 693,
+              "wire": 13369419,
+              "body": 13369119
+            },
+            "homeScripts": 25,
+            "dom": 1472,
+            "local": 2125,
+            "mount": 2081.7,
+            "shell": 2389.6,
+            "home": 3070.4,
+            "uncover": 3070.4,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 4750,
+            "paint": {
+              "first-paint": 720,
+              "first-contentful-paint": 720
+            }
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "samples": [
+          {
+            "visible": 4481,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 822,
+            "excess": 1195,
+            "long": [
+              [
+                1500,
+                60
+              ],
+              [
+                2381,
+                311
+              ],
+              [
+                2751,
+                96
+              ],
+              [
+                2887,
+                58
+              ],
+              [
+                3123,
+                54
+              ],
+              [
+                3277,
+                258
+              ],
+              [
+                3608,
+                50
+              ],
+              [
+                3698,
+                399
+              ],
+              [
+                4097,
+                359
+              ],
+              [
+                4545,
+                131
+              ],
+              [
+                4793,
+                91
+              ],
+              [
+                5051,
+                58
+              ],
+              [
+                5148,
+                248
+              ],
+              [
+                5661,
+                100
+              ],
+              [
+                5897,
+                80
+              ]
+            ],
+            "script": {
+              "start": 242,
+              "response": 1424,
+              "end": 2014,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 2301,
+            "local": 2747.4,
+            "mount": 2708.1,
+            "shell": 2949,
+            "home": 3659,
+            "uncover": 3659,
+            "firstBackgroundWrite": 4511.8,
+            "early": 0,
+            "captured": 6045,
+            "paint": {
+              "first-paint": 1636,
+              "first-contentful-paint": 1636
+            }
+          },
+          {
+            "visible": 2925,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 691.4,
+            "excess": 996,
+            "long": [
+              [
+                979,
+                53
+              ],
+              [
+                1151,
+                224
+              ],
+              [
+                1414,
+                94
+              ],
+              [
+                1776,
+                292
+              ],
+              [
+                2165,
+                68
+              ],
+              [
+                2298,
+                308
+              ],
+              [
+                2607,
+                307
+              ],
+              [
+                3000,
+                143
+              ],
+              [
+                3608,
+                55
+              ]
+            ],
+            "script": {
+              "start": 93,
+              "response": 258,
+              "end": 737,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 1075,
+            "local": 1415.2,
+            "mount": 1408.5,
+            "shell": 1595,
+            "home": 2233.6,
+            "uncover": 2233.6,
+            "firstBackgroundWrite": 3432,
+            "early": 0,
+            "captured": 4459,
+            "paint": {
+              "first-paint": 376,
+              "first-contentful-paint": 376
+            }
+          },
+          {
+            "visible": 2335,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 385.7,
+            "excess": 668,
+            "long": [
+              [
+                939,
+                217
+              ],
+              [
+                1198,
+                76
+              ],
+              [
+                1557,
+                285
+              ],
+              [
+                1979,
+                167
+              ],
+              [
+                2146,
+                173
+              ],
+              [
+                2445,
+                99
+              ],
+              [
+                2983,
+                70
+              ]
+            ],
+            "script": {
+              "start": 120,
+              "response": 333,
+              "end": 680,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 869,
+            "local": 1200,
+            "mount": 1175.3,
+            "shell": 1379.2,
+            "home": 1949.3,
+            "uncover": 1949.3,
+            "firstBackgroundWrite": 3167.8,
+            "early": 0,
+            "captured": 3860,
+            "paint": {
+              "first-paint": 412,
+              "first-contentful-paint": 412
+            }
+          },
+          {
+            "visible": 2094,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 349.7,
+            "excess": 506,
+            "long": [
+              [
+                875,
+                210
+              ],
+              [
+                1199,
+                75
+              ],
+              [
+                1502,
+                178
+              ],
+              [
+                1795,
+                155
+              ],
+              [
+                1952,
+                138
+              ],
+              [
+                2171,
+                143
+              ],
+              [
+                2321,
+                99
+              ],
+              [
+                2655,
+                88
+              ]
+            ],
+            "script": {
+              "start": 90,
+              "response": 229,
+              "end": 642,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 808,
+            "local": 1201.8,
+            "mount": 1098.3,
+            "shell": 1352.8,
+            "home": 1744.3,
+            "uncover": 1744.3,
+            "firstBackgroundWrite": 3122.6,
+            "early": 0,
+            "captured": 3672,
+            "paint": {
+              "first-paint": 292,
+              "first-contentful-paint": 292
+            }
+          },
+          {
+            "visible": 2187,
+            "calls": {
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=start": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 474.1,
+            "excess": 669,
+            "long": [
+              [
+                792,
+                179
+              ],
+              [
+                994,
+                85
+              ],
+              [
+                1342,
+                229
+              ],
+              [
+                1654,
+                57
+              ],
+              [
+                1749,
+                205
+              ],
+              [
+                1955,
+                214
+              ],
+              [
+                2207,
+                78
+              ],
+              [
+                2314,
+                211
+              ],
+              [
+                2577,
+                60
+              ],
+              [
+                2901,
+                93
+              ],
+              [
+                3173,
+                57
+              ]
+            ],
+            "script": {
+              "start": 64,
+              "response": 214,
+              "end": 491,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 714,
+            "local": 995.8,
+            "mount": 988.5,
+            "shell": 1191,
+            "home": 1712.9,
+            "uncover": 1712.9,
+            "firstBackgroundWrite": null,
+            "early": 0,
+            "captured": 3700,
+            "paint": {
+              "first-paint": 312,
+              "first-contentful-paint": 312
+            }
+          },
+          {
+            "visible": 2587,
+            "calls": {
+              "/api/home/summary?view=start": 1,
+              "/api/bootstrap": 1,
+              "/api/home/summary?view=pending": 1,
+              "/api/characters?view=phone": 1,
+              "/api/characters?view=contacts": 1,
+              "/api/characters?view=labels": 1,
+              "/api/home/badges": 1,
+              "/api/home/pair": 1
+            },
+            "afterHome": 444,
+            "excess": 635,
+            "long": [
+              [
+                1117,
+                169
+              ],
+              [
+                1330,
+                103
+              ],
+              [
+                1748,
+                253
+              ],
+              [
+                2192,
+                175
+              ],
+              [
+                2368,
+                185
+              ],
+              [
+                2662,
+                90
+              ],
+              [
+                2957,
+                50
+              ],
+              [
+                3161,
+                96
+              ],
+              [
+                3417,
+                97
+              ]
+            ],
+            "script": {
+              "start": 76,
+              "response": 234,
+              "end": 608,
+              "wire": 13369011,
+              "body": 13368711
+            },
+            "homeScripts": 28,
+            "dom": 960,
+            "local": 1327.1,
+            "mount": 1307,
+            "shell": 1522.6,
+            "home": 2143,
+            "uncover": 2143,
+            "firstBackgroundWrite": 4090.3,
+            "early": 0,
+            "captured": 4095,
+            "paint": {
+              "first-paint": 348,
+              "first-contentful-paint": 348
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -62,10 +62,49 @@ try {
   const disk = async p => p.evaluate(()=>readDisk());
   const initial = ['舊版私聊','舊版群聊','另一個人的草稿'].sort();
   assert.deepEqual(await disk(first),initial);
-  await first.evaluate(()=>{
-    chat.saveNow('abc','分頁私聊');
-    group.saveNow('abc','分頁群聊');
+  const pressure=await first.evaluate(()=>{
+    const key=(kind,id)=>'yw.tabDraft.'+JSON.stringify(['reader',kind,id]);
+    const read=(kind,id)=>sessionStorage.getItem(key(kind,id));
+    // Fill only this disposable tab's sessionStorage. No profile or disk files.
+    const reserve='warmth.test.reserve';
+    let lo=0,hi=6*1024*1024,full=false;
+    while(hi-lo>16){
+      const mid=Math.floor((lo+hi)/2);
+      try{sessionStorage.setItem(reserve,'x'.repeat(mid));lo=mid;}
+      catch(e){if(e.name!=='QuotaExceededError')throw e;hi=mid;full=true;}
+    }
+    try {
+      chat.set('retry','重試'.repeat(70));
+      chat.set('retry','改寫'.repeat(70));
+      chat.set('elsewhere','舊視窗'.repeat(70));
+      group.set('retry','群組'.repeat(800));
+      group.set('clear','會清除'.repeat(100));
+      group.set('clear','');
+      const warning=Array.from(document.querySelectorAll('.wos-toast')).some(e=>e.textContent.includes('關閉前請先複製文字'));
+      const buffered=chat.get('retry')==='改寫'.repeat(70) && group.get('retry')==='群組'.repeat(800);
+      const noPartial=read('direct','retry')===null && read('group','retry')===null;
+      sessionStorage.removeItem(reserve);
+      sessionStorage.setItem(key('direct','elsewhere'),'另一個視窗');
+      const previous=window.YWIdn;
+      window.YWIdn={isCurrent:()=>false};
+      window.dispatchEvent(new Event('focus'));
+      const isolated=read('direct','retry')===null&&read('group','retry')===null;
+      window.YWIdn=previous;
+      window.dispatchEvent(new Event('focus'));
+      const recovered=read('direct','retry')==='改寫'.repeat(70) && read('group','retry')==='群組'.repeat(800);
+      const newer=read('direct','elsewhere')==='另一個視窗';
+      const cleared=read('group','clear')===null;
+      return {full,warning,buffered,noPartial,isolated,recovered,newer,cleared};
+    } finally { sessionStorage.removeItem(reserve); }
   });
+  assert.deepEqual(pressure,{full:true,warning:true,buffered:true,noPartial:true,isolated:true,recovered:true,newer:true,cleared:true});
+  console.log('✓ 只有隔離分頁滿額，提示、暫存、恢復、切帳號及保留新版本',JSON.stringify(pressure));
+  assert.equal(await first.evaluate(()=>{
+    chat.set('abc','分頁私聊');
+    group.set('abc','分頁群聊');
+    return WOS.draftStore('direct',300).get('abc')==='分頁私聊' &&
+      WOS.draftStore('group',2000).get('abc')==='分頁群聊';
+  }),true);
   assert.deepEqual(await second.evaluate(()=>[chat.get('abc'),group.get('abc')]),['','']);
   assert.deepEqual(await disk(first),initial);
   await first.reload();
