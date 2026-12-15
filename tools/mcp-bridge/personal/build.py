@@ -8,6 +8,7 @@ source = Path(__file__).resolve().parents[1]
 dest = source.parents[1] / 'connect-local' / 'warmth-connect.zip'
 files = [
     'start.mjs', 'bridge.mjs', 'xiaohongshu.mjs', 'xhs-compat/manifest.json',
+    'personal/meituan.py', 'personal/meituan-requirements.txt',
     'personal/install.mjs', 'personal/package.json',
     'personal/package-lock.json', 'personal/requirements.txt',
     'personal/Start.cmd', 'personal/Start.command', 'personal/README.md',

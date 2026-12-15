@@ -1,5 +1,5 @@
 // Personal, loopback-only WARMTH CONNECT launcher.
-import { setupBaidu, setupFetcher } from './personal/install.mjs';
+import { setupBaidu, setupFetcher, setupMeituan } from './personal/install.mjs';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
@@ -19,6 +19,8 @@ const site = 'https://watermelon0307.github.io';
 export const services = {
   fetcher: { label: 'Fetcher 網頁閱讀', port: 8801, tools: ['fetch_url', 'fetch_urls'] },
   baidu: { label: '百度地圖', port: 8806, tools: ['map_geocode', 'map_weather'] },
+  meituan: { label: '美團外賣（社群版）', market: 'mt', port: 8791,
+    tools: ['fetch_meituan_content', 'smart_scroll', 'click_target', 'add_food_to_cart'] },
   xiaohongshu: { label: '小紅書（xpzouying）', port: 8807, tools: ['get_login_qrcode', 'check_login_status'] }
 };
 const loopback = '127.0.0.1';
@@ -181,8 +183,9 @@ async function main(args) {
   if (parseInt(process.versions.node, 10) < 22) throw Error('請先安裝 Node.js 22 以上版本。');
   process.umask(0o077);
   if (!args.length) {
-    const choice = await prompt('輸入編號，按 Enter 啟動。每個視窗可開一項服務。\n1  Fetcher 網頁閱讀     2  百度地圖     3  小紅書\n4  小紅書視窗登入（登入碼逾時時使用）');
-    args = choice === '4' ? ['xiaohongshu', '--login'] : [Object.keys(services)[Number(choice) - 1]];
+    const choice = await prompt('輸入編號，按 Enter 啟動。每個視窗可開一項服務。\n1  Fetcher 網頁閱讀     2  百度地圖     3  小紅書\n4  小紅書視窗登入     5  美團外賣');
+    const menu = { '1':['fetcher'], '2':['baidu'], '3':['xiaohongshu'], '4':['xiaohongshu','--login'], '5':['meituan'] };
+    args = Object.hasOwn(menu, choice) ? menu[choice] : [];
   }
   const id = args.shift();
   const login = args.includes('--login');
@@ -190,7 +193,7 @@ async function main(args) {
   const check = args.includes('--check');
   args = args.filter(a => !['--rotate', '--check', '--login'].includes(a));
   if ((login && (id !== 'xiaohongshu' || rotate || check)) || !Object.hasOwn(services, id) || (args.length && !(args.length === 2 && args[0] === '--profile')) || (rotate && check)) {
-    throw Error('用法：node start.mjs fetcher|baidu|xiaohongshu [--profile 名稱] [--rotate 或 --check 或小紅書專用 --login]');
+    throw Error('用法：node start.mjs fetcher|baidu|xiaohongshu|meituan [--profile 名稱] [--rotate 或 --check 或小紅書專用 --login]');
   }
   const service = services[id];
   const name = args[1] ?? 'default';
@@ -226,6 +229,8 @@ async function main(args) {
       if (!/^[a-zA-Z0-9_-]{8,128}$/.test(ak)) throw Error('請填入自己的服務端 AK，取得方式見 https://lbsyun.baidu.com/apiconsole/key');
       env.BAIDU_MAPS_API_KEY = ak;
     }
+  } else if (id === 'meituan') {
+    command = await setupMeituan(config.dir, env, check);
   } else {
     binary = await install(config.dir, release());
     command = [process.execPath, join(here, 'xiaohongshu.mjs')];
@@ -242,7 +247,10 @@ async function main(args) {
     proc.once('error', err => stop.abort(Error(label + ' 啟動失敗（' + err.code + '）。')));
     proc.once('exit', code => {
       children.delete(proc);
-      stop.abort(Error(label + ' 已停止（' + code + '）。請檢查連接埠、下載網路與執行權限。'));
+      const hint = id === 'meituan' && !check
+        ? '請確認電腦有圖形桌面、可用的 Chromium 沙盒，且能開啟美團外賣網頁。'
+        : '請檢查連接埠、下載網路與執行權限。';
+      stop.abort(Error(label + ' 已停止（' + code + '）。' + hint));
     });
   }
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => stop.abort('quit'));
@@ -265,9 +273,10 @@ async function main(args) {
       return;
     }
     console.log('已就緒 · ' + count + ' 個工具 · 設定檔 ' + name + '（僅確認連線，帳號授權需另行確認）');
-    console.log('1. 在這台電腦開啟 ' + site + '/os/Connect.html#market/' + id);
+    console.log('1. 在這台電腦開啟 ' + site + '/os/Connect.html#market/' + (service.market || id));
     console.log('2. 按「一鍵新增」，將以下檔案的內容貼入「認證金鑰」，再按「新增並測連線」。');
     console.log(config.tokenFile);
+    if (id === 'meituan') console.log('3. 在這台電腦的美團視窗確認登入和地點。看見商家後，執行 fetch_meituan_content。請勿貼上登入資料或地址。');
     if (binary) console.log('3. 小紅書相容版 ' + version + '。在工具清單選「顯示登入碼」→「取得登入碼」，確認後用自己的小紅書 App 掃碼。');
     console.log('請勿分享金鑰或登入碼。按 Ctrl+C 停止服務。');
     if (process.stdin.isTTY && process.stdout.isTTY) {

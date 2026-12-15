@@ -230,4 +230,9 @@ const after = win.YWMcpAgent.note('test');
 for (const tool of ['SpotifyPlayback','wyc_new_order','wyc_estimate']) {
   ok(after.split('\n').some(line => line.includes(tool) && line.includes('需確認')), '需確認 ' + tool);
 }
+for (const name of ['add_food_to_cart', 'click_target']) {
+  const t = { name, need: 'cart' };
+  ok(M.role.sensitive(t), '美團總是確認 ' + name);
+  eq(M.role.maxLv(t), 3, '美團禁止免確認 ' + name);
+}
 console.log('classify：' + n + ' 項全部通過');
