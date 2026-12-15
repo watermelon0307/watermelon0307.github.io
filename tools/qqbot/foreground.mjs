@@ -1,9 +1,6 @@
-import {access,json} from './gateway.mjs';
+import {access,json,linkEnabled} from './gateway.mjs';
 
-// A user-started, short-lived gateway session. No QQ access token is sent to the browser.
-export async function foreground(store,dispatch,env,ctx){
-  const {value:cfg}=await store.get('account');
-  if(!cfg)return json({error:'請先測試連線並綁定。'},409);
+export async function connectQQ(cfg){
   let token,ws;
   try{
     token=await access(cfg);
@@ -13,10 +10,26 @@ export async function foreground(store,dispatch,env,ctx){
     const url=new URL((await res.json()).url);
     if(url.protocol!=='wss:'||url.username||url.password||url.port||!/(^|\.)qq\.com$/i.test(url.hostname))return json({error:'QQ 未提供可用的安全閘道。'},502);
     url.protocol='https:';
-    const upgraded=await fetch(url.href,{headers:{Upgrade:'websocket'},redirect:'manual',signal:AbortSignal.timeout(9000)});
+    // In Workers, aborting the upgrade request also closes an accepted socket.
+    // The deadline belongs to the HTTP handshake only.
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),9000);
+    let upgraded;
+    try{upgraded=await fetch(url.href,{headers:{Upgrade:'websocket'},redirect:'manual',signal:ctrl.signal})}
+    finally{clearTimeout(timer)}
     ws=upgraded.webSocket;
     if(!ws)return json({error:'無法建立 WebSocket 連線。HTTP '+upgraded.status},502);
+    return {token,ws};
   }catch{return json({error:'暫時連不到 QQ 閘道。已儲存的憑證不受影響。'},502)}
+}
+
+// A user-started, short-lived gateway session. No QQ access token is sent to the browser.
+export async function foreground(store,dispatch,env,ctx){
+  const {value:cfg}=await store.get('account');
+  if(!cfg)return json({error:'請先測試連線並綁定。'},409);
+  if(linkEnabled(env,cfg))return json({error:'請先暫停雲端連線。'},409);
+  const opened=await connectQQ(cfg);
+  if(!opened.ws)return opened;
+  const {token,ws}=opened;
   const encoder=new TextEncoder();
   let end;
   const stream=new ReadableStream({
@@ -47,7 +60,8 @@ export async function foreground(store,dispatch,env,ctx){
             ws.send(JSON.stringify({op:2,d:{token:'QQBot '+token,intents:1<<25,shard:[0,1]}}));
             heartbeat=setInterval(async()=>{
               try{
-                if((await store.get('account')).value?.hook!==cfg.hook)return end('綁定已變更。');
+                const next=(await store.get('account')).value;
+                if(next?.hook!==cfg.hook||linkEnabled(env,next))return end('綁定已變更。');
                 if(!done)ws.send(JSON.stringify({op:1,d:seq}));
               }catch{end('閘道心跳中斷。')}
             },Math.max(3000,Number(event.d.heartbeat_interval)||30000));
@@ -57,7 +71,7 @@ export async function foreground(store,dispatch,env,ctx){
             status('QQ 已登入。保持此頁開啟，在私聊傳送 /狀態。');
           }else if(ready&&event.op===0&&event.t==='C2C_MESSAGE_CREATE'){
             const current=(await store.get('account')).value;
-            if(!current||current.hook!==cfg.hook)return end('綁定已變更。');
+            if(!current||current.hook!==cfg.hook||linkEnabled(env,current))return end('綁定已變更。');
             if(done)return;
             status('收到一則私聊，正在處理…');
             const accepted=await dispatch({event,cfg:current,store,env,ctx});

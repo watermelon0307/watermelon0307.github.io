@@ -12,6 +12,7 @@ page.setDefaultTimeout(5500);
 page.on('pageerror',e=>issues.push(e.message));
 const shot=async name=>{if(process.env.QQ_SHOTS)await page.screenshot({path:process.env.QQ_SHOTS+'/'+name+'.png',fullPage:true})};
 const fitted=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+let account={};
 try{
   await page.addInitScript(()=>{window.__wc={base:location.origin+'/relay'}});
   await page.route('**/*',route=>{
@@ -20,7 +21,9 @@ try{
       if(u.pathname==='/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
       if(u.pathname==='/admin/api'){
         const data=route.request().postDataJSON();
-        return route.fulfill({json:data?{app:data.app,role:data.role,callback:'https://gate.test/qq/example'}:{}});
+        if(data?.app)account={app:data.app,role:data.role,callback:'https://gate.test/qq/example',link:{enabled:false}};
+        if(typeof data?.background==='boolean')account.link={enabled:data.background,online:data.background,lastAck:Date.now()};
+        return route.fulfill({json:account});
       }
       return route.abort();
     }
@@ -56,7 +59,17 @@ try{
   await page.selectOption('#role',{index:1});await page.click('form button');
   await page.waitForSelector('#callback');assert.equal(await page.inputValue('#secret'),'');
   assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('dummy-secret')),false);
-  await page.setViewportSize({width:320,height:640});await fitted();
+  await page.getByRole('button',{name:'啟用雲端私聊'}).click();
+  await page.getByRole('button',{name:'暫停雲端私聊'}).waitFor();
+  assert.ok((await page.innerText('#linkState')).includes('QQ 已登入'));
+  assert.ok((await page.innerText('#lastAck')).includes('上次心跳確認'));
+  await page.setViewportSize({width:320,height:640});await fitted();await shot('cloud-qq');
+  await page.reload();
+  await page.getByRole('button',{name:'暫停雲端私聊'}).click();
+  await page.getByRole('button',{name:'啟用雲端私聊'}).waitFor();
+  await page.click('#methods summary');
+  await page.waitForSelector('#online');
+  await fitted();
   await page.goto(origin+'/qqbot/setup.html');await fitted();
   assert.deepEqual(issues,[]);
   console.log('Mobile QQ panel and management OK');

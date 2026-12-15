@@ -188,3 +188,98 @@ test('owner-only foreground session, QQ identification, private delivery, cancel
   }finally{await res.body.cancel()}
   assert.equal(closed,true);
 });
+
+test('QQ upgrade timeout stops once a live socket is returned',async t=>{
+  const {connectQQ}=await import('./foreground.mjs');
+  t.mock.timers.enable({apis:['setTimeout']});
+  t.mock.method(AbortSignal,'timeout',ms=>{
+    const controller=new AbortController();
+    setTimeout(()=>controller.abort(),ms);
+    return controller.signal;
+  });
+  let upgradeSignal;
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    if(url==='https://bots.qq.com/app/getAppAccessToken')return Response.json({access_token:'dummy',expires_in:600});
+    if(url==='https://api.sgroup.qq.com/gateway')return Response.json({url:'wss://gateway.qq.com/bot'});
+    if(url==='https://gateway.qq.com/bot'){
+      upgradeSignal=options.signal;
+      return {webSocket:{}};
+    }
+    throw Error('unexpected');
+  });
+  assert.ok((await connectQQ({app:'123456',secret:'testing',hook:'handshake-test'})).ws);
+  t.mock.timers.tick(9500);
+  assert.equal(upgradeSignal.aborted,false);
+});
+
+test('wake proof, lease exclusivity, session resume, event replay and owner pause',async t=>{
+  const {hash,linkKey}=await import('./gateway.mjs');
+  const {clock}=await import('../../supabase/functions/qq-link/index.ts');
+  const proof='ae'.repeat(32),digest=await hash(proof);
+  const env={QQ_WAKE_DIGEST:digest,SITE_OWNER_EMAIL:'owner@example.test',BUCKET:new Bucket(),WRAP_KEY:'69'.repeat(32)};
+  const origin='https://test.invalid',site=start(html,lib,{});
+  const headers={'oai-authenticated-user-id':'1','oai-authenticated-user-email':env.SITE_OWNER_EMAIL,origin,'content-type':'application/json'};
+  const store=await vault(env),cfg={app:'987654',secret:'testing',hook:'test-daemon'};
+  const key=await linkKey(cfg);
+  await store.put('account',cfg);
+  const listeners=[],outbound=[],jobs=[],sent=[];
+  let opened=0,closed=0,triggered=0;
+  const ctx={waitUntil:p=>jobs.push(p)};
+  const request=(path,h={},body={})=>new Request(origin+path,{method:'POST',headers:h,body:JSON.stringify(body)});
+  const wake=(s=proof)=>site.fetch(request('/internal/qq-link',{'x-qq-wake':s}),env,ctx);
+  const admin=body=>site.fetch(body?request('/admin/api',headers,body):new Request(origin+'/admin/api',{headers}),env,ctx);
+  for(const token of ['',digest,proof]){
+    const res=await clock(request('/',{'x-qq-wake':token}),async()=>digest,()=>triggered++);
+    assert.equal(res.status,token===proof?202:401);
+  }
+  assert.equal(triggered,1);
+  assert.equal((await wake('')).status,401);
+  assert.equal((await wake(digest)).status,401);
+  assert.equal((await site.fetch(request('/admin/online',headers),env,ctx)).status,409);
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    if(url==='https://bots.qq.com/app/getAppAccessToken')return Response.json({access_token:'test',expires_in:600});
+    if(url==='https://api.sgroup.qq.com/gateway')return Response.json({url:'wss://gateway.qq.com/bot'});
+    if(url==='https://gateway.qq.com/bot'){
+      const events={};listeners.push(events);
+      return {webSocket:{accept(){opened++},addEventListener(k,fn){events[k]=fn},send(x){outbound.push(JSON.parse(x))},close(){closed++}}};
+    }
+    if(url==='https://api.sgroup.qq.com/v2/users/abc/messages'){sent.push(opts.body);return Response.json({})}
+    throw Error('unexpected');
+  });
+  const message=event=>listeners.at(-1).message({data:JSON.stringify(event)});
+  const hello={op:10,d:{heartbeat_interval:30000}};
+  const incoming={op:0,t:'C2C_MESSAGE_CREATE',s:4,d:{id:'event1',author:{user_openid:'abc'},content:'/狀態'}};
+  const connect=async()=>{
+    const prior=opened;
+    const res=await wake();
+    assert.equal(res.status,200);
+    for(let i=0;i<100&&opened===prior;i++)await new Promise(r=>setTimeout(r,3));
+    assert.equal(opened,prior+1);
+    await message(hello);
+    return res.body;
+  };
+  let stream=await connect();
+  try{
+    assert.equal((await wake()).status,204);
+    assert.equal(outbound[0].op,2);
+    await message({op:0,t:'READY',s:1,d:{session_id:'sensitive-session'}});
+    await message(incoming);
+    await message({op:11});
+    const state=await (await admin()).json();
+    assert.equal(state.link.online,true);
+    assert.ok(!JSON.stringify(state).includes('sensitive-session'));
+    await stream.cancel();await Promise.all(jobs.splice(0));
+    assert.equal(closed,1);
+    stream=await connect();
+    assert.deepEqual(outbound[1],{op:6,d:{token:'QQBot test',session_id:'sensitive-session',seq:4}});
+    await message(incoming);
+    await message({op:0,t:'RESUMED',s:5});
+    assert.equal((await (await admin({background:false})).json()).link.enabled,false);
+    assert.equal((await wake()).status,204);
+    await message({...incoming,s:6,d:{...incoming.d,id:'event2'}});
+    assert.equal((await store.get(key)).value,null);
+  }finally{await stream.cancel();await Promise.all(jobs)}
+  assert.equal(sent.length,1);
+  assert.equal(closed,2);
+  assert.equal((await (await admin({background:true})).json()).link.online,false);
+});

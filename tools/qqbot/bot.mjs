@@ -1,3 +1,4 @@
+import {background} from './background.mjs';
 import {foreground} from './foreground.mjs';
 import {vault,hash,randomId,json,handler} from './gateway.mjs';
 import {qqSend,record,mcpHttp} from './transport.mjs';
@@ -193,5 +194,5 @@ async function appRequest(req,env,ctx,lib,auth){
   return out(reply.text);
 }
 export function start(html,lib,auth){
-  return handler(html,event=>onQQ(event,lib),(req,env,ctx)=>appRequest(req,env,ctx,lib,auth),lib.roles,foreground);
+  return handler(html,event=>onQQ(event,lib),(req,env,ctx)=>appRequest(req,env,ctx,lib,auth),lib.roles,foreground,background);
 }

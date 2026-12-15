@@ -94,13 +94,28 @@ export async function signature(secret, text) {
   const key=await crypto.subtle.importKey('pkcs8',der,'Ed25519',false,['sign']);
   return hex(await crypto.subtle.sign('Ed25519',key,enc.encode(text)));
 }
-async function manageAccount(req,store,origin,roles) {
+// Upgrade the already bound private bot. Fresh bindings must explicitly opt in.
+export const linkEnabled=(env,cfg)=>!!(env.QQ_WAKE_DIGEST&&cfg&&(cfg.background??!cfg.verified));
+export const linkKey=async cfg=>'link/'+await hash(cfg.hook);
+async function linkStatus(cfg,store,env){
+  if(!cfg||!env.QQ_WAKE_DIGEST)return;
+  if(!linkEnabled(env,cfg))return {enabled:false};
+  const {value:s}=await store.get(await linkKey(cfg));
+  const now=Date.now();
+  return {enabled:true,online:!!(s?.ready&&s.until>now&&now-s.seen<45000),
+    lastWake:s?.wake,lastReady:s?.lastReady,lastAck:s?.ack,error:s?.error};
+}
+async function manageAccount(req,store,origin,roles,env) {
   const {value:old,etag}=await store.get('account');
   let cfg=old, issued;
   if(req.method==='POST'){
     if(req.headers.get('origin')!==origin||req.headers.get('content-type')!=='application/json')return json({},403);
     const data=await req.json();
     if(data.remove){cfg=null;session=null}
+    else if(typeof data.background==='boolean'){
+      if(!env.QQ_WAKE_DIGEST||!cfg)return json({error:'雲端連線尚未就緒。'},409);
+      cfg={...cfg,background:data.background};
+    }
     else if(data.token){
       if(!cfg?.app)return json({error:'請先綁定 QQ。'},400);
       cfg={...cfg};
@@ -113,7 +128,7 @@ async function manageAccount(req,store,origin,roles) {
       if(data.settings&&old){data.secret=old.secret;data.app=old.app}
       if(typeof data.app!=='string'||!/^\d{5,24}$/.test(data.app)||typeof data.secret!=='string'||!/^[A-Za-z0-9_+./=-]{8,256}$/.test(data.secret))return json({error:'請檢查 AppID 與 AppSecret 的格式。'},400);
       const same=old?.app===data.app;
-      cfg=same&&old.secret===data.secret?{...old}:{app:data.app,secret:data.secret,hook:randomId()};
+      cfg=same&&old.secret===data.secret?{...old}:{app:data.app,secret:data.secret,hook:randomId(),background:same&&linkEnabled(env,old)};
       if(data.role&&!roles.some(r=>r.id===data.role))return json({error:'請重新選擇角色。'},400);
       cfg.role=data.role||'';cfg.sync=data.sync===true;cfg.memory=data.memory===true;cfg.images=data.images===true;
       if(!cfg.sync)delete cfg.inbox;
@@ -121,13 +136,16 @@ async function manageAccount(req,store,origin,roles) {
       try{await access(cfg,true)}catch(err){return json({error:diagnostic(err.diagnosis)},422)}
     }
     if(!await store.put('account',cfg,etag))return json({error:'設定已更新，請重新整理。'},409);
+    if(old&&linkEnabled(env,old)&&(old.hook!==cfg?.hook||!linkEnabled(env,cfg))){
+      await store.change(await linkKey(old),()=>null);
+    }
     if(old?.inbox&&old.inbox!==cfg?.inbox)await store.change('inbox/'+old.inbox,()=>[]);
   }
   const delivery=cfg?(await store.get('delivery/'+await hash(cfg.hook))).value:null;
-  return json(cfg?{delivery,app:cfg.app,role:cfg.role,sync:cfg.sync,memory:cfg.memory,images:cfg.images,token:issued,hasToken:!!cfg.bearer,callback:origin+'/qq/'+cfg.hook,verified:cfg.verified,received:cfg.received}:{});
+  return json(cfg?{link:await linkStatus(cfg,store,env),delivery,app:cfg.app,role:cfg.role,sync:cfg.sync,memory:cfg.memory,images:cfg.images,token:issued,hasToken:!!cfg.bearer,callback:origin+'/qq/'+cfg.hook,verified:cfg.verified,received:cfg.received}:{});
 }
 
-export function handler(html,onEvent,web=()=>json({},404),roles=[],online=null) {
+export function handler(html,onEvent,web=()=>json({},404),roles=[],online=null,background=null) {
   return {async fetch(req,env,ctx){
     const {pathname:path,origin}=new URL(req.url);
     try{
@@ -135,6 +153,12 @@ export function handler(html,onEvent,web=()=>json({},404),roles=[],online=null) 
         'content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"}});
       if(path==='/health/qq'&&req.method==='GET')return await probeQQ();
       if(path==='/health')return json({service:'warmth-qq',ready:Boolean(env.BUCKET&&env.WRAP_KEY&&env.SITE_OWNER_EMAIL)});
+      if(path==='/internal/qq-link'&&background){
+        if(req.method!=='POST')return json({},405);
+        const key=req.headers.get('x-qq-wake')||'';
+        if(!/^[0-9a-f]{64}$/.test(key)||!env.QQ_WAKE_DIGEST||await hash(key)!==env.QQ_WAKE_DIGEST)return json({},401);
+        return await background(await vault(env),onEvent,env,ctx);
+      }
       if(path==='/admin/api'||path==='/admin/online'){
         if(!req.headers.get('oai-authenticated-user-id'))return json({},401);
         const email=req.headers.get('oai-authenticated-user-email');
@@ -144,7 +168,7 @@ export function handler(html,onEvent,web=()=>json({},404),roles=[],online=null) 
           return await online(await vault(env),onEvent,env,ctx);
         }
         if(!['GET','POST'].includes(req.method))return json({},405);
-        return await manageAccount(req,await vault(env),origin,roles);
+        return await manageAccount(req,await vault(env),origin,roles,env);
       }
       if(path.startsWith('/app/')||path==='/api/qq/mcp')return await web(req,env,ctx);
       if(req.method!=='POST'||!/^\/qq\/[a-f0-9]{36}$/.test(path))return json({},404);
