@@ -1,3 +1,4 @@
+import {currentProfile} from './profiles.mjs';
 import {checkedDialogue,localChat,qqIntent,roleMessages,signedChat} from './chat.mjs';
 import {groupEvents,groupTag,lifecycle,groupMode,groupText,groupRecord,rememberAnswer,addressed,takeTopic} from './groups.mjs';
 import {background} from './background.mjs';
@@ -18,7 +19,7 @@ function servicesFor(cfg,env,account){
     media:!!(cfg.images&&env.WARMTH_MEDIA_URL&&env.WARMTH_MEDIA_KEY),
     mcp:!!selected,connector:selected,tools:Object.keys(selected?.tools||{}),workflows:Object.keys(selected?.flows||{})};
 }
-async function runJob(job,services,env,signal,profiles){
+async function runJob(job,services,env,signal,lib){
   async function post(url,token,body,headers={}){
     if(new URL(url).protocol!=='https:'||!token)throw Error('service');
     const res=await fetch(url,{method:'POST',redirect:'manual',signal,body:JSON.stringify(body),headers:{...headers,'Content-Type':'application/json',Authorization:'Bearer '+token}});
@@ -33,16 +34,19 @@ async function runJob(job,services,env,signal,profiles){
     return {text:'已完成 '+job.name,media:{url:data.url,voice:/語音|音效/.test(job.name)}};
   }
   if(job.type==='ai'){
-    const messages=roleMessages(job,profiles);
+    const card=await currentProfile(lib,job.role);
+    const local=localChat(job,services.media,card);
+    if(local)return {text:local};
+    const messages=roleMessages(job,card);
     if(env.QQ_CHAT_SIGNING_KEY){
       const text=await signedChat(env,job.requestId,messages,signal);
       console.info('qq-chat generated');
-      return {text:checkedDialogue(job,text).slice(0,job.limit)};
+      return {text:checkedDialogue(job,text,card).slice(0,job.limit)};
     }
     const {data}=await post(env.WARMTH_AI_URL,env.WARMTH_AI_KEY,{model:services.models.includes(job.model)?job.model:services.models[0],messages,max_tokens:Math.min(1800,job.limit*3)});
     const text=data.choices?.[0]?.message?.content?.trim();
     if(!text)throw Error('response');
-    return {text:checkedDialogue(job,text).slice(0,job.limit)};
+    return {text:checkedDialogue(job,text,card).slice(0,job.limit)};
   }
   // Only operator-mapped, explicitly read-only MCP tools are eligible.
   const m=services.connector, headers={Accept:'application/json, text/event-stream'};
@@ -105,7 +109,7 @@ async function drain(store,key,user,cfg,env,lib){
       const services=servicesFor(cfg,env,saved.account);
       if(!services[t.type]||(t.type==='mcp'&&!saved.people[user].permission))throw Error('permission');
       for(attempt=1;attempt<=2;attempt++){
-        try{result=await runJob(t,services,env,AbortSignal.any([ctrl.signal,AbortSignal.timeout(signed?28000:8500)]),lib.profiles);break}
+        try{result=await runJob(t,services,env,AbortSignal.any([ctrl.signal,AbortSignal.timeout(signed?28000:8500)]),lib);break}
         catch(err){notice=err.notice;if(signed||ctrl.signal.aborted||t.type==='media'||attempt===2)break}
       }
     }catch{}finally{cancellations.delete(handle)}
@@ -276,7 +280,7 @@ export async function openTopic(store,cfg,env,lib){
   const job={name:'聊天',type:'ai',group:true,limit:80,role:role?.id,persona:role?{name:role.name,tags:role.tags}:null,
     requestId:await hash('topic:'+key+':'+now),
     input:'向群友自然地開一個輕鬆的日常話題，最多兩句。不要提任何人、引用先前對話、索取個資或催促回覆。'};
-  const result=await runJob(job,servicesFor(cfg,env),env,AbortSignal.timeout(26000),lib.profiles);
+  const result=await runJob(job,servicesFor(cfg,env),env,AbortSignal.timeout(26000),lib);
   if(!await allowed())return;
   const ok=await sendReply(store,key,null,cfg,{group,proactive:true},result.text,1);
   console.info(ok?'qq-link topic-sent':'qq-link topic-rejected');

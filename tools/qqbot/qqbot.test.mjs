@@ -346,11 +346,11 @@ test('Cloud QQ: signed official role replies, group routing, quote handling, pri
   const used=requests.length;
   const ask=async text=>(await publish('<@!987654> '+text,'g1','GROUP_AT_MESSAGE_CREATE'))[0]?.content;
   assert.match(prompts.at(-1)[0].content,/節奏吉他手/);
-  assert.match(prompts.at(-1)[0].content,/Soyorin（そよりん）是你給團員長崎爽世取的暱稱/);
+  assert.match(prompts.at(-1)[0].content,/愛音給長崎爽世取的暱稱/);
   assert.match(await ask('角色库大全'),/^角色庫 1/);
   assert.match(await ask('能发语音吗'),/只能打字/);
   assert.match(await ask('Soyorin 是誰？'),/我給她取的/);
-  assert.match(await ask('粉丝？不是你取的吗？'),/我給爽世取的/);
+  assert.match(await ask('粉丝？不是你取的吗？'),/是我取的/);
   assert.equal(requests.length,used);
   assert.deepEqual(await publish('路人乙','g1',undefined,'u2'),[]);
   assert.deepEqual(await publish('路人甲','g2'),[]);
@@ -401,31 +401,65 @@ test('published dialogue profiles are isolated, bounded and grounded in the sele
   const {checkedDialogue,roleMessages,localChat,qqIntent}=await import('./chat.mjs');
   const role='official_mygo_anon';
   const job={role,name:'聊天',persona:{name:'千早愛音'},group:true,limit:180,input:'你和 Soyorin 熟嗎？'};
-  const prompt=roleMessages(job,lib.profiles)[0].content;
+  const card=lib.profiles[role];
+  const prompt=roleMessages(job,card)[0].content;
   assert.match(prompt,/先開一句玩笑/);
   assert.match(prompt,/最肯聽她說話/);
   assert.match(prompt,/沒有親身參與 CRYCHIC/);
   assert.doesNotMatch(prompt,/讓爽世很難繼續維持客氣|systemExtra|voiceId|secrets/);
-  assert.equal(localChat(job,false),undefined);
-  assert.match(checkedDialogue(job,'Soyorin 是粉絲對長崎爽世的暱稱'),/我給爽世取的/);
+  assert.equal(localChat(job,false,card),undefined);
+  assert.match(checkedDialogue(job,'Soyorin 是粉絲對長崎爽世的暱稱',card),/我給她取的/);
   const accurate='Soyorin 是我取的，不是粉絲給她取的。';
-  assert.equal(checkedDialogue(job,accurate),accurate);
+  assert.equal(checkedDialogue(job,accurate,card),accurate);
   for(const name of ['Soyorin','そよりん','Soyo-rin']){
-    const a=localChat({...job,input:name+'是谁起的外号？'},false);
-    assert.match(a,/我取的/);
+    const a=localChat({...job,input:name+'是谁起的外号？'},false,card);
+    assert.match(a,/我給她取的/);
   }
   assert.match(localChat({...job,input:'你可以發語音嗎？'},true),/語音/);
   assert.equal(localChat({...job,input:'我昨天轉了一段語音給她'},false),undefined);
   assert.equal(qqIntent('角色庫大全'),'/角色列表');
   assert.equal(qqIntent('/角色列表 爽世'),'/角色列表 爽世');
   const other={...job,role:'official_mygo_soyo',persona:{name:'長崎爽世'},input:'Soyorin 是誰？'};
-  assert.equal(localChat(other,false),undefined);
-  assert.doesNotMatch(roleMessages(other,lib.profiles)[0].content,/是你給團員長崎爽世取的/);
-  assert.ok(Object.keys(lib.profiles).length>200);
+  assert.match(localChat(other,false,lib.profiles[other.role]),/愛音給我取的/);
+  assert.doesNotMatch(roleMessages(other,lib.profiles[other.role])[0].content,/我給她取的/);
+  assert.equal(Object.keys(lib.profiles).length,lib.roles.length);
   for(const r of lib.roles){
-    if(r.brief)assert.equal(lib.profiles[r.id],undefined);
+    assert.ok(lib.profiles[r.id].persona);
+    if(!r.brief)assert.ok(lib.profiles[r.id].voice);
     const messages=roleMessages({...job,role:r.id,persona:{name:r.name,tags:r.tags,world:lib.worlds[r.book]?.anime},
-      memo:Array.from({length:10},()=>({day:'2026-01-01',text:'字'.repeat(300)}))},lib.profiles);
+      memo:Array.from({length:10},()=>({day:'2026-01-01',text:'字'.repeat(300)}))},lib.profiles[r.id]);
     assert.ok(messages[0].content.length<=8000,r.id);
   }
+});
+
+test('only published settings for the selected work refresh and a missing card falls back safely',async t=>{
+  const {currentProfile,readProfile}=await import('./profiles.mjs');
+  const {readFileSync}=await import('node:fs');
+  const {roleMessages}=await import('./chat.mjs');
+  const active={...lib,liveProfiles:true},anon='official_mygo_anon',soyo='official_mygo_soyo';
+  const doc=readFileSync(new URL('../../docs/characters-mygo.md',import.meta.url),'utf8');
+  const changed=doc.replace(lib.profiles[anon].voice,'角色庫新語氣測試');
+  let calls=0;
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    calls++;
+    assert.equal(url,'https://watermelon0307.github.io/docs/characters-mygo.md');
+    assert.equal(opts.redirect,'manual');assert.equal(opts.body,undefined);assert.equal(opts.headers,undefined);
+    if(calls===1)throw Error('offline');
+    return new Response(calls===2?changed:doc);
+  });
+  const now=Date.now();
+  assert.equal(await currentProfile(active,anon,now),lib.profiles[anon]);
+  assert.equal(await currentProfile(active,'not-a-public-card',now),undefined);
+  assert.equal(calls,1);
+  const fresh=await currentProfile(active,anon,now+70000);
+  const original=await currentProfile(active,soyo,now+73000);
+  assert.equal(calls,2);
+  assert.equal(fresh.voice,'角色庫新語氣測試');
+  assert.equal(original.voice,lib.profiles[soyo].voice);
+  const task={name:'聊天',role:anon,persona:{name:'千早愛音'},input:'今天怎麼樣',limit:150};
+  assert.match(roleMessages(task,fresh)[0].content,/角色庫新語氣測試/);
+  assert.equal((await currentProfile(active,anon,now+680000)).voice,lib.profiles[anon].voice);
+  assert.equal(calls,3);
+  assert.equal(readProfile({name:'缺少的角色'},doc),undefined);
+  assert.equal(readProfile({name:'千早愛音'},doc+'\n'+doc),undefined);
 });
