@@ -1116,7 +1116,12 @@
     }
     tellCover(w);
   }
-  function showWin(w) { setCover(w, false); w.el.classList.remove("hid", "pre"); if (w === wins[0]) syncDream(); }
+  // 手指拖曳時先露出下層停住的畫面。確認返回才恢復動畫、更新小組件，取消就不用喚醒。
+  function showWin(w, preview = false) {
+    if (!preview) setCover(w, false);
+    w.el.classList.remove("hid", "pre");
+    if (w === wins[0]) syncDream();
+  }
   function hideWin(w) { if (!w.el.classList.contains("warm")) setCover(w, true); w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.willChange = ""; w.shade.style.opacity = ""; if (w === wins[0]) syncDream(); }
   function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); if (w.body) { stopAnims(w.body); w.body.style.transform = ""; } w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.el.style.willChange = ""; w.shade.style.opacity = ""; }
   function discardFrame(w) {
@@ -2053,7 +2058,7 @@
     if (!veil) setCover(target, false);
     try {
       if (opt.instant || reduced() || transOff()) { resetWin(target); showWin(target); }
-      else if (lightMotion() && !cur.el.style.transform) await fadeWindow(cur, target);
+      else if (!cur.el.style.transform && (lightMotion() || (target.ready && innerWidth < 600 && autoTransition()))) await fadeWindow(cur, target);
       else if (veil) await veilTransition(cur, target);   // 手勢拖到一半放開的，照原本的動畫收尾
       else if (i === 0) await closeZoom(cur, iconRect(cur.page));
       else await closeSlide(cur, target);
@@ -2145,11 +2150,24 @@
 
   // ---------- 手勢：左緣往右拖＝上一頁；底部 Home 條往上推＝回主畫面 ----------
   let drag = null, lift = null;
+  // 每一幀只畫最後一筆。放手時先套用還沒畫的位移，讓收尾動畫從手指所在處出發。
+  function queueMove(gesture, move, distance) {
+    gesture.distance = distance;
+    if (!gesture.raf) gesture.raf = requestAnimationFrame(() => {
+      gesture.raf = 0;
+      move(gesture.distance);
+    });
+  }
+  function finishMove(gesture, move) {
+    if (!gesture.raf) return;
+    cancelAnimationFrame(gesture.raf);
+    move(gesture.distance);
+  }
   function gestures(w, edge, bar) {
     let g = null;
     edge.addEventListener("pointerdown", (e) => {
-      if (busy || w !== topW() || wins.length < 2) return;
-      g = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0, on: false };
+      if (g || busy || w !== topW() || wins.length < 2) return;
+      g = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0, on: false, width: Math.max(1, geom().w) };
       try { edge.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
     });
     edge.addEventListener("pointermove", (e) => {
@@ -2164,21 +2182,24 @@
         g.on = g.nest ? true : dragStart(w);
         if (!g.on) { g = null; return; }
       }
-      if (g.nest) g.nest.move(dx / Math.max(1, geom().w)); else dragMove(dx);
+      if (g.nest) g.nest.move(dx / g.width); else queueMove(g, dragMove, dx);
     });
     const up = (e) => {
       if (!g || e.pointerId !== g.id) return;
       const s = g; g = null;
-      if (s.nest) { s.nest.end(Math.max(0, e.clientX - s.x0) / Math.max(1, geom().w), s.v / Math.max(1, geom().w)); return; }
-      if (s.on) dragEnd(Math.max(0, e.clientX - s.x0), s.v);
+      const dx = e.type === "pointerup" ? Math.max(0, e.clientX - s.x0) : 0;
+      const v = e.type === "pointerup" && e.timeStamp - s.t < 100 ? s.v : 0;
+      if (s.nest) { s.nest.end(dx / s.width, v / s.width); return; }
+      if (s.on) { finishMove(s, dragMove); dragEnd(dx, v); }
     };
     edge.addEventListener("pointerup", up);
     edge.addEventListener("pointercancel", up);
+    edge.addEventListener("lostpointercapture", up);
 
     let h = null;
     bar.addEventListener("pointerdown", (e) => {
       if (e.pointerType !== "mouse") e.preventDefault();   // 觸控：Home 條不要搶走焦點（點穿下去的輸入框才叫得出鍵盤）
-      if (busy || w !== topW()) return;
+      if (h || busy || w !== topW()) return;
       h = { id: e.pointerId, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
       try { bar.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
     });
@@ -2188,17 +2209,23 @@
       h.v = h.v * 0.5 + ((h.y - e.clientY) / dt) * 0.5; h.y = e.clientY; h.t = e.timeStamp;
       const dy = Math.max(0, h.y0 - e.clientY);
       if (!h.on) { if (dy < 6) return; h.on = liftStart(w); if (!h.on) { h = null; return; } }
-      liftMove(dy);
+      queueMove(h, liftMove, dy);
     });
     bar.addEventListener("pointerup", (e) => {
       if (!h || e.pointerId !== h.id) return;
       const s = h; h = null;
-      if (s.on) { liftEnd(Math.max(0, s.y0 - e.clientY), s.v); return; }
+      if (s.on) { finishMove(s, liftMove); liftEnd(Math.max(0, s.y0 - e.clientY), e.timeStamp - s.t < 100 ? s.v : 0); return; }
       // 手指點一下（沒往上推）：Home 條蓋在畫面最底下，常常剛好壓在輸入框、送出鍵上——
       // 以前點一下就回主畫面，在聊天點輸入框準備打字會整個退回桌面。現在觸控的點一下交給底下的東西，往上推才回主畫面；滑鼠點照舊
       if (e.pointerType === "mouse") home(); else tapThrough(w, e.clientX, e.clientY);
     });
-    bar.addEventListener("pointercancel", (e) => { if (!h || e.pointerId !== h.id) return; const s = h; h = null; if (s.on) liftEnd(0, 0); });
+    const cancelLift = (e) => {
+      if (!h || e.pointerId !== h.id) return;
+      const s = h; h = null;
+      if (s.on) { finishMove(s, liftMove); liftEnd(0, 0); }
+    };
+    bar.addEventListener("pointercancel", cancelLift);
+    bar.addEventListener("lostpointercapture", cancelLift);
     bar.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); home(); } });
   }
   // 把一次點擊交給視窗裡、這個位置底下的東西（輸入框就聚焦叫出鍵盤，其他就當作點了它）
@@ -2230,7 +2257,7 @@
     if (!below) return false;
     begin();
     wake(below);
-    resetWin(w); resetWin(below); showWin(below);
+    resetWin(w); resetWin(below); showWin(below, true);
     w.el.classList.add("lift");
     drag = { w, below, width: geom().w };
     dragMove(0);
@@ -2252,6 +2279,7 @@
     const t0 = w.el.style.transform, b0 = below.el.style.transform, s0 = below.shade.style.opacity || "0";
     try {
       if (go) {
+        setCover(below, false);
         await Promise.all([
           frames(w.el, [{ transform: t0 }, { transform: `translate3d(${width}px,0,0)` }], T, E, { transform: `translate3d(${width}px,0,0)` }),
           frames(below.el, [{ transform: b0 }, { transform: "translate3d(0,0,0)" }], T, E, { transform: "" }),
@@ -2276,17 +2304,18 @@
     begin();
     const home0 = wins[0];
     wins.slice(1, -1).forEach(hideWin);
-    resetWin(w); resetWin(home0); showWin(home0);
+    resetWin(w); resetWin(home0); showWin(home0, true);
     // 跟著手指縮小時每一格的縮放比例都不一樣：不先講好「這張只會變形」，瀏覽器每一格都把整張畫面照新的比例重畫一次
     // （左緣滑回只有平移，沒這個問題）。手勢結束由 resetWin／hideWin 收掉
     w.el.style.willChange = home0.el.style.willChange = "transform";
-    lift = { w, home0, h: geom().h };
+    const { h, r } = geom();
+    lift = { w, home0, h, r };
     liftMove(0);
     return true;
   }
   function liftMove(dy) {
     if (!lift) return;
-    const { w, home0, h } = lift, p = clamp(dy / (h * 0.55), 0, 1), r = geom().r;
+    const { w, home0, h, r } = lift, p = clamp(dy / (h * 0.55), 0, 1);
     w.el.style.transform = `translate3d(0,${(-dy * 0.6).toFixed(1)}px,0) scale(${(1 - 0.42 * p).toFixed(4)})`;
     w.el.style.clipPath = `inset(0px 0px 0px 0px round ${(r + (44 - r) * p).toFixed(1)}px)`;
     home0.el.style.transform = `scale(${(1.07 - 0.07 * p).toFixed(4)})`;

@@ -24,7 +24,7 @@ const srv = createServer(async (req, res) => {
     res.writeHead(200, {'content-type':types[extname(path)] || 'application/octet-stream'}).end(data);
   } catch { res.writeHead(404).end(); }
 });
-const browser = await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--autoplay-policy=no-user-gesture-required']});
 await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 try {
@@ -62,6 +62,119 @@ try {
   await page.waitForFunction(()=>window.WarmthOS && document.querySelector('.wos-win.ready'));
   const settle = depth => page.waitForFunction(depth=>WarmthOS.depth===depth && !document.querySelector('.wos-moving,.wos-slash'),depth,{timeout:9000});
   await settle(0);
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, y, x=195) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: ['touchEnd','touchCancel'].includes(type) ? [] : [{x, y}]});
+  const home = page.frames().find(f=>f.url().includes('/Home.dc.html'));
+  await home.waitForSelector('#hmgrid [data-app]');
+  await home.evaluate(()=>{
+    const inst=WOS.instance(), original=inst.setState, root=document.getElementById('hmroot');
+    const rect=root.getBoundingClientRect;
+    const stats=window.swipeStats={reads:0,updates:0};
+    root.getBoundingClientRect=function(){stats.reads++; return rect.call(this);};
+    inst.setState=function(change,...args){
+      if (change && ['sw','swiping','csPar','page'].some(k=>Object.hasOwn(change,k))) stats.updates++;
+      return original.call(this,change,...args);
+    };
+    window.restoreSwipe=()=>{inst.setState=original;root.getBoundingClientRect=rect;};
+  });
+  const positions=()=>home.evaluate(()=>{
+    const inst=WOS.instance(), left=selector=>document.querySelector(selector).getBoundingClientRect().left;
+    const icon=id=>left('[data-app="'+id+'"]');
+    return {page:inst.state.page,grid:icon(inst.state.L.pages[0][0]),dock:icon(inst.state.L.dock[0]),
+      widgets:left('#hmwidgets'),par:left('#hmpar'),...window.swipeStats};
+  });
+  const backAt=async pg=>{
+    await home.waitForFunction(pg=>{
+      const w=document.querySelector('#hmwidgets');
+      return WOS.instance().state.page===pg && Math.abs(w.getBoundingClientRect().left+390*pg)<.1 &&
+        ['hmgrid','hmpar','hmwidgets'].every(id=>!document.getElementById(id).style.willChange);
+    },pg,{timeout:3000});
+  };
+  const start=await positions();
+  const slide=async (from,to)=>{
+    await touch('touchStart',440,from);
+    for(let n=1;n<=8;n++) await touch('touchMove',440,from+(to-from)*n/8);
+    await home.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
+  };
+  await slide(315,155);
+  const mid=await positions();
+  assert.equal(mid.page,0);
+  assert.equal(mid.updates,0,'移動中不能逐筆更新桌面狀態');
+  assert.equal(mid.reads,1,'一個手勢只量一次桌面尺寸');
+  assert.ok(mid.widgets < -100 && Math.abs(mid.grid-start.grid-mid.widgets)<1 && Math.abs(mid.par-mid.widgets*.06)<1,JSON.stringify(mid));
+  assert.equal(mid.dock,start.dock);
+  await touch('touchEnd');
+  await backAt(1);
+  assert.equal((await positions()).updates,1);
+  await slide(75,255);
+  await touch('touchCancel');
+  await backAt(1);
+  await slide(75,255);
+  await touch('touchEnd');
+  await backAt(0);
+  await slide(75,175);
+  const edge=await positions();
+  assert.ok(edge.widgets>0 && edge.widgets<40,'第一頁邊界有阻力');
+  await touch('touchEnd');
+  await backAt(0);
+  await home.evaluate(()=>window.restoreSwipe());
+  console.log('桌面左右滑動、取消與邊界回彈正常，Dock 固定，拖動時不重建桌面');
+
+  // 同一幀滑動後中斷，不能讓舊的動畫回呼把畫面拉回半途。
+  await home.evaluate(()=>{
+    const root=document.querySelector('#hmroot');
+    for(const [type,x] of [['pointerdown',300],['pointermove',180],['pointercancel',180]]){
+      root.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:78,pointerType:'touch',clientX:x,clientY:440}));
+    }
+  });
+  await home.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
+  await backAt(0);
+  assert.equal(await home.evaluate(()=>getComputedStyle(document.querySelector('#cvroot .breathe')).animationPlayState),'paused');
+
+  // 長按空白進入整理，再拖曳第一個圖示。拿起圖示時同排其他 App 不應換成另一個 DOM 節點。
+  await touch('touchStart',440,315);
+  await home.waitForFunction(()=>WOS.instance().state.edit,null,{timeout:2500});
+  await touch('touchEnd');
+  const item=await home.evaluate(()=>{
+    const [id,other]=WOS.instance().state.L.pages[0];
+    const r=document.querySelector('[data-app="'+id+'"]').getBoundingClientRect();
+    window.otherIcon=document.querySelector('[data-app="'+other+'"]');
+    return {id,x:r.x+44,y:r.y+32};
+  });
+  await touch('touchStart',item.y,item.x);
+  await touch('touchMove',item.y,item.x+18);
+  await touch('touchMove',item.y,item.x+32);
+  await home.waitForFunction(id=>WOS.instance().state.dr?.id===id,item.id,{timeout:2500});
+  assert.ok(await home.evaluate(()=>window.otherIcon.isConnected));
+  await touch('touchEnd');
+  await home.waitForFunction(()=>!WOS.instance().state.dr,null,{timeout:2500});
+  await home.getByText('完成',{exact:true}).first().click({timeout:3000});
+  await home.waitForFunction(()=>!WOS.instance().state.edit,null,{timeout:2500});
+  console.log('中斷、來電層暫停和桌面長按整理正常');
+
+  const covered=()=>home.evaluate(()=>document.documentElement.classList.contains('wos-covered'));
+  await page.evaluate(()=>WarmthOS.nav('Settings.dc.html'));
+  await settle(1);
+  for(const action of ['touchCancel','touchEnd']){
+    await touch('touchStart',440,4);
+    await touch('touchMove',440,85);
+    await touch('touchMove',440,185);
+    await sleep(180);
+    assert.ok(await covered(),'側滑預覽時不應喚醒底下的桌面');
+    await touch(action);
+    await settle(action==='touchCancel'?1:0);
+    assert.equal(await covered(),action==='touchCancel');
+  }
+  console.log('側滑取消保留原視窗，確認返回後才恢復桌面動畫');
+  const quick=await page.evaluate(()=>{
+    localStorage.removeItem('warmth.fx.trans');
+    WarmthOS.nav('Settings.dc.html');
+    return !document.querySelector('.wos-slash');
+  });
+  assert.ok(quick);
+  await settle(1);
+  assert.ok(await page.evaluate(()=>{WarmthOS.home();return !document.querySelector('.wos-slash');}));
+  await settle(0);
   for (const mode of ['veil','classic']) {
     await page.evaluate(mode => { localStorage.setItem('warmth.fx.trans',mode); WarmthOS.nav('Settings.dc.html'); }, mode);
     await settle(1);
@@ -75,8 +188,6 @@ try {
   console.log('返回時主畫面晚兩幀接著動，轉場結束前已經叫醒');
 
   // 上滑回主畫面：手指跟著縮小的那兩張先標成「只會變形」（不然每一格整張重畫），結束後收掉
-  const cdp = await ctx.newCDPSession(page);
-  const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x:195, y}]});
   const styles = () => page.evaluate(() => [...document.querySelectorAll('.wos-win')].filter(w => !w.classList.contains('warm')).map(w => w.dataset.page + ':' + (w.style.willChange || '-') + ':' + (w.style.transform ? 'T' : '-') + ':' + (w.style.clipPath ? 'C' : '-')).join(' '));
   for (const [name, ys, depth, want] of [['推一點又放回去', [838, 820, 800, 820, 837], 1, 'Home:-:-:- Settings:-:-:-'], ['往上推', [838, 800, 760, 720, 680, 640], 0, 'Home:-:-:-']]) {
     await page.evaluate(() => { localStorage.setItem('warmth.fx.trans','veil'); if (WarmthOS.depth === 0) WarmthOS.nav('Settings.dc.html'); });
@@ -86,6 +197,7 @@ try {
     assert.equal(await styles(), 'Home:transform:T:- Settings:transform:T:C', name + '：手勢中');
     for (const y of ys.slice(4)) { await sleep(30); await touch('touchMove', y); }
     await sleep(160);   // 停一下再放開，不算「甩」
+    assert.ok(await covered(),'上滑預覽時不應喚醒底下的桌面');
     await touch('touchEnd');
     await settle(depth);
     await sleep(400);   // 關掉的 App 晚一點才收起來
