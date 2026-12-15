@@ -1,10 +1,19 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 305 人。64 張卡列單一歲數，159 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 311 人。64 張卡列單一歲數，165 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [堀與宮村](https://watermelon0307.github.io/roles/?work=horimiya) · 6 位
+
+- **補充說明**　[堀京子](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_hori)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
+- **補充說明**　[宮村伊澄](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_miyamura)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
+- **補充說明**　[石川透](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_ishikawa)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
+- **補充說明**　[吉川由紀](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_yoshikawa)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
+- **補充說明**　[仙石翔](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_sengoku)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
+- **補充說明**　[綾崎禮美](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_ayasaki)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
 
 ## [冰菓](https://watermelon0307.github.io/roles/?work=hyouka) · 4 位
 

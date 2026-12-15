@@ -3022,5 +3022,78 @@
       "ibara": "第 2 集・分集劇照 1"
     },
     "imageCredit": "收錄至電視動畫第 17 集，古典社高一文化祭結束。四張頭像均為京都動畫分集劇照，年齡依學年推算"
+  },
+  "horimiya": {
+    "title": "堀與宮村",
+    "en": "Horimiya",
+    "credit": "HERO 原作、萩原ダイスケ作畫的漫畫改編電視動畫",
+    "author": "HERO、萩原ダイスケ",
+    "dialogues": true,
+    "count": 6,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "hori",
+      "miyamura",
+      "ishikawa",
+      "yoshikawa",
+      "sengoku",
+      "ayasaki"
+    ],
+    "profiles": {
+      "hori": {
+        "cast": "戶松遙"
+      },
+      "miyamura": {
+        "cast": "內山昂輝"
+      },
+      "ishikawa": {
+        "cast": "山下誠一郎"
+      },
+      "yoshikawa": {
+        "cast": "小坂井祐莉繪"
+      },
+      "sengoku": {
+        "cast": "岡本信彥"
+      },
+      "ayasaki": {
+        "cast": "M・A・O"
+      }
+    },
+    "ageNotes": {
+      "hori": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）",
+      "miyamura": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）",
+      "ishikawa": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）",
+      "yoshikawa": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）",
+      "sengoku": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）",
+      "ayasaki": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）"
+    },
+    "portraitFocus": {
+      "hori": 92,
+      "miyamura": 49,
+      "ishikawa": 90,
+      "yoshikawa": 44,
+      "sengoku": 61,
+      "ayasaki": 63
+    },
+    "sources": {
+      "hori": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1837_photo_1609825752760631263",
+      "miyamura": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1893_photo_1613119595855102014",
+      "ishikawa": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1867_photo_1611213568192695443",
+      "yoshikawa": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324461915911602",
+      "sengoku": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324460906104100",
+      "ayasaki": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324461571147196"
+    },
+    "labels": {
+      "hori": "第一季第 1 集・分集劇照 1",
+      "miyamura": "第一季第 6 集・分集劇照 5",
+      "ishikawa": "第一季第 3 集・分集劇照 4",
+      "yoshikawa": "第一季第 8 集・分集劇照 5",
+      "sengoku": "第一季第 8 集・分集劇照 2",
+      "ayasaki": "第一季第 8 集・分集劇照 4"
+    },
+    "imageCredit": "採 2021 年電視動畫第一季，收錄至第 13 集畢業典禮。頭像為分集劇照。年齡依三月畢業時的學年推算"
   }
 }

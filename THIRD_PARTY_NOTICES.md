@@ -1246,3 +1246,20 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 千反田愛瑠 | /avatars/hyouka-chitanda.jpg | [第 6 集・分集劇照 2](https://www.kyotoanimation.co.jp/kotenbu/img/story/06/2.jpg) |
 | 福部里志 | /avatars/hyouka-fukube.jpg | [第 16 集・分集劇照 3](https://www.kyotoanimation.co.jp/kotenbu/img/story/16/3.jpg) |
 | 伊原摩耶花 | /avatars/hyouka-ibara.jpg | [第 2 集・分集劇照 1](https://www.kyotoanimation.co.jp/kotenbu/img/story/02/1.jpg) |
+
+## 堀與宮村｜2021 年第一季電視動畫
+
+[動畫角色](https://horimiya-anime.com/1st/character/)、[製作與配音](https://horimiya-anime.com/1st/staffcast/)、[SQUARE ENIX 作品介紹](https://magazine.jp.square-enix.com/gfantasy/story/horimiya/)。漫畫原作 HERO，作畫萩原ダイスケ。姓名沿用繁中清單。配音依首季演職表。六人三月高中畢業時約 17 至 18 歲，依學年估計，未核實生日。心理解讀、第一人稱觀點與語氣示例為二創。
+
+[1 送創太回家](https://horimiya-anime.com/1st/story/?id=01)、[2 學生會文件](https://horimiya-anime.com/1st/story/?id=ep02)、[3 升上三年級](https://horimiya-anime.com/1st/story/?id=ep03)、[4 學生會室與進藤](https://horimiya-anime.com/1st/story/?id=ep04)、[5 生病後的誤會](https://horimiya-anime.com/1st/story/?id=ep05)、[6 同學間的傳言](https://horimiya-anime.com/1st/story/?id=ep06)、[7 手作點心與分別](https://horimiya-anime.com/1st/story/?id=ep07)、[8 仙石與禮美的相識](https://horimiya-anime.com/1st/story/?id=ep08)、[9 舊同學](https://horimiya-anime.com/1st/story/?id=ep09)、[10 石川、由紀與櫻](https://horimiya-anime.com/1st/story/?id=ep10)、[11 柳與井浦](https://horimiya-anime.com/1st/story/?id=ep11)、[12 聖誕節與未來](https://horimiya-anime.com/1st/story/?id=ep12)、[13 三月畢業](https://horimiya-anime.com/1st/story/?id=13)。不採 OVA、真人劇、《-piece-》另演的段落或漫畫後日談。
+
+©HERO・萩原ダイスケ／SQUARE ENIX・「ホリミヤ」製作委員会。頭像以首季官網分集劇照原檔取景，權利歸原權利人所有，額外公開散布授權待核對，未納入程式授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 堀京子 | /avatars/horimiya-hori.jpg | [第一季第 1 集・分集劇照 1](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1837_photo_1609825752760631263) |
+| 宮村伊澄 | /avatars/horimiya-miyamura.jpg | [第一季第 6 集・分集劇照 5](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1893_photo_1613119595855102014) |
+| 石川透 | /avatars/horimiya-ishikawa.jpg | [第一季第 3 集・分集劇照 4](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1867_photo_1611213568192695443) |
+| 吉川由紀 | /avatars/horimiya-yoshikawa.jpg | [第一季第 8 集・分集劇照 5](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324461915911602) |
+| 仙石翔 | /avatars/horimiya-sengoku.jpg | [第一季第 8 集・分集劇照 2](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324460906104100) |
+| 綾崎禮美 | /avatars/horimiya-ayasaki.jpg | [第一季第 8 集・分集劇照 4](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324461571147196) |
