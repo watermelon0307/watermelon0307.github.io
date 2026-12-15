@@ -626,11 +626,11 @@ export class Runtime {
     try {
       await Promise.all(
         ready.map(async ({ id, n, c, env, reservation }) => {
-          const state = steps[id],
-            signal = AbortSignal.any([
-              ctl.signal,
-              AbortSignal.timeout(Math.max(0, Math.min(deadline(r) - now(), (n.timeout || 30) * 1000))),
-            ])
+          const state = steps[id]
+          const remaining = Math.max(0, deadline(r) - now())
+          const nodeLimit = (n.timeout || 30) * 1000
+          const timer = AbortSignal.timeout(Math.min(remaining, nodeLimit))
+          const signal = AbortSignal.any([ctl.signal, timer])
           let dispatched = false
           try {
             for (let attempt = 0; ; attempt++) {
@@ -710,6 +710,8 @@ export class Runtime {
             state.status = outgoing.get(id).some((e) => e.when === 'error') ? 'Handled' : 'Failed'
             if (state.status === 'Handled') state.output = { error: state.error }
           }
+          // 計時器可能比 Date.now() 先到達期限。以先觸發的訊號區分整體到期、單步逾時及取消。
+          const runTimedOut = remaining <= nodeLimit && timer.aborted && signal.reason === timer.reason
           state.ms = now() - state.start
           if (['model', 'character', 'planner'].includes(n.type)) {
             if (state.output?.model) state.model = state.output.model
@@ -727,7 +729,8 @@ export class Runtime {
                 ms: state.ms,
                 uncertain: dispatched && irreversible.has(n.type),
               }
-            if (!terminal.includes(x.status) && expired(x)) return expire(x)
+            if (!terminal.includes(x.status) && (expired(x) || (runTimedOut && deadline(x) === deadline(r))))
+              return expire(x)
             if (x.status === 'Running' && x.steps[id].status === 'Failed') {
               x.status = 'Failed'
               x.error = x.steps[id].error

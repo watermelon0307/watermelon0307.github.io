@@ -580,6 +580,30 @@ test('deadline includes pending waits, approvals and in-flight requests', async 
   assert.equal(end.status, 'Expired')
 })
 
+test('an in-flight timeout keeps its run or node scope when the clock is one millisecond behind', async (t) => {
+  let clock = Date.now()
+  t.mock.method(Date, 'now', () => clock)
+  for (const [remaining, expected] of [[50, 'Expired'], [30000, 'Expired'], [60000, 'Failed']]) {
+    const a = setup({ invoke: () => new Promise(() => {}) })
+    await a.run(chain('deadline', 'network'))
+    await a.tick()
+    a.db.change('runs', 'r', (r) => ({ ...r, expiresAt: clock + remaining }))
+    const start = clock
+    const timeout = t.mock.method(AbortSignal, 'timeout', (ms) => {
+      const timer = new AbortController()
+      setImmediate(() => {
+        clock += ms - 1
+        timer.abort(new DOMException('Timed out', 'TimeoutError'))
+      })
+      return timer.signal
+    })
+    const end = await a.tick()
+    timeout.mock.restore()
+    assert.equal(clock - start, Math.min(remaining, 30000) - 1)
+    assert.equal(end.status, expected)
+  }
+})
+
 import { emitNative } from '../../../os/flow/events.mjs'
 test('local app events require an enabled matching role and literal chat prefix, are deduplicated and never claimed by a webhook', async () => {
   const { rt, db } = setup({ nativeEvents: true })
