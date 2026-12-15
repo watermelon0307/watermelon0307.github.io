@@ -5,7 +5,7 @@
  *   docs/beta/README.md 的同名清單是照這裡抄的，改了這裡就照著改那份（那份開頭也寫著）。
  *   KNOWN 的 live：畫面打開時再確認一次，已經不是問題就不顯示（official＝官方對話後端回報 ready 了）。
  *
- * 「回報問題」打開錯誤回報（Feedback.html#bug&from=頁名）：類型先選「錯誤回報」、診斷資訊預設勾著，
+ * 「回報問題」打開錯誤回報（Feedback.html#bug&from=頁名）：類型先選「錯誤回報」、診斷資訊預設關閉，
  * 「畫面」填你來這裡之前在的那個畫面（YWDiag 記的最近開過的畫面，跳過設定、內測說明、錯誤回報）。
  * 試過的打勾只記在這台裝置（warmth.beta.tried），方便自己記得試到哪裡，不會送出去。 */
 (function () {
@@ -62,32 +62,100 @@
     next: '<path d="M9 6l6 6-6 6"/>'
   };
 
+  var lab = window.WarmthExperiments;
+  var state, query = '';
+  function experiments() {
+    if (!lab) return '<p class="bt-note">實驗功能中心暫時無法載入，仍可使用原有清單。</p>';
+    return '<section id="btlab" class="bt-card" aria-labelledby="bt-lab-title">' +
+      '<div class="bt-lab-head"><h2 id="bt-lab-title">實驗功能中心</h2><span class="bt-chip" id="btenv"></span></div>' +
+      '<p>功能仍在測試，預設關閉。開啟後可在下方清單試用，設定只留在這台裝置的目前身分。</p>' +
+      '<p id="btstatus" role="status"></p>' +
+      lab.snapshot().items.map(function (x) {
+        return '<div class="bt-exp" id="exp-' + x.id + '">' +
+          '<button type="button" role="switch" aria-checked="false" aria-describedby="info-' + x.id + '" data-b="flag" data-k="' + x.id + '" disabled>' +
+            '<b>' + esc(x.title) + '</b><i aria-hidden="true"></i></button>' +
+          '<div id="info-' + x.id + '"><small></small><p></p><p>已知限制　' + esc(x.issue) + '</p></div></div>';
+      }).join('') +
+      '<div class="bt-links"><button type="button" data-b="reset" disabled>全部還原</button>' +
+      '<button type="button" data-b="labIdea">回饋實驗功能</button></div></section>';
+  }
+  function paintFlags(s) {
+    state = s;
+    var tag = document.getElementById('btenv');
+    tag.hidden = !s.environment;
+    tag.textContent = s.environment + '環境';
+    document.getElementById('btstatus').textContent = s.message;
+    view.querySelector('[data-b=reset]').disabled = !s.canReset;
+    s.items.forEach(function (item) {
+      var row = document.getElementById('exp-' + item.id), button = row.querySelector('button');
+      button.disabled = !item.eligible;
+      button.setAttribute('aria-checked', String(item.on));
+      row.querySelector('small').textContent = item.eligible ? 'v' + item.version + ' · 可試用' : (s.message ? '未啟用' : '此環境未開放');
+      row.querySelector('p').textContent = item.note;
+    });
+    var search = document.getElementById('btfind');
+    search.hidden = !version('finder');
+    if (search.hidden) search.value = query = '';
+    filterLists();
+  }
+  function version(key) {
+    var item = state && state.items.find(function (x) { return x.id === key; });
+    return item && item.on ? item.version : 0;
+  }
+  function filterLists() {
+    var needle = query.trim().toLowerCase(), remaining = version('remaining'), finder = version('finder');
+    function filter(selector, entries) {
+      var count = 0;
+      view.querySelectorAll(selector + ' li').forEach(function (el) {
+        var x = entries.find(function (e) { return e.k === el.dataset.item; });
+        var value = x.t + (finder === 2 ? ' ' + x.d : '');
+        el.hidden = !!((entries === TRY && remaining && DONE[x.k]) || (finder && !value.toLowerCase().includes(needle)));
+        if (!el.hidden) count++;
+      });
+      return count;
+    }
+    var n = filter('.bt-try', TRY), m = filter('.bt-known', KNOWN);
+    var label = document.getElementById('btresults');
+    label.hidden = !remaining && !needle;
+    label.textContent = (remaining ? '未試 ' : '試用 ') + n + ' 項 · 已知問題 ' + m + ' 項';
+    document.getElementById('bt-empty').hidden = n > 0;
+    document.getElementById('bt-no-issues').hidden = m > 0;
+  }
+  view.addEventListener('input', function (e) {
+    if (e.target.id === 'btfind') { query = e.target.value; filterLists(); }
+  });
+
+
   function render() {
     var n = TRY.filter(function (x) { return DONE[x.k]; }).length;
     var known = KNOWN.filter(function (x) { return !hidden[x.k]; });
     view.innerHTML = '<div>' +
       '<div class="bt-hero"><span class="bt-chip">內測版</span><h1>謝謝你先來試</h1>' +
-        '<p>這是《餘溫》還在做的版本。大部分功能都能用，但有些還沒接好，也可能出錯。你遇到的每個問題、每個想法，都會有人看。</p>' +
+        '<p>這是《餘溫》還在做的版本。大部分功能都能用，但有些還沒接好，也可能出錯。歡迎回報使用時遇到的問題。</p>' +
         '<p class="bt-ver" id="btver" hidden></p></div>' +
 
+      experiments() +
       '<section class="bt-card bt-report" aria-labelledby="bt-h-rep"><h2 id="bt-h-rep">遇到問題時</h2>' +
-        '<p>按「回報問題」，會先選好「錯誤回報」、勾好「附上診斷資訊」：版本、裝置、最近的程式錯誤，和你剛剛在的畫面。不含金鑰和聊天內容。</p>' +
+        '<p>「回報問題」會先選好錯誤回報類別。診斷資訊預設關閉，你可以先預覽，再決定要不要附上。</p>' +
         '<button type="button" class="bt-go" data-b="report">' + svg(IC.bug) + '回報問題</button>' +
         '<div class="bt-links"><button type="button" data-b="mine">' + svg(IC.inbox) + '我的回報與回覆</button><button type="button" data-b="idea">' + svg(IC.idea) + '提建議</button></div></section>' +
 
       '<div class="bt-h"><h2 id="bt-h-try">這次想請你試</h2><small id="btcount">試過 ' + n + ' / ' + TRY.length + '</small></div>' +
+      '<input id="btfind" type="search" aria-label="搜尋試用項目和已知問題" placeholder="搜尋試用項目和已知問題" hidden>' +
+      '<p class="bt-sub" id="btresults" aria-live="polite" hidden></p><p class="bt-note" id="bt-empty" tabindex="-1" hidden>沒有符合的試用項目。</p>' +
       '<ol class="bt-list bt-try" aria-labelledby="bt-h-try">' + TRY.map(function (x, i) {
         var on = !!DONE[x.k];
-        return '<li class="' + (on ? 'on' : '') + '"><button type="button" class="bt-chk" role="checkbox" aria-checked="' + on + '" data-b="tick" data-k="' + x.k + '" aria-label="試過了：' + esc(x.t) + '">' + svg(IC.check) + '</button>' +
+        return '<li data-item="' + x.k + '" class="' + (on ? 'on' : '') + '"><button type="button" class="bt-chk" role="checkbox" aria-checked="' + on + '" data-b="tick" data-k="' + x.k + '" aria-label="試過了：' + esc(x.t) + '">' + svg(IC.check) + '</button>' +
           '<div class="bt-tx"><b><em>' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</em>' + esc(x.t) + '</b><p>' + esc(x.d) + '</p></div>' +
           '<button type="button" class="bt-open" data-b="open" data-go="' + esc(x.go) + '" aria-label="打開' + esc(x.t) + '">打開' + svg(IC.next) + '</button></li>';
       }).join('') + '</ol>' +
       '<p class="bt-note">打勾只記在這台裝置，方便你記得試到哪裡，不會送出去。</p>' +
 
-      '<div class="bt-h"><h2 id="bt-h-known">已經知道的問題</h2><small>' + known.length + ' 項</small></div>' +
+      '<div class="bt-h"><h2 id="bt-h-known">已經知道的問題</h2><small id="btissues">' + known.length + ' 項</small></div>' +
       '<p class="bt-sub">這些我們已經知道，不用另外回報。遇到的狀況跟這裡寫的不一樣，還是請告訴我們。</p>' +
+      '<p class="bt-note" id="bt-no-issues" hidden>沒有符合的已知問題。</p>' +
       '<ul class="bt-list bt-known" aria-labelledby="bt-h-known">' + known.map(function (x) {
-        return '<li><div class="bt-tx"><b>' + esc(x.t) + '</b><p>' + esc(x.d) + '</p>' + (x.go ? '<button type="button" class="bt-inl" data-b="open" data-go="' + esc(x.go) + '">' + esc(x.goT || '打開') + svg(IC.next) + '</button>' : '') + '</div></li>';
+        return '<li data-item="' + x.k + '"><div class="bt-tx"><b>' + esc(x.t) + '</b><p>' + esc(x.d) + '</p>' + (x.go ? '<button type="button" class="bt-inl" data-b="open" data-go="' + esc(x.go) + '">' + esc(x.goT || '打開') + svg(IC.next) + '</button>' : '') + '</div></li>';
       }).join('') + '</ul>' +
 
       '<div class="bt-h"><h2 id="bt-h-tips">怎麼寫最有幫助</h2></div>' +
@@ -96,6 +164,7 @@
       }).join('') + '</ol>' +
       '<button type="button" class="bt-go bt-go2" data-b="report">' + svg(IC.bug) + '回報問題</button>' +
     '</div>';
+    if (state) paintFlags(state);
     paintVersion();
   }
 
@@ -114,7 +183,10 @@
   // 已知問題的現場確認：官方對話後端說好了，那一項就拿掉
   function liveCheck() {
     if (OF && typeof OF.status === 'function') {
-      OF.status().then(function (s) { if (s && s.ready === true && !hidden.official) { hidden.official = true; render(); } }, function () {});
+      OF.status().then(function (s) { if (s && s.ready === true && !hidden.official) { hidden.official = true;
+        view.querySelector('.bt-known [data-item=official]')?.remove();
+        document.getElementById('btissues').textContent = view.querySelectorAll('.bt-known li').length + ' 項';
+        filterLists(); } }, function () {});
     }
   }
   function report(kind) {
@@ -129,6 +201,13 @@
     if (a === 'back') W.back();
     else if (a === 'report') report('bug');
     else if (a === 'idea') report('idea');
+    else if (a === 'labIdea') W.go('Feedback.html#idea&from=Beta&experiment');
+    else if (a === 'flag') {
+      var enable = b.getAttribute('aria-checked') !== 'true';
+      if (!lab.set(b.dataset.k, enable)) toast('未能變更設定');
+      else toast(enable ? '已開啟，請到下方清單試用' : '已關閉');
+    }
+    else if (a === 'reset') toast(lab.reset() ? '已還原清單，保留勾選進度' : '這次開啟已停用實驗');
     else if (a === 'mine') W.go('Feedback.html#mine');
     else if (a === 'open') W.go(b.getAttribute('data-go'), b);
     else if (a === 'tick') {
@@ -139,11 +218,14 @@
       b.closest('li').classList.toggle('on', on);
       var n = TRY.filter(function (x) { return DONE[x.k]; }).length, c = document.getElementById('btcount');
       if (c) c.textContent = '試過 ' + n + ' / ' + TRY.length;
+      filterLists();
+      if (b.closest('li').hidden) (view.querySelector('.bt-try li:not([hidden]) .bt-chk') || document.getElementById('bt-empty')).focus();
       if (on && n === TRY.length) toast('全部試過了，謝謝你！');
     }
   });
 
   render();
+  if (lab) lab.subscribe(paintFlags);
   liveCheck();
   window.__beta = { TRY: TRY, KNOWN: KNOWN, render: render };
 })();

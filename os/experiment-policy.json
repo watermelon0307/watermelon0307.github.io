@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "enabled": true,
+  "hosts": {
+    "localhost": "development",
+    "127.0.0.1": "development",
+    "[::1]": "development",
+    "warmth.test": "test",
+    "beta.warmth.test": "beta",
+    "watermelon0307.github.io": "production"
+  },
+  "releases": {
+    "development": { "remaining": 1, "finder": 2 },
+    "test":        { "remaining": 1, "finder": 2 },
+    "beta":        { "remaining": 1, "finder": 1 },
+    "production":  { "remaining": 1, "finder": 0 }
+  }
+}

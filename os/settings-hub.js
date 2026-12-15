@@ -155,7 +155,7 @@
       if (!betaRow) {
         betaRow = document.createElement('button');
         betaRow.type = 'button'; betaRow.className = 'row'; betaRow.setAttribute('data-wos', 'beta');
-        betaRow.setAttribute('data-sh-keys', '內測 内测 測試 测试 beta 版本 version 已知問題 已知问题 回報 回报');
+        betaRow.setAttribute('data-sh-keys', '內測 内测 測試 测试 實驗功能中心 实验功能中心 beta 版本 version 已知問題 已知问题 回報 回报');
         betaRow.innerHTML = '<span class="tile">' + icon('M9 3.5h6M10 3.5v5.2L4.8 18a1.8 1.8 0 0 0 1.6 2.5h11.2a1.8 1.8 0 0 0 1.6-2.5L14 8.7V3.5M7.5 14h9') + '</span>' +
           '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('beta.guide', '內測說明')) + '</span><span class="rs"></span></span>' + CHEV;
         betaRow.addEventListener('click', function () { W.go('Beta.html', betaRow); });

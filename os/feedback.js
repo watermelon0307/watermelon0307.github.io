@@ -40,6 +40,7 @@
   var FROM = DIAG?.pageName?.(H.from) || '';
   function pageName(p) { try { var O = TOP.WarmthOS; return (O && O.pageName && O.pageName(p)) || p; } catch (e) { return p; } }
   var S = { tab: 'write', kind: KINDS.filter(function (k) { return H[k[0]] === true; }).map(function (k) { return k[0]; })[0] || (/pay/.test(location.hash) ? 'pay' : 'bug'), title: '', body: '', contact: '', shot: null, diagOn: false, diag: null, list: null, sending: false };
+  if (H.experiment === true && H.from === 'Beta' && H.idea === true) S.title = '實驗功能回饋';
   if (H.moment === true && H.from === 'Moments' && H.other === true) S.title = '朋友圈動態回報';
   var owner = OF?.accountId || '';
   var legacyKey = 'warmth.feedback.queue';
