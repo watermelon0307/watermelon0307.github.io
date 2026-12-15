@@ -1,0 +1,2724 @@
+{
+  "byRoute": {
+    "Main.dc.html": {
+      "cold": {
+        "interactive": {
+          "n": 37,
+          "p50": 1902,
+          "p95": 2673,
+          "p99": 2727,
+          "max": 2727
+        },
+        "complete": {
+          "n": 37,
+          "p50": 1912,
+          "p95": 2732,
+          "p99": 2839,
+          "max": 2839
+        }
+      },
+      "warm": {
+        "interactive": {
+          "n": 179,
+          "p50": 127,
+          "p95": 519,
+          "p99": 855,
+          "max": 1073
+        },
+        "complete": {
+          "n": 179,
+          "p50": 394,
+          "p95": 772,
+          "p99": 920,
+          "max": 1130
+        }
+      }
+    },
+    "Notes.dc.html": {
+      "cold": {
+        "interactive": {
+          "n": 36,
+          "p50": 795,
+          "p95": 1856,
+          "p99": 3286,
+          "max": 3286
+        },
+        "complete": {
+          "n": 36,
+          "p50": 804,
+          "p95": 1875,
+          "p99": 3320,
+          "max": 3320
+        }
+      }
+    },
+    "Settings.dc.html": {
+      "cold": {
+        "interactive": {
+          "n": 36,
+          "p50": 664,
+          "p95": 1025,
+          "p99": 1310,
+          "max": 1310
+        },
+        "complete": {
+          "n": 36,
+          "p50": 694,
+          "p95": 1105,
+          "p99": 1378,
+          "max": 1378
+        }
+      }
+    },
+    "Album.html": {
+      "cold": {
+        "interactive": {
+          "n": 36,
+          "p50": 1894,
+          "p95": 2447,
+          "p99": 2453,
+          "max": 2453
+        },
+        "complete": {
+          "n": 36,
+          "p50": 1898,
+          "p95": 2462,
+          "p99": 2472,
+          "max": 2472
+        }
+      }
+    },
+    "WorldBook.html": {
+      "cold": {
+        "interactive": {
+          "n": 36,
+          "p50": 404,
+          "p95": 950,
+          "p99": 1063,
+          "max": 1063
+        },
+        "complete": {
+          "n": 36,
+          "p50": 413,
+          "p95": 954,
+          "p99": 1067,
+          "max": 1067
+        }
+      }
+    }
+  },
+  "seconds": 7201.73,
+  "opens": 360,
+  "cold": {
+    "n": 181,
+    "p50": 954,
+    "p95": 2487,
+    "p99": 2839,
+    "max": 3320
+  },
+  "warm": {
+    "n": 179,
+    "p50": 394,
+    "p95": 772,
+    "p99": 920,
+    "max": 1130
+  },
+  "warmInteractive": {
+    "n": 179,
+    "p50": 127,
+    "p95": 519,
+    "p99": 855,
+    "max": 1073
+  },
+  "coldInteractive": {
+    "n": 181,
+    "p50": 921,
+    "p95": 2469,
+    "p99": 2727,
+    "max": 3286
+  },
+  "samples": [
+    {
+      "opens": 0,
+      "sec": 0.5,
+      "frames": 2,
+      "wallpaper": "still",
+      "heapMiB": 18.9,
+      "documents": 41,
+      "nodes": 10108,
+      "listeners": 847,
+      "taskSeconds": 0.46
+    },
+    {
+      "opens": 10,
+      "sec": 200.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.32,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 40.2
+    },
+    {
+      "opens": 20,
+      "sec": 400.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 32.7,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 73.87
+    },
+    {
+      "opens": 30,
+      "sec": 600.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.34,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 109.53
+    },
+    {
+      "opens": 40,
+      "sec": 800.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.08,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 150.54
+    },
+    {
+      "opens": 50,
+      "sec": 1000.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.16,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 202.63
+    },
+    {
+      "opens": 60,
+      "sec": 1200.3,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.15,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 240.85
+    },
+    {
+      "opens": 70,
+      "sec": 1400.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.16,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 275.17
+    },
+    {
+      "opens": 80,
+      "sec": 1600.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.36,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 307.24
+    },
+    {
+      "opens": 90,
+      "sec": 1800.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.38,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 341.47
+    },
+    {
+      "opens": 100,
+      "sec": 2000.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.24,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 383.84
+    },
+    {
+      "opens": 110,
+      "sec": 2200.3,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.28,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 424.77
+    },
+    {
+      "opens": 120,
+      "sec": 2400.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.46,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 458.22
+    },
+    {
+      "opens": 130,
+      "sec": 2600.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.35,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2153,
+      "taskSeconds": 489.99
+    },
+    {
+      "opens": 140,
+      "sec": 2800.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.4,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 531.41
+    },
+    {
+      "opens": 150,
+      "sec": 3000.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.39,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 570.1
+    },
+    {
+      "opens": 160,
+      "sec": 3200.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.67,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2150,
+      "taskSeconds": 602.44
+    },
+    {
+      "opens": 170,
+      "sec": 3400.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.41,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2153,
+      "taskSeconds": 637.2
+    },
+    {
+      "opens": 180,
+      "sec": 3600.7,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.45,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 672.9
+    },
+    {
+      "opens": 190,
+      "sec": 3801.3,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 34.07,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2153,
+      "taskSeconds": 712.62
+    },
+    {
+      "opens": 200,
+      "sec": 4000.7,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.59,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 767.74
+    },
+    {
+      "opens": 210,
+      "sec": 4201.1,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.55,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 802.21
+    },
+    {
+      "opens": 220,
+      "sec": 4400.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.59,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 844.7
+    },
+    {
+      "opens": 230,
+      "sec": 4600.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.71,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 879.47
+    },
+    {
+      "opens": 240,
+      "sec": 4800.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.56,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2153,
+      "taskSeconds": 918.43
+    },
+    {
+      "opens": 250,
+      "sec": 5000.8,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.77,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 961.28
+    },
+    {
+      "opens": 260,
+      "sec": 5201.2,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.77,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 1013.65
+    },
+    {
+      "opens": 270,
+      "sec": 5401.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.61,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 1070.6
+    },
+    {
+      "opens": 280,
+      "sec": 5600.4,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.71,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 1109.94
+    },
+    {
+      "opens": 290,
+      "sec": 5800.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.63,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2153,
+      "taskSeconds": 1145.59
+    },
+    {
+      "opens": 300,
+      "sec": 6000.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.7,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 1185.51
+    },
+    {
+      "opens": 310,
+      "sec": 6201.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.6,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2153,
+      "taskSeconds": 1236.73
+    },
+    {
+      "opens": 320,
+      "sec": 6400.8,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.77,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2152,
+      "taskSeconds": 1282.85
+    },
+    {
+      "opens": 330,
+      "sec": 6600.5,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.84,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 1330.63
+    },
+    {
+      "opens": 340,
+      "sec": 6800.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.72,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 1382.41
+    },
+    {
+      "opens": 350,
+      "sec": 7000.6,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.7,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2153,
+      "taskSeconds": 1427.97
+    },
+    {
+      "opens": 360,
+      "sec": 7200.8,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.72,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 1476.13
+    },
+    {
+      "opens": 360,
+      "sec": 7201.7,
+      "frames": 6,
+      "wallpaper": "still",
+      "heapMiB": 33.72,
+      "documents": 63,
+      "nodes": 27983,
+      "listeners": 2151,
+      "taskSeconds": 1476.99,
+      "settled": true
+    }
+  ],
+  "errors": [],
+  "timings": [
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2462,
+      "interactive": 2211
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 699,
+      "interactive": 688
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 866,
+      "interactive": 781
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1780,
+      "interactive": 1769
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 355,
+      "interactive": 350
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1912,
+      "interactive": 1902
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 466,
+      "interactive": 421
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 614,
+      "interactive": 170
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 362,
+      "interactive": 167
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 324,
+      "interactive": 128
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 243,
+      "interactive": 84
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 514,
+      "interactive": 504
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 626,
+      "interactive": 606
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1908,
+      "interactive": 1899
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 259,
+      "interactive": 255
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2006,
+      "interactive": 1989
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 422,
+      "interactive": 216
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 306,
+      "interactive": 106
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 442,
+      "interactive": 107
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 287,
+      "interactive": 74
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 352,
+      "interactive": 104
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 516,
+      "interactive": 505
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 481,
+      "interactive": 461
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1863,
+      "interactive": 1856
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 582,
+      "interactive": 548
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1510,
+      "interactive": 1504
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 444,
+      "interactive": 148
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 604,
+      "interactive": 307
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 582,
+      "interactive": 186
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 555,
+      "interactive": 142
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 374,
+      "interactive": 105
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 1875,
+      "interactive": 1856
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 907,
+      "interactive": 869
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1906,
+      "interactive": 1899
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 278,
+      "interactive": 272
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2656,
+      "interactive": 2620
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 385,
+      "interactive": 120
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 497,
+      "interactive": 236
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 280,
+      "interactive": 109
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 864,
+      "interactive": 121
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 491,
+      "interactive": 126
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 962,
+      "interactive": 938
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 962,
+      "interactive": 921
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1852,
+      "interactive": 1846
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 289,
+      "interactive": 285
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2687,
+      "interactive": 2673
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 513,
+      "interactive": 458
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 674,
+      "interactive": 636
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 513,
+      "interactive": 411
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 262,
+      "interactive": 81
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 306,
+      "interactive": 80
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 850,
+      "interactive": 833
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 652,
+      "interactive": 633
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1933,
+      "interactive": 1914
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 466,
+      "interactive": 461
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1465,
+      "interactive": 1457
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 314,
+      "interactive": 116
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 287,
+      "interactive": 121
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 321,
+      "interactive": 83
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 254,
+      "interactive": 83
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 300,
+      "interactive": 135
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 816,
+      "interactive": 808
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 541,
+      "interactive": 502
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1711,
+      "interactive": 1708
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 478,
+      "interactive": 472
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2711,
+      "interactive": 2657
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 553,
+      "interactive": 252
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 386,
+      "interactive": 80
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 522,
+      "interactive": 457
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 645,
+      "interactive": 121
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 255,
+      "interactive": 84
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 561,
+      "interactive": 556
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 479,
+      "interactive": 458
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1848,
+      "interactive": 1843
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 335,
+      "interactive": 328
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1705,
+      "interactive": 1701
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 302,
+      "interactive": 102
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 335,
+      "interactive": 109
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 383,
+      "interactive": 108
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 291,
+      "interactive": 112
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 280,
+      "interactive": 117
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 661,
+      "interactive": 652
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 578,
+      "interactive": 573
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 2087,
+      "interactive": 2067
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 227,
+      "interactive": 169
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1280,
+      "interactive": 1273
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 274,
+      "interactive": 94
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 413,
+      "interactive": 153
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 567,
+      "interactive": 530
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 394,
+      "interactive": 94
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 367,
+      "interactive": 114
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 869,
+      "interactive": 837
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 784,
+      "interactive": 717
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1810,
+      "interactive": 1804
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 420,
+      "interactive": 418
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1261,
+      "interactive": 1245
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 335,
+      "interactive": 104
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 317,
+      "interactive": 106
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 295,
+      "interactive": 105
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 527,
+      "interactive": 142
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 320,
+      "interactive": 118
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 1552,
+      "interactive": 1528
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 705,
+      "interactive": 630
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1915,
+      "interactive": 1912
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 309,
+      "interactive": 298
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2336,
+      "interactive": 2207
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 362,
+      "interactive": 310
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 239,
+      "interactive": 116
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 321,
+      "interactive": 98
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 299,
+      "interactive": 88
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 237,
+      "interactive": 86
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 611,
+      "interactive": 598
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 547,
+      "interactive": 536
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1928,
+      "interactive": 1919
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 229,
+      "interactive": 226
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1090,
+      "interactive": 1079
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 285,
+      "interactive": 95
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 334,
+      "interactive": 88
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 338,
+      "interactive": 106
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 373,
+      "interactive": 132
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 238,
+      "interactive": 117
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 500,
+      "interactive": 491
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 497,
+      "interactive": 483
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1698,
+      "interactive": 1693
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 261,
+      "interactive": 259
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1422,
+      "interactive": 1418
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 322,
+      "interactive": 85
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 270,
+      "interactive": 106
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 368,
+      "interactive": 109
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 414,
+      "interactive": 153
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 314,
+      "interactive": 106
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 515,
+      "interactive": 510
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 465,
+      "interactive": 451
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1825,
+      "interactive": 1821
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 303,
+      "interactive": 288
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2206,
+      "interactive": 2135
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 301,
+      "interactive": 93
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 417,
+      "interactive": 184
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 725,
+      "interactive": 558
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 323,
+      "interactive": 187
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 310,
+      "interactive": 87
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 804,
+      "interactive": 795
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 714,
+      "interactive": 707
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 2006,
+      "interactive": 1993
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 500,
+      "interactive": 488
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2012,
+      "interactive": 1998
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 697,
+      "interactive": 144
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 430,
+      "interactive": 93
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 272,
+      "interactive": 97
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 350,
+      "interactive": 161
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 485,
+      "interactive": 104
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 579,
+      "interactive": 568
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 536,
+      "interactive": 509
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1707,
+      "interactive": 1700
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 277,
+      "interactive": 272
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1923,
+      "interactive": 1916
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 515,
+      "interactive": 401
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 325,
+      "interactive": 96
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 620,
+      "interactive": 235
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 370,
+      "interactive": 105
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 391,
+      "interactive": 172
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 539,
+      "interactive": 533
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 471,
+      "interactive": 463
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1795,
+      "interactive": 1790
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 686,
+      "interactive": 681
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1840,
+      "interactive": 1828
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 351,
+      "interactive": 123
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 279,
+      "interactive": 141
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 469,
+      "interactive": 128
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 364,
+      "interactive": 108
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 400,
+      "interactive": 127
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 719,
+      "interactive": 711
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 519,
+      "interactive": 506
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1748,
+      "interactive": 1740
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 360,
+      "interactive": 355
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1890,
+      "interactive": 1878
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 403,
+      "interactive": 127
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 669,
+      "interactive": 131
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 305,
+      "interactive": 104
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 427,
+      "interactive": 162
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 585,
+      "interactive": 442
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 839,
+      "interactive": 828
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 854,
+      "interactive": 835
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1799,
+      "interactive": 1793
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 649,
+      "interactive": 632
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1674,
+      "interactive": 1668
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 495,
+      "interactive": 126
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 328,
+      "interactive": 115
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 561,
+      "interactive": 197
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 690,
+      "interactive": 132
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 830,
+      "interactive": 493
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 1296,
+      "interactive": 1278
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 1105,
+      "interactive": 1018
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 2166,
+      "interactive": 2154
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 392,
+      "interactive": 385
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2647,
+      "interactive": 2575
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 529,
+      "interactive": 174
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 488,
+      "interactive": 175
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 349,
+      "interactive": 115
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 467,
+      "interactive": 150
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 330,
+      "interactive": 126
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 831,
+      "interactive": 818
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 635,
+      "interactive": 605
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1832,
+      "interactive": 1828
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 262,
+      "interactive": 259
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1102,
+      "interactive": 1094
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 443,
+      "interactive": 113
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 324,
+      "interactive": 111
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 330,
+      "interactive": 104
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 379,
+      "interactive": 98
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 450,
+      "interactive": 192
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 1021,
+      "interactive": 997
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 802,
+      "interactive": 796
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1792,
+      "interactive": 1785
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 343,
+      "interactive": 339
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2204,
+      "interactive": 2022
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 438,
+      "interactive": 93
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 241,
+      "interactive": 73
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 327,
+      "interactive": 110
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 701,
+      "interactive": 105
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 403,
+      "interactive": 184
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 589,
+      "interactive": 580
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 596,
+      "interactive": 570
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1785,
+      "interactive": 1781
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 328,
+      "interactive": 322
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2487,
+      "interactive": 2469
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 274,
+      "interactive": 96
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 278,
+      "interactive": 87
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 258,
+      "interactive": 79
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 300,
+      "interactive": 93
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 371,
+      "interactive": 128
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 530,
+      "interactive": 518
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 827,
+      "interactive": 806
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1916,
+      "interactive": 1911
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 450,
+      "interactive": 425
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2271,
+      "interactive": 2235
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 358,
+      "interactive": 186
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 293,
+      "interactive": 100
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 417,
+      "interactive": 344
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 452,
+      "interactive": 391
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 396,
+      "interactive": 84
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 900,
+      "interactive": 883
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 727,
+      "interactive": 692
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 2451,
+      "interactive": 2441
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 278,
+      "interactive": 271
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1697,
+      "interactive": 1692
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 417,
+      "interactive": 114
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 303,
+      "interactive": 109
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 441,
+      "interactive": 129
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 486,
+      "interactive": 326
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 481,
+      "interactive": 200
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 1005,
+      "interactive": 977
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 683,
+      "interactive": 664
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 2028,
+      "interactive": 2014
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 1067,
+      "interactive": 1063
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2621,
+      "interactive": 2586
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 425,
+      "interactive": 162
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 590,
+      "interactive": 531
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 419,
+      "interactive": 146
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 1130,
+      "interactive": 1073
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 802,
+      "interactive": 180
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 1252,
+      "interactive": 1229
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 1074,
+      "interactive": 1011
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 2059,
+      "interactive": 2053
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 516,
+      "interactive": 509
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2839,
+      "interactive": 2727
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 336,
+      "interactive": 124
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 426,
+      "interactive": 142
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 315,
+      "interactive": 112
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 491,
+      "interactive": 391
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 900,
+      "interactive": 510
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 798,
+      "interactive": 782
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 739,
+      "interactive": 703
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1898,
+      "interactive": 1894
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 453,
+      "interactive": 443
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1443,
+      "interactive": 1436
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 293,
+      "interactive": 99
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 417,
+      "interactive": 108
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 399,
+      "interactive": 138
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 353,
+      "interactive": 108
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 310,
+      "interactive": 119
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 924,
+      "interactive": 902
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 490,
+      "interactive": 468
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1738,
+      "interactive": 1735
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 433,
+      "interactive": 429
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1651,
+      "interactive": 1628
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 381,
+      "interactive": 137
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 440,
+      "interactive": 131
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 268,
+      "interactive": 102
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 386,
+      "interactive": 155
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 368,
+      "interactive": 149
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 625,
+      "interactive": 617
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 388,
+      "interactive": 370
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1775,
+      "interactive": 1770
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 498,
+      "interactive": 475
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1666,
+      "interactive": 1656
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 873,
+      "interactive": 174
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 384,
+      "interactive": 135
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 311,
+      "interactive": 122
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 299,
+      "interactive": 133
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 424,
+      "interactive": 129
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 784,
+      "interactive": 767
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 819,
+      "interactive": 804
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 2300,
+      "interactive": 2272
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 894,
+      "interactive": 879
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1868,
+      "interactive": 1863
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 497,
+      "interactive": 431
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 403,
+      "interactive": 156
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 731,
+      "interactive": 270
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 632,
+      "interactive": 168
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 447,
+      "interactive": 270
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 690,
+      "interactive": 676
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 1065,
+      "interactive": 1025
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 2462,
+      "interactive": 2453
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 954,
+      "interactive": 950
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2210,
+      "interactive": 2112
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 360,
+      "interactive": 95
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 772,
+      "interactive": 193
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 433,
+      "interactive": 208
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 323,
+      "interactive": 172
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 577,
+      "interactive": 416
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 1460,
+      "interactive": 1438
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 715,
+      "interactive": 698
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 2124,
+      "interactive": 2093
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 413,
+      "interactive": 404
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1634,
+      "interactive": 1626
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 401,
+      "interactive": 208
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 342,
+      "interactive": 148
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 609,
+      "interactive": 544
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 440,
+      "interactive": 173
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 275,
+      "interactive": 111
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 1446,
+      "interactive": 1432
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 1378,
+      "interactive": 1310
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 2472,
+      "interactive": 2447
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 472,
+      "interactive": 466
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2523,
+      "interactive": 2490
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 285,
+      "interactive": 95
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 920,
+      "interactive": 855
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 305,
+      "interactive": 84
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 496,
+      "interactive": 94
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 418,
+      "interactive": 309
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 1214,
+      "interactive": 1203
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 731,
+      "interactive": 709
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 1919,
+      "interactive": 1907
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 621,
+      "interactive": 614
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 2732,
+      "interactive": 2525
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 549,
+      "interactive": 519
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 466,
+      "interactive": 77
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 824,
+      "interactive": 756
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 490,
+      "interactive": 405
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 628,
+      "interactive": 200
+    },
+    {
+      "route": "Notes.dc.html",
+      "warm": false,
+      "ms": 3320,
+      "interactive": 3286
+    },
+    {
+      "route": "Settings.dc.html",
+      "warm": false,
+      "ms": 694,
+      "interactive": 666
+    },
+    {
+      "route": "Album.html",
+      "warm": false,
+      "ms": 2208,
+      "interactive": 2202
+    },
+    {
+      "route": "WorldBook.html",
+      "warm": false,
+      "ms": 467,
+      "interactive": 460
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": false,
+      "ms": 1327,
+      "interactive": 1298
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 629,
+      "interactive": 140
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 478,
+      "interactive": 140
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 472,
+      "interactive": 141
+    },
+    {
+      "route": "Main.dc.html",
+      "warm": true,
+      "ms": 398,
+      "interactive": 71
+    }
+  ]
+}
