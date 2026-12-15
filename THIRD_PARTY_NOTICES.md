@@ -947,6 +947,8 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 
 [欣梅爾](https://frieren-anime.jp/character/chara_group1/1-2/)採凱旋之時，[海塔](https://frieren-anime.jp/character/chara_group1/1-3/)採撫養費倫的晚年，[艾冉](https://frieren-anime.jp/character/chara_group1/1-4/)採與芙莉蓮一同找到手記時。另參考[人物列表中的勇者一行](https://zh.wikipedia.org/wiki/葬送的芙莉蓮角色列表)、[第一集](https://frieren-anime.jp/story/1st/ep01/)、[第二集](https://frieren-anime.jp/story/1st/ep02/)與[第四集](https://frieren-anime.jp/story/1st/ep04/)。欣梅爾的推算值與海塔的年齡範圍取自二手資料，艾冉僅標出相隔年月，均未寫入精確歲數欄位。
 
+[尤蓓爾](https://frieren-anime.jp/character/chara_group1/1-14/)、[蘭特](https://frieren-anime.jp/character/chara_group1/1-16/)與[賽莉耶](https://frieren-anime.jp/character/chara_group1/1-24/)參照[第一季結尾](https://frieren-anime.jp/story/1st/ep28/)，[阿烏拉](https://frieren-anime.jp/character/chara_group2/2-2/)採[第九集](https://frieren-anime.jp/story/1st/ep09/)前後的早期認知。尤蓓爾與蘭特僅知大致人生階段，兩位長生者只列時間下限，另參照[第一季第十集](https://frieren-anime.jp/story/1st/ep10/)和[人物列表](https://zh.wikipedia.org/wiki/葬送的芙莉蓮角色列表)。
+
 圖片保留[動畫官網各集劇照](https://frieren-anime.jp/story/1st)原檔，頁面取景僅透過樣式調整。圖片權利歸山田鐘人、阿部司、小學館及《葬送的芙莉蓮》製作委員會等原權利人所有，專案授權不涵蓋圖片，公開再散布許可未核實。
 
 | 角色 | 檔案 | 動畫劇照 |
@@ -957,3 +959,7 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 欣梅爾 | /avatars/frieren-himmel.jpg | [動畫第一季第 17 集・劇照 4](https://frieren-anime.jp/wp-content/uploads/2023/12/01_03-6.jpg) |
 | 海塔 | /avatars/frieren-heiter.jpg | [動畫第一季第 2 集・劇照 1](https://frieren-anime.jp/wp-content/uploads/2023/09/02_01-1.jpg) |
 | 艾冉 | /avatars/frieren-eisen.jpg | [動畫第一季第 4 集・劇照 6](https://frieren-anime.jp/wp-content/uploads/2023/09/04_06.jpg) |
+| 尤蓓爾 | /avatars/frieren-ubel.jpg | [動畫第一季第 26 集・劇照 4](https://frieren-anime.jp/wp-content/uploads/2024/03/01_02-1.jpg) |
+| 蘭特 | /avatars/frieren-land.jpg | [動畫第一季第 20 集・劇照 4](https://frieren-anime.jp/wp-content/uploads/2024/01/01_03-4.jpg) |
+| 賽莉耶 | /avatars/frieren-serie.jpg | [動畫第一季第 27 集・劇照 6](https://frieren-anime.jp/wp-content/uploads/2024/03/01_04-2.jpg) |
+| 阿烏拉 | /avatars/frieren-aura.jpg | [動畫第一季第 9 集・劇照 2](https://frieren-anime.jp/wp-content/uploads/2023/10/01_02-6.jpg) |

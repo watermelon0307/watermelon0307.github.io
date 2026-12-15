@@ -1851,7 +1851,11 @@
       "06_02": "動畫第一季第 6 集・劇照 2",
       "17_04": "動畫第一季第 17 集・劇照 4",
       "02_01": "動畫第一季第 2 集・劇照 1",
-      "04_06": "動畫第一季第 4 集・劇照 6"
+      "04_06": "動畫第一季第 4 集・劇照 6",
+      "26_04": "動畫第一季第 26 集・劇照 4",
+      "20_04": "動畫第一季第 20 集・劇照 4",
+      "27_06": "動畫第一季第 27 集・劇照 6",
+      "09_02": "動畫第一季第 9 集・劇照 2"
     },
     "sources": {
       "04_05": "https://frieren-anime.jp/wp-content/uploads/2023/09/04_05.jpg",
@@ -1859,7 +1863,11 @@
       "06_02": "https://frieren-anime.jp/wp-content/uploads/2023/10/01_01.jpg",
       "17_04": "https://frieren-anime.jp/wp-content/uploads/2023/12/01_03-6.jpg",
       "02_01": "https://frieren-anime.jp/wp-content/uploads/2023/09/02_01-1.jpg",
-      "04_06": "https://frieren-anime.jp/wp-content/uploads/2023/09/04_06.jpg"
+      "04_06": "https://frieren-anime.jp/wp-content/uploads/2023/09/04_06.jpg",
+      "26_04": "https://frieren-anime.jp/wp-content/uploads/2024/03/01_02-1.jpg",
+      "20_04": "https://frieren-anime.jp/wp-content/uploads/2024/01/01_03-4.jpg",
+      "27_06": "https://frieren-anime.jp/wp-content/uploads/2024/03/01_04-2.jpg",
+      "09_02": "https://frieren-anime.jp/wp-content/uploads/2023/10/01_02-6.jpg"
     },
     "profiles": {
       "frieren": {
@@ -1879,21 +1887,39 @@
       },
       "eisen": {
         "cast": "上田燿司"
+      },
+      "ubel": {
+        "cast": "長谷川育美"
+      },
+      "land": {
+        "cast": "小松昌平"
+      },
+      "serie": {
+        "cast": "伊瀨茉莉也"
+      },
+      "aura": {
+        "cast": "竹達彩奈"
       }
     },
-    "count": 6,
+    "count": 10,
     "chapters": true,
     "category": "fantasy",
     "ageNotes": {
       "frieren": "精靈，已活超過一千年，確切年歲未明",
       "himmel": "凱旋時約 26 歲（依十六歲啟程與十年旅程推算）",
       "heiter": "撫養費倫的晚年，人物資料推估九十多歲",
-      "eisen": "長壽的矮人，距討伐魔王已近八十年，實齡未明"
+      "eisen": "長壽的矮人，距討伐魔王已近八十年，實齡未明",
+      "ubel": "參加一級魔法使考試的青年，確切年齡未公開",
+      "land": "參加一級魔法使考試的青年，確切年齡未公開",
+      "serie": "千年前已是弗蘭梅的老師，實際年歲未明",
+      "aura": "活過五百年的大魔族，精確歲數未明"
     },
-    "imageCredit": "北行三人採第一季第十七集後的進度，欣梅爾取凱旋時，海塔取撫養費倫的晚年，艾冉取找到手記時。各人只知道其時親身經歷的事。委託、短篇及對話均為二創。頭像使用動畫官網各集劇照",
+    "imageCredit": "北行三人採第一季第十七集後的進度，欣梅爾取凱旋時，海塔取撫養費倫的晚年，艾冉取找到手記時。尤蓓爾、蘭特與賽莉耶取最終面試結束後，阿烏拉取伯爵領外交鋒前。各人只知道其時親身經歷的事。委託、短篇及對話均為二創。頭像使用動畫官網各集劇照",
     "portraitFocus": {
       "himmel": 77,
-      "eisen": 39
+      "eisen": 39,
+      "land": 72,
+      "aura": 84
     }
   }
 }

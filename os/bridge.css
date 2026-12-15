@@ -160,3 +160,5 @@ img[src$="/avatars/persona-yu.png"] { background: linear-gradient(145deg,#fae983
 img[src$="/avatars/persona-makoto.webp"] { object-position: center top; background: linear-gradient(145deg,#98e6f8,#085e9b); }
 img[src$="/avatars/frieren-himmel.jpg"] { object-position: 77% center; }
 img[src$="/avatars/frieren-eisen.jpg"] { object-position: 39% center; }
+img[src$="/avatars/frieren-land.jpg"] { object-position: 72% center; }
+img[src$="/avatars/frieren-aura.jpg"] { object-position: 84% center; }
