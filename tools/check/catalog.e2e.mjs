@@ -159,12 +159,24 @@ try {
     await view('三鷹朝');
     assert.equal(await page.locator('#bio img').count(),0);
     const samples = new Map([['kny','official_tanjiro'],['blackbutler','official_ciel'],['lingqi','official_lingqi_jinghua']]);
+    samples.set('dr','official_dr_chiaki');
     samples.set(list[0].book, list[0].id);
     for (const [book, id] of samples) {
       const group = list.filter(c => c.book === book);
       const profile = group.find(c => c.id === id);
       await page.goto(origin + '/roles/#' + id);
       await view(profile.name, Boolean(profile.brief));
+      if (profile.tags.includes('遊戲版')) {
+        const story=await page.locator('#story').innerText();
+        assert.match(story,/遊戲人物資料/);
+        assert.doesNotMatch(story,/動畫人物資料/);
+        if (book==='dr') {
+          assert.equal(group.length,10);
+          assert.match(story,/人工智慧觀察者/);
+          assert.doesNotMatch(story,/雪染千紗/);
+          await shot('chiaki');
+        }
+      }
       if (book === 'lingqi') assert.match(await page.locator('#bio .age').innerText(),/生前 23 歲，影靈為少年外貌/);
       if (profile.brief) {
         assert(await page.locator('#relations').isHidden());
@@ -177,7 +189,7 @@ try {
       assert.equal(new URL(page.url()).searchParams.get('work'),book);
       assert.deepEqual(await page.locator('.card h2').allTextContents(),group.map(c => c.name));
       assert(await page.locator('#more').isHidden());
-      if (book === 'lingqi' || book === list[0].book) {
+      if (book === 'lingqi' || book === 'dr' || book === list[0].book) {
         await page.evaluate(() => Promise.all(Array.from(document.querySelectorAll('.card img'), i => { i.loading='eager'; return i.decode(); })));
         await shot(book);
       }

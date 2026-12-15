@@ -1,6 +1,6 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 220 人。57 張卡列單一歲數，39 張有約數、時期、學年或外貌說明，124 張待核對。
+圖鑑共 220 人。57 張卡列單一歲數，42 張有約數、時期、學年或外貌說明，121 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
@@ -150,14 +150,16 @@
 
 ## [彈丸論破系列](https://watermelon0307.github.io/roles/?work=dr) · 10 位
 
-- **補充說明**　[江之島盾子](https://watermelon0307.github.io/roles/?work=dr#official_dr_junko)　希望峰學園第 78 期在學，確切歲數待核對
-- **補充說明**　[狛枝凪斗](https://watermelon0307.github.io/roles/?work=dr#official_dr_nagito)　希望峰學園第 77 期 B 班在學，確切歲數待核對
-- **補充說明**　[日向創](https://watermelon0307.github.io/roles/?work=dr#official_dr_hajime)　希望峰學園預備學科在學，確切歲數待核對
-- **補充說明**　[七海千秋](https://watermelon0307.github.io/roles/?work=dr#official_dr_chiaki)　希望峰學園第 77 期 B 班在學，確切歲數待核對
-- **補充說明**　[王馬小吉](https://watermelon0307.github.io/roles/?work=dr#official_dr_kokichi)　才囚學園入學時期，確切歲數待核對
-- **補充說明**　[最原終一](https://watermelon0307.github.io/roles/?work=dr#official_dr_shuichi)　才囚學園入學時期，確切歲數待核對
-- **補充說明**　[赤松楓](https://watermelon0307.github.io/roles/?work=dr#official_dr_kaede)　才囚學園入學時期，確切歲數待核對
-- **待核對**　[苗木誠](https://watermelon0307.github.io/roles/?work=dr#official_dr_makoto)、[霧切響子](https://watermelon0307.github.io/roles/?work=dr#official_dr_kyoko)、[十神白夜](https://watermelon0307.github.io/roles/?work=dr#official_dr_byakuya)
+- **補充說明**　[苗木誠](https://watermelon0307.github.io/roles/?work=dr#official_dr_makoto)　希望峰學園第 78 期，記憶有缺口，本篇歲數未明
+- **補充說明**　[霧切響子](https://watermelon0307.github.io/roles/?work=dr#official_dr_kyoko)　希望峰學園第 78 期，記憶有缺口，本篇歲數未明
+- **補充說明**　[江之島盾子](https://watermelon0307.github.io/roles/?work=dr#official_dr_junko)　希望峰學園第 78 期，第一代終章歲數未明
+- **補充說明**　[十神白夜](https://watermelon0307.github.io/roles/?work=dr#official_dr_byakuya)　希望峰學園第 78 期，記憶有缺口，本篇歲數未明
+- **補充說明**　[狛枝凪斗](https://watermelon0307.github.io/roles/?work=dr#official_dr_nagito)　希望峰學園修學旅行時期，無法由記憶推算實齡
+- **補充說明**　[日向創](https://watermelon0307.github.io/roles/?work=dr#official_dr_hajime)　希望峰學園修學旅行時期，無法由記憶推算實齡
+- **補充說明**　[七海千秋](https://watermelon0307.github.io/roles/?work=dr#official_dr_chiaki)　以學生形象參與修學旅行，無可直接套用的生理歲數
+- **補充說明**　[王馬小吉](https://watermelon0307.github.io/roles/?work=dr#official_dr_kokichi)　才囚學園入學時期，確切歲數未明
+- **補充說明**　[最原終一](https://watermelon0307.github.io/roles/?work=dr#official_dr_shuichi)　才囚學園入學時期，確切歲數未明
+- **補充說明**　[赤松楓](https://watermelon0307.github.io/roles/?work=dr#official_dr_kaede)　才囚學園入學時期，確切歲數未明
 
 ## [死亡筆記](https://watermelon0307.github.io/roles/?work=dn) · 3 位
 

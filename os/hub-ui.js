@@ -198,21 +198,29 @@
 
   // ---------- 資料 ----------
   // 同部動畫可能收錄漫畫、遊戲或小說版角色。僅合併內建同作品，保留各自原本的出處。
-  var anime = new Map(), selectedWork = '', workScroll = 0;
+  var anime = new Map(), games = new Map(), selectedWork = '', workScroll = 0;
+  function workGroups(cat) {
+    return cat === 'game' ? games : cat === 'anime' ? anime : null;
+  }
   function titleOf(c) { return (c.workName || '').trim() || '未標示作品'; }
   function rebuildWorks(list) {
-    var titles = new Set(), groups = new Map();
+    var titles = new Set();
+    anime = new Map();
+    games = new Map();
+    function add(groups, title, c) {
+      if (!groups.has(title)) groups.set(title, []);
+      groups.get(title).push(c);
+    }
     list.forEach(function (c) {
       if (c.src === 'fan' && c.workName && E.kindOf(c) === 'anime') titles.add(titleOf(c));
     });
     list.forEach(function (c) {
-      var title = titleOf(c);
-      if (E.kindOf(c) !== 'anime' && !(c.src === 'fan' && titles.has(title))) return;
-      if (!groups.has(title)) groups.set(title, []);
-      groups.get(title).push(c);
+      var title = titleOf(c), kind = E.kindOf(c);
+      if (kind === 'game') add(games, title, c);
+      if (kind === 'anime' || (c.src === 'fan' && titles.has(title))) add(anime, title, c);
     });
-    anime = groups;
-    if (S.st.off === 'ready' && !anime.has(selectedWork)) selectedWork = '';
+    var current = workGroups(S.cat);
+    if (S.st.off === 'ready' && (!current || !current.has(selectedWork))) selectedWork = '';
   }
   function rebuild() {
     var met = {}, list = [];
@@ -270,7 +278,7 @@
   function effCond() {
     var c = E.clone(S.cond);
     if (S.cat === 'mine') { c.must.src = c.must.src.concat(['mine']); }
-    else if (S.cat === 'met' || S.cat === 'anime') { /* 已認識在 hide 處理，動漫先依作品選卡 */ }
+    else if (S.cat === 'met' || workGroups(S.cat)) { /* 已認識在 hide 處理，動漫及遊戲先依作品選卡 */ }
     else if (S.cat !== 'all') c.must.kind = c.must.kind.concat([S.cat === 'fan' ? 'fanother' : S.cat]);
     return c;
   }
@@ -279,7 +287,8 @@
     var hide = function (x) { return S.cat === 'met' ? !x.added : S.cat === 'fan' ? x.src !== 'fan' && x.kind !== 'fan' : false; };
     var catAny = S.cat === 'fan';   // 二創：不限出處類型
     if (catAny) c.must.kind = [];
-    var candidates = S.cat !== 'anime' ? S.list : selectedWork ? anime.get(selectedWork) || [] : Array.from(anime.values()).flat();
+    var groups = workGroups(S.cat);
+    var candidates = !groups ? S.list : selectedWork ? groups.get(selectedWork) || [] : Array.from(groups.values()).flat();
     var r = E.search(candidates, c, {
       sort: S.sort, hide: hide,
       favCount: function (x) { return isFav(x.id) ? 1 : 0; }, visits: function (x) { return VIEWS.n[x.id] || 0; },
@@ -371,7 +380,7 @@
   function card(r, i, opt) {
     opt = opt || {};
     var c = r.c || r, fv = isFav(c.id), sel = S.cmp.indexOf(c.id) >= 0;
-    var labels = S.cat === 'anime' && c.workName ? D.uniq([c.workName].concat(c.allTags)) : c.allTags;
+    var labels = workGroups(S.cat) && c.workName ? D.uniq([c.workName].concat(c.allTags)) : c.allTags;
     var tags = labels.slice(0, 3).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('');
     var why = r.why && r.why.length ? '<p class="hb-why">符合：' + esc(r.why.slice(0, 4).join('、')) + '</p>' : '';
     var sc = r.S != null ? '<div class="hb-score" aria-label="推薦分數">' + [['K', '關鍵字'], ['P', '人格'], ['W', '世界'], ['I', '互動'], ['Q', '品質']].map(function (k) { var on = k[0] === 'Q' || (r.act && r.act[k[0]]); return '<span class="' + (on ? '' : 'off') + '"><b>' + (on ? r[k[0]] : '—') + '</b>' + k[1] + '</span>'; }).join('') + '</div>' : '';
@@ -404,7 +413,8 @@
   // ---------- 頂部、分類、分頁、底部導覽 ----------
   var CATS = [['all', '全部'], ['original', '原創'], ['anime', '動漫'], ['game', '遊戲'], ['virtual', '虛擬角色'], ['fan', '二創'], ['met', '已認識'], ['mine', '我的角色']];
   function catCount(k) {
-    if (k === 'anime') return Array.from(anime.values()).reduce(function (n, cards) { return n + cards.length; }, 0);
+    var groups = workGroups(k);
+    if (groups) return Array.from(groups.values()).reduce(function (n, cards) { return n + cards.length; }, 0);
     return S.list.filter(function (c) { return k === 'all' ? true : k === 'met' ? c.added : k === 'mine' ? c.src === 'mine' : k === 'fan' ? c.src === 'fan' || c.kind === 'fan' : E.kindOf(c) === k; }).length;
   }
   function noticeCount() { try { return H.notices ? H.notices().filter(function (n) { return n.fresh; }).length : 0; } catch (e) { return 0; } }
@@ -509,18 +519,18 @@
     return E.describe(c).map(function (d, i) { return '<span class="hb-cond" data-b="' + d.b + '"><span class="b">' + B[d.b] + '</span>' + esc(d.t) + (removable ? '<button class="x" data-a="cond-x" data-i="' + i + '" aria-label="拿掉 ' + esc(d.t) + '">' + ic('close') + '</button>' : '') + '</span>'; }).join('');
   }
   H.condChips = condChips;
-  function worksHtml() {
-    var tiles = Array.from(anime.entries()).reverse().map(function (entry) {
+  function worksHtml(groups) {
+    var tiles = Array.from(groups.entries()).reverse().map(function (entry) {
       var title = entry[0], cards = entry[1], cover = cards.find(function (c) { return c.avatar; }) || cards[0];
       return '<button type="button" class="hb-work" data-a="work" data-v="' + esc(title) + '">' +
         '<span class="hb-work-pic" aria-hidden="true">' + img(cover) + '</span>' +
         '<b>' + esc(title) + '</b><small>' + cards.length + ' 位角色</small></button>';
     });
-    return '<div class="hb-sech"><h2>依作品瀏覽</h2><small>' + anime.size + ' 部作品</small>' +
+    return '<div class="hb-sech"><h2>依作品瀏覽</h2><small>' + groups.size + ' 部作品</small>' +
       '<button class="more" data-a="filters">篩選</button></div><div class="hb-works">' + tiles.join('') + '</div>';
   }
   function leaveWork() {
-    if (S.tab !== 'search' || S.view || S.cat !== 'anime' || (!selectedWork && E.empty(S.cond))) return false;
+    if (S.tab !== 'search' || S.view || !workGroups(S.cat) || (!selectedWork && E.empty(S.cond))) return false;
     var prev = selectedWork;
     selectedWork = ''; S.q = ''; S.cond = E.blank(); S.ai = null; S.shown = 40;
     render(); mainEl.scrollTop = prev ? workScroll : 0;
@@ -534,8 +544,9 @@
     if (S.ai) h += '<div class="hb-aiexp">' + ic('spark') + ' <b>我理解成：</b>' + esc(S.ai.exp || '') + '<span class="src">' + (S.ai.src === 'ai' ? '由你設定的 AI 模型解析' : '本機解析（AI 沒有回應，改用關鍵字理解）') + '・可以在下面繼續說，例如「這些都太冷淡了」</span></div>';
     if (c.blocked && c.blocked.length) h += '<div class="hb-warn">「' + esc(c.blocked.join('、')) + '」是戀愛向的關係，要成年才能搜尋。' + (S.gateOk ? '在「設定 → 個人資料」確認年齡後就能用。' : '') + '</div>';
     if (loading()) return h + loader('正在找…') + skel(6);
-    if (S.cat === 'anime' && anime.size) {
-      if (!selectedWork && E.empty(c)) return h + worksHtml();
+    var groups = workGroups(S.cat);
+    if (groups && groups.size) {
+      if (!selectedWork && E.empty(c)) return h + worksHtml(groups);
       h = '<div class="hb-workbar"><button data-a="works">‹ 全部作品</button><h2>' +
         esc(selectedWork || '跨作品搜尋') + '</h2></div>' + h;
     }
@@ -924,10 +935,10 @@
       case 'view': if (v === 'studio' && H.openStudio) H.openStudio(); else H.openView(v); break;
       case 'cat':
         if (H.pageClose) H.pageClose(true);
-        if (v === 'anime') { S.cond = E.blank(); S.q = ''; S.ai = null; }
+        if (workGroups(v)) { S.cond = E.blank(); S.q = ''; S.ai = null; }
         selectedWork = ''; S.cat = v; S.shown = 40; setTab('search'); break;
       case 'work':
-        if (!anime.has(v)) break;
+        if (!workGroups(S.cat) || !workGroups(S.cat).has(v)) break;
         workScroll = mainEl.scrollTop; selectedWork = v; S.shown = 40; setTab('search');
         mainEl.querySelector('[data-a="works"]').focus({ preventScroll: true }); break;
       case 'works': leaveWork(); break;

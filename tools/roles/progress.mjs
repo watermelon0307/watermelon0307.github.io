@@ -20,7 +20,7 @@ const identityChecks = new Map([
 ]);
 const rows=read('tools/roles/roster.txt').trim().split('\n');
 const used=new Set(),titles=new Set(),pending=[],done=[],review=[],expanded=[];
-const waiting=[],unconfirmed=[];
+const waiting=[],unconfirmed=[],gameImages=[];
 let count=0;
 for(const [i,row] of rows.entries()){
   const [title,names,extra]=row.split('|');
@@ -49,6 +49,7 @@ for(const [i,row] of rows.entries()){
       }else assert(card.avatar?.startsWith('/avatars/') && fs.existsSync('.'+card.avatar),name);
       const note=card.showcase?.profile?.find(([key])=>key==='頭像來源')?.[1];
       if(note && note.includes('待核對'))unconfirmed.push('- 《'+title+'》'+name+'　'+note+'。');
+      else if (card.source.type==='game' && card.avatar)gameImages.push(card.id);
       added.push(name===card.name?name:name+'（庫名「'+card.name+'」）');
     }else if(Object.values(series[pack]?.reviewed||{}).some(r=>r.id===card.id)){
       assert(card.showcase?.chapter?.dialogue?.length===3 && fs.existsSync('.'+card.showcase.still),card.name);
@@ -70,12 +71,12 @@ assert(Object.values(series).every(p=>titles.has(p.title)));
 assert([...identityChecks.keys()].every(title=>titles.has(title)));
 const written=Object.values(series).reduce((n,p)=>n+p.count,0);
 const revised=Object.values(series).reduce((n,p)=>n+Object.keys(p.reviewed||{}).length,0);
-const summary=rows.length+' 組作品，共 '+count+' 項。本次新增文字卡 '+written+' 項，其中 '+(written-waiting.length-unconfirmed.length)+' 項已配劇照，'+unconfirmed.length+' 項已配角色圖待核對，'+waiting.length+' 項待補圖。原有角色已增補劇照與故事 '+revised+' 項，原有角色待核對 '+(used.size-written-revised)+' 項，待建 '+(count-used.size)+' 項。';
+const summary=rows.length+' 組作品，共 '+count+' 項。本次新增文字卡 '+written+' 項，其中 '+(written-waiting.length-unconfirmed.length-gameImages.length)+' 項已配劇照，'+gameImages.length+' 項採遊戲角色圖，'+unconfirmed.length+' 項已配角色圖待核對，'+waiting.length+' 項待補圖。原有角色已增補劇照與故事 '+revised+' 項，原有角色待核對 '+(used.size-written-revised)+' 項，待建 '+(count-used.size)+' 項。';
 const table=(name,data)=>['## '+name,'','| 序號 | 作品 | 項數 | 角色與形態 |','|---:|---|---:|---|',...data,''];
 const result=['# 餘溫角色庫進度表','',summary,'',
   '[公開圖鑑依作品核對年齡](character-ages.md) · [未登入瀏覽角色](https://watermelon0307.github.io/roles/)','',
   '同名角色按作品分開計數。不同時期、化名和形態可共用同一人物的版本。記憶管理局含 FM-001 至 FM-020 和另列的七項。中野、朝日奈兩家依名單補全姓氏。','',
-  '「新增」指工作分支已包含角色人設、故事和標籤。正式站上線情況另計。電影、漫畫及遊戲若查無相應動畫截圖，保留待核對狀態。','',
+  '「新增」指工作分支已包含角色人設、故事和標籤。正式站上線情況另計。遊戲版以遊戲官網人物圖或畫面為準，動畫版另核對劇照。','',
   ...table('新增設定集',done),...(unconfirmed.length?['## 已配圖，待核對正片','',...unconfirmed,'']:[]),
   ...(waiting.length?['## 待補動畫截圖','',...waiting,'']:[]),...table('原有角色，已增補故事及動畫頭像選項',expanded),...table('已有角色，待逐一核對',review),...table('待建清單',pending)].join('\n');
 const out='docs/character-progress.md';

@@ -101,13 +101,16 @@
   },
   "dr": {
     "ageNotes": {
-      "junko": "希望峰學園第 78 期在學，確切歲數待核對",
-      "nagito": "希望峰學園第 77 期 B 班在學，確切歲數待核對",
-      "hajime": "希望峰學園預備學科在學，確切歲數待核對",
-      "chiaki": "希望峰學園第 77 期 B 班在學，確切歲數待核對",
-      "kokichi": "才囚學園入學時期，確切歲數待核對",
-      "shuichi": "才囚學園入學時期，確切歲數待核對",
-      "kaede": "才囚學園入學時期，確切歲數待核對"
+      "makoto": "希望峰學園第 78 期，記憶有缺口，本篇歲數未明",
+      "kyoko": "希望峰學園第 78 期，記憶有缺口，本篇歲數未明",
+      "junko": "希望峰學園第 78 期，第一代終章歲數未明",
+      "byakuya": "希望峰學園第 78 期，記憶有缺口，本篇歲數未明",
+      "nagito": "希望峰學園修學旅行時期，無法由記憶推算實齡",
+      "hajime": "希望峰學園修學旅行時期，無法由記憶推算實齡",
+      "chiaki": "以學生形象參與修學旅行，無可直接套用的生理歲數",
+      "kokichi": "才囚學園入學時期，確切歲數未明",
+      "shuichi": "才囚學園入學時期，確切歲數未明",
+      "kaede": "才囚學園入學時期，確切歲數未明"
     },
     "title": "彈丸論破系列",
     "en": "Danganronpa",
@@ -118,7 +121,10 @@
     "homeStyle": "japanese",
     "chapters": true,
     "students": [
+      "makoto",
+      "kyoko",
       "junko",
+      "byakuya",
       "nagito",
       "hajime",
       "chiaki",
@@ -127,35 +133,122 @@
       "kaede"
     ],
     "sources": {
-      "future12_5": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000182/block/00000180/00000351.jpg?1580269867",
-      "future01_5": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000049/block/00000019/00000013.jpg?1580269844",
-      "despair08_1": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000175/block/00000166/00000291.jpg?1580269866",
-      "future06_7": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000139/block/00000153/00000250.jpg?1580269861",
-      "despair01_7": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000067/block/00000089/00000040.jpg?1580269846",
-      "despair01_6": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000067/block/00000089/00000039.jpg?1580269846",
-      "despair03_8": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000090/block/00000114/00000131.jpg?1580269850"
+      "d101": "https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/01/img_chara01_01.png",
+      "d104": "https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/01/img_chara01_04.png",
+      "d114": "https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/01/img_chara01_14.png",
+      "d105": "https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/01/img_chara01_05.png",
+      "d202": "https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/02/img_chara02_02.png",
+      "d201": "https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/02/img_chara02_01.png",
+      "d210": "https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/02/img_chara02_10.png",
+      "v02main": "https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/v3/sp/images/character/character03/main.jpg",
+      "v09main": "https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/v3/sp/images/character/character09/main.jpg",
+      "v01main": "https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/v3/sp/images/character/character01/main.jpg"
     },
     "labels": {
-      "future12_5": "未來篇第 12 集・5",
-      "future01_5": "未來篇第 1 集・5",
-      "despair08_1": "絕望篇第 8 集・1",
-      "future06_7": "未來篇第 6 集・7",
-      "despair01_7": "絕望篇第 1 集・7",
-      "despair01_6": "絕望篇第 1 集・6",
-      "despair03_8": "絕望篇第 3 集・8"
+      "d101": "1・2 Reload 第一代人物介紹",
+      "d104": "1・2 Reload 第一代人物介紹",
+      "d114": "1・2 Reload 第一代人物介紹",
+      "d105": "1・2 Reload 第一代人物介紹",
+      "d202": "1・2 Reload 第二代人物介紹",
+      "d201": "1・2 Reload 第二代人物介紹",
+      "d210": "1・2 Reload 第二代人物介紹",
+      "v02main": "新彈丸論破 V3 人物頁",
+      "v09main": "新彈丸論破 V3 人物頁",
+      "v01main": "新彈丸論破 V3 人物頁"
     },
     "portraitSide": {
-      "chiaki": "right"
+      "makoto": "right",
+      "kyoko": "right",
+      "junko": "right",
+      "byakuya": "right",
+      "nagito": "right",
+      "hajime": "right",
+      "chiaki": "right",
+      "kokichi": "left",
+      "shuichi": "left",
+      "kaede": "left"
     },
     "origins": {
+      "makoto": "game",
+      "kyoko": "game",
+      "junko": "game",
+      "byakuya": "game",
+      "nagito": "game",
+      "hajime": "game",
+      "chiaki": "game",
       "kokichi": "game",
       "shuichi": "game",
       "kaede": "game"
     },
-    "pending": {
-      "kokichi": "王馬小吉採 V3 遊戲版，未找到可核對的動畫劇照",
-      "shuichi": "最原終一採 V3 遊戲版，未找到可核對的動畫劇照",
-      "kaede": "赤松楓採 V3 遊戲版，遊戲宣傳片縮圖未確認為動畫劇照"
+    "credit": "Spike Chunsoft 製作的遊戲",
+    "imageCredit": "採《彈丸論破 1・2 Reload》與《新彈丸論破 V3》遊戲官網的人物圖，按各卡註明的遊戲與章節區分記憶。第一代三位生還者的閱覽室重建是結局後的二創，江之島的雜誌拍攝是過去的插曲。賈巴沃克島三篇與才囚學園三篇亦為二創",
+    "imageFormat": "png",
+    "imageFormats": {
+      "kokichi": "jpg",
+      "shuichi": "jpg",
+      "kaede": "jpg"
+    },
+    "profiles": {
+      "makoto": {
+        "birthday": "02-05",
+        "height": "160 公分",
+        "blood": "A",
+        "cast": "緒方惠美"
+      },
+      "kyoko": {
+        "birthday": "10-06",
+        "height": "167 公分",
+        "blood": "B",
+        "cast": "日笠陽子"
+      },
+      "junko": {
+        "birthday": "12-24",
+        "height": "169 公分",
+        "blood": "AB",
+        "cast": "豐口惠"
+      },
+      "byakuya": {
+        "birthday": "05-05",
+        "height": "185 公分",
+        "blood": "B",
+        "cast": "石田彰"
+      },
+      "nagito": {
+        "birthday": "04-28",
+        "height": "180 公分",
+        "blood": "O",
+        "cast": "緒方惠美"
+      },
+      "hajime": {
+        "birthday": "01-01",
+        "height": "179 公分",
+        "blood": "A",
+        "cast": "高山南"
+      },
+      "chiaki": {
+        "birthday": "03-14",
+        "height": "160 公分",
+        "blood": "O",
+        "cast": "花澤香菜"
+      },
+      "kokichi": {
+        "birthday": "06-21",
+        "height": "156 公分",
+        "blood": "A",
+        "cast": "下野紘"
+      },
+      "shuichi": {
+        "birthday": "09-07",
+        "height": "171 公分",
+        "blood": "AB",
+        "cast": "林原惠"
+      },
+      "kaede": {
+        "birthday": "03-26",
+        "height": "167 公分",
+        "blood": "O",
+        "cast": "神田沙也加"
+      }
     }
   },
   "tpn": {

@@ -229,15 +229,15 @@ async function run(BR) {
       actual.every(([title, count]) => count === expected.filter(c => c.source.work === title).length) &&
       (await anime.innerText()).includes(String(expected.length)), '動漫依作品分組，' + titles.size + ' 部作品共 ' + expected.length + ' 位角色', actual);
     await shot(p,'works');
-    const openWork = async title => {
+    const openWork = async (title, pool=expected) => {
       await hf.locator('.hb-work[data-v="' + title + '"]').click();
       const ids = await hf.locator('#hbgrid .hb-card').evaluateAll(all => all.map(b => b.dataset.id));
-      const group = expected.filter(c => c.source.work === title);
+      const group = pool.filter(c => c.source.work === title);
       ok(ids.length === group.length && group.every(c => ids.includes('off:' + c.id)), title + ' 只列同作角色，保留跨媒體版本', ids);
     };
-    await openWork('彈丸論破系列');
+    await openWork('咒術迴戰');
     await hf.getByRole('button',{ name:'‹ 全部作品' }).click();
-    ok(await hf.evaluate(() => document.activeElement.dataset.v === '彈丸論破系列'), '返回目錄保留原作品焦點');
+    ok(await hf.evaluate(() => document.activeElement.dataset.v === '咒術迴戰'), '返回目錄保留原作品焦點');
     await openWork('鬼滅之刃');
     await hf.getByRole('button',{ name:'‹ 全部作品' }).click();
     await openWork('靈契');
@@ -263,8 +263,27 @@ async function run(BR) {
     await hf.locator('[data-a=works]').press('Escape');
     ok(await tiles.count() === titles.size, 'Escape 返回作品目錄');
     await hf.locator('#hbcats [data-v=game]').click();
-    ok(await hf.locator('#hbgrid .hb-card').count() === official.body.filter(c=>c.fan && c.source.type === 'game').length,
-      '遊戲分類不受影響');
+    const games=official.body.filter(c=>c.fan && c.source.type === 'game');
+    const gameWorks=new Set(games.map(c=>c.source.work));
+    const counts=await tiles.evaluateAll(all=>all.map(b=>[b.dataset.v,parseInt(b.querySelector('small').textContent)]));
+    ok(counts.length===gameWorks.size && counts.every(([t,n])=>gameWorks.has(t)&&games.filter(c=>c.source.work===t).length===n),
+      '遊戲依作品分組，'+gameWorks.size+' 部作品共 '+games.length+' 位角色',counts);
+    await shot(p,'game-works');
+    for(const name of gameWorks){
+      await openWork(name,games);
+      if(name==='彈丸論破系列'||name==='女神異聞錄'){
+        await shot(p,name==='女神異聞錄'?'persona':'dr');
+        const rows=JSON.parse(readFileSync(join(ROOT,'roles/catalog.json'),'utf8')).filter(c=>c.title===name);
+        const matches=await hf.evaluate(rows=>rows.every(row=>{
+          const c=YWHub.S.byId['off:'+row.id];
+          return c?.workType==='game' && c.name===row.name && row.tags.includes('遊戲版') &&
+            YWHubData.fanAge(c.rid,c.age,c.ageNote)===(row.ageText||'');
+        }),rows);
+        ok(!titles.has(name) && rows.length===games.filter(c=>c.source.work===name).length && matches, name+' 遊戲版年齡、姓名與圖鑑一致');
+      }
+      await hf.locator('[data-a=works]').press('Escape');
+      ok(await hf.evaluate(t=>document.activeElement.dataset.v===t,name),name+' 返回遊戲作品焦點');
+    }
     ok(!errs.length, '手機角色搜尋無頁面錯誤', errs);
     await ctx.close();
     return;
@@ -291,6 +310,7 @@ async function run(BR) {
         H.openDetail(id);
         contains(r.likes[0],id+' 喜好');
         contains(YWHubData.fanAge(c.rid,c.age,c.ageNote) || '本篇歲數待核對',id+' 年齡');
+        if(c.workType==='game' && r.showcase.profile?.length)contains('遊戲人物資料',id+' 遊戲出處');
         for(const [label,value] of r.showcase.profile||[])contains(value,id+' '+label);
         if(r.birthday)contains(r.birthday.split('-').map(Number).join(' 月 ')+' 日',id+' 生日');
         if(r.showcase.pendingAvatar){
@@ -362,6 +382,7 @@ async function run(BR) {
       const creditOK=(label,name)=>!name || (c.showcase.profile.some(([k,v])=>k===label&&v===name) &&
         name.split('、').every(actor=>!d.systemExtra.includes(actor.split('（')[0])));
       if(profile)ok((d?.birthday||'')===(profile.birthday||'') && creditOK('日語配音',profile.cast) && creditOK('中文配音',profile.zhCast) &&
+        (c.source.type!=='game'||(!d.systemExtra.includes('動畫人物資料') && c.tags.core.includes('遊戲版'))) &&
         creditOK('頭像來源',profile.portraitNote) &&
         (!profile.birthNote||d.systemExtra.includes(profile.birthNote)) && (!profile.height||d.systemExtra.includes(profile.height)),
         c.name+' 官方資料與配音分離');

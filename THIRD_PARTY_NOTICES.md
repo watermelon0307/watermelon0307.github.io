@@ -374,7 +374,7 @@ SOFTWARE.
 | L | /avatars/dn-l.jpg | [TVmaze 第 15 集](https://static.tvmaze.com/uploads/images/original_untouched/535/1339317.jpg) |
 | 彌海砂 | /avatars/dn-misa-left.jpg | [TVmaze 第 17 集](https://static.tvmaze.com/uploads/images/original_untouched/535/1339555.jpg) |
 
-## 彈丸論破系列（Danganronpa）角色頭像
+## 彈丸論破系列（Danganronpa）舊版動畫頭像
 
 人物及劇照分別來自 NBCUniversal [動畫人物頁](https://www.nbcuni.co.jp/anime/danganronpa3/character/index.html)及[動畫各話頁](https://www.nbcuni.co.jp/anime/danganronpa3/story/index.html)。© Spike Chunsoft Co., Ltd./希望ヶ峰学園第3映像部。各圖保留下載原檔，劇照取自不同話數，不代表角色在對話中預知後續情節。劇照不適用專案授權，未核實另行公開再散布權利。人物心理、關係獨白、試讀與短篇皆為非官方二創。
 
@@ -903,3 +903,22 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 少年歌行 | [雷無桀](https://bgm.tv/character/112038)人物欄列 17 歲，未標對應時期。[無心](https://bgm.tv/character/116730)成為質子時 5 歲，依[第一季末十二年之約](docs/characters-sngx.md)推算約 17 歲，生日與事件月份未核實。 |
 | 天寶伏妖錄 | [李景瓏](https://bgm.tv/character/78105)的 16 歲指父親過世當年。 |
 | 眷思量 | [須靈犀](https://zh.moegirl.org.cn/眷思量)的 17 歲指已掌握多門才藝的時期。 |
+
+## 彈丸論破系列｜現行遊戲版
+
+第一代四人與第二代三人參考 Spike Chunsoft《彈丸論破 1・2 Reload》[第一代人物](https://www.danganronpa.com/reload/character/dangan01.html)、[第二代人物](https://www.danganronpa.com/reload/character/dangan02.html)。第三組參考《新彈丸論破 V3》[赤松楓](https://www.danganronpa.com/v3/sp/character/character01.html)、[王馬小吉](https://www.danganronpa.com/v3/sp/character/character02.html)、[最原終一](https://www.danganronpa.com/v3/sp/character/character09.html)。生日、身高、血型、日語配音和遊戲進度另對照日文遊戲人物資料的[第一代](https://ja.wikipedia.org/wiki/ダンガンロンパ_希望の学園と絶望の高校生)、[第二代](https://ja.wikipedia.org/wiki/スーパーダンガンロンパ2_さよなら絶望学園)及 [V3](https://ja.wikipedia.org/wiki/ニューダンガンロンパV3_みんなのコロシアイ新学期)。缺少可核實的出生年份或實際歲數，不把學年直接換成年齡。七海千秋依遊戲中的人工智慧觀察者撰寫。
+
+十張圖來自遊戲官網角色介紹，保留來源文字、標誌及原始檔，僅調整網頁取景。圖片權利歸 Spike Chunsoft 等原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。先前動畫頭像與出處保留供舊卡相容。
+
+| 角色 | 檔案 | 遊戲人物頁原圖 |
+|---|---|---|
+| 苗木誠 | /avatars/dr-makoto-right.png | [1・2 Reload 第一代人物介紹](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/01/img_chara01_01.png) |
+| 霧切響子 | /avatars/dr-kyoko-right.png | [1・2 Reload 第一代人物介紹](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/01/img_chara01_04.png) |
+| 江之島盾子 | /avatars/dr-junko-right.png | [1・2 Reload 第一代人物介紹](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/01/img_chara01_14.png) |
+| 十神白夜 | /avatars/dr-byakuya-right.png | [1・2 Reload 第一代人物介紹](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/01/img_chara01_05.png) |
+| 狛枝凪斗 | /avatars/dr-nagito-right.png | [1・2 Reload 第二代人物介紹](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/02/img_chara02_02.png) |
+| 日向創 | /avatars/dr-hajime-right.png | [1・2 Reload 第二代人物介紹](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/02/img_chara02_01.png) |
+| 七海千秋 | /avatars/dr-chiaki-right.png | [1・2 Reload 第二代人物介紹](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/reload/images/character/02/img_chara02_10.png) |
+| 王馬小吉 | /avatars/dr-kokichi-left.jpg | [新彈丸論破 V3 人物頁](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/v3/sp/images/character/character03/main.jpg) |
+| 最原終一 | /avatars/dr-shuichi-left.jpg | [新彈丸論破 V3 人物頁](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/v3/sp/images/character/character09/main.jpg) |
+| 赤松楓 | /avatars/dr-kaede-left.jpg | [新彈丸論破 V3 人物頁](https://titleimg.spike-chunsoft.co.jp/www.danganronpa.com/v3/sp/images/character/character01/main.jpg) |
