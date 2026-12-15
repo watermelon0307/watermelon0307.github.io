@@ -7,8 +7,7 @@ import {
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { createHash, randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
-import { Ajv } from 'ajv'
-import { Ajv2020 } from 'ajv/dist/2020.js'
+import { validator, sdkValidation } from './validation.ts'
 import { z } from 'zod'
 import { ModelGateway } from './models.ts'
 import { expandResource, resourceFields } from '../../os/flow/resources.mjs'
@@ -131,11 +130,6 @@ function signature(binding: string, t: any) {
     t.annotations?.destructiveHint === true,
     t.annotations?.readOnlyHint === true,
   ])
-}
-function validator(schema: any) {
-  const Engine = schema?.$schema?.includes('2020-12') ? Ajv2020 : Ajv
-  const ajv = new Engine({ strict: false, ownProperties: true, validateFormats: false, addUsedSchema: false })
-  return ajv.compile(schema)
 }
 type Pending = { id: string; server: string; message: string; schema: any; finish: (answer: unknown) => void }
 export class Gateway {
@@ -314,6 +308,8 @@ export class Gateway {
         { name: 'warmth-connect', version: '1.0.0' },
         {
           versionNegotiation: { mode: s.transport === 'sse' ? 'legacy' : 'auto' },
+          jsonSchemaValidator: sdkValidation,
+          listMaxPages: 50,
           capabilities: { elicitation: { form: {} } },
           listChanged: { tools: changed, resources: changed, prompts: changed },
           extensions: [
@@ -480,6 +476,7 @@ export class Gateway {
       t && t.signature === cfg.signature && cfg.tool === n.config.tool && t.risk < 5,
       '工具未授權、已停用或 Schema 變更',
     )
+    if (n.config.agentReadOnly) check(t.readOnly && t.risk <= 1, '規劃來源已不符合唯讀條件')
     if (c) check(validator(t.schema)(c.args || {}), '工具參數不符合 Schema')
     const server = this.servers.get(t.server)!
     if (

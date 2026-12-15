@@ -129,10 +129,20 @@ export function workspace(db: DatabaseSync, owner: string, key: Buffer, guard = 
       )
       .all(owner)
     return rows.map((row) => {
-      const { id, flow, status, version, updated, created, priority, nextWake, name, steps, error } = decrypt(
-        'runs',
-        row,
-      )
+      const {
+        id,
+        flow,
+        status,
+        version,
+        updated,
+        created,
+        priority,
+        nextWake,
+        expiresAt,
+        name,
+        steps,
+        error,
+      } = decrypt('runs', row)
       const states = Object.values<any>(steps)
       return {
         id,
@@ -143,6 +153,7 @@ export function workspace(db: DatabaseSync, owner: string, key: Buffer, guard = 
         created,
         priority,
         nextWake,
+        expiresAt,
         name,
         error,
         completed: states.filter((s) => s.status === 'Completed').length,

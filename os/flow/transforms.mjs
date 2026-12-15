@@ -3,7 +3,15 @@
 function expect(condition, message) {
   if (!condition) throw Error(message)
 }
-export const tests = { eq: '等於', ne: '不等於', gt: '大於', lt: '小於', contains: '包含', exists: '有值' }
+export const tests = {
+  eq: '等於',
+  ne: '不等於',
+  gt: '大於',
+  lt: '小於',
+  contains: '包含',
+  includes: '清單內有',
+  exists: '有值',
+}
 export const aggregates = { count: '筆數', sum: '總和', min: '最小值', max: '最大值', average: '平均' }
 const isScalar = (v) => v == null || ['string', 'boolean', 'number'].includes(typeof v)
 const numeric = (v) => {
@@ -20,6 +28,13 @@ const numeric = (v) => {
 }
 export function matches(value, op, right) {
   expect(Object.hasOwn(tests, op), '無效的比較方式')
+  if (op === 'includes') {
+    expect(
+      Array.isArray(value) && value.length <= 1000 && isScalar(right),
+      '清單比較需使用至多 1,000 筆的陣列與單一值',
+    )
+    return value.some((v) => v === right)
+  }
   if (op === 'exists') return value != null && value !== ''
   expect(isScalar(value) && isScalar(right), '只能比較單一欄位值')
   if (op === 'gt') return numeric(value) > numeric(right)

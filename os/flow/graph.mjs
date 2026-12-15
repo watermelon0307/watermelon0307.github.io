@@ -1,3 +1,5 @@
+import { outputContract } from './structured.mjs'
+import { eventFile } from './calendar-file.mjs'
 import { transform, validateTransform } from './transforms.mjs'
 // Shared by the editor, validation worker, browser host and Node scheduler.
 // Only data flows through a wire. Neither configuration nor templates are executable code.
@@ -32,6 +34,11 @@ export const kinds = {
   character: '角色回覆',
   game: '跑團存檔進度',
   calendar: '日曆文件',
+  plans: '生活助手行程',
+  agendaFile: '建立日曆檔',
+  academy: '語伴學院進度',
+  vocabulary: '個人單字本',
+  theme: '系統配色',
   device: '裝置狀態',
   sendDevice: '傳送到已配對裝置',
   draft: 'ANGEL.NET 草稿',
@@ -54,6 +61,10 @@ export const external = new Set([
   'planner',
   'game',
   'calendar',
+  'plans',
+  'academy',
+  'vocabulary',
+  'theme',
   'device',
   'media',
   'network',
@@ -139,6 +150,36 @@ export function resolve(x, env, budget = { left: 131072 }) {
     }),
   )
 }
+export const ceiling = Object.freeze({ steps: 3000, toolCalls: 1000, outputTokens: 131072, seconds: 86400 })
+export function runLimits(graph) {
+  const entry = graph.limits === undefined ? {} : graph.limits
+  check(
+    entry &&
+      typeof entry === 'object' &&
+      !Array.isArray(entry) &&
+      Object.keys(entry).every((k) => Object.hasOwn(ceiling, k)),
+    '執行上限格式錯誤',
+  )
+  const limits = { steps: 1000, toolCalls: 100, outputTokens: 8192, seconds: 86400, ...entry }
+  for (const [key, value] of Object.entries(limits)) {
+    const low = ['steps', 'seconds'].includes(key) ? 1 : 0
+    check(
+      Number.isSafeInteger(value) && value >= low && value <= ceiling[key],
+      '執行上限超出範圍 · ' + key + ' (' + low + '–' + ceiling[key] + ')',
+    )
+  }
+  return limits
+}
+export const isModelNode = (n) => ['model', 'character', 'planner'].includes(n.type)
+export function demand(n, config = n.config) {
+  const model = isModelNode(n)
+  return {
+    steps: 1,
+    toolCalls: Number(external.has(n.type) && !model),
+    outputTokens: model ? config.maxTokens : 0,
+  }
+}
+
 export function validateDraft(graph) {
   check(
     graph &&
@@ -165,6 +206,7 @@ export function validateDraft(graph) {
     '變數名稱請使用英文字母開頭的英數字、底線或短劃線',
   )
   check(Number.isSafeInteger(graph.budget) && graph.budget >= 0, '預算錯誤')
+  runLimits(graph)
   const ids = new Set()
   for (const n of graph.nodes) {
     check(
@@ -255,6 +297,10 @@ export function compile(graph, policy = (_node, _graph) => {}) {
     validateTransform(n.type, n.config)
     if (n.type === 'mcp')
       check(n.config.tool && n.config.signature && typeof n.config.tool === 'string', '請重新綁定工具')
+    if (Object.hasOwn(n.config, 'outputSchema') && isModelNode(n)) {
+      check(n.type !== 'planner', '規劃節點使用內建格式')
+      outputContract(n.config.outputSchema)
+    }
     if (['model', 'character', 'planner'].includes(n.type))
       check(
         Number.isSafeInteger(n.config.cost) &&
@@ -354,6 +400,8 @@ export function executeLocal(type, c, env) {
       return value
     case 'draft':
       return { kind: 'angel.draft', text: text() }
+    case 'agendaFile':
+      return eventFile(c, env.trigger)
     case 'file':
       return {
         kind: 'text',
@@ -401,6 +449,10 @@ export const defaults = {
   aggregate: { field: '', operation: 'count' },
   formatTime: { value: '{{trigger.timestamp}}', zone: 'Asia/Taipei' },
   game: { save: '' },
+  plans: { days: 1 },
+  academy: { language: 'ja' },
+  vocabulary: { limit: 20 },
+  agendaFile: { title: '單字複習', start: '{{trigger.timestamp}}', offset: 1440, minutes: 20 },
   trigger: {},
   time: { zone: 'Asia/Taipei' },
   delay: { seconds: 2 },
@@ -462,6 +514,18 @@ export const templates = () => [
     'output',
   ),
   chain('單字複習清單', 'study', 'file', 'output'),
+  chain('七日學習報告', 'academy', ['file', { name: 'study.json' }], 'output'),
+  chain('日語學習進度與複習安排', 'academy', 'approval', 'agendaFile', 'output'),
+  chain(
+    '個人單字複習',
+    'vocabulary',
+    ['loop', { value: '{{input}}', template: '{{item.word}} · {{item.meaning}}' }],
+    ['file', { name: 'vocabulary.txt' }],
+    'output',
+  ),
+  chain('明日複習日曆檔', 'agendaFile', 'output'),
+  chain('角色七日行程', ['plans', { days: 7 }], 'output'),
+  chain('主題配色匯出', 'theme', ['file', { name: 'theme.json' }], 'output'),
   chain('TRPG 行動檢定', 'dice', 'output'),
   chain('整理重複資料', 'data', 'parse', 'unique', 'output'),
   chain('ANGEL.NET 貼文草稿', 'data', 'draft', 'approval', 'output'),

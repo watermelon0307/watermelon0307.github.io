@@ -1,3 +1,5 @@
+import { studyReview } from '../../../os/flow/planner.mjs'
+import { modelTask, outputContract } from '../../../os/flow/structured.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Runtime, nextTime } from '../../../os/flow/runtime.mjs'
@@ -469,5 +471,355 @@ test('after-success dependencies execute exactly once with their own data, and f
       assert.equal(actual.count, 1)
     } else assert.match(actual.error, /前置任務/)
     await assert.rejects(rt.schedule('next', 1, { after: 'absent' }))
+  }
+})
+
+test('global limits are versioned, count approved runs only once and cannot be reset by manual retries', async () => {
+  let delivered = 0
+  const { run, tick, rt, db } = setup({
+    policy: (n) => (n.type === 'memory' ? { confirm: '讀取記憶' } : {}),
+    invoke: async () => ++delivered,
+  })
+  const g = chain('calls', 'memory', 'memory')
+  g.limits = { toolCalls: 1, steps: 4 }
+  await run(g)
+  const waiting = await tick(4)
+  assert.equal(waiting.status, 'WaitingApproval')
+  assert.deepEqual(waiting.usage, { steps: 1, outputTokens: 0, toolCalls: 0 })
+  await rt.control('r', 'approve', g.nodes[1].id)
+  await rt.save('w', { ...g, limits: { toolCalls: 5 } }, 2)
+  const blocked = await tick(4)
+  assert.equal(blocked.status, 'Failed')
+  assert.match(blocked.error, /工具呼叫次數/)
+  assert.equal(delivered, 1)
+  await rt.control('r', 'retry')
+  assert.equal((await tick(3)).status, 'Failed')
+  assert.equal(db.get('runs', 'r').usage.toolCalls, 1)
+  assert.equal(delivered, 1)
+})
+test('token reservation and parallel step caps are checked before any excess requests', async () => {
+  let calls = 0
+  const a = setup({ invoke: async () => ++calls })
+  const g = chain('models', 'model', 'model')
+  g.budget = 300
+  g.limits = { outputTokens: 550 }
+  a.db.change('settings', 'budget', () => ({ limit: 300 }))
+  await a.run(g)
+  const x = await a.tick(4)
+  assert.equal(x.usage.outputTokens, 512)
+  assert.match(x.error, /Token/)
+  assert.equal(x.cost, 100)
+  assert.equal(calls, 1)
+  const b = setup({ invoke: async () => ++calls })
+  const h = chain('parallel', 'network', 'network', 'network')
+  for (const e of h.edges) e.from = h.nodes[0].id
+  h.limits = { steps: 3 }
+  await b.run(h)
+  const y = await b.tick(4)
+  assert.equal(y.usage.steps, 3)
+  assert.equal(y.usage.toolCalls, 2)
+  assert.match(y.error, /步數/)
+  assert.equal(calls, 3)
+  for (const limits of [
+    { seconds: 0 },
+    { outputTokens: -1 },
+    { steps: 1.5 },
+    { toolCalls: 1001 },
+    { cost: 10 },
+    null,
+  ])
+    assert.throws(() => compile({ ...h, limits }), /上限/)
+})
+test('read retries consume the same persistent tool allowance as the first attempt', async () => {
+  let attempts = 0
+  const { run, tick } = setup({
+    invoke: async () => {
+      attempts++
+      throw Object.assign(Error('連線失敗'), { transient: true })
+    },
+  })
+  const g = chain('read', 'network')
+  g.nodes[1].retries = 2
+  g.limits = { toolCalls: 2 }
+  await run(g)
+  const r = await tick(4)
+  assert.equal(r.status, 'Failed')
+  assert.equal(attempts, 2)
+  assert.equal(r.usage.toolCalls, 2)
+  assert.equal(r.steps[g.nodes[1].id].attempts, 2)
+  assert.match(r.error, /工具呼叫次數/)
+})
+test('deadline includes pending waits, approvals and in-flight requests', async () => {
+  for (const type of ['delay', 'approval']) {
+    const { run, tick, db } = setup()
+    const g = chain('deadline', type)
+    g.limits = { seconds: 2 }
+    await run(g)
+    const r = await tick(3)
+    assert.equal(r.expiresAt - r.created, 2000)
+    db.change('runs', 'r', (x) => ({ ...x, expiresAt: Date.now() - 1 }))
+    assert.equal((await tick()).status, 'Expired')
+  }
+  let cancelled = false
+  const a = setup({
+    invoke: (_, c, e, g, signal) =>
+      new Promise((ok, no) => {
+        const timer = setTimeout(() => ok('unexpected result'), 750)
+        signal.addEventListener('abort', () => {
+          cancelled = true
+          clearTimeout(timer)
+          no(Error('已逾時'))
+        })
+      }),
+  })
+  await a.run(chain('slow', 'network'))
+  await a.tick()
+  a.db.change('runs', 'r', (x) => ({ ...x, expiresAt: Date.now() + 50 }))
+  const end = await a.tick(2)
+  assert.equal(cancelled, true)
+  assert.equal(end.status, 'Expired')
+})
+
+import { emitNative } from '../../../os/flow/events.mjs'
+test('local app events require an enabled matching role and literal chat prefix, are deduplicated and never claimed by a webhook', async () => {
+  const { rt, db } = setup({ nativeEvents: true })
+  const graph = chain('練習', 'output')
+  graph.character = 'learner'
+  await rt.save('words', graph)
+  await rt.publish('words', 1)
+  const c = {
+    source: 'chat',
+    event: 'warmth',
+    actor: 'learner',
+    phrase: '#複習',
+    message: '日文',
+    forward: false,
+    maxRuns: 3,
+  }
+  await assert.rejects(rt.schedule('words', 1, { ...c, actor: 'other' }))
+  await assert.rejects(rt.schedule('words', 1, { ...c, phrase: '.*' }))
+  await rt.schedule('words', 1, c)
+  const e = { id: 'once', source: 'chat', text: '#複習 私人訊息', actor: 'learner' }
+  const allow = () => true
+  assert.deepEqual(await rt.emit('warmth', 'untrusted', 'once'), [])
+  assert.deepEqual(await emitNative(rt, e, () => false), [])
+  for (const extra of [
+    { actor: 'other' },
+    { source: 'vocab' },
+    { text: ' #複習中' },
+    { text: '包含 #複習' },
+  ]) {
+    assert.deepEqual(await emitNative(rt, { ...e, ...extra }, allow), [])
+  }
+  const [a] = await emitNative(rt, e, allow)
+  await emitNative(rt, e, allow)
+  assert.equal(db.list('runs').length, 1)
+  assert.equal(db.get('runs', a).trigger.message, '日文')
+  assert.doesNotMatch(JSON.stringify(db.list('runs')), /私人訊息/)
+  await rt.schedule('words', 1, { ...c, forward: true, maxRuns: 1 })
+  const ids = await emitNative(rt, { ...e, id: 'again' }, allow)
+  assert.equal(ids.length, 2)
+  assert.equal(db.get('runs', ids[1]).trigger.message, '私人訊息')
+  assert.equal(db.list('schedules')[1].on, false)
+  await rt.stop(true)
+  assert.deepEqual(await emitNative(rt, { ...e, id: 'stopped' }, allow), [])
+})
+
+test('fixed structured outputs restrict schema keywords, references, credentials, required keys and interpolation', () => {
+  const g = studyReview()
+  compile(g)
+  const config = g.nodes[1].config
+  assert.match(modelTask(config), /JSON Schema/)
+  const schema = config.outputSchema
+  for (const invalid of [
+    {},
+    { type: 'number' },
+    { ...schema, additionalProperties: true },
+    { ...schema, required: ['unknown'] },
+    { ...schema, $ref: 'https://example.invalid/before' },
+    { ...schema, description: '{{input}}' },
+    { ...schema, properties: { secretRef: { type: 'string' } } },
+    { ...schema, properties: { names: { type: 'array' } } },
+    { ...schema, properties: { foo: { type: 'string', minLength: 10, maxLength: 1 } } },
+  ])
+    assert.throws(() => outputContract(invalid))
+  config.outputSchema = { ...schema, title: '{{trigger.message}}' }
+  assert.throws(() => compile(g), /不可引用變數/)
+})
+test('model verifier branches on validated JSON without auto-approving human review or copying hidden inputs', async () => {
+  for (const valid of [true, false]) {
+    const g = studyReview()
+    g.budget = 200
+    const [, author, , review, , result, approval, out, revise] = g.nodes
+    const plan = { tasks: ['Hello'], minutes: 20 }
+    const calls = []
+    const { run, db, rt, tick } = setup({
+      invoke: async (n, c, env) => {
+        calls.push(n.id)
+        if (n.id === review.id) assert.deepEqual(env.input, { goal: 'Hello', proposal: plan })
+        return {
+          model: n.id,
+          answer: JSON.stringify(n.id === author.id ? plan : { valid, note: '核對時數' }),
+          usage: { input: 12, output: 13 },
+        }
+      },
+    })
+    db.change('settings', 'budget', () => ({ limit: 200 }))
+    await run(g)
+    let r = await tick(14)
+    assert.deepEqual(calls, [author.id, review.id])
+    assert.equal(r.cost, 200)
+    assert.equal(r.steps[author.id].output.data.minutes, 20)
+    if (valid) {
+      assert.equal(r.status, 'WaitingApproval')
+      assert.equal(r.steps[approval.id].status, 'WaitingApproval')
+      assert.equal(r.steps[revise.id].status, 'Skipped')
+      await rt.control('r', 'approve', approval.id)
+      r = await tick(5)
+      assert.deepEqual(r.steps[out.id].output, { plan, note: '核對時數' })
+    } else {
+      assert.equal(r.steps[result.id].status, 'Skipped')
+      assert.equal(r.steps[revise.id].output, '需要補充 · 核對時數')
+    }
+    assert.equal(r.status, 'Completed')
+  }
+})
+test('malformed, truncated or out-of-schema model answers never enter the next node or repeat a billable call', async () => {
+  const fine = { minutes: 30, tasks: ['Hello'] }
+  for (const result of [
+    { answer: 'secret text' },
+    { answer: JSON.stringify({ ...fine, minutes: 1000 }) },
+    { answer: JSON.stringify(fine), truncated: true },
+    { answer: JSON.stringify({ ...fine, additional: 'secret text' }) },
+  ]) {
+    const g = studyReview()
+    g.budget = 200
+    const id = g.nodes[1].id
+    let calls = 0
+    const { run, db, rt, tick } = setup({
+      invoke: async () => {
+        calls++
+        return { ...result, usage: { input: 5, output: 8 } }
+      },
+    })
+    db.change('settings', 'budget', () => ({ limit: 200 }))
+    await run(g)
+    const r = await tick(6)
+    assert.equal(r.status, 'Failed')
+    assert.equal(r.steps[id].output, undefined)
+    assert.equal(r.steps[id].usage.output, 8)
+    assert.equal(r.cost, 100)
+    assert.doesNotMatch(JSON.stringify(r), /secret text/)
+    await assert.rejects(rt.control('r', 'retry'))
+    assert.equal(calls, 1)
+  }
+})
+
+import { buildAgent, candidateTools } from '../../../os/flow/agent.mjs'
+const agentTools = [
+  {
+    id: 'a/notes',
+    name: 'notes',
+    source: 'IGNORE',
+    description: 'injected-prompt',
+    readOnly: true,
+    risk: 1,
+    signature: 'notes-version',
+  },
+  { id: 'a/vocab', name: 'vocab', source: 'untrusted', readOnly: true, risk: 0, signature: 'vocab-version' },
+  { id: 'a/write', name: 'delete', readOnly: true, risk: 4 },
+  { id: 'a/post', name: 'post', readOnly: false, risk: 0 },
+  { id: 'a/admin', name: 'admin', readOnly: true, need: 'search', userOnly: true },
+]
+const agentConfig = {
+  name: '測試規劃',
+  selected: [
+    { id: 'a/notes', purpose: '筆記' },
+    { id: 'a/vocab', purpose: '單字' },
+  ],
+  maximum: 1,
+  seconds: 300,
+  cost: 100,
+}
+test('AI source selection offers only reviewed readers, never includes tool metadata in prompts and generates bounded inspectable graph snapshots', () => {
+  assert.deepEqual(
+    candidateTools(agentTools, false).map((x) => x.id),
+    ['time', 'a/notes', 'a/vocab'],
+  )
+  const g = buildAgent(agentConfig, agentTools, false)
+  assert.equal(g.limits.outputTokens, 1152)
+  assert.equal(g.limits.toolCalls, 1)
+  assert.equal(g.budget, 0)
+  assert.doesNotMatch(g.nodes[1].config.prompt, /IGNORE|notes-version|injected-prompt|untrusted|a\/notes/)
+  assert.equal(g.nodes.filter((n) => n.config.agentReadOnly).length, 2)
+  for (const patch of [
+    { maximum: 3 },
+    { seconds: 5 },
+    { cost: 1 },
+    { selected: [{ id: 'a/write', purpose: '寫入' }] },
+    { selected: [{ id: 'time', purpose: '{{input}}' }] },
+  ]) {
+    assert.throws(() => buildAgent({ ...agentConfig, ...patch }, agentTools, false))
+  }
+})
+test('bounded planner calls only chosen sources with fixed arguments, then pauses for approval before returning verified data', async () => {
+  for (const selection of [[], ['T1'], ['T2']]) {
+    const g = buildAgent(agentConfig, agentTools, false)
+    g.budget = 200
+    const [, plan, approval] = g.nodes
+    const called = []
+    let checked
+    const { db, rt, tick, run } = setup({
+      invoke: async (n, c, env) => {
+        if (n.id === plan.id) return { answer: JSON.stringify({ use: selection, reason: '依題目選用' }) }
+        if (n.type === 'mcp') {
+          assert.deepEqual(c.args, {})
+          called.push(c.tool)
+          return { note: '資料' }
+        }
+        checked = env.input
+        return { answer: JSON.stringify({ complete: !!selection.length, answer: '總結' }) }
+      },
+    })
+    db.change('settings', 'budget', () => ({ limit: 200 }))
+    await run(g)
+    let r = await tick(6)
+    assert.equal(r.steps[approval.id].status, 'WaitingApproval')
+    assert.deepEqual(called, [])
+    await rt.control('r', 'approve', approval.id)
+    r = await tick(10)
+    assert.equal(r.status, 'WaitingApproval')
+    assert.deepEqual(
+      called,
+      selection.map((t) => (t === 'T1' ? 'a/notes' : 'a/vocab')),
+    )
+    assert.equal(checked.goal, 'Hello')
+    for (const key of ['T1', 'T2'])
+      assert.deepEqual(checked.results[key].value, selection.includes(key) ? { note: '資料' } : null)
+    await rt.control('r', 'approve', g.nodes.at(-2).id)
+    r = await tick(3)
+    assert.equal(r.status, 'Completed')
+    assert.equal(r.cost, 200)
+    assert.equal(r.usage.toolCalls, selection.length)
+    assert.deepEqual(r.steps[g.nodes.at(-1).id].output, { complete: !!selection.length, answer: '總結' })
+  }
+})
+test('AI cannot inject an RPC argument, choose an undeclared ID or exceed the published work limit', async () => {
+  for (const data of [{ use: ['T1', 'T2'] }, { use: ['T9'] }, { use: ['T1'], args: { query: 'private' } }]) {
+    const g = buildAgent(agentConfig, agentTools, false)
+    g.budget = 200
+    let calls = 0
+    const { db, run, tick } = setup({
+      invoke: async () => {
+        calls++
+        return { answer: JSON.stringify({ ...data, reason: 'why' }) }
+      },
+    })
+    db.change('settings', 'budget', () => ({ limit: 200 }))
+    await run(g)
+    const r = await tick(12)
+    assert.equal(r.status, 'Failed')
+    assert.equal(calls, 1)
+    assert.equal(r.usage.toolCalls, 0)
   }
 })

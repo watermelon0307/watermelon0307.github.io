@@ -1,3 +1,6 @@
+import { modelTask } from './structured.mjs'
+import { subscribeToApps } from './events.mjs'
+import { personal, scopePolicy, readTheme, agenda, vocabulary, studyProgress } from './personal.mjs'
 import { gameSelection } from './applications.mjs'
 import { skillVersion } from './skills.mjs'
 import { planPrompt, parsePlan, naturalDraft } from './planner.mjs'
@@ -33,6 +36,12 @@ function policy(n, g, c) {
   check(owner === account(), '帳號已切換')
   check(!M.stopped(), '裝置 MCP 已停用')
   const cfg = c || n.config
+  if (personal.has(n.type)) {
+    check(M.gate('read').ok, '未開放讀取資料')
+    if (g.character) check(M.chatOn(g.character), '所選角色未啟用工具')
+    if (c) check(JSON.stringify(c) === JSON.stringify(n.config), '個人資料選項不能動態改變')
+    return { confirm: scopePolicy(n.type, cfg, g) }
+  }
   if (n.type === 'game') {
     check(cfg.save === n.config.save, '不允許動態選擇存檔')
     const summary = gameSelection(g, cfg.save)
@@ -56,9 +65,23 @@ function policy(n, g, c) {
       check(cfg.actor === n.config.actor, '不允許動態切換角色')
       check(actor === g.character || cfg.share === true, '跨角色輸入需要開啟明確分享')
     }
+    if (n.type === 'world') check(M.gate('read').ok, '未允許讀取世界書')
     if (['memory', 'remember'].includes(n.type)) {
+      if (c && n.type === 'remember')
+        check(
+          typeof c.content === 'string' && c.content.trim() && c.content.length <= 300,
+          '要保存的記憶須為 1–300 字元',
+        )
+      if (c && n.type === 'memory')
+        check(
+          typeof c.query === 'string' && c.query.trim() && c.query.length <= 120,
+          '記憶查詢須為 1–120 字元',
+        )
       const t = M.MEM.tools.find((t) => t.name === (n.type === 'memory' ? 'memory.search' : 'memory.add'))
-      check(M.MEM.on() && M.role.gate(g.character, M.MEM.id, t).ok, '記憶工具未授權')
+      check(
+        M.MEM.on() && M.role.gate(g.character, M.MEM.id, t).ok && (n.type !== 'memory' || M.gate('read').ok),
+        '記憶工具未授權',
+      )
     }
   }
   if (['model', 'character', 'planner'].includes(n.type)) {
@@ -82,6 +105,18 @@ function policy(n, g, c) {
   return { confirm: '請確認本次資料存取與輸入內容' }
 }
 async function invoke(n, c, env, g, signal) {
+  const before = M.routingState()
+  const result = await execute(n, c, env, g, signal)
+  signal.throwIfAborted()
+  const after = M.routingState()
+  check(
+    currentOwner() && !M.stopped() && before.every((v, i) => v === after[i]),
+    '帳號、服務或權限已變更，已捨棄回應，請先核對結果',
+  )
+  policy(n, g, c)
+  return result
+}
+async function execute(n, c, env, g, signal) {
   switch (n.type) {
     case 'mcp': {
       const { server, t, args } = bind(M, c, g)
@@ -114,28 +149,21 @@ async function invoke(n, c, env, g, signal) {
         n.type === 'memory' ? 'memory.search' : 'memory.add',
         n.type === 'memory' ? { query: c.query } : { content: c.content },
         g.character,
-        { localOnly: true },
+        { localOnly: true, includeChats: false, signal },
       )
       check(r.ok, '無法存取記憶')
       return { source: g.character, result: r.structured || r.text }
     }
     case 'world': {
-      const data = await api('world-studio', signal)
-      if (c.book) data.books = data.books.filter((b) => b.id === c.book)
-      const { evaluate } = await import('../world-engine.js')
-      const result = await evaluate(
-        data,
-        { character: g.character, messages: [{ source: '使用者', text: String(c.query) }] },
-        {},
-      )
-      return result.active
+      const { worldEntries } = await import('./memory.mjs')
+      return worldEntries(api, g.character, c.query, c.book, signal)
     }
     case 'model':
     case 'character':
     case 'planner': {
       const result = await api('flow/generate', signal, {
         character: n.type === 'character' ? c.actor || g.character : '',
-        prompt: n.type === 'planner' ? planPrompt(c) : c.prompt,
+        prompt: n.type === 'planner' ? planPrompt(c) : modelTask(c),
         input: env.input,
         provider: c.provider,
         binding: c.destination.binding,
@@ -146,6 +174,14 @@ async function invoke(n, c, env, g, signal) {
         return { kind: 'plan', model: result.model, graph: parsePlan(result.answer, c, tools(M)) }
       return result
     }
+    case 'plans':
+      return agenda(await api('life/plans', signal), g.character, c.days)
+    case 'vocabulary':
+      return vocabulary(await api('life/vocab', signal), c.limit)
+    case 'theme':
+      return readTheme()
+    case 'academy':
+      return studyProgress(c.language)
     case 'calendar': {
       const r = await topWindow.fetch('/api/calendar.ics', { signal })
       const text = await r.text()
@@ -213,15 +249,20 @@ async function preflight(n, c, g) {
     quote.reason || (quote.target?.binding !== c.destination.binding ? '模型或角色已變更，請重新確認' : '')
   )
 }
-const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(db.scope + ':control') : null
+const identityScope = db.scope + ':' + (window.YWIdn?.scope || 'origin')
+const channel =
+  typeof BroadcastChannel === 'function' ? new BroadcastChannel(identityScope + ':control') : null
 const lock = (key, run) =>
-  navigator.locks.request(db.scope + ':run:' + key, { ifAvailable: true }, (lease) => (lease ? run() : null))
+  navigator.locks.request(identityScope + ':run:' + key, { ifAvailable: true }, (lease) =>
+    lease ? run() : null,
+  )
 function notify(kind, name) {
   if (owner !== account()) return
   if (topWindow.WarmthOS?.toast) topWindow.WarmthOS.toast(kind + ' · ' + name)
   else window.dispatchEvent(new CustomEvent('warmth:flow-notice', { detail: kind + ' · ' + name }))
 }
 export const runtime = new Runtime(db, {
+  nativeEvents: true,
   policy,
   invoke,
   wake,
@@ -231,7 +272,16 @@ export const runtime = new Runtime(db, {
   lock,
   cancel: (key) => channel?.postMessage({ cancel: key }),
 })
+let updateSubscriptions
+const serialLocal = (fn) => navigator.locks.request(identityScope + ':runner', fn)
+async function notifySchedules(job) {
+  const result = await job
+  channel?.postMessage({ schedules: true })
+  updateSubscriptions?.()
+  return result
+}
 channel?.addEventListener('message', (e) => {
+  if (e.data?.schedules) updateSubscriptions?.()
   if (e.data?.cancel) runtime.controllers.get(e.data.cancel)?.abort()
 })
 window.addEventListener('storage', () => {
@@ -240,7 +290,7 @@ window.addEventListener('storage', () => {
 async function tick() {
   if (owner !== account() || !navigator.locks) return
   try {
-    await navigator.locks.request(db.scope + ':runner', { ifAvailable: true }, (lock) =>
+    await navigator.locks.request(identityScope + ':runner', { ifAvailable: true }, (lock) =>
       lock ? runtime.tick({ background: true }) : null,
     )
   } catch (e) {
@@ -250,6 +300,15 @@ async function tick() {
 export function boot() {
   if (!navigator.locks) throw Error('瀏覽器缺少 Web Locks，請使用 HTTPS 或 localhost')
   if (!window.warmthFlowTimer) {
+    if (window === topWindow && window.WarmthOS?.subscribe)
+      updateSubscriptions = subscribeToApps({
+        runtime,
+        api,
+        scope: identityScope,
+        allowed: (actor) => currentOwner() && !M.stopped() && (!actor || M.chatOn(actor)),
+        lock: serialLocal,
+        notify,
+      })
     window.warmthFlowTimer = setInterval(tick, 1800)
     wake()
   }
@@ -265,10 +324,10 @@ export const local = {
   publish: (...args) => runtime.publish(...args),
   start: (...args) => runtime.start(...args),
   control: (...args) => runtime.control(...args),
-  schedule: (...args) => runtime.schedule(...args),
+  schedule: (...args) => notifySchedules(runtime.schedule(...args)),
   stop: (on) => runtime.stop(on),
-  emit: (...a) => runtime.emit(...a),
-  toggle: (key) => runtime.toggle(key),
+  emit: (...a) => serialLocal(() => runtime.emit(...a)),
+  toggle: (key) => notifySchedules(runtime.toggle(key)),
   remove: async (table, key) => {
     check(['flows', 'schedules', 'skills', 'runs'].includes(table), '不允許刪除')
     if (table === 'flows') {
@@ -281,36 +340,45 @@ export const local = {
       check(!(await db.list('schedules')).some((s) => s.flow === key), '請先移除相關排程')
     }
     if (table === 'runs') return runtime.erase(key)
+    if (table === 'schedules') return notifySchedules(db.change(table, key, () => undefined))
     return db.change(table, key, () => undefined)
   },
   budget: (limit) => db.change('settings', 'budget', (b) => ({ ...b, limit })),
   skill: (key, pack, base) => db.change('skills', key, (old) => skillVersion(key, pack, old, base)),
 }
-export async function chatCommand(message, cid) {
-  const match = String(message.content || '').match(
-    /^\/(工作流|執行流程|建立流程)\s+([^\s]+)(?:\s+([\s\S]*))?$/,
+export async function chatCommand(message, cid, allowed) {
+  check(
+    message?.sender === 'user' &&
+      message?.kind === 'text' &&
+      message?.meta?.flowCommand &&
+      /^m_[\w-]{1,112}$/.test(message.id),
+    '請在私聊中直接輸入指令',
   )
-  if (!match || !cid || !M.chatOn(cid)) return
-  const [, action, name, input = ''] = match
+  const match = String(message.content || '').match(
+    /^\/(工作流|執行流程|建立流程)\s+(?:「([^」]+)」|"([^"]+)"|(\S+))(?:\s+([\s\S]*))?$/,
+  )
+  check(match && cid && currentOwner() && M.chatOn(cid) && allowed(), '對話已變更或工具已停用')
+  const [, action, zh, quoted, word, input = ''] = match,
+    name = zh || quoted || word
   if (action === '建立流程') {
     const choice = templates().find((g) => g.name === name)
     const description = [name, input].filter(Boolean).join(' ')
     const graph = choice
       ? { ...choice, character: cid, name: input || name }
       : { ...naturalDraft(description), character: cid }
-    await runtime.save(newId(), graph)
-    return '已建立草稿「' + graph.name + '」，請到 Flow Studio 檢查並發布'
+    const id = 'draft_' + message.id
+    const previous = await db.get('flows', id)
+    check(allowed() && currentOwner() && M.chatOn(cid), '對話或角色授權已變更')
+    if (!previous) await runtime.save(id, graph)
+    else check(previous.graph.character === cid, '草稿角色已變更')
+    return { kind: 'draft', id }
   }
   const options = (await db.list('flows')).filter(
     (f) => f.versions.at(-1)?.graph.character === cid && f.versions.at(-1).graph.name === name,
   )
   check(options.length === 1, '請確認已發布、名稱唯一，且已分配給本角色')
   const flow = options[0]
-  const run = await runtime.start(
-    flow.id,
-    flow.versions.length,
-    input,
-    'chat_' + String(message.id || newId()).replace(/[^a-zA-Z0-9_-]/g, ''),
-  )
-  return '已排入「' + run.name + '」，請到 Flow Studio 的執行中心查看結果與待確認操作'
+  check(allowed() && currentOwner() && M.chatOn(cid), '對話或角色授權已變更')
+  const run = await runtime.start(flow.id, flow.versions.length, input, 'chat_' + message.id)
+  return { kind: 'run', id: run.id }
 }

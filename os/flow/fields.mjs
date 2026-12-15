@@ -1,3 +1,4 @@
+import { languages } from './personal.mjs'
 import { esc, option, field } from './ui.mjs'
 import { aggregates, tests } from './transforms.mjs'
 import { check } from './graph.mjs'
@@ -30,6 +31,27 @@ export function quickFields(type, c) {
       return complex('message')
         ? ''
         : raw('messageText', type === 'approval' ? '確認說明' : '錯誤訊息', c.message)
+    case 'plans':
+      return (
+        numeric('days', '包含今天的天數', c.days, 1, 14) +
+        hint('只讀取目前角色未完成的有效行程，最多 200 項。')
+      )
+    case 'vocabulary':
+      return numeric('limit', '最近幾筆', c.limit, 1, 100)
+    case 'academy':
+      return (
+        select('language', '學習語言', c.language, languages) + hint('只讀取本機進度計數與最近七天的活動量。')
+      )
+    case 'theme':
+      return hint('只讀取 WARMTH OS 的系統配色名稱。')
+    case 'agendaFile':
+      return (
+        variable('title', '事件標題', c.title) +
+        variable('start', '起始時間或變數', c.start, '2027-01-15T08:30:00+08:00') +
+        numeric('offset', '延後分鐘', c.offset, 0, 10080) +
+        numeric('minutes', '持續分鐘', c.minutes, 1, 1440) +
+        hint('產生供手動匯入的 .ics 文件，不會邀請他人。')
+      )
     case 'calendar':
       return hint('經確認後讀取此帳號的餘溫日曆，輸出 iCalendar 文字。')
     case 'time':

@@ -1,53 +1,5 @@
 import { check, safeData } from './graph.mjs'
-export function validate(value, schema, path = '參數') {
-  if (!schema) return
-  if (schema.type) {
-    const types = Array.isArray(schema.type) ? schema.type : [schema.type]
-    check(
-      types.some((t) =>
-        t === 'array'
-          ? Array.isArray(value)
-          : t === 'null'
-            ? value === null
-            : t === 'integer'
-              ? Number.isInteger(value)
-              : t === 'object'
-                ? value && typeof value === 'object' && !Array.isArray(value)
-                : typeof value === t,
-      ),
-      path + ' 需要 ' + types.join('/'),
-    )
-  }
-  if (schema.enum) check(schema.enum.includes(value), path + ' 不在允許值中')
-  if (typeof value === 'string')
-    check(
-      value.length >= (schema.minLength || 0) && value.length <= (schema.maxLength ?? 131072),
-      path + ' 長度錯誤',
-    )
-  if (typeof value === 'number')
-    check(
-      Number.isFinite(value) &&
-        value >= (schema.minimum ?? -Infinity) &&
-        value <= (schema.maximum ?? Infinity),
-      path + ' 數值超出範圍',
-    )
-  if (Array.isArray(value)) {
-    check(
-      value.length >= (schema.minItems || 0) && value.length <= (schema.maxItems ?? 10000),
-      path + ' 筆數超出範圍',
-    )
-    value.forEach((v, i) => validate(v, schema.items, path + '.' + i))
-  } else if (value && typeof value === 'object') {
-    for (const k of schema.required || []) check(Object.hasOwn(value, k), path + ' 缺少 ' + k)
-    for (const [k, v] of Object.entries(value)) {
-      check(
-        schema.additionalProperties !== false || Object.hasOwn(schema.properties || {}, k),
-        path + ' 未宣告欄位 ' + k,
-      )
-      validate(v, schema.properties?.[k], path + '.' + k)
-    }
-  }
-}
+export { validate } from './schema.mjs'
 export function identity(s) {
   const url = new URL(s.url)
   return JSON.stringify([
@@ -78,6 +30,7 @@ function describe(s, t) {
     outputSchema: t.outputSchema,
     description: t.desc,
     need: t.need,
+    readOnly: t.ann?.readOnlyHint === true && !t.ann?.destructiveHint,
     signature: JSON.stringify([
       identity(s),
       t.name,
@@ -89,9 +42,10 @@ function describe(s, t) {
   }
 }
 export function tools(M) {
+  if (M.stopped?.()) return []
   return M.servers()
     .filter(available)
-    .flatMap((s) => (s.tools || []).map((t) => describe(s, t)))
+    .flatMap((s) => (s.tools || []).map((t) => ({ ...describe(s, t), userOnly: !!M.userOnly?.(t) })))
 }
 export function bind(M, c, graph) {
   const [id, name] = String(c.tool).split('/').map(decodeURIComponent)
@@ -102,6 +56,8 @@ export function bind(M, c, graph) {
     tool && tool.id === c.tool && tool.signature === c.signature,
     '服務或工具 Schema 已變更，請重新綁定並發布',
   )
+  if (c.agentReadOnly)
+    check(tool.readOnly && ['search', 'read'].includes(tool.need), '規劃來源已不符合唯讀條件')
   check(!M.userOnly(t) && !['pay', 'order'].includes(t.need), '高風險工具不可加入工作流')
   const global = M.gate(t.need)
   check(global.ok, global.why)

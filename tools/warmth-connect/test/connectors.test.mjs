@@ -9,6 +9,9 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { files, sharedDirectory } from '../files.ts'
 import { homeAssistant } from '../home-assistant.ts'
 import { google } from '../google.ts'
+import { github } from '../github.ts'
+import { notion } from '../notion.ts'
+import { inspectSchema } from '../../../os/flow/schema.mjs'
 import { Gateway, connector } from '../gateway.ts'
 import { workspace, openDatabase } from '../store.ts'
 import { boundedGet } from '../connector-sdk.ts'
@@ -197,4 +200,177 @@ test('home assistant is restricted to selected light and sensor status, bounded 
     await assert.rejects(
       boundedGet(url, 'private-value', AbortSignal.timeout(1000), async () => new Response(data)),
     )
+})
+
+test('GitHub adapter pins the repository, GET methods and scopes, and excludes issue bodies, PRs, actors and logs', async () => {
+  const token = 'gh-test-credential'
+  for (const repo of [
+    'owner/../work',
+    '/..',
+    'owner/repo?org=other',
+    'owner/repo/branches',
+    'owner/..',
+    'https://github.com/example/repo',
+  ]) {
+    assert.throws(() => github(repo, ['repo'], token))
+  }
+  assert.throws(() => github('owner/project', ['admin'], token))
+  const requests = []
+  const client = github('owner/project', ['repo', 'issues', 'runs'], token, false, async (url, init) => {
+    assert.equal(url.origin, 'https://api.github.com')
+    assert.equal(init.headers.Authorization, 'Bearer ' + token)
+    assert.equal(init.redirect, 'error')
+    assert.equal(init.method, 'GET')
+    assert.equal(init.headers.Accept, 'application/vnd.github+json')
+    assert.ok(init.headers['X-GitHub-Api-Version'])
+    assert.ok(!url.href.includes(token))
+    requests.push(url)
+    if (url.pathname === '/repos/owner/project')
+      return Response.json({
+        full_name: 'Owner/project',
+        default_branch: 'main',
+        private: true,
+        archived: false,
+        language: 'TypeScript',
+        pushed_at: null,
+        owner: { id: 'hidden' },
+      })
+    if (url.pathname === '/repos/owner/project/issues')
+      return Response.json([
+        {
+          number: 1,
+          title: 'Task',
+          state: 'open',
+          updated_at: 'today',
+          body: 'hidden',
+          user: { id: 'private' },
+        },
+        {
+          number: 2,
+          title: 'Change',
+          pull_request: { url: 'https://example.invalid' },
+          state: 'open',
+          updated_at: 'today',
+        },
+      ])
+    if (url.pathname === '/repos/owner/project/actions/runs')
+      return Response.json({
+        total_count: 1,
+        workflow_runs: [
+          {
+            id: 4,
+            name: 'Checks',
+            status: 'completed',
+            conclusion: 'success',
+            updated_at: 'today',
+            logs_url: 'hidden',
+            actor: { name: 'secret' },
+          },
+        ],
+      })
+    throw Error('unexpected URL')
+  })
+  await run(client, async (peer, call) => {
+    for (const t of (await peer.listTools()).tools) {
+      inspectSchema(t.inputSchema)
+      inspectSchema(t.outputSchema)
+      assert.ok(t.annotations.readOnlyHint)
+    }
+    const project = await call('github.repository', {})
+    assert.equal(project.structuredContent.default_branch, 'main')
+    const issues = await call('github.issues', { state: 'all', limit: 2, page: 2 })
+    assert.deepEqual(issues.structuredContent.issues, [
+      { number: 1, title: 'Task', state: 'open', updated_at: 'today' },
+    ])
+    assert.equal(issues.structuredContent.possiblyMore, true)
+    assert.equal(requests.at(-1).searchParams.get('page'), '2')
+    const actions = await call('github.runs', {})
+    assert.equal(actions.structuredContent.runs[0].conclusion, 'success')
+    assert.doesNotMatch(
+      JSON.stringify([project, issues, actions]),
+      /hidden|gh-test-credential|logs_url|pull_request|actor/,
+    )
+    assert.equal((await call('github.issues', { repository: 'other/project' })).isError, true)
+    assert.equal(requests.length, 3)
+  })
+  await run(
+    github('a/b', ['repo'], token, false, async () => Response.json({ full_name: 'a/c' })),
+    async (peer, call) => {
+      assert.equal((await peer.listTools()).tools.length, 1)
+      assert.equal((await call('github.repository', {})).isError, true)
+    },
+  )
+})
+test('Notion adapter limits reads to named pages, direct text and bounded pagination without exposing personal mentions or files', async () => {
+  const page = 'aa12aa12-a123-b123-cccc-1234567890ab'
+  const token = 'notion-test-secret'
+  assert.throws(() => notion([], token))
+  assert.throws(() => notion(['course=../file'], token))
+  assert.throws(() => notion(['course=' + page, 'course=' + page], token))
+  let count = 0
+  const app = notion(['course=' + page], token, false, async (url, init) => {
+    assert.equal(url.origin, 'https://api.notion.com')
+    assert.equal(url.pathname, '/v1/blocks/' + page.replaceAll('-', '') + '/children')
+    assert.equal(init.headers.Authorization, 'Bearer ' + token)
+    assert.equal(init.headers['Notion-Version'], '2025-09-03')
+    assert.equal(init.method, 'GET')
+    assert.equal(init.redirect, 'error')
+    count++
+    if (count === 2) {
+      assert.equal(url.searchParams.get('start_cursor'), 'next')
+      return new Response('private data', { status: 403 })
+    }
+    return Response.json({
+      object: 'list',
+      has_more: true,
+      next_cursor: 'next',
+      results: [
+        {
+          object: 'block',
+          type: 'heading_1',
+          heading_1: { rich_text: [{ type: 'text', plain_text: '複習', href: 'private' }] },
+        },
+        {
+          object: 'block',
+          type: 'to_do',
+          to_do: {
+            checked: true,
+            rich_text: [
+              { type: 'mention', plain_text: 'private' },
+              { type: 'text', plain_text: '完成' },
+            ],
+          },
+        },
+        { object: 'block', type: 'file', file: { url: 'private' } },
+        {
+          object: 'block',
+          type: 'paragraph',
+          archived: true,
+          paragraph: { rich_text: [{ type: 'text', plain_text: 'private' }] },
+        },
+      ],
+    })
+  })
+  await run(app, async (peer, call) => {
+    const [t] = (await peer.listTools()).tools
+    inspectSchema(t.inputSchema)
+    inspectSchema(t.outputSchema)
+    assert.equal(t.name, 'notion.read')
+    assert.ok(!JSON.stringify(t).includes(page))
+    const result = await call('notion.read', { page: 'course' })
+    assert.deepEqual(result.structuredContent, {
+      page: 'course',
+      next: 'next',
+      omitted: 2,
+      blocks: [
+        { type: 'heading_1', text: '複習' },
+        { type: 'to_do', text: '完成', checked: true },
+      ],
+    })
+    assert.equal((await call('notion.read', { page: 'other' })).isError, true)
+    const denied = await call('notion.read', { page: 'course', cursor: 'next' })
+    assert.equal(denied.isError, true)
+    assert.doesNotMatch(JSON.stringify([denied, result]), /private|notion-test-secret/)
+    assert.equal(count, 2)
+  })
 })

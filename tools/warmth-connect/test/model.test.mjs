@@ -200,6 +200,14 @@ test('background model provider is opt-in, re-consents after key rotation and re
     assert.equal(r.status, 'Completed')
     assert.equal(r.steps[id].output.model, 'test-reply-model')
     assert.deepEqual(r.steps[id].usage, { input: 23, output: 4 })
+    const meter = db.get('settings', 'budget').ledger[0]
+    assert.equal(meter.model, 'one')
+    assert.equal(meter.source, 'external')
+    assert.equal(meter.completed, 1)
+    assert.equal(meter.input, 23)
+    assert.equal(meter.output, 4)
+    assert.equal(meter.reserved, 100)
+    assert.doesNotMatch(JSON.stringify(meter), /test-key|hello|provider.example|test-reply-model/)
     assert.equal(calls, 1)
     assert.doesNotMatch(
       JSON.stringify([r, db.list('audit'), gateway.models.list()]),

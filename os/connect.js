@@ -429,7 +429,7 @@
   function needLabel(x) { return x && x.builtin ? (x.need === 'plan' ? '寫入記憶' : '讀取記憶') : ''; }
 
   /* ---------- 存在這台裝置上的東西 ---------- */
-  var FK = 'warmth.mcp.fav', RK = 'warmth.mcp.roles', FLK = 'warmth.mcp.flows', CK = 'warmth.mcp.calls';
+  var FK = M.keyFor('warmth.mcp.fav'), RK = M.keyFor('warmth.mcp.roles'), FLK = M.keyFor('warmth.mcp.flows'), CK = M.keyFor('warmth.mcp.calls');
   function favs() { return lsGet(FK, []) || []; }
   function calls() { return lsGet(CK, []) || []; }
   function addCall(c) { var a = calls(); a.unshift(c); lsSet(CK, a.slice(0, 300)); }
@@ -475,14 +475,14 @@
     }, function (e) {
       var ms = Math.round(performance.now() - t0);
       s.err = (e && e.message) || '連不上'; s.failures=(s.failures||0)+1;
-      addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: 'initialize', ms: ms, ok: false, note: s.err });
+      addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: 'initialize', ms: ms, ok: false, note: '服務握手失敗' });
       return { ok: false, ms: ms, err: s.err };
     });
   }
   /* ---------- 執行一個工具（工作流、任務、卡片都走這裡） ----------
      順序：Server 開著 → 全域工具權限 → 角色等級 → 需要確認就停下來等你 → 真的呼叫 → 記錄延遲
      ctx.confirmed：你剛剛在任務上按了「確認執行」，就是這一次的確認，不再問第二遍 */
-  function exec(sid, name, args, ctx) {
+  async function exec(sid, name, args, ctx) {
     ctx = ctx || {};
     if (sid === M.MEM.id) return execMem(name, args, ctx);
     var bi = BUILTIN.filter(function (b) { return b.id === sid; })[0];
@@ -496,20 +496,35 @@
     if (name === 'douyin_browser_login' && !ctx.manual) return Promise.reject(new Error('請從抖音的工具清單手動掃碼登入'));
     var g = M.gate(tool.need);
     if (!g.ok) { M.log({ kind: 'blocked', sid: sid, tool: name, need: tool.need, ok: false, note: g.why }); return Promise.reject(new Error(g.why + '（到「工具權限」打開）')); }
+    var {validate}=await import('./flow/schema.mjs');
+    var {safeData}=await import('./flow/graph.mjs');
+    validate(safeData(args),tool.schema);
     var needConfirm = g.confirm || sensitive(tool) || userOnly(tool) || moderate(tool);
     if (ctx.cid) {
       var rg = roleGate(ctx.cid, sid, tool);
       if (!rg.ok) { M.log({ kind: 'blocked', sid: sid, tool: name, need: tool.need, ok: false, note: rg.why }); return Promise.reject(new Error(rg.why)); }
       needConfirm = needConfirm || rg.confirm;
     }
+    var revision=M.routingState();
+    function reviewValid(){
+      var current=M.routingState();
+      return !M.stopped()&&revision.every(function(v,i){return current[i]===v;});
+    }
     var ask = needConfirm && !ctx.confirmed ? askConfirm(s, tool, args, ctx) : Promise.resolve(true);
     return ask.then(function (yes) {
       if (!yes) { M.log({ kind: 'cancel', sid: sid, tool: name, need: tool.need, ok: false, note: '你沒有確認，沒有執行' }); throw new Error('你沒有確認，這一步沒有執行'); }
       if (ctx.cancelled && ctx.cancelled()) throw new Error('已取消');
       var cur = M.server(sid);
-      if (!cur || !cur.on || cur.err || cur.url !== s.url || cur.auth !== s.auth || cur.authType!==s.authType || cur.via !== s.via || cur.transport!==s.transport || !cur.tools.some(function(t){return JSON.stringify(t)===JSON.stringify(tool);}) || !M.gate(tool.need).ok || ctx.cid&&!roleGate(ctx.cid,sid,tool).ok) throw new Error('連線或權限已變更，請重新操作');
+      if (!reviewValid() || !cur || !cur.on || cur.err || cur.connectionId !== s.connectionId || cur.url !== s.url || cur.auth !== s.auth || cur.authType!==s.authType || cur.via !== s.via || cur.transport!==s.transport || !cur.tools.some(function(t){return JSON.stringify(t)===JSON.stringify(tool);}) || !M.gate(tool.need).ok || ctx.cid&&!roleGate(ctx.cid,sid,tool).ok) throw new Error('連線或權限已變更，請重新操作');
       var t0 = performance.now();
-      return M.callVia(s, name, args || {}).then(function (r) {
+      return M.callVia(s, name, args || {}).then(function(r){
+        if(!reviewValid())throw Error('權限已變更，已捨棄回應，請先核對結果');
+        if(r.ok && tool.outputSchema){
+          try { validate(r.structured,tool.outputSchema,'輸出'); }
+          catch(e){throw Error('已送達服務，回應格式不符，請先核對結果再操作');}
+        }
+        return r;
+      }).then(function (r) {
         var ms = Math.round(performance.now() - t0);
         var summary = r.ok ? '已取得回應' : '服務回報失敗';
         addCall({ at: Date.now(), sid: sid, sname: s.name, tool: name, ms: ms, ok: r.ok, note: summary.slice(0, 140), cid: ctx.cid || '' });
@@ -517,8 +532,8 @@
         return r;
       }, function (e) {
         var ms = Math.round(performance.now() - t0);
-        addCall({ at: Date.now(), sid: sid, sname: s.name, tool: name, ms: ms, ok: false, note: (e && e.message) || '失敗', cid: ctx.cid || '' });
-        M.log({ kind: 'call', sid: sid, tool: name, need: tool.need, ok: false, note: (e && e.message) || '失敗' });
+        addCall({ at: Date.now(), sid: sid, sname: s.name, tool: name, ms: ms, ok: false, note: '未能完成操作', cid: ctx.cid || '' });
+        M.log({ kind: 'call', sid: sid, tool: name, need: tool.need, ok: false, note: '未能完成操作' });
         throw e;
       });
     });
@@ -532,15 +547,15 @@
     var t0 = performance.now();
     return Promise.resolve().then(function () { return tool.run(args || {}); }).then(function (data) {
       var ms = Math.round(performance.now() - t0), text = JSON.stringify(data);
-      addCall({ at: Date.now(), sid: b.id, sname: b.name, tool: name, ms: ms, ok: true, note: text.slice(0, 140), cid: ctx.cid || '' });
+      addCall({ at: Date.now(), sid: b.id, sname: b.name, tool: name, ms: ms, ok: true, note: '已取得回應', cid: ctx.cid || '' });
       return { ok: true, text: text, structured: data };
     }, function (e) {
       var ms = Math.round(performance.now() - t0);
-      addCall({ at: Date.now(), sid: b.id, sname: b.name, tool: name, ms: ms, ok: false, note: (e && e.message) || '失敗', cid: ctx.cid || '' });
+      addCall({ at: Date.now(), sid: b.id, sname: b.name, tool: name, ms: ms, ok: false, note: '未能完成操作', cid: ctx.cid || '' });
       throw e;
     });
   }
-  // 餘溫記憶：不走全域權限（那是給外部服務的），只看總開關和角色等級；哪一位角色＝ctx.cid 或參數 character_id
+  // 讀取餘溫記憶同時檢查全域讀取、總開關和角色等級。
   function execMem(name, args, ctx) {
     var tool = M.MEM.tools.filter(function (x) { return x.name === name; })[0];
     if (!tool) return Promise.reject(new Error('「餘溫記憶」沒有「' + name + '」這個工具'));
@@ -549,17 +564,25 @@
     if (!cid) return Promise.reject(new Error('「餘溫記憶」要知道是哪一位角色的記憶：先在「角色權限」選一位角色，或在參數寫 character_id'));
     var rg = roleGate(cid, M.MEM.id, tool);
     if (!rg.ok) { M.log({ kind: 'blocked', sid: M.MEM.id, tool: name, need: tool.need, ok: false, note: rg.why }); return Promise.reject(new Error(rg.why)); }
-    var ask = rg.confirm && !ctx.confirmed ? askConfirm(memServer(), tool, args || {}, ctx) : Promise.resolve(true);
+    if(tool.need==='read'&&!M.gate('read').ok)throw Error('讀取資料權限未開放');
+    var revision=M.routingState();
+    function valid(){
+      var current=M.routingState();
+      return M.MEM.on()&&revision.every(function(v,i){return current[i]===v;});
+    }
+    var ask = (name==='memory.add'||rg.confirm) && !ctx.confirmed ? askConfirm(memServer(), tool, args || {}, ctx) : Promise.resolve(true);
     return ask.then(function (yes) {
       if (!yes) throw new Error('你沒有確認，這一步沒有執行');
       var t0 = performance.now();
+      if(!valid())throw Error('記憶權限已變更');
       return M.MEM.run(name, args || {}, cid).then(function (r) {
+        if(!valid())throw Error('記憶權限已變更，已捨棄回應');
         var ms = Math.round(performance.now() - t0);
-        addCall({ at: Date.now(), sid: M.MEM.id, sname: M.MEM.name, tool: name, ms: ms, ok: r.ok, note: String(r.text || '').slice(0, 140), cid: cid });
-        M.log({ kind: 'call', sid: M.MEM.id, tool: name, need: tool.need, ok: r.ok, note: String(r.text || '').slice(0, 120) });
+        addCall({ at: Date.now(), sid: M.MEM.id, sname: M.MEM.name, tool: name, ms: ms, ok: r.ok, note: r.ok ? '記憶操作已完成' : '記憶操作未完成', cid: cid });
+        M.log({ kind: 'call', sid: M.MEM.id, tool: name, need: tool.need, ok: r.ok, note: '記憶操作 · ' + (r.ok ? '已完成' : '未完成') });
         return r;
       }, function (e) {
-        addCall({ at: Date.now(), sid: M.MEM.id, sname: M.MEM.name, tool: name, ms: Math.round(performance.now() - t0), ok: false, note: (e && e.message) || '失敗', cid: cid });
+        addCall({ at: Date.now(), sid: M.MEM.id, sname: M.MEM.name, tool: name, ms: Math.round(performance.now() - t0), ok: false, note: '未能完成操作', cid: cid });
         throw e;
       });
     });
@@ -585,6 +608,8 @@
     roles: { n: '角色權限', ic: 'key', d: '每個角色、每個工具一個等級 L0–L4' },
     explorer:{n:'工具探索',ic:'plug',d:'跨服務搜尋、檢查參數及執行測試'},
     resources:{n:'資源與提示詞',ic:'globe',d:'探索 MCP 資源、動態模板及提示詞'},
+    developer:{n:'開發者控制台',ic:'log',d:'服務診斷、格式與受影響工作流'},
+    memory:{n:'記憶橋接',ic:'key',d:'依角色、來源、日期檢索記憶與世界書'},
     skills:{n:'技能工作室',ic:'grid',d:'從發布版本封裝技能，匯入或匯出'},
     runs:{n:'執行中心',ic:'log',d:'執行紀錄、操作確認與節點追蹤'},
     schedules:{n:'工作流排程',ic:'flow',d:'定時、週期和指定時間任務'},
@@ -598,8 +623,8 @@
   };
   var GROUPS = [
     ['接上什麼', ['hub', 'food', 'market', 'mcp','explorer','resources','devices','linkDevices']],
-    ['TA 能做到哪裡', ['perm', 'roles']],
-    ['自動化與紀錄', ['studio','skills','schedules','runs','sandbox','flows', 'task', 'cards']]
+    ['TA 能做到哪裡', ['perm', 'roles','memory']],
+    ['自動化與紀錄', ['studio','skills','schedules','runs','sandbox','developer','flows', 'task', 'cards']]
   ];
   // 舊網址（MCP 控制中心的分頁名、萬物互聯以前的頁名）→ 現在的分頁
   var ALIAS = { overview: '', home: '', services: 'hub', service: 'hub', eats: 'food', takeout: 'food', delivery: 'food', marketplace: 'market', dev: 'mcp', servers: 'mcp', server: 'mcp', perms: 'perm', permissions: 'perm', role: 'roles', automation: 'flows', logs: 'task', log: 'task', tasks: 'task', card: 'cards' };
@@ -607,7 +632,7 @@
     if(p==='devices')return 'Device.html';
     if(p==='linkDevices')return 'Flow.html#devices';
     if(p==='studio')return 'Flow.html';
-    return ['skills','resources','sandbox','runs','schedules'].includes(p)?'Flow.html#'+p:'';
+    return ['developer','skills','memory','resources','sandbox','runs','schedules'].includes(p)?'Flow.html#'+p:'';
   }
   function norm(h) {
     var parts = String(h || '').replace(/^#/, '').split('/'), p = '';
@@ -1581,6 +1606,7 @@
   }
   window.addEventListener('hashchange', function () {
     var n = norm(location.hash);
+    if(destination(n.p)){location.replace(destination(n.p));return;}
     var hc = n.p ? '#' + n.p + (n.item ? '/' + encodeURIComponent(n.item) : '') : '';
     if (hc !== location.hash) try { history.replaceState(history.state, '', location.pathname + location.search + hc); } catch (e) { /* 略過 */ }
     if (n.p !== S.page) { S.page = n.p; paint(); }

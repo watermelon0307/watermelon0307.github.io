@@ -199,3 +199,322 @@ test('editing the same draft in two tabs offers a copy instead of overwriting', 
   assert.match(await page.locator('#dialogbody').textContent(), /原視窗新名稱/)
   assert.deepEqual(errors, [])
 })
+
+test('a role-authorized read-only search filters private states, clears on close and keeps raw results out of logs', async (t) => {
+  const { page, errors, click, shot } = await studio(t)
+  await page.route('**/api/characters', (r) => r.fulfill({ json: [{ id: 'reader', name: '讀者' }] }))
+  let reads = 0
+  await page.route('**/api/characters/reader/memories', (r) => {
+    reads++
+    return r.fulfill({
+      json: {
+        memories: [
+          {},
+          { retracted: true },
+          { state: '待你同意' },
+          { kind: 'dream' },
+          { supersededBy: 'new' },
+        ].map((row, i) => ({
+          id: 'm' + i,
+          content: '草木 ' + (i ? '不應顯示' : '薄荷茶 <mark>'),
+          createdAt: Date.now(),
+          ...row,
+        })),
+      },
+    })
+  })
+  await page.evaluate(() => {
+    const tool = WMCP.MEM.tools.find((t) => t.name === 'memory.search')
+    WMCP.role.setLevel('reader', WMCP.MEM.id, tool, 0)
+  })
+  await click('more')
+  await click('bridge')
+  await page.selectOption('#searchActor', 'reader')
+  assert.equal(await page.locator('#memoryChat').isChecked(), false)
+  await page.fill('#lookup', '草木')
+  await page.locator('#memorySearch button').click()
+  await page.locator('#memoryAnswers', { hasText: '請先允許' }).waitFor()
+  assert.equal(reads, 0)
+  await page.evaluate(() => {
+    const tool = WMCP.MEM.tools.find((t) => t.name === 'memory.search')
+    WMCP.role.setLevel('reader', WMCP.MEM.id, tool, 1)
+  })
+  await page.locator('#memorySearch button').click()
+  await page.locator('#memoryAnswers', { hasText: '薄荷茶' }).waitFor()
+  assert.doesNotMatch(await page.locator('#memoryAnswers').innerText(), /不應顯示/)
+  assert.equal(await page.locator('#memoryAnswers mark').count(), 0)
+  assert.equal(reads, 1)
+  await shot('bridge')
+  await click('dismiss')
+  await page.waitForFunction(
+    () => !document.querySelector('#memoryAnswers')?.textContent && !document.querySelector('#lookup')?.value,
+  )
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify(WMCP.logs())), /草木|薄荷茶/)
+  assert.deepEqual(errors, [])
+})
+
+test('a changed server schema triggers review, anonymous diagnostics and a draft-only repair', async (t) => {
+  const { page, errors, click, shot, publish } = await studio(t)
+  await page.evaluate(() =>
+    WMCP.saveSecure({
+      id: 'src',
+      name: '知識庫',
+      via: 'direct',
+      transport: 'http',
+      url: 'https://example.org/mcp',
+      authType: 'bearer',
+      auth: 'canary-secret',
+      on: true,
+      okAt: Date.now(),
+      info: { proto: '2026-07-28' },
+      tools: [
+        {
+          name: 'search_memory',
+          need: 'read',
+          schema: { type: 'object', properties: { query: { type: 'string' } } },
+        },
+      ],
+    }),
+  )
+  await page.reload()
+  await page.locator('.node').first().waitFor()
+  await click('projects')
+  await click('new')
+  await page.locator('.node').first().click()
+  await click('add', 'tool:src/search_memory')
+  await publish()
+  assert.ok(await page.locator('#affected').isHidden())
+  await page.evaluate(async () => {
+    const s = WMCP.server('src')
+    s.tools[0].schema.properties.limit = { type: 'integer', minimum: 1 }
+    await WMCP.saveSecure(s)
+  })
+  await page.reload()
+  await page.locator('#affected').click()
+  await page.locator('#schemaQuery').waitFor({ state: 'attached' })
+  await shot('diagnostics')
+  const report = async () => {
+    const waiting = page.waitForEvent('download')
+    await click('downloadReport')
+    const stream = await (await waiting).createReadStream()
+    const raw = Buffer.concat(await stream.toArray()).toString()
+    assert.doesNotMatch(raw, /example|canary|知識庫|search_memory|query|https/)
+    const value = JSON.parse(raw)
+    assert.equal(value.services[0].protocol, '2026-07-28')
+    return value
+  }
+  assert.equal((await report()).affectedNodes, 2)
+  await click('affected')
+  await click('rebind')
+  await click('confirmRebind')
+  await page.locator('#affected').click()
+  assert.equal((await report()).affectedNodes, 1)
+  await click('dismiss')
+  await page.goto(origin + '/os/Connect.html')
+  await page.locator('.cn-studio').first().waitFor()
+  await shot('console')
+  assert.deepEqual(errors, [])
+})
+
+test('execution caps persist in the draft and stop extra actions at the published limit', async (t) => {
+  const { page, click, publish, errors } = await studio(t)
+  await click('settings')
+  await page.locator('#limits summary').click()
+  await page.fill('#cap-steps', '1')
+  await click('applyGraph')
+  await click('save')
+  await page.reload()
+  await page.locator('.node').first().waitFor()
+  await click('settings')
+  assert.equal(await page.locator('#cap-steps').inputValue(), '1')
+  await publish()
+  await click('run')
+  await page.locator('#modal .danger', { hasText: '超出上限' }).waitFor()
+  await click('launch')
+  await page.locator('#debug .badge', { hasText: '失敗' }).waitFor()
+  assert.match(await page.locator('#debug').innerText(), /步數上限/)
+  assert.deepEqual(errors, [])
+})
+
+test('chat marker deduplicates across reloads and rechecks author, permissions and tool response before delivery', async (t) => {
+  const { page, errors } = await studio(t)
+  const actions = []
+  let reads = 0,
+    changeDuringRead = false
+  await page.route('**/api/characters', (r) => r.fulfill({ json: [{ id: 'reader', name: '讀者' }] }))
+  await page.route('**/api/conversations', (r) =>
+    r.fulfill({ json: [{ id: 'conv', type: 'direct', members: ['reader'] }] }),
+  )
+  await page.route('**/api/conversations/conv/action', (r) => {
+    actions.push(r.request().postDataJSON())
+    return r.fulfill({ json: {} })
+  })
+  await page.route('**/api/characters/reader/memories', async (r) => {
+    reads++
+    if (changeDuringRead) await page.evaluate(() => WMCP.setPerm('read', false))
+    await r.fulfill({ json: { memories: [{ id: 'one', content: '草木 薄荷茶', createdAt: Date.now() }] } })
+  })
+  async function inject() {
+    await page.locator('.node').first().waitFor()
+    await page.evaluate(() => {
+      window.WarmthOS = { subscribe() {}, toast() {} }
+    })
+    await page.addScriptTag({ url: origin + '/os/mcp-agent.js' })
+    await page.evaluate(() => {
+      const t = WMCP.MEM.tools.find((t) => t.name === 'memory.search')
+      WMCP.role.setLevel('reader', WMCP.MEM.id, t, 1)
+    })
+  }
+  const deliver = (id, name = 'reader') =>
+    page.evaluate(
+      ({ id, name }) => {
+        YWMcpAgent.note(name, '請回憶草木')
+        return YWMcpAgent.handleMessage({
+          conversationId: 'conv',
+          id,
+          sender: name,
+          kind: 'text',
+          content: '[[工具 伺服器=餘溫記憶 名稱=memory.search 參數={"query":"草木"}]]',
+        })
+      },
+      { id, name },
+    )
+  await inject()
+  const first = page.waitForResponse('**/api/conversations/conv/action')
+  assert.ok(await deliver('m1'))
+  await first
+  assert.equal(actions[0].expectedCharacter, 'reader')
+  assert.match(actions[0].text, /薄荷茶/)
+  assert.doesNotMatch(actions[0].system, /薄荷茶/)
+  await page.reload()
+  await inject()
+  await deliver('m1')
+  await deliver('other', 'stranger')
+  changeDuringRead = true
+  const next = page.waitForResponse('**/api/characters/reader/memories')
+  await deliver('m2')
+  await next
+  await page.evaluate(() => WMCP.setPerm('read', true))
+  changeDuringRead = false
+  await page.evaluate(() =>
+    YWMcpAgent.handleMessage({ sender: 'user', content: '好', kind: 'text', conversationId: 'conv' }),
+  )
+  const last = page.waitForResponse('**/api/conversations/conv/action')
+  await deliver('m3')
+  await last
+  assert.equal(reads, 3)
+  assert.equal(actions.length, 2)
+  assert.deepEqual(errors, [])
+})
+
+test('a real published Academy graph asks before reading and creates an importable calendar artifact', async (t) => {
+  const { page, errors, open, publish, click } = await studio(t)
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'warmth.academy.v1',
+      JSON.stringify({ L: { ja: { wr: ['private-text'], q: { q1: { n: 2, ok: 1 } }, mis: { x: {} } } } }),
+    ),
+  )
+  await open('日語學習進度與複習安排')
+  await publish()
+  await click('run')
+  await click('launch')
+  await click('review')
+  await page.locator('#dialogbody', { hasText: '語伴學院' }).waitFor()
+  await click('approve')
+  await click('review')
+  await page.locator('#dialogbody', { hasText: 'mistakes' }).waitFor()
+  assert.doesNotMatch(await page.locator('#dialogbody').innerText(), /private-text/)
+  await click('approve')
+  await page.locator('#debug .badge', { hasText: '已完成' }).waitFor()
+  const line = page
+    .locator('#debug details')
+    .filter({ has: page.locator('[data-action=file]') })
+    .first()
+  await line.locator('summary').click()
+  const pending = page.waitForEvent('download')
+  await click('file')
+  const download = await pending
+  assert.equal(download.suggestedFilename(), 'event.ics')
+  const stream = await download.createReadStream()
+  const text = Buffer.concat(await stream.toArray()).toString()
+  assert.match(text, /BEGIN:VEVENT/)
+  assert.match(text, /SUMMARY:單字複習/)
+  assert.doesNotMatch(text, /private-text|ATTENDEE|VALARM/)
+  assert.deepEqual(errors, [])
+})
+
+test('structured model settings survive reload and expose validated fields as upstream variable suggestions without calling a provider', async (t) => {
+  const { page, click, open, shot, errors } = await studio(t)
+  await open('學習計畫與覆核')
+  const author = () => page.locator('.node', { hasText: '安排複習' })
+  await author().click()
+  const schema = JSON.parse(await page.inputValue('#outputSchema'))
+  schema.properties.minutes.maximum = 55
+  await page.fill('#outputSchema', JSON.stringify(schema, null, 2))
+  await click('save')
+  await page.waitForFunction(() => document.querySelector('#saved').textContent === '已儲存')
+  await page.reload()
+  await author().click()
+  assert.equal(JSON.parse(await page.inputValue('#outputSchema')).properties.minutes.maximum, 55)
+  await shot('structured')
+  await page.locator('.node', { hasText: '核對原始需求' }).click()
+  assert.equal(await page.locator('#variables option[value*=".output.data.minutes"]').count(), 1)
+  await page.locator('#inspector summary', { hasText: '引用變數' }).click()
+  await page.locator('#inspector [data-action=copyRef]', { hasText: '安排複習 · tasks' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('agent builder shows the real device list, limits sources and creates a reviewable unpublished draft without calls', async (t) => {
+  const { page, click, shot, errors } = await studio(t)
+  await click('projects')
+  await click('agent')
+  const add = async (label) => page.locator('#agentOptions button', { hasText: label }).click()
+  await add('單字本')
+  await add('日期與時間')
+  await page.fill('#agentName', '讀書研究助理')
+  await page.fill('#agentCost', '160')
+  await page.fill('#agentMaximum', '2')
+  assert.match(await page.locator('#agentEstimate').innerText(), /320/)
+  await shot('agent')
+  await page.click('#agentForm button[type=submit]')
+  await page.locator('#modal').waitFor({ state: 'hidden' })
+  assert.equal(await page.inputValue('#name'), '讀書研究助理')
+  const state = await page.evaluate(async () => {
+    const { db } = await import('/os/flow/browser.mjs')
+    const f = (await db.list('flows')).find((f) => f.graph.name === '讀書研究助理')
+    return {
+      limits: f.graph.limits,
+      cost: f.graph.budget,
+      versions: f.versions.length,
+      runs: (await db.list('runs')).length,
+    }
+  })
+  assert.equal(state.limits.toolCalls, 2)
+  assert.equal(state.versions, 0)
+  assert.equal(state.cost, 0)
+  assert.equal(state.runs, 0)
+  await shot('agent-board')
+  assert.deepEqual(errors, [])
+})
+
+test('budget panel estimates the draft without dispatching a model or treating missing reports as zero usage', async (t) => {
+  const { page, click, open, shot, errors } = await studio(t)
+  await open('學習計畫與覆核')
+  await click('tab', 'settings')
+  await click('costReport')
+  await page.fill('#costFrequency', '28')
+  await page.locator('#costPreview', { hasText: '5,600' }).waitFor()
+  assert.match(await page.locator('#costPreview').innerText(), /168,000/)
+  await page.selectOption('#costDays', '1')
+  assert.match(await page.locator('#costReport').innerText(), /沒有模型預留/)
+  await shot('cost')
+  await page.fill('#costFrequency', '-1')
+  assert.match(await page.locator('#costPreview').innerText(), /請輸入/)
+  await click('dismiss')
+  await click('budgetLimit')
+  await page.fill('#daily', '5600')
+  await click('setLimit')
+  await page.locator('#debug', { hasText: '0 / 5600' }).waitFor()
+  assert.deepEqual(errors, [])
+})

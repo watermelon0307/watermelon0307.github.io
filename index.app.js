@@ -31813,9 +31813,14 @@ function J1(e, A) {
   const n = htA(i, e.now());
   n && $t(e, "plan", n.getTime(), { planId: A }, i.characterId);
 }
+// Local change notification for the device worker. No title, word, definition
+// or worldbook data is copied onto the application event stream.
+function ywFlowSource(app,source,actor) {
+  try { app.bus.publish({ type: "flow_source", source, actor, ref: crypto.randomUUID() }); } catch {}
+}
 function FSA(e, A) {
   const t = A.id ?? Ze("pl_");
-  return e.db.get("SELECT id FROM plans WHERE id = ?", t) ? e.db.run("UPDATE plans SET character_id=?, title=?, repeat=?, time=?, date=?, weekday=?, kind=?, active=? WHERE id=?", A.characterId, A.title, A.repeat ?? "daily", A.time, A.date ?? null, A.weekday ?? null, A.kind ?? "message", A.active === false ? 0 : 1, t) : e.db.run("INSERT INTO plans(id, character_id, title, repeat, time, date, weekday, kind, created_at) VALUES(?,?,?,?,?,?,?,?,?)", t, A.characterId, A.title.slice(0, 80), A.repeat ?? "daily", A.time, A.date ?? null, A.weekday ?? null, A.kind ?? "message", e.now().getTime()), J1(e, t), sp(e.db.get("SELECT * FROM plans WHERE id = ?", t));
+  return e.db.get("SELECT id FROM plans WHERE id = ?", t) ? e.db.run("UPDATE plans SET character_id=?, title=?, repeat=?, time=?, date=?, weekday=?, kind=?, active=? WHERE id=?", A.characterId, A.title, A.repeat ?? "daily", A.time, A.date ?? null, A.weekday ?? null, A.kind ?? "message", A.active === false ? 0 : 1, t) : e.db.run("INSERT INTO plans(id, character_id, title, repeat, time, date, weekday, kind, created_at) VALUES(?,?,?,?,?,?,?,?,?)", t, A.characterId, A.title.slice(0, 80), A.repeat ?? "daily", A.time, A.date ?? null, A.weekday ?? null, A.kind ?? "message", e.now().getTime()), J1(e, t), ywFlowSource(e,"plans",A.characterId), sp(e.db.get("SELECT * FROM plans WHERE id = ?", t));
 }
 function xSA(e, A) {
   e.db.run("DELETE FROM plans WHERE id = ?", A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type = 'plan' AND json_extract(payload, '$.planId') = ?", A);
@@ -31918,7 +31923,7 @@ function Y1(e, A) {
 }
 function HSA(e, A, t) {
   const i = Ze(`${A.slice(0, 2)}_`);
-  return e.db.run("INSERT INTO collection(kind, id, data, created_at) VALUES(?,?,?,?)", A, i, JSON.stringify(t), e.now().getTime()), i;
+  return e.db.run("INSERT INTO collection(kind, id, data, created_at) VALUES(?,?,?,?)", A, i, JSON.stringify(t), e.now().getTime()), A === "vocab" && ywFlowSource(e,"vocab"), i;
 }
 function _SA(e, A, t) {
   e.db.run("DELETE FROM collection WHERE kind = ? AND id = ?", A, t);
@@ -32000,7 +32005,7 @@ async function ZSA(e, A, t) {
       } catch {
       }
     };
-    if (!mC || !mS && !mT && !mK.length) return mRm();
+    if (!mC || (t.expectedCharacter && t.expectedCharacter !== mC.id) || !mS && !mT && !mK.length) return mRm();
     mS && Et(e, { conversationId: A, sender: "system", kind: "system", content: mS });
     mK.length && Et(e, { conversationId: A, sender: mC.id, kind: "action", content: `抖音影片 ${mK.length} 支：${mK.slice(0, 3).map((x) => `《${x.d.slice(0, 24) || "沒有標題"}》`).join("、")}${mK.length > 3 ? "…" : ""}`, meta: { action: { type: "dyfeed", provider: "douyin", tool: mQ(t.card.tool, 40), items: mK } } });
     if (!mT) return mRm();
@@ -37632,7 +37637,9 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   r && e.db.setSetting(c1, e.now().getTime());
   ywSpaceAsk(t) && ywSpaceSet(e);
   const ywMn = ywMinorCheck(e, t);
-  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2?.cid ? { cid:xm2.cid } : {}, ...xm2?.operationId ? { operationId:xm2.operationId } : {}, ...xm2?.fwd ? { fwd: xm2.fwd } : {} }, C = n ? Et(e, { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...I } }) : Et(e, { conversationId: A, sender: "user", content: t.slice(0, 4e3), kind: i, meta: I });
+  const ywFlowCmd = xm2?.composer && a.type==="direct" && !r && !ywMn && !n && !tc2 && !wh2 && !xm2.fwd && i==="text" &&
+    /^\/(?:工作流|執行流程|建立流程)\s+\S/.test(t) && typeof globalThis.YWMcpAgent?.runFlow==="function";
+  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...ywFlowCmd ? { flowCommand:true, noMem:e.now().getTime() } : {}, ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2?.cid ? { cid:xm2.cid } : {}, ...xm2?.operationId ? { operationId:xm2.operationId } : {}, ...xm2?.fwd ? { fwd: xm2.fwd } : {} }, C = n ? Et(e, { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...I } }) : Et(e, { conversationId: A, sender: "user", content: t.slice(0, 4e3), kind: i, meta: I });
   if (a.type === "group") {
     if (r) for (const m of a.members) await T3(e, m, "", { crisis: true }).catch((p) => console.error("[emotion]", p));
     return bQ(e, a).catch((m) => console.error("[group]", m)), C;
@@ -37652,6 +37659,23 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
     }
   }
   if (a.type === "direct" && !ywRelOf(e, zA(e.db, B.id)).dm) return C;   // 暫停互動、刪除好友、限制私聊：你的訊息留在聊天裡，TA 不回
+  if (ywFlowCmd) {
+    // A local, read-only pointer. Never put workflow data into a transcript
+    // or trigger a second model reply to the same command.
+    const valid = () => {
+      const current=Xn(e.db,A), actor=zA(e.db,B.id);
+      if (!actor || current?.type!=="direct" || current.members[0]!==B.id || actor.data?.blocked || actor.data?.blockedMe || !ywRelOf(e,actor).dm) return false;
+      const row=e.db.get("SELECT content,meta FROM messages WHERE conversation_id=? AND sender='user' AND id=? AND deleted_at IS NULL",A,C.id);
+      const meta=st(row?.meta,{});
+      return row?.content===C.content && meta?.flowCommand && !meta?.recalled && !meta?.rejected;
+    };
+    globalThis.YWMcpAgent.runFlow(C,B.id,valid).then(ref=>{
+      if (!ref || !valid() || !/^(draft|run)$/.test(ref.kind) || !/^[a-zA-Z0-9_-]{1,160}$/.test(ref.id)) return;
+      Et(e,{conversationId:A,sender:B.id,kind:"action",content:ref.kind==="draft"?"工作流草稿":"工作流執行紀錄",
+        meta:{noMem:e.now().getTime(),action:{type:"flow",target:ref.kind,ref:ref.id,actor:B.id}}});
+    }).catch(err=>globalThis.WarmthOS?.toast?.(err.message||"工作流未能啟動"));
+    return C;
+  }
   if (Vi.onUserReplied(e, B.id), a.type === "direct") try {
     Vi.onUserText(e, B.id, n ? "" : t, { crisis: r });
   } catch (m) {
@@ -43810,7 +43834,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const ywIds = Array.isArray(E.quoteIds) ? E.quoteIds : typeof E.quoteId == "string" ? [E.quoteId] : [], f = ywIds.some((x) => typeof x == "string" && /^m_[\w-]+$/.test(x)) ? { ids: ywIds, part: typeof E.quoteText == "string" ? E.quoteText : "" } : void 0;
     // replyAs：這一則想要 TA 怎麼回（給 TA 看畫面的「打字／說話」）。voice＝TA 接下來這一次回覆都用語音訊息；text＝都打字（5 分鐘內有效，用一次就清掉）
     if (E.replyAs === "voice" || E.replyAs === "text") ywConvSet(A, c.req.param("id"), { replyVoice: { on: E.replyAs === "voice", until: A.now().getTime() + 5 * 6e4 } });   // text＝這次一定打字（不會隨機變語音）
-    return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch), ywWhOf(E.whisper), { fwd:ywFw?.meta, operationId:op, cid:ywCid }));   // whisper：悄悄話（只影響 TA 這一次的回覆）
+    return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch), ywWhOf(E.whisper), { fwd:ywFw?.meta, operationId:op, cid:ywCid, composer:true }));   // whisper：悄悄話（只影響 TA 這一次的回覆）
   }), i.post("/api/conversations/:id/typing", async (c) => {
     // 連發：你還在打字，TA 先別回（只有「自動」模式會等；最多從你上一則算起 20 秒）
     const E = await c.req.json().catch(() => ({}));
@@ -44993,6 +45017,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
       return c.json({error:"其他視窗已更新，請先匯出備份再重新開啟"},409);
     data.revision++;
     A.db.setSetting("world.studio", data);
+    ywFlowSource(A,"world");
     return c.json({revision:data.revision});
   }), i.post("/api/lore", async (c) => {
     try {

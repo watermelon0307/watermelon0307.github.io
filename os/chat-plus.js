@@ -209,6 +209,11 @@
         return { xCardCls: 'xp-mt', xCardIc: IC.mt, xCardArt: '', xCardT: '美團外賣清單', xCardS: its.join('、') || cd.keyword || cd.content || '', xCardF: bd ? bd + ' 元內' : '美團',
           xCardAria: nm + ' 幫你配的美團外賣清單：' + (its.join('、') || cd.keyword || '') + (bd ? '，預算 ' + bd + ' 元內' : '') + '，點開看清單' };
       }
+      if (k === 'flow') {
+        var draft = cd.target === 'draft';
+        return { xCardCls:'xp-flow', xCardIc:'M3 3h6v6H3zM15 15h6v6h-6zM9 6h6q3 0 3 3v6M6 9v6q0 3 3 3h6', xCardArt:'',
+          xCardT:draft?'工作流草稿':'工作流執行紀錄', xCardS:draft?'檢查節點與發布設定':'查看進度、待確認操作與結果', xCardF:'Flow Studio · 本機', xCardAria:'打開本機 Flow Studio' };
+      }
       if (k === 'dyfeed') {   // 抖音影片（os/douyin-together.js）：TA 用萬物互聯的工具找到的，點開是一起刷的播放器
         var dv = cd.items || [], d0 = dv[0] || {}, dcv = /^https:\/\//.test(String(d0.cv || '')) ? String(d0.cv) : '';
         return { xCardCls: 'xp-dy', xCardIc: IC.play, xCardArt: (dcv ? 'linear-gradient(180deg, rgba(0, 0, 0, .05), rgba(0, 0, 0, .38)), ' + cssURL(dcv) + ' center/cover, ' : '') + 'linear-gradient(150deg, #25F4EE, #161823 45%, #FE2C55)',
@@ -381,6 +386,11 @@
       else if (cd.kind === 'bond') { var cb = chOf(who); if (cb && window.WarmthBond) window.WarmthBond.open(cb); }
       else if (cd.kind === 'couple_invite') { if (cd.st === 'pending' || cd.st === 'accepted') W.go('Couple.html' + (cd.st === 'pending' && cd.inviteId ? '#invite=' + encodeURIComponent(cd.inviteId) : '')); else flash(cd.st === 'declined' ? '你說想再想想；之後 TA 可能會再問一次' : '這封邀請過期了'); }
       else if (cd.kind === 'mtplan') mtSheet(m, who);
+      else if (cd.kind === 'flow') {
+        var actor = (chOf(who)||{}).id || who;
+        if (cd.actor !== actor || !/^(run|draft)$/.test(cd.target) || !/^[a-zA-Z0-9_-]{1,160}$/.test(cd.ref)) return flash('這張卡片無法使用');
+        W.go('Flow.html#chat=' + cd.target + '&id=' + cd.ref + '&actor=' + encodeURIComponent(actor));
+      }
       else if (cd.kind === 'dyfeed') {
         var DYT = null, dch = chOf(who), dcn = convOf(who);
         try { DYT = window.top.YWDouyin; } catch (e) { DYT = null; }

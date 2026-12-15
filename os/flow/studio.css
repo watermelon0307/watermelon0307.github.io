@@ -907,3 +907,96 @@ button.favorite[aria-pressed='true'] {
   width: 100px;
   flex-shrink: 0;
 }
+
+#affected[hidden] {
+  display: none;
+}
+#affected {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  color: #874408;
+  background: #fff8ee;
+  border: 1px solid #f8d1a8;
+  box-shadow: 0 3px 16px #49526d15;
+  font-size: 12px;
+  z-index: 3;
+}
+@media (max-width: 720px) {
+  #affected {
+    top: 72px;
+    right: 10px;
+  }
+}
+
+#agentOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 188px), 1fr));
+  gap: 8px;
+  max-height: 178px;
+  margin: 10px 0 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#agentOptions button {
+  background: #f1f7ff;
+  justify-content: flex-start;
+  text-align: left;
+  min-width: 0;
+}
+#agentOptions button span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agent-picked {
+  margin-top: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.agent-picked b {
+  overflow-wrap: anywhere;
+}
+.agent-picked label {
+  margin: 4px 0 8px;
+}
+.agent-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+}
+.agent-grid label {
+  margin: 12px 0 0;
+}
+#agentForm > button {
+  width: 100%;
+}
+.cost-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 9px;
+  margin-top: 12px;
+}
+.cost-tiles div {
+  padding: 12px;
+  border: 1px solid #dceaff;
+  background: linear-gradient(130deg, #f6fbff, #eaf3ff);
+  border-radius: 13px;
+}
+.cost-tiles strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--blue);
+  overflow-wrap: anywhere;
+}
+#costDays {
+  max-width: 126px;
+}
+#costReport .card {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}

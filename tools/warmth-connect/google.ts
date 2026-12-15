@@ -70,13 +70,13 @@ export function google(services: string[], access: string, legacy = false, send:
       name: 'calendar.list',
       description: 'List events from the authorized primary Google Calendar.',
       input: z.strictObject({
-        from: z.iso.datetime({ offset: true }).optional(),
+        from: z.string().min(1).max(64).optional(),
         days: z.number().int().min(1).max(31).optional(),
         limit,
       }),
       output: z.object({ items: z.array(item), timeZone: z.string().optional() }),
       read: async ({ from, days, limit }, signal) => {
-        const start = from ? Date.parse(from) : Date.now()
+        const start = from ? Date.parse(z.iso.datetime({ offset: true }).parse(from)) : Date.now()
         return JSON.parse(
           await get(
             'https://www.googleapis.com/calendar/v3/calendars/primary/events',

@@ -1,3 +1,4 @@
+import { studyReview } from '../../os/flow/planner.mjs'
 import { createServer, type IncomingMessage } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { loadHome } from './environment.ts'
@@ -254,7 +255,11 @@ export function build(config: z.infer<typeof configuration>, file: string, maste
             tools: gateway.tools(),
           })
         if (area === 'templates')
-          return ok(templates().filter((g) => !g.nodes.some((n) => external.has(n.type))))
+          return ok(
+            [...templates(), studyReview()].filter((g) =>
+              g.nodes.every((n) => !external.has(n.type) || wantsModel(n.type, gateway)),
+            ),
+          )
         if (area === 'devices' && !id) return ok(gateway.devices.list())
         if (area === 'servers') return ok(gateway.state())
         if (area === 'questions') return ok([...gateway.pending.values()].map(({ finish, ...q }) => q))

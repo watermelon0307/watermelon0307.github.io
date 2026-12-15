@@ -1,7 +1,10 @@
+import { outputContract } from './structured.mjs'
+import { eventSources } from './events.mjs'
+import { impacts, health, renderReport, describeSchemas } from './diagnostics.mjs'
 import { difference, applyChanges } from './changes.mjs'
 import { requested, importSkill, exportSkill, portable } from './skills.mjs'
 import { resourceFields } from './resources.mjs'
-import { naturalDraft, roundtable } from './planner.mjs'
+import { naturalDraft, roundtable, studyReview } from './planner.mjs'
 import { selector, catalogHtml, star, isFavorite, toggleFavorite } from './library.mjs'
 import { quickFields, readQuickFields } from './fields.mjs'
 import {
@@ -18,6 +21,9 @@ import {
   external,
   safeData,
   validId,
+  runLimits,
+  ceiling,
+  demand,
 } from './graph.mjs'
 import { esc, icon, glyph, button as btn, ib, pretty, $, option, field, download, states } from './ui.mjs'
 import { canvas } from './canvas.mjs'
@@ -25,7 +31,12 @@ import { identity } from './registry.mjs'
 import { trpgSaves, saveAngelDraft } from './applications.mjs'
 import { api, local, boot, db, currentOwner } from './browser.mjs'
 
-const libraryTemplates = () => [...templates(), roundtable(), chain('AI 任務規劃', 'planner', 'output')]
+const libraryTemplates = () => [
+  ...templates(),
+  roundtable(),
+  chain('AI 任務規劃', 'planner', 'output'),
+  studyReview(),
+]
 const M = window.WMCP,
   modal = $('#modal')
 const app = { graph: null, run: null, undo: [], redo: [], change, commit, inspect, add }
@@ -78,6 +89,9 @@ function forgetKey() {
   if (el) el.value = ''
 }
 modal.addEventListener('cancel', forgetKey)
+modal.addEventListener('close', () => {
+  if (!modal.open) bindingReview = null
+})
 function close() {
   forgetKey()
   modal.close()
@@ -140,6 +154,7 @@ function commit(before) {
   app.undo.push(undo)
   if (app.undo.length > 60) app.undo.shift()
   app.redo.length = 0
+  updateImpact()
   mark()
   board.draw()
 }
@@ -154,6 +169,7 @@ function historyStep(which) {
   app[which === 'undo' ? 'redo' : 'undo'].push(difference(next, app.graph))
   app[which].pop()
   app.graph = next
+  updateImpact()
   $('#name').value = app.graph.name
   board.select(null, false, false)
   mark()
@@ -211,6 +227,7 @@ async function load(f) {
   setSaved('已儲存')
   board.select(null, false, false)
   board.restore(views.get(f.id))
+  updateImpact()
   debugKey = ''
   await debug()
 }
@@ -245,11 +262,74 @@ async function publish() {
   project = await backend.publish(project.id, project.revision)
   setSaved('已發布 v' + project.versions.length)
   toast('已發布 v' + project.versions.length)
+  updateCatalog().catch(failure)
   inspect(false)
 }
 let libraryLimit = 60
 const starScope = () => db.scope + (backend === local ? '.local' : '.host')
+let healthDownload,
+  bindingReview,
+  problemFlows = new Set(),
+  publishedProblems = new Map()
+function updateImpact() {
+  const flag = $('#affected')
+  if (!project || !app.graph) return
+  const draft = impacts([{ id: project.id, graph: app.graph, versions: [] }], catalog)
+  const key = project.id
+  const other = problemFlows.size - Number(problemFlows.has(key))
+  const total = draft.length + (publishedProblems.get(key) || 0)
+  flag.hidden = !total && !other
+  flag.textContent = total
+    ? '核對 ' + total + ' 個工具綁定'
+    : other
+      ? '其他 ' + other + ' 個流程需要檢查'
+      : ''
+}
+function trackImpacts(flows, schedules = []) {
+  const changes = impacts(flows, catalog, schedules)
+  problemFlows = new Set(changes.map((r) => r.flow))
+  publishedProblems = new Map()
+  for (const r of changes)
+    if (r.version) publishedProblems.set(r.flow, (publishedProblems.get(r.flow) || 0) + 1)
+  updateImpact()
+  return changes
+}
+async function diagnostics() {
+  await save()
+  const inBrowser = backend === local
+  const [rows, flows, schedules, tools] = await Promise.all([
+    inBrowser ? M.servers() : backend.list('servers'),
+    backend.list('flows'),
+    backend.list('schedules'),
+    backend.tools(),
+  ])
+  catalog = tools
+  library()
+  const changes = trackImpacts(flows, schedules)
+  const info = health(rows, inBrowser)
+  healthDownload = {
+    mode: inBrowser ? 'device' : 'host',
+    generated: new Date().toISOString(),
+    services: info,
+    registered: catalog.length,
+    affectedNodes: changes.length,
+  }
+  show('開發者控制台', renderReport({ rows, health: info, impacts: changes, local: inBrowser, catalog }))
+  const input = $('#schemaQuery')
+  input.oninput = () => ($('#schemaOutput').innerHTML = describeSchemas(catalog, input.value))
+  input.oninput()
+}
+async function updateCatalog() {
+  const active = backend
+  const tools = await active.tools()
+  if (backend !== active) return
+  catalog = tools
+  library()
+  const [flows, schedules] = await Promise.all([active.list('flows'), active.list('schedules')])
+  if (backend === active) trackImpacts(flows, schedules)
+}
 function library() {
+  updateImpact()
   $('#catalog').innerHTML = catalogHtml({
     scope: starScope(),
     category: $('#category').value,
@@ -369,18 +449,20 @@ function jsonField(key, title, value) {
 }
 function editor(t, args) {
   return Object.entries(t.schema?.properties || {})
-    .map(([k, s], i) => {
+    .slice(0, 100)
+    .map(([k, raw]) => {
+      const s = raw && typeof raw === 'object' ? raw : {}
       const val = args[k],
-        title = k + ((t.schema.required || []).includes(k) ? ' *' : ''),
+        title = k + (Array.isArray(t.schema.required) && t.schema.required.includes(k) ? ' *' : ''),
         attr = ' data-arg="' + esc(k) + '" data-type="' + esc(s.type) + '"'
       let html
-      if (s.enum || s.type === 'boolean')
+      if ((Array.isArray(s.enum) && s.enum.length <= 100) || s.type === 'boolean')
         html =
           '<select' +
           attr +
           '>' +
           option('', '未填寫') +
-          (s.enum || [true, false])
+          (Array.isArray(s.enum) ? s.enum.slice(0, 100) : [true, false])
             .map((v) => option(JSON.stringify(v), String(v), JSON.stringify(val)))
             .join('') +
           '</select>'
@@ -405,6 +487,56 @@ function editor(t, args) {
       )
     })
     .join('')
+}
+const limitLabels = {
+  steps: '總步數',
+  toolCalls: '工具與外部操作次數',
+  outputTokens: '模型輸出 Token',
+  seconds: '最長時間（秒）',
+}
+function editLimits(graph) {
+  const limits = runLimits(graph)
+  return (
+    '<details id="limits"><summary>執行上限</summary>' +
+    Object.entries(limits)
+      .map(([name, value]) =>
+        field(
+          'cap-' + name,
+          limitLabels[name],
+          value,
+          'number',
+          'step="1" min="' + (['steps', 'seconds'].includes(name) ? 1 : 0) + '" max="' + ceiling[name] + '"',
+        ),
+      )
+      .join('') +
+    '<p class="muted">重試也計次。時間包含暫停和審批。按每個模型節點的最大輸出預留 Token，與實際用量分開記錄。</p></details>'
+  )
+}
+function readLimits() {
+  return runLimits({
+    limits: Object.fromEntries(Object.keys(ceiling).map((k) => [k, $('#cap-' + k).valueAsNumber])),
+  })
+}
+function showLimits(graph, usage) {
+  const limits = runLimits(graph)
+  const expected = graph.nodes.reduce((all, n) => {
+    for (const [k, num] of Object.entries(demand(n))) all[k] = (all[k] || 0) + num
+    return all
+  }, {})
+  const used = usage || expected
+  const over = !usage && Object.keys(used).some((k) => used[k] > limits[k])
+  return (
+    '<details><summary>執行上限 · ' +
+    limits.seconds +
+    ' 秒</summary><small>' +
+    (usage ? '已預留／上限' : '全部分支、不含重試的估算／上限') +
+    '</small><ul>' +
+    ['steps', 'toolCalls', 'outputTokens']
+      .map((k) => '<li>' + limitLabels[k] + ' ' + used[k] + ' / ' + limits[k] + '</li>')
+      .join('') +
+    '</ul></details>' +
+    (over ? '<p class="danger">部分路徑可能超出上限。超額節點會在呼叫前停止。</p>' : '')
+  )
 }
 function inspect(open = true) {
   if (!board) return
@@ -434,6 +566,7 @@ function inspect(open = true) {
       '</small></div></div>' +
       (backend === local ? roleSelect() : '<p>主機不讀取瀏覽器的角色或私人記憶。</p>') +
       field('budget', '單次預算上限 · 虹幣估算', g.budget, 'number', 'min="0"') +
+      editLimits(g) +
       jsonField('variables-json', '工作流變數 · JSON', g.variables) +
       '<div class="actions">' +
       btn('applyGraph', '套用設定', '', 'primary') +
@@ -459,9 +592,17 @@ function inspect(open = true) {
     ...Object.keys(g.variables).map((k) => '{{workflow.variables.' + k + '}}'),
     ...g.nodes
       .filter((v) => v.id !== n.id && ancestors.has(v.id))
-      .map((v) => '{{nodes.' + v.id + '.output}}'),
+      .flatMap((v) => {
+        const base = '{{nodes.' + v.id + '.output'
+        const keys = Object.keys(v.config.outputSchema?.properties || {})
+          .filter(validId)
+          .slice(0, 30)
+        return [base + '}}', ...keys.map((k) => base + '.data.' + k + '}}')]
+      }),
   ]
-  const inline = n.type === 'mcp' && t && Object.keys(t.schema?.properties || {}).length
+  const fields = Object.keys(t?.schema?.properties || {})
+  const inline =
+    n.type === 'mcp' && t?.signature === n.config.signature && fields.length > 0 && fields.length <= 100
   const links = g.edges.filter((e) => e.from === n.id)
   let attrs = ''
   if (n.type === 'mcp')
@@ -469,7 +610,10 @@ function inspect(open = true) {
       '<p class="muted">' +
       esc(t?.source || '未連線') +
       '</p>' +
-      (t?.signature !== n.config.signature ? '<p class="danger">工具已變更，請重新加入節點。</p>' : '') +
+      (t?.signature !== n.config.signature
+        ? '<p class="danger">工具不可用或已變更。</p>' +
+          (t ? btn('rebind', '檢查新格式', '', 'secondary') : '')
+        : '') +
       (inline ? editor(t, n.config.args || {}) : jsonField('args', '工具參數 · JSON', n.config.args))
   else if (['model', 'character', 'planner'].includes(n.type))
     attrs =
@@ -482,6 +626,13 @@ function inspect(open = true) {
       field('temperature', 'Temperature', n.config.temperature, 'number', 'step=".1"') +
       field('tokens', '最大輸出 Token', n.config.maxTokens, 'number') +
       field('cost', '估算虹幣', n.config.cost, 'number') +
+      (n.type === 'planner'
+        ? ''
+        : '<details ' +
+          (n.config.outputSchema ? 'open' : '') +
+          '><summary>結構化輸出</summary><label>JSON Schema · 留空使用文字<textarea class="json" id="outputSchema" spellcheck="false" placeholder=\'{"type":"object","properties":{"summary":{"type":"string"}},"required":["summary"],"additionalProperties":false}\'>' +
+          (n.config.outputSchema ? pretty(n.config.outputSchema) : '') +
+          '</textarea></label><small>下游使用 {{input.data.summary}} 取得欄位。輸出不符時中止此分支。</small></details>') +
       (n.type === 'character'
         ? '<label>指定角色<select id="actor">' +
           option('', '沿用工作流角色') +
@@ -571,7 +722,12 @@ function inspect(open = true) {
           '" class="ellipsis" data-action="copyRef" data-id="' +
           esc(ref) +
           '">' +
-          esc(ref.startsWith('{{nodes.') ? names.get(ref.split('.')[1]) : ref) +
+          esc(
+            ref.startsWith('{{nodes.')
+              ? names.get(ref.split('.')[1]) +
+                  (ref.includes('.output.data.') ? ' · ' + ref.split('.output.data.')[1].slice(0, -2) : '')
+              : ref,
+          ) +
           '</button>',
       )
       .join('') +
@@ -656,6 +812,11 @@ function apply(manual = true) {
   else if ($('#config')) c = JSON.parse($('#config').value)
   else if ($('#quick [data-field]')) readQuickFields(c, document.querySelectorAll('#quick [data-field]'))
   else if ($('#savegame')) c.save = $('#savegame').value
+  if (!rawEdited && $('#outputSchema')) {
+    const contract = $('#outputSchema').value.trim()
+    if (contract) c.outputSchema = outputContract(JSON.parse(contract))
+    else delete c.outputSchema
+  }
   if (!rawEdited && $('#actor')) {
     c.actor = $('#actor').value
     c.share = $('#share').checked
@@ -705,7 +866,10 @@ function applySettings() {
       budget >= 0,
     '請檢查變數與預算',
   )
-  change((g) => Object.assign(g, { variables: vars, budget, character: $('#character')?.value || '' }))
+  const limits = readLimits()
+  change((g) =>
+    Object.assign(g, { variables: vars, budget, limits, character: $('#character')?.value || '' }),
+  )
 }
 function flushInspector() {
   if (!panelPending) return
@@ -891,6 +1055,9 @@ async function debug() {
         runControls(recent) +
         '</div>' +
         (recent.error ? '<p class="danger">' + esc(recent.error) + '</p>' : '') +
+        (recent.usage && f?.versions[recent.version - 1]
+          ? showLimits(f.versions[recent.version - 1].graph, recent.usage)
+          : '') +
         Object.entries(recent.steps)
           .reverse()
           .slice(0, traceLimit)
@@ -933,14 +1100,18 @@ async function debug() {
               '</small><pre>' +
               pretty(s.input) +
               '</pre>' +
-              (s.output?.kind === 'plan' ? btn('adopt', '檢查並建立草稿', '', 'secondary', id) : '') +
+              (n?.type === 'planner' && s.output?.kind === 'plan'
+                ? btn('adopt', '檢查並建立草稿', '', 'secondary', id)
+                : '') +
               (backend === local &&
               n?.type === 'draft' &&
               s.output?.kind === 'angel.draft' &&
               recent.status === 'Completed'
                 ? btn('angelDraft', '轉存至 ANGEL.NET 草稿', '', 'secondary', id)
                 : '') +
-              (s.output?.kind === 'text' ? btn('file', '下載文件', '', 'secondary', id) : '') +
+              (['file', 'agendaFile'].includes(n?.type) && s.output?.kind === 'text'
+                ? btn('file', '下載文件', '', 'secondary', id)
+                : '') +
               '</details>'
             )
           })
@@ -971,6 +1142,7 @@ async function debug() {
             '</b><small>' +
             esc(
               s.error ||
+                (s.config.source && eventSources[s.config.source]) ||
                 s.config.event ||
                 (s.config.after && !s.count
                   ? '完成後啟動 · ' + s.config.after.slice(-8)
@@ -1028,7 +1200,10 @@ async function debug() {
       ' / ' +
       (budget.limit || 0) +
       ' 虹幣</p><p class="muted">按 UTC 日重設，預留估算不自動退回。官方模型使用背景工作額度。第三方服務另計，這裡不直接扣虹幣。</p>' +
-      btn('budgetLimit', '調整每日上限', '', 'secondary')
+      '<div class="row wrap">' +
+      btn('costReport', '用量與試算', 'data', 'secondary') +
+      btn('budgetLimit', '調整每日上限', '', 'secondary') +
+      '</div>'
   }
   if (questions.length)
     html =
@@ -1123,6 +1298,7 @@ async function projects() {
     '<div class="row wrap">' +
       btn('new', '新增工作流', 'plus', 'primary') +
       (backend === local ? btn('describe', '描述任務', 'model') : '') +
+      (backend === local || providers.length ? btn('agent', 'AI 選用來源', 'model', 'secondary') : '') +
       btn('templates', '模板中心') +
       btn('import', '匯入') +
       btn('export', '匯出草稿') +
@@ -1152,9 +1328,9 @@ function estimate(g) {
     0,
   )
 }
-async function openRun() {
+async function openRun(version) {
   await save()
-  const v = project.versions.at(-1)
+  const v = version === undefined ? project.versions.at(-1) : project.versions[version - 1]
   check(v, '請先發布，再執行工作流')
   show(
     '執行「' + v.graph.name + '」',
@@ -1165,8 +1341,9 @@ async function openRun() {
       ' 個節點 · 模型估算 ' +
       estimate(v.graph) +
       ' 虹幣</p>' +
+      showLimits(v.graph) +
       (Object.keys(difference(v.graph, app.graph)).length
-        ? '<p class="danger">目前草稿有未發布的變更，本次使用舊版。</p>'
+        ? '<p class="danger">目前草稿與指定版本不同，本次使用指定的發布版本。</p>'
         : '') +
       '<label>觸發訊息<textarea id="message" maxlength="32768" placeholder="輸入本次任務內容"></textarea></label>' +
       (v.graph.nodes.some((n) => ['csv', 'parse'].includes(n.type))
@@ -1288,6 +1465,11 @@ async function scheduleForm() {
       option('after', '指定任務成功後') +
       option('once', '指定時間 · 本機時區') +
       option('event', backend === local ? '本機事件' : '工作區事件 / Webhook') +
+      (backend === local
+        ? Object.entries(eventSources)
+            .map(([id, label]) => option('app-' + id, label))
+            .join('')
+        : '') +
       '</select></label><div id="freq-fields"></div>' +
       field('taskmessage', '觸發訊息') +
       field('priority', '優先級 · 0–9', 0, 'number') +
@@ -1306,10 +1488,24 @@ async function scheduleForm() {
   const freq = $('#frequency')
   freq.onchange = () => {
     const f = freq.value
+    const source = f.startsWith('app-') ? f.slice(4) : ''
+    $('#taskmessage').disabled = f === 'event'
+    $('#skip').disabled = !!source || ['after', 'event'].includes(f)
     $('#maxRuns').disabled = f === 'after'
     if (f === 'after') $('#maxRuns').value = '1'
-    $('#freq-fields').innerHTML =
-      f === 'after'
+    $('#freq-fields').innerHTML = source
+      ? '<p>這項事件只在 WARMTH OS 開啟時生效。使用下方預設觸發訊息，不會複製原始資料。</p>' +
+        (['chat', 'plans'].includes(source)
+          ? '<p>限定發布版本角色 · ' +
+            esc(project.versions.at(-1).graph.character || '請先選擇角色並重新發布') +
+            '</p>'
+          : '') +
+        (source === 'chat'
+          ? field('phrase', '私聊口令', '#複習', 'text', 'maxlength="31"') +
+            checkField('forward', '以口令後的文字取代觸發訊息，並保存在執行記錄中', false) +
+            '<small>只比對你送出的文字，口令後要有空白。例如「#複習 今日單字」。</small>'
+          : '')
+      : f === 'after'
         ? '<label>前置任務<select id="prerequisite">' +
           parents
             .map((r) => option(r.id, r.name + ' · ' + time(r.created) + ' · ' + states[r.status]))
@@ -1350,13 +1546,29 @@ async function plan() {
   c.maxRuns = +$('#maxRuns').value
   if ($('#quiet')?.checked)
     c.quiet = { start: $('#silentStart').value, end: $('#silentEnd').value, zone: $('#silentZone').value }
+  const mode = $('#frequency').value
+  if (mode.startsWith('app-')) {
+    check(backend === local, '應用事件只支援裝置模式')
+    c.source = mode.slice(4)
+    c.event = 'warmth'
+    const graph = project.versions.at(-1).graph
+    if (['chat', 'plans'].includes(c.source)) c.actor = graph.character
+    if (c.source === 'chat') {
+      c.phrase = $('#phrase').value.trim()
+      c.forward = $('#forward').checked
+      if (c.forward && !confirm('符合口令的私聊文字會成為工作流輸入並保存在執行記錄。仍要繼續嗎？')) return
+    }
+  }
   if ($('#prerequisite')) c.after = $('#prerequisite').value
   if ($('#cron')) {
     c.cron = $('#cron').value
     c.zone = $('#zone').value
   }
   if ($('#at')) c.at = new Date($('#at').value).getTime()
-  if ($('#event')) c.event = $('#event').value
+  if ($('#event')) {
+    c.event = $('#event').value
+    c.message = ''
+  }
   if ($('#interval')) c.interval = +$('#interval').value
   if ($('#clock')) {
     c.time = $('#clock').value
@@ -1423,6 +1635,31 @@ async function discover(id) {
         : '<p>沒有項目</p>'),
   )
 }
+async function widgetSettings() {
+  check(backend === local && currentOwner(), '桌面小組件限裝置模式')
+  const pin = await db.get('settings', 'home-pin')
+  const flow = pin && (await db.get('flows', pin.flow))
+  const current = flow?.versions?.[pin.version - 1]
+  const latest = project.versions.at(-1)
+  show(
+    '桌面小組件',
+    '<p>在餘溫主畫面長按空白處，打開小組件庫，加入「Flow Studio」。點擊時先預覽，再由你決定是否啟動。釘選只限此裝置和帳號。</p>' +
+      (current
+        ? '<p>已釘選「' + esc(current.graph.name) + '」 · v' + current.version + '</p>'
+        : '<p>尚未釘選可用版本。</p>') +
+      (latest
+        ? btn('pinLatest', '釘選「' + latest.graph.name + '」 v' + latest.version, 'plus', 'primary')
+        : '<p>請先發布要釘選的工作流。</p>') +
+      (pin ? btn('unpin', '取消釘選', '', 'secondary') : ''),
+  )
+}
+async function launchWidget() {
+  const pin = await db.get('settings', 'home-pin')
+  const flow = pin && (await db.get('flows', pin.flow))
+  if (!flow?.versions?.[pin.version - 1]) return widgetSettings()
+  await load(flow)
+  await openRun(pin.version)
+}
 async function more() {
   const stop = await backend.get('settings', 'stop')
   show(
@@ -1432,14 +1669,16 @@ async function more() {
       btn('versions', '發布版本', 'time') +
       btn('validate', '驗證工作流', 'approval') +
       btn('settings', '工作流設定', 'data') +
+      (backend === local ? btn('widgetSettings', '桌面小組件', 'layout') : '') +
       btn('export', '匯出草稿', 'file') +
       btn('import', '匯入 JSON / ZIP', 'plus') +
       btn('worker', backend === local ? '連接背景主機' : '切回裝置模式', 'network') +
       (backend === local
-        ? btn('resources', '資源與提示詞', 'mcp')
+        ? btn('resources', '資源與提示詞', 'mcp') + btn('bridge', '記憶橋接', 'memory')
         : btn('serviceList', '主機服務與資源', 'mcp') + btn('audit', '安全審計', 'logs')) +
       btn('linkPanel', '裝置中心', 'network') +
       btn('sandbox', '隔離試跑', 'approval') +
+      btn('diagnostics', '開發者控制台', 'logs') +
       btn('subflow', '插入子工作流', 'merge') +
       btn(
         'emergency',
@@ -1630,8 +1869,7 @@ async function act(action, id = '') {
     case 'revoke': {
       if (action === 'revoke') await backend.revoke(id)
       else await backend.enable(id, action === 'enableServer')
-      catalog = await backend.tools()
-      library()
+      await updateCatalog()
       await serviceList()
       break
     }
@@ -1640,8 +1878,7 @@ async function act(action, id = '') {
       break
     case 'sync':
       await backend.sync(id)
-      catalog = await backend.tools()
-      library()
+      await updateCatalog()
       await serviceList()
       break
     case 'audit':
@@ -1725,6 +1962,11 @@ async function act(action, id = '') {
       const graph = copy(result.graph)
       compile(graph)
       await create({ ...graph, budget: 0, character: '' })
+      break
+    }
+    case 'agent': {
+      const { openAgent } = await import('./agent-panel.mjs')
+      openAgent({ catalog: await backend.tools(), local: backend === local, show, create, failure })
       break
     }
     case 'describe':
@@ -1992,12 +2234,17 @@ async function act(action, id = '') {
       break
     case 'toggle':
       await backend.toggle(id)
-      await debug()
+      await Promise.all([updateCatalog(), debug()])
       break
     case 'unschedule':
       await backend.remove('schedules', id)
-      await debug()
+      await Promise.all([updateCatalog(), debug()])
       break
+    case 'costReport': {
+      const { costPanel } = await import('./cost-panel.mjs')
+      costPanel(app.graph, (await backend.get('settings', 'budget')) || {}, show)
+      break
+    }
     case 'budgetLimit':
       show(
         '每日估算額度',
@@ -2029,7 +2276,11 @@ async function act(action, id = '') {
     case 'file': {
       const file = traceRun?.steps[id]?.output
       check(file?.kind === 'text', '找不到文件')
-      download(file.name, file.text, 'text/plain')
+      const name = String(file.name || 'note.txt')
+      const safe = /^[\p{L}\d_-][\p{L}\d._-]{0,120}\.(?:md|json|txt|csv|ics)$/iu.test(name)
+        ? name
+        : 'note.txt'
+      download(safe, file.text, safe.endsWith('.ics') ? 'text/calendar;charset=utf-8' : 'text/plain')
       break
     }
     case 'skill':
@@ -2061,6 +2312,83 @@ async function act(action, id = '') {
           download(name + 'zip', await exportSkill(pack, version), 'application/zip')
         else download(name + 'json', JSON.stringify({ ...pack, graph: portable(pack.graph) }, null, 2))
       }
+      break
+    }
+    case 'widgetSettings':
+      await widgetSettings()
+      break
+    case 'pinLatest':
+    case 'unpin': {
+      check(currentOwner() && backend === local, '請在原裝置帳號使用')
+      const latest = project.versions.at(-1)
+      if (action === 'pinLatest') check(latest, '請先發布')
+      await db.change('settings', 'home-pin', () =>
+        action === 'unpin' ? undefined : { flow: project.id, version: latest.version },
+      )
+      await widgetSettings()
+      break
+    }
+    case 'diagnostics':
+      await diagnostics()
+      break
+    case 'downloadReport':
+      check(healthDownload, '請重新整理')
+      download('warmth-diagnostics.json', JSON.stringify(healthDownload, null, 2))
+      break
+    case 'affected': {
+      const [flow, node] = id.split(':')
+      await save()
+      if (project.id !== flow) await load(await backend.get('flows', flow))
+      close()
+      board.fit()
+      if (board.node(node)) board.select(node)
+      else {
+        board.select(null)
+        toast('草稿已不同，請檢查舊版排程。')
+      }
+      break
+    }
+    case 'rebind': {
+      const n = selected()
+      const t = catalog.find((t) => t.id === n?.config.tool)
+      check(t && n.type === 'mcp', '找不到目前工具')
+      bindingReview = { node: n, signature: t.signature }
+      show(
+        '更新工具綁定',
+        '<p>核對 ' +
+          esc(t.source + ' / ' + t.name) +
+          ' 的新格式。為避免誤送資料，將清空舊參數。已發布版本及排程不會變動。</p><pre>' +
+          pretty(t.schema) +
+          '</pre>' +
+          btn('confirmRebind', '更新草稿並清空參數', '', 'primary', n.id),
+      )
+      break
+    }
+    case 'confirmRebind': {
+      const n = selected()
+      const t = (await backend.tools()).find((t) => t.id === n?.config.tool)
+      check(
+        t &&
+          n.id === id &&
+          n.type === 'mcp' &&
+          n === bindingReview?.node &&
+          t.signature === bindingReview.signature &&
+          selected() === n,
+        '工具已變更，請重新檢查',
+      )
+      bindingReview = null
+      change(() => {
+        n.config = { tool: t.id, signature: t.signature, args: {} }
+      })
+      close()
+      inspect()
+      await save()
+      break
+    }
+    case 'bridge': {
+      check(backend === local && currentOwner(), '記憶橋接僅限本機餘溫帳號')
+      const { openBridge } = await import('./memory.mjs')
+      await openBridge({ api, show, M, people, modal })
       break
     }
     case 'resources':
@@ -2118,8 +2446,11 @@ async function act(action, id = '') {
 }
 async function switchTo(next) {
   await save()
-  const newTools = await next.tools(),
-    flows = await next.list('flows')
+  const [newTools, flows, schedules] = await Promise.all([
+    next.tools(),
+    next.list('flows'),
+    next.list('schedules'),
+  ])
   const target =
     flows.find(
       (f) =>
@@ -2133,6 +2464,7 @@ async function switchTo(next) {
   showActive = false
   backend = next
   catalog = newTools
+  trackImpacts(flows, schedules)
   library()
   tab = 'runs'
   tabs()
@@ -2159,7 +2491,66 @@ async function dispatch(action, id) {
     pendingAction = false
   }
 }
+async function openRoute() {
+  if (!location.hash) return
+  if (location.hash.startsWith('#chat=')) {
+    const params = new URLSearchParams(location.hash.slice(1))
+    const kind = params.get('chat'),
+      id = params.get('id'),
+      actor = params.get('actor')
+    check(
+      currentOwner() &&
+        M.chatOn(actor) &&
+        ((kind === 'run' && /^chat_m_[\w-]{1,112}$/.test(id)) ||
+          (kind === 'draft' && /^draft_m_[\w-]{1,112}$/.test(id))),
+      '卡片或角色授權已失效',
+    )
+    check(backend === local, '請先離開背景主機，回到裝置工作區')
+    flushInspector()
+    await save()
+    const run = kind === 'run' ? await db.get('runs', id) : null
+    const f = await db.get('flows', kind === 'run' ? run?.flow || 'missing' : id)
+    const graph = kind === 'run' ? f?.versions?.[run?.version - 1]?.graph : f?.graph
+    check(
+      f && graph?.character === actor && M.chatOn(actor) && currentOwner(),
+      '找不到這個帳號與角色的本機紀錄',
+    )
+    if (f.id !== project.id) await load(f)
+    if (run) await act('trace', run.id)
+    else {
+      close()
+      board.fit()
+    }
+    history.replaceState(null, '', location.pathname + location.search)
+    return
+  }
+  if (['skills', 'schedules', 'runs'].includes(location.hash.slice(1))) await showTab(location.hash.slice(1))
+  if (location.hash === '#devices') await act('linkPanel')
+  if (location.hash === '#resources') await resources()
+  if (location.hash === '#developer') await diagnostics()
+  if (location.hash === '#launch') await launchWidget()
+  if (location.hash === '#memory') await act('bridge')
+  if (location.hash === '#sandbox') await sandbox()
+  if (location.hash === '#templates') await act('templates')
+}
 async function init() {
+  if (window.WOS?.live) {
+    const back = $('#back')
+    back.title = '返回上一頁'
+    back.setAttribute('aria-label', back.title)
+    back.innerHTML =
+      '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="m19 8-8 8 8 8"/></svg>'
+    back.addEventListener('click', async (event) => {
+      event.preventDefault()
+      try {
+        flushInspector()
+        await save()
+        window.WOS.back()
+      } catch (e) {
+        failure(e)
+      }
+    })
+  }
   $('#category').innerHTML = selector()
   $('#toolbar').innerHTML =
     ib('undo', '撤銷', 'undo') +
@@ -2187,11 +2578,8 @@ async function init() {
   await switchTo(local)
   boot()
   localStorage.setItem('warmth.flow.enabled', '1')
-  if (['skills', 'schedules', 'runs'].includes(location.hash.slice(1))) await showTab(location.hash.slice(1))
-  if (location.hash === '#devices') await act('linkPanel')
-  if (location.hash === '#resources') await resources()
-  if (location.hash === '#sandbox') await sandbox()
-  if (location.hash === '#templates') await act('templates')
+  window.addEventListener('hashchange', () => openRoute().catch(failure))
+  await openRoute().catch(failure)
   if (window.top !== window) {
     Promise.allSettled([api('characters'), api('ooc-lab/providers')]).then(([a, b]) => {
       people = Array.isArray(a.value) ? a.value : []
@@ -2292,8 +2680,7 @@ async function init() {
   })
   window.addEventListener('storage', async (e) => {
     if (e.key?.endsWith('warmth.connect.servers') && backend === local) {
-      catalog = await local.tools()
-      library()
+      updateCatalog().catch(failure)
     }
   })
   window.addEventListener('beforeunload', (e) => {

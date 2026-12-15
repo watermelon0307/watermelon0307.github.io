@@ -6,15 +6,48 @@
   const encoder = new TextEncoder(),
     decoder = new TextDecoder(),
     cache = new Map()
-  const storageKey = 'warmth.connect.servers'
   function owner() {
     try {
-      return JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null')?.user?.id || 'guest'
+      const cloud = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null')?.user?.id
+      if (cloud) return String(cloud)
+      const user = JSON.parse(localStorage.getItem('yowen_session') || 'null')?.id
+      return user ? 'local:' + String(user) : 'guest'
     } catch {
       return null
     }
   }
   const initial = owner()
+  // Keep the original installation's keys where they are. Other signed-in
+  // accounts receive separate physical keys even on an origin identity, where
+  // yw-idn would otherwise leave the same localStorage keys unprefixed.
+  const marker = 'warmth.local.mcp-first-owner'
+  const ownsKey = (k) =>
+    /^warmth\.(connect\.(servers|perms|tasks|log)|mcp\.(roles|mem|chat|fav|flows|calls))$/.test(k)
+  function prefix(user) {
+    try {
+      let first = localStorage.getItem(marker)
+      if (user && !first) {
+        localStorage.setItem(marker, user)
+        first = localStorage.getItem(marker)
+      }
+      if (user && first === user) return ''
+    } catch {
+      /* Never fall through to the unscoped store on a storage error. */
+    }
+    return 'warmth.local.mcp-account.' + encodeURIComponent(user || 'locked') + '.'
+  }
+  const localPrefix = prefix(initial)
+  const keyFor = (k) => (ownsKey(k) ? localPrefix + k : k)
+  const storageKey = keyFor('warmth.connect.servers')
+  // The cloud save service may finish logging in after this script loads.
+  function logicalKey(k) {
+    if (!ownsKey(k) && !k.startsWith('warmth.local.mcp-account.')) return k
+    const p = prefix(owner())
+    if (ownsKey(k)) return p ? null : k
+    if (p && k.startsWith(p) && ownsKey(k.slice(p.length))) return k.slice(p.length)
+    return k
+  }
+  const physicalKey = (k) => (ownsKey(k) ? prefix(owner()) + k : k)
   const read = () => JSON.parse(localStorage.getItem(storageKey) || '[]')
   const endpoint = (s) => String(s.url || '').split(/[?#]/)[0]
   const binding = (s) => JSON.stringify([initial, s.id, endpoint(s), s.via, s.transport, s.authType])
@@ -130,9 +163,18 @@
   }
   const ready = hydrate().catch(() => {})
   window.addEventListener('storage', (e) => {
+    if (owner() !== initial) {
+      cache.clear()
+      revision++
+      return
+    }
     if (e.key?.endsWith(storageKey)) hydrate().catch(() => {})
   })
   window.WMCPVault = {
+    owner,
+    keyFor,
+    logicalKey,
+    physicalKey,
     seal,
     restore,
     strip,

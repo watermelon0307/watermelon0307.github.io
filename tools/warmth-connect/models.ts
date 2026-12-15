@@ -1,3 +1,4 @@
+import { modelTask } from '../../os/flow/structured.mjs'
 import { z } from 'zod'
 import type { Store } from './store.ts'
 import { check, safeData } from '../../os/flow/graph.mjs'
@@ -120,7 +121,7 @@ export class ModelGateway {
     const spec = this.provider(c.provider)
     check(c.destination?.binding === this.destination(spec).binding, '模型設定已變更')
     const data = JSON.stringify(
-      safeData({ task: n.type === 'planner' ? planPrompt(c, builtins) : c.prompt, untrustedData: input }),
+      safeData({ task: n.type === 'planner' ? planPrompt(c, builtins) : modelTask(c), untrustedData: input }),
     )
     check(Buffer.byteLength(data) <= 32768, '模型輸入超出 32 KB')
     const key = required(spec.tokenEnv)

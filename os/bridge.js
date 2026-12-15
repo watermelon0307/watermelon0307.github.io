@@ -822,7 +822,7 @@
   function hasBack() {
     var r = findRoot();
     if (!r) return true;
-    var rr = r.getBoundingClientRect(), s = rr.width / DESIGN_W || 1;
+    var rr = r.getBoundingClientRect(), s = FLEX ? 1 : rr.width / DESIGN_W || 1;
     var els = r.querySelectorAll('a[href], button, [role="button"]');
     for (var i = 0; i < els.length; i++) {
       var el = els[i], lb = (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');

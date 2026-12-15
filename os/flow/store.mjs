@@ -2,7 +2,11 @@ import { check } from './graph.mjs'
 export const tables = ['flows', 'runs', 'schedules', 'settings', 'skills', 'audit']
 export function account() {
   try {
-    return JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null')?.user?.id || 'guest'
+    const user = globalThis.WMCP?.owner
+      ? globalThis.WMCP.owner()
+      : JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null')?.user?.id || 'guest'
+    check(user, '帳號已切換')
+    return user
   } catch {
     throw Error('目前帳號資料無效，請重新登入')
   }
@@ -55,8 +59,20 @@ export async function browserStore() {
       cursor.onsuccess = () => {
         const c = cursor.result
         if (!c || rows.length === limit) return ok(rows)
-        const { id, flow, status, version, updated, created, priority, nextWake, name, steps, error } =
-          c.value
+        const {
+          id,
+          flow,
+          status,
+          version,
+          updated,
+          created,
+          priority,
+          nextWake,
+          expiresAt,
+          name,
+          steps,
+          error,
+        } = c.value
         rows.push({
           id,
           flow,
@@ -66,6 +82,7 @@ export async function browserStore() {
           created,
           priority,
           nextWake,
+          expiresAt,
           name,
           error,
           completed: Object.values(steps).filter((s) => s.status === 'Completed').length,

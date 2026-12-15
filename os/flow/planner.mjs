@@ -126,3 +126,63 @@ export function roundtable() {
   }
   return copy(graph)
 }
+
+// Two independently configured model nodes. The review receives only the
+// original task and the validated proposal. It can direct a branch but can
+// never approve an operation, grant permissions or call a tool on its own.
+export function studyReview() {
+  const g = chain('學習計畫與覆核', 'model', 'data', 'model', 'condition')
+  const [, author, packet, review, decision] = g.nodes
+  author.label = '安排複習'
+  author.config.prompt =
+    '根據提供的學習內容規劃明天的複習，列出 1 到 5 個具體任務及總分鐘數，不要自行增加缺少的學習項目。'
+  author.config.outputSchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['tasks', 'minutes'],
+    properties: {
+      tasks: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 5,
+        items: { type: 'string', minLength: 1, maxLength: 300 },
+      },
+      minutes: { type: 'integer', minimum: 1, maximum: 180 },
+    },
+  }
+  packet.label = '核對原始需求'
+  packet.config.value = { goal: '{{trigger.message}}', proposal: '{{input.data}}' }
+  review.label = '覆核計畫'
+  review.config.prompt =
+    '檢查計畫是否只包含已提供的學習內容，是否符合可用時間。若缺少資料或不合適，將 valid 設為 false，並在 note 具體說明。'
+  review.config.temperature = 0.1
+  review.config.outputSchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['valid', 'note'],
+    properties: { valid: { type: 'boolean' }, note: { type: 'string', minLength: 1, maxLength: 360 } },
+  }
+  decision.label = '資料足夠'
+  decision.config = { value: '{{input.data.valid}}', op: 'eq', right: true }
+  const result = makeNode('data', 5, {
+    value: {
+      plan: '{{nodes.' + author.id + '.output.data}}',
+      note: '{{nodes.' + review.id + '.output.data.note}}',
+    },
+  })
+  const approve = makeNode('approval', 6, { message: '請對照自己的學習內容、時間與覆核意見再確認計畫。' })
+  const out = makeNode('output', 7)
+  const revise = makeNode('output', 5, { value: '需要補充 · {{nodes.' + review.id + '.output.data.note}}' })
+  result.label = '待確認計畫'
+  revise.label = '需要補充'
+  result.y = approve.y = out.y = 104
+  revise.y = 264
+  g.nodes.push(result, approve, out, revise)
+  g.edges.push(
+    { from: decision.id, to: result.id, when: 'true' },
+    { from: result.id, to: approve.id },
+    { from: approve.id, to: out.id },
+    { from: decision.id, to: revise.id, when: 'false' },
+  )
+  return g
+}

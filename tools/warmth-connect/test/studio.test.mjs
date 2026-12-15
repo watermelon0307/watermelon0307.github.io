@@ -152,7 +152,26 @@ test('device vault persists only ciphertext, survives reload, refuses moved endp
     }, stored)
     await page.reload()
     await scripts()
-    assert.equal((await page.evaluate(() => WMCP.server('service'))).locked, true)
+    assert.equal(await page.evaluate(() => WMCP.server('service')), null)
+    assert.equal(await page.evaluate(() => WMCP.servers().length), 0)
+    await page.evaluate(async () => {
+      await WMCP.saveSecure({
+        id: 'service',
+        name: 'other',
+        transport: 'http',
+        via: 'direct',
+        url: 'https://other.example',
+        tools: [],
+        authType: 'none',
+        on: true,
+      })
+      WMCP.setPerm('read', false)
+      localStorage.removeItem('yowen_supabase_auth_v1')
+    })
+    await page.reload()
+    await scripts()
+    assert.equal(await page.evaluate(() => WMCP.server('service').auth), 'private-bearer')
+    assert.equal(await page.evaluate(() => WMCP.gate('read').ok), true)
   } finally {
     await browser.close()
   }

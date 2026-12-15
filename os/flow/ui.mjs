@@ -33,7 +33,7 @@ const icons = {
 }
 const groups = {
   trigger: ['#2772e9', '觸發'],
-  time: ['#008ca9', '時間', 'delay', 'formatTime'],
+  time: ['#008ca9', '時間', 'delay', 'formatTime', 'plans'],
   data: ['#7458d7', '資料', 'loop', 'parse', 'unique', 'study', 'csv', 'filter', 'aggregate', 'sort'],
   model: ['#8652de', 'AI', 'prompt'],
   condition: ['#e48324', '邏輯', 'switch', 'fail', 'dice', 'game'],
@@ -41,9 +41,9 @@ const groups = {
   approval: ['#bb7115', '審批'],
   output: ['#0a9b81', '輸出', 'media', 'draft'],
   mcp: ['#3468df', '工具', 'resource'],
-  file: ['#1b85bf', '文件', 'calendar'],
+  file: ['#1b85bf', '文件', 'calendar', 'agendaFile'],
   memory: ['#cc5294', '記憶', 'remember', 'world'],
-  network: ['#048f98', '連接', 'device', 'sendDevice'],
+  network: ['#048f98', '連接', 'device', 'theme', 'sendDevice'],
   character: ['#8f4bcc', '角色'],
 }
 export const esc = (x) =>

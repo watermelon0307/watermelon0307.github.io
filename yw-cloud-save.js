@@ -273,7 +273,18 @@
   }
   function pipe(bytes, Stream) { return new Response(new Blob([bytes]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
   function isShared(k) { const I = W.YWIdn; return I && typeof I.shared === 'function' ? !!I.shared(k) : SHARED_FALLBACK.test(k); }
-  function lsKeys() { const a = []; let n = 0; try { n = localStorage.length; } catch (e) { n = 0; } for (let i = 0; i < n; i++) { const k = localStorage.key(i); if (k != null && !isShared(k) && !EXCL.test(k)) a.push(k); } return a.sort(); }
+  function physicalKey(k) { return W.WMCPVault?.physicalKey ? W.WMCPVault.physicalKey(k) : k; }
+  function lsKeys() {
+    const a = []; let n = 0;
+    try { n = localStorage.length; } catch (e) { return a; }
+    for (let i = 0; i < n; i++) {
+      const raw = localStorage.key(i);
+      if (raw == null) continue;
+      const k = W.WMCPVault?.logicalKey ? W.WMCPVault.logicalKey(raw) : raw;
+      if (k != null && !isShared(k) && !EXCL.test(k)) a.push(k);
+    }
+    return a.sort();
+  }
   // 滴滴的 key、百度的 ak 等留空，方便另一台在原來的欄位重填。逐項處理也能認出重複或經過編碼的參數名。
   function mcpPublicUrl(raw) {
     if (!raw || typeof raw !== 'string') return '';
@@ -309,7 +320,7 @@
     const byId = new Map(); (Array.isArray(mine) ? mine : []).forEach(function (m) { if (isObj(m) && m.id != null) byId.set(String(m.id), m); });
     return JSON.stringify(o.map(function (x) { return put(x, isObj(x) && x.id != null ? byId.get(String(x.id)) : null); }));
   }
-  function secretMine(k) { if (!SECRET[k]) return null; try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } }
+  function secretMine(k) { if (!SECRET[k]) return null; try { return JSON.parse(lsGet(physicalKey(k)) || 'null'); } catch (e) { return null; } }
   // 已提交的角色設定及版本可備份。編輯中的本機草稿永不輸出，也不接受舊備份的草稿。
   function characterSources(value, localValue) {
     const records = value ? JSON.parse(value) : {};
@@ -331,7 +342,7 @@
   function lsExport() {
     const o = {};
     lsKeys().forEach(function (k) {
-      const value = lsGet(k);
+      const value = lsGet(physicalKey(k));
       const v = k === 'warmth.char.src' ? characterSources(value) : secretFix(k,value,null);
       if (v != null) o[k] = v;
     });
@@ -341,16 +352,16 @@
     const changes = [];
     for (const key of lsKeys()) {
       if (!Object.hasOwn(o, key)) {
-        const previous = localStorage.getItem(key);
+        const previous = localStorage.getItem(physicalKey(key));
         const next = key === 'warmth.char.src' ? characterSources(null,previous) : null;
-        if (previous !== next) changes.push([key,previous,next]);
+        if (previous !== next) changes.push([physicalKey(key),previous,next]);
       }
     }
     for (const [key, value] of Object.entries(o)) {
       if (isShared(key) || EXCL.test(key) || typeof value !== 'string') continue;
-      const previous = localStorage.getItem(key);
+      const previous = localStorage.getItem(physicalKey(key));
       const next = key === 'warmth.char.src' ? characterSources(value, previous) : secretFix(key, value, secretMine(key));
-      if (next !== null && next !== previous) changes.push([key, previous, next]);
+      if (next !== null && next !== previous) changes.push([physicalKey(key), previous, next]);
     }
     const write = (key, value) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
     let applied = 0;

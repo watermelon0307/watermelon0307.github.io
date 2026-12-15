@@ -182,3 +182,96 @@ test('API Key authentication has its own header and insecure destinations never 
   }
   assert.equal(calls, 1)
 })
+
+test('memory bridge isolates roles, trims the timeline before ranking and discards results after revocation', async () => {
+  const { lookup } = await import('../../../os/flow/memory.mjs')
+  let calls = 0
+  const { m, ls } = agent(async (url) => {
+    assert.equal(url, '/api/characters/reader/memories')
+    calls++
+    return Response.json({
+      memories: [
+        { id: 'earlier', content: 'sunrise outside time range', createdAt: 10 },
+        { id: 'saved', content: 'sunrise private fact', createdAt: 100 },
+        { id: 'old', content: 'sunrise removed item', createdAt: 150, retracted: true },
+        { id: 'pending', content: 'sunrise restricted', createdAt: 145, state: '待你同意' },
+        { id: 'dream', content: 'sunrise dream', createdAt: 122, kind: 'dream' },
+      ],
+    })
+  })
+  const read = m.MEM.tools.find((t) => t.name === 'memory.search')
+  m.role.setLevel('reader', m.MEM.id, read, 1)
+  m.role.setLevel('other', m.MEM.id, read, 0)
+  const data = {
+    actor: 'reader',
+    query: 'sunrise',
+    from: 50,
+    to: 200,
+    local: true,
+    chat: false,
+    world: false,
+    external: [],
+  }
+  const signal = new AbortController().signal
+  const rows = await lookup(m, data, signal)
+  assert.equal(rows[0].items.length, 1)
+  assert.equal(rows[0].items[0].source, 'saved')
+  await assert.rejects(lookup(m, { ...data, actor: 'other' }, signal), /允許/)
+  assert.equal(calls, 1)
+  await assert.rejects(
+    lookup(m, { ...data, world: true }, signal, async () => {
+      m.setPerm('read', false)
+      return []
+    }),
+    /允許|變更/,
+  )
+  assert.doesNotMatch(JSON.stringify([...ls]), /sunrise|private fact/)
+})
+test('external memory reads contact only selected sources with a dedicated namespace and a distinct query argument', async () => {
+  const { lookup } = await import('../../../os/flow/memory.mjs')
+  const calls = []
+  const { m } = agent(async (url, init) => {
+    const request = JSON.parse(init.body)
+    calls.push({ url, args: request.params.arguments })
+    return Response.json({
+      jsonrpc: '2.0',
+      id: request.id,
+      result: { content: [{ type: 'text', text: 'authorized knowledge' }] },
+    })
+  })
+  m.role.setLevel(
+    'reader',
+    m.MEM.id,
+    m.MEM.tools.find((t) => t.name === 'memory.search'),
+    1,
+  )
+  for (const id of ['book', 'skip', 'bad', 'tagsOnly']) {
+    const properties =
+      id === 'bad'
+        ? { user_id: { type: 'string' } }
+        : id === 'tagsOnly'
+          ? { tags: { type: 'array' }, text: { type: 'string' } }
+          : { namespace: { type: 'string' }, query: { type: 'string' } }
+    const t = { name: 'search_memory', need: 'read', schema: { properties } }
+    m.putServer({
+      id,
+      name: id,
+      url: 'https://example.org/' + id,
+      on: true,
+      via: 'direct',
+      memSrc: true,
+      tools: [t],
+    })
+    m.role.setLevel('reader', id, t, 4)
+  }
+  const hits = await lookup(
+    m,
+    { actor: 'reader', query: 'read', local: false, external: ['book', 'bad', 'tagsOnly'] },
+    new AbortController().signal,
+  )
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, 'https://example.org/book')
+  assert.deepEqual(calls[0].args, { query: 'read', namespace: 'warmth_guest_reader' })
+  assert.equal(hits[0].items[0].text, 'authorized knowledge')
+  assert.equal(hits.slice(1).filter((h) => h.error).length, 2)
+})

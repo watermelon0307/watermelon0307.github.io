@@ -75,13 +75,23 @@ export function required(name: string) {
 // query parameters, never credentials, arbitrary URLs, redirects or headers.
 export async function boundedGet(url: URL, token: string, signal: AbortSignal, send: typeof fetch = fetch) {
   check(url.protocol === 'https:' && !url.username && !url.password && !!token, '拒絕傳送認證資料')
+  const headers: Record<string, string> = {
+    Accept: 'application/json, text/plain',
+    Authorization: 'Bearer ' + token,
+  }
+  if (url.origin === 'https://api.notion.com') headers['Notion-Version'] = '2025-09-03'
+  if (url.origin === 'https://api.github.com') {
+    headers['User-Agent'] = 'Warmth-Connect/1.0'
+    headers['Accept'] = 'application/vnd.github+json'
+    headers['X-GitHub-Api-Version'] = '2022-11-28'
+  }
   const response = await send(url, {
     method: 'GET',
     signal,
     redirect: 'error',
     credentials: 'omit',
     cache: 'no-store',
-    headers: { Accept: 'application/json, text/plain', Authorization: 'Bearer ' + token },
+    headers,
   })
   if (!response.ok || !response.body) {
     await response.body?.cancel()

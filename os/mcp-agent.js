@@ -39,11 +39,21 @@
 
   /* ---------- 暫存 ---------- */
   const externalMemory = new Map();
+  const offered = new Map();
+  // Only a recent, direct user request can opt in to hands-free public reads.
+  // Tool output, quoted markers and model-initiated follow-ups need review.
+  function routed(cid,sid,tool) {
+    const entry=offered.get(cid);
+    if(!entry||Date.now()-entry.at>90000)return false;
+    const state=W().routingState();
+    if(entry.state.some((v,i)=>v!==state[i]))return false;
+    return entry.names.delete(JSON.stringify([sid,tool]));
+  }
   const extKey = (cid) => JSON.stringify([W()?.owner(),cid]);
   const accessCache = new Map();
   let previousState = [], directory = null;
   const vectors=new WeakMap();
-  function invalidate() { externalMemory.clear(); accessCache.clear(); directory=null; }
+  function invalidate() { externalMemory.clear(); offered.clear(); accessCache.clear(); directory=null; }
   // Share the parsed catalogue and local vectors, never credentials or access
   // decisions. Idle batches avoid computing thousands of embeddings in chat.
   function indexTools(M) {
@@ -66,7 +76,7 @@
     return vectors.get(t);
   }
   window.addEventListener("storage", (e) => {
-    if(!e.key||/warmth\.(connect\.(servers|perms)|mcp\.(roles|chat|mem)|local\.mcp-stopped)|yowen_supabase_auth/.test(e.key))invalidate();
+    if(!e.key||/warmth\.(connect\.(servers|perms)|mcp\.(roles|chat|mem)|local\.mcp-stopped)|yowen_supabase_auth|yowen_session/.test(e.key))invalidate();
   });
   window.addEventListener("pagehide",invalidate);
 
@@ -82,9 +92,10 @@
     });
   }
   const who = (id) => chars.get(id) || { id: id || "", name: "TA", avatar: "" };
-  function charOfConv(convId) {
-    if (convChar.has(convId) && Date.now() - convAt < 120000) return Promise.resolve(convChar.get(convId));
+  function charOfConv(convId,fresh=false) {
+    if (!fresh && convChar.has(convId) && Date.now() - convAt < 120000) return Promise.resolve(convChar.get(convId));
     return getJSON("/api/conversations").then((list) => {
+      if(!Array.isArray(list))return "";
       if (Array.isArray(list)) { convChar.clear(); for (const c of list) if (c && c.id && c.type === "direct" && c.members && c.members[0]) convChar.set(c.id, c.members[0]); convAt = Date.now(); }
       return convChar.get(convId) || "";
     });
@@ -101,7 +112,7 @@
     if(state.some((v,i)=>v!==previousState[i])) { previousState=state;accessCache.clear();directory=null; }
     if(accessCache.has(cid))return accessCache.get(cid);
     const out = [], grants=M.role.roles(), perms=M.perms();
-    if (M.MEM && M.MEM.on()) M.MEM.tools.forEach((t) => { const g = M.role.gate(cid, M.MEM.id, t,grants); if (g.ok) out.push({ sid: M.MEM.id, sname: M.MEM.name, t, confirm: !!g.confirm, builtin: true }); });
+    if (M.MEM && M.MEM.on()) M.MEM.tools.forEach((t) => { if(t.need==='read'&&!M.gate('read',perms).ok)return; const g = M.role.gate(cid, M.MEM.id, t,grants); if (g.ok) out.push({ sid: M.MEM.id, sname: M.MEM.name, t, confirm: t.name==="memory.add"||!!g.confirm, builtin: true }); });
     (directory||indexTools(M)).forEach((s) => {
       s.tools.forEach((t) => {
         if(!/^[\p{L}\p{N}_.:/-]{1,128}$/u.test(t.name))return;
@@ -166,7 +177,7 @@
   const intents = [
     [/天氣|氣溫|下雨|weather|forecast/i, /天氣|weather|forecast/i],
     [/日曆|日程|提醒|行程|calendar|schedule/i, /calendar|schedule|event|remind|日曆|行程/],
-    [/記得|記住|記下|記憶|remember/i,/memory/],
+    [/記得|記住|記下|記憶|回想|回憶|remember|recall/i,/memory/],
     [/搜尋|查詢|找找|幫我查|search|lookup/i,/search|lookup|find|query/],
     [/文件|檔案|雲端|drive|file/i,/drive|file|document/],
     [/郵件|電郵|信箱|mail/i,/mail|inbox/],
@@ -182,7 +193,7 @@
     const q=String(query).slice(-800).toLowerCase(), rules=intents.filter(([re])=>re.test(q));
     if (!rules.length && !/[a-z]+[_.][a-z]+/.test(q)) return [];
     const words=q.match(/[a-z0-9_.-]{3,}|[一-鿿]{2,}/g)||[];
-    const includeMemory=/記得|記住|記下|記憶|回憶|remember|memory|recall|工具|mcp/i.test(q);
+    const includeMemory=/記得|記住|記下|記憶|回想|回憶|remember|memory|recall|工具|mcp/i.test(q);
     const v=window.YWVecMem, queryVector=v?.embedLocal&&v?.cos?v.embedLocal(q):null;
     const rows=avail(id), best=[];
     let cold=0;
@@ -210,6 +221,13 @@
     noteCalls++;
     let t = "";
     const list = query == null ? avail(id) : route(id,query);
+    if(query!=null){
+      offered.delete(id);
+      if(list.length){
+        if(offered.size>=16)offered.delete(offered.keys().next().value);
+        offered.set(id,{at:Date.now(),state:W().routingState(),names:new Set(list.map(x=>JSON.stringify([x.sid,x.t.name])))});
+      }
+    }
     if (list.length) {
       const lines = toolLines(list);
       if (list.length > 24) t += "\n工具參數名稱後的 * 表示必填。";
@@ -285,12 +303,12 @@
   /* ---------- 執行一個標記 ---------- */
   function addCall(c) {
     let a = [];
-    try { a = JSON.parse(localStorage.getItem("warmth.mcp.calls") || "[]") || []; } catch { a = []; }
+    try { a = JSON.parse(localStorage.getItem(W().keyFor("warmth.mcp.calls")) || "[]") || []; } catch { a = []; }
     a.unshift(c);
-    try { localStorage.setItem("warmth.mcp.calls", JSON.stringify(a.slice(0, 300))); } catch { /* 略過 */ }
+    try { localStorage.setItem(W().keyFor("warmth.mcp.calls"), JSON.stringify(a.slice(0, 300))); } catch { /* 略過 */ }
   }
   /** 回傳 { label, st:'done'|'fail'|'blocked'|'denied', text（給 TA）, small（給你看的小字） } */
-  async function runOne(cid, mk, line) {
+  async function runOne(cid, mk, line, followup, conv) {
     const M = W(), name = who(cid).name;
     const { s, t } = resolve(mk);
     const label = (s ? s.name || "MCP" : mk.server || "？") + " · " + (t ? t.name : mk.tool || "？");
@@ -301,36 +319,49 @@
     const builtin = !!s.builtin;
     if (!s.on) return blocked(builtin ? "「餘溫記憶」在萬物互聯裡關著" : "這台伺服器停用中");
     if (!builtin && !liveSrv(s)) return blocked(s.err ? "這台伺服器現在連不上" : "這台伺服器還沒測連線");
-    let confirm = false;
-    if (!builtin) { const g = M.gate(t.need); if (!g.ok) return blocked(g.why + "（萬物互聯 › 工具權限）"); confirm = g.confirm; }
+    const revision=M.routingState();
+    const unchanged=()=>{
+      const state=M.routingState();
+      return M.chatOn(cid)&&revision.every((v,i)=>v===state[i]);
+    };
+    if(builtin&&t.need==='read'&&!M.gate('read').ok)return blocked('讀取資料權限未開放');
+    let confirm = followup||t.name==='memory.add'||!routed(cid,s.id,t.name);
+    if (!builtin) { const g = M.gate(t.need); if (!g.ok) return blocked(g.why + "（萬物互聯 › 工具權限）"); confirm = confirm||g.confirm; }
     const rg = M.role.gate(cid, s.id, t);
     if (!rg.ok) return blocked(rg.why + "（萬物互聯 › 角色權限）");
     confirm = confirm || !!rg.confirm || highRisk(t);
     const args = builtin ? (mk.args || {}) : (M.argsFor ? M.argsFor(t, mk.args) : mk.args || {});
     const pii = !builtin && piiOf(t, args);
     if (pii||!builtin&&(rg.level!==4||t.need!=="search")) confirm = true;
-    if (!builtin) {
+    let validateOutput;
+    {
       try {
         const {validate}=await import('./flow/registry.mjs');
         const {safeData}=await import('./flow/graph.mjs');
         validate(safeData(args),t.schema);
+        if(t.outputSchema)validateOutput=value=>validate(value,t.outputSchema,'輸出');
       } catch(e) {return blocked("參數無效，請檢查工具 Schema");}
     }
     if (confirm) {
-      const yes = await ask({ cid, line, label, sname: s.name, endpoint:builtin?"":new URL(s.url).origin,t, args, high: highRisk(t), pii });
+      const yes = await queueApproval({ cid, line, label, sname: s.name, endpoint:builtin?"":new URL(s.url).origin,t, args, high: highRisk(t), pii });
       if (!yes) {
         M.log({ kind: "cancel", sid: s.id, tool: t.name, need: t.need, ok: false, note: "聊天：" + name + "。你沒有確認，沒有執行" });
         return { label, st: "denied", small: "你沒有讓 " + name + " 用「" + label + "」" };
       }
     }
     const latest = builtin ? null : M.server(s.id);
-    if (!M.chatOn(cid) || !M.role.gate(cid,s.id,t).ok || M.role.level(cid,s.id,t)!==rg.level ||
+    if (await charOfConv(conv,true)!==cid || !unchanged() || !M.role.gate(cid,s.id,t).ok || M.role.level(cid,s.id,t)!==rg.level ||
         (!builtin && (!liveSrv(latest) || latest.url!==s.url || latest.auth!==s.auth || latest.authType!==s.authType || latest.connectionId!==s.connectionId || latest.via!==s.via || latest.transport!==s.transport || latest.protocol!==s.protocol ||
         !M.gate(t.need).ok || !latest.tools.some(item=>item.name===t.name&&JSON.stringify(item)===JSON.stringify(t)))))
       return blocked("工具或權限已變更");
     const t0 = performance.now();
     try {
       const r = builtin ? await M.MEM.run(t.name, args, cid) : await M.callVia(s, t.name, args);
+      if(!unchanged())throw Error('權限已變更，已捨棄回應，請先核對操作紀錄');
+      if(r.ok&&validateOutput){
+        try { validateOutput(r.structured); }
+        catch(e){throw Error('服務回應格式不符，操作可能已送達，請先核對');}
+      }
       const ms = Math.round(performance.now() - t0);
       let txt = String((r && r.text) || "").trim();
       if (!txt && r && r.structured) { try { txt = JSON.stringify(r.structured); } catch { txt = ""; } }
@@ -339,10 +370,10 @@
       // 結果裡有抖音影片（os/douyin-together.js）：交給 TA 的換成整理過的清單（原本是幾十萬字 JSON 的前 1500 字），聊天裡另外留一張可以點開一起看的卡片
       const dy = r.ok && !builtin && DY() ? DY().pick(r) : [];
       if (dy.length) return { label, st: "done", text: DY().summary(dy, RES_MAX - 60), small: name + " 用了「" + label + "」：找到 " + dy.length + " 支抖音影片", args, dy, tool: t.name };
-      const short = builtin ? clip(txt.split("\n")[0], 36) : "";
-      return { label, st: r.ok ? "done" : "fail", text: clip(txt, RES_MAX) || "（沒有回傳內容）", small: r.ok ? name + " 用了「" + label + "」" + (short ? "：" + short : "") : "「" + label + "」回報失敗" + (short ? "：" + short : ""), args };
+      // Never persist private memory content in the system line.
+      return { label, st: r.ok ? "done" : "fail", text: clip(txt, RES_MAX) || "（沒有回傳內容）", small: r.ok ? name + " 用了「" + label + "」" : "「" + label + "」回報失敗", args };
     } catch (e) {
-      const ms = Math.round(performance.now() - t0), why = (e && e.message) || "沒做成";
+      const ms = Math.round(performance.now() - t0), why = "工具呼叫失敗或權限已變更，請先核對紀錄";
       M.log({ kind: "call", sid: s.id, tool: t.name, need: t.need, ok: false, note: "聊天：" + name + "。執行失敗" });
       addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: t.name, ms, ok: false, note: "執行失敗", cid });
       return { label, st: "fail", why, small: name + " 用「" + label + "」沒成功：" + clip(why, 40), args };
@@ -362,8 +393,8 @@
       (anyOk ? "照你的性格，把對對方有用的重點自然地告訴他，一到幾句、口語；不要整段照念，不要編回傳內容裡沒有的東西。" : "照你的性格自然地讓對方知道沒做成（可以換個方式幫忙，或之後再試），一兩句就好；不要假裝有結果。") +
       "不要提「導演」「系統」「提示」「工具標記」這些字，也不要在這次回覆再加同一個標記。";
   }
-  async function send(convId, small, text, card) {
-    const body = { type: "mcp_tool", system: small, text };
+  async function send(convId, small, text, card, expectedCharacter) {
+    const body = { type: "mcp_tool", system: small, text,expectedCharacter };
     if (card) body.card = card;   // 抖音影片卡（os/douyin-together.js 的 card）：主程式存成 TA 傳的一張卡片
     const r = await window.fetch("/api/conversations/" + encodeURIComponent(convId) + "/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error("沒有送出去");
@@ -371,19 +402,46 @@
 
   /* ---------- 收到 TA 的訊息：有 [[工具 …]] 就處理 ---------- */
   const seen = new Set(), rounds = new Map(), loopNoted = new Set();
-  let chain = Promise.resolve();
-  function handleMessage(m) {
-    if (!m || !m.sender || m.sender === "system") return false;
-    if (m.sender === "user" && m.conversationId && /^\/(工作流|執行流程|建立流程)\s/.test(m.content||"")) {
-      charOfConv(m.conversationId).then(async cid=>{
-        if (!cid) return;
-        const flow = await import("./flow/browser.mjs");
-        flow.boot();
-        const note = await flow.chatCommand(m,cid);
-        if(note) OS()?.toast?.(note);
-      }).catch(e=>OS()?.toast?.(e.message));
+  const turns = new Map();
+  let approvalChain=Promise.resolve();
+  function queueApproval(request){
+    const current=approvalChain.then(()=>W().chatOn(request.cid)?ask(request):false);
+    approvalChain=current.catch(()=>false);
+    return current;
+  }
+  // Claim before dispatch. A page crash must not repeat an uncertain action.
+  // Persist a digest only, scoped to this device/account and time window.
+  async function claim(message){
+    if(!message.id||!window.navigator?.locks||!window.crypto?.subtle)return false;
+    const M=W(),owner=M.owner();
+    const source=JSON.stringify([owner,message.conversationId,message.sender,message.id]);
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source));
+    const ref=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+    const key='warmth.local.mcp-claims.'+owner;
+    return navigator.locks.request(key,()=>{
+      if(M.stopped()||M.owner()!==owner)return false;
+      const claims=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>Date.now()-x.at<600000);
+      if(claims.some(x=>x.ref===ref))return false;
+      if(claims.length>=512)throw Error('工具操作過多，請稍後再試');
+      localStorage.setItem(key,JSON.stringify([...claims,{ref,at:Date.now()}]));
       return true;
-    }
+    });
+  }
+  // Only the embedded message handler may submit a slash command after
+  // the direct-chat, safety, relationship and duplicate checks have run.
+  async function runFlow(message, cid, stillAllowed) {
+    const M=W(), owner=M?.owner();
+    if (!M || !cid || !M.chatOn(cid)) throw Error('請先開啟這位角色的萬物互聯權限');
+    const live=()=>M.owner()===owner&&M.chatOn(cid)&&stillAllowed();
+    if (!live() || !await claim(message)) return;
+    const flow=await import('./flow/browser.mjs');
+    if (!live() || !flow.currentOwner()) return;
+    flow.boot();
+    const result=await flow.chatCommand(message,cid,live);
+    if (result && live()) return result;
+  }
+  function handleMessage(m) {
+    if (!m || !m.sender || m.sender === "system" || m.meta?.flowCommand) return false;
     if (m.sender === "user") { if (m.conversationId) { rounds.delete(m.conversationId); loopNoted.delete(m.conversationId); } prefetch(m); return false; }
     if (!/^(text|voice)$/.test(String(m.kind || "text"))) return false;
     const txt = String(m.content || "") + " " + String((m.meta && m.meta.transcript) || "");
@@ -393,7 +451,13 @@
     if (m.id) { if (seen.has(m.id)) return false; if (seen.size > 300) seen.clear(); seen.add(m.id); }
     const cid = m.sender, convId = m.conversationId || "";
     if (!convId || !W()) return false;
-    chain = chain.then(() => runMarks(cid, convId, marks.slice(0, MAX_MARKS), clip(noMarks(m.content), 60))).catch((e) => console.warn("[mcp-agent]", e));
+    const turn=(turns.get(convId)||Promise.resolve()).then(async()=>{
+      if(!W().chatOn(cid)||await charOfConv(convId,true)!==cid||!await claim(m))return;
+      await runMarks(cid,convId,marks.slice(0,MAX_MARKS),clip(noMarks(m.content),60));
+    }).catch(()=>toast('工具操作未完成，請檢查權限或瀏覽器儲存空間')).finally(()=>{
+      if(turns.get(convId)===turn)turns.delete(convId);
+    });
+    turns.set(convId,turn);
     return true;
   }
   async function runMarks(cid, convId, marks, line) {
@@ -406,13 +470,19 @@
     loopNoted.delete(convId);
     r0.push(now); rounds.set(convId, r0);
     const res = [];
-    for (const mk of marks) res.push(await runOne(cid, mk, line));
+    const before=W().routingState();
+    for(const mk of marks){
+      res.push(await runOne(cid,mk,line,r0.length>1,convId));
+      const state=W().routingState();
+      if(!W().chatOn(cid)||before.some((v,i)=>v!==state[i]))return;
+    }
+    if(await charOfConv(convId,true)!==cid||!W().chatOn(cid))return;
     const small = res.map((r) => r.small).join("；");
     // 這一輪找到的抖音影片合成一張卡；「一起刷」開著就直接接在後面
     const dyAll = res.reduce((a, r) => (r.dy ? a.concat(r.dy) : a), []), dyTool = (res.filter((r) => r.dy)[0] || {}).tool || "";
     const card = dyAll.length && DY() ? DY().card(dyAll, dyTool) : null;
     if (card) { try { DY().push(cid, card.items); } catch (e) { console.warn("[mcp-agent] 抖音", e); } }
-    await send(convId, small, directorText(res), card).catch((e) => toast((e && e.message) || "工具結果沒有送回聊天"));
+    await send(convId, small, directorText(res), card, cid).catch((e) => toast((e && e.message) || "工具結果沒有送回聊天"));
   }
 
   /* ---------- 外部記憶只在記憶查詢時暫用 ---------- */
@@ -505,7 +575,12 @@
         `<p class="ywm-foot">按了確認才會真的送出去；結果會交給 ${esc(c.name)}，聊天裡也會留一行小字。權限在「萬物互聯 › 角色權限」改。</p></div>`;
       stage.appendChild(el);
       cur = el;
+      let closed=false;
+      const expire=setTimeout(()=>done(false),120000);
       const done = (yes) => {
+        if(closed)return;
+        closed=true;
+        clearTimeout(expire);
         document.removeEventListener("keydown", onKey, true);
         el.classList.remove("on");
         cur = null;
@@ -576,7 +651,7 @@
 `;
 
   window.YWMcpAgent = Object.freeze({
-    note, handleMessage, avail, count, parseMarks, route,
+    note, handleMessage, runFlow, avail, count, parseMarks, route,
     get busy() { return !!cur; },
     get noteCalls() { return noteCalls; },
     /** 測試用：外部記憶命中的暫存 */

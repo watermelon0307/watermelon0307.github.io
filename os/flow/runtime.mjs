@@ -1,3 +1,6 @@
+import { reserve, recordUsage } from './costs.mjs'
+import { parseOutput } from './structured.mjs'
+import { checkSubscription } from './events.mjs'
 import { applyChanges } from './changes.mjs'
 import { expandResource } from './resources.mjs'
 import { nextTime, validateSchedule, muted } from './schedule.mjs'
@@ -15,11 +18,25 @@ import {
   external,
   irreversible,
   validId,
+  runLimits,
+  demand,
+  isModelNode,
 } from './graph.mjs'
 
 const terminal = ['Cancelled', 'Completed', 'Failed', 'Expired']
 const now = () => Date.now()
-const day = () => new Date().toISOString().slice(0, 10)
+const deadline = (r) => r.expiresAt ?? r.created + 86400000
+const expired = (r) => now() >= deadline(r)
+const expire = (r) => ({ ...r, status: 'Expired', error: '已超出本次執行時間上限', updated: now() })
+const accountFor = (usage, n, c, limits) => {
+  const next = { ...usage }
+  const labels = { steps: '步數', toolCalls: '工具呼叫次數', outputTokens: '模型輸出 Token' }
+  for (const [k, amount] of Object.entries(demand(n, c))) {
+    next[k] = (usage?.[k] || 0) + amount
+    check(Number.isSafeInteger(next[k]) && next[k] <= limits[k], '已達本次' + labels[k] + '上限')
+  }
+  return next
+}
 const done = (s) => ['Completed', 'Skipped', 'Handled'].includes(s?.status)
 const limited = (v, min, max) => Number.isSafeInteger(v) && v >= min && v <= max
 const delay = (ms, signal) =>
@@ -83,6 +100,10 @@ export class Runtime {
     const f = await this.db.get('flows', id)
     check(f?.versions[version - 1], '請先發布')
     const next = validateSchedule(config)
+    if (Object.hasOwn(config, 'source')) {
+      check(this.host.nativeEvents, '此主機未連接餘溫應用事件')
+      checkSubscription(config, f.versions[version - 1].graph)
+    }
     if (config.after) {
       const prerequisite = await this.db.get('runs', config.after)
       check(
@@ -213,7 +234,7 @@ export class Runtime {
     return this.serial(async () => {
       const ids = []
       for (const s of await this.db.list('schedules'))
-        if (s.on && s.config.event === event) {
+        if (s.on && !s.config.source && s.config.event === event) {
           const id = await this.scheduled(s.id, s.id + '_' + unique, message)
           if (id) ids.push(id)
         }
@@ -255,6 +276,8 @@ export class Runtime {
         name: v.graph.name,
         trigger: { message: safeData(message), timestamp: new Date(time).toISOString() },
         created: time,
+        expiresAt: time + runLimits(v.graph).seconds * 1000,
+        usage: { steps: 0, toolCalls: 0, outputTokens: 0 },
         updated: time,
         schedule: options.schedule,
         quiet: options.quiet,
@@ -272,6 +295,7 @@ export class Runtime {
   async control(key, action, node) {
     const run = await this.db.change('runs', key, (r) => {
       check(r && !r.erased, '找不到執行記錄')
+      if (action !== 'cancel' && !terminal.includes(r.status) && expired(r)) return expire(r)
       const s = r.steps[node]
       if (action === 'cancel' && !terminal.includes(r.status)) r.status = 'Cancelled'
       else if (action === 'pause' && ['Running', 'Queued', 'WaitingApproval'].includes(r.status))
@@ -346,9 +370,9 @@ export class Runtime {
         ['Running', 'Queued', 'WaitingApproval', 'Paused'].includes(r.status),
       )
       const queue = runs
-        .filter((r) => !r.nextWake || r.nextWake <= now())
+        .filter((r) => expired(r) || !r.nextWake || r.nextWake <= now())
         .sort((a, b) => b.priority - a.priority || a.updated - b.updated)
-        .filter((r) => ['Running', 'Queued'].includes(r.status) || now() - r.created > 86400000)
+        .filter((r) => ['Running', 'Queued'].includes(r.status) || expired(r))
       const pending = []
       for (const r of queue) {
         if (this.work.size >= 3) break
@@ -390,18 +414,28 @@ export class Runtime {
     if (
       !r ||
       r.erased ||
-      (!['Running', 'Queued'].includes(r.status) && now() - r.created <= 86400000) ||
+      (!['Running', 'Queued'].includes(r.status) && !expired(r)) ||
       terminal.includes(r.status)
     )
       return
-    if (now() - r.created > 86400000)
+    if (expired(r))
       return this.db.change('runs', key, (x) =>
-        !x || x.erased || terminal.includes(x.status) ? x : { ...x, status: 'Expired', updated: now() },
+        !x || x.erased || terminal.includes(x.status) ? x : expire(x),
       )
     const f = await this.db.get('flows', r.flow),
       graph = f?.versions[r.version - 1]?.graph
     check(graph, '找不到發布版本')
     const { order, byId, incoming, outgoing } = compile(graph)
+    const limits = runLimits(graph)
+    let allocation = r.usage
+    // Reconstruct counters for runs created before usage accounting was added.
+    if (!allocation) {
+      for (const [id, step] of Object.entries(r.steps)) {
+        const n = byId.get(id)
+        for (let i = 0; i < (step.attempts || 0); i++)
+          allocation = accountFor(allocation, n, n.config, limits)
+      }
+    }
     const steps = r.steps,
       ready = [],
       waiting = []
@@ -454,11 +488,26 @@ export class Runtime {
         }
         check(size(c) <= 131072, '節點輸入過大')
         safeData(c)
-        if (['model', 'character', 'planner'].includes(n.type) && this.host.prepare) {
+        if (isModelNode(n))
+          check(
+            JSON.stringify(c.outputSchema) === JSON.stringify(n.config.outputSchema),
+            '模型輸出格式不可動態替換',
+          )
+        if (isModelNode(n) && ready.length) break
+        if (isModelNode(n) && this.host.prepare) {
           this.host.policy?.(n, graph, c)
           c = safeData(await this.host.prepare(n, c, graph))
         }
         const info = this.host.policy?.(n, graph, c) || {}
+        if (isModelNode(n))
+          check(c.maxTokens === n.config.maxTokens && c.cost === n.config.cost, '模型估算或輸出上限已改變')
+        let nextAllocation
+        try {
+          nextAllocation = accountFor(allocation, n, c, limits)
+        } catch (e) {
+          if (ready.length) break
+          throw e
+        }
         if (
           s?.status === 'Approved' &&
           (JSON.stringify(s.config) !== JSON.stringify(c) ||
@@ -489,8 +538,8 @@ export class Runtime {
           steps[id] = { status: 'Pending', wakeAt: now() + c.seconds * 1000 }
           continue
         }
-        if (['model', 'character', 'planner'].includes(n.type)) {
-          if (ready.length) break
+        let reservation
+        if (isModelNode(n)) {
           const reason = await this.host.preflight?.(n, c, graph)
           if (reason) {
             r.status = 'Paused'
@@ -502,26 +551,18 @@ export class Runtime {
             r.error = '本次預算不足，請調整後重新發布'
             break
           }
-          const reserved = await this.db.change('settings', 'budget', (b) => {
-            b = b || { limit: 0, used: 0 }
-            if (b.day !== day()) {
-              b.day = day()
-              b.used = 0
-            }
-            if (b.used + c.cost <= b.limit) {
-              b.used += c.cost
-              b.last = key + '_' + id
-            } else b.last = ''
-            return b
-          })
+          if (expired(r)) break
+          const reserved = await this.db.change('settings', 'budget', (b) => reserve(b, c))
           if (!reserved.last) {
             r.status = 'Paused'
             r.error = '今日預算不足'
             break
           }
+          reservation = reserved.last
           r.cost += c.cost
         }
-        ready.push({ id, n, c, env, info })
+        allocation = nextAllocation
+        ready.push({ id, n, c, env, reservation })
         if (ready.length === (r.stepMode ? 1 : 4) || ['model', 'planner', 'character'].includes(n.type)) break
       } catch (e) {
         steps[id] = { status: 'Failed', error: e.message }
@@ -546,6 +587,7 @@ export class Runtime {
         .map((s) => s.wakeAt)
       if (timers.length) r.nextWake = Math.min(...timers)
     }
+    if (r.status === 'Running' && allocation) r.usage = allocation
     if (r.status === 'Running')
       for (const { id, n, c, env } of ready) {
         steps[id] = {
@@ -573,6 +615,7 @@ export class Runtime {
         x.history.length !== r.history.length
       )
         return x
+      if (expired(x)) return expire(x)
       if (size(r) > 2097152)
         return { ...x, status: 'Failed', error: '執行紀錄超過 2 MB，請減少資料量', updated: now() }
       return { ...r, updated: now() }
@@ -582,9 +625,12 @@ export class Runtime {
     this.controllers.set(key, ctl)
     try {
       await Promise.all(
-        ready.map(async ({ id, n, c, env }) => {
+        ready.map(async ({ id, n, c, env, reservation }) => {
           const state = steps[id],
-            signal = AbortSignal.any([ctl.signal, AbortSignal.timeout((n.timeout || 30) * 1000)])
+            signal = AbortSignal.any([
+              ctl.signal,
+              AbortSignal.timeout(Math.max(0, Math.min(deadline(r) - now(), (n.timeout || 30) * 1000))),
+            ])
           let dispatched = false
           try {
             for (let attempt = 0; ; attempt++) {
@@ -598,7 +644,18 @@ export class Runtime {
                     !(await this.db.get('settings', 'stop'))?.on,
                   '已取消',
                 )
+                check(!expired(current), '已超出本次執行時間上限')
                 this.host.policy?.(n, graph, c)
+                if (attempt) {
+                  await this.db.change('runs', key, (x) => {
+                    check(x && x.status === 'Running' && !expired(x), '工作流已停止或逾時')
+                    x.usage = accountFor(x.usage, n, c, limits)
+                    x.steps[id].attempts++
+                    return x
+                  })
+                  state.attempts++
+                }
+                signal.throwIfAborted()
                 dispatched = true
                 const output =
                   n.type === 'delay'
@@ -612,13 +669,21 @@ export class Runtime {
                         ])
                       : executeLocal(n.type, c, env)
                 check(output !== undefined && size(output) <= 131072, '輸出為空或超出 128 KB')
-                state.output = safeData(output)
+                if (
+                  isModelNode(n) &&
+                  limited(output?.usage?.input, 0, Number.MAX_SAFE_INTEGER) &&
+                  limited(output?.usage?.output, 0, Number.MAX_SAFE_INTEGER)
+                )
+                  state.usage = { input: output.usage.input, output: output.usage.output }
+                const verified = isModelNode(n) ? parseOutput(c, output) : output
+                check(size(verified) <= 131072, '結構化輸出超出 128 KB')
+                state.output = safeData(verified)
                 state.status = 'Completed'
                 break
               } catch (e) {
                 if (!e.transient || attempt >= (n.retries || 0) || irreversible.has(n.type)) throw e
+                signal.throwIfAborted()
                 await delay(250 * 2 ** attempt, signal)
-                state.attempts++
               }
             }
           } catch (e) {
@@ -629,7 +694,6 @@ export class Runtime {
           }
           state.ms = now() - state.start
           if (['model', 'character', 'planner'].includes(n.type)) {
-            if (state.output?.usage) state.usage = state.output.usage
             if (state.output?.model) state.model = state.output.model
             state.cost = c.cost
           }
@@ -645,12 +709,15 @@ export class Runtime {
                 ms: state.ms,
                 uncertain: dispatched && irreversible.has(n.type),
               }
+            if (!terminal.includes(x.status) && expired(x)) return expire(x)
             if (x.status === 'Running' && x.steps[id].status === 'Failed') {
               x.status = 'Failed'
               x.error = x.steps[id].error
             }
             return x
           })
+          if (reservation)
+            await this.db.change('settings', 'budget', (b) => recordUsage(b, reservation, state))
         }),
       )
     } finally {

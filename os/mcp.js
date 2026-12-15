@@ -7,7 +7,7 @@
    它只負責：記住有哪些 Server、連上去、問有哪些工具、照要求呼叫一個工具。
 
    存在這台裝置上（localStorage）
-     warmth.connect.servers   [{ id, name, url, auth, on, tools, info, at, err }]
+     warmth.connect.servers   [{ id, name, url, vaultRef, on, tools, info, at, err }]（加密後憑證另存 IndexedDB）
      warmth.connect.perms     預設只開 search、read
      warmth.connect.tasks     最近 60 筆任務（等待授權／執行中／等待確認／已完成／失敗／已取消）
      warmth.connect.log       最近 200 筆操作紀錄
@@ -22,7 +22,8 @@
   'use strict';
   if (window.WMCP) return;
 
-  var SK = 'warmth.connect.servers', PK = 'warmth.connect.perms', TK = 'warmth.connect.tasks', LK = 'warmth.connect.log';
+  var keyFor=window.WMCPVault?.keyFor || function(k){return k;};
+  var SK=keyFor('warmth.connect.servers'),PK=keyFor('warmth.connect.perms'),TK=keyFor('warmth.connect.tasks'),LK=keyFor('warmth.connect.log');
   var PROTO = '2025-06-18', MODERN = '2026-07-28', LEGACY = ['2025-11-25', PROTO, '2025-03-26', '2024-11-05'];
   function version(s, method) {
     return method === 'server/discover' ? MODERN : (s.info && s.info.proto) || (s.protocol === 'auto' ? LEGACY[0] : PROTO);
@@ -86,12 +87,26 @@
   function get(k, d) { try { var v = ls().getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function set(k, v) { try { ls().setItem(k, v); } catch (e) { /* 存不下就算了 */ } }
   function load(k, d) { try { var v = JSON.parse(get(k, '')); return v == null ? d : v; } catch (e) { return d; } }
-  function save(k, v) { set(k, JSON.stringify(v)); }
+  var authorityRevision=0;
+  function save(k, v) {
+    if(owner()!==initialOwner)throw Error("帳號已切換");
+    if ([SK,PK,RK,CHK,MEMK].includes(k)) {
+      // Permission revocation cannot silently fail when storage is full.
+      ls().setItem(k,JSON.stringify(v));
+      authorityRevision++;
+    } else set(k,JSON.stringify(v));
+  }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   // Local emergency stop applies to the shell, open windows and other tabs.
   function owner() {
-    try { return JSON.parse(get('yowen_supabase_auth_v1','null'))?.user?.id || 'guest'; }
+    if(window.WMCPVault?.owner)return window.WMCPVault.owner();
+    try {
+      var cloud=JSON.parse(get('yowen_supabase_auth_v1','null'))?.user?.id;
+      if(cloud)return String(cloud);
+      var user=JSON.parse(get('yowen_session','null'))?.id;
+      return user?'local:'+String(user):'guest';
+    }
     catch { return null; }
   }
   var initialOwner=owner(), stopKey='warmth.local.mcp-stopped.'+initialOwner, requests=new Set();
@@ -101,11 +116,13 @@
   function stop(on) {
     if(initialOwner!==owner())throw Error('帳號已切換');
     ls().setItem(stopKey,on?'1':'0');
+    authorityRevision++;
     if(on)abortPending();
     log({kind:'perm',note:on?'已緊急停用裝置 MCP':'已解除裝置 MCP 停用'});
   }
   if (window.addEventListener) window.addEventListener('storage',function(e){
-    if(!e.key||e.key.endsWith(stopKey)||e.key.endsWith('yowen_supabase_auth_v1'))if(stopped())abortPending();
+    if(!e.key||[SK,PK,RK,CHK,MEMK,stopKey,'yowen_supabase_auth_v1','yowen_session'].some(k=>e.key.endsWith(k)))authorityRevision++;
+    if(!e.key||e.key.endsWith(stopKey)||e.key.endsWith('yowen_supabase_auth_v1')||e.key.endsWith('yowen_session'))if(stopped())abortPending();
   });
   function requestScope(opt,ms) {
     var ctl=window.AbortController?new AbortController():null;
@@ -123,7 +140,7 @@
     }};
   }
   function routingState() {
-    return [owner(),get(SK,''),get(PK,''),get(RK,''),get(CHK,''),get(MEMK,''),get(stopKey,''),window.WMCPVault?.revision];
+    return [owner(),get(SK,''),get(PK,''),get(RK,''),get(CHK,''),get(MEMK,''),get(stopKey,''),window.WMCPVault?.revision,authorityRevision];
   }
 
   /* ---------- 轉送函式 ---------- */
@@ -565,6 +582,7 @@
   /* ---------- Server 清單 ---------- */
   var sourceRevision = Symbol('sourceRevision');
   function servers() {
+    if(owner()!==initialOwner)return [];
     var all = load(SK, []) || [];
     // 舊清單也要套用已知工具的新權限，不能等到下一次重新測連線。
     all.forEach(function (s) {
@@ -589,6 +607,7 @@
     if (s.locked && i>=0) row=Object.assign({},all[i],{on:s.on});
     if(i>=0)all[i]=row;else all.push(row);
     ls().setItem(SK,JSON.stringify(all));
+    authorityRevision++;
     return s;
   }
   async function saveSecure(s) {
@@ -780,7 +799,7 @@
 
   /* ---------- 角色權限 L0–L4（萬物互聯「角色權限」和聊天裡的 TA 共用同一份） ----------
      存在 warmth.mcp.roles：{ 角色 id 或 '*': { 'sid::工具名': 0..4 } } */
-  var RK = 'warmth.mcp.roles';
+  var RK = keyFor('warmth.mcp.roles');
   var LV = [
     { n: 'L0 禁止', d: '完全不能使用' },
     { n: 'L1 唯讀', d: '只允許查詢資料' },
@@ -823,7 +842,7 @@
     return { ok: true, level:lv, confirm: lv === 3 || sensitive(t) || moderate(t) };
   }
   // 每位角色「在聊天裡用工具」的總開關（預設開；資料卡可以關）：warmth.mcp.chat { off: { 角色 id: 1 } }
-  var CHK = 'warmth.mcp.chat';
+  var CHK = keyFor('warmth.mcp.chat');
   function chatOn(cid) { var o = load(CHK, null); return !stopped() && !!cid && !(o && o.off && o.off[cid]); }
   function setChatOn(cid, on) { var o = load(CHK, null) || {}; o.off = o.off || {}; if (on) delete o.off[cid]; else o.off[cid] = 1; save(CHK, o); }
 
@@ -835,7 +854,7 @@
      「哪一位角色的記憶」由呼叫端給（聊天裡就是正在說話的那位）。
      記憶來源：使用者在萬物互聯把某台外部 MCP Server 標成「記憶來源」（s.memSrc），聊天時也會去查它；
      勾了「TA 記新記憶時也寫一份過去」（s.memWrite）的，memory.add 成功後同步寫一份。 */
-  var MEMK = 'warmth.mcp.mem', MEMID = 'warmth-memory';
+  var MEMK = keyFor('warmth.mcp.mem'), MEMID = 'warmth-memory';
   var KINDS = ['event', 'fact', 'preference', 'promise'];
   var MEMT = [
     { name: 'memory.search', title: '翻記憶', desc: '在你和對方的長期記憶（事件簿）裡找相關的事，意思相近的也找得到，也會帶出很久以前聊過的片段：對方問「你還記得…嗎」、提到過去時用', need: 'read', ann: { readOnlyHint: true },
@@ -854,6 +873,7 @@
     var f = null; try { f = TOP.fetch ? TOP.fetch.bind(TOP) : null; } catch (e) { f = null; }
     if (!f) f = window.fetch.bind(window);
     var init = { method: opt.method || (opt.body !== undefined ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json' }, cache: 'no-store' };
+    if (opt.signal) init.signal = opt.signal;
     if (opt.body !== undefined) init.body = JSON.stringify(opt.body);
     return f(path, init).then(function (r) {
       return r.text().then(function (t) {
@@ -867,9 +887,9 @@
     var d = new Date(Number(m.createdAt) || Date.now());
     return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(m.content || '').replace(/\s+/g, ' ').slice(0, 120) + (m.state ? '（現在：' + String(m.state).slice(0, 40) + '）' : '');
   }
-  function memList(cid) {
-    return api('/api/characters/' + encodeURIComponent(cid) + '/memories').then(function (j) {
-      return ((j && j.memories) || []).filter(function (m) { return m && m.content && !m.retracted; });
+  function memList(cid,options) {
+    return api('/api/characters/' + encodeURIComponent(cid) + '/memories',{signal:options?.signal}).then(function (j) {
+      return ((j && j.memories) || []).filter(function (m) { return m && m.content && !m.retracted && !m.supersededBy && m.state!=='待你同意' && String(m.kind||'').trim().toLowerCase()!=='dream'; });
     });
   }
   function memOut(items, empty) {
@@ -884,18 +904,24 @@
     if (name === 'memory.search') {
       var q = String(args.query || args.q || '').trim().slice(0, 120), n = Math.max(1, Math.min(10, args.limit | 0 || 5));
       if (!q) return Promise.reject(new Error('要給搜尋的字（query）'));
-      return memList(cid).then(function (all) {
+      return memList(cid,options).then(function (all) {
+        if (options?.from!=null || options?.to!=null) all=all.filter(function(m){
+          return (options.from==null || Number(m.createdAt)>=options.from) && (options.to==null || Number(m.createdAt)<options.to);
+        });
         var mind = null; try { mind = TOP.ywMind || window.ywMind || null; } catch (e) { mind = window.ywMind || null; }
         var kw = function () { return mind && mind.rank ? mind.rank(all, q, { limit: n }) : all.filter(function (m) { return String(m.content + ' ' + (m.state || '')).indexOf(q) >= 0; }).slice(0, n); };
         // 優先用向量記憶（os/vecmem.js）：意思相近也找得到；不夠的再用關鍵字補，向量那邊不能用就照舊
         var V = null; try { V = TOP.YWVecMem || window.YWVecMem || null; } catch (e) { V = window.YWVecMem || null; }
         if (!V || !V.search || (V.enabled && !V.enabled(cid))) return memOut(kw(), '沒有找到和「' + q + '」有關的記憶');
-        return V.search(cid, q, { limit: n + 2 }).then(function (vh) {
-          var byId = {}; all.forEach(function (m) { byId[m.id] = m; });
-          var hit = [], seen = {}, chats = [];
+        return V.search(cid, q, { limit: n + 2, localOnly:!!options?.localOnly,
+          from:options?.from, to:options?.to, types:options?.includeChats===false?['mem']:undefined }).then(function (vh) {
+          var byId = Object.create(null); all.forEach(function (m) { byId[m.id] = m; });
+          var hit = [], seen = Object.create(null), chats = [];
           vh.forEach(function (h) {
             if (h.type === 'mem' && byId[h.id] && !seen[h.id] && hit.length < n) { seen[h.id] = 1; hit.push(byId[h.id]); }
-            else if (h.type === 'msg' && chats.length < 2) chats.push(h);
+            else if (h.type === 'msg' && options?.includeChats!==false &&
+              (options?.from==null || Number(h.at)>=options.from) &&
+              (options?.to==null || Number(h.at)<options.to) && chats.length < 2) chats.push(h);
           });
           if (hit.length < n) kw().forEach(function (m) { if (!seen[m.id] && hit.length < n) { seen[m.id] = 1; hit.push(m); } });
           var out = memOut(hit, chats.length ? '' : '沒有找到和「' + q + '」有關的記憶');
@@ -921,7 +947,7 @@
       var content = String(args.content || args.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
       if (!content) return Promise.reject(new Error('沒有內容可以記'));
       var body = { content: content, kind: KINDS.indexOf(String(args.kind || '')) >= 0 ? String(args.kind) : 'event', importance: Math.max(1, Math.min(5, args.importance | 0 || 3)), state: String(args.state || '').slice(0, 120), source: 'chat' };
-      return api('/api/characters/' + encodeURIComponent(cid) + '/memories', { body: body }).then(function (m) {
+      return api('/api/characters/' + encodeURIComponent(cid) + '/memories', { body: body, signal: options?.signal }).then(function (m) {
         if (!m || m.id === 'mem_off') return { ok: false, text: '這位角色的長期記憶是關著的，沒有記下來（記憶館裡可以打開）' };
         if(!options?.localOnly)mirror(cid, content);
         return { ok: true, text: '記下了：「' + content + '」', structured: { id: m.id, content: m.content } };
@@ -942,12 +968,20 @@
   var QK = ['query', 'q', 'text', 'search', 'keyword', 'keywords', 'question', 'prompt', 'input'];
   var CK = ['content', 'text', 'memory', 'messages', 'message', 'data', 'input', 'note'];
   var UK = ['user_id', 'userId', 'agent_id', 'agentId', 'namespace', 'collection', 'tag', 'tags', 'session_id'];
+  function memorySpace(cid){
+    var user=owner(), scope=window.YWIdn?.scope||'';
+    if(!user||!cid||stopped())throw Error('缺少帳號或角色');
+    // Keep the original namespace for ordinary UUID account IDs. Encode
+    // separators and include the identity for accounts with subprofiles.
+    function part(v){return encodeURIComponent(String(v)).replaceAll('_','%5F');}
+    return 'warmth_'+part(user)+(scope?'_'+part(scope):'')+'_'+part(cid);
+  }
   function argsFill(t, kind, value, cid) {
     var sc = (t && t.schema) || {}, pr = (sc.properties && typeof sc.properties === 'object') ? sc.properties : {}, req = Array.isArray(sc.required) ? sc.required : [], out = {};
     var keys = Object.keys(pr), main = (kind === 'add' ? CK : QK).filter(function (k) { return k in pr; })[0];
     if (!main) main = req.filter(function (k) { return !pr[k] || !pr[k].type || pr[k].type === 'string'; })[0] || keys[0] || (kind === 'add' ? 'content' : 'query');
     out[main] = main === 'messages' ? [{ role: 'user', content: value }] : (pr[main] && pr[main].type === 'array') ? [value] : value;
-    UK.forEach(function (k) { if (k in pr && !(k in out)) out[k] = (pr[k] && pr[k].type === 'array') ? ['warmth_' + owner() + '_' + cid] : 'warmth_' + owner() + '_' + cid; });
+    UK.forEach(function (k) { if (k in pr && !(k in out)) out[k] = (pr[k] && pr[k].type === 'array') ? [memorySpace(cid)] : memorySpace(cid); });
     if (kind !== 'add') ['limit', 'top_k', 'topK', 'k', 'n'].forEach(function (k) { if (k in pr && !(k in out)) out[k] = 5; });
     return out;
   }
@@ -960,29 +994,35 @@
     else if (txt) txt.split(/\n+/).forEach(function (l) { l = l.replace(/^\s*(?:[-*・•]|\d+[.、)])\s*/, '').trim(); if (l.length > 1) out.push(l); });
     return out.map(function (s) { return s.replace(/\s+/g, ' ').slice(0, 160); }).filter(function (s, i, a) { return s && a.indexOf(s) === i; }).slice(0, 6);
   }
-  function memSearchExt(cid, query) {
-    var list = chatOn(cid)&&memOn()?memSources().slice(0,4):[];
+  function memSearchExt(cid, query, options) {
+    var list = chatOn(cid)&&memOn()?memSources().filter(function(s){
+      return !options?.ids||options.ids.includes(s.id);
+    }).slice(0,4):[];
     return Promise.all(list.map(function (s) {
       var t = memTool(s, 'search');
       if (!t) return { sid: s.id, sname: s.name || 'MCP', hits: [], err: '找不到搜尋類的工具' };
       var grant=roleGate(cid,s.id,t);
-      if(!['search','read'].includes(t.need)||!gate(t.need).ok||!grant.ok||grant.level!==4||grant.confirm||!hasNamespace(t))return {sid:s.id,sname:s.name,hits:[],err:'需要角色 L4 唯讀授權與獨立命名空間'};
-      return callVia(s, t.name, argsFill(t, 'search', query, cid), { ms: 12000 }).then(function (r) {
+      if(!['search','read'].includes(t.need)||!gate(t.need).ok||!grant.ok||grant.level!==4||grant.confirm||!hasNamespace(t,'search'))return {sid:s.id,sname:s.name,hits:[],err:'需要角色 L4 唯讀授權與獨立命名空間'};
+      return callVia(s, t.name, argsFill(t, 'search', query, cid), { ms: 12000, signal:options?.signal }).then(function (r) {
         log({ kind: 'call', sid: s.id, tool: t.name, need: 'read', ok: r.ok, note: '記憶來源：' + hitsOf(r).length + ' 條' });
         return { sid: s.id, sname: s.name || 'MCP', hits: r.ok ? hitsOf(r) : [], err: r.ok ? '' : String(r.text || '').slice(0, 80) };
       }, function (e) { return { sid: s.id, sname: s.name || 'MCP', hits: [], err: (e && e.message) || '連不上' }; });
     }));
   }
-  function hasNamespace(t){return UK.some(function(k){return Object.hasOwn(props(t),k);});}
+  function hasNamespace(t,kind){
+    var fields=props(t);
+    return UK.some(function(k){return k!=='tag' && k!=='tags' && Object.hasOwn(fields,k);}) &&
+      (kind==='add'?CK:QK).some(function(k){return Object.hasOwn(fields,k);});
+  }
   function mirror(cid, content) {
     if(!chatOn(cid)||!memOn())return;
     servers().filter(function (s) { return s.on && !s.err && s.memSrc && s.memWrite; }).forEach(function (s) {
-      var t = memTool(s, 'add'); if (!t||s.err||!hasNamespace(t)) return;
+      var t = memTool(s, 'add'); if (!t||s.err||!hasNamespace(t,'add')) return;
       var grant=roleGate(cid,s.id,t);
       if(!gate(t.need).ok||!grant.ok||grant.confirm||grant.level!==4||!['plan','cart'].includes(t.need)) return;
       callVia(s, t.name, argsFill(t, 'add', content, cid), { ms: 12000 }).then(function (r) {
         log({ kind: 'call', sid: s.id, tool: t.name, need: 'cart', ok: r.ok, note: '同步寫入記憶來源' });
-      }, function (e) { log({ kind: 'call', sid: s.id, tool: t.name, need: 'cart', ok: false, note: '同步寫入失敗：' + ((e && e.message) || '') }); });
+      }, function (e) { log({ kind: 'call', sid: s.id, tool: t.name, need: 'cart', ok: false, note: '同步寫入失敗' }); });
     });
   }
   var MEM = {
@@ -1001,7 +1041,7 @@
     tasks: tasks, task: task, upTask: upTask, clearTasks: clearTasks,
     log: log, logs: logs, clearLogs: clearLogs,
     role: { LEVELS: LV, DEL: DEL, level: level, setLevel: setLevel, gate: roleGate, sensitive: sensitive, maxLv: maxLv, roles: roles },
-    chatOn: chatOn, setChatOn: setChatOn, stopped:stopped, stop:stop, routingState:routingState, owner:owner,
+    chatOn: chatOn, setChatOn: setChatOn, stopped:stopped, stop:stop, routingState:routingState, owner:owner,keyFor:keyFor,
     MEM: MEM
   };
 })();
