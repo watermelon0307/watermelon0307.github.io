@@ -333,6 +333,10 @@ async function run(BR) {
         contains(r.likes[0],id+' 喜好');
         contains(YWHubData.fanAge(c.rid,c.age,c.ageNote) || '本篇歲數待核對',id+' 年齡');
         if(c.workType==='game' && r.showcase.profile?.length)contains('遊戲人物資料',id+' 遊戲出處');
+        if(c.edition){
+          contains(c.edition,id+' 遊戲版本');
+          if(!r.district || active().textContent.includes(r.district))errors.push(id+' 時點出現在地區');
+        }
         for(const [label,value] of r.showcase.profile||[])contains(value,id+' '+label);
         if(r.birthday)contains(r.birthday.split('-').map(Number).join(' 月 ')+' 日',id+' 生日');
         if(r.showcase.pendingAvatar){
@@ -373,11 +377,33 @@ async function run(BR) {
         if(dialogues && (active().querySelectorAll('.hb-dialogue').length!==3 || !active().textContent.includes(r.showcase.dialogue[2][1])))errors.push(id+' 對話');
         tab('plot');
         if(active().textContent.includes('二創短篇') || active().querySelector('[data-v="story"]'))errors.push(id+' 短篇入口殘留');
+        if(c.edition){
+          const section=label=>[...active().querySelectorAll('h3')].find(el=>el.textContent===label)?.parentElement;
+          const same=section(c.edition+' 同版角色'),other=section('系列其他版本');
+          const peers=ids.filter(x=>x!==id && S.byId[x].edition===c.edition);
+          const rest=ids.filter(x=>S.byId[x].edition!==c.edition);
+          const valid=(box,list,version)=>{
+            const cards=[...box.querySelectorAll('.hb-mini')];
+            return cards.length===list.length && list.every(x=>cards.some(b=>b.dataset.id===x &&
+              (!version || b.querySelector('.t small')?.textContent===S.byId[x].edition)));
+          };
+          if(!same || !valid(same,peers,false) || (!peers.length && !same.textContent.includes('只收錄')))errors.push(id+' 同版角色');
+          if(rest.length && (!other || !valid(other,rest,true)))errors.push(id+' 系列其他版本');
+        }
         tab('story');
         const control=active().querySelector('[data-a="spoil"][data-v="bg"]');
         if(!control.closest('.hb-spoil').classList.contains('on'))errors.push(id+' 預設劇透');
+        if(c.edition && (active().querySelector('a') || active().textContent.includes(r.district) ||
+            active().textContent.includes(r.background) || control.getBoundingClientRect().height<44))errors.push(id+' 時點或連結提前顯示');
         control.click();
         contains(c.background,id+' 原作背景');
+        if(c.edition){
+          contains('遊戲背景 · '+c.edition,id+' 版本標頭');
+          contains(r.district,id+' 遊戲時點');
+          const url=active().querySelector('a.hb-game-read')?.getAttribute('href');
+          if(url!=='../roles/?work='+key+'&type=game&edition='+c.edition+'&read=story#'+c.rid)errors.push(id+' 原作背景網址');
+          if(active().textContent.includes(r.opening) || active().textContent.includes(r.showcase.selfIntro))errors.push(id+' 示範台詞混入');
+        }
         if(active().querySelector('[data-v="bg"]').closest('.hb-spoil').classList.contains('on'))errors.push(id+' 解鎖');
         if(r.showcase.chapter || active().querySelector('[data-v="chapter"]'))errors.push(id+' 短篇殘留');
         if(active().scrollWidth>active().clientWidth+1)errors.push(id+' 溢出');
@@ -393,6 +419,23 @@ async function run(BR) {
     ok(ui.length===0,'手機角色頁喜好、標籤、同作連結、背景與對話',ui);
     await hf.evaluate(()=>{document.querySelector('[data-v="bg"]').closest('.hb-blk').scrollIntoView();});
     await shot(p,'roles-'+key);
+    const detailTabs=hf.locator('.hb-page .hb-dtabs');
+    const visibility=await detailTabs.evaluate(tabs=>{
+      const header=document.getElementById('hbphead').getBoundingClientRect();
+      const block=document.querySelector('[data-v="bg"]').closest('.hb-blk').getBoundingClientRect();
+      return tabs.getBoundingClientRect().top>=header.bottom-1 && block.top>=tabs.getBoundingClientRect().bottom-1;
+    });
+    ok(visibility,'資料頁抬頭、分頁與故事首行互不遮擋');
+    if(group.some(c=>c.showcase.edition)){
+      await hf.locator('#hbpscroll').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+      const plot=detailTabs.locator('[data-v=plot]');
+      await plot.click();
+      await shot(p,'versions-'+key);
+      ok(await plot.evaluate(el=>el===document.activeElement &&
+        Math.abs(el.closest('nav').getBoundingClientRect().top-document.getElementById('hbphead').getBoundingClientRect().bottom)<2 &&
+        el.closest('nav').getBoundingClientRect().bottom<=document.querySelector('[role="tabpanel"]').getBoundingClientRect().top+1),
+        '從長篇底部切換世界觀，焦點留在分頁，正文從頭顯示');
+    }
     if(spec.dialogues || spec.portraitSide || spec.portraitFocus)for(const c of group.filter(c=>c.avatar)){
       await hf.evaluate(id=>window.YWHub.openDetail(id),'off:'+c.id);
       const fg=hf.locator('.hb-page .hb-dcov .fg');
