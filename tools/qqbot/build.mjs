@@ -25,7 +25,7 @@ const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replace
 const opts=lib.roles.map(r=>'<option value="'+escape(r.id)+'">'+escape(r.name)+' · '+escape(r.title)+'</option>').join('');
 export const html=read('tools/qqbot/admin.html').replace('<!-- ROLE_OPTIONS -->',()=>opts);
 if(process.argv[1]?.endsWith('/build.mjs')&&process.argv[2]){
-  const files=['qqbot/commands','qqbot/library','qqbot/games','qqbot/world','tools/qqbot/profiles','tools/qqbot/menu','tools/qqbot/groups','tools/qqbot/chat','tools/qqbot/gateway','tools/qqbot/transport','tools/qqbot/foreground','tools/qqbot/background','tools/qqbot/bot'];
+  const files=['qqbot/commands','qqbot/library','qqbot/games','qqbot/world','tools/qqbot/profiles','tools/qqbot/panels','tools/qqbot/concierge','tools/qqbot/studio','tools/qqbot/arrival','tools/qqbot/menu','tools/qqbot/groups','tools/qqbot/chat','tools/qqbot/gateway','tools/qqbot/transport','tools/qqbot/foreground','tools/qqbot/background','tools/qqbot/bot'];
   const src=files.map(f=>read(f+'.mjs').replace(/^import .*?;\n/gm,'').replace(/^export /gm,'')).join('\n');
   writeFileSync(process.argv[2],src+'\nexport default start('+[html,{...lib,liveProfiles:true},{supabaseUrl,supabasePublishableKey}].map(v=>JSON.stringify(v)).join(',')+');\n');
   console.log('角色',lib.roles.length,'題目',Object.values(lib.banks).flat().length);

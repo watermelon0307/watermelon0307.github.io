@@ -1,4 +1,4 @@
-import {isQQEvent} from './groups.mjs';
+import {isQQEvent,angelIntents} from './groups.mjs';
 import {access,json,linkEnabled} from './gateway.mjs';
 
 export async function connectQQ(cfg){
@@ -58,7 +58,7 @@ export async function foreground(store,dispatch,env,ctx){
           const event=JSON.parse(typeof packet.data==='string'?packet.data:new TextDecoder().decode(packet.data));
           if(typeof event.s==='number')seq=event.s;
           if(event.op===10&&!heartbeat){
-            ws.send(JSON.stringify({op:2,d:{token:'QQBot '+token,intents:1<<25,shard:[0,1]}}));
+            ws.send(JSON.stringify({op:2,d:{token:'QQBot '+token,intents:angelIntents,shard:[0,1]}}));
             heartbeat=setInterval(async()=>{
               try{
                 const next=(await store.get('account')).value;
@@ -75,7 +75,7 @@ export async function foreground(store,dispatch,env,ctx){
             if(!current||current.hook!==cfg.hook||linkEnabled(env,current))return end('綁定已變更。');
             if(done)return;
             if(event.t==='C2C_MESSAGE_CREATE')status('收到一則私聊，正在處理…');
-            const accepted=await dispatch({event,cfg:current,store,env,ctx});
+            const accepted=await dispatch({event,cfg:current,store,env,ctx,callbacks:true});
             if(accepted!=null)status(accepted?'QQ 已接受回覆。':'QQ 尚未確認送達，請檢查機器人權限。');
           }
         }catch{end('本次閘道處理失敗，請稍後再試。')}

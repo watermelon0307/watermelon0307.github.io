@@ -47,7 +47,7 @@ export function play(s,e,lib,services={}){
   if(s.seen.some(m=>m[0]===id))return null;
   s.seen=s.seen.filter(m=>m[1]>now-12*3600000).slice(-999);
   s.seen.push([id,now]);
-  const cmd=parse(text,true);
+  const cmd=services.lookup?.(text)??parse(text,true);
   const {name:n,arg='',category}=cmd||{};
   const erase=n==='數據清除'||n==='解除綁定';
   if(!trusted&&!erase&&(pol.deny.includes(user)||(pol.allow.length&&!pol.allow.includes(user))))return null;
@@ -95,12 +95,19 @@ export function play(s,e,lib,services={}){
     if(!cmd)return '找不到這個指令。輸入 /菜單 或 /功能搜索 關鍵詞。';
     if(inGroup&&(privateOnly.includes(n)||category==='工具'))return '請在與機器人的私聊使用 /'+n+'。';
     if(admin.includes(n)&&(!trusted||!inGroup))return '僅限已授權的群組管理員。';
+    if(services.dispatch){
+      response.action={name:n,arg};
+      if(cmd.angel)return services.dispatch({s,p,e,n,arg,trusted,today,seed,lib,services,response});
+    }
     if(n==='聊天'&&Object.hasOwn(pol.keywords,'k:'+kind))return pol.keywords['k:'+kind];
     if(n==='菜單')return '餘溫 WARMTH · 24 個入口\n'+shortcuts.map(k=>'/'+k).join('　')+'\n/幫助 分類　/功能搜索 關鍵詞';
     if(n==='幫助'||n==='功能搜索')return directory(arg);
     if(n==='狀態')return '餘溫在線 · '+(services.ai?'已配置文字模型':'基礎模式')+' · '+lib.roles.length+' 位角色 · '+Object.keys(lib.banks).length+' 種語言';
     if(n==='簽到'){
       if(p.signed===today)return '今天已簽到，明天再來吧。';
+      const yesterday=dayKey(now-86400000);
+      p.streak=p.signed===yesterday?(p.streak||1)+1:1;
+      p.signLog=[...(p.signLog||[]),today].slice(-31);
       p.signed=today;p.days++;p.flowers+=3;
       return '簽到成功！獲得 3 朵花，已累計簽到 '+p.days+' 天。';
     }
