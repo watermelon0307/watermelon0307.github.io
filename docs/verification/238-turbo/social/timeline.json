@@ -1,0 +1,180 @@
+{
+  "baseline": "f8a351671f176a35372107e25fe2267ad63c5745",
+  "checks": "Node 24.22.3, Chromium 156, loopback SQLite. A second Chromium run confirmed the same candidate results. No live accounts or external services.",
+  "files": {
+    "os/bridge.js": "daf9dfa03f6326d2fa62c319c77954c2cf8f13e3694302a0e479ddc54cc9359a",
+    "os/alts-moments.js": "3c956b8dc1535ade96d844710011009f96e202c9cbfd26a324f7a05bb337828c",
+    "os/moments-live.js": "2431e3c30e4991fb2e71be35a4eec7d0670d224014f38659e4bfeb23a2cee445",
+    "os/char-alts.js": "c7b59630ccd4858f3282ee0a9c8726f135fbe035b7b041ca74db766d7fa79d5e",
+    "os/Moments.dc.html": "641306543fcbd90626469269b4b9e73d95a21b2f8812b2ce6385e18329c1c10e",
+    "warmth-os.js": "c3924512db1840a78da90aa86ef1e484412c70335ccdf991a4c16f87dcf6e4bb",
+    "index.app.js": "fb3a2c349d8fa1a55c5902cd08f8af6b4dff9cf61541ef4ad70bb81a106d15e9",
+    "tools/perf-test/motion.e2e.mjs": "584964e7818011fb0af2f33844884937a6122516bdd6fdfa8fe72dccd309400c",
+    "tools/moments-test/lifecycle.e2e.mjs": "e2d63cadc56d343a68f44896d9aa3190cd22251d6105a3231f05cc30728642f4"
+  },
+  "before": {
+    "hidden": {
+      "characters": 3,
+      "feed": 3,
+      "queue": 3
+    },
+    "dirty": {
+      "characters": 3,
+      "feed": 3,
+      "queue": 3
+    },
+    "visible": {
+      "characters": 0,
+      "feed": 0,
+      "queue": 1
+    },
+    "fresh": false,
+    "late": {
+      "aborted": false,
+      "calls": 4
+    },
+    "notifications": [],
+    "delivery": {
+      "schedule": {
+        "pending": 1,
+        "posts": 0,
+        "public": 0
+      },
+      "full": {
+        "pending": 1,
+        "logged": 0,
+        "posts": 0,
+        "stored": 0
+      },
+      "retry": {
+        "pending": 1,
+        "logged": 0,
+        "posts": 0,
+        "stored": 0
+      },
+      "replay": {
+        "pending": 1,
+        "logged": 0,
+        "posts": 0,
+        "stored": 0
+      },
+      "backlog": {
+        "pending": 56,
+        "unique": 0,
+        "posts": 0,
+        "ordered": true,
+        "logged": 0
+      }
+    },
+    "errors": []
+  },
+  "after": {
+    "hidden": {
+      "characters": 0,
+      "feed": 0,
+      "queue": 0
+    },
+    "dirty": {
+      "characters": 0,
+      "feed": 0,
+      "queue": 0
+    },
+    "visible": {
+      "characters": 1,
+      "feed": 1,
+      "queue": 1
+    },
+    "fresh": true,
+    "late": {
+      "aborted": true,
+      "calls": 1
+    },
+    "notifications": [],
+    "delivery": {
+      "schedule": {
+        "pending": 0,
+        "posts": 1,
+        "public": 0
+      },
+      "full": {
+        "pending": 1,
+        "logged": 0,
+        "posts": 0,
+        "stored": 0
+      },
+      "retry": {
+        "pending": 0,
+        "logged": 1,
+        "posts": 1,
+        "stored": 1
+      },
+      "replay": {
+        "pending": 0,
+        "logged": 1,
+        "posts": 1,
+        "stored": 1
+      },
+      "backlog": {
+        "pending": 0,
+        "unique": 55,
+        "posts": 55,
+        "ordered": true,
+        "logged": 16
+      }
+    },
+    "errors": []
+  },
+  "nodeExit": {
+    "tasks.test.mjs": 0,
+    "runtime.test.mjs": 0,
+    "weather.test.mjs": 0,
+    "home-ready.test.mjs": 0,
+    "theme-documents.test.mjs": 0,
+    "bottle-store.test.mjs": 0,
+    "account-storage.test.mjs": 0,
+    "diagnostics.test.mjs": 0,
+    "offline.test.mjs": 0,
+    "world.test.mjs": 0,
+    "world-hits.test.mjs": 0,
+    "group-turns.test.mjs": 0,
+    "group-memory.test.mjs": 0,
+    "chat-quality.test.mjs": 0,
+    "branch-rows.test.mjs": 0,
+    "cycle.test.mjs": 0,
+    "library-release.test.mjs": 0,
+    "publication.test.mjs": 0,
+    "chat-queue.test.mjs": 0,
+    "cloud-save.test.mjs": 0,
+    "summary.test.mjs": 0,
+    "transfer.test.mjs": 0,
+    "portrayals.test.mjs": 0,
+    "engine.test.mjs": 0,
+    "order.test.mjs": 0,
+    "l2d-emotion.test.js": 0,
+    "yw-stage-drivers.test.js": 0,
+    "resources.test.mjs": 0,
+    "restore-login.test.mjs": 0,
+    "settlement.test.mjs": 0,
+    "yw-relay.test.mjs": 0
+  },
+  "browserExit": {
+    "lifecycle.e2e.mjs": 0,
+    "moments.e2e.mjs": 0,
+    "catalog-startup.e2e.mjs": 0,
+    "chat-themes.e2e.mjs": 0,
+    "fluid.e2e.mjs": 0,
+    "desktop-themes.e2e.mjs": 0,
+    "motion.e2e.mjs": 0,
+    "events.e2e.mjs": 0,
+    "archive.e2e.mjs": 0,
+    "forum-menu.e2e.mjs": 0,
+    "studio-lifecycle.e2e.mjs": 0,
+    "hidden.e2e.mjs": 0,
+    "theme-recovery.e2e.mjs": 0,
+    "windows.e2e.mjs": 0,
+    "account-storage.e2e.mjs": 0,
+    "writer-handover.e2e.mjs": 0,
+    "restore.e2e.mjs": 0,
+    "session.e2e.mjs": 0
+  }
+}

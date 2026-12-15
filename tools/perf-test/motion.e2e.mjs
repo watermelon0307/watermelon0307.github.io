@@ -33,6 +33,9 @@ try {
     localStorage.setItem('yowen_session',JSON.stringify({id:'u_test',login:'tester',nick:'測試'}));
     sessionStorage.setItem('warmth.intro.session','1');
 
+    // Assert explicit transition choices. Balanced mode may legitimately
+    // select a 155ms fade on a busy software renderer (covered by fluid.e2e).
+    localStorage.setItem('warmth.fluid.v1',JSON.stringify({mode:'ultra'}));
     Object.defineProperty(navigator,'deviceMemory',{value:8});
     Object.defineProperty(navigator,'connection',{value:null});
   });

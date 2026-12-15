@@ -15,6 +15,9 @@
     inst.__alts = true;
     var GAP = [10, 5, 2.5], busy = false, lastGen = 0, backoff = 0;
 
+    var active = false, names = new Map(), owner = W.draftOwner();
+    function sameOwner() { return W.isCurrentProfile() && W.draftOwner() === owner; }
+    function automatic() { return active && sameOwner() && inst.state.data.cfg?.bg !== false; }
     function on(a) { return a && a.where && a.where.moments !== false; }
     function flash(t) { try { inst.flash(t); } catch (e) { W.toast && W.toast(t); } }
     function aiErr(e) { backoff = Date.now() + 30 * 60000; return e; }
@@ -23,7 +26,7 @@
     function reg() {
       var alts = A.all(), keys = {};
       alts.forEach(function (a) {
-        var f = A.face(a), k = A.key(a), c = A.charOf(a.cid);
+        var f = A.face(a), k = A.key(a), c = names.get(a.cid) || A.charOf(a.cid);
         keys[k] = 1;
         inst.WHO[k] = { who: a.nick, mark: f.mark, color: f.bg, ink: f.ink, job: a.caught ? '是「' + ((c && c.name) || a.cname || 'TA') + '」的小號' : '網友', tag: a.bio || '' };
       });
@@ -56,9 +59,30 @@
       return p;
     }
     function drain() {
-      var q = A.takeQueue();
-      q.forEach(function (x) { var a = A.get(x.alt); if (a && x.text) insert(a, x.text, Math.min(Date.now(), x.at || Date.now())); });
-      if (q.length) reg();
+      if (!active || !sameOwner()) return;
+      var done = A.takeQueue(function (batch) {
+        var data = inst.state.data, seq = data.seq || 0, add = [];
+        var seen = new Set(data.posts.map(function (p) { return p.altQueueId; }));
+        var alts = new Map(A.all().map(function (a) { return [a.id, a]; }));
+        batch.forEach(function (item) {
+          var a = alts.get(item.alt);
+          if (!a || seen.has(item.id)) return;
+          var id = inst.nid();
+          seq = Math.max(seq,id);
+          seen.add(item.id);
+          add.push({id:id, by:A.key(a), altQueueId:item.id, at:Math.min(Date.now(),item.at || Date.now()),
+            t:'text', text:item.text, imgs:[], auto:true, likes:[], comments:[], hide:[], seen:[]});
+        });
+        if (!add.length) return true;
+        var posts = inst.retainFeed(add.reverse().concat(data.posts), data, 160);
+        return inst.storeMoments(Object.assign({}, data, {seq:seq, posts:posts}));
+      });
+      // A large backlog should finish without requiring another page visit.
+      // A failed write returns no receipts and waits for the next user retry.
+      if (done.length === 50) {
+        clearTimeout(nextBatch);
+        nextBatch = setTimeout(drain, 100);
+      }
     }
     function lastAt(a) { var l = (a.log || []).filter(function (x) { return x.k === 'moments'; })[0]; return l ? l.at : 0; }
     function dueAlt() {
@@ -71,23 +95,29 @@
       return c.length ? c[Math.floor(Math.random() * c.length)] : null;
     }
     function tick() {
+      if (!active || !sameOwner()) return;
       drain();
-      if (busy || document.hidden || Date.now() < backoff || Date.now() - lastGen < 3 * 60000) return;
+      if (!automatic() || busy || document.hidden || Date.now() < backoff || Date.now() - lastGen < 3 * 60000) return;
       var a = dueAlt();
       if (!a) { if (Math.random() < 0.12) visit(); return; }
       busy = true; lastGen = Date.now();
-      A.loadChars().then(function () { return A.writePost(a); }).then(function (t) {
+      A.loadChars().then(function () {
+        var next = automatic() && A.get(a.id);
+        if (on(next)) return A.writePost(next);
+      }).then(function (t) {
         busy = false;
-        if (A.get(a.id)) insert(A.get(a.id), t);
+        var next = t && sameOwner() && A.get(a.id);
+        if (next) insert(next, t);
       }, function (e) { busy = false; aiErr(e); });
     }
 
     // ---------- 小號看你的動態：偶爾按讚、偶爾留言 ----------
     function mine(p) { return p && p.by === 'me' && p.vis !== 2 && (p.hide || []).indexOf('me') < 0; }
     function comment(a, p, delay) {
+      if (!automatic() || !on(A.get(a.id))) return;
       var k = A.key(a);
       A.writeComment(a, p.text || '（一則有照片的動態）').then(function (t) {
-        if (!inst.post(p.id)) return;
+        if (!sameOwner() || !A.get(a.id) || !inst.post(p.id)) return;
         inst.say(p.id, k, t, null, true, delay || 1400);
         A.log(a.id, 'cmt', t);
       }, aiErr);
@@ -103,13 +133,14 @@
     if (typeof origReact === 'function') {
       inst.reactToMine = function (p) {
         var r = origReact.apply(this, arguments);
+        if (!automatic()) return r;
         try {
           var alts = A.all().filter(on).sort(function () { return Math.random() - 0.5; });
           if (!mine(p) || !alts.length) return r;
           var talk = Date.now() >= backoff && Math.random() < 0.45 ? alts[0] : null;   // 最多一個小號留言
           alts.forEach(function (a, i) {
             var k = A.key(a), wait = 6000 + Math.random() * 20000 + i * 4000;
-            if (a === talk || Math.random() < 0.35) setTimeout(function () { if (inst.post(p.id)) inst.react(p.id, k, '', null, true); }, wait);
+            if (a === talk || Math.random() < 0.35) setTimeout(function () { if (automatic() && on(A.get(a.id)) && inst.post(p.id)) inst.react(p.id, k, '', null, true); }, wait);
             if (a === talk) setTimeout(function () { comment(a, p, 1600); }, wait + 2500);
           });
         } catch (e) { /* 略過 */ }
@@ -130,7 +161,7 @@
         if (post.hide.indexOf(back) >= 0 || s.data.muted[back]) return;
         var own = post.by === back;
         A.writeComment(a, post.text || '', text, own).then(function (t) {
-          if (!inst.post(r.id)) return;
+          if (!sameOwner() || !A.get(a.id) || !inst.post(r.id)) return;
           inst.say(r.id, back, t, 'me', true, 900);
           A.log(a.id, 'cmt', t);
         }, function (e) { aiErr(e); });
@@ -157,13 +188,40 @@
       sec.appendChild(b);
     }
 
-    reg();
-    A.loadChars().then(reg, function () { /* 不在外殼裡：用快取的角色名字 */ });
-    window.addEventListener('storage', function (e) { if (e.key && e.key.indexOf(A.KEY) >= 0) setTimeout(function () { reg(); drain(); }, 60); });
-    document.addEventListener('wos:shown', function () { setTimeout(function () { reg(); tick(); }, 200); });
-    var root = document.querySelector('[data-wos-root]') || document.body, ct = 0;
-    new MutationObserver(function () { clearTimeout(ct); ct = setTimeout(chip, 150); }).observe(root, { childList: true, subtree: true });
-    setTimeout(tick, 8000);
-    setInterval(tick, 60000);
+    // Use the list already fetched by the feed. An idle, preloaded timeline
+    // must not claim a pending post before anyone has opened it.
+    inst.__updateAltNames = function (list) {
+      names = new Map(list.map(function (c) { return [c.id, {name:c.name}]; }));
+      if (active && A.all().some(function (a) { return a.caught; })) reg();
+    };
+    var root = document.querySelector('[data-wos-root]') || document.body;
+    var ct, first, periodic, update, nextBatch;
+    var observer = new MutationObserver(function () {
+      clearTimeout(ct);
+      if (active) ct = setTimeout(chip, 150);
+    });
+    function storage(e) {
+      if (!e.key || e.key.indexOf(A.KEY) < 0) return;
+      clearTimeout(update);
+      update = setTimeout(function () {
+        if (active && sameOwner()) { drain(); reg(); }
+      }, 60);
+    }
+    W.onVisibility(function (visible) {
+      active = visible;
+      if (!visible) {
+        clearTimeout(ct); clearTimeout(update); clearTimeout(nextBatch); clearTimeout(first); clearInterval(periodic);
+        observer.disconnect();
+        window.removeEventListener('storage', storage);
+        return;
+      }
+      window.addEventListener('storage', storage);
+      observer.observe(root, {childList:true,subtree:true});
+      drain();
+      reg();
+      chip();
+      first = setTimeout(tick, 8000);
+      periodic = setInterval(tick, 60000);
+    });
   });
 })();

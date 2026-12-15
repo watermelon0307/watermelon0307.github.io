@@ -44497,7 +44497,8 @@ function zUA(e) {
       try { book = ywCardBook(E.cardBook, E.name.trim()); }
       catch { return c.json({ error: "世界書格式有誤或超過一萬條，請檢查或取消匯入世界書" }, 400); }
     }
-    return A.db.tx(() => {
+    let createdId;
+    const created = A.db.tx(() => {
       const f = H1(A, { name: E.name.trim(), kind: E.kind === "memorial" ? "memorial" : "custom", avatar: E.avatar ?? null, data: E.data });
       if (book) {
         const studio = A.db.getSetting("world.studio", { revision: 0, books: [], budget: 2048 });
@@ -44507,8 +44508,13 @@ function zUA(e) {
         if (JSON.stringify(studio).length > 8000000) throw Error("世界書容量不足");
         A.db.setSetting("world.studio", studio);
       }
+      createdId = f.id;
       return c.json({ character: f, conversationId: Rt(A, f.id).id, bookCount: book?.entries.length });
     });
+    // Other open windows may already show the roster. Announce only after
+    // both the character and its optional world book have been committed.
+    A.bus.publish({ type: "refresh", scope: "characters", createdId });
+    return created;
   }), i.get("/api/characters/:id", (c) => {
     const E = zA(A.db, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);

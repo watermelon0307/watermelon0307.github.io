@@ -1630,14 +1630,41 @@ class Component extends DCLogic {
     this._tok = this.lsGet('warmth.tokens'); this._sv = this.lsGet('warmth.neon.save'); this._cz = this.lsGet('warmth.neon.citizen');
     this._seq = this.state.data.seq || 50;
     this.scheduleExpiry();
-    this._onVisible = () => { if (!document.hidden) this.refreshStoryViews(); };
-    document.addEventListener('visibilitychange', this._onVisible);
-    this._clk = setInterval(() => this.clock(), 5000);
-    this._eng = setInterval(() => this.tick(), 30000);
-    this.later(14000, () => this.tick(true));
+    this._unbindClock = window.WOS.bindHost(() => {
+      this._attached = true;
+      this.syncClocks();
+      return () => { this._attached = false; this.syncClocks(); };
+    });
+    this._stopClock = window.WOS.onOwnerChange(() => {
+      this._oldOwner = true;
+      this.syncClocks();
+    });
+    this._offVisibility = window.WOS.onVisibility(visible => {
+      const wasHidden = this._visible === false;
+      this._visible = visible;
+      if (visible && !this._visited) {
+        this._visited = true;
+        this.later(14000, () => { if (this._eng) this.tick(true); });
+      }
+      this.syncClocks();
+      if (visible && wasHidden) this.refreshStoryViews();
+    });
   }
   componentDidUpdate() {
     if (this._expiryPosts !== this.state.data.posts) this.scheduleExpiry();
+    this.syncClocks();
+  }
+  syncClocks() {
+    // Scheduled posts keep their deadline when the screen is covered.
+    // Preloading a hidden document alone must not start social activity.
+    const d = this.state.data;
+    const allowed = this._attached && !this._oldOwner && !this.menuUnmounted;
+    if (allowed && (this._visible || d.sched?.length)) {
+      if (!this._clk) this._clk = setInterval(() => this.clock(), 5000);
+    } else { clearInterval(this._clk); this._clk = 0; }
+    if (allowed && this._visited && d.cfg.bg) {
+      if (!this._eng) this._eng = setInterval(() => this.tick(), 30000);
+    } else { clearInterval(this._eng); this._eng = 0; }
   }
   scheduleExpiry() {
     clearTimeout(this._expiryTimer);
@@ -1660,7 +1687,7 @@ class Component extends DCLogic {
     this.setState(patch);
     this.scheduleExpiry();
   }
-  componentWillUnmount() { this.menuUnmounted = true; if (this.unregisterMoment) this.unregisterMoment(); clearTimeout(this._expiryTimer); document.removeEventListener('visibilitychange', this._onVisible); clearInterval(this._clk); clearInterval(this._eng); clearInterval(this._pl); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); this.stopSynth(); }
+  componentWillUnmount() { this.menuUnmounted = true; if (this.unregisterMoment) this.unregisterMoment(); clearTimeout(this._expiryTimer); this._offVisibility?.(); this._stopClock?.(); this._unbindClock?.(); clearInterval(this._pl); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); this.stopSynth(); }
   rel(at) {
     const m = Math.floor(Math.max(0, this.state.now - at) / 60000);
     if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前';
@@ -1675,7 +1702,7 @@ class Component extends DCLogic {
   // ---------- clock ----------
   clock() {
     const s = this.state, d = s.data, now = Date.now();
-    if (now - s.now > 25000) this.setState({ now });
+    if (this._visible && now - s.now > 25000) this.setState({ now });
     const due = (d.sched || []).filter((x) => x.at <= now);
     if (due.length) {
       const job = due[0];
@@ -1990,10 +2017,13 @@ class Component extends DCLogic {
   }
   storeMoments(next, previous, post) {
     try {
+      if (this._oldOwner || this._attached === false || !window.WOS.isCurrentProfile()) throw new Error('帳號已變更，請重新開啟朋友圈');
       const storage = this.ls(), key = 'warmth.moments';
       const write = () => storage.setItem(key, JSON.stringify(next));
       if ((previous || post) && window.WOS?.live) {
-        window.parent.YWMomentsFeed.commit(previous, post, () => {
+        // When opened from chat, parent is the chat document. Both entry
+        // points share the shell's local transaction and audience rules.
+        window.top.YWMomentsFeed.commit(previous, post, () => {
           const old = storage.getItem(key);
           write();
           return () => { if (old == null) storage.removeItem(key); else storage.setItem(key, old); };
@@ -2399,15 +2429,18 @@ class Component extends DCLogic {
 <script>
 /* 星光閃爍（見 .fx-stars .fxl）：離散 24 階，只寫在星空那一層；App 收到背景、被蓋住、分頁隱藏、流暢優先或減少動態時不動 */
 (function () {
-  var N = 24, k = 0, de = document.documentElement;
-  setInterval(function () {
-    if (document.hidden || /\bwos-(parked|covered)\b/.test(de.className)) return;
+  var N = 24, k = 0, interval;
+  function twinkle() {
     var els = document.querySelectorAll('.MM.fx-stars:not(.low):not(.rm) .fxl');
     if (!els.length) return;
     k = (k + 1) % N;
     var v = (0.6 + 0.25 * Math.cos(2 * Math.PI * k / N)).toFixed(3);
     for (var i = 0; i < els.length; i++) els[i].style.setProperty('--mm-tw', v);
-  }, 175);
+  }
+  window.WOS.onVisibility(function (visible) {
+    clearInterval(interval);
+    if (visible) interval = setInterval(twinkle, 175);
+  });
 })();
 </script>
 

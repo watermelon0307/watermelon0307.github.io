@@ -282,6 +282,37 @@
   function pauseEffects() {
     if (!trackMotion) HTML.classList.toggle('wos-pause-all', gated());
   }
+  // A nested page can receive wos:shown while it is still behind its parent.
+  // Publish only real visibility changes. bindHost pairs eviction, pagehide
+  // and a possible bfcache restore with the same owner.
+  function onVisibility(change) {
+    const owner=draftOwner();
+    const events=['visibilitychange','wos:shown','wos:hidden','wos:covered','wos:uncovered'];
+    let active;
+    function emit(next) {
+      if (active===next) return;
+      active=next;
+      change(next);
+    }
+    function update() {
+      emit(!detached && !gated() && !document.hidden && (!host || TOP.WarmthOS?.visible !== false) && currentDraftProfile() &&
+        draftOwner()===owner && (!NEST?.visible || NEST.visible()));
+    }
+    const stop=bindHost(()=>{
+      events.forEach(type=>document.addEventListener(type,update));
+      if (host) TOP.addEventListener('wos:shell-visible',update);
+      window.addEventListener('pageshow',update);
+      update();
+      return ()=>{
+        events.forEach(type=>document.removeEventListener(type,update));
+        if (host) TOP.removeEventListener('wos:shell-visible',update);
+        window.removeEventListener('pageshow',update);
+        emit(false);
+      };
+    });
+    const off=onOwnerChange(stop);
+    return ()=>{ off(); stop(); };
+  }
   function setCovered(v) {
     if (v === coveredNow) return;
     coveredNow = v;
@@ -1520,7 +1551,7 @@
 
   window.WOS = {
     pageFile:pageFile,
-    listenHost:listenHost, bindHost:bindHost, onOwnerChange:onOwnerChange,
+    listenHost:listenHost, bindHost:bindHost, onOwnerChange:onOwnerChange, onVisibility:onVisibility,
     // 送出前的寫入日誌。只保存可重新編輯的純文字，不記錄悄悄話、工具或付款參數。
     beginMessage: beginMessage,
     confirmMessage: confirmMessage,
@@ -1568,7 +1599,8 @@
     closeNested: function () { return closeNested(); },
     /** 給疊在裡面的畫面用：拿到「收起這一層」的控制 */
     nestHost: function (child) {
-      if (nest && nest.fr.contentWindow === child) return { parentPage: PAGE, close: closeNested, ready: nest.markReady };
+      if (nest && nest.fr.contentWindow === child) return { parentPage: PAGE, close: closeNested, ready: nest.markReady,
+        visible: function () { return !!(nest && nest.fr.contentWindow === child && nest.open && !gated() && !detached); } };
       for (var i = 0; i < embeds.length; i++) if (embeds[i].fr.contentWindow === child) return { parentPage: PAGE, close: embeds[i].close, ready: embeds[i].ready, embedded: true };
       return null;
     },

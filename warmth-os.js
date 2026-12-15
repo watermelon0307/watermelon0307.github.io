@@ -2403,6 +2403,7 @@
     layer.hidden = false;
     pill.hidden = true;
     visible = true;
+    if (!was) window.dispatchEvent(new Event("wos:shell-visible"));
     html.classList.add("wos-on");
     html.classList.remove("wos-legacy");
     if (!was && booted && !splash) frames(layer, [{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "scale(1)" }], 340, "cubic-bezier(.2,.85,.2,1)", {});
@@ -2425,6 +2426,7 @@
     build();
     const tok = ++layerTok, wasVisible = visible;
     visible = false;
+    if (wasVisible) window.dispatchEvent(new Event("wos:shell-visible"));
     html.classList.remove("wos-on");
     const done = () => { if (tok !== layerTok) return; layer.hidden = true; layer.style.opacity = ""; layer.style.transform = ""; };
     if (wasVisible && !reduced()) frames(layer, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.04)" }], 260, "cubic-bezier(.4,0,.8,.4)", { opacity: "0" }).then(done);

@@ -89,7 +89,31 @@
   function uncatch(id) { return edit(function (db) { db.alts.forEach(function (a) { if (a.id === id) a.caught = 0; }); Object.keys(db.pend).forEach(function (c) { if (db.pend[c] && db.pend[c].id === id) delete db.pend[c]; }); }); }
   function known(a) { return !!a && (!a.secret || !!a.caught); }   // 使用者知不知道這是誰的帳號
   function enqueue(id, text) { return edit(function (db) { db.queue.push({ id: newId(), alt: id, text: String(text || '').slice(0, 600), at: Date.now() }); }); }
-  function takeQueue() { var out = []; edit(function (db) { out = db.queue.slice(); db.queue = []; }); return out; }
+  function takeQueue(receive) {
+    var pending = load().queue;
+    if (!pending.length) return [];
+    // Keep the old no-argument API. A timeline can commit its batch first,
+    // then acknowledge only the entries it actually saved.
+    var batch = receive ? pending.filter(function (x) { return x && x.id && x.alt && x.text; }).slice(0, 50) : pending;
+    if (!batch.length || (receive && !receive(batch))) return [];
+    var accepted = new Set(batch.map(function (item) { return item.id; }));
+    return edit(function (db) {
+      var done = [];
+      db.queue = db.queue.filter(function (item) {
+        if (!item || !accepted.has(item.id)) return true;
+        done.push(item);
+        return false;
+      });
+      if (receive) done.forEach(function (item) {
+        var a = db.alts.find(function (alt) { return alt.id === item.alt; });
+        if (!a) return;
+        var recent = Array.isArray(a.log) ? a.log : [];
+        if (recent.some(function (row) { return row && row.queueId === item.id; })) return;
+        a.log = [{ k:'moments', queueId:item.id, t:String(item.text).slice(0,300), at:Date.now() }].concat(recent).slice(0,LOGN);
+      });
+      return done;
+    }) || [];
+  }
 
   // ---------- 頭像 ----------
   function hsl(h, s, l) { return 'hsl(' + Math.round(((h % 360) + 360) % 360) + ',' + s + '%,' + l + '%)'; }

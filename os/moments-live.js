@@ -21,7 +21,7 @@
   function lastChar(name) { var a = Array.from(String(name || '？')); return a[a.length - 1] || '？'; }
   function hashHue(str) { var h = 0; str = String(str || ''); for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h % 360; }
   function hsl(h, s, l) { return 'hsl(' + h + ' ' + s + '% ' + l + '%)'; }
-  function host() { try { return window.parent !== window ? window.parent.WarmthOS : null; } catch (e) { return null; } }
+  function host() { try { return window.top !== window ? window.top.WarmthOS : null; } catch (e) { return null; } }
 
   W.adapt('Moments', function (inst) {
     if (!W.live || !inst || !inst.WHO || !Array.isArray(inst.NPCS) || typeof inst.setData !== 'function' || inst.__live) return;
@@ -137,10 +137,21 @@
         return { by: by, to: to && to !== by ? to : null, text: String(c.content || '').slice(0, 500), sid: c.id, at: c.createdAt };
       }).filter(Boolean);
     }
-    var lastSync = 0;
+    var lastSync = 0, active = false, generation = 0, controller;
+    var reading = null, loading = null, refreshing = null;
+    function cancelReads() {
+      generation++;
+      if (controller) controller.abort();
+      controller = reading = loading = refreshing = null;
+    }
+    function current(id) { return active && generation === id && W.isCurrentProfile(); }
     function sync() {
-      return W.api('/api/feed').then(function (feed) {
-        if (!Array.isArray(feed)) return;
+      if (!active) return Promise.resolve(null);
+      if (reading) return reading;
+      var id = generation;
+      var job = W.api('/api/feed', {signal:controller?.signal}).then(function (feed) {
+        if (!current(id)) return null;
+        if (!Array.isArray(feed)) throw new Error('動態資料格式錯誤');
         var d = inst.state.data, bySrv = {}, add = [], upd = {}, notes = [], since = d.feedAt || 0, seen = d.srvGone || {};
         d.posts.forEach(function (p) { if (p.srv) bySrv[p.srv] = p; });
         feed.forEach(function (fp) {
@@ -192,7 +203,16 @@
           if (el && el.scrollTop > 260) inst.setState({ fresh: { by: add[0].by } });
         }
         return add.length + Object.keys(upd).length * 0.001;
-      }).then(function (n) { lastSync = Date.now(); return n || 0; }, function (e) { console.warn('[moments-live] feed', e); return 0; });
+      }).then(function (n) {
+        if (!current(id)) return null;
+        lastSync = Date.now();
+        return n || 0;
+      }, function (e) {
+        if (current(id)) console.warn('[moments-live] feed', e);
+        return null;
+      }).finally(function () { if (reading === job) reading = null; });
+      reading = job;
+      return job;
     }
 
     // ---------- 你的動作同步到後端 ----------
@@ -253,30 +273,48 @@
     var origRefresh = inst.refresh;
     inst.refresh = function () {
       // 下拉更新：先看後端有沒有角色新寫的，沒有才輪到設計稿內建角色的自主動態
-      sync().then(function (n) {
-        if (n >= 1 || n > 0) { inst.setState({ pull: 0 }); inst.flash(n >= 1 ? '有新動態' : '有新留言'); var el = document.getElementById('mfeed'); if (el) el.scrollTo({ top: 0, behavior: 'smooth' }); }
+      if (!active || refreshing) return refreshing;
+      var id = generation;
+      var job = (loading || sync()).then(function (n) {
+        if (!current(id)) return;
+        if (n == null) { inst.setState({ pull:0 }); inst.flash('暫時無法更新動態，請再試一次'); return; }
+        if (n > 0) { inst.setState({ pull: 0 }); inst.flash(n >= 1 ? '有新動態' : '有新留言'); var el = document.getElementById('mfeed'); if (el) el.scrollTo({ top: 0, behavior: 'smooth' }); }
         else origRefresh.call(inst);
-      });
+      }).finally(function () { if (refreshing === job) refreshing = null; });
+      refreshing = job;
+      return job;
     };
 
     // ---------- 載入、之後的更新 ----------
-    var t = null, generation = 0;
-    function later() { clearTimeout(t); t = setTimeout(function () { load(); }, 600); }
+    var t = null, iv = null;
+    function later() {
+      clearTimeout(t);
+      if (active) t = setTimeout(load, 600);
+    }
     function load() {
-      var current = ++generation;
-      return W.api('/api/characters').then(function (list) {
-        if (current !== generation || !Array.isArray(list)) return;
+      if (!active) return;
+      cancelReads();
+      var id = generation;
+      controller = new AbortController();
+      var job = W.api('/api/characters', {signal:controller.signal}).then(function (list) {
+        if (!current(id)) return null;
+        if (!Array.isArray(list)) throw new Error('角色資料格式錯誤');
         applyChars(list); loaded = true;
+        inst.__updateAltNames?.(list);
         return sync();
       }).catch(function (e) {
-        console.warn('[moments-live] characters', e);
-        // 拿不到名單：至少別讓畫面空著不動，示範好友也不放回來
-        if (!loaded) inst.setState({});
-      });
+        if (current(id)) {
+          console.warn('[moments-live] characters', e);
+          if (!loaded) inst.setState({});
+        }
+        return null;
+      }).finally(function () { if (loading === job) loading = null; });
+      loading = job;
+      return job;
     }
     function characterGone(event) {
       var id = event.detail && event.detail.id, key = keyOf[id];
-      generation++;
+      cancelReads();
       if (key && loaded) {
         delete keyOf[id]; delete idOf[key]; delete real[key]; delete custom[key]; delete base[key];
         inst.NPCS = inst.NPCS.filter(function (k) { return k !== key; });
@@ -284,20 +322,30 @@
       }
       later();
     }
-    var shell = host() ? window.parent : null;
-    if (shell) shell.addEventListener('yw-char-gone', characterGone);
-    load();
+    // Character removal is immediate even for a parked document. Listen
+    // on the top-level shell, including when the feed is nested inside chat.
+    W.listenHost('yw-char-gone', characterGone);
     W.on(function (ev) {
-      if (!ev) return;
-      if (ev.type === 'feed') later();
-      else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'characters')) later();
+      if (!ev || !active) return;
+      // An asynchronous notification can arrive after a reveal has already
+      // observed that insert. Edits/deletions still invalidate the roster.
+      if (ev.type === 'refresh' && ev.scope === 'characters' && ev.createdId && keyOf[ev.createdId]) return;
+      if (ev.type === 'feed' || (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'characters'))) later();
     });
-    var iv = setInterval(function () { if (document.visibilityState === 'visible' && Date.now() - lastSync > 90000) sync(); }, 30000);
-    window.addEventListener('pagehide', function (event) {
-      if (event.persisted) return;
-      clearInterval(iv); clearTimeout(t); generation++;
-      if (shell) shell.removeEventListener('yw-char-gone', characterGone);
+    W.onVisibility(function (visible) {
+      active = visible;
+      clearTimeout(t);
+      clearInterval(iv);
+      if (!visible) {
+        cancelReads();
+        if (inst.state.pull) inst.setState({pull:0});
+        return;
+      }
+      // A covered page may have missed changes. Refresh once on actual reveal.
+      load();
+      iv = setInterval(function () {
+        if (active && !loading && !reading && Date.now() - lastSync > 90000) sync();
+      }, 30000);
     });
-    document.addEventListener('wos:shown', function () { later(); });
   });
 })();
