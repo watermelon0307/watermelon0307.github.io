@@ -1,0 +1,13 @@
+{
+  "port": 8796,
+  "origins": ["https://watermelon0307.github.io", "http://localhost:3000"],
+  "workspaces": [
+    {
+      "account": "me",
+      "workspace": "primary",
+      "tokenEnv": "WARMTH_TOKEN",
+      "native": true,
+      "servers": []
+    }
+  ]
+}

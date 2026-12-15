@@ -1,0 +1,316 @@
+import { gameSelection } from './applications.mjs'
+import { skillVersion } from './skills.mjs'
+import { planPrompt, parsePlan, naturalDraft } from './planner.mjs'
+import { Runtime } from './runtime.mjs'
+import { check, external, newId, templates, compile, safeData } from './graph.mjs'
+import { browserStore, account } from './store.mjs'
+import { bind, tools, validate, identity } from './registry.mjs'
+
+const M = window.WMCP
+const topWindow = window.top
+const owner = account()
+export async function api(path, signal, body) {
+  check(owner === account(), '帳號已切換')
+  const r = await topWindow.fetch('/api/' + path, {
+    signal,
+    cache: 'no-store',
+    ...(body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : {}),
+  })
+  const data = await r.json().catch(() => null)
+  check(r.ok && data, data?.error || '請在 WARMTH OS 登入並開啟這個功能')
+  return data
+}
+function source(c) {
+  const s = M.server(c.server)
+  check(s?.on && !s.err && M.gate('read').ok, '服務已停用或沒有讀取權限')
+  check(c.origin === identity(s), '服務來源已變更')
+  return s
+}
+function policy(n, g, c) {
+  if (!external.has(n.type)) return
+  check(owner === account(), '帳號已切換')
+  check(!M.stopped(), '裝置 MCP 已停用')
+  const cfg = c || n.config
+  if (n.type === 'game') {
+    check(cfg.save === n.config.save, '不允許動態選擇存檔')
+    const summary = gameSelection(g, cfg.save)
+    return { confirm: '讀取「' + summary.title + '」的跑團進度與統計' }
+  }
+  if (n.type === 'mcp') {
+    check(cfg.tool === n.config.tool && cfg.signature === n.config.signature, '不能動態切換工具')
+    const { server, t, args } = bind(M, cfg, g)
+    if (c) validate(args, t.schema)
+    return { confirm: '傳送至 ' + server.name + ' · ' + t.name + '，請確認參數' }
+  }
+  if (['resource', 'prompt'].includes(n.type)) {
+    check(!g.character, '角色請透過已授權的 MCP 工具讀取')
+    check(cfg.server === n.config.server && cfg.origin === n.config.origin, '不允許動態切換服務')
+    source(cfg)
+  }
+  if (['character', 'memory', 'remember', 'world'].includes(n.type)) {
+    const actor = (n.type === 'character' && cfg.actor) || g.character
+    check(actor && M.chatOn(actor), '請選擇已開啟工具的角色')
+    if (n.type === 'character') {
+      check(cfg.actor === n.config.actor, '不允許動態切換角色')
+      check(actor === g.character || cfg.share === true, '跨角色輸入需要開啟明確分享')
+    }
+    if (['memory', 'remember'].includes(n.type)) {
+      const t = M.MEM.tools.find((t) => t.name === (n.type === 'memory' ? 'memory.search' : 'memory.add'))
+      check(M.MEM.on() && M.role.gate(g.character, M.MEM.id, t).ok, '記憶工具未授權')
+    }
+  }
+  if (['model', 'character', 'planner'].includes(n.type)) {
+    check(cfg.provider === n.config.provider, '不允許動態切換提供者')
+    check(cfg.cost >= 100 && cfg.cost === n.config.cost, '每次模型估算至少 100 虹幣')
+    if (n.type === 'planner') planPrompt(cfg)
+    return {
+      confirm:
+        (n.type === 'character' ? '分享本次輸入給角色 ' + (cfg.actor || g.character) + ' · ' : '') +
+        '傳送給模型 ' +
+        (c?.destination?.model || '') +
+        ' · ' +
+        (c?.destination?.host || '') +
+        ' · 預留 ' +
+        cfg.cost +
+        ' 虹幣估算額度，實際費率依模型而定',
+    }
+  }
+  if (n.type === 'sendDevice') throw Error('傳送到裝置需要背景主機')
+  if (n.type === 'subflow') throw Error('請先將子工作流展開到畫布')
+  return { confirm: '請確認本次資料存取與輸入內容' }
+}
+async function invoke(n, c, env, g, signal) {
+  switch (n.type) {
+    case 'mcp': {
+      const { server, t, args } = bind(M, c, g)
+      try {
+        const r = await M.callVia(server, t.name, args, { signal, ms: (n.timeout || 30) * 1000 })
+        check(r.ok, '服務回報執行失敗')
+        if (t.outputSchema) validate(r.structured, t.outputSchema, '輸出')
+        M.log({
+          kind: 'call',
+          sid: server.id,
+          tool: t.name,
+          need: t.need,
+          ok: true,
+          note: 'Flow Studio · ' + env.workflow.run_id,
+        })
+        return r.structured ?? r.text
+      } catch (e) {
+        M.log({ kind: 'call', sid: server.id, tool: t.name, ok: false, note: '工作流調用失敗' })
+        throw e
+      }
+    }
+    case 'resource':
+      return (await M.rpc(source(c), 'resources/read', { uri: c.uri }, { signal })).contents
+    case 'prompt':
+      return (await M.rpc(source(c), 'prompts/get', { name: c.name, arguments: c.args || {} }, { signal }))
+        .messages
+    case 'memory':
+    case 'remember': {
+      const r = await M.MEM.run(
+        n.type === 'memory' ? 'memory.search' : 'memory.add',
+        n.type === 'memory' ? { query: c.query } : { content: c.content },
+        g.character,
+        { localOnly: true },
+      )
+      check(r.ok, '無法存取記憶')
+      return { source: g.character, result: r.structured || r.text }
+    }
+    case 'world': {
+      const data = await api('world-studio', signal)
+      if (c.book) data.books = data.books.filter((b) => b.id === c.book)
+      const { evaluate } = await import('../world-engine.js')
+      const result = await evaluate(
+        data,
+        { character: g.character, messages: [{ source: '使用者', text: String(c.query) }] },
+        {},
+      )
+      return result.active
+    }
+    case 'model':
+    case 'character':
+    case 'planner': {
+      const result = await api('flow/generate', signal, {
+        character: n.type === 'character' ? c.actor || g.character : '',
+        prompt: n.type === 'planner' ? planPrompt(c) : c.prompt,
+        input: env.input,
+        provider: c.provider,
+        binding: c.destination.binding,
+        temperature: c.temperature,
+        maxTokens: c.maxTokens,
+      })
+      if (n.type === 'planner')
+        return { kind: 'plan', model: result.model, graph: parsePlan(result.answer, c, tools(M)) }
+      return result
+    }
+    case 'calendar': {
+      const r = await topWindow.fetch('/api/calendar.ics', { signal })
+      const text = await r.text()
+      check(r.ok && text.includes('BEGIN:VCALENDAR'), '日曆無法讀取')
+      return text
+    }
+    case 'game':
+      return gameSelection(g, c.save)
+    case 'device':
+      return {
+        language: navigator.language,
+        online: navigator.onLine,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }
+    case 'network': {
+      check(
+        Number.isFinite(c.latitude) &&
+          Math.abs(c.latitude) <= 90 &&
+          Number.isFinite(c.longitude) &&
+          Math.abs(c.longitude) <= 180,
+        '座標錯誤',
+      )
+      const r = await fetch(
+        'https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code&latitude=' +
+          c.latitude +
+          '&longitude=' +
+          c.longitude,
+        { signal, redirect: 'error', credentials: 'omit' },
+      )
+      if (!r.ok) throw Object.assign(Error('Open-Meteo HTTP ' + r.status), { transient: r.status >= 500 })
+      const result = await r.json()
+      check(result.current, '沒有即時天氣')
+      return { source: 'Open-Meteo', ...result.current, units: result.current_units }
+    }
+    case 'media':
+      return new Promise((ok, no) => {
+        const speech = new SpeechSynthesisUtterance(String(c.value ?? env.input).slice(0, 1000))
+        speech.onend = () => ok({ spoken: true })
+        speech.onerror = () => no(Error('無法朗讀'))
+        signal.addEventListener('abort', () => speechSynthesis.cancel(), { once: true })
+        speechSynthesis.speak(speech)
+      })
+    default:
+      throw Error('不支援的節點')
+  }
+}
+export const db = await browserStore()
+export const currentOwner = () => owner === account()
+let timer
+function wake() {
+  clearTimeout(timer)
+  timer = setTimeout(tick, 40)
+}
+function modelSpec(n, c, g) {
+  return { character: n.type === 'character' ? c.actor || g.character : '', provider: c.provider }
+}
+async function prepare(n, c, g) {
+  const quote = await api('flow/quote', AbortSignal.timeout(10000), { ...modelSpec(n, c, g), preview: true })
+  check(quote.target && !quote.reason, quote.reason || '請先設定模型')
+  return { ...c, destination: quote.target }
+}
+async function preflight(n, c, g) {
+  const quote = await api('flow/quote', AbortSignal.timeout(10000), modelSpec(n, c, g))
+  return (
+    quote.reason || (quote.target?.binding !== c.destination.binding ? '模型或角色已變更，請重新確認' : '')
+  )
+}
+const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(db.scope + ':control') : null
+const lock = (key, run) =>
+  navigator.locks.request(db.scope + ':run:' + key, { ifAvailable: true }, (lease) => (lease ? run() : null))
+function notify(kind, name) {
+  if (owner !== account()) return
+  if (topWindow.WarmthOS?.toast) topWindow.WarmthOS.toast(kind + ' · ' + name)
+  else window.dispatchEvent(new CustomEvent('warmth:flow-notice', { detail: kind + ' · ' + name }))
+}
+export const runtime = new Runtime(db, {
+  policy,
+  invoke,
+  wake,
+  prepare,
+  preflight,
+  notify,
+  lock,
+  cancel: (key) => channel?.postMessage({ cancel: key }),
+})
+channel?.addEventListener('message', (e) => {
+  if (e.data?.cancel) runtime.controllers.get(e.data.cancel)?.abort()
+})
+window.addEventListener('storage', () => {
+  if (owner !== account() || M.stopped()) for (const task of runtime.controllers.values()) task.abort()
+})
+async function tick() {
+  if (owner !== account() || !navigator.locks) return
+  try {
+    await navigator.locks.request(db.scope + ':runner', { ifAvailable: true }, (lock) =>
+      lock ? runtime.tick({ background: true }) : null,
+    )
+  } catch (e) {
+    console.warn('Flow Studio', e.message)
+  }
+}
+export function boot() {
+  if (!navigator.locks) throw Error('瀏覽器缺少 Web Locks，請使用 HTTPS 或 localhost')
+  if (!window.warmthFlowTimer) {
+    window.warmthFlowTimer = setInterval(tick, 1800)
+    wake()
+  }
+}
+export const local = {
+  active: () => db.active(),
+  recent: () => db.recent(),
+  tools: () => tools(M),
+  list: (t) => db.list(t),
+  get: (t, k) => db.get(t, k),
+  patch: (...args) => runtime.patch(...args),
+  save: (...args) => runtime.save(...args),
+  publish: (...args) => runtime.publish(...args),
+  start: (...args) => runtime.start(...args),
+  control: (...args) => runtime.control(...args),
+  schedule: (...args) => runtime.schedule(...args),
+  stop: (on) => runtime.stop(on),
+  emit: (...a) => runtime.emit(...a),
+  toggle: (key) => runtime.toggle(key),
+  remove: async (table, key) => {
+    check(['flows', 'schedules', 'skills', 'runs'].includes(table), '不允許刪除')
+    if (table === 'flows') {
+      check(
+        !(await db.list('runs')).some(
+          (r) => r.flow === key && !['Cancelled', 'Completed', 'Expired'].includes(r.status),
+        ),
+        '此工作流仍有執行記錄待處理',
+      )
+      check(!(await db.list('schedules')).some((s) => s.flow === key), '請先移除相關排程')
+    }
+    if (table === 'runs') return runtime.erase(key)
+    return db.change(table, key, () => undefined)
+  },
+  budget: (limit) => db.change('settings', 'budget', (b) => ({ ...b, limit })),
+  skill: (key, pack, base) => db.change('skills', key, (old) => skillVersion(key, pack, old, base)),
+}
+export async function chatCommand(message, cid) {
+  const match = String(message.content || '').match(
+    /^\/(工作流|執行流程|建立流程)\s+([^\s]+)(?:\s+([\s\S]*))?$/,
+  )
+  if (!match || !cid || !M.chatOn(cid)) return
+  const [, action, name, input = ''] = match
+  if (action === '建立流程') {
+    const choice = templates().find((g) => g.name === name)
+    const description = [name, input].filter(Boolean).join(' ')
+    const graph = choice
+      ? { ...choice, character: cid, name: input || name }
+      : { ...naturalDraft(description), character: cid }
+    await runtime.save(newId(), graph)
+    return '已建立草稿「' + graph.name + '」，請到 Flow Studio 檢查並發布'
+  }
+  const options = (await db.list('flows')).filter(
+    (f) => f.versions.at(-1)?.graph.character === cid && f.versions.at(-1).graph.name === name,
+  )
+  check(options.length === 1, '請確認已發布、名稱唯一，且已分配給本角色')
+  const flow = options[0]
+  const run = await runtime.start(
+    flow.id,
+    flow.versions.length,
+    input,
+    'chat_' + String(message.id || newId()).replace(/[^a-zA-Z0-9_-]/g, ''),
+  )
+  return '已排入「' + run.name + '」，請到 Flow Studio 的執行中心查看結果與待確認操作'
+}

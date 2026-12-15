@@ -27,10 +27,10 @@
   const K_REC = 'warmth.cloud.sync', K_ACT = 'warmth.cloud.act', K_NOTE = 'warmth.cloud.note';          // 每個身分自己的
   // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）、
   // 網易雲的登入通行證（warmth.ncm.auth，整個值就是憑證）
-  const EXCL = /^(warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  const EXCL = /^(yw_mcp_agent_v1$|warmth\.mcp\.calls$|warmth\.connect\.(?:log|tasks)$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
-    'warmth.connect.servers': { list: true, fields: ['auth', 'session'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
+    'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
     'warmth.ocr': { fields: ['key'] },                             // 讀字用的 Google Vision／Gemini 金鑰（os/ocr.js）
     'warmth.ncm.cloud': { fields: ['token'] },                     // 網易雲雲端播放器的鑰匙 MUSIC_SECRET（warmth-os.js）
     'warmth.sing.server': { fields: ['token'] },                   // 自己架的唱歌服務的密碼（os/sing-client.js）；網址照常同步
@@ -298,7 +298,7 @@
         // 同一個 id 可能已經改連別處。端點或傳輸方式變更時，不把這台的憑證帶過去。
         const url = mcpPublicUrl(y.url);
         if (!m || !url || mcpPublicUrl(m.url) !== url || (m.via || 'relay') !== (y.via || 'relay') ||
-            (m.transport || 'http') !== (y.transport || 'http')) m = null;
+            (m.transport || 'http') !== (y.transport || 'http') || m.authType !== y.authType) m = null;
         y.url = m ? m.url : url;
       }
       d.fields.forEach(function (f) { if (isObj(m) && m[f] != null && m[f] !== '') y[f] = m[f]; else delete y[f]; });

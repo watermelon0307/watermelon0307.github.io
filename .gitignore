@@ -8,3 +8,13 @@ tools/ime/.cache/
 # 本機的素材工作資料夾（解包、轉檔用）。已授權的空盒子素材另外放在 assets/sprites/zuojian、linchuang 和 assets/vnskin/emptybox
 vn-assets/
 *.vnpack.zip
+
+# WARMTH CONNECT 的本機設定與金鑰，禁止發布到 Pages
+.warmth-connect/
+tools/warmth-connect/*.env
+tools/warmth-connect/.env*
+tools/warmth-connect/*.sqlite*
+tools/warmth-connect/*.pem
+tools/warmth-connect/*.key
+tools/warmth-connect/config.json
+tools/warmth-connect/share.json

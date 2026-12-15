@@ -19,13 +19,21 @@ function masked(text) {
 }
 for (const via of ['direct', 'relay']) {
   const direct = via === 'direct';
-  const reply = (rpc, session) => direct
+  let requestId;
+  function capture(body) {
+    const request=JSON.parse(body);
+    requestId=(direct?request:request.rpc).id;
+  }
+  const reply = (payload, session) => {
+    const rpc={ jsonrpc: '2.0', id: requestId, ...payload };
+    return direct
     ? Response.json(rpc, { headers: session ? { 'Mcp-Session-Id': session } : {} })
     : Response.json({ rpc, session, status: 200, ok: true });
+  };
   const invoke = (s) => M.callVia(s, 'SpotifyPlayback', { action: 'pause' });
-  win.fetch = async () => reply({ error: { code: -32000, message, data: { message } } });
+  win.fetch = async (_, {body}) => (capture(body),reply({ error: { code: -32000, message, data: { message } } }));
   await assert.rejects(invoke(server(via)), (e) => masked(e.message) && masked(JSON.stringify(e.rpc)));
-  win.fetch = async () => reply({ result: { content: [{ type: 'text', text: 'Error: ' + message }], structuredContent: { error: message } } });
+  win.fetch = async (_, {body}) => (capture(body),reply({ result: { content: [{ type: 'text', text: 'Error: ' + message }], structuredContent: { error: message } } }));
   const failed = await invoke(server(via));
   assert.equal(failed.ok, false);
   masked(failed.text);
@@ -39,6 +47,7 @@ for (const via of ['direct', 'relay']) {
       : empty ? Response.json({ code: 'http_404', error: 'HTTP 404' }, { status: 502 })
         : Response.json({ ok: false, status: 404, rpc: { error: { message: 'gone' } } });
     win.fetch = async (_, { headers, body }) => {
+      capture(body);
       const request = JSON.parse(body);
       const method = (direct ? request : request.rpc).method;
       const session = direct ? headers['Mcp-Session-Id'] : request.session;
@@ -47,7 +56,14 @@ for (const via of ['direct', 'relay']) {
       if (method === 'notifications/initialized') return reply({});
       return session === 'renewed' ? reply({ result: { content: [] } }) : missing();
     };
-    assert.equal((await invoke(server(via))).ok, true);
+    await assert.rejects(invoke(server(via)), /404/);
+    assert.equal(calls.length, 1, '未知工具不可自動重送');
+    calls.length = 0;
+    await assert.rejects(invoke({...server(via),tools:[{name:'SpotifyPlayback',need:'music'}]}), /404/);
+    assert.equal(calls.length, 1, '寫入操作不可自動重送');
+    calls.length = 0;
+    const read = {...server(via), tools:[{name:'SpotifySearch',need:'search'}]};
+    assert.equal((await M.callVia(read,'SpotifySearch',{query:'music'})).ok, true);
     assert.deepEqual(calls, [['tools/call', 'demo-session'], ['initialize', undefined], ['notifications/initialized', 'renewed'], ['tools/call', 'renewed']]);
     calls.length = 0;
     await assert.rejects(invoke({ ...server(via), session: '' }), /404/);

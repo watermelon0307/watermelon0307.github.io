@@ -493,3 +493,6 @@
 .cn-form .cn-ck small { font-size: 12.5px; line-height: 1.6; color: var(--wk-ink-2); }
 .cn-mcp .cn-memsrc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: var(--wk-ink-2); }
 .cn-mcp > .cn-p { margin-top: 10px; font-size: 13px; }
+#cnroot .cn-studio{display:flex;align-items:center;gap:15px;text-decoration:none;color:#143969;padding:17px 21px;margin:14px 0 21px;border:1px solid #ffffffc9;border-radius:22px;background:radial-gradient(ellipse at right bottom,#a9d4ff88,transparent 70%),linear-gradient(110deg,#fffffff2,#dceeff);box-shadow:0 7px 25px #598cc01c}
+.cn-studio span{display:grid;gap:2px;flex:1}.cn-studio i{display:grid;place-items:center;background:#2874e9;color:white;border-radius:16px;width:50px;height:50px}.cn-studio svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7}.cn-studio b{font-size:20px}.cn-studio small{letter-spacing:1.8px;font-size:9px;color:#2162b3}.cn-studio em{font:500 12px/1.5 inherit;font-style:normal;color:#42648c}
+#cnroot .cn-schema{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font:12px/1.5 monospace}
