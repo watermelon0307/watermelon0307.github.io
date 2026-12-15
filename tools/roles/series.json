@@ -2965,5 +2965,62 @@
       "nishikata": "第一季第 11 集・分集劇照 1"
     },
     "imageCredit": "收錄至電視動畫第一季第 12 集。兩張圖取自動畫官網分集劇照。故事時點仍在國一，年齡依入學學年推算"
+  },
+  "hyouka": {
+    "title": "冰菓",
+    "en": "Hyouka",
+    "credit": "米澤穗信原作、京都動畫製作的電視動畫",
+    "author": "米澤穗信",
+    "dialogues": true,
+    "count": 4,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "oreki",
+      "chitanda",
+      "fukube",
+      "ibara"
+    ],
+    "profiles": {
+      "oreki": {
+        "cast": "中村悠一"
+      },
+      "chitanda": {
+        "cast": "佐藤聰美"
+      },
+      "fukube": {
+        "cast": "阪口大助"
+      },
+      "ibara": {
+        "cast": "茅野愛衣"
+      }
+    },
+    "ageNotes": {
+      "oreki": "高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）",
+      "chitanda": "高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）",
+      "fukube": "高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）",
+      "ibara": "高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）"
+    },
+    "portraitFocus": {
+      "oreki": 59,
+      "chitanda": 50,
+      "fukube": 74,
+      "ibara": 49
+    },
+    "sources": {
+      "oreki": "https://www.kyotoanimation.co.jp/kotenbu/img/story/10/3.jpg",
+      "chitanda": "https://www.kyotoanimation.co.jp/kotenbu/img/story/06/2.jpg",
+      "fukube": "https://www.kyotoanimation.co.jp/kotenbu/img/story/16/3.jpg",
+      "ibara": "https://www.kyotoanimation.co.jp/kotenbu/img/story/02/1.jpg"
+    },
+    "labels": {
+      "oreki": "第 10 集・分集劇照 3",
+      "chitanda": "第 6 集・分集劇照 2",
+      "fukube": "第 16 集・分集劇照 3",
+      "ibara": "第 2 集・分集劇照 1"
+    },
+    "imageCredit": "收錄至電視動畫第 17 集，古典社高一文化祭結束。四張頭像均為京都動畫分集劇照，年齡依學年推算"
   }
 }

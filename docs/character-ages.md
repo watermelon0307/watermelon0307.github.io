@@ -1,10 +1,17 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 301 人。64 張卡列單一歲數，155 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 305 人。64 張卡列單一歲數，159 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [冰菓](https://watermelon0307.github.io/roles/?work=hyouka) · 4 位
+
+- **補充說明**　[折木奉太郎](https://watermelon0307.github.io/roles/?work=hyouka#official_hyouka_oreki)　高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）
+- **補充說明**　[千反田愛瑠](https://watermelon0307.github.io/roles/?work=hyouka#official_hyouka_chitanda)　高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）
+- **補充說明**　[福部里志](https://watermelon0307.github.io/roles/?work=hyouka#official_hyouka_fukube)　高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）
+- **補充說明**　[伊原摩耶花](https://watermelon0307.github.io/roles/?work=hyouka#official_hyouka_ibara)　高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）
 
 ## [擅長捉弄人的高木同學](https://watermelon0307.github.io/roles/?work=takagi) · 2 位
 

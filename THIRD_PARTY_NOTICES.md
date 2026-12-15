@@ -1231,3 +1231,18 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 |---|---|---|
 | 高木 | /avatars/takagi-takagisan.jpg | [第一季第 1 集・分集劇照 1](https://takagi3.me/1st/images/story01_01.jpg) |
 | 西片 | /avatars/takagi-nishikata.jpg | [第一季第 11 集・分集劇照 1](https://takagi3.me/1st/images/story11_01.jpg) |
+
+## 冰菓｜京都動畫電視版
+
+[京都動畫角色介紹](https://www.kyotoanimation.co.jp/kotenbu/character/)、[製作與配音](https://www.kyotoanimation.co.jp/kotenbu/staff-cast/)、[電視動畫分集目錄](https://www.kyotoanimation.co.jp/kotenbu/story/)。高一文化祭依學年估算約 15 至 16 歲，未核實生日。採動畫回溯四十五年的時間線。人物解讀、第一人稱關係觀點和對話示例為二創。
+
+[地學準備室](https://www.kyotoanimation.co.jp/kotenbu/story/01/)、[借書紀錄](https://www.kyotoanimation.co.jp/kotenbu/story/02/)、[舊刊](https://www.kyotoanimation.co.jp/kotenbu/story/03/)、[千反田家的討論](https://www.kyotoanimation.co.jp/kotenbu/story/04/)、[刊名與關谷純](https://www.kyotoanimation.co.jp/kotenbu/story/05/)、[電影試映](https://www.kyotoanimation.co.jp/kotenbu/story/08/)、[三份提案](https://www.kyotoanimation.co.jp/kotenbu/story/09/)、[入須的委託](https://www.kyotoanimation.co.jp/kotenbu/story/10/)、[本鄉的本意](https://www.kyotoanimation.co.jp/kotenbu/story/11/)、[開幕](https://www.kyotoanimation.co.jp/kotenbu/story/12/)、[漫畫研究社](https://www.kyotoanimation.co.jp/kotenbu/story/13/)、[料理接力](https://www.kyotoanimation.co.jp/kotenbu/story/14/)、[十文字事件](https://www.kyotoanimation.co.jp/kotenbu/story/15/)、[里志的追查](https://www.kyotoanimation.co.jp/kotenbu/story/16/)、[校對完畢的原稿](https://www.kyotoanimation.co.jp/kotenbu/story/17/)。只寫到第 17 集。
+
+©米澤穂信・角川書店／神山高校古典部OB会。分集劇照保留原檔，於頭像框內以 CSS 取景。權利歸原權利人，另行公開散布授權未核實，不含在本站程式授權內。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 折木奉太郎 | /avatars/hyouka-oreki.jpg | [第 10 集・分集劇照 3](https://www.kyotoanimation.co.jp/kotenbu/img/story/10/3.jpg) |
+| 千反田愛瑠 | /avatars/hyouka-chitanda.jpg | [第 6 集・分集劇照 2](https://www.kyotoanimation.co.jp/kotenbu/img/story/06/2.jpg) |
+| 福部里志 | /avatars/hyouka-fukube.jpg | [第 16 集・分集劇照 3](https://www.kyotoanimation.co.jp/kotenbu/img/story/16/3.jpg) |
+| 伊原摩耶花 | /avatars/hyouka-ibara.jpg | [第 2 集・分集劇照 1](https://www.kyotoanimation.co.jp/kotenbu/img/story/02/1.jpg) |

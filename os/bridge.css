@@ -226,3 +226,7 @@ img[src*="/avatars/takagi-"] { object-view-box: inset(8% 0); }
 @supports not (object-view-box: inset(8% 0)) {
   .hb-cover img[src*="/avatars/takagi-"] { scale: 1.2; }
 }
+img[src$="/avatars/hyouka-oreki.jpg"] { object-position: 59% center; }
+img[src$="/avatars/hyouka-chitanda.jpg"] { object-position: 50% center; }
+img[src$="/avatars/hyouka-fukube.jpg"] { object-position: 74% center; }
+img[src$="/avatars/hyouka-ibara.jpg"] { object-position: 49% center; }
