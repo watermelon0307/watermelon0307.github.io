@@ -76,6 +76,32 @@ test('ordinary turns skip discovery, ranked tools stay bounded, role/permissions
   ls.set('yowen_supabase_auth_v1', JSON.stringify({ user: { id: 'another-account' } }))
   assert.equal(chat.avail('role9').length, 0)
 })
+test('an explicit tool name outranks semantic matches and similar prefixes, without bypassing roles', () => {
+  const { m, chat } = agent()
+  const search = (name) => ({
+    name,
+    need: 'search',
+    desc: 'Browsing the document index',
+    schema: { type: 'object', properties: { query: { type: 'string' } } },
+  })
+  // The short prefix is among the first 24 tools embedded. The requested
+  // name appears later, so its vector is still cold on the first query.
+  const exact = search('search_files_2999')
+  const tools = [...Array.from({ length: 60 }, (_, i) => search('search_files_' + i)), exact]
+  register(m, tools)
+  for (const query of [
+    '幫我搜尋文件 search_files_2999',
+    '搜尋「SEARCH_FILES_2999」',
+    '請用search_files_2999查詢。',
+  ]) {
+    const rows = chat.route('reader', query)
+    assert.equal(rows.length, 10)
+    assert.equal(rows[0].t.name, exact.name)
+  }
+  m.role.setLevel('reader', 'srv', exact, 0)
+  assert.ok(!chat.route('reader', '搜尋 search_files_2999').some((row) => row.t.name === exact.name))
+  assert.equal(chat.route('other', '搜尋 search_files_2999')[0].t.name, exact.name)
+})
 test('memory prefetch requires explicit L4, read permission and a namespace; metadata-only audit', async () => {
   let count = 0
   const { m, ls } = agent(async (url, init) => {

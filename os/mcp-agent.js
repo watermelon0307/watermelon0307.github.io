@@ -192,7 +192,11 @@
   function route(id,query) {
     const q=String(query).slice(-800).toLowerCase(), rules=intents.filter(([re])=>re.test(q));
     if (!rules.length && !/[a-z]+[_.][a-z]+/.test(q)) return [];
-    const words=q.match(/[a-z0-9_.-]{3,}|[一-鿿]{2,}/g)||[];
+    // A complete tool name wins even if only a shorter prefix already has a
+    // vector. Also recognise ASCII IDs next to CJK text without a separator.
+    const names=new Set(q.match(/[\p{L}\p{N}_]+(?:[.:/-]+[\p{L}\p{N}_]+)*/gu)||[]);
+    for(const token of q.match(/[a-z0-9_]+(?:[.:/-]+[a-z0-9_]+)*/g)||[])names.add(token);
+    const words=new Set(q.match(/[a-z0-9_.-]{3,}|[一-鿿]{2,}/g)||[]);
     const includeMemory=/記得|記住|記下|記憶|回想|回憶|remember|memory|recall|工具|mcp/i.test(q);
     const v=window.YWVecMem, queryVector=v?.embedLocal&&v?.cos?v.embedLocal(q):null;
     const rows=avail(id), best=[];
@@ -200,17 +204,23 @@
     for(const x of rows){
       if(x.builtin&&!includeMemory)continue;
       const name=(x.sname+' '+x.t.name+' '+(x.t.title||'')).toLowerCase();
-      let score=q.includes(x.t.name.toLowerCase())?30:0;
+      const exact=names.has(x.t.name.toLowerCase());
+      let score=exact?1:0;
       for(const [,re] of rules)if(re.test(name))score+=5;
       for(const word of words)if(name.includes(word))score++;
       if(queryVector&&(vectors.has(x.t)||cold++<24)){
         const similarity=v.cos(queryVector,embed(x.t,v));
         if(Number.isFinite(similarity)&&similarity>=0.22)score+=similarity*8;
       }
-      if(!score||best.length>=10&&best[9].score>=score)continue;
+      if(!score)continue;
       let pos=best.length;
-      while(pos&&best[pos-1].score<score)pos--;
-      best.splice(pos,0,{x,score});
+      while(pos){
+        const prev=best[pos-1];
+        if(prev.exact===exact ? prev.score>=score : prev.exact)break;
+        pos--;
+      }
+      if(pos>=10)continue;
+      best.splice(pos,0,{x,score,exact});
       if(best.length>10)best.pop();
     }
     return best.map(row=>row.x);
