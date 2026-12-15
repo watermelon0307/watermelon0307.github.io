@@ -44,6 +44,13 @@ svg { width: 20px; flex: none; stroke: var(--dim); fill: none; stroke-width: 1.7
 .card { display: block; min-width: 0; border-radius: 16px; border: 1px solid var(--line); overflow: hidden; background: #172436 }
 .cover { position: relative; aspect-ratio: 4/5; background: linear-gradient(140deg,#426085,#172536); display: grid; place-items: center }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--position,50% 40%) }
+/* 此作品的雙格劇照上下有白邊，保留來源原檔。 */
+img[src*="/avatars/takagi-"] { object-view-box: inset(8% 0) }
+@supports not (object-view-box: inset(8% 0)) {
+  .cover:has(img[src*="/avatars/takagi-"]) { overflow: hidden }
+  .cover img[src*="/avatars/takagi-"] { scale: 1.2 }
+  #bio img[src*="/avatars/takagi-"] { clip-path: inset(8% 0 round 12%) }
+}
 .card:hover { border-color: var(--gold) }
 .series { display: flex; flex-direction: column }
 .series .cover { aspect-ratio: 1.45 }
@@ -77,8 +84,10 @@ nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bot
 #reading button[aria-pressed=true] { background: #304762; color: var(--gold); font-weight: 650 }
 #reading button:focus-visible { outline-offset: -2px }
 #reader.story-only #bio .tags { display: none }
-.same-work { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); font-size: 15px }
-.same-work:hover, .same-work:focus-visible { text-decoration: underline }
+.same-work, .same-edition { display: flex; width: fit-content; align-items: center; min-height: 44px; color: var(--gold); font-size: 15px }
+.same-edition { font-weight: 600 }
+.same-edition + .same-work { color: #bfddff }
+:is(.same-work, .same-edition):is(:hover, :focus-visible) { text-decoration: underline }
 #relations { margin-bottom: 22px; padding: 0 14px; background: #1c3047; border-radius: 12px }
 #relations summary { color: var(--gold); cursor: pointer; padding: 11px 0 }
 #people { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(236px,100%),1fr)); column-gap: 16px; padding-bottom: 6px }

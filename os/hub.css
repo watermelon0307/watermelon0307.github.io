@@ -371,7 +371,9 @@ textarea.hb-input { height: auto; min-height: 88px; padding: 10px 12px; resize: 
 .hb-creator b { display: flex; align-items: center; gap: 4px; font-size: 14px; }
 .hb-creator small { display: block; font-size: 11.5px; color: var(--dim); }
 .hb-creator .go { margin-left: auto; color: var(--dim); }
-.hb-dtabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 2px; margin: 18px 0 0; padding: 6px 12px; overflow-x: auto; scrollbar-width: none; background: rgba(11, 20, 36, .94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: inset 0 -1px 0 var(--line2); }
+/* 資料頁抬頭含上方安全區、40px 按鈕與上下各 10px 留白。 */
+#hbpscroll { --hb-head: calc(env(safe-area-inset-top, 0px) + 60px); scroll-padding-top: calc(var(--hb-head) + 50px); }
+.hb-dtabs { position: sticky; top: var(--hb-head); z-index: 2; display: flex; gap: 2px; margin: 18px 0 0; padding: 6px 12px; overflow-x: auto; scrollbar-width: none; background: rgba(11, 20, 36, .94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: inset 0 -1px 0 var(--line2); }
 .hb-dtabs::-webkit-scrollbar { display: none; }
 .hb-dtabs button { position: relative; flex: none; height: 38px; padding: 0 clamp(4px, calc((100vw - 268px) / 12), 14px); font-size: 14px; font-weight: 600; color: var(--sub); }
 .hb-dtabs button.on { color: var(--white); }
@@ -693,9 +695,10 @@ html.hb-in .hb-body { grid-template-columns: minmax(0, 1fr); }
 html.hb-in .hb-bar .hb-fbtn { display: inline-flex; }
 html.hb-in .hb-tnav { display: none; }
 
-/* 長篇故事和對話試讀 */
-.hb-spoil.on:has([data-v="chapter"]) { max-height: 9rem; }
-.hb-spoil:has([data-v="chapter"]) p + p { margin-top: .9em; }
+/* 圖鑑劇情時點和原作背景 */
+.hb-story-locked { min-height: 7rem; background: var(--card); }
+.hb-blk p.hb-story-time { margin-bottom: 14px; padding: 8px 12px; border-left: 3px solid var(--ice); color: var(--sub); background: var(--card); }
+.hb-story-read { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--ice); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
 .hb-dialogue + .hb-dialogue { margin-top: 1rem; }
 .hb-dialogue p + p { margin-top: .4rem; }
 .hb-blk:has([data-v="chapter"]) { scroll-margin-top: 7.5rem; }

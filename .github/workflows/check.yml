@@ -23,6 +23,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  connect:
+    name: 萬物互聯、協議與工作流
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: tools/warmth-connect
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tools/warmth-connect/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
   check:
     name: 每一頁打開一次
     runs-on: ubuntu-latest
@@ -48,7 +67,7 @@ jobs:
           node tools/cloud-save-test/cloud-save.test.mjs
           node tools/cloud-save-test/transfer.test.mjs
           node tools/cloud-save-test/chat-queue.test.mjs
-          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy
+          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools
           node tools/check/offline.test.mjs
           node tools/check/diagnostics.test.mjs
       - name: 安裝 Playwright（Chromium）
@@ -71,6 +90,8 @@ jobs:
           node tools/check/diagnostics.e2e.mjs
           node tools/check/facts.e2e.mjs
           node tools/check/feedback-sql.test.mjs
+          FLOW_MOBILE_TEST=1 node tools/check/flow-cloud.test.mjs
+          node tools/check/flow-wallet.test.mjs
       - name: 架構索引、聊天、共用介面、視窗與復原
         run: |
           node tools/check/architecture.mjs --check
@@ -97,6 +118,7 @@ jobs:
           node tools/roles/catalog.mjs --check
           node tools/check/catalog.e2e.mjs
           ROLE_SEARCH_ONLY=1 node tools/vec-test/vecmem.e2e.mjs
+          ROLE_STORY_LINKS=sample node tools/vec-test/vecmem.e2e.mjs
       - name: 記憶與聊天回歸
         run: node tools/vec-test/vecmem.e2e.mjs
       - name: 私聊語音串流與完整音檔快取
@@ -147,7 +169,7 @@ jobs:
 
   deploy:
     name: 發佈到 GitHub Pages（檢查通過才發佈）
-    needs: [check, mode]
+    needs: [check, connect, mode]
     if: needs.mode.outputs.type == 'workflow'
     runs-on: ubuntu-latest
     permissions:

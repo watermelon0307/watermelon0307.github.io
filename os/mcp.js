@@ -7,7 +7,7 @@
    它只負責：記住有哪些 Server、連上去、問有哪些工具、照要求呼叫一個工具。
 
    存在這台裝置上（localStorage）
-     warmth.connect.servers   [{ id, name, url, auth, on, tools, info, at, err }]
+     warmth.connect.servers   [{ id, name, url, vaultRef, on, tools, info, at, err }]（加密後憑證另存 IndexedDB）
      warmth.connect.perms     預設只開 search、read
      warmth.connect.tasks     最近 60 筆任務（等待授權／執行中／等待確認／已完成／失敗／已取消）
      warmth.connect.log       最近 200 筆操作紀錄
@@ -22,28 +22,94 @@
   'use strict';
   if (window.WMCP) return;
 
-  var SK = 'warmth.connect.servers', PK = 'warmth.connect.perms', TK = 'warmth.connect.tasks', LK = 'warmth.connect.log';
-  var PROTO = '2025-06-18';
+  var keyFor=window.WMCPVault?.keyFor || function(k){return k;};
+  var SK=keyFor('warmth.connect.servers'),PK=keyFor('warmth.connect.perms'),TK=keyFor('warmth.connect.tasks'),LK=keyFor('warmth.connect.log');
+  var PROTO = '2025-06-18', MODERN = '2026-07-28', LEGACY = ['2025-11-25', PROTO, '2025-03-26', '2024-11-05'];
+  function version(s, method) {
+    return method === 'server/discover' ? MODERN : (s.info && s.info.proto) || (s.protocol === 'auto' ? LEGACY[0] : PROTO);
+  }
+  function modernName(method, params) {
+    var v = method === 'tools/call' || method === 'prompts/get' ? params.name : method === 'resources/read' ? params.uri : undefined;
+    if (v === undefined) return '';
+    return encodeField(v);
+  }
+  function encodeField(v){
+    v=String(v);
+    if(v.length>2048)throw Error('協議標頭太長');
+    if (/^[ -~]+$/.test(v) && v === v.trim() && !/^=\?base64\?.*\?=$/.test(v)) return v;
+    return '=?base64?' + btoa(unescape(encodeURIComponent(v))) + '?=';
+  }
+  // 2026-07-28 Streamable HTTP: only named primitive properties may be
+  // mirrored. Unknown names never become authentication or arbitrary headers.
+  function mirrorDeclarations(schema) {
+    var names=new Set(), out=[];
+    function visit(s,path,depth){
+      if(depth>32)throw Error('Schema 超出巢狀上限');
+      if(!s||typeof s!=='object')return;
+      if(Object.hasOwn(s,'x-mcp-header')){
+        var key=s['x-mcp-header'];
+        if(!path||!path.length||typeof key!=='string'||!/^[!#$%&'*+\-.^_\x60|~0-9A-Za-z]{1,96}$/.test(key)||
+          names.has(key.toLowerCase())||!['string','integer','boolean'].includes(s.type)||out.length>=24)
+          throw Error('無效 x-mcp-header 宣告');
+        names.add(key.toLowerCase());out.push({path:path,name:key,type:s.type});
+      }
+      Object.entries(s.properties||{}).forEach(function(entry){visit(entry[1],path&&path.concat(entry[0]),depth+1);});
+      Object.keys(s).forEach(function(k){
+        if(!['properties','default','const','enum','examples'].includes(k)&&s[k]&&typeof s[k]==='object')visit(s[k],null,depth+1);
+      });
+    }
+    visit(schema,[],0);
+    return out;
+  }
+  function paramHeaders(srv,method,params){
+    if(method!=='tools/call')return {};
+    var t=(srv.tools||[]).find(function(item){return item.name===params.name;});
+    var h={};
+    mirrorDeclarations(t&&t.schema).forEach(function(d){
+      var value=params.arguments;
+      d.path.forEach(function(k){value=value&&typeof value==='object'&&Object.hasOwn(value,k)?value[k]:undefined;});
+      if(value==null)return;
+      if(d.type==='integer'?!Number.isSafeInteger(value):typeof value!==d.type)throw Error('參數標頭型別錯誤');
+      h['Mcp-Param-'+d.name]=encodeField(value);
+    });
+    return h;
+  }
+  function metadata(params) {
+    return Object.assign({}, params, { _meta: {
+      'io.modelcontextprotocol/protocolVersion': MODERN,
+      'io.modelcontextprotocol/clientInfo': { name: 'warmth-connect', version: '2.0.0' },
+      'io.modelcontextprotocol/clientCapabilities': {}
+    } });
+  }
   var TOP = window; try { if (window.top && window.top.document) TOP = window.top; } catch (e) { TOP = window; }
 
   function ls() { try { return TOP.localStorage || localStorage; } catch (e) { return localStorage; } }
   function get(k, d) { try { var v = ls().getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function set(k, v) { try { ls().setItem(k, v); return true; } catch (e) { return false; } }
   function load(k, d) { try { var v = JSON.parse(get(k, '')); return v == null ? d : v; } catch (e) { return d; } }
-  function save(k, v) { try { return set(k, JSON.stringify(v)); } catch (e) { return false; } }
+  var authorityRevision=0;
+  function save(k,v) {
+    if (owner()!==initialOwner || !initialOwner) return false;
+    try {
+      if (!set(k,JSON.stringify(v))) return false;
+      if ([SK,PK,RK,CHK,MEMK].includes(k)) authorityRevision++;
+      return true;
+    } catch (_) { return false; }
+  }
 
   // 同一個身分的 iframe 共用未成功寫入的撤銷。只有重試成功才移除限制。
   const blocked = TOP.__warmthToolRevocations || (TOP.__warmthToolRevocations = new Set());
   function grantId(key, id) {
-    return JSON.stringify([TOP.YWIdn?.scope || '', key, id || '']);
+    return JSON.stringify([TOP.YWIdn?.scope || '', initialOwner, key, id || '']);
   }
   function grantSave(key, value, id, revoke) {
     const ref = grantId(key,id), saved = save(key,value);
     if (saved) blocked.delete(ref);
-    else if (revoke) blocked.add(ref);
+    else if (revoke) { blocked.add(ref); authorityRevision++; }
     return saved;
   }
   function readGrant(key) {
+    if (!initialOwner || initialOwner!==owner()) return false;
     try {
       const value = ls().getItem(key);
       if (value == null) return null;
@@ -52,6 +118,51 @@
     } catch { return false; }
   }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  // Local emergency stop applies to the shell, open windows and other tabs.
+  function owner() {
+    if(window.WMCPVault?.owner)return window.WMCPVault.owner();
+    try {
+      var cloud=JSON.parse(get('yowen_supabase_auth_v1','null'))?.user?.id;
+      if(cloud)return String(cloud);
+      var user=JSON.parse(get('yowen_session','null'))?.id;
+      return user?'local:'+String(user):'guest';
+    }
+    catch { return null; }
+  }
+  var initialOwner=owner(), stopKey='warmth.local.mcp-stopped.'+initialOwner, requests=new Set();
+  function stopped() { return !initialOwner || initialOwner!==owner() || get(stopKey,'0')==='1'; }
+  var sseModule;
+  function abortPending() { if(sseModule)sseModule.disconnectAll();requests.forEach(function(c){c.abort();}); requests.clear(); }
+  function stop(on) {
+    if(initialOwner!==owner())throw Error('帳號已切換');
+    ls().setItem(stopKey,on?'1':'0');
+    authorityRevision++;
+    if(on)abortPending();
+    log({kind:'perm',note:on?'已緊急停用裝置 MCP':'已解除裝置 MCP 停用'});
+  }
+  if (window.addEventListener) window.addEventListener('storage',function(e){
+    if(!e.key||[SK,PK,RK,CHK,MEMK,stopKey,'yowen_supabase_auth_v1','yowen_session'].some(k=>e.key.endsWith(k)))authorityRevision++;
+    if(!e.key||e.key.endsWith(stopKey)||e.key.endsWith('yowen_supabase_auth_v1')||e.key.endsWith('yowen_session'))if(stopped())abortPending();
+  });
+  function requestScope(opt,ms) {
+    var ctl=window.AbortController?new AbortController():null;
+    if(ctl)requests.add(ctl);
+    var timeout=setTimeout(function(){if(ctl)ctl.abort();},ms);
+    var cancel=function(){if(ctl)ctl.abort();};
+    if(opt.signal && ctl) {
+      if(opt.signal.aborted)cancel();
+      else opt.signal.addEventListener('abort',cancel,{once:true});
+    }
+    return {signal:ctl?ctl.signal:opt.signal,close:function(){
+      clearTimeout(timeout);
+      requests.delete(ctl);
+      if(opt.signal&&ctl)opt.signal.removeEventListener('abort',cancel);
+    }};
+  }
+  function routingState() {
+    return [owner(),get(SK,''),get(PK,''),get(RK,''),get(CHK,''),get(MEMK,''),get(stopKey,''),window.WMCPVault?.revision,authorityRevision];
+  }
 
   /* ---------- 轉送函式 ---------- */
   function fn() {
@@ -83,11 +194,14 @@
 
   // 驗證資料不跟著雲端存檔走。換裝置後先請使用者補填，不要送出空白或範例金鑰。
   function credentialError(srv) {
+    if (srv.locked) return '憑證已鎖定，請重新驗證';
     if (srv.marketId === 'horoscope') return '星座運勢已暫停接入';
     var url = srv.url || '';
     if (/^https:\/\/mcp\.didichuxing\.com\/mcp-servers\b/i.test(url) &&
         !/[?&]key=(?!YOUR_API_KEY(?:[&#]|$))[^&#\s]+/i.test(url)) return '請在「網址裡的金鑰」填入滴滴 MCP Key';
     var mcd = /^https:\/\/mcp\.mcd\.cn\/mcp-servers\/mcd-mcp\b/i.test(url);
+    if (srv.authType==='apikey' && !/^[\x21-\x7e]{1,512}$/.test(srv.auth||'')) return '請填入有效的 X-API-Key（最多 512 個字元）';
+    if (srv.auth && (String(srv.auth).length>4096 || /[\r\n]/.test(srv.auth)))return '認證資料無效';
     if (mcd || srv.authType === 'bearer') {
       var token = String(srv.auth || '').trim().replace(/^Bearer(?:\s+|$)/i, '');
       if (!token || /^YOUR_MCP_TOKEN$/i.test(token)) return mcd ? '請填入麥當勞 MCP Token' : '請填入這台服務的 Bearer Token';
@@ -109,6 +223,29 @@
     });
     return text.replace(/([?&](?:key|ak|api_key|token|access_token)=)[^&#\s]+/gi, '$1••••••');
   }
+  // Don't let an upstream echo a credential through a successful tool result or its metadata.
+  function cleanResult(srv,value) {
+    if(!value||typeof value!=='object')return value;
+    var sensitive=[String(srv.auth||'').trim().replace(/^(Bearer|Basic|Token)\s+/i,''),srv.session];
+    try{new URL(srv.url).searchParams.forEach(function(v,k){
+      if(/key|token|auth|secret|password|session|^ak$/i.test(k))sensitive.push(v);
+    });}catch(ignore){}
+    var keys=sensitive.filter(Boolean).flatMap(function(v){return [v,encodeURIComponent(v)];});
+    if(!keys.length)return value;
+    function scrub(data,depth) {
+      if(depth>64)throw Error('服務回應巢狀過深');
+      if(typeof data==='string'){
+        keys.forEach(function(key){if(key.length>=6 || data===key)data=data.split(key).join('••••••');});
+        return data;
+      }
+      if(data&&typeof data==='object')Object.keys(data).forEach(function(k){
+        if(keys.some(function(key){return key.length>=6&&k.includes(key);}))throw Error('回應欄位包含憑證');
+        data[k]=scrub(data[k],depth+1);
+      });
+      return data;
+    }
+    return scrub(value,0);
+  }
   function rpcError(srv, problem) {
     var e = new Error(maskError(srv, problem.message || 'MCP Server 回報錯誤'));
     e.rpc = { code: typeof problem.code === 'number' ? problem.code : undefined, message: e.message };
@@ -117,7 +254,7 @@
 
   /* ---------- 一則 JSON-RPC ---------- */
   function cancelled() {
-    return Object.assign(new Error('已停止等待。若請求已送出，請先核對執行結果。'), { name:'AbortError', code:'CANCELLED' });
+    return Object.assign(new Error('已取消等待。若請求已送出，請先核對執行結果。'), { name:'AbortError', code:'CANCELLED' });
   }
   // Headers alone are not completion. Stop waiting even when a server keeps a
   // body open, and release the caller's listener on every exit path.
@@ -127,7 +264,7 @@
     const ctl = window.AbortController ? new AbortController() : null;
     const ms = Math.min(180000, Math.max(1, Number(opt.ms) || 28000));
     let timer, stop;
-    const stopped = new Promise((_, reject) => {
+    const interrupted = new Promise((_, reject) => {
       stop = () => { reject(cancelled()); ctl?.abort(); };
       parent?.addEventListener('abort', stop, {once:true});
       timer = setTimeout(() => {
@@ -135,18 +272,26 @@
         ctl?.abort();
       }, ms);
     });
+    const request={abort:stop};
+    requests.add(request);
     const work = Promise.resolve().then(() => {
       if (parent?.aborted) throw cancelled();
+      if (stopped()) throw cancelled();
       return fetch(url, {...init, signal:ctl?.signal});
     }).then(r => read(r,ctl?.signal));
-    return Promise.race([work, stopped]).finally(() => {
+    return Promise.race([work, interrupted]).finally(() => {
+      requests.delete(request);
       clearTimeout(timer);
       parent?.removeEventListener('abort',stop);
     });
   }
   async function rpcBody(response,id,signal) {
-    if (!response.ok || !/event-stream/i.test(response.headers.get('content-type') || ''))
-      return response.text();
+    const streaming=response.ok && /event-stream/i.test(response.headers.get('content-type') || '');
+    if (!response.body?.getReader || typeof TextDecoder==='undefined') {
+      const text=await response.text();
+      if (text.length>2097152) throw Error('回應超過 2 MB');
+      return text;
+    }
     // A stream can carry progress notifications and responses for other IDs.
     // Consume complete events, including CRLF and UTF-8 split across chunks.
     const reader = response.body?.getReader?.();
@@ -167,7 +312,8 @@
         const chunk = reader ? await reader.read() : {done:true};
         buf += reader ? decoder.decode(chunk.value,{stream:!chunk.done}) : await response.text();
         size += chunk.value?.byteLength || 0;
-        if (size > 8 * 1024 * 1024) throw new Error('工具回應過大，請縮小查詢範圍');
+        if (size>2097152) throw Error('回應超過 2 MB');
+        if (!streaming) { if (chunk.done) return buf; continue; }
         const events = buf.split(/\r?\n\r?\n/);
         buf = chunk.done ? '' : events.pop();
         for (const event of events) { const text = parse(event); if (text) return text; }
@@ -177,77 +323,138 @@
     } finally { signal?.removeEventListener('abort',cancel); cancel(); }
   }
   function checkResponse(message, id) {
-    // Some existing local adapters omit the id. A different id is never accepted.
-    if (message && message.id !== undefined && message.id !== id) throw new Error('MCP 回應編號不符，已忽略過時的回應');
+    if (!message || message.id!==id || message.jsonrpc!=='2.0' || message.method!==undefined)
+      throw Error('JSON-RPC 回應識別碼不符，MCP 回應編號不符或版本錯誤');
   }
   var seq = 0;
   function rpc(srv, method, params, opt) {
     opt = opt || {};
+    if (stopped()) return Promise.reject(Error('裝置 MCP 已停用或帳號已切換'));
+    if(srv.via==='direct'||srv.transport==='sse'){
+      try{
+        var endpoint=new URL(srv.url);
+        if(endpoint.username||endpoint.password||endpoint.hash||!(endpoint.protocol==='https:'||endpoint.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(endpoint.hostname)))throw Error();
+      }catch{return Promise.reject(Error('僅接受 HTTPS 或本機 HTTP 端點'));}
+    }
     var err = credentialError(srv);
     if (err) return Promise.reject(new Error(err));
+    if(srv.transport==='sse'){
+      var eventScope=requestScope(opt,opt.ms||(srv.ms||30)*1000);
+      return import('./flow/legacy-sse.mjs').then(function(module){
+        sseModule=module;
+        return module.legacyRequest(srv,method,params,{signal:eventScope.signal,notify:opt.notify,changed:function(method){
+          var current=server(srv.id);
+          if(current && current.url===srv.url && current.auth===srv.auth && current.authType===srv.authType){
+            current.err='上游 '+method.split('/')[1]+' 清單已變更，請重新同步';
+            putServer(current);
+          }
+        }});
+      }).then(function(value){return cleanResult(srv,value);}).finally(eventScope.close);
+    }
+    var proto = version(srv, method);
+    if (proto === MODERN && srv.via!=='direct') params = metadata(params);
     if (srv.via === 'direct') return directRpc(srv, method, params, opt.notify, opt);
     var f = fn();
     if (!f) return Promise.reject(new Error('這個網站還沒設定 Supabase'));
     var msg = { jsonrpc: '2.0', method: method };
     if (!opt.notify) msg.id = ++seq;
     if (params) msg.params = params;
-    var body = { url: srv.url, rpc: msg };
-    if (srv.auth) body.auth = /^(Bearer|Basic|Token)\s/i.test(srv.auth) ? srv.auth : 'Bearer ' + srv.auth;
-    if (srv.session) body.session = srv.session;
+    var body = { url: srv.url, rpc: msg, protocol: proto };
+    if (proto===MODERN&&method==='tools/call')body.headers=paramHeaders(srv,method,params);
+    if (srv.authType==='apikey')body.headers=Object.assign({},body.headers,{'X-API-Key':srv.auth});
+    else if (srv.auth) body.auth = /^(Bearer|Basic|Token)\s/i.test(srv.auth) ? srv.auth : 'Bearer ' + srv.auth;
+    if (proto !== MODERN && srv.session) body.session = srv.session;
     var h = { 'Content-Type': 'application/json' };
     if (f.key) { h.apikey = f.key; h.Authorization = 'Bearer ' + (token() || f.key); }
-    return exchange(f.url, { method:'POST', headers:h, body:JSON.stringify(body) }, opt, async r => {
-      let j;
-      try { j = await r.json(); } catch { j = null; }
-      return { st:r.status,j };
-    })
+    return exchange(f.url,{method:'POST',headers:h,body:JSON.stringify(body),redirect:'error'},
+      {signal:opt.signal,ms:opt.ms || Math.min((srv.ms || 30)*1000,28000)},async (r,signal)=>{
+        const text=await rpcBody(r,undefined,signal);
+        let j;
+        try { j=JSON.parse(text); } catch { j=null; }
+        return {st:r.status,j};
+      })
       .then(function (x) {
         var j = x.j;
         if (!j) throw new Error('轉送函式回了看不懂的東西（' + x.st + '）');
+        var upstreamStatus=j.status||Number(/^http_(\d+)$/.exec(j.code||'')?.[1]);
+        if ([400,404,405,406,415].includes(upstreamStatus)&&method==='server/discover')throw Object.assign(new Error('HTTP '+upstreamStatus),{status:upstreamStatus,code:j.rpc?.error?.code});
         if (j.status === 429 || x.st === 429) throw new Error(j.error && x.st === 429 ? maskError(srv, j.error) : '服務請求過多（429），請等一分鐘再試');
         if (j.status === 401 || j.status === 403) throw new Error('MCP 服務拒絕存取，請檢查金鑰與帳號權限');
         // 轉送函式收到沒有內文的上游 404，會包成 HTTP 502、code=http_404。
         if (j.status === 404 || j.code === 'http_404') throw Object.assign(new Error('MCP Server 回了 HTTP 404'), { status: 404 });
         if (j.error) throw new Error(maskError(srv, j.error));
         var m = j.rpc;
-        if (opt.notify) { if (j.session && j.ok !== false) srv.session = j.session; return null; }
+        if (opt.notify) { if (proto !== MODERN && j.session && j.ok !== false) srv.session = j.session; return null; }
         if (!m) throw new Error('這個 MCP Server 沒有回應');
         checkResponse(m, msg.id);
         if (m.error) throw rpcError(srv, m.error);
         if (j.ok === false || m.result == null) throw new Error('MCP 服務未回傳有效結果，請檢查金鑰與網址');
-        if (j.session) srv.session = j.session;
-        return m.result;
+        if (proto !== MODERN && j.session) srv.session = j.session;
+        return cleanResult(srv,m.result);
       });
   }
 
   /* ---------- 連上一台、問它有哪些工具 ---------- */
-  function connect(srv,opt = {}) {
+  async function connect(srv,opt={}) {
+    srv.session = '';
+    if(srv.transport==='sse')return handshake(srv,opt);
+    if (srv.protocol === 'auto' || srv.protocol === MODERN) {
+      srv.info = null;
+      try {
+        var data = await rpc(srv,'server/discover',{},opt);
+        if (!data || !Array.isArray(data.supportedVersions) || data.supportedVersions.indexOf(MODERN)<0 || !data.capabilities) throw Error('服務未宣告支援 '+MODERN);
+        var identity = data._meta && data._meta['io.modelcontextprotocol/serverInfo'] || {};
+        return srv.info = {name:identity.name || '', version:identity.version || '', proto:MODERN, caps:Object.keys(data.capabilities), capabilities:data.capabilities};
+      } catch (e) {
+        if (srv.protocol !== 'auto' || ![400,404,405,406,415].includes(e.status) || e.code === -32022 || e.code === -32023) throw e;
+      }
+    }
+    return handshake(srv,opt);
+  }
+  function handshake(srv,opt={}) {
     srv.session = '';
     return rpc(srv, 'initialize', {
-      protocolVersion: PROTO,
+      protocolVersion: version(srv, 'initialize'),
       capabilities: {},
       clientInfo: { name: 'WARMTH CONNECT', version: '1' }
     }, opt).then(function (r) {
+      if (r && r.protocolVersion && LEGACY.indexOf(r.protocolVersion)<0) throw Error('不支援的協議版本');
       srv.info = {
         name: (r && r.serverInfo && r.serverInfo.name) || '',
         version: (r && r.serverInfo && r.serverInfo.version) || '',
         proto: (r && r.protocolVersion) || '',
-        caps: Object.keys((r && r.capabilities) || {})
+        caps: Object.keys((r && r.capabilities) || {}), capabilities:(r && r.capabilities) || {}
       };
       // 照規格要回一則「我準備好了」，對方沒收到也不影響後面
       return rpc(srv, 'notifications/initialized', {}, { notify:true, ms:8000, signal:opt.signal }).catch(function (error) { if (opt.signal?.aborted) throw error; return null; }).then(function () { return srv.info; });
     });
   }
-  function list(srv) {
-    return rpc(srv, 'tools/list', {}).then(function (r) {
-      if (!r || !Array.isArray(r.tools)) throw new Error('MCP 服務沒有傳回工具清單');
-      var raw = r.tools;
-      srv.tools = raw.slice(0, 200).map(function (t) {
+  async function pages(srv, method, key, opt) {
+    var rows = [], cursor, seen = new Set();
+    do {
+      var result = await rpc(srv, method, cursor ? {cursor:cursor} : {}, opt);
+      if (!result || !Array.isArray(result[key])) throw Error('MCP 服務沒有傳回 '+key+' 清單');
+      rows = rows.concat(result[key]); cursor = result.nextCursor;
+      if (rows.length>5000 || seen.size>=100 || seen.has(cursor)) throw Error('清單超出限制或游標重複');
+      seen.add(cursor);
+    } while(cursor);
+    return rows;
+  }
+  function list(srv,opt) {
+    if (srv.info && srv.info.caps.length && srv.info.caps.indexOf('tools')<0) return Promise.resolve(srv.tools=[]);
+    return pages(srv,'tools/list','tools',opt).then(function (raw) {
+      if(srv.info?.proto===MODERN){
+        var before=raw.length;
+        raw=raw.filter(function(t){try{mirrorDeclarations(t.inputSchema);return true;}catch(e){return false;}});
+        srv.info.excludedTools=before-raw.length;
+      }
+      if(new Set(raw.map(function(t){return t.name;})).size!==raw.length)throw Error('服務回傳重複的工具名稱');
+      srv.tools = raw.map(function (t) {
         return {
           name: String(t.name || ''),
           title: String((t.annotations && t.annotations.title) || t.title || ''),
           desc: String(t.description || '').slice(0, 600),
-          schema: t.inputSchema || null,
+          schema: t.inputSchema || null, outputSchema:t.outputSchema || null,
           ann: t.annotations || {},
           need: needOf(t)
         };
@@ -255,7 +462,7 @@
       return srv.tools;
     });
   }
-  function call(srv, name, args, opt) {
+  async function call(srv, name, args, opt) {
     return rpc(srv, 'tools/call', { name: name, arguments: args || {} }, opt).then(function (r) {
       if (!r || (!Array.isArray(r.content) && !r.structuredContent)) throw new Error('MCP 工具沒有傳回結果');
       var items = (r && r.content) || [];
@@ -420,8 +627,9 @@
     return grantSave(PK,p,k,!on);
   }
   // 現在可不可以跑這個工具：{ ok, need, confirm, why }
-  function gate(need) {
-    var p = perms();
+  function gate(need,snapshot) {
+    if(!snapshot && stopped())return {ok:false,need:need,confirm:false,why:'裝置 MCP 已停用或帳號已切換'};
+    var p = snapshot||perms();
     if (!Object.hasOwn(p,need)) return { ok:false, need:'unknown', confirm:false, why:'沒有對應的工具權限，請重新取得工具清單' };
     if (!p[need]) {
       var it = PERMS.filter(function (x) { return x.k === need; })[0];
@@ -475,7 +683,9 @@
   }
 
   /* ---------- Server 清單 ---------- */
+  var sourceRevision = Symbol('sourceRevision');
   function servers() {
+    if(owner()!==initialOwner)return [];
     var all = load(SK, []);
     if (!Array.isArray(all)) return [];
     all = all.filter(s => s && s.id && s.id !== MEMID && typeof s === 'object');
@@ -484,20 +694,63 @@
       if (blocked.has(grantId(SK,s.id))) s.on = false;
       delete s.builtin;
       s.tools = Array.isArray(s.tools) ? s.tools.filter(t=>t && typeof t.name === 'string') : [];
-      s.tools.forEach(function (t) { if (knownNeed(t.name)) t.need = needOf(t); });
+      if(window.WMCPVault) window.WMCPVault.restore(s);
+      if (!Array.isArray(s.tools)) s.tools=[];
+      (s.tools || []).forEach(function (t) { if (knownNeed(t.name)) t.need = needOf(t); t[sourceRevision]=s.connectionId||''; });
       if (credentialError(s)) { s.err = credentialError(s); s.tools = []; s.session = ''; }
     });
     return all;
   }
   function putServer(s) {
     if (!s || s.id === MEMID || s.builtin) return null;
-    var all = servers(), i = -1;
+    if(owner()!==initialOwner)throw Error('帳號已切換');
+    var all = load(SK,[]), i = -1;
     all.forEach(function (x, n) { if (x.id === s.id) i = n; });
-    if (i >= 0) all[i] = s; else { s.id = s.id || uid(); s.at = Date.now(); all.push(s); }
-    if (all.length > 40 && i < 0) return null;
-    return grantSave(SK,all,s.id,i >= 0) ? s : null;
+    if(i<0 && all.length>=40)throw Error('服務數量已達上限');
+    if(!s.id)s.id=uid();
+    if(!s.at)s.at=Date.now();
+    if(window.WMCPVault&&!s.vaultRef&&(s.auth||s.session||/[?#]/.test(s.url||''))){
+      if(i<0||all[i].auth!==s.auth||all[i].session!==s.session||all[i].url!==s.url)throw Error('包含憑證的服務請先加密');
+    }
+    var row=window.WMCPVault?window.WMCPVault.strip(s):s;
+    // A locked view is never a source of truth for encrypted fields or cached tools.
+    if (s.locked && i>=0) row=Object.assign({},all[i],{on:s.on});
+    if(i>=0)all[i]=row;else all.push(row);
+    if (!grantSave(SK,all,s.id,i>=0)) return null;
+    return s;
   }
-  function delServer(id) { return grantSave(SK, servers().filter(function (x) { return x.id !== id; }), id, true); }
+  async function saveSecure(s) {
+    var vault=window.WMCPVault, old=s.vaultRef;
+    if (!s.id) s.id=uid();
+    if (!s.at) s.at=Date.now();
+    if(owner()!==initialOwner||!initialOwner)throw Error('帳號已切換');
+    var before=load(SK,[]).find(function(x){return x.id===s.id;});
+    if(before&&before.vaultRef!==old)throw Error('憑證已變更，請重新載入');
+    var previous=server(s.id);
+    if(previous&&previous.locked)throw Error('請回到原帳號解鎖，或建立新連線');
+    var same=previous&&JSON.stringify(previous.tools||[])===JSON.stringify(s.tools||[])&&['url','auth','authType','transport','via','protocol'].every(function(key){return (previous[key]||'')===(s[key]||'');});
+    s.connectionId=same&&previous.connectionId||uid();
+    if (vault) await vault.seal(s);
+    else if (s.auth || s.session || /[?#]/.test(s.url)) throw Error('憑證庫未載入');
+    var latest=load(SK,[]).find(function(x){return x.id===s.id;});
+    try {
+      if(JSON.stringify(before)!==JSON.stringify(latest))throw Error('服務設定已變更，請重新載入');
+      if (!putServer(s)) throw Error('儲存失敗，請檢查本機空間');
+    }catch(error){
+      if(vault&&s.vaultRef&&s.vaultRef!==old)vault.remove(s.vaultRef).catch(function(){});
+      s.vaultRef=old;
+      throw error;
+    }
+    if(vault&&old&&old!==s.vaultRef) vault.remove(old).catch(function(){});
+    return s;
+  }
+  function delServer(id) {
+    if(owner()!==initialOwner||server(id)?.locked)throw Error('請使用原帳號及裝置刪除服務');
+    var all=load(SK,[]),removed=all.find(function(s){return s.id===id;});
+    if (!grantSave(SK,all.filter(function(s){return s.id!==id;}),id,true)) return false;
+    if(removed&&window.WMCPVault)window.WMCPVault.remove(removed.vaultRef).catch(function(){});
+    return true;
+  }
   function server(id) { return servers().filter(function (x) { return x.id === id; })[0] || null; }
   // 現在能用的工具（Server 開著、而且那項權限開著）
   function tools(opt) {
@@ -588,16 +841,26 @@
 
   /* ---------- 瀏覽器直連（對方有開 CORS 才行；本機橋接器 http://localhost 常用這條） ---------- */
   var dseq = 0;
-  function directRpc(srv, method, params, notify, opt = {}) {
+  function directRpc(srv, method, params, notify, opt) {
+    opt = opt || {};
+    var proto=version(srv,method);
+    if (proto===MODERN) params=metadata(params);
     var msg = { jsonrpc: '2.0', method: method };
     if (!notify) msg.id = ++dseq;
     if (params) msg.params = params;
-    var h = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': PROTO };
-    if (srv.session) h['Mcp-Session-Id'] = srv.session;
-    if (srv.auth) h.Authorization = /^(Bearer|Basic|Token)\s/i.test(srv.auth) ? srv.auth : 'Bearer ' + srv.auth;
-    return exchange(srv.url, {method:'POST',headers:h,body:JSON.stringify(msg),mode:'cors',redirect:'error'},
+    var h = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': proto };
+    if (proto === MODERN) {
+      h['Mcp-Method']=method;
+      var name=modernName(method,params);
+      if(name) h['Mcp-Name']=name;
+      Object.assign(h,paramHeaders(srv,method,params));
+    } else if (srv.session) h['Mcp-Session-Id'] = srv.session;
+    if (srv.authType==='apikey')h['X-API-Key']=srv.auth;
+    else if (srv.auth) h.Authorization = /^(Bearer|Basic|Token)\s/i.test(srv.auth) ? srv.auth : 'Bearer ' + srv.auth;
+    if(stopped())return Promise.reject(Error('裝置 MCP 已停用或帳號已切換'));
+    return exchange(srv.url, {method:'POST',headers:h,body:JSON.stringify(msg),mode:'cors',credentials:'omit',redirect:'error'},
       {signal:opt.signal,ms:opt.ms || (srv.ms || 30)*1000}, async (r,signal) => {
-        const sid = r.headers.get('mcp-session-id');
+        const sid = proto!==MODERN && r.headers.get('mcp-session-id');
         if (notify) {
           r.body?.cancel?.().catch(() => {});
           return {sid, ok:r.ok, notice:true};
@@ -605,7 +868,11 @@
         return {sid, ok:r.ok, status:r.status, text:await rpcBody(r,msg.id,signal)};
       }).then(({sid,ok,status,notice,text}) => {
         if (notice) { if (ok && sid) srv.session = sid; return null; }
-        if (!ok) throw Object.assign(new Error('HTTP ' + status + (text ? '：' + maskError(srv,text).slice(0,160) : '')), {status});
+        if (!ok) {
+          const error=Object.assign(new Error('HTTP '+status+(text?'：'+maskError(srv,text).slice(0,160):'')),{status});
+          try { error.code=JSON.parse(text).error.code; } catch {}
+          throw error;
+        }
         let message;
         try { message = JSON.parse(text); } catch {}
         if (!message) throw new Error('回應不是 JSON-RPC（HTTP ' + status + '）');
@@ -613,7 +880,7 @@
         if (message.error) throw rpcError(srv,message.error);
         if (message.result == null) throw new Error('MCP 服務未回傳有效結果');
         if (sid) srv.session = sid;
-        return message.result;
+        return cleanResult(srv,message.result);
       }, error => {
         if (error?.name !== 'TypeError') throw error;
         throw new Error('無法連線至 MCP，請檢查網路與跨來源存取設定');
@@ -623,6 +890,7 @@
   // An old approval is invalid if the server, tool definition or role changed.
   function checkAccess(srv, t, opt = {}) {
     if (opt.signal?.aborted) throw cancelled();
+    if (stopped()) throw Error('裝置 MCP 已停用或帳號已切換');
     if (opt.chat && (!opt.cid || !chatOn(opt.cid))) throw new Error('角色工具權限已關閉');
     const builtin = srv.id === MEM.id && srv.builtin && t?.builtin && MEM.tools.includes(t);
     if (srv.id === MEM.id && !builtin) throw new Error('本機工具身分無效');
@@ -630,7 +898,8 @@
     const tool = active?.tools?.find(entry => entry.name === t?.name);
     if (!active?.on || !tool || !t) throw new Error('工具已停用或移除，請重新選擇');
     if (!builtin && (active.url !== srv.url || active.auth !== srv.auth || active.via !== srv.via ||
-        active.transport !== srv.transport || active.err || JSON.stringify(tool) !== JSON.stringify(t)))
+        active.authType!==srv.authType || active.locked || active.connectionId!==srv.connectionId ||
+        active.protocol!==srv.protocol || active.transport !== srv.transport || active.err || JSON.stringify(tool) !== JSON.stringify(t)))
       throw new Error('連線或工具內容已變更，請重新檢查並確認');
     if (opt.mirror && (!active.memSrc || !active.memWrite || !memOn())) throw new Error('記憶同步已停用');
     if (opt.memory && (!active.memSrc || !['read','search'].includes(tool.need))) throw new Error('記憶來源已停用或不是唯讀工具');
@@ -644,10 +913,11 @@
   }
   function callVia(srv, name, args, opt) {
     opt = opt || {};
-    if (srv.transport === 'stdio' || srv.transport === 'sse') return Promise.reject(new Error(srv.transport === 'sse' ? '舊版 SSE 還不能呼叫工具' : 'STDIO 要先用橋接器包成 HTTP'));
+    if (srv.transport === 'stdio') return Promise.reject(new Error('STDIO 請用背景主機或橋接器'));
+    if (stopped()) return Promise.reject(Error('裝置 MCP 已停用或帳號已切換'));
     const tool = srv.tools?.find(t => t.name === name);
     const check = () => {
-      if (opt.signal?.aborted) throw cancelled();
+      if (opt.signal?.aborted || stopped()) throw cancelled();
       if (srv.id === MEM.id) throw new Error('本機工具不能透過外部服務呼叫');
       if (srv.id) checkAccess(srv, tool, opt);
     };
@@ -660,13 +930,15 @@
       check();
       // Retry a known read only. A timeout or ambiguous result from a write
       // must be checked by the user before another external operation.
-      if (!tool || !['search','read'].includes(tool.need) || sensitive(tool) || userOnly(tool) || moderate(tool))
+      if (srv.info?.proto===MODERN || srv.transport==='sse' || !tool || !['search','read'].includes(tool.need) || sensitive(tool) || userOnly(tool) || moderate(tool))
         throw Object.assign(new Error('MCP 工作階段失效，請先核對執行結果再重新連線。'),{code:'SESSION_EXPIRED'});
-      return connect(srv,{signal:opt.signal}).then(once);
-    }).then(function (r) {
+      return handshake(srv,{signal:opt.signal}).then(once);
+    }).then(async function (r) {
+      check();
       var cur = server(srv.id);
-      if (cur && cur.url === srv.url && cur.auth === srv.auth && cur.via === srv.via && cur.session !== srv.session) {
-        cur.session = srv.session; putServer(cur);
+      if (cur && cur.url === srv.url && cur.auth === srv.auth && cur.authType===srv.authType && cur.via === srv.via && cur.session !== srv.session) {
+        cur.session = srv.session;
+        try {await saveSecure(cur);} catch(error) {log({kind:'server',sid:srv.id,ok:false,note:'工作階段未能儲存，請重新測試連線'});}
       }
       return r;
     });
@@ -674,7 +946,7 @@
 
   /* ---------- 角色權限 L0–L4（萬物互聯「角色權限」和聊天裡的 TA 共用同一份） ----------
      存在 warmth.mcp.roles：{ 角色 id 或 '*': { 'sid::工具名': 0..4 } } */
-  var RK = 'warmth.mcp.roles';
+  var RK = keyFor('warmth.mcp.roles');
   var LV = [
     { n: 'L0 禁止', d: '完全不能使用' },
     { n: 'L1 唯讀', d: '只允許查詢資料' },
@@ -687,8 +959,8 @@
   function sensitive(t) { if (!t) return false; return !!ALWAYS[t.need] || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
   function maxLv(t) { return userOnly(t) ? 0 : sensitive(t) ? 3 : 4; }
   function roles() { return readGrant(RK) ?? {}; }
-  function level(cid, sid, t) {
-    var r = roles();
+  function level(cid, sid, t, snapshot) {
+    var r = snapshot || roles();
     if (r === false || blocked.has(grantId(RK,[cid,sid,t.name])) || blocked.has(grantId(RK,['*',sid,t.name]))) return 0;
     var m = r[cid] || r['*'] || {};
     var v = m[sid + '::' + t.name];
@@ -696,30 +968,36 @@
     // 沒設過：唯讀給 L1；購物車、行程給 L2（只能建草稿）；叫車、下單、付款給 L3（每次確認）；發文、刪除、看不懂的禁止
     if (v == null && privateQQ(t)) return 0;  // 私訊交給角色前要先授權
     if (v == null) v = DEL.test(t.name || '') ? 0 : ({ search: 1, read: 1, cart: 2, plan: 2, order: 3, pay: 3, music: 3, account: 3 })[t.need] || 0;
+    if(typeof v==='object'){
+      if(v.owner!==initialOwner||v.source!==(t[sourceRevision]||''))return 0;
+      v=v.level;
+    }else if(v===4&&t[sourceRevision])return 0;
     return Math.min(v | 0, maxLv(t));
   }
   function setLevel(cid, sid, t, v) {
+    if (!initialOwner || owner()!==initialOwner) throw Error('帳號已切換');
     const r = roles(), key = [cid,sid,t.name];
     if (!r || !cid || ['__proto__','prototype','constructor'].includes(cid)) return false;
     const next = Math.max(0,Math.min(v | 0,maxLv(t)));
     const revoke = next < level(cid,sid,t) || !next;
-    r[cid] = {...r[cid], [sid+'::'+t.name]:next};
+    r[cid] = {...r[cid], [sid+'::'+t.name]:{level:next,owner:initialOwner,source:t[sourceRevision]||''}};
     return grantSave(RK,r,key,revoke);
   }
   // 這個角色現在能不能跑這個工具：{ ok, confirm, why }
-  function roleGate(cid, sid, t) {
-    var lv = level(cid, sid, t), need = t.need;
+  function roleGate(cid, sid, t, snapshot) {
+    if(!snapshot&&stopped())return {ok:false,why:'裝置 MCP 已停用'};
+    var lv = level(cid, sid, t, snapshot), need = t.need;
     if (userOnly(t)) return { ok: false, why: '「' + t.name + '」只有你自己能用（登入、掃碼、喚醒、定時器這類），角色不能呼叫' };
     if (lv <= 0) return { ok: false, why: '這個角色沒有「' + t.name + '」的權限（L0）' };
     if (lv === 1 && need !== 'search' && need !== 'read') return { ok: false, why: 'L1 只能查資料，這個工具會改東西' };
     if (lv === 2 && !(need === 'search' || need === 'read' || need === 'cart' || need === 'plan')) return { ok: false, why: 'L2 只能建立草稿，不能直接提交' };
-    return { ok: true, confirm: lv === 3 || sensitive(t) || moderate(t) };
+    return { ok: true, level:lv, confirm: lv === 3 || sensitive(t) || moderate(t) };
   }
   // 每位角色「在聊天裡用工具」的總開關（預設開；資料卡可以關）：warmth.mcp.chat { off: { 角色 id: 1 } }
-  var CHK = 'warmth.mcp.chat';
+  var CHK = keyFor('warmth.mcp.chat');
   function chatOn(cid) {
     const o = readGrant(CHK);
-    return !!cid && o !== false && !blocked.has(grantId(CHK,cid)) && !o?.off?.[cid];
+    return !stopped() && !!cid && o !== false && !blocked.has(grantId(CHK,cid)) && !o?.off?.[cid];
   }
   function setChatOn(cid, on) {
     const o = readGrant(CHK) ?? {};
@@ -736,7 +1014,7 @@
      「哪一位角色的記憶」由呼叫端給（聊天裡就是正在說話的那位）。
      記憶來源：使用者在萬物互聯把某台外部 MCP Server 標成「記憶來源」（s.memSrc），聊天時也會去查它；
      勾了「TA 記新記憶時也寫一份過去」（s.memWrite）的，memory.add 成功後同步寫一份。 */
-  var MEMK = 'warmth.mcp.mem', MEMID = 'warmth-memory';
+  var MEMK = keyFor('warmth.mcp.mem'), MEMID = 'warmth-memory';
   var KINDS = ['event', 'fact', 'preference', 'promise'];
   var MEMT = [
     { name: 'memory.search', title: '翻記憶', desc: '在你和對方的長期記憶（事件簿）裡找相關的事，意思相近的也找得到，也會帶出很久以前聊過的片段：對方問「你還記得…嗎」、提到過去時用', need: 'read', ann: { readOnlyHint: true },
@@ -747,7 +1025,7 @@
       schema: { type: 'object', properties: { content: { type: 'string', description: '發生了什麼（平實地寫，一句話）' }, kind: { type: 'string', description: 'event／fact／preference／promise' }, importance: { type: 'integer', description: '1–5，預設 3' }, state: { type: 'string', description: '這件事現在的狀態（選填）' } }, required: ['content'] } }
   ];
   MEMT.forEach(function (t) { t.builtin = true; });
-  function memOn() { const o = readGrant(MEMK); return o !== false && !blocked.has(grantId(MEMK)) && o?.on !== false; }
+  function memOn() { const o = readGrant(MEMK); return !stopped() && o !== false && !blocked.has(grantId(MEMK)) && o?.on !== false; }
   function setMemOn(on) { return grantSave(MEMK, { on: !!on, at: Date.now() }, '', !on); }
   // 頁內後端：在外殼（top）上用 fetch 打 /api/…；從 iframe 呼叫也是交給 top
   function api(path, opt) {
@@ -772,15 +1050,15 @@
   function memList(cid,signal) {
     return api('/api/characters/' + encodeURIComponent(cid) + '/memories',{signal}).then(function (j) {
       if (signal?.aborted) throw cancelled();
-      return ((j && j.memories) || []).filter(function (m) { return m && m.content && !m.retracted; });
+      return ((j && j.memories) || []).filter(function (m) { return m && m.content && !m.retracted && !m.supersededBy && m.state!=='待你同意' && String(m.kind||'').trim().toLowerCase()!=='dream'; });
     });
   }
   function memOut(items, empty) {
     var lines = items.map(function (m, i) { return (i + 1) + '. ' + memLine(m); });
     return { ok: true, text: lines.length ? lines.join('\n') : empty, structured: { items: items.map(function (m) { return { id: m.id, content: m.content, state: m.state || '', kind: m.kind, importance: m.importance, at: m.createdAt }; }) } };
   }
-  function memRun(name, args, cid, opt = {}) {
-    const signal = opt.signal;
+  function memRun(name, args, cid, options = {}) {
+    const signal = options.signal;
     if (signal?.aborted) return Promise.reject(cancelled());
     args = args && typeof args === 'object' ? args : {};
     cid = cid || String(args.character_id || '');
@@ -790,18 +1068,24 @@
       var q = String(args.query || args.q || '').trim().slice(0, 120), n = Math.max(1, Math.min(10, args.limit | 0 || 5));
       if (!q) return Promise.reject(new Error('要給搜尋的字（query）'));
       return memList(cid,signal).then(function (all) {
+        if (options?.from!=null || options?.to!=null) all=all.filter(function(m){
+          return (options.from==null || Number(m.createdAt)>=options.from) && (options.to==null || Number(m.createdAt)<options.to);
+        });
         var mind = null; try { mind = TOP.ywMind || window.ywMind || null; } catch (e) { mind = window.ywMind || null; }
         var kw = function () { return mind && mind.rank ? mind.rank(all, q, { limit: n }) : all.filter(function (m) { return String(m.content + ' ' + (m.state || '')).indexOf(q) >= 0; }).slice(0, n); };
         // 優先用向量記憶（os/vecmem.js）：意思相近也找得到；不夠的再用關鍵字補，向量那邊不能用就照舊
         var V = null; try { V = TOP.YWVecMem || window.YWVecMem || null; } catch (e) { V = window.YWVecMem || null; }
         if (!V || !V.search || (V.enabled && !V.enabled(cid))) return memOut(kw(), '沒有找到和「' + q + '」有關的記憶');
-        return V.search(cid, q, { limit: n + 2,signal }).then(function (vh) {
+        return V.search(cid, q, { limit: n + 2, signal, localOnly:!!options?.localOnly,
+          from:options?.from, to:options?.to, types:options?.includeChats===false?['mem']:undefined }).then(function (vh) {
           if (signal?.aborted) throw cancelled();
-          var byId = {}; all.forEach(function (m) { byId[m.id] = m; });
-          var hit = [], seen = {}, chats = [];
+          var byId = Object.create(null); all.forEach(function (m) { byId[m.id] = m; });
+          var hit = [], seen = Object.create(null), chats = [];
           vh.forEach(function (h) {
             if (h.type === 'mem' && byId[h.id] && !seen[h.id] && hit.length < n) { seen[h.id] = 1; hit.push(byId[h.id]); }
-            else if (h.type === 'msg' && chats.length < 2) chats.push(h);
+            else if (h.type === 'msg' && options?.includeChats!==false &&
+              (options?.from==null || Number(h.at)>=options.from) &&
+              (options?.to==null || Number(h.at)<options.to) && chats.length < 2) chats.push(h);
           });
           if (hit.length < n) kw().forEach(function (m) { if (!seen[m.id] && hit.length < n) { seen[m.id] = 1; hit.push(m); } });
           var out = memOut(hit, chats.length ? '' : '沒有找到和「' + q + '」有關的記憶');
@@ -829,7 +1113,7 @@
       var body = { content: content, kind: KINDS.indexOf(String(args.kind || '')) >= 0 ? String(args.kind) : 'event', importance: Math.max(1, Math.min(5, args.importance | 0 || 3)), state: String(args.state || '').slice(0, 120), source: 'chat' };
       return api('/api/characters/' + encodeURIComponent(cid) + '/memories', { body: body,signal }).then(function (m) {
         if (!m || m.id === 'mem_off') return { ok: false, text: '這位角色的長期記憶是關著的，沒有記下來（記憶館裡可以打開）' };
-        if (!signal?.aborted) mirror(cid, content);
+        if (!signal?.aborted && !options.localOnly) mirror(cid, content);
         return { ok: true, text: '記下了：「' + content + '」', structured: { id: m.id, content: m.content } };
       });
     }
@@ -839,7 +1123,7 @@
   /* ---------- 外部的記憶來源 ---------- */
   var SEARCHN = /(^|[_.\-])(search|query|recall|retrieve|find|lookup)([_.\-]|$)|search_memor|搜尋|搜索|查詢|回憶/i;
   var ADDN = /(^|[_.\-])(add|save|store|remember|create|insert|write|upsert)([_.\-]|$)|add_memor|記住|記下|新增/i;
-  function memSources() { return servers().filter(function (s) { return s.on && s.memSrc && (s.tools || []).length && s.transport !== 'stdio' && s.transport !== 'sse'; }); }
+  function memSources() { return servers().filter(function (s) { return s.on && !s.err && s.memSrc && (s.tools || []).length && s.transport !== 'stdio' && (s.transport !== 'sse'||s.via==='direct'); }); }
   function memTool(s, kind) {
     var re = kind === 'add' ? ADDN : SEARCHN, ts = s.tools || [];
     return ts.filter(function (t) { return re.test(t.name) && /memor|記憶|记忆|note|fact/i.test(t.name + ' ' + (t.desc || '')); })[0] || ts.filter(function (t) { return re.test(t.name); })[0] || null;
@@ -848,12 +1132,20 @@
   var QK = ['query', 'q', 'text', 'search', 'keyword', 'keywords', 'question', 'prompt', 'input'];
   var CK = ['content', 'text', 'memory', 'messages', 'message', 'data', 'input', 'note'];
   var UK = ['user_id', 'userId', 'agent_id', 'agentId', 'namespace', 'collection', 'tag', 'tags', 'session_id'];
+  function memorySpace(cid){
+    var user=owner(), scope=window.YWIdn?.scope||'';
+    if(!user||!cid||stopped())throw Error('缺少帳號或角色');
+    // Keep the original namespace for ordinary UUID account IDs. Encode
+    // separators and include the identity for accounts with subprofiles.
+    function part(v){return encodeURIComponent(String(v)).replaceAll('_','%5F');}
+    return 'warmth_'+part(user)+(scope?'_'+part(scope):'')+'_'+part(cid);
+  }
   function argsFill(t, kind, value, cid) {
     var sc = (t && t.schema) || {}, pr = (sc.properties && typeof sc.properties === 'object') ? sc.properties : {}, req = Array.isArray(sc.required) ? sc.required : [], out = {};
     var keys = Object.keys(pr), main = (kind === 'add' ? CK : QK).filter(function (k) { return k in pr; })[0];
     if (!main) main = req.filter(function (k) { return !pr[k] || !pr[k].type || pr[k].type === 'string'; })[0] || keys[0] || (kind === 'add' ? 'content' : 'query');
     out[main] = main === 'messages' ? [{ role: 'user', content: value }] : (pr[main] && pr[main].type === 'array') ? [value] : value;
-    UK.forEach(function (k) { if (k in pr && !(k in out)) out[k] = (pr[k] && pr[k].type === 'array') ? ['warmth_' + cid] : 'warmth_' + cid; });
+    UK.forEach(function (k) { if (k in pr && !(k in out)) out[k] = (pr[k] && pr[k].type === 'array') ? [memorySpace(cid)] : memorySpace(cid); });
     if (kind !== 'add') ['limit', 'top_k', 'topK', 'k', 'n'].forEach(function (k) { if (k in pr && !(k in out)) out[k] = 5; });
     return out;
   }
@@ -866,23 +1158,35 @@
     else if (txt) txt.split(/\n+/).forEach(function (l) { l = l.replace(/^\s*(?:[-*・•]|\d+[.、)])\s*/, '').trim(); if (l.length > 1) out.push(l); });
     return out.map(function (s) { return s.replace(/\s+/g, ' ').slice(0, 160); }).filter(function (s, i, a) { return s && a.indexOf(s) === i; }).slice(0, 6);
   }
-  function memSearchExt(cid, query) {
-    var list = memSources();
+  function memSearchExt(cid, query, options) {
+    var list = chatOn(cid)&&memOn()?memSources().filter(function(s){
+      return !options?.ids||options.ids.includes(s.id);
+    }).slice(0,4):[];
     return Promise.all(list.map(function (s) {
       var t = memTool(s, 'search');
       if (!t) return { sid: s.id, sname: s.name || 'MCP', hits: [], err: '找不到搜尋類的工具' };
-      return callVia(s, t.name, argsFill(t, 'search', query, cid), { ms:12000, cid:cid, chat:true, memory:true }).then(function (r) {
+      var grant=roleGate(cid,s.id,t);
+      if(!['search','read'].includes(t.need)||!gate(t.need).ok||!grant.ok||grant.level!==4||grant.confirm||!hasNamespace(t,'search'))return {sid:s.id,sname:s.name,hits:[],err:'需要角色 L4 唯讀授權與獨立命名空間'};
+      return callVia(s, t.name, argsFill(t, 'search', query, cid), { ms:12000, signal:options?.signal, cid:cid, chat:true, memory:true }).then(function (r) {
         log({ kind: 'call', sid: s.id, tool: t.name, need: 'read', ok: r.ok, note: '記憶來源：' + hitsOf(r).length + ' 條' });
         return { sid: s.id, sname: s.name || 'MCP', hits: r.ok ? hitsOf(r) : [], err: r.ok ? '' : String(r.text || '').slice(0, 80) };
       }, function (e) { return { sid: s.id, sname: s.name || 'MCP', hits: [], err: (e && e.message) || '連不上' }; });
     }));
   }
+  function hasNamespace(t,kind){
+    var fields=props(t);
+    return UK.some(function(k){return k!=='tag' && k!=='tags' && Object.hasOwn(fields,k);}) &&
+      (kind==='add'?CK:QK).some(function(k){return Object.hasOwn(fields,k);});
+  }
   function mirror(cid, content) {
-    servers().filter(function (s) { return s.on && s.memSrc && s.memWrite; }).forEach(function (s) {
-      var t = memTool(s, 'add'); if (!t) return;
+    if(!chatOn(cid)||!memOn())return;
+    servers().filter(function (s) { return s.on && !s.err && s.memSrc && s.memWrite; }).forEach(function (s) {
+      var t = memTool(s, 'add'); if (!t||s.err||!hasNamespace(t,'add')) return;
+      var grant=roleGate(cid,s.id,t);
+      if(!gate(t.need).ok||!grant.ok||grant.confirm||grant.level!==4||!['plan','cart'].includes(t.need)) return;
       callVia(s, t.name, argsFill(t, 'add', content, cid), { ms: 12000, cid, mirror:true }).then(function (r) {
         log({ kind: 'call', sid: s.id, tool: t.name, need: 'cart', ok: r.ok, note: '同步寫入記憶來源' });
-      }, function (e) { log({ kind: 'call', sid: s.id, tool: t.name, need: 'cart', ok: false, note: '同步寫入失敗：' + ((e && e.message) || '') }); });
+      }, function (e) { log({ kind: 'call', sid: s.id, tool: t.name, need: 'cart', ok: false, note: '同步寫入失敗' }); });
     });
   }
   var MEM = {
@@ -909,14 +1213,14 @@
     scheduleSlot: scheduleSlot,
     PERMS: PERMS, ALWAYS: ALWAYS, STATES: ST, PROTO: PROTO,
     ready: ready, relay: fn, credentialError: credentialError,
-    connect: connect, list: list, call: call, run: run, rpc: rpc, callVia: callVia, direct: directRpc,
-    servers: servers, server: server, putServer: putServer, delServer: delServer, tools: tools,
+    connect: connect, list: list, pages: pages, call: call, run: run, rpc: rpc, callVia: callVia, direct: directRpc,
+    servers: servers, server: server, putServer: putServer, saveSecure:saveSecure, delServer: delServer, tools: tools,
     checkAccess: checkAccess, perms: perms, setPerm: setPerm, gate: gate, needOf: needOf,
     privateQQ: privateQQ, userOnly: userOnly, moderate: moderate, actionWarning: actionWarning, fixedArgs: fixedArgs, argsFor: argsFor, targets: targets,
     tasks: tasks, task: task, upTask: upTask, clearTasks: clearTasks,
     log: log, logs: logs, clearLogs: clearLogs,
     role: { LEVELS: LV, DEL: DEL, level: level, setLevel: setLevel, gate: roleGate, sensitive: sensitive, maxLv: maxLv, roles: roles },
-    chatOn: chatOn, setChatOn: setChatOn,
+    chatOn: chatOn, setChatOn: setChatOn, stopped:stopped, stop:stop, routingState:routingState, owner:owner,keyFor:keyFor,
     MEM: MEM
   };
 })();

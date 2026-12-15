@@ -1,11 +1,11 @@
-name: 餘溫 QQ 私聊排程
+name: 餘溫 QQ 排程與對話額度
 on:
   workflow_dispatch:
     inputs:
       operation:
-        description: 只操作 QQ 私聊的排程，不執行其他資料庫遷移
+        description: 只操作 QQ 排程或對話額度，不執行其他資料庫遷移
         type: choice
-        options: [status, enable, pause]
+        options: [status, enable, pause, chat-quota]
         default: status
 permissions:
   contents: read
@@ -40,6 +40,10 @@ jobs:
                   print('Supabase HTTP',err.code)
                   sys.exit(1)
           op = os.environ['OPERATION']
+          if op == 'chat-quota':
+              query(pathlib.Path('supabase/sql/qq-chat.sql').read_text())
+              print('QQ daily quota installed')
+              sys.exit(0)
           if op == 'enable':
               query(pathlib.Path('supabase/sql/qq-link.sql').read_text())
           elif op == 'pause':

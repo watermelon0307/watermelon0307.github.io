@@ -11,3 +11,13 @@ vn-assets/
 
 # QQ Bot 本機密鑰
 warmth-qq.env
+
+# WARMTH CONNECT 的本機設定與金鑰，禁止發布到 Pages
+.warmth-connect/
+tools/warmth-connect/*.env
+tools/warmth-connect/.env*
+tools/warmth-connect/*.sqlite*
+tools/warmth-connect/*.pem
+tools/warmth-connect/*.key
+tools/warmth-connect/config.json
+tools/warmth-connect/share.json

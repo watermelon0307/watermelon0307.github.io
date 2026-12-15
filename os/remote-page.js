@@ -53,6 +53,42 @@
   }
   function screenLive() { try { var S = hostWin().YWScreen; return !!(S && S.status && S.status.mode === 'live'); } catch (e) { return false; } }
 
+  function link() { return opts.agent && opts.agent()?.link; }
+  var offLink, pairing = false;
+  function pairPanel() {
+    var R = link();
+    if (!R) return '<p class="note">從餘溫主畫面的設定開啟這一頁，就能配對另一台裝置。</p>';
+    var s = R.state(), chars = (opts.chars && opts.chars()) || [];
+    var button = function (k, name) { return '<button class="btn" type="button" data-rm="link-' + k + '">' + name + '</button>'; };
+    var h = '<section class="rm-pair gc" aria-label="跨裝置配對"><h3>電腦與手機<span>' + (s.phase === 'active' ? '已配對' : '跨裝置') + '</span></h3>';
+    if (s.phase === 'idle') {
+      h += '<p>兩邊登入同一帳號與身分，保持餘溫在前景。在要執行動作的裝置取得配對碼，再用聊天的裝置連線。</p>';
+      if (s.message) h += '<p role="status">' + esc(s.message) + '</p>';
+      if (!pairing) h += '<div>' + button('receive', '在這台接收') + button('input', '連接另一台') + '</div>';
+      else {
+        if (chars.length) h += '<label>這次允許哪位角色提出請求<select data-peer-person><option value="">選擇角色</option>' +
+          chars.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('') +
+          '</select></label><label>另一台裝置顯示的配對碼<input data-peer-code type="text" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="characters" placeholder="26 碼英數字" maxlength="40"></label>';
+        else h += '<p>請先新增聊天角色。</p>';
+        h += '<div>' + button('back', '取消') + (chars.length ? button('join', '使用此角色配對') : '') + '</div>';
+      }
+    } else {
+      if (s.phase === 'opening' || s.phase === 'joining') h += '<p role="status">' + (s.phase === 'opening' ? '正在確認登入和連線…' : '等待另一台裝置回應。若超過一分鐘，請核對配對碼和登入身分。') + '</p>';
+      if (s.phase === 'waiting') h += '<p>在聊天裝置選「連接另一台」，輸入下方配對碼。請勿傳給別人或貼進聊天。</p><code data-peer-secret>' +
+        esc(s.code.match(/.{1,5}/g).join(' ')) + '</code><p>配對碼到 ' + esc(when(s.deadline)) + ' 失效。</p>';
+      if (s.phase === 'review' || s.phase === 'confirming') h += '<p>另一台裝置是 ' + esc(s.peer) + '，角色是「' + esc(s.actor) +
+        '」。請核對兩邊的確認碼。</p><code data-peer-check>' + esc(s.check) + '</code><p>' +
+        (s.phase === 'review' ? '只接受這位角色的請求。每個動作仍需在這台裝置按「允許一次」。' : '確認碼相同時，請在接收端同意配對。') + '</p>';
+      if (s.phase === 'active') {
+        h += '<p><b>' + esc(s.actor) + '</b>' + (s.side === 'sender' ? ' 可以向另一台' + esc(s.peer) + '提出請求。回到私聊，試試「請在另一台裝置開始 10 分鐘計時」。' :
+          ' 可以從' + esc(s.peer) + '提出請求。你會先看到完整內容。') + '</p><p>' + esc(s.tools.join('、') || '目前沒有可用工具') +
+          '</p><p role="status">' + (s.busy ? '正在處理請求 · ' : '') + '剩 ' + s.remaining + ' 次 · 到 ' + esc(when(s.deadline)) + ' 自動中斷</p>';
+      }
+      h += '<div>' + button('close', s.phase === 'review' ? '拒絕' : '中斷配對') + (s.phase === 'review' ? button('accept', '確認碼相同，配對') : '') + '</div>';
+    }
+    return h + '<small>限一位角色，15 分鐘內最多 8 次。每次兩端都要確認。內容經加密轉送，關閉餘溫即中斷。</small></section>';
+  }
+
   function render() {
     if (!el) return;
     T = tools();
@@ -70,8 +106,12 @@
     h += '<section class="rm-hero"><h2>WARMTH Remote</h2>' +
       '<div class="rm-dev"><span class="rm-devic">' + (d.native || d.os === 'ios' || d.os === 'android' ? IC.phone : IC.globe) + '</span><span class="rm-devt"><b>' + esc(deviceLine(d)) + '</b>' +
       '<small><i class="rm-dot' + (d.native && !d.nativeReady ? ' off' : '') + '"></i>' + (d.native ? (d.nativeReady ? '已接上這台裝置的原生功能' : esc(d.nativeError || '正在接上原生功能…')) : '就是妳現在手上這一台・' + (d.online ? '有網路' : '沒有網路')) + '</small></span></div>';
+    if (!T.stopped) h += pairPanel();
+    if (T.awake) h += '<button type="button" class="btn" data-rm="wake-end">結束螢幕常亮</button>';
+    h += '<p class="rm-say">這台裝置的角色權限獨立設定。' +
+      '<button type="button" class="rm-link" data-rm="goto" data-v="rm-grants">選擇角色</button> · <button type="button" class="rm-link" data-rm="goto" data-v="rm-tools">管理工具</button></p>';
     if (!d.native) {
-      h += '<p class="rm-say">現在是<b>瀏覽器</b>。瀏覽器碰不到手機本身：不能替妳在別的 App 裡點按、不能改系統設定，也看不到別的 App 的畫面。它做得到的，下面每一項都是真的去做，做不到的照實寫。</p>';
+      h += '<p class="rm-say">現在使用<b>瀏覽器</b>。可以請角色下載一份讀書清單，或複製一段文字。支援項目依這台裝置的瀏覽器而定。</p>';
       h += '<ul class="rm-can">' +
         '<li class="ok"><b>不用安裝，現在就能用（' + ready.length + ' 項）</b><span>' + esc(names(ready) || '—') + '</span></li>' +
         (needs.length ? '<li class="need"><b>要先授權或設定（' + needs.length + ' 項）</b><span>' + esc(names(needs)) + '</span></li>' : '') +
@@ -124,7 +164,7 @@
     h += '</div><p class="rm-flash" data-rm-flash role="status" aria-live="polite">' + esc(flash) + '</p>';
 
     // 角色授權
-    h += sec('誰可以操作這台裝置');
+    h += sec('誰可以操作這台裝置', 'rm-grants');
     var ag = opts.agent && opts.agent(), chars = (opts.chars && opts.chars()) || [];
     if (!ag) h += '<div class="gc empty">從餘溫主畫面的設定打開這一頁，才能授權角色。現在這一頁只有妳自己可以操作。</div>';
     else if (!chars.length) h += '<div class="gc empty">還沒有角色。建立角色之後就能在這裡授權。</div>';
@@ -182,10 +222,13 @@
 
     // 這一版不做的
     h += sec('這一版不做的事');
-    h += '<div class="gc rm-not"><p>TA 不會替妳在別的 App 裡點按、滑動、打字，也不會自己送出訊息、付款或刪東西。' + (d.os === 'ios' ? 'iPhone／iPad 上任何 App 都做不到這件事，不是餘溫沒做。' : 'Android 要做到這件事得用無障礙服務，會碰到 Google Play 的政策，還在評估。') + '</p></div>';
+    h += '<div class="gc rm-not"><p>TA 不會替你在其他 App 裡點按、滑動、打字或執行系統指令，也不會自行傳訊息、付款或刪除資料。跨裝置操作不會取得畫面、檔案或剪貼簿原有內容。</p></div>';
 
     var keep = el.querySelector('[data-rm-vol]'), kv = keep ? keep.value : null, sc = document.getElementById('main'), top0 = sc ? sc.scrollTop : 0;
+    var previous = el.querySelector('[data-peer-code]')?.value, selected = el.querySelector('[data-peer-person]')?.value;
     el.innerHTML = h;
+    if (previous && el.querySelector('[data-peer-code]')) el.querySelector('[data-peer-code]').value = previous;
+    if (selected && el.querySelector('[data-peer-person]')) el.querySelector('[data-peer-person]').value = selected;
     if (kv != null) { var nv = el.querySelector('[data-rm-vol]'); if (nv) { nv.value = kv; nv.nextElementSibling.textContent = kv + '%'; } }
     if (sc) sc.scrollTop = top0;
   }
@@ -198,6 +241,22 @@
     var app = t.getAttribute('data-rm-app');
     if (app) { T.apps.set(app, t.getAttribute('aria-pressed') !== 'true'); return; }
     var a = t.getAttribute('data-rm');
+    if (a === 'wake-end') { T.run('display.awake', {minutes: 0}).then(function (r) { toast(r.text); }); return; }
+    if (a.indexOf('link-') === 0) {
+      if (!e.isTrusted || !link()) return;
+      if (a === 'link-input' || a === 'link-back') { pairing = a === 'link-input'; render(); }
+      if (a === 'link-receive') link().begin();
+      if (a === 'link-close') link().close();
+      if (a === 'link-accept') link().accept();
+      if (a === 'link-join') {
+        var id = el.querySelector('[data-peer-person]').value, person = opts.chars().find(function (c) { return c.id === id; });
+        var code = el.querySelector('[data-peer-code]').value;
+        if (!person || code.replace(/[\s-]/g, '').length !== 26) { toast('請選擇角色並填入完整的配對碼'); return; }
+        pairing = false;
+        link().begin(code, person);
+      }
+      return;
+    }
     if (a === 'stop') { T.stopAll('妳按了停止'); toast('已停止所有操作'); return; }
     if (a === 'resume') { T.resume(); toast('已恢復'); return; }
     if (a === 'clear') { if (window.confirm('要清除操作紀錄嗎？')) { T.clearLog(); toast('已清除紀錄'); } return; }
@@ -221,11 +280,13 @@
     if (s.matches('[data-rm-vol]')) { T.run('media.setVolume', { level: s.value }).then(function (r) { say((r.ok ? '' : '沒有做成：') + (r.text || '')); }); return; }
     if (s.matches('[data-rm-set]')) { T.setTool(s.getAttribute('data-rm-set'), s.value); return; }
     if (s.matches('[data-rm-cut]')) { openRecipe = s.getAttribute('data-rm-cut'); T.shortcuts.set(openRecipe, s.checked); toast(s.checked ? '好，之後會請「捷徑」去做' : '已關閉'); return; }
-    if (s.matches('[data-rm-char]')) { var ag = opts.agent && opts.agent(); if (ag) { ag.setPerm(s.getAttribute('data-rm-char'), 'device', s.checked); toast(s.checked ? '已允許操作這台裝置' : '已關閉'); render(); } }
+    if (s.matches('[data-rm-char]')) { var ag = opts.agent && opts.agent(); if (ag) { var ok = ag.setPerm(s.getAttribute('data-rm-char'), 'device', s.checked); toast(!ok ? '無法儲存權限，請確認登入與儲存空間' : s.checked ? '已允許操作這台裝置' : '已關閉'); render(); } }
   }
   function onInput(e) { var s = e.target; if (s.matches && s.matches('[data-rm-vol]')) s.nextElementSibling.textContent = s.value + '%'; }
 
   function unmount() {
+    if (offLink) { offLink(); offLink = null; }
+    pairing = false;
     if (off) { try { off(); } catch (e) { /* 略過 */ } off = null; }
     if (el) { el.removeEventListener('click', onClick); el.removeEventListener('change', onChange); el.removeEventListener('input', onInput); }
     el = null;
@@ -241,6 +302,7 @@
       render();
       if (!t) return;
       var timer = 0;
+      if (link()) offLink = link().on(render);
       off = t.on(function () { clearTimeout(timer); timer = setTimeout(function () { if (el === node) render(); }, 60); });
       t.refresh(true).then(function () { if (el === node) render(); });
     });

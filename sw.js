@@ -10,7 +10,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-15turboh";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-15turboh2";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -37,7 +37,7 @@ const SHELL_LIST = [
   "theme-studio/package.mjs", "theme-studio/runtime-bridge.mjs", "theme-studio/history.mjs", "theme-studio/materials/scene-provider.mjs",
   "theme-studio/materials/webgl-renderer.mjs", "theme-studio/materials/scheduler.mjs", "theme-studio/materials/quality.mjs", "theme-studio/materials/svg-adapter.mjs",
   "theme-studio/materials/shaders.mjs",
-  "os/island.css", "os/island.js", "os/call-pill.js", "os/phone-agent.js", "os/pet.js", "os/ost.js",
+  "os/island.css", "os/island.js", "os/call-pill.js", "os/remote-link.js", "os/phone-agent.js", "os/PhoneAgent.html", "os/phone-agent-page.js", "os/remote-page.js", "os/phone-theme.css", "os/pet.js", "os/ost.js",
   // 開場（App 裡的那一份）
   "os/Abyss.html", "os/abyss-bridge.js",
   // 主畫面
@@ -65,6 +65,7 @@ const SHELL_LIST = [
   "os/Moments.dc.html", "os/skin/Moments.css",
   // 內建輸入法的程式（很小）；詞庫與筆畫資料不在這裡——第一次選到那個輸入法才下載，由 os/ime/ime.js 自己存在 yw-ime-data
   "os/ja-reading.js", "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js",
+  "os/Flow.html", "os/mcp-vault.js", "os/flow/graph.mjs", "os/flow/cloud.mjs", "os/flow/cloud-panel.mjs", "os/flow/agent.mjs", "os/flow/costs.mjs", "os/flow/cost-panel.mjs", "os/flow/agent-panel.mjs", "os/flow/applications.mjs", "os/flow/calendar-file.mjs", "os/flow/events.mjs", "os/flow/personal.mjs", "os/flow/changes.mjs", "os/flow/diagnostics.mjs", "os/flow/memory.mjs", "os/flow/transforms.mjs", "os/flow/library.mjs", "os/flow/fields.mjs", "os/flow/legacy-sse.mjs", "os/flow/link.mjs", "os/flow/planner.mjs", "os/flow/runtime.mjs", "os/flow/schedule.mjs", "os/flow/cron.mjs", "os/flow/store.mjs", "os/flow/browser.mjs", "os/flow/registry.mjs", "os/flow/schema.mjs", "os/flow/structured.mjs", "os/flow/resources.mjs", "os/flow/skills.mjs", "vendor/fflate/fflate.umd.js", "os/flow/ui.mjs", "os/flow/canvas.mjs", "os/flow/bootstrap.mjs", "os/flow/studio.mjs", "os/flow/studio.css", "os/flow/validate-worker.mjs", "os/flow/remote.mjs",
   "os/Connect.html", "os/connect.css", "os/connect.js", "os/mcp.js", "os/mcp-cards.js", "os/mcp-agent.js", "os/cline.example.json", "os/music-src.js", "os/music-spotify.js", "os/douyin-together.js", "os/MCP.html",   // 萬物互聯（MCP 工作台；MCP.html 只剩轉址）
   "os/Creator.html", "os/creator.css", "os/creator.js", "os/market-settle.js",   // 創作者收益（創作者商城分潤）
   // 個人頁的徽章（新人見面禮送的紀念徽章）

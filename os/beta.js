@@ -24,7 +24,7 @@
     { k: 'closet', t: '衣櫃', d: '整理衣服和分類、拍照匯入一件、逛逛願望清單。', go: 'Closet.dc.html' },
     { k: 'mcp', t: '萬物互聯（MCP）', d: '看看能接哪些服務、自己加一個 MCP 服務、調整權限。', go: 'Connect.html' },
     { k: 'eats', t: '外賣', d: '點一份外賣（商品和配送都是虛擬的，用虹幣付）。', go: 'Eats.html' },
-    { k: 'lock', t: 'TA 鎖機（Android）', d: '「TA 與手機」裡讓 TA 鎖住餘溫裡的手機；Android App 版可以另外打開「鎖機時也鎖住真的手機螢幕」（要你自己授權）。', go: 'PhoneAgent.html' }
+    { k: 'lock', t: 'TA 鎖機（Android）', d: '「TA 與裝置」裡讓 TA 鎖住餘溫裡的手機；Android App 版可以另外打開「鎖機時也鎖住真的手機螢幕」（要你自己授權）。', go: 'PhoneAgent.html' }
   ];
 
   // ---------- 已經知道的問題（不用另外回報） ----------

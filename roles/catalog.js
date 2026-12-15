@@ -1,7 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const query = $('query'), work = $('work'), reader = $('reader');
-const norm = s => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+const normalize = s => s.normalize('NFKC').toLowerCase().trim();
+const norm = s => normalize(s).replace(/\s+/g, '');
 const github = 'https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/';
 const books = new Map(), groups = new Map();
 const relations = $('relations'), trail = [];
@@ -16,6 +17,7 @@ const matchesMedia = c => !media || (c.edition ? 'game' : 'anime') === media;
 
 function chooseMedia(type, title) {
   media = type === 'game' || type === 'anime' ? type : '';
+  $('search-hint').textContent = media === 'anime' ? '用空格組合條件，例如「冰菓 折木」。' : '用空格組合條件，例如「P5R 雨宮蓮」。';
   for (const button of $('media').children) {
     button.setAttribute('aria-pressed', String(button.dataset.type === media));
   }
@@ -35,9 +37,13 @@ function workHref(c) {
 }
 function setWorkLinks(c) {
   const sameWork = $('bio').querySelector('.same-work');
-  sameWork.href = workHref(c);
+  const href = workHref(c);
+  sameWork.href = href;
+  const version = c.edition ? '&edition=' + encodeURIComponent(c.edition) : '';
+  const sameEdition = $('bio').querySelector('.same-edition');
+  if (sameEdition) sameEdition.href = href + version;
   const world = $('bio').querySelector('.edition-link');
-  if (world) world.href = sameWork.href + (c.edition ? '&edition=' + encodeURIComponent(c.edition) : '') + '&world=1';
+  if (world) world.href = sameWork.href + version + '&world=1';
 }
 
 function el(tag, text, cls) {
@@ -172,17 +178,29 @@ function syncWork() {
   showWorld();
   display();
 }
-function display(append = false) {
-  const term = norm(query.value.trim());
-  const directory = !term && !work.value;
-  const list = directory ? Array.from(groups.values(), group => group.filter(matchesMedia)).filter(group => group.length) :
-    cards.filter(c => matchesMedia(c) && (!work.value || work.value === c.title) &&
-    (!edition || c.edition === edition) &&
-    (!term || [c.name, c.title, ...c.aliases, ...(guarded ? [] : c.tags)].some(s => norm(s).includes(term))));
-  if (term) {
-    const weight = c => norm(c.name) === term ? 0 : c.aliases.some(a => norm(a) === term) ? 1 : 2;
-    list.sort((a, b) => weight(a) - weight(b));
+function results(text) {
+  const term = norm(text);
+  const parts = [...new Set(normalize(text).split(/\s+/))];
+  const found = [];
+  for (const c of cards) {
+    if (!matchesMedia(c) || (work.value && work.value !== c.title) || (edition && c.edition !== edition)) continue;
+    if (!term) { found.push({ c, rank: 0 }); continue; }
+    const name = norm(c.name), aliases = c.aliases.map(norm);
+    const fields = [name, norm(c.title), norm(c.edition || ''), ...aliases];
+    if (!guarded) fields.push(...c.tags.map(norm));
+    // 保留英文全名及舊有的忽略空格查詢，也允許不同欄位分別符合每個詞。
+    const has = word => fields.some(field => field.includes(word));
+    const whole = has(term);
+    if (!whole && !(parts.length > 1 && parts.every(has))) continue;
+    const rank = name === term ? 0 : aliases.includes(term) ? 1 : whole ? 2 : 3;
+    found.push({ c, rank });
   }
+  return found.sort((a,b) => a.rank - b.rank).map(hit => hit.c);
+}
+function display(append = false) {
+  const directory = !query.value.trim() && !work.value;
+  const list = directory ? Array.from(groups.values(), group => group.filter(matchesMedia)).filter(group => group.length) :
+    results(query.value);
   $('count').textContent = directory ? '依作品瀏覽 · ' + list.length + ' 部作品' :
     list.length ? (work.value ? work.value + ' · ' : '') + (edition ? edition + ' · ' : '') + list.length + ' 位角色' : '沒有符合的角色，試試其他名字或作品。';
   $('reset').hidden = !query.value && !work.value;
@@ -319,10 +337,15 @@ async function route(restore, reveal = false) {
   document.title = c.name + '・' + c.title + '｜餘溫角色圖鑑';
   const details = el('div'), name = el('h2', c.name);
   name.id = 'name';
-  const sameWork = el('a', '查看同作 ' + groups.get(c.title).length + ' 位角色 ›', 'same-work');
+  const group = groups.get(c.title);
+  const sameWork = el('a', '查看同作 ' + group.length + ' 位角色 ›', 'same-work');
   details.append(el('small', c.title + (c.edition ? ' · ' + c.edition : '') + (c.brief ? ' · 二創簡介' : ' · 二創')), name);
   if (!masked) {
     details.append(el('div', '年齡　' + (c.ageText || '本篇歲數待核對'), 'age'), tags(c.tags));
+  }
+  if (c.edition && !guarded) {
+    const count = group.filter(p => p.book === c.book && p.edition === c.edition).length;
+    details.append(el('a', '只看 ' + c.edition + ' ' + count + ' 位角色 ›', 'same-edition'));
   }
   details.append(sameWork);
   if ((c.edition || c.animeWorld) && !guarded) {
@@ -364,7 +387,7 @@ function closeReader() {
 function setGuard(value, autoOpen = false) {
   guarded = value;
   $('guard').setAttribute('aria-pressed', String(value));
-  query.placeholder = value ? '姓名、別名或作品' : '姓名、別名、作品或標籤';
+  query.placeholder = value ? '姓名、別名、作品或版號' : '姓名、作品、版號或標籤';
   showWorld(autoOpen);
   display();
 }
@@ -388,7 +411,16 @@ async function init() {
   };
   setupEditions(params.get('edition'));
   query.value = params.get('q') || '';
-  query.oninput = () => display();
+  query.oninput = () => {
+    // 從搜尋連結進入後，換了查詢就移除過期的 q，不把新輸入寫進分享網址。
+    if (params.has('q')) {
+      params.delete('q');
+      const url = new URL(location.href);
+      url.searchParams.delete('q');
+      history.replaceState(history.state, '', url);
+    }
+    display();
+  };
   work.onchange = () => { setupEditions(); syncWork(); };
   $('reset').onclick = () => { work.value = query.value = ''; work.onchange(); query.focus(); };
   $('more').onclick = () => { shown += 20; display(true); };

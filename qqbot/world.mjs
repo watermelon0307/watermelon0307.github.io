@@ -47,7 +47,7 @@ export function play(s,e,lib,services={}){
   if(s.seen.some(m=>m[0]===id))return null;
   s.seen=s.seen.filter(m=>m[1]>now-12*3600000).slice(-999);
   s.seen.push([id,now]);
-  const cmd=parse(text,true);
+  const cmd=services.lookup?.(text)??parse(text,true);
   const {name:n,arg='',category}=cmd||{};
   const erase=n==='數據清除'||n==='解除綁定';
   if(!trusted&&!erase&&(pol.deny.includes(user)||(pol.allow.length&&!pol.allow.includes(user))))return null;
@@ -72,7 +72,7 @@ export function play(s,e,lib,services={}){
   const matches=q=>lib.roles.filter(r=>[r.name,r.title,...(r.aliases||[])].some(t=>norm(t).includes(q)));
   const select=q=>lib.roles.find(r=>norm(r.name)===q)||lib.roles.find(r=>r.aliases?.some(v=>norm(v)===q))||matches(q)[0];
   const response={};
-  function enqueue(type,input,preview=''){
+  function enqueue(type,input,preview='',guest){
     const labelType={ai:'AI 文字',media:'多媒體',mcp:'MCP'}[type];
     if(!services[type])return preview||labelType+' 服務尚未連線。可先使用 /學習、/簽到 或 /遊戲大廳。';
     if(p.tasks.filter(active).length>=4)return '已有 4 項任務，請稍後再試。';
@@ -83,7 +83,8 @@ export function play(s,e,lib,services={}){
         job.persona=role?{name:role.name,tags:role.tags,age:role.ageText,world}:null;
         job.options={style:c.style,mode:c.mode};
         job.role=p.role;job.revision=c.revision;
-        if(useMemory){job.memo=c.memo.slice(-10);job.history=c.log.slice(-6)}
+        if(guest)job.guest=guest.id;
+        else if(useMemory){job.memo=c.memo.slice(-10);job.history=c.log.slice(-6)}
       }
     }
     p.tasks=[...p.tasks.filter(active),...p.tasks.filter(t=>!active(t)).slice(-12),job];
@@ -94,12 +95,19 @@ export function play(s,e,lib,services={}){
     if(!cmd)return '找不到這個指令。輸入 /菜單 或 /功能搜索 關鍵詞。';
     if(inGroup&&(privateOnly.includes(n)||category==='工具'))return '請在與機器人的私聊使用 /'+n+'。';
     if(admin.includes(n)&&(!trusted||!inGroup))return '僅限已授權的群組管理員。';
+    if(services.dispatch){
+      response.action={name:n,arg};
+      if(cmd.angel)return services.dispatch({s,p,e,n,arg,trusted,today,seed,lib,services,response});
+    }
     if(n==='聊天'&&Object.hasOwn(pol.keywords,'k:'+kind))return pol.keywords['k:'+kind];
     if(n==='菜單')return '餘溫 WARMTH · 24 個入口\n'+shortcuts.map(k=>'/'+k).join('　')+'\n/幫助 分類　/功能搜索 關鍵詞';
     if(n==='幫助'||n==='功能搜索')return directory(arg);
     if(n==='狀態')return '餘溫在線 · '+(services.ai?'已配置文字模型':'基礎模式')+' · '+lib.roles.length+' 位角色 · '+Object.keys(lib.banks).length+' 種語言';
     if(n==='簽到'){
       if(p.signed===today)return '今天已簽到，明天再來吧。';
+      const yesterday=dayKey(now-86400000);
+      p.streak=p.signed===yesterday?(p.streak||1)+1:1;
+      p.signLog=[...(p.signLog||[]),today].slice(-31);
       p.signed=today;p.days++;p.flowers+=3;
       return '簽到成功！獲得 3 朵花，已累計簽到 '+p.days+' 天。';
     }
@@ -152,7 +160,7 @@ export function play(s,e,lib,services={}){
       }
       if(n==='角色茶話會'){
         const other=arg&&select(kind);
-        return other?enqueue('ai','寫一段和 '+other.name+' 的短對話。對方公開資料 '+(other.tags||[]).join('、')):ask(n);
+        return other?enqueue('ai','寫一段和 '+other.name+' 的短對話。','',other):ask(n);
       }
       if(['角色日記','角色心情','角色日程'].includes(n))return enqueue('ai','依角色背景創作今日的'+n+'，標明是虛構。');
     }
@@ -323,7 +331,7 @@ export function play(s,e,lib,services={}){
 }
 
 export function discard(t,status,result){
-  for(const key of ['input','memo','history','persona','options','route'])delete t[key];
+  for(const key of ['input','memo','history','persona','options','route','guest'])delete t[key];
   t.status=status;
   if(result)t.result=maxLen(result,1400);
 }

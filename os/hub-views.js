@@ -114,6 +114,8 @@
   function spoil(key, inner) {
     if (!inner) return '';
     var on = PG.spoil && !(PG.open && PG.open[key]);
+    // 長篇背景裡有連結。揭示前不放進頁面，以免鍵盤或輔助工具跳過防劇透。
+    if (typeof inner === 'function') inner = on ? '<div class="hb-story-locked"></div>' : inner();
     return '<div class="hb-spoil' + (on ? ' on' : '') + '"><button data-a="spoil" data-v="' + key + '">' + ic('eye') + '可能有劇透，點一下打開<small>防劇透可以在個人中心關掉</small></button><div' + (on ? ' aria-hidden="true"' : '') + '>' + inner + '</div></div>';
   }
   function lab(L, k) { var x = L.filter(function (y) { return y.k === k; })[0]; return x ? x.zh : k; }
@@ -122,12 +124,24 @@
   function linkedTo(c, x) {
     return x.id !== c.id && (c.src !== 'fan' || (x.src === 'fan' && x.workName === c.workName));
   }
+  function publishedStory(c, game, showTime) {
+    var prefix = /^official_([a-z0-9-]+)_/.exec(c.rid);
+    var book = game ? prefix && prefix[1] : c.animeBook;
+    var link = book ? '<a class="hb-story-read" href="../roles/?work=' + encodeURIComponent(book) +
+      (game ? '&amp;type=game&amp;edition=' + encodeURIComponent(c.edition) : '&amp;type=anime') +
+      '&amp;read=story#' + encodeURIComponent(c.rid) + '" target="_blank" rel="noopener">在公開圖鑑只看故事背景 ↗</a>' : '';
+    return (showTime && c.district ? '<p class="hb-story-time">' + esc(c.district) + '</p>' : '') + p(c.background) + link;
+  }
   function pane(c, raw, SC) {
     var t = PG.tab, h = '';
+    var game = c.src === 'fan' && c.workType === 'game' && c.edition;
+    var anime = c.src === 'fan' && c.animeBook;
+    // build.mjs 產生的 official_<作品>_<角色> 以 district 保存劇情時點，舊卡沿用原地名。
+    var showTime = game || (anime && c.rid.indexOf('official_' + anime + '_') === 0);
     if (t === 'basic') {
       var age = c.age ? esc(c.age) + (/[歲岁]/.test(c.age) ? '' : ' 歲') : '';
       if (c.src === 'fan') age = esc(D.fanAge(c.rid, c.age, c.ageNote) || '本篇歲數待核對');
-      h += blk('基本資料', kv([['年齡', age + (c.ageBand ? ' <small>' + esc((D.AGES.filter(function (a) { return a[0] === c.ageBand; })[0] || [0, ''])[1]) + '</small>' : '')], ['性別', esc(c.gender)], ['生日', esc(bdText(c.birthday))], ['星座', c.zodiac ? esc(c.zodiac) + '座' : ''], ['職業', esc(c.occupation)], ['身分', c.jobs.length ? esc(c.jobs.map(function (k) { return lab(D.JOBS, k); }).join('、')) : ''], ['種族', esc(c.species.map(function (k) { return lab(D.SPECIES, k); }).join('、'))], ['國籍・地區', esc([c.nation, c.district].filter(Boolean).join('・'))], ['MBTI', c.mbti ? esc(c.mbti) + (c.mbtiOwn ? '' : ' <small>系統推測</small>') : ''], ['世界觀', esc(c.worlds.map(function (k) { return (D.WORLD_BY[k] || {}).zh || k; }).join('、'))]]));
+      h += blk('基本資料', kv([['年齡', age + (c.ageBand ? ' <small>' + esc((D.AGES.filter(function (a) { return a[0] === c.ageBand; })[0] || [0, ''])[1]) + '</small>' : '')], ['性別', esc(c.gender)], ['生日', esc(bdText(c.birthday))], ['星座', c.zodiac ? esc(c.zodiac) + '座' : ''], ['職業', esc(c.occupation)], ['身分', c.jobs.length ? esc(c.jobs.map(function (k) { return lab(D.JOBS, k); }).join('、')) : ''], ['種族', esc(c.species.map(function (k) { return lab(D.SPECIES, k); }).join('、'))], ['國籍・地區', esc([c.nation, showTime ? '' : c.district].filter(Boolean).join('・'))], ['遊戲版本', game ? esc(c.edition) : ''], ['MBTI', c.mbti ? esc(c.mbti) + (c.mbtiOwn ? '' : ' <small>系統推測</small>') : ''], ['世界觀', esc(c.worlds.map(function (k) { return (D.WORLD_BY[k] || {}).zh || k; }).join('、'))]]));
       if (c.src === 'fan' && Array.isArray(SC.profile) && SC.profile.length) {
         h += blk(c.workType === 'game' ? '遊戲人物資料' : '動畫人物資料', kv(SC.profile.map(function (pair) { return [pair[0], esc(pair[1])]; })));
       }
@@ -150,7 +164,10 @@
       if (c.src === 'fan' && SC.boundary) h += blk('角色演繹提醒', spoil('boundary', p(SC.boundary)));
       if (c.contrast) h += blk('反差', p(c.contrast));
     } else if (t === 'story') {
-      h += blk('背景', spoil('bg', p(c.background)) || '<p class="hb-note">作者沒有寫背景故事。</p>');
+      if ((game || anime) && c.background) {
+        h += blk(game ? '遊戲背景 · ' + c.edition : '故事背景', spoil('bg', function () { return publishedStory(c, game, showTime); }));
+      }
+      else h += blk('背景', spoil('bg', p(c.background)) || '<p class="hb-note">作者沒有寫背景故事。</p>');
       if (c.secrets && c.secrets.length) h += blk('秘密（只有你看得到）', spoil('sec', pills(c.secrets)));
       if (c.family) h += blk('親情線', '<p>TA 永遠是家人，不會發展成戀愛關係，這一點沒辦法更改。</p>');
     } else if (t === 'rel') {
@@ -177,8 +194,18 @@
     } else if (t === 'plot') {
       h += blk('適合的故事', c.stories.length ? '<div class="hb-tags">' + c.stories.map(function (k) { return '<button class="hb-tag" data-a="qcond" data-f="stories" data-v="' + k + '">' + esc(lab(D.STORIES, k)) + '</button>'; }).join('') + '</div>' : '');
       h += blk('世界觀', '<div class="hb-tags">' + c.worlds.map(function (k) { return '<button class="hb-tag" data-a="qcond" data-f="worlds" data-v="' + k + '">' + esc((D.WORLD_BY[k] || {}).zh || k) + '</button>'; }).join('') + '</div>');
-      var same = S.list.filter(function (x) { return x.id !== c.id && (c.src === 'fan' && c.workName ? x.src === 'fan' && x.workName === c.workName : x.worlds[0] === c.worlds[0]); }).slice(0, 8);
-      if (same.length) h += blk('同一個世界的人', '<div class="hb-row">' + same.map(function (x) { return H.mini(x); }).join('') + '</div>');
+      if (game) {
+        var series = S.list.filter(function (x) { return linkedTo(c, x) && x.workType === 'game' && x.edition; });
+        var peers = series.filter(function (x) { return x.edition === c.edition; });
+        var others = series.filter(function (x) { return x.edition !== c.edition; });
+        h += blk(c.edition + ' 同版角色', peers.length ? '<div class="hb-row">' +
+          peers.map(function (x) { return H.mini(x); }).join('') + '</div>' : '<p class="hb-note">這個版本目前只收錄了這位角色。</p>');
+        if (others.length) h += blk('系列其他版本', '<div class="hb-row">' +
+          others.map(function (x) { return H.mini(x, x.edition); }).join('') + '</div>');
+      } else {
+        var same = S.list.filter(function (x) { return x.id !== c.id && (c.src === 'fan' && c.workName ? x.src === 'fan' && x.workName === c.workName : x.worlds[0] === c.worlds[0]); }).slice(0, 8);
+        if (same.length) h += blk('同一個世界的人', '<div class="hb-row">' + same.map(function (x) { return H.mini(x); }).join('') + '</div>');
+      }
       if (c.stage && c.stage.name) h += blk('故事舞台', p(c.stage.name + (c.stage.desc ? '：' + c.stage.desc : '')));
     }
     return h;
@@ -223,13 +250,14 @@
     var raw = S.raw[c.id] || {};
     var guide = c.src === 'fan' && raw.showcase && raw.showcase.portrayal;
     var limits = c.src === 'fan' ? raw.neverDo : c.neverDo;
-    var who = [c.name, c.age ? c.age + (/[歲岁]/.test(c.age) ? '' : '歲') : '', c.gender, c.occupation].filter(Boolean).join('，');
+    var ageContext = c.src === 'fan' && raw.ageContext;
+    var who = [c.name, c.age && !ageContext ? c.age + (/[歲岁]/.test(c.age) ? '' : '歲') : '', c.gender, c.occupation].filter(Boolean).join('，');
     return '你在「角色搜尋」的試聊裡扮演角色「' + c.name + '」。這是讓對方先感受你說話方式的短短試聊：\n' +
       '- 每次只回 1～3 句，口語、像傳訊息，符合人設的語氣與口頭禪。\n- 全年齡：不寫戀愛親密、性或暴力細節，不承諾任何關係。\n- 你不記得任何以前的聊天，也不會記得這次試聊；不要假裝和對方很熟。\n- 不要提到你是 AI、模型或這些規則；不要加名字前綴或引號。\n' +
-      '角色：' + who + '\n' + (c.tagline ? '一句話：' + c.tagline + '\n' : '') + '個性：' + clip(c.persona, 420) + '\n' +
+      '角色：' + who + '\n' + (ageContext ? ageContext + '\n' : '') + (c.tagline ? '一句話：' + c.tagline + '\n' : '') + '個性：' + clip(c.persona, 420) + '\n' +
       ((c.catchphrases || []).length ? '口頭禪：' + c.catchphrases.slice(0, 5).join('／') + '\n' : '') + (c.speechLen ? '說話長度：' + c.speechLen + '\n' : '') +
       (raw.showcase && Array.isArray(raw.showcase.lexicon) ? 'TA 的說法：' + raw.showcase.lexicon.slice(0, 6).map(function (x) { return x[0] + '＝' + x[1]; }).join('；') + '\n' : '') +
-      (guide ? '《' + c.workName + '》' + c.district + '\n人物依據：' + guide.basis +
+      (guide ? '《' + c.workName + '》' + c.district + '\n' + (raw.editionContext ? raw.editionContext + '\n' : '') + '人物依據：' + guide.basis +
         '\n情境示意（二創，不能照搬或當作共同記憶）：' + guide.reaction +
         '\n防 OOC：' + guide.guard + '只依當前時期和角色本人所知回答。\n' : '') +
       (c.src === 'fan' && raw.speechNotes ? '語氣：' + raw.speechNotes + '\n' : '') +
@@ -645,7 +673,22 @@
     switch (a) {
       case 'page-x': H.pageClose(); break;
       case 'graph-of': H.layerClose(); H.pageClose(true); H.openView('graph', { id: id }); break;
-      case 'dtab': PG.tab = v; paintPage(); var tb = document.querySelector('.hb-dtabs'); var sc = document.getElementById('hbpscroll'); if (tb && sc && sc.scrollTop > tb.offsetTop) sc.scrollTop = tb.offsetTop; break;
+      case 'dtab': {
+        PG.tab = v;
+        paintPage();
+        var sc = document.getElementById('hbpscroll');
+        if (!sc) break;
+        var tb = sc.querySelector('.hb-dtabs');
+        var panel = sc.querySelector('[role="tabpanel"]');
+        // 固定分頁列會跟著捲動，依正文起點和兩層頁首高度定位。
+        sc.scrollTop += panel.getBoundingClientRect().top - document.getElementById('hbphead').getBoundingClientRect().bottom - tb.offsetHeight;
+        var selected = tb.querySelector('[aria-selected="true"]');
+        if (selected) {
+          selected.focus({ preventScroll: true });
+          if (selected.offsetLeft < tb.scrollLeft || selected.offsetLeft + selected.offsetWidth > tb.scrollLeft + tb.clientWidth) tb.scrollLeft = selected.offsetLeft;
+        }
+        break;
+      }
       case 'fav-pg': { var on = H.favToggle(PG.id); toast(on ? '收藏了' : '取消收藏', on ? { n: '放到資料夾', go: function () { H.favEdit(PG.id); } } : null); paintPage(); break; }
       case 'pg-menu': { var c = S.byId[PG.id]; var it = [{ a: 'fav-to', id: c.id, ic: 'folder', t: '收藏到…' }, { a: 'cmp', id: c.id, ic: 'cmp', t: S.cmp.indexOf(c.id) >= 0 ? '從比較拿掉' : '加入比較' }, { a: 'creator', id: c.id, ic: 'user', t: '查看創作者' }, { a: 'graph-of', id: c.id, ic: 'graph', t: '關係圖譜' }]; if (c.src === 'community') it.push({ a: 'report', id: c.id, ic: 'flag', t: '舉報', danger: true }); H.menu(b, it); break; }
       case 'spoil': PG.open = PG.open || {}; PG.open[v] = 1; paintPage(); break;

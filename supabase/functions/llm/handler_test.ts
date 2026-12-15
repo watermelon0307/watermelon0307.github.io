@@ -1299,3 +1299,39 @@ for (const coins of [false, true]) {
   }
 }
 console.log("串流與 JSON 斷線、取消、分段及結算失敗通過");
+
+// Flow Studio uses only a single, explicit and price-bound authorisation.
+{
+  const owner = "11111111-2222-3333-4444-555555555555", id = "wf" + "f".repeat(32);
+  const ticket = { owner, id, p:"chat", k:"flow-paid", len:"daily", pay:"once", ceiling:100 };
+  const req = (w:any=ticket)=>({messages:[{role:"user",content:"test"}],model:"warmth-basic",stream:false,max_tokens:512,warmth:w});
+  for (const override of [{owner:"other"},{id:""},{pay:"auto"},{ceiling:99},{len:"constructor"},{p:"task"}]) {
+    const {call,calls}=setup();
+    assert.equal((await call("POST","/v1/chat/completions",req({...ticket,...override}))).status,409);
+    assert.equal(calls.length,0);
+  }
+  for(const [spend,status] of [[{ok:false,cap:true},402],[{ok:false,coins:0},402],[{ok:true,dup:true},409],[null,503]] as const){
+    const {call,calls}=setup({rpc:{warmth_coins_spend:()=>spend}});
+    const res=await call("POST","/v1/chat/completions",req());
+    assert.equal(res.status,status);
+    assert.deepEqual(calls.map(x=>x.fn),["warmth_coins_spend"]);
+  }
+  for (const [reply,refund,status] of [["短",55,200],["",100,502],["好".repeat(150),0,200],["短",0,503]] as const) {
+    const {call,calls}=setup({reply,tables:{warmth_caps:[{caps:{day_rc:500}}]},rpc:{
+      warmth_coins_spend:()=>({ok:true,coins:900}),warmth_coins_refund:()=>({ok:true,refunded:refund,coins:900+refund})
+    }});
+    const res=await call("POST","/v1/chat/completions",req());
+    assert.equal(res.status,status);
+    const [charge,back]=calls;
+    assert.equal(charge.fn,"warmth_coins_spend");
+    assert.equal(charge.args.p_cap,500);
+    assert.equal(charge.args.p_amount,100);
+    assert.equal(charge.args.p_ref,"flow:11111111:"+id);
+    if(back)assert.equal(back.args.p_ref,charge.args.p_ref);
+    if(status===200){
+      assert.equal(res.headers.get("x-warmth-flow"),id);
+      assert.equal(res.headers.get("x-warmth-rc"),String(100-refund));
+    }
+  }
+  console.log("Flow Studio billing guards and settlement passed");
+}

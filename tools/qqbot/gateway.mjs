@@ -1,3 +1,6 @@
+import {deskConfig,deskFor,buttonIndex} from './concierge.mjs';
+import {angelThemes} from './panels.mjs';
+import {isQQEvent,groupMode,groupModes,nextTopic} from './groups.mjs';
 // The public webhook has no access to any management operation.
 const enc = new TextEncoder(), dec = new TextDecoder();
 const hex = bytes => Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
@@ -103,7 +106,7 @@ async function linkStatus(cfg,store,env){
   const {value:s}=await store.get(await linkKey(cfg));
   const now=Date.now();
   return {enabled:true,online:!!(s?.ready&&s.until>now&&now-s.seen<45000),
-    lastWake:s?.wake,lastReady:s?.lastReady,lastAck:s?.ack,error:s?.error};
+    intents:s?.intents,lastWake:s?.wake,lastReady:s?.lastReady,lastAck:s?.ack,error:s?.error};
 }
 async function manageAccount(req,store,origin,roles,env) {
   const {value:old,etag}=await store.get('account');
@@ -112,6 +115,50 @@ async function manageAccount(req,store,origin,roles,env) {
     if(req.headers.get('origin')!==origin||req.headers.get('content-type')!=='application/json')return json({},403);
     const data=await req.json();
     if(data.remove){cfg=null;session=null}
+    else if(data.groupMode!==undefined){
+      if(!cfg||!groupModes.includes(data.groupMode))return json({error:'請選擇群聊方式。'},400);
+      cfg={...cfg,groupMode:data.groupMode};
+      if(typeof data.cards==='boolean')cfg.cards=data.cards;
+      if(typeof data.welcome==='boolean')cfg.welcome=data.welcome;
+    }
+    else if(data.deskTag!==undefined){
+      if(!cfg||typeof data.deskTag!=='string'||!/^[0-9a-f]{10}$/.test(data.deskTag))return json({},400);
+      const registry='groups/'+await hash(cfg.hook);
+      const rows=(await store.get(registry)).value;
+      const group=rows?.find(r=>r.tag===data.deskTag&&r.received)?.group;
+      if(!group)return json({error:'請先在目標群內輸入 /狀態。'},404);
+      const key='space/'+await hash(JSON.stringify([cfg.app,'group',group]));
+      let space=(await store.get(key)).value;
+      if(data.desk!==undefined){
+        const desk=deskConfig(data.desk);
+        if(!desk)return json({error:'請確認圖片網址、接待名字、主題和 1 至 6 個按鈕。'},400);
+        const updated=await store.change(key,s=>{
+          if(!s||JSON.stringify(deskFor(s))!==JSON.stringify(data.original))return;
+          s.reception=desk;
+          if(!desk.enabled)delete s.angelQueue;
+          return s;
+        });
+        if(!updated)return json({error:'本群設定已變動，請重新讀取。'},409);
+        space=updated;
+        await store.change(registry,list=>{
+          const row=list?.find(r=>r.group===group);
+          if(row){row.incoming=desk.enabled;return list}
+        });
+      }
+      return json({desk:deskFor(space),delivery:space?.angelDelivery,labels:buttonIndex,themes:angelThemes.map(([id,name])=>[id,name])});
+    }
+    else if(data.topicTag!==undefined){
+      if(!cfg||typeof data.topics!=='boolean'||!/^[0-9a-f]{10}$/.test(data.topicTag))return json({},400);
+      const changed=await store.change('groups/'+await hash(cfg.hook),rows=>{
+        const row=rows?.find(r=>r.tag===data.topicTag);
+        if(!row||data.topics&&(row.blocked||!row.received||!linkEnabled(env,cfg)||groupMode(cfg)==='off'))return;
+        row.topics=data.topics;
+        if(row.topics)row.next=nextTopic(Date.now());
+        return rows;
+      });
+      if(!changed)return json({error:'無法啟用，請確認雲端連線、群聊與 QQ 主動訊息權限。'},409);
+      return manageAccount(new Request(req.url),store,origin,roles,env);
+    }
     else if(typeof data.background==='boolean'){
       if(!env.QQ_WAKE_DIGEST||!cfg)return json({error:'雲端連線尚未就緒。'},409);
       cfg={...cfg,background:data.background};
@@ -128,7 +175,7 @@ async function manageAccount(req,store,origin,roles,env) {
       if(data.settings&&old){data.secret=old.secret;data.app=old.app}
       if(typeof data.app!=='string'||!/^\d{5,24}$/.test(data.app)||typeof data.secret!=='string'||!/^[A-Za-z0-9_+./=-]{8,256}$/.test(data.secret))return json({error:'請檢查 AppID 與 AppSecret 的格式。'},400);
       const same=old?.app===data.app;
-      cfg=same&&old.secret===data.secret?{...old}:{app:data.app,secret:data.secret,hook:randomId(),background:same&&linkEnabled(env,old)};
+      cfg=same&&old.secret===data.secret?{...old}:{app:data.app,secret:data.secret,hook:randomId(),background:same&&linkEnabled(env,old),groupMode:same?groupMode(old):'natural'};
       if(data.role&&!roles.some(r=>r.id===data.role))return json({error:'請重新選擇角色。'},400);
       cfg.role=data.role||'';cfg.sync=data.sync===true;cfg.memory=data.memory===true;cfg.images=data.images===true;
       if(!cfg.sync)delete cfg.inbox;
@@ -139,10 +186,15 @@ async function manageAccount(req,store,origin,roles,env) {
     if(old&&linkEnabled(env,old)&&(old.hook!==cfg?.hook||!linkEnabled(env,cfg))){
       await store.change(await linkKey(old),()=>null);
     }
+    if(old&&old.hook!==cfg?.hook)await store.change('groups/'+await hash(old.hook),()=>[]);
     if(old?.inbox&&old.inbox!==cfg?.inbox)await store.change('inbox/'+old.inbox,()=>[]);
   }
   const delivery=cfg?(await store.get('delivery/'+await hash(cfg.hook))).value:null;
-  return json(cfg?{link:await linkStatus(cfg,store,env),delivery,app:cfg.app,role:cfg.role,sync:cfg.sync,memory:cfg.memory,images:cfg.images,token:issued,hasToken:!!cfg.bearer,callback:origin+'/qq/'+cfg.hook,verified:cfg.verified,received:cfg.received}:{});
+  const channel=cfg?await hash(cfg.hook):null;
+  const groupDelivery=cfg?(await store.get('groupDelivery/'+channel)).value:null;
+  const rows=cfg?(await store.get('groups/'+channel)).value||[]:[];
+  const groupsSeen=rows.map(({tag,received,topics,blocked,regular,plain,incoming})=>({tag,received,topics,blocked,regular,plain,incoming}));
+  return json(cfg?{groupDelivery,groupsSeen,cards:cfg.cards!==false,welcome:cfg.welcome===true,groupMode:groupMode(cfg),chat:!!env.QQ_CHAT_SIGNING_KEY,link:await linkStatus(cfg,store,env),delivery,app:cfg.app,role:cfg.role,sync:cfg.sync,memory:cfg.memory,images:cfg.images,token:issued,hasToken:!!cfg.bearer,callback:origin+'/qq/'+cfg.hook,verified:cfg.verified,received:cfg.received}:{});
 }
 
 export function handler(html,onEvent,web=()=>json({},404),roles=[],online=null,background=null) {
@@ -191,7 +243,7 @@ export function handler(html,onEvent,web=()=>json({},404),roles=[],online=null,b
       let diff=0;
       for(let i=0;i<128;i++)diff|=expected.charCodeAt(i)^sig.toLowerCase().charCodeAt(i);
       if(diff)return json({},401);
-      if(event.op===0&&['C2C_MESSAGE_CREATE','GROUP_AT_MESSAGE_CREATE','INTERACTION_CREATE'].includes(event.t)){
+      if(event.op===0&&isQQEvent(event.t)){
         if(!cfg.received||Date.now()-cfg.received>60000)ctx.waitUntil(store.put('account',{...cfg,received:Date.now()},etag));
         ctx.waitUntil(onEvent({event,cfg,store,env,ctx}));
       }

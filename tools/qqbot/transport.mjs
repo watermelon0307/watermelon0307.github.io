@@ -1,22 +1,100 @@
+import {posterBytes,posterData} from './material.mjs';
+import {artRoot,safeArt} from './panels.mjs';
 import {access,hash,randomId,json,vault} from './gateway.mjs';
 
+// Tencent rejects a format at either the HTTP or business-code layer.
+// Never replay a possibly delivered request or bypass a policy/limit rejection.
+const formatReject=new Set([
+  11253,22006,304004,304036,304061,304080,305007,340069,40034004,40034008,
+  40034009,40034010,40034011,40034029,40034106,40034108,40034109,
+  40034124,40034127,40034141,40054007,40054010
+]);
+const noReplay=new Set([304064,304103,40034005,40034006,40034024,40034025,40034026,
+  40034027,40034100,40034101,40034105,40034128,40054002,40054003,40054005,40054016,50055001,50055006]);
+function rejectedCard(error){
+  const {code,status}=error;
+  if(noReplay.has(code)||[401,408,429].includes(status))return false;
+  return formatReject.has(code)||[400,422].includes(status)||status===403&&!code;
+}
+export function deliveryReason(error){
+  if(error?.diagnosis)return 'token';
+  if(error?.name==='TimeoutError'||error?.name==='AbortError')return 'timeout';
+  if(Number.isInteger(error?.status)){
+    const code=Number.isSafeInteger(error.code)&&error.code>0&&error.code<=999999999?'-'+error.code:'';
+    return 'http-'+error.status+code;
+  }
+  return 'network';
+}
 export async function qqSend(cfg,route,text,seq=1,media){
   const host='https://api.sgroup.qq.com/v2/'+(route.group?'groups/':'users/')+encodeURIComponent(route.group||route.user);
   async function post(path,body,retry=true){
     const r=await fetch(host+path,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),
       headers:{'Content-Type':'application/json',Authorization:'QQBot '+await access(cfg,!retry)},body:JSON.stringify(body)});
     if(r.status===401&&retry)return post(path,body,false);
-    if(!r.ok)throw Error('QQ delivery unavailable');
-    return r.json();
+    let data;
+    try{data=await r.json()}catch{
+      if(r.ok&&r.status!==204)throw Error('unconfirmed QQ response');
+    }
+    const code=Number(data?.code??data?.err_code??data?.retcode??0);
+    if(!r.ok||code)throw Object.assign(Error('QQ delivery unavailable'),{status:r.status,code});
+    return data??{};
   }
   const payload={msg_type:0,msg_seq:seq,content:text};
-  if(route.eventId)payload.event_id=route.eventId;else payload.msg_id=route.id;
+  if(route.eventId)payload.event_id=route.eventId;
+  else if(route.id)payload.msg_id=route.id;
+  else if(!route.group||route.proactive!==true)throw Error('missing reply target');
   if(media){
     const url=new URL(media.url);
     if(url.protocol!=='https:'||url.username||url.password||url.href.length>2048)throw Error('media');
     const file=await post('/files',{file_type:media.voice?3:1,url:url.href,srv_send_msg:false});
     if(!file.file_info)throw Error('QQ media');
     payload.msg_type=7;payload.media={file_info:file.file_info};delete payload.content;
+  }
+  if(route.panel&&!media){
+    const {keyboard,banner,kind,markdown}=route.panel;
+    // QQ desktop can accept inline images yet render a broken placeholder.
+    // Use the native media channel for a requested illustration. Ordinary
+    // answers and proactive notifications stay a single message.
+    const illustrated=['welcome','home','portrait'].includes(kind);
+    if(cfg.cards!==false&&illustrated&&route.id&&!route.proactive&&!route.eventId&&safeArt(banner)){
+      let file;
+      try{
+        const bytes=await posterBytes(banner);
+        const body={file_type:1,srv_send_msg:false};
+        if(bytes)Object.assign(body,{file_name:'warmth-'+kind+'.png',file_data:posterData(bytes)});
+        else if(!banner.startsWith(artRoot))body.url=banner;
+        if(bytes||body.url)file=await post('/files',body);
+      }catch(error){
+        // Upload alone cannot send a message. The guide is still safe.
+        console.warn('qq-link image-upload-'+deliveryReason(error));
+      }
+      if(file?.file_info){
+        try{
+          await post('/messages',{msg_type:7,msg_id:route.id,msg_seq:seq,media:{file_info:file.file_info}});
+          console.info('qq-link picture-'+kind);
+          payload.msg_seq=seq+1;
+        }catch(error){
+          console.warn('qq-link image-send-'+deliveryReason(error));
+          if(!rejectedCard(error))throw error;
+        }
+      }
+    }
+    const attempts=[];
+    if(cfg.cards!==false&&markdown)attempts.push({...payload,content:undefined,msg_type:2,
+      markdown:{content:markdown.replaceAll('\r','\n')},keyboard});
+    if(keyboard)attempts.push({...payload,keyboard});
+    for(const card of attempts){
+      try{
+        const sent=await post('/messages',card);
+        console.info(card.markdown?'qq-link menu-markdown':'qq-link menu-buttons');
+        return sent;
+      }catch(e){
+        console.warn('qq-link '+(card.markdown?'markdown-':'buttons-')+deliveryReason(e));
+        if(!rejectedCard(e))throw e;
+        if(e.code===40034141)break;
+      }
+    }
+    console.info('qq-link menu-text');
   }
   return post('/messages',payload);
 }

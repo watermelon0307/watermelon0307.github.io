@@ -196,7 +196,25 @@ async function chatTab() {
   await hf.press('#hbtrial', 'Enter');
   await until(() => hf.evaluate(() => /第一次見面/.test(document.querySelector('.hb-trial')?.textContent)), '二創試聊有回覆', 20000);
   ok([guide.basis, guide.reaction, guide.guard, fan.speechNotes, ...fan.neverDo].every(line => LLM.trialSys?.includes(line)), '試聊送出完整演繹稿、語氣與禁則');
+  ok(LLM.trialSys.includes('狗卷棘，16歲'), '試聊沿用角色原有的單一歲數');
   await hf.click('.hb-page [data-a="page-x"]');
+
+  for (const [key, label] of [['persona_ren', '雨宮蓮'], ['dr_kyoko', '霧切響子'], ['kaguya_hayasaka', '早坂愛']]) {
+    const note = await hf.evaluate(key => {
+      const id = 'off:official_' + key;
+      YWHub.openDetail(id, 'talk');
+      return YWHub.S.raw[id].showcase.ageNote;
+    }, key);
+    LLM.trialSys = '';
+    await hf.click('.hb-page [data-a="trial-start"]');
+    await hf.fill('#hbtrial', '你是幾年級？');
+    await hf.press('#hbtrial', 'Enter');
+    await until(() => hf.evaluate(() => /第一次見面/.test(document.querySelector('.hb-trial')?.textContent)), label+' 試聊回覆', 20000);
+    ok(note && LLM.trialSys.includes(label) && LLM.trialSys.includes(note) && LLM.trialSys.includes('未明的歲數不要推定'), label+' 試聊傳遞圖鑑的年齡與時期說明');
+    const edition = { persona_ren:'P5R', dr_kyoko:'DR1' }[key];
+    ok(edition ? LLM.trialSys.includes('遊戲本篇〔'+edition+'〕') : !LLM.trialSys.includes('遊戲本篇〔'), label+' 試聊只帶入本人的遊戲版別');
+    await hf.click('.hb-page [data-a="page-x"]');
+  }
 
   // ---- 角色詳情、試聊、收藏、比較 ----
   const id = await hf.evaluate(() => { const c = YWHub.S.list.find((x) => x.src === 'official' && !x.added && x.opening); return c && c.id; });

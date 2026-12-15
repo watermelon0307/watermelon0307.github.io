@@ -327,6 +327,10 @@
           if (state.quota && state.quota.used) state.quota.used[state.usage.cat] = state.usage.used;
           emit('yw-official-usage', state.usage);
         }
+        // A paid workflow already has a single-node approval. Never prompt or replay it as chat.
+        if (typeof initial?.body === 'string' && initial.body.includes('flow-paid')) {
+          try { if (JSON.parse(initial.body)?.warmth?.k === 'flow-paid') return r; } catch {}
+        }
         if (r.status !== 402) return watchSettlement(r, account);
         return r.clone().json().then(function (j) {
           var offer = j && j.warmth && j.warmth.pay;

@@ -145,6 +145,72 @@ async function run(BR) {
     ok(!errs.length,'路由驗證無頁面錯誤',errs);
     await ctx.close();return;
   }
+  if (process.env.ROLE_STORY_LINKS) {
+    const catalog = JSON.parse(readFileSync(join(ROOT,'roles/catalog.json'),'utf8'));
+    const hf = await page(p,'Library.html');
+    await hf.waitForFunction(()=>window.YWHub?.S.st.off==='ready' && window.YWHub.S.list.length,null,{timeout:15000});
+    const sample = process.env.ROLE_STORY_LINKS === 'sample';
+    const examples=['official_hyouka_chitanda','official_luguang','official_persona_ren','official_dr_chiaki','official_horimiya_hori'];
+    const books = sample ? catalog.filter(c=>examples.includes(c.id)) : catalog;
+    const packs = JSON.parse(readFileSync(join(ROOT,'tools/roles/series.json'),'utf8'));
+    const reviewed = new Set(Object.values(packs).flatMap(pack=>Object.values(pack.reviewed||{}).map(row=>row.id)));
+    const report = await hf.evaluate(rows=>{
+      const H=window.YWHub, errors=[];
+      let places=0, times=0, games=0;
+      const pane=()=>document.querySelector('.hb-page .hb-dpane');
+      for (const row of rows) {
+        const id='off:'+row.id, card=H.S.byId[id];
+        if(!card){errors.push(row.id+' 找不到角色');continue;}
+        H.openDetail(id);
+        const cell = [...pane().querySelectorAll('dt')].find(el=>el.textContent==='國籍・地區')?.nextElementSibling;
+        const location=cell?.textContent || '';
+        const stage=row.hasStage;
+        if(row.edition)games++; else if(stage)times++; else places++;
+        if(!card.district || location !== [card.nation,stage?'':card.district].filter(Boolean).join('・'))errors.push(row.id+' 地區');
+        document.querySelector('.hb-page [data-a="dtab"][data-v="story"]').click();
+        const control = pane().querySelector('[data-a="spoil"][data-v="bg"]');
+        if(!control?.closest('.hb-spoil.on') || pane().querySelector('a') || pane().textContent.includes(card.background) ||
+          (stage && pane().textContent.includes(card.district)))errors.push(row.id+' 展開前洩露');
+        control.click();
+        const block=pane().querySelector('[data-v="bg"]').closest('.hb-spoil');
+        const link=block.querySelector('a');
+        const path='../roles/?work='+row.book+(row.edition?'&type=game&edition='+row.edition:'&type=anime')+'&read=story#'+row.id;
+        if(link?.getAttribute('href')!==path || !link.relList.contains('noopener'))errors.push(row.id+' 閱讀連結');
+        const body=[...block.querySelectorAll('p')].map(el=>el.textContent);
+        if(body.length!==(stage?2:1) || body.at(-1)!==card.background || (stage&&body[0]!==card.district))errors.push(row.id+' 背景或時點');
+        if(block.querySelector('[data-v="chapter"]') || block.scrollWidth>block.clientWidth+1)errors.push(row.id+' 短篇或溢出');
+      }
+      return {places,times,games,errors};
+    },books.map(row=>({...row,hasStage:!row.brief && !reviewed.has(row.id)})));
+    ok(!report.errors.length && report.places+report.times+report.games===books.length,
+       report.times+' 張動漫時點、'+report.places+' 張舊卡地名及 '+report.games+' 張遊戲版時點與閱讀連結',report.errors.slice(0,10));
+    for(const id of examples) {
+      const card=catalog.find(row=>row.id===id);
+      await hf.evaluate(id=>window.YWHub.openDetail('off:'+id,'story'),id);
+      const toggle=hf.locator('.hb-page [data-a="spoil"][data-v="bg"]');
+      await toggle.evaluate(el=>el.closest('.hb-blk').scrollIntoView());
+      if(id===examples[0]) await shot(p,'locked');
+      await toggle.click();
+      const link=hf.locator('.hb-page a.hb-story-read');
+      if(id===examples[0]) {
+        await toggle.evaluate(el=>el.closest('.hb-blk').scrollIntoView());
+        await shot(p,'time');
+        await link.evaluate(el=>el.scrollIntoView({block:'center'}));
+        await shot(p,'link');
+      }
+      const [reader]=await Promise.all([ctx.waitForEvent('page',{timeout:10000}),link.click()]);
+      await reader.waitForSelector('#reader[open] #story h3',{timeout:10000});
+      ok(await reader.locator('#name').textContent()===card.name &&
+        await reader.locator('#story h3').count()===1 && await reader.locator('#story h3').textContent()==='故事背景' &&
+        new URL(reader.url()).searchParams.get('work')===card.book &&
+        (new URL(reader.url()).searchParams.get('edition')||'')===(card.edition||'') &&
+        await reader.locator('#relations').isHidden(),card.name+' 從 App 開啟同作同版的故事背景');
+      if(id===examples[0])await shot(reader,'public');
+      await reader.close();
+    }
+    ok(!errs.length,'角色背景無頁面錯誤',errs);
+    await ctx.close();return;
+  }
   if (process.env.ROLE_SEARCH_ONLY) {
     p.setDefaultTimeout(15000);
     await p.addLocatorHandler(p.locator('.ywt-hint.on'), async hint => {
@@ -333,6 +399,10 @@ async function run(BR) {
         contains(r.likes[0],id+' 喜好');
         contains(YWHubData.fanAge(c.rid,c.age,c.ageNote) || '本篇歲數待核對',id+' 年齡');
         if(c.workType==='game' && r.showcase.profile?.length)contains('遊戲人物資料',id+' 遊戲出處');
+        if(c.edition){
+          contains(c.edition,id+' 遊戲版本');
+          if(!r.district || active().textContent.includes(r.district))errors.push(id+' 時點出現在地區');
+        }
         for(const [label,value] of r.showcase.profile||[])contains(value,id+' '+label);
         if(r.birthday)contains(r.birthday.split('-').map(Number).join(' 月 ')+' 日',id+' 生日');
         if(r.showcase.pendingAvatar){
@@ -373,11 +443,33 @@ async function run(BR) {
         if(dialogues && (active().querySelectorAll('.hb-dialogue').length!==3 || !active().textContent.includes(r.showcase.dialogue[2][1])))errors.push(id+' 對話');
         tab('plot');
         if(active().textContent.includes('二創短篇') || active().querySelector('[data-v="story"]'))errors.push(id+' 短篇入口殘留');
+        if(c.edition){
+          const section=label=>[...active().querySelectorAll('h3')].find(el=>el.textContent===label)?.parentElement;
+          const same=section(c.edition+' 同版角色'),other=section('系列其他版本');
+          const peers=ids.filter(x=>x!==id && S.byId[x].edition===c.edition);
+          const rest=ids.filter(x=>S.byId[x].edition!==c.edition);
+          const valid=(box,list,version)=>{
+            const cards=[...box.querySelectorAll('.hb-mini')];
+            return cards.length===list.length && list.every(x=>cards.some(b=>b.dataset.id===x &&
+              (!version || b.querySelector('.t small')?.textContent===S.byId[x].edition)));
+          };
+          if(!same || !valid(same,peers,false) || (!peers.length && !same.textContent.includes('只收錄')))errors.push(id+' 同版角色');
+          if(rest.length && (!other || !valid(other,rest,true)))errors.push(id+' 系列其他版本');
+        }
         tab('story');
         const control=active().querySelector('[data-a="spoil"][data-v="bg"]');
         if(!control.closest('.hb-spoil').classList.contains('on'))errors.push(id+' 預設劇透');
+        if(c.edition && (active().querySelector('a') || active().textContent.includes(r.district) ||
+            active().textContent.includes(r.background) || control.getBoundingClientRect().height<44))errors.push(id+' 時點或連結提前顯示');
         control.click();
         contains(c.background,id+' 原作背景');
+        if(c.edition){
+          contains('遊戲背景 · '+c.edition,id+' 版本標頭');
+          contains(r.district,id+' 遊戲時點');
+          const url=active().querySelector('a.hb-story-read')?.getAttribute('href');
+          if(url!=='../roles/?work='+key+'&type=game&edition='+c.edition+'&read=story#'+c.rid)errors.push(id+' 原作背景網址');
+          if(active().textContent.includes(r.opening) || active().textContent.includes(r.showcase.selfIntro))errors.push(id+' 示範台詞混入');
+        }
         if(active().querySelector('[data-v="bg"]').closest('.hb-spoil').classList.contains('on'))errors.push(id+' 解鎖');
         if(r.showcase.chapter || active().querySelector('[data-v="chapter"]'))errors.push(id+' 短篇殘留');
         if(active().scrollWidth>active().clientWidth+1)errors.push(id+' 溢出');
@@ -393,6 +485,23 @@ async function run(BR) {
     ok(ui.length===0,'手機角色頁喜好、標籤、同作連結、背景與對話',ui);
     await hf.evaluate(()=>{document.querySelector('[data-v="bg"]').closest('.hb-blk').scrollIntoView();});
     await shot(p,'roles-'+key);
+    const detailTabs=hf.locator('.hb-page .hb-dtabs');
+    const visibility=await detailTabs.evaluate(tabs=>{
+      const header=document.getElementById('hbphead').getBoundingClientRect();
+      const block=document.querySelector('[data-v="bg"]').closest('.hb-blk').getBoundingClientRect();
+      return tabs.getBoundingClientRect().top>=header.bottom-1 && block.top>=tabs.getBoundingClientRect().bottom-1;
+    });
+    ok(visibility,'資料頁抬頭、分頁與故事首行互不遮擋');
+    if(group.some(c=>c.showcase.edition)){
+      await hf.locator('#hbpscroll').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+      const plot=detailTabs.locator('[data-v=plot]');
+      await plot.click();
+      await shot(p,'versions-'+key);
+      ok(await plot.evaluate(el=>el===document.activeElement &&
+        Math.abs(el.closest('nav').getBoundingClientRect().top-document.getElementById('hbphead').getBoundingClientRect().bottom)<2 &&
+        el.closest('nav').getBoundingClientRect().bottom<=document.querySelector('[role="tabpanel"]').getBoundingClientRect().top+1),
+        '從長篇底部切換世界觀，焦點留在分頁，正文從頭顯示');
+    }
     if(spec.dialogues || spec.portraitSide || spec.portraitFocus)for(const c of group.filter(c=>c.avatar)){
       await hf.evaluate(id=>window.YWHub.openDetail(id),'off:'+c.id);
       const fg=hf.locator('.hb-page .hb-dcov .fg');

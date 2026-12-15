@@ -19,13 +19,21 @@ function masked(text) {
 }
 for (const via of ['direct', 'relay']) {
   const direct = via === 'direct';
-  const reply = (rpc, session) => direct
+  let requestId;
+  function capture(body) {
+    const request=JSON.parse(body);
+    requestId=(direct?request:request.rpc).id;
+  }
+  const reply = (payload, session) => {
+    const rpc={ jsonrpc: '2.0', id: requestId, ...payload };
+    return direct
     ? Response.json(rpc, { headers: session ? { 'Mcp-Session-Id': session } : {} })
     : Response.json({ rpc, session, status: 200, ok: true });
+  };
   const invoke = (s) => M.callVia(s, 'SpotifyPlayback', { action: 'pause' });
-  win.fetch = async () => reply({ error: { code: -32000, message, data: { message } } });
+  win.fetch = async (_, {body}) => (capture(body),reply({ error: { code: -32000, message, data: { message } } }));
   await assert.rejects(invoke(server(via)), (e) => masked(e.message) && masked(JSON.stringify(e.rpc)));
-  win.fetch = async () => reply({ result: { content: [{ type: 'text', text: 'Error: ' + message }], structuredContent: { error: message } } });
+  win.fetch = async (_, {body}) => (capture(body),reply({ result: { content: [{ type: 'text', text: 'Error: ' + message }], structuredContent: { error: message } } }));
   const failed = await invoke(server(via));
   assert.equal(failed.ok, false);
   masked(failed.text);
@@ -39,6 +47,7 @@ for (const via of ['direct', 'relay']) {
       : empty ? Response.json({ code: 'http_404', error: 'HTTP 404' }, { status: 502 })
         : Response.json({ ok: false, status: 404, rpc: { error: { message: 'gone' } } });
     win.fetch = async (_, { headers, body }) => {
+      capture(body);
       const request = JSON.parse(body);
       const method = (direct ? request : request.rpc).method;
       const session = direct ? headers['Mcp-Session-Id'] : request.session;
@@ -50,8 +59,11 @@ for (const via of ['direct', 'relay']) {
     await assert.rejects(invoke(server(via)),e=>e.code==='SESSION_EXPIRED');
     assert.equal(calls.length,1,'工作階段不明時不重送狀態變更');
     calls.length = 0;
-    const readOnly = {...server(via),tools:[{name:'library.find',need:'search'}]};
-    assert.equal((await M.callVia(readOnly,'library.find',{})).ok, true);
+    await assert.rejects(invoke({...server(via),tools:[{name:'SpotifyPlayback',need:'music'}]}),e=>e.code==='SESSION_EXPIRED');
+    assert.equal(calls.length, 1, '寫入操作不可自動重送');
+    calls.length = 0;
+    const read = {...server(via), tools:[{name:'SpotifySearch',need:'search'}]};
+    assert.equal((await M.callVia(read,'SpotifySearch',{query:'music'})).ok, true);
     assert.deepEqual(calls, [['tools/call', 'demo-session'], ['initialize', undefined], ['notifications/initialized', 'renewed'], ['tools/call', 'renewed']]);
     calls.length = 0;
     await assert.rejects(invoke({ ...server(via), session: '' }), /404/);
@@ -83,11 +95,17 @@ for (const via of ['direct','relay']) {
     return Response.json(via==='direct'?rpc:{ok:true,status:200,rpc});
   };
   await assert.rejects(M.callVia(server(via),'library.find',{}),/回應編號不符/);
+  win.fetch=async (_,init)=>{
+    const request=JSON.parse(init.body);
+    const rpc={id:(request.rpc||request).id,result:{content:[]}};
+    return Response.json(via==='direct'?rpc:{ok:true,status:200,rpc});
+  };
+  await assert.rejects(M.callVia(server(via),'library.find',{}),/版本錯誤/);
 }
 let released=0;
 win.fetch=async (url,init)=>{
   const {id}=JSON.parse(init.body);
-  const wire=':ping\r\n\r\ndata: {"id":"other","result":{}}\r\n\r\ndata: {"id":'+id+',\r\ndata: "result":{"content":[{"type":"text","text":"音樂室"}]}}\r\n\r\n';
+  const wire=':ping\r\n\r\ndata: {"jsonrpc":"2.0","id":"other","result":{}}\r\n\r\ndata: {"jsonrpc":"2.0","id":'+id+',\r\ndata: "result":{"content":[{"type":"text","text":"音樂室"}]}}\r\n\r\n';
   return new Response(new ReadableStream({
     start(controller){ for(const byte of new TextEncoder().encode(wire)) controller.enqueue(Uint8Array.of(byte)); },
     cancel(){released++;}
@@ -104,7 +122,7 @@ const s=M.putServer({...server('direct'),id:'desk',on:true,tools:[read,action]})
 let sent=0;
 win.fetch=async (url,init)=>{
   sent++;
-  return Response.json({id:JSON.parse(init.body).id,result:{content:[{type:'text',text:'private-answer'}]}});
+  return Response.json({jsonrpc:'2.0',id:JSON.parse(init.body).id,result:{content:[{type:'text',text:'private-answer'}]}});
 };
 M.setPerm('post',true);
 await assert.rejects(M.callVia(s,action.name,{}),/確認/);

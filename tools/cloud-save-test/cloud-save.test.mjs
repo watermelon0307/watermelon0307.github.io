@@ -34,7 +34,14 @@ function make(init, failSet = () => false) {
     function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
     function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
     this.api = { lsExport: lsExport, lsApply: lsApply };`, ctx);
-  return { store, ...ctx.api };
+  return { store, ...ctx.api, withVault(){
+    ctx.window=ctx.W
+    ctx.W.addEventListener=()=>{}
+    ctx.TextEncoder=TextEncoder
+    ctx.TextDecoder=TextDecoder
+    vm.runInContext(fs.readFileSync(path.join(ROOT,'os/mcp-vault.js'),'utf8'),ctx)
+    return ctx.W.WMCPVault
+  } };
 }
 const J = JSON.stringify;
 const P = (s) => JSON.parse(s);
@@ -280,4 +287,38 @@ console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入
   assert.deepEqual(P(d.store.get(key)),mine);
   assert.equal(d.store.get(img),photo);
   assert.equal(d.store.get(opt),'1');
+}
+
+// Switching accounts must not back up the original owner's MCP credentials,
+// server list, permissions or logs in another account's cloud snapshot.
+{
+  const a='warmth.connect.servers', auth='yowen_supabase_auth_v1'
+  const s=make({[auth]:J({user:{id:'first'}}),[a]:J([{id:'same',url:'https://first.example/mcp',auth:'private-a'}]),'warmth.mcp.roles':J({first:1})})
+  const vault=s.withVault()
+  const before=s.store.get(a)
+  assert.equal(P(s.lsExport()[a])[0].url,'https://first.example/mcp')
+  s.store.set(auth,J({user:{id:'second'}}))
+  const mapped=vault.physicalKey(a)
+  assert.notEqual(mapped,a)
+  assert.equal(s.lsExport()[a],undefined)
+  assert.equal(s.lsExport()['warmth.mcp.roles'],undefined)
+  s.store.set(mapped,J([{id:'same',url:'https://second.example/mcp',auth:'private-b'}]))
+  s.store.set(vault.physicalKey('warmth.connect.log'),J([{note:'private-log'}]))
+  const next=s.lsExport()
+  assert.doesNotMatch(J(next),/first|private|mcp-account/)
+  assert.equal(P(next[a])[0].url,'https://second.example/mcp')
+  s.lsApply({[a]:J([{id:'same',url:'https://second.example/mcp',name:'edited'}])})
+  assert.equal(P(s.store.get(mapped))[0].auth,'private-b')
+  assert.equal(s.store.get(a),before)
+  s.store.set(auth,J({user:{id:'first'}}))
+  assert.equal(P(s.lsExport()[a])[0].url,'https://first.example/mcp')
+  console.log('✓ 切換帳號後 MCP 服務備份、權限及本機憑證保持隔離')
+}
+
+{
+  const keys = ['yw.phonetools.v1', 'warmth.local.remote-grants.owner', 'warmth.local.remote.owner.yw.phonetools.v1']
+  const device = make(Object.fromEntries(keys.map(k => [k,'local'])))
+  for (const key of keys) assert.equal(device.lsExport()[key], undefined)
+  device.lsApply(Object.fromEntries(keys.map(k => [k,'foreign'])))
+  for (const key of keys) assert.equal(device.store.get(key),'local')
 }

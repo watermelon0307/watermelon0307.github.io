@@ -1,6 +1,6 @@
 // 只讀公開的 GitHub Pages 檔案。請勿將帳號、憑證或對話傳入驗收環境。
 import { readFile } from 'node:fs/promises';
-import { setTimeout as delay } from 'node:timers/promises';
+import { verifyRelease } from './library-release.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
@@ -33,15 +33,16 @@ const samples = catalog.filter(c => c.book === recent && c.avatar).map(c => {
   assert.match(c.avatar, /^\/avatars\/[\w.-]+$/);
   return c.avatar.slice(1);
 });
-const files = ['index.html', 'sw.js', 'ops/data/officials.json', 'index.app.js', 'warmth-os.js',
-  'roles/index.html', 'roles/catalog.js', 'roles/catalog.json', 'roles/catalog.css', 'roles/worlds.json',
+const markers = ['index.html', 'sw.js', 'roles/catalog.json'];
+const files = ['ops/data/officials.json', 'index.app.js', 'warmth-os.js',
+  'roles/index.html', 'roles/catalog.js', 'roles/catalog.css', 'roles/worlds.json',
   ...books, ...samples,
   'os/Library.html', 'os/hub.css', 'os/hub-data.js', 'os/hub-engine.js', 'os/hub-ui.js', 'os/hub-views.js', 'os/bridge.css'];
-async function verify(path) {
+async function verify(path, timeout) {
   const url = new URL(path, site);
   assert.equal(url.origin, new URL(site).origin);
   if (!path.startsWith('docs/characters-')) url.searchParams.set('build', version);
-  const res = await fetch(url, { credentials:'omit', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(30000) });
+  const res = await fetch(url, { credentials:'omit', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(timeout) });
   assert.equal(res.status, 200, path + ' HTTP ' + res.status);
   const actual = Buffer.from(await res.arrayBuffer());
   assert.equal(hash(actual), hash(await local(path)), path + ' 尚未更新至提交版本');
@@ -59,16 +60,5 @@ async function verify(path) {
   console.log('✓ ' + path + ' · ' + actual.length + ' bytes');
 }
 console.log('驗證 ' + site + ' 版本 ' + version);
-const pending = new Set(files);
-for (let i=0; i<12 && pending.size; i++) {
-  if (i) await delay(25000);
-  const batch = [...pending];
-  for (let start = 0; start < batch.length; start += 4) {
-    await Promise.all(batch.slice(start, start+4).map(async path => {
-      try { await verify(path); pending.delete(path); }
-      catch (e) { console.warn(path, e.message.slice(0,170)); }
-    }));
-  }
-}
-assert.equal(pending.size,0,'尚未讀到本次公開版本的檔案 ' + [...pending].join(', '));
+await verifyRelease(markers, files, verify);
 console.log('網站首頁、快取版本、角色索引、' + books.length + ' 部設定集、主程式、角色搜尋與抽查頭像均符合本次提交。');

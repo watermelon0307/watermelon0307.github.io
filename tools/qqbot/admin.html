@@ -20,6 +20,15 @@ details{margin:12px 0 16px}summary{cursor:pointer;font-weight:600}main,section{m
 #linkState:before{content:"";height:9px;width:9px;background:currentColor;border-radius:50%}
 #linkState[data-on="true"]{color:#8dedc3}
 #lastAck{margin:6px 0}#methods{padding-top:8px}
+#groupPanel{border-top:1px solid #ffffff21;margin:18px 0 6px;padding-top:4px}
+#groupPanel h3{margin:12px 0 6px}#groupPanel label{margin-top:16px}
+#groupInfo{font-size:14px}#topics>div{padding:14px 0 4px;border-top:1px solid #ffffff21}
+#chatService{margin:10px 0;color:#adf0d8}
+#deskEditor{padding:0 12px 14px;border:1px solid #6f8bb5;border-radius:14px;background:#132340}
+#deskEditor summary{padding-top:12px;color:#c3dfff}
+#deskEditor textarea{resize:vertical;display:block;font:inherit;font-size:16px;line-height:1.55;color:inherit;background:#101b34;border-radius:10px;padding:10px;margin:6px 0;width:100%;border:1px solid #6477a2}
+#deskEditor small{margin:10px 0;overflow-wrap:anywhere}#deskEditor .check{margin:10px 0}
+#deskEditor .check input{flex-shrink:0}#deskEditor .row{display:flex;gap:10px}#deskEditor .row label{min-width:0;flex:1}
 </style></head><body><main>
 <header><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="13" fill="#ffdbab"/><ellipse cx="20" cy="20" rx="21" ry="6" transform="rotate(-32 20 20)" stroke="#ff9a7d" stroke-width="2"/><path fill="#fff" d="m32 0 1.5 4.5L38 6l-4.5 1.5L32 12l-1.5-4.5L26 6l4.5-1.5Z"/></svg>WARMTH<span>QQ Bot　/　管理</span></header>
 <h1>綁定 QQ Bot</h1>
@@ -43,21 +52,71 @@ details{margin:12px 0 16px}summary{cursor:pointer;font-weight:600}main,section{m
 <button class="soft" id="settings" type="button" hidden>只更新角色與設定</button><button class="soft" id="disconnect" hidden>中斷連線並移除密鑰</button></details><output role="status" id="result"></output></section>
 <output role="status" id="notice">正在核對登入身分…</output>
 <section id="callback" hidden><h2>接收 QQ 訊息</h2>
+<small id="chatService"></small>
 <output id="delivery" role="status"></output>
 <div id="cloud" hidden>
-<h3>雲端私聊</h3>
+<h3>雲端連線</h3>
 <div id="linkState" role="status"></div><small id="lastAck"></small>
-<p>手機鎖定或關閉網頁後，餘溫仍會接收 QQ 私聊。系統每分鐘檢查一次，斷線時會自動重連。私人助理只開放建立者使用。</p>
+<p>關閉網頁後仍能接收私聊及 QQ 授權的群訊息。每分鐘檢查連線，斷線自動重連。</p>
 <button id="toggleLink" type="button"></button>
 </div>
 <button class="soft" id="check">更新連線狀態</button>
+<div id="groupPanel">
+<h3>群聊接話</h3><small>先用 QQ 的 @ 名單選擇機器人，傳送 /連線測試。這項測試只回純文字，不消耗 AI 額度。</small>
+<output id="groupInfo" role="status"></output>
+<p>群裡傳「免@測試」，不用選取機器人。收到確認後，可叫角色名字開始聊天。測試不扣 AI 額度。</p>
+<details><summary>沒有 @ 就不回覆？</summary>
+<p>若群主的 QQ 有相關選項，可在最新版手機 QQ 打開群成員列表，點機器人 → 右上角設定 →「机器人可获取的群聊消息范围」→「获取群内全部消息」。如無此選項，請先用 @ 或按鈕互動。一般接話無須開啟主動發言。</p>
+<p>QQ 會把群內所有發言送給機器人。請先告知群友，只有觸發 AI 回覆的訊息會送到模型。群聊與私聊記憶分開。</p>
+<p>將下方設為「自然接話」並儲存，再回 QQ 測試。也可在群內 @ 機器人傳送 /狀態，查看接收情況。</p>
+</details>
+<label>回覆方式<select id="groupMode">
+<option value="natural">自然接話</option>
+<option value="mentions">只回應 @ 機器人</option>
+<option value="all">回覆每則群訊息</option>
+<option value="off">關閉群聊</option>
+</select></label>
+<small>自然接話會回應 @、叫名字、引用她和指令。同一人在同一群 5 分鐘內接著說話，無須再叫名字。請先告知群友，觸發 AI 回覆的訊息會送到模型。</small>
+<label class="check"><input type="checkbox" id="welcome">機器人新加入群組時打招呼</label>
+<small>只在 QQ 傳來入群事件時送一次角色問候和菜單。已加入的群不補發。圖文與按鈕視 QQ 權限而定。</small>
+<label class="check"><input type="checkbox" id="cards">ANGEL 圖文面板</label>
+<small>QQ 不接受圖文時會改用指令按鈕或文字。關閉後不發送圖片和 Markdown 標註。</small>
+<button id="saveGroup"  type="button" class="soft">儲存群聊設定</button>
+<details id="deskEditor"><summary>ANGEL · 新成員接待</summary>
+<small id="capabilities"></small>
+<small>在 QQ 群用 /狀態 核對群組代碼。需 QQ 推送成員事件，且群內允許主動發言。首選 /歡迎預覽 在群內查看效果。</small>
+<label>群組代碼<select id="deskTag"></select></label>
+<button type="button" class="soft" id="loadDesk">讀取本群設定</button>
+<div id="deskFields" hidden>
+<small id="deskDelivery"></small>
+<label class="check"><input type="checkbox" id="deskEnabled">新成員入群時自動歡迎</label>
+<label class="check"><input type="checkbox" id="deskMention">標註新成員</label>
+<label class="check"><input type="checkbox" id="deskLeave">合併傳送退群人數</label>
+<label>接待名字<input id="deskHost" maxlength="18"></label>
+<label>群組主題<select id="deskTheme"></select></label>
+<div class="row"><label>語氣<select id="deskStyle"><option>溫柔</option><option>活潑</option><option>簡潔</option></select></label>
+<label>延遲<select id="deskDelay"><option value="0">立即</option><option value="1">1 秒</option><option value="3">3 秒</option><option value="5">5 秒</option></select></label></div>
+<label>歡迎文案<textarea id="deskCopy" rows="4" maxlength="170" placeholder="留白會依語氣隨機選用"></textarea></label>
+<small>可用 {nickname}、{group_name}、{host}、{join_date}、{member_count}。群名和人數依 QQ 授權取得。</small>
+<label>橫幅網址<input id="deskArt" type="url" placeholder="1200 × 480，留白使用主題圖"></label>
+<label>接待頭像<input id="deskAvatar" type="url" placeholder="正方形，選填"></label>
+<small>使用可公開的 QQ 或餘溫圖庫圖片。QQ 臨時連結可能過期。</small>
+<label>底部按鈕編號，依序輸入 1 至 6 個<input id="deskLabels" maxlength="24" placeholder="1 2 3 4 5"></label>
+<small id="deskLegend"></small>
+<button type="button" id="saveDesk">儲存這個群的設定</button>
+<button type="button" id="copyDesk" class="soft">複製配置</button>
+</div><output id="deskStatus" role="status"></output></details>
+<h3>偶爾開話題</h3>
+<small>收到群訊息後，可逐群開啟。群號代碼可在群內用 /狀態 查看。台北時間 11–20 時，最多每天 1 則、每月 4 則，需 QQ 允許主動訊息。</small>
+<div id="topics"></div>
+</div>
 <details id="methods"><summary>其他接入方式</summary>
 <div id="manual"><h3>手機前景連線</h3>
-<p>如果 QQ 沒有回呼設定，可用這個方式測試私聊。請先關閉其他連線程式。每次最長 15 分鐘，切換 App 或鎖定螢幕可能中斷。</p>
+<p>可用這個方式短暫測試私聊和群聊。請先關閉其他連線程式。每次最長 15 分鐘，切換 App 或鎖定螢幕可能中斷。</p>
 <button id="online">開啟前景連線</button>
 <output id="stream" role="status"></output></div>
 <h3>開發者機器人 · HTTP 回呼</h3>
-<p>私人 QQ 助理可略過此項。若有 Webhook 權限，請先暫停雲端私聊，再到 QQ 開放平台訂閱單聊或群聊 @ 事件，貼上下方的回呼網址。</p>
+<p>私人 QQ 助理可略過此項。若有 Webhook 權限，請先暫停雲端連線，再到 QQ 開放平台訂閱單聊或群聊 @ 事件，貼上下方的回呼網址。</p>
 <code id="url"></code><button class="soft" id="copy">複製回呼網址</button>
 </details></section>
 <section id="mcp" hidden><h2>選用 · MCP 擴充</h2>
@@ -66,7 +125,7 @@ details{margin:12px 0 16px}summary{cursor:pointer;font-weight:600}main,section{m
 <button class="soft" id="revoke" hidden>撤銷 MCP Token</button>
 <label id="once" hidden>僅供萬物互聯使用<input type="password" id="bearer" readonly autocomplete="off"></label>
 <button class="soft" id="copyToken" hidden>複製 Token</button></section>
-<footer>AppSecret 只送往此服務與 QQ 官方驗證端。服務端會加密儲存，不會再次顯示密鑰。角色生成和語音需要另接模型。</footer>
+<footer>AppSecret 只送往此服務與 QQ 官方驗證端。服務端會加密儲存，不會再次顯示密鑰。語音需要另接服務。</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -76,7 +135,7 @@ $('secret').addEventListener('input',()=>{
 });
 async function request(body) {
   const res=await fetch('/admin/api',{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body),cache:'no-store'});
-  if(res.status===401||res.status===403){stopOnline();$('secure').hidden=$('mcp').hidden=$('callback').hidden=true;$('bearer').value='';$('url').textContent='';form.reset()}
+  if(res.status===401||res.status===403){deskClear();stopOnline();$('secure').hidden=$('mcp').hidden=$('callback').hidden=true;$('bearer').value='';$('url').textContent='';form.reset()}
   if(res.status===401){$('login').hidden=false;throw Error('')}
   if(res.status===403) throw Error('目前的帳號無法管理這個站點。');
   const data=await res.json();
@@ -84,12 +143,97 @@ async function request(body) {
   return data;
 }
 function linkText(link){
-  if(!link?.enabled)return '雲端私聊已暫停';
-  if(link.online)return 'QQ 已登入 · 可接收私聊';
+  if(!link?.enabled)return '雲端連線已暫停';
+  if(link.online)return 'QQ 已登入 · 閘道在線';
   if(link.error)return 'QQ 連線中斷，等待自動重試';
   if(link.lastWake&&Date.now()-link.lastWake>165000)return '排程延遲，尚未確認上線';
   return '等待雲端連線';
 }
+let deskData,loadedTag;
+const deskClear=()=>{
+  loadedTag=deskData=null;
+  $('deskFields').hidden=true;$('deskStatus').textContent='';
+  for(const el of $('deskFields').querySelectorAll('input,textarea')){el.value='';el.checked=false}
+};
+$('deskTag').onchange=deskClear;
+function deskRead(){
+  return {enabled:$('deskEnabled').checked,mention:$('deskMention').checked,leave:$('deskLeave').checked,
+    theme:$('deskTheme').value,style:$('deskStyle').value,delay:Number($('deskDelay').value),
+    host:$('deskHost').value,copy:$('deskCopy').value,avatar:$('deskAvatar').value.trim(),art:$('deskArt').value.trim(),
+    labels:$('deskLabels').value.trim().split(/[，、,\s]+/).map(v=>deskData.labels[Number(v)-1])};
+}
+async function deskRequest(write){
+  const deskTag=$('deskTag').value;
+  if(!deskTag||write&&loadedTag!==deskTag)return;
+  const body={deskTag};
+  if(write){
+    body.desk=deskRead();
+    body.original=deskData.desk;
+    if((body.desk.enabled&&!body.original.enabled||body.desk.leave&&!body.original.leave)&&
+      !confirm('允許在群組 '+deskTag+' 自動發送所選的入群或退群通知？'))return;
+  }
+  $('loadDesk').disabled=$('saveDesk').disabled=$('deskTag').disabled=true;
+  $('deskStatus').textContent='處理中…';
+  try{
+    const data=await request(body);
+    if($('deskTag').value!==deskTag)return;
+    deskData=data;loadedTag=deskTag;
+    const d=data.desk;
+    $('deskTheme').replaceChildren(...data.themes.map(([id,name])=>new Option(name,id)));
+    for(const k of ['enabled','mention','leave','theme','host','style','delay','copy','avatar','art']){
+      $('desk'+k[0].toUpperCase()+k.slice(1))[typeof d[k]==='boolean'?'checked':'value']=d[k];
+    }
+    $('deskLegend').textContent=data.labels.map((v,i)=>(i+1)+' '+v).join('　');
+    $('deskLabels').value=d.labels.map(v=>1+data.labels.indexOf(v)).join(' ');
+    $('deskDelivery').textContent=data.delivery||'尚無自動發送紀錄';
+    $('deskFields').hidden=false;
+    $('deskStatus').textContent=write?'已儲存到群組 '+deskTag:'';
+  }catch(e){$('deskStatus').textContent=e.message}
+  finally{$('loadDesk').disabled=$('saveDesk').disabled=$('deskTag').disabled=false}
+}
+$('loadDesk').onclick=()=>deskRequest(false);
+$('saveDesk').onclick=()=>deskRequest(true);
+$('copyDesk').onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText(JSON.stringify(deskRead(),null,2));
+    $('deskStatus').textContent='已複製接待配置，不含登入資料。';
+  }catch{$('deskStatus').textContent='未取得剪貼簿權限。'}
+};
+function deliveryNote(item){
+  if(!item||!item.reason)return '';
+  const type={token:'驗證暫時失敗',network:'連線未確認',timeout:'送出逾時'};
+  return ' · '+(type[item.reason]||item.reason.replace(/^http-(\d+)-/,'HTTP $1 · QQ '));
+}
+function updateGroup(data){
+  $('chatService').textContent=data.chat?'餘溫文字模型 · 私聊與群聊共用每日 200 次，台北時間午夜重置。':'尚未配置 QQ 專用文字模型。';
+  $('welcome').checked=!!data.welcome;
+  $('cards').checked=data.cards!==false;
+  const mask=data.link?.intents;
+  $('capabilities').textContent=!mask?'等待 QQ 回報雲端訂閱狀態。':((mask&(1<<24))?'已訂閱成員事件':'未訂閱成員事件')+' · '+'新面板使用指令按鈕'+((mask&(1<<26))?' · 支援舊版按鈕':'');
+  $('groupMode').value=data.groupMode||'natural';
+  const last=data.groupDelivery;
+  const rows=(data.groupsSeen||[]).filter(r=>r.received);
+  $('groupInfo').textContent=data.groupMode==='off'?'群聊已關閉':last?
+    (last.proactive?'主動訊息':'群聊回覆')+(last.accepted?' · QQ 已接受':' · QQ 未確認送達')+deliveryNote(last)+' · '+new Date(last.time).toLocaleString():
+    rows.length?'已收到群訊息，等待回覆結果。':'尚未收到可回覆的群訊息。';
+  const tag=$('deskTag').value;
+  $('deskTag').replaceChildren(...rows.map(r=>new Option(r.tag,r.tag)));
+  if(rows.some(r=>r.tag===tag))$('deskTag').value=tag;else deskClear();
+  $('loadDesk').disabled=!rows.length;
+  if(!rows.length)$('deskTag').append(new Option('尚未收到群訊息',''));
+  $('topics').replaceChildren();
+  for(const r of rows){
+    const div=document.createElement('div'),info=document.createElement('small'),btn=document.createElement('button');
+    info.textContent='群組 '+r.tag+' · '+(r.plain?'上次收到未 @ 訊息 · '+new Date(r.plain).toLocaleString():'尚未確認收到未 @ 訊息')+
+      (r.blocked?' · QQ 已拒收主動訊息':'');
+    btn.type='button';btn.className='soft';
+    btn.textContent=r.topics?'停止主動開話題':'啟用主動開話題';
+    btn.hidden=!!r.blocked||(!r.topics&&(!data.link?.enabled||data.groupMode==='off'||!data.chat));
+    btn.onclick=()=>refresh({topicTag:r.tag,topics:!r.topics});
+    div.append(info,btn);$('topics').append(div);
+  }
+}
+$('saveGroup').onclick=()=>refresh({groupMode:$('groupMode').value,cards:$('cards').checked,welcome:$('welcome').checked});
 function update(data){
   $('secure').hidden=$('callback').hidden=true;
   $('notice').textContent='';
@@ -98,6 +242,7 @@ function update(data){
   $('edit').open=$('editor').hidden=!data.app;
   $('intro').hidden=!!data.app;
   document.querySelector('h1').textContent=data.app?'QQ Bot 連線管理':'綁定 QQ Bot';
+  if(data.app!==$('app').value||!data.app)deskClear();
   $('app').value=data.app||'';
   $('secret').value='';$('secret').setCustomValidity('');
   $('settings').hidden=$('mcp').hidden=!data.app;
@@ -117,10 +262,11 @@ function update(data){
   $('linkState').textContent=linkText(link);
   $('linkState').dataset.on=String(!!link?.online);
   $('lastAck').textContent=link?.lastAck?'上次心跳確認 · '+new Date(link.lastAck).toLocaleString():link?.enabled?'啟用後請稍候一分鐘，再更新狀態。':'';
-  $('toggleLink').textContent=link?.enabled?'暫停雲端私聊':'啟用雲端私聊';
+  $('toggleLink').textContent=link?.enabled?'暫停雲端連線':'啟用雲端連線';
   $('toggleLink').className=link?.enabled?'soft':'';
   $('toggleLink').onclick=()=>refresh({background:!link?.enabled});
-  $('delivery').textContent=data.delivery?(data.delivery.accepted?'QQ 已接受回覆':'收到事件，QQ 未確認回覆')+' · '+new Date(data.delivery.time).toLocaleString():'';
+  updateGroup(data);
+  $('delivery').textContent=data.delivery?(data.delivery.accepted?'私聊 · QQ 已接受回覆':'私聊 · QQ 未確認回覆')+deliveryNote(data.delivery)+' · '+new Date(data.delivery.time).toLocaleString():'';
   if(!data.app)stopOnline();
   $('state').textContent=data.app?'已綁定 · AppID '+data.app:'機器人憑證';
   $('summary').textContent=data.app?(link?.enabled?linkText(link):data.received?'已收到 QQ 事件 · '+new Date(data.received).toLocaleString():data.verified?'已回應回呼驗證，請在 QQ 後台確認結果。':'憑證已驗證。請在下方選擇連線方式。'):'只需驗證一次，之後開啟此頁即可查看狀態。';

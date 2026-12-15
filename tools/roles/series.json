@@ -2063,6 +2063,7 @@
     "imageCredit": "資料範圍至動畫第一季第 25 集，各人只知道自己在劇中接觸的資訊。頭像採動畫官網各集劇照，日語配音依動畫製作名單"
   },
   "mygo": {
+    "dialogues": true,
     "title": "BanG Dream! MyGO!!!!!",
     "en": "BanG Dream! It's MyGO!!!!!",
     "author": "武士道",
@@ -2452,5 +2453,647 @@
       "mitsuha": "映画.com 電影劇照・三葉照鏡子"
     },
     "imageCredit": "頭像採映画.com 刊載的電影劇照，按畫面中的外貌區分。年齡說明取自作品條目"
+  },
+  "tnk": {
+    "title": "天氣之子",
+    "en": "Weathering With You",
+    "author": "新海誠",
+    "credit": "新海誠原作、編劇及導演的動畫電影",
+    "dialogues": true,
+    "count": 2,
+    "world": "urban",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "hodaka",
+      "hina"
+    ],
+    "profiles": {
+      "hodaka": {
+        "cast": "醍醐虎汰朗"
+      },
+      "hina": {
+        "cast": "森七菜"
+      }
+    },
+    "ageNotes": {
+      "hodaka": "高一的夏天，作品條目列 16 歲",
+      "hina": "初遇時 14 歲，這個夏天將滿 15 歲（依作品條目）"
+    },
+    "portraitFocus": {
+      "hodaka": 30,
+      "hina": 58
+    },
+    "sources": {
+      "hodaka": "https://media.eiga.com/images/movie/90444/photo/f505406bf6cf579e/640.jpg",
+      "hina": "https://media.eiga.com/images/movie/90444/photo/32ac3c72748b6390/640.jpg"
+    },
+    "labels": {
+      "hodaka": "映画.com 電影劇照・帆高仰望天空",
+      "hina": "映画.com 電影劇照・屋頂的陽菜"
+    },
+    "imageCredit": "頭像採映画.com 收錄的電影劇照。兩人的歲數依作品條目和電影中的生日先後分列"
+  },
+  "szm": {
+    "title": "鈴芽之旅",
+    "en": "Suzume",
+    "author": "新海誠",
+    "credit": "新海誠原作、編劇及導演的動畫電影",
+    "dialogues": true,
+    "count": 3,
+    "world": "fantasy",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "suzume"
+    ],
+    "profiles": {
+      "suzume": {
+        "cast": "原菜乃華"
+      },
+      "sota": {
+        "cast": "松村北斗"
+      },
+      "daijin": {
+        "cast": "山根あん"
+      }
+    },
+    "ageNotes": {
+      "sota": "東京的大學生，準備教師甄試，確切歲數未確認",
+      "daijin": "以白貓姿態現身的要石，存在年數未明"
+    },
+    "portraitFocus": {
+      "suzume": 67,
+      "sota": 22,
+      "daijin": 64
+    },
+    "sources": {
+      "suzume": "https://suzume-tojimari-movie.jp/assets/images/ver3/character/image1.jpg",
+      "sota": "https://suzume-tojimari-movie.jp/assets/images/ver3/character/image2.jpg",
+      "daijin": "https://suzume-tojimari-movie.jp/assets/images/ver3/character/image3.jpg"
+    },
+    "labels": {
+      "suzume": "電影官網人物劇照・岩戶鈴芽",
+      "sota": "電影官網人物劇照・宗像草太",
+      "daijin": "電影官網人物劇照・大臣"
+    },
+    "imageCredit": "三張頭像採用電影官網人物劇照。草太以人類外貌辨識，當前形態依神戶篇旅程標記"
+  },
+  "spirited": {
+    "title": "神隱少女",
+    "en": "Spirited Away",
+    "credit": "宮崎駿編劇、導演的吉卜力動畫電影",
+    "author": "宮崎駿",
+    "dialogues": true,
+    "count": 3,
+    "world": "fantasy",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "chihiro"
+    ],
+    "profiles": {
+      "chihiro": {
+        "cast": "柊瑠美"
+      },
+      "haku": {
+        "cast": "入野自由"
+      },
+      "kaonashi": {
+        "cast": "中村彰男"
+      }
+    },
+    "ageNotes": {
+      "haku": "外表約 12 歲，白龍的實齡未明",
+      "kaonashi": "身世及存在年數未明，沒有可換算的人類年齡"
+    },
+    "portraitFocus": {
+      "chihiro": 55,
+      "haku": 51,
+      "kaonashi": 46
+    },
+    "sources": {
+      "chihiro": "https://www.ghibli.jp/gallery/chihiro019.jpg",
+      "haku": "https://www.ghibli.jp/gallery/chihiro022.jpg",
+      "kaonashi": "https://www.ghibli.jp/gallery/chihiro020.jpg"
+    },
+    "labels": {
+      "chihiro": "吉卜力官網劇照 019",
+      "haku": "吉卜力官網劇照 022",
+      "kaonashi": "吉卜力官網劇照 020"
+    },
+    "imageCredit": "頭像採吉卜力官方網站公開的電影劇照。適用原站所述常識範圍內的使用條件"
+  },
+  "howl": {
+    "title": "霍爾的移動城堡",
+    "reveals": {
+      "howl": "霍爾年少時在星光落向大地的夜晚接住了一顆即將熄滅的流星。他將流星吞下，從胸前捧出了自己的心，火焰就附在那顆心上。從此卡西法得以繼續活著，霍爾的生命也與這團火緊緊相連。這一晚發生的事是他親歷的過去。此刻的蘇菲只知道兩人訂過契約，尚未看見這段往事。",
+      "calcifer": "卡西法原是即將殞滅的流星。年少的霍爾接住牠，以自己的心換來牠繼續存在的機會。爐裡的火焰和霍爾的生命從此無法分開看待。卡西法知道自己守著什麼，卻不能直說契約的關鍵。牠請蘇菲自行解開其中的祕密，此時還不知道她將怎麼做。"
+    },
+    "en": "Howl's Moving Castle",
+    "credit": "黛安娜・韋恩・瓊斯原著、宮崎駿執導的動畫電影",
+    "author": "宮崎駿",
+    "dialogues": true,
+    "count": 3,
+    "world": "fantasy",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [],
+    "profiles": {
+      "howl": {
+        "cast": "木村拓哉"
+      },
+      "sophie": {
+        "cast": "倍賞千恵子"
+      },
+      "calcifer": {
+        "cast": "我修院達也"
+      }
+    },
+    "ageNotes": {
+      "howl": "日文電影作品條目列 27 歲，官網未列實齡",
+      "sophie": "18 歲，受詛咒後一度呈現約 90 歲的外貌",
+      "calcifer": "火焰惡魔，存續時間未明"
+    },
+    "portraitFocus": {
+      "howl": 47,
+      "sophie": 73,
+      "calcifer": 51
+    },
+    "sources": {
+      "howl": "https://www.ghibli.jp/gallery/howl027.jpg",
+      "sophie": "https://www.ghibli.jp/gallery/howl021.jpg",
+      "calcifer": "https://www.ghibli.jp/gallery/howl012.jpg"
+    },
+    "labels": {
+      "howl": "吉卜力官網劇照 027",
+      "sophie": "吉卜力官網劇照 021",
+      "calcifer": "吉卜力官網劇照 012"
+    },
+    "imageCredit": "頭像採吉卜力官方網站公開的電影劇照。適用原站所述常識範圍內的使用條件"
+  },
+  "koe": {
+    "title": "聲之形",
+    "en": "A Silent Voice",
+    "credit": "大今良時原作、山田尚子執導的動畫電影",
+    "author": "大今良時",
+    "dialogues": true,
+    "count": 3,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "shoya",
+      "shoko",
+      "yuzuru"
+    ],
+    "profiles": {
+      "shoya": {
+        "cast": "入野自由（高中）、松岡茉優（小學）"
+      },
+      "shoko": {
+        "cast": "早見沙織"
+      },
+      "yuzuru": {
+        "cast": "悠木碧",
+        "portraitNote": "MyAnimeList 西宮結絃人物圖，原始幀次待核對"
+      }
+    },
+    "ageNotes": {
+      "shoya": "高中三年級，約 17 至 18 歲（依學年推算）",
+      "shoko": "高中三年級，約 17 至 18 歲（依學年推算）",
+      "yuzuru": "國中生，約 14 至 15 歲（依與姊姊的年齡差推算）"
+    },
+    "portraitFocus": {
+      "shoya": 50,
+      "shoko": 50,
+      "yuzuru": 50
+    },
+    "sources": {
+      "shoya": "https://gkids.com/wp-content/uploads/2024/10/70_12_00229.jpg",
+      "shoko": "https://gkids.com/wp-content/uploads/2024/10/main_2.jpg",
+      "yuzuru": "https://cdn.myanimelist.net/images/characters/10/330472.jpg"
+    },
+    "labels": {
+      "shoya": "GKIDS 電影劇照，走廊裡的將也",
+      "shoko": "GKIDS 電影劇照，站在窗前的硝子",
+      "yuzuru": "MyAnimeList 西宮結絃人物圖"
+    },
+    "imageCredit": "石田將也與西宮硝子採 GKIDS 發行頁的動畫電影劇照，西宮結絃採 MyAnimeList 角色圖，原始幀次待核對"
+  },
+  "kimiuso": {
+    "title": "四月是你的謊言",
+    "en": "Your Lie in April",
+    "credit": "新川直司原作的電視動畫",
+    "author": "新川直司",
+    "dialogues": true,
+    "count": 4,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "kosei",
+      "kaori",
+      "tsubaki",
+      "watari"
+    ],
+    "profiles": {
+      "kosei": {
+        "birthday": "03-28",
+        "cast": "花江夏樹",
+        "height": "165 公分"
+      },
+      "kaori": {
+        "birthday": "07-04",
+        "cast": "種田梨沙",
+        "height": "157 公分"
+      },
+      "tsubaki": {
+        "birthday": "05-19",
+        "cast": "佐倉綾音",
+        "height": "155 公分"
+      },
+      "watari": {
+        "birthday": "04-14",
+        "cast": "逢坂良太",
+        "height": "170 公分"
+      }
+    },
+    "ageNotes": {
+      "kaori": "國三春天與公生相識時 14 歲，7 月 4 日滿 15 歲（依生日推算）",
+      "tsubaki": "國三，5 月 19 日前 14 歲，生日後 15 歲（依學年推算）",
+      "watari": "國三，4 月 14 日前 14 歲，生日後 15 歲（依學年推算）"
+    },
+    "portraitFocus": {
+      "kosei": 60,
+      "kaori": 49,
+      "tsubaki": 60,
+      "watari": 47
+    },
+    "sources": {
+      "kosei": "https://www.yourlieinapril.com/assets/img/story/episode/photo/10/photo1.jpg",
+      "kaori": "https://www.yourlieinapril.com/assets/img/story/episode/photo/01/photo3.jpg",
+      "tsubaki": "https://www.yourlieinapril.com/assets/img/story/episode/photo/06/photo3.jpg",
+      "watari": "https://www.yourlieinapril.com/assets/img/story/episode/photo/07/photo1.jpg"
+    },
+    "labels": {
+      "kosei": "電視動畫第 10 集・劇照 1",
+      "kaori": "電視動畫第 1 集・劇照 3",
+      "tsubaki": "電視動畫第 6 集・劇照 3",
+      "watari": "電視動畫第 7 集・劇照 1"
+    },
+    "imageCredit": "頭像取自電視動畫英語官網分集劇照，收錄時點至第 10 集演奏結束。生日、身高參照日文作品資料，學年推算的歲數另行標註",
+    "reveals": {
+      "kaori": "薰在幼年就曾聽過有馬公生彈琴。她為了有一天能和他同台，選擇了小提琴。升上同一所國中後，她仍遲遲沒能上前打招呼。四月時，她對椿說喜歡渡亮太，藉著請椿介紹渡給自己認識，才找到走進這群朋友之間、接近公生的機會。這份心意與早年的經歷都只屬於她本人，這場比賽時的公生、椿與渡並沒有聽她說明整件事。"
+    }
+  },
+  "boku": {
+    "title": "我內心的糟糕念頭",
+    "en": "The Dangers in My Heart",
+    "credit": "櫻井紀雄原作的電視動畫",
+    "author": "櫻井紀雄",
+    "dialogues": true,
+    "count": 2,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "kyotaro",
+      "anna"
+    ],
+    "profiles": {
+      "kyotaro": {
+        "birthday": "03-26",
+        "cast": "堀江瞬",
+        "blood": "B"
+      },
+      "anna": {
+        "birthday": "09-10",
+        "cast": "羊宮妃那",
+        "blood": "AB"
+      }
+    },
+    "ageNotes": {
+      "kyotaro": "13 歲（國二新年，3 月 26 日生，依學年推算）",
+      "anna": "14 歲（國二新年，9 月 10 日生，依學年推算）"
+    },
+    "portraitFocus": {
+      "kyotaro": 56,
+      "anna": 54
+    },
+    "sources": {
+      "kyotaro": "https://m.imageimg.net/upload/artist_img/BOKYB-OFCL-0001/dc5c5cb69341b74c4cb72d051481e98599d81ef7_6475ab8e16f51.jpg",
+      "anna": "https://m.imageimg.net/upload/artist_img/BOKYB-OFCL-0001/db2a2ef7cdddde643141d4c25421ac212fc08398_6422660f269c1.jpg"
+    },
+    "labels": {
+      "kyotaro": "第一季第 10 集・劇照 3",
+      "anna": "第一季第 1 集・劇照 6"
+    },
+    "imageCredit": "頭像採動畫官網分集劇照。經歷收錄至第一季第 12 集新年參拜及市川家的相簿。兩人的歲數依當時年級與生日推算"
+  },
+  "kaguya": {
+    "title": "輝夜姬想讓人告白",
+    "en": "Kaguya-sama: Love Is War",
+    "credit": "赤坂明原作的電視動畫",
+    "author": "赤坂明",
+    "dialogues": true,
+    "count": 6,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "shinomiya",
+      "miyuki",
+      "chika",
+      "ishigami",
+      "hayasaka",
+      "miko"
+    ],
+    "profiles": {
+      "shinomiya": {
+        "cast": "古賀葵",
+        "birthday": "01-01"
+      },
+      "miyuki": {
+        "cast": "古川慎",
+        "birthday": "09-09"
+      },
+      "chika": {
+        "cast": "小原好美",
+        "birthday": "03-03"
+      },
+      "ishigami": {
+        "cast": "鈴木崚汰",
+        "birthday": "03-03"
+      },
+      "hayasaka": {
+        "cast": "花守由美里",
+        "birthNote": "4 月 2 日（公稱）"
+      },
+      "miko": {
+        "cast": "富田美憂",
+        "birthday": "05-05"
+      }
+    },
+    "ageNotes": {
+      "shinomiya": "16 歲（高二秋季，1 月 1 日生，依學年推算）",
+      "miyuki": "17 歲（高二秋季，已過 9 月 9 日生日，依學年推算）",
+      "chika": "16 歲（高二秋季，3 月 3 日生，依學年推算）",
+      "ishigami": "15 歲（高一秋季，3 月 3 日生，依學年推算）",
+      "hayasaka": "約 17 歲（高二秋季，按公稱生日 4 月 2 日推算）",
+      "miko": "16 歲（高一秋季，已過 5 月 5 日生日，依學年推算）"
+    },
+    "portraitFocus": {
+      "shinomiya": 49,
+      "miyuki": 49,
+      "chika": 43,
+      "ishigami": 50,
+      "hayasaka": 52,
+      "miko": 50
+    },
+    "sources": {
+      "shinomiya": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_891_photo_1585830212228849171",
+      "miyuki": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_901_photo_1589269787538795064",
+      "chika": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_891_photo_1585830211844187291",
+      "ishigami": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_955_photo_1591073505855313197",
+      "hayasaka": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_899_photo_158804499446240985",
+      "miko": "https://kaguya.love/2nd/story/SYS/CONTENTS/story_899_photo_1588045001669868725"
+    },
+    "labels": {
+      "shinomiya": "第二季第 1 集・劇照 4",
+      "miyuki": "第二季第 6 集・劇照 4",
+      "chika": "第二季第 1 集・劇照 3",
+      "ishigami": "第二季第 9 集・劇照 3",
+      "hayasaka": "第二季第 4 集・劇照 1",
+      "miko": "第二季第 4 集・劇照 4"
+    },
+    "imageCredit": "收錄至電視動畫第二季第 12 集。六張圖均取自官方分集劇照。歲數依高等部學年與體育祭後的秋季推算，早坂另註公稱生日"
+  },
+  "komi": {
+    "title": "古見同學是溝通魯蛇",
+    "en": "Komi Can't Communicate",
+    "credit": "小田智仁原作的電視動畫",
+    "author": "小田智仁",
+    "dialogues": true,
+    "count": 3,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "shouko",
+      "hitohito",
+      "najimi"
+    ],
+    "profiles": {
+      "shouko": {
+        "cast": "古賀葵",
+        "birthday": "12-25"
+      },
+      "hitohito": {
+        "cast": "梶原岳人",
+        "birthday": "09-29"
+      },
+      "najimi": {
+        "cast": "村川梨衣",
+        "birthday": "04-01"
+      }
+    },
+    "ageNotes": {
+      "shouko": "15 歲（高一秋季，12 月 25 日生，依學年推算）",
+      "hitohito": "15 至 16 歲（高一，9 月 29 日滿 16 歲，依學年推算）",
+      "najimi": "15 歲（高一秋季，4 月 1 日生，依日本學年推算）"
+    },
+    "portraitFocus": {
+      "shouko": 46,
+      "hitohito": 86,
+      "najimi": 88
+    },
+    "sources": {
+      "shouko": "https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABcMt7zQNIulti3oSqxNFiOB1MgqBeFL55pSHy7TgueJC3etBh7Nf0-RXC5H1z9dFHIE1WIRH8TXsWxpWuIRvEwGoTc0Z7U76GkvrznYGSlSF3yc0-fXqwmHT.jpg?r=64c",
+      "hitohito": "https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABcGydqd4LTHK7NSL9TrTOKZxHY3Fh9bCq2TP9x2xVc30zRVhGwI-N5ff_QeuIKEFJDaGBR6qNVqDRG8n3iH-K9uKociPVEp9C-lbwiuUXAh4I4i221mIL41I.jpg?r=95d",
+      "najimi": "https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABX4V1S4qfNl4GAZ0U-XP3Wxg-z6Zfe6mhPIGtweweyJJKQ7Ddl3H0A9hi23FdUCg2QdDcX_fd7x-SWZFptXjkfiVxGt-Jw11h8dtkdW2y3rxBtpIN25Wq2Z0.jpg?r=d77"
+    },
+    "labels": {
+      "shouko": "第一季第 5 集・分集縮圖",
+      "hitohito": "第一季第 1 集・分集縮圖",
+      "najimi": "第一季第 6 集・分集縮圖"
+    },
+    "imageCredit": "收錄至第一季第 12 集，三張圖取自 Netflix 的動畫分集縮圖。歲數依高一秋季與生日推算。長名馴染的性別依動畫官網保留不明"
+  },
+  "takagi": {
+    "title": "擅長捉弄人的高木同學",
+    "en": "Teasing Master Takagi-san",
+    "credit": "山本崇一朗原作的電視動畫",
+    "author": "山本崇一朗",
+    "dialogues": true,
+    "count": 2,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "takagisan",
+      "nishikata"
+    ],
+    "profiles": {
+      "takagisan": {
+        "cast": "高橋李依"
+      },
+      "nishikata": {
+        "cast": "梶裕貴"
+      }
+    },
+    "ageNotes": {
+      "takagisan": "國一，約 12 至 13 歲（依入學學年推算，生日未明）",
+      "nishikata": "國一，約 12 至 13 歲（依入學學年推算，生日未明）"
+    },
+    "portraitFocus": {
+      "takagisan": 89,
+      "nishikata": 23
+    },
+    "sources": {
+      "takagisan": "https://takagi3.me/1st/images/story01_01.jpg",
+      "nishikata": "https://takagi3.me/1st/images/story11_01.jpg"
+    },
+    "labels": {
+      "takagisan": "第一季第 1 集・分集劇照 1",
+      "nishikata": "第一季第 11 集・分集劇照 1"
+    },
+    "imageCredit": "收錄至電視動畫第一季第 12 集。兩張圖取自動畫官網分集劇照。故事時點仍在國一，年齡依入學學年推算"
+  },
+  "hyouka": {
+    "title": "冰菓",
+    "en": "Hyouka",
+    "credit": "米澤穗信原作、京都動畫製作的電視動畫",
+    "author": "米澤穗信",
+    "dialogues": true,
+    "count": 4,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "oreki",
+      "chitanda",
+      "fukube",
+      "ibara"
+    ],
+    "profiles": {
+      "oreki": {
+        "cast": "中村悠一"
+      },
+      "chitanda": {
+        "cast": "佐藤聰美"
+      },
+      "fukube": {
+        "cast": "阪口大助"
+      },
+      "ibara": {
+        "cast": "茅野愛衣"
+      }
+    },
+    "ageNotes": {
+      "oreki": "高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）",
+      "chitanda": "高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）",
+      "fukube": "高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）",
+      "ibara": "高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）"
+    },
+    "portraitFocus": {
+      "oreki": 59,
+      "chitanda": 50,
+      "fukube": 74,
+      "ibara": 49
+    },
+    "sources": {
+      "oreki": "https://www.kyotoanimation.co.jp/kotenbu/img/story/10/3.jpg",
+      "chitanda": "https://www.kyotoanimation.co.jp/kotenbu/img/story/06/2.jpg",
+      "fukube": "https://www.kyotoanimation.co.jp/kotenbu/img/story/16/3.jpg",
+      "ibara": "https://www.kyotoanimation.co.jp/kotenbu/img/story/02/1.jpg"
+    },
+    "labels": {
+      "oreki": "第 10 集・分集劇照 3",
+      "chitanda": "第 6 集・分集劇照 2",
+      "fukube": "第 16 集・分集劇照 3",
+      "ibara": "第 2 集・分集劇照 1"
+    },
+    "imageCredit": "收錄至電視動畫第 17 集，古典社高一文化祭結束。四張頭像均為京都動畫分集劇照，年齡依學年推算"
+  },
+  "horimiya": {
+    "title": "堀與宮村",
+    "en": "Horimiya",
+    "credit": "HERO 原作、萩原ダイスケ作畫的漫畫改編電視動畫",
+    "author": "HERO、萩原ダイスケ",
+    "dialogues": true,
+    "count": 6,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "students": [
+      "hori",
+      "miyamura",
+      "ishikawa",
+      "yoshikawa",
+      "sengoku",
+      "ayasaki"
+    ],
+    "profiles": {
+      "hori": {
+        "cast": "戶松遙"
+      },
+      "miyamura": {
+        "cast": "內山昂輝"
+      },
+      "ishikawa": {
+        "cast": "山下誠一郎"
+      },
+      "yoshikawa": {
+        "cast": "小坂井祐莉繪"
+      },
+      "sengoku": {
+        "cast": "岡本信彥"
+      },
+      "ayasaki": {
+        "cast": "M・A・O"
+      }
+    },
+    "ageNotes": {
+      "hori": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）",
+      "miyamura": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）",
+      "ishikawa": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）",
+      "yoshikawa": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）",
+      "sengoku": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）",
+      "ayasaki": "高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）"
+    },
+    "portraitFocus": {
+      "hori": 92,
+      "miyamura": 49,
+      "ishikawa": 90,
+      "yoshikawa": 44,
+      "sengoku": 61,
+      "ayasaki": 63
+    },
+    "sources": {
+      "hori": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1837_photo_1609825752760631263",
+      "miyamura": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1893_photo_1613119595855102014",
+      "ishikawa": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1867_photo_1611213568192695443",
+      "yoshikawa": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324461915911602",
+      "sengoku": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324460906104100",
+      "ayasaki": "https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324461571147196"
+    },
+    "labels": {
+      "hori": "第一季第 1 集・分集劇照 1",
+      "miyamura": "第一季第 6 集・分集劇照 5",
+      "ishikawa": "第一季第 3 集・分集劇照 4",
+      "yoshikawa": "第一季第 8 集・分集劇照 5",
+      "sengoku": "第一季第 8 集・分集劇照 2",
+      "ayasaki": "第一季第 8 集・分集劇照 4"
+    },
+    "imageCredit": "採 2021 年電視動畫第一季，收錄至第 13 集畢業典禮。頭像為分集劇照。年齡依三月畢業時的學年推算"
   }
 }

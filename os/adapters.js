@@ -190,7 +190,7 @@
           out = base({ from: 'sys', xk: 'choice', text: '［選項卡］' + String(act.q || ''), choice: { q: String(act.q || ''), opts: Array.isArray(act.opts) ? act.opts.map(String).slice(0, 6) : [], multi: !!act.multi, st: String(act.st || 'open'), picked: Array.isArray(act.picked) ? act.picked : [], other: String(act.other || '') } });
         } else if (ty === 'checkin') {
           out = base({ from: 'sys', text: '今天打卡了' + ((act.n | 0) > 1 ? ' · 連續 ' + (act.n | 0) + ' 天' : ''), icon: 'care' });
-        } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed') {
+        } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed' || ty === 'flow') {
           out = base({ card: Object.assign({}, act, { kind: ty, content: text, song: meta.song || null }) });
         } else out = base({ from: 'sys', text: text });
         break;
@@ -253,6 +253,27 @@
   //   心象美術館 → 記憶館第七座展廳；辯論社 → 圓桌會議第五個分頁。
   //   存過的排列會自己濾掉不見的 App（loadLay 只留 A 裡有的），所以重排一次就好；要比其他主畫面轉接器先跑。
   // ============================================================
+  // Flow Studio is opt-in in the normal widget library. Keep project names
+  // and IDs out of the home-screen layout and sync payload.
+  W.adapt('Home', function(inst){
+    if(!inst || !inst.WT || !Array.isArray(inst.WORDER) || typeof inst.wVM!=='function'||inst.WT.flow)return;
+    inst.WT.flow=['Flow Studio','s','預覽並啟動釘選的工作流','M3 3h6v6H3zM15 15h6v6h-6zM9 6h6q3 0 3 3v6','#377EF5','Flow.html#launch'];
+    inst.WORDER=inst.WORDER.concat('flow');
+    var original=inst.wVM;
+    inst.wVM=function(x){
+      var view=original.apply(this,arguments);
+      if(x.k==='flow'){
+        view.isQuote=true;
+        view.qt={text:'Flow Studio'};
+        view.aria='Flow Studio，預覽釘選的工作流';
+      }
+      return view;
+    };
+    var css=document.createElement('style');
+    css.textContent='.wk-flow .wqt{display:flex;flex-direction:column;gap:6px;font-size:17px;font-weight:700;line-height:1.15}.wk-flow .wqt::before{content:"";display:block;width:36px;height:36px;border-radius:13px;background:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 36 36\'%3E%3Cpath d=\'M8 8h7v7H8zM21 21h7v7h-7zM15 11.5h6q3.5 0 3.5 3.5v6M11.5 15v6q0 3.5 3.5 3.5h6\' stroke=\'white\' stroke-width=\'2\' fill=\'none\' stroke-linejoin=\'round\'/%3E%3C/svg%3E") center/cover,linear-gradient(128deg,#3488ff,#2960e8) center/cover;box-shadow:0 5px 15px #236cf531}.wk-flow .wqt::after{content:"啟動工作流  ›";font-size:12px;font-weight:500;opacity:.8}';
+    document.head.appendChild(css);
+  });
+
   var HOME_MERGED = { tycoon: 'boardclub', werewolf: 'boardclub', store: 'wallet', gallery: 'memory', debate: 'roundtable' };
   W.adapt('Home', function (inst) {
     if (!inst || !inst.A) return;
@@ -1721,7 +1742,7 @@
     abox.innerHTML =
       row('security', T('set.security', '帳號與安全'), T('set.security.sub', '登入方式、密碼、登出所有裝置、匯出資料、刪除帳號'), ['#D6E4F5', '#5A7FA8'], 'M12 3.5 5 6.5v5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9v-5zM9.2 12l2 2 3.6-3.8') + '<div class="dv"></div>' +
       row('identity', T('set.identity', '帳號與身分'), '', ['#C9B8FF', '#7B8BFF'], 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.3M18.5 14.2a6.5 6.5 0 0 1 3 5.8') + '<div class="dv"></div>' +
-      row('phone', T('set.phone', 'TA 與手機'), T('set.phone.sub', '讓 TA 幫你操作或鎖住餘溫裡的手機、夜間門禁（預設關閉）'), ['#A8E6D8', '#4C9BD8'], 'M7.5 3.5h9v17h-9zM11 17.5h2M10 7.5h4') + '<div class="dv"></div>' +
+      row('phone', T('set.phone', 'TA 與裝置'), T('set.phone.sub', '電腦與手機配對、角色操作權限、虛擬手機與夜間門禁'), ['#A8E6D8', '#4C9BD8'], 'M7.5 3.5h9v17h-9zM11 17.5h2M10 7.5h4') + '<div class="dv"></div>' +
       row('meituan', T('set.meituan', '美團外賣'), mtSub(), ['#FFE680', '#F5A800'], 'M4.5 9.5h15l-1.3 10.2a1.5 1.5 0 0 1-1.5 1.3H7.3a1.5 1.5 0 0 1-1.5-1.3zM8.5 9.5V7.2a3.5 3.5 0 0 1 7 0v2.3M9.5 13.5c.7 1.2 1.5 1.8 2.5 1.8s1.8-.6 2.5-1.8') + '<div class="dv"></div>' +
       row('lang', T('lang.name', '語言'), (I18 ? I18.labelOf(I18.lang()) + ' · ' : '') + T('lang.sub', '介面語言（接進多語的畫面會跟著切換）'), ['#8FD3FF', '#6F8BFF'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.3 3.8 5.3 3.8 8.5S14.5 18.2 12 20.5M12 3.5C9.5 5.8 8.2 8.8 8.2 12s1.3 6.2 3.8 8.5') + '<div class="dv"></div>' +
       row('store', T('set.store', '會員與充值'), T('set.store.sub', '錢包：今天的對話額度、會員卡、虹幣、素材'), ['#F6EBD0', '#B8955A'], 'M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5') + '<div class="dv"></div>' +

@@ -860,9 +860,16 @@
     const app=APP, rev=revision(cid);
     const active=()=>APP===app && !opt.signal?.aborted && rev===revision(cid) && !HOLD[cid] && allowed(cid);
     if (!cid || !q || !active()) return Promise.resolve([]);
-    return syncMem(cid,false).catch(function () {}).then(()=>active()?load(cid):null).then(function (m) {
+    // Memory Bridge has fetched the authorized records already. Do not start
+    // any background sync or send its query to an embedding service.
+    const ready = opt.localOnly ? load(cid) :
+      syncMem(cid,false).catch(function () {}).then(()=>active()?load(cid):null);
+    return ready.then(function (m) {
       if (!m || !active()) return [];
-      var list = Array.from(m.values()), conf = apiConf(cid);
+      var list = Array.from(m.values()), conf = opt.localOnly ? { ok: false } : apiConf(cid);
+      if (opt.from != null || opt.to != null) list = list.filter(function (r) {
+        return (opt.from == null || Number(r.at) >= opt.from) && (opt.to == null || Number(r.at) < opt.to);
+      });
       var lq = mix(q, opt.recent ? str(opt.recent).slice(-400) : '');
       var hasApi = conf.ok && list.some(function (r) { return r.as === conf.sig; });
       var aqP = hasApi && secretOk(q) ? queryApi(cid, conf, opt.recent ? q + '\n' + str(opt.recent).slice(-300) : q, opt.timeout || 2500, opt.signal).catch(function () { return null; }) : Promise.resolve(null);

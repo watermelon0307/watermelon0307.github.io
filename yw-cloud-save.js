@@ -28,10 +28,10 @@
   // 不上傳的 localStorage：同步自己的紀錄、診斷、推播訂閱、這台裝置的一次性旗標、只屬於這台裝置的開關（warmth.local.*，例如「鎖機時也鎖住真的手機螢幕」）、
   // 網易雲的登入通行證（warmth.ncm.auth，整個值就是憑證）
   // 工具的確認只在原裝置成立。舊備份不能恢復待執行參數、結果快取或提高權限。
-  const EXCL = /^(warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  const EXCL = /^(yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
-    'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
+    'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
     'warmth.ocr': { fields: ['key'] },                             // 讀字用的 Google Vision／Gemini 金鑰（os/ocr.js）
     'warmth.ncm.cloud': { fields: ['token'] },                     // 網易雲雲端播放器的鑰匙 MUSIC_SECRET（warmth-os.js）
     'warmth.sing.server': { fields: ['token'] },                   // 自己架的唱歌服務的密碼（os/sing-client.js）；網址照常同步
@@ -282,9 +282,20 @@
   }
   function pipe(bytes, Stream) { return new Response(new Blob([bytes]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
   function isShared(k) { const I = W.YWIdn; return I && typeof I.shared === 'function' ? !!I.shared(k) : SHARED_FALLBACK.test(k); }
+  function physicalKey(k) { return W.WMCPVault?.physicalKey ? W.WMCPVault.physicalKey(k) : k; }
   function lsKeys() {
-    if (W.YWIdn?.keys) return W.YWIdn.keys().filter(k=>!isShared(k) && !EXCL.test(k)).sort();
-    const a = []; let n = 0; try { n = localStorage.length; } catch (e) { n = 0; } for (let i = 0; i < n; i++) { const k = localStorage.key(i); if (k != null && !isShared(k) && !EXCL.test(k)) a.push(k); } return a.sort(); }
+    const keys = new Set();
+    try {
+      const visible = W.YWIdn?.keys ? W.YWIdn.keys() :
+        Array.from({length:localStorage.length},(_,i)=>localStorage.key(i));
+      for (const raw of visible) {
+        if (raw == null) continue;
+        const k=W.WMCPVault?.logicalKey ? W.WMCPVault.logicalKey(raw) : raw;
+        if (k!=null && !isShared(k) && !EXCL.test(k)) keys.add(k);
+      }
+    } catch (_) { return []; }
+    return [...keys].sort();
+  }
   // 滴滴的 key、百度的 ak 等留空，方便另一台在原來的欄位重填。逐項處理也能認出重複或經過編碼的參數名。
   function mcpPublicUrl(raw) {
     if (!raw || typeof raw !== 'string') return '';
@@ -309,7 +320,7 @@
         // 同一個 id 可能已經改連別處。端點或傳輸方式變更時，不把這台的憑證帶過去。
         const url = mcpPublicUrl(y.url);
         if (!m || !url || mcpPublicUrl(m.url) !== url || (m.via || 'relay') !== (y.via || 'relay') ||
-            (m.transport || 'http') !== (y.transport || 'http')) m = null;
+            (m.transport || 'http') !== (y.transport || 'http') || m.authType !== y.authType) m = null;
         y.url = m ? m.url : url;
         // 不允許外部伺服器從備份取得內建工具身分。已在本機停用的端點仍維持停用。
         delete y.builtin;
@@ -323,7 +334,7 @@
     const byId = new Map(); (Array.isArray(mine) ? mine : []).forEach(function (m) { if (isObj(m) && m.id != null) byId.set(String(m.id), m); });
     return JSON.stringify(o.map(function (x) { return put(x, isObj(x) && x.id != null ? byId.get(String(x.id)) : null); }));
   }
-  function secretMine(k) { if (!SECRET[k]) return null; try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } }
+  function secretMine(k) { if (!SECRET[k]) return null; try { return JSON.parse(lsGet(physicalKey(k)) || 'null'); } catch (e) { return null; } }
   // 已提交的角色設定及版本可備份。編輯中的本機草稿永不輸出，也不接受舊備份的草稿。
   function characterSources(value, localValue) {
     const records = value ? JSON.parse(value) : {};
@@ -382,7 +393,7 @@
         else if (cycle.keys.has(k)) o[k]=lsGet(k);
         return;
       }
-      const value = lsGet(k);
+      const value = lsGet(physicalKey(k));
       const v = k === 'warmth.char.src' ? characterSources(value) : secretFix(k,value,null);
       if (v != null) o[k] = v;
     });
@@ -395,18 +406,18 @@
     for (const key of lsKeys()) {
       if (cycleKey(key) && !cycle) continue;
       if (!Object.hasOwn(o, key)) {
-        const previous = localStorage.getItem(key);
+        const previous = localStorage.getItem(physicalKey(key));
         const next = key === 'warmth.char.src' ? characterSources(null,previous) : null;
-        if (previous !== next) changes.push([key,previous,next]);
+        if (previous !== next) changes.push([physicalKey(key),previous,next]);
       }
     }
     for (const [key, value] of Object.entries(o)) {
       if (isShared(key) || EXCL.test(key) || typeof value !== 'string') continue;
-      const previous = localStorage.getItem(key);
+      const previous = localStorage.getItem(physicalKey(key));
       if (cycleKey(key) && (!cycle || (key!=='warmth.cycle' && !cycle.keys.has(key)))) continue;
       const next = key==='warmth.cycle' ? cycle.text :
         key === 'warmth.char.src' ? characterSources(value, previous) : secretFix(key, value, secretMine(key));
-      if (next !== null && next !== previous) changes.push([key, previous, next]);
+      if (next !== null && next !== previous) changes.push([physicalKey(key), previous, next]);
     }
     if (cycle && changes.some(([k])=>k==='warmth.cycle')) {
       // A cached character summary belongs to the previous record revision.

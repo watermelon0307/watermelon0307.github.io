@@ -201,13 +201,13 @@ await assert.rejects(() => M.run(mcd.id,'auto-bind-coupons',{}), e => e.confirm 
 eq(M.credentialError({url:mcd.url,auth:'Bearer demo'}), '', '允許帶前綴的 Token');
 ok(M.credentialError({url:mcd.url,auth:'Bearer YOUR_MCP_TOKEN'}), '不轉送範例 Token');
 ok(M.credentialError({url:'https://mcp.didichuxing.com/mcp-servers?key=YOUR_API_KEY'}),'不轉送範例 Key');
-win.fetch = async (_, {body}) => Response.json({ jsonrpc:'2.0', id:JSON.parse(body).id, result: {content:[{type:'text',text:'Unable to get horoscope data'}]} });
-const horoscopeFailure = await M.callVia({via:'direct'},'get_horoscope',{type:'aries',time:'today'});
+win.fetch = async (_,init) => Response.json({ jsonrpc:'2.0', id:JSON.parse(init.body).id, result: {content:[{type:'text',text:'Unable to get horoscope data'}]} });
+const horoscopeFailure = await M.callVia({via:'direct',url:'https://fixture.example/mcp'},'get_horoscope',{type:'aries',time:'today'});
 eq(horoscopeFailure.ok, false, '上游失敗文字不當成功');
 ok(horoscopeFailure.text.includes('沒有取得運勢') && horoscopeFailure.text.includes('api.vvhan.com'), '分辨上游失敗與 MCP 失敗');
 eq(horoscopeFailure.content[0].text, horoscopeFailure.text, '工具結果與介面使用一致的訊息');
-win.fetch = async (_, {body}) => Response.json({jsonrpc:'2.0', id:JSON.parse(body).id, result:{content:[{type:'text', text:'牡羊座今日運勢'}]}});
-const horoscopeOk = await M.callVia({via:'direct'},'get_horoscope',{type:'aries',time:'today'});
+win.fetch = async (_,init) => Response.json({jsonrpc:'2.0', id:JSON.parse(init.body).id, result:{content:[{type:'text', text:'牡羊座今日運勢'}]}});
+const horoscopeOk = await M.callVia({via:'direct',url:'https://fixture.example/mcp'},'get_horoscope',{type:'aries',time:'today'});
 ok(horoscopeOk.ok && horoscopeOk.text === '牡羊座今日運勢', '資料來源恢復時照常顯示結果');
 
 // 一台伺服器超過 24 個工具時，其他服務仍能出現在聊天可用工具清單。

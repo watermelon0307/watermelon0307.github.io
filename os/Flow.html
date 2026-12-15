@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <script src="../yw-idn.js"></script>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Flow Studio · 餘溫萬物互聯</title>
+    <link rel="stylesheet" href="bridge.css" />
+    <script src="bridge.js" data-page="Flow" data-fit="flex"></script>
+    <link rel="stylesheet" href="flow/studio.css" />
+  </head>
+  <body>
+    <div id="studio" data-wos-root inert aria-busy="true">
+      <header>
+        <a href="Connect.html" id="back" title="返回萬物互聯" aria-label="返回萬物互聯"
+          ><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6">
+            <path d="M9 8C17 8 15 23 23 23M9 23C17 23 15 8 23 8" />
+            <g fill="currentColor" stroke="none">
+              <circle cx="8" cy="8" r="4" />
+              <circle cx="24" cy="23" r="4" />
+              <circle cx="8" cy="23" r="4" />
+              <circle cx="24" cy="8" r="4" />
+            </g></svg
+        ></a>
+        <div class="brand"><small>WARMTH CONNECT</small><strong>Flow Studio</strong></div>
+        <button id="project" data-action="projects">我的工作流</button>
+        <input id="name" aria-label="工作流名稱" maxlength="96" />
+        <small id="saved" role="status">載入中…</small>
+        <div id="toolbar"></div>
+      </header>
+      <aside id="library">
+        <div class="heading">
+          <h2>節點庫</h2>
+          <button data-action="templates">模板</button
+          ><button data-action="close" class="mobile">關閉</button>
+        </div>
+        <input type="search" id="search" placeholder="搜尋節點或工具" aria-label="搜尋節點或工具" />
+        <select id="category" aria-label="節點分類"></select>
+        <div id="catalog"></div>
+      </aside>
+      <main>
+        <div id="viewport" tabindex="0" aria-label="工作流畫布">
+          <div id="world">
+            <svg id="wires"></svg>
+            <div id="nodes"></div>
+          </div>
+          <div id="selection" hidden></div>
+        </div>
+        <div id="toptools" class="floating"></div>
+        <div id="zoom" class="floating"></div>
+        <div id="map" class="floating"><svg></svg></div>
+        <div id="hint"></div>
+        <button type="button" id="affected" data-action="diagnostics" hidden></button>
+      </main>
+      <aside id="inspector"></aside>
+      <footer>
+        <nav id="tabs"></nav>
+        <section id="debug"></section>
+      </footer>
+    </div>
+    <dialog id="modal">
+      <div class="heading">
+        <h2></h2>
+        <button data-action="dismiss" aria-label="關閉視窗">✕</button>
+      </div>
+      <section id="dialogbody"></section>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script src="../vendor/fflate/fflate.umd.js"></script>
+    <script src="../yowen-auth-config.js"></script>
+    <script src="mcp-vault.js"></script>
+    <script src="mcp.js?v=20261215-flow3"></script>
+    <dialog id="startupIssue" aria-labelledby="startupTitle">
+      <h2 id="startupTitle"></h2>
+      <p role="alert"></p>
+      <div class="actions">
+        <button class="primary">重新載入</button>
+        <a href="Connect.html">返回萬物互聯</a>
+      </div>
+    </dialog>
+    <script type="module" src="flow/bootstrap.mjs"></script>
+  </body>
+</html>

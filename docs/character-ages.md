@@ -1,10 +1,87 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 270 人。61 張卡列單一歲數，127 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 311 人。64 張卡列單一歲數，165 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [堀與宮村](https://watermelon0307.github.io/roles/?work=horimiya) · 6 位
+
+- **補充說明**　[堀京子](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_hori)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
+- **補充說明**　[宮村伊澄](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_miyamura)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
+- **補充說明**　[石川透](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_ishikawa)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
+- **補充說明**　[吉川由紀](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_yoshikawa)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
+- **補充說明**　[仙石翔](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_sengoku)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
+- **補充說明**　[綾崎禮美](https://watermelon0307.github.io/roles/?work=horimiya#official_horimiya_ayasaki)　高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）
+
+## [冰菓](https://watermelon0307.github.io/roles/?work=hyouka) · 4 位
+
+- **補充說明**　[折木奉太郎](https://watermelon0307.github.io/roles/?work=hyouka#official_hyouka_oreki)　高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）
+- **補充說明**　[千反田愛瑠](https://watermelon0307.github.io/roles/?work=hyouka#official_hyouka_chitanda)　高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）
+- **補充說明**　[福部里志](https://watermelon0307.github.io/roles/?work=hyouka#official_hyouka_fukube)　高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）
+- **補充說明**　[伊原摩耶花](https://watermelon0307.github.io/roles/?work=hyouka#official_hyouka_ibara)　高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）
+
+## [擅長捉弄人的高木同學](https://watermelon0307.github.io/roles/?work=takagi) · 2 位
+
+- **補充說明**　[高木](https://watermelon0307.github.io/roles/?work=takagi#official_takagi_takagisan)　國一，約 12 至 13 歲（依入學學年推算，生日未明）
+- **補充說明**　[西片](https://watermelon0307.github.io/roles/?work=takagi#official_takagi_nishikata)　國一，約 12 至 13 歲（依入學學年推算，生日未明）
+
+## [古見同學是溝通魯蛇](https://watermelon0307.github.io/roles/?work=komi) · 3 位
+
+- **補充說明**　[古見硝子](https://watermelon0307.github.io/roles/?work=komi#official_komi_shouko)　15 歲（高一秋季，12 月 25 日生，依學年推算）
+- **補充說明**　[只野仁人](https://watermelon0307.github.io/roles/?work=komi#official_komi_hitohito)　15 至 16 歲（高一，9 月 29 日滿 16 歲，依學年推算）
+- **補充說明**　[長名馴染](https://watermelon0307.github.io/roles/?work=komi#official_komi_najimi)　15 歲（高一秋季，4 月 1 日生，依日本學年推算）
+
+## [輝夜姬想讓人告白](https://watermelon0307.github.io/roles/?work=kaguya) · 6 位
+
+- **補充說明**　[四宮輝夜](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_shinomiya)　16 歲（高二秋季，1 月 1 日生，依學年推算）
+- **補充說明**　[白銀御行](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_miyuki)　17 歲（高二秋季，已過 9 月 9 日生日，依學年推算）
+- **補充說明**　[藤原千花](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_chika)　16 歲（高二秋季，3 月 3 日生，依學年推算）
+- **補充說明**　[石上優](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_ishigami)　15 歲（高一秋季，3 月 3 日生，依學年推算）
+- **補充說明**　[早坂愛](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_hayasaka)　約 17 歲（高二秋季，按公稱生日 4 月 2 日推算）
+- **補充說明**　[伊井野御子](https://watermelon0307.github.io/roles/?work=kaguya#official_kaguya_miko)　16 歲（高一秋季，已過 5 月 5 日生日，依學年推算）
+
+## [我內心的糟糕念頭](https://watermelon0307.github.io/roles/?work=boku) · 2 位
+
+- **補充說明**　[市川京太郎](https://watermelon0307.github.io/roles/?work=boku#official_boku_kyotaro)　13 歲（國二新年，3 月 26 日生，依學年推算）
+- **補充說明**　[山田杏奈](https://watermelon0307.github.io/roles/?work=boku#official_boku_anna)　14 歲（國二新年，9 月 10 日生，依學年推算）
+
+## [四月是你的謊言](https://watermelon0307.github.io/roles/?work=kimiuso) · 4 位
+
+- **卡片歲數**　[有馬公生](https://watermelon0307.github.io/roles/?work=kimiuso#official_kimiuso_kosei) 14 歲
+- **補充說明**　[宮園薰](https://watermelon0307.github.io/roles/?work=kimiuso#official_kimiuso_kaori)　國三春天與公生相識時 14 歲，7 月 4 日滿 15 歲（依生日推算）
+- **補充說明**　[澤部椿](https://watermelon0307.github.io/roles/?work=kimiuso#official_kimiuso_tsubaki)　國三，5 月 19 日前 14 歲，生日後 15 歲（依學年推算）
+- **補充說明**　[渡亮太](https://watermelon0307.github.io/roles/?work=kimiuso#official_kimiuso_watari)　國三，4 月 14 日前 14 歲，生日後 15 歲（依學年推算）
+
+## [聲之形](https://watermelon0307.github.io/roles/?work=koe) · 3 位
+
+- **補充說明**　[石田將也](https://watermelon0307.github.io/roles/?work=koe#official_koe_shoya)　高中三年級，約 17 至 18 歲（依學年推算）
+- **補充說明**　[西宮硝子](https://watermelon0307.github.io/roles/?work=koe#official_koe_shoko)　高中三年級，約 17 至 18 歲（依學年推算）
+- **補充說明**　[西宮結絃](https://watermelon0307.github.io/roles/?work=koe#official_koe_yuzuru)　國中生，約 14 至 15 歲（依與姊姊的年齡差推算）
+
+## [霍爾的移動城堡](https://watermelon0307.github.io/roles/?work=howl) · 3 位
+
+- **補充說明**　[霍爾](https://watermelon0307.github.io/roles/?work=howl#official_howl_howl)　日文電影作品條目列 27 歲，官網未列實齡
+- **補充說明**　[蘇菲](https://watermelon0307.github.io/roles/?work=howl#official_howl_sophie)　18 歲，受詛咒後一度呈現約 90 歲的外貌
+- **補充說明**　[卡西法](https://watermelon0307.github.io/roles/?work=howl#official_howl_calcifer)　火焰惡魔，存續時間未明
+
+## [神隱少女](https://watermelon0307.github.io/roles/?work=spirited) · 3 位
+
+- **卡片歲數**　[荻野千尋](https://watermelon0307.github.io/roles/?work=spirited#official_spirited_chihiro) 10 歲
+- **補充說明**　[白龍](https://watermelon0307.github.io/roles/?work=spirited#official_spirited_haku)　外表約 12 歲，白龍的實齡未明
+- **補充說明**　[無臉男](https://watermelon0307.github.io/roles/?work=spirited#official_spirited_kaonashi)　身世及存在年數未明，沒有可換算的人類年齡
+
+## [鈴芽之旅](https://watermelon0307.github.io/roles/?work=szm) · 3 位
+
+- **卡片歲數**　[岩戶鈴芽](https://watermelon0307.github.io/roles/?work=szm#official_szm_suzume) 17 歲
+- **補充說明**　[宗像草太](https://watermelon0307.github.io/roles/?work=szm#official_szm_sota)　東京的大學生，準備教師甄試，確切歲數未確認
+- **補充說明**　[大臣](https://watermelon0307.github.io/roles/?work=szm#official_szm_daijin)　以白貓姿態現身的要石，存在年數未明
+
+## [天氣之子](https://watermelon0307.github.io/roles/?work=tnk) · 2 位
+
+- **補充說明**　[森嶋帆高](https://watermelon0307.github.io/roles/?work=tnk#official_tnk_hodaka)　高一的夏天，作品條目列 16 歲
+- **補充說明**　[天野陽菜](https://watermelon0307.github.io/roles/?work=tnk#official_tnk_hina)　初遇時 14 歲，這個夏天將滿 15 歲（依作品條目）
 
 ## [你的名字](https://watermelon0307.github.io/roles/?work=knw) · 2 位
 

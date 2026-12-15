@@ -1104,3 +1104,162 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 |---|---|---|
 | 立花瀧 | /avatars/knw-taki.jpg | [映画.com 電影劇照・瀧看手機](https://media.eiga.com/images/movie/83796/photo/6baf8c31a7c186c4/640.jpg) |
 | 宮水三葉 | /avatars/knw-mitsuha.jpg | [映画.com 電影劇照・三葉照鏡子](https://media.eiga.com/images/movie/83796/photo/f0136ae924ddde05/640.jpg) |
+
+## 天氣之子｜動畫電影《天気の子》
+
+[電影官網](https://tenkinoko.com/)和 [CoMix Wave Films 作品介紹](https://www.cwfilms.jp/products/article/tenkinoko.html)列明帆高就讀高一、陽菜與弟弟相依生活，以及兩位聲優。卡片取煙火大會後、陽菜生日前。[中文作品條目](https://zh.wikipedia.org/wiki/天氣之子)列帆高 16 歲、陽菜 15 歲。[日文條目](https://ja.wikipedia.org/wiki/天気の子)明列陽菜初遇時 14 歲。依生日先後分開，保留二手資料標記。帆高當時相信她快滿 18 歲，並不知道她的實齡。兩人均按未成年人處理。性格、說話方式及應答示例為非官方詮釋。
+
+[映画.com 劇照](https://eiga.com/movie/90444/)原圖未修改，僅以樣式調整頭像取景。© 2019「天気の子」製作委員会。圖片不適用專案授權，未核實另行公開散布的權利。
+
+| 人物 | 檔案 | 電影劇照 |
+|---|---|---|
+| 森嶋帆高 | /avatars/tnk-hodaka.jpg | [映画.com 電影劇照・帆高仰望天空](https://media.eiga.com/images/movie/90444/photo/f505406bf6cf579e/640.jpg) |
+| 天野陽菜 | /avatars/tnk-hina.jpg | [映画.com 電影劇照・屋頂的陽菜](https://media.eiga.com/images/movie/90444/photo/32ac3c72748b6390/640.jpg) |
+
+## 鈴芽之旅｜動畫電影《すずめの戸締まり》
+
+[電影官方網站](https://suzume-tojimari-movie.jp/)列出鈴芽 17 歲、草太的關門師身分、白貓與三腳椅的特徵。聲優另核對 [CoMix Wave Films](https://www.cwfilms.jp/products/article/suzume.html) 及 [Cinema Today 對大臣的報導](https://www.cinematoday.jp/news/N0133587)。[日文](https://ja.wikipedia.org/wiki/すずめの戸締まり)和[中文作品條目](https://zh.wikipedia.org/wiki/鈴芽之旅)補充草太的大學生活與旅行各站。草太的歲數與大臣存在多久未核實。故事截止神戶遊樂園關門後，推測心理和語氣另列，無法從行動確定的動機保留多種可能。
+
+三張人物劇照採官網原檔。草太的圖呈現變成椅子前的外貌。© 2022「すずめの戸締まり」製作委員会。專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 人物 | 檔案 | 官方網站劇照 |
+|---|---|---|
+| 岩戶鈴芽 | /avatars/szm-suzume.jpg | [電影官網人物劇照・岩戶鈴芽](https://suzume-tojimari-movie.jp/assets/images/ver3/character/image1.jpg) |
+| 宗像草太 | /avatars/szm-sota.jpg | [電影官網人物劇照・宗像草太](https://suzume-tojimari-movie.jp/assets/images/ver3/character/image2.jpg) |
+| 大臣 | /avatars/szm-daijin.jpg | [電影官網人物劇照・大臣](https://suzume-tojimari-movie.jp/assets/images/ver3/character/image3.jpg) |
+
+## 神隱少女｜吉卜力動畫電影
+
+[吉卜力電影資料](https://www.ghibli.jp/works/chihiro/)及 [GKIDS 故事介紹](https://gkids.com/films/spirited-away/)確認電影和聲優資料。[日文人物條目](https://ja.wikipedia.org/wiki/千と千尋の神隠し)及[中文條目](https://zh.wikipedia.org/wiki/神隱少女)記載千尋是 10 歲的小學生。白龍的 12 歲是外觀說明，無臉男沒有可靠歲數。採海原電鐵開往沼底、尚未見到錢婆婆的階段。心理及語氣為非官方詮釋。
+
+© 2001 Hayao Miyazaki/Studio Ghibli, NDDTM。原圖依[吉卜力劇照公告](https://www.ghibli.jp/info/013344/)和作品頁所述「常識の範囲でご自由にお使いください」收錄，僅以 CSS 設定頭像取景。圖片權利仍歸原權利人，不適用專案授權。
+
+| 人物 | 檔案 | 官方網站劇照 |
+|---|---|---|
+| 荻野千尋 | /avatars/spirited-chihiro.jpg | [吉卜力官網劇照 019](https://www.ghibli.jp/gallery/chihiro019.jpg) |
+| 白龍 | /avatars/spirited-haku.jpg | [吉卜力官網劇照 022](https://www.ghibli.jp/gallery/chihiro022.jpg) |
+| 無臉男 | /avatars/spirited-kaonashi.jpg | [吉卜力官網劇照 020](https://www.ghibli.jp/gallery/chihiro020.jpg) |
+
+## 霍爾的移動城堡｜吉卜力動畫電影
+
+[吉卜力電影資料](https://www.ghibli.jp/works/howl/)及 [GKIDS 故事介紹](https://gkids.com/films/howls-moving-castle/)確認電影範圍。參考[日文電影條目](https://ja.wikipedia.org/wiki/ハウルの動く城)所列霍爾 27 歲，官網未列，僅作時期說明。蘇菲 18 歲和受詛咒後的 90 歲外貌亦見[中文電影條目](https://zh.wikipedia.org/wiki/霍爾的移動城堡)。卡西法沒有可確認的實齡。採電影中搬家後的時間點，沒有併入原著後續設定。心理與語氣為非官方詮釋。
+
+© 2004 Diana Wynne Jones/Hayao Miyazaki/Studio Ghibli, NDDMT。原圖依[吉卜力劇照公告](https://www.ghibli.jp/info/013344/)和作品頁所述「常識の範囲でご自由にお使いください」收錄，僅以 CSS 設定頭像取景。圖片權利仍歸原權利人，不適用專案授權。
+
+| 人物 | 檔案 | 官方網站劇照 |
+|---|---|---|
+| 霍爾 | /avatars/howl-howl.jpg | [吉卜力官網劇照 027](https://www.ghibli.jp/gallery/howl027.jpg) |
+| 蘇菲 | /avatars/howl-sophie.jpg | [吉卜力官網劇照 021](https://www.ghibli.jp/gallery/howl021.jpg) |
+| 卡西法 | /avatars/howl-calcifer.jpg | [吉卜力官網劇照 012](https://www.ghibli.jp/gallery/howl012.jpg) |
+
+## 聲之形｜京都動畫電影
+
+採山田尚子執導的動畫電影，依[故事介紹](https://koenokatachi-movie.com/introduction/)、[石田將也](https://koenokatachi-movie.com/character/shoya/)、[西宮硝子](https://koenokatachi-movie.com/character/shoko/)、[西宮結絃](https://koenokatachi-movie.com/character/yuzuru/)及[配音表](https://koenokatachi-movie.com/cast/)核對五年後的重逢、三人的身分和聲優。參照[電影情節](https://en.wikipedia.org/wiki/A_Silent_Voice_(film))整理至文化祭。依[日文作品資料](https://ja.wikipedia.org/wiki/聲の形)記載的高三重逢及姊妹約三歲的年齡差，推算兩名高中生約 17 至 18 歲、結絃約 14 至 15 歲。電影官網沒有列出確切歲數，不以推算值填實齡。心理解讀、語氣與聊天示例屬二創。
+
+© 大今良時・講談社／映画聲の形製作委員会。前兩張來自 [GKIDS 發行頁](https://gkids.com/films/a-silent-voice/)。結絃使用 [MyAnimeList 人物頁](https://myanimelist.net/character/97581/Yuzuru_Nishimiya)的單人圖片，與電影角色外觀一致，尚未核實原始幀次。三張圖片保留來源檔，未使用電影官網限定的社群頭像。圖片權利屬原權利人，未核實另行散布授權，專案程式授權不包含這些圖片。
+
+| 人物 | 檔案 | 來源 |
+|---|---|---|
+| 石田將也 | /avatars/koe-shoya.jpg | [GKIDS 電影劇照，走廊裡的將也](https://gkids.com/wp-content/uploads/2024/10/70_12_00229.jpg) |
+| 西宮硝子 | /avatars/koe-shoko.jpg | [GKIDS 電影劇照，站在窗前的硝子](https://gkids.com/wp-content/uploads/2024/10/main_2.jpg) |
+| 西宮結絃 | /avatars/koe-yuzuru.jpg | [MyAnimeList 西宮結絃人物圖](https://cdn.myanimelist.net/images/characters/10/330472.jpg) |
+
+## 四月是你的謊言｜電視動畫
+
+[角色介紹](https://www.kimiuso.jp/character/)與[配音名單](https://www.kimiuso.jp/staff_cast/)用於核對人名、角色和聲優。依電視動畫[第 1 集](https://www.kimiuso.jp/story/01.html)、[合奏](https://www.kimiuso.jp/story/04.html)、[椿的地區賽](https://www.kimiuso.jp/story/06.html)、[鋼琴比賽前](https://www.kimiuso.jp/story/07.html)至[第 10 集的獨奏](https://www.kimiuso.jp/story/10.html)整理經歷，未採真人電影版。[日文作品條目](https://ja.wikipedia.org/wiki/四月は君の嘘)列公生 14 歲及四人生日與身高。其他三人的年齡依國三學年與生日標記，未按演出日猜測歲數。薰在四月前已知道的事情，依[後續動畫](https://www.kimiuso.jp/story/22.html)及[分集資料](https://en.wikipedia.org/wiki/List_of_Your_Lie_in_April_episodes)另存劇透。人物心理、語氣與示例為二創。
+
+© Naoshi Arakawa, Kodansha / Your lie in April Committee。四張圖分別出自英語發行官網[第 1 集](https://www.yourlieinapril.com/story/01.html)、[第 6 集](https://www.yourlieinapril.com/story/06.html)、[第 7 集](https://www.yourlieinapril.com/story/07.html)、[第 10 集](https://www.yourlieinapril.com/story/10.html)。圖片依來源原檔收錄，僅設定顯示位置。權利歸原權利人，尚未核實另行公開散布許可，不包含於專案程式授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 有馬公生 | /avatars/kimiuso-kosei.jpg | [電視動畫第 10 集・劇照 1](https://www.yourlieinapril.com/assets/img/story/episode/photo/10/photo1.jpg) |
+| 宮園薰 | /avatars/kimiuso-kaori.jpg | [電視動畫第 1 集・劇照 3](https://www.yourlieinapril.com/assets/img/story/episode/photo/01/photo3.jpg) |
+| 澤部椿 | /avatars/kimiuso-tsubaki.jpg | [電視動畫第 6 集・劇照 3](https://www.yourlieinapril.com/assets/img/story/episode/photo/06/photo3.jpg) |
+| 渡亮太 | /avatars/kimiuso-watari.jpg | [電視動畫第 7 集・劇照 1](https://www.yourlieinapril.com/assets/img/story/episode/photo/07/photo1.jpg) |
+
+## 我內心的糟糕念頭｜電視動畫第一季
+
+以[官網角色介紹](https://bokuyaba-anime.com/character/)和[分集表](https://bokuyaba-anime.com/story/)為基礎，核對[圖書室](https://bokuyaba-anime.com/story/detail/?id=1001178)、[參訪返程](https://bokuyaba-anime.com/story/detail/?id=1001192)、[探病](https://bokuyaba-anime.com/story/detail/?id=1001194)、[澀谷](https://bokuyaba-anime.com/story/detail/?id=1001197)、[秋田的雪](https://bokuyaba-anime.com/story/detail/?id=1001199)及[新年參拜](https://bokuyaba-anime.com/story/detail/?id=1001201)。以第一季為限。藝名、生日、血型與配音參考[日文人物條目](https://ja.wikipedia.org/wiki/僕の心のヤバイやつ)。歲數依國二新年相對於各自生日推算，非官網明載的固定年齡。性格分析及對話為二創。
+
+© 桜井のりお（秋田書店）／僕ヤバ製作委員会。下列劇照為官網分集頁的原檔，以 CSS 設定顯示位置。圖片權利歸原權利人，尚未核實另外公開散布的授權，不包含於專案程式授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 市川京太郎 | /avatars/boku-kyotaro.jpg | [第一季第 10 集・劇照 3](https://m.imageimg.net/upload/artist_img/BOKYB-OFCL-0001/dc5c5cb69341b74c4cb72d051481e98599d81ef7_6475ab8e16f51.jpg) |
+| 山田杏奈 | /avatars/boku-anna.jpg | [第一季第 1 集・劇照 6](https://m.imageimg.net/upload/artist_img/BOKYB-OFCL-0001/db2a2ef7cdddde643141d4c25421ac212fc08398_6422660f269c1.jpg) |
+
+## 輝夜姬想讓人告白｜第一、二季電視動畫
+
+[第二季動畫官網人物介紹](https://kaguya.love/2nd/character/)列出六人的年級、身分和配音，並列輝夜、白銀、藤原、石上及伊井野的生日。早坂的 4 月 2 日依[日文人物資料](https://ja.wikipedia.org/wiki/かぐや様は告らせたい〜天才たちの恋愛頭脳戦〜)只記作公稱生日。以體育祭後的秋季為準，依日本學年與生日推算歲數，未將推算值列作官方年齡。人物性格、關係中的第一人稱看法和對話示例均為二創。
+
+經歷限於[第一季](https://kaguya.love/1st/story/)和第二季。參考[生日](https://kaguya.love/2nd/story/?id=02)、[第 67 屆學生會交接](https://kaguya.love/2nd/story/?id=03)、[新會長候選人](https://kaguya.love/2nd/story/?id=04)、[校歌](https://kaguya.love/2nd/story/?id=05)、[選舉](https://kaguya.love/2nd/story/?id=06)、[新學生會](https://kaguya.love/2nd/story/?id=08)、[應援團](https://kaguya.love/2nd/story/?id=09)、[舞蹈練習](https://kaguya.love/2nd/story/?id=10)、[接力賽](https://kaguya.love/2nd/story/?id=11)及[學生會合照](https://kaguya.love/2nd/story/?id=12)。沒有混用真人版或後續篇章。
+
+© 赤坂アカ／集英社・かぐや様は告らせたい製作委員会。圖片沿用[第二季第 1 集](https://kaguya.love/2nd/story/?id=01)等官網分集頁原檔，僅用 CSS 決定頭像顯示位置。圖片權利屬原權利人，尚未核實另行公開散布許可，不在本專案程式授權範圍。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 四宮輝夜 | /avatars/kaguya-shinomiya.jpg | [第二季第 1 集・劇照 4](https://kaguya.love/2nd/story/SYS/CONTENTS/story_891_photo_1585830212228849171) |
+| 白銀御行 | /avatars/kaguya-miyuki.jpg | [第二季第 6 集・劇照 4](https://kaguya.love/2nd/story/SYS/CONTENTS/story_901_photo_1589269787538795064) |
+| 藤原千花 | /avatars/kaguya-chika.jpg | [第二季第 1 集・劇照 3](https://kaguya.love/2nd/story/SYS/CONTENTS/story_891_photo_1585830211844187291) |
+| 石上優 | /avatars/kaguya-ishigami.jpg | [第二季第 9 集・劇照 3](https://kaguya.love/2nd/story/SYS/CONTENTS/story_955_photo_1591073505855313197) |
+| 早坂愛 | /avatars/kaguya-hayasaka.jpg | [第二季第 4 集・劇照 1](https://kaguya.love/2nd/story/SYS/CONTENTS/story_899_photo_158804499446240985) |
+| 伊井野御子 | /avatars/kaguya-miko.jpg | [第二季第 4 集・劇照 4](https://kaguya.love/2nd/story/SYS/CONTENTS/story_899_photo_1588045001669868725) |
+
+## 古見同學是溝通魯蛇｜第一季電視動畫
+
+[動畫人物介紹](https://komisan-official.com/character/)與[官網角色資料](https://komisan-official.com/character/chara_data.php)列出三人的關係、配音及長名馴染的性別未明。依[東京電視台第 1 至 4 集](https://www.tv-tokyo.co.jp/anime/komisan/episodes/index_3.html)和[第 5 至 12 集](https://www.tv-tokyo.co.jp/anime/komisan/episodes/index_2.html)整理經歷，止於高一文化祭及慶功會。性格分析、人物觀點與對話示例為二創，未另編故事。
+
+生日參考[日文角色條目](https://ja.wikipedia.org/wiki/古見さんは、コミュ症です。)，年齡依日本正常升學進度推算，同一學年最晚出生者是隔年的 4 月 1 日。文化祭確切日期未核實，保留只野在生日兩側的歲數。
+
+© オダトモヒト・小学館／私立伊旦高校。三張動畫畫面取自 [Netflix 分集列表](https://www.netflix.com/title/81228573)，保留原圖，僅用 CSS 設定頭像位置。圖像權利歸原權利人，未核實另行公開散布授權，不在本站程式授權範圍。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 古見硝子 | /avatars/komi-shouko.jpg | [第一季第 5 集・分集縮圖](https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABcMt7zQNIulti3oSqxNFiOB1MgqBeFL55pSHy7TgueJC3etBh7Nf0-RXC5H1z9dFHIE1WIRH8TXsWxpWuIRvEwGoTc0Z7U76GkvrznYGSlSF3yc0-fXqwmHT.jpg?r=64c) |
+| 只野仁人 | /avatars/komi-hitohito.jpg | [第一季第 1 集・分集縮圖](https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABcGydqd4LTHK7NSL9TrTOKZxHY3Fh9bCq2TP9x2xVc30zRVhGwI-N5ff_QeuIKEFJDaGBR6qNVqDRG8n3iH-K9uKociPVEp9C-lbwiuUXAh4I4i221mIL41I.jpg?r=95d) |
+| 長名馴染 | /avatars/komi-najimi.jpg | [第一季第 6 集・分集縮圖](https://occ-0-4249-325.1.nflxso.net/dnm/api/v6/a3hnUaZnndQ4IeGOdnyRTW4nDRA/AAAABX4V1S4qfNl4GAZ0U-XP3Wxg-z6Zfe6mhPIGtweweyJJKQ7Ddl3H0A9hi23FdUCg2QdDcX_fd7x-SWZFptXjkfiVxGt-Jw11h8dtkdW2y3rxBtpIN25Wq2Z0.jpg?r=d77) |
+
+## 擅長捉弄人的高木同學｜第一季電視動畫
+
+[人物與配音](https://takagi3.me/1st/character/)與[作品介紹](https://takagi3.me/1st/story/)採第一季動畫官網。依國中入學後第一學年註明約 12 至 13 歲。沒有核實生日及全名，沿用動畫稱呼。人物分析、關係觀點和對話示例均為二創。
+
+[分集目錄](https://takagi3.me/1st/story/story.html)、[橡皮擦](https://takagi3.me/1st/story/story01.html)、[鍛鍊與傘](https://takagi3.me/1st/story/story03.html)、[考試與書店](https://takagi3.me/1st/story/story05.html)、[自行車與水龍頭](https://takagi3.me/1st/story/story06.html)、[手機與照片](https://takagi3.me/1st/story/story09.html)、[貓與會心一擊](https://takagi3.me/1st/story/story11.html)、[信、入學典禮與換座位](https://takagi3.me/1st/story/story12.html)。另對照[第一季分集敘述](https://en.wikipedia.org/wiki/Teasing_Master_Takagi-san_season_1)。停在第一季第 12 集，不包含特別篇、電影、真人版或其他時期的故事。
+
+© 2018 山本崇一朗・小学館／からかい上手の高木さん製作委員会。官網分集劇照為雙畫面原檔，利用 CSS 定位人物。圖片歸原權利人所有，另行公開散布授權待核實，未納入本站程式授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 高木 | /avatars/takagi-takagisan.jpg | [第一季第 1 集・分集劇照 1](https://takagi3.me/1st/images/story01_01.jpg) |
+| 西片 | /avatars/takagi-nishikata.jpg | [第一季第 11 集・分集劇照 1](https://takagi3.me/1st/images/story11_01.jpg) |
+
+## 冰菓｜京都動畫電視版
+
+[京都動畫角色介紹](https://www.kyotoanimation.co.jp/kotenbu/character/)、[製作與配音](https://www.kyotoanimation.co.jp/kotenbu/staff-cast/)、[電視動畫分集目錄](https://www.kyotoanimation.co.jp/kotenbu/story/)。高一文化祭依學年估算約 15 至 16 歲，未核實生日。採動畫回溯四十五年的時間線。人物解讀、第一人稱關係觀點和對話示例為二創。
+
+[地學準備室](https://www.kyotoanimation.co.jp/kotenbu/story/01/)、[借書紀錄](https://www.kyotoanimation.co.jp/kotenbu/story/02/)、[舊刊](https://www.kyotoanimation.co.jp/kotenbu/story/03/)、[千反田家的討論](https://www.kyotoanimation.co.jp/kotenbu/story/04/)、[刊名與關谷純](https://www.kyotoanimation.co.jp/kotenbu/story/05/)、[電影試映](https://www.kyotoanimation.co.jp/kotenbu/story/08/)、[三份提案](https://www.kyotoanimation.co.jp/kotenbu/story/09/)、[入須的委託](https://www.kyotoanimation.co.jp/kotenbu/story/10/)、[本鄉的本意](https://www.kyotoanimation.co.jp/kotenbu/story/11/)、[開幕](https://www.kyotoanimation.co.jp/kotenbu/story/12/)、[漫畫研究社](https://www.kyotoanimation.co.jp/kotenbu/story/13/)、[料理接力](https://www.kyotoanimation.co.jp/kotenbu/story/14/)、[十文字事件](https://www.kyotoanimation.co.jp/kotenbu/story/15/)、[里志的追查](https://www.kyotoanimation.co.jp/kotenbu/story/16/)、[校對完畢的原稿](https://www.kyotoanimation.co.jp/kotenbu/story/17/)。只寫到第 17 集。
+
+©米澤穂信・角川書店／神山高校古典部OB会。分集劇照保留原檔，於頭像框內以 CSS 取景。權利歸原權利人，另行公開散布授權未核實，不含在本站程式授權內。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 折木奉太郎 | /avatars/hyouka-oreki.jpg | [第 10 集・分集劇照 3](https://www.kyotoanimation.co.jp/kotenbu/img/story/10/3.jpg) |
+| 千反田愛瑠 | /avatars/hyouka-chitanda.jpg | [第 6 集・分集劇照 2](https://www.kyotoanimation.co.jp/kotenbu/img/story/06/2.jpg) |
+| 福部里志 | /avatars/hyouka-fukube.jpg | [第 16 集・分集劇照 3](https://www.kyotoanimation.co.jp/kotenbu/img/story/16/3.jpg) |
+| 伊原摩耶花 | /avatars/hyouka-ibara.jpg | [第 2 集・分集劇照 1](https://www.kyotoanimation.co.jp/kotenbu/img/story/02/1.jpg) |
+
+## 堀與宮村｜2021 年第一季電視動畫
+
+[動畫角色](https://horimiya-anime.com/1st/character/)、[製作與配音](https://horimiya-anime.com/1st/staffcast/)、[SQUARE ENIX 作品介紹](https://magazine.jp.square-enix.com/gfantasy/story/horimiya/)。漫畫原作 HERO，作畫萩原ダイスケ。姓名沿用繁中清單。配音依首季演職表。六人三月高中畢業時約 17 至 18 歲，依學年估計，未核實生日。心理解讀、第一人稱觀點與語氣示例為二創。
+
+[1 送創太回家](https://horimiya-anime.com/1st/story/?id=01)、[2 學生會文件](https://horimiya-anime.com/1st/story/?id=ep02)、[3 升上三年級](https://horimiya-anime.com/1st/story/?id=ep03)、[4 學生會室與進藤](https://horimiya-anime.com/1st/story/?id=ep04)、[5 生病後的誤會](https://horimiya-anime.com/1st/story/?id=ep05)、[6 同學間的傳言](https://horimiya-anime.com/1st/story/?id=ep06)、[7 手作點心與分別](https://horimiya-anime.com/1st/story/?id=ep07)、[8 仙石與禮美的相識](https://horimiya-anime.com/1st/story/?id=ep08)、[9 舊同學](https://horimiya-anime.com/1st/story/?id=ep09)、[10 石川、由紀與櫻](https://horimiya-anime.com/1st/story/?id=ep10)、[11 柳與井浦](https://horimiya-anime.com/1st/story/?id=ep11)、[12 聖誕節與未來](https://horimiya-anime.com/1st/story/?id=ep12)、[13 三月畢業](https://horimiya-anime.com/1st/story/?id=13)。不採 OVA、真人劇、《-piece-》另演的段落或漫畫後日談。
+
+©HERO・萩原ダイスケ／SQUARE ENIX・「ホリミヤ」製作委員会。頭像以首季官網分集劇照原檔取景，權利歸原權利人所有，額外公開散布授權待核對，未納入程式授權。
+
+| 人物 | 檔案 | 分集畫面 |
+|---|---|---|
+| 堀京子 | /avatars/horimiya-hori.jpg | [第一季第 1 集・分集劇照 1](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1837_photo_1609825752760631263) |
+| 宮村伊澄 | /avatars/horimiya-miyamura.jpg | [第一季第 6 集・分集劇照 5](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1893_photo_1613119595855102014) |
+| 石川透 | /avatars/horimiya-ishikawa.jpg | [第一季第 3 集・分集劇照 4](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1867_photo_1611213568192695443) |
+| 吉川由紀 | /avatars/horimiya-yoshikawa.jpg | [第一季第 8 集・分集劇照 5](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324461915911602) |
+| 仙石翔 | /avatars/horimiya-sengoku.jpg | [第一季第 8 集・分集劇照 2](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324460906104100) |
+| 綾崎禮美 | /avatars/horimiya-ayasaki.jpg | [第一季第 8 集・分集劇照 4](https://horimiya-anime.com/1st/story/SYS/CONTENTS/story_1907_photo_1614324461571147196) |

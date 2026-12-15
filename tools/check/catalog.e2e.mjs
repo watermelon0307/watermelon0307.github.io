@@ -106,6 +106,44 @@ try {
     const games = list.filter(c=>c.edition);
     const gameNames = [...new Set(games.map(c=>c.title))];
     const showsByTitle = [...new Set(list.filter(c=>!c.edition).map(c=>c.title))];
+    const combined = async (q, names) => {
+      await page.locator('#query').fill(q);
+      assert.deepEqual(await page.locator('.card h2').allTextContents(), names, q);
+    };
+    await page.goto(origin+'/roles/?type=game&q='+encodeURIComponent('P5R 雨宮蓮'));
+    await page.waitForSelector('#media');
+    assert.deepEqual(await page.locator('.card h2').allTextContents(), ['雨宮蓮']);
+    await page.locator('.card img').evaluate(i=>i.decode());
+    await shot('search-ren');
+    for (const c of games) await combined(c.edition+' '+c.name, [c.name]);
+    assert.equal(new URL(page.url()).search,'?type=game');
+    await combined('Ｐ５Ｒ　Joker  咖啡', ['雨宮蓮']);
+    await combined('Persona 5', games.filter(c=>c.edition==='P5R').map(c=>c.name));
+    await combined('P3 雨宮蓮', []);
+    await combined('SDR2 遊戲高手',['七海千秋']);
+    await page.locator('#guard').click();
+    assert.equal(await page.locator('.card').count(),0);
+    await combined('SDR2 Chiaki Nanami',['七海千秋']);
+    await combined('彈丸論破 霧切',['霧切響子']);
+    await combined('DRV3 偵探',[]);
+    await page.locator('#guard').click();
+    await combined('DRV3 偵探',['最原終一']);
+    await page.locator('.card img').evaluate(i=>i.decode());
+    await shot('search-shuichi');
+    await combined('冰菓 折木',[]);
+    await typeTab('anime').click();
+    assert.match(await page.locator('#search-hint').innerText(),/冰菓 折木/);
+    await combined('Hyouka  節能  折木',['折木奉太郎']);
+    await combined('冰菓 高一',list.filter(c=>c.book==='hyouka').map(c=>c.name));
+    await combined('氷菓 える',['千反田愛瑠']);
+    await combined('Hotaro Oreki',['折木奉太郎']);
+    await combined('古典社 圖書委員',['伊原摩耶花']);
+    await page.locator('.card img').evaluate(i=>i.decode());
+    await shot('search-ibara');
+    await combined('古典社   不存在的查詢條件',[]);
+    await page.locator('#query').fill('   ');
+    assert.deepEqual(await page.locator('.series h2').allTextContents(),showsByTitle);
+    console.log(width+'px 遊戲版號搭配姓名、作品、別名及標籤的交集與防劇透通過');
     await page.goto(origin+'/roles/?type=game&read=story');
     await page.waitForSelector('.series');
     assert.equal(await typeTab('game').getAttribute('aria-pressed'),'true');
@@ -127,8 +165,12 @@ try {
     await page.waitForSelector('#story h3');
     assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
     assert.match(await page.locator('.same-work').getAttribute('href'),/type=game&read=story/);
+    const sameEdition = page.locator('#bio .same-edition');
+    assert.equal(await sameEdition.count(),1,'遊戲角色須提供同版清單');
+    assert.equal(await sameEdition.getAttribute('href'),'?work=persona&type=game&read=story&edition=P5R');
     await page.locator('[data-read=all]').click();
     assert.doesNotMatch(await page.locator('.same-work').getAttribute('href'),/read=/);
+    assert.equal(await sameEdition.getAttribute('href'),'?work=persona&type=game&edition=P5R');
     await page.locator('#back').click();
     await page.locator('#reader').waitFor({state:'hidden'});
     assert(!new URL(page.url()).searchParams.has('read'));
@@ -140,6 +182,11 @@ try {
     await page.locator('#guard').click();
     assert.equal(await page.locator('.card-age,.tags').count(),0);
     assert(!await page.locator('.card').evaluateAll(links=>links.some(l=>l.getAttribute('aria-label').includes('年齡'))));
+    await page.locator('.card').first().click();
+    await page.waitForSelector('#protected');
+    assert.equal(await sameEdition.count(),0);
+    await page.locator('#back').click();
+    await page.locator('#reader').waitFor({state:'hidden'});
     await page.locator('#guard').click();
     await typeTab('anime').press('Enter');
     assert.deepEqual(await page.locator('.series h2').allTextContents(),showsByTitle);
@@ -339,6 +386,47 @@ try {
       ['official_keion_azusa','中野梓','學姊畢業時為高二，約 17 歲（依學年與生日推算）'],
       ['official_knw_taki','立花瀧','作品條目列 2016 年的瀧為 17 歲，當時高二'],
       ['official_knw_mitsuha','宮水三葉','作品條目列 2013 年的三葉為 17 歲，當時高二'],
+      ['official_tnk_hodaka','森嶋帆高','高一的夏天，作品條目列 16 歲'],
+      ['official_tnk_hina','天野陽菜','初遇時 14 歲，這個夏天將滿 15 歲（依作品條目）'],
+      ['official_szm_suzume','岩戶鈴芽','17 歲'],
+      ['official_szm_sota','宗像草太','東京的大學生，準備教師甄試，確切歲數未確認'],
+      ['official_szm_daijin','大臣','以白貓姿態現身的要石，存在年數未明'],
+      ['official_spirited_chihiro','荻野千尋','10 歲'],
+      ['official_spirited_haku','白龍','外表約 12 歲，白龍的實齡未明'],
+      ['official_spirited_kaonashi','無臉男','身世及存在年數未明，沒有可換算的人類年齡'],
+      ['official_horimiya_hori','堀京子','高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）'],
+      ['official_horimiya_miyamura','宮村伊澄','高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）'],
+      ['official_horimiya_ishikawa','石川透','高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）'],
+      ['official_horimiya_yoshikawa','吉川由紀','高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）'],
+      ['official_horimiya_sengoku','仙石翔','高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）'],
+      ['official_horimiya_ayasaki','綾崎禮美','高三，三月畢業時約 17 至 18 歲（依學年推算，生日待核對）'],
+      ['official_hyouka_oreki','折木奉太郎','高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）'],
+      ['official_hyouka_chitanda','千反田愛瑠','高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）'],
+      ['official_hyouka_fukube','福部里志','高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）'],
+      ['official_hyouka_ibara','伊原摩耶花','高一，約 15 至 16 歲（文化祭時依學年推算，生日待核對）'],
+      ['official_takagi_takagisan','高木','國一，約 12 至 13 歲（依入學學年推算，生日未明）'],
+      ['official_takagi_nishikata','西片','國一，約 12 至 13 歲（依入學學年推算，生日未明）'],
+      ['official_komi_shouko','古見硝子','15 歲（高一秋季，12 月 25 日生，依學年推算）'],
+      ['official_komi_hitohito','只野仁人','15 至 16 歲（高一，9 月 29 日滿 16 歲，依學年推算）'],
+      ['official_komi_najimi','長名馴染','15 歲（高一秋季，4 月 1 日生，依日本學年推算）'],
+      ['official_kaguya_shinomiya','四宮輝夜','16 歲（高二秋季，1 月 1 日生，依學年推算）'],
+      ['official_kaguya_miyuki','白銀御行','17 歲（高二秋季，已過 9 月 9 日生日，依學年推算）'],
+      ['official_kaguya_chika','藤原千花','16 歲（高二秋季，3 月 3 日生，依學年推算）'],
+      ['official_kaguya_ishigami','石上優','15 歲（高一秋季，3 月 3 日生，依學年推算）'],
+      ['official_kaguya_hayasaka','早坂愛','約 17 歲（高二秋季，按公稱生日 4 月 2 日推算）'],
+      ['official_kaguya_miko','伊井野御子','16 歲（高一秋季，已過 5 月 5 日生日，依學年推算）'],
+      ['official_boku_kyotaro','市川京太郎','13 歲（國二新年，3 月 26 日生，依學年推算）'],
+      ['official_boku_anna','山田杏奈','14 歲（國二新年，9 月 10 日生，依學年推算）'],
+      ['official_kimiuso_kosei','有馬公生','14 歲'],
+      ['official_kimiuso_kaori','宮園薰','國三春天與公生相識時 14 歲，7 月 4 日滿 15 歲（依生日推算）'],
+      ['official_kimiuso_tsubaki','澤部椿','國三，5 月 19 日前 14 歲，生日後 15 歲（依學年推算）'],
+      ['official_kimiuso_watari','渡亮太','國三，4 月 14 日前 14 歲，生日後 15 歲（依學年推算）'],
+      ['official_koe_shoya','石田將也','高中三年級，約 17 至 18 歲（依學年推算）'],
+      ['official_koe_shoko','西宮硝子','高中三年級，約 17 至 18 歲（依學年推算）'],
+      ['official_koe_yuzuru','西宮結絃','國中生，約 14 至 15 歲（依與姊姊的年齡差推算）'],
+      ['official_howl_howl','霍爾','日文電影作品條目列 27 歲，官網未列實齡'],
+      ['official_howl_sophie','蘇菲','18 歲，受詛咒後一度呈現約 90 歲的外貌'],
+      ['official_howl_calcifer','卡西法','火焰惡魔，存續時間未明'],
       ['official_kavatar_yexiu','葉修','原著開篇 25 歲，本卡取動畫第八賽季退役後'],
       ['official_foxmatch_honghong','塗山紅紅','人物條目列 600 歲以上，未標明月紅篇回憶當時的歲數'],
       ['official_mdzs_wangji','藍忘機','6 歲時母親離世，完結篇的歲數未明'],
@@ -447,13 +535,14 @@ try {
       }
       assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
       assert.equal(await page.locator('.card').count(),group.length);
-      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw'].includes(book)) {
+      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya'].includes(book)) {
         await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
         await shot('world-'+book);
       }
       await page.locator('.card').first().click();
       await view(group[0].name,Boolean(group[0].brief));
       assert.equal(await page.locator('#bio .edition-link').getAttribute('href'),origin+'/roles/?work='+book+'&world=1');
+      assert.equal(await sameEdition.count(),0);
       await page.keyboard.press('Escape');
       await page.locator('dialog').waitFor({state:'hidden'});
     }
@@ -573,7 +662,107 @@ try {
         if (name==='立花瀧') assert.match(background,/義大利餐廳[\s\S]*飛驒[\s\S]*名冊[\s\S]*山頂[\s\S]*組紐/);
         if (name==='宮水三葉') assert.match(background,/一葉[\s\S]*東京[\s\S]*電車[\s\S]*剪短[\s\S]*黃昏/);
       }
-      if (['jjk','aot','csm','knw'].includes(book)) {
+      if (book === 'tnk') {
+        assert.match(excerpt,/東京煙火大會後，晴天服務暫停接新委託/);
+        assert.doesNotMatch(excerpt,/十八歲|18 歲|透明|活祭|三年後|東京淹沒/);
+        if (name==='森嶋帆高') assert.match(background,/神津島[\s\S]*漢堡[\s\S]*雜誌稿[\s\S]*屋頂[\s\S]*煙火大會/);
+        if (name==='天野陽菜') assert.match(background,/母親[\s\S]*鳥居[\s\S]*漢堡[\s\S]*跳蚤市場[\s\S]*煙火大會/);
+      }
+      if (book === 'szm') {
+        assert.match(excerpt,/神戶遊樂園關門後/);
+        assert.doesNotMatch(excerpt,/左大臣|御茶之水|成為新的要石|東北的老家/);
+        if (name==='岩戶鈴芽') assert.match(background,/椿芽[\s\S]*廢墟[\s\S]*草太[\s\S]*千果[\s\S]*瑠美[\s\S]*摩天輪/);
+        if (name==='宗像草太') {
+          assert.match(excerpt,/意識仍在鈴芽的三腳椅裡/);
+          assert.match(background,/教師甄試[\s\S]*關門師[\s\S]*鑰匙[\s\S]*摩天輪/);
+        }
+        if (name==='大臣') assert.match(background,/要石[\s\S]*白貓[\s\S]*渡輪[\s\S]*明石海峽大橋[\s\S]*摩天輪/);
+      }
+      if (book === 'spirited') {
+        assert.match(excerpt,/海原電鐵開往沼底/);
+        assert.doesNotMatch(excerpt,/琥珀川|饒速水|髮圈|紡紗|留在錢婆婆/);
+        if (name==='荻野千尋') assert.match(background,/花束[\s\S]*契約[\s\S]*河神[\s\S]*印章[\s\S]*電車/);
+        if (name==='白龍') assert.match(background,/記得|想起/);
+        if (name==='無臉男') assert.match(background,/藥浴牌[\s\S]*青蛙[\s\S]*丸子[\s\S]*失去了借來的聲音/);
+      }
+      if (book === 'horimiya') {
+        assert.match(excerpt,/第一季第 13 集/);
+        assert.doesNotMatch(excerpt,/十年後|婚後|新婚生活|修學旅行|體育祭|二創語氣|對話示例/);
+        assert.match(background,/片桐高中[\s\S]*畢業/);
+        if (name === '堀京子') assert.match(background,/創太[\s\S]*學生會[\s\S]*發燒[\s\S]*聖誕/);
+        if (name === '宮村伊澄') assert.match(background,/創太[\s\S]*進藤[\s\S]*頭髮[\s\S]*蛋糕店/);
+        if (name === '石川透') assert.match(background,/堀[\s\S]*宮村[\s\S]*柳[\s\S]*河野/);
+        if (name === '吉川由紀') assert.match(background,/宮村[\s\S]*河野[\s\S]*柳[\s\S]*雪/);
+        if (name === '仙石翔') assert.match(background,/堀[\s\S]*學生會[\s\S]*禮美[\s\S]*聖誕/);
+        if (name === '綾崎禮美') assert.match(background,/仙石[\s\S]*學生會[\s\S]*櫻[\s\S]*聖誕/);
+      }
+      if (book === 'hyouka') {
+        assert.match(excerpt,/電視動畫第 17 集/);
+        assert.doesNotMatch(excerpt,/活雛|情人節|巧克力|直升機|新年參拜|第 18 集|二創語氣|對話示例/);
+        assert.match(background,/古典社[\s\S]*電影[\s\S]*文化祭/);
+        if (name === '折木奉太郎') assert.match(background,/供惠[\s\S]*關谷純[\s\S]*攝影[\s\S]*十文字/);
+        if (name === '千反田愛瑠') assert.match(background,/舅舅[\s\S]*四十五年[\s\S]*本鄉[\s\S]*入須/);
+        if (name === '福部里志') assert.match(background,/資料庫[\s\S]*福爾摩斯[\s\S]*猜謎[\s\S]*十文字/);
+        if (name === '伊原摩耶花') assert.match(background,/圖書[\s\S]*繩子[\s\S]*河內[\s\S]*麵粉/);
+      }
+      if (book === 'takagi') {
+        assert.match(excerpt,/第一季第 12 集/);
+        assert.doesNotMatch(excerpt,/夏祭典|煙火大會|林間學校|小千|太太|結婚|聖誕節|第二季/);
+        assert.match(background,/入學[\s\S]*橡皮擦[\s\S]*暑假[\s\S]*換座位[\s\S]*手帕/);
+        if (name === '高木') assert.match(background,/走廊[\s\S]*臉紅[\s\S]*字條/);
+        if (name === '西片') assert.match(background,/伏地挺身[\s\S]*木村/);
+      }
+      if (book === 'komi') {
+        assert.match(excerpt,/第一季第 12 集/);
+        assert.doesNotMatch(excerpt,/修學旅行|情人節|聖誕節|萬場木|古見同學的告白|第二季/);
+        const events = {
+          古見硝子:/黑板[\s\S]*一百[\s\S]*手機[\s\S]*泳池[\s\S]*文化祭/,
+          只野仁人:/黑板[\s\S]*馴染[\s\S]*班長[\s\S]*體育祭[\s\S]*文化祭/,
+          長名馴染:/小學[\s\S]*放學[\s\S]*副班長[\s\S]*傳單[\s\S]*最優秀獎/,
+        };
+        assert.match(background,events[name]);
+      }
+      if (book === 'kaguya') {
+        assert.match(excerpt,/第二季第 12 集/);
+        assert.doesNotMatch(excerpt,/奉心祭|心形氣球|史丹佛|修學旅行|聖誕派對|第三季|後續篇章劇透/);
+        const events = {
+          四宮輝夜:/煙火[\s\S]*生日[\s\S]*選舉[\s\S]*手機[\s\S]*相簿/,
+          白銀御行:/打工[\s\S]*排球[\s\S]*選舉[\s\S]*辯論[\s\S]*體育祭/,
+          藤原千花:/鋼琴[\s\S]*排球[\s\S]*校歌[\s\S]*舞蹈[\s\S]*氣球/,
+          石上優:/大友京子[\s\S]*白銀[\s\S]*選舉[\s\S]*應援團[\s\S]*接力/,
+          早坂愛:/近侍[\s\S]*煙火[\s\S]*白銀[\s\S]*醫院/,
+          伊井野御子:/風紀[\s\S]*藤原[\s\S]*選舉[\s\S]*辯論[\s\S]*會計監察/,
+        };
+        assert.match(background,events[name]);
+      }
+      if (book === 'boku') {
+        assert.match(excerpt,/第一季第 12 集/);
+        assert.doesNotMatch(excerpt,/修學旅行|京都|第二季|升上國三|已經交往|後續篇章劇透/);
+        if (name==='市川京太郎') assert.match(background,/圖書室[\s\S]*電車[\s\S]*澀谷[\s\S]*秋田[\s\S]*畢業紀念冊/);
+        if (name==='山田杏奈') assert.match(background,/秋野杏奈[\s\S]*圖書室[\s\S]*車站[\s\S]*澀谷[\s\S]*神社/);
+      }
+      if (book === 'kimiuso') {
+        assert.match(excerpt,/電視動畫第 10 集/);
+        assert.doesNotMatch(excerpt,/未寄出的信|為了有一天能和他同台|幼年就曾聽過|螢火蟲|四月的謊言|下一場公演|後續篇章劇透/);
+        if (name==='有馬公生') assert.match(background,/母親[\s\S]*十一歲[\s\S]*櫻花樹[\s\S]*合奏[\s\S]*蕭邦/);
+        if (name==='宮園薰') assert.match(background,/口風琴[\s\S]*聽眾推薦[\s\S]*鬆餅[\s\S]*琴弓[\s\S]*觀眾席/);
+        if (name==='澤部椿') assert.match(background,/隔壁[\s\S]*音樂教室[\s\S]*本壘[\s\S]*公生背著椿/);
+        if (name==='渡亮太') assert.match(background,/足球社[\s\S]*小提琴[\s\S]*地區賽[\s\S]*觀眾席/);
+      }
+      if (book === 'koe') {
+        assert.match(excerpt,/動畫電影，將也高中的文化祭/);
+        assert.doesNotMatch(excerpt,/成人式|成人禮|拍電影|電影製作|二創語氣|對話示例/);
+        if (name==='石田將也') assert.match(background,/小學六年級[\s\S]*助聽器[\s\S]*五年後[\s\S]*手語[\s\S]*文化祭/);
+        if (name==='西宮硝子') assert.match(background,/筆記本[\s\S]*佐原[\s\S]*月亮[\s\S]*摩天輪[\s\S]*文化祭/);
+        if (name==='西宮結絃') assert.match(background,/外婆[\s\S]*手語教室[\s\S]*石田家[\s\S]*相機[\s\S]*文化祭/);
+      }
+      if (book === 'howl') {
+        assert.match(excerpt,/動畫電影，城堡搬家後/);
+        assert.doesNotMatch(excerpt,/流星|火焰就附在|後續篇章劇透/);
+        if (name==='蘇菲') assert.match(background,/帽子店[\s\S]*老婆婆[\s\S]*早餐[\s\S]*王宮[\s\S]*花/);
+        if (name==='卡西法') assert.match(background,/契約[\s\S]*蘇菲[\s\S]*煎早餐[\s\S]*搬家/);
+      }
+      if (['jjk','aot','csm','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya'].includes(book)) {
         assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
         assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
         if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
@@ -619,8 +808,25 @@ try {
     for (const c of list.filter(c=>c.edition)) {
       await page.goto(origin + '/roles/?work='+c.book+'&edition='+c.edition+'&read=story#'+c.id);
       await checkExcerpt(c.name,c.edition);
+      const peers = games.filter(p=>p.book===c.book && p.edition===c.edition);
+      assert.equal(await sameEdition.innerText(),'只看 '+c.edition+' '+peers.length+' 位角色 ›');
+      assert.equal(await sameEdition.getAttribute('href'),'?work='+c.book+'&read=story&edition='+c.edition);
+      assert.equal(await page.locator('.same-work').getAttribute('href'),'?work='+c.book+'&read=story');
       if (['official_persona_ryoji','official_persona_akechi','official_dr_kyoko','official_dr_kaede'].includes(c.id)) {
         await shot('read-'+c.id.split('_').pop());
+      }
+      if (peers[0].id===c.id) {
+        // 從全系列跨到單一遊戲。結果只顯示這版角色，保持閱讀偏好且不自動展開劇透。
+        await page.goto(origin + '/roles/?work='+c.book+'&type=game&read=story#'+c.id);
+        await sameEdition.press('Enter');
+        await page.waitForSelector('.card');
+        assert.equal(new URL(page.url()).search,'?work='+c.book+'&type=game&read=story&edition='+c.edition);
+        assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),c.edition);
+        assert.equal(await page.locator('#world details[open]').count(),0);
+        assert.deepEqual(await page.locator('.card h2').allTextContents(),peers.map(p=>p.name));
+        if (c.edition==='DRV3') await shot('edition-DRV3');
+        await page.locator('.card').last().click();
+        await checkExcerpt(peers.at(-1).name,c.edition);
       }
     }
     console.log(width+'px 全部遊戲版角色直連、正文和年齡通過');
@@ -632,17 +838,18 @@ try {
       if (['夏油傑','釘崎野薔薇'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
-    const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯']]);
-    for (const [book,count] of [['aot',8],['csm',10],['knw',2]]) {
+    const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯'],['霍爾','流星'],['卡西法','流星'],['宮園薰','幼年就曾聽過']]);
+    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6]]) {
       const entries = list.filter(c=>c.book===book);
       assert.equal(entries.length,count);
       for (const c of entries) {
         await page.goto(origin+'/roles/?work='+book+'&type=anime&read=story#'+c.id);
         await checkExcerpt(c.name,c.title);
-        if (['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+        if (['szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
         await everything.click();
         await view(c.name);
         const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});
+        if (book==='tnk') assert.match(await page.locator('#story').innerText(),/十八歲/);
         assert.equal(await section.count(),Number(later.has(c.name)));
         if (later.has(c.name)) assert((await page.locator('#story').innerText()).includes(later.get(c.name)));
         await only.click();

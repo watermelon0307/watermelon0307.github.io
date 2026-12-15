@@ -1,0 +1,28 @@
+{
+  "name": "warmth-connect",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.ts",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 test/*.test.mjs",
+    "init": "node admin.ts init",
+    "backup": "node admin.ts backup",
+    "restore": "node admin.ts restore",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "ajv": "^8.20.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "playwright": "^1.62.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2"
+  }
+}
