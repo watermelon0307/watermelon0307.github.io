@@ -979,3 +979,13 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 | 貝琪 | /avatars/spy-becky.jpg | [第 6 集・6](https://spy-family.net/tvseries/assets/img/episodes/episode6_6.jpg) |
 | 尤利 | /avatars/spy-yuri.jpg | [第 8 集・6](https://spy-family.net/tvseries/assets/img/episodes/episode8_6.jpg) |
 | 費歐娜 | /avatars/spy-fiona.jpg | [第 21 集・1](https://spy-family.net/tvseries/assets/img/episodes/episode21_1.jpg) |
+
+## 動畫人物資料補充｜篇章與年齡
+
+生日僅記可核對的月日。年齡參照角色卡選定的時間，推算值保留依據。配音標示演出者，不提供聲音模型或錄音。
+
+- 《咒術迴戰》參照動畫官網[高專](https://jujutsukaisen.jp/character/)、[術師](https://jujutsukaisen.jp/character/category3.php)、[宿儺](https://jujutsukaisen.jp/character/category4.php)、[懷玉篇](https://jujutsukaisen.jp/character/category6.php)及[澀谷事變](https://jujutsukaisen.jp/character/shibuyajihen.php)配音表。按[第 25 話](https://jujutsukaisen.jp/episodes/25.php)記錄伏黑甚爾出場的年代。生日依[人物條目](https://zh.wikipedia.org/wiki/咒術迴戰角色列表)，出生年與時間參照[日文分篇資料](https://ja.wikipedia.org/wiki/呪術廻戦)。釘崎野薔薇生於 2002 年 8 月 7 日，[初到東京](https://jujutsukaisen.jp/episodes/03.php)在 2018 年 7 月的[少年院事件](https://jujutsukaisen.jp/episodes/04.php)之前，推算當時 15 歲。
+- 《進擊的巨人》依[第一季人物介紹](https://shingeki.tv/season1/character/)及[人物資料](https://ja.wikipedia.org/wiki/進撃の巨人の登場人物)列八人的日語配音、生日與 850 年身高。團長與分隊長的職位僅定位劇情時期。
+- 《鏈鋸人》參照[動畫官網](https://chainsawman.dog/tvseries/character/)與[蕾塞篇人物介紹](https://chainsawman.dog/movie_reze/character/)。早川秋是電次的三年前輩，指公安年資。兩位尚未核對配音的角色留空。
+- 《元氣少女緣結神》依[東京電視台角色介紹](https://www.tv-tokyo.co.jp/anime/kamisama/chara/)及[日文人物資料](https://ja.wikipedia.org/wiki/神様はじめました)核對三人的配音和瑞希的身分。外貌不作實齡依據。
+- 《殺戮的天使》核對官網的[丹尼](https://satsuriku.com/chara03.html)、[艾迪](https://satsuriku.com/chara04.html)、[凱西](https://satsuriku.com/chara05.html)、[葛雷](https://satsuriku.com/chara06.html)。[人物條目](https://zh.wikipedia.org/wiki/殺戮的天使)描述艾迪與瑞吉兒年齡相近，未據此填入相同歲數。

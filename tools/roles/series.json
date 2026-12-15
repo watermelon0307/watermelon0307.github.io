@@ -1,7 +1,24 @@
 {
   "jjk": {
     "ageNotes": {
+      "toji": "2006 年懷玉篇時已是伏黑惠的父親，出生年份未明",
+      "nobara": "初到東京時 15 歲，當年 8 月 7 日才滿 16 歲（依生日推算）",
       "sukuna": "約千年前的平安時代已在世，寄宿時無可核實的現齡"
+    },
+    "students": ["nobara"],
+    "portraitFocus": {"nobara":92},
+    "profiles": {
+      "gojo": {"birthday":"12-07", "cast":"中村悠一"},
+      "geto": {"cast":"櫻井孝宏"},
+      "yuji": {"birthday":"03-20", "cast":"榎木淳弥"},
+      "megumi": {"birthday":"12-22", "cast":"内田雄馬"},
+      "sukuna": {"cast":"諏訪部順一"},
+      "yuta": {"birthday":"03-07", "cast":"緒方恵美"},
+      "inumaki": {"birthday":"10-23", "cast":"内山昂輝"},
+      "nanami": {"birthday":"07-03", "cast":"津田健次郎"},
+      "nobara": {"birthday":"08-07", "cast":"瀬戸麻沙美"},
+      "maki": {"birthday":"01-20", "cast":"小松未可子"},
+      "toji": {"cast":"子安武人"}
     },
     "title": "咒術迴戰", "en": "Jujutsu Kaisen", "author": "芥見下下", "count": 11, "world": "weird",
     "nation": "日本", "homeStyle": "japanese",
@@ -9,7 +26,19 @@
   },
   "aot": {
     "ageNotes": {
+      "erwin": "850 年時任調查兵團第十三任團長，確切歲數未明",
+      "hange": "850 年時任調查兵團分隊長，確切歲數未明",
       "levi": "850 年時已超過 30 歲，確切歲數未明"
+    },
+    "profiles": {
+      "eren": {"birthday":"03-30", "height":"170 公分", "cast":"梶裕貴"},
+      "mikasa": {"birthday":"02-10", "height":"170 公分", "cast":"石川由依"},
+      "armin": {"birthday":"11-03", "height":"163 公分", "cast":"井上麻里奈"},
+      "levi": {"birthday":"12-25", "height":"160 公分", "cast":"神谷浩史"},
+      "erwin": {"birthday":"10-14", "height":"188 公分", "cast":"小野大輔"},
+      "hange": {"birthday":"09-05", "height":"170 公分", "cast":"朴璐美"},
+      "reiner": {"birthday":"08-01", "height":"185 公分", "cast":"細谷佳正"},
+      "annie": {"birthday":"03-22", "height":"153 公分", "cast":"嶋村侑"}
     },
     "title": "進擊的巨人", "en": "Attack on Titan", "author": "諫山創", "count": 8, "world": "doom",
     "images": "https://shingeki.tv/season1/story/img/{ep}/{ep}_cut_{no}.jpg",
@@ -18,11 +47,26 @@
   },
   "csm": {
     "ageNotes": {
+      "power": "血之魔人，惡魔與所寄宿身體的年齡都未確認",
+      "aki": "比電次早 3 年進入公安，確切年齡未明",
+      "makima": "特異課重組時已是四課的上司，實際年歲未明",
+      "reze": "在咖啡店打工的少女，蕾塞篇未註明確切歲數",
+      "angel": "人形惡魔，無法從外貌確定年齡",
       "kishibe": "第一部約 50 多歲",
       "yoshida": "第一部為高中生，確切歲數待核對",
       "asa": "第二部就讀第四東高中，確切歲數待核對"
     },
     "title": "鏈鋸人", "en": "Chainsaw Man", "author": "藤本樹", "count": 10, "world": "weird",
+    "profiles": {
+      "denji": {"cast":"戸谷菊之介"},
+      "power": {"cast":"ファイルーズあい"},
+      "aki": {"cast":"坂田将吾"},
+      "makima": {"cast":"楠木ともり"},
+      "reze": {"cast":"上田麗奈"},
+      "kobeni": {"cast":"高橋花林"},
+      "angel": {"cast":"内田真礼"},
+      "kishibe": {"cast":"津田健次郎"}
+    },
     "homeStyle": "japanese", "dialogues": true,
     "images": "https://chainsawman.dog/tvseries/episodes/img/{ep}_{number}.jpg",
     "sources": {"film": "https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg"},
@@ -37,10 +81,16 @@
   },
   "kami": {
     "ageNotes": {
+      "mizuki": "以少年外貌現身的白蛇神使，實際年歲未明",
       "tomoe": "已有逾 500 年的經歷，確切歲數待核對",
       "nanami": "高中二年級，確切歲數待核對"
     },
     "title": "元氣少女緣結神",
+    "profiles": {
+      "tomoe": {"cast":"立花慎之介"},
+      "nanami": {"cast":"三森すずこ"},
+      "mizuki": {"cast":"岡本信彦"}
+    },
     "en": "Kamisama Kiss",
     "author": "鈴木JULIETTA",
     "count": 3,
@@ -260,6 +310,10 @@
   },
   "aod": {
     "ageNotes": {
+      "danny": "曾為瑞吉兒看診的成年醫師，官網未列出生年份",
+      "eddie": "地下四樓的少年，與 13 歲的瑞吉兒年紀相近，確切歲數未明",
+      "cathy": "地下三樓的成年女看守，出生年份未明",
+      "gray": "地下二樓的年長神父，生日與歲數均未確認",
       "zack": "約 20 歲，實際歲數不明"
     },
     "title": "殺戮的天使", "en": "Angels of Death", "author": "真田まこと",

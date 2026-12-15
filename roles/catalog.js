@@ -180,9 +180,17 @@ function story(section, current) {
   const out = document.createDocumentFragment();
   const people = new Map();
   let inRelations = false;
-  for (const line of section.split('\n').slice(1)) {
+  let inProfile = true;
+  for (let line of section.split('\n').slice(1)) {
     if (!line.trim() || line.startsWith('![') || line === '---') continue;
-    if (line.startsWith('### ')) inRelations = line === '### 人物關係';
+    if (line.startsWith('### ')) {
+      inProfile = false;
+      inRelations = line === '### 人物關係';
+    }
+    // 設定集單獨閱讀時保留年齡。圖鑑頂部已顯示，只去掉檔案列中完全相同的一欄。
+    if (inProfile && current.ageText && line.includes(' · ')) {
+      line = line.split(' · ').filter(field => field !== current.ageText).join(' · ');
+    }
     const match = inRelations && line.match(/^- \*\*([^*]+)\*\*（([^）]+)）/);
     const person = match && groups.get(current.title).find(c => c.book === current.book && c.name === match[1] && c.id !== current.id);
     if (person && !people.has(person.id)) {

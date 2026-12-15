@@ -258,6 +258,12 @@ try {
       ['official_sngx_wuxin','無心','5 歲成為質子，依十二年之約推算，第一季末約 17 歲'],
       ['official_hsl_shio','神戶鹽','8 歲'],
       ['official_dn_light','夜神月','18 歲（動畫第 15 話推算）'],
+      ['official_jjk_nobara','釘崎野薔薇','初到東京時 15 歲，當年 8 月 7 日才滿 16 歲（依生日推算）'],
+      ['official_jjk_toji','伏黑甚爾','2006 年懷玉篇時已是伏黑惠的父親，出生年份未明'],
+      ['official_aot_hange','漢吉','850 年時任調查兵團分隊長，確切歲數未明'],
+      ['official_csm_aki','早川秋','比電次早 3 年進入公安，確切年齡未明'],
+      ['official_kami_mizuki','瑞希','以少年外貌現身的白蛇神使，實際年歲未明'],
+      ['official_aod_eddie','艾迪','地下四樓的少年，與 13 歲的瑞吉兒年紀相近，確切歲數未明'],
       ['official_yiren_baobao','馮寶寶','外貌約 18 歲，實際歲數不明'],
       ['official_baiyao_moya','磨牙','小說出場描寫約 6 至 7 歲，動畫本篇歲數待核對'],
       ['official_vein','Vein','約 25 歲'],
@@ -266,10 +272,17 @@ try {
       await page.goto(origin + '/roles/#' + id);
       await view(name,id === 'official_daki');
       assert.equal(await page.locator('#bio .age').innerText(),'年齡　' + age);
+      const profile = (await page.locator('#story').innerText()).split('故事背景')[0];
+      assert(!profile.split(/[\n·]/).some(field => field.trim() === age), name + ' 年齡重複');
+      if (name === '漢吉') assert.match(profile, /分隊長[\s\S]*生日 9 月 5 日 · 身高 170 公分 · 日語配音 朴璐美/);
+      if (name === '釘崎野薔薇') assert.match(profile, /一年級生[\s\S]*生日 8 月 7 日 · 日語配音 瀬戸麻沙美/);
+      if (name === '早川秋') assert.match(profile, /電次的前輩[\s\S]*日語配音 坂田将吾/);
       if (name === '陳星') await shot('age');
       if (name === '無限') await shot('wuxian');
       if (name === '無心') await shot('estimate');
       if (name === '夜神月') await shot('period');
+      if (name === '早川秋') await shot('aki');
+      if (name === '釘崎野薔薇') await shot('nobara');
       await page.locator('#back').click();
     }
     const guard = page.locator('#guard');

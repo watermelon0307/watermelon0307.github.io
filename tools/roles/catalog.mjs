@@ -7,6 +7,12 @@ const read = path => readFileSync(new URL(path, root), 'utf8');
 const packs = JSON.parse(read('tools/roles/series.json'));
 const encoded = read('index.app.js').match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
 const db = JSON.parse(Buffer.from(encoded, 'base64'));
+// 檢查尚未上架的角色，避免舊稿在下次匯出時重新進入圖鑑。
+const shortStory = /(?:日常|二創|原創|原创)短篇|｜二創故事/;
+for (const card of db.filter(c => c.fan && c.library)) {
+  assert(!card.showcase?.chapter, card.name + ' 角色卡仍含短篇');
+  assert.doesNotMatch(JSON.stringify(card), shortStory, card.name);
+}
 // 這兩部原有作品的正文僅限已選定的簡介。歲數沿用公開索引的年齡欄，其他設定不匯出。
 const briefs = {
   kny: { title: '鬼滅之刃', brief: true },
@@ -17,6 +23,7 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
   const { title, brief } = pack;
   assert(/^[a-z0-9_-]+$/.test(book));
   const md = read('docs/characters-' + book + '.md');
+  assert.doesNotMatch(md, shortStory, title);
   const sections = md.split(/^## /m).slice(1);
   assert(sections.length > 0, title);
   for (const section of sections) {
@@ -24,8 +31,6 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     const matches = db.filter(c => c.library && c.fan && c.source?.work === title && c.name === name);
     assert.equal(matches.length, 1, title + name);
     const [card] = matches;
-    assert(!card.showcase?.chapter && !card.data.systemExtra?.includes('日常短篇'), name + ' 角色卡仍含短篇');
-    assert.doesNotMatch(section, /^### (?:日常短篇|二創短篇|〈.*〉｜二創故事)/m, name);
     if (pack.dialogues) {
       assert.equal(card.showcase.dialogue.length, 3, name);
       assert(section.includes('### 對話示例（二創）'), name);

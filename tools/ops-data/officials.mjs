@@ -28,6 +28,7 @@ const out = {
     return {
       ...pick(c, ['id', 'name', 'avatar', 'cat', 'nation', 'library', 'fan', 'fanNote']),
       ...pick(d, ['tagline', 'relation', 'gender', 'age', 'occupation', 'persona', 'opening']),
+      ...pick(c.showcase, ['ageNote']),
       voice: d.voice ? pick(d.voice, ['provider', 'voiceId', 'model', 'language']) : null,
     };
   }),
