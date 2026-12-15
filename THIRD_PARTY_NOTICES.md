@@ -800,3 +800,17 @@ R·C 原作，好傳動畫製作。[嗶哩嗶哩第一季](https://www.bilibili.
 |---|---|---|
 | 楊敬華 | /avatars/lingqi-jinghua.jpg | [TheTVDB 收錄第二季第 11 集截圖](https://artworks.thetvdb.com/banners/episodes/321503/6605750.jpg) |
 | 端木熙 | /avatars/lingqi-duanmu.jpg | [TheTVDB 收錄第二季第 10 集截圖](https://artworks.thetvdb.com/banners/episodes/321503/6584139.jpg) |
+
+## 《天寶伏妖錄》孔鴻俊、李景瓏、莫日根、陸許、裘永思角色頭像
+
+非天夜翔原作，玄機科技製作。參考嗶哩嗶哩[第一季](https://www.bilibili.com/bangumi/media/md4314842)、[第二季](https://www.bilibili.com/bangumi/media/md28230721)簡介、[配音與分集](https://api.bilibili.com/pgc/view/web/season?season_id=26232)、[第二季人物資料](https://api.bgm.tv/v0/subjects/320217/characters)、[動畫配音表](https://zh.moegirl.org.cn/天宝伏妖录)和[動畫人物造型](https://bgm.tv/subject/269552/characters)。另核對角色介紹[〈曜金宮少主〉](https://www.bilibili.com/bangumi/play/ep330829)、[〈驅魔司長史〉](https://www.bilibili.com/bangumi/play/ep330967)、[〈白晝的守護者〉](https://www.bilibili.com/bangumi/play/ep330267)、[〈風度翩翩佳公子〉](https://www.bilibili.com/bangumi/play/ep329963)。
+
+五張 JPG 分別來自[孔鴻俊](https://www.bilibili.com/bangumi/play/ep402560)、[李景瓏](https://www.bilibili.com/bangumi/play/ep413507)、[莫日根](https://www.bilibili.com/bangumi/play/ep334055)、[陸許](https://www.bilibili.com/bangumi/play/ep409998)、[裘永思](https://www.bilibili.com/bangumi/play/ep334331)所在集數的分集封面。保留片名及原圖，以 CSS 對準人臉。圖片權利歸原權利人，不適用專案授權，公開再散布許可未核實。
+
+| 角色 | 檔案 | 分集封面 |
+|---|---|---|
+| 孔鴻俊 | /avatars/tianbao-hongjun.jpg | [B 站動畫第二季第 4 集](https://i0.hdslb.com/bfs/archive/19177e8bbdfaedcbab1ed0f6915f22532f7090a1.jpg) |
+| 李景瓏 | /avatars/tianbao-jinglong.jpg | [B 站動畫第二季第 12 集](https://i0.hdslb.com/bfs/archive/ba5b7ea3f45f63d6ae5d976f67eb045435566a0d.jpg) |
+| 莫日根 | /avatars/tianbao-morigen.jpg | [B 站動畫第一季第 7 集](https://i0.hdslb.com/bfs/archive/51fee378f195aaa993ba335a79959b21263363c3.jpg) |
+| 陸許 | /avatars/tianbao-luxu.jpg | [B 站動畫第二季第 10 集](https://i0.hdslb.com/bfs/archive/a6678503ec51d8afe373a25c6a9fb9817a61699f.jpg) |
+| 裘永思 | /avatars/tianbao-yongsi.jpg | [B 站動畫第一季第 8 集](https://i0.hdslb.com/bfs/archive/838ef78f9713ed003c1ea7d58eef7c4ec4124c92.jpg) |

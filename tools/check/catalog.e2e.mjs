@@ -88,21 +88,23 @@ try {
     await page.locator('.card').click();
     await view('三鷹朝');
     assert.equal(await page.locator('#bio img').count(),0);
-    for (const [book, id] of [['kny','official_tanjiro'],['blackbutler','official_ciel'],['lingqi','official_lingqi_jinghua']]) {
+    const samples = new Map([['kny','official_tanjiro'],['blackbutler','official_ciel'],['lingqi','official_lingqi_jinghua']]);
+    samples.set(list[0].book, list[0].id);
+    for (const [book, id] of samples) {
       const group = list.filter(c => c.book === book);
       const profile = group.find(c => c.id === id);
       await page.goto(origin + '/roles/#' + id);
       await view(profile.name, Boolean(profile.brief));
-      await page.waitForFunction(() => document.querySelector('#bio img')?.naturalWidth > 0);
+      if (profile.avatar) await page.waitForFunction(() => document.querySelector('#bio img')?.naturalWidth > 0);
       if (book === 'lingqi') await shot('jinghua');
       await page.getByRole('link', {name:'查看同作 ' + group.length + ' 位角色 ›'}).click();
       await page.waitForSelector('a[href="#' + id + '"]');
       assert.equal(new URL(page.url()).searchParams.get('work'),book);
       assert.deepEqual(await page.locator('.card h2').allTextContents(),group.map(c => c.name));
       assert(await page.locator('#more').isHidden());
-      if (book === 'lingqi') {
-        await page.evaluate(() => Promise.all(Array.from(document.querySelectorAll('.card img'), i => i.decode())));
-        await shot('lingqi');
+      if (book === 'lingqi' || book === list[0].book) {
+        await page.evaluate(() => Promise.all(Array.from(document.querySelectorAll('.card img'), i => { i.loading='eager'; return i.decode(); })));
+        await shot(book);
       }
       await page.locator('#reset').click();
       assert.equal(await page.locator('.series').count(),works.size);

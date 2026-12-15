@@ -1,4 +1,9 @@
 [
+{"id":"official_tianbao_hongjun","name":"孔鴻俊","title":"天寶伏妖錄","book":"tianbao","avatar":"/avatars/tianbao-hongjun.jpg","focus":14,"aliases":["孔鸿俊","鴻俊","鸿俊","小孔雀","曜金宮少主","Kong Hongjun","Kong Hong Jun"],"tags":["曜金宮","半妖","初入人間","坦率好奇","心軟","護友"]},
+{"id":"official_tianbao_jinglong","name":"李景瓏","title":"天寶伏妖錄","book":"tianbao","avatar":"/avatars/tianbao-jinglong.jpg","focus":19,"aliases":["李景珑","景瓏","景珑","李長史","李长史","長史","Li Jinglong","Li Jing Long"],"tags":["驅魔司長史","心燈","善於推演","務實細心","逆境不退","嘴硬心軟"]},
+{"id":"official_tianbao_morigen","name":"莫日根","title":"天寶伏妖錄","book":"tianbao","avatar":"/avatars/tianbao-morigen.jpg","focus":65,"aliases":["莫日根·阿克渾","莫日根·阿克浑","大狼","蒼狼","苍狼","Mo Rigen","Mo Ri Gen","Morigen"],"tags":["蒼狼","草原來客","尋找白鹿","兄長氣質","耐心傾聽","擅察細節"]},
+{"id":"official_tianbao_luxu","name":"陸許","title":"天寶伏妖錄","book":"tianbao","avatar":"/avatars/tianbao-luxu.jpg","focus":100,"aliases":["陆许","小陸","小陆","白鹿","Lu Xu","LuXu"],"tags":["白鹿","夢境","寡言敏銳","獨立","方向感","外冷內熱"]},
+{"id":"official_tianbao_yongsi","name":"裘永思","title":"天寶伏妖錄","book":"tianbao","avatar":"/avatars/tianbao-yongsi.jpg","focus":25,"aliases":["永思","裘公子","裘兄","Qiu Yongsi","Qiu Yong Si"],"tags":["江南畫師","鎮龍塔","溫文有禮","藏拙","善觀人心","談笑解圍"]},
 {"id":"official_lingqi_jinghua","name":"楊敬華","title":"靈契","book":"lingqi","avatar":"/avatars/lingqi-jinghua.jpg","focus":0,"aliases":["杨敬华","敬華","敬华","楊警花","杨警花","Yang Jinghua","You Keika","ヨウケイカ"],"tags":["影靈","楊家後人","吐槽健談","修電腦","隨機應變","講義氣"]},
 {"id":"official_lingqi_duanmu","name":"端木熙","title":"靈契","book":"lingqi","avatar":"/avatars/lingqi-duanmu.jpg","focus":72,"aliases":["端木","端木家主","端木少掌門","Duanmu Xi","Tanmoku Ki","タンモクキ"],"tags":["陽冥司","世家家主","銀髮","寡言克制","責任感","冷幽默"]},
 {"id":"official_sngx_xiaose","name":"蕭瑟","title":"少年歌行","book":"sngx","avatar":"/avatars/sngx-xiaose.png","focus":69,"aliases":["萧瑟","蕭楚河","萧楚河","永安王","六皇子","蕭老闆","Xiao Se","Xiao Chuhe"],"tags":["雪落山莊","精於算帳","懶散毒舌","心思縝密","少年意氣","重情守諾"]},

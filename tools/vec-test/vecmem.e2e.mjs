@@ -237,6 +237,11 @@ async function run(BR) {
     await openWork('靈契');
     await shot(p,'works-lingqi');
     await hf.getByRole('button',{ name:'‹ 全部作品' }).click();
+    if (titles.has(latest) && latest !== '靈契') {
+      await openWork(latest);
+      await shot(p,'works-newest');
+      await hf.getByRole('button',{ name:'‹ 全部作品' }).click();
+    }
     await openWork('非人哉');
     await shot(p,'works-feiren');
     await inp.fill('哪吒');

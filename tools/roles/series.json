@@ -1295,5 +1295,57 @@
       "duanmu": 72
     },
     "imageCredit": "故事以動畫第一季結束時為界，頭像取自 TheTVDB 收錄的第二季第 10、11 集截圖，保留原圖角落字樣"
+  },
+  "tianbao": {
+    "labels": {
+      "b004": "B 站動畫第二季第 4 集",
+      "b012": "B 站動畫第二季第 12 集",
+      "a007": "B 站動畫第一季第 7 集",
+      "b010": "B 站動畫第二季第 10 集",
+      "a008": "B 站動畫第一季第 8 集"
+    },
+    "profiles": {
+      "hongjun": {
+        "zhCast": "陳錦聞"
+      },
+      "jinglong": {
+        "zhCast": "邊江"
+      },
+      "morigen": {
+        "zhCast": "凌飛"
+      },
+      "luxu": {
+        "zhCast": "蘇尚卿"
+      },
+      "yongsi": {
+        "zhCast": "盧力峰"
+      }
+    },
+    "sources": {
+      "b004": "https://i0.hdslb.com/bfs/archive/19177e8bbdfaedcbab1ed0f6915f22532f7090a1.jpg",
+      "b012": "https://i0.hdslb.com/bfs/archive/ba5b7ea3f45f63d6ae5d976f67eb045435566a0d.jpg",
+      "a007": "https://i0.hdslb.com/bfs/archive/51fee378f195aaa993ba335a79959b21263363c3.jpg",
+      "b010": "https://i0.hdslb.com/bfs/archive/a6678503ec51d8afe373a25c6a9fb9817a61699f.jpg",
+      "a008": "https://i0.hdslb.com/bfs/archive/838ef78f9713ed003c1ea7d58eef7c4ec4124c92.jpg"
+    },
+    "count": 5,
+    "chapters": true,
+    "students": [
+      "hongjun",
+      "luxu"
+    ],
+    "title": "天寶伏妖錄",
+    "en": "Legend of Exorcism",
+    "author": "非天夜翔",
+    "world": "ancient",
+    "category": "fantasy",
+    "portraitFocus": {
+      "hongjun": 14,
+      "jinglong": 19,
+      "morigen": 65,
+      "luxu": 100,
+      "yongsi": 25
+    },
+    "imageCredit": "配音依動畫版署名，頭像採嗶哩嗶哩動畫前兩季的分集畫面，原圖保留片名。五篇短篇共用一間虛構的涼州紙鋪"
   }
 }
