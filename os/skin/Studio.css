@@ -39,6 +39,14 @@ html.wk #sdroot .wos-xtab { color: var(--wk-ink-2) !important; background: var(-
 /* Keep the selection tick and press motion. Repainting the backgrounds,
    text and shadows of every swatch on each intermediate color is costly. */
 #sdroot:has(#sdtone) button:not(.scr *) { transition-property: transform, opacity !important; }
+/* The raised sheet has a solid background and fully covers the phones.
+   Keep the carousel's snap targets in layout. Hide their contents only at
+   the end of the slide, and show them as soon as the sheet starts down. */
+#sdsheet[data-expanded="true"] { -webkit-backdrop-filter: none; backdrop-filter: none; }
+#sdpv[data-covered="true"] { visibility: hidden !important; pointer-events: none; transition: visibility .34s; }
+@supports (transition-behavior: allow-discrete) {
+  #sdpv[data-covered="true"] .pvf { content-visibility: hidden; transition: content-visibility .34s allow-discrete !important; }
+}
 #sdroot .tone-pv { content-visibility: auto; }
 #sdroot .scr { content-visibility: auto; contain-intrinsic-size: 390px 844px; }
 #sdroot .tone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; }

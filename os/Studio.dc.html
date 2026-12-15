@@ -74,7 +74,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     <span style="height: 24px; padding: 0 9px; border-radius: 12px; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; background: {{ct.bg}}; color: {{ct.c}}">對比 {{ct.v}} · {{ct.lv}}</span>
   </div>
 
-  <div id="sdpv" class="ns" sc-camel-on-scroll="{{onPv}}" style="position: absolute; left: 0; right: 0; top: 142px; height: 352px; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 105px; box-sizing: border-box; visibility: {{tl.pvVis}}">
+  <div id="sdpv" class="ns" data-covered="{{tl.covered}}" sc-camel-on-scroll="{{onPv}}" style="position: absolute; left: 0; right: 0; top: 142px; height: 352px; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 105px; box-sizing: border-box; visibility: {{tl.pvVis}}">
     <sc-for list="{{slides}}" as="sl" hint-placeholder-count="4">
       <div style="flex: none; width: 180px; display: flex; flex-direction: column; align-items: center; gap: 8px; scroll-snap-align: center">
         <button sc-camel-on-click="{{sl.tap}}" aria-label="放大預覽 {{sl.n}}" class="pvf" style="transform: scale({{sl.s}}); opacity: {{sl.op}}; transition: transform .4s cubic-bezier(.2,.9,.2,1), opacity .4s">
@@ -217,8 +217,8 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     </sc-for>
   </div>
 
-  <div id="sdsheet" class="gls" style="position: absolute; left: 0; right: 0; top: {{tl.top}}px; bottom: 0; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; background: {{tl.bg}}; transition: top .34s cubic-bezier(.2,.8,.2,1)">
-    <button type="button" sc-camel-on-click="{{tl.toggle}}" aria-label="{{tl.grabLbl}}" style="flex: none; height: 16px; margin: 0 auto -8px; width: 120px; display: {{tl.grabDisp}}; align-items: center; justify-content: center"><span aria-hidden="true" style="width: 40px; height: 4px; border-radius: 2px; background: var(--wk-ink-3); opacity: .45"></span></button>
+  <div id="sdsheet" class="gls" data-expanded="{{tl.covered}}" style="position: absolute; left: 0; right: 0; top: {{tl.top}}px; bottom: 0; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; background: {{tl.bg}}; transition: top .34s cubic-bezier(.2,.8,.2,1)">
+    <button type="button" sc-camel-on-click="{{tl.toggle}}" aria-label="{{tl.grabLbl}}" style="position: relative; z-index: 1; flex: none; height: 24px; margin: 0 auto -12px; width: 120px; display: {{tl.grabDisp}}; align-items: center; justify-content: center"><span aria-hidden="true" style="width: 40px; height: 4px; border-radius: 2px; background: var(--wk-ink-3); opacity: .45"></span></button>
     <div class="ns wk-cap-soft" data-wk-capsule="st-tabs" style="flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 12px 14px 8px">
       <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
         <button sc-camel-on-click="{{t.go}}" aria-pressed="{{t.on}}" style="flex: none; height: 32px; padding: 0 12px; border-radius: 16px; display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; background: {{t.bg}}; color: {{t.c}}; box-shadow: inset 0 0 0 1px {{t.ring}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{t.icon}}"></path></svg>{{t.n}}</button>
@@ -1281,7 +1281,7 @@ class Component extends DCLogic {
     this._onTone = (e) => {
       if (this._sendingTone || (e && e.key && e.key !== 'warmth.ui.tone')) return;
       const k = this.curTone();
-      if (this._toneFrame && this._pickedTone === k) return;
+      if ((this._toneFrame || this._toneTask) && this._pickedTone === k) return;
       this.cancelToneFrame();
       this.showTone(k);
     };
@@ -1431,7 +1431,8 @@ class Component extends DCLogic {
   }
   cancelToneFrame() {
     if (this._toneFrame) cancelAnimationFrame(this._toneFrame);
-    this._toneFrame = 0;
+    clearTimeout(this._toneTask);
+    this._toneFrame = this._toneTask = 0;
   }
   pickTone(k) {
     const x = this.TONES.find((r) => r[0] === k);
@@ -1451,19 +1452,26 @@ class Component extends DCLogic {
       this.toastMsg(this.tr('tone.unsaved','配色未保存，請檢查儲存空間'));
       return;
     }
-    // Let bridge.js apply immediately. Avoid rendering the entire editor for
-    // each storage event, selection change and toast in the same frame.
-    this._sendingTone = true;
-    try { window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone' })); }
-    catch (e) { /* 舊瀏覽器 */ } finally { this._sendingTone = false; }
+    // Set the focus target before invalidating inherited colour and type.
+    // Setting tabIndex afterwards forces a synchronous style pass.
     this.showTone(k);
     this._pickedTone = k;
-    if (this._toneFrame) return;
+    if (this._toneFrame || this._toneTask) return;
+    // Storage already notifies the other documents. In this one, let the
+    // radio and focus ring paint before restyling every preview. Multiple
+    // choices in the same frame share one notification of the final value.
     this._toneFrame = requestAnimationFrame(() => {
       this._toneFrame = 0;
-      const key = this.curTone(), current = this.TONES.find((r) => r[0] === key);
-      if (!current) return;
-      window.WOS.toast(this.tr('tone.done', '已換成「{n}」').replace('{n}', this.tr('tone.' + key, current[1])), 1500);
+      this._toneTask = setTimeout(() => {
+        this._toneTask = 0;
+        const key = this.curTone();
+        if (key !== this._pickedTone) return; // another tab has won
+        this._sendingTone = true;
+        try { window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone' })); }
+        catch (e) { /* 舊瀏覽器 */ } finally { this._sendingTone = false; }
+        const current = this.TONES.find((r) => r[0] === key);
+        if (current) window.WOS.toast(this.tr('tone.done', '已換成「{n}」').replace('{n}', this.tr('tone.' + key, current[1])), 1500);
+      }, 0);
     });
   }
   // 卡片預覽的顏色：直接從已載入的樣式表（kit.css 的 html.wk／.wk-night／深夜，bridge.js 的 TONE_CSS）抄那個色調的 --wk-* 變數，
@@ -2411,7 +2419,7 @@ class Component extends DCLogic {
       // 圖示／鍵盤分頁：頂部的復原與套用是對裡面那個工具說的（圖示＝套用到主畫面；鍵盤＝把預覽中的皮膚設成全域）
       undo: () => (toolK ? this.toolCall(toolK, 'undo') : this.undo()), undoOp: (toolK ? toolSt.undo : s.hist.length) ? 1 : 0.35,
       apply: () => (toolK ? this.toolCall(toolK, 'apply') : this.apply()), applyTxt: (toolK ? !toolSt.dirty : JSON.stringify(t) === s.applied) ? '已套用' : '套用',
-      tl: { top: toolK || s.sheetUp ? 112 : 498, pvVis: toolK ? 'hidden' : 'visible', onPanel: (e) => this.onPanel(e), toggle: () => this.toggleSheet(),
+      tl: { top: toolK || s.sheetUp ? 112 : 498, pvVis: toolK ? 'hidden' : 'visible', covered: s.sheetUp && !toolK ? 'true' : 'false', onPanel: (e) => this.onPanel(e), toggle: () => this.toggleSheet(),
         grabDisp: toolK ? 'none' : 'flex', bg: s.sheetUp && !toolK ? 'var(--wk-surface-solid, var(--wk-glass))' : 'var(--wk-glass)', grabLbl: s.sheetUp ? '收起設定、看預覽' : '展開設定', disp: toolK ? 'block' : 'none', panelDisp: toolK ? 'none' : 'block',
         icLoad: !!(s.toolIc || toolK === 'icons'), icDisp: toolK === 'icons' ? 'block' : 'none', kbLoad: !!(s.toolKb || toolK === 'keyboard'), kbDisp: toolK === 'keyboard' ? 'block' : 'none' },
       goIcons: () => this.openLink({ mode: 'quick', tab: 'icon' }),

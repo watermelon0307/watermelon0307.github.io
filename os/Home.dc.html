@@ -4208,28 +4208,45 @@ class Component extends DCLogic {
    改成「有動靜才動」：剛回到主畫面、被點、從背景回來後動 12 秒（約三輪），之後定格——
    星星在其中一顆最亮的那一刻一起停（彼此錯開的節奏保留），信封晃回原本的角度才停，不會半路卡住；再碰一下就接著動。減少動態的既有行為不變。 */
 (function () {
-  var AMB = 12000, until = 0, T = 0, T2 = 0;
+  var AMB = 12000, until = 0, T = 0, T2 = 0, away = false;
+  function hidden() {
+    var cls = document.documentElement.classList;
+    return away || document.hidden || cls.contains('wos-covered') || cls.contains('wos-parked');
+  }
+  function stop() {
+    clearTimeout(T); clearTimeout(T2);
+    T = T2 = until = 0;
+  }
   var all = function (sel, f) { var l = document.querySelectorAll(sel); for (var i = 0; i < l.length; i++) f(l[i]); };
   var pause = function (e) { e.style.animationPlayState = 'paused'; };
   function wake() {
+    stop();
+    if (hidden()) return;
     until = Date.now() + AMB;
-    clearTimeout(T); clearTimeout(T2);
     all('.tw,.bob', function (e) { if (e.style.animationPlayState) e.style.animationPlayState = ''; });
     T = setTimeout(settle, AMB);
   }
   // 三顆星一起「定格」（彼此錯開的節奏保留下來，再動時接著閃），挑第一顆剛好最亮的那一刻
   function settle() {
+    T = 0;
+    // getAnimations() forces style resolution even on a covered desktop.
+    if (hidden()) return;
     var t = document.querySelector('.tw'), a = t && t.getAnimations ? t.getAnimations()[0] : null, wait = 0;
     if (a && a.currentTime != null) wait = ((1700 - a.currentTime % 3400) + 3400) % 3400;
-    T2 = setTimeout(function () { if (Date.now() >= until) all('.tw', pause); }, wait);
+    T2 = setTimeout(function () { T2 = 0; if (!hidden() && Date.now() >= until) all('.tw', pause); }, wait);
   }
   document.addEventListener('animationiteration', function (ev) {   // 信封晃完這一輪（回到原本的角度）才停
-    if (ev.animationName === 'bob' && Date.now() >= until && ev.target && ev.target.style) pause(ev.target);
+    if (ev.animationName === 'bob' && !hidden() && Date.now() >= until && ev.target && ev.target.style) pause(ev.target);
   }, true);
   document.addEventListener('pointerdown', wake, true);
   document.addEventListener('wos:shown', wake);
   document.addEventListener('wos:uncovered', wake);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
+  document.addEventListener('wos:covered', stop);
+  document.addEventListener('wos:hidden', stop);
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('pagehide', function () { away = true; stop(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) { away = false; wake(); } });
+  window.addEventListener('wos:discard', function () { away = true; stop(); });
   wake();
 })();
 </script>

@@ -1,0 +1,2611 @@
+{
+  "baseline": "fe9f6a4b6c82b68ca3785a3f966d9eca3e692e94",
+  "browser": "Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)",
+  "widths": [
+    390,
+    820,
+    1365
+  ],
+  "case": "THEME_INPUT=1 node tools/perf-test/desktop-themes.e2e.mjs",
+  "notes": [
+    "Same scripts run against both trees in alternating order, each in a clean loopback headless Chromium profile while a second browser runs a separate longevity check. No CPU emulation. Service workers blocked.",
+    "18 choices per width. programmaticRaf is the interval to the first requestAnimationFrame after click() on the button. It is not a trusted interaction.",
+    "event is Chromium Event Timing click duration, rounded to 8 ms with a 16 ms threshold. Unreported entries remain null. Not field INP.",
+    "delay measures capture - event timestamp. twoFrames marks a second frame callback. propagated checks the first frame when Studio, shell and Home all have the saved theme attribute. afterSwitchFrame records one more frame callback. These are not physical display measurements.",
+    "All intervals in ms. Percentiles are nearest rank of non-null observations."
+  ],
+  "base": {
+    "total": {
+      "event": {
+        "n": 107,
+        "missing": 1,
+        "p50": 160,
+        "p95": 296,
+        "p99": 344,
+        "max": 424,
+        "above100": 98
+      },
+      "delay": {
+        "n": 108,
+        "missing": 0,
+        "p50": 14.9,
+        "p95": 46.2,
+        "p99": 89.3,
+        "max": 102.6,
+        "above100": 1
+      },
+      "twoFrames": {
+        "n": 108,
+        "missing": 0,
+        "p50": 86.5,
+        "p95": 201.5,
+        "p99": 260.7,
+        "max": 346.5,
+        "above100": 41
+      },
+      "propagated": {
+        "n": 108,
+        "missing": 0,
+        "p50": 139.2,
+        "p95": 308.8,
+        "p99": 402.8,
+        "max": 448.5,
+        "above300": 7
+      },
+      "afterSwitchFrame": {
+        "n": 108,
+        "missing": 0,
+        "p50": 193.1,
+        "p95": 365.9,
+        "p99": 456.9,
+        "max": 522.1,
+        "above300": 19
+      },
+      "programmaticRaf": {
+        "n": 108,
+        "missing": 0,
+        "p50": 8.3,
+        "p95": 113,
+        "p99": 150.8,
+        "max": 159.4,
+        "above100": 7
+      }
+    },
+    "byWidth": {
+      "390": {
+        "event": {
+          "n": 35,
+          "missing": 1,
+          "p50": 120,
+          "p95": 224,
+          "p99": 264,
+          "max": 264,
+          "above100": 26
+        },
+        "delay": {
+          "n": 36,
+          "missing": 0,
+          "p50": 15.1,
+          "p95": 39.6,
+          "p99": 40.4,
+          "max": 40.4,
+          "above100": 0
+        },
+        "twoFrames": {
+          "n": 36,
+          "missing": 0,
+          "p50": 83.5,
+          "p95": 182.4,
+          "p99": 187.4,
+          "max": 187.4,
+          "above100": 11
+        },
+        "propagated": {
+          "n": 36,
+          "missing": 0,
+          "p50": 131.9,
+          "p95": 309.3,
+          "p99": 357.9,
+          "max": 357.9,
+          "above300": 4
+        },
+        "afterSwitchFrame": {
+          "n": 36,
+          "missing": 0,
+          "p50": 170.5,
+          "p95": 367.8,
+          "p99": 399.8,
+          "max": 399.8,
+          "above300": 6
+        },
+        "programmaticRaf": {
+          "n": 36,
+          "missing": 0,
+          "p50": 6.2,
+          "p95": 124.3,
+          "p99": 150.8,
+          "max": 150.8,
+          "above100": 3
+        }
+      },
+      "820": {
+        "event": {
+          "n": 36,
+          "missing": 0,
+          "p50": 176,
+          "p95": 312,
+          "p99": 344,
+          "max": 344,
+          "above100": 36
+        },
+        "delay": {
+          "n": 36,
+          "missing": 0,
+          "p50": 12.9,
+          "p95": 50.2,
+          "p99": 89.3,
+          "max": 89.3,
+          "above100": 0
+        },
+        "twoFrames": {
+          "n": 36,
+          "missing": 0,
+          "p50": 80.6,
+          "p95": 219.3,
+          "p99": 260.7,
+          "max": 260.7,
+          "above100": 15
+        },
+        "propagated": {
+          "n": 36,
+          "missing": 0,
+          "p50": 131.3,
+          "p95": 286.3,
+          "p99": 396.8,
+          "max": 396.8,
+          "above300": 1
+        },
+        "afterSwitchFrame": {
+          "n": 36,
+          "missing": 0,
+          "p50": 207.4,
+          "p95": 361.3,
+          "p99": 452.6,
+          "max": 452.6,
+          "above300": 4
+        },
+        "programmaticRaf": {
+          "n": 36,
+          "missing": 0,
+          "p50": 12.4,
+          "p95": 113,
+          "p99": 114.2,
+          "max": 114.2,
+          "above100": 2
+        }
+      },
+      "1365": {
+        "event": {
+          "n": 36,
+          "missing": 0,
+          "p50": 160,
+          "p95": 344,
+          "p99": 424,
+          "max": 424,
+          "above100": 36
+        },
+        "delay": {
+          "n": 36,
+          "missing": 0,
+          "p50": 16.1,
+          "p95": 72.1,
+          "p99": 102.6,
+          "max": 102.6,
+          "above100": 1
+        },
+        "twoFrames": {
+          "n": 36,
+          "missing": 0,
+          "p50": 93.3,
+          "p95": 231.5,
+          "p99": 346.5,
+          "max": 346.5,
+          "above100": 15
+        },
+        "propagated": {
+          "n": 36,
+          "missing": 0,
+          "p50": 145.4,
+          "p95": 402.8,
+          "p99": 448.5,
+          "max": 448.5,
+          "above300": 2
+        },
+        "afterSwitchFrame": {
+          "n": 36,
+          "missing": 0,
+          "p50": 196.6,
+          "p95": 456.9,
+          "p99": 522.1,
+          "max": 522.1,
+          "above300": 9
+        },
+        "programmaticRaf": {
+          "n": 36,
+          "missing": 0,
+          "p50": 7.6,
+          "p95": 115.8,
+          "p99": 159.4,
+          "max": 159.4,
+          "above100": 2
+        }
+      }
+    },
+    "runs": [
+      {
+        "legacy": false,
+        "report": [
+          {
+            "width": 390,
+            "original": {
+              "aero": 150.8,
+              "lagoon": 11.6,
+              "sakura": 1.8,
+              "mint": 14.7,
+              "amber": 10.7,
+              "ocean": 6,
+              "violet": 5.4,
+              "graphite": 1.4,
+              "mist": 7.5
+            },
+            "added": {
+              "animeglass": 1.7,
+              "y2ksilver": 6.9,
+              "darkroom": 4.7,
+              "purewhite": 9.8,
+              "deardiary": 1.5,
+              "pixel": 3.4,
+              "magazine": 9.9,
+              "capsule": 5.9,
+              "snow": 6.4
+            }
+          },
+          {
+            "width": 820,
+            "original": {
+              "aero": 114.2,
+              "lagoon": 20.2,
+              "sakura": 18.4,
+              "mint": 8.8,
+              "amber": 14.8,
+              "ocean": 10.7,
+              "violet": 8.3,
+              "graphite": 26.5,
+              "mist": 14.7
+            },
+            "added": {
+              "animeglass": 5.3,
+              "y2ksilver": 12.4,
+              "darkroom": 17.3,
+              "purewhite": 1.8,
+              "deardiary": 3.8,
+              "pixel": 2.8,
+              "magazine": 15.6,
+              "capsule": 15.6,
+              "snow": 44.7
+            }
+          },
+          {
+            "width": 1365,
+            "original": {
+              "aero": 159.4,
+              "lagoon": 10.1,
+              "sakura": 41.8,
+              "mint": 8.1,
+              "amber": 4.8,
+              "ocean": 7.6,
+              "violet": 2.8,
+              "graphite": 17.3,
+              "mist": 3
+            },
+            "added": {
+              "animeglass": 4.6,
+              "y2ksilver": 23.6,
+              "darkroom": 10.9,
+              "purewhite": 5.7,
+              "deardiary": 11.8,
+              "pixel": 12.6,
+              "magazine": 9,
+              "capsule": 2.1,
+              "snow": 60.8
+            }
+          }
+        ],
+        "interactions": [
+          {
+            "width": 390,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 19.1,
+                "twoFrames": 88.1,
+                "propagated": 266.6,
+                "afterSwitchFrame": 365.9,
+                "event": 120
+              },
+              {
+                "tone": "lagoon",
+                "delay": 22.2,
+                "twoFrames": 100.7,
+                "propagated": 133.6,
+                "afterSwitchFrame": 170.5,
+                "event": 168
+              },
+              {
+                "tone": "sakura",
+                "delay": 9.2,
+                "twoFrames": 75.9,
+                "propagated": 357.9,
+                "afterSwitchFrame": 399.8,
+                "event": 112
+              },
+              {
+                "tone": "mint",
+                "delay": 7.8,
+                "twoFrames": 72.5,
+                "propagated": 112,
+                "afterSwitchFrame": 154.2,
+                "event": 120
+              },
+              {
+                "tone": "amber",
+                "delay": 25.7,
+                "twoFrames": 118.2,
+                "propagated": 155,
+                "afterSwitchFrame": 190.6,
+                "event": 176
+              },
+              {
+                "tone": "ocean",
+                "delay": 18.2,
+                "twoFrames": 90.3,
+                "propagated": 309.3,
+                "afterSwitchFrame": 332.3,
+                "event": 136
+              },
+              {
+                "tone": "violet",
+                "delay": 16.4,
+                "twoFrames": 150.4,
+                "propagated": 160.7,
+                "afterSwitchFrame": 234.7,
+                "event": 208
+              },
+              {
+                "tone": "graphite",
+                "delay": 24.7,
+                "twoFrames": 91.4,
+                "propagated": 304.3,
+                "afterSwitchFrame": 367.8,
+                "event": 152
+              },
+              {
+                "tone": "mist",
+                "delay": 26.5,
+                "twoFrames": 182.4,
+                "propagated": 265.8,
+                "afterSwitchFrame": 344.9,
+                "event": 176
+              },
+              {
+                "tone": "animeglass",
+                "delay": 30.1,
+                "twoFrames": 153,
+                "propagated": 200.7,
+                "afterSwitchFrame": 255,
+                "event": 224
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 9.1,
+                "twoFrames": 88.9,
+                "propagated": 102.1,
+                "afterSwitchFrame": 146.7,
+                "event": 120
+              },
+              {
+                "tone": "darkroom",
+                "delay": 16.4,
+                "twoFrames": 113.4,
+                "propagated": 131.9,
+                "afterSwitchFrame": 201.6,
+                "event": 168
+              },
+              {
+                "tone": "purewhite",
+                "delay": 33.5,
+                "twoFrames": 138.6,
+                "propagated": 308.8,
+                "afterSwitchFrame": 348.1,
+                "event": 264
+              },
+              {
+                "tone": "deardiary",
+                "delay": 25.4,
+                "twoFrames": 136.3,
+                "propagated": 136.2,
+                "afterSwitchFrame": 195.1,
+                "event": 152
+              },
+              {
+                "tone": "pixel",
+                "delay": 5.9,
+                "twoFrames": 67,
+                "propagated": 86.1,
+                "afterSwitchFrame": 122.7,
+                "event": 104
+              },
+              {
+                "tone": "magazine",
+                "delay": 14,
+                "twoFrames": 66.5,
+                "propagated": 102.8,
+                "afterSwitchFrame": 122.5,
+                "event": 104
+              },
+              {
+                "tone": "capsule",
+                "delay": 5.2,
+                "twoFrames": 39.9,
+                "propagated": 66.3,
+                "afterSwitchFrame": 106.1,
+                "event": 96
+              },
+              {
+                "tone": "snow",
+                "delay": 4,
+                "twoFrames": 41.6,
+                "propagated": 52.1,
+                "afterSwitchFrame": 68.9,
+                "event": null
+              }
+            ]
+          },
+          {
+            "width": 820,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 12.1,
+                "twoFrames": 73.1,
+                "propagated": 201.6,
+                "afterSwitchFrame": 259.6,
+                "event": 152
+              },
+              {
+                "tone": "lagoon",
+                "delay": 6.1,
+                "twoFrames": 64.9,
+                "propagated": 172.6,
+                "afterSwitchFrame": 233.3,
+                "event": 192
+              },
+              {
+                "tone": "sakura",
+                "delay": 11.3,
+                "twoFrames": 93.9,
+                "propagated": 396.8,
+                "afterSwitchFrame": 452.6,
+                "event": 280
+              },
+              {
+                "tone": "mint",
+                "delay": 6.3,
+                "twoFrames": 66.3,
+                "propagated": 72.5,
+                "afterSwitchFrame": 167.2,
+                "event": 160
+              },
+              {
+                "tone": "amber",
+                "delay": 16.5,
+                "twoFrames": 96.3,
+                "propagated": 111.3,
+                "afterSwitchFrame": 175.5,
+                "event": 168
+              },
+              {
+                "tone": "ocean",
+                "delay": 14.9,
+                "twoFrames": 80.6,
+                "propagated": 93.9,
+                "afterSwitchFrame": 160.1,
+                "event": 152
+              },
+              {
+                "tone": "violet",
+                "delay": 5.8,
+                "twoFrames": 76.7,
+                "propagated": 91.8,
+                "afterSwitchFrame": 162,
+                "event": 152
+              },
+              {
+                "tone": "graphite",
+                "delay": 18.4,
+                "twoFrames": 219.3,
+                "propagated": 249.5,
+                "afterSwitchFrame": 326.8,
+                "event": 176
+              },
+              {
+                "tone": "mist",
+                "delay": 33.8,
+                "twoFrames": 196,
+                "propagated": 210.5,
+                "afterSwitchFrame": 299.8,
+                "event": 296
+              },
+              {
+                "tone": "animeglass",
+                "delay": 32.2,
+                "twoFrames": 108.2,
+                "propagated": 132.6,
+                "afterSwitchFrame": 217.3,
+                "event": 208
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 33.9,
+                "twoFrames": 115.5,
+                "propagated": 139.6,
+                "afterSwitchFrame": 202,
+                "event": 200
+              },
+              {
+                "tone": "darkroom",
+                "delay": 31.8,
+                "twoFrames": 102.3,
+                "propagated": 118.8,
+                "afterSwitchFrame": 216.8,
+                "event": 200
+              },
+              {
+                "tone": "purewhite",
+                "delay": 42.3,
+                "twoFrames": 194.3,
+                "propagated": 215.8,
+                "afterSwitchFrame": 274.9,
+                "event": 248
+              },
+              {
+                "tone": "deardiary",
+                "delay": 36.2,
+                "twoFrames": 201.5,
+                "propagated": 243,
+                "afterSwitchFrame": 341.4,
+                "event": 312
+              },
+              {
+                "tone": "pixel",
+                "delay": 15.2,
+                "twoFrames": 81.2,
+                "propagated": 213.3,
+                "afterSwitchFrame": 256.2,
+                "event": 184
+              },
+              {
+                "tone": "magazine",
+                "delay": 9,
+                "twoFrames": 76.8,
+                "propagated": 76.8,
+                "afterSwitchFrame": 130.2,
+                "event": 144
+              },
+              {
+                "tone": "capsule",
+                "delay": 12.9,
+                "twoFrames": 77,
+                "propagated": 164.8,
+                "afterSwitchFrame": 182,
+                "event": 160
+              },
+              {
+                "tone": "snow",
+                "delay": 17.4,
+                "twoFrames": 63.1,
+                "propagated": 121,
+                "afterSwitchFrame": 142.2,
+                "event": 120
+              }
+            ]
+          },
+          {
+            "width": 1365,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 11.8,
+                "twoFrames": 231.5,
+                "propagated": 259.9,
+                "afterSwitchFrame": 298.4,
+                "event": 192
+              },
+              {
+                "tone": "lagoon",
+                "delay": 11.8,
+                "twoFrames": 65.5,
+                "propagated": 86.1,
+                "afterSwitchFrame": 170.2,
+                "event": 160
+              },
+              {
+                "tone": "sakura",
+                "delay": 7.1,
+                "twoFrames": 43.3,
+                "propagated": 116.4,
+                "afterSwitchFrame": 153.6,
+                "event": 136
+              },
+              {
+                "tone": "mint",
+                "delay": 10.7,
+                "twoFrames": 50.4,
+                "propagated": 69.8,
+                "afterSwitchFrame": 138.5,
+                "event": 136
+              },
+              {
+                "tone": "amber",
+                "delay": 8.8,
+                "twoFrames": 78.9,
+                "propagated": 91.1,
+                "afterSwitchFrame": 165,
+                "event": 160
+              },
+              {
+                "tone": "ocean",
+                "delay": 8.9,
+                "twoFrames": 79.8,
+                "propagated": 91.8,
+                "afterSwitchFrame": 137.9,
+                "event": 136
+              },
+              {
+                "tone": "violet",
+                "delay": 11.9,
+                "twoFrames": 92.6,
+                "propagated": 158.3,
+                "afterSwitchFrame": 177.2,
+                "event": 160
+              },
+              {
+                "tone": "graphite",
+                "delay": 9.3,
+                "twoFrames": 188.3,
+                "propagated": 448.5,
+                "afterSwitchFrame": 522.1,
+                "event": 336
+              },
+              {
+                "tone": "mist",
+                "delay": 24.3,
+                "twoFrames": 111.2,
+                "propagated": 159.2,
+                "afterSwitchFrame": 232.6,
+                "event": 216
+              },
+              {
+                "tone": "animeglass",
+                "delay": 30.3,
+                "twoFrames": 113.4,
+                "propagated": 241.9,
+                "afterSwitchFrame": 354.1,
+                "event": 344
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 46.2,
+                "twoFrames": 139.8,
+                "propagated": 192.2,
+                "afterSwitchFrame": 263.6,
+                "event": 240
+              },
+              {
+                "tone": "darkroom",
+                "delay": 14,
+                "twoFrames": 93.3,
+                "propagated": 274.5,
+                "afterSwitchFrame": 312.7,
+                "event": 192
+              },
+              {
+                "tone": "purewhite",
+                "delay": 38,
+                "twoFrames": 122.8,
+                "propagated": 145.3,
+                "afterSwitchFrame": 203.4,
+                "event": 192
+              },
+              {
+                "tone": "deardiary",
+                "delay": 26.6,
+                "twoFrames": 74.2,
+                "propagated": 163.3,
+                "afterSwitchFrame": 196.6,
+                "event": 160
+              },
+              {
+                "tone": "pixel",
+                "delay": 13.5,
+                "twoFrames": 60.8,
+                "propagated": 71.8,
+                "afterSwitchFrame": 143.7,
+                "event": 152
+              },
+              {
+                "tone": "magazine",
+                "delay": 35.4,
+                "twoFrames": 114,
+                "propagated": 140.5,
+                "afterSwitchFrame": 214.8,
+                "event": 176
+              },
+              {
+                "tone": "capsule",
+                "delay": 16.9,
+                "twoFrames": 103.4,
+                "propagated": 103.4,
+                "afterSwitchFrame": 124.3,
+                "event": 152
+              },
+              {
+                "tone": "snow",
+                "delay": 17.5,
+                "twoFrames": 75.3,
+                "propagated": 145.4,
+                "afterSwitchFrame": 178.8,
+                "event": 136
+              }
+            ]
+          }
+        ],
+        "editorUpdates": 0,
+        "rapid": 27,
+        "reopened": "snow"
+      },
+      {
+        "legacy": false,
+        "report": [
+          {
+            "width": 390,
+            "original": {
+              "aero": 124.3,
+              "lagoon": 9.7,
+              "sakura": 105.8,
+              "mint": 2,
+              "amber": 6.2,
+              "ocean": 4.1,
+              "violet": 12.7,
+              "graphite": 82.7,
+              "mist": 2.1
+            },
+            "added": {
+              "animeglass": 2.6,
+              "y2ksilver": 9.5,
+              "darkroom": 11.4,
+              "purewhite": 11.7,
+              "deardiary": 8.8,
+              "pixel": 1.9,
+              "magazine": 4.2,
+              "capsule": 5.3,
+              "snow": 2.4
+            }
+          },
+          {
+            "width": 820,
+            "original": {
+              "aero": 113,
+              "lagoon": 99.3,
+              "sakura": 14.5,
+              "mint": 2,
+              "amber": 10,
+              "ocean": 3.5,
+              "violet": 4.3,
+              "graphite": 14.1,
+              "mist": 3.4
+            },
+            "added": {
+              "animeglass": 58.2,
+              "y2ksilver": 12.7,
+              "darkroom": 9,
+              "purewhite": 6.6,
+              "deardiary": 21.6,
+              "pixel": 5.1,
+              "magazine": 1.5,
+              "capsule": 3,
+              "snow": 36.1
+            }
+          },
+          {
+            "width": 1365,
+            "original": {
+              "aero": 91.6,
+              "lagoon": 7.1,
+              "sakura": 1.5,
+              "mint": 3.4,
+              "amber": 5.6,
+              "ocean": 9.7,
+              "violet": 3.8,
+              "graphite": 115.8,
+              "mist": 3.5
+            },
+            "added": {
+              "animeglass": 6.9,
+              "y2ksilver": 8.1,
+              "darkroom": 16.3,
+              "purewhite": 3.3,
+              "deardiary": 4.3,
+              "pixel": 2.2,
+              "magazine": 11,
+              "capsule": 2,
+              "snow": 24
+            }
+          }
+        ],
+        "interactions": [
+          {
+            "width": 390,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 15.1,
+                "twoFrames": 187.4,
+                "propagated": 207.1,
+                "afterSwitchFrame": 235.1,
+                "event": 96
+              },
+              {
+                "tone": "lagoon",
+                "delay": 8.7,
+                "twoFrames": 46.3,
+                "propagated": 60.3,
+                "afterSwitchFrame": 91.7,
+                "event": 80
+              },
+              {
+                "tone": "sakura",
+                "delay": 6.8,
+                "twoFrames": 56.5,
+                "propagated": 169.7,
+                "afterSwitchFrame": 221.2,
+                "event": 96
+              },
+              {
+                "tone": "mint",
+                "delay": 11.3,
+                "twoFrames": 64.6,
+                "propagated": 113,
+                "afterSwitchFrame": 133.4,
+                "event": 104
+              },
+              {
+                "tone": "amber",
+                "delay": 11,
+                "twoFrames": 52.3,
+                "propagated": 57.3,
+                "afterSwitchFrame": 89.6,
+                "event": 80
+              },
+              {
+                "tone": "ocean",
+                "delay": 10.1,
+                "twoFrames": 54.2,
+                "propagated": 90.8,
+                "afterSwitchFrame": 107.9,
+                "event": 80
+              },
+              {
+                "tone": "violet",
+                "delay": 5.9,
+                "twoFrames": 54.7,
+                "propagated": 92.4,
+                "afterSwitchFrame": 109.1,
+                "event": 80
+              },
+              {
+                "tone": "graphite",
+                "delay": 7.6,
+                "twoFrames": 63.7,
+                "propagated": 165.8,
+                "afterSwitchFrame": 209.3,
+                "event": 96
+              },
+              {
+                "tone": "mist",
+                "delay": 9.8,
+                "twoFrames": 59,
+                "propagated": 89.7,
+                "afterSwitchFrame": 123.2,
+                "event": 96
+              },
+              {
+                "tone": "animeglass",
+                "delay": 8.1,
+                "twoFrames": 68.2,
+                "propagated": 121.4,
+                "afterSwitchFrame": 152.4,
+                "event": 112
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 40.4,
+                "twoFrames": 145.2,
+                "propagated": 177.9,
+                "afterSwitchFrame": 215.2,
+                "event": 192
+              },
+              {
+                "tone": "darkroom",
+                "delay": 39.6,
+                "twoFrames": 146.7,
+                "propagated": 163.3,
+                "afterSwitchFrame": 193.1,
+                "event": 176
+              },
+              {
+                "tone": "purewhite",
+                "delay": 22.5,
+                "twoFrames": 86.5,
+                "propagated": 97.6,
+                "afterSwitchFrame": 139.1,
+                "event": 128
+              },
+              {
+                "tone": "deardiary",
+                "delay": 6.6,
+                "twoFrames": 78.2,
+                "propagated": 141.7,
+                "afterSwitchFrame": 175.2,
+                "event": 128
+              },
+              {
+                "tone": "pixel",
+                "delay": 19.5,
+                "twoFrames": 98.9,
+                "propagated": 152.3,
+                "afterSwitchFrame": 182.5,
+                "event": 136
+              },
+              {
+                "tone": "magazine",
+                "delay": 15.5,
+                "twoFrames": 77.7,
+                "propagated": 90.7,
+                "afterSwitchFrame": 131.5,
+                "event": 112
+              },
+              {
+                "tone": "capsule",
+                "delay": 27.2,
+                "twoFrames": 83.5,
+                "propagated": 98,
+                "afterSwitchFrame": 133.4,
+                "event": 120
+              },
+              {
+                "tone": "snow",
+                "delay": 31.8,
+                "twoFrames": 93.8,
+                "propagated": 129.9,
+                "afterSwitchFrame": 159.5,
+                "event": 128
+              }
+            ]
+          },
+          {
+            "width": 820,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 6.2,
+                "twoFrames": 56,
+                "propagated": 122.5,
+                "afterSwitchFrame": 170.7,
+                "event": 160
+              },
+              {
+                "tone": "lagoon",
+                "delay": 5.9,
+                "twoFrames": 40.8,
+                "propagated": 56.9,
+                "afterSwitchFrame": 123.3,
+                "event": 120
+              },
+              {
+                "tone": "sakura",
+                "delay": 5.9,
+                "twoFrames": 170.9,
+                "propagated": 189.5,
+                "afterSwitchFrame": 219.9,
+                "event": 192
+              },
+              {
+                "tone": "mint",
+                "delay": 6.3,
+                "twoFrames": 44.4,
+                "propagated": 57.4,
+                "afterSwitchFrame": 124.3,
+                "event": 120
+              },
+              {
+                "tone": "amber",
+                "delay": 8.4,
+                "twoFrames": 73.4,
+                "propagated": 141.4,
+                "afterSwitchFrame": 160,
+                "event": 136
+              },
+              {
+                "tone": "ocean",
+                "delay": 9.2,
+                "twoFrames": 58.9,
+                "propagated": 118.4,
+                "afterSwitchFrame": 254.6,
+                "event": 248
+              },
+              {
+                "tone": "violet",
+                "delay": 8.6,
+                "twoFrames": 80,
+                "propagated": 95.6,
+                "afterSwitchFrame": 158.6,
+                "event": 152
+              },
+              {
+                "tone": "graphite",
+                "delay": 7.8,
+                "twoFrames": 47.5,
+                "propagated": 117.6,
+                "afterSwitchFrame": 179.8,
+                "event": 144
+              },
+              {
+                "tone": "mist",
+                "delay": 50.2,
+                "twoFrames": 127.4,
+                "propagated": 197.9,
+                "afterSwitchFrame": 259.1,
+                "event": 208
+              },
+              {
+                "tone": "animeglass",
+                "delay": 35.1,
+                "twoFrames": 128.3,
+                "propagated": 222,
+                "afterSwitchFrame": 272.9,
+                "event": 208
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 9.9,
+                "twoFrames": 61,
+                "propagated": 75.8,
+                "afterSwitchFrame": 123.5,
+                "event": 120
+              },
+              {
+                "tone": "darkroom",
+                "delay": 6.9,
+                "twoFrames": 52.7,
+                "propagated": 142.7,
+                "afterSwitchFrame": 180.8,
+                "event": 120
+              },
+              {
+                "tone": "purewhite",
+                "delay": 12.5,
+                "twoFrames": 70,
+                "propagated": 97.7,
+                "afterSwitchFrame": 134.4,
+                "event": 120
+              },
+              {
+                "tone": "deardiary",
+                "delay": 38.5,
+                "twoFrames": 132.4,
+                "propagated": 145.6,
+                "afterSwitchFrame": 207.4,
+                "event": 208
+              },
+              {
+                "tone": "pixel",
+                "delay": 30.5,
+                "twoFrames": 102.1,
+                "propagated": 120.3,
+                "afterSwitchFrame": 214.6,
+                "event": 192
+              },
+              {
+                "tone": "magazine",
+                "delay": 89.3,
+                "twoFrames": 260.7,
+                "propagated": 286.3,
+                "afterSwitchFrame": 361.3,
+                "event": 344
+              },
+              {
+                "tone": "capsule",
+                "delay": 16.5,
+                "twoFrames": 108,
+                "propagated": 131.3,
+                "afterSwitchFrame": 230.5,
+                "event": 224
+              },
+              {
+                "tone": "snow",
+                "delay": 13,
+                "twoFrames": 110.7,
+                "propagated": 125.7,
+                "afterSwitchFrame": 252.8,
+                "event": 248
+              }
+            ]
+          },
+          {
+            "width": 1365,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 9.9,
+                "twoFrames": 53.3,
+                "propagated": 135,
+                "afterSwitchFrame": 166.7,
+                "event": 128
+              },
+              {
+                "tone": "lagoon",
+                "delay": 23.7,
+                "twoFrames": 66.9,
+                "propagated": 77.1,
+                "afterSwitchFrame": 146.4,
+                "event": 144
+              },
+              {
+                "tone": "sakura",
+                "delay": 8.1,
+                "twoFrames": 44,
+                "propagated": 53.7,
+                "afterSwitchFrame": 136.2,
+                "event": 128
+              },
+              {
+                "tone": "mint",
+                "delay": 8.5,
+                "twoFrames": 44.2,
+                "propagated": 52.9,
+                "afterSwitchFrame": 122.8,
+                "event": 136
+              },
+              {
+                "tone": "amber",
+                "delay": 12.6,
+                "twoFrames": 75.6,
+                "propagated": 138.7,
+                "afterSwitchFrame": 161.5,
+                "event": 152
+              },
+              {
+                "tone": "ocean",
+                "delay": 16.1,
+                "twoFrames": 74.2,
+                "propagated": 152.6,
+                "afterSwitchFrame": 177.2,
+                "event": 144
+              },
+              {
+                "tone": "violet",
+                "delay": 18.6,
+                "twoFrames": 77.1,
+                "propagated": 291.4,
+                "afterSwitchFrame": 336.4,
+                "event": 288
+              },
+              {
+                "tone": "graphite",
+                "delay": 9.9,
+                "twoFrames": 96.1,
+                "propagated": 118.7,
+                "afterSwitchFrame": 317.7,
+                "event": 256
+              },
+              {
+                "tone": "mist",
+                "delay": 36.1,
+                "twoFrames": 178.2,
+                "propagated": 203.4,
+                "afterSwitchFrame": 321.9,
+                "event": 272
+              },
+              {
+                "tone": "animeglass",
+                "delay": 63.5,
+                "twoFrames": 346.5,
+                "propagated": 402.8,
+                "afterSwitchFrame": 456.9,
+                "event": 424
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 40.3,
+                "twoFrames": 127.9,
+                "propagated": 139.2,
+                "afterSwitchFrame": 207.7,
+                "event": 192
+              },
+              {
+                "tone": "darkroom",
+                "delay": 13.9,
+                "twoFrames": 96.9,
+                "propagated": 180,
+                "afterSwitchFrame": 217.2,
+                "event": 168
+              },
+              {
+                "tone": "purewhite",
+                "delay": 102.6,
+                "twoFrames": 224.2,
+                "propagated": 263,
+                "afterSwitchFrame": 340.3,
+                "event": 280
+              },
+              {
+                "tone": "deardiary",
+                "delay": 72.1,
+                "twoFrames": 195.6,
+                "propagated": 230,
+                "afterSwitchFrame": 303.4,
+                "event": 272
+              },
+              {
+                "tone": "pixel",
+                "delay": 17.1,
+                "twoFrames": 83.6,
+                "propagated": 97.3,
+                "afterSwitchFrame": 179.6,
+                "event": 160
+              },
+              {
+                "tone": "magazine",
+                "delay": 25.6,
+                "twoFrames": 163.2,
+                "propagated": 177.5,
+                "afterSwitchFrame": 215.4,
+                "event": 208
+              },
+              {
+                "tone": "capsule",
+                "delay": 20.1,
+                "twoFrames": 94.4,
+                "propagated": 164.6,
+                "afterSwitchFrame": 215.2,
+                "event": 168
+              },
+              {
+                "tone": "snow",
+                "delay": 9.3,
+                "twoFrames": 103.6,
+                "propagated": 177.5,
+                "afterSwitchFrame": 194.8,
+                "event": 152
+              }
+            ]
+          }
+        ],
+        "editorUpdates": 0,
+        "rapid": 27,
+        "reopened": "snow"
+      }
+    ]
+  },
+  "new": {
+    "total": {
+      "event": {
+        "n": 108,
+        "missing": 0,
+        "p50": 40,
+        "p95": 80,
+        "p99": 128,
+        "max": 136,
+        "above100": 3
+      },
+      "delay": {
+        "n": 108,
+        "missing": 0,
+        "p50": 9.6,
+        "p95": 27,
+        "p99": 38.3,
+        "max": 40.3,
+        "above100": 0
+      },
+      "twoFrames": {
+        "n": 108,
+        "missing": 0,
+        "p50": 28.6,
+        "p95": 86,
+        "p99": 147.9,
+        "max": 149.8,
+        "above100": 5
+      },
+      "propagated": {
+        "n": 108,
+        "missing": 0,
+        "p50": 50.5,
+        "p95": 194.9,
+        "p99": 234.6,
+        "max": 248.8,
+        "above300": 0
+      },
+      "afterSwitchFrame": {
+        "n": 108,
+        "missing": 0,
+        "p50": 100.5,
+        "p95": 243.8,
+        "p99": 356.8,
+        "max": 378.1,
+        "above300": 2
+      },
+      "programmaticRaf": {
+        "n": 108,
+        "missing": 0,
+        "p50": 7.9,
+        "p95": 74.1,
+        "p99": 147.1,
+        "max": 161,
+        "above100": 2
+      }
+    },
+    "byWidth": {
+      "390": {
+        "event": {
+          "n": 36,
+          "missing": 0,
+          "p50": 32,
+          "p95": 48,
+          "p99": 48,
+          "max": 48,
+          "above100": 0
+        },
+        "delay": {
+          "n": 36,
+          "missing": 0,
+          "p50": 9.1,
+          "p95": 20.2,
+          "p99": 22.2,
+          "max": 22.2,
+          "above100": 0
+        },
+        "twoFrames": {
+          "n": 36,
+          "missing": 0,
+          "p50": 26.6,
+          "p95": 103.1,
+          "p99": 147.9,
+          "max": 147.9,
+          "above100": 2
+        },
+        "propagated": {
+          "n": 36,
+          "missing": 0,
+          "p50": 39.1,
+          "p95": 211.2,
+          "p99": 234.6,
+          "max": 234.6,
+          "above300": 0
+        },
+        "afterSwitchFrame": {
+          "n": 36,
+          "missing": 0,
+          "p50": 87.3,
+          "p95": 243.8,
+          "p99": 356.8,
+          "max": 356.8,
+          "above300": 1
+        },
+        "programmaticRaf": {
+          "n": 36,
+          "missing": 0,
+          "p50": 8,
+          "p95": 147.1,
+          "p99": 161,
+          "max": 161,
+          "above100": 2
+        }
+      },
+      "820": {
+        "event": {
+          "n": 36,
+          "missing": 0,
+          "p50": 40,
+          "p95": 88,
+          "p99": 128,
+          "max": 128,
+          "above100": 1
+        },
+        "delay": {
+          "n": 36,
+          "missing": 0,
+          "p50": 10.9,
+          "p95": 32.7,
+          "p99": 40.3,
+          "max": 40.3,
+          "above100": 0
+        },
+        "twoFrames": {
+          "n": 36,
+          "missing": 0,
+          "p50": 30.7,
+          "p95": 73.6,
+          "p99": 120.2,
+          "max": 120.2,
+          "above100": 1
+        },
+        "propagated": {
+          "n": 36,
+          "missing": 0,
+          "p50": 52.1,
+          "p95": 194.9,
+          "p99": 248.8,
+          "max": 248.8,
+          "above300": 0
+        },
+        "afterSwitchFrame": {
+          "n": 36,
+          "missing": 0,
+          "p50": 106.4,
+          "p95": 218.1,
+          "p99": 285.7,
+          "max": 285.7,
+          "above300": 0
+        },
+        "programmaticRaf": {
+          "n": 36,
+          "missing": 0,
+          "p50": 7.9,
+          "p95": 40.1,
+          "p99": 62.8,
+          "max": 62.8,
+          "above100": 0
+        }
+      },
+      "1365": {
+        "event": {
+          "n": 36,
+          "missing": 0,
+          "p50": 40,
+          "p95": 104,
+          "p99": 136,
+          "max": 136,
+          "above100": 2
+        },
+        "delay": {
+          "n": 36,
+          "missing": 0,
+          "p50": 8.8,
+          "p95": 36.4,
+          "p99": 38.3,
+          "max": 38.3,
+          "above100": 0
+        },
+        "twoFrames": {
+          "n": 36,
+          "missing": 0,
+          "p50": 28.2,
+          "p95": 118.3,
+          "p99": 149.8,
+          "max": 149.8,
+          "above100": 2
+        },
+        "propagated": {
+          "n": 36,
+          "missing": 0,
+          "p50": 51,
+          "p95": 214.2,
+          "p99": 220.9,
+          "max": 220.9,
+          "above300": 0
+        },
+        "afterSwitchFrame": {
+          "n": 36,
+          "missing": 0,
+          "p50": 88,
+          "p95": 250.9,
+          "p99": 378.1,
+          "max": 378.1,
+          "above300": 1
+        },
+        "programmaticRaf": {
+          "n": 36,
+          "missing": 0,
+          "p50": 7,
+          "p95": 23.5,
+          "p99": 94.7,
+          "max": 94.7,
+          "above100": 0
+        }
+      }
+    },
+    "runs": [
+      {
+        "legacy": false,
+        "report": [
+          {
+            "width": 390,
+            "original": {
+              "aero": 147.1,
+              "lagoon": 8.6,
+              "sakura": 161,
+              "mint": 2.3,
+              "amber": 3.8,
+              "ocean": 6.3,
+              "violet": 61.3,
+              "graphite": 74.1,
+              "mist": 2.2
+            },
+            "added": {
+              "animeglass": 9,
+              "y2ksilver": 10.5,
+              "darkroom": 12.8,
+              "purewhite": 5.6,
+              "deardiary": 14.6,
+              "pixel": 1,
+              "magazine": 5.6,
+              "capsule": 6.2,
+              "snow": 1
+            }
+          },
+          {
+            "width": 820,
+            "original": {
+              "aero": 40.1,
+              "lagoon": 2.4,
+              "sakura": 6.7,
+              "mint": 6.2,
+              "amber": 6,
+              "ocean": 9.5,
+              "violet": 19.2,
+              "graphite": 18.4,
+              "mist": 32.8
+            },
+            "added": {
+              "animeglass": 5.1,
+              "y2ksilver": 4.5,
+              "darkroom": 9.4,
+              "purewhite": 1.3,
+              "deardiary": 8,
+              "pixel": 11.8,
+              "magazine": 8.8,
+              "capsule": 2.7,
+              "snow": 9.2
+            }
+          },
+          {
+            "width": 1365,
+            "original": {
+              "aero": 7.7,
+              "lagoon": 6.1,
+              "sakura": 4.3,
+              "mint": 2.3,
+              "amber": 8,
+              "ocean": 11.3,
+              "violet": 1.5,
+              "graphite": 5.2,
+              "mist": 94.7
+            },
+            "added": {
+              "animeglass": 1.5,
+              "y2ksilver": 5.8,
+              "darkroom": 16.1,
+              "purewhite": 12.9,
+              "deardiary": 4.6,
+              "pixel": 2.2,
+              "magazine": 12.4,
+              "capsule": 8.1,
+              "snow": 6.1
+            }
+          }
+        ],
+        "interactions": [
+          {
+            "width": 390,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 16.4,
+                "twoFrames": 30,
+                "propagated": 142.1,
+                "afterSwitchFrame": 237.9,
+                "event": 40
+              },
+              {
+                "tone": "lagoon",
+                "delay": 6.2,
+                "twoFrames": 21,
+                "propagated": 39.1,
+                "afterSwitchFrame": 87.3,
+                "event": 40
+              },
+              {
+                "tone": "sakura",
+                "delay": 7.1,
+                "twoFrames": 103.1,
+                "propagated": 141,
+                "afterSwitchFrame": 212.4,
+                "event": 32
+              },
+              {
+                "tone": "mint",
+                "delay": 6.3,
+                "twoFrames": 27,
+                "propagated": 27,
+                "afterSwitchFrame": 72.4,
+                "event": 16
+              },
+              {
+                "tone": "amber",
+                "delay": 14,
+                "twoFrames": 24.1,
+                "propagated": 34,
+                "afterSwitchFrame": 69.1,
+                "event": 24
+              },
+              {
+                "tone": "ocean",
+                "delay": 6.7,
+                "twoFrames": 24,
+                "propagated": 24,
+                "afterSwitchFrame": 80,
+                "event": 16
+              },
+              {
+                "tone": "violet",
+                "delay": 12.1,
+                "twoFrames": 25.2,
+                "propagated": 39.7,
+                "afterSwitchFrame": 85.2,
+                "event": 40
+              },
+              {
+                "tone": "graphite",
+                "delay": 7.9,
+                "twoFrames": 21.6,
+                "propagated": 178.2,
+                "afterSwitchFrame": 198.4,
+                "event": 40
+              },
+              {
+                "tone": "mist",
+                "delay": 8.5,
+                "twoFrames": 29.8,
+                "propagated": 123.2,
+                "afterSwitchFrame": 136.5,
+                "event": 48
+              },
+              {
+                "tone": "animeglass",
+                "delay": 10.9,
+                "twoFrames": 26.1,
+                "propagated": 26.1,
+                "afterSwitchFrame": 69.9,
+                "event": 24
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 9.6,
+                "twoFrames": 22.4,
+                "propagated": 38.2,
+                "afterSwitchFrame": 92.1,
+                "event": 40
+              },
+              {
+                "tone": "darkroom",
+                "delay": 6.1,
+                "twoFrames": 26.2,
+                "propagated": 26.1,
+                "afterSwitchFrame": 82.5,
+                "event": 40
+              },
+              {
+                "tone": "purewhite",
+                "delay": 9.7,
+                "twoFrames": 21.1,
+                "propagated": 35.1,
+                "afterSwitchFrame": 75.9,
+                "event": 32
+              },
+              {
+                "tone": "deardiary",
+                "delay": 7.7,
+                "twoFrames": 26.6,
+                "propagated": 26.6,
+                "afterSwitchFrame": 67.7,
+                "event": 32
+              },
+              {
+                "tone": "pixel",
+                "delay": 12.9,
+                "twoFrames": 67.6,
+                "propagated": 67.6,
+                "afterSwitchFrame": 77.4,
+                "event": 32
+              },
+              {
+                "tone": "magazine",
+                "delay": 11.2,
+                "twoFrames": 24.5,
+                "propagated": 37.6,
+                "afterSwitchFrame": 75.3,
+                "event": 40
+              },
+              {
+                "tone": "capsule",
+                "delay": 4.7,
+                "twoFrames": 22.5,
+                "propagated": 22.3,
+                "afterSwitchFrame": 51,
+                "event": 24
+              },
+              {
+                "tone": "snow",
+                "delay": 11.1,
+                "twoFrames": 17.5,
+                "propagated": 33.7,
+                "afterSwitchFrame": 64.7,
+                "event": 32
+              }
+            ]
+          },
+          {
+            "width": 820,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 9.2,
+                "twoFrames": 19.9,
+                "propagated": 89.1,
+                "afterSwitchFrame": 96.2,
+                "event": 32
+              },
+              {
+                "tone": "lagoon",
+                "delay": 8.2,
+                "twoFrames": 26.3,
+                "propagated": 26.3,
+                "afterSwitchFrame": 86,
+                "event": 48
+              },
+              {
+                "tone": "sakura",
+                "delay": 15.7,
+                "twoFrames": 39.7,
+                "propagated": 39.7,
+                "afterSwitchFrame": 81.2,
+                "event": 56
+              },
+              {
+                "tone": "mint",
+                "delay": 10.4,
+                "twoFrames": 33.9,
+                "propagated": 33.8,
+                "afterSwitchFrame": 106.7,
+                "event": 40
+              },
+              {
+                "tone": "amber",
+                "delay": 8.7,
+                "twoFrames": 17.2,
+                "propagated": 33.8,
+                "afterSwitchFrame": 99.8,
+                "event": 40
+              },
+              {
+                "tone": "ocean",
+                "delay": 7.5,
+                "twoFrames": 20.7,
+                "propagated": 36.1,
+                "afterSwitchFrame": 69.4,
+                "event": 40
+              },
+              {
+                "tone": "violet",
+                "delay": 10.9,
+                "twoFrames": 33.2,
+                "propagated": 38.9,
+                "afterSwitchFrame": 76.3,
+                "event": 40
+              },
+              {
+                "tone": "graphite",
+                "delay": 8,
+                "twoFrames": 26.3,
+                "propagated": 41.4,
+                "afterSwitchFrame": 100.5,
+                "event": 48
+              },
+              {
+                "tone": "mist",
+                "delay": 23.2,
+                "twoFrames": 43,
+                "propagated": 57.9,
+                "afterSwitchFrame": 112.3,
+                "event": 48
+              },
+              {
+                "tone": "animeglass",
+                "delay": 24.3,
+                "twoFrames": 38.9,
+                "propagated": 62.1,
+                "afterSwitchFrame": 116.5,
+                "event": 64
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 15.2,
+                "twoFrames": 30.9,
+                "propagated": 38.2,
+                "afterSwitchFrame": 140.6,
+                "event": 56
+              },
+              {
+                "tone": "darkroom",
+                "delay": 12.5,
+                "twoFrames": 29.2,
+                "propagated": 139.6,
+                "afterSwitchFrame": 157.5,
+                "event": 40
+              },
+              {
+                "tone": "purewhite",
+                "delay": 28.3,
+                "twoFrames": 48.1,
+                "propagated": 194.9,
+                "afterSwitchFrame": 218.1,
+                "event": 56
+              },
+              {
+                "tone": "deardiary",
+                "delay": 11.8,
+                "twoFrames": 44.8,
+                "propagated": 56.9,
+                "afterSwitchFrame": 125.7,
+                "event": 48
+              },
+              {
+                "tone": "pixel",
+                "delay": 8.2,
+                "twoFrames": 120.2,
+                "propagated": 248.8,
+                "afterSwitchFrame": 285.7,
+                "event": 128
+              },
+              {
+                "tone": "magazine",
+                "delay": 32.7,
+                "twoFrames": 66.5,
+                "propagated": 102.5,
+                "afterSwitchFrame": 179.1,
+                "event": 88
+              },
+              {
+                "tone": "capsule",
+                "delay": 40.3,
+                "twoFrames": 73.6,
+                "propagated": 88.2,
+                "afterSwitchFrame": 180.5,
+                "event": 80
+              },
+              {
+                "tone": "snow",
+                "delay": 12.5,
+                "twoFrames": 25.7,
+                "propagated": 113.5,
+                "afterSwitchFrame": 144.1,
+                "event": 40
+              }
+            ]
+          },
+          {
+            "width": 1365,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 8.8,
+                "twoFrames": 33.1,
+                "propagated": 33.1,
+                "afterSwitchFrame": 99.8,
+                "event": 32
+              },
+              {
+                "tone": "lagoon",
+                "delay": 6.1,
+                "twoFrames": 31.1,
+                "propagated": 31.1,
+                "afterSwitchFrame": 58.4,
+                "event": 48
+              },
+              {
+                "tone": "sakura",
+                "delay": 5.6,
+                "twoFrames": 51,
+                "propagated": 51,
+                "afterSwitchFrame": 61,
+                "event": 32
+              },
+              {
+                "tone": "mint",
+                "delay": 6.1,
+                "twoFrames": 19.2,
+                "propagated": 19.1,
+                "afterSwitchFrame": 62.5,
+                "event": 56
+              },
+              {
+                "tone": "amber",
+                "delay": 12.2,
+                "twoFrames": 46,
+                "propagated": 45.9,
+                "afterSwitchFrame": 82.1,
+                "event": 80
+              },
+              {
+                "tone": "ocean",
+                "delay": 5.9,
+                "twoFrames": 29.8,
+                "propagated": 29.7,
+                "afterSwitchFrame": 53.8,
+                "event": 40
+              },
+              {
+                "tone": "violet",
+                "delay": 12.2,
+                "twoFrames": 83.7,
+                "propagated": 83.6,
+                "afterSwitchFrame": 116.9,
+                "event": 104
+              },
+              {
+                "tone": "graphite",
+                "delay": 36.4,
+                "twoFrames": 77.6,
+                "propagated": 166.6,
+                "afterSwitchFrame": 378.1,
+                "event": 136
+              },
+              {
+                "tone": "mist",
+                "delay": 38.3,
+                "twoFrames": 60.3,
+                "propagated": 94.1,
+                "afterSwitchFrame": 234.5,
+                "event": 80
+              },
+              {
+                "tone": "animeglass",
+                "delay": 8.2,
+                "twoFrames": 33.8,
+                "propagated": 33.7,
+                "afterSwitchFrame": 81,
+                "event": 32
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 8,
+                "twoFrames": 28.2,
+                "propagated": 77.5,
+                "afterSwitchFrame": 91.1,
+                "event": 32
+              },
+              {
+                "tone": "darkroom",
+                "delay": 7.3,
+                "twoFrames": 26.8,
+                "propagated": 37.4,
+                "afterSwitchFrame": 77.5,
+                "event": 40
+              },
+              {
+                "tone": "purewhite",
+                "delay": 10.3,
+                "twoFrames": 26.4,
+                "propagated": 40.6,
+                "afterSwitchFrame": 78.1,
+                "event": 48
+              },
+              {
+                "tone": "deardiary",
+                "delay": 9.8,
+                "twoFrames": 28.2,
+                "propagated": 41.3,
+                "afterSwitchFrame": 106.7,
+                "event": 48
+              },
+              {
+                "tone": "pixel",
+                "delay": 12.5,
+                "twoFrames": 37.4,
+                "propagated": 57.8,
+                "afterSwitchFrame": 107.6,
+                "event": 80
+              },
+              {
+                "tone": "magazine",
+                "delay": 7.8,
+                "twoFrames": 28.6,
+                "propagated": 28.6,
+                "afterSwitchFrame": 60.6,
+                "event": 48
+              },
+              {
+                "tone": "capsule",
+                "delay": 10.3,
+                "twoFrames": 27.4,
+                "propagated": 38.8,
+                "afterSwitchFrame": 77.9,
+                "event": 72
+              },
+              {
+                "tone": "snow",
+                "delay": 18.9,
+                "twoFrames": 37.6,
+                "propagated": 52.3,
+                "afterSwitchFrame": 112.1,
+                "event": 72
+              }
+            ]
+          }
+        ],
+        "editorUpdates": 0,
+        "rapid": 27,
+        "reopened": "snow"
+      },
+      {
+        "legacy": false,
+        "report": [
+          {
+            "width": 390,
+            "original": {
+              "aero": 4.4,
+              "lagoon": 6.4,
+              "sakura": 91.6,
+              "mint": 1.6,
+              "amber": 12.2,
+              "ocean": 4.3,
+              "violet": 12.5,
+              "graphite": 91.5,
+              "mist": 2.4
+            },
+            "added": {
+              "animeglass": 2.6,
+              "y2ksilver": 14.1,
+              "darkroom": 24.7,
+              "purewhite": 12.1,
+              "deardiary": 8,
+              "pixel": 7.6,
+              "magazine": 10.4,
+              "capsule": 5.7,
+              "snow": 10.4
+            }
+          },
+          {
+            "width": 820,
+            "original": {
+              "aero": 62.8,
+              "lagoon": 7.4,
+              "sakura": 19.9,
+              "mint": 2.7,
+              "amber": 1.1,
+              "ocean": 14.1,
+              "violet": 4.7,
+              "graphite": 2,
+              "mist": 2.1
+            },
+            "added": {
+              "animeglass": 7.2,
+              "y2ksilver": 7.8,
+              "darkroom": 7.9,
+              "purewhite": 17.4,
+              "deardiary": 8.1,
+              "pixel": 6.3,
+              "magazine": 10.3,
+              "capsule": 10,
+              "snow": 8.9
+            }
+          },
+          {
+            "width": 1365,
+            "original": {
+              "aero": 7,
+              "lagoon": 2.1,
+              "sakura": 3.8,
+              "mint": 5.8,
+              "amber": 23.5,
+              "ocean": 9.5,
+              "violet": 6.1,
+              "graphite": 12.6,
+              "mist": 23.2
+            },
+            "added": {
+              "animeglass": 9.2,
+              "y2ksilver": 15.5,
+              "darkroom": 3.1,
+              "purewhite": 14.3,
+              "deardiary": 4.7,
+              "pixel": 15.8,
+              "magazine": 1.2,
+              "capsule": 23.5,
+              "snow": 12.4
+            }
+          }
+        ],
+        "interactions": [
+          {
+            "width": 390,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 7.7,
+                "twoFrames": 86,
+                "propagated": 143.5,
+                "afterSwitchFrame": 159.9,
+                "event": 32
+              },
+              {
+                "tone": "lagoon",
+                "delay": 6.5,
+                "twoFrames": 23.3,
+                "propagated": 23.3,
+                "afterSwitchFrame": 57.5,
+                "event": 24
+              },
+              {
+                "tone": "sakura",
+                "delay": 6.7,
+                "twoFrames": 78.4,
+                "propagated": 122.3,
+                "afterSwitchFrame": 157,
+                "event": 48
+              },
+              {
+                "tone": "mint",
+                "delay": 8.2,
+                "twoFrames": 28.3,
+                "propagated": 28.3,
+                "afterSwitchFrame": 56.5,
+                "event": 24
+              },
+              {
+                "tone": "amber",
+                "delay": 6.5,
+                "twoFrames": 32.4,
+                "propagated": 32.4,
+                "afterSwitchFrame": 61.8,
+                "event": 24
+              },
+              {
+                "tone": "ocean",
+                "delay": 6.2,
+                "twoFrames": 31.6,
+                "propagated": 31.6,
+                "afterSwitchFrame": 60.3,
+                "event": 24
+              },
+              {
+                "tone": "violet",
+                "delay": 22.2,
+                "twoFrames": 34.3,
+                "propagated": 138,
+                "afterSwitchFrame": 216.1,
+                "event": 40
+              },
+              {
+                "tone": "graphite",
+                "delay": 9.4,
+                "twoFrames": 147.9,
+                "propagated": 211.2,
+                "afterSwitchFrame": 356.8,
+                "event": 32
+              },
+              {
+                "tone": "mist",
+                "delay": 18.8,
+                "twoFrames": 33.8,
+                "propagated": 52.5,
+                "afterSwitchFrame": 130.5,
+                "event": 48
+              },
+              {
+                "tone": "animeglass",
+                "delay": 8.5,
+                "twoFrames": 23.7,
+                "propagated": 125.1,
+                "afterSwitchFrame": 164.6,
+                "event": 24
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 20.2,
+                "twoFrames": 33.9,
+                "propagated": 48.4,
+                "afterSwitchFrame": 219.1,
+                "event": 48
+              },
+              {
+                "tone": "darkroom",
+                "delay": 10.9,
+                "twoFrames": 23.6,
+                "propagated": 126.1,
+                "afterSwitchFrame": 162.1,
+                "event": 40
+              },
+              {
+                "tone": "purewhite",
+                "delay": 10.2,
+                "twoFrames": 31.5,
+                "propagated": 141.4,
+                "afterSwitchFrame": 147.3,
+                "event": 48
+              },
+              {
+                "tone": "deardiary",
+                "delay": 6.8,
+                "twoFrames": 28.4,
+                "propagated": 118,
+                "afterSwitchFrame": 147.2,
+                "event": 32
+              },
+              {
+                "tone": "pixel",
+                "delay": 17.8,
+                "twoFrames": 34,
+                "propagated": 234.6,
+                "afterSwitchFrame": 243.8,
+                "event": 40
+              },
+              {
+                "tone": "magazine",
+                "delay": 9.1,
+                "twoFrames": 21.8,
+                "propagated": 36.8,
+                "afterSwitchFrame": 112.8,
+                "event": 32
+              },
+              {
+                "tone": "capsule",
+                "delay": 14.8,
+                "twoFrames": 21.3,
+                "propagated": 32.6,
+                "afterSwitchFrame": 73.4,
+                "event": 24
+              },
+              {
+                "tone": "snow",
+                "delay": 17.4,
+                "twoFrames": 37.4,
+                "propagated": 95.6,
+                "afterSwitchFrame": 112.4,
+                "event": 40
+              }
+            ]
+          },
+          {
+            "width": 820,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 7.5,
+                "twoFrames": 16,
+                "propagated": 30.1,
+                "afterSwitchFrame": 75.3,
+                "event": 32
+              },
+              {
+                "tone": "lagoon",
+                "delay": 6.6,
+                "twoFrames": 20.6,
+                "propagated": 53.8,
+                "afterSwitchFrame": 101.4,
+                "event": 24
+              },
+              {
+                "tone": "sakura",
+                "delay": 10.1,
+                "twoFrames": 31.3,
+                "propagated": 31.2,
+                "afterSwitchFrame": 67.5,
+                "event": 32
+              },
+              {
+                "tone": "mint",
+                "delay": 6.6,
+                "twoFrames": 22,
+                "propagated": 37.2,
+                "afterSwitchFrame": 75.6,
+                "event": 40
+              },
+              {
+                "tone": "amber",
+                "delay": 9.1,
+                "twoFrames": 50.5,
+                "propagated": 50.5,
+                "afterSwitchFrame": 58.6,
+                "event": 32
+              },
+              {
+                "tone": "ocean",
+                "delay": 15.1,
+                "twoFrames": 27.3,
+                "propagated": 43.2,
+                "afterSwitchFrame": 75.4,
+                "event": 48
+              },
+              {
+                "tone": "violet",
+                "delay": 11.5,
+                "twoFrames": 25.4,
+                "propagated": 36,
+                "afterSwitchFrame": 73.6,
+                "event": 40
+              },
+              {
+                "tone": "graphite",
+                "delay": 10.6,
+                "twoFrames": 31.5,
+                "propagated": 46.8,
+                "afterSwitchFrame": 98.2,
+                "event": 32
+              },
+              {
+                "tone": "mist",
+                "delay": 11.9,
+                "twoFrames": 39.5,
+                "propagated": 54.9,
+                "afterSwitchFrame": 104.1,
+                "event": 56
+              },
+              {
+                "tone": "animeglass",
+                "delay": 7.2,
+                "twoFrames": 30.7,
+                "propagated": 108.3,
+                "afterSwitchFrame": 142.8,
+                "event": 40
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 12.3,
+                "twoFrames": 32.6,
+                "propagated": 113.7,
+                "afterSwitchFrame": 137.4,
+                "event": 48
+              },
+              {
+                "tone": "darkroom",
+                "delay": 7.3,
+                "twoFrames": 29.1,
+                "propagated": 136.2,
+                "afterSwitchFrame": 157.1,
+                "event": 40
+              },
+              {
+                "tone": "purewhite",
+                "delay": 6.9,
+                "twoFrames": 21.1,
+                "propagated": 38.5,
+                "afterSwitchFrame": 106.4,
+                "event": 40
+              },
+              {
+                "tone": "deardiary",
+                "delay": 9.5,
+                "twoFrames": 27.8,
+                "propagated": 150.6,
+                "afterSwitchFrame": 160,
+                "event": 40
+              },
+              {
+                "tone": "pixel",
+                "delay": 21.3,
+                "twoFrames": 36,
+                "propagated": 53.1,
+                "afterSwitchFrame": 118.2,
+                "event": 56
+              },
+              {
+                "tone": "magazine",
+                "delay": 27,
+                "twoFrames": 44.1,
+                "propagated": 99.7,
+                "afterSwitchFrame": 152.4,
+                "event": 64
+              },
+              {
+                "tone": "capsule",
+                "delay": 12.7,
+                "twoFrames": 23.9,
+                "propagated": 40.6,
+                "afterSwitchFrame": 100.2,
+                "event": 40
+              },
+              {
+                "tone": "snow",
+                "delay": 16.8,
+                "twoFrames": 29,
+                "propagated": 52.1,
+                "afterSwitchFrame": 123.7,
+                "event": 40
+              }
+            ]
+          },
+          {
+            "width": 1365,
+            "samples": [
+              {
+                "tone": "aero",
+                "delay": 6.3,
+                "twoFrames": 15.4,
+                "propagated": 117.1,
+                "afterSwitchFrame": 173.7,
+                "event": 32
+              },
+              {
+                "tone": "lagoon",
+                "delay": 7.6,
+                "twoFrames": 21.9,
+                "propagated": 21.9,
+                "afterSwitchFrame": 55.3,
+                "event": 32
+              },
+              {
+                "tone": "sakura",
+                "delay": 6.3,
+                "twoFrames": 118.3,
+                "propagated": 175.2,
+                "afterSwitchFrame": 210.9,
+                "event": 40
+              },
+              {
+                "tone": "mint",
+                "delay": 10.8,
+                "twoFrames": 18.9,
+                "propagated": 69.6,
+                "afterSwitchFrame": 139.8,
+                "event": 40
+              },
+              {
+                "tone": "amber",
+                "delay": 10,
+                "twoFrames": 24.3,
+                "propagated": 69.8,
+                "afterSwitchFrame": 75.5,
+                "event": 40
+              },
+              {
+                "tone": "ocean",
+                "delay": 8.9,
+                "twoFrames": 29,
+                "propagated": 29,
+                "afterSwitchFrame": 71.6,
+                "event": 48
+              },
+              {
+                "tone": "violet",
+                "delay": 10.3,
+                "twoFrames": 22.2,
+                "propagated": 34.1,
+                "afterSwitchFrame": 77,
+                "event": 40
+              },
+              {
+                "tone": "graphite",
+                "delay": 7,
+                "twoFrames": 149.8,
+                "propagated": 214.2,
+                "afterSwitchFrame": 243.8,
+                "event": 32
+              },
+              {
+                "tone": "mist",
+                "delay": 11.1,
+                "twoFrames": 20.8,
+                "propagated": 85.6,
+                "afterSwitchFrame": 102.3,
+                "event": 40
+              },
+              {
+                "tone": "animeglass",
+                "delay": 7,
+                "twoFrames": 22.1,
+                "propagated": 92,
+                "afterSwitchFrame": 199.8,
+                "event": 40
+              },
+              {
+                "tone": "y2ksilver",
+                "delay": 9.1,
+                "twoFrames": 27.5,
+                "propagated": 27.5,
+                "afterSwitchFrame": 142,
+                "event": 24
+              },
+              {
+                "tone": "darkroom",
+                "delay": 7.2,
+                "twoFrames": 22,
+                "propagated": 128.8,
+                "afterSwitchFrame": 133.7,
+                "event": 40
+              },
+              {
+                "tone": "purewhite",
+                "delay": 4.5,
+                "twoFrames": 25.1,
+                "propagated": 74.9,
+                "afterSwitchFrame": 88,
+                "event": 48
+              },
+              {
+                "tone": "deardiary",
+                "delay": 7.3,
+                "twoFrames": 24.8,
+                "propagated": 70,
+                "afterSwitchFrame": 80.4,
+                "event": 40
+              },
+              {
+                "tone": "pixel",
+                "delay": 10.6,
+                "twoFrames": 31,
+                "propagated": 31,
+                "afterSwitchFrame": 67.8,
+                "event": 32
+              },
+              {
+                "tone": "magazine",
+                "delay": 5.1,
+                "twoFrames": 20.2,
+                "propagated": 38,
+                "afterSwitchFrame": 76.6,
+                "event": 40
+              },
+              {
+                "tone": "capsule",
+                "delay": 10.5,
+                "twoFrames": 29.8,
+                "propagated": 220.9,
+                "afterSwitchFrame": 250.9,
+                "event": 40
+              },
+              {
+                "tone": "snow",
+                "delay": 12.8,
+                "twoFrames": 47.6,
+                "propagated": 75.1,
+                "afterSwitchFrame": 158.5,
+                "event": 72
+              }
+            ]
+          }
+        ],
+        "editorUpdates": 0,
+        "rapid": 27,
+        "reopened": "snow"
+      }
+    ]
+  },
+  "runOrder": [
+    "base",
+    "new",
+    "new",
+    "base"
+  ]
+}

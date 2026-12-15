@@ -19,11 +19,22 @@ const interactions=[];
 async function measureClicks(studio,width,tones) {
   await studio.evaluate(()=>{
     const samples=window.inputSamples=[], events=window.inputEvents=[];
+    const home=Array.from(top.document.querySelectorAll('iframe')).find(f=>f.src.includes('/Home.dc'));
+    if(!home?.contentDocument) throw Error('Home frame missing');
     const capture=e=>{
       const el=e.target.closest('[data-tone]');
       if(!e.isTrusted || !el) return;
       const row={tone:el.dataset.tone,start:e.timeStamp,delay:performance.now()-e.timeStamp};
       samples.push(row);
+      // Feedback and propagation are different. Measure both rather than
+      // assuming all three documents have applied the theme on first paint.
+      const ready=()=>{
+        if([document,top.document,home.contentDocument].every(d=>d.documentElement.dataset.wosTone===row.tone)){
+          row.propagated=performance.now()-row.start;
+          requestAnimationFrame(()=>{row.afterSwitchFrame=performance.now()-row.start;});
+        }else requestAnimationFrame(ready);
+      };
+      requestAnimationFrame(ready);
       requestAnimationFrame(()=>requestAnimationFrame(()=>{row.twoFrames=performance.now()-row.start;}));
     };
     document.addEventListener('click',capture,true);
@@ -38,6 +49,7 @@ async function measureClicks(studio,width,tones) {
       observer.disconnect();
       return samples.map(s=>({
         tone:s.tone,delay:+s.delay.toFixed(1),twoFrames:+s.twoFrames.toFixed(1),
+        propagated:+s.propagated.toFixed(1),afterSwitchFrame:+s.afterSwitchFrame.toFixed(1),
         event:events.find(e=>Math.abs(e.start-s.start)<1)?.ms??null
       }));
     };
@@ -45,7 +57,7 @@ async function measureClicks(studio,width,tones) {
   for(const tone of tones) {
     await studio.locator('[data-tone="'+tone+'"]').click({timeout:12000});
     await studio.waitForFunction(k=>window.inputSamples.at(-1)?.tone===k &&
-      window.inputSamples.at(-1)?.twoFrames!==undefined &&
+      window.inputSamples.at(-1)?.twoFrames!==undefined && window.inputSamples.at(-1)?.afterSwitchFrame!==undefined &&
       document.querySelector('[data-tone="'+k+'"]').getAttribute('aria-checked')==='true',tone);
   }
   const samples=await studio.evaluate(()=>window.endSample());
@@ -104,7 +116,8 @@ try {
     },tone);
     await page.waitForFunction(k=>document.documentElement.dataset.wosTone===k,tone);
     await home.waitForFunction(k=>document.documentElement.dataset.wosTone===k,tone);
-    await studio.waitForFunction(k=>document.querySelector('[data-tone="'+k+'"]').getAttribute('aria-checked')==='true',tone);
+    await studio.waitForFunction(k=>document.documentElement.dataset.wosTone===k &&
+      document.querySelector('[data-tone="'+k+'"]').getAttribute('aria-checked')==='true',tone);
     assert.equal(await page.evaluate(()=>localStorage.getItem('warmth.ui.tone')),tone==='mist'?null:tone);
     return t;
   };
@@ -222,6 +235,7 @@ try {
   },rapid);
   await page.waitForFunction(k=>document.documentElement.dataset.wosTone===k,end);
   await home.waitForFunction(k=>document.documentElement.dataset.wosTone===k,end);
+  await studio.waitForFunction(k=>document.documentElement.dataset.wosTone===k,end);
   if (!legacy) {
     await page.evaluate(()=>{ WarmthOS.home(); });
     await home.waitForFunction(()=>!document.documentElement.classList.contains('wos-covered') &&
