@@ -321,7 +321,7 @@
   function chatRow() {
     var r = C.cur, m = r && C.met[r.id]; if (!m) return;
     if (m.conv) { LB().goChat(m.conv); return; }
-    W.api('/api/characters/' + encodeURIComponent(m.ch) + '/home').then(function (x) { if (x && x.conversationId) LB().goChat(x.conversationId); else W.go('Main.dc.html'); }, function () { W.go('Main.dc.html'); });
+    W.api('/api/characters/' + encodeURIComponent(m.ch) + '/home?view=conversation').then(function (x) { if (x && x.conversationId) LB().goChat(x.conversationId); else W.go('Main.dc.html'); }, function () { W.go('Main.dc.html'); });
   }
   function likeRow(btn) {
     var r = C.cur; if (!r) return;

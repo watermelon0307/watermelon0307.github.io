@@ -1,7 +1,7 @@
 /* TA 的一天（os/Schedule.html）的版面。
    顏色、圓角、陰影全部用 os/skin/kit.css 的 --wk-* 變數（霧／夜／各個色調自動跟著換）；這裡只管排版。 */
 #sd {
-  width: 390px; height: 844px; position: relative; overflow: hidden; box-sizing: border-box;
+  width: 100%; height: 100%; position: relative; overflow: hidden; box-sizing: border-box;
   color: var(--wk-ink, #27313D); background: var(--wk-bg, #F4F7FA);
   font: 400 14px/1.6 var(--wk-sans, -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif);
 }
@@ -39,7 +39,7 @@
 .sd-now-m { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
 .sd-now-m > div { min-width: 0; display: grid; gap: 5px; }
 .sd-now-m b { font: 600 18px/1.4 var(--wk-serif, serif); letter-spacing: .02em; overflow-wrap: anywhere; }
-.sd-now-m span { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font: 400 12.5px/1.4 var(--wk-sans); color: var(--wk-ink-2); }
+.sd-now-m > div > span { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font: 400 12.5px/1.4 var(--wk-sans); color: var(--wk-ink-2); }
 .sd-now-m svg, .sd-place svg { width: 14px; height: 14px; margin-right: 2px; vertical-align: -2px; }
 .sd-busy, .sd-free, .sd-tag-now { flex: none; font: 600 11.5px/1 var(--wk-sans); font-style: normal; padding: 5px 9px; border-radius: 999px; white-space: nowrap; }
 .sd-busy { color: var(--wk-warn); background: color-mix(in srgb, var(--wk-warn) 12%, transparent); }
@@ -84,8 +84,8 @@
 .sd-foot { padding: 14px 28px 0; font: 400 12px/1.7 var(--wk-sans); color: var(--wk-ink-3); text-align: center; }
 
 /* 抽屜 */
-.sd-scrim { position: absolute; inset: 0; z-index: 20; background: var(--wk-scrim, rgba(40, 54, 72, .28)); opacity: 0; transition: opacity .24s; }
-.sd-scrim.on { opacity: 1; }
+.sd-scrim { position: absolute; inset: 0; z-index: 20; background: var(--wk-scrim, rgba(40, 54, 72, .28)); opacity: 0; pointer-events: none; transition: opacity .24s; }
+.sd-scrim.on { opacity: 1; pointer-events: auto; }
 .sd-sheet { position: absolute; z-index: 21; left: 0; right: 0; bottom: 0; max-height: 86%; display: flex; flex-direction: column; border-radius: 28px 28px 0 0;
   background: var(--wk-surface-solid, #fff); box-shadow: 0 -18px 50px -24px rgba(20, 30, 50, .5); transform: translateY(102%); transition: transform var(--wk-t-sheet, .36s) var(--wk-ease-sheet, cubic-bezier(.32, .72, 0, 1)); }
 .sd-sheet.on { transform: none; }
@@ -105,3 +105,26 @@
 .sd-rt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; font: 500 14px/1.3 var(--wk-sans); }
 #sd .sd-rt input { width: 132px; height: 42px; padding: 0 12px; font: 500 15px/1 var(--wk-sans); font-variant-numeric: tabular-nums; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .sd-sheet, .sd-scrim { transition-duration: .01s; } .sd-wait i { animation-duration: 3s; } }
+
+
+/* 保留時間軸的閱讀寬度，狹窄視窗和橫向螢幕都能捲動。 */
+.sd-top, .sd-scroll, .sd-sheet { max-width: 680px; margin-inline: auto; }
+.sd-chars { overflow-anchor: none; overscroll-behavior-x: contain; }
+.sd-none { color: var(--wk-ink-2); margin: 6px auto; }
+#sd-search { display: flex; align-items: center; gap: 8px; margin: 6px 20px 12px; padding: 0 13px;
+  background: var(--wk-surface-2); color: var(--wk-ink-2); border-radius: 16px; }
+#sd-search input { width: 100%; min-width: 0; height: 40px; color: var(--wk-ink); font: inherit; font-size: 16px;
+  background: transparent; border: 0; outline: none; }
+#sd-search input::placeholder { color: var(--wk-ink-2); font-size: 14px; }
+#sd-search:focus-within, #sd button:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+#sd-feedback { display: flex; margin: 0 20px; align-items: center; justify-content: center; }
+#sd-notice, #sd-form-error { color: var(--wk-ink-2); font-size: 13px; }
+#sd-form-error:not(:empty), #sd-notice:not([hidden]) { padding-block: 8px; }
+#sd .sd-link { color: var(--wk-acc); font-weight: 600; font-size: 13px; padding: 8px; min-height: 44px; flex: none; }
+#sd-cancel { margin-left: auto; }
+#sd button:disabled { cursor: default; opacity: .6; }
+#sd .sd-now-m b, #sd .sd-body, #sd .sd-meta { overflow-wrap: anywhere; min-width: 0; }
+#sd .sd-sheet-b { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+#sd .sd-rt input { font-size: 16px; }
+@media (max-height: 520px) { #sd .sd-sheet { max-height: 98%; } }
+@media (prefers-reduced-motion: reduce) { .sd-wait i { animation: none; } }

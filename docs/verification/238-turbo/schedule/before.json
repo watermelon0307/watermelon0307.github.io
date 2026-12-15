@@ -1,0 +1,33 @@
+{
+  "n": 500,
+  "privateFieldInHome": true,
+  "modelCallsForConversation": 1,
+  "oldPresentDuringGeneration": false,
+  "invalidStatus": 200,
+  "oldPreservedAfterInvalid": false,
+  "bytes": 1173548,
+  "leaked": true,
+  "samples": [
+    35.4,
+    36.1,
+    69.6,
+    75.7,
+    39.6,
+    41.6,
+    52.9,
+    38.9,
+    48.4,
+    44.3,
+    50.8,
+    46.2,
+    42.9,
+    41.8,
+    41.1
+  ],
+  "p50": 42.9,
+  "p95": 75.7,
+  "active": "sched_1",
+  "title": "秋原 的一天",
+  "buttons": 500,
+  "late": true
+}

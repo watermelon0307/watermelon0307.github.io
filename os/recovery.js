@@ -2,7 +2,7 @@
 (function (W) {
   'use strict';
   if (!W || !W.draftRecovery) return;
-  const titles = { outgoing:'送出結果未確認', direct:'私聊草稿', group:'群聊草稿', 'vn-bookmark':'待存的劇情書籤', 'card-import':'未完成的角色匯入', 'chat-import':'未完成的 DeepSeek 匯入' };
+  const titles = { outgoing:'送出結果未確認', direct:'私聊草稿', group:'群聊草稿', 'vn-bookmark':'待存的劇情書籤', routine:'角色作息草稿', 'card-import':'未完成的角色匯入', 'chat-import':'未完成的 DeepSeek 匯入' };
   const date = time => time ? new Date(time).toLocaleString() : '時間不詳';
   let dialog;
   function close() {
@@ -99,6 +99,7 @@
       }
       if (task) {
         append(article,'p',row.kind === 'vn-bookmark' ? '請回到原對話的劇情書籤核對存檔。' :
+          row.kind === 'routine' ? '請到「TA 的一天」選擇原角色，打開固定作息核對草稿。' :
           row.kind === 'chat-import' ? '請到「從 DeepSeek 匯入」選回同一段聊天，核對進度。接續時不會呼叫 AI。' :
           '請到角色匯入重新選擇原檔，核對已建立的角色後再接續。');
         if (row.conflict) button(article,'捨棄衝突副本',()=>resolve(row,'local'));

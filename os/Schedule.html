@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TA 的一天</title>
 <link rel="stylesheet" href="bridge.css">
-<script src="bridge.js" data-page="Schedule"></script>
-<link rel="stylesheet" href="schedule.css">
+<script src="bridge.js" data-page="Schedule" data-fit="flex"></script>
+<link rel="stylesheet" href="schedule.css?v=20261215h">
 </head>
 <body>
 <!-- TA 的一天（os/Schedule.html）：角色今天的行程時間軸。
@@ -22,10 +22,17 @@
   </header>
 
   <main class="sd-scroll" id="sd-scroll">
+    <label id="sd-search" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="sd-find" type="search" placeholder="搜尋角色" aria-label="搜尋角色" aria-controls="sd-chars" maxlength="80" autocomplete="off"></label>
     <div class="sd-chars" id="sd-chars" role="tablist" aria-label="選一位角色"></div>
 
     <section class="sd-now wk-card" id="sd-now" aria-live="polite"></section>
 
+    <div id="sd-feedback">
+      <div id="sd-notice" hidden><span id="sd-error" role="status"></span>
+        <button type="button" class="sd-link" id="sd-retry" hidden>重新讀取</button>
+      </div>
+      <button type="button" class="sd-link" id="sd-cancel" hidden>停止</button>
+    </div>
     <div class="sd-days">
       <div class="wk-seg" id="sd-day" role="tablist" aria-label="哪一天">
         <button type="button" role="tab" data-day="today" aria-selected="true">今天</button>
@@ -48,6 +55,6 @@
     <div class="sd-sheet-b" id="sd-sheet-b"></div>
   </section>
 </div>
-<script src="schedule.js"></script>
+<script src="schedule.js?v=20261215h"></script>
 </body>
 </html>

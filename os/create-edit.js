@@ -247,7 +247,7 @@
     S.cs = { id: id, st: 'loading', from: from || 'ext', msg: '' };
     S.view = 'cset'; C.render();
     var cs = S.cs;
-    Promise.all([api('/api/characters/' + cid(id)), api('/api/characters/' + cid(id) + '/home').catch(function () { return null; })]).then(function (r) {
+    Promise.all([api('/api/characters/' + cid(id)), api('/api/characters/' + cid(id) + '/home?view=settings').catch(function () { return null; })]).then(function (r) {
       if (S.cs !== cs) return;
       setup(r[0], r[1]); cs.st = 'ready';
       if (S.view === 'cset') C.render();
@@ -845,7 +845,7 @@
       if (W && W.go) W.go('Main'); else location.href = 'Main.dc.html';
     };
     if (E.conv) { open(E.conv); return; }
-    api('/api/characters/' + cid(E.id) + '/home').then(function (x) { E.conv = (x && x.conversationId) || ''; open(E.conv); }, function () { open(''); });
+    api('/api/characters/' + cid(E.id) + '/home?view=conversation').then(function (x) { E.conv = (x && x.conversationId) || ''; open(E.conv); }, function () { open(''); });
   }
 
 
@@ -1071,7 +1071,7 @@
   // 從聲音、記憶那幾頁回來：值可能變了，重讀一次（還沒儲存的修改留著）
   function refreshLive() {
     var E = S.edit, cs = S.cs; if (!E || !cs || S.view !== 'cset' || S.busy) return;
-    Promise.all([api('/api/characters/' + cid(E.id)), api('/api/characters/' + cid(E.id) + '/home').catch(function () { return null; })]).then(function (r) {
+    Promise.all([api('/api/characters/' + cid(E.id)), api('/api/characters/' + cid(E.id) + '/home?view=settings').catch(function () { return null; })]).then(function (r) {
       if (S.edit !== E || S.cs !== cs || S.view !== 'cset') return;
       E.ch = r[0]; if (r[1]) { E.home = r[1]; E.conv = r[1].conversationId || E.conv; }
       C.render(); loadInit();

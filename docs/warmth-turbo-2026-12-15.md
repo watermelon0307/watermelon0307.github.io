@@ -318,3 +318,27 @@ Node 24.22.3 搭配 PGlite 0.3.14，建 240 筆、取 200 筆，暖機 5 次後�
 `tools/relay-test/` 的 `voice-fixture.mjs`、`postgres-fixture.mjs` 是隔離測試工具。`voice-ledger.test.mjs`、`voice-gateway.test.mjs`、`voice-replay.test.mjs`、`wallet-read.perf.mjs`、`voice-wallet.e2e.mjs` 使用 PGlite，最後一支另需 Playwright 與 Chromium。`voice-concurrency.test.mjs`、`wallet-index.perf.mjs` 使用 Unix 私有插座，需一般使用者權限、`pg` 8.16.3 與 `PG_BIN` 指向 PostgreSQL 的 `initdb`、`postgres` 目錄。`wallet-index.perf.mjs --reverse` 可對調帳號。`voice-replay.test.mjs` 及 `wallet-read.perf.mjs` 可另帶先前工作樹的 `supabase/functions/llm/index.ts` 路徑。`supabase/functions/llm/handler_test.ts` 與 `tools/relay-test/official-status.e2e.mjs` 同步補測，外殼升級與橋接檔失敗連跑三輪通過。
 
 [部署順序與回滾](../supabase/functions/llm/README.md#官方語音預留與錢包快照)包含可選的 `supabase/sql/wallet-recent-index.sql`。先遷移、再部署網關、最後更新客戶端。回滾先停止新增語音，核對待處理交易，保留帳本與收據。舊客戶端未提供編號的獨立重送無法保證去重。沒有安裝排程，沒有後續活動的帳號要另由服務端核對逾時交易。正式遷移、外部音色、真機弱網與服務可用性仍待驗證。下一步繼續檢查多視窗長時間運行及跨模組恢復。
+
+## 第二、三、四、五、七階段補測　角色行程與桌面入口
+
+### 原因與修正
+
+* 基準 `5a89ce48` 在重新安排時先刪除當天紀錄。生成失敗後，本地範本取代了舊行程，回傳狀態仍為 200。切換到清禾後，秋原較晚回來的內容能改寫清禾的畫面。`index.app.js` 改用同一資料庫、角色和當地日期共用的生成工作。個別讀者可取消，最後一位離開才中止來源。先驗證格式及時段，再在同一筆 SQLite 交易內複查既有行程、角色、作息與權限並寫入。沒有模型的本地安排保留原本規則，首次自動安排的降級有來源標示。重排失敗保留舊版。跨午夜的過時請求可以在呼叫模型前拒絕。
+* `os/Schedule.html`、`os/schedule.js`、`os/schedule.css` 使用可見範圍前後各 5 個緩衝按鈕、搜尋、鍵盤及按需讀取大頭像。重排期間可以瀏覽原行程與停止，快取畫面不做每分鐘刷新，回到前台才更新。作息表單能核對衝突與保留未完成內容。`os/bridge.js`、`os/recovery.js` 沿用分頁草稿及既有的自願本機儲存機制，換帳號立即清掉畫面。行程更新使用專屬事件，避免讓桌面與信箱全面重查。
+* `os/create-edit.js`、`os/home-sticky.js`、`os/hub-ui.js`、`os/library-community.js` 和舊介面開對話時，對話編號和設定統計走精簡的首頁檢視。完整首頁與行程頁只暴露可顯示的行程欄位，角色引擎仍可讀取原本的內心話。更新 `index.html`、`sw.js` 和 `docs/architecture-inventory.md`。
+
+### 可重現的數據
+
+使用 `tools/perf-test/perf.mjs` 及 `tools/perf-test/schedule.mjs`，在相同 Linux 環境、Chromium 156、390 × 844、隔離的實際 SQLite 中建立 500 位角色。每次測試重新建立資料。模型回應由測試控制，以指定返回順序及故障。清單讀取從發出頁內請求到文字及 JSON 解析完畢。預熱 2 次後取 15 個樣本，P95 是這次的最大值，可能受同機其他工作影響。
+
+| 項目 | [基準](verification/238-turbo/schedule/before.json) | [修改後](verification/238-turbo/schedule/after.json) |
+|---|---:|---:|
+| 角色清單 UTF-8 位元組 | 1,173,548 | 48,769 |
+| P50 / P95（ms） | 42.9 / 75.7 | 3.3 / 9.4 |
+| 當下掛載的角色按鈕 | 500 | 11 |
+| 只求對話編號時的模型呼叫 | 1 | 0 |
+| 無效模型回應 HTTP 狀態，保留舊行程 | 200，否 | 502，是 |
+| 清禾的標題被舊請求改為秋原 | 是 | 否 |
+
+* 執行 `SCHEDULE_ROLES=500 PERF_ONLY=schedule PERF_OUT=/tmp/day.json node tools/perf-test/perf.mjs`。基準版套用同一測試檔並設 `SCHEDULE_BASELINE=1`。另可指定 `SCHEDULE_SHOTS=/tmp/day` 保存截圖。驗證涵蓋共享請求單方取消、最後一方取消、寫入失敗、作息和行程版本衝突、權限、損壞資料、隱私、延遲回應、明日行程、前後台與登出等。五組視窗 320 × 568、390 × 844、844 × 390、820 × 1180、1280 × 800 均無橫向溢出。[手機截圖](verification/238-turbo/schedule/phone.png)使用測試角色。角色設定 104 項、便利貼 11 項、最近復原、角色卡和聊天匯入復原、流暢度及背景頁測試均通過。架構和分包檢查通過。
+* 限制包括角色清單仍一次載入精簡索引、模型供應商費用與實體裝置未實測。版本核對限於目前資料庫實例，未取代雲端衝突處理。回滾時可一併還原上述頁面與 API 並更新快取版本。行程資料仍在原表，保留新資料、既有草稿和備份。下一步檢查桌面未讀徽章與信箱逐角色查詢。

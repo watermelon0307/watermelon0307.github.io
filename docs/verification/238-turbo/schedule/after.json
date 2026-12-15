@@ -1,0 +1,96 @@
+{
+  "n": 500,
+  "privateFieldInHome": false,
+  "modelCallsForConversation": 0,
+  "oldPresentDuringGeneration": true,
+  "invalidStatus": 502,
+  "oldPreservedAfterInvalid": true,
+  "bytes": 48769,
+  "leaked": false,
+  "samples": [
+    2.6,
+    9.4,
+    2.9,
+    3.3,
+    6.1,
+    2.7,
+    3.4,
+    3.3,
+    6.6,
+    2.7,
+    3.7,
+    3.8,
+    7.1,
+    3.1,
+    2.9
+  ],
+  "p50": 3.3,
+  "p95": 9.4,
+  "active": "sched_1",
+  "title": "清禾 的一天",
+  "buttons": 11,
+  "late": false,
+  "checks": [
+    "partial views and permissions",
+    "shared generator and detached reader",
+    "SQL write failure leaves previous row intact",
+    "concurrent update wins, duplicate times rejected",
+    "routine update invalidates generation and stale saves",
+    "tomorrow isolation, rejection and unreadable rows",
+    "keyboard navigation, filtered window and IME input",
+    "stop and late response isolation",
+    "routine draft, required fields, cancel and save",
+    "compare and restore without overwriting another window",
+    "hidden views suspend requests and refresh on resume",
+    "large avatars fetched only near selection",
+    "phone, landscape, tablet and desktop",
+    "discard active requests and private UI on account change"
+  ],
+  "viewports": [
+    {
+      "width": 320,
+      "height": 568,
+      "w": 320,
+      "h": 568,
+      "buttons": 10,
+      "overflow": 0,
+      "visible": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "w": 390,
+      "h": 844,
+      "buttons": 11,
+      "overflow": 0,
+      "visible": true
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "w": 844,
+      "h": 390,
+      "buttons": 15,
+      "overflow": 0,
+      "visible": true
+    },
+    {
+      "width": 820,
+      "height": 1180,
+      "w": 820,
+      "h": 1180,
+      "buttons": 15,
+      "overflow": 0,
+      "visible": true
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "w": 1280,
+      "h": 800,
+      "buttons": 15,
+      "overflow": 0,
+      "visible": true
+    }
+  ]
+}

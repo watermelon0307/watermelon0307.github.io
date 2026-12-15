@@ -790,7 +790,7 @@
     if (!S.live) { toast('要在 WARMTH OS 裡打開才能聊天'); return; }
     if (c.src === 'mine') {
       if (btn) btn.disabled = true;
-      W.api('/api/characters/' + encodeURIComponent(c.rid) + '/home').then(function (x) { if (btn) btn.disabled = false; if (x && x.conversationId) goChat(x.conversationId); else toast('找不到和 TA 的聊天室'); }, function () { if (btn) btn.disabled = false; toast('找不到和 TA 的聊天室'); });
+      W.api('/api/characters/' + encodeURIComponent(c.rid) + '/home?view=conversation').then(function (x) { if (btn) btn.disabled = false; if (x && x.conversationId) goChat(x.conversationId); else toast('找不到和 TA 的聊天室'); }, function () { if (btn) btn.disabled = false; toast('找不到和 TA 的聊天室'); });
       return;
     }
     if (c.src === 'community') { if (H.cmEnter) H.cmEnter(c, btn); return; }

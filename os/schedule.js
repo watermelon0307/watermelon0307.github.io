@@ -1,7 +1,7 @@
 /* TA 的一天（os/Schedule.html 的邏輯）
    資料：GET /api/characters/:id/schedule → { name, today:[{time, activity, place, mood, busy}], tomorrow（排好了才有）, now（現在那一段的 time）,
          clock（TA 那邊現在幾點）, locked（關係還沒到，看不到行程時的說明）, routine（固定作息）, ai（false＝沒設定 AI，用範本排） }
-   重新安排：POST /api/characters/:id/schedule/regen { day:'today'|'tomorrow' }——後端清掉那天，再走原本的生成（QNA），不是另一套。
+   重新安排：POST /api/characters/:id/schedule/regen { day, date, revision }。通過檢查後才寫入。
    固定作息：PUT /api/characters/:id { data:{ routine } }（關掉＝routine:null）；只有自己建立的角色能改。 */
 (function () {
   'use strict';
@@ -23,50 +23,160 @@
     moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></svg>'
   };
 
-  var chars = [], id = '', data = null, day = 'today', tok = 0, working = false, sheet = null;
+  var chars = [], byId = new Map(), visible = [], id = '', data = null, day = 'today', sheet = null;
+  var active = null, sheetFocus, sheetTimer, minute, frame, refresh, pending = false;
+  var parked = false, covered = false, retired = false;
+  function valid() { return !retired && W?.isCurrentProfile?.() !== false; }
+  function foreground() { return valid() && !document.hidden && !parked && !covered; }
+  function current(t) { return valid() && active === t && id === t.id && !t.ctrl.signal.aborted; }
+  function cancel() {
+    var t = active;
+    active = null;
+    if (t) t.ctrl.abort();
+    $('sd-cancel').hidden = true;
+    $('sd-line').setAttribute('aria-busy','false');
+  }
+  function begin(kind) {
+    cancel();
+    active = { id:id, kind:kind, ctrl:new AbortController() };
+    $('sd-line').setAttribute('aria-busy', String(kind !== 'save'));
+    $('sd-cancel').hidden = kind !== 'regen' && kind !== 'load';
+    if (kind !== 'refresh') notice('');
+    return active;
+  }
+  function finish(t) {
+    if (!current(t)) return false;
+    active = null;
+    $('sd-line').setAttribute('aria-busy','false');
+    $('sd-cancel').hidden = true;
+    return true;
+  }
+  function notice(text,retry) {
+    $('sd-error').textContent = text || '';
+    $('sd-retry').hidden = !retry;
+    $('sd-notice').hidden = !text;
+  }
+  function working() { return active?.kind === 'regen'; }
+  function message(e,fallback) { return String(e?.message || fallback).slice(0,180); }
 
-  /* ───────── 角色列 ───────── */
+  // 角色列。只保留畫面附近的按鈕與大型頭像。相同區間不重建節點。
+  const stride = 68, overscan = 5;
+  var range = '', avatars = null;
   function initial(n) { var a = Array.from(String(n || 'T')); return a[a.length - 1] || 'T'; }
   function avatar(c, cls) {
     var u = safeImg(c.avatar);
-    return '<span class="' + cls + '" aria-hidden="true">' + esc(initial(c.name)) + (u ? '<img alt="" src="' + esc(u) + '" onerror="this.remove()">' : '') + '</span>';
+    return '<span class="' + cls + '" aria-hidden="true">' + esc(initial(c.name)) + (u ? '<img loading="lazy" decoding="async" alt="" src="' + esc(u) + '" onerror="this.remove()">' : '') + '</span>';
   }
-  function renderChars() {
-    var box = $('sd-chars');
-    if (chars.length < 2) { box.hidden = true; return; }
-    box.hidden = false;
-    box.innerHTML = chars.map(function (c) {
-      var on = c.id === id;
-      return '<button type="button" role="tab" class="sd-char' + (on ? ' on' : '') + '" aria-selected="' + on + '" data-id="' + esc(c.id) + '">' + avatar(c, 'sd-av') + '<span>' + esc(c.name) + '</span></button>';
-    }).join('');
-    var cur = box.querySelector('.on');
-    if (cur && cur.scrollIntoView) try { cur.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* 略過 */ }
+  async function loadAvatars(list) {
+    avatars?.abort(); avatars = null;
+    const ids = list.filter(c=>c.deferred).map(c=>c.id);
+    if (!ids.length || !foreground()) return;
+    const ctrl = avatars = new AbortController();
+    try {
+      for (let start=0; start<ids.length; start+=24) {
+        const query = new URLSearchParams({view:'schedule'});
+        ids.slice(start,start+24).forEach(k=>query.append('avatar',k));
+        const rows = await api('/api/characters?'+query, {signal:ctrl.signal});
+        if (ctrl !== avatars || !valid()) return;
+        const items = new Map(rows.map(c=>[c.id,c]));
+        for (const b of $('sd-chars').querySelectorAll('.sd-char')) {
+          const row = items.get(b.dataset.id);
+          if (row && safeImg(row.avatar)) b.firstElementChild.outerHTML=avatar({...row,name:charById(row.id)?.name},'sd-av');
+        }
+      }
+    } catch { /* 行程仍可用，保留名字縮寫。 */ }
+    finally { if (ctrl===avatars) avatars=null; }
   }
-
-  /* ───────── 讀資料 ───────── */
-  function load(quiet) {
-    if (!id) return Promise.resolve();
-    var t = ++tok;
-    if (!quiet) { data = null; renderLoading('TA 正在想今天要做什麼…'); }
-    return api('/api/characters/' + encodeURIComponent(id) + '/schedule').then(function (d) {
-      if (t !== tok) return;
-      data = d; render();
-    }, function (e) {
-      if (t !== tok) return;
-      if (!quiet) renderError(e && e.message ? e.message : '讀不到行程');
-    });
+  function renderChars(focusIndex) {
+    const box = $('sd-chars');
+    box.hidden = chars.length < 2;
+    if (box.hidden || !valid()) return;
+    const width=box.clientWidth || 390, n=visible.length;
+    const focus=Number.isInteger(focusIndex);
+    const left = focus ? Math.max(0, Math.min(Math.max(0, n*stride+34-width),focusIndex*stride+51-width/2)) : box.scrollLeft;
+    const lo=Math.max(0,Math.min(n,Math.floor(left/stride)-overscan));
+    const hi=Math.min(n,Math.ceil((left+width)/stride)+overscan);
+    const key=lo+':'+hi+':'+id;
+    if (range === key && !focus) return;
+    range=key;
+    const list=visible.slice(lo,hi), roving=list.some(c=>c.id===id) ? id : list[0]?.id;
+    const spacer=k=>k ? '<i aria-hidden="true" style="flex:0 0 '+(k*stride-6)+'px"></i>' : '';
+    const inside=box.contains(document.activeElement) && document.activeElement.dataset.id;
+    box.innerHTML = n ? spacer(lo)+list.map(function (c,i) {
+      const on=c.id === id;
+      return '<button type="button" role="tab" class="sd-char' + (on ? ' on' : '') +
+        '" aria-selected="' + on + '" aria-setsize="'+n+'" aria-posinset="'+(lo+i+1)+'" tabindex="'+(c.id===roving?'0':'-1')+
+        '" data-id="' + esc(c.id) + '" title="'+esc(c.name)+'">' + avatar(c, 'sd-av') + '<span>' + esc(c.name) + '</span></button>';
+    }).join('')+spacer(n-hi) : '<span class="sd-none" role="status">找不到符合的角色</span>';
+    if (focus) box.scrollLeft = left;
+    const target=focus ? visible[focusIndex]?.id : inside;
+    if (target) {
+      const buttons=[...box.querySelectorAll('.sd-char')];
+      (buttons.find(b=>b.dataset.id===target) || buttons[0])?.focus({preventScroll:true});
+    }
+    loadAvatars(list);
+  }
+  function queueChars() {
+    if (!frame && foreground()) frame=requestAnimationFrame(()=>{ frame=0; renderChars(); });
+  }
+  function filterChars(follow) {
+    const query=$('sd-find').value.trim().toLocaleLowerCase();
+    visible=query ? chars.filter(c=>c.name.toLocaleLowerCase().includes(query)) : chars;
+    range='';
+    const i=follow ? visible.findIndex(c=>c.id===id) : -1;
+    const box=$('sd-chars');
+    if (i<=0) box.scrollLeft=0;
+    renderChars();
+    if (i>0) {
+      box.scrollLeft=Math.max(0,i*stride+51-box.clientWidth/2);
+      renderChars();
+    }
+  }
+  function charById(x) { return byId.get(x); }
+  function path(actor) { return '/api/characters/'+encodeURIComponent(actor); }
+  async function load(quiet) {
+    if (!id || !valid() || (quiet && (active || sheet || !foreground()))) return;
+    const t=begin(quiet?'refresh':'load');
+    pending=false;
+    if (!quiet) { data = null; renderLoading('正在讀取行程…'); }
+    try {
+      const d=await api(path(t.id)+'/schedule',{signal:t.ctrl.signal});
+      if (!current(t)) return;
+      if (d?.id!==t.id) throw new Error('角色資料不符，請重新讀取');
+      finish(t);
+      data=d;
+      notice('');
+      render();
+    } catch (e) {
+      if (!finish(t)) return;
+      if (!quiet || e?.status===403 || e?.status===404 || e?.status===409) {
+        data=null;
+        renderError(message(e,'讀不到行程'));
+      } else notice('暫時無法更新，仍顯示上次讀取的行程。',true);
+    }
+  }
+  function clearView() {
+    document.title = 'TA 的一天';
+    $('sd-routine').disabled=true;
+    $('sd-line')._dayKey=$('sd-now')._dayKey=null;
+    $('sd-line').replaceChildren();
+    $('sd-acts').hidden=true;
+    $('sd-day').parentNode.hidden=true;
+    $('sd-empty').hidden=true;
+    $('sd-foot').textContent='';
   }
   function renderLoading(msg) {
-    $('sd-now').innerHTML = '<div class="sd-wait"><i></i><span>' + esc(msg) + '</span></div>';
-    $('sd-line').innerHTML = '';
-    $('sd-empty').hidden = true;
-    $('sd-acts').hidden = true;
-    $('sd-foot').textContent = '';
+    clearView();
+    $('sd-now').innerHTML='<div class="sd-wait"><i></i><span>'+esc(msg)+'</span></div>';
   }
   function renderError(msg) {
-    $('sd-now').innerHTML = '<div class="sd-msg"><b>現在看不到行程</b><span>' + esc(msg) + '</span></div>';
-    $('sd-line').innerHTML = ''; $('sd-acts').hidden = true; $('sd-empty').hidden = true;
+    clearTimeout(refresh);
+    pending=false;
+    clearView();
+    $('sd-now').innerHTML='<div class="sd-msg"><b>現在看不到行程</b><span>'+esc(msg)+'</span></div>';
+    notice('可以重新讀取，或選擇另一位角色。',true);
   }
+
 
   /* ───────── 畫面 ───────── */
   function curIndex(list) {
@@ -79,6 +189,11 @@
   function render() {
     var d = data;
     if (!d) return;
+    $('sd-routine').disabled=!!d.locked || working();
+    const char=charById(id);
+    if (char && (char.name!==d.name || char.kind!==d.kind)) {
+      char.name=d.name; char.kind=d.kind; filterChars(false);
+    }
     var name = d.name || 'TA';
     document.title = name + ' 的一天';
     var seg = $('sd-day').querySelectorAll('[data-day]');
@@ -87,37 +202,48 @@
 
     // 上面那張「現在」
     var now = $('sd-now');
-    if (d.locked) {
-      now.innerHTML = '<div class="sd-msg sd-locked">' + IC.lock + '<b>還看不到 ' + esc(name) + ' 的行程</b><span>' + esc(d.locked) + '</span></div>';
-    } else {
-      var ci = curIndex(d.today), it = ci >= 0 ? d.today[ci] : null;
-      var away = d.timezone && Math.abs(mins(d.clock) - mins(localClock())) > 30 ? '（' + name + ' 那邊）' : '';
-      if (it) {
-        now.innerHTML = '<div class="sd-now-k"><span>現在 ' + esc(d.clock) + esc(away) + '</span>' + (it.busy ? '<em class="sd-busy">忙，回覆會慢</em>' : '<em class="sd-free">有空，回得比較快</em>') + '</div>' +
-          '<div class="sd-now-m">' + avatar({ name: name, avatar: d.avatar }, 'sd-av sd-av-l') + '<div><b>' + esc(it.activity) + '</b>' +
-          '<span>' + (it.place ? IC.pin + esc(it.place) : '') + (it.mood ? '<i class="sd-mood">' + esc(it.mood) + '</i>' : '') + '</span></div></div>';
+    const currentKey=JSON.stringify([d.id,d.name,d.clock,d.now,d.locked,d.revisions?.today,d.ai,d.timezone]);
+    if (now._dayKey!==currentKey) {
+      now._dayKey=currentKey;
+      if (d.locked) {
+        now.innerHTML = '<div class="sd-msg sd-locked">' + IC.lock + '<b>還看不到 ' + esc(name) + ' 的行程</b><span>' + esc(d.locked) + '</span></div>';
       } else {
-        now.innerHTML = '<div class="sd-msg"><b>' + esc(name) + ' 今天還沒有行程</b><span>按下面的「重新安排今天」讓 TA 排一份。</span></div>';
+        var ci = curIndex(d.today), it = ci >= 0 ? d.today[ci] : null;
+        var away = d.timezone && Math.abs(mins(d.clock) - mins(localClock())) > 30 ? '（' + name + ' 那邊）' : '';
+        if (it) {
+          now.innerHTML = '<div class="sd-now-k"><span>現在 ' + esc(d.clock) + esc(away) + '</span>' + (it.busy ? '<em class="sd-busy">忙，回覆會慢</em>' : '<em class="sd-free">有空，回得比較快</em>') + '</div>' +
+            '<div class="sd-now-m">' + avatar({ name: name, avatar: d.avatar }, 'sd-av sd-av-l') + '<div><b>' + esc(it.activity) + '</b>' +
+            '<span>' + (it.place ? IC.pin + esc(it.place) : '') + (it.mood ? '<i class="sd-mood">' + esc(it.mood) + '</i>' : '') + '</span></div></div>';
+        } else {
+          now.innerHTML = '<div class="sd-msg"><b>' + esc(name) + ' 今天還沒有行程</b><span>按下面的「重新安排今天」讓 TA 排一份。</span></div>';
+        }
       }
     }
 
     // 時間軸
     var list = d.locked ? [] : day === 'today' ? d.today : (d.tomorrow || []);
     var idx = day === 'today' ? curIndex(list) : -1;
-    $('sd-line').innerHTML = list.map(function (x, i) {
-      var cls = i === idx ? ' now' : idx >= 0 && i < idx ? ' past' : '';
-      return '<li class="sd-slot' + cls + (x.busy ? ' busy' : '') + '"' + (i === idx ? ' aria-current="time"' : '') + '>' +
-        '<time>' + esc(x.time) + '</time><i class="sd-dot" aria-hidden="true"></i>' +
-        '<div class="sd-body"><b>' + esc(x.activity) + '</b>' +
-        ((x.place || x.mood || x.busy || i === idx) ? '<span class="sd-meta">' +
-          (i === idx ? '<em class="sd-tag-now">現在</em>' : '') +
-          (x.place ? '<span class="sd-place">' + IC.pin + esc(x.place) + '</span>' : '') +
-          (x.mood ? '<i class="sd-mood">' + esc(x.mood) + '</i>' : '') +
-          (x.busy ? '<em class="sd-busy">忙，回覆會慢</em>' : '') + '</span>' : '') +
-        '</div></li>';
-    }).join('');
+    const line=$('sd-line'), lineKey=JSON.stringify([d.id,day,d.revisions?.[day],idx,d.locked,list]);
+    if (line._dayKey!==lineKey) {
+      line._dayKey=lineKey;
+      line.innerHTML = list.map(function (x, i) {
+        var cls = i === idx ? ' now' : idx >= 0 && i < idx ? ' past' : '';
+        return '<li class="sd-slot' + cls + (x.busy ? ' busy' : '') + '"' + (i === idx ? ' aria-current="time"' : '') + '>' +
+          '<time>' + esc(x.time) + '</time><i class="sd-dot" aria-hidden="true"></i>' +
+          '<div class="sd-body"><b>' + esc(x.activity) + '</b>' +
+          ((x.place || x.mood || x.busy || i === idx) ? '<span class="sd-meta">' +
+            (i === idx ? '<em class="sd-tag-now">現在</em>' : '') +
+            (x.place ? '<span class="sd-place">' + IC.pin + esc(x.place) + '</span>' : '') +
+            (x.mood ? '<i class="sd-mood">' + esc(x.mood) + '</i>' : '') +
+            (x.busy ? '<em class="sd-busy">忙，回覆會慢</em>' : '') + '</span>' : '') +
+          '</div></li>';
+      }).join('');
+    }
     var empty = $('sd-empty');
-    if (!d.locked && day === 'tomorrow' && !d.tomorrow) {
+    if (!d.locked && d.unreadable?.[day]) {
+      empty.hidden=false;
+      empty.textContent='這天的行程無法讀取，原始資料已保留。可先備份，再決定是否重新安排。';
+    } else if (!d.locked && day === 'tomorrow' && !d.tomorrow) {
       empty.hidden = false;
       empty.innerHTML = '<p>' + IC.moon + '明天的行程還沒排好。<br>通常到了明天，' + esc(name) + ' 才會決定要做什麼。</p>';
     } else if (!d.locked && !list.length) {
@@ -127,136 +253,328 @@
     // 按鈕與說明
     var acts = $('sd-acts'), rb = $('sd-regen');
     acts.hidden = !!d.locked;
-    rb.querySelector('span').textContent = working ? '正在重新安排…' : day === 'today' ? '重新安排今天' : d.tomorrow ? '重新安排明天' : '先幫 TA 排明天';
-    rb.disabled = working;
-    $('sd-foot').textContent = d.locked ? '' : !d.ai
+    rb.querySelector('span').textContent = working() ? '停止安排' : day === 'today' ? '重新安排今天' : d.tomorrow ? '重新安排明天' : '先幫 TA 排明天';
+    $('sd-foot').textContent = d.locked ? '' : d.sources?.[day]==='fallback' ? '這次無法取得 AI 行程，暫時按角色的職業與作息安排。可以稍後再重排。' : d.ai && d.sources?.[day]==='local'
+      ? '這份行程是依照角色的職業與作息安排的。可以使用目前的 AI 服務重新安排。' : !d.ai
       ? '現在沒有接上 AI：行程照職業的範本排。到「設定 → AI 服務」接上之後，' + name + ' 會照自己的性格排一天。'
       : '行程每天排一次，聊天時 ' + name + ' 會照著說自己在做什麼；忙的時段回覆會慢一點。' + (d.routine ? '有固定作息：' + d.routine.wake + ' 起床、' + d.routine.sleep + ' 睡覺。' : '');
   }
 
   /* ───────── 重新安排 ───────── */
-  function regen(which) {
-    if (working || !id) return;
-    working = true; render();
-    var name = (data && data.name) || 'TA';
-    api('/api/characters/' + encodeURIComponent(id) + '/schedule/regen', { method: 'POST', body: { day: which } }).then(function (d) {
-      data = d; working = false; day = which; render();
-      toast(which === 'tomorrow' ? name + ' 把明天排好了' : name + ' 重新安排了今天');
-    }, function (e) {
-      working = false; render();
-      toast(e && e.message ? e.message : '沒有排成功，等一下再試');
-    });
+  async function regen(which) {
+    if (working() || !data || data.locked || !id || !valid()) return;
+    const name=data.name || 'TA', t=begin('regen');
+    const body={day:which, date:which==='today'?data.date:data.tomorrowDate, revision:data.revisions?.[which]};
+    render();
+    notice('正在安排'+(which==='today'?'今天':'明天')+'，完成前可繼續查看原行程。');
+    try {
+      const d=await api(path(t.id)+'/schedule/regen',{method:'POST',body,signal:t.ctrl.signal});
+      if (!current(t)) return;
+      if (d?.id!==t.id) throw Error('角色資料不符，請重新讀取');
+      finish(t);
+      notice('');
+      data=d;
+      render();
+      toast(which==='tomorrow'?name+' 把明天排好了':name+' 重新安排了今天');
+    } catch (e) {
+      if (!finish(t)) return;
+      if (e?.status===403 || e?.status===404) {
+        data=null;
+        renderError(message(e,'已無法查看這份行程'));
+        return;
+      }
+      render();
+      notice(message(e,'沒有排成功，請稍後重試'),true);
+    }
   }
+
   function askRegen() {
-    if (!data || working) return;
+    if (working()) { $('sd-cancel').click(); return; }
+    if (!data || data.locked || !valid()) return;
     var which = day, name = data.name || 'TA';
-    if (which === 'tomorrow' && !data.tomorrow) { regen('tomorrow'); return; }
+    if (which === 'tomorrow' && !data.tomorrow && !data.unreadable?.tomorrow) { regen('tomorrow'); return; }
     openSheet('regen', which === 'today' ? '重新安排今天？' : '重新安排明天？',
       '<p class="sd-p">' + esc(name) + (which === 'today' ? ' 今天' : ' 明天') + '的行程會整份重排：在哪裡、心情、什麼時候忙都可能不一樣。已經聊過的內容不會改。' + (data.ai ? '' : '<br>（現在沒有接上 AI，重排還是照範本，結果會差不多。）') + '</p>' +
       '<div class="sd-btns"><button type="button" class="wk-btn-ghost" data-k="close">先不要</button><button type="button" class="wk-btn" data-k="regen" data-day="' + which + '">重新安排</button></div>');
   }
 
   /* ───────── 固定作息 ───────── */
-  function editable() { var c = charById(id); return !!(c && (c.kind === 'custom' || c.kind === 'memorial')); }
-  function charById(x) { for (var i = 0; i < chars.length; i++) if (chars[i].id === x) return chars[i]; return null; }
-  function openRoutine() {
-    if (!data) return;
-    var rt = data.routine, on = !!rt, can = editable(), v = rt || DEF_RT, name = data.name || 'TA';
-    var rows = RT_KEYS.map(function (k) {
-      return '<label class="sd-rt"><span>' + esc(k[1]) + '</span><input class="wk-input" type="time" name="' + k[0] + '" value="' + esc(v[k[0]] || DEF_RT[k[0]]) + '"' + (can ? '' : ' disabled') + '></label>';
-    }).join('');
-    openSheet('routine', '固定作息',
-      '<p class="sd-p">打開後，' + esc(name) + ' 每天的行程會照這五個時間排；關掉就依職業和性格自動安排。改了之後從下一次排行程開始算。</p>' +
-      '<div class="sd-row"><div><b>固定作息</b><span>' + (on ? '開著' : '關著：自動安排') + '</span></div><button type="button" class="wk-switch" id="sd-rt-on" role="switch" aria-checked="' + on + '" aria-label="固定作息"' + (can ? '' : ' disabled') + '></button></div>' +
-      '<div class="sd-rts" id="sd-rts"' + (on ? '' : ' hidden') + '>' + rows + '</div>' +
-      (can ? '<div class="sd-btns"><button type="button" class="wk-btn-ghost" data-k="close">取消</button><button type="button" class="wk-btn" data-k="saveRt">儲存</button></div>'
-        : '<p class="sd-p sd-dim">' + esc(name) + ' 不是你建立的角色，作息是設定好的，這裡只能看。想改的話，可以在角色設定把 TA 複製成自己的角色。</p>'));
+  // 與其他復原項目共用分頁或使用者主動開啟的本機草稿儲存。
+  const drafts = W?.draftStore?.('routine',512);
+  function editable() { return !!data && !data.locked && ['custom','memorial'].includes(data.kind); }
+  function readRoutine() {
+    const values={};
+    for (const [key] of RT_KEYS) values[key]=$('sd-rts').querySelector('[name="'+key+'"]').value;
+    return {base:data.routine || null,enabled:$('sd-rt-on').getAttribute('aria-checked')==='true',values};
   }
-  function saveRoutine() {
-    var b = $('sd-sheet-b'), on = $('sd-rt-on').getAttribute('aria-checked') === 'true', rt = null;
-    if (on) {
-      rt = {};
-      RT_KEYS.forEach(function (k) { var el = b.querySelector('input[name="' + k[0] + '"]'); rt[k[0]] = el && /^\d{2}:\d{2}$/.test(el.value) ? el.value : DEF_RT[k[0]]; });
+  function keepRoutine() {
+    if (sheet!=='routine' || !editable() || !valid() || active?.kind==='save') return;
+    const stored=drafts?.saveNow(id,JSON.stringify(readRoutine()));
+    if (!stored) $('sd-form-error').textContent='儲存空間不足，草稿可能只留在目前視窗。';
+  }
+  function openRoutine() {
+    if (!data || data.locked || working() || !valid()) return;
+    if (active?.kind==='refresh') cancel();
+    const can=editable(), rt=data.routine || null, name=data.name || 'TA';
+    let draft,feedback='';
+    if (can) try {
+      const raw=drafts?.get(id);
+      if (raw) {
+        const saved=JSON.parse(raw);
+        if (!saved.values || typeof saved.enabled!=='boolean' || !RT_KEYS.every(([k])=>typeof saved.values[k]==='string')) throw Error();
+        draft=saved;
+        feedback=JSON.stringify(saved.base)===JSON.stringify(rt) ? '已恢復未儲存的草稿。' : '儲存的作息已變更。這裡保留你的草稿，請核對後再儲存。';
+      }
+    } catch { feedback='無法讀取作息草稿。正在顯示目前的設定。'; }
+    const on=draft?.enabled ?? !!rt, v=draft?.values || rt || DEF_RT;
+    const rows=RT_KEYS.map(([k,label])=>
+      '<label class="sd-rt"><span>'+esc(label)+'</span><input class="wk-input" type="time" required name="'+k+'" value="'+esc(v[k] ?? DEF_RT[k])+'"'+(can?'':' disabled')+'></label>'
+    ).join('');
+    openSheet('routine','固定作息',
+      '<p class="sd-p">開啟後，'+esc(name)+' 會從下次排行程起，依照這五個時間安排一天。關閉時會依職業和性格自動安排。</p>'+
+      '<div class="sd-row"><div><b>固定作息</b><span>'+(on?'已開啟':'自動安排')+'</span></div><button type="button" class="wk-switch" id="sd-rt-on" role="switch" aria-checked="'+on+'" aria-label="固定作息"'+(can?'':' disabled')+'></button></div>'+
+      '<div class="sd-rts" id="sd-rts"'+(on?'':' hidden')+'>'+rows+'</div>'+
+      '<p id="sd-form-error" class="sd-p" role="status">'+esc(feedback)+'</p>'+
+      (can ? '<div class="sd-btns"><button type="button" class="wk-btn-ghost" data-k="close">稍後再改</button><button type="button" class="wk-btn" data-k="saveRt">儲存</button></div>'+
+        '<button type="button" class="sd-link" data-k="resetRt">捨棄草稿，讀取已儲存的作息</button>' :
+        '<p class="sd-p sd-dim">這位角色的作息只能查看。可以在角色設定中複製為自己的角色。</p>'));
+  }
+  async function saveRoutine() {
+    if (!valid() || !editable() || active || sheet!=='routine') return;
+    const draft=readRoutine(), rt=draft.enabled ? draft.values : null;
+    const bad=rt && RT_KEYS.find(([k])=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(rt[k]));
+    if (bad) {
+      $('sd-form-error').textContent='請填寫正確的'+bad[1]+'時間。';
+      $('sd-rts').querySelector('[name="'+bad[0]+'"]').focus();
+      return;
     }
-    var btn = b.querySelector('[data-k="saveRt"]'); if (btn) btn.disabled = true;
-    api('/api/characters/' + encodeURIComponent(id), { method: 'PUT', body: { data: { routine: rt } } }).then(function () {
-      try { localStorage.setItem('warmth.char.rev', JSON.stringify({ id: id, t: Date.now() })); } catch (e) { /* 略過 */ }
-      return load(true);
-    }).then(function () {
-      var name = (data && data.name) || 'TA';
-      openSheet('afterRt', '作息存好了', '<p class="sd-p">從下一次排行程開始照' + (rt ? '新的作息' : '職業自動安排') + '。要現在就讓 ' + esc(name) + ' 照這樣重新安排今天嗎？</p>' +
+    keepRoutine();
+    const controls=$('sd-sheet-b').querySelectorAll('button:not([data-k=close]),input');
+    controls.forEach(el=>el.disabled=true);
+    const t=begin('save');
+    try {
+      const saved=await api(path(t.id),{method:'PUT',signal:t.ctrl.signal,body:{data:{routine:rt},previousRoutine:draft.base}});
+      if (!current(t)) return;
+      if (saved?.id!==t.id || JSON.stringify(saved.data?.routine || null)!==JSON.stringify(rt)) throw Error('無法核對儲存結果，請重新讀取');
+      finish(t);
+      drafts?.saveNow(t.id,'');
+      lsSet('warmth.char.rev',JSON.stringify({id:t.id,t:Date.now()}));
+      data.routine=rt;
+      render();
+      openSheet('afterRt','作息存好了','<p class="sd-p">從下一次排行程開始照'+(rt?'新的作息':'職業自動安排')+'。要現在就讓 '+esc(data.name || 'TA')+' 重新安排今天嗎？</p>'+
         '<div class="sd-btns"><button type="button" class="wk-btn-ghost" data-k="close">先不用</button><button type="button" class="wk-btn" data-k="regen" data-day="today">重新安排今天</button></div>');
-    }, function (e) {
-      if (btn) btn.disabled = false;
-      toast(e && e.message ? e.message : '沒有存成功');
-    });
+    } catch (e) {
+      if (!finish(t)) return;
+      controls.forEach(el=>el.disabled=false);
+      if (e?.status===409 || e?.status===403 || e?.status===404) {
+        closeSheet();
+        data=null;
+        renderError(message(e,'請重新讀取後核對'));
+        return;
+      }
+      $('sd-form-error').textContent=message(e,'沒有存成功，請稍後重試');
+    }
   }
 
+
   /* ───────── 抽屜 ───────── */
-  function openSheet(kind, title, html) {
-    sheet = kind; $('sd-sheet-t').textContent = title; $('sd-sheet-b').innerHTML = html;
-    $('sd-scrim').hidden = false; $('sd-sheet').hidden = false;
-    requestAnimationFrame(function () { $('sd-sheet').classList.add('on'); $('sd-scrim').classList.add('on'); });
+  function openSheet(kind,title,html) {
+    clearTimeout(sheetTimer);
+    if (!sheet) sheetFocus=document.activeElement;
+    sheet=kind;
+    $('sd-sheet-t').textContent=title;
+    $('sd-sheet-b').innerHTML=html;
+    $('sd-sheet-b').scrollTop=0;
+    $('sd-scrim').hidden=$('sd-sheet').hidden=false;
+    $('sd-sheet').inert=false;
+    $('sd-scroll').inert=$('sd-back').parentElement.inert=true;
+    $('sd-sheet-x').focus({preventScroll:true});
+    requestAnimationFrame(()=>{
+      if (sheet) { $('sd-sheet').classList.add('on'); $('sd-scrim').classList.add('on'); }
+    });
   }
   function closeSheet() {
     if (!sheet) return false;
-    sheet = null; $('sd-sheet').classList.remove('on'); $('sd-scrim').classList.remove('on');
-    setTimeout(function () { if (!sheet) { $('sd-sheet').hidden = true; $('sd-scrim').hidden = true; $('sd-sheet-b').innerHTML = ''; } }, 260);
+    if (active?.kind==='save') { cancel(); pending=true; }
+    sheet=null;
+    $('sd-sheet').inert=true;
+    $('sd-scroll').inert=$('sd-back').parentElement.inert=false;
+    $('sd-sheet').classList.remove('on');
+    $('sd-scrim').classList.remove('on');
+    if (sheetFocus?.isConnected) sheetFocus.focus({preventScroll:true});
+    sheetFocus=null;
+    sheetTimer=setTimeout(()=>{
+      $('sd-sheet').hidden=$('sd-scrim').hidden=true;
+      $('sd-sheet-b').replaceChildren();
+    },matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380);
+    if (pending) queueUpdate();
     return true;
   }
-
-  /* ───────── 開始 ───────── */
-  function pick(x) {
-    if (!x || x === id) return;
-    id = x; lsSet(LAST, id); day = 'today'; renderChars(); load();
+  function pick(x,follow=false) {
+    if (!x || !valid() || !charById(x) || (x===id && data)) return;
+    closeSheet();
+    cancel();
+    id=x; day='today'; lsSet(LAST,id);
+    $('sd-scroll').scrollTop=0;
+    if (follow) { $('sd-find').value=''; filterChars(true); }
+    else renderChars();
+    load();
   }
-  function start() {
-    var want = '';
-    try { want = sessionStorage.getItem('warmth.schedule.char') || ''; sessionStorage.removeItem('warmth.schedule.char'); } catch (e) { want = ''; }
-    want = want || lsGet(LAST) || '';
+  function takeTarget() {
+    try {
+      const want=sessionStorage.getItem('warmth.schedule.char');
+      sessionStorage.removeItem('warmth.schedule.char');
+      return want;
+    } catch { return ''; }
+  }
+  async function start(want) {
+    if (!valid()) return;
+    const t=begin('list');
     renderLoading('正在找角色…');
-    api('/api/characters').then(function (list) {
-      chars = (Array.isArray(list) ? list : []).filter(function (c) { return c && c.id && c.kind !== 'npc'; })
-        .sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
-      if (!chars.length) { renderError('還沒有角色。先到「聊天」認識一位角色吧。'); return; }
-      id = charById(want) ? want : chars[0].id;
-      lsSet(LAST, id);
-      renderChars(); load();
-    }, function (e) { renderError(e && e.message ? e.message : '讀不到角色'); });
+    try {
+      const list=await api('/api/characters?view=schedule',{signal:t.ctrl.signal});
+      if (!finish(t)) return;
+      chars=(Array.isArray(list)?list:[]).filter(c=>c?.id && c.kind!=='npc');
+      byId=new Map(chars.map(c=>[c.id,c]));
+      $('sd-search').hidden=chars.length<12;
+      if (!chars.length) { id=''; filterChars(false); renderError('還沒有角色。先到「聊天」認識一位角色吧。'); return; }
+      const preferred=takeTarget() || want || lsGet(LAST);
+      data=null;
+      pick(charById(preferred)?preferred:chars[0].id,true);
+    } catch(e) {
+      if (finish(t)) renderError(message(e,'讀不到角色'));
+    }
   }
 
-  $('sd-back').addEventListener('click', function () { if (!closeSheet()) { if (W && W.back) W.back(); else history.back(); } });
-  $('sd-routine').addEventListener('click', openRoutine);
-  $('sd-regen').addEventListener('click', askRegen);
-  $('sd-scrim').addEventListener('click', closeSheet);
-  $('sd-sheet-x').addEventListener('click', closeSheet);
-  $('sd-chars').addEventListener('click', function (e) { var b = e.target.closest('[data-id]'); if (b) pick(b.getAttribute('data-id')); });
-  $('sd-day').addEventListener('click', function (e) { var b = e.target.closest('[data-day]'); if (!b) return; day = b.getAttribute('data-day'); render(); });
-  $('sd-sheet-b').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-k],#sd-rt-on');
-    if (!b || b.disabled) return;
-    if (b.id === 'sd-rt-on') {
-      var on = b.getAttribute('aria-checked') !== 'true';
-      b.setAttribute('aria-checked', String(on));
-      $('sd-rts').hidden = !on;
-      var lab = b.parentNode.querySelector('span'); if (lab) lab.textContent = on ? '開著' : '關著：自動安排';
+  $('sd-back').addEventListener('click',()=>{ if (!closeSheet()) { cancel(); if(W?.back) W.back(); else history.back(); } });
+  $('sd-routine').addEventListener('click',openRoutine);
+  $('sd-regen').addEventListener('click',askRegen);
+  $('sd-scrim').addEventListener('click',closeSheet);
+  $('sd-sheet-x').addEventListener('click',closeSheet);
+  $('sd-retry').addEventListener('click',()=>data ? load() : start(id));
+  $('sd-cancel').addEventListener('click',()=>{
+    if (!active) return;
+    cancel();
+    if (data) { render(); notice('已停止安排。',true); }
+    else renderError('已停止讀取。');
+  });
+  $('sd-chars').addEventListener('click',e=>{
+    const b=e.target.closest('[data-id]');
+    if (b) pick(b.dataset.id);
+  });
+  $('sd-chars').addEventListener('keydown',e=>{
+    const b=e.target.closest('[data-id]');
+    if (!b) return;
+    const index=visible.findIndex(c=>c.id===b.dataset.id);
+    const target={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:visible.length-1}[e.key];
+    if (target===undefined) return;
+    e.preventDefault();
+    const i=Math.min(visible.length-1,Math.max(0,target));
+    // 移動焦點不連續呼叫模型。按 Enter 或空白鍵才選取。
+    renderChars(i);
+  });
+  $('sd-chars').addEventListener('scroll',queueChars,{passive:true});
+  const resizer=typeof ResizeObserver!=='undefined' ? new ResizeObserver(queueChars) : null;
+  resizer?.observe($('sd-chars'));
+  $('sd-find').addEventListener('input',e=>{ if (!e.isComposing) filterChars(false); });
+  $('sd-find').addEventListener('compositionend',()=>filterChars(false));
+  $('sd-find').addEventListener('keydown',e=>{
+    if (e.key==='Enter' && !e.isComposing && visible.length) { e.preventDefault(); pick(visible[0].id); }
+  });
+  $('sd-day').addEventListener('click',e=>{
+    const b=e.target.closest('[data-day]');
+    if (b && data && !data.locked) { day=b.dataset.day; render(); }
+  });
+  $('sd-day').addEventListener('keydown',e=>{
+    if (e.key==='ArrowLeft' || e.key==='ArrowRight') {
+      e.preventDefault();
+      const b=$('sd-day').querySelector('[aria-selected=false]');
+      b?.click(); b?.focus();
+    }
+  });
+  $('sd-sheet-b').addEventListener('input',keepRoutine);
+  $('sd-sheet-b').addEventListener('click',e=>{
+    const b=e.target.closest('[data-k],#sd-rt-on');
+    if (!b || b.disabled || !sheet || !valid()) return;
+    if (b.id==='sd-rt-on') {
+      const on=b.getAttribute('aria-checked')!=='true';
+      b.setAttribute('aria-checked',String(on));
+      $('sd-rts').hidden=!on;
+      b.parentNode.querySelector('span').textContent=on?'已開啟':'自動安排';
+      keepRoutine();
       return;
     }
-    var k = b.getAttribute('data-k');
-    if (k === 'close') closeSheet();
-    else if (k === 'regen') { var dd = b.getAttribute('data-day') || 'today'; closeSheet(); day = dd; regen(dd); }
-    else if (k === 'saveRt') saveRoutine();
+    const k=b.dataset.k;
+    if (k==='close') closeSheet();
+    else if (k==='regen') { const dd=b.dataset.day || 'today'; closeSheet(); day=dd; regen(dd); }
+    else if (k==='saveRt') saveRoutine();
+    else if (k==='resetRt' && confirm('捨棄這位角色尚未儲存的作息草稿？')) {
+      drafts?.saveNow(id,'');
+      closeSheet(); load();
+    }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
-  if (W) { var prev = W.handleBack; W.handleBack = function () { return closeSheet() || (prev ? prev.call(W) : false); }; }
-  // 「現在」跟著時間走：每分鐘重讀一次（後端讀的是已排好的那份，不會重新生成）
-  setInterval(function () { if (!document.hidden && data && !working && !sheet) load(true); }, 60000);
-  document.addEventListener('wos:shown', function () {
-    // 這一頁還開著、又從另一位角色的資料卡點進來：換成那一位
-    var want = '';
-    try { want = sessionStorage.getItem('warmth.schedule.char') || ''; sessionStorage.removeItem('warmth.schedule.char'); } catch (e) { want = ''; }
-    if (want && charById(want) && want !== id) { pick(want); return; }
-    if (data && !working) load(true);
+  document.addEventListener('keydown',e=>{ if (e.key==='Escape' && !e.isComposing && closeSheet()) e.preventDefault(); });
+  if (W) {
+    const prev=W.handleBack;
+    W.handleBack=()=>closeSheet() || (prev ? prev.call(W) : false);
+  }
+  function queueUpdate() {
+    clearTimeout(refresh);
+    if (pending && foreground() && !sheet && data && !active) refresh=setTimeout(()=>{
+      if (pending && data && !active && !sheet && foreground()) load(true);
+    },0);
+  }
+  function tick() {
+    clearTimeout(minute);
+    if (foreground()) minute=setTimeout(()=>{
+      if (data && !active && !sheet) load(true);
+      tick();
+    },60025-Date.now()%60000);
+  }
+  function suspend() {
+    clearTimeout(minute); clearTimeout(refresh);
+    if (frame) cancelAnimationFrame(frame);
+    frame=0; range='';
+    avatars?.abort(); avatars=null;
+    if (active?.kind==='refresh') cancel();
+  }
+  function resume() {
+    if (!foreground()) return;
+    tick();
+    queueChars();
+    const target=takeTarget();
+    if (target && target!==id) {
+      if (charById(target)) pick(target,true);
+      else { closeSheet(); start(target); }
+    } else if (data && !active && !sheet) { pending=true; queueUpdate(); }
+  }
+  function stop() {
+    suspend(); cancel();
+    clearTimeout(sheetTimer); resizer?.disconnect();
+  }
+  document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume());
+  document.addEventListener('wos:hidden',()=>{ parked=true; suspend(); });
+  document.addEventListener('wos:covered',()=>{ covered=true; suspend(); });
+  document.addEventListener('wos:shown',()=>{ parked=false; resume(); });
+  document.addEventListener('wos:uncovered',()=>{ covered=false; resume(); });
+  window.addEventListener('wos:discard',()=>{ retired=true; stop(); });
+  window.addEventListener('pagehide',e=>{ if (e.persisted) suspend(); else { retired=true; stop(); } });
+  window.addEventListener('pageshow',e=>{ if (e.persisted) resume(); });
+  W?.on?.(event=>{
+    const relevant=(event?.type==='schedule' && event.characterId===id) ||
+      (event?.type==='refresh' && (event.scope==='all' || event.scope==='relationship:'+id));
+    if (relevant && valid() && !active) {
+      pending=true; queueUpdate();
+    }
   });
+  W?.onOwnerChange?.(()=>{
+    retired=true; stop(); closeSheet();
+    data=null; chars=[]; visible=[]; byId.clear();
+    id=''; $('sd-find').value='';
+    $('sd-chars').replaceChildren(); $('sd-sheet-b').replaceChildren();
+    renderError('帳號已切換，請重新開啟。');
+    notice(''); $('sd-search').hidden=true;
+  });
+  tick();
   start();
 })();
