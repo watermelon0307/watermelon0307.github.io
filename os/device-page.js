@@ -153,7 +153,7 @@
     var h = '<div class="dv-push" id="push">';
     h += '<div class="dv-ban" aria-hidden="true"><img src="../icons/icon-96.png" alt="" width="38" height="38"><span class="bt"><b>' + esc(sample.title) + '</b><span>' + esc(sample.body) + '</span></span><time>現在</time></div>';
     h += '<p class="dv-cap">通知只會長這樣：不帶聊天內容</p>';
-    var state = c.level === 'no' ? '這台做不到' : paused ? '全部暫停中' : sub && on ? '已開通' : sub ? '關著' : '要先設定';
+    var state = c.level === 'no' ? '這台做不到' : paused ? '全部暫停中' : c.unavailable ? '暫時無法連線' : c.reconnect ? '待連接' : sub && on ? '已開通' : sub ? '關著' : '要先設定';
     h += '<div class="dv-st"><h3>關著也收得到 TA 的訊息</h3><em class="' + (state === '已開通' ? 'yes' : '') + '">' + esc(state) + '</em></div>';
     h += '<p>' + (info.native ? '餘溫開著時，TA 會先排好接下來想找妳的時間，排成這支手機的通知；到點就跳，妳點開時 TA 才把話說出來。' : '餘溫開著時，TA 會先排好接下來想找妳的時間（最多 3 則）。到點跳通知，妳點開，TA 才把話說出來——所以通知上看不到內容。') + '</p>';
     if (c.level === 'no') {
@@ -172,10 +172,11 @@
       h += '<p class="dv-why">' + esc(c.note || '通知被關掉了') + '</p><div class="dv-acts"><button type="button" class="btn" data-act="recheck">我打開了，再檢查一次</button></div></div>';
       return h;
     }
-    if (!sub) {
-      if (c.note && /後端/.test(c.note)) h += '<p class="dv-why">' + esc(c.note) + '。架好之前，TA 的訊息會在妳打開餘溫時補上。</p>';
-      h += '<div class="dv-acts"><button type="button" class="btn p" data-act="enable">打開通知</button></div>';
-      h += '<p class="dv-fine">按了會跳系統的「允許通知」。之後隨時可以在這裡關掉。</p></div>';
+    if (c.unavailable) h += '<p class="dv-why">' + esc(c.note) + '。這段期間，TA 的訊息會在妳打開餘溫時補上。</p>';
+    if (!sub || c.reconnect) {
+      var retry = !info.native && granted;
+      h += '<div class="dv-acts"><button type="button" class="btn p" data-act="enable" data-retry="' + (retry ? '1' : '0') + '">' + (retry ? '重新連接推送' : '打開通知') + '</button></div>';
+      h += '<p class="dv-fine">' + (retry ? '系統已允許通知。連接成功後，就能發送測試通知。' : '按了會跳系統的「允許通知」。之後隨時可以在這裡關掉。') + '</p></div>';
       return h;
     }
     h += '<div class="dv-swbox">';
@@ -497,7 +498,7 @@
     }
     if (act === 'enable') {
       // 要在她點的這一下裡請系統問「允許通知」：直接呼叫，前面不等別的
-      busy = true; t.disabled = true; t.textContent = '等系統問妳…';
+      busy = true; t.disabled = true; t.textContent = t.dataset.retry === '1' ? '正在連接推送…' : '等系統問妳…';
       dev.notify.enable().then(function (r) {
         busy = false;
         if (r && r.ok) {

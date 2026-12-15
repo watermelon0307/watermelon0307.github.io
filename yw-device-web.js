@@ -79,20 +79,36 @@
     if (keep) return go(lastToken || storedToken());
     return token().then(go);
   }
-  var srvWait = null;
+  // 暫時離線時也要短暫記住結果，避免 caps 事件引起反覆查詢。手動重試一律重新連線。
+  var srvWait = null, srvLast = null;
+  function cachedServer() {
+    var c = srvLast || ssGet(SS_SRV);
+    return c && Date.now() - c.at < (c.ready ? 600000 : 15000) ? c : null;
+  }
+  function unavailable(srv) {
+    return srv.offline ? "暫時連不到通知服務，請檢查網路後重試" : "通知服務暫時無法使用，請稍後重試";
+  }
   function server(fresh) {
-    var c = ssGet(SS_SRV);
-    if (!fresh && c && Date.now() - c.at < 10 * 60000) return Promise.resolve(c);
+    var c = cachedServer();
+    if (!fresh && c) return Promise.resolve(c);
     if (srvWait) return srvWait;
-    if (!fnURL()) return Promise.resolve({ ready: false, key: "", why: "沒有設定 Supabase", at: Date.now() });
+    if (!fnURL()) {
+      srvLast = { ready: false, key: "", at: Date.now() };
+      return Promise.resolve(srvLast);
+    }
     var ctl = typeof AbortController === "function" ? new AbortController() : null;
     var to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
     srvWait = fetch(fnURL(""), { cache: "no-store", headers: apikey() ? { apikey: apikey() } : {}, signal: ctl ? ctl.signal : undefined }).then(function (r) {
-      if (r.status === 404) return { ready: false, key: "", why: "推播後端還沒部署" };
-      return r.json().then(function (j) { return { ready: !!(j && j.ready && j.vapidPublicKey), key: (j && j.vapidPublicKey) || "", why: (j && j.why) || "" }; });
-    }).catch(function () { return { ready: false, key: "", why: "連不到推播後端", offline: true }; }).then(function (x) {
+      if (!r.ok) return { ready: false, key: "" };
+      // 健康檢查的 why 可能是部署指令，不傳給使用者、不保存在裝置。
+      return r.json().then(function (j) {
+        var ready = !!(j && j.ok && j.ready && j.vapidPublicKey);
+        return { ready: ready, key: ready ? j.vapidPublicKey : "" };
+      });
+    }).catch(function () { return { ready: false, key: "", offline: true }; }).then(function (x) {
       clearTimeout(to); srvWait = null; x.at = Date.now();
-      if (!x.offline) ssSet(SS_SRV, x);
+      srvLast = x;
+      ssSet(SS_SRV, x.ready ? x : null);
       return x;
     });
     return srvWait;
@@ -191,17 +207,18 @@
         else t.push = { level: "setup", how: s.why, needs: info.inApp ? ["install"] : ["install", "notifications"] };
         return t;
       }
-      // 推播後端的狀態：有十分鐘內的結果就用；沒有就先不等網路（能力表不能卡住別的畫面），背景問完再通知大家重讀
-      var c = ssGet(SS_SRV), srvNow = c && Date.now() - c.at < 10 * 60000 ? c : null;
+      // 不等待網路，完成後通知設定頁更新。
+      var srvNow = cachedServer();
       if (!srvNow) server(false).then(function () { if (emitCore) emitCore("caps", null); });
       return Promise.resolve(srvNow || { ready: true, pending: true, key: "" }).then(function (srv) {
         if (perm === "denied") t.push = { level: "setup", how: "", needs: ["notifications"], note: deniedText(info) };
         else if (!loggedIn()) t.push = { level: "setup", how: "登入餘溫帳號，再打開通知", needs: ["login", "notifications"] };
-        else if (!srv.ready) t.push = { level: "setup", how: "", needs: ["notifications"], note: srv.offline ? "現在連不到推播後端" : "推播後端還沒架好" + (srv.why ? "（" + srv.why + "）" : "") };
+        else if (!srv.ready) t.push = { level: "setup", how: "", needs: [], unavailable: true, note: unavailable(srv) };
         else if (perm === "granted" && st.sub && (srv.pending || st.key === srv.key) && paused) t.push = { level: "setup", how: "全部暫停中：恢復之後這台才會再跳通知", needs: [] };
         else if (perm === "granted" && st.sub && (srv.pending || st.key === srv.key) && !chosen) t.push = { level: "setup", how: "已經關掉：餘溫關著時這台不會跳通知", needs: ["notifications"] };
         else if (perm === "granted" && st.sub && (srv.pending || st.key === srv.key)) t.push = { level: "yes", how: "已經開通：TA 想找妳時，這台會跳通知", needs: [] };
         else if (perm === "granted" && paused) t.push = { level: "setup", how: "全部暫停中：恢復之後會自動重新開通", needs: [] };
+        else if (perm === "granted") t.push = { level: "setup", how: "系統已允許通知，還需連接餘溫的推送服務", needs: [], reconnect: true };
         else t.push = { level: "setup", how: "打開通知；餘溫關著時，TA 想找妳就會跳通知", needs: ["notifications"] };
         if (info.os === "android") t.push.note = (t.push.note ? t.push.note + "。" : "") + "有些品牌會關掉瀏覽器的背景，通知可能晚一點到";
         if (info.os === "harmony" && t.push.level !== "yes") { t.push.level = "unknown"; t.push.note = (t.push.note ? t.push.note + "。" : "") + "華為瀏覽器的網頁推播沒在真機試過，打開了才知道收不收得到"; }
@@ -239,7 +256,7 @@
           if (p === "denied") return fail("denied", deniedText(info));
           if (p !== "granted") return fail("cancel", "沒有允許通知");
           return server(true).then(function (srv) {
-            if (!srv.ready) return fail("need-setup", srv.offline ? "通知已允許；現在連不到推播後端，等一下再試" : "通知已允許；推播後端還沒架好" + (srv.why ? "（" + srv.why + "）" : ""), { permission: "granted" });
+            if (!srv.ready) return fail("need-setup", "系統已允許通知。" + unavailable(srv), { permission: "granted" });
             return subscribe(srv);
           });
         });

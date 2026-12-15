@@ -12,7 +12,7 @@
 1. 打開 [Supabase 後台](https://supabase.com/dashboard) → 餘溫的專案（`lsgxrixqabdtlabjqyuz`）→ 左邊 **Edge Functions**。
 2. **Deploy a new function** → **Via Editor**，名稱填 `push`，把 [`index.ts`](./index.ts) 整個貼上，按 **Deploy function**。
 3. 打開這個函式的設定，把 **Enforce JWT Verification** 關掉（登入在函式裡自己檢查；每分鐘的排程也不用帶登入）。
-4. 左邊 **SQL Editor** → New query，把 [`supabase/sql/push.sql`](../../sql/push.sql) 整份貼上、按 **Run**。會建三張資料表、每分鐘一次的排程、一組只存在資料庫裡的內部密語。
+4. 正式站可在 GitHub Actions 的「餘溫推送通知」選 main，執行 `install`，等待推送與排程驗證。若要手動安裝，請到左邊 **SQL Editor** → New query，把 [`supabase/sql/push.sql`](../../sql/push.sql) 整份貼上、按 **Run**。會建三張資料表、每分鐘一次的排程、一組只存在資料庫裡的內部密語。
    - 如果說找不到 `pg_cron` 或 `pg_net`：到 **Database → Extensions** 把這兩個打開，再 Run 一次。
 5. 檢查：瀏覽器打開 <https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/push>，看到 `"ready":true` 就好了。
 6. 回到餘溫 → 設定 → 這台手機 → 打開「關著也收得到 TA 的訊息」→ 按「送一則試試」。
@@ -46,7 +46,7 @@ npx supabase functions deploy push --project-ref lsgxrixqabdtlabjqyuz --no-verif
 | --- | --- | --- |
 | `warmth_push_subs` | 哪台裝置收通知：推播服務給的網址與公開金鑰、帳號、裝置代號 | 到她關掉通知；推播服務說失效（404／410）就自動刪 |
 | `warmth_push_queue` | 什麼時候跳哪一則：標題、「沈硯傳了一則訊息」、要打開哪段聊天 | 送出後 7 天清掉；到點 30 分鐘還沒送出去就取消 |
-| `warmth_kv` | VAPID 金鑰 | 一直 |
+| `warmth_kv` | VAPID 金鑰及最近一筆排程請求編號 | 金鑰保留，請求編號每分鐘覆蓋 |
 
 全部開 RLS 而且不給任何 policy：網頁讀寫不到，只有這支函式用服務金鑰能碰。帳號刪掉時一起刪（`on delete cascade`）。
 
