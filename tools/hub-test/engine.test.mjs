@@ -31,6 +31,13 @@ const L = [
 ];
 const names = (r) => r.map((x) => x.c.name);
 
+console.log('\n年齡標示與分組');
+ok(['百里胖胖','漏洞百出','郎千秋','千年的故事','追尋永生'].every(persona => !mk('fan', {persona}).ageBand), '不從名字、性格或傳聞推算年齡');
+ok(['千歲','長生不老','數百年','永生'].every(age => mk('fan', {age}).ageBand === 'ageless'), '明確填在年齡欄的長壽設定可搜尋');
+ok(mk('fan', {age:'16',persona:'千百年傳說'}).ageBand === 'teen' && D.fanAge('fan','16') === '16 歲', '歲數以角色卡為準');
+ok(D.fanAge('fan','約 25') === '約 25 歲' && D.fanAge('fan','16 歲') === '16 歲' && !D.fanAge('fan',''), '保留估算、單位及未知狀態');
+ok(D.fanAge('official_daki','13') === '人類時期 13 歲' && D.fanAge('official_lingqi_jinghua','') === '生前 23 歲，影靈為少年外貌', '生前歲數與現在外貌分開說明');
+
 console.log('\n一句話解析');
 {
   const c = E.parse('溫柔但不要太黏人的男生', { adult: false });

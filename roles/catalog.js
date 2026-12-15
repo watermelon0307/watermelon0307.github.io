@@ -168,7 +168,9 @@ async function route(restore, reveal = false) {
   const sameWork = el('a', '查看同作 ' + groups.get(c.title).length + ' 位角色 ›', 'same-work');
   sameWork.href = '?work=' + encodeURIComponent(c.book);
   details.append(el('small', c.title + (c.brief ? ' · 二創簡介' : ' · 二創')), name);
-  if (!masked) details.append(tags(c.tags));
+  if (!masked) {
+    details.append(el('div', '年齡　' + (c.ageText || '本篇歲數待核對'), 'age'), tags(c.tags));
+  }
   details.append(sameWork);
   $('bio').replaceChildren(avatar(c), details);
   const file = 'characters-' + c.book + '.md';

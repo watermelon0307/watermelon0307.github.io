@@ -39,6 +39,7 @@ try {
     };
     await page.goto(origin + '/roles/#official_dali_libing');
     await view('李餅');
+    assert.equal(await page.locator('#bio .age').innerText(),'年齡　本篇歲數待核對');
     await page.waitForFunction(() => document.querySelector('#bio img')?.naturalWidth > 0);
     await shot('libing');
     assert.equal(await page.locator('#relations').getAttribute('open'),null);
@@ -117,6 +118,7 @@ try {
       const profile = group.find(c => c.id === id);
       await page.goto(origin + '/roles/#' + id);
       await view(profile.name, Boolean(profile.brief));
+      if (book === 'lingqi') assert.match(await page.locator('#bio .age').innerText(),/生前 23 歲，影靈為少年外貌/);
       if (profile.brief) {
         assert(await page.locator('#relations').isHidden());
         assert.equal(await page.locator('#story a').count(),0);
@@ -135,11 +137,22 @@ try {
       await page.locator('#reset').click();
       assert.equal(await page.locator('.series').count(),works.size);
     }
+    for (const [id, name, age] of [
+      ['official_dinghai_chenxing','陳星','16 歲'],
+      ['official_vein','Vein','約 25 歲'],
+      ['official_daki','墮姬','人類時期 13 歲']
+    ]) {
+      await page.goto(origin + '/roles/#' + id);
+      await view(name,id === 'official_daki');
+      assert.equal(await page.locator('#bio .age').innerText(),'年齡　' + age);
+      if (name === '陳星') await shot('age');
+      await page.locator('#back').click();
+    }
     const guard = page.locator('#guard');
     const suppressed = async name => {
       await page.locator('dialog[open] #reveal').waitFor();
       assert.equal(await page.locator('#name').innerText(),name);
-      assert.equal(await page.locator('.tags, #story > *, #people a').count(),0);
+      assert.equal(await page.locator('.tags, #bio .age, #story > *, #people a').count(),0);
       for (const id of ['#relations','#story','#source']) assert(await page.locator(id).isHidden());
     };
     await guard.click();

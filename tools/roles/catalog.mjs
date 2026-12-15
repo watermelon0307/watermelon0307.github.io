@@ -1,12 +1,13 @@
 // 公開圖鑑只列入已出版 docs/characters-*.md 的二創卡，正文沿用設定集。
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import hub from '../../os/hub-data.js';
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 const packs = JSON.parse(read('tools/roles/series.json'));
 const encoded = read('index.app.js').match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
 const db = JSON.parse(Buffer.from(encoded, 'base64'));
-// 這兩部原有作品只公開已選定的簡介，不能從角色卡自動匯出其他設定。
+// 這兩部原有作品的正文僅限已選定的簡介。歲數沿用公開索引的年齡欄，其他設定不匯出。
 const briefs = {
   kny: { title: '鬼滅之刃', brief: true },
   blackbutler: { title: '黑執事', brief: true },
@@ -36,7 +37,11 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     }
     const side = card.id === 'official_aot_reiner' ? 'left' : pack.portraitSide?.[key];
     const focus = pack.portraitFocus?.[key] ?? (side === 'left' ? 0 : side === 'right' ? 100 : 50);
+    const age = card.data.age;
+    if (age) assert(/^(?:約\s*)?\d{1,4}(?:\s*歲)?$/.test(age), name + ' 請確認可公開的歲數格式');
+    const ageText = hub.fanAge(card.id, age);
     rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [], ...(brief ? {brief:true} : {}),
+      ...(ageText ? {ageText} : {}),
       tags: card.data.tags.core.filter(t => t !== title) });
   }
 }

@@ -60,6 +60,7 @@ nav { position: sticky; top: 0; padding: 6px 5%; background: #132133; border-bot
 #bio { margin-bottom: 24px; align-items: flex-start }
 #bio img { width: 31%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; object-position: var(--position,50% 40%) }
 #bio h2 { font-size: 28px; margin: 3px 0 }
+#bio .age { font-size: 14px; color: #e2e8f2; margin-top: 6px }
 #bio .tags { padding: 5px 0 }
 .same-work { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); font-size: 15px }
 .same-work:hover, .same-work:focus-visible { text-decoration: underline }
