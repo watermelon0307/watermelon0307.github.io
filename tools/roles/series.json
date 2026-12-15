@@ -1412,5 +1412,53 @@
       "lingyuan": 0
     },
     "imageCredit": "人物經歷以動畫中文版為準，另列日語配音。頭像取自嗶哩嗶哩動畫分集封面，原圖保留片名"
+  },
+  "juan": {
+    "title": "眷思量",
+    "en": "The Island of Siliang",
+    "author": "趙禹晴",
+    "credit": "趙禹晴執導的動畫",
+    "world": "ancient",
+    "students": [
+      "jingxuan",
+      "tuli",
+      "lingxi"
+    ],
+    "labels": {
+      "w06": "WeTV 第一季第 6 集",
+      "w07": "WeTV 第一季第 7 集",
+      "w12": "WeTV 第一季第 12 集",
+      "w14": "WeTV 第一季第 14 集"
+    },
+    "profiles": {
+      "jingxuan": {
+        "zhCast": "凃雄飛"
+      },
+      "tuli": {
+        "zhCast": "段藝璇"
+      },
+      "fengmian": {
+        "zhCast": "王瀟倩"
+      },
+      "lingxi": {
+        "zhCast": "周侗"
+      }
+    },
+    "sources": {
+      "w06": "https://newpic.wetvinfo.com/vpic_cover/q00391exwnw/q00391exwnw_hz.jpg/1280",
+      "w07": "https://newpic.wetvinfo.com/vpic_cover/c0039vta42i/c0039vta42i_hz.jpg/1280",
+      "w12": "https://newpic.wetvinfo.com/vpic_cover/f00409qsww4/f00409qsww4_hz.jpg/1280",
+      "w14": "https://newpic.wetvinfo.com/vpic_cover/b0040vmifbe/b0040vmifbe_hz.jpg/1280"
+    },
+    "count": 4,
+    "chapters": true,
+    "category": "fantasy",
+    "portraitFocus": {
+      "jingxuan": 58,
+      "tuli": 49,
+      "fengmian": 39,
+      "lingxi": 47
+    },
+    "imageCredit": "人物經歷與中文配音依第一季整理。四篇潮市小記為同一天在不同地點發生的二創故事。頭像採 WeTV 第一季各集的動畫畫面"
   }
 }

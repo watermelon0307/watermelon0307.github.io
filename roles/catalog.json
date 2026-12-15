@@ -1,4 +1,8 @@
 [
+{"id":"official_juan_jingxuan","name":"鏡玄","title":"眷思量","book":"juan","avatar":"/avatars/juan-jingxuan.jpg","focus":58,"aliases":["镜玄","觴陣之子","觞阵之子","Jing Xuan","Jingxuan"],"tags":["神族後裔","隱身查案","機巧","心思細密","家族舊事","克制"]},
+{"id":"official_juan_tuli","name":"屠麗","title":"眷思量","book":"juan","avatar":"/avatars/juan-tuli.jpg","focus":49,"aliases":["屠丽","麗娘","丽娘","小麗娘","Tu Li","Tuli"],"tags":["凡人少女","海邊長大","捕魚","爽朗","自力更生","尋根"]},
+{"id":"official_juan_fengmian","name":"奉眠","title":"眷思量","book":"juan","avatar":"/avatars/juan-fengmian.jpg","focus":39,"aliases":["奉眠長老","奉眠长老","Feng Mian","Fengmian"],"tags":["遊仙","主事長老","師徒","孔雀翎","沉著","話中有話"]},
+{"id":"official_juan_lingxi","name":"須靈犀","title":"眷思量","book":"juan","avatar":"/avatars/juan-lingxi.jpg","focus":47,"aliases":["须灵犀","靈犀","灵犀","須家大小姐","须家大小姐","Xu Lingxi","Xu Ling Xi"],"tags":["須家千金","琴棋書畫","禮數周全","好勝","好奇心","自我選擇"]},
 {"id":"official_liehuo_xuanji","name":"宣璣","title":"烈火澆愁","book":"liehuo","avatar":"/avatars/liehuo-xuanji.jpg","focus":0,"aliases":["宣玑","宣主任","守火人","Xuan Ji","Xuanji"],"tags":["異控中心","守火人","隨和健談","臨場應變","觀察細膩","怕麻煩卻攬事"]},
 {"id":"official_liehuo_lingyuan","name":"盛靈淵","title":"烈火澆愁","book":"liehuo","avatar":"/avatars/liehuo-lingyuan.jpg","focus":0,"aliases":["盛灵渊","靈淵","灵渊","盛瀟","盛潇","人皇","Sheng Lingyuan","Sheng Ling Yuan","Sheng Xiao"],"tags":["人皇","人魔","古今交錯","溫雅深沉","記憶謎團","擅長推斷"]},
 {"id":"official_dinghai_chenxing","name":"陳星","title":"定海浮生錄","book":"dinghai","avatar":"/avatars/dinghai-chenxing.jpg","focus":90,"aliases":["陈星","陳天馳","陈天驰","天馳","天驰","Chen Xing","Chen Tianchi"],"tags":["心燈","驅魔師","醫術","心直口快","樂天","悲憫"]},

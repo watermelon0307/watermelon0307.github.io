@@ -832,3 +832,16 @@ priest 原作，聲影動漫製作。[動畫作品頁](https://www.bilibili.com/
 |---|---|---|
 | 宣璣 | /avatars/liehuo-xuanji.jpg | [B 站動畫第 8 集](https://i0.hdslb.com/bfs/archive/0e1807ef1f68ea33aa1b5785244541e2dce04d7e.jpg) |
 | 盛靈淵 | /avatars/liehuo-lingyuan.jpg | [B 站動畫第 5 集](https://i0.hdslb.com/bfs/archive/0532f292888e8ba06f9388b59e1bba47285ebab3.jpg) |
+
+## 《眷思量》第一季角色與頭像
+
+趙禹晴執導，企鵝影視、炎央文化聯合出品。參考 [WeTV 片目](https://wetv.vip/zh-tw/play/45mhx3xzjqnd03u)、[新華網的第一季作品介紹](https://www.xinhuanet.com/ent/20210730/b79a0c85ffc549a49d5dcc89f5fa830d/c.html)、[導演訪談](https://www.sohu.com/a/475557476_114941)、[角色關係與場景分析](https://www.sohu.com/a/488486987_162758)、[角色和演員對照](https://api.bgm.tv/v0/subjects/286339/characters)及[第一季配音表](https://zh.moegirl.org.cn/眷思量)。四篇潮市小記、市集、紙魚及對話均屬二創。不同資料提及的成長階段、年幼配音與事件發生時的年歲不等於本卡時間點的歲數。
+
+動畫畫面依序來自 WeTV [第 6 集](https://wetv.vip/zh-tw/play/45mhx3xzjqnd03u/q00391exwnw)、[第 7 集](https://wetv.vip/zh-tw/play/45mhx3xzjqnd03u/c0039vta42i)、[第 12 集](https://wetv.vip/zh-tw/play/45mhx3xzjqnd03u/f00409qsww4)、[第 14 集](https://wetv.vip/zh-tw/play/45mhx3xzjqnd03u/b0040vmifbe)的分集縮圖，保留 1280 × 720 原始 JPEG，CSS 設定顯示位置。圖片權利歸原權利人，專案授權不涵蓋圖片，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫畫面 |
+|---|---|---|
+| 鏡玄 | /avatars/juan-jingxuan.jpg | [WeTV 第一季第 6 集](https://newpic.wetvinfo.com/vpic_cover/q00391exwnw/q00391exwnw_hz.jpg/1280) |
+| 屠麗 | /avatars/juan-tuli.jpg | [WeTV 第一季第 7 集](https://newpic.wetvinfo.com/vpic_cover/c0039vta42i/c0039vta42i_hz.jpg/1280) |
+| 奉眠 | /avatars/juan-fengmian.jpg | [WeTV 第一季第 12 集](https://newpic.wetvinfo.com/vpic_cover/f00409qsww4/f00409qsww4_hz.jpg/1280) |
+| 須靈犀 | /avatars/juan-lingxi.jpg | [WeTV 第一季第 14 集](https://newpic.wetvinfo.com/vpic_cover/b0040vmifbe/b0040vmifbe_hz.jpg/1280) |
