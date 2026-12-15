@@ -76,7 +76,7 @@ jobs:
           node tools/check/architecture.mjs --check
           node tools/check/chat-quality.test.mjs
           node tools/check/cleanup.e2e.mjs
-          for test in shared-ui preferences character-theme recovery-panel card-recovery chat-import-recovery; do node "tools/check/$test.e2e.mjs"; done
+          for test in shared-ui preferences character-theme recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
           node tools/perf-test/windows.e2e.mjs
           node tools/perf-test/space.e2e.mjs
           node tools/paint-test/recovery.e2e.mjs

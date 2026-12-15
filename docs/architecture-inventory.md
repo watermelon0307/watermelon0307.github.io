@@ -4,11 +4,11 @@
 
 ## 範圍
 
-掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 903 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 135 份 HTML、117 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 904 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 135 份 HTML、117 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 530 | 151 |
+| warmth.* 鍵名或前綴 | 531 | 151 |
 | API 路徑或前綴 | 287 | 186 |
 | 建表語句中的表名 | 169 | 1 |
 | 常見介面函式名稱 | 10 | 9 |
@@ -182,7 +182,7 @@
 | [Group](../os/Group.html) | 2 | 15 | 222 | 49 | 16 | 3 | 2 | 2 | 0 |
 | [Guide](../os/Guide.html) | 1 | 3 | 12 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [HeartPanic](../os/HeartPanic.html) | 1 | 7 | 42 | 5 | 2 | 4 | 0 | 1 | 0 |
-| [Help](../os/Help.html) | 2 | 3 | 20 | 2 | 3 | 6 | 0 | 1 | 0 |
+| [Help](../os/Help.html) | 2 | 4 | 23 | 3 | 4 | 6 | 0 | 1 | 0 |
 | [Home](../os/Home.dc.html) | 29 | 15 | 167 | 21 | 15 | 71 | 1 | 7 | 0 |
 | [IconStudio](../os/IconStudio.html) | 4 | 3 | 36 | 6 | 3 | 0 | 0 | 1 | 0 |
 | [Identity](../os/Identity.html) | 5 | 3 | 47 | 13 | 3 | 2 | 7 | 1 | 0 |

@@ -359,6 +359,14 @@ async function run() {
   ok(/100%/.test(await hf.evaluate(() => document.querySelector('.hp-pct').textContent)), '清單進度 100%');
   eq(await hf.$$eval('.hp-chs > li', (a) => a.length), 17, '幫助頁：列出 17 章');
   await shot(p, 'help-top');
+  const beforeReview = await T(p, T => T.progress());
+  await hf.click('#hp-review-toggle');
+  await hf.check('#hp-groups input[value="messages"]');
+  eq(await hf.locator('#hp-progress').evaluate(el => [el.value,el.max]), [1,37], '手動驗收有獨立進度');
+  await shot(p, 'help-review');
+  await hf.click('[data-h="back"]');
+  ok(await hf.locator('#hpview').isVisible(), '返回教學並保留說明頁');
+  eq(await T(p, T => T.progress()), beforeReview, '驗收勾選不計入新手教學');
   await hf.fill('#hpq', '教學會花虹幣嗎'); await hf.click('.hp-search button'); await sleep(300);
   ok(/不會/.test(await hf.evaluate(() => (document.querySelector('.hp-ans') || {}).textContent || '')), '小幫手：回答「教學會花虹幣嗎」');
   await hf.fill('#hpq', '引用'); await sleep(300);
@@ -383,7 +391,7 @@ async function run() {
 
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-BR = await chromium.launch();
+BR = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
 try { await run(); }
 catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.log('  ✗ 測試中斷：' + (e && e.stack || e)); }
 await BR.close(); srv.close();

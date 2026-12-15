@@ -7,18 +7,38 @@
 <title>使用指南與幫助</title>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Help"></script>
-<link rel="stylesheet" href="help.css?v=20261209a">
+<link rel="stylesheet" href="help.css?v=20261215ze">
 </head>
 <body>
 <div id="hproot" data-wos-root>
   <header class="hp-top">
     <button type="button" class="hp-ic" data-h="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="hp-tt"><b>使用指南與幫助</b><small>WELCOME TO WARMTH</small></div>
-    <span></span>
+    <button type="button" class="hp-review-toggle" id="hp-review-toggle" aria-controls="hp-review" aria-expanded="false" hidden>驗收</button>
   </header>
   <main id="hpview" class="hp-view"><p class="hp-wait">載入中…</p></main>
+  <section id="hp-review" class="hp-view" aria-labelledby="hp-review-title" hidden>
+    <div class="hp-card hp-overview">
+      <div class="hp-h2">
+        <h2 id="hp-review-title" tabindex="-1">功能驗收清單</h2>
+        <strong id="hp-percent"></strong>
+      </div>
+      <p id="hp-summary" role="status" class="hp-sub"></p>
+      <progress id="hp-progress" aria-label="手動驗收進度"></progress>
+      <p class="hp-sub">親自測試後再勾選。進度按身分保存在這台裝置，與新手教學和自動測試分開計算。</p>
+      <div class="hp-acts">
+        <button type="button" class="hp-btn p" id="hp-copy">複製完整驗收清單</button>
+        <button type="button" class="hp-btn" id="hp-clear">重設</button>
+      </div>
+      <p id="hp-copy-result" class="hp-sub" role="status"></p>
+      <textarea id="hp-manual" aria-label="手動複製完整驗收清單" readonly hidden></textarea>
+      <p id="hp-save-error" role="alert" hidden></p>
+    </div>
+    <div id="hp-groups"></div>
+  </section>
   <div id="hptoast" class="hp-toast" role="status" aria-live="polite"></div>
 </div>
 <script src="help.js?v=20261209a"></script>
+<script src="help-review.js?v=20261215ze"></script>
 </body>
 </html>
