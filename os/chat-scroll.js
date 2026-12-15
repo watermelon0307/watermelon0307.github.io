@@ -28,6 +28,9 @@
       '.yw-newmsg:active{transform:scale(.96)}.yw-newmsg:focus-visible{outline:2px solid #8FB8FF;outline-offset:2px}' +
       '@keyframes ywNmIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
       '@media (prefers-reduced-motion:reduce){.yw-newmsg{animation:none}}';
+    // 先量出真實尺寸再允許瀏覽器跳過離屏內容，保留引用跳轉與頁內搜尋的 DOM。
+    st.textContent += '#msglist[data-long-chat] > .cr-row[data-row-size]:not(.cr-typing){'+
+      'flex-shrink:0;content-visibility:auto;contain-intrinsic-size:var(--row-w) var(--row-h);overflow-clip-margin:48px}';
     document.head.appendChild(st);
   }
 
@@ -134,8 +137,24 @@
     function onUp() { if (!touching) return; touching = false; lastInput = Date.now(); if (stick) soon(false); }
     function onInput() { lastInput = Date.now(); }
     function onLoad(e) { var t = e && e.target; if (t && /^(IMG|VIDEO|IFRAME)$/.test(t.tagName)) soon(false); }
+    const canSkip = window.CSS?.supports('content-visibility','auto') &&
+      CSS.supports('contain-intrinsic-size','auto 1px auto 1px') && CSS.supports('overflow-clip-margin','48px');
+    function measureRows(entries) {
+      if (!canSkip || box?.id !== 'msglist') return;
+      for (const {target,contentRect} of entries) {
+        if (target.parentElement !== box || !target.classList.contains('cr-row')) continue;
+        const {width,height} = contentRect;
+        if (!(width > 0 && height > 0)) continue;
+        const size = width + ':' + height;
+        if (target.dataset.rowSize === size) continue;
+        target.style.setProperty('--row-w', width + 'px');
+        target.style.setProperty('--row-h', height + 'px');
+        target.dataset.rowSize = size;
+      }
+    }
     function observeKids(el) {
       if (!ro) return;
+      if (canSkip && el.id === 'msglist') el.toggleAttribute('data-long-chat', el.childElementCount >= 110);
       for (var c = el.firstElementChild; c; c = c.nextElementSibling) { if (!c.__ywRo) { c.__ywRo = true; ro.observe(c); } }
     }
     function unbind() {
@@ -160,7 +179,7 @@
       el.addEventListener('wheel', onInput, { passive: true });
       el.addEventListener('load', onLoad, true);   // 圖片、貼圖、影片載入完（load 不會冒泡，用捕捉）
       if (window.ResizeObserver) {
-        ro = new ResizeObserver(function () { soon(false); });
+        ro = new ResizeObserver(function (entries) { measureRows(entries); soon(false); });
         ro.observe(el);   // 捲動區本身變矮／變高：鍵盤、表情面板、引用列
         observeKids(el);  // 每一則訊息變高：照片撐開、文字變語音、卡片載好
       }
@@ -179,11 +198,25 @@
     document.addEventListener('keydown', function (e) { if (/^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End| )$/.test(e.key) && !/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) onInput(); }, true);
 
     // 保險：有些變化（字型載完、CSS 動畫改高度、整個畫面重畫換了捲動區）不會觸發上面任何一個，每 0.5 秒對齊一次
-    setInterval(function () {
+    function alignVisible() {
       var el = cur();
       if (el && active() && stick && !touching && gapOf(el) > 2) toEnd(el);
       paint();
-    }, 500);
+    }
+    var alignTimer = 0;
+    function watchAlignment() {
+      if (document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) {
+        clearInterval(alignTimer);
+        alignTimer = 0;
+      } else if (!alignTimer) {
+        alignTimer = setInterval(alignVisible, 500);
+        soon(false);
+      }
+    }
+    ['wos:shown','wos:hidden','wos:covered','wos:uncovered','visibilitychange'].forEach(function (event) {
+      document.addEventListener(event, watchAlignment);
+    });
+    watchAlignment();
 
     return {
       force: function () { soon(true); },
@@ -253,11 +286,11 @@
     function threadLen() { var s = inst.state || {}; return ((s.threads || {})[s.who] || []).length; }
     function mark() {
       var el = listEl(), f = el && firstMsg(el);
-      older.anchor = f ? { el: el, id: f.getAttribute('data-xmid'), y: f.getBoundingClientRect().top - el.getBoundingClientRect().top } : null;
+      older.anchor = f ? { who:inst.state.who, el: el, id: f.getAttribute('data-xmid'), y: f.getBoundingClientRect().top - el.getBoundingClientRect().top } : null;
     }
     function settle() {
       var a = older.anchor; if (!a) return;
-      var el = listEl(); if (el !== a.el) { older.anchor = null; return; }
+      var el = listEl(); if (inst.state.who !== a.who || el !== a.el) { older.anchor = null; return; }
       var f = null, l = el.querySelectorAll('[data-xmid]');
       for (var i = 0; i < l.length; i++) { if (l[i].getAttribute('data-xmid') === a.id && l[i].getClientRects().length) { f = l[i]; break; } }
       if (!f) return;
@@ -293,10 +326,12 @@
       if (kind === 'end') tipT = setTimeout(function () { showTip(''); }, 1600);
     }
     var endShown = '';
-    function wantOlder(manual) {
+    inst.__retryOlder = () => wantOlder(true);
+    function wantOlder(retry) {
       var el = listEl(), s = inst.state || {};
-      if (!el || older.busy || !inChat() || !inst.__loadOlder || S.state().stick) return;
-      if (!manual && el.scrollTop > Math.max(700, el.clientHeight * 1.5)) return;
+      if (!el || older.busy || !inChat() || !inst.__loadOlder) return;
+      if (!retry && (S.state().stick || inst.__threadStatus?.(s.who)==='older')) return;
+      if (!retry && el.scrollTop > Math.max(700, el.clientHeight * 1.5)) return;
       if (inst.__olderEnd && inst.__olderEnd(s.who)) {
         if (el.scrollTop < 4 && endShown !== s.who) { endShown = s.who; showTip('end', '已經是最早的訊息'); }
         return;
@@ -304,7 +339,7 @@
       var who = s.who;
       older.busy = true;
       var slow = setTimeout(function () { if (older.busy) showTip('load', '正在載入更早的訊息…'); }, 260);
-      inst.__loadOlder(who, { before: mark }).then(function (n) {
+      inst.__loadOlder(who, { before: () => { if (inst.state.who === who) mark(); } }).then(function (n) {
         clearTimeout(slow); showTip('');
         if (!n) { older.anchor = null; older.busy = false; return; }
         // 位置是在 componentDidUpdate 裡對的（下面，畫面更新的同一格、還沒畫出來之前）。

@@ -1,6 +1,6 @@
 /* 錯誤回報用的診斷資訊（外殼這一層）
  * 記下最近 20 個程式錯誤（外殼和各 App 的都算；各 App 的由 os/bridge.js 轉過來）、最近開過的畫面。
- * 使用者送出錯誤回報時，經他同意才附上 YWDiag.snapshot()：版本、裝置、畫面、最近的錯誤、用的是哪一家模型。
+ * 使用者送出錯誤回報時，經他同意才附上 YWDiag.snapshot()：版本、裝置、畫面、最近的錯誤、模型連線類型。
  * 不會附上：任何金鑰、聊天內容、角色資料、帳號密碼。
  * 版本：網頁版本＝index.html 的 <meta name="yw-build">（跟 sw.js 的 VERSION 一樣，node tools/app-bundle/split.mjs --check 會擋）；
  *       App 版另外有 App 的建置編號（GitHub Actions 的第幾次建置＝發行版 android-bNN／ios-bNN 的 NN），向 Capacitor 的 App.getInfo() 問。
@@ -12,19 +12,44 @@
   if (window.YWDiag) return;
   var CHANNEL = 'beta';
   var KEY = 'warmth.diag.errors', list = [], pages = [];
-  try { list = JSON.parse(sessionStorage.getItem(KEY) || '[]') || []; } catch (e) { list = []; }
-  function clean(s, n) { return String(s == null ? '' : s).replace(/(sk|pk|rk|whsec|sb_secret)[-_][A-Za-z0-9_-]{8,}/g, '$1_…').replace(/eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[token]').slice(0, n || 300); }
+  // 只保存內建頁面與固定分類。例外文字、網址及堆疊可能包含私人內容。
+  var knownPages = new Set('AI Abyss Academy Account Album Alts Amethyst Anima AppLab Arrival Atlas Avatar Beta Blocklist BoardClub BoardWorkshop Buddy Camera CardClub CatPanic ChessClub Clock Closet Components Connect Couple Create Creator Cycle Debate Device Diary Dream Eats EternalNight Favorites Feedback Forum Frames Gallery GameCreator Gashapon Group Guide HeartPanic Help Home IconStudio Identity Keyboard Ledger Letters LiarManor Library Link MCP Main Manor Market Me Memory Messages Moments Mood Music MyApp Mystery NeonCity NeonEntry Notes OST Paint Pay Percept Persona Pet PetMaker PhoneAgent Photos Proactive Read RoundTable Schedule Scripts Settings Shadow Shortcuts Sing SingLab Space Store Studio StudioPro TaPhone Theater TimeLab TrpgClub Tycoon Undercover Voice Wallet Wander Watch Weather Werewolf World WorldBook XiangqiClub'.split(' '));
+  function pageName(page) { return knownPages.has(page) ? page : ''; }
+  function category(message) {
+    if (typeof message !== 'string') return 'RuntimeError';
+    var match = /^(?:Uncaught )?(TypeError|SyntaxError|RangeError|ReferenceError|QuotaExceededError|SecurityError|AbortError|TimeoutError|NetworkError|Promise|資源載入失敗)(?:[:： ]|$)/.exec(message);
+    return match ? match[1] : 'RuntimeError';
+  }
+  function record(e) {
+    var source = typeof e.s === 'string' ? e.s.split(/[?#]/)[0].split('/').pop() : '';
+    if (!/^(?:index\.app|warmth-os|yw-diag|yw-official|yw-cloud-save|yowen-id|yowen-supabase|bridge|store|feedback)\.js$/.test(source)) source = '';
+    return { t: Number.isSafeInteger(e.t) ? e.t : Date.now(), m: category(e.m), s: source,
+      l: Number.isSafeInteger(e.l) ? e.l : 0, p: pageName(e.p), n: Number.isSafeInteger(e.n) && e.n > 0 ? e.n : 1 };
+  }
+  function save() {
+    try { sessionStorage.setItem(KEY, JSON.stringify(list)); } catch { /* 仍可使用記憶體內的紀錄 */ }
+  }
+  try {
+    var saved = JSON.parse(sessionStorage.getItem(KEY) || '[]');
+    if (Array.isArray(saved)) list = saved.filter(function (e) { return e && e.m; }).slice(-20).map(record);
+  } catch { /* 忽略損壞的舊紀錄 */ }
+  save();
   function push(e) {
     if (!e || !e.m) return;
+    var item = record({ t: Date.now(), m: e.m, s: e.s, l: e.l, p: e.p });
     var last = list[list.length - 1];
-    if (last && last.m === e.m && Date.now() - last.t < 3000) { last.n = (last.n || 1) + 1; return; }   // 同一個錯誤一直跳：記一次就好
-    list.push({ t: Date.now(), m: clean(e.m), s: clean(String(e.s || '').replace(location.origin, ''), 160), l: e.l || 0, p: clean(e.p || '', 30) });
-    if (list.length > 20) list = list.slice(-20);
-    try { sessionStorage.setItem(KEY, JSON.stringify(list)); } catch (er) { /* 略過 */ }
+    if (last && last.m === item.m && last.s === item.s && last.l === item.l && last.p === item.p && item.t - last.t < 3000) {
+      last.n++;
+    } else {
+      list.push(item);
+      if (list.length > 20) list.shift();
+    }
+    save();
   }
+  function errors() { return list.map(function (item) { return Object.assign({}, item); }); }
   window.addEventListener('error', function (e) { push({ m: e.message || (e.error && e.error.message) || '資源載入失敗', s: e.filename || (e.target && (e.target.src || e.target.href)) || '', l: e.lineno, p: cur() }); }, true);
   window.addEventListener('unhandledrejection', function (e) { var r = e.reason; push({ m: 'Promise：' + (r && (r.message || r)) , s: r && r.stack ? String(r.stack).split('\n')[1] : '', p: cur() }); });
-  function cur() { try { return (window.WarmthOS && window.WarmthOS.current) || ''; } catch (e) { return ''; } }
+  function cur() { try { return pageName(window.WarmthOS && window.WarmthOS.current); } catch (e) { return ''; } }
   // 最近開過的畫面（每 2 秒看一次）
   setInterval(function () { var c = cur(); if (c && pages[pages.length - 1] !== c) { pages.push(c); if (pages.length > 8) pages.shift(); } }, 2000);
   // 版本：網頁＋（App 裡才有的）App 建置編號
@@ -54,6 +79,37 @@
     for (var i = l.length - 1; i >= 0; i--) if (!skip || skip.indexOf(l[i]) < 0) return l[i];
     return '';
   }
+  async function services() {
+    var report = { gateway: 'unchecked', sync: 'unknown', cache: 'unavailable', voice: 'unknown' };
+    try {
+      var official = window.YWOfficial, health = official?.health;
+      if (!official?.base) report.gateway = 'config';
+      else if (health && Number.isFinite(health.at)) {
+        report.checkedAt = health.at;
+        var problems = ['missing', 'access', 'rate', 'timeout', 'unavailable', 'invalid', 'network'];
+        report.gateway = health.ready ? 'ready' : problems.includes(health.problem) ? health.problem : 'not_ready';
+        if (Number.isInteger(health.status)) report.http = health.status;
+        if (typeof health.voice === 'boolean') report.voice = health.voice ? 'configured' : 'unconfigured';
+      }
+    } catch { report.gateway = 'unavailable'; }
+    try {
+      var cloud = window.YWCloud?.status?.();
+      if (cloud && ['idle', 'off', 'signedout', 'unavailable', 'syncing', 'error', 'wait'].includes(cloud.state)) {
+        report.sync = cloud.state;
+        report.syncEnabled = cloud.on === true;
+      }
+    } catch { report.sync = 'unavailable'; }
+    try {
+      if (window.caches && web()) {
+        var names = await Promise.race([
+          window.caches.keys(),
+          new Promise(resolve => setTimeout(() => resolve(null), 1500))
+        ]);
+        report.cache = names === null ? 'timeout' : names.includes('yw-shell-' + web()) ? 'present' : 'missing';
+      }
+    } catch { report.cache = 'unavailable'; }
+    return report;
+  }
   function snapshot() {
     var sc = window.screen || {};
     var s = {
@@ -61,20 +117,23 @@
       screen: (sc.width || 0) + '×' + (sc.height || 0) + ' @' + (window.devicePixelRatio || 1), viewport: innerWidth + '×' + innerHeight,
       tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ''; } })(),
       standalone: !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true,
-      online: navigator.onLine, page: cur(), pages: pages.slice(), errors: list.slice()
+      online: navigator.onLine, page: cur(), pages: pages.slice(), errors: errors()
     };
-    try { var O = window.YWOfficial; if (O) s.official = { base: !!O.base, signedIn: !!O.signedIn, usage: O.usage || null }; } catch (e) { /* 略過 */ }
-    // 用的是哪一家模型（只記名稱、模型、網址的主機，不記金鑰）
+    try { var O = window.YWOfficial; if (O) s.official = { base: !!O.base, signedIn: !!O.signedIn, usage: O.usage ? { used: Number(O.usage.used), limit: Number(O.usage.limit) } : null }; } catch (e) { /* 略過 */ }
+    // 模型連線類型（自訂名稱、模型與主機均不寫入報告）
     var prov = (window.WarmthOS && window.WarmthOS.fetch ? window.WarmthOS.fetch('/api/providers').then(function (r) { return r.json(); }) : Promise.resolve(null)).then(function (j) {
       if (!j || !j.providers) return null;
       var d = j.providers.filter(function (p) { return p.id === j.defaultId; })[0];
-      return d ? { name: d.name, kind: d.kind, model: d.model, host: (function () { try { return new URL(d.baseUrl).host; } catch (e) { return ''; } })() } : { name: '還沒有設定' };
+      if (!d) return { name: '還沒有設定' };
+      var official = window.YWOfficial?.is?.(d.baseUrl);
+      return { name: official ? '餘溫官方' : '自訂服務', kind: ['openai', 'anthropic', 'gemini'].includes(d.kind) ? d.kind : 'other' };
     }).catch(function () { return null; });
-    return Promise.all([Promise.race([prov, new Promise(function (r) { setTimeout(function () { r(null); }, 1500); })]), app()]).then(function (r) {
+    return Promise.all([Promise.race([prov, new Promise(function (r) { setTimeout(function () { r(null); }, 1500); })]), app(), services()]).then(function (r) {
+      s.services = r[2];
       if (r[0]) s.ai = r[0];
       if (r[1]) s.app = r[1];   // App 版：{ platform: 'android'|'ios', build: 建置編號, version }
       return s;
     });
   }
-  window.YWDiag = { push: push, snapshot: snapshot, build: build, label: label, lastPage: lastPage, channel: CHANNEL, get errors() { return list.slice(); }, get pages() { return pages.slice(); } };
+  window.YWDiag = { performance: () => import('./yw-perf.mjs').then(m=>m.open()), services: services, pageName: pageName, push: push, snapshot: snapshot, build: build, label: label, lastPage: lastPage, channel: CHANNEL, get errors() { return errors(); }, get pages() { return pages.slice(); } };
 })();

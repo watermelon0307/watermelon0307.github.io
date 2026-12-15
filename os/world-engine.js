@@ -5,6 +5,32 @@ export const words=s=>String(s??'').split(/[,，、\n]/).map(x=>x.trim()).filter
 export const positions=['歷史之前','當前訊息之前','指定深度']
 export function select(data,ctx,state={},random=Math.random){
   const budget=bound(data.budget,8192,2048), rows=[], picks=[], next={}, groups=new Set(), seen=new Set()
+  // 索引只活在這次判斷內，不跨角色、訊息編輯或世界書版本共用。
+  const windows=new Map(), folded=new WeakMap(), terms=new Map()
+  function scanWindow(scan,source){
+    if(!windows.has(scan))windows.set(scan,new Map())
+    const bySource=windows.get(scan)
+    if(!bySource.has(source)){
+      const recent=ctx.messages.slice(-scan)
+      bySource.set(source,source==='全部'?recent:recent.filter(m=>source===m.source))
+    }
+    return bySource.get(source)
+  }
+  function matcher(key,sensitive){
+    const needle=sensitive?key:key.toLowerCase()
+    const id=(sensitive?'1':'0')+needle
+    if(terms.has(id))return terms.get(id)
+    const hits=terms.size<256?new WeakMap():null
+    const test=m=>{
+      if(hits?.has(m))return hits.get(m)
+      if(!sensitive&&!folded.has(m))folded.set(m,m.text.toLowerCase())
+      const found=(sensitive?m.text:folded.get(m)).includes(needle)
+      hits?.set(m,found)
+      return found
+    }
+    if(hits)terms.set(id,test)
+    return test
+  }
   let used=0
   for(const b of data.books){
     for(const e of b.entries){
@@ -12,6 +38,7 @@ export function select(data,ctx,state={},random=Math.random){
       const row={id:e.id,title:e.title,reason:'未命中',cost:0}
       rows.push(row)
       const prev=Object.hasOwn(state,e.id)?state[e.id]:{}
+      if(ctx.debug)Object.assign(row,{priority:Number(e.priority)||0,matched:[],remaining:prev.left||0,cooling:prev.cool||0})
       const deny=reason=>row.reason=reason
       if(!b.enabled||!e.enabled){deny('未啟用');continue}
       if((b.character&&b.character!==ctx.character)||(e.character&&e.character!==ctx.character)){deny('角色權限不足');continue}
@@ -25,10 +52,10 @@ export function select(data,ctx,state={},random=Math.random){
         if(prev.cool>1)next[e.id]={cool:prev.cool-1}
         continue
       }
-      const fold=x=>e.sensitive?x:x.toLowerCase()
-      const history=ctx.messages.slice(-Math.max(1,bound(e.scan,40,4))).filter(m=>!e.source||e.source==='全部'||e.source===m.source)
-      const matches=(m,k)=>fold(m.text).includes(fold(k))
-      const any=k=>history.some(m=>matches(m,k))
+      const scan=Math.max(1,bound(e.scan,40,4)),source=e.source||'全部'
+      const history=scanWindow(scan,source)
+      if(ctx.debug)row.sourceWindow={scan,source}
+      const any=k=>history.some(matcher(k,e.sensitive))
       if(words(e.exclude).some(any)){deny('命中排除詞');continue}
       const sub=words(e.secondary)
       if(sub.length&&!(e.logic==='AND ALL'?sub.every(any):e.logic==='NOT ANY'?!sub.some(any):e.logic==='NOT ALL'?!sub.every(any):sub.some(any))){
@@ -38,14 +65,14 @@ export function select(data,ctx,state={},random=Math.random){
       if(e.regex&&!e.constant){
         try{regex=new RegExp(e.keys,e.sensitive?'u':'iu')}catch{deny('正則格式錯誤');continue}
       }
-      const keys=words(e.keys)
+      const keys=regex?[]:words(e.keys).map(key=>({key,test:matcher(key,e.sensitive)}))
       function hit(messages){
         for(const m of messages){
-          const k=regex?(regex.test(m.text)?e.keys:null):keys.find(k=>matches(m,k))
+          const k=regex?(regex.test(m.text)?e.keys:null):keys.find(k=>k.test(m))?.key
           if(k)return m.source+' · '+k
         }
       }
-      picks.push({e,row,prev,hit,history,sticky:prev.left>0})
+      picks.push({e,row,prev,hit,history,keys,sticky:prev.left>0})
     }
   }
   picks.sort((a,b)=>(b.e.priority-a.e.priority)||(a.e.order-b.e.order))
@@ -57,6 +84,13 @@ export function select(data,ctx,state={},random=Math.random){
       if(item.done||level&&e.noIncoming)continue
       const reason=level?hit(links):sticky?'持續生效 · '+prev.left:e.constant?'常駐':e.conditional?'情境成立':hit(history)
       if(!reason)continue
+      if(ctx.debug){
+        row.level=level
+        if(level||(!sticky&&!e.constant&&!e.conditional)){
+          const candidates=level?links:history
+          row.matched=e.regex?[e.keys]:[...new Set(item.keys.filter(k=>candidates.some(k.test)).map(k=>k.key))]
+        }
+      }
       item.done=true
       if(!sticky&&random()*100>=bound(e.prob,100,100)){row.reason='機率未通過';continue}
       if(e.group&&groups.has(e.group)){row.reason='同組互斥';continue}
@@ -78,6 +112,16 @@ export function select(data,ctx,state={},random=Math.random){
     links=future
   }
   const active=rows.filter(r=>r.cost).sort((a,b)=>a.position-b.position||a.order-b.order)
+  if(ctx.debug){
+    const counts=new Map()
+    for(const row of rows){
+      row.nextLeft=next[row.id]?.left||0
+      row.nextCool=next[row.id]?.cool||0
+      for(const word of row.matched)counts.set(word,(counts.get(word)||0)+1)
+    }
+    const warnings=[...counts].filter(([,n])=>n>=3).map(([word,count])=>({word,count}))
+    return {active,rows,next,used,budget,warnings}
+  }
   return {active,rows,next,used,budget}
 }
 export function insert(messages,active){
@@ -88,16 +132,57 @@ export function insert(messages,active){
   }
   for(const [index,content] of [...slots].sort(([a],[b])=>b-a))messages.splice(index,0,{role:'user',content})
 }
-export function evaluate(data,ctx,state){
-  if(!data.books.some(b=>b.entries.some(e=>e.regex&&e.enabled&&!e.deleted)))return Promise.resolve(select(data,ctx,state))
+function evaluateTurn(data,ctx,state,seed){
+  if(seed===undefined)return select(data,ctx,state)
+  // 固定測試輪次的抽樣順序，讓同一案例能重新比對；正式對話使用預設亂數。
+  let value=seed>>>0
+  return select(data,ctx,state,()=>{
+    value=(Math.imul(value,1664525)+1013904223)>>>0
+    return value/4294967296
+  })
+}
+export function evaluate(data,ctx,state,seed){
+  if(!data.books.some(b=>b.entries.some(e=>e.regex&&e.enabled&&!e.deleted)))return Promise.resolve(evaluateTurn(data,ctx,state,seed))
   return new Promise((resolve,reject)=>{
     const worker=new Worker(new URL('./world-engine.js',import.meta.url),{type:'module'})
     function stop(){clearTimeout(timer);worker.terminate()}
     const timer=setTimeout(()=>{stop();reject(Error('正則運算逾時，請簡化規則'))},800)
     worker.onmessage=ev=>{stop();resolve(ev.data)}
     worker.onerror=()=>{stop();reject(Error('無法執行正則測試'))}
-    worker.postMessage([data,ctx,state])
+    worker.postMessage([data,ctx,state,seed])
   })
 }
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope)
-  self.onmessage=ev=>self.postMessage(select(...ev.data))
+  self.onmessage=ev=>self.postMessage(evaluateTurn(...ev.data))
+
+// 僅供單次除錯預覽。使用本機概念向量，不讀取記憶索引或改變觸發結果。
+export function semanticScores(rows,entries,messages,vectors){
+  const scores=new Map(), windows=new Map()
+  if(!vectors?.embedLocal||!vectors?.cos)return scores
+  const byId=new Map(entries.map(e=>[e.id,e]))
+  for(const row of rows){
+    const entry=byId.get(row.id)
+    if(!entry||!row.sourceWindow)continue
+    const {scan,source}=row.sourceWindow
+    const key=JSON.stringify([scan,source])
+    if(!windows.has(key)){
+      const text=messages.slice(-scan).filter(m=>source==='全部'||m.source===source)
+        .map(m=>m.text).join('\n').trim()
+      windows.set(key,text?vectors.embedLocal(text):null)
+    }
+    const query=windows.get(key)
+    if(!query)continue
+    const target=[entry.title,entry.regex?'':entry.keys,entry.content].filter(Boolean).join('\n')
+    if(!target.trim())continue
+    const score=vectors.cos(query,vectors.embedLocal(target))
+    if(Number.isFinite(score))scores.set(row.id,Math.max(-1,Math.min(1,score)))
+  }
+  return scores
+}
+
+// Only committed chat turns call this helper. Do not retain prompt text or matched words.
+export function recordHits(previous,active,turn,at=Date.now()){
+  const rows=active.filter(r=>typeof r.id==='string'&&r.id).map(({id,cost,position})=>({id,cost,position,turn,at}))
+  const prior=Array.isArray(previous)?previous.filter(r=>r&&r.turn!==turn):[]
+  return rows.concat(prior).slice(0,200)
+}

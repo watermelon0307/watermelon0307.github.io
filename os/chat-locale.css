@@ -1,0 +1,11 @@
+/* 保留自訂主字體，系統字體補足混合語言與表情。 */
+:where(.xs-orig,.xs-sub,.g-bub,.msg-local-text,.xm-tr,.g-trres,.g-src,.xm-hit p,.g-hit p) {
+  font-family: var(--wk-sans, system-ui), "PingFang TC", "Microsoft JhengHei",
+    "Hiragino Sans", "Yu Gothic", "Apple SD Gothic Neo", "Malgun Gothic",
+    "Noto Sans CJK TC", "Noto Sans CJK SC", "Noto Sans CJK JP", "Noto Sans CJK KR",
+    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-break: strict;
+}
+:where(.xs-orig,.g-bub,.xm-tr,.g-trres):lang(ko) { word-break: keep-all; }

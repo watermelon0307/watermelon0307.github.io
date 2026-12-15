@@ -94,6 +94,7 @@
     e_full: ['雲端空間滿了（每個帳號 {mb} MB），這台的資料沒有被更動', '云端空间满了（每个账号 {mb} MB），这台的数据没有被更动', 'クラウドの容量がいっぱいです（1 アカウント {mb} MB）。この端末のデータは変更されていません', '클라우드 용량이 가득 찼습니다(계정당 {mb} MB). 이 기기의 데이터는 바뀌지 않았습니다', 'Cloud storage is full ({mb} MB per account). Nothing on this device was changed'],
     e_old: ['這個瀏覽器太舊，解不開存檔', '这个浏览器太旧，解不开存档', 'このブラウザは古く、セーブを展開できません', '브라우저가 오래되어 저장본을 풀 수 없습니다', 'This browser is too old to unpack the save'],
     e_bad: ['雲端存檔不完整，這台的資料沒有被更動', '云端存档不完整，这台的数据没有被更动', 'クラウドのセーブが不完全です。この端末のデータは変更していません', '클라우드 저장본이 불완전합니다. 이 기기의 데이터는 변경되지 않았습니다', 'The cloud save is incomplete; nothing on this device was changed'],
+    e_undo: ['無法保存還原前的副本。請檢查裝置可用空間後重試。', '无法保存还原前的副本。请检查设备可用空间后重试。', '復元前のコピーを保存できません。空き容量を確認してください。', '복원 전 사본을 저장할 수 없습니다. 저장 공간을 확인해 주세요.', 'Could not save a recovery copy. Check device storage and try again.'],
     e_gen: ['請稍後再試', '请稍后再试', 'しばらくしてからお試しください', '잠시 후 다시 시도해 주세요', 'Please try again later'],
     b_hist: ['找回以前的存檔', '找回以前的存档', '以前のセーブを取り戻す', '이전 저장본 되찾기', 'Recover an earlier save'],
     h_lead: ['雲端會保留以前的存檔版本。挑一份換回這台；有角色的版本會標出來。', '云端会保留以前的存档版本。挑一份换回这台；有角色的版本会标出来。', 'クラウドには以前のセーブが残っています。この端末に戻したいものを選んでください。キャラがいる版は目立たせています。', '클라우드에 이전 저장본이 보관되어 있습니다. 이 기기로 되돌릴 것을 고르세요. 캐릭터가 있는 버전은 강조됩니다.', 'The cloud keeps earlier versions of your save. Pick one to bring back to this device; versions with characters are highlighted.'],
@@ -138,9 +139,15 @@
     return d;
   }
   async function pool(items, n, fn) {
-    let i = 0; const run = async function () { while (i < items.length) { const it = items[i++]; await fn(it); } };
+    let i = 0, failure;
+    const run = async function () {
+      while (!failure && i < items.length) {
+        try { await fn(items[i++]); } catch (error) { failure = error; }
+      }
+    };
     const ws = []; for (let k = 0; k < Math.min(n, items.length); k++) ws.push(run());
     await Promise.all(ws);
+    if (failure) throw failure;
   }
 
   // ---------------------------------------------------------------- 雲端（Supabase REST／Storage）
@@ -304,11 +311,35 @@
   function secretMine(k) { if (!SECRET[k]) return null; try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } }
   function lsExport() { const o = {}; lsKeys().forEach(function (k) { const v = secretFix(k, lsGet(k), null); if (v != null) o[k] = v; }); return o; }
   function lsApply(o) {
-    lsKeys().forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(o, k)) lsDel(k); });
-    Object.keys(o).forEach(function (k) {
-      if (isShared(k) || EXCL.test(k) || typeof o[k] !== 'string') return;
-      const v = secretFix(k, o[k], secretMine(k)); if (v != null) lsSet(k, v);
-    });
+    const changes = [];
+    for (const key of lsKeys()) {
+      if (!Object.hasOwn(o, key)) changes.push([key, localStorage.getItem(key), null]);
+    }
+    for (const [key, value] of Object.entries(o)) {
+      if (isShared(key) || EXCL.test(key) || typeof value !== 'string') continue;
+      const previous = localStorage.getItem(key), next = secretFix(key, value, secretMine(key));
+      if (next !== null && next !== previous) changes.push([key, previous, next]);
+    }
+    const write = (key, value) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
+    let applied = 0;
+    const rollback = () => {
+      while (applied > 0) {
+        const [key, previous] = changes[--applied];
+        write(key, previous);
+      }
+    };
+    try {
+      for (const [key, , next] of changes) { write(key, next); applied++; }
+    } catch (error) { rollback(); throw error; }
+    return rollback;
+  }
+  async function restoreLocal(localStore, files, settings) {
+    const rollback = settings && lsApply(settings);
+    try { await localStore.restoreFiles(files); }
+    catch (error) { if (rollback) rollback(); throw error; }
+  }
+  function manifestSignature(files, lsHash) {
+    return sha(enc(files.map(function (f) { return f.p + '\n' + f.h; }).join('\n') + '\n#' + lsHash));
   }
   async function snapshot() {
     const L = local(); if (!L) throw mkErr('SAVE_LOCAL');
@@ -319,7 +350,7 @@
     for (const f of files) { f.h = await sha(f.bytes); f.n = f.bytes.byteLength; }
     const lsObj = lsExport(), lb = enc(JSON.stringify(lsObj, Object.keys(lsObj).sort()));
     const ls = { p: '#ls', bytes: lb, h: await sha(lb), n: lb.byteLength };
-    const sig = await sha(enc(files.map(function (f) { return f.p + '\n' + f.h; }).join('\n') + '\n#' + ls.h));
+    const sig = await manifestSignature(files, ls.h);
     return { files: files, ls: ls, sig: sig, lsObj: lsObj };
   }
   function api(u) { return W.fetch(u).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
@@ -423,7 +454,7 @@
     if (c === 'SAVE_SKIP') { set('idle'); toast(t('tp_skip')); return; }
     if (c === 'SAVE_AUTH') { set('signedout'); return; }
     if (c === 'SAVE_UNAVAILABLE') { set('unavailable'); return; }
-    const m = c === 'SAVE_NET' ? t('e_net') : c === 'SAVE_TOO_BIG' ? t('e_big') : c === 'SAVE_FULL' ? t('e_full').replace('{mb}', String(e.mb || 700)) : c === 'SAVE_OLD' ? t('e_old') : (c === 'SAVE_MISSING' || c === 'SAVE_CORRUPT' || c === 'SAVE_GONE') ? t('e_bad') : t('e_gen');
+    const m = c === 'SAVE_UNDO' ? t('e_undo') : c === 'SAVE_NET' ? t('e_net') : c === 'SAVE_TOO_BIG' ? t('e_big') : c === 'SAVE_FULL' ? t('e_full').replace('{mb}', String(e.mb || 700)) : c === 'SAVE_OLD' ? t('e_old') : (c === 'SAVE_MISSING' || c === 'SAVE_CORRUPT' || c === 'SAVE_GONE') ? t('e_bad') : t('e_gen');
     set('error', 0, m);
     try { console.warn('[雲端存檔]', c || '', e && e.message); } catch (x) { /* 略過 */ }
     if (c === 'SAVE_NET' || c === 'SAVE_HTTP') { retryMs = Math.min(retryMs ? retryMs * 2 : 60000, 600000); clearTimeout(timer); timer = setTimeout(function () { run('retry'); }, retryMs); }
@@ -437,7 +468,8 @@
     if (!local()) return;
     const sc = scope();
     const list = await rpc('warmth_save_list', {});
-    const meta = (Array.isArray(list) ? list : []).filter(function (x) { return x && x.scope === sc; })[0] || null;
+    if (!Array.isArray(list)) throw mkErr('SAVE_HTTP');
+    const meta = list.filter(function (x) { return x && x.scope === sc; })[0] || null;
     S.cloud = meta;
     if (!isOn()) { set('off'); if (reason === 'boot') offer(meta); return; }
     const r = rec(), cloudRev = meta ? Number(meta.rev) : 0;
@@ -512,33 +544,49 @@
     // 等超過 10 秒還沒下載完：說明連線慢，並給「先不取回，直接進去」（下載完、開始換資料之後就不能中途停了）
     pullCtl = typeof AbortController === 'function' ? new AbortController() : null;
     clearTimeout(slowT); slowT = setTimeout(function () { if (!pullCtl || !ov) return; ov.classList.add('slow'); ov.querySelector('small').textContent = t('ov_slow'); const b = ov.querySelector('button'); b.textContent = t('ov_skip'); b.hidden = false; }, 10000);
-    const sc = scope(), base = S.uid + '/' + sc + '/b';
+    const uid = S.uid, sc = scope(), base = uid + '/' + sc + '/b';
     const full = await rpc(hid ? 'warmth_save_history_get' : 'warmth_save_get', hid ? { p_id: hid } : { p_scope: sc });
     if (!full || !full.manifest || !Array.isArray(full.manifest.files) || (hid && full.scope !== sc)) throw mkErr('SAVE_GONE');
     // 換回舊版本：要記成「雲端現在的版本」，換回來之後再當成這台的新內容傳上去（不然下次同步會被當成衝突，或又被雲端那份換掉）
     let curRev = 0;
-    if (hid) { const ls = await rpc('warmth_save_list', {}); const c = (Array.isArray(ls) ? ls : []).filter(function (x) { return x && x.scope === sc; })[0]; curRev = c ? Number(c.rev) || 0 : 0; }
-    const m = full.manifest, items = m.files.concat(m.ls ? [Object.assign({ p: '#ls' }, m.ls)] : []);
+    if (hid) {
+      const list = await rpc('warmth_save_list', {});
+      if (!Array.isArray(list)) throw mkErr('SAVE_HTTP');
+      const current = list.find(x => x && x.scope === sc);
+      curRev = current ? Number(current.rev) || 0 : 0;
+    }
+    const m = full.manifest, paths = new Set();
+    for (const f of m.files) {
+      if (!f || typeof f.p !== 'string' || !f.p || f.p === '#ls' || paths.has(f.p)) throw mkErr('SAVE_CORRUPT');
+      paths.add(f.p);
+    }
+    const items = m.files.concat(m.ls ? [Object.assign({}, m.ls, { p: '#ls' })] : []);
+    if (!items.every(f => /^[a-f0-9]{64}$/.test(f.h) && Number.isSafeInteger(f.n) && f.n >= 0)) throw mkErr('SAVE_CORRUPT');
+    if (m.sig && m.ls && await manifestSignature(m.files, m.ls.h) !== m.sig) throw mkErr('SAVE_CORRUPT');
     const total = items.reduce(function (n, f) { return n + (Number(f.n) || 0); }, 0) || 1, out = new Map(); let done = 0;
     // 全部下載、驗證完才動這台的資料：中途失敗＝這台原封不動
     await pool(items, 4, async function (f) {
       let b = await stGet(base + '/' + f.h + (f.z ? '.gz' : ''));
       if (f.z) { if (!CAN_GZ) throw mkErr('SAVE_OLD'); b = await pipe(b, W.DecompressionStream); }
-      if (await sha(b) !== f.h) throw mkErr('SAVE_CORRUPT');
+      if (b.byteLength !== f.n || await sha(b) !== f.h) throw mkErr('SAVE_CORRUPT');
       out.set(f.p, b); done += Number(f.n) || 0; overlay(true, Math.min(0.98, done / total));
     });
     let lsObj = null;
     if (m.ls) { try { lsObj = JSON.parse(dec(out.get('#ls'))); } catch (e) { throw mkErr('SAVE_CORRUPT'); } }
+    if (m.ls && (!lsObj || typeof lsObj !== 'object' || Array.isArray(lsObj) || !Object.values(lsObj).every(v => typeof v === 'string'))) throw mkErr('SAVE_CORRUPT');
+    out.delete('#ls');
     if (pullCtl && pullCtl.signal.aborted) throw mkErr('SAVE_SKIP');
     endPull(); overlay(true, 0.99);
     const L = local();
+    if (!L || !L.restoreFiles) throw mkErr('SAVE_LOCAL');
+    const sameIdentity = async () => uidOf(await token()) === uid && S.uid === uid && scope() === sc && local() === L;
+    const cur = await snapshot();
+    if (!await sameIdentity()) throw mkErr('SAVE_AUTH');
     try {   // 先把這台現在的留一份
-      const cur = await snapshot();
-      await undoOp('readwrite', function (s) { return s.put({ at: Date.now(), files: cur.files.map(function (f) { return [f.p, f.bytes]; }), ls: cur.lsObj, rec: jget(K_REC) }, 'last'); });
-    } catch (e) { /* 留不了（空間不夠）也照樣取回：使用者已經選了，或這台沒動過 */ }
-    L.halt(); await L.wipe();
-    for (const f of m.files) await L.put(f.p, out.get(f.p));
-    if (lsObj) lsApply(lsObj);
+      await undoOp('readwrite', function (s) { return s.put({ at: Date.now(), files: cur.files.map(function (f) { return [f.p, f.bytes]; }), ls: cur.lsObj, uid, scope: sc, rec: jget(K_REC) }, 'last'); });
+    } catch (e) { throw mkErr('SAVE_UNDO'); }
+    if (!await sameIdentity()) throw mkErr('SAVE_AUTH');
+    await restoreLocal(L, out, lsObj);
     lsSet(K_ON, S.uid);
     if (hid) { if (curRev) setRec(curRev, ''); else lsDel(K_REC); actAt = actSaved = Date.now() + 1000; lsSet(K_ACT, String(actAt)); }
     else { setRec(full.rev, m.sig || ''); actAt = actSaved = 0; lsSet(K_ACT, '0'); }
@@ -548,11 +596,11 @@
 
   async function undoRestore() {
     const slot = await undoGet(); if (!slot || !Array.isArray(slot.files)) return;
+    const owner = slot.uid || slot.rec?.uid;
+    if ((owner && uidOf(await token()) !== owner) || (slot.scope && slot.scope !== scope())) throw mkErr('SAVE_AUTH');
     const L = local(); if (!L) return;
     overlay(true, 0.5);
-    L.halt(); await L.wipe();
-    for (const f of slot.files) await L.put(f[0], f[1]);
-    if (slot.ls) lsApply(slot.ls);
+    await restoreLocal(L, slot.files, slot.ls);
     if (slot.rec) lsSet(K_REC, JSON.stringify(Object.assign({}, slot.rec, { sig: '' }))); else lsDel(K_REC);
     lsSet(K_ACT, String(Date.now()));   // 當成這台有動過：下次同步會問要用哪一份，不會又被自動換掉
     await undoOp('readwrite', function (s) { return s.delete('last'); }).catch(function () { /* 略過 */ });

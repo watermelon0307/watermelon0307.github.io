@@ -39,3 +39,42 @@ for (const cancel of [false,true]){
   clean();
 }
 console.log('cloud transfer ok');
+
+// 下載、驗證、留存還原點、套用資料的順序。失敗時不可執行最後一步。
+const transferSource = source.slice(source.indexOf('  async function pull('), source.indexOf('  async function undoRestore('));
+const dbFile = Uint8Array.of(17);
+const settings = new TextEncoder().encode('{"theme":"sky"}');
+const digest = async bytes => Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
+const file = {p:'sqlite:main',h:await digest(dbFile),n:1};
+const ls = {h:await digest(settings),n:settings.length};
+for (const issue of ['hash','duplicate','settings','signature','undo','identity','valid']) {
+  const manifest = {files:[file],ls};
+  const data = new Map([[file.h,dbFile],[ls.h,settings]]);
+  if (issue==='hash') data.set(file.h,Uint8Array.of(23));
+  if (issue==='duplicate') manifest.files.push(file);
+  if (issue==='signature') manifest.sig='wrong';
+  if (issue==='settings') {
+    const bytes = new TextEncoder().encode('[]');
+    manifest.ls={h:await digest(bytes),n:bytes.length};
+    data.set(manifest.ls.h,bytes);
+  }
+  const calls=[];
+  const localStore={restoreFiles(){}};
+  const target=vm.createContext({
+    set(){},overlay(){},endPull(){},clearTimeout(){},setTimeout(){},slowT:0,pullCtl:null,AbortController,
+    S:{uid:'account'},scope:()=>'origin',rpc:async()=>({manifest}),stGet:async path=>data.get(path.split('/').pop()),
+    sha:digest,enc:s=>new TextEncoder().encode(s),dec:b=>new TextDecoder().decode(b),
+    local:()=>localStore,snapshot:async()=>({files:[]}),token:async()=>issue==='identity'?'other':'account',uidOf:x=>x,
+    undoOp:async()=>{calls.push('backup');if(issue==='undo')throw Error('quota')},
+    restoreLocal:async(store,files,settings)=>{
+      assert.equal(store,localStore);assert.deepEqual([...files.keys()],['sqlite:main']);assert.equal(settings.theme,'sky');
+      calls.push('apply');throw Error('verified');
+    }
+  });
+  const snippet=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end));
+  vm.runInContext(source.match(/^  function mkErr.*$/m)[0]+snippet('  async function pool(', '  // ---------------------------------------------------------------- 雲端（')+
+      snippet('  function manifestSignature(', '  async function snapshot(')+transferSource,target);
+  const expected=issue==='valid'?{message:'verified'}:{code:issue==='undo'?'SAVE_UNDO':issue==='identity'?'SAVE_AUTH':'SAVE_CORRUPT'};
+  await assert.rejects(target.pull('auto'),expected);
+  assert.deepEqual(calls,issue==='valid'?['backup','apply']:issue==='undo'?['backup']:[]);
+}

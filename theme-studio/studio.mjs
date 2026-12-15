@@ -1,3 +1,4 @@
+import { openTokenPreview } from './token-preview.mjs';
 import { createOfficialThemes, forkTheme, updateToken, resolveTheme, compileTheme, DEFAULT_MATERIAL, safeClone, hexToRgb } from './core.mjs';
 import { OwnedCanvasSceneProvider } from './materials/scene-provider.mjs';
 import { GlassRuntime } from './glass-runtime.mjs';
@@ -90,6 +91,10 @@ class ThemeStudio {
     this.container.innerHTML = templateMarkup(); this.root = this.container.querySelector('[data-theme-studio]');
     this.root.addEventListener('click', this.handleClick); this.root.addEventListener('input', this.handleInput); this.root.addEventListener('change', this.handleChange);
     this.root.querySelector('[data-file]').addEventListener('change', this.handleFile); window.addEventListener('resize', this.handleResize); window.addEventListener('keydown', this.handleKey);
+    this.flushHidden = () => this.autosaver?.flush().catch(() => {});
+    this.visibility = () => { if (window.document.hidden) this.flushHidden(); };
+    window.addEventListener('pagehide', this.flushHidden);
+    window.document.addEventListener('visibilitychange', this.visibility);
     this.projects = await this.repository.listProjects(); let document = null;
     const latest = [...this.projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]; if (latest) document = await this.repository.getDraft(latest.id);
     this.setDocument(document || forkTheme(this.official['liquid-aurora'], `my-theme-${Date.now().toString(36)}`, '我的 Liquid Aurora'), { save: !document });
@@ -103,8 +108,29 @@ class ThemeStudio {
   }
   setDocument(document, { save = false } = {}) {
     this.draft = safeClone(document); this.transientDraft = null; this.history = new CommandHistory(this.draft); this.autosaver?.dispose();
-    this.autosaver = new DraftAutosaver(this.repository, { onStatus: (status, detail) => this.setSaveStatus(status, detail) });
-    if (save) this.autosaver.schedule(this.draft); this.refreshPreview?.(); this.renderInspector?.(); this.renderBottom?.();
+    this.autosaver = new DraftAutosaver(this.repository, { savedRevision: save ? 0 : document.revision, onStatus: (status, detail) => this.setSaveStatus(status, detail) });
+    if (save) this.autosaver.schedule(this.draft); else this.setSaveStatus('saved');
+    this.refreshPreview?.(); this.renderInspector?.(); this.renderBottom?.();
+  }
+  async switchProject(load, options) {
+    if (this.switching || this.disposed) return null;
+    this.switching = true;
+    this.root.inert = true;
+    try {
+      await this.autosaver.flush();
+      if (this.disposed) return null;
+      const document = await load();
+      if (!document || this.disposed) return null;
+      const projects = await this.repository.listProjects();
+      if (this.disposed) return null;
+      this.projects = projects;
+      this.setDocument(document, options);
+      this.renderLibrary();
+      return document;
+    } finally {
+      this.switching = false;
+      if (this.root) this.root.inert = false;
+    }
   }
   setupScene() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -157,6 +183,7 @@ class ThemeStudio {
   setSaveStatus(status, detail) {
     const labels = { unsaved: 'UNSAVED', saving: 'SAVING…', saved: 'SAVED / LOCAL', error: 'SAVE ERROR', conflict: 'CONFLICT' }, text = labels[status] || status.toUpperCase();
     const draft = this.root?.querySelector('[data-draft-status]'), save = this.root?.querySelector('[data-save-state]'); if (draft) draft.textContent = text; if (save) { save.textContent = text; save.className = status === 'error' || status === 'conflict' ? 'error' : status === 'saved' ? 'live' : ''; }
+    if (status === 'error') this.renderLibrary();
     if (status === 'error') this.toast(`保存失敗：${detail?.message || '未知錯誤'}；已嘗試保留救援副本。`, true);
   }
   renderStatus() {
@@ -171,7 +198,33 @@ class ThemeStudio {
     const library = this.root?.querySelector('[data-library]'); if (!library) return;
     const officialRows = Object.values(this.official).map(doc => `<button class="ts-template${this.draft?.parent?.id === doc.id && !this.projects.some(p => p.id === this.draft?.id) ? ' active' : ''}" data-official="${doc.id}"><span class="ts-swatch" style="background:${doc.tokens.primitive['color.bg'].value}"><i style="background:${doc.tokens.primitive['color.accent'].value}"></i></span><span><strong>${esc(doc.name)}</strong><code>${doc.id}</code></span><span class="ts-mode">${doc.defaultMode}</span></button>`).join('');
     const drafts = [...this.projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(project => `<button class="ts-template${project.id === this.draft?.id ? ' active' : ''}" data-draft="${esc(project.id)}"><span class="ts-swatch" style="background:#1e1e24"><i style="background:#00aaff"></i></span><span><strong>${esc(project.name)}</strong><code>rev ${project.revision} · ${esc(project.id)}</code></span><span class="ts-mode">draft</span></button>`).join('');
-    library.innerHTML = `<div class="ts-section-label">Official templates · 8</div>${officialRows}<div class="ts-section-label">Private drafts · ${drafts.length}</div>${drafts || '<div class="ts-empty">編輯官方模板會建立私人草稿。</div>'}`;
+    library.innerHTML = `<div data-rescues></div><div class="ts-section-label">Official templates · 8</div>${officialRows}<div class="ts-section-label">Private drafts · ${drafts.length}</div>${drafts || '<div class="ts-empty">編輯官方模板會建立私人草稿。</div>'}`;
+    const panel = library.querySelector('[data-rescues]');
+    try {
+      const rows = await this.repository.listRescues();
+      if (!rows.length || !panel.isConnected) return;
+      panel.innerHTML = '<div class="ts-section-label">救援副本 · 另存新草稿</div>';
+      for (const row of rows) {
+        const button = document.createElement('button');
+        button.className = 'ts-template';
+        button.type = 'button';
+        button.textContent = '恢復 · ' + (row.document?.name || '未命名') + ' · ' + new Date(row.updatedAt).toLocaleString();
+        button.onclick = async () => {
+          button.disabled = true;
+          try {
+            const copy = await this.repository.recoverCopy(row);
+            this.projects = await this.repository.listProjects();
+            await this.renderLibrary();
+            this.toast('已新增本機草稿「' + copy.name + '」，未套用');
+          } catch (error) {
+            this.toast(error.message, true);
+            await this.renderLibrary();
+          }
+        };
+        panel.append(button);
+      }
+    } catch { panel.textContent = '暫時無法讀取救援副本'; }
+
   }
   renderInspector() {
     if (!this.root || !this.draft) return;
@@ -185,7 +238,8 @@ class ThemeStudio {
   tokensMarkup() {
     const doc = this.transientDraft || this.draft, resolved = resolveTheme(doc, this.context, { themes: this.official });
     const fields = [['primitive.color.bg', 'Background'], ['primitive.color.surface', 'Surface'], ['primitive.color.accent', 'Accent'], ['primitive.color.text', 'Text'], ['primitive.color.muted', 'Muted']];
-    return `<details open><summary>Primitive color tokens</summary>${fields.map(([path, label]) => { const value = doc.tokens.primitive[path.replace('primitive.', '')].value; return `<div class="ts-control"><div class="ts-control-label"><span>${label}</span><code>${path}</code></div><div class="ts-control-row color"><input type="color" value="${value}" data-token-color="${path}" aria-label="${label}"><input type="text" value="${value}" data-token-hex="${path}" aria-label="${label} HEX"></div></div>`; }).join('')}</details>
+    return `<button class="ts-tool ts-lab-entry" data-action="token-preview" aria-haspopup="dialog">組件展示台</button>
+      <details open><summary>Primitive color tokens</summary>${fields.map(([path, label]) => { const value = doc.tokens.primitive[path.replace('primitive.', '')].value; return `<div class="ts-control"><div class="ts-control-label"><span>${label}</span><code>${path}</code></div><div class="ts-control-row color"><input type="color" value="${value}" data-token-color="${path}" aria-label="${label}"><input type="text" value="${value}" data-token-hex="${path}" aria-label="${label} HEX"></div></div>`; }).join('')}</details>
     <details open><summary>Spacing & shape</summary>${['radius.sm', 'radius.md', 'radius.lg', 'space.1', 'space.2', 'space.3'].map(key => { const value = doc.tokens.primitive[key].value; return `<div class="ts-control"><div class="ts-control-label"><span>${key}</span><code>px</code></div><input type="number" min="0" max="128" step="1" value="${value}" data-dimension="primitive.${key}"></div>`; }).join('')}</details>
     <details><summary>Resolved aliases</summary><div class="ts-control"><label class="ts-control-label">Source token</label><select data-source-token>${Object.keys(resolved.tokens).filter(path => /button|chatBubble|card|material/.test(path)).map(path => `<option${path === this.selectedPath ? ' selected' : ''}>${path}</option>`).join('')}</select></div><p style="color:var(--ts-muted);font-size:10px">三層 alias 會保留；重新命名與缺值診斷可在 Source map 查看。</p></details>`;
   }
@@ -213,8 +267,16 @@ class ThemeStudio {
   }
   async onClick(event) {
     const button = event.target.closest('button,[data-action="toggle-inspector"]'); if (!button) return;
-    if (button.dataset.official) { this.setDocument(forkTheme(this.official[button.dataset.official], `my-${button.dataset.official}-${Date.now().toString(36)}`, `${this.official[button.dataset.official].name} — 我的版本`), { save: true }); this.renderLibrary(); this.toast('已從不可變官方模板建立私人草稿'); return; }
-    if (button.dataset.draft) { try { const doc = await this.repository.getDraft(button.dataset.draft); if (doc) { this.setDocument(doc); this.renderLibrary(); this.toast(`已載入 revision ${doc.revision}`); } } catch (error) { this.toast(error.message, true); } return; }
+    if (button.dataset.official || button.dataset.draft) {
+      try {
+        const official = this.official[button.dataset.official];
+        const document = official
+          ? await this.switchProject(() => forkTheme(official, `my-${official.id}-${Date.now().toString(36)}`, `${official.name} — 我的版本`), { save: true })
+          : await this.switchProject(() => this.repository.getDraft(button.dataset.draft));
+        if (document) this.toast(official ? '已從官方模板建立私人草稿' : `已載入 revision ${document.revision}`);
+      } catch (error) { if (!this.disposed) this.toast(error.message, true); }
+      return;
+    }
     if (button.dataset.inspectorTab) { this.inspectorTab = button.dataset.inspectorTab; this.renderInspector(); if (innerWidth <= 820) this.root.classList.add('show-inspector'); return; }
     if (button.dataset.bottomTab) { this.bottomTab = button.dataset.bottomTab; this.root.classList.remove('bottom-collapsed'); this.renderBottom(); return; }
     if (button.dataset.layer) { const id = button.dataset.layer, elements = id === 'scene' ? [this.sceneCanvas] : [...this.root.querySelectorAll(`[data-surface="${id}"]`)].concat(id === 'a' || id === 'compare' ? [...this.root.querySelectorAll(id === 'a' ? '[data-copy="main"]' : '[data-copy="compare"]')] : []); const visible = button.getAttribute('aria-pressed') !== 'true'; for (const element of elements) element.style.display = visible ? '' : 'none'; button.setAttribute('aria-pressed', String(visible)); this.runtime.scheduler.invalidate('layer-visibility'); return; }
@@ -228,7 +290,8 @@ class ThemeStudio {
     this.root.classList.remove('show-actions');
     this.root.querySelector('[data-action="toggle-actions"]')?.setAttribute('aria-expanded', 'false');
     try {
-      if (action === 'close') location.hash = '#/me';
+      if (action === 'token-preview') openTokenPreview(this);
+      else if (action === 'close') location.hash = '#/me';
       else if (action === 'undo' && this.history.canUndo) { this.draft = this.history.undo(); this.transientDraft = null; this.autosaver.schedule(this.draft); this.refreshPreview(); this.renderInspector(); this.renderBottom(); }
       else if (action === 'redo' && this.history.canRedo) { this.draft = this.history.redo(); this.transientDraft = null; this.autosaver.schedule(this.draft); this.refreshPreview(); this.renderInspector(); this.renderBottom(); }
       else if (action === 'save') { await this.autosaver.flush(); this.projects = await this.repository.listProjects(); await this.renderLibrary(); this.toast('草稿已保存到本機 IndexedDB'); }
@@ -297,8 +360,10 @@ class ThemeStudio {
     const active = await this.activation.activate(this.draft); this.projects = await this.repository.listProjects(); await this.renderLibrary(); this.toast(`已啟用 ${active.document.name}；LKG 已保存，本機核心資料未改變`);
   }
   async export() {
-    const packed = await exportWarmthTheme(this.draft), blob = new Blob([packed.bytes], { type: 'application/x-warmththeme+zip' }), url = URL.createObjectURL(blob), link = document.createElement('a');
-    link.href = url; link.download = `${this.draft.id}.warmththeme`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); this.toast(`已匯出 ${packed.bytes.length.toLocaleString()} bytes；SHA-256 已寫入 manifest`);
+    const documentToExport = this.draft;
+    const options = await this.repository.getPackageOptions(documentToExport.id);
+    const packed = await exportWarmthTheme(documentToExport, options), blob = new Blob([packed.bytes], { type: 'application/x-warmththeme+zip' }), url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = `${documentToExport.id}.warmththeme`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); this.toast(`已匯出 ${packed.bytes.length.toLocaleString()} bytes；SHA-256 已寫入 manifest`);
   }
   async onFile(event) {
     const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
@@ -310,7 +375,14 @@ class ThemeStudio {
   }
   async confirmImport() {
     const button = this.root.querySelector('[data-confirm-import]'); if (button) button.disabled = true;
-    try { const result = await importWarmthTheme(this.repository, this.pendingImport.bytes, { confirmed: true, conflict: 'copy', themes: this.official }); this.closeModal(); this.projects = await this.repository.listProjects(); this.setDocument(result.document); await this.renderLibrary(); this.toast('主題已交易式匯入；未從網路下載任何依賴'); }
+    try {
+      const bytes = this.pendingImport.bytes;
+      const document = await this.switchProject(async () => {
+        const result = await importWarmthTheme(this.repository, bytes, { confirmed: true, conflict: 'copy', themes: this.official });
+        return result.document;
+      });
+      if (document) { this.closeModal(); this.toast('主題已交易式匯入；未從網路下載任何依賴'); }
+    }
     catch (error) { this.toast(`匯入未完成：${error.message}`, true); if (button) button.disabled = false; }
   }
   async publish() {
@@ -320,12 +392,16 @@ class ThemeStudio {
   showModal(content) { this.root.querySelector('[data-modal]').innerHTML = `<div class="ts-modal-backdrop" role="presentation"><section class="ts-modal ts-chrome" role="dialog" aria-modal="true">${content}</section></div>`; this.root.querySelector('.ts-modal button')?.focus(); }
   closeModal() { this.root.querySelector('[data-modal]').innerHTML = ''; this.pendingImport = null; }
   onKey(event) {
+    if (this.switching || this.disposed || this.root.querySelector('.ts-lab[open]')) return;
     if (event.key === 'Escape') { if (this.root.querySelector('.ts-modal-backdrop')) this.closeModal(); else { this.transientDraft = null; this.root.classList.remove('show-library', 'show-inspector', 'show-actions'); this.root.querySelector('[data-action="toggle-actions"]')?.setAttribute('aria-expanded', 'false'); this.refreshPreview(); } return; }
     const editing = /INPUT|TEXTAREA|SELECT/.test(event.target.tagName); if (editing) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); this.root.querySelector(`[data-action="${event.shiftKey ? 'redo' : 'undo'}"]`)?.click(); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); this.root.querySelector('[data-action="save"]')?.click(); }
   }
   async dispose() {
+    this.root?.querySelector('.ts-lab[open]')?.close();
+    window.removeEventListener('pagehide', this.flushHidden);
+    document.removeEventListener('visibilitychange', this.visibility);
     if (this.disposed) return; this.disposed = true; clearTimeout(this.toastTimer); this.unsubscribe?.(); await this.autosaver?.flush().catch(() => {}); await this.autosaver?.dispose();
     this.runtime?.dispose(); this.root?.removeEventListener('click', this.handleClick); this.root?.removeEventListener('input', this.handleInput); this.root?.removeEventListener('change', this.handleChange); window.removeEventListener('resize', this.handleResize); window.removeEventListener('keydown', this.handleKey);
     this.activation.controller?.abort(); this.repository.dispose(); this.container.innerHTML = ''; this.root = null;

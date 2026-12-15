@@ -164,6 +164,39 @@
   function drafts() { var L = lsGet(DKEY, []); return Array.isArray(L) ? L : []; }
   function hasContent(d) { return !!(d.name || d.intro || d.occupation || d.tags.length || d.avatar || d.background || d.social.nick); }
   var saveT = 0;
+  var draftStatus = new WeakMap();
+  function draftLabel(d) {
+    return draftStatus.get(d) || '';
+  }
+  function draftCopy(d) {
+    var changed = false;
+    function cleanText(text) {
+      if (!text) return '';
+      try {
+        var check = window.parent.ywMind.pm.secrets(String(text));
+        if (check.hard === false && typeof check.clean === 'string') {
+          if (check.clean !== text) changed = true;
+          return check.clean;
+        }
+      } catch (e) { /* 無法檢查時不把原文寫入草稿 */ }
+      changed = true;
+      return '';
+    }
+    var value = Object.assign({}, d, { memories: d.memories.map(cleanText) });
+    if (Array.isArray(d.history)) {
+      value.history = [];
+      d.history.forEach(function (message) {
+        if (!message || typeof message.text !== 'string') { changed = true; return; }
+        var text = cleanText(message.text);
+        if (!text.trim()) return;
+        value.history.push({ from: message.from === 'user' ? 'user' : 'char', text: text,
+          at: Number.isFinite(message.at) ? message.at : 0 });
+      });
+    }
+    if (d.historyNote) value.historyNote = cleanText(d.historyNote);
+    if (d.historySource && !['paste', 'deepseek', 'import'].includes(d.historySource)) value.historySource = 'import';
+    return { value: value, changed: changed };
+  }
   function saveDraft(now) {
     // 角色設定（改已經建好的角色）：不存進「我的草稿」，交給 create-edit.js 記「還沒儲存」
     if (S.edit) { if (EXT.editDirty) EXT.editDirty(now); return; }
@@ -173,11 +206,17 @@
       if (!d || S.view === 'done') return;
       d.at = Date.now();
       var L = drafts().filter(function (x) { return x && x.id !== d.id; });
-      if (hasContent(d)) L.unshift(d);
-      lsSet(DKEY, L.slice(0, 20));
-      var s = $('[data-saved]'); if (s) { s.textContent = hasContent(d) ? '草稿已儲存' : ''; }
+      var saved = hasContent(d) ? draftCopy(d) : null;
+      if (saved) L.unshift(saved.value);
+      var ok = lsSet(DKEY, L.slice(0, 20));
+      var label = !ok ? '草稿未儲存，請檢查裝置空間' : !saved ? '' :
+        saved.changed ? '草稿已存，部分記憶或聊天已遮蔽或略過' : '草稿已儲存';
+      if ((!ok || (saved && saved.changed)) && label !== draftLabel(d)) toast(label);
+      draftStatus.set(d, label);
+      var s = $('[data-saved]'); if (s) s.textContent = label;
+      return ok;
     };
-    if (now) run(); else saveT = setTimeout(run, 450);
+    if (now) return run(); else saveT = setTimeout(run, 450);
   }
   function dropDraft(id) { lsSet(DKEY, drafts().filter(function (x) { return x && x.id !== id; })); }
 
@@ -469,6 +508,16 @@
       (small ? '' : '<div class="tabs" style="background:' + t.bar + '"><span>朋友圈</span><span>相簿</span><span>收藏</span></div>') +
       '<div class="ft">' + (s.private ? '私人帳號 · 僅好友可見' : '公開帳號') + ' · AI 虛擬角色</div></div>';
   }
+  function historyPreview(d) {
+    if (!Array.isArray(d.history) || !d.history.length) return '';
+    try {
+      var plan = window.parent.ywHistoryPreview(d.history);
+      var summary = '預計匯入 ' + plan.count + ' / ' + d.history.length + ' 則聊天記錄';
+      if (!plan.changes.length) return '<p class="cr-note">' + summary + '</p>';
+      return '<details class="cr-warn"><summary>' + summary + ' · 查看處理明細</summary>' +
+        plan.changes.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') + '</details>';
+    } catch (e) { return '<p class="cr-warn">目前無法預覽聊天記錄，請先確認匯入內容。</p>'; }
+  }
   function charCard() {
     var d = S.d, sub = [d.gender && d.gender !== '未設定' ? d.gender : '', d.age ? d.age + ' 歲' : '', d.occupation].filter(Boolean).join(' · ');
     var tags = d.tags.slice(0, 4).concat(d.mbti ? [d.mbti] : []);
@@ -539,7 +588,7 @@
   // ----- 快速創建 -----
   function renderQuick() {
     var d = S.d, st = d.step, T = STEPS[st];
-    topBar(backBtn(st ? '上一步' : '回到入口'), '快速創建', T[1], '<span class="cr-pill saved" data-saved>' + (hasContent(d) ? '草稿已儲存' : '') + '</span>');
+    topBar(backBtn(st ? '上一步' : '回到入口'), '快速創建', T[1], '<span class="cr-pill saved" data-saved>' + (draftLabel(d)) + '</span>');
     var h = '<div><div class="cr-prog" aria-hidden="true">' + STEPS.map(function (x, i) { return '<i class="' + (i <= st ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
       '<div class="cr-step-h"><small>' + (st + 1) + ' / ' + STEPS.length + '</small><h2>' + T[0] + '</h2><p>' + T[2] + '</p></div>';
     if (st === 0) {
@@ -619,7 +668,10 @@
     root.insertBefore(nav, main.nextSibling);
     var cur = nav.querySelector('[aria-current="true"]');
     if (cur) { try { nav.scrollLeft = Math.max(0, cur.offsetLeft - 140); } catch (e) { /* 略過 */ } }
-    var h = '<div><div class="cr-step-h"><small>' + (i + 1) + ' / ' + SECS.length + '</small><h2>' + S0[1] + '</h2>' + '<p><span data-saved>' + (ED ? ED.state : hasContent(d) ? '草稿已儲存' : '') + '</span></p></div>';
+    var h = '<div><div class="cr-step-h"><small>' + (i + 1) + ' / ' + SECS.length + '</small><h2>' + S0[1] + '</h2>' + '<p><span data-saved>' + (ED ? ED.state : draftLabel(d)) + '</span></p></div>';
+    if (!ED) h += historyPreview(d);
+    var pending = pendingBooks.get(d);
+    if (!ED && pending) h += '<div class="cr-card"><label><input type="checkbox" data-pending-book' + (pending.enabled ? ' checked' : '') + '> 建立時匯入世界書為停用草稿</label><p class="cr-hint">世界書只保留在本次編輯中，不寫入角色草稿。離開後請重新選取來源卡。</p></div>';
     h += advSection(d.sec);
     if (ED && ED.after) h += ED.after(d.sec);
     if (i === SECS.length - 1 && !ED) h += shareCard();
@@ -779,7 +831,7 @@
   function renderImport() {
     var I = S.imp || (S.imp = { text: '', parsed: null, note: '' });
     topBar(backBtn('回到入口'), '匯入已有角色', 'IMPORT', '');
-    var h = '<div><div class="cr-step-h"><h2>把角色帶進來</h2><p>支援角色卡 PNG、JSON（SillyTavern、餘溫匯出）、PDF、Word，或直接貼上文字設定、OC 人設。</p></div>' +
+    var h = '<div><div data-batch-panel>' + batchPanel() + '</div><div class="cr-step-h"><h2>把角色帶進來</h2><p>支援角色卡 PNG、JSON（SillyTavern、餘溫匯出）、PDF、Word，或直接貼上文字設定、OC 人設。</p></div>' +
       '<button type="button" class="cr-drop" data-act="impfile" style="width:100%"' + (S.busy === 'impread' ? ' disabled' : '') + '>' + (S.busy === 'impread' ? '<span class="spin"></span><b>' + esc(S.readNote || '讀取中…') + '</b>' : svg(IC.file) + '<b>選擇檔案</b><small>.png 角色卡 · .json · .pdf · .docx · .txt · .md</small>') + '</button>' +
       '<div class="cr-card" style="margin-top:12px">' + '<label class="cr-f"><span>或貼上文字設定</span><textarea class="cr-in" data-imp rows="7" placeholder="姓名：朝霧 凜\n年齡：23\n職業：自由插畫師\n性格：清冷、溫柔……\n（也可以直接貼一整段 OC 人設）">' + esc(I.text) + '</textarea></label>' +
       '<button type="button" class="cr-btn ai" style="width:100%;margin-top:10px" data-act="imptext"' + (S.busy === 'imp' ? ' disabled' : '') + '>' + (S.busy === 'imp' ? '<span class="spin"></span>整理中…' : svg(IC.spark) + '整理成角色設定') + '</button>' +
@@ -787,10 +839,11 @@
     if (I.parsed) {
       var p = I.parsed;
       h += '<div class="cr-card">' + sec('讀到的角色') + '<div class="cr-pc"><span class="av" data-img="' + esc(p.avatar) + '"><span class="mono">' + mono(p.name) + '</span></span><span style="flex:1;min-width:0"><b>' + esc(p.name || '（沒有名字）') + '</b><small>' + esc(I.note || '') + '</small></span></div>' +
-        (p.intro ? '<p style="margin:10px 2px 0;font-size:13px;line-height:20px;color:#D5DDF5">' + esc(clip(p.intro, 160)) + '</p>' : '') +
+        cardMapping(p) + (p.intro ? '<p style="margin:10px 2px 0;font-size:13px;line-height:20px;color:#D5DDF5">' + esc(clip(p.intro, 160)) + '</p>' : '') +
         '<div class="row" style="display:flex;gap:8px;margin-top:12px"><button type="button" class="cr-btn" data-act="impedit">用詳細創建檢查</button><button type="button" class="cr-btn p" data-act="impgo">直接建立</button></div></div>' + shareCard(true);
     }
     main.innerHTML = h + '</div>';
+    if (I.parsed) checkCardName(I.parsed);
     foot.innerHTML = '';
   }
 
@@ -852,6 +905,10 @@
     main.innerHTML = '<div class="cr-done"><div class="av" data-img="' + esc(x.avatar || '') + '"><span class="mono">' + mono(x.name) + '</span></div><h2>' + esc(x.name) + ' 住進來了</h2>' +
       '<p>' + (x.opening ? 'TA 已經傳了第一句話給你。' : '去打個招呼吧。') + (x.growth === false ? '養成模式關著：通話、視訊都可以直接用。' : '關係會跟著你們的相處慢慢往前走。') + '</p>' +
       (x.id && EXT.acts.cset ? '<p class="cr-note">之後想改名字、頭像、人設，按下面的「角色設定」；在聊天室點 TA 的頭像也找得到。</p>' : '') +
+      (x.bookCount ? '<p class="cr-note">已匯入世界書草稿 ' + x.bookCount + ' 條，確認後可到世界書啟用。</p>' : '') +
+      (x.failedMemories ? '<p class="cr-warn" role="alert">角色已建立，有 ' + x.failedMemories + ' 則初始記憶未確認寫入。請到記憶館核對後補上，不必重新建立角色。</p>' : '') +
+      (x.truncated ? '<p class="cr-warn">聊天記錄截短 ' + x.truncated + ' 則。</p>' : '') +
+      (x.skipped || x.redacted ? '<p class="cr-warn">聊天記錄略過 ' + (x.skipped || 0) + ' 則，遮蔽敏感內容 ' + (x.redacted || 0) + ' 則。</p>' : '') +
       (x.hist ? '<p class="cr-note">已經把 ' + x.hist + ' 則聊天記錄帶進你們的對話，TA 會接著聊下去。</p>' : x.histErr ? '<p class="cr-warn">' + esc(x.histErr) + '（角色已經建好）</p>' : '') +
       (x.share === 'wait' ? '<p class="cr-note" data-pubst="wait">正在公開到角色庫…</p>'
         : x.share === 'ok' ? '<p class="cr-note" data-pubst="ok">已經公開到角色庫：其他玩家在「角色庫」看得到 TA。想下架，到「角色設定」。</p>'
@@ -1051,7 +1108,6 @@
   }
 
   // ---------- 送出去的資料 ----------
-  function hasTag(t) { return S.d.tags.indexOf(t) >= 0; }
   function mmdd(b) {
     var m = String(b || '').match(/(\d{1,2})\s*[-/月.]\s*(\d{1,2})/);
     if (!m) return undefined;
@@ -1105,7 +1161,7 @@
       age: String(d.age || '').trim() || undefined,
       occupation: d.occupation.trim() || undefined,
       appearance: appearance, persona: persona, background: background,
-      personality: { rational: dm.rat, humor: dm.hum, candor: dm.emo, clingy: clamp(Math.round(dm.soc * 0.75 + (hasTag('黏人') ? 25 : 0) + (d.attach === 'anxious' ? 20 : d.attach === 'avoidant' ? -20 : 0)), 0, 100), empathy: clamp(Math.round(55 + (hasTag('溫柔') ? 15 : 0) - (hasTag('毒舌') ? 10 : 0) + (dm.stab - 50) * 0.3), 5, 95) },
+      personality: { rational: dm.rat, humor: dm.hum, candor: dm.emo, clingy: clamp(Math.round(dm.soc * 0.75 + (d.tags.includes('黏人') ? 25 : 0) + (d.attach === 'anxious' ? 20 : d.attach === 'avoidant' ? -20 : 0)), 0, 100), empathy: clamp(Math.round(55 + (d.tags.includes('溫柔') ? 15 : 0) - (d.tags.includes('毒舌') ? 10 : 0) + (dm.stab - 50) * 0.3), 5, 95) },
       speech: { catchphrases: d.catchphrases.slice(0, CP_MAX), emojis: [], length: d.length, callUser: d.callUser.trim(), notes: clip(notes, 200), post: typeof d.post === 'string' && d.post.trim() ? clip(d.post.trim(), 300) : undefined },
       voice: draftVoice(d),
       opening: d.opening.trim(),
@@ -1141,25 +1197,54 @@
     return '';
   }
 
+  function reviewCharacter(data) {
+    var review;
+    try { review = window.parent.ywReviewCharacter; } catch (err) {}
+    return typeof review !== 'function' || review(data);
+  }
+
   // ---------- 建立 ----------
-  function create() {
+  async function create() {
     if (S.edit) { if (EXT.editSave) EXT.editSave(); return; }   // 角色設定：這顆鍵是「儲存修改」
     if (S.busy) { if (S.busy === 'avatar') toast('頭像還在上傳，等一下下'); return; }
     var d = S.d, err = validate(d);
     if (err) { toast(err); if (!d.name.trim()) { if (S.view === 'quick') d.step = 0; else d.sec = 'basic'; render(); } return; }
-    S.busy = 'create'; render();
     var p = toPayload(d);
+    if (!reviewCharacter(p.data)) return;
+    var source = S.view === 'import' && cardSources.get(S.imp.parsed);
+    var pending = pendingBooks.get(d);
+    if (pending && pending.enabled) p.cardBook = pending.book;
+    if (source && main.querySelector('[data-import-books]:checked')) {
+      var book = embeddedBook(source.cards[source.index]);
+      if (book) p.cardBook = book;
+    }
+    if (d.imported) {
+      var view = S.view, count, original = S.imp && S.imp.parsed;
+      S.busy = 'checking';
+      try { count = await duplicateCount(p.name); }
+      catch (err) { count = null; }
+      finally { S.busy = ''; }
+      if (S.d !== d || S.view !== view || (view === 'import' && S.imp.parsed !== original)) return;
+      if (d.name.trim() !== p.name) return toast('角色名稱已變更，請重新建立');
+      if (count !== 0 && !confirm((count === null ? '無法核對同名角色。' : '已有 ' + count + ' 位名為「' + p.name + '」的角色。') +
+        '要另外建立一位嗎？原角色不會被覆蓋。')) return;
+    }
+    if (EXT.beforeImportCreate && !EXT.beforeImportCreate(d)) return;
+    var failedMemories = 0, bookCount = 0;
+    S.busy = 'create'; render();
     api('/api/characters', { body: p }).then(function (r) {
+      bookCount = r && r.bookCount;
       var ch = r && r.character, conv = r && r.conversationId;
       if (!ch || !ch.id) throw new Error('沒有建立成功');
       var mems = d.memories.map(function (m) { return String(m || '').trim(); }).filter(Boolean).slice(0, 12);
       var jobs = mems.map(function (m) { return api('/api/characters/' + encodeURIComponent(ch.id) + '/memories', { body: { content: m, importance: 4 } }).catch(function () { return null; }); });
-      return Promise.all(jobs).then(function () {
+      return Promise.all(jobs).then(function (results) {
+        failedMemories = results.filter(function (m) { return !m || !m.id || m.id === 'mem_off'; }).length;
         // 從 DeepSeek 等匯入的聊天記錄：放進新對話（記錄 → 分隔線 → 開場白）
-        var hs = Array.isArray(d.history) ? d.history.filter(function (m) { return m && m.text; }) : [];
+        var hs = Array.isArray(d.history) ? d.history : [];
         if (!hs.length || !conv) return { ch: ch, conv: conv };
         return api('/api/conversations/' + encodeURIComponent(conv) + '/history', { body: { messages: hs, source: d.historySource || 'import', note: d.historyNote || '' } })
-          .then(function (r) { return { ch: ch, conv: conv, hist: (r && r.count) || 0 }; }, function (e) { return { ch: ch, conv: conv, histErr: (e && e.message) || '聊天記錄沒有帶進去' }; });
+          .then(function (r) { return { ch: ch, conv: conv, hist: (r && r.count) || 0, skipped: r.skipped, truncated: r.truncated, redacted: r.redacted }; }, function (e) { return { ch: ch, conv: conv, histErr: (e && e.message) || '聊天記錄沒有帶進去' }; });
       });
     }).then(function (x) {
       // 角色卡帶了玩家原本的介面設定（救回遺失資料用）：問過再套用，只收介面類的鍵；聊天室外觀裡舊角色的那一格換成新角色
@@ -1187,9 +1272,10 @@
       H.unshift({ id: x.ch.id, name: d.name.trim(), avatar: d.avatar || '', conv: x.conv || '', at: Date.now(), how: d.mode === 'adv' ? '詳細創建' : d.imported ? '匯入' : '快速創建', sid: d.social.id || '' });
       lsSet(HKEY, H.slice(0, 50));
       dropDraft(d.id);
+      if (EXT.afterImportCreate) EXT.afterImportCreate(d, x, failedMemories);
       try { localStorage.setItem('warmth.create.done', '1'); } catch (e) { /* 略過 */ }
       if (EXT.created) { try { EXT.created(x.ch, d); } catch (e) { /* 略過：沒記到建立時的內容，角色設定會從角色資料讀回來 */ } }
-      S.done = { id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, histErr: x.histErr || '' };
+      S.done = { bookCount: bookCount, failedMemories: failedMemories, id: x.ch.id, name: d.name.trim(), avatar: d.avatar, conv: x.conv, opening: !!d.opening.trim(), growth: !!d.growth, share: d.pub ? 'wait' : '', hist: x.hist || 0, skipped: x.skipped, truncated: x.truncated, redacted: x.redacted, histErr: x.histErr || '' };
       S.busy = ''; S.view = 'done'; render();
       if (d.pub) publishLib(d, x.ch, S.done);
     }).catch(function (e) {
@@ -1248,6 +1334,238 @@
 
   // ---------- 匯入 ----------
   function str(x) { return typeof x === 'string' ? x.trim() : ''; }
+  function cardName(card) {
+    if (!card) return '';
+    var raw = card.app === 'warmth' && card.draft || ((card.spec || card.spec_version) && card.data) || card;
+    return str(raw.name || raw.char_name || raw.characterName);
+  }
+  function nameKey(name) {
+    return str(name).normalize('NFKC').replace(/\s+/g, ' ').toLowerCase();
+  }
+  async function duplicateCount(name) {
+    var list = await api('/api/characters');
+    if (!Array.isArray(list)) throw Error();
+    return list.filter(function (ch) { return nameKey(ch.name) === nameKey(name); }).length;
+  }
+  function checkCardName(p) {
+    var node = main.querySelector('[data-card-duplicate]');
+    if (!node || !nameKey(p.name)) return;
+    duplicateCount(p.name).then(function (count) {
+      if (!node.isConnected) return;
+      node.textContent = count ? '已有 ' + count + ' 位同名角色。建立會新增一位，原角色不變。' : '';
+    }, function () { node.textContent = '目前無法核對既有角色名稱'; });
+  }
+  var cardSources = new WeakMap(), pendingBooks = new WeakMap();
+  main.addEventListener('change', function (ev) {
+    if (ev.target.matches('[data-pending-book]') && pendingBooks.has(S.d)) pendingBooks.get(S.d).enabled = ev.target.checked;
+  });
+  function readCards(input, image, selected) {
+    var cards = Array.isArray(input) ? input : [input], index = selected || 0;
+    if (selected === undefined && Array.isArray(input)) {
+      var first = cards.findIndex(function (item) { return item && typeof item === 'object' && !Array.isArray(item) && cardName(item); });
+      if (first >= 0) index = first;
+    }
+    var card = cards[index];
+    if (!card || typeof card !== 'object' || Array.isArray(card)) throw Error('角色卡格式有誤');
+    var draft = fromCard(card, image);
+    draft.pub = false;
+    draft.share = 'private';
+    cardSources.set(draft, { input: input, cards: cards, index: index, image: image });
+    return draft;
+  }
+  function embeddedBook(card) {
+    return card && ((card.data && card.data.character_book) || card.character_book);
+  }
+  // 復原只記摘要、進度和選項。重新讀原始 JSON 後核對，絕不因開頁就送出請求。
+  var batchStore = W && W.draftStore && W.draftStore('card-import', 2048);
+  function batchCheck(text) {
+    var hash = 2166136261;
+    for (var i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+    return (hash >>> 0).toString(16);
+  }
+  async function batchDigest(input) {
+    var text = JSON.stringify(input);
+    if (!window.crypto || !crypto.subtle) return 'local-' + text.length + '-' + batchCheck(text);
+    var bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(bytes), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  function readBatch(raw) {
+    if (!raw) return null;
+    try {
+      var record = JSON.parse(raw), j = record.job;
+      if (record.check === batchCheck(JSON.stringify(j)) && j.v === 1 &&
+          typeof j.digest === 'string' && /^(?:[a-f0-9]{64}|local-\d+-[a-f0-9]{1,8})$/.test(j.digest) &&
+          Number.isSafeInteger(j.total) && j.total > 1 && Number.isSafeInteger(j.next) && j.next >= 0 && j.next < j.total &&
+          typeof j.pending === 'boolean' && typeof j.books === 'boolean' && Number.isFinite(j.time)) return j;
+    } catch (_) { /* 保留損壞的記錄供使用者選擇清除 */ }
+    return { damaged: true };
+  }
+  function batchPanel() {
+    var j = batchStore && readBatch(batchStore.get('current'));
+    if (!j) return '';
+    return '<div class="cr-card" data-batch-restore>' + sec('未完成的批次匯入') +
+      (j.damaged ? '<p class="cr-warn">進度校驗失敗。請先核對已建立的角色，這份記錄無法接續。</p>' :
+        '<p>已處理 ' + j.next + ' / ' + j.total + ' 張 · ' + (j.books ? '附帶停用的世界書草稿' : '不匯入世界書') + ' · ' + esc(ago(j.time)) + '</p>' +
+        (j.pending ? '<p class="cr-warn">第 ' + (j.next + 1) + ' 張尚未確認。接續時會先核對同名角色，不會自動重送。</p>' : '') +
+        '<p class="cr-hint">請重新選取或貼上相同的角色卡檔案，再按「接續批次」。只保留進度與檔案摘要，未保存原文。</p>') +
+      '<button class="cr-btn" type="button" data-act="impforget">清除進度，保留角色</button></div>';
+  }
+  function batchLabel() {
+    var j = batchStore && readBatch(batchStore.get('current'));
+    if (!j) return '批次私人建立 · 略過同名';
+    if (j.damaged) return '進度校驗失敗，請先核對角色';
+    return '接續批次 · 第 ' + (j.next + 1) + ' 張起 · ' + (j.books ? '含世界書草稿' : '不含世界書');
+  }
+  function forgetBatch() {
+    if (S.busy || !batchStore) return;
+    var raw = batchStore.get('current');
+    if (!raw || !confirm('清除未完成的匯入進度？已建立的角色與世界書會保留。')) return;
+    if (batchStore.get('current') !== raw || !batchStore.saveNow('current', '')) return toast('進度有變化或無法清除，請重開匯入頁核對');
+    render();
+  }
+  async function importCardBatch() {
+    var state = S.imp, source = state && cardSources.get(state.parsed);
+    if (S.busy || !source || source.cards.length < 2) return;
+    if (!batchStore || !batchStore.saveNow) return toast('尚未載入進度儲存功能，請重開此頁');
+    var owner = W.draftOwner(), raw = batchStore.get('current'), job = readBatch(raw);
+    if (job && job.damaged) return toast('進度校驗失敗，請先核對已建立的角色');
+    var withBooks = job ? job.books : !!main.querySelector('[data-import-books]:checked');
+    var results = main.querySelector('[data-batch-results]'), paused = false;
+    var controls = Array.from(main.querySelectorAll('button,select,input,textarea')).filter(function (el) { return !el.disabled; });
+    function pause() { paused = true; }
+    function active() {
+      return !paused && state === S.imp && S.view === 'import' && results.isConnected && owner === W.draftOwner();
+    }
+    function notice(text) {
+      var message = document.createElement('p');
+      message.textContent = text;
+      results.appendChild(message);
+    }
+    function save(next, pending) {
+      if (owner !== W.draftOwner() || batchStore.get('current') !== raw) {
+        notice('帳號或其他分頁的進度已變更。已停止，請核對角色清單。');
+        return false;
+      }
+      var j = Object.assign({}, job, { next: next, pending: pending, time: Date.now() });
+      var value = next === j.total ? '' : JSON.stringify({ job: j, check: batchCheck(JSON.stringify(j)) });
+      if (!batchStore.saveNow('current', value)) {
+        notice('無法儲存進度，已停止。請保留此頁並核對已建立的角色。');
+        return false;
+      }
+      raw = value;
+      job = j;
+      return true;
+    }
+    async function run(lock) {
+      if (!lock) return notice('另一個分頁正在匯入，請稍後再試。');
+      var digest = await batchDigest(source.input);
+      if (!active() || batchStore.get('current') !== raw) return notice('匯入狀態已變更，請重新核對。');
+      if (job && (job.digest !== digest || job.total !== source.cards.length)) {
+        return notice('檔案內容或順序和未完成的批次不同。請重新選取原檔，或先清除舊進度。');
+      }
+      var title = job ? '從第 ' + (job.next + 1) + ' 張接續私人建立。' : '將逐張私人建立 ' + source.cards.length + ' 張卡中的新角色。';
+      if (!confirm(title + '同名、格式錯誤與需單獨匯入的卡會略過。' + (withBooks ? '一併匯入各卡的世界書為停用草稿。' : '不匯入世界書。') +
+          '不套用個人設定。' + (W.localDrafts() ? '進度保留在此瀏覽器。' : '進度只留在本分頁，關閉分頁後會清除。'))) return;
+      job = job || { v: 1, digest: digest, books: withBooks, total: source.cards.length, next: 0, pending: false };
+      if (!save(job.next, job.pending)) return;
+      results.textContent = '核對既有角色…';
+      var existing = await api('/api/characters');
+      var seen = new Set(existing.map(function (ch) { return nameKey(ch.name); }));
+      results.textContent = '';
+      var start = job.next;
+      for (var i = start; i < source.cards.length; i++) {
+        if (!active()) return notice('批次已暫停，可重新接續。');
+        var row = document.createElement('p'), card = source.cards[i];
+        results.appendChild(row);
+        row.textContent = (i + 1) + ' · ' + (cardName(card) || '未命名') + ' · ';
+        var sent = false;
+        try {
+          if (!cardName(card)) { row.textContent += '略過，缺少名稱'; continue; }
+          var draft = readCards(card, source.image), key = nameKey(draft.name);
+          if (seen.has(key)) { row.textContent += '略過，同名角色'; continue; }
+          if (draft.memories.some(Boolean) || (draft.history && draft.history.length) || draft.prefs || draft.chatWall) {
+            row.textContent += '略過，請單張匯入以保留附加資料'; continue;
+          }
+          var err = validate(draft);
+          if (err) { row.textContent += '略過，' + err; continue; }
+          if (i === start && job.pending && !confirm('上次送出「' + draft.name + '」後未能確認結果，清單中查無同名角色。請先確認沒有建立或改名。確定要重新送出這一張嗎？取消會保留進度。')) {
+            row.textContent += '已暫停，未重新送出'; return;
+          }
+          var payload = toPayload(draft);
+          if (withBooks && embeddedBook(card)) payload.cardBook = embeddedBook(card);
+          if (!reviewCharacter(payload.data)) { row.textContent += '略過，已取消'; continue; }
+          if (!active() || !save(i, true)) return;
+          sent = true;
+          seen.add(key);
+          var response = await api('/api/characters', { method: 'POST', body: payload });
+          if (!response || !response.character || !response.character.id) throw Error();
+          row.textContent += '已建立' + (response.bookCount ? '，世界書草稿 ' + response.bookCount + ' 條' : '');
+          if (EXT.created && owner === W.draftOwner()) {
+            try { EXT.created(response.character, draft); } catch (ignore) { row.textContent += '，表單副本未儲存'; }
+          }
+          if (!save(i + 1, false)) return;
+        } catch (err) {
+          if (sent) { row.textContent += '未確認建立，請核對角色清單後接續'; return; }
+          row.textContent += '略過，格式有誤';
+        }
+      }
+      if (raw && !save(job.total, false)) return;
+      notice('批次處理完畢，請查看各張結果。');
+    }
+    S.busy = 'card-batch';
+    controls.forEach(function (el) { el.disabled = true; });
+    document.addEventListener('wos:hidden', pause);
+    window.addEventListener('pagehide', pause);
+    results.textContent = '';
+    try {
+      if (navigator.locks) await navigator.locks.request('yw.card-import', { ifAvailable: true }, run);
+      else await run(true);
+    } catch (err) {
+      notice('無法核對進度或角色清單，已停止匯入。');
+    } finally {
+      document.removeEventListener('wos:hidden', pause);
+      window.removeEventListener('pagehide', pause);
+      controls.forEach(function (el) { el.disabled = false; });
+      S.busy = '';
+      if (state === S.imp && S.view === 'import' && results.isConnected && owner === W.draftOwner()) {
+        var resume = main.querySelector('[data-batch-panel]');
+        if (resume) resume.innerHTML = batchPanel();
+        var button = main.querySelector('[data-act="impbatch"]');
+        if (button) button.textContent = batchLabel();
+        checkCardName(state.parsed);
+      }
+    }
+  }
+  function cardMapping(p) {
+    var source = cardSources.get(p);
+    if (!source) return '';
+    var j = source.cards[source.index], data = j.data && (j.spec || j.spec_version) ? j.data : j;
+    var rows = [['名稱', p.name], ['人格', p.intro], ['背景與場景', p.background], ['開場白', p.opening],
+      ['示例', (p.examples || []).length + ' 組'], ['作者', data.creator], ['版本', data.character_version || j.spec_version]];
+    var selection = source.cards.length > 1 ? '<label>選擇要建立的角色<select data-card-index>' + source.cards.map(function (card, i) {
+      var label = cardName(card);
+      return '<option value="' + i + '"' + (i === source.index ? ' selected' : '') + '>' + (i + 1) + ' · ' + esc(label || '未命名') + '</option>';
+    }).join('') + '</select></label>' : '';
+    var inactive = ['system_prompt', 'post_history_instructions', 'character_book', 'alternate_greetings', 'extensions'].filter(function (key) { return data[key]; });
+    var same = source.cards.reduce(function (matches, card, i) {
+      if (i !== source.index && nameKey(p.name) && nameKey(cardName(card)) === nameKey(p.name)) matches.push(i + 1);
+      return matches;
+    }, []);
+    if (source.cards.some(embeddedBook)) selection += '<p><label><input type="checkbox" data-import-books> 建立時匯入對應世界書為停用草稿</label></p><p class="cr-hint">只取名稱、內容、關鍵詞與常駐標記。請到世界書檢查後再啟用書本與詞條。</p>';
+    if (source.cards.length > 1) selection += '<button type="button" class="cr-btn" data-act="impbatch">' + batchLabel() + '</button><div role="status" data-batch-results></div>';
+    return selection + '<p role="status" class="cr-warn" data-card-duplicate></p>' +
+      (same.length ? '<p class="cr-warn">同一檔案的第 ' + same.join('、') + ' 張卡也使用這個名稱。</p>' : '') + '<details><summary>欄位對照與來源</summary>' + rows.map(function (row) {
+      return '<p>' + row[0] + ' · ' + esc(clip(String(row[1] || '未提供'), 180)) + '</p>';
+    }).join('') + '</details>' + (inactive.length ? '<p class="cr-warn">未自動套用 ' + inactive.join('、') + '</p>' : '') +
+      '<p class="cr-hint">未對應或超長欄位僅保留於原檔。離開前可下載完整來源，可能包含私人資料。</p><button type="button" class="cr-btn" data-act="impsource">下載原始 JSON</button>';
+  }
+  main.addEventListener('change', function (ev) {
+    if (!ev.target.matches('[data-card-index]')) return;
+    var source = cardSources.get(S.imp.parsed);
+    try { S.imp.parsed = readCards(source.input, source.image, Number(ev.target.value)); }
+    catch (err) { toast('這一筆格式有誤，請選擇其他角色'); }
+    render();
+  });
   function fromCard(j, img) {
     var d = blank(); d.mode = 'adv'; d.imported = true;
     if (j && j.app === 'warmth' && j.draft) { d = normalize(Object.assign({}, j.draft, { id: blank().id })); d.imported = true; if (img) d.avatar = img; return d; }   // 角色卡 PNG：圖片當頭像
@@ -1270,16 +1588,7 @@
         if (q && a) d.examples.push({ ctx: '', q: q.trim().slice(0, 120), a: a.trim().slice(0, 240), bad: false });
       });
     }
-    // system_prompt：角色卡常見的英文通用指令（「Write {{char}}'s next reply…」這類）不當成角色的核心規則，只留跟角色有關的
-    // post_history_instructions：照原本的用法，放在聊天紀錄之後的「回覆前提醒」（speech.post），不是放進核心規則
-    // （和 yw-mind.js 的 boiler() 同一套判斷：大多是英文、而且是寫給模型的通用格式指令）
-    var boiler = function (t) {
-      var latin = (t.match(/[A-Za-z]/g) || []).length, han = (t.match(/[\u3400-\u9fff]/g) || []).length;
-      return latin > han * 2 && /(\{\{\s*(char|user|original)\s*\}\}|\bnext reply\b|\bfictional (chat|roleplay)\b|\brole-?play\b|\bin character\b|\basterisks?\b|\bnarrat|\bitalics?\b|\bwrite (in|at least|one reply|\w+'s)|\bavoid repetition\b|\bnsfw\b|\bparagraphs?\b|\bdo not (write|speak|decide) (for|as)\b|\bdescriptive\b|\bdrive the (plot|story)\b)/i.test(t);
-    };
-    var sys = str(c.system_prompt), post = str(c.post_history_instructions);
-    if (sys && !boiler(sys)) d.rules.push(clip(swap(sys).replace(/\s+/g, ' '), 300));
-    if (post && !boiler(post)) d.post = clip(swap(post).replace(/\s+/g, ' '), 300);
+    // 第三方指令只留在來源檔，不自動升為角色規則或回覆提醒。
     // 標籤：中文的當性格標籤；英文分類標籤（fantasy、elf、female…）不是性格，放進世界設定當參考
     var tg = Array.isArray(c.tags) ? c.tags.map(function (t) { return String(t || '').trim(); }).filter(Boolean) : [];
     if (tg.length) {
@@ -1370,7 +1679,7 @@
         if (!j) { toast('這張圖裡沒有角色卡資料（不是角色卡 PNG）'); return; }
         S.busy = 'imp'; render();
         return shrinkImg(f, 640).then(function (blob) { return upload(blob, 'avatar.jpg'); }).catch(function () { return ''; }).then(function (url) {
-          I.parsed = fromCard(j, url); I.note = '角色卡 PNG' + (j.spec ? ' · ' + j.spec : '') + (url ? ' · 圖片當頭像' : '');
+          I.parsed = readCards(j, url); I.note = '角色卡 PNG' + (j.spec ? ' · ' + j.spec : '') + (url ? ' · 圖片當頭像' : '');
         });
       }).catch(function (e) { toast(e && e.message ? e.message : '讀不出這個檔案'); }).then(function () { S.busy = ''; render(); });
       return;
@@ -1387,15 +1696,19 @@
     }
     (D ? D.text(f).then(function (r) { return r.text; }) : f.text()).then(function (t) {
       var j = null; if (/^\s*[{[]/.test(t)) { try { j = JSON.parse(t); } catch (e) { j = null; } }
-      if (Array.isArray(j)) j = j[0];
-      if (j && typeof j === 'object') { I.parsed = fromCard(j); I.note = 'JSON' + (j.spec ? ' · ' + j.spec : j.app === 'warmth' ? ' · 餘溫角色' : ''); render(); return; }
+      if (!j && (/\.json$/i.test(f.name) || /^\s*(?:\{|\[\s*(?:[\{\]"\[\d-]|(?:null|false|true)\b))/.test(t))) { toast('JSON 格式有誤，請檢查括號與引號'); return; }
+      if (j && typeof j === 'object') { I.parsed = readCards(j); I.note = 'JSON' + (j.spec ? ' · ' + j.spec : j.app === 'warmth' ? ' · 餘溫角色' : ''); render(); return; }
       I.text = t.slice(0, 20000); I.from = ''; render(); toast('讀到文字設定了，按「整理成角色設定」');
     }).catch(function () { toast('讀不出這個檔案'); });
   }
   function importText() {
     var I = S.imp, t = String(I.text || '').trim();
     if (!t) { toast('先貼上角色設定的文字'); return; }
-    if (/^\s*[{[]/.test(t)) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } if (j) { if (Array.isArray(j)) j = j[0]; I.parsed = fromCard(j); I.note = 'JSON'; render(); return; } }
+    if (/^\s*(?:\{|\[\s*(?:[\{\]"\[\d-]|(?:null|false|true)\b))/.test(t)) {
+      try { I.parsed = readCards(JSON.parse(t)); I.note = 'JSON'; }
+      catch (err) { I.parsed = null; toast('JSON 或角色卡格式有誤，請檢查後重試'); }
+      render(); return;
+    }
     S.busy = 'imp'; render();
     var sys = '你是角色設定整理師。把使用者貼的角色設定（可能很亂、可能是別的 App 的格式）整理成 JSON，只用原文裡有的內容，沒寫的欄位留空字串或空陣列。只輸出 JSON：' +
       '{"name":"","gender":"男|女|其他|","age":"","occupation":"","persona":"性格與為人","background":"背景","appearance":"外貌","tags":{"core":[],"contrast":""},"likes":[],"dislikes":[],"speech":{"catchphrases":[],"callUser":""},"opening":"第一句話","relation":"和使用者的關係"}';
@@ -1446,7 +1759,7 @@
     if (!sheet.hidden) { closeSheet(); return; }
     if (S.edit && S.view === 'adv' && EXT.editBack) { EXT.editBack(); return; }
     if (S.view === 'quick' && S.d.step > 0) { S.d.step--; saveDraft(); render(); return; }
-    if (S.view === 'quick' || S.view === 'adv') { saveDraft(true); S.view = 'entry'; render(); return; }
+    if (S.view === 'quick' || S.view === 'adv') { if (saveDraft(true) === false) return; S.view = 'entry'; render(); return; }
     if (S.view === 'entry' || S.view === 'done') { leave(); return; }
     if (EXT.back[S.view] && EXT.back[S.view]() !== false) return;
     S.view = 'entry'; render();
@@ -1524,9 +1837,24 @@
       case 'sugapply': { var n = 0; S.sheet.rows.forEach(function (rw) { if (!rw.on) return; n++; if (rw.k === 'secrets') { var s3 = rw.v.slice(0, 3); while (s3.length < 3) s3.push(''); d.secrets = s3.concat(d.secrets.slice(3)); } else d[rw.k] = JSON.parse(JSON.stringify(rw.v)); }); saveDraft(); closeSheet(); render(); toast(n ? '填好了 ' + n + ' 項，還是可以自己改' : '沒有勾選任何一項'); break; }
       case 'preview': openSheet('<h3 id="sh-title">角色預覽</h3><p class="sub">建立前看看 TA 的樣子。</p><div class="cr-card">' + charCard() + '</div><div class="cr-card">' + chatPreview() + '</div><div style="margin-top:12px">' + socialCard() + '</div><div style="margin-top:12px">' + shareCard() + '</div><button type="button" class="cr-btn p" style="width:100%;margin-top:14px" data-act="create">' + svg(IC.spark) + '建立角色</button>'); break;
       case 'create': if (!sheet.hidden) closeSheet(); create(); break;
+      case 'impforget': forgetBatch(); break;
+      case 'impbatch': importCardBatch(); break;
+      case 'impsource': {
+        var source = cardSources.get(S.imp.parsed);
+        if (!source) return;
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(source.input, null, 2)], { type: 'application/json' }));
+        link.download = 'character-source.json'; link.click();
+        setTimeout(function () { URL.revokeObjectURL(link.href); }, 2000);
+        break;
+      }
       case 'impfile': pickImport(); break;
       case 'imptext': importText(); break;
-      case 'impedit': if (S.imp && S.imp.parsed) { var pd = normalize(S.imp.parsed); pd.mode = 'adv'; pd.sec = 'basic'; S.d = pd; S.view = 'adv'; saveDraft(); render(); } break;
+      case 'impedit': if (S.imp && S.imp.parsed) { var pd = normalize(S.imp.parsed);
+        var originalCard = cardSources.get(S.imp.parsed);
+        var includedBook = originalCard && embeddedBook(originalCard.cards[originalCard.index]);
+        if (includedBook) pendingBooks.set(pd, { book: includedBook, enabled: !!main.querySelector('[data-import-books]:checked') });
+        pd.mode = 'adv'; pd.sec = 'basic'; S.d = pd; S.view = 'adv'; saveDraft(); render(); } break;
       case 'impgo': if (S.imp && S.imp.parsed) { S.d = normalize(S.imp.parsed); S.d.mode = 'adv'; create(); } break;
       default: if (EXT.acts[a]) EXT.acts[a](b, e); break;
     }
@@ -1594,11 +1922,12 @@
   // ---------- 給 create-more.js 用 ----------
   window.YWCreate = {
     S: S, EXT: EXT, render: render, start: start, blank: blank, normalize: normalize, fromGen: fromGen, fromLines: fromLines, fromCard: fromCard,
+    batchCheck: batchCheck, batchDigest: batchDigest,
     api: api, toast: toast, esc: esc, svg: svg, IC: IC, topBar: topBar, backBtn: backBtn, filePick: filePick, upload: upload, shrinkImg: shrinkImg,
     openChat: openChat, create: create, saveDraft: saveDraft, openSheet: openSheet, closeSheet: closeSheet, clip: clip, mono: mono, F: F, sec: sec,
     main: main, foot: foot, RT: RT, REL: REL, RELS: RELS, TAGS: TAGS, WORLDS: WORLDS, lsGet: lsGet, lsSet: lsSet, paintImgs: paintImgs, imgURL: imgURL, HKEY: HKEY,
     // 角色設定（create-edit.js）用
-    toPayload: toPayload, validate: validate, extraList: extraList, EXTRA_HEAD: EXTRA_HEAD, SECS: SECS, DIMS: DIMS, MOODS: MOODS, AUTO: AUTO, GENDERS: GENDERS, STYLES: STYLES,
+    historyPreview: historyPreview, reviewCharacter: reviewCharacter, toPayload: toPayload, validate: validate, extraList: extraList, EXTRA_HEAD: EXTRA_HEAD, SECS: SECS, DIMS: DIMS, MOODS: MOODS, AUTO: AUTO, GENDERS: GENDERS, STYLES: STYLES,
     publishLib: publishLib, goBack: goBack, leave: leave, chars: chars, ageNum: ageNum, voicePick: VP, hostFetch: hostFetch,
     TAG_MAX: TAG_MAX, SECRET_MAX: SECRET_MAX, SECRET_LEN: SECRET_LEN, HIGH_CAP: HIGH_CAP, FREE_PRO_MAX: FREE_PRO_MAX, isMember: isMember
   };

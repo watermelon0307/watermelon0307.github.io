@@ -10,7 +10,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-15d";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-15e";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -24,7 +24,8 @@ const KEEP = /\.(?:html|js|mjs|css|json|webmanifest|svg|png|webp|jpg|jpeg|gif|wo
 const NO_KEEP = new URL("intro/", SCOPE).href;
 const SHELL_LIST = [
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "offline.html", "manifest.webmanifest",
-  "yw-idn.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-persona.js", "yw-angel.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
+  "yw-idn.js", "yw-composer.js", "os/moments-stories.js", "os/moments-feed.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "os/i18n.js", "os/chat-locale.css", "os/chat-search.js", "os/language-prefs.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-persona.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
+  "yw-angel.js",
   "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
   "yw-music-companion.css", "yw-call-monitor.css", "yw-call-l2d.css", "yw-theme-tokens.css", "yw-visual.css", "yw-cohab.css", "yw-native.css",
   "neon-upgrade.js", "neon-rpg.js", "neon-iso25d.js", "neon-galgame.js", "yw-closet.js", "yowen-auth-config.js", "yowen-supabase.js", "yowen-id.js", "yw-cloud-save.js",
@@ -32,7 +33,7 @@ const SHELL_LIST = [
   "yw-say.js", "yw-call-turn.js", "yw-vfx.js", "yw-call-monitor.js", "yw-moss-live.js", "yw-call-l2d.js", "yw-voice-form.js", "yw-stt.js", "yw-voice-out.js", "yw-ring.js", "yw-pcstudio.js", "yw-discover.js",
   "yw-city3d-guard.js", "yw-cohab.js", "yw-music-core.js", "yw-music-companion.js", "yw-listen-log.js", "yw-native-runtime.js", "yw-device.js", "yw-percept.js", "yw-percept-collect.js", "yw-device-web.js", "yw-device-iphone.js",
   "yw-device-android.js", "yw-device-ios.js", "warmth-os.css", "warmth-os.js", "yw-tutorial.js", "yw-tutorial.css", "yw-share.js", "os/tutorial.json", "vendor/supabase-js.2.119.2.js",
-  "theme-studio/bootstrap.mjs", "theme-studio/studio.mjs", "theme-studio/core.mjs", "theme-studio/glass-runtime.mjs", "theme-studio/persistence.mjs",
+  "theme-studio/bootstrap.mjs", "theme-studio/studio.mjs", "theme-studio/token-preview.mjs", "theme-studio/core.mjs", "theme-studio/glass-runtime.mjs", "theme-studio/persistence.mjs",
   "theme-studio/package.mjs", "theme-studio/runtime-bridge.mjs", "theme-studio/history.mjs", "theme-studio/materials/scene-provider.mjs",
   "theme-studio/materials/webgl-renderer.mjs", "theme-studio/materials/scheduler.mjs", "theme-studio/materials/quality.mjs", "theme-studio/materials/svg-adapter.mjs",
   "theme-studio/materials/shaders.mjs",
@@ -40,33 +41,42 @@ const SHELL_LIST = [
   // 開場（App 裡的那一份）
   "os/Abyss.html", "os/abyss-bridge.js",
   // 主畫面
-  "os/WorldBook.html", "os/world-engine.js", "os/world-studio.js", "os/world-studio.css",
+  "os/WorldBook.html", "os/vecmem.js", "os/world-engine.js", "os/world-studio.js", "os/context-menu.js", "os/world-studio.css",
   "os/Atlas.html", "os/manor/atlas.css", "os/manor/atlas.js", "os/manor/sky.js", "os/manor/portraits.js", "os/manor/shortcuts.js", "os/manor/rooms-models.js", "os/manor/rooms-3d.js", "os/manor/cutaway.js", "os/space-store.js",
   ...["ocean","vapor","christmas","chocolate","rose"].flatMap(theme =>
     ["os/manor/houses/" + theme + ".webp", ...["attic","main","garden","cellar"].flatMap(level =>
       [".webp","-night.webp",".bin"].map(ext => "os/manor/houses/" + theme + "-" + level + ext))]),
   "os/Manor.html", "os/manor/map.css", "os/manor/map.js", "os/manor/explore.js", "os/manor/furniture.js", "os/manor/surfaces.js", "vendor/three/three.min.js", "os/manor/study.webp", "os/manor/garden.webp", "os/manor/hall.webp",
   "os/manor/atmosphere.js", "os/manor/interior.js", "os/manor/suites.js", "os/manor/reef.js", "os/manor/frost.webp", "os/manor/tide.webp",
+  "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
+  "os/Settings.dc.html", "os/preferences.js", "os/settings-hub.js", "os/recovery.js", "os/recovery.css",
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/icons.js", "os/adapters.js", "os/home-library.js", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.svg", "avatars/guwenzhou.svg", "avatars/jiangyubai.svg",
   // 聊天
-  "os/Main.dc.html", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
+  "os/Main.dc.html", "os/character-theme.js", "os/character-theme.css", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
   "os/chat-menu.css", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
-  "os/chat-scroll.js", "os/chat-topics.js", "os/pinch-view.js", "os/chat-plus.js", "os/chat-vfx.js", "os/stk-plus.js", "os/char-plus.js", "os/favorites.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
+  "os/chat-scroll.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-vfx.js", "os/stk-plus.js", "os/char-plus.js", "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
+  "os/pinch-view.js",
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn.js", "os/vn.css", "os/state-engine.js",
   "os/Moments.dc.html", "os/skin/Moments.css",
   // 內建輸入法的程式（很小）；詞庫與筆畫資料不在這裡——第一次選到那個輸入法才下載，由 os/ime/ime.js 自己存在 yw-ime-data
-  "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js",
+  "os/ja-reading.js", "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js",
   "os/Connect.html", "os/connect.css", "os/connect.js", "os/mcp.js", "os/mcp-cards.js", "os/mcp-agent.js", "os/cline.example.json", "os/music-src.js", "os/music-spotify.js", "os/douyin-together.js", "os/MCP.html",   // 萬物互聯（MCP 工作台；MCP.html 只剩轉址）
   "os/Creator.html", "os/creator.css", "os/creator.js", "os/market-settle.js",   // 創作者收益（創作者商城分潤）
   // 個人頁的徽章（新人見面禮送的紀念徽章）
   "os/badge.js",
 ].map((p) => new URL(p, SCOPE).href);
 const IN_SHELL = new Set(SHELL_LIST);
+// 莊園的佈景、樓層與 3D 引擎在實際使用時才下載，保留離線快取資格（包括 .bin）。
+const WARM_LIST = SHELL_LIST.filter(url => {
+  const path = url.slice(SCOPE.length);
+  return !path.startsWith("os/manor/") && !path.startsWith("vendor/three/") &&
+    path !== "os/Manor.html" && path !== "os/Atlas.html";
+});
 const cacheableAsset = (url) => KEEP.test(url.pathname) || IN_SHELL.has(url.href);
 const ROOT_DOC = new URL("index.html", SCOPE).href;
 
@@ -120,8 +130,8 @@ async function warm() {
   const cache = await shellCache();
   let i = 0;
   const one = async () => {
-    while (i < SHELL_LIST.length) {
-      const url = SHELL_LIST[i++];
+    while (i < WARM_LIST.length) {
+      const url = WARM_LIST[i++];
       try {
         const hit = await cache.match(url, { ignoreVary: true });
         if (hit && fresh(hit, 60 * 60 * 1000)) continue;   // 一小時內確認過的不再問

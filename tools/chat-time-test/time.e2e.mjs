@@ -84,7 +84,7 @@ const pad = (n) => String(n).padStart(2, '0');
 
 async function main() {
   const chromium = await loadPlaywright();
-  const srv = await serve(), BASE = 'http://127.0.0.1:' + srv.address().port, br = await chromium.launch();
+  const srv = await serve(), BASE = 'http://127.0.0.1:' + srv.address().port, br = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   try {
     const now = new Date(), y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 22, 5, 0), m = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 8, 29, 0);
     const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-TW', serviceWorkers: 'block' });
@@ -150,6 +150,35 @@ async function main() {
     // 隨機貼圖可能緊接在回覆之後，核對最後一則有文字或語音轉錄的回覆。
     const npcLast = t2.filter((x) => x.from === 'npc' && x.text).pop();
     ok(npcLast && !/〔/.test(npcLast.text) && /早安，好點沒/.test(npcLast.text), 'TA 照抄了標記：畫面上拿掉了', npcLast);
+    const conv=await mf.evaluate(()=>{const inst=WOS.instance();return inst.__live.convOf[inst.state.who].id});
+    const update=await api(p,'/api/conversations/'+conv,{method:'PUT',body:{settings:{contextSize:6}}});
+    ok(update.status===200,'將聊天歷史視窗設為六則');
+    const study=await api(p,'/api/world-studio');
+    study.body.books[0].entries.push(
+      {id:'long',enabled:true,title:'館藏',content:'館藏編號藍七',keys:'標本甲',scan:30},
+      {id:'hidden',enabled:true,title:'撤回',content:'錯誤館藏乙',keys:'標本乙',scan:30}
+    );
+    await api(p,'/api/world-studio',{method:'PUT',body:study.body});
+    await p.evaluate(conv=>{
+      const db=YWVecMem._app().db, now=Date.now();
+      const add=(i,text,meta)=>db.run('INSERT INTO messages(id,conversation_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,0,?,?,?,?,?)',
+        'world-long-'+i,conv,'user','text',text,JSON.stringify(meta),now-60000+i);
+      add(0,'標本甲，原文只供本機檢索',{});add(1,'標本乙',{recalled:true});
+      for(let i=2;i<16;i++)add(i,'借閱紀錄 '+i,{});
+      for(const [id,caption] of [['visible-image','可見圖片說明'],['removed-image','已收回圖片內容甲']]){
+        db.run('INSERT INTO messages(id,conversation_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,0,?,?,?,?,?)',
+          id,conv,'user','image','/uploads/'+id+'.png',JSON.stringify({caption,ocr:caption+'辨識文字'}),now-1000);
+      }
+    },conv);
+    const recall=await api(p,'/api/messages/removed-image/recall',{body:{}});
+    ok(recall.status===200,'透過訊息 API 撤回圖片');
+    LLM.reply='我找到借閱卡了。';
+    await sendText(mf,'請核對借閱卡');
+    await waitThread(mf,t=>t.some(x=>x.from==='npc'&&/找到借閱卡/.test(x.text)),'長對話收到回覆');
+    const long=lastCall('請核對借閱卡'), outgoing=JSON.stringify(long?.msgs||[]);
+    ok(outgoing.includes('館藏編號藍七')&&!outgoing.includes('原文只供本機檢索'),'本機掃描超過六則，送出的聊天歷史仍受限');
+    ok(!outgoing.includes('錯誤館藏乙'),'已撤回文字不觸發世界書');
+    ok(outgoing.includes('可見圖片說明')&&outgoing.includes('撤回了一則訊息')&&!outgoing.includes('已收回圖片內容甲'),'模型能看到保留的圖片說明，撤回圖片只留下撤回提示');
     await p.screenshot({ path: join(SHOTS, 'chat.png') });
     ok(!errs.length, '沒有程式錯誤', errs);
   } finally { await br.close(); srv.close(); }

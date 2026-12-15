@@ -44,20 +44,43 @@ jobs:
         run: |
           node tools/relay-test/yw-relay.test.mjs
           node tools/relay-test/messages.test.mjs
+          node tools/relay-test/restore-login.test.mjs
           node tools/cloud-save-test/cloud-save.test.mjs
           node tools/cloud-save-test/transfer.test.mjs
           node tools/cloud-save-test/chat-queue.test.mjs
           node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy
           node tools/check/offline.test.mjs
+          node tools/check/diagnostics.test.mjs
       - name: 安裝 Playwright（Chromium）
         run: |
-          npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+          npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0 @electric-sql/pglite@0.3.14
           npx playwright install --with-deps chromium
       - name: MCP 橋接、權限、工具市集與 Spotify
         run: |
           node supabase/functions/mcp/mcp_test.ts
           for test in tools/mcp-bridge/*.test.mjs; do node "$test"; done
-      - name: 記憶隔離、草稿與跨群訊息
+      - name: 官方服務健康狀態、商城額度、登入換證與重試
+        run: |
+          node tools/relay-test/official-status.e2e.mjs
+          node tools/relay-test/official-auth.e2e.mjs
+          node tools/relay-test/login-retry.e2e.mjs
+          node tools/relay-test/login-tabs.e2e.mjs
+          node tools/check/feedback.e2e.mjs
+          node tools/check/diagnostics.e2e.mjs
+          node tools/check/facts.e2e.mjs
+          node tools/check/feedback-sql.test.mjs
+      - name: 存檔還原與中斷回滾
+        run: node tools/cloud-save-test/restore.e2e.mjs
+      - name: Theme Studio 切換草稿、儲存與衝突
+        run: node tools/check/studio-draft.e2e.mjs
+      - name: 世界書案例與長對話撤回
+        run: |
+          node tools/check/world.test.mjs
+          node tools/perf-test/world.e2e.mjs
+          node tools/chat-time-test/time.e2e.mjs
+      - name: 朋友圈可見性與發布草稿
+        run: node tools/moments-test/moments.e2e.mjs
+      - name: 記憶與聊天回歸
         run: node tools/vec-test/vecmem.e2e.mjs
       - name: 私聊語音串流與完整音檔快取
         run: node tools/voice-skin-test/stream.e2e.mjs

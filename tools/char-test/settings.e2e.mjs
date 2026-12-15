@@ -182,6 +182,41 @@ async function phone() {
   await openSection(fr, 'basic');
   eq(await fr.inputValue('[data-f="name"]'), '阿澈', '表單裡是建立時填的名字');
   eq(await fr.inputValue('[data-f="age"]'), '24', '表單裡是建立時填的年齡');
+  if (process.env.EDIT_ONLY) {
+    await fr.fill('[data-f="name"]','測試恢復');
+    const checks=await fr.evaluate(()=>{
+      const key='warmth.char.src', C=YWCreate, E=C.S.edit;
+      const old=JSON.parse(localStorage[key]);
+      old.other={at:0,wip:{name:'其他草稿'}};
+      for(let i=0;i<40;i++)old['test'+i]={at:i+1};
+      localStorage[key]=JSON.stringify(old);
+      window.dispatchEvent(new Event('pagehide'));
+      const rec=JSON.parse(localStorage[key]);
+      const set=C.lsSet;
+      try {
+        C.lsSet=()=>false;
+        E.d.name='新的草稿';
+        C.EXT.editDirty(true);
+        const failed=document.querySelector('[data-saved]').textContent.includes('失敗');
+        C.EXT.back.cset();
+        return [rec[E.id].wip.name==='測試恢復',rec.other.wip.name==='其他草稿',failed,C.S.edit===E];
+      } finally { C.lsSet=set; }
+    });
+    eq(checks,[true,true,true,true],'隱藏時寫入、保留其他草稿、失敗提示並阻止遺失');
+    await fr.evaluate(()=>{document.dispatchEvent(new Event('wos:hidden'));YWCreate.EXT.back.cset();});
+    await fr.click('.cr-done [data-act="cset"]'); await hubReady(fr);
+    await openSection(fr,'basic');
+    eq(await fr.inputValue('[data-f="name"]'),'新的草稿','重試後重新開啟恢復編輯');
+    ok(await fr.evaluate(()=>{
+      const C=YWCreate,E=C.S.edit;
+      E.d=JSON.parse(JSON.stringify(E.base));
+      C.EXT.editDirty(false);
+      C.EXT.back.cset();
+      return !JSON.parse(localStorage['warmth.char.src'])[E.id].wip;
+    }),'改回原值後立即返回會清除舊草稿');
+    eq(errs,[],'角色編輯無頁面錯誤');
+    await ctx.close(); return;
+  }
   await fr.fill('[data-f="name"]', '阿澈二號');
   ok(/還沒儲存/.test(await text(fr, '[data-saved]')), '改了之後馬上標出「有還沒儲存的修改」');
   lay = await layout(fr, MINE);
@@ -499,8 +534,8 @@ async function desktop() {
 
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-BR = await chromium.launch();
-try { await phone(); await desktop(); }
+BR = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+try { await phone(); if (!process.env.EDIT_ONLY) await desktop(); }
 catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.log('  ✗ 測試中斷：' + (e && e.stack || e)); }
 await BR.close(); srv.close();
 console.log('\n截圖：' + SHOTS);

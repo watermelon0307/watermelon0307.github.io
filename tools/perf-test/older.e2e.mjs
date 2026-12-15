@@ -255,6 +255,21 @@ async function run() {
   for (let i = 0; i < 12 && s.top > 0; i++) { await p.mouse.wheel(0, -900); await sleep(120); s = await listInfo(mf); }
   await sleep(600); s = await listInfo(mf); t = await texts(mf);
   ok(s.n >= N + 1 && /甜品店/.test(t[0]) && t.filter((x) => /^第1則/.test(x)).length === 1, '滑到頂：整段都補回來了，最上面是開場那一句（共 ' + s.n + ' 則）', [s, t[0]]);
+  const skip = await mf.evaluate(async () => {
+    const box = document.getElementById('msglist');
+    const wait = () => new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    const count = () => [...box.querySelectorAll('.cr-row .xp-bub')].filter(b=>b.checkVisibility({contentVisibilityAuto:true})).length;
+    const height=box.scrollHeight, top=box.scrollTop, active=count();
+    box.removeAttribute('data-long-chat');
+    await wait();
+    const all=count(), fullHeight=box.scrollHeight;
+    box.toggleAttribute('data-long-chat',true);
+    await wait();
+    return {active,all,height,fullHeight,after:box.scrollHeight,shift:Math.abs(box.scrollTop-top)};
+  });
+  console.log('長列表排版',skip);
+  ok(skip.all>250 && skip.active>0 && skip.active<skip.all/2, '離屏訊息由瀏覽器跳過渲染',skip);
+  ok(skip.height===skip.fullHeight && skip.after===skip.height && skip.shift<2,'切換離屏渲染時列表等高且不跳位',skip);
   ok(await mf.evaluate(() => { const I = WOS.instance(); return I.__olderEnd(I.state.who); }), '已經到第一則：記下來不再問');
   const fetched = await mf.evaluate(() => performance.getEntriesByType('resource').filter((e) => /\/messages\?limit=\d+&before=/.test(e.name)).length);
   await p.mouse.wheel(0, 300); await sleep(200); await p.mouse.wheel(0, -900); await sleep(900);
@@ -348,7 +363,7 @@ async function run() {
 
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-BR = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+BR = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--autoplay-policy=no-user-gesture-required'] });
 try { await run(); } catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.error(e); }
 await BR.close(); srv.close();
 console.log('\n截圖：' + SHOTS);

@@ -39,10 +39,10 @@
     var m = store();
     if (rec) m[id] = rec; else delete m[id];
     var ids = Object.keys(m);
-    if (ids.length > 40) { ids.sort(function (a, b) { return (m[a].at || 0) - (m[b].at || 0); }); ids.slice(0, ids.length - 40).forEach(function (k) { delete m[k]; }); }
-    if (C.lsSet(SRC, m)) return true;
-    // 存不下（手機空間滿了）：先丟掉別的角色「回到上一次」用的那份，再試一次
-    Object.keys(m).forEach(function (k) { if (k !== id) { delete m[k].undo; delete m[k].wip; } });
+    // 未完成的編輯和本次寫入不參與舊紀錄淘汰。空間不足時保留原資料。
+    if (ids.length > 40) ids.filter(function (k) { return k !== id && !m[k].wip; })
+      .sort(function (a, b) { return (m[a].at || 0) - (m[b].at || 0); })
+      .slice(0, ids.length - 40).forEach(function (k) { delete m[k]; });
     return C.lsSet(SRC, m);
   }
   /** 留在這台的內容：不留匯入的聊天記錄、還沒上傳完的頭像 */
@@ -54,7 +54,7 @@
   }
   /** 比「有沒有改過」用：不看停在哪一節、什麼時候改的 */
   function snap(d) { var x = slim(d); delete x.sec; delete x.step; delete x.at; delete x.mode; delete x.id; return JSON.stringify(x); }
-  EXT.created = function (ch, d) { putRec(ch.id, { d: slim(d), at: Date.now() }); };
+  EXT.created = function (ch, d) { var data = slim(d); delete data.memories; putRec(ch.id, { d: data, at: Date.now() }); };
 
   // ---------- 從角色資料讀回表單 ----------
   function withD(d, fn) { var keep = S.d; S.d = d; try { return fn(); } finally { S.d = keep; } }
@@ -424,6 +424,8 @@
       row('cs-chatset', '聊天設定', chatSetSum(ch)) +
       row('cs-look', '聊天背景與氣泡', '進聊天室後，按右上角的「快速美化」') + '</div>';
     if (!E.locked) {
+      h += '<div class="cr-card"><h3 class="ce-h">匯出已儲存的角色設定</h3><p>兩種 JSON 都不附聊天、記憶、圖片、語音或世界書。V2 僅含名稱、背景、人格、場景、開場白、標籤與正向對話示例。</p>' +
+        '<div class="ce-two"><button class="cr-btn ce-b" data-act="cs-warmth">餘溫角色設定</button><button class="cr-btn ce-b" data-act="cs-v2">角色卡 V2</button></div></div>';
       h += libCard(cs, E);
       if (E.undo) h += '<div class="cr-card ce-undo"><h3 class="ce-h">上一次儲存</h3><p>' + esc(when(E.savedAt)) + ' 存的。如果改完覺得不對，可以回到那次儲存之前的內容。</p><button type="button" class="cr-btn ce-b" data-act="cs-undo">' + svg(IC_UNDO) + '回到這次儲存之前的內容</button></div>';
     }
@@ -433,7 +435,7 @@
   EXT.views.cset = renderSet;
   EXT.back.cset = function () {
     var cs = S.cs || {}, E = S.edit;
-    if (E && E.dirty) keepWip();
+    if (E && (E.dirty || E.wipPending || E.wipFailed) && keepWip() === false) return true;
     S.edit = null; S.d = null;
     if (cs.from === 'list') { S.view = 'cslist'; loadList(); C.render(); return true; }
     if (cs.from === 'done' && S.done) { S.view = 'done'; C.render(); return true; }
@@ -465,7 +467,11 @@
   EXT.back.cslist = function () { S.view = 'entry'; C.render(); return true; };
 
   // ---------- 表單（詳細創建那十四節）在「角色設定」裡不一樣的地方 ----------
-  function stateText(E) { return E.dirty ? '有還沒儲存的修改' : '已儲存，沒有新的修改'; }
+  function stateText(E) {
+    if (E.wipFailed) return '本機草稿更新失敗，請保留此頁並檢查儲存空間';
+    if (!E.dirty) return '已儲存，沒有新的修改';
+    return '有還沒儲存的修改 · ' + (E.wipPending ? '等待寫入本機草稿' : '本機草稿已保留');
+  }
   EXT.editChrome = function () {
     var E = S.edit, busy = S.busy === 'esave';
     return {
@@ -499,17 +505,24 @@
     var E = S.edit; if (!E || E.locked) return;
     var rec = recOf(E.id) || { at: 0 };
     if (E.dirty) rec.wip = slim(E.d); else delete rec.wip;
-    if (rec.d || rec.wip || rec.undo) putRec(E.id, rec); else putRec(E.id, null);
+    clearTimeout(wipT);
+    var ok = putRec(E.id, rec.d || rec.wip || rec.undo || rec.vers ? rec : null);
+    E.wipPending = false;
+    E.wipFailed = !ok;
+    var label = document.querySelector('#crroot [data-saved]');
+    if (label) label.textContent = stateText(E);
+    if (!ok) C.toast(stateText(E));
+    return ok;
   }
   EXT.editDirty = function (now) {
     var E = S.edit; if (!E) return;
-    var was = E.dirty;
+    E.wipPending = true; E.wipFailed = false;
     E.dirty = snap(E.d) !== E.baseSnap;
     if (S.cs) S.cs.flash = '';
     var el = document.querySelector('#crroot [data-saved]'); if (el) el.textContent = stateText(E);
     clearTimeout(wipT);
-    if (now) keepWip(); else wipT = setTimeout(keepWip, 600);
-    void was;
+    if (now) keepWip(); else wipT = setTimeout(function () { if (S.edit === E) keepWip(); }, 600);
+
   };
   EXT.editBack = function () { S.view = 'cset'; C.render(); };
   EXT.editClick = function (a, b) {
@@ -548,11 +561,12 @@
       if (snap(d) === E.baseSnap) { E.dirty = false; keepWip(); C.toast('沒有改到任何內容，不用儲存'); C.render(); return; }
       // 改到的是只留在這份表單裡的項目（例如代表色）：角色本身沒變，把表單內容存起來就好
       var r0 = recOf(E.id) || {}, r1 = { d: slim(d), at: r0.at || Date.now() }; if (r0.undo) r1.undo = r0.undo;
-      putRec(E.id, r1);
+      if (!putRec(E.id, r1)) { C.toast('儲存失敗，請檢查本機空間後再試'); return; }
       var h0 = E.home, c0 = E.conv; setup(E.ch, h0); S.edit.conv = c0;
       if (S.cs) S.cs.flash = '已儲存。';
       S.view = 'cset'; C.render(); C.toast('已儲存'); return;
     }
+    if (patch.data && !C.reviewCharacter(Object.assign({}, E.ch.data, patch.data))) return;
     S.busy = 'esave'; C.render();
     var before = E.ch, undo = { at: Date.now(), d: slim(E.base), data: {} };
     if (patch.name !== undefined) undo.name = before.name;
@@ -574,7 +588,7 @@
     var sec = E.d.sec;
     E.d = clone(E.base); E.d.id = E.base.id; E.d.sec = sec || 'basic';
     S.d = E.d; E.dirty = false; E.resumed = false;
-    keepWip();
+    if (keepWip() === false) { C.render(); return; }
     C.render();
     C.toast('已還原成上一次儲存的內容');
   }
@@ -893,6 +907,41 @@
     C.openSheet('<h3 id="sh-title">回到這次儲存之前的內容？</h3><p class="sub">' + esc(when(E.savedAt)) + ' 那次儲存改到的項目，會變回改之前的樣子。' + (E.dirty ? '現在還沒儲存的修改也會一起放棄。' : '') + '</p>' +
       '<div class="ce-two" style="margin-top:14px"><button type="button" class="cr-btn ce-b" data-act="cs-close">先不要</button><button type="button" class="cr-btn p ce-b" data-act="cs-undo-yes">回到之前的內容</button></div>', '[data-act="cs-close"]');
   };
+  function exportSavedCard(format) {
+    var E = S.edit;
+    if (!E || E.locked || !E.base || S.busy) return;
+    var d = clone(E.base), card;
+    if (format === 'v2') {
+      var examples = (d.examples || []).filter(function (r) { return r && !r.bad && r.q && r.a; });
+      card = { spec: 'chara_card_v2', spec_version: '2.0', data: {
+        name: d.name, description: d.background || '', personality: d.intro || '',
+        scenario: d.worldNote || '', first_mes: d.opening || '',
+        mes_example: examples.map(function (r) { return '<START>\n{{user}}: ' + r.q + '\n{{char}}: ' + r.a; }).join('\n'),
+        creator_notes: '', system_prompt: '', post_history_instructions: '', alternate_greetings: [],
+        tags: (d.tags || []).filter(function (t) { return typeof t === 'string'; }), creator: '', character_version: '1.0', extensions: {}
+      } };
+    } else {
+      var keys = Object.keys(C.blank()).concat(['distilled', 'post', 'xKeep', 'xMode', 'xBase']);
+      var exclude = ['id', 'at', 'memories', 'avatar', 'voice', 'voicePreset', 'voiceLang', 'rate', 'pitch', 'vsel', 'vt', 'social'];
+      d = Object.fromEntries(keys.filter(function (k) { return exclude.indexOf(k) < 0; }).map(function (k) { return [k, d[k]]; }));
+      d.pub = false;
+      d.share = 'private';
+      card = { app: 'warmth', version: 1, draft: d };
+      if (!confirm('餘溫角色設定包含角色秘密、關係與補充規則。請妥善保管，確定要下載嗎？')) return;
+    }
+    try {
+      var json = JSON.stringify(card, null, 2);
+      var checked = window.parent.ywMind.pm.secrets(json);
+      if (checked.hard || checked.kinds.length) return C.toast('設定含疑似敏感資料，請檢查後再匯出');
+      var link = document.createElement('a');
+      link.download = 'WARMTH-' + format + '.json';
+      link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      link.click();
+      setTimeout(function () { URL.revokeObjectURL(link.href); }, 2000);
+    } catch (err) { C.toast('無法檢查或下載角色卡，請重試'); }
+  }
+  A['cs-v2'] = function () { exportSavedCard('v2'); };
+  A['cs-warmth'] = function () { exportSavedCard('warmth'); };
   A['cs-undo-yes'] = undoLast;
   A['cs-close'] = function () { C.closeSheet(); };
   Object.keys(A_VER).forEach(function (k) { A[k] = A_VER[k]; });
@@ -938,7 +987,7 @@
     var o = null;
     try { o = JSON.parse(sessionStorage.getItem(OPEN) || 'null'); sessionStorage.removeItem(OPEN); } catch (e) { o = null; }
     if (!o || !o.id || Date.now() - (o.t || 0) > 120000) return false;
-    if (S.edit && S.edit.dirty) keepWip();
+    if (S.edit && (S.edit.dirty || S.edit.wipPending || S.edit.wipFailed) && keepWip() === false) return true;
     C.closeSheet();
     openSet(String(o.id), 'ext');
     return true;
@@ -954,8 +1003,12 @@
   }
   // wos:shown＝從收起來的狀態再打開；wos:uncovered＝蓋在上面的那一頁關掉了（例如從聊天室按「角色設定」回到這一頁）
   ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (!pending()) refreshLive(); }); });
-  document.addEventListener('wos:hidden', function () { if (S.edit && S.edit.dirty) keepWip(); });
-  window.addEventListener('pagehide', function () { if (S.edit && S.edit.dirty) keepWip(); });
+  function flushEdit() {
+    if (S.edit && (S.edit.wipPending || S.edit.wipFailed)) keepWip();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushEdit(); });
+  document.addEventListener('wos:hidden', flushEdit);
+  window.addEventListener('pagehide', flushEdit);
   window.YWCharSet = { open: openSet, rebuild: rebuild, payloadOf: payloadOf, diff: diff };
   pending();
 

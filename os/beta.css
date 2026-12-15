@@ -81,3 +81,31 @@
 .bt-toast { position: absolute; z-index: 40; left: 50%; bottom: 60px; max-width: 86%; padding: 10px 16px; border-radius: 20px; font-size: 13.5px; text-align: center; color: var(--ink); background: rgba(22, 28, 42, .95); box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, .4); transform: translate(-50%, 10px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .35s var(--ease); }
 .bt-toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { #btroot *, #btroot *::before, #btroot *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }
+
+/* 實驗功能只變更本頁清單，沿用目前主題。 */
+.bt-lab-head, .bt-exp button { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#btlab { padding-bottom: 12px; }
+#btlab button:disabled { cursor: default; }
+#btlab .bt-links button:disabled { color: var(--sub); background: none; }
+#btstatus:empty { display: none; }
+.bt-exp { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--line); }
+.bt-exp button { width: 100%; min-height: 44px; text-align: start; }
+.bt-exp small { display: inline-block; font-size: 12px; font-weight: 600; line-height: 1.6; color: var(--acc-ink); }
+.bt-exp p { margin: 2px 0; color: var(--sub); font-size: 13px; line-height: 1.6; }
+.bt-exp i { flex: none; width: 42px; padding: 3px; border-radius: 16px; background: var(--sub); }
+.bt-exp i::before { content: ""; display: block; width: 18px; height: 18px; border-radius: 50%; background: white; }
+.bt-exp button:disabled i { opacity: .4; }
+.bt-exp [aria-checked=true] i { background: var(--acc); }
+.bt-exp [aria-checked=true] i::before { transform: translateX(18px); background: var(--btn-ink); }
+#btfind { margin-bottom: 12px; width: 100%; padding: 10px 14px; font: inherit; font-size: 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--ink); }
+#btfind:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+#btfind::placeholder { color: var(--sub); }
+#btresults { margin-top: 0; }
+#bt-empty, #bt-no-issues { color: var(--sub); font-size: 14px; }
+@media (max-width: 389px) {
+  #btroot { max-width: 100vw; }
+  .bt-view { padding-inline: 12px; }
+  .bt-h { flex-wrap: wrap; gap: 4px; }
+  .bt-lab-head { flex-wrap: wrap; }
+  .bt-list li { padding-inline: 12px; }
+}

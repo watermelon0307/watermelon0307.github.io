@@ -7,7 +7,13 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
+<script src="preferences.js"></script>
 <script src="bridge.js" data-page="Messages"></script>
+<link rel="stylesheet" href="chat-locale.css">
+<script src="i18n.js"></script>
+<script src="chat-search.js"></script>
+<script src="language-prefs.js"></script>
+<script src="ja-reading.js"></script>
 <script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
 <script src="lib/dc-runtime.js"></script>
 <script src="ime/ime.js"></script><!-- 內建輸入法（注音、拼音、手寫、日文、韓文）：共用一份，接在下面的 KB_IME 那一行 -->
@@ -381,7 +387,7 @@ body{margin:0}
             <sc-if value="{{it.isFwd}}" hint-placeholder-val="{{false}}"><div style="font-size: 11px; color: {{sub}}; margin: 0 6px 2px">{{it.fwd}}</div></sc-if>
             <div class="{{it.cls}}" sc-camel-on-pointer-down="{{it.down}}" sc-camel-on-pointer-up="{{it.up}}" sc-camel-on-pointer-leave="{{it.up}}" style="font-family: {{it.font}}"><i class="bbg" style="background: {{it.bg}}; opacity: {{it.bOp}}"></i>
               <sc-if value="{{it.hasQuote}}" hint-placeholder-val="{{false}}"><div style="margin: 0 0 6px; padding: 5px 9px; border-radius: 10px; background: rgba(0,0,0,.18); border-left: 3px solid {{acc}}; font-size: 12px; line-height: 17px"><b style="display: block; font-size: 11px; opacity: .8">{{it.qWho}}</b>{{it.qText}}</div></sc-if>
-              <sc-if value="{{it.hasText}}" hint-placeholder-val="{{true}}"><span>{{it.text}}</span></sc-if>
+              <sc-if value="{{it.hasText}}" hint-placeholder-val="{{true}}"><span class="msg-local-text">{{it.text}}</span></sc-if>
               <sc-if value="{{it.isImg}}" hint-placeholder-val="{{false}}"><div style="width: 220px; height: 160px; border-radius: 14px; background: {{it.imgBg}}; position: relative; overflow: hidden"><span style="position: absolute; left: 8px; bottom: 6px; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,.35)">{{it.cap}}</span></div></sc-if>
               <sc-if value="{{it.isVoice}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; gap: 8px; padding: 4px 8px; width: 210px"><button sc-camel-on-click="{{it.play}}" class="ib" aria-label="播放語音" style="width: 32px; height: 32px; background: rgba(255,255,255,.16)"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="{{it.pIc}}"></path></svg></button><span style="position: relative; display: flex; align-items: center; gap: 2px; height: 22px; flex: 1; overflow: hidden"><sc-for list="{{it.bars}}" as="b" hint-placeholder-count="8"><i class="vbar" style="height: {{b.h}}px"></i></sc-for><i aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: {{it.pPct}}; background: rgba(255,230,160,.25); transition: width .9s linear"></i></span><span style="font-size: 12px; font-variant-numeric: tabular-nums">{{it.dur}}</span></div></sc-if>
               <sc-if value="{{it.isCard}}" hint-placeholder-val="{{false}}"><div class="card">
@@ -865,35 +871,14 @@ class Component extends DCLogic {
   // ---------- 通知與勿擾、流暢優先：跟「設定」同一份 ----------
   //   warmth.settings：notify（訊息通知）、preview（'full' 顯示內容｜'name' 只顯示名字）、dnd／dndFrom／dndTo（深夜勿擾；yw-ring.js 的來電也看這份）
   //   warmth.lowpower === '1'：流暢優先（設定 › 外觀與主題）
-  hm(v, def) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '')); return m ? (Number(m[1]) % 24) * 60 + Number(m[2]) : def; }
-  nset() {
-    const st = this.lsGet('warmth.settings') || {};
-    return { notify: st.notify !== false, preview: st.preview === 'name' ? 'name' : 'full', dnd: st.dnd !== false, from: this.hm(st.dndFrom, 23 * 60), to: this.hm(st.dndTo, 8 * 60), fromTxt: st.dndFrom || '23:00', toTxt: st.dndTo || '08:00' };
-  }
-  inQuiet(n) {
-    if (!n.notify || !n.dnd || n.from === n.to) return false;
-    const d = new Date(), t = d.getHours() * 60 + d.getMinutes();
-    return n.from < n.to ? t >= n.from && t < n.to : t >= n.from || t < n.to;
-  }
+  nset() { return window.YWPreferences.notifications(); }
+  inQuiet(n) { return window.YWPreferences.quiet(n); }
   sysRead() {
-    let low = false, calm = false;
-    try { const l = this.ls(); low = !!l && l.getItem('warmth.lowpower') === '1'; } catch (e) { low = false; }
+    const low = window.YWPreferences.low(); let calm = false;
     try { calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { calm = false; }
     return { low, rm: low || calm, at: Date.now() };
   }
-  carryOver(cfg) {
-    const l = this.ls(); if (!l || !cfg) return;
-    let st = null; try { st = JSON.parse(l.getItem('warmth.settings') || 'null'); } catch (e) { st = null; }
-    const has = !!st && typeof st === 'object', o = has ? Object.assign({}, st) : {}, pad = (n) => String(n).padStart(2, '0');
-    let ch = false;
-    if (!has || !('dnd' in st)) {   // 設定那邊還沒存過勿擾：短信這份如果改過（關掉了，或不是 23–8），帶過去
-      const qs = ((Number(cfg.qs) % 24) + 24) % 24, qe = ((Number(cfg.qe) % 24) + 24) % 24;
-      if (cfg.quiet === false || qs !== 23 || qe !== 8) { o.dnd = cfg.quiet !== false; if (qs !== qe) { o.dndFrom = pad(qs) + ':00'; o.dndTo = pad(qe) + ':00'; } ch = true; }
-    }
-    if ((!has || !('preview' in st)) && cfg.preview === false) { o.preview = 'name'; ch = true; }   // 以前關掉「通知預覽」＝不想讓內容跳出來
-    if (ch) try { l.setItem('warmth.settings', JSON.stringify(o)); } catch (e) {}
-    if (cfg.low || cfg.rm) try { if (l.getItem('warmth.lowpower') !== '1') l.setItem('warmth.lowpower', '1'); } catch (e) {}   // 低效能／減少動態 → 全系統的「流暢優先」
-  }
+  carryOver(cfg) { return window.YWPreferences.migrateMessages(cfg); }
   goPage(url, key, val) {
     try { if (key) window.localStorage.setItem(key, val); } catch (e) {}
     this.setState({ sheet: '' });
@@ -1098,7 +1083,7 @@ class Component extends DCLogic {
   schedSend(w) { const c = this.conv(), text = (c.draft || '').trim(); if (!text) { this.toastMsg('先輸入想定時傳送的內容'); return; } const d = new Date(), at = w === 0 ? Date.now() + 5 * 60000 : w === 1 ? Date.now() + 3600000 : new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 8, 0, 0).getTime(); this.addMsg(this.state.cur, { from: 'me', st: 'sched', text, at }); this.updConv(this.state.cur, { draft: '', dcur: 0 }); this.setState({ sheet: '' }); this.toastMsg('已排程 · ' + this.fmtT(at, true)); }
   addToCal(m) { const c = m.card || {}; try { const l = this.ls(); const L = this.lsGet('warmth.cal') || []; L.unshift({ id: 'J' + m.id, n: c.n || c.k, when: c.when || '', with: this.state.cur, at: Date.now() }); l.setItem('warmth.cal', JSON.stringify(L.slice(0, 60))); } catch (e) {} this.toastMsg('已加入日曆'); }
   // ---------- utils ----------
-  fmtT(at, full) { const d = new Date(at), n = new Date(this.state.now), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); const day = Math.floor((new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000); if (day <= 0) return (full && at > Date.now() ? (day < 0 ? '明天 ' : '今天 ') : '') + hm; if (day === 1) return full ? '昨天 ' + hm : '昨天'; return (d.getMonth() + 1) + '/' + d.getDate() + (full ? ' ' + hm : ''); }
+  fmtT(at, full) { return window.WarmthI18n.chatDate(at, full ? 'detail' : 'list', this.state.now); }
   // ================= view models =================
   av(id, frame) { const c = this.CT[id] || ['?', '?', '#555', '#fff']; return { mark: c[1], col: c[2], ink: c[3], ring: { ring: '0 0 0 2px rgba(255,255,255,.75)', dash: '0 0 0 2px rgba(0,0,0,0)', glow: '0 0 0 2px ' + c[2] + ',0 0 14px ' + c[2] }[frame] || 'none', dash: frame === 'dash' ? '2px dashed rgba(255,255,255,.7)' : '0 solid transparent' }; }
   prevOf(c) { const m = c.msgs[c.msgs.length - 1]; if (c.draft && c.draft.trim()) return { t: '草稿：' + c.draft.trim(), draft: true }; if (!m) return { t: '沒有訊息', draft: false }; return { t: (m.from === 'me' ? '你：' : '') + (m.t === 'text' ? m.text : this.cardLine(m)), draft: false }; }

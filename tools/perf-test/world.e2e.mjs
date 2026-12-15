@@ -1,4 +1,5 @@
 // World Book Studio · 主畫面、手機編輯、觸發、資料庫持久化
+import { respondDialog } from '../check/respond-dialog.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -16,7 +17,7 @@ const srv = createServer(async (req, res) => {
     res.writeHead(200, {'content-type':types[extname(path)] || 'application/octet-stream'}).end(data);
   } catch { res.writeHead(404).end(); }
 });
-const browser = await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--autoplay-policy=no-user-gesture-required']});
 await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
 try {
   const base = 'http://127.0.0.1:' + srv.address().port;
@@ -62,6 +63,10 @@ try {
   await click('.mobile [data-action=test]')
   await studio.locator('.hit').first().waitFor()
   assert.equal(await studio.locator('.hit').count(),4)
+  assert.match(await text("#results"),/語義匹配 -?[01]\.\d{3}/)
+  assert.match(await text("#results"),/優先級/)
+  assert.match(await text("#results"),/冷卻/)
+  assert.match(await text("#results"),/命中詞/)
   await click('[data-action=new]')
   await studio.locator('[data-field=title]').fill('測試世界')
   await studio.locator('[data-field=content]').fill('新城市')
@@ -73,16 +78,28 @@ try {
   assert.equal(await text('#status'),'已儲存')
   await click('[data-action=tab][data-i="4"]')
   await studio.locator('.hit').nth(4).waitFor()
+  await respondDialog(page, () => click('[data-action=save-case]'), '星港規則')
+  await studio.locator('#results').getByText(/命中結果相符/).waitFor()
+  await studio.locator('#sample').fill('無關的情境')
+  await click('[data-action=run-case]')
+  await studio.locator('#results').getByText(/命中結果相符/).waitFor()
+  assert.match(await studio.locator('#sample').inputValue(),/星港/)
+  await studio.locator('#sample').fill('沒有關鍵詞')
+  await studio.locator('#results').getByText(/1 \/ 5 命中/).waitFor()
+  await respondDialog(page, () => click('[data-action=save-case]'), '無關訊息')
+  await click('[data-action=batch-cases]')
+  await studio.locator('#batch-results').getByText('星港規則 · 命中結果相符').waitFor()
+  await studio.locator('#batch-results').getByText('無關訊息 · 命中結果相符').waitFor()
+  assert.equal(await studio.locator('#sample').inputValue(),'沒有關鍵詞')
   await page.setViewportSize({width:1180,height:820})
   await studio.locator('aside').waitFor()
   if(process.env.WORLD_CAPTURE){await page.waitForTimeout(500);await page.screenshot({path:'/tmp/world-editor.png'})}
   await click('[data-action=home]')
   const data=await page.evaluate(()=>fetch('/api/world-studio').then(r=>r.json()))
   assert.equal(data.books[0].entries[0].title,'測試世界')
-  page.once('dialog',dialog=>dialog.accept())
-  await studio.locator('#file').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
+  await respondDialog(page, () => studio.locator('#file').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
     name:'外部資料',entries:[{keys:['星港'],content:'<img src=x onerror=alert(1)>',constant:true,enabled:true}]
-  }))})
+  }))}))
   await studio.locator('[data-field=title]').waitFor()
   assert.equal(await studio.locator('[data-field=enabled]').isChecked(),false)
   await click('aside [data-action=test]')
@@ -90,7 +107,32 @@ try {
   assert.equal(await studio.locator('#results img').count(),0)
   await click('[data-action=advance]')
   await studio.locator('#results').getByText(/第 2 輪/).waitFor()
-  await click('[data-action=edit]')
+  const row=studio.locator('[data-action=edit]').first()
+  const menu=studio.getByRole('menu')
+  const touch={pointerType:'touch',isPrimary:true,button:0,clientX:30,clientY:35}
+  await row.dispatchEvent('pointerdown',touch)
+  await row.dispatchEvent('pointermove',{...touch,clientY:80})
+  await page.waitForTimeout(580)
+  assert.equal(await menu.count(),0)
+  await row.dispatchEvent('pointerdown',touch)
+  await menu.waitFor()
+  await row.dispatchEvent('pointerup',touch)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(900)
+  await row.click({button:'right'})
+  await menu.waitFor()
+  assert.ok(await menu.evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1
+  }))
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await menu.getByText('移到回收站').waitFor()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Escape')
+  await row.press('Shift+F10')
+  await menu.waitFor()
+  await page.keyboard.press('Enter')
   await click('[data-action=trash]')
   await click('aside [data-action=folder][data-i="1"]')
   await click('[data-action=edit]')
@@ -102,13 +144,32 @@ try {
   await click('[data-action=copy-template][data-i="0"]')
   assert.equal(await studio.locator('[data-field=enabled]').isChecked(),false)
   await studio.locator('#status').filter({hasText:'已儲存'}).waitFor()
+  await row.click({button:'right'})
+  await menu.getByText('加入珍藏').click()
+  await studio.locator('#status').filter({hasText:'已加入珍藏資料館'}).waitFor()
+  const entryRef=await row.evaluate(el=>el.ownerDocument.defaultView.WarmthFavorites.list()[0])
+  assert.equal(entryRef.kind,'worldEntry')
+  assert.ok(entryRef.resourceId && entryRef.bookId && !entryRef.content && !entryRef.keys)
+  await row.click({button:'right'})
+  assert.equal(await menu.getByText('已加入珍藏').getAttribute('aria-disabled'),'true')
+  await menu.getByText('查看觸發紀錄').click()
+  await studio.getByText('尚無可見的聊天觸發紀錄').waitFor()
+  await page.keyboard.press('Escape')
+  await row.click({button:'right'})
+  await menu.getByText('複製為停用草稿').click()
+  await studio.locator('#status').filter({hasText:'已儲存'}).waitFor()
   await page.waitForTimeout(1200)
   await page.goto(base+'/index.html?from=intro&reload=1')
   await page.waitForFunction(()=>window.__yuwenLocal && window.WarmthOS,null,{timeout:30000})
   const saved=await page.evaluate(()=>fetch('/api/world-studio').then(r=>r.json()))
+  assert.equal(saved.testCases[0].name,'星港規則')
   assert.equal(saved.books[1].entries[0].deleted,false)
   assert.equal(saved.books[1].entries[0].enabled,false)
-  assert.equal(saved.books[2].entries.length,7)
+  assert.equal(saved.books[2].entries.length,8)
+  const copy=saved.books[2].entries.at(-1)
+  assert.equal(copy.enabled,false)
+  assert.match(copy.title,/（副本）$/)
+  assert.notEqual(copy.id,saved.books[2].entries[0].id)
   assert.equal(saved.books[2].title,'新霓市・六區誌')
   assert.deepEqual(errors,[])
   console.log('World Studio passed')

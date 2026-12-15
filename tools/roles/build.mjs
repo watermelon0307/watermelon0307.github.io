@@ -1,0 +1,189 @@
+// 從逐人撰寫的五行人物稿與雙向關係表，更新餘溫內嵌角色庫。
+import fs from 'node:fs';
+import {extendCards} from './extend.mjs';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+process.chdir(fileURLToPath(new URL('../../',import.meta.url)));
+const read=p=>fs.readFileSync(p,'utf8').trim();
+const packs=JSON.parse(read('tools/roles/series.json'));
+const selected=process.argv.slice(2).find(arg=>!arg.startsWith('-'));
+const check=process.argv.includes('--check');
+assert(!selected || Object.hasOwn(packs,selected), '未知作品');
+let src=fs.readFileSync('index.app.js','utf8');
+const outputs=new Map();
+function buildPack(series,pack) {
+  const {title,en,author}=pack;
+  const input='tools/roles/'+series;
+  const encoded=src.match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
+  const list=JSON.parse(Buffer.from(encoded,'base64'));
+  const existing=src.match(/const wosLibRel = (.*);/)[1];
+  const rel=JSON.parse(existing);
+  const links=read(input+'-rel.txt').split('\n').map(s=>s.split('|'));
+  const related=new Map();
+  for(const [key,oldId] of Object.entries(pack.related||{})){
+    const old=list.find(c=>c.id===oldId);
+    assert(old && old.source?.work===title && !oldId.startsWith('official_'+series+'_'),oldId);
+    related.set(key,old);
+  }
+  const id=k=>related.get(k)?.id || 'official_'+series+'_'+k;
+  const cards=new Map(), images=[];
+  const chapters=new Map();
+  if(pack.chapters)for(const block of read(input+'-stories.txt').slice(1).split('\n@')){
+    const [key,heading,...paras]=block.split('\n');
+    assert(heading && paras.length>=3 && !chapters.has(key), key);
+    chapters.set(key,{heading,paras});
+  }
+  if(pack.chapters)for(const block of read(input+'-dialogue.txt').slice(1).split('\n@')){
+    const [key,...rows]=block.split('\n');
+    const dialogue=rows.map(s=>s.split('|'));
+    assert(chapters.has(key) && !chapters.get(key).dialogue && dialogue.length===3 && dialogue.every(row=>row.length===2&&row.every(Boolean)));
+    chapters.get(key).dialogue=dialogue;
+  }
+  for(const block of read(input+'.txt').slice(1).split('\n@')){
+    const rows=block.split('\n').map(s=>s.split('|'));
+    assert.deepEqual(rows.map(r=>r.length),[12,3,4,4,4]);
+    const [[key,name,gender,age,occupation,stage,appearance,pic,aliases,tags,contrast,stats],
+      [relation,likes,dislikes],[past,turn,persona,secret],[intro,notes,phrases,guard],[opening,scene,response,terms]]=rows;
+    const [rational,humor,empathy,clingy,candor]=stats.split(',').map(Number);
+    const [ep,num]=pic.split('_').map(Number);
+    const missing=pack.pending?.[key];
+    assert.equal(pic==='-',!!missing,'請明確登記缺圖狀態 '+key);
+    const side=pack.portraitSide?.[key],format=pack.imageFormats?.[key]||pack.imageFormat||'jpg';
+    assert(!side || ['left','right'].includes(side));
+    const avatar=missing?'':'/avatars/'+series+'-'+key+(side?'-'+side:'')+'.'+format;
+    if(!missing){
+      const source=pack.sources?.[pic] || pack.images.replaceAll('{episode}',ep).replaceAll('{number}',num)
+        .replaceAll('{ep}',String(ep).padStart(2,'0')).replaceAll('{no}',String(num).padStart(2,'0'));
+      const label=pack.labels?.[pic] || '第 '+ep+' 集・'+num;
+      assert(!/NaN/.test(source+label) && source.startsWith('https://'));
+      const image=fs.readFileSync('.'+avatar);
+      const actual=image.readUInt16BE()===0xffd8?'jpg':
+        image.toString('ascii',0,4)==='RIFF' && image.toString('ascii',8,12)==='WEBP'?'webp':
+        image.subarray(0,8).toString('hex')==='89504e470d0a1a0a'?'png':null;
+      assert.equal(actual,format,avatar);
+      images.push('| '+name+' | '+avatar+' | ['+label+']('+source+') |');
+    }
+    const lexicon=terms.split('/').map(t=>t.split('='));
+    const background=past+'\n'+turn;
+    const neverDo=[guard,'只走適齡的朋友、同伴或原設定關係，不發展曖昧或成人互動。不代替對方表達意願。','依照本卡時間點，只談親身知道的事。其他角色的回憶不會自動成為自己的記憶。'];
+    const speech={catchphrases:phrases.split('/'),emojis:[],length:'medium',callUser:'',notes};
+    const data={gender,age,occupation,appearance,relation,background,persona,likes:likes.split(','),dislikes:dislikes.split(','),
+      landmines:[dislikes.split(',')[0]],secrets:[{text:secret,revealed:false}],neverDo,
+      personality:{rational,humor,empathy,clingy,candor},speech,voice:{provider:'',voiceId:'',language:'zh-TW',desc:notes},
+      voiceSamples:[intro,response,opening],opening,tagline:response,activeness:Math.round(30+humor/3),
+      ...(pack.homeStyle?{homeStyle:pack.homeStyle}:{}),district:stage,tags:{core:[title,...tags.split(',')],contrast},
+      schoolLock:!!pack.students?.includes(key) || (!!age&&Number(age)<18),growth:{enabled:true,track:'bond'},circle:[],
+      systemExtra:['《'+title+'》'+name+'｜'+stage,occupation,appearance,'經歷與動機',background,
+        '二創詮釋',persona,contrast,secret,'初遇關係',relation,'自我介紹示例',intro,'語感',notes,phrases,
+        '日常短篇示例（未發生，不當作共同記憶）',scene,response,'用詞',...lexicon.map(x=>x.join('：')),'防 OOC',...neverDo].join('\n')};
+    const card={id:id(key),name,avatar,aliases:aliases.split(',').filter(a=>a!==name),cat:pack.category||'fantasy',nation:pack.nation||'',library:true,fan:true,
+      fanNote:name+'出自'+(pack.credit||author+'原作')+'《'+title+'》。本卡為非官方二創，含劇情資訊。心理詮釋、數值、喜好延伸、與使用者的關係及台詞均為創作。劇照權利歸原權利人。',
+      source:{type:pack.origins?.[key]||'anime',work:title,en},showcase:{traits:[['理性',rational],['幽默',humor],['共情',empathy],['直率',candor]],lexicon},data};
+    Object.assign(card.showcase,{world:pack.world,selfIntro:intro,speaking:notes,boundary:guard});
+    const profile=pack.profiles?.[key];
+    if(profile){
+      const {birthday,birthNote,height,blood,cast,zhCast}=profile;
+      assert(!(birthday && birthNote), '生日與存疑日期不能並存 '+key);
+      if(birthday){
+        const date=new Date('2000-'+birthday+'T00:00:00Z');
+        assert(Number.isFinite(date.getTime()) && date.toISOString().slice(5,10)===birthday,key);
+        data.birthday=birthday;
+      }
+      assert(!blood || /^(A|AB|B|O)$/.test(blood),key);
+      const facts=[['生日',birthNote],['身高',height],['血型',blood&&blood+' 型']].filter(([,v])=>v);
+      // 配音只署名，不當作角色記憶或語音模型。
+      if(facts.length)data.systemExtra+='\n動畫人物資料\n'+facts.map(pair=>pair.join('　')).join('\n');
+      card.showcase.profile=[...facts];
+      if(zhCast)card.showcase.profile.push(['中文配音',zhCast]);
+      if(cast)card.showcase.profile.push(['日語配音',cast]);
+      if(profile.portraitNote) {
+        assert(!missing && !data.systemExtra.includes(profile.portraitNote),key);
+        card.showcase.profile.push(['頭像來源',profile.portraitNote]);
+      }
+    }
+    if(missing){
+      card.fanNote=card.fanNote.replace('劇照權利歸原權利人。',missing+'。');
+      card.showcase.pendingAvatar=missing;
+    }
+    if(pack.chapters){
+      assert(chapters.has(key),key);
+      const chapter=chapters.get(key);
+      assert(chapter.dialogue,key);
+      card.showcase.chapter=chapter;
+      data.systemExtra+='\n以下為二創語氣示範，並非已發生的記憶。請理解用意後自然回應，不照抄。\n'+chapter.dialogue.map(([q,a])=>'問：'+q+'\n答：'+a).join('\n');
+    }
+    assert(stats.split(',').length===5 && Object.values(data.personality).every(n=>Number.isInteger(n)&&n>=0&&n<=100));
+    assert(!cards.has(key) && !related.has(key)); cards.set(key,card);
+  }
+  assert.equal(cards.size,pack.count);
+  assert(Object.keys(pack.imageFormats||{}).every(k=>cards.has(k)));
+  assert(Object.keys(pack.profiles||{}).every(k=>cards.has(k)));
+  assert(Object.keys(pack.pending||{}).every(k=>cards.has(k)));
+  if(pack.chapters)assert.equal(chapters.size,cards.size+Object.keys(pack.reviewed||{}).length);
+  const pairs=new Set();
+  for(const [a,b,role,x,y] of links){
+    const pair=[a,b].sort().join(':');
+    assert(a!==b && cards.has(a) && (cards.has(b)||related.has(b)) && x && y && role && !pairs.has(pair),pair);
+    pairs.add(pair);
+    for(const [self,other,line] of [[a,b,x],[b,a,y]]){
+      // 舊卡由關係頁顯示反向連結，不改寫原作者的人物圈或對話指令。
+      if(related.has(self))continue;
+      const d=cards.get(self).data, name=(cards.get(other)||related.get(other)).name;
+      d.circle.push({name,role,personaLine:line});
+      d.systemExtra+='\n'+name+'（'+role+'）｜'+line;
+    }
+  }
+  const additions=[];
+  extendCards({list,pack,series,chapters,book:additions,images});
+  const ids=new Set([...cards.values()].map(c=>c.id));
+  // 在原位置更新，讓逐部重建不改變其他作品的順序和索引。
+  const byId=new Map([...cards.values()].map(c=>[c.id,c]));
+  const merged=list.map(old=>{
+    const card=byId.get(old.id);
+    if(!card)return old;
+    assert(old.name===card.name && old.source?.work===title,old.id);
+    byId.delete(old.id);
+    return card;
+  }).concat([...byId.values()]);
+  const refersTo=new Set([...related.values()].map(c=>c.id));
+  const managed=([a,b])=>ids.has(a)&&(ids.has(b)||refersTo.has(b));
+  const first=rel.findIndex(managed);
+  const relations=rel.filter(pair=>!managed(pair));
+  relations.splice(first<0?relations.length:first,0,...links.map(([a,b,,x,y])=>[id(a),id(b),x,y]));
+  const next=src.replace(encoded,()=>Buffer.from(JSON.stringify(merged)).toString('base64')).replace(existing,()=>JSON.stringify(relations));
+  if(check)assert(next===src,title+'角色庫未更新');
+  src=next;
+  console.log(images.join('\n'));
+  const book=['# '+title+'｜餘溫角色設定集','本集含原作劇透。故事依各卡標示時間點撰寫。性格分析、初遇、獨白、日常短篇與對話為二創，並非原作台詞。'+(pack.imageCredit||'頭像採動畫官網劇照')+'，來源見 [第三方資料說明](../THIRD_PARTY_NOTICES.md)。'];
+  for(const c of cards.values()){
+    const d=c.data;
+    assert(d.circle.length>0,c.name);
+    book.push('## '+c.name,c.avatar?(c.showcase.profile?.some(([label])=>label==='頭像來源')?'![角色圖](..':'![劇照](..')+c.avatar+')':'**待補頭像**　'+c.showcase.pendingAvatar+'。',d.tags.core.map(t=>'「'+t+'」').join(' ')+' · '+d.tags.contrast,
+      [d.gender,d.age&&d.age+' 歲',d.occupation,d.district].filter(Boolean).join(' · '),
+      ...(c.showcase.profile?['**動畫人物資料**　'+[...(d.birthday?[['生日',d.birthday.split('-').map(Number).join(' 月 ')+' 日']]:[]),...c.showcase.profile].map(x=>x.join(' ')).join(' · ')]:[]),
+      d.appearance,
+      '### 故事背景',...d.background.split('\n'),'### 人格與內心',d.persona,d.secrets[0].text,
+      '偏好｜'+d.likes.join('、')+'\n\n介意｜'+d.dislikes.join('、'),
+      '### 人物關係',d.circle.map(x=>'- **'+x.name+'**（'+x.role+'）　'+x.personaLine).join('\n'),
+      '### 初遇與對話',d.relation,'**自我介紹**　'+d.voiceSamples[0],'**開場白**　'+d.opening,
+      '**語言習慣**　'+d.speech.notes,d.speech.catchphrases.map(t=>'「'+t+'」').join(' '),
+      '### 日常短篇',d.systemExtra.split('共同記憶）\n')[1].split('\n用詞')[0].replace('\n','\n\n> '),
+      ...(c.showcase.chapter?['### 〈'+c.showcase.chapter.heading+'〉｜二創故事',...c.showcase.chapter.paras,
+        '### 三則對話試讀（二創）', ...c.showcase.chapter.dialogue.map(([q,a])=>'**你**　'+q+'\n\n**'+c.name+'**　'+a)]:[]),
+      '### 世界觀詞條',c.showcase.lexicon.map(([term,body])=>'- **'+term+'**　'+body).join('\n'),
+      '**防 OOC**　'+d.neverDo.join(''));
+  }
+  if(additions.length)book.push('---');
+  if(additions.length)book.splice(2,0,'**原有角色增補說明**　設有兩種頭像的角色沿用原卡的時間線、背景與人物關係。原卡中的生日、年齡、身高等細節未逐項獲官方確認。');
+  book.push(...additions);
+  const md=book.join('\n\n')+'\n', path='docs/characters-'+series+'.md';
+  if(check) assert.equal(fs.readFileSync(path,'utf8'),md);
+  else outputs.set(path,md);
+}
+for(const [series,pack] of Object.entries(packs)){
+  if(!selected || selected===series)buildPack(series,pack);
+}
+if(!check){
+  for(const [path,md] of outputs)fs.writeFileSync(path,md);
+  fs.writeFileSync('index.app.js',src);
+}

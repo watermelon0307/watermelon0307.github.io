@@ -1,0 +1,27 @@
+dialog.yw-recovery {
+  width:min(430px,calc(100vw - 28px)); max-height:84vh; max-height:84dvh;
+  margin:auto; padding:0; overflow:hidden; border:none; border-radius:22px;
+  background:var(--wk-surface-solid,#fff); color:var(--wk-ink,#27364a);
+  font:400 14px/1.6 system-ui,sans-serif; box-shadow:0 24px 75px #14203238;
+}
+.yw-recovery[open] { display:flex; flex-direction:column }
+.yw-recovery::backdrop { background:#10243e66 }
+.yw-recovery header,.yw-recovery .rec-line,.yw-recovery .rec-choices {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;
+}
+.yw-recovery header { padding:12px 18px; border-bottom:1px solid var(--wk-line-2,#dae2ec) }
+.yw-recovery h2 { margin:0; font-size:20px }
+.yw-recovery h3 { font-size:14px; margin:14px 0 6px }
+.yw-recovery section { overflow:auto; overscroll-behavior:contain; padding:14px 18px 20px; text-align:left }
+.yw-recovery article { border:1px solid var(--wk-line-2,#dae2ec); border-radius:16px; padding:14px; margin:12px 0 }
+.yw-recovery p { margin:4px 0 10px; color:var(--wk-ink-2,#53647c); overflow-wrap:anywhere }
+.yw-recovery p:empty { display:none }
+.yw-recovery time { display:block; font-size:12px; color:var(--wk-ink-2,#53647c); margin:4px 0 8px }
+.yw-recovery .rec-line span { font-size:12px; padding:2px 9px; border-radius:10px; background:#69938a21 }
+.yw-recovery .rec-line span.rec-warn { background:#db98292b }
+.yw-recovery .rec-status,.yw-recovery .rec-empty { padding:12px; border-radius:12px; background:#87a9d324 }
+.yw-recovery pre { padding:10px; margin:6px 0 12px; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; font:inherit; background:#8592a71c; border-radius:10px }
+.yw-recovery button { font:inherit; min-height:44px; padding:8px 14px; border:0; border-radius:12px; color:inherit; background:#8299b622; cursor:pointer }
+.yw-recovery button.rec-use { color:var(--wk-btn-ink,#fff); background:var(--wk-btn,#376163) }
+.yw-recovery button:focus-visible { outline:2px solid currentColor; outline-offset:1px }
+.yw-recovery .rec-choices { margin-bottom:8px }

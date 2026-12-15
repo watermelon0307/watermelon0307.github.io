@@ -362,6 +362,9 @@ html.vn-on .wos-fit, html.vn-on .wos-fit * { animation-play-state: paused !impor
 .vn-older { display: block; width: 100%; height: 44px; margin: 6px 0; border-radius: 12px; font-size: 13px; letter-spacing: .14em; color: var(--vn-sub); box-shadow: inset 0 0 0 1px var(--vn-line2); }
 
 /* 存檔格：場景縮圖＋肖像字＋日期＋那一句 */
+.vn-recover { padding: 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--vn-line2); color: var(--vn-ink); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.vn-recover p { margin: 6px 0 10px; color: var(--vn-sub); }
+.vn-recover button { margin: 3px 8px 3px 0; }
 .vn-save { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 14px; padding: 16px 0; box-shadow: inset 0 -1px 0 var(--vn-line2); }
 .vn-save .th { position: relative; width: 62px; aspect-ratio: 3 / 4; border-radius: 10px 10px 4px 4px / 14px 14px 4px 4px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px var(--vn-line2), 0 8px 18px -10px rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .vn-save .th b { font: 500 24px/1 var(--vn-serif); color: #fff; text-shadow: 0 0 10px rgba(255, 255, 255, .5), 0 2px 8px rgba(0, 0, 0, .35); }
@@ -567,7 +570,7 @@ html.vn-on .wos-fit, html.vn-on .wos-fit * { animation-play-state: paused !impor
 .vn[data-skin="ebox"] .vn-shade { background: radial-gradient(120% 90% at 50% 40%, transparent 58%, rgba(6, 5, 10, .42) 125%); }
 .vn[data-skin="ebox"] .vn-floor { height: calc(var(--vn-boxh, 200px) + 40px); background: linear-gradient(180deg, transparent, rgba(10, 9, 14, .32) 70%); }
 /* 字幕帶：遊戲原本的對話框圖（霧面＋淡淡的 Empty Box 字樣），貼著畫面底部、左右滿版 */
-.vn[data-skin="ebox"] .vn-box, .vn[data-skin="ebox"][data-orient] .vn-box { left: 0; right: 0; width: auto; transform: none; bottom: var(--vn-kb, 0px); border-radius: 0; padding-bottom: max(2px, env(safe-area-inset-bottom)); background: var(--sk-textbox, none) 50% 100% / 100% 100% no-repeat, linear-gradient(180deg, rgba(12, 11, 16, 0), rgba(12, 11, 16, .42) 34%, rgba(12, 11, 16, .6)); box-shadow: none; }
+.vn[data-skin="ebox"] .vn-box, .vn[data-skin="ebox"][data-orient] .vn-box { left: 0; right: 0; width: auto; transform: none; bottom: var(--vn-kb, 0px); border-radius: 0; padding-bottom: max(28px, env(safe-area-inset-bottom)); background: var(--sk-textbox, none) 50% 100% / 100% 100% no-repeat, linear-gradient(180deg, rgba(12, 11, 16, 0), rgba(12, 11, 16, .42) 34%, rgba(12, 11, 16, .6)); box-shadow: none; }
 .vn[data-skin="ebox"] .vn-box::before, .vn[data-skin="ebox"] .vn-box::after { display: none; }
 /* 名字：小小的、紫色，在台詞左上；不要【】和細線 */
 .vn[data-skin="ebox"] .vn-name { left: var(--sk-tl); right: calc(100vw - var(--sk-tl) - var(--sk-tw) - 40px); top: calc(var(--vn-pt) - var(--vn-fs) * 1.5 - 8px); bottom: auto; min-height: 0; height: calc(var(--vn-fs) * 1.5); gap: 8px; font-size: calc(var(--vn-fs) * .92); line-height: 1; font-weight: 700; letter-spacing: .04em; color: var(--vn-nc, var(--sk-name)); z-index: 2;

@@ -484,9 +484,10 @@
       getDraft: function () { return String(inst.state.draft || ''); },
       setDraft: function (t) { try { inst.setState({ draft: t }); } catch (e) { /* 略過 */ } },
       settings: function () { var c = src.conv(); return (c && c.settings) || {}; },
-      saveSettings: function (patch) {
+      saveSettings: function (patch, expected) {
         var c = src.conv(); if (!c) return Promise.reject(new Error('這段聊天還沒有接上'));
-        return W.api('/api/conversations/' + encodeURIComponent(c.id), { method: 'PUT', body: { settings: patch } }).then(function (r) {
+        return W.api('/api/conversations/' + encodeURIComponent(c.id), { method: 'PUT', body: { settings: patch, ifVnSaves: expected } }).then(function (r) {
+          if (expected && (!r?.settings || r.id !== c.id)) throw new Error('書籤更新尚未確認');
           c.settings = (r && r.settings) || Object.assign({}, c.settings, patch); return c.settings;
         });
       },
@@ -554,7 +555,13 @@
       getDraft: function () { var d = document.getElementById('gdraft'); return d ? d.value : String(S.draft || ''); },
       setDraft: function (t) { S.draft = t; var d = document.getElementById('gdraft'); if (d) d.value = t; },
       settings: function () { return (S.conv && S.conv.settings) || {}; },
-      saveSettings: function (patch) { return GR.saveSettings(patch).then(function () { return src.settings(); }); },
+      saveSettings: function (patch, expected) {
+        const id = src.convId();
+        return GR.saveSettings(patch, {ifVnSaves:expected}).then(function (c) {
+          if (expected && (!c?.settings || c.id !== id)) throw new Error('書籤更新尚未確認');
+          return c?.settings || src.settings();
+        });
+      },
       reload: function () { return GR.loadMsgs().then(function () { GR.repaintMsgs(); }); },
       toBottom: function () { var b = document.getElementById('gmsgs'); if (b) b.scrollTop = b.scrollHeight; },
       under: function () { var sh = document.getElementById('gsheet'); return !!(sh && !sh.hidden); },
@@ -2334,13 +2341,124 @@
 
   // ---------- 存檔（書籤）、回檔（回溯） ----------
   function saves() { var s = V ? V.src.settings().vnSaves : null; return Array.isArray(s) ? s.slice() : []; }
-  function quickSave(after) {
+  // A bookmark is a pointer into this conversation. A retry only changes
+  // settings. Never call send(), rollbackTo(), or any scene generation here.
+  const bookmarkDraft = W.draftStore('vn-bookmark', 16384);
+  const bookmarkOps = { save:'儲存', copy:'複製', rename:'命名', del:'刪除' };
+  function bookmarkScope(v) { return JSON.stringify([v.src.kind, v.conv]); }
+  function bookmarkHash(value) {
+    const str = JSON.stringify(value);
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
+  function readBookmarkDraft(v) {
+    const key = bookmarkScope(v), raw = bookmarkDraft.get(key);
+    if (!raw) return null;
+    try {
+      const {job, hash} = JSON.parse(raw);
+      if (job.v === 1 && job.key === key && Object.hasOwn(bookmarkOps,job.op) &&
+          typeof job.id === 'string' && job.id && hash === bookmarkHash(job) &&
+          (job.op === 'del' ? job.row === null : job.row.id === job.id && job.row.sid && typeof job.row.text === 'string')) {
+        return {raw, job};
+      }
+    } catch (_) {}
+    return {raw, job:null};
+  }
+  function stageBookmark(v, op, row, before) {
+    const key = bookmarkScope(v);
+    const job = {v:1, key, op, id:(row || before).id, row, base:before ? bookmarkHash(before) : null};
+    const raw = JSON.stringify({job, hash:bookmarkHash(job)});
+    if (raw.length > 16384) throw new Error('書籤資料太長，請縮短名稱再試');
+    bookmarkDraft.set(key, raw);
+    bookmarkDraft.flush();
+    return {raw, job};
+  }
+  function clearBookmarkDraft(v, draft) {
+    const key = bookmarkScope(v);
+    if (bookmarkDraft.get(key) !== draft.raw) return false;
+    bookmarkDraft.set(key, '');
+    return true;
+  }
+  function planBookmark(job, list) {
+    const index = list.findIndex(x => x.id === job.id);
+    const current = list[index] || null;
+    const next = list.slice();
+    if (JSON.stringify(current) === JSON.stringify(job.row)) return {next, done:true};
+    if ((current ? bookmarkHash(current) : null) !== job.base) return {conflict:true};
+    if ((job.op === 'del' || job.op === 'rename') && index < 0) return {conflict:true};
+    if (job.op === 'del') next.splice(index,1);
+    else if (job.op === 'rename') next[index] = job.row;
+    else {
+      if (index >= 0) next.splice(index,1);
+      if (next.length >= 40) return {full:true};
+      next.unshift(job.row);
+    }
+    return {next};
+  }
+  function bookmarkNotice(v, pending, list) {
+    if (v.savingBookmark) return '<p role="status" class="vn-recover">正在儲存劇情書籤…</p>';
+    if (!pending) return '';
+    const job = pending.job;
+    const plan = job && planBookmark(job,list);
+    const name = job?.row?.title || job?.row?.text || list.find(x=>x.id === job?.id)?.title || '劇情書籤';
+    const note = !job ? '未完成的書籤紀錄已損壞，無法套用。' :
+      plan.conflict ? (job.row && list.length < 40 ? '這份書籤已有其他變更。可保留現有版本，或將待存內容另存成副本。' : '這份書籤已有其他變更，請先保留現況，再重新確認。') :
+      plan.done ? '目前書籤已符合待存內容，可確認並清除紀錄。' :
+      plan.full ? '已達 40 筆上限。請先放棄待存紀錄，再整理書籤。' :
+      '上次的書籤操作尚未確認。重試只會更新書籤。';
+    const action = !job || plan.full ? '' : plan.conflict ?
+      (job.row && list.length < 40 ? '<button type="button" class="vn-btn" data-p="fork">另存副本</button>' : '') :
+      '<button type="button" class="vn-btn p" data-p="retry">' + (plan.done ? '確認存檔' : '重試' + bookmarkOps[job.op]) + '</button>';
+    return '<section class="vn-recover" role="status"><b>' + (job ? '待' + bookmarkOps[job.op] + ' · ' + esc(name) : '書籤校驗失敗') +
+      '</b><p>' + note + '</p>' + action + '<button type="button" class="vn-btn q" data-p="discard">保留現況</button></section>';
+  }
+  async function writeBookmark(v, op, row, before, pending) {
+    if (V !== v || v.savingBookmark || v.src.convId() !== v.conv) return;
+    const previous = readBookmarkDraft(v);
+    if (pending ? previous?.raw !== pending.raw : previous) {
+      toast('有未完成的書籤操作，請先到讀檔確認');
+      openSaves();
+      return;
+    }
+    let draft;
+    try {
+      draft = op === 'retry' ? pending : stageBookmark(v, op, row, before);
+    } catch (err) { toast(err.message); return; }
+    const list = saves(), plan = planBookmark(draft.job,list);
+    if (!plan.next) { openSaves(); return; }
+    v.savingBookmark = true;
+    const active = () => V === v && v.src.convId() === v.conv;
+    const inPanel = () => active() && v.panel?.getAttribute('aria-label') === '讀檔';
+    if (inPanel()) openSaves(true);
+    else toast('正在儲存劇情書籤…');
+    try {
+      // A lost reply can leave an already applied edit in the journal. Verify
+      // the current list without adding another copy or reordering anything.
+      const result = await v.src.saveSettings({vnSaves:plan.next}, list);
+      if (JSON.stringify(result?.vnSaves) !== JSON.stringify(plan.next)) throw new Error('unconfirmed');
+      clearBookmarkDraft(v,draft);
+      if (active()) toast(draft.job.op === 'del' ? '已刪除劇情書籤' : '劇情書籤已儲存');
+    } catch (err) {
+      if (!active()) return;
+      if (err?.status === 409 && Array.isArray(err.data?.vnSaves)) {
+        v.src.conv().settings = {...v.src.settings(), vnSaves:err.data.vnSaves};
+        toast('書籤已有更新，請在讀檔確認');
+      } else toast('儲存未確認，請保留此分頁並到讀檔重試');
+    } finally {
+      v.savingBookmark = false;
+      if (inPanel()) openSaves(true);
+    }
+  }
+  function quickSave() {
     var v = V; if (!v) return;
     var line = v.mode === 'play' ? v.lines[v.idx] : v.lines[v.lines.length - 1];
     if (!line || !line.sid) { toast('這一句還在送出，等一下再存'); return; }
-    var list = saves().filter(function (x) { return !(x.sid === line.sid && (x.part || 0) === (line.part || 0)); });
-    list.unshift({ id: 'v' + Date.now().toString(36), sid: line.sid, part: line.part || 0, at: Date.now(), ts: line.ts, who: line.kind === 'say' || line.kind === 'voice' ? (line.from === 'me' ? v.src.meName() : v.src.nameOf(line.speaker)) : '', sp: line.speaker || '', text: plain(line.text).slice(0, 80), scene: v.sceneKind || (v.pick ? v.pick.kind : ''), emo: line.emo || '' });
-    v.src.saveSettings({ vnSaves: list.slice(0, 40) }).then(function () { if (after) after(); toast('已存檔：「' + plain(line.text).slice(0, 14) + (plain(line.text).length > 14 ? '…' : '') + '」'); }, function (e) { toast('沒有存成功：' + ((e && e.message) || '')); });
+    var list = saves(), prev = list.find(x => !x.copy && x.sid === line.sid && (x.part || 0) === (line.part || 0));
+    if (prev) list.splice(list.indexOf(prev), 1);
+    if (list.length >= 40) return toast('書籤已滿，請先刪除不需要的書籤');
+    const row = { id: prev ? prev.id : 'v' + Date.now().toString(36), title: prev?.title || '', sid: line.sid, part: line.part || 0, at: Date.now(), ts: line.ts, who: line.kind === 'say' || line.kind === 'voice' ? (line.from === 'me' ? v.src.meName() : v.src.nameOf(line.speaker)) : '', sp: line.speaker || '', text: plain(line.text).slice(0, 80), scene: v.sceneKind || (v.pick ? v.pick.kind : ''), emo: line.emo || '' };
+    writeBookmark(v,'save',row,prev);
   }
   function rollbackTo(line) {
     var v = V; if (!v || !line) return;
@@ -2396,7 +2514,7 @@
     });
     v.el.appendChild(el); v.panel = el; v.el.classList.add('paneled');
     if (oldTop) el.querySelector('.vn-pb').scrollTop = oldTop;
-    setTimeout(function () { var c = el.querySelector('[data-p="close"]'); if (c && FINE) c.focus(); }, 40);
+    setTimeout(function () { var c = el.querySelector('[data-p="close"]'); if (c && FINE && V === v && v.panel === el && !el.contains(document.activeElement) && !document.querySelector(".warmth-context[open]")) c.focus(); }, 40);
     return el;
   }
   function closePanel(instant) {
@@ -2462,26 +2580,82 @@
 
   // 讀檔：存檔格（場景縮圖＋肖像字＋日期＋那一句）
   function saveIdx(s) { var v = V, i = -1, any = -1; v.lines.forEach(function (l, j) { if (l.sid === s.sid) { if (any < 0) any = j; if ((l.part || 0) === (s.part || 0)) i = j; } }); return i >= 0 ? i : any; }
+  import('./context-menu.js').then(({registerMenu}) => {
+    registerMenu('.vn-save[data-bookmark]', node => {
+      const v = V, panel = v?.panel;
+      if (!panel?.contains(node)) return [];
+      const list = saves(), s = list.find(x => x.id === node.dataset.bookmark);
+      if (!s) return [];
+      const valid = () => V === v && v.panel === panel && node.isConnected && !v.savingBookmark;
+      return [
+        {label:'讀取',icon:'▷',disabled:saveIdx(s)<0 ? '請先在回想載入這段對話' : '',run:()=>{
+          if (valid()) node.querySelector('[data-p="go"]').click();
+        }},
+        ...(window.WarmthFavorites && s.sid ? [window.WarmthFavorites.archiveAction({
+          kind:'scene',resourceId:s.id,conversationId:v.src.convId(),messageId:s.sid,part:s.part,
+          charName:s.title || '視覺小說',text:s.text || '劇情書籤',at:s.ts || s.at
+        },msg=>toast(msg),valid)] : []),
+        {label:'複製',icon:'⧉',disabled:list.length>=40 ? '書籤已滿' : '',run:()=>{
+          const title = (s.title || '書籤') + '（副本）';
+          if (valid()) return writeBookmark(v,'copy',{...s,id:'v'+crypto.randomUUID(),copy:true,title,at:Date.now()});
+        }},
+        {label:'命名',icon:'✎',run:()=>{
+          if (!valid()) return;
+          const name = window.prompt('書籤名稱（最多 40 字）',s.title || '');
+          if (name === null) return;
+          const title = name.trim();
+          if (!title || Array.from(title).length>40) return toast('請輸入 1 至 40 字');
+          return writeBookmark(v,'rename',{...s,title},s);
+        }},
+        {label:'匯出書籤',icon:'↓',run:()=>{
+          if (!valid()) return;
+          const bookmark = {};
+          for (const k of ['id','title','sid','part','at','ts','who','sp','text','scene','emo']) bookmark[k]=s[k];
+          const data = {format:'warmth-vn-bookmark-1',conversationId:v.src.convId(),bookmark};
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+          a.download = 'warmth-bookmark-'+s.at+'.json';
+          a.click();
+          setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+        }}
+      ];
+    });
+  });
   function openSaves(keep) {
     var v = V; if (!v) return;
     var list = saves(), pal = v.pal, A = v.A;
-    var html = '<button type="button" class="vn-btn p wide" data-p="savenow">存下目前這一句</button>' +
+    const pending = readBookmarkDraft(v);
+    var html = bookmarkNotice(v,pending,list) +
+      '<button type="button" class="vn-btn p wide" data-p="savenow"' + (v.savingBookmark || pending ? ' disabled' : '') + '>存下目前這一句</button>' +
       (list.length ? list.map(function (s) {
         var ch = s.sp ? v.src.char(s.sp) : v.src.chars()[0], g = ch ? ((badgeCache[avatarKind(ch).url] || {}).glyph || Array.from(ch.name || '').slice(-1)[0] || '') : '';
         var th = A.thumb(s.scene && A.kinds.indexOf(s.scene) >= 0 ? s.scene : 'night', pal);
-        return '<div class="vn-save"><span class="th" aria-hidden="true" style="background-image:' + esc(th) + '"><b>' + esc(g) + '</b></span><div class="sv"><span class="when"><b>' + esc(s.who || '旁白') + '</b>' + md(s.ts || s.at) + '　' + hm(s.ts || s.at) + '</span><p>' + esc(s.text || '') + '</p>' +
+        return '<div class="vn-save" tabindex="0" data-bookmark="' + esc(s.id) + '"><span class="th" aria-hidden="true" style="background-image:' + esc(th) + '"><b>' + esc(g) + '</b></span><div class="sv"><span class="when"><b>' + esc(s.title || s.who || '旁白') + '</b>' + md(s.ts || s.at) + '　' + hm(s.ts || s.at) + '</span><p>' + esc(s.text || '') + '</p>' +
           '<div class="row"><button type="button" class="vn-btn" data-p="go" data-id="' + esc(s.id) + '">從這裡重看</button><button type="button" class="vn-btn warn" data-p="rb" data-id="' + esc(s.id) + '">回檔到這裡</button><button type="button" class="vn-btn q" data-p="del" data-id="' + esc(s.id) + '">刪除書籤</button></div></div></div>';
       }).join('') : '<p class="vn-empty">還沒有存檔。看到想留下的一句，按框裡的「存檔」，之後就能從這裡回來重看。</p>');
     openPanel('讀檔', 'Bookmarks', html, function (k, b) {
       var id = b.getAttribute('data-id'), s = saves().filter(function (x) { return x.id === id; })[0];
-      if (k === 'savenow') { quickSave(function () { if (V && V.panel) openSaves(true); }); return; }
+      if (k === 'savenow') { quickSave(); return; }
+      if (pending && !v.savingBookmark) {
+        if (k === 'discard') {
+          if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '再按一次放棄待存紀錄'; return; }
+          clearBookmarkDraft(v,pending);
+          openSaves(true);
+          return;
+        }
+        if (k === 'retry' && pending.job) return writeBookmark(v,'retry',null,null,pending);
+        if (k === 'fork' && pending.job?.row && list.length < 40) {
+          const row = {...pending.job.row, id:'v'+crypto.randomUUID(), copy:true, at:Date.now()};
+          return writeBookmark(v,'copy',row,null,pending);
+        }
+      }
       if (!s) return;
       var i = saveIdx(s);
       if (k === 'go') { if (i < 0) { toast('這段比較早，到「回想」往上載入就能看到'); return; } closePanel(); startReview(i); }
       else if (k === 'rb') { if (i < 0) { toast('這段比較早，回想裡找得到的那幾句才能回檔'); return; } rollbackTo(v.lines[i]); }
       else if (k === 'del') {
         if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = '再按一次刪除'; return; }
-        v.src.saveSettings({ vnSaves: saves().filter(function (x) { return x.id !== id; }) }).then(function () { if (V && V.panel) openSaves(true); });
+        writeBookmark(v,'del',null,s);
       }
     }, keep);
   }
@@ -2986,7 +3160,7 @@
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); }
     });
     var onKey = function (e) {
-      if (V !== v) return;
+      if (V !== v || e.target.closest?.('.warmth-context')) return;
       if (e.key === 'Escape') {
         if (v.dlg) { v.dlg(); return; }
         if (v.pop) { closePop(); return; }

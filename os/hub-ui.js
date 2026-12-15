@@ -150,6 +150,18 @@
     if (Array.isArray(old)) old.forEach(function (id, i) { if (id) FAV.items['off:' + id] = { f: ['fav'], st: '', note: '', pt: [], at: Date.now() - i * 1000 }; });
     lsSet(K.fav, FAV);
   }
+  window.addEventListener('storage',function(event){
+    if(event.key!==K.fav)return;
+    const latest=ls(K.fav,null);
+    if(!latest?.items)return;
+    FAV=H.FAV=latest;
+    if(S.tab==='fav'&&!S.view)render();
+    else root.querySelectorAll('.hb-star[data-id]').forEach(btn=>{
+      const id=btn.dataset.id,on=isFav(id);
+      btn.setAttribute('aria-pressed',String(on));
+      btn.setAttribute('aria-label',(on?'取消收藏 ':'收藏 ')+(S.byId[id]?.name||''));
+    });
+  });
   function folders() { return FOLDERS0.map(function (f) { return { k: f[0], zh: f[1], sys: true }; }).concat((FAV.folders || []).map(function (f) { return { k: f.k, zh: f.zh, sys: false }; })); }
   function isFav(id) { var it = FAV.items[id]; return !!(it && it.f && it.f.length); }
   function favSet(id, patch) {
@@ -624,26 +636,27 @@
   H.layer = layer; H.layerClose = layerClose; H.modal = modal; H.menu = menu;
 
   // ---------- 舊角色庫的抽屜（library-community.js、認識之前改開場白共用） ----------
-  function sheet(body, foot, label) {
-    sheetWrap.hidden = false; sheetWrap.classList.remove('out');
-    sheetWrap.innerHTML = '<div class="lb-dim" data-a="sheet-x"></div><div class="lb-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="lb-sbody">' + body + '</div>' + (foot || '') + '</div>';
-  }
+  var drawer = window.WOS.ui.sheet(sheetWrap, {prefix:'lb', dismiss:'sheet-x', exitMs:300});
+  var sheet = drawer.open, sheetClose = drawer.close;
   /** 返回：先收抽屜、彈窗、整頁；都沒有就回 false（聊天的「角色」分頁按返回時先問這裡） */
   H.back = function () { return !!(sheetClose() || layerClose() || (H.pageClose && H.pageClose())); };
-  function sheetClose() {
-    if (sheetWrap.hidden) return false;
-    sheetWrap.classList.add('out');
-    setTimeout(function () { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; sheetWrap.classList.remove('out'); }, REDUCE ? 10 : 300);
-    return true;
-  }
   function blk(en, zh, body) { return '<section class="lb-blk"><h3>' + esc(zh) + '</h3>' + body + '</section>'; }
   var PRE = null;
+  function avatarOptions(o) {
+    if (!o.still || !o.avatar) return '';
+    return '<fieldset class="lb-avatar-pick"><legend>聊天頭像</legend>' +
+      [['still', o.still, o.stillNote ? o.stillNote + '劇照' : '動畫劇照'], ['original', o.avatar, '原本頭像']].map(function (opt) {
+        return '<label><input type="radio" name="lb-avatar" value="' + opt[0] + '"' + (opt[0] === 'still' ? ' checked' : '') +
+          '><span><img src="' + esc(opt[1]) + '" alt="">' + esc(opt[2]) + '</span></label>';
+      }).join('') + '</fieldset>';
+  }
   // 認識之前：可以照原樣，也可以改開場白、TA 怎麼叫你（官方、社群角色共用）
   function preAdd(o, done) {
     PRE = { o: o, done: done, orig: String(o.opening || '').trim() };
     var h = '<div class="lb-pre" style="--c:' + esc(o.color || '#A9D8F5') + '">' +
       '<button class="lb-ic x" data-a="pre-back" aria-label="回到檔案">' + ic('back') + '</button>' +
       '<small>BEFORE YOU MEET</small><h2>認識 ' + esc(o.name) + ' 之前</h2>' +
+      avatarOptions(o) +
       '<p class="lb-pre-p">' + (PRE.orig ? 'TA 有自己的開場白。想換個方式開始，可以先改一改；不改就照 TA 原本的來。' : 'TA 沒有寫開場白。想讓 TA 先開口，可以在這裡寫。') + '</p>' +
       '<label class="lb-fld" for="lbpo"><span>TA 傳給你的第一句話</span><i id="lbpn"></i></label>' +
       '<textarea id="lbpo" class="lb-ta" rows="5" maxlength="300" placeholder="例如：在嗎。剛下班，想到你。">' + esc(PRE.orig) + '</textarea>' +
@@ -665,7 +678,8 @@
   function preEdit() {
     var ta = $('lbpo'), cu = $('lbpc');
     var op = ta ? ta.value.replace(/\r/g, '').trim().slice(0, 300) : PRE.orig;
-    return { opening: op, changed: op !== PRE.orig, callUser: cu ? cu.value.trim().slice(0, 20) : '' };
+    return { opening: op, changed: op !== PRE.orig, callUser: cu ? cu.value.trim().slice(0, 20) : '',
+      still: !!(PRE.o.still && sheetWrap.querySelector('input[name="lb-avatar"][value="still"]:checked')) };
   }
   H.preAdd = preAdd; H.sheet = sheet; H.sheetClose = sheetClose;
 
@@ -695,8 +709,12 @@
       W.api('/api/officials/' + encodeURIComponent(c.rid) + '/add', { body: {} }).then(function (r) { goChat(r.conversationId); }, function () { if (btn) btn.disabled = false; W.go('Main.dc.html'); });
       return;
     }
-    preAdd({ name: c.name, opening: c.opening, color: '#A9D8F5', back: function () { sheetClose(); } }, function (ed, b2) {
+    var sc = (S.raw[id] || {}).showcase;
+    var still = c.src === 'fan' && sc && sc.still;
+    preAdd({ name: c.name, opening: c.opening, avatar: c.avatar, still: still && '..' + still, stillNote: sc && sc.stillNote,
+      color: '#A9D8F5', back: function () { sheetClose(); } }, function (ed, b2) {
       var lab = b2.lastChild, body = {};
+      if (ed.still) body.useStill = true;
       if (ed.changed) body.opening = ed.opening;
       if (ed.callUser) body.callUser = ed.callUser;
       b2.disabled = true; lab.textContent = '正在打招呼…';
@@ -779,6 +797,29 @@
   }
 
   // ---------- 點擊 ----------
+  import('./context-menu.js').then(({registerMenu})=>{
+    registerMenu('.hb-card .hb-cover[data-id]',node=>{
+      const id=node.dataset.id,c=S.byId[id];
+      if(!c||!root.contains(node))return [];
+      const own=c.src==='mine';
+      const editable=own||(c.added&&c.src!=='community');
+      const star=node.closest('.hb-card').querySelector('.hb-star');
+      return [
+        {label:'查看資料',icon:'ⓘ',run:()=>node.click()},
+        {label:own||c.added?'開始聊天':'認識並開始聊天',icon:'↗',
+          disabled:S.live?'':'請在 WARMTH OS 開啟',run:()=>enter(id,null)},
+        {label:isFav(id)?'取消收藏':'收藏角色',icon:'☆',disabled:star?'':'無法收藏',
+          run:()=>star.click()},
+        window.WarmthFavorites.archiveAction({kind:'character',resourceId:id,charName:'角色卡',text:c.name || '未命名角色'},
+          msg=>toast(msg),()=>root.contains(node) && S.byId[id]===c),
+        {label:'收藏到資料夾',run:()=>H.favEdit(id),disabled:H.favEdit?'':'載入中'},
+        {label:'管理角色',icon:'✎',disabled:!S.live?'請在 WARMTH OS 開啟':
+          editable?'':c.src==='community'?'社群角色請至創作者頁':'請先認識角色',
+          run:()=>openCharSet(own?c.rid:c.chId||c.rid)}
+      ];
+    });
+    root.dataset.avatarMenu='ready';
+  }).catch(()=>{ /* 舊離線快取保留卡片更多動作 */ });
   function cardMenu(b) {
     var id = b.getAttribute('data-id'), c = S.byId[id]; if (!c) return;
     var items = [

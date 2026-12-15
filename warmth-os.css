@@ -436,3 +436,33 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 @keyframes wosVeilT { 0%, 22% { opacity: 0; transform: translate3d(0, 9px, 0); } 40%, 56% { opacity: 1; transform: translate3d(0, 0, 0); } 82%, 100% { opacity: 0; transform: translate3d(0, -5px, 0); } }
 @keyframes wosVeilTr { 0%, 22% { opacity: 0; transform: scaleX(-1) translate3d(0, 9px, 0); } 40%, 56% { opacity: 1; transform: scaleX(-1) translate3d(0, 0, 0); } 82%, 100% { opacity: 0; transform: scaleX(-1) translate3d(0, -5px, 0); } }
 @media (prefers-reduced-motion: reduce) { .wos-slash { display: none; } }
+.wos-tile-button {display:none}
+@media(min-width:640px){
+  .wos-win:is(.top,.wos-tiled)>.wos-tile-button {
+    display:block; position:absolute;bottom:4px;right:8px;z-index:12;width:40px;height:40px;
+    border:1px solid #ffffff80;border-radius:14px;background:#282639e8;color:#fff;font:24px system-ui;cursor:pointer
+  }
+}
+.wos-win.wos-tiled {left:var(--tile-x);top:var(--tile-y);width:var(--tile-w);height:var(--tile-h);border-radius:14px}
+.wos-win.wos-tiled.top {outline:2px solid #7566ce}
+.wos-win.wos-tiled:not(.top) .wos-frame {pointer-events:auto}
+.wos-win.wos-tiled :is(.wos-edge,.wos-homebar,.wos-crumb) {display:none}
+.wos-tile-dialog {width:min(320px,80vw);padding:20px;border:none;border-radius:20px;background:#fffcfa;color:#302b40}
+.wos-tile-dialog::backdrop {background:#17142b66}
+.wos-tile-dialog button {display:block;width:100%;min-height:44px;margin-top:10px;background:#ece8f6;border:0;border-radius:12px;color:inherit;font:inherit;cursor:pointer}
+.wos-tile-dialog button:disabled {opacity:.5;cursor:default}
+.wos-grip,.wos-drag {display:none}
+.wos-free>.wos-body {top:44px;bottom:32px}
+.wos-win.wos-free>.wos-tile-button {top:2px;right:4px}
+.wos-free>:is(.wos-grip,.wos-drag) {display:block;position:absolute;touch-action:none;user-select:none;background:#39344f;color:white;border:0;font:15px system-ui;z-index:10}
+.wos-free>.wos-drag {top:0;left:0;width:100%;height:44px;text-align:left;padding-left:16px;cursor:move}
+.wos-free>.wos-grip {bottom:0;right:0;width:44px;height:32px;cursor:nwse-resize}
+.wos-free>button:focus-visible {outline:2px solid #ffc978;outline-offset:-3px}
+.wos-free.wos-pinned>.wos-drag::after {content:"置頂";margin-left:12px;color:#ffe5a3;font-size:13px}
+.wos-win.wos-free.wos-max {left:0;top:0;width:100%;height:100%;border-radius:0}
+.wos-max>.wos-body {bottom:0}
+.wos-max>.wos-grip,.wos-max>.wos-drag {display:none}
+.wos-tile-dialog summary {padding:14px 0;cursor:pointer}
+.wos-tile-dialog input:not([type=checkbox]) {width:100%;box-sizing:border-box;padding:10px;font:inherit}
+.wos-tile-dialog details>div {display:grid;grid-template-columns:1fr 64px;gap:6px;overflow-wrap:anywhere}
+.wos-tile-dialog details>.wos-desktop-switch {grid-template-columns:1fr 1fr}

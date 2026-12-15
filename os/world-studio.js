@@ -1,4 +1,5 @@
-import {tokens,positions,evaluate,insert} from './world-engine.js'
+import {registerMenu} from './context-menu.js'
+import {tokens,positions,evaluate,insert,semanticScores} from './world-engine.js'
 const $=s=>document.querySelector(s), main=$('main'), W=window.WOS
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const city=new URLSearchParams(location.search)
@@ -37,8 +38,8 @@ const templates = [
   ]]
 ]
 let data,chars=[],b,e,folder='',q='',tab=0,pane='list',view='edit',test='今天想去新霓市的星港看演唱會。',speaker='',serial=0
-let simulation={},future=null,round=1
-function resetSimulation(){simulation={};future=null;round=1}
+let simulation={},future=null,round=1,latestHits=null,selectedCase=null
+function resetSimulation(){simulation={};future=null;round=1;selectedCase=null;latestHits=null}
 const status=(text,bad=false)=>{$('#status').textContent=text;$('#status').classList.toggle('fail',bad)}
 let dirty=false,pending,timer
 function change(){
@@ -94,7 +95,7 @@ function list(){
 }
 function editor(){
   if(view==='settings')return `<small>WORLD OVERVIEW</small><h2>世界設定</h2>${field('title','書名','text',b)}${field('type','分類',types,b)}${field('description','簡介（不注入）','text',b)}${field('character','綁定角色','char',b)}${field('enabled','啟用這本書','check',b)}<p class="fine">未綁定時所有角色皆可使用。詞條限制會再縮小範圍。</p><h3>目前情境</h3><p class="fine">以下狀態只影響本書的檢索，不會修改遊戲存檔。</p>${city.has('place')?btn('scene','帶入新霓市當前場景'):''}<div class="fields">${field('line','世界線','text',b)}${field('chapter','章節',9999,b)}${field('weather','天氣','text',b)}${field('time','遊戲時間','time',b)}${field('place','所在地','text',b)}</div>${field('budget','所有工作室世界書共用預算 · T',[1024,2048,4096,8192],data)}${btn('drop','刪除整本書')}`
-  if(tab===4)return `<small>TRIGGER PLAYGROUND</small><h2>觸發測試</h2><label>模擬發言角色<select id="speaker">${opt('','未指定',speaker)}${chars.map(c=>opt(c.id,c.name,speaker)).join('')}</select></label><label>測試對話（每行一則，角色訊息以 AI: 開頭）<textarea id="sample">${esc(test)}</textarea></label>${field('budget','工作室共用預算 · T',[1024,2048,4096,8192],data)}<div class="bar">${btn('advance','模擬下一輪')}${btn('reset','重置輪數')}</div><div id="results"></div>`
+  if(tab===4)return `<small>TRIGGER PLAYGROUND</small><h2>觸發測試</h2><label>模擬發言角色<select id="speaker">${opt('','未指定',speaker)}${chars.map(c=>opt(c.id,c.name,speaker)).join('')}</select></label><label>測試對話（每行一則，角色訊息以 AI: 開頭）<textarea id="sample">${esc(test)}</textarea></label>${field('budget','工作室共用預算 · T',[1024,2048,4096,8192],data)}<div class="bar">${btn('advance','模擬下一輪')}${btn('reset','重置輪數')}</div><div id="results" aria-live="polite"></div><h3>回歸案例</h3><div class="bar">${btn('save-case','儲存本輪案例')}${(data.testCases||[]).some(c=>c.book===b.id)?btn('batch-cases','測試本書所有案例'):''}${(data.testCases||[]).filter(c=>c.book===b.id).map(c=>btn('run-case',esc(c.name),'',esc(c.id))).join('')}${selectedCase?btn('delete-case','刪除所選案例'):''}</div><div id="batch-results" aria-live="polite"></div>`
   if(!e)return '<p>選擇或新增詞條開始編輯。</p>'
   if(e.deleted)return esc(e.title)+'　'+btn('restore','復原詞條')
   const fields=[
@@ -117,18 +118,48 @@ function render(){
   if($('#sample'))preview()
   main.scrollTop=0
 }
+function sampleMessages(sample){
+  return sample.split('\n').map(text=>({text:text.replace(/^AI[:：]/,''),source:/^AI[:：]/.test(text)?'AI':'使用者'}))
+}
+function evaluateSample(messages,character,state,seed){
+  return evaluate({budget:data.budget,books:[{...b,enabled:true}]},{character,messages,debug:true},state,seed)
+}
+async function runCases(button){
+  const version=serial, panel=$('#batch-results'), cases=data.testCases.filter(c=>c.book===b.id)
+  button.disabled=true
+  panel.textContent=''
+  try{
+    for(const item of cases){
+      const row=document.createElement('p')
+      panel.appendChild(row)
+      row.textContent=item.name+' · 測試中'
+      try{
+        const result=await evaluateSample(sampleMessages(item.test),item.speaker,item.state,item.round)
+        const hits=result.active.map(r=>r.id)
+        row.textContent=item.name+' · '+(JSON.stringify(hits)===JSON.stringify(item.hits)?'命中結果相符':'命中結果已改變')
+      }catch(err){row.textContent=item.name+' · '+err.message}
+      if(serial!==version || !panel.isConnected){panel.textContent='案例已變動，請重新測試';return}
+    }
+  }finally{button.disabled=false}
+}
 async function preview(){
   const id=++serial
   future=null
-  const messages=test.split('\n').map(text=>({text:text.replace(/^AI[:：]/,''),source:/^AI[:：]/.test(text)?'AI':'使用者'}))
+  latestHits=null
+  const messages=sampleMessages(test)
   try{
-    const result=await evaluate({...data,books:[{...b,enabled:true}]},{character:speaker,messages},simulation)
+    const result=await evaluateSample(messages,speaker,simulation,round)
     if(id!==serial)return
     future=result.next
     const {active,rows,used,budget}=result
+    latestHits=active.map(row=>row.id)
+    const comparison=selectedCase?(JSON.stringify(latestHits)===JSON.stringify(selectedCase.hits)?'命中結果相符':'命中結果已改變'):''
     const prompt=messages.map(m=>({role:m.source==='AI'?'assistant':'user',content:m.text}))
     insert(prompt,active)
-    $('#results').innerHTML=`<small>本書${b.enabled?"":"（模擬啟用）"} · 第 ${round} 輪 · ${active.length} / ${rows.length} 命中</small><progress max="${budget}" value="${used}"></progress>預估 ${used} / ${budget} T${rows.map(r=>`<div class="row ${r.cost?'hit':''}"><b>${esc(r.title)}</b><small>${esc(r.reason)} · ${r.cost} T</small></div>`).join('')}<details><summary>對話與注入預覽</summary><pre>${esc(JSON.stringify(prompt,null,2))}</pre></details>`
+    const warnings=result.warnings.map(w=>`<p role="status">關鍵詞過度觸發警告 · 「${esc(w.word)}」符合 ${w.count} 條候選，建議加入次級條件。</p>`).join('')
+    const scores=semanticScores(rows,b.entries,messages,window.YWVecMem)
+    const trace=r=>`<small>語義匹配 ${scores.has(r.id)?scores.get(r.id).toFixed(3):"未評分"} · 優先級 ${r.priority} · ${r.level?'遞迴第 '+r.level+' 層':'直接判定'}${r.matched.length?' · 命中詞：'+esc(r.matched.join('、')):''}</small><small>持續 ${r.remaining} → ${r.nextLeft} 輪 · 冷卻 ${r.cooling} → ${r.nextCool} 輪</small>`
+    $('#results').innerHTML=`<small>${comparison?esc(selectedCase.name)+' · '+comparison+' · ':''}本書${b.enabled?"":"（模擬啟用）"} · 第 ${round} 輪 · ${active.length} / ${rows.length} 命中</small><progress max="${budget}" value="${used}"></progress>預估 ${used} / ${budget} T<small>本機概念向量餘弦相似度（−1 至 1），僅供參考，不影響注入。無可用上下文或未進入掃描時不評分。</small>${warnings}${rows.map(r=>`<div class="row ${r.cost?'hit':''}"><b>${esc(r.title)}</b><small>${esc(r.reason)} · ${r.cost} T</small>${trace(r)}</div>`).join('')}<details><summary>對話與注入預覽</summary><pre>${esc(JSON.stringify(prompt,null,2))}</pre></details>`
   }catch(err){if(id===serial)$('#results').textContent=err.message}
 }
 function open(x,settings=false){
@@ -193,8 +224,30 @@ main.onclick=async ev=>{
   const {action,i}=target.dataset
   try{
     switch(action){
-      case 'advance':if(future){simulation=future;round++;preview()}return
-      case 'reset':resetSimulation();preview();return
+      case 'save-case': {
+        if(!future||!latestHits){status('請等待本輪測試完成',true);return}
+        const name=prompt('案例名稱')?.trim()
+        if(!name)return
+        selectedCase={id:uid(),book:b.id,name,test,speaker,round,state:simulation,hits:latestHits}
+        ;(data.testCases??=[]).push(selectedCase)
+        change()
+        break
+      }
+      case 'batch-cases':await runCases(target);return
+      case 'run-case': {
+        const saved=(data.testCases||[]).find(c=>c.id===i&&c.book===b.id)
+        if(!saved)return
+        selectedCase=saved
+        test=saved.test;speaker=saved.speaker;round=saved.round;simulation=saved.state
+        break
+      }
+      case 'delete-case':
+        if(!selectedCase||!confirm('刪除「'+selectedCase.name+'」案例？'))return
+        data.testCases=data.testCases.filter(c=>c!==selectedCase)
+        selectedCase=null;change();break
+      case 'retry-load':await loadStudio();return
+      case 'advance':if(future){simulation=future;round++;selectedCase=null;render()}return
+      case 'reset':resetSimulation();render();return
       case 'templates':
         main.innerHTML=`<div class="library"><div class="bar"><h2>世界觀範本</h2>${btn('home','返回書庫')}</div><p>選擇範本即可建立一份停用的草稿。</p><div class="cards">${templates.map(([title,type,entries],index)=>btn('copy-template',`<h2>${title}</h2><small>${type} · ${entries.length} 條設定</small>`,'card',index)).join('')}</div></div>`
         return
@@ -229,6 +282,7 @@ main.onclick=async ev=>{
         e.deleted=action==='trash';folder='';pane='list';change();break
       case 'drop':
         if(!confirm('永久刪除整本「'+b.title+'」和所有詞條？'))return
+        if(data.testCases)data.testCases=data.testCases.filter(c=>c.book!==b.id);
         data.books.splice(data.books.indexOf(b),1);open(null);change();break
     }
     render()
@@ -238,7 +292,7 @@ let debounce
 main.oninput=ev=>{
   const el=ev.target,{field:k,owner}=el.dataset
   if(el.id==='query'){q=el.value;if(b)$('#items').innerHTML=list();else $('.cards').innerHTML=cards();return}
-  if(el.id==='sample')test=el.value
+  if(el.id==='sample'){test=el.value;selectedCase=null}
   if(el.id==='speaker'){speaker=el.value;resetSimulation()}
   if(k){
     resetSimulation()
@@ -262,16 +316,75 @@ $('#back').onclick=async()=>{
   else if(!dirty&&!pending||await flush())W.back()
 }
 addEventListener('pagehide',()=>{if(dirty)flush()})
-try{
-  if(!W.live)throw Error('請從餘溫主畫面的 App 資料庫開啟世界書。')
-  ;[data,chars]=await Promise.all([W.api('/api/world-studio'),W.api('/api/characters')])
-  if(!data.books.length&&!data.revision){
-    const x=book('新霓市')
-    x.entries=[{...entry('新霓市基礎世界觀','','新霓市由六大行政區組成，市民有各自的生活日程與職業。'),constant:true,priority:100},
-      {...entry('星港娛樂區','星港','星港劇院臨海而建，演出結束時可沿棧道步行至車站。'),category:'地理',recursive:true},
-      {...entry('星港劇院','星港劇院','劇院入口有一面展示歷年演出的照片牆。'),category:'地理'},
-      {...entry('演唱會','演唱會,巡演','開場前半小時，廣場亮起引導觀眾入場的燈帶。'),category:'事件'}]
-    data.books.push(x)
+async function loadStudio(){
+  main.textContent='正在讀取世界書…'
+  try{
+    if(!W.live)throw Error('請從餘溫主畫面的 App 資料庫開啟世界書。')
+    ;[data,chars]=await Promise.all([W.api('/api/world-studio'),W.api('/api/characters')])
+    if(!data.books.length&&!data.revision){
+      const x=book('新霓市')
+      x.entries=[{...entry('新霓市基礎世界觀','','新霓市由六大行政區組成，市民有各自的生活日程與職業。'),constant:true,priority:100},
+        {...entry('星港娛樂區','星港','星港劇院臨海而建，演出結束時可沿棧道步行至車站。'),category:'地理',recursive:true},
+        {...entry('星港劇院','星港劇院','劇院入口有一面展示歷年演出的照片牆。'),category:'地理'},
+        {...entry('演唱會','演唱會,巡演','開場前半小時，廣場亮起引導觀眾入場的燈帶。'),category:'事件'}]
+      data.books.push(x)
+    }
+    render()
+  }catch(err){
+    main.innerHTML='<p role="alert">'+esc(err.message)+'</p>'+btn('retry-load','重新載入')
   }
-  render()
-}catch(err){main.textContent=err.message}
+}
+await loadStudio()
+
+registerMenu('[data-action="edit"].item',node=>{
+  const item=b?.entries[node.dataset.i]
+  if(!item)return []
+  function update(fn){
+    if(!b.entries.includes(item))return
+    fn()
+    resetSimulation()
+    change()
+    render()
+  }
+  if(item.deleted)return [{label:'還原詞條',run:()=>update(()=>{item.deleted=false})}]
+  return [
+    {icon:'✎',label:'編輯',shortcut:'Enter',run:()=>node.click()},
+    {icon:'▣',label:'複製為停用草稿',run:()=>update(()=>{
+      e={...structuredClone(item),id:uid(),title:item.title+'（副本）',enabled:false}
+      b.entries.push(e)
+      view='edit';tab=0;pane='detail'
+    })},
+    {label:item.enabled?'停用':'啟用',run:()=>update(()=>{item.enabled=!item.enabled})},
+    window.WarmthFavorites.archiveAction({kind:'worldEntry',resourceId:item.id,bookId:b.id,
+      charName:b.title || '世界書',text:item.title || '未命名詞條'},status,async()=>{
+      if ((dirty || pending) && !await flush()) return false
+      return node.isConnected && b?.entries.includes(item) && !item.deleted
+    }),
+    {label:'查看觸發紀錄',run:()=>showHits(item)},
+    {label:'測試觸發',run:()=>{e=item;view='edit';tab=4;pane='detail';render()}},
+    {label:'管理詞條',children:[{label:'移到回收站',confirm:'將「'+item.title+'」移到回收站？',
+      run:()=>update(()=>{item.deleted=true;folder='';pane='list'})}]}
+  ]
+})
+
+async function showHits(item){
+  const dialog=document.createElement('dialog')
+  dialog.setAttribute('aria-label','觸發紀錄')
+  dialog.style.cssText='width:min(380px,88vw);max-height:80dvh;border:0;border-radius:16px;overflow:auto'
+  dialog.innerHTML='<h2></h2><p>僅列出最近 200 筆聊天注入中的可見紀錄，不包含模擬測試。</p><div role="status">讀取中…</div><button>關閉</button>'
+  dialog.querySelector('h2').textContent=item.title+' · 觸發紀錄'
+  dialog.querySelector('button').onclick=()=>dialog.close()
+  dialog.onclose=()=>dialog.remove()
+  document.body.append(dialog)
+  dialog.showModal()
+  const out=dialog.querySelector('[role=status]')
+  try{
+    const rows=await W.api('/api/world-studio/hits?entry='+encodeURIComponent(item.id))
+    out.textContent=rows.length?'':'尚無可見的聊天觸發紀錄'
+    for(const row of rows){
+      const p=document.createElement('p')
+      p.textContent=new Date(row.at).toLocaleString()+' · '+positions[row.position]+' · 約 '+row.cost+' T'
+      out.append(p)
+    }
+  }catch{out.textContent='無法取得觸發紀錄，請稍後再試。'}
+}

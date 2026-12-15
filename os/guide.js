@@ -13,8 +13,7 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nf(n) { return Number(n || 0).toLocaleString('en-US'); }
-  var tT = 0;
-  function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2400); }
+  var toast = window.WOS.ui.notice(toastEl, 2400);
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 略過 */ } }
 
   var IC = {

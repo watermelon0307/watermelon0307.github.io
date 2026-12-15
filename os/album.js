@@ -1822,18 +1822,57 @@
     var f = ACT[b.getAttribute('data-a')];
     if (f) { e.preventDefault(); f(b, e); }
   });
-  // 長按照片＝進入選取
-  (function () {
-    var t = 0, x = 0, y = 0;
-    document.addEventListener('pointerdown', function (e) {
-      var th = e.target.closest('.th[data-a="open"]'); if (!th || S.sel || e.target.closest('.sheet')) return;
-      x = e.clientX; y = e.clientY;
-      t = setTimeout(function () { startSel(); var id = th.getAttribute('data-id'); S.sel.ids.add(id); th.classList.add('sel'); selCount(); vib(12); th.__lp = Date.now(); }, 520);
+  function imageRefs(p) {
+    const refs = S.A.filter(a => p.albums.includes(a.id) || a.cover === p.id)
+      .map(a => a.n + (a.cover === p.id ? '（封面）' : ''));
+    return '相冊與封面：' + (refs.join('、') || '無') + '。角色標記：' + p.chars.length + '。未檢查其他應用。';
+  }
+  function pickReplacement(p) {
+    const input = document.createElement('input'), mt = p.mt;
+    input.type = 'file';
+    input.accept = 'image/png,image/jpeg,image/webp,image/avif';
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      if (!await confirmBox('替換圖片？', imageRefs(p) + '將以「' + file.name + '」覆蓋目前編輯版，原圖仍可還原。', '替換', true)) return;
+      try {
+        await DB.replaceImage(p.id, file, mt);
+        toast('已替換圖片');
+      } catch (err) { toast(err.message || '無法替換圖片'); }
+    };
+    input.click();
+  }
+  import('./context-menu.js').then(({registerMenu}) => {
+    registerMenu('.th[data-a="open"]', node => {
+      const p = DB.byId(node.dataset.id);
+      if (!p || S.sel || node.closest('.sheet') || (p.priv && !DB.isUnlocked())) return [];
+      const actions = [
+        {label:'預覽', icon:'◉', run:()=>openViewer([p.id],0)},
+        {label:'多選', icon:'✓', run:()=>{startSel(); if(S.sel) ACT.open(node);}}
+      ];
+      if (!vis(p) || p.video) return actions;
+      const fav = window.WarmthFavorites;
+      const saved = fav?.list().some(x=>x.photoId===p.id);
+      return actions.concat([
+        {label:saved?'已加入珍藏':'加入珍藏',icon:'☆',disabled:saved?'已收藏':!fav?'尚未載入':'',run:async()=>{
+          try {
+            if (!await DB.archiveThumb(p.id)) return toast('圖片無法使用');
+            const item=fav.add({kind:'image',photoId:p.id,text:'相簿圖片',charName:'相簿',at:p.at});
+            toast(item?'已加入珍藏資料館':fav.lastError || '已收藏');
+          } catch { toast('無法讀取圖片'); }
+        }},
+        {label:'匯出', icon:'↓', run:async()=>{
+          try { const b = await DB.fullBlob(p.id); if (vis(p)) download(b,fname(p,b)); }
+          catch { toast('無法讀取圖片'); }
+        }},
+        {label:'替換', icon:'↻', disabled:p.raw ? '原始格式不支援替換' : '', run:()=>pickReplacement(p)},
+        {label:'查看引用', icon:'↗', run:()=>{
+          const box = sheet('<h3>查看引用</h3><p class="lead">'+esc(imageRefs(p))+'</p><button class="pill pri">關閉</button>');
+          box.el.querySelector('button').onclick = ()=>box.close();
+        }}
+      ]);
     });
-    document.addEventListener('pointermove', function (e) { if (t && Math.hypot(e.clientX - x, e.clientY - y) > 8) { clearTimeout(t); t = 0; } });
-    document.addEventListener('pointerup', function () { clearTimeout(t); t = 0; });
-    document.addEventListener('click', function (e) { var th = e.target.closest('.th'); if (th && th.__lp && Date.now() - th.__lp < 600) { e.stopPropagation(); e.preventDefault(); th.__lp = 0; } }, true);
-  })();
+  });
   $('#al-file').addEventListener('change', function (e) { var fs = Array.prototype.slice.call(e.target.files || []); if (fs.length) importSheet(fs); });
   // 也可以把檔案拖進來、或貼上剪貼簿裡的圖片
   document.addEventListener('dragover', function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) { e.preventDefault(); document.body.classList.add('al-drop'); } });

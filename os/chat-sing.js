@@ -169,9 +169,9 @@
       var F = window.WarmthFavorites, c = chOf(who);
       if (!F || !c) { flash('收藏夾還沒載入，再試一次'); return; }
       if (isFav(m, who)) { flash('已經收藏了，在「收藏夾」可以看到'); return; }
-      var ok = F.add({ text: favText(m, who), from: 'char', charId: c.id, charName: c.name, at: m.ts, note: '這是 TA 唱的' });
+      var ok = F.add({ messageId:m.sid, text: favText(m, who), from: 'char', charId: c.id, charName: c.name, at: m.ts, note: '這是 TA 唱的' });
       if (m.sid) W.api('/api/messages/' + encodeURIComponent(m.sid) + '/keep', { body: {} }).catch(function () {});
-      flash(ok ? '收藏了，在「收藏夾」可以看到' : '已經收藏了');
+      flash(ok ? '收藏了，在「收藏夾」可以看到' : F.lastError || '已經收藏了');
       refresh();
     }
     function msgOf(xid) { var who = inst.state.who; return thread(who).filter(function (m) { return String(m.id) === String(xid); })[0] || null; }

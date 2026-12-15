@@ -36,3 +36,61 @@ assert.deepEqual(messages.map(m=>m.role),['user','assistant','user','user'])
 assert.equal(messages.at(-1).content,'now')
 assert.equal(run([{...A,keys:'(',regex:true}],'星港').rows[0].reason,'正則格式錯誤')
 console.log('World Book · isolation, time, recursion, secondary, budget, cooldown, positions passed')
+
+const debugData={books:[{enabled:true,entries:[
+  entry('studio','照片,照相館,照片',{priority:8,sticky:3,recursive:true,content:'顯影'}),
+  entry('film','照片',{cooldown:2}),entry('other','照片',{prob:0}),
+  entry('linked','顯影'),entry('hidden','照片',{character:'different'})
+]}]}
+const sample={character:'speaker',messages:[{text:'照相館的照片',source:'使用者'}]}
+const traced=select(debugData,{...sample,debug:true})
+assert.deepEqual(traced.rows[0].matched,['照片','照相館'])
+assert.equal(traced.rows[0].nextLeft,2)
+assert.equal(traced.rows[1].nextCool,2)
+assert.equal(traced.rows[3].level,1)
+assert.deepEqual(traced.warnings,[{word:'照片',count:3}])
+assert.deepEqual(traced.rows[4].matched,[])
+assert.deepEqual(ids(traced),ids(select(debugData,sample)))
+assert.equal(select(debugData,sample).warnings,undefined)
+console.log('世界書命中詞、過度觸發、權限與輪次追蹤通過')
+
+import {semanticScores} from '../../os/world-engine.js'
+import vectors from '../../os/vecmem.js'
+const items=[entry('cat','貓咪',{content:'貓咪和寵物'}),entry('sky','雲朵',{content:'天氣晴朗'}),hidden,
+  entry('ai','喵星人',{source:'AI'}),entry('deleted','喵星人',{deleted:true})]
+const context={debug:true,character:'speaker',messages:[{source:'使用者',text:'喵星人'}]}
+const testResult=select({books:[{enabled:true,entries:items}]},context)
+const before=JSON.stringify(testResult)
+const scores=semanticScores(testResult.rows,items,context.messages,vectors)
+assert.deepEqual([...scores.keys()],['cat','sky'])
+assert.ok(scores.get('cat')>scores.get('sky'))
+assert.equal(semanticScores(testResult.rows,items,[],vectors).size,0)
+assert.equal(semanticScores(testResult.rows,items,context.messages,null).size,0)
+assert.equal(JSON.stringify(testResult),before)
+console.log('本機語義分數、來源與角色隔離、唯讀預覽通過')
+import {recordHits} from '../../os/world-engine.js'
+const history=recordHits([],run([A],'星港').active,'turn-1',123)
+assert.deepEqual(Object.keys(history[0]).sort(),['at','cost','id','position','turn'])
+assert.equal(recordHits(history,run([A],'星港').active,'turn-1').length,1)
+assert.equal(recordHits(Array(201).fill(history[0]),[],'turn-2').length,200)
+
+// 共用索引仍區分大小寫、來源與深度，遞迴訊息也不能沿用原訊息的命中值。
+{
+  const entries=[
+    entry('first','STAR',{recursive:true,content:'next',source:'使用者'}),
+    entry('case','STAR',{sensitive:true}),
+    entry('source','star',{source:'角色'}),
+    entry('short','star',{scan:1}),
+    entry('chain','NEXT'),
+    entry('hidden','STAR',{character:'unrelated'})
+  ]
+  const ctx={debug:true,character:'speaker',messages:[{source:'使用者',text:'star'},{source:'角色',text:'hello'}]}
+  const data={books:[{enabled:true,entries}]}
+  const result=select(data,ctx)
+  assert.deepEqual(ids(result),['first','chain'])
+  assert.deepEqual(result.active.map(r=>r.matched),[['STAR'],['NEXT']])
+  entries[0].enabled=false
+  assert.deepEqual(ids(select(data,ctx)),[])
+  ctx.messages[1].text='STAR'
+  assert.deepEqual(ids(select(data,ctx)),['case','source','short'])
+}

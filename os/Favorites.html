@@ -9,7 +9,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Noto+Serif+TC:wght@400;600&family=Iansui&display=swap" media="print" onload="this.media='all'">
 <script src="bridge.js" data-page="Favorites"></script>
 <script src="i18n.js"></script>
+<script src="album-store.js"></script>
+<script src="forum-api.js"></script>
 <script src="favorites.js"></script>
+<script src="archive-card.js"></script>
+<script src="archive-lock.js"></script>
 <script src="slash.js"></script>
 <style>
   :root{ box-sizing:border-box; --bg:#060912; --ink:#ECF1F8; --mut:#8D9AB4; --dim:#56627C; --ac:#A7B8D0; --me:#D1B991; --line:rgba(167,184,208,.14);
@@ -250,11 +254,101 @@
   .dk-pos small{ display:block; margin-top:6px; font-family:"Noto Sans TC",sans-serif; font-style:normal; font-size:11px; letter-spacing:.2em; color:rgba(236,241,248,.55); }
   @media (prefers-reduced-motion: reduce){ *{ animation-duration:.01s!important; animation-delay:0s!important; transition-duration:.01s!important; } }
 </style>
+<style>
+#archive {box-sizing:border-box;width:min(94vw,640px);height:86dvh;margin:auto;border:0;border-radius:22px;background:#faf7ef;color:#332f38;padding:18px;overflow:auto;overscroll-behavior:contain}
+#archive::backdrop {background:#16132499}
+#archive header,#archive .ar-row {display:flex;gap:10px;align-items:center;justify-content:space-between}
+#archive h2 {margin:0;font-size:22px}
+#archive small {font-size:11px;letter-spacing:.12em;color:#735344}
+#archive input,#archive select,#archive textarea {box-sizing:border-box;display:block;width:100%;min-width:0;min-height:42px;font:inherit;color:inherit;background:white;padding:9px;border:1px solid #dcd2c6;border-radius:10px;margin:6px 0 12px}
+#archive button {padding:10px 14px;background:#554552;color:white;border-radius:14px;font:inherit;cursor:pointer}
+#archive article {border-top:1px solid #d8caba;padding:14px 0;overflow-wrap:anywhere}
+#archive p {margin:8px 0;white-space:pre-wrap}
+#archive .ar-meta {color:#75533b;font-size:14px}
+#archive form {padding-top:12px}
+#ar-list {margin-top:10px}
+#ar-views {display:flex;gap:4px;margin:12px 0;background:#eee7de;border-radius:14px;padding:4px}
+#archive #ar-views button {flex:1;min-height:42px;padding:6px;color:#554552;background:transparent}
+#archive #ar-views [aria-pressed=true] {background:white;box-shadow:0 2px 6px #56413420}
+#ar-list[data-view=album],#ar-list[data-view=cards] {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px;align-items:start}
+#archive #ar-list[data-view=cards] article {min-width:0;padding:16px;border-radius:16px;background:#fffdfa;border:1px solid #eaded1;box-shadow:0 4px 12px #66513f10}
+#ar-list[data-view=cards] article p:first-of-type {font:18px/1.7 Georgia,serif;padding:8px 0}
+#ar-list[data-view=timeline] {padding-left:10px}
+#ar-list h3 {position:relative;font:600 15px/1.6 system-ui;color:#764925;margin:18px 0 0;padding-left:18px}
+#ar-list h3::before {content:'';position:absolute;left:-5px;top:6px;width:12px;height:12px;border-radius:50%;background:#a27049}
+#archive #ar-list[data-view=timeline] article {border:0;border-left:2px solid #d9c6ad;padding:12px 0 12px 16px}
+#archive .ar-photo {display:grid;place-items:center;aspect-ratio:4/3;background:#efe7dc;border-radius:12px;overflow:hidden;color:#745a51;margin-top:8px}
+#archive .ar-photo img {width:100%;height:100%;object-fit:contain;min-height:0}
+#ar-card {margin:auto;width:min(90vw,440px);max-height:90dvh;overflow:auto;box-sizing:border-box;background:#faf7ef;color:#453545;padding:16px;border:0;border-radius:18px}
+#ar-card::backdrop {background:#141423bd}
+#ar-card img {width:100%;max-height:60dvh;object-fit:contain}
+#ar-card p {font-size:14px;line-height:1.6}
+#ar-card footer {display:flex;justify-content:space-between}
+#ar-card a,#ar-card button {padding:12px 16px;border-radius:12px;background:#554552;color:white;text-decoration:none;font:inherit}
+body.archive-locked > :not(#ar-gate) {display:none!important}
+#ar-gate {box-sizing:border-box;margin:auto;width:min(90vw,380px);padding:24px;background:#faf7ef;color:#443341;border:none;border-radius:20px;overflow:auto}
+#ar-gate::backdrop {background:#171523}
+#ar-gate h2 {margin:0 0 16px}
+#ar-gate p {font:14px/1.6 sans-serif}
+#ar-gate input {box-sizing:border-box;width:100%;margin:6px 0 16px;border:1px solid #cebcae;border-radius:10px;padding:12px;background:white;color:#2a2130;font:16px sans-serif}
+#ar-gate footer {display:flex;justify-content:space-between;gap:6px}
+#ar-gate button {padding:12px;border-radius:12px;background:#554552;color:white;font:inherit}
+#ar-gate output {display:block;min-height:26px;color:#982e44}
+#events {box-sizing:border-box;width:min(96vw,490px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;margin:auto;background:#fffaf2;color:#433648;border:0;border-radius:22px;padding:16px}
+#events::backdrop {background:#171523bb}
+#events header,#events footer,#events .month {display:flex;justify-content:space-between;align-items:center;gap:8px}
+#events h2 {margin:0;font-size:21px}
+#events button {padding:10px 12px;border-radius:12px;font:inherit;background:#594459;color:white;min-height:40px}
+.gift-display {display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0;font-size:14px;line-height:1.75}
+.gift-display svg {width:90px;height:90px;flex:none}
+.gift-display b {font-size:17px}
+#events #gift-collect {background:#406354;margin-bottom:12px}
+#event-reply,#greeting {margin:16px 0;padding:12px;background:#f6eee3;border-radius:12px}
+#event-reply [role=status] {white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}
+#event-reply summary,#greeting summary {cursor:pointer;font-weight:600}
+#greeting canvas {display:block;width:100%;max-width:300px;height:auto;margin:12px auto}
+#greeting button:disabled {opacity:.45}
+#events textarea,#events input:not([type=checkbox]),#events select {box-sizing:border-box;width:100%;min-width:0;margin:8px 0;padding:10px;border-radius:10px;border:1px solid #c8b7af;background:white;color:inherit;font:inherit}
+#events .month button {flex:none}
+#events .week,#event-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:3px}
+#events .week {font-size:13px;color:#845845;margin:8px 0}
+#event-grid button {position:relative;padding:0;color:inherit;background:#f4ebe2}
+#event-grid button[aria-pressed=true] {background:#594459;color:white}
+#event-grid .has-event:after {content:'';position:absolute;bottom:3px;left:calc(50% - 3px);width:6px;height:6px;background:#db8b54;border-radius:50%}
+#event-list {margin:8px 0 16px}
+#event-list button {display:block;width:100%;margin:5px 0;text-align:left;overflow-wrap:anywhere}
+#events footer {margin:12px 0}
+#events output {color:#922647}
+#events [data-delete] {background:#922647}
+#events [hidden] {display:none}
+#event-notice {overflow-wrap:anywhere}
+#ar-list p:empty {display:none}
+#archive input[type=checkbox] {width:22px;height:22px;min-width:22px;min-height:22px;margin:0;accent-color:#554552}
+#archive .ar-row strong {flex:1;min-width:0}
+#archive .ar-row button {flex:none}
+#archive #ar-actions {display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#archive #ar-actions button {font-size:14px;padding:10px}
+#archive #ar-remove {background:#8e3843}
+#archive button:disabled {opacity:.45;cursor:default}
+</style>
 </head>
 <body>
+<dialog id="ar-gate" aria-labelledby="gate-title">
+<form>
+<h2 id="gate-title">收藏夾已鎖定</h2>
+<label>隱私密碼（至少 6 字）<input name="pin" type="password" autocomplete="off" minlength="6" maxlength="128" required></label>
+<label>再次輸入密碼<input name="again" type="password" autocomplete="off" minlength="6" maxlength="128" required></label>
+<p>切到背景會自動鎖定收藏夾和資料館。這是本機介面鎖，不加密資料或匯出檔。請記住密碼，無法在這裡找回。</p>
+<output role="alert"></output>
+<footer><button type="button" data-cancel>取消</button><button type="submit">解鎖</button></footer>
+</form>
+</dialog>
 <div id="fav" data-wos-root>
   <header class="fv-top">
     <button type="button" class="fv-ib" id="fv-back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" class="fv-clr" id="ar-security">設定鎖</button>
+    <button type="button" class="fv-clr" id="ar-lock" hidden>鎖定</button>
+    <button type="button" class="fv-clr" id="ar-open">珍藏資料館</button>
     <button type="button" class="fv-clr" id="fv-clear" hidden>清空</button>
   </header>
   <section class="fv-hero">
@@ -280,6 +374,65 @@
     </div>
   </main>
 </div>
+<dialog id="archive" aria-labelledby="ar-title">
+  <header><div><small>WARMTH ARCHIVE</small><h2 id="ar-title">珍藏資料館</h2></div><button id="ar-close">關閉</button></header>
+  <button id="event-open">事件日曆</button><p id="event-notice" role="status"></p>
+  <div id="ar-views" role="group" aria-label="檢視模式">
+    <button data-view="list" aria-pressed="true">清單</button>
+    <button data-view="timeline" aria-pressed="false">時間軸</button>
+    <button data-view="cards" aria-pressed="false">卡片</button>
+    <button data-view="album" aria-pressed="false">相簿</button>
+  </div>
+  <input type="search" id="ar-search" aria-label="搜尋珍藏" placeholder="搜尋內容、角色、標籤、日期或備註">
+  <select id="ar-folder" aria-label="篩選資料夾"></select>
+  <output id="ar-count"></output>
+  <div id="ar-actions">
+    <button id="ar-all">全選結果</button><button id="ar-move">移動</button>
+    <button id="ar-export">匯出</button><button id="ar-remove">刪除</button>
+  </div>
+  <output id="ar-status" role="status"></output><section id="ar-list"></section>
+</dialog>
+<dialog id="events" aria-labelledby="event-heading">
+  <header><h2 id="event-heading">事件日曆</h2><button data-close>關閉</button></header>
+  <div class="month"><input type="month" id="event-month" aria-label="月份" min="1000-01" max="9999-12"><button data-today>今天</button></div>
+  <div class="week" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+  <div id="event-grid"></div>
+  <footer><strong id="event-day"></strong><button data-add>新增活動</button></footer>
+  <div id="event-list"></div>
+  <form hidden>
+    <label>活動名稱<input name="title" maxlength="60" required></label>
+    <label>類別<select name="kind"></select></label>
+    <label>首次日期<input name="date" type="date" min="1000-01-01" max="9999-12-31" required></label>
+    <label><input name="yearly" type="checkbox">每年同日（2 月 29 日只在閏年出現）</label>
+    <details id="event-reply">
+      <summary>虛構角色的節日回應</summary>
+      <p>本機範例，不傳送訊息或寫入記憶。儲存活動可保留選擇，選「不連動」即可取消。</p>
+      <label>角色<select name="replyCharacter"></select></label>
+      <label>世界觀<select name="replyWorld"></select></label>
+      <p role="status"></p>
+    </details>
+    <label>虛擬禮物（免費，選填）<select name="gift"><option value="">不附禮物</option></select></label>
+    <div id="gift-preview"></div>
+    <button type="button" id="gift-collect" hidden>加入珍藏</button>
+    <details id="greeting">
+      <summary>編輯節日賀卡</summary>
+      <label>節日主題<select name="theme"></select></label>
+      <label>祝福<textarea name="greeting" rows="3" maxlength="140" placeholder="寫下想說的話"></textarea></label>
+      <label>署名（選填）<input name="signature" maxlength="24"></label>
+      <canvas width="960" height="1200" role="img"></canvas>
+      <button type="button" data-png>下載 PNG</button>
+      <p>儲存活動時一併保存賀卡。清空祝福再儲存即可移除賀卡。</p>
+    </details>
+    <footer><button type="button" data-cancel>取消</button><button type="button" data-delete>刪除</button><button type="submit">儲存</button></footer>
+  </form>
+  <output role="alert"></output>
+  <label><input type="checkbox" id="event-remind">開啟資料館時提醒今天的活動</label>
+</dialog>
+<script src="event-gifts.js"></script>
+<script src="event-card.js"></script>
+<script src="hub-data.js"></script>
+<script src="event-reply.js"></script>
+<script src="archive-events.js"></script>
 <script>
 (function () {
   'use strict';
@@ -291,6 +444,223 @@
     var d = new Date(+ts || Date.now()), p = function (n) { return (n < 10 ? '0' : '') + n; };
     return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' · ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
+  const archive = $('#archive'), results = $('#ar-list'), folder = $('#ar-folder'), search = $('#ar-search');
+  const archiveKind = x => ({gift:'虛擬禮物',forum:'社交貼文',moment:'社交貼文',scene:'虛構劇情片段',character:'角色卡',worldEntry:'世界書詞條',image:'圖片',voice:'語音'})[x.kind] || '訊息';
+  let visibleArchive = [];
+  function checkedItems() {
+    return Array.from(results.querySelectorAll('input[data-index]:checked'), box=>visibleArchive[Number(box.dataset.index)]);
+  }
+  function syncSelection() {
+    const n = checkedItems().length;
+    $('#ar-status').textContent = n ? '已選取 '+n+' 項' : '';
+    $('#ar-all').disabled = !visibleArchive.length;
+    $('#ar-all').textContent = n && n===visibleArchive.length ? '取消全選' : '全選結果';
+    for (const id of ['move','export','remove']) $('#ar-'+id).disabled = !n;
+  }
+  results.onchange = e=>{ if(e.target.matches('[data-index]')) syncSelection(); };
+  $('#ar-all').onclick = ()=>{
+    const all = checkedItems().length !== visibleArchive.length;
+    results.querySelectorAll('input[data-index]').forEach(box=>box.checked=all);
+    syncSelection();
+  };
+  function archiveBatch(action) {
+    const selected = checkedItems();
+    if (!selected.length) return;
+    if (results.querySelector('form')) {
+      $('#ar-status').textContent='請先儲存或取消正在編輯的項目。';
+      return;
+    }
+    let dest;
+    if (action==='move') {
+      dest = window.prompt('移動 '+selected.length+' 項至資料夾（最多 60 字，留空移出資料夾）');
+      if (dest===null) return;
+      if (dest.trim().length>60) { $('#ar-status').textContent='資料夾名稱過長'; return; }
+    }
+    if (action==='remove' && !window.confirm('永久刪除選取的 '+selected.length+' 項珍藏及備註？無法復原，原始聊天不受影響。')) return;
+    if (action==='export' && !window.confirm('匯出 '+selected.length+' 項至未加密的 JSON 檔？檔案包含私人訊息、語音文字與備註，圖片僅含相簿編號。')) return;
+    const result = F.batch(selected, action, dest);
+    if (!result) {
+      $('#ar-status').textContent='資料已變更或無法儲存，請重新開啟資料館再試。';
+      return;
+    }
+    if (action==='export') {
+      const link=document.createElement('a');
+      link.download='warmth-archive-'+Date.now()+'.json';
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+      return;
+    }
+    listArchive();
+    $('#ar-status').textContent=(action==='remove'?'已刪除':'已移動')+selected.length+' 項';
+  }
+  for (const action of ['move','export','remove']) $('#ar-'+action).onclick=()=>archiveBatch(action);
+  function archiveDay(item) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(item.date)) return item.date;
+    const d = new Date(+item.at || +item.savedAt || NaN);
+    if (!Number.isFinite(d.getTime())) return '';
+    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  }
+  function layoutArchive(view) {
+    results.dataset.view = view;
+    for (const b of $('#ar-views').children) b.setAttribute('aria-pressed',String(b.dataset.view===view));
+    results.querySelectorAll('h3').forEach(h=>h.remove());
+    // 只移動現有節點，保留勾選、未儲存的備註與原始資料索引。
+    const rows = Array.from(results.querySelectorAll('article'), node=>{
+      const index = Number(node.querySelector('[data-index]').dataset.index);
+      return {node,index,day:archiveDay(visibleArchive[index])};
+    });
+    rows.sort((a,b)=>view==='timeline' ? b.day.localeCompare(a.day) || a.index-b.index : a.index-b.index);
+    const fragment = document.createDocumentFragment();
+    let previous;
+    for (const {node,day} of rows) {
+      if (view==='timeline' && day!==previous) {
+        const heading = document.createElement('h3');
+        heading.textContent = day || '日期不詳';
+        fragment.append(heading);
+        previous = day;
+      }
+      fragment.append(node);
+    }
+    results.append(fragment);
+  }
+  $('#ar-views').onclick=e=>{
+    const button=e.target.closest('button[data-view]');
+    if (!button) return;
+    const view=button.dataset.view;
+    if ((view==='album') !== (results.dataset.view==='album')) {
+      if (results.querySelector('form')) { $('#ar-status').textContent='請先儲存或取消編輯。'; return; }
+      results.dataset.view=view;
+      listArchive();
+    } else layoutArchive(view);
+  };
+  let thumbVersion = 0;
+  const thumbURLs = new Set();
+  async function refreshThumbs() {
+    const version=++thumbVersion;
+    thumbURLs.forEach(url=>URL.revokeObjectURL(url));
+    thumbURLs.clear();
+    const slots=Array.from(results.querySelectorAll('.ar-photo'));
+    for (const slot of slots) slot.textContent='圖片暫時無法顯示';
+    if (!archive.open || document.hidden) return;
+    await Promise.all(slots.map(async slot=>{
+      try {
+        const blob=await window.WarmthAlbum.archiveThumb(slot.dataset.photo);
+        if (!blob || version!==thumbVersion || !slot.isConnected) return;
+        const img=new Image();
+        img.alt='珍藏相簿縮圖';
+        img.src=URL.createObjectURL(blob);
+        thumbURLs.add(img.src);
+        slot.replaceChildren(img);
+      } catch { /* 保持無法顯示提示 */ }
+    }));
+  }
+  window.addEventListener('storage',e=>{if(e.key==='warmth.album.changed') refreshThumbs();});
+  window.addEventListener('focus',refreshThumbs);
+  document.addEventListener('visibilitychange',refreshThumbs);
+  window.WarmthAlbum?.on(key=>{if(key==='photos') refreshThumbs();});
+  function listArchive() {
+    const items = F.list(), current = folder.value;
+    const names = [...new Set(items.map(x=>x.folder).filter(Boolean))].sort();
+    folder.replaceChildren(new Option('全部資料夾',''),...names.map(n=>new Option(n,n)));
+    if (names.includes(current)) folder.value = current;
+    const q = search.value.trim().toLowerCase();
+    const shown = items.filter(x=>(results.dataset.view!=='album' || x.kind==='image') && (!folder.value || x.folder===folder.value) &&
+      [archiveKind(x),x.text,x.charName,x.folder,x.note,archiveDay(x),when(x.at || x.savedAt),...(x.tags||[])].some(v=>String(v||'').toLowerCase().includes(q)));
+    $('#ar-count').textContent = shown.length+' / '+items.length+' 項珍藏';
+    visibleArchive = shown;
+    results.innerHTML = shown.map((x,i)=>'<article data-id="'+esc(x.id)+'"><div class="ar-row"><input type="checkbox" data-index="'+i+'" aria-label="選取第 '+(i+1)+' 項"><strong>'+
+      (x.kind==='character'?'':esc(x.charName || '聊天')+' · ')+esc(archiveKind(x))+'</strong><button type="button">整理</button></div><small>'+
+      esc(x.at || x.savedAt ? when(x.at || x.savedAt) : '日期不詳')+'</small>'+(x.kind==='gift' && EventGifts.get(x.resourceId)?EventGifts.display(x.resourceId):x.kind==='image'?'<div class="ar-photo" data-photo="'+esc(x.photoId)+'"></div>':'<p>'+esc(x.text)+'</p>')+'<p class="ar-meta">'+esc([x.sourceDeleted?'原訊息已刪除 · 私人快照':'',x.folder,x.date,...(x.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · '))+
+      '</p><p>'+esc(x.note)+'</p>'+(window.WarmthArchiveCard?.eligible(x)?'<button data-scene>製作紀念卡</button>':'')+(['forum','moment'].includes(x.kind)?'<button data-source>查看原文</button><p class="ar-source" role="status"></p>':'')+'</article>').join('') || '<p>沒有符合的珍藏。</p>';
+    layoutArchive(results.dataset.view || 'list');
+    refreshThumbs();
+    syncSelection();
+  }
+  $('#ar-open').onclick=()=>{stopV();archive.showModal();window.archiveReminder();listArchive();search.focus();};
+  $('#events').addEventListener('close',()=>{
+    if (archive.open && !results.querySelector('form') && $('#events').dataset.collected) listArchive();
+    delete $('#events').dataset.collected;
+  });
+  $('#ar-close').onclick=()=>archive.close();
+  archive.onclose=()=>{window.archiveReminder();visibleArchive=[];results.replaceChildren();refreshThumbs();render(true);};
+  search.oninput=folder.onchange=listArchive;
+  async function sourceText(x) {
+    if (x.kind==='moment') {
+      const data=JSON.parse(localStorage.getItem('warmth.moments') || '{}');
+      const p=data.posts?.find(p=>String(p.id)===x.resourceId && p.at===x.originAt);
+      if (!p || p.removing || p.folded || p.t==='story' || data.muted?.[p.by] ||
+          p.vis || (p.visK && p.visK!=='all') || p.hide?.length ||
+          (p.by==='me' && (p.vis!==0 || !Array.isArray(p.hide)))) return '';
+      return p.text;
+    }
+    if (x.kind==='forum') {
+      const p=(await window.WarmthForum.get(x.resourceId))?.post;
+      if (!p || String(p.id)!==x.resourceId || p.status!=='visible' ||
+        JSON.parse(localStorage.getItem('warmth.forum.hidden')||'{}')[p.id] ||
+        JSON.parse(localStorage.getItem('warmth.forum.blocked')||'{}')[p.author_tag]) return '';
+      return [p.title,p.body].filter(Boolean).join('\n');
+    }
+  }
+  function clearSources() {
+    results.querySelectorAll('.ar-source').forEach(el=>{el.textContent='';});
+  }
+  window.addEventListener('storage',event=>{
+    clearSources();
+    if (event.key!==F.KEY) return;
+    const current=F.list();
+    if (visibleArchive.some(x=>!current.some(y=>y.id===x.id && y.sourceDeleted===x.sourceDeleted))) {
+      document.getElementById('ar-card')?.close();
+      if (archive.open) listArchive();
+    }
+    stopV();
+    if (open && !current.some(x=>(x.charId || x.charName || '?')===open)) open='';
+    render(true);
+  });
+  document.addEventListener('visibilitychange',clearSources);
+  results.onclick=async e=>{
+    if (e.target.matches('[data-scene]')) {
+      const id=e.target.closest('article').dataset.id;
+      const item=F.list().find(x=>x.id===id);
+      if (!window.WarmthArchiveCard.eligible(item)) return listArchive();
+      return window.WarmthArchiveCard.preview(item);
+    }
+    if (e.target.matches('[data-source]')) {
+      const el=e.target.nextElementSibling;
+      if (el.textContent) { el.textContent=''; return; }
+      const x=visibleArchive[Number(e.target.closest('article').querySelector('[data-index]').dataset.index)];
+      el.textContent='正在確認可見範圍…';
+      const text=await sourceText(x).catch(()=>'');
+      if (el.isConnected && el.textContent && !document.hidden) el.textContent=text || '目前無法查看原文';
+      return;
+    }
+    if (!e.target.matches('article > .ar-row button')) return;
+    const row=e.target.closest('article'), x=F.list().find(item=>item.id===row.dataset.id);
+    if (!x) return listArchive();
+    const form=document.createElement('form');
+    form.innerHTML='<label>資料夾<input name="folder" maxlength="60"></label><label>標籤（逗號分隔）<input name="tags" maxlength="300"></label>'+
+      '<label>自訂日期<input name="date" type="date"></label><label>備註<textarea name="note" maxlength="300"></textarea></label>'+
+      '<div class="ar-row"><button type="button">取消</button><button type="submit">儲存</button></div><output role="alert"></output>';
+    for(const key of ['folder','date','note']) form.elements[key].value=x[key]||'';
+    if (x.messageId && !x.sourceDeleted) {
+      const policy=document.createElement('label');
+      policy.innerHTML='原訊息刪除時<select name="onDelete"><option value="keep">保留私人快照</option><option value="remove">同步刪除這筆珍藏與備註</option></select>';
+      policy.querySelector('select').value=x.onDelete || 'keep';
+      form.prepend(policy);
+    }
+    form.elements.tags.value=(x.tags||[]).join('，');
+    form.querySelector('button').onclick=()=>{form.remove();e.target.hidden=false;};
+    form.onsubmit=ev=>{
+      ev.preventDefault();
+      if (form.elements.onDelete?.value==='remove' && x.onDelete!=='remove' &&
+          !window.confirm('日後刪除原訊息或回溯至更早進度，將同步刪除這筆珍藏與備註，無法復原。確定套用？')) return;
+      if (F.organize(x.id,Object.fromEntries(new FormData(form)))) listArchive();
+      else form.querySelector('output').textContent='無法儲存，請確認日期、剩餘空間及收藏是否仍存在。';
+    };
+    e.target.hidden=true;
+    row.append(form);
+    form.elements.folder.focus();
+  };
   function roman(n) {
     var m = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']], s = '';
     for (var i = 0; i < m.length; i++) while (n >= m[i][0]) { s += m[i][1]; n -= m[i][0]; }
@@ -533,6 +903,7 @@
   }
 
   function render(keep) {
+    if (document.body.classList.contains('archive-locked')) return;
     $('#fv-back').setAttribute('aria-label', T('common.back', '返回'));
     document.title = T('fav.title', '收藏夾');
     var clr = $('#fv-clear'), stat = $('#fv-stat'), rule = $('#fv-rule'), emp = $('#fv-empty'), hint = $('#fx-hint');
@@ -639,7 +1010,21 @@
 
   document.addEventListener('warmth:favorites', function () { if (!editing && !busy) render(true); });
   document.addEventListener('warmth:lang', function () { $('#dk-pos').removeAttribute('data-t'); render(true); });
-  render();
+  window.installArchiveLock(()=>{
+    stopV();
+    $('#ar-card')?.close();
+    $('#events').close();
+    archive.close();
+    visibleArchive=[];
+    search.value='';
+    folder.replaceChildren();
+    results.replaceChildren();
+    refreshThumbs();
+    open=editing=month=sig='';
+    dg=dg2=null;
+    ring.replaceChildren();
+    rig.replaceChildren();
+  },()=>render());
   setTimeout(function () { setOpen(true); }, still ? 0 : 450);   // 進來自己打開一次
 })();
 </script>

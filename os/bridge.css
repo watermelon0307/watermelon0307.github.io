@@ -54,3 +54,77 @@ html.wos-flex .wos-fit {
 .wos-fit ::-webkit-scrollbar { width: 0; height: 0; background: transparent; }
 .wos-fit input, .wos-fit textarea, .wos-fit select, .wos-fit button { font-family: inherit; }
 .wos-fit :focus-visible { outline: 2px solid var(--wk-acc, #557DA6); outline-offset: 2px; }
+
+/* 多人劇照以檔名標記取景方向，保留原始圖片。 */
+img[src$="/avatars/aot-reiner.jpg"],
+img[src*="/avatars/"]:is([src$="-left.webp"], [src$="-left.jpg"], [src$="-left.png"]) { object-position: left center; }
+img[src*="/avatars/"]:is([src$="-right.webp"], [src$="-right.jpg"], [src$="-right.png"]) { object-position: right center; }
+img[src$="/avatars/mdzs-wuxian.jpg"] { object-position: 28% center; }
+img[src$="/avatars/mdzs-xichen.jpg"] { object-position: 74% center; }
+img[src$="/avatars/mdzs-huaisang.jpg"] { object-position: 36% center; }
+img[src$="/avatars/mdzs-songlan.png"] { object-position: 78% center; }
+img[src$="/avatars/tgcf-xielian.jpg"] { object-position: 65% center; }
+img[src$="/avatars/tgcf-qingxuan.jpg"] { object-position: 34% center; }
+img[src$="/avatars/tgcf-fengxin.jpg"] { object-position: 17% center; }
+img[src$="/avatars/tgcf-muqing.jpg"] { object-position: 39% center; }
+img[src$="/avatars/svsss-qingqiu.jpg"] { object-position: 40% center; }
+img[src$="/avatars/svsss-qingge.jpg"] { object-position: 34% center; }
+img[src$="/avatars/aotu-grey.jpg"] { object-position: 85% center; }
+img[src$="/avatars/aotu-godrose.jpg"] { object-position: 86% center; }
+img[src$="/avatars/aotu-palos.jpg"] { object-position: 98% center; }
+img[src$="/avatars/aotu-pelley.jpg"] { object-position: 76% center; }
+img[src$="/avatars/aotu-anmicius.jpg"] { object-position: 77% center; }
+img[src$="/avatars/aotu-lemon.jpg"] { object-position: 82% center; }
+img[src$="/avatars/yiren-baobao.jpg"] { object-position: 68% center; }
+img[src$="/avatars/yiren-wangye.jpg"] { object-position: 64% center; }
+img[src$="/avatars/lxh-hei.jpg"] { object-position: 57% center; }
+img[src$="/avatars/lxh-wuxian.jpg"] { object-position: 45% center; }
+img[src$="/avatars/lxh-fengxi.jpg"] { object-position: 75% center; }
+img[src$="/avatars/lxh-luozhu.jpg"] { object-position: 61% center; }
+/* 直式封面依人物眼睛所在位置微調，讓橫幅劇照中的五官留在畫面內。 */
+.hb-dcov img.fg[src$="/avatars/dn-light.jpg"] { object-position: 26% center; }
+.hb-dcov img.fg[src$="/avatars/kami-nanami.webp"] { object-position: 72% center; }
+.hb-dcov img.fg:is([src$="/avatars/dr-junko.jpg"], [src$="/avatars/dr-kyoko.jpg"], [src$="/avatars/dr-makoto.jpg"]) { object-position: 66% center; }
+img[src$="/avatars/sseven-thirteen.jpg"] { object-position: 72% center; }
+img[src$="/avatars/sseven-dabo.jpg"] { object-position: 88% center; }
+img[src$="/avatars/sseven-redtooth.jpg"] { object-position: 26% center; }
+img[src$="/avatars/sseven-greenphoenix.jpg"] { object-position: 67% center; }
+img[src$="/avatars/foxmatch-bai.jpg"] { object-position: 21% center; }
+img[src$="/avatars/foxmatch-susu.jpg"] { object-position: 19% center; }
+img[src$="/avatars/foxmatch-yaya.jpg"] { object-position: 52% center; }
+img[src$="/avatars/foxmatch-honghong.jpg"] { object-position: 36% center; }
+img[src$="/avatars/foxmatch-dongfang.jpg"] { object-position: 90% center; }
+img[src$="/avatars/foxmatch-fugui.jpg"] { object-position: 13% center; }
+img[src$="/avatars/kavatar-yexiu.jpg"] { object-position: 19% center; }
+img[src$="/avatars/kavatar-shaotian.jpg"] { object-position: 50% center; }
+img[src$="/avatars/kavatar-wenzhou.jpg"] { object-position: 19% center; }
+img[src$="/avatars/biao-daoma.jpg"] { object-position: 56% center; }
+img[src$="/avatars/biao-ayuya.jpg"] { object-position: 47% center; }
+img[src$="/avatars/biao-shilang.jpg"] { object-position: 31% center; }
+img[src$="/avatars/herox-nice.jpg"] { object-position: 75% center; }
+img[src$="/avatars/herox-soul.jpg"] { object-position: 55% center; }
+img[src$="/avatars/herox-cyan.jpg"] { object-position: 28% center; }
+img[src$="/avatars/herox-queen.jpg"] { object-position: 28% center; }
+img[src$="/avatars/herox-loli.jpg"] { object-position: 64% center; }
+img[src$="/avatars/herox-ahu.jpg"] { object-position: 45% center; }
+img[src$="/avatars/feiren-jiuyue.jpg"] { object-position: 44% center; }
+img[src$="/avatars/feiren-aolie.jpg"] { object-position: 1% center; }
+img[src$="/avatars/feiren-nezha.jpg"] { object-position: 47% center; }
+img[src$="/avatars/wansheng-neil.jpg"] { object-position: 48% center; }
+img[src$="/avatars/wansheng-lynn.jpg"] { object-position: 57% center; }
+img[src$="/avatars/wansheng-ira.jpg"] { object-position: 44% center; }
+img[src$="/avatars/wansheng-lily.jpg"] { object-position: 52% center; }
+img[src$="/avatars/wansheng-damao.jpg"] { object-position: 52% center; }
+img[src$="/avatars/wansheng-abu.jpg"] { object-position: 54% center; }
+img[src$="/avatars/youshou-tianlu.jpg"] { object-position: 20% center; }
+img[src$="/avatars/youshou-bixie.jpg"] { object-position: 5% center; }
+img[src$="/avatars/youshou-sibuxiang.jpg"] { object-position: 49% center; }
+img[src$="/avatars/youshou-tuye.jpg"] { object-position: 24% center; }
+img[src$="/avatars/baiyao-taoyao.webp"] { object-position: 49% center; }
+img[src$="/avatars/baiyao-moya.webp"] { object-position: 46% center; }
+img[src$="/avatars/baiyao-liu.webp"] { object-position: 46% center; }
+img[src$="/avatars/dali-libing.png"] { object-position: 54% center; }
+img[src$="/avatars/dali-chenshi.png"] { object-position: 52% center; }
+img[src$="/avatars/dali-qiushenji.png"] { object-position: 43% center; }
+img[src$="/avatars/dali-cuibei.png"] { object-position: 24% center; }
+img[src$="/avatars/dali-alibaba.png"] { object-position: 12% center; }

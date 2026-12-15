@@ -141,9 +141,7 @@
   function preview(g) { return g.preview || '還沒有訊息'; }
   function when(ts) {
     if (!ts) return '';
-    var d = new Date(ts), n = new Date();
-    if (d.toDateString() === n.toDateString()) return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
-    return (d.getMonth() + 1) + '/' + d.getDate();
+    return WarmthI18n.chatDate(ts, 'list');
   }
   function listHtml() {
     var h = bar('群聊', backBtn('聊天', 'exit'), '<button type="button" class="g-pill g-new" data-g="new" aria-label="發起群聊">' + ico(I.plus) + '發起</button>');
@@ -253,8 +251,8 @@
   }
 
   // ---------- 聊天室 ----------
-  function dayLabel(ts) { var d = new Date(ts), n = new Date(); if (d.toDateString() === n.toDateString()) return '今天'; var y = new Date(n.getTime() - 864e5); if (d.toDateString() === y.toDateString()) return '昨天'; return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
-  function hm(ts) { var d = new Date(ts); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function dayLabel(ts) { return WarmthI18n.chatDate(ts, 'day'); }
+  function hm(ts) { return WarmthI18n.chatDate(ts, 'time'); }
   var NLTAG = { ko: 'ko', ja: 'ja', en: 'en', yue: 'yue', fr: 'fr', es: 'es' };
   function nlTag(c) { var v = c && c.data && c.data.nativeLang, k = v && (typeof v === 'string' ? v : v.code); return NLTAG[k] || ''; }
   function subsHidden(id) { try { var o = JSON.parse(localStorage.getItem('warmth.subs.hide') || '{}'); return !!(o && o[id]); } catch (e) { return false; } }
@@ -458,7 +456,21 @@
     var id = S.conv.id, typed = typeof textOverride !== 'string';
     var t = typeof textOverride === 'string' ? textOverride : (ta ? ta.value.trim() : '');
     if (!t) return;
+    const command = typed && window.ywChatCommand?.(t, {
+      search: q => openSearch(q),
+      scene: text => window.ywSceneEditor(id, text, () => active(id), value => {
+        const box = $('#gdraft');
+        if (box && box.value.trim() === t) { box.value=''; S.draft=''; drafts.set(id, ''); autosize(box); }
+        S.conv.settings = Object.assign({}, S.conv.settings, {fictionScene:value});
+        toast(value ? '已套用虛構場景' : '已清除虛構場景');
+      }),
+      memory: () => !!window.GR?.onClick?.('mem'),
+      worldbook: () => window.ywWorldBooks(S.conv.members || [], () => active(id)),
+      model: () => W.go('AI.html')
+    }, toast);
+    if (command === 'keep') return;
     if (ta && typed) { ta.value = ''; S.draft = ''; drafts.set(id, ''); autosize(ta); }
+    if (command) return;
     var body = { text: t };
     if (S.reply && S.reply.id && /^m_/.test(S.reply.id)) body.quoteId = S.reply.id;
     var local = { id: 'local_' + Date.now(), sender: 'user', kind: 'text', content: t, meta: S.reply ? { quote: { text: S.reply.text } } : {}, createdAt: Date.now(), local: true };
@@ -487,6 +499,29 @@
       repaintMsgs();
     });
   }
+  window.ywDraftImage?.('gdraft', function (file) {
+    if (file.size > 5 * 1024 * 1024) return toast('請選 5MB 以內的圖片');
+    if (!S.conv) return;
+    const id = S.conv.id;
+    const panel = sheet(sheetHead('傳照片給 ' + S.conv.title, '送出後也會加入群組相簿') +
+      '<div class="g-sbody"><img alt="照片預覽" style="display:block;width:100%;height:35vh;object-fit:contain;margin-bottom:16px">' +
+      '<button type="button" class="g-btn p g-wide" data-sx="confirm-photo" disabled>傳送照片</button></div>',
+      '預覽群組照片', function (action) {
+        if (action !== 'confirm-photo') return;
+        closeSheet();
+        if (!active(id)) return toast('群組已切換，照片未送出');
+        sendImage(file);
+      });
+    const img = panel.querySelector('img');
+    const sendButton = panel.querySelector('[data-sx="confirm-photo"]');
+    const url = URL.createObjectURL(file);
+    img.onload = () => { URL.revokeObjectURL(url); sendButton.disabled = false; };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      if (img.isConnected) img.replaceWith('這張照片無法預覽，請換一張');
+    };
+    img.src = url;
+  }, toast);
   function sendImage(file) {
     // 固定按送出時的群組。上傳、訊息和相簿寫入都可能在切換群組之後才完成。
     var target = S.conv;
@@ -578,7 +613,7 @@
     if (k === 'copy') { closeSheet(); copy(txt); return; }
     if (k === 'fav') {
       closeSheet();
-      loadFav().then(function (F) { var ok = F && F.add({ text: txt, from: m.sender === 'user' ? 'me' : 'char', charId: m.sender === 'user' ? '' : m.sender, charName: m.sender === 'user' ? '' : realName(m.sender) + '（' + (S.conv.title || '群組') + '）', at: m.createdAt }); toast(ok ? '已收藏，在「收藏夾」可以看到' : F ? '這則已經收藏過了' : '收藏夾還沒載入'); });
+      loadFav().then(function (F) { var ok = F && F.add({ messageId:m.id, text: txt, from: m.sender === 'user' ? 'me' : 'char', charId: m.sender === 'user' ? '' : m.sender, charName: m.sender === 'user' ? '' : realName(m.sender) + '（' + (S.conv.title || '群組') + '）', at: m.createdAt }); toast(ok ? '已收藏，在「收藏夾」可以看到' : F ? F.lastError || '這則已經收藏過了' : '收藏夾還沒載入'); });
       return;
     }
     if (k === 'pin') {
@@ -635,17 +670,32 @@
   var TL = [['zh-Hant', '繁體中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文']];
   function translate(txt) {
     var src = /[぀-ヿ]/.test(txt) ? 'ja' : /[가-힯]/.test(txt) ? 'ko' : /[一-鿿]/.test(txt) ? 'zh' : 'en', def = src === 'zh' ? 'en' : 'zh-Hant', result = '';
+    var sequence = 0, targetReading;
+    def = window.WarmthLanguages?.get('target') || def;
     var go = function (to) {
       var box = $('.g-trres'); if (!box) return;
       $$('[data-sx="to"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === to)); });
+      targetReading?.remove();
+      var request = ++sequence;
+      result = '';
+      var name = (TL.find(function (l) { return l[0] === to; }) || TL[0])[1];
+      box.lang = to;
+      box.previousElementSibling.textContent = '譯文 · ' + name;
       if (S.mock) { box.innerHTML = '<span class="g-hint">翻譯要用 AI。到「設定 → AI 服務」設好就能翻譯。</span>'; return; }
       box.innerHTML = '<span class="g-hint">翻譯中…</span>';
-      var name = (TL.filter(function (l) { return l[0] === to; })[0] || TL[0])[1];
-      api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣與表情符號。只輸出譯文。', prompt: txt.slice(0, 2000), maxTokens: 900 } }).then(function (r) { result = String(r && r.text || '').trim(); var bx = $('.g-trres'); if (bx) bx.textContent = result || '（沒有翻出來）'; }, function (e) { var bx = $('.g-trres'); if (bx) bx.textContent = '翻譯失敗：' + e.message; });
+      api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣與表情符號。只輸出譯文。', prompt: Array.from(txt).slice(0, 2000).join(''), maxTokens: 900 } }).then(function (r) {
+        if (request !== sequence || box !== $('.g-trres')) return;
+        result = String(r && r.text || '').trim();
+        box.textContent = result || '（沒有翻出來）';
+        if (to === 'ja' && result) targetReading = window.WarmthReading?.(box,result);
+      }, function (e) {
+        if (request === sequence && box === $('.g-trres')) box.textContent = '翻譯失敗：' + e.message;
+      });
     };
-    sheet(sheetHead('翻譯') + '<div class="g-sbody"><p class="g-src">' + esc(txt.slice(0, 300)) + '</p><div class="g-chips">' + TL.map(function (l) { return '<button type="button" class="g-chip" data-sx="to" data-v="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '</div><div class="g-trres"></div><div class="g-row2"><button type="button" class="g-btn" data-sx="close">關閉</button><button type="button" class="g-btn p" data-sx="cp">複製譯文</button></div></div>', '翻譯', function (k, b) {
+    sheet(sheetHead('翻譯') + '<div class="g-sbody"><b>原文</b>' + (Array.from(txt).length > 2000 ? '（AI 僅翻譯前 2000 字）' : '') + '<p class="g-src" style="max-height:22vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere" tabindex="0" dir="auto">' + esc(txt) + '</p><div class="g-chips">' + TL.map(function (l) { return '<button type="button" class="g-chip" data-sx="to" data-v="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '</div><b data-tr-label>譯文</b><div class="g-trres" aria-live="polite" dir="auto"></div><div class="g-row2"><button type="button" class="g-btn" data-sx="close">關閉</button><button type="button" class="g-btn p" data-sx="cp">複製譯文</button></div></div>', '翻譯', function (k, b) {
       if (k === 'to') go(b.getAttribute('data-v')); else if (k === 'cp') { if (result) copy(result); else toast('還沒有譯文'); }
     });
+    window.WarmthReading?.($('.g-src'),txt);
     go(def);
   }
   // 搜尋（這個群）
@@ -655,7 +705,7 @@
       if (k === 'go') doSearch();
       else if (k === 'hit') { closeSheet(); var id = b.getAttribute('data-id'), el = document.querySelector('.g-msg[data-mid="' + id + '"]'); if (el) { if (STK) STK.release(); el.scrollIntoView({ block: 'center', behavior: REDUCE ? 'auto' : 'smooth' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1600); } else toast('這則在比較早的紀錄裡'); }
     });
-    var inp = $('[data-in="sq"]'); if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
+    var inp = $('[data-in="sq"]'); if (inp) WarmthSearch.bind(inp, doSearch);
     if (q0) doSearch();
   }
   function doSearch() {
@@ -663,13 +713,13 @@
     if (!g || !box) return;
     if (!q && !d) { box.innerHTML = '<p class="g-hint">輸入關鍵字或選日期</p>'; return; }
     box.innerHTML = '<p class="g-hint">搜尋中…</p>';
-    var p = d ? api('/api/conversations/' + encodeURIComponent(g.id) + '/messages?limit=100&before=' + (new Date(d + 'T00:00:00').getTime() + 864e5)).then(function (rows) { var s0 = new Date(d + 'T00:00:00').getTime(); return (rows || []).filter(function (m) { return m.createdAt >= s0 && (m.kind === 'text' || m.kind === 'voice') && (!q || String(m.content).indexOf(q) >= 0); }).map(function (m) { return { id: m.id, sender: m.sender, text: m.content, createdAt: m.createdAt }; }); })
+    var p = d ? api('/api/conversations/' + encodeURIComponent(g.id) + '/messages?limit=100&before=' + (new Date(d + 'T00:00:00').getTime() + 864e5)).then(function (rows) { var s0 = new Date(d + 'T00:00:00').getTime(); return (rows || []).filter(function (m) { return m.createdAt >= s0 && (m.kind === 'text' || m.kind === 'voice') && (!q || WarmthSearch.fold(m.content).includes(WarmthSearch.fold(q))); }).map(function (m) { return { id: m.id, sender: m.sender, text: m.content, createdAt: m.createdAt }; }); })
       : api('/api/conversations/' + encodeURIComponent(g.id) + '/search?q=' + encodeURIComponent(q));
     p.then(function (r) {
       var arr = (Array.isArray(r) ? r : []).slice(0, 60);
       if (!arr.length) { box.innerHTML = '<p class="g-hint">沒有找到' + (q ? '「' + esc(q) + '」' : '') + '</p>'; return; }
-      box.innerHTML = '<p class="g-hint">找到 ' + arr.length + ' 則</p>' + arr.map(function (m) {
-        var t = esc(m.text || m.content || ''); if (q) t = t.split(esc(q)).join('<mark>' + esc(q) + '</mark>');
+      box.innerHTML = '<p class="g-hint">' + WarmthI18n.searchCount(arr.length) + '</p>' + arr.map(function (m) {
+        var t = WarmthSearch.mark(m.text || m.content, q, esc);
         return '<button type="button" class="g-hit" data-sx="hit" data-id="' + esc(m.id) + '"><span><b>' + esc(m.sender === 'user' ? '你' : nameOf(m.sender)) + '</b><em>' + esc(dayLabel(m.createdAt) + ' ' + hm(m.createdAt)) + '</em></span><p>' + t + '</p></button>';
       }).join('');
     }, function (e) { box.innerHTML = '<p class="g-hint">搜尋失敗：' + esc(e.message) + '</p>'; });
@@ -798,7 +848,7 @@
   });
   document.addEventListener('keydown', function (e) {
     var t = e.target;
-    if (t.id === 'gdraft' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); return; }
+    if (t.id === 'gdraft' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); return; }
     if (t.matches && t.matches('[data-in="c-tagnew"]') && e.key === 'Enter' && cd) { e.preventDefault(); var v = t.value.trim().replace(/^#/, ''); if (v && cd.tags.indexOf(v) < 0 && cd.tags.length < 8) { readDraft(); cd.tags.push(v); rerenderKeep(); } return; }
     if (e.key === 'Escape' && !$('#gsheet').hidden) closeSheet();
   });

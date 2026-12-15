@@ -74,7 +74,7 @@ function assertNoExecutableValues(value, path = '$') {
   }
 }
 export async function exportThemeJSON(document) { const visual = visualDocument(document), report = validateDocument(visual); if (!report.valid) throw new Error('主題驗證失敗，無法匯出'); const bytes = encoder.encode(stableStringify(visual)); return { bytes, hash: await hashBytes(bytes), document: visual }; }
-export async function exportWarmthTheme(document, { assets = {}, license = 'User theme; no third-party assets declared', minAppVersion = '1.0.0' } = {}) {
+export async function exportWarmthTheme(document, { assets = {}, license = 'User theme; no third-party assets declared', minAppVersion = '1.0.0', notices } = {}) {
   const exported = await exportThemeJSON(document), entries = [], assetManifest = [];
   for (const [name, value] of Object.entries(assets)) {
     safeEntryName(name); const data = value instanceof Uint8Array ? value : new Uint8Array(value); if (data.length > PACKAGE_LIMITS.entryBytes) throw new Error('素材過大');
@@ -82,8 +82,14 @@ export async function exportWarmthTheme(document, { assets = {}, license = 'User
     entries.push({ name, data }); assetManifest.push({ path: name, hash, length: data.length });
   }
   const manifest = { schemaVersion: SCHEMA_VERSION, themeId: document.id, version: document.version, minAppVersion, license, hashes: { 'theme.json': exported.hash }, assets: assetManifest };
-  entries.push({ name: 'theme.json', data: exported.bytes }, { name: 'manifest.json', data: encoder.encode(JSON.stringify(manifest, null, 2)) }, { name: 'licenses/NOTICE.txt', data: encoder.encode(license) });
-  return { bytes: createZip(entries), manifest, document: exported.document };
+  entries.push({ name: 'theme.json', data: exported.bytes }, { name: 'manifest.json', data: encoder.encode(JSON.stringify(manifest, null, 2)) });
+  for (const [name, data] of Object.entries(notices ?? { 'licenses/NOTICE.txt': encoder.encode(license) })) {
+    if (!/^licenses\/[\w.-]+\.txt$/i.test(name)) throw new Error('授權檔案路徑無效');
+    entries.push({ name, data });
+  }
+  const bytes = createZip(entries);
+  if (bytes.length > PACKAGE_LIMITS.compressedBytes) throw new Error('封裝超過 8 MiB 上限');
+  return { bytes, manifest, document: exported.document };
 }
 export async function inspectWarmthTheme(bytes, { themes = null } = {}) {
   const entries = readZip(bytes); for (const name of entries.keys()) if (!['theme.json', 'manifest.json'].includes(name) && !/^assets\/[\w.-]+\.(png|jpe?g|webp)$/i.test(name) && !/^licenses\/[\w.-]+\.txt$/i.test(name)) throw new Error(`未知封裝 entry：${name}`);
@@ -93,15 +99,25 @@ export async function inspectWarmthTheme(bytes, { themes = null } = {}) {
   const themeHash = await hashBytes(entries.get('theme.json')); if (manifest.hashes?.['theme.json'] !== themeHash) throw new Error('theme.json SHA-256 不符');
   if (manifest.themeId !== document.id) throw new Error('manifest 與主題 ID 不符');
   const visual = visualDocument(document); assertNoExecutableValues(visual);
-  for (const asset of manifest.assets || []) { const data = entries.get(asset.path); if (!data || data.length !== asset.length || await hashBytes(data) !== asset.hash) throw new Error(`素材 hash 或長度不符：${asset.path}`); }
+  const assets = Object.fromEntries([...entries].filter(([name]) => name.startsWith('assets/')));
+  const declared = new Set();
+  if (manifest.assets != null && !Array.isArray(manifest.assets)) throw new Error('素材清單格式無效');
+  for (const asset of manifest.assets || []) {
+    const data = assets[asset?.path];
+    if (!(data instanceof Uint8Array) || declared.has(asset.path) || data.length !== asset.length || await hashBytes(data) !== asset.hash) throw new Error(`素材清單、hash 或長度不符：${asset?.path}`);
+    declared.add(asset.path);
+  }
+  if (declared.size !== Object.keys(assets).length) throw new Error('封裝含未列入清單的素材');
+  const notices = Object.fromEntries([...entries].filter(([name]) => name.startsWith('licenses/')));
   const report = validateDocument(visual, { themes }); if (!report.valid) { const error = new Error('主題 schema 驗證失敗'); error.diagnostics = report.diagnostics; throw error; }
-  return { document: visual, manifest, diagnostics: report.diagnostics, assets: Object.fromEntries([...entries].filter(([name]) => name.startsWith('assets/'))) };
+  return { document: visual, manifest, diagnostics: report.diagnostics, assets, notices };
 }
 export async function importWarmthTheme(repository, bytes, { confirmed = false, conflict = 'error', themes = null } = {}) {
   const inspected = await inspectWarmthTheme(bytes, { themes }); if (!confirmed) return { ...inspected, committed: false };
   let document = inspected.document, previous = await repository.getDraft(document.id);
+  if (!['error', 'copy', 'update'].includes(conflict)) throw new Error('未知的匯入衝突處理方式');
   if (previous && conflict === 'error') throw new ThemeStorageError('CONFLICT', '主題 ID 已存在；請選擇建立副本或明確更新');
   if (previous && conflict === 'copy') { document = { ...document, id: `${document.id}-copy-${Date.now().toString(36)}`, name: `${document.name}（副本）`, revision: 1, updatedAt: new Date().toISOString() }; previous = null; }
   if (previous && conflict === 'update') document = { ...document, revision: previous.revision + 1, updatedAt: new Date().toISOString() };
-  const saved = await repository.saveDraft(document, { expectedRevision: previous?.revision ?? 0, source: 'import' }); return { ...inspected, document: saved, committed: true };
+  const saved = await repository.saveDraft(document, { expectedRevision: previous?.revision ?? 0, source: 'import', packageContents: inspected }); return { ...inspected, document: saved, committed: true };
 }

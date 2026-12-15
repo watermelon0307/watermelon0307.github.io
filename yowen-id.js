@@ -615,6 +615,7 @@
     unmount();
     if (lastAuthenticatedId === account.id) return;
     lastAuthenticatedId = account.id;
+    try { localStorage.removeItem(LS_INTENT); } catch { /* 儲存空間不可用 */ }
     document.dispatchEvent(new CustomEvent("yowen:authenticated", {
       detail: { id: account.id, login: account.login, nick: account.nick, via, mode: authMode },
     }));
@@ -646,14 +647,20 @@
       return { id: String(user.id), login, nick: String(user.user_metadata?.nick ?? user.user_metadata?.name ?? "").trim() || login.split("@")[0] };
     } catch { return null; }
   }
-  function markIntent() { try { localStorage.setItem(LS_INTENT, String(Date.now())); } catch { /* 略過 */ } }
+  function markIntent() {
+    const stamp = String(Date.now());
+    try { localStorage.setItem(LS_INTENT, stamp); } catch { /* 略過 */ }
+    return stamp;
+  }
   function recentIntent() { try { return Date.now() - Number(localStorage.getItem(LS_INTENT) || 0) < 60000; } catch { return false; } }
 
   async function logout() {
+    const original = cloudAccount;
     const previous = session();
     markIntent();
     if (supabase) {
       try { await (await cloudProvider()).logout(); } catch { /* 本機仍要登出 */ }
+      if (original !== cloudAccount) return;
     } else if (API_BASE) {
       try { await post("/logout", {}); } catch { /* 本機仍要登出 */ }
     }
@@ -666,8 +673,17 @@
   // 登出所有裝置：伺服器讓這個帳號所有的登入憑證失效（別台下次換憑證時就會出現「登入已過期」），這台也登出
   async function logoutAll() {
     if (!supabase) return logout();
-    markIntent();
-    await (await cloudProvider()).logoutAll();
+    const intent = markIntent();
+    const original = cloudAccount;
+    try {
+      await (await cloudProvider()).logoutAll();
+    } catch (error) {
+      try {
+        if (localStorage.getItem(LS_INTENT) === intent) localStorage.removeItem(LS_INTENT);
+      } catch { /* 儲存空間不可用 */ }
+      throw error;
+    }
+    if (original !== cloudAccount) return;
     const previous = session();
     setStatus({ expired: false, offline: "" });
     clearSession();
@@ -696,6 +712,7 @@
   const BANNER = {
     expired: ["登入已過期，雲端功能先暫停了；這台裝置上的資料都還在。", "登录已过期，云端功能先暂停了；这台设备上的数据都还在。", "ログインの有効期限が切れました。クラウド機能は一時停止中です（この端末のデータはそのままです）。", "로그인이 만료되어 클라우드 기능이 잠시 멈췄어요. 이 기기의 데이터는 그대로예요.", "Your sign-in expired, so cloud features are paused. Everything on this device is still here."],
     relogin: ["重新登入", "重新登录", "ログインし直す", "다시 로그인", "Sign in again"],
+    server: ["登入服務暫時無法使用，先使用本機資料，稍後會自動重試。", "登录服务暂时无法使用，先使用本机数据，稍后会自动重试。", "ログインサービスに接続できません。端末のデータを使用し、後で再試行します。", "로그인 서비스를 이용할 수 없어 기기 데이터를 사용하고 잠시 후 다시 시도합니다.", "Sign-in is temporarily unavailable. Using local data and retrying shortly."],
     network: ["目前離線：先用這台裝置上的資料，連上網路後雲端功能會自動恢復。", "目前离线：先用这台设备上的数据，连上网络后云端功能会自动恢复。", "オフラインです。この端末のデータで動いています。ネットにつながると自動で戻ります。", "오프라인이에요. 이 기기의 데이터로 쓰는 중이고, 인터넷에 연결되면 자동으로 돌아와요.", "You're offline. Using what's on this device; cloud features come back when you reconnect."],
     library: ["登入元件沒有載入完成：先用這台裝置上的資料。", "登录组件没有加载完成：先用这台设备上的数据。", "ログイン部品を読み込めませんでした。この端末のデータで動いています。", "로그인 구성 요소를 불러오지 못했어요. 이 기기의 데이터로 쓰는 중이에요.", "The sign-in component didn't load. Using what's on this device for now."],
     retry: ["重試", "重试", "再試行", "다시 시도", "Retry"],
@@ -753,7 +770,7 @@
     if (event === "INITIAL_SESSION" || (event === "SIGNED_IN" && G.busy)) return;
     if (event === "SIGNED_OUT") {
       const previous = session();
-      if (!previous && G.el) return; // 手動登出已完成，忽略隨後送達的重複事件。
+      if (!previous) return; // 登出事件可能比登入畫面更早送達。
       clearSession();
       emitLogout(previous);
       // 自己（或別的分頁）按了登出：回到登入。不是自己登出的（憑證被撤銷、換不到新的）：留在原地，上方提示重新登入
@@ -785,6 +802,8 @@
   function retryRestore(manual) {
     if (!supabase || !status.offline || retrying) return retrying || Promise.resolve();
     if (status.offline === "library") supabaseProviderPromise = null;
+    // 等待恢復期間可能已收到其他分頁的登入、登出或換證事件。
+    const original = cloudAccount;
     retrying = (async () => {
       try {
         if (!window.YowenSupabaseAuth) {   // 連 yowen-supabase.js 都沒載入：再載一次
@@ -797,11 +816,13 @@
         }
         const provider = await cloudProvider();
         const account = await provider.restore();
+        if (original !== cloudAccount || !status.offline) return;
         if (account && !account.offline) {
           const previous = readJson(LS_SESSION, null);
           setSession(account, previous?.id === account.id ? previous.via : "code");
           setStatus({ offline: "" });
           subscribeOnce(provider);
+          afterAuth(account, cloudAccount.via);
         } else if (!account) {
           // 這台存的登入已經失效（例如在別台按了「登出所有裝置」）
           const previous = session();
@@ -809,6 +830,7 @@
           setStatus({ offline: "", expired: true });
         } else if (manual) { bannerShut = ""; paintBanner(); }
       } catch (error) {
+        if (original !== cloudAccount || !status.offline) return;
         if (error?.kind === "session") { const previous = session(); clearSession(); emitLogout(previous); setStatus({ offline: "", expired: true }); }
       } finally { retrying = null; scheduleRetry(); }
     })();
@@ -827,7 +849,7 @@
         const previous = readJson(LS_SESSION, null);
         const via = previous?.id === account.id ? previous.via : "code";
         setSession(account, via);
-        if (account.offline) { setStatus({ offline: account.reason === "library" ? "library" : "network" }); scheduleRetry(); }
+        if (account.offline) { setStatus({ offline: ["server", "rate"].includes(account.reason) ? "server" : account.reason === "library" ? "library" : "network" }); scheduleRetry(); }
         afterAuth(account, via);
       } else {
         clearSession();
@@ -860,7 +882,7 @@
     forgetAccount,
     /** Supabase 登入介面（yowen-supabase.js 的 create() 結果）；不是 Supabase 模式時是 null */
     provider: () => (supabase ? cloudProvider() : Promise.resolve(null)),
-    /** { expired, offline: ''|'network'|'library', signedIn, mode } */
+    /** { expired, offline: ''|'network'|'library'|'server', signedIn, mode } */
     status: () => ({ ...status, signedIn: Boolean(session()), mode: authMode }),
     retry: () => retryRestore(true),
     session: () => ({ ...session() }),

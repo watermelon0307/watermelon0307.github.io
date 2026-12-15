@@ -10,7 +10,8 @@
      新訊息自動進索引 → 「餘溫記憶」MCP 的 memory.search 也用向量找到 → 刪訊息、刪記憶、清除時索引跟著刪 →
      換成 /embeddings 能用 → 重建後搜尋走「你的 AI」的向量。
    需要 Playwright（Chromium）。 */
-import { readFileSync, statSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { respondDialog } from '../check/respond-dialog.mjs';
+import { readdirSync, readFileSync, statSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -48,6 +49,9 @@ async function routes(ctx) {
       if (f !== ROOT && !f.startsWith(ROOT + sep)) return route.fulfill({ status: 403, body: '' });
       try { if (statSync(f).isDirectory()) f = join(f, 'index.html'); } catch (e) { /* 404 */ }
       let buf; try { buf = readFileSync(f); } catch (e) { return route.fulfill({ status: 404, body: '' }); }
+      if(process.env.JOBS_ONLY && u.pathname==='/index.app.js'){
+        buf=Buffer.from(buf.toString().replace('globalThis.YWVecMemApp = e.ctx,',()=> 'globalThis.testJobs = {scheduler:e.scheduler,enqueue:$t}; globalThis.YWVecMemApp = e.ctx,'));
+      }
       return route.fulfill({ status: 200, headers: { 'content-type': MIME[extname(f).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' }, body: buf });
     }
     if (u.host === MOCK) {
@@ -66,7 +70,8 @@ async function routes(ctx) {
       if (!/\/chat\/completions$/.test(u.pathname)) return route.fulfill({ status: 404, headers: cors, body: '{}' });
       const msgs = body.messages || [], sys = msgs.filter((m) => m.role === 'system').map((m) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n');
       const wantsJson = !!body.response_format || /JSON/.test(sys.slice(0, 400));
-      LLM.calls.push({ sys, json: wantsJson });
+      LLM.calls.push({ sys, groupMatches:/群組名稱：「讀書群」/.test(sys)
+        ? JSON.stringify(msgs).match(/讀書群集合地點在白塔|舊地點在紅塔|對方下個月要考期末考|我家的貓咪麻糬/g)||[] : null, json: wantsJson, scene:msgs.some(m=>m.role==='user' && JSON.stringify(m.content).includes('紫藤車站')) });
       const text = wantsJson ? '{}' : '嗯，我記得。';
       if (body.stream) {
         const sse = 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: text }, finish_reason: null }] }) + '\n\n' +
@@ -106,12 +111,472 @@ async function run(BR) {
 
   console.log('\n準備');
   ok(await p.evaluate(() => !!(window.YWVecMem && window.YWVecMem._app())), '外殼載入了向量記憶，也接上了頁內後端');
+  if(process.env.ROUTES_ONLY){
+    const names=readdirSync(join(ROOT,'os')).filter(f=>f.endsWith('.html')).sort();
+    const cases=names.map(name=>[name.replace(/(?:\.dc)?\.html$/,''),name]);
+    cases.push(['Proactive?check=1#abc','Proactive.html?check=1#abc'],['Settings#notify','Settings.dc.html#notify'],['Pay.html?one=2','Pay.html?one=2']);
+    const wrong = await p.evaluate(rows=>rows.filter(([name,file])=>WarmthOS.pageFile(name)!==file),cases);
+    ok(!wrong.length,'外殼解析 '+names.length+' 個檔名與查詢、分頁',wrong);
+    const separate = await ctx.newPage();
+    separate.on('pageerror',e=>errs.push(e.message));
+    await separate.goto(BASE+'/os/Settings.dc.html');
+    const bad = await separate.evaluate(rows=>rows.filter(([name,file])=>WOS.pageFile(name)!==file),cases);
+    ok(!bad.length,'獨立畫面相容清單',bad);
+    await separate.close();
+    const sf = await page(p,'Settings.dc.html#notify');
+    const throughBridge = await sf.evaluate(rows=>rows.every(([name,file])=>WOS.pageFile(name)===file),cases);
+    ok(throughBridge,'頁內路由與外殼一致');
+    await sf.evaluate(()=>WOS.go('Settings#companion'));
+    await sf.waitForFunction(()=>location.hash==='#companion',null,{timeout:6500});
+    ok(p.frames().filter(f=>f.url().includes('/os/Settings.dc.html')).length===1,'重用已開啟的設定頁並切換分類');
+    await sf.evaluate(()=>WOS.go('Proactive'));
+    await p.waitForFunction(()=>WarmthOS.current==='Proactive',null,{timeout:9000});
+    const pr = frameOf(p,'Proactive.html');
+    await pr.waitForSelector('[data-b="ai"]');
+    ok(!/\.dc\.html/.test(pr.url()),'以名稱打開主動聯繫');
+    for(const [input,target,hash] of [['Photos.dc.html','Album.html',''],['MCP.html#mcp','Connect.html','#mcp'],['Eats.html?from=old#test','Connect.html','#food'],['NeonCity.dc.html','NeonEntry.html','']]){
+      await p.evaluate(x=>WarmthOS.nav(x),input);
+      const path='/os/'+target+hash;
+      await p.waitForFunction(x=>Array.from(document.querySelectorAll('iframe')).some(f=>{
+        try {const u=f.contentWindow.location; return u.pathname+u.search+u.hash===x;} catch{return false;}
+      }),path,{timeout:15000});
+      ok(p.frames().filter(f=>f.url().endsWith(path)).length===1,input+' 轉到 '+target+hash);
+    }
+    ok(!errs.length,'路由驗證無頁面錯誤',errs);
+    await ctx.close();return;
+  }
+  if(process.env.JJK_ONLY || process.env.ROLE_SERIES){
+    const key=process.env.ROLE_SERIES||'jjk';
+    const spec=JSON.parse(readFileSync(join(ROOT,'tools/roles/series.json'),'utf8'))[key];
+    const all=await api(p,'/api/officials');
+    const group=all.body.filter(c=>c.source?.work===spec.title && c.id.startsWith('official_'+key+'_'));
+    ok(group.length===spec.count && new Set(group.map(c=>c.name)).size===spec.count,spec.count+' 位獨立角色');
+    const hf=await page(p,'Library.html');
+    await hf.waitForFunction(()=>window.YWHub?.S.st.off==='ready',null,{timeout:15000});
+    const ui=await hf.evaluate(({ids,chapters,world,sides,key,related,focus})=>{
+      const H=window.YWHub,S=H.S,errors=[];
+      const active=()=>document.querySelector('.hb-page .hb-dpane');
+      const click=sel=>document.querySelector('.hb-page '+sel).click();
+      const tab=t=>click('[data-a="dtab"][data-v="'+t+'"]');
+      const contains=(text,label)=>{ if(!active().textContent.includes(text)) errors.push(label); };
+      const alias={...S.byId[ids[0]],id:'off:testAlias',workName:'異作測試'};
+      S.list.unshift(alias);
+      S.byId[alias.id]=alias;
+      for(const id of ids){
+        const c=S.byId[id],r=S.raw[id];
+        H.openDetail(id);
+        contains(r.likes[0],id+' 喜好');
+        for(const [label,value] of r.showcase.profile||[])contains(value,id+' '+label);
+        if(r.birthday)contains(r.birthday.split('-').map(Number).join(' 月 ')+' 日',id+' 生日');
+        if(r.showcase.pendingAvatar){
+          contains(r.showcase.pendingAvatar,id+' 缺圖註記');
+          if(!document.querySelector('.hb-page .hb-dcov .mono') || r.avatar)errors.push(id+' 缺圖顯示');
+        }
+        if(world && c.worlds[0]!==world)errors.push(id+' 世界觀');
+        const side=id.endsWith('aot_reiner')?'left':sides?.[id.slice(('off:official_'+key+'_').length)];
+        const focal=focus?.[id.slice(('off:official_'+key+'_').length)];
+        if(focal!=null){
+          const portrait=document.querySelector('.hb-page img.fg');
+          if(!portrait || !getComputedStyle(portrait).objectPosition.startsWith(focal+'%'))errors.push(id+' 劇照焦點');
+        }
+        if(side){
+          const portrait=document.querySelector('.hb-page img.fg');
+          if(!portrait || !portrait.src.endsWith(r.avatar) || !getComputedStyle(portrait).objectPosition.startsWith(side==='left'?'0%':'100%'))errors.push(id+' 取景');
+          const before=S.viewOpt;
+          S.viewOpt={id};
+          const graph=document.createElement('template');
+          graph.innerHTML=H.views.graph();
+          S.viewOpt=before;
+          const face=graph.content.querySelector('.nd.c image');
+          if(!face || new URL(face.getAttribute('href'),document.baseURI).href!==portrait.src || face.getAttribute('preserveAspectRatio')!==(side==='left'?'xMinYMid':'xMaxYMid')+' slice')errors.push(id+' 關係圖取景 '+face?.outerHTML);
+        }
+        tab('persona');
+        contains(r.tags.core[1],id+' 標籤');
+        tab('rel');
+        const people=[...active().querySelectorAll('[data-a="open"]')].map(b=>S.byId[b.dataset.id]);
+        if(people.length!==r.circle.length || people.some(x=>x.workName!==c.workName || !r.circle.some(row=>row.name===x.name)))errors.push(id+' 關係');
+        for(const old of people.filter(x=>related.includes(x.id))){
+          H.openDetail(old.id);
+          tab('rel');
+          if(!active().querySelector('[data-a="open"][data-id="'+id+'"]'))errors.push(old.id+' 缺少反向關係 '+id);
+        }
+        H.openDetail(id);
+        tab('talk');
+        contains(r.showcase.selfIntro,id+' 自介');
+        if(!chapters)continue;
+        tab('plot');
+        if(active().querySelectorAll('.hb-dialogue').length!==3)errors.push(id+' 對話');
+        click('.hb-dpane [data-a="dtab"][data-v="story"]');
+        const control=active().querySelector('[data-a="spoil"][data-v="chapter"]');
+        if(!control.closest('.hb-spoil').classList.contains('on'))errors.push(id+' 預設劇透');
+        control.click();
+        contains(r.showcase.chapter.paras.at(-1),id+' 篇末');
+        if(active().querySelector('[data-v="chapter"]').closest('.hb-spoil').classList.contains('on'))errors.push(id+' 解鎖');
+        if(active().scrollWidth>active().clientWidth+1)errors.push(id+' 溢出');
+      }
+      S.list.shift(); delete S.byId[alias.id];
+      return errors;
+    },{ids:group.map(c=>'off:'+c.id),chapters:spec.chapters,world:spec.world,sides:spec.portraitSide,focus:spec.portraitFocus,key,related:Object.values(spec.related||{}).map(id=>'off:'+id)});
+    ok(ui.length===0,'手機角色頁喜好、標籤、同作連結與故事試讀',ui);
+    if(spec.chapters)await hf.evaluate(()=>{document.querySelector('[data-v="chapter"]').closest('.hb-blk').scrollIntoView();});
+    await shot(p,'roles-'+key);
+    if(spec.chapters || spec.portraitSide || spec.portraitFocus)for(const c of group.filter(c=>c.avatar)){
+      await hf.evaluate(id=>window.YWHub.openDetail(id),'off:'+c.id);
+      const fg=hf.locator('.hb-page .hb-dcov .fg');
+      await fg.evaluate(img=>img.decode());
+      await fg.screenshot({animations:'disabled',path:join(SHOTS,c.id+'.png')});
+    }
+    for(const c of group){
+      const roleKey=c.id.slice(('official_'+key+'_').length);
+      const protectedRole=spec.students?.includes(roleKey)||(c.age&&+c.age<18);
+      const missing=spec.pending?.[roleKey];
+      const imageOK=missing ? !c.avatar && c.showcase?.pendingAvatar===missing : await p.evaluate(async src=>{ const img=new Image(); img.src=src; await img.decode(); return img.naturalWidth>0; },c.avatar);
+      const added=await api(p,'/api/officials/'+c.id+'/add',{body:{}});
+      const d=added.body.character?.data;
+      const profile=spec.profiles?.[roleKey];
+      const creditOK=(label,name)=>!name || (c.showcase.profile.some(([k,v])=>k===label&&v===name) &&
+        name.split('、').every(actor=>!d.systemExtra.includes(actor.split('（')[0])));
+      if(profile)ok((d?.birthday||'')===(profile.birthday||'') && creditOK('日語配音',profile.cast) && creditOK('中文配音',profile.zhCast) &&
+        creditOK('頭像來源',profile.portraitNote) &&
+        (!profile.birthNote||d.systemExtra.includes(profile.birthNote)) && (!profile.height||d.systemExtra.includes(profile.height)),
+        c.name+' 官方資料與配音分離');
+      ok(imageOK&&(!spec.category||c.cat===spec.category)&&c.library&&c.fan&&c.tags.core.length>=4&&c.circle.length>0&&d?.opening===c.opening&&d?.systemExtra?.includes('防 OOC')&&(!protectedRole||d.schoolLock===true),c.name+(missing?' 缺圖標記':' 頭像')+'、標籤、關係、加入及設定',added.status);
+    }
+    for(const [i,row] of Object.values(spec.reviewed||{}).entries()){
+      const useStill=i%2===0;
+      const info=await hf.evaluate(async ({row,useStill})=>{
+        const id='off:'+row.id,H=window.YWHub,r=H.S.raw[id];
+        H.openDetail(id);
+        const pane=()=>document.querySelector('.hb-page .hb-dpane');
+        const tab=t=>document.querySelector('.hb-page [data-a="dtab"][data-v="'+t+'"]').click();
+        const profile=!row.cast||pane().textContent.includes(row.cast);
+        tab('talk');
+        const intro=pane().textContent.includes(row.intro);
+        tab('story');
+        pane().querySelector('[data-v="chapter"]').click();
+        const story=pane().textContent.includes(r.showcase.chapter.paras.at(-1));
+        tab('plot');
+        const dialogue=pane().querySelectorAll('.hb-dialogue').length===3;
+        H.enter(id);
+        const field=document.querySelector('.lb-avatar-pick');
+        if(!field)return {profile,intro,story,dialogue,error:'沒有劇照選項'};
+        const images=field.querySelectorAll('img');
+        await Promise.all([...images].map(el=>el.decode()));
+        const shown=(!row.stillNote||field.textContent.includes(row.stillNote)) && images.length===2 && images[0].src.endsWith(r.showcase.still) && images[1].src.endsWith(r.avatar);
+        const checked=field.querySelector(':checked').value==='still';
+        field.querySelector('[value="'+(useStill?'still':'original')+'"]').click();
+        return {profile,intro,story,dialogue,shown,checked,fit:field.scrollWidth<=field.clientWidth+1,expected:useStill?r.showcase.still:r.avatar};
+      },{row,useStill});
+      ok(!info.error&&info.profile&&info.intro&&info.story&&info.dialogue&&info.shown&&info.checked&&info.fit,row.name+' 原卡試讀、雙頭像與預設選取',info);
+      if(info.error)continue;
+      await shot(p,'avatars-'+row.id);
+      // 保留真實的加入請求，只略過跳轉到聊天頁，讓測試能連續選取不同角色。
+      await hf.evaluate(()=>{window.WOS.go=()=>{};document.querySelector('[data-a="pre-go"]').click();});
+      await hf.waitForFunction(id=>window.YWHub.S.byId['off:'+id].added && !document.querySelector('.lb-avatar-pick'),row.id,{timeout:12000});
+      const reopen=await api(p,'/api/officials/'+row.id+'/add',{body:{useStill:!useStill}});
+      const ch=reopen.body.character;
+      ok(ch?.avatar===info.expected&&row.tags.every(tag=>ch.data.tags.core.includes(tag)),row.name+' 加入後保留'+(useStill?'劇照':'原圖')+'與標籤',ch?.avatar);
+    }
+    ok(!errs.length,'無頁面錯誤',errs);
+    await ctx.close();return;
+  }
   const prov = await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK + '/v1', apiKey: 'vec-test-dummy', model: 'vec-test', makeDefault: true } });
   ok(prov.status === 200, '接上測試用的假 AI（OpenAI 相容）', prov.status);
   const made = await api(p, '/api/characters', { body: { name: '小澄', data: { age: 24, persona: '溫柔的咖啡店店員，很會記得朋友說過的事。' } } });
   ok(made.status === 200 && made.body && made.body.character, '建立角色', made);
   const cid = made.body.character.id, conv = made.body.conversationId;
 
+  if(process.env.DRAFT_ONLY){
+    const settings = await page(p, 'Settings.dc.html');
+    const row = settings.locator('[data-wos="localdraft"]');
+    ok(await row.getAttribute('aria-pressed')==='false','本機草稿預設關閉');
+    await respondDialog(p, () => row.evaluate(el => el.click()));
+    ok(await row.getAttribute('aria-pressed')==='true','確認後開啟本機草稿');
+    const results=await settings.evaluate(()=>{
+      const direct=()=>WOS.draftStore('direct',300);
+      const a=direct(), b=direct(), group=WOS.draftStore('group',2000);
+      a.set('one','早安');
+      const restored=b.get('one')==='早安'&&!b.get('two')&&!group.get('one');
+      a.set('one','');
+      b.set('one','晚上');
+      const conflict=!direct().get('one')&&b.get('one')==='晚上';
+      group.set('one','群組');
+      const session=localStorage.yowen_session;
+      localStorage.yowen_session=JSON.stringify({id:'other'});
+      const isolated=!WOS.localDrafts()&&!group.get('one');
+      localStorage.yowen_session=session;
+      const original=Storage.prototype.setItem;
+      try {
+        Storage.prototype.setItem=function(){throw Error('quota')};
+        a.set('two','保留');
+      } finally { Storage.prototype.setItem=original; }
+      return [restored, conflict, isolated, a.get('two')==='保留'&&!direct().get('two')];
+    });
+    results.forEach((r,i)=>ok(r,['重建草稿並隔離對話與類型','清空後舊編輯不覆寫','帳號隔離','寫入失敗保留記憶體文字'][i]));
+    await respondDialog(p, () => row.evaluate(el => el.click()));
+    ok(await settings.evaluate(()=>!Object.keys(localStorage).some(k=>k.startsWith('yw.localDraft.'))),'關閉並移除本機草稿');
+    ok(!errs.length,'無頁面錯誤',errs);
+    await ctx.close(); return;
+  }
+
+  if(process.env.JOBS_ONLY){
+    const report=await p.evaluate(async ([cid,conv])=>{
+      const {scheduler:s,enqueue}=window.testJobs, ctx=s.ctx,db=ctx.db;
+      s.stop();
+      const now=ctx.now().getTime(), when=now-10000;
+      const insert=(id,text,at,meta={})=>db.run('INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?,?,?)',id,conv,null,0,'user','text',text,JSON.stringify(meta),at);
+      db.tx(()=>{
+        insert('early','公園散步',when);
+        insert('ignored','略過的字',when,{noMem:true});
+        insert('recalled','撤回內容',when,{recalled:true});
+        for(let i=1;i<=90;i++)insert('later'+i,'後續聊天',when+i);
+      });
+      const state=id=>db.get('SELECT * FROM jobs WHERE id=?',id);
+      const job=name=>enqueue(ctx,name,when);
+      const first=job('test_first'),cancelled=job('test_cancel'),later=job('test_delay'),retry=job('test_retry');
+      const payload={conversationId:conv,characterId:cid,since:when-1,until:when};
+      const memory=()=>enqueue(ctx,'memory_extract',when,payload,cid);
+      const mid=memory(),duplicate=memory()===mid;
+      const calls=[];
+      s.handlers.test_first=async()=>{
+        await Promise.resolve();
+        db.run("UPDATE jobs SET status='cancelled' WHERE id IN (?,?)",first,cancelled);
+        db.run('UPDATE jobs SET run_at=? WHERE id=?',now+600000,later);
+      };
+      s.handlers.test_delay=s.handlers.test_cancel=async()=>calls.push('unexpected');
+      s.handlers.test_retry=async()=>{throw new Error('simulated failure')};
+      ctx.llm.get=()=>({name:'mock'});
+      const run=s.tick(), busy=await s.tick();
+      await run;
+      const summary=db.get('SELECT summary FROM threads WHERE conversation_id=?',conv)?.summary;
+      const failed=state(retry);
+      db.run('UPDATE jobs SET run_at=? WHERE id=?',when,retry);
+      s.handlers.test_retry=async()=>calls.push('retry');
+      await s.tick();
+      return {duplicate,busy,calls,first:state(first).status,cancelled:state(cancelled).status,later:state(later).status,
+        delayed:failed.status==='pending'&&failed.attempts===1&&failed.run_at>now,
+        success:state(retry).status==='done'&&state(retry).last_error===null,summary,status:state(mid).status};
+    },[cid,conv]);
+    console.log(report);
+    ok(report.duplicate && report.busy===0,'合併相同摘要，阻止重入');
+    ok(report.first==='cancelled' && report.cancelled==='cancelled' && report.later==='pending' && report.calls.join()==='retry','取消及延期不被覆蓋');
+    ok(report.delayed && report.success,'失敗排入重試，成功清除舊錯誤');
+    ok(report.status==='done' && report.summary==='聊到：公園散步','90 則新訊息不擠掉指定摘要，排除撤回與不納入記憶內容');
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();return;
+  }
+  if(process.env.BUILD_QUEUE_ONLY){
+    const ids=[cid];
+    for(const name of ['小雨','小冬','小夏']){
+      const r=await api(p,'/api/characters',{body:{name,data:{age:25}}});
+      ids.push(r.body.character.id);
+    }
+    const report=await p.evaluate(async ([ids,conv])=>{
+      const V=YWVecMem,db=V._app().db;
+      V.setCfg({mode:'local'});
+      db.tx(()=>{for(let i=0;i<320;i++) db.run('INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?,?,?)','batch_'+i,conv,null,0,'user','text','我們明天去植物園散步第'+i+'次','{}',Date.now()+i)});
+      let runs=0,peak=0,clearing,done=false;
+      const jobs=ids.map((id,i)=>V.rebuild(id,step=>{
+        if(step.phase==='read')peak=Math.max(peak,++runs);
+        if(step.phase==='done'){runs--;if(!i)done=true}
+        if(!i && step.phase==='local' && !clearing){
+          runs--;
+          clearing=V.clear(id).then(()=>V.sync(id,true));
+        }
+      }));
+      const shared=V.rebuild(ids[0])===jobs[0];
+      const all=Promise.allSettled(jobs);
+      V.setEnabled(ids[3],false);
+      const states=(await all).map(r=>r.status);
+      await clearing;
+      await new Promise(r=>setTimeout(r,100));
+      const after=(await V.count(ids[0])).msg;
+      let deletion;
+      const cancelled=await V.rebuild(ids[0],step=>{
+        if(step.phase!=='local'||deletion)return;
+        db.run('UPDATE messages SET deleted_at=? WHERE id=?',Date.now(),'batch_319');
+        deletion=V.forget('msg','batch_319');
+      }).then(()=>false,()=>true);
+      await deletion;
+      const restored=await V.rebuild(ids[0]);
+      return {shared,peak,states,after,done,cancelled,total:restored.msg,busy:ids.some(id=>V.building(id))};
+    },[ids,conv]);
+    console.log(report);
+    ok(report.shared && report.peak===2,'同角色重用工作，跨角色最多兩個');
+    ok(report.states.join(',')==='rejected,fulfilled,fulfilled,rejected','清除與停用取消，其他角色繼續');
+    ok(!report.done && report.after===0,'清除後立即恢復同步也不重寫舊訊息');
+    ok(report.cancelled && report.total===319 && !report.busy,'刪除單則中斷舊工作，再次重建只保留 319 則');
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();return;
+  }
+  if(process.env.PERF_PANEL_ONLY){
+    const settings=await page(p,'Settings.dc.html');
+    const show=async()=>{await settings.locator('[data-wos="perf"]').first().evaluate(b=>b.click());await p.waitForSelector('#yw-perf[open]',{timeout:4000})};
+    await show();
+    await p.click('#yw-perf button:first-of-type');
+    await p.evaluate(async()=>{
+      const db=YWVecMem._app().db;
+      db.get("SELECT ? AS value","secret_perf");
+      db.all("SELECT * FROM characters");
+      db.run("UPDATE characters SET name=name WHERE id=?", "secret_perf");
+      try {db.get("SELECT * FROM not_a_table_secret_perf")} catch {}
+      await fetch('/os/chat-search.js?q=secret_perf');
+    });
+    await sleep(300);
+    await show();
+    await p.click('#yw-perf button:first-of-type');
+    const output=await p.innerText('#yw-perf output');
+    console.log(output);
+    ok(['單筆','列表','寫入','外殼資源'].every(s=>new RegExp(s+' [1-9]').test(output)),'收集查詢與資源統計');
+    ok(!output.includes('secret_perf')&&!output.includes('SELECT'),'輸出不含 SQL、參數或網址');
+    ok(await p.evaluate(()=>!window.ywMeasureSQL),'停止時解除資料庫量測');
+    await p.click('#yw-perf [data-clear]');
+    ok((await p.innerText('#yw-perf output')).includes('尚無'),'清除結果');
+    await p.click('#yw-perf button:first-of-type');
+    await p.waitForFunction(()=>!window.ywMeasureSQL,null,{timeout:35000});
+    await show();
+    const auto=await p.innerText('#yw-perf output');
+    ok(/量測時間 3[0-4]\./.test(auto),'30 秒自動停止',auto);
+    ok(!errs.length,'無頁面錯誤',errs);
+    await ctx.close();return;
+  }
+  if(process.env.SAME_TIME_ONLY){
+    const at=Date.now()+60000;
+    await p.evaluate(([conv,at])=>{
+      const db=YWVecMem._app().db;
+      db.tx(()=>{for(let i=1;i<=300;i++)db.run('INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?,?,?)','tied_'+i,conv,null,0,'user','text','第'+i+'則','{}',at)});
+    },[conv,at]);
+    const path='/api/conversations/'+conv+'/messages?limit=';
+    let rows=(await api(p,path+60)).body;
+    ok(rows[0].id==='tied_241' && rows.at(-1).id==='tied_300','首屏保留最新 60 則');
+    const old=(await api(p,path+'41&before='+(at+1))).body;
+    ok(old.every(m=>rows.some(r=>r.id===m.id)),'舊式多問一毫秒只拿到重複項');
+    if(!process.env.SAME_TIME_BASELINE){
+      for(let i=0;i<6;i++){
+        const page=(await api(p,path+'40&before='+at+'&beforeId='+rows[0].id)).body;
+        rows=page.concat(rows);
+      }
+      ok(rows.length===300 && rows.every((m,i)=>m.id==='tied_'+(i+1)),'七頁同毫秒訊息順序正確且無漏重');
+      const earlier=(await api(p,path+'40&before='+at)).body;
+      ok(earlier.every(m=>m.createdAt<at),'純日期查詢維持嚴格早於');
+    }
+    await ctx.close();return;
+  }
+  if (process.env.CHAR_CACHE_ONLY) {
+    const path='/api/characters/'+encodeURIComponent(cid);
+    const sample=await p.evaluate(async path=>{
+      const db=YWVecMem._app().db;
+      let queries=0;
+      const orig=db.get;
+      db.get=function(sql,...args){
+        if(sql==='SELECT * FROM characters WHERE id = ?') queries++;
+        return orig.call(this,sql,...args);
+      };
+      const start=performance.now();
+      try{
+        for(let i=0;i<20;i++){
+          const ch=await (await fetch(path)).json();
+          if(ch.name!=='小澄') throw Error('unexpected character');
+        }
+        return {queries,ms:performance.now()-start};
+      } finally {db.get=orig}
+    },path);
+    console.log('character sample',sample);
+    ok(sample.queries <= (process.env.CHAR_BASELINE ? 20 : 1),'20 次讀取的角色 SQL 次數',sample);
+    if(!process.env.CHAR_BASELINE){
+      const limits=await p.evaluate(async ([cid,path])=>{
+        const db=YWVecMem._app().db, cache=db.raw.characterRows;
+        const original=db.get('SELECT data FROM characters WHERE id=?',cid).data;
+        db.run('UPDATE characters SET data=? WHERE id=?',JSON.stringify({persona:'花'.repeat(65536)}),cid);
+        const big=await (await fetch(path)).json();
+        const skipped=!cache.has(cid);
+        db.run('UPDATE characters SET data=? WHERE id=?',original,cid);
+        await fetch(path);
+        const restored=cache.has(cid);
+        db.run('UPDATE characters SET name=name WHERE id=?',cid);
+        return skipped && big.data.persona.length===65536 && restored && !cache.has(cid);
+      },[cid,path]);
+      ok(limits,'大型資料仍完整讀取但不常駐，一般列寫入即失效');
+    }
+    const changed=await api(p,path,{method:'PUT',body:{name:'新名字'}});
+    ok(changed.status===200 && (await api(p,path)).body.name==='新名字','編輯後即時讀新資料',changed.status);
+    const rollback=await p.evaluate(async ([cid,path])=>{
+      const db=YWVecMem._app().db;
+      db.raw.exec('BEGIN');
+      try{
+        db.run('UPDATE characters SET name=? WHERE id=?','暫時',cid);
+        return (await (await fetch(path)).json()).name;
+      }finally{db.raw.exec('ROLLBACK')}
+    },[cid,path]);
+    ok(rollback==='暫時' && (await api(p,path)).body.name==='新名字','回滾後不沿用未提交資料',rollback);
+    await p.evaluate(cid=>YWVecMem._app().db.run('DELETE FROM characters WHERE id=?',cid),cid);
+    ok((await api(p,path)).status===404,'刪除後不返回快取');
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();
+    return;
+  }
+  if (process.env.SEARCH_LANG_ONLY) {
+    const raw='餘溫 🌸 ｶﾞｯｺｳ 한글 ＡＢＣ <img> %_';
+    await p.evaluate(([id,text])=>{
+      window.YWVecMem._app().db.run('INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,?,?,?,?,?,?,?)','m_search',id,null,0,'user','text',text,'{}',Date.now());
+    },[conv,raw]);
+    await sleep(550);
+    for(const query of ['がっこう','ガッコウ','한글'.normalize('NFD'),'한글 abc','%_','餘溫 🌸','%x']){
+      for(const kind of ['','&kind=text']){
+        const r=await api(p,'/api/conversations/'+conv+'/search?q='+encodeURIComponent(query)+kind);
+        ok(r.status===200 && Array.isArray(r.body) && r.body.some(m=>m.text===raw)===(query!=='%x'),'資料庫查詢 '+query+kind,r);
+      }
+    }
+    const result=await p.evaluate(text=>{
+      const field=document.createElement('input'),view=document.createElement('div');
+      document.body.append(field,view);
+      let count=0;
+      WarmthSearch.bind(field,()=>count++);
+      field.dispatchEvent(new CompositionEvent('compositionstart'));
+      const enter=()=>field.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true}));
+      const ime=enter();
+      field.dispatchEvent(new CompositionEvent('compositionend'));
+      const confirm=enter();
+      view.innerHTML=WarmthSearch.mark(text,'がっこう 한글 abc',s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;'));
+      return [count,ime,confirm,view.textContent,view.querySelector('mark')?.textContent,!!view.querySelector('img')];
+    },raw);
+    ok(JSON.stringify(result)===JSON.stringify([1,true,false,raw,'ｶﾞｯｺｳ 한글 ＡＢＣ',false]),'組字不送出，標亮保留原字與跳脫',result);
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();
+    return;
+  }
+  if(process.env.EVENT_REPLY_ONLY){
+    p.setDefaultTimeout(7000);
+    const actor=await api(p,'/api/characters',{body:{name:'小星',data:{age:25,occupation:'太空站觀測員'}}});
+    const id=actor.body.character.id;
+    const counts=()=>p.evaluate(()=>['messages','memories'].map(t=>YWVecMem._app().db.get('SELECT COUNT(*) n FROM '+t).n));
+    const before=await counts(), calls=LLM.calls.length;
+    const frame=await page(p,'Favorites.html');
+    await frame.click('#ar-open');
+    await frame.click('#event-open');
+    await frame.click('#events [data-add]');
+    await frame.fill('#events [name=title]','星燈日');
+    await frame.selectOption('#events [name=kind]','城市節日');
+    await frame.click('#event-reply summary');
+    const who=frame.locator('[name=replyCharacter]'), world=frame.locator('[name=replyWorld]');
+    const result=frame.locator('#event-reply [role=status]');
+    await who.selectOption(id);
+    ok(/小星.*科幻未來.*推測/.test(await result.innerText()) && (await result.innerText()).includes('星燈日'),'角色庫世界觀推測連動活動');
+    await world.selectOption('ancient');
+    ok((await result.innerText()).includes('花燈'),'可手選古風回應');
+    await frame.click('#events [type=submit]');
+    await frame.click('#event-list button');
+    await result.filter({hasText:'花燈'}).waitFor();
+    ok(await who.inputValue()===id && await world.inputValue()==='ancient','重開活動保留角色與世界選擇');
+    await who.selectOption('');
+    await frame.click('#events [type=submit]');
+    const event=await frame.evaluate(()=>JSON.parse(localStorage.getItem('warmth.archive.events.v1')).events[0]);
+    ok(event.reply===null && !event.gift,'無須禮物且可取消連動');
+    ok(JSON.stringify(before)===JSON.stringify(await counts()) && calls===LLM.calls.length,'未增加訊息、記憶或模型請求');
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();
+    return;
+  }
   // 兩個月前的舊對話＋十天前的一堆閒聊（把舊對話擠出最近的對話視窗）
   const seeded = await p.evaluate(([cid, conv]) => {
     const app = window.YWVecMem._app(), db = app.db, now = Date.now(), DAY = 864e5, ids = {};
@@ -125,6 +590,61 @@ async function run(BR) {
     return Object.keys(ids).length;
   }, [cid, conv]);
   ok(seeded === 74, '塞了舊對話（兩個月前的貓咪、加班、一句有密碼的話）和 70 則閒聊', seeded);
+  if (process.env.ARCHIVE_DELETE_ONLY) {
+    p.setDefaultTimeout(6500);
+    const saved=()=>p.evaluate(()=>WarmthFavorites.list());
+    await p.evaluate(()=>{
+      for (const id of ['m_vt_cat1','m_vt_cat2','m_vt_f69','m_vt_f68']) {
+        const x=WarmthFavorites.add({messageId:id,text:id,charName:'測試'});
+        if (id==='m_vt_f69') WarmthFavorites.organize(x.id,{onDelete:'remove'});
+      }
+      WarmthFavorites.add({text:'沒有來源編號'});
+    });
+    const fr=await page(p,'Favorites.html');
+    await fr.click('#ar-open');
+    const row=fr.locator('#ar-list article').filter({hasText:'m_vt_cat1'});
+    await row.getByText('整理').click();
+    await row.locator('[name=onDelete]').selectOption('remove');
+    await respondDialog(p, () => row.locator('[type=submit]').click(), false);
+    ok(!(await saved()).find(x=>x.messageId==='m_vt_cat1').onDelete,'取消不更改原設定');
+    await respondDialog(p, () => row.locator('[type=submit]').click());
+    ok((await saved()).find(x=>x.messageId==='m_vt_cat1').onDelete==='remove','確認同步刪除');
+    await p.evaluate(()=>YWVecMem._app().bus.publish({type:'messages_removed',ids:['m_vt_cat1']}));
+    ok((await saved()).length===5,'沒有刪除標記的通知不影響珍藏');
+    await api(p,'/api/messages/m_vt_cat1',{method:'DELETE'});
+    await row.waitFor({state:'detached'});
+    ok((await saved()).length===4,'單筆刪除同步更新已開啟的珍藏頁');
+    await api(p,'/api/messages/m_vt_cat2',{method:'DELETE'});
+    await fr.getByText(/原訊息已刪除/).first().waitFor();
+    ok((await saved()).find(x=>x.messageId==='m_vt_cat2').sourceDeleted,'保留私人快照並標示');
+    await api(p,'/api/messages/m_vt_f67/rollback',{body:{}});
+    const rows=await saved();
+    ok(rows.length===3 && rows.some(x=>x.messageId==='m_vt_f68' && x.sourceDeleted) && rows.some(x=>!x.messageId && !x.sourceDeleted),'回溯依各筆設定處理且保留舊收藏');
+    const other=await api(p,'/api/characters',{body:{name:'晴',data:{age:24}}});
+    const group=await api(p,'/api/conversations',{body:{title:'讀書群',members:[cid,other.body.character.id]}});
+    const gid=group.body.id;
+    await p.evaluate(gid=>{
+      const db=YWVecMem._app().db;
+      db.run("INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,NULL,0,'user','text',?,'{}',?)",'m_group_archive',gid,'集合',Date.now());
+      const item=WarmthFavorites.add({messageId:'m_group_archive',text:'集合'});
+      WarmthFavorites.organize(item.id,{onDelete:'remove'});
+      const run=db.run;
+      db.run=function(sql,...args){
+        if(sql==='DELETE FROM conversations WHERE id = ?' && args[0]===gid){
+          db.run=run;
+          throw Error('模擬群聊刪除失敗');
+        }
+        return run.call(this,sql,...args);
+      };
+    },gid);
+    const del=()=>api(p,'/api/conversations/'+gid,{method:'DELETE'});
+    const failed=await del();
+    ok(failed.status>=400 && (await saved()).length===4 && (await api(p,'/api/messages/m_group_archive')).status===200,'群聊刪除失敗保留原文與收藏');
+    ok((await del()).status===200 && (await saved()).length===3,'整段群聊刪除完成後才同步');
+    ok(!errs.length,'沒有頁面錯誤',errs);
+    await ctx.close();
+    return;
+  }
   const mem = await api(p, '/api/characters/' + cid + '/memories', { body: { kind: 'event', content: '對方下個月要考期末考', importance: 4 } });
   ok(mem.status === 200 && mem.body && mem.body.id, '記憶館有一條記憶（期末考）', mem.status);
 
@@ -132,6 +652,28 @@ async function run(BR) {
   await p.evaluate((cid) => sessionStorage.setItem('warmth.memory.char', cid), cid);
   const fr = await page(p, 'Memory.html');
   await fr.waitForFunction(() => window.MM && window.MM.S && window.MM.S.ch, null, { timeout: 15000 });
+  await fr.evaluate(() => window.MM.go('gallery', false));
+  const exhibit = fr.locator('.mm-ex[data-id="' + mem.body.id + '"]').first();
+  await exhibit.waitFor({ timeout: 8000 });
+  const menu = fr.locator('.warmth-context');
+  await exhibit.press('Shift+F10');
+  await menu.getByText('本機鎖定').click();
+  await exhibit.dispatchEvent('contextmenu');
+  ok(await menu.locator('[aria-disabled=true]').filter({hasText:'請先解鎖'}).count() === 2, '本機鎖定阻擋修改與刪除');
+  await menu.getByText('查看來源').click();
+  await fr.locator('#mdet .mm-quote').first().waitFor({timeout:5000});
+  await fr.locator('#mdet [data-m="edit"]').click();
+  ok(await fr.locator('#mdet').isVisible() && !await fr.locator('#me-ct').count(), '來源詳情同樣禁止修改鎖定記憶');
+  await fr.locator('#mdet [data-m="lock"]').click();
+  await fr.locator('#mdet').waitFor({state:'detached'});
+  await exhibit.dispatchEvent('contextmenu');
+  const question = await respondDialog(p, () => menu.getByText('刪除').click(), false);
+  ok(question.includes('永久刪除') && await exhibit.isVisible(), '取消永久刪除保留記憶');
+  await exhibit.dispatchEvent('contextmenu');
+  await menu.getByText('修改').click();
+  ok(await fr.inputValue('#me-ct') === '對方下個月要考期末考', '解鎖後開啟正確記憶');
+  await fr.locator('.mm-sfoot [data-m="close"]').click();
+  if (process.env.MEMORY_MENU_ONLY) { ok(errs.length === 0, "記憶選單沒有程式錯誤", errs); await ctx.close(); return; }
   await fr.evaluate(() => window.MM.go('control', false)); await sleep(800);
   await fr.waitForSelector('#mvec', { timeout: 8000 });
   ok(await fr.evaluate(() => window.YWVecMem === window.top.YWVecMem), '記憶館用的是外殼那一份（同一個索引）');
@@ -174,11 +716,14 @@ async function run(BR) {
 
   console.log('\n聊天：系統提示裡真的有想起的舊事');
   LLM.calls.length = 0;
+  await api(p,'/api/conversations/'+conv,{method:'PUT',body:{settings:{fictionScene:'紫藤車站'}}});
   const sent = await api(p, '/api/conversations/' + conv + '/messages', { body: { text: '欸你覺得我的喵星人是不是太挑食了' } });
   ok(sent.status === 200, '傳出一句話', sent.status);
   for (let i = 0; i < 120 && !promptsWith(/小澄/).length; i++) await sleep(250);
   const chat = promptsWith(/小澄/).filter((c) => /喵星人/.test(c.sys) || /舊事/.test(c.sys))[0] || promptsWith(/小澄/)[0];
   ok(!!chat, '送出了聊天的系統提示', LLM.calls.length);
+  ok(chat?.scene && !chat.sys.includes('紫藤車站'),'虛構場景只進入使用者層背景');
+  await api(p,'/api/conversations/'+conv,{method:'PUT',body:{settings:{fictionScene:''}}});
   const sys = chat ? chat.sys : '';
   const tail = (sys.split('【隱約想起的舊事】')[1] || '').split('\n'), block = tail.slice(1).filter((l, i, a) => a.slice(0, i + 1).every((x) => /^- /.test(x))).join('\n');
   ok(/【隱約想起的舊事】/.test(sys), '系統提示裡有「隱約想起的舊事」這一段');
@@ -202,21 +747,40 @@ async function run(BR) {
 
   console.log('\n私聊與群聊的記憶隔離');
   const other = await api(p, '/api/characters', { body: { name: '小晴', data: { age: 23 } } });
+  // 建群會非同步發出開場白。先獨立檢查這個請求，避免算進開啟共享後的第一則訊息。
+  LLM.calls.length = 0;
   const group = await api(p, '/api/conversations', { body: { title: '讀書群', members: [cid, other.body.character.id] } });
   const gid = group.body.id;
   ok(!!gid, '建立測試群聊', group.status);
+  const groupCalls = () => LLM.calls.filter(c => Array.isArray(c.groupMatches));
+  async function waitForGroup() {
+    for (let i = 0; i < 60 && !groupCalls().length; i++) await sleep(150);
+    return groupCalls();
+  }
+  const greeting = await waitForGroup();
+  ok(greeting.length === 1 && !greeting[0].groupMatches.length, '建群開場白不讀取私聊記憶');
+  await p.evaluate(gid=>YWVecMem._app().db.run(
+    "INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,NULL,0,'user','text',?,'{}',?)",
+    'm_group_public',gid,'白塔集合',Date.now()-1000),gid);
   await api(p, '/api/conversations/' + gid, { method: 'PUT', body: { settings: { sharedMemory: true,
-    groupMemory: [{text:'讀書群集合地點在白塔'}, {text:'舊地點在紅塔',archived:true}] } } });
-  const testGroup = async () => {
+    groupMemory: [{text:'讀書群集合地點在白塔',src:'message',mid:'m_group_public'}, {text:'舊地點在紅塔',archived:true},
+      {src:'message',mid:'m_vt_cat1',text:'我家的貓咪麻糬'},
+      {src:'message',mid:'missing',text:'舊地點在紅塔'},
+      {private:true,text:'對方下個月要考期末考'}] } } });
+  const testGroup = async (shared) => {
     LLM.calls.length = 0;
     await api(p, '/api/conversations/' + gid + '/messages', { body: { text: '期末考和集合地點還記得嗎？' } });
-    for (let i=0; i<60 && !promptsWith(/讀書群/).length; i++) await sleep(150);
+    const calls = await waitForGroup();
+    const matches=calls.flatMap(c=>c.groupMatches);
+    ok(calls.length>0 && calls.every(c=>c.groupMatches.length===Number(shared) &&
+      (!shared || c.groupMatches[0]==='讀書群集合地點在白塔')),
+      shared?'完整群聊請求只含指定公開記憶':'關閉共享後完整群聊請求不含記憶',{calls:calls.length,matches});
     return promptsWith(/讀書群/).map(c=>c.sys).join('\n');
   };
-  const groupPrompt = await testGroup();
-  ok(groupPrompt.includes('白塔') && !/紅塔|期末考|麻糬/.test(groupPrompt), '群組只收到本群公開的記憶，沒有私聊或已封存內容', groupPrompt.slice(-240));
+  const groupPrompt = await testGroup(true);
+  ok(groupPrompt.includes('白塔') && !/紅塔|期末考|麻糬/.test(groupPrompt), '群組只收到本群公開的記憶，沒有私聊或已封存內容', {matches:groupPrompt.match(/.{0,20}(白塔|紅塔|期末考|麻糬).{0,20}/g)});
   await api(p, '/api/conversations/' + gid, { method:'PUT', body:{settings:{sharedMemory:false}} });
-  const offPrompt = await testGroup();
+  const offPrompt = await testGroup(false);
   ok(!!offPrompt && !/白塔|紅塔|期末考|麻糬/.test(offPrompt), '關閉共享後不附加記憶', offPrompt.slice(-240));
   const groupNote = await p.evaluate(([cid,gid])=>YWVecMem.note(YWVecMem._app(),{id:cid},{type:'group',id:gid},[{sender:'user',content:'貓咪生病去看獸醫'}]),[cid,gid]);
   ok(groupNote === '', '群聊不會叫用私聊的向量回憶');
@@ -259,8 +823,7 @@ async function run(BR) {
   ok(promptsWith(/小澄/).length && !promptsWith(/【隱約想起的舊事】/).length, '關掉之後，聊天不再塞想起的舊事');
   await fr.evaluate(() => window.MM.render()); await sleep(500);
   await fr.click('[data-vm="on"]'); await sleep(300);
-  p.once('dialog', (d) => d.accept());
-  await fr.click('[data-vm="clear"]'); await sleep(1200);
+  await respondDialog(p, () => fr.click('[data-vm="clear"]')); await sleep(1200);
   const cnt4 = await p.evaluate((cid) => window.YWVecMem.count(cid), cid);
   ok(cnt4.total === 0, '按「清除」：這位角色的索引清空', cnt4);
   await fr.evaluate(() => document.getElementById('mvec').scrollIntoView({ block: 'start' }));
@@ -270,6 +833,10 @@ async function run(BR) {
   await fr.click('[data-vm="rebuild"]');
   await fr.waitForFunction(() => /對話 [1-9]/.test(document.getElementById('mv-count').textContent), null, { timeout: 30000 });
   console.log('\n切換對話與延遲回應');
+  const settings = await page(p, 'Settings.dc.html');
+  const toggle = settings.locator('[data-wos="sendkey"]');
+  await toggle.evaluate(el=>el.click());
+  ok(await toggle.getAttribute('aria-pressed')==='true','設定切換組合鍵送出');
   const dm = await page(p, 'Main.dc.html');
   await dm.waitForFunction(()=>Object.keys(WOS.instance()?.__live?.convOf || {}).length >= 2);
   const direct = await dm.evaluate(() => {
@@ -288,6 +855,267 @@ async function run(BR) {
     return [empty, back, kept, i.state.draft];
   });
   ok(direct.join('|') === '|下午見|明天見|', '切換私聊各自保留草稿、清空後不再恢復', direct);
+  const draft = dm.locator('#draft');
+  await draft.fill('測試');
+  await draft.press('End');
+  await draft.press('Enter');
+  ok(await draft.inputValue()==='測試\n','組合鍵模式 Enter 換行');
+  const sends=await dm.evaluate(()=>{
+    const i=WOS.instance(), saved=i.send, box=document.querySelector('#draft');
+    let count=0;
+    i.send=()=>count++;
+    try {
+      for(const opts of [{ctrlKey:true},{metaKey:true},{ctrlKey:true,isComposing:true}])
+        box.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true,...opts}));
+      return count;
+    } finally { i.send=saved; }
+  });
+  ok(sends===2,'Ctrl 和 Command 各送出一次，組字不送出',sends);
+  await dm.evaluate(()=>localStorage.removeItem('warmth.chat.sendKey'));
+  await draft.fill('明天');
+  await draft.dispatchEvent('keydown', {key:'Enter',keyCode:229,bubbles:true,cancelable:true});
+  ok(await draft.inputValue()==='明天','輸入法確認候選字時保留私聊草稿');
+  for (const word of ['明天','明日','내일']) {
+    await draft.fill(word);
+    const flags=await draft.evaluate(box=>{
+      const key=()=>box.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+      box.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+      const native=key();
+      box.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:box.value}));
+      const trailing=key();
+      box.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',bubbles:true}));
+      return native && !trailing;
+    });
+    ok(flags && await draft.inputValue()===word,'組字中與結束時 Enter 不送出 '+word);
+  }
+  await draft.fill('明天');
+  await draft.press('End');
+  await draft.press('Shift+Enter');
+  ok(await draft.inputValue()==='明天\n','私聊 Shift+Enter 保留換行');
+  await draft.fill('');
+  await dm.evaluate(()=>{
+    window.searchPaths=[];
+    window.preSearchApi=WOS.api;
+    WOS.api=(path,opts)=>{
+      if (path.includes('/search?') || path.endsWith('/messages')) {
+        searchPaths.push(path);
+        return Promise.resolve([]);
+      }
+      return preSearchApi(path,opts);
+    };
+  });
+  const papers={campus:'rgb(255, 254, 246)',y2k:'rgb(255, 245, 255)',metro:'rgb(12, 32, 50)',letter:'rgb(255, 248, 229)',velvet:'rgb(41, 27, 49)',trial:'rgb(23, 22, 38)',film:'rgb(255, 250, 240)'};
+  for (const code of [...Object.keys(papers),'']) {
+    await draft.fill('/');
+    await dm.locator('#yw-theme-picker').evaluate(el=>el.click(),null,{timeout:4000});
+    await dm.locator('#ct-picker [data-theme="'+code+'"]').evaluate(el=>el.click());
+    await dm.waitForFunction(c=>document.querySelector('.cr-room').classList.contains(c?'ct-'+c:'ct-active')===!!c,code,{timeout:4000});
+    const visual=await dm.evaluate(()=>{
+      const room=document.querySelector('.cr-room'), style=getComputedStyle(room.querySelector('.cr-inbar'));
+      const i=WOS.instance(), other=Object.keys(i.__live.charOf).find(k=>k!==i.state.who);
+      return [style.backgroundColor,style.color,YWCharacterTheme.className(i.__live.charOf[other]?.id),room.querySelector('#draft').clientWidth];
+    });
+    if (code) {
+      await dm.evaluate(()=>{
+        const i=WOS.instance();
+        i.setState({call:{who:i.state.who,phase:'ring',dir:'in'}});
+      });
+      await dm.waitForFunction(c=>document.querySelector('.ct-ring.ct-'+c+' [aria-label="接聽"]'),code,{timeout:3500});
+      const ring=await dm.evaluate(()=>{
+        const i=WOS.instance(), card=document.querySelector('.ct-ring');
+        const result=[getComputedStyle(card).backgroundColor,card.querySelectorAll('button[aria-label]').length];
+        i.setState({call:null});
+        return result;
+      });
+      ok(ring[0]===papers[code] && ring[1]>=2,'模擬來電主題與接聽控制 '+code,ring);
+    }
+    const menuOK=await dm.evaluate(([code,paper])=>{
+      const trigger=document.querySelector('.cr-room .cr-mine .xp-bub[data-xmid]');
+      if (!trigger) return false;
+      trigger.focus();
+      trigger.dispatchEvent(code==='film'
+        ? new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true})
+        : new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+      const sheet=document.querySelector('.xm-sheet:not(.out)');
+      if (!sheet) return false;
+      const first=document.activeElement;
+      if (!first.matches('.xm-act')) return false;
+      first.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+      if (first===document.activeElement || !sheet.contains(document.activeElement)) return false;
+      const close=sheet.querySelector('.ct-close');
+      const valid=!!sheet.querySelector('.xm-act') && (code ?
+        !!close && getComputedStyle(sheet.querySelector('.xm-card')).backgroundColor===paper :
+        !sheet.classList.contains('ct-menu'));
+      if (code==='film' || !close) document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+      else close.click();
+      return valid && sheet.classList.contains('out') && (!code || document.activeElement===trigger);
+    },[code,papers[code]]);
+    ok(menuOK,'訊息選單外觀與關閉 '+(code||'還原'));
+    ok(!visual[2] && visual[3]>0 && (!code || visual[0]===papers[code]), '角色主題隔離與輸入列 '+(code||'還原'),visual);
+  }
+  await draft.fill('/搜');
+  const choice=dm.locator('#yw-commands [data-command="search"]');
+  await choice.evaluate(el=>el.click());
+  ok(await draft.inputValue()==='/search ','中文篩選與填入指令');
+  await draft.pressSequentially('abc');
+  await draft.fill('/search 下午 & 茶');
+  await draft.press('Enter');
+  await dm.waitForFunction(()=>window.searchPaths.length>0,null,{timeout:5000});
+  const scoped=await dm.evaluate(()=>{
+    WOS.api=preSearchApi;
+    const i=WOS.instance(), id=i.__live.convOf[i.state.who].id;
+    const query=document.querySelector('.xm-sheet [data-in="q"]')?.value;
+    document.querySelector('.xm-sheet [data-xm="close"]')?.click();
+    return query==='下午 & 茶' && !i.state.draft && searchPaths.length===1 &&
+      searchPaths[0]==='/api/conversations/'+encodeURIComponent(id)+'/search?q='+encodeURIComponent(query);
+  });
+  ok(scoped,'私聊 /search 僅查當前對話，不發送訊息');
+  await draft.fill('/');
+  ok(await dm.evaluate(()=>localStorage.getItem('warmth.chat.recentCommands')==='["search"]'
+    && document.querySelector('#yw-commands [data-command]').textContent.includes('最近使用')),
+    '最近使用只儲存指令名稱');
+  await dm.locator('#yw-edit-aliases').evaluate(el=>el.click());
+  const editor=dm.locator('#yw-aliases');
+  await editor.locator('input').fill('memory');
+  await editor.locator('form button').evaluate(el=>el.click());
+  ok((await editor.locator('[role=status]').innerText()).includes('保留字'),'禁止覆寫內建指令');
+  for (const name of ['找','移除測試']) {
+    await editor.locator('input').fill(name);
+    await editor.locator('form button').evaluate(el=>el.click());
+  }
+  await editor.locator('[aria-label="移除 /移除測試"]').evaluate(el=>el.click());
+  await editor.locator(':scope > button').evaluate(el=>el.click());
+  await editor.waitFor({state:'detached',timeout:3000});
+  await draft.fill('/找');
+  ok(await dm.locator('[data-command="找"]').count()===1 &&
+    await dm.evaluate(()=>localStorage.getItem('warmth.chat.commandAliases')==='[["找","search"]]'),'新增與移除別名，中文篩選生效');
+  await dm.evaluate(async ()=>{
+    const i=WOS.instance(), character=i.__live.charOf[i.state.who].id;
+    for(const [title,characterId,enabled] of [['舊共用',null,true],['舊限定',character,true],['舊停用',character,false]]) {
+      await WOS.api('/api/lore',{method:'POST',body:{title,characterId,enabled,content:'不顯示內文',keywords:['測試關鍵字']}});
+    }
+    const data=await WOS.api('/api/world-studio');
+    data.books=[
+      {enabled:true,title:'共用書',entries:[{enabled:true},{enabled:true,deleted:true},{enabled:true,character:'outside'}]},
+      {enabled:true,title:'限定書',character,entries:[{enabled:true,content:'不顯示內文'},{enabled:false}]},
+      {enabled:false,title:'停用書',entries:[]},
+      {enabled:true,title:'其他角色書',character:'outside',entries:[]}
+    ];
+    await WOS.api('/api/world-studio',{method:'PUT',body:data});
+  });
+  await dm.evaluate(()=>{
+    window.trCalls=[];
+    window.beforeTranslate=WOS.api;
+    WOS.api=async (path,opt)=>{
+      if (path==='/api/ai/design' || path.endsWith('/messages')) {
+        trCalls.push([path,opt?.body]);
+        return {text:'<b>午安</b>'};
+      }
+      return beforeTranslate(path,opt);
+    };
+  });
+  for (const [command,action,value] of [['/scene 雨後書店',0,'雨後書店'],['/scene',1,'']]) {
+    await draft.fill(command);
+    await draft.press('Enter');
+    await dm.waitForFunction(()=>document.querySelector('#yw-scene textarea')?.disabled===false,null,{timeout:4000});
+    const editor=dm.locator('#yw-scene');
+    await editor.locator('button').nth(action).evaluate(el=>el.click());
+    await editor.waitFor({state:'detached',timeout:4000});
+    const actual=await dm.evaluate(async()=>{
+      const i=WOS.instance();
+      return (await WOS.api('/api/conversations/'+i.__live.convOf[i.state.who].id)).settings.fictionScene;
+    });
+    ok(actual===value && await draft.inputValue()==='', '私聊場景'+(value?'套用':'清除'));
+  }
+  await draft.fill('/game');
+  await draft.press('Enter');
+  const games=dm.locator('#yw-games');
+  ok(await games.locator('button').count()===4 && await draft.inputValue()==='' &&
+    await dm.evaluate(()=>!trCalls.length),'私聊遊戲選單不傳訊或呼叫 AI');
+  await games.locator('button').last().evaluate(el=>el.click());
+  await draft.fill('/translate Good afternoon');
+  await draft.press('Enter');
+  const tr=dm.locator('#yw-translate');
+  ok(await tr.count()===1 && await dm.evaluate(()=>!trCalls.length),'翻譯預覽不自動呼叫模型或傳訊');
+  await tr.locator('button').first().evaluate(el=>el.click());
+  await dm.waitForFunction(()=>document.querySelector('#yw-translate [role=status]').textContent!=='翻譯中…',null,{timeout:5000});
+  ok(await dm.evaluate(()=>{
+    WOS.api=beforeTranslate;
+    const output=document.querySelector('#yw-translate [role=status]');
+    return trCalls.length===1 && trCalls[0][0]==='/api/ai/design' && trCalls[0][1].prompt==='Good afternoon' &&
+      output.textContent==='<b>午安</b>' && !output.childElementCount;
+  }) && await draft.inputValue()==='/translate Good afternoon','只提交待譯原文，譯文純文字顯示並保留草稿');
+  await tr.locator('button').last().evaluate(el=>el.click());
+  await draft.fill('/worldbook');
+  await draft.press('Enter');
+  await dm.waitForFunction(()=>document.querySelector('#yw-worldbooks [role=status] p'),null,{timeout:5000});
+  const wb=await dm.locator('#yw-worldbooks').innerText();
+  ok(wb.includes('共用書 · 共用 · 1 條') && wb.includes('限定書 · 角色限定 · 1 條') &&
+    wb.includes('舊版 · 舊共用') && wb.includes('舊版 · 舊限定') &&
+    !/停用書|其他角色書|不顯示內文|舊停用/.test(wb),'私聊世界書限當前角色並過濾詞條',wb);
+  await dm.locator('#yw-worldbooks button').evaluate(el=>el.click());
+  await draft.fill('/note 明日行程\n下午三點');
+  await draft.press('Enter');
+  ok(await draft.inputValue()==='' && await dm.evaluate(()=>JSON.parse(localStorage.getItem('warmth.notes')).notes[0].blocks[0].v==='明日行程\n下午三點'),'私聊建立多行筆記');
+  await draft.fill('保留草稿');
+  await draft.evaluate(async box=>{
+    const dt=new DataTransfer();
+    const blob=await new Promise(resolve=>document.createElement('canvas').toBlob(resolve));
+    dt.items.add(new File([blob],'paste.png',{type:'image/png'}));
+    box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));
+  });
+  const preview=dm.locator('.xp-pick');
+  await preview.locator('[data-x="send"]:enabled').waitFor({timeout:5000});
+  await preview.locator('[data-x="close"]').first().evaluate(el=>el.click());
+  ok(await draft.inputValue()==='保留草稿','私聊貼上 PNG 可預覽及取消，保留草稿');
+  await draft.fill('');
+  await dm.evaluate(()=>{
+    const i=WOS.instance(), key=i.state.who;
+    window.retryApi=WOS.api;
+    window.retryAttempts=0;
+    WOS.api=(path,opt)=>{
+      if (path.endsWith('/messages?limit=60') && !retryAttempts++)
+        return new Promise((_,reject)=>{window.failPending=()=>reject(new Error('offline'));});
+      return retryApi(path,opt);
+    };
+    window.pendingKey=key;
+    i.__loadThread(key).catch(()=>{});
+  });
+  const status=dm.locator('.ct-thread-status');
+  await status.waitFor({timeout:4000});
+  ok((await status.innerText()).includes('正在載入'),'慢速載入提示');
+  await dm.evaluate(()=>{
+    const i=WOS.instance();
+    i.openChat(Object.keys(i.__live.convOf).find(k=>k!==pendingKey));
+    failPending();
+  });
+  await status.waitFor({state:'detached',timeout:4000});
+  ok(await dm.evaluate(()=>WOS.instance().state.who!==pendingKey),'切換後舊對話的錯誤不顯示在新對話');
+  await dm.evaluate(()=>WOS.instance().openChat(pendingKey));
+  await status.locator('button').evaluate(el=>el.click(),null,{timeout:4000});
+  await status.waitFor({state:'detached',timeout:4000});
+  ok(await dm.evaluate(()=>{WOS.api=retryApi;return retryAttempts>=2 && !WOS.instance().__threadStatus(pendingKey);}),
+    '回到原對話可重試並清除提示');
+  const older=await dm.evaluate(async()=>{
+    const i=WOS.instance(), key=i.state.who, original=WOS.api;
+    const ids=()=>i.state.threads[key].map(m=>m.id).join(',');
+    const before=ids();
+    WOS.api=(path,opt)=>path.includes('?limit=40&before=') ? Promise.reject(Error('offline')) : original(path,opt);
+    try { await i.__loadOlder(key); } finally { WOS.api=original; }
+    return before===ids() && !i.__olderEnd(key);
+  });
+  ok(older && (await status.innerText()).includes('更早'),'歷史分頁失敗保留原訊息並可重試');
+  await status.locator('button').evaluate(el=>el.click());
+  await status.waitFor({state:'detached',timeout:4000});
+  const deep=await dm.evaluate(async()=>{
+    const i=WOS.instance(), key=i.state.who, original=WOS.api;
+    const prior=i.state.threads[key];
+    WOS.api=(path,opt)=>path.includes('?limit=100&before=') ? Promise.reject(Error('offline')) : original(path,opt);
+    try { await i.__loadThread(key); } catch {} finally { WOS.api=original; }
+    return [prior.length,i.state.threads[key]===prior,i.__threadStatus(key)];
+  });
+  ok(deep[0]>60 && deep[1] && deep[2]==='failed','重試可讀取更早訊息，深層重新整理失敗不截短紀錄',deep);
+  await dm.evaluate(()=>{const i=WOS.instance();i.__trimThread(i.state.who,60);});
   const race = await dm.evaluate(async () => {
     const i = WOS.instance(), key = i.state.who;
     const old = WOS.api, waits=[];
@@ -313,6 +1141,90 @@ async function run(BR) {
     return writes;
   });
   ok(mutations===0, '尺寸未變，20 次 resize 不重寫根元素尺寸與樣式', mutations);
+  const branchSource=await api(p,'/api/characters',{body:{name:'分支測試',data:{age:25}}});
+  const branchConv=branchSource.body.conversationId;
+  await p.evaluate(id=>{
+    const db=YWVecMem._app().db, now=Date.now();
+    for(const key of ['first','recalled','point','later'])db.run(
+      'INSERT INTO messages(id,conversation_id,sender,content,created_at,meta) VALUES(?,?,?,?,?,?)',
+      'm_branch_'+key,id,'user',key,now,JSON.stringify({recalled:key==='recalled'}));
+  },branchConv);
+  await dm.evaluate(async id=>{
+    const i=WOS.instance();await i.__live.reload();i.__openConv(id);
+    window.prompt=()=> '新路線';
+  },branchConv);
+  const pivot=dm.locator('.cr-room .xp-bub[data-xmid]').filter({hasText:'point'}).first();
+  await pivot.waitFor({timeout:5000});
+  await pivot.dispatchEvent('contextmenu');
+  await dm.locator('.xm-sheet:not(.out) [data-xm=branch]').click({timeout:4000});
+  await dm.waitForFunction(()=>WOS.instance().state.who.startsWith('branch_'),null,{timeout:6000});
+  const branchId=await dm.evaluate(()=>{
+    const i=WOS.instance();delete window.prompt;return i.__live.convOf[i.state.who].id;
+  });
+  const fork=await p.evaluate(([src,id])=>{
+    const db=YWVecMem._app().db;
+    return [db.all('SELECT id,content,meta FROM messages WHERE conversation_id=? ORDER BY rowid',id),
+      db.get('SELECT COUNT(*) n FROM messages WHERE conversation_id=?',src).n,
+      db.get('SELECT title FROM conversations WHERE id=?',id).title];
+  },[branchConv,branchId]);
+  ok(fork[0].map(m=>m.content).join('|')==='first|point' && fork[0].every(m=>!m.id.startsWith('m_branch_')&&JSON.parse(m.meta).noMem)
+    &&fork[1]===4&&fork[2]==='新路線','分支只含起點以前可見文字，獨立識別、保留原對話',fork);
+  await pivot.dispatchEvent('contextmenu');
+  await dm.locator('.xm-sheet:not(.out) [data-xm=branches]').click({timeout:4000});
+  const manager=dm.locator('.xm-sheet:not(.out)[aria-label="管理分支"]');
+  ok(await manager.locator('section').count()===2,'分支管理只顯示相同對話家族');
+  await dm.evaluate(()=>{window.prompt=()=> '改名 <分支>';});
+  await manager.locator('[data-xm=rename]').click({timeout:4000});
+  await manager.getByText('目前 · 改名 <分支>',{exact:true}).waitFor({timeout:6000});
+  await manager.locator('[data-xm=compare]').press('Enter');
+  const comparison=dm.locator('.xm-sheet:not(.out)[aria-label="分支比較"]');
+  await comparison.waitFor({timeout:4000});
+  const comparisonText=await comparison.innerText();
+  ok(comparisonText.includes('第 3 則') && comparisonText.includes('later') && !comparisonText.includes('recalled') &&
+    comparisonText.includes('沒有後續文字'),'分支比較略過共同前綴與收回訊息',comparisonText);
+  await comparison.locator('[data-xm=return]').click();
+  const unrelated=await api(p,'/api/conversations/'+branchId+'/compare/'+conv);
+  ok(unrelated.status===400,'拒絕跨原對話比較');
+  await manager.locator('[data-xm=switch]').press('Enter');
+  await dm.waitForFunction(id=>{const i=WOS.instance();return i.__live.convOf[i.state.who].id===id},branchConv,{timeout:4000});
+  ok(await dm.evaluate(id=>Object.values(WOS.instance().__live.convOf).some(c=>c.id===id&&c.title==='改名 <分支>'),branchId),'重新命名後保留名稱並以鍵盤切回原對話');
+  const wrong=await api(p,'/api/conversations/'+branchId+'/branches',{body:{title:'錯誤起點',messageId:'m_branch_point'}});
+  ok(wrong.status===404,'拒絕跨對話分支起點',wrong.status);
+  const editText=(id,text)=>api(p,'/api/messages/m_branch_'+id,{method:'PUT',body:{text}});
+  const snapshot=()=>p.evaluate(()=>YWVecMem._app().db.get(
+    "SELECT (SELECT count(*) FROM conversations) AS convs,(SELECT count(*) FROM messages WHERE json_extract(meta,'$.branchCopy')=1) AS copies,content FROM messages WHERE id='m_branch_point'"));
+  const beforeEdit=await snapshot();
+  await p.evaluate(()=>{
+    const db=YWVecMem._app().db, original=db.run;
+    db.run=function(sql,...args){
+      if(sql.startsWith('UPDATE messages SET content =')&&args.at(-1)==='m_branch_point'){
+        db.run=original;
+        throw new Error('Simulated edit write failure');
+      }
+      return original.call(this,sql,...args);
+    };
+  });
+  await pivot.dispatchEvent('contextmenu');
+  await dm.locator('.xm-sheet:not(.out) [data-xm=edit]').click({timeout:4000});
+  const branchRetryPanel=dm.locator('.xm-sheet:not(.out)[aria-label="編輯訊息"]');
+  const branchRetryPanelText=branchRetryPanel.locator('[data-in=t]');
+  await branchRetryPanelText.fill('新版');
+  await branchRetryPanel.locator('[data-xm=save]').click();
+  await branchRetryPanel.locator('[role=alert]').waitFor({timeout:4000});
+  ok(JSON.stringify(await snapshot())===JSON.stringify(beforeEdit),'編輯寫入失敗時回復分支、訊息數與原文');
+  ok(await branchRetryPanelText.inputValue()==='新版'&&await branchRetryPanelText.isEditable(),'失敗保留編輯草稿並解除唯讀');
+  await branchRetryPanel.getByText('重試儲存').click();
+  await branchRetryPanel.waitFor({state:'detached',timeout:5000});
+  const savedEdit=await p.evaluate(()=>YWVecMem._app().db.get(
+    "SELECT id AS branchId FROM conversations WHERE title LIKE '編輯前 · %' AND json_extract(settings,'$.branchPoint')='m_branch_point'"));
+  ok(!!savedEdit.branchId&&(await snapshot()).convs===beforeEdit.convs+1,'重試僅產生一個自動分支');
+  const preserved=await p.evaluate(([id,src])=>{
+    const db=YWVecMem._app().db;
+    return [id,src].map(k=>db.all('SELECT content FROM messages WHERE conversation_id=? ORDER BY rowid',k).map(r=>r.content).join('|'));
+  },[savedEdit.branchId,branchConv]);
+  ok(preserved[0]==='first|point|later'&&preserved[1]==='first|recalled|新版|later','保留原文與後續可見文字，不包含收回訊息',preserved);
+  const same=await editText('point','新版'), latest=await editText('later','最末修訂');
+  ok(same.status===200&&latest.status===200&&!same.body.branchId&&!latest.body.branchId,'相同文字與最後一則不建立多餘分支');
   const room = await page(p, 'Group.html');
   await room.waitForFunction(()=>window.GR && !GR.S.loading);
   const rooms = await room.evaluate(async gid=>{
@@ -323,6 +1235,10 @@ async function run(BR) {
     const tick=()=>new Promise(ok=>setTimeout(ok,15));
     const old=WOS.api, origFetch=window.top.fetch;
     WOS.api=async (path,opt)=>{
+      if (path==='/api/conversations/'+gid && (!opt?.body || opt.body.settings?.fictionScene!==undefined)) return old(path,opt);
+      if (path.endsWith('/lore') && !S.conv.members.some(id=>path==='/api/characters/'+encodeURIComponent(id)+'/lore'))
+        throw Error('非成員查詢');
+      if (path==='/api/world-studio' || path.endsWith('/lore')) return old(path,opt);
       if (!opt?.body) return [];
       if (path.endsWith('/messages') && opt.body.text) return new Promise((_,no)=>{fail=no;});
       if (!path.endsWith('/read')) writes.push(path);
@@ -337,11 +1253,57 @@ async function run(BR) {
     try {
       openGroup(gid);
       await tick();
+      type('/scene 群組花園');
+      send();
+      const scene=document.querySelector('#yw-scene');
+      for(let j=0;j<100 && scene.querySelector('textarea').disabled;j++) await tick();
+      scene.querySelector('button').click();
+      for(let j=0;j<100 && scene.open;j++) await tick();
+      if (S.draft || S.conv.settings.fictionScene!=='群組花園' || fail) throw Error('群聊場景設定錯誤');
+      type('/translate hello');
+      send();
+      if (fail || S.draft!=='/translate hello') throw Error('群聊翻譯未保留草稿');
+      document.querySelector('#yw-translate').close();
+      type('/worldbook');
+      send();
+      const books=document.querySelector('#yw-worldbooks');
+      for(let j=0;j<100 && !books.querySelector('[role=status] p');j++) await tick();
+      if (fail || !books.innerText.includes('共用書') || (books.innerText.match(/舊共用/g)||[]).length!==1 || /其他角色書|停用書|舊停用|無法讀取/.test(books.innerText))
+        throw Error('群組世界書範圍錯誤');
+      books.close();
+      type('/note 群聊備忘');
+      send();
+      if (fail || S.draft || JSON.parse(localStorage.getItem('warmth.notes')).notes[0].title!=='群聊備忘')
+        throw Error('群聊筆記未儲存或誤送');
+      type('/memory');
+      send();
+      if (fail || S.draft || !document.querySelector('#gsheet [data-in="mt"]')) throw Error('未開啟群組記憶');
+      document.querySelector('#gsheet [data-sx="close"]').click();
+      type('/找 下午茶');
+      send();
+      if (fail || S.draft || document.querySelector('[data-in="sq"]')?.value!=='下午茶')
+        throw Error('群聊搜尋指令誤送');
+      document.querySelector('#gsheet [data-sx="close"]').click();
       type('第一則草稿');
+      const box=document.querySelector('#gdraft');
+      localStorage.setItem('warmth.chat.sendKey','mod');
+      const plain=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});
+      box.dispatchEvent(plain);
+      localStorage.removeItem('warmth.chat.sendKey');
+      if (plain.defaultPrevented || box.value!=='第一則草稿') throw Error('群聊快捷鍵誤送');
+      box.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
+      const enter=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});
+      box.dispatchEvent(enter);
+      if (!enter.defaultPrevented || box.value!=='第一則草稿') throw Error('群聊選字誤送');
       const sent=send();
-      const input=document.querySelector('[data-in="t-file"]'), dt = new DataTransfer();
-      dt.items.add(new File(['sample'],'image.png',{type:'image/png'}));
-      input.files=dt.files; input.dispatchEvent(new Event('change',{bubbles:true}));
+      const dt = new DataTransfer();
+      const blob=await new Promise(resolve=>document.createElement('canvas').toBlob(resolve));
+      dt.items.add(new File([blob],'image.png',{type:'image/png'}));
+      box.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));
+      await document.querySelector('#gsheet img').decode();
+      await tick();
+      if (uploaded) throw Error('群聊未確認就上傳');
+      document.querySelector('[data-sx="confirm-photo"]').click();
       openGroup(second);
       type('乙群打到一半');
       fail(new Error('離線'));
@@ -361,6 +1323,22 @@ async function run(BR) {
   ok(rooms.other.join('|')==='true|乙群打到一半|0' && rooms.second==='乙群打到一半', '晚到的回應不切換群組、不污染其他對話',rooms);
   ok(rooms.restored==='第一則草稿' && rooms.late==='新的草稿', '離線失敗可恢復文字，後續新草稿優先',rooms);
 
+  await room.evaluate(()=>{
+    const box=document.querySelector('#gdraft');
+    box.value='/game';
+    box.dispatchEvent(new Event('input',{bubbles:true}));
+    GR.send();
+    document.querySelector('#yw-games button').click();
+  });
+  for(let i=0;i<60 && !frameOf(p,'ChessClub.html');i++) await sleep(100);
+  const chess=frameOf(p,'ChessClub.html');
+  await chess?.waitForSelector('.cc-lobby',{timeout:6000});
+  ok(!!chess && (await chess.innerText('body')).includes('西洋棋'),'群聊遊戲選單開啟西洋棋大廳');
+  const notesPage=await page(p,'Notes.dc.html');
+  await notesPage.evaluate(()=>WOS.instance().goFolder('all'));
+  await notesPage.waitForFunction(()=>document.body.innerText.includes('群聊備忘'),null,{timeout:5000});
+  ok(await notesPage.evaluate(()=>['明日行程','群聊備忘'].every(t=>document.body.innerText.includes(t))),
+    '備忘錄頁面可讀取私聊及群聊建立的筆記');
   await api(p, '/api/characters/' + cid, { method: 'DELETE' });
   await sleep(800);
   const cnt5 = await p.evaluate((cid) => new Promise((ok2) => { const r = indexedDB.open('warmth-vecmem'); r.onsuccess = () => { const q = r.result.transaction('v').objectStore('v').index('cid').count(cid); q.onsuccess = () => ok2(q.result); }; }), cid);
@@ -378,7 +1356,7 @@ async function run(BR) {
 }
 
 const chromium = await loadPlaywright();
-const BR = await chromium.launch();
+const BR = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
 try { await run(BR); }
 catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.log('  ✗ 測試中斷：' + (e && e.stack || e)); }
 await BR.close();

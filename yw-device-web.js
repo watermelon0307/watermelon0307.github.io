@@ -283,7 +283,7 @@
      每個平台都跑：排推播、打開對的聊天、分享進來、新版提示
      ============================================================ */
   var NAMES = {};
-  function pushSettings() { var s = lsGet("warmth.settings") || {}; return { notify: s.notify !== false, preview: !!(state().preview) }; }
+  function pushSettings() { var s = window.YWPreferences ? window.YWPreferences.notifications() : lsGet("warmth.settings") || {}; return { notify: s.notify !== false, preview: !!(state().preview) }; }
   function inDnd(at) { try { return !!(W.YWRing && W.YWRing.inDnd && W.YWRing.inDnd(new Date(at))); } catch (e) { return false; } }
   /** 後端列出來的 → 通知的字（只有角色名字與固定的話；提醒開了預覽才帶她自己設的提醒文字） */
   function compose(x, preview) {

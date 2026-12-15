@@ -171,3 +171,6 @@
     transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
   }
 }
+.xm-compare {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow-wrap:anywhere}
+.xm-compare section {background:#ffffff0d;border-radius:12px;padding:10px;font-size:14px}
+.xm-compare p {white-space:pre-wrap;line-height:1.5}

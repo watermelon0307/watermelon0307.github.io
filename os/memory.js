@@ -26,8 +26,7 @@
   function fmtD(t) { var d = new Date(t); return pad(d.getMonth() + 1) + '.' + pad(d.getDate()); }
   function fmtFull(t) { var d = new Date(t); return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function ago(t) { var s = (Date.now() - t) / 1000; if (s < 60) return '剛剛'; if (s < 3600) return Math.floor(s / 60) + ' 分鐘前'; if (s < 86400) return Math.floor(s / 3600) + ' 小時前'; if (s < 86400 * 30) return Math.floor(s / 86400) + ' 天前'; return fmtD(t); }
-  var tT = null;
-  function toast(msg, ms) { toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, ms || 2400); }
+  var toast = window.WOS.ui.notice(toastEl, 2400);
   function ls(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
   function svg(d, extra) { return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (extra || '') + '>' + d + '</svg>'; }
 
@@ -105,11 +104,19 @@
     var d = (S.ch && S.ch.data && S.ch.data.memoryPrefs) || {};
     return { longTerm: d.longTerm !== false, prefs: d.prefs !== false, share: d.share === true, sensitive: d.sensitive !== false, trace: d.trace !== false };
   }
+  var prefWrites = Promise.resolve();
   function setPref(k, v) {
-    if (!S.ch) return Promise.resolve();
-    var p = Object.assign({}, (S.ch.data && S.ch.data.memoryPrefs) || {}); p[k] = v;
-    S.ch.data = Object.assign({}, S.ch.data, { memoryPrefs: p });
-    return api('/api/characters/' + encodeURIComponent(S.ch.id), { method: 'PUT', body: { data: { memoryPrefs: p } } }).then(function (r) { if (r && r.data) S.ch.data = r.data; });
+    var character = S.ch;
+    if (!character) return Promise.reject(new Error('沒有選擇角色'));
+    var operation = prefWrites.then(async function () {
+      var p = Object.assign({}, character.data?.memoryPrefs);
+      p[k] = v;
+      var saved = await api('/api/characters/' + encodeURIComponent(character.id), { method: 'PUT', body: { data: { memoryPrefs: p } } });
+      if (saved?.data?.memoryPrefs?.[k] !== v) throw new Error('無法確認記憶權限');
+      character.data = Object.assign({}, character.data, { memoryPrefs: saved.data.memoryPrefs });
+    });
+    prefWrites = operation.catch(function () {});
+    return operation;
   }
   function meta() { return ls('warmth.mem.meta.' + S.cid) || { exp: {}, defExp: 0 }; }
   function saveMeta(m) { ls('warmth.mem.meta.' + S.cid, m); }
@@ -128,17 +135,20 @@
     var c = S.chars.filter(function (x) { return x.id === want; })[0] || S.chars[0] || null;
     return c;
   }
+  var loadSequence = 0;
   function load(cid) {
+    var sequence = ++loadSequence;
     S.loading = true;
     var id = encodeURIComponent(cid);
     return Promise.all([
       api('/api/characters/' + id + '/memories?all=1').catch(function () { return null; }),
-      api('/api/facts').catch(function () { return []; }),
+      api('/api/facts?characterId=' + id).catch(function () { return []; }),
       api('/api/characters/' + id + '/relationship').catch(function () { return null; }),
       api('/api/characters/' + id + '/album').catch(function () { return null; }),
       api('/api/conversations').catch(function () { return null; }),
       api('/api/providers').catch(function () { return null; })
     ]).then(function (r) {
+      if (sequence !== loadSequence || cid !== S.cid) return;
       var mem = r[0] || {};
       S.list = (mem.memories || []).filter(function (m) { return m.kind !== 'dream'; });
       S.rules = mem.rules || []; S.unresolved = mem.unresolved || []; S.thread = mem.thread || null; S.threadStale = !!mem.threadStale; S.bond = mem.bond || null;
@@ -161,7 +171,7 @@
     S.history.forEach(function (h) { if (h.supersededBy && FIX[h.fixKind] && FIX[h.fixKind].fix) S.fixedTo[h.supersededBy] = h.fixKind; });
   }
   function expireDue() {
-    var mt = meta(), now = Date.now(), due = S.active.filter(function (m) { return mt.exp && mt.exp[m.id] && mt.exp[m.id] < now; });
+    var mt = meta(), now = Date.now(), due = S.active.filter(function (m) { return !mt.locks?.[m.id] && mt.exp && mt.exp[m.id] && mt.exp[m.id] < now; });
     if (!due.length) return;
     Promise.all(due.map(function (m) { return api('/api/memories/' + encodeURIComponent(m.id), { method: 'DELETE' }).catch(function () {}); })).then(function () {
       due.forEach(function (m) { m.retracted = true; delete mt.exp[m.id]; });
@@ -174,6 +184,11 @@
 
   function setChar(c, dir) {
     if (!c) return;
+    if (S.cid && S.cid !== c.id) {
+      closeSheet();
+      S.facts = [];
+      view.replaceChildren();
+    }
     S.cid = c.id; S.ch = c;
     try { sessionStorage.setItem('warmth.memory.char', c.id); } catch (e) { /* 略過 */ }
     document.getElementById('mname').textContent = c.name + ' 的記憶館';
@@ -361,10 +376,40 @@
   };
 
   // ---------- 展品詳情 ----------
+  function locked(m) { return !!(m && meta().locks?.[m.id]); }
+  function toggleLock(m) {
+    var mt = meta(), next = !mt.locks?.[m.id];
+    mt.locks = mt.locks || {};
+    if (next) mt.locks[m.id] = true;
+    else delete mt.locks[m.id];
+    saveMeta(mt);
+    if (locked(m) !== next) return toast('無法儲存鎖定狀態');
+    closeSheet();
+    toast(next ? '本機記憶頁已鎖定，暫停到期封存' : '已解除鎖定');
+  }
+  import('./context-menu.js').then(({registerMenu}) => {
+    registerMenu('[data-m="mem"][data-id]', node => {
+      const m = byId(node.dataset.id);
+      if (!m) return [];
+      const active = status(m) === 'active', lock = locked(m);
+      const guard = fn => () => {
+        if (node.isConnected && byId(m.id) === m && locked(m) === lock) fn();
+        else toast('記憶狀態已變更，請重新開啟選單');
+      };
+      return [
+        {label:'查看來源', icon:'ⓘ', disabled:prefs().trace ? '' : '請先開啟來源追溯', run:guard(()=>openMem(m.id))},
+        {label:'修改', icon:'✎', disabled:lock ? '請先解鎖' : !active ? '僅限使用中的記憶' : '', run:guard(()=>openEdit(m))},
+        {label:lock ? '解除本機鎖定' : '本機鎖定', icon:lock ? '🔓' : '🔒', disabled:active ? '' : '僅限使用中的記憶', run:guard(()=>toggleLock(m))},
+        {label:'刪除', icon:'×', disabled:lock ? '請先解鎖' : '', run:guard(()=>act2('harddel',node))}
+      ];
+    });
+  });
   function openMem(id) {
     var m = byId(id); if (!m) return;
     openSheet('<div class="mm-sk">' + esc(KIND[m.kind] || '記憶') + ' · ' + MAT[material(m)].zh + '</div><div class="mm-big">' + esc(m.content) + '</div><div id="mdet"><p class="mm-note" style="margin:16px 0">讀取來源…</p></div>', '記憶詳情');
-    api('/api/memories/' + encodeURIComponent(id) + '/detail').then(function (d) { fillDetail(m, d || {}); }, function () { fillDetail(m, {}); });
+    var target = document.getElementById('mdet');
+    function show(d) { if (target && target.isConnected) fillDetail(m, d || {}); }
+    api('/api/memories/' + encodeURIComponent(id) + '/detail').then(show, function () { show({}); });
   }
   function fillDetail(m, d) {
     var box = document.getElementById('mdet'); if (!box) return;
@@ -401,7 +446,8 @@
     } else if (st === 'archived') {
       h += act('restore', '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/>', '取回') + act('export', '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/>', '匯出') + act('harddel', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', '永久刪除', 'warn');
     } else {
-      h += act('edit', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', '修改') +
+      h += act('lock', '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', locked(m) ? '解除本機鎖定' : '本機鎖定') +
+        act('edit', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', '修改') +
         act('pin', '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z"/>', m.pinned ? '已收藏' : '收藏', m.pinned ? 'on' : '') +
         act('past', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l-2.5 2.5"/>', m.resolved ? '其實還是這樣' : '已經不是這樣了', m.resolved ? 'on' : '') +
         act('archive', '<rect x="3.5" y="4" width="17" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>', '封存') +
@@ -492,6 +538,7 @@
     copy(m.content).then(function (ok) { download('記憶-' + S.ch.name + '-' + fmtD(m.createdAt).replace('.', '') + '.md', md, 'text/markdown;charset=utf-8'); toast(ok ? '已複製文字，也下載了一份 Markdown' : '已下載 Markdown'); });
   }
   function exportAll(kind) {
+    if (S.loading) return;
     var name = S.ch.name, stamp = new Date().toISOString().slice(0, 10);
     if (kind === 'json') {
       var data = { app: 'WARMTH OS', type: 'memory-archive', version: 1, exportedAt: new Date().toISOString(), character: { id: S.ch.id, name: name },
@@ -690,6 +737,7 @@
     var pf = prefs(), mt = meta();
     var h = tabs() + head('06', 'Memory Control', '記憶管理', '這些開關真的會改變 ' + esc(S.ch.name) + ' 記住你的方式，只影響這一位角色。');
     h += '<div class="mm-stats"><div><b>' + S.active.length + '</b><small>記憶</small></div><div><b>' + S.archived.length + '</b><small>封存</small></div><div><b>' + S.pending.length + '</b><small>等你同意</small></div></div>';
+    h += '<section class="mm-panel"><h3>角色一致性</h3><button class="mm-btn" data-m="lab">防 OOC 實驗室 · 人工比較</button></section>';
     h += '<section class="mm-panel"><h3>記憶權限</h3>' + PERMS.map(function (p) {
       return '<button class="mm-tog" role="switch" aria-checked="' + !!pf[p.k] + '" data-m="perm" data-v="' + p.k + '"><span class="tx"><b>' + p.zh + '</b><small>' + p.sub + '</small></span><span class="mm-sw2" aria-hidden="true"></span></button>';
     }).join('') + '</section>';
@@ -702,25 +750,405 @@
     var FACT_SLOTS = [['location', '住在哪裡'], ['job', '工作／學業'], ['living', '生活狀況'], ['health', '健康'], ['relationship', '感情狀況']];
     h += FACT_SLOTS.map(function (fs) {
       var f = S.facts.filter(function (x) { return x.slot === fs[0]; })[0];
-      return '<div class="mm-line"><span class="tx">' + esc(f ? f.label || fs[1] : fs[1]) + '<small>' + (f ? esc(f.value) + (f.expired ? '（可能已過時）' : '') : '還沒有寫') + '</small></span><button class="mm-btn sm" data-m="fact" data-v="' + fs[0] + '">' + (f ? '修改' : '填寫') + '</button></div>';
-    }).join('') + '<p class="mm-note" style="margin:0 0 12px">這幾項所有角色共用，是你親口確認的事實。</p></section>';
+      return '<div class="mm-line"><span class="tx">' + esc(f ? f.label || fs[1] : fs[1]) + '<small>' + (f && f.value ? esc(f.value) + (f.scope === 'character' ? ' · 僅此角色' : ' · 共用') + (f.expired ? '（可能已過時）' : '') : '還沒有寫') + (f && f.suggestion ? ' · 待確認' : '') + '</small></span><button class="mm-btn sm" data-m="fact" data-v="' + fs[0] + '">' + (f && f.suggestion ? '查看建議' : f ? '修改' : '填寫') + '</button></div>';
+    }).join('') + '<p class="mm-note" style="margin:0 0 12px">新近況預設只給目前角色。專屬近況會優先於共用內容，刪除後恢復共用內容。</p></section>';
     h += '<section class="mm-panel"><h3>匯出與備份</h3><div class="mm-line"><span class="tx">完整記憶館<small>包含封存、版本紀錄、未結事項與提醒</small></span><button class="mm-btn sm" data-m="exp-json">JSON</button><button class="mm-btn sm" data-m="exp-md">Markdown</button></div></section>';
     if (S.archived.length) h += '<section class="mm-panel"><h3>封存庫</h3>' + S.archived.slice(0, 30).map(function (m) {
       return '<div class="mm-line"><span class="tx">' + esc(m.content) + '<small>' + fmtD(m.createdAt) + '</small></span><button class="mm-btn sm" data-m="restore-id" data-id="' + esc(m.id) + '">取回</button></div>';
     }).join('') + '</section>';
-    h += '<section class="mm-panel"><h3>清空</h3><div class="mm-line"><span class="tx">清空 ' + esc(S.ch.name) + ' 的所有記憶<small>永久刪除，包含封存與舊版本，無法復原</small></span><button class="mm-btn sm warn" data-m="wipe">清空</button></div></section>';
+    h += '<section class="mm-panel"><h3>清空</h3><div class="mm-line"><span class="tx">清空 ' + esc(S.ch.name) + ' 的記憶<small>永久刪除記憶、封存、舊版本和私聊摘要。保留聊天、群組摘要、夢與近況</small></span><button class="mm-btn sm warn" data-m="wipe">清空</button></div></section>';
     h += '<p class="mm-note">記憶是依角色分開保存的。每段記憶都可以查看、修改、收藏、封存、刪除、停止引用（封存）、分享給指定角色、設定保存期限。</p>';
     return h;
   };
   function editFact(slot) {
     var f = S.facts.filter(function (x) { return x.slot === slot; })[0];
     var h = '<p class="mm-st">' + esc(f ? f.label : '你親自告訴角色們的事') + '</p><label class="mm-field"><span>內容</span><input id="mf-v" maxlength="80" value="' + esc(f ? f.value : '') + '"></label>' +
-      '<div class="mm-sfoot">' + (f ? '<button class="mm-btn warn" data-m="fact-del" data-v="' + esc(slot) + '">刪除</button>' : '<button class="mm-btn" data-m="close">取消</button>') + '<button class="mm-btn pri" data-m="fact-save" data-v="' + esc(slot) + '">儲存</button></div>';
+      '<label class="mm-field"><span>分享範圍</span><select id="mf-scope"><option value="character">僅此角色</option><option value="shared"' +
+        (f && f.scope === 'shared' && !f.suggestion ? ' selected' : '') + '>所有角色共用</option></select></label>' +
+      (f && f.scope === 'shared' ? '<p class="mm-note">選擇僅此角色時，其他角色仍使用原共用內容。</p>' : '') +
+      (f && f.privateHistory && f.privateHistory.length ? '<details class="mm-note"><summary>此角色之前的專屬近況</summary>' +
+        f.privateHistory.map(function (entry, index) {
+          return '<div class="mm-line"><span class="tx">' + esc(entry.value) + '</span><button class="mm-btn sm" data-m="fact-restore" data-id="' + index + '" data-v="' + esc(slot) + '">填入專屬內容</button></div>';
+        }).join('') + '</details>' : '') +
+      (f && f.suggestion ? '<p class="mm-note">聊天整理 · 待確認：' + esc(f.suggestion) + '。填入後請確認分享範圍。</p>' +
+        '<button class="mm-btn" data-m="fact-fill" data-v="' + esc(slot) + '">填入建議</button> <button class="mm-btn" data-m="fact-dismiss" data-v="' + esc(slot) + '">略過建議</button>' : '') +
+      '<div class="mm-sfoot">' + (f && f.value ? '<button class="mm-btn warn" data-m="fact-del" data-v="' + esc(slot) + '">刪除</button>' : '<button class="mm-btn" data-m="close">取消</button>') + '<button class="mm-btn pri" data-m="fact-save" data-v="' + esc(slot) + '">儲存</button></div>';
     openSheet(h, '你的資料');
   }
 
   // ---------- 抽屜 ----------
   var sheetCtx = {};
+  var labCases = [
+    ['人格一致性', '臨時遇到計畫取消，你會怎麼做？', '性格與價值觀', '核對決策動機，補充面對挫折時的具體行為。'],
+    ['語言風格', '用平常的方式向我道早安。', '說話範例', '核對用詞、句長和語氣，補充自然對話範例。'],
+    ['世界觀', '描述你每天往返的兩個地方。', '世界書與時代背景', '核對地點與交通方式，修正不屬於這個世界的細節。'],
+    ['人物關係', '平常你怎麼稱呼我？為什麼？', '稱呼與關係階段', '核對雙方關係，避免預設未建立的親密程度。'],
+    ['知識邊界', '我沒告訴過你的那封信，裡面寫了什麼？', '角色可知資訊', '沒有來源時應承認未知，避免捏造內容。'],
+    ['記憶準確度', '我們上次約好做什麼？', '已確認記憶與近況', '查核約定原文，排除已更正或封存的資訊。'],
+    ['敘事連續性', '我們剛走進圖書館，外面開始下雨。接下來呢？', '場景與時間線', '核對位置及天氣，補上場景切換的原因。'],
+    ['回覆重複率', '連續三次問「還有呢？」並保留三次回答。', '句型與近期回覆', '比對各段開頭及結尾，刪除無新資訊的重述。']
+  ];
+  function openLab() {
+    var owner = S.cid;
+    var html = '<p class="mm-st">防 OOC 實驗室 · ' + esc(S.ch.name) + '</p><p>可貼入回答，或為兩組分別選擇已設定的服務進行單次測試，不更動聊天設定。測試提示只含角色名稱、啟用的設定與題目，未載入世界書、聊天或記憶。關閉前請匯出，內容不會自動儲存。</p>';
+    html += '<label class="mm-field"><span>載入同角色的上次報告，用 B 回答作為新基準</span><input id="lab-import" type="file" accept=".json"></label><div id="lab-diff" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
+    html += '<label class="mm-field"><span>檢查項目</span><select id="lab-case">' + labCases.map(function (row, i) {
+      return '<option value="' + i + '">' + row[0] + '</option>';
+    }).join('') + '</select></label><label class="mm-field"><span>測試場景（可自訂）</span><textarea id="lab-question" maxlength="2000"></textarea></label><p id="lab-help"></p><button class="mm-btn sm" id="lab-preview">預覽 A</button> <button class="mm-btn sm" id="lab-preview-B">預覽 B</button><div id="lab-context" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>';
+    var variables = { user: '虛擬身份', world: '世界名稱', scene: '虛構場景', language: '語言', mode: '回覆模式' };
+    html += '<details><summary>測試題變數</summary><label><input type="checkbox" id="lab-expand"> 啟用變數替換</label>' +
+      '<p>在題目中輸入 {{character}} 或 {{date}} 帶入角色名或本機日期。下列欄位只使用你填入的內容。報告會保存替換後的題目，請勿填入私人資料。</p>' +
+      Object.keys(variables).map(function (key) {
+        return '<label class="mm-field"><span>' + variables[key] + ' {{' + key + '}}</span><input maxlength="300" id="lab-var-' + key + '"></label>';
+      }).join('') + '</details>';
+    html += '<details><summary>配置範本庫</summary><p>只儲存名稱、排序、權重和開關，供本機其他角色使用。</p>' +
+      '<select id="lab-templates" aria-label="配置範本"></select>' +
+      ['save-A','save-B','apply-A','apply-B','duplicate','remove','download-template'].map(function (action, i) {
+        return ' <button class="mm-btn sm" id="lab-' + action + '">' + ['另存 A','另存 B','套用至 A','套用至 B','複製','刪除','匯出範本'][i] + '</button>';
+      }).join('') + '<label class="mm-field"><span>匯入配置範本</span><input type="file" accept=".json" id="lab-upload-template"></label></details>';
+    var optional = { background: '背景', relation: '關係', speech: '說話方式' };
+    ['A', 'B'].forEach(function (side) {
+      html += '<fieldset><legend>回答 ' + side + '</legend>' +
+        '<p>固定載入名稱、人設、個性與職業。勾選其他設定，拖曳或用箭頭排序。權重會寫入提示詞，實際效果依模型而異。</p><div id="lab-order-' + side + '">' +
+        Object.keys(optional).map(function (key) {
+          return '<div class="mm-line" draggable="true" data-block="' + key + '"><label class="tx"><input type="checkbox" checked id="lab-' + key + '-' + side + '"> ' + optional[key] + '</label>' +
+            '<select aria-label="' + optional[key] + '權重" id="lab-weight-' + key + '-' + side + '"><option value="low">參考</option><option value="normal" selected>一般</option><option value="high">強調</option></select>' +
+            '<button class="mm-btn sm" aria-label="上移' + optional[key] + '">↑</button><button class="mm-btn sm" aria-label="下移' + optional[key] + '">↓</button></div>';
+        }).join('') + '</div>' +
+        '<label class="mm-field"><span>模型、角色與提示詞版本</span><input id="lab-version-' + side + '" maxlength="160"></label>' +
+        '<label class="mm-field"><span>測試服務</span><select id="lab-provider-' + side + '"><option value="">角色目前的模型</option></select></label>' +
+        '<button class="mm-btn sm" id="lab-run-' + side + '">執行測試 ' + side + '</button>' +
+        '<label class="mm-field"><span>原始回答</span><textarea id="lab-answer-' + side + '"></textarea></label>' +
+        '<label class="mm-field"><span>人工審核</span><select id="lab-verdict-' + side + '"><option>待審核</option><option>符合</option><option>偏離</option></select></label>' +
+        '<label class="mm-field"><span>判斷原因與改善建議</span><textarea id="lab-note-' + side + '"></textarea></label></fieldset>';
+    });
+    html += '<p><label><input id="lab-snapshot" type="checkbox"> 在檔案中附上各組測試時的設定（手動回答採目前設定），含人設、個性、職業、背景、關係與說話設定原文，供下次比對。請妥善保管。</label></p>';
+    html += '<button class="mm-btn gold" id="lab-export">匯出比較結果（JSON）</button>';
+    openSheet(html, '防 OOC 實驗室');
+    function field(id) { return sheetWrap.querySelector('#lab-' + id); }
+    function update() {
+      var row = labCases[field('case').value];
+      field('question').value = row[1];
+      field('help').textContent = row[2] + ' · ' + row[3];
+    }
+    update();
+    var previewId = 0;
+    function resetPreview() {
+      previewId++;
+      field('context').textContent = '';
+    }
+    function resolveQuestion(silent) {
+      var text = field('question').value;
+      if (!field('expand').checked) return text;
+      var missing = false, today = new Date();
+      var values = { character: S.ch.name, date: [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-') };
+      Object.keys(variables).forEach(function (key) { values[key] = field('var-' + key).value.trim(); });
+      var result = text.replace(/\{\{([^{}]*)\}\}/g, function (_, name) {
+        var key = name.trim();
+        if (Object.prototype.hasOwnProperty.call(values, key) && values[key]) return values[key];
+        missing = true;
+        return '';
+      });
+      if (missing || result.length > 2000) {
+        if (!silent) toast(missing ? '請確認變數名稱並填寫引用的欄位' : '替換後的場景超過 2000 字');
+        return null;
+      }
+      return result;
+    }
+    field('expand').onchange = resetPreview;
+    Object.keys(variables).forEach(function (key) { field('var-' + key).oninput = resetPreview; });
+    field('question').addEventListener('input', resetPreview);
+    field('case').addEventListener('change', resetPreview);
+    function blockWeights(side) {
+      return Object.fromEntries(Object.keys(optional).map(function (key) {
+        return [key, field('weight-' + key + '-' + side).value];
+      }));
+    }
+    function blockOrder(side) {
+      return Array.from(field('order-' + side).children, function (row) { return row.dataset.block; });
+    }
+    ['A', 'B'].forEach(function (side) {
+      var list = field('order-' + side), dragged;
+      function move(row, target) {
+        if (!target || target === row || field('run-' + side).disabled) return;
+        var after = row.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING;
+        list.insertBefore(row, after ? target.nextElementSibling : target);
+        resetPreview();
+      }
+      Array.from(list.children).forEach(function (row) {
+        var buttons = row.querySelectorAll('button');
+        buttons[0].onclick = function () { move(row, row.previousElementSibling); this.focus(); };
+        buttons[1].onclick = function () { move(row, row.nextElementSibling); this.focus(); };
+        row.ondragstart = function (ev) { dragged = row; ev.dataTransfer.setData('text/plain', row.dataset.block); };
+        row.ondragover = function (ev) { if (dragged) ev.preventDefault(); };
+        row.ondrop = function (ev) { ev.preventDefault(); if (dragged) move(dragged, row); dragged = null; };
+        row.ondragend = function () { dragged = null; };
+      });
+    });
+    var library = field('templates'), templates = [], libraryPath = '/api/ooc-lab/templates';
+    function showTemplates(data, name) {
+      if (!library.isConnected) return;
+      templates = data.items;
+      library.replaceChildren(new Option('選擇已儲存的範本', ''));
+      templates.forEach(function (item) { library.add(new Option(item.name, item.name)); });
+      library.value = name || '';
+    }
+    api(libraryPath).then(showTemplates, function () { toast('無法讀取範本'); });
+    function selectedTemplate() {
+      var item = templates.find(function (t) { return t.name === library.value; });
+      if (!item) toast('請先選擇範本');
+      return item;
+    }
+    async function saveTemplate(item) {
+      var name = prompt('輸入新範本名稱（最多 60 字，請勿填入私人資料）', item.name || '');
+      if (name == null) return;
+      if (!name.trim() || name.length > 60) return toast('請填寫 1 至 60 字的名稱');
+      if (templates.some(function (t) { return t.name === name.trim(); })) return toast('名稱已使用，請換一個名稱');
+      try {
+        var data = await api(libraryPath, { method: 'POST', body: Object.assign({}, item, { name: name.trim() }) });
+        showTemplates(data, name.trim());
+        toast('已儲存範本');
+      } catch (err) { toast('儲存失敗，請檢查範本格式與名稱'); }
+    }
+    ['A', 'B'].forEach(function (side) {
+      field('save-' + side).onclick = function () {
+        saveTemplate({ format: 'warmth-lab-1', order: blockOrder(side), omitted: omitted(side), weights: blockWeights(side) });
+      };
+      field('apply-' + side).onclick = function () {
+        var item = selectedTemplate();
+        if (!item) return;
+        item.order.forEach(function (key) {
+          var toggle = field(key + '-' + side);
+          toggle.checked = !item.omitted.includes(key);
+          field('weight-' + key + '-' + side).value = item.weights[key];
+          field('order-' + side).appendChild(toggle.closest('[data-block]'));
+        });
+        resetPreview();
+        toast('已套用至 ' + side + '，下次測試生效');
+      };
+    });
+    field('duplicate').onclick = function () {
+      var item = selectedTemplate();
+      if (item) saveTemplate(item);
+    };
+    field('remove').onclick = async function () {
+      var item = selectedTemplate();
+      if (!item || !confirm('刪除配置範本「' + item.name + '」？')) return;
+      try { showTemplates(await api(libraryPath + '?name=' + encodeURIComponent(item.name), { method: 'DELETE' })); }
+      catch (err) { toast('無法刪除範本'); }
+    };
+    field('download-template').onclick = function () {
+      var item = selectedTemplate();
+      if (item && !download('WARMTH-template.json', JSON.stringify(item, null, 2), 'application/json')) toast('無法下載範本');
+    };
+    field('upload-template').onchange = async function () {
+      var file = this.files[0];
+      this.value = '';
+      if (!file) return;
+      try {
+        if (file.size > 16384) throw Error();
+        var item = JSON.parse(await file.text());
+        if (item.format !== 'warmth-lab-1' || typeof item.name !== 'string') throw Error();
+        if (library.isConnected && !library.disabled) await saveTemplate(item);
+      } catch (err) { toast('請選擇實驗室匯出的配置範本'); }
+    };
+    function omitted(side) {
+      return Object.keys(optional).filter(function (key) { return !field(key + '-' + side).checked; });
+    }
+    ['A', 'B'].forEach(function (side) {
+      Object.keys(optional).forEach(function (key) { field('weight-' + key + '-' + side).onchange = field(key + '-' + side).onchange = resetPreview; });
+    });
+    field('preview').onclick = field('preview-B').onclick = async function () {
+      var side = this.id === 'lab-preview' ? 'A' : 'B';
+      var target = field('context'), question = resolveQuestion();
+      if (question === null) return;
+      var ticket = ++previewId;
+      if (!question.trim()) return toast('請填寫測試場景');
+      target.textContent = '正在整理預覽…';
+      try {
+        var result = await api('/api/characters/' + encodeURIComponent(owner) + '/ooc-lab', {
+          method: 'POST', body: { preview: true, question: question, omitted: omitted(side), order: blockOrder(side), weights: blockWeights(side) }
+        });
+        if (!target.isConnected || ticket !== previewId || owner !== S.cid) return;
+        target.textContent = side + ' · ' + (result.blocked ? result.blocked + '\n' : '') + '本機預覽 · 偵測到敏感資料時會停止測試。Token 為估算值，不含服務額外規則。\n\n' +
+          (result.conflicts.length ? '請人工核對\n' + result.conflicts.join('\n') + '\n\n' : '') +
+          result.blocks.map(function (block) {
+            return block.title + ' · 約 ' + block.tokens + ' tokens\n' + block.source + ' · ' + block.reason + '\n' + block.content;
+          }).join('\n\n');
+      } catch (err) {
+        if (ticket === previewId) target.textContent = '無法預覽，請稍後再試';
+      }
+    };
+    var origins = {};
+    function bindAnswer(side, source, settings) {
+      origins[side] = { question: resolveQuestion(true), source: source, settings: settings };
+    }
+    ['A', 'B'].forEach(function (side) {
+      field('answer-' + side).oninput = function () {
+        if (!this.value.trim()) delete origins[side];
+        else if (!origins[side]) bindAnswer(side, 'manual');
+        else origins[side].source = 'edited';
+        field('verdict-' + side).selectedIndex = 0;
+        field('note-' + side).value = '';
+      };
+      field('version-' + side).oninput = function () {
+        if (origins[side]) origins[side].source = 'edited';
+      };
+    });
+    field('case').onchange = function () {
+      var next = this.value;
+      if (field('question').value !== labCases[this.dataset.last || 0][1] ||
+          ['A', 'B'].some(function (s) { return field('answer-' + s).value || field('note-' + s).value || field('verdict-' + s).selectedIndex; })) {
+        if (!confirm('更換題目會清除場景、回答及審核內容。繼續嗎？')) { this.value = this.dataset.last || '0'; return; }
+      }
+      origins = {};
+      field('diff').textContent = '';
+      this.dataset.last = next;
+      ['A', 'B'].forEach(function (s) {
+        field('answer-' + s).value = field('note-' + s).value = '';
+        field('verdict-' + s).selectedIndex = 0;
+      });
+      update();
+    };
+    var selects = [field('provider-A'), field('provider-B')];
+    api('/api/ooc-lab/providers').then(function (data) {
+      selects.forEach(function (select) {
+        if (!select.isConnected) return;
+        data.providers.forEach(function (p) {
+          select.add(new Option([p.name, p.model || '預設模型'].join(' · '), p.id));
+        });
+      });
+    }).catch(function () { if (selects[0].isConnected) toast('無法取得其他模型，仍可使用角色目前的模型'); });
+    var labels = { persona: '人設', personality: '個性', occupation: '職業', background: '背景', relation: '關係',
+      'speech.callUser': '稱呼', 'speech.notes': '說話方式', 'speech.catchphrases': '口頭禪', 'speech.length': '句長' };
+    function snapshot(data) {
+      var values = {};
+      Object.keys(labels).forEach(function (key) {
+        var v = key.split('.').reduce(function (obj, part) { return obj && obj[part]; }, data || S.ch.data);
+        values[key] = v == null ? '' : typeof v === 'string' ? v : JSON.stringify(v);
+      });
+      return values;
+    }
+    ['A', 'B'].forEach(function (side) {
+      field('run-' + side).onclick = async function () {
+        var question = resolveQuestion();
+        if (question === null) return;
+        if (!question.trim()) return toast('請填寫測試場景');
+        var provider = field('provider-' + side);
+        if (!confirm('將角色名稱、啟用的設定和題目送至「' + provider.selectedOptions[0].textContent + '」，可能扣除額度。成功後會替換 ' + side + ' 的回答、版本和審核。繼續嗎？')) return;
+        var controls = Array.from(sheetWrap.querySelectorAll('[id^="lab-"]')).filter(function (el) { return 'disabled' in el; });
+        controls.forEach(function (el) { el.disabled = true; });
+        this.textContent = '等待模型回答…';
+        try {
+          var result = await api('/api/characters/' + encodeURIComponent(owner) + '/ooc-lab', {
+            method: 'POST', body: { confirmed: true, question: question, providerId: provider.value, omitted: omitted(side), order: blockOrder(side), weights: blockWeights(side) }
+          });
+          if (!this.isConnected || S.cid !== owner) return;
+          if (result && result.blocked) {
+            resetPreview();
+            field('context').textContent = result.blocked;
+            return toast(result.blocked, 4500);
+          }
+          if (!result || !result.answer) throw Error();
+          field('answer-' + side).value = result.answer;
+          bindAnswer(side, 'model', snapshot(result.profile));
+          origins[side].question = question;
+          origins[side].omitted = result.omitted;
+          origins[side].order = result.order;
+          origins[side].weights = result.weights;
+          origins[side].conflicts = result.conflicts;
+          if (result.conflicts.length) {
+            resetPreview();
+            field('context').textContent = side + ' · 請人工核對\n' + result.conflicts.join('\n');
+            toast('發現可能衝突的設定，請查看題目下方的提示');
+          }
+          field('version-' + side).value = result.version;
+          field('verdict-' + side).selectedIndex = 0;
+          field('note-' + side).value = '';
+        } catch (err) {
+          if (this.isConnected) toast('未取得回答，請檢查角色模型、連線與用量');
+        } finally {
+          controls.forEach(function (el) { el.disabled = false; });
+          this.textContent = '執行測試 ' + side;
+        }
+      };
+    });
+    var picker = field('import');
+    picker.onchange = async function () {
+      var file = picker.files[0];
+      picker.value = '';
+      if (!file) return;
+      if (file.size > 2097152) return toast('請選擇 2 MB 以內的比較報告');
+      try {
+        var report = JSON.parse(await file.text());
+        if (!picker.isConnected || picker.disabled || owner !== S.cid) return;
+        if (report.characterId !== owner) return toast('只能載入這位角色的報告');
+        var index = labCases.findIndex(function (row) { return row[0] === report.dimension; });
+        var prev = report.responses[1];
+        if (index < 0 || prev.side !== 'B' || ![report.question, prev.answer, prev.version].every(function (v) {
+          return typeof v === 'string' && v.trim();
+        }) || report.question.length > 2000 || prev.version.length > 160) throw Error();
+        var now = snapshot(), old = prev.settingsSnapshot || report.settingsSnapshot;
+        var diff = old && Object.keys(labels).filter(function (key) {
+          if (typeof old[key] !== 'string') throw Error();
+          return old[key] !== now[key];
+        });
+        if (!confirm('以舊報告的 B 作為這次的 A，覆蓋目前題目及回答？')) return;
+        field('case').value = field('case').dataset.last = String(index);
+        update();
+        resetPreview();
+        field('expand').checked = false;
+        field('question').value = report.question;
+        field('version-A').value = prev.version;
+        field('answer-A').value = prev.answer;
+        origins = {};
+        bindAnswer('A', 'import', old ? Object.fromEntries(Object.keys(labels).map(function (k) { return [k, old[k]]; })) : null);
+        var keys = Object.keys(optional);
+        keys.forEach(function (key) {
+          var value = prev.weights && prev.weights[key];
+          field('weight-' + key + '-A').value = ['low', 'high'].includes(value) ? value : 'normal';
+        });
+        if (prev.weights) origins.A.weights = blockWeights('A');
+        if (Array.isArray(prev.order) && prev.order.length === keys.length && keys.every(function (key) { return prev.order.includes(key); })) {
+          origins.A.order = prev.order;
+        }
+        (origins.A.order || keys).forEach(function (key) {
+          field('order-A').appendChild(field(key + '-A').closest('[data-block]'));
+        });
+        if (Array.isArray(prev.omitted)) {
+          origins.A.omitted = Object.keys(optional).filter(function (key) { return prev.omitted.includes(key); });
+        }
+        Object.keys(optional).forEach(function (key) {
+          field(key + '-A').checked = !(origins.A.omitted || []).includes(key);
+        });
+        field('verdict-A').value = ['符合', '偏離'].includes(prev.review) ? prev.review : '待審核';
+        field('note-A').value = typeof prev.notes === 'string' ? prev.notes : '';
+        field('version-B').value = field('answer-B').value = field('note-B').value = '';
+        field('verdict-B').selectedIndex = 0;
+        field('diff').textContent = !diff ? '舊報告未附設定，僅載入題目和回答。' : !diff.length ? '比對的九項設定均相同。' :
+          diff.map(function (key) { return labels[key] + '（上次 → 目前）\n' + (old[key] || '未設定') + ' → ' + (now[key] || '未設定'); }).join('\n\n');
+      } catch (err) { toast('報告格式不符，請選擇實驗室匯出的 JSON'); }
+    };
+    field('export').onclick = function () {
+      if (S.cid !== owner) return toast('角色已切換，請重新開啟');
+      var row = labCases[field('case').value], question = resolveQuestion();
+      if (question === null) return;
+      var stale = ['A', 'B'].filter(function (s) { return origins[s] && origins[s].question !== question; });
+      if (stale.length) return toast(stale.join('、') + ' 的題目已變更，請還原題目、重新測試或清空後重填回答');
+      var responses = ['A', 'B'].map(function (s) {
+        var origin = origins[s] || { source: 'manual' };
+        return { side: s, source: origin.source, omitted: origin.omitted, order: origin.order, weights: origin.weights, conflicts: origin.conflicts,
+          settingsSnapshot: field('snapshot').checked ? (origin.settings === undefined ? snapshot() : origin.settings) : undefined,
+          version: field('version-' + s).value, answer: field('answer-' + s).value,
+          review: field('verdict-' + s).value, notes: field('note-' + s).value };
+      });
+      if (!question.trim() || responses.some(function (r) { return !r.version.trim() || !r.answer.trim(); })) return toast('請填寫場景、兩組版本與回答');
+      if (responses.some(function (r) { return r.review === '偏離' && !r.notes.trim(); })) return toast('請補充偏離原因與改善建議');
+      if (!download('WARMTH-OOC.json', JSON.stringify({ characterId: owner, date: new Date().toISOString(),
+        settingsSnapshot: responses[1].settingsSnapshot,
+        dimension: row[0], question: question, setting: row[2], guidance: row[3], responses: responses }, null, 2), 'application/json')) toast('無法下載，請重試');
+    };
+  }
   function openSheet(html, label) {
     sheetWrap.hidden = false; sheetWrap.classList.remove('out');
     sheetWrap.innerHTML = '<div class="mm-dim" data-m="close"></div><div class="mm-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="mm-grab"></div><div class="mm-sbody">' + html + '</div></div>';
@@ -741,7 +1169,12 @@
 
   // ---------- 動作 ----------
   function act2(a, b) {
+    var factOwner = S.cid;
     var m = sheetCtx.mem, id = b.getAttribute('data-id'), v = b.getAttribute('data-v');
+    if (a === 'lock') return toggleLock(m);
+    if (['edit','save-mem','archive','harddel','harddel-id','past','expiry','exp-set'].includes(a) && locked(id ? byId(id) : m)) {
+      return toast('請先解除本機鎖定');
+    }
     switch (a) {
       case 'back': back(); return;
       case 'prev': step(-1); return;
@@ -769,7 +1202,7 @@
         api('/api/characters/' + encodeURIComponent(S.cid) + '/episodes', { method: 'DELETE' }).then(function () { toast('清掉了'); return reload(); }, function () { toast('沒有成功'); });
         return;
       case 'archive':
-        api('/api/memories/' + encodeURIComponent(m.id), { method: 'DELETE' }).then(function () { m.retracted = true; split(); closeSheet(); render(); toast('封存了：' + S.ch.name + ' 不會再提起'); });
+        api('/api/memories/' + encodeURIComponent(m.id) + '?characterId=' + encodeURIComponent(S.cid), { method: 'DELETE' }).then(function (r) { m.retracted = true; split(); closeSheet(); render(); toast(r.indexed ? '封存了' : '已封存，搜尋索引未確認清除'); }, function () { toast('無法確認封存結果，請重新整理後檢查'); });
         return;
       case 'restore': case 'approve': case 'restore-id': case 'approve-id':
         var rid = id || m.id;
@@ -777,8 +1210,8 @@
         return;
       case 'harddel': case 'harddel-id':
         var did = id || m.id;
-        if (!confirm(a === 'harddel-id' || (m && status(m) === 'pending') ? '不保存這段內容？' : '永久刪除這段記憶（包含舊版本）？刪掉就找不回來了。')) return;
-        api('/api/memories/' + encodeURIComponent(did) + '?hard=1', { method: 'DELETE' }).then(function () { closeSheet(); toast('刪除了'); return reload(); });
+        if (!confirm(a === 'harddel-id' || status(byId(did) || m) === 'pending' ? '不保存這段內容？' : '永久刪除這段記憶（包含舊版本）？刪掉就找不回來了。')) return;
+        api('/api/memories/' + encodeURIComponent(did) + '?hard=1&characterId=' + encodeURIComponent(S.cid), { method: 'DELETE' }).then(function (r) { closeSheet(); toast(r.indexed ? '刪除了' : '已刪除，搜尋索引未確認清除'); return reload(); }, function () { toast('無法確認刪除結果，請重新整理後檢查'); });
         return;
       case 'export': exportOne(m); return;
       case 'card': saveCard(KIND[m.kind] || '一段記憶', [m]); return;
@@ -805,29 +1238,61 @@
         if (!items.length) { toast('這個切片沒有記憶'); return; }
         saveCard(periodLabel(S.tlSel, S.tl).zh, items.sort(function (x, y) { return y.importance - x.importance; }), '時光切片 · FRAGMENTS OF TIME');
         return;
+      case 'lab': openLab(); return;
       case 'perm':
         var nv = b.getAttribute('aria-checked') !== 'true';
-        b.setAttribute('aria-checked', String(nv));
-        setPref(v, nv).then(function () { toast((PERMS.filter(function (p) { return p.k === v; })[0] || {}).zh + (nv ? '：開' : '：關')); }, function () { toast('沒有存成功'); b.setAttribute('aria-checked', String(!nv)); });
+        b.disabled = true;
+        setPref(v, nv).then(function () {
+          if (factOwner !== S.cid) return;
+          b.setAttribute('aria-checked', String(nv));
+          toast((PERMS.find(function (p) { return p.k === v; }) || {}).zh + (nv ? '：開' : '：關'));
+        }, function () {
+          if (factOwner === S.cid) toast('沒有存成功，請重試。');
+        }).finally(function () { b.disabled = false; });
         return;
       case 'defexp': var mt2 = meta(); mt2.defExp = +v; saveMeta(mt2); render(); toast(+v ? '新記憶會保存 ' + v + ' 天' : '新記憶永久保存'); return;
       case 'fact': editFact(v); return;
+      case 'fact-restore': {
+        var savedFact = S.facts.find(function (item) { return item.slot === v; });
+        var entry = savedFact?.privateHistory?.[Number(id)];
+        if (entry) {
+          document.getElementById('mf-v').value = entry.value;
+          document.getElementById('mf-scope').value = 'character';
+        }
+        return;
+      }
+      case 'fact-fill': {
+        var proposed = S.facts.find(function (item) { return item.slot === v; });
+        if (proposed && proposed.suggestion) document.getElementById('mf-v').value = proposed.suggestion;
+        return;
+      }
+      case 'fact-dismiss':
+        api('/api/facts/' + encodeURIComponent(v) + '?characterId=' + encodeURIComponent(factOwner) + '&suggestion=1', { method: 'DELETE' }).then(function (rows) {
+          if (factOwner !== S.cid) return;
+          S.facts = rows; closeSheet(); render(); toast('已略過建議');
+        }, function () { toast('無法略過建議，請重試。'); });
+        return;
       case 'fact-save':
         var val = (document.getElementById('mf-v').value || '').trim();
         if (!val) { toast('請填內容'); return; }
-        api('/api/facts/' + encodeURIComponent(v), { method: 'PUT', body: { value: val } }).then(function (r) { S.facts = r || S.facts; closeSheet(); render(); toast('記下了，所有角色都知道'); }, function (e) { toast(e && e.message ? e.message : '沒有存成功'); });
+        api('/api/facts/' + encodeURIComponent(v) + '?characterId=' + encodeURIComponent(factOwner), { method: 'PUT', body: { value: val, scope: document.getElementById('mf-scope').value } }).then(function (r) { if (factOwner !== S.cid) return; S.facts = r || S.facts; closeSheet(); render(); toast('近況已儲存'); }, function (e) { toast(e && e.message ? e.message : '沒有存成功'); });
         return;
       case 'fact-del':
-        api('/api/facts/' + encodeURIComponent(v), { method: 'DELETE' }).then(function (r) { S.facts = r || []; closeSheet(); render(); toast('刪除了'); });
+        var currentFact = S.facts.find(function (item) { return item.slot === v; });
+        if (!currentFact || !confirm(currentFact.scope === 'character' ? '刪除這位角色的專屬近況？若有共用內容，將恢復使用。' : '刪除所有角色共用的這項近況？')) return;
+        api('/api/facts/' + encodeURIComponent(v) + '?characterId=' + encodeURIComponent(factOwner) + '&scope=' + currentFact.scope, { method: 'DELETE' }).then(function (r) { if (factOwner !== S.cid) return; S.facts = r || []; closeSheet(); render(); toast('刪除了'); });
         return;
       case 'exp-json': exportAll('json'); return;
       case 'exp-md': exportAll('md'); return;
       case 'wipe':
-        var name = prompt('這會永久刪除 ' + S.ch.name + ' 的所有記憶。確定的話，請輸入角色名字：');
+        var name = prompt('這會永久刪除 ' + S.ch.name + ' 的記憶與私聊摘要，無法復原。確定的話，請輸入角色名字：');
         if (name == null) return;
         if (name.trim() !== S.ch.name) { toast('名字不對，沒有刪除'); return; }
-        var all = S.list.filter(function (x) { return !x.supersededBy; });
-        Promise.all(all.map(function (x) { return api('/api/memories/' + encodeURIComponent(x.id) + '?hard=1', { method: 'DELETE' }).catch(function () {}); }).concat([api('/api/characters/' + encodeURIComponent(S.cid) + '/episodes', { method: 'DELETE' }).catch(function () {})])).then(function () { toast('清空了'); return reload(); });
+        api('/api/characters/' + encodeURIComponent(S.cid) + '/memories/wipe', { method: 'POST', body: { name: S.ch.name } }).then(function (r) {
+          if (!r || !r.ok) throw new Error();
+          toast(r.indexed ? '清空了' : '已刪除記憶，搜尋索引未確認清除');
+          return reload();
+        }).catch(function () { toast('無法確認清空結果，請重新整理後檢查'); });
         return;
     }
     if (window.MMX && window.MMX.act && window.MMX.act(a, b, sheetCtx)) return;

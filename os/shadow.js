@@ -17,8 +17,7 @@
   var TITLES = { home: '病嬌模式 · YANDERE SYSTEM', play: '劇情進行中', msg: '日常訊息', diary: 'PRIVATE DIARY · 秘密日記', file: '人格檔案', events: '異常紀錄', log: '劇情回溯', cg: 'CG 圖鑑', endings: '結局圖鑑', angel: 'ANGEL.NET · 劇情專區', settings: '病嬌模式設定中心', shop: '病嬌模式商店' };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var tT = 0;
-  function toast(m, ms) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, ms || 2600); }
+  var toast = window.WOS.ui.notice(toastEl, 2600);
   function charOf(id) { for (var i = 0; i < S.chars.length; i++) if (S.chars[i].id === id) return S.chars[i]; return null; }
   function cur() { return charOf(S.cid); }
   function avatar(c, cls) { var src = c && (c.avatar || (c.data && c.data.avatar)); return '<span class="' + (cls || 'sh-av') + '">' + (src ? '<img src="' + esc(src) + '" alt="">' : esc((c && c.name || '？').slice(0, 1))) + '</span>'; }

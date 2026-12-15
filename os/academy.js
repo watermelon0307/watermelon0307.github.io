@@ -21,8 +21,7 @@
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lsJson(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-  var tT = 0;
-  function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600); }
+  var toast = window.WOS.ui.notice(toastEl, 2600);
   function api(p, o) { return LIVE && W.api ? W.api(p, o) : Promise.reject(new Error('要在 WARMTH OS 裡打開語伴學院')); }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
@@ -720,12 +719,8 @@
   }
 
   // ---------- 面板 ----------
-  function sheet(body, foot, label) {
-    sheetWrap.hidden = false;
-    sheetWrap.innerHTML = '<div class="ac-dim" data-a="close"></div><div class="ac-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="ac-sbody">' + body + '</div>' + (foot || '') + '</div>';
-    var f = sheetWrap.querySelector('.ac-sheet button, .ac-sheet input'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
-  }
-  function closeSheet() { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; }
+  var drawer = window.WOS.ui.sheet(sheetWrap, {prefix:'ac', focusFirst:true});
+  var sheet = drawer.open, closeSheet = drawer.close;
 
   // ---------- 事件 ----------
   root.addEventListener('click', function (e) {

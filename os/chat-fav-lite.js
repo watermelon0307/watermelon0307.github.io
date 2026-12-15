@@ -80,7 +80,7 @@
       if (k === 'fav') {
         var F = window.WarmthFavorites;
         var ok = F && F.add({ text: txt, from: mine ? 'me' : 'char', charId: name, charName: name, at: Date.now() });
-        toast(ok ? T('chat.menu.faved', '已收藏，在「收藏夾」可以看到') : F ? T('chat.menu.faved.dup', '這則已經收藏過了') : T('chat.menu.fav.wait', '收藏夾還沒載入，再試一次'));
+        toast(ok ? T('chat.menu.faved', '已收藏，在「收藏夾」可以看到') : F ? F.lastError || T('chat.menu.faved.dup', '這則已經收藏過了') : T('chat.menu.fav.wait', '收藏夾還沒載入，再試一次'));
       } else if (k === 'copy') {
         var done = function () { toast(T('chat.menu.copied', '已複製')); };
         try { navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); }); } catch (er) { fallbackCopy(txt); done(); }
@@ -97,7 +97,8 @@
   if (window.WarmthFavorites && !window.WarmthFavorites.__liteDup) {
     var F0 = window.WarmthFavorites, add0 = F0.add;
     F0.add = function (rec) {
-      if (rec && F0.list({ charId: rec.charId }).some(function (x) { return x.text === String(rec.text || '') && x.from === (rec.from === 'me' ? 'me' : 'char'); })) return null;
+      F0.lastError = "";
+      if (rec && !rec.messageId && F0.list({ charId: rec.charId }).some(function (x) { return x.text === String(rec.text || '') && x.from === (rec.from === 'me' ? 'me' : 'char'); })) return null;
       return add0(rec);
     };
     F0.__liteDup = true;

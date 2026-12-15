@@ -15,8 +15,7 @@
   try { var m = /(?:^|[#&])c=([^&]+)/.exec(location.hash || ''); if (m) S.focus = decodeURIComponent(m[1]); } catch (e) { S.focus = ''; }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var tT = 0;
-  function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600); }
+  var toast = window.WOS.ui.notice(toastEl, 2600);
   function svg(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
 
   // ---------- 頭像：/uploads 的先跟外殼拿成 blob 網址；其他只收 http(s)、data:image、blob、站內相對路徑 ----------
@@ -137,18 +136,18 @@
   }
 
   function load() {
-    return W.api('/api/proactive').then(function (r) { S.v = r; S.err = ''; render(); syncPriv(); })
-      .catch(function (e) { S.err = e && e.message === 'offline' ? '請從 WARMTH OS 裡打開這一頁' : '讀不到設定：' + (e && e.message || ''); render(); });
-  }
-  // 設定頁那一列（Settings.dc.html 的 priv，存在 localStorage warmth.settings）跟著真正的開關（使用者資料 aiChats）
-  function syncPriv() {
-    if (!S.v) return;
-    try { var o = JSON.parse(localStorage.getItem('warmth.settings') || '{}') || {}; if (o.priv !== S.v.aiChats) { o.priv = S.v.aiChats; localStorage.setItem('warmth.settings', JSON.stringify(o)); } } catch (e) { /* 略過 */ }
+    return window.YWPreferences.proactive().then(function (result) {
+      if (!result.stale) { S.v = result.data; S.err = ''; render(); }
+    }).catch(function (e) { S.err = e && e.message === 'offline' ? '請從 WARMTH OS 裡打開這一頁' : '讀不到設定：' + (e && e.message || ''); render(); });
   }
   function put(body, msg) {
     S.busy = 'put';
-    return W.api('/api/proactive', { method: 'PUT', body: body }).then(function (r) {
-      S.busy = ''; S.v = r; render(); syncPriv(); if (msg) toast(msg);
+    return window.YWPreferences.proactive(body).then(function (result) {
+      S.busy = '';
+      if (result.stale) { toast('帳號或設定已變動，請重新核對'); return; }
+      S.v = result.data; render();
+      if (!result.cached) toast('設定已更新，本機副本未儲存');
+      else if (msg) toast(msg);
     }, function (e) { S.busy = ''; render(); toast('沒有存成功' + (e && e.message ? '：' + e.message : '')); });
   }
   function chOf(id) { return (S.v ? S.v.chars : []).filter(function (c) { return c.id === id; })[0] || null; }

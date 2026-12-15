@@ -117,12 +117,16 @@
   }
 
   // ---------- 會員卡＋今天的額度 ----------
-  function whyNoQuota() {
-    return !OF || !OF.base ? '這個網站沒有設定官方後端。' : !OF.signedIn ? '登入餘溫之後，這裡會顯示你今天的對話額度。' : S.st && S.st.missing ? '官方對話服務還沒部署（營運方要先在 Supabase 部署「llm」函式）。' : S.st && !S.st.ready ? '官方對話服務還沒設定模型金鑰。' : S.qErr || '讀取中…';
+  function quotaNotice() {
+    if (!OF || !OF.base) return '這個網站沒有設定官方後端。';
+    if (!OF.signedIn) return '登入餘溫之後，這裡會顯示你今天的對話額度。';
+    return [S.st && OF.statusMessage(S.st), S.qErr].filter(Boolean).join(' ');
   }
   function quotaHtml() {
-    var q = S.q;
-    if (!q) return '<div class="st-quota"><p class="st-qwhy">' + esc(whyNoQuota()) + '</p></div>';
+    var q = S.q, notice = quotaNotice();
+    var retry = signed() && notice ? '<button type="button" class="wl-retry in" data-s="quotaretry">重新查詢</button>' : '';
+    var note = (notice || !q) ? '<p class="st-qwhy" role="status">' + esc(notice || '讀取中…') + retry + '</p>' : '';
+    if (!q) return '<div class="st-quota">' + note + '</div>';
     var lim = q.limits || plan(q.tier).limits, used = q.used || {}, left = Math.max(0, lim.chat - (used.chat || 0)), pct = lim.chat ? left / lim.chat * 100 : 0;
     var bars = ['adv', 'multi', 'memory', 'social'].filter(function (k) { return lim[k] > 0; }).map(function (k) {
       var u = used[k] || 0, w = Math.min(100, lim[k] ? u / lim[k] * 100 : 0);
@@ -130,7 +134,8 @@
     }).join('');
     var extra = (q.monthUsed != null ? '<span>' + T('quota.month', '本月') + ' <b>' + nf(q.monthUsed) + '</b> / ' + nf(q.monthLimit || lim.chat * monthDays()) + '</span>' : '') +
       (q.pack != null ? '<span>' + T('quota.pack', '額外對話包') + ' <b>' + nf(q.pack) + '</b> ' + T('quota.times', '次') + '</span>' : '');
-    return '<div class="st-quota"><div class="st-qhead"><span class="num"><b>' + nf((plan(q.tier) || {}).dailyCoins || 0) + '</b><small> 虹幣／天</small></span><em>' + (q.via === 'pass' ? '日卡 · 到 ' + fmtTime(q.passUntil) : '每天到「任務」簽到領，當天有效（台北時間 0 點清空）') + '</em></div>' +
+    return '<div class="st-quota">' + note + '<div class="st-qhead"><span class="num"><b>' + nf((plan(q.tier) || {}).dailyCoins || 0) + '</b><small> 虹幣／天</small></span><em>' + (q.via === 'pass' ? '日卡 · 到 ' + fmtTime(q.passUntil) : '每天到「任務」簽到領，當天有效（台北時間 0 點清空）') + '</em></div>' +
+      '<div class="st-qx">基礎聊天剩餘 <b>' + nf(left) + '</b> / ' + nf(lim.chat) + '</div>' +
       '<i class="st-qbar' + (left <= 0 ? ' empty' : '') + '" style="--w:' + pct.toFixed(1) + '%"></i>' +
       (extra ? '<div class="st-qx">' + extra + '</div>' : '') +
       (bars ? '<div class="st-bars">' + bars + '</div>' : '') +
@@ -775,7 +780,7 @@
     if (S.tab === 'topup' || S.tab === 'me') setTab(S.tab);
   }
   function refreshQuota() {
-    if (!OF || !OF.quota || !(S.st && S.st.ready)) return;
+    if (!signed() || !OF.quota) return;
     OF.quota(true).then(function (q) { S.q = q; if (S.tab === 'member' && sheetWrap.hidden) { var y = view.scrollTop; renderMember(); view.scrollTop = y; } }, function () {});
   }
 
@@ -1382,9 +1387,12 @@
       });
     }
     else if (a === 'copy') { var v = b.getAttribute('data-v'); try { navigator.clipboard.writeText(v).then(function () { toast('複製了'); }, function () { toast(v); }); } catch (er) { toast(v); } }
+    else if (a === 'quotaretry') {
+      b.disabled = true; b.textContent = '查詢中…'; loadAccountStatus(true);
+    }
     else if (a === 'useofficial') {
       if (!OF || !OF.addProvider) { toast('這個網站沒有設定官方後端'); return; }
-      OF.status().then(function (s) { if (!s || !s.ready) { toast(s && s.missing ? '官方對話服務還沒部署' : '官方對話服務還沒設定好'); return null; } return OF.addProvider(true).then(function () { toast('之後就用「餘溫官方」聊天了'); }); }).catch(function (er) { toast(er && er.message ? er.message : '沒有設定成功'); });
+      OF.status(true).then(function (s) { S.st = s; if (!s || !s.ready) { toast(OF.statusMessage(s) || '無法讀取服務狀態'); return null; } return OF.addProvider(true).then(function () { toast('之後就用「餘溫官方」聊天了'); }); }).catch(function (er) { toast(er && er.message ? er.message : '沒有設定成功'); });
     }
     else if (a === 'close') closeSheet();
   });
@@ -1418,11 +1426,22 @@
   if (signed() && S.tab !== 'topup') loadWallet(true);                    // 別的分頁（確認購買）也要知道餘額；錢包分頁自己會讀
   if (OF && OF.base) {
     OF.plans().then(function (d) { if (d && d.plans) { DATA = noChat(d); LIVE = true; if (S.tab === 'member' || S.tab === 'shop') setTab(S.tab); } }).catch(function () { /* 用備份 */ });
-    OF.status().then(function (st) {
-      S.st = st;
-      if (!OF.signedIn || !st || !st.ready) { if (S.tab !== 'shop') setTab(S.tab); return; }
-      return OF.quota(true).then(function (q) { S.q = q; (q.items || []).forEach(function (k) { S.owned[k] = 1; }); keepOwned(); if (S.tab !== 'shop' || S.owned) setTab(S.tab); });
-    }).catch(function (e) { S.qErr = e && e.message ? e.message : '讀不到額度'; setTab(S.tab); });
+    loadAccountStatus(false);
+  }
+  // 切換帳號時一併重建錢包、訂單及已開啟的商品畫面。
+  function reloadAccount() { location.reload(); }
+  TOP.addEventListener('yw-official-account', reloadAccount);
+  window.addEventListener('pagehide', function () { TOP.removeEventListener('yw-official-account', reloadAccount); });
+  var accountLoad;
+  function loadAccountStatus(force) {
+    if (accountLoad) return accountLoad;
+    var health = OF.status(force).then(function (st) { S.st = st; });
+    var balance = OF.signedIn ? OF.quota(true).then(function (q) {
+      S.q = q; S.qErr = '';
+      (q.items || []).forEach(function (k) { S.owned[k] = 1; }); keepOwned();
+    }).catch(function (e) { S.qErr = e && e.message || '讀不到額度'; }) : Promise.resolve();
+    accountLoad = Promise.all([health, balance]).finally(function () { accountLoad = null; setTab(S.tab); });
+    return accountLoad;
   }
   window.__st = { S: S, setTab: setTab, openItem: openItem, DATA: function () { return DATA; } };
 })();

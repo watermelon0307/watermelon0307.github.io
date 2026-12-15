@@ -692,3 +692,10 @@ html.hb-in .hb-side, html.hb-in .hb-rail { display: none; }
 html.hb-in .hb-body { grid-template-columns: minmax(0, 1fr); }
 html.hb-in .hb-bar .hb-fbtn { display: inline-flex; }
 html.hb-in .hb-tnav { display: none; }
+
+/* 長篇故事和對話試讀 */
+.hb-spoil.on:has([data-v="chapter"]) { max-height: 9rem; }
+.hb-spoil:has([data-v="chapter"]) p + p { margin-top: .9em; }
+.hb-dialogue + .hb-dialogue { margin-top: 1rem; }
+.hb-dialogue p + p { margin-top: .4rem; }
+.hb-blk:has([data-v="chapter"]) { scroll-margin-top: 7.5rem; }

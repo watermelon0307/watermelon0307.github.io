@@ -1,0 +1,1204 @@
+{
+  "jjk": {
+    "title": "咒術迴戰", "en": "Jujutsu Kaisen", "author": "芥見下下", "count": 11, "world": "weird",
+    "nation": "日本", "homeStyle": "japanese",
+    "images": "https://jujutsukaisen.jp/images/episodes/{episode}-{number}.jpg"
+  },
+  "aot": {
+    "title": "進擊的巨人", "en": "Attack on Titan", "author": "諫山創", "count": 8, "world": "doom",
+    "images": "https://shingeki.tv/season1/story/img/{ep}/{ep}_cut_{no}.jpg",
+    "sources": {"52_1": "https://shingeki.tv/season3/story/img/season3/episode_52.jpg"},
+    "chapters": true
+  },
+  "csm": {
+    "title": "鏈鋸人", "en": "Chainsaw Man", "author": "藤本樹", "count": 10, "world": "weird",
+    "homeStyle": "japanese", "chapters": true,
+    "images": "https://chainsawman.dog/tvseries/episodes/img/{ep}_{number}.jpg",
+    "sources": {"film": "https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg"},
+    "labels": {"film": "劇場版〈蕾塞篇〉本預告劇照 2"},
+    "pending": {
+      "yoshida": "已查刺客篇預告頁，未核實吉田寬文的單人劇照",
+      "kishibe": "電視版官網有角色立繪，待核對岸邊的動畫截圖",
+      "asa": "本卡依漫畫第二部撰寫，尚未找到可核實的三鷹朝動畫截圖"
+    },
+    "students": ["denji", "yoshida", "asa", "reze"],
+    "origins": {"asa": "manga"}
+  },
+  "kami": {
+    "title": "元氣少女緣結神",
+    "en": "Kamisama Kiss",
+    "author": "鈴木JULIETTA",
+    "count": 3,
+    "world": "weird",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "chapters": true,
+    "students": [
+      "nanami"
+    ],
+    "imageFormat": "webp",
+    "portraitSide": {
+      "tomoe": "left",
+      "mizuki": "left"
+    },
+    "sources": {
+      "tms2": "https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492273797-ZKZ5FW2XP7UUYFVFJ6QW/kamisamakiss02.jpg",
+      "tms4": "https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492288585-476MSH9WDD8N4IUFMCBX/kamisamakiss04.jpg",
+      "tms5": "https://images.squarespace-cdn.com/content/v1/5e90e8679180dd053f86571c/1587492292880-T75JUTFGTW4QL4RYJNJ8/kamisamakiss05.jpg"
+    },
+    "labels": {
+      "tms2": "TMS 作品頁・劇照 02",
+      "tms4": "TMS 作品頁・劇照 04",
+      "tms5": "TMS 作品頁・劇照 05"
+    }
+  },
+  "dn": {
+    "title": "死亡筆記",
+    "en": "Death Note",
+    "author": "大場鶇與小畑健",
+    "count": 3,
+    "world": "detective",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "chapters": true,
+    "students": [
+      "light"
+    ],
+    "portraitSide": {
+      "misa": "left"
+    },
+    "imageCredit": "頭像採 TVmaze 收錄的電視動畫各話劇照",
+    "sources": {
+      "tv1_01": "https://static.tvmaze.com/uploads/images/original_untouched/535/1338363.jpg",
+      "tv1_15": "https://static.tvmaze.com/uploads/images/original_untouched/535/1339317.jpg",
+      "tv1_17": "https://static.tvmaze.com/uploads/images/original_untouched/535/1339555.jpg"
+    },
+    "labels": {
+      "tv1_01": "TVmaze 第 1 集",
+      "tv1_15": "TVmaze 第 15 集",
+      "tv1_17": "TVmaze 第 17 集"
+    }
+  },
+  "dr": {
+    "title": "彈丸論破系列",
+    "en": "Danganronpa",
+    "author": "Spike Chunsoft",
+    "count": 10,
+    "world": "detective",
+    "nation": "日本",
+    "homeStyle": "japanese",
+    "chapters": true,
+    "students": [
+      "junko",
+      "nagito",
+      "hajime",
+      "chiaki",
+      "kokichi",
+      "shuichi",
+      "kaede"
+    ],
+    "sources": {
+      "future12_5": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000182/block/00000180/00000351.jpg?1580269867",
+      "future01_5": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000049/block/00000019/00000013.jpg?1580269844",
+      "despair08_1": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000175/block/00000166/00000291.jpg?1580269866",
+      "future06_7": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000139/block/00000153/00000250.jpg?1580269861",
+      "despair01_7": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000067/block/00000089/00000040.jpg?1580269846",
+      "despair01_6": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000067/block/00000089/00000039.jpg?1580269846",
+      "despair03_8": "https://www.nbcuni.co.jp/anime/danganronpa3/core_sys/images/contents/00000090/block/00000114/00000131.jpg?1580269850"
+    },
+    "labels": {
+      "future12_5": "未來篇第 12 集・5",
+      "future01_5": "未來篇第 1 集・5",
+      "despair08_1": "絕望篇第 8 集・1",
+      "future06_7": "未來篇第 6 集・7",
+      "despair01_7": "絕望篇第 1 集・7",
+      "despair01_6": "絕望篇第 1 集・6",
+      "despair03_8": "絕望篇第 3 集・8"
+    },
+    "portraitSide": {
+      "chiaki": "right"
+    },
+    "origins": {
+      "kokichi": "game",
+      "shuichi": "game",
+      "kaede": "game"
+    },
+    "pending": {
+      "kokichi": "王馬小吉採 V3 遊戲版，未找到可核對的動畫劇照",
+      "shuichi": "最原終一採 V3 遊戲版，未找到可核對的動畫劇照",
+      "kaede": "赤松楓採 V3 遊戲版，遊戲宣傳片縮圖未確認為動畫劇照"
+    }
+  },
+  "tpn": {
+    "title": "約定的夢幻島", "en": "The Promised Neverland", "author": "白井カイウ與出水ぽすか",
+    "count": 3, "world": "doom", "chapters": true,
+    "students": ["emma", "norman", "ray"],
+    "images": "https://neverland-anime.com/1st/assets/img/story/{ep}/scene_{number}.jpg"
+  },
+  "aod": {
+    "title": "殺戮的天使", "en": "Angels of Death", "author": "真田まこと",
+    "count": 6, "world": "weird", "chapters": true, "students": ["rachel", "eddie"],
+    "images": "https://satsuriku.com/images/story/0{ep}/p_0{no}.jpg",
+    "profiles": {
+      "rachel": {"birthday":"06-10", "height":"156 公分", "blood":"AB", "cast":"千菅春香"},
+      "zack": {"birthNote":"7 月 24 日（動畫官網標有問號，日期未確定）", "height":"186 公分", "blood":"B", "cast":"岡本信彦"},
+      "danny": {"birthday":"09-02", "height":"179 公分", "blood":"A", "cast":"櫻井孝宏"},
+      "eddie": {"birthday":"04-30", "height":"154 公分", "blood":"A", "cast":"藤原夏海"},
+      "cathy": {"birthday":"10-25", "height":"174 公分（穿靴時）", "blood":"O", "cast":"伊瀬茉莉也"},
+      "gray": {"cast":"大塚芳忠"}
+    }
+  },
+  "hsl": {
+    "title": "Happy Sugar Life", "en": "Happy Sugar Life", "author": "鍵空とみやき",
+    "count": 2, "world": "urban", "nation": "日本", "homeStyle": "japanese",
+    "chapters": true, "students": ["satou", "shio"],
+    "imageCredit": "頭像採 TVmaze 收錄的電視動畫分集劇照",
+    "sources": {
+      "01_1": "https://static.tvmaze.com/uploads/images/original_untouched/200/500671.jpg",
+      "02_1": "https://static.tvmaze.com/uploads/images/original_untouched/200/500672.jpg"
+    },
+    "labels": {"01_1":"TVmaze 第 1 集", "02_1":"TVmaze 第 2 集"},
+    "profiles": {"satou":{"cast":"花澤香菜"}, "shio":{"cast":"久野美咲"}}
+  },
+  "lc": {
+    "title": "時光代理人", "en": "Link Click", "author": "李豪凌", "credit": "李豪凌執導的動畫",
+    "unresolved": {"李子": "尚未從第一季、第二季與英都篇人物頁或第二季分集介紹確認身分，待核對別名或出場集數"},
+    "count": 2, "world": "detective", "chapters": true,
+    "related": {
+      "chengxiaoshi":"official_chengxiaoshi", "luguang":"official_luguang", "qiaoling":"official_qiaoling",
+      "litianchen":"official_litianchen", "litianxi":"official_litianxi"
+    },
+    "sources": {
+      "02_1": "https://link-click.jp/2nd/story/SYS/CONTENTS/story_3413_photo_1712996813981303752",
+      "07_3": "https://link-click.jp/2nd/story/SYS/CONTENTS/story_3472_photo_1715958684065799261"
+    },
+    "labels": {"02_1":"第二季第 2 集・1", "07_3":"第二季第 7 集・3"},
+    "profiles": {"qianjin":{"cast":"中村悠一"}},
+    "reviewed": {
+      "luguang": {"id": "official_luguang", "name": "陸光", "url": "https://link-click.jp/story/SYS/CONTENTS/story_4383_photo_1770113252238334551", "label": "英都篇第 2 集・1", "cast": "櫻井孝宏", "stage": "照相館日常・沒有特殊委託的午後", "tags": ["照片觀測", "冷幽默", "愛貓", "照相館搭檔"], "intro": "陸光。和程小時一起開這家照相館。你寄來的底片裡有一格，乍看像沒拍到東西，調亮之後能看見一扇窗。其他的都洗好了。那一格，我想先問問你要不要留下。"},
+      "chengxiaoshi": {"id": "official_chengxiaoshi", "name": "程小時", "url": "https://link-click.jp/2nd/story/SYS/CONTENTS/story_3433_photo_1713572184981533569", "label": "第二季第 3 集・3", "cast": "豊永利行", "stage": "照相館日常・忙著招呼老顧客的下午", "tags": ["籃球", "進入照片", "重情重義", "照相館店主"], "intro": "程小時，時光照相館的程小時。拍照、洗照片、幫人把笑到一半眨了眼的那張挑出來，這些我都接。要是你自己就喜歡閉著眼那張呢？那我可得多洗一份給你，省得你哪天又捨不得送人。"},
+      "qiaoling": {"id": "official_qiaoling", "name": "喬苓", "url": "https://link-click.jp/story/SYS/CONTENTS/story_4403_photo_1771244930273645547", "label": "英都篇第 4 集・3", "cast": "古賀葵", "stage": "照相館日常・替街坊安排合影的下午", "tags": ["委託中介", "善於溝通", "行動派", "青梅竹馬"], "intro": "我叫喬苓。照相館裡那兩個人，一個答應事情比誰都快，另一個能把一句話想上半天。你要是想約一個他倆都在的時間，直接來找我。對了，你自己想拍成什麼樣？先說這個，費用我等會兒再幫你算。"},
+      "litianchen": {"id": "official_litianchen", "name": "李天辰", "url": "https://link-click.jp/2nd/story/SYS/CONTENTS/story_3488_photo_1717254823801499486", "label": "第二季第 9 集・4", "cast": "村瀬歩", "stage": "平行日常・在公園替社區圖書車整理童話書", "tags": ["雙胞胎哥哥", "足球", "童話改編", "不服輸"], "intro": "李天辰。公園那塊草地上有個球，別一腳踢走啊，是我的。天希說今天要給你看一本她畫的書。你要先聽我講一遍嗎？事先聲明，我講的和她畫的，最後大概有那麼一點點不一樣。"},
+      "litianxi": {"id": "official_litianxi", "name": "李天希", "url": "https://link-click.jp/2nd/story/SYS/CONTENTS/story_3507_photo_1718364134365386005", "label": "第二季第 11 集・1", "cast": "村瀬歩", "stage": "平行日常・帶著新畫冊到公園的圖書車", "tags": ["雙胞胎妹妹", "紙筆交流", "插畫", "溫柔而堅定"], "intro": "（她打開畫冊，翻到貼著一張小小借書證的那頁，從筆袋抽出一支粉紅色的筆。）我叫李天希。這是我的第一本書。你可以看慢一點，有一頁需要把畫冊轉過來。如果找到了，在這裡畫一顆星星，好嗎？"},
+      "liuxiao": {"id": "official_liuxiao", "name": "劉梟", "url": "https://link-click.jp/story/SYS/CONTENTS/story_4403_photo_1771244929610358117", "label": "英都篇第 4 集・1", "cast": "花江夏樹", "stage": "英都留學期間・一場學生電影放映會", "tags": ["留學生", "電影", "國際象棋", "觀察者"], "intro": "劉梟。上次散場時，我們在門口一起等過雨停。你說那個故事少了一個結局，我倒覺得它多了一個。今晚有重映。我帶了上次的節目單，你要不要看看？上面有一處和今天的版本不太一樣。"},
+      "xiafei": {"id": "official_xiafei", "name": "夏斐", "url": "https://link-click.jp/story/SYS/CONTENTS/story_4419_photo_1772095546998165793", "label": "英都篇第 5 集・3", "cast": "榎木淳弥", "stage": "英都留學期間・課業與拍攝之間的空檔", "tags": ["大學生", "職業模特", "應用物理", "在意家人"], "intro": "夏斐。對，電車上那張海報是我。先說好，廣告裡那件衣服我自己也沒有，拍完就得還了。你要去看電影？帶我一個吧，今天難得下課和收工都趕在天黑以前。"},
+      "vein": {"id": "official_vein", "name": "Vein", "url": "https://link-click.jp/story/SYS/CONTENTS/story_4431_photo_1772765569598359322", "label": "英都篇第 6 集・1", "cast": "内田雄馬", "stage": "英都篇・經紀公司結束當日工作之後", "tags": ["唐人街", "經紀公司社長", "愛茶", "重承諾"], "intro": "叫我 Vein 就好。上次你坐在靠門的位子，菜一上來全被風給吹涼了。今天換張桌子。老闆說晚上街口有露天電影，我還在想，隔著半條街，能不能聽清楚他們在說什麼。"},
+      "wangqing": {"id": "official_wangqing", "stillNote": "學生時期", "name": "王青", "url": "https://link-click.jp/story/SYS/CONTENTS/story_4434_photo_1773134760901311701", "label": "英都篇第 7 集・3（學生時期）", "cast": "沢城みゆき", "stage": "英都篇・成年後在熟悉的書店歇腳", "tags": ["心理諮詢師", "數獨", "書店常客", "細緻觀察"], "intro": "我叫王青。我們常常在同一排書架前碰面，今天總算有機會打個招呼。你上回抽走那本書之後，後面掉出一張很舊的電影票。我把它交給店員了，你可以去看看是不是你的。"}
+    }
+  },
+  "mdzs": {
+    "title": "魔道祖師", "en": "The Founder of Diabolism", "author": "墨香銅臭",
+    "count": 9, "world": "xianxia", "chapters": true,
+    "images": "https://mdzs.jp/anime/assets/img/story/{ep}/{no}.jpg",
+    "labels": {"18_4":"羨雲篇第 3 集・4", "31_3":"完結篇第 8 集・3", "18_1":"羨雲篇第 3 集・1",
+      "29_3":"完結篇第 6 集・3", "33_5":"完結篇第 10 集・5", "18_5":"羨雲篇第 3 集・5",
+      "26_1":"完結篇第 3 集・1", "26_2":"完結篇第 3 集・2", "scene153":"完結篇第 3 集・回顧圖庫 153"},
+    "sources": {"scene153":"https://mdzs.jp/anime/assets/img/special/tw/153.png"},
+    "imageFormats": {"songlan":"png"},
+    "portraitSide": {"wangji":"right","xingchen":"left"}, "portraitFocus": {"wuxian":28,"xichen":74,"huaisang":36,"songlan":78},
+    "profiles": {
+      "wuxian":{"cast":"木村良平"},
+      "wangji":{"cast":"立花慎之介"},
+      "jiangcheng":{"cast":"緑川光"},
+      "xichen":{"cast":"森川智之"},
+      "guangyao":{"cast":"石田彰"},
+      "huaisang":{"cast":"花江夏樹"},
+      "xueyang":{"cast":"内山昂輝"},
+      "xingchen":{"cast":"石川界人"},
+      "songlan":{"cast":"江口拓也"}
+    }
+  },
+  "tgcf": {
+    "title": "天官賜福",
+    "en": "Heaven Official’s Blessing",
+    "author": "墨香銅臭",
+    "count": 7,
+    "world": "xianxia",
+    "chapters": true,
+    "labels": {
+      "01_4": "第二季第 1 集・4",
+      "01_5": "第二季第 1 集・5",
+      "01_3": "第二季第 1 集・3",
+      "s1-11_5": "第一季第 11 集・5，左側地師女相",
+      "05_3": "第二季第 5 集・3",
+      "06_2": "第二季第 6 集・2",
+      "06_4": "第二季第 6 集・4"
+    },
+    "sources": {
+      "01_4": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734337258812",
+      "01_5": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734686962326",
+      "01_3": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2835_photo_1697179734004623876",
+      "s1-11_5": "https://tgcf-anime.com/story/SYS/CONTENTS/story_2073_photo_1631159165385294148",
+      "05_3": "https://tgcf-anime.com/story/SYS/CONTENTS/story_3156_photo_1699842383503223881",
+      "06_2": "https://tgcf-anime.com/story/SYS/CONTENTS/story_3173_photo_170143202206822347",
+      "06_4": "https://tgcf-anime.com/story/SYS/CONTENTS/story_3173_photo_1701432022656776917"
+    },
+    "portraitSide": {
+      "hexuan": "left"
+    },
+    "portraitFocus": {
+      "xielian": 65,
+      "qingxuan": 34,
+      "fengxin": 17,
+      "muqing": 39
+    },
+    "profiles": {
+      "xielian": {
+        "cast": "神谷浩史"
+      },
+      "huacheng": {
+        "cast": "福山潤"
+      },
+      "qingxuan": {
+        "cast": "島﨑信長（男相）／川澄綾子（女相）"
+      },
+      "hexuan": {
+        "cast": "明儀形貌由内山昂輝（男相）／森なな子（女相）配音"
+      },
+      "junwu": {
+        "cast": "子安武人"
+      },
+      "fengxin": {
+        "cast": "古川慎"
+      },
+      "muqing": {
+        "cast": "小林千晃"
+      }
+    }
+  },
+  "svsss": {
+    "title": "人渣反派自救系統",
+    "en": "The Scum Villain’s Self-Saving System",
+    "author": "墨香銅臭",
+    "count": 5,
+    "world": "xianxia",
+    "chapters": true,
+    "students": [
+      "binghe"
+    ],
+    "imageCredit": "沈清秋、洛冰河、柳清歌採 WeTV《穿書自救指南》的分集與精彩片段劇照。尚清華、漠北君採小說時間線，頭像待補",
+    "portraitSide": {},
+    "portraitFocus": {
+      "qingqiu": 40,
+      "qingge": 34
+    },
+    "labels": {
+      "09_1": "第 9 集",
+      "08_5": "第 8 集精彩片段 4",
+      "06_4": "第 6 集精彩片段 3"
+    },
+    "sources": {
+      "09_1": "https://newpic.wetvinfo.com/vpic_cover/z00348ifdti/z00348ifdti_hz.jpg/1280",
+      "08_5": "https://newpic.wetvinfo.com/vpic_cover/i00348r1ndf/i00348r1ndf_hz.jpg/1280",
+      "06_4": "https://newpic.wetvinfo.com/vpic_cover/b0034zqfdsh/b0034zqfdsh_hz.jpg/1280"
+    },
+    "profiles": {
+      "qingqiu": {
+        "cast": "浪川大輔"
+      },
+      "binghe": {
+        "cast": "梶裕貴"
+      },
+      "qingge": {
+        "cast": "梅原裕一郎"
+      }
+    },
+    "origins": {
+      "shangqinghua": "novel",
+      "mobei": "novel"
+    },
+    "pending": {
+      "shangqinghua": "採原著小說相認後的尚清華，未在已核對的動畫分集與精彩片段圖片中確認其形貌",
+      "mobei": "採原著小說北疆繼承人時期，尚未找到可確認為漠北君的動畫截圖"
+    }
+  },
+  "aotu": {
+    "title": "凹凸世界",
+    "en": "AOTU World",
+    "author": "七創社",
+    "credit": "七創社原創動畫",
+    "count": 10,
+    "chapters": true,
+    "world": "scifi",
+    "portraitSide": {
+      "camil": "left"
+    },
+    "portraitFocus": {
+      "grey": 85,
+      "godrose": 86,
+      "palos": 98,
+      "pelley": 76,
+      "anmicius": 77,
+      "lemon": 82
+    },
+    "imageCredit": "頭像採用 B 站《凹凸世界》動畫分集圖片，日語配音依朝日放送節目表，年齡、生日、身高與血型參考日語維基百科人物表，尚未逐項核實設定集",
+    "labels": {
+      "s1_12": "第一季第 12 集",
+      "s1_19": "第一季第 19 集",
+      "s1_20": "第一季第 20 集",
+      "s1_27": "第一季第 27 集",
+      "s3_26": "第三季第 24 集《破局》左側",
+      "s3_14": "第三季第 12 集《隱藏賽制》",
+      "s3_19": "第三季第 17 集《狂犬佩利》",
+      "s3_11": "第三季第 9 集《無色雪原》",
+      "s1_30": "第一季第 30 集",
+      "s3_10": "第三季第 8 集《聖女與魔女》"
+    },
+    "sources": {
+      "s1_12": "https://i2.hdslb.com/bfs/archive/c43e0bc0c2556430a68bb34121b400c3830c56f1.jpg",
+      "s1_19": "https://i2.hdslb.com/bfs/archive/da9b3e638fb163c980870d37d8c5957e27350c1d.jpg",
+      "s1_20": "https://i1.hdslb.com/bfs/archive/a8c0408bcebc689e9b8c06b505c9f34832604619.jpg",
+      "s1_27": "https://i1.hdslb.com/bfs/archive/2597b21805208300c309ec80daba9ab8b336b7cd.jpg",
+      "s3_26": "https://i0.hdslb.com/bfs/archive/4909e165002cbff074a48146b488e8551187b99f.jpg",
+      "s3_14": "https://i0.hdslb.com/bfs/archive/a79187fe576a1ecb1f4c03b9e53c713b29350a2d.jpg",
+      "s3_19": "https://i0.hdslb.com/bfs/archive/981b0ab4c3f15ba22e4a5e976d8fe45338d8db23.jpg",
+      "s3_11": "https://i0.hdslb.com/bfs/archive/7b6382acaaab62e9835cf9bb2861cd954e56a28b.jpg",
+      "s1_30": "https://i0.hdslb.com/bfs/archive/782682ca3099d942bc3bf4b220d5ed99ab5034ff.jpg",
+      "s3_10": "https://i0.hdslb.com/bfs/archive/42b051d58f5b76dad400ef544a64a0293cd91fa8.jpg"
+    },
+    "profiles": {
+      "king": {
+        "cast": "柿原徹也",
+        "birthday": "11-25",
+        "height": "161 cm",
+        "blood": "B"
+      },
+      "grey": {
+        "cast": "安部亮馬",
+        "birthday": "12-14",
+        "height": "173 cm",
+        "blood": "A"
+      },
+      "godrose": {
+        "cast": "前田誠二",
+        "birthday": "07-28",
+        "height": "163 cm",
+        "blood": "B"
+      },
+      "ray": {
+        "cast": "佐藤祐吾",
+        "birthday": "04-10",
+        "height": "186 cm",
+        "blood": "O"
+      },
+      "camil": {
+        "cast": "田村昇三",
+        "birthday": "09-05",
+        "height": "164 cm",
+        "blood": "AB"
+      },
+      "palos": {
+        "cast": "ケンコー",
+        "birthday": "10-31",
+        "height": "169 cm",
+        "blood": "A"
+      },
+      "pelley": {
+        "cast": "伊東隼人",
+        "birthday": "01-07",
+        "height": "192 cm",
+        "blood": "O"
+      },
+      "anmicius": {
+        "cast": "小野友樹",
+        "birthday": "05-13",
+        "height": "179 cm",
+        "blood": "AB"
+      },
+      "kalie": {
+        "cast": "芝崎典子",
+        "birthday": "10-24",
+        "height": "156 cm",
+        "blood": "O"
+      },
+      "lemon": {
+        "cast": "伊藤美来",
+        "birthday": "03-19",
+        "height": "160 cm",
+        "blood": "AB"
+      }
+    }
+  },
+  "yiren": {
+    "title": "一人之下",
+    "en": "The Outcast / Hitori no Shita",
+    "author": "米二",
+    "count": 5,
+    "chapters": true,
+    "world": "urban",
+    "portraitSide": {
+      "zhugeqing": "right"
+    },
+    "portraitFocus": {
+      "baobao": 68,
+      "wangye": 64
+    },
+    "imageCredit": "頭像採 B 站及 TVmaze《一人之下》動畫分集圖，日語配音依 B 站日語版演員表與日語維基百科條目核對。未確認的生日、身世或年齡不填作官方資料",
+    "labels": {
+      "s3_05": "日語版第一季第 5 集",
+      "s3_10": "日語版第一季第 10 集",
+      "tv2_02": "第二季第 2 集《龍虎山》",
+      "tv3_02": "第三季第 2 集右側",
+      "s3_06": "日語版第一季第 6 集"
+    },
+    "sources": {
+      "s3_05": "https://i1.hdslb.com/bfs/archive/ff6fe219da6aacbea382ed73f52edf8242303909.jpg",
+      "s3_10": "https://i0.hdslb.com/bfs/archive/02d1c1a96c81d822a49bd1948497b5d7a528d3ba.jpg",
+      "tv2_02": "https://static.tvmaze.com/uploads/images/original_untouched/389/974668.jpg",
+      "tv3_02": "https://static.tvmaze.com/uploads/images/original_untouched/649/1623726.jpg",
+      "s3_06": "https://i1.hdslb.com/bfs/archive/02a4064cd4e615d090dc313ef532b7a6df2427d8.jpg"
+    },
+    "profiles": {
+      "chulan": {
+        "cast": "田丸篤志"
+      },
+      "baobao": {
+        "cast": "早見沙織"
+      },
+      "wangye": {
+        "cast": "興津和幸"
+      },
+      "zhugeqing": {
+        "cast": "平川大輔"
+      },
+      "lingyu": {
+        "cast": "鳥海浩輔"
+      }
+    }
+  },
+  "lxh": {
+    "students": ["nezha"],
+    "title": "羅小黑戰記",
+    "en": "The Legend of Hei",
+    "author": "木頭（MTJJ）",
+    "credit": "木頭（MTJJ）執導的動畫電影",
+    "count": 5,
+    "chapters": true,
+    "world": "fantasy",
+    "portraitSide": {},
+    "portraitFocus": {
+      "hei": 57,
+      "wuxian": 45,
+      "fengxi": 75,
+      "luozhu": 61
+    },
+    "imageCredit": "人物介紹、日語配音及劇照參照第一部電影日本官網。小黑採官網所列六歲，其他角色未確認的年齡與生日暫不填",
+    "labels": {
+      "c01_2": "小黑・角色頁第 2 張",
+      "c02_1": "無限・角色頁第 1 張",
+      "c03_1": "風息・角色頁第 1 張",
+      "c08_2": "哪吒・角色頁第 2 張",
+      "c05_1": "洛竹・角色頁第 1 張"
+    },
+    "sources": {
+      "c01_2": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_01-2.jpg",
+      "c02_1": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_02-1.jpg",
+      "c03_1": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_03-1.jpg",
+      "c08_2": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_10-2.jpg",
+      "c05_1": "https://luoxiaohei-movie.com/1st/assets/img/character/photo_04-1.jpg"
+    },
+    "profiles": {
+      "hei": {
+        "cast": "花澤香菜"
+      },
+      "wuxian": {
+        "cast": "宮野真守"
+      },
+      "fengxi": {
+        "cast": "櫻井孝宏"
+      },
+      "nezha": {
+        "cast": "水瀬いのり"
+      },
+      "luozhu": {
+        "cast": "松岡禎丞"
+      }
+    }
+  },
+  "sseven": {
+    "title": "刺客伍六七",
+    "en": "Scissor Seven",
+    "author": "何小瘋",
+    "credit": "何小瘋執導的動畫",
+    "count": 5,
+    "chapters": true,
+    "world": "fantasy",
+    "portraitSide": {
+      "seven": "left"
+    },
+    "portraitFocus": {
+      "dabo": 88,
+      "thirteen": 72,
+      "redtooth": 26,
+      "greenphoenix": 67
+    },
+    "students": [
+      "thirteen"
+    ],
+    "imageCredit": "頭像採 TVmaze 收錄的動畫劇照及 B 站分集圖。中文配音註明演員表所屬季別，日語配音參考日語維基百科名單，尚未逐一核實片尾。圖片與對話的時間點分別標示",
+    "labels": {
+      "tv2_07": "第二季第 7 集左側",
+      "b5_07": "第五季第 7 集《重逢》右側",
+      "tv4_03": "第四季第 3 集右側",
+      "b5_03": "第五季第 3 集《小雞島代理主任》左側",
+      "b2_08": "第二季第 8 集《雙雄》右側"
+    },
+    "sources": {
+      "tv2_07": "https://static.tvmaze.com/uploads/images/original_untouched/259/648110.jpg",
+      "b5_07": "https://i0.hdslb.com/bfs/archive/c6e23ff749dbe0b85db0e24ffef936adc87b533b.jpg",
+      "tv4_03": "https://static.tvmaze.com/uploads/images/original_untouched/477/1194428.jpg",
+      "b5_03": "https://i0.hdslb.com/bfs/archive/131db303a1b739f6487496a9edcc3074f57241ec.jpg",
+      "b2_08": "https://i0.hdslb.com/bfs/archive/f1159cc8c4ee38da9067ab892c7ce5576d426dff.jpg"
+    },
+    "profiles": {
+      "seven": {
+        "zhCast": "何小瘋（第二季）",
+        "cast": "斉藤慎二"
+      },
+      "thirteen": {
+        "zhCast": "段藝璇（第二季）",
+        "cast": "松井菜桜子"
+      },
+      "dabo": {
+        "zhCast": "姜廣濤（第二季）",
+        "cast": "落合弘治"
+      },
+      "redtooth": {
+        "zhCast": "寶木中陽（第五季）"
+      },
+      "greenphoenix": {
+        "zhCast": "姜廣濤（第二、三季）、馬正陽（第四季）"
+      }
+    }
+  },
+  "foxmatch": {
+    "title": "狐妖小紅娘",
+    "en": "Fox Spirit Matchmaker",
+    "author": "庹小新",
+    "count": 6,
+    "chapters": true,
+    "world": "fantasy",
+    "portraitFocus": {
+      "bai": 21,
+      "susu": 19,
+      "yaya": 52,
+      "honghong": 36,
+      "dongfang": 90,
+      "fugui": 13
+    },
+    "students": [
+      "bai",
+      "susu",
+      "fugui"
+    ],
+    "imageCredit": "採用 Animate Times 公開的動畫先行畫面與 B 站動畫日語版分集圖，部分圖像保留原有片名。中文配音參照 B 站演員表，日語配音參照動畫報導與條目。分集圖不代表對話所處時間",
+    "labels": {
+      "at4": "王權篇先行畫面・回望",
+      "at7": "王權篇先行畫面・左側",
+      "b2_12": "日語版第 12 集中間",
+      "b2_14": "日語版第 14 集",
+      "b2_11": "日語版第 11 集右側",
+      "b2_21": "日語版第 21 集左側"
+    },
+    "sources": {
+      "at4": "https://img.animatetimes.com/news/visual/2017/1501749472_1_10_89b0f0e3272b9a7ec3edf77a31a65449.jpg",
+      "at7": "https://img.animatetimes.com/news/visual/2017/1501749472_1_19_d09ef128df55c700f53e114ff9d034c6.jpg",
+      "b2_12": "https://i0.hdslb.com/bfs/archive/82431e2457bc9c34dfe4fafd0292d30f0b8b26ac.jpg",
+      "b2_14": "https://i2.hdslb.com/bfs/archive/3be9b39a0fb40058839e380b12d2caddfd3fc69d.jpg",
+      "b2_11": "https://i1.hdslb.com/bfs/archive/91ade35484f121348430eecc00a465927431f90f.jpg",
+      "b2_21": "https://i2.hdslb.com/bfs/archive/430279f252eecca0e5e0f0848c6d9a5d99f2983d.jpg"
+    },
+    "profiles": {
+      "bai": {
+        "zhCast": "楊天翔",
+        "cast": "羽多野渉"
+      },
+      "susu": {
+        "zhCast": "劉校妤",
+        "cast": "阿澄佳奈"
+      },
+      "yaya": {
+        "zhCast": "張凱",
+        "cast": "米澤円"
+      },
+      "honghong": {
+        "zhCast": "劉校妤",
+        "cast": "阿澄佳奈"
+      },
+      "dongfang": {
+        "zhCast": "張杰",
+        "cast": "羽多野渉"
+      },
+      "fugui": {
+        "zhCast": "魏超",
+        "cast": "桐井大介"
+      }
+    }
+  },
+  "kavatar": {
+    "title": "全職高手",
+    "en": "The King's Avatar",
+    "author": "蝴蝶藍",
+    "count": 6,
+    "chapters": true,
+    "world": "urban",
+    "portraitFocus": {
+      "yexiu": 19,
+      "shaotian": 50,
+      "wenzhou": 19
+    },
+    "imageCredit": "使用 TVmaze 收錄的動畫分集畫面與 MyAnimeList 動畫角色圖，後三張的集數待確認。第一季中文配音依 Bangumi 作品資料，選手資料參考其人物條目，尚未逐一核實原著附錄及片尾",
+    "labels": {
+      "tv1_09": "第一季第 9 集左側",
+      "tv1_06": "第一季第 6 集",
+      "tv1_10": "第一季第 10 集左側",
+      "su327707": "蘇沐橙角色頁",
+      "malZhou": "周澤楷角色頁",
+      "malWang": "王杰希角色頁"
+    },
+    "sources": {
+      "tv1_09": "https://static.tvmaze.com/uploads/images/original_untouched/114/285269.jpg",
+      "tv1_06": "https://static.tvmaze.com/uploads/images/original_untouched/576/1441445.jpg",
+      "tv1_10": "https://static.tvmaze.com/uploads/images/original_untouched/115/288021.jpg",
+      "su327707": "https://cdn.myanimelist.net/images/characters/12/327707.jpg",
+      "malZhou": "https://cdn.myanimelist.net/images/characters/10/332777.jpg",
+      "malWang": "https://cdn.myanimelist.net/images/characters/9/329867.jpg"
+    },
+    "profiles": {
+      "yexiu": {
+        "zhCast": "阿杰（第一季）",
+        "birthday": "05-29",
+        "height": "178 cm",
+        "blood": "AB"
+      },
+      "shaotian": {
+        "zhCast": "葉清（第一季）",
+        "birthday": "08-10",
+        "height": "176 cm"
+      },
+      "wenzhou": {
+        "zhCast": "夏磊（第一季）",
+        "birthday": "02-10",
+        "height": "178 cm",
+        "blood": "O"
+      },
+      "mucheng": {
+        "zhCast": "佟心竹（第一季）",
+        "birthday": "02-18",
+        "height": "167 cm",
+        "blood": "B",
+        "portraitNote": "MyAnimeList 角色圖，集數待核對"
+      },
+      "zekai": {
+        "zhCast": "金弦（第一季）",
+        "birthday": "11-24",
+        "height": "181 cm",
+        "blood": "A",
+        "portraitNote": "MyAnimeList 周澤楷角色圖，造型與集數待核對"
+      },
+      "jiexi": {
+        "zhCast": "魏超（第一季）",
+        "birthday": "07-06",
+        "height": "181 cm",
+        "portraitNote": "MyAnimeList 角色圖，集數待核對"
+      }
+    }
+  },
+  "biao": {
+    "title": "鏢人",
+    "en": "Blades of the Guardians",
+    "author": "許先哲",
+    "count": 4,
+    "chapters": true,
+    "world": "ancient",
+    "category": "ancient",
+    "portraitFocus": {
+      "daoma": 56,
+      "ayuya": 47,
+      "shilang": 31
+    },
+    "students": [
+      "xiaoqi",
+      "ayuya"
+    ],
+    "imageCredit": "第一季中文配音對照 Bangumi 演員表。分集畫面由 TheTVDB 收錄，小七採 Bangumi 角色圖，集數待核對。對話從大業三年啟程前後延伸，與畫面集數分開標示",
+    "labels": {
+      "tdS01E01": "動畫第一季第 1 集",
+      "tdS01E08": "動畫第一季第 8 集",
+      "act130878": "小七角色頁",
+      "tdS01E03": "動畫第一季第 3 集"
+    },
+    "sources": {
+      "tdS01E01": "https://artworks.thetvdb.com/banners/v4/episode/9822378/screencap/647b3adbf1f38.jpg",
+      "tdS01E08": "https://artworks.thetvdb.com/banners/v4/episode/9822399/screencap/64b251a907122.jpg",
+      "act130878": "https://lain.bgm.tv/pic/crt/l/de/7a/130878_crt_OEdeK.jpg",
+      "tdS01E03": "https://artworks.thetvdb.com/banners/v4/episode/9822394/screencap/64b250d9c2ce8.jpg"
+    },
+    "profiles": {
+      "daoma": {
+        "zhCast": "劉北辰（第一季）"
+      },
+      "ayuya": {
+        "zhCast": "萬茜（第一季）"
+      },
+      "xiaoqi": {
+        "zhCast": "宴寧（第一季）",
+        "portraitNote": "Bangumi 動畫角色圖，集數待核對"
+      },
+      "shilang": {
+        "zhCast": "趙乾景（第一季）"
+      }
+    }
+  },
+  "zhanshen": {
+    "title": "斬神",
+    "en": "Slay the Gods",
+    "author": "三九音域",
+    "count": 5,
+    "chapters": true,
+    "world": "urban",
+    "category": "fantasy",
+    "students": [
+      "qiye",
+      "qingyu",
+      "yuan",
+      "pang",
+      "qingzhu"
+    ],
+    "imageCredit": "林七夜採動畫《斬神之凡塵神域》第一季第 15 集畫面，其餘四位採 Bangumi 動畫角色圖，集數待核對",
+    "labels": {
+      "tdS01E15": "第一季第 15 集",
+      "bg203250": "Bangumi 動畫角色圖（集數待核對）",
+      "bg219976": "Bangumi 動畫角色圖（集數待核對）",
+      "bg203251": "Bangumi 動畫角色圖（集數待核對）",
+      "bg203252": "Bangumi 動畫角色圖（集數待核對）"
+    },
+    "sources": {
+      "tdS01E15": "https://artworks.thetvdb.com/banners/v4/episode/10715409/screencap/694c2827416a1.jpg",
+      "bg203250": "https://lain.bgm.tv/pic/crt/l/d5/0f/203250_crt_47L60.jpg",
+      "bg219976": "https://lain.bgm.tv/pic/crt/l/74/40/219976_crt_z6Db2.jpg",
+      "bg203251": "https://lain.bgm.tv/pic/crt/l/89/08/203251_crt_pPOTp.jpg",
+      "bg203252": "https://lain.bgm.tv/pic/crt/l/1a/3d/203252_crt_qqgWP.jpg"
+    },
+    "profiles": {
+      "qiye": {
+        "zhCast": "馬正陽",
+        "birthday": "10-05"
+      },
+      "qingyu": {
+        "zhCast": "胡良偉",
+        "portraitNote": "Bangumi 動畫角色圖，集數待核對"
+      },
+      "yuan": {
+        "zhCast": "袁銘喆",
+        "portraitNote": "Bangumi 動畫角色圖，集數待核對"
+      },
+      "pang": {
+        "zhCast": "Y（楊知名）",
+        "portraitNote": "Bangumi 動畫角色圖，集數待核對"
+      },
+      "qingzhu": {
+        "zhCast": "三石（張磊）",
+        "portraitNote": "Bangumi 動畫角色圖，集數待核對"
+      }
+    }
+  },
+  "herox": {
+    "title": "凸變英雄X",
+    "en": "TO BE HERO X",
+    "author": "李豪凌",
+    "count": 10,
+    "chapters": true,
+    "world": "urban",
+    "category": "fantasy",
+    "students": [
+      "soul",
+      "cyan",
+      "queen",
+      "loli"
+    ],
+    "portraitFocus": {
+      "nice": 75,
+      "soul": 55,
+      "cyan": 28,
+      "queen": 28,
+      "loli": 64,
+      "ahu": 45
+    },
+    "imageCredit": "頭像採用動畫分集畫面，含 TVmaze 和作品官網的分集劇照",
+    "labels": {
+      "tv24": "第 24 集",
+      "tv22": "第 22 集",
+      "s1_4": "第 1 集・第 5 張",
+      "tv06": "第 6 集・楊澄",
+      "tv08": "第 8 集・青",
+      "tdS01E12": "第 12 集・女王",
+      "tdS01E15": "第 15 集・王一",
+      "tv13": "第 13 集・羅莉",
+      "s23_0": "第 23 集・第 1 張",
+      "tdS01E22": "第 22 集・梁龍"
+    },
+    "sources": {
+      "tv24": "https://static.tvmaze.com/uploads/images/original_untouched/644/1611100.jpg",
+      "tv22": "https://static.tvmaze.com/uploads/images/original_untouched/585/1463740.jpg",
+      "s1_4": "https://tbhx.net/story/SYS/CONTENTS/story_4001_photo_1743576582053456363",
+      "tv06": "https://static.tvmaze.com/uploads/images/original_untouched/568/1420381.jpg",
+      "tv08": "https://static.tvmaze.com/uploads/images/original_untouched/570/1426098.jpg",
+      "tdS01E12": "https://artworks.thetvdb.com/banners/v4/episode/11055685/screencap/6856d38a868eb.jpg",
+      "tdS01E15": "https://artworks.thetvdb.com/banners/v4/episode/11069544/screencap/687127e6aa343.jpg",
+      "tv13": "https://static.tvmaze.com/uploads/images/original_untouched/576/1440737.jpg",
+      "s23_0": "https://tbhx.net/story/SYS/CONTENTS/story_4164_photo_1756791940446580574",
+      "tdS01E22": "https://artworks.thetvdb.com/banners/v4/episode/11069551/screencap/68b3b620767c8.jpg"
+    },
+    "profiles": {
+      "x": {
+        "zhCast": "魏超",
+        "cast": "宮野真守",
+        "birthday": "06-06",
+        "height": "190 cm",
+        "blood": "O"
+      },
+      "nice": {
+        "zhCast": "谷江山",
+        "cast": "花江夏樹",
+        "birthday": "07-11",
+        "height": "180 cm",
+        "blood": "O"
+      },
+      "lin": {
+        "zhCast": "谷江山",
+        "cast": "花江夏樹",
+        "birthday": "05-22",
+        "height": "180 cm",
+        "blood": "A"
+      },
+      "soul": {
+        "birthday": "11-11",
+        "height": "185 cm",
+        "blood": "A",
+        "zhCast": "楊凱祺、錢琛（條目合列，分工待核對）",
+        "cast": "島﨑信長"
+      },
+      "cyan": {
+        "birthday": "03-24",
+        "height": "166 cm（常服）",
+        "blood": "B",
+        "zhCast": "趙爽",
+        "cast": "水瀬いのり"
+      },
+      "queen": {
+        "birthday": "10-18",
+        "height": "180 cm",
+        "blood": "O",
+        "zhCast": "劉校妤",
+        "cast": "花澤香菜"
+      },
+      "blade": {
+        "zhCast": "魅影之聲",
+        "cast": "中村悠一",
+        "birthday": "08-28",
+        "height": "180 cm",
+        "blood": "AB"
+      },
+      "loli": {
+        "zhCast": "錢琛",
+        "cast": "佐倉綾音",
+        "birthday": "12-01",
+        "height": "160 cm",
+        "blood": "O"
+      },
+      "ahu": {
+        "zhCast": "張福正",
+        "cast": "山寺宏一",
+        "birthday": "05-04",
+        "height": "30 cm"
+      },
+      "dragon": {
+        "zhCast": "陳張太康",
+        "cast": "内山昂輝",
+        "birthday": "02-14",
+        "height": "178 cm",
+        "blood": "B"
+      }
+    }
+  },
+  "feiren": {
+    "labels": {
+      "ep108": "第 1 集・九月",
+      "c006": "第 3 集・敖烈",
+      "c005": "第 3 集・哪吒",
+      "main0": "哮天角色桌布（動畫截圖待核對）",
+      "main1": "十一月角色桌布（動畫截圖待核對）"
+    },
+    "profiles": {
+      "jiuyue": {
+        "zhCast": "楊凝（咩咩）",
+        "cast": "内田真礼",
+        "birthday": "11-30"
+      },
+      "aolie": {
+        "zhCast": "寶木中陽",
+        "cast": "杉田智和"
+      },
+      "nezha": {
+        "zhCast": "山新",
+        "cast": "中村嶺亜"
+      },
+      "xiaotian": {
+        "zhCast": "蘇尚卿",
+        "cast": "髙橋優斗",
+        "portraitNote": "萌娘百科收錄角色桌布，動畫截圖待核對"
+      },
+      "shiyi": {
+        "zhCast": "李蘭陵",
+        "cast": "岡本信彦",
+        "portraitNote": "萌娘百科收錄角色桌布，動畫截圖待核對"
+      }
+    },
+    "sources": {
+      "ep108": "https://chanime.net/wp-content/uploads/2018/03/feirenzai108.jpg",
+      "c006": "https://chanime.net/wp-content/uploads/2018/05/feiren006.jpg",
+      "c005": "https://chanime.net/wp-content/uploads/2018/05/feiren005.jpg",
+      "main0": "https://storage.moegirl.org.cn/moegirl/commons/1/13/%E5%93%AE%E5%A4%A9%E5%A3%81%E7%BA%B8.jpg",
+      "main1": "https://storage.moegirl.org.cn/moegirl/commons/c/cc/%E5%8D%81%E4%B8%80%E6%9C%88%E5%A3%81%E7%BA%B8.jpg"
+    },
+    "count": 5,
+    "chapters": true,
+    "students": [
+      "nezha"
+    ],
+    "title": "非人哉",
+    "en": "Fei Ren Zai",
+    "author": "一汪空氣",
+    "world": "urban",
+    "category": "fantasy",
+    "portraitFocus": {
+      "jiuyue": 44,
+      "aolie": 1,
+      "nezha": 47
+    },
+    "imageCredit": "九月、敖烈、哪吒採中國網路版分集截圖。哮天與十一月暫用角色桌布，待補可核實的動畫截圖。中文配音與日本播出版分列"
+  },
+  "wansheng": {
+    "labels": {
+      "tdS01E01": "TheTVDB 第一季第 1 集・尼爾",
+      "ep33": "日本播出版第 6 集・EP33",
+      "ep17": "日本播出版第 3 集・EP17",
+      "ep10": "日本播出版第 2 集・EP10",
+      "s2_0": "日本播出版第 2 集・第 1 張",
+      "ep32": "日本播出版第 6 集・EP32"
+    },
+    "profiles": {
+      "neil": {
+        "zhCast": "夏海青（童年為史菲）",
+        "cast": "山下大輝",
+        "birthday": "03-06",
+        "height": "172 cm"
+      },
+      "lynn": {
+        "zhCast": "郝祥海（幼年為施燕燕）",
+        "cast": "石川界人",
+        "birthday": "09-10",
+        "height": "178 cm"
+      },
+      "ira": {
+        "zhCast": "藤新",
+        "cast": "福山潤",
+        "birthday": "05-30",
+        "height": "172 cm"
+      },
+      "lily": {
+        "zhCast": "施燕燕",
+        "cast": "高野麻里佳",
+        "birthday": "04-13",
+        "height": "165 cm"
+      },
+      "damao": {
+        "zhCast": "杜炎喆（涅槃）",
+        "cast": "前野智昭",
+        "birthday": "06-21",
+        "height": "182 cm"
+      },
+      "abu": {
+        "zhCast": "郝祥海（首季條目）、夏海青（第 17 話）、孫鵬（第 26 話起，分集待核對）",
+        "cast": "堀江瞬",
+        "birthday": "05-03",
+        "height": "173 cm"
+      }
+    },
+    "sources": {
+      "tdS01E01": "https://artworks.thetvdb.com/banners/v4/episode/7687159/screencap/637def1f83cb4.jpg",
+      "ep33": "https://banseigai.com/assets/img/story/No06-ep33.jpg",
+      "ep17": "https://banseigai.com/assets/img/story/No03-ep17.jpg",
+      "ep10": "https://banseigai.com/assets/img/story/No02-ep10.jpg",
+      "s2_0": "https://banseigai.com/story/SYS/CONTENTS/story_2416_photo_166790562121356243",
+      "ep32": "https://banseigai.com/assets/img/story/No06-ep32.jpg"
+    },
+    "count": 6,
+    "chapters": true,
+    "students": [
+      "neil",
+      "lily"
+    ],
+    "title": "萬聖街",
+    "en": "All Saints Street",
+    "author": "零子還有鈔",
+    "world": "urban",
+    "category": "fantasy",
+    "portraitFocus": {
+      "neil": 48,
+      "lynn": 57,
+      "ira": 44,
+      "lily": 52,
+      "damao": 52,
+      "abu": 54
+    },
+    "imageCredit": "頭像採 TheTVDB 收錄劇照與日本播出版官網的分集截圖。EP 為短篇編號，配音依中文原版與日語播出版分列"
+  },
+  "youshou": {
+    "labels": {
+      "e02": "第 2 話《四不像下凡》・動畫分集封面",
+      "e36": "第 25 話《辟邪登場》・動畫分集封面",
+      "e127": "第 72 話《貔貅心鎖》・動畫分集封面",
+      "e13": "第 13 話《洞中的秘密》・動畫分集封面"
+    },
+    "profiles": {
+      "tianlu": {
+        "zhCast": "楊凝（咩咩）",
+        "portraitNote": "B 站動畫分集封面，正片對應畫格待核對"
+      },
+      "bixie": {
+        "zhCast": "山新",
+        "portraitNote": "B 站動畫分集封面，正片對應畫格待核對"
+      },
+      "sibuxiang": {
+        "zhCast": "阿傑",
+        "portraitNote": "B 站動畫分集封面，正片對應畫格待核對"
+      },
+      "tuye": {
+        "zhCast": "塗鴉（塗小鴉）",
+        "portraitNote": "B 站動畫分集封面，正片對應畫格待核對"
+      }
+    },
+    "sources": {
+      "e02": "https://i0.hdslb.com/bfs/archive/daad124f2d497c8224a93a89c1667a54928a214a.jpg",
+      "e36": "https://i0.hdslb.com/bfs/archive/32fba50c68df553caebd8fb06e621e5fdfb65060.jpg",
+      "e127": "https://i0.hdslb.com/bfs/archive/39a35b648fe7bfb8c636af634170b84af5b42166.jpg",
+      "e13": "https://i0.hdslb.com/bfs/archive/813ba132d277cdf3dcf1acbc4b7687cedf3bdcd8.jpg"
+    },
+    "count": 4,
+    "chapters": true,
+    "students": [],
+    "title": "有獸焉",
+    "en": "Fabulous Beasts",
+    "author": "靴下貓腰子",
+    "world": "fantasy",
+    "category": "fantasy",
+    "portraitFocus": {
+      "tianlu": 20,
+      "bixie": 5,
+      "sibuxiang": 49,
+      "tuye": 24
+    },
+    "imageCredit": "頭像取自嗶哩嗶哩《有獸焉》官方動畫的分集封面，保留原有片名字樣。配音採用動畫版名單"
+  },
+  "baiyao": {
+    "labels": {
+      "2_2": "《京師篇》第 2 話〈拈花（下）〉第 2 張",
+      "1_2": "《京師篇》第 1 話〈拈花（上）〉第 2 張",
+      "9_3": "《京師篇》第 9 話〈龍雀（上）〉第 3 張"
+    },
+    "profiles": {
+      "taoyao": {
+        "zhCast": "趙小雙",
+        "cast": "東山奈央"
+      },
+      "moya": {
+        "zhCast": "常蓉珊",
+        "cast": "村瀨步"
+      },
+      "liu": {
+        "zhCast": "曹雲圖",
+        "cast": "河西健吾"
+      }
+    },
+    "sources": {
+      "2_2": "https://b8station.tv/hyakuyoufu/3assets/images/story/story2_2.webp",
+      "1_2": "https://b8station.tv/hyakuyoufu/3assets/images/story/story1_2.webp",
+      "9_3": "https://b8station.tv/hyakuyoufu/3assets/images/story/story9_3.webp"
+    },
+    "count": 3,
+    "chapters": true,
+    "students": [
+      "taoyao",
+      "moya"
+    ],
+    "title": "百妖譜",
+    "author": "裟欏雙樹",
+    "en": "Fairies Albums",
+    "world": "ancient",
+    "category": "fantasy",
+    "portraitFocus": {
+      "taoyao": 49,
+      "moya": 46,
+      "liu": 46
+    },
+    "imageFormats": {
+      "taoyao": "webp",
+      "moya": "webp",
+      "liu": "webp"
+    },
+    "imageCredit": "頭像取自日本播出版 B8station《百妖譜 京師篇》分集劇照，配音採動畫中日版本"
+  },
+  "dali": {
+    "labels": {
+      "s76": "B 站動畫片段〈猫爷〉",
+      "s92": "B 站動畫片段〈告诉我〉",
+      "s36": "B 站動畫片段〈丘神纪将军〉",
+      "s81": "B 站動畫片段〈在我身边都不会有好下场〉",
+      "s90": "B 站動畫片段〈等一下〉"
+    },
+    "profiles": {
+      "libing": {
+        "zhCast": "郭盛"
+      },
+      "chenshi": {
+        "zhCast": "昱霖"
+      },
+      "qiushenji": {
+        "zhCast": "藤新",
+        "portraitNote": "B 站動畫片段標題封面，正片無字畫格待核對"
+      },
+      "cuibei": {
+        "zhCast": "皇貞季"
+      },
+      "alibaba": {
+        "zhCast": "豆糕送你走"
+      }
+    },
+    "sources": {
+      "s76": "https://i0.hdslb.com/bfs/archive/1fafb5c7af3b249daf020af5d7458755798ac61e.png",
+      "s92": "https://i0.hdslb.com/bfs/archive/039aabd79651c21cf2b204619ed30ac8b9344236.png",
+      "s36": "https://i0.hdslb.com/bfs/archive/0f5181ffba01162fc8497de7a322f47469fd95be.png",
+      "s81": "https://i0.hdslb.com/bfs/archive/b1bccd730beb5c7cbb65a771b0adbdad000ee106.png",
+      "s90": "https://i0.hdslb.com/bfs/archive/80655af300137460c64374049d93f866e5f70abf.png"
+    },
+    "count": 5,
+    "chapters": true,
+    "students": [],
+    "title": "大理寺日誌",
+    "en": "White Cat Legend",
+    "author": "R·C",
+    "world": "ancient",
+    "category": "fantasy",
+    "portraitFocus": {
+      "libing": 54,
+      "chenshi": 52,
+      "qiushenji": 43,
+      "cuibei": 24,
+      "alibaba": 12
+    },
+    "imageFormat": "png",
+    "imageCredit": "頭像採自嗶哩嗶哩《大理寺日誌》高能速刷動畫片段縮圖，丘神紀為帶標題的片段封面。配音採用中文動畫版"
+  }
+}

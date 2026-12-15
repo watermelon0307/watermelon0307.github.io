@@ -17,7 +17,7 @@ const srv = createServer(async (req, res) => {
     res.writeHead(200, {'content-type':types[extname(path)] || 'application/octet-stream'}).end(data);
   } catch { res.writeHead(404).end(); }
 });
-const browser = await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--autoplay-policy=no-user-gesture-required']});
 await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
 try {
   const base = 'http://127.0.0.1:' + srv.address().port;

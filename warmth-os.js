@@ -15,15 +15,15 @@
   if (window.WarmthOS) return;
 
   const MODE_KEY = "wos_mode";          // 舊版留下的設定：舊介面已移除，讀到就清掉
-  // 舊 App 只剩這幾個系統畫面還會借用（來電、AI 與語音、外部服務、清除資料）；其他路由一律回到 WARMTH OS
-  const LEGACY_OK = /^#\/(call\/[^/?#]+|me\/(mcp|diagnostics)(\/[^?#]*)?)(\?[^#]*)?$/;
+  // 動態廣場及仍由舊 App 提供的系統畫面（來電、AI 與語音、外部服務、清除資料）；其他路由一律回到 WARMTH OS
+  const LEGACY_OK = /^#\/(call\/[^/?#]+|me\/(mcp|diagnostics)(\/[^?#]*)?|feed(?:\/(?:explore|clubs|notes|me|settings|saved|messages(?:\/[^/?#]+)?|u\/[^/?#]+))?)(\?[^#]*)?$/;
   // 已經搬進 WARMTH OS 的舊頁面：舊 App 或舊連結要去那裡時，改開新的畫面
   const MOVED = [[/^#\/me\/ai(\/|\?|$)/, "AI"]];
   const movedPage = (h) => { for (const [re, p] of MOVED) if (re.test(h || "")) return p; return ""; };
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["IconStudio", "Anima", "AI", "Abyss", "Frames", "Pet", "NeonEntry", "Gashapon", "Eats", "OST", "Create", "Camera", "Favorites", "Read", "Memory", "Group", "Voice", "Gallery", "Debate", "Library", "Tycoon", "GameCreator", "Watch", "RoundTable", "Werewolf", "Ledger", "PhoneAgent", "Space", "BoardClub", "BoardWorkshop", "Buddy", "CharPhone", "Store", "Paint", "Feedback", "Connect", "MCP"]);   // 不是 .dc.html 的畫面
+  const PLAIN = new Set(["AI","Abyss","Academy","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","Dream","Eats","EternalNight","Favorites","Feedback","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","IconStudio","Identity","Ledger","LiarManor","Library","Link","MCP","Manor","Market","Memory","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Store","TaPhone","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Voice","Wander","Watch","Weather","Werewolf","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -43,46 +43,48 @@
     StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與手機", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
     Abyss: "開場",
   };
-  NAMES.Amethyst = "開場"; PLAIN.add("Amethyst");   // 紫晶之心（os/Amethyst.html）：第六個開場主題，自己一頁（水晶心、十張卡片、碎玻璃光環），和 Abyss.html 用同一套 abyss-bridge.js
-  PLAIN.add("Device").add("Shortcuts"); NAMES.Device = "這台手機"; PLAIN.add("Percept"); NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
+  NAMES.Amethyst = "開場";   // 紫晶之心（os/Amethyst.html）：第六個開場主題，自己一頁（水晶心、十張卡片、碎玻璃光環），和 Abyss.html 用同一套 abyss-bridge.js
+  NAMES.Device = "這台手機"; NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
-  NAMES.SingLab = "試唱實驗"; PLAIN.add("SingLab");
-  NAMES.WorldBook = "世界書"; PLAIN.add("WorldBook");
-  NAMES.Atlas = "主題地圖"; PLAIN.add("Atlas");
-  NAMES.Manor = "餘溫宅邸"; PLAIN.add("Manor");
-  NAMES.Wander = "平行漫遊"; PLAIN.add("Wander");   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
-  NAMES.Identity = "身分中心"; PLAIN.add("Identity");   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
-  NAMES.Creator = "創作者收益"; PLAIN.add("Creator");   // 創作者收益（os/Creator.html）：創作者商城的分潤明細、結算、提現；規則見 os/market-settle.js
-  NAMES.Help = "使用指南與幫助"; PLAIN.add("Help");   // 使用指南與幫助（os/Help.html）：新手教學（yw-tutorial.js）的章節、清單、搜尋、小幫手、獎勵紀錄
-  NAMES.Guide = "新手引導"; PLAIN.add("Guide");   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
-  NAMES.Beta = "內測說明"; PLAIN.add("Beta");   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
-  NAMES.World = "世界頻道"; PLAIN.add("World");   // 世界頻道（os/World.html）：角色們聊天、組隊探索、交朋友；後端 /api/social/*
-  NAMES.Angel = "ANGEL.NET"; PLAIN.add("Angel");   // ANGEL.NET 2（os/Angel.html）：角色社群；畫面在 os/angel/，後端 /api/an/*（yw-angel.js），除了使用者每個帳號都標 AI
-  NAMES.Couple = "情侶空間"; PLAIN.add("Couple");   // 情侶空間（os/Couple.html）：戀人邀請你一起存回憶、布置房間、換情頭；後端 /api/couple…
-  NAMES.Weather = "天氣瓶"; PLAIN.add("Weather");   // 天氣瓶 WEATHER BOTTLE（os/Weather.html）：跟著真實天氣走的玻璃小世界；瓶子本身在 os/weather-bottle/
-  NAMES.Schedule = "TA 的一天"; PLAIN.add("Schedule");   // TA 的一天（os/Schedule.html）：角色今天的行程時間軸、忙碌時段、重新安排、固定作息；後端 /api/characters/:id/schedule
-  NAMES.Theater = "小劇場"; PLAIN.add("Theater");   // 小劇場（os/Theater.html）：照角色和你們的聊天寫番外短篇；存在 localStorage 的 warmth.theater.v1，後端 /api/theater/gate＋/api/ai/design
-  NAMES.TaPhone = "TA 的手機"; PLAIN.add("TaPhone");   // TA 的手機（os/TaPhone.html）：從聊天室資料卡進來，看角色手機裡的日程、聊天、相簿、軌跡；後端 /api/characters/:id/phone*
-  NAMES.Alts = "TA 的小號"; PLAIN.add("Alts");   // TA 的小號（os/Alts.html）：角色的分身帳號（朋友圈、論壇出沒、「我知道是你」）；資料 os/char-alts.js（localStorage warmth.charalts）
-  NAMES.AppLab = "APP 工坊"; PLAIN.add("AppLab"); NAMES.MyApp = "我的 App"; PLAIN.add("MyApp");   // APP 工坊（os/AppLab.html）：請 AI 做單檔小 App；做好的 App 用 os/MyApp.html#<id> 在沙盒裡跑
-  NAMES.Dream = "夢境"; PLAIN.add("Dream");   // 夢境（os/Dream.html）：和角色進入 IF 線／AU 的互動劇情；存在 localStorage 的 warmth.dream.v1（os/dream-store.js），後端 /api/theater/gate＋/api/ai/design
-  NAMES.Shadow = "病嬌模式"; PLAIN.add("Shadow");   // 病嬌模式 V2 WARMTH SHADOW（os/Shadow.html）：自己選擇進入的虛構心理驚悚劇情；資料與提示詞 yw-shadow.js（localStorage warmth.shadow.v1）
-  NAMES.TimeLab = "時光研究所"; PLAIN.add("TimeLab");   // 時光研究所 TIME LAB（os/TimeLab.html）：專注計時、任務、音境工作室、花園、挑戰、手帳；資料 yw-timelab.js（localStorage warmth.timelab.v1），從應用市場取得
-  NAMES.CardClub = "卡牌俱樂部"; PLAIN.add("CardClub");   // 卡牌俱樂部 WARMTH CARD CLUB（os/CardClub.html）：C01 虹色失序；規則 os/chroma-engine.js、AI os/chroma-ai.js，存檔 localStorage warmth.cardclub.*
-  NAMES.CatPanic = "失控貓咪"; PLAIN.add("CatPanic");   // 卡牌俱樂部 C05 失控貓咪 CAT PANIC!（os/CatPanic.html）：規則 os/panic-engine.js、AI os/panic-ai.js，存檔 localStorage warmth.catpanic.*
-  NAMES.Undercover = "誰是臥底"; PLAIN.add("Undercover");   // 桌遊俱樂部・誰是臥底 UNDERCOVER（os/Undercover.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/undercover-engine.js、AI os/undercover-ai.js，存檔 localStorage warmth.undercover.*
-  NAMES.EternalNight = "永夜圓桌"; PLAIN.add("EternalNight");   // 桌遊俱樂部・永夜圓桌 ETERNAL NIGHT（os/EternalNight.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/eternal-engine.js、AI os/eternal-ai.js，存檔 localStorage warmth.eternal.*
-  NAMES.HeartPanic = "大心臟"; PLAIN.add("HeartPanic");   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
-  NAMES.TrpgClub = "跑團大廳"; PLAIN.add("TrpgClub");   // 桌遊俱樂部・TRPG 跑團大廳（os/TrpgClub.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/trpg-rules.js、原創模組 os/trpg-modules.js、AI 主持 os/trpg-gm.js，存檔 localStorage warmth.trpg.*
-  NAMES.Link = "聯機好友"; PLAIN.add("Link");   // 聯機好友（os/Link.html，從聊天的通訊錄、發現進去）：用好友碼加真人朋友、聯機聊天與群；資料層 os/link-api.js，伺服器 supabase/migrations/20270104_warmth_link.sql
-  NAMES.Persona = "人格調配"; PLAIN.add("Persona");   // PERSONA STUDIO（os/Persona.html）：性格包混合、人格存檔；資料與提示詞 yw-persona.js（localStorage warmth.persona.v1）
-  NAMES.Avatar = "形象"; PLAIN.add("Avatar");   // 形象（os/Avatar.html）：視訊通話時角色用內建、我自己導入的 Live2D 或 VRM；資料 os/avatar-store.js（IndexedDB），通話套用 yw-call-avatar.js
-  NAMES.PetMaker = "桌寵捏人"; PLAIN.add("PetMaker");   // 桌寵捏人（os/PetMaker.html）：把精靈捏成 Q 版小人（臉、髮、服裝、上傳圖片、AI 照角色捏）；造型存在 localStorage 的 warmth.pet2.looks，畫法 os/pet-look.js
-  NAMES.Market = "應用市場"; PLAIN.add("Market");   // 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示、聊天氣泡的倉庫（官方精選離線可裝＋玩家分享連 llm 的 /market/*）
-  NAMES.Academy = "語伴學院"; PLAIN.add("Academy");   // 語伴學院（os/Academy.html）：語言學習；題庫 os/academy/<語言>.json（tools/academy/convert.py 轉出），進度在 localStorage 的 warmth.academy.v1；買斷 sku academy-full
-  NAMES.Mystery = "迷霧劇場"; PLAIN.add("Mystery");   // 迷霧劇場（os/Mystery.html）：AI 劇本殺館（原創劇本、AI 主持與 AI 玩家、搜證投票多結局、創作者工作室）；3D 場景 os/mystery-3d.js 沒有時用 2.5D／純文字；存檔 localStorage warmth.mystery.*
-  NAMES.Scripts = "劇本庫"; PLAIN.add("Scripts");
-  NAMES.Album = "相簿"; PLAIN.add("Album");   // 相簿（os/Album.html）：真的照片、相冊、角色相冊、回憶時間軸、電子相冊書、編輯器、桌面小工具、AI 相簿助手；資料 os/album-store.js（IndexedDB warmth-album）   // 劇本庫（os/Scripts.html）：大家寫的 AI 互動劇本，上傳送審（Supabase warmth_script_library）、AI 說書遊玩；進度存在 localStorage 的 warmth.scripts.play.v1
+  NAMES.SingLab = "試唱實驗";
+  NAMES.WorldBook = "世界書";
+  NAMES.Atlas = "主題地圖";
+  NAMES.Manor = "餘溫宅邸";
+  NAMES.Wander = "平行漫遊";   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
+  NAMES.Identity = "身分中心";   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
+  NAMES.Creator = "創作者收益";   // 創作者收益（os/Creator.html）：創作者商城的分潤明細、結算、提現；規則見 os/market-settle.js
+  NAMES.Help = "使用指南與幫助";   // 使用指南與幫助（os/Help.html）：新手教學（yw-tutorial.js）的章節、清單、搜尋、小幫手、獎勵紀錄
+  NAMES.Guide = "新手引導";   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
+  NAMES.Beta = "內測說明";   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
+  NAMES.World = "世界頻道";   // 世界頻道（os/World.html）：角色們聊天、組隊探索、交朋友；後端 /api/social/*
+  NAMES.Couple = "情侶空間";   // 情侶空間（os/Couple.html）：戀人邀請你一起存回憶、布置房間、換情頭；後端 /api/couple…
+  NAMES.Weather = "天氣瓶";   // 天氣瓶 WEATHER BOTTLE（os/Weather.html）：跟著真實天氣走的玻璃小世界；瓶子本身在 os/weather-bottle/
+  NAMES.Schedule = "TA 的一天";   // TA 的一天（os/Schedule.html）：角色今天的行程時間軸、忙碌時段、重新安排、固定作息；後端 /api/characters/:id/schedule
+  NAMES.Theater = "小劇場";   // 小劇場（os/Theater.html）：照角色和你們的聊天寫番外短篇；存在 localStorage 的 warmth.theater.v1，後端 /api/theater/gate＋/api/ai/design
+  NAMES.TaPhone = "TA 的手機";   // TA 的手機（os/TaPhone.html）：從聊天室資料卡進來，看角色手機裡的日程、聊天、相簿、軌跡；後端 /api/characters/:id/phone*
+  NAMES.Alts = "TA 的小號";   // TA 的小號（os/Alts.html）：角色的分身帳號（朋友圈、論壇出沒、「我知道是你」）；資料 os/char-alts.js（localStorage warmth.charalts）
+  NAMES.AppLab = "APP 工坊"; NAMES.MyApp = "我的 App";   // APP 工坊（os/AppLab.html）：請 AI 做單檔小 App；做好的 App 用 os/MyApp.html#<id> 在沙盒裡跑
+  NAMES.Dream = "夢境";   // 夢境（os/Dream.html）：和角色進入 IF 線／AU 的互動劇情；存在 localStorage 的 warmth.dream.v1（os/dream-store.js），後端 /api/theater/gate＋/api/ai/design
+  NAMES.Shadow = "病嬌模式";   // 病嬌模式 V2 WARMTH SHADOW（os/Shadow.html）：自己選擇進入的虛構心理驚悚劇情；資料與提示詞 yw-shadow.js（localStorage warmth.shadow.v1）
+  NAMES.TimeLab = "時光研究所";   // 時光研究所 TIME LAB（os/TimeLab.html）：專注計時、任務、音境工作室、花園、挑戰、手帳；資料 yw-timelab.js（localStorage warmth.timelab.v1），從應用市場取得
+  NAMES.CardClub = "卡牌俱樂部";   // 卡牌俱樂部 WARMTH CARD CLUB（os/CardClub.html）：C01 虹色失序；規則 os/chroma-engine.js、AI os/chroma-ai.js，存檔 localStorage warmth.cardclub.*
+  NAMES.CatPanic = "失控貓咪";   // 卡牌俱樂部 C05 失控貓咪 CAT PANIC!（os/CatPanic.html）：規則 os/panic-engine.js、AI os/panic-ai.js，存檔 localStorage warmth.catpanic.*
+  NAMES.Undercover = "誰是臥底";   // 桌遊俱樂部・誰是臥底 UNDERCOVER（os/Undercover.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/undercover-engine.js、AI os/undercover-ai.js，存檔 localStorage warmth.undercover.*
+  NAMES.EternalNight = "永夜圓桌";   // 桌遊俱樂部・永夜圓桌 ETERNAL NIGHT（os/EternalNight.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/eternal-engine.js、AI os/eternal-ai.js，存檔 localStorage warmth.eternal.*
+  NAMES.HeartPanic = "大心臟";   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
+  NAMES.TrpgClub = "跑團大廳";   // 桌遊俱樂部・TRPG 跑團大廳（os/TrpgClub.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/trpg-rules.js、原創模組 os/trpg-modules.js、AI 主持 os/trpg-gm.js，存檔 localStorage warmth.trpg.*
+  NAMES.Link = "聯機好友";   // 聯機好友（os/Link.html，從聊天的通訊錄、發現進去）：用好友碼加真人朋友、聯機聊天與群；資料層 os/link-api.js，伺服器 supabase/migrations/20270104_warmth_link.sql
+  NAMES.Persona = "人格調配";   // PERSONA STUDIO（os/Persona.html）：性格包混合、人格存檔；資料與提示詞 yw-persona.js（localStorage warmth.persona.v1）
+  NAMES.Avatar = "形象";   // 形象（os/Avatar.html）：視訊通話時角色用內建、我自己導入的 Live2D 或 VRM；資料 os/avatar-store.js（IndexedDB），通話套用 yw-call-avatar.js
+  NAMES.PetMaker = "桌寵捏人";   // 桌寵捏人（os/PetMaker.html）：把精靈捏成 Q 版小人（臉、髮、服裝、上傳圖片、AI 照角色捏）；造型存在 localStorage 的 warmth.pet2.looks，畫法 os/pet-look.js
+  NAMES.Market = "應用市場";   // 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示、聊天氣泡的倉庫（官方精選離線可裝＋玩家分享連 llm 的 /market/*）
+  NAMES.Academy = "語伴學院";   // 語伴學院（os/Academy.html）：語言學習；題庫 os/academy/<語言>.json（tools/academy/convert.py 轉出），進度在 localStorage 的 warmth.academy.v1；買斷 sku academy-full
+  NAMES.Mystery = "迷霧劇場";   // 迷霧劇場（os/Mystery.html）：AI 劇本殺館（原創劇本、AI 主持與 AI 玩家、搜證投票多結局、創作者工作室）；3D 場景 os/mystery-3d.js 沒有時用 2.5D／純文字；存檔 localStorage warmth.mystery.*
+  NAMES.Scripts = "劇本庫";
+  NAMES.Album = "相簿";   // 相簿（os/Album.html）：真的照片、相冊、角色相冊、回憶時間軸、電子相冊書、編輯器、桌面小工具、AI 相簿助手；資料 os/album-store.js（IndexedDB warmth-album）   // 劇本庫（os/Scripts.html）：大家寫的 AI 互動劇本，上傳送審（Supabase warmth_script_library）、AI 說書遊玩；進度存在 localStorage 的 warmth.scripts.play.v1
+  NAMES.Blocklist = "黑名單"; NAMES.ChessClub = "西洋棋"; NAMES.XiangqiClub = "象棋";
+  NAMES.Proactive = "誰可以主動找你"; NAMES.Sing = "唱歌服務"; NAMES.Pay = "餘溫錢包"; NAMES.LiarManor = "謊言公館";
+  NAMES.Angel = "ANGEL.NET";
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
   const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -110,7 +112,12 @@
     } catch { return ""; }
   }
   const BOOT_T0 = Date.now() - Math.round(performance.now());   // 頁面開始載入的時間
-  const urlOf = (page) => OS_BASE + page + (PLAIN.has(page) ? ".html" : ".dc.html");
+  function pageFile(target) {
+    const text = String(target || ""), match = /^([a-zA-Z0-9_-]+)([?#].*)?$/.exec(text);
+    if (!match) return text;
+    return match[1] + (PLAIN.has(match[1]) ? ".html" : ".dc.html") + (match[2] || "");
+  }
+  const urlOf = (page) => OS_BASE + pageFile(page);
 
   // ---------- 開機遮罩：index.html 開頭的小腳本先加上 html.wos-boot，主畫面畫好才拿掉，不會先露出舊介面 ----------
   function cover() {
@@ -466,6 +473,7 @@
   function layout() {
     if (!layer) return;
     syncViewH();
+    fitTiles();
     const g = geom(), st = layer.style;
     st.setProperty("--wx", g.x + "px"); st.setProperty("--wy", g.y + "px");
     st.setProperty("--ww", g.w + "px"); st.setProperty("--wh", g.h + "px");
@@ -475,7 +483,7 @@
     const hs = html.style;
     hs.setProperty("--wos-x", g.x + "px"); hs.setProperty("--wos-y", g.y + "px");
     hs.setProperty("--wos-w", g.w + "px"); hs.setProperty("--wos-s", String(g.s));
- 
+
     wins.forEach(sizeWin);
   }
 
@@ -913,7 +921,7 @@
   }
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
   function moving(on) { layer && layer.classList.toggle("wos-moving", on); }
-  function begin() { busy++; moving(true); if (busy === 1) syncDream(); }
+  function begin() { leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
   function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); syncDream(); const f = queued; queued = null; if (f) f(); } }
 
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
@@ -1095,8 +1103,23 @@
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
     return w;
   }
+  function labelWindow(w){
+    if(!w.layoutButton)return;
+    const classes=w.el.classList;
+    const labels=[w.frame.title];
+    if(classes.contains('top'))labels.push('目前視窗');
+    if(classes.contains('wos-pinned'))labels.push('已置頂');
+    if(classes.contains('wos-max'))labels.push('已最大化');
+    const name=labels.join('，');
+    w.el.setAttribute('aria-label',name);
+    w.layoutButton.setAttribute('aria-label',name+'，視窗布局');
+  }
   function markTop() {
-    wins.forEach((w, i) => { w.el.classList.toggle("top", i === wins.length - 1); w.el.style.zIndex = String(i + 1); });
+    wins.forEach((w,i)=>{
+      w.el.classList.toggle('top',i===wins.length-1);
+      labelWindow(w);
+      w.el.style.zIndex=String(w.el.classList.contains('wos-pinned')?wins.length+1:i+1);
+    });
     syncDream();
     try { window.WarmthIsland && window.WarmthIsland.refresh(); } catch { /* 略過 */ }   // 換畫面：靈動島重新判斷要不要顯示（例如回到時鐘時藏起計時器）
     try { window.WarmthOST && window.WarmthOST.sync(); } catch { /* 略過 */ }   // 換畫面：App 配樂換成這個畫面的那首
@@ -1107,7 +1130,7 @@
     w.frame.src = w.url;
   }
   function trimDeep() {   // 疊太深就先卸載中間的視窗省記憶體，回來時再重新載入
-    for (let i = 1; i < wins.length - 2; i++) {
+    for (let i = 1; i < wins.length - (innerWidth>=640?4:2); i++) {
       const w = wins[i];
       if (w.unloaded) continue;
       w.unloaded = true; w.ready = false; w.el.classList.remove("ready");
@@ -1117,7 +1140,488 @@
   }
 
   // 「‹ 上一頁」、底部 Home 條、左緣滑回
+  // 分割既有視窗，不複製 iframe，保留輸入和編輯狀態。
+  let tiles=[], tileMode='';
+  function leaveTiles(){
+    for(const w of tiles){
+      if(w.el.classList.contains('wos-pinned'))w.el.style.zIndex=String(wins.indexOf(w)+1);
+      w.el.classList.remove('wos-tiled','wos-free','wos-pinned','wos-max','wos-min');
+      labelWindow(w);
+      if(w===topW())showWin(w);
+      for(const prop of ['x','y','w','h']) w.el.style.removeProperty('--tile-'+prop);
+      if(w!==topW()) hideWin(w);
+    }
+    tiles=[]; tileMode='';
+  }
+  const geometryKey='warmth.os.geometry.v1';
+  function savedGeometry(){
+    try{
+      const data=JSON.parse(localStorage.getItem(geometryKey));
+      if(data&&typeof data==='object'&&!Array.isArray(data))return data;
+    }catch{}
+    return null;
+  }
+  function readBox(page){
+    const rect=savedGeometry()?.[page];
+    if(!Array.isArray(rect)||rect.length!==4||!rect.every(Number.isFinite))return null;
+    const [x,y,w,h]=rect;
+    return {x,y,w,h};
+  }
+  function persistBoxes(items,boxes=savedGeometry()){
+    if(!boxes)return;
+    for(const item of items){
+      if(!item.freeBox)continue;
+      const {x,y,w,h}=item.freeBox;
+      boxes[item.page]=[x,y,w,h];
+    }
+    try{localStorage.setItem(geometryKey,JSON.stringify(boxes));}
+    catch{toast('無法保存視窗位置');}
+  }
+  function fitTiles(){
+    if(!tiles.length)return;
+    if(tileMode==='free'){
+      const W=layer.clientWidth,H=layer.clientHeight;
+      if(W<640 || H<340)return leaveTiles();
+      tiles.forEach((win,i)=>{
+        const box=win.freeBox ||= readBox(win.page) || {x:16+i*64,y:12+i*48,w:W*.57,h:H*.7};
+        box.w=Math.max(320,Math.min(W,box.w));
+        box.h=Math.max(340,Math.min(H,box.h));
+        box.x=Math.max(0,Math.min(W-box.w,box.x));
+        box.y=Math.max(0,Math.min(H-box.h,box.y));
+        for(const [k,v] of Object.entries(box))win.el.style.setProperty('--tile-'+k,v+'px');
+      });
+      return;
+    }
+    const cols=tileMode==='rows'?1:2, rows=tileMode==='cols'?1:2;
+    const width=layer.clientWidth/cols, height=layer.clientHeight/rows;
+    if(width<320 || height<340 || layer.clientWidth<640){ leaveTiles(); return; }
+    tiles.forEach((w,i)=>{
+      for(const [k,v] of Object.entries({x:i%cols*width+3,y:Math.floor(i/cols)*height+3,w:width-6,h:height-6}))
+        w.el.style.setProperty('--tile-'+k,v+'px');
+    });
+  }
+  function tileWindows(mode){
+    if(busy)return;
+    if(mode==='single'){ leaveTiles(); return; }
+    const count=mode==='free'?Math.min(4,Math.max(1,wins.length-1)):mode==='grid'?4:2;
+    if(wins.length<=count){ toast('請先開啟 '+count+' 個應用'); return; }
+    if(mode!=='free' && mode!=='cols' && layer.clientHeight<680){ toast('視窗高度不足，請改用左右分割'); return; }
+    leaveTiles();
+    tiles=wins.slice(-count); tileMode=mode;
+    for(const w of tiles){
+      wake(w); showWin(w); w.el.classList.add('wos-tiled'); w.el.classList.toggle('wos-free',mode==='free');
+    }
+    fitTiles();
+  }
+  function activateTile(w){
+    if(!tiles.includes(w)||busy||w===topW())return;
+    const index=wins.indexOf(w);
+    if(index<1)return;
+    wins.splice(index,1); wins.push(w); markTop(); relabel();
+  }
+  function freeControl(win,resize){
+    const b=document.createElement('button');
+    b.type='button';
+    b.className=resize?'wos-grip':'wos-drag';
+
+    b.title=(resize?'調整大小':'移動視窗')+'（拖曳或方向鍵）';
+    function label(){
+      b.textContent=resize?'◢':'⠿  '+win.frame.title;
+      b.setAttribute('aria-label',win.frame.title+' '+b.title);
+    }
+    label();
+    win.frame.addEventListener('load',()=>queueMicrotask(label));
+    b.onfocus=()=>activateTile(win);
+    function adjust(start,dx,dy){
+      if(tileMode!=='free'||!tiles.includes(win))return;
+      const box=win.freeBox;
+      if(resize){
+        box.w=Math.min(layer.clientWidth-box.x,start.w+dx);
+        box.h=Math.min(layer.clientHeight-box.y,start.h+dy);
+      }else{
+        box.x=start.x+dx; box.y=start.y+dy;
+      }
+      fitTiles();
+    }
+    let start;
+    b.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary)return;
+      activateTile(win);
+      b.setPointerCapture(e.pointerId);
+      start={...win.freeBox,left:e.clientX,top:e.clientY};
+    };
+    b.onpointermove=e=>{
+      if(start&&b.hasPointerCapture(e.pointerId))adjust(start,e.clientX-start.left,e.clientY-start.top);
+    };
+    b.onlostpointercapture=()=>{start=null;persistBoxes([win]);};
+    b.onkeydown=e=>{
+      const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+      if(!delta)return;
+      e.preventDefault(); e.stopPropagation();
+      const step=e.shiftKey?1:12;
+      adjust(win.freeBox,delta[0]*step,delta[1]*step);
+      persistBoxes([win]);
+    };
+    win.el.append(b);
+  }
+  function maximizeFree(target){
+    for(const item of tiles){
+      item.el.classList.toggle('wos-max',item===target);
+      labelWindow(item);
+      if((target&&item!==target)||item.el.classList.contains('wos-min'))hideWin(item);
+      else showWin(item);
+    }
+  }
+  function switchRecent(target){
+    const index=wins.indexOf(target);
+    if(busy||index<1||target===topW())return;
+    if(tiles.includes(target)){
+      if(tileMode==='free'){
+        target.el.classList.remove('wos-min');
+        maximizeFree(null);
+      }
+      activateTile(target);
+      return;
+    }
+    leaveTiles();
+    hideWin(topW());
+    wins.splice(index,1);
+    wins.push(target);
+    wake(target); resetWin(target); showWin(target);
+    markTop(); relabel(); trimDeep();
+  }
+  // 同一工作階段的桌面共用現有應用，避免複製文件或重載草稿。
+  const desktops=new Map();
+  const desktopPrefix='warmth.os.desktop.v1.';
+  function readDesktop(data){
+    const {mode,items,active}=data;
+    if(!Array.isArray(items)||!['','cols','rows','grid','free'].includes(mode))return;
+    const count=items.length;
+    if(!count||count>4||(mode!=='free'&&count!==(!mode?1:mode==='grid'?4:2)))return;
+    if(new Set(items.map(i=>i.page)).size!==count)return;
+    const restored=[];
+    for(const item of items){
+      const {page,box}=item;
+      if(typeof page!=='string'||!page||page==='Home')return;
+      if(mode==='free'&&(!box||![box.x,box.y,box.w,box.h].every(Number.isFinite)))return;
+      const win=wins.slice(1).reverse().find(w=>w.page===page);
+      restored.push({page,win,box:mode==='free'?{x:box.x,y:box.y,w:box.w,h:box.h}:null,
+        pinned:mode==='free'&&item.pinned===true,minimized:mode==='free'&&item.minimized===true,
+        maximized:mode==='free'&&item.maximized===true});
+    }
+    const focus=restored.find(i=>i.page===active);
+    if(!focus||focus.minimized||restored.some(i=>i.maximized&&i!==focus)||restored.filter(i=>i.pinned).length>1)return;
+    return {items:restored,mode,active:focus.win,activePage:active,persistent:true};
+  }
+  const desktopApps=new Set(['Main','Notes','WorldBook','Album']);
+  async function restoreDesktop(state){
+    if(busy||layer.clientWidth<640||layer.clientHeight<340)return false;
+    for(const item of state.items){
+      if(item.win)continue;
+      if(!desktopApps.has(item.page)||busy||!visible)return false;
+      const existing=wins.find(w=>w.page===item.page);
+      if(!existing)await push(item.page,urlOf(item.page));
+      item.win=existing||topW();
+      if(item.win?.page!==item.page)return false;
+    }
+    if(busy||!visible||state.items.some(i=>!wins.includes(i.win)))return false;
+    if(state.persistent)state.active=state.items.find(i=>i.page===state.activePage).win;
+    leaveTiles();
+    switchRecent(state.active);
+    if(!state.mode)return true;
+    tiles=state.items.map(item=>item.win);
+    tileMode=state.mode;
+    for(const {win,box,pinned,minimized} of state.items){
+      wake(win);showWin(win);
+      win.el.classList.add('wos-tiled');
+      if(box){
+        win.freeBox={...box};
+        win.el.classList.add('wos-free');
+        win.el.classList.toggle('wos-pinned',pinned);
+        win.el.classList.toggle('wos-min',minimized);
+      }
+    }
+    if(tileMode==='free')maximizeFree(state.items.find(item=>item.maximized)?.win);
+    fitTiles();markTop();
+    return true;
+  }
+  function currentDesktopItems(){
+    return (tiles.length?tiles:[topW()]).map(win=>({
+        win,box:tileMode==='free'?{...win.freeBox}:null,
+        pinned:win.el.classList.contains('wos-pinned'),
+        minimized:win.el.classList.contains('wos-min'),
+        maximized:win.el.classList.contains('wos-max')
+      }));
+  }
+  function resumeKey(){
+    const id=JSON.parse(localStorage.getItem('yowen_session')||'null')?.id;
+    return id?'warmth.os.resume.v1.'+encodeURIComponent(id):null;
+  }
+  let bootResumeKey=null;
+  function saveLastDesktop(key){
+    if(!visible||busy||layer.clientWidth<640)return;
+    const items=currentDesktopItems().map(({win,...rest})=>({...rest,page:win.page}));
+    const data={items,mode:tileMode,active:topW().page};
+    const valid=items.every(item=>desktopApps.has(item.page))&&readDesktop(data);
+    localStorage.setItem(key,JSON.stringify(valid?data:{}));
+  }
+  window.addEventListener('pagehide',()=>{
+    try{
+      if(bootResumeKey&&bootResumeKey===resumeKey()&&localStorage.getItem(bootResumeKey))saveLastDesktop(bootResumeKey);
+    }catch{}
+  });
+  async function resumeDesktop(){
+    try{
+      bootResumeKey=resumeKey();
+      if(!bootResumeKey||wins.length!==1||layer.clientWidth<640)return;
+      const raw=localStorage.getItem(bootResumeKey);
+      if(!raw)return;
+      const state=readDesktop(JSON.parse(raw));
+      if(!state||state.items.some(i=>!desktopApps.has(i.page)))return;
+      if(['grid','rows'].includes(state.mode)&&layer.clientHeight<680)return;
+      await restoreDesktop(state);
+    }catch{ /* 儲存不可用時維持普通啟動 */ }
+  }
+  // 兩個即時桌面共用應用文件，切換時各自更新布局。
+  const liveDesktops=[null,null];
+  let activeDesktop=0;
+  function virtualDesktopControls(dialog,group){
+    const bar=document.createElement('div');
+    bar.className='wos-desktop-switch';
+    bar.setAttribute('role','group');
+    bar.setAttribute('aria-label','虛擬桌面');
+    liveDesktops.forEach((snapshot,index)=>{
+      const b=document.createElement('button');
+      b.type='button';
+      b.textContent='桌面 '+(index+1);
+      b.setAttribute('aria-pressed',String(index===activeDesktop));
+      b.disabled=index===activeDesktop;
+      b.onclick=async()=>{
+        if(busy||index===activeDesktop)return;
+        const valid=snapshot&&snapshot.items.every(i=>wins.includes(i.win)&&i.win.page===i.page);
+        if(valid&&['grid','rows'].includes(snapshot.mode)&&layer.clientHeight<680){
+          toast('請先增加畫面高度再切換');return;
+        }
+        const win=topW();
+        const target=valid?snapshot:{items:[{win}],mode:'',active:win};
+        liveDesktops[activeDesktop]={
+          items:currentDesktopItems().map(i=>({...i,page:i.win.page})),
+          mode:tileMode,active:win
+        };
+        dialog.close();
+        if(await restoreDesktop(target)){
+          activeDesktop=index;
+          liveDesktops[index]=null;
+          topW().layoutButton?.focus({preventScroll:true});
+          toast(b.textContent+(snapshot&&!valid?'・先前的應用已關閉，改用目前視窗':''));
+        }
+      };
+      bar.append(b);
+    });
+    group.append(bar);
+  }
+  function desktopControls(dialog){
+    for(const [name,state] of desktops){
+      if(state.persistent||state.items.some(item=>!wins.includes(item.win)))desktops.delete(name);
+    }
+    try{
+      for(const key of Object.keys(localStorage)){
+        if(!key.startsWith(desktopPrefix))continue;
+        const name=key.slice(desktopPrefix.length);
+        try{
+          const state=readDesktop(JSON.parse(localStorage.getItem(key)));
+          if(state&&name&&name.length<=32)desktops.set(name,state);
+        }catch{}
+      }
+    }catch{
+      // 停用儲存時仍可使用暫存工作區。
+    }
+    const group=document.createElement('details');
+    group.innerHTML='<summary>工作區</summary><form><input required maxlength="32" aria-label="工作區名稱" placeholder="工作區名稱"><label><input type="checkbox">在此瀏覽器保留範本與位置</label><button>儲存目前布局</button></form>';
+    virtualDesktopControls(dialog,group);
+    const form=group.querySelector('form'),input=form.querySelector('input');
+    form.oninput=()=>input.setCustomValidity('');
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const name=input.value.trim();
+      if(!name||desktops.has(name)){
+        input.setCustomValidity(name?'工作區已存在':'請輸入工作區名稱');
+        input.reportValidity();return;
+      }
+      const items=currentDesktopItems();
+      if(form.querySelector('[type=checkbox]').checked){
+        const data={items:items.map(({win,...rest})=>({...rest,page:win.page})),mode:tileMode,active:topW().page};
+        if(!readDesktop(data)){
+          input.setCustomValidity('請避免重複開啟相同應用');input.reportValidity();return;
+        }
+        try{localStorage.setItem(desktopPrefix+name,JSON.stringify(data));}
+        catch{input.setCustomValidity('瀏覽器無法儲存範本');input.reportValidity();return;}
+      }else desktops.set(name,{items,mode:tileMode,active:topW()});
+      dialog.close();toast('已儲存工作區');
+    };
+    for(const [name,state] of desktops){
+      const row=document.createElement('div');
+      const open=document.createElement('button'),del=document.createElement('button');
+      const missing=state.items.filter(i=>!i.win).map(i=>NAMES[i.page]||i.page);
+      open.disabled=state.items.some(i=>!i.win&&!desktopApps.has(i.page));
+      open.textContent=name+(state.persistent?'（已保存）':'')+(missing.length?(open.disabled?' 請先開啟 ':' 同時開啟 ')+missing.join('、'):'');
+      open.dataset.desktop=name;
+      open.onclick=async()=>{
+        if(busy)return;
+        if(['grid','rows'].includes(state.mode)&&layer.clientHeight<680){
+          toast('視窗高度不足');return;
+        }
+        dialog.close();
+        if(await restoreDesktop(state))topW()?.el.querySelector('.wos-tile-button')?.focus({preventScroll:true});
+        else toast('工作區未完整還原，請確認目前開啟的應用');
+      };
+      del.textContent='移除';del.setAttribute('aria-label','移除工作區 '+name);
+      del.onclick=()=>{
+        if(state.persistent){
+          try{localStorage.removeItem(desktopPrefix+name);}
+          catch{toast('無法移除範本');return;}
+        }
+        desktops.delete(name);row.remove();input.setCustomValidity('');input.focus();
+      };
+      row.append(open,del);group.append(row);
+    }
+    try{
+      const key=resumeKey();
+      if(key){
+        const toggle=document.createElement('button');
+        toggle.dataset.resumeDesktop='';
+        const enabled=!!localStorage.getItem(key);
+        toggle.textContent=enabled?'關閉啟動還原並清除紀錄':'啟動時還原上次布局（聊天、筆記、世界書、相簿）';
+        toggle.onclick=()=>{
+          try{
+            if(key!==resumeKey()||(bootResumeKey&&bootResumeKey!==key)){
+              dialog.close();
+              toast('帳號已變更，請重新整理後再設定啟動還原');
+              return;
+            }
+            if(enabled)localStorage.removeItem(key);
+            else{bootResumeKey=key;saveLastDesktop(key);}
+            dialog.close();
+          }catch{toast('無法變更啟動還原設定');}
+        };
+        group.append(toggle);
+      }
+    }catch{}
+    dialog.append(group);
+  }
+  function tileButton(w){
+    freeControl(w,false); freeControl(w,true);
+    const button=document.createElement('button');
+    button.type='button'; button.className='wos-tile-button';
+    button.textContent='◫';
+    w.layoutButton=button;
+    w.el.setAttribute('role','group');
+    button.setAttribute('aria-haspopup','dialog');
+    button.onfocus=()=>activateTile(w);
+    labelWindow(w);
+    w.frame.addEventListener('load',()=>queueMicrotask(()=>labelWindow(w)));
+    button.onclick=()=>{
+      if(busy)return;
+      activateTile(w);
+      const dialog=document.createElement('dialog');
+      dialog.className='wos-tile-dialog';
+      dialog.setAttribute('aria-label',w.frame.title+'，視窗布局');
+      dialog.innerHTML='<b>排列最近開啟的應用</b>';
+      for(const [mode,label] of [['cols','左右分割'],['rows','上下分割'],['grid','四分區'],['free','自由視窗'],['single','單一視窗'],['','取消']]){
+        const b=document.createElement('button');
+        b.type='button'; b.textContent=label; b.dataset.layout=mode;
+        b.disabled=!!mode && mode!=='single' && wins.length<=(mode==='free'?1:mode==='grid'?4:2);
+        b.onclick=()=>{ dialog.close(); if(mode) tileWindows(mode); };
+        dialog.append(b);
+      }
+      if(tileMode==='free'){
+        const remember=document.createElement('button');
+        remember.type='button'; remember.dataset.rememberBoxes='';
+        const enabled=!!savedGeometry();
+        remember.textContent=enabled?'停止記住並清除視窗位置':'在此瀏覽器記住視窗位置與大小';
+        remember.onclick=()=>{
+          dialog.close();
+          if(!enabled)return persistBoxes(tiles,{});
+          try{localStorage.removeItem(geometryKey);}
+          catch{toast('無法清除視窗位置');}
+        };
+        dialog.append(remember);
+        const max=document.createElement('button');
+        max.type='button'; max.dataset.maxWindow='';
+        const expanded=w.el.classList.contains('wos-max');
+        max.textContent=expanded?'還原大小':'最大化';
+        max.onclick=()=>{
+          dialog.close();
+          if(!busy&&tileMode==='free'&&tiles.includes(w))maximizeFree(expanded?null:w);
+        };
+        const min=document.createElement('button');
+        min.type='button'; min.dataset.minWindow='';
+        min.textContent='最小化';
+        const next=wins.slice().reverse().find(item=>item!==w&&tiles.includes(item)&&!item.el.classList.contains('wos-min'));
+        min.disabled=!next;
+        if(!next)min.textContent='最小化（需保留一個視窗）';
+        min.onclick=()=>{
+          dialog.close();
+          if(busy||!next||tileMode!=='free'||!tiles.includes(next))return;
+          w.el.classList.add('wos-min');
+          switchRecent(next);
+        };
+        dialog.append(max,min);
+        const pin=document.createElement('button');
+        const pinned=w.el.classList.contains('wos-pinned');
+        pin.type='button'; pin.dataset.pinWindow='';
+        pin.textContent=pinned?'取消置頂':'置頂此視窗';
+        pin.onclick=()=>{
+          dialog.close();
+          if(busy||tileMode!=='free'||!tiles.includes(w))return;
+          for(const item of tiles)item.el.classList.toggle('wos-pinned',item===w&&!pinned);
+          markTop();
+        };
+        dialog.append(pin);
+      }
+      desktopControls(dialog);
+      const recent=document.createElement('div');
+      recent.textContent='最近使用';
+      for(const target of wins.slice(1,-1).reverse()){
+        const item=document.createElement('button');
+        item.type='button'; item.dataset.recent=target.page;
+        item.textContent=target.frame.title+(target.el.classList.contains('wos-min')?'（已最小化）':'');
+        item.onclick=()=>{dialog.close();switchRecent(target);};
+        recent.append(item);
+      }
+      if(recent.childElementCount)dialog.append(recent);
+      const close=document.createElement('button');
+      close.type='button'; close.dataset.closeWindow='';
+      close.textContent='關閉「'+w.frame.title+'」';
+      close.onclick=()=>{
+        dialog.close();
+        if(!busy&&w===topW()&&wins.length>1)popTo(wins.length-2,{instant:true});
+      };
+      dialog.append(close);
+      const apps=document.createElement('div');
+      apps.textContent='加入應用';
+      for(const [page,label] of [['Main','聊天'],['Notes','備忘錄'],['WorldBook','世界書'],['Album','相簿']]){
+        if(wins.some(item=>item.page===page))continue;
+        const add=document.createElement('button');
+        add.textContent=label; add.dataset.open=page;
+        add.onclick=()=>{dialog.close();nav(urlOf(page));};
+        apps.append(add);
+      }
+      if(apps.childElementCount)dialog.append(apps);
+      dialog.onclose=()=>{dialog.remove();if(!busy)topW()?.el.querySelector('.wos-tile-button')?.focus({preventScroll:true});};
+      layer.append(dialog); dialog.showModal();
+    };
+    w.frame.addEventListener('load',()=>{
+      try {
+        const target=w.frame.contentWindow;
+        target.addEventListener('focus',()=>activateTile(w));
+        target.document.addEventListener('pointerdown',()=>activateTile(w),true);
+      } catch {}
+    });
+    w.el.append(button);
+  }
   function chrome(w) {
+    tileButton(w);
     const crumb = document.createElement("button");
     crumb.type = "button";
     crumb.className = "wos-crumb";
@@ -1185,7 +1689,7 @@
     try {
       const h = wins[0], doc = h.frame.contentDocument, G = geom();
       if (!doc) return null;
-      const file = page + (PLAIN.has(page) ? ".html" : ".dc.html");
+      const file = pageFile(page);
       for (const a of doc.querySelectorAll(`a[href="${file}"]`)) {
         const t = a.querySelector(".tile") || a, r = t.getBoundingClientRect();
         if (r.width < 12 || r.left < 0 || r.top < 0 || r.right > G.w || r.bottom > G.h) continue;
@@ -1395,13 +1899,15 @@
   function nav(url, opts = {}) {
     let page = pageOf(url), into = "";
     if (!page) return false;
-    if (MERGED[page]) {
+    // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
+    if (busy) { queued = () => nav(url, opts); return true; }
+    if (page === "Settings") into = new URL(url, OS_BASE).hash;
+    if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
-      u.pathname = u.pathname.replace(/[^/]*$/, to + (PLAIN.has(to) ? ".html" : ".dc.html"));
+      u.pathname = u.pathname.replace(/[^/]*$/, pageFile(to));
       if (hash) { u.search = ""; u.hash = hash; }   // 外賣頁原本的 #分頁、?查詢 在這裡沒有意義
       url = u.href; page = to; into = u.hash;
     }
-    if (busy) { queued = () => nav(url, opts); return true; }
     if (!visible) show();
     if (!wins.length) return false;
     if (page === wins[0].page) { home(); return true; }
@@ -1640,6 +2146,7 @@
   }
   /** 收起桌面，借舊 App 的系統畫面用一下（只在 openApp 允許的路由） */
   function hide() {
+    leaveTiles();
     build();
     const tok = ++layerTok, wasVisible = visible;
     visible = false;
@@ -1783,6 +2290,7 @@
     const callHash = CALL_RE.test(location.hash) ? location.hash : "";
     if (!callHash) legacyHome();
     show();
+    if(!callHash)resumeDesktop();
     if (callHash) {
       // 網址帶著通話：還在通話中才打開通話畫面；響鈴中交給靈動島；已經結束就回桌面
       const id = decodeURIComponent(callHash.slice(7).split(/[/?#]/)[0] || "");
@@ -2529,6 +3037,7 @@
     get current() { return topW()?.page || homeName(); },
     get homePage() { return homeName(); },
     /** 畫面的中文名字（Main → 聊天）；不認得就回原本的代號（錯誤回報、內測說明用） */
+    pageFile,
     pageName: (p) => NAMES[p] || String(p || ""),
     /** 開場主題：abyss｜vapor｜christmas｜valentine｜gothic｜amethyst（auto＝依節日，這裡回傳實際套用的）與名字；設定值另見 themeSetting */
     get dreamTheme() { return dreamTheme(); },

@@ -25,6 +25,26 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'chat.found': { 'zh-Hant':'找到 {n} 則', 'zh-Hans':'找到 {n} 条', ja:'検索結果 {n} 件', ko:'검색 결과 {n}개', en:'Results ({n})' },
+    'lang.auto': { 'zh-Hant':'自動', 'zh-Hans':'自动', ja:'自動', ko:'자동', en:'Automatic' },
+    'lang.error': { 'zh-Hant':'無法儲存語言設定', 'zh-Hans':'无法保存语言设置', ja:'言語設定を保存できません', ko:'언어 설정을 저장할 수 없습니다', en:'Could not save language settings' },
+    'lang.voiceBrowser': { 'zh-Hant':'瀏覽器朗讀', 'zh-Hans':'浏览器朗读', ja:'ブラウザ読み上げ', ko:'브라우저 읽기', en:'Browser speech' },
+    'set.agechk': {"zh-Hant": "年齡需要重新確認", "zh-Hans": "年龄需要重新确认", "ja": "年齢の再確認が必要です", "ko": "나이 재확인이 필요합니다", "en": "Age confirmation required"},
+    'set.agechk.sub': {"zh-Hant": "你之前提過自己未滿 18 歲，戀愛與 18+ 先暫停了。如果你已經成年，點這裡重新確認", "zh-Hans": "你之前提过自己未满 18 岁，恋爱与 18+ 已暂停。如果你已经成年，点这里重新确认", "ja": "以前18歳未満とお聞きしたため、恋愛と18歳以上向け機能は停止中です。成人の方はこちらで再確認できます", "ko": "이전에 18세 미만이라고 하셔서 연애 및 18세 이상 기능이 중지되었습니다. 성인인 경우 여기서 다시 확인하세요", "en": "Romance and 18+ features are paused because you previously said you were under 18. Adults can reconfirm here."},
+    'set.meituan': {"zh-Hant": "美團外賣", "zh-Hans": "美团外卖", "ja": "美団デリバリー", "ko": "메이퇀 배달", "en": "Meituan delivery"},
+    'set.meituan.budget': {"zh-Hant": "預算", "zh-Hans": "预算", "ja": "予算", "ko": "예산", "en": "Budget"},
+    'set.meituan.on': {"zh-Hant": "已開啟", "zh-Hans": "已开启", "ja": "有効", "ko": "켜짐", "en": "Enabled"},
+    'set.meituan.on.sub': {"zh-Hant": "TA 會幫你配清單，下單付款都在美團", "zh-Hans": "TA 会帮你配清单，下单付款都在美团", "ja": "キャラクターがリストを作成し、注文と支払いは美団で行います", "ko": "캐릭터가 목록을 만들고 주문과 결제는 메이퇀에서 합니다", "en": "Your character makes the list. Order and pay on Meituan."},
+    'set.meituan.sub': {"zh-Hant": "讓 TA 在聊天裡幫你配外賣清單，你自己到美團挑店付款（預設關閉）", "zh-Hans": "让 TA 在聊天里帮你配外卖清单，你自己到美团挑店付款（默认关闭）", "ja": "チャットでキャラクターがリストを作ります。店舗選択と支払いは美団で行います（初期設定はオフ）", "ko": "채팅에서 캐릭터가 배달 목록을 만듭니다. 가게 선택과 결제는 메이퇀에서 합니다(기본 꺼짐)", "en": "Your character drafts a delivery list in chat. Choose a restaurant and pay on Meituan (off by default)."},
+    'set.meituan.yuan': {"zh-Hant": "元", "zh-Hans": "元", "ja": "元", "ko": "위안", "en": "yuan"},
+    'set.phone': {"zh-Hant": "TA 與手機", "zh-Hans": "TA 与手机", "ja": "キャラクターとスマホ", "ko": "캐릭터와 휴대폰", "en": "Character and phone"},
+    'set.phone.sub': {"zh-Hant": "讓 TA 幫你操作或鎖住餘溫裡的手機、夜間門禁（預設關閉）", "zh-Hans": "让 TA 帮你操作或锁住余温里的手机、夜间门禁（默认关闭）", "ja": "アプリ内のスマホ操作、ロック、夜間制限をキャラクターに任せます（初期設定はオフ）", "ko": "앱 안의 휴대폰 조작, 잠금 및 야간 제한을 캐릭터에게 맡깁니다(기본 꺼짐)", "en": "Let your character operate or lock the in-app phone and manage nighttime limits (off by default)."},
+    'set.sec.os': {"zh-Hant": "介面", "zh-Hans": "界面", "ja": "インターフェース", "ko": "인터페이스", "en": "Interface"},
+    'lang.interface': { 'zh-Hant': '介面語言', 'zh-Hans': '界面语言', ja: '表示言語', ko: '표시 언어', en: 'Interface language' },
+    'lang.input': { 'zh-Hant': '輸入語言', 'zh-Hans': '输入语言', ja: '入力言語', ko: '입력 언어', en: 'Input language' },
+    'lang.reply': { 'zh-Hant': '角色回覆語言', 'zh-Hans': '角色回复语言', ja: 'キャラクターの返信言語', ko: '캐릭터 답변 언어', en: 'Character reply language' },
+    'lang.voice': { 'zh-Hant': '語音語言', 'zh-Hans': '语音语言', ja: '音声言語', ko: '음성 언어', en: 'Voice language' },
+    'lang.target': { 'zh-Hant': '翻譯目標語言', 'zh-Hans': '翻译目标语言', ja: '翻訳先の言語', ko: '번역 대상 언어', en: 'Translation target language' },
     'lang.name':          { 'zh-Hant': '語言', 'zh-Hans': '语言', ja: '言語', ko: '언어', en: 'Language' },
     'lang.sub':           { 'zh-Hant': '介面語言（接進多語的畫面會跟著切換）', 'zh-Hans': '界面语言（接入多语的画面会跟着切换）', ja: '表示言語（対応画面のみ切り替わります）', ko: '표시 언어 (지원 화면만 전환됩니다)', en: 'Interface language (localized screens follow)' },
     'account':            { 'zh-Hant': '帳號', 'zh-Hans': '账号', ja: 'アカウント', ko: '계정', en: 'Account' },
@@ -102,10 +122,10 @@
     'tone.amber':         { 'zh-Hant': '琥珀', 'zh-Hans': '琥珀', ja: '琥珀', ko: '호박', en: 'Amber' },
     'tone.mint':          { 'zh-Hant': '薄荷', 'zh-Hans': '薄荷', ja: 'ミント', ko: '민트', en: 'Mint' },
     'tone.mint.sub':      { 'zh-Hant': '薄荷牛奶', 'zh-Hans': '薄荷牛奶', ja: 'ミントミルク', ko: '민트우유', en: 'Mint milk' },
-    'tone.aero':          { 'zh-Hant': '晴空水境', 'zh-Hans': '晴空水境', en: 'Aero Sky' },
-    'tone.aero.d':        { 'zh-Hant': 'Frutiger Aero · 晴空、海浪與水晶氣泡', 'zh-Hans': 'Frutiger Aero · 晴空、海浪与水晶气泡', en: 'Frutiger Aero · Blue skies and crystal bubbles' },
-    'tone.lagoon':        { 'zh-Hant': '暮光潟湖', 'zh-Hans': '暮光潟湖', en: 'Twilight Lagoon' },
-    'tone.lagoon.d':      { 'zh-Hant': '粉紫暮色與透亮的玻璃光澤', 'zh-Hans': '粉紫暮色与透亮的玻璃光泽', en: 'Lavender skies and luminous glass' },
+    'tone.aero':          { 'zh-Hant': '晴空水境', 'zh-Hans': '晴空水境', ja: '晴空と水辺', ko: '맑은 하늘과 물빛', en: 'Aero Sky' },
+    'tone.aero.d':        { 'zh-Hant': 'Frutiger Aero · 晴空、海浪與水晶氣泡', 'zh-Hans': 'Frutiger Aero · 晴空、海浪与水晶气泡', ja: 'Frutiger Aero · 青空、波、透き通る泡', ko: 'Frutiger Aero · 푸른 하늘과 파도, 투명한 물방울', en: 'Frutiger Aero · Blue skies and crystal bubbles' },
+    'tone.lagoon':        { 'zh-Hant': '暮光潟湖', 'zh-Hans': '暮光潟湖', ja: '夕暮れのラグーン', ko: '황혼의 석호', en: 'Twilight Lagoon' },
+    'tone.lagoon.d':      { 'zh-Hant': '粉紫暮色與透亮的玻璃光澤', 'zh-Hans': '粉紫暮色与透亮的玻璃光泽', ja: '淡い紫の夕空とガラスの輝き', ko: '연보랏빛 노을과 맑은 유리의 광택', en: 'Lavender skies and luminous glass' },
     'tone.ocean':         { 'zh-Hant': '海藍', 'zh-Hans': '海蓝', ja: '海', ko: '바다', en: 'Ocean' },
     'tone.default':       { 'zh-Hant': '預設', 'zh-Hans': '默认', ja: '標準', ko: '기본', en: 'Default' },
     'tone.done':          { 'zh-Hant': '已換成「{n}」', 'zh-Hans': '已换成「{n}」', ja: '「{n}」に変更しました', ko: '「{n}」(으)로 바꿨어요', en: 'Switched to {n}' },
@@ -414,10 +434,26 @@
   function langs() { return LANGS.slice(); }
   function labelOf(code) { var n = normalize(code); for (var i = 0; i < LANGS.length; i++) if (LANGS[i].code === n) return LANGS[i].label; return n; }
 
+  // 在套用備援文字前檢查，讓缺漏不會被繁中翻譯掩蓋。
+  function missingTranslations(required) {
+    var missing = [];
+    var keys = new Set(Object.keys(DICT).concat(required || []));
+    keys.forEach(function (key) {
+      CODES.forEach(function (code) {
+        var value = DICT[key] && DICT[key][code];
+        if (typeof value !== 'string' || !value.trim()) missing.push({ key: key, code: code });
+      });
+    });
+    return missing;
+  }
+
   function t(key, fallback) {
     var row = DICT[key];
     if (!row) return fallback != null ? fallback : key;
-    return row[current] != null ? row[current] : (row['zh-Hant'] != null ? row['zh-Hant'] : (fallback != null ? fallback : key));
+    var value = row[current];
+    if (typeof value === 'string' && value.trim()) return value;
+    var base = row['zh-Hant'];
+    return typeof base === 'string' && base.trim() ? base : (fallback != null ? fallback : key);
   }
 
   function setLang(code) {
@@ -442,7 +478,36 @@
     Object.keys(more).forEach(function (k) { DICT[k] = Object.assign({}, DICT[k] || {}, more[k]); });
   }
 
-  var API = { t: t, lang: lang, setLang: setLang, langs: langs, labelOf: labelOf, normalize: normalize, extend: extend, KEY: KEY };
+  // 聊天時間使用裝置時區，日期差只比較當地日曆，不受夏令時間影響。
+  var formats = new Map();
+  function formatters() {
+    var locale = current;
+    if (!formats.has(locale)) {
+      formats.set(locale, {
+        time: new Intl.DateTimeFormat(locale, {hour:'numeric', minute:'2-digit'}),
+        date: new Intl.DateTimeFormat(locale, {month:'short', day:'numeric'}),
+        full: new Intl.DateTimeFormat(locale, {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}),
+        relative: new Intl.RelativeTimeFormat(locale, {numeric:'auto'}),
+        number: new Intl.NumberFormat(locale)
+      });
+    }
+    return formats.get(locale);
+  }
+  function chatDate(value, style, now) {
+    var date = new Date(value), ref = new Date(now ?? Date.now());
+    if (!Number.isFinite(date.getTime())) return '';
+    var f = formatters();
+    if (style === 'full' || style === 'date' || style === 'time') return f[style].format(date);
+    function calendar(d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
+    var diff = (calendar(date) - calendar(ref)) / 86400000;
+    var day = Math.abs(diff) <= 1 ? f.relative.format(diff, 'day') : f.date.format(date);
+    if (style === 'day') return day;
+    if (diff === 0 && (style !== 'detail' || date <= ref)) return f.time.format(date);
+    return style === 'detail' ? day + ' ' + f.time.format(date) : day;
+  }
+  function number(value) { return formatters().number.format(value); }
+  function searchCount(count) { return t('chat.found').replace('{n}',number(count)); }
+  var API = { chatDate: chatDate, number: number, searchCount: searchCount, missingTranslations: missingTranslations, t: t, lang: lang, setLang: setLang, langs: langs, labelOf: labelOf, normalize: normalize, extend: extend, KEY: KEY };
   root.WarmthI18n = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

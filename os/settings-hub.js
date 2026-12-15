@@ -26,9 +26,9 @@
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
   var BY_ID = { frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
-    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion',
+    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
-    install: 'device', device: 'device', backup: 'device', restore: 'device', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
+    install: 'device', device: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
     [/裝扮空間|装扮空间|流暢優先|流畅优先/, 'look'],
     [/訊息通知|通知預覽|深夜勿擾|來電鈴聲|主動訊息|主动消息|主动讯息|聲音與通話|声音与通话|App 配樂|App 配乐/, 'notify'],
@@ -155,7 +155,7 @@
       if (!betaRow) {
         betaRow = document.createElement('button');
         betaRow.type = 'button'; betaRow.className = 'row'; betaRow.setAttribute('data-wos', 'beta');
-        betaRow.setAttribute('data-sh-keys', '內測 内测 測試 测试 beta 版本 version 已知問題 已知问题 回報 回报');
+        betaRow.setAttribute('data-sh-keys', '內測 内测 測試 测试 實驗功能中心 实验功能中心 beta 版本 version 已知問題 已知问题 回報 回报');
         betaRow.innerHTML = '<span class="tile">' + icon('M9 3.5h6M10 3.5v5.2L4.8 18a1.8 1.8 0 0 0 1.6 2.5h11.2a1.8 1.8 0 0 0 1.6-2.5L14 8.7V3.5M7.5 14h9') + '</span>' +
           '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('beta.guide', '內測說明')) + '</span><span class="rs"></span></span>' + CHEV;
         betaRow.addEventListener('click', function () { W.go('Beta.html', betaRow); });
@@ -237,6 +237,7 @@
     }
     // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；系統配色那一列放在「外觀」卡片最上面
     // 陪伴與聊天：「誰可以主動找你」（os/Proactive.html），放在「角色之間會私下聊天」前面；副標寫現在選的是哪一種、幾位角色可以主動找你
+    var sendRow, sendDv, draftRow, draftDv, recoverRow, recoverDv;
     var initRow = null, initDv = null, initSub = '';
     var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要' };
     function initPaint() {
@@ -245,11 +246,14 @@
     }
     function initLoad() {
       if (!W.api) return;
-      W.api('/api/proactive').then(function (r) {
+      window.YWPreferences.proactive().then(function (result) {
+        if (result.stale) return;
+        var r = result.data;
         var n = (r && r.chars || []).filter(function (c) { return c.ok; }).length;
         initSub = (INIT_MODE[r && r.mode] || INIT_MODE.all) + '・現在 ' + n + ' 位角色可以主動找你';
         // 私下聊天那一列（存在這一頁的 localStorage）跟真正的開關對齊
-        try { var o = JSON.parse(localStorage.getItem('warmth.settings') || '{}') || {}; if (r && typeof r.aiChats === 'boolean' && o.priv !== r.aiChats) { o.priv = r.aiChats; localStorage.setItem('warmth.settings', JSON.stringify(o)); } var I = W.instance && W.instance(); if (I && I.state && typeof r.aiChats === 'boolean' && I.state.priv !== r.aiChats) I.setState({ priv: r.aiChats }); } catch (e) { /* 略過 */ }
+        var I = W.instance && W.instance();
+        if (I && I.state && typeof r.aiChats === 'boolean' && I.state.priv !== r.aiChats) I.setState({ priv: r.aiChats });
         initPaint();
       }, function () { /* 舊版後端：照預設的說明 */ });
     }
@@ -270,16 +274,71 @@
         pv.parentNode.insertBefore(initRow, pv);
         pv.parentNode.insertBefore(initDv, pv);
       }
+      if (!sendRow) {
+        sendDv = initDv.cloneNode(false);
+        sendRow = document.createElement('button');
+        sendRow.type = 'button';
+        sendRow.className = 'row';
+        sendRow.dataset.wos = 'sendkey';
+        sendRow.dataset.shKeys = '快捷鍵 鍵盤 Enter Ctrl Command 換行 傳送';
+        sendRow.innerHTML = '<span class="tile">↵</span><span style="flex:1;min-width:0"><span class="rt">聊天送出快捷鍵</span><span class="rs"></span></span>';
+        const hint = sendRow.querySelector('.rs');
+        const paint = mod => {
+          sendRow.setAttribute('aria-pressed', String(mod));
+          hint.textContent = mod ? 'Ctrl 或 ⌘ + Enter 送出，Enter 換行' : 'Enter 送出，Shift + Enter 換行';
+        };
+        const key = 'warmth.chat.sendKey';
+        try { paint(localStorage.getItem(key) === 'mod'); } catch { paint(false); }
+        sendRow.onclick = () => {
+          try {
+            const mod = localStorage.getItem(key) !== 'mod';
+            localStorage.setItem(key, mod ? 'mod' : 'enter');
+            paint(mod);
+          } catch { hint.textContent = '無法儲存，請檢查瀏覽器儲存權限'; }
+        };
+      }
+      if (!draftRow) {
+        draftRow = sendRow.cloneNode(true);
+        draftDv = sendDv.cloneNode(false);
+        draftRow.dataset.wos = 'localdraft';
+        draftRow.dataset.shKeys = '聊天 草稿 恢復 本機 保存';
+        draftRow.querySelector('.tile').textContent = '✎';
+        draftRow.querySelector('.rt').textContent = '跨分頁保留聊天草稿與復原進度';
+        const paintDraft = toggle => {
+          const hint = draftRow.querySelector('.rs');
+          try {
+            let enabled = W.localDrafts();
+            if (toggle && enabled !== null) {
+              if (!confirm(enabled ? '關閉並清除此帳號的本機草稿、待存書籤與匯入進度？目前分頁的文字仍保留。' : '之後編輯的私聊、群聊草稿、待存的劇情書籤與角色卡、DeepSeek 匯入進度會以明文保留在此瀏覽器，登出後仍保留。匯入進度不含角色卡或聊天原文。共用裝置請勿開啟。')) return;
+              enabled = W.localDrafts(!enabled);
+            }
+            draftRow.setAttribute('aria-pressed', String(!!enabled));
+            hint.textContent = enabled === null ? '登入後可啟用' : enabled ? '已開啟 · 僅本機，不同步至雲端' : '已關閉 · 只保留在目前分頁';
+          } catch { hint.textContent = '無法更新，請檢查瀏覽器儲存權限'; }
+        };
+        draftRow.onclick = () => paintDraft(true);
+        document.addEventListener('wos:shown', () => paintDraft(false));
+        paintDraft(false);
+      }
+      if (!recoverRow && W.openRecovery) {
+        recoverRow = sendRow.cloneNode(true);
+        recoverDv = sendDv.cloneNode(false);
+        recoverRow.removeAttribute('aria-pressed');
+        recoverRow.setAttribute('aria-haspopup', 'dialog');
+        recoverRow.dataset.wos = 'recovery';
+        recoverRow.dataset.shKeys = '草稿 恢復 復原 版本 衝突 書籤 匯入 私聊 群聊';
+        recoverRow.querySelector('.tile').textContent = '↺';
+        recoverRow.querySelector('.rt').textContent = '最近復原與草稿衝突';
+        recoverRow.querySelector('.rs').textContent = '比對草稿，查看書籤與匯入進度';
+        recoverRow.onclick = W.openRecovery;
+      }
+      if (sendRow.nextElementSibling !== sendDv || sendDv.nextElementSibling !== initRow) {
+        initRow.before(sendRow, sendDv);
+      }
+      if (draftRow.nextElementSibling !== draftDv || draftDv.nextElementSibling !== sendRow) sendRow.before(draftRow, draftDv);
+      if (recoverRow && (recoverRow.nextElementSibling !== recoverDv || recoverDv.nextElementSibling !== draftRow)) draftRow.before(recoverRow, recoverDv);
     }
     ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (initRow) initLoad(); }); });
-    // 「角色之間會私下聊天」那個開關原本只存在這一頁：按了之後也寫進真正的開關（使用者資料 aiChats，打開 TA 的手機時看這個）
-    sc.addEventListener('click', function (e) {
-      if (!(e.target.closest && e.target.closest('[data-wos="priv"] [role="switch"]')) || !W.api) return;
-      setTimeout(function () {
-        var on = true; try { on = (JSON.parse(localStorage.getItem('warmth.settings') || '{}') || {}).priv !== false; } catch (x) { on = true; }
-        W.api('/api/proactive', { method: 'PUT', body: { aiChats: on } }).then(function () { initLoad(); }, function () { /* 舊版後端 */ });
-      }, 80);
-    });
     function adopt() {
       betaRowPut(); footPut(); initRowPut();
       var dress = sc.querySelector('#stdress'), motion = sc.querySelector('#stmotion');

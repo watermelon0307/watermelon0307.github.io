@@ -14,9 +14,19 @@
   var nativeFetch = window.fetch.bind(window);
   var state = { quota: null, quotaAt: 0, plans: null, usage: null, ready: null, warnedAt: 0 };
 
-  function is(u) { return !!BASE && typeof u === 'string' && u.indexOf(BASE) === 0; }
-  function storedToken() {
-    try { var s = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null'); var t = s && (s.access_token || (s.currentSession && s.currentSession.access_token)); return t ? String(t) : ''; } catch (e) { return ''; }
+  function is(u) { return !!BASE && typeof u === 'string' && (u === BASE || u.startsWith(BASE + '/') || u.startsWith(BASE + '?')); }
+  function storedAuth() {
+    try {
+      var record = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1'));
+      var s = record?.currentSession || record;
+      if (s?.access_token) return { token: String(s.access_token), userId: String(s.user?.id || '') };
+    } catch { /* 儲存空間無法讀取 */ }
+    return { token: '', userId: '' };
+  }
+  function storedToken() { return storedAuth().token; }
+  function sameSession(before, after) {
+    if (before.userId && after.userId) return before.userId === after.userId;
+    return before.token === after.token;
   }
   function token() {
     try { var Y = window.YowenID; if (Y && typeof Y.accessToken === 'function') return Promise.resolve(Y.accessToken()).then(function (t) { return t || storedToken(); }, storedToken); } catch (e) { /* 略過 */ }
@@ -28,12 +38,32 @@
     if (Date.now() - authWarnAt < 120000) return; authWarnAt = Date.now();
     try { if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast('這台裝置的登入過期了：到「設定 → 帳號與身分」重新登入一次就好，虹幣都還在'); } catch (e) { /* 略過 */ }
   });
-  // 強制跟登入服務換一張新的憑證（refresh token 還有效才換得到）；換不到回空字串
-  function refreshToken() {
-    try {
-      var Y = window.YowenID; if (!Y || typeof Y.provider !== 'function') return Promise.resolve('');
-      return Promise.resolve(Y.provider()).then(function (p) { return p && typeof p.refresh === 'function' ? p.refresh() : ''; }).then(function (t) { return t ? String(t) : ''; }, function () { return ''; });
-    } catch (e) { return Promise.resolve(''); }
+  var pendingRefresh = new Map();
+  function refreshToken(rejected) {
+    if (!pendingRefresh.has(rejected)) {
+      var job = Promise.resolve().then(async function () {
+        var provider = await window.YowenID?.provider?.();
+        if (provider?.refreshSessionResult) return provider.refreshSessionResult();
+        var t = await provider?.refresh?.();
+        return t ? { status: 'ready', token: t } : { status: 'unavailable' };
+      }).catch(function () { return { status: 'unavailable' }; }).finally(function () { pendingRefresh.delete(rejected); });
+      pendingRefresh.set(rejected, job);
+    }
+    return pendingRefresh.get(rejected);
+  }
+  function authProblem(status, code, message) {
+    return Response.json({ error: { code: code, message: message } }, { status: status });
+  }
+  function sessionChanged() {
+    return authProblem(409, 'session_changed', '帳號已變更，請確認目前帳號後重新送出。');
+  }
+  function waitForRefresh(token, signal) {
+    signal.throwIfAborted();
+    return new Promise(function (resolve, reject) {
+      function abort() { reject(signal.reason); }
+      signal.addEventListener('abort', abort, { once: true });
+      refreshToken(token).then(resolve, reject).finally(function () { signal.removeEventListener('abort', abort); });
+    });
   }
   function emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) { /* 略過 */ } }
 
@@ -49,22 +79,23 @@
     } catch (e) { return init; }
   }
   // 串流最後有一行 ": warmth-rc 實收 餘額"（SSE 註解，App 會略過）：讀出來告訴使用者這句收了多少
-  function watchRc(r) {
+  function watchRc(r, account) {
     if (!r.body || !r.headers.get('x-warmth-rc') || !window.TransformStream || !window.YWLen) return r;
     var dec = new TextDecoder(), tail = '';
     var ts = new TransformStream({
       transform: function (chunk, ctl) { ctl.enqueue(chunk); try { tail = (tail + dec.decode(chunk, { stream: true })).slice(-200); } catch (e) { /* 略過 */ } },
-      flush: function () { var m = /: warmth-rc (\d+) (\d*)/.exec(tail); if (m) { try { window.YWLen.paid(+m[1], m[2] === '' ? null : +m[2]); } catch (e) { /* 略過 */ } state.quotaAt = 0; } }
+      flush: function () { if (!sameSession(account, storedAuth())) return; var m = /: warmth-rc (\d+) (\d*)/.exec(tail); if (m) { try { window.YWLen.paid(+m[1], m[2] === '' ? null : +m[2]); } catch (e) { /* 略過 */ } state.quotaAt = 0; } }
     });
     return new Response(r.body.pipeThrough(ts), { status: r.status, statusText: r.statusText, headers: r.headers });
   }
   // 用額度聊的這句：串流最後有一行 ": warmth-pts 實扣 退回 來源"（day＝每日額度、pack＝額外對話包），照實際字數結算後更新用量
-  function watchPts(r) {
+  function watchPts(r, account) {
     if (!r.body || !r.headers.get('x-warmth-settle') || !window.TransformStream) return r;
     var dec = new TextDecoder(), tail = '';
     var ts = new TransformStream({
       transform: function (chunk, ctl) { ctl.enqueue(chunk); try { tail = (tail + dec.decode(chunk, { stream: true })).slice(-200); } catch (e) { /* 略過 */ } },
       flush: function () {
+        if (!sameSession(account, storedAuth())) return;
         var m = /: warmth-pts (\d+) (\d+) (\w+)/.exec(tail); if (!m) return;
         var due = +m[1], back = +m[2], src = m[3];
         if (state.usage) {
@@ -98,11 +129,12 @@
   function voiceOn() { return !!(BASE && storedToken() && state.ready && state.ready.voice); }   // 官方語音：每句扣虹幣；自己填了金鑰的人優先用自己的
   // 第三方 AI 資料分享同意（Apple 5.1.2(i)、Google Play AI 政策）：第一次把聊天送到官方對話服務前問一次，同意存在本機；不同意就不送出去
   var CK = 'warmth.ai.consent.v1', askP = null;
-  function consented() { if (!window.__YW_STORE_BUILD__) return true; try { return localStorage.getItem(CK) === '1'; } catch (e) { return true; } }
+  function consented() { if (!window.__YW_STORE_BUILD__) return true; try { return localStorage.getItem(CK) === '1'; } catch (e) { return false; } }
   function askConsent() {
     if (askP) return askP;
     askP = new Promise(function (res) {
-      var d = document, w = d.createElement('div');
+      var d = document, w = d.createElement('div'), previousFocus = d.activeElement;
+      w.setAttribute('aria-label', '官方對話服務資料使用');
       w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
       w.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;font-family:-apple-system,system-ui,"PingFang TC","Noto Sans TC",sans-serif';
       w.innerHTML = '<div style="max-width:360px;width:100%;background:#fff;color:#222;border-radius:18px;padding:22px 20px;box-shadow:0 12px 40px rgba(0,0,0,.35);line-height:1.6;font-size:14px">'
@@ -110,65 +142,114 @@
         + '<div>角色的回覆是由 AI 產生的。你傳的訊息、角色的設定、最近的聊天內容（以及你傳的圖片），會送到<b>餘溫官方對話服務</b>，再交給第三方 AI 模型供應商處理後產生回覆。</div>'
         + '<div style="margin-top:8px;color:#555">餘溫不會拿你的聊天內容來訓練模型，也不會賣給別人；細節見「帳號與安全」最下面的隱私權政策。不要在聊天裡輸入身分證字號、銀行卡或密碼。</div>'
         + '<div style="display:flex;gap:10px;margin-top:16px"><button data-n style="flex:1;padding:11px;border-radius:12px;border:1px solid #ccc;background:#f4f4f4;font-size:15px">不同意</button><button data-y style="flex:1;padding:11px;border-radius:12px;border:0;background:#222;color:#fff;font-size:15px;font-weight:600">同意並繼續</button></div></div>';
-      function done(v) { try { if (v) localStorage.setItem(CK, '1'); } catch (e) { /* 略過 */ } if (w.parentNode) w.parentNode.removeChild(w); askP = null; res(v); }
+      function done(v) { try { if (v) localStorage.setItem(CK, '1'); } catch (e) { /* 略過 */ } if (w.parentNode) w.parentNode.removeChild(w); if (previousFocus?.isConnected) previousFocus.focus(); askP = null; res(v); }
       w.querySelector('[data-y]').onclick = function () { done(true); };
       w.querySelector('[data-n]').onclick = function () { done(false); };
+      w.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') { event.preventDefault(); done(false); }
+        if (event.key === 'Tab') {
+          var buttons = w.querySelectorAll('button'), first = buttons[0], last = buttons[buttons.length - 1];
+          if (event.shiftKey && d.activeElement === first) { event.preventDefault(); last.focus(); }
+          else if (!event.shiftKey && d.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
+      });
       (d.body || d.documentElement).appendChild(w);
+      w.querySelector('[data-n]').focus();
     });
     return askP;
   }
-  function isChatCall(url, init) { return /\/chat\/completions(\?|$)/.test(url) && init && typeof init.body === 'string'; }
   window.fetch = function (input, init) {
     var elo = elOfficial(input, init);
     if (elo) { input = elo.url; init = elo.init; }
-    var url = typeof input === 'string' ? input : (input && input.url) || '';
-    if (!is(url)) return nativeFetch(input, init);
-    if (isChatCall(url, init) && !consented()) {
+    var url;
+    try { url = new URL(typeof input === 'string' ? input : input.url || input.href, location.href); }
+    catch { return nativeFetch(input, init); }
+    if (!is(url.href)) return nativeFetch(input, init);
+    checkAccount();
+    var account = storedAuth();
+    var method = String(init?.method || input?.method || 'GET').toUpperCase();
+    if (method === 'POST' && /\/chat\/completions\/?$/.test(url.pathname) && !consented()) {
       return askConsent().then(function (ok) {
-        if (ok) return window.fetch(input, init);
-        return new Response(JSON.stringify({ error: { code: 'consent', message: '你還沒同意把聊天送到 AI 服務，所以這句沒有送出。想用的話，下次送出時按「同意並繼續」。' } }), { status: 403, headers: { 'content-type': 'application/json' } });
+        if (ok) return officialFetch(input, init, url.href, account);
+        return new Response(JSON.stringify({ error: { code: 'consent', message: '已取消傳送這次聊天。' } }), { status: 403, headers: { 'content-type': 'application/json' } });
       });
     }
+    return officialFetch(input, init, url.href, account);
+  };
+  function officialFetch(input, init, url, account) {
     return token().then(function (t) {
-      var h = new Headers((init && init.headers) || (typeof input !== 'string' && input.headers) || {});
-      if (t) h.set('authorization', 'Bearer ' + t); else h['delete']('authorization');
-      if (APIKEY) h.set('apikey', APIKEY);
-      function send(ini) { return typeof input === 'string' ? nativeFetch(input, Object.assign({}, ini, { headers: h })) : nativeFetch(new Request(input, Object.assign({}, ini, { headers: h }))); }
-      function handle(r, again) {
-        // 官方回 401（登入憑證過期，常見於手機放著好幾天、背景沒能自動換新）：先強制換一次新憑證、同一個請求重送一次；
-        // 換不到就通知畫面「登入過期了，請重新登入」（yw-official-auth），不要讓人以為是虹幣或金鑰的問題
-        if (r.status === 401 && !again && !r.__ywAuth) {
-          return refreshToken().then(function (t2) {
-            if (!t2 || t2 === t) { emit('yw-official-auth', { path: url }); return r; }
-            h.set('authorization', 'Bearer ' + t2); t = t2;
-            return send(tune(init)).then(function (r2) { r2.__ywAuth = 1; if (r2.status === 401) emit('yw-official-auth', { path: url }); return handle(r2, false); });
-          }, function () { emit('yw-official-auth', { path: url }); return r; });
+      var current = storedAuth();
+      if (!sameSession(account, current) || (current.token && current.token !== t)) return sessionChanged();
+      var initial = tune(init), refreshed = false;
+      async function send(ini) {
+        var latest = storedAuth();
+        if (!sameSession(account, latest)) return sessionChanged();
+        if (latest.token) t = latest.token;
+        var request = new Request(input, ini);
+        if (t) request.headers.set('authorization', 'Bearer ' + t); else request.headers.delete('authorization');
+        if (APIKEY) request.headers.set('apikey', APIKEY);
+        // 保留原始請求的一份可重送內容，同一句的長度、付款選擇及請求編號沿用原值。
+        var replayable = !(typeof ReadableStream !== 'undefined' && ini?.body instanceof ReadableStream);
+        try {
+          var response = await nativeFetch(replayable && request.body ? request.clone() : request);
+          if (response.status !== 401 || !t || !replayable) return response;
+          if (refreshed) return authProblem(503, 'gateway_auth', '官方服務未接受更新後的登入憑證，請稍後再試。');
+          refreshed = true;
+          var now = storedAuth();
+          if (!sameSession(account, now)) return sessionChanged();
+          var result = now.token && now.token !== t ? { status: 'ready', token: now.token, userId: now.userId } : await waitForRefresh(t, request.signal);
+          request.signal.throwIfAborted();
+          now = storedAuth();
+          if (result.status === 'expired' && (!now.token || sameSession(account, now))) {
+            emit('yw-official-auth', { path: url });
+            return response;
+          }
+          if (!sameSession(account, now) || (account.userId && result.userId && account.userId !== result.userId)) return sessionChanged();
+          if (result.status !== 'ready' || !result.token || result.token === t) {
+            return authProblem(503, 'auth_unavailable', '登入服務暫時無法更新憑證，請稍後再試。');
+          }
+          // 舊版供應者可能只回傳字串，這時用已保存的帳號與新憑證核對身分。
+          if (!account.userId || (!result.userId && now.token !== result.token)) return sessionChanged();
+          t = result.token;
+          request.headers.set('authorization', 'Bearer ' + t);
+          var retry = await nativeFetch(request);
+          return retry.status === 401 ? authProblem(503, 'gateway_auth', '官方服務未接受更新後的登入憑證，請稍後再試。') : retry;
+        } finally {
+          if (request.body && !request.bodyUsed) request.body.cancel().catch(function () {});
         }
+      }
+      function handle(r, again) {
+        if (!sameSession(account, storedAuth()) && r.status !== 401) return sessionChanged();
         var vc = r.headers.get('x-warmth-voice-coins');
         if (vc != null && vc !== '') { try { window.YWLen && window.YWLen.paid(+(r.headers.get('x-warmth-voice-rc') || 250), +vc); } catch (e) { /* 略過 */ } }   // 官方語音：這句扣了虹幣，更新餘額
         var used = r.headers.get('x-warmth-used');
         if (used != null) {
           var pk = r.headers.get('x-warmth-pack');
           state.usage = { cat: r.headers.get('x-warmth-cat'), used: +used, limit: +r.headers.get('x-warmth-limit'), cost: +r.headers.get('x-warmth-cost'), src: r.headers.get('x-warmth-src') || 'day', pack: pk == null ? null : +pk, at: Date.now() };
+          var fallback = r.headers.get('x-warmth-fallback');
+          if (fallback && (state.usage.cat === 'chat' || state.usage.cat === 'adv')) {
+            state.usage.fallback = fallback;
+            if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast(fallback === 'basic' ? '這次進階模型無法使用，已切換為一般模型。' : '這次回覆使用備援模型。');
+          }
           if (state.quota && state.usage.pack != null) state.quota.pack = state.usage.pack;
           if (state.quota && state.quota.used) state.quota.used[state.usage.cat] = state.usage.used;
           emit('yw-official-usage', state.usage);
         }
-        if (r.status !== 402) return r.headers.get('x-warmth-settle') ? watchPts(r) : watchRc(r);
+        if (r.status !== 402) return r.headers.get('x-warmth-settle') ? watchPts(r, account) : watchRc(r, account);
         return r.clone().json().then(function (j) {
           var offer = j && j.warmth && j.warmth.pay;
           // 免費額度用完、但可以用虹幣：問使用者；同意就把同一句帶著 pay 重送一次，聊天不中斷
           if (offer && !again && window.YWLen && typeof init === 'object' && init && typeof init.body === 'string' && (j.error && (j.error.code === 'quota' || j.error.code === 'coins'))) {
             emit('yw-official-quota', j.warmth);
-            return window.YWLen.ask(offer).then(function (c) { return c ? send(tune(init, 'once')).then(function (r2) { return handle(r2, true); }) : r; });
+            return window.YWLen.ask(offer).then(function (c) { return c ? send(tune(initial, 'once')).then(function (r2) { return handle(r2, true); }) : r; });
           }
           outOfQuota(j);
           return r;
         }, function () { return r; });
       }
-      return send(tune(init)).then(function (r) { return handle(r, false); });
+      return send(initial).then(function (r) { return handle(r, false); });
     });
-  };
+  }
   function outOfQuota(j) {
     var msg = (j && j.error && j.error.message) || '今天的對話額度用完了';
     emit('yw-official-quota', j && j.warmth);
@@ -202,17 +283,90 @@
       return /^[0-9a-f]{12,64}$/.test(String(d.id)) ? { 'x-warmth-device': String(d.id) } : {};
     } catch (e) { return {}; }
   }
-  function status() {
-    if (!BASE) return Promise.resolve({ ready: false, missing: true });
-    if (state.ready) return Promise.resolve(state.ready);
-    return nativeFetch(BASE, { headers: APIKEY ? { apikey: APIKEY } : {} }).then(function (r) {
-      if (r.status === 404) return { ready: false, missing: true };
-      return r.json().then(function (j) { state.ready = j || { ready: false }; return state.ready; });
-    }).catch(function () { return { ready: false, down: true }; });
+  var statusPending = null, statusAt = 0, lastHealth = null;
+  function status(force) {
+    if (!BASE) return Promise.resolve({ ready: false, missing: true, problem: 'config' });
+    if (statusPending) return statusPending;
+    if (!force && state.ready && Date.now() - statusAt < 30000) return Promise.resolve(state.ready);
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 12000);
+    statusPending = nativeFetch(BASE, { headers: APIKEY ? { apikey: APIKEY } : {}, signal: controller.signal, cache: 'no-store' }).then(async function (r) {
+      if (!r.ok) {
+        var code = r.status, problem = code === 404 ? 'missing' : code === 401 || code === 403 ? 'access' :
+          code === 429 ? 'rate' : code === 408 || code === 504 ? 'timeout' : 'unavailable';
+        return { ready: false, status: code, problem: problem, missing: code === 404, down: true };
+      }
+      var body = await r.json().catch(function () { return null; });
+      if (!body || typeof body.ready !== 'boolean' || body.ok === false) return { ready: false, status: r.status, problem: 'invalid', down: true };
+      return body;
+    }).catch(function () { return { ready: false, problem: controller.signal.aborted ? 'timeout' : 'network', down: true }; }).then(function (result) {
+      state.ready = result.ready ? result : null;
+      statusAt = Date.now();
+      lastHealth = {
+        at: statusAt, ready: result.ready === true, problem: result.problem || '',
+        status: Number.isInteger(result.status) ? result.status : null,
+        voice: typeof result.voice === 'boolean' ? result.voice : null
+      };
+      return result;
+    }).finally(function () { clearTimeout(timer); statusPending = null; });
+    return statusPending;
   }
+  function statusMessage(result) {
+    if (!result || result.ready) return '';
+    var messages = {
+      config: '這個網站尚未設定官方對話服務。',
+      missing: '找不到官方對話服務的端點。',
+      access: 'Gateway 拒絕了服務狀態查詢，請檢查官方端點的存取設定。',
+      rate: '服務狀態查詢過於頻繁，請稍後再試。',
+      timeout: '官方對話服務查詢逾時。',
+      unavailable: '官方對話服務暫時無法使用。',
+      invalid: '官方對話服務傳回無法辨識的狀態。',
+      network: '目前無法連到官方對話服務。'
+    };
+    var message = messages[result.problem] || '官方對話服務已連線，模型尚未就緒。';
+    return result.status >= 400 ? message + '（HTTP ' + result.status + '）' : message;
+  }
+  var quotaOwner = storedAuth();
+  function checkAccount() {
+    var current = storedAuth();
+    if (!sameSession(quotaOwner, current)) {
+      quotaOwner = current;
+      state.quota = state.usage = state.tip = null;
+      state.quotaAt = state.warnedAt = 0;
+      emit('yw-official-account', null);
+    }
+    return quotaOwner;
+  }
+  function membership() {
+    var owner = checkAccount();
+    if (state.quota) return { tier: state.quota.tier || '', ownApi: state.quota.limits.ownApi === true };
+    if (owner.userId) {
+      try {
+        var saved = JSON.parse(localStorage.getItem('warmth.membership.v1'));
+        if (saved?.userId === owner.userId) return saved;
+      } catch { /* 離線紀錄無法讀取 */ }
+    }
+    return {};
+  }
+  document.addEventListener('yowen:authenticated', checkAccount);
+  document.addEventListener('yowen:logout', checkAccount);
   function quota(force) {
+    var owner = checkAccount();
     if (!force && state.quota && Date.now() - state.quotaAt < 30000) return Promise.resolve(state.quota);
-    return api('/quota').then(function (q) { state.quota = q; state.quotaAt = Date.now(); try { localStorage.setItem('warmth.ownapi', q && q.limits && q.limits.ownApi ? '1' : '0'); if (q && q.tier) localStorage.setItem('warmth.tier', String(q.tier)); } catch (e) { /* 略過 */ } return q; });
+    return api('/quota').then(function (q) {
+      if (!q || !Number.isFinite(q.limits?.chat) || !q.used || typeof q.used !== 'object' || Array.isArray(q.used)) throw new Error('官方服務傳回的額度不完整。');
+      if (owner !== checkAccount()) throw new Error('帳號已變更，請重新查詢額度。');
+      state.quota = q;
+      state.quotaAt = Date.now();
+      if (owner.userId) {
+        try {
+          localStorage.setItem('warmth.membership.v1', JSON.stringify({
+            userId: owner.userId, tier: String(q.tier || ''), ownApi: q.limits.ownApi === true
+          }));
+        } catch { /* 本次仍可使用已確認的額度 */ }
+      }
+      return q;
+    });
   }
   function plans() {
     if (state.plans) return Promise.resolve(state.plans);
@@ -236,15 +390,37 @@
       });
     }).catch(function () { /* 下次再試 */ }).then(function () { autoBusy = false; });
   }
+  var providerWrites = Promise.resolve();
+  async function providerRequest(path, init) {
+    var response = await window.WarmthOS.fetch(path, init);
+    if (!response.ok) throw new Error('讀寫本機模型設定失敗（HTTP ' + response.status + '），請重試。');
+    return response.json();
+  }
   function addProvider(makeDefault) {
-    return window.WarmthOS.fetch('/api/providers').then(function (r) { return r.json(); }).then(function (j) {
-      var hit = ((j && j.providers) || []).filter(function (p) { return p.baseUrl === PROV.baseUrl; })[0];
-      if (hit) return makeDefault ? window.WarmthOS.fetch('/api/providers/' + encodeURIComponent(hit.id) + '/default', { method: 'POST' }).then(function () { return hit.id; }) : hit.id;
-      return window.WarmthOS.fetch('/api/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ makeDefault: !!makeDefault }, PROV)) }).then(function (r) { return r.json(); }).then(function (x) { return x && x.id; });
-    }).then(function (id) { try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ } return id; });
+    var operation = providerWrites.then(async function () {
+      var list = await providerRequest('/api/providers');
+      if (!Array.isArray(list?.providers)) throw new Error('無法讀取本機模型清單。');
+      var hit = list.providers.find(function (p) { return p.baseUrl === PROV.baseUrl; });
+      var id = hit?.id;
+      if (!id) {
+        var created = await providerRequest('/api/providers', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ makeDefault: !!makeDefault }, PROV))
+        });
+        id = created?.id;
+        if (!id) throw new Error('本機尚未確認模型已加入，請重試。');
+        if (makeDefault && created.defaultId !== id) throw new Error('模型已加入，本機尚未確認已設為預設。');
+      } else if (makeDefault && list.defaultId !== id) {
+        var updated = await providerRequest('/api/providers/' + encodeURIComponent(id) + '/default', { method: 'POST' });
+        if (updated?.defaultId !== id) throw new Error('本機尚未確認預設模型已更新，請重試。');
+      }
+      try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ }
+      return id;
+    });
+    providerWrites = operation.catch(function () {});
+    return operation;
   }
   // 自接 API 只給微光（含）以上：登入了、會員等級不夠（或還不知道）就鎖在官方；App 後端選模型時問 locked()（index.app.js 的 ywOfficialPick）
-  function locked() { if (!BASE || !storedToken()) return false; try { return localStorage.getItem('warmth.ownapi') !== '1'; } catch (e) { return false; } }
+  function locked() { return !!(BASE && storedToken() && membership().ownApi !== true); }
   var enforceBusy = false;
   function enforce() {
     if (!BASE || !window.WarmthOS || !window.WarmthOS.fetch || enforceBusy || !locked()) return;
@@ -265,7 +441,7 @@
   setTimeout(autoProvide, 5000);
   setTimeout(function () { status(); }, 1500);
   setInterval(autoProvide, 20000);
-  window.addEventListener('storage', function (e) { if (e && e.key === 'yowen_supabase_auth_v1') { setTimeout(autoProvide, 500); setTimeout(refreshTier, 800); } });
+  window.addEventListener('storage', function (e) { if (e && (e.key === null || e.key === 'yowen_supabase_auth_v1')) { checkAccount(); setTimeout(autoProvide, 500); setTimeout(refreshTier, 800); } });
 
   // 從 Stripe 付款頁回來（網址帶 ?paid=訂單代碼）：記下來，外殼開好之後打開商城等開通
   (function back() {
@@ -281,7 +457,7 @@
   })();
 
   window.YWOfficial = {
-    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, voiceOn: voiceOn, voiceFail: voiceFail, quota: quota, plans: plans,
+    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, statusMessage: statusMessage, voiceOn: voiceOn, voiceFail: voiceFail, quota: quota, plans: plans,
     order: function (kind, sku, channel, mobile) { return api('/order', { body: { kind: kind, sku: sku, channel: channel || '', mobile: !!mobile } }); },
     claim: function (code, payer) { return api('/order/claim', { body: { code: code, payer: payer || '' } }); },
     check: function (code) { return api('/order/check', { body: { code: code } }); },
@@ -303,12 +479,14 @@
     orders: function () { return api('/orders'); },
     content: function (sku) { return api('/content?sku=' + encodeURIComponent(sku)); },          // 付費劇本的內容（買了才給）：{ sku, version, pack }；沒買 → 錯誤的 status 是 403
     addProvider: addProvider,
-    ownApi: function () { try { return localStorage.getItem('warmth.ownapi') === '1'; } catch (e) { return false; } },
+    ownApi: function () { return membership().ownApi === true; },
     locked: locked,
     // 最近一次問到的會員等級（free／lite／plus／twilight／premium／pro／infinity；沒問過是空字串）：引擎同步要用（主動訊息高頻率限會員）
-    tierCached: function () { if (state.quota && state.quota.tier) return String(state.quota.tier); try { return localStorage.getItem('warmth.tier') || ''; } catch (e) { return ''; } },   // 微光（含）以上的會員才能自接 API；數字來自上一次問到的額度
-    get usage() { return state.usage; },
+    tierCached: function () { return membership().tier || ''; },
+    get health() { return lastHealth && { ...lastHealth }; },
+    get usage() { checkAccount(); return state.usage; },
     consent: { has: consented, ask: askConsent, reset: function () { try { localStorage.removeItem(CK); } catch (e) { /* 略過 */ } } },
+    get accountId() { return storedAuth().userId; },
     get signedIn() { return !!storedToken(); }
   };
 })();

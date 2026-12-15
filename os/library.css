@@ -148,6 +148,14 @@
 
 /* 認識之前：先改開場白 */
 .lb-pre { position: relative; padding: 26px 22px 8px; }
+.lb-avatar-pick { margin: 18px 0 10px; border: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lb-avatar-pick legend { padding: 0 0 8px; font-weight: 600; font-size: 13px; }
+.lb-avatar-pick label { position: relative; cursor: pointer; }
+.lb-avatar-pick input { position: absolute; right: 8px; top: 8px; accent-color: var(--c); }
+.lb-avatar-pick span { display: flex; align-items: center; flex-direction: column; gap: 6px; padding: 10px 4px; border: 1px solid var(--dim); border-radius: 16px; font-size: 13px; }
+.lb-avatar-pick img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; }
+.lb-avatar-pick input:checked + span { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--c); }
+.lb-avatar-pick input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 2px; }
 .lb-pre .lb-ic.x { position: absolute; left: 14px; top: 14px; }
 .lb-pre small { display: block; margin-top: 50px; font: 500 9px var(--mono); letter-spacing: .3em; color: var(--dim); }
 .lb-pre h2 { margin: 6px 0 0; font: 600 24px/1.3 var(--serif); letter-spacing: .04em; text-wrap: balance; }

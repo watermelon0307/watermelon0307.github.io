@@ -72,7 +72,103 @@
     '只輸出 JSON，不要其他文字：\n' +
     '{"isRoleplay":true,"name":"","gender":"男|女|其他|","age":"","occupation":"","persona":"一段為人描述（100–250 字）","appearance":"","background":"","world":"故事舞台／世界觀","relation":"和使用者是什麼關係（一句）","callUser":"怎麼稱呼使用者","catchphrases":[],"tags":["最多 5 個性格詞"],"likes":[],"dislikes":[],"examples":[{"q":"","a":""}],"memories":[],"now":"","opening":"","rules":[],"distilled":"markdown"}';
 
-  function dsState() { return S.ds || (S.ds = { step: 'pick', convs: [], q: '', sel: -1, paste: '', speakers: [], me: '', name: '', keep: 80, conv: null, d: null, note: '' }); }
+  // 復原只保存來源摘要、帶入筆數與階段。自願暫存的 AI 整理結果只在同帳號的分頁讀取。
+  var W = window.WOS, dsStore = W && W.draftStore && W.draftStore('chat-import', 2048);
+  var dsOrigins = new WeakMap();
+  function dsOwner() { return W && W.draftOwner ? W.draftOwner() : ''; }
+  function dsRaw() { return dsStore ? dsStore.get('current') : ''; }
+  function dsCacheKey() { return 'yw.dsReview.' + JSON.stringify(dsOwner()); }
+  function dsRead(raw) {
+    if (!raw) return null;
+    try {
+      var r = JSON.parse(raw), j = r.job;
+      if (j.v === 1 && C.batchCheck(JSON.stringify(j)) === r.check &&
+          typeof j.digest === 'string' && /^(?:[0-9a-f]{64}|local-\d+-[0-9a-f]{1,8})$/.test(j.digest) &&
+          ['sent','review','basic','creating','partial'].includes(j.phase) &&
+          Number.isFinite(j.time) && [0,30,80,150,200].includes(j.keep)) return j;
+    } catch (_) {}
+    return { damaged:true };
+  }
+  function dsSame(ref) {
+    return !!ref && ref.owner === dsOwner() && ref.raw === dsRaw();
+  }
+  function dsSave(ref, phase) {
+    if (!dsStore || !dsSame(ref)) return false;
+    var job = { v:1, digest:ref.digest, keep:ref.keep, phase:phase, time:Date.now(), draft:ref.draft };
+    var raw = phase ? JSON.stringify({ job:job, check:C.batchCheck(JSON.stringify(job)) }) : '';
+    if (!dsStore.saveNow('current', raw)) return false;
+    ref.raw = raw;
+    return true;
+  }
+  function dsDropCache() {
+    try { sessionStorage.removeItem(dsCacheKey()); } catch (_) {}
+  }
+  function dsCache(ref, data) {
+    try {
+      var payload = JSON.stringify(data, function (_, value) {
+        if (typeof value !== 'string') return value;
+        var checked = window.parent.ywMind.pm.secrets(value);
+        return checked.hard === false && typeof checked.clean === 'string' ? checked.clean : '';
+      });
+      if (payload.length > 64000) return false;
+      var raw = JSON.stringify({ data:payload, check:C.batchCheck(ref.owner + ref.raw + payload) });
+      sessionStorage.setItem(dsCacheKey(), raw);
+      return sessionStorage.getItem(dsCacheKey()) === raw;
+    } catch (_) { return false; }
+  }
+  function dsCached(ref) {
+    try {
+      var r = JSON.parse(sessionStorage.getItem(dsCacheKey()));
+      if (r && typeof r.data === 'string' && r.check === C.batchCheck(ref.owner + ref.raw + r.data)) return JSON.parse(r.data);
+    } catch (_) {}
+    return null;
+  }
+  function dsLocked(j) { return j && (j.damaged || j.phase === 'creating' || j.phase === 'partial'); }
+  function dsPanel(X) {
+    var raw = dsRaw(), j = dsRead(raw);
+    X.seen = raw;
+    if (!j) return '';
+    var status = j.damaged ? '進度校驗失敗，無法安全接續。' :
+      j.phase === 'creating' ? '建立請求已送出，結果未確認。請先檢查角色、記憶與聊天記錄。' :
+      j.phase === 'partial' ? '角色已建立。部分記憶或聊天記錄待核對，請勿重建角色。' :
+      j.phase === 'review' ? '上次已收到 AI 整理結果，尚未建立角色。' :
+      j.phase === 'basic' ? '上次先使用了基本設定。' : '上次 AI 請求結果未確認，重送可能再次計費。';
+    return '<div class="cr-card" data-ds-restore>' + sec('未完成的 DeepSeek 匯入') +
+      '<p class="cr-warn">' + status + '</p>' +
+      (dsLocked(j) ? '' : '<p class="cr-hint">請選回相同聊天和說話人。上次選擇帶入 ' + j.keep + ' 則。接續會用本分頁暫存的結果，沒有暫存時可從原文重建基本設定。</p>' +
+        (X.step === 'conf' ? '<button type="button" class="cr-btn p" data-act="dsresume">接續整理，不呼叫 AI</button>' : '')) +
+      '<button type="button" class="cr-btn" data-act="dsforget">清除進度，保留角色</button></div>';
+  }
+  function dsConfirm(X) {
+    var j = dsRead(dsRaw());
+    X.keep = X.conv ? (j && !dsLocked(j) ? j.keep : 80) : 0;
+    X.step = 'conf'; render();
+  }
+  EXT.beforeImportCreate = function (d) {
+    var ref = dsOrigins.get(d);
+    if (!ref && d.imported && d.id && (d.historySource === 'paste' || d.historySource === 'deepseek')) {
+      var raw = dsRaw(), j = dsRead(raw);
+      if (j && j.draft === d.id) {
+        ref = { owner:dsOwner(), raw:raw, draft:j.draft, digest:j.digest, keep:j.keep };
+        dsOrigins.set(d, ref);
+      }
+    }
+    if (!ref) return true;
+    if (!dsSame(ref) || dsLocked(dsRead(ref.raw)) || !dsSave(ref, 'creating')) {
+      toast('建立狀態待核對，請先檢查角色與匯入進度');
+      return false;
+    }
+    dsDropCache();
+    return true;
+  };
+  EXT.afterImportCreate = function (d, x, failed) {
+    var ref = dsOrigins.get(d);
+    if (!ref) return;
+    var missing = failed || x.histErr || (d.history && d.history.length && !x.hist);
+    if (!dsSave(ref, missing ? 'partial' : '')) toast('角色已建立，進度未能更新，請勿重送');
+  };
+
+  function dsState() { return S.ds || (S.ds = { owner:dsOwner(), step: 'pick', convs: [], q: '', sel: -1, paste: '', speakers: [], me: '', name: '', keep: 80, conv: null, d: null, note: '' }); }
   function dsReset() { S.ds = null; dsState(); }
 
   function renderDs() {
@@ -107,6 +203,8 @@
         (c && n ? '<div class="cr-card">' + sec('對話預覽') + '<div class="cr-quote">' + esc(c.messages.slice(0, 4).map(function (m) { return (m.role === 'user' ? '你' : 'TA') + '：' + clip(m.text.replace(/\n+/g, ' '), 80); }).join('\n')) + '</div></div>' : '') +
         '<div class="cr-card">' + F('TA 叫什麼名字', '<input class="cr-in" data-x="ds.name" value="' + esc(X.name) + '" placeholder="不填就讓 AI 從聊天裡找" maxlength="40">') +
         (n ? F('帶進新對話的聊天記錄', '<select class="cr-in" data-x="ds.keep">' + [[0, '不帶，只整理角色'], [30, '最近 30 則'], [80, '最近 80 則'], [150, '最近 150 則'], [200, '最近 200 則（最多）']].map(function (o) { return '<option value="' + o[0] + '"' + (X.keep === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>', { hint: '帶進來的記錄會排在新對話的最前面，接著由 TA 繼續聊。' }) : '') +
+        '<p class="cr-hint">送出前會在此分頁保存匯入進度。開啟跨分頁草稿後，進度會留在本機。進度不含原文。</p>' +
+        '<label class="cr-hint"><input type="checkbox" data-ds-cache> 在此分頁暫存 AI 整理結果，可能含對話節錄。共用裝置請勿勾選。</label>' +
         '<button type="button" class="cr-btn ai" style="width:100%;margin-top:12px" data-act="dsgo"' + (S.busy === 'dsai' ? ' disabled' : '') + '>' + (S.busy === 'dsai' ? '<span class="spin"></span>AI 正在讀你們的聊天…（長的對話要一兩分鐘）' : svg(IC.spark) + 'AI 讀聊天、整理角色') + '</button>' +
         '<p class="cr-hint">會送給 AI 的是這段對話的節錄（開頭的設定＋中段抽樣＋最近的對話），不會送出其他對話。</p></div>';
     } else if (X.step === 'done' && X.d) {
@@ -115,12 +213,17 @@
         '<div class="cr-pc"><span class="av"><span class="mono">' + C.mono(d.name) + '</span></span><span style="flex:1;min-width:0"><b>' + esc(d.name || '（還沒有名字）') + '</b><small>' + esc([d.gender !== '未設定' && d.gender, d.age && d.age + ' 歲', d.occupation].filter(Boolean).join(' · ')) + '</small></span></div>' +
         (d.intro ? '<p style="margin:10px 2px 0;font-size:13px;line-height:20px;color:#D5DDF5">' + esc(clip(d.intro, 200)) + '</p>' : '') +
         (d.relText ? '<p class="cr-hint">關係：' + esc(d.relText) + '</p>' : '') +
-        (d.history && d.history.length ? '<p class="cr-note">建立後會帶進 ' + d.history.length + ' 則聊天記錄，TA 會接著聊。</p>' : '') +
+        C.historyPreview(d) +
         (d.memories.filter(Boolean).length ? '<p class="cr-hint">記住的事：' + esc(d.memories.filter(Boolean).slice(0, 3).join('／')) + (d.memories.filter(Boolean).length > 3 ? '…' : '') + '</p>' : '') +
         (needAge ? '<p class="cr-warn">這是戀愛向的關係：要在「基本資料」填 TA 的年齡（滿 18 歲）才能建立。</p>' : !d.name ? '<p class="cr-warn">幫 TA 取個名字再建立。</p>' : '') +
+        '<p class="cr-hint">直接建立為私人角色。進入詳細創建後，設定與選取的記錄會存入這台裝置的角色草稿。</p>' +
         '<div class="cr-acts"><button type="button" class="cr-btn" data-act="dsedit">用詳細創建檢查</button><button type="button" class="cr-btn p" data-act="dscreate"' + (needAge || !d.name ? ' disabled' : '') + '>直接建立</button></div></div>';
     }
+    if (X.step === 'pick' || X.step === 'conf') h = dsPanel(X) + h;
     main.innerHTML = '<div>' + h + '</div>';
+    if (S.busy || dsLocked(dsRead(X.seen))) {
+      main.querySelectorAll(S.busy ? 'button,input,textarea,select' : '[data-act="dsgo"]').forEach(function (el) { el.disabled = true; });
+    }
     foot.innerHTML = '';
   }
 
@@ -140,35 +243,96 @@
     if (/^\s*[{[]/.test(t)) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } if (j) { var cs = CI.fromJSON(j); if (cs.length) { dsLoaded({ kind: 'json', conversations: cs }); return; } } }
     var p = CI.fromText(t);
     X.raw = p.raw;
-    if (!p.speakers.length) { X.conv = null; X.parsed = null; X.step = 'conf'; render(); return; }
+    if (!p.speakers.length) { X.conv = null; X.parsed = null; dsConfirm(X); return; }
     X.parsed = p; X.speakers = p.speakers; X.me = CI.guessMe(p.speakers) || '';
     X.step = 'who'; render();
   }
   function pickConv(i) {
     var X = dsState(), c = X.convs[i];
     if (!c) return;
-    X.sel = i; X.conv = c; X.name = ''; X.keep = Math.min(80, c.messages.length) ? 80 : 0;
-    X.step = 'conf'; render();
+    X.sel = i; X.conv = c; X.name = ''; dsConfirm(X);
   }
-  function dsDistill() {
+  async function dsDistill(resume) {
     var X = dsState(), CI = window.YWChatImport, c = X.conv;
-    var name = X.name.trim(), excerpt = c ? CI.excerpt(c, { me: '我', ai: name || (c.names && c.names[0]) || 'TA', limit: 24000 }) : clip(X.raw || '', 24000);
-    var prompt = (c ? '對話標題：' + c.title + '\n共 ' + c.messages.length + ' 則訊息' + (c.model ? '（模型：' + c.model + '）' : '') + '\n' : '這是一段沒有對話格式的角色設定或文字：\n') +
-      (name ? '使用者說這個角色叫：' + name + '\n' : '') + '\n' + excerpt;
+    if (S.busy) return;
+    var prompt, safe = null, changed = false;
+    try {
+      var scan = window.parent.ywMind.pm.secrets;
+      function clean(text) {
+        var result = scan(String(text || ''));
+        if (result.hard) { changed = true; return ''; }
+        if (result.clean !== text) changed = true;
+        return result.clean;
+      }
+      var name = X.name.trim();
+      if (name && clean(name) !== name) return toast('角色名稱含敏感資料，請修改後再試');
+      if (c) {
+        safe = { messages: [], title: clean(c.title || ''), model: clean(c.model || '') };
+        c.messages.forEach(function (m) {
+          var text = clean(m.text);
+          if (text.trim()) safe.messages.push({ role: m.role, text: text });
+        });
+        if (!safe.messages.length) return toast('沒有可安全整理的聊天，未送出');
+      }
+      var excerpt = safe ? CI.excerpt(safe, { me: '我', ai: name || clean(c.names && c.names[0] || '') || 'TA', limit: 24000 }) : clip(clean(X.raw || ''), 24000);
+      if (!excerpt.trim()) return toast('沒有可安全整理的內容，未送出');
+      prompt = (safe ? '對話標題：' + safe.title + '\n共 ' + safe.messages.length + ' 則訊息' + (safe.model ? '（模型：' + safe.model + '）' : '') + '\n' : '這是一段沒有對話格式的角色設定或文字：\n') +
+        (name ? '使用者說這個角色叫：' + name + '\n' : '') + '\n' + excerpt;
+      var check = scan(prompt);
+      if (check.hard) return toast('節錄含敏感內容，未送出');
+      if (!resume && (changed || check.clean !== prompt) && !confirm('已略過或遮蔽偵測到的敏感內容。要將處理後的節錄送給 AI 整理嗎？')) return;
+      prompt = check.clean;
+    } catch (err) { return toast('無法檢查聊天內容，未送出'); }
+    var ref = { owner:X.owner, raw:X.seen, keep:X.keep };
+    var j = dsRead(ref.raw), cache = !!$('[data-ds-cache]:checked');
+    if (!dsSame(ref) || dsLocked(j) || (resume && !j)) return toast('進度已變動或待核對，請重新進入匯入頁');
+    function active() { return S.ds === X && X.owner === dsOwner() && S.view === 'ds' && X.step === 'conf'; }
+    function ready(data, note) {
+      X.d = dsDraft(data, c, safe);
+      X.ref = ref; X.note = note; X.step = 'done';
+    }
     S.busy = 'dsai'; render();
-    ai(DS_SYS, prompt, 5000).then(function (t) {
-      var j = pickJSON(t);
-      if (!j) throw new Error('AI 回的內容讀不懂，再試一次');
-      X.d = dsDraft(j, c); X.note = (j.isRoleplay === false ? '這段比較像一般問答：把 DeepSeek 的說話方式整理成一位 AI 朋友。' : '從 ' + (c ? c.messages.length + ' 則聊天' : '你貼的設定') + '裡整理出 TA。') + '可以先用詳細創建檢查，再建立。';
-      X.step = 'done';
-    }).catch(function (e) {
-      toast(aiErr(e));
-      if (c) { X.d = dsDraft({}, c); X.note = 'AI 沒有整理成功，先用聊天記錄裡的原話做了一份基本設定，可以到詳細創建補完。'; X.step = 'done'; }
-    }).then(function () { S.busy = ''; render(); });
+    try {
+      ref.digest = await C.batchDigest(c || { raw:X.raw });
+      if (!active() || !dsSame(ref)) return toast('帳號或進度已變動，請重新核對');
+      if (j && j.digest !== ref.digest) return toast('和上次的來源不同，請選回同一段聊天，或先清除舊進度');
+      if (resume) {
+        var cached = j.phase === 'review' && dsCached(ref);
+        if (!cached && !confirm('找不到可用的分頁暫存。要用原始內容重建基本設定嗎？不會呼叫 AI。')) return;
+        ready(cached || (c ? {} : { background:excerpt }), cached ? '已讀取本分頁的整理結果，請核對名稱和記錄。' : '已從原文重建基本設定，請在詳細創建補完。');
+        return;
+      }
+      if (j && !confirm('此段內容已有匯入進度。要重新送給 AI 整理並取代上次結果嗎？可能再次計費。')) return;
+      if (!dsSave(ref, 'sent')) return toast('無法保存進度，未送出。請檢查空間及其他分頁。');
+      dsDropCache();
+      var data;
+      try {
+        data = pickJSON(await ai(DS_SYS, prompt, 5000));
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('AI 回覆不完整');
+      } catch (e) {
+        if (!active() || !dsSame(ref)) return;
+        toast(aiErr(e));
+        if (c) {
+          var saved = dsSave(ref, 'basic');
+          ready({}, 'AI 整理未確認，先用原話建立基本設定。' + (saved ? '' : '進度未更新，請保留分頁。'));
+        }
+        return;
+      }
+      if (!active() || !dsSame(ref)) return toast('帳號或進度已變動，未套用整理結果');
+      var note = (data.isRoleplay === false ? '這段比較像一般問答，已依說話方式整理。' : '已從' + (c ? ' ' + c.messages.length + ' 則聊天' : '貼上的設定') + '整理出 TA。') + '可以先用詳細創建檢查。';
+      if (!dsSave(ref, 'review')) note += '進度未更新，請保留分頁。';
+      else if (cache) note += dsCache(ref, data) ? '整理結果已暫存在這個分頁。' : '無法暫存整理結果，請保留分頁。';
+      ready(data, note);
+    } catch (_) { toast('無法核對匯入進度，請先檢查已送出的請求。'); }
+    finally {
+      if (S.busy === 'dsai') S.busy = '';
+      if (S.ds === X && X.owner !== dsOwner()) dsReset();
+      render();
+    }
   }
-  function dsDraft(j, c) {
+  function dsDraft(j, c, safe) {
     var X = dsState(), d = C.blank();
-    d.mode = 'adv'; d.sec = 'basic'; d.imported = true;
+    d.mode = 'adv'; d.sec = 'basic'; d.imported = true; d.pub = false;
     d.name = str(X.name || j.name, 40);
     d.gender = /女/.test(j.gender || '') ? '女' : /男/.test(j.gender || '') ? '男' : j.gender ? '其他' : '未設定';
     d.age = ageNum(j.age) !== null ? String(ageNum(j.age)) : '';
@@ -187,7 +351,7 @@
     d.memories = arr(j.memories, 12, 200); if (!d.memories.length) d.memories = [''];
     d.rules = arr(j.rules, 6, 300);
     d.distilled = typeof j.distilled === 'string' ? j.distilled.trim().slice(0, 8000) : '';
-    var aiMsgs = c ? c.messages.filter(function (m) { return m.role === 'ai'; }) : [];
+    var aiMsgs = safe ? safe.messages.filter(function (m) { return m.role === 'ai'; }) : [];
     var avg = aiMsgs.length ? aiMsgs.reduce(function (n, m) { return n + m.text.length; }, 0) / aiMsgs.length : 0;
     d.length = avg > 160 ? 'long' : avg > 50 ? 'medium' : 'short';
     if (avg > 160) d.msgForm = '單則';
@@ -195,7 +359,7 @@
       d.distilled = '## 說話方式（從 DeepSeek 聊天記錄節錄的原話）\n' + aiMsgs.slice(-8).map(function (m) { return '> ' + clip(m.text.replace(/\n+/g, ' '), 200); }).join('\n');
     }
     var keep = c ? Math.min(200, X.keep || 0) : 0;
-    d.history = keep ? c.messages.slice(-keep).map(function (m) { return { from: m.role === 'user' ? 'user' : 'char', text: m.text.slice(0, 4000), at: m.at || 0 }; }) : [];
+    d.history = keep ? c.messages.slice(-keep).map(function (m) { return { from: m.role === 'user' ? 'user' : 'char', text: m.text, at: m.at || 0 }; }) : [];
     d.historySource = c && c.source === 'paste' ? 'paste' : 'deepseek';
     d.historyNote = '— 以上是從 ' + (c && c.source === 'paste' ? '貼上的聊天' : 'DeepSeek') + ' 帶過來的聊天記錄，接下來由 TA 接著聊 —';
     return d;
@@ -464,6 +628,7 @@
   EXT.views.scimp = renderScImp;
   EXT.views.aiwiz = renderWiz;
   EXT.back.ds = function () {
+    if (S.busy) return true;
     var X = dsState();
     if (X.step === 'pick') { dsReset(); return false; }
     X.step = X.step === 'done' ? 'conf' : X.step === 'conf' ? (X.convs.length > 1 ? 'list' : X.parsed ? 'who' : 'pick') : X.step === 'who' ? 'pick' : 'pick';
@@ -488,11 +653,34 @@
     if (!X.me) return;
     X.conv = window.YWChatImport.asConv(X.parsed, X.me);
     X.name = X.conv.names.length === 1 && !window.YWChatImport.isAiName(X.conv.names[0]) ? X.conv.names[0] : '';
-    X.keep = 80; X.step = 'conf'; render();
+    dsConfirm(X);
   };
-  A.dsgo = dsDistill;
-  A.dsedit = function () { var X = dsState(); if (!X.d) return; S.d = C.normalize(X.d); S.d.mode = 'adv'; S.d.sec = 'basic'; S.view = 'adv'; C.saveDraft(); render(); };
-  A.dscreate = function () { var X = dsState(); if (!X.d) return; S.d = C.normalize(X.d); S.d.mode = 'adv'; C.create(); };
+  A.dsgo = function () { dsDistill(false); };
+  A.dsresume = function () { dsDistill(true); };
+  A.dsforget = function () {
+    var X = dsState(), ref = {owner:X.owner, raw:X.seen};
+    if (S.busy || !confirm('只清除此匯入的進度與分頁暫存？已建立的角色和已送出的請求不受影響。')) return;
+    if (!dsSave(ref, '')) return toast('進度已變動或無法清除，請重新核對');
+    dsDropCache(); render();
+  };
+  function dsOpen(edit) {
+    var X = dsState();
+    if (!X.d || S.busy) return;
+    if (!dsSame(X.ref) || dsLocked(dsRead(X.ref.raw))) return toast('請先核對帳號、角色及匯入進度，避免重複建立');
+    S.d = C.normalize(X.d);
+    dsOrigins.set(S.d, X.ref);
+    S.d.mode = 'adv';
+    if (edit) {
+      var old = dsRead(X.ref.raw), cached = dsCached(X.ref);
+      X.ref.draft = S.d.id;
+      if (!dsSave(X.ref, old.phase)) return toast('無法記錄草稿進度，請檢查儲存空間');
+      if (cached) dsCache(X.ref, cached);
+      S.d.sec = 'basic'; S.view = 'adv'; C.saveDraft(); render();
+    }
+    else C.create();
+  }
+  A.dsedit = function () { dsOpen(true); };
+  A.dscreate = function () { dsOpen(false); };
 
   A.scripts = function () { S.view = 'scripts'; render(); };
   A.scnew = function () { openScript(blankScript()); };

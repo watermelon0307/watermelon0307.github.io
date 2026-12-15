@@ -1648,21 +1648,52 @@
       ov.setAttribute('style', 'position:fixed;inset:0;z-index:99999;display:flex;align-items:flex-end;justify-content:center;background:var(--wk-scrim)');
       var card = document.createElement('div');
       card.setAttribute('style', 'width:100%;max-width:420px;margin:0 10px calc(10px + env(safe-area-inset-bottom,0px));background:var(--wk-surface-solid);color:var(--wk-ink);border-radius:24px;overflow:hidden;box-shadow:var(--wk-edge),var(--wk-float-shadow)');
-      var cur = I18.lang();
-      var html = '<div style="padding:20px 20px 10px;font:700 17px/1.3 var(--wk-serif);letter-spacing:.02em;color:var(--wk-ink)">' + T('lang.name', '語言') + '</div>';
-      I18.langs().forEach(function (l) {
-        html += '<button data-lc="' + l.code + '" style="width:100%;text-align:left;padding:15px 20px;background:none;border:0;border-top:1px solid var(--wk-line);color:inherit;font-size:16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer">' + l.label + '<span style="color:var(--wk-acc);width:18px">' + (l.code === cur ? '✓' : '') + '</span></button>';
+      var prefs = window.WarmthLanguages;
+      var close = function () { ov.remove(); };
+      card.style.maxHeight = '85dvh';
+      card.style.overflowY = 'auto';
+      card.style.padding = '18px';
+      card.setAttribute('role', 'dialog');
+      card.setAttribute('aria-label', T('lang.name', '語言'));
+      var selects = {};
+      ['interface','input','reply','voice','target'].forEach(function (role) {
+        var label = document.createElement('label');
+        label.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--wk-line)';
+        label.textContent = I18.t('lang.' + role) + (role === 'voice' ? ' · ' + I18.t('lang.voiceBrowser') : '');
+        var select = selects[role] = document.createElement('select');
+        select.name = role;
+        select.style.cssText = 'font-size:16px;padding:8px;max-width:52%;border-radius:10px;background:var(--wk-surface-2);color:inherit';
+        if (role !== 'interface') select.add(new Option(T('lang.auto', '自動'), ''));
+        I18.langs().forEach(function (l) { select.add(new Option(l.label, l.code)); });
+        select.value = role === 'interface' ? I18.lang() : prefs.get(role);
+        label.appendChild(select);
+        card.appendChild(label);
       });
-      html += '<button data-lc="" style="width:100%;padding:15px 20px;background:var(--wk-surface-2);border:0;color:var(--wk-ink);font-size:16px;font-weight:500;cursor:pointer">' + T('common.cancel', '取消') + '</button>';
-      card.innerHTML = html;
-      ov.appendChild(card); document.body.appendChild(ov);
-      var close = function () { try { document.body.removeChild(ov); } catch (e) { /* 略過 */ } };
-      ov.addEventListener('click', function (e) {
-        if (e.target === ov) { close(); return; }
-        var b = e.target.closest && e.target.closest('button[data-lc]'); if (!b) return;
-        var lc = b.getAttribute('data-lc');
-        if (lc) { I18.setLang(lc); close(); try { window.location.reload(); } catch (er) { /* 略過 */ } } else close();
+      var error = document.createElement('div');
+      error.setAttribute('role', 'alert');
+      card.appendChild(error);
+      function action(title, handler) {
+        var button = document.createElement('button');
+        button.style.cssText = 'width:50%;padding:15px 0;background:none;color:inherit;border:0;font-size:16px';
+        button.textContent = title;
+        button.onclick = handler;
+        card.appendChild(button);
+      }
+      action(T('common.cancel', '取消'), close);
+      action(T('common.save', '儲存'), function () {
+        var values = {};
+        Object.keys(selects).forEach(function (role) { values[role] = selects[role].value; });
+        if (!prefs.save(values)) { error.textContent = T('lang.error', '無法儲存語言設定'); return; }
+        var changed = values.interface !== I18.lang();
+        if (changed) I18.setLang(values.interface);
+        close();
+        if (changed) window.location.reload();
       });
+      ov.onclick = function (event) { if (event.target === ov) close(); };
+      ov.onkeydown = function (event) { if (event.key === 'Escape') close(); };
+      ov.appendChild(card);
+      document.body.appendChild(ov);
+      selects.interface.focus();
     }
     // 美團外賣（os/meituan-agent.js，在外殼頁）：TA 在聊天裡幫你配清單；設定只在這台裝置
     function mtAgent() { try { return window.top.YWMeituan || null; } catch (er) { return null; } }
@@ -1694,6 +1725,7 @@
       row('meituan', T('set.meituan', '美團外賣'), mtSub(), ['#FFE680', '#F5A800'], 'M4.5 9.5h15l-1.3 10.2a1.5 1.5 0 0 1-1.5 1.3H7.3a1.5 1.5 0 0 1-1.5-1.3zM8.5 9.5V7.2a3.5 3.5 0 0 1 7 0v2.3M9.5 13.5c.7 1.2 1.5 1.8 2.5 1.8s1.8-.6 2.5-1.8') + '<div class="dv"></div>' +
       row('lang', T('lang.name', '語言'), (I18 ? I18.labelOf(I18.lang()) + ' · ' : '') + T('lang.sub', '介面語言（接進多語的畫面會跟著切換）'), ['#8FD3FF', '#6F8BFF'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.5 2.3 3.8 5.3 3.8 8.5S14.5 18.2 12 20.5M12 3.5C9.5 5.8 8.2 8.8 8.2 12s1.3 6.2 3.8 8.5') + '<div class="dv"></div>' +
       row('store', T('set.store', '會員與充值'), T('set.store.sub', '錢包：今天的對話額度、會員卡、虹幣、素材'), ['#F6EBD0', '#B8955A'], 'M5.5 8.5h13l-1 11.5h-11zM9 8.5V7a3 3 0 0 1 6 0v1.5') + '<div class="dv"></div>' +
+      row('perf', '本機效能診斷', '量測畫面、資源與資料庫耗時', ['#8FD3FF','#6F8BFF'], 'M3 12h4l3-8 4 16 3-8h4') + '<div class="dv"></div>' +
       row('feedback', T('set.feedback', '錯誤回報與建議'), T('set.feedback.sub', '遇到問題或有想法，直接告訴我們；回覆會出現在「我的回報」'), ['#C9F2E6', '#4FA88C'], 'M4.5 6h15v10h-8l-4 3.5V16h-3zM9 10.5h6M9 13h4') + '<div class="dv"></div>' +
       row('length', T('set.length', '聊天長度'), T('set.length.sub', '每句回覆的長度與虹幣價格；額度用完後怎麼扣'), ['#E5D6FA', '#9B7BC9'], 'M5 7h14M5 12h10M5 17h6') + '<div class="dv"></div>' +
       row('tone', T('set.tone', '18+ 模式'), T('set.tone.sub', '成年戀愛向的角色照個性可以講粗話、完整描寫親密場景（預設關閉）'), ['#F7C6CF', '#B5485F'], 'M4.5 6h15v10h-8l-4 3.5V16h-3zM9 9.2l1.2 3.6M12 9.2l1.2 3.6M15 9.2l-.4 1.6') + '<div class="dv"></div>' +
@@ -1764,6 +1796,10 @@
       if (id === 'identity') { W.go('Identity.html#manage', b); return; }
       if (id === 'security') { W.go('Account', b); return; }
       if (id === 'store') { W.go('Store.html', b); return; }
+      if (id === 'perf') {
+        Promise.resolve().then(()=>window.top.YWDiag.performance()).catch(()=>W.toast('暫時無法載入效能診斷'));
+        return;
+      }
       if (id === 'feedback') { W.go('Feedback.html', b); return; }
       if (id === 'tone') { try { var Tn = window.top.YWTone; if (Tn && Tn.sheet) { Tn.sheet(); return; } } catch (er2) { /* 略過 */ } if (W.toast) W.toast('18+ 模式暫時打不開'); return; }
       if (id === 'length') { try { var Ln = window.top.YWLen; if (Ln) { Ln.sheet(); return; } } catch (er) { /* 略過 */ } if (W.toast) W.toast('聊天長度暫時打不開'); return; }
@@ -2507,28 +2543,40 @@
     }
 
     var loadRound = 0, threadRound = Object.create(null);
+    inst.__threadStatus = function (key) {
+      const active = threadRound[key];
+      if (active && active.conv === convOf[key] && active.status) return active.status;
+      return convOf[key] && olderFailed[key] === convOf[key] ? 'older' : '';
+    };
     function loadThread(key) {
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
-      var token = threadRound[key] = {};
+      var token = threadRound[key] = {conv:conv,status:''};
+      function status(value) {
+        if (threadRound[key] !== token || convOf[key] !== conv) return;
+        token.status=value;
+        if (inst.state.who === key && inst.state.view === 'chat') inst.setState({});
+      }
+      const indicator = setTimeout(()=>status('loading'),250);
       var base = '/api/conversations/' + encodeURIComponent(conv.id) + '/messages';
       // 已經往上翻過（手上比最新 60 則多）：重新載入時載到一樣深。不然在舊訊息那邊刪一則、撤回一則，整個列表會縮回最新 60 則、畫面跳走。
-      var had = (inst.state.threads && inst.state.threads[key]) || [], deepTs = null;
-      if (had.length > 60) had.forEach(function (m) { if (m.srv && m.ts && (deepTs == null || m.ts < deepTs)) deepTs = m.ts; });
+      var had = (inst.state.threads && inst.state.threads[key]) || [];
+      var have = Object.create(null), deep = had.length > 60 ? firstServer(had) : null, deepTs = deep?.ts;
       return W.api(base + '?limit=60').then(function (rows) {
-        rows = Array.isArray(rows) ? rows : [];
-        var pages = 0, have = {};
+        if (!Array.isArray(rows)) throw new Error('訊息資料格式錯誤');
+        var pages = 0;
         rows.forEach(function (m) { if (m) have[m.id] = true; });
         function more() {
           var first = rows.length ? Number(rows[0].createdAt) || 0 : 0;
-          if (deepTs == null || !first || first <= deepTs || pages++ >= 40) return rows;
-          return W.api(base + '?limit=100&before=' + (first + 1)).then(function (r2) {
-            r2 = (Array.isArray(r2) ? r2 : []).filter(function (m) { return m && !have[m.id]; });
+          if (deepTs == null || !first || first < deepTs || have[deep.sid] || pages++ >= 40) return rows;
+          return W.api(base + '?limit=100' + cursor(first, rows[0].id)).then(function (r2) {
+            if (!Array.isArray(r2)) throw new Error('歷史訊息格式錯誤');
+            r2 = r2.filter(function (m) { return m && !have[m.id]; });
             if (!r2.length) return rows;
             r2.forEach(function (m) { have[m.id] = true; });
             rows = r2.concat(rows);
             return more();
-          }, function () { return rows; });
+          });
         }
         return more();
       }).then(function (rows) {
@@ -2536,7 +2584,7 @@
         var live = inst.state.threads[key] || [];
         if (deepTs != null && rows.length > 60) {   // 一頁 100 則會多載一些：只留到原本那麼深（最新 60 則一定留），列表上方才不會多出一截把畫面往下推
           var cut = rows.length - 60;
-          for (var k = 0; k < rows.length - 60; k++) { if ((Number(rows[k].createdAt) || 0) >= deepTs) { cut = k; break; } }
+          for (var k = 0; k < rows.length - 60; k++) { if (have[deep.sid] ? rows[k].id === deep.sid : Number(rows[k].createdAt) >= deepTs) { cut = k; break; } }
           if (cut > 0) rows = rows.slice(cut);
         }
         var list = withIds(rows.map(mapMsg).filter(Boolean));
@@ -2550,10 +2598,23 @@
         if (olderEnd) { olderEnd[conv.id] = false; olderCur[conv.id] = 0; }
         var th = Object.assign({}, inst.state.threads); th[key] = list;
         inst.setState({ threads: th, seq: Math.max(inst.state.seq || 0, seq + 1) });
+      }).then(function () {
+        clearTimeout(indicator);
+        status('');
+      },function (error) {
+        clearTimeout(indicator);
+        status('failed');
+        throw error;
       });
     }
     inst.__loadThread = loadThread;   // 長按選單（chat-menu.js）切換版本、回溯之後重新載入
     // 點引用框跳回原文（chat-ops.js）：原文不在已載入的 60 則裡，就一頁一頁往前載，最多 max 頁（每頁 100 則）
+    function firstServer(list) {
+      return list.find(m => m.srv && m.sid && Number.isFinite(m.ts));
+    }
+    function cursor(ts, sid) {
+      return '&before=' + ts + '&beforeId=' + encodeURIComponent(sid);
+    }
     inst.__loadUntil = function (key, sid, max) {
       var conv = convOf[key], pages = 0;
       if (!conv) return Promise.resolve(false);
@@ -2561,10 +2622,9 @@
       var has = function (id) { return cur().some(function (m) { return m.sid === id; }); };
       function step() {
         if (has(sid)) return Promise.resolve(true);
-        var oldest = null;
-        cur().forEach(function (m) { if (m.srv && m.ts && (oldest == null || m.ts < oldest)) oldest = m.ts; });
+        var oldest = firstServer(cur());
         if (oldest == null || pages++ >= (max || 30)) return Promise.resolve(false);
-        return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=100&before=' + oldest).then(function (rows) {
+        return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=100' + cursor(oldest.ts, oldest.sid)).then(function (rows) {
           rows = (Array.isArray(rows) ? rows : []).filter(function (m) { return m && !has(m.id); });
           if (!rows.length) return false;
           var add = withIds(rows.map(mapMsg).filter(Boolean));
@@ -2578,32 +2638,42 @@
 
     // 往上翻再補（os/chat-scroll.js 快滑到頂時叫）：一次補一頁更早的，沒有更早的就記下來不再問。
     // 進聊天室只裝最新 60 則（loadThread），所以幾千則的對話打開也一樣快；看完舊的回到最新或離開時再收回（__trimThread）。
-    var OLDER_PAGE = 40, olderBusy = {}, olderEnd = {}, olderCur = {};
+    var olderFailed = Object.create(null), OLDER_PAGE = 40, olderBusy = {}, olderEnd = {}, olderCur = {};
     inst.__loadOlder = function (key, hooks) {
       var conv = convOf[key];
       if (!conv || olderBusy[key] || olderEnd[conv.id]) return Promise.resolve(0);
       var cur = function () { return (inst.state.threads && inst.state.threads[key]) || []; };
-      var oldest = olderCur[conv.id] || null;
-      cur().forEach(function (m) { if (m.srv && m.ts && (oldest == null || m.ts < oldest)) oldest = m.ts; });
+      var oldest = firstServer(cur()), prior = olderCur[conv.id];
+      if (prior && (!oldest || prior.ts < oldest.ts)) oldest = prior;
       if (oldest == null) return Promise.resolve(0);
       olderBusy[key] = true;
-      // before 是「早於」：同一毫秒寫進去的幾則可能被切在兩頁中間，所以多問 1 毫秒（也就多要 1 則），已經有的再濾掉
-      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + (OLDER_PAGE + 1) + '&before=' + (oldest + 1)).then(function (rows) {
+      const round = threadRound[key];
+      function failed() {
         olderBusy[key] = false;
-        if (convOf[key] !== conv) return 0;
+        if (convOf[key] === conv && threadRound[key] === round) {
+          olderFailed[key] = conv;
+          if (inst.state.who === key) inst.setState({});
+        }
+        return 0;
+      }
+      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + OLDER_PAGE + cursor(oldest.ts, oldest.sid)).then(function (rows) {
+        olderBusy[key] = false;
+        if (convOf[key] !== conv || threadRound[key] !== round) return 0;
+        if (!Array.isArray(rows)) return failed();
+        if (olderFailed[key]) { delete olderFailed[key]; inst.setState({}); }
         var have = {}; cur().forEach(function (m) { if (m.sid) have[m.sid] = true; });
         var all = Array.isArray(rows) ? rows : [];
         rows = all.filter(function (m) { return m && !have[m.id]; });
         if (!rows.length) { olderEnd[conv.id] = true; return 0; }
-        rows.forEach(function (m) { var t = Number(m.createdAt) || 0; if (t && (!olderCur[conv.id] || t < olderCur[conv.id])) olderCur[conv.id] = t; });
-        if (all.length < OLDER_PAGE + 1) olderEnd[conv.id] = true;
+        olderCur[conv.id] = { ts: Number(rows[0].createdAt), sid: rows[0].id };
+        if (all.length < OLDER_PAGE) olderEnd[conv.id] = true;
         var add = withIds(rows.map(mapMsg).filter(Boolean));
         if (!add.length) return 0;
         if (hooks && hooks.before) { try { hooks.before(); } catch (e) { /* 略過 */ } }
         var th = Object.assign({}, inst.state.threads); th[key] = add.concat(cur());
         inst.setState({ threads: th });
         return add.length;
-      }, function (e) { olderBusy[key] = false; throw e; });   // 失敗要讓 chat-scroll.js 知道（頂端顯示原因＋重試），不能當成「沒有更早的」
+      }, function (e) { failed(); throw e; });
     };
     inst.__olderEnd = function (key) { var conv = convOf[key]; return !conv || !!olderEnd[conv.id]; };
     // 收回：只留最新 keep 則（翻過很多舊訊息之後，畫面上的元素不會一直留著拖慢打字和捲動）
@@ -2632,9 +2702,11 @@
           if (!ch) return;
           var rl = (ch.data && ch.data.rel) || {};
           if (rl.hidden || rl.unfriend) return;   // 隱藏角色、刪除好友：不在聊天列表裡（設定 → 黑名單管理 可以找回）
-          var key = slotKey(ch);
+          var branch = c.settings && c.settings.branchOf;
+          var key = branch ? 'branch_'+c.id : slotKey(ch);
           if (convOf[key] && convOf[key].id !== c.id) return;
           ensureSlot(key, ch, i++);
+          if (branch) inst.CH[key].name = ch.name + ' · ' + c.title;
           // 響鈴卡片上用 TA 真正的頭像（網址或內嵌圖片；/uploads 的要經過後端，先不放）
           if (inst.CH[key]) inst.CH[key].pic = typeof ch.avatar === 'string' && /^(https?:|data:image\/|blob:|\.?\/(?!uploads\/))/.test(ch.avatar.trim()) ? new URL(ch.avatar.trim(), window.top.location.href).href : '';
           convOf[key] = c; charOf[key] = ch; keyOfConv[c.id] = key;
@@ -2652,7 +2724,7 @@
         patch.threads = th;
         if (keys.indexOf(inst.state.who) < 0 && keys.length) patch.who = keys[0];
         inst.setState(patch);
-        return Promise.all(keys.map(loadThread)).then(function () { orderKeys(); W.refresh(); });
+        return Promise.allSettled(keys.map(loadThread)).then(function () { orderKeys(); W.refresh(); });
       });
     }
 
@@ -2677,6 +2749,11 @@
     var origSend = inst.send;
     inst.send = function (override, cmd) {
       var s0 = inst.state, who = s0.who, conv = convOf[who];
+      // 指令面板尚未載入時，保留草稿，避免把查詢傳給角色。
+      if (!cmd && typeof override !== 'string' && (/^\/(?:search|model|memory|note|worldbook|translate|scene|game)(?:\s|$)/i.test(String(s0.draft || '').trim()) || window.ywIsAlias?.(s0.draft || ''))) {
+        W.toast('指令尚未就緒，請稍後再試');
+        return { localCommand: true };
+      }
       if (cmd || !conv) return origSend(override, cmd);
       var text = typeof override === 'string' ? override : String(s0.draft || '').trim();
       if (!text) return;
@@ -2827,7 +2904,7 @@
         else if (inst.state.typing === key3) inst.setState({ typing: null });
       } else if (ev.type === 'messages_removed') {
         var key4 = keyOfConv[ev.conversationId];
-        if (key4) loadThread(key4);
+        if (key4) loadThread(key4).catch(function () {});
       } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations')) {
         load();
       }

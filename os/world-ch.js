@@ -32,8 +32,7 @@
     var m = Math.max(0, Math.round((Date.now() - t) / 60000));
     return m < 1 ? '剛剛' : m < 60 ? m + ' 分鐘前' : m < 1440 ? Math.floor(m / 60) + ' 小時前' : Math.floor(m / 1440) + ' 天前';
   }
-  var tT = 0;
-  function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2800); }
+  var toast = window.WOS.ui.notice(toastEl, 2800);
   function api(path, body) { return W.api(path, body === undefined ? {} : { method: 'POST', body: body }); }
 
   var IC = {

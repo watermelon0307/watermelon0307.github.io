@@ -67,7 +67,11 @@
     p.stars = Math.max(0, Math.min(5, +p.stars || 0));
     return p;
   }
-  function emit(what) { listeners.slice().forEach(function (f) { try { f(what); } catch (e) { /* 略過 */ } }); }
+  function emit(what) {
+    if (what === 'photos') {
+      try { localStorage.setItem('warmth.album.changed', Date.now()+'-'+Math.random()); } catch {}
+    }
+    listeners.slice().forEach(function (f) { try { f(what); } catch (e) { /* 略過 */ } }); }
   function on(f) { listeners.push(f); return function () { var i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; }
   function byId(id) { return (cache || []).find(function (p) { return p.id === id; }) || null; }
 
@@ -172,6 +176,30 @@
     });
   }
   /** 編輯後存回：保留原圖，e: 換成新的；copy＝另存一張新的 */
+  // 保留原圖與所有 ID 引用，避免選檔期間另一個分頁已更新照片。
+  async function replaceImage(id, file, mt) {
+    if (!/^image\/(png|jpeg|webp|avif)$/i.test(file.type)) throw Error('請選擇 PNG、JPEG、WebP 或 AVIF');
+    const d = await derive(file);
+    if (!d.thumb) throw Error('無法建立縮圖');
+    let next;
+    await tx(['photos','blobs'], 'readwrite', t => {
+      const photos = t.objectStore('photos'), blobs = t.objectStore('blobs');
+      const req = photos.get(id);
+      req.onsuccess = () => {
+        const p = req.result;
+        if (!p || p.mt !== mt || p.del || p.priv || p.video || p.raw) return;
+        next = {...p, edited:(p.edited || 0)+1, mt:Math.max(Date.now(), (mt || 0)+1)};
+        blobs.put(file, 'e:'+id);
+        blobs.put(d.thumb, 't:'+id);
+        photos.put(next);
+      };
+    });
+    if (!next) throw Error('照片狀態已變更，請重新整理');
+    forget(id);
+    const current = byId(id);
+    if (current) Object.assign(current, next);
+    emit('photos');
+  }
   function saveEdit(id, b, copy) {
     var p = byId(id);
     if (!p) return Promise.reject(new Error('找不到這張照片'));
@@ -315,8 +343,23 @@
     });
   }
 
+  // 用同一筆交易讀取最新權限及縮圖，不採用相簿頁快取。
+  async function archiveThumb(id) {
+    let thumb = null;
+    await tx(['photos','blobs'],'readonly', t=>{
+      const req = t.objectStore('photos').get(id);
+      req.onsuccess = ()=>{
+        const p = req.result;
+        if (!p || p.priv || p.del || p.video) return;
+        const image = t.objectStore('blobs').get('t:'+id);
+        image.onsuccess = ()=>{ thumb = image.result || null; };
+      };
+    });
+    return thumb;
+  }
+
   window.WarmthAlbum = {
-    all: all, byId: byId, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, revert: revert,
+    archiveThumb: archiveThumb, all: all, byId: byId, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, replaceImage: replaceImage, revert: revert,
     trash: trash, restore: restore, destroy: destroy, albums: albums, saveAlbums: saveAlbums, mkAlbum: mkAlbum, prefs: prefs, setPrefs: setPrefs,
     hasLock: hasLock, setLock: setLock, unlock: unlock, lock: lock, isUnlocked: function () { return unlocked; },
     addRemote: addRemote, kv: kv, bioAvailable: bioAvailable, bioOn: bioOn, bioEnroll: bioEnroll, bioOff: bioOff, bioUnlock: bioUnlock,

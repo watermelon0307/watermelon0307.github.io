@@ -437,17 +437,20 @@
         const work = (async () => (await client()).auth.getSession())();
         work.catch(() => {});   // 超過時間之後才失敗的那一次：已經處理過了，不要變成沒人接的錯誤
         try { result = await Promise.race([work, late]); } finally { clearTimeout(timer); }
+        if (result?.error) throw result.error;
+        return accountFrom(result?.data?.session?.user);
       } catch (error) {
-        const e = translated(error), stored = storedSession();
-        if ((e.kind === "network" || e.kind === "library") && stored) return { ...accountFrom(stored.user), offline: true, reason: e.kind };
-        throw e;
+        const status = Number(error?.status ?? error?.statusCode);
+        // 服務故障的訊息也可能提及 refresh token，不能據此判定帳號失效。
+        const failure = status >= 500 || status === 408
+          ? kindError("server", "登入服務暫時無法使用，請稍後再試。")
+          : translated(error);
+        if (["network", "library", "server", "rate"].includes(failure.kind)) {
+          const account = accountFrom(storedSession()?.user);
+          if (account) return { ...account, offline: true, reason: failure.kind };
+        }
+        throw failure;
       }
-      if (result?.error) {
-        const e = translated(result.error), stored = storedSession();
-        if (e.kind === "network" && stored) return { ...accountFrom(stored.user), offline: true, reason: "network" };
-        throw e;
-      }
-      return accountFrom(result?.data?.session?.user);
     }
 
     async function subscribe(callback) {
@@ -469,13 +472,28 @@
       const data = unwrap(await (await client()).auth.getSession());
       return clean(data.session?.access_token);
     }
-    // 強制換新憑證（官方後端回 401 時用）：refresh token 失效就回空字串，畫面會請使用者重新登入
+    // 只有明確的工作階段錯誤才需要重新登入。限流、離線和服務錯誤都可稍後重試。
+    async function refreshSessionResult() {
+      try {
+        const result = await (await client()).auth.refreshSession();
+        if (result?.error) throw result.error;
+        const session = result?.data?.session;
+        const token = clean(session?.access_token);
+        return token ? { status: "ready", token, userId: clean(session.user?.id) } : { status: "unavailable" };
+      } catch (error) {
+        const status = Number(error?.status || error?.statusCode || 0);
+        const code = clean(error?.code || error?.error_code);
+        const expired = error?.name === "AuthSessionMissingError" ||
+          /^(session_not_found|session_expired|refresh_token_not_found|refresh_token_already_used)$/.test(code);
+        return { status: expired && status < 500 && status !== 429 && !isNetwork(error) ? "expired" : "unavailable" };
+      }
+    }
     async function refresh() {
-      try { const r = await (await client()).auth.refreshSession(); return clean(r?.data?.session?.access_token); } catch { return ""; }
+      return (await refreshSessionResult()).token || "";
     }
 
     return Object.freeze({
-      requestCode, register, loginPassword, loginCode, loginGoogle, restore, subscribe, logout, accessToken, refresh,
+      requestCode, register, loginPassword, loginCode, loginGoogle, restore, subscribe, logout, accessToken, refresh, refreshSessionResult,
       sendEmailCode, verifyEmailCode, passwordLogin, sendRecovery, verifyRecovery, setPassword, reauthenticate,
       changeEmail, verifyEmailChange, updateProfile, user, linkGoogle, logoutAll, storedSession,
       sendPhoneCode, verifyPhoneCode, changePhone, verifyPhoneChange,

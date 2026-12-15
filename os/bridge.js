@@ -389,13 +389,108 @@
   };
 
   document.addEventListener('visibilitychange', gateTick);
-  // ---------- 小提示 ----------
-  var toastEl = null, toastT = 0;
+  // ---------- 共用提示與底部抽屜。各頁沿用原來的節點、樣式、動作名稱與事件委派 ----------
+  function bindNotice(el, duration) {
+    var timer;
+    if (!el.hasAttribute('role')) el.setAttribute('role', 'status');
+    if (!el.hasAttribute('aria-live')) el.setAttribute('aria-live', 'polite');
+    function hide() {
+      clearTimeout(timer);
+      el.classList.remove('on');
+    }
+    function show(message, ms) {
+      clearTimeout(timer);
+      el.textContent = message;
+      el.classList.add('on');
+      timer = setTimeout(hide, ms > 0 ? ms : duration || 2600);
+    }
+    show.hide = hide;
+    return show;
+  }
+  var defaultNotice;
   function toast(msg, ms) {
     if (!document.body) return;
-    if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'wos-toast'; toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl); }
-    toastEl.textContent = msg; toastEl.classList.add('on');
-    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, ms > 0 ? ms : 2600);
+    if (!defaultNotice) {
+      var el = document.createElement('div');
+      el.className = 'wos-toast';
+      document.body.appendChild(el);
+      defaultNotice = bindNotice(el);
+    }
+    defaultNotice(msg, ms);
+  }
+
+  // 僅 body、foot 接受頁面已轉義的 HTML 範本。標籤、遮罩動作和類別用 DOM 屬性設定。
+  function bindSheet(wrap, options) {
+    var prefix = options.prefix, timer = 0, opener = null;
+    function focus(el) {
+      if (el && el.isConnected) el.focus({preventScroll:true});
+    }
+    function controls(panel) {
+      var all = panel.querySelectorAll('a[href],button,input,textarea,select,[tabindex],[contenteditable="true"]');
+      var visible = Array.from(all).filter(function (el) {
+        return el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert]') &&
+          el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
+      });
+      // 已選取的單選群組只有一個 Tab 停駐點。
+      return visible.filter(function (el) {
+        if (el.type !== 'radio' || !el.name || el.checked) return true;
+        return !visible.some(function (other) {
+          return other.type === 'radio' && other.name === el.name && other.form === el.form && other.checked;
+        });
+      });
+    }
+    function keepTab(e) {
+      if (e.key !== 'Tab' || e.defaultPrevented) return;
+      var panel = e.currentTarget, list = controls(panel);
+      var index = list.indexOf(document.activeElement);
+      if (index < 0 || (e.shiftKey ? index === 0 : index === list.length - 1)) {
+        e.preventDefault();
+        focus(list[e.shiftKey ? list.length - 1 : 0] || panel);
+      }
+    }
+    function open(body, foot, label) {
+      clearTimeout(timer); timer = 0;
+      if (wrap.hidden || !wrap.contains(document.activeElement)) opener = document.activeElement;
+      var shade = document.createElement('div'), panel = document.createElement('div');
+      shade.className = prefix + '-dim';
+      shade.dataset.a = options.dismiss || 'close';
+      panel.className = prefix + '-sheet';
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+      panel.setAttribute('aria-label', label || '選項');
+      panel.tabIndex = -1;
+      var content = document.createElement('div');
+      content.className = prefix + '-sbody';
+      content.innerHTML = body;
+      panel.appendChild(content);
+      if (foot) panel.insertAdjacentHTML('beforeend', foot);
+      panel.addEventListener('keydown', keepTab);
+      wrap.replaceChildren(shade, panel);
+      wrap.classList.remove('out');
+      wrap.hidden = false;
+      // 編輯開場白時先聚焦對話框，以免手機鍵盤蓋住預覽。
+      focus((options.focusFirst && controls(panel)[0]) || panel);
+    }
+    function finish() {
+      timer = 0;
+      var restore = wrap.contains(document.activeElement) || document.activeElement === document.body;
+      wrap.hidden = true;
+      wrap.replaceChildren();
+      wrap.classList.remove('out');
+      var target = opener; opener = null;
+      if (restore) focus(target);
+    }
+    function close() {
+      if (wrap.hidden) return false;
+      if (timer) return true;
+      var ms = options.exitMs;
+      if (ms && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        wrap.classList.add('out');
+        timer = setTimeout(finish, ms);
+      } else finish();
+      return true;
+    }
+    return {open:open, close:close};
   }
 
   // ---------- 開場主題風格：手機跟著開場主題時（warmth.dream.ui 不是 off），在 <html> 標上 wos-dskin 與這個主題的顏色變數；
@@ -513,7 +608,7 @@
     return b.bottom > rr.bottom - (rr.height * 0.16);
   }
   function go(target, from) {
-    var href = /\.html(\?|#|$)/.test(target) ? target : target + (PLAIN_PG && PLAIN_PG[target] ? '.html' : '.dc.html');
+    var href = pageFile(target);
     var url = pageURL(href);
     if (host && host.nav && url) {
       host.nav(url, { from: from ? topRect(from) : null });
@@ -539,7 +634,14 @@
   // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈、錢包），不用跳出 App；返回就收起來 ----------
   // （錢包 2026-12 起不在主畫面，住在聊天的「我」分頁裡；預熱只載第一個，也就是朋友圈）
   var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
-  var PLAIN_PG = { WorldBook: 1, Atlas: 1, Manor: 1, IconStudio: 1, Anima: 1, AI: 1, Abyss: 1, Frames: 1, Pet: 1, NeonEntry: 1, Gashapon: 1, OST: 1, Create: 1, Camera: 1, Favorites: 1, Read: 1, Pay: 1, Angel: 1, World: 1 };   // 不是 .dc.html 的畫面
+  // 獨立開頁或舊版外殼沒有 pageFile 時，使用同一批檔名產生的相容清單。
+  var PLAIN_PG = new Set(["AI","Abyss","Academy","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","Dream","Eats","EternalNight","Favorites","Feedback","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","IconStudio","Identity","Ledger","LiarManor","Library","Link","MCP","Manor","Market","Memory","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Store","TaPhone","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Voice","Wander","Watch","Weather","Werewolf","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  function pageFile(target) {
+    if (host && typeof host.pageFile === 'function') return host.pageFile(target);
+    var text = String(target || ''), match = /^([a-zA-Z0-9_-]+)([?#].*)?$/.exec(text);
+    if (!match) return text;
+    return match[1] + (PLAIN_PG.has(match[1]) ? '.html' : '.dc.html') + (match[2] || '');
+  }
   function canNest(pg) { return !!(host && !NEST && NESTABLE[PAGE] && NESTABLE[PAGE].indexOf(pg) >= 0); }
   function nestCSS() {
     if (document.getElementById('wos-nest-css')) return;
@@ -569,7 +671,7 @@
     var me = nest;
     me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); nestCrumb(); setTimeout(nestCrumb, 900); } };
     fr.addEventListener('load', function () { me.cov = false; me.park = false; if (nest === me) nestSync(); setTimeout(me.markReady, 1500); });   // 新載入的頁面從「看得見」開始算，再照現況補發   // 畫面沒回報也一定顯示
-    fr.src = pg + (PLAIN_PG[pg] ? '.html' : '.dc.html');
+    fr.src = pageFile(pg);
     // 從左邊緣往右滑：收起來
     var sx = 0, sw = 1, st0 = 0, pid = null, dx = 0;
     edge.addEventListener('pointerdown', function (e) { if (!me.open) return; pid = e.pointerId; sx = e.clientX; dx = 0; st0 = performance.now(); sw = layer.getBoundingClientRect().width || 1; layer.classList.add('drag'); try { edge.setPointerCapture(pid); } catch (er) {} });
@@ -863,12 +965,164 @@
       }
     };
   })();
+  // 分頁保存為預設。本機保存只供已登入帳號選用，不加入雲端備份。
+  function draftOwner() {
+    try { return JSON.parse(localStorage.getItem('yowen_session') || '{}').id || ''; }
+    catch (_) { return ''; }
+  }
+  function draftPrefix(uid) { return 'yw.localDraft.' + JSON.stringify(uid) + '.'; }
+  var draftLimits = { direct:300, group:2000, 'vn-bookmark':16384, 'card-import':2048, 'chat-import':2048 };
+  var clashPrefix = 'yw.draftConflict.', tabPrefix = 'yw.tabDraft.';
+  function tabStamp(k) { return 'yw.draftTime.' + k; }
+  // 偵測意外截斷或放錯位置。既有 v1 草稿在下次寫入時補上校驗碼。
+  function draftChecksum(k, time, value) {
+    var input = JSON.stringify([k, time, value]), h = 2166136261;
+    for (var i = 0; i < input.length; i++) h = Math.imul(h ^ input.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
+  function encodeDraft(k, text) {
+    var time = Date.now();
+    return JSON.stringify({ v:1, time:time, text:text, check:draftChecksum(k, time, text) });
+  }
+  function decodeDraft(k, raw, max) {
+    if (raw === null) return null;
+    var r = JSON.parse(raw);
+    if (!r || r.v !== 1 || typeof r.text !== 'string' || r.text.length > max ||
+        !Number.isFinite(r.time) || ('check' in r && r.check !== draftChecksum(k, r.time, r.text))) {
+      throw Error('草稿校驗失敗');
+    }
+    return r;
+  }
+  function localDrafts(enable) {
+    var uid = draftOwner();
+    if (!uid) return null;
+    var prefix = draftPrefix(uid), flag = prefix + 'enabled';
+    if (enable === true) localStorage.setItem(flag, '1');
+    if (enable === false) {
+      for (var i = localStorage.length - 1; i >= 0; --i) {
+        var k = localStorage.key(i);
+        if (k && k.startsWith(prefix) && k !== flag) localStorage.removeItem(k);
+      }
+      localStorage.removeItem(flag);
+    }
+    return localStorage.getItem(flag) === '1';
+  }
+  // 只列出這個帳號的復原項目。訊息文字只能在檢查版本後按需讀取。
+  function draftRecovery() {
+    var uid = draftOwner(), enabled = localDrafts(), prefix = draftPrefix(uid);
+    var items = [], keys = new Set(), logKey = 'yw.draftLog.' + JSON.stringify(uid);
+    function scan(storage, start) {
+      for (var i = 0; i < storage.length; i++) {
+        var name = storage.key(i);
+        if (name && name.startsWith(start + tabPrefix)) keys.add(name.slice(start.length));
+      }
+    }
+    function history() {
+      try {
+        var rows = JSON.parse(sessionStorage.getItem(logKey) || '[]');
+        return rows.filter(function (e) {
+          return e && Object.hasOwn(draftLimits, e.kind) && Number.isFinite(e.time) && typeof e.usedTab === 'boolean';
+        }).slice(0, 12).map(function (e) { return {kind:e.kind, time:e.time, usedTab:e.usedTab}; });
+      } catch (_) { return []; }
+    }
+    if (!uid) return { signedIn:false, items:[], history:[] };
+    scan(sessionStorage, '');
+    scan(sessionStorage, clashPrefix);
+    if (enabled) scan(localStorage, prefix);
+    keys.forEach(function (k) {
+      var parts;
+      try { parts = JSON.parse(k.slice(tabPrefix.length)); } catch (_) { return; }
+      if (!Array.isArray(parts) || parts.length !== 3 || parts[0] !== uid ||
+          !Object.hasOwn(draftLimits, parts[1]) || typeof parts[2] !== 'string' || !parts[2]) return;
+      var kind = parts[1], max = draftLimits[kind], chat = kind === 'direct' || kind === 'group';
+      var sharedKey = prefix + k, clashKey = clashPrefix + k;
+      var local = enabled ? localStorage.getItem(sharedKey) : null;
+      var clash = sessionStorage.getItem(clashKey), tab = sessionStorage.getItem(k);
+      var saved, own, damaged = false;
+      try {
+        saved = decodeDraft(k, local, max);
+        own = decodeDraft(k, clash, max);
+        if (tab !== null && tab.length > max) throw Error();
+      } catch (_) { damaged = true; }
+      var time = Math.max(saved?.time || 0, own?.time || 0, Number(sessionStorage.getItem(tabStamp(k))) || 0);
+      var copy = own ? own.text : tab;
+      var conflict = !damaged && (clash !== null || (local !== null && tab !== null && saved.text !== tab));
+      function check() {
+        if (uid !== draftOwner() || localDrafts() !== enabled ||
+            (enabled && localStorage.getItem(sharedKey) !== local) ||
+            sessionStorage.getItem(clashKey) !== clash || sessionStorage.getItem(k) !== tab)
+          throw Error('資料已變動，請重新核對');
+      }
+      items.push({
+        kind:kind, time:time, conflict:conflict, damaged:damaged, shared:local !== null,
+        canReplace:!!(conflict && enabled && chat && copy),
+        preview:function () {
+          check();
+          if (!chat || damaged) return null;
+          return { local:saved?.text ?? null, tab:copy };
+        },
+        resolve:function (choice) {
+          check();
+          if (!conflict || (choice !== 'tab' && choice !== 'local')) throw Error('無法處理此項目');
+          if (choice === 'tab') {
+            if (!enabled || !chat || !copy) throw Error('請回到原頁面核對');
+            var next = encodeDraft(k, copy);
+            localStorage.setItem(sharedKey, next);
+            if (localStorage.getItem(sharedKey) !== next) throw Error('本機版本已變動');
+          }
+          // 先確認本機版本，再移除這一份分頁副本。不重播書籤、匯入或聊天操作。
+          if (clash !== null) sessionStorage.removeItem(clashKey);
+          else sessionStorage.removeItem(k);
+          try {
+            if (clash === null) sessionStorage.removeItem(tabStamp(k));
+            var log = history();
+            log.unshift({kind:kind, time:Date.now(), usedTab:choice === 'tab'});
+            sessionStorage.setItem(logKey, JSON.stringify(log.slice(0, 12)));
+          } catch (_) { /* 日誌不足不能推翻已落盤的選擇 */ }
+        }
+      });
+    });
+    return { signedIn:true, items:items.sort(function (a,b) {
+      return Number(b.conflict) - Number(a.conflict) || b.time - a.time;
+    }), history:history() };
+  }
   function draftStore(kind, max) {
-    var pending = new Map(), timer, fallback = new Map();
+    var pending = new Map(), timer, fallback = new Map(), seen = new Map();
+    var conflicts = new Map();
     function key(id) {
-      var uid;
-      try { uid = JSON.parse(localStorage.getItem('yowen_session') || '{}').id; } catch (e) {}
-      return 'yw.tabDraft.' + JSON.stringify([uid || '', kind, String(id)]);
+      return tabPrefix + JSON.stringify([draftOwner(), kind, String(id)]);
+    }
+    function durable(k, value) {
+      var name = draftPrefix(draftOwner()) + k;
+      try {
+        if (!localDrafts()) { seen.delete(k); return; }
+        var raw = localStorage.getItem(name);
+        if (value === undefined) {
+          seen.set(k, raw);
+          if (raw === null) return;
+          return decodeDraft(k, raw, max).text;
+        }
+        if (raw !== null) decodeDraft(k, raw, max);
+        if (seen.has(k) && seen.get(k) !== raw) {
+          fallback.set(k, value);
+          var first = !conflicts.has(k);
+          if (value) {
+            var copy = encodeDraft(k, value);
+            sessionStorage.setItem(clashPrefix + k, copy);
+            conflicts.set(k, copy);
+          }
+          if (first) toast(value ? '草稿有不同版本，請至設定的「最近復原」核對' : '其他分頁已有修改，保留本機版本');
+          return;
+        }
+        var next = value ? encodeDraft(k, value) : null;
+        if (next) localStorage.setItem(name, next);
+        else localStorage.removeItem(name);
+        seen.set(k, next);
+        return true;
+      } catch (_) {
+        toast(value === undefined ? '無法讀取本機草稿' : '本機草稿更新失敗，請保留此分頁');
+        if (value !== undefined) fallback.set(k, value);
+      }
     }
     function flush() {
       clearTimeout(timer);
@@ -877,8 +1131,12 @@
           if (value) sessionStorage.setItem(k, value);
           else sessionStorage.removeItem(k);
           fallback.delete(k);
+          try {
+            if (value) sessionStorage.setItem(tabStamp(k), String(Date.now()));
+            else sessionStorage.removeItem(tabStamp(k));
+          } catch (_) { /* 先保住草稿，時間可略 */ }
         } catch (e) { fallback.set(k, value); }
-        draftDisk.put(k, value);
+        if ((kind === 'direct' || kind === 'group') && !localDrafts()) draftDisk.put(k, value);
       });
       pending.clear();
     }
@@ -886,20 +1144,46 @@
     document.addEventListener('wos:hidden', flush);
     document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
     return {
+      flush: flush,
+      // 匯入工作送出前需立即確認進度有寫入瀏覽器，不能把記憶體副本當作存檔。
+      saveNow: function (id, text) {
+        if (!id || String(text || '').length > max) return false;
+        this.set(id, text);
+        flush();
+        return !fallback.has(key(id)) && this.get(id) === String(text || '');
+      },
       get: function (id) {
         if (!id) return '';
         var k = key(id);
         if (pending.has(k)) return pending.get(k);
+        if (conflicts.has(k)) {
+          try {
+            if (sessionStorage.getItem(clashPrefix + k) !== conflicts.get(k)) {
+              conflicts.delete(k);
+              fallback.delete(k);
+            }
+          } catch (_) { /* 儲存暫不可讀時仍保留編輯文字 */ }
+        }
         if (fallback.has(k)) return fallback.get(k);
+        var saved = durable(k);
+        if (saved !== undefined) return saved;
         var v = '';
         try { v = sessionStorage.getItem(k); } catch (e) { v = null; }
-        return (v != null ? v : draftDisk.get(k)).slice(0, max);
+        return (v != null ? v : (kind === 'direct' || kind === 'group') && !localDrafts() ? draftDisk.get(k) : '').slice(0, max);
       },
       ready: draftDisk.ready,
       set: function (id, text) {
         if (!id) return;
         var value = String(text || '').slice(0, max);
-        pending.set(key(id), value);
+        var k = key(id);
+        fallback.delete(k);
+        if (durable(k, value)) {
+          pending.delete(k);
+          try { sessionStorage.removeItem(k); sessionStorage.removeItem(tabStamp(k)); } catch (_) {}
+          return;
+        }
+        if (fallback.has(k)) { pending.delete(k); return; }
+        pending.set(k, value);
         clearTimeout(timer);
         if (!value) flush();
         else timer = setTimeout(flush, 250);
@@ -908,7 +1192,11 @@
   }
 
   window.WOS = {
+    pageFile:pageFile,
+    draftRecovery: draftRecovery,
     draftStore: draftStore,
+    draftOwner: draftOwner,
+    localDrafts: localDrafts,
     /** 開場主題風格：theme()、on()、pal()（顏色是 'r,g,b' 字串） */
     dream: DREAM,
     /** 由各畫面的 Component 建構子呼叫 */
@@ -925,6 +1213,7 @@
     host: host,
     api: api,
     toast: toast,
+    ui: { notice: bindNotice, sheet: bindSheet },
     fit: fit,
     root: function () { return findRoot(); },
     hasBack: hasBack,
