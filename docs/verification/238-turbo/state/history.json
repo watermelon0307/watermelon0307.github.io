@@ -1,0 +1,231 @@
+{
+  "baselineCommit": "75ddb17c46015f808766dbe20e92b03356dbc5ca",
+  "fixture": "state-history.e2e.mjs",
+  "testedSHA256": {
+    "index.app.js": "6b5d4f05beeb4d900329750896798a62828c6819a9a65c3e9acdd2d420d9f6fb",
+    "os/state-engine.js": "e4670e9fb9fb8d710499954ef0b9d8c7d217501a3557d406abb1f6c428b91be3",
+    "os/gallery.js": "5b44f4eb27b95a720cc83647118700dbecf872c758f6ea48c17415b026211d4d",
+    "os/gallery.css": "5c74a49d26a6763ab7eac614a499f9f01b02eb0a86bce9cb44b7f12f6ead9e22",
+    "os/gallery-archive.js": "148be066f99db9bd84f04a222304ee3a7941daa4367fd316dbc6bbd08b7f0495",
+    "os/gallery-settings.js": "0cd6389f7dd7b7d68c334b96a0b06f6a66e8f30197b3724f7c0e2d42e1fc173e",
+    "os/gallery-ui.js": "148574ab28eee9de7a7b7a74d2f73ccbd64b3af6dd59fc67e71021e5d8f584f0",
+    "os/gallery-chronicle.js": "0802f1e7897c8d0880486f8aa0236bd8ad8d45d9fc3e9659e7b7aa274cb15fc6",
+    "tools/perf-test/state-history.e2e.mjs": "71ef28c5d5547d132786d57d5e3db0d1b4a9aa49ea943cd50979d20967d440b9",
+    "index.html": "53c90bca4b8d6931a7ffbf3bb0289979419098ce34eebb2266981b04aa3e6d81",
+    "sw.js": "b5201b35acba4c4d481f0666cce3207abe8eb79c1d83c2578a15f837119a0ff2"
+  },
+  "conditions": [
+    "Isolated state-engine.js with real IndexedDB. The gallery UI was not loaded in this comparison.",
+    "Three measurements per run. Ordered and inclusive range checked after timer stopped. Legacy cursor and aborted transactions tested separately."
+  ],
+  "comparison": {
+    "before": {
+      "ms": {
+        "n": 6,
+        "p50": 151,
+        "p95": 288.9,
+        "p99": 288.9,
+        "max": 288.9
+      },
+      "callbacks": [
+        4097
+      ],
+      "maxGetAllRows": 0
+    },
+    "after": {
+      "ms": {
+        "n": 6,
+        "p50": 120.4,
+        "p95": 246.3,
+        "p99": 246.3,
+        "max": 246.3
+      },
+      "callbacks": [
+        32
+      ],
+      "maxGetAllRows": 128
+    }
+  },
+  "runs": [
+    {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 120.4,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 102.5,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 68.8,
+          "callbacks": 32,
+          "maxRows": 128
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty",
+        "legacy cursor",
+        "strict read rejects aborted second page",
+        "chart never returns a partial list",
+        "prefix isolation",
+        "latest owner",
+        "denied",
+        "failed delete retained all",
+        "confirmed delete",
+        "preserved peer",
+        "preserved role|2",
+        "preserved role|x",
+        "preserved peer events"
+      ],
+      "errors": []
+    },
+    {
+      "engine": "156.0.8078.79",
+      "baseline": true,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 143.2,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 128.8,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 151,
+          "callbacks": 4097,
+          "maxRows": 0
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty"
+      ],
+      "errors": []
+    },
+    {
+      "engine": "156.0.8078.79",
+      "baseline": true,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 182.7,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 197.9,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 288.9,
+          "callbacks": 4097,
+          "maxRows": 0
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty"
+      ],
+      "errors": []
+    },
+    {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 128.3,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 246.3,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 177.7,
+          "callbacks": 32,
+          "maxRows": 128
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty",
+        "legacy cursor",
+        "strict read rejects aborted second page",
+        "chart never returns a partial list",
+        "prefix isolation",
+        "latest owner",
+        "denied",
+        "failed delete retained all",
+        "confirmed delete",
+        "preserved peer",
+        "preserved role|2",
+        "preserved role|x",
+        "preserved peer events"
+      ],
+      "errors": []
+    }
+  ]
+}

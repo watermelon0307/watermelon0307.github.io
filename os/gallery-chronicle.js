@@ -33,11 +33,13 @@
       '<p class="ig-note">只用真的存下來的快照。拖動時間軸時，每個位置都會標示是「實際紀錄」還是「視覺插值」；兩筆紀錄之間太久沒有資料的地方標成「資料缺口」，那段畫面只是視覺上的連接，不代表當時真的發生過。</p>';
     IGX.openSheet(h, '時間軸', true);
     var from0 = Math.min(sp.from, dayStart(now) - 34 * 864e5);
-    WS.history(S.cid, from0, now + 1).then(function (hs) {
+    var owner = S.cid;
+    WS.history(owner, from0, now + 1).then(function (hs) {
+      if (owner !== S.cid) return;
       var inR = hs.filter(function (x) { return x.at >= sp.from && x.at <= sp.to; });
       IGX.chart(document.getElementById('igcr'), inR, C.key, sp.from, sp.to, maxGap(sp), DEFS[C.key].c);
       var n = document.getElementById('igcrn'); if (n) n.textContent = '這段時間有 ' + inR.length + ' 筆快照' + (inR.length ? '，最早 ' + fmt(inR[0].at) : '') + '。';
-      IGX.archive.daily(S.cid).then(function (dl) { calendar(hs, dl); });
+      IGX.archive.daily(owner).then(function (dl) { if (S.cid === owner) calendar(hs, dl); });
     });
   }
   var by = {};
@@ -102,7 +104,9 @@
   }
   function openDock() {
     var sp = span();
-    WS.history(S.cid, sp.from, sp.to).then(function (fr) {
+    var owner = S.cid;
+    WS.history(owner, sp.from, sp.to).then(function (fr) {
+      if (owner !== S.cid) return;
       if (fr.length < 2) { toast('這段期間的快照不夠（至少要兩筆）；多聊一會兒、改天再來，或換一個範圍'); return; }
       closeDock(true);
       D = { fr: fr, from: sp.from, to: sp.to, span: sp.to - sp.from, gap: maxGap(sp), pos: 1, play: false, live: S.snap, raf: 0, last: 0, lastPaint: 0 };
@@ -183,7 +187,9 @@
     var now = Date.now(), sp = span(), ds = dayStart(now);
     var from = Math.min(sp.from, ds - 2 * 864e5, now - 864e5 * 2);
     var wideFrom = v === 'ms' ? sp.from : Math.min(sp.from, ds - 3 * 864e5);
-    WS.history(S.cid, v === 'ms' ? sp.from : Math.min(wideFrom, ds - 3 * 864e5), now + 1).then(function (fr) {
+    var owner = S.cid;
+    WS.history(owner, v === 'ms' ? sp.from : Math.min(wideFrom, ds - 3 * 864e5), now + 1).then(function (fr) {
+      if (owner !== S.cid) return;
       if (fr.length < 2) { toast('快照不夠，沒辦法比較（至少要兩筆）'); return; }
       var ta, tb, la, lb;
       if (v === 'yt') { var ys = fr.filter(function (f) { return f.at >= ds - 864e5 && f.at < ds; }); var tds = fr.filter(function (f) { return f.at >= ds; }); if (!ys.length || !tds.length) { toast('昨天或今天沒有快照，請改用別的比較方式'); return; } ta = ys[ys.length - 1]; tb = tds[tds.length - 1]; la = '昨天'; lb = '今天'; }

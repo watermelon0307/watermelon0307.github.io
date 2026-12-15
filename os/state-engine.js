@@ -71,14 +71,17 @@
 
   // ---------- 讀後端訊號 ----------
   function signals(cid) {
+    if (!currentAccount()) return Promise.resolve({incomplete:true});
     var id = encodeURIComponent(cid);
     return Promise.all([
       api('/api/characters/' + id + '/state'),
       api('/api/characters/' + id + '/inner'),
       api('/api/characters/' + id + '/relationship'),
-      api('/api/characters/' + id + '/memories'),
+      api('/api/characters/' + id + '/memories?view=activity'),
       charOf(cid)
-    ]).then(function (r) { return { st: r[0], inner: r[1], rel: r[2], mem: r[3], ch: r[4] }; });
+    ]).then(function (r) {
+      return { st: r[0], inner: r[1], rel: r[2], mem: r[3], ch: r[4], incomplete: r.some(function (x) { return !x; }) };
+    });
   }
 
   var AROUSAL_BAND = { '靜': 0.2, '低': 0.25, '緩': 0.3, '平': 0.45, '中': 0.5, '動': 0.65, '高': 0.78, '激': 0.9 };
@@ -105,9 +108,10 @@
     var satedF = (st.petals || []).length ? sated / st.petals.length : 0;
     var stage = typeof rel.stage === 'number' ? rel.stage : 1;
     var days = typeof rel.days === 'number' ? rel.days : 1;
-    var mems = (mem.memories || []);
-    var memN = mems.length;
-    var fresh = mems.filter(function (m) { return now - (m.createdAt || 0) < 864e5; }).length;
+    // 舊版後端會忽略 view，仍可用原始清單推算同一組訊號。
+    var mems = mem.memories || [], activity = mem.activity;
+    var memN = activity ? activity.total : mems.length;
+    var fresh = activity ? activity.fresh : mems.filter(function (m) { return now - (m.createdAt || 0) < 864e5; }).length;
     var novelty = clamp(fresh / 5);
     var hour = new Date(now).getHours() + new Date(now).getMinutes() / 60;
     var night = hour >= 23 || hour < 6 ? 1 : hour >= 21 ? (hour - 21) / 2 : hour < 8 ? (8 - hour) / 2 : 0;
@@ -162,14 +166,12 @@
   }
 
   // ---------- 角色人格與事件（PART 13：每位角色獨立的基準值、敏感度、事件權重、變化上限、回歸速度） ----------
-  var CH_CACHE = { at: 0, list: null };
   function charOf(cid) {
-    var now = Date.now();
-    var p = CH_CACHE.list && now - CH_CACHE.at < 120000 ? Promise.resolve(CH_CACHE.list) : api('/api/characters').then(function (r) {
-      var l = (r && (r.characters || r)) || []; if (!Array.isArray(l)) l = [];
-      CH_CACHE = { at: Date.now(), list: l }; return l;
+    if (!currentAccount()) return Promise.resolve(null);
+    // 每次取該角色當下的人格，角色編輯或切換身分後不沿用舊清單。
+    return api('/api/characters/' + encodeURIComponent(cid) + '?view=persona').then(function (ch) {
+      return ch && ch.id === cid && currentAccount() ? ch : null;
     });
-    return p.then(function (l) { for (var i = 0; i < l.length; i++) if (l[i] && l[i].id === cid) return l[i]; return null; });
   }
   function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function hrand(seed, n) { var h = hash(seed + ':' + n); return ((h % 10000) / 10000) * 2 - 1; }   // −1…1，同一個種子永遠同一個值
@@ -223,7 +225,13 @@
     loss: { zh: '失落的事', d: { sadness: 12, delight: -8, vitality: -6 }, bias: { empathy: 0.5, rational: -0.4 } }
   };
   var EVKEY = function (cid) { return 'warmth.state.ev.' + cid; };
-  function evList(cid) { try { return JSON.parse(localStorage.getItem(EVKEY(cid)) || '[]') || []; } catch (e) { return []; } }
+  function evList(cid) {
+    if (!currentAccount()) return [];
+    try {
+      var rows = JSON.parse(localStorage.getItem(EVKEY(cid)) || '[]');
+      return Array.isArray(rows) ? rows : [];
+    } catch (e) { return []; }
+  }
   function evSave(cid, l) { try { localStorage.setItem(EVKEY(cid), JSON.stringify(l.slice(-60))); } catch (e) { /* 略過 */ } }
   function biasOf(kind, p) { var b = (EVENTS[kind] || {}).bias || {}, m = 1; Object.keys(b).forEach(function (k) { m += b[k] * (p[k] - 0.5) * 2; }); return Math.max(0.45, Math.min(1.8, m)); }
   // 事件影響：每件事的影響依「敏感度×人設加成」放大，再隨回歸速度指數衰減
@@ -262,6 +270,7 @@
   function mode() { try { var m = localStorage.getItem('warmth.state.mode'); return m === 'eco' || m === 'static' ? m : 'realtime'; } catch (e) { return 'realtime'; } }
   function setMode(m) { try { localStorage.setItem('warmth.state.mode', m === 'eco' || m === 'static' ? m : 'realtime'); } catch (e) { /* 略過 */ } }
   function event(cid, e) {
+    if (!currentAccount()) return Promise.resolve({ ok: false, why: '已切換帳號' });
     e = e || {};
     if (!EVENTS[e.kind]) return Promise.resolve({ ok: false, why: '不是合法的模擬事件種類' });
     var l = evList(cid), now = e.at || Date.now(), lastE = l[l.length - 1];
@@ -289,35 +298,81 @@
       try {
         var rq = indexedDB.open('warmth-state', 1);
         rq.onupgradeneeded = function () { var s = rq.result.createObjectStore('snaps', { keyPath: 'k' }); s.createIndex('cid', 'cid'); };
-        rq.onsuccess = function () { res(rq.result); };
+        rq.onsuccess = function () {
+          var d = rq.result;
+          d.onversionchange = function () { d.close(); DBP = null; };
+          d.onclose = function () { DBP = null; };
+          res(d);
+        };
         rq.onerror = function () { res(null); };
       } catch (e) { res(null); }
     });
-    return DBP;
+    var opened = DBP;
+    opened.then(function (d) { if (!d && DBP === opened) DBP = null; });
+    return opened;
   }
-  function tx(mode, fn) {
+  function currentAccount() {
+    // 舊視窗在帳號切換和桌面重新載入之間也不能再讀寫事件。
+    if (window.YWIdn?.isCurrent?.() === false) return false;
+    return W?.isCurrentProfile?.() !== false;
+  }
+  // 交易可能在 request 的 success 事件期間被取消。後續要求同步丟出的錯誤
+  // 要傳回原本的 Promise，不能當成頁面錯誤或繼續提交部分結果。
+  function transactionStep(tx, reject, work) {
+    return function () {
+      try { work(); }
+      catch (error) {
+        try { tx.abort(); } catch (_) {}
+        reject(error);
+      }
+    };
+  }
+  function readHistory(cid, from, to) {
+    if (!cid) return Promise.resolve([]);
+    from = Math.max(0, Math.ceil(from || 0));
+    to = Math.floor(to == null ? Date.now() + 1 : to);
+    if (from > to) return Promise.resolve([]);
     return db().then(function (d) {
-      if (!d) return null;
-      return new Promise(function (res) {
-        try { var t = d.transaction('snaps', mode), s = t.objectStore('snaps'), r = fn(s); t.oncomplete = function () { res(r && r.result !== undefined ? r.result : r); }; t.onerror = function () { res(null); }; }
-        catch (e) { res(null); }
+      if (!d || !currentAccount()) throw Error('快照儲存區不可用');
+      return new Promise(function (resolve, reject) {
+        var result = [], limit = 128, complete = false;
+        var lo = cid + '|' + String(from).padStart(14, '0'), hi = cid + '|' + String(to).padStart(14, '0');
+        var tx = d.transaction('snaps'), store = tx.objectStore('snaps');
+        tx.onabort = function () { reject(tx.error || Error('快照讀取中斷')); };
+        tx.oncomplete = function () {
+          if (complete && currentAccount()) resolve(result);
+          else reject(Error('快照讀取不完整'));
+        };
+        function keep(row) {
+          if (row && row.cid === cid && Array.isArray(row.v) && row.at >= from && row.at <= to) result.push(row);
+        }
+        function batch(start, open) {
+          var range = IDBKeyRange.bound(start, hi, open);
+          if (!store.getAll) {
+            var cursor = store.openCursor(range);
+            cursor.onsuccess = transactionStep(tx, reject, function () {
+              var c = cursor.result;
+              if (!c) { complete = true; return; }
+              keep(c.value);
+              c.continue();
+            });
+            return;
+          }
+          var q = store.getAll(range, limit);
+          q.onsuccess = transactionStep(tx, reject, function () {
+            var rows = q.result;
+            rows.forEach(keep);
+            if (rows.length < limit || rows[limit - 1].k === hi) { complete = true; return; }
+            batch(rows[limit - 1].k, true);
+          });
+        }
+        batch(lo, false);
       });
     });
   }
+  // 圖表可以顯示空白狀態。匯出必須完整讀取成功，否則不產出檔案。
   function history(cid, from, to) {
-    from = from || 0; to = to || Date.now() + 1;
-    return db().then(function (d) {
-      if (!d) return [];
-      return new Promise(function (res) {
-        var out = [];
-        try {
-          var rg = IDBKeyRange.bound(cid + '|' + String(from).padStart(14, '0'), cid + '|' + String(to).padStart(14, '0'));
-          var cur = d.transaction('snaps').objectStore('snaps').openCursor(rg);
-          cur.onsuccess = function () { var c = cur.result; if (c) { out.push(c.value); c.continue(); } else res(out); };
-          cur.onerror = function () { res(out); };
-        } catch (e) { res(out); }
-      });
-    });
+    return readHistory(cid, from, to).catch(function () { return []; });
   }
   function latest(cid) {
     return db().then(function (d) {
@@ -326,26 +381,110 @@
         try {
           var rg = IDBKeyRange.bound(cid + '|', cid + '|~');
           var cur = d.transaction('snaps').objectStore('snaps').openCursor(rg, 'prev');
-          cur.onsuccess = function () { res(cur.result ? cur.result.value : null); };
+          cur.onsuccess = function () {
+            var c = cur.result;
+            if (!c || !currentAccount()) { res(null); return; }
+            if (c.value.cid !== cid) { c.continue(); return; }
+            res(c.value);
+          };
           cur.onerror = function () { res(null); };
         } catch (e) { res(null); }
       });
     });
   }
   var KEEP = 90 * 864e5, GAP = 20 * 60e3, DELTA = 4;
-  function save(cid, snap, why) {
-    var rec = { k: cid + '|' + String(snap.at).padStart(14, '0'), cid: cid, at: snap.at, v: snap.values, why: why || '', sv: 2, sid: snap.snapshotId, src: snap.sourceType, ev: snap.eventRefs || [], seed: snap.generationSeed };
-    return tx('readwrite', function (s) { s.put(rec); }).then(function () {
-      // 順手清掉 90 天前的
-      return db().then(function (d) {
-        if (!d) return;
-        try {
-          var rg = IDBKeyRange.bound(cid + '|', cid + '|' + String(Date.now() - KEEP).padStart(14, '0'));
-          var cur = d.transaction('snaps', 'readwrite').objectStore('snaps').openCursor(rg);
-          cur.onsuccess = function () { var c = cur.result; if (c) { c.delete(); c.continue(); } };
-        } catch (e) { /* 略過 */ }
+  var clearing = new Set(), captures = new Set(), queued = new Map();
+  var historyCleared = 'warmth:state-history-cleared';
+  function cancelPending(cid) {
+    clearTimeout(timers[cid]); delete timers[cid];
+    var pending = queued.get(cid);
+    if (pending) { pending.abort(); queued.delete(cid); }
+    captures.forEach(function (t) {
+      if (t.cid !== cid) return;
+      t.cancelled = true;
+      // 另一個同源視窗可能在清除交易執行時排入儲存交易。
+      if (t.tx) try { t.tx.abort(); } catch (_) {}
+    });
+  }
+  // 聊天與美術館各自載入引擎。交給橋接層在視窗卸載時解除訂閱。
+  if (W && W.listenHost) W.listenHost(historyCleared, function (e) {
+    var data = e.detail;
+    if (data && data.cid && currentAccount() && data.scope === (window.YWIdn?.scope || '')) cancelPending(data.cid);
+  });
+  function clearHistory(cid, confirmed) {
+    if (!cid || typeof confirmed !== 'function' || clearing.has(cid) || !currentAccount() || !confirmed()) {
+      return Promise.reject(Error('請再次確認要清除的角色'));
+    }
+    clearing.add(cid);
+    return db().then(function (d) {
+      if (!d || !currentAccount() || !confirmed()) throw Error('無法確認要清除的角色');
+      var batch = 128;
+      return new Promise(function (resolve, reject) {
+        var tx = d.transaction('snaps', 'readwrite'), store = tx.objectStore('snaps'), complete = false;
+        tx.onabort = function () { reject(tx.error || Error('快照清除失敗')); };
+        tx.oncomplete = function () {
+          if (!complete) { reject(Error('未能完成清除')); return; }
+          // 必須等交易完成才清除本角色的事件。發生錯誤時保留原始資料。
+          cancelPending(cid);
+          if (currentAccount()) {
+            try {
+              window.top.dispatchEvent(new CustomEvent(historyCleared, {detail:{cid:cid, scope:window.YWIdn?.scope || ''}}));
+            } catch (_) {}
+          }
+          var removed = true;
+          try { localStorage.removeItem(EVKEY(cid)); } catch (e) { removed = false; }
+          resolve({ eventsRemoved: removed });
+        };
+        // 用 cid 索引逐批取主鍵，編號包含分隔符號時也不會刪到相鄰角色。
+        var index = store.index('cid');
+        if (index.getAllKeys) {
+          function next() {
+            var q = index.getAllKeys(IDBKeyRange.only(cid), batch);
+            q.onsuccess = transactionStep(tx, reject, function () {
+              q.result.forEach(function (k) { store.delete(k); });
+              if (q.result.length === batch) next();
+              else complete = true;
+            });
+          }
+          next();
+        } else {
+          var cursor = index.openCursor(IDBKeyRange.only(cid));
+          cursor.onsuccess = transactionStep(tx, reject, function () {
+            var c = cursor.result;
+            if (c) { c.delete(); c.continue(); }
+            else complete = true;
+          });
+        }
       });
-    }).then(function () { return rec; });
+    }).finally(function () { clearing.delete(cid); });
+  }
+  function save(cid, snap, why, ticket) {
+    var rec = { k: cid + '|' + String(snap.at).padStart(14, '0'), cid: cid, at: snap.at, v: snap.values, why: why || '', sv: 2, sid: snap.snapshotId, src: snap.sourceType, ev: snap.eventRefs || [], seed: snap.generationSeed };
+    return db().then(function (d) {
+      if (!d || !currentAccount() || clearing.has(cid) || ticket.cancelled) return false;
+      return new Promise(function (resolve) {
+        try {
+          var t = ticket.tx = d.transaction('snaps', 'readwrite');
+          t.onabort = function () { resolve(false); };
+          t.oncomplete = function () {
+            resolve(true);
+            // 清理是獨立交易，沿用 90 日期限。只移除這位角色的舊快照。
+            try {
+              var rg = IDBKeyRange.bound(cid + '|', cid + '|' + String(Date.now() - KEEP).padStart(14, '0'));
+              var cursor = d.transaction('snaps', 'readwrite').objectStore('snaps').openCursor(rg);
+              cursor.onsuccess = function () {
+                var c = cursor.result;
+                if (c) { if (c.value.cid === cid) c.delete(); c.continue(); }
+              };
+            } catch (e) { /* 下次儲存再清理 */ }
+          };
+          t.objectStore('snaps').put(rec);
+        } catch (e) {
+          if (t) { t.oncomplete = null; try { t.abort(); } catch (_) {} }
+          resolve(false);
+        }
+      });
+    });
   }
 
   function stamp(cid, snap, hasEv) {
@@ -353,15 +492,27 @@
     snap.sourceType = hasEv ? 'derived+events' : 'derived'; snap.generationSeed = hash(cid + ':seed') % 100000 + 1; snap.eventReferences = snap.eventRefs || [];
     return snap;
   }
-  function computeWith(cid, last) {
-    return signals(cid).then(function (sig) { return stamp(cid, shape(cid, derive(sig), sig.ch, last, Date.now()), true); }).then(function (s) { s.sourceType = s.eventRefs && s.eventRefs.length ? 'derived+events' : 'derived'; return s; });
+  function computeWith(cid, last, reading) {
+    return (reading || signals(cid)).then(function (sig) {
+      var s = stamp(cid, shape(cid, derive(sig), sig.ch, last, Date.now()), true);
+      s.sourceType = s.eventRefs && s.eventRefs.length ? 'derived+events' : 'derived';
+      if (sig.incomplete || !currentAccount()) s.incomplete = true;
+      return s;
+    });
   }
-  function compute(cid) { return latest(cid).then(function (last) { return computeWith(cid, last); }); }
+  function compute(cid) {
+    var historyRead = latest(cid), reading = signals(cid);
+    return historyRead.then(function (last) { return computeWith(cid, last, reading); });
+  }
   function capture(cid, why) {
-    return latest(cid).then(function (last) {
+    var ticket = {cid: cid, cancelled: clearing.has(cid)};
+    captures.add(ticket);
+    // 兩次讀取沒有相依性。靜態模式先找舊快照，命中時不請求新訊號。
+    var historyRead = latest(cid), frozen = mode() === 'static', reading = frozen ? null : signals(cid);
+    return historyRead.then(function (last) {
       // 靜態模式：不更新，保留最後有效快照
-      if (mode() === 'static' && last) return Object.assign(stamp(cid, { at: last.at, values: last.v.slice(), sources: DEFS.map(function () { return ['靜態模式：保留最後有效快照']; }), eventRefs: last.ev || [] }, false), { saved: false, frozen: true, dir: last.v.map(function () { return 'flat'; }), mood: '', moodEmoji: '', lines: [], doing: null, enabled: true, generationSeed: last.seed || hash(cid + ':seed') % 100000 + 1 });
-      return computeWith(cid, last).then(function (snap) { return [snap, last]; });
+      if (frozen && last) return Object.assign(stamp(cid, { at: last.at, values: last.v.slice(), sources: DEFS.map(function () { return ['靜態模式：保留最後有效快照']; }), eventRefs: last.ev || [] }, false), { saved: false, frozen: true, dir: last.v.map(function () { return 'flat'; }), mood: '', moodEmoji: '', lines: [], doing: null, enabled: true, generationSeed: last.seed || hash(cid + ':seed') % 100000 + 1 });
+      return computeWith(cid, last, reading).then(function (snap) { return [snap, last]; });
     }).then(function (r) {
       if (!Array.isArray(r)) return r;
       var snap = r[0], last = r[1];
@@ -371,27 +522,58 @@
       } else snap.dir = snap.values.map(function () { return 'flat'; });
       var eco = mode() === 'eco', gap = eco ? 3 * GAP : GAP, delta = eco ? DELTA * 2 : DELTA;
       var changed = !last || snap.at - last.at > gap || snap.values.some(function (v, i) { return Math.abs(v - (last.v[i] || 0)) >= delta; });
-      if (!changed) { snap.saved = false; return snap; }
-      return save(cid, snap, why).then(function () { snap.saved = true; return snap; });
-    });
+      if (!changed || snap.incomplete || ticket.cancelled || clearing.has(cid) || !currentAccount()) { snap.saved = false; return snap; }
+      return save(cid, snap, why, ticket).then(function (saved) {
+        snap.saved = saved;
+        if (!saved && !ticket.cancelled && !clearing.has(cid)) {
+          snap.saveFailed = true;
+          if (currentAccount() && W && W.toast) W.toast('角色狀態快照未能儲存，請檢查可用空間後重試');
+        }
+        return snap;
+      });
+    }).finally(function () { captures.delete(ticket); });
   }
 
-  var timers = {};
+  var timers = Object.create(null);
   function watch(Wb) {
     if (!Wb || !Wb.on || watch.on) return;
     watch.on = true;
+    var tasks = window.WarmthTasks;
+    try { if (!tasks) tasks = window.top.WarmthTasks; } catch (e) {}
+    function stopWatching() {
+      Object.keys(timers).forEach(cancelPending);
+      queued.forEach(function (_, cid) { cancelPending(cid); });
+      if (tasks) tasks.cancelOwner(timers);
+    }
+    window.addEventListener('pagehide', stopWatching);
+    window.addEventListener('wos:discard', stopWatching);
     Wb.on(function (ev) {
       if (!ev || ev.type !== 'message' || !ev.message) return;
       var who = ev.message.sender;
       if (!who || who === 'user' || who === 'system') return;
       clearTimeout(timers[who]);
-      timers[who] = setTimeout(function () { event(who, { kind: 'chat', text: '聊天' }).catch(function () {}); }, 8000);
+      timers[who] = setTimeout(function () {
+        delete timers[who];
+        if (!currentAccount()) return;
+        // 事件時間不受排隊影響。快照整理交由共用排程，讓目前的聊天和通話先執行。
+        event(who, { kind: 'chat', text: '聊天', capture: false }).then(function () {
+          function collect(signal) {
+            if (currentAccount() && !(signal && signal.aborted)) return capture(who, '聊天');
+          }
+          if (!tasks) return collect();
+          if (queued.has(who)) return;
+          var job = new AbortController();
+          queued.set(who, job);
+          return tasks.run(collect, {owner: timers, key: who, tag: 'state', priority: 4, signal: job.signal})
+            .finally(function () { if (queued.get(who) === job) queued.delete(who); });
+        }).catch(function () {});
+      }, 8000);
     });
   }
 
   window.WarmthState = {
     DEFS: DEFS, GROUPS: GROUPS, BY: BY, NOTICE: NOTICE,
-    compute: compute, capture: capture, derive: derive, history: history, latest: latest, watch: watch,
+    compute: compute, capture: capture, derive: derive, history: history, readHistory: readHistory, clearHistory: clearHistory, latest: latest, watch: watch,
     event: event, events: events, EVENTS: EVENTS, profile: profile, explain: explain, mode: mode, setMode: setMode, hash: hash,
     band: function (v) { return v < 20 ? '很低' : v < 40 ? '偏低' : v < 60 ? '中等' : v < 80 ? '偏高' : '很高'; }
   };

@@ -1,0 +1,92 @@
+{
+  "baselineCommit": "75ddb17c46015f808766dbe20e92b03356dbc5ca",
+  "fixture": "state-watch.e2e.mjs",
+  "testedSHA256": {
+    "index.app.js": "6b5d4f05beeb4d900329750896798a62828c6819a9a65c3e9acdd2d420d9f6fb",
+    "os/state-engine.js": "e4670e9fb9fb8d710499954ef0b9d8c7d217501a3557d406abb1f6c428b91be3",
+    "os/gallery.js": "5b44f4eb27b95a720cc83647118700dbecf872c758f6ea48c17415b026211d4d",
+    "os/gallery.css": "5c74a49d26a6763ab7eac614a499f9f01b02eb0a86bce9cb44b7f12f6ead9e22",
+    "os/gallery-archive.js": "148be066f99db9bd84f04a222304ee3a7941daa4367fd316dbc6bbd08b7f0495",
+    "os/gallery-settings.js": "0cd6389f7dd7b7d68c334b96a0b06f6a66e8f30197b3724f7c0e2d42e1fc173e",
+    "os/gallery-ui.js": "148574ab28eee9de7a7b7a74d2f73ccbd64b3af6dd59fc67e71021e5d8f584f0",
+    "os/gallery-chronicle.js": "0802f1e7897c8d0880486f8aa0236bd8ad8d45d9fc3e9659e7b7aa274cb15fc6",
+    "tools/perf-test/state-watch.e2e.mjs": "9548ec5645f5491877a6f73f9961b152c7914f02f16da49ee86013510bb66688",
+    "index.html": "53c90bca4b8d6931a7ffbf3bb0289979419098ce34eebb2266981b04aa3e6d81",
+    "sw.js": "b5201b35acba4c4d481f0666cce3207abe8eb79c1d83c2578a15f837119a0ff2"
+  },
+  "conditions": [
+    "Two state engines, in the same origin and tab. A real 8 second debounce and foreground hold. Queue counts include unrelated background tasks.",
+    "Four messages for actor A, one for B, one user and one system. Confirm clearing B from another frame before releasing the hold."
+  ],
+  "intermediateBeforeCancellationFix": [
+    "{",
+    "  queued: {",
+    "    afterMs: 8021,",
+    "    eventCount: 1,",
+    "    userEvents: 0,",
+    "    systemEvents: 0,",
+    "    reads: 0,",
+    "    waiting: 4,",
+    "    cancelRemoved: true,",
+    "    cancelEvents: 0,",
+    "    remaining: 4",
+    "  },",
+    "  confirmed: {",
+    "    afterMs: 8117,",
+    "    reads: 10,",
+    "    history: 1,",
+    "    events: 1,",
+    "    reason: '聊天',",
+    "    cancelledHistory: 1",
+    "  }",
+    "}"
+  ],
+  "runs": [
+    {
+      "engine": "156.0.8078.79",
+      "queued": {
+        "afterMs": 8052,
+        "eventCount": 1,
+        "userEvents": 0,
+        "systemEvents": 0,
+        "reads": 0,
+        "waiting": 3,
+        "cancelRemoved": true,
+        "cancelEvents": 0,
+        "remaining": 2
+      },
+      "confirmed": {
+        "afterMs": 8234,
+        "reads": 5,
+        "history": 1,
+        "events": 1,
+        "reason": "聊天",
+        "cancelledHistory": 0
+      },
+      "errors": []
+    },
+    {
+      "engine": "156.0.8078.79",
+      "queued": {
+        "afterMs": 8062,
+        "eventCount": 1,
+        "userEvents": 0,
+        "systemEvents": 0,
+        "reads": 0,
+        "waiting": 4,
+        "cancelRemoved": true,
+        "cancelEvents": 0,
+        "remaining": 3
+      },
+      "confirmed": {
+        "afterMs": 8429,
+        "reads": 5,
+        "history": 1,
+        "events": 1,
+        "reason": "聊天",
+        "cancelledHistory": 0
+      },
+      "errors": []
+    }
+  ]
+}

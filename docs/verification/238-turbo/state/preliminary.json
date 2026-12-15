@@ -1,0 +1,5083 @@
+{
+  "note": "Exploratory runs on intermediate builds. See signals.json and history.json for the final compared builds. Do not pool these datasets.",
+  "signals": [
+    {
+      "stage": "before history batching",
+      "summary": {
+        "before": {
+          "first": {
+            "chars": [
+              1881377
+            ],
+            "ms": {
+              "n": 4,
+              "p50": 845.6,
+              "p95": 2024.7,
+              "p99": 2024.7,
+              "max": 2024.7
+            }
+          },
+          "repeat": {
+            "chars": [
+              782099
+            ],
+            "ms": {
+              "n": 12,
+              "p50": 263.9,
+              "p95": 1340,
+              "p99": 1340,
+              "max": 1340
+            }
+          }
+        },
+        "after": {
+          "first": {
+            "chars": [
+              2356
+            ],
+            "ms": {
+              "n": 4,
+              "p50": 748.5,
+              "p95": 2533,
+              "p99": 2533,
+              "max": 2533
+            }
+          },
+          "repeat": {
+            "chars": [
+              2356
+            ],
+            "ms": {
+              "n": 12,
+              "p50": 76.4,
+              "p95": 1466.4,
+              "p99": 1466.4,
+              "max": 1466.4
+            }
+          }
+        }
+      },
+      "runs": [
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 2024.7,
+              "latest": {
+                "openMs": 1596.1,
+                "readyMs": 1632.6
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 1638.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 370.8
+                },
+                {
+                  "kind": "state",
+                  "offset": 1632.8,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 377.6
+                },
+                {
+                  "kind": "memories",
+                  "offset": 1640.6,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 375.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 1827.5,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 194
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1637.5,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 384.3
+                }
+              ]
+            },
+            {
+              "ms": 500,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 128.5
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 136.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 360.6
+                },
+                {
+                  "kind": "state",
+                  "offset": 128.9,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 367.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 136.9,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 362.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 135.3,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 364.2
+                }
+              ]
+            },
+            {
+              "ms": 373.1,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 129.1
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 143.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 223.6
+                },
+                {
+                  "kind": "state",
+                  "offset": 129.3,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 237.6
+                },
+                {
+                  "kind": "memories",
+                  "offset": 148.1,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 223.8
+                },
+                {
+                  "kind": "inner",
+                  "offset": 137,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 235
+                }
+              ]
+            },
+            {
+              "ms": 263.9,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 129.5
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 133.6,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 125.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 129.6,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 130
+                },
+                {
+                  "kind": "memories",
+                  "offset": 134.9,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 128.4
+                },
+                {
+                  "kind": "inner",
+                  "offset": 131.2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 132.3
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 2533,
+              "latest": {
+                "openMs": 2323.3,
+                "readyMs": 2529
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 62.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 112.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 1.5,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 173.6
+                },
+                {
+                  "kind": "memories",
+                  "offset": 67.9,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 107.8
+                },
+                {
+                  "kind": "profile",
+                  "offset": 71,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 104.8
+                },
+                {
+                  "kind": "inner",
+                  "offset": 30.9,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 144.9
+                }
+              ]
+            },
+            {
+              "ms": 184,
+              "latest": {
+                "openMs": 9.5,
+                "readyMs": 183.5
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 5.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 93.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 98.5
+                },
+                {
+                  "kind": "memories",
+                  "offset": 6.2,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 92.3
+                },
+                {
+                  "kind": "profile",
+                  "offset": 8.6,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 89.9
+                },
+                {
+                  "kind": "inner",
+                  "offset": 3.5,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 95
+                }
+              ]
+            },
+            {
+              "ms": 187.5,
+              "latest": {
+                "openMs": 11,
+                "readyMs": 186.9
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 7.5,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 88.4
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 95.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 8.5,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 87.5
+                },
+                {
+                  "kind": "profile",
+                  "offset": 10.6,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 85.4
+                },
+                {
+                  "kind": "inner",
+                  "offset": 5.1,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 90.9
+                }
+              ]
+            },
+            {
+              "ms": 97.3,
+              "latest": {
+                "openMs": 8.8,
+                "readyMs": 96.7
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 5.5,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 37.4
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 42.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 6.3,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 36.6
+                },
+                {
+                  "kind": "profile",
+                  "offset": 8.4,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 34.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 3.6,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 39.5
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 426.5,
+              "latest": {
+                "openMs": 355.3,
+                "readyMs": 418.6
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 32.6,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 58.4
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.6,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 90.5
+                },
+                {
+                  "kind": "memories",
+                  "offset": 36.9,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 54.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 39.6,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 51.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 19.5,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 71.7
+                }
+              ]
+            },
+            {
+              "ms": 26.2,
+              "latest": {
+                "openMs": 7.4,
+                "readyMs": 24.9
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 4.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 18.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 23.2
+                },
+                {
+                  "kind": "memories",
+                  "offset": 5.6,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 17.7
+                },
+                {
+                  "kind": "profile",
+                  "offset": 6.8,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 16.7
+                },
+                {
+                  "kind": "inner",
+                  "offset": 3.8,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 19.8
+                }
+              ]
+            },
+            {
+              "ms": 76.4,
+              "latest": {
+                "openMs": 6.4,
+                "readyMs": 76
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 4.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 64.9
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 69.1
+                },
+                {
+                  "kind": "memories",
+                  "offset": 5,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 64.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 6,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 63.2
+                },
+                {
+                  "kind": "inner",
+                  "offset": 2.7,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 66.5
+                }
+              ]
+            },
+            {
+              "ms": 47.6,
+              "latest": {
+                "openMs": 4.8,
+                "readyMs": 47
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 3.1,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 26.9
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 30
+                },
+                {
+                  "kind": "memories",
+                  "offset": 3.7,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 26.3
+                },
+                {
+                  "kind": "profile",
+                  "offset": 4.7,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 25.3
+                },
+                {
+                  "kind": "inner",
+                  "offset": 2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 28.1
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 1726.4,
+              "latest": {
+                "openMs": 362.9,
+                "readyMs": 1421.4
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 1428.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 278.8
+                },
+                {
+                  "kind": "state",
+                  "offset": 1422.1,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 285.8
+                },
+                {
+                  "kind": "memories",
+                  "offset": 1432.2,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 278.6
+                },
+                {
+                  "kind": "profile",
+                  "offset": 1575.3,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 148.8
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1427.8,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 296.4
+                }
+              ]
+            },
+            {
+              "ms": 251.1,
+              "latest": {
+                "openMs": 0.3,
+                "readyMs": 31.4
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 41,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 204.2
+                },
+                {
+                  "kind": "state",
+                  "offset": 31.6,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 213.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 42,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 208.4
+                },
+                {
+                  "kind": "inner",
+                  "offset": 36,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 214.5
+                }
+              ]
+            },
+            {
+              "ms": 721.8,
+              "latest": {
+                "openMs": 0.4,
+                "readyMs": 373.5
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 377.5,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 340.5
+                },
+                {
+                  "kind": "state",
+                  "offset": 373.7,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 344.4
+                },
+                {
+                  "kind": "memories",
+                  "offset": 378.8,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 342.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 376.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 345
+                }
+              ]
+            },
+            {
+              "ms": 157.2,
+              "latest": {
+                "openMs": 0.2,
+                "readyMs": 28.9
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 32.4,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 121.8
+                },
+                {
+                  "kind": "state",
+                  "offset": 29,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 125.2
+                },
+                {
+                  "kind": "memories",
+                  "offset": 33,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 123.7
+                },
+                {
+                  "kind": "inner",
+                  "offset": 31.1,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 125.8
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 845.6,
+              "latest": {
+                "openMs": 364.9,
+                "readyMs": 581
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 597.6,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 236.6
+                },
+                {
+                  "kind": "state",
+                  "offset": 581.4,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 253
+                },
+                {
+                  "kind": "memories",
+                  "offset": 599.4,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 239
+                },
+                {
+                  "kind": "profile",
+                  "offset": 743,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 100.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 593.6,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 250.2
+                }
+              ]
+            },
+            {
+              "ms": 1340,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 1050.8
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 1063.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 273.6
+                },
+                {
+                  "kind": "state",
+                  "offset": 1050.9,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 286.6
+                },
+                {
+                  "kind": "memories",
+                  "offset": 1064.5,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 274.7
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1061.5,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 277.9
+                }
+              ]
+            },
+            {
+              "ms": 340.7,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 65.1
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 70.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 267.4
+                },
+                {
+                  "kind": "state",
+                  "offset": 65.1,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 272.6
+                },
+                {
+                  "kind": "memories",
+                  "offset": 73.5,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 266.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 68.3,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 271.9
+                }
+              ]
+            },
+            {
+              "ms": 371.1,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 162
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 166.5,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 201.7
+                },
+                {
+                  "kind": "state",
+                  "offset": 162,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 206.3
+                },
+                {
+                  "kind": "memories",
+                  "offset": 167.4,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 203.1
+                },
+                {
+                  "kind": "inner",
+                  "offset": 165.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 205.2
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 810.5,
+              "latest": {
+                "openMs": 780,
+                "readyMs": 808.4
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 28.6,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 423.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.2,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 451.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 31.7,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 420.4
+                },
+                {
+                  "kind": "profile",
+                  "offset": 34.5,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 417.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 17.3,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 434.9
+                }
+              ]
+            },
+            {
+              "ms": 111.7,
+              "latest": {
+                "openMs": 7.9,
+                "readyMs": 111
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 5.6,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 105.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 110.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 6.4,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 104.6
+                },
+                {
+                  "kind": "profile",
+                  "offset": 7.6,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 103.4
+                },
+                {
+                  "kind": "inner",
+                  "offset": 2.9,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 108.1
+                }
+              ]
+            },
+            {
+              "ms": 66.7,
+              "latest": {
+                "openMs": 7.9,
+                "readyMs": 65.8
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 3.4,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 62.2
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 65.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 4.7,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 61
+                },
+                {
+                  "kind": "profile",
+                  "offset": 6.7,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 59
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1.9,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 63.8
+                }
+              ]
+            },
+            {
+              "ms": 46.8,
+              "latest": {
+                "openMs": 8.1,
+                "readyMs": 46.2
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 6.3,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 39.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 46
+                },
+                {
+                  "kind": "memories",
+                  "offset": 6.9,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 39.1
+                },
+                {
+                  "kind": "profile",
+                  "offset": 7.9,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 38.1
+                },
+                {
+                  "kind": "inner",
+                  "offset": 5,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 41
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 748.5,
+              "latest": {
+                "openMs": 715.6,
+                "readyMs": 742
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 27.3,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 364.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.3,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 391.2
+                },
+                {
+                  "kind": "memories",
+                  "offset": 30.4,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 361.1
+                },
+                {
+                  "kind": "profile",
+                  "offset": 32.6,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 358.9
+                },
+                {
+                  "kind": "inner",
+                  "offset": 15.6,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 376
+                }
+              ]
+            },
+            {
+              "ms": 228.5,
+              "latest": {
+                "openMs": 11.6,
+                "readyMs": 227.4
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 6.3,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 220.6
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 226.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 7.2,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 219.8
+                },
+                {
+                  "kind": "profile",
+                  "offset": 11.1,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 215.9
+                },
+                {
+                  "kind": "inner",
+                  "offset": 3.2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 224.1
+                }
+              ]
+            },
+            {
+              "ms": 1466.4,
+              "latest": {
+                "openMs": 13.4,
+                "readyMs": 1465.2
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 1455.9
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 1464.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 9.6,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 1455.3
+                },
+                {
+                  "kind": "profile",
+                  "offset": 12.3,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 1452.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 6.7,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 1458.3
+                }
+              ]
+            },
+            {
+              "ms": 58.1,
+              "latest": {
+                "openMs": 7.8,
+                "readyMs": 57.7
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 4,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 53
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 57.2
+                },
+                {
+                  "kind": "memories",
+                  "offset": 4.5,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 52.8
+                },
+                {
+                  "kind": "profile",
+                  "offset": 6.9,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 50.4
+                },
+                {
+                  "kind": "inner",
+                  "offset": 2.6,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 54.8
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 691.7,
+              "latest": {
+                "openMs": 415.9,
+                "readyMs": 473.5
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 480,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 204.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 473.8,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 210.6
+                },
+                {
+                  "kind": "memories",
+                  "offset": 481.6,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 204.7
+                },
+                {
+                  "kind": "profile",
+                  "offset": 603.8,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 85.8
+                },
+                {
+                  "kind": "inner",
+                  "offset": 478.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 211.4
+                }
+              ]
+            },
+            {
+              "ms": 259.6,
+              "latest": {
+                "openMs": 0.4,
+                "readyMs": 51.4
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 54.5,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 202.4
+                },
+                {
+                  "kind": "state",
+                  "offset": 51.5,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 205.5
+                },
+                {
+                  "kind": "memories",
+                  "offset": 55.3,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 203.8
+                },
+                {
+                  "kind": "inner",
+                  "offset": 53.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 205.8
+                }
+              ]
+            },
+            {
+              "ms": 200,
+              "latest": {
+                "openMs": 0.2,
+                "readyMs": 56.9
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 60.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 136.8
+                },
+                {
+                  "kind": "state",
+                  "offset": 56.9,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 140.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 61.5,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 138.2
+                },
+                {
+                  "kind": "inner",
+                  "offset": 59.2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 140.5
+                }
+              ]
+            },
+            {
+              "ms": 219.9,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 55.1
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 57.8,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 159.6
+                },
+                {
+                  "kind": "state",
+                  "offset": 55.2,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 162.2
+                },
+                {
+                  "kind": "memories",
+                  "offset": 58.3,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 161.1
+                },
+                {
+                  "kind": "inner",
+                  "offset": 56.9,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 162.6
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        }
+      ]
+    },
+    {
+      "stage": "before cross-frame cancellation",
+      "summary": {
+        "before": {
+          "first": {
+            "chars": [
+              1881377
+            ],
+            "ms": {
+              "n": 4,
+              "p50": 1150.9,
+              "p95": 2521.8,
+              "p99": 2521.8,
+              "max": 2521.8
+            }
+          },
+          "repeat": {
+            "chars": [
+              782099
+            ],
+            "ms": {
+              "n": 12,
+              "p50": 367.3,
+              "p95": 1495.5,
+              "p99": 1495.5,
+              "max": 1495.5
+            }
+          }
+        },
+        "after": {
+          "first": {
+            "chars": [
+              2356
+            ],
+            "ms": {
+              "n": 4,
+              "p50": 641,
+              "p95": 995.4,
+              "p99": 995.4,
+              "max": 995.4
+            }
+          },
+          "repeat": {
+            "chars": [
+              2356
+            ],
+            "ms": {
+              "n": 12,
+              "p50": 74.3,
+              "p95": 3061.7,
+              "p99": 3061.7,
+              "max": 3061.7
+            }
+          }
+        }
+      },
+      "runs": [
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 2521.8,
+              "latest": {
+                "openMs": 529.1,
+                "readyMs": 2033.2
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 2044.4,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 460.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 2035.9,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 468.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 2047.2,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 459.9
+                },
+                {
+                  "kind": "profile",
+                  "offset": 2250.2,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 265.1
+                },
+                {
+                  "kind": "inner",
+                  "offset": 2042,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 473.6
+                }
+              ]
+            },
+            {
+              "ms": 367.3,
+              "latest": {
+                "openMs": 0.2,
+                "readyMs": 54.9
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 58.3,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 299.8
+                },
+                {
+                  "kind": "state",
+                  "offset": 55.2,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 303
+                },
+                {
+                  "kind": "memories",
+                  "offset": 58.8,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 307.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 57.5,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 309
+                }
+              ]
+            },
+            {
+              "ms": 385.8,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 231.3
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 234.4,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 148.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 231.4,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 151.4
+                },
+                {
+                  "kind": "memories",
+                  "offset": 235.6,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 149.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 233.2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 152.1
+                }
+              ]
+            },
+            {
+              "ms": 184.1,
+              "latest": {
+                "openMs": 0.7,
+                "readyMs": 41.3
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 44.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 135.5
+                },
+                {
+                  "kind": "state",
+                  "offset": 41.3,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 139.1
+                },
+                {
+                  "kind": "memories",
+                  "offset": 45.3,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 138.2
+                },
+                {
+                  "kind": "inner",
+                  "offset": 43.5,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 140.2
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 880.5,
+              "latest": {
+                "openMs": 849.9,
+                "readyMs": 877.6
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 40.6,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 446.4
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.6,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 486.5
+                },
+                {
+                  "kind": "memories",
+                  "offset": 46.2,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 441
+                },
+                {
+                  "kind": "profile",
+                  "offset": 50.2,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 437
+                },
+                {
+                  "kind": "inner",
+                  "offset": 18.2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 469.1
+                }
+              ]
+            },
+            {
+              "ms": 177.6,
+              "latest": {
+                "openMs": 8.5,
+                "readyMs": 175.7
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 5.3,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 169.2
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 174.5
+                },
+                {
+                  "kind": "memories",
+                  "offset": 6.5,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 168.1
+                },
+                {
+                  "kind": "profile",
+                  "offset": 8.1,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 166.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 3.7,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 171.2
+                }
+              ]
+            },
+            {
+              "ms": 1590.2,
+              "latest": {
+                "openMs": 11.8,
+                "readyMs": 1589.8
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 8,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 1581
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 1589
+                },
+                {
+                  "kind": "memories",
+                  "offset": 8.8,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 1580.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 11.1,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 1577.9
+                },
+                {
+                  "kind": "inner",
+                  "offset": 4.6,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 1584.4
+                }
+              ]
+            },
+            {
+              "ms": 49.7,
+              "latest": {
+                "openMs": 5.3,
+                "readyMs": 49.2
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 2.7,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 43
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 46.5
+                },
+                {
+                  "kind": "memories",
+                  "offset": 3.5,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 43.4
+                },
+                {
+                  "kind": "profile",
+                  "offset": 5,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 42.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1.8,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 47.1
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 641,
+              "latest": {
+                "openMs": 431.6,
+                "readyMs": 638
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 30.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 42.4
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.3,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 72.4
+                },
+                {
+                  "kind": "memories",
+                  "offset": 32.8,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 39.9
+                },
+                {
+                  "kind": "profile",
+                  "offset": 35.1,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 37.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 17.1,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 55.7
+                }
+              ]
+            },
+            {
+              "ms": 59.6,
+              "latest": {
+                "openMs": 8.9,
+                "readyMs": 58.5
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 5.7,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 53.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.1,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 58.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 7.1,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 51.9
+                },
+                {
+                  "kind": "profile",
+                  "offset": 8.6,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 50.4
+                },
+                {
+                  "kind": "inner",
+                  "offset": 3.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 55.7
+                }
+              ]
+            },
+            {
+              "ms": 74.3,
+              "latest": {
+                "openMs": 9.4,
+                "readyMs": 74
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 5.8,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 50.5
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 56.4
+                },
+                {
+                  "kind": "memories",
+                  "offset": 6.9,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 49.5
+                },
+                {
+                  "kind": "profile",
+                  "offset": 9.2,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 47.3
+                },
+                {
+                  "kind": "inner",
+                  "offset": 3.2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 53.3
+                }
+              ]
+            },
+            {
+              "ms": 33.3,
+              "latest": {
+                "openMs": 6.1,
+                "readyMs": 32.8
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 3.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 29.5
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 32.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 4,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 28.7
+                },
+                {
+                  "kind": "profile",
+                  "offset": 5.7,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 27
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1.9,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 30.8
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 2311.4,
+              "latest": {
+                "openMs": 444.9,
+                "readyMs": 1895.7
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 1905.3,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 388.7
+                },
+                {
+                  "kind": "state",
+                  "offset": 1896.1,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 398
+                },
+                {
+                  "kind": "memories",
+                  "offset": 1907.5,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 390.5
+                },
+                {
+                  "kind": "profile",
+                  "offset": 2075.2,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 232.4
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1903.1,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 405.1
+                }
+              ]
+            },
+            {
+              "ms": 269.7,
+              "latest": {
+                "openMs": 0.2,
+                "readyMs": 67
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 71.7,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 195.5
+                },
+                {
+                  "kind": "state",
+                  "offset": 67.1,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 200.1
+                },
+                {
+                  "kind": "memories",
+                  "offset": 72.3,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 197
+                },
+                {
+                  "kind": "inner",
+                  "offset": 70.1,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 199.3
+                }
+              ]
+            },
+            {
+              "ms": 567.8,
+              "latest": {
+                "openMs": 0.2,
+                "readyMs": 354.8
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 364.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 198.6
+                },
+                {
+                  "kind": "state",
+                  "offset": 355,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 208.5
+                },
+                {
+                  "kind": "memories",
+                  "offset": 365.9,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 200.9
+                },
+                {
+                  "kind": "inner",
+                  "offset": 363.6,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 203.3
+                }
+              ]
+            },
+            {
+              "ms": 365.5,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 82.4
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 86.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 276.2
+                },
+                {
+                  "kind": "state",
+                  "offset": 82.4,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 280.8
+                },
+                {
+                  "kind": "memories",
+                  "offset": 87.4,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 277.7
+                },
+                {
+                  "kind": "inner",
+                  "offset": 84.9,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 280.2
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 1150.9,
+              "latest": {
+                "openMs": 622.9,
+                "readyMs": 671.8
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 694.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 437.4
+                },
+                {
+                  "kind": "state",
+                  "offset": 676.7,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 455.8
+                },
+                {
+                  "kind": "memories",
+                  "offset": 696.7,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 437.9
+                },
+                {
+                  "kind": "profile",
+                  "offset": 886.3,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 260.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 687.8,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 460.6
+                }
+              ]
+            },
+            {
+              "ms": 1242.8,
+              "latest": {
+                "openMs": 0.6,
+                "readyMs": 1100.3
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 1107.1,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 129.8
+                },
+                {
+                  "kind": "state",
+                  "offset": 1100.4,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 136.6
+                },
+                {
+                  "kind": "memories",
+                  "offset": 1107.8,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 133.9
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1104,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 137.7
+                }
+              ]
+            },
+            {
+              "ms": 343.9,
+              "latest": {
+                "openMs": 0.3,
+                "readyMs": 30.3
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 34.7,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 306.6
+                },
+                {
+                  "kind": "state",
+                  "offset": 30.5,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 310.8
+                },
+                {
+                  "kind": "memories",
+                  "offset": 35.5,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 307.8
+                },
+                {
+                  "kind": "inner",
+                  "offset": 33.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 310
+                }
+              ]
+            },
+            {
+              "ms": 391.9,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 169.8
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 176.6,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 212.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 169.8,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 218.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 178.8,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 212.7
+                },
+                {
+                  "kind": "inner",
+                  "offset": 174.3,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 217.3
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 439.2,
+              "latest": {
+                "openMs": 241.7,
+                "readyMs": 435.2
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 43.4,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 80.6
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.4,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 123.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 45.8,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 78.6
+                },
+                {
+                  "kind": "profile",
+                  "offset": 47.6,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 76.8
+                },
+                {
+                  "kind": "inner",
+                  "offset": 30.3,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 94.2
+                }
+              ]
+            },
+            {
+              "ms": 1113.1,
+              "latest": {
+                "openMs": 15.5,
+                "readyMs": 1112.7
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 12.4,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 1099.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.2,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 1111.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 13.4,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 1098.7
+                },
+                {
+                  "kind": "profile",
+                  "offset": 15.2,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 1097
+                },
+                {
+                  "kind": "inner",
+                  "offset": 9.7,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 1102.5
+                }
+              ]
+            },
+            {
+              "ms": 85.4,
+              "latest": {
+                "openMs": 5.4,
+                "readyMs": 84.8
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 3.1,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 63.7
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 66.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 3.6,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 64
+                },
+                {
+                  "kind": "profile",
+                  "offset": 5.1,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 62.9
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1.9,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 66.9
+                }
+              ]
+            },
+            {
+              "ms": 44.4,
+              "latest": {
+                "openMs": 5.4,
+                "readyMs": 44
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 3.3,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 24.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 27.5
+                },
+                {
+                  "kind": "memories",
+                  "offset": 4.3,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 23.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 5.2,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 22.3
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 26.3
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 995.4,
+              "latest": {
+                "openMs": 447.7,
+                "readyMs": 977.4
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 31.7,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 28
+                },
+                {
+                  "kind": "state",
+                  "offset": 1.8,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 58
+                },
+                {
+                  "kind": "memories",
+                  "offset": 34.7,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 25.1
+                },
+                {
+                  "kind": "profile",
+                  "offset": 38.1,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 21.7
+                },
+                {
+                  "kind": "inner",
+                  "offset": 18.6,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 41.7
+                }
+              ]
+            },
+            {
+              "ms": 118.9,
+              "latest": {
+                "openMs": 75.4,
+                "readyMs": 118.5
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 59.6,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 59
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 118.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 70.6,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 48.1
+                },
+                {
+                  "kind": "profile",
+                  "offset": 75,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 43.7
+                },
+                {
+                  "kind": "inner",
+                  "offset": 41.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 77.4
+                }
+              ]
+            },
+            {
+              "ms": 3061.7,
+              "latest": {
+                "openMs": 4.2,
+                "readyMs": 3060.9
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 2.6,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 2723.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 2725.8
+                },
+                {
+                  "kind": "memories",
+                  "offset": 3.3,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 2722.5
+                },
+                {
+                  "kind": "profile",
+                  "offset": 4,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 2722.3
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 2724.9
+                }
+              ]
+            },
+            {
+              "ms": 45.5,
+              "latest": {
+                "openMs": 5.3,
+                "readyMs": 45
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 3.7,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 41.4
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 45.2
+                },
+                {
+                  "kind": "memories",
+                  "offset": 4.2,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 41
+                },
+                {
+                  "kind": "profile",
+                  "offset": 5.1,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 40.1
+                },
+                {
+                  "kind": "inner",
+                  "offset": 2.9,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 42.3
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 685.6,
+              "latest": {
+                "openMs": 239.8,
+                "readyMs": 322.6
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 335.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 339.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 323.5,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 351
+                },
+                {
+                  "kind": "memories",
+                  "offset": 337.7,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 339.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 546.9,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 134.4
+                },
+                {
+                  "kind": "inner",
+                  "offset": 332.8,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 348.9
+                }
+              ]
+            },
+            {
+              "ms": 1495.5,
+              "latest": {
+                "openMs": 0.2,
+                "readyMs": 1191.7
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 1200,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 291.2
+                },
+                {
+                  "kind": "state",
+                  "offset": 1191.8,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 299.5
+                },
+                {
+                  "kind": "memories",
+                  "offset": 1200.6,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 294.3
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1197.9,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 297.1
+                }
+              ]
+            },
+            {
+              "ms": 317.7,
+              "latest": {
+                "openMs": 0,
+                "readyMs": 140
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 143.8,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 170.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 140,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 174.2
+                },
+                {
+                  "kind": "memories",
+                  "offset": 144.4,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 172.9
+                },
+                {
+                  "kind": "inner",
+                  "offset": 142.3,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 175.2
+                }
+              ]
+            },
+            {
+              "ms": 373.4,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 189.4
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 195.1,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 175.7
+                },
+                {
+                  "kind": "state",
+                  "offset": 189.5,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 181.3
+                },
+                {
+                  "kind": "memories",
+                  "offset": 195.7,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 177.2
+                },
+                {
+                  "kind": "inner",
+                  "offset": 193.1,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 179.8
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        }
+      ]
+    },
+    {
+      "stage": "before old-account event guard",
+      "summary": {
+        "before": {
+          "first": {
+            "chars": [
+              1881377
+            ],
+            "ms": {
+              "n": 4,
+              "p50": 953.3,
+              "p95": 2144.1,
+              "p99": 2144.1,
+              "max": 2144.1
+            }
+          },
+          "repeat": {
+            "chars": [
+              782099
+            ],
+            "ms": {
+              "n": 12,
+              "p50": 305.3,
+              "p95": 905.5,
+              "p99": 905.5,
+              "max": 905.5
+            }
+          }
+        },
+        "after": {
+          "first": {
+            "chars": [
+              2356
+            ],
+            "ms": {
+              "n": 4,
+              "p50": 452.8,
+              "p95": 503.4,
+              "p99": 503.4,
+              "max": 503.4
+            }
+          },
+          "repeat": {
+            "chars": [
+              2356
+            ],
+            "ms": {
+              "n": 12,
+              "p50": 60.5,
+              "p95": 1343.7,
+              "p99": 1343.7,
+              "max": 1343.7
+            }
+          }
+        }
+      },
+      "runs": [
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 2126.5,
+              "latest": {
+                "openMs": 364.3,
+                "readyMs": 572.9
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 591.6,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 1525.5
+                },
+                {
+                  "kind": "state",
+                  "offset": 573.4,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 1543.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 594.4,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 1524.6
+                },
+                {
+                  "kind": "profile",
+                  "offset": 959.7,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 1163.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 586.8,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 1536.8
+                }
+              ]
+            },
+            {
+              "ms": 299.9,
+              "latest": {
+                "openMs": 0.4,
+                "readyMs": 103.7
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 117.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 178.7
+                },
+                {
+                  "kind": "state",
+                  "offset": 103.9,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 193
+                },
+                {
+                  "kind": "memories",
+                  "offset": 120.1,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 178.9
+                },
+                {
+                  "kind": "inner",
+                  "offset": 113.7,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 185.4
+                }
+              ]
+            },
+            {
+              "ms": 347.4,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 106.1
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 109.5,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 234
+                },
+                {
+                  "kind": "state",
+                  "offset": 106.1,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 237.4
+                },
+                {
+                  "kind": "memories",
+                  "offset": 110.3,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 236.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 108.7,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 238.4
+                }
+              ]
+            },
+            {
+              "ms": 305.3,
+              "latest": {
+                "openMs": 0.3,
+                "readyMs": 118.1
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 122.8,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 179.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 118.2,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 183.8
+                },
+                {
+                  "kind": "memories",
+                  "offset": 123.6,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 181.3
+                },
+                {
+                  "kind": "inner",
+                  "offset": 121.2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 183.8
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 453.6,
+              "latest": {
+                "openMs": 374.8,
+                "readyMs": 450.1
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 16.7,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 76.2
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.4,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 92.5
+                },
+                {
+                  "kind": "memories",
+                  "offset": 21.3,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 71.7
+                },
+                {
+                  "kind": "profile",
+                  "offset": 22.7,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 70.3
+                },
+                {
+                  "kind": "inner",
+                  "offset": 12.1,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 81
+                }
+              ]
+            },
+            {
+              "ms": 1343.7,
+              "latest": {
+                "openMs": 9.6,
+                "readyMs": 1342.7
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 6.7,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 1233.6
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 1240.4
+                },
+                {
+                  "kind": "memories",
+                  "offset": 7.6,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 1232.8
+                },
+                {
+                  "kind": "profile",
+                  "offset": 8.8,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 1231.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 4.9,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 1235.5
+                }
+              ]
+            },
+            {
+              "ms": 46.5,
+              "latest": {
+                "openMs": 8.8,
+                "readyMs": 46.1
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 6.5,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 29.9
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.1,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 36.4
+                },
+                {
+                  "kind": "memories",
+                  "offset": 7.2,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 29.4
+                },
+                {
+                  "kind": "profile",
+                  "offset": 8.5,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 28.1
+                },
+                {
+                  "kind": "inner",
+                  "offset": 4.7,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 32
+                }
+              ]
+            },
+            {
+              "ms": 108.4,
+              "latest": {
+                "openMs": 6.7,
+                "readyMs": 107.9
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 3.8,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 34.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 37.9
+                },
+                {
+                  "kind": "memories",
+                  "offset": 4.6,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 33.3
+                },
+                {
+                  "kind": "profile",
+                  "offset": 6.3,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 31.7
+                },
+                {
+                  "kind": "inner",
+                  "offset": 2.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 35.6
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 435.8,
+              "latest": {
+                "openMs": 368.6,
+                "readyMs": 431.9
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 47,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 49.2
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.7,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 95.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 50,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 46.4
+                },
+                {
+                  "kind": "profile",
+                  "offset": 51.7,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 44.9
+                },
+                {
+                  "kind": "inner",
+                  "offset": 26.5,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 70.1
+                }
+              ]
+            },
+            {
+              "ms": 1244.9,
+              "latest": {
+                "openMs": 9.2,
+                "readyMs": 1243.6
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 5.5,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 1227.5
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 1233
+                },
+                {
+                  "kind": "memories",
+                  "offset": 7.1,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 1226
+                },
+                {
+                  "kind": "profile",
+                  "offset": 8.6,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 1224.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 3.6,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 1229.6
+                }
+              ]
+            },
+            {
+              "ms": 72.4,
+              "latest": {
+                "openMs": 6,
+                "readyMs": 9
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 3.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 67.7
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 71.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 4.5,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 67.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 5.7,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 66
+                },
+                {
+                  "kind": "inner",
+                  "offset": 2.9,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 68.9
+                }
+              ]
+            },
+            {
+              "ms": 28.4,
+              "latest": {
+                "openMs": 5.7,
+                "readyMs": 27.9
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 2.7,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 18.8
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 21.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 3.5,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 18.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 5.2,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 16.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1.3,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 20.4
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 2144.1,
+              "latest": {
+                "openMs": 206.6,
+                "readyMs": 1714.6
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 1729.3,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 397.7
+                },
+                {
+                  "kind": "state",
+                  "offset": 1715,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 412.2
+                },
+                {
+                  "kind": "memories",
+                  "offset": 1731.7,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 398.9
+                },
+                {
+                  "kind": "profile",
+                  "offset": 1916.7,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 218.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 1727.3,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 408
+                }
+              ]
+            },
+            {
+              "ms": 369.8,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 57.6
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 63.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 302.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 57.6,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 308.6
+                },
+                {
+                  "kind": "memories",
+                  "offset": 66,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 303.2
+                },
+                {
+                  "kind": "inner",
+                  "offset": 61.8,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 307.5
+                }
+              ]
+            },
+            {
+              "ms": 325.1,
+              "latest": {
+                "openMs": 0.1,
+                "readyMs": 115.1
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 118.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 204.3
+                },
+                {
+                  "kind": "state",
+                  "offset": 115.2,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 207.3
+                },
+                {
+                  "kind": "memories",
+                  "offset": 119.1,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 205.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 116.8,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 207.9
+                }
+              ]
+            },
+            {
+              "ms": 303.3,
+              "latest": {
+                "openMs": 0.2,
+                "readyMs": 187.4
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 190.7,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 110.5
+                },
+                {
+                  "kind": "state",
+                  "offset": 187.6,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 113.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 191,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 111.8
+                },
+                {
+                  "kind": "inner",
+                  "offset": 189.6,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 113.3
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 819.5,
+              "latest": {
+                "openMs": 479.1,
+                "readyMs": 544
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 551.7,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 246
+                },
+                {
+                  "kind": "state",
+                  "offset": 544.4,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 253.3
+                },
+                {
+                  "kind": "memories",
+                  "offset": 553.5,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 245.7
+                },
+                {
+                  "kind": "profile",
+                  "offset": 704.4,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 112.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 550.1,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 267.2
+                }
+              ]
+            },
+            {
+              "ms": 450.4,
+              "latest": {
+                "openMs": 0.2,
+                "readyMs": 214.8
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 218.5,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 228.9
+                },
+                {
+                  "kind": "state",
+                  "offset": 214.9,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 232.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 219.7,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 230.3
+                },
+                {
+                  "kind": "inner",
+                  "offset": 217.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 232.6
+                }
+              ]
+            },
+            {
+              "ms": 905.5,
+              "latest": {
+                "openMs": 0.3,
+                "readyMs": 673.2
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 676.4,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 227.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 673.2,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 230.3
+                },
+                {
+                  "kind": "memories",
+                  "offset": 677.5,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 227.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 675,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 230.2
+                }
+              ]
+            },
+            {
+              "ms": 215.5,
+              "latest": {
+                "openMs": 0,
+                "readyMs": 85
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 87.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 126
+                },
+                {
+                  "kind": "state",
+                  "offset": 85,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 128.2
+                },
+                {
+                  "kind": "memories",
+                  "offset": 87.7,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 127.3
+                },
+                {
+                  "kind": "inner",
+                  "offset": 86.5,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 128.6
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 452.8,
+              "latest": {
+                "openMs": 389.7,
+                "readyMs": 446.4
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 52,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 48.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.4,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 99.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 55.3,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 44.9
+                },
+                {
+                  "kind": "profile",
+                  "offset": 56.9,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 43.3
+                },
+                {
+                  "kind": "inner",
+                  "offset": 35.8,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 64.5
+                }
+              ]
+            },
+            {
+              "ms": 60.5,
+              "latest": {
+                "openMs": 5.4,
+                "readyMs": 59.9
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 3.4,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 35
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 38.4
+                },
+                {
+                  "kind": "memories",
+                  "offset": 4.1,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 34.4
+                },
+                {
+                  "kind": "profile",
+                  "offset": 5,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 33.5
+                },
+                {
+                  "kind": "inner",
+                  "offset": 2.7,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 35.8
+                }
+              ]
+            },
+            {
+              "ms": 1042.5,
+              "latest": {
+                "openMs": 10.6,
+                "readyMs": 1042.2
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 6.4,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 954.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 960.7
+                },
+                {
+                  "kind": "memories",
+                  "offset": 7.6,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 953.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 10,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 950.8
+                },
+                {
+                  "kind": "inner",
+                  "offset": 4.4,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 956.7
+                }
+              ]
+            },
+            {
+              "ms": 47.5,
+              "latest": {
+                "openMs": 6.6,
+                "readyMs": 47.1
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 3.5,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 27.7
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 31.2
+                },
+                {
+                  "kind": "memories",
+                  "offset": 4,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 27.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 5.6,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 25.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 2.2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 29
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": false,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 503.4,
+              "latest": {
+                "openMs": 225.6,
+                "readyMs": 500.1
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 67.5,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 56.7
+                },
+                {
+                  "kind": "state",
+                  "offset": 0.7,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 123.6
+                },
+                {
+                  "kind": "memories",
+                  "offset": 73.3,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 51.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 75.7,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 48.8
+                },
+                {
+                  "kind": "inner",
+                  "offset": 25.5,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 99
+                }
+              ]
+            },
+            {
+              "ms": 51.7,
+              "latest": {
+                "openMs": 14.6,
+                "readyMs": 50.3
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 11.3,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 38.4
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 49.8
+                },
+                {
+                  "kind": "memories",
+                  "offset": 12.2,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 37.7
+                },
+                {
+                  "kind": "profile",
+                  "offset": 13.9,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 36
+                },
+                {
+                  "kind": "inner",
+                  "offset": 3.2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 46.7
+                }
+              ]
+            },
+            {
+              "ms": 34.1,
+              "latest": {
+                "openMs": 8.3,
+                "readyMs": 33.5
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 6.3,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 26.7
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 33
+                },
+                {
+                  "kind": "memories",
+                  "offset": 6.9,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 26.2
+                },
+                {
+                  "kind": "profile",
+                  "offset": 8,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 25.1
+                },
+                {
+                  "kind": "inner",
+                  "offset": 3,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 30.1
+                }
+              ]
+            },
+            {
+              "ms": 1184.1,
+              "latest": {
+                "openMs": 4.8,
+                "readyMs": 1183.7
+              },
+              "chars": 2356,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 2.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 1111.1
+                },
+                {
+                  "kind": "state",
+                  "offset": 0,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 1114.1
+                },
+                {
+                  "kind": "memories",
+                  "offset": 3.4,
+                  "status": 200,
+                  "chars": 37,
+                  "ms": 1110.8
+                },
+                {
+                  "kind": "profile",
+                  "offset": 4.5,
+                  "status": 200,
+                  "chars": 120,
+                  "ms": 1109.7
+                },
+                {
+                  "kind": "inner",
+                  "offset": 2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 1112.2
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "updated profile on next read",
+            "retraction",
+            "history",
+            "separate history",
+            "isolated counts without conversation creation",
+            "missing character",
+            "partial data not saved",
+            "aborted after write success",
+            "one confirmed snapshot after retry",
+            "static view reuses snapshot",
+            "stale account blocked"
+          ],
+          "errors": []
+        },
+        {
+          "engine": "156.0.8078.79",
+          "baseline": true,
+          "roles": 500,
+          "memories": 2000,
+          "readings": [
+            {
+              "ms": 953.3,
+              "latest": {
+                "openMs": 516.4,
+                "readyMs": 605.2
+              },
+              "chars": 1881377,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 616.9,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 327.4
+                },
+                {
+                  "kind": "state",
+                  "offset": 606.2,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 338.2
+                },
+                {
+                  "kind": "memories",
+                  "offset": 618.8,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 329.5
+                },
+                {
+                  "kind": "profile",
+                  "offset": 757.9,
+                  "status": 200,
+                  "chars": 1099278,
+                  "ms": 193.3
+                },
+                {
+                  "kind": "inner",
+                  "offset": 613.7,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 337.7
+                }
+              ]
+            },
+            {
+              "ms": 216.8,
+              "latest": {
+                "openMs": 0.2,
+                "readyMs": 30.7
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 34.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 179.6
+                },
+                {
+                  "kind": "state",
+                  "offset": 30.8,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 183
+                },
+                {
+                  "kind": "memories",
+                  "offset": 34.6,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 181.6
+                },
+                {
+                  "kind": "inner",
+                  "offset": 33.2,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 183.2
+                }
+              ]
+            },
+            {
+              "ms": 392.1,
+              "latest": {
+                "openMs": 0.3,
+                "readyMs": 186.7
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 189.6,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 198.9
+                },
+                {
+                  "kind": "state",
+                  "offset": 186.8,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 201.8
+                },
+                {
+                  "kind": "memories",
+                  "offset": 191.4,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 200.1
+                },
+                {
+                  "kind": "inner",
+                  "offset": 188.5,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 203.2
+                }
+              ]
+            },
+            {
+              "ms": 287.3,
+              "latest": {
+                "openMs": 0.2,
+                "readyMs": 19.1
+              },
+              "chars": 782099,
+              "paths": [
+                {
+                  "kind": "relationship",
+                  "offset": 25.2,
+                  "status": 200,
+                  "chars": 899,
+                  "ms": 182.7
+                },
+                {
+                  "kind": "state",
+                  "offset": 19.4,
+                  "status": 200,
+                  "chars": 840,
+                  "ms": 189
+                },
+                {
+                  "kind": "memories",
+                  "offset": 25.7,
+                  "status": 200,
+                  "chars": 779900,
+                  "ms": 244.7
+                },
+                {
+                  "kind": "inner",
+                  "offset": 23,
+                  "status": 200,
+                  "chars": 460,
+                  "ms": 263.4
+                }
+              ]
+            }
+          ],
+          "checks": [
+            "24 signals and 2,000 active memories",
+            "observed stale profile",
+            "retraction",
+            "history",
+            "separate history"
+          ],
+          "errors": []
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 81.4,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 117.6,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 102.2,
+          "callbacks": 32,
+          "maxRows": 128
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty",
+        "legacy cursor",
+        "strict read rejects aborted second page",
+        "chart never returns a partial list",
+        "prefix isolation",
+        "latest owner",
+        "denied",
+        "failed delete retained all",
+        "confirmed delete",
+        "preserved peer",
+        "preserved role|2",
+        "preserved role|x",
+        "preserved peer events"
+      ],
+      "errors": []
+    },
+    {
+      "engine": "156.0.8078.79",
+      "baseline": true,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 237.1,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 162.9,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 230.9,
+          "callbacks": 4097,
+          "maxRows": 0
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty"
+      ],
+      "errors": []
+    },
+    {
+      "engine": "156.0.8078.79",
+      "baseline": true,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 114,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 162.1,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 111.9,
+          "callbacks": 4097,
+          "maxRows": 0
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty"
+      ],
+      "errors": []
+    },
+    {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 69,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 92,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 95.3,
+          "callbacks": 32,
+          "maxRows": 128
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty",
+        "legacy cursor",
+        "strict read rejects aborted second page",
+        "chart never returns a partial list",
+        "prefix isolation",
+        "latest owner",
+        "denied",
+        "failed delete retained all",
+        "confirmed delete",
+        "preserved peer",
+        "preserved role|2",
+        "preserved role|x",
+        "preserved peer events"
+      ],
+      "errors": []
+    }
+  ],
+  "beforeOwnerGuardHistory": [
+    {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 69.3,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 191.1,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 70.4,
+          "callbacks": 32,
+          "maxRows": 128
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty",
+        "legacy cursor",
+        "strict read rejects aborted second page",
+        "chart never returns a partial list",
+        "prefix isolation",
+        "latest owner",
+        "denied",
+        "failed delete retained all",
+        "confirmed delete",
+        "preserved peer",
+        "preserved role|2",
+        "preserved role|x",
+        "preserved peer events"
+      ],
+      "errors": []
+    },
+    {
+      "engine": "156.0.8078.79",
+      "baseline": true,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 92.9,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 83,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 112.9,
+          "callbacks": 4097,
+          "maxRows": 0
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty"
+      ],
+      "errors": []
+    },
+    {
+      "engine": "156.0.8078.79",
+      "baseline": true,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 250,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 132.6,
+          "callbacks": 4097,
+          "maxRows": 0
+        },
+        {
+          "ms": 155.9,
+          "callbacks": 4097,
+          "maxRows": 0
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty"
+      ],
+      "errors": []
+    },
+    {
+      "engine": "156.0.8078.79",
+      "baseline": false,
+      "n": 4096,
+      "samples": [
+        {
+          "ms": 158.8,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 179.6,
+          "callbacks": 32,
+          "maxRows": 128
+        },
+        {
+          "ms": 72.5,
+          "callbacks": 32,
+          "maxRows": 128
+        }
+      ],
+      "checks": [
+        "latest",
+        "ordered full range 0",
+        "bounded batch 0",
+        "ordered full range 1",
+        "bounded batch 1",
+        "ordered full range 2",
+        "bounded batch 2",
+        "inclusive range 1",
+        "inclusive range 127",
+        "inclusive range 128",
+        "inclusive range 129",
+        "inclusive range 256",
+        "inclusive range 257",
+        "empty",
+        "legacy cursor",
+        "strict read rejects aborted second page",
+        "chart never returns a partial list",
+        "prefix isolation",
+        "latest owner",
+        "denied",
+        "failed delete retained all",
+        "confirmed delete",
+        "preserved peer",
+        "preserved role|2",
+        "preserved role|x",
+        "preserved peer events"
+      ],
+      "errors": []
+    }
+  ],
+  "beforeOwnerGuardEngineSHA256": "52dc72d2c1b7c905beb7690f5aecc7040c08875efecc20890547da1b24818eed"
+}

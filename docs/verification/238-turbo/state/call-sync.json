@@ -1,0 +1,55 @@
+{
+  "sampleBytes": 2097152,
+  "versions": [
+    {
+      "rev": 1,
+      "checkedFiles": 4,
+      "dbBytes": 761856,
+      "ms": 4675
+    },
+    {
+      "rev": 2,
+      "checkedFiles": 4,
+      "dbBytes": 761856,
+      "ms": 8877
+    },
+    {
+      "rev": 3,
+      "checkedFiles": 4,
+      "dbBytes": 761856,
+      "ms": 16344
+    }
+  ],
+  "unexpected": [],
+  "transferred": 2179058,
+  "largeTransfers": 1,
+  "engine": "156.0.8078.79",
+  "receivedWhenPaused": 64721,
+  "uploadStartedMs": 1492,
+  "callReplyMs": 1283,
+  "during": {
+    "active": true,
+    "recorded": "active",
+    "syncing": true
+  },
+  "minimized": true,
+  "frames": {
+    "n": 139,
+    "p50": 16.7,
+    "p95": 83.4,
+    "p99": 466.6,
+    "max": 566.7
+  },
+  "restored": [
+    {
+      "status": "active",
+      "userLines": 0,
+      "replies": 0
+    },
+    {
+      "status": "ended",
+      "userLines": 1,
+      "replies": 1
+    }
+  ]
+}

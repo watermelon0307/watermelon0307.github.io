@@ -265,7 +265,9 @@
     h += '<p class="ig-note">' + esc(WS.NOTICE) + ' 曲線用的是存下來的快照；中間沒有資料的時段會標成灰色，線條只是視覺上的連接。</p>';
     openSheet(h, d.zh);
     var now = Date.now();
-    WS.history(S.cid, now - 7 * 864e5, now).then(function (hs) {
+    var version = selection, id = S.cid;
+    WS.history(id, now - 7 * 864e5, now).then(function (hs) {
+      if (!current(version, id)) return;
       chart(document.getElementById('igc24'), hs.filter(function (x) { return x.at >= now - 864e5; }), i, now - 864e5, now, 2 * 3600e3, d.c);
       chart(document.getElementById('igc7'), hs, i, now - 7 * 864e5, now, 12 * 3600e3, d.c);
       var ev = [], last = null;
@@ -322,7 +324,9 @@
       '<div class="ig-box"><h4>心象日曆（最近五週）</h4><div class="ig-cal" id="igcal"></div><p class="ig-note" style="margin-top:8px">每天的顏色是那天最突出的狀態；點一天可以用那天的平均值重新展出。</p></div>' +
       '<p class="ig-note">只用真的存下來的快照；沒有資料的時段標成灰色，中間的連線只是視覺。</p>';
     openSheet(h, '時間軸', true);
-    WS.history(S.cid, Math.min(from, monthStart()), now).then(function (hs) {
+    var version = selection, id = S.cid;
+    WS.history(id, Math.min(from, monthStart()), now).then(function (hs) {
+      if (!current(version, id)) return;
       var inRange = hs.filter(function (x) { return x.at >= from; });
       chart(document.getElementById('igcr'), inRange, chron.key, from, now, chron.range === 1 ? 2 * 3600e3 : 12 * 3600e3, DEFS[chron.key].c);
       var n = document.getElementById('igcrn'); if (n) n.textContent = '這段時間有 ' + inRange.length + ' 筆快照' + (inRange.length ? '，最早 ' + fmt(inRange[0].at) : '') + '。';
@@ -596,7 +600,9 @@
         var it = collCache.filter(function (x) { return x.id === v; })[0]; if (!it) break;
         closeSheet();
         var go = function () { S.view = { at: it.at }; if (HBY[it.hall]) S.hall = it.hall; show(Object.assign({}, S.snap, { values: it.v, at: it.at, dir: it.v.map(function () { return 'flat'; }) }), true); toast('收藏的快照：' + fmt(it.at)); };
-        if (it.cid !== S.cid) setChar(S.chars.filter(function (c) { return c.id === it.cid; })[0]).then(go); else go();
+        if (it.cid !== S.cid) setChar(S.chars.filter(function (c) { return c.id === it.cid; })[0]).then(function (ready) {
+          if (ready && it.cid === S.cid) go();
+        }); else go();
         break;
       case 'capture': openCapture(); break;
       case 'cap-fmt': capOpt.fmt = v; b.parentNode.querySelectorAll('.ig-chip').forEach(function (x) { x.classList.toggle('on', x === b); }); break;
@@ -637,17 +643,44 @@
     }).join('');
     openSheet(h, '選擇角色');
   }
+  var selection = 0;
+  function current(version, id) {
+    return selection === version && (id === undefined || S.cid === id) &&
+      (!window.YWIdn || !window.YWIdn.isCurrent || window.YWIdn.isCurrent());
+  }
   function show(snap, remount) {
+    if (!snap || snap.incomplete || (snap.characterId && snap.characterId !== S.cid)) return;
     var hallChanged = remount;
     S.snap = snap; paintHead();
     if (window.IG3D && !hallChanged && document.querySelector('#igstage canvas')) window.IG3D.update(snap); else mount();
   }
   function setChar(c) {
-    if (!c) return Promise.resolve();
-    S.cid = c.id; S.ch = c; S.view = null;
-    try { sessionStorage.setItem('warmth.gallery.char', c.id); } catch (e) { /* 略過 */ }
-    document.getElementById('igav').src = c.avatar || '';
-    return WS.capture(c.id, '打開心象美術館').then(function (snap) { S.snap = snap; paintHead(); mount(); });
+    if (!c) return Promise.resolve(false);
+    var version = ++selection, pending = document.getElementById('igav').parentNode;
+    clearTimeout(W.__igT);
+    pending.setAttribute('aria-busy', 'true');
+    pending.setAttribute('aria-label', '讀取角色中，可重新選擇');
+    // 讀取時保留上一份完整畫面，姓名與數值一起交接。舊請求不能改掉新選擇。
+    return WS.capture(c.id, '打開心象美術館').then(function (snap) {
+      if (!current(version)) return false;
+      if (!snap || snap.incomplete || snap.characterId !== c.id) {
+        toast('角色狀態讀取不完整，請重新選擇角色');
+        return false;
+      }
+      S.cid = c.id; S.ch = c; S.view = null; S.snap = snap;
+      try { sessionStorage.setItem('warmth.gallery.char', c.id); } catch (e) { /* 略過 */ }
+      document.getElementById('igav').src = c.avatar || '';
+      paintHead(); mount();
+      return true;
+    }, function () {
+      if (selection === version) toast('無法讀取角色狀態，請重新選擇角色');
+      return false;
+    }).finally(function () {
+      if (selection === version) {
+        pending.removeAttribute('aria-busy');
+        pending.setAttribute('aria-label', '選擇角色');
+      }
+    });
   }
 
   // ---------- 啟動 ----------
@@ -655,26 +688,40 @@
   if (!W || !W.live || !WS) { document.getElementById('igcap').innerHTML = '<div class="m">心象美術館要在 WARMTH OS 裡打開，才讀得到角色的狀態。</div>'; return; }
   var seenIntro = false; try { seenIntro = localStorage.getItem('warmth.gallery.intro') === '1'; } catch (e) { /* 略過 */ }
   if (!seenIntro) root.insertAdjacentHTML('beforeend', '<div class="ig-intro" role="dialog" aria-label="心象美術館"><h2>心象美術館</h2><p>這裡把角色的模擬狀態，做成可以走進去看的藝術品。<br>這些是角色的模擬參數，不是心理診斷，<br>也不代表 AI 有真實的情緒。</p><button class="ig-btn pri" data-g="enter">走進展館</button></div>');
-  api('/api/characters').then(function (r) {
+  api('/api/characters?view=duo').then(function (r) {
     S.chars = ((r && (r.characters || r)) || []).filter(function (c) { return c && c.id && c.kind !== 'npc'; });
     var want = null; try { want = sessionStorage.getItem('warmth.gallery.char') || sessionStorage.getItem('warmth.memory.char'); } catch (e) { /* 略過 */ }
     if (location.hash) want = decodeURIComponent(location.hash.slice(1));
-    setChar(S.chars.filter(function (c) { return c.id === want; })[0] || S.chars[0]).then(function () { deepLink(); });
+    if (!S.chars.length) {
+      document.getElementById('igcap').textContent = '還沒有角色。請先建立一位角色再開啟展館。';
+      return;
+    }
+    setChar(S.chars.filter(function (c) { return c.id === want; })[0] || S.chars[0]).then(function (ready) { if (ready) deepLink(); });
+  }, function () {
+    document.getElementById('igcap').textContent = '角色清單讀取失敗，請返回後再試。';
   });
   // 從別的 App 帶進來的連結：記憶博物館「那時的心象」（warmth.gallery.at＝時間）、交換日記的作品（warmth.gallery.open＝作品 id）
   function deepLink() {
-    var at = null, art = null;
+    var at = null, art = null, version = selection, id = S.cid;
     try { at = +sessionStorage.getItem('warmth.gallery.at') || null; art = sessionStorage.getItem('warmth.gallery.open'); sessionStorage.removeItem('warmth.gallery.at'); sessionStorage.removeItem('warmth.gallery.open'); } catch (e) { /* 略過 */ }
-    if (at) WS.history(S.cid, at - 12 * 36e5, at + 12 * 36e5).then(function (hs) {
+    if (at) WS.history(id, at - 12 * 36e5, at + 12 * 36e5).then(function (hs) {
+      if (!current(version, id)) return;
       if (!hs.length) { toast('那個時間點附近沒有存下的心象快照'); return; }
       var best = hs.reduce(function (a, b) { return Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a; });
       S.view = { at: best.at, label: '那時的心象' }; show(Object.assign({}, S.snap, { values: best.v, at: best.at, dir: best.v.map(function () { return 'flat'; }) }));
       toast('這是 ' + fmt(best.at) + ' 存下的心象，點右上角的角色回到現在');
     });
-    else if (art && window.IGX.archive) window.IGX.archive.list().then(function (l) { var a = l.filter(function (x) { return x.id === art; })[0]; if (a) window.IGX.archive.reopen(a); else toast('找不到這件作品'); });
+    else if (art && window.IGX.archive) window.IGX.archive.list().then(function (l) { if (!current(version, id)) return; var a = l.filter(function (x) { return x.id === art; })[0]; if (a) window.IGX.archive.reopen(a); else toast('找不到這件作品'); });
   }
   if (W.on) W.on(function (ev) {
     if (!ev || ev.type !== 'message' || !ev.message || ev.message.sender !== S.cid || S.view) return;
-    clearTimeout(W.__igT); W.__igT = setTimeout(function () { (WS.event ? WS.event(S.cid, { kind: 'chat', text: '聊天' }).then(function (r) { return r.snap; }) : WS.capture(S.cid, '聊天')).then(function (s) { if (s && !S.view) show(s); }); }, 6000);
+    var id = ev.message.sender, version = selection;
+    clearTimeout(W.__igT);
+    W.__igT = setTimeout(function () {
+      if (!current(version, id) || S.view) return;
+      (WS.event ? WS.event(id, { kind: 'chat', text: '聊天' }).then(function (r) { return r.snap; }) : WS.capture(id, '聊天'))
+        .then(function (s) { if (s && current(version, id) && !S.view) show(s); })
+        .catch(function () { if (current(version, id)) toast('角色狀態更新失敗，已保留原有畫面'); });
+    }, 6000);
   });
 })();

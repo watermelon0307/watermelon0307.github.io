@@ -129,7 +129,11 @@
         IGX.show(Object.assign({}, S.snap, { values: values.slice(), at: a.at, dir: values.map(function () { return 'flat'; }), generationSeed: (sn && sn.generationSeed) || S.snap.generationSeed }), true);
         toast((cross ? '用「' + HBY[S.hall].zh + '」重新渲染 ' : '重新展出 ') + noStr(a.no || 0) + (pre && !cross ? '，含當時的美化設定' : ''));
       };
-      if (a.cid && a.cid !== S.cid) { var c = S.chars.filter(function (x) { return x.id === a.cid; })[0]; if (c) return IGX.setChar(c).then(go); }
+      if (a.cid && a.cid !== S.cid) {
+        var c = S.chars.filter(function (x) { return x.id === a.cid; })[0];
+        if (!c) { toast('找不到這件作品的角色'); return; }
+        return IGX.setChar(c).then(function (ready) { if (ready && S.cid === a.cid) go(); });
+      }
       go();
     });
   }

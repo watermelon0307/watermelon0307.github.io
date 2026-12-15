@@ -78,7 +78,7 @@
     eco: '降低動畫更新頻率（24 FPS）、減少光學效果、像素比 1，省電。',
     static: '只畫一張藝術快照就停下來，不持續執行 3D；要旋轉時請改回其他模式。'
   };
-  var dataInfo = null;
+  var dataInfo = null, statsVersion = 0;
   function openSettings(keep) {
     var au = window.IGAudio, ag = au ? au.get() : { on: false, master: .7, ambient: .7, sfx: .8, muted: false }, pf = window.IG3D ? window.IG3D.perf() : { mode: 'auto', modes: [] };
     var h = '<div class="ig-k">設定</div><div class="ig-h">展館設定</div>';
@@ -110,10 +110,14 @@
   }
   function dataStats() {
     var el = document.getElementById('igs-dm'); if (!el) return;
-    var now = Date.now();
-    WS.history(S.cid, 0, now + 1).then(function (hs) {
+    var now = Date.now(), cid = S.cid, version = ++statsVersion;
+    function valid() { return el.isConnected && version === statsVersion && S.cid === cid; }
+    WS.readHistory(cid, 0, now + 1).then(function (hs) {
+      if (!valid()) return;
       var bytes = JSON.stringify(hs).length;
-      return (IGX.archive ? IGX.archive.count() : Promise.resolve(0)).then(function (n) { dataInfo = { n: hs.length, bytes: bytes, coll: n }; el.textContent = (S.ch ? S.ch.name : '') + ' 有 ' + hs.length + ' 筆快照（約 ' + Math.max(1, Math.round(bytes / 1024)) + ' KB，保留 90 天）；收藏 ' + n + ' 件。'; });
+      return (IGX.archive ? IGX.archive.count() : Promise.resolve(0)).then(function (n) { if (!valid()) return; dataInfo = { n: hs.length, bytes: bytes, coll: n }; el.textContent = (S.ch && !S.hideName ? S.ch.name : '這位角色') + ' 有 ' + hs.length + ' 筆快照（約 ' + Math.max(1, Math.round(bytes / 1024)) + ' KB，保留 90 天）；收藏 ' + n + ' 件。'; });
+    }).catch(function () {
+      if (valid()) el.textContent = '快照資料讀取失敗，請稍後重試。';
     });
   }
   function confirmBox(msg, act) {
@@ -142,24 +146,54 @@
   };
   H['a11y-font'] = function (b, v) { A.font = +v; aSave(); applyA(); openSettings(sheetTop()); };
   H['eng-mode'] = function (b, v) { WS.setMode(v); openSettings(sheetTop()); toast(({ realtime: '即時：事件一發生就更新', eco: '節能：合併短時間內的更新', static: '靜態：暫停更新，保留最後有效快照' })[v]); };
-  H['dm-export'] = function () {
-    WS.history(S.cid, 0, Date.now() + 1).then(function (hs) {
-      dl('心象快照-' + (S.hideName ? 'untitled' : (S.ch ? S.ch.name : '')) + '.json', JSON.stringify({ schema: 'warmth.emotion-snapshots', schemaVersion: 2, exportedAt: Date.now(), characterId: S.hideName ? null : S.cid, notice: WS.NOTICE, snapshots: hs.map(function (x) { return { snapshotId: x.sid || (x.cid + '|' + x.at), schemaVersion: x.sv || 1, timestamp: x.at, values: x.v, sourceType: x.src || 'derived', generationSeed: x.seed || null, eventReferences: x.ev || [] }; }) }, null, 1));
+  H['dm-export'] = function (button) {
+    var cid = S.cid, hidden = S.hideName, name = S.ch && S.ch.name;
+    if (!cid || (button && button.disabled)) return;
+    if (button) button.disabled = true;
+    return WS.readHistory(cid, 0, Date.now() + 1).then(function (hs) {
+      if (cid !== S.cid) { toast('角色已切換，已取消匯出'); return; }
+      var mask = hidden || S.hideName;
+      var snapshots = hs.map(function (x) {
+        return { snapshotId: mask ? 'snapshot-' + x.at : x.sid || (cid + '|' + x.at), schemaVersion: x.sv || 1,
+          timestamp: x.at, values: x.v, sourceType: x.src || 'derived', generationSeed: x.seed || null, eventReferences: x.ev || [] };
+      });
+      dl('心象快照-' + (mask ? 'untitled' : name) + '.json', JSON.stringify({
+        schema: 'warmth.emotion-snapshots', schemaVersion: 2, exportedAt: Date.now(),
+        characterId: mask ? null : cid, notice: WS.NOTICE, snapshots: snapshots
+      }, null, 1));
       toast('已匯出 ' + hs.length + ' 筆快照（不含聊天內容）');
-    });
+    }).catch(function () {
+      toast('無法完整匯出快照，請稍後重試');
+    }).finally(function () { if (button) button.disabled = false; });
   };
-  H['dm-del'] = function () { confirmBox('清除 ' + (S.ch ? S.ch.name : '這位角色') + ' 的全部心象快照？歷史曲線與時間軸會變空，已收藏的作品不受影響。', 'dm-del-ok'); };
-  H['dm-del-ok'] = function () {
-    var req; try { req = indexedDB.open('warmth-state', 1); } catch (e) { return; }
-    req.onsuccess = function () {
-      var db = req.result, tx = db.transaction('snaps', 'readwrite'), st = tx.objectStore('snaps'), c = st.openCursor(IDBKeyRange.bound(S.cid + '|', S.cid + '|~'));
-      c.onsuccess = function () { var cur = c.result; if (cur) { cur.delete(); cur.continue(); } };
-      tx.oncomplete = function () { try { localStorage.removeItem('warmth.state.ev.' + S.cid); } catch (e) { /* 略過 */ } toast('已清除這位角色的快照'); dataStats(); document.getElementById('igs-cf').innerHTML = ''; };
-    };
+  var approvedDelete = null;
+  H['dm-del'] = function () {
+    if (!S.cid) return;
+    confirmBox('清除 ' + (S.ch && !S.hideName ? S.ch.name : '這位角色') + ' 的全部心象快照與事件？歷史曲線與時間軸會變空，已收藏的作品不受影響。', 'dm-del-ok');
+    approvedDelete = { cid: S.cid, button: document.querySelector('#igs-cf [data-g="dm-del-ok"]') };
+  };
+  H['dm-del-ok'] = function (button) {
+    var choice = approvedDelete;
+    if (!choice || !button || button !== choice.button || button.disabled) return;
+    approvedDelete = null;
+    function valid() { return choice.cid === S.cid && button.isConnected; }
+    if (!valid()) { toast('角色已切換，請重新確認'); button.disabled = true; return; }
+    button.disabled = true;
+    return WS.clearHistory(choice.cid, valid).then(function (result) {
+      if (S.cid !== choice.cid) return;
+      clearTimeout(window.WOS.__igT);
+      if (window.IGUI && window.IGUI.forgetHistory) window.IGUI.forgetHistory();
+      toast(result.eventsRemoved ? '已清除這位角色的快照與事件' : '已清除快照，但未能移除事件');
+      dataStats();
+      if (button.isConnected) document.getElementById('igs-cf').innerHTML = '';
+    }, function () {
+      toast('快照未清除，請重新確認後再試');
+      if (button.isConnected) document.getElementById('igs-cf').innerHTML = '';
+    });
   };
   H['dm-clear'] = function () { confirmBox('清空全部收藏？縮圖與存下的快照、美化設定都會刪除，無法復原。', 'dm-clear-ok'); };
   H['dm-clear-ok'] = function () { (IGX.archive ? IGX.archive.clear() : Promise.resolve()).then(function () { toast('收藏已清空'); dataStats(); var c = document.getElementById('igs-cf'); if (c) c.innerHTML = ''; }); };
-  H['dm-cancel'] = function () { var c = document.getElementById('igs-cf'); if (c) c.innerHTML = ''; };
+  H['dm-cancel'] = function () { approvedDelete = null; var c = document.getElementById('igs-cf'); if (c) c.innerHTML = ''; };
   H.textlist = function () {
     var D = IGX.DEFS, v = S.snap.values, G = IGX.GROUPS;
     var h = '<div class="ig-k">文字總覽</div><div class="ig-h">24 項狀態（文字版）</div><ul class="igs-tl">' + D.map(function (d, i) {

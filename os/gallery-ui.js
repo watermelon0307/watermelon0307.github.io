@@ -573,36 +573,28 @@
   }
 
   // ================= 快照歷史（抽屜曲線用）：一次讀完、先放快取，打開抽屜時曲線立刻就有 =================
-  var HC = { key: '', hs: null, at: 0, p: null }, ORIGH = null;
-  function pad14(n) { return String(Math.round(n)).padStart(14, '0'); }
-  function fastHistory(cid, from, to) {
-    // 直接用 getAll 一次讀出（狀態引擎的 history 用游標一筆一筆讀，資料多時在忙碌的頁面上很慢）；任何問題都退回 WarmthState.history
-    return new Promise(function (res) {
-      var done = false, fb = function () { if (done) return; done = true; (ORIGH || K.WS.history).call(K.WS, cid, from, to).then(res, function () { res([]); }); };
-      try {
-        var q = indexedDB.open('warmth-state');
-        q.onerror = fb; q.onblocked = fb;
-        q.onupgradeneeded = function () { try { q.transaction.abort(); } catch (e) { /* 略過 */ } fb(); };
-        q.onsuccess = function () {
-          var db = q.result;
-          try {
-            if (!db.objectStoreNames.contains('snaps')) { db.close(); fb(); return; }
-            var r = db.transaction('snaps').objectStore('snaps').getAll(IDBKeyRange.bound(cid + '|' + pad14(from), cid + '|' + pad14(to)));
-            r.onsuccess = function () { if (done) return; done = true; db.close(); res((r.result || []).filter(function (x) { return x && x.v && x.at >= from && x.at <= to; }).sort(function (a, b) { return a.at - b.at; })); };
-            r.onerror = function () { db.close(); fb(); };
-          } catch (e) { try { db.close(); } catch (er) { /* 略過 */ } fb(); }
-        };
-      } catch (e) { fb(); }
-      setTimeout(fb, 4000);
-    });
+  var HC = null, historyRequest = 0;
+  function forgetHistory() {
+    HC = null;
+    VD.hs = null;
+    ++historyRequest;
+    clearTimeout(pfT);
   }
-  function hist7(force) {
+  function hist7() {
     var cid = S.cid, key = cid + '|' + (S.snap ? S.snap.at : 0), now = Date.now();
-    if (!force && HC.key === key && HC.hs && now - HC.at < 20e3) return Promise.resolve(HC.hs);
-    if (!force && HC.key === key && HC.p) return HC.p;
-    HC.key = key;
-    HC.p = fastHistory(cid, now - 7 * 864e5, now + 1).then(function (hs) { if (HC.key === key) { HC.hs = hs; HC.at = Date.now(); HC.p = null; } return hs; });
-    return HC.p;
+    if (HC && HC.key === key) {
+      if (HC.p) return HC.p;
+      if (HC.hs && now - HC.at < 20e3) return Promise.resolve(HC.hs);
+    }
+    var entry = HC = { key: key };
+    entry.p = K.WS.readHistory(cid, now - 7 * 864e5, now + 1).then(function (hs) {
+      entry.hs = hs; entry.at = Date.now(); entry.p = null;
+      return hs;
+    }, function () {
+      if (HC === entry) HC = null;
+      return [];
+    });
+    return entry.p;
   }
   var pfT = null;
   function prefetch() { clearTimeout(pfT); pfT = setTimeout(function () { if (S && S.cid && S.snap && !K.disp) hist7(); }, 900); }
@@ -710,9 +702,10 @@
     ind.style.transform = 'translateX(' + (on.offsetLeft + 8) + 'px) scaleX(' + ((on.offsetWidth - 16) / 100) + ')';
   }
   function loadHist(i) {
-    var now = Date.now();
+    var now = Date.now(), id = S.cid, snap = S.snap, sheet = SH.el, request = ++historyRequest;
+    VD.hs = null;
     hist7().then(function (hs) {
-      if (VD.i !== i || !SH.el) return;
+      if (request !== historyRequest || id !== S.cid || snap !== S.snap || VD.i !== i || !SH.open || SH.el !== sheet) return;
       VD.hs = hs; drawRange(i, true);
       var d = DEFS[i], ev = [], last = null;
       hs.forEach(function (x) { if (last && Math.abs((x.v[i] || 0) - (last.v[i] || 0)) >= 4) ev.push({ at: x.at, d: (x.v[i] || 0) - (last.v[i] || 0), why: x.why }); last = x; });
@@ -869,13 +862,6 @@
     K = k; root = k.root; S = k.S; DEFS = k.DEFS; GROUPS = k.GROUPS;
     root.classList.add('igui');
     hooks(k.hook);
-    // 狀態引擎的 history 用游標一筆一筆讀，資料多時在忙碌的頁面上要好幾秒（時間軸、回放、日曆都卡在讀取中）。
-    // 這裡換成 getAll 一次讀完，任何問題都退回原本的實作。
-    if (K.WS && K.WS.history && !K.WS.history._fast) {
-      ORIGH = K.WS.history;
-      var fh = function (cid, from, to) { from = from || 0; to = to || Date.now() + 1; return fastHistory(cid, from, to); };
-      fh._fast = 1; K.WS.history = fh;
-    }
     // 外觀設定換了版面（美化工坊）就重建譜
     if (window.MutationObserver) new MutationObserver(function () { if (S.snap) { ST.sig = ''; paintVals(); } }).observe(root, { attributes: true, attributeFilter: ['data-atl-lay'] });
     // 白天／展館切換：顏色改了，抽屜的配色跟著換
@@ -886,7 +872,7 @@
     attach: attach, cats: paintCats, vals: paintVals, tools: paintTools, subPost: subPost, flashTool: flashTool,
     labels: drawLabels, labelsMode: labelsMode, refreshLabels: refreshLabels, reveal: reveal,
     openSheet: openSheet, closeSheet: closeSheet, sheetOpen: function () { return SH.open && !SH.closing; },
-    openVal: openVal, chart: chart, odo: odo,
+    openVal: openVal, chart: chart, odo: odo, forgetHistory: forgetHistory,
     display: function (vv) { K.disp = vv || null; paintVals(); refreshLabels(); refreshDrawer(); }
   };
 })();

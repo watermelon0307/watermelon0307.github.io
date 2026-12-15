@@ -44832,7 +44832,15 @@ function zUA(e) {
     A.bus.publish({ type: "refresh", scope: "characters", createdId });
     return created;
   }), i.get("/api/characters/:id", (c) => {
+    const persona = c.req.query("view") === "persona";
+    if (persona && globalThis.YWIdn?.isCurrent?.() === false) return c.json({error:"已切換帳號"},409);
     const E = zA(A.db, c.req.param("id"));
+    if (persona && E) {
+      const p = E.data?.personality;
+      const personality = p ? Object.fromEntries(["rational","humor","empathy","clingy","candor"]
+        .filter(key => Number.isFinite(p[key])).map(key => [key,p[key]])) : null;
+      return c.json({id:E.id, name:E.name, data:{personality}});
+    }
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
   }), i.put("/api/characters/:id", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
@@ -45172,7 +45180,17 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     if (ywKinRelBad(A.db, E.a, E.b, E.aSeesB, E.bSeesA)) return c.json({ error: "這位角色是家人，不能被設成任何人的戀愛或親密對象。" }, 400);
     return uf(A, E.a, E.b, E.aSeesB, E.bSeesA), c.json({ ok: true });
   }), i.get("/api/characters/:id/memories", (c) => {
-    const E = c.req.param("id"), d = Rt(A, E);
+    const E = c.req.param("id");
+    if (c.req.query("view") === "activity") {
+      if (globalThis.YWIdn?.isCurrent?.() === false) return c.json({error:"已切換帳號"},409);
+      if (!A.db.get("SELECT 1 FROM characters WHERE id = ?", E)) return c.json({error:"not found"},404);
+      // 與未要求 all 的記憶頁同樣排除撤回項目。只讀數量，不讀內容或建立對話。
+      const activity = A.db.get(`SELECT count(*) AS total,
+        count(CASE WHEN created_at > ? THEN 1 END) AS fresh
+        FROM memories WHERE character_id = ? AND retracted_at IS NULL`, Date.now()-864e5, E);
+      return c.json({activity});
+    }
+    const d = Rt(A, E);
     return c.json({ thread: DS(A, d.id), threadStale: DS(A, d.id) != null && ywMindThread(A, d.id) == null, memories: Kl(A, E, c.req.query("all") === "1"), rules: KD(A, E), unresolved: ywMindLoopView(A, E), bond: ywMindBondView(A, E), profile: ywPMProfile(A, E, { all: true }) || [], episodes: ywPMEpisodeList(A, d.id).slice(-14) });
   }), i.delete("/api/characters/:id/episodes", (c) => {
     const E = c.req.param("id");

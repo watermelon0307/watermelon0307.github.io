@@ -1,0 +1,196 @@
+{
+  "conditions": [
+    "Exploratory only. CDP CPU sampling with a 1600 us interval around 12 state reads in the same loopback fixture, not part of the paired comparison.",
+    "Roots show the outermost .js call per sampled stack and omit stacks without JavaScript files. Profile duration includes observer setup, recording, unrelated startup and profiler calls. Timings include OS scheduling and profiler overhead.",
+    "No unique cause for the separate long-tail sample was confirmed. Source lines refer to the build immediately before the stale account event guard."
+  ],
+  "profiles": [
+    {
+      "engine": "156.0.8078.79",
+      "intervalUs": 1600,
+      "durationMs": 2972.8,
+      "readTimesMs": [
+        526.8,
+        61.1,
+        148.2,
+        183.7,
+        37.3,
+        35.1,
+        19.8,
+        19.8,
+        24.3,
+        31.7,
+        51.6,
+        45.5
+      ],
+      "roots": [
+        {
+          "method": "window.fetch",
+          "source": "index.app.js",
+          "line": 55254,
+          "sampledMs": 455.6
+        },
+        {
+          "method": "",
+          "source": "tasks.js",
+          "line": 78,
+          "sampledMs": 270.4
+        },
+        {
+          "method": "compute",
+          "source": "state-engine.js",
+          "line": 492,
+          "sampledMs": 121.9
+        },
+        {
+          "method": "",
+          "source": "wb.js",
+          "line": 154,
+          "sampledMs": 120.2
+        },
+        {
+          "method": "",
+          "source": "index.app.js",
+          "line": 2674,
+          "sampledMs": 111.0
+        },
+        {
+          "method": "ywBackupNow",
+          "source": "index.app.js",
+          "line": 55456,
+          "sampledMs": 99.9
+        },
+        {
+          "method": "",
+          "source": "dc-runtime.js",
+          "line": 9,
+          "sampledMs": 67.0
+        },
+        {
+          "method": "each",
+          "source": "index.app.js",
+          "line": 40806,
+          "sampledMs": 38.6
+        },
+        {
+          "method": "",
+          "source": "wb.js",
+          "line": 434,
+          "sampledMs": 38.1
+        },
+        {
+          "method": "apply",
+          "source": "adapters.js",
+          "line": 628,
+          "sampledMs": 33.6
+        },
+        {
+          "method": "LY",
+          "source": "index.app.js",
+          "line": 40765,
+          "sampledMs": 30.8
+        },
+        {
+          "method": "CyA",
+          "source": "index.app.js",
+          "line": 29190,
+          "sampledMs": 26.7
+        }
+      ]
+    },
+    {
+      "engine": "156.0.8078.79",
+      "intervalUs": 1600,
+      "durationMs": 2529.6,
+      "readTimesMs": [
+        532.3,
+        80.8,
+        45.8,
+        128.1,
+        55,
+        218.2,
+        49.6,
+        49.8,
+        75.2,
+        28,
+        77.4,
+        103.5
+      ],
+      "roots": [
+        {
+          "method": "",
+          "source": "tasks.js",
+          "line": 78,
+          "sampledMs": 310.5
+        },
+        {
+          "method": "",
+          "source": "index.app.js",
+          "line": 2674,
+          "sampledMs": 220.9
+        },
+        {
+          "method": "window.fetch",
+          "source": "index.app.js",
+          "line": 55254,
+          "sampledMs": 210.8
+        },
+        {
+          "method": "",
+          "source": "wb.js",
+          "line": 154,
+          "sampledMs": 159.5
+        },
+        {
+          "method": "compute",
+          "source": "state-engine.js",
+          "line": 492,
+          "sampledMs": 155.6
+        },
+        {
+          "method": "ywBackupNow",
+          "source": "index.app.js",
+          "line": 55456,
+          "sampledMs": 105.8
+        },
+        {
+          "method": "",
+          "source": "dc-runtime.js",
+          "line": 9,
+          "sampledMs": 69.1
+        },
+        {
+          "method": "",
+          "source": "wb.js",
+          "line": 434,
+          "sampledMs": 33.1
+        },
+        {
+          "method": "CyA",
+          "source": "index.app.js",
+          "line": 29190,
+          "sampledMs": 27.0
+        },
+        {
+          "method": "loop",
+          "source": "wb.js",
+          "line": 71,
+          "sampledMs": 26.4
+        },
+        {
+          "method": "apply",
+          "source": "adapters.js",
+          "line": 628,
+          "sampledMs": 19.2
+        },
+        {
+          "method": "",
+          "source": "index.app.js",
+          "line": 46567,
+          "sampledMs": 17.0
+        }
+      ]
+    }
+  ],
+  "sampledStateEngineSHA256": "52dc72d2c1b7c905beb7690f5aecc7040c08875efecc20890547da1b24818eed"
+}
