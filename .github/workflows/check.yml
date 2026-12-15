@@ -23,6 +23,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  connect:
+    name: 萬物互聯、協議與工作流
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: tools/warmth-connect
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tools/warmth-connect/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
   check:
     name: 每一頁打開一次
     runs-on: ubuntu-latest
@@ -147,7 +166,7 @@ jobs:
 
   deploy:
     name: 發佈到 GitHub Pages（檢查通過才發佈）
-    needs: [check, mode]
+    needs: [check, connect, mode]
     if: needs.mode.outputs.type == 'workflow'
     runs-on: ubuntu-latest
     permissions:
