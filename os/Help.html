@@ -7,7 +7,7 @@
 <title>使用指南與幫助</title>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Help"></script>
-<link rel="stylesheet" href="help.css?v=20261215ze">
+<link rel="stylesheet" href="help.css?v=20261215zj">
 </head>
 <body>
 <div id="hproot" data-wos-root>
@@ -18,6 +18,10 @@
   </header>
   <main id="hpview" class="hp-view"><p class="hp-wait">載入中…</p></main>
   <section id="hp-review" class="hp-view" aria-labelledby="hp-review-title" hidden>
+    <div id="hp-lists" role="group" aria-label="選擇驗收清單">
+      <button type="button" value="features" aria-pressed="true" aria-controls="hp-groups">功能驗收</button>
+      <button type="button" value="plan" aria-pressed="false" aria-controls="hp-groups">開發進度</button>
+    </div>
     <div class="hp-card hp-overview">
       <div class="hp-h2">
         <h2 id="hp-review-title" tabindex="-1">功能驗收清單</h2>
@@ -25,7 +29,7 @@
       </div>
       <p id="hp-summary" role="status" class="hp-sub"></p>
       <progress id="hp-progress" aria-label="手動驗收進度"></progress>
-      <p class="hp-sub">親自測試後再勾選。進度按身分保存在這台裝置，與新手教學和自動測試分開計算。</p>
+      <p id="hp-hint" class="hp-sub"></p>
       <div class="hp-acts">
         <button type="button" class="hp-btn p" id="hp-copy">複製完整驗收清單</button>
         <button type="button" class="hp-btn" id="hp-clear">重設</button>
@@ -39,6 +43,6 @@
   <div id="hptoast" class="hp-toast" role="status" aria-live="polite"></div>
 </div>
 <script src="help.js?v=20261209a"></script>
-<script src="help-review.js?v=20261215ze"></script>
+<script src="help-review.js?v=20261215zj"></script>
 </body>
 </html>

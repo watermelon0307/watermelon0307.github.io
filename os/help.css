@@ -156,3 +156,8 @@
 #hp-groups label b { font-size: 14px; }
 #hp-groups small { display: block; color: var(--sub); font-size: 13px; margin-top: 2px; }
 #hp-groups summary:focus-visible, #hp-manual:focus-visible, .hp-review-toggle:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+#hp-lists { display:flex; gap:4px; padding:4px; margin-bottom:12px; background:var(--fill); border-radius:18px; }
+#hp-lists button { flex:1; min-height:44px; border-radius:14px; text-align:center; color:var(--sub); font-weight:650; font-size:14px; }
+#hp-lists button[aria-pressed=true] { color:var(--ink); background:var(--card); box-shadow:var(--wk-edge, inset 0 0 0 1px var(--line)); }
+#hp-lists button:focus-visible { outline:2px solid var(--acc); outline-offset:-2px; }
