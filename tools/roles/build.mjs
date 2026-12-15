@@ -45,7 +45,7 @@ function buildPack(series,pack) {
     const rows=block.split('\n').map(s=>s.split('|'));
     assert.deepEqual(rows.map(r=>r.length),[12,3,4,4,3]);
     const [[key,name,gender,age,occupation,stage,appearance,pic,aliases,tags,contrast,stats],
-      [relation,likes,dislikes],[past,turn,persona,secret],[intro,notes,phrases,guard],[opening,response,terms]]=rows;
+      [relation,likes,dislikes],[past,turn,analysis,secret],[intro,notes,phrases,guard],[opening,response,terms]]=rows;
     const [rational,humor,empathy,clingy,candor]=stats.split(',').map(Number);
     const [ep,num]=pic.split('_').map(Number);
     const missing=pack.pending?.[key];
@@ -67,9 +67,12 @@ function buildPack(series,pack) {
     }
     const lexicon=terms.split('/').map(t=>t.split('='));
     // 保留每位角色五行的稿件格式。故事欄以字面上的 \n 分段，圖鑑和聊天共用同一份經歷。
-    const paragraphs=[past,turn].flatMap(s=>s.split('\\n'));
-    assert(paragraphs.every(p=>p && p===p.trim() && !p.startsWith('#')),name+' 故事分段格式');
-    const background=paragraphs.join('\n');
+    const paragraphs = (...parts) => {
+      const lines=parts.flatMap(s=>s.split('\\n'));
+      assert(lines.every(p=>p && p===p.trim() && !p.startsWith('#')),name+' 分段格式');
+      return lines.join('\n');
+    };
+    const background=paragraphs(past,turn), persona=paragraphs(analysis);
     const neverDo=[guard,'只走適齡的朋友、同伴或原設定關係，不發展曖昧或成人互動。不代替對方表達意願。','依照本卡時間點，只談親身知道的事。其他角色的回憶不會自動成為自己的記憶。'];
     const speech={catchphrases:phrases.split('/'),emojis:[],length:'medium',callUser:'',notes};
     const data={gender,age,occupation,appearance,relation,background,persona,likes:likes.split(','),dislikes:dislikes.split(','),
@@ -185,7 +188,7 @@ function buildPack(series,pack) {
       [d.gender,c.showcase.ageNote || (d.age&&d.age+' 歲'),d.occupation,d.district].filter(Boolean).join(' · '),
       ...(c.showcase.profile?[(game?'**遊戲人物資料**　':'**動畫人物資料**　')+[...(d.birthday?[['生日',d.birthday.split('-').map(Number).join(' 月 ')+' 日']]:[]),...c.showcase.profile].map(x=>x.join(' ')).join(' · ')]:[]),
       d.appearance,
-      '### 故事背景',...d.background.split('\n'),'### 人格與內心',d.persona,d.secrets[0].text,
+      '### 故事背景',...d.background.split('\n'),'### 人格與內心',...d.persona.split('\n'),d.secrets[0].text,
       '偏好｜'+d.likes.join('、')+'\n\n介意｜'+d.dislikes.join('、'),
       ...portrayalText(c),
       '### 人物關係',d.circle.map(x=>'- **'+x.name+'**（'+x.role+'）　'+x.personaLine).join('\n'),

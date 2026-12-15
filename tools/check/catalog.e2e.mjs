@@ -467,20 +467,33 @@ try {
     console.log(width + 'px 隱藏劇透、重載、跳過正文請求、只展開一位、切換角色及恢復標籤搜尋通過');
     const only = page.locator('[data-read="story"]'), everything = page.locator('[data-read="all"]');
     const checkExcerpt = async (name,code) => {
+      const {book,edition,ageText} = list.find(c => c.name===name && (c.edition || c.title)===code);
       await page.locator('#story h3').first().waitFor();
       assert.equal(await only.getAttribute('aria-pressed'),'true');
       assert.equal(await page.locator('#name').innerText(),name);
       assert((await page.locator('#bio small').first().innerText()).includes(code));
       assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
       const excerpt = await page.locator('#story').innerText();
-      assert.deepEqual(await page.locator('#story strong').allTextContents(),['遊戲人物資料']);
+      assert.deepEqual(await page.locator('#story strong').allTextContents(),[edition ? '遊戲人物資料' : '動畫人物資料']);
+      assert.equal(await page.locator('#bio .age').textContent(),'年齡　'+ageText);
       assert.equal(await page.locator('#story blockquote, #story a').count(),0);
-      const book = code.startsWith('P') ? 'persona' : 'dr';
       const text = readFileSync(new URL('docs/characters-'+book+'.md',base),'utf8');
       const profile = text.split(/^## /m).find(s => s.startsWith(name+'\n'));
       const background = profile.split('### 故事背景')[1].split('### 人格與內心')[0].trim();
-      assert.equal(background.split('\n\n').length, 5, name+' 遊戲經歷段落');
+      assert.equal(background.split('\n\n').length, 5, name+' 經歷段落');
       assert(!background.includes('\\n'), name+' 分段符號不應顯示');
+      if (book === 'jjk') {
+        assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
+        assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
+        if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
+        if (name === '虎杖悠仁') assert.doesNotMatch(excerpt,/七海|少年院|吉野|復生|束縛/);
+        if (name === '兩面宿儺') assert.match(background,/少年院[\s\S]*生得領域[\s\S]*束縛/);
+        if (name === '乙骨憂太') assert.match(background,/祈本里香[\s\S]*百鬼夜行[\s\S]*海外[\s\S]*澀谷事變/);
+        if (name === '釘崎野薔薇') {
+          assert.match(ageText,/初到東京時 15 歲.*8 月 7 日.*16 歲.*推算/);
+          assert(!excerpt.includes(ageText),'角色頂部已有年齡，正文不重複');
+        }
+      }
       if (name === '七海千秋') {
         assert.match(background,/賈巴沃克島[\s\S]*第一次學級裁判[\s\S]*圖書館/);
         assert.doesNotMatch(excerpt,/人工智慧|觀察者|新世界程式|雪染千紗/);
@@ -520,6 +533,14 @@ try {
       }
     }
     console.log(width+'px 全部遊戲版角色直連、正文和年齡通過');
+    const jjk = list.filter(c=>c.book==='jjk');
+    assert.equal(jjk.length,11);
+    for (const c of jjk) {
+      await page.goto(origin+'/roles/?work=jjk&read=story#'+c.id);
+      await checkExcerpt(c.name,c.title);
+      if (['夏油傑','釘崎野薔薇'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+    }
+    console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
     const gameUrl = origin+'/roles/?work=dr&edition=SDR2';
     await page.goto(gameUrl+'#official_dr_chiaki');
     await checkExcerpt('七海千秋','SDR2');

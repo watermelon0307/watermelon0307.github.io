@@ -311,6 +311,12 @@ SOFTWARE.
 
 動畫官網各集公開劇照，原檔未改動。© 芥見下々／集英社・呪術廻戦製作委員会。圖片不適用本專案授權，未核實另行公開再散布的權利。角色對話與心理詮釋為非官方二創。
 
+人物經歷依動畫各篇與劇場版整理。以下為官方分集簡介與電影介紹，含劇透，僅供查閱篇章。簡介未逐一列出回憶中的細節。劇照來源的集數與人物卡採用的時間點分開記錄。
+
+- 五條、夏油、甚爾與七海在高專時期的往事可參閱[第 25 集](https://jujutsukaisen.jp/episodes/25.php)、[第 27 集](https://jujutsukaisen.jp/episodes/27.php)及[第 29 集](https://jujutsukaisen.jp/episodes/29.php)。夏油、甚爾的卡只到委託之初。
+- 虎杖、伏黑、釘崎的入學經過見[第 1 集](https://jujutsukaisen.jp/episodes/01.php)、[第 2 集](https://jujutsukaisen.jp/episodes/02.php)、[第 3 集](https://jujutsukaisen.jp/episodes/03.php)。宿儺的卡延伸至[第 6 集](https://jujutsukaisen.jp/episodes/06.php)，七海帶隊調查見[第 9 集](https://jujutsukaisen.jp/episodes/09.php)。
+- 乙骨、真希、狗卷與熊貓的同期經歷見[《劇場版 咒術迴戰 0》](https://jujutsukaisen-movie.jp/)。交流會前後另見[第 14 集](https://jujutsukaisen.jp/episodes/14.php)、[第 17 集](https://jujutsukaisen.jp/episodes/17.php)、[第 18 集](https://jujutsukaisen.jp/episodes/18.php)。乙骨歸國的時期可對照[第 47 集](https://jujutsukaisen.jp/episodes/47.php)和[第 48 集](https://jujutsukaisen.jp/episodes/48.php)。
+
 | 角色 | 檔案 | 動畫官網原圖 |
 |---|---|---|
 | 五條悟 | /avatars/jjk-gojo.jpg | [第 2 集・3](https://jujutsukaisen.jp/images/episodes/2-3.jpg) |
