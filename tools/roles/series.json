@@ -1149,5 +1149,56 @@
       "liu": "webp"
     },
     "imageCredit": "頭像取自日本播出版 B8station《百妖譜 京師篇》分集劇照，配音採動畫中日版本"
+  },
+  "dali": {
+    "labels": {
+      "s76": "B 站動畫片段〈猫爷〉",
+      "s92": "B 站動畫片段〈告诉我〉",
+      "s36": "B 站動畫片段〈丘神纪将军〉",
+      "s81": "B 站動畫片段〈在我身边都不会有好下场〉",
+      "s90": "B 站動畫片段〈等一下〉"
+    },
+    "profiles": {
+      "libing": {
+        "zhCast": "郭盛"
+      },
+      "chenshi": {
+        "zhCast": "昱霖"
+      },
+      "qiushenji": {
+        "zhCast": "藤新",
+        "portraitNote": "B 站動畫片段標題封面，正片無字畫格待核對"
+      },
+      "cuibei": {
+        "zhCast": "皇貞季"
+      },
+      "alibaba": {
+        "zhCast": "豆糕送你走"
+      }
+    },
+    "sources": {
+      "s76": "https://i0.hdslb.com/bfs/archive/1fafb5c7af3b249daf020af5d7458755798ac61e.png",
+      "s92": "https://i0.hdslb.com/bfs/archive/039aabd79651c21cf2b204619ed30ac8b9344236.png",
+      "s36": "https://i0.hdslb.com/bfs/archive/0f5181ffba01162fc8497de7a322f47469fd95be.png",
+      "s81": "https://i0.hdslb.com/bfs/archive/b1bccd730beb5c7cbb65a771b0adbdad000ee106.png",
+      "s90": "https://i0.hdslb.com/bfs/archive/80655af300137460c64374049d93f866e5f70abf.png"
+    },
+    "count": 5,
+    "chapters": true,
+    "students": [],
+    "title": "大理寺日誌",
+    "en": "White Cat Legend",
+    "author": "R·C",
+    "world": "ancient",
+    "category": "fantasy",
+    "portraitFocus": {
+      "libing": 54,
+      "chenshi": 52,
+      "qiushenji": 43,
+      "cuibei": 24,
+      "alibaba": 12
+    },
+    "imageFormat": "png",
+    "imageCredit": "頭像採自嗶哩嗶哩《大理寺日誌》高能速刷動畫片段縮圖，丘神紀為帶標題的片段封面。配音採用中文動畫版"
   }
 }

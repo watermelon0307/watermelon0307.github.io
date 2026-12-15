@@ -763,3 +763,17 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 桃夭 | /avatars/baiyao-taoyao.webp | [《京師篇》第 2 話〈拈花（下）〉第 2 張](https://b8station.tv/hyakuyoufu/3assets/images/story/story2_2.webp) |
 | 磨牙 | /avatars/baiyao-moya.webp | [《京師篇》第 1 話〈拈花（上）〉第 2 張](https://b8station.tv/hyakuyoufu/3assets/images/story/story1_2.webp) |
 | 柳公子 | /avatars/baiyao-liu.webp | [《京師篇》第 9 話〈龍雀（上）〉第 3 張](https://b8station.tv/hyakuyoufu/3assets/images/story/story9_3.webp) |
+
+## 《大理寺日誌》李餅、陳拾、丘神紀、崔倍、阿里巴巴角色頭像
+
+R·C 原作，好傳動畫製作。[嗶哩嗶哩第一季](https://www.bilibili.com/bangumi/play/ss32321)的[動畫配音及片段清單](https://api.bilibili.com/pgc/view/web/season?season_id=32321)，另對照[人物資料](https://zh.moegirl.org.cn/大理寺日志)與 [Bangumi 動畫人物造型](https://bgm.tv/subject/183957/characters)。姓名依動畫署名「丘神紀」，另收「邱神紀」為搜尋別名。
+
+「高能速刷」片段原圖分別來自[李餅](https://www.bilibili.com/bangumi/play/ep744942)、[陳拾](https://www.bilibili.com/bangumi/play/ep744958)、[丘神紀](https://www.bilibili.com/bangumi/play/ep744898)、[崔倍](https://www.bilibili.com/bangumi/play/ep744947)、[阿里巴巴](https://www.bilibili.com/bangumi/play/ep744956)。保留原始 PNG，丘神紀含節目標題，待取得無字劇照。圖片權利歸原權利人，圖片不適用專案授權，公開再散布許可未核實。
+
+| 角色 | 檔案 | 動畫片段原圖 |
+|---|---|---|
+| 李餅 | /avatars/dali-libing.png | [B 站動畫片段〈猫爷〉](https://i0.hdslb.com/bfs/archive/1fafb5c7af3b249daf020af5d7458755798ac61e.png) |
+| 陳拾 | /avatars/dali-chenshi.png | [B 站動畫片段〈告诉我〉](https://i0.hdslb.com/bfs/archive/039aabd79651c21cf2b204619ed30ac8b9344236.png) |
+| 丘神紀 | /avatars/dali-qiushenji.png | [B 站動畫片段〈丘神纪将军〉](https://i0.hdslb.com/bfs/archive/0f5181ffba01162fc8497de7a322f47469fd95be.png) |
+| 崔倍 | /avatars/dali-cuibei.png | [B 站動畫片段〈在我身边都不会有好下场〉](https://i0.hdslb.com/bfs/archive/b1bccd730beb5c7cbb65a771b0adbdad000ee106.png) |
+| 阿里巴巴 | /avatars/dali-alibaba.png | [B 站動畫片段〈等一下〉](https://i0.hdslb.com/bfs/archive/80655af300137460c64374049d93f866e5f70abf.png) |

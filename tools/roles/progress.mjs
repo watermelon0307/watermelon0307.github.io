@@ -7,6 +7,7 @@ const read=p=>fs.readFileSync(p,'utf8');
 const series=JSON.parse(read('tools/roles/series.json'));
 const db=JSON.parse(Buffer.from(read('index.app.js').match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1],'base64'));
 const aliases=new Map([
+  ['大理寺日誌|邱神紀','official_dali_qiushenji'],
   ['凸變英雄X|洛璃','official_herox_loli'],
   ['凸變英雄X|龍少','official_herox_dragon'],
   ['主播女孩重度依賴|超絕最可愛天使醬','official_kangel']]);
