@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const query = $('query'), work = $('work'), reader = $('reader');
 const norm = s => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 const github = 'https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/';
-const books = new Map();
+const books = new Map(), groups = new Map();
 let cards = [], shown = 20, active = '', fromList = false;
 
 function el(tag, text, cls) {
@@ -40,19 +40,43 @@ function card(c) {
   link.append(cover, tags(c.tags.slice(0, 2)));
   return link;
 }
+function series(group) {
+  const cover = group.find(c => c.avatar) || group[0];
+  const link = el('a', '', 'card series');
+  link.href = '?work=' + encodeURIComponent(cover.book);
+  link.setAttribute('aria-label', '瀏覽《' + cover.title + '》' + group.length + ' 位角色');
+  const pic = el('div', '', 'cover');
+  pic.append(avatar(cover));
+  const info = el('div', '', 'series-title');
+  info.append(el('h2', cover.title), el('small', group.length + ' 位角色'));
+  link.append(pic, info);
+  return link;
+}
+function syncWork() {
+  const path = new URL(location.href);
+  const group = groups.get(work.value);
+  if (group) path.searchParams.set('work', group[0].book);
+  else path.searchParams.delete('work');
+  path.searchParams.delete('q');
+  history.replaceState(history.state, '', path);
+  display();
+}
 function display(append = false) {
   const term = norm(query.value.trim());
-  const list = cards.filter(c => (!work.value || work.value === c.title) &&
+  const directory = !term && !work.value;
+  const list = directory ? Array.from(groups.values()) : cards.filter(c => (!work.value || work.value === c.title) &&
     (!term || [c.name, c.title, ...c.aliases, ...c.tags].some(s => norm(s).includes(term))));
   if (term) {
     const weight = c => norm(c.name) === term ? 0 : c.aliases.some(a => norm(a) === term) ? 1 : 2;
     list.sort((a, b) => weight(a) - weight(b));
   }
-  $('count').textContent = list.length ? list.length + ' 位角色' : '沒有符合的角色，試試其他名字或作品。';
+  $('count').textContent = directory ? '依作品瀏覽 · ' + groups.size + ' 部作品' :
+    list.length ? (work.value ? work.value + ' · ' : '') + list.length + ' 位角色' : '沒有符合的角色，試試其他名字或作品。';
   $('reset').hidden = !query.value && !work.value;
+  $('reset').textContent = work.value ? '‹ 全部作品' : '清除搜尋';
   if (!append) { $('list').replaceChildren(); shown = 20; }
   const start = $('list').childElementCount;
-  $('list').append(...list.slice(start, shown).map(card));
+  $('list').append(...list.slice(start, shown).map(directory ? series : card));
   $('more').hidden = list.length <= shown;
   if (append) $('list').children[start]?.focus();
 }
@@ -113,12 +137,18 @@ function closeReader() {
 }
 async function init() {
   cards = JSON.parse(await load('catalog.json'));
-  const titles = [...new Set(cards.map(c => c.title))];
-  $('total').textContent = titles.length + ' 部作品　' + cards.length + ' 位角色';
-  for (const title of titles) work.add(new Option(title, title));
-  query.value = new URLSearchParams(location.search).get('q') || '';
-  query.oninput = work.onchange = () => display();
-  $('reset').onclick = () => { work.value = query.value = ''; display(); query.focus(); };
+  for (const c of cards) {
+    if (!groups.has(c.title)) groups.set(c.title, []);
+    groups.get(c.title).push(c);
+  }
+  $('total').textContent = groups.size + ' 部作品　' + cards.length + ' 位角色';
+  for (const title of groups.keys()) work.add(new Option(title, title));
+  const params = new URLSearchParams(location.search);
+  work.value = cards.find(c => c.book === params.get('work'))?.title || '';
+  query.value = params.get('q') || '';
+  query.oninput = () => display();
+  work.onchange = syncWork;
+  $('reset').onclick = () => { work.value = query.value = ''; syncWork(); query.focus(); };
   $('more').onclick = () => { shown += 20; display(true); };
   $('back').onclick = closeReader;
   reader.oncancel = e => { e.preventDefault(); closeReader(); };

@@ -25,7 +25,7 @@ const last = db.filter(c => c.fan && c.showcase?.chapter && c.avatar?.startsWith
 assert.ok(last);
 const files = ['index.html', 'sw.js', 'ops/data/officials.json', 'index.app.js', 'warmth-os.js',
   'roles/index.html', 'roles/catalog.js', 'roles/catalog.json', 'roles/catalog.css', 'docs/characters-dali.md',
-  'os/Library.html', 'os/hub-data.js', 'os/hub-engine.js', 'os/hub-ui.js', 'os/hub-views.js', last.avatar.slice(1)];
+  'os/Library.html', 'os/hub.css', 'os/hub-data.js', 'os/hub-engine.js', 'os/hub-ui.js', 'os/hub-views.js', last.avatar.slice(1)];
 async function verify(path) {
   const url = new URL(path, site);
   assert.equal(url.origin, new URL(site).origin);

@@ -118,12 +118,24 @@ async function checkFeedVisibility(page, characterId) {
 
 async function checkDraft(fr) {
   const stored = () => fr.evaluate(() => JSON.parse(localStorage.getItem('warmth.moments')));
+  const save = async () => {
+    const composer = fr.getByRole('dialog', { name: '發布動態' });
+    // 重載後編輯器會從底部滑入，確認按鈕整個露出後再從畫面點擊。
+    await composer.evaluate(async el => {
+      await Promise.all(el.getAnimations().map(animation => animation.finished));
+    });
+    const button = composer.getByRole('button', { name: '存草稿', exact: true });
+    const area = await button.boundingBox();
+    const bar = await fr.page().locator('.wos-win.top .wos-homebar').boundingBox();
+    ok(area && bar && area.y + area.height <= bar.y, '存草稿按鈕完整避開主畫面手勢區', {area, bar});
+    await button.click();
+  };
   await fr.evaluate(() => WOS.instance().openComp({ text: '草稿第一版', vis: 'me' }));
-  await fr.getByRole('button', { name: '存草稿', exact: true }).click();
+  await save();
   const first = (await stored()).drafts[0];
   ok(first?.cd.text === '草稿第一版', '存草稿按鈕回應時，已可從本機讀出第一版');
   await fr.evaluate(() => WOS.instance().cdSet({ text: '草稿第二版' }));
-  await fr.getByRole('button', { name: '存草稿', exact: true }).click();
+  await save();
   let data = await stored();
   ok(data.drafts.length === 1 && data.drafts[0].id === first.id && data.drafts[0].cd.text === '草稿第二版', '重複保存沿用同一份草稿');
   await fr.evaluate(id => WOS.instance().useDraft(id), first.id);
@@ -140,7 +152,8 @@ async function checkDraft(fr) {
     window.realDraftStorage = inst.ls;
     inst.ls = () => ({ setItem() { throw new DOMException('full', 'QuotaExceededError'); } });
   });
-  await fr.getByRole('button', { name: '存草稿', exact: true }).click();
+  await save();
+  await fr.waitForFunction(() => WOS.instance().state.toast?.text?.includes('無法寫入'));
   await fr.getByRole('dialog', { name: '發布動態' }).getByRole('button', { name: '發布', exact: true }).click();
   data = await stored();
   ok(await fr.evaluate(() => WOS.instance().state.cd?.text === '編輯器的第三版' && WOS.instance().state.toast.text.includes('無法寫入')) && data.drafts[0].cd.text === '草稿第二版', '空間不足時保留舊版本、目前編輯及失敗提示');
@@ -149,7 +162,7 @@ async function checkDraft(fr) {
   data = await stored();
   ok(!data.drafts.some(x => x.id === first.id) && data.posts.some(x => x.text === '編輯器的第三版' && x.vis === 2), '重試成功後私密貼文和草稿移除一起寫入');
   await fr.evaluate(() => WOS.instance().openComp({ text: '半小時後的貼文', sched: 'm30', vis: 'me' }));
-  await fr.getByRole('button', { name: '存草稿', exact: true }).click();
+  await save();
   await fr.getByRole('dialog', { name: '發布動態' }).getByRole('button', { name: '排程', exact: true }).first().click();
   data = await stored();
   ok(!data.drafts.length && data.sched.some(job => job.post.text === '半小時後的貼文' && job.at > Date.now()), '排程與草稿移除一起寫入，保留未來的發布時間');

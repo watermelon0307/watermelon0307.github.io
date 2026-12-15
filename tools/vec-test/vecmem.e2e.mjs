@@ -206,6 +206,43 @@ async function run(BR) {
     await hf.locator('.hb-page').waitFor({ state: 'hidden' });
     ok(await inp.inputValue() === '大理寺日誌' && await hf.locator('#hbgrid .hb-cover').count() === 5,
       '資料頁返回鍵未受外層遮擋，保留作品查詢與五人結果');
+    const anime = hf.locator('#hbcats [data-v="anime"]');
+    await anime.click();
+    const tiles = hf.locator('.hb-work');
+    await tiles.first().waitFor();
+    const titles = new Set(official.body.filter(c => c.fan && ['anime','manga'].includes(c.source.type)).map(c => c.source.work));
+    const expected = official.body.filter(c => c.fan && titles.has(c.source.work));
+    const actual = await tiles.evaluateAll(all => all.map(b => [b.dataset.v,parseInt(b.querySelector('small').textContent)]));
+    ok(actual.length === titles.size && new Set(actual.map(a => a[0])).size === titles.size &&
+      actual.every(([title, count]) => count === expected.filter(c => c.source.work === title).length) &&
+      (await anime.innerText()).includes(String(expected.length)), '動漫依作品分組，' + titles.size + ' 部作品共 ' + expected.length + ' 位角色', actual);
+    await shot(p,'works');
+    const openWork = async title => {
+      await hf.locator('.hb-work[data-v="' + title + '"]').click();
+      const ids = await hf.locator('#hbgrid .hb-card').evaluateAll(all => all.map(b => b.dataset.id));
+      const group = expected.filter(c => c.source.work === title);
+      ok(ids.length === group.length && group.every(c => ids.includes('off:' + c.id)), title + ' 只列同作角色，保留跨媒體版本', ids);
+    };
+    await openWork('彈丸論破系列');
+    await hf.getByRole('button',{ name:'‹ 全部作品' }).click();
+    ok(await hf.evaluate(() => document.activeElement.dataset.v === '彈丸論破系列'), '返回目錄保留原作品焦點');
+    await openWork('非人哉');
+    await shot(p,'works-feiren');
+    await inp.fill('哪吒');
+    await inp.press('Enter');
+    const hits = await hf.locator('#hbgrid .hb-card').evaluateAll(all => all.map(b=>YWHub.S.byId[b.dataset.id].workName));
+    ok(hits.length === 2 && hits.includes('非人哉') && hits.includes('羅小黑戰記'), '同名哪吒可跨作品搜尋，兩張卡分開', hits);
+    await hf.getByRole('button',{ name:'‹ 全部作品' }).click();
+    await openWork('大理寺日誌');
+    await hf.locator('#hbgrid .hb-cover[aria-label*="李餅"]').click();
+    await hf.getByRole('button', { name: '返回', exact: true }).click();
+    await hf.locator('.hb-page').waitFor({ state: 'hidden' });
+    ok(await hf.locator('#hbgrid .hb-card').count() === 5, '關閉角色頁仍停在相同作品');
+    await hf.locator('[data-a=works]').press('Escape');
+    ok(await tiles.count() === titles.size, 'Escape 返回作品目錄');
+    await hf.locator('#hbcats [data-v=game]').click();
+    ok(await hf.locator('#hbgrid .hb-card').count() === official.body.filter(c=>c.fan && c.source.type === 'game').length,
+      '遊戲分類不受影響');
     ok(!errs.length, '手機角色搜尋無頁面錯誤', errs);
     await ctx.close();
     return;

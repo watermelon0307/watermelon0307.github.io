@@ -699,3 +699,15 @@ html.hb-in .hb-tnav { display: none; }
 .hb-dialogue + .hb-dialogue { margin-top: 1rem; }
 .hb-dialogue p + p { margin-top: .4rem; }
 .hb-blk:has([data-v="chapter"]) { scroll-margin-top: 7.5rem; }
+
+/* 動漫作品目錄。使用原卡的圖片取景，標題和人數置於圖片以外。 */
+.hb-works { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(145px,46%),1fr)); gap:13px 11px; padding:2px 2px 18px }
+.hb-works .hb-work { display:flex; flex-direction:column; text-align:left; border-radius:16px; background:var(--card); overflow:hidden; border:1px solid var(--line2); min-width:0 }
+.hb-work-pic { display:grid; place-items:center; width:100%; aspect-ratio:1.65; position:relative; background:var(--card2); font-size:30px }
+.hb-work-pic img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+.hb-work b { margin:10px 11px 3px; font-size:15px; line-height:1.4; color:var(--white); overflow-wrap:anywhere }
+.hb-work small { padding:0 11px 10px; margin-top:auto; color:var(--ice); font-size:12px }
+.hb-work:hover { border-color:var(--ice) }
+.hb-workbar { display:flex; gap:12px; align-items:center; margin-bottom:10px }
+.hb-workbar button { color:var(--ice); font-weight:600; padding:10px 6px; flex:none }
+.hb-workbar h2 { margin:0; font-size:17px; overflow-wrap:anywhere }

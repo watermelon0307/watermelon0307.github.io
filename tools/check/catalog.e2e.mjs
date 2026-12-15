@@ -41,6 +41,14 @@ try {
     assert.equal(new URL(page.url()).hash, '');
     assert((await page.locator('#total').innerText()).includes(list.length + ' 位角色'));
     const search = page.getByRole('searchbox');
+    await page.waitForFunction(() => document.querySelector('.series img')?.naturalWidth > 0);
+    await shot('works');
+    await page.locator('a[href="?work=dali"]').click();
+    await page.waitForSelector('a[href="#official_dali_libing"]');
+    assert.equal(await page.locator('.card').count(),5);
+    assert.equal(await page.locator('#work').inputValue(),'大理寺日誌');
+    await page.locator('#reset').click();
+    assert.equal(new URL(page.url()).search, '');
     await search.fill('大理寺日誌');
     assert.equal(await page.locator('.card').count(), 5);
     await page.evaluate(() => Promise.all(Array.from(document.querySelectorAll('.card img'), i => { i.loading='eager';return i.decode(); })));
@@ -60,7 +68,7 @@ try {
     await page.locator('dialog').waitFor({state:'hidden'});
     await page.locator('#reset').click();
     await page.locator('#more').click();
-    assert.equal(await page.locator('.card').count(),40);
+    assert.equal(await page.locator('.series').count(),Math.min(40,new Set(list.map(c=>c.title)).size));
     await search.fill('三鷹朝');
     await page.locator('.card').click();
     await view('三鷹朝');

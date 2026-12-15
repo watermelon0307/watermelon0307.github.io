@@ -136,7 +136,7 @@
 | [Ledger](../os/Ledger.html) | 5 | 11 | 133 | 20 | 2 | 1 | 0 | 1 | 0 |
 | [Letters](../os/Letters.dc.html) | 9 | 6 | 64 | 4 | 3 | 8 | 1 | 7 | 0 |
 | [LiarManor](../os/LiarManor.html) | 1 | 7 | 63 | 1 | 1 | 6 | 1 | 1 | 0 |
-| [Library](../os/Library.html) | 5 | 12 | 186 | 37 | 9 | 7 | 1 | 1 | 1 |
+| [Library](../os/Library.html) | 5 | 12 | 189 | 37 | 9 | 7 | 1 | 1 | 1 |
 | [Link](../os/Link.html) | 2 | 4 | 0 | 1 | 4 | 0 | 1 | 1 | 0 |
 | [MCP](../os/MCP.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [Main](../os/Main.dc.html) | 20 | 16 | 264 | 18 | 19 | 49 | 4 | 7 | 0 |
