@@ -1417,6 +1417,12 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 跑跑 | /avatars/fm-paopao.jpg | [Bangumi 人物條目圖](https://lain.bgm.tv/pic/crt/l/92/7d/218478_crt_h0N5M.jpg) |
 | 阿衡 | /avatars/fm-aheng.jpg | [Bangumi 人物條目圖](https://lain.bgm.tv/pic/crt/l/26/69/218479_crt_2a83T.jpg) |
 | 秦王 | /avatars/fm-qin.jpg | [Bangumi 人物條目圖](https://lain.bgm.tv/pic/crt/l/87/53/218480_crt_3Cr39.jpg) |
+| 熊婆婆 | /avatars/fm-granny.jpg | [第5集・百重回憶中的熊婆婆](https://bimp.hdslb.com/videoshotpvhdboss/40900300720_vofjcb-0002.jpg#xywh=2880,810,480,270) |
+| 機車男 | /avatars/fm-rider.jpg | [第5集・機車男・雨中側臉](https://bimp.hdslb.com/videoshotpvhdboss/40900300720_vofjcb-0001.jpg#xywh=2400,1350,480,270) |
+| 關潮父親 | /avatars/fm-father.jpg | [第6集・關潮回家時的父親背影](https://bimp.hdslb.com/videoshotpvhdboss/41123187478_qxpx9b-0001.jpg#xywh=3360,2430,480,270) |
+| 馬力強 | /avatars/fm-ma.jpg | [第6集・遊戲場景代圖，馬力強本人造型待核](https://bimp.hdslb.com/videoshotpvhdboss/41123187478_qxpx9b-0001.jpg#xywh=1440,1350,480,270) |
+| 大荒謬A | /avatars/fm-membera.jpg | [第1集・大荒謬成員持圖畫面，A、B 對應未核實](https://bimp.hdslb.com/videoshotpvhdboss/40994211366_6tsr1b-0002.jpg#xywh=2880,1620,480,270) |
+| 大荒謬B | /avatars/fm-memberb.jpg | [第1集・大荒謬面具特寫，A、B 對應未核實](https://bimp.hdslb.com/videoshotpvhdboss/40994211366_6tsr1b-0002.jpg#xywh=3360,1890,480,270) |
 
 ## 地縛少年花子君｜地縛少年花子君
 

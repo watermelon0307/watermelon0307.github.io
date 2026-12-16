@@ -3778,7 +3778,8 @@
         "portraitNote": "B站分集或角色宣傳片封面"
       },
       "granny": {
-        "zhCast": "劉曉倩"
+        "zhCast": "劉曉倩",
+        "portraitNote": "第5集・百重回憶中的熊婆婆"
       },
       "halo": {
         "zhCast": "星潮",
@@ -3793,7 +3794,8 @@
         "portraitNote": "Bangumi 人物條目圖"
       },
       "ma": {
-        "zhCast": "齊璇"
+        "zhCast": "齊璇",
+        "portraitNote": "第6集・遊戲場景代圖，馬力強本人造型待核"
       },
       "paopao": {
         "zhCast": "萬純",
@@ -3808,16 +3810,20 @@
         "portraitNote": "Bangumi 人物條目圖"
       },
       "father": {
-        "zhCast": "森中人"
+        "zhCast": "森中人",
+        "portraitNote": "第6集・關潮回家時的父親背影"
       },
       "membera": {
-        "zhCast": "森中人"
+        "zhCast": "森中人",
+        "portraitNote": "第1集・大荒謬成員持圖畫面，A、B 對應未核實"
       },
       "memberb": {
-        "zhCast": "貔貅肛"
+        "zhCast": "貔貅肛",
+        "portraitNote": "第1集・大荒謬面具特寫，A、B 對應未核實"
       },
       "rider": {
-        "zhCast": "李昊甲"
+        "zhCast": "李昊甲",
+        "portraitNote": "第5集・機車男・雨中側臉"
       }
     },
     "ageNotes": {
@@ -3860,7 +3866,13 @@
       "kseven": 50,
       "paopao": 50,
       "aheng": 50,
-      "qin": 50
+      "qin": 50,
+      "granny": 87,
+      "rider": 47,
+      "father": 55,
+      "ma": 50,
+      "membera": 42,
+      "memberb": 57
     },
     "sources": {
       "guanchao": "https://i0.hdslb.com/bfs/archive/066a0c96c59b2fa7739146d75b6df7dbdf838dcb.png",
@@ -3878,7 +3890,13 @@
       "kseven": "https://lain.bgm.tv/pic/crt/l/02/45/218477_crt_KE4EK.jpg",
       "paopao": "https://lain.bgm.tv/pic/crt/l/92/7d/218478_crt_h0N5M.jpg",
       "aheng": "https://lain.bgm.tv/pic/crt/l/26/69/218479_crt_2a83T.jpg",
-      "qin": "https://lain.bgm.tv/pic/crt/l/87/53/218480_crt_3Cr39.jpg"
+      "qin": "https://lain.bgm.tv/pic/crt/l/87/53/218480_crt_3Cr39.jpg",
+      "granny": "https://bimp.hdslb.com/videoshotpvhdboss/40900300720_vofjcb-0002.jpg#xywh=2880,810,480,270",
+      "rider": "https://bimp.hdslb.com/videoshotpvhdboss/40900300720_vofjcb-0001.jpg#xywh=2400,1350,480,270",
+      "father": "https://bimp.hdslb.com/videoshotpvhdboss/41123187478_qxpx9b-0001.jpg#xywh=3360,2430,480,270",
+      "ma": "https://bimp.hdslb.com/videoshotpvhdboss/41123187478_qxpx9b-0001.jpg#xywh=1440,1350,480,270",
+      "membera": "https://bimp.hdslb.com/videoshotpvhdboss/40994211366_6tsr1b-0002.jpg#xywh=2880,1620,480,270",
+      "memberb": "https://bimp.hdslb.com/videoshotpvhdboss/40994211366_6tsr1b-0002.jpg#xywh=3360,1890,480,270"
     },
     "labels": {
       "guanchao": "B站分集或角色宣傳片封面",
@@ -3896,7 +3914,13 @@
       "kseven": "Bangumi 人物條目圖",
       "paopao": "Bangumi 人物條目圖",
       "aheng": "Bangumi 人物條目圖",
-      "qin": "Bangumi 人物條目圖"
+      "qin": "Bangumi 人物條目圖",
+      "granny": "第5集・百重回憶中的熊婆婆",
+      "rider": "第5集・機車男・雨中側臉",
+      "father": "第6集・關潮回家時的父親背影",
+      "ma": "第6集・遊戲場景代圖，馬力強本人造型待核",
+      "membera": "第1集・大荒謬成員持圖畫面，A、B 對應未核實",
+      "memberb": "第1集・大荒謬面具特寫，A、B 對應未核實"
     },
     "imageFormats": {
       "guanchao": "png",
@@ -3910,14 +3934,6 @@
       "ash": "png",
       "lamp": "png",
       "halo": "png"
-    },
-    "pending": {
-      "granny": "尚未核實熊婆婆的單人畫面，暫用名字標誌",
-      "ma": "尚未核實馬力強的單人畫面，暫用名字標誌",
-      "father": "尚未核實關潮父親的單人畫面，暫用名字標誌",
-      "membera": "尚未核實大荒謬A的單人畫面，暫用名字標誌",
-      "memberb": "尚未核實大荒謬B的單人畫面，暫用名字標誌",
-      "rider": "尚未核實機車男的單人畫面，暫用名字標誌"
     },
     "imageCredit": "依七集動畫本篇整理，含結局資訊。配角僅收錄可核實的出場線索，個性及回答為演繹。劇照與角色宣傳片封面來自嗶哩嗶哩，另有 Bangumi 條目圖",
     "count": 22

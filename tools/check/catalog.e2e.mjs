@@ -1065,6 +1065,7 @@ try {
       assert.equal(entries.length,count);
       if (book === 'fm') {
         const ids = new Set(entries.map(c => c.id));
+        assert(entries.every(c => c.avatar), "記憶管理局全員應有頭像");
         assert(ids.has('official_fm_aheng') && ids.has('official_fm_guanchao'));
         for (const key of ['bug07','bug74','vip','student','shiyan']) assert(!ids.has('official_fm_'+key));
       }
