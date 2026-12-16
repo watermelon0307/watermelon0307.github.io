@@ -929,7 +929,7 @@ envDefs.studio = (h) => {
   h.panel('#ffffff', 1.6, [7, 2, 7], [5, 5]);
   h.panel('#3c3d41', 1, [0, -7, 0], [40, 40]);
 };
-envDefs['warm-room'] = (h) => {
+const warmRoom = envDefs['warm-room'] = (h) => {
   h.dome('#3d2817', '#26170d', '#160d07');
   h.panel('#a6c4ff', 5, [-9, 3, 0], [7, 6]);
   h.panel('#ffcb8f', 13, [0, 8.6, 0], [3, 3]);
@@ -989,17 +989,74 @@ envDefs.neon = (h) => {
   h.panel('#7c3cff', 1.2, [0, 9.6, 0], [9, 9]);
   h.panel('#1a0b2e', 1, [0, -7, 0], [40, 40]);
 };
-const envCache = new WeakMap();             // renderer → Map(name@size → texture)
+// 軟體算圖時，同一套固定暖光不必每次在主執行緒重跑 PMREM。
+// 由 tools/perf-test/w3d-light.mjs 從上面的 warmRoom 烘焙，六面、六層 RGBA16F。
+const roomKey = 'env.warm-room.v1';
+const roomLevels = [256, 128, 64, 32, 16, 8];
+let roomLoad;
+async function loadRoom() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(new URL('./w3d-warm-room.bin', import.meta.url), { signal: controller.signal });
+    if (!response.ok) return;
+    const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+    const buffer = await new Response(stream).arrayBuffer();
+    if (buffer.byteLength !== roomLevels.reduce((n, size) => n + size * size * 6 * 8, 0)) return;
+    const pixels = new Uint16Array(buffer);
+    // 同色頻道逐像素還原差值，保持原來的半精度位元。
+    for (let i = 4; i < pixels.length; i++) pixels[i] += pixels[i - 4];
+    cache.set(roomKey, pixels);
+  } catch { /* 弱網、離線或格式不支援時用原來的即時光照 */ }
+  finally { clearTimeout(timer); }
+}
+env.prepareRoom = () => {
+  if (!gpu.soft || Q.tier !== 'low' || cache.has(roomKey) || typeof DecompressionStream !== 'function') return;
+  return roomLoad ||= loadRoom().finally(() => { roomLoad = null; });
+};
+function roomTexture(pixels) {
+  let offset = 0;
+  // three.js 的 CompressedCubeTexture 佈局包含第 0 層，讓 PMREM 取到正確的最高 LOD。
+  // 打包版未匯出這個類別。用相同的六面描述，GPU 直接接收已解壓的 RGBA16F。
+  const faces = Array.from({ length: 6 }, () => ({ width: roomLevels[0], height: roomLevels[0], mipmaps: [] }));
+  for (const size of roomLevels) for (const face of faces) {
+    const start = offset;
+    offset += size * size * 4;
+    face.mipmaps.push({ width: size, height: size, data: pixels.subarray(start, offset) });
+  }
+  const tex = new T.CubeTexture(faces);
+  tex.isCompressedTexture = true;
+  tex.isCompressedCubeTexture = true;
+  tex.format = T.RGBAFormat;
+  tex.userData.w3dBaked = true;
+  tex.type = T.HalfFloatType;
+  tex.colorSpace = T.LinearSRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = T.LinearMipmapLinearFilter;
+  tex.isPMREMTexture = true;
+  tex.isRenderTargetTexture = true; // 資料讀自 render target，保留它的 X 軸方向。
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const envCache = new WeakMap();             // renderer → Map(name@size:blur → texture)
 function env(name, renderer, opts) {
   const def = envDefs[name]; if (!def) { warn('沒有這個環境：' + name); return null; }
-  const size = (opts && opts.size) || Q.envSize || 256, key = name + '@' + size;
+  const size = opts?.size || Q.envSize || 256, blur = opts?.blur ?? 0.03;
+  const key = name + '@' + size + ':' + blur;
   let map = envCache.get(renderer); if (!map) { map = new Map(); envCache.set(renderer, map); }
   if (map.has(key)) return map.get(key);
-  const sc = new T.Scene(); def(envHelpers(sc));
-  const pm = new T.PMREMGenerator(renderer);
-  const rt = pm.fromScene(sc, (opts && opts.blur) == null ? 0.03 : opts.blur, 0.1, 100, { size });
-  pm.dispose(); disposeTree(sc);
-  const tex = rt.texture; tex.userData.w3dEnv = name; tex.userData.rt = rt; tex.name = 'w3d-env:' + name;
+  const pixels = def === warmRoom && size === 128 && blur === 0.03 && cache.get(roomKey);
+  let tex;
+  if (pixels) tex = roomTexture(pixels);
+  else {
+    const sc = new T.Scene(); def(envHelpers(sc));
+    const pm = new T.PMREMGenerator(renderer);
+    const rt = pm.fromScene(sc, blur, 0.1, 100, { size });
+    pm.dispose(); disposeTree(sc);
+    tex = rt.texture; tex.userData.rt = rt;
+  }
+  tex.userData.w3dEnv = name; tex.name = 'w3d-env:' + name;
   map.set(key, tex);
   return tex;
 }
@@ -1965,6 +2022,10 @@ function stage(el, o) {
     // 軟體繪圖第一次畫到貼圖才上傳，texSubImage2D 會等前面的繪製命令。
     // 只分批上傳會用到的靜態圖片，影片、算圖目標和動態資料仍由原本的 render 處理。
     if (warmN === -1) {
+      const light = scene.environment;
+      if (light?.userData.w3dBaked) {
+        warmQ.push(() => { if (light === scene.environment) renderer.initTexture(light); });
+      }
       const materials = new Set(), textures = new Set();
       scene.traverseVisible(obj => eachMaterial(obj, mat => {
         if (!mat || !mat.visible || materials.has(mat)) return;

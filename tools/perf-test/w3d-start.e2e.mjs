@@ -39,12 +39,14 @@ async function visible([name, selector, lang, tone, width, height]) {
     const stats = await page.evaluate(q => {
       const s = document.querySelector(q).__w3dStage;
       return { ready: Math.round(performance.now()), peak: window.peak, calls: s.stats.calls,
-        triangles: s.stats.triangles, stages: window.W3D.stages.size, soft: window.W3D.gpu.soft };
+        triangles: s.stats.triangles, stages: window.W3D.stages.size, soft: window.W3D.gpu.soft,
+        baked: !!s.scene.environment?.userData.w3dBaked };
     }, selector);
     console.log(name, JSON.stringify({ ...stats, workers }));
     assert.deepEqual(errors, []);
     assert.equal(workers, 1, name + ' 使用一次背景偵測');
     assert.equal(stats.stages, 1, name + ' 不重複掛載');
+    if (name !== 'RoundTable' && stats.soft) assert.ok(stats.baked, name + ' 使用預先烘焙的暖光');
     if (stats.peak > 4000) console.warn('::warning::' + name + ' 首幀前長任務 ' + stats.peak + ' ms');
 
     // 從入口切到不顯示此場景的頁面。慢回呼不能重新掛上已離開的場景。
@@ -82,6 +84,33 @@ async function lateHall() {
   } finally { resume(); }
 }
 
+// 暫扣光照資料，行李介面仍可直接跳過。回應送達後不應再打開舊舞台。
+async function lateLight() {
+  const url = '**/os/w3d-warm-room.bin';
+  let resume, requested = false;
+  const pending = new Promise(resolve => { resume = resolve; });
+  await probe.route(url, async route => {
+    requested = true;
+    await pending;
+    await route.continue();
+  });
+  try {
+    await probe.goto(base + '/os/Wander.html', { waitUntil: 'domcontentloaded' });
+    await probe.locator('#wg .wg-loading').waitFor({ timeout: 20000 });
+    await probe.locator('#wg .wg-skip.all').click();
+    assert.ok(requested);
+    await probe.locator('#wg').waitFor({ state: 'detached' });
+    resume();
+    await probe.evaluate(() => W3D.env.prepareRoom());
+    assert.equal(await probe.locator('#wg').count(), 0);
+    assert.equal(await probe.evaluate(() => [...W3D.stages].some(s => s.el.matches('.wg-stage'))), false);
+    console.log('✓ 暖光下載中可直接跳過行李，完成後不重建舞台');
+  } finally {
+    resume();
+    await probe.unroute(url);
+  }
+}
+
 async function compatibility() {
   await probe.route(base + '/probe', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
   await probe.goto(base + '/probe');
@@ -107,6 +136,7 @@ async function compatibility() {
 try {
   await Promise.all(scenes.map(visible));
   await lateHall();
+  await lateLight();
   await compatibility();
 } finally {
   await browser.close();

@@ -530,8 +530,11 @@
   function mountHall() {
     var host = $('#myhall3d');
     if (!host || !want3d()) return;
-    load3d().then(function (M) {
-      if (!M || !host.isConnected || !want3d() || S.hall || S.tab !== 'hall' || S.screen) return;
+    function active() { return host.isConnected && want3d() && !S.hall && S.tab === 'hall' && !S.screen; }
+    load3d().then(async function (M) {
+      if (!M || !active()) return;
+      await window.W3D?.env?.prepareRoom?.();
+      if (!active()) return;
       var me = profile(), fallback = $('#myhall25');
       function failed(e) {
         if (!host.isConnected) return;

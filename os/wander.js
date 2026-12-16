@@ -109,9 +109,8 @@
     var off = false; try { off = localStorage.getItem('warmth.wander.go') === 'off'; } catch (e) { off = false; }
     if (boot.saved || off) return Promise.resolve(null);
     var ld = $('wd-load'), from = ''; try { var last = localStorage.getItem('warmth.wander.from'); if (last && last !== cityId && D.cities[last]) from = D.cities[last].name; localStorage.setItem('warmth.wander.from', cityId); } catch (e) { from = ''; }
-    if (ld) ld.style.display = 'none';
     function back(trip) { if (ld) { ld.style.display = ''; var li = ld.querySelector('i'); if (li) li.textContent = '正在把城市搭起來'; } return new Promise(function (res) { setTimeout(function () { res(trip || null); }, 80); }); }
-    return new Function('u', 'return import(u)')('./wander-go.js').then(function () { return window.WanderGo.run($('wd'), { city: CDEF, season: D.seasonOf(new Date().getMonth(), CDEF.lat), chars: chars && chars.length ? chars : DEMO, from: from }); }).then(back, function () { return back(null); });
+    return new Function('u', 'return import(u)')('./wander-go.js').then(function () { if (ld) ld.style.display = 'none'; return window.WanderGo.run($('wd'), { city: CDEF, season: D.seasonOf(new Date().getMonth(), CDEF.lat), chars: chars && chars.length ? chars : DEMO, from: from }); }).then(back, function () { return back(null); });
   }
   function detailOf() { var t = 'high'; try { t = window.Wander3D.W3D.Q.tier; } catch (e) { /* 略過 */ } return t === 'high' ? 1 : t === 'mid' ? 0.5 : 0; }
   function run(chars, trip) {

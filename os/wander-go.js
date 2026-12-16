@@ -189,18 +189,38 @@ function openCase(color) {
 }
 
 /* ── 主流程 ── */
-function run(root, o) {
+function loading(host) {
+  const status = document.createElement('span');
+  status.className = 'wg-loading';
+  status.setAttribute('role', 'status');
+  status.textContent = '正在準備行李場景…';
+  host.appendChild(status);
+  return status;
+}
+async function run(root, o) {
+  const chars = o.chars || [], lead = chars[0], C = climate(o), seedStr = (o.city.id || '') + ':' + new Date().toDateString();
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('warmth.wander.case') || '{}') || {}; } catch (e) { saved = {}; }
+  const look = { color: saved.color || CASE_COLORS[hash(lead.id) % CASE_COLORS.length], stickers: Array.isArray(saved.stickers) ? saved.stickers.slice(0, 6) : [], charm: saved.charm || 'none', name: lead.name };
+  const trip = { lead: lead.id, pack: {}, meal: {}, transport: 'metro', cash: 3000, look: look };
+  chars.forEach((c) => { trip.pack[c.id] = autoPack(c, C, seedStr); const r = rng(hash(seedStr + 'meal' + c.id)); trip.meal[c.id] = MEALS[Math.floor(r() * MEALS.length)]; });
+  if (!document.getElementById('wg-css')) { const l = document.createElement('link'); l.id = 'wg-css'; l.rel = 'stylesheet'; l.href = new URL('./wander-go.css', import.meta.url).href; document.head.appendChild(l); }
+  const ui = document.createElement('div'); ui.id = 'wg';
+  ui.style.cssText = 'position:absolute;inset:0;z-index:60';
+  ui.innerHTML = '<div class="wg-stage" style="position:absolute;left:0;top:0;width:100%;height:100%"></div><div class="wg-top"><div class="wg-step"></div><span class="wg-skips"><button type="button" class="wg-skip">跳過這一段</button><button type="button" class="wg-skip all">直接到城市</button></span></div><div class="wg-hint"></div><div class="wg-sheet"></div><div class="wg-card"></div><div class="wg-fade"></div>';
+  root.appendChild(ui);
+  const ready = W3D.env.prepareRoom?.();
+  if (ready) {
+    // 光照還沒到時可以直接進城市，遲到的請求不能再建立行李舞台。
+    const status = loading($('.wg-stage', ui));
+    const next = $('.wg-skip', ui), skip = $('.wg-skip.all', ui);
+    next.hidden = true;
+    const skipped = await Promise.race([ready, new Promise(done => { skip.onclick = () => done(true); })]);
+    skip.onclick = null;
+    if (skipped || !ui.isConnected) { ui.remove(); return trip; }
+    next.hidden = false;
+    status.remove();
+  }
   return new Promise((resolve) => {
-    const chars = o.chars || [], lead = chars[0], C = climate(o), seedStr = (o.city.id || '') + ':' + new Date().toDateString();
-    let saved = {}; try { saved = JSON.parse(localStorage.getItem('warmth.wander.case') || '{}') || {}; } catch (e) { saved = {}; }
-    const look = { color: saved.color || CASE_COLORS[hash(lead.id) % CASE_COLORS.length], stickers: Array.isArray(saved.stickers) ? saved.stickers.slice(0, 6) : [], charm: saved.charm || 'none', name: lead.name };
-    const trip = { lead: lead.id, pack: {}, meal: {}, transport: 'metro', cash: 3000, look: look };
-    chars.forEach((c) => { trip.pack[c.id] = autoPack(c, C, seedStr); const r = rng(hash(seedStr + 'meal' + c.id)); trip.meal[c.id] = MEALS[Math.floor(r() * MEALS.length)]; });
-    if (!document.getElementById('wg-css')) { const l = document.createElement('link'); l.id = 'wg-css'; l.rel = 'stylesheet'; l.href = new URL('./wander-go.css', import.meta.url).href; document.head.appendChild(l); }
-    const ui = document.createElement('div'); ui.id = 'wg';
-    ui.style.cssText = 'position:absolute;inset:0;z-index:60';
-    ui.innerHTML = '<div class="wg-stage" style="position:absolute;left:0;top:0;width:100%;height:100%"></div><div class="wg-top"><div class="wg-step"></div><span class="wg-skips"><button type="button" class="wg-skip">跳過這一段</button><button type="button" class="wg-skip all">直接到城市</button></span></div><div class="wg-hint"></div><div class="wg-sheet"></div><div class="wg-card"></div><div class="wg-fade"></div>';
-    root.appendChild(ui);
     const sheet = $('.wg-sheet', ui), hintEl = $('.wg-hint', ui), card = $('.wg-card', ui), fadeEl = $('.wg-fade', ui);
     let stage; try { stage = W3D.stage($('.wg-stage', ui), { fov: 44, bg: '#d9d2c5', env: 'warm-room', shadows: true, controls: false, near: 0.05, far: 80 }); } catch (e) { ui.remove(); resolve(trip); return; }
     const scene = stage.scene; let offs = [], world = null, skipFn = null, hintT = 0, done = false;
@@ -621,11 +641,7 @@ function run(root, o) {
     })();
     // 軟體繪圖等待第一幀時仍然可以操作上方的跳過按鈕。
     if (stage.canvas.style.visibility === 'hidden') {
-      const status = document.createElement('span');
-      status.className = 'wg-loading';
-      status.setAttribute('role', 'status');
-      status.textContent = '正在準備行李場景…';
-      stage.el.appendChild(status);
+      const status = loading(stage.el);
       stage.warm().then(() => status.remove());
     }
     api._trip = trip; api._skipAll = () => { finish(); };

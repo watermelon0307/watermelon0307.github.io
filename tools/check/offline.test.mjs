@@ -67,13 +67,16 @@ status=200;
 for(let i=0;i<161;i++) await get('icons/'+i+'.svg');
 assert.equal(count('pages'),160);
 assert.equal(count('shell'),1);
-// Only the explicitly listed 3D floor meshes should be cached as binaries.
+// Only explicitly listed meshes and lighting data should be cached as binaries.
 const floor='os/manor/houses/rose-cellar.bin';
 assert.equal(await get('other.bin'),undefined);
 assert.equal((await get(floor)).status,200);
+const warm='os/w3d-warm-room.bin';
+assert.equal((await get(warm)).status,200);
 assert.equal(count('shell'),2);
 status=503;
 assert.equal((await get(floor)).status,200);
+assert.equal((await get(warm)).status,200);
 console.log('離線快取通過空間不足、恢復寫入、快取上限、no-store、分段與 5xx 備援測試');
 
 // 舊外殼觸發重載時，瀏覽器仍可能執行同一支 bridge.js 後面的圖片模組。
