@@ -59,7 +59,8 @@ try {
     return existsSync(local) ? route.fulfill({path:local,...(local.endsWith('.mjs')?{contentType:'text/javascript'}:{})}) : route.fulfill({status:404});
   });
   await page.goto(origin+'/os/Connect.html');
-  assert.equal(await $('.cn-reader').count(),3);
+  assert.equal(await $('.cn-readers [data-a=reader]').count(),3);
+  assert.equal(await $('.cn-readers [data-a=didi]').count(),1);
   await open('mcd-mcp');
   await page.waitForFunction(()=>document.querySelector('#cntoast').textContent.includes('登入'));
   assert.equal(calls.length,0);

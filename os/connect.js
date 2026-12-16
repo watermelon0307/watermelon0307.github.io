@@ -110,7 +110,7 @@
     ] },
     { k: 'ride', n: '出行與打車', d: '查詢路線、預估車資、建立叫車請求', items: [
       { n: '百度地圖', u: 'https://lbsyun.baidu.com/', s: 'mcp', w: '用官方 Python MCP 服務查地點、路線、天氣與交通，先在電腦設定服務端 AK。', mk: 'baidu' },
-      { n: '滴滴出行', u: 'https://www.didiglobal.com/', s: 'mcp', w: '滴滴官方有遠端 MCP（只服務中國大陸城市）：用滴滴出行 App 掃碼拿一把 MCP KEY，到工具市集一鍵帶入', mk: 'didi' },
+      { n: '滴滴出行', u: 'https://www.didiglobal.com/', s: 'mcp', w: '以個人 MCP Key 查詢中國大陸城市的地點、路線與預估車資。', mk: 'didi' },
       { n: '高德地圖', u: 'https://www.amap.com/', s: 'mcp', w: '高德有公開的 Web 服務 API（要自己申請 key），路線與地點查詢可以接；叫車不行', mk: 'amap' },
       { n: 'Uber', u: 'https://www.uber.com/', s: 'oauth', w: 'Rides API 已經收回，只給合作夥伴' },
       { n: 'Grab', u: 'https://www.grab.com/', s: 'oauth', w: '只給合作夥伴' }
@@ -474,9 +474,9 @@
     if (/[?&]key=$/i.test(s.url || '')) return Promise.resolve({ ok: false, err: '網址裡的 key= 還是空的：先填你的金鑰' });
     if (s.transport === 'sse'&&s.via!=='direct') return Promise.resolve({ok:false,err:'舊版 SSE 需使用瀏覽器直連或 Flow Studio 背景主機'});
     var useRelay = s.via !== 'direct';
-    if (useRelay && !(relay && relay.ok)) return Promise.resolve({ ok: false, err: (relay && relay.msg || '轉送函式還沒準備好') + '。要試瀏覽器直連，把「連線方式」改成直連。' });
-    var p = M.connect(s).then(function (info) {
-      return M.list(s).then(function (tools) { return { info: info, tools: tools }; });
+    if (useRelay && !M.didi.is(s) && !(relay && relay.ok)) return Promise.resolve({ ok: false, err: (relay && relay.msg || '轉送函式還沒準備好') + '。要試瀏覽器直連，把「連線方式」改成直連。' });
+    var p = M.connect(s,{signal:opt.signal}).then(function (info) {
+      return M.list(s,{signal:opt.signal}).then(function (tools) { return { info: info, tools: tools }; });
     });
     return p.then(function (r) {
       var ms = Math.round(performance.now() - t0);
@@ -735,6 +735,7 @@
   }
 
   // Separate identities keep local installations and private coupon accounts intact.
+  var didi = window.WarmthDidi({ M, esc, live, openSheet, sheetOpen, openServer, testServer, exec, paint, toast });
   var READERS = {
     'mcd-mcp': { slug: 'mcd', name: '麥當勞中國', hint: '查公開菜單、餐點營養和活動公告。個人優惠券另需綁定。', aliases: '麦当劳 菜单', more: '綁定個人優惠券', tools: ['mcd_menu','mcd_product','mcd_news'] },
     bili: { slug: 'bili', name: 'bilibili', hint: '用 BV 號查影片、公開字幕和評論。搜尋依 B 站開放情況提供。', aliases: '哔哩哔哩 嗶哩嗶哩 b站', more: '設定本機版', tools: ['get_video_info','get_video_subtitle','get_comments','search_video'] },
@@ -794,8 +795,8 @@
     var st = stats();
     return '<header class="cn-hero"><small class="cn-kick">Warmth · MCP</small><h1>讓 TA 真的幫得上忙。</h1><p>餘溫可以透過 MCP、官方 API 和授權帳號去完成現實裡的事。每一項都標著它<b>現在</b>真正的狀態——還沒接上的，就寫沒接上。</p></header>' +
       '<a class="cn-studio" href="Flow.html"><i>' + svg(IC.flow) + '</i><span><small>WARMTH CONNECT</small><b>Flow Studio</b><em>建立工作流 · 管理背景執行</em></span>' + svg(IC.chev) + '</a>' +
-      '<section class="cn-readers"><div class="cn-h2"><h2>雲端工具</h2><small>登入餘溫即可啟用，免安裝</small></div>' +
-      Object.keys(READERS).map(readerPanel).join('') + '</section>' + relayCard(true) + statTiles() +
+      '<section class="cn-readers"><div class="cn-h2"><h2>雲端工具</h2><small>免安裝 · 部分服務需個人授權</small></div>' +
+      Object.keys(READERS).map(readerPanel).join('') + didi.panel() + '</section>' + relayCard(true) + statTiles() +
       '<nav class="cn-menu" aria-label="萬物互聯的分頁">' + menu() + '</nav>' +
       '<section class="cn-starsec" aria-label="服務星圖"><div class="cn-h2"><h2>服務星圖</h2><small>亮著的是真的接上了；暗著的是還沒連接的領域</small></div>' +
       '<div class="cn-stargrid"><div class="cn-starbox"><svg id="cnstar" class="cn-star" role="img" aria-label="服務星圖：中間是餘溫的 MCP 核心，外圈是各個領域與你接上的 Server"></svg>' +
@@ -860,7 +861,8 @@
     var h = '<div class="cn-shead"><h3>' + esc(it.n) + '</h3><i class="cn-tag ' + st.c + '">' + st.n + '</i></div>' +
       '<p class="cn-sdesc">' + esc(it.w) + '</p>';
     if (mk && READERS[mk.id]) h += readerPanel(mk.id);
-    if (mk && mk.bridge) {
+    if (mk?.id === 'didi') h += didi.panel();
+    else if (mk && mk.bridge) {
       if (READERS[mk.id]) h += '<h4>需要執行動態網頁時，可選用本機版</h4>';
       h += '<p class="cn-sline">' + esc(mk.cred) + '</p>' +
         (mk.kit ? personalLinks(mk, true) : '<p class="cn-sline">在電腦執行 <code>node tools/mcp-bridge/services.mjs ' + esc(mk.bridge) + '</code>，用橋接器的 Token 測連線。</p>') +
@@ -951,7 +953,7 @@
         var origin = m.kind === 'official' ? '官方' : m.kind === 'self' ? '社群／非官方' : m.kind === 'builtin' ? '餘溫自己的後端' : '';
         return '<article class="cn-mk" id="mk-' + m.id + '"><header><span class="cn-ti">' + svg(IC.star) + '</span><div><b>' + esc(m.n) + '</b><small>' + esc(d.z) + '</small></div>' +
           '<button type="button" class="cn-fav' + (on ? ' on' : '') + '" data-a="fav" data-fav="' + m.id + '" aria-pressed="' + on + '" aria-label="收藏「' + esc(m.n) + '」">' + svg(IC.heart) + '</button></header>' +
-          readerPanel(m.id) +
+          (m.id === 'didi' ? didi.panel() + '<h4 class="cn-alternate">進階 · 手動設定官方 MCP</h4>' : readerPanel(m.id)) +
           (READERS[m.id] ? '<h4 class="cn-alternate">' + (m.id === 'mcd-mcp' ? '官方個人優惠券' : '本機進階功能') + '</h4>' : '') +
           '<p>' + esc(m.how) + '</p>' +
           (m.tr || m.cred || m.src ? '<dl class="cn-dl">' + (origin ? '<dt>來源</dt><dd>' + esc(origin) + '</dd>' : '') + (m.tr ? '<dt>傳輸</dt><dd>' + esc(m.tr) + '</dd>' : '') + (m.cred ? '<dt>憑證</dt><dd>' + esc(m.cred) + '</dd>' : '') + (m.os ? '<dt>平台</dt><dd>' + esc(m.os) + '</dd>' : '') +
@@ -961,7 +963,7 @@
           '<footer><span class="cn-tag ' + badge[1] + '">' + esc(badge[0]) + '</span>' +
           (m.kind === 'client' ? '<a class="cn-mini go" href="cline.example.json" download="cline.example.json">下載設定範本</a>' :
            m.builtin ? '<button type="button" class="cn-mini" data-a="srv" data-sid="' + m.builtin + '">' + svg(IC.eye) + '看工具</button>' :
-           m.kind === 'server' || m.kind === 'self' || m.kind === 'official' ? '<button type="button" class="cn-mini' + (READERS[m.id] ? '' : ' go') + '" data-a="mk-add" data-id="' + m.id + '">' + svg(IC.plus) + (READERS[m.id]?.more || (m.preset ? '一鍵新增' : '加進來')) + '</button>' : m.kind === 'device' ? '<button type="button" class="cn-mini" data-a="go-phone">' + svg(IC.ext) + '打開</button>' : '') +
+           m.kind === 'server' || m.kind === 'self' || m.kind === 'official' ? '<button type="button" class="cn-mini' + (READERS[m.id] || m.id === 'didi' ? '' : ' go') + '" data-a="mk-add" data-id="' + m.id + '">' + svg(IC.plus) + (m.id === 'didi' ? '手動設定' : READERS[m.id]?.more || (m.preset ? '一鍵新增' : '加進來')) + '</button>' : m.kind === 'device' ? '<button type="button" class="cn-mini" data-a="go-phone">' + svg(IC.ext) + '打開</button>' : '') +
           '</footer></article>';
       }).join('') : '<p class="cn-empty">' + (cat.k === 'fav' ? '還沒有收藏' : '找不到符合的服務') + '</p>') + '</div>';
   };
@@ -1007,6 +1009,11 @@
           var url=new URL(e.url);
           if(!e.name||typeof e.name!=='string'||e.name.length>90||url.username||url.password||url.hash||url.search||
             !(url.protocol==='https:'||e.via==='direct'&&url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname)))throw Error();
+          if (e.authType === 'didi-query') {
+            if (url.href !== M.didi.endpoint || e.via !== 'relay' || e.transport !== 'http' || e.protocol !== 'legacy') throw Error();
+            return {id:uid(), name:'滴滴出行 · 查詢', marketId:'didi-query', dom:'travel', url:M.didi.endpoint,
+              via:'relay', transport:'http', protocol:'legacy', ms:25, authType:'didi-query', on:false, tools:[]};
+          }
           return {id:uid(),name:e.name,url:url.href,via:e.via==='direct'?'direct':'relay',transport:e.transport==='sse'?'sse':'http',protocol:['legacy','auto','2026-07-28'].includes(e.protocol)?e.protocol:'auto',ms:Math.max(5,Math.min(300,Number(e.ms)||30)),authType:['none','apikey','oauth'].includes(e.authType)?e.authType:'bearer',on:false,tools:[]};
         });
         rows.forEach(function(row){M.putServer(row);});
@@ -1054,7 +1061,7 @@
         (s.err && s.on ? '<p class="bad">' + svg(IC.x) + esc(s.err) + '</p>' : s.info && s.info.name && ok ? '<p class="good">' + svg(IC.ok) + esc(s.info.name + (s.info.version ? ' ' + s.info.version : '')) + '　協定 ' + esc(s.info.proto || '?') + '</p>' : '') +
         '<div class="row"><button type="button" class="cn-mini" data-a="srv-qtest" data-sid="' + esc(s.id) + '">' + svg(IC.plug) + '測連線</button>' +
         (n ? '<button type="button" class="cn-mini" data-a="srv" data-sid="' + esc(s.id) + '">' + n + ' 個工具</button>' : '') +
-        (M.readerId(s) ? '' : '<button type="button" class="cn-mini" data-a="srv-edit" data-sid="' + esc(s.id) + '">' + svg(IC.edit) + '編輯</button>') +
+        (M.didi.is(s) ? '<button type="button" class="cn-mini" data-a="didi-key" data-sid="' + esc(s.id) + '">更換 Key</button>' : M.readerId(s) ? '' : '<button type="button" class="cn-mini" data-a="srv-edit" data-sid="' + esc(s.id) + '">' + svg(IC.edit) + '編輯</button>') +
         '<button type="button" class="cn-mini dim" data-a="srv-del" data-sid="' + esc(s.id) + '" aria-label="刪除「' + esc(s.name || 'Server') + '」">' + svg(IC.trash) + '</button></div>' +
         (s.at ? '<small class="ago">加入於 ' + when(s.at) + '</small>' : '') + '</article>';
     }).join('');
@@ -1774,6 +1781,7 @@
             esc(x.name === 'douyin_browser_login' ? '抖音掃碼登入' : x.name === 'get_login_qrcode' ? '顯示登入碼' : '使用工具') + '</button>' : '') + '</div>';
       }).join('') : '<p class="cn-empty">還沒探索到工具。按「測連線」再試一次。</p>') +
       (s.mem ? '<p class="cn-note">這是餘溫內建的本機服務，不經過任何伺服器，也不看「工具權限」（那是給外部服務的）：只看這個開關和每位角色的等級。</p><div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="roles">' + svg(IC.key) + '角色權限</button><button type="button" class="cn-btn" data-a="mem-tog">' + (s.on ? '關掉餘溫記憶' : '打開餘溫記憶') + '</button></div>' :
+       M.didi.is(s) ? '<div class="cn-acts"><button class="cn-btn ghost" type="button" data-a="didi-key" data-sid="' + esc(s.id) + '">更換 Key</button><button class="cn-btn ghost" type="button" data-a="go" data-p="mcp">管理連線</button></div>' :
        reader ? '<div class="cn-acts"><button class="cn-btn ghost" type="button" data-a="go" data-p="perm">工具權限</button><button class="cn-btn ghost" type="button" data-a="go" data-p="mcp">管理連線</button></div>' :
        s.builtin ? '<p class="cn-note">這是餘溫自己的後端服務，不能編輯；部署 supabase/functions/' + esc(s.url.split('：')[1] || '') + ' 之後就會亮起來。</p>' : '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="perm">' + svg(IC.shield) + '工具權限</button><button type="button" class="cn-btn" data-a="srv-edit" data-sid="' + esc(s.id) + '">' + svg(IC.edit) + '編輯／測試</button></div>'), s.name || 'MCP Server');
   }
@@ -1926,6 +1934,7 @@
     if (a === 'dom') { openDom(el.getAttribute('data-dom')); return; }
     if (a === 'cat') { S.cat = el.getAttribute('data-cat'); paint(true); return; }
     if (a === 'fav') { var fid = el.getAttribute('data-fav'), fv = favs(), i = fv.indexOf(fid); if (i >= 0) fv.splice(i, 1); else fv.push(fid); lsSet(FK, fv); paint(true); return; }
+    if (a === 'didi' || a === 'didi-key') { didi.begin(sid, a === 'didi-key'); return; }
     if (a === 'reader') { activateReader(id, el); return; }
     if (a === 'mk-add') { mkAdd(id); return; }
     if (a === 'srv') { openServer(sid); return; }
@@ -1952,7 +1961,7 @@
     }
     if (a === 'srv-new') { openForm({}); return; }
     if (['srv-tog','srv-edit','srv-del','srv-qtest'].includes(a)&&M.server(sid)?.locked){toast('請使用原帳號及裝置解鎖。也可以另外新增服務。');return;}
-    if (a === 'srv-edit') { closeSheet(); openForm(M.server(sid)); return; }
+    if (a === 'srv-edit') { if (M.didi.is(M.server(sid))) return didi.begin(sid,true); closeSheet(); openForm(M.server(sid)); return; }
     if (a === 'srv-cancel') { S.editing = null; S.tested = null; paint(true); return; }
     if (a === 'srv-qtest') { quickTest(sid, el); return; }
     if (a === 'mem-tog') {

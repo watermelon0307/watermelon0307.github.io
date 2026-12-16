@@ -179,6 +179,7 @@
     [/日曆|日程|提醒|行程|calendar|schedule/i, /calendar|schedule|event|remind|日曆|行程/],
     [/記得|記住|記下|記憶|回想|回憶|remember|recall/i,/memory/],
     [/搜尋|查詢|找找|幫我查|search|lookup/i,/search|lookup|find|query/],
+    [/滴滴|didi|預估車資|预估车费/i,/maps_(textsearch|regeocode|place_around|direction_)|(?:taxi|wyc)_estimate/],
     [/麥當勞|麦当劳|巨無霸|巨无霸|mcdonald/i,/mcd_(menu|product|news)|麥當勞|麦当劳/],
     [/菜單|菜单|餐點|餐点|麥當勞.{0,8}早餐|麦当劳.{0,8}早餐/,/mcd_menu|mcd_product/],
     [/bilibili|[bＢ]\s*站|嗶哩嗶哩|哔哩哔哩|bv[a-z0-9]{10}/i,/bilibili|search_video|get_video_(info|subtitle)|get_comments/],
@@ -243,6 +244,7 @@
       }
     }
     if (list.length) {
+      if (list.some(x => x.t.name==='maps_textsearch' && /滴滴/.test(x.sname))) t += '\n滴滴查詢只能使用本次由 maps_textsearch 查得的座標，經度在前、緯度在後。先詢問缺少的地點和城市，有多個結果時讓使用者選擇。查到預估車資不代表已叫車。';
       const lines = toolLines(list);
       if (list.length > 24) t += "\n工具參數名稱後的 * 表示必填。";
       const mem = list.some((x) => x.builtin);

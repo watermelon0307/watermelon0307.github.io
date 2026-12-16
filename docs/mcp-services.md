@@ -12,7 +12,18 @@
 | [bilibili](https://watermelon0307.github.io/os/Connect.html#market/bili) | 相容 L-Chris 的搜尋、影片資料、公開 CC 字幕和評論工具。用 BV 號取得影片資料，再用 aid 查評論。 | 依 B 站回應，部分影片沒有公開字幕。雲端不使用帳號 Cookie，不代發評論或轉錄媒體。 |
 | [Fetcher 網頁閱讀](https://watermelon0307.github.io/os/Connect.html#market/fetcher) | 一次讀取 1 到 3 個公開 HTTPS 網頁，批次閱讀每行填一個網址。 | 靜態 HTML、Markdown、純文字。不要提交私人網址、簽名連結或密鑰。需要執行網頁 JavaScript 時另選本機版。 |
 
-### 雲端部署與檢查
+### 滴滴出行 · 個人授權查詢
+
+登入餘溫後，在總覽或[滴滴出行工具卡](https://watermelon0307.github.io/os/Connect.html#market/didi)選「連接滴滴」。依[滴滴官方文件](https://mcp.didichuxing.com/api)，查詢需要個人 MCP Key。只在連線表單輸入，請勿將金鑰傳到聊天。這個入口使用既有 Supabase `mcp` 轉送，不必安裝本機程式。服務範圍是中國大陸，請遵守滴滴帳戶與使用條款。
+
+1. 連線時會實際驗證服務，僅在成功取得可用的唯讀工具後儲存連線。Key 由裝置上的帳號憑證庫加密，匯出及雲端存檔不包含 Key。換裝置後需要另行綁定。
+2. 有開放 `maps_textsearch` 時，輸入城市和想查的地名。填入終點後，可從滴滴回傳的候選地點選擇起終點並核對座標。每次查詢須明確同意，不自動讀取 GPS。
+3. 支援公車與地鐵、步行、騎行、駕車和車資預估，僅顯示個人 Key 允許的項目。只有部分工具的帳號會顯示實際可用清單。地點、路線或車資由滴滴即時提供。
+4. 「全部查詢工具」可檢視可用工具。「MCP Server」可換 Key、停用或移除。要讓原 Key 徹底失效，請在滴滴官方控制台撤銷。這個快捷連線只允許地圖與預估查詢，不開放叫車、取消訂單、生成叫車連結、存取訂單或司機位置。既有手動連線的設定和權限分開管理。
+
+測試使用 `node tools/mcp-bridge/didi.test.mjs`。隔離的瀏覽器測試涵蓋驗證失敗、取得地點、核對座標、估價、路線規劃、撤銷權限、取消及帳號切換。使用合成資料，不會向滴滴發送真實地點或訂單。
+
+### 三項公開資料服務的雲端部署與檢查
 
 `supabase/functions/readers` 是餘溫提供的唯讀 MCP 相容服務。B 站直接讀取公開影片、分段和播放器提供的 CC 字幕。Fetcher 使用 Readability 與 Turndown 擷取文章。完整的 Python 或 Chromium 程式可在下方另行部署。
 
@@ -129,7 +140,7 @@ node tools/mcp-bridge/services.mjs spotify
 | 微信朋友圈 | `WARMTH_WECHAT_MOMENTS_DIR` 指向倉庫根目錄 | macOS 上執行 `brew install cliclick` 和 `uv venv --python 3.12 && uv pip install 'mcp<2'` | 登入微信並授予輔助使用權限。橋接器強制 `AUTO_PUBLISH=false`，請在微信核對草稿及可見範圍 |
 | QQ Bot | `WARMTH_QQ_BOT_DIR` 指向倉庫根目錄 | `uv sync --python 3.12 --no-dev` | 設定小寫 `qq_bot_id`、`qq_bot_appsecret`。上游 `.env` 優先。啟動器使用 `--mode all`，回覆前請核對事件編號 |
 
-## 麥當勞中國與滴滴出行
+## 麥當勞中國與滴滴出行的手動連線
 
 兩者使用 Streamable HTTP。請向各自平台取得個人憑證。地理位置、會員權益等資料會傳給相應服務。
 
