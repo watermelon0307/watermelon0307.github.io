@@ -457,6 +457,60 @@
     }
   });
 
+  // 聊天的好感等級和養成關係有不同的門檻。沿用原本每天第一次聊天 +1，
+  // 以已落盤的私聊核對。warmth.aff.* 由 yw-idn 依帳號和身分隔離。
+  const checkedAff = new Set(), unsavedAff = new Map();
+  const affStorage = id => 'warmth.aff.' + id;
+  const affDate = at => {
+    const d = new Date(at);
+    return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+  };
+  function getAff(id) {
+    if (!id) return null;
+    if (unsavedAff.has(id)) return unsavedAff.get(id);
+    try {
+      const rec = JSON.parse(localStorage.getItem(affStorage(id)) || 'null');
+      if (rec && rec.p!=null && Number.isFinite(+rec.p)) return {...rec,p:Math.max(0,Math.round(rec.p)),log:Array.isArray(rec.log)?rec.log:[]};
+    } catch { /* 不影響開啟聊天 */ }
+    return null;
+  }
+  function saveAff(id, rec) {
+    if (!id || !W.isCurrentProfile()) return;
+    try {
+      localStorage.setItem(affStorage(id),JSON.stringify(rec));
+      unsavedAff.delete(id);
+    } catch { unsavedAff.set(id,rec); }
+  }
+  async function checkAff(id, conv, kin, current) {
+    const full = !checkedAff.has(conv);
+    const data = await W.api('/api/conversations/'+encodeURIComponent(conv)+'/days?view=affection'+(full?'':'&today=1'));
+    if (!current() || !W.isCurrentProfile()) return;
+    if (data?.characterId!==id || data.conversationId!==conv || !Array.isArray(data.days) || !Number.isInteger(data.today))
+      throw Error('無法核對聊天日期');
+    // 讀取結束才合併，保留這段期間由其他互動加上的點數。
+    const rec=getAff(id) || {p:0,log:[]};
+    const dates=new Set(Array.isArray(rec.chatDays)?rec.chatDays:[]);
+    for (const item of rec.log) if (item?.n===1 && /^今天第一次和/.test(item.why)) dates.add(affDate(item.at));
+    const added=[];
+    for (const at of data.days) {
+      if (rec.p+added.length>=500) break;
+      const day=affDate(at);
+      if (dates.has(day)) continue;
+      dates.add(day);
+      added.push({n:1,at,why:'當天首次私聊'});
+    }
+    if (added.length) {
+      rec.p+=added.length;
+      rec.at=Date.now();
+      rec.kin=kin;
+      rec.chatDays=[...dates];
+      rec.log=added.slice(0,6).concat(rec.log).sort((a,b)=>b.at-a.at).slice(0,6);
+      saveAff(id,rec);
+    }
+    checkedAff.add(conv);
+    return {rec, today:data.today, credited:dates.has(data.day), untilMidnight:data.untilMidnight, saved:!unsavedAff.has(id)};
+  }
+
   // ============================================================
   // 主畫面：「你和 TA」主卡（Home.dc.html 的 duo 小組件）的真資料
   //   展示哪一位：主卡設定（os/duo-cfg.js，localStorage warmth.home.duo.cfg）固定的那一位；沒固定就跟著最近一次一對一聊過天的角色（沒有就第一位）。
@@ -475,7 +529,7 @@
     }
     var duoData = null, duoVersion=0, ended=false, duoDirty=true, pairRequest=null;
     function bondTitle(ch) { try { var b = JSON.parse(localStorage.getItem('warmth.bond.' + ch.id) || 'null'); return b && b.t ? String(b.t) : ''; } catch (e) { return ''; } }
-    let installed=false, pairScripts;
+    let installed=false, hasAffWidget=false, pairScripts;
     const updateDuo = debounce(async function () {
       if (!installed || !homeVisible() || !duoDirty || ended || W.isCurrentProfile?.()===false) return;
       if (!pairScripts) pairScripts=Promise.all([loadScript('together.js'),loadScript('me-avatar.js'),loadScript('duo-cfg.js')]);
@@ -506,6 +560,13 @@
           affCh = best ? { id: best.id, name: String(best.name || 'TA').slice(0, 10), pic: px[2], kin: !!(best.data && best.data.familyLock), conv: String(bestConv) } : null;
           setAff();
           W.refresh();
+          // 主畫面先於聊天室開啟時，也能核對歷史。沒有放好感小組件時不查。
+          if (affCh && hasAffWidget) {
+            const a=affCh;
+            checkAff(a.id,a.conv,a.kin,()=>!ended && rev===duoVersion && affCh===a).then(result=>{
+              if (result && affCh===a && inst.wosAff?.p!==result.rec.p) { setAff(); W.refresh(); }
+            }).catch(()=>{}); // 離線保留上次得分
+          }
         });
       }).catch(function (e) {
         if (!request.signal.aborted) { duoDirty=true; console.warn('[WOS] home duo',e); }
@@ -541,8 +602,7 @@
     var affCh = null;
     function setAff() {
       if (!affCh) { inst.wosAff = null; return; }
-      var rec = null;
-      try { rec = JSON.parse(localStorage.getItem('warmth.aff.' + affCh.id) || 'null'); } catch (e) { rec = null; }
+      const rec=getAff(affCh.id);
       inst.wosAff = Object.assign({}, affCh, { p: rec && isFinite(rec.p) ? Math.max(0, Math.round(rec.p)) : 0, has: !!(rec && isFinite(rec.p)) });
     }
     // 「在一起的第一天」（os/together.js）：主卡上點日期就打開選日期的面板；選好或清除後主卡馬上換天數
@@ -555,8 +615,9 @@
     inst.wosSyncPair=function () {
       if (ended) return;
       const needs=typeof inst.needsPair!=='function' || inst.needsPair();
-      if (needs===installed) return;
-      installed=needs;
+      const needsAff=!!inst.state.wl?.some(w=>w.k==='aff');
+      if (needs===installed && needsAff===hasAffWidget) return;
+      installed=needs; hasAffWidget=needsAff;
       if (installed) refresh();
       else {
         pauseDuo();
@@ -2667,7 +2728,7 @@
         patch.listens = add(patch.listens, k, 0);
         patch.today = add(patch.today, k, 0);
         // 好感度：設計稿給「沈硯／江逾白／顧聞舟」的假分數（376…）和假紀錄不能拿來用——換成這台裝置真的記下的（沒有就是 0）
-        var rec = readAff(k);
+        var rec = getAff(charOf[k]?.id);
         if (rec || !affSeeded[k]) {
           patch.aff = Object.assign({}, patch.aff); patch.aff[k] = rec ? rec.p : 0;
           patch.alog = Object.assign({}, patch.alog); patch.alog[k] = rec && Array.isArray(rec.log) ? rec.log : (affSeeded[k] ? patch.alog[k] : []);
@@ -2678,22 +2739,70 @@
       return patch;
     }
 
-    // 好感度存在這台裝置：localStorage「warmth.aff.<角色 id>」＝{ p: 分數, at: 最後變動的時間, kin: 是不是親情線, log: 最近 6 筆 }。
-    // 後端沒有這個欄位（後端的是 bond.js 的親密度，另一套）；主畫面的「好感度等級」小組件讀同一筆，兩邊的數字才會一樣。
     var affSeeded = {};
-    function affKey(k) { var ch = charOf[k]; return ch && ch.id ? 'warmth.aff.' + ch.id : ''; }
-    function readAff(k) {
-      var key = affKey(k); if (!key) return null;
-      try { var r = JSON.parse(localStorage.getItem(key) || 'null'); return r && isFinite(r.p) ? { p: Math.max(0, Math.round(r.p)), log: r.log } : null; } catch (e) { return null; }
-    }
-    var origBump = inst.bump;
-    if (typeof origBump === 'function') inst.bump = function (who, n, why) {
-      var s = inst.state, key = affKey(who), p = Math.max(0, (Number(s.aff && s.aff[who]) || 0) + (Number(n) || 0));
-      var log = [{ n: n, why: why, at: inst.now() }].concat((s.alog && s.alog[who]) || []).slice(0, 6), ch = charOf[who];
-      var r = origBump.apply(inst, arguments);
-      if (key) { try { localStorage.setItem(key, JSON.stringify({ p: p, at: Date.now(), kin: !!(ch && ch.data && ch.data.familyLock), log: log })); } catch (e) { /* 存不了就只在這次有效 */ } }
-      return r;
+    const origBump = inst.bump;
+    if (typeof origBump === 'function') inst.bump = function (who,n,why) {
+      const ch=charOf[who], rec=getAff(ch?.id) || {}, state=inst.state;
+      const p=Math.max(0,(rec.p ?? state.aff[who] ?? 0)+n);
+      const log=[{n,why,at:inst.now()}].concat(rec.log || state.alog[who] || []).slice(0,6);
+      const result=origBump.apply(inst,arguments);
+      if (ch) saveAff(ch.id,{...rec,p,at:Date.now(),kin:!!ch.data?.familyLock,log});
+      return result;
     };
+    // 只核對前台私聊。訊息事件和送出回執可能同時到，合併後讀取已確認的記錄。
+    let affTimer, midnight, affVisible=false, affRevision=0;
+    const affStatus=new Map();
+    function refreshAff(key=inst.state.who) {
+      if (key!==inst.state.who) {
+        if (convOf[key]) checkedAff.delete(convOf[key].id);
+        return;
+      }
+      const conv=convOf[key]?.id, ch=charOf[key];
+      clearTimeout(affTimer);
+      const rev=++affRevision;
+      const current=()=>rev===affRevision && affVisible && inst.state.who===key && inst.state.view==='chat' &&
+        convOf[key]?.id===conv && charOf[key]?.id===ch.id && W.isCurrentProfile();
+      if (!ch || !conv || !current()) return;
+      affTimer=setTimeout(async()=>{
+        if (!current()) return;
+        try {
+          const result=await checkAff(ch.id,conv,!!ch.data?.familyLock,current);
+          if (!result || !current()) return;
+          const {rec,today,credited,saved,untilMidnight}=result;
+          const status=!saved?'儲存空間不足，暫時只在本頁顯示':rec.p>=500?'已達最高等級':credited?'今日已計入':'今日尚未計入';
+          clearTimeout(midnight);
+          midnight=setTimeout(()=>refreshAff(),Math.max(100,untilMidnight+50));
+          const s=inst.state, changed=affStatus.get(conv)!==status;
+          affStatus.set(conv,status);
+          if (changed || s.aff[key]!==rec.p || s.today[key]!==today || JSON.stringify(s.alog[key])!==JSON.stringify(rec.log)) {
+            inst.setState({aff:{...s.aff,[key]:rec.p},alog:{...s.alog,[key]:rec.log},today:{...s.today,[key]:today}});
+          }
+        } catch {
+          if (!current()) return;
+          affStatus.set(conv,'暫時無法核對，重新打開面板可再試');
+          inst.setState({});
+        }
+      },0);
+    }
+    W.onVisibility(on=>{
+      affVisible=on;
+      clearTimeout(midnight);
+      refreshAff();
+    });
+    window.addEventListener('storage',e=>{
+      const id=charOf[inst.state.who]?.id;
+      if (id && e.key===affStorage(id)) refreshAff();
+    });
+    W.onOwnerChange(()=>{
+      affRevision++;
+      affVisible=false;
+      clearTimeout(midnight);
+      clearTimeout(affTimer);
+      affStatus.clear();
+      checkedAff.clear();
+      unsavedAff.clear();
+    });
+    inst.affTip=key=>'每天首則送達的私聊 +1 · '+(affStatus.get(convOf[key]?.id) || '核對中…');
 
     function orderKeys() {
       var ks = Object.keys(convOf);
@@ -2929,6 +3038,7 @@
         });
         // 刪掉的角色（或沒有一對一聊天了）：從清單拿掉，不然重新載入後還會留在消息列表
         Object.keys(convOf).forEach(function (k) { if (keys.indexOf(k) < 0) { if (convOf[k]) delete keyOfConv[convOf[k].id]; delete convOf[k]; delete charOf[k]; } });
+        for (const id of affStatus.keys()) if (!keyOfConv[id]) { affStatus.delete(id); checkedAff.delete(id); }
         for (const id of waiting.keys()) if (!keyOfConv[id]) waiting.delete(id);
         for (const [gen,id] of generating) if (!keyOfConv[id]) generating.delete(gen);
         for (const [sid,stream] of streams) if (!keyOfConv[stream.id]) streams.delete(sid);
@@ -2964,6 +3074,7 @@
         patch.seq=Math.max(inst.state.seq || 0,seq+1);
         if (keys.indexOf(inst.state.who) < 0 && keys.length) patch.who = keys[0];
         inst.setState(patch);
+        if (active) { checkedAff.delete(convOf[active].id); refreshAff(active); }
         return Promise.allSettled(Array.from(wanted,loadThread)).then(function () {
           if (round===loadRound) { orderKeys(); W.refresh(); }
         });
@@ -3002,8 +3113,7 @@
       var owner = W.draftOwner(), operationId = W.beginMessage(text);
       if (!operationId) return;
       var r = s0.replyTo;
-      var today = Object.assign({}, s0.today); today[who] = (today[who] || 0) + 1;
-      inst.setState({ draft: typeof override === 'string' && text !== String(s0.draft || '').trim() ? s0.draft : '', replyTo: null, stkOn: false, today: today });
+      inst.setState({ draft: typeof override === 'string' && text !== String(s0.draft || '').trim() ? s0.draft : '', replyTo: null, stkOn: false });
       var rq = r && (r.sids || r.sid) ? { id: String(r.sid || (r.sids && r.sids[0]) || ''), sender: r.sender || '', text: String(r.full || r.text || ''), part: String(r.part || ''), kind: 'text', gone: '', n: r.sids ? r.sids.length : 1, all: [] } : null;
       // 悄悄話（chat-whisper.js）：寫好的那一句跟著這則送出，送出後就清掉
       var wh = inst.__whTake ? inst.__whTake(who) : '';
@@ -3024,6 +3134,7 @@
         if (owner !== W.draftOwner()) return;
         if (!msg || !msg.id) throw new Error('沒有收到訊息編號');
         W.confirmMessage(operationId, owner);
+        refreshAff(who);
         seen(msg.id);
         if (local) patchMsg(who, function (m) { return m.id === local.id; }, msg.meta && msg.meta.rejected ? { sid: msg.id, rejected: true } : { sid: msg.id });
         if (msg.meta && msg.meta.rejected && inst.__blkRecheck) inst.__blkRecheck(who);
@@ -3042,6 +3153,7 @@
         if (m.failOwner !== undefined && m.failOwner !== W.draftOwner()) return;
         if (!msg || !msg.id) throw new Error('未確認送達，請先核對對話');
         W.confirmMessage(m.failBody.operationId, m.failOwner);
+        refreshAff(who);
         seen(msg.id);
         patchMsg(who, function (x) { return x.id === localId; }, { sid: msg.id, failed: false, failBody: null });
       });
@@ -3063,6 +3175,7 @@
     var origOpen = inst.openChat;
     inst.openChat = function (who) {
       origOpen.call(inst, who);
+      refreshAff(who);
       var conv = convOf[who];
       if (conv && cached.get(who)!==conv.id) loadThread(who).catch(()=>{});
       else if (conv) { cached.delete(who); cached.set(who,conv.id); }
@@ -3125,6 +3238,7 @@
       }
       if (ev.type === 'message' && ev.message) {
         var m = ev.message, key = keyOfConv[m.conversationId];
+        if (key && m.sender==='user') refreshAff(key);
         if (!key || seenSid.has(m.id) || inst.state.threads[key]?.some(x=>x.sid===m.id)) return;
         var mm = mapMsg(m);
         seen(m.id);
@@ -3154,6 +3268,7 @@
         if (inst.state.view === 'chat' && inst.state.who === key) W.api('/api/conversations/' + encodeURIComponent(m.conversationId) + '/read', { body: {} }).catch(function () {});
       } else if (ev.type === 'message_update' && ev.message) {
         var key2 = keyOfConv[ev.message.conversationId];
+        if (key2 && ev.message.sender==='user') refreshAff(key2);
         const reading = threadRound[key2];
         if (key2 && reading?.conv === convOf[key2]) reading.updates?.set(ev.message.id, ev.message);
         const stream = streams.get(ev.message.id);
@@ -3201,6 +3316,7 @@
       } else if (ev.type === 'messages_removed') {
         var key4 = keyOfConv[ev.conversationId];
         for (const id of ev.ids || []) streams.delete(id);
+        if (key4) refreshAff(key4);
         if (key4) loadThread(key4).catch(function () {});
       } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations')) {
         load();
@@ -3267,8 +3383,14 @@
       try { return 'url("' + new URL(a, window.top.location.href).href.replace(/["\\\n\r]/g, '') + '") center / cover no-repeat'; } catch (e) { return ''; }
     }
     var faceRV = inst.renderVals;
+    let affPanel=null;
     inst.renderVals = function () {
       var v = faceRV.apply(this, arguments);
+      const panel=inst.state.side ? inst.state.who : null;
+      if (affPanel!==panel) {
+        affPanel=panel;
+        if (panel) queueMicrotask(()=>refreshAff(panel));
+      }
       try {
         var look = null;
         Object.keys(charOf).forEach(function (k) {

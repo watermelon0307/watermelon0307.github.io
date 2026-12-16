@@ -2134,9 +2134,9 @@ class Component extends DCLogic {
         const pts = Math.max(0, Math.round(+A.p || 0)), lv = Math.min(5, Math.floor(pts / 100)), within = lv >= 5 ? 100 : pts % 100;
         const next = lv >= 5 ? '已經是最高等級了' : '再 ' + (100 - within) + ' 點，升到「' + LV[lv + 1] + '」';
         const mk = Array.from(String(A.name || 'TA')).pop();
-        Object.assign(base.af, { has: true, ac: '', bg: A.pic ? 'url("' + String(A.pic).replace(/["\\\n\r]/g, '') + '")' : 'none', mark: A.pic ? '' : mk, kick: A.has ? word : word + ' · 還沒有紀錄', name: A.name, lv, lvn: LV[lv], pct: within, val: within, next });
+        Object.assign(base.af, { has: true, ac: '', bg: A.pic ? 'url("' + String(A.pic).replace(/["\\\n\r]/g, '') + '")' : 'none', mark: A.pic ? '' : mk, kick: A.has ? word + ' · ' + pts : word + ' · 還沒有紀錄', name: A.name, lv, lvn: LV[lv], pct: within, val: within, next });
         base.href = 'Main.dc.html#aff=' + encodeURIComponent(A.conv);
-        base.aria = A.name + '，' + word + ' ' + within + '，Lv.' + lv + ' ' + LV[lv] + '，' + next + (s.edit ? '，點一下編輯' : '，打開心情與好感');
+        base.aria = A.name + '，' + word + ' ' + pts + '，Lv.' + lv + ' ' + LV[lv] + '，' + next + (s.edit ? '，點一下編輯' : '，打開心情與好感');
       } else if (this.wosDuo) {
         Object.assign(base.af, { name: '還沒有聊過天', next: '和 TA 聊聊天，好感度會記在這裡。' });
         base.aria = '好感度等級：還沒有聊過天' + (s.edit ? '，點一下編輯' : '，打開聊天');

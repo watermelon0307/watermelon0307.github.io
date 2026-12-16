@@ -306,6 +306,7 @@
   font:700 12px/1 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;
   font-variant-numeric:tabular-nums;
 }
+.xp-chat-detail :is(.xm-banner,.xm-pinbar,.yw-newmsg) {visibility:hidden;pointer-events:none}
 .xp-coinchip[hidden], .xp-coinchip button[hidden] {display:none!important}
 .xp-coinchip button {
   display:inline-flex; align-items:center; justify-content:center; gap:6px; height:44px;

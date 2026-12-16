@@ -331,7 +331,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
           <span class="cr-who-s" style="font-size: 12px; line-height: 16px; color: {{npc.lineC}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{npc.line}}</span>
         </span>
       </button>
-      <button class="cr-aff" sc-camel-on-click="{{openSide}}" aria-label="{{af.aria}}" style="position: relative; height: 32px; flex: none; padding: 0 10px; border-radius: 16px; background: rgba(255,143,180,.15); box-shadow: inset 0 0 0 1px rgba(255,159,186,.25); color: var(--c-love, #FF9FBA); display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z"></path></svg>{{af.val}}<sc-if value="{{af.popOn}}" hint-placeholder-val="{{false}}"><span class="up" style="position: absolute; right: -2px; top: -14px; font-size: 11px; font-weight: 900; color: var(--c-love, #FF9FBA)">{{af.pop}}</span></sc-if></button>
+      <button class="cr-aff" sc-camel-on-click="{{openSide}}" aria-label="{{af.aria}}" style="position: relative; height: 32px; flex: none; padding: 0 10px; border-radius: 16px; background: rgba(255,143,180,.15); box-shadow: inset 0 0 0 1px rgba(255,159,186,.25); color: var(--c-love, #FF9FBA); display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z"></path></svg>{{af.total}}<sc-if value="{{af.popOn}}" hint-placeholder-val="{{false}}"><span class="up" style="position: absolute; right: -2px; top: -14px; font-size: 11px; font-weight: 900; color: var(--c-love, #FF9FBA)">{{af.pop}}</span></sc-if></button>
       <button class="cr-look" aria-label="快速美化" sc-camel-on-click="{{lkOpen}}" style="width: 34px; height: 40px; flex: none; border-radius: 17px; display: flex; align-items: center; justify-content: center; color: var(--c-love, #FFC9D6)"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l9.5-9.5M13.5 10.5l2.2-2.2 1.5 1.5-2.2 2.2zM17 3.5v2.5M15.75 4.75h2.5M20.5 8v2M19.5 9h2M8.5 4v2M7.5 5h2"></path></svg></button>
       <button class="cr-call" aria-label="語音通話" sc-camel-on-click="{{callOut}}" style="width: 40px; height: 40px; flex: none; border-radius: 20px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"></path></svg></button>
       <button class="cr-video" aria-label="視訊通話" sc-camel-on-click="{{videoOut}}" style="width: 40px; height: 40px; flex: none; border-radius: 20px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 7.5h11v9h-11zM14.5 10.5l6-3v9l-6-3z"></path></svg></button>
@@ -567,10 +567,11 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <span style="flex: 1; min-width: 0"><span class="kick mn-sm" style="display: block; font-size: 10px">心情與好感</span><span class="gt" style="display: block; font-size: 22px; line-height: 28px">{{npc.name}}</span></span>
         <span class="sf mn-av" style="width: 42px; height: 42px; flex: none; border-radius: 21px; background: {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; box-shadow: 0 0 0 2px #0B1434, 0 0 0 4px rgba(255,159,186,.45)">{{npc.mark}}</span>
       </div>
-      <div class="gc afc" role="group" aria-label="{{npc.name}}，{{af.word}} {{af.val}}，Lv.{{af.lv}} {{af.name}}，{{af.next}}" style="margin-top: 16px; padding: 16px 18px 15px; border-radius: 26px">
+      <div class="gc afc" role="group" aria-label="{{npc.name}}，{{af.word}} {{af.total}}，Lv.{{af.lv}} {{af.name}}，{{af.next}}" style="margin-top: 16px; padding: 16px 18px 15px; border-radius: 26px">
         <div class="afh"><span class="afa" aria-hidden="true" style="background: {{npc.bg}}; color: {{npc.ink}}">{{npc.mark}}</span><span class="aft"><span class="afk">{{af.word}}</span><b class="afn">{{npc.name}}</b></span><span class="afl"><b>Lv.<em>{{af.lv}}</em></b><span>{{af.name}}</span></span></div>
         <span class="afb" aria-hidden="true"><i style="width: {{af.val}}%"></i></span>
         <div class="afm" aria-hidden="true"><span>{{af.next}}</span><span class="afv">{{af.val}} / 100</span></div>
+        <sc-if value="{{af.tip}}" hint-placeholder-val="{{false}}"><span class="af-rule" role="status" style="font-size: 12px; line-height: 1.55; margin-top: 9px; color: var(--c-ink-2, #7889B0)">{{af.tip}}</span></sc-if>
       </div>
       <sc-if value="{{af.tgOn}}" hint-placeholder-val="{{false}}"><div class="tgw">
         <span class="tgk">我們</span>
@@ -584,7 +585,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
           <svg aria-hidden="true" sc-camel-view-box="0 0 140 140" width="128" height="128"><circle cx="70" cy="70" r="58" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"></circle><circle cx="70" cy="70" r="58" fill="none" stroke="url(#affG)" stroke-width="10" stroke-linecap="round" stroke-dasharray="364.4" stroke-dashoffset="{{af.off}}" transform="rotate(-90 70 70)" style="transition: stroke-dashoffset 1.3s cubic-bezier(.2,.9,.2,1) .15s"></circle></svg>
           <span style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center">
             <svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="#FF9FBA"><path d="M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z"></path></svg>
-            <span style="font-size: 30px; line-height: 34px; font-weight: 800; font-variant-numeric: tabular-nums">{{af.val}}</span>
+            <span style="font-size: 30px; line-height: 34px; font-weight: 800; font-variant-numeric: tabular-nums">{{af.total}}</span>
             <span class="mn-sm mn-trk mn-lab" style="font-size: 10.5px; letter-spacing: .2em; color: var(--c-ink-3, #8C9BC2)">{{af.word}}</span>
           </span>
         </span>
@@ -592,8 +593,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
           <span style="display: flex; align-items: center; gap: 8px"><span style="height: 24px; padding: 0 10px; border-radius: 12px; background: linear-gradient(110deg, rgba(255,159,207,.3), rgba(157,140,255,.3)); font-size: 12px; font-weight: 800; line-height: 24px">Lv.{{af.lv}} {{af.name}}</span></span>
           <span style="font-size: 12.5px; line-height: 18px; color: var(--c-ink-2, #AEBCDC)">{{af.next}}</span>
           <span style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 4px">
-            <span style="display: flex; flex-direction: column"><b style="font-size: 16px; font-variant-numeric: tabular-nums">{{af.days}}</b><span class="mn-sm mn-lab" style="font-size: 10.5px; color: var(--c-ink-3, #7889B0)">認識天數</span></span>
-            <span style="display: flex; flex-direction: column"><b style="font-size: 16px; font-variant-numeric: tabular-nums">{{af.msgs}}</b><span class="mn-sm mn-lab" style="font-size: 10.5px; color: var(--c-ink-3, #7889B0)">今天聊天</span></span>
+            <span style="display: flex; flex-direction: column"><b style="font-size: 16px; font-variant-numeric: tabular-nums">{{af.days}}</b><span class="mn-sm mn-lab" style="font-size: 10.5px; color: var(--c-ink-3, #7889B0)">加入天數</span></span>
+            <span style="display: flex; flex-direction: column"><b style="font-size: 16px; font-variant-numeric: tabular-nums">{{af.msgs}}</b><span class="mn-sm mn-lab" style="font-size: 10.5px; color: var(--c-ink-3, #7889B0)">今天已發</span></span>
             <span style="display: flex; flex-direction: column"><b style="font-size: 16px; font-variant-numeric: tabular-nums">{{af.listen}}</b><span class="mn-sm mn-lab" style="font-size: 10.5px; color: var(--c-ink-3, #7889B0)">一起聽</span></span>
           </span>
         </span>
@@ -721,7 +722,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     </div>
     <button sc-camel-on-click="{{profSide}}" style="width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: 20px; background: rgba(255,159,186,.1); box-shadow: inset 0 0 0 1px rgba(255,159,186,.2); display: flex; align-items: center; gap: 10px; text-align: left; color: var(--c-ink, #EAF1FF)">
       <svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="#FF9FBA"><path d="M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z"></path></svg>
-      <span style="flex: 1; font-size: 14px; font-weight: 700">{{af.word}} {{af.val}} · Lv.{{af.lv}} {{af.name}}</span>
+      <span style="flex: 1; font-size: 14px; font-weight: 700">{{af.word}} {{af.total}} · Lv.{{af.lv}} {{af.name}}</span>
       <span style="font-size: 12px; color: var(--c-love, #FF9FBA)">心情與好感 ›</span>
     </button>
     <sc-if value="{{grow.has}}" hint-placeholder-val="{{false}}">
@@ -2351,7 +2352,7 @@ class Component extends DCLogic {
     const s0 = this.state, who = s0.who, st = this.stkGet(id);
     if (!st || s0.view !== 'chat') return;
     const r = s0.replyTo;
-    this.setState({ replyTo: null, stkDet: null, today: Object.assign({}, s0.today, { [who]: (s0.today[who] || 0) + 1 }) });
+    this.setState({ replyTo: null, stkDet: null, today: this.affTip ? s0.today : Object.assign({}, s0.today, { [who]: (s0.today[who] || 0) + 1 }) });
     this.stkRecent([id]);
     this.push(who, [{ from: 'me', type: 'stk', sid: id, quote: r ? r.text : '' }]);
     this.npcAfter(who, { text: '', sid: id }, (s0.today[who] || 0) === 0, s0.seq, null);
@@ -2586,7 +2587,7 @@ class Component extends DCLogic {
         like: () => { const k = s.tsong, on = !s.tlike[k]; this.setState({ tlike: Object.assign({}, s.tlike, { [k]: on }) }); this.flash(on ? '已加入喜歡的音樂' : '已取消喜歡'); } },
       endListen: this.endListen,
       af: {
-        val: within, lv, name: this.LV[lv], word: affW, aria: affW + ' ' + within + '，Lv.' + lv + ' ' + this.LV[lv] + '，打開心情與好感',
+        val: within, total: pts, tip: this.affTip ? this.affTip(who) : '', lv, name: this.LV[lv], word: affW, aria: affW + ' ' + pts + '，Lv.' + lv + ' ' + this.LV[lv] + '，打開心情與好感',
         next: lv >= 5 ? '已經是最高等級了' : '再 ' + (100 - within) + ' 點，升到「' + this.LV[lv + 1] + '」',
         off: s.side ? (364.4 * (1 - within / 100)).toFixed(1) : '364.4', days, msgs: s.today[who] || 0, listen: s.listens[who] || 0,
         log: (s.alog[who] || []).map((g) => ({ n: (g.n > 0 ? '+' : '') + g.n, c: g.n > 0 ? '#FF9FBA' : '#8C9BC2', why: g.why, when: this.ago(g.at) })),

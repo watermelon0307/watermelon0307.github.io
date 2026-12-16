@@ -28,6 +28,7 @@ node tools/perf-test/w3d-light.mjs --persona  # 調香室的環境光與材質�
 ROOM_CASE=delivery node tools/perf-test/chat-recovery.e2e.mjs # 已讀保護、語音轉換、延遲快照與重開存檔
 ROOM_CASE=voice node tools/perf-test/chat-recovery.e2e.mjs # 角色語音條總開關、單一私聊與生成途中變更
 ROOM_CASE=wallet node tools/perf-test/chat-recovery.e2e.mjs # 餘額貼邊、聊天帳單和充值返回
+ROOM_CASE=affection node tools/perf-test/chat-recovery.e2e.mjs # 好感度歷史補計、首次送達、跨日、重試和小組件
 node tools/perf-test/w3d-rooms.e2e.mjs         # 主題地圖、宅邸與調香室可見繪製、切換、環境光資源故障
 node tools/perf-test/w3d-start.e2e.mjs        # 等到三頁的 3D 畫面可見，再切換頁面檢查卸載
 node tools/check/check.mjs --out 截圖資料夾        # 有問題的畫面存成截圖

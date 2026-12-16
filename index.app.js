@@ -37630,6 +37630,48 @@ function ywManualAdd(e, convId, b) {
   ywHistoryChanged(e, conv.id);
   return { ok: true, message: m };
 }
+// 好感面板只需要日期與今日條數。按日使用 idx_user_direct_msg 跳過較舊的訊息，
+// 不載入正文，不依賴畫面已經捲到第幾頁，也不修改養成模式的 relationship。
+async function ywChatAffection(e, conv, todayOnly) {
+  const now = e.now(), start = new Date(now), end = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  end.setHours(24, 0, 0, 0);
+  const where = `FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
+    WHERE m.conversation_id=? AND m.sender='user' AND m.deleted_at IS NULL
+      AND m.created_at>0 AND m.kind IN ('text','voice','image','sticker')
+      AND (m.turn_id IS NULL OR m.variant=t.active_variant) AND json_valid(m.meta)
+      AND NOT EXISTS (SELECT 1 FROM json_each(m.meta) f WHERE f.key IN
+        ('branchCopy','rejected','recalled','manual','imported','flowCommand','error','visit') AND f.value IS NOT NULL AND f.value!=0)`;
+  const today = e.db.get(`SELECT count(*) n, min(m.created_at) at ${where} AND m.created_at>=? AND m.created_at<?`,conv.id,+start,+end);
+  const days = today.n ? [today.at] : [];
+  // 已有的等級上限為五級，每級 100 點。按本地日曆翻日，夏令時間也適用。
+  // 每批只解析一次 SQL。最後一段找出更早的首個有效日期，跳過空白月份。
+  const cursor = new Date(start), batch = 32;
+  let slice=performance.now();
+  while (!todayOnly && days.length<500) {
+    const ranges=[];
+    for (let n=0; n<batch; n++) {
+      const endAt=+cursor;
+      cursor.setDate(cursor.getDate()-1);
+      cursor.setHours(0,0,0,0);
+      ranges.push([+cursor,endAt]);
+    }
+    ranges.push([0,+cursor]);
+    const rows=e.db.all(`SELECT (SELECT m.created_at ${where}
+        AND m.created_at>=json_extract(r.value,'$[0]') AND m.created_at<json_extract(r.value,'$[1]')
+        ORDER BY m.created_at DESC LIMIT 1) AS at FROM json_each(?) r ORDER BY r.key`,conv.id,JSON.stringify(ranges));
+    for (const row of rows) if (row.at && days.length<500) days.push(row.at);
+    const older=rows.at(-1)?.at;
+    if (!(older && older<+cursor)) break;
+    cursor.setTime(older);
+    cursor.setHours(0,0,0,0);
+    if (performance.now()-slice>8) {
+      await new Promise(resolve=>setTimeout(resolve,0));
+      slice=performance.now();
+    }
+  }
+  return {characterId:conv.members[0],conversationId:conv.id,day:Ye(now),today:today.n,days,untilMidnight:+end-now.getTime()};
+}
 function ywChatDays(e, convId, tz) {
   const off = Math.max(-840, Math.min(840, Number(tz) || 0)) * 6e4;   // tz＝Date#getTimezoneOffset()（分鐘）
   return e.db.all(`SELECT CAST((m.created_at - ?) / 86400000 AS INTEGER) d, COUNT(*) n, SUM(CASE WHEN m.sender = 'user' THEN 1 ELSE 0 END) mine, MIN(m.created_at) first, m.id fid
@@ -45965,7 +46007,15 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/messages/:id/mem-mark", async (c) => {
     const E = await c.req.json().catch(() => ({})), r = ywRecallMark(A, c.req.param("id"), E);
     return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
-  }), i.get("/api/conversations/:id/days", (c) => Xn(A.db, c.req.param("id")) ? c.json({ days: ywChatDays(A, c.req.param("id"), c.req.query("tz")) }) : c.json({ error: "not found" }, 404)), i.post("/api/messages/:id/remember", async (c) => {
+  }), i.get("/api/conversations/:id/days", async (c) => {
+    const conv=Xn(A.db,c.req.param("id"));
+    if (!conv) return c.json({error:"not found"},404);
+    if (c.req.query("view")==="affection") {
+      if (conv.type!=="direct" || conv.members.length!==1) return c.json({error:"僅適用於私聊"},400);
+      return c.json(await ywChatAffection(A,conv,c.req.query("today")==="1"));
+    }
+    return c.json({days:ywChatDays(A,conv.id,c.req.query("tz"))});
+  }), i.post("/api/messages/:id/remember", async (c) => {
     // 記憶標記：把這則（或選取的一段）寫進角色的長期記憶，記下來源訊息
     const E = await c.req.json().catch(() => null) ?? {}, d = A.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", c.req.param("id"));
     if (!d) return c.json({ error: "找不到這則訊息" }, 404);

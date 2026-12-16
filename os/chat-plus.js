@@ -347,12 +347,12 @@
       return { draft: draft, sendOp: has ? 1 : .4, sendT: has ? 'scale(1)' : 'scale(.88)',
         xmic: { on: mic, sendD: mic ? 'none' : '' } };
     };
-    let inRoom = !!(W.live && inst.state?.view === 'chat');
+    let inRoom = !!(W.live && inst.state?.view === 'chat' && !inst.state.side && !inst.state.prof);
     inst.renderVals = function () {
       var v = origVals.apply(this, arguments);
       try {
         var s = inst.state, who = s.who, list = (s.threads && s.threads[who]) || [];
-        const room = !!(W.live && s.view === 'chat');
+        const room = !!(W.live && s.view === 'chat' && !s.side && !s.prof);
         if (inRoom !== room) { inRoom = room; queueMicrotask(syncCoin); }
         if (v && Array.isArray(v.msgs)) v.msgs = v.msgs.map(function (vm, i) { return enhance(vm, list[i], who); });
         if (v && Array.isArray(v.tools)) v.tools = tools(v.tools, who);
@@ -935,6 +935,8 @@
       });
     }
     function syncCoin() {
+      // 附在聊天外框的提示和置頂列也要跟著聊天退到好感、資料卡下方。
+      root.classList.toggle('xp-chat-detail',!!(inst.state.side || inst.state.prof));
       clearInterval(poll);
       paintBalance();
       if (!visible || !inRoom) return;
