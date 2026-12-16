@@ -1,0 +1,99 @@
+// Exercise short native pans in a live WARMTH room. Large swipes alone
+// miss the case where auto-follow keeps reclaiming the last few pixels.
+import assert from 'node:assert/strict';
+
+export async function verifyScroll(page, frame, baseline) {
+  const cdp=await page.context().newCDPSession(page);
+  const list=frame.locator('#msglist');
+  const state=()=>frame.evaluate(()=>WOS.chatScroll.state());
+  const latest=async()=>{
+    await frame.evaluate(()=>WOS.chatScroll.force());
+    await frame.waitForFunction(()=>WOS.chatScroll.atLatest() && Math.abs(WOS.chatScroll.state().gap)<2);
+  };
+  const rect=await list.boundingBox();
+  const x=rect.x+rect.width*.48, y=rect.y+rect.height*.38;
+  const finger=(type,dy=0)=>cdp.send('Input.dispatchTouchEvent',{
+    type,touchPoints:type==='touchEnd'?[]:[{id:1,x,y:y+dy}]
+  });
+  await frame.evaluate(()=>{
+    const el=document.getElementById('msglist');
+    const counts=window.scrollTest={cancels:0,moves:0,scrolls:0,ends:0};
+    for (const [type,k] of Object.entries({pointercancel:'cancels',touchmove:'moves',scroll:'scrolls',touchend:'ends'})) {
+      el.addEventListener(type,ev=>{if(ev.isTrusted)counts[k]++;},{passive:true});
+    }
+  });
+  const swipes=[];
+  for(let i=0;i<3;i++) {
+    await finger('touchStart');
+    for(const dy of [12,24,36,48]) {
+      await finger('touchMove',dy);
+      await page.waitForTimeout(56);
+    }
+    await page.waitForTimeout(160);
+    const held=await state();
+    await finger('touchEnd');
+    await page.waitForTimeout(610);
+    swipes.push({held,rest:await state()});
+  }
+  const counts=await frame.evaluate(()=>scrollTest);
+  await latest();
+  await page.mouse.move(x,y);
+  await page.mouse.wheel(0,-28);
+  await page.waitForTimeout(640);
+  const wheel=await state();
+  const result={swipes,counts,wheel};
+  console.log('Slow scroll',JSON.stringify(result));
+  if(!baseline) {
+    assert.equal(counts.ends,3);
+    assert.ok(counts.moves>=3 && counts.scrolls>=3);
+    let prior=0;
+    for(const {held,rest} of swipes) {
+      assert.ok(!held.stick && held.gap>prior+5 && held.gap<prior+72);
+      assert.ok(!rest.stick && Math.abs(rest.gap-held.gap)<3);
+      prior=rest.gap;
+    }
+    assert.ok(!wheel.stick && wheel.gap>5 && wheel.gap<72);
+
+    // Cause a real message-row mount, then a layout check and two alignment
+    // passes, while reading just one wheel notch above the newest reply.
+    const append=async text=>{
+      const count=await frame.evaluate(text=>{
+        const i=WOS.instance(), who=i.state.who;
+        const before=i.state.threads[who].length;
+        i.push(who,[{from:'npc',text}]);
+        return before;
+      },text);
+      await frame.waitForFunction(n=>{
+        const i=WOS.instance();
+        return i.state.threads[i.state.who].length===n+1;
+      },count);
+    };
+    const top=()=>list.evaluate(el=>el.scrollTop);
+    const before=await top();
+    await append('捲動閱讀時收到的新訊息');
+    await frame.waitForFunction(()=>WOS.chatScroll.state().unseen===1);
+    await page.waitForTimeout(1050);
+    assert.ok(Math.abs(await top()-before)<3, 'New message moved the reader');
+    assert.equal((await state()).stick,false);
+    await frame.locator('.yw-newmsg.has').click();
+    await frame.waitForFunction(()=>WOS.chatScroll.atLatest() && WOS.chatScroll.state().gap<=1);
+    await page.waitForTimeout(750);
+    assert.equal((await state()).unseen,0);
+    const bottom=await top();
+    await append('回到最新時收到的新訊息');
+    await frame.waitForFunction(previous=>document.getElementById('msglist').scrollTop>previous &&
+      WOS.chatScroll.atLatest() && WOS.chatScroll.state().gap<=1,bottom);
+    await page.mouse.move(x,y);
+    await page.mouse.wheel(0,-20);
+    await frame.waitForFunction(()=>!WOS.chatScroll.atLatest());
+    await page.mouse.wheel(0,10);
+    await page.waitForTimeout(620);
+    const partial=await state();
+    assert.ok(!partial.stick && partial.gap>2);
+    await page.mouse.wheel(0,60);
+    await frame.waitForFunction(()=>WOS.chatScroll.atLatest() && WOS.chatScroll.state().gap<=1);
+    console.log('New message preserved anchor, explicit jump and manual return restored following.');
+  }
+  await cdp.detach();
+  return result;
+}

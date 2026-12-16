@@ -12,7 +12,7 @@
   'use strict';
   if (window.YWChatStick) return;
 
-  var NEAR = 72;   // 離最底下幾 px 以內，算「停在最新」
+  var EDGE = 1;   // 只容許 scrollHeight 和小數 scrollTop 的捨入差，不吞掉短距離滑動
   var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 
   function css() {
@@ -172,8 +172,8 @@
       if (!el || !active()) { paint(); return; }
       var h = el.clientHeight;
       if (wantForce) { wantForce = false; stick = true; unseen = 0; toEnd(el); dbg('跳到最新'); }
-      else if (stick) { if (!touching && gapOf(el) > 1) toEnd(el); }
-      else if (lastH && h !== lastH) {
+      else if (stick && !touching) followEnd(el);
+      else if (!stick && lastH && h !== lastH) {
         // 正在看舊訊息時鍵盤／面板開合：保持畫面最下面那一行不動
         progUntil = Date.now() + 120;
         el.scrollTop += lastH - h;
@@ -190,19 +190,44 @@
     // 玩家自己往上捲（手指、滑鼠滾輪、捲軸、鍵盤，而且 scrollTop 變小）才算在看舊訊息。
     // 內容變多、整段重畫時瀏覽器的捲動錨點會自己微調 scrollTop、發出捲動事件，那些不能當成玩家滑走
     // （群聊每次重畫都整段換掉，錨點會往上調幾十 px；以前因此不再跟著最新）
-    var lastTop = 0, lastInput = 0;
+    var lastTop = 0, lastInput = 0, contact = false;
+    function readingUp(top) {
+      var now = Date.now();
+      return top < lastTop && now >= progUntil && (touching || now - lastInput < 900);
+    }
+    function followEnd(el) {
+      if (gapOf(el) <= EDGE) return;
+      // A compositor scroll can be visible before the scroll event. Never
+      // undo it from a queued resize check or from the alignment timer.
+      if (readingUp(el.scrollTop)) stick = false;
+      else toEnd(el);
+    }
     function onScroll() {
       var el = box; if (!el) return;
-      var g = gapOf(el), top = el.scrollTop, up = top < lastTop - 2;
-      var byUser = touching || Date.now() - lastInput < 900;
+      var g = gapOf(el), top = el.scrollTop;
+      if (g <= EDGE) { if (!stick || unseen) dbg('回到最新'); stick = true; unseen = 0; }
+      else if (stick && readingUp(top)) { dbg('往上看舊訊息（離最新 ' + Math.round(g) + 'px）'); stick = false; }
+      else if (stick && !touching) soon(false);
       lastTop = top;
-      if (g <= NEAR) { if (!stick || unseen) dbg('回到最新'); stick = true; unseen = 0; }
-      else if (up && byUser && Date.now() > progUntil) { if (stick) dbg('往上看舊訊息（離最新 ' + Math.round(g) + 'px）'); stick = false; }
-      else if (stick) soon(false);
+      // Pagination must see the new state on this very scroll. A capture
+      // listener on document would see the previous state on a one-step return.
+      o.onScroll?.(stick);
       paint(true, g);
     }
-    function onDown() { touching = true; lastInput = Date.now(); progUntil=0; }
-    function onUp() { if (!touching) return; touching = false; lastInput = Date.now(); if (stick) soon(false); }
+    function onDown(e) {
+      if (e.type === 'touchstart') contact = true;
+      touching = true;
+      onInput();
+    }
+    function onUp(e) {
+      if (!touching) return;
+      // Native panning cancels the pointer *at the start* of a swipe.
+      // When Touch Events are available, only the final touch ends it.
+      if (contact && (e.type.startsWith('pointer') || e.touches?.length)) return;
+      contact = touching = false;
+      lastInput = Date.now();
+      if (stick) soon(false);
+    }
     function onInput() { lastInput = Date.now(); progUntil=0; }
     function onLoad(e) { var t = e && e.target; if (t && /^(IMG|VIDEO|IFRAME)$/.test(t.tagName)) soon(false); }
     const canSkip = window.CSS?.supports('content-visibility','auto') &&
@@ -238,6 +263,7 @@
       watched = new WeakSet();
       if (mo) mo.disconnect();
       ro = mo = null; box = null;
+      contact = touching = false; lastInput = 0;
     }
     function cur() {
       var el = null;
@@ -281,7 +307,7 @@
     // 保險：有些變化（字型載完、CSS 動畫改高度、整個畫面重畫換了捲動區）不會觸發上面任何一個，每 0.5 秒對齊一次
     function alignVisible() {
       var el = cur();
-      if (el && active() && stick && !touching && gapOf(el) > 2) toEnd(el);
+      if (el && active() && stick && !touching) followEnd(el);
       paint();
     }
     var alignTimer = 0;
@@ -493,7 +519,7 @@
     },true);
     function inChat() { var s = inst.state || {}; return s.view === 'chat'; }
     var S = makeStick({ name: '聊天捲動', find: function () { return document.getElementById('msglist'); }, host: function () { return W.root(); }, active: inChat,
-      onLatest: () => reading.latest() });
+      onLatest: () => reading.latest(), onScroll: paginate });
     const reading=trackReading(inst,S,root);
 
     // 同一對話可接續上次閱讀，明確跳轉優先於自動復原
@@ -627,10 +653,10 @@
         inst.__trimThread(s.who, KEEP);
       }, 900);
     }
-    document.addEventListener('scroll', function (e) {
-      if (!e.target || e.target.id !== 'msglist') return;
-      if (S.atLatest()) wantTrim(); else { clearTimeout(older.trimT); wantOlder(); }
-    }, true);
+    function paginate(atLatest) {
+      if (atLatest) wantTrim();
+      else { clearTimeout(older.trimT); wantOlder(); }
+    }
     var oCdu2 = inst.componentDidUpdate, lastWho = (inst.state || {}).who, lastView = (inst.state || {}).view;
     inst.componentDidUpdate = function () {
       var r = oCdu2 ? oCdu2.apply(this, arguments) : undefined;
