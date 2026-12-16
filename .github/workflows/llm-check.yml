@@ -1,0 +1,105 @@
+name: 官方模型串流與備援實測
+on:
+  workflow_dispatch:
+    inputs:
+      paid:
+        description: 允許測試一次主線、一次強制逾時及一次備援，最多三次上游請求
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && inputs.paid
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'lsgxrixqabdtlabjqyuz' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tools/relay-test/paid-route.test.mjs
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: 建立限時測試函式
+        id: stage
+        run: |
+          set -eu
+          [[ "$PROJECT_REF" =~ ^[a-z0-9]{20}$ ]]
+          slug="route-check-$(openssl rand -hex 10)"
+          echo "slug=$slug" >> "$GITHUB_OUTPUT"
+          dir="supabase/functions/$slug"
+          mkdir "$dir"
+          umask 077
+          openssl rand -hex 32 | tr -d '\n' > "$RUNNER_TEMP/ticket"
+          digest=$(sha256sum "$RUNNER_TEMP/ticket" | cut -d' ' -f1)
+          # Import the real gateway as a library, without its production HTTP listener.
+          sed '/^const D = (globalThis as any).Deno;/,$d' supabase/functions/llm/index.ts > "$dir/route.ts"
+          ! grep -q 'D\.serve(' "$dir/route.ts" || exit 1
+          cp supabase/functions/llm/quota.ts "$dir/"
+          sed 's|../../supabase/functions/llm/index.ts|./route.ts|' tools/relay-test/paid-route.ts > "$dir/check.ts"
+          echo "const digest = '$digest', expires = $(( $(date +%s) + 300 ))000;" > "$dir/index.ts"
+          cat >> "$dir/index.ts" <<'EDGE'
+          import { check } from "./check.ts";
+          let used = false;
+          Deno.serve(async req => {
+            if (Date.now() >= expires || used) return new Response(null, { status: 410 });
+            const ticket = req.headers.get("x-route-check") || "";
+            if (!/^[a-f0-9]{64}$/.test(ticket)) return new Response(null, { status: 403 });
+            const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ticket));
+            const valid = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("") === digest;
+            if (!valid || used) return new Response(null, { status: 403 });
+            if (req.method === "HEAD") return new Response(null, { status: 204 });
+            if (req.method !== "POST") return new Response(null, { status: 405 });
+            used = true;
+            try { return Response.json(await check(Deno.env)); }
+            catch { return Response.json({ ok: false, error: "config_or_transport" }); }
+          });
+          EDGE
+      - name: 部署獨立測試，保留正式 llm 服務
+        id: deploy
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SLUG: ${{ steps.stage.outputs.slug }}
+        run: supabase functions deploy "$SLUG" --project-ref "$PROJECT_REF" --use-api --no-verify-jwt --yes
+      - name: 測量第一段可見文字與備援
+        env:
+          SLUG: ${{ steps.stage.outputs.slug }}
+        run: |
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          const { RUNNER_TEMP, SLUG, PROJECT_REF } = process.env;
+          const url = `https://${PROJECT_REF}.supabase.co/functions/v1/${SLUG}`;
+          const headers = { "x-route-check": fs.readFileSync(RUNNER_TEMP + "/ticket", "utf8") };
+          const send = (method, ms) => fetch(url, { method, headers, redirect: "error", signal: AbortSignal.timeout(ms) });
+          for (let i = 0; i < 12; i++) {
+            const ready = await send("HEAD", 5000);
+            if (ready.status === 204) break;
+            if (i === 11 || ready.status !== 404) throw Error("Probe HEAD " + ready.status);
+            await new Promise(r => setTimeout(r, 2000));
+          }
+          const r = await send("POST", 100000); // never retry a paid POST
+          if (!r.ok) throw Error("Probe HTTP " + r.status);
+          const data = await r.json();
+          console.log("ROUTE_CHECK", JSON.stringify(data));
+          if (data.ok !== true) process.exitCode = 1;
+          JS
+      - name: 移除本次測試函式
+        if: always() && steps.deploy.outcome != 'skipped'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SLUG: ${{ steps.stage.outputs.slug }}
+        run: |
+          [[ "$SLUG" =~ ^route-check-[a-f0-9]{20}$ ]] || exit 1
+          supabase functions delete "$SLUG" --project-ref "$PROJECT_REF" --yes

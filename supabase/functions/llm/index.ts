@@ -403,6 +403,16 @@ export function marketCheck(kind: string, raw: unknown): { ok: true; content: an
 }
 
 export function makeHandler(env: Env, fx: typeof fetch = fetch) {
+  return gateway(env, fx).handler;
+}
+
+// Internal dependency for the short-lived operations check. Never select this
+// path from an HTTP request. Each trial gets its own circuit and model cache.
+export function probeRoute(env: Env, failover: boolean, signal: AbortSignal, fx: typeof fetch = fetch) {
+  return gateway(env, fx, failover ? "failover" : "primary").probe(signal);
+}
+
+function gateway(env: Env, fx: typeof fetch, trial?: "primary" | "failover") {
   const get = (k: string) => String(env.get(k) ?? "").trim();
   const LLM_BASE_DEF = "https://api.sublyx.org/v1", MODEL_BASIC_DEF = "gemini-3.8-flash";
   const llmBase = () => { const b = get("WARMTH_LLM_BASE").replace(/\/+$/, "").replace(/\/chat\/completions$/, ""); try { const u = new URL(b); if (/^https?:$/.test(u.protocol)) return b; } catch { /* 用預設 */ } return LLM_BASE_DEF; };
@@ -505,6 +515,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     } catch (e) { console.error("[llm] 失敗紀錄沒存進去：", Number((e as any)?.http) || 0); }
   }
   function upNote(ok: boolean, model: string, status: number, ms: number, code = "", adv = false, fb = false, u = "") {
+    if (trial) return; // Don't persist intentional failures or page operators.
     const m = UPS.byModel[model] ||= { ok: 0, fail: 0, ms: 0, lastStatus: 0, lastAt: 0 };
     m.lastStatus = status; m.lastAt = Date.now();
     if (ok) {
@@ -579,6 +590,16 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     const bk = backupCand();
     if (bk && !((badModel.get(bk.tag) || 0) > now) && !(coreCand && coreCand.key === bk.key && coreCand.model === bk.model)) { cands = cands.slice(0, 2); cands.push(bk); }
     else if (cands.length === 1) cands.push(cands[0]);   // 只有一個模型：卡住時同一個再試一次
+    if (trial) {
+      cands = cands.slice(0, trial === "primary" ? 1 : 2);
+      const [a, b] = cands;
+      if (trial === "failover" && (!b || (a.model === b.model && a.url === b.url && a.key === b.key))) {
+        return { ok: false, code: "no_alternate", status: 0, text: "", model: prim, tried: [] };
+      }
+      if (cands.some(c => !c.url.startsWith("https://") || !c.key)) {
+        return { ok: false, code: "unconfigured", status: 0, text: "", model: prim, tried: [] };
+      }
+    }
     const tried: any[] = [];
     let last = { code: "upstream_request", status: 0, text: "", model: prim }, trans = false;   // trans：前一次是上游暫時出錯（之後的模型不存在就不蓋掉這個原因）
     for (let ci = 0; ci < cands.length; ci++) {
@@ -587,7 +608,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const ac = new AbortController(), onAbort = () => ac.abort();
       if (signal) { if (signal.aborted) ac.abort(); else signal.addEventListener("abort", onAbort, { once: true }); }
       let timed = false;
-      const tm = setTimeout(() => { timed = true; ac.abort(); }, more ? UP_FIRST() : UP_TIMEOUT());
+      const tm = setTimeout(() => { timed = true; ac.abort(); }, more ? (trial === "failover" ? 5 : UP_FIRST()) : UP_TIMEOUT());
       const t0 = Date.now();
       let res: Response;
       try {
@@ -2850,7 +2871,16 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
   }
 
-  return async function handler(req: Request): Promise<Response> {
+  async function probe(signal: AbortSignal) {
+    const conf = await llmConf();
+    if (!trial || !llmCfgCache || !llmReady() || !modelOk(conf.basic)) throw new Error("unconfigured");
+    const start = performance.now();
+    const result = await callUp({
+      stream: true, max_tokens: 64, messages: [{ role: "user", content: "只輸出一個字「好」。" }],
+    }, false, conf, signal);
+    return { start, result };
+  }
+  async function handler(req: Request): Promise<Response> {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
     const path = new URL(req.url).pathname.replace(/^.*?\/llm(?=\/|$)/, "").replace(/\/+$/, "") || "/";
     const ready = llmReady();
@@ -2921,7 +2951,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       const db404 = e && e.http === 404;
       return oaiErr(req, 500, db404 ? "no_tables" : "server", db404 ? "資料表還沒建立：請先在 Supabase SQL Editor 執行 warmth_billing.sql" : "後端暫時出錯，請查看交易紀錄後再試");
     }
-  };
+  }
+  return { handler, probe };
 }
 
 const D = (globalThis as any).Deno;
