@@ -213,7 +213,7 @@ test('memory bridge isolates roles, trims the timeline before ranking and discar
   const { lookup } = await import('../../../os/flow/memory.mjs')
   let calls = 0
   const { m, ls } = agent(async (url) => {
-    assert.equal(url, '/api/characters/reader/memories')
+    assert.equal(url, '/api/characters/reader/memories?view=recall')
     calls++
     return Response.json({
       memories: [

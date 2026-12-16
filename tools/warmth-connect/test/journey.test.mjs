@@ -233,7 +233,7 @@ test('a role-authorized read-only search filters private states, clears on close
   const { page, errors, click, shot } = await studio(t)
   await page.route('**/api/characters', (r) => r.fulfill({ json: [{ id: 'reader', name: '讀者' }] }))
   let reads = 0
-  await page.route('**/api/characters/reader/memories', (r) => {
+  await page.route('**/api/characters/reader/memories?view=recall', (r) => {
     reads++
     return r.fulfill({
       json: {
@@ -378,7 +378,7 @@ test('chat marker deduplicates across reloads and rechecks author, permissions a
     actions.push(r.request().postDataJSON())
     return r.fulfill({ json: {} })
   })
-  await page.route('**/api/characters/reader/memories', async (r) => {
+  await page.route('**/api/characters/reader/memories?view=recall', async (r) => {
     reads++
     if (changeDuringRead) await page.evaluate(() => WMCP.setPerm('read', false))
     await r.fulfill({ json: { memories: [{ id: 'one', content: '草木 薄荷茶', createdAt: Date.now() }] } })
@@ -420,7 +420,7 @@ test('chat marker deduplicates across reloads and rechecks author, permissions a
   await deliver('m1')
   await deliver('other', 'stranger')
   changeDuringRead = true
-  const next = page.waitForResponse('**/api/characters/reader/memories')
+  const next = page.waitForResponse('**/api/characters/reader/memories?view=recall')
   await deliver('m2')
   await next
   await page.evaluate(() => WMCP.setPerm('read', true))
