@@ -168,7 +168,9 @@
       case 'text': out = base({ text: vfxShow(noMark(text)) }); break;
       case 'voice': {
         var vraw = noMark(meta.transcript || text), vt = vfxShow(vraw);
-        out = base({ voice: { tx: vt, raw: vraw, sing: !!meta.sing, dur: Math.max(1, Math.min(60, Math.round(+meta.durationSec || Array.from(vt).length / 4) || 1)) } });
+        // 自動轉成語音的普通回覆，原本已經顯示過文字。重讀舊紀錄時也沿用這個判斷。
+        var autoText = from === 'npc' && !!m.turnId && !!meta.gen && !meta.asked && !meta.sing;
+        out = base({ voice: { tx: vt, raw: vraw, autoText: autoText, sing: !!meta.sing, dur: Math.max(1, Math.min(60, Math.round(+meta.durationSec || Array.from(vt).length / 4) || 1)) } });
         break;
       }
       case 'image': {
@@ -2738,7 +2740,7 @@
     function loadThread(key) {
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
-      var token = threadRound[key] = {conv:conv,status:''};
+      var token = threadRound[key] = {conv:conv,status:'',updates:new Map()};
       function status(value) {
         if (threadRound[key] !== token || convOf[key] !== conv) return;
         token.status=value;
@@ -2775,7 +2777,9 @@
           for (var k = 0; k < rows.length - 60; k++) { if (have[deep.sid] ? rows[k].id === deep.sid : Number(rows[k].createdAt) >= deepTs) { cut = k; break; } }
           if (cut > 0) rows = rows.slice(cut);
         }
-        var list = withIds(rows.map(mapMsg).filter(Boolean), live);
+        // 重讀歷史期間，同一則訊息可能已經更新為完整文字、語音或撤回提示。
+        // 用新事件覆蓋舊快照的同一列，不補回已被刪除或不在目前版本的內容。
+        var list = withIds(rows.map(m=>mapMsg(token.updates.get(m.id) || m)).filter(Boolean), live);
         // 不用較早的歷史快照覆蓋等待期間收到的新訊息，也要留下可供重送的失敗訊息。
         var ids = new Set(list.map(function (m) { return m.sid; }));
         var prior = new Set(had.map(function (m) { return m.id; }));
@@ -2789,9 +2793,11 @@
         inst.setState({ threads: th, seq: Math.max(inst.state.seq || 0, seq + 1) });
       }).then(function () {
         clearTimeout(indicator);
+        token.updates = null;
         status('');
       },function (error) {
         clearTimeout(indicator);
+        token.updates = null;
         status('failed');
         throw error;
       });
@@ -3148,6 +3154,8 @@
         if (inst.state.view === 'chat' && inst.state.who === key) W.api('/api/conversations/' + encodeURIComponent(m.conversationId) + '/read', { body: {} }).catch(function () {});
       } else if (ev.type === 'message_update' && ev.message) {
         var key2 = keyOfConv[ev.message.conversationId];
+        const reading = threadRound[key2];
+        if (key2 && reading?.conv === convOf[key2]) reading.updates?.set(ev.message.id, ev.message);
         const stream = streams.get(ev.message.id);
         if (stream) {
           // A persisted intermediate chunk is followed by a scoped preview.
