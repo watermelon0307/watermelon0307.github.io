@@ -180,6 +180,19 @@
       return (j && j.access_token) || '';
     } catch (e) { return ''; }
   }
+  // Only the project configured by the app can receive this account's session.
+  // Never derive a token destination from a server preset, import or relay URL.
+  var readerProject = TOP.YOWEN_AUTH_CONFIG || window.YOWEN_AUTH_CONFIG || {};
+  var readerBase = String(readerProject.supabaseUrl || '').replace(/\/+$/, '');
+  var readerIds = ['mcd', 'bili', 'fetcher'];
+  function readerURL(id) {
+    return /^https:\/\/[a-z0-9.-]+$/i.test(readerBase) && readerIds.includes(id)
+      ? readerBase + '/functions/v1/readers/' + id : '';
+  }
+  function readerId(srv) {
+    if (!srv || !srv.url || srv.authType !== 'warmth' || srv.via !== 'direct' || srv.transport !== 'http') return '';
+    return readerIds.find(function (id) { return srv.url === readerURL(id); }) || '';
+  }
   var readyP = null;
   function ready(force) {
     if (readyP && !force) return readyP;
@@ -195,6 +208,7 @@
   // 驗證資料不跟著雲端存檔走。換裝置後先請使用者補填，不要送出空白或範例金鑰。
   function credentialError(srv) {
     if (srv.locked) return '憑證已鎖定，請重新驗證';
+    if (srv.authType === 'warmth' && !readerId(srv)) return '雲端工具網址不符，請從萬物互聯重新啟用';
     if (srv.marketId === 'horoscope') return '星座運勢已暫停接入';
     var url = srv.url || '';
     if (/^https:\/\/mcp\.didichuxing\.com\/mcp-servers\b/i.test(url) &&
@@ -456,7 +470,8 @@
           desc: String(t.description || '').slice(0, 600),
           schema: t.inputSchema || null, outputSchema:t.outputSchema || null,
           ann: t.annotations || {},
-          need: needOf(t)
+          need: readerId(srv) && t.annotations?.readOnlyHint === true && t.annotations.destructiveHint === false
+            ? 'search' : needOf(t)
         };
       }).filter(function (t) { return t.name; });
       return srv.tools;
@@ -844,7 +859,21 @@
 
   /* ---------- 瀏覽器直連（對方有開 CORS 才行；本機橋接器 http://localhost 常用這條） ---------- */
   var dseq = 0;
-  function directRpc(srv, method, params, notify, opt) {
+  async function directRpc(srv, method, params, notify, opt) {
+    if (srv.authType === 'warmth') {
+      var id = readerId(srv);
+      if (!id || stopped()) throw Error('雲端工具網址或帳號已變更');
+      if (!token()) throw Error('請先登入餘溫帳號再啟用雲端工具');
+      // Discovery is public. Only a tool call needs the current token, on a disposable copy.
+      var access = '';
+      if (method === 'tools/call') {
+        access = typeof TOP.YowenID?.accessToken === 'function' ? await TOP.YowenID.accessToken() : token();
+        if (!access || !token()) throw Error('請重新登入餘溫後再試');
+        if (opt?.signal?.aborted || stopped() || id !== readerId(srv)) throw cancelled();
+        if (srv.id) checkAccess(srv, srv.tools?.find(function (t) { return t.name === params.name; }), opt);
+      }
+      srv = Object.assign({}, srv, {url:readerURL(id), auth:access, session:''});
+    }
     opt = opt || {};
     var proto=version(srv,method);
     if (proto===MODERN) params=metadata(params);
@@ -858,6 +887,7 @@
       if(name) h['Mcp-Name']=name;
       Object.assign(h,paramHeaders(srv,method,params));
     } else if (srv.session) h['Mcp-Session-Id'] = srv.session;
+    if (srv.authType==='warmth' && readerProject.supabasePublishableKey) h.apikey = readerProject.supabasePublishableKey;
     if (srv.authType==='apikey')h['X-API-Key']=srv.auth;
     else if (srv.auth) h.Authorization = /^(Bearer|Basic|Token)\s/i.test(srv.auth) ? srv.auth : 'Bearer ' + srv.auth;
     if(stopped())return Promise.reject(Error('裝置 MCP 已停用或帳號已切換'));
@@ -872,6 +902,7 @@
       }).then(({sid,ok,status,notice,text}) => {
         if (notice) { if (ok && sid) srv.session = sid; return null; }
         if (!ok) {
+          if (srv.authType === 'warmth' && status === 401) throw Error('請重新登入餘溫後再試');
           const error=Object.assign(new Error('HTTP '+status+(text?'：'+maskError(srv,text).slice(0,160):'')),{status});
           try { error.code=JSON.parse(text).error.code; } catch {}
           throw error;
@@ -1215,7 +1246,7 @@
   window.WMCP = {
     scheduleSlot: scheduleSlot,
     PERMS: PERMS, ALWAYS: ALWAYS, STATES: ST, PROTO: PROTO,
-    ready: ready, relay: fn, credentialError: credentialError,
+    ready: ready, relay: fn, credentialError: credentialError, readerURL: readerURL, readerId: readerId,
     connect: connect, list: list, pages: pages, call: call, run: run, rpc: rpc, callVia: callVia, direct: directRpc,
     servers: servers, server: server, putServer: putServer, saveSecure:saveSecure, delServer: delServer, tools: tools,
     checkAccess: checkAccess, perms: perms, setPerm: setPerm, gate: gate, needOf: needOf,

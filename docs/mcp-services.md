@@ -2,6 +2,27 @@
 
 [Flow Studio 與背景主機](warmth-connect-flow.md) 整理了工作流、版本協商、憑證遷移、授權及部署方法。
 
+## 直接使用雲端工具
+
+登入餘溫，打開[萬物互聯總覽](https://watermelon0307.github.io/os/Connect.html)，在「雲端工具」按「啟用雲端版」。取得工具清單後就能操作，不必安裝橋接器或填寫其他服務的金鑰。可在「MCP Server」停用或移除連線。全域「查詢」和角色權限仍然有效。
+
+| 雲端工具 | 可以直接查詢 | 限制 |
+| --- | --- | --- |
+| [麥當勞中國](https://watermelon0307.github.io/os/Connect.html#market/mcd-mcp) | 中國大陸官網菜單、餐點營養、附發布日期的活動公告。先選「麥當勞公開菜單」，再按「查餐點」。 | 活動期限以原文為準。個人優惠券另按「綁定個人優惠券」，使用本人官方 MCP Token。 |
+| [bilibili](https://watermelon0307.github.io/os/Connect.html#market/bili) | 相容 L-Chris 的搜尋、影片資料、公開 CC 字幕和評論工具。用 BV 號取得影片資料，再用 aid 查評論。 | 依 B 站回應，部分影片沒有公開字幕。雲端不使用帳號 Cookie，不代發評論或轉錄媒體。 |
+| [Fetcher 網頁閱讀](https://watermelon0307.github.io/os/Connect.html#market/fetcher) | 一次讀取 1 到 3 個公開 HTTPS 網頁，批次閱讀每行填一個網址。 | 靜態 HTML、Markdown、純文字。不要提交私人網址、簽名連結或密鑰。需要執行網頁 JavaScript 時另選本機版。 |
+
+### 雲端部署與檢查
+
+`supabase/functions/readers` 是餘溫提供的唯讀 MCP 相容服務。B 站使用公開資料和既有的 `bili` 字幕函式。Fetcher 使用 Readability 與 Turndown 擷取文章。完整的 Python 或 Chromium 程式可在下方另行部署。
+
+- 專案需有 `20261237_warmth_fn_quota.sql` 的 `warmth_fn_hit` 和 Supabase Auth。用「後端部署（Supabase）」選 `functions=readers`，或執行 `supabase functions deploy readers --no-verify-jwt`。函式在每次工具呼叫驗證餘溫登入，公開探索只提供工具定義。額度無法驗證時拒絕查詢。
+- 端點為 `/functions/v1/readers/{mcd,bili,fetcher}`，支援 Streamable HTTP 2025-06-18、2025-11-25。對單一端點加上 `/health` 可檢查固定公開範例。檢查不會測試登入或個人帳戶。
+- 三項查詢共用每人每日 200 次的預設額度（台北時間，`READERS_PER_DAY`），另有每個函式實例每人每分鐘 20 次限制。可用 `READERS_ORIGINS` 指定網站來源。雲端服務不保存餘溫登入權杖到 MCP 設定，亦不把權杖送往資料來源。
+- 後端測試執行 `deno test --no-lock supabase/functions/readers/readers_test.ts`。前端測試執行 `node tools/mcp-bridge/readers.test.mjs`，需 Playwright 和 Chromium。
+
+## 本機版與需個人授權的服務
+
 先選服務，再按「測連線」。看到工具數量代表餘溫成功取得該服務的工具清單。Spotify 授權、抖音登入、小紅書掃碼等帳號步驟需要另外完成。
 
 | 服務 | 市集項目或啟動名稱 | 網址或本機埠 | 需要準備 |
@@ -10,11 +31,11 @@
 | [小紅書 xpzouying](https://github.com/xpzouying/xiaohongshu-mcp) | `xiaohongshu` | 8807 | 先在 18060 啟動服務，再掃碼 |
 | [Spotify](https://github.com/varunneal/spotify-mcp) | `spotify` | 8803 | 開發者應用程式、OAuth，播放控制需 Premium |
 | [百度地圖](https://github.com/baidu-maps/mcp) | `baidu` | 8806 | 服務端 AK |
-| [Fetcher](https://github.com/jae-jae/fetcher-mcp) | `fetcher` | 8801 | Node.js、Playwright Chromium |
+| [Fetcher 本機版](https://github.com/jae-jae/fetcher-mcp) | `fetcher` | 8801 | Node.js、Playwright Chromium |
 | [微信朋友圈](https://github.com/geminiwen/mcp-wechat-moments) | `wechat-moments` | 8804 | 已登入微信的 Mac、輔助使用權限 |
 | [QQBot 好友私訊（telppa）](qqbot.md) | `telppa-qqbot` | 8808 | 本機 NapCat 正向 WebSocket、登入帳號、允許的好友與兩組獨立 Token |
 | [QQ Bot](https://github.com/natsume37/qq-bot-mcp) | `qq-bot` | 8805 | QQ 開放平台機器人憑證 |
-| [麥當勞中國](https://mcp.mcd.cn/) | 麥當勞中國 | `https://mcp.mcd.cn/mcp-servers/mcd-mcp` | 麥當勞 MCP Token |
+| [麥當勞中國個人優惠券](https://mcp.mcd.cn/) | 麥當勞中國 | `https://mcp.mcd.cn/mcp-servers/mcd-mcp` | 麥當勞 MCP Token |
 | [滴滴出行](https://mcp.didichuxing.com/) | 滴滴出行 | `https://mcp.didichuxing.com/mcp-servers?key=` | 滴滴個人 MCP Key |
 
 ## 使用個人部署包
@@ -112,7 +133,7 @@ node tools/mcp-bridge/services.mjs spotify
 
 兩者使用 Streamable HTTP。請向各自平台取得個人憑證。地理位置、會員權益等資料會傳給相應服務。
 
-- **麥當勞中國**適用中國大陸，不含港澳台。選「麥當勞中國」，在 Bearer Token 欄貼上 Token，餘溫會加上 `Bearer`。協定版本使用 `2025-06-18`。每個 Token 每分鐘上限 600 次，轉送函式另有限額。收到 429 時請稍後再試。
+- **麥當勞中國**適用中國大陸，不含港澳台。選「麥當勞中國 → 綁定個人優惠券」，在 Bearer Token 欄貼上 Token，餘溫會加上 `Bearer`。協定版本使用 `2025-06-18`。每個 Token 每分鐘上限 600 次，轉送函式另有限額。收到 429 時請稍後再試。
 - 查詢活動、可領券、我的券與時間分別用 `campaign-calender`、`available-coupons`、`my-coupons`、`now-time-info`。`auto-bind-coupons` 會一次領取所有可領的麥麥省券，需開啟「領券與帳號操作」並確認。
 - **滴滴出行**請在開發者控制台啟用 MCP Key，填在「網址裡的金鑰」欄。`wyc_estimate` 的 `from_lng`、`from_lat`、`from_name`、`to_lng`、`to_lat`、`to_name` 均為字串。起終點資料會用於查詢可用車型及預估車資。
 - `wyc_new_order` 需要四個經緯度字串，另將預估結果中的車型代碼填成 `product_category` JSON 陣列。此工具歸在「提交訂單」權限，確認後取得跳轉連結。叫車仍需在滴滴 App 或微信小程式內完成。可用工具以個人 Key 對應的 `tools/list` 為準。
