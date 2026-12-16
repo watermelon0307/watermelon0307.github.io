@@ -130,3 +130,6 @@ node tools/check/check.mjs --pages Abyss,gate --jobs 3
 - `ROOM_CASE=settings node tools/perf-test/chat-recovery.e2e.mjs` 调用 `tools/perf-test/settings-return.mjs`。Chromium 153 中验证默认简体、新消息、向上翻页、串流预览、草稿和数据库原文、手动切回繁体再选简体。用同一个设置窗口验证 135 px 回到 0 px、清空搜索、主题与语音状态、通知入口和子页返回。`node tools/hans-test/words.test.mjs` 的 39 个用词案例通过。
 - `tools/perf-test/chat-scroll.mjs` 改为等待列表实际可操作并在内外两层命中后才发送触控。此前 GitHub 的一次运行中列表收到 0 次触控和滚动，未能验证手势。原有位移和实际触控次数断言均保留。`.github/workflows/check.yml` 执行这两项浏览器测试。
 - 发布同步更新 `index.html` 和 `sw.js` 的 `lang1` 缓存版本。可独立撤回这批更改并递增缓存版本，无须回写消息、清除用户设置或迁移数据库。未在截图来源的手机或平板上实机测试。
+### 短滑测量补充
+
+在 GitHub 的一次运行中，三次松手前后距底部分别为 33、111、234 px，每一次松手后读数都保持不变。旧断言误把列表距底部的变化量当作手指行程。实际列表总高度也会变动，本地观测到从 3,304 增到 3,346 px。新版测试从浏览器原生触控事件量取手指移动，单独记录列表高度、可视区域、滚动位置和距底部距离。要求三次手指行程都小于 72 px，第一次停在原吸附区内，各次能继续上翻且没有半屏跳动，放手后位置和距底部距离误差都小于 3 px。连续三轮本地复测，九次触控行程均为 48 px，全部通过。

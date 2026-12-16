@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 export async function verifyScroll(page, frame, baseline) {
   const cdp=await page.context().newCDPSession(page);
   const list=frame.locator('#msglist');
-  const state=()=>frame.evaluate(()=>WOS.chatScroll.state());
+  const state=()=>frame.evaluate(()=>{
+    const el=document.getElementById('msglist');
+    return {...WOS.chatScroll.state(),top:el.scrollTop,height:el.scrollHeight,viewport:el.clientHeight};
+  });
   const latest=async()=>{
     await frame.evaluate(()=>WOS.chatScroll.force());
     await frame.waitForFunction(()=>WOS.chatScroll.atLatest() && Math.abs(WOS.chatScroll.state().gap)<2);
@@ -30,7 +33,20 @@ export async function verifyScroll(page, frame, baseline) {
   });
   await frame.evaluate(()=>{
     const el=document.getElementById('msglist');
-    const counts=window.scrollTest={cancels:0,moves:0,scrolls:0,ends:0};
+    const counts=window.scrollTest={cancels:0,moves:0,scrolls:0,ends:0,travel:[]};
+    // The finger's displacement is not the scroll distance. Record the
+    // trusted touch in CSS pixels, separately from the reading position.
+    let y0;
+    el.addEventListener('touchstart',ev=>{
+      if (!ev.isTrusted) return;
+      y0=ev.touches[0].clientY;
+      counts.travel.push(0);
+    },{passive:true});
+    el.addEventListener('touchmove',ev=>{
+      if (!ev.isTrusted) return;
+      const k=counts.travel.length-1;
+      counts.travel[k]=Math.max(counts.travel[k],ev.touches[0].clientY-y0);
+    },{passive:true});
     for (const [type,k] of Object.entries({pointercancel:'cancels',touchmove:'moves',scroll:'scrolls',touchend:'ends'})) {
       el.addEventListener(type,ev=>{if(ev.isTrusted)counts[k]++;},{passive:true});
     }
@@ -59,10 +75,13 @@ export async function verifyScroll(page, frame, baseline) {
   if(!baseline) {
     assert.equal(counts.ends,3);
     assert.ok(counts.moves>=3 && counts.scrolls>=3);
+    assert.equal(counts.travel.length,3);
+    assert.ok(counts.travel.every(pixels=>pixels>5 && pixels<72));
+    assert.ok(swipes[0].held.gap<72,'First pan must leave the reader within the old 72px snap zone');
     let prior=0;
     for(const {held,rest} of swipes) {
-      assert.ok(!held.stick && held.gap>prior+5 && held.gap<prior+72);
-      assert.ok(!rest.stick && Math.abs(rest.gap-held.gap)<3);
+      assert.ok(!held.stick && held.gap>prior+5 && held.gap-prior<held.viewport/2);
+      assert.ok(!rest.stick && Math.abs(rest.gap-held.gap)<3 && Math.abs(rest.top-held.top)<3);
       prior=rest.gap;
     }
     assert.ok(!wheel.stick && wheel.gap>5 && wheel.gap<72);
@@ -102,7 +121,7 @@ export async function verifyScroll(page, frame, baseline) {
     await page.mouse.wheel(0,10);
     await page.waitForTimeout(620);
     const partial=await state();
-    assert.ok(!partial.stick && partial.gap>2);
+    assert.ok(!partial.stick && partial.gap>2 && partial.gap<20);
     await page.mouse.wheel(0,60);
     await frame.waitForFunction(()=>WOS.chatScroll.atLatest() && WOS.chatScroll.state().gap<=1);
     console.log('New message preserved anchor, explicit jump and manual return restored following.');
