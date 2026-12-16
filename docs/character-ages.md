@@ -1,10 +1,27 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 430 人。66 張卡列單一歲數，282 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 444 人。66 張卡列單一歲數，296 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [原神](https://watermelon0307.github.io/roles/?work=genshin) · 14 位
+
+- **補充說明**　[鍾離](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_zhongli)　已度過六千餘年，現以成年男性形象行走
+- **補充說明**　[達達利亞](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_childe)　至冬青年，十四歲時曾墜入深淵，現齡未明
+- **補充說明**　[魈](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_xiao)　守護璃月逾兩千年的仙人，少年外貌
+- **補充說明**　[溫迪](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_venti)　兩千六百多年前已存在，少年外貌
+- **補充說明**　[散兵](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_wanderer)　約五百年前誕生的人偶，少年外貌
+- **補充說明**　[楓原萬葉](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_kazuha)　稻妻出身的青年，實歲未公開
+- **補充說明**　[艾爾海森](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_alhaitham)　教令院任職的成年學者，實歲未公開
+- **補充說明**　[卡維](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_kaveh)　妙論派畢業的成年建築師，實歲未公開
+- **補充說明**　[那維萊特](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_neuvillette)　在楓丹任職數百年，龍的實齡未明
+- **補充說明**　[萊歐斯利](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_wrio)　公爵任內，成年，實歲未公開
+- **補充說明**　[芙寧娜](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_furina)　以人類身分度過約五百年，現為凡人
+- **補充說明**　[胡桃](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_hutao)　往生堂第七十七代堂主，確切歲數未明
+- **補充說明**　[納西妲](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_nahida)　誕生約五百年，幼小外貌
+- **補充說明**　[雷電將軍](https://watermelon0307.github.io/roles/?work=genshin#official_genshin_shogun)　執政人偶約五百年，創造者影更早存在
 
 ## [VOCALOID／虛擬歌手](https://watermelon0307.github.io/roles/?work=vocal) · 11 位
 

@@ -4430,5 +4430,163 @@
       "teto": "virtual"
     },
     "count": 11
+  },
+  "genshin": {
+    "title": "原神",
+    "en": "Genshin Impact",
+    "credit": "HoYoverse 推出的遊戲",
+    "author": "HoYoverse",
+    "dialogues": true,
+    "world": "fantasy",
+    "category": "fantasy",
+    "nation": "",
+    "students": [
+      "nahida"
+    ],
+    "profiles": {
+      "zhongli": {
+        "zhCast": "彭博",
+        "birthday": "12-31"
+      },
+      "childe": {
+        "zhCast": "魚凍",
+        "birthday": "07-20"
+      },
+      "xiao": {
+        "zhCast": "kinsen",
+        "birthday": "04-17"
+      },
+      "venti": {
+        "zhCast": "喵☆醬",
+        "birthday": "06-16"
+      },
+      "wanderer": {
+        "zhCast": "鹿喑",
+        "birthday": "01-03"
+      },
+      "kazuha": {
+        "zhCast": "斑馬",
+        "birthday": "10-29"
+      },
+      "alhaitham": {
+        "zhCast": "楊超然",
+        "birthday": "02-11"
+      },
+      "kaveh": {
+        "zhCast": "劉三木",
+        "birthday": "07-09"
+      },
+      "neuvillette": {
+        "zhCast": "桑毓澤",
+        "birthday": "12-18"
+      },
+      "wrio": {
+        "zhCast": "劉北辰",
+        "birthday": "11-23"
+      },
+      "furina": {
+        "zhCast": "錢琛",
+        "birthday": "10-13"
+      },
+      "hutao": {
+        "zhCast": "陶典",
+        "birthday": "07-15"
+      },
+      "nahida": {
+        "zhCast": "花玲",
+        "birthday": "10-27"
+      },
+      "shogun": {
+        "zhCast": "菊花花",
+        "birthday": "06-26"
+      }
+    },
+    "ageNotes": {
+      "zhongli": "已度過六千餘年，現以成年男性形象行走",
+      "childe": "至冬青年，十四歲時曾墜入深淵，現齡未明",
+      "xiao": "守護璃月逾兩千年的仙人，少年外貌",
+      "venti": "兩千六百多年前已存在，少年外貌",
+      "wanderer": "約五百年前誕生的人偶，少年外貌",
+      "kazuha": "稻妻出身的青年，實歲未公開",
+      "alhaitham": "教令院任職的成年學者，實歲未公開",
+      "kaveh": "妙論派畢業的成年建築師，實歲未公開",
+      "neuvillette": "在楓丹任職數百年，龍的實齡未明",
+      "wrio": "公爵任內，成年，實歲未公開",
+      "furina": "以人類身分度過約五百年，現為凡人",
+      "hutao": "往生堂第七十七代堂主，確切歲數未明",
+      "nahida": "誕生約五百年，幼小外貌",
+      "shogun": "執政人偶約五百年，創造者影更早存在"
+    },
+    "portraitFocus": {},
+    "sources": {
+      "zhongli": "https://enka.network/ui/UI_AvatarIcon_Zhongli.png",
+      "childe": "https://enka.network/ui/UI_AvatarIcon_Tartaglia.png",
+      "xiao": "https://enka.network/ui/UI_AvatarIcon_Xiao.png",
+      "venti": "https://enka.network/ui/UI_AvatarIcon_Venti.png",
+      "wanderer": "https://enka.network/ui/UI_AvatarIcon_Wanderer.png",
+      "kazuha": "https://enka.network/ui/UI_AvatarIcon_Kazuha.png",
+      "alhaitham": "https://enka.network/ui/UI_AvatarIcon_Alhatham.png",
+      "kaveh": "https://enka.network/ui/UI_AvatarIcon_Kaveh.png",
+      "neuvillette": "https://enka.network/ui/UI_AvatarIcon_Neuvillette.png",
+      "wrio": "https://enka.network/ui/UI_AvatarIcon_Wriothesley.png",
+      "furina": "https://enka.network/ui/UI_AvatarIcon_Furina.png",
+      "hutao": "https://enka.network/ui/UI_AvatarIcon_Hutao.png",
+      "nahida": "https://enka.network/ui/UI_AvatarIcon_Nahida.png",
+      "shogun": "https://enka.network/ui/UI_AvatarIcon_Shougun.png"
+    },
+    "labels": {
+      "zhongli": "遊戲頭像（Enka）",
+      "childe": "遊戲頭像（Enka）",
+      "xiao": "遊戲頭像（Enka）",
+      "venti": "遊戲頭像（Enka）",
+      "wanderer": "遊戲頭像（Enka）",
+      "kazuha": "遊戲頭像（Enka）",
+      "alhaitham": "遊戲頭像（Enka）",
+      "kaveh": "遊戲頭像（Enka）",
+      "neuvillette": "遊戲頭像（Enka）",
+      "wrio": "遊戲頭像（Enka）",
+      "furina": "遊戲頭像（Enka）",
+      "hutao": "遊戲頭像（Enka）",
+      "nahida": "遊戲頭像（Enka）",
+      "shogun": "遊戲頭像（Enka）"
+    },
+    "imageFormats": {
+      "zhongli": "png",
+      "childe": "png",
+      "xiao": "png",
+      "venti": "png",
+      "wanderer": "png",
+      "kazuha": "png",
+      "alhaitham": "png",
+      "kaveh": "png",
+      "neuvillette": "png",
+      "wrio": "png",
+      "furina": "png",
+      "hutao": "png",
+      "nahida": "png",
+      "shogun": "png"
+    },
+    "pending": {},
+    "imageCredit": "採遊戲角色故事與任務經歷。生日依人物檔案，年數和外貌分列，頭像採遊戲角色圖",
+    "editions": [
+      "GENSHIN"
+    ],
+    "origins": {
+      "zhongli": "game",
+      "childe": "game",
+      "xiao": "game",
+      "venti": "game",
+      "wanderer": "game",
+      "kazuha": "game",
+      "alhaitham": "game",
+      "kaveh": "game",
+      "neuvillette": "game",
+      "wrio": "game",
+      "furina": "game",
+      "hutao": "game",
+      "nahida": "game",
+      "shogun": "game"
+    },
+    "count": 14
   }
 }

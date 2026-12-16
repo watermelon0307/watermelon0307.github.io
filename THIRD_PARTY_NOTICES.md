@@ -1482,3 +1482,25 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | Vflower | /avatars/vocal-flower.png | [虛擬歌手形象圖](https://storage.moegirl.org.cn/moegirl/commons/d/de/V4_flower.png!/fw/245?v=20260209200202) |
 | GUMI | /avatars/vocal-gumi.png | [虛擬歌手形象圖](https://storage.moegirl.org.cn/moegirl/commons/4/4a/GUMI.png!/fw/280?v=20211014051321) |
 | 重音Teto | /avatars/vocal-teto.png | [虛擬歌手形象圖](https://storage.moegirl.org.cn/moegirl/commons/6/68/Teto_SV.png!/fw/200?v=20230422150820) |
+
+## 原神｜原神
+
+[原神官網角色](https://genshin.hoyoverse.com/zh-tw/character/mondstadt?char=0)。採遊戲角色故事與任務經歷。生日依人物檔案，年數和外貌分列，頭像採遊戲角色圖。
+遊戲內「角色資料・故事」及魔神任務為人物脈絡。[Enka 角色索引](https://github.com/EnkaNetwork/API-docs/blob/master/store/characters.json)對照[繁中名稱](https://github.com/EnkaNetwork/API-docs/blob/master/store/loc.json)，圖片經 Enka 引用。散兵依更名後回憶採流浪者頭像。圖片權利屬原權利人，未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 圖片來源 |
+|---|---|---|
+| 鍾離 | /avatars/genshin-zhongli.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Zhongli.png) |
+| 達達利亞 | /avatars/genshin-childe.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Tartaglia.png) |
+| 魈 | /avatars/genshin-xiao.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Xiao.png) |
+| 溫迪 | /avatars/genshin-venti.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Venti.png) |
+| 散兵 | /avatars/genshin-wanderer.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Wanderer.png) |
+| 楓原萬葉 | /avatars/genshin-kazuha.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Kazuha.png) |
+| 艾爾海森 | /avatars/genshin-alhaitham.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Alhatham.png) |
+| 卡維 | /avatars/genshin-kaveh.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Kaveh.png) |
+| 那維萊特 | /avatars/genshin-neuvillette.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Neuvillette.png) |
+| 萊歐斯利 | /avatars/genshin-wrio.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Wriothesley.png) |
+| 芙寧娜 | /avatars/genshin-furina.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Furina.png) |
+| 胡桃 | /avatars/genshin-hutao.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Hutao.png) |
+| 納西妲 | /avatars/genshin-nahida.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Nahida.png) |
+| 雷電將軍 | /avatars/genshin-shogun.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Shougun.png) |
