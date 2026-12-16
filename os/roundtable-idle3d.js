@@ -55,6 +55,9 @@
         if (my !== seq) return;
         try { ctl.view('table'); if (ctl.cam) ctl.cam('top'); } catch (e) { /* 略過 */ }
         ctl.enter(false);
+        if (ctl.stage.canvas.style.visibility === 'hidden') return ctl.stage.warm();
+      }).then(function () {
+        if (my !== seq || !box.isConnected) return;
         host.classList.add('in');
         box.classList.add('rt-idle3d-on');
       });

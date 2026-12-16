@@ -1,6 +1,6 @@
 # 餘溫 網站：上線前檢查（說明：tools/check/README.md）
 #
-# - 每次推送（任何分支）、每個要合併到 main 的 PR：把每一頁真的打開一次——簡體／繁體、五種色調、三種尺寸，
+# - 每次推送（任何分支）、每個要合併到 main 的 PR：把每一頁真的打開一次——簡體／繁體、六種色調、三種尺寸，
 #   抓卡死、開不了、開場「輕觸，進入夢境」沒好、主畫面開不起來、新出現的程式錯誤／缺檔／跑版／搶字。
 #   有問題這次執行就是紅色 ✗，有問題的畫面截圖放在這次執行的「Artifacts」（check-shots）。
 # - 擋住不上線：GitHub Pages 的來源（Settings → Pages → Build and deployment → Source）改成「GitHub Actions」之後，
@@ -112,6 +112,7 @@ jobs:
           ROOM_CASE=settings node tools/perf-test/chat-recovery.e2e.mjs
           node tools/perf-test/abyss.e2e.mjs
           node tools/perf-test/space.e2e.mjs
+          node tools/perf-test/w3d-start.e2e.mjs
           node tools/paint-test/recovery.e2e.mjs
       - name: 跨帳號隔離、弱網重試、存檔還原與中斷回滾
         run: |
@@ -140,7 +141,7 @@ jobs:
         run: node tools/voice-skin-test/stream.e2e.mjs
       - name: 主程式沒有又被塞回 index.html、網頁版本（yw-build）跟 sw.js 一致
         run: node tools/app-bundle/split.mjs --check
-      - name: 檢查（簡體／繁體 × 五種色調 × 三種尺寸）
+      - name: 檢查（簡體／繁體 × 六種色調 × 三種尺寸）
         run: node tools/check/check.mjs --out check-shots
       - name: 有問題的畫面
         if: failure()

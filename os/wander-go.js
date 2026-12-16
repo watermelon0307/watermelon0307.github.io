@@ -619,6 +619,15 @@ function run(root, o) {
       } catch (e) { try { console.error(e); } catch (e2) { /* 略過 */ } }
       skipFn = null; finish();
     })();
+    // 軟體繪圖等待第一幀時仍然可以操作上方的跳過按鈕。
+    if (stage.canvas.style.visibility === 'hidden') {
+      const status = document.createElement('span');
+      status.className = 'wg-loading';
+      status.setAttribute('role', 'status');
+      status.textContent = '正在準備行李場景…';
+      stage.el.appendChild(status);
+      stage.warm().then(() => status.remove());
+    }
     api._trip = trip; api._skipAll = () => { finish(); };
   });
 }

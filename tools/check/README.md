@@ -22,9 +22,13 @@
 node tools/check/check.mjs                      # 每頁 6 種組合（語言、色調、尺寸都會輪到），幾分鐘
 node tools/check/check.mjs --full               # 每頁 36 種組合全跑（慢）
 node tools/check/check.mjs --pages Music.dc,Store   # 只跑幾頁
+node tools/check/check.mjs --pages Mystery,RoundTable,Wander --jobs 3 --timings
+node tools/perf-test/w3d-start.e2e.mjs        # 等到三頁的 3D 畫面可見，再切換頁面檢查卸載
 node tools/check/check.mjs --out 截圖資料夾        # 有問題的畫面存成截圖
 node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新的不是問題之後，更新基準
 ```
+
+用 `--pages` 複查時沿用全站排序，語言、色調、尺寸與完整巡檢一致。`--timings` 逐行記錄每個組合的 `peak`，單位為毫秒。這是兩次探測時已觀察到的單次最長主執行緒任務，0 表示尚未收到長任務紀錄。另用 `w3d-start.e2e.mjs` 追蹤到畫布可見，確認有送出繪製指令與三角形。兩種測試的觀察時間不同，請分開比較。
 
 需要 Playwright（Chromium）。本機沒有的話：`npm i --no-save playwright && npx playwright install chromium`。
 

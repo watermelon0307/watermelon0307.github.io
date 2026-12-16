@@ -1196,7 +1196,8 @@ function hall(el, opts) {
   opts = opts || {};
   const onZone = opts.onZone || noop, onReady = opts.onReady || noop, av = opts.avatar || {};
   if (!W3D.supported) return stub('hall', el);
-  const stage = W3D.stage(el, { fov: 46, near: 0.05, far: 90, bg: '#0c0507', env: 'warm-room', envOptions: { intensity: 0.55 }, controls: false, exposure: 1.06 });
+  // 軟體繪圖等靜態模型備妥才編譯，避免先暖機半套場景，第一幀再同步補編。
+  const stage = W3D.stage(el, { autoStart: !W3D.gpu.soft, fov: 46, near: 0.05, far: 90, bg: '#0c0507', env: 'warm-room', envOptions: { intensity: 0.55 }, controls: false, exposure: 1.06 });
   stage.scene.environmentIntensity = 0.55;
   stage.fog('#120609', 0.018);
   // 精緻場景（Blender 烘焙）：先開始下載，房子的靜態幾何等下載結果再決定要用哪一套
@@ -1798,6 +1799,7 @@ function hall(el, opts) {
     const glb = await detP;
     if (disposed) return false;
     finalizeStatic(glb); if (veil) veil.done();
+    if (W3D.gpu.soft) stage.start();
     await stage.warm();
     if (disposed) return false;
     if (view === 'third') { const port = (stage.width || 1) < (stage.height || 1); if (port !== wasPort) { setView('third'); cam.snap(); } wasPort = port; }

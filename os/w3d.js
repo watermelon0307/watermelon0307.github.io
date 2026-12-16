@@ -167,6 +167,7 @@
      W3D.util { clamp, lerp, sstep, rng(seed), hashStr, v3, col }     W3D.font（中文字體堆疊）     W3D.time.value（共用的 shader 時間）
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import * as T from '../vendor/three/three.min.js';
+import { detectGPU } from './w3d-gpu.js';
 
 const TAU = Math.PI * 2, PI = Math.PI;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -212,32 +213,12 @@ const TIERS = {
   mid: { tier: 'mid', pixelRatio: 1.5, shadows: true, shadowSize: 1024, transmission: true, transmissionScale: 0.5, envSize: 256, reflect: true, reflectScale: 0.5, density: 0.65, aa: true, lights: 5, texSize: 512, anisotropy: 4 },
   low: { tier: 'low', pixelRatio: 1.25, shadows: false, shadowSize: 512, transmission: false, transmissionScale: 0.5, envSize: 128, reflect: false, reflectScale: 0.5, density: 0.35, aa: false, lights: 3, texSize: 256, anisotropy: 2 }
 };
-let gpu = null;
-const GPU_KEY = 'warmth.3d.gpu';   // 這個分頁已經測過的顯示卡資訊：之後打開的 3D App 不用再開一個暫時的 WebGL 來測
-function probe() {
-  if (gpu) return gpu;
-  try { const o = JSON.parse(sessionStorage.getItem(GPU_KEY) || 'null'); if (o && typeof o.ok === 'boolean' && typeof o.renderer === 'string') { gpu = { ok: o.ok, renderer: o.renderer, soft: !!o.soft, maxTex: +o.maxTex || 0 }; return gpu; } } catch (e) { /* 略過 */ }
-  gpu = { ok: false, renderer: '', soft: false, maxTex: 0 };
-  try {
-    const c = document.createElement('canvas');
-    const gl = c.getContext('webgl2');
-    if (gl) {
-      gpu.ok = true;
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      gpu.renderer = String((ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
-      gpu.soft = /swiftshader|llvmpipe|software|softpipe|basic render/i.test(gpu.renderer);
-      gpu.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0;
-      const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
-    }
-  } catch (e) { gpu.ok = false; }
-  if (gpu.ok) try { sessionStorage.setItem(GPU_KEY, JSON.stringify(gpu)); } catch (e) { /* 略過 */ }
-  return gpu;
-}
+const gpu = await detectGPU();
 // 流暢優先（設定裡的開關，localStorage warmth.lowpower）
 function lowPower() { try { return window.WarmthFluid?.policy.lowQuality || localStorage.getItem('warmth.lowpower') === '1'; } catch (e) { return false; } }
 function detectTier() {
   if (lowPower()) return 'low';   // 流暢優先：自動畫質一律用省力的
-  const g = probe(), nav = typeof navigator !== 'undefined' ? navigator : {};
+  const g = gpu, nav = typeof navigator !== 'undefined' ? navigator : {};
   if (!g.ok || g.soft) return 'low';
   const cores = nav.hardwareConcurrency || 4, mem = nav.deviceMemory;
   let s = 0;
@@ -301,8 +282,8 @@ W3D.tiers = TIERS;
 const reduceMQ = (() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { return null; } })();
 let reduceOverride = null;
 Object.defineProperty(W3D, 'reduced', { enumerable: true, get() { return reduceOverride != null ? reduceOverride : window.WarmthFluid?.policy.motion === false || !!(reduceMQ && reduceMQ.matches); }, set(v) { reduceOverride = v == null ? null : !!v; } });
-Object.defineProperty(W3D, 'supported', { enumerable: true, get() { return probe().ok; } });
-Object.defineProperty(W3D, 'gpu', { enumerable: true, get() { return probe(); } });
+Object.defineProperty(W3D, 'supported', { enumerable: true, get() { return gpu.ok; } });
+Object.defineProperty(W3D, 'gpu', { enumerable: true, get() { return gpu; } });
 
 const stages = new Set();
 let frameId = 0;                            // 每畫一幀加一（鏡面地板用來確保一幀只反射一次）
@@ -1751,7 +1732,7 @@ function stage(el, o) {
      有新 shader 的那一張畫完也一樣等 GPU 做完再畫下一張；沒有新 shader 了才顯示。畫布第一次顯示之前本來就是空的，看起來一樣。有顯示卡時什麼都不做。
      GPU 編好之後、畫之前，再一支一支先問好每支 shader 的資料：第一次用到 shader 時主執行緒要同步問 GPU，GPU 正忙（例如別的分頁也在編 shader）時一問就卡，
      全部擠在同一張畫面裡問會卡好幾秒，所以每支分開在不同的 task 問。 */
-  const soft = !!probe().soft;
+  const soft = gpu.soft;
   let warming = soft, warmSync = null, warmN = -1, warmC = true, warmT0 = now(), warmTimer = 0, warmWait = [], warmQ = null;
   const warmAsked = new WeakSet();
 
@@ -1976,17 +1957,41 @@ function stage(el, o) {
     if (!ok && now() - warmT0 < 20000) { warmTimer = setTimeout(warmPoll, 32); return; }
     try { gl.deleteSync(warmSync); } catch (e) { /* 略過 */ }
     warmSync = null;
-    warmQ = (renderer.info.programs || []).filter((p) => !warmAsked.has(p));
+    warmQ = [];
+    for (const p of renderer.info.programs || []) {
+      if (warmAsked.has(p)) continue;
+      warmQ.push(() => { warmAsked.add(p); p.getUniforms(); p.getAttributes(); });
+    }
+    // 軟體繪圖第一次畫到貼圖才上傳，texSubImage2D 會等前面的繪製命令。
+    // 只分批上傳會用到的靜態圖片，影片、算圖目標和動態資料仍由原本的 render 處理。
+    if (warmN === -1) {
+      const materials = new Set(), textures = new Set();
+      scene.traverseVisible(obj => eachMaterial(obj, mat => {
+        if (!mat || !mat.visible || materials.has(mat)) return;
+        materials.add(mat);
+        eachTexture(mat, texture => {
+          if (textures.has(texture) || texture.isRenderTargetTexture || texture.isVideoTexture || texture.isDataTexture || texture.isDepthTexture) return;
+          const img = texture.image;
+          if (!img?.width || !img.height || img.complete === false) return;
+          textures.add(texture);
+          warmQ.push(() => {
+            // 分批執行期間可能已跳過這個場景，不要把卸載的貼圖傳回 GPU。
+            let root = obj;
+            while (root.parent) root = root.parent;
+            if (root === scene) renderer.initTexture(texture);
+          });
+        });
+      }));
+    }
     warmAsk();
   }
-  // 一個 task 只問一支 shader（getUniforms／getAttributes 第一次呼叫時會同步問 GPU），問完才畫
+  // 每個 task 只查一支 shader 或上傳一張貼圖，讓輸入與 UI 更新可以穿插執行。
   function warmAsk() {
     warmTimer = 0;
     if (!warmQ || disposed) return;
-    const p = warmQ.shift();
-    if (p) {
-      warmAsked.add(p);
-      try { p.getUniforms(); p.getAttributes(); } catch (e) { /* 略過 */ }
+    const prepare = warmQ.shift();
+    if (prepare) {
+      try { prepare(); } catch { /* 由正式繪製重試 */ }
       warmTimer = setTimeout(warmAsk, 0);
       return;
     }

@@ -2,6 +2,7 @@
 #wg { position: absolute; inset: 0; z-index: 60; background: #d9d2c5; color: #34322e; font-family: 'Noto Sans TC', system-ui, sans-serif; overflow: hidden; -webkit-user-select: none; user-select: none; touch-action: none; }
 #wg .wg-stage { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 #wg .wg-stage canvas { display: block; }
+#wg .wg-loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; letter-spacing: .08em; pointer-events: none; }
 #wg .wg-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 8px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
 #wg .wg-step { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 10.5px; letter-spacing: .08em; }
 #wg .wg-step i { font-style: normal; padding: 3px 8px; border-radius: 999px; background: rgba(255, 252, 245, .55); color: #8a8377; }

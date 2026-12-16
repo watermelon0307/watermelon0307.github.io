@@ -196,8 +196,13 @@
         document.head.appendChild(s);
       } catch (e) { fin(null, '3D 場景沒有載入'); }
       setTimeout(function () { fin(window.MYS3D || null, '3D 場景 3 秒內沒有準備好'); }, 3000);
-      // 太慢才載好的話，下一次進包廂或回大廳就用得到
-      window.addEventListener('mys3d:ready', function () { var M = window.MYS3D; if (D3.st === 'fail' && M && M.supported && typeof M.booth === 'function') { D3.st = 'ready'; D3.why = ''; D3.p = Promise.resolve(M); } }, { once: true });
+      // 等待顯示卡時大廳仍可操作。若模組較晚載好，只升級仍在使用的大廳。
+      window.addEventListener('mys3d:ready', function () {
+        var M = window.MYS3D;
+        if (D3.st !== 'fail' || !M || !M.supported || typeof M.booth !== 'function') return;
+        D3.st = 'ready'; D3.why = ''; D3.p = Promise.resolve(M);
+        if (S.tab === 'hall' && !S.screen && !S.hall) mountHall();
+      }, { once: true });
     });
     return D3.p;
   }
@@ -523,19 +528,32 @@
   }
   // 大廳的 3D：可以用就把 MYS3D.hall 嵌在上方，點區域或走到區域都打開對應頁面
   function mountHall() {
-    if (!want3d()) return;
+    var host = $('#myhall3d');
+    if (!host || !want3d()) return;
     load3d().then(function (M) {
-      var host = $('#myhall3d'); if (!M || !host || S.tab !== 'hall' || S.screen) return;
-      var me = profile();
+      if (!M || !host.isConnected || !want3d() || S.hall || S.tab !== 'hall' || S.screen) return;
+      var me = profile(), fallback = $('#myhall25');
+      function failed(e) {
+        if (!host.isConnected) return;
+        console.warn('[迷霧劇場] 3D 大廳沒有啟動，改用 2.5D', e);
+        disposeHall();
+        host.hidden = true;
+        fallback.classList.remove('under3d');
+      }
       try {
-        host.hidden = false; $('#myhall25').classList.add('under3d');
+        // 保留可以點選的門，等第一幀準備好再切換。hidden 會讓場景量不到尺寸。
+        host.style.visibility = 'hidden';
+        host.hidden = false;
         // 自己的 VRM 形象交給 3D 模組用 'vrm:<id>' 載入；沒有就用頭像圖當胸前徽章
         var url = me.vrm ? 'vrm:' + me.vrm : (/^(data:image|https?:|blob:)/.test(me.avatar || '') ? me.avatar : '');
         S.hall = M.hall(host, { avatar: { name: me.name, color: me.color, url: url || undefined }, onZone: function (z) { if (Date.now() < (S.hallBusy || 0) || !sheetWrap.hidden) return; zone(z); }, onReady: function () { var t = $('#myhallhint'); if (t) t.textContent = '拖曳轉動視角，走到區域門口或點它就能進去。'; } });
-      } catch (e) {
-        try { console.warn('[迷霧劇場] 3D 大廳沒有啟動，改用 2.5D：' + (e && e.message)); } catch (x) { /* 略過 */ }
-        host.hidden = true; $('#myhall25').classList.remove('under3d'); S.hall = null;
-      }
+        var hall = S.hall;
+        hall.ready.then(function (ok) {
+          if (!ok || hall !== S.hall || !host.isConnected) return;
+          host.style.visibility = '';
+          fallback.classList.add('under3d');
+        }, failed);
+      } catch (e) { failed(e); }
     });
   }
   function disposeHall() { if (S.hall) { try { S.hall.dispose(); } catch (e) { /* 略過 */ } S.hall = null; } }

@@ -16,6 +16,7 @@
 //   node tools/check/check.mjs                 每頁 6 種組合（兩種語言、六種色調、三種尺寸都會輪到）
 //   node tools/check/check.mjs --full          每頁 36 種組合全部跑（慢）
 //   node tools/check/check.mjs --pages Music.dc,Store   只跑這幾頁（os/ 底下的檔名，不含 .html；shell＝主畫面、gate＝開場入口）
+//   node tools/check/check.mjs --timings         輸出每個組合觀察到的最長主執行緒任務（毫秒）
 //   node tools/check/check.mjs --out 資料夾     有問題的畫面截圖存到這裡
 //   node tools/check/check.mjs --update-baseline   把目前的舊問題記成基準（修好舊問題、或確認新的不是問題之後才用）
 // 需要 Playwright（Chromium）：CI 會自動裝；本機沒有的話 npm i --no-save playwright && npx playwright install chromium。
@@ -73,9 +74,10 @@ function serve() {
 const SKIP = /demo|bg-style/;                                         // 開發用的示範頁
 function pageList() {
   const os = readdirSync(join(ROOT, 'os')).filter((f) => f.endsWith('.html') && !SKIP.test(f)).sort().map((f) => 'os/' + f);
-  const all = os.concat(['intro/index.html']);
+  // 先保留全站排序再取子集，單獨重跑告警頁才會用到相同語言與尺寸。
+  const all = os.concat(['intro/index.html']).map((pg, index) => ({ pg, index }));
   if (!ONLY) return all;
-  return all.filter((p) => ONLY.some((n) => p === n || p === 'os/' + n + '.html' || p === 'os/' + n));
+  return all.filter(({ pg }) => ONLY.some((n) => pg === n || pg === 'os/' + n + '.html' || pg === 'os/' + n));
 }
 const TONES = ['mist', 'night', 'deep', 'graphite', 'sakura', 'mint'];
 const SIZES = [[390, 844], [820, 1180], [1280, 800]];
@@ -181,6 +183,7 @@ async function checkPage(browser, base, pg, o) {
     if (!info) { add(pg, '開不了', '頁面一直在跳轉', run, true); return; }
     if (info.text === 0 && info.media === 0 && info.vis < 5) { add(pg, '開不了', '白畫面（沒有字、沒有圖）', run, true); await shot(page, pg + '-' + run); }
     if (info.sw > info.iw + 1) { add(pg, '跑版', '畫面比螢幕寬（' + info.sw + ' > ' + info.iw + '）@' + o.size[0], run); await shot(page, pg + '-' + run); }
+    if (flag('--timings')) console.log(JSON.stringify({ pg, run, peak: info.long }));
     if (info.long > 4000) add(pg, '很慢', '主執行緒一次卡了 ' + info.long + ' ms', run);
   } finally {
     for (const e of sink.errors) add(pg, '錯誤', e, run);
@@ -287,7 +290,7 @@ const base = 'http://127.0.0.1:' + srv.address().port + '/';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const pages = pageList();
 const jobs = [];
-pages.forEach((pg, i) => combos(i).forEach((o) => jobs.push(() => checkPage(browser, base, pg, o))));
+pages.forEach(({ pg, index }) => combos(index).forEach((o) => jobs.push(() => checkPage(browser, base, pg, o))));
 if (!ONLY || ONLY.includes('gate')) for (const lang of LANGS) for (const path of ['os/Abyss.html', 'intro/index.html']) jobs.push(() => checkGate(browser, base, lang, path));
 if (!ONLY || ONLY.includes('shell')) SIZES.forEach((size, i) => jobs.push(() => checkShell(browser, base, { lang: LANGS[i % 2], tone: TONES[(i * 2) % 5], size })));
 const started = Date.now();
