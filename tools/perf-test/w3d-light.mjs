@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { gzipSync, gunzipSync } from 'node:zlib';
 
-const file = new URL('../../os/w3d-warm-room.bin', import.meta.url);
+// --persona 改為調香室的 RoomEnvironment。
+const perfume = process.argv.includes('--persona');
+const asset = perfume ? 'w3d-perfume.bin' : 'w3d-warm-room.bin';
+const file = new URL('../../os/' + asset, import.meta.url);
 const { browser, page, base, srv } = await localBrowser({ width: 480, height: 256 },
   ['--use-gl=swiftshader', '--enable-unsafe-swiftshader']);
 try {
@@ -25,12 +28,23 @@ try {
     assert.ok(raw.equals(gunzipSync(packed)), '光照資料與本機產生的貼圖不同');
     console.log('lighting', sizes, raw.length, packed.length);
   });
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async ({ perfume, asset }) => {
     const { default: W } = await import('/os/w3d.js'), T = W.T;
     const r = new T.WebGLRenderer({ preserveDrawingBuffer: true });
     r.setSize(480, 256);
     r.toneMapping = T.ACESFilmicToneMapping;
-    const gl = r.getContext(), live = W.env('warm-room', r, { size: 128 });
+    const gl = r.getContext();
+    const { loadLight, lightTexture } = await import('/os/w3d-light.js');
+    function original() {
+      if (!perfume) return W.env('warm-room', r, { size: 128 });
+      const pm = new T.PMREMGenerator(r), room = new T.RoomEnvironment();
+      try {
+        const rt = pm.fromScene(room, .04);
+        rt.texture.userData.rt = rt;
+        return rt.texture;
+      } finally { pm.dispose(); room.dispose(); }
+    }
+    const live = original();
     if (live.type !== T.HalfFloatType || !live.isPMREMTexture) throw Error('Unexpected environment format');
     const sizes = live.mipmaps.map(m => m.width);
     for (const [level, n] of sizes.entries()) {
@@ -68,25 +82,43 @@ try {
       return pixels;
     }
     const expected = draw(live);
-    W.env.release(r);
-    await W.env.prepareRoom();
-    const baked = W.env('warm-room', r, { size: 128 });
+    if (perfume) live.userData.rt.dispose();
+    else W.env.release(r);
+    let baked;
+    if (perfume) baked = lightTexture(T, await loadLight('/os/' + asset));
+    else {
+      await W.env.prepareRoom();
+      baked = W.env('warm-room', r, { size: 128 });
+    }
     r.initTexture(baked);
     const actual = draw(baked);
     const report = { baked: !!baked.userData.w3dBaked, channels: actual.length,
       lit: expected.filter((p, i) => i % 4 !== 3 && p > 20).length,
       changed: actual.filter((v, i) => v !== expected[i]).length };
-    W.env.release(r);
+    if (perfume) {
+      baked.dispose();
+      const { perfumeFallback } = await import('/os/w3d-light.js');
+      const fallback = lightTexture(T, await perfumeFallback());
+      const rendered = draw(fallback);
+      report.fallbackChanged = rendered.filter((v, i) => v !== expected[i]).length;
+      fallback.dispose();
+    }
+    else W.env.release(r);
     W.assets.dispose();
     r.dispose();
     return report;
-  });
+  }, { perfume, asset });
   console.log(result);
+  if (perfume) assert.equal(result.fallbackChanged, 0);
   assert.ok(result.baked && result.lit > 5000 && result.changed === 0);
 
   // 檔案損壞時仍走原先即時計算的路徑。
-  await page.route('**/w3d-warm-room.bin', route => route.fulfill({ body: 'bad gzip' }));
-  assert.ok(await page.evaluate(async () => {
+  await page.route('**/' + asset, route => route.fulfill({ body: 'bad gzip' }));
+  assert.ok(await page.evaluate(async ({ perfume, asset }) => {
+    if (perfume) {
+      const { loadLight } = await import('/os/w3d-light.js');
+      return !await loadLight('/os/' + asset);
+    }
     const { default: W } = await import('/os/w3d.js');
     const r = new W.T.WebGLRenderer();
     await W.env.prepareRoom();
@@ -94,8 +126,8 @@ try {
     W.env.release(r);
     r.dispose();
     return !live.userData.w3dBaked && !!live.userData.rt;
-  }));
-  console.log('✓ 暖光資料損壞時使用即時光照');
+  }, { perfume, asset }));
+  console.log('✓', asset, '拒絕損壞的光照資料');
 } finally {
   await browser.close();
   srv.close();

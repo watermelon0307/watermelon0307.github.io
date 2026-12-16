@@ -168,6 +168,7 @@
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import * as T from '../vendor/three/three.min.js';
 import { detectGPU } from './w3d-gpu.js';
+import { loadLight, lightTexture } from './w3d-light.js';
 
 const TAU = Math.PI * 2, PI = Math.PI;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -992,52 +993,13 @@ envDefs.neon = (h) => {
 // 軟體算圖時，同一套固定暖光不必每次在主執行緒重跑 PMREM。
 // 由 tools/perf-test/w3d-light.mjs 從上面的 warmRoom 烘焙，六面、六層 RGBA16F。
 const roomKey = 'env.warm-room.v1';
-const roomLevels = [256, 128, 64, 32, 16, 8];
 let roomLoad;
-async function loadRoom() {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
-  try {
-    const response = await fetch(new URL('./w3d-warm-room.bin', import.meta.url), { signal: controller.signal });
-    if (!response.ok) return;
-    const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
-    const buffer = await new Response(stream).arrayBuffer();
-    if (buffer.byteLength !== roomLevels.reduce((n, size) => n + size * size * 6 * 8, 0)) return;
-    const pixels = new Uint16Array(buffer);
-    // 同色頻道逐像素還原差值，保持原來的半精度位元。
-    for (let i = 4; i < pixels.length; i++) pixels[i] += pixels[i - 4];
-    cache.set(roomKey, pixels);
-  } catch { /* 弱網、離線或格式不支援時用原來的即時光照 */ }
-  finally { clearTimeout(timer); }
-}
 env.prepareRoom = () => {
-  if (!gpu.soft || Q.tier !== 'low' || cache.has(roomKey) || typeof DecompressionStream !== 'function') return;
-  return roomLoad ||= loadRoom().finally(() => { roomLoad = null; });
+  if (!gpu.soft || Q.tier !== 'low' || cache.has(roomKey)) return;
+  return roomLoad ||= loadLight(new URL('./w3d-warm-room.bin', import.meta.url))
+    .then(pixels => { if (pixels) cache.set(roomKey, pixels); })
+    .finally(() => { roomLoad = null; });
 };
-function roomTexture(pixels) {
-  let offset = 0;
-  // three.js 的 CompressedCubeTexture 佈局包含第 0 層，讓 PMREM 取到正確的最高 LOD。
-  // 打包版未匯出這個類別。用相同的六面描述，GPU 直接接收已解壓的 RGBA16F。
-  const faces = Array.from({ length: 6 }, () => ({ width: roomLevels[0], height: roomLevels[0], mipmaps: [] }));
-  for (const size of roomLevels) for (const face of faces) {
-    const start = offset;
-    offset += size * size * 4;
-    face.mipmaps.push({ width: size, height: size, data: pixels.subarray(start, offset) });
-  }
-  const tex = new T.CubeTexture(faces);
-  tex.isCompressedTexture = true;
-  tex.isCompressedCubeTexture = true;
-  tex.format = T.RGBAFormat;
-  tex.userData.w3dBaked = true;
-  tex.type = T.HalfFloatType;
-  tex.colorSpace = T.LinearSRGBColorSpace;
-  tex.generateMipmaps = false;
-  tex.minFilter = T.LinearMipmapLinearFilter;
-  tex.isPMREMTexture = true;
-  tex.isRenderTargetTexture = true; // 資料讀自 render target，保留它的 X 軸方向。
-  tex.needsUpdate = true;
-  return tex;
-}
 
 const envCache = new WeakMap();             // renderer → Map(name@size:blur → texture)
 function env(name, renderer, opts) {
@@ -1048,7 +1010,7 @@ function env(name, renderer, opts) {
   if (map.has(key)) return map.get(key);
   const pixels = def === warmRoom && size === 128 && blur === 0.03 && cache.get(roomKey);
   let tex;
-  if (pixels) tex = roomTexture(pixels);
+  if (pixels) tex = lightTexture(T, pixels);
   else {
     const sc = new T.Scene(); def(envHelpers(sc));
     const pm = new T.PMREMGenerator(renderer);

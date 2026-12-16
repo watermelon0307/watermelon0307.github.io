@@ -1,0 +1,45 @@
+# 已读回复与历史刷新回归
+
+## 消息从屏幕上消失
+
+在隔离账号中使用真实 SQLite、IndexedDB、事件处理和私聊窗口，固定模型输出并触发指定的后台动作。测试不访问线上账号，不产生模型费用。旧版基准取自 `fa9f49d7`，修复在 `d360a403`。
+
+| 操作 | 旧版复现 | 修复后 |
+|---|---|---|
+| 已读、输入草稿后触发延迟自动撤回 | 数据库标为撤回，原文隐藏 | 原文和草稿均保留 |
+| 用户已接话或原消息已编辑 | 自动动作仍会撤回 | 跳过过期动作 |
+| 后台将已读的主动消息判为重复 | 删除并再次生成 | 保留整轮，测试只生成一次 |
+| 正常文字自动转语音 | 默认收起文字 | 播放条与原文共存，可手动收起和展开 |
+| 历史读取期间同一条消息写入最终文字 | 较早的读取覆盖新版显示 | 采用同一会话、同一消息编号的新事件 |
+| 重复送达、手动删除、重开应用 | 对照组保留一份，手动删除有效 | 仍只有一份，已删除项保持删除，已读回复与语音仍在 |
+
+`index.app.js` 在自动更改前核对原会话、发送者、当前分支、已读时间和后续用户消息。未读且未改动的角色消息仍可按原有设置模拟撤回。`os/adapters.js` 的消息更新只保留到当次历史请求结束。`os/chat-plus.js` 用有限容量保存手动展开状态。没有修改数据库结构或套用历史迁移。旧记录中仍有转写的普通自动语音可显示原文，已经删除或撤回的记录不会自动还原。
+
+`tools/perf-test/chat-recovery.e2e.mjs` 和 `tools/perf-test/chat-delivery.mjs` 覆盖上述路径，已加入 `.github/workflows/check.yml`。另用 `scroll` 和 `settings` 检查上滑、来信不抢阅读位置、简繁切换及从主页重进设置。模糊的修复在 `7eb696d2`，新消息不再从整行滤镜和缩放开始。
+
+```sh
+ROOM_CASE=delivery node tools/perf-test/chat-recovery.e2e.mjs
+ROOM_CASE=scroll node tools/perf-test/chat-recovery.e2e.mjs
+ROOM_CASE=settings node tools/perf-test/chat-recovery.e2e.mjs
+```
+
+## 追加性能巡检
+
+原三页的记录见 [3D 巡检](warmth-3d-2026-12-16.md)。另一次主线检查发现宅邸与人格调香室的长任务。`os/manor/explore.js` 分批准备初次绘制所需的资源，后续切换灯光时继续接收滑动。`os/w3d.js` 和 `os/persona-3d.js` 通过 `os/w3d-light.js` 共用环境光资源的加载和还原逻辑。软渲染时按需读取 `os/w3d-perfume.bin`，由 `sw.js` 限量缓存。文件不可用时尝试在 Worker 中计算，缺少相关接口时仍可走原有的同步光照，耗时可能较长。
+
+- 本地 Chromium 软件渲染每页六组对照。宅邸最长任务从 8,631 ms 降至 3,589 ms，调香室从 6,272 ms 降至 2,108 ms。两页全组合 72 次，峰值分别为 3,428 ms 和 712 ms。此项只覆盖巡检采样窗口。
+- 另测画布真实绘制、切换、卸载和故障回退。断开调香室的光照文件时，原同步回退单次最长任务 4,063 ms，后台计算复测 1,772 ms。后台计算仍需等待，首次可见耗时从 5,470 ms 增至 7,246 ms。两条光照路径与实时参考在六种材质的 491,520 个通道上差异均为零。
+- 额外一次三页同时启动的独立首帧测试中，平行漫游仍有一次 4,042 ms 长任务。页面能正常绘制和卸载。需在不同硬件、持续负载下继续测量，尤其是缺少后台绘图的设备。
+
+```sh
+node tools/check/check.mjs --pages Manor,Persona --jobs 3 --timings --full
+node tools/perf-test/manor.e2e.mjs
+node tools/perf-test/w3d-light.mjs --persona
+node tools/perf-test/w3d-rooms.e2e.mjs
+node tools/perf-test/w3d-start.e2e.mjs
+node tools/check/offline.test.mjs
+```
+
+## 回滚与限制
+
+聊天和房间改动独立提交。可单独反向应用对应提交，保留后续角色及内容更新，为 `index.html` 和 `sw.js` 设置同一新版本并重建入口索引。不要重置个人存档。故障注入可以验证这些具体路径，无法确认用户设备上某一条历史消息经历了哪条路径。WebKit 使用 Linux WPE，仍需在真实 iPad 和付费模型上验证。

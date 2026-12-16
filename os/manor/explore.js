@@ -1,6 +1,47 @@
 import * as T from '../../vendor/three/three.min.js';
 import {buildSuite} from './suites.js';
 import {buildRoom} from './furniture.js';
+import {detectGPU} from '../w3d-gpu.js';
+
+const gpu=await detectGPU();
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+// 軟體繪圖時，第一張的材質會同步等顯卡。讓使用者先操作房間與家具入口，
+// 等著色器完成再逐一查詢和上傳。換房或離開後不再碰舊場景的資源。
+async function prepare(renderer,scene,camera,current){
+  await pause(0);
+  if(!current())return;
+  renderer.compile(scene,camera);
+  const gl=renderer.getContext();
+  const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(sync){
+    gl.flush();
+    try{
+      const until=performance.now()+15000;
+      while(current()&&performance.now()<until){
+        await pause(24);
+        if(!current()||gl.getSyncParameter(sync,gl.SYNC_STATUS)===gl.SIGNALED)break;
+      }
+    }finally{gl.deleteSync(sync);}
+  }
+  for(const program of [...renderer.info.programs]){
+    if(!current())return;
+    program.getUniforms();
+    program.getAttributes();
+    await pause(0);
+  }
+  if(!current())return;
+  const maps=new Set();
+  scene.traverseVisible(obj=>{
+    const map=obj.material?.map;
+    if(map?.image?.width&&map.image.height&&map.image.complete!==false)maps.add(map);
+  });
+  for(const map of maps){
+    if(!current())return;
+    renderer.initTexture(map);
+    await pause(0);
+  }
+}
 
 const spacing=5.55;
 const vector=(x,y,z)=>new T.Vector3(x,y,z);
@@ -78,7 +119,7 @@ export function explore(stage, fallback) {
   function enqueue(){
     if(alive && !paused && world && !frame && !document.hidden)frame=requestAnimationFrame(draw);
   }
-  let needsProjection=true;
+  let needsProjection=true, preparing=false, rendered=false;
   function draw(now){
     frame=0;
     clearTimeout(ambientTimer);
@@ -110,12 +151,20 @@ export function explore(stage, fallback) {
     camera.fov=suite && !walking?clamp(2*Math.atan(.259*h/w)*180/Math.PI,53,67):walking?73:clamp(2*Math.atan(.355*h/w)*180/Math.PI,44,84);
     camera.aspect=w/h;camera.updateProjectionMatrix();
     for(const mesh of world.cutaway)mesh.visible=camera.position.z<5.56;
-    if(world.animate && !still()){
+    if(!preparing && world.animate && !still()){
       world.animate(Math.min(.125,(now-time)/1000));
       time=now;
       if(!moving)ambientTimer=setTimeout(enqueue,55);
     }
-    renderer.render(world.scene,camera);
+    if(preparing)camera.updateMatrixWorld();
+    else {
+      renderer.render(world.scene,camera);
+      rendered=true;
+      if(canvas.style.visibility==='hidden'){
+        canvas.style.visibility='';
+        stage.style.background='';
+      }
+    }
     if(!moving && !needsProjection)return;
     needsProjection=moving;
     const taken=[];
@@ -233,6 +282,7 @@ export function explore(stage, fallback) {
   }
   function dispose(){
     alive=false;stop();observer.disconnect();disposeRoom();renderer.dispose();
+    stage.style.background='';
     window.removeEventListener('keydown',keydown);
   }
   reset.addEventListener('click',overview);
@@ -259,6 +309,17 @@ export function explore(stage, fallback) {
       for(const pin of pins)pin.hidden=true;
       stage.replaceChildren(canvas,...pins,stick,reset);
       slide(view);camera.position.copy(home);resize();
+      // 第一次繪製後共用材質程式。切換燈光時不能隱藏正在接收手勢的畫布。
+      preparing=gpu.soft && !rendered;
+      if(preparing){
+        const target=world;
+        const current=()=>alive && world===target;
+        canvas.style.visibility='hidden';
+        stage.style.background='var(--scenery) center / cover';
+        prepare(renderer,target.scene,camera,current)
+          .catch(()=>{ /* 正式繪製會重試 */ })
+          .finally(()=>{if(current()){preparing=false;schedule();}});
+      }
     },
     dispose
   };

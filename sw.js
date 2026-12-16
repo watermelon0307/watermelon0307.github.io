@@ -47,7 +47,7 @@ const SHELL_LIST = [
   ...["ocean","vapor","christmas","chocolate","rose"].flatMap(theme =>
     ["os/manor/houses/" + theme + ".webp", ...["attic","main","garden","cellar"].flatMap(level =>
       [".webp","-night.webp",".bin"].map(ext => "os/manor/houses/" + theme + "-" + level + ext))]),
-  "os/Manor.html", "os/manor/map.css", "os/manor/map.js", "os/manor/explore.js", "os/manor/furniture.js", "os/manor/surfaces.js", "vendor/three/three.min.js", "os/manor/study.webp", "os/manor/garden.webp", "os/manor/hall.webp",
+  "os/w3d-gpu.js", "os/Manor.html", "os/manor/map.css", "os/manor/map.js", "os/manor/explore.js", "os/manor/furniture.js", "os/manor/surfaces.js", "vendor/three/three.min.js", "os/manor/study.webp", "os/manor/garden.webp", "os/manor/hall.webp",
   "os/manor/atmosphere.js", "os/manor/interior.js", "os/manor/suites.js", "os/manor/reef.js", "os/manor/frost.webp", "os/manor/tide.webp",
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
   "os/Settings.dc.html", "os/preferences.js", "os/settings-hub.js", "os/tasks.js", "os/fluid.js", "os/fluid-panel.js", "os/fluid-panel.css", "os/recovery.js", "os/recovery.css",
@@ -78,11 +78,11 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
   if (path.startsWith("theme-studio/")) return path === "theme-studio/bootstrap.mjs";
   return !path.startsWith("os/manor/") && !path.startsWith("vendor/three/") &&
-    path !== "os/Manor.html" && path !== "os/Atlas.html";
+    path !== "os/w3d-gpu.js" && path !== "os/Manor.html" && path !== "os/Atlas.html";
 });
-// 暖光只在軟體繪圖用到時下載，沿用一般頁面快取的容量限制。
-const WARM_LIGHT = new URL("os/w3d-warm-room.bin", SCOPE).href;
-const cacheableAsset = (url) => KEEP.test(url.pathname) || IN_SHELL.has(url.href) || url.href === WARM_LIGHT;
+// 預先計算的環境光只在軟體繪圖用到時下載，沿用一般頁面快取的容量限制。
+const LIGHTS = new Set(["os/w3d-warm-room.bin", "os/w3d-perfume.bin"].map(path => new URL(path, SCOPE).href));
+const cacheableAsset = (url) => KEEP.test(url.pathname) || IN_SHELL.has(url.href) || LIGHTS.has(url.href);
 const ROOT_DOC = new URL("index.html", SCOPE).href;
 
 self.addEventListener("install", (event) => {
