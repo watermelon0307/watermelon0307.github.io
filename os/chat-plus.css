@@ -298,11 +298,34 @@
 .xp-card.xp-bond.xp-b-accepted .xp-cft, .xp-card.xp-bond.xp-b-declined .xp-cft { color: #E9D7AE !important; background: rgba(205, 181, 138, .1) !important; box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .4); font-weight: 500; }
 
 /* 虹幣餘額（聊天室右上角） */
-.xp-coinchip { position: absolute; z-index: 29; right: 12px; top: 74px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: 13px;
-  font: 700 12px/1 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; color: #FFE3A3; background: rgba(14, 20, 46, .6); pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgba(255, 227, 163, .28); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-.xp-coinchip[hidden] { display: none; }
-.xp-coinchip i { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, #FFE3A3, #E8A94B); box-shadow: 0 0 8px rgba(255, 227, 163, .5); }
+.xp-coinchip {
+  position:absolute; z-index:29; top:68px; right:max(10px,env(safe-area-inset-right,0px));
+  display:inline-flex; align-items:center; border-radius:20px; height:36px; color:#ffe3a3;
+  background:rgba(23,27,48,.79); box-shadow:inset 0 0 0 1px rgba(255,227,163,.26),0 2px 6px rgba(0,0,0,.08);
+  -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+  font:700 12px/1 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.xp-coinchip[hidden], .xp-coinchip button[hidden] {display:none!important}
+.xp-coinchip button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; height:44px;
+  border:0; margin:0; padding:0; background:transparent; color:inherit; font:inherit; cursor:pointer;
+  touch-action:manipulation; border-radius:18px;
+}
+.xp-coinchip .xp-coin-open {padding:0 10px 0 12px; min-width:54px}
+.xp-coinchip .xp-coin-fold {position:relative; width:44px}
+.xp-coinchip .xp-coin-fold::before {content:"";position:absolute;left:0;width:1px;height:16px;background:rgba(255,255,255,.3)}
+.xp-coinchip button:focus-visible {outline:2px solid var(--wk-acc,#8a73e8);outline-offset:2px}
+.xp-coinchip button:active {opacity:.65}
+.xp-coinchip i, .xp-coinchip.docked .xp-coin-fold::before {
+  width:11px; height:11px; border-radius:50%; background:linear-gradient(135deg,#ffe3a3,#e8a94b);
+  box-shadow:0 0 7px rgba(255,227,163,.4);
+}
+.xp-coinchip.docked {right:env(safe-area-inset-right,0px);border-radius:18px 0 0 18px}
+.xp-coinchip.docked .xp-coin-fold {gap:2px;flex-direction:row-reverse}
+.xp-coinchip.docked .xp-coin-fold::before {position:static}
+.xp-coinchip.docked svg {transform:rotate(180deg)}
+@media(prefers-reduced-motion:no-preference){.xp-coin-fold svg{transition:transform .16s ease}}
 
 /* 動態紅包封面：都很慢（4 秒以上一個週期）、不閃爍；減少動態效果時靜止 */
 .xp-rp-hi.xp-an::after, .xp-cv.xp-an .xp-cv-art::after { content: ""; position: absolute; inset: 0; pointer-events: none; }

@@ -226,7 +226,7 @@ try {
         footer:buttons.at(-1).bottom,visible:box.getBoundingClientRect().bottom};
     });
     if(process.env.VOICE_SHOTS) await page.screenshot({path:process.env.VOICE_SHOTS+'-'+width+'.png'});
-    assert.ok(bounds.fits && bounds.targets===8 && bounds.overflow<=1 && bounds.minSide>=44 &&
+    assert.ok(bounds.fits && bounds.targets===9 && bounds.overflow<=1 && bounds.minSide>=44 &&
       bounds.footer<=bounds.visible+1,JSON.stringify({width,height,...bounds}));
   }
   await list.evaluate(el=>{el.scrollTop=el.scrollHeight});

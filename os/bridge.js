@@ -937,7 +937,8 @@
     var me = nest;
     me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); nestCrumb(); setTimeout(nestCrumb, 900); } };
     fr.addEventListener('load', function () { me.cov = false; me.park = false; if (nest === me) nestSync(); setTimeout(me.markReady, 1500); });   // 新載入的頁面從「看得見」開始算，再照現況補發   // 畫面沒回報也一定顯示
-    fr.src = pageFile(pg);
+    // 內嵌虹幣錢包直接載入目的頁，略過 Wallet.dc.html 的二次導向和重複身分初始化。
+    fr.src = pg === 'Wallet' ? 'Store.html#wallet' : pageFile(pg);
     // 從左邊緣往右滑：收起來
     var sx = 0, sw = 1, st0 = 0, pid = null, dx = 0;
     edge.addEventListener('pointerdown', function (e) { if (!me.open) return; pid = e.pointerId; sx = e.clientX; dx = 0; st0 = performance.now(); sw = layer.getBoundingClientRect().width || 1; layer.classList.add('drag'); try { edge.setPointerCapture(pid); } catch (er) {} });
@@ -1018,6 +1019,7 @@
     var n = nest;
     if (!n || !n.open) return false;
     n.open = false;
+    document.dispatchEvent(new CustomEvent('wos:nest-closed',{detail:n.page}));
     n.layer.classList.remove('on'); n.layer.classList.add('off'); n.shade.classList.remove('on');
     nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(null); } catch (e) {}
@@ -1078,6 +1080,8 @@
   function hasBack() {
     var r = findRoot();
     if (!r) return true;
+    // 錢包有固定返回鍵。明細暫時擋住它時，外殼不應再疊一顆「回到聊天」。
+    if (PAGE === 'Store' && r.querySelector('.st-top [data-s="back"]')) return true;
     var rr = r.getBoundingClientRect(), s = FLEX ? 1 : rr.width / DESIGN_W || 1;
     var els = r.querySelectorAll('a[href], button, [role="button"]');
     for (var i = 0; i < els.length; i++) {

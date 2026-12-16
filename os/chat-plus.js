@@ -347,10 +347,13 @@
       return { draft: draft, sendOp: has ? 1 : .4, sendT: has ? 'scale(1)' : 'scale(.88)',
         xmic: { on: mic, sendD: mic ? 'none' : '' } };
     };
+    let inRoom = !!(W.live && inst.state?.view === 'chat');
     inst.renderVals = function () {
       var v = origVals.apply(this, arguments);
       try {
         var s = inst.state, who = s.who, list = (s.threads && s.threads[who]) || [];
+        const room = !!(W.live && s.view === 'chat');
+        if (inRoom !== room) { inRoom = room; queueMicrotask(syncCoin); }
         if (v && Array.isArray(v.msgs)) v.msgs = v.msgs.map(function (vm, i) { return enhance(vm, list[i], who); });
         if (v && Array.isArray(v.tools)) v.tools = tools(v.tools, who);
         v.xmic = inst.__composerState(s.draft).xmic;
@@ -832,32 +835,129 @@
     // ============================================================
     // 虹幣餘額：用「餘溫模型」聊天時，聊天室右上角小小顯示現在剩多少虹幣（每句扣完會更新）
     // ============================================================
-    var coinChip = document.createElement('div');
+    const coinChip = document.createElement('div');
     coinChip.className = 'xp-coinchip';
+    coinChip.setAttribute('data-no-press','');
     coinChip.hidden = true;
-    coinChip.setAttribute('role', 'status');
-    coinChip.setAttribute('aria-label', '虹幣餘額');
+    coinChip.innerHTML = '<button type="button" class="xp-coin-open"><i aria-hidden="true"></i><b></b></button>' +
+      '<button type="button" class="xp-coin-fold"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></button>';
+    const balance = coinChip.querySelector('.xp-coin-open'), fold = coinChip.querySelector('.xp-coin-fold');
+    const owner = W.draftOwner(), dockKey = 'warmth.chat.coinDock.' + owner;
+    let docked = lsGet(dockKey,false) === true;
+    let coinVal = null, coinAt = 0, revision = 0, pending = null, poll = 0;
+    let visible = false, walletOpen = false;
+    const currentOwner = () => W.isCurrentProfile() && owner === W.draftOwner();
     root.appendChild(coinChip);
-    var coinVal = null, coinAt = 0, coinBusy = false;
-    function offTop() { try { return window.top.YWOfficial || null; } catch (e) { return null; } }
-    function coinShow() {
-      if (coinVal == null) { coinChip.hidden = true; return; }
-      coinChip.innerHTML = '<i aria-hidden="true"></i><b>' + Number(coinVal).toLocaleString('en-US') + '</b>';
-      coinChip.title = '虹幣餘額';
+    // 只在進入聊天、頂欄或置頂提示改變尺寸時定位，不在捲動或逐字輸出時計算。
+    const bars = '.cr-top,.xm-pinbar,.xm-banner';
+    function placeCoin() {
+      const parent = coinChip.offsetParent;
+      if (!parent || coinChip.hidden) return;
+      const box = parent.getBoundingClientRect(), scale = box.height / parent.offsetHeight;
+      if (!scale) return;
+      let edge = 0;
+      root.querySelectorAll(bars).forEach(el=>{
+        if (!el.hidden) {
+          const rect = el.getBoundingClientRect();
+          if (rect.height) edge = Math.max(edge,(rect.bottom-box.top)/scale);
+        }
+      });
+      coinChip.style.top = Math.max(66,Math.ceil(edge)+8)+'px';
     }
+    const barSizes = new ResizeObserver(placeCoin);
+    const addedBars = new MutationObserver(records=>{
+      for (const rec of records) for (const node of rec.addedNodes)
+        if (node.matches?.(bars)) barSizes.observe(node);
+    });
+    function paintBalance() {
+      const hide = !visible || !inRoom || coinVal == null;
+      if (hide !== coinChip.hidden) {
+        coinChip.hidden = hide;
+        barSizes.disconnect();
+        addedBars.disconnect();
+        if (!hide) {
+          root.querySelectorAll(bars).forEach(el=>barSizes.observe(el));
+          addedBars.observe(root,{childList:true});
+          requestAnimationFrame(placeCoin);
+        }
+      }
+      coinChip.classList.toggle('docked',docked);
+      balance.hidden = docked;
+      fold.setAttribute('aria-expanded',String(!docked));
+      fold.title = docked ? '展開虹幣餘額' : '收起虹幣餘額';
+      fold.setAttribute('aria-label',fold.title);
+      const amount = coinVal == null ? '' : coinVal.toLocaleString('en-US');
+      balance.querySelector('b').textContent = amount;
+      balance.title = '虹幣充值與聊天帳單';
+      balance.setAttribute('aria-label',amount + ' 虹幣，打開充值與聊天帳單');
+    }
+    // 只保存收起偏好。兩個按鈕分開，貼邊時點擊只會展開，不會穿透到訊息或錢包。
+    fold.onclick = function () {
+      docked = !docked;
+      paintBalance();
+      if (!lsSet(dockKey,docked)) flash('這次已切換，下次開啟可能無法保留');
+    };
+    balance.onclick = function () {
+      if (docked || walletOpen || !currentOwner()) return;
+      if (!W.openNested || W.nested) { W.go('Store.html#topup-chat',balance); return; }
+      try { sessionStorage.setItem('warmth.store.center','chat'); } catch { W.go('Store.html#topup-chat',balance); return; }
+      walletOpen = true;
+      W.openNested('Wallet');
+    };
+    document.addEventListener('wos:nest-closed',e=>{
+      if (e.detail !== 'Wallet') return;
+      if (walletOpen && !coinChip.hidden) balance.focus({preventScroll:true});
+      walletOpen = false;
+      revision++;
+      coinAt = 0;
+      coinLoad(true);
+    });
     function coinLoad(force) {
-      var O = offTop();
-      if (!O || !O.wallet || coinBusy || (!force && Date.now() - coinAt < 30000)) return;
-      coinBusy = true;
-      O.wallet(1).then(function (w) { if (w && w.coins != null) { coinVal = Number(w.coins); coinAt = Date.now(); coinShow(); } }, function () { /* 沒登入或後端沒開：不顯示 */ }).then(function () { coinBusy = false; });
+      if (!visible || !inRoom || walletOpen || !currentOwner() || (!force && Date.now()-coinAt<30000)) return;
+      if (pending) { if (force) pending.retry=true; return; }
+      const api = window.top.YWOfficial;
+      if (!api?.wallet || api.signedIn === false) return;
+      const token = pending = {revision, retry:false};
+      api.wallet(1).then(w=>{
+        if (token.revision !== revision || !currentOwner() || !Number.isSafeInteger(w?.coins) || w.coins<0) return;
+        coinVal = w.coins;
+        coinAt = Date.now();
+        paintBalance();
+      },()=>{
+        if (token.revision === revision && currentOwner() && coinVal != null) {
+          balance.title = '上次的餘額，點開錢包重新核對';
+          balance.setAttribute('aria-label',balance.title);
+        }
+      }).finally(()=>{
+        if (pending !== token) return;
+        pending = null;
+        if (token.retry) coinLoad(true);
+      });
     }
-    try { W.listenHost('yw-len-paid', function (e) { var c = e && e.detail && e.detail.coins; if (c != null && c !== '') { coinVal = Number(c); coinAt = Date.now(); coinShow(); } else coinLoad(true); }); } catch (e) { /* 略過 */ }
-    setInterval(function () {
-      var s = inst.state || {}, on = !!(W.live && s.view === 'chat');
-      if (on) coinLoad(false);
-      var vis = on && coinVal != null;
-      if (coinChip.hidden === vis) { coinChip.hidden = !vis; if (vis) coinShow(); }
-    }, 1000);
+    function syncCoin() {
+      clearInterval(poll);
+      paintBalance();
+      if (!visible || !inRoom) return;
+      coinLoad(false);
+      poll = setInterval(()=>coinLoad(false),30000);
+    }
+    function resetCoin() {
+      revision++; coinVal = null; coinAt = 0; pending = null;
+      paintBalance();
+    }
+    W.onOwnerChange(resetCoin);
+    W.listenHost('yw-official-account',()=>{ resetCoin(); queueMicrotask(()=>coinLoad(false)); });
+    W.listenHost('yw-len-paid',e=>{
+      if (!currentOwner()) return;
+      const amount = e.detail?.coins;
+      revision++;
+      if (Number.isSafeInteger(amount) && amount>=0) {
+        coinVal = amount;
+        coinAt = Date.now();
+        paintBalance();
+      } else { coinAt = 0; coinLoad(true); }
+    });
+    W.onVisibility(on=>{ visible=on; syncCoin(); });
 
     // ============================================================
     // 按住說話：語音辨識（支援中文、粵語、英日韓），說完送出語音訊息或轉成文字
