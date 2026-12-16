@@ -4588,5 +4588,143 @@
       "shogun": "game"
     },
     "count": 14
+  },
+  "hsr": {
+    "title": "崩壞：星穹鐵道",
+    "en": "Honkai Star Rail",
+    "credit": "HoYoverse 推出的遊戲",
+    "author": "HoYoverse",
+    "dialogues": true,
+    "world": "fantasy",
+    "category": "fantasy",
+    "nation": "",
+    "students": [
+      "wolf",
+      "firefly",
+      "sparkle"
+    ],
+    "profiles": {
+      "dan": {
+        "zhCast": "魚凍"
+      },
+      "blade": {
+        "zhCast": "劉以嘉"
+      },
+      "jingyuan": {
+        "zhCast": "孫曄"
+      },
+      "aventurine": {
+        "zhCast": "楊超然"
+      },
+      "ratio": {
+        "zhCast": "桑毓澤"
+      },
+      "sunday": {
+        "zhCast": "徐翔"
+      },
+      "robin": {
+        "zhCast": "錢琛"
+      },
+      "kafka": {
+        "zhCast": "徐慧"
+      },
+      "wolf": {
+        "zhCast": "Hanser"
+      },
+      "firefly": {
+        "zhCast": "宋媛媛"
+      },
+      "swan": {
+        "zhCast": "楊夢露"
+      },
+      "acheron": {
+        "zhCast": "菊花花"
+      },
+      "sparkle": {
+        "zhCast": "趙爽"
+      }
+    },
+    "ageNotes": {
+      "dan": "持明族轉生後的青年，今生歲數未明",
+      "blade": "原為短生種，受異變影響已存世數百年",
+      "jingyuan": "長生種，坐鎮羅浮約七百年",
+      "aventurine": "公司任職的成年期，實歲未明",
+      "ratio": "博識學會任教時期，實歲未明",
+      "sunday": "卸任家主後的成年期，實歲未明",
+      "robin": "巡演中的成年歌手，實歲未明",
+      "kafka": "星核獵手活動期間，實歲未明",
+      "wolf": "朋克洛德出身的少女，實歲未明",
+      "firefly": "格拉默時期誕生，少女外貌，實歲未公開",
+      "swan": "成為憶者後，沒有明確人類歲數",
+      "acheron": "出雲覆滅後長期漂泊，實歲不詳",
+      "sparkle": "假面愚者活動時期，真實年齡未公開"
+    },
+    "portraitFocus": {},
+    "sources": {
+      "dan": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1002.png",
+      "blade": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1205.png",
+      "jingyuan": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1204.png",
+      "aventurine": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1304.png",
+      "ratio": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1305.png",
+      "sunday": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1313.png",
+      "robin": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1309.png",
+      "kafka": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1005.png",
+      "wolf": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1006.png",
+      "firefly": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1310.png",
+      "swan": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1307.png",
+      "acheron": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1308.png",
+      "sparkle": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1306.png"
+    },
+    "labels": {
+      "dan": "遊戲頭像（StarRailRes）",
+      "blade": "遊戲頭像（StarRailRes）",
+      "jingyuan": "遊戲頭像（StarRailRes）",
+      "aventurine": "遊戲頭像（StarRailRes）",
+      "ratio": "遊戲頭像（StarRailRes）",
+      "sunday": "遊戲頭像（StarRailRes）",
+      "robin": "遊戲頭像（StarRailRes）",
+      "kafka": "遊戲頭像（StarRailRes）",
+      "wolf": "遊戲頭像（StarRailRes）",
+      "firefly": "遊戲頭像（StarRailRes）",
+      "swan": "遊戲頭像（StarRailRes）",
+      "acheron": "遊戲頭像（StarRailRes）",
+      "sparkle": "遊戲頭像（StarRailRes）"
+    },
+    "imageFormats": {
+      "dan": "png",
+      "blade": "png",
+      "jingyuan": "png",
+      "aventurine": "png",
+      "ratio": "png",
+      "sunday": "png",
+      "robin": "png",
+      "kafka": "png",
+      "wolf": "png",
+      "firefly": "png",
+      "swan": "png",
+      "acheron": "png",
+      "sparkle": "png"
+    },
+    "pending": {},
+    "imageCredit": "經歷限遊戲 2.7 版與更早篇章，頭像依遊戲角色索引，年歲未定者列出人生階段或年代線索",
+    "editions": [
+      "HSR"
+    ],
+    "origins": {
+      "dan": "game",
+      "blade": "game",
+      "jingyuan": "game",
+      "aventurine": "game",
+      "ratio": "game",
+      "sunday": "game",
+      "robin": "game",
+      "kafka": "game",
+      "wolf": "game",
+      "firefly": "game",
+      "swan": "game",
+      "acheron": "game",
+      "sparkle": "game"
+    },
+    "count": 13
   }
 }

@@ -1504,3 +1504,24 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 胡桃 | /avatars/genshin-hutao.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Hutao.png) |
 | 納西妲 | /avatars/genshin-nahida.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Nahida.png) |
 | 雷電將軍 | /avatars/genshin-shogun.png | [遊戲頭像（Enka）](https://enka.network/ui/UI_AvatarIcon_Shougun.png) |
+
+## 崩壞：星穹鐵道｜崩壞：星穹鐵道
+
+[星穹鐵道遊戲角色](https://hsr.hoyoverse.com/zh-tw/character)。經歷限遊戲 2.7 版與更早篇章，頭像依遊戲角色索引，年歲未定者列出人生階段或年代線索。
+核對[繁中人物與圖檔索引](https://github.com/Mar-7th/StarRailRes/blob/master/index_new/cht/characters.json)。採初版丹恆與流螢本人的遊戲圖示，相關形態在卡內說明。圖片權利屬原權利人，未獨立確認轉載授權。
+
+| 人物 | 檔案 | 圖片來源 |
+|---|---|---|
+| 丹恆 | /avatars/hsr-dan.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1002.png) |
+| 刃 | /avatars/hsr-blade.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1205.png) |
+| 景元 | /avatars/hsr-jingyuan.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1204.png) |
+| 砂金 | /avatars/hsr-aventurine.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1304.png) |
+| 真理醫生 | /avatars/hsr-ratio.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1305.png) |
+| 星期日 | /avatars/hsr-sunday.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1313.png) |
+| 知更鳥 | /avatars/hsr-robin.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1309.png) |
+| 卡芙卡 | /avatars/hsr-kafka.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1005.png) |
+| 銀狼 | /avatars/hsr-wolf.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1006.png) |
+| 流螢 | /avatars/hsr-firefly.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1310.png) |
+| 黑天鵝 | /avatars/hsr-swan.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1307.png) |
+| 黃泉 | /avatars/hsr-acheron.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1308.png) |
+| 花火 | /avatars/hsr-sparkle.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1306.png) |

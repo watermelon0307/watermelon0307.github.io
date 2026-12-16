@@ -1,10 +1,26 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 444 人。66 張卡列單一歲數，296 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 457 人。66 張卡列單一歲數，309 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [崩壞：星穹鐵道](https://watermelon0307.github.io/roles/?work=hsr) · 13 位
+
+- **補充說明**　[丹恆](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_dan)　持明族轉生後的青年，今生歲數未明
+- **補充說明**　[刃](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_blade)　原為短生種，受異變影響已存世數百年
+- **補充說明**　[景元](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_jingyuan)　長生種，坐鎮羅浮約七百年
+- **補充說明**　[砂金](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_aventurine)　公司任職的成年期，實歲未明
+- **補充說明**　[真理醫生](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_ratio)　博識學會任教時期，實歲未明
+- **補充說明**　[星期日](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_sunday)　卸任家主後的成年期，實歲未明
+- **補充說明**　[知更鳥](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_robin)　巡演中的成年歌手，實歲未明
+- **補充說明**　[卡芙卡](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_kafka)　星核獵手活動期間，實歲未明
+- **補充說明**　[銀狼](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_wolf)　朋克洛德出身的少女，實歲未明
+- **補充說明**　[流螢](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_firefly)　格拉默時期誕生，少女外貌，實歲未公開
+- **補充說明**　[黑天鵝](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_swan)　成為憶者後，沒有明確人類歲數
+- **補充說明**　[黃泉](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_acheron)　出雲覆滅後長期漂泊，實歲不詳
+- **補充說明**　[花火](https://watermelon0307.github.io/roles/?work=hsr#official_hsr_sparkle)　假面愚者活動時期，真實年齡未公開
 
 ## [原神](https://watermelon0307.github.io/roles/?work=genshin) · 14 位
 
