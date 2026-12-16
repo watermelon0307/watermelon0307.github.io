@@ -280,7 +280,12 @@ async function run(BR) {
     await hf.locator('#hbgrid .hb-cover[data-a=open][aria-label*="李餅"]').click();
     await hf.locator('.hb-page .hb-dpane[role=tabpanel]').waitFor();
     ok((await hf.locator('.hb-page').innerText()).includes('大理寺少卿'), '由結果開啟李餅的角色資料');
-    ok((await hf.locator('.hb-page .hb-dpane[role=tabpanel]').innerText()).includes('本篇歲數待核對'), '資料未齊的動漫角色保留年齡欄');
+    const catalog = JSON.parse(readFileSync(join(ROOT, 'roles/catalog.json'), 'utf8'));
+    const liBing = catalog.find(c => c.id === 'official_dali_libing');
+    const ageField = hf.locator('.hb-page .hb-dpane[role=tabpanel] .hb-kv dt:text-is("年齡") + dd');
+    const displayedAge = await ageField.innerText();
+    ok(liBing && displayedAge.trim() === (liBing.ageText || '本篇歲數待核對'),
+      '李餅的年齡欄與公開圖鑑一致', displayedAge);
     await shot(p, 'catalog-libing');
     await hf.getByRole('button', { name: '返回', exact: true }).click();
     await hf.locator('.hb-page').waitFor({ state: 'hidden' });
@@ -292,7 +297,7 @@ async function run(BR) {
     await tiles.first().waitFor();
     const titles = new Set(official.body.filter(c => c.fan && ['anime','manga'].includes(c.source.type)).map(c => c.source.work));
     const expected = official.body.filter(c => c.fan && titles.has(c.source.work));
-    const published = JSON.parse(readFileSync(join(ROOT, 'roles/catalog.json'), 'utf8')).filter(c => titles.has(c.title));
+    const published = catalog.filter(c => titles.has(c.title));
     const byId = new Map(published.map(c => [c.id, c]));
     ok(published.length === expected.length && expected.every(c => {
       const item = byId.get(c.id);
@@ -358,7 +363,7 @@ async function run(BR) {
       await openWork(name,games);
       if(name==='彈丸論破系列'||name==='女神異聞錄'){
         await shot(p,name==='女神異聞錄'?'persona':'dr');
-        const rows=JSON.parse(readFileSync(join(ROOT,'roles/catalog.json'),'utf8')).filter(c=>c.title===name);
+        const rows=catalog.filter(c=>c.title===name);
         const matches=await hf.evaluate(rows=>rows.every(row=>{
           const c=YWHub.S.byId['off:'+row.id];
           return c?.workType==='game' && c.name===row.name && row.tags.includes('遊戲版') &&
