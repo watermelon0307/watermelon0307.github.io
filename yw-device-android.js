@@ -27,6 +27,7 @@
     "apps.list": "appsList", "apps.open": "appsOpen", "share.pending": "sharePending",
     "notifications.status": "notificationsStatus", "notifications.recent": "notificationsRecent", "notifications.reply": "notificationsReply", "notifications.allow": "notificationsAllow",
     "overlay.show": "overlayShow", "overlay.hide": "overlayHide", "overlay.status": "overlayStatus",
+    "overlay.hud": "chatHudShow", "overlay.hudHide": "chatHudHide",
     "usage.today": "usageToday", "usage.range": "usageRange",
     "nudge.set": "nudgeSet", "nudge.clear": "nudgeClear", "nudge.status": "nudgeStatus", "nudge.check": "nudgeCheck",
   };

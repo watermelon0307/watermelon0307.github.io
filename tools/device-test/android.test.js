@@ -24,6 +24,8 @@ function fakePlugin(over = {}) {
     notificationsReply: rec('notificationsReply', { text: '已用「LINE」回覆', logPreview: 'LINE｜回覆 小安：好啊' }),
     overlayShow: rec('overlayShow', { showing: true }),
     overlayHide: rec('overlayHide', {}),
+    chatHudShow: rec('chatHudShow', {}),
+    chatHudHide: rec('chatHudHide', {}),
     overlayStatus: rec('overlayStatus', { showing: false, permission: 'denied' }),
     usageToday: rec('usageToday', { items: [{ pkg: 'com.ss.android.ugc.aweme', name: '抖音', minutes: 40 }, { pkg: 'com.xingin.xhs', name: '小紅書', minutes: 25 }, { pkg: 'com.ss.android.ugc.aweme.lite', name: '抖音極速版', minutes: 10 }, { pkg: 'com.android.chrome', name: 'Chrome', minutes: 5 }] }),
     usageRange: rec('usageRange', { items: [] }),
@@ -235,13 +237,19 @@ module.exports = async function (t) {
     t.ok(/更新 App/.test(r.text), '請她更新');
     const c = await D.capabilities({ fresh: true });
     t.eq([c['screen.capture'].by, c['screen.watch'].needs], ['android', ['screenCapture', 'notifications']], '能力表依螢幕感知回報');
+    r = await D.call('overlay.hud',{status:'回覆中'});
+    t.eq([r.ok,r.code,fp.count('chatHudShow')],[false,'off',0],'對話浮窗預設不傳到原生層');
     D.privacy.set('overlay', true);
+    r = await D.call('overlay.hud',{status:'回覆中',text:'',active:true});
+    t.eq([r.ok,fp.last('chatHudShow').status,fp.last('chatHudShow').text],[true,'回覆中',''],'收合時只傳狀態');
     r = await D.overlay.show({ text: '這個好好笑', name: '沈硯', ttlSec: 6 });
     t.eq([r.ok, fp.last('overlayShow').capture, fp.last('overlayShow').text], [true, true, '這個好好笑'], '泡泡說話；有「給 TA 看這個畫面」（打開螢幕感知的面板，那裡自己問同意）');
     D.privacy.set('screen.capture', false);
     await D.overlay.show({ text: '嗯' });
     t.eq(fp.last('overlayShow').capture, true, '「這台手機」沒有截圖開關了：泡泡的截圖鈕照樣在（螢幕感知每次自己問）');
     D.privacy.set('overlay', false);
+    r = await D.call('overlay.hudHide',{});
+    t.eq([r.ok,fp.count('chatHudHide')],[true,1],'關掉懸浮後仍能清除跨 App 浮窗');
     await tick();
     t.ok(fp.count('overlayHide') >= 1, '關掉懸浮：泡泡收起來');
     const shares = [];

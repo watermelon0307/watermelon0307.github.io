@@ -1,0 +1,134 @@
+/* Shell-level HUD. All surfaces and controls use the active WARMTH tone. */
+#yw-hud, #yw-hud-settings {
+  box-sizing:border-box; color:var(--wk-ink); font-family:inherit;
+  line-height:1.5; text-align:start; letter-spacing:.015em;
+  background:var(--wk-bg1); border:1px solid var(--wk-line-2);
+  box-shadow:var(--wk-edge),var(--wk-float-shadow);
+}
+:is(#yw-hud,#yw-hud-settings) * {box-sizing:border-box}
+:is(#yw-hud,#yw-hud-settings) [hidden], #yw-hud[hidden] {display:none!important}
+:is(#yw-hud,#yw-hud-settings) button {
+  cursor:pointer; color:var(--wk-ink-2); background:transparent; border:0;
+  display:inline-flex; align-items:center; justify-content:center; margin:0; padding:0;
+  border-radius:12px; font:inherit; font-weight:600; -webkit-tap-highlight-color:transparent;
+}
+:is(#yw-hud,#yw-hud-settings) button:active {background:var(--wk-well)}
+:is(#yw-hud,#yw-hud-settings) :focus-visible {outline:2px solid var(--wk-acc);outline-offset:1px}
+:is(#yw-hud,#yw-hud-settings) svg {display:block; flex:none}
+#yw-hud {
+  z-index:10012; position:fixed; top:94px; right:auto; left:auto; margin:0;
+  max-width:calc(100vw - 16px); border-radius:19px; overflow:hidden; pointer-events:auto;
+  background:color-mix(in srgb,var(--wk-surface-solid) 98%,transparent);
+  scroll-padding-top:max(8px,env(safe-area-inset-top)); container-type:inline-size;
+}
+#yw-hud .yh-head,#yw-hud .yh-grab {display:flex; align-items:center}
+#yw-hud .yh-head {padding:7px 6px 7px 12px;gap:1px}
+#yw-hud .yh-grab {
+  cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none;
+  gap:10px; flex:1; overflow:hidden; border-radius:8px; min-height:38px;
+}
+#yw-hud .yh-grab:active {cursor:grabbing}
+#yw-hud .yh-grab div {min-width:0}
+#yw-hud strong, #yw-hud [role=status], #yw-hud footer, #yw-hud-settings .yh-state {
+  display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+#yw-hud strong {font-size:1.08em; font-weight:650}
+#yw-hud [role=status] {color:var(--wk-ink-2)}
+#yw-hud[data-state=error] [role=status] {color:var(--wk-bad)}
+#yw-hud[data-state=completed] [role=status] {color:var(--wk-ok)}
+#yw-hud i,#yw-hud-settings i {
+  flex:none; display:grid; place-items:center; color:var(--wk-acc);
+  background:var(--wk-acc-soft); border-radius:12px; width:32px; height:32px;
+}
+#yw-hud.yh-active i svg {animation:yh-wave 1.25s ease-in-out infinite; transform-origin:center}
+@keyframes yh-wave {0%,100%{transform:scaleY(.62)}50%{transform:scaleY(1)}}
+#yw-hud button {width:32px;height:36px;flex:none}
+#yw-hud:not(.yh-small) [data-fold] svg {transform:rotate(180deg)}
+#yw-hud .yh-lines {
+  border-block:1px solid var(--wk-line); padding:10px 12px; background:var(--wk-surface-2);
+  max-height:min(34vh,300px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  color:var(--wk-ink-2); overflow-wrap:anywhere;
+}
+#yw-hud .yh-lines div {display:grid; grid-template-columns:2.1em 1fr; gap:8px; color:var(--wk-ink)}
+#yw-hud .yh-lines div+div {margin-top:7px}
+#yw-hud b {color:var(--wk-acc); font-weight:600}
+#yw-hud footer {font-size:max(.92em,11px); color:var(--wk-ink-2); padding:8px 12px}
+#yw-hud.yh-small :is(.yh-lines,footer) {display:none}
+@container (max-width:242px) {
+  #yw-hud i {display:none}
+  #yw-hud button {width:28px}
+  #yw-hud .yh-head {padding-left:9px}
+}
+#yw-hud-settings {
+  position:fixed; inset:0; padding:0; margin:auto; width:min(410px,calc(100vw - 24px));
+  max-width:none; max-height:min(790px,calc(100vh - 40px));
+  max-height:min(790px,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 26px));
+  overflow:hidden; font-size:14px; border-radius:26px; pointer-events:auto;
+}
+#yw-hud-settings[open] {display:flex; flex-direction:column}
+#yw-hud-settings::backdrop {background:var(--wk-scrim)}
+#yw-hud-settings header, #yw-hud-settings footer, #yw-hud-settings .yh-actions {display:flex;gap:10px;align-items:center}
+#yw-hud-settings header {padding:18px 18px 14px; border-bottom:1px solid var(--wk-line); flex:none}
+#yw-hud-settings header div {flex:1; min-width:0}
+#yw-hud-settings header button {width:36px;height:36px;background:var(--wk-well)}
+#yw-hud-settings i {width:42px;height:42px;border-radius:15px}
+#yw-hud-settings h2, #yw-hud-settings h3, #yw-hud-settings p {margin:0; line-height:1.5}
+#yw-hud-settings h2 {font-size:18px;font-weight:700;letter-spacing:.06em}
+#yw-hud-settings h3 {font-size:13px; color:var(--wk-ink-2); font-weight:600; margin:16px 4px 7px; letter-spacing:.05em}
+#yw-hud-settings small,#yw-hud-settings p {display:block;color:var(--wk-ink-2); font-size:12px; font-weight:400}
+#yw-hud-settings .yh-scroll {overflow:auto; min-height:0; padding:14px 16px 8px; overscroll-behavior:contain; scrollbar-width:thin}
+#yw-hud-settings section {border-radius:18px; background:var(--wk-surface-solid); padding:2px 14px; box-shadow:var(--wk-shadow)}
+#yw-hud-settings label {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  min-height:47px; padding:10px 0; margin:0; font-size:14px; font-weight:550; cursor:pointer;
+}
+#yw-hud-settings label+label {border-top:1px solid var(--wk-line)}
+#yw-hud-settings label small {margin-top:2px}
+#yw-hud-settings select {
+  border:0; background:var(--wk-well); color:var(--wk-ink); border-radius:10px;
+  font:inherit; font-size:13px; padding:7px; max-width:65%; cursor:pointer;
+}
+#yw-hud-settings option {background:var(--wk-surface-solid);color:var(--wk-ink)}
+#yw-hud-settings input {margin:0; cursor:pointer; padding:0; accent-color:var(--wk-acc-fill)}
+#yw-hud-settings input[type=checkbox] {
+  appearance:none; -webkit-appearance:none; flex:none; width:41px; height:24px;
+  border:0; border-radius:16px; background:var(--wk-well); box-shadow:var(--wk-inset);
+}
+#yw-hud-settings input[type=checkbox]:checked {background:var(--wk-acc-fill)}
+#yw-hud-settings input[type=checkbox]::after {
+  content:""; display:block; width:18px;height:18px; border-radius:50%; margin:3px;
+  background:var(--wk-cap); box-shadow:0 1px 3px #162f4a38; transition:transform .15s ease;
+}
+#yw-hud-settings input[type=checkbox]:checked::after {transform:translateX(17px)}
+#yw-hud-settings .yh-range {display:grid; grid-template-columns:4.2em minmax(0,1fr) 4em}
+#yw-hud-settings input[type=range] {width:100%; min-width:0}
+#yw-hud-settings output {font-size:12px; text-align:right; color:var(--wk-ink-2); font-variant-numeric:tabular-nums}
+#yw-hud-settings button:disabled {opacity:.52;cursor:default}
+#yw-hud-settings section button,#yw-hud-settings footer button,#yw-hud-settings [data-bind] {
+  flex:1; min-height:40px; width:100%; padding:8px; font-size:13px; color:var(--wk-acc);
+  background:var(--wk-acc-soft); overflow-wrap:anywhere;
+}
+#yw-hud-settings section button {margin:4px 0 10px}
+#yw-hud-settings [data-bind] {margin-bottom:12px}
+#yw-hud-settings .yh-perm:not(:empty) {margin:0 0 10px}
+#yw-hud-settings .yh-help {margin:14px 4px 6px}
+#yw-hud-settings .yh-note:not(:empty) {padding:9px 20px;color:var(--wk-warn)}
+#yw-hud-settings footer {border-top:1px solid var(--wk-line);padding:12px 16px 16px; flex:none}
+#yw-hud-settings button.yh-primary {
+  flex:1.5; color:var(--wk-btn-ink); background:var(--wk-btn); box-shadow:var(--wk-puff); font-size:14px;
+}
+@media (prefers-reduced-motion:reduce) {
+  #yw-hud.yh-active i svg {animation:none}
+  #yw-hud-settings input[type=checkbox]::after {transition:none}
+}
+#yw-hud-settings details {margin:14px 4px 0;color:var(--wk-ink-2);font-size:13px}
+#yw-hud-settings summary {cursor:pointer;font-weight:600}
+#yw-hud-settings details small {margin-top:6px}
+#yw-hud-settings .yh-pip {margin-top:12px;padding-block:7px 12px}
+.yh-window body {margin:0;background:var(--wk-surface-solid)}
+.yh-window #yw-hud {
+  width:100%!important;max-width:none;position:static;border:0;border-radius:0;box-shadow:none;
+}
+.yh-window #yw-hud .yh-grab {pointer-events:none}
+.yh-window #yw-hud [data-config] {display:none}
+.yh-window #yw-hud .yh-lines {max-height:max(76px,calc(100vh - 100px))}

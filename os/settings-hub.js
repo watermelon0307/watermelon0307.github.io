@@ -26,7 +26,7 @@
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
   var BY_ID = { fluid:'look', frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
-    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion', voicebars: 'companion',
+    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion', voicebars: 'companion', chathud: 'companion', chattools: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
     install: 'device', device: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
@@ -239,7 +239,7 @@
     // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；系統配色那一列放在「外觀」卡片最上面
     // 陪伴與聊天：「誰可以主動找你」（os/Proactive.html），放在「角色之間會私下聊天」前面；副標寫現在選的是哪一種、幾位角色可以主動找你
     var sendRow, sendDv, draftRow, draftDv, recoverRow, recoverDv;
-    var voiceRow, voiceDv, loadVoice;
+    var voiceRow, voiceDv, loadVoice, hudRow, hudDv, toolsRow, toolsDv;
     function makeVoiceRow(template) {
       voiceRow = template.cloneNode(true);
       voiceDv = initDv.cloneNode(false);
@@ -388,6 +388,30 @@
         recoverRow.onclick = W.openRecovery;
       }
       if (!voiceRow) makeVoiceRow(pv);
+      if (!hudRow && window.top.WarmthChatHUD) {
+        hudRow = sendRow.cloneNode(true);
+        hudDv = initDv.cloneNode(false);
+        hudRow.removeAttribute('aria-pressed');
+        hudRow.setAttribute('aria-haspopup','dialog');
+        hudRow.dataset.wos = 'chathud';
+        hudRow.dataset.shKeys = '對話浮窗 对话浮窗 懸浮窗 悬浮窗 AI HUD 工具進度';
+        hudRow.querySelector('.tile').innerHTML = icon('M3 5h18v14H3zM10 10h8v6h-8z');
+        hudRow.querySelector('.rt').textContent = '對話浮窗';
+        hudRow.querySelector('.rs').textContent = '查看 AI 回覆進度與工具步驟';
+        hudRow.onclick = () => { if (W.isCurrentProfile?.() !== false) window.top.WarmthChatHUD.settings(); };
+      }
+      if (!toolsRow && window.top.WarmthToolbox) {
+        toolsRow = sendRow.cloneNode(true);
+        toolsDv = initDv.cloneNode(false);
+        toolsRow.removeAttribute('aria-pressed');
+        toolsRow.setAttribute('aria-haspopup','dialog');
+        toolsRow.dataset.wos = 'chattools';
+        toolsRow.dataset.shKeys = '擴充工具 扩充工具 表情包 貼圖 主動喚醒 想念 世界窗 鷹眼 禁詞 搜尋 視覺 bilibili';
+        toolsRow.querySelector('.tile').innerHTML = icon('M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM17 14v7m-3.5-3.5h7');
+        toolsRow.querySelector('.rt').textContent = '擴充工具';
+        toolsRow.querySelector('.rs').textContent = '角色問候、表情包、世界窗與搜尋';
+        toolsRow.onclick = () => { if (W.isCurrentProfile?.() !== false) window.top.WarmthToolbox.open(); };
+      }
       if (sendRow.nextElementSibling !== sendDv || sendDv.nextElementSibling !== initRow) {
         initRow.before(sendRow, sendDv);
       }
@@ -395,6 +419,8 @@
       if (recoverRow && (recoverRow.nextElementSibling !== recoverDv || recoverDv.nextElementSibling !== draftRow)) draftRow.before(recoverRow, recoverDv);
       const first = recoverRow || draftRow;
       if (voiceRow.nextElementSibling !== voiceDv || voiceDv.nextElementSibling !== first) first.before(voiceRow, voiceDv);
+      if (hudRow && (hudRow.nextElementSibling !== hudDv || hudDv.nextElementSibling !== voiceRow)) voiceRow.before(hudRow,hudDv);
+      if (toolsRow && hudRow && (toolsRow.nextElementSibling !== toolsDv || toolsDv.nextElementSibling !== hudRow)) hudRow.before(toolsRow,toolsDv);
     }
     ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (initRow) initLoad(); if (loadVoice) loadVoice(); }); });
     function adopt() {

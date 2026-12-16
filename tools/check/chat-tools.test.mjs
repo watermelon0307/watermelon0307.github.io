@@ -1,0 +1,61 @@
+// No network and no real user data. Exercise the opt-in checks again at tool execution time.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const source=readFileSync('os/chat-tools.js','utf8');
+const db=new Map(),requests=[];
+let current=true;
+const win={WarmthOS:{},YWIdn:{isCurrent:()=>current},
+  YOWEN_AUTH_CONFIG:{supabaseUrl:'https://public.example.com'}};
+win.top=win;
+const storage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+runInNewContext(source,{window:win,localStorage:storage,URL,document:{baseURI:'https://app.example.com/'},
+  async fetch(url,opt){
+    requests.push([String(url),opt]);
+    if (String(url).endsWith('chat-landscapes.json'))
+      return {ok:true,json:async()=>JSON.parse(readFileSync('os/chat-landscapes.json'))};
+    return {ok:true,json:async()=>String(url).includes('/b23?')?{url:'https://www.bilibili.com/video/BV1xx411c7mD?p=2'}:{title:'影片一'}};
+  }});
+const E=win.WarmthExtras;
+assert.equal(db.size,0);
+assert.equal(requests.length,0);
+const role='a';
+let scheduled=0;
+const schedule=n=>scheduled=n;
+assert.equal(E.nextTool(role,schedule).length,0);
+E.save(role,{mode:'normal',minutes:90});
+assert.equal(E.nextTool(role,schedule).length,0);
+E.save(role,{model:true});
+const [tool]=E.nextTool(role,schedule);
+assert.equal(tool.name,'ai_life_set_next_wake');
+for (const minutes of [0,10,89,92.5,1441,null]) assert.equal((await tool.run({minutes})).isError,true);
+assert.equal(scheduled,0);
+await tool.run({minutes:105});
+assert.equal(scheduled,105);
+E.save(role,{model:false});
+assert.equal((await tool.run({minutes:120})).isError,true);
+assert.equal(scheduled,105);
+assert.equal(E.prefs('b').mode,'off');
+E.save(role,{pulse:true});
+const now=1e12;
+assert.equal(E.probability(role,{lastUserAt:now-86400000,lastProactiveAt:now-60000,unanswered:0},now),0);
+assert.equal(E.probability(role,{lastUserAt:now-86400000,lastProactiveAt:null,unanswered:0},now),.5);
+for (const x of ['http://a.net/','data:abc','https://x:y@example.com','https://[::1]','https://127.0.0.1/','https://a.local']) assert.equal(E.publicURL(x),'');
+assert.equal(E.memes('![A](https://img.example.com/a.gif) [img]https://img.example.com/a.gif[/img]').length,1);
+assert.match(E.guard('记得挡住','mask').revised,/^□□□□$/);
+assert.equal(requests.length,0);
+const places=await E.cameras();
+assert.ok(places.length>2800);
+assert.equal(new Set(places.map(c=>c[4])).size,places.length);
+assert.ok((await E.cameras('倫敦')).length>0);
+assert.equal(requests.length,1);
+assert.equal((await E.bili('https://b23.tv/example')).title,'影片一');
+assert.match(requests.at(-1)[0],/\/bili\?bvid=BV1xx411c7mD&p=2$/);
+assert.ok(requests.every(([,opt])=>opt.credentials==='omit'));
+await assert.rejects(E.reader('bili','search_video',{}),/啟用/);
+current=false;
+assert.throws(()=>E.save(role,{pulse:false}),/身分/);
+assert.equal(E.prefs(role).pulse,false);
+await assert.rejects(E.bili('av12345'),/身分/);
+assert.equal(requests.length,3);
+console.log('✓ Opt-in, revoked permission, timing, deduplication, scenery catalogue, Bilibili routing and identity change');

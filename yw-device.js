@@ -60,7 +60,7 @@
     "nudge.set": "nudge",
     "usage.today": "usage",
     "usage.range": "usage",
-    "overlay.show": "overlay",
+    "overlay.show": "overlay", "overlay.hud": "overlay",
     "inbox.pull": "inbox",
     "inbox.createDevice": "inbox",
   };

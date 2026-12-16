@@ -56,6 +56,25 @@ import org.json.JSONObject;
 public class WarmthDevicePlugin extends Plugin {
 
     private static final Handler main = new Handler(Looper.getMainLooper());
+    private final ChatHud chatHud = new ChatHud(() -> {
+        JSObject event = new JSObject();
+        event.put("action", "hud-close");
+        emit("overlay", event);
+    });
+    private boolean disposed;
+
+    @Override
+    protected void handleOnStart() { chatHud.background(false); }
+
+    @Override
+    protected void handleOnStop() { chatHud.background(true); }
+
+    @Override
+    protected void handleOnDestroy() {
+        disposed = true;
+        chatHud.clear();
+        super.handleOnDestroy();
+    }
 
     @Override
     public void load() {
@@ -626,6 +645,30 @@ public class WarmthDevicePlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Display-only snapshots from the active AI turn, independent of the character bubble. */
+    @PluginMethod
+    public void chatHudShow(PluginCall call) {
+        main.post(() -> {
+            if (disposed || !Overlay.allowed(getContext())) {
+                chatHud.clear();
+                call.reject("需要懸浮窗權限", "NEED_SETUP");
+                return;
+            }
+            int ttl = Boolean.TRUE.equals(call.getBoolean("active", false))
+                    ? 600000 : Math.min(5000, call.getInt("ttl", 5000));
+            boolean ok = chatHud.update(getContext(), call.getString("title", ""),
+                    call.getString("status", ""), call.getString("text", ""),
+                    call.getInt("width", 280), call.getInt("font", 12), ttl);
+            if (ok) call.resolve();
+            else call.reject("暫時無法顯示對話浮窗", "UNAVAILABLE");
+        });
+    }
+
+    @PluginMethod
+    public void chatHudHide(PluginCall call) {
+        main.post(() -> { chatHud.clear(); call.resolve(); });
+    }
+
     @PluginMethod
     public void overlayHide(PluginCall call) {
         Overlay.post(getContext(), Overlay::hide);
@@ -636,6 +679,16 @@ public class WarmthDevicePlugin extends Plugin {
     public void overlayStatus(PluginCall call) {
         JSObject r = new JSObject();
         r.put("showing", Overlay.showing());
+        boolean supported = false;
+        try {
+            Context c = getContext();
+            String[] permissions = c.getPackageManager().getPackageInfo(c.getPackageName(),
+                    PackageManager.GET_PERMISSIONS).requestedPermissions;
+            if (permissions != null) for (String p : permissions) {
+                if (Manifest.permission.SYSTEM_ALERT_WINDOW.equals(p)) supported = true;
+            }
+        } catch (PackageManager.NameNotFoundException ignored) { }
+        r.put("chatHud", supported);
         r.put("permission", Overlay.allowed(getContext()) ? "granted" : "denied");
         call.resolve(r);
     }

@@ -293,6 +293,26 @@
       // 讀圖片文字併進「照片」（傳照片那頁可以選「讀出圖片文字」）；紅包封面併進「紅包」（發紅包那頁的「封面設定」）——她 12/12
       // 一起看影片、請 TA 唱歌：快捷鈕拿掉之後放在加號面板
       var c0 = chOf(who);
+      if (W.live && window.top.WarmthChatHUD && convOf(who)) {
+        out.push(tool('對話浮窗','M3 5h18v14H3zM10 10h8v6h-8z','rgba(106,183,226,.19)','#8CC9FA',function () {
+          const c = convOf(who);
+          if (!c || W.isCurrentProfile?.() === false) return;
+          inst.setState({sheet:''});
+          window.top.WarmthChatHUD.settings({id:c.id, title:c.title || c0?.name});
+        }));
+      }
+      if (W.live && c0 && window.top.WarmthToolbox && convOf(who)) {
+        out.push(tool('擴充工具','M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM17 14v7m-3.5-3.5h7','rgba(106,183,226,.19)','#8CC9FA',function () {
+          const conv=convOf(who);
+          if (!conv || W.isCurrentProfile?.()===false) return;
+          inst.setState({sheet:''});
+          window.top.WarmthToolbox.open({role:c0.id,id:conv.id,title:c0.name,
+            preview:function (file,mode) {
+              if (inst.state.who!==who || W.isCurrentProfile?.()===false || !document.body.isConnected) return;
+              picSheet(who,mode,null,file);
+            }});
+        }));
+      }
       if (W.live && c0) out.push(
         tool('一起看影片', 'M4 6h16v10.5H4zM10 9l4.5 2.25L10 13.5zM8 20h8', 'linear-gradient(135deg, rgba(255,140,120,.28), rgba(180,120,255,.24))', '#FFC9B8', function () { inst.setState({ sheet: '' }); try { sessionStorage.setItem('warmth.watch.char', c0.id); } catch (er) { /* 略過 */ } W.go('Watch.html'); }),
         tool('請 TA 唱歌', 'M12 4a2.8 2.8 0 0 1 2.8 2.8v4.4a2.8 2.8 0 0 1-5.6 0V6.8A2.8 2.8 0 0 1 12 4zM6.5 11a5.5 5.5 0 0 0 11 0M12 16.5V20', 'rgba(255,196,110,.18)', '#FFD58A', function () { inst.setState({ sheet: '' }); singFor(who); }));

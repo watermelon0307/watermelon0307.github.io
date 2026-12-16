@@ -21393,6 +21393,7 @@ class QdA {
       s.push({ role: "assistant", content: c.content });
       const f = [];
       for (const m of d) {
+        i?.onToolStart?.(m.name, d.indexOf(m), d.length);
         const p = m.input ?? {}, y = await eJ(A.tools ?? [], m.name, p);
         i?.onTool?.(m.name, p, y), f.push({ type: "tool_result", tool_use_id: m.id, content: y.content.slice(0, 8e3), is_error: y.isError || void 0 });
       }
@@ -22318,6 +22319,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
           P = JSON.parse(O.args || "{}");
         } catch {
         }
+        n?.onToolStart?.(O.name, Y.indexOf(O), Y.length);
         const z = await eJ(A.tools ?? [], O.name, P);
         n?.onTool?.(O.name, P, z), a.push({ role: "tool", tool_call_id: O.id, content: z.content.slice(0, 8e3) });
       }
@@ -22446,6 +22448,7 @@ class wdA {
   }
   async simulateTools(A, t) {
     const i = A.mock?.lastUser ?? "", n = A.tools ?? [], s = (I) => n.some((C) => C.name === I), a = async (I, C) => {
+      t?.onToolStart?.(I);
       const B = await eJ(n, I, C);
       return t?.onTool?.(I, C, B), B;
     }, r = [];
@@ -31636,13 +31639,31 @@ function ip(e, A) {
   return !t || hg(t.kind) || t.data.proactiveOff || ywRelOff(e, t, "proactive") || ywInitOff(e, t) ? 0 : SpA(t.data.personality.clingy, t.data.activeness);
 }
 const S1 = { multiplier: (e, A) => 1 };
-function ur(e, A, t) {
+function ur(e, A, t, explicitMinutes) {
   f7(e, "proactive", A);
   const i = ip(e, A);
   if (i <= 0) return null;
   const n = e.data.tuning.proactive, s = HC(e, A), a = S1.multiplier(e, A), r = mpA(i, s.unanswered, n, e.rand) * (Number.isFinite(a) && a > 0 ? a : 1), g = zE(e);
-  let I = new Date(e.now().getTime() + r * 6e4);
+  const delay = explicitMinutes ?? globalThis.WarmthExtras?.delay(A,r,e.rand) ?? r;
+  let I = new Date(e.now().getTime() + delay * 6e4);
   return t && I.getTime() < t && (I = new Date(t + e.rand() * n.morningGreetingSpreadMin * 6e4)), I = ppA(I, g.start, g.end, n.morningGreetingSpreadMin, e.rand), $t(e, "proactive", I.getTime(), {}, A), I.getTime();
+}
+function ywWakeSettings(e,c,patch) {
+  const id=c.req.param("id"), ext=globalThis.WarmthExtras;
+  if (!ext?.current()) return c.json({error:"目前身分無法使用"},403);
+  const ch=zA(e.db,id);
+  if (!ch || hg(ch.kind) || ch.data?.sandbox) return c.json({error:"找不到角色"},404);
+  const can=ip(e,id)>0;
+  if (patch!==undefined) {
+    const previous=ext.prefs(id);
+    if (!can && ((patch?.mode && patch.mode!=="off") || patch?.pulse)) return c.json({error:"請先檢查「誰可以主動找你」和角色權限"},403);
+    const cfg=ext.save(id,patch);
+    if (cfg.mode!=="off" || previous.mode!=="off") ur(e,id);
+  }
+  const due=e.db.get("SELECT run_at FROM jobs WHERE character_id=? AND type='proactive' AND status='pending' ORDER BY run_at LIMIT 1",id);
+  const s=HC(e,id);
+  return c.json({prefs:ext.prefs(id),can,due:due?.run_at||null,last:s.lastUserAt||null,
+    chance:can?Math.round(100*ext.probability(id,s,e.now().getTime())):0});
 }
 function M1(e) {
   if (ywInitMode(e)==="none") return;
@@ -31788,9 +31809,13 @@ async function zeA(e, A, t = "") {
   await RS(e, A);
   const I = (await PeA(e, A, s)).filter((f) => ZF({ ...r, topic: f.kind, seed: f.seed }, n).ok), C = ypA(I, { ...n.topicWeights, pet: e.data.tuning.pet.remind.topicWeight }, e.rand);
   if (!C) return ur(e, A), false;
-  const B = t ? { ...C, seed: `${C.seed}${t}` } : C, c = ip(e, A);
+  // Optional greeting replaces a scheduled topic. All quiet-hour, relationship and quota checks still apply.
+  const chance=globalThis.WarmthExtras?.probability(A,s,a.getTime()) || 0;
+  const greet=!t && C.kind!=="pet" && chance>0 && e.rand()<globalThis.WarmthExtras.probability(A,s,a.getTime(),e.rand());
+  const B = greet ? {kind:C.kind,seed:"用一句短短的問候分享一件日常小事，不要提對方離開多久，不查勤、不催促回覆。"} :
+    t ? { ...C, seed: `${C.seed}${t}` } : C, c = ip(e, A);
   let E, d = false;
-  if (C.kind === "pet" ? E = await tSA(e, A) : wpA(c, a, s.lastCallAt, n, e.rand) && ba(e, A, "call") && !i.data.proactiveCallOff ? (await Kf(e, A, { reason: iSA, kind: "proactive", seed: B.seed, ...B.ref ? { topic: { kind: B.kind, ref: B.ref } } : {} }), _S(e, A, B.kind, B.seed, { seed: B.seed, call: true }), d = true, E = "sent") : E = (await N1(e, A, B.kind, B.seed)).outcome, E === "sent" && B.kind === "milestone" && xtA(e, A), E === "sent" && B.ref && !d && B.kind !== "pet" && dAA(e, A, B.kind, B.ref), E !== "skipped") {
+  if (C.kind === "pet" ? E = await tSA(e, A) : !greet && wpA(c, a, s.lastCallAt, n, e.rand) && ba(e, A, "call") && !i.data.proactiveCallOff ? (await Kf(e, A, { reason: iSA, kind: "proactive", seed: B.seed, ...B.ref ? { topic: { kind: B.kind, ref: B.ref } } : {} }), _S(e, A, B.kind, B.seed, { seed: B.seed, call: true }), d = true, E = "sent") : E = (await N1(e, A, B.kind, B.seed)).outcome, E === "sent" && B.kind === "milestone" && xtA(e, A), E === "sent" && B.ref && !d && B.kind !== "pet" && dAA(e, A, B.kind, B.ref), E !== "skipped") {
     const f = HC(e, A);
     f.unanswered += 1, f.lastProactiveAt = a.getTime(), d && (f.lastCallAt = a.getTime()), b1(e, A, f);
   }
@@ -36815,7 +36840,9 @@ async function iRA(e) {
 `);
 }
 async function nRA(e, A, t) {
-  return A.data.toolsOff ? [] : [...t && t.type === "direct" && ywOptOn(t, "web") && globalThis.YWWebSearch ? [{ name: "web_search", description: "上網搜尋。對方問到新聞、最近發生的事、你不確定的事實、價格、上映或營業時間時用；閒聊不要用。回覆裡用到第幾條結果，就在那則訊息最後加 [[ref n=編號]]。", schema: { type: "object", properties: { query: { type: "string", description: "要搜尋的關鍵字（簡短，例如：台北 今天 天氣、某部電影 上映日期）" } }, required: ["query"] }, run: async (n) => ywWebSearch(String(n.query ?? "")) }] : [], ...[{ name: "get_weather", description: "查某個城市現在與未來三天的天氣。對方提到出門、下雨、穿什麼、冷不冷時可以用。", schema: { type: "object", properties: { city: { type: "string", description: "城市名稱，例如 台北、上海、東京" } }, required: ["city"] }, run: async (n) => {
+  const wakeTools = !A.data.toolsOff && t?.type==="direct" && t.members?.[0]===A.id && globalThis.WarmthExtras?.prefs(A.id).model && ip(e,A.id)>0
+    ? globalThis.WarmthExtras.nextTool(A.id,minutes=>ur(e,A.id,null,minutes)) : [];
+  return A.data.toolsOff ? [] : [...wakeTools,...t && t.type === "direct" && ywOptOn(t, "web") && globalThis.YWWebSearch ? [{ name: "web_search", description: "上網搜尋。對方問到新聞、最近發生的事、你不確定的事實、價格、上映或營業時間時用；閒聊不要用。回覆裡用到第幾條結果，就在那則訊息最後加 [[ref n=編號]]。", schema: { type: "object", properties: { query: { type: "string", description: "要搜尋的關鍵字（簡短，例如：台北 今天 天氣、某部電影 上映日期）" } }, required: ["query"] }, run: async (n) => ywWebSearch(String(n.query ?? "")) }] : [], ...[{ name: "get_weather", description: "查某個城市現在與未來三天的天氣。對方提到出門、下雨、穿什麼、冷不冷時可以用。", schema: { type: "object", properties: { city: { type: "string", description: "城市名稱，例如 台北、上海、東京" } }, required: ["city"] }, run: async (n) => {
     const s = String(n.city ?? "台北");
     try {
       return { content: await iRA(s), chip: `查了${s}的天氣` };
@@ -37223,9 +37250,18 @@ async function Ul(e, A) {
   const B = A.allowActions ?? t.type === "direct", c = t.type === "direct", E = ywStyleWrap(e, i, t, r, g, i.data?.speech?.callUser || a, A.crisis, Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: c ? yS(e, i.id) : [], stageLines: c ? ywTone.add([...QY(e, i), ...ywCplLines(e, i)], i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose", pmKeep: c ? ywPMKeep(e, i.id) : [] })), f = e.llm.get({ characterId: i.id }),
     replyPlan = ywReplyPlan(f,t.settings,n,A.ywVisit || A.crisis || t.type === "group"),
     d = ywSealCut(t, ta(e.db, t.id, A.historyBefore ?? null, replyPlan.history)), m = $iA(d, i.id, /* @__PURE__ */ new Map([[i.id, i.name]]), a, false, f.vision ? (hA) => atA(e, hA) : void 0, 3, e.now().getTime());
+  const ywGeneration = Ze("gen_");
+  // Local display only. Do not pass model inputs, private thoughts or tool arguments.
+  const ywHud = !A.ywVisit && !A.crisis && globalThis.WarmthChatHUD ?
+    globalThis.WarmthChatHUD.begin({ id:t.id, type:t.type, title:t.title || i.name,
+      generation:ywGeneration, model:f.model || f.name, user:d.at(-1)?.sender==="user" ? d.at(-1) : null }) : null;
+  let ywHudFailed = false;
   const ywWh = c && !A.ywVisit && !A.crisis ? ywWhisperNote(d) : "";
-  if (c && r === "chat" && !A.crisis && !A.ywVisit && t.settings?.compactHistory === true)
+  if (c && r === "chat" && !A.crisis && !A.ywVisit && t.settings?.compactHistory === true) {
+    ywHud?.update("summarizing");
     m.splice(0, m.length, ...ywCompactHistory(m));
+    ywHud?.update("processing");
+  }
   A.directorNote && m.push({ role: "user", content: `${Eq}${A.directorNote}` }), (!m.length || m[m.length - 1].role !== "user") && m.push({ role: "user", content: `${Eq}自然地接著聊。` });
   const ywSt = c && r === "chat" ? ywPMStyle(e, i) : null, ywAn = ywSt && d.length >= 6 ? ywPMAnchor(e, i, { stageLines: QY(e, i), crisis: A.crisis, callUser: a }) : "";
   // World Studio uses unprivileged messages only. Keep state per conversation and speaker.
@@ -37299,7 +37335,6 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
   }
   const q = z ? rRA(d) : [], H = Y.quote && QhA(q.length, O, e.rand) ? q.map((hA) => ({ id: hA.id, text: enA(hA) })) : null, W = false /* 角色不再故意打錯字（使用者要求） */, _ = { nl: ywNL.code(i), nlMode: r, kind: "chat", name: i.name, catchphrases: i.data.speech.catchphrases, emojis: i.data.speech.emojis, callUser: i.data.speech.callUser || s.nickname, lastUser: A.directorNote ? "" : R, extra: { notes: A.systemNotes ?? [], activity, innerVoice: P && Y.innerVoice, crisis: !!A.crisis }, ...A.mock };
   // 串門的每一句不亮「輸入中」：聊天室裡由串門區塊和「叫停」藥丸表示（也就不會出現「停止回覆」）
-  const ywGeneration = Ze("gen_");
   A.ywVisit || e.bus.publish({ type: "typing", conversationId: t.id, sender: i.id, generation: ywGeneration, on: true });
   const nA = [];
   let rA = "", CA = null;
@@ -37380,21 +37415,26 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
       // 服務商不支援工具：先查一次把結果放進這一輪（auto 沒查到就當沒這回事）；支援工具：提醒模型先用 web_search
       const ywNS = c && !A.crisis && !A.ywVisit && ywOptOn(t, "web") ? ywNeedSearch(R) : null;
       if (ywNS && !b?.length) try {
+        ywHud?.start("web_search");
         const ywQ = ywNS === "ask" ? ywSearchQuery(R) : ywAutoQuery(R), ywSr = await ywWebSearch(ywQ);
+        ywHud?.result("web_search",ywSr.isError);
         if (ywNS === "ask" || !ywSr.isError && ywSr.search && ywSr.search.items.length) {
           mA.pushChip("tool", ywSr.chip, { tool: "web_search", ok: !ywSr.isError, search: { ...ywSr.search, auto: ywNS === "auto" } });
           ywSr.isError || m.push({ role: "user", content: `${Eq}${ywSr.content}` });
         }
       } catch (ywE) {
+        ywHud?.result("web_search",true);
         console.warn("[search]", ywE && ywE.message);
       }
       else if (ywNS === "auto" && b?.some((ywX) => ywX.name === "web_search")) m.push({ role: "user", content: `${Eq}對方這句在問需要查證的事（新聞、日期、價格、人物…），先用 web_search 查一下再回，不要憑印象回答；查不到就老實說。` });
       ywWh && m.push({ role: "user", content: ywWh });
-      const V = { onTool: (vA, Ae, Fe) => {
+      const V = { onToolStart:ywHud?.start, onTool: (vA, Ae, Fe) => {
+        ywHud?.result(vA,Fe.isError);
         ywTool = true, IA.trim() && (IA.split(`
 `).forEach((ywL) => mA.push(ywL)), IA = ""), mA.pushChip("tool", Fe.chip ?? vA, { tool: vA, ok: !Fe.isError, ...Fe.search ? { search: Fe.search } : {} }), Fe.chip && Wi(e, i.id, "tool", Fe.chip);
-      }, onThinking: (vA, Ae) => mA.ywThink({ thinking: vA.slice(0, 4e3), ms: Ae }), onUsage: ywOnUse };
+      }, onThinking: (vA, Ae) => { ywHud?.update("processing"); mA.ywThink({ thinking: vA.slice(0, 4e3), ms: Ae }); }, onUsage: ywOnUse };
       const ywOnTxt = (vA) => {
+        if (vA) ywHud?.receive();
         IA += vA;
         let Ae;
         for (; !ywHold && (Ae = ywVfxCut(IA, (ywX) => IA = ywX)) >= 0; ) mA.push(IA.slice(0, Ae)), IA = IA.slice(Ae + 1);
@@ -37405,6 +37445,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
       V.onFinish = (vA) => {
         ywFin = vA;
       };
+      ywHud?.update("connecting");
       rA = await f.stream({ system: E, context: x, messages: m, maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, tools: b, deepThinking: i.data.deepThinking, ywWid, ywLen:replyPlan.id, ywConversation: t.id }, ywJoinFeed ? ywJoinFeed.push : ywOnTxt, V);
       commitWorld?.();
       ywJoinFeed && ywJoinFeed.end();
@@ -37459,11 +37500,13 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
     } else {
       const mA = (cA, aA, dA) => {
         nA.push(Et(e, { conversationId: t.id, sender: i.id, kind: cA, content: aA, meta: dA, turnId: I, variant: C }));
-      }, IA = { onTool: (cA, aA, dA) => {
+      }, IA = { onToolStart:ywHud?.start, onTool: (cA, aA, dA) => {
+        ywHud?.result(cA,dA.isError);
         mA("tool", dA.chip ?? cA, { tool: cA, ok: !dA.isError }), dA.chip && Wi(e, i.id, "tool", dA.chip);
-      }, onThinking: (cA, aA) => mA("thinking", aA >= 1500 ? `想了 ${Math.round(aA / 1e3)} 秒` : "想了一下", { thinking: cA.slice(0, 4e3), ms: aA }), onUsage: ywOnUse };
+      }, onThinking: (cA, aA) => { ywHud?.update("processing"); mA("thinking", aA >= 1500 ? `想了 ${Math.round(aA / 1e3)} 秒` : "想了一下", { thinking: cA.slice(0, 4e3), ms: aA }); }, onUsage: ywOnUse };
       let checkpoint = 0, seq = 0, previous = "";
       const hA = ywProse = ywTextBuffer((state, at) => {
+        ywHud?.receive();
         const text = proseText(state.acc,false);
         if (!text || text === previous) return;
         previous = text;
@@ -37487,6 +37530,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
         ywFin = cA;
       };
       ywWh && m.push({ role: "user", content: ywWh });
+      ywHud?.update("connecting");
       rA = await f.stream({ system: E, context: x, messages: m, maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, tools: b, deepThinking: i.data.deepThinking, ywWid, ywLen:replyPlan.id, ywConversation: t.id }, ywOnAcc, IA);
       for (let ywK = 0; ywK < ywContMax && ywFin?.truncated && String(rA ?? "").trim(); ywK++) {
         console.warn(`[chat] 回覆沒寫完（${ywFin.reason === "dropped" ? "串流斷了" : "長度上限"}），接著寫完（第 ${ywK + 1} 次）`);
@@ -37511,6 +37555,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
       ywCut && hA.msg && nA.push(ywCutCard(e, t, i, I, C, ywCut));
     }
   } catch (hA) {
+    ywHudFailed = true;
     // 連線斷開或取消時禁止舊計時器覆寫最後一段。
     try { ywProse?.close(); } catch (cause) { console.warn("[chat] stream", cause?.name); }
     // 串門：已經說出來的留著，錯誤交給串門自己收尾（只留一行簡短的說明，不放重試卡）
@@ -37544,6 +37589,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
     const IA = Et(e, { conversationId: t.id, sender: mA ? i.id : "system", kind: mA ? "text" : "system", content: mA ? ywNL.alt(i, "……這個我不太想聊，換個話題好不好", "refuse") : `（${i.name} ${ywPart ? "的回覆沒有說完" : "的訊息沒送出"}：${ywE.title}）`, turnId: I, variant: C, meta: ywEM });
     nA.push(IA);
   } finally {
+    ywHud?.update(ywHudFailed ? "error" : "completed");
     A.ywVisit || e.bus.publish({ type: "typing", conversationId: t.id, sender: i.id, generation: ywGeneration, on: false });
   }
   ywUse && !A.ywVisit && ywUseSave(e, nA, i.id, ywUse, f);
@@ -42597,6 +42643,8 @@ async function ywSearchMessages(e, conversation, req) {
   if (!needle && !day && !filter) return [];
   const where = ["m.conversation_id=?", "m.deleted_at IS NULL", "(m.turn_id IS NULL OR m.variant=t.active_variant)",
     "NOT COALESCE(json_extract(m.meta,'$.recalled'),0)"];
+  const visibleOnly = req.query("visibleOnly")==="1";
+  if (visibleOnly) where.push("NOT COALESCE(json_extract(m.meta,'$.hidden'),0)");
   const bindings = [conversation];
   where.push(filter || (day ? "m.kind IN ('text','voice','image')" : "m.kind IN ('text','voice')"));
   if (day) {
@@ -42632,7 +42680,7 @@ async function ywSearchMessages(e, conversation, req) {
   return rows.map(ea).map(m => {
     if (!names.has(m.sender)) names.set(m.sender,osA(e,m.sender));
     const text = filter || day ? ywQText(m) : m.content;
-    return { id:m.id, sender:m.sender, senderName:names.get(m.sender), kind:m.kind,
+    return { id:m.id, ...(visibleOnly ? {conversationId:m.conversationId} : {}), sender:m.sender, senderName:names.get(m.sender), kind:m.kind,
       text:text+(m.meta.sub ? `（${m.meta.sub}）` : ""), createdAt:m.createdAt };
   });
 }
@@ -45852,7 +45900,9 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/characters/:id/visit-now", async (c) => {
     const r = await ywVisitGo(A, c.req.param("id"), "manual");
     return c.json(r, r.error ? r.busy ? 409 : 400 : 200);
-  }), i.get("/api/proactive", (c) => c.json(ywInitView(A))), i.put("/api/proactive", async (c) => {
+  }), i.get("/api/characters/:id/wake", c=>ywWakeSettings(A,c)),
+  i.put("/api/characters/:id/wake", async c=>ywWakeSettings(A,c,await c.req.json())),
+  i.get("/api/proactive", (c) => c.json(ywInitView(A))), i.put("/api/proactive", async (c) => {
     // 誰可以主動找你（os/Proactive.html）：{ mode?, aiChats?, chars?: [{ id, allow?, cap?（0–12，null＝預設）, callOff? }] }
     const E = await c.req.json().catch(() => null) ?? {};
     if (E.mode !== void 0) A.db.setSetting("yw:initMode", ["all", "chatted", "none"].includes(E.mode) ? E.mode : "all");
