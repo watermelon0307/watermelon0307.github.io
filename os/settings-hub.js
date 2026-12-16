@@ -26,7 +26,7 @@
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
   var BY_ID = { fluid:'look', frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
-    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion',
+    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion', voicebars: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
     install: 'device', device: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
@@ -239,6 +239,61 @@
     // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；系統配色那一列放在「外觀」卡片最上面
     // 陪伴與聊天：「誰可以主動找你」（os/Proactive.html），放在「角色之間會私下聊天」前面；副標寫現在選的是哪一種、幾位角色可以主動找你
     var sendRow, sendDv, draftRow, draftDv, recoverRow, recoverDv;
+    var voiceRow, voiceDv, loadVoice;
+    function makeVoiceRow(template) {
+      voiceRow = template.cloneNode(true);
+      voiceDv = initDv.cloneNode(false);
+      voiceRow.dataset.wos = 'voicebars';
+      voiceRow.dataset.shKeys = '語音條 语音条 語音訊息 语音消息 文字回覆 文字回复 禁止 角色 voice';
+      voiceRow.querySelector('.tile').innerHTML = icon('M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4');
+      const title = voiceRow.querySelector('.rt'), hint = voiceRow.querySelector('.rs');
+      const toggle = voiceRow.querySelector('[role="switch"]');
+      title.id = 'sh-voice-title';
+      title.textContent = '允許角色發語音條';
+      hint.id = 'sh-voice-hint';
+      hint.setAttribute('aria-live','polite');
+      toggle.type = 'button';
+      toggle.removeAttribute('aria-label');
+      toggle.setAttribute('aria-labelledby',title.id);
+      toggle.setAttribute('aria-describedby',hint.id);
+      let enabled = null, busy = false;
+      const paint = () => {
+        toggle.setAttribute('aria-checked',String(enabled === true));
+        toggle.style.background = enabled ? 'var(--wk-acc-fill)' : 'var(--wk-well)';
+        toggle.firstElementChild.style.transform = 'translateX(' + (enabled ? 20 : 0) + 'px)';
+        toggle.firstElementChild.style.transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'transform 160ms ease-out';
+        hint.textContent = enabled ? '已開啟 · 可在個別聊天設定中禁止' : '已關閉 · 私聊和群聊改用文字回覆，舊語音和通話不受影響';
+      };
+      loadVoice = async (save=false) => {
+        if (busy || W.isCurrentProfile?.() === false) return;
+        const owner = W.draftOwner();
+        const current = () => owner === W.draftOwner() && W.isCurrentProfile?.() !== false;
+        busy = true;
+        toggle.disabled = true;
+        toggle.setAttribute('aria-busy','true');
+        if (enabled === null) toggle.style.opacity = '.45';
+        hint.textContent = save ? '正在儲存…' : '正在讀取…';
+        try {
+          const opts = save ? {method:'PUT',body:{enabled:!enabled,previous:enabled}} : {};
+          const data = await W.api('/api/settings/voice-messages',opts);
+          if (!current()) return;
+          if (typeof data?.enabled !== 'boolean' || (save && data.enabled === enabled)) throw Error();
+          enabled = data.enabled;
+          paint();
+        } catch (error) {
+          if (!current()) return;
+          enabled = null;
+          hint.textContent = (error.status === 409 ? '設定已變更' : '無法確認設定') + '，請點一下重新讀取';
+        } finally {
+          busy = false;
+          toggle.removeAttribute('aria-busy');
+          toggle.style.opacity = enabled === null ? '.45' : '';
+          toggle.disabled = !current();
+        }
+      };
+      voiceRow.onclick = () => loadVoice(enabled !== null);
+      loadVoice();
+    }
     var initRow = null, initDv = null, initSub = '';
     var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要' };
     function initPaint() {
@@ -332,13 +387,16 @@
         recoverRow.querySelector('.rs').textContent = '比對草稿，查看書籤與匯入進度';
         recoverRow.onclick = W.openRecovery;
       }
+      if (!voiceRow) makeVoiceRow(pv);
       if (sendRow.nextElementSibling !== sendDv || sendDv.nextElementSibling !== initRow) {
         initRow.before(sendRow, sendDv);
       }
       if (draftRow.nextElementSibling !== draftDv || draftDv.nextElementSibling !== sendRow) sendRow.before(draftRow, draftDv);
       if (recoverRow && (recoverRow.nextElementSibling !== recoverDv || recoverDv.nextElementSibling !== draftRow)) draftRow.before(recoverRow, recoverDv);
+      const first = recoverRow || draftRow;
+      if (voiceRow.nextElementSibling !== voiceDv || voiceDv.nextElementSibling !== first) first.before(voiceRow, voiceDv);
     }
-    ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (initRow) initLoad(); }); });
+    ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (initRow) initLoad(); if (loadVoice) loadVoice(); }); });
     function adopt() {
       betaRowPut(); footPut(); initRowPut();
       var dress = sc.querySelector('#stdress'), motion = sc.querySelector('#stmotion');

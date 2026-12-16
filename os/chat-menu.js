@@ -850,6 +850,7 @@
         var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, callUser: d.speech?.callUser || '', compact: st.compactHistory === true ? 'on' : 'off', prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh', subs: subsHidden(ch) ? 'off' : 'on', fit: d.speech && d.speech.fit === 'strict' ? 'strict' : 'std',
           // 連發、思路、選項卡、聯網搜索（chat-live.js；12/11）：存在對話的 settings，沒設定＝開／自動
           burst: st.burst === 'manual' || st.burst === 'off' ? st.burst : 'auto', think: st.think === false ? 'off' : 'on', memShow: st.memShow === false ? 'off' : 'on', choices: st.choices === false ? 'off' : 'on', web: st.web === false ? 'off' : 'on',
+          voiceMessages: st.voiceMessages === false ? 'off' : 'inherit',
           os: st.os === false ? 'off' : 'on', quiet: st.quiet === true ? 'on' : 'off' };   // 內心獨白、靜默模式（chat-tidy.js；12/13）
         const original = {...draft};
         var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
@@ -873,7 +874,9 @@
             (draft.think !== 'off' ? '<div class="xm-sec">想起的記憶<em>' + (draft.memShow === 'off' ? 'TA 照樣記得、照樣會想，只是回覆上方不寫「想起了一段記憶」' : '回覆上方會寫「想起了幾段記憶」，點開看是哪幾段') + '</em></div>' + chips('memShow', [['on', '顯示'], ['off', '不顯示']], draft.memShow) : '') +
             '<div class="xm-sec">內心獨白<em>TA 沒說出口的那一句，折在泡泡下方，點一下才看得到</em></div>' + chips('os', [['on', '顯示'], ['off', '不要']], draft.os) +
             '<div class="xm-sec">靜默模式<em>' + (draft.quiet === 'on' ? '開著：接下來說的話都不會整理進長期記憶' : '想聊點不想被記住的事時打開') + '</em></div>' + chips('quiet', [['off', '關'], ['on', '開，先不要記']], draft.quiet) +
-            (inst.__voiceSkin ? '<div class="xm-sec">語音條<em>語音訊息那一條的樣子：皮膚、角色色系，或自己調</em></div><div class="xm-chips"><button type="button" class="xm-chip" data-xm="vskin">' + esc(inst.__voiceSkinName ? inst.__voiceSkinName(who) : '選樣式') + ' ›</button></div>' : '') +
+            '<div class="xm-sec">角色發語音條<em>禁止後，TA 的語音回覆會改用文字。總開關在「設定 → 陪伴與聊天」。</em></div>' +
+            chips('voiceMessages', [['inherit','跟隨總開關'], ['off','禁止']], draft.voiceMessages) +
+            (inst.__voiceSkin ? '<div class="xm-sec">語音條樣式<em>語音訊息那一條的樣子：皮膚、角色色系，或自己調</em></div><div class="xm-chips"><button type="button" class="xm-chip" data-xm="vskin">' + esc(inst.__voiceSkinName ? inst.__voiceSkinName(who) : '選樣式') + ' ›</button></div>' : '') +
             '<div class="xm-sec">選項卡<em>TA 有時會出題讓你選</em></div>' + chips('choices', [['on', '開'], ['off', '關']], draft.choices) +
             '<div class="xm-sec">聯網搜索<em>' + (draft.web === 'on' ? '問到新聞、事實時 TA 會上網查，卡片寫清楚引用了哪條' : 'TA 不會上網查資料') + '</em></div>' + chips('web', [['on', '開'], ['off', '關']], draft.web) +
             '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', proItems(), draft.pro) +
@@ -936,7 +939,7 @@
           if ((draft.fit === 'strict') !== (d.speech && d.speech.fit === 'strict')) cdata.speech = Object.assign({}, d.speech || {}, { fit: draft.fit === 'strict' ? 'strict' : undefined });
           if (draft.callUser.trim() !== (d.speech?.callUser || ''))
             cdata.speech = Object.assign({},d.speech,cdata.speech,{callUser:draft.callUser.trim()});
-          var settings = { mode: draft.mode, contextSize: draft.ctx, compactHistory: draft.compact === 'on', burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet === 'on' };
+          var settings = { mode: draft.mode, voiceMessages: draft.voiceMessages !== 'off', contextSize: draft.ctx, compactHistory: draft.compact === 'on', burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet === 'on' };
           if (el.getAttribute('aria-busy')==='true') return;
           for (const key of Object.keys(settings)) {
             const input = ({contextSize:'ctx',compactHistory:'compact'})[key] || key;

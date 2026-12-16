@@ -24722,6 +24722,14 @@ function p3(e, includeLast=false) {
     new Map(e.all("SELECT id,name FROM characters").map(ch=>[ch.id,ch.name])) : null;
   return rows.map(row=>oJ(e,row,names,includeLast));
 }
+// 角色語音條和自動播放、語音輸入、通話分開。舊存檔沒有開關時沿用原行為。
+// 串流期間可以切換設定，因此不能沿用生成開始時的對話快照。
+function ywCanSendVoice(db, id) {
+  if (db.getSetting("yw:voiceMessages", true) === false) return false;
+  if (!id) return true;
+  const row = db.get("SELECT CASE WHEN json_valid(settings) THEN json_type(settings,'$.voiceMessages') END AS voice FROM conversations WHERE id=?", id);
+  return !!row && row.voice !== "false";
+}
 // ───────── 一起聽（os/Music.dc.html 的房間）：房間裡的對話用角色自己的模型、聽完的事帶回聊天 ─────────
 // settings.listenNow＝正在一起聽的歌（房間開著時每換一首更新）；settings.lastListen＝最近一次一起聽的紀錄（12 小時內放進聊天的提示）
 function ywConvSet(e, id, patch) {
@@ -37397,7 +37405,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
       const ywRA = c && t.settings?.replyVoice && e.now().getTime() < (Number(t.settings.replyVoice.until) || 0) ? t.settings.replyVoice : null, ywRV = !!(ywRA && ywRA.on !== false);
       // 回覆裡有唱的段落〔唱〕…〔/唱〕：那一則一定變成語音訊息（要聽得到 TA 唱；她選了「打字」就不變）
       const ywVF = globalThis.YWVfx, ywSg = !ywRA && !A.crisis && !A.ywVisit && ywVF ? te.filter((vA) => ywVF.hasSing(vA.content)) : [];
-      if (te.length && (ywRV || ywSg.length || !ywRA && e.rand() < n.voiceMessageChance) && !A.crisis && !A.ywVisit) {
+      if (te.length && (ywRV || ywSg.length || !ywRA && e.rand() < n.voiceMessageChance) && !A.crisis && !A.ywVisit && ywCanSendVoice(e.db,t.id)) {
         for (const vA of ywRV ? te : ywSg.length ? ywSg : [te.reduce((VA, DA) => DA.content.length > VA.content.length ? DA : VA)]) {
           const Ae = { ...vA.meta, durationSec: ywVF && ywVF.has(vA.content) ? ywVF.secs(vA.content) : Math.max(2, Math.round([...vA.content].length / 4)), ...ywRV ? { asked: true } : {}, ...ywSg.includes(vA) ? { sing: true } : {} };
           e.db.run("UPDATE messages SET kind = 'voice', meta = ? WHERE id = ?", JSON.stringify(Ae), vA.id);
@@ -45088,7 +45096,7 @@ function zUA(e) {
     if (chat !== undefined) {
       const conv = typeof chat?.id === "string" && Xn(A.db,chat.id);
       if (conv?.type !== "direct" || conv.members[0] !== d.id) return c.json({error:"角色與對話不符"},409);
-      const allowed = ["mode","contextSize","compactHistory","burst","think","memShow","choices","web","os","quiet"];
+      const allowed = ["mode","contextSize","compactHistory","burst","think","memShow","choices","web","os","quiet","voiceMessages"];
       if (!chat.patch || typeof chat.patch !== "object" || Array.isArray(chat.patch) ||
           Object.keys(chat.patch).some(k => !allowed.includes(k))) return c.json({error:"無效的聊天設定"},400);
       for (const [k,value] of Object.entries(chat.patch)) {
@@ -45625,6 +45633,8 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     return c.json({id,count:rows.length});
   }), i.put("/api/conversations/:id", async (c) => {
     const E = c.req.param("id"), d = await c.req.json(), f = Xn(A.db, E);
+    if (d.settings?.voiceMessages !== undefined && typeof d.settings.voiceMessages !== "boolean")
+      return c.json({error:"請選擇是否允許角色發語音條"},400);
     if (f && d.settings?.vnSaves && d.ifVnSaves !== void 0) {
       const current = Array.isArray(f.settings?.vnSaves) ? f.settings.vnSaves : [];
       if (JSON.stringify(current) !== JSON.stringify(d.ifVnSaves))
@@ -45812,7 +45822,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     // 引用：quoteId（一則）、quoteIds（多重引用，最多 5 則）、quoteText（只引用選取的一段，要是原文的一部分）
     const ywIds = Array.isArray(E.quoteIds) ? E.quoteIds : typeof E.quoteId == "string" ? [E.quoteId] : [], f = ywIds.some((x) => typeof x == "string" && /^m_[\w-]+$/.test(x)) ? { ids: ywIds, part: typeof E.quoteText == "string" ? E.quoteText : "" } : void 0;
     // replyAs：這一則想要 TA 怎麼回（給 TA 看畫面的「打字／說話」）。voice＝TA 接下來這一次回覆都用語音訊息；text＝都打字（5 分鐘內有效，用一次就清掉）
-    if (E.replyAs === "voice" || E.replyAs === "text") ywConvSet(A, c.req.param("id"), { replyVoice: { on: E.replyAs === "voice", until: A.now().getTime() + 5 * 6e4 } });   // text＝這次一定打字（不會隨機變語音）
+    if (E.replyAs === "voice" || E.replyAs === "text") ywConvSet(A, c.req.param("id"), { replyVoice: { on: E.replyAs === "voice" && ywCanSendVoice(A.db,c.req.param("id")), until: A.now().getTime() + 5 * 6e4 } });   // text＝這次一定打字（不會隨機變語音）
     return c.json(await nnA(A, c.req.param("id"), (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch), ywWhOf(E.whisper), { fwd:ywFw?.meta, operationId:op, cid:ywCid, composer:true }));   // whisper：悄悄話（只影響 TA 這一次的回覆）
   }), i.post("/api/conversations/:id/typing", async (c) => {
     // 連發：你還在打字，TA 先別回（只有「自動」模式會等；最多從你上一則算起 20 秒）
@@ -46349,6 +46359,15 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
       if (S.ok) return c.json({ ...S, kind: y });
     }
     return c.json({ ...p, kind: m.kind });
+  }), i.get("/api/settings/voice-messages", c => c.json({enabled:ywCanSendVoice(A.db,c.req.query("conversation"))})),
+  i.put("/api/settings/voice-messages", async c => {
+    const data = await c.req.json().catch(()=>null);
+    if (typeof data?.enabled !== "boolean") return c.json({error:"請選擇是否允許角色發語音條"},400);
+    if (c.req.raw.signal.aborted || globalThis.YWIdn?.isCurrent?.() === false) return c.json({error:"帳號已切換，請重新開啟設定"},409);
+    if (data.previous !== undefined && data.previous !== ywCanSendVoice(A.db))
+      return c.json({error:"其他視窗已修改語音條設定，請重新核對"},409);
+    A.db.setSetting("yw:voiceMessages",data.enabled);
+    return c.json({enabled:ywCanSendVoice(A.db)});
   }), i.get("/api/settings/voice", (c) => {
     const E = A.db.getSetting("voice_keys", {});
     return c.json({ elevenlabsKey: kf(A.box.decrypt(E.elevenlabsKey)), fishKey: kf(A.box.decrypt(E.fishKey)), env: { elevenlabs: !!A.cfg.tts.elevenlabsKey, fish: !!A.cfg.tts.fishKey } });

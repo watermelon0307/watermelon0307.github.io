@@ -1,0 +1,113 @@
+// Run via ROOM_CASE=voice. Isolated account and real storage, no provider or microphone.
+import assert from 'node:assert/strict';
+
+export async function verifyVoice(page, chat) {
+  const path='/api/settings/voice-messages';
+  const policy=async(id='') => page.evaluate(async url=>(await (await fetch(url)).json()).enabled,
+    path+(id?'?conversation='+encodeURIComponent(id):''));
+  assert.equal(await policy(),true);
+  await page.evaluate(()=>{
+    const a=YWVecMemApp, f=deliveryTest;
+    a.data.tuning.chat.voiceMessageChance=1;
+    f.eQ.wait=async()=>{};
+    const now=a.now().getTime();
+    a.db.run("INSERT INTO conversations(id,type,title,members,created_at) VALUES('voice_group','group','群聊',?,?)",
+      JSON.stringify(['reader_1','reader_2']),now);
+    f.run=async(id,text,asked)=>{
+      const conv=f.Xn(a.db,id), actor=f.zA(a.db,conv.members[0]);
+      if(asked) conv.settings.replyVoice={on:true,until:a.now().getTime()+60000};
+      a.llm.get=()=>({name:'offline',model:'local',stream:async(input,write)=>{
+        if(input.purpose!=='chat')return '';
+        write(text);
+        if(f.hold)await new Promise(resolve=>{f.finish=resolve;});
+        return text;
+      }});
+      const rows=await f.Ul(a,{live:true,conv,character:actor,allowActions:false});
+      const reply=rows.find(r=>r.kind==='text'||r.kind==='voice');
+      const row=a.db.get('SELECT kind,content FROM messages WHERE id=?',reply.id);
+      if(!row.content || row.kind!==reply.kind)throw Error('訊息和存檔不一致');
+      return {kind:row.kind,id:reply.id,content:row.content};
+    };
+  });
+  const turn=(id,text,asked=false)=>page.evaluate(args=>deliveryTest.run(...args),[id,text,asked]);
+  const old=await turn('room_1','這是原本的語音');
+  assert.equal(old.kind,'voice');
+  const setLocal=async (value)=>{
+    await chat.waitForFunction(()=>!!WOS.instance()?.__chatSettings);
+    if(value==='off')await chat.locator('button.cr-who').click();
+    await chat.locator('button[aria-label^="聊天設"],button[aria-label^="聊天设"]').first().click();
+    const sheet=chat.locator('.xm-sheet.in');
+    const option=sheet.locator('[data-k="voiceMessages"][data-v="'+value+'"]');
+    await option.click();
+    assert.equal(await option.getAttribute('aria-pressed'),'true');
+    if(value==='off'&&process.env.VOICE_SHOTS){
+      await option.evaluate(b=>b.scrollIntoView({block:'center'}));
+      await page.screenshot({path:process.env.VOICE_SHOTS+'/voice-chat.png',animations:'disabled'});
+    }
+    await sheet.locator('[data-xm="save"]').click();
+    await sheet.waitFor({state:'hidden'});
+  };
+  await page.evaluate(()=>{
+    deliveryTest.hold=true;
+    deliveryTest.reply=deliveryTest.run('room_1','這句輸出到一半時關閉語音');
+  });
+  await page.waitForFunction(()=>!!deliveryTest.finish);
+  await setLocal('off');
+  assert.equal(await policy('room_1'),false);
+  assert.equal(await policy('room_2'),true);
+  const inflight=await page.evaluate(()=>{
+    deliveryTest.hold=false;
+    deliveryTest.finish();
+    return deliveryTest.reply;
+  });
+  assert.equal(inflight.kind,'text');
+  assert.equal((await turn('room_1','今晚記得帶傘',true)).kind,'text');
+  assert.equal((await turn('room_2','去散步吧')).kind,'voice');
+  await setLocal('inherit');
+  assert.equal((await turn('room_1','一起去看星星')).kind,'voice');
+  console.log('Direct chat ban, change during generation, explicit voice, other conversation and re-enable passed');
+  await page.evaluate(()=>WarmthOS.home());
+  await page.waitForFunction(()=>WarmthOS.current==='Home' && !document.querySelector('.wos-win.top.wos-entering'));
+  await page.evaluate(()=>WarmthOS.nav('Settings.dc.html'));
+  const el=await page.waitForSelector('.wos-win.top.ready:not(.wos-entering) iframe[src*="Settings.dc.html"]',{timeout:30000});
+  const settings=await el.contentFrame();
+  await settings.locator('.sh-cat[data-cat="companion"]').click();
+  const toggle=settings.locator('[data-wos="voicebars"] [role="switch"]');
+  await toggle.waitFor({state:'visible'});
+  await settings.waitForFunction(()=>document.querySelector('[data-wos="voicebars"] [role="switch"]:enabled[aria-checked="true"]'));
+  await toggle.click();
+  await settings.waitForFunction(()=>document.querySelector('[data-wos="voicebars"] [role="switch"]:enabled[aria-checked="false"]'));
+  await settings.waitForFunction(()=>document.querySelector('[data-wos="voicebars"] .rt').textContent.includes('允许角色发语音条'));
+  if(process.env.VOICE_SHOTS)await page.screenshot({path:process.env.VOICE_SHOTS+'/voice-off.png',animations:'disabled'});
+  assert.equal(await policy(),false);
+  assert.equal(await policy('room_2'),false);
+  const screenText=await page.evaluate(async()=>{
+    const screen=await YWNative.screen();
+    const sheet=await screen.openShare({conversationId:'room_1',characterId:'reader_1',
+      shot:{image:document.createElement('canvas').toDataURL()}});
+    const textOnly=!sheet.querySelector('[data-r="voice"]') && /語音條已關閉|语音条已关闭/.test(sheet.textContent);
+    sheet.querySelector('[data-x="close"]').click();
+    return textOnly;
+  });
+  assert.ok(screenText,'Screen sharing should respect the voice preference');
+  assert.equal((await turn('room_1','現在只回文字')).kind,'text');
+  assert.equal((await turn('room_2','〔唱〕夜空星光〔/唱〕')).kind,'text');
+  assert.equal((await turn('voice_group','星期天一起出發')).kind,'text');
+  for(const [body,status] of [[{enabled:'yes'},400],[{enabled:true,previous:true},409]]){
+    assert.equal(await page.evaluate(async([path,body])=>(await fetch(path,{method:'PUT',
+      headers:{'content-type':'application/json'},body:JSON.stringify(body)})).status,[path,body]),status);
+  }
+  assert.equal(await policy(),false);
+  const mine=await page.evaluate(async()=>{
+    const msg=deliveryTest.Et(YWVecMemApp,{conversationId:'room_1',sender:'user',kind:'voice',content:'我仍可以發語音'});
+    await __yuwenLocal.flush();
+    return msg.id;
+  });
+  console.log('Account-wide switch, group, singing and stale changes passed');
+  await page.goto(new URL('/index.html?from=intro',page.url()).href,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.YWVecMemApp && window.__yuwenLocal?.ok,null,{timeout:45000});
+  assert.equal(await policy(),false);
+  assert.deepEqual(await page.evaluate(ids=>ids.map(id=>YWVecMemApp.db.get('SELECT kind FROM messages WHERE id=?',id).kind),
+    [old.id,inflight.id,mine]),['voice','text','voice']);
+  console.log('History, disabled preference and user voice preserved after reopening');
+}

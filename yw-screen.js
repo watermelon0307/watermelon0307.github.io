@@ -537,6 +537,13 @@
     return d.url;
   }
   function appName(app) { return app && (app.label || app.id) ? String(app.label || app.id).slice(0, 40) : ""; }
+  async function voiceAllowed(id) {
+    if (!id) return false;
+    try {
+      const data = await api("/api/settings/voice-messages?conversation=" + encodeURIComponent(id));
+      return data?.enabled !== false;
+    } catch { return true; } // 相容沒有此設定的舊版，實際轉換時由聊天引擎再次確認。
+  }
   /**
    * 一律傳「圖片訊息」：畫面上的字放在 ocr（後端存成圖片的辨識文字，給模型看），說明文字只有固定的一句＋你自己打的話。
    * 不能把畫面上的字放進訊息正文：後端會把正文當成你親口說的話，跑危機偵測、提醒解析、情緒——
@@ -556,7 +563,8 @@
       : modeHead(o.mode, o.lang) || (shot.head ? String(shot.head).slice(0, 80) : `（給你看我現在的${shot.picked ? "截圖" : "畫面"}）`);
     const ocr = [at ? "〔正在用：" + at + "〕" : "", text].filter(Boolean).join("\n").slice(0, 4000);
     const image = await upload(shot.blob);
-    const replyAs = o.replyAs === "voice" || o.replyAs === "text" ? o.replyAs : C.replyAs;
+    const requested = o.replyAs === "voice" || o.replyAs === "text" ? o.replyAs : C.replyAs;
+    const replyAs = requested === "voice" && !(await voiceAllowed(conv)) ? "text" : requested;
     const body = { image, text: head + (caption ? "\n" + caption : ""), replyAs };
     if (ocr) body.ocr = ocr;
     if (replyAs === "voice") hearReply(conv, String(o.characterId || C.glance.characterId || ""));
@@ -903,8 +911,8 @@
     // 別的 App 分享進來的圖：她已經自己挑了這張，不用再講螢幕感知的同意；一樣辨識、塗黑、預覽，她按傳送才送
     const given = ctx.shot && (ctx.shot.blob || /^data:image\//.test(String(ctx.shot.image || ""))) ? ctx.shot : null;
     if (!given && !paused()) { try { await ensureConsent(); } catch { return null; } }   // 第一次先講清楚；不同意就什麼都不開
-    const caps = await can();
-    let shot = null, busy = "", note = "", noteAct = "", removeAfter = C.removeAfter, replyAs = C.replyAs, editText = null, okRisk = false, sent = false;
+    const [caps, allowVoice] = await Promise.all([can(), voiceAllowed(ctx.conversationId)]);
+    let shot = null, busy = "", note = "", noteAct = "", removeAfter = C.removeAfter, replyAs = allowVoice ? C.replyAs : "text", editText = null, okRisk = false, sent = false;
     let mode = MODES.some((x) => x[0] === ctx.mode) ? String(ctx.mode) : "", lang = modeLang(ctx.lang);
     const setShot = (s) => { release(shot); shot = s; editText = null; okRisk = false; };
     if (given) {
@@ -937,7 +945,8 @@
         h += '<div class="yw-scr-modes" role="group" aria-label="想請 ' + esc(nm) + ' 做什麼">' + MODES.map((x) => '<button type="button" data-m="' + esc(x[0]) + '" aria-pressed="' + (x[0] === mode) + '">' + esc(x[1]) + "</button>").join("") + "</div>";
         if (mode === "翻譯" || mode === "字幕") h += '<div class="yw-scr-modes lang" role="group" aria-label="翻成哪一種語言">' + MODE_LANGS.map((x) => '<button type="button" data-l="' + esc(x) + '" aria-pressed="' + (x === lang) + '">' + esc(x) + "</button>").join("") + "</div>";
         h += '<label class="yw-scr-field"><span class="sr">想說的話</span><input data-t="cap" maxlength="300" autocomplete="off" placeholder="' + (mode === "下一步" ? "我想做的事（例如：我想改通知設定）" : mode ? "想補充的話（可以不填）" : "想說的話（可以不填，例如：你覺得這件好看嗎）") + '"></label>';
-        h += '<div class="yw-scr-reply" role="radiogroup" aria-label="' + esc(nm) + ' 怎麼回你"><span>' + esc(nm) + ' 怎麼回你</span>' +
+        if (!allowVoice) h += '<p class="yw-scr-meta">角色語音條已關閉，這次會用文字回覆。</p>';
+        else h += '<div class="yw-scr-reply" role="radiogroup" aria-label="' + esc(nm) + ' 怎麼回你"><span>' + esc(nm) + ' 怎麼回你</span>' +
           [["text", "打字", "M4 6.5h16v11H4zM7.5 10h.01M11 10h.01M14.5 10h.01M8 14h8"], ["voice", "說話", "M12 4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-5.2 0V6.6A2.6 2.6 0 0 1 12 4zM6.5 11.2a5.5 5.5 0 0 0 11 0M12 16.7V20"]].map((x) =>
             '<button type="button" role="radio" data-r="' + x[0] + '" aria-checked="' + (replyAs === x[0]) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + x[2] + '"/></svg>' + x[1] + "</button>").join("") + "</div>";
         if (replyAs === "voice") h += '<p class="yw-scr-meta">' + esc(nm) + " 會用自己的聲音說出來（聊天裡是語音訊息），你在別的 App 也聽得到。</p>";
