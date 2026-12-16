@@ -17,7 +17,10 @@
    - 截圖檢查：?cb=秒數 停在那一刻（加 &cbm=short 看精簡版）。 */
 (function () {
   'use strict';
-  var W = window, D = document;
+  var inWorker = typeof document === 'undefined';
+  var W = self, D = inWorker ? { fonts: self.fonts, createElement: function () { return new OffscreenCanvas(1, 1); } } : document;
+  var script = !inWorker && D.currentScript && D.currentScript.src;
+  var worker = null, drawing = false, dprOverride = 0, threadUnavailable = false;
   if (W.__ywCrystal) return;
   W.__ywCrystal = 1;
   var Q;
@@ -559,7 +562,7 @@
     G.ringTex = tex(makeRingTex(), 'rep');
     G.fb = gl.createFramebuffer(); G.bgTex = null; G.bw = 0; G.bh = 0; G.cw = 0; G.ch = 0;
     G.P = new Float32Array(16); G.V = new Float32Array(16); G.PV = new Float32Array(16); G.O = new Float32Array(16); G.M = new Float32Array(16);
-    cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); failed = true; if (S) rush(true); });
+    cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); failed = true; if (inWorker) self.postMessage({failed: true}); else if (S) rush(true); });
   }
 
   function fonts() {
@@ -569,10 +572,51 @@
     return Promise.race([all, new Promise(function (r) { setTimeout(r, 1500); })]);
   }
 
+  // Keep shader compilation, texture generation and uploads on the render
+  // thread. The page clock and HUD remain responsive even on software WebGL.
+  function canThread() {
+    return !threadUnavailable && FREEZE === null && script && W.Worker && W.OffscreenCanvas &&
+      W.WarmthSceneFonts && HTMLCanvasElement.prototype.transferControlToOffscreen;
+  }
+  function releaseWorker() {
+    if (!worker) return;
+    worker.terminate();
+    worker = null; drawing = false; ready = null; prepared = false;
+    var next = cv.cloneNode(false);
+    cv.parentNode.replaceChild(next, cv); cv = next;
+  }
+  function prepareThread(done) {
+    var renderer = new Worker(script, {name: 'WarmthCrystal'});
+    worker = renderer;
+    function fail() {
+      if (worker !== renderer) return;
+      var started = S && S.started;
+      threadUnavailable = true;
+      releaseWorker();
+      if (started) { stop(true); return; }
+      // Some browsers support transfer but only expose WebGL2 on the page.
+      // Restore a fresh canvas before retrying the original rendering path.
+      if (S) prepare().then(done);
+      else done(false);
+    }
+    renderer.onerror = function (e) { e.preventDefault(); fail(); };
+    renderer.onmessage = function (e) {
+      if (worker !== renderer) return;
+      if (e.data.failed) { fail(); return; }
+      if (e.data.ready) { prepared = true; done(true); }
+      if (e.data.drawn) drawing = false;
+    };
+    var canvas = cv.transferControlToOffscreen();
+    renderer.postMessage({canvas:canvas, fonts:W.WarmthSceneFonts(true)}, [canvas]);
+  }
   function prepare() {
     if (ready) return ready;
     ready = new Promise(function (done) {
       if (!buildDom()) { failed = true; done(false); return; }
+      if (canThread()) {
+        try { prepareThread(done); return; }
+        catch (e) { releaseWorker(); }
+      }
       fonts().then(function () {
         try { buildGL(); prepared = true; } catch (e) { failed = true; try { console.warn('[crystal-boot]', e && e.message); } catch (e2) {} }
         done(prepared);
@@ -584,7 +628,7 @@
   // ---------- 每一格 ----------
   function resize() {
     var w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
-    var dpr = Math.min(W.devicePixelRatio || 1, 2);
+    var dpr = Math.min(dprOverride || W.devicePixelRatio || 1, 2);
     if (w * h * dpr * dpr > 3.2e6) dpr = Math.sqrt(3.2e6 / (w * h));
     var cw = Math.max(2, Math.round(w * dpr)), ch = Math.max(2, Math.round(h * dpr));
     if (cw !== G.cw || ch !== G.ch) {
@@ -603,6 +647,14 @@
 
   function draw(T) {
     var P = S.P;
+    if (worker) {
+      if (!drawing) {
+        drawing = true;
+        worker.postMessage({time:T, short:P === SHORT, w:innerWidth, h:innerHeight, dpr:W.devicePixelRatio});
+      }
+      drawHud(P, T);
+      return;
+    }
     resize();
     var cw = G.cw, ch = G.ch, asp = cw / ch, ma = Math.min(1, asp), dpr = G.dpr;
     var kInk = eo(ph(P.ink, T)), kAsm = ph(P.asm, T), kRing = ph(P.rings, T), kDive = ph(P.dive, T), kD = eio(kDive);
@@ -743,7 +795,12 @@
     gl.drawArrays(gl.POINTS, 0, G.dustN);
     gl.bindVertexArray(null);
 
-    // 6. 文字層（HTML）
+    if (!inWorker) drawHud(P, T);
+  }
+
+  // 6. 文字層（HTML）
+  function drawHud(P, T) {
+    var kPass = ph(P.pass, T), dark = es(ph([P.dive[0] + 0.3, P.dive[1]], T));
     var inkK = dark, ink = [Math.round(mix(40, 238, inkK)), Math.round(mix(30, 230, inkK)), Math.round(mix(62, 252, inkK))].join(',');
     root.style.setProperty('--cb-ink', ink);
     var outK = 1 - es(ph([P.dive[0], P.dive[0] + 0.7], T));
@@ -825,6 +882,7 @@
   function stop(now) {
     if (now && S && !S.skipped) { handoff(); }
     S = null; W.__ywGLHold = false;
+    releaseWorker();
     D.documentElement.classList.remove('cb-on');
     if (root) { root.classList.remove('on', 'live'); root.style.opacity = ''; }
     if (gl && cv && G) { cv.width = 2; cv.height = 2; G.cw = G.ch = 0; }
@@ -858,7 +916,13 @@
     if (!app) return;
     if (!W.WebGL2RenderingContext) return;
     // 主程式（在這支之後）設好主題才知道要不要先準備：等整頁讀完
-    var warm = function () { if (eligible()) prepare(); };
+    // Do not compile a second WebGL scene on the login screen. The user
+    // may skip the intro or resume an existing desktop without playing it.
+    var warm = function () {
+      if (!eligible() || FREEZE !== null || W.__osView || D.documentElement.classList.contains('calm')) return;
+      if (canThread() && app.dataset.state === 'gate') prepare();
+      else fonts();
+    };
     if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', warm); else setTimeout(warm, 0);
     new MutationObserver(function () {
       var st = app.dataset.state;
@@ -882,5 +946,29 @@
     }
     if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', settingsUI); else settingsUI();
   }
+  if (inWorker) {
+    self.onmessage = async function (e) {
+      var data = e.data;
+      try {
+        if (data.canvas) {
+          cv = data.canvas;
+          data.fonts.forEach(function (face) {
+            try { self.fonts.add(new FontFace(face[0],face[1],{weight:face[2]})); } catch (ignore) {}
+          });
+          await fonts();
+          buildGL();
+          self.postMessage({ready:true});
+          return;
+        }
+        root = {clientWidth:data.w, clientHeight:data.h};
+        dprOverride = data.dpr;
+        S = {P:data.short ? SHORT : FULL};
+        draw(data.time);
+        self.postMessage({drawn:true});
+      } catch (error) { self.postMessage({failed:true}); }
+    };
+    return;
+  }
+  W.addEventListener('pagehide', function (e) { if (!e.persisted) releaseWorker(); });
   if (D.getElementById('app')) init(); else D.addEventListener('DOMContentLoaded', init);
 })();

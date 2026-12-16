@@ -119,10 +119,24 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
   });
   // Count real SQLite operations and the synchronous structured clone cost.
   // No SQL text, user input, file names or message bodies are exported.
-  if(process.env.FLOW_STORAGE==='1')await p.evaluate(()=>{
+  if(process.env.FLOW_STORAGE==='1')await p.evaluate(async()=>{
+    // Drain setup snapshots before counting writes. A previously staged put
+    // can otherwise be attributed to the first measured export.
+    await __yuwenLocal.flush();
     const {db}=YWVecMemApp, sql=db.raw.db;
     const write=IDBObjectStore.prototype.put, dump=sql.export, prepare=sql.prepare;
-    const metrics={snapshots:[],puts:[],bytes:0,prepared:0,checkpoints:0,readChecks:0};
+    const metrics={snapshots:[],puts:[],dispatch:[],commits:[],bytes:0,prepared:0,checkpoints:0,readChecks:0};
+    const post=Worker.prototype.postMessage, watched=new Set(), active=new Set();
+    function ack({data}) {
+      if (active.delete(data?.nonce) && data.ok) metrics.commits.push(data.ms);
+    }
+    Worker.prototype.postMessage=function(data) {
+      if (data?.key!==db.raw.key || !data.nonce || !(data.bytes instanceof Uint8Array)) return Reflect.apply(post,this,arguments);
+      if (!watched.has(this)) { watched.add(this); this.addEventListener("message",ack); }
+      active.add(data.nonce);
+      metrics.bytes+=data.bytes.byteLength;
+      return timed(metrics.dispatch,post,this,arguments);
+    };
     function timed(list,fn,self,args){
       const start=performance.now();
       try{return Reflect.apply(fn,self,args);}
@@ -130,7 +144,7 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
         const ms=+(performance.now()-start).toFixed(2);
         list.push(ms);
         if(window.loadTraceStart!=null)(metrics.spans??=[]).push({
-          t:Math.round(start-loadTraceStart),ms,op:list===metrics.puts?'put':'export'
+          t:Math.round(start-loadTraceStart),ms,op:list===metrics.puts?'put':list===metrics.dispatch?'dispatch':'export'
         });
       }
     }
@@ -149,6 +163,8 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
       return Reflect.apply(prepare,this,arguments);
     };
     window.endStorageTrace=()=>{
+      Worker.prototype.postMessage=post;
+      for (const writer of watched) writer.removeEventListener("message",ack);
       IDBObjectStore.prototype.put=write;
       sql.export=dump;
       sql.prepare=prepare;
@@ -295,6 +311,14 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
     previews:loadStats.previews,stick:WOS.chatScroll.state().stick}));
   console.log('while typing',checkpoint);
   assert.ok(checkpoint.stick && checkpoint.previews>0 && checkpoint.events>checkpoint.previews && checkpoint.streams===5);
+  const cached=await mf.evaluate(()=>{
+    const host=WOS.instance(), room=host.__viewingConv();
+    return [...host.__textStreams.values()].filter(x=>x.id!==room).every(store=>{
+      const first=store.read();
+      return first?.text.includes("步。") && first===store.read();
+    });
+  });
+  assert.ok(cached, "offscreen stream did not retain the latest preview");
   const region=await mf.locator('#msglist').boundingBox();
   const x=region.x+region.width/2,y=region.y+region.height/2;
   if(!touch)await p.mouse.move(x,y);
@@ -405,9 +429,10 @@ export async function verifyLoad({p,mf,cid,ch,api,errs,LLM}){
   const storage=await p.evaluate(()=>window.endStorageTrace?.());
   if(cdp)await cdp.detach();
   if(storage){
-    console.log('storage',storage.prepared,storage.checkpoints,storage.readChecks,storage.puts.length,storage.bytes);
+    console.log('storage',storage.prepared,storage.checkpoints,storage.readChecks,storage.snapshots.length,storage.puts.length,storage.commits.length,storage.bytes);
     assert.ok(storage.prepared>0&&storage.readChecks>0&&storage.checkpoints>=5);
-    assert.ok(storage.puts.length>0&&storage.snapshots.length>=storage.puts.length);
+    assert.ok(storage.puts.length+storage.commits.length>0&&storage.snapshots.length>=storage.puts.length+storage.commits.length);
+    if (storage.dispatch.length) assert.ok(storage.commits.length>0, "worker did not commit a snapshot");
   }
   const {after,scroll,loaded,active,inputs,frames,long,previews,events,whole,maxMounted}=observation;
   const idle=await mf.evaluate(()=>{

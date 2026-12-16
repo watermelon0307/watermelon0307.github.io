@@ -2546,14 +2546,24 @@
     function beginText(m, generation) {
       if (!generation || m.kind !== 'text' || !m.turnId || !m.id || m.sender === 'user' || m.sender === 'system') return;
       const listeners = new Set();
+      let pending;
       const store = { generation, id:m.conversationId, turn:m.turnId, sender:m.sender, seq:0,
         subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-        read:() => store.snapshot,
+        // No formatting work for a background room or a virtualized row.
+        // React reads the latest accepted preview when the row mounts again.
+        read() {
+          if (pending) {
+            store.snapshot = { text:vfxShow(noMark(pending.text)), at:pending.at };
+            pending = undefined;
+          }
+          return store.snapshot;
+        },
+        reset() { pending = store.snapshot = undefined; },
         accept(ev) {
           if (ev.generation !== generation || ev.turnId !== store.turn || ev.sender !== store.sender ||
               ev.conversationId !== store.id || !Number.isSafeInteger(ev.seq) || ev.seq <= store.seq) return;
           store.seq = ev.seq;
-          store.snapshot = { text:vfxShow(noMark(ev.text)), at:ev.at };
+          pending = { text:ev.text, at:ev.at };
           for (const fn of listeners) fn();
         }
       };
@@ -3130,7 +3140,7 @@
               stream.turn === ev.message.turnId && stream.sender === ev.message.sender && ev.message.kind === 'text' &&
               !ev.message.meta?.recalled && !ev.message.meta?.edited && inst.state.view === 'chat' && inst.state.who === key2) return;
           if (ev.message.meta?.recalled || ev.message.meta?.edited || ev.message.kind !== 'text') streams.delete(ev.message.id);
-          else stream.snapshot = undefined;
+          else stream.reset();
         }
         var mm2 = key2 && mapMsg(ev.message);
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取

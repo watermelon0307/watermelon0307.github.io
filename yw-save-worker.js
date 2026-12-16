@@ -1,0 +1,32 @@
+// Same single-key Uint8Array as the foreground save. Transfer only a copy of
+// the exported bytes. An atomic reservation prevents an old worker from
+// overwriting a later foreground save, account reset or backup restoration.
+"use strict";
+self.onmessage = ({data: {name, key, nonce, bytes}}) => {
+  const start = performance.now();
+  const report = ok => self.postMessage({nonce, ok, ms: Math.round(performance.now() - start)});
+  if (typeof name !== "string" || !name.startsWith("yuwen-html") ||
+      typeof key !== "string" || !key.startsWith("sqlite:") ||
+      typeof nonce !== "string" || !(bytes instanceof Uint8Array)) return report(false);
+  const opening = indexedDB.open(name);
+  opening.onupgradeneeded = () => opening.transaction.abort(); // never create or migrate
+  opening.onerror = () => report(false);
+  opening.onsuccess = () => {
+    const db = opening.result;
+    try {
+      const tx = db.transaction("files", "readwrite");
+      const store = tx.objectStore("files"), token = ["yw:pending-save", key];
+      let written = false;
+      tx.oncomplete = () => report(written);
+      tx.onabort = () => report(false);
+      const request = store.get(token);
+      request.onsuccess = () => {
+        if (request.result !== nonce) return;
+        store.put(bytes, key);
+        store.delete(token);
+        written = true;
+      };
+    } catch { report(false); }
+    finally { db.close(); }
+  };
+};

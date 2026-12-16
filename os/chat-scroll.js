@@ -137,9 +137,9 @@
       host.appendChild(btn);
       return btn;
     }
-    function paint(scrolling) {
+    function paint(scrolling, measuredGap) {
       var el = box, show = false;
-      if (el && el.isConnected && active() && !stick) show = unseen > 0 || gapOf(el) > el.clientHeight * 0.8;
+      if (el && el.isConnected && active() && !stick) show = unseen > 0 || (measuredGap ?? gapOf(el)) > el.clientHeight * 0.8;
       var b = show ? ensureBtn() : btn;
       if (!b) return;
       if (show) {
@@ -199,7 +199,7 @@
       if (g <= NEAR) { if (!stick || unseen) dbg('回到最新'); stick = true; unseen = 0; }
       else if (up && byUser && Date.now() > progUntil) { if (stick) dbg('往上看舊訊息（離最新 ' + Math.round(g) + 'px）'); stick = false; }
       else if (stick) soon(false);
-      paint(true);
+      paint(true, g);
     }
     function onDown() { touching = true; lastInput = Date.now(); progUntil=0; }
     function onUp() { if (!touching) return; touching = false; lastInput = Date.now(); if (stick) soon(false); }
@@ -267,7 +267,10 @@
           if (box && rowsChanged) observeKids(box);
           soon(false);
         });
-        mo.observe(el, { childList: true, subtree: true, characterData: true });
+        // Direct message rows are individually observed for size changes.
+        // A new token inside an existing line does not need a scrollHeight read.
+        const measured = !!ro && el.id === 'msglist';
+        mo.observe(el, { childList: true, subtree: !measured, characterData: !measured });
       }
       return el;
     }

@@ -2425,6 +2425,7 @@ function ywReadRange(range) {
       };
     }
     function remember(key, value) {
+      if (Array.isArray(key) && key[0] === "yw:pending-save") return 0;
       const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
       zs.set(String(key), bytes);
       return bytes.byteLength;
@@ -2477,6 +2478,76 @@ async function LIA() {
   if (ywGaveUp) return;   // 已經逾時放棄：記憶體裡是空的資料庫，讀完了也不能開放寫入
   ywLoadOk = true;
 }
+// The worker has its own IndexedDB connection. Reserve a generation in a
+// small foreground transaction first. Use the actual (account-scoped) DB
+// name, never a global alias. The marker is metadata, not an exported file.
+function ywYieldForInput() {
+  return globalThis.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0));
+}
+const ywSaveToken = key => ["yw:pending-save", key];
+let ywWriter, ywWriterIdle, ywWriterDisabled = false;
+const ywSaving = new Map();
+function ywWriteLarge(owner, bytes) {
+  if (ywWriterDisabled || !window.Worker || !JE || !ywLoadOk || ywRestoreTransaction ||
+      !globalThis.crypto?.randomUUID) return AS(owner.key, bytes);
+  const key = owner.key, name = JE.name, nonce = crypto.randomUUID();
+  clearTimeout(ywWriterIdle);
+  if (!ywWriter) {
+    try {
+      ywWriter = new Worker("./yw-save-worker.js", {name: "WarmthSave"});
+      ywWriter.onmessage = ({data}) => ywSaving.get(data.nonce)?.(data.ok);
+      ywWriter.onerror = event => {
+        event.preventDefault();
+        ywWriterDisabled = true;
+        for (const finish of [...ywSaving.values()]) finish(false, true);
+      };
+    } catch { ywWriterDisabled = true; return AS(key, bytes); }
+  }
+  return new Promise((resolve, reject) => {
+    const drain = () => finish(false, true);
+    const timer = setTimeout(drain, 10000);
+    function finish(ok, direct = false) {
+      if (!ywSaving.delete(nonce)) return;
+      clearTimeout(timer);
+      if (owner.submitSnapshot === drain) owner.submitSnapshot = null;
+      if (!ywSaving.size) ywWriterIdle = setTimeout(() => {
+        ywWriter?.terminate();
+        ywWriter = null;
+      }, 15000);
+      if (direct && !gF && JE?.name === name && zs.get(key) === bytes) {
+        // During pagehide and explicit flush open the actual transaction now.
+        // AS invalidates a possible late worker in that same transaction.
+        try { resolve(AS(key, bytes)); } catch (error) { reject(error); }
+      } else resolve(direct ? undefined : ok);
+    }
+    owner.submitSnapshot = drain;
+    ywSaving.set(nonce, finish);
+    try {
+      const tx = JE.transaction(XI, "readwrite");
+      tx.onabort = () => finish(false);
+      tx.oncomplete = async () => {
+        if (!ywSaving.has(nonce)) return;
+        try {
+          // The live backup map still owns bytes. Never detach it or send
+          // its backing buffer. Yield between blocks on slower devices.
+          const block = 512 * 1024, copy = new Uint8Array(bytes.byteLength);
+          let start = performance.now();
+          for (let pos = 0; pos < bytes.length; pos += block) {
+            copy.set(bytes.subarray(pos, pos + block), pos);
+            if (pos + block < bytes.length && performance.now() - start >= 4) {
+              await ywYieldForInput();
+              if (!ywSaving.has(nonce)) return;
+              start = performance.now();
+            }
+          }
+          ywWriter.postMessage({name, key, nonce, bytes: copy}, [copy.buffer]);
+        } catch { drain(); }
+      };
+      tx.objectStore(XI).put(nonce, ywSaveToken(key));
+    } catch { drain(); return; }
+    try { window.__yuwenDirty?.(key); } catch {}
+  });
+}
 let ywRestoreTransaction = null;
 function AS(e, A, force) {
   // 舊畫面的寫入只在還原失敗時補寫，避免蓋掉剛還原的資料。
@@ -2496,6 +2567,7 @@ function AS(e, A, force) {
       console.error("[儲存失敗]", e, i.error?.name);
       t(false);
     };
+    if (typeof e === "string" && e.startsWith("sqlite:")) i.objectStore(XI).delete(ywSaveToken(e));
     if (A) i.objectStore(XI).put(A, e);
     else i.objectStore(XI).delete(e);
   }) : Promise.resolve();
@@ -2538,6 +2610,7 @@ async function ywRestoreFiles(entries, replace = true, signal) {
     try {
       const store = tx.objectStore(XI);
       if (replace) store.clear();
+      else for (const key of databases) store.delete(ywSaveToken(key));
       for (const [path, bytes] of files) store.put(bytes, path);
     } catch (error) {
       failure = error;
@@ -2694,19 +2767,19 @@ class FIA {
     if (this.idleSave !== null) window.cancelIdleCallback(this.idleSave);
     this.idleSave = null;
     this.timer && clearTimeout(this.timer), this.timer = null;
-    if (gF) this.submitSnapshot?.();
+    if (gF) this.submitSnapshot?.(true);
   }
   writeSnapshot(bytes, automatic) {
     if (!automatic || document.hidden || bytes.byteLength < 1048576) return AS(this.key,bytes);
     // Let input and paint run between SQLite export and IndexedDB structured clone.
     // A forced save drains this slot synchronously before opening another transaction.
     return new Promise((resolve,reject) => {
-      const submit = () => {
+      const submit = (force = false) => {
         if (this.submitSnapshot !== submit) return;
         this.submitSnapshot = null;
         clearTimeout(timer);
         if (frame) cancelAnimationFrame(frame);
-        try { resolve(gF ? undefined : AS(this.key,bytes)); }
+        try { resolve(gF ? undefined : force || document.hidden ? AS(this.key,bytes) : ywWriteLarge(this, bytes)); }
         catch (error) { reject(error); }
       };
       const frame = requestAnimationFrame(() => {
@@ -2725,7 +2798,7 @@ class FIA {
   }
   async flush(automatic = false) {
     this.cancel();
-    this.submitSnapshot?.();
+    this.submitSnapshot?.(true);
     if (!this.key || gF || this.inTx) return;
     // IndexedDB 會複製整份資料庫。前一筆還在寫時，後續自動存檔只記「有修改」。
     // 強制存檔可越過這個限制，交易依建立順序完成，舊回呼不能重設新狀態。
@@ -37399,6 +37472,11 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
     A.ywVisit || e.bus.publish({ type: "typing", conversationId: t.id, sender: i.id, generation: ywGeneration, on: false });
   }
   ywUse && !A.ywVisit && ywUseSave(e, nA, i.id, ywUse, f);
+  // Five streams may finish in the same microtask checkpoint. Content,
+  // generation state and usage are durable in SQLite before yielding. Keep
+  // follow-up work ordered per turn, but let the browser paint between turns.
+  if (A.live && rA && !A.crisis && !A.ywVisit && !gF && globalThis.document?.visibilityState === "visible")
+    await ywYieldForInput();
   t.type === "direct" && rA && !A.crisis && !A.ywVisit && await VmA(e, i.id, rf(rA)).catch(() => {
   });
   let BA = false;

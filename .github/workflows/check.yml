@@ -72,6 +72,7 @@ jobs:
           node tools/check/group-turns.test.mjs
           node tools/chat-more-test/recall.test.mjs
           node tools/relay-test/parallel-chat.test.mjs
+          node tools/relay-test/paid-route.test.mjs
           node tools/relay-test/settlement.test.mjs
           node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools
           node tools/check/offline.test.mjs
@@ -106,12 +107,14 @@ jobs:
           node tools/check/cleanup.e2e.mjs
           for test in shared-ui preferences character-theme recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
           node tools/perf-test/windows.e2e.mjs
+          node tools/perf-test/abyss.e2e.mjs
           node tools/perf-test/space.e2e.mjs
           node tools/paint-test/recovery.e2e.mjs
       - name: 跨帳號隔離、弱網重試、存檔還原與中斷回滾
         run: |
           node tools/cloud-save-test/session.e2e.mjs
           node tools/cloud-save-test/restore.e2e.mjs
+          node tools/cloud-save-test/worker.e2e.mjs
       - name: Theme Studio 切換草稿、儲存與衝突
         run: node tools/check/studio-draft.e2e.mjs
       - name: 世界書案例與長對話撤回
