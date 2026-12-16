@@ -171,7 +171,18 @@
     // ============================================================
     // 訊息畫成卡片：照片、語音、表情包、分享卡
     // ============================================================
-    var vstate = { id: null, st: '' }, song = { id: null }, txOpen = {}, vfail = {}, vrate = 1, rateNow = 1;
+    var vstate = { id: null, st: '' }, song = { id: null }, txOpen = new Map(), vfail = {}, vrate = 1, rateNow = 1;
+    function transcriptOpen(m) {
+      return txOpen.get(keyOf(m)) ?? !!m.voice?.autoText;
+    }
+    function setTranscript(m, on) {
+      var k = keyOf(m), show = on == null ? !transcriptOpen(m) : !!on;
+      txOpen.delete(k);
+      txOpen.set(k, show);
+      if (txOpen.size > 300) txOpen.delete(txOpen.keys().next().value);
+      refresh();
+      return show;
+    }
     try { vrate = Math.max(0.75, Math.min(2, +window.localStorage.getItem('warmth.voice.rate') || 1)); } catch (e) { vrate = 1; }
     var IC = {
       heart: 'M12 20.5C5 15.4 3.5 12 3.5 9a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2c0 3-1.5 6.4-8.5 11.5z',
@@ -248,7 +259,7 @@
       }
       // 語音
       if (m.voice) {
-        var dur = Math.max(1, Math.min(60, Math.round(+m.voice.dur || 1))), on = vstate.id === m.id, opn = !!txOpen[m.id];
+        var dur = Math.max(1, Math.min(60, Math.round(+m.voice.dur || 1))), on = vstate.id === m.id, opn = transcriptOpen(m);
         Object.assign(o, { xVoice: true, bub: false, vkOn: false, vkBars: [], xVoiceW: Math.round(Math.min(212, 82 + dur * 5)), xVoiceDur: dur, xVoiceCls: (mine ? 'xp-me' : 'xp-npc') + (on ? (vstate.st === 'load' ? ' xp-load' : vstate.st === 'pause' ? ' xp-pause' : ' xp-play') : '') + (vfail[m.id] ? ' xp-fail' : ''),
           xVoiceNew: !mine && !heard[keyOf(m)] && !on, xVoiceTx: m.voice.tx || '（沒有文字）', xVoiceTxOn: opn, xVoiceTtT: opn ? '收起' : '轉文字', xVoiceTtA: opn ? '收起文字' : '把語音轉成文字',
           xVoiceAria: (mine ? '我的語音 ' : nameOf(who) + ' 的語音 ') + dur + ' 秒，' + (mine ? '點一下看文字' : on ? '點一下停止' : '點一下播放') });
@@ -375,14 +386,14 @@
         if (u) viewer({ src: u, cap: m.text || m.picCap || '', mine: m.from === 'me' });
         else if (m.picCap) viewer({ src: '', grad: m.picGrad, cap: m.picCap });
       } else if (b.classList.contains('xp-voice')) {
-        if (m.from === 'me') { txOpen[m.id] = !txOpen[m.id]; refresh(); }
+        if (m.from === 'me') { setTranscript(m); }
         else playVoice(m, who);
       } else if (b.classList.contains('xp-vredo')) {   // 重唱：換一個版本再唱一次（唱的段落）
         if (VFX()) VFX().redo(m);
         if (vstate.id === m.id) stopVoice();
         playVoice(m, who);
       } else if (b.classList.contains('xp-vtt')) {
-        txOpen[m.id] = !txOpen[m.id]; refresh();
+        setTranscript(m);
       } else if (b.classList.contains('xp-card')) {
         cardTap(m, who);
       }
@@ -709,7 +720,7 @@
       if (inst.__stopReadAloud) inst.__stopReadAloud();
       delete vfail[m.id]; rateNow = vrate;
       var text = voiceText(m.voice && (m.voice.raw || m.voice.tx));
-      if (!text) { txOpen[m.id] = true; refresh(); return; }
+      if (!text) { setTranscript(m, true); return; }
       var a = unlock(), tok = {}, ch = chOf(who), vo = ch && ch.data && ch.data.voice;
       vstate = { id: m.id, st: 'load', tok: tok };
       mark(heard, HEARD, keyOf(m));
@@ -762,7 +773,7 @@
     inst.__xpVoice = { state: function () { return vstate; }, audio: function () { return aud; },
       // 給長按選單用：從頭播、停、打開文字、拿音檔（裝置朗讀沒有音檔 → null）、倍速
       restart: function (m, who) { playVoice(m, who, true); }, stop: stopVoice,
-      tx: function (m, on) { txOpen[m.id] = on == null ? !txOpen[m.id] : !!on; refresh(); return !!txOpen[m.id]; },
+      tx: setTranscript,
       blob: function (m, who) { var t = voiceText(m.voice && (m.voice.raw || m.voice.tx)); return t ? ttsServer(chOf(who), t) : Promise.resolve(null); },
       heard: function (m) { return !!heard[keyOf(m)]; }, failed: function (m) { return !!vfail[m.id]; },
       rate: function (v) { if (v != null) { vrate = Math.max(0.75, Math.min(2, +v || 1)); try { window.localStorage.setItem('warmth.voice.rate', String(vrate)); } catch (e) { /* 略過 */ } if (vstate.id) { rateNow = vrate; if (aud && vstate.mode === 'audio') { try { aud.playbackRate = vrate; } catch (e) { /* 略過 */ } } } } return vrate; } };

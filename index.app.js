@@ -31811,12 +31811,33 @@ async function etA(e, A, t) {
   const n = Rt(e, A), s = t.find((a) => a.kind === "text" || a.kind === "voice");
   s && (Wi(e, A, "message", "主動找你聊天", s.content), await tu(e, { title: i.name, body: s.kind === "voice" ? "[語音訊息]" : ywNL.pv(s), url: `/chat/${n.id}`, tag: `msg-${A}`, icon: i.avatar }));
 }
+// 延遲撤回、主動訊息去重和關心重試都可能在對方已讀或接話之後才執行。
+// 僅允許自動替換原會話、原版本、未讀且未變動的候選訊息。手動刪除不走這條路。
+function ywPendingAutoMessage(e, m) {
+  if (!m?.id || m.sender === "user") return null;
+  const g = e.db.get(`SELECT m.* FROM messages m
+    JOIN conversations c ON c.id=m.conversation_id
+    LEFT JOIN turns tr ON tr.id=m.turn_id AND tr.conversation_id=m.conversation_id
+    WHERE m.id=? AND m.conversation_id=? AND m.sender=? AND m.deleted_at IS NULL
+      AND (m.turn_id IS NULL OR m.variant=tr.active_variant)
+      AND c.last_read_at<m.created_at
+      AND NOT EXISTS (SELECT 1 FROM messages u WHERE u.conversation_id=m.conversation_id
+        AND u.sender='user' AND u.deleted_at IS NULL AND u.created_at>m.created_at)`, m.id, m.conversationId, m.sender);
+  if (!g) return null;
+  const current = ea(g);
+  if (current.meta.edited || current.meta.recalled || current.content !== m.content || current.kind !== m.kind) return null;
+  return current;
+}
 async function ttA(e, A, t) {
-  const i = e.data.tuning.proactive, n = qeA(e, A, i.similarity.recent), s = (g) => !g.some((I) => I.kind === "action") && FpA(AtA(g, A), n, i), a = (g) => {
-    for (const I of g) pY(e, I.id);
-  };
-  let r = await t();
-  return !s(r) || (a(r), r = await t(n), !s(r)) ? r : (a(r), null);
+  const i = e.data.tuning.proactive, n = qeA(e, A, i.similarity.recent);
+  for (let k = 0; k < 2; k++) {
+    const rows = await t(k ? n : undefined);
+    if (rows.some(m => m.kind === "action") || !FpA(AtA(rows, A), n, i)) return rows;
+    // 只要其中一則已讀，就保留整輪，避免刪掉同一段的上下文或再發第二次。
+    if (!rows.every(m => ywPendingAutoMessage(e, m))) return rows;
+    for (const m of rows) pY(e, m.id);
+  }
+  return null;
 }
 async function N1(e, A, t, i) {
   const n = (r) => $eA(e, A, i, r), s = e.llm.get({ characterId: A }).name === "mock" ? await n() : await ttA(e, A, n);
@@ -38164,10 +38185,14 @@ function gRA(e, A) {
 async function lRA(e, A, t, i, n, s) {
   const a = e.data.tuning.alive, r = e.data.tuning.chat;
   await eQ.wait((a.recallDelayMinSec + e.rand() * (a.recallDelayMaxSec - a.recallDelayMinSec)) * 1e3);
-  const g = e.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", i.id);
-  if (!g) return [];
-  const I = ea(g);
-  if (pa(e, i.id, I.content, { ...I.meta, recalled: true }), ywQuoteGone(e, i.id, "recalled"), e.db.setSetting(`alive_regret_${t}`, e.now().getTime()), e.db.get("SELECT id FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL AND created_at > ? LIMIT 1", A, I.createdAt)) return [];
+  // 幾秒前排的「說完又後悔」不能撤回已讀、已接話或已換版本的訊息。
+  // 在寫入 recalled、清除引用與設定冷卻時間之前，以同一個 SQLite 快照確認。
+  if (i.sender !== t || i.conversationId !== A || i.kind !== "text") return [];
+  const I = ywPendingAutoMessage(e, i);
+  if (!I) return [];
+  pa(e, i.id, I.content, { ...I.meta, recalled: true });
+  ywQuoteGone(e, i.id, "recalled");
+  e.db.setSetting(`alive_regret_${t}`, e.now().getTime());
   const C = [];
   for (const B of ywNL.regret(e, t, EhA(I.content, e.rand)).messages) e.bus.publish({ type: "typing", conversationId: A, sender: t, on: true }), await eQ.wait(ob(B, r.typingMsPerChar, r.typingMinMs, r.typingMaxMs)), C.push(Et(e, { conversationId: A, sender: t, content: B, turnId: n, variant: s }));
   return e.bus.publish({ type: "typing", conversationId: A, sender: t, on: false }), C;
@@ -40725,6 +40750,7 @@ async function DxA(e, A, t, i) {
   for (let C = 0; C < 2; C++) {
     const B = await br(e, A, g, C === 0 ? "care" : void 0);
     if (!B.some((d) => (d.kind === "text" || d.kind === "voice") && rxA(d.content, n.care))) return B.length > 0;
+    if (!B.every(m => ywPendingAutoMessage(e, m))) return true;
     const E = B.map((d) => d.id);
     for (const d of E) e.db.run("UPDATE messages SET deleted_at = ? WHERE id = ?", e.now().getTime(), d);
     e.bus.publish({ type: "messages_removed", conversationId: I.id, ids: E });

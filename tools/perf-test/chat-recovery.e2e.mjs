@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be settings, scroll, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be settings, delivery, scroll, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['settings','scroll','rooms','tab','local'].includes(mode));
+  assert.ok(['settings','delivery','scroll','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -34,6 +34,7 @@ async function verify(mode) {
         Object.defineProperty(navigator,'language',{value:'zh-CN'});
       });
     }
+    if(mode==='delivery')await (await import('./chat-delivery.mjs')).installDeliveryTest(page);
     page.on('pageerror',e=>report.errors.push(e.message));
     await page.addInitScript(()=>{
       if(window!==top)return;
@@ -264,6 +265,9 @@ async function verify(mode) {
     if(mode==='settings') {
       await select(frame,1);
       report.settings=await (await import('./settings-return.mjs')).verifySettings(page,frame,baseline);
+    } else if(mode==='delivery') {
+      await select(frame,1);
+      report.delivery=await (await import('./chat-delivery.mjs')).verifyDelivery(page,frame,baseline);
     } else if(mode==='scroll') {
       await select(frame,1);
       await frame.waitForFunction(()=>WOS.chatScroll?.atLatest() && Math.abs(WOS.chatScroll.state().gap)<3);
