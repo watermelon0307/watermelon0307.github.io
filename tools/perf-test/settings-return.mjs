@@ -17,7 +17,13 @@ export async function verifySettings(page, chat, baseline) {
     return {lang:WarmthI18n.lang(),stored:localStorage.getItem('warmth.lang'),on:!!window.YWHans?.on,
       initial:list.innerText.includes('第 1 间'),newest:list.innerText.includes('刚刚发来的这条记录')};
   });
-  await chat.waitForFunction(()=>WOS.chatScroll?.state().gap<=1);
+  await chat.locator('#msglist').click({trial:true,timeout:25000});
+  await chat.waitForFunction(()=>{
+    const el=document.getElementById('msglist');
+    return el.clientHeight>0 && el.scrollHeight>el.clientHeight &&
+      !frameElement.closest('.wos-win')?.classList.contains('wos-entering') &&
+      Math.abs(WOS.chatScroll?.state().gap)<=1;
+  });
   await page.evaluate(()=>{
     window.testReply={id:'lang_reply',sender:'reader_1',conversationId:'room_1',
       kind:'text',role:'assistant',content:'剛剛發來的這條記錄',turnId:'lang_turn',createdAt:Date.now(),meta:{}};
@@ -37,9 +43,24 @@ export async function verifySettings(page, chat, baseline) {
       WOS.chatScroll.release();
       document.getElementById('msglist').scrollTop=0;
     });
-    await chat.waitForFunction(()=>{ const i=WOS.instance();return i.state.threads[i.state.who].length>=95; });
-    await chat.evaluate(()=>{ document.getElementById('msglist').scrollTop=0; });
-    await chat.waitForFunction(()=>/第 1 间 · [1-8]?\d 号/.test(document.getElementById('msglist').innerText));
+    // Prepending a page restores the reading anchor. A second scrollTop=0
+    // can race that adjustment. Use the same jump as a quote/search result
+    // and check the newly loaded row itself, not an off-screen placeholder.
+    const earlier='read_1_80';
+    await chat.waitForFunction(sid=>{
+      const i=WOS.instance(), rows=i.state.threads[i.state.who];
+      return rows.length>=95 && rows.some(m=>m.sid===sid) && !!i.__xops?.jump;
+    },earlier);
+    await chat.evaluate(sid=>WOS.instance().__xops.jump(sid),earlier);
+    await chat.waitForFunction(sid=>{
+      const i=WOS.instance(),list=document.getElementById('msglist');
+      const m=i.state.threads[i.state.who].find(row=>row.sid===sid);
+      const el=m && list.querySelector('[data-xmid="'+m.id+'"]');
+      if(!el) return false;
+      const row=el.closest('.cr-row')||el, r=row.getBoundingClientRect(), box=list.getBoundingClientRect();
+      return r.height>0 && r.top<box.bottom && r.bottom>box.top && row.innerText.includes('第 1 间 · 80 号');
+    },earlier);
+    assert.equal(await page.evaluate(()=>YWVecMemApp.db.get("SELECT content FROM messages WHERE id='read_1_80'").content),'第 1 間 · 80 號訊息');
     console.log('Simplified active stream and earlier page');
     await chat.locator('#draft').fill('尚未送出的這條草稿');
     assert.equal(await chat.locator('#draft').inputValue(),'尚未送出的這條草稿');
