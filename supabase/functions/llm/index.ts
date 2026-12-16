@@ -420,14 +420,35 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const UP_TIMEOUT = () => Math.min(180_000, Math.max(10_000, Number(get("WARMTH_UP_TIMEOUT_MS")) || 60_000));   // 等上游回第一個位元組最多多久
   const modelOk = (x: unknown) => typeof x === "string" && /^[A-Za-z0-9._:/@+-]{1,100}$/.test(x.trim());
   const modelList = (x: unknown) => [...new Set((Array.isArray(x) ? x : String(x ?? "").split(",")).map((y) => String(y).trim()).filter(modelOk))].slice(0, 5);
+  // Only join concurrent reads. Never retain a settled authorization or share
+  // an account-specific response, request body, cancellation signal or debit.
+  function sharedRead<T>(load: (key: string) => Promise<T>) {
+    const pending = new Map<string, Promise<T>>();
+    return (key: string) => {
+      const existing = pending.get(key);
+      if (existing) return existing;
+      if (pending.size >= 256) return load(key);
+      const read = load(key).finally(() => pending.delete(key));
+      pending.set(key, read);
+      return read;
+    };
+  }
+  let configGeneration = 0;
+  const loadConfig = sharedRead(async generation => {
+    let rows;
+    try { rows = await db("warmth_config?key=eq.llm&select=value", { signal: AbortSignal.timeout(5000) }); }
+    catch (e) {
+      console.error("[llm] 讀不到營運後台的模型設定，先照 Secrets：", Number((e as any)?.http) || 0);
+      return null; // A transient error must not replace the configured model for a minute.
+    }
+    const v = rows?.[0]?.value && typeof rows[0].value === "object" ? rows[0].value : null;
+    if (generation === String(configGeneration)) llmCfgCache = { at: Date.now(), v };
+    return v;
+  });
   let llmCfgCache: { at: number; v: any } | null = null;
   async function llmCfgDb(): Promise<any> {
     if (llmCfgCache && Date.now() - llmCfgCache.at < 60_000) return llmCfgCache.v;
-    let v: any = null;
-    try { const rows = await db("warmth_config?key=eq.llm&select=value"); v = rows && rows[0] && rows[0].value && typeof rows[0].value === "object" ? rows[0].value : null; }
-    catch (e) { console.error("[llm] 讀不到營運後台的模型設定，先照 Secrets：", Number((e as any)?.http) || 0); }
-    llmCfgCache = { at: Date.now(), v };
-    return v;
+    return loadConfig(String(configGeneration));
   }
   type LlmConf = { basic: string; adv: string; fallback: string[]; src: { basic: string; adv: string; fallback: string } };
   async function llmConf(): Promise<LlmConf> {
@@ -514,6 +535,33 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     try { if (b && /^https?:$/.test(new URL(b).protocol)) base = b; } catch { /* 用主要的網址 */ }
     return modelOk(model) ? { model, url: base + "/chat/completions", key, tag: "2:" + model } : null;
   }
+  // Only those three statuses need a diagnostic prefix for model routing.
+  // A provider can send an error status and never finish its body.
+  async function errorPrefix(res: Response, signal: AbortSignal) {
+    const reader = res.body?.getReader();
+    if (!reader) return "";
+    const stop = () => { void reader.cancel().catch(() => {}); };
+    if (signal.aborted || ![400, 422, 503].includes(res.status)) { stop(); return ""; }
+    const timeout = setTimeout(stop, 1000);
+    signal.addEventListener("abort", stop, { once: true });
+    const decoder = new TextDecoder();
+    let left = 4096, text = "";
+    try {
+      while (left > 0 && !signal.aborted) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value.subarray(0, left), { stream: true });
+        left -= value.byteLength;
+        if (MISSING_RE.test(text)) break;
+      }
+    } catch { /* Route by HTTP status when the diagnostic stream breaks. */ }
+    finally {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", stop);
+      stop();
+    }
+    return text;
+  }
   const TRANSIENT = new Set([500, 502, 503, 504, 520, 522, 524]);
   // 送一次給上游：主要模型 → （進階時）一般模型 → 備援模型；「模型不存在」換下一個；上游太久沒回、連不上、暫時出錯也換下一個（只有一個模型時同一個再試一次）
   async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = "", core: { model: string; key: string; url: string } | null = null): Promise<{ ok: true; res: Response; model: string; fallback: boolean; tried: any[] } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
@@ -535,6 +583,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     let last = { code: "upstream_request", status: 0, text: "", model: prim }, trans = false;   // trans：前一次是上游暫時出錯（之後的模型不存在就不蓋掉這個原因）
     for (let ci = 0; ci < cands.length; ci++) {
       const cand = cands[ci], model = cand.model, url = cand.url, more = ci < cands.length - 1;
+      if (signal?.aborted) return { ok: false, code: "upstream_network", status: 499, text: "", model, tried };
       const ac = new AbortController(), onAbort = () => ac.abort();
       if (signal) { if (signal.aborted) ac.abort(); else signal.addEventListener("abort", onAbort, { once: true }); }
       let timed = false;
@@ -554,9 +603,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         return { ok: false, ...last, tried };
       }
       clearTimeout(tm);   // 拿到回應就不再計時（串流可以慢慢寫）；使用者關掉連線時仍然會停掉上游
-      if (res.ok) { upNote(true, model, res.status, Date.now() - t0, "", adv, model !== prim, u); return { ok: true, res, model, fallback: model !== prim, tried }; }
+      if (res.ok) {
+        const fallback = cand.tag !== (coreCand?.tag ?? prim);
+        upNote(true, model, res.status, Date.now() - t0, "", adv, fallback, u);
+        return { ok: true, res, model, fallback, tried };
+      }
+      const text = await errorPrefix(res, ac.signal);
       if (signal) signal.removeEventListener("abort", onAbort);
-      const text = await res.text().catch(() => "");
       const code = upCode(res.status);
       upNote(false, model, res.status, Date.now() - t0, code, adv, false, u);
       tried.push({ model, status: res.status, code });
@@ -620,6 +673,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (hit && hit.exp > Date.now()) return hit;
     const apikey = publishable() || get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
     if (!sbUrl() || !apikey) throw new AuthServiceUnavailable();
+    return verifySession(JSON.stringify([token, apikey]));
+  }
+  const verifySession = sharedRead(async key => {
+    const [token, apikey] = JSON.parse(key);
     let r: Response;
     try {
       r = await fx(sbUrl() + "/auth/v1/user", { headers: { Authorization: "Bearer " + token, apikey }, signal: AbortSignal.timeout(15000) });
@@ -629,7 +686,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (typeof user?.id !== "string" || !user.id) throw new AuthServiceUnavailable();
       return cacheUser(token, user);
     } catch { throw new AuthServiceUnavailable(); }
-  }
+  });
   function cacheUser(token: string, u: { id: string; email?: string }) {
     if (tokens.size > 1000) tokens.clear();
     let exp = Date.now() + 5 * 60_000;
@@ -668,6 +725,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const capNum = (x: unknown) => { const n = Math.floor(Number(x)); return n > 0 ? Math.min(n, 10_000_000) : 0; };
   const looser = (a: number, b: number) => (a === 0 ? Infinity : a) > (b === 0 ? Infinity : b);   // a 比 b 寬鬆
   class CapsUnavailable extends Error {}
+  class RightsUnavailable extends Error {}
   async function capsOf(uid: string): Promise<{ caps: Caps; pending: Partial<Caps> | null; pendingAt: number | null }> {
     const rows = await db("warmth_caps?user_id=eq." + uid + "&select=caps,pending,pending_at").catch(() => null);
     // A failed lookup must not be mistaken for an account without limits.
@@ -802,11 +860,12 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
 
   // 這個人現在算哪一級、用哪一組額度
   async function planOf(uid: string) {
-    const rows = await db("warmth_members?user_id=eq." + uid + "&select=*");
-    const m = rows && rows[0] || null, now = Date.now();
+    const rows = await db("warmth_members?user_id=eq." + uid + "&select=*", { signal: AbortSignal.timeout(15000) });
+    if (!Array.isArray(rows)) throw new RightsUnavailable();
+    const m = rows[0] || null, now = Date.now();
     let tier = m && m.tier && PLAN[m.tier] ? m.tier : "free";
     const until = m && m.tier_until ? Date.parse(m.tier_until) : 0;
-    if (tier !== "free" && until && until < now) tier = "free";       // 月費到期：回到免費
+    if (tier !== "free" && m.tier_until && !(until > now)) tier = "free";       // 月費到期：回到免費
     const passOn = m && m.pass_tier && PLAN[m.pass_tier] && m.pass_until && Date.parse(m.pass_until) > now;
     const t = today(now);
     if (passOn && PLAN[m.pass_tier].rank > PLAN[tier].rank) {
@@ -814,6 +873,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     }
     return { plan: PLAN[tier], via: tier === "free" ? "free" : "member", bucket: "d:" + t.key, reset: t.reset, tierUntil: tier === "free" ? null : (until || null), base: PLAN[tier], passUntil: passOn ? Date.parse(m.pass_until) : null };
   }
+  // Only coalesce simultaneous chats. A quota refresh after a membership
+  // change must always see a fresh read, even while a chat is starting.
+  const chatPlan = sharedRead(planOf);
   async function usageOf(uid: string, bucket: string) {
     const rows = await db("warmth_usage?user_id=eq." + uid + "&bucket=eq." + encodeURIComponent(bucket) + "&select=cat,used");
     const u: Record<string, number> = {};
@@ -1116,9 +1178,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         body.messages.some((m:any)=>!m || typeof m.content !== "string") ||
         Object.keys(body).some(k=>!["messages","model","temperature","max_tokens","stream"].includes(k))))
       return oaiErr(req,409,"flow_quote","工作流帳號、授權或費率已變更，請重新確認",{},{"x-should-retry":"false"});
-    const LC = await llmConf();
+    const cancelled = () => oaiErr(req, 499, "cancelled", "已取消請求", {}, { "x-should-retry": "false" });
+    if (req.signal.aborted) return cancelled();
+    const [LC, P] = await Promise.all([llmConf(), chatPlan(who.uid)]);
+    if (req.signal.aborted) return cancelled();
     const wantAdv = body.model === "warmth-advanced" && !!LC.adv;
-    const P = await planOf(who.uid);
     let adv = wantAdv && P.plan.limits.adv > 0;
     const core = wantAdv ? null : coreOf(body.model);                   // 選了智能核心（拾光／雙星／失序）：扣基礎聊天額度
     let cat = catOf(w, adv);
@@ -1147,14 +1211,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     let reused = false;
     if (coinsFirst && lm) {
       const C0 = await capsOf(who.uid);
+      if (req.signal.aborted) return cancelled();
       holdRef = (paidFlow ? "flow:" : "chat:") + charge;
+      // This read is informational and independent of the coin ledger.
+      const usageRead = usageOf(who.uid, P.bucket).catch(() => null);
       const sp0 = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: (paidFlow ? "Flow Studio · " : "") + lm.name, p_cap: C0.caps.day_rc || null, p_since: dayStartIso() }).catch((e: any) => { console.error("[llm] coins-first", Number(e?.http) || 0); return null; });
       if (typeof sp0?.ok !== "boolean") return oaiErr(req, 503, "billing_unknown", "暫時無法確認扣款，請先查看交易紀錄", {}, { "x-should-retry": "false" });
       if (paidFlow && sp0.dup) return oaiErr(req,409,"flow_duplicate","已受理此工作流步驟，請核對交易紀錄",{},{"x-should-retry":"false"});
       if (sp0.ok) {
-        const u0 = await usageOf(who.uid, P.bucket).catch(() => ({} as Record<string, number>));
+        const u0 = await usageRead;
         hold = sp0.dup ? 0 : lm.rc; left = Number(sp0.coins); reused = !!sp0.dup;
-        r = { ok: true, used: Number((u0 as any).chat || 0), month: 0, pack: 0, dup: !!sp0.dup, coinFirst: true };
+        r = { ok: true, used: u0 ? Number(u0.chat || 0) : null, dup: !!sp0.dup, coinFirst: true };
       } else if (sp0.cap) {
         return oaiErr(req, 402, "cap", `今天用虹幣的花費到你設定的上限了（${Number(C0.caps.day_rc).toLocaleString("en-US")} 虹幣），明天再聊，或到「餘溫商城 → 充值 → 消費上限」調整。`, { warmth: { cat, pay: { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp0.coins || 0), cap: C0.caps.day_rc } } });
       } else {
@@ -1175,6 +1242,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (lm && cat === "chat" && (pay === "once" || pay === "auto")) {
         // 額度用完：使用者同意用虹幣——先扣這個模式的上限（今天的花費上限在資料庫裡一起檢查）
         const C = await capsOf(who.uid);
+        if (req.signal.aborted) return cancelled();
         holdRef = "chat:" + charge;
         const sp = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C.caps.day_rc || null, p_since: dayStartIso() });
         if (!sp || !sp.ok) {
@@ -1237,6 +1305,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         } catch { /* 回應端顯示待確認，保留原交易供核對。 */ }
       }
       const billing = reused ? "這次重送未新增扣款" : refunded ? (hold ? "虹幣已退回" : "這句沒有扣點") : "退回金額或額度尚待確認，請查看交易紀錄";
+      if (req.signal.aborted) return oaiErr(req, 499, "cancelled", "已取消請求，" + billing, {}, { "x-should-retry": "false" });
       const E = UP_ERR[U.code] || UP_ERR.upstream_request;
       const retry = E[2] && (reused || refunded);
       return oaiErr(req, E[0], U.code, E[1] + "，" + billing + (retry ? "，等一下再試" : ""),
@@ -1251,6 +1320,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       return oaiErr(req, 502, "upstream_network", "連線中斷，已退回本次預扣", {}, { "x-should-retry": "false" });
     };
     const h: Record<string, string> = { ...cors(req), "Content-Type": res.headers.get("content-type") || "application/json", "Cache-Control": "no-store", "x-warmth-used": String(r.ok ? r.used : limit), "x-warmth-limit": String(limit), "x-warmth-cat": cat, "x-warmth-cost": String(r.ok ? cost : 0) };
+    if (r.coinFirst) h["x-warmth-cost"] = "0";
+    if (r.coinFirst && r.used === null) delete h["x-warmth-used"];
     if (wantAdv && !adv) h["x-warmth-fallback"] = "basic";
     else if (U.fallback) h["x-warmth-fallback"] = "backup";
     if (lm) h["x-warmth-len"] = lm.id;
@@ -1281,6 +1352,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       }
       h["x-warmth-cost"] = String(q0.due);
       if (r.src === "day") h["x-warmth-used"] = String(Math.max(0, Number(r.used) - q0.back));
+      if (r.src === "pack" && Number.isSafeInteger(r.pack)) h["x-warmth-pack"] = String(r.pack + q0.back);
       return new Response(hideModel(txt0, pubModel), { status: 200, headers: h });
     }
     // 用虹幣付的這句：照實際字數結算（多扣的退回）
@@ -1344,13 +1416,18 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     catch (e: any) { if (e && e.http === 404) return null; throw e; }
   }
   async function quota(req: Request, who: { uid: string; email: string }) {
-    const P = await planOf(who.uid);
-    const used = await usageOf(who.uid, P.bucket);
-    const items = await db("warmth_entitlements?user_id=eq." + who.uid + "&select=sku").catch(() => []);
-    const [pack, month] = await Promise.all([packOf(who.uid).catch(() => null), monthUsed(who.uid).catch(() => null)]);
+    const [P, items, conf] = await Promise.all([
+      planOf(who.uid),
+      db("warmth_entitlements?user_id=eq." + who.uid + "&select=sku").catch(() => null),
+      llmConf(),
+    ]);
+    if (!Array.isArray(items) || items.some(x => typeof x?.sku !== "string")) throw new RightsUnavailable();
+    const [used, pack, month] = await Promise.all([
+      usageOf(who.uid, P.bucket), packOf(who.uid).catch(() => null), monthUsed(who.uid).catch(() => null),
+    ]);
     return json(req, 200, {
       tier: P.plan.id, name: P.plan.name, en: P.plan.en, via: P.via, base: P.base.id, tierUntil: P.tierUntil, passUntil: P.passUntil, reset: P.reset,
-      limits: P.plan.limits, used, cats: CATS, adv: !!(await llmConf()).adv, items: (items || []).map((x: any) => x.sku), no: memberNo(who.uid),
+      limits: P.plan.limits, used, cats: CATS, adv: !!conf.adv, items: items.map((x: any) => x.sku), no: memberNo(who.uid),
       monthLimit: P.plan.limits.chat * MONTH_DAYS, monthUsed: month ? Number(month.chat || 0) : null, pack,
     });
   }
@@ -2360,6 +2437,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       }
       next.updated_at = new Date().toISOString(); next.by = opsName(req) || "營運";
       await db("warmth_config", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ key: "llm", value: next, updated_at: next.updated_at }) });
+      configGeneration++;
       llmCfgCache = null;
       for (const m of [next.basic, next.adv, ...(Array.isArray(next.fallback) ? next.fallback : [])]) if (typeof m === "string") badModel.delete(m);
       console.info("[llm] 營運後台改了模型設定", JSON.stringify({ basic: next.basic || "(Secrets)", adv: next.adv || "(Secrets)", fallback: next.fallback ?? "(Secrets)", by: next.by }));
@@ -2836,6 +2914,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
       if (path.startsWith("/market/")) return await marketWrite(req, path, who);
       return json(req, 404, { error: "沒有這個路徑" });
     } catch (e: any) {
+      if (e instanceof RightsUnavailable) return oaiErr(req,503,"rights_unavailable","暫時無法確認會員權益，請稍後重新整理");
       if (e instanceof CapsUnavailable) return oaiErr(req,503,"caps_unavailable","無法確認消費上限，請稍後再試");
       if (e instanceof AuthServiceUnavailable) return oaiErr(req, 503, "auth_unavailable", "登入服務暫時無法驗證帳號，請稍後再試");
       console.error("[llm] failed:", Number(e?.http) || 0);
