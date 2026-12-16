@@ -111,10 +111,40 @@ export async function verifyScroll(page, frame, baseline) {
     await frame.waitForFunction(()=>WOS.chatScroll.atLatest() && WOS.chatScroll.state().gap<=1);
     await page.waitForTimeout(750);
     assert.equal((await state()).unseen,0);
+    // The incoming row includes the avatar, voice chip and text. They should
+    // settle back into normal layout even after jumping from the unread badge.
+    const rowLayers=await list.evaluate(el=>{
+      const row=Array.from(el.querySelectorAll('.cr-row.cr-their:not(.cr-typing)')).at(-1);
+      const style=getComputedStyle(row);
+      return [getComputedStyle(el).transform,style.transform,style.filter,style.opacity,
+        row.getAnimations().some(a=>a.playState==='finished' && a.effect.getTiming().fill==='both')];
+    });
+    assert.deepEqual(rowLayers,['none','none','none','1',false]);
+    console.log('Newest reply cleared its animation and scale after the jump.');
+    // Freeze the actual incoming animation at its first frame. Do not depend
+    // on the test runner sampling within a particular frame budget.
+    await frame.evaluate(()=>{
+      const paused=document.createElement('style');
+      paused.id='pause-test-reply';
+      paused.textContent='#msglist>.cr-their.xm-rise{animation-play-state:paused!important}';
+      document.head.appendChild(paused);
+    });
     const bottom=await top();
     await append('回到最新時收到的新訊息');
     await frame.waitForFunction(previous=>document.getElementById('msglist').scrollTop>previous &&
       WOS.chatScroll.atLatest() && WOS.chatScroll.state().gap<=1,bottom);
+    const effects=await list.evaluate(el=>{
+      const row=Array.from(el.querySelectorAll('.cr-row.cr-their:not(.cr-typing)')).at(-1);
+      const nodes=[row,row.querySelector('.cr-av'),row.querySelector('.xp-bub')];
+      const result={fresh:row.classList.contains('xm-rise'),
+        filters:nodes.map(node=>getComputedStyle(node).filter),
+        keyframes:row.getAnimations().flatMap(a=>a.effect.getKeyframes().map(f=>[f.filter,f.transform]))};
+      document.getElementById('pause-test-reply').remove();
+      return result;
+    });
+    assert.ok(effects.fresh && effects.keyframes.length>0,'A fresh incoming message must be exercised');
+    assert.deepEqual(effects.filters,['none','none','none']);
+    assert.doesNotMatch(JSON.stringify(effects.keyframes),/blur|scale/);
     await page.mouse.move(x,y);
     await page.mouse.wheel(0,-20);
     await frame.waitForFunction(()=>!WOS.chatScroll.atLatest());

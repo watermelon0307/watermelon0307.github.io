@@ -85,9 +85,9 @@
 .xl-man .xl-bgo { background: linear-gradient(135deg, #FFB3CF, #A99BFF); color: #1C1E28 }
 .xl-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: linear-gradient(90deg, #8FA9FF, #FFB3CF); transform-origin: left; transform: scaleX(0) }
 
-/* ---------- 動效：訊息升起來 ---------- */
-.cr-row.xm-rise { animation: xl-rise .52s cubic-bezier(.18,1.15,.32,1) both; transform-origin: 0 100% }
-.cr-row.xm-rise.xm-me { animation-name: xl-fly; transform-origin: 100% 100% }
+/* 不縮放、模糊或保留末幀。頁面被覆蓋時動效可能暫停在任意一幀。 */
+.cr-row.xm-rise { animation: xl-rise .18s cubic-bezier(.2,.8,.2,1) }
+.cr-row.xm-rise.xm-me { animation-name: xl-fly }
 .xt-wrap.xm-rise, .xw-card.xm-rise { animation: xl-rise .5s cubic-bezier(.18,1.15,.32,1) both; transform-origin: 0 100% }
 .xc-card.xm-rise { animation: xl-rise .45s cubic-bezier(.18,1.1,.32,1) both }
 
@@ -102,8 +102,8 @@
 .cr-foot :is(.emop .emoc, .stkp .stkc):nth-child(n+33) { animation-delay: .18s }
 .cr-foot .emoc:active { transform: scale(1.25); transition: transform .12s }
 
-@keyframes xl-rise { 0% { opacity: 0; transform: translateY(26px) scale(.9); filter: blur(3px) } 60% { opacity: 1; filter: blur(0) } 100% { opacity: 1; transform: none; filter: none } }
-@keyframes xl-fly { 0% { opacity: 0; transform: translateY(64px) scale(.72) } 55% { opacity: 1 } 100% { opacity: 1; transform: none } }
+@keyframes xl-rise { from { opacity: .75; transform: translateY(5px) } to { opacity: 1; transform: none } }
+@keyframes xl-fly { from { opacity: .7; transform: translateY(10px) } to { opacity: 1; transform: none } }
 @keyframes xl-panel { 0% { opacity: 0; transform: translateY(18px) scale(.82) } 100% { opacity: 1; transform: none } }
 @keyframes xl-emo { 0% { opacity: 0; transform: translateY(10px) scale(.4) } 100% { opacity: 1; transform: none } }
 @keyframes xl-deal { 0% { opacity: 0; transform: translate(-26px, 14px) rotate(-6deg) scale(.86) } 100% { opacity: 1; transform: none } }
