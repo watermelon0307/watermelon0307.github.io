@@ -48,12 +48,13 @@ export async function verifyAffection(page,frame,openMain,baseline) {
   console.log('Affection restored',JSON.stringify(restored));
   assert.equal(restored.header,'4');
   assert.deepEqual(restored.log,[1,1,1,1]);
-  assert.match(await frame.locator('#sidep .af-rule').innerText(),/今日已[計计]入/);
+  // WebKit can apply visibility a frame after side=true. Read the label once the card is on screen.
   await frame.waitForFunction(()=>{
     const card=document.querySelector('#sidep .afc'),rect=card.getBoundingClientRect();
     return document.getElementById('sidep').getBoundingClientRect().left<1 &&
       card.contains(document.elementFromPoint(rect.right-22,rect.top+20));
   });
+  assert.match(await frame.locator('#sidep .af-rule').innerText(),/今日已[計计]入/);
   if(process.env.AFF_SHOTS) {
     await page.screenshot({path:process.env.AFF_SHOTS+'/affection.png',animations:'disabled'});
   }
