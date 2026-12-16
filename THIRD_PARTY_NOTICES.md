@@ -1463,3 +1463,22 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 桐谷遙 | /avatars/sekai-haruka.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite02/haruka/now/navi_icon.png.webp) |
 | 桃井愛莉 | /avatars/sekai-airi.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite02/airi/now/navi_icon.png.webp) |
 | 日野森雫 | /avatars/sekai-shizuku.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite02/shizuku/now/navi_icon.png.webp) |
+
+## VOCALOID／虛擬歌手｜VOCALOID／虛擬歌手
+
+[Piapro Characters 角色資料](https://piapro.net/pages/character)。以歌手形象和發行沿革為主，涵蓋多種語音合成平台。採 Piapro 官方頭像及聲庫角色形象圖。
+[IA](https://www.vocaloid.com/products/show/v3l_ia)、[OИE](https://zh.moegirl.org.cn/ONE(CeVIO))、[flower](https://zh.moegirl.org.cn/V_flower)、[GUMI](https://www.ssw.co.jp/characters/gumi/)、[重音テト](https://www.ah-soft.com/synth-v/teto/)。後五位的形象圖取自萌娘百科收錄的設定圖。歌手關係如為並列發行、聲庫比較或合唱示範，僅供索引，不視作固定人物劇情。各圖片歸原權利人，未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 圖片來源 |
+|---|---|---|
+| 初音未來 | /avatars/vocal-miku.jpg | [虛擬歌手形象圖](https://piapro.net/images/btn_miku.jpg) |
+| 鏡音鈴 | /avatars/vocal-rin.jpg | [虛擬歌手形象圖](https://piapro.net/images/btn_rin.jpg) |
+| 鏡音連 | /avatars/vocal-len.jpg | [虛擬歌手形象圖](https://piapro.net/images/btn_len.jpg) |
+| 巡音流歌 | /avatars/vocal-luka.jpg | [虛擬歌手形象圖](https://piapro.net/images/btn_luka.jpg) |
+| KAITO | /avatars/vocal-kaito.jpg | [虛擬歌手形象圖](https://piapro.net/images/btn_kaitov3.jpg) |
+| MEIKO | /avatars/vocal-meiko.jpg | [虛擬歌手形象圖](https://piapro.net/images/btn_meikov3.jpg) |
+| IA | /avatars/vocal-ia.png | [虛擬歌手形象圖](https://storage.moegirl.org.cn/moegirl/commons/4/49/VOCALOID_IA01.png!/fw/280?v=20231007131908) |
+| OИE | /avatars/vocal-one.png | [虛擬歌手形象圖](https://storage.moegirl.org.cn/moegirl/commons/a/a8/ONE_-ARIA_ON_THE_PLANETES-111.png!/fw/244?v=20231007045635) |
+| Vflower | /avatars/vocal-flower.png | [虛擬歌手形象圖](https://storage.moegirl.org.cn/moegirl/commons/d/de/V4_flower.png!/fw/245?v=20260209200202) |
+| GUMI | /avatars/vocal-gumi.png | [虛擬歌手形象圖](https://storage.moegirl.org.cn/moegirl/commons/4/4a/GUMI.png!/fw/280?v=20211014051321) |
+| 重音Teto | /avatars/vocal-teto.png | [虛擬歌手形象圖](https://storage.moegirl.org.cn/moegirl/commons/6/68/Teto_SV.png!/fw/200?v=20230422150820) |

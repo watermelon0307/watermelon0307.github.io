@@ -321,7 +321,7 @@
   }
   // 分類導航：全部、原創、動漫、遊戲、虛擬
   function kindOf(c) {
-    if (c.src === 'fan' || (c.src === 'community' && c.kind === 'fan')) { var t = c.workType || ''; return (t === 'anime' || t === 'manga') ? 'anime' : t === 'game' ? 'game' : /vtuber|net/.test(t) ? 'virtual' : 'fanother'; }
+    if (c.src === 'fan' || (c.src === 'community' && c.kind === 'fan')) { var t = c.workType || ''; return (t === 'anime' || t === 'manga') ? 'anime' : t === 'game' ? 'game' : /vtuber|net|^virtual$/.test(t) ? 'virtual' : 'fanother'; }
     if (c.species.indexOf('ai') >= 0) return 'virtual';
     return 'original';
   }

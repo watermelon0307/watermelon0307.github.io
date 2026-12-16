@@ -128,7 +128,7 @@
     var prefix = /^official_([a-z0-9-]+)_/.exec(c.rid);
     var book = game ? prefix && prefix[1] : c.animeBook;
     var link = book ? '<a class="hb-story-read" href="../roles/?work=' + encodeURIComponent(book) +
-      (game ? '&amp;type=game&amp;edition=' + encodeURIComponent(c.edition) : '&amp;type=anime') +
+      (game ? '&amp;type=game&amp;edition=' + encodeURIComponent(c.edition) : c.workType === 'virtual' ? '&amp;type=virtual' : '&amp;type=anime') +
       '&amp;read=story#' + encodeURIComponent(c.rid) + '" target="_blank" rel="noopener">在公開圖鑑只看故事背景 ↗</a>' : '';
     return (showTime && c.district ? '<p class="hb-story-time">' + esc(c.district) + '</p>' : '') + p(c.background) + link;
   }
@@ -143,7 +143,7 @@
       if (c.src === 'fan') age = esc(D.fanAge(c.rid, c.age, c.ageNote) || '本篇歲數待核對');
       h += blk('基本資料', kv([['年齡', age + (c.ageBand ? ' <small>' + esc((D.AGES.filter(function (a) { return a[0] === c.ageBand; })[0] || [0, ''])[1]) + '</small>' : '')], ['性別', esc(c.gender)], ['生日', esc(bdText(c.birthday))], ['星座', c.zodiac ? esc(c.zodiac) + '座' : ''], ['職業', esc(c.occupation)], ['身分', c.jobs.length ? esc(c.jobs.map(function (k) { return lab(D.JOBS, k); }).join('、')) : ''], ['種族', esc(c.species.map(function (k) { return lab(D.SPECIES, k); }).join('、'))], ['國籍・地區', esc([c.nation, showTime ? '' : c.district].filter(Boolean).join('・'))], ['遊戲版本', game ? esc([c.editionTitle, c.edition].filter(Boolean).join(' · ')) : ''], ['MBTI', c.mbti ? esc(c.mbti) + (c.mbtiOwn ? '' : ' <small>系統推測</small>') : ''], ['世界觀', esc(c.worlds.map(function (k) { return (D.WORLD_BY[k] || {}).zh || k; }).join('、'))]]));
       if (c.src === 'fan' && Array.isArray(SC.profile) && SC.profile.length) {
-        h += blk(c.workType === 'game' ? '遊戲人物資料' : '動畫人物資料', kv(SC.profile.map(function (pair) { return [pair[0], esc(pair[1])]; })));
+        h += blk(c.workType === 'game' ? '遊戲人物資料' : c.workType === 'virtual' ? '歌手資料' : '動畫人物資料', kv(SC.profile.map(function (pair) { return [pair[0], esc(pair[1])]; })));
         if (SC.stillRef && /^https:\/\/www\.madoka-magica\.com\/tv\/story\/SYS\/CONTENTS\/story_\d+_photo_\d+$/.test(SC.stillRef.url)) {
           h += '<a class="hb-story-read" href="' + esc(SC.stillRef.url) + '" target="_blank" rel="noopener noreferrer">官網劇照 · 第 ' + esc(String(SC.stillRef.episode)) + ' 集 ↗</a>';
         }

@@ -174,7 +174,7 @@ async function run(BR) {
         control.click();
         const block=pane().querySelector('[data-v="bg"]').closest('.hb-spoil');
         const link=block.querySelector('a');
-        const path='../roles/?work='+row.book+(row.edition?'&type=game&edition='+row.edition:'&type=anime')+'&read=story#'+row.id;
+        const path='../roles/?work='+row.book+(row.edition?'&type=game&edition='+row.edition:row.virtual?'&type=virtual':'&type=anime')+'&read=story#'+row.id;
         if(link?.getAttribute('href')!==path || !link.relList.contains('noopener'))errors.push(row.id+' 閱讀連結');
         const body=[...block.querySelectorAll('p')].map(el=>el.textContent);
         if(body.length!==(stage?2:1) || body.at(-1)!==card.background || (stage&&body[0]!==card.district))errors.push(row.id+' 背景或時點');

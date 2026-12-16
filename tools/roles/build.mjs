@@ -117,6 +117,7 @@ function buildPack(series,pack) {
         card.showcase.profile.push(['頭像來源',profile.portraitNote]);
       }
     }
+    if(card.source.type==='virtual')card.fanNote=card.fanNote.replace('劇照權利','歌手形象圖權利');
     if(game){
       card.fanNote=card.fanNote.replace('劇照權利','遊戲圖片權利');
       data.tags.core.splice(1,0,'遊戲版');
@@ -206,7 +207,7 @@ function buildPack(series,pack) {
     const game=c.source.type==='game';
     book.push('## '+c.name,c.avatar?(game?'![遊戲角色圖](..':c.showcase.profile?.some(([label])=>label==='頭像來源')?'![角色圖](..':'![劇照](..')+c.avatar+')':'**待補頭像**　'+c.showcase.pendingAvatar+'。',d.tags.core.map(t=>'「'+t+'」').join(' ')+' · '+d.tags.contrast,
       [d.gender,c.showcase.ageNote || (d.age&&d.age+' 歲'),d.occupation,d.district].filter(Boolean).join(' · '),
-      ...(c.showcase.profile?[(game?'**遊戲人物資料**　':'**動畫人物資料**　')+[...(d.birthday?[['生日',d.birthday.split('-').map(Number).join(' 月 ')+' 日']]:[]),...c.showcase.profile].map(x=>x.join(' ')).join(' · ')]:[]),
+      ...(c.showcase.profile?[(game?'**遊戲人物資料**　':c.source.type==='virtual'?'**歌手資料**　':'**動畫人物資料**　')+[...(d.birthday?[['生日',d.birthday.split('-').map(Number).join(' 月 ')+' 日']]:[]),...c.showcase.profile].map(x=>x.join(' ')).join(' · ')]:[]),
       d.appearance,
       '### 故事背景',...d.background.split('\n'),'### 人格與內心',...d.persona.split('\n'),d.secrets[0].text,
       '偏好｜'+d.likes.join('、')+'\n\n介意｜'+d.dislikes.join('、'),

@@ -1,10 +1,24 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 419 人。66 張卡列單一歲數，271 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 430 人。66 張卡列單一歲數，282 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [VOCALOID／虛擬歌手](https://watermelon0307.github.io/roles/?work=vocal) · 11 位
+
+- **補充說明**　[初音未來](https://watermelon0307.github.io/roles/?work=vocal#official_vocal_miku)　角色設定 16 歲
+- **補充說明**　[鏡音鈴](https://watermelon0307.github.io/roles/?work=vocal#official_vocal_rin)　角色設定 14 歲
+- **補充說明**　[鏡音連](https://watermelon0307.github.io/roles/?work=vocal#official_vocal_len)　角色設定 14 歲
+- **補充說明**　[巡音流歌](https://watermelon0307.github.io/roles/?work=vocal#official_vocal_luka)　角色設定 20 歲
+- **補充說明**　[KAITO](https://watermelon0307.github.io/roles/?work=vocal#official_vocal_kaito)　官方形象未設固定歲數
+- **補充說明**　[MEIKO](https://watermelon0307.github.io/roles/?work=vocal#official_vocal_meiko)　官方形象未設固定歲數
+- **補充說明**　[IA](https://watermelon0307.github.io/roles/?work=vocal#official_vocal_ia)　ARIA 星形象，沒有明確的人類實歲
+- **補充說明**　[OИE](https://watermelon0307.github.io/roles/?work=vocal#official_vocal_one)　ARIA 星的妹妹形象，實歲未明
+- **補充說明**　[Vflower](https://watermelon0307.github.io/roles/?work=vocal#official_vocal_flower)　形象資料列 16 歲（依角色條目）
+- **補充說明**　[GUMI](https://watermelon0307.github.io/roles/?work=vocal#official_vocal_gumi)　形象未設單一固定歲數
+- **補充說明**　[重音Teto](https://watermelon0307.github.io/roles/?work=vocal#official_vocal_teto)　形象設定 31 歲
 
 ## [世界計畫 Project SEKAI](https://watermelon0307.github.io/roles/?work=sekai) · 20 位
 

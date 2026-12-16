@@ -13,11 +13,12 @@ let guarded = false;
 let cards = [], shown = 20, active = '', fromList = false;
 let edition = '';
 let media = '';
-const matchesMedia = c => !media || (c.edition ? 'game' : 'anime') === media;
+const matchesMedia = c => !media || (c.virtual ? 'virtual' : c.edition ? 'game' : 'anime') === media;
 
 function chooseMedia(type, title) {
-  media = type === 'game' || type === 'anime' ? type : '';
-  $('search-hint').textContent = media === 'anime' ? '用空格組合條件，例如「冰菓 折木」。' :
+  media = ['virtual','game','anime'].includes(type) ? type : '';
+  $('search-hint').textContent = media === 'virtual' ? '可搜尋歌手姓名、聲庫或別名。' :
+    media === 'anime' ? '用空格組合條件，例如「冰菓 折木」。' :
     media === 'game' ? '可搜尋「皇家版 雨宮蓮」或「SDR2 七海」。' : '用空格組合條件，例如「P5R 雨宮蓮」。';
   for (const button of $('media').children) {
     button.setAttribute('aria-pressed', String(button.dataset.type === media));
@@ -255,7 +256,7 @@ function story(section, current) {
     // 只保留人物資料列與故事背景。新增加的章節也要經過確認才能在這個模式顯示。
     if (storyOnly && !inBackground) {
       const profileRow = inProfile && !line.startsWith('「') &&
-        (line.includes(' · ') || /^\*\*(?:動畫人物資料|遊戲人物資料|日語配音)\*\*/.test(line));
+        (line.includes(' · ') || /^\*\*(?:動畫人物資料|遊戲人物資料|歌手資料|日語配音)\*\*/.test(line));
       if (!profileRow) continue;
     }
     // 設定集單獨閱讀時保留年齡。圖鑑頂部已顯示，只去掉檔案列中完全相同的一欄。

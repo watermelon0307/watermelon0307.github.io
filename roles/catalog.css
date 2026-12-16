@@ -150,3 +150,8 @@ img[src$="/avatars/persona-makoto.webp"] { object-position: center top !importan
 .series .initial { margin: 0; width: min(45%, 90px) }
 #bio .initial { flex: 0 0 28%; margin: 5px }
 .still-ref { display: block; color: #bfddff; padding: 10px 0; min-height: 44px; font-size: 15px; text-decoration: underline; text-underline-offset: 4px }
+
+/* 直幅形象圖保留頭部，原圖檔不裁切。 */
+img[src*="/avatars/vocal-"][src$=".png"],
+img[src*="/avatars/fm-ming."] { object-position: 50% top !important }
+@media(max-width:360px) { #media button { padding: 4px 2px; font-size: 14px } }

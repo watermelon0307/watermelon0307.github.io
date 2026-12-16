@@ -109,7 +109,8 @@ try {
     const ageList = group => group.map(c=>'年齡　'+(c.ageText || '本篇歲數待核對'));
     const games = list.filter(c=>c.edition);
     const gameNames = [...new Set(games.map(c=>c.title))];
-    const showsByTitle = [...new Set(list.filter(c=>!c.edition).map(c=>c.title))];
+    const showsByTitle = [...new Set(list.filter(c=>!c.edition && !c.virtual).map(c=>c.title))];
+    const singerTitles = [...new Set(list.filter(c=>c.virtual).map(c=>c.title))];
     const combined = async (q, names) => {
       await page.locator('#query').fill(q);
       assert.deepEqual(await page.locator('.card h2').allTextContents(), names, q);
@@ -220,7 +221,12 @@ try {
     await typeTab('').click();
     assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),'SDR2');
     await page.locator('#reset').click();
-    assert.equal(await page.locator('.series').count(),gameNames.length+showsByTitle.length);
+    assert.equal(await page.locator('.series').count(),gameNames.length+showsByTitle.length+singerTitles.length);
+    await typeTab('virtual').click();
+    assert.deepEqual(await page.locator('.series h2').allTextContents(),singerTitles);
+    await combined('初音未來',['初音未來']);
+    await page.locator('#reset').click();
+    await typeTab('').click();
     console.log(width+'px 動漫與遊戲分類、人物清單年齡、分類搜尋、回到全部、劇透與閱讀連結通過');
     await page.goto(origin + '/roles/#official_dali_libing');
     await view('李餅');
@@ -697,7 +703,7 @@ try {
       if (edition) assert((await page.locator('#bio > div > small').innerText()).includes(worlds[book][code].name));
       assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
       const excerpt = await page.locator('#story').innerText();
-      const sheet = edition ? '遊戲人物資料' : '動畫人物資料';
+      const sheet = edition ? '遊戲人物資料' : book === 'vocal' ? '歌手資料' : '動畫人物資料';
       const withoutSheet = (book === 'fm' && name === '石嚴') || book === 'csm' && ['三鷹朝','吉田寬文'].includes(name);
       if (withoutSheet) {
         const placeholder = page.locator('#bio > small');
@@ -759,7 +765,7 @@ try {
       }
       if (book === 'hanako') {
         assert.match(excerpt,/第一季/);
-        if (name === '三葉惣助') assert.match(background,/同班[\s\S]+鏡之地獄[\s\S]+新三葉/);
+        if (name === '三葉惣助') assert.match(background,/同一班[\s\S]+鏡之地獄[\s\S]+新三葉/);
         if (name === '花子君') assert.match(background,/八尋寧寧[\s\S]+柚木普/);
         if (name === '柚木司') assert.match(background,/孿生弟弟/);
       }
@@ -1044,11 +1050,11 @@ try {
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
     const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯'],['霍爾','流星'],['卡西法','流星'],['宮園薰','幼年就曾聽過']]);
-    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6],['kusuri',8],['violet',5],['madoka',6],['haikyu',15],['fm',27],['hanako',10]]) {
+    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6],['kusuri',8],['violet',5],['madoka',6],['haikyu',15],['fm',27],['hanako',10],['vocal',11]]) {
       const entries = list.filter(c=>c.book===book);
       assert.equal(entries.length,count);
       for (const c of entries) {
-        await page.goto(origin+'/roles/?work='+book+'&type=anime&read=story#'+c.id);
+        await page.goto(origin+'/roles/?work='+book+'&type='+(c.virtual?'virtual':'anime')+'&read=story#'+c.id);
         await checkExcerpt(c.name,c.title);
         if (['szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka','haikyu','fm','hanako'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
         await everything.click();

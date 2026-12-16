@@ -63,6 +63,7 @@ for (const [book, pack] of [...Object.entries(packs).reverse(), ...Object.entrie
     rows.push({ id: card.id, name, title, book, avatar, focus, aliases: card.aliases || [], ...(brief ? {brief:true} : {}),
       ...(card.showcase?.stillRef ? {stillRef:card.showcase.stillRef} : {}),
       ...(animeWorld ? {animeWorld:true} : {}),
+      ...(card.source.type==='virtual' ? {virtual:true} : {}),
       ...(card.showcase?.edition ? {edition:card.showcase.edition, editionTitle:card.showcase.editionTitle} : {}),
       ...(ageText ? {ageText} : {}),
       tags: card.data.tags.core.filter(t => t !== title) });

@@ -42,7 +42,7 @@ for(const [name,first,last] of [
     sections.set(work,groups.get(name));
   }
 }
-const waiting=[],unconfirmed=[],gameImages=[];
+const waiting=[],unconfirmed=[],gameImages=[],singerImages=[];
 let count=0;
 for(const [i,row] of rows.entries()){
   const [title,names,extra]=row.split('|');
@@ -71,6 +71,7 @@ for(const [i,row] of rows.entries()){
       }else assert(card.avatar?.startsWith('/avatars/') && fs.existsSync('.'+card.avatar),name);
       const note=card.showcase?.profile?.find(([key])=>key==='頭像來源')?.[1];
       if(note && note.includes('待核對'))unconfirmed.push('- 《'+title+'》'+name+'　'+note+'。');
+      else if (card.source.type==='virtual' && card.avatar)singerImages.push(card.id);
       else if (card.source.type==='game' && card.avatar)gameImages.push(card.id);
       added.push(name===card.name?name:name+'（庫名「'+card.name+'」）');
     }else if(Object.values(series[pack]?.reviewed||{}).some(r=>r.id===card.id)){
@@ -98,7 +99,7 @@ assert(Object.values(series).every(p=>titles.has(p.title)));
 assert([...identityChecks.keys()].every(title=>titles.has(title)));
 const written=Object.values(series).reduce((n,p)=>n+p.count,0);
 const revised=Object.values(series).reduce((n,p)=>n+Object.keys(p.reviewed||{}).length,0);
-const summary=rows.length+' 組作品，共 '+count+' 項。本次新增文字卡 '+written+' 項，其中 '+(written-waiting.length-unconfirmed.length-gameImages.length)+' 項已配劇照，'+gameImages.length+' 項採遊戲角色圖，'+unconfirmed.length+' 項已配角色圖待核對，'+waiting.length+' 項待補圖。原有角色已增補劇照與對話 '+revised+' 項，原有角色待核對 '+(used.size-written-revised)+' 項，待建 '+(count-used.size)+' 項。';
+const summary=rows.length+' 組作品，共 '+count+' 項。本次新增文字卡 '+written+' 項，其中 '+(written-waiting.length-unconfirmed.length-gameImages.length-singerImages.length)+' 項採動畫劇照或角色圖，'+singerImages.length+' 項採虛擬歌手形象圖，'+gameImages.length+' 項採遊戲角色圖，'+unconfirmed.length+' 項已配角色圖待核對，'+waiting.length+' 項待補圖。原有角色已增補劇照與對話 '+revised+' 項，原有角色待核對 '+(used.size-written-revised)+' 項，待建 '+(count-used.size)+' 項。';
 const table=(name,data,prefix='## ')=>[prefix+name,'','| 序號 | 作品 | 項數 | 角色與形態 |','|---:|---|---:|---|',...data,''];
 const totals=[...groups.values()].reduce((sum,g)=>sum+g.total,0);
 assert.equal(totals,count-used.size);

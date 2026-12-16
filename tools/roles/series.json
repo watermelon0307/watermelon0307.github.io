@@ -4306,5 +4306,129 @@
       "shizuku": "game"
     },
     "count": 20
+  },
+  "vocal": {
+    "title": "VOCALOID／虛擬歌手",
+    "en": "Virtual Singers",
+    "credit": "不同發行方推出的虛擬歌手企劃",
+    "author": "各角色設計與發行團隊",
+    "dialogues": true,
+    "world": "urban",
+    "category": "fantasy",
+    "nation": "日本",
+    "students": [
+      "miku",
+      "rin",
+      "len",
+      "ia",
+      "one",
+      "flower",
+      "gumi"
+    ],
+    "profiles": {
+      "miku": {
+        "portraitNote": "虛擬歌手形象圖"
+      },
+      "rin": {
+        "portraitNote": "虛擬歌手形象圖"
+      },
+      "len": {
+        "portraitNote": "虛擬歌手形象圖"
+      },
+      "luka": {
+        "portraitNote": "虛擬歌手形象圖"
+      },
+      "kaito": {
+        "portraitNote": "虛擬歌手形象圖"
+      },
+      "meiko": {
+        "portraitNote": "虛擬歌手形象圖"
+      },
+      "ia": {
+        "portraitNote": "虛擬歌手形象圖"
+      },
+      "one": {
+        "portraitNote": "虛擬歌手形象圖"
+      },
+      "flower": {
+        "portraitNote": "虛擬歌手形象圖"
+      },
+      "gumi": {
+        "portraitNote": "虛擬歌手形象圖"
+      },
+      "teto": {
+        "portraitNote": "虛擬歌手形象圖"
+      }
+    },
+    "ageNotes": {
+      "miku": "角色設定 16 歲",
+      "rin": "角色設定 14 歲",
+      "len": "角色設定 14 歲",
+      "luka": "角色設定 20 歲",
+      "kaito": "官方形象未設固定歲數",
+      "meiko": "官方形象未設固定歲數",
+      "ia": "ARIA 星形象，沒有明確的人類實歲",
+      "one": "ARIA 星的妹妹形象，實歲未明",
+      "flower": "形象資料列 16 歲（依角色條目）",
+      "gumi": "形象未設單一固定歲數",
+      "teto": "形象設定 31 歲"
+    },
+    "portraitFocus": {
+      "ia": 50,
+      "one": 50,
+      "flower": 50,
+      "gumi": 50,
+      "teto": 50
+    },
+    "sources": {
+      "miku": "https://piapro.net/images/btn_miku.jpg",
+      "rin": "https://piapro.net/images/btn_rin.jpg",
+      "len": "https://piapro.net/images/btn_len.jpg",
+      "luka": "https://piapro.net/images/btn_luka.jpg",
+      "kaito": "https://piapro.net/images/btn_kaitov3.jpg",
+      "meiko": "https://piapro.net/images/btn_meikov3.jpg",
+      "ia": "https://storage.moegirl.org.cn/moegirl/commons/4/49/VOCALOID_IA01.png!/fw/280?v=20231007131908",
+      "one": "https://storage.moegirl.org.cn/moegirl/commons/a/a8/ONE_-ARIA_ON_THE_PLANETES-111.png!/fw/244?v=20231007045635",
+      "flower": "https://storage.moegirl.org.cn/moegirl/commons/d/de/V4_flower.png!/fw/245?v=20260209200202",
+      "gumi": "https://storage.moegirl.org.cn/moegirl/commons/4/4a/GUMI.png!/fw/280?v=20211014051321",
+      "teto": "https://storage.moegirl.org.cn/moegirl/commons/6/68/Teto_SV.png!/fw/200?v=20230422150820"
+    },
+    "labels": {
+      "miku": "虛擬歌手形象圖",
+      "rin": "虛擬歌手形象圖",
+      "len": "虛擬歌手形象圖",
+      "luka": "虛擬歌手形象圖",
+      "kaito": "虛擬歌手形象圖",
+      "meiko": "虛擬歌手形象圖",
+      "ia": "虛擬歌手形象圖",
+      "one": "虛擬歌手形象圖",
+      "flower": "虛擬歌手形象圖",
+      "gumi": "虛擬歌手形象圖",
+      "teto": "虛擬歌手形象圖"
+    },
+    "imageFormats": {
+      "ia": "png",
+      "one": "png",
+      "flower": "png",
+      "gumi": "png",
+      "teto": "png"
+    },
+    "pending": {},
+    "imageCredit": "以歌手形象和發行沿革為主，涵蓋多種語音合成平台。採 Piapro 官方頭像及聲庫角色形象圖",
+    "homeStyle": "japanese",
+    "origins": {
+      "miku": "virtual",
+      "rin": "virtual",
+      "len": "virtual",
+      "luka": "virtual",
+      "kaito": "virtual",
+      "meiko": "virtual",
+      "ia": "virtual",
+      "one": "virtual",
+      "flower": "virtual",
+      "gumi": "virtual",
+      "teto": "virtual"
+    },
+    "count": 11
   }
 }
