@@ -68,6 +68,10 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 @keyframes pulseG{0%,100%{box-shadow:0 0 0 0 rgba(95,224,176,.5)}50%{box-shadow:0 0 0 5px rgba(95,224,176,0)}}
 .wave{animation:wave 1.6s ease-out infinite}.wave2{animation-delay:.55s}.wave3{animation-delay:1.1s}.glowp{animation:glowp 1.8s ease-out infinite}
 .in{animation:pop .34s cubic-bezier(.2,.8,.2,1) both}
+/* 訊息含頭像與語音列，避免整列縮放後停留在合成圖層。淡入結束就交回普通排版。 */
+@keyframes crRowIn{from{opacity:.45}to{opacity:1}}
+.in.cr-row{animation:crRowIn .18s ease-out}
+@media(prefers-reduced-motion:reduce){#msglist>.in.cr-row{animation:none!important}}
 .d1{animation:dot 1.1s infinite}.d2{animation:dot 1.1s .15s infinite}.d3{animation:dot 1.1s .3s infinite}
 .rip{animation:rip 2s ease-out infinite}.rip2{animation-delay:1s}.nudge{animation:nudge 2.2s ease-in-out infinite}
 .drift{animation:drift 10s ease-in-out infinite}.breathe{animation:breathe 4.6s ease-in-out infinite}
@@ -353,7 +357,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </sc-if>
       </div>
     </sc-if>
-    <div id="msglist" class="ns cr-list" data-shape="{{cs.shape}}" sc-camel-on-wheel="{{swh}}" sc-camel-on-pointer-down="{{spd}}" sc-camel-on-pointer-move="{{spm}}" sc-camel-on-pointer-up="{{spu}}" sc-camel-on-pointer-cancel="{{spu}}" style="position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 12px; display: flex; flex-direction: column; touch-action: pan-y; transform: translateX({{chv.shift}}px); transition: {{chv.shTr}}">
+    <div id="msglist" class="ns cr-list" data-shape="{{cs.shape}}" sc-camel-on-wheel="{{swh}}" sc-camel-on-pointer-down="{{spd}}" sc-camel-on-pointer-move="{{spm}}" sc-camel-on-pointer-up="{{spu}}" sc-camel-on-pointer-cancel="{{spu}}" style="position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 12px; display: flex; flex-direction: column; touch-action: pan-y; transform: {{chv.shift}}; transition: {{chv.shTr}}">
       <sc-for list="{{msgs}}" as="m" hint-placeholder-count="3" memo>
         <sc-if value="{{m.divider}}" hint-placeholder-val="{{true}}">
           <div class="in cr-div" style="align-self: center; margin: 16px 0 4px; padding: 3px 12px; border-radius: 11px; background: {{t.chip}}; font-size: 11.5px; letter-spacing: .06em; color: {{t.muted}}"><span>{{m.dividerText}}</span></div>
@@ -2559,7 +2563,7 @@ class Component extends DCLogic {
       rows: sorted.map((k) => { const m = lastOf(k), n = s.unread[k] || 0, pending = this.__isTyping ? this.__isTyping(k) : s.typing === k; return { name: C[k].nicks[s.npc[k].nick], mark: C[k].mark, bg: C[k].av[s.npc[k].av % 4], ink: C[k].ink, ringB: C[k].ringB, deco: C[k].deco, decoC: C[k].decoC, prev: pending ? '輸入中…' : preview(k), prevC: pending ? '#7FE3BD' : (n ? '#C9D3F0' : '#7889B0'), time: m ? this.hm(m.ts) : '', lis: s.together === k, n, bT: n ? 'scale(1)' : 'scale(0)', aria: C[k].name + (n ? '，' + n + ' 則未讀' : ''), open: () => this.openChat(k) }; }),
       openNew: () => this.setState({ sheet: 'new' }),
       newOpts: this.ORDER.map((k) => ({ n: '邀請 ' + C[k].name + ' 一起聽', d: s.together === k ? '正在一起聽' : '直接在聊天室送出邀請', mark: C[k].mark, bg: C[k].av[s.npc[k].av % 4], ink: C[k].ink, run: () => { this.openChat(k); this.later(560, () => this.invite(k)); } })),
-      chv: { t: s.view === 'chat' ? 'none' : 'translateX(104%)', vis: s.view === 'chat' ? 'visible' : 'hidden', shift: (s.side ? -60 : (s.sdrag ? s.sdx * 0.18 : 0)).toFixed(1), shTr: s.sdrag ? 'none' : 'transform .45s cubic-bezier(.2,.9,.2,1)', tabOp: s.side ? 0 : 1, hintOp: s.hint && !s.call && s.view === 'chat' && !s.side ? 1 : 0 },
+      chv: { t: s.view === 'chat' ? 'none' : 'translateX(104%)', vis: s.view === 'chat' ? 'visible' : 'hidden', shift: s.side ? 'translateX(-60px)' : s.sdrag ? 'translateX(' + (s.sdx * 0.18).toFixed(1) + 'px)' : 'none', shTr: s.sdrag ? 'none' : 'transform .45s cubic-bezier(.2,.9,.2,1)', tabOp: s.side ? 0 : 1, hintOp: s.hint && !s.call && s.view === 'chat' && !s.side ? 1 : 0 },
       toInbox: () => this.setState({ view: 'inbox', side: false, sheet: '' }),
       threadStatus: {
         visible: !!threadStatus, failed: threadStatus === 'failed' || threadStatus === 'older',
