@@ -3,8 +3,12 @@ on:
   workflow_dispatch:
     inputs:
       paid:
-        description: 允許測試一次主線、一次強制逾時及一次備援，最多三次上游請求
+        description: 允許測試正式路由與自然備援，最多兩次短請求
         required: true
+        type: boolean
+        default: false
+      force_timeout:
+        description: 若主線成功，再驗證一次強制逾時及備援，合計上限三次
         type: boolean
         default: false
 
@@ -34,6 +38,8 @@ jobs:
           version: latest
       - name: 建立限時測試函式
         id: stage
+        env:
+          FORCE: ${{ inputs.force_timeout }}
         run: |
           set -eu
           [[ "$PROJECT_REF" =~ ^[a-z0-9]{20}$ ]]
@@ -49,7 +55,8 @@ jobs:
           ! grep -q 'D\.serve(' "$dir/route.ts" || exit 1
           cp supabase/functions/llm/quota.ts "$dir/"
           sed 's|../../supabase/functions/llm/index.ts|./route.ts|' tools/relay-test/paid-route.ts > "$dir/check.ts"
-          echo "const digest = '$digest', expires = $(( $(date +%s) + 300 ))000;" > "$dir/index.ts"
+          [[ "$FORCE" =~ ^(true|false)$ ]]
+          echo "const force = $FORCE, digest = '$digest', expires = $(( $(date +%s) + 300 ))000;" > "$dir/index.ts"
           cat >> "$dir/index.ts" <<'EDGE'
           import { check } from "./check.ts";
           let used = false;
@@ -63,7 +70,7 @@ jobs:
             if (req.method === "HEAD") return new Response(null, { status: 204 });
             if (req.method !== "POST") return new Response(null, { status: 405 });
             used = true;
-            try { return Response.json(await check(Deno.env)); }
+            try { return Response.json(await check(Deno.env, fetch, force)); }
             catch { return Response.json({ ok: false, error: "config_or_transport" }); }
           });
           EDGE

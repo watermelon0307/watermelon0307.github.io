@@ -13,14 +13,14 @@ async function run({ second = true, body, status = 200 } = {}) {
     assert.equal(req.max_tokens, 64);
     assert.equal(req.stream, true);
     seen.push(req.model);
-    if (seen.length === 2) return new Promise((_, reject) => o.signal.addEventListener("abort", () => reject(o.signal.reason)));
+    if (status === 200 && seen.length === 2) return new Promise((_, reject) => o.signal.addEventListener("abort", () => reject(o.signal.reason)));
     const stream = body ?? 'data: {"choices":[{"delta":{"role":"assistant","reasoning_content":"secret"}}]}\r\n' +
       'data: {"choices":[{"delta":{"content":"好"}}]}\n\ndata: [DONE]';
     return new Response(new ReadableStream({ start(c) {
       for (const b of new TextEncoder().encode(stream)) c.enqueue(Uint8Array.of(b));
       c.close();
-    }}), { status });
-  });
+    }}), { status: seen.length === 1 ? status : 200 });
+  }, true);
   assert.ok(!/secret|好|Bearer/.test(JSON.stringify(result)));
   return { result, seen };
 }
@@ -31,8 +31,13 @@ assert.equal(result.failover.timeout, true);
 assert.equal(result.failover.fallback, true);
 assert.ok(result.primary.firstMs >= result.primary.headersMs);
 assert.equal((await run({ second: false })).result.failover.error, "no_alternate");
+const natural = await run({ status: 503 });
+assert.deepEqual(natural.seen, ["first", "back"]);
+assert.equal(natural.result.primary.firstStatus, 503);
+assert.equal(natural.result.primary.fallback, true);
+assert.equal(natural.result.ok, true);
 for (const opt of [
-  { status: 503 },
+  { status: 401 },
   { body: 'data: {"choices":[{"delta":{"reasoning_content":"secret","content":" "}}]}\ndata: [DONE]\n' },
   { body: 'data: {"choices":[{"delta":{"content":"好"}}]}\n' },
   { body: 'data: {"error":"secret"}\ndata: [DONE]\n' },

@@ -6,10 +6,11 @@ type Env = { get: (key: string) => string | undefined };
 
 async function measure(env: Env, failover: boolean, fx: typeof fetch) {
   const deadline = AbortSignal.timeout(40_000);
-  const { start, result } = await probeRoute(env, failover, deadline, fx);
+  const { start, result } = await probeRoute(env, failover ? "failover" : "normal", deadline, fx);
   const elapsed = () => Math.round(performance.now() - start);
+  const firstStatus = result.tried[0]?.status ?? null;
   const timeout = result.tried.length === 1 && result.tried[0].code === "upstream_timeout";
-  if (result.ok === false) return { ok: false, timeout, status: result.status, error: result.code };
+  if (result.ok === false) return { ok: false, firstStatus, timeout, status: result.status, error: result.code };
   const { res, fallback } = result;
   const headersMs = elapsed(), reader = res.body?.getReader();
   if (!reader) return { ok: false, error: "no_stream" };
@@ -41,15 +42,16 @@ async function measure(env: Env, failover: boolean, fx: typeof fetch) {
   finally { deadline.removeEventListener("abort", stop); stop(); }
   const complete = !failed && !deadline.aborted && (done || finish);
   return {
-    ok: complete && firstMs !== null && fallback === failover && timeout === failover,
-    status: res.status, timeout, fallback, complete, headersMs, firstMs, totalMs: elapsed(),
+    ok: complete && firstMs !== null && (!failover || (fallback && timeout)),
+    status: res.status, firstStatus, timeout, fallback, complete, headersMs, firstMs, totalMs: elapsed(),
   };
 }
 
-export async function check(env: Env, fx: typeof fetch = fetch) {
+export async function check(env: Env, fx: typeof fetch = fetch, force = false) {
   const primary = await measure(env, false, fx);
   // Never start a second trial following a failed or ambiguous first call.
   if (!primary.ok) return { ok: false, primary };
+  if (primary.fallback || !force) return { ok: true, primary };
   const failover = await measure(env, true, fx);
   return { ok: failover.ok, primary, failover };
 }

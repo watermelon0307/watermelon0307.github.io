@@ -408,11 +408,11 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
 
 // Internal dependency for the short-lived operations check. Never select this
 // path from an HTTP request. Each trial gets its own circuit and model cache.
-export function probeRoute(env: Env, failover: boolean, signal: AbortSignal, fx: typeof fetch = fetch) {
-  return gateway(env, fx, failover ? "failover" : "primary").probe(signal);
+export function probeRoute(env: Env, trial: "normal" | "failover", signal: AbortSignal, fx: typeof fetch = fetch) {
+  return gateway(env, fx, trial).probe(signal);
 }
 
-function gateway(env: Env, fx: typeof fetch, trial?: "primary" | "failover") {
+function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   const get = (k: string) => String(env.get(k) ?? "").trim();
   const LLM_BASE_DEF = "https://api.sublyx.org/v1", MODEL_BASIC_DEF = "gemini-3.8-flash";
   const llmBase = () => { const b = get("WARMTH_LLM_BASE").replace(/\/+$/, "").replace(/\/chat\/completions$/, ""); try { const u = new URL(b); if (/^https?:$/.test(u.protocol)) return b; } catch { /* 用預設 */ } return LLM_BASE_DEF; };
@@ -591,10 +591,13 @@ function gateway(env: Env, fx: typeof fetch, trial?: "primary" | "failover") {
     if (bk && !((badModel.get(bk.tag) || 0) > now) && !(coreCand && coreCand.key === bk.key && coreCand.model === bk.model)) { cands = cands.slice(0, 2); cands.push(bk); }
     else if (cands.length === 1) cands.push(cands[0]);   // 只有一個模型：卡住時同一個再試一次
     if (trial) {
-      cands = cands.slice(0, trial === "primary" ? 1 : 2);
+      cands = cands.slice(0, 2);
       const [a, b] = cands;
-      if (trial === "failover" && (!b || (a.model === b.model && a.url === b.url && a.key === b.key))) {
-        return { ok: false, code: "no_alternate", status: 0, text: "", model: prim, tried: [] };
+      if (!b || (a.model === b.model && a.url === b.url && a.key === b.key)) {
+        if (trial === "normal") cands = cands.slice(0, 1);
+        else {
+          return { ok: false, code: "no_alternate", status: 0, text: "", model: prim, tried: [] };
+        }
       }
       if (cands.some(c => !c.url.startsWith("https://") || !c.key)) {
         return { ok: false, code: "unconfigured", status: 0, text: "", model: prim, tried: [] };
