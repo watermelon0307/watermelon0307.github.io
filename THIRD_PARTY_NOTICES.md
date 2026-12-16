@@ -1396,8 +1396,8 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 
 ## 記憶管理局｜記憶管理局
 
-[嗶哩嗶哩《記憶管理局》正片、短片與角色 PV](https://www.bilibili.com/bangumi/media/md23774118)。依七集篇和獨立短片分列，含結局資訊。配角僅收錄可核實的出場線索，個性及回答為演繹。劇照與角色宣傳片封面來自嗶哩嗶哩，另有 Bangumi 條目圖。
-核對[播出頁分集與 PV 索引](https://api.bilibili.com/pgc/view/web/season?season_id=73957)、[長篇人物](https://api.bgm.tv/v0/subjects/358568/characters)、[短片](https://bgm.tv/subject/316037)及[角色設定與分集配音整理](https://zh.moegirl.org.cn/记忆管理局)，另參考[關潮個人條目](https://zh.moegirl.org.cn/关潮)和委託提供的角色設定。關潮 24 歲、學生配音、不腐與十字星的署名來自後者的社群整理，十字星另有不同署名，仍待片尾確認。未把學生和成人的記憶混用。只列出場集數的配角不推定其親屬、來歷或結局。同集與同類索引不代表相識。B 站宣傳圖片與 Bangumi 角色條目圖權利歸相關權利人，未另行確認公開轉載授權。
+[嗶哩嗶哩《記憶管理局》正片、短片與角色 PV](https://www.bilibili.com/bangumi/media/md23774118)。依七集動畫本篇整理，含結局資訊。配角僅收錄可核實的出場線索，個性及回答為演繹。劇照與角色宣傳片封面來自嗶哩嗶哩，另有 Bangumi 條目圖。
+核對[播出頁分集與 PV 索引](https://api.bilibili.com/pgc/view/web/season?season_id=73957)、[長篇人物](https://api.bgm.tv/v0/subjects/358568/characters)、[短片](https://bgm.tv/subject/316037)及[角色設定與分集配音整理](https://zh.moegirl.org.cn/记忆管理局)，另參考[關潮個人條目](https://zh.moegirl.org.cn/关潮)和委託提供的角色設定。關潮 24 歲、不腐與十字星的署名來自後者的社群整理，十字星另有不同署名，仍待片尾確認。只列出場集數的配角不推定其親屬、來歷或結局。同集與同類索引不代表相識。B 站宣傳圖片與 Bangumi 角色條目圖權利歸相關權利人，未另行確認公開轉載授權。
 
 | 人物 | 檔案 | 圖片來源 |
 |---|---|---|

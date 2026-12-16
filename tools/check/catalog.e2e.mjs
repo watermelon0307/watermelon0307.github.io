@@ -715,7 +715,7 @@ try {
       assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
       const excerpt = await page.locator('#story').innerText();
       const sheet = edition ? '遊戲人物資料' : book === 'vocal' ? '歌手資料' : '動畫人物資料';
-      const withoutSheet = (book === 'fm' && name === '石嚴') || book === 'csm' && ['三鷹朝','吉田寬文'].includes(name);
+      const withoutSheet = book === 'csm' && ['三鷹朝','吉田寬文'].includes(name);
       if (withoutSheet) {
         const placeholder = page.locator('#bio > small');
         assert.equal(await placeholder.innerText(),'待補頭像');
@@ -785,11 +785,10 @@ try {
           assert.match(ageText,/24 歲/);
           assert.match(background,/何明爍[\s\S]+灼石[\s\S]+07 號/);
         }
-        if (name === '學生時期的關潮') {
-          assert.doesNotMatch(ageText,/24/);
-          assert.doesNotMatch(background,/07 號|燃燈/);
+        if (name === '阿衡') {
+          assert.match(excerpt,/首集/);
+          assert.equal(await page.locator('#bio img').count(),1);
         }
-        if (name === '石嚴') assert.match(excerpt,/2020 年[\s\S]+55 號/);
         if (name === '主角光環') assert.match(excerpt,/真實劇院/);
       }
       if (book === 'haikyu') {
@@ -1061,9 +1060,14 @@ try {
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
     const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯'],['霍爾','流星'],['卡西法','流星'],['宮園薰','幼年就曾聽過']]);
-    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6],['kusuri',8],['violet',5],['madoka',6],['haikyu',15],['fm',27],['hanako',10],['vocal',11]]) {
+    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6],['kusuri',8],['violet',5],['madoka',6],['haikyu',15],['fm',22],['hanako',10],['vocal',11]]) {
       const entries = list.filter(c=>c.book===book);
       assert.equal(entries.length,count);
+      if (book === 'fm') {
+        const ids = new Set(entries.map(c => c.id));
+        assert(ids.has('official_fm_aheng') && ids.has('official_fm_guanchao'));
+        for (const key of ['bug07','bug74','vip','student','shiyan']) assert(!ids.has('official_fm_'+key));
+      }
       for (const c of entries) {
         await page.goto(origin+'/roles/?work='+book+'&type='+(c.virtual?'virtual':'anime')+'&read=story#'+c.id);
         await checkExcerpt(c.name,c.title);

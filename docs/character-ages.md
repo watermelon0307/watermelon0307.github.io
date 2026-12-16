@@ -1,6 +1,6 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 483 人。81 張卡列單一歲數，320 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 478 人。81 張卡列單一歲數，315 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
@@ -107,7 +107,7 @@
 - **補充說明**　[蒼井茜](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_akane)　高一，約 15 至 16 歲（依學年推算）
 - **補充說明**　[赤根葵](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_aoi)　高一，約 15 至 16 歲（依學年推算）
 
-## [記憶管理局](https://watermelon0307.github.io/roles/?work=fm) · 27 位
+## [記憶管理局](https://watermelon0307.github.io/roles/?work=fm) · 22 位
 
 - **補充說明**　[關潮](https://watermelon0307.github.io/roles/?work=fm#official_fm_guanchao)　本篇 24 歲（依人物資料整理）
 - **補充說明**　[方糖](https://watermelon0307.github.io/roles/?work=fm#official_fm_fangtang)　回收站負責人時期，歲數未明
@@ -119,7 +119,6 @@
 - **補充說明**　[十字星](https://watermelon0307.github.io/roles/?work=fm#official_fm_cross)　熔煉室任職期，歲數未明
 - **補充說明**　[灰火](https://watermelon0307.github.io/roles/?work=fm#official_fm_ash)　第 4 集沙漠記憶層，歲數未明
 - **補充說明**　[燃燈](https://watermelon0307.github.io/roles/?work=fm#official_fm_lamp)　第 4 集往事，歲數未明
-- **補充說明**　[石嚴](https://watermelon0307.github.io/roles/?work=fm#official_fm_shiyan)　2020 年短片，BUG 人實歲未明
 - **補充說明**　[熊婆婆](https://watermelon0307.github.io/roles/?work=fm#official_fm_granny)　第 5 集往事，實歲未明
 - **補充說明**　[主角光環](https://watermelon0307.github.io/roles/?work=fm#official_fm_halo)　真實劇院創立後，歲數未明
 - **補充說明**　[何明爍](https://watermelon0307.github.io/roles/?work=fm#official_fm_ming)　與關潮相識的高中時期，歲數未明
@@ -131,11 +130,7 @@
 - **補充說明**　[關潮父親](https://watermelon0307.github.io/roles/?work=fm#official_fm_father)　關潮往事中的父親，年齡未明
 - **補充說明**　[大荒謬A](https://watermelon0307.github.io/roles/?work=fm#official_fm_membera)　首集組織成員，歲數未明
 - **補充說明**　[大荒謬B](https://watermelon0307.github.io/roles/?work=fm#official_fm_memberb)　首集組織成員，歲數未明
-- **補充說明**　[74號BUG人](https://watermelon0307.github.io/roles/?work=fm#official_fm_bug74)　第 4 集，無對應人類年齡
-- **補充說明**　[07號BUG人](https://watermelon0307.github.io/roles/?work=fm#official_fm_bug07)　第 7 集揭露，無對應人類年齡
 - **補充說明**　[機車男](https://watermelon0307.github.io/roles/?work=fm#official_fm_rider)　第 5 集出場，歲數未明
-- **補充說明**　[大人物](https://watermelon0307.github.io/roles/?work=fm#official_fm_vip)　第 1 集出場，歲數未明
-- **補充說明**　[學生時期的關潮](https://watermelon0307.github.io/roles/?work=fm#official_fm_student)　學生時期，約中學階段，未確認實歲
 
 ## [排球少年](https://watermelon0307.github.io/roles/?work=haikyu) · 15 位
 
