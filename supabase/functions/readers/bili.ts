@@ -33,7 +33,7 @@ function time(day: string, end = false) {
 }
 const stamp = (s: number) => new Date(Math.round(s * 1000)).toISOString().slice(11, 23).replace(".", ",");
 
-export async function bili(name: string, a: Args, fx: typeof fetch, signal: AbortSignal, base: string) {
+export async function bili(name: string, a: Args, fx: typeof fetch, signal: AbortSignal) {
   if (name.startsWith("get_video_") && !/^BV[a-zA-Z0-9]{10}$/.test(a.bvid)) {
     throw new ToolError("請填寫有效的 BV 號");
   }
@@ -101,9 +101,9 @@ export async function bili(name: string, a: Args, fx: typeof fetch, signal: Abor
       })),
     };
   }
+  const d = await api("web-interface/view", { bvid: a.bvid });
+  if (!d.title || d.bvid !== a.bvid) throw new ToolError("查不到這個 BV 號的公開資料");
   if (name === "get_video_info") {
-    const d = await api("web-interface/view", { bvid: a.bvid });
-    if (!d.title || d.bvid !== a.bvid) throw new ToolError("查不到這個 BV 號的公開資料");
     return {
       title: clean(d.title),
       aid: d.aid,
@@ -115,16 +115,41 @@ export async function bili(name: string, a: Args, fx: typeof fetch, signal: Abor
       url: "https://www.bilibili.com/video/" + d.bvid,
     };
   }
-  const j = JSON.parse(
-    await get(fx, base + "/functions/v1/bili?bvid=" + a.bvid + "&p=" + (a.p || 1) + "&dm=0", signal),
-  );
-  const cues = j.sub?.cues;
-  if (!Array.isArray(cues) || !cues.length || j.p !== (a.p || 1)) {
-    throw new ToolError(j.subWhy || "沒有這個分段的公開字幕");
+  const part = a.p || 1;
+  const cid = Array.isArray(d.pages) && d.pages.length
+    ? d.pages.find((v: any) => v.page === part)?.cid
+    : part === 1
+    ? d.cid
+    : null;
+  if (!Number.isSafeInteger(cid) || cid <= 0 || !Number.isSafeInteger(d.aid) || d.aid <= 0) {
+    throw new ToolError("查不到這個影片分段");
   }
-  const page = cues.slice(0, 300);
+  // Only use public CC metadata for this part. Do not mix the first part's tracks into another.
+  const tracks = (list: unknown) =>
+    Array.isArray(list) ? list.filter((t: any) => typeof t?.subtitle_url === "string" && t.subtitle_url) : [];
+  let available = tracks(cid === d.cid ? d.subtitle?.list : []);
+  if (!available.length) {
+    const player = await api("player/v2", { aid: String(d.aid), cid: String(cid), bvid: d.bvid });
+    available = tracks(player.subtitle?.subtitles);
+  }
+  if (!available.length) throw new ToolError("這個分段沒有公開字幕，或需要登入 B 站");
+  const track = available.find((x: any) => /^zh-(hant|tw|hk)/i.test(x.lan)) ||
+    available.find((x: any) => /^zh/i.test(x.lan)) || available[0];
+  const source = new URL(track.subtitle_url.startsWith("//") ? "https:" + track.subtitle_url : track.subtitle_url);
+  if (
+    source.protocol !== "https:" || source.username || source.password || source.port ||
+    !/(^|\.)(hdslb\.com|bilibili\.com)$/.test(source.hostname)
+  ) throw new ToolError("字幕來源不符");
+  const body = JSON.parse(await get(fx, source.href, signal)).body;
+  if (!Array.isArray(body)) throw new ToolError("字幕格式異常");
+  const cues = body.filter((c: any) =>
+    Number.isFinite(c?.from) && c.from >= 0 &&
+    Number.isFinite(c.to) && c.to >= c.from && typeof c.content === "string" && c.content.trim()
+  );
+  if (!cues.length) throw new ToolError("這個分段沒有可讀字幕");
+  const page = cues.slice(0, 300).map((c: any) => ({ s: c.from, e: c.to, t: clean(c.content, 260) }));
   return {
-    language: j.sub.lan,
+    language: clean(track.lan_doc || track.lan),
     truncated: page.length < cues.length,
     content: a.format === "raw"
       ? page

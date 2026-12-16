@@ -14,7 +14,7 @@
 
 ### 雲端部署與檢查
 
-`supabase/functions/readers` 是餘溫提供的唯讀 MCP 相容服務。B 站使用公開資料和既有的 `bili` 字幕函式。Fetcher 使用 Readability 與 Turndown 擷取文章。完整的 Python 或 Chromium 程式可在下方另行部署。
+`supabase/functions/readers` 是餘溫提供的唯讀 MCP 相容服務。B 站直接讀取公開影片、分段和播放器提供的 CC 字幕。Fetcher 使用 Readability 與 Turndown 擷取文章。完整的 Python 或 Chromium 程式可在下方另行部署。
 
 - 專案需有 `20261237_warmth_fn_quota.sql` 的 `warmth_fn_hit` 和 Supabase Auth。用「後端部署（Supabase）」選 `functions=readers`，或執行 `supabase functions deploy readers --no-verify-jwt`。函式在每次工具呼叫驗證餘溫登入，公開探索只提供工具定義。額度無法驗證時拒絕查詢。
 - 端點為 `/functions/v1/readers/{mcd,bili,fetcher}`，支援 Streamable HTTP 2025-06-18、2025-11-25。對單一端點加上 `/health` 可檢查固定公開範例。檢查不會測試登入或個人帳戶。

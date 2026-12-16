@@ -9,7 +9,7 @@ import { mcd, mcdTools } from "./mcd.ts";
 
 const services: Record<string, Tool[]> = { fetcher: webTools, bili: biliTools, mcd: mcdTools };
 const versions = ["2025-11-25", "2025-06-18"];
-const version = "1.0.1";
+const version = "1.0.2";
 
 export function makeHandler(
   get: (k: string) => string,
@@ -21,7 +21,6 @@ export function makeHandler(
   const max = numConf(get, "READERS_PER_DAY", 200);
   const origins = siteList(get("READERS_ORIGINS"), get("WARMTH_ORIGINS"));
   const hits = new Map<string, number[]>();
-  const base = get("SUPABASE_URL").replace(/\/+$/, "");
   function limited(uid: string) {
     const now = Date.now(), log = (hits.get(uid) || []).filter((at) => now - at < 60000);
     if (log.length >= 20) return true;
@@ -32,7 +31,7 @@ export function makeHandler(
   function run(id: string, name: string, args: Args, signal: AbortSignal) {
     if (id === "fetcher") return fetchPages(args, fx, resolve, signal);
     if (id === "mcd") return mcd(name, args, fx, signal);
-    return bili(name, args, fx, signal, base);
+    return bili(name, args, fx, signal);
   }
   // Fixed public examples only. No parameters, user data or HTML in the health response.
   const checks = new Map<string, { until: number; result: Promise<unknown> }>();
@@ -45,6 +44,7 @@ export function makeHandler(
       ? { fetch_url: { url: "https://example.com/" } }
       : {
         get_video_info: { bvid: "BV17x411w7KC" },
+        get_video_subtitle: { bvid: "BV17x411w7KC" },
         search_video: { keyword: "數學", page_size: 2 },
         get_comments: { oid: 170001 },
       };

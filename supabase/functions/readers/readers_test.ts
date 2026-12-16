@@ -117,14 +117,53 @@ Deno.test("Official menu, dated posts, video identity and unavailable subtitles"
     { bvid: "BV1GJ411x7h7" },
     async () => json({ code: 0, data: { title: "test", bvid: "BV1GJ411x7h7", aid: 123 } }),
     signal,
-    "",
   );
   assert(info.aid === 123, "public aid");
   assert(
-    await bili("get_video_subtitle", { bvid: "BV1GJ411x7h7" }, async () => json({ sub: null }), signal, "").then(
+    await bili("get_video_subtitle", { bvid: "BV1GJ411x7h7" }, async () => json({ sub: null }), signal).then(
       () => false,
       () => true,
     ),
     "do not invent missing captions",
   );
+});
+
+Deno.test("Public CC stays on the selected part, missing and untrusted tracks fail closed", async () => {
+  const bvid = "BV17x411w7KC";
+  const view = {
+    bvid,
+    aid: 170001,
+    title: "Test",
+    cid: 100,
+    pages: [{ page: 1, cid: 100 }, { page: 2, cid: 101 }],
+    subtitle: { list: [{ subtitle_url: "https://first.hdslb.com/first.json" }] },
+  };
+  let track = "//aisubtitle.hdslb.com/captions.json";
+  let reads = 0;
+  const fx: typeof fetch = async (url, init) => {
+    const u = new URL(String(url));
+    if (u.pathname === "/x/web-interface/view") return json({ code: 0, data: view });
+    if (u.pathname === "/x/player/v2") {
+      assert(u.searchParams.get("cid") === "101", "wrong part");
+      return json({ code: 0, data: { subtitle: { subtitles: [{ lan: "zh-TW", subtitle_url: track }] } } });
+    }
+    reads++;
+    assert(
+      u.href === "https://aisubtitle.hdslb.com/captions.json" && init?.redirect === "error",
+      "unexpected source",
+    );
+    return json({ body: [{ from: 2.25, to: 3, content: "字幕內容" }] });
+  };
+  const read = (p: number) => bili("get_video_subtitle", { bvid, p, format: "srt" }, fx, signal);
+  const result = await read(2);
+  assert(
+    typeof result.content === "string" && result.content.includes("00:00:02,250 --> 00:00:03,000\n字幕內容"),
+    "SRT",
+  );
+  for (const url of ["https://hdslb.com.foreign.invalid/captions", "http://bilibili.com/cc", ""]) {
+    track = url;
+    assert(await read(2).then(() => false, () => true), "invalid or missing tracks");
+  }
+  assert(await read(3).then(() => false, () => true), "no fallback for missing part");
+  assert(reads === 1, "no untrusted request");
 });
