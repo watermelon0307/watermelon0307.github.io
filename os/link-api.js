@@ -11,7 +11,7 @@
  *   offline      連不上
  *   ok           可以用了；me＝{ id, code, nickname, avatar }
  *
- * 沒有即時連線：打開聊天室時每 3 秒問一次有沒有新訊息（兩分鐘沒動靜改成 8 秒；畫面被蓋住、分頁在背景就停），聊天列表每 20 秒一次。
+ * Supabase Realtime 僅通知變更，內容走原本的 RPC；不支援時退回輪詢。
  * 圖片在這台裝置上先縮到最長邊 1280、400 KB 以內才送出；頭像縮成 256 見方。
  * 要登入 WARMTH 帳號；在主畫面（外殼）裡打開才拿得到登入狀態。登入的 token 不寫進 log。
  */
@@ -28,15 +28,21 @@
   function err(code, msg) { var e = new Error(msg); e.code = code; return e; }
 
   // ---------- 呼叫函式 ----------
+  const account = () => session()?.id || '';
+  let bound = account();
   function rpc(name, args) {
+    const owner = account();
+    if (bound && bound !== owner) return Promise.reject(err('AUTH', '帳號已變更，請重新開啟聊天'));
+    bound = owner;
     var c = cfg();
     if (!c.url) return Promise.reject(err('MISSING', '這個版本沒有接上雲端，聯機功能用不了'));
     return token().then(function (tok) {
-      if (!tok) throw err('AUTH', '要先登入 WARMTH 雲端帳號');
+      if (!tok || account() !== owner) throw err('AUTH', '要先登入 WARMTH 雲端帳號');
       var h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }; if (c.key) h.apikey = c.key;
-      return fetch(c.url + '/rest/v1/rpc/warmth_link_' + name, { method: 'POST', headers: h, body: JSON.stringify(args || {}) }).then(function (r) {
+      return fetch(c.url + '/rest/v1/rpc/warmth_link_' + name, { method: 'POST', headers: h, body: JSON.stringify(args || {}), signal: window.AbortSignal?.timeout?.(30000) }).then(function (r) {
         return r.text().then(function (s) {
           var j = null; try { j = s ? JSON.parse(s) : null; } catch (e) { j = null; }
+          if (account() !== owner) throw err('AUTH','帳號已變更');
           if (r.ok) return j;
           var raw = String((j && (j.message || j.msg || j.error_description || j.error)) || ''), m = /^(LINK_[A-Z_]+)\s*:?\s*([\s\S]*)$/.exec(raw);
           if (m) throw err(m[1], m[2] || m[1]);
@@ -52,10 +58,18 @@
 
   // ---------- 我的名片 ----------
   var ME = null, readyP = null, readyAt = 0;
+  function protectedMode() {
+    try { return !!JSON.parse(localStorage.getItem('warmth.acct.minor') || 'null')?.at; } catch { return false; }
+  }
+  async function protect() {
+    if (!protectedMode()) return;
+    // Apply privacy choices without uploading an age or the user's original statement.
+    await rpc('privacy',{p_options:{presence:'hidden',searchable:false}});
+  }
   function host() { try { return window.WOS && window.WOS.live && window.WOS.api ? window.WOS : null; } catch (e) { return null; } }
   /** App 裡現有的暱稱與頭像（第一次建立聯機名片時帶過去；之後在聯機名片裡自己改） */
   function localProfile() {
-    var s = session() || {}, W = host(), base = { nick: String(s.nick || s.login || '').slice(0, 24), avatar: '' };
+    var s = session() || {}, W = host(), base = { nick: String(s.nick || '旅人').slice(0, 24), avatar: '' };
     if (!W) return Promise.resolve(base);
     return W.api('/api/user').then(function (u) {
       var nick = String((u && (u.nickname || u.name)) || base.nick || '').slice(0, 24);
@@ -140,7 +154,28 @@
   /** 表情：縮到 200 以內、100 KB 以內（動圖只留第一格） */
   function stickerFrom(src) { return shrink(src, 200, 96 * 1024).then(function (r) { return r.img; }); }
 
-  // ---------- 輪詢 ----------
+  // Server signals never carry message content. Do not advance a cursor on a socket event.
+  function listen(cb) {
+    let stopped = false, off;
+    const owner = account();
+    const call = topic => { if (!stopped && owner === account()) cb(topic); };
+    Promise.resolve(yid()?.provider?.()).then(p => p?.watchFriends?.(call)).then(fn => {
+      off = fn;
+      if (stopped) off?.();
+      if (!fn) call('fallback');
+    }).catch(() => call('fallback'));
+    function stop() {
+      stopped = true;
+      off?.();
+      window.removeEventListener('pagehide',stop);
+      window.removeEventListener('online',sync);
+    }
+    function sync() { call('sync'); }
+    window.addEventListener('online',sync);
+    window.addEventListener('pagehide',stop);
+    return stop;
+  }
+  // ---------- 即時喚醒與補抓 ----------
   function hidden() {
     try { if (document.hidden) return true; } catch (e) { /* 略過 */ }
     try { if (TOP !== window && TOP.document.hidden) return true; } catch (e) { /* 略過 */ }
@@ -148,10 +183,28 @@
     return H.classList.contains('wos-covered') || H.classList.contains('wos-parked');
   }
   var FAST = 3000, SLOW = 8000, IDLE_MS = 120000, LIST_MS = 20000;
+  // A failed acknowledgement can be retried by the next refresh. Do not mark a preview as read.
+  const received = new Set();
+  function acknowledge(ids) {
+    if (hidden()) return;
+    const batch=ids.filter(id=>!received.has(id)).slice(0,100);
+    if (!batch.length) return;
+    for (const id of batch) received.add(id);
+    if (received.size>1500) for (const id of [...received].slice(0,500)) received.delete(id);
+    rpc('delivered',{p_ids:batch}).catch(()=>{for (const id of batch) received.delete(id);});
+  }
   /** 盯著一個聊天室：有新訊息叫 onMessages(list, info)；群資料變了叫 onRev(rev)；不在裡面了叫 onGone(e)。回傳 { stop, poke, now, after } */
   function watchRoom(room, opt) {
     opt = opt || {};
-    var after = opt.after || 0, rev = opt.rev || 0, seen = -1, stopped = false, timer = 0, busy = false, last = Date.now(), fails = 0;
+    var after = opt.after || 0, rev = opt.rev || 0, seen = -1, delivered = -1, cleared = opt.cleared||0, stopped = false, timer = 0, busy = false, last = Date.now(), fails = 0;
+    let again = false, live = false;
+    const off = listen(topic => {
+      if (topic === 'fallback') { live = false; return; }
+      live = true;
+      if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
+      if (topic === 'activity') return;
+      if (busy) again = true; else plan(55);
+    });
     function plan(ms) { clearTimeout(timer); if (!stopped) timer = setTimeout(tick, ms); }
     function next() { return fails ? Math.min(30000, FAST * Math.pow(2, fails)) : (Date.now() - last > IDLE_MS ? SLOW : FAST); }
     function tick() {
@@ -166,13 +219,18 @@
         try {
           if (L.length) { after = Math.max(after, L[L.length - 1].id); last = Date.now(); if (opt.onMessages) opt.onMessages(L, r); }
           if (r.rev && r.rev !== rev) { var first = !rev; rev = r.rev; if (!first && opt.onRev) opt.onRev(r.rev); }
-          if (r.seen !== seen) { seen = r.seen; if (opt.onSeen) opt.onSeen(r.seen); }
+          if (r.cleared > cleared) { cleared=r.cleared; opt.onClear?.(cleared); }
+          if (r.seen !== seen || r.delivered !== delivered) {
+            seen=r.seen; delivered=r.delivered; opt.onSeen?.(seen,delivered);
+          }
+          acknowledge(L.filter(m=>m.sender!==ME?.id && !m.recalled && m.kind!=='system').map(m=>m.id));
         } catch (x) { try { console.warn('[link] 處理新訊息時出錯', x && x.message); } catch (y) { /* 略過 */ } }
-        plan(r.more ? 200 : next());
+        plan(r.more || again ? 60 : live ? 16000 : next());
+        again = false;
       }, function (e) {
         busy = false;
         if (stopped) return;
-        if (e.code === 'LINK_FORBIDDEN') { stopped = true; if (opt.onGone) opt.onGone(e); return; }
+        if (e.code === 'LINK_FORBIDDEN') { off(); stopped = true; if (opt.onGone) opt.onGone(e); return; }
         fails = Math.min(4, fails + 1); if (opt.onError) opt.onError(e);
         plan(next());
       });
@@ -181,7 +239,7 @@
     document.addEventListener('visibilitychange', wake); document.addEventListener('wos:uncovered', wake); document.addEventListener('wos:shown', wake);
     plan(opt.first == null ? FAST : opt.first);
     return {
-      stop: function () { stopped = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); document.removeEventListener('wos:uncovered', wake); document.removeEventListener('wos:shown', wake); },
+      stop: function () { stopped = true; off(); clearTimeout(timer); document.removeEventListener('visibilitychange', wake); document.removeEventListener('wos:uncovered', wake); document.removeEventListener('wos:shown', wake); },
       poke: function () { last = Date.now(); },                       // 使用者有動作：回到 3 秒一次
       now: function () { last = Date.now(); if (!busy) { clearTimeout(timer); tick(); } },   // 馬上問一次（剛送出訊息之後）
       bump: function (id) { if (id > after) after = id; },            // 自己送出的那一則不用再拿
@@ -190,7 +248,12 @@
   }
   /** 盯著聊天列表與「新的好友」：每 20 秒一次（被蓋住就停）。cb({ rooms, requests }) */
   function watchList(cb, onError) {
-    var stopped = false, timer = 0, busy = false;
+    var stopped = false, timer = 0, busy = false, again = false;
+    const off = listen(topic => {
+      if (['fallback','activity','typing'].includes(topic)) return;
+      if (busy) { again=true; return; }
+      clearTimeout(timer); timer=setTimeout(tick,100);
+    });
     function tick() {
       if (stopped) return;
       if (hidden() || busy) { timer = setTimeout(tick, 4000); return; }
@@ -198,14 +261,15 @@
       Promise.all([rpc('rooms', {}), rpc('requests', {})]).then(function (r) {
         busy = false; if (stopped) return;
         badgeSave(r[0].rooms, r[1].incoming);
+        acknowledge((r[0].rooms||[]).filter(r=>r.kind==='direct' && r.unread && r.last && !r.last.mine && r.last.kind!=='system').map(r=>r.last.id));
         try { cb({ rooms: r[0].rooms || [], requests: r[1] || { incoming: [], outgoing: [] } }); } catch (x) { try { console.warn('[link] 更新列表時出錯', x && x.message); } catch (y) { /* 略過 */ } }
-        timer = setTimeout(tick, LIST_MS);
+        timer = setTimeout(tick, again ? 100 : LIST_MS); again=false;
       }, function (e) { busy = false; if (stopped) return; if (onError) onError(e); timer = setTimeout(tick, LIST_MS); });
     }
-    function wake() { if (!stopped && !hidden() && !busy) { clearTimeout(timer); tick(); } }
+    function wake() { if (!stopped && !hidden() && !busy) { clearTimeout(timer); tick(); } else if (busy) again = true; }
     document.addEventListener('visibilitychange', wake); document.addEventListener('wos:uncovered', wake); document.addEventListener('wos:shown', wake);
     tick();
-    return { stop: function () { stopped = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); document.removeEventListener('wos:uncovered', wake); document.removeEventListener('wos:shown', wake); }, now: wake };
+    return { stop: function () { stopped = true; off(); clearTimeout(timer); document.removeEventListener('visibilitychange', wake); document.removeEventListener('wos:uncovered', wake); document.removeEventListener('wos:shown', wake); }, now: wake };
   }
 
   // ---------- 入口的小紅點（聊天首頁的「聯機好友」那一列用） ----------
@@ -224,16 +288,20 @@
     }, function () { return { unread: 0, requests: 0, total: 0 }; });
   }
 
-  function cid() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  function cid() { return window.crypto?.randomUUID?.() || 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   var A = function (name, map) { return function () { var a = arguments; return rpc(name, map ? map.apply(null, a) : {}); }; };
 
   window.WarmthLink = {
+    // Only the main inbox can be re-used across logins. A room frame stays bound to its original account.
+    bindInbox() {
+      if (bound !== account()) { bound=account(); ME=null; readyP=null; received.clear(); }
+    },
     ready: ready,
     me: function () { return ME; },
-    session: session,
+    session: session, protectedMode, protect,
     rpc: rpc,
     okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, clientId: cid,
-    watchRoom: watchRoom, watchList: watchList, badge: badge,
+    hidden, listen, watchRoom: watchRoom, watchList: watchList, badge: badge,
     // 名片
     setProfile: function (nick, avatar) { return rpc('profile_set', { p_nick: nick == null ? null : nick, p_avatar: avatar == null ? null : avatar }).then(function (m) { ME = m; return m; }); },
     resetCode: function () { return rpc('code_reset', {}).then(function (r) { if (ME) ME.code = r.code; return r; }); },

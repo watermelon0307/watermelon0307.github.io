@@ -3009,6 +3009,27 @@
       return true;
     };
 
+    function groupRows(convs) {
+      return convs.filter(c=>c.type==='group').map(c=>({
+          key:'aigroup:'+c.id,id:c.id,name:c.title||'AI 群聊',avatar:c.settings?.avatar || '',
+          isGroup:true,threads:[],pinned:!!c.pinned,unread:c.settings?.mute?0:Number(c.unread)||0,
+          ts:Number(c.lastMessageAt)||0,sig:String(c.preview||c.settings?.intro||'').slice(0,80)
+        }));
+    }
+    let groupsTimer;
+    function refreshGroups() {
+      clearTimeout(groupsTimer);
+      const round=loadRound;
+      groupsTimer=setTimeout(async()=>{
+        try {
+          const convs=await W.api('/api/conversations');
+          if (round!==loadRound || !Array.isArray(convs)) return;
+          inst.__inboxGroups=groupRows(convs);
+          if (inst.state.view==='inbox') W.refresh();
+        } catch { /* retry on return */ }
+      },180);
+    }
+    document.addEventListener('wos:shown',refreshGroups);
     function load() {
       var round = ++loadRound;
       return Promise.all([W.api('/api/characters'), W.api('/api/conversations?latest=1')]).then(function (r) {
@@ -3017,6 +3038,8 @@
         Object.keys(convOf).forEach(function (k) { previous[k] = convOf[k].id; });
         var chars = Array.isArray(r[0]) ? r[0] : [], convs = Array.isArray(r[1]) ? r[1] : [];
         var byId = {}; chars.forEach(function (c) { byId[c.id] = c; });
+        // AI groups use the dedicated Group room. Do not assign them a one-to-one character slot.
+        inst.__inboxGroups = groupRows(convs);
         var keys = [], unread = {}, i = 0;
         convs.forEach(function (c) {
           if (c.type !== 'direct' || !c.members || c.members.length !== 1) return;
@@ -3238,6 +3261,7 @@
       }
       if (ev.type === 'message' && ev.message) {
         var m = ev.message, key = keyOfConv[m.conversationId];
+        if (!key && inst.__inboxGroups?.some(g=>g.id===m.conversationId)) refreshGroups();
         if (key && m.sender==='user') refreshAff(key);
         if (!key || seenSid.has(m.id) || inst.state.threads[key]?.some(x=>x.sid===m.id)) return;
         var mm = mapMsg(m);
@@ -3576,7 +3600,7 @@
     var l = document.createElement('link'); l.id = 'wx-css'; l.rel = 'stylesheet'; l.href = 'wx.css'; document.head.appendChild(l);
     var l2 = document.createElement('link'); l2.id = 'wxl-css'; l2.rel = 'stylesheet'; l2.href = 'wx-liquid.css'; document.head.appendChild(l2);
     // 主題庫、Liquid UI 先到（消息列表一開始就是選好的樣子），再蓋微信風格；等它蓋好畫面再顯示，原本的列表不會先閃一下
-    var ready = loadScript('wx-themes.js').then(function () { return loadScript('wx-liquid.js'); }).then(function () { return loadScript('wx-manage.js'); }).then(function () { return loadScript('wx.js'); }).then(function () { return new Promise(function (res) { setTimeout(res, 0); }); });
+    var ready = loadScript('wx-themes.js').then(function () { return loadScript('wx-liquid.js'); }).then(function () { return loadScript('wx-manage.js'); }).then(function () { return loadScript('link-api.js'); }).then(function () { return loadScript('friends.js'); }).then(function () { return loadScript('wx.js'); }).then(function () { return new Promise(function (res) { setTimeout(res, 0); }); });
     if (W.hold) W.hold(ready);
   });
 

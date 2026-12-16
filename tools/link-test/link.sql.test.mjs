@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* 聯機好友 · 資料庫函式測試（真的 PostgreSQL）
    用法：node tools/link-test/link.sql.test.mjs
+   加上 WITH_FRIENDS=1 會在舊版遷移後套用好友更新，並驗證全員授權。
    需要一個連得上的 PostgreSQL（psql 讀 PGHOST／PGPORT／PGUSER／PGPASSWORD），帳號要能建立資料庫與角色。
    做的事：建一個用完就刪的資料庫 → 放進最小的 Supabase 環境（tools/link-test/stub-auth.sql：auth.users、auth.uid()、anon／authenticated）
    → 把 supabase/migrations/20270104_warmth_link.sql 套用兩次（要能重複執行）→ 用四個不同的使用者，以 authenticated 角色叫每一支函式。
@@ -12,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
 const MIG = resolve(ROOT, 'supabase/migrations/20270104_warmth_link.sql');
+const WITH_FRIENDS = process.env.WITH_FRIENDS === '1';
 const STUB = resolve(HERE, 'stub-auth.sql');
 const DB = 'warmth_link_test_' + process.pid;
 
@@ -64,6 +66,10 @@ try {
   ok(psql(['-d', DB, '-f', STUB]).status === 0, '放進最小的 Supabase 環境（auth.uid()、角色）');
   const a1 = psql(['-d', DB, '-f', MIG]); ok(a1.status === 0, '第一次套用 20270104_warmth_link.sql', a1.stderr);
   const a2 = psql(['-d', DB, '-f', MIG]); ok(a2.status === 0, '第二次套用（可以重複執行）', String(a2.stderr).split('\n').filter((l) => /ERROR/.test(l)).join('\n'));
+  if (WITH_FRIENDS) {
+    const upgraded=psql(['-d', DB, '-f', resolve(ROOT,'supabase/migrations/20270109_warmth_friends.sql')]);
+    ok(upgraded.status===0,'套用 WARMTH Friends 升級',upgraded.stderr);
+  }
   su(Object.values(U).map((u) => "insert into auth.users(id, email) values ('" + u + "', '" + u.slice(-1) + "@secret.example');").join(' '));
 
   /* ---------- 權限 ---------- */
@@ -274,10 +280,19 @@ try {
   eq(rpc(U.a, 'guest_set', { p_room: G2, p_name: '沈硯', p_avatar: PNG, p_key: 'g1' }), { ok: true }, 'A 帶角色「沈硯」進群');
   gi = rpc(U.b, 'room', { p_room: G2 });
   ok(gi.guests.length === 1 && gi.guests[0].name === '沈硯' && gi.guests[0].owner === P.a.id && gi.guests[0].mine === false && JSON.stringify(Object.keys(gi.guests[0]).sort()) === JSON.stringify(['avatar', 'key', 'mine', 'name', 'owner']), '別人看到：角色的名字、頭像、是誰帶來的（沒有別的）', gi.guests);
-  const bot1 = rpc(U.a, 'send', { p_room: G2, p_kind: 'bot', p_body: '你們在聊什麼？', p_meta: { name: '冒名的名字' } });
+  let epoch;
+  if (WITH_FRIENDS) {
+    const ai=uid=>rpc(uid,'ai',{p_room:G2});
+    epoch=ai(U.a).epoch;
+    const grant=uid=>rpc(uid,'ai',{p_room:G2,p_consent:true,p_expected:epoch});
+    grant(U.a);grant(U.c);
+    eq(rpc(U.a,'send',{p_room:G2,p_kind:'bot',p_body:'等大家同意',p_meta:{epoch}}).err,'LINK_FORBIDDEN','仍有人沒同意時，角色不能發言');
+    eq(grant(U.b).enabled,true,'最後一人授權才會開啟');
+  }
+  const bot1 = rpc(U.a, 'send', { p_room: G2, p_kind: 'bot', p_body: '你們在聊什麼？', p_meta: { name: '冒名的名字',epoch } });
   ok(bot1.kind === 'bot' && bot1.meta.name === '沈硯' && bot1.sender === P.a.id, '角色說話：名字用伺服器記的，寄件人是帶角色來的人', bot1);
-  eq(rpc(U.a, 'send', { p_room: G2, p_kind: 'bot', p_body: '馬上又一句' }).err, 'LINK_RATE', '同一個角色 6 秒內不能連說（擋住互相接話的迴圈）');
-  eq(rpc(U.b, 'send', { p_room: G2, p_kind: 'bot', p_body: '我沒帶角色' }).err, 'LINK_FORBIDDEN', '沒帶角色的人不能用角色的身分說話');
+  eq(rpc(U.a, 'send', { p_room: G2, p_kind: 'bot', p_body: '馬上又一句', p_meta:{epoch} }).err, 'LINK_RATE', '同一個角色 6 秒內不能連說（擋住互相接話的迴圈）');
+  eq(rpc(U.b, 'send', { p_room: G2, p_kind: 'bot', p_body: '我沒帶角色', p_meta:{epoch} }).err, 'LINK_FORBIDDEN', '沒帶角色的人不能用角色的身分說話');
   eq(rpc(U.b, 'guest_remove', { p_room: G2, p_owner: P.a.id }).err, 'LINK_FORBIDDEN', '別人不能請走 A 帶來的角色（不是群主）');
   eq(rpc(U.a, 'guest_remove', { p_room: G2 }), { removed: true }, 'A 讓角色離開');
   eq(rpc(U.a, 'send', { p_room: G2, p_kind: 'bot', p_body: '還在嗎' }).err, 'LINK_FORBIDDEN', '角色離開之後不能再說話');

@@ -468,6 +468,35 @@
     async function logoutAll() { unwrap(await (await client()).auth.signOut({ scope: "global" })); }
 
     // 給後端（例如圖片文字辨識）用的登入憑證；快過期時 Supabase 會自己換新的
+    // One authenticated subscription shared by the inbox and embedded chat.
+    // supabase-js refreshes the JWT, reconnects and rejoins. A join always triggers a catch-up.
+    const observers = new Set();
+    let pulseChannel;
+    async function watchFriends(cb) {
+      const c = await client();
+      const { session } = unwrap(await c.auth.getSession());
+      if (!session?.user?.id) throw new Error("請先登入");
+      const emit = (event) => {
+        for (const fn of observers) {
+          try { fn(event); } catch { /* a closing frame */ }
+        }
+      };
+      observers.add(cb);
+      if (!pulseChannel) {
+        pulseChannel = c.channel("warmth-friends")
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "warmth_friend_pulse" },
+            ({new: row}) => emit(row.topic))
+          .subscribe(status => emit(status === "SUBSCRIBED" ? "sync" : "fallback"));
+      }
+      return () => {
+        observers.delete(cb);
+        if (!observers.size && pulseChannel) {
+          c.removeChannel(pulseChannel).catch(() => {});
+          pulseChannel = null;
+        }
+      };
+    }
+
     async function accessToken() {
       const data = unwrap(await (await client()).auth.getSession());
       return clean(data.session?.access_token);
@@ -493,7 +522,7 @@
     }
 
     return Object.freeze({
-      requestCode, register, loginPassword, loginCode, loginGoogle, restore, subscribe, logout, accessToken, refresh, refreshSessionResult,
+      requestCode, register, loginPassword, loginCode, loginGoogle, restore, subscribe, logout, watchFriends, accessToken, refresh, refreshSessionResult,
       sendEmailCode, verifyEmailCode, passwordLogin, sendRecovery, verifyRecovery, setPassword, reauthenticate,
       changeEmail, verifyEmailChange, updateProfile, user, linkGoogle, logoutAll, storedSession,
       sendPhoneCode, verifyPhoneCode, changePhone, verifyPhoneChange,

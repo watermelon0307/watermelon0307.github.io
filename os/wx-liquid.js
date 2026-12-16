@@ -293,7 +293,7 @@
     function rowL(c) {
       var p = x.preview(c), st = stars().indexOf(c.key) >= 0;
       return '<button type="button" class="lq-row lq-glass lq-d" data-wx="open" data-k="' + esc(c.key) + '" data-lq-star="' + esc(c.key) + '">' + x.avatar(c.name, c.avatar) +
-        '<span class="tx"><b><span>' + esc(c.name) + (st ? '<i class="lq-st" aria-label="星標">★</i>' : '') + '</span><small>' + esc(x.ago(c.ts)) + '</small></b><small' + (p.ty ? ' class="ty"' : '') + '>' + esc(p.t) + '</small></span>' +
+        '<span class="tx"><b><span>' + esc(c.name) + (x.label?.(c) || '') + (st ? '<i class="lq-st" aria-label="星標">★</i>' : '') + '</span><small>' + esc(x.ago(c.ts)) + '</small></b><small' + (p.ty ? ' class="ty"' : '') + '>' + esc(p.t) + '</small></span>' +
         (c.unread ? '<span class="wx-badge">' + c.unread + '</span>' : '') + '</button>';
     }
     function music() {
@@ -309,8 +309,8 @@
         (caps.indexOf('next') >= 0 ? '<button type="button" data-wx="m-next" aria-label="下一首">' + svg(x.NEXT, true) + '</button>' : '') + '</span></div>';
     }
     function inbox() {
-      var c = get(), list = x.convs(), unread = list.filter(function (v) { return v.unread; }), st = stars();
-      var groups = list.filter(function (v) { return v.isGroup; }), friends = list.filter(function (v) { return !v.isGroup; }), starred = list.filter(function (v) { return st.indexOf(v.key) >= 0; });
+      var c = get(), list = x.inboxConvs?.() || x.convs(), unread = list.filter(function (v) { return v.unread; }), st = stars();
+      var groups = list.filter(function (v) { return v.isGroup; }), friends = list.filter(function (v) { return v.remote && !v.isGroup; }), starred = list.filter(function (v) { return st.indexOf(v.key) >= 0; });
       var gr = greet(), h = '';
       h += '<div class="lq-hero lq-d"><span class="ring">' + x.avatar(x.me.name, x.me.av, 'xl') + '</span><b class="lq-title">' + esc(c.title || 'WeChat') + '</b>' +
         '<span class="lq-icons"><button type="button" data-wx="lq-jump" aria-label="聊天列表">' + svg(IC.chat) + '</button><button type="button" data-wx="lq-call" aria-label="打電話">' + svg(IC.phone) + '</button>' +
@@ -334,7 +334,8 @@
         '<button type="button" class="lq-stack lq-add lq-glass" data-wx="go" data-p="Create.html" aria-label="新增角色">' + svg(IC.plus) + '</button></div>';
       var shown = ltab === 'group' ? groups : ltab === 'star' ? starred : ltab === 'friend' ? friends : ltab === 'unread' ? unread : list;
       var empty = { group: '還沒有群組', star: '按住一段聊天就能加星標', friend: '還沒有好友', unread: '都看過了', chat: '還沒有對話。角色傳訊息來就會出現在這裡。' }[ltab];
-      h += '<div class="lq-list">' + (shown.length ? shown.map(rowL).join('') : '<div class="lq-empty lq-glass lq-d">' + empty + '</div>') + '</div>';
+      if (x.friends) { h+=x.friends.controls(x.getFilter()); shown=x.friends.select(shown,x.getFilter()); }
+      h += '<div class="lq-list">' + (x.friends ? x.friends.rows(shown,rowL) : shown.length ? shown.map(rowL).join('') : '<div class="lq-empty lq-glass lq-d">' + empty + '</div>') + '</div>';
       h += '<div class="lq-hi lq-glass lq-d"><span class="ic">' + svg(IC.clock) + '</span><span class="t"><b>' + esc(gr.g) + '</b><small>' + esc(gr.d) + '</small></span><i class="dots" aria-hidden="true"><i></i><i></i></i></div>';
       return h;
     }

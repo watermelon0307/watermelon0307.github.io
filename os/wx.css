@@ -390,3 +390,31 @@ html body .wos-pane.wx-pane.wx-themed, .wx-floor.wx-themed { background-size: co
 .wxt-tile .pv[data-shape="note"] i { outline: 1px dashed currentColor; outline-offset: -2px; }
 .wxt-tile .pv[data-shape="outline"] i { outline: 1px solid currentColor; outline-offset: -1px; }
 .wxt-tile .pv[data-shape="glass"] i { box-shadow: inset 0 1px 2px #fff9, 0 2px 4px #00394d26; }
+
+/* WARMTH Friends · use the current chat palette, including Theme Studio and night. */
+.wx-pane .wf-tabs {
+  display:flex;align-items:center;gap:3px;margin:14px var(--cs-pad,16px) 4px;
+  padding:4px;border-radius:18px;overflow:auto;color:var(--c-ink,inherit);
+  background:color-mix(in srgb,var(--wk-acc,#8db4d8) 12%,transparent);
+}
+.wx-pane .wf-tabs button,.wx-pane .wf-request {
+  display:flex;align-items:center;justify-content:center;flex:1 0 auto;
+  padding:0 8px;height:34px;border:0;border-radius:14px;color:inherit;background:transparent;
+  font:600 13px/1 var(--wk-sans,system-ui);white-space:nowrap;cursor:pointer
+}
+.wx-pane .wf-tabs button[aria-pressed=true] {
+  color:var(--wk-btn-ink,#163c57);background:var(--wk-btn,#c3e2fc)
+}
+.wx-pane .wf-tabs .wf-add { flex:0 0 36px }
+.wf-add svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.wx-pane .wf-request {margin:6px 16px;color:var(--wk-acc,currentColor)}
+.wx-pane .wf-type {
+  flex:none;display:inline-block;vertical-align:middle;margin:0 5px;padding:2px 6px;
+  font:600 10px/1.3 var(--wk-sans,system-ui);letter-spacing:.03em;border-radius:8px;
+  background:color-mix(in srgb,#9992db 20%,transparent);color:inherit;white-space:nowrap
+}
+.wx-pane .wf-type.human {background:color-mix(in srgb,#64b7df 22%,transparent)}
+.wf-none {padding:28px 10px;text-align:center;font-size:13px;opacity:.8}
+.wf-window {position:relative;width:100%;flex:none}
+.wf-slot {position:absolute;left:0;right:0;height:80px;display:flex;align-items:center;overflow:hidden}
+.wf-slot > button {width:100%;max-height:80px}

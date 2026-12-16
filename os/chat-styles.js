@@ -244,7 +244,7 @@
       else if (k === 'contacts') right = ib('go', I.addc, t('newChar'), ' data-p="Create.html"');
       else if (k === 'discover') right = ib('quick', IC.plus, t('quick'), '', 'cs-add');
       else right = ib('themes', I.brush, t('uiPick')) + ib('go', I.gear, t('settings'), ' data-p="Settings"');
-      var n = 0; if (k === 'inbox') x.convs().forEach(function (c) { n += c.unread; });
+      var n = 0; if (k === 'inbox') x.convs().forEach(function (c) { n += c.unread; }); if (k === 'inbox') n += x.friends?.count() || 0;
       var title = k === 'inbox' && s.head === 'user' ? x.me.name : t(s.title[k]);
       return '<div class="cs-top" data-k="' + k + '" data-head="' + s.head + '"><button type="button" class="cs-ib cs-home" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button>' +
         '<button type="button" class="cs-meb" data-wx="tab" data-t="me" aria-label="' + esc(t('me')) + '">' + av(x.me.name, x.me.av, 'cs-av-s') + '<span><b>' + esc(x.me.name) + '</b>' + (x.me.status ? '<small>' + esc(x.me.status) + '</small>' : '') + '</span></button>' +
@@ -260,7 +260,7 @@
     function row(c) {
       var p = x.preview(c), ls = p.ty ? '' : lastSt(c), tm = when(c.ts);
       return '<button type="button" class="cs-row' + (c.unread ? ' un' : '') + (p.ty ? ' ty' : '') + '" data-wx="open" data-k="' + esc(c.key) + '">' + av(c.name, c.avatar, 'cs-av') +
-        '<span class="cs-tx"><span class="cs-l1"><b class="cs-name">' + esc(c.name) + '</b><time class="cs-time">' + esc(tm) + '</time></span>' +
+        '<span class="cs-tx"><span class="cs-l1"><b class="cs-name">' + esc(c.name) + '</b>' + (x.label?.(c) || '') + '<time class="cs-time">' + esc(tm) + '</time></span>' +
         '<span class="cs-l2"><span class="cs-prev">' + (ls ? '<i class="cs-tick" data-st="' + ls + '" aria-hidden="true"></i>' : '') + esc(p.t) + '</span><time class="cs-time2">' + esc(tm) + '</time>' +
         (c.unread ? '<i class="cs-badge">' + (c.unread > 99 ? '99+' : c.unread) + '</i>' : '') + '</span></span></button>';
     }
@@ -273,13 +273,14 @@
       return h + '</div>';
     }
     function inbox() {
-      var s = st(), list = x.convs(), unread = list.filter(function (c) { return c.unread; }), nU = unread.reduce(function (a, c) { return a + c.unread; }, 0);
-      var f = s.chips && x.getFilter() === 'unread' ? 'unread' : 'all', h = '';
-      if (s.stories && list.length) h += stories(list);
-      if (s.chips && list.length) h += '<div class="cs-chips" data-wk-capsule="chatflt" data-wk-capsule-on="[aria-pressed=&quot;true&quot;]" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
+      var s = st(), list = x.inboxConvs?.() || x.convs(), unread = list.filter(function (c) { return c.unread; }), nU = unread.reduce(function (a, c) { return a + c.unread; }, 0);
+      var f = x.getFilter(), h = '';
+      if (s.stories && list.length) h += stories(list.filter(c=>!c.remote && !c.isGroup));
+      if (x.friends) h += x.friends.controls(f);
+      else if (s.chips && list.length) h += '<div class="cs-chips" data-wk-capsule="chatflt" data-wk-capsule-on="[aria-pressed=&quot;true&quot;]" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
       if (!list.length) return h + empty(t('noneT'), t('none')).replace(/<\/div>$/, '<button type="button" class="cs-empty-go" data-wx="lib">' + esc(t('noneGo')) + '</button></div>');
-      var shown = f === 'unread' ? unread : list;
-      h += '<div class="cs-list">' + (shown.length ? shown.map(row).join('') : empty('', t('allread'))) + '</div>';
+      var shown = x.friends ? x.friends.select(list,f) : f === 'unread' ? unread : list;
+      h += '<div class="cs-list">' + (x.friends ? x.friends.rows(shown,row) : shown.length ? shown.map(row).join('') : empty('', t('allread'))) + '</div>';
       var m = x.musicState && x.musicState();
       if (m && m.st && m.st.song) h += '<div class="cs-music">' + x.musicHtml() + '</div>';
       return h;
@@ -346,7 +347,7 @@
           : tabs;
       }
       Array.prototype.forEach.call(nav.querySelectorAll('[data-wx-tab]'), function (b) { var on = b.getAttribute('data-wx-tab') === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-      var n = 0; x.convs().forEach(function (c) { n += c.unread; });
+      var n = x.friends?.count() || 0; x.convs().forEach(function (c) { n += c.unread; });
       var b = nav.querySelector('[data-wx-tab="inbox"]'), bd = b && b.querySelector('.bd');
       if (b && n && !bd) { bd = document.createElement('i'); bd.className = 'bd'; b.appendChild(bd); }
       if (bd) { if (n) bd.textContent = n > 99 ? '99+' : String(n); else bd.remove(); }

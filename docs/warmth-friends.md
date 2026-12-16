@@ -1,0 +1,151 @@
+# 餘溫好友與即時聊天
+
+本次交付為工作區原始碼、增量遷移及本機測試。尚未更新正式資料庫或發布客戶端。實體雙裝置、正式網路與外部模型驗收仍待進行。
+
+## 使用方式與範圍
+
+- 登入既有 Supabase 帳號，開啟「聊天」。列表可切換全部、AI 角色、好友、群聊、未讀。右側加好友圖示開啟好友碼、QR、申請、隱私和群聊管理。好友可以直接在首頁收發訊息，無須開啟 ANGEL.NET。
+- 首次開啟好友功能沿用 `hello` 建立聯機名片。既有使用者保留原來的公開 UUID 及可重設的八位英數碼。暱稱和 UUID 搜尋預設關閉。好友碼可以產生 QR，支援 BarcodeDetector 的瀏覽器可以讀取相片中的 QR。
+- 真人、AI、真人群、AI 群及混合群有獨立標籤。系統及邀請顯示於所屬對話。AI 一對一與 AI 群繼續走原本的本機對話和 Group 頁。真人及混合群使用內嵌的 Link 房間。雲端訊息不寫入角色私聊、索引、記憶、世界書或本機角色存檔。
+- 長按、右鍵或在文字訊息上按 Enter 可使用引用、編輯、收藏、置頂、表情回應、轉發、撤回及檢舉等相應操作。支援換行和粗體、斜體、行內程式碼、刪除線。聊天室資訊可篩選日期、圖片、檔案、文字，匯出 TXT、JSON、HTML 文字及附件名稱。匯出檔未加密。
+- 「圖片」可多選，預設壓縮。從「檔案」選取一般相片時可確認送出原檔，可能含位置資料。語音使用 MediaRecorder，錄音最長 60 秒，確認後才上傳。舊語音條繼續文字朗讀。影片、音檔、GIF 及文件按需載入。
+- 雙人活動由私聊加號選單建立。從邀請卡加入、準備、轉讓房主、由房主開局。重新開啟邀請卡可取回棋盤、畫布和共享時鐘。遊玩中選「退出」會結束雙人活動，收起面板可稍後再進入。通話則在關閉面板或切到背景時停止。
+- 群主可設定本群世界書。每位真人最多帶入一個 AI。全部成員同意後，角色邀請者的模型才能取得此後本群最近 20 則文字，每則最多 300 字，包含真人與 AI 的發言、聯機暱稱及本群世界書。模型另用被邀請角色的名稱和人設。每個角色只由持有設定且開啟房間的邀請端觸發。可選被叫到名字或每句回覆。更換角色、成員或世界書後重設授權。撤銷後停止取得新內容，已送出的外部請求無法收回。
+
+## 上線與遷移
+
+1. 在隔離資料庫演練並先備份。確認已套用 [20270104_warmth_link.sql](../supabase/migrations/20270104_warmth_link.sql)，具備 `auth.uid()`、`authenticated`、`anon` 及管理 publication 的權限。若有 `warmth_caps`，伺服器會讀取既有 `caps.minor`。不修改計費或會員資料。
+2. 用專案管理的遷移流程依序套用 [20270109_warmth_friends.sql](../supabase/migrations/20270109_warmth_friends.sql)。也可在對應專案的 SQL Editor 以管理者身分執行整份檔案一次。此檔有交易邊界及 PostgREST schema reload。表結構變更會鎖表，請選低流量時段。
+3. 確認 Realtime 已啟用。若有可編輯的 `supabase_realtime` publication，遷移會自動加入 `public.warmth_friend_pulse`。若自架環境缺少 publication，先依 Supabase 設定邏輯複寫、publication、驗證和 WebSocket 轉送，再重跑遷移。自架 Caddy 已有 `/sb/rest/v1/*` 與 `/sb/realtime/v1/*` 路由。不需另建 Gateway。僅發布喚醒表，請勿把原始訊息、附件、檢舉、通話訊號或帳號表加入。
+4. 同步發布客戶端檔案並確認服務工作者更新。舊版客戶端沒有新 AI 授權檢查，發布前需替換舊資源，避免在已開啟的舊分頁中邀請角色。正式環境用 HTTPS/WSS，驗證現有 `YOWEN_AUTH_CONFIG` 和 Supabase session。前端只可使用公開金鑰。需要跨網路通話時供應 `friendIceServers`，格式遵循 RTCIceServer 陣列。使用短效 TURN 憑證，勿把長效密鑰寫入前端。
+5. 確認全新與舊名片都能進入，檢查未讀、已讀、斷線回補、權限、封鎖與 AI 同意。WebSocket 不通時會退回定期 RPC，同步速度降低。正式環境仍需驗證網關對 Base64 請求及回應的大小限制。
+6. 若有異常，停止受影響的寫入及 AI 回覆，保留新增資料，優先部署修正或相容上一版的讀取介面。完整回復需用事前備份在隔離環境演練並對帳遷移後的新訊息。直接刪表、還原舊 kind 限制或重跑舊版函式都可能破壞新資料或取消授權保護。
+
+```sql
+select pubname, schemaname, tablename from pg_publication_tables
+where pubname='supabase_realtime' and tablename='warmth_friend_pulse';
+```
+
+遷移擴充 profiles、friends、members、rooms、messages 欄位，更新訊息種類約束、授權函式和觸發器，為既有名片補上喚醒列。新增的 `warmth_friend_*` 資料表為 pulse、reports、assets、marks、reactions、activities、calls。全部使用 RLS，僅本人可 SELECT 自己的 pulse，其餘透過授權 RPC 讀寫。原聯機碼、好友關係、歷史及群成員沿用。既有群內角色需重新取得同意。
+
+## API
+
+所有雲端操作使用 `POST <supabaseUrl>/rest/v1/rpc/warmth_link_<名稱>`，傳入 JSON，標頭為 `Content-Type: application/json`、`apikey: <公開金鑰>`、`Authorization: Bearer <使用者 JWT>`。以登入者認證決定操作者。下表以問號標示選填欄位。使用者與聊天室為 UUID，申請和訊息 ID 為 bigint，活動為 UUID。
+
+| 名稱 | JSON 參數 | 行為 |
+| --- | --- | --- |
+| hello / my_pid | hello 接受 p_nick?、p_avatar? | 建立或取回名片 / 只回本人公開 ID |
+| profile_set / code_reset | p_nick?、p_avatar? / 無 | 更新名片 / 換好友碼 |
+| privacy | p_options? | 讀寫 requests、searchable、presence。狀態有 hidden、busy、online |
+| find / search | p_code / p_query | 好友碼查找 / 已同意公開的完整暱稱或 UUID，最多 10 人 |
+| request / request_id | p_code 或 p_id，另可傳 p_note | 傳送好友申請，驗證訊息最多 60 字 |
+| requests / respond / request_cancel | 無 / p_id、p_accept / p_id | 收發清單、接受或拒絕、取消申請。接受後回 room |
+| friends / remark / preferences | 無 / p_friend、p_remark / p_friend、p_options | 好友清單、備註、分組 label 與 messages、invites 權限 |
+| unfriend / block / unblock / blocks | p_friend / p_user / p_user / 無 | 刪除、封鎖、解封、名單。解封不會自動恢復好友 |
+| report | p_user、p_reason、p_id? | 原因可選騷擾、詐騙、不當內容、兒少安全、其他。指定訊息時保存最多 500 字證據 |
+| direct / rooms / room / badge | p_friend / 無 / p_room / 無 | 私聊 ID、對話預覽、成員與角色、未讀和申請數 |
+| group_create / invite | p_name、p_ids / p_room、p_ids | 建立群聊或邀請真人好友，沿用 50 人上限 |
+| room_update / remove / owner_set / leave | p_room，另傳 p_patch / p_user / p_user / 無 | 個人置頂、靜音、群資料、移出、群主轉移或離開 |
+| status | p_room?、p_action? | 心跳及狀態，可傳 typing、recording、stop。輸入提示約 6 秒失效，活躍約 65 秒 |
+| send | p_room、p_kind、p_body?、p_meta?、p_client_id? | 回伺服器訊息，重試需使用原 client ID。引用用 p_meta.reply。文字上限 2000 字 |
+| messages / changes | p_room、p_after?、p_before?、p_limit? / p_room、p_ids | 最新、增量或較早記錄，每頁最多 100 則。changes 最多 100 個 ID，用於更新編輯、回應及可見性 |
+| delivered / read / clear | p_ids / p_room、p_upto? / p_room | 接收端確認已收到預覽或訊息、已讀位置與個人清除界線。多端游標只往前移 |
+| manage / recall | p_id、p_action、p_body? / p_id | get、edit、save、unsave、pin，限本人編輯文字，限發送後 2 分鐘內撤回 |
+| react / saved | p_id、p_emoji / p_room | 每人每則一個預設表情，傳 null 移除。個人收藏按房間顯示最近 50 筆 |
+| asset | p_id | 驗證原訊息可見性後傳回 name、mime、size、Base64 data。傳送使用 send，種類 asset，p_meta 傳 name、mime、data |
+| history | p_room、p_before?、p_query?、p_filter?、p_since?、p_until? | 不含檔案內容的可見紀錄，倒序每頁 100 筆。類型 all、images 或 files，時間範圍含起不含迄 |
+| guest_set / guest_remove | p_room、p_name、p_key、p_avatar? / p_room、p_owner? | 加入、替換或移除群內 AI |
+| ai | p_room、p_consent?、p_expected?、p_book?、p_context? | 回 consent、enabled、epoch、guests、book、pin。授權時帶畫面上的 epoch 作 p_expected。只有已獲同意的角色邀請人可用 p_context 讀取 lines |
+| create_activity | p_room、p_type、p_client_id、p_track? | 僅雙方權限允許的私聊。grid、draw、study、music、video、voicecall、videocall。影音需同房附件 ID。回卡片訊息，meta.activity 是活動 ID |
+| activity | p_id、p_action?、p_rev?、p_arg? | get、join、ready、unready、transfer、start、leave、finish、move、stroke、pause、resume。使用最新 rev，落子傳 cell 1 至 9，畫畫傳座標對陣列 |
+| call | p_id、p_action?、p_sdp? | get、offer、answer、end。僅雙方可用，SDP 與聊天分開，邀請及訊號有效期各 2 分鐘，單次通話最長約 2 小時 |
+
+
+例如，已登入的客戶端可以送出下列請求。重送同一則訊息時保留原 `p_client_id`。
+
+```js
+const response = await fetch(supabaseUrl + "/rest/v1/rpc/warmth_link_send", {
+  method: "POST",
+  headers: {
+    apikey: publicKey,
+    Authorization: "Bearer " + userAccessToken,
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({
+    p_room: roomId,
+    p_kind: "text",
+    p_body: "一起畫畫嗎？",
+    p_client_id: clientId
+  })
+})
+const message = await response.json()
+if (!response.ok) throw new Error(message.message)
+```
+
+- 訊息權限依登入身分、房間成員、個人清除位置、好友關係及封鎖檢查。常見錯誤為 LINK_AUTH、LINK_NO_PROFILE、LINK_FORBIDDEN、LINK_BLOCKED、LINK_NOT_FRIEND、LINK_GONE、LINK_BAD、LINK_TOO_BIG、LINK_TOO_LATE、LINK_RATE 和 LINK_SAFETY。遇到 LINK_GONE 重新讀取最新範圍或活動版本，請勿自動同意。
+- 伺服器鎖定房間排序，依寄件人和 client ID 去重。一般訊息限每分鐘 30 則，附件每天 30 件、單件 5 MiB，查找每 10 分鐘 40 次，申請每天 20 次，檢舉每天 10 次，新活動每分鐘 6 次。既有圖片限制 400 KiB，貼圖 100 KiB。額外附件存放在受保護的 PostgreSQL bytea，適合小檔案。公開上線前應規劃容量、保存期限與掃描機制。
+- WebSocket 透過 Supabase Realtime 訂閱本人 `warmth_friend_pulse` 的 UPDATE。通知只有公開名片 ID、rev、topic。客戶端據此以使用者 JWT 補抓訊息、已讀、邀請與狀態。重新訂閱後以最後伺服器 ID 補抓。無通知時仍定期核對。傳送遇網路錯誤時，同一房間內重試最多兩次，再提供手動重試。離線接收會回補，關閉頁面後不保留待送佇列。
+- 本機 `POST /api/link/reply` 接受 characterId、roomId、messageId、owner 和 epoch。呼叫模型前向資料庫重新驗證授權，只使用伺服器返回的本房間範圍，不使用呼叫端拼裝的對話。回覆寫入時以 `send` 的 bot 種類和 p_meta.epoch 再檢查。重設範圍會使舊的回覆失效。
+- 通話會請求裝置權限，透過 WebRTC 交換媒體，可能讓對方得知網路位址。掛斷時清除 SDP，逾時後 RPC 不再傳回 SDP。下一次通話寫入會清理逾時列。正式環境建議排程清除過期列，不要記錄 JWT、SDP 或附件內容。
+- 雲端 `warmth_caps.caps.minor` 啟用時會限制被搜尋、狀態曝光、申請驗證中的連結與長數字及直接通話。本機已有 `warmth.acct.minor` 的裝置也會要求隱身、關閉公開搜尋並停用直接通話。未配置伺服器標記時，本機保護不能代替跨裝置年齡驗證。檢舉入庫後須由授權管理員審查。
+
+## 修改檔案
+
+| 檔案 | 內容 |
+| --- | --- |
+| `supabase/migrations/20270109_warmth_friends.sql` | 遷移、RPC、RLS、觸發器、授權及雙人活動 |
+| `yowen-supabase.js`、`os/link-api.js` | 共用驗證連線、通知、補抓、帳號切換與送達回執 |
+| `os/adapters.js`、`os/bridge.js`、`os/friends.js` | 本機 AI 群投影、內嵌房間、聯合列表和長列表視窗渲染 |
+| `os/wx.js`、`os/wx.css`、`os/wx-liquid.js`、`os/chat-styles.js` | 主題列表、分類、搜尋、未讀計數與身分標籤 |
+| `os/Link.html`、`os/link.js`、`os/link.css` | 名片、搜尋、隱私、訊息操作、授權、聊天樣式及匯出 |
+| `os/link-media.js`、`os/link-call.js`、`os/link-together.js` | 附件、錄音、WebRTC 與雙人活動 |
+| `index.app.js`、`sw.js` | 聯機模型入口權限、應用程式快取版本與資源 |
+| `tools/link-test/friends.e2e.mjs`、`tools/link-test/friends-upgrade.test.mjs`、`tools/link-test/link.sql.test.mjs` | 雙端瀏覽器、真實引擎 RPC、升級、保護及原功能回歸 |
+| `docs/architecture-inventory.md`、`docs/warmth-friends.md` | 自動產生的架構盤點及本文件 |
+
+## 重跑測試
+
+只使用可丟棄的本機環境。SQL 測試會建立並移除自己的臨時資料庫，需在 PATH 內有 psql，測試角色能建立資料庫、角色及函式。瀏覽器及 RPC 測試會建立本機測試帳號與資料，不會自動刪除該專案。
+
+```bash
+node tools/link-test/friends-upgrade.test.mjs
+WITH_FRIENDS=1 node tools/link-test/link.sql.test.mjs
+node tools/check/architecture.mjs --check
+```
+
+瀏覽器測試需安裝 Node、Playwright 與 Chromium，啟動本機 Supabase，啟用測試 email 自動確認及 Realtime，套用兩份遷移。在專案根目錄以 `python3 -m http.server 53555 --bind 127.0.0.1` 提供網頁。另開終端設定本機專案公開金鑰 `LOCAL_ANON_KEY`。
+
+```bash
+export LOCAL_SUPABASE_URL=http://127.0.0.1:54321
+export CHROME_PATH=/usr/bin/chromium
+API_ONLY=1 node tools/link-test/friends.e2e.mjs
+node tools/link-test/friends.e2e.mjs
+```
+
+測試只接受 127.0.0.1 的本機 API。帳號以 GoTrue 註冊，瀏覽器從真正的登入工作階段恢復，不包含登入表單測試。可設定 `FRIEND_SHOTS` 存放截圖。在無法取得直連 ICE 位址的網路，可在 127.0.0.1 的 TCP 53778 提供本機 TURN，使用測試用戶 test，將臨時密碼放入環境變數 `LOCAL_TURN_KEY`。勿在測試中使用正式服務的金鑰。
+
+## 本機驗收紀錄
+
+| 測項 | 本次結果 |
+| --- | --- |
+| 升級演練 | 先用舊 schema 建名片、好友、備註、訊息、群組及 AI，套用兩次新遷移。ID、好友碼、歷史、備註、群內角色保留。既有角色預設沒有授權。RLS、內部函式權限及受保護帳號限制通過 |
+| PostgreSQL 17.12 回歸 | 原遷移 222 項通過。加上新版遷移及全員授權檢查後 225 項通過，0 項失敗。兩次測試有重疊 |
+| 真實登入與 RPC | GoTrue 2.199.0、PostgREST 14.18、Realtime 2.177.1、本機 PostgreSQL。三個獨立帳號，另為其中一個帳號取得第二個登入工作階段。驗證未讀與已讀、本人事件隔離、拒絕匿名與非成員、申請與拒絕、封鎖、隱私、重送去重、引用、編輯、表情、收藏、置頂、檢舉、撤回、附件讀取及輸入狀態 |
+| 房間與 AI 邊界 | 拒絕他人加入與越權落子、準備、移交、雙人勝負及讀回、共畫筆畫、學習房與退出通過。另驗證跨房引用拒絕、全員授權前無上下文、舊版同意失效、授權後切點、撤銷、角色變動及退群拒絕 |
+| 兩個獨立 Chromium 程序 | 同一主機兩個不同帳號，390 × 844 與 424 × 844 視窗。實際好友碼申請與接受、WebSocket 資料變更、雙向訊息、送達與已讀、重開歷史、編輯、表情、查詢跳轉、JSON 匯出、邀請卡、進房、準備、移交、雙端落子、關閉 socket 後離線回補、重新訂閱後的新事件、分類、群授權開關和 AI 群路由均通過 |
+| 影音 | 兩端 Chromium 使用合成裝置與本機 coturn 4.6.3 TCP 中繼。驗證雙方收到 WebRTC 音訊與視訊軌、播放、掛斷、錄音上傳、按需下載播放，以及以錄音為來源的共享音訊房控制。此環境無法直連，未驗證跨 NAT 實機延遲與播放漂移 |
+| 既有功能 | 離線快取、記憶召回範圍、群組記憶、群聊輪次、聊天品質、8 項年齡行為檢查、變更檔案 JS 語法和架構盤點通過。未對所有裝置、會員、虹幣及全部主題作端到端回歸 |
+
+以上沒有使用假 RPC 代替真人聯機。兩端在同一台主機運行，無法據此判定兩台實體裝置已驗收。沒有向外部 AI 傳送測試內容。測試也沒有修改正式 Supabase。
+
+### 尚未完成或僅部分覆蓋
+
+- **P0** 已涵蓋本機跨帳號完整流程、前景未讀、重新訂閱和歷史回補。仍須正式環境部署、兩台實機與弱網驗收、背景推播、長時間斷線與高併發測試。聊天頁關閉後不保證送出先前失敗的訊息。系統提示依房間顯示，沒有獨立通知中心。
+- **P1** 已有好友管理及檢舉寫入，尚無完整好友動態主頁、正在遊玩的授權展示、審核工作台、附件病毒與媒體內容辨識。現有文字安全規則有限。資料以傳輸層及資料庫權限保護，未實作端對端加密。檔案仍需物件儲存方案。單則轉發已接入，合併轉發、完整 Markdown、語音轉寫、翻譯、影片封面及專用相簿尚缺。原圖、影片、QR 辨識及所有檔案格式尚未逐一實機驗證。
+- **Together** 目前為兩人私聊限定。房號是識別標籤，需從邀請卡加入。密碼、觀戰、三人以上、跨場次存檔、共享歌單、TRPG、虛擬世界與合作解謎未交付。同步觀看只接到房內已傳的影片，尚未端到端驗證影片播放。
+- **P2** 混合群有獨立世界書、同意後的短期上下文和角色回覆限制。未完成長期自動摘要記憶、混合群複雜排程、主持人、翻譯及工作助手。外部模型未實測。WebRTC 僅前景雙人通話，正式 TURN、螢幕分享、背景來電及跨平台權限仍待接入與驗證。
+- **顯示與其他功能** 採用原有主題變數，支援每房本機背景和氣泡。主列表超過 32 筆使用視窗渲染，尚未大量資料壓測。文字草稿只保存在本機分頁。舊版手動停用 wxui 的備用畫面未整合。完整 Theme Studio 自訂音效、動態背景、所有主題實機檢查、定時訊息、投票、共同待辦、同步筆記和 Windows 獨立聊天視窗尚未完成。
+
+### 尚待雙實機驗收
+
+以兩台實體裝置分別登入不同的測試帳號。A 展示好友碼，B 送出含驗證訊息的申請。A 接受後，確認兩側原聊天首頁都出現真人列。B 留在首頁，A 連發兩則，核對 B 未讀與 A 已送達。B 開啟聊天，確認未讀歸零及 A 已讀，再反向傳送文字和媒體。斷開 A 網路，B 傳送新訊息，A 重連後核對順序和筆數，再送一則確認推送恢復。完全關閉並重新登入，核對歷史、已讀與好友碼。最後測試房主轉移、遊戲進度回補、拒絕 AI 授權和封鎖。記錄實際裝置型號、平台版本、網路和觀察結果。

@@ -32,7 +32,7 @@
     var PREV = 'M21 6.2v11.6a.8.8 0 0 1-1.24.66L12 13v4.8a.8.8 0 0 1-1.24.66l-8.3-5.8a.8.8 0 0 1 0-1.32l8.3-5.8A.8.8 0 0 1 12 6.2V11l7.76-5.46A.8.8 0 0 1 21 6.2z';
     function avatar(name, src, cls) {
       var s = okImg(src);
-      return '<span class="av ' + (cls || 'sm') + '" data-fwn="' + esc(name || '') + '"' + (s ? ' data-fws="' + esc(s) + '"' : '') + '>' + (s ? '<img alt="" src="' + esc(s) + '">' : esc(Array.from(name || '?').slice(-1)[0] || '?')) + '</span>';
+      return '<span class="av ' + (cls || 'sm') + '" data-fwn="' + esc(name || '') + '"' + (s ? ' data-fws="' + esc(s) + '"' : '') + '>' + (s ? '<img loading="lazy" alt="" src="' + esc(s) + '">' : esc(Array.from(name || '?').slice(-1)[0] || '?')) + '</span>';
     }
     // 頭像框：有裝備才載入畫框的程式；角色用名字對回 id
     var wearIds = null;
@@ -250,7 +250,10 @@
     }
 
     // ---------- 畫面 ----------
-    var filter = 'recent', tab = 'inbox', statusEdit = false;
+    var friends = null;
+    function inboxConvs() { return friends ? friends.merge(convs()) : convs(); }
+    function label(c) { return friends ? friends.label(c) : ''; }
+    var filter = 'all', tab = 'inbox', statusEdit = false;
     function heroHtml(c) {
       var p = preview(c), img = okImg(c.avatar);
       return '<button type="button" class="wx-hero" data-wx="open" data-k="' + esc(c.key) + '" aria-label="打開和 ' + esc(c.name) + ' 的聊天">' +
@@ -261,7 +264,7 @@
     function rowHtml(c) {
       var p = preview(c);
       return '<button type="button" class="wx-row" data-wx="open" data-k="' + esc(c.key) + '">' + avatar(c.name, c.avatar) +
-        '<span class="tx"><b><span>' + esc(c.name) + '</span><small>' + esc(ago(c.ts)) + '</small></b><small' + (p.ty ? ' class="ty"' : '') + '>' + esc(p.t) + '</small></span>' +
+        '<span class="tx"><b><span>' + esc(c.name) + label(c) + '</span><small>' + esc(ago(c.ts)) + '</small></b><small' + (p.ty ? ' class="ty"' : '') + '>' + esc(p.t) + '</small></span>' +
         (c.unread ? '<span class="wx-badge">' + c.unread + '</span>' : '') + '</button>';
     }
     function waveHtml(seed, frac, live) {
@@ -307,19 +310,22 @@
         '<button type="button" data-wx="quick" aria-label="快捷面板">' + svg(I.bolt) + '</button></div>';
     }
     function inboxHtml() {
-      if (qRes) return resultsHtml();
+      if (qRes) {
+        const found = inboxConvs().filter(c=>(c.remote || c.isGroup) && (c.name+' '+c.sig).toLowerCase().includes(qRes.q.toLowerCase()));
+        return (found.length ? '<div class="wx-cur wx-glass">'+found.map(rowHtml).join('')+'</div>' : '') + resultsHtml();
+      }
       if (canon()) return CS.inbox();
       if (LQ && LQ.on()) return LQ.inbox();
       if (themeId()) return themedHtml();
-      var list = convs(), unread = list.filter(function (c) { return c.unread; });
-      var h = '';
+      var list = inboxConvs(), unread = list.filter(function (c) { return c.unread; });
+      var h = friends ? friends.controls(filter) : '';
       if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。到「角色」分頁認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去找角色</button></div></div>';
-      var shown = filter === 'unread' ? unread : list;
+      var shown = friends ? friends.select(list,filter) : filter === 'unread' ? unread : list;
       h += '<div class="wx-cur wx-glass">';
       if (filter === 'recent') {
         h += heroHtml(list[0]) + '<div class="wx-rows">' + list.slice(1, 4).map(rowHtml).join('') + '</div>';
       } else {
-        h += '<div class="wx-rows">' + (shown.length ? shown.map(rowHtml).join('') : '<div class="wx-empty">' + (filter === 'unread' ? '都看過了' : '還沒有對話') + '</div>') + '</div>';
+        h += '<div class="wx-rows">' + (shown.length ? (friends ? friends.rows(shown,rowHtml) : shown.map(rowHtml).join('')) : '<div class="wx-empty">' + (filter === 'unread' ? '都看過了' : '還沒有對話') + '</div>') + '</div>';
       }
       h += '</div>';
       var stack = list.slice(0, 3).map(function (c) { return avatar(c.name, c.avatar); }).join('');
@@ -348,28 +354,29 @@
     function rowT(c) {
       var p = preview(c);
       return '<button type="button" class="wxt-row wx-glass" data-wx="open" data-k="' + esc(c.key) + '">' + avatar(c.name, c.avatar) +
-        '<span class="tx"><b><span>' + esc(c.name) + '</span><small>' + esc(ago(c.ts)) + '</small></b><small' + (p.ty ? ' class="ty"' : '') + '>' + esc(p.t) + '</small></span>' +
+        '<span class="tx"><b><span>' + esc(c.name) + label(c) + '</span><small>' + esc(ago(c.ts)) + '</small></b><small' + (p.ty ? ' class="ty"' : '') + '>' + esc(p.t) + '</small></span>' +
         (c.unread ? '<span class="wx-badge">' + c.unread + '</span>' : '') + '</button>';
     }
     function themedHtml() {
-      var t = X.get(themeId()), c0 = X.current(), list = convs(), unread = list.filter(function (c) { return c.unread; });
+      var t = X.get(themeId()), c0 = X.current(), list = inboxConvs(), unread = list.filter(function (c) { return c.unread; });
       var t0 = new Date(); t0.setHours(0, 0, 0, 0);
       var today = list.filter(function (c) { return c.ts >= t0.getTime(); });
       var art = c0.hdr ? "url('" + c0.hdr.replace(/'/g, '%27') + "')" : X.art(t.id);
       var h = '<button type="button" class="wxt-hero" data-wx="themes" aria-label="聊天主題：' + esc(t.n) + '，點一下換主題" style="background-image:' + esc(art) + '"><span class="ttl">' + esc(t.title) + '</span><span class="nm">' + esc(t.n) + '</span></button>';
-      h += weekHtml(list);
+      h += weekHtml(list) + (friends ? friends.controls(filter) : '');
       if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。到「角色」分頁認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去找角色</button></div></div>' + musicHtml() + quickHtml();
       var top = list[0], p0 = preview(top);
       h += '<button type="button" class="wxt-pin wx-glass" data-wx="open" data-k="' + esc(top.key) + '" aria-label="最近：' + esc(top.name) + '">' + avatar(top.name, top.avatar) +
-        '<span class="tx"><b>' + esc(top.name) + '</b><small' + (p0.ty ? ' class="ty"' : '') + '>' + esc(p0.t) + '</small></span>' +
+        '<span class="tx"><b>' + esc(top.name) + label(top) + '</b><small' + (p0.ty ? ' class="ty"' : '') + '>' + esc(p0.t) + '</small></span>' +
         (top.unread ? '<span class="wx-badge">' + top.unread + '</span>' : '<span class="more" aria-hidden="true">···</span>') + '</button>';
       var pills = list.slice(1, 8);
       if (pills.length) h += '<div class="wxt-pills ns" aria-label="最近聊過">' + pills.map(function (c) { return '<button type="button" class="wxt-pill wx-glass" data-wx="open" data-k="' + esc(c.key) + '">' + avatar(c.name, c.avatar) + '<b>' + esc(c.name) + '</b>' + (c.unread ? '<i class="dot" aria-label="有未讀"></i>' : '') + '</button>'; }).join('') + '</div>';
       var TABS = [['chat', 'Chat', '全部', list.length], ['unread', 'Unread', '未讀', unread.reduce(function (a, c) { return a + c.unread; }, 0)], ['today', 'Today', '今天', today.length]];
       h += '<div class="wxt-tabs" role="tablist" aria-label="篩選">' + TABS.map(function (x) { return '<button type="button" role="tab" data-wx="wt-tab" data-f="' + x[0] + '" aria-selected="' + (wtab === x[0]) + '">' + x[2] + (x[3] ? '<em>' + x[3] + '</em>' : '') + '</button>'; }).join('') + '</div>';
       var shown = wtab === 'unread' ? unread : wtab === 'today' ? today : list;
+      if (friends) shown = friends.select(shown,filter);
       h += '<div class="wxt-grp"><button type="button" class="wxt-stack" data-wx="tab" data-t="contacts" aria-label="通訊錄：' + list.length + ' 位角色">' + list.slice(0, 4).map(function (c) { return avatar(c.name, c.avatar); }).join('') + '</button><button type="button" class="wxt-add wx-glass" data-wx="tab" data-t="contacts" aria-label="通訊錄">' + svg('M12 5v14M5 12h14') + '</button><span class="n">' + list.length + ' 位</span><button type="button" class="wxt-groups wx-glass" data-wx="groups" aria-label="群聊：多位角色一起聊">' + svg('M8.5 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 19c.6-3 2.6-4.6 5-4.6s4.4 1.6 5 4.6M16 11.2a2.6 2.6 0 1 0-.9-5M17 14.6c2 .3 3.3 1.8 3.7 4.4') + '<b>群聊</b></button></div>';
-      h += '<div class="wxt-list">' + (shown.length ? shown.map(rowT).join('') : '<div class="wx-cur wx-glass"><div class="wx-empty">' + (wtab === 'unread' ? '都看過了' : '今天還沒有聊天') + '</div></div>') + '</div>';
+      h += '<div class="wxt-list">' + (shown.length ? (friends ? friends.rows(shown,rowT) : shown.map(rowT).join('')) : '<div class="wx-cur wx-glass"><div class="wx-empty">' + (wtab === 'unread' ? '都看過了' : '今天還沒有聊天') + '</div></div>') + '</div>';
       return h + musicHtml() + quickHtml();
     }
     // 主題選擇（消息列表、聊天室、朋友圈一起換）
@@ -719,11 +726,12 @@
       if (k === 'inbox') {
         var sc = buildInbox(), head = sc.children[0], body = sc.children[2], hh = headHtml(), bh = inboxHtml();
         if (force || lastSig.ih !== hh) { lastSig.ih = hh; head.innerHTML = hh; wear(head); }
-        if (!force && lastSig.inbox === bh) return;
+        if (!force && lastSig.inbox === bh) { friends?.draw(true); return; }
         lastSig.inbox = bh;
         var fa0 = document.activeElement, fs0 = '';
         if (fa0 && body.contains(fa0) && fa0.getAttribute('data-wx')) fs0 = ['data-wx', 'data-k', 'data-f', 'data-p', 'data-t'].map(function (a) { var v = fa0.getAttribute(a); return v === null ? '' : '[' + a + '="' + String(v).replace(/"/g, '\\"') + '"]'; }).join('');
         body.innerHTML = bh;
+        friends?.draw(true);
         if (fs0) { var ag = body.querySelector(fs0); if (ag) ag.focus({ preventScroll: true }); }
         wear(body);
         if (LQ) LQ.after(k, el);
@@ -755,7 +763,7 @@
     }
     function paint(force) { render(tab, force); badge(); if (CS) CS.navBuild(tab); }
     function badge() {
-      var n = convs().reduce(function (a, c) { return a + c.unread; }, 0), b = nav.querySelector('[data-wx-tab="inbox"]'), bd = b.querySelector('.bd');
+      var n = convs().reduce(function (a, c) { return a + c.unread; }, 0) + (friends?.count() || 0), b = nav.querySelector('[data-wx-tab="inbox"]'), bd = b.querySelector('.bd');
       if (n && !bd) { bd = document.createElement('span'); bd.className = 'bd'; b.appendChild(bd); }
       if (bd) { if (n) bd.textContent = n > 99 ? '99+' : String(n); else bd.remove(); }
     }
@@ -802,6 +810,19 @@
       if (a === 'themes' && CS) CS.resetSeg();
       if (LQ && /^th-lq/.test(a)) { if (CS && CS.id() !== 'warmth') WCS.set('warmth'); if (LQ.act(a, b)) { lookKey = ''; tone(); paint(true); openGallery(); } return; }
       if (LQ && /^lq-/.test(a) && LQ.inAct(a, b)) return;
+      if (a === 'friends') { if (friends) friends.open(null,b.dataset.f); else W.go('Link.html'); return; }
+      if (a === 'open' && b.dataset.k?.startsWith('aigroup:')) {
+        const group=inst.__inboxGroups?.find(g=>g.key===b.dataset.k);
+        if (group) {
+          try { sessionStorage.setItem('warmth.group.open',group.id); } catch {}
+          W.go('Group.html',b);
+        }
+        return;
+      }
+      if (a === 'open' && b.dataset.k?.startsWith('friend:')) {
+        if (!friends?.open(b.dataset.k)) W.toast('聊天已更新，請重新選擇');
+        return;
+      }
       if (a === 'open') inst.openChat(b.getAttribute('data-k'));
       else if (a === 'q-open') { inst.openChat(b.getAttribute('data-k')); jumpTo(b.getAttribute('data-t')); }
       else if (a === 'q-more') { qMore[b.getAttribute('data-k')] = true; paint(true); }
@@ -818,7 +839,7 @@
       else if (a === 'th-mom') { X.set({ moments: !X.current().moments }); afterTheme(false); W.toast(X.current().moments ? '朋友圈會跟著主題換' : '朋友圈維持自己的主題'); }
       else if (a === 'th-hdr') pickHeader();
       else if (a === 'th-hdr0') { X.set({ hdr: '' }); afterTheme(false); }
-      else if (a === 'filter') { var nf = b.getAttribute('data-f'); if (nf !== filter) { var cur0 = panes.inbox.querySelector('.wx-cur'), h0 = cur0 ? cur0.offsetHeight : 0; filter = nf; paint(true); morphCur(h0); } }
+      else if (a === 'filter') { var nf = b.getAttribute('data-f'); if (nf !== filter) { var cur0 = panes.inbox.querySelector('.wx-cur'), h0 = cur0 ? cur0.offsetHeight : 0; filter = nf; panes.inbox.firstChild.scrollTop = 0; paint(true); morphCur(h0); } }
       else if (a === 'tab') setTab(b.getAttribute('data-t'));
       else if (a === 'home') W.home();
       else if (a === 'go') { var gp = b.getAttribute('data-p'); if (gp === 'Wallet') { try { sessionStorage.setItem('warmth.store.center', '1'); } catch (er) { /* 略過 */ } } if ((gp === 'Moments' || gp === 'Wallet' || gp === 'Pay') && W.openNested) W.openNested(gp); else W.go(gp, b); }   // 朋友圈、錢包：在聊天裡面滑進來，不跳出 App（錢包 2026-12 起不在主畫面）
@@ -920,9 +941,10 @@
     var css2 = document.createElement('style');
     css2.textContent = '.wx-chat > .wx-nav, .wx-chat > .wx-pane, .wx-chat > .wx-floor{visibility:hidden!important}';
     document.head.appendChild(css2);
+    if (window.WarmthFriends && window.WarmthLink) friends = window.WarmthFriends(W, panes.inbox, paint, svg(I.addc), () => inst.__inboxGroups || []);
     if (window.WXL) LQ = window.WXL.attach({
       inst: inst, W: W, host: host, layer: layer, panes: panes, nav: nav, floor: floor, sheet: sheet, me: me, I: I,
-      convs: convs, preview: preview, ago: ago, avatar: avatar, esc: esc, svg: svg, musicState: musicState, PLAY: PLAY, PAUSE: PAUSE, NEXT: NEXT, PREV: PREV,
+      friends, inboxConvs, label, getFilter: () => filter, convs: convs, preview: preview, ago: ago, avatar: avatar, esc: esc, svg: svg, musicState: musicState, PLAY: PLAY, PAUSE: PAUSE, NEXT: NEXT, PREV: PREV,
       paint: paint, getTab: function () { return tab; },
       refresh: function () { lookKey = ''; tone(); paint(true); if (sheet.querySelector('.wxt-gal')) openGallery(); },
       chatTheme: function (onq) { if (onq) chatApply('lq', true); else { chatClear(); syncChatTheme(false); } },
@@ -935,8 +957,8 @@
     if (WCS) {
       CS = WCS.attach({
         inst: inst, W: W, host: host, layer: layer, panes: panes, sheet: sheet, me: me, I: I, esc: esc, svg: svg, avatar: avatar,
-        convs: convs, preview: preview, musicState: musicState, musicHtml: musicHtml, initial: initial, LETTERS: LETTERS, shortId: shortId,
-        getFilter: function () { return filter; }, statusEdit: function () { return statusEdit; }, setTab: function (k) { setTab(k); }
+        friends, inboxConvs, label, getFilter: () => filter, convs: convs, preview: preview, musicState: musicState, musicHtml: musicHtml, initial: initial, LETTERS: LETTERS, shortId: shortId,
+        statusEdit: function () { return statusEdit; }, setTab: function (k) { setTab(k); }
       });
       // 排版或語言換了（這一頁按的、別的分頁改的、系統切淺色／夜）：整個重畫，聊天室也重畫一次
       WCS.on(function () { lookKey = ''; lastSig = {}; syncChatTheme(false); tone(); paint(true); try { inst.setState({}); } catch (e) { /* 略過 */ } if (sheet.querySelector('.cs-gal')) openGallery(); });

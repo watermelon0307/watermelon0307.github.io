@@ -4,18 +4,18 @@
 
 ## 範圍
 
-掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 978 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 136 份 HTML、118 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 983 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 136 份 HTML、118 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 554 | 160 |
+| warmth.* 鍵名或前綴 | 556 | 162 |
 | API 路徑或前綴 | 297 | 194 |
-| 建表語句中的表名 | 174 | 1 |
+| 建表語句中的表名 | 181 | 1 |
 | 常見介面函式名稱 | 10 | 10 |
 
 ## 路由、資料結構與狀態
 
-找到 52 種前端路徑、439 種 HTTP 方法與路徑組合、174 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
+找到 52 種前端路徑、439 種 HTTP 方法與路徑組合、181 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
 
 | 重複候選 | 名稱 | 宣告或寫入位置 |
 |---|---|---|
@@ -32,7 +32,7 @@
 | 儲存寫入 | `localStorage setItem warmth.home.widgets` | [os/Home.dc.html#L1787](../os/Home.dc.html#L1787)、[os/IconStudio.html#L326](../os/IconStudio.html#L326)、[os/album-studio.js#L716](../os/album-studio.js#L716) |
 | 儲存寫入 | `sessionStorage setItem warmth.create.session` | [os/create.js#L1836](../os/create.js#L1836)、[os/create.js#L1989](../os/create.js#L1989)、[warmth-os.js#L207](../warmth-os.js#L207) |
 | 儲存寫入 | `sessionStorage setItem warmth.gallery.char` | [os/gallery.js#L671](../os/gallery.js#L671)、[os/memory-eyes.js#L376](../os/memory-eyes.js#L376)、[os/memory.js#L333](../os/memory.js#L333) |
-| 儲存寫入 | `sessionStorage setItem warmth.store.center` | [os/adapters.js#L2587](../os/adapters.js#L2587)、[os/chat-plus.js#L903](../os/chat-plus.js#L903)、[os/wx.js#L824](../os/wx.js#L824) |
+| 儲存寫入 | `sessionStorage setItem warmth.store.center` | [os/adapters.js#L2587](../os/adapters.js#L2587)、[os/chat-plus.js#L903](../os/chat-plus.js#L903)、[os/wx.js#L845](../os/wx.js#L845) |
 | 儲存寫入 | `localStorage setItem warmth.ai.rev` | [os/ai.js#L170](../os/ai.js#L170)、[yw-official.js#L567](../yw-official.js#L567) |
 | 儲存寫入 | `localStorage setItem warmth.boardgame.` | [os/bg-play.js#L35](../os/bg-play.js#L35)、[os/bg-table.js#L256](../os/bg-table.js#L256) |
 | 儲存寫入 | `localStorage setItem warmth.coinlog` | [os/Main.dc.html#L1565](../os/Main.dc.html#L1565)、[os/Wallet.dc.html#L342](../os/Wallet.dc.html#L342) |
@@ -54,10 +54,10 @@
 
 共用動作註冊及程式呼叫涉及 19 份檔案。原生事件也可能僅用於阻止系統選單或處理繪圖手勢。
 
-- `contextmenu` [index.app.js#L10755](../index.app.js#L10755)、[index.app.js#L10843](../index.app.js#L10843)、[index.app.js#L4408](../index.app.js#L4408)、[index.app.js#L4622](../index.app.js#L4622)、[index.app.js#L73212](../index.app.js#L73212)、[index.app.js#L73215](../index.app.js#L73215)、[index.app.js#L8843](../index.app.js#L8843)、[index.app.js#L8965](../index.app.js#L8965)、[index.app.js#L9060](../index.app.js#L9060)、[os/Gashapon.html#L4107](../os/Gashapon.html#L4107)、[os/adapters.js#L2556](../os/adapters.js#L2556)、[os/chat-menu.js#L228](../os/chat-menu.js#L228)、[os/chat-plus.js#L1212](../os/chat-plus.js#L1212)、[os/chat-taisho.js#L363](../os/chat-taisho.js#L363)、[os/context-menu.js#L176](../os/context-menu.js#L176)、[os/context-menu.js#L185](../os/context-menu.js#L185)、[os/debate.js#L602](../os/debate.js#L602)、[os/island.js#L466](../os/island.js#L466)、[os/l2d.js#L1726](../os/l2d.js#L1726)、[os/lumina/lumina.js#L11251](../os/lumina/lumina.js#L11251)、[os/lumina/lumina.js#L11449](../os/lumina/lumina.js#L11449)、[os/lumina/lumina.js#L1906](../os/lumina/lumina.js#L1906)、[os/lumina/lumina.js#L2757](../os/lumina/lumina.js#L2757)、[os/lumina/lumina.js#L3527](../os/lumina/lumina.js#L3527)、[os/lumina/lumina.js#L3704](../os/lumina/lumina.js#L3704)、[os/lumina/lumina.js#L6150](../os/lumina/lumina.js#L6150)、[os/lumina/lumina.js#L6553](../os/lumina/lumina.js#L6553)、[os/lumina/lumina.js#L7575](../os/lumina/lumina.js#L7575)、[os/lumina/lumina.js#L938](../os/lumina/lumina.js#L938)、[os/neon/mini-toast.js#L175](../os/neon/mini-toast.js#L175)、[os/phone-agent.js#L879](../os/phone-agent.js#L879)、[os/tycoon-app.js#L100](../os/tycoon-app.js#L100)、[os/w3d.js#L1529](../os/w3d.js#L1529)、[os/w3d.js#L1535](../os/w3d.js#L1535)、[os/weather-bottle/wb.js#L367](../os/weather-bottle/wb.js#L367)
-- `oncontextmenu` [index.app.js#L49453](../index.app.js#L49453)
-- `registerMenu` [os/Forum.dc.html#L725](../os/Forum.dc.html#L725)、[os/Moments.dc.html#L1635](../os/Moments.dc.html#L1635)、[os/NeonEntry.html#L20951](../os/NeonEntry.html#L20951)、[os/album.js#L1846](../os/album.js#L1846)、[os/angel/an-feed.js#L165](../os/angel/an-feed.js#L165)、[os/chat-fav-lite.js#L28](../os/chat-fav-lite.js#L28)、[os/chat-menu.js#L150](../os/chat-menu.js#L150)、[os/chat-menu.js#L158](../os/chat-menu.js#L158)、[os/context-menu.js#L4](../os/context-menu.js#L4)、[os/emoji.js#L265](../os/emoji.js#L265)、[os/group.js#L694](../os/group.js#L694)、[os/home-library.js#L59](../os/home-library.js#L59)、[os/home-library.js#L99](../os/home-library.js#L99)、[os/hub-ui.js#L892](../os/hub-ui.js#L892)、[os/ledger.js#L261](../os/ledger.js#L261)、[os/link.js#L1131](../os/link.js#L1131)、[os/lumina/lumina.js#L9805](../os/lumina/lumina.js#L9805)、[os/lumina/lumina.js#L9806](../os/lumina/lumina.js#L9806)、[os/memory.js#L528](../os/memory.js#L528)、[os/vn.js#L2584](../os/vn.js#L2584)、[os/world-studio.js#L356](../os/world-studio.js#L356)、[os/wx-manage.js#L200](../os/wx-manage.js#L200)
-- `openMenuFor` [os/context-menu.js#L15](../os/context-menu.js#L15)、[os/link.js#L1135](../os/link.js#L1135)、[os/lumina/lumina.js#L9813](../os/lumina/lumina.js#L9813)、[os/wx-manage.js#L208](../os/wx-manage.js#L208)
+- `contextmenu` [index.app.js#L10755](../index.app.js#L10755)、[index.app.js#L10843](../index.app.js#L10843)、[index.app.js#L4408](../index.app.js#L4408)、[index.app.js#L4622](../index.app.js#L4622)、[index.app.js#L73221](../index.app.js#L73221)、[index.app.js#L73224](../index.app.js#L73224)、[index.app.js#L8843](../index.app.js#L8843)、[index.app.js#L8965](../index.app.js#L8965)、[index.app.js#L9060](../index.app.js#L9060)、[os/Gashapon.html#L4107](../os/Gashapon.html#L4107)、[os/adapters.js#L2556](../os/adapters.js#L2556)、[os/chat-menu.js#L228](../os/chat-menu.js#L228)、[os/chat-plus.js#L1212](../os/chat-plus.js#L1212)、[os/chat-taisho.js#L363](../os/chat-taisho.js#L363)、[os/context-menu.js#L176](../os/context-menu.js#L176)、[os/context-menu.js#L185](../os/context-menu.js#L185)、[os/debate.js#L602](../os/debate.js#L602)、[os/island.js#L466](../os/island.js#L466)、[os/l2d.js#L1726](../os/l2d.js#L1726)、[os/lumina/lumina.js#L11251](../os/lumina/lumina.js#L11251)、[os/lumina/lumina.js#L11449](../os/lumina/lumina.js#L11449)、[os/lumina/lumina.js#L1906](../os/lumina/lumina.js#L1906)、[os/lumina/lumina.js#L2757](../os/lumina/lumina.js#L2757)、[os/lumina/lumina.js#L3527](../os/lumina/lumina.js#L3527)、[os/lumina/lumina.js#L3704](../os/lumina/lumina.js#L3704)、[os/lumina/lumina.js#L6150](../os/lumina/lumina.js#L6150)、[os/lumina/lumina.js#L6553](../os/lumina/lumina.js#L6553)、[os/lumina/lumina.js#L7575](../os/lumina/lumina.js#L7575)、[os/lumina/lumina.js#L938](../os/lumina/lumina.js#L938)、[os/neon/mini-toast.js#L175](../os/neon/mini-toast.js#L175)、[os/phone-agent.js#L879](../os/phone-agent.js#L879)、[os/tycoon-app.js#L100](../os/tycoon-app.js#L100)、[os/w3d.js#L1529](../os/w3d.js#L1529)、[os/w3d.js#L1535](../os/w3d.js#L1535)、[os/weather-bottle/wb.js#L367](../os/weather-bottle/wb.js#L367)
+- `oncontextmenu` [index.app.js#L49462](../index.app.js#L49462)
+- `registerMenu` [os/Forum.dc.html#L725](../os/Forum.dc.html#L725)、[os/Moments.dc.html#L1635](../os/Moments.dc.html#L1635)、[os/NeonEntry.html#L20951](../os/NeonEntry.html#L20951)、[os/album.js#L1846](../os/album.js#L1846)、[os/angel/an-feed.js#L165](../os/angel/an-feed.js#L165)、[os/chat-fav-lite.js#L28](../os/chat-fav-lite.js#L28)、[os/chat-menu.js#L150](../os/chat-menu.js#L150)、[os/chat-menu.js#L158](../os/chat-menu.js#L158)、[os/context-menu.js#L4](../os/context-menu.js#L4)、[os/emoji.js#L265](../os/emoji.js#L265)、[os/group.js#L694](../os/group.js#L694)、[os/home-library.js#L59](../os/home-library.js#L59)、[os/home-library.js#L99](../os/home-library.js#L99)、[os/hub-ui.js#L892](../os/hub-ui.js#L892)、[os/ledger.js#L261](../os/ledger.js#L261)、[os/link.js#L1524](../os/link.js#L1524)、[os/lumina/lumina.js#L9805](../os/lumina/lumina.js#L9805)、[os/lumina/lumina.js#L9806](../os/lumina/lumina.js#L9806)、[os/memory.js#L528](../os/memory.js#L528)、[os/vn.js#L2584](../os/vn.js#L2584)、[os/world-studio.js#L356](../os/world-studio.js#L356)、[os/wx-manage.js#L200](../os/wx-manage.js#L200)
+- `openMenuFor` [os/context-menu.js#L15](../os/context-menu.js#L15)、[os/link.js#L1528](../os/link.js#L1528)、[os/lumina/lumina.js#L9813](../os/lumina/lumina.js#L9813)、[os/wx-manage.js#L208](../os/wx-manage.js#L208)
 
 ## 外殼轉址
 
@@ -122,9 +122,9 @@
 | 資料表 | `warmth_config` | 6 | supabase/migrations/20261202_warmth_billing.sql、supabase/migrations/20261204_warmth_identities.sql、supabase/migrations/20261206_warmth_cloud_save.sql |
 | 同名介面函式 | `toast` | 87 | ncm_web/index.html、ops/ops.js、os/GameCreator.html |
 | 同名介面函式 | `sheet` | 32 | os/Read.html、os/album.js、os/alts.js |
-| 同名介面函式 | `toggle` | 13 | ncm_web/index.html、os/Percept.html、os/angel/an-feed.js |
+| 同名介面函式 | `toggle` | 14 | ncm_web/index.html、os/Percept.html、os/angel/an-feed.js |
 | 同名介面函式 | `menu` | 9 | os/bg-play.js、os/bgw-app.js、os/connect.js |
-| 同名介面函式 | `btn` | 4 | os/bg-play.js、os/neon/mini/daw.js、os/neon/sys/mall.js |
+| 同名介面函式 | `btn` | 5 | os/bg-play.js、os/link-together.js、os/neon/mini/daw.js |
 | 同名介面函式 | `button` | 4 | os/neon/e/atlas.js、os/neon/e/streets.js、os/stk-plus.js |
 | 同名介面函式 | `charCard` | 3 | os/create.js、os/debate.js、os/trpg.js |
 | 同名介面函式 | `input` | 3 | os/bgw-app.js、os/neon/e/journey.js、os/stk-plus.js |
@@ -193,7 +193,7 @@
 | [Letters](../os/Letters.dc.html) | 9 | 6 | 69 | 7 | 4 | 8 | 1 | 7 | 0 |
 | [LiarManor](../os/LiarManor.html) | 1 | 7 | 65 | 3 | 2 | 6 | 1 | 1 | 0 |
 | [Library](../os/Library.html) | 5 | 12 | 189 | 38 | 10 | 7 | 1 | 1 | 1 |
-| [Link](../os/Link.html) | 2 | 4 | 2 | 2 | 5 | 0 | 1 | 1 | 0 |
+| [Link](../os/Link.html) | 3 | 8 | 2 | 2 | 5 | 0 | 1 | 1 | 0 |
 | [MCP](../os/MCP.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [Main](../os/Main.dc.html) | 22 | 17 | 275 | 21 | 32 | 49 | 4 | 7 | 0 |
 | [Manor](../os/Manor.html) | 3 | 3 | 9 | 1 | 1 | 0 | 0 | 1 | 0 |

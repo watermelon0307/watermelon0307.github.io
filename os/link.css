@@ -304,3 +304,38 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
   .lk-sheet, .lk-scrim, .lk-toast, .lk-msg, .lk-send { transition: none; }
 }
 html.wk-lite #lkroot .lk-main.in { animation: none; }
+/* Friends / Together */
+#lkroot .lk-grid {grid-template-columns:repeat(4,minmax(0,1fr));row-gap:6px}
+#lkroot .lk-panel {max-height:38%;overflow:auto}
+#lkroot .lk-quote {border-inline-start:3px solid var(--acc);padding:5px 9px;font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
+#lkroot .lk-invite {display:grid;gap:6px;text-align:left;min-width:192px;max-width:246px;border-radius:18px;padding:14px 16px}
+.lk-invite small {letter-spacing:.1em;font:600 10px var(--sans);opacity:.8}
+.lk-invite b {font:600 18px var(--serif)}
+.lk-invite span {font-size:12px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);padding-top:7px}
+.lk-media {display:grid;gap:15px}
+.lk-media :is(audio,img,video),.lk-stage :is(audio,video) {max-width:100%;max-height:340px;justify-self:center}
+.lk-media a {text-decoration:none}
+.lk-room-title,.lk-seats>div {display:grid;gap:3px}
+.lk-room-title b {font:600 22px var(--serif)}
+.lk-room-title small,.lk-seats small {color:var(--ink2)}
+.lk-seats {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lk-seats>div {padding:12px 16px;background:var(--acc-soft);border-radius:18px;overflow-wrap:anywhere}
+.lk-stage {display:grid;place-items:center;text-align:center;gap:10px;color:var(--ink2)}
+.lk-stage canvas {width:260px;height:260px;touch-action:none;border-radius:16px;background:#fff}
+.lk-board {display:grid;grid-template-columns:repeat(3,72px);gap:5px}
+#lkroot .lk-board button {width:72px;height:72px;border-radius:16px;text-align:center;background:var(--acc-soft);font:500 32px var(--serif);color:var(--ink)}
+#lkroot .lk-board button:enabled {box-shadow:var(--edge);background:var(--surface2)}
+#lkroot .custom-bubbles .lk-msg:not(.bot) .lk-bub {
+  color:var(--bubble-theirs-ink);background:color-mix(in srgb,var(--bubble-theirs) var(--bubble-opacity),transparent);
+  border-radius:var(--bubble-radius)
+}
+#lkroot .custom-bubbles .lk-msg.me .lk-bub {color:var(--bubble-mine-ink);background:color-mix(in srgb,var(--bubble-mine) var(--bubble-opacity),transparent)}
+.lk-qr {display:block;width:198px;max-width:100%;margin:auto;border-radius:14px;background:white}
+.lk-room-title,.lk-seats,.lk-stage {margin-bottom:14px}
+.lk-media video {max-height:200px;border-radius:14px}
+.lk-bub code {font-family:monospace;background:color-mix(in srgb,currentColor 10%,transparent);padding:.1em .3em;border-radius:.3em}
+.lk-reactions {display:flex;gap:5px;flex-wrap:wrap}
+#lkroot .lk-reactions button {font:500 13px var(--sans);background:var(--solid);color:var(--ink2);border:1px solid var(--line);border-radius:16px;padding:4px 9px}
+#lkroot .lk-reactions button[aria-pressed=true] {color:var(--acc);border-color:currentColor}
+#lkroot .lk-reactions.picker {justify-content:center}
+#lkroot .lk-reactions.picker button {font-size:21px;min-width:42px;min-height:44px}
