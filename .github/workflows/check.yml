@@ -104,6 +104,7 @@ jobs:
         run: |
           node tools/check/architecture.mjs --check
           node tools/check/chat-quality.test.mjs
+          node tools/check/sticker-names.test.mjs
           node tools/perf-test/runtime.test.mjs
           node tools/check/cleanup.e2e.mjs
           for test in shared-ui preferences character-theme recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
@@ -113,6 +114,7 @@ jobs:
           ROOM_CASE=voice node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=wallet node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=affection node tools/perf-test/chat-recovery.e2e.mjs
+          ROOM_CASE=stickers node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=settings node tools/perf-test/chat-recovery.e2e.mjs
           node tools/perf-test/abyss.e2e.mjs
           node tools/perf-test/space.e2e.mjs

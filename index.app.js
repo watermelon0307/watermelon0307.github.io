@@ -21676,6 +21676,8 @@ const ywNap = (ms2, sig) => new Promise((res, rej) => {
     return { ...A, messages: A.messages.map((m) => typeof m.content == "string" ? m : { ...m, content: m.content.map((p) => p.type === "image" ? { type: "text", text: "[對方傳了一張圖片]" } : p) }) };
   },
   async fail(A, e, k, again) {
+    // 看圖命名必須以圖片為準。純文字重試只用於一般對話。
+    if (A.requireImage) throw e;
     const w = e instanceof AJ ? "safety" : this.why(e?.message), out = await again(this.strip(A));
     w === "cap" ? this.setBlind(k, 1) : w === "other" ? this.bump(k) : this.mark(this.imgs(A.messages));
     return out;
@@ -21683,6 +21685,7 @@ const ywNap = (ms2, sig) => new Promise((res, rej) => {
   async claude(P, A, t, i) {
     const k = this.key(P);
     if (A.ywVt) return P.ywRun(A, t, i);
+    if (A.requireImage && this.blind(k)) throw Object.assign(new Error("模型不支援圖片"),{ywWhy:"vision"});
     this.blind(k) && (A = this.text(A));
     if (!this.imgs(A.messages).length) return P.ywRun(A, t, i);
     let n = 0;
@@ -22078,7 +22081,7 @@ async function ywGuard(P, A, cb2, call) {
     if (ok2) return D.th && cb2?.onThinking?.(D.th[0], D.th[1]), cb2?.onFinish?.({ reason: D.fr, truncated: D.fr === "length" || D.fr === "max_tokens" || D.fr === "dropped" }), out;
     if (D.html) throw Object.assign(cl(200, D.html), { ywWhy: "provider" });
     const w = D.err || !D.n && D.raw ? "provider" : D.rf ? "refusal" : D.fr === "content_filter" || D.pf || /safety|recitation|blocklist|prohibited|spii/i.test(D.fr) ? "filter" : cut ? "length" : saw ? "think" : "empty";
-    if (A.tag !== "flow-studio" && !again && !D.tc && (w === "length" || w === "think" || w === "empty")) {
+    if (!A.requireImage && A.tag !== "flow-studio" && !again && !D.tc && (w === "length" || w === "think" || w === "empty")) {
       again = 1, boost = w === "empty" ? 0 : 1;
       continue;
     }
@@ -22123,6 +22126,7 @@ class mdA {
   }
   async ywTry(A, t, i) {
     const k = this.endpoint, vis = A.ywVt ? true : this.vision && !ywNI.blind(k), img = !A.ywVt && vis && ywNI.imgs(A.messages).length > 0;
+    if (A.requireImage && !vis) throw Object.assign(new Error("模型不支援圖片"),{ywWhy:"vision"});
     let out;
     try {
       out = await this.run(A, vis, t, i);
@@ -22132,6 +22136,7 @@ class mdA {
     }
     const D = A.ywP?.D;
     if (img && D && (D.fr === "content_filter" || D.pf || D.rf || /safety|prohibited|blocklist|spii/i.test(D.fr) || D.err && ywNI.why(D.err) === "safety")) {
+      if (A.requireImage) throw Object.assign(new Error("圖片辨識遭拒"),{ywWhy:"filter"});
       ywNI.mark(ywNI.imgs(A.messages));
       if (!String(out ?? "").trim() && !D.tc && !A.signal?.aborted) return this.run(ywNI.strip(A), false, t, i);
     }
@@ -22163,7 +22168,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       let E;
       try {
         E = await this.complete(A.maxTokens, { stream: true, messages: a, ...r.length ? { tools: r } : {}, ...ywPx(this.ywExtra, ywQ?.off ? "chat" : A.purpose, this), ...(A.tag === "flow-studio" && Number.isFinite(A.temperature) ? {temperature:A.temperature} : {}), .../*ywOfficialV1*/
-        globalThis.YWOfficial && globalThis.YWOfficial.is(this.baseUrl) ? { warmth: { p: A.purpose || "", k: A.ywK || A.mock?.kind || "", id: A.ywWid || "", ...A.ywLen ? { len: A.ywLen } : {} } } : {} }, ywAC.signal, ywQ);
+        globalThis.YWOfficial && globalThis.YWOfficial.is(this.baseUrl) ? { warmth: { p: A.purpose || "", k: A.ywK || A.mock?.kind || "", id: A.ywWid || "", ...A.ywLen ? { len: A.ywLen } : {} } } : {} }, ywAC.signal, ywQ, A.requireImage);
       } catch (ywE) {
         if (ywSg?.removeEventListener("abort", ywAb), ywAC.signal.aborted) return ywD.ab = 1, g;
         throw ywE;
@@ -22322,7 +22327,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
     }
     return g;
   }
-  async complete(A, t, ywSig, ywO) {
+  async complete(A, t, ywSig, ywO, requireImage = false) {
     const st2 = this.ywSt(), ywL = ywO?.list ?? null;
     let ywC = ywO?.ctl ?? null, ywI = ywO?.ci ?? 0, ywN = ywO?.on ?? null, ywA2 = st2.nb ? 0 : ywO?.add ?? 0, ywT = 0, ywDc = 0, ywDa = 0, ywCap = 0, ywSh = 0, ywCx = 0;
     t = { ...t };
@@ -22333,7 +22338,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       try {
         return await i();
       } catch (e) {
-        if (ywSig?.aborted || ywT || e?.ywWhy === "timeout") throw e;
+        if (requireImage || ywSig?.aborted || ywT || e?.ywWhy === "timeout") throw e;
         return ywT = 1, await ywNap(450, ywSig), i();
       }
     };
@@ -22347,8 +22352,11 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
     };
     for (let I = 0; I < 8 && !n.ok; I++) {
       const ywNoR = n.headers?.get?.("x-should-retry") === "false", ywQ = n.status === 400 || n.status === 422, C = !ywNoR && !!t.stream && this.streamUsage && fdA.has(n.status), ywR = !ywNoR && ywT < 2 && (n.status === 408 || n.status === 429 || n.status >= 502 && n.status <= 504 || n.status >= 520 && n.status <= 529 || n.status === 546);   /* 12/10：上游忙（502 overloaded）、餘溫後端資源不足（546）最多自動再試兩次，間隔拉長；失敗不扣點 */
+      if (requireImage && (ywNoR || !ywQ)) break;
       if (!ywQ && !C && !ywR) break;
       const c = await n.text(), ywH = (k) => new RegExp(k + "(?![A-Za-z_])").test(c), ywX = ywCtxRe.test(c), ywU = ywX || ywKnownRe.test(c);
+      // 僅已知參數相容性問題可調參，無法辨識或拒絕圖片時不要重送。
+      if (requireImage && (ywNI.why(c)!=="other" || !/max_(?:completion_)?tokens|reasoning|thinking|stream_options|include_usage|chat_template_kwargs/i.test(c))) throw cl(n.status,c);
       let ywK;
       if (n.status === 400 && this.tokenParam === "max_tokens" && /max_tokens/.test(c) && /max_completion_tokens|unsupported|not supported/i.test(c)) this.tokenParam = "max_completion_tokens", st2.tp = 1, ywMem.put(st2);
       else if (ywQ && /reasoning_content/.test(c) && t.messages?.some((m) => m.reasoning_content != null)) {
@@ -36365,6 +36373,23 @@ const ywStkStill = {
     return null;
   }
 };
+async function ywDescribeStickers(app,c,ids,individual) {
+  try {
+    const {describe} = await import("./os/sticker-names.mjs");
+    const result = await describe(app, ids, {
+      load: url => ywStkStill.get(app,url), refused: url => ywNI.has(url),
+      name: YiA, meaning: TiA
+    }, {individual,signal:c.req.raw.signal});
+    if (!individual) return c.json(result);
+    const [item] = result.items, row = app.db.get("SELECT * FROM stickers_ai WHERE id = ?",item.id);
+    if (!row) return c.json({error:"找不到這張表情包"},404);
+    if (item.error) return c.json({error:item.error},400);
+    return c.json(Cb(gY(row)));
+  } catch (err) {
+    if (err?.status && err.code) return c.json({error:err.message,code:err.code},err.status);
+    return c.json({error:"表情包命名未完成，請重新開啟整理畫面後再試",code:"storage"},500);
+  }
+}
 function RvA(e, A) {
   return SvA(ywStkPick(e, A, cY(e, A.id)), e.data.tuning.stickers, ywFreq(e));
 }
@@ -46949,30 +46974,10 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     if (A.db.get("SELECT id FROM stickers_ai WHERE lower(name) = lower(?) AND id != ?", n10, d)) return c.json({ error: `已經有一張叫「${n10}」的表情包` }, 400);
     A.db.run("UPDATE stickers_ai SET name = ?, meaning = ? WHERE id = ?", n10, mn, d);
     return c.json(Cb(gY(A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d))));
-  }), i.post("/api/stickers/:id/describe", async (c) => {
-    const d = c.req.param("id"), w = A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d);
-    if (!w) return c.json({ error: "找不到這張表情包" }, 404);
-    // 先檢查模型先前拒絕的圖片，不自動重送。
-    if (ywNI.has(String(w.url))) return c.json({ error: "這張圖模型上次不肯看，請自己取名" }, 400);
-    const im2 = await ywStkStill.get(A, String(w.url));
-    if (!im2) return c.json({ error: "只有上傳的圖片可以自動取名" }, 400);
-    const L = A.llm.get();
-    if (!L || L.name === "mock") return c.json({ error: "還沒有設定 AI 模型" }, 400);
-    if (L.vision === false) return c.json({ error: "目前的模型看不到圖片" }, 400);
-    let x = "";
-    try {
-      x = String(await L.stream({ purpose: "task", maxTokens: 120, system: "你在幫聊天用的表情包取名字、寫什麼時候用。只用繁體中文。", messages: [{ role: "user", content: [{ type: "image", mime: im2.mime, data: im2.data }, { type: "text", text: "這是一張聊天用的表情包。回一行：名稱｜什麼時候用。名稱 2～8 個字（看圖裡的字或表情），用途 6～24 個字（例如：開心大笑、被逗樂的時候）。只輸出這一行，不要引號。" }] }], mock: { kind: "netizen" } })).trim();
-    } catch (e10) {
-      return c.json({ error: `AI 沒有回應：${e10.message}` }, 502);
-    }
-    const ln = x.split(/\n/).map((v) => v.trim()).find((v) => /[|｜]/.test(v)) || x.split(/\n/)[0] || "", [p0, ...p12] = ln.replace(/^["「『]|["」』]$/g, "").split(/[|｜]/), T = A.data.tuning.stickers;
-    let n10 = YiA(String(p0 ?? ""), T);
-    const mn = TiA(p12.join(" "), T);
-    if (!n10) return c.json({ error: "AI 沒有給名字" }, 502);
-    for (let k = 2; A.db.get("SELECT id FROM stickers_ai WHERE lower(name) = lower(?) AND id != ?", n10, d) && k < 60; k++) n10 = YiA(`${String(p0).slice(0, T.nameMax - 3)}${k}`, T);
-    A.db.run("UPDATE stickers_ai SET name = ?, meaning = ? WHERE id = ?", n10, mn, d);
-    return c.json(Cb(gY(A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d))));
-  }), i.get("/api/sticker-freq", (c) => c.json({ freq: ywFreq(A) })), i.put("/api/sticker-freq", async (c) => {
+  }), i.post("/api/stickers/describe", async c => {
+    const body = await c.req.json().catch(()=>null);
+    return ywDescribeStickers(A,c,body?.ids,false);
+  }), i.post("/api/stickers/:id/describe", c => ywDescribeStickers(A,c,[c.req.param("id")],true)), i.get("/api/sticker-freq", (c) => c.json({ freq: ywFreq(A) })), i.put("/api/sticker-freq", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, f = String(E.freq ?? "");
     if (!["off", "rare", "normal", "often"].includes(f)) return c.json({ error: "不認得的頻率" }, 400);
     A.db.setSetting("stickers_freq", f);

@@ -260,7 +260,7 @@
       var cid = anyChar();
       if (!cid) return Promise.resolve(lib);
       // 新的 /api/sticker-lib 一次拿全部（每個角色的都在）＋分類；舊後端沒有的話照舊只拿共用＋這個角色的，沒有分類
-      loading = W.api('/api/sticker-lib').then(function (d) {
+      var request = W.api('/api/sticker-lib').then(function (d) {
         if (!d || !Array.isArray(d.stickers)) throw new Error('old');
         return { all: d.stickers, off: d.off || [], cats: Array.isArray(d.cats) ? d.cats : [], limit: d.limit || 0, hasCats: true };
       }).catch(function () {
@@ -269,6 +269,7 @@
           W.api('/api/stickers/off').catch(function () { return []; })
         ]).then(function (r) { var d = r[0] || {}; return { all: (d.shared || []).concat(d.own || []), off: r[1] || [], cats: [], limit: d.limit || 0, hasCats: false }; });
       }).then(function (r) {
+        if (request !== loading) return loading || lib;  // 不讓較早的讀取蓋掉剛存好的名字
         var mine = [], bi = {};
         r.all.forEach(function (s) { var m = BUILTIN.exec(s.url || ''); if (m) bi[m[1]] = s; else mine.push(s); });
         var off = {}; (r.off || []).forEach(function (id) { off[id] = 1; });
@@ -282,8 +283,9 @@
         lib = { mine: mine, builtin: bi, off: off, cats: cats, loaded: true, limit: r.limit || 0, hasCats: r.hasCats };
         bump();
         return lib;
-      }).catch(function () { return lib; }).then(function (x) { loading = null; return x; });
-      return loading;
+      }).catch(function () { return lib; }).then(function (x) { if (loading === request) loading = null; return x; });
+      loading = request;
+      return request;
     }
     function catOf(id) { for (var i = 0; i < lib.cats.length; i++) if (lib.cats[i].id === id) return lib.cats[i]; return null; }
     // 一個分類裡的表情包：照加進來的順序（第一張＝預設封面）；'none'＝未分類
@@ -621,22 +623,86 @@
     }
 
     // ---------- AI 看圖取名 ----------
-    function autoName(list) {
-      if (!list.length) return;
-      var ov = progress('AI 看圖取名', '0 / ' + list.length), ok = 0, err = '';
-      var step = function (i) {
-        if (i >= list.length || err) return Promise.resolve();
-        return W.api('/api/stickers/' + encodeURIComponent(list[i].id) + '/describe', { method: 'POST', body: {} }).then(function () { ok++; }, function (e) {
-          var m = e && e.message ? e.message : '失敗';
-          if (/設定|看不到|模型/.test(m)) err = m;
-        }).then(function () { ov.set((i + 1) + ' / ' + list.length, (i + 1) / list.length); return step(i + 1); });
-      };
-      step(0).then(function () { return load(true); }).then(function () {
-        var blind = /看不到|設定/.test(err);
-        ov.finish(err ? '沒辦法自動取名' : '取好名字了', '<p class="xp-note">' + (err ? esc(err) + '。' + (blind ? '可以改用「讀圖上的字」：用文字辨識讀出圖上的字當名字。' : '也可以在「整理」裡自己改。') : '幫 ' + ok + ' 張取了名字和用途；不滿意可以在「整理」裡改。') + '</p>',
-          blind ? [['ocr', '讀圖上的字', function () { ocrMany(list.filter(function (st) { return !(st.id in ocrMap()); })); }], ['ok', '好']] : [['ok', '好']]);
-      });
+    function needsName(st) {
+      return !st.name || /^表情\s*\d+$/.test(st.name.trim()) || !String(st.meaning || '').trim();
     }
+    var naming = false;
+    async function autoName(list) {
+      if (naming) { flash('上一批還在命名'); return; }
+      if (!list.length) { flash('沒有需要命名的表情包'); return; }
+      if (!W.isCurrentProfile()) { flash('帳號已切換，請重新開啟表情包'); return; }
+      naming = true;
+      var title = 'AI 看圖取名', total = list.length, saved = 0, done = 0, size = 6;
+      var ov = progress(title, '0 / ' + total), pending = [], failures = new Map();
+      var stop = false, error = '', code = '', controller = new AbortController();
+      var leave = function () { stop = true; controller.abort(); };
+      window.addEventListener('wos:discard', leave);
+      window.addEventListener('pagehide', leave);
+      var more = ov.el.querySelector('.sp-more');
+      more.innerHTML = '<p class="xp-note">每次最多辨識 6 張，只補上缺少的名字或用途。會使用 AI 服務額度。</p>' +
+        '<div class="xp-row"><button type="button" class="xp-b2" data-stop>完成這批後停止</button></div>';
+      more.querySelector('[data-stop]').addEventListener('click', function () {
+        stop = true;
+        this.disabled = true;
+        this.textContent = '正在完成這批…';
+      });
+      try {
+        while (!stop && done < total) {
+          if (!W.isCurrentProfile()) { leave(); break; }
+          var batch = list.slice(done,done+size);
+          var response = await W.api('/api/stickers/describe', {
+            body:{ids:batch.map(function (s) { return s.id; })}, signal:controller.signal
+          });
+          if (!Array.isArray(response && response.items)) {
+            code = 'storage';
+            error = '請重新整理頁面，載入新版表情包功能';
+            break;
+          }
+          var results = new Map(response.items.map(function (item) { return [item.id,item]; }));
+          batch.forEach(function (st) {
+            var item = results.get(st.id);
+            if (item && item.name && item.meaning && !item.error) {
+              st.name = item.name;
+              st.meaning = item.meaning;
+              saved++;
+            } else {
+              var why = item && item.error || '沒有收到辨識結果';
+              failures.set(why,(failures.get(why) || 0)+1);
+              if (!item || item.retry) pending.push(st);
+            }
+          });
+          done += batch.length;
+          ov.set(done + ' / ' + total + '　已儲存 ' + saved + ' 張', done / total);
+        }
+      } catch (e) {
+        code = e?.data?.code || '';
+        error = e?.data?.error || (e?.status ? 'AI 服務暫時無法使用（' + e.status + '）' : '連線中斷，請稍後再試');
+      } finally {
+        window.removeEventListener('wos:discard', leave);
+        window.removeEventListener('pagehide', leave);
+        naming = false;
+      }
+      if (controller.signal.aborted || !W.isCurrentProfile()) { close(ov.el); return; }
+      if (saved) await load(true);
+      var left = total-saved;
+      var heading = !left ? '命名完成' : stop ? '已停止命名' : saved ? '部分命名完成' : '未完成命名';
+      var detail = '已儲存 ' + saved + ' / ' + total + ' 張' + (left ? '，還有 ' + left + ' 張未完成。' : '，可以在「整理」裡修改名字和用途。');
+      if (error) detail += '<br>' + esc(error);
+      failures.forEach(function (n,why) { detail += '<br>' + n + ' 張' + esc(why); });
+      var rest = pending.concat(list.slice(done));
+      function remaining() {
+        var ids = new Set(rest.map(function (st) { return st.id; }));
+        return lib.mine.filter(function (st) { return ids.has(st.id) && needsName(st); });
+      }
+      var btns = [];
+      if (rest.length && !/^(account|refused|storage)$/.test(code))
+        btns.push(['resume', '繼續處理 ' + rest.length + ' 張', function () { autoName(remaining()); }]);
+      if (rest.length && /^(vision|setup|unverified)$/.test(code))
+        btns.push(['ocr', '讀圖上的字', function () { ocrMany(remaining()); }]);
+      btns.push(['ok','好']);
+      ov.finish(heading, '<p class="xp-note" role="status">' + detail + '</p>',btns);
+    }
+
 
     // ---------- 浮層 ----------
     function overlay(cls, html, label) {
@@ -664,6 +730,7 @@
         set: function (t, k) { el.querySelector('.sp-sub').textContent = t; el.querySelector('.sp-bar i').style.width = Math.round(Math.min(1, k || 0) * 100) + '%'; },
         finish: function (t, html, btns) {
           el.querySelector('h3').textContent = t;
+          el.setAttribute('aria-label', t);
           el.querySelector('.sp-bar').remove(); el.querySelector('.sp-sub').remove();
           var more = el.querySelector('.sp-more');
           more.innerHTML = (html || '') + '<div class="xp-row">' + (btns || []).map(function (b, i) { return '<button type="button" class="' + (i === btns.length - 1 ? 'xp-go' : 'xp-b2') + '" data-b="' + i + '">' + esc(b[1]) + '</button>'; }).join('') + '</div>';
@@ -675,7 +742,7 @@
     }
 
     // ---------- 整理我的表情包 ----------
-    // mgrCat：看哪個分類（'all' 全部、'none' 未分類、或分類 id）；pickOn：多選模式（選好搬到別的分類）
+    // mgrCat：看哪個分類（'all' 全部、'none' 未分類、或分類 id）；pickOn：多選模式（選好命名或搬到別的分類）
     var mgr = null, mgrQ = '', mgrCat = 'all', pickOn = false, picked = {};
     function openMgr(cat) {
       if (typeof cat === 'string') mgrCat = cat; else if (!mgr) mgrCat = 'all';
@@ -708,12 +775,24 @@
         if (x === 'pick') { pickOn = !pickOn; picked = {}; paintMgr(); return; }
         if (x === 'selall') { var all = mgrList(), every = all.length && all.every(function (s) { return picked[s.id]; }); picked = {}; if (!every) all.forEach(function (s) { picked[s.id] = 1; }); paintMgr(); return; }
         if (x === 'moveto') { var ids = Object.keys(picked); if (!ids.length) { flash('先點選要搬的表情包'); return; } moveSheet(ids, function () { pickOn = false; picked = {}; paintMgr(); }); return; }
-        if (x === 'ai') { var L = lib.mine.filter(function (s) { return /^表情\d+$/.test(s.name) || !s.meaning; }); if (!L.length) flash('每一張都有名字和用途了'); else autoName(L); return; }
+        if (x === 'ai') {
+          var scope = mgrList().filter(function (st) { return !pickOn || picked[st.id]; });
+          if (pickOn && !scope.length) { flash('先選擇想命名的表情包'); return; }
+          autoName(scope.filter(needsName));
+          return;
+        }
         if (x === 'ocr') { var M = ocrMap(), L2 = lib.mine.filter(function (s) { return !(s.id in M); }); if (!L2.length) flash('每一張都讀過了（單張重讀：點那張）'); else ocrMany(L2); return; }
         if (x === 'freq') { setFreq(b.getAttribute('data-v')); return; }
         if (x === 'keep') { askKeep(); return; }
         var id = b.getAttribute('data-id'), st = lib.mine.find(function (s) { return s.id === id; });
-        if (st && pickOn) { if (picked[id]) delete picked[id]; else picked[id] = 1; paintMgr(); return; }
+        if (st && pickOn) {
+          if (picked[id]) delete picked[id]; else picked[id] = 1;
+          // 勾選時保留原按鈕、焦點、捲動位置和縮圖，不重建整份圖片清單。
+          b.classList.toggle('sp-picked',!!picked[id]);
+          b.setAttribute('aria-pressed',String(!!picked[id]));
+          mgr.querySelector('[data-seln]').textContent = '已選 ' + Object.keys(picked).length + ' 張';
+          return;
+        }
         if (st) editSheet(st);
       });
       mgr.querySelector('[data-q]').addEventListener('input', function (e) { mgrQ = String(e.target.value || '').trim().toLowerCase(); paintMgr(); });
@@ -758,12 +837,12 @@
       var cb = mgr.querySelector('[data-catbar]');
       cb.innerHTML = '<span>' + esc((mgrCat === 'all' ? '全部的表情包' : catName(mgrCat)) + ' · ' + L.length + ' 張' + (c0 ? whoLabel(c0.id) : '')) + '</span>' +
         (c0 ? '<button type="button" class="sp-link" data-x="cset">設定這包</button>' : '') +
-        (lib.hasCats && lib.mine.length ? '<button type="button" class="sp-link" data-x="pick" aria-pressed="' + pickOn + '">' + (pickOn ? '取消選取' : '選取搬移') + '</button>' : '');
+        (lib.hasCats && lib.mine.length ? '<button type="button" class="sp-link" data-x="pick" aria-pressed="' + pickOn + '">' + (pickOn ? '取消選取' : '選取多張') + '</button>' : '');
       mgr.querySelector('[data-grid]').innerHTML = L.length ? L.map(function (s) {
         var sel = pickOn && picked[s.id];
         return '<button type="button" class="sp-cell' + (lib.off[s.id] ? ' sp-off' : '') + (pickOn ? ' sp-pickable' : '') + (sel ? ' sp-picked' : '') + '" data-id="' + esc(s.id) + '"' + (pickOn ? ' aria-pressed="' + (sel ? 'true' : 'false') + '"' : '') + ' aria-label="' + esc(s.name + (s.meaning ? '，' + s.meaning : '') + (lib.off[s.id] ? '，角色不用' : '') + (mgrCat === 'all' && s.catId ? '，分類：' + catName(s.catId) : '')) + '">' +
           thumb(s.url) + '<b>' + esc(s.name) + '</b></button>';
-      }).join('') : '<p class="sp-empty">' + (mgrQ ? '找不到符合的表情包' : c0 ? '這個分類還沒有表情包：按「＋ 上傳到這包」，或在別的分類「選取搬移」過來' : mgrCat === 'none' ? '每一張都分好類了' : '還沒有表情包，按「＋ 上傳」一次選很多張（GIF、PNG、WebP、JPG 都可以）') + '</p>';
+      }).join('') : '<p class="sp-empty">' + (mgrQ ? '找不到符合的表情包' : c0 ? '這個分類還沒有表情包：按「＋ 上傳到這包」，或在別的分類「選取多張」搬過來' : mgrCat === 'none' ? '每一張都分好類了' : '還沒有表情包，按「＋ 上傳」一次選很多張（GIF、PNG、WebP、JPG 都可以）') + '</p>';
       var sb = mgr.querySelector('[data-selbar]'), n = Object.keys(picked).length;
       sb.hidden = !pickOn;
       mgr.querySelector('[data-seln]').textContent = '已選 ' + n + ' 張';
@@ -806,9 +885,12 @@
           return;
         }
         if (x === 'ai') {
+          var initialName = nIn.value, initialMeaning = mIn.value;
           b.disabled = true; b.textContent = '看圖中…';
           W.api('/api/stickers/' + encodeURIComponent(st.id) + '/describe', { method: 'POST', body: {} }).then(function (r) {
-            nIn.value = r.name || nIn.value; mIn.value = r.meaning || mIn.value; st.name = r.name; st.meaning = r.meaning; load(true);
+            if (initialName === nIn.value) nIn.value = r.name;
+            if (initialMeaning === mIn.value) mIn.value = r.meaning;
+            st.name = r.name; st.meaning = r.meaning; load(true);
           }, function (er) { flash(er && er.message ? er.message : '沒有成功'); }).then(function () { b.disabled = false; b.textContent = 'AI 看圖取名'; });
           return;
         }
@@ -1033,6 +1115,7 @@
       css.id = 'sp-css';
       css.textContent =
         '.sp-bar{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin:6px 2px 10px}.sp-bar i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#FF9FCF,#9D8CFF);transition:width .25s}' +
+        '.sp-prog .xp-row{flex-wrap:wrap}.sp-prog .xp-row button{min-width:100px}.sp-prog [data-stop]:disabled{opacity:.65}' +
         '.sp-sub{margin:0 2px;text-align:center;font-size:13px;color:#C9D6F5;font-variant-numeric:tabular-nums}.sp-fail{margin:8px 2px 0;font-size:12px;line-height:18px;color:#FFB3C1}' +
         '.sp-hd{display:flex;align-items:center;gap:8px}.sp-hd h3{flex:1;text-align:left!important;margin:0!important}.sp-x{height:36px;padding:0 14px;border:0;border-radius:18px;font-weight:800;font-size:13.5px;background:rgba(255,255,255,.1)}' +
         '.sp-cnt{margin:6px 2px 0;font-size:12.5px;color:#A9B6D6}.sp-acts{margin-top:10px}' +

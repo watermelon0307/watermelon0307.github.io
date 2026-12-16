@@ -317,7 +317,11 @@
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     if (!isOfficialChat(url, init)) return inner.apply(this, arguments);
     var j; try { j = JSON.parse(init.body); } catch (e) { return inner.apply(this, arguments); }
-    if (j && j.model === AUTO.id) { j.model = route(j); init = Object.assign({}, init, { body: JSON.stringify(j) }); }
+    // 舊版官方預設沒有指定核心。表情包和自動選擇的圖片一樣用雙星，不更改聊天設定。
+    if (j && j.model === 'warmth-basic' && j.warmth?.k === 'sticker-name' && avail('warmth-binary')) {
+      j.model = 'warmth-binary';
+      init = Object.assign({}, init, { body: JSON.stringify(j) });
+    } else if (j && j.model === AUTO.id) { j.model = route(j); init = Object.assign({}, init, { body: JSON.stringify(j) }); }
     else if (j && core(j.model) && !avail(j.model)) { j.model = pickOk(j.model); init = Object.assign({}, init, { body: JSON.stringify(j) }); }   // 選的核心還沒開：改用開了的
     var c = j && core(j.model), w = (j && j.warmth) || {};
     if (!(String(w.p || '') === 'chat' || TALK_K.test(String(w.k || '')))) return inner.call(this, input, init);   // 記憶整理這類背景請求：不加風格、不顯示動畫
