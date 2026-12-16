@@ -108,6 +108,9 @@
    * 回傳：force() 跳到最新、follow() 停在最新就跟著、added(n) 來了 n 則別人的訊息、release() 別人要捲到某一則、state()
    */
   function makeStick(o) {
+    // Install measured row sizes before the first offscreen row is replaced.
+    // Short scrolls never show the jump button and still need these styles.
+    css();
     var box = null, ro = null, mo = null, btn = null, btnTxt = null, btnLast = '', btnBottom = -1, btnHost = null;
     var stick = true, unseen = 0, touching = false, progUntil = 0, raf = 0, wantForce = false, lastH = 0;
     var name = o.name || '聊天捲動';
@@ -123,7 +126,6 @@
       try { host = o.host(); } catch (e) { host = null; }
       if (!host) return null;
       if (btn && btnHost === host && btn.isConnected) return btn;
-      css();
       if (!btn) {
         btn = document.createElement('button');
         btn.type = 'button';

@@ -69,7 +69,24 @@ export async function verifyWallet(page,chat) {
   await page.mouse.wheel(0,-270);
   // WebKit spreads the wheel delta across frames. Sample only after all 270px have landed.
   await chat.waitForFunction(()=>!WOS.chatScroll.state().stick && Math.abs(WOS.chatScroll.state().gap-270)<3);
-  const read=()=>list.evaluate(el=>({y:el.scrollTop,height:el.scrollHeight,viewport:el.clientHeight}));
+  // Absolute scrollTop alone can't tell us whether the same message is
+  // still being read. Check its location and the offscreen row styles too.
+  const read=()=>list.evaluate(el=>{
+    const bounds=el.getBoundingClientRect(), scale=bounds.height/el.offsetHeight;
+    const i=WOS.instance(), messages=i.state.threads[i.state.who];
+    let anchor;
+    for(const row of el.querySelectorAll('.cr-row')) {
+      const y=row.getBoundingClientRect().top-bounds.top;
+      if(y<bounds.height/3 || y>bounds.height*2/3) continue;
+      const mid=row.querySelector('[data-xmid]')?.dataset.xmid;
+      const sid=messages.find(m=>String(m.id)===mid)?.sid;
+      if(sid){anchor={sid,offset:y/scale};break;}
+    }
+    const stub=el.querySelector('[data-window-mid]');
+    const sized=!stub || (getComputedStyle(stub).flexShrink==='0' &&
+      Math.abs(stub.offsetHeight-parseFloat(stub.style.getPropertyValue('--row-h')))<1);
+    return {y:el.scrollTop,height:el.scrollHeight,viewport:el.clientHeight,anchor,sized};
+  });
   const before=await read();
   const nested=chat.locator('.wos-nest.on.ready iframe[title="Wallet"]');
   async function enter(){
@@ -147,6 +164,9 @@ export async function verifyWallet(page,chat) {
   assert.equal(await draft.inputValue(),'這一句還沒有送出');
   await soundtrack('Main');
   const after=await read();
+  assert.ok(before.sized && after.sized,JSON.stringify({before,after}));
+  assert.ok(before.anchor && before.anchor.sid===after.anchor?.sid &&
+    Math.abs(after.anchor.offset-before.anchor.offset)<3,JSON.stringify({before,after}));
   assert.ok(Math.abs(after.y-before.y)<3,JSON.stringify({before,after}));
   console.log('Wallet return',JSON.stringify({before,after}));
   assert.equal(await enter(),store);
