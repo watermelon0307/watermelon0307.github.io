@@ -17,7 +17,12 @@ class Database {
   close(){}
 }
 const ctx=vm.createContext({
-  window:{setTimeout(fn){timers.add(fn);return fn;}},
+  window:{setTimeout(fn){
+    // A fired timeout removes itself from the browser's timer queue.
+    const fire=()=>{ if(timers.delete(fire)) fn(); };
+    timers.add(fire);
+    return fire;
+  }},
   clearTimeout:fn=>timers.delete(fn),
   performance,AbortController,DOMException,zs:new Map(),
   document:{getElementById(id){return liveNotice?.id===id?liveNotice:null;}},

@@ -104,6 +104,7 @@ jobs:
         run: |
           node tools/check/architecture.mjs --check
           node tools/check/chat-quality.test.mjs
+          node tools/perf-test/runtime.test.mjs
           node tools/check/cleanup.e2e.mjs
           for test in shared-ui preferences character-theme recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
           node tools/perf-test/windows.e2e.mjs

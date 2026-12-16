@@ -2744,6 +2744,9 @@ class FIA {
     }
     // jobs 和 inner_state 的背景寫入不會更動角色資料。
     if (!sql || /\b(characters|rollback|attach|detach|vacuum)\b/i.test(sql)) this.characterRows.clear();
+    // During a write the first edit owns the deadline. If autoFlush has
+    // already requested the next copy, further edits share it.
+    if (this.pendingSave && this.changed) return;
     this.changed = true;
     if (this.key && !this.inTx && !gF && !this.timer && this.idleSave === null) {
       this.timer = window.setTimeout(() => {
@@ -2753,8 +2756,10 @@ class FIA {
     }
   }
   autoFlush() {
-    if (!this.changed || this.pendingSave || !this.key || gF || this.inTx || this.idleSave !== null) return;
+    if (!this.changed || !this.key || gF || this.inTx || this.idleSave !== null) return;
     this.cancel();
+    // The in-flight write's finally block drains a requested save once.
+    if (this.pendingSave) return;
     const start = () => {
       this.idleSave = null;
       if (this.changed && !this.pendingSave && DD.has(this)) this.flush(true).catch(() => {});

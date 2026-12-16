@@ -519,7 +519,7 @@
     },true);
     function inChat() { var s = inst.state || {}; return s.view === 'chat'; }
     var S = makeStick({ name: '聊天捲動', find: function () { return document.getElementById('msglist'); }, host: function () { return W.root(); }, active: inChat,
-      onLatest: () => reading.latest(), onScroll: paginate });
+      onLatest: latest, onScroll: paginate });
     const reading=trackReading(inst,S,root);
 
     // 同一對話可接續上次閱讀，明確跳轉優先於自動復原
@@ -547,7 +547,7 @@
       try {
         var s = inst.state || {};
         if (who === s.who && s.view === 'chat' && Array.isArray(list)) {
-          if (list.some(function (m) { return m && m.from === 'me'; })) { reading.latest(); S.force(); }
+          if (list.some(function (m) { return m && m.from === 'me'; })) { latest(); S.force(); }
           else S.added(list.filter(function (m) { return m && !m.divider; }).length);
         }
       } catch (e) { console.warn('[聊天捲動]', e); }
@@ -561,6 +561,10 @@
     // 補的時候原本最上面那一則要留在原地（瀏覽器的捲動錨點在捲到最頂時不作用、Safari 完全沒有，所以自己對位置）。
     // 看完回到最新、或離開聊天室：收回只留最新 60 則，免得幾百則一直留在頁面上拖慢打字。
     var KEEP = 60, TRIM_AT = 110, older = { busy: false, anchor: null, trimT: 0 };
+    // 引用、搜尋、回到最新和送出訊息都有明確的目的地。保留進行中的
+    // 載入，但別讓補頁後的第二次位置校正把畫面拉回原來的閱讀點。
+    function latest() { older.anchor = null; reading.latest(); }
+    function release() { older.anchor = null; return reading.release(); }
     function listEl() { return document.getElementById('msglist'); }
     function scaleOf(el) { var r = el.getBoundingClientRect(); return (el.offsetHeight && r.height / el.offsetHeight) || 1; }
     function firstMsg(el) { var l = el.querySelectorAll('[data-xmid]'); for (var i = 0; i < l.length; i++) { if (l[i].getClientRects().length) return l[i]; } return null; }
@@ -675,9 +679,9 @@
 
     // 其他功能要捲到某一則（搜尋結果跳到那則訊息）時先叫 release()，免得被拉回最新
     W.chatScroll = {...S,
-      force() { reading.latest(); S.force(); },
+      force() { latest(); S.force(); },
       capture:reading.capture,
-      release:reading.release
+      release
     };
     sync();
   });

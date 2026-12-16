@@ -52,13 +52,22 @@ export async function verifySettings(page, chat, baseline) {
       return rows.length>=95 && rows.some(m=>m.sid===sid) && !!i.__xops?.jump;
     },earlier);
     await chat.evaluate(sid=>WOS.instance().__xops.jump(sid),earlier);
-    await chat.waitForFunction(sid=>{
-      const i=WOS.instance(),list=document.getElementById('msglist');
-      const m=i.state.threads[i.state.who].find(row=>row.sid===sid);
-      const el=m && list.querySelector('[data-xmid="'+m.id+'"]');
-      if(!el) return false;
-      const row=el.closest('.cr-row')||el, r=row.getBoundingClientRect(), box=list.getBoundingClientRect();
-      return r.height>0 && r.top<box.bottom && r.bottom>box.top && row.innerText.includes('第 1 间 · 80 号');
+    await chat.waitForFunction(async sid=>{
+      const visible=()=>{
+        const i=WOS.instance(),list=document.getElementById('msglist');
+        const m=i.state.threads[i.state.who].find(row=>row.sid===sid);
+        const el=m && list.querySelector('[data-xmid="'+m.id+'"]');
+        if(!el) return false;
+        const row=el.closest('.cr-row')||el, r=row.getBoundingClientRect(), box=list.getBoundingClientRect();
+        return r.height>0 && r.top<box.bottom && r.bottom>box.top && row.innerText.includes('第 1 间 · 80 号');
+      };
+      // A pending pagination adjustment can undo a successful jump on the next paint.
+      if(!visible()) return false;
+      for(let n=0;n<2;n++) {
+        await new Promise(requestAnimationFrame);
+        if(!visible()) return false;
+      }
+      return true;
     },earlier);
     assert.equal(await page.evaluate(()=>YWVecMemApp.db.get("SELECT content FROM messages WHERE id='read_1_80'").content),'第 1 間 · 80 號訊息');
     console.log('Simplified active stream and earlier page');

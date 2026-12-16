@@ -1768,7 +1768,7 @@
         Object.keys(selects).forEach(function (role) { values[role] = selects[role].value; });
         if (!prefs.save(values)) { error.textContent = T('lang.error', '無法儲存語言設定'); return; }
         var changed = values.interface !== I18.lang();
-        I18.setLang(values.interface);
+        I18.setLang(values.interface, {reloading:changed});
         close();
         if (changed) window.location.reload();
       });

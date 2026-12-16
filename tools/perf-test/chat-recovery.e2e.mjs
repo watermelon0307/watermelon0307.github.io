@@ -91,14 +91,14 @@ async function verify(mode) {
       const expected=[];
       const perf={switches:[],turns:[],saved:0,drafts:0,reading:0};
       await frame.evaluate(()=>{
-        window.readAnchor=()=>{
+        window.readAnchor=(sid)=>{
           const el=document.querySelector('#msglist'),inst=WOS.instance(),list=inst.state.threads[inst.state.who];
           const bounds=el.getBoundingClientRect();
           for(const cell of el.querySelectorAll('[data-xmid]')) {
             const rect=(cell.closest('.cr-row')||cell).getBoundingClientRect();
             if (!rect.height || rect.bottom<=bounds.top+2 || rect.top>=bounds.bottom) continue;
             const m=list.find(r=>String(r.id)===cell.dataset.xmid);
-            if(m?.sid)return {sid:m.sid,offset:(rect.top-bounds.top)/(bounds.height/el.offsetHeight)};
+            if(m?.sid && (!sid || sid===m.sid))return {sid:m.sid,offset:(rect.top-bounds.top)/(bounds.height/el.offsetHeight)};
           }
           return null;
         };
@@ -109,18 +109,23 @@ async function verify(mode) {
         await frame.waitForFunction(()=>WOS.chatScroll?.state().stick && Math.abs(WOS.chatScroll.state().gap)<3);
         const r=await frame.evaluate(async n=>{
           const turn=()=>new Promise(r=>requestAnimationFrame(()=>r(performance.now())));
-          const input=document.querySelector('#draft'),i=WOS.instance(),conv='room_'+n;
-          if(input.value!==''||i.state.draft!=='')throw Error('Unexpected text in another room');
+          const i=WOS.instance(),conv='room_'+n;
+          if(document.querySelector('#draft').value!==''||i.state.draft!=='')throw Error('Unexpected text in another room');
           const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;
           const samples=[];
           const key='yw.tabDraft.'+JSON.stringify([WOS.draftOwner(),'direct',conv]);
           let text='';
           for(const ch of '換房測試 '+n){
+            // A render may replace the textarea between frames. Dispatch to
+            // the current field, checking that no previous character was lost.
+            const input=document.querySelector('#draft');
+            if(!input || input.value!==text || i.state.draft!==text)
+              throw Error('Room '+n+' lost input before character '+(text.length+1));
             const begin=performance.now();
             set.call(input,text+=ch);
             input.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:ch}));
             const ms=performance.now()-begin;
-            if(i.state.draft!==text)throw Error('Room input missing');
+            if(i.state.draft!==text)throw Error('Room '+n+' input missing at character '+text.length);
             const saved=sessionStorage.getItem(key)===text;
             const t=await turn();
             samples.push({handler:+ms.toFixed(2),nextFrame:+(t-begin).toFixed(2),saved});
@@ -150,16 +155,21 @@ async function verify(mode) {
           const text='換房測試 '+n;
           const ok=()=>document.querySelector('#draft').value===text&&WOS.instance().state.draft===text;
           const draft=ok();
-          let anchor=null,alignment=null,reading=false;
+          let anchor=null,first=null,alignment=null,reading=false;
           // Enter restores an evicted conversation asynchronously and aligns to the measured row.
           for(let frame=0;frame<(stored?32:3);frame++){
             await new Promise(requestAnimationFrame);
-            anchor=readAnchor();
-            alignment=anchor?.sid===expected.sid?Math.abs(anchor.offset-expected.offset):null;
-            reading=alignment!==null&&alignment<5&&!WOS.chatScroll.atLatest();
+            // A few pixels of the previous bubble can cross the 2 px
+            // cutoff when a transition ends. Measure the saved message
+            // itself. If the first bubble changed, require subpixel drift.
+            first=readAnchor();
+            const same=first?.sid===expected.sid;
+            anchor=same?first:readAnchor(expected.sid);
+            alignment=anchor?Math.abs(anchor.offset-expected.offset):null;
+            reading=alignment!==null&&alignment<(same?5:1)&&!WOS.chatScroll.atLatest();
             if(reading && frame>3)break;
           }
-          return {n,draft:draft&&ok(),reading,delta:alignment===null?null:+alignment.toFixed(2),sid:anchor?.sid};
+          return {n,draft:draft&&ok(),reading,delta:alignment===null?null:+alignment.toFixed(2),sid:anchor?.sid,first:first?.sid,expected:expected.sid};
         },{n,expected:expected[n-1],stored:stored.some(s=>s.id==='room_'+n)});
         if(entry.draft)perf.drafts++;
         if(entry.reading)perf.reading++;
