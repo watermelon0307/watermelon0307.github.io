@@ -234,17 +234,28 @@
     function onLoad(e) { var t = e && e.target; if (t && /^(IMG|VIDEO|IFRAME)$/.test(t.tagName)) soon(false); }
     const canSkip = window.CSS?.supports('content-visibility','auto') &&
       CSS.supports('contain-intrinsic-size','auto 1px auto 1px') && CSS.supports('overflow-clip-margin','48px');
+    // At fractional zoom the intrinsic size can come back a layout unit
+    // smaller on every pass (e.g. 1/64 CSS px). Always compare to the last
+    // accepted measurement, independently on each axis, so errors cannot add up.
+    const rowTolerance = 1 / 16;
     function measureRows(entries) {
       if (!canSkip || box?.id !== 'msglist') return;
       for (const {target,contentRect} of entries) {
         if (target.parentElement !== box || !target.classList.contains('cr-row')) continue;
-        const {width,height} = contentRect;
+        // An unmounted row only reflects the cached size, not the message.
+        if (target.hasAttribute('data-window-mid')) continue;
+        let {width,height} = contentRect;
         if (!(width > 0 && height > 0)) continue;
-        const size = width + ':' + height;
-        if (target.dataset.rowSize === size) continue;
+        const previous = target.dataset.rowSize;
+        if (previous) {
+          const [w,h] = previous.split(':').map(Number);
+          if (Math.abs(width-w) < rowTolerance) width = w;
+          if (Math.abs(height-h) < rowTolerance) height = h;
+          if (width === w && height === h) continue;
+        }
         target.style.setProperty('--row-w', width + 'px');
         target.style.setProperty('--row-h', height + 'px');
-        target.dataset.rowSize = size;
+        target.dataset.rowSize = width + ':' + height;
         rowRecords.get(target)?.refresh();
       }
     }

@@ -157,5 +157,73 @@ export async function verifyScroll(page, frame, baseline) {
     console.log('New message preserved anchor, explicit jump and manual return restored following.');
   }
   await cdp.detach();
+  if(!baseline) await checkIdleRows(page,frame);
   return result;
+}
+
+// A zoom where one trip through CSS length -> layout -> ResizeObserver
+// can lose a fraction of a pixel. At integer scale the old feedback loop hid.
+async function checkIdleRows(page,frame) {
+  await frame.evaluate(()=>{
+    const i=WOS.instance();
+    const rows=Array.from({length:5},(_,n)=>[
+      {from:'npc',type:'stk',stkName:'貼圖',stkUrl:'assets/stk/s002.webp'},
+      {from:'npc',text:'第 '+n+' 組訊息，測試畫面停穩後的文字位置。'},
+      {from:'npc',voice:{dur:6,tx:'這是已展開的語音文字，收合時需要更新高度。',autoText:true}},
+      {from:'npc',text:'最後一行也要保持清晰。'}
+    ]).flat();
+    i.push(i.state.who,rows);
+    WCS.set('green');
+    document.querySelector('.cr-room').style.zoom='1.035';
+    WOS.chatScroll.force();
+  });
+  const list=frame.locator('#msglist');
+  const voice=list.locator('.xp-vtt').last();
+  await voice.waitFor();
+  await frame.evaluate(()=>document.fonts.ready.then(()=>true));
+  // The other stickers can legitimately stay lazy off screen.
+  await frame.waitForFunction(()=>Array.from(document.querySelectorAll('#msglist .stkm img')).at(-1)?.naturalWidth>0);
+  async function checkPosition(location) {
+    const sample=await list.evaluate(async el=>{
+      const tick=()=>new Promise(done=>requestAnimationFrame(done));
+      for(let i=0;i<18;i++) await tick();
+      const bounds=el.getBoundingClientRect();
+      const visible=selector=>Array.from(el.querySelectorAll(selector)).findLast(node=>{
+        const r=node.getBoundingClientRect();
+        return r.height && r.top>=bounds.top && r.bottom<=bounds.bottom;
+      });
+      const bubble=visible('.xp-bub'), bar=visible('.xp-voice');
+      if(!bubble || !bar) throw Error('Missing visible chat bubble or voice bar');
+      const values=[];
+      let writes=0;
+      const observer=new MutationObserver(records=>{writes+=records.length;});
+      observer.observe(el,{attributes:true,attributeFilter:['data-row-size'],subtree:true});
+      try {
+        for(let i=0;i<30;i++) {
+          await tick();
+          if(!bubble.isConnected || !bar.isConnected) throw Error('Idle chat remounted');
+          values.push([el.scrollHeight,el.scrollTop,bubble.getBoundingClientRect().top,bar.getBoundingClientRect().top]);
+        }
+      } finally { observer.disconnect(); }
+      const range=k=>Math.max(...values.map(v=>v[k]))-Math.min(...values.map(v=>v[k]));
+      return {virtual:el.querySelectorAll('[data-window-mid]').length,writes,height:range(0),
+        scroll:range(1),bubble:range(2),voice:range(3),gap:WOS.chatScroll.state().gap};
+    });
+    console.log('Idle chat at fractional zoom ('+location+')',JSON.stringify(sample));
+    assert.ok(sample.virtual>0,'Must exercise windowed rows');
+    assert.equal(sample.writes,0,'Idle rows rewrote their cached dimensions');
+    assert.equal(sample.height,0,'Idle chat height changed');
+    assert.equal(sample.scroll,0,'Idle list scrolled');
+    assert.ok(sample.bubble<0.05 && sample.voice<0.05,'Idle message moved');
+    return sample.gap;
+  }
+  assert.ok(Math.abs(await checkPosition('latest'))<=1);
+  const before=await voice.evaluate(el=>el.closest('.cr-row').getBoundingClientRect().height);
+  await voice.click();
+  await frame.waitForFunction(h=>Array.from(document.querySelectorAll('#msglist .xp-vtt')).at(-1)
+    .closest('.cr-row').getBoundingClientRect().height<h-10,before);
+  await frame.waitForFunction(()=>Math.abs(WOS.chatScroll.state().gap)<=1);
+  await page.mouse.wheel(0,-64);
+  await frame.waitForFunction(()=>!WOS.chatScroll.atLatest());
+  assert.ok(await checkPosition('history')>10);
 }
