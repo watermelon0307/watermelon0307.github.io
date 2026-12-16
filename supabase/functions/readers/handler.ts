@@ -9,7 +9,7 @@ import { mcd, mcdTools } from "./mcd.ts";
 
 const services: Record<string, Tool[]> = { fetcher: webTools, bili: biliTools, mcd: mcdTools };
 const versions = ["2025-11-25", "2025-06-18"];
-const version = "1.0.0";
+const version = "1.0.1";
 
 export function makeHandler(
   get: (k: string) => string,
@@ -44,7 +44,7 @@ export function makeHandler(
       : id === "fetcher"
       ? { fetch_url: { url: "https://example.com/" } }
       : {
-        get_video_info: { bvid: "BV1GJ411x7h7" },
+        get_video_info: { bvid: "BV17x411w7KC" },
         search_video: { keyword: "數學", page_size: 2 },
         get_comments: { oid: 170001 },
       };

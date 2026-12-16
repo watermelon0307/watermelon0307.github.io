@@ -39,6 +39,9 @@ export async function bili(name: string, a: Args, fx: typeof fetch, signal: Abor
   }
   const api = async (path: string, query: Record<string, string>) => {
     const body = await get(fx, "https://api.bilibili.com/x/" + path + "?" + new URLSearchParams(query), signal, {
+      Accept: "application/json",
+      "Accept-Language": "zh-CN,zh;q=0.9",
+      "User-Agent": "WarmthConnect/1.0 (+https://watermelon0307.github.io/)",
       Referer: "https://www.bilibili.com/",
     });
     const j = JSON.parse(body);
@@ -58,7 +61,12 @@ export async function bili(name: string, a: Args, fx: typeof fetch, signal: Abor
     if (a.time_start) args.pubtime_begin_s = String(time(a.time_start));
     if (a.time_end) args.pubtime_end_s = String(time(a.time_end, true));
     if (a.time_start && a.time_end && a.time_start > a.time_end) throw new ToolError("開始日期不能晚於結束日期");
-    const data = await api("web-interface/search/type", args);
+    const data = await api("web-interface/search/type", args).catch((e) => {
+      if (e instanceof ToolError && e.message.includes("HTTP 412")) {
+        throw new ToolError("B 站暫時限制雲端搜尋，請在 B 站搜尋後用 BV 號查詢影片。");
+      }
+      throw e;
+    });
     if (!Array.isArray(data.result) && data.numResults !== 0) throw new ToolError("B 站搜尋暫時無法使用");
     return {
       page: data.page,
