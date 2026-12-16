@@ -37,6 +37,12 @@ const gameCard = (id, name, edition, editionTitle) => mk(id, {
 const royal = gameCard('persona_ren','雨宮蓮','P5R','女神異聞錄 5 皇家版');
 const golden = gameCard('persona_yu','鳴上悠','P4G','女神異聞錄 4 黃金版');
 const gameIndex = [...L,royal,golden];
+const singer = mk('miku', { name:'初音未來', fan:true, source:{type:'virtual',work:'虛擬歌手'} });
+const player = gameCard('ichika','星乃一歌','PJSK','世界計畫 繽紛舞台！ feat. 初音未來');
+const musicIndex = [singer, player];
+const musicSearch = q => names(E.search(musicIndex,E.parse(q,{index:musicIndex,adult:false}))).join();
+ok(musicSearch('初音未來')==='初音未來' && musicSearch('初音未來 星乃一歌')==='星乃一歌' &&
+  musicSearch(player.editionTitle)==='星乃一歌','虛擬歌手優先於遊戲副標，保留版名和組合搜尋');
 const gameSearch = q => names(E.search(gameIndex,E.parse(q,{index:gameIndex,adult:false}))).join();
 ok(['女神異聞錄５皇家版','女神異聞錄 5 皇家版 雨宮蓮','雨宮蓮 P5R','皇家版 雨宮'].every(q => gameSearch(q)==='雨宮蓮'),
   '遊戲版本與角色交集不把女神解析成屬性');

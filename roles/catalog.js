@@ -200,9 +200,12 @@ function results(text) {
     const whole = has(term);
     if (!whole && !(parts.length > 1 && parts.every(has))) continue;
     const rank = name === term ? 0 : aliases.includes(term) ? 1 : whole ? 2 : 3;
-    found.push({ c, rank });
+    found.push({ c, rank, direct: rank < 2 || norm(c.title) === term ||
+      norm(c.edition || '') === term || norm(c.editionTitle || '') === term });
   }
-  return found.sort((a,b) => a.rank - b.rank).map(hit => hit.c);
+  // 名字或別名已命中時，保留同名人物，略過只在版本副標或標籤出現的字串。
+  const hits = term && found.some(hit => hit.rank < 2) ? found.filter(hit => hit.direct) : found;
+  return hits.sort((a,b) => a.rank - b.rank).map(hit => hit.c);
 }
 function display(append = false) {
   const directory = !query.value.trim() && !work.value;

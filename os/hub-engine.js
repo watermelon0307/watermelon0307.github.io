@@ -86,10 +86,13 @@
   var MUST_RE = /^(一定要|必須|必需|只要|只找|只想要|要是|限定)/;
   var SHOULD_RE = /^(最好|希望|可以的話|比較喜歡|偏好|喜歡|想要|想找|找|要|有點|有一點|帶點|稍微|很|超|非常|特別|比較)/;
   var TOO_RE = /^太(.+?)(了)?$/;   // 「太冷淡了」＝不要冷淡
-  function exactTitle(card, q) {
+  function directTitle(card, q) {
     return norm(card.name) === q || norm(card.workName) === q ||
-      (card.editionKeys && card.editionKeys.includes(q.replace(/\s+/g, ''))) ||
+      (card.editionTitle && (norm(card.edition) === q || norm(card.editionTitle).replace(/\s+/g, '') === q.replace(/\s+/g, ''))) ||
       (card.aliases || []).some(function (a) { return norm(a) === q; });
+  }
+  function exactTitle(card, q) {
+    return directTitle(card, q) || (card.editionKeys && card.editionKeys.includes(q.replace(/\s+/g, '')));
   }
   function gameNameMatches(card, name) {
     return norm(card.name).includes(name) || (card.aliases || []).some(function (a) { return norm(a).includes(name); });
@@ -354,7 +357,9 @@
     cond = cond || blank();
     // 同名及共用別名的角色全保留，下面仍套用來源、排除條件與分級。
     if (cond.exactTitle && cond.terms.length === 1 && cond.terms[0] === cond.exactTitle) {
-      index = index.filter(function (card) { return exactTitle(card, cond.exactTitle); });
+      // 完整名字優先於從遊戲名稱推斷的副標題，例如「feat. 初音未來」。
+      var direct = index.filter(function (card) { return directTitle(card, cond.exactTitle); });
+      index = direct.length ? direct : index.filter(function (card) { return exactTitle(card, cond.exactTitle); });
     }
     var pair = cond.editionPair;
     if (Array.isArray(pair) && pair.length === 2 && pair.every(function (term) { return cond.terms.includes(term); })) {

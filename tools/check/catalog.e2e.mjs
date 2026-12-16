@@ -222,6 +222,9 @@ try {
     assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),'SDR2');
     await page.locator('#reset').click();
     assert.equal(await page.locator('.series').count(),gameNames.length+showsByTitle.length+singerTitles.length);
+    await combined('初音未來',['初音未來']);
+    await combined('初音未來 星乃一歌',['星乃一歌']);
+    await page.locator('#reset').click();
     await typeTab('virtual').click();
     assert.deepEqual(await page.locator('.series h2').allTextContents(),singerTitles);
     await combined('初音未來',['初音未來']);
@@ -305,6 +308,8 @@ try {
     const samples = new Map([['kny','official_tanjiro'],['blackbutler','official_ciel'],['lingqi','official_lingqi_jinghua']]);
     samples.set('dr','official_dr_chiaki');
     samples.set('persona','official_persona_ren');
+    const singleGames = {sekai:{PJSK:20}, genshin:{GENSHIN:14}, hsr:{HSR:13}, zzz:{ZZZ:8}, twst:{TWST:18}};
+    for (const book of Object.keys(singleGames)) samples.set(book, list.find(c => c.book === book).id);
     samples.set(list[0].book, list[0].id);
     for (const [book, id] of samples) {
       const group = list.filter(c => c.book === book);
@@ -338,8 +343,12 @@ try {
         await page.evaluate(() => Promise.all(Array.from(document.querySelectorAll('.card img'), i => { i.loading='eager'; return i.decode(); })));
         await shot(book);
       }
-      const editions = {dr:{DR1:4,SDR2:3,DRV3:3}, persona:{P3:2,P4G:1,P5R:6}}[book];
+      const editions = {...singleGames, dr:{DR1:4,SDR2:3,DRV3:3}, persona:{P3:2,P4G:1,P5R:6}}[book];
       if (editions) {
+        if (singleGames[book]) {
+          assert.deepEqual(await page.locator('#editions button').allTextContents(),Object.keys(editions));
+          assert.equal(await page.locator('#editions [aria-pressed=true]').innerText(),profile.edition);
+        }
         for (const [code,n] of Object.entries(editions)) {
           const members = group.filter(c => c.aliases.includes(code));
           assert.equal(members.length,n,code);
@@ -383,10 +392,12 @@ try {
           await page.locator('dialog').waitFor({state:'hidden'});
           assert.equal(await page.locator('.card').count(),n);
         }
-        await page.locator('#editions').getByRole('button',{name:'全部',exact:true}).click();
-        assert.equal(await page.locator('#world details').count(),0);
-        assert.equal(await page.locator('.card').count(),group.length);
-        assert(!new URL(page.url()).searchParams.has('edition'));
+        if (!singleGames[book]) {
+          await page.locator('#editions').getByRole('button',{name:'全部',exact:true}).click();
+          assert.equal(await page.locator('#world details').count(),0);
+          assert.equal(await page.locator('.card').count(),group.length);
+          assert(!new URL(page.url()).searchParams.has('edition'));
+        }
         if (book==='persona') {
           for (const [q,n] of [['Persona 5',6],['Persona 4',1],['Persona 3',2]]) {
             await search.fill(q);
@@ -593,7 +604,7 @@ try {
     assert(!new URL(page.url()).searchParams.has('world'));
     assert(!((await page.locator('#world').textContent()).includes(worlds.dr.SDR2.name)));
     await page.locator('#reset').click();
-    console.log(width+'px 六個遊戲版本的世界觀、直連、來源、重試與劇透保護通過');
+    console.log(width+'px 各遊戲版本的世界觀、直連、來源、重試與劇透保護通過');
     const shows = Object.entries(worlds).filter(([, entry]) => entry.anime);
     for (const book of new Set(list.filter(c=>!c.edition).map(c=>c.book))) {
       assert(worlds[book]?.anime, book);
@@ -653,7 +664,7 @@ try {
     await guard.click();
     await page.locator('#reset').click();
     assert.equal(await page.locator('#world details').count(),0);
-    console.log(width+'px '+shows.length+' 部動漫的世界觀、詞彙、直連、來源、快取及單張劇透保護通過');
+    console.log(width+'px '+shows.length+' 組動漫與歌手的世界觀、詞彙、直連、來源、快取及單張劇透保護通過');
     const suppressed = async name => {
       await page.locator('dialog[open] #reveal').waitFor();
       assert.equal(await page.locator('#name').innerText(),name);
