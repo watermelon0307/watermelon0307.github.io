@@ -1,47 +1,7 @@
 import * as T from '../../vendor/three/three.min.js';
 import {buildSuite} from './suites.js';
 import {buildRoom} from './furniture.js';
-import {detectGPU} from '../w3d-gpu.js';
-
-const gpu=await detectGPU();
-const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-
-// 軟體繪圖時，第一張的材質會同步等顯卡。讓使用者先操作房間與家具入口，
-// 等著色器完成再逐一查詢和上傳。換房或離開後不再碰舊場景的資源。
-async function prepare(renderer,scene,camera,current){
-  await pause(0);
-  if(!current())return;
-  renderer.compile(scene,camera);
-  const gl=renderer.getContext();
-  const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
-  if(sync){
-    gl.flush();
-    try{
-      const until=performance.now()+15000;
-      while(current()&&performance.now()<until){
-        await pause(24);
-        if(!current()||gl.getSyncParameter(sync,gl.SYNC_STATUS)===gl.SIGNALED)break;
-      }
-    }finally{gl.deleteSync(sync);}
-  }
-  for(const program of [...renderer.info.programs]){
-    if(!current())return;
-    program.getUniforms();
-    program.getAttributes();
-    await pause(0);
-  }
-  if(!current())return;
-  const maps=new Set();
-  scene.traverseVisible(obj=>{
-    const map=obj.material?.map;
-    if(map?.image?.width&&map.image.height&&map.image.complete!==false)maps.add(map);
-  });
-  for(const map of maps){
-    if(!current())return;
-    renderer.initTexture(map);
-    await pause(0);
-  }
-}
+import {gpu,prepare} from './prepare.js';
 
 const spacing=5.55;
 const vector=(x,y,z)=>new T.Vector3(x,y,z);

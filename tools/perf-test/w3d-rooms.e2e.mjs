@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
 async function inspect(name, missing=false) {
-  const {page,browser,base,srv}=await localBrowser({width:390,height:844},
+  const viewport=name==='Atlas'?{width:1280,height:800}:{width:390,height:844};
+  const {page,browser,base,srv}=await localBrowser(viewport,
     ['--use-gl=swiftshader','--enable-unsafe-swiftshader']);
   try {
     const errors=[];
@@ -27,8 +28,8 @@ async function inspect(name, missing=false) {
       return missing ? r.fulfill({status:503,body:''}) : r.continue();
     });
     await page.addInitScript(name=>{
-      localStorage.setItem('warmth.lang',name==='Manor'?'zh-Hant':'zh-Hans');
-      localStorage.setItem('warmth.ui.tone',name==='Manor'?'night':'mint');
+      localStorage.setItem('warmth.lang',name==='Persona'?'zh-Hans':'zh-Hant');
+      localStorage.setItem('warmth.ui.tone',name==='Atlas'?'graphite':name==='Manor'?'night':'mint');
       window.peak=0;
       new PerformanceObserver(list=>{
         for (const e of list.getEntries()) window.peak=Math.max(peak,e.duration);
@@ -51,17 +52,18 @@ async function inspect(name, missing=false) {
       }
     },name);
     await page.goto(base+'/os/'+name+'.html',{waitUntil:'domcontentloaded'});
-    const selector=name==='Persona'?'[data-3d].is3d canvas.ps-3d':'#manor.three canvas';
+    const selector=name==='Atlas'?'.frame:not([inert]) canvas.room-view':name==='Persona'?'[data-3d].is3d canvas.ps-3d':'#manor.three canvas';
     async function drawn(){
       await page.waitForFunction(sel=>{
         const c=document.querySelector(sel);
-        return c?.draws>0 && c.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) && c.getBoundingClientRect().width>0;
+        return c?.draws>0 && c.width>2 && c.height>2 && c.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) && c.getBoundingClientRect().width>0;
       },selector,{timeout:90000});
     }
     await drawn();
     const stats=await page.evaluate(sel=>({ready:Math.round(performance.now()),peak:window.peak,
       draws:document.querySelector(sel).draws}),selector);
     console.log(name,JSON.stringify({...stats,missing,light,workers}));
+    if(stats.peak>4000)console.warn('::warning::'+name+' 首幀前長任務 '+stats.peak+' ms');
     if(name==='Persona'){
       assert.ok(await page.evaluate(()=>window.PS3D.ok));
       assert.equal(workers,Number(missing));
@@ -71,7 +73,7 @@ async function inspect(name, missing=false) {
       await page.locator('[role=tab][data-k=mix]').click();
       await drawn();
       assert.equal(light,1);
-    } else {
+    } else if(name==='Manor') {
       await page.locator('#light').click();
       await page.mouse.move(302,217);
       await page.mouse.down();
@@ -82,6 +84,7 @@ async function inspect(name, missing=false) {
     assert.deepEqual(errors,[]);
   } finally { await browser.close();srv.close(); }
 }
+await inspect('Atlas');
 await inspect('Manor');
 await inspect('Persona');
 await inspect('Persona',true);

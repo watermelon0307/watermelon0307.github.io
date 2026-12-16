@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three/three.min.js';
 import {buildSet,fov} from './rooms-models.js';
 import {cutaway,floorData} from './cutaway.js';
+import {gpu,prepare} from './prepare.js';
 
 // Share a single WebGL context between all five interiors, including a swipe.
 // The outgoing room keeps its unlit design render while the next set is loaded.
@@ -12,6 +13,7 @@ export function roomStage(){
   const camera=new T.PerspectiveCamera(fov,941/1672,.05,35);
   const ray=new T.Raycaster(),pointer=new T.Vector2();
   let request,pending=null,world=null,view=null,paused=false,still=false,drag=0,drifting=0,t=0;
+  let initial=true,preparing=false;
   let frame=0,timer=0,last=0,serial=0,lost=false;
   const compact=navigator.deviceMemory<=4||document.documentElement.classList.contains('wk-lite');
   function stop(){
@@ -19,7 +21,7 @@ export function roomStage(){
     frame=timer=0;
   }
   function loop(){
-    if(frame||!world||paused||lost)return;
+    if(preparing||frame||!world||paused||lost)return;
     clearTimeout(timer);
     frame=requestAnimationFrame(draw);
   }
@@ -48,7 +50,7 @@ export function roomStage(){
   }
   const observer=new ResizeObserver(resize);
   function detach(){
-    serial++;request?.abort();pending=null;stop();observer.disconnect();
+    preparing=false;serial++;request?.abort();pending=null;stop();observer.disconnect();
     canvas.remove();view=null;world?.dispose();world=null;
   }
   async function mount(node,id,night,reduced,step){
@@ -70,6 +72,18 @@ export function roomStage(){
     if(ticket!==serial||!node.isConnected||lost)return;
     still=reduced;drag=0;drifting=still?0:-step*.19;last=performance.now()-16;
     world=single?buildSet(id,images[0],night):cutaway(floors);
+    // 編譯期間保留原始插畫與入口。切層、換房或失去繪圖環境後，
+    // 舊的非同步工作不得再掛回畫布或改動下一間房的排程。
+    if(gpu.soft && initial){
+      preparing=true;
+      const current=()=>ticket===serial && node.isConnected && !lost;
+      try { await prepare(renderer,world.scene,world.camera||camera,current); }
+      catch { /* 正式繪製會重試 */ }
+      if(!current())return;
+      preparing=false;
+      initial=false;
+      last=performance.now()-16;
+    }
     view=node;observer.observe(node);
     resize();
     if(!paused){stop();draw(performance.now());}

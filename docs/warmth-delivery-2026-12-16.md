@@ -40,6 +40,16 @@ node tools/perf-test/w3d-start.e2e.mjs
 node tools/check/offline.test.mjs
 ```
 
+## 主题地图复测
+
+`880e5cf1` 在本地用 `node tools/check/check.mjs --jobs 3 --timings` 完成 112 页、679 项巡检。无阻断问题。长任务告警出现在主题地图（5,008 ms）和 `NeonEntry`（5,458 ms）。后者按约定跳过。私聊六组最高 1,709 ms，`Abyss` 最高 2,781 ms。
+
+`os/manor/prepare.js` 由宅邸与主题地图共用。软件绘图时，将编译和材质上传拆开，在地图切换前保留可操作的插画。画布离屏预热后按实际尺寸显示。`os/manor/rooms-3d.js` 在换房或图形上下文丢失后放弃旧任务。`tools/perf-test/w3d-rooms.e2e.mjs` 只接受完整尺寸、可见且已绘制的画布。`sw.js` 将共用模块加入离线缓存。
+
+- `node tools/check/check.mjs --pages Atlas --jobs 3 --timings --full` 复测 36 组，最高 3,001 ms，无超过 4 秒的采样。
+- 另测 Chromium 软件绘图，三种尺寸同时冷启动，重复两轮，持续观察至画布可见。超过 4 秒的样本从 6/6 变为 4/6，最高从 8,780 ms 到 6,568 ms。两轮差异较大，无法保证冷启动稳定达标。常规巡检的采样期可能在首次绘制前结束。
+- 回滚地图优化时需一起还原 `os/manor/explore.js`、`os/manor/rooms-3d.js` 和共用模块，以及对应离线缓存条目。私聊保护可独立保留。
+
 ## 回滚与限制
 
 聊天和房间改动独立提交。可单独反向应用对应提交，保留后续角色及内容更新，为 `index.html` 和 `sw.js` 设置同一新版本并重建入口索引。不要重置个人存档。故障注入可以验证这些具体路径，无法确认用户设备上某一条历史消息经历了哪条路径。WebKit 使用 Linux WPE，仍需在真实 iPad 和付费模型上验证。

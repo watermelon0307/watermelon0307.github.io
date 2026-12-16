@@ -26,7 +26,7 @@ node tools/check/check.mjs --pages Mystery,RoundTable,Wander --jobs 3 --timings
 node tools/perf-test/w3d-light.mjs            # 本機 SwiftShader 核對暖光資料與六種材質，指定 --write 重新產生
 node tools/perf-test/w3d-light.mjs --persona  # 調香室的環境光與材質，指定 --write 重新產生
 ROOM_CASE=delivery node tools/perf-test/chat-recovery.e2e.mjs # 已讀保護、語音轉換、延遲快照與重開存檔
-node tools/perf-test/w3d-rooms.e2e.mjs         # 宅邸與調香室可見繪製、切換、環境光資源故障
+node tools/perf-test/w3d-rooms.e2e.mjs         # 主題地圖、宅邸與調香室可見繪製、切換、環境光資源故障
 node tools/perf-test/w3d-start.e2e.mjs        # 等到三頁的 3D 畫面可見，再切換頁面檢查卸載
 node tools/check/check.mjs --out 截圖資料夾        # 有問題的畫面存成截圖
 node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新的不是問題之後，更新基準
