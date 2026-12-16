@@ -19,7 +19,11 @@ export function extendCards({list,pack,series,dialogues,book,images}){
     delete sc.chapter;
     Object.assign(sc,{still,...(row.stillNote?{stillNote:row.stillNote}:{}),dialogue,selfIntro:row.intro,speaking:d.speech.notes,boundary:d.neverDo.join('。')+'。'});
     if(row.cast)sc.profile=[['日語配音',row.cast]];
-    const facts=[d.gender,d.occupation,d.district].filter(Boolean);
+    if(row.ageNote){
+      assert(!d.age && row.ageNote.length<=48,key);
+      sc.ageNote=row.ageNote;
+    }
+    const facts=[d.gender,sc.ageNote,d.occupation,d.district].filter(Boolean);
     const lines=['## '+c.name,'![動畫劇照](..'+still+')',
       (row.stillNote?'劇照選用'+row.stillNote+'的畫面。':'')+'原本的[角色頭像](..'+c.avatar+')仍保留。首次認識時可選動畫劇照或原圖。',
       d.tags.core.map(t=>'「'+t+'」').join(' ')+' · '+d.tags.contrast,

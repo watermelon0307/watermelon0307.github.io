@@ -97,6 +97,8 @@ try {
         await page.locator('#reset').click();
       }
       assert.equal(count, list.length);
+      assert.equal(images,count);
+      assert.equal(ages,count);
       assert.deepEqual(errors, []);
       console.log(width + 'px 逐卡檢查及背景切換通過，共 ' + count + ' 位，' + images + ' 張圖，' + ages + ' 筆年齡或時期資料，' + links + ' 個人物連結');
       await page.close();
@@ -233,7 +235,7 @@ try {
     console.log(width+'px 動漫與遊戲分類、人物清單年齡、分類搜尋、回到全部、劇透與閱讀連結通過');
     await page.goto(origin + '/roles/#official_dali_libing');
     await view('李餅');
-    assert.equal(await page.locator('#bio .age').innerText(),'年齡　本篇歲數待核對');
+    assert.equal(await page.locator('#bio .age').innerText(),'年齡　成年，少卿任內呈白貓形貌，不能按貓齡換算');
     await page.waitForFunction(() => document.querySelector('#bio img')?.naturalWidth > 0);
     await shot('libing');
     assert.equal(await page.locator('#relations').getAttribute('open'),null);
@@ -412,7 +414,7 @@ try {
     for (const [id, name, age] of [
       ['official_dinghai_chenxing','陳星','16 歲'],
       ['official_lxh_wuxian','無限','437 歲'],
-      ['official_lxh_nezha','哪吒','本篇歲數待核對'],
+      ['official_lxh_nezha','哪吒','少年形貌，龍游事件時已是資深執行者，實齡未明'],
       ['official_feiren_nezha','哪吒','三千多歲，本作以小學生的樣貌生活'],
       ['official_sseven_thirteen','梅花十三','人物條目列 17 歲，未標明對應季度'],
       ['official_btr_hitori','後藤一里','秀華高中一年級，秋季文化祭時約 15 歲（依學年與生日推算）'],

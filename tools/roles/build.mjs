@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import {attachPortrayals,portrayalText} from './portrayals.mjs';
 import {extendCards} from './extend.mjs';
 import assert from 'node:assert/strict';
+import {applyLegacyProfiles} from './legacy-profiles.mjs';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('../../',import.meta.url)));
 const read=p=>fs.readFileSync(p,'utf8').trim();
@@ -253,6 +254,7 @@ if(!selected){
 // 含未編入設定集的舊卡。只更新展示資料，不改動玩家存檔或各版本的人設欄位。
 const encoded=src.match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
 const cards=JSON.parse(Buffer.from(encoded,'base64'));
+applyLegacyProfiles(cards, read('tools/roles/legacy-profiles.txt'));
 attachPortrayals(cards);
 src=src.replace(encoded,()=>Buffer.from(JSON.stringify(cards)).toString('base64'));
 if(check)assert(src===original,'角色庫未更新，請執行 node tools/roles/build.mjs');

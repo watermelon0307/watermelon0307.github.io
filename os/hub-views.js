@@ -164,7 +164,7 @@
       if (Array.isArray(SC.traits) && SC.traits.length) h += blk('TA 自己的性格數值', '<div class="hb-bars">' + SC.traits.slice(0, 12).map(function (r) { var v = Math.max(0, Math.min(100, +r[1] || 0)); return '<span>' + esc(r[0]) + '</span><i style="--v:' + v + '%"></i><output>' + v + '</output>'; }).join('') + '</div>');
       else if (c.dims) h += blk('數值', '<div class="hb-bars">' + D.DIMS.map(function (d) { var v = c.dims[d.k] == null ? 0 : c.dims[d.k]; return '<span>' + esc(d.zh) + '</span><i style="--v:' + v + '%"></i><output>' + v + '</output>'; }).join('') + '</div>');
       h += blk('性格標籤', '<div class="hb-tags">' + ptags(c) + '</div><p class="hb-note">' + (c.src === 'fan' ? '' : '<b style="color:var(--ok)">官方</b>＝官方認證　<b style="color:var(--ice)">作者</b>＝作者自訂　') + '<b>推測</b>＝系統從設定文字推測，可能不準</p>');
-      if (c.src === 'fan' && SC.boundary) h += blk('角色演繹提醒', spoil('boundary', p(SC.boundary)));
+      if (SC.boundary) h += blk('角色演繹提醒', spoil('boundary', p(SC.boundary)));
       if (c.contrast) h += blk('反差', p(c.contrast));
     } else if (t === 'story') {
       if ((game || anime) && c.background) {
@@ -182,13 +182,13 @@
       else h += '<p class="hb-note" style="margin-top:14px">還沒有寫 TA 身邊的人。</p>';
     } else if (t === 'talk') {
       h += blk('試聊', trialHtml(c));
-      if (c.src === 'fan' && SC.selfIntro) h += blk('自我介紹（二創）', p(SC.selfIntro));
-      if (c.src === 'fan' && SC.speaking) h += blk('語言習慣', p(SC.speaking));
+      if (SC.selfIntro) h += blk(c.src === 'fan' ? '自我介紹（二創）' : '自我介紹', p(SC.selfIntro));
+      if (SC.speaking) h += blk('語言習慣', p(SC.speaking));
       if (c.opening) h += blk('TA 會先傳來', '<div class="hb-bub">' + esc(c.opening) + '</div>');
       if (c.catchphrases && c.catchphrases.length) h += blk('口頭禪', pills(c.catchphrases.map(function (x) { return '「' + x + '」'; })));
       if (Array.isArray(SC.lexicon) && SC.lexicon.length) h += blk('TA 的說法', '<dl class="hb-kv">' + SC.lexicon.slice(0, 16).map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>');
-      if (c.src === 'fan' && Array.isArray(SC.dialogue)) {
-        h += blk('對話示例（二創）', SC.dialogue.map(function (pair) {
+      if (Array.isArray(SC.dialogue)) {
+        h += blk(c.src === 'fan' ? '對話示例（二創）' : '對話示例', SC.dialogue.map(function (pair) {
           return '<div class="hb-dialogue"><p><b>你</b>　' + esc(pair[0]) + '</p><p><b>' + esc(c.name) + '</b>　' + esc(pair[1]) + '</p></div>';
         }).join(''));
       }

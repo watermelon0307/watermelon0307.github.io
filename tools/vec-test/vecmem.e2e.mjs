@@ -388,6 +388,40 @@ async function run(BR) {
     await ctx.close();
     return;
   }
+  if(process.env.ROLE_ALL){
+    const all=(await api(p,'/api/officials')).body;
+    const hf=await page(p,'Library.html');
+    await hf.waitForFunction(()=>window.YWHub?.S.st.off==='ready',null,{timeout:15000});
+    const issues=await hf.evaluate(async ids=>{
+      const H=window.YWHub,S=H.S,issues=[];
+      for (let i=0;i<ids.length;i+=10) {
+        await Promise.all(ids.slice(i,i+10).map(async id=>{
+          const r=S.raw[id],c=S.byId[id],sc=r?.showcase;
+          if(!c || !r || !sc) return issues.push(id+' 資料');
+          if(!(c.age || c.ageNote) || !r.background || !r.persona || !r.tags?.core?.length ||
+             !sc.selfIntro || !sc.speaking || !sc.boundary || sc.dialogue?.length!==3)
+            issues.push(id+' 人設');
+          const img=new Image();
+          img.src=c.avatar;
+          try { await img.decode(); } catch { issues.push(id+' 圖片'); }
+        }));
+      }
+      for(const id of ids){
+        H.openDetail(id);
+        document.querySelector('.hb-page [data-a="dtab"][data-v="talk"]').click();
+        const pane=document.querySelector('.hb-page .hb-dpane'),sc=S.raw[id].showcase;
+        if(pane.querySelectorAll('.hb-dialogue').length!==3 ||
+           ![sc.selfIntro,...sc.dialogue.flat()].every(line=>pane.textContent.includes(line)))
+          issues.push(id+' 對話');
+        H.back();
+      }
+      return issues;
+    },all.map(r=>'off:'+r.id));
+    ok(all.length>0 && !issues.length,all.length+' 張內建卡頭像、設定、對話分頁',issues);
+    ok(!errs.length,'沒有程式錯誤',errs);
+    await ctx.close();
+    return;
+  }
   if(process.env.JJK_ONLY || process.env.ROLE_SERIES){
     const key=process.env.ROLE_SERIES||'jjk';
     const spec=JSON.parse(readFileSync(join(ROOT,'tools/roles/series.json'),'utf8'))[key];

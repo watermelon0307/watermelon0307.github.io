@@ -1589,3 +1589,7 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | Lilia | /avatars/twst-lilia.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/diasomnia_chara_lilia_on@2x.png) |
 | Silver | /avatars/twst-silver.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/diasomnia_chara_silver_on@2x.png) |
 | Sebek | /avatars/twst-sebek.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/diasomnia_chara_sebek_on@2x.png) |
+
+## 餘溫原創角色頭像
+
+沈硯、江逾白、顧聞舟、沈凜、夏棠、朝倉湊、真田律、伊澤星也、雨宮岬、容曜、孟懷瑾、阮霽、杜蘅、岑朔、艾瑟蘭、赫爾、凌遙、陸刻及韓瑞俊的 WebP 頭像依各自原創外貌設定，以 OpenAI 圖像工具生成，作為《餘溫》的人物插畫。原有 SVG 字標保留供舊版使用。

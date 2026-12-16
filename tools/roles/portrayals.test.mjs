@@ -106,6 +106,7 @@ assert(seen.size>0);
 assert(games.size>=19 && versions.size>=6);
 assert.deepEqual(checkedGames,new Set(games.keys()));
 console.log(checkedGames.size+' 名遊戲角色、'+versions.size+' 個版別的三種聊天及自訂設定通過');
-assert(annotated>0 && unknown>0);
+assert(annotated>0);
+assert.equal(unknown,0,'每張二創卡均須有歲數或時期說明');
 console.log(annotated+' 張年齡或時期說明、'+unknown+' 張歲數待核對及墮姬人類時期通過三種聊天檢查');
 console.log(seen.size+' 張二創卡的試聊、私聊、群聊、版本與自訂設定檢查通過');

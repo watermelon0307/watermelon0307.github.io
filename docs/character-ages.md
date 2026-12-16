@@ -1,6 +1,6 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 478 人。81 張卡列單一歲數，315 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 478 人。81 張卡列單一歲數，397 張有約數、時期、學年或外貌說明，0 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
@@ -357,32 +357,40 @@
 
 ## [靈籠](https://watermelon0307.github.io/roles/?work=linglong) · 3 位
 
+- **補充說明**　[馬克](https://watermelon0307.github.io/roles/?work=linglong#official_linglong_marc)　獵荒者指揮官時期，已成年，出生年份未明
+- **補充說明**　[冉冰](https://watermelon0307.github.io/roles/?work=linglong#official_linglong_ranbing)　獵荒者隊員時期，青年，確切歲數未明
 - **補充說明**　[白月魁](https://watermelon0307.github.io/roles/?work=linglong#official_linglong_bai)　曾在舊世界任腦科學家，經歷災變至今，確切歲數待核對
-- **待核對**　[馬克](https://watermelon0307.github.io/roles/?work=linglong#official_linglong_marc)、[冉冰](https://watermelon0307.github.io/roles/?work=linglong#official_linglong_ranbing)
 
 ## [霧山五行](https://watermelon0307.github.io/roles/?work=wushan) · 3 位
 
+- **補充說明**　[聞人翊懸](https://watermelon0307.github.io/roles/?work=wushan#official_wushan_yixuan)　地膳村事件後的青年火行，歲數未明
+- **補充說明**　[申屠子夜](https://watermelon0307.github.io/roles/?work=wushan#official_wushan_ziye)　已接任水行，為申屠元姝兄長，年歲未明
 - **補充說明**　[容成墨熙](https://watermelon0307.github.io/roles/?work=wushan#official_wushan_moxi)　人物條目列 28 歲，動畫本篇歲數待核對
-- **待核對**　[聞人翊懸](https://watermelon0307.github.io/roles/?work=wushan#official_wushan_yixuan)、[申屠子夜](https://watermelon0307.github.io/roles/?work=wushan#official_wushan_ziye)
 
 ## [眷思量](https://watermelon0307.github.io/roles/?work=juan) · 4 位
 
+- **補充說明**　[鏡玄](https://watermelon0307.github.io/roles/?work=juan#official_juan_jingxuan)　幼年遭逢島上變故，第一季已過十年，青年
+- **補充說明**　[屠麗](https://watermelon0307.github.io/roles/?work=juan#official_juan_tuli)　在島上長大的人族少女，距幼年變故十年
+- **補充說明**　[奉眠](https://watermelon0307.github.io/roles/?work=juan#official_juan_fengmian)　遊仙，十年前已在島上，仙齡未明
 - **補充說明**　[須靈犀](https://watermelon0307.github.io/roles/?work=juan#official_juan_lingxi)　人物條目記載 17 歲時已精通琴棋書畫，本篇歲數待核對
-- **待核對**　[鏡玄](https://watermelon0307.github.io/roles/?work=juan#official_juan_jingxuan)、[屠麗](https://watermelon0307.github.io/roles/?work=juan#official_juan_tuli)、[奉眠](https://watermelon0307.github.io/roles/?work=juan#official_juan_fengmian)
 
 ## [烈火澆愁](https://watermelon0307.github.io/roles/?work=liehuo) · 2 位
 
-- **待核對**　[宣璣](https://watermelon0307.github.io/roles/?work=liehuo#official_liehuo_xuanji)、[盛靈淵](https://watermelon0307.github.io/roles/?work=liehuo#official_liehuo_lingyuan)
+- **補充說明**　[宣璣](https://watermelon0307.github.io/roles/?work=liehuo#official_liehuo_xuanji)　以青年形貌在異控中心工作，守火歲月另計
+- **補充說明**　[盛靈淵](https://watermelon0307.github.io/roles/?work=liehuo#official_liehuo_lingyuan)　歷經約三千年沉寂，甦醒時外貌不能換算實齡
 
 ## [定海浮生錄](https://watermelon0307.github.io/roles/?work=dinghai) · 2 位
 
 - **卡片歲數**　[陳星](https://watermelon0307.github.io/roles/?work=dinghai#official_dinghai_chenxing) 16 歲
-- **待核對**　[項述](https://watermelon0307.github.io/roles/?work=dinghai#official_dinghai_xiangshu)
+- **補充說明**　[項述](https://watermelon0307.github.io/roles/?work=dinghai#official_dinghai_xiangshu)　青年大單于，北返途中確切歲數未明
 
 ## [天寶伏妖錄](https://watermelon0307.github.io/roles/?work=tianbao) · 5 位
 
+- **補充說明**　[孔鴻俊](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_hongjun)　離開曜金宮後的少年，西北篇歲數未核實
 - **補充說明**　[李景瓏](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_jinglong)　父親去世時 16 歲，任長史時的歲數待核對
-- **待核對**　[孔鴻俊](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_hongjun)、[莫日根](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_morigen)、[陸許](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_luxu)、[裘永思](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_yongsi)
+- **補充說明**　[莫日根](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_morigen)　已離鄉尋找白鹿的青年，生年未明
+- **補充說明**　[陸許](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_luxu)　白鹿現身時為少年形貌，實齡未明
+- **補充說明**　[裘永思](https://watermelon0307.github.io/roles/?work=tianbao#official_tianbao_yongsi)　已入長安驅魔司的青年，確切歲數未明
 
 ## [靈契](https://watermelon0307.github.io/roles/?work=lingqi) · 2 位
 
@@ -391,84 +399,118 @@
 
 ## [少年歌行](https://watermelon0307.github.io/roles/?work=sngx) · 5 位
 
+- **補充說明**　[蕭瑟](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_xiaose)　離開天啟後的青年，初赴雪月城時歲數未核實
 - **補充說明**　[雷無桀](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_lei)　人物條目列 17 歲，動畫第一季末歲數待核對
 - **補充說明**　[無心](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_wuxin)　5 歲成為質子，依十二年之約推算，第一季末約 17 歲
-- **待核對**　[蕭瑟](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_xiaose)、[司空千落](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_qianluo)、[唐蓮](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_tanglian)
+- **補充說明**　[司空千落](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_qianluo)　雪月城年輕一輩，護送途中為少女
+- **補充說明**　[唐蓮](https://watermelon0307.github.io/roles/?work=sngx#official_sngx_tanglian)　雪月城大弟子，已能獨當一面的青年
 
 ## [大理寺日誌](https://watermelon0307.github.io/roles/?work=dali) · 5 位
 
-- **待核對**　[李餅](https://watermelon0307.github.io/roles/?work=dali#official_dali_libing)、[陳拾](https://watermelon0307.github.io/roles/?work=dali#official_dali_chenshi)、[丘神紀](https://watermelon0307.github.io/roles/?work=dali#official_dali_qiushenji)、[崔倍](https://watermelon0307.github.io/roles/?work=dali#official_dali_cuibei)、[阿里巴巴](https://watermelon0307.github.io/roles/?work=dali#official_dali_alibaba)
+- **補充說明**　[李餅](https://watermelon0307.github.io/roles/?work=dali#official_dali_libing)　成年，少卿任內呈白貓形貌，不能按貓齡換算
+- **補充說明**　[陳拾](https://watermelon0307.github.io/roles/?work=dali#official_dali_chenshi)　剛到神都尋兄的年輕人，確切歲數未明
+- **補充說明**　[丘神紀](https://watermelon0307.github.io/roles/?work=dali#official_dali_qiushenji)　成年，已任金吾衛大將軍，生年未核實
+- **補充說明**　[崔倍](https://watermelon0307.github.io/roles/?work=dali#official_dali_cuibei)　任大理寺主簿的青年，確切歲數未明
+- **補充說明**　[阿里巴巴](https://watermelon0307.github.io/roles/?work=dali#official_dali_alibaba)　已從大食來洛陽任職的成年人，生年未明
 
 ## [百妖譜](https://watermelon0307.github.io/roles/?work=baiyao) · 3 位
 
 - **補充說明**　[桃夭](https://watermelon0307.github.io/roles/?work=baiyao#official_baiyao_taoyao)　小說出場描寫約 14 至 15 歲，動畫本篇歲數待核對
 - **補充說明**　[磨牙](https://watermelon0307.github.io/roles/?work=baiyao#official_baiyao_moya)　小說出場描寫約 6 至 7 歲，動畫本篇歲數待核對
-- **待核對**　[柳公子](https://watermelon0307.github.io/roles/?work=baiyao#official_baiyao_liu)
+- **補充說明**　[柳公子](https://watermelon0307.github.io/roles/?work=baiyao#official_baiyao_liu)　蛇妖化作青年，修行年數與人類年齡有別
 
 ## [有獸焉](https://watermelon0307.github.io/roles/?work=youshou) · 4 位
 
-- **待核對**　[天祿](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_tianlu)、[辟邪](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_bixie)、[四不像](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_sibuxiang)、[兔爺](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_tuye)
+- **補充說明**　[天祿](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_tianlu)　上古貔貅，弟弟，鹿人店時期仍是幼獸模樣
+- **補充說明**　[辟邪](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_bixie)　與天祿同胎的上古貔貅，為兄長，實齡未明
+- **補充說明**　[四不像](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_sibuxiang)　上古神獸，已在人間經營鹿人店，年歲未明
+- **補充說明**　[兔爺](https://watermelon0307.github.io/roles/?work=youshou#official_youshou_tuye)　玉兔化形，與四不像早已相識，人類年齡不適用
 
 ## [萬聖街](https://watermelon0307.github.io/roles/?work=wansheng) · 6 位
 
 - **卡片歲數**　[尼尼](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_neil) 16 歲
-- **待核對**　[林恩](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_lynn)、[艾勒](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_ira)、[莉莉](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_lily)、[大毛](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_damao)、[阿布](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_abu)
+- **補充說明**　[林恩](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_lynn)　莉莉的哥哥，任教時為成年形貌，天使年齡未明
+- **補充說明**　[艾勒](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_ira)　成年形貌的吸血鬼，與泥泥相識多年，實齡未明
+- **補充說明**　[莉莉](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_lily)　林恩的妹妹，初到人間時為少女形貌，天使年齡未明
+- **補充說明**　[大毛](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_damao)　以青年形貌住進一〇三一室，狼人年齡未明
+- **補充說明**　[阿布](https://watermelon0307.github.io/roles/?work=wansheng#official_wansheng_abu)　古埃及木乃伊，已歷漫長歲月，生前年齡未明
 
 ## [非人哉](https://watermelon0307.github.io/roles/?work=feiren) · 5 位
 
 - **補充說明**　[九月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_jiuyue)　人物條目列 1808 年生，約兩百多歲，動畫當年歲數未明
 - **補充說明**　[敖烈](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_aolie)　兩千多歲，已完成西行
 - **補充說明**　[哪吒](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_nezha)　三千多歲，本作以小學生的樣貌生活
+- **補充說明**　[哮天](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_xiaotian)　已工作的青年形貌，神犬實齡未明
 - **補充說明**　[十一月](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_shiyi)　兩百多歲，九月的哥哥
-- **待核對**　[哮天](https://watermelon0307.github.io/roles/?work=feiren#official_feiren_xiaotian)
 
 ## [凸變英雄X](https://watermelon0307.github.io/roles/?work=herox) · 10 位
 
-- **待核對**　[X](https://watermelon0307.github.io/roles/?work=herox#official_herox_x)、[奈斯](https://watermelon0307.github.io/roles/?work=herox#official_herox_nice)、[林凌](https://watermelon0307.github.io/roles/?work=herox#official_herox_lin)、[魂電](https://watermelon0307.github.io/roles/?work=herox#official_herox_soul)、[幸運青](https://watermelon0307.github.io/roles/?work=herox#official_herox_cyan)、[女王](https://watermelon0307.github.io/roles/?work=herox#official_herox_queen)、[默殺](https://watermelon0307.github.io/roles/?work=herox#official_herox_blade)、[羅莉](https://watermelon0307.github.io/roles/?work=herox#official_herox_loli)、[阿虎](https://watermelon0307.github.io/roles/?work=herox#official_herox_ahu)、[梁龍](https://watermelon0307.github.io/roles/?work=herox#official_herox_dragon)
+- **補充說明**　[X](https://watermelon0307.github.io/roles/?work=herox#official_herox_x)　上班族與榜首英雄雙重身分，成年，歲數未核實
+- **補充說明**　[奈斯](https://watermelon0307.github.io/roles/?work=herox#official_herox_nice)　林凌接替前的青年英雄，確切歲數未核實
+- **補充說明**　[林凌](https://watermelon0307.github.io/roles/?work=herox#official_herox_lin)　接下奈斯身分時已在廣告公司工作，青年
+- **補充說明**　[魂電](https://watermelon0307.github.io/roles/?work=herox#official_herox_soul)　楊澄就讀大學期間，確切年級與歲數未核實
+- **補充說明**　[幸運青](https://watermelon0307.github.io/roles/?work=herox#official_herox_cyan)　離開孤兒院後的年輕歌手，登台時歲數未核實
+- **補充說明**　[女王](https://watermelon0307.github.io/roles/?work=herox#official_herox_queen)　14 歲為回憶中的年齡，參賽時已長大，確切歲數未核實
+- **補充說明**　[默殺](https://watermelon0307.github.io/roles/?work=herox#official_herox_blade)　王一已為人父，微光實驗室事件時歲數未核實
+- **補充說明**　[羅莉](https://watermelon0307.github.io/roles/?work=herox#official_herox_loli)　與王諾諾共同研發裝備的少女，確切歲數未核實
+- **補充說明**　[阿虎](https://watermelon0307.github.io/roles/?work=herox#official_herox_ahu)　曾在馬戲團生活的英雄犬，狗齡未明
+- **補充說明**　[梁龍](https://watermelon0307.github.io/roles/?work=herox#official_herox_dragon)　受岩莫發掘後的青年英雄，確切歲數未核實
 
 ## [斬神](https://watermelon0307.github.io/roles/?work=zhanshen) · 5 位
 
-- **待核對**　[林七夜](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_qiye)、[安卿魚](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_qingyu)、[曹淵](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_yuan)、[百里胖胖](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_pang)、[沈青竹](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_qingzhu)
+- **補充說明**　[林七夜](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_qiye)　約 17 歲（依七歲目睹天使後經過十年推算）
+- **補充說明**　[安卿魚](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_qingyu)　滄南二中高中生，約 15 至 18 歲（依學段估算）
+- **補充說明**　[曹淵](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_yuan)　從佛門來到新兵營的少年，集訓時歲數未明
+- **補充說明**　[百里胖胖](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_pang)　滄南集訓期的少年新兵，確切歲數未明
+- **補充說明**　[沈青竹](https://watermelon0307.github.io/roles/?work=zhanshen#official_zhanshen_qingzhu)　與鄧偉等人同期入營的少年，確切歲數未明
 
 ## [鏢人](https://watermelon0307.github.io/roles/?work=biao) · 4 位
 
-- **待核對**　[刀馬](https://watermelon0307.github.io/roles/?work=biao#official_biao_daoma)、[阿育婭](https://watermelon0307.github.io/roles/?work=biao#official_biao_ayuya)、[小七](https://watermelon0307.github.io/roles/?work=biao#official_biao_xiaoqi)、[知世郎](https://watermelon0307.github.io/roles/?work=biao#official_biao_shilang)
+- **補充說明**　[刀馬](https://watermelon0307.github.io/roles/?work=biao#official_biao_daoma)　大業三年已是成年鏢客，出生年份未明
+- **補充說明**　[阿育婭](https://watermelon0307.github.io/roles/?work=biao#official_biao_ayuya)　初離西域家園的少女，第一季確切歲數未核實
+- **補充說明**　[小七](https://watermelon0307.github.io/roles/?work=biao#official_biao_xiaoqi)　跟隨刀馬同行的幼童，名字中的七不作歲數
+- **補充說明**　[知世郎](https://watermelon0307.github.io/roles/?work=biao#official_biao_shilang)　大業三年赴長安時為成人形貌，生年未核實
 
 ## [全職高手](https://watermelon0307.github.io/roles/?work=kavatar) · 6 位
 
 - **補充說明**　[葉修](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_yexiu)　原著開篇 25 歲，本卡取動畫第八賽季退役後
 - **補充說明**　[黃少天](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_shaotian)　人物條目列 24 歲，未確認是否對應第八賽季
+- **補充說明**　[喻文州](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_wenzhou)　第四賽季出道，第八賽季已是成年隊長，生日與時點未核實
+- **補充說明**　[蘇沐橙](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_mucheng)　第四賽季出道，第八賽季為成年選手，時點歲數未核實
 - **補充說明**　[周澤楷](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_zekai)　人物條目列 23 歲，未確認是否對應第八賽季
 - **補充說明**　[王杰希](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_jiexi)　人物條目列 25 歲，未確認是否對應第八賽季
-- **待核對**　[喻文州](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_wenzhou)、[蘇沐橙](https://watermelon0307.github.io/roles/?work=kavatar#official_kavatar_mucheng)
 
 ## [狐妖小紅娘](https://watermelon0307.github.io/roles/?work=foxmatch) · 6 位
 
+- **補充說明**　[白月初](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_bai)　約 16 歲，沙狐篇的少年道士，前世年歲另計
 - **補充說明**　[塗山蘇蘇](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_susu)　人物條目列 500 歲以上，外表仍是小狐妖
 - **補充說明**　[塗山雅雅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_yaya)　人物條目列 500 歲以上，現世確切歲數未明
 - **補充說明**　[塗山紅紅](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_honghong)　人物條目列 600 歲以上，未標明月紅篇回憶當時的歲數
 - **補充說明**　[東方月初](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_dongfang)　20 歲離開塗山，後來與王權富貴相遇時的歲數待核對
 - **補充說明**　[王權富貴](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_fugui)　12 歲時道法已相當出眾，離開王權家時的歲數未明
-- **待核對**　[白月初](https://watermelon0307.github.io/roles/?work=foxmatch#official_foxmatch_bai)
 
 ## [刺客伍六七](https://watermelon0307.github.io/roles/?work=sseven) · 5 位
 
 - **補充說明**　[伍六七](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_seven)　人物條目列 21 歲，未標明對應季度
 - **補充說明**　[梅花十三](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_thirteen)　人物條目列 17 歲，未標明對應季度
+- **補充說明**　[雞大保](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_dabo)　已經營髮廊的成年藍羽雞，未換算成人類年齡
+- **補充說明**　[赤牙](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_redtooth)　成年，已離開天蓮派多年，當期歲數未核實
 - **補充說明**　[青鳳](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_greenphoenix)　21 歲加入暗影刺客，第四季歲數待核對
-- **待核對**　[雞大保](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_dabo)、[赤牙](https://watermelon0307.github.io/roles/?work=sseven#official_sseven_redtooth)
 
 ## [羅小黑戰記](https://watermelon0307.github.io/roles/?work=lxh) · 5 位
 
 - **卡片歲數**　[羅小黑](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_hei) 6 歲、[無限](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_wuxian) 437 歲
 - **補充說明**　[風息](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_fengxi)　第一部電影時約兩百多歲，本人也記不清確切歲數
-- **待核對**　[哪吒](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_nezha)、[洛竹](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_luozhu)
+- **補充說明**　[哪吒](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_nezha)　少年形貌，龍游事件時已是資深執行者，實齡未明
+- **補充說明**　[洛竹](https://watermelon0307.github.io/roles/?work=lxh#official_lxh_luozhu)　第一部電影中為青年形貌的妖精，實齡未明
 
 ## [一人之下](https://watermelon0307.github.io/roles/?work=yiren) · 5 位
 
 - **補充說明**　[張楚嵐](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_chulan)　羅天大醮時為大學生，確切歲數待核對
 - **補充說明**　[馮寶寶](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_baobao)　外貌約 18 歲，實際歲數不明
-- **待核對**　[王也](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_wangye)、[諸葛青](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_zhugeqing)、[張靈玉](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_lingyu)
+- **補充說明**　[王也](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_wangye)　大學後到武當修行，羅天大醮時為青年
+- **補充說明**　[諸葛青](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_zhugeqing)　羅天大醮時為青年，諸葛白的哥哥，歲數未核實
+- **補充說明**　[張靈玉](https://watermelon0307.github.io/roles/?work=yiren#official_yiren_lingyu)　羅天大醮時為青年道士，張天師的關門弟子
 
 ## [凹凸世界](https://watermelon0307.github.io/roles/?work=aotu) · 10 位
 
@@ -476,27 +518,43 @@
 
 ## [人渣反派自救系統](https://watermelon0307.github.io/roles/?work=svsss) · 5 位
 
-- **待核對**　[沈清秋](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_qingqiu)、[洛冰河](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_binghe)、[柳清歌](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_qingge)、[尚清華](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_shangqinghua)、[漠北君](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_mobei)
+- **補充說明**　[沈清秋](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_qingqiu)　清靜峰峰主，成年外貌，沈垣原身與峰主年歲分計
+- **補充說明**　[洛冰河](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_binghe)　仍在清靜峰求學的少年，尚未墜入無間深淵
+- **補充說明**　[柳清歌](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_qingge)　已任百戰峰峰主，成年形貌，修行年歲未明
+- **補充說明**　[尚清華](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_shangqinghua)　已任安定峰峰主，成年形貌，穿越前後年歲分計
+- **補充說明**　[漠北君](https://watermelon0307.github.io/roles/?work=svsss#official_svsss_mobei)　番外成年時期的魔族，未換算人類年齡
 
 ## [天官賜福](https://watermelon0307.github.io/roles/?work=tgcf) · 7 位
 
 - **補充說明**　[謝憐](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_xielian)　17 歲初次飛升，第三次飛升時已過約 800 年
 - **補充說明**　[花城](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_huacheng)　三郎的少年外貌約 16 至 17 歲，非實際歲數
-- **待核對**　[師青玄](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_qingxuan)、[賀玄](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_hexuan)、[君吾](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_junwu)、[風信](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_fengxin)、[慕情](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_muqing)
+- **補充說明**　[師青玄](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_qingxuan)　飛升後屢次變換形貌，青年外表，仙齡未核實
+- **補充說明**　[賀玄](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_hexuan)　鬼市篇以青年形貌示人，生前年歲與死後時間分計
+- **補充說明**　[君吾](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_junwu)　仙樂國時期已在位，至本篇已逾八百年
+- **補充說明**　[風信](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_fengxin)　八百年前已隨侍謝憐，飛升後仍呈青年形貌
+- **補充說明**　[慕情](https://watermelon0307.github.io/roles/?work=tgcf#official_tgcf_muqing)　八百年前已在仙樂國修行，現為青年形貌的武神
 
 ## [魔道祖師](https://watermelon0307.github.io/roles/?work=mdzs) · 9 位
 
 - **補充說明**　[魏無羨](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_wuxian)　15 歲赴雲深不知處求學，完結篇歲數待核對
 - **補充說明**　[藍忘機](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_wangji)　6 歲時母親離世，完結篇的歲數未明
+- **補充說明**　[江澄](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_jiangcheng)　少年時與魏無羨同門，十三年後已是成年宗主
+- **補充說明**　[藍曦臣](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xichen)　藍忘機的兄長，完結篇已成年，生年未明
+- **補充說明**　[金光瑤](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_guangyao)　金麟臺清談會時為成年家主，生年未明
+- **補充說明**　[聶懷桑](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_huaisang)　少年求學時期已過，羨雲篇為成年宗主
 - **補充說明**　[薛洋](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xueyang)　童年遭常慈安欺騙時 7 歲，義城時期的歲數未明
 - **補充說明**　[曉星塵](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xingchen)　17 歲下山，義城時期的歲數待核對
-- **待核對**　[江澄](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_jiangcheng)、[藍曦臣](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_xichen)、[金光瑤](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_guangyao)、[聶懷桑](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_huaisang)、[宋嵐](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_songlan)
+- **補充說明**　[宋嵐](https://watermelon0307.github.io/roles/?work=mdzs#official_mdzs_songlan)　義城往事中為青年道人，復明時歲數未明
 
 ## [時光代理人](https://watermelon0307.github.io/roles/?work=lc) · 11 位
 
 - **卡片歲數**　[程小時](https://watermelon0307.github.io/roles/?work=lc#official_chengxiaoshi) 21 歲、[喬苓](https://watermelon0307.github.io/roles/?work=lc#official_qiaoling) 22 歲、[李天辰](https://watermelon0307.github.io/roles/?work=lc#official_litianchen) 19 歲、[李天希](https://watermelon0307.github.io/roles/?work=lc#official_litianxi) 19 歲、[夏斐](https://watermelon0307.github.io/roles/?work=lc#official_xiafei) 21 歲
+- **補充說明**　[錢進](https://watermelon0307.github.io/roles/?work=lc#official_lc_qianjin)　成年，第二季已離開警隊，往事與現在線分計
+- **補充說明**　[肖力](https://watermelon0307.github.io/roles/?work=lc#official_lc_xiaoli)　成年，第二季已是資深刑警，生年未核實
+- **補充說明**　[陸光](https://watermelon0307.github.io/roles/?work=lc#official_luguang)　照相館營業時為青年，時間線有別，實際歲數未明
+- **補充說明**　[劉梟](https://watermelon0307.github.io/roles/?work=lc#official_liuxiao)　英都留學時期的青年，生年未核實
 - **補充說明**　[Vein](https://watermelon0307.github.io/roles/?work=lc#official_vein)　約 25 歲
-- **待核對**　[錢進](https://watermelon0307.github.io/roles/?work=lc#official_lc_qianjin)、[肖力](https://watermelon0307.github.io/roles/?work=lc#official_lc_xiaoli)、[陸光](https://watermelon0307.github.io/roles/?work=lc#official_luguang)、[劉梟](https://watermelon0307.github.io/roles/?work=lc#official_liuxiao)、[王青](https://watermelon0307.github.io/roles/?work=lc#official_wangqing)
+- **補充說明**　[王青](https://watermelon0307.github.io/roles/?work=lc#official_wangqing)　英都篇已執業的成年心理諮詢師，歲數未明
 
 ## [Happy Sugar Life](https://watermelon0307.github.io/roles/?work=hsl) · 2 位
 
