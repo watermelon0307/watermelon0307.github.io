@@ -135,7 +135,7 @@
   }
 
   // ---------- 3D 香水 ----------
-  var V3D = 'persona-3d.js?v=20261209d';
+  var V3D = 'persona-3d.js?v=20261216a';
   function has3d() { return !!(window.PS3D && window.PS3D.ok); }
   function stageOpt() { var c = cur(); return { tag: true, sign: S.rc.tag.sign && c ? c.name : '' }; }
   function mount3d() {

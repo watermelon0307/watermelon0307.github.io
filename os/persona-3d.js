@@ -12,6 +12,8 @@
  * - 單指左右拖轉瓶子；data-orbit="full" 的容器還可以上下拖、雙指縮放；點瓶蓋可以拔開／蓋回
  * - 開不了 WebGL：PS3D.ok = false，persona.js 用 2D 的 SVG 瓶子 */
 import * as T from '../vendor/three/three.min.js';
+import { detectGPU } from './w3d-gpu.js';
+import { loadLight, lightTexture, perfumeFallback } from './w3d-light.js';
 
 const P = window.YWPersona, B = window.PSBottles;
 const S = 1 / 50, X = (x) => (x - 70) * S, Y = (y) => (120 - y) * S, L = (v) => v * S;
@@ -863,14 +865,26 @@ function pump() {
 }
 
 // ---------- 開始 ----------
-function init() {
+async function init() {
+  const gpu = await detectGPU();
+  if (!gpu.ok) return false;
+  let pixels = gpu.soft && await loadLight(new URL('./w3d-perfume.bin', import.meta.url));
+  if (gpu.soft && !pixels) pixels = await perfumeFallback();
   canvas = document.createElement('canvas'); canvas.className = 'ps-3d';
   try { R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'default', preserveDrawingBuffer: false }); } catch (e) { return false; }
   if (!R.getContext()) return false;
   R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.setClearColor(0x000000, 0);
   R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace;
   scene = new T.Scene();
-  const pm = new T.PMREMGenerator(R); scene.environment = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.9;
+  if (pixels) {
+    scene.environment = lightTexture(T, pixels);
+    R.initTexture(scene.environment);
+  } else {
+    const pm = new T.PMREMGenerator(R), room = new T.RoomEnvironment();
+    try { scene.environment = pm.fromScene(room, 0.04).texture; }
+    finally { pm.dispose(); room.dispose(); }
+  }
+  scene.environmentIntensity = 0.9;
   const key = new T.DirectionalLight(0xfff1e6, 1.6); key.position.set(-2, 4, 3); scene.add(key);
   const rim = new T.DirectionalLight(0xffd6e6, 1.2); rim.position.set(3, 1.5, -2.5); scene.add(rim);
   scene.add(new T.HemisphereLight(0xfff6f0, 0xe8c9d4, 0.5));
@@ -921,7 +935,7 @@ const PS3D = {
   thumbs(items, cb) { (items || []).forEach((it) => { if (THUMB.has(it.key)) cb(it.key, THUMB.get(it.key)); else Q.push(Object.assign({ cb }, it)); }); pump(); }
 };
 window.PS3D = PS3D;
-PS3D.ok = !!(P && B && B.DEF && init());
+PS3D.ok = !!(P && B && B.DEF && await init());
 if (PS3D.ok) { try { show(P.blank(), {}); } catch (e) { PS3D.ok = false; console.warn('[ps3d]', e); } }
 addEventListener('resize', () => { if (host) fit(); });
 document.dispatchEvent(new CustomEvent('ps3d-ready'));
