@@ -156,41 +156,54 @@
   }
 
   // ---------- 3. 想起相關的事 ----------
-  // BM25（和 index.html 原本的公式一樣）
-  function bm25(docs, query, k1, b) {
-    k1 = k1 || 1.2; b = b == null ? 0.75 : b;
-    var q = Array.from(new Set(terms(query))), out = {};
-    if (!q.length || !docs.length) return out;
-    var toks = docs.map(function (d) { return terms(d.text); });
-    var avg = toks.reduce(function (s, t) { return s + t.length; }, 0) / docs.length || 1, df = {};
-    toks.forEach(function (t) { var seen = {}; t.forEach(function (w) { if (!seen[w]) { seen[w] = 1; df[w] = (df[w] || 0) + 1; } }); });
-    var N = docs.length;
-    toks.forEach(function (t, i) {
-      var tf = {}; t.forEach(function (w) { tf[w] = (tf[w] || 0) + 1; });
-      var s = 0;
-      q.forEach(function (w) {
-        var f = tf[w]; if (!f) return;
-        var p = df[w] || 0, idf = Math.log(1 + (N - p + 0.5) / (p + 0.5)), wgt = w.length >= 2 ? 2 : 1;
-        s += wgt * idf * (f * (k1 + 1) / (f + k1 * (1 - b + b * t.length / avg)));
-      });
-      if (s > 0) out[docs[i].id] = s;
+  // 每輪只分詞一次。兩個查詢共用詞頻和正規化文字，不跨角色保留原文。
+  function queryParts(text) {
+    return { words: Array.from(new Set(terms(text))), phrases: phrases(text) };
+  }
+  function indexTerms(docs, query, focus) {
+    const wanted = new Set(query.words);
+    if (focus) for (const w of focus.words) wanted.add(w);
+    const df = Object.create(null);
+    let length = 0;
+    const normalize = query.phrases.length || focus?.phrases.length;
+    for (const doc of docs) {
+      const tokens = terms(doc.text);
+      length += doc.length = tokens.length;
+      doc.tf = Object.create(null);
+      for (const word of tokens) {
+        if (!wanted.has(word)) continue;
+        if (!doc.tf[word]) df[word] = (df[word] || 0) + 1;
+        doc.tf[word] = (doc.tf[word] || 0) + 1;
+      }
+      if (normalize) doc.normal = norm(doc.text);
+    }
+    return {docs, df, avg: length / docs.length || 1};
+  }
+  // BM25 保留原本文件長度與語料頻率，弱命中仍需片語或三個不同單字佐證。
+  function bm25(index, query) {
+    const {docs, df, avg} = index, N = docs.length, k1 = 1.2, b = 0.75;
+    const out = Object.create(null);
+    if (!query.words.length || !N) return out;
+    const weights = query.words.map(function (w) {
+      const p = df[w] || 0, idf = Math.log(1 + (N - p + 0.5) / (p + 0.5));
+      return [w, (w.length >= 2 ? 2 : 1) * idf];
     });
+    for (const doc of docs) {
+      let score = 0, multi = false, single = 0;
+      const den = k1 * (1 - b + b * doc.length / avg);
+      for (const [word, weight] of weights) {
+        const freq = doc.tf[word];
+        if (!freq) continue;
+        score += weight * (freq * (k1 + 1) / (freq + den));
+        if (word.length >= 2) multi = true;
+        else single++;
+      }
+      if (score > 0 && (multi || single >= 3 || query.phrases.some(p=>doc.normal.includes(p))))
+        out[doc.id] = score;
+    }
     return out;
   }
   function order(scores) { return Object.keys(scores).sort(function (a, b) { return scores[b] - scores[a] || (a < b ? -1 : 1); }); }
-  // 真的沾得上邊（12/12）：至少一個兩字以上的詞（或英文字、三四字片語）對得上，或三個以上不同的單字都對得上。
-  // 只靠「好」「天」這種一兩個單字碰到的，不算相關（以前最高分本身就很弱時，這種也會被排進來）
-  function strongHits(docs, query) {
-    var q = Array.from(new Set(terms(query))), ph = phrases(query), out = {};
-    docs.forEach(function (d) {
-      var t = {}, n = norm(d.text), multi = 0, single = 0;
-      terms(d.text).forEach(function (w) { t[w] = 1; });
-      q.forEach(function (w) { if (!t[w]) return; if (w.length >= 2) multi++; else single++; });
-      ph.forEach(function (p) { if (n.indexOf(p) >= 0) multi++; });
-      if (multi >= 1 || single >= 3) out[d.id] = 1;
-    });
-    return out;
-  }
   function docText(m) { return str(m.content) + ' ' + str(m.state) + (Array.isArray(m.keys) && m.keys.length ? ' ' + m.keys.join(' ') : ''); }
   // 多路關鍵字排名 → RRF 合併 → 0.6×相關 + 0.25×新近 + 0.15×重要，再乘上原本的加權（為什麼記得、已解決、情緒共鳴）
   // 只有至少一路命中的記憶才會被排進來（新近、重要只負責「命中的之間誰先」，不會把無關的拉進來）
@@ -201,37 +214,38 @@
     var now = num(opts.now, Date.now()), K = opts.k || 60;
     var docs = (mems || []).map(function (m) { return { id: m.id, text: docText(m) }; });
     var lists = [];
-    var lex = bm25(docs, query), maxLex = 0, id0, strong = strongHits(docs, query);
-    for (id0 in lex) if (!strong[id0]) delete lex[id0];
+    const main = queryParts(query);
+    const focus = opts.focus && str(opts.focus).trim() && str(opts.focus).trim() !== str(query).trim() ? queryParts(opts.focus) : null;
+    const index = indexTerms(docs, main, focus);
+    var lex = bm25(index, main), maxLex = 0, id0;
     for (id0 in lex) if (lex[id0] > maxLex) maxLex = lex[id0];
     // 只靠一兩個單字沾到邊的（不到最高分的兩成）不算命中：RRF 只看名次，不濾掉的話「小」這種字也會被當成很相關
     for (id0 in lex) if (lex[id0] < maxLex * 0.2) delete lex[id0];
     lists.push(order(lex));
     // 依目前話題：最後那一句（正在聊的）另外比一次；只對得上前面舊話題的，排在後面
-    var foc = opts.focus && str(opts.focus).trim() && str(opts.focus).trim() !== str(query).trim() ? bm25(docs, opts.focus) : null, maxF = 0;
+    var foc = focus ? bm25(index, focus) : null, maxF = 0;
     if (foc) {
-      var sf = strongHits(docs, opts.focus);
-      for (id0 in foc) if (!sf[id0] || !lex[id0]) delete foc[id0];
+      for (id0 in foc) if (!lex[id0]) delete foc[id0];
       for (id0 in foc) if (foc[id0] > maxF) maxF = foc[id0];
       if (maxF) lists.push(order(foc)); else foc = null;
     }
     // 第二路：三到四字片語完整出現（名字、專有名詞）
-    var ph = phrases(query);
+    var ph = main.phrases;
     if (ph.length) {
-      var ps = {};
-      docs.forEach(function (d) { var n = norm(d.text), c = 0; ph.forEach(function (p) { if (n.indexOf(p) >= 0) c += p.length; }); if (c) ps[d.id] = c; });
+      var ps = Object.create(null);
+      docs.forEach(function (d) { var n = d.normal, c = 0; ph.forEach(function (p) { if (n.indexOf(p) >= 0) c += p.length; }); if (c) ps[d.id] = c; });
       lists.push(order(ps));
     }
     // 第三路：「現在的狀態」和「為什麼記得」單獨比一次（狀態常常就是對方問的那件事的結果）
     if (!opts.lexicalOnly) {
       var sd = (mems || []).filter(function (m) { return m.state || m.why; }).map(function (m) { return { id: m.id, text: str(m.state) + ' ' + str(m.why) }; });
-      if (sd.length) { var sl = bm25(sd, query), ss = strongHits(sd, query); for (id0 in sl) if (!ss[id0]) delete sl[id0]; lists.push(order(sl)); }
+      if (sd.length) lists.push(order(bm25(indexTerms(sd, main), main)));
     }
-    var rrf = {};
+    var rrf = Object.create(null);
     lists.forEach(function (l) { l.forEach(function (id, i) { rrf[id] = (rrf[id] || 0) + 1 / (K + i + 1); }); });
     var ids = Object.keys(rrf);
     if (!ids.length) return [];
-    var maxR = Math.max.apply(null, ids.map(function (id) { return rrf[id]; })) || 1, byId = {};
+    var maxR = ids.reduce((max,id)=>Math.max(max,rrf[id]),0) || 1, byId = Object.create(null);
     (mems || []).forEach(function (m) { byId[m.id] = m; });
     var scored = ids.map(function (id) {
       var m = byId[id], age = Math.max(0, now - num(m.createdAt, now)) / DAY;

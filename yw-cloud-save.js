@@ -30,7 +30,7 @@
   // 工具的確認只在原裝置成立。舊備份不能恢復待執行參數、結果快取或提高權限。
   // 動態桌布、開場的自動降級取決於本機效能。保留使用者明確選的外觀設定。
   // 編譯比對、即時天氣是裝置快取。待補刪的論壇操作不能在別台或還原後重播。
-  const EXCL = /^(dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  const EXCL = /^(warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
     'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
@@ -171,6 +171,12 @@
     if (epoch !== sessionEpoch || W.ywLock?.writable?.() === false || W.YWIdn?.isCurrent?.() === false)
       throw mkErr('SAVE_AUTH');
   }
+  function retryDelay(r) {
+    const value = r.headers?.get?.('retry-after')?.trim();
+    if (!value || ![429,503].includes(r.status)) return 0;
+    const delay = /^\d+$/.test(value) ? Number(value)*1000 : Date.parse(value)-Date.now();
+    return Number.isFinite(delay) ? Math.min(86400000,Math.max(0,delay)) : 0;
+  }
   async function http(method, path, body, headers, read) {
     const epoch = sessionEpoch;
     const tok = await token();
@@ -207,6 +213,8 @@
       if (mine && ctl) mine.signal.removeEventListener('abort', stop);
       assertSession(epoch);
     }
+    if (r.status === 429 || r.status === 503)
+      throw Object.assign(mkErr('SAVE_HTTP', '', r.status), { retryAfter:retryDelay(r) });
     const msg = String((j && (j.message || j.error)) || r.statusText || ''), m = /^([A-Z][A-Z_]+):\s*(.*)$/.exec(msg);
     if (m) throw mkErr(m[1], m[2], r.status);
     if (/^\/storage\//.test(path)) {
@@ -598,11 +606,19 @@
   let busy = null, again = false, timer = 0, firstDirty = 0, dirty = false, retryMs = 0;
   // 取回雲端資料時整個畫面蓋著進度：pullCtl 讓使用者按「先不取回」時停得下來；按過之後這次開啟就不再自動取回
   let pullCtl = null, noAutoPull = false, slowT = 0;
+  let retryAt = 0, throttledUntil = 0;
+  function wake(reason, delay) {
+    const epoch = sessionEpoch, uid = S.uid, identity = scope();
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (epoch === sessionEpoch && S.uid === uid && identity === scope() && isOn()) run(reason);
+    }, Math.max(0, delay));
+  }
   function schedule(ms) {
     if (!isOn() || S.state === 'unavailable') return;
     const now = Date.now(); if (!firstDirty) firstDirty = now;
-    clearTimeout(timer);
-    timer = setTimeout(function () { run('auto'); }, now - firstDirty > 45000 ? 0 : ms);
+    if (retryAt > now) { wake('retry', retryAt - now); return; }
+    wake('auto', now - firstDirty > 45000 ? 0 : ms);
   }
   let edits = 0;
   function changed(ms) {
@@ -646,7 +662,7 @@
       assertSession(epoch);
       return work();
     }).then(() => {
-      if (epoch === sessionEpoch) retryMs = 0;
+      if (epoch === sessionEpoch) retryMs = retryAt = throttledUntil = 0;
     },error => {
       if (epoch === sessionEpoch) onErr(error);
     }).finally(() => {
@@ -661,6 +677,8 @@
   }
   function run(reason, opt) {
     if (busy) { again = true; return busy; }
+    const wait = (reason === 'manual' ? throttledUntil : retryAt) - Date.now();
+    if (wait > 0 && isOn()) { wake('retry', wait); return Promise.resolve(); }
     firstDirty = 0;
     return queue(() => doSync(reason, opt || {}));
   }
@@ -673,7 +691,18 @@
     const m = c === 'SAVE_CONFLICT' ? t('ch_conf') : c === 'SAVE_UNDO' ? t('e_undo') : c === 'SAVE_NET' ? t('e_net') : c === 'SAVE_TOO_BIG' ? t('e_big') : c === 'SAVE_FULL' ? t('e_full').replace('{mb}', String(e.mb || 700)) : c === 'SAVE_OLD' ? t('e_old') : (c === 'SAVE_MISSING' || c === 'SAVE_CORRUPT' || c === 'SAVE_GONE') ? t('e_bad') : t('e_gen');
     set('error', 0, m);
     try { console.warn('[雲端存檔]', c || '', e && e.message); } catch (x) { /* 略過 */ }
-    if (c === 'SAVE_NET' || c === 'SAVE_HTTP') { retryMs = Math.min(retryMs ? retryMs * 2 : 60000, 600000); clearTimeout(timer); timer = setTimeout(function () { run('retry'); }, retryMs); }
+    const transient = c === 'SAVE_NET' || (c === 'SAVE_HTTP' &&
+      [408,425,429,500,502,503,504,520,522,524].includes(e.status));
+    retryAt = throttledUntil = 0;
+    if (transient && isOn()) {
+      // Reconcile the latest revision first. Never replay an upload, commit
+      // or deletion directly when its original receipt may have been lost.
+      retryMs = Math.min(retryMs ? retryMs * 2 : 5000, 600000);
+      const now = Date.now();
+      if (e.retryAfter) throttledUntil = now + e.retryAfter;
+      retryAt = Math.max(throttledUntil, now + Math.round(retryMs * (0.8 + Math.random() * 0.2)));
+      wake('retry', retryAt - now);
+    } else retryMs = 0;
   }
 
   // Do not interpret a malformed list as deletion of an existing save.
@@ -1198,7 +1227,7 @@
   function invalidate() {
     sessionEpoch++;
     clearTimeout(timer);
-    firstDirty = retryMs = 0;
+    firstDirty = retryMs = retryAt = throttledUntil = 0;
     busy = null;
     again = false;
     S.pending = null;
@@ -1236,6 +1265,12 @@
     else if (isOn() && hiddenAt && Date.now() - hiddenAt > 60000) run('focus');
   });
   W.addEventListener('pagehide', flushAct);
+  W.addEventListener('online', function () {
+    if (!retryAt || !isOn() || busy) return;
+    const now = Date.now();
+    retryAt = Math.max(throttledUntil, Math.min(retryAt, now + 250 + Math.random() * 750));
+    wake('retry', retryAt - now);
+  });
   // 各 App 存在 localStorage 的東西沒有寫入通知：使用者有在用的時候，每半分鐘看一次有沒有變
   setInterval(function () {
     if (!isOn() || busy || document.visibilityState !== 'visible' || actAt <= lsAt) return;

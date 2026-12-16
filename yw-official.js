@@ -463,7 +463,7 @@
     var message = messages[result.problem] || '官方對話服務已連線，模型尚未就緒。';
     return result.status >= 400 ? message + '（HTTP ' + result.status + '）' : message;
   }
-  var quotaOwner = storedAuth(), quotaRequest = null;
+  var quotaOwner = storedAuth(), quotaRequest = null, verifiedAt = 0;
   function checkAccount() {
     var current = storedAuth();
     if (!sameSession(quotaOwner, current)) {
@@ -476,14 +476,21 @@
     }
     return quotaOwner;
   }
+  // A pass can end before the base membership. Refresh the effective plan
+  // instead of guessing its permissions from the old pass or tier name.
+  function validUntil(q, checked) {
+    var expires = q.via === 'pass' ? q.passUntil : q.tierUntil;
+    return Math.min(checked + 86400000, Number(q.reset ?? Infinity), Number(expires ?? Infinity));
+  }
   function membership() {
     if (!ownsPage()) return {};
     var owner = checkAccount();
+    if (state.quota && !(validUntil(state.quota, verifiedAt) > Date.now())) return {};
     if (state.quota) return { tier: state.quota.tier || '', ownApi: state.quota.limits.ownApi === true };
     if (owner.userId) {
       try {
         var saved = JSON.parse(localStorage.getItem('warmth.membership.v1'));
-        if (saved?.userId === owner.userId) return saved;
+        if (saved?.userId === owner.userId && Number.isFinite(saved.validUntil) && saved.validUntil > Date.now()) return saved;
       } catch { /* 離線紀錄無法讀取 */ }
     }
     return {};
@@ -492,17 +499,19 @@
   document.addEventListener('yowen:logout', checkAccount);
   function quota(force) {
     var owner = checkAccount();
-    if (!force && state.quota && Date.now() - state.quotaAt < 30000) return Promise.resolve(state.quota);
+    if (!force && state.quota && validUntil(state.quota, verifiedAt) > Date.now() && Date.now() - state.quotaAt < 30000) return Promise.resolve(state.quota);
     if (quotaRequest) return quotaRequest;
     var request = quotaRequest = api('/quota').then(function (q) {
       if (!q || !Number.isFinite(q.limits?.chat) || !q.used || typeof q.used !== 'object' || Array.isArray(q.used)) throw new Error('官方服務傳回的額度不完整。');
       if (owner !== checkAccount()) throw new Error('帳號已變更，請重新查詢額度。');
+      var now = Date.now(), until = validUntil(q, now);
+      if (!(until > now)) throw new Error('額度週期已變更，請重新整理。');
       state.quota = q;
-      state.quotaAt = Date.now();
+      verifiedAt = state.quotaAt = now;
       if (owner.userId) {
         try {
           localStorage.setItem('warmth.membership.v1', JSON.stringify({
-            userId: owner.userId, tier: String(q.tier || ''), ownApi: q.limits.ownApi === true
+            userId: owner.userId, tier: String(q.tier || ''), ownApi: q.limits.ownApi === true, validUntil: until
           }));
         } catch { /* 本次仍可使用已確認的額度 */ }
       }

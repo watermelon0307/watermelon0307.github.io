@@ -132,3 +132,17 @@ assert.equal(recordHits(Array(201).fill(history[0]),[],'turn-2').length,200)
   }
 }
 console.log('跨書遞迴隔離、對話範圍、異常章節、語義門檻與排除規則通過')
+
+// Exact Latin names without changing legacy substring rules.
+{
+  const exact=entry('exact','Ann,X-2',{whole:true})
+  const loose=entry('loose','Ann')
+  assert.deepEqual(ids(run([exact,loose],'Anna 看過 X-20')),['loose'])
+  assert.deepEqual(ids(run([exact],'來找Ａｎｎ了')),['exact'])
+  assert.deepEqual(ids(run([exact],'X-2。')),['exact'])
+  assert.deepEqual(ids(run([{...exact,sensitive:true}],'ann')),[])
+  assert.deepEqual(ids(run([{...exact,exclude:'VIP'}],'Ann 遇到 VIPER')),['exact'])
+  assert.deepEqual(ids(run([{...exact,secondary:'VIP'}],'Ann 遇到 VIPER')),[])
+  assert.deepEqual(ids(run([{...exact,chapter:2}],'Ann',{chapter:1})),[])
+  console.log('✓ 世界書完整匹配、舊版相容、別名、全形、排除詞與章節限制')
+}

@@ -72,7 +72,16 @@ try {
       const successive={writes:writes-retry.writes,exports:exports-retry.exports};
       main.setSetting('restore-verification',{step:2});
       await main.raw.flush();
-      return {clean,shared,rejected,dirty,recovered,...retry,successive};
+      // A forced save (e.g. pagehide / export) can arrive after the snapshot
+      // and before the deferred IndexedDB write opens its transaction.
+      db.setSetting('large','測'.repeat(400000));
+      const old=raw.flush(true);
+      const staged=typeof raw.submitSnapshot==='function';
+      db.setSetting('large','latest');
+      const count=writes,forced=raw.flush();
+      const drained=writes-count;
+      await Promise.all([old,forced]);
+      return {clean,shared,rejected,dirty,recovered,...retry,successive,staged,drained};
     } finally { proto.put=put; raw.db.export=dump; raw.close(); }
   },probePath);
   console.log('SQLite flush',JSON.stringify(saves));
@@ -83,6 +92,8 @@ try {
   assert.equal(saves.writes,3);
   assert.equal(saves.exports,3);
   assert.deepEqual(saves.successive,{writes:2,exports:2});
+  assert.ok(saves.staged);
+  assert.equal(saves.drained,2);
   await page.evaluate(async () => {
     const local = window.__yuwenLocal;
     await local.put('/uploads/original', Uint8Array.of(17));
@@ -95,9 +106,9 @@ try {
   assert.deepEqual(await page.evaluate(async path=>{
     const db=new YWVecMemApp.db.constructor(path);
     try {
-      return ['restore-verification','in-flight'].map(key=>db.getSetting(key,{}).step);
+      return ['restore-verification','in-flight'].map(key=>db.getSetting(key,{}).step).concat(db.getSetting('large'));
     } finally { await db.raw.flush(); db.raw.close(); }
-  },probePath),[2,2]);
+  },probePath),[2,2,'latest']);
 
   async function restore(mode) {
     return page.evaluate(async mode => {

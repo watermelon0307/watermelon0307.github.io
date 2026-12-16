@@ -274,7 +274,7 @@
         AND (m.turn_id IS NULL OR m.variant=t.active_variant)`,keys(msgIds))) : null;
       const memories=memIds.length ? owners(app.db.all(`SELECT id,character_id,kind FROM memories
         WHERE id IN (SELECT value FROM json_each(?)) AND retracted_at IS NULL AND superseded_by IS NULL
-        AND (state IS NULL OR state!='待你同意')`,keys(memIds))) : null;
+        AND (state IS NULL OR state!='待你同意')${app.db.memorySourceFilter||''}`,keys(memIds))) : null;
       return rows.filter(row=>{
         if (!chars.has(String(row.cid))) return true;
         if (row.type==='mem') {
@@ -383,11 +383,11 @@
   function isDream(k) { return str(k).trim().toLowerCase() === 'dream'; }
   function activeMems(cid) {
     if (APP) {
-      return Promise.resolve(qa("SELECT id, kind, content, state, importance, pinned, created_at FROM memories WHERE character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')", cid)
+      return Promise.resolve(qa("SELECT id, kind, content, state, importance, pinned, created_at FROM memories WHERE character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')" + (APP.db.memorySourceFilter||''), cid)
         .filter(function (m) { return !isDream(m.kind); })
         .map(function (m) { return { id: String(m.id), kind: m.kind, content: m.content, state: m.state, importance: Number(m.importance) || 3, at: Number(m.created_at) || 0 }; }));
     }
-    return api('/api/characters/' + encodeURIComponent(cid) + '/memories').then(function (j) {
+    return api('/api/characters/' + encodeURIComponent(cid) + '/memories?view=recall').then(function (j) {
       return ((j && j.memories) || []).filter(function (m) { return m && !m.retracted && !isDream(m.kind) && m.state !== '待你同意'; })
         .map(function (m) { return { id: String(m.id), kind: m.kind, content: m.content, state: m.state, importance: Number(m.importance) || 3, at: Number(m.createdAt) || 0 }; });
     }).catch(function () { return []; });
@@ -900,7 +900,7 @@
         row = q1("SELECT sender, content, kind, meta FROM messages WHERE id = ? AND conversation_id = ? AND deleted_at IS NULL AND (turn_id IS NULL OR variant = (SELECT active_variant FROM turns WHERE turns.id = messages.turn_id))", r.id, r.conv);
         if (row && (row.sender !== r.sender || convOwners(r.conv).indexOf(cid) < 0 || msgText(row) !== r.text)) row = null;
       } else {
-        row = q1("SELECT kind, content, state FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')", r.id, cid);
+        row = q1("SELECT kind, content, state FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')" + (APP.db.memorySourceFilter||''), r.id, cid);
         if (row && (isDream(row.kind) || memText(row) !== r.text)) row = null;
       }
       if (!row) gone.push(r.k);
@@ -963,13 +963,19 @@
   }
   function cut(s, n) { var a = Array.from(str(s)); return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); }
   // 訊息前後那一句（你問的、TA 回的），讓舊對話讀得懂
-  function neighbor(h, cid, seal) {
+  function neighbor(h, cid, seal, before) {
     if (!APP || h.type !== 'msg' || !h.conv) return null;
-    var live = " AND deleted_at IS NULL AND kind IN ('text','voice','action') AND (turn_id IS NULL OR variant = (SELECT active_variant FROM turns WHERE turns.id = messages.turn_id))";
-    var r = h.sender === 'user'
-      ? q1('SELECT id, sender, kind, content, meta FROM messages WHERE conversation_id = ? AND created_at > ? AND sender = ?' + live + ' ORDER BY created_at LIMIT 1', h.conv, h.at, cid)
-      : q1("SELECT id, sender, kind, content, meta FROM messages WHERE conversation_id = ? AND created_at < ? AND created_at > ? AND sender = 'user'" + live + ' ORDER BY created_at DESC LIMIT 1', h.conv, h.at, seal || 0);
-    var t = r ? msgText(r) : null;
+    // A nearby line must be the other half of this exchange. Do not scan
+    // past a new question, the prompt window or a branch boundary.
+    const forward=h.sender==='user';
+    const r=q1(`SELECT id, sender, kind, content, meta FROM messages
+      WHERE conversation_id = ? AND created_at > ? AND created_at < ?
+      AND deleted_at IS NULL AND kind IN ('text','voice','action')
+      AND (turn_id IS NULL OR variant = (SELECT active_variant FROM turns WHERE turns.id = messages.turn_id))
+      ORDER BY created_at ${forward?'ASC':'DESC'}, rowid ${forward?'ASC':'DESC'} LIMIT 1`,
+      h.conv, forward?h.at:seal||0, forward?before||Number.MAX_SAFE_INTEGER:h.at);
+    if (!r || r.sender!==(forward?cid:'user')) return null;
+    const t=msgText(r);
     return t ? { id: String(r.id), sender: r.sender, text: t } : null;
   }
   var GRP = Object.create(null);
@@ -979,11 +985,12 @@
     return GRP[id];
   }
   // used：已經寫進去的訊息 id（一問一答兩句都被找到時，只寫一行）
-  function line(h, cid, used, seal) {
+  function line(h, cid, used, seal, before) {
     if (h.type === 'mem') return '- ' + when(h.at) + ' 記得：' + cut(h.text, 110);
     if (used && used[h.id]) return '';
     var who = function (s) { return s === 'user' ? '對方說' : '你說'; };
-    var nb = neighbor(h, cid, seal), a = who(h.sender) + '「' + cut(h.text, 70) + '」';
+    var nb = neighbor(h, cid, seal, before), a = who(h.sender) + '「' + cut(h.text, 70) + '」';
+    if (nb && used?.[nb.id]) nb=null;
     if (nb) a = h.sender === 'user' ? a + '，你回「' + cut(nb.text, 50) + '」' : '對方說「' + cut(nb.text, 50) + '」，' + a;
     if (used) { used[h.id] = 1; if (nb) used[nb.id] = 1; }
     return '- ' + when(h.at) + (grpConv(h.conv) ? ' 在群聊裡聊過：' : ' 聊過：') + a;
@@ -1029,19 +1036,33 @@
           var nd = normDup(h.text).slice(0, 24);
           return !(nd && seenTxt.indexOf(nd) >= 0);
         });
-        var lines = [], used = 0, BUD = opt.chars || 460, done = {};
-        for (var j = 0; j < hits.length && lines.length < 3; j++) {
-          var l = line(hits[j], cid, done,seal);
-          if (!l || used + l.length > BUD) continue;
-          done[hits[j].id] = 1; lines.push(l); used += l.length;
+        const evidence=[], budget=opt.chars||460;
+        let used=0, done=Object.create(null);
+        for (const h of hits) {
+          if (evidence.length>=3) break;
+          const trial=Object.assign(Object.create(null),done);
+          const value=line(h,cid,trial,seal,oldest);
+          if (!value || used + value.length > budget) continue;
+          done=trial; done[h.id]=1;
+          evidence.push({line:value,id:h.id,type:h.type});
+          used+=value.length;
         }
         if (APP!==app || revision(cid)!==rev || !allowed(cid) || HOLD[cid] || expired) return '';
         done[last.id] = 1;
-        const snapshot = LAST[cid] = { at: now(), query: msgText(last), lines: lines.slice(), sources: Object.keys(done) };
-        opt.onReady?.(() => APP===app && snapshot===LAST[cid] && revision(cid)===rev &&
-          allowed(cid) && !HOLD[cid] && !expired && (Number(conv.settings?.sealAt)||0)===seal);
-        if (!lines.length) return '';
-        return '\n\n【隱約想起的舊事】下面是從很久以前的對話和記憶裡，跟現在聊的事意思相近的片段（不一定用得上）。適合時自然地帶到就好：不要逐條覆述、不要說你在翻紀錄，記不清的不要硬說。\n' + lines.join('\n');
+        const snapshot = LAST[cid] = {at:now(),query:msgText(last),lines:evidence.map(x=>x.line),sources:Object.keys(done)};
+        const valid=()=>APP===app && snapshot===LAST[cid] && revision(cid)===rev &&
+          allowed(cid) && !HOLD[cid] && !expired && (Number(conv.settings?.sealAt)||0)===seal;
+        // Use the actual keyword picks from this turn, including pinned entries
+        // and flashbacks. The UI and model see the very same selected evidence.
+        const select=ids=>{
+          const picked=valid()?evidence.filter(x=>x.type!=='mem'||!ids?.has(x.id)):[];
+          const lines=picked.map(x=>x.line);
+          snapshot.lines=lines;
+          return {evidence:picked,text:lines.length?
+            '\n\n【隱約想起的舊事】舊對話只代表當時說過的內容。以對方最新的更正為準，不把推測當成事實。只在相關時自然提起，無法確認時先詢問。\n'+lines.join('\n'):''};
+        };
+        opt.onReady?.(valid,select);
+        return select().text;
       });
       return Promise.race([work, new Promise(function (ok) {
         timer = setTimeout(function () { expired = true; controller?.abort(); ok(''); }, opt.timeout || 2800);

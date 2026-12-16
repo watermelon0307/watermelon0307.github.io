@@ -981,7 +981,10 @@ async function run(BR) {
   await fr.evaluate(() => document.getElementById('mvec').scrollIntoView({ block: 'start' }));
   await fr.waitForFunction(() => !/計算中/.test(document.getElementById('mv-count').textContent), null, { timeout: 15000 });
   const before = await fr.innerText('#mv-count');
-  const memN = ((await api(p, '/api/characters/' + cid + '/memories')).body.memories || []).filter((m) => !m.retracted && m.kind !== 'dream' && m.state !== '待你同意').length;
+  const originalMems = ((await api(p, '/api/characters/' + cid + '/memories')).body.memories || []).filter((m) => !m.retracted && m.kind !== 'dream' && m.state !== '待你同意');
+  const memN = originalMems.length;
+  const linked = originalMems.filter(m=>m.sourceMessageId==='m_vt_cat1');
+  ok(linked.length===1 && linked[0].kind==='milestone', '初遇紀念卡連到首句原文');
   ok(new RegExp('記憶 ' + memN + '、').test(before) && /還有 73 則舊訊息沒建索引/.test(before), '一打開就把記憶條目（' + memN + ' 條）收進索引；73 則舊對話還沒建、有提示', before);
   await fr.evaluate(() => { const v = document.getElementById('mview'); if (v) v.scrollTop = Math.max(0, v.scrollTop - 120); });
   await shot(p, 'vec-panel-before');
@@ -1090,12 +1093,19 @@ async function run(BR) {
   ok(!await p.evaluate(cid=>YWVecMem.lastNote(cid),cid), '刪除來源後清除上一輪的引用預覽');
   const afterDel = await p.evaluate((cid) => window.YWVecMem.search(cid, '你的喵星人還好嗎', { limit: 6 }), cid);
   ok(!afterDel.some((h) => h.id === 'm_vt_cat1'), '刪掉那則訊息：索引跟著刪，搜不到了', afterDel.map((h) => h.id));
+  const listMcp=()=>p.evaluate(cid=>WMCP.MEM.run('memory.list',{},cid),cid);
+  const stillSaved=(await api(p,'/api/characters/'+cid+'/memories')).body.memories;
+  ok(stillSaved.some(x=>x.id===linked[0]?.id), '使用者仍可在記憶館管理原紀念卡');
+  const eligible=await listMcp();
+  ok(!/麻糬/.test(eligible.text) && /期末考/.test(eligible.text), 'MCP 排除已刪除來源，保留獨立記憶',eligible.text);
+  const beforeHard=await p.evaluate(cid=>YWVecMem.count(cid),cid);
+  ok(beforeHard.mem===memN-linked.length, '原文刪除後，衍生紀念卡已從索引移除',beforeHard);
   await api(p, '/api/memories/' + mem.body.id + '?hard=1', { method: 'DELETE' });
   await sleep(300);
   const cnt3 = await p.evaluate((cid) => window.YWVecMem.count(cid), cid);
-  ok(cnt3.mem === memN - 1, '刪掉記憶：索引裡的那一條也刪了', cnt3);
+  ok(cnt3.mem === beforeHard.mem - 1 && cnt3.mem === 0, '刪掉記憶：索引裡的那一條也刪了', cnt3);
   const idbN = await p.evaluate((cid) => new Promise((ok2) => { const r = indexedDB.open('warmth-vecmem'); r.onsuccess = () => { const q = r.result.transaction('v').objectStore('v').index('cid').getAll(cid); q.onsuccess = () => ok2(q.result.map((x) => x.id)); }; }), cid);
-  ok(!idbN.includes('m_vt_cat1') && !idbN.includes(mem.body.id), '存在 IndexedDB 裡的也真的刪了（不只是畫面上）');
+  ok(!idbN.includes('m_vt_cat1') && !idbN.includes(mem.body.id) && !linked.some(m=>idbN.includes(m.id)), '存在 IndexedDB 裡的也真的刪了（不只是畫面上）');
 
   console.log('\n換成你的 AI 的 /embeddings 能用');
   LLM.embMode = 'ok';
@@ -1107,7 +1117,10 @@ async function run(BR) {
   await fr.waitForFunction(() => /有你的 AI 的向量/.test(document.getElementById('mv-count').textContent), null, { timeout: 30000 });
   await shot(p, 'vec-api-rebuilt');
   const apiHits = await p.evaluate((cid) => window.YWVecMem.search(cid, '貓咪生病要不要去看獸醫', { limit: 5 }), cid);
-  ok(apiHits.length && apiHits[0].via === 'api' && /麻糬|獸醫/.test(apiHits[0].text), '搜尋走「你的 AI」的向量，也找得到', apiHits.slice(0, 2));
+  ok(apiHits[0]?.via==='api' && apiHits.some(h=>h.id==='m_vt_cat2' && h.via==='api' && /獸醫/.test(h.text)), '向量搜尋可找到保留的獸醫回覆', apiHits);
+  ok(!apiHits.some(h=>/麻糬/.test(h.text)), '向量重建後也不會讀出已刪除來源的紀念卡');
+  const exact = await p.evaluate(cid=>YWVecMem.search(cid,'要不要先帶牠去給獸醫看看？我陪你一起想辦法',{limit:5}),cid);
+  ok(exact[0]?.id==='m_vt_cat2' && exact[0].via==='api', '精確搜尋的第一條就是保留的原文',exact);
   await p.evaluate(() => window.YWVecMem.setCfg({ mode: 'local' }));
   const locHits = await p.evaluate((cid) => window.YWVecMem.search(cid, '貓咪生病要不要去看獸醫', { limit: 5 }), cid);
   ok(locHits.length && locHits.every((h) => h.via === 'local'), '選「只用本機」：不連你的 AI，照樣找得到', locHits.slice(0, 2));

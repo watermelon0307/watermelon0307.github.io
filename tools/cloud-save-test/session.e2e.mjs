@@ -58,7 +58,14 @@ const fixture=async(db,text='base')=>{
     const scopes=()=>db.meta?[{...db.meta,manifest:undefined}]:[];
     if(path.startsWith('/rest/v1/rpc/')){
       const params=req.postDataJSON();
-      if(name==='warmth_save_list')return send(db.badList||scopes());
+      if(name==='warmth_save_list'){
+        db.lists=(db.lists||0)+1;
+        if(db.limited){
+          db.limited=false;
+          return r.fulfill({status:429,headers:{'Retry-After':'6'},body:'{}'});
+        }
+        return send(db.badList||scopes());
+      }
       if(name==='warmth_save_get')return send(db.meta);
       if(name==='warmth_save_history_list')return send(scopes());
       if(name.endsWith('_version')){
@@ -318,6 +325,27 @@ try {
       assert.equal(await peek(a.p),'base');
     });
   }
+  await run('rate limit survives edits, manual retry and reconnect; lost receipt is reconciled',async()=>{
+    const db=cloud(),a=await fixture(db);
+    await sync(a.p);
+    const initial=db.lists;
+    await setData(a.p,'second');
+    const limitedAt=Date.now();
+    db.limited=true;
+    assert.equal((await sync(a.p)).state,'error');
+    await setData(a.p,'third');
+    await a.p.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await sync(a.p);
+    assert.equal(db.lists,initial+1,'no early retry');
+    db.loseReceipt=true;
+    await a.p.waitForEvent('requestfailed',{predicate:r=>r.url().endsWith('/warmth_save_commit_version'),timeout:10000});
+    assert.ok(Date.now()-limitedAt>=6000,'Retry-After is a lower bound');
+    await a.p.waitForFunction(()=>YWCloud.status().state==='error' && YWCloud.status().cloud?.rev===1);
+    await a.p.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await a.p.waitForFunction(()=>YWCloud.status().cloud?.rev===2 && YWCloud.status().state==='idle',null,{timeout:4000});
+    assert.deepEqual([db.meta.rev,db.commits],[2,2]);
+    assert.equal(await peek(a.p),'third');
+  });
   await run('guard failure never sends an unchecked deletion',async()=>{
     const db=cloud(),a=await fixture(db);
     await sync(a.p);

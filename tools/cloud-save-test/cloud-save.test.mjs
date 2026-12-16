@@ -49,6 +49,7 @@ const P = (s) => JSON.parse(s);
 // 這台：填過金鑰的設定＋一般設定＋共用的登入狀態
 const SECRETS = ['sk-mcp-AAA', 'AIzaFAKEocrKEY', 'music-secret-0123456789', 'ncm-pass-XYZ', 'sk-mcp-BBB', 'sing-pass-0123456789'];
 const mine = {
+  'warmth.membership.v1': J({userId:'one',ownApi:true}),
   'warmth.connect.servers': J([{ id: 'a', name: 'A', url: 'https://a.example/mcp', auth: 'sk-mcp-AAA', on: true }, { id: 'b', name: 'B', url: 'https://b.example/mcp', on: false }, null]),
   'warmth.ocr': J({ v: 2, when: 'tap', mode: 'key', key: 'AIzaFAKEocrKEY', engine: 'vision', model: '', local: true, server: '' }),
   'warmth.ncm.cloud': J({ base: 'https://music.example', token: 'music-secret-0123456789' }),
@@ -65,6 +66,7 @@ const mine = {
   assert.equal(out['warmth.theme'], 'star-glass', '一般設定照樣上傳');
   assert.ok(!('warmth.ncm.auth' in out), '網易雲登入通行證整個不上傳');
   assert.ok(!('yowen_supabase_auth_v1' in out), '登入狀態本來就不上傳（共用的 key）');
+  assert.equal(out['warmth.membership.v1'],undefined);
   assert.deepEqual(P(out['warmth.connect.servers']), [{ id: 'a', name: 'A', url: 'https://a.example/mcp', on: true }, { id: 'b', name: 'B', url: 'https://b.example/mcp', on: false }, null], 'MCP Server 清單照樣同步，只拿掉 auth');
   assert.deepEqual(P(out['warmth.ocr']), { v: 2, when: 'tap', mode: 'key', engine: 'vision', model: '', local: true, server: '' }, '讀字設定照樣同步，只拿掉 key');
   assert.deepEqual(P(out['warmth.ncm.cloud']), { base: 'https://music.example' }, '雲端播放器網址照樣同步，只拿掉 token');

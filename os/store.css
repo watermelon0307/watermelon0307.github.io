@@ -545,7 +545,7 @@ a.st-btn { color: inherit; text-decoration: none; }
 
 /* ---------- 明細、上限 ---------- */
 /* bridge.js 在 390px 以下及矮視窗等比縮放，按實際可點範圍補足最小尺寸。 */
-.st-tx-sheet { --tx-target:max(44px,calc(44.25px / var(--wos-s, 1))); display:flex; flex-direction:column; }
+.st-tx-sheet { --tx-target:max(45px,calc(45.5px / var(--wos-s, 1))); display:flex; flex-direction:column; }
 .st-tx-sheet > :not(#sttxl) { flex-shrink:0; }
 .st-tx-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .st-tx-actions .st-btn { min-width:0; min-height:var(--tx-target); white-space:normal; border-radius:999px; }

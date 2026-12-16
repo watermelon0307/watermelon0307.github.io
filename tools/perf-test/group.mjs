@@ -14,7 +14,7 @@ export async function verifyGroup({p,ch,api,page,errs}) {
           ids[i],name,'角色專屬標記_'+i,now,now,source);
       }
       const settings={speakMode:'mention',muted:[ids[5]],sharedMemory:true,
-        groupMemory:[{text:'共同的綠色書籤'},{text:'私人的藍色書籤',private:true}]};
+        groupMemory:[{text:'共同的綠色書籤'},{id:'summary',kind:'shared',text:'窗邊的風鈴',src:'ai',pending:true,at:now},{text:'私人的藍色書籤',private:true}]};
       db.run("INSERT INTO conversations(id,type,title,members,settings,last_message_at,created_at) VALUES('perf_group','group','風向研究會',?,?,?,?)",
         JSON.stringify(ids),JSON.stringify(settings),now,now);
     });
@@ -54,6 +54,7 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   if(process.env.GROUP_BASELINE)return;
   assert.deepEqual(result.map(m=>[m.sender,m.content]),[[ids[0],'相同回答'],[ids[0],'第一輪結束']]);
   assert.ok(metrics.shared&&!metrics.private&&!metrics.exposed);
+  assert.doesNotMatch(prompt,/窗邊的風鈴/);
   assert.equal((await send('@樺 單獨回答','one')).id,first.id);
   assert.equal(await count(),1);
   const idle=async()=>p.waitForFunction(async()=>{
@@ -70,6 +71,10 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   const room=await page(p,'Group.html');
   await room.waitForSelector('#gdraft');
   await room.click('.g-title[data-g=info]');
+  await room.click('[data-g=mem]');
+  await room.click('#gsheet [data-sx="accept-memory"][data-id=summary]');
+  await room.waitForFunction(()=>GR.S.conv.settings.groupMemory.some(m=>m.id==='summary'&&m.confirmed&&!m.pending));
+  await room.click('#gsheet .g-shead button[data-sx=close]');
   await room.click('[data-g=i-ai]');
   await room.click('[data-sx=order][data-v=parallel]');
   await room.click('[data-sx=limit][data-v="2"]');
@@ -80,6 +85,7 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   const q=await send('@所有人 依照圖例','five',{quoteId:result[0].id});
   await stream(3);
   assert.equal(await count(),3);
+  assert.match(await requestText(1),/窗邊的風鈴/);
   assert.match(await requestText(1),/引用 樺「相同回答」/);
   await room.waitForSelector('.g-stop:visible');
   await room.locator('#gdraft').fill('我的草稿，保留輸入位置');
@@ -160,5 +166,12 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   await idle();
   assert.ok(!(await all()).some(m=>m.content==='撤回後不要寫入'));
   console.log('✓ 生成期間修改權限與刪除原訊息，過時結果無法寫回');
+  await send('@樺 這次停用群組記憶','disabled');
+  await stream(16);
+  await settings({sharedMemory:false});
+  await emit(15,'【樺】記憶已停用的舊回覆');
+  await idle();
+  assert.ok(!(await all()).some(m=>m.content==='記憶已停用的舊回覆'));
+  console.log('✓ 群組記憶停用後舊請求無法寫回');
   assert.deepEqual(errs,[]);
 }

@@ -8,7 +8,7 @@ const colors=['#8ca9de','#c5b9e8','#a9cabb','#e9d5b9','#e6b9c3']
 const categories='世界觀 人物 地理 人際關係 歷史 事件 道具 能力 世界線 秘密 語言習慣 防OOC 環境 組織 系統規則 劇情'.split(' ')
 const types=['原創世界','動漫世界','平行世界','劇情世界']
 const tabs=['基本設定','觸發規則','注入配置','進階設定','測試']
-const entry=(title='新詞條',keys='',content='')=>({id:uid(),title,keys,content,category:categories[0],enabled:true,constant:false,semantic:false,threshold:65,scan:4,prob:100,priority:50,order:0,position:1,depth:3,limit:2048,sticky:0,cooldown:0})
+const entry=(title='新詞條',keys='',content='')=>({id:uid(),title,keys,content,category:categories[0],enabled:true,constant:false,whole:false,semantic:false,threshold:65,scan:4,prob:100,priority:50,order:0,position:1,depth:3,limit:2048,sticky:0,cooldown:0})
 const book=title=>({id:uid(),title,type:types[0],enabled:false,entries:[]})
 const templates = [
   ['新霓市・六區誌','原創世界',[
@@ -103,7 +103,7 @@ function editor(){
   if(e.deleted)return esc(e.title)+'　'+btn('restore','復原詞條')
   const fields=[
     field('title','詞條名稱')+field('category','分類',categories)+field('keys',e.regex?'正則表達式':'主要觸發詞（逗號分隔）')+field('content','注入內容','area')+field('constant','常駐載入','check')+field('tags','標籤')+field('note','管理備註（不注入）'),
-    field('keys','主要觸發詞或單一正則')+field('regex','使用正則表達式','check')+field('sensitive','區分大小寫','check')+field('semantic','本機語義觸發','check')+field('threshold','相似度門檻 %（35–100）',100)+'<p class="fine">只比對主要觸發詞的近義概念。正則、區分大小寫或未開啟本機語義時，只依原規則。預設門檻為 65%。</p>'+field('secondary','次級詞')+field('logic','次級邏輯',['AND ANY','AND ALL','NOT ANY','NOT ALL'])+field('exclude','排除詞')+field('source','掃描來源',['全部','使用者','AI'])+field('scan','最近訊息數',40)+field('prob','觸發機率 %',100),
+    field('keys','主要觸發詞或單一正則')+field('regex','使用正則表達式','check')+field('sensitive','區分大小寫','check')+field('whole','英文與數字須完整匹配（含全形）','check')+field('semantic','本機語義觸發','check')+field('threshold','相似度門檻 %（35–100）',100)+'<p class="fine">只比對主要觸發詞的近義概念。開啟完整匹配後，Ann 不會命中 Anna。正則、完整匹配和區分大小寫會停用語義觸發。預設門檻為 65%。</p>'+field('secondary','次級詞')+field('logic','次級邏輯',['AND ANY','AND ALL','NOT ANY','NOT ALL'])+field('exclude','排除詞')+field('source','掃描來源',['全部','使用者','AI'])+field('scan','最近訊息數',40)+field('prob','觸發機率 %',100),
     `<label>插入位置<select data-field="position">${positions.map((x,i)=>opt(i,x,e.position)).join('')}</select></label>`+field('depth','指定深度（往前幾則）',40)+field('priority','優先級',999)+field('order','同位置排序',999)+field('limit','詞條上限 · T',8192)+'<p class="fine">按優先級分配預算，超限整條略過。只作為對話背景資料。</p>',
     field('character','限定角色','char')+field('line','限定世界線')+field('chapter','最低章節',9999)+field('weather','限定天氣')+field('after','時間不早於','time')+field('place','限定所在地')+field('conditional','符合狀態即可觸發（免主詞）','check')+field('sticky','持續輪數（含首輪）',100)+field('cooldown','冷卻輪數',100)+field('group','互斥組')+field('recursive','內容可再觸發其他詞條','check')+field('noIncoming','拒絕遞迴觸發','check')+`<small>ID · ${esc(e.id)}</small>`
   ]
@@ -205,7 +205,7 @@ function draft(src,name){
     if(native){
       for(const key of ['secondary','exclude','logic','source','group','note','tags','character','line','weather','after','place'])item[key]=String(r[key]??'')
       for(const key of ['chapter','priority','order','position','depth','limit','scan','prob','sticky','cooldown','threshold'])if(Number.isFinite(r[key]))item[key]=r[key]
-      for(const key of ['conditional','sensitive','recursive','noIncoming','deleted','regex','semantic'])item[key]=r[key]===true
+      for(const key of ['conditional','sensitive','whole','recursive','noIncoming','deleted','regex','semantic'])item[key]=r[key]===true
       if(categories.includes(r.category))item.category=r.category
     }
     item.imported=true

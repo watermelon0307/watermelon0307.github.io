@@ -113,8 +113,9 @@
   function addHistory(text) {
     var g = S.conv; if (!g) return Promise.resolve();
     var gm = (st(g).groupMemory || []).slice();
+    if (gm.length >= 200) return Promise.resolve();
     gm.push({ id: 'gm' + Date.now().toString(36), kind: 'history', text: text, at: Date.now(), src: 'system' });
-    return saveSettings({ groupMemory: gm.slice(-200) }).catch(function () {});
+    return saveSettings({ groupMemory: gm }).catch(function () {});
   }
   function groupEvent(note, system, target, operationId, scheduledAt) {
     var g = target || S.conv; if (!g) return Promise.reject(new Error('沒有群組'));
@@ -759,8 +760,11 @@
     }
     if (k === 'mem') {
       var gm = (st(S.conv).groupMemory || []).slice();
+      if (gm.length >= 200) { toast('群組記憶已滿，請先整理記憶'); return; }
+      if (m.meta?.noMem || m.meta?.visit || m.meta?.recalled || m.deletedAt) { toast('這則訊息不納入記憶'); return; }
+      if (gm.some(x=>x.mid===m.id)) { toast('這則訊息已記進群組記憶'); return; }
       gm.push({ id: 'gm' + Date.now().toString(36), kind: 'shared', text: (m.sender === 'user' ? '群主' : realName(m.sender)) + '：' + txt.slice(0, 140), at: Date.now(), src: 'message', mid: m.id });
-      closeSheet(); saveSettings({ groupMemory: gm.slice(-200) }).then(function () { toast('記進群組記憶了，群裡每個人之後都會記得'); }, function (e) { toast(e.message); });
+      closeSheet(); saveSettings({ groupMemory: gm }).then(function () { toast('記進群組記憶了，群裡每個人之後都會記得'); }, function (e) { toast(e.message); });
       return;
     }
     if (k === 'rel') { closeSheet(true); openSearch(keyPhrase(txt)); return; }

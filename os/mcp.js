@@ -1082,7 +1082,7 @@
     return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(m.content || '').replace(/\s+/g, ' ').slice(0, 120) + (m.state ? '（現在：' + String(m.state).slice(0, 40) + '）' : '');
   }
   function memList(cid,signal) {
-    return api('/api/characters/' + encodeURIComponent(cid) + '/memories',{signal}).then(function (j) {
+    return api('/api/characters/' + encodeURIComponent(cid) + '/memories?view=recall',{signal}).then(function (j) {
       if (signal?.aborted) throw cancelled();
       return ((j && j.memories) || []).filter(function (m) { return m && m.content && !m.retracted && !m.supersededBy && m.state!=='待你同意' && String(m.kind||'').trim().toLowerCase()!=='dream'; });
     });

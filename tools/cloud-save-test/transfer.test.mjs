@@ -27,6 +27,10 @@ for(const [body,status,code] of [['oops',200,'SAVE_HTTP'],['{}',401,'SAVE_AUTH']
   ctx.W.fetch = async () => new Response(body,{status});
   await assert.rejects(ctx.rpc('test'),{code}); clean();
 }
+for (const [status,value,expected] of [[429,'7',7000],[503,'invalid',0],[503,'99999999',86400000]]) {
+  ctx.W.fetch=async()=>new Response('{}',{status,headers:{'Retry-After':value}});
+  await assert.rejects(ctx.rpc('test'),{code:'SAVE_HTTP',retryAfter:expected}); clean();
+}
 ctx.W.fetch = async () => new Response('{}');
 await assert.rejects(ctx.stList('a'),{code:'SAVE_HTTP'});
 clean();

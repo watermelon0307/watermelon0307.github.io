@@ -2,6 +2,7 @@
 // turn only, so neither a rename nor a duplicate display name moves a message.
 const normalized=value=>String(value??'').normalize('NFKC').trim().toLowerCase();
 const clean=value=>String(value??'').replace(/[\n\r【】:@＠：]/g,' ').trim().slice(0,36);
+const latin=c=>!!c&&/[\p{Script=Latin}\p{N}_]/u.test(c);
 export function roster(members,nicknames={},user='') {
   const byId=new Map(members.map(m=>[m.id,m]));
   const reserved=new Map();
@@ -36,7 +37,9 @@ export function roster(members,nicknames={},user='') {
       const at=line[i]==='@';
       if(!at&&explicit)continue;
       const pos=i+(at?1:0);
-      const match=aliases.find(([name])=>line.startsWith(name,pos));
+      const match=aliases.find(([name])=>line.startsWith(name,pos)&&
+        !(latin(name.at(-1))&&latin(line[pos+name.length]))&&
+        !(!at&&latin(name[0])&&latin(line[pos-1])));
       if(!match)continue;
       if(match[1])found.add(match[1]);
       i=pos+match[0].length-1;
@@ -52,6 +55,10 @@ export function roster(members,nicknames={},user='') {
     if(!id||!allowed.has(id))return null;
     const text=r[2].trim();
     if(!text||/^【[^】]{1,48}】/.test(text))return null;
+    // Some providers put a second member or the user behind the correct
+    // outer label. A natural colon in dialogue remains valid.
+    const inner=text.match(/^([^：:\n]{1,48})[：:]/u);
+    if(inner && reserved.has(normalized(inner[1])))return null;
     return {id,text};
   }
   return {
@@ -118,4 +125,26 @@ export function repeated() {
     if(near.length>=12)long.add(near);
     return false;
   };
+}
+
+// Only authorized rows enter this function. Give relevant older events a
+// chance to surface, keep recent context and render the selection in order.
+export function groupFacts(rows,query,rank) {
+  const unique=new Map();
+  for(const row of rows){
+    const key=normalized(row.text).replace(/\s+/gu,' ');
+    if(!key)continue;
+    const prior=unique.get(key);
+    if(prior&&prior.src!=='ai'&&row.src==='ai')continue;
+    unique.delete(key);
+    unique.set(key,row);
+  }
+  const all=[...unique.values()];
+  if(all.length<=14||!rank||!query?.trim())return all.slice(-14);
+  const docs=all.map((row,i)=>({id:String(i),content:row.text.slice(0,160),
+    createdAt:Number(row.at)||0,importance:row.src==='ai'?1:3}));
+  const top=rank(docs,query.slice(-500),{limit:6,lexicalOnly:true}).slice(0,6);
+  const keep=new Set(top.map(x=>Number(x.id)));
+  for(let i=all.length-1;i>=0&&keep.size<14;i--)keep.add(i);
+  return all.filter((_,i)=>keep.has(i));
 }

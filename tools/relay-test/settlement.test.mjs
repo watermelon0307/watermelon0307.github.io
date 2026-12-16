@@ -3,8 +3,9 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const code=readFileSync(new URL('../../yw-official.js',import.meta.url),'utf8');
 const paid=[],notices=[],streams=[];
-let owner='a',requests=0;
+let owner='a',requests=0,rights={},saved,now=Date.now();
 const ctx=vm.createContext({
+  Date:class extends Date {static now(){return now;}},
   URL,Request,Response,TextDecoder,TransformStream,AbortController,Headers,
   location:new URL('https://warmth.test/'),navigator:{userAgent:'test'},
   setTimeout(){},setInterval(){},addEventListener(){},document:{addEventListener(){}},
@@ -12,14 +13,14 @@ const ctx=vm.createContext({
   YWLen:{paid:(...args)=>paid.push(args)},
   WarmthOS:{toast:t=>notices.push(t)},
   localStorage:{
-    getItem:k=>k==='yowen_supabase_auth_v1'?JSON.stringify({access_token:'token-'+owner,user:{id:owner}}):null,
-    setItem(){}
+    getItem:k=>k==='yowen_supabase_auth_v1'?JSON.stringify({access_token:'token-'+owner,user:{id:owner}}):k==='warmth.membership.v1'?saved:null,
+    setItem(k,v){if(k==='warmth.membership.v1')saved=v;}
   },
   async fetch(input){
     const url=new URL(input.url||input);
     if(url.pathname.endsWith('/quota')){
       requests++;
-      return Response.json({limits:{chat:100},used:{chat:3},tier:owner});
+      return Response.json({limits:{chat:100},used:{chat:3},tier:owner,...rights});
     }
     const headers={'content-type':'text/event-stream','x-warmth-cat':url.searchParams.get('cat'),
       'x-warmth-used':'10','x-warmth-limit':'50','x-warmth-cost':'5'};
@@ -64,3 +65,25 @@ await stale.text();
 assert.equal(paid.length,1);
 assert.equal(api.usage,null);
 console.log('✓ 並行額度查詢合併、跨帳號與逆序結算、分片 SSE、結算未確認');
+
+for(const via of ['member','pass']){
+  rights={tier:'plus',via,limits:{chat:100,ownApi:true},reset:now+40000,tierUntil:now+(via==='member'?1000:60000),passUntil:now+1000};
+  await api.quota(true);
+  assert.ok(api.ownApi());
+  assert.equal(JSON.parse(saved).validUntil,now+1000);
+  const before=requests;
+  now+=1000;
+  assert.equal(api.ownApi(),false);
+  owner='other';
+  assert.equal(api.tierCached(),'');
+  owner='b';
+  assert.equal(api.ownApi(),false,'expired offline grant');
+  rights={tier:'free',reset:now+1000};
+  assert.equal((await api.quota()).tier,'free');
+  assert.equal(requests,before+1);
+  now+=1000;
+  rights={tier:'free',reset:now+86400000};
+  await api.quota();
+  assert.equal(requests,before+2,'daily reset invalidates the thirty-second cache');
+}
+console.log('✓ 會員、日卡、午夜額度更新與跨帳號快取');

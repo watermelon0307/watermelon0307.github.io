@@ -67,6 +67,12 @@ jobs:
           node tools/cloud-save-test/cloud-save.test.mjs
           node tools/cloud-save-test/transfer.test.mjs
           node tools/cloud-save-test/chat-queue.test.mjs
+          node tools/check/recall-scope.test.mjs
+          node tools/check/group-memory.test.mjs
+          node tools/check/group-turns.test.mjs
+          node tools/chat-more-test/recall.test.mjs
+          node tools/relay-test/parallel-chat.test.mjs
+          node tools/relay-test/settlement.test.mjs
           node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools
           node tools/check/offline.test.mjs
           node tools/check/diagnostics.test.mjs
@@ -92,6 +98,7 @@ jobs:
           node tools/check/feedback-sql.test.mjs
           FLOW_MOBILE_TEST=1 node tools/check/flow-cloud.test.mjs
           node tools/check/flow-wallet.test.mjs
+          node tools/relay-test/chat-ledger.test.mjs
       - name: 架構索引、聊天、共用介面、視窗與復原
         run: |
           node tools/check/architecture.mjs --check
@@ -101,8 +108,10 @@ jobs:
           node tools/perf-test/windows.e2e.mjs
           node tools/perf-test/space.e2e.mjs
           node tools/paint-test/recovery.e2e.mjs
-      - name: 存檔還原與中斷回滾
-        run: node tools/cloud-save-test/restore.e2e.mjs
+      - name: 跨帳號隔離、弱網重試、存檔還原與中斷回滾
+        run: |
+          node tools/cloud-save-test/session.e2e.mjs
+          node tools/cloud-save-test/restore.e2e.mjs
       - name: Theme Studio 切換草稿、儲存與衝突
         run: node tools/check/studio-draft.e2e.mjs
       - name: 世界書案例與長對話撤回

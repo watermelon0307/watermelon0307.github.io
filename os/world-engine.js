@@ -35,6 +35,18 @@ function conceptMatcher(vectors){
     return {word,reason:'本機語義 · '+word+' · '+best.toFixed(3)}
   }
 }
+// Optional Latin word matching, including mixed full-width and CJK text.
+// Scan literals instead of treating book content as a regular expression.
+const wordChar=c=>!!c && /[\p{Script=Latin}\p{N}_]/u.test(c)
+function completeMatch(text,needle){
+  if(!needle)return false
+  for(let at=text.indexOf(needle);at>=0;at=text.indexOf(needle,at+1)){
+    if(wordChar(needle[0])&&wordChar(text[at-1]))continue
+    if(wordChar(needle.at(-1))&&wordChar(text[at+needle.length]))continue
+    return true
+  }
+  return false
+}
 export function select(data,ctx,state={},random=Math.random){
   const budget=bound(data.budget,8192,2048), rows=[], picks=[], next={}, seen=new Set()
   const semantic=conceptMatcher(globalThis.YWVecMem)
@@ -49,15 +61,22 @@ export function select(data,ctx,state={},random=Math.random){
     }
     return bySource.get(source)
   }
-  function matcher(key,sensitive){
+  const normalized=new WeakMap()
+  function matcher(key,sensitive,whole){
+    if(whole)key=key.normalize('NFKC')
     const needle=sensitive?key:key.toLowerCase()
-    const id=(sensitive?'1':'0')+needle
+    const id=(whole?'w':'s')+(sensitive?'1':'0')+needle
     if(terms.has(id))return terms.get(id)
     const hits=terms.size<256?new WeakMap():null
     const test=m=>{
       if(hits?.has(m))return hits.get(m)
-      if(!sensitive&&!folded.has(m))folded.set(m,m.text.toLowerCase())
-      const found=(sensitive?m.text:folded.get(m)).includes(needle)
+      if(whole&&!normalized.has(m)){
+        const exact=m.text.normalize('NFKC')
+        normalized.set(m,{exact,lower:exact.toLowerCase()})
+      }
+      if(!whole&&!sensitive&&!folded.has(m))folded.set(m,m.text.toLowerCase())
+      const found=whole?completeMatch(normalized.get(m)[sensitive?'exact':'lower'],needle)
+        :(sensitive?m.text:folded.get(m)).includes(needle)
       hits?.set(m,found)
       return found
     }
@@ -93,7 +112,7 @@ export function select(data,ctx,state={},random=Math.random){
       const scan=Math.max(1,bound(e.scan,40,4)),source=e.source||'全部'
       const history=scanWindow(scan,source)
       if(ctx.debug)row.sourceWindow={scan,source}
-      const any=k=>history.some(matcher(k,e.sensitive))
+      const any=k=>history.some(matcher(k,e.sensitive,e.whole===true))
       if(words(e.exclude).some(any)){deny('命中排除詞');continue}
       const sub=words(e.secondary)
       if(sub.length&&!(e.logic==='AND ALL'?sub.every(any):e.logic==='NOT ANY'?!sub.some(any):e.logic==='NOT ALL'?!sub.every(any):sub.some(any))){
@@ -103,7 +122,7 @@ export function select(data,ctx,state={},random=Math.random){
       if(e.regex&&!e.constant){
         try{regex=new RegExp(e.keys,e.sensitive?'u':'iu')}catch{deny('正則格式錯誤');continue}
       }
-      const keys=regex?[]:words(e.keys).map(key=>({key,test:matcher(key,e.sensitive)}))
+      const keys=regex?[]:words(e.keys).map(key=>({key,test:matcher(key,e.sensitive,e.whole===true)}))
       function hit(messages){
         for(const m of messages){
           const k=regex?(regex.test(m.text)?e.keys:null):keys.find(k=>k.test(m))?.key
@@ -126,7 +145,7 @@ export function select(data,ctx,state={},random=Math.random){
       if(level && !incoming)continue
       let reason=level?hit(incoming):sticky?'持續生效 · '+prev.left:e.constant?'常駐':e.conditional?'情境成立':hit(history)
       let related
-      if(!reason && !level && e.semantic===true && !e.regex && !e.sensitive){
+      if(!reason && !level && e.semantic===true && !e.regex && !e.sensitive && !e.whole){
         related=semantic(item.keys,history,row,e.threshold)
         reason=related?.reason
       }

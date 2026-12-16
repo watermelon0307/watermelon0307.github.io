@@ -140,39 +140,83 @@
   }
   // 群組記憶：和角色個人記憶分開，打開共享時後端會寫進群裡每個人都知道的「共同記憶」
   function memory(kindFilter) {
+    const room=g().id;
     var s = st(g()), list = (s.groupMemory || []).slice().reverse(), kf = kindFilter || '';
     var shown = list.filter(function (x) { return !kf || x.kind === kf; });
     G.sheet(G.sheetHead('群組記憶', '屬於這個群的共同歷史，和角色的個人記憶分開') + '<div class="g-sbody">' +
       '<button type="button" class="g-irow sw" data-sx="share" role="switch" aria-checked="' + (s.sharedMemory !== false) + '"><span class="t"><b>啟用群組共享記憶</b><small>開著時，群裡每位成員都會記得這些事</small></span><i class="g-swi"></i></button>' +
       '<div class="g-chips g-mk">' + [['', '全部']].concat(MEMK).map(function (k) { var n = k[0] ? list.filter(function (x) { return x.kind === k[0]; }).length : list.length; return '<button type="button" class="g-chip" data-sx="kf" data-v="' + k[0] + '" aria-pressed="' + (kf === k[0]) + '">' + k[1] + (n ? ' ' + n : '') + '</button>'; }).join('') + '</div>' +
-      '<div class="g-mems">' + (shown.length ? shown.map(function (m) { var kn = (MEMK.filter(function (x) { return x[0] === m.kind; })[0] || ['', '記憶'])[1]; return '<div class="g-memr' + (m.archived ? ' arc' : '') + '"><span class="k k-' + esc(m.kind) + '">' + kn + '</span><p>' + esc(m.text) + '</p><footer><span>' + esc(G.dayLabel(m.at)) + (m.src === 'ai' ? ' · AI 整理' : m.src === 'message' ? ' · 來自訊息' : m.src === 'system' ? ' · 系統' : ' · 你加的') + (m.archived ? ' · 已封存' : '') + '</span><span><button type="button" data-sx="arc" data-id="' + esc(m.id) + '">' + (m.archived ? '取消封存' : '封存') + '</button><button type="button" data-sx="rm" data-id="' + esc(m.id) + '">刪除</button></span></footer></div>'; }).join('') : '<p class="g-hint">還沒有這類記憶</p>') + '</div>' +
+      '<div class="g-mems">' + (shown.length ? shown.map(function (m) { var kn = (MEMK.filter(function (x) { return x[0] === m.kind; })[0] || ['', '記憶'])[1]; return '<div class="g-memr' + (m.archived ? ' arc' : '') + '"><span class="k k-' + esc(m.kind) + '">' + kn + '</span><p>' + esc(m.text) + '</p><footer><span>' + esc(G.dayLabel(m.at)) + (m.src === 'ai' ? (m.pending ? ' · 待確認，未共享' : m.confirmed ? ' · AI 整理，已確認' : ' · AI 整理') : m.src === 'message' ? ' · 來自訊息' : m.src === 'system' ? ' · 系統' : ' · 你加的') + (m.archived ? ' · 已封存' : '') + '</span><span>' + (m.src === 'ai' && !m.confirmed && !m.archived && !m.private && !m.deleted ? '<button type="button" data-sx="accept-memory" data-id="' + esc(m.id) + '">確認內容</button>' : '') + '<button type="button" data-sx="arc" data-id="' + esc(m.id) + '">' + (m.archived ? '取消封存' : '封存') + '</button><button type="button" data-sx="rm" data-id="' + esc(m.id) + '">刪除</button></span></footer></div>'; }).join('') : '<p class="g-hint">還沒有這類記憶</p>') + '</div>' +
       '<div class="g-sec">新增一條</div><div class="g-chips">' + MEMK.slice(1).map(function (k, i) { return '<button type="button" class="g-chip" data-sx="nk" data-v="' + k[0] + '" aria-pressed="' + (i === 0) + '">' + k[1] + '</button>'; }).join('') + '</div>' +
       '<textarea class="g-ta" data-in="mt" rows="2" maxlength="160" placeholder="例如：大家都叫顧聞舟「隊長」"></textarea>' +
       '<div class="g-row2"><button type="button" class="g-btn" data-sx="ai">從最近聊天整理</button><button type="button" class="g-btn p" data-sx="add">加入</button></div></div>', '群組記憶', function (k, b) {
+      if (g()?.id!==room) return;
       var all = (st(g()).groupMemory || []).slice(), id = b.getAttribute('data-id'), i = all.findIndex(function (x) { return x.id === id; });
       if (k === 'kf') { memory(b.getAttribute('data-v')); return; }
       if (k === 'share') { G.saveSettings({ sharedMemory: st(g()).sharedMemory === false }).then(function () { memory(kf); }); return; }
       if (k === 'nk') { G.$$('[data-sx="nk"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); return; }
-      if (k === 'add') { var t = (($('[data-in="mt"]') || {}).value || '').trim(); if (!t) { G.toast('寫一下內容'); return; } var nk = (document.querySelector('[data-sx="nk"][aria-pressed="true"]') || {}).getAttribute ? document.querySelector('[data-sx="nk"][aria-pressed="true"]').getAttribute('data-v') : 'shared'; all.push({ id: 'gm' + Date.now().toString(36), kind: nk, text: t, at: Date.now(), src: 'user' }); G.saveSettings({ groupMemory: all.slice(-200) }).then(function () { memory(kf); }); return; }
+      if (k === 'add' && all.length >= 200) { G.toast('群組記憶已滿，請先整理記憶'); return; }
+      if (k === 'add') { var t = (($('[data-in="mt"]') || {}).value || '').trim(); if (!t) { G.toast('寫一下內容'); return; } var nk = (document.querySelector('[data-sx="nk"][aria-pressed="true"]') || {}).getAttribute ? document.querySelector('[data-sx="nk"][aria-pressed="true"]').getAttribute('data-v') : 'shared'; all.push({ id: 'gm' + Date.now().toString(36), kind: nk, text: t, at: Date.now(), src: 'user' }); G.saveSettings({ groupMemory: all }).then(function () { memory(kf); }); return; }
       if (k === 'rm' && i >= 0) { all.splice(i, 1); G.saveSettings({ groupMemory: all }).then(function () { memory(kf); }); return; }
+      if (k === 'accept-memory' && i >= 0) {
+        const item=all[i], current=g();
+        if (item.src!=='ai'||item.archived||item.private||item.deleted||item.confirmed||!list.some(x=>x.id===id&&x.text===item.text)) return;
+        all[i]={...item,confirmed:true,pending:false};
+        b.disabled=true;
+        G.saveSettings({groupMemory:all},null,current).then(function () {
+          if (g()?.id===current.id) memory(kf);
+        },function () { b.disabled=false; G.toast('確認失敗，請稍後重試'); });
+        return;
+      }
       if (k === 'arc' && i >= 0) { all[i] = Object.assign({}, all[i], { archived: !all[i].archived }); G.saveSettings({ groupMemory: all }).then(function () { memory(kf); }); return; }
       if (k === 'ai') { distill(); }
     });
   }
+  const distilling=new Set();
   function distill() {
     if (S.mock) { G.toast('整理群組記憶要用 AI，先到「設定 → AI 服務」設定'); return; }
-    var c = g(), lines = S.msgs.filter(function (m) { return m.kind === 'text' || m.kind === 'voice'; }).slice(-70).map(function (m) { return (m.sender === 'user' ? '群主' : G.realName(m.sender)) + '：' + String(m.content).slice(0, 160); }).join('\n');
+    const c=g();
+    if (!c || distilling.has(c.id)) return;
+    const entries=st(c).groupMemory||[], revision=JSON.stringify(entries), seal=st(c).sealAt;
+    if (entries.length>=200) { G.toast('群組記憶已滿，請先整理記憶'); return; }
+    const eligible=m=>(m.kind==='text'||m.kind==='voice') && !m.deletedAt && !m.meta?.recalled &&
+      !m.meta?.visit && !m.meta?.noMem && !m.meta?.error && (!seal || m.createdAt>seal);
+    const source=S.msgs.filter(eligible).slice(-70);
+    const original=new Map(source.map(m=>[m.id,m.content]));
+    const lines=source.map(m=>(m.sender==='user'?'群主':G.realName(m.sender))+'：'+String(m.content).slice(0,160)).join('\n');
     if (!lines) { G.toast('還沒有可以整理的聊天'); return; }
     G.toast('整理中…');
-    var have = (st(c).groupMemory || []).map(function (x) { return x.text; }).slice(-40).join('\n');
-    G.api('/api/ai/design', { body: { system: '你是群組記憶整理員。從群組聊天紀錄找出值得這個群長期記住的事，分類：shared（共同經歷）、slang（群內用語、梗、暱稱）、consensus（群組共識、共同決定）、relation（成員之間的關係變化）、knowledge（成員分享的資訊）、milestone（群組大事）。只記確實發生、被說出來的事，不要推測心理或貼標籤；一條一句、繁體中文、40 字內；最多 6 條；已經記過的不要重複。只輸出 JSON 陣列：[{"kind":"shared","text":"..."}]', prompt: '群組：「' + (c.title || '') + '」\n已經記住的：\n' + (have || '（無）') + '\n\n最近的聊天：\n' + lines.slice(-3600), maxTokens: 900 } }).then(function (r) {
+    distilling.add(c.id);
+    var have = entries.filter(x=>x && !x.pending && !x.private && !x.archived && !x.deleted &&
+      ((!x.mid && x.src!=='message') || original.has(x.mid))).map(x=>x.text).slice(-40).join('\n');
+    return G.api('/api/ai/design', { body: { system: '你是群組記憶整理員。從群組聊天紀錄找出值得這個群長期記住的事，分類：shared（共同經歷）、slang（群內用語、梗、暱稱）、consensus（群組共識、共同決定）、relation（成員之間的關係變化）、knowledge（成員分享的資訊）、milestone（群組大事）。只記確實發生、被說出來的事，不要推測心理或貼標籤；一條一句、繁體中文、40 字內；最多 6 條；已經記過的不要重複。只輸出 JSON 陣列：[{"kind":"shared","text":"..."}]', prompt: '群組：「' + (c.title || '') + '」\n已經記住的：\n' + (have || '（無）') + '\n\n最近的聊天：\n' + lines.slice(-3600), maxTokens: 900 } }).then(function (r) {
+      if (g()?.id!==c.id) return;
+      if (revision!==JSON.stringify(st(g()).groupMemory||[]) || seal!==st(g()).sealAt ||
+          S.msgs.filter(m=>eligible(m)&&original.has(m.id)&&original.get(m.id)===m.content).length!==original.size) {
+        G.toast('聊天或群組記憶已變更，請重新整理'); return;
+      }
       var t = String(r && r.text || ''), a = t.indexOf('['), b2 = t.lastIndexOf(']'), arr = [];
       try { arr = JSON.parse(t.slice(a, b2 + 1)); } catch (e) { arr = []; }
       var all = (st(g()).groupMemory || []).slice(), added = 0, kinds = MEMK.map(function (x) { return x[0]; });
-      (Array.isArray(arr) ? arr : []).slice(0, 6).forEach(function (x) { if (!x || !x.text || kinds.indexOf(x.kind) < 1) return; if (all.some(function (y) { return y.text === x.text; })) return; all.push({ id: 'gm' + Date.now().toString(36) + added, kind: x.kind, text: String(x.text).slice(0, 160), at: Date.now(), src: 'ai' }); added++; });
+      const key=t=>t.normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase();
+      const known=new Set(all.map(y=>key(String(y.text||''))));
+      for (const x of (Array.isArray(arr) ? arr : []).slice(0, 6)) {
+        if (all.length>=200) break;
+        if (typeof x?.text!=='string' || kinds.indexOf(x.kind)<1) continue;
+        const text=Array.from(x.text.trim()).slice(0,160).join('');
+        if (!text || known.has(key(text))) continue;
+        known.add(key(text));
+        all.push({ id:'gm'+Date.now().toString(36)+added, kind:x.kind, text, at:Date.now(), src:'ai', pending:true });
+        added++;
+      }
       if (!added) { G.toast('這次沒有新的群組記憶'); return; }
-      return G.saveSettings({ groupMemory: all.slice(-200) }).then(function () { G.toast('記住了 ' + added + ' 件事'); memory(); });
-    }, function (e) { G.toast('整理失敗：' + e.message); });
+      const current=g();
+      return G.saveSettings({ groupMemory: all },null,current).then(function () {
+        if (g()?.id!==c.id) return;
+        G.toast('已整理 ' + added + ' 條，確認內容後才會共享'); memory();
+      });
+    }).catch(function () { if(g()?.id===c.id)G.toast('整理失敗，請稍後重試'); })
+      .finally(function () { distilling.delete(c.id); });
   }
   // 成員
   function members() {

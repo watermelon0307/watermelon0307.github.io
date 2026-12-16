@@ -1,3 +1,5 @@
+import {groupFacts} from '../../os/group-turns.mjs';
+import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import {lines,roster,strategy,runSpeakers,repeated} from '../../os/group-turns.mjs';
 
@@ -44,3 +46,17 @@ result.length=0;
 await runSpeakers(work,2,signal.signal,async n=>{result.push(n);await Promise.resolve();signal.abort();});
 assert.deepEqual(result,[0,1]);
 console.log('✓ 群聊名牌、成員權限、單次計費路由、分片、並行上限、依賴中止與取消');
+
+assert.deepEqual(cast.mentions('@Minato @Mina1 @Mina來',true),['third']);
+assert.deepEqual(cast.mentions('@Minato @Mina1',true),[]);
+assert.equal(cast.parse('【雪】晴：替你回答',allowed),null);
+assert.equal(cast.parse('【雪】Mina:另一個人',allowed),null);
+assert.equal(cast.parse('【雪】時間：上午九點',allowed).id,'first');
+const {rank}=createRequire(import.meta.url)('../../yw-mind.js');
+const old={text:'天文館的藍色書籤',src:'message'};
+const rows=[old,...Array.from({length:30},(_,i)=>({text:'值日生第'+i+'號'})),{...old,src:'ai'}];
+const relevant=groupFacts(rows,'藍色書籤放哪了',rank);
+assert.equal(relevant.length,14);
+assert.equal(relevant[0],old);
+assert.equal(relevant.at(-1).text,'值日生第29號');
+console.log('✓ 群組記憶召回、來源、去重和發言名牌檢查');
