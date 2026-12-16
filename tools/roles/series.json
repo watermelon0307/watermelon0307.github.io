@@ -3944,5 +3944,115 @@
     },
     "imageCredit": "依七集篇和獨立短片分列，含結局資訊。配角僅收錄可核實的出場線索，個性及回答為演繹。劇照與角色宣傳片封面來自嗶哩嗶哩，另有 Bangumi 條目圖",
     "count": 27
+  },
+  "hanako": {
+    "title": "地縛少年花子君",
+    "en": "Toilet-bound Hanako-kun",
+    "credit": "あいだいろ原作的電視動畫",
+    "author": "あいだいろ",
+    "dialogues": true,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "students": [
+      "hanako",
+      "nene",
+      "kou",
+      "teru",
+      "tsukasa",
+      "mitsuba",
+      "sakura",
+      "natsuhiko",
+      "akane",
+      "aoi"
+    ],
+    "profiles": {
+      "hanako": {
+        "cast": "緒方惠美"
+      },
+      "nene": {
+        "cast": "鬼頭明里"
+      },
+      "kou": {
+        "cast": "千葉翔也"
+      },
+      "teru": {
+        "cast": "內田雄馬"
+      },
+      "tsukasa": {
+        "cast": "緒方惠美",
+        "portraitNote": "放學後少年花子君官網角色頭像"
+      },
+      "mitsuba": {
+        "cast": "小林大紀"
+      },
+      "sakura": {
+        "cast": "安濟知佳"
+      },
+      "natsuhiko": {
+        "cast": "水島大宙"
+      },
+      "akane": {
+        "cast": "土岐隼一",
+        "portraitNote": "放學後少年花子君官網角色頭像"
+      },
+      "aoi": {
+        "cast": "佐藤未奈子"
+      }
+    },
+    "ageNotes": {
+      "hanako": "生前就讀國中，怪異外貌約 13 歲",
+      "nene": "高一，約 15 至 16 歲（依學年推算）",
+      "kou": "國三，約 14 至 15 歲（依學年推算）",
+      "teru": "高二，約 16 至 17 歲（依學年推算）",
+      "tsukasa": "與普同齡的雙胞胎弟弟，現為少年怪異",
+      "mitsuba": "生前與光同屆，現形為少年怪異",
+      "sakura": "第一季以高等部學生形象登場，實歲未明",
+      "natsuhiko": "高二，約 16 至 17 歲（依學年推算）",
+      "akane": "高一，約 15 至 16 歲（依學年推算）",
+      "aoi": "高一，約 15 至 16 歲（依學年推算）"
+    },
+    "portraitFocus": {
+      "hanako": 85,
+      "nene": 57,
+      "kou": 55,
+      "teru": 57,
+      "mitsuba": 66,
+      "sakura": 51,
+      "natsuhiko": 28,
+      "aoi": 44
+    },
+    "sources": {
+      "hanako": "https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story01/04.jpg",
+      "nene": "https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story05/03.jpg",
+      "kou": "https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story07/01.jpg",
+      "teru": "https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story12/04.jpg",
+      "tsukasa": "https://www.tbs.co.jp/anime/hanakokun/character/img/chara_nav_07@2x.png",
+      "mitsuba": "https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story11/03.jpg",
+      "sakura": "https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story09/01.jpg",
+      "natsuhiko": "https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story09/02.jpg",
+      "akane": "https://www.tbs.co.jp/anime/hanakokun/character/img/chara_nav_11@2x.png",
+      "aoi": "https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story10/04.jpg"
+    },
+    "labels": {
+      "hanako": "電視動畫第 1 話劇照 4",
+      "nene": "電視動畫第 5 話劇照 3",
+      "kou": "電視動畫第 7 話劇照 1",
+      "teru": "電視動畫第 12 話劇照 4",
+      "tsukasa": "放學後少年花子君官網角色頭像",
+      "mitsuba": "電視動畫第 11 話劇照 3",
+      "sakura": "電視動畫第 9 話劇照 1",
+      "natsuhiko": "電視動畫第 9 話劇照 2",
+      "akane": "放學後少年花子君官網角色頭像",
+      "aoi": "電視動畫第 10 話劇照 4"
+    },
+    "imageFormats": {
+      "tsukasa": "png",
+      "akane": "png"
+    },
+    "pending": {},
+    "imageCredit": "故事以第一季為界，年齡區間依日本學年推算，怪異依外貌或生前階段記述。採用動畫分集劇照及官方人物頭像",
+    "homeStyle": "japanese",
+    "count": 10
   }
 }

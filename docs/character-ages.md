@@ -1,10 +1,23 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 389 人。66 張卡列單一歲數，241 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 399 人。66 張卡列單一歲數，251 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [地縛少年花子君](https://watermelon0307.github.io/roles/?work=hanako) · 10 位
+
+- **補充說明**　[花子君](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_hanako)　生前就讀國中，怪異外貌約 13 歲
+- **補充說明**　[八尋寧寧](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_nene)　高一，約 15 至 16 歲（依學年推算）
+- **補充說明**　[源光](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_kou)　國三，約 14 至 15 歲（依學年推算）
+- **補充說明**　[源輝](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_teru)　高二，約 16 至 17 歲（依學年推算）
+- **補充說明**　[柚木司](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_tsukasa)　與普同齡的雙胞胎弟弟，現為少年怪異
+- **補充說明**　[三葉惣助](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_mitsuba)　生前與光同屆，現形為少年怪異
+- **補充說明**　[七峰櫻](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_sakura)　第一季以高等部學生形象登場，實歲未明
+- **補充說明**　[日向夏彥](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_natsuhiko)　高二，約 16 至 17 歲（依學年推算）
+- **補充說明**　[蒼井茜](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_akane)　高一，約 15 至 16 歲（依學年推算）
+- **補充說明**　[赤根葵](https://watermelon0307.github.io/roles/?work=hanako#official_hanako_aoi)　高一，約 15 至 16 歲（依學年推算）
 
 ## [記憶管理局](https://watermelon0307.github.io/roles/?work=fm) · 27 位
 

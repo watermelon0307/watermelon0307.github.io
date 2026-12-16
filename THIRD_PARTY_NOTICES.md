@@ -1417,3 +1417,21 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 跑跑 | /avatars/fm-paopao.jpg | [Bangumi 人物條目圖](https://lain.bgm.tv/pic/crt/l/92/7d/218478_crt_h0N5M.jpg) |
 | 阿衡 | /avatars/fm-aheng.jpg | [Bangumi 人物條目圖](https://lain.bgm.tv/pic/crt/l/26/69/218479_crt_2a83T.jpg) |
 | 秦王 | /avatars/fm-qin.jpg | [Bangumi 人物條目圖](https://lain.bgm.tv/pic/crt/l/87/53/218480_crt_3Cr39.jpg) |
+
+## 地縛少年花子君｜地縛少年花子君
+
+[TBS 電視動畫第一季分集故事](https://www.tbs.co.jp/anime/hanakokun/1st/story/)。故事以第一季為界，年齡區間依日本學年推算，怪異依外貌或生前階段記述。採用動畫分集劇照及官方人物頭像。
+[第一季動畫](https://www.tbs.co.jp/anime/hanakokun/1st/)與[衍生動畫角色介紹](https://www.tbs.co.jp/anime/hanakokun/character/)。權利歸あいだいろ／SQUARE ENIX 及動畫製作委員會，尚未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 圖片來源 |
+|---|---|---|
+| 花子君 | /avatars/hanako-hanako.jpg | [電視動畫第 1 話劇照 4](https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story01/04.jpg) |
+| 八尋寧寧 | /avatars/hanako-nene.jpg | [電視動畫第 5 話劇照 3](https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story05/03.jpg) |
+| 源光 | /avatars/hanako-kou.jpg | [電視動畫第 7 話劇照 1](https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story07/01.jpg) |
+| 源輝 | /avatars/hanako-teru.jpg | [電視動畫第 12 話劇照 4](https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story12/04.jpg) |
+| 柚木司 | /avatars/hanako-tsukasa.png | [放學後少年花子君官網角色頭像](https://www.tbs.co.jp/anime/hanakokun/character/img/chara_nav_07@2x.png) |
+| 三葉惣助 | /avatars/hanako-mitsuba.jpg | [電視動畫第 11 話劇照 3](https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story11/03.jpg) |
+| 七峰櫻 | /avatars/hanako-sakura.jpg | [電視動畫第 9 話劇照 1](https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story09/01.jpg) |
+| 日向夏彥 | /avatars/hanako-natsuhiko.jpg | [電視動畫第 9 話劇照 2](https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story09/02.jpg) |
+| 蒼井茜 | /avatars/hanako-akane.png | [放學後少年花子君官網角色頭像](https://www.tbs.co.jp/anime/hanakokun/character/img/chara_nav_11@2x.png) |
+| 赤根葵 | /avatars/hanako-aoi.jpg | [電視動畫第 10 話劇照 4](https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story10/04.jpg) |
