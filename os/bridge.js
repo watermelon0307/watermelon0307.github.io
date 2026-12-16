@@ -993,7 +993,7 @@
     if (n && n.open && n.ready) {
       try { var CW = n.fr.contentWindow.WOS; on = !(CW && CW.hasBack ? CW.hasBack() : true); } catch (e) { on = false; }
     }
-    try { host.subCrumb(window, on); } catch (e) {}
+    try { host.subCrumb(window, on, !!(n && n.open)); } catch (e) {}
   }
   function openNested(pg) {
     if (!canNest(pg)) { go(pg); return; }
@@ -1011,7 +1011,7 @@
     void n.layer.offsetWidth;
     n.layer.classList.add('on'); n.shade.classList.add('on');
     nestSync();
-    if (n.ready) nestCrumb();
+    nestCrumb();   // 載入中也先收起下層的返回鍵，等 markReady 再檢查子頁
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(pg); } catch (e) {}
     setTimeout(function () { try { if (nest === n && n.open && n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, n.quiet ? 0 : 350);
   }
@@ -1078,6 +1078,8 @@
 
   /** 左上角有沒有看得見的返回鍵（沒有的話外殼會補「‹ 上一頁」） */
   function hasBack() {
+    // 疊頁擋住下層按鈕時，返回由 nestCrumb 負責。舊版外殼延遲探測也不應多補一顆。
+    if (nest && nest.open) return true;
     var r = findRoot();
     if (!r) return true;
     // 錢包有固定返回鍵。明細暫時擋住它時，外殼不應再疊一顆「回到聊天」。

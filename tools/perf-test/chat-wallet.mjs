@@ -89,6 +89,15 @@ export async function verifyWallet(page,chat) {
   });
   const before=await read();
   const nested=chat.locator('.wos-nest.on.ready iframe[title="Wallet"]');
+  // The delayed shell check must not interpret the now-covered chat back button as missing.
+  async function checkBack(phase){
+    const nav=await chat.evaluate(()=>({
+      handled:WOS.hasBack(),
+      hidden:window.frameElement.closest('.wos-win').querySelector('.wos-crumb').hidden
+    }));
+    assert.deepEqual(nav,{handled:true,hidden:true},phase);
+    console.log('Wallet navigation',phase,JSON.stringify(nav));
+  }
   async function enter(){
     await open.click();
     await nested.waitFor({state:'visible'});
@@ -102,6 +111,7 @@ export async function verifyWallet(page,chat) {
     return store;
   }
   const store=await enter();
+  await checkBack('first open');
   const soundtrack=async screen=>{
     const state=await page.evaluate(()=>{
       const {page,id,playing,level}=WarmthOST.state;
@@ -122,6 +132,7 @@ export async function verifyWallet(page,chat) {
   assert.match(await detail.innerText(),/\+55/);
   await store.waitForFunction(()=>/净扣 45|淨扣 45/.test(document.querySelector('#sttxl')?.innerText));
   assert.equal(await store.evaluate(()=>WOS.hasBack()),true,'The wallet owns its back button even with the bill open');
+  await checkBack('bill');
   await shot('bill');
   await store.locator('[data-s="txf"][data-k="all"]').click();
   assert.equal(await detail.locator('.st-li.tx').count(),6);
@@ -155,6 +166,7 @@ export async function verifyWallet(page,chat) {
   await store.locator('.st-sheet [data-s="close"]').last().click();
   await detail.waitFor({state:'hidden'});
   await store.locator('.st-tabs [data-t="shop"]').click();
+  await checkBack('return to chat');
   await page.evaluate(()=>{fixture.hold=true;});
   await store.locator('[data-s="back"]').click();
   await nested.waitFor({state:'hidden'});
@@ -170,6 +182,7 @@ export async function verifyWallet(page,chat) {
   assert.ok(Math.abs(after.y-before.y)<3,JSON.stringify({before,after}));
   console.log('Wallet return',JSON.stringify({before,after}));
   assert.equal(await enter(),store);
+  await checkBack('cached reopen');
   await store.locator('[data-s="back"]').click();
   await nested.waitFor({state:'hidden'});
   assert.equal(await page.evaluate(()=>fixture.orders),0);

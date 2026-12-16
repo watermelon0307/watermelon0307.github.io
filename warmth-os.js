@@ -1070,7 +1070,7 @@
     shade.className = "wos-shade";
     const body = document.createElement("div");   // 內容（畫面＋開啟畫面）：放大縮小時反向縮放，只用 transform 就能裁出圖示的形狀
     body.className = "wos-body";
-    const w = { el, body, frame: fr, shade, page, url, ready: false, waiters: [], crumb: null, needCrumb: false, sub: false, loadT: 0, unloaded: false };
+    const w = { el, body, frame: fr, shade, page, url, ready: false, waiters: [], crumb: null, needCrumb: false, childOpen: false, sub: false, loadT: 0, unloaded: false };
     body.appendChild(fr);
     if (!isHome) body.appendChild(launchEl(page));
     el.append(body, shade);
@@ -1283,6 +1283,7 @@
       const w = wins[i];
       if (w.unloaded) continue;
       discardFrame(w);
+      resetCrumb(w);
       w.ready = false; w.el.classList.remove("ready");
       try { w.frame.src = "about:blank"; } catch { /* 略過 */ }
     }
@@ -1927,8 +1928,12 @@
     w.crumb = crumb;
     gestures(w, edge, bar);
   }
+  function resetCrumb(w) {
+    w.childOpen = w.sub = w.needCrumb = w.clash = false;
+    if (w.crumb) w.crumb.hidden = true;
+  }
   function lookCrumb(w, initial) {
-    if (!w.crumb || !w.ready || w.unloaded) return;
+    if (!w.crumb || !w.ready || w.unloaded || w.childOpen) return;
     if (!initial && !w.needCrumb) return;   // 定時那一次只會「收起」自己補的返回鍵：沒補就不用問（問一次要把整頁的按鈕量過一遍）
     let has = true;
     try { const W = w.frame.contentWindow.WOS; has = W && W.hasBack ? !!W.hasBack() : true; } catch { has = true; }
@@ -1946,7 +1951,7 @@
   // 「‹ 上一頁」底下剛好是畫面自己的按鈕（例如朋友圈發文框左上角的「取消」）：先讓開，那個按鈕收起來再出現
   function crumbClash(w) {
     const c = w.crumb;
-    if (!c || !(w.needCrumb || w.sub) || w.sub || !w.ready) { if (w.clash) { w.clash = false; relabel(); } return; }
+    if (!c || !w.needCrumb || !w.ready) { if (w.clash) { w.clash = false; relabel(); } return; }
     let hit = false;
     try {
       const doc = w.frame.contentDocument, ds = parseFloat(getComputedStyle(layer).getPropertyValue("--ds")) || 1;
@@ -1959,7 +1964,7 @@
     } catch { hit = false; }
     if (hit !== !!w.clash) { w.clash = hit; relabel(); }
   }
-  setInterval(() => { if (visible && !busy && !document.hidden) { const w = topW(); if (w && w !== wins[0] && (w.needCrumb || w.clash)) crumbClash(w); } }, 450);
+  setInterval(() => { if (visible && !busy && !document.hidden) { const w = topW(); if (w && w !== wins[0] && !w.childOpen && (w.needCrumb || w.clash)) crumbClash(w); } }, 450);
   function relabel() {
     wins.forEach((w, i) => {
       if (!w.crumb) return;
@@ -1967,7 +1972,7 @@
       // 畫面裡疊開的那一層（工作室裡的鍵盤）自己沒有返回鍵：按了只收起那一層，回到這個畫面
       w.crumb.lastChild.textContent = w.sub ? nameOf(w.page, "上一頁") : below ? nameOf(below.page, "上一頁") : "主畫面";
       w.crumb.setAttribute("aria-label", "回到" + w.crumb.lastChild.textContent);
-      w.crumb.hidden = !(w.needCrumb || w.sub) || !!w.clash;
+      w.crumb.hidden = w.childOpen ? !w.sub : !w.needCrumb || !!w.clash;
     });
   }
 
@@ -3497,9 +3502,11 @@
       ready(w);
     },
     /** 畫面裡疊開了一層、那一層自己沒有返回鍵（bridge 呼叫）：左上角補「‹ 這個畫面」，按了收起那一層 */
-    subCrumb(win, on) {
+    subCrumb(win, on, childOpen = on) {
       const w = wins.find((x) => { try { return x.frame.contentWindow === win; } catch { return false; } });
-      if (!w || w.sub === !!on) return;
+      if (!w || (w.sub === !!on && w.childOpen === !!childOpen)) return;
+      // 保留原頁的判定。子頁還在載入或已有返回鍵時，都不能讓原頁的按鈕蓋住它。
+      w.childOpen = !!childOpen;
       w.sub = !!on;
       relabel();
     },
@@ -3507,6 +3514,7 @@
     navStart(win) {
       const w = wins.find((x) => { try { return x.frame.contentWindow === win; } catch { return false; } });
       if (!w) return;
+      resetCrumb(w);
       w.ready = false;
       w.el.classList.remove("ready");
     },
