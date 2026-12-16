@@ -62,8 +62,15 @@ export async function verifyWallet(page,chat) {
   assert.equal(await chat.locator('.wos-nest.on').count(),0);
   const draft=chat.locator('#draft');
   await draft.fill('這一句還沒有送出');
-  await chat.locator('#msglist').evaluate(el=>{el.scrollTop=Math.max(0,el.scrollHeight-el.clientHeight-270);});
-  const y=await chat.locator('#msglist').evaluate(el=>el.scrollTop);
+  // Scroll like a reader. A programmatic scrollTop during composer resizing can still be following the tail.
+  const list=chat.locator('#msglist');
+  await chat.waitForFunction(()=>WOS.chatScroll?.atLatest() && Math.abs(WOS.chatScroll.state().gap)<3);
+  await list.hover();
+  await page.mouse.wheel(0,-270);
+  // WebKit spreads the wheel delta across frames. Sample only after all 270px have landed.
+  await chat.waitForFunction(()=>!WOS.chatScroll.state().stick && Math.abs(WOS.chatScroll.state().gap-270)<3);
+  const read=()=>list.evaluate(el=>({y:el.scrollTop,height:el.scrollHeight,viewport:el.clientHeight}));
+  const before=await read();
   const nested=chat.locator('.wos-nest.on.ready iframe[title="Wallet"]');
   async function enter(){
     await open.click();
@@ -78,6 +85,16 @@ export async function verifyWallet(page,chat) {
     return store;
   }
   const store=await enter();
+  const soundtrack=async screen=>{
+    const state=await page.evaluate(()=>{
+      const {page,id,playing,level}=WarmthOST.state;
+      return {page,id,expected:WarmthOST.trackFor(page),playing,level};
+    });
+    assert.equal(state.page,screen);
+    assert.equal(state.id,state.expected);
+    console.log('Soundtrack',JSON.stringify(state));
+  };
+  await soundtrack('Wallet');
   await shot('topup');
   assert.equal(await page.evaluate(()=>fixture.reads.filter(n=>n===200).length),1);
   await store.locator('#stchatbill').click();
@@ -128,7 +145,10 @@ export async function verifyWallet(page,chat) {
   await page.evaluate(()=>{fixture.coins=5180;paidEvent(fixture.coins);fixture.hold=false;fixture.resume();});
   assert.equal(await open.innerText(),'5,180');
   assert.equal(await draft.inputValue(),'這一句還沒有送出');
-  assert.ok(Math.abs(await chat.locator('#msglist').evaluate(el=>el.scrollTop)-y)<3);
+  await soundtrack('Main');
+  const after=await read();
+  assert.ok(Math.abs(after.y-before.y)<3,JSON.stringify({before,after}));
+  console.log('Wallet return',JSON.stringify({before,after}));
   assert.equal(await enter(),store);
   await store.locator('[data-s="back"]').click();
   await nested.waitFor({state:'hidden'});

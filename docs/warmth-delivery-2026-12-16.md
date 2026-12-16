@@ -41,6 +41,12 @@ ROOM_CASE=settings node tools/perf-test/chat-recovery.e2e.mjs
 - 在隔离账号运行 `ROOM_CASE=wallet node tools/perf-test/chat-recovery.e2e.mjs`。用本地替代接口提供交易，验证真实页面的跳转、贴边、草稿、阅读位置、缓存重入、扣款并发、断网重试和退出账号。另用 `node tools/relay-test/voice-wallet.e2e.mjs` 在本地 PostgreSQL 和浏览器检查 200 笔交易、筛选与触控尺寸。测试不会操作生产订单。
 - 此次前端更新没有数据库迁移，未更改价格、付费确认或计费逻辑。可独立回退该提交，保留后续变更，为 `index.html`、`sw.js` 同步更新版本并重建入口索引。保留的收起偏好不影响旧版。
 
+## 钱包与设置切页的音频兼容性
+
+Linux WebKit WPE 26.6 在首次点击后切换应用配乐时曾退出。测试记录到 `webaudioSrcTask` 线程中止，创建音频上下文的调用来自 `os/ost.js` 的配乐解锁。该环境改用两台原生播放器控制音量，沿用相同曲目、淡入淡出曲线和语音避让。其他浏览器和 iOS 的配乐路径不变。
+
+`ROOM_CASE=wallet` 在原始默认环境用滚轮上翻后，检查离开和返回的滚动位置、草稿以及钱包和聊天两首曲目的切换。`ROOM_CASE=voice` 从聊天资料卡返回主屏再打开设置，核对单聊和全局开关。Linux WebKit 的结果不能代替 iOS 真机。回退音频兼容提交时同步更新入口和缓存版本，钱包独立保留。
+
 ## 追加性能巡检
 
 原三页的记录见 [3D 巡检](warmth-3d-2026-12-16.md)。另一次主线检查发现宅邸与人格调香室的长任务。`os/manor/explore.js` 分批准备初次绘制所需的资源，后续切换灯光时继续接收滑动。`os/w3d.js` 和 `os/persona-3d.js` 通过 `os/w3d-light.js` 共用环境光资源的加载和还原逻辑。软渲染时按需读取 `os/w3d-perfume.bin`，由 `sw.js` 限量缓存。文件不可用时尝试在 Worker 中计算，缺少相关接口时仍可走原有的同步光照，耗时可能较长。

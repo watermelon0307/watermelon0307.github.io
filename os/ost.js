@@ -24,7 +24,11 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const IOS = /iP(hone|ad|od)/.test(navigator.platform || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /iPhone|iPad|iPod/.test(navigator.userAgent || '');
   const AS = (() => { try { return navigator.audioSession || null; } catch { return null; } })();
-  const USE_WA = !IOS || !!AS;   // 舊 iPhone 沒有 audioSession：Web Audio 會被靜音模式消音，就直接用播放器
+  // Linux WebKit 切換音軌時，兩個媒體來源送進 Web Audio 可令網頁進程退出。
+  // 這裡的播放器可直接控制音量，沿用 apply() 的交叉淡化與語音避讓。
+  const linuxWebKit = /Linux/.test(navigator.platform || '') && /AppleWebKit/.test(navigator.userAgent) &&
+    !/Chrome|Chromium|Android|Edg\//.test(navigator.userAgent);
+  const USE_WA = IOS ? !!AS : !linuxWebKit;   // 舊 iPhone 沒有 audioSession：Web Audio 會被靜音模式消音，就直接用播放器
   const HARD = IOS && !USE_WA;   // 不能調音量：換歌直接切
 
   // ---------- 曲庫：id、名稱、副標、長度（秒）、封面兩個顏色 ----------
