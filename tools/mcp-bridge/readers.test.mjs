@@ -1,15 +1,14 @@
 // Browser regression test. Local fixtures only, including all accounts and upstream responses.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { mobileBrowser, mobileOptions } from './fixtures/mobile-browser.mjs';
 import { fileURLToPath } from 'node:url';
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+const browser = await mobileBrowser();
 const origin = 'https://warmth.test', sb = 'https://project.test';
-const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-TW', reducedMotion: 'reduce', serviceWorkers:'block' });
+const page = await browser.newPage({ ...mobileOptions(390), locale: 'zh-TW', reducedMotion: 'reduce', serviceWorkers:'block' });
 page.setDefaultTimeout(5000);
 const $ = selector => page.locator(selector);
-const open = id => $('[data-a=reader][data-id="'+id+'"]').click();
+const open = id => $('[data-a=reader][data-id="'+id+'"]').tap();
 const close = async () => {
   await $('.cn-shx').click();
   await $('#cnsheet').waitFor({state:'hidden'});
@@ -43,7 +42,7 @@ try {
       const tools = catalog[id].map(name => ({
         name, annotations:{readOnlyHint:true,destructiveHint:false},
         inputSchema:{type:'object',properties:name==='mcd_product'?{product:{type:'string'}}:
-          name==='fetch_urls'?{urls:{type:'array',items:{type:'string'},maxItems:3}}:{},required:name==='mcd_product'?['product']:[]}
+          name==='fetch_url'?{url:{type:'string'}}:name==='fetch_urls'?{urls:{type:'array',items:{type:'string'},maxItems:3}}:{},required:name==='mcd_product'?['product']:[]}
       }));
       const data = rpc.params.name === 'mcd_menu'
         ? {category:'漢堡',items:[{title:'巨無霸',product:'Big-Mac',url:'https://www.mcdonalds.com.cn/product/Big-Mac'},
@@ -69,6 +68,9 @@ try {
     await page.reload();
   }
   await login('A');
+  await page.evaluate(()=>WarmthConnect.go('mcp'));
+  await $('#cnview [data-p=mobile]').tap();
+  await $('.cn-p-mobile').waitFor();
   await open('mcd-mcp');
   await $('[data-tool=mcd_menu]').click();
   await $('#cn-tool-form [type=submit]').click();
@@ -98,7 +100,14 @@ try {
   }
   assert.equal(await page.evaluate(()=>WMCP.tools().length),9);
   await open('fetcher');
-  await $('[data-tool=fetch_urls]').click();
+  await $('[data-tool=fetch_url]').tap();
+  await $('#cn-tool-form input[type=url]').fill('https://example.com/one');
+  await $('#cn-tool-form [type=submit]').tap();
+  await $('.cn-reading').waitFor();
+  assert.equal(calls.at(-1).rpc.params.arguments.url,'https://example.com/one');
+  await close();
+  await open('fetcher');
+  await $('[data-tool=fetch_urls]').tap();
   await $('#cn-tool-form textarea').fill('https://example.com/\nhttps://example.org/');
   await $('#cn-tool-form [type=submit]').click();
   await $('.cn-reading').waitFor();

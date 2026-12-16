@@ -17,7 +17,7 @@ const ok = (c, m) => { assert.ok(c, m); n++; console.log('  ✓ ' + m); };
 const fixture = new URL('./fixtures/fake-stdio-server.mjs', import.meta.url);
 const fakeKey = 'fake-key-testing-only';
 const launch = 'if (process.env.WARMTH_BRIDGE_TOKEN) throw Error("bridge token leaked"); console.error("ak=" + process.env.BAIDU_MAPS_API_KEY); await import(' + JSON.stringify(fixture.href) + ')';
-const br = spawn(process.execPath, [BRIDGE, '--port', String(PORT), '--origin', 'https://watermelon0307.github.io', '--timeout', '5', '--', process.execPath, '--input-type=module', '-e', launch], {
+const br = spawn(process.execPath, [BRIDGE, '--port', String(PORT), '--origin', 'https://watermelon0307.github.io,capacitor://localhost,https://localhost', '--timeout', '5', '--', process.execPath, '--input-type=module', '-e', launch], {
   stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, WARMTH_BRIDGE_TOKEN: TOKEN, BAIDU_MAPS_API_KEY: fakeKey }
 });
 let log = '';
@@ -33,6 +33,11 @@ try {
   const options = origin => fetch(URL_, { method:'OPTIONS', headers:{ Origin:origin } });
   const allowed = await options('https://watermelon0307.github.io');
   ok(allowed.status === 204 && allowed.headers.get('Access-Control-Allow-Origin') === 'https://watermelon0307.github.io', '允許正式站的預檢請求');
+  for (const app of ['capacitor://localhost','https://localhost']) {
+    const res = await options(app);
+    ok(res.status === 204 && res.headers.get('Access-Control-Allow-Origin') === app, '允許餘溫 App 預檢');
+  }
+  ok((await options('https://localhost.example.org')).status === 403, '拒絕非允許來源');
   ok((await options('https://other.example')).status === 403, '其他網站無法預檢');
   ok((await fetch(URL_, { headers:{ Origin:'null', Authorization:'Bearer ' + TOKEN } })).status === 403, '即使有 Token 也不接受不明網頁來源');
 

@@ -1,17 +1,14 @@
 // No real accounts, GPS, orders or network. Run the actual browser, vault, tool router and approval UI.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { mobileBrowser, mobileOptions } from './fixtures/mobile-browser.mjs';
 import { fileURLToPath } from 'node:url';
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+const browser = await mobileBrowser();
 const origin = 'https://warmth.test',
   backend = 'https://project.test',
   secret = 'personal+/&=example';
 const page = await browser.newPage({
-  viewport: { width: 375, height: 812 },
-  hasTouch: true,
-  isMobile: true,
+  ...mobileOptions(375),
   serviceWorkers: 'block',
   reducedMotion: 'reduce',
 });
@@ -63,7 +60,7 @@ const dismiss = async () => {
   await $('.cn-shx').click();
   await $('#cnsheet').waitFor({ state: 'hidden' });
 };
-const connect = async () => $('[data-a=didi]').click();
+const connect = async () => $('[data-a=didi]').tap();
 async function plan(mode) {
   await $('#cn-didi [name=city]').fill('北京市');
   await $('#cn-didi [name=start]').fill('地點甲');
@@ -147,6 +144,7 @@ try {
   await page.evaluate(() => WarmthConnect.go(''));
   await connect();
   const key = $('#cn-didi [name=key]');
+  assert.match(await $('.cn-sheet a.cn-link').getAttribute('href'), /didichuxing\.com\/\?PR_MARK_KEY=SHOW_CONTROL/);
   for (const [input, why] of [
     ['bad-key', '拒絕存取'],
     ['no-query', '沒有開放'],

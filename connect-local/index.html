@@ -130,6 +130,16 @@ details p {font-size:15px;margin-top:10px}
 <li>若瀏覽器詢問區域網路權限，請先核對餘溫網址。連線成功表示已取得工具清單。請另外檢查美團商家列表、小紅書登入狀態或百度地圖查詢結果。</li>
 </ol>
 </section>
+<section id="mobile">
+<h2>手機連接個人服務</h2>
+<p><a href="../os/Connect.html#mobile">打開餘溫手機工具</a>。麥當勞公開菜單、Fetcher、百度地圖和滴滴查詢不需要下載這個部署包。微信朋友圈可以直接複製草稿或使用系統分享。</p>
+<ol>
+<li>小紅書請在自己的主機啟動新版部署包選項 3，保留視窗並取得專屬 Token。微信進階版需在已登入微信的 Mac 運行 <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/mcp-services.md">朋友圈橋接器</a>。</li>
+<li>透過個人 HTTPS 反向代理或私人網路，只將自己的 <code>/mcp</code> 對應到主機的 <code>127.0.0.1:8807/mcp</code>（小紅書）或 <code>127.0.0.1:8804/mcp</code>（微信）。各用獨立網域和強隨機 Token。保留 Authorization、Origin 與預檢請求。切勿公開 18060、Cookie 或金鑰。</li>
+<li>手機點「小紅書 → 連接個人服務」，或「微信朋友圈 → 進階」。確認是自己的 HTTPS 網域後輸入網址和 Token。若未帶 Token 的請求沒有被拒絕，餘溫會停止連線。</li>
+<li>首次使用小紅書可在主機登入，或在工具清單取得登入碼並用本人 App 掃描。若不能從相簿掃碼，請用另一台裝置顯示登入碼。使用時個人主機需保持在線。</li>
+</ol>
+</section>
 <div class="faq">
 <h2>常見問題</h2>
 <details><summary>如何同時啟動服務、停止或重新連線？</summary><p>每項服務開一個啟動視窗，使用期間保持開啟。按 Ctrl+C 停止該服務，下次重新啟動即可沿用金鑰。同一服務一次只能開一份。手機不能直接使用電腦的 localhost，請勿把連接埠公開到網際網路。</p></details>

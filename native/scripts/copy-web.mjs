@@ -57,6 +57,9 @@ const MUST_HAVE = [
   'yw-native-runtime.js', 'yw-native.css', 'yw-screen.js', 'yw-screen.css',
   'yowen-supabase.js', 'yowen-auth-config.js', 'vendor/supabase-js.2.119.2.js',
   'os/bridge.js', 'os/adapters.js', 'os/Main.dc.html', 'os/screen-chat.js', 'icons/icon-512.png',
+  // Mobile MCP discovery, account-specific credentials, forms and tool validation.
+  'os/Connect.html', 'os/connect.js', 'os/connect-mobile.js', 'os/connect.css', 'os/didi.js',
+  'os/mcp.js', 'os/mcp-vault.js', 'os/mcp-cards.js', 'os/mcp-agent.js', 'os/flow/schema.mjs', 'os/flow/graph.mjs',
   // 「這台手機」（YWDevice）：核心＋各平台轉接檔；App 版的分享進來、收件匣在 yw-device-iphone.js
   'yw-device.js', 'yw-device-android.js', 'yw-device-ios.js', 'yw-device-iphone.js', 'yw-device-web.js', 'os/Device.html', 'os/device-page.js',
   // 感知（她的生活有動靜才叫醒 TA）：核心、採集端（原生外掛 WarmthPercept 的網頁那一側）、感知頁

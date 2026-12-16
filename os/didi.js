@@ -19,7 +19,7 @@ window.WarmthDidi = function ({
     const s = find();
     const action = live(s) ? '查詢出行' : !s ? '連接滴滴' : !s.on ? '已停用 · 管理' : '重新連接';
     return (
-      '<div class="cn-reader"><div><b>滴滴出行</b><p>以個人 MCP Key 查詢地點、路線與預估車資。免安裝，不會叫車。</p></div>' +
+      '<div class="cn-reader"><div><b>滴滴出行</b><p>用個人 Key 查地點、路線和預估車資，不會叫車。</p></div>' +
       '<button type="button" class="cn-mini go" data-a="didi" data-id="didi">' +
       action +
       '</button></div>'
@@ -63,8 +63,8 @@ window.WarmthDidi = function ({
     if (old?.locked) return toast('請在原帳號和裝置上解鎖');
     const content =
       '<p class="cn-p">在滴滴官方控制台取得自己的 MCP Key。只需綁定一次，不要把 Key 傳到聊天中。</p>' +
-      '<a class="cn-link" target="_blank" rel="noopener noreferrer" href="https://mcp.didichuxing.com/claw">前往滴滴官方控制台 ↗</a>' +
-      '<form class="cn-form" id="cn-didi" autocomplete="off"><label>個人 MCP Key<input name="key" type="password" required maxlength="512" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="只貼上 Key"></label>' +
+      '<a class="cn-link" target="_blank" rel="noopener noreferrer" href="https://mcp.didichuxing.com/?PR_MARK_KEY=SHOW_CONTROL">前往滴滴官方控制台 ↗</a>' +
+      '<form class="cn-form" id="cn-didi" autocomplete="off"><label>個人 MCP Key<input name="key" type="password" required maxlength="512" autocomplete="new-password" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="只貼上 Key"></label>' +
       '<p class="cn-note">餘溫會加密儲存在這台裝置，連線時經餘溫後端轉送給滴滴。僅開放查詢，地點與座標會先請你確認。</p>' +
       '<button class="cn-btn wide" type="submit">' +
       (old ? '驗證並更新' : '驗證並連接') +

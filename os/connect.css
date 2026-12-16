@@ -253,7 +253,7 @@
 .cn-chips .cn-note { margin: 0 4px; }
 #cn-didi [data-detail] { display: block; overflow-wrap: anywhere; }
 #cn-didi .cn-note, #cn-didi .cn-err:not(:empty) { margin-top: 14px; }
-#cn-didi .cn-err:empty { display: none; }
+#cn-mobile-bind .cn-err:empty, #cn-didi .cn-err:empty { display: none; }
 .cn-mkgrid { display: grid; gap: 12px; }
 .cn-readers { display: grid; gap: 10px; margin-bottom: 18px; }
 .cn-readers .cn-h2 { flex-wrap: wrap; margin: 4px 4px 0; }
@@ -262,7 +262,7 @@
 .cn-reader > div, .cn-reading .cn-item > div { flex: 1 1 144px; min-width: 0; overflow-wrap: anywhere; }
 .cn-reader b, .cn-reading b { font-size: 15px; }
 .cn-reader p, .cn-reading .cn-item p { margin-top: 4px; font-size: 13px; line-height: 1.6; color: var(--wk-ink-2); }
-.cn-reader .cn-mini, .cn-reading .cn-mini { justify-content: center; min-height: 42px; }
+.cn-reader .cn-mini, .cn-reading .cn-mini { justify-content: center; min-height: 44px; }
 .cn-mk .cn-reader, .cn-sheet .cn-reader { margin-top: 12px; }
 .cn-mk .cn-reader b { display: none; }
 .cn-mk .cn-alternate { margin: 18px 0 0; font-size: 14px; }
@@ -270,12 +270,32 @@
 .cn-reading .cn-item { padding: 12px 0; border-bottom: 1px solid var(--wk-line-2); }
 .cn-reading a { color: var(--wk-acc); text-decoration: none; }
 .cn-reading a svg { width: 14px; height: 14px; margin-left: 5px; }
-@media (min-width: 1040px) {
+@media (min-width: 310px) {
   .cn-readers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cn-readers .cn-h2 { grid-column: 1 / -1; }
   .cn-readers .cn-reader { flex-direction: column; align-items: stretch; }
   .cn-readers .cn-reader > div { flex-basis: auto; }
+  .cn-readers .cn-reader:last-child { grid-column: 1 / -1; }
+  .cn-p-mobile .cn-readers .cn-reader:last-child { flex-direction: row; align-items: center; }
+  .cn-p-mobile .cn-readers .cn-reader:last-child > div { flex-basis: 140px; }
 }
+@media (max-width: 759px) {
+  .cn-p-mobile { padding-inline: 14px; }
+  .cn-readers .cn-h2 { gap: 6px; }
+  .cn-readers .cn-reader { background: linear-gradient(145deg, var(--wk-surface), color-mix(in srgb, var(--wk-acc) 8%, var(--wk-surface))); }
+  .cn-readers .cn-reader b { font-size: clamp(14px, 4vw, 15.5px); }
+  .cn-readers .cn-reader .cn-mini.go { box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 2px 5px #2746670c; }
+  .cn-readers .cn-reader { padding: 12px; gap: 10px; min-width: 0; }
+  .cn-readers .cn-reader p { line-height: 1.48; }
+  .cn-readers .cn-mini { white-space: normal; padding: 5px; }
+  .cn-sheet .cn-form :is(input,textarea,select) { min-width: 0; max-width: 100%; scroll-margin: 12px; }
+  .cn-sheet .cn-form label { min-width: 0; }
+}
+@media (max-width: 759px), (pointer: coarse) {
+  #cnroot .cn-sheet .cn-mini, #cnroot .cn-sheet .cn-shx { min-height: 44px; min-width: 44px; }
+  .cn-sheet .cn-btn, .cn-readers button { touch-action: manipulation; }
+}
+.cn-sheet .cn-login { -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
 .cn-mk { min-width: 0; display: flex; flex-direction: column; padding: 16px 18px; transition: box-shadow var(--wk-t-base) var(--wk-ease); }
 .cn-mk.hl { box-shadow: var(--wk-edge), 0 0 0 2px var(--wk-acc); }
 .cn-mk header { display: flex; align-items: center; gap: 12px; }

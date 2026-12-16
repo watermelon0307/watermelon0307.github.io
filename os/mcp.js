@@ -216,19 +216,35 @@
   function didiProfile(s) {
     return !!s && (s.authType === 'didi-query' || s.marketId === 'didi-query');
   }
-  function didiAllowed(t) {
+  const baiduQueries = Object.freeze({
+    map_search_places:'搜尋地點', map_place_details:'地點詳情', map_geocode:'地址轉座標',
+    map_reverse_geocode:'座標查地址', map_directions:'規劃路線', map_directions_matrix:'查詢距離和時間',
+    map_weather:'天氣', map_road_traffic:'即時路況', map_district_search:'行政區查詢', map_geoconv:'座標轉換'
+  });
+  function baiduProfile(s) {
+    return !!s && (s.authType === 'baidu-query' || s.marketId === 'baidu-query');
+  }
+  const baidu = Object.freeze({is:baiduProfile, endpoint:'https://mcp.map.baidu.com/mcp', queries:baiduQueries,
+    authType:'baidu-query', param:'ak', name:'百度地圖', label:'AK'});
+  const didi = Object.freeze({is:didiProfile, endpoint:didiEndpoint, queries:didiQueries,
+    authType:'didi-query', param:'key', name:'滴滴出行', label:'MCP Key'});
+  function queryProfile(s) {
+    return baiduProfile(s) ? baidu : didiProfile(s) ? didi : null;
+  }
+  function queryAllowed(profile,t) {
     var ann = t && (t.annotations || t.ann) || {};
-    return !!t && Object.hasOwn(didiQueries,t.name) && ann.destructiveHint !== true && ann.readOnlyHint !== false;
+    return !!t && Object.hasOwn(profile.queries,t.name) && ann.destructiveHint !== true && ann.readOnlyHint !== false;
   }
   // 驗證資料不跟著雲端存檔走。換裝置後先請使用者補填，不要送出空白或範例金鑰。
   function credentialError(srv) {
     if (srv.locked) return '憑證已鎖定，請重新驗證';
-    if (didiProfile(srv)) {
-      if (srv.authType !== 'didi-query' || srv.transport !== 'http' || srv.via !== 'relay' ||
-          srv.url !== didiEndpoint || srv.protocol !== 'legacy' || srv.info?.proto === MODERN)
-        return '滴滴查詢僅可連接官方端點，請重新綁定';
+    const profile = queryProfile(srv);
+    if (profile) {
+      if (srv.authType !== profile.authType || (srv.marketId && srv.marketId !== profile.authType) || srv.transport !== 'http' || srv.via !== 'relay' ||
+          srv.url !== profile.endpoint || srv.protocol !== 'legacy' || srv.info?.proto === MODERN)
+        return profile.name + '查詢僅可連接官方端點，請重新綁定';
       if (!/^[\x21-\x7e]{1,512}$/.test(srv.auth || '') || /^(?:https?:|YOUR_(?:MCP|API)_KEY$)/i.test(srv.auth))
-        return '請填入個人滴滴 MCP Key，不要貼網址';
+        return '請填入個人' + profile.name + ' ' + profile.label + '，不要貼網址';
       return '';
     }
     if (srv.authType === 'warmth' && !readerId(srv)) return '雲端工具網址不符，請從萬物互聯重新啟用';
@@ -365,17 +381,18 @@
   }
   var seq = 0;
   function rpc(srv, method, params, opt) {
-    return didiProfile(srv) ? didiRpc(srv, method, params, opt || {}) : sendRpc(srv, method, params, opt);
+    const profile = queryProfile(srv);
+    return profile ? queryRpc(profile, srv, method, params, opt || {}) : sendRpc(srv, method, params, opt);
   }
-  async function didiRpc(srv, method, params, opt) {
+  async function queryRpc(profile, srv, method, params, opt) {
     var error = credentialError(srv);
     if (error) throw Error(error);
     if (!['initialize','notifications/initialized','ping','tools/list','tools/call'].includes(method))
-      throw Error('滴滴查詢不支援這個操作');
+      throw Error(profile.name + '查詢不支援這個操作');
     var key = srv.auth;
     var name = params?.name;
-    if (method === 'tools/call' && (!Object.hasOwn(didiQueries,name) || !srv.id || opt.confirmed !== true))
-      throw Error('僅可執行經本人確認的滴滴查詢');
+    if (method === 'tools/call' && (!Object.hasOwn(profile.queries,name) || !srv.id || opt.confirmed !== true))
+      throw Error('僅可執行經本人確認的' + profile.name + '查詢');
     if (stopped() || opt.signal?.aborted) throw cancelled();
     var login = requestScope(opt, 12000);
     var access;
@@ -389,15 +406,15 @@
         })
       ]);
     } finally { login.close(); }
-    if (!access || !token()) throw Error('請先登入餘溫，再連接滴滴出行');
-    if (stopped() || opt.signal?.aborted || !didiProfile(srv) || credentialError(srv) || key !== srv.auth) throw cancelled();
+    if (!access || !token()) throw Error('請先登入餘溫，再連接' + profile.name);
+    if (stopped() || opt.signal?.aborted || queryProfile(srv) !== profile || credentialError(srv) || key !== srv.auth) throw cancelled();
     if (method === 'tools/call') {
       var t = srv.tools?.find(function (x) { return x.name === name; });
-      if (!didiAllowed(t) || params.name !== name) throw Error('這個工具不在滴滴查詢清單');
+      if (!queryAllowed(profile,t) || params.name !== name) throw Error('這個工具不在' + profile.name + '查詢清單');
       checkAccess(srv,t,opt);
     }
     var result = await sendRpc(srv,method,params,opt,access);
-    if (method === 'tools/list' && Array.isArray(result?.tools)) result.tools = result.tools.filter(didiAllowed);
+    if (method === 'tools/list' && Array.isArray(result?.tools)) result.tools = result.tools.filter(t => queryAllowed(profile,t));
     return result;
   }
   function sendRpc(srv, method, params, opt, access) {
@@ -429,14 +446,15 @@
     if (srv.via === 'direct') return directRpc(srv, method, params, opt.notify, opt);
     var f = fn();
     if (!f) return Promise.reject(new Error('這個網站還沒設定 Supabase'));
-    if (didiProfile(srv) && (!/^https:\/\/[a-z0-9.-]+$/i.test(readerBase) || !f.key || f.url !== readerBase + '/functions/v1/mcp'))
-      return Promise.reject(Error('滴滴查詢只能透過餘溫專案的轉送服務'));
+    const profile = queryProfile(srv);
+    if (profile && (!/^https:\/\/[a-z0-9.-]+$/i.test(readerBase) || !f.key || f.url !== readerBase + '/functions/v1/mcp'))
+      return Promise.reject(Error(profile.name + '查詢只能透過餘溫專案的轉送服務'));
     var msg = { jsonrpc: '2.0', method: method };
     if (!opt.notify) msg.id = ++seq;
     if (params) msg.params = params;
     var body = { url: srv.url, rpc: msg, protocol: proto };
     if (proto===MODERN&&method==='tools/call')body.headers=paramHeaders(srv,method,params);
-    if (didiProfile(srv)) body.url = didiEndpoint + '?key=' + encodeURIComponent(srv.auth);
+    if (profile) body.url = profile.endpoint + '?' + profile.param + '=' + encodeURIComponent(srv.auth);
     else if (srv.authType==='apikey')body.headers=Object.assign({},body.headers,{'X-API-Key':srv.auth});
     else if (srv.auth) body.auth = /^(Bearer|Basic|Token)\s/i.test(srv.auth) ? srv.auth : 'Bearer ' + srv.auth;
     if (proto !== MODERN && srv.session) body.session = srv.session;
@@ -451,7 +469,7 @@
       })
       .then(function (x) {
         var j = x.j;
-        if (didiProfile(srv) && x.st === 401) throw Error('餘溫登入已失效，請重新登入');
+        if (profile && x.st === 401) throw Error('餘溫登入已失效，請重新登入');
         if (!j) throw new Error('轉送函式回了看不懂的東西（' + x.st + '）');
         var upstreamStatus=j.status||Number(/^http_(\d+)$/.exec(j.code||'')?.[1]);
         if ([400,404,405,406,415].includes(upstreamStatus)&&method==='server/discover')throw Object.assign(new Error('HTTP '+upstreamStatus),{status:upstreamStatus,code:j.rpc?.error?.code});
@@ -526,18 +544,19 @@
         srv.info.excludedTools=before-raw.length;
       }
       if(new Set(raw.map(function(t){return t.name;})).size!==raw.length)throw Error('服務回傳重複的工具名稱');
+      const profile = queryProfile(srv);
       srv.tools = raw.map(function (t) {
         return {
           name: String(t.name || ''),
-          title: didiProfile(srv) ? didiQueries[t.name] : String((t.annotations && t.annotations.title) || t.title || ''),
+          title: profile ? profile.queries[t.name] : String((t.annotations && t.annotations.title) || t.title || ''),
           desc: String(t.description || '').slice(0, 600),
           schema: t.inputSchema || null, outputSchema:t.outputSchema || null,
           ann: t.annotations || {},
-          need: didiProfile(srv) || (readerId(srv) && t.annotations?.readOnlyHint === true && t.annotations.destructiveHint === false)
+          need: profile || (readerId(srv) && t.annotations?.readOnlyHint === true && t.annotations.destructiveHint === false)
             ? 'search' : needOf(t)
         };
       }).filter(function (t) { return t.name; });
-      if (didiProfile(srv) && !srv.tools.length) throw Error('這把 Key 沒有開放可用的滴滴地圖或估價工具');
+      if (profile && !srv.tools.length) throw Error('這把 ' + profile.label + ' 沒有開放可用的' + profile.name + '查詢工具');
       return srv.tools;
     });
   }
@@ -609,6 +628,7 @@
   // 好友私訊與 QQ 帳號只給這次操作使用，不把回傳內容抄進操作紀錄。
   function privateQQ(t) { return /^(get_qqbot_status|read_qqbot_messages|send_qqbot_message|qqbot_list_pending|qqbot_list_history|qqbot_reply_event)$/.test(t.name); }
   function actionWarning(t) {
+    if (Object.hasOwn(baiduQueries,t.name)) return '本次查詢會送往百度地圖。請核對地址或座標，並確認願意使用個人 AK 的額度。';
     if (Object.hasOwn(didiQueries,t.name)) return '本次查詢會經餘溫轉送至滴滴。請確認願意提供上方地點或座標，不會叫車。';
     if (t.name === 'add_food_to_cart') return '即將在美團視窗加購一份餐點。請核對店家、餐點和價格。若無法確認結果，請先檢查購物車。';
     if (t.name === 'click_target') return '將在本機視窗點擊指定項目。請核對頁面及完整店名。';
@@ -778,10 +798,11 @@
       s.tools = Array.isArray(s.tools) ? s.tools.filter(t=>t && typeof t.name === 'string') : [];
       if(window.WMCPVault) window.WMCPVault.restore(s);
       if (!Array.isArray(s.tools)) s.tools=[];
-      if (didiProfile(s)) {
+      const profile = queryProfile(s);
+      if (profile) {
         s.memSrc = false;
         s.memWrite = false;
-        s.tools = s.tools.filter(didiAllowed).map(function (t) { return Object.assign(t,{need:'search',title:didiQueries[t.name]}); });
+        s.tools = s.tools.filter(t => queryAllowed(profile,t)).map(t => Object.assign(t,{need:'search',title:profile.queries[t.name]}));
       }
       (s.tools || []).forEach(function (t) { if (knownNeed(t.name)) t.need = needOf(t); t[sourceRevision]=s.connectionId||''; });
       if (credentialError(s)) { s.err = credentialError(s); s.tools = []; s.session = ''; }
@@ -930,7 +951,7 @@
   /* ---------- 瀏覽器直連（對方有開 CORS 才行；本機橋接器 http://localhost 常用這條） ---------- */
   var dseq = 0;
   async function directRpc(srv, method, params, notify, opt) {
-    if (didiProfile(srv)) throw Error('滴滴查詢僅能經餘溫轉送');
+    if (queryProfile(srv)) throw Error('地圖查詢僅能經餘溫轉送');
     if (srv.authType === 'warmth') {
       var id = readerId(srv);
       if (!id || stopped()) throw Error('雲端工具網址或帳號已變更');
@@ -1061,7 +1082,7 @@
   ];
   // 付款、下單、對外發訊息、刪除：再怎麼開都最多 L3（每次都要你確認）
   var DEL = /delete|remove|drop|destroy|erase|purge|unlink|刪除|删除|清空/i;
-  function sensitive(t) { if (!t) return false; return Object.hasOwn(didiQueries,t.name) || /^(add_food_to_cart|click_target)$/.test(t.name) || !!ALWAYS[t.need] || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
+  function sensitive(t) { if (!t) return false; return Object.hasOwn(baiduQueries,t.name) || Object.hasOwn(didiQueries,t.name) || /^(add_food_to_cart|click_target)$/.test(t.name) || !!ALWAYS[t.need] || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
   function maxLv(t) { return userOnly(t) ? 0 : sensitive(t) ? 3 : 4; }
   function roles() { return readGrant(RK) ?? {}; }
   function level(cid, sid, t, snapshot) {
@@ -1315,7 +1336,7 @@
   }
 
   window.WMCP = {
-    didi: Object.freeze({is:didiProfile, endpoint:didiEndpoint, queries:didiQueries}),
+    didi, baidu, queryProfile,
     scheduleSlot: scheduleSlot,
     PERMS: PERMS, ALWAYS: ALWAYS, STATES: ST, PROTO: PROTO,
     ready: ready, relay: fn, credentialError: credentialError, readerURL: readerURL, readerId: readerId,

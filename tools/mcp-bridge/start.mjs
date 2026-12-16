@@ -216,6 +216,7 @@ async function main(args) {
     return;
   }
   const bridgeToken = check ? key() : config.token;
+  const origins = id === 'xiaohongshu' ? [site, 'capacitor://localhost', 'https://localhost'] : [site];
   const env = id === 'xiaohongshu' ? runtimeEnv(false) : runtimeEnv(true);
   let binary, command;
   console.log('WARMTH CONNECT · ' + service.label);
@@ -263,7 +264,7 @@ async function main(args) {
       await waitFor(18060, null, stop.signal);
     }
     launch('餘溫橋接器', process.execPath, [
-      join(here, 'bridge.mjs'), '--port', String(service.port), '--origin', site, '--', ...command
+      join(here, 'bridge.mjs'), '--port', String(service.port), '--origin', origins.join(','), '--', ...command
     ], { ...env, WARMTH_BRIDGE_TOKEN: bridgeToken });
     await waitFor(service.port, bridgeToken, stop.signal);
     const count = await tools(service, bridgeToken, stop.signal);

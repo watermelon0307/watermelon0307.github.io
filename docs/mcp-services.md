@@ -2,9 +2,28 @@
 
 [Flow Studio 與背景主機](warmth-connect-flow.md) 整理了工作流、版本協商、憑證遷移、授權及部署方法。
 
+## 手機工具
+
+登入餘溫後，從「設定 → 萬物互聯 → 手機工具」進入，也可以在同一個瀏覽器打開[手機工具](https://watermelon0307.github.io/os/Connect.html#mobile)。安裝版 App 與網頁版各有獨立的登入狀態和裝置金鑰。第一次使用新版本請先重新開啟餘溫。
+
+| 服務 | 手機上的操作 | 條件 |
+| --- | --- | --- |
+| 麥當勞中國 | 啟用雲端版後查菜單、營養與公告 | 公開查詢不含個人優惠券 |
+| 滴滴出行 | 選城市、搜尋並核對地點，查詢路線或預估車資 | 個人 MCP Key，依帳號權限，手機快捷入口不會叫車 |
+| 百度地圖 | 連接地圖後，選「搜尋地點」「規劃路線」等，在送出前核對資料 | [百度官方開通說明](https://lbsyun.baidu.com/faq/api?title=mcpserver/quickstart)，個人服務端 AK 需開通 MCP |
+| 微信朋友圈 | 編寫草稿，複製或使用系統分享，最後在微信核對受眾和發佈 | 分享目標由系統和微信決定，複製後也可自行貼上。草稿在關閉面板時清除。進階填入 Mac 微信需個人橋接器 |
+| 小紅書（xpzouying） | 連接個人服務後選「顯示登入碼」，在自己的小紅書或 RedNote 內驗證 | 每人獨立部署及登入。若無法從相簿識別，需在另一台裝置顯示登入碼 |
+| Fetcher 網頁閱讀 | 貼上 HTTPS 網址，批次時每行一個 | 需公開靜態網頁，最多三個 |
+
+百度地圖的手機入口用 Streamable HTTP 連接官方 `https://mcp.map.baidu.com/mcp`，透過餘溫已驗證的轉送服務帶入 AK。裝置憑證庫分帳號加密儲存，匯出設定不含 AK。只允許明列的地圖查詢工具，每次送出地點前需確認。成功取得工具清單只代表伺服器可連線，實際 AK 權限、額度與費用以百度查詢回應和帳戶為準。不要把 AK 放在網址或聊天訊息中。
+
+[個人服務手機連線步驟](https://watermelon0307.github.io/connect-local/#mobile)適用於小紅書和微信 Mac 橋接器。個人主機需要在線。使用自己管理且有有效憑證的 HTTPS 網域，只轉送 `/mcp` 至對應橋接器。請勿公開上游服務或共用登入狀態。手機先以不含金鑰的 GET 確認橋接器要求 Bearer 驗證，再送出握手，檢查必要工具後才保存連線。這項檢查不能替代確認網域所有權。新版小紅書部署包支援正式站、`capacitor://localhost` 和 `https://localhost`，舊版請用原設定檔重新啟動新版。微信橋接器需在 Mac 登入微信，手動啟用發文權限。完成工具連線不代表已在微信發佈。
+
+觸控測試可在已安裝 Playwright 的環境執行 `node tools/mcp-bridge/mobile.test.mjs`、`node tools/mcp-bridge/readers.test.mjs` 以及 `node tools/mcp-bridge/didi.test.mjs`。預設 Chromium，設定 `WARMTH_MOBILE_ENGINE=webkit` 或 `WARMTH_PHONE_WIDTH=320` 可切換測試環境。這些測試使用隔離資料，不會實際分享、登入或建立訂單。
+
 ## 直接使用雲端工具
 
-登入餘溫，打開[萬物互聯總覽](https://watermelon0307.github.io/os/Connect.html)，在「雲端工具」按「啟用雲端版」。取得工具清單後就能操作，不必安裝橋接器或填寫其他服務的金鑰。可在「MCP Server」停用或移除連線。全域「查詢」和角色權限仍然有效。
+登入餘溫，打開[萬物互聯總覽](https://watermelon0307.github.io/os/Connect.html)，在「手機工具」按「啟用雲端版」。取得工具清單後就能操作，不必安裝橋接器或填寫其他服務的金鑰。可在「MCP Server」停用或移除連線。全域「查詢」和角色權限仍然有效。
 
 | 雲端工具 | 可以直接查詢 | 限制 |
 | --- | --- | --- |

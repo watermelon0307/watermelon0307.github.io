@@ -42,7 +42,7 @@ if (dash < 0 || dash === argv.length - 1) {
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 && i < dash ? argv[i + 1] : d; };
 const PORT = Number(opt('--port', 8790));
 const HOST = opt('--host', '127.0.0.1');
-const ORIGIN = opt('--origin', '');
+const ORIGINS = opt('--origin', '').split(',').filter(Boolean);
 const TOKEN = opt('--token', '') || process.env.WARMTH_BRIDGE_TOKEN || '';
 delete process.env.WARMTH_BRIDGE_TOKEN;  // 僅供橋接器驗證，不傳給底下的第三方程序
 const TIMEOUT = Math.max(5, Number(opt('--timeout', 120)) || 120) * 1000;
@@ -188,7 +188,7 @@ const cors = (req) => ({
 });
 const json = (res, code, h, obj) => { res.writeHead(code, { ...h, 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 const srv = http.createServer((req, res) => {
-  if (ORIGIN && req.headers.origin && req.headers.origin !== ORIGIN) {
+  if (ORIGINS.length && req.headers.origin && !ORIGINS.includes(req.headers.origin)) {
     json(res, 403, {}, { error: '此網頁未獲准連線' }); return;
   }
   const h = cors(req);

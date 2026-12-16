@@ -109,7 +109,7 @@
       { n: '餓了麼', u: 'https://www.ele.me/', s: 'oauth', w: '沒有給一般 App 的點餐介面，要企業合作才拿得到下單介面' }
     ] },
     { k: 'ride', n: '出行與打車', d: '查詢路線、預估車資、建立叫車請求', items: [
-      { n: '百度地圖', u: 'https://lbsyun.baidu.com/', s: 'mcp', w: '用官方 Python MCP 服務查地點、路線、天氣與交通，先在電腦設定服務端 AK。', mk: 'baidu' },
+      { n: '百度地圖', u: 'https://lbsyun.baidu.com/', s: 'mcp', w: '在手機以個人 AK 連接百度官方服務，或用電腦的 Python 版查地點、路線與天氣。', mk: 'baidu' },
       { n: '滴滴出行', u: 'https://www.didiglobal.com/', s: 'mcp', w: '以個人 MCP Key 查詢中國大陸城市的地點、路線與預估車資。', mk: 'didi' },
       { n: '高德地圖', u: 'https://www.amap.com/', s: 'mcp', w: '高德有公開的 Web 服務 API（要自己申請 key），路線與地點查詢可以接；叫車不行', mk: 'amap' },
       { n: 'Uber', u: 'https://www.uber.com/', s: 'oauth', w: 'Rides API 已經收回，只給合作夥伴' },
@@ -119,12 +119,12 @@
       { n: '抖音', u: 'https://www.douyin.com/', s: 'self', w: '用手機抖音 App 掃描電腦上的登入碼，連上後可以一起刷影片、搜尋、看評論。', k: 'douyin', mk: 'dy2' },
       { n: 'TikTok', u: 'https://www.tiktok.com/', s: 'jump', w: '同抖音。有官方嵌入播放器，但要逐支影片取得 oEmbed' },
       { n: 'bilibili', u: 'https://www.bilibili.com/', s: 'ready', w: '一起看可以嵌入播放、讀公開的簡介與彈幕。也可啟用雲端查詢工具。', go: 'Watch.html', mk: 'bili' },
-      { n: '小紅書（xpzouying）', s: 'self', w: '查筆記與評論、發文和互動。需要本機服務、橋接器與本人掃碼。', mk: 'xiaohongshu' },
+      { n: '小紅書（xpzouying）', s: 'self', w: '用手機直連自己的 HTTPS 橋接器。需個人部署、本人掃碼，登入狀態留在個人服務。', mk: 'xiaohongshu' },
       { n: '小紅書（唯讀）', u: 'https://www.xiaohongshu.com/', s: 'self', w: '官方沒有公開的內容介面。社群的 xhs-mcp 用你自己掃碼登入的小紅書讀搜尋、筆記全文與評論、作者主頁（唯讀，不留言、不按讚）', k: 'xhs', mk: 'xhs' }
     ] },
     // 通訊：官方都沒有給個人的聊天介面。下面兩個都是社群寫的 MCP Server，用你自己的帳號登入（有被限制、凍結的風險）
     { k: 'chat', n: '通訊', d: '讀訊息、傳訊息、群組（社群寫的，用你自己的帳號）', items: [
-      { n: '微信朋友圈', s: 'self', w: '在 Mac 的微信視窗填入動態，最後由你核對發佈。', mk: 'wechat-moments' },
+      { n: '微信朋友圈', s: 'self', w: '手機可複製草稿或用系統分享。連接個人 Mac 橋接器可在微信視窗填入動態。', mk: 'wechat-moments' },
       { n: 'QQ Bot', s: 'self', w: '用 QQ 開放平台的機器人查看訊息與回覆事件。', mk: 'qq-bot' },
       { n: 'QQBot 好友私訊', s: 'self', w: '透過 telppa/QQBot 和本機 NapCat，收發指定 QQ 好友的文字和圖片。每次傳送都需確認。', mk: 'telppa-qqbot' },
       { n: '微信', u: 'https://weixin.qq.com/', s: 'self', w: '官方沒有給個人的聊天介面。社群的 MCP Server：iLink Bot（跨平台，推薦），或操作電腦版微信視窗的兩台（只限 Windows）。傳訊息每一次都要你確認；有被微信限制或封號的風險', k: 'wechat', mk: 'wxi' },
@@ -474,7 +474,7 @@
     if (/[?&]key=$/i.test(s.url || '')) return Promise.resolve({ ok: false, err: '網址裡的 key= 還是空的：先填你的金鑰' });
     if (s.transport === 'sse'&&s.via!=='direct') return Promise.resolve({ok:false,err:'舊版 SSE 需使用瀏覽器直連或 Flow Studio 背景主機'});
     var useRelay = s.via !== 'direct';
-    if (useRelay && !M.didi.is(s) && !(relay && relay.ok)) return Promise.resolve({ ok: false, err: (relay && relay.msg || '轉送函式還沒準備好') + '。要試瀏覽器直連，把「連線方式」改成直連。' });
+    if (useRelay && !M.queryProfile(s) && !(relay && relay.ok)) return Promise.resolve({ ok: false, err: (relay && relay.msg || '轉送函式還沒準備好') + '。要試瀏覽器直連，把「連線方式」改成直連。' });
     var p = M.connect(s,{signal:opt.signal}).then(function (info) {
       return M.list(s,{signal:opt.signal}).then(function (tools) { return { info: info, tools: tools }; });
     });
@@ -618,6 +618,7 @@
   /* ---------- 分頁 ---------- */
   var SEC = {
     '': { n: '總覽', ic: 'core' },
+    mobile: { n: '手機工具', ic: 'grid', d: '麥當勞、滴滴、百度地圖、微信朋友圈、小紅書與網頁閱讀' },
     hub: { n: '服務', ic: 'globe', d: '想接的平台，和它們現在真正的狀態' },
     food: { n: '外賣', ic: 'bag', d: '美團外賣（社群 MCP）與各地官方外賣平台' },
     market: { n: '工具市集', ic: 'grid', d: '可以加進來的 MCP Server，一鍵帶入設定' },
@@ -641,12 +642,12 @@
     cards: { n: '工具卡片', ic: 'card', d: '聊天裡用了工具之後的樣子（示範資料）' }
   };
   var GROUPS = [
-    ['接上什麼', ['hub', 'food', 'qq', 'market', 'mcp','explorer','resources','devices','linkDevices']],
+    ['接上什麼', ['mobile', 'hub', 'food', 'qq', 'market', 'mcp','explorer','resources','devices','linkDevices']],
     ['TA 能做到哪裡', ['perm', 'roles','memory']],
     ['自動化與紀錄', ['studio','skills','schedules','runs','sandbox','developer','flows', 'task', 'cards']]
   ];
   // 舊網址（MCP 控制中心的分頁名、萬物互聯以前的頁名）→ 現在的分頁
-  var ALIAS = { overview: '', home: '', services: 'hub', service: 'hub', eats: 'food', takeout: 'food', delivery: 'food', marketplace: 'market', dev: 'mcp', servers: 'mcp', server: 'mcp', perms: 'perm', permissions: 'perm', role: 'roles', automation: 'flows', logs: 'task', log: 'task', tasks: 'task', card: 'cards' };
+  var ALIAS = { cloud:'mobile', overview: '', home: '', services: 'hub', service: 'hub', eats: 'food', takeout: 'food', delivery: 'food', marketplace: 'market', dev: 'mcp', servers: 'mcp', server: 'mcp', perms: 'perm', permissions: 'perm', role: 'roles', automation: 'flows', logs: 'task', log: 'task', tasks: 'task', card: 'cards' };
   function destination(p){
     if(p==='devices')return 'Device.html';
     if(p==='linkDevices')return 'Flow.html#devices';
@@ -736,10 +737,11 @@
 
   // Separate identities keep local installations and private coupon accounts intact.
   var didi = window.WarmthDidi({ M, esc, live, openSheet, sheetOpen, openServer, testServer, exec, paint, toast });
+  var mobile = window.WarmthMobileTools({ M, esc, live, openSheet, sheetOpen, openServer, testServer, paint, toast });
   var READERS = {
-    'mcd-mcp': { slug: 'mcd', name: '麥當勞中國', hint: '查公開菜單、餐點營養和活動公告。個人優惠券另需綁定。', aliases: '麦当劳 菜单', more: '綁定個人優惠券', tools: ['mcd_menu','mcd_product','mcd_news'] },
+    'mcd-mcp': { slug: 'mcd', name: '麥當勞中國', hint: '公開菜單、營養和活動。個人券另需綁定。', aliases: '麦当劳 菜单', more: '綁定個人優惠券', tools: ['mcd_menu','mcd_product','mcd_news'] },
     bili: { slug: 'bili', name: 'bilibili', hint: '用 BV 號查影片、公開字幕和評論。搜尋依 B 站開放情況提供。', aliases: '哔哩哔哩 嗶哩嗶哩 b站', more: '設定本機版', tools: ['get_video_info','get_video_subtitle','get_comments','search_video'] },
-    fetcher: { slug: 'fetcher', name: 'Fetcher 網頁閱讀', hint: '一次閱讀最多 3 個公開 HTTPS 網頁。僅擷取文字，不執行網頁程式。', aliases: '网页阅读', more: '設定本機版', tools: ['fetch_url','fetch_urls'] }
+    fetcher: { slug: 'fetcher', name: 'Fetcher 網頁閱讀', hint: '一次讀取最多 3 個公開 HTTPS 網頁的文字。', aliases: '网页阅读', more: '設定本機版', tools: ['fetch_url','fetch_urls'] }
   };
   var readerBusy = new Set();
   function readerServer(c) {
@@ -790,13 +792,24 @@
     }
   }
 
+  function mobilePanels() {
+    return '<section class="cn-readers" aria-label="手機工具">' +
+      (S.page === 'mobile' ? '' : '<div class="cn-h2"><h2>手機工具</h2><button type="button" class="cn-mini" data-a="go" data-p="mobile">查看全部' + svg(IC.chev) + '</button></div>') +
+      readerPanel('mcd-mcp') + didi.panel() + mobile.panel('baidu') + mobile.panel('wechat-moments') +
+      mobile.panel('xiaohongshu') + readerPanel('fetcher') + readerPanel('bili') + '</section>';
+  }
+  RENDER.mobile = function () {
+    return mobilePanels() +
+      '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="mcp">管理連線</button>' +
+      '<button type="button" class="cn-btn ghost" data-a="go" data-p="perm">工具權限</button></div>';
+  };
+
   /* ===== 總覽 ===== */
   RENDER[''] = function () {
     var st = stats();
     return '<header class="cn-hero"><small class="cn-kick">Warmth · MCP</small><h1>讓 TA 真的幫得上忙。</h1><p>餘溫可以透過 MCP、官方 API 和授權帳號去完成現實裡的事。每一項都標著它<b>現在</b>真正的狀態——還沒接上的，就寫沒接上。</p></header>' +
       '<a class="cn-studio" href="Flow.html"><i>' + svg(IC.flow) + '</i><span><small>WARMTH CONNECT</small><b>Flow Studio</b><em>建立工作流 · 管理背景執行</em></span>' + svg(IC.chev) + '</a>' +
-      '<section class="cn-readers"><div class="cn-h2"><h2>雲端工具</h2><small>免安裝 · 部分服務需個人授權</small></div>' +
-      Object.keys(READERS).map(readerPanel).join('') + didi.panel() + '</section>' + relayCard(true) + statTiles() +
+      mobilePanels() + relayCard(true) + statTiles() +
       '<nav class="cn-menu" aria-label="萬物互聯的分頁">' + menu() + '</nav>' +
       '<section class="cn-starsec" aria-label="服務星圖"><div class="cn-h2"><h2>服務星圖</h2><small>亮著的是真的接上了；暗著的是還沒連接的領域</small></div>' +
       '<div class="cn-stargrid"><div class="cn-starbox"><svg id="cnstar" class="cn-star" role="img" aria-label="服務星圖：中間是餘溫的 MCP 核心，外圈是各個領域與你接上的 Server"></svg>' +
@@ -861,6 +874,7 @@
     var h = '<div class="cn-shead"><h3>' + esc(it.n) + '</h3><i class="cn-tag ' + st.c + '">' + st.n + '</i></div>' +
       '<p class="cn-sdesc">' + esc(it.w) + '</p>';
     if (mk && READERS[mk.id]) h += readerPanel(mk.id);
+    if (mk) h += mobile.panel(mk.id);
     if (mk?.id === 'didi') h += didi.panel();
     else if (mk && mk.bridge) {
       if (READERS[mk.id]) h += '<h4>需要執行動態網頁時，可選用本機版</h4>';
@@ -953,7 +967,7 @@
         var origin = m.kind === 'official' ? '官方' : m.kind === 'self' ? '社群／非官方' : m.kind === 'builtin' ? '餘溫自己的後端' : '';
         return '<article class="cn-mk" id="mk-' + m.id + '"><header><span class="cn-ti">' + svg(IC.star) + '</span><div><b>' + esc(m.n) + '</b><small>' + esc(d.z) + '</small></div>' +
           '<button type="button" class="cn-fav' + (on ? ' on' : '') + '" data-a="fav" data-fav="' + m.id + '" aria-pressed="' + on + '" aria-label="收藏「' + esc(m.n) + '」">' + svg(IC.heart) + '</button></header>' +
-          (m.id === 'didi' ? didi.panel() + '<h4 class="cn-alternate">進階 · 手動設定官方 MCP</h4>' : readerPanel(m.id)) +
+          (m.id === 'didi' ? didi.panel() + '<h4 class="cn-alternate">進階 · 手動設定官方 MCP</h4>' : readerPanel(m.id) + mobile.panel(m.id)) +
           (READERS[m.id] ? '<h4 class="cn-alternate">' + (m.id === 'mcd-mcp' ? '官方個人優惠券' : '本機進階功能') + '</h4>' : '') +
           '<p>' + esc(m.how) + '</p>' +
           (m.tr || m.cred || m.src ? '<dl class="cn-dl">' + (origin ? '<dt>來源</dt><dd>' + esc(origin) + '</dd>' : '') + (m.tr ? '<dt>傳輸</dt><dd>' + esc(m.tr) + '</dd>' : '') + (m.cred ? '<dt>憑證</dt><dd>' + esc(m.cred) + '</dd>' : '') + (m.os ? '<dt>平台</dt><dd>' + esc(m.os) + '</dd>' : '') +
@@ -1009,10 +1023,11 @@
           var url=new URL(e.url);
           if(!e.name||typeof e.name!=='string'||e.name.length>90||url.username||url.password||url.hash||url.search||
             !(url.protocol==='https:'||e.via==='direct'&&url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname)))throw Error();
-          if (e.authType === 'didi-query') {
-            if (url.href !== M.didi.endpoint || e.via !== 'relay' || e.transport !== 'http' || e.protocol !== 'legacy') throw Error();
-            return {id:uid(), name:'滴滴出行 · 查詢', marketId:'didi-query', dom:'travel', url:M.didi.endpoint,
-              via:'relay', transport:'http', protocol:'legacy', ms:25, authType:'didi-query', on:false, tools:[]};
+          const profile = M.queryProfile({authType:e.authType});
+          if (profile) {
+            if (url.href !== profile.endpoint || e.via !== 'relay' || e.transport !== 'http' || e.protocol !== 'legacy') throw Error();
+            return {id:uid(), name:profile.name + ' · 查詢', marketId:profile.authType, dom:'travel', url:profile.endpoint,
+              via:'relay', transport:'http', protocol:'legacy', ms:25, authType:profile.authType, on:false, tools:[]};
           }
           return {id:uid(),name:e.name,url:url.href,via:e.via==='direct'?'direct':'relay',transport:e.transport==='sse'?'sse':'http',protocol:['legacy','auto','2026-07-28'].includes(e.protocol)?e.protocol:'auto',ms:Math.max(5,Math.min(300,Number(e.ms)||30)),authType:['none','apikey','oauth'].includes(e.authType)?e.authType:'bearer',on:false,tools:[]};
         });
@@ -1043,7 +1058,9 @@
   RENDER.mcp = function () {
     var sv = M.servers(), e = S.editing;
     var h = '<p class="cn-lead">填網址和金鑰，餘溫會真的連上去問它有哪些工具：依協議使用 server/discover 或 initialize，再探索工具，畫面上是對方實際的回應或實際的錯誤。金鑰保存在這台裝置。選擇轉送時會經過轉送函式。</p>' + relayCard(false);
-    if (!e) h = '<div class="cn-list">' + qqLink() + '</div>' + h;
+    if (!e) h = '<div class="cn-list"><button type="button" class="cn-item" data-a="go" data-p="mobile">' +
+      '<span class="cn-ti">' + svg(IC.grid) + '</span><span class="tx"><b>手機工具</b><small>' +
+      SEC.mobile.d + '</small></span>' + svg(IC.chev,'cv') + '</button>' + qqLink() + '</div>' + h;
     h += e ? serverForm(e) : '<button type="button" class="cn-btn cn-add" data-a="srv-new">' + svg(IC.plus) + '新增 MCP Server</button>';
     if(!e) h+='<div class="cn-acts"><button class="cn-mini" data-a="config-import">匯入 JSON</button><button class="cn-mini" data-a="config-export">匯出無憑證設定</button><button class="cn-mini" data-a="vault-upgrade">加密舊憑證</button></div>';
     h += memCard();
@@ -1061,7 +1078,8 @@
         (s.err && s.on ? '<p class="bad">' + svg(IC.x) + esc(s.err) + '</p>' : s.info && s.info.name && ok ? '<p class="good">' + svg(IC.ok) + esc(s.info.name + (s.info.version ? ' ' + s.info.version : '')) + '　協定 ' + esc(s.info.proto || '?') + '</p>' : '') +
         '<div class="row"><button type="button" class="cn-mini" data-a="srv-qtest" data-sid="' + esc(s.id) + '">' + svg(IC.plug) + '測連線</button>' +
         (n ? '<button type="button" class="cn-mini" data-a="srv" data-sid="' + esc(s.id) + '">' + n + ' 個工具</button>' : '') +
-        (M.didi.is(s) ? '<button type="button" class="cn-mini" data-a="didi-key" data-sid="' + esc(s.id) + '">更換 Key</button>' : M.readerId(s) ? '' : '<button type="button" class="cn-mini" data-a="srv-edit" data-sid="' + esc(s.id) + '">' + svg(IC.edit) + '編輯</button>') +
+        (M.baidu.is(s) ? '<button type="button" class="cn-mini" data-a="mobile-tool" data-id="baidu" data-sid="' + esc(s.id) + '">更換 AK</button>' :
+        M.didi.is(s) ? '<button type="button" class="cn-mini" data-a="didi-key" data-sid="' + esc(s.id) + '">更換 Key</button>' : M.readerId(s) ? '' : '<button type="button" class="cn-mini" data-a="srv-edit" data-sid="' + esc(s.id) + '">' + svg(IC.edit) + '編輯</button>') +
         '<button type="button" class="cn-mini dim" data-a="srv-del" data-sid="' + esc(s.id) + '" aria-label="刪除「' + esc(s.name || 'Server') + '」">' + svg(IC.trash) + '</button></div>' +
         (s.at ? '<small class="ago">加入於 ' + when(s.at) + '</small>' : '') + '</article>';
     }).join('');
@@ -1601,7 +1619,7 @@
       var retry = '<button type="button" class="cn-btn" data-a="tool" data-sid="' + sid + '" data-tool="get_login_qrcode">重新取得登入碼</button>';
       var status = s.tools.some(function (t) { return t.name === 'check_login_status'; }) ?
         '<button type="button" class="cn-btn ghost" data-a="tool" data-sid="' + sid + '" data-tool="check_login_status">檢查登入狀態</button>' : '';
-      var hint = qr ? '請用自己的小紅書或 RedNote App 掃碼。確認裝置和平台條款後，再於手機完成登入。請勿分享登入碼。' :
+      var hint = qr ? '請用自己的小紅書或 RedNote App 掃碼。僅有一支手機時，若 App 允許從相簿掃碼，可長按暫存圖片，登入後刪除。否則請在另一台裝置顯示登入碼。不要分享登入碼。' :
         signed ? '服務回報目前已登入。' : '未取得有效的登入碼。';
       var body = '<h3 class="cn-sh3">' + title + '</h3><p class="cn-p">' + hint + '</p>';
       if (qr) {
@@ -1678,13 +1696,15 @@
     return html && '<div class="cn-reading">' + html + '</div>';
   }
   var readerLabels = {
+    address:'地址', city:'城市', query:'地點或關鍵字', region:'地區', location:'經緯度（緯度,經度）', origin:'起點', destination:'終點',
+    tag:'分類', model:'模式', language:'語言', radius:'範圍（公尺）', is_chinese_mainland:'中國大陸境內', district_id:'行政區代碼',
     category:'餐點分類（預設漢堡）', product:'餐點代號', limit:'公告則數（預設 8）',
     url:'網址', urls:'網址（每行一個，最多 3 個）', maxLength:'最多字數（預設 6,000）', extractContent:'優先擷取正文',
     keyword:'關鍵字', page:'頁碼', page_size:'每頁筆數', order_type:'排序', time_start:'起始日期', time_end:'結束日期',
     bvid:'影片 BV 號', p:'分段編號', format:'字幕格式', oid:'資源編號（影片填 aid）', type:'資源類型', page_index:'頁碼', order:'排序'
   };
   var readerChoices = {
-    totalrank:'綜合', click:'播放量', pubdate:'發布時間', dm:'彈幕量', stow:'收藏量', scores:'評分',
+    walking:'步行', transit:'大眾運輸', riding:'騎行', driving:'駕車', totalrank:'綜合', click:'播放量', pubdate:'發布時間', dm:'彈幕量', stow:'收藏量', scores:'評分',
     video:'影片', article:'專欄', dynamic:'動態', audio:'音訊', time:'時間', like:'讚數', true:'是', false:'否'
   };
   function openTool(sid, name, product) {
@@ -1699,13 +1719,18 @@
       var p = props[k] || {}, ty = type(p), req = required.indexOf(k) >= 0;
       var desc = String(p.description || '').slice(0, 160);
       var attr = ' data-field="' + i + '" autocomplete="off"' + (req ? ' required' : '');
-      var choices = reader && ty === 'boolean' ? ['true','false'] : p.enum;
-      var input = Array.isArray(choices) ? '<select' + attr + '><option value="">' + (reader && !req ? '使用預設值' : '請選擇') + '</option>' +
-        choices.map(function (v) { return '<option value="' + esc(v) + '">' + esc(reader && Object.hasOwn(readerChoices,v) ? readerChoices[v] : v) + '</option>'; }).join('') + '</select>' :
+      var map = M.baidu.is(s);
+      if ((reader && /^(urls?|bvid)$/.test(k)) || map) attr += ' autocapitalize="off" autocorrect="off" spellcheck="false"';
+      var choices = ((reader || map) && ty === 'boolean') || (map && k === 'is_chinese_mainland') ? ['true','false'] :
+        map && name === 'map_directions' && k === 'model' ? ['walking','transit','riding','driving'] : p.enum;
+      var input = Array.isArray(choices) ? '<select' + attr + '><option value="">' + ((reader || map) && !req ? '使用預設值' : '請選擇') + '</option>' +
+        choices.map(function (v) { return '<option value="' + esc(v) + '">' + esc((reader || map) && Object.hasOwn(readerChoices,v) ? readerChoices[v] : v) + '</option>'; }).join('') + '</select>' :
+        reader && k === 'url' ? '<input' + attr + ' type="url" inputmode="url" placeholder="https://example.com/">' :
         reader && k === 'urls' ? '<textarea' + attr + ' rows="4" placeholder="https://example.com/"></textarea>' :
+        map && (ty === 'integer' || ty === 'number') ? '<input' + attr + ' type="number" step="' + (ty === 'integer' ? '1' : 'any') + '" inputmode="' + (ty === 'integer' ? 'numeric' : 'decimal') + '">' :
         reader && ty === 'integer' ? '<input' + attr + ' type="number" inputmode="numeric" min="' + esc(p.minimum) + '" max="' + esc(p.maximum) + '">' :
         '<input' + attr + ' placeholder="' + esc(ty === 'array' ? 'JSON 陣列，例如 ["a", "b"]' : ty === 'object' ? 'JSON 物件' : ty === 'boolean' ? 'true / false' : ty === 'string' ? '' : ty) + '">';
-      return '<label>' + esc(reader && Object.hasOwn(readerLabels,k) ? readerLabels[k] : k) + (req ? ' · 必填' : '') + input + (desc ? '<small>' + esc(desc) + '</small>' : '') + '</label>';
+      return '<label>' + esc((reader || map) && Object.hasOwn(readerLabels,k) ? readerLabels[k] : k) + (req ? ' · 必填' : '') + input + (desc ? '<small>' + esc(desc) + '</small>' : '') + '</label>';
     }).join('');
     openSheet('<h3 class="cn-sh3">' + esc(title) + '</h3><p class="cn-p">' + esc(tool.desc || s.name) + '</p>' +
       '<form id="cn-tool-form" class="cn-form" autocomplete="off">' + fields +
@@ -1762,10 +1787,15 @@
   function openServer(id) {
     var s = anyServer(id); if (!s) return;
     var tools = s.tools || [], p = M.perms(), reader = M.readerId(s);
+    if (M.baidu.is(s) || s.marketId === 'xiaohongshu') {
+      const first = M.baidu.is(s) ? ['map_search_places','map_directions','map_weather'] : ['get_login_qrcode','check_login_status','search_feeds'];
+      const rank = t => first.includes(t.name) ? first.indexOf(t.name) : first.length;
+      tools = tools.slice().sort((a,b) => rank(a) - rank(b));
+    }
     if (reader === 'mcd') tools = tools.slice().sort(function (a,b) {return Number(b.name === 'mcd_menu') - Number(a.name === 'mcd_menu');});
     openSheet('<small class="cn-k">' + (reader ? '餘溫雲端 · 公開查詢' : esc(trName(s.transport)) + (s.builtin ? '' : ' · ' + esc(s.via === 'direct' ? '瀏覽器直連' : '經轉送函式'))) + '</small><h3 class="cn-sh3">' + esc(s.name || 'MCP Server') + '</h3>' +
       (s.desc ? '<p class="cn-p">' + esc(s.desc) + '</p>' : '') +
-      (reader ? '' : '<dl class="cn-dl"><dt>網址</dt><dd class="mono">' + esc(maskUrl(s.url) || '—') + '</dd><dt>狀態</dt><dd>' + esc(!s.on ? '已停用' : s.err ? '錯誤' : tools.length ? '已連接' : '未連接') + '</dd>' +
+      (reader ? '' : '<dl class="cn-dl"><dt>網址</dt><dd class="mono">' + esc(maskUrl(s.url) || '—') + '</dd><dt>狀態</dt><dd>' + esc(!s.on ? '已停用' : s.err ? '錯誤' : tools.length ? M.baidu.is(s) ? '已取得工具清單，AK 權限以實際查詢為準' : '已連接' : '未連接') + '</dd>' +
       (s.info && s.info.name ? '<dt>Server</dt><dd>' + esc(s.info.name + ' ' + (s.info.version || '')) + '</dd><dt>協定</dt><dd class="mono">' + esc(s.info.proto || '') + '</dd>' : '') + '</dl>') +
       (s.err ? '<p class="cn-err">' + esc(s.err) + '</p>' : '') +
       '<h4>工具（' + tools.length + '）</h4>' + (reader ? '<p class="cn-note">' + (!s.on ? '已停用' : '依照你的工具與角色權限使用。') + '</p>' : '<p class="cn-note">餘溫照工具的名字、說明和它自己標的提示，判斷每個工具屬於哪一項權限。看不懂的一律當成要你確認的那一類。</p>') +
@@ -1781,6 +1811,7 @@
             esc(x.name === 'douyin_browser_login' ? '抖音掃碼登入' : x.name === 'get_login_qrcode' ? '顯示登入碼' : '使用工具') + '</button>' : '') + '</div>';
       }).join('') : '<p class="cn-empty">還沒探索到工具。按「測連線」再試一次。</p>') +
       (s.mem ? '<p class="cn-note">這是餘溫內建的本機服務，不經過任何伺服器，也不看「工具權限」（那是給外部服務的）：只看這個開關和每位角色的等級。</p><div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="roles">' + svg(IC.key) + '角色權限</button><button type="button" class="cn-btn" data-a="mem-tog">' + (s.on ? '關掉餘溫記憶' : '打開餘溫記憶') + '</button></div>' :
+       M.baidu.is(s) ? '<div class="cn-acts"><button class="cn-btn ghost" data-a="mobile-tool" data-id="baidu" data-sid="' + esc(s.id) + '">更換 AK</button><button class="cn-btn ghost" data-a="go" data-p="mcp">管理連線</button></div>' :
        M.didi.is(s) ? '<div class="cn-acts"><button class="cn-btn ghost" type="button" data-a="didi-key" data-sid="' + esc(s.id) + '">更換 Key</button><button class="cn-btn ghost" type="button" data-a="go" data-p="mcp">管理連線</button></div>' :
        reader ? '<div class="cn-acts"><button class="cn-btn ghost" type="button" data-a="go" data-p="perm">工具權限</button><button class="cn-btn ghost" type="button" data-a="go" data-p="mcp">管理連線</button></div>' :
        s.builtin ? '<p class="cn-note">這是餘溫自己的後端服務，不能編輯；部署 supabase/functions/' + esc(s.url.split('：')[1] || '') + ' 之後就會亮起來。</p>' : '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="perm">' + svg(IC.shield) + '工具權限</button><button type="button" class="cn-btn" data-a="srv-edit" data-sid="' + esc(s.id) + '">' + svg(IC.edit) + '編輯／測試</button></div>'), s.name || 'MCP Server');
@@ -1788,6 +1819,25 @@
 
   /* ---------- 底部面板（手機）／置中的卡片（平板、電腦） ---------- */
   var sheetFn = null, sheetCancel = null, sheetFrom = null, sheetT = 0;
+  // The OS shell already sizes embedded apps to the keyboard. Standalone Safari
+  // moves the visual viewport instead, leaving the layout viewport unchanged.
+  var vv = window === window.top && window.visualViewport, sheetFrame = 0;
+  function fitSheet() {
+    if (!vv || !sheetOpen() || sheetFrame) return;
+    sheetFrame = requestAnimationFrame(function () {
+      sheetFrame = 0;
+      if (!sheetOpen()) return;
+      var zoom = Math.abs(vv.scale - 1) > 0.01;
+      sheetWrap.style.top = (zoom ? 0 : Math.max(0,vv.offsetTop)) + 'px';
+      sheetWrap.style.bottom = (zoom ? 0 : Math.max(0,root.clientHeight - vv.height - vv.offsetTop)) + 'px';
+      var el = document.activeElement;
+      if (!zoom && sheetWrap.contains(el) && el.matches('input,textarea,select')) el.scrollIntoView({block:'nearest'});
+    });
+  }
+  if (vv) {
+    vv.addEventListener('resize',fitSheet);
+    vv.addEventListener('scroll',fitSheet,{passive:true});
+  }
   function sheetOpen() { return !sheetWrap.hidden && !sheetWrap.classList.contains('out'); }
   function openSheet(html, label, fn, onCancel) {
     clearTimeout(sheetT);
@@ -1796,6 +1846,7 @@
     if (sheetCancel) { var c0 = sheetCancel; sheetCancel = null; c0(); }
     sheetFn = fn || null; sheetCancel = onCancel || null;
     sheetWrap.hidden = false; sheetWrap.classList.remove('out');
+    fitSheet();
     sheetWrap.innerHTML = '<div class="cn-dim" data-a="sheet-x"></div><div class="cn-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '">' +
       '<button type="button" class="cn-ic sm cn-shx" data-a="sheet-x" aria-label="關閉">' + svg(IC.x) + '</button>' + html + '</div>';
     var f = sheetWrap.querySelector('[data-first]') || sheetWrap.querySelector('.cn-sheet button:not(.cn-shx), .cn-sheet input, .cn-sheet a');
@@ -1934,6 +1985,7 @@
     if (a === 'dom') { openDom(el.getAttribute('data-dom')); return; }
     if (a === 'cat') { S.cat = el.getAttribute('data-cat'); paint(true); return; }
     if (a === 'fav') { var fid = el.getAttribute('data-fav'), fv = favs(), i = fv.indexOf(fid); if (i >= 0) fv.splice(i, 1); else fv.push(fid); lsSet(FK, fv); paint(true); return; }
+    if (a === 'mobile-tool' || a === 'mobile-bridge') return mobile.begin(id, a === 'mobile-bridge', sid);
     if (a === 'didi' || a === 'didi-key') { didi.begin(sid, a === 'didi-key'); return; }
     if (a === 'reader') { activateReader(id, el); return; }
     if (a === 'mk-add') { mkAdd(id); return; }
@@ -1961,7 +2013,7 @@
     }
     if (a === 'srv-new') { openForm({}); return; }
     if (['srv-tog','srv-edit','srv-del','srv-qtest'].includes(a)&&M.server(sid)?.locked){toast('請使用原帳號及裝置解鎖。也可以另外新增服務。');return;}
-    if (a === 'srv-edit') { if (M.didi.is(M.server(sid))) return didi.begin(sid,true); closeSheet(); openForm(M.server(sid)); return; }
+    if (a === 'srv-edit') { if (M.baidu.is(M.server(sid))) return mobile.begin('baidu',false,sid); if (M.didi.is(M.server(sid))) return didi.begin(sid,true); closeSheet(); openForm(M.server(sid)); return; }
     if (a === 'srv-cancel') { S.editing = null; S.tested = null; paint(true); return; }
     if (a === 'srv-qtest') { quickTest(sid, el); return; }
     if (a === 'mem-tog') {
