@@ -1,10 +1,21 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 457 人。66 張卡列單一歲數，309 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 465 人。66 張卡列單一歲數，317 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [絕區零](https://watermelon0307.github.io/roles/?work=zzz) · 8 位
+
+- **補充說明**　[萊卡恩](https://watermelon0307.github.io/roles/?work=zzz#official_zzz_lycaon)　維多利亞家政任職期，成年，歲數未明
+- **補充說明**　[淺羽悠真](https://watermelon0307.github.io/roles/?work=zzz#official_zzz_harumasa)　對空六課在職青年，年齡未明
+- **補充說明**　[星見雅](https://watermelon0307.github.io/roles/?work=zzz#official_zzz_miyabi)　六課課長任內，實齡未公開
+- **補充說明**　[月城柳](https://watermelon0307.github.io/roles/?work=zzz#official_zzz_yanagi)　六課副課長任內，成年，歲數未明
+- **補充說明**　[艾蓮](https://watermelon0307.github.io/roles/?work=zzz#official_zzz_ellen)　在學的高中生，實歲未公開
+- **補充說明**　[妮可](https://watermelon0307.github.io/roles/?work=zzz#official_zzz_nicole)　狡兔屋經營期間，實歲未明
+- **補充說明**　[朱鳶](https://watermelon0307.github.io/roles/?work=zzz#official_zzz_zhu)　刑偵特勤組隊長任內，實歲未明
+- **補充說明**　[青衣](https://watermelon0307.github.io/roles/?work=zzz#official_zzz_qingyi)　智慧構造體，實際運作年數未明
 
 ## [崩壞：星穹鐵道](https://watermelon0307.github.io/roles/?work=hsr) · 13 位
 

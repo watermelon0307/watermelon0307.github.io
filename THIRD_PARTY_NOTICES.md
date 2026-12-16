@@ -1525,3 +1525,19 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 黑天鵝 | /avatars/hsr-swan.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1307.png) |
 | 黃泉 | /avatars/hsr-acheron.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1308.png) |
 | 花火 | /avatars/hsr-sparkle.png | [遊戲頭像（StarRailRes）](https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1306.png) |
+
+## 絕區零｜絕區零
+
+[絕區零代理人介紹](https://zenless.hoyoverse.com/zh-tw/character)。以遊戲第一季至 1.4 版及代理人故事為範圍。頭像使用遊戲內圓形人像，歲數未獲確認者以任職與就讀階段說明。
+核對 [Enka 遊戲人物索引](https://github.com/EnkaNetwork/API-docs/blob/master/store/zzz/avatars.json)的 CircleIcon 與遊戲內初始代理人形象。角色圖權利歸原權利人，未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 圖片來源 |
+|---|---|---|
+| 萊卡恩 | /avatars/zzz-lycaon.png | [遊戲頭像（Enka）](https://enka.network/ui/zzz/IconRoleCircle18.png) |
+| 淺羽悠真 | /avatars/zzz-harumasa.png | [遊戲頭像（Enka）](https://enka.network/ui/zzz/IconRoleCircle35.png) |
+| 星見雅 | /avatars/zzz-miyabi.png | [遊戲頭像（Enka）](https://enka.network/ui/zzz/IconRoleCircle13.png) |
+| 月城柳 | /avatars/zzz-yanagi.png | [遊戲頭像（Enka）](https://enka.network/ui/zzz/IconRoleCircle31.png) |
+| 艾蓮 | /avatars/zzz-ellen.png | [遊戲頭像（Enka）](https://enka.network/ui/zzz/IconRoleCircle21.png) |
+| 妮可 | /avatars/zzz-nicole.png | [遊戲頭像（Enka）](https://enka.network/ui/zzz/IconRoleCircle12.png) |
+| 朱鳶 | /avatars/zzz-zhu.png | [遊戲頭像（Enka）](https://enka.network/ui/zzz/IconRoleCircle23.png) |
+| 青衣 | /avatars/zzz-qingyi.png | [遊戲頭像（Enka）](https://enka.network/ui/zzz/IconRoleCircle29.png) |

@@ -4726,5 +4726,109 @@
       "sparkle": "game"
     },
     "count": 13
+  },
+  "zzz": {
+    "title": "絕區零",
+    "en": "Zenless Zone Zero",
+    "credit": "HoYoverse 推出的遊戲",
+    "author": "HoYoverse",
+    "dialogues": true,
+    "world": "urban",
+    "category": "fantasy",
+    "nation": "",
+    "students": [
+      "ellen"
+    ],
+    "profiles": {
+      "lycaon": {
+        "cast": "小林親弘",
+        "birthday": "10-04"
+      },
+      "harumasa": {
+        "cast": "柿原徹也",
+        "birthday": "07-19"
+      },
+      "miyabi": {
+        "cast": "小清水亞美",
+        "birthday": "06-19"
+      },
+      "yanagi": {
+        "cast": "名塚佳織",
+        "birthday": "09-21"
+      },
+      "ellen": {
+        "cast": "若山詩音",
+        "birthday": "01-04"
+      },
+      "nicole": {
+        "cast": "芹澤優",
+        "birthday": "11-11"
+      },
+      "zhu": {
+        "cast": "井上麻里奈",
+        "birthday": "09-01"
+      },
+      "qingyi": {
+        "cast": "阿保麻梨亞",
+        "birthday": "01-01"
+      }
+    },
+    "ageNotes": {
+      "lycaon": "維多利亞家政任職期，成年，歲數未明",
+      "harumasa": "對空六課在職青年，年齡未明",
+      "miyabi": "六課課長任內，實齡未公開",
+      "yanagi": "六課副課長任內，成年，歲數未明",
+      "ellen": "在學的高中生，實歲未公開",
+      "nicole": "狡兔屋經營期間，實歲未明",
+      "zhu": "刑偵特勤組隊長任內，實歲未明",
+      "qingyi": "智慧構造體，實際運作年數未明"
+    },
+    "portraitFocus": {},
+    "sources": {
+      "lycaon": "https://enka.network/ui/zzz/IconRoleCircle18.png",
+      "harumasa": "https://enka.network/ui/zzz/IconRoleCircle35.png",
+      "miyabi": "https://enka.network/ui/zzz/IconRoleCircle13.png",
+      "yanagi": "https://enka.network/ui/zzz/IconRoleCircle31.png",
+      "ellen": "https://enka.network/ui/zzz/IconRoleCircle21.png",
+      "nicole": "https://enka.network/ui/zzz/IconRoleCircle12.png",
+      "zhu": "https://enka.network/ui/zzz/IconRoleCircle23.png",
+      "qingyi": "https://enka.network/ui/zzz/IconRoleCircle29.png"
+    },
+    "labels": {
+      "lycaon": "遊戲頭像（Enka）",
+      "harumasa": "遊戲頭像（Enka）",
+      "miyabi": "遊戲頭像（Enka）",
+      "yanagi": "遊戲頭像（Enka）",
+      "ellen": "遊戲頭像（Enka）",
+      "nicole": "遊戲頭像（Enka）",
+      "zhu": "遊戲頭像（Enka）",
+      "qingyi": "遊戲頭像（Enka）"
+    },
+    "imageFormats": {
+      "lycaon": "png",
+      "harumasa": "png",
+      "miyabi": "png",
+      "yanagi": "png",
+      "ellen": "png",
+      "nicole": "png",
+      "zhu": "png",
+      "qingyi": "png"
+    },
+    "pending": {},
+    "imageCredit": "以遊戲第一季至 1.4 版及代理人故事為範圍。頭像使用遊戲內圓形人像，歲數未獲確認者以任職與就讀階段說明",
+    "editions": [
+      "ZZZ"
+    ],
+    "origins": {
+      "lycaon": "game",
+      "harumasa": "game",
+      "miyabi": "game",
+      "yanagi": "game",
+      "ellen": "game",
+      "nicole": "game",
+      "zhu": "game",
+      "qingyi": "game"
+    },
+    "count": 8
   }
 }
