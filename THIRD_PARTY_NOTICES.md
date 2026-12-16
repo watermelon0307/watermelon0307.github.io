@@ -1435,3 +1435,31 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 日向夏彥 | /avatars/hanako-natsuhiko.jpg | [電視動畫第 9 話劇照 2](https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story09/02.jpg) |
 | 蒼井茜 | /avatars/hanako-akane.png | [放學後少年花子君官網角色頭像](https://www.tbs.co.jp/anime/hanakokun/character/img/chara_nav_11@2x.png) |
 | 赤根葵 | /avatars/hanako-aoi.jpg | [電視動畫第 10 話劇照 4](https://www.tbs.co.jp/anime/hanakokun/1st/story/img/story10/04.jpg) |
+
+## 世界計畫 Project SEKAI｜世界計畫 繽紛舞台！ feat. 初音未來
+
+[SEGA 日版遊戲人物與團體介紹](https://pjsekai.sega.jp/character/index.html)。生日、身高、學校與配音取自遊戲官網 NOW 頁面，年齡依學年推算。使用各角色當期選單頭像。
+[Leo/need](https://pjsekai.sega.jp/character/unite01/index.html)、[MORE MORE JUMP！](https://pjsekai.sega.jp/character/unite02/index.html)、[Vivid BAD SQUAD](https://pjsekai.sega.jp/character/unite03/index.html)、[Wonderlands×Showtime](https://pjsekai.sega.jp/character/unite04/index.html)、[25時、ナイトコードで。](https://pjsekai.sega.jp/character/unite05/index.html)。採遊戲主線及角色檔案，未混入劇場版。圖片權利屬 SEGA、Colorful Palette、Crypton Future Media 等權利人，未另核轉載授權。
+
+| 人物 | 檔案 | 圖片來源 |
+|---|---|---|
+| 宵崎奏 | /avatars/sekai-kanade.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite05/kanade/now/navi_icon.png.webp) |
+| 朝比奈真冬 | /avatars/sekai-mafuyu.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite05/mafuyu/now/navi_icon.png.webp) |
+| 東雲繪名 | /avatars/sekai-ena.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite05/ena/now/navi_icon.png.webp) |
+| 曉山瑞希 | /avatars/sekai-mizuki.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite05/mizuki/now/navi_icon.png.webp) |
+| 神代類 | /avatars/sekai-rui.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite04/rui/now/navi_icon.png.webp) |
+| 天馬司 | /avatars/sekai-tsukasa.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite04/tsukasa/now/navi_icon.png.webp) |
+| 鳳笑夢 | /avatars/sekai-emu.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite04/emu/now/navi_icon.png.webp) |
+| 草薙寧寧 | /avatars/sekai-nene.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite04/nene/now/navi_icon.png.webp) |
+| 東雲彰人 | /avatars/sekai-akito.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite03/akito/now/navi_icon.png.webp) |
+| 青柳冬彌 | /avatars/sekai-toya.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite03/toya/now/navi_icon.png.webp) |
+| 白石杏 | /avatars/sekai-an.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite03/an/now/navi_icon.png.webp) |
+| 小豆澤心羽 | /avatars/sekai-kohane.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite03/kohane/now/navi_icon.png.webp) |
+| 星乃一歌 | /avatars/sekai-ichika.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite01/ichika/now/navi_icon.png.webp) |
+| 天馬咲希 | /avatars/sekai-saki.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite01/saki/now/navi_icon.png.webp) |
+| 望月穗波 | /avatars/sekai-honami.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite01/honami/now/navi_icon.png.webp) |
+| 日野森志步 | /avatars/sekai-shiho.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite01/shiho/now/navi_icon.png.webp) |
+| 花里實乃理 | /avatars/sekai-minori.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite02/minori/now/navi_icon.png.webp) |
+| 桐谷遙 | /avatars/sekai-haruka.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite02/haruka/now/navi_icon.png.webp) |
+| 桃井愛莉 | /avatars/sekai-airi.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite02/airi/now/navi_icon.png.webp) |
+| 日野森雫 | /avatars/sekai-shizuku.webp | [日版遊戲官網 NOW 人物索引](https://pjsekai.sega.jp/assets/data/webp/character/unite02/shizuku/now/navi_icon.png.webp) |

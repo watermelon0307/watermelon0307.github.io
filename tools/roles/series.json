@@ -4054,5 +4054,257 @@
     "imageCredit": "故事以第一季為界，年齡區間依日本學年推算，怪異依外貌或生前階段記述。採用動畫分集劇照及官方人物頭像",
     "homeStyle": "japanese",
     "count": 10
+  },
+  "sekai": {
+    "title": "世界計畫 Project SEKAI",
+    "en": "HATSUNE MIKU COLORFUL STAGE!",
+    "credit": "SEGA、Colorful Palette 與 Crypton Future Media 合作的音樂遊戲",
+    "author": "SEGA、Colorful Palette",
+    "dialogues": true,
+    "world": "campus",
+    "category": "campus",
+    "nation": "日本",
+    "students": [
+      "kanade",
+      "mafuyu",
+      "ena",
+      "mizuki",
+      "rui",
+      "tsukasa",
+      "emu",
+      "nene",
+      "akito",
+      "toya",
+      "an",
+      "kohane",
+      "ichika",
+      "saki",
+      "honami",
+      "shiho",
+      "minori",
+      "haruka",
+      "airi",
+      "shizuku"
+    ],
+    "profiles": {
+      "kanade": {
+        "cast": "楠木ともり",
+        "birthday": "02-10",
+        "height": "154 cm"
+      },
+      "mafuyu": {
+        "cast": "田辺留依",
+        "birthday": "01-27",
+        "height": "162 cm"
+      },
+      "ena": {
+        "cast": "鈴木みのり",
+        "birthday": "04-30",
+        "height": "158 cm"
+      },
+      "mizuki": {
+        "cast": "佐藤日向",
+        "birthday": "08-27",
+        "height": "165 cm"
+      },
+      "rui": {
+        "cast": "土岐隼一",
+        "birthday": "06-24",
+        "height": "182 cm"
+      },
+      "tsukasa": {
+        "cast": "廣瀬大介",
+        "birthday": "05-17",
+        "height": "173 cm"
+      },
+      "emu": {
+        "cast": "木野日菜",
+        "birthday": "09-09",
+        "height": "152 cm"
+      },
+      "nene": {
+        "cast": "Machico",
+        "birthday": "07-20",
+        "height": "156 cm"
+      },
+      "akito": {
+        "cast": "今井文也",
+        "birthday": "11-12",
+        "height": "176 cm"
+      },
+      "toya": {
+        "cast": "伊東健人",
+        "birthday": "05-25",
+        "height": "179 cm"
+      },
+      "an": {
+        "cast": "鷲見友美ジェナ",
+        "birthday": "07-26",
+        "height": "160 cm"
+      },
+      "kohane": {
+        "cast": "秋奈",
+        "birthday": "03-02",
+        "height": "156 cm"
+      },
+      "ichika": {
+        "cast": "野口瑠璃子",
+        "birthday": "08-11",
+        "height": "162 cm"
+      },
+      "saki": {
+        "cast": "礒部花凜",
+        "birthday": "05-09",
+        "height": "160 cm"
+      },
+      "honami": {
+        "cast": "上田麗奈",
+        "birthday": "10-27",
+        "height": "166 cm"
+      },
+      "shiho": {
+        "cast": "中島由貴",
+        "birthday": "01-08",
+        "height": "159 cm"
+      },
+      "minori": {
+        "cast": "小倉唯",
+        "birthday": "04-14",
+        "height": "159 cm"
+      },
+      "haruka": {
+        "cast": "吉岡茉祐",
+        "birthday": "10-05",
+        "height": "163 cm"
+      },
+      "airi": {
+        "cast": "降幡愛",
+        "birthday": "03-19",
+        "height": "156 cm"
+      },
+      "shizuku": {
+        "cast": "本泉莉奈",
+        "birthday": "12-06",
+        "height": "168 cm"
+      }
+    },
+    "ageNotes": {
+      "kanade": "函授高中在學，未標明現在年級與實歲",
+      "mafuyu": "高三，約 17 至 18 歲（依升級後學年推算）",
+      "ena": "高三，約 17 至 18 歲（依升級後學年推算）",
+      "mizuki": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "rui": "高三，約 17 至 18 歲（依升級後學年推算）",
+      "tsukasa": "高三，約 17 至 18 歲（依升級後學年推算）",
+      "emu": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "nene": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "akito": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "toya": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "an": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "kohane": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "ichika": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "saki": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "honami": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "shiho": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "minori": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "haruka": "高二，約 16 至 17 歲（依升級後學年推算）",
+      "airi": "高三，約 17 至 18 歲（依升級後學年推算）",
+      "shizuku": "高三，約 17 至 18 歲（依升級後學年推算）"
+    },
+    "portraitFocus": {},
+    "sources": {
+      "kanade": "https://pjsekai.sega.jp/assets/data/webp/character/unite05/kanade/now/navi_icon.png.webp",
+      "mafuyu": "https://pjsekai.sega.jp/assets/data/webp/character/unite05/mafuyu/now/navi_icon.png.webp",
+      "ena": "https://pjsekai.sega.jp/assets/data/webp/character/unite05/ena/now/navi_icon.png.webp",
+      "mizuki": "https://pjsekai.sega.jp/assets/data/webp/character/unite05/mizuki/now/navi_icon.png.webp",
+      "rui": "https://pjsekai.sega.jp/assets/data/webp/character/unite04/rui/now/navi_icon.png.webp",
+      "tsukasa": "https://pjsekai.sega.jp/assets/data/webp/character/unite04/tsukasa/now/navi_icon.png.webp",
+      "emu": "https://pjsekai.sega.jp/assets/data/webp/character/unite04/emu/now/navi_icon.png.webp",
+      "nene": "https://pjsekai.sega.jp/assets/data/webp/character/unite04/nene/now/navi_icon.png.webp",
+      "akito": "https://pjsekai.sega.jp/assets/data/webp/character/unite03/akito/now/navi_icon.png.webp",
+      "toya": "https://pjsekai.sega.jp/assets/data/webp/character/unite03/toya/now/navi_icon.png.webp",
+      "an": "https://pjsekai.sega.jp/assets/data/webp/character/unite03/an/now/navi_icon.png.webp",
+      "kohane": "https://pjsekai.sega.jp/assets/data/webp/character/unite03/kohane/now/navi_icon.png.webp",
+      "ichika": "https://pjsekai.sega.jp/assets/data/webp/character/unite01/ichika/now/navi_icon.png.webp",
+      "saki": "https://pjsekai.sega.jp/assets/data/webp/character/unite01/saki/now/navi_icon.png.webp",
+      "honami": "https://pjsekai.sega.jp/assets/data/webp/character/unite01/honami/now/navi_icon.png.webp",
+      "shiho": "https://pjsekai.sega.jp/assets/data/webp/character/unite01/shiho/now/navi_icon.png.webp",
+      "minori": "https://pjsekai.sega.jp/assets/data/webp/character/unite02/minori/now/navi_icon.png.webp",
+      "haruka": "https://pjsekai.sega.jp/assets/data/webp/character/unite02/haruka/now/navi_icon.png.webp",
+      "airi": "https://pjsekai.sega.jp/assets/data/webp/character/unite02/airi/now/navi_icon.png.webp",
+      "shizuku": "https://pjsekai.sega.jp/assets/data/webp/character/unite02/shizuku/now/navi_icon.png.webp"
+    },
+    "labels": {
+      "kanade": "日版遊戲官網 NOW 人物索引",
+      "mafuyu": "日版遊戲官網 NOW 人物索引",
+      "ena": "日版遊戲官網 NOW 人物索引",
+      "mizuki": "日版遊戲官網 NOW 人物索引",
+      "rui": "日版遊戲官網 NOW 人物索引",
+      "tsukasa": "日版遊戲官網 NOW 人物索引",
+      "emu": "日版遊戲官網 NOW 人物索引",
+      "nene": "日版遊戲官網 NOW 人物索引",
+      "akito": "日版遊戲官網 NOW 人物索引",
+      "toya": "日版遊戲官網 NOW 人物索引",
+      "an": "日版遊戲官網 NOW 人物索引",
+      "kohane": "日版遊戲官網 NOW 人物索引",
+      "ichika": "日版遊戲官網 NOW 人物索引",
+      "saki": "日版遊戲官網 NOW 人物索引",
+      "honami": "日版遊戲官網 NOW 人物索引",
+      "shiho": "日版遊戲官網 NOW 人物索引",
+      "minori": "日版遊戲官網 NOW 人物索引",
+      "haruka": "日版遊戲官網 NOW 人物索引",
+      "airi": "日版遊戲官網 NOW 人物索引",
+      "shizuku": "日版遊戲官網 NOW 人物索引"
+    },
+    "imageFormats": {
+      "kanade": "webp",
+      "mafuyu": "webp",
+      "ena": "webp",
+      "mizuki": "webp",
+      "rui": "webp",
+      "tsukasa": "webp",
+      "emu": "webp",
+      "nene": "webp",
+      "akito": "webp",
+      "toya": "webp",
+      "an": "webp",
+      "kohane": "webp",
+      "ichika": "webp",
+      "saki": "webp",
+      "honami": "webp",
+      "shiho": "webp",
+      "minori": "webp",
+      "haruka": "webp",
+      "airi": "webp",
+      "shizuku": "webp"
+    },
+    "pending": {},
+    "imageCredit": "生日、身高、學校與配音取自遊戲官網 NOW 頁面，年齡依學年推算。使用各角色當期選單頭像",
+    "homeStyle": "japanese",
+    "editions": [
+      "PJSK"
+    ],
+    "origins": {
+      "kanade": "game",
+      "mafuyu": "game",
+      "ena": "game",
+      "mizuki": "game",
+      "rui": "game",
+      "tsukasa": "game",
+      "emu": "game",
+      "nene": "game",
+      "akito": "game",
+      "toya": "game",
+      "an": "game",
+      "kohane": "game",
+      "ichika": "game",
+      "saki": "game",
+      "honami": "game",
+      "shiho": "game",
+      "minori": "game",
+      "haruka": "game",
+      "airi": "game",
+      "shizuku": "game"
+    },
+    "count": 20
   }
 }

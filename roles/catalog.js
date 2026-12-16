@@ -103,11 +103,11 @@ function series(group) {
 function setupEditions(requested) {
   const codes = [...new Set((groups.get(work.value) || []).map(c => c.edition).filter(Boolean))];
   const bar = $('editions');
-  bar.hidden = codes.length < 2;
-  edition = !bar.hidden && codes.includes(requested) ? requested : '';
+  bar.hidden = !codes.length;
+  edition = codes.length === 1 ? codes[0] : codes.includes(requested) ? requested : '';
   bar.replaceChildren();
   if (bar.hidden) return;
-  for (const code of ['', ...codes]) {
+  for (const code of codes.length === 1 ? codes : ['', ...codes]) {
     const button = el('button', code || '全部');
     button.setAttribute('aria-pressed', String(edition === code));
     button.onclick = () => {

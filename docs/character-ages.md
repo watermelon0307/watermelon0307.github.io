@@ -1,10 +1,33 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 399 人。66 張卡列單一歲數，251 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 419 人。66 張卡列單一歲數，271 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [世界計畫 Project SEKAI](https://watermelon0307.github.io/roles/?work=sekai) · 20 位
+
+- **補充說明**　[宵崎奏](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_kanade)　函授高中在學，未標明現在年級與實歲
+- **補充說明**　[朝比奈真冬](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_mafuyu)　高三，約 17 至 18 歲（依升級後學年推算）
+- **補充說明**　[東雲繪名](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_ena)　高三，約 17 至 18 歲（依升級後學年推算）
+- **補充說明**　[曉山瑞希](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_mizuki)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[神代類](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_rui)　高三，約 17 至 18 歲（依升級後學年推算）
+- **補充說明**　[天馬司](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_tsukasa)　高三，約 17 至 18 歲（依升級後學年推算）
+- **補充說明**　[鳳笑夢](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_emu)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[草薙寧寧](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_nene)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[東雲彰人](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_akito)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[青柳冬彌](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_toya)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[白石杏](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_an)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[小豆澤心羽](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_kohane)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[星乃一歌](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_ichika)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[天馬咲希](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_saki)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[望月穗波](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_honami)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[日野森志步](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_shiho)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[花里實乃理](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_minori)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[桐谷遙](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_haruka)　高二，約 16 至 17 歲（依升級後學年推算）
+- **補充說明**　[桃井愛莉](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_airi)　高三，約 17 至 18 歲（依升級後學年推算）
+- **補充說明**　[日野森雫](https://watermelon0307.github.io/roles/?work=sekai#official_sekai_shizuku)　高三，約 17 至 18 歲（依升級後學年推算）
 
 ## [地縛少年花子君](https://watermelon0307.github.io/roles/?work=hanako) · 10 位
 

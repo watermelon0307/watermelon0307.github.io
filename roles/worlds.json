@@ -1223,5 +1223,24 @@
       "source": "https://www.tbs.co.jp/anime/hanakokun/1st/story/",
       "credit": "TBS 電視動畫第一季分集故事"
     }
+  },
+  "sekai": {
+    "PJSK": {
+      "name": "世界計畫 繽紛舞台！ feat. 初音未來",
+      "period": "日版遊戲升級後的 NOW 檔案，回顧各團主線與第一次升級前後的重要活動。",
+      "place": "澀谷的宮益坂女子學園、神山高中、鳳凰樂園和 Vivid Street，另有五組人心意形成的世界。",
+      "group": "Leo/need 重拾兒時約定，MORE MORE JUMP！從直播重新出發，Vivid BAD SQUAD 追逐傳說，Wonderlands×Showtime 以舞台傳遞笑容，25 點的四人透過網路共同創作。",
+      "event": "一首沒有標題的歌讓少年少女抵達各自的世界。虛擬歌手陪他們聽見未能說出口的想法，關係與選擇又讓世界產生改變。",
+      "scope": "現在的在校資料和團體創立時期分開。各團獨有的世界不自動對別團開放。人物沒有共享玩家視角。",
+      "terms": {
+        "世界": "由真實心意生成的空間，會隨心意變化。",
+        "Untitled": "通往世界的無名曲，找到心意後化為歌曲。",
+        "虛擬歌手": "在各個世界以不同樣貌陪伴創作者。",
+        "Nightcord": "用來連線對談與交流創作的軟體。",
+        "RAD WEEKEND": "改變 Vivid Street 的傳奇演出。"
+      },
+      "source": "https://pjsekai.sega.jp/character/index.html",
+      "credit": "SEGA 日版遊戲人物與團體介紹"
+    }
   }
 }
