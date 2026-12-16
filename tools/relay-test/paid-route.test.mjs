@@ -29,12 +29,17 @@ assert.deepEqual(seen, ["first", "first", "back"]);
 assert.equal(result.ok, true);
 assert.equal(result.failover.timeout, true);
 assert.equal(result.failover.fallback, true);
+assert.equal(result.primary.switchMs, null);
+assert.equal(result.primary.backupFirstMs, null);
+assert.ok(Number.isFinite(result.failover.switchMs) && result.failover.switchMs >= 0);
+assert.equal(result.failover.firstMs, result.failover.switchMs + result.failover.backupFirstMs);
 assert.ok(result.primary.firstMs >= result.primary.headersMs);
 assert.equal((await run({ second: false })).result.failover.error, "no_alternate");
 const natural = await run({ status: 503 });
 assert.deepEqual(natural.seen, ["first", "back"]);
 assert.equal(natural.result.primary.firstStatus, 503);
 assert.equal(natural.result.primary.fallback, true);
+assert.ok(Number.isFinite(natural.result.primary.backupFirstMs));
 assert.equal(natural.result.ok, true);
 for (const opt of [
   { status: 401 },

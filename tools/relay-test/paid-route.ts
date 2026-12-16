@@ -6,11 +6,18 @@ type Env = { get: (key: string) => string | undefined };
 
 async function measure(env: Env, failover: boolean, fx: typeof fetch) {
   const deadline = AbortSignal.timeout(40_000);
-  const { start, result } = await probeRoute(env, failover ? "failover" : "normal", deadline, fx);
+  // Keep request-local clocks so a slow primary and a slow backup can be
+  // distinguished without retaining a URL, provider identifier or payload.
+  const attempts: number[] = [];
+  const { start, result } = await probeRoute(env, failover ? "failover" : "normal", deadline, (input, init) => {
+    if (init?.method === "POST") attempts.push(performance.now());
+    return fx(input, init);
+  });
+  const switchMs = attempts.length === 2 ? Math.round(attempts[1] - start) : null;
   const elapsed = () => Math.round(performance.now() - start);
   const firstStatus = result.tried[0]?.status ?? null;
   const timeout = result.tried.length === 1 && result.tried[0].code === "upstream_timeout";
-  if (result.ok === false) return { ok: false, firstStatus, timeout, status: result.status, error: result.code };
+  if (result.ok === false) return { ok: false, firstStatus, switchMs, timeout, status: result.status, error: result.code };
   const { res, fallback } = result;
   const headersMs = elapsed(), reader = res.body?.getReader();
   if (!reader) return { ok: false, error: "no_stream" };
@@ -44,6 +51,7 @@ async function measure(env: Env, failover: boolean, fx: typeof fetch) {
   return {
     ok: complete && firstMs !== null && (!failover || (fallback && timeout)),
     status: res.status, firstStatus, timeout, fallback, complete, headersMs, firstMs, totalMs: elapsed(),
+    switchMs, backupFirstMs: fallback && switchMs !== null && firstMs !== null ? firstMs - switchMs : null,
   };
 }
 

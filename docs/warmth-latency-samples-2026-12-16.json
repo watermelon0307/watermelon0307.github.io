@@ -1,0 +1,583 @@
+{
+  "before": {
+    "environment": {
+      "browser": "156.0.8078.79",
+      "cpuThrottle": 4,
+      "gesturesMode": "wheel"
+    },
+    "runs": [
+      {
+        "frames": {
+          "count": 377,
+          "p50": 50,
+          "p95": 200,
+          "p99": 350,
+          "max": 750
+        },
+        "input": {
+          "count": 62,
+          "p50": 21.5,
+          "p95": 88.1,
+          "p99": 145.6,
+          "max": 145.6
+        },
+        "longTasks": {
+          "count": 127,
+          "p50": 70,
+          "p95": 259,
+          "p99": 603,
+          "max": 720
+        },
+        "mounted": 38,
+        "over33point5": 214,
+        "phases": {
+          "typing": {
+            "elapsedMs": 9335,
+            "over33point5": 84,
+            "largestGapOver33point5Ms": 316.7,
+            "longAnimationFrames": 63,
+            "longestAnimationFrameMs": 299,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 124971,
+              "durationMs": 150,
+              "forcedLayoutMs": 0
+            }
+          },
+          "scrolling": {
+            "elapsedMs": 14610,
+            "over33point5": 113,
+            "largestGapOver33point5Ms": 483.3,
+            "longAnimationFrames": 95,
+            "longestAnimationFrameMs": 428,
+            "longestScriptInThatFrame": {
+              "source": "react.production.min.js",
+              "offset": 6046,
+              "durationMs": 286,
+              "forcedLayoutMs": 0
+            }
+          },
+          "settling": {
+            "elapsedMs": 1332,
+            "over33point5": 10,
+            "largestGapOver33point5Ms": 250,
+            "longAnimationFrames": 10,
+            "longestAnimationFrameMs": 249,
+            "longestScriptInThatFrame": {
+              "source": "state-engine.js",
+              "offset": 27371,
+              "durationMs": 138,
+              "forcedLayoutMs": 0
+            }
+          },
+          "finishing": {
+            "elapsedMs": 2487,
+            "over33point5": 7,
+            "largestGapOver33point5Ms": 750,
+            "longAnimationFrames": 8,
+            "longestAnimationFrameMs": 733,
+            "longestScriptInThatFrame": {
+              "source": "chat-scroll.js",
+              "offset": 8349,
+              "durationMs": 6,
+              "forcedLayoutMs": 1
+            }
+          }
+        },
+        "finalizationMs": 2035,
+        "saved": 5,
+        "workerCommits": 0
+      },
+      {
+        "frames": {
+          "count": 364,
+          "p50": 50.1,
+          "p95": 200,
+          "p99": 383.3,
+          "max": 666.7
+        },
+        "input": {
+          "count": 62,
+          "p50": 33.7,
+          "p95": 140.7,
+          "p99": 335.6,
+          "max": 335.6
+        },
+        "longTasks": {
+          "count": 131,
+          "p50": 74,
+          "p95": 243,
+          "p99": 648,
+          "max": 940
+        },
+        "mounted": 38,
+        "over33point5": 213,
+        "phases": {
+          "typing": {
+            "elapsedMs": 11640,
+            "over33point5": 95,
+            "largestGapOver33point5Ms": 383.3,
+            "longAnimationFrames": 84,
+            "longestAnimationFrameMs": 369,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 124971,
+              "durationMs": 241,
+              "forcedLayoutMs": 0
+            }
+          },
+          "scrolling": {
+            "elapsedMs": 15195,
+            "over33point5": 112,
+            "largestGapOver33point5Ms": 416.7,
+            "longAnimationFrames": 95,
+            "longestAnimationFrameMs": 427,
+            "longestScriptInThatFrame": {
+              "source": "chat-scroll.js",
+              "offset": 21644,
+              "durationMs": 9,
+              "forcedLayoutMs": 0
+            }
+          },
+          "settling": {
+            "elapsedMs": 442,
+            "over33point5": 1,
+            "largestGapOver33point5Ms": 83.3,
+            "longAnimationFrames": 1,
+            "longestAnimationFrameMs": 100,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 10031918,
+              "durationMs": 39,
+              "forcedLayoutMs": 0
+            }
+          },
+          "finishing": {
+            "elapsedMs": 1776,
+            "over33point5": 5,
+            "largestGapOver33point5Ms": 666.7,
+            "longAnimationFrames": 6,
+            "longestAnimationFrameMs": 663,
+            "longestScriptInThatFrame": {
+              "source": "chat-scroll.js",
+              "offset": 8349,
+              "durationMs": 9,
+              "forcedLayoutMs": 6
+            }
+          }
+        },
+        "finalizationMs": 1451,
+        "saved": 5,
+        "workerCommits": 0
+      },
+      {
+        "frames": {
+          "count": 385,
+          "p50": 66.8,
+          "p95": 266.7,
+          "p99": 533.3,
+          "max": 766.7
+        },
+        "input": {
+          "count": 62,
+          "p50": 30.6,
+          "p95": 156.5,
+          "p99": 252.7,
+          "max": 252.7
+        },
+        "longTasks": {
+          "count": 176,
+          "p50": 81,
+          "p95": 268,
+          "p99": 595,
+          "max": 605
+        },
+        "mounted": 38,
+        "over33point5": 243,
+        "phases": {
+          "typing": {
+            "elapsedMs": 12786,
+            "over33point5": 95,
+            "largestGapOver33point5Ms": 366.6,
+            "longAnimationFrames": 90,
+            "longestAnimationFrameMs": 329,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 10031918,
+              "durationMs": 83,
+              "forcedLayoutMs": 0
+            }
+          },
+          "scrolling": {
+            "elapsedMs": 22661,
+            "over33point5": 139,
+            "largestGapOver33point5Ms": 766.7,
+            "longAnimationFrames": 124,
+            "longestAnimationFrameMs": 708,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 10031918,
+              "durationMs": 574,
+              "forcedLayoutMs": 0
+            }
+          },
+          "settling": {
+            "elapsedMs": 635,
+            "over33point5": 4,
+            "largestGapOver33point5Ms": 150,
+            "longAnimationFrames": 5,
+            "longestAnimationFrameMs": 159,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 124971,
+              "durationMs": 140,
+              "forcedLayoutMs": 0
+            }
+          },
+          "finishing": {
+            "elapsedMs": 1558,
+            "over33point5": 5,
+            "largestGapOver33point5Ms": 616.7,
+            "longAnimationFrames": 5,
+            "longestAnimationFrameMs": 631,
+            "longestScriptInThatFrame": {
+              "source": "chat-scroll.js",
+              "offset": 8349,
+              "durationMs": 14,
+              "forcedLayoutMs": 9
+            }
+          }
+        },
+        "finalizationMs": 1329,
+        "saved": 5,
+        "workerCommits": 0
+      }
+    ],
+    "frames": {
+      "n": 1126,
+      "p50": 66.6,
+      "p95": 233.2,
+      "p99": 399.9,
+      "max": 766.7
+    },
+    "input": {
+      "n": 186,
+      "p50": 29,
+      "p95": 140.7,
+      "p99": 252.7,
+      "max": 335.6
+    },
+    "over33point5": 670,
+    "over50": 592,
+    "sqliteExport": {
+      "n": 110,
+      "p50": 21.3,
+      "p95": 72.9,
+      "p99": 95.3,
+      "max": 175.7
+    },
+    "foregroundPut": {
+      "n": 110,
+      "p50": 65.9,
+      "p95": 167.3,
+      "p99": 198.4,
+      "max": 238.4
+    },
+    "postMessageOnly": {
+      "n": 0
+    },
+    "workerCommit": {
+      "n": 0
+    }
+  },
+  "after": {
+    "environment": {
+      "browser": "156.0.8078.79",
+      "cpuThrottle": 4,
+      "gesturesMode": "wheel"
+    },
+    "runs": [
+      {
+        "frames": {
+          "count": 400,
+          "p50": 50,
+          "p95": 183.4,
+          "p99": 266.7,
+          "max": 316.6
+        },
+        "input": {
+          "count": 62,
+          "p50": 33.5,
+          "p95": 122.6,
+          "p99": 149.9,
+          "max": 149.9
+        },
+        "longTasks": {
+          "count": 137,
+          "p50": 77,
+          "p95": 190,
+          "p99": 355,
+          "max": 569
+        },
+        "mounted": 38,
+        "over33point5": 216,
+        "phases": {
+          "typing": {
+            "elapsedMs": 13693,
+            "over33point5": 103,
+            "largestGapOver33point5Ms": 299.9,
+            "longAnimationFrames": 97,
+            "longestAnimationFrameMs": 262,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 10777294,
+              "durationMs": 247,
+              "forcedLayoutMs": 0
+            }
+          },
+          "scrolling": {
+            "elapsedMs": 14198,
+            "over33point5": 102,
+            "largestGapOver33point5Ms": 316.6,
+            "longAnimationFrames": 85,
+            "longestAnimationFrameMs": 309,
+            "longestScriptInThatFrame": {
+              "source": "tasks.js",
+              "offset": 1526,
+              "durationMs": 163,
+              "forcedLayoutMs": 0
+            }
+          },
+          "settling": {
+            "elapsedMs": 430,
+            "over33point5": 3,
+            "largestGapOver33point5Ms": 66.7,
+            "longAnimationFrames": 1,
+            "longestAnimationFrameMs": 78,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 10035395,
+              "durationMs": 32,
+              "forcedLayoutMs": 0
+            }
+          },
+          "finishing": {
+            "elapsedMs": 1263,
+            "over33point5": 8,
+            "largestGapOver33point5Ms": 266.7,
+            "longAnimationFrames": 8,
+            "longestAnimationFrameMs": 270,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 118039,
+              "durationMs": 190,
+              "forcedLayoutMs": 0
+            }
+          }
+        },
+        "finalizationMs": 897,
+        "saved": 5,
+        "workerCommits": 34
+      },
+      {
+        "frames": {
+          "count": 433,
+          "p50": 33.3,
+          "p95": 133.4,
+          "p99": 199.9,
+          "max": 499.9
+        },
+        "input": {
+          "count": 62,
+          "p50": 23.9,
+          "p95": 96.5,
+          "p99": 114.9,
+          "max": 114.9
+        },
+        "longTasks": {
+          "count": 107,
+          "p50": 64,
+          "p95": 154,
+          "p99": 363,
+          "max": 486
+        },
+        "mounted": 38,
+        "over33point5": 188,
+        "phases": {
+          "typing": {
+            "elapsedMs": 9998,
+            "over33point5": 94,
+            "largestGapOver33point5Ms": 216.7,
+            "longAnimationFrames": 82,
+            "longestAnimationFrameMs": 199,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 118039,
+              "durationMs": 128,
+              "forcedLayoutMs": 0
+            }
+          },
+          "scrolling": {
+            "elapsedMs": 10434,
+            "over33point5": 79,
+            "largestGapOver33point5Ms": 199.9,
+            "longAnimationFrames": 69,
+            "longestAnimationFrameMs": 167,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 10035395,
+              "durationMs": 27,
+              "forcedLayoutMs": 0
+            }
+          },
+          "settling": {
+            "elapsedMs": 585,
+            "over33point5": 5,
+            "largestGapOver33point5Ms": 100,
+            "longAnimationFrames": 4,
+            "longestAnimationFrameMs": 97,
+            "longestScriptInThatFrame": {
+              "source": "react.production.min.js",
+              "offset": 6046,
+              "durationMs": 78,
+              "forcedLayoutMs": 0
+            }
+          },
+          "finishing": {
+            "elapsedMs": 2129,
+            "over33point5": 10,
+            "largestGapOver33point5Ms": 499.9,
+            "longAnimationFrames": 11,
+            "longestAnimationFrameMs": 497,
+            "longestScriptInThatFrame": null
+          }
+        },
+        "finalizationMs": 1612,
+        "saved": 5,
+        "workerCommits": 29
+      },
+      {
+        "frames": {
+          "count": 392,
+          "p50": 50,
+          "p95": 166.7,
+          "p99": 233.4,
+          "max": 316.6
+        },
+        "input": {
+          "count": 62,
+          "p50": 32.6,
+          "p95": 114.2,
+          "p99": 151.8,
+          "max": 151.8
+        },
+        "longTasks": {
+          "count": 122,
+          "p50": 80,
+          "p95": 183,
+          "p99": 402,
+          "max": 430
+        },
+        "mounted": 38,
+        "over33point5": 213,
+        "phases": {
+          "typing": {
+            "elapsedMs": 12406,
+            "over33point5": 100,
+            "largestGapOver33point5Ms": 250,
+            "longAnimationFrames": 93,
+            "longestAnimationFrameMs": 231,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 10793160,
+              "durationMs": 27,
+              "forcedLayoutMs": 0
+            }
+          },
+          "scrolling": {
+            "elapsedMs": 11751,
+            "over33point5": 98,
+            "largestGapOver33point5Ms": 216.6,
+            "longAnimationFrames": 79,
+            "longestAnimationFrameMs": 199,
+            "longestScriptInThatFrame": {
+              "source": "state-engine.js",
+              "offset": 27371,
+              "durationMs": 120,
+              "forcedLayoutMs": 0
+            }
+          },
+          "settling": {
+            "elapsedMs": 1113,
+            "over33point5": 7,
+            "largestGapOver33point5Ms": 216.7,
+            "longAnimationFrames": 8,
+            "longestAnimationFrameMs": 161,
+            "longestScriptInThatFrame": {
+              "source": "index.app.js",
+              "offset": 10793160,
+              "durationMs": 18,
+              "forcedLayoutMs": 0
+            }
+          },
+          "finishing": {
+            "elapsedMs": 1760,
+            "over33point5": 8,
+            "largestGapOver33point5Ms": 316.6,
+            "longAnimationFrames": 8,
+            "longestAnimationFrameMs": 296,
+            "longestScriptInThatFrame": {
+              "source": "react.production.min.js",
+              "offset": 6046,
+              "durationMs": 123,
+              "forcedLayoutMs": 0
+            }
+          }
+        },
+        "finalizationMs": 1353,
+        "saved": 5,
+        "workerCommits": 33
+      }
+    ],
+    "frames": {
+      "n": 1225,
+      "p50": 49.9,
+      "p95": 166.7,
+      "p99": 233.4,
+      "max": 499.9
+    },
+    "input": {
+      "n": 186,
+      "p50": 30.3,
+      "p95": 118.7,
+      "p99": 149.9,
+      "max": 151.8
+    },
+    "over33point5": 617,
+    "over50": 535,
+    "sqliteExport": {
+      "n": 97,
+      "p50": 46.7,
+      "p95": 83.3,
+      "p99": 90.4,
+      "max": 90.4
+    },
+    "foregroundPut": {
+      "n": 0
+    },
+    "postMessageOnly": {
+      "n": 96,
+      "p50": 0.5,
+      "p95": 2.8,
+      "p99": 7.9,
+      "max": 7.9
+    },
+    "workerCommit": {
+      "n": 96,
+      "p50": 26,
+      "p95": 52,
+      "p99": 139,
+      "max": 139
+    }
+  }
+}

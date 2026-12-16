@@ -36,7 +36,7 @@
 
 - `tools/perf-test/recall.mjs` 以 `RECALL_BASE` 指向基準版的 `yw-mind.js`，兩版交替，12 組查詢暖機後各跑 5 輪。逐筆比對回傳 ID 和順序。
 - `tools/relay-test/parallel-chat.test.mjs` 以 `TEST_HOP_MS=15 TEST_RUNS=31` 執行，基準版另開 `TEST_BASELINE=1`。使用實際 Edge 處理程式和本機替代服務，包含程序首批。每批驗證、配置與權益查詢由 15 次降至 3 次，仍有 5 筆獨立結算。此量測止於派送，未計入遠端模型生成。
-- `tools/perf-test/perf.mjs` 以 `PERF_CPU=4 PERF_ONLY=stream-load FLOW_TRACE=1 FLOW_STORAGE=1` 執行。Chromium CPU 降速四倍，10,000 則歷史，五路可控制的測試串流，持續輸入和滾動，順序為基準、本版、本版、基準。每次使用不同的 `PERF_OUT` 路徑。
+- `tools/perf-test/perf.mjs` 以 `PERF_CPU=4 PERF_ONLY=stream-load FLOW_TRACE=1 FLOW_STORAGE=1` 執行。更正，當時串流分支在套用降速前就返回，這批是原速樣本。修正後的降速實測見[延遲紀錄](warmth-latency-2026-12-16.md)。10,000 則歷史，五路可控制的測試串流，持續輸入和滾動，順序為基準、本版、本版、基準。每次使用不同的 `PERF_OUT` 路徑。
 
 ## 4　角色、記憶與世界書
 

@@ -124,7 +124,9 @@ async function open(w, h) {
   // 不自動跳出「先建立角色」、不看開場（這裡自己打開角色創建）
   const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.beta.welcome.v1':'1', 'warmth.guide.offer.v1':'1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
   if (process.env.CHAT_STYLE) ls['warmth.chat.look.style'] = process.env.CHAT_STYLE;   // 換一種聊天排版跑同一套（mono、pixel、night…，見 os/chat-styles.js）
-  await ctx.addInitScript(PROBE);
+  // The timer-stack profiler is not consumed by the stream-load test.
+  // Capturing Error.stack on every input callback contaminates frame timings.
+  if (process.env.PERF_ONLY !== 'stream-load') await ctx.addInitScript(PROBE);
   if(weak)await ctx.addInitScript(weak.route,MOCK_HOST);
   if(process.env.PERF_ONLY==='park' || (process.env.PERF_ONLY==='stickers' && process.env.PERF_RAM)) await ctx.addInitScript((memory)=>{
     Object.defineProperty(navigator,'deviceMemory',{value:memory||undefined});
@@ -563,7 +565,15 @@ async function run() {
     return;
   }
   if(process.env.PERF_ONLY==='stream-load'){
+    if (!Number.isFinite(CPU) || CPU < 1) throw new Error('PERF_CPU must be at least 1');
+    // This scenario returns before the normal suite's setCPUThrottlingRate.
+    // Apply and record the requested rate here, on the actual page session.
+    await c.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+    console.log('stream-load Chromium CPU throttle',CPU);
     const metrics=await (await import('./stream-load.mjs')).verifyLoad({p,mf,cid,ch,api,errs,LLM});
+    metrics.cpuThrottle=CPU;
+    metrics.browser=BR.version();
+    metrics.gesturesMode=process.env.FLOW_TOUCH==='1'?'touch':'wheel';
     if(process.env.PERF_OUT) writeFileSync(resolve(process.env.PERF_OUT),JSON.stringify(metrics,null,2)+'\n');
     await ctx.close();
     return;
