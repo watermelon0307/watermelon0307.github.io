@@ -133,13 +133,13 @@ function buildPack(series,pack) {
     if(missing){
       card.fanNote=card.fanNote.replace('劇照權利歸原權利人。',missing+'。');
       card.showcase.pendingAvatar=missing;
-      const still=pack.stills?.[key];
-      if (still) {
-        assert.match(still.url,/^https:\/\/www\.madoka-magica\.com\/tv\/story\/SYS\/CONTENTS\/story_\d+_photo_\d+$/);
-        assert(Number.isInteger(still.episode) && still.episode>0 && Number.isInteger(still.number) && still.number>0);
-        assert(read('THIRD_PARTY_NOTICES.md').includes('('+still.url+')'),name+' 劇照來源');
-        card.showcase.stillRef=still;
-      }
+    }
+    const still=pack.stills?.[key];
+    if (still) {
+      assert.match(still.url,/^https:\/\/www\.madoka-magica\.com\/tv\/story\/SYS\/CONTENTS\/story_\d+_photo_\d+$/);
+      assert(Number.isInteger(still.episode) && still.episode>0 && Number.isInteger(still.number) && still.number>0);
+      assert(read('THIRD_PARTY_NOTICES.md').includes('('+still.url+')'),name+' 劇照來源');
+      card.showcase.stillRef=still;
     }
     // 本人當時知道、讀者在後續篇章才得知的經歷，和當期可讀的故事分開。
     const reveal=pack.reveals?.[key];

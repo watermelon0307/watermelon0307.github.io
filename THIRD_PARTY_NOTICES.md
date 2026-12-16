@@ -354,7 +354,7 @@ SOFTWARE.
 
 故事時期依[電視版各話](https://chainsawman.dog/tvseries/episodes/)、[劇場版〈蕾塞篇〉](https://chainsawman.dog/movie_reze/)及[集英社單行本索引](https://www.shonenjump.com/j/rensai/_list/chainsaw/index_2.html)區分。吉田寬文取漫畫第一部刺客篇（第 7 至 8 卷），三鷹朝取第二部校園篇（第 12 至 13 卷，水族館之行以前）。[刺客篇先導預告](https://chainsawman.dog/news/260619_01/)未能確認可用於吉田的單人劇照。完整設定另標明瑪奇瑪與蕾塞各自知道、讀者較晚才得知的往事。
 
-依[電視動畫人物介紹](https://chainsawman.dog/tvseries/character/)與[劇場版人物介紹](https://chainsawman.dog/movie_reze/character/)比對，使用電視動畫各話及劇場版預告公告所附的原始劇照。© 藤本タツキ／集英社・ＭＡＰＰＡ。圖片不適用本專案授權，未核實另行公開再散布的權利。岸邊採 [MyAnimeList 動畫圖集](https://myanimelist.net/character/174748/Kishibe_/pictures)收錄的動畫版角色圖，尚未核對原始集數。吉田寬文和三鷹朝沒有附圖。人物心理和對話為非官方二創。
+依[電視動畫人物介紹](https://chainsawman.dog/tvseries/character/)與[劇場版人物介紹](https://chainsawman.dog/movie_reze/character/)比對，使用電視動畫各話及劇場版預告公告所附的原始劇照。© 藤本タツキ／集英社・ＭＡＰＰＡ。圖片不適用本專案授權，未核實另行公開再散布的權利。岸邊採 [MyAnimeList 動畫圖集](https://myanimelist.net/character/174748/Kishibe_/pictures)收錄的動畫版角色圖，尚未核對原始集數。另依 [Bangumi 漫畫人物](https://api.bgm.tv/v0/subjects/268279/characters) 及 [MyAnimeList 人物表](https://myanimelist.net/manga/116778/Chainsaw_Man/characters) 核對吉田寬文與三鷹朝的漫畫圖。人物心理和對話為非官方二創。
 
 | 角色 | 檔案 | 圖片來源 |
 |---|---|---|
@@ -366,6 +366,8 @@ SOFTWARE.
 | 東山小紅 | /avatars/csm-kobeni.jpg | [第 5 集・5](https://chainsawman.dog/tvseries/episodes/img/05_5.jpg) |
 | 天使惡魔 | /avatars/csm-angel.jpg | [第 12 集・4](https://chainsawman.dog/tvseries/episodes/img/12_4.jpg) |
 | 岸邊 | /avatars/csm-kishibe.jpg | [MyAnimeList 岸邊動畫版角色圖，集數待核對](https://cdn.myanimelist.net/images/characters/3/488553.jpg) |
+| 吉田寬文 | /avatars/csm-yoshida.jpg | [Bangumi 漫畫第 17 卷封面，設定沿用第一部](https://lain.bgm.tv/pic/crt/l/f4/86/77947_crt_68oWQ.jpg) |
+| 三鷹朝 | /avatars/csm-asa.jpg | [MyAnimeList 漫畫角色圖](https://cdn.myanimelist.net/images/characters/15/589374.jpg) |
 
 ## 元氣少女緣結神（Kamisama Kiss）角色頭像
 
@@ -527,7 +529,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 
 ## 人渣反派自救系統・清靜峰與百戰峰角色頭像
 
-三張圖片採自 WeTV [《穿書自救指南》](https://wetv.vip/en/play/m2c25jodoyslvyv)第九集與第八、六集精彩片段的動畫截圖，保留平台提供的原檔。權利歸原權利人，未核實公開再散布權利，不適用專案授權。原作為墨香銅臭《人渣反派自救系統》。[日語配音資料](https://ja.wikipedia.org/wiki/クズ悪役の自己救済システム)採二手資料，日版官網本次回應 503，未按片尾逐人複核。試讀對話為二創。另以 [動畫人物名單](https://myanimelist.net/anime/38990/Chuan_Shu_Zijiu_Zhinan/characters)和[漠北君圖集](https://myanimelist.net/character/199633/Mobei-jun/pictures)比對身分，未核實動畫集數或轉載許可。來源網址以 jpg 結尾，原始內容為 PNG，專案使用對應副檔名，未轉檔。尚清華的動畫截圖待補。
+三張圖片採自 WeTV [《穿書自救指南》](https://wetv.vip/en/play/m2c25jodoyslvyv)第九集與第八、六集精彩片段的動畫截圖，保留平台提供的原檔。權利歸原權利人，未核實公開再散布權利，不適用專案授權。原作為墨香銅臭《人渣反派自救系統》。[日語配音資料](https://ja.wikipedia.org/wiki/クズ悪役の自己救済システム)採二手資料，日版官網本次回應 503，未按片尾逐人複核。試讀對話為二創。另以 [動畫人物名單](https://myanimelist.net/anime/38990/Chuan_Shu_Zijiu_Zhinan/characters)和[漠北君圖集](https://myanimelist.net/character/199633/Mobei-jun/pictures)比對身分，未核實動畫集數或轉載許可。來源網址以 jpg 結尾，原始內容為 PNG，專案使用對應副檔名，未轉檔。[尚清華](https://myanimelist.net/character/211184/Qinghua_Shang)採人物插畫。
 
 | 角色 | 檔案 | 圖片來源 |
 |---|---|---|
@@ -535,6 +537,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 洛冰河 | /avatars/svsss-binghe.jpg | [第 8 集精彩片段 4](https://newpic.wetvinfo.com/vpic_cover/i00348r1ndf/i00348r1ndf_hz.jpg/1280) |
 | 柳清歌 | /avatars/svsss-qingge.jpg | [第 6 集精彩片段 3](https://newpic.wetvinfo.com/vpic_cover/b0034zqfdsh/b0034zqfdsh_hz.jpg/1280) |
 | 漠北君 | /avatars/svsss-mobei.png | [MyAnimeList 漠北君動畫版角色圖，集數待核對](https://cdn.myanimelist.net/images/characters/8/449254.jpg) |
+| 尚清華 | /avatars/svsss-shangqinghua.jpg | [MyAnimeList 尚清華人物插畫，設定沿用小說](https://cdn.myanimelist.net/images/characters/15/527750.jpg) |
 
 ## 凹凸世界・金、格瑞、嘉德羅斯角色頭像
 
@@ -545,6 +548,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 金 | /avatars/aotu-king.jpg | [第一季第 12 集](https://i2.hdslb.com/bfs/archive/c43e0bc0c2556430a68bb34121b400c3830c56f1.jpg) |
 | 格瑞 | /avatars/aotu-grey.jpg | [第一季第 19 集](https://i2.hdslb.com/bfs/archive/da9b3e638fb163c980870d37d8c5957e27350c1d.jpg) |
 | 嘉德羅斯 | /avatars/aotu-godrose.jpg | [第一季第 20 集](https://i1.hdslb.com/bfs/archive/a8c0408bcebc689e9b8c06b505c9f34832604619.jpg) |
+| 尚清華 | /avatars/svsss-shangqinghua.jpg | [MyAnimeList 尚清華人物插畫，設定沿用小說](https://cdn.myanimelist.net/images/characters/15/527750.jpg) |
 
 ## 凹凸世界・雷獅海盜團角色頭像
 
@@ -556,6 +560,7 @@ V3 的王馬小吉、最原終一、赤松楓依 [Spike Chunsoft 的 V3 角色�
 | 卡米爾 | /avatars/aotu-camil-left.jpg | [第三季第 24 集《破局》左側](https://i0.hdslb.com/bfs/archive/4909e165002cbff074a48146b488e8551187b99f.jpg) |
 | 帕洛斯 | /avatars/aotu-palos.jpg | [第三季第 12 集《隱藏賽制》](https://i0.hdslb.com/bfs/archive/a79187fe576a1ecb1f4c03b9e53c713b29350a2d.jpg) |
 | 佩利 | /avatars/aotu-pelley.jpg | [第三季第 17 集《狂犬佩利》](https://i0.hdslb.com/bfs/archive/981b0ab4c3f15ba22e4a5e976d8fe45338d8db23.jpg) |
+| 尚清華 | /avatars/svsss-shangqinghua.jpg | [MyAnimeList 尚清華人物插畫，設定沿用小說](https://cdn.myanimelist.net/images/characters/15/527750.jpg) |
 
 ## 凹凸世界・安迷修、凱莉、安莉潔角色頭像
 
@@ -1367,6 +1372,17 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 美樹沙耶香 | [第 4 集](https://www.madoka-magica.com/tv/story/?id=4) | [劇照 3](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4300_photo_1761890088351342893) |
 | 佐倉杏子 | [第 8 集](https://www.madoka-magica.com/tv/story/?id=8) | [劇照 2](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4320_photo_1764247649470854631) |
 | 丘比 | [第 5 集](https://www.madoka-magica.com/tv/story/?id=5) | [劇照 3](https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4301_photo_1762394637255377763) |
+
+頭像採 [Bangumi 動畫人物條目](https://api.bgm.tv/v0/subjects/9717/characters)，保留官網分集連結。轉載授權未另核實。
+
+| 人物 | 檔案 | 圖片來源 |
+|---|---|---|
+| 鹿目圓 | /avatars/madoka-madoka.jpg | [Bangumi 動畫人物條目圖](https://lain.bgm.tv/pic/crt/l/2f/95/10439_crt_gwR7m.jpg) |
+| 曉美焰 | /avatars/madoka-homura.jpg | [Bangumi 動畫人物條目圖](https://lain.bgm.tv/pic/crt/l/b6/ba/10440_crt_2J4ir.jpg) |
+| 巴麻美 | /avatars/madoka-mami.jpg | [Bangumi 動畫人物條目圖](https://lain.bgm.tv/pic/crt/l/52/4b/10441_crt_OrxM5.jpg) |
+| 美樹沙耶香 | /avatars/madoka-sayaka.jpg | [Bangumi 動畫人物條目圖](https://lain.bgm.tv/pic/crt/l/90/a0/10445_crt_54DYk.jpg) |
+| 佐倉杏子 | /avatars/madoka-kyoko.jpg | [Bangumi 動畫人物條目圖](https://lain.bgm.tv/pic/crt/l/09/88/10672_crt_6m0ib.jpg) |
+| 丘比 | /avatars/madoka-kyubey.jpg | [Bangumi 動畫人物條目圖](https://lain.bgm.tv/pic/crt/l/f9/83/10446_crt_GU53h.jpg?r=1789208450) |
 
 ## 排球少年｜電視動畫四季及東京都代表決定賽
 

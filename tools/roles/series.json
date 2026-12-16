@@ -52,6 +52,7 @@
     "sources": {"52_1": "https://shingeki.tv/season3/story/img/season3/episode_52.jpg"},
     "dialogues": true
   },
+
   "csm": {
     "reveals": {
       "makima": "瑪奇瑪的真正身分是支配惡魔。她長久關注的是鏈鋸人與波奇塔，眼前的少年電次和她一直追尋的對象，在她心中有根本的差別。她希望借助鏈鋸人能使某些概念消失的力量，創造自己認為更好的世界。當時的電次仍將她視為第一次給自己飯吃、安排住處的上司，早川秋和其他課員也不會因此知道她的全部意圖。這份資料只說明她早已持有的目的，並不包含計畫的結果。",
@@ -67,28 +68,70 @@
       "yoshida": "第一部為高中生，確切歲數待核對",
       "asa": "第二部就讀第四東高中，確切歲數待核對"
     },
-    "title": "鏈鋸人", "en": "Chainsaw Man", "author": "藤本樹", "count": 10, "world": "weird",
+    "title": "鏈鋸人",
+    "en": "Chainsaw Man",
+    "author": "藤本樹",
+    "count": 10,
+    "world": "weird",
     "profiles": {
-      "denji": {"cast":"戸谷菊之介"},
-      "power": {"cast":"ファイルーズあい"},
-      "aki": {"cast":"坂田将吾"},
-      "makima": {"cast":"楠木ともり"},
-      "reze": {"cast":"上田麗奈"},
-      "kobeni": {"cast":"高橋花林"},
-      "angel": {"cast":"内田真礼"},
-      "kishibe": {"cast":"津田健次郎","portraitNote":"MyAnimeList 岸邊動畫版角色圖，集數待核對"}
+      "denji": {
+        "cast": "戸谷菊之介"
+      },
+      "power": {
+        "cast": "ファイルーズあい"
+      },
+      "aki": {
+        "cast": "坂田将吾"
+      },
+      "makima": {
+        "cast": "楠木ともり"
+      },
+      "reze": {
+        "cast": "上田麗奈"
+      },
+      "kobeni": {
+        "cast": "高橋花林"
+      },
+      "angel": {
+        "cast": "内田真礼"
+      },
+      "kishibe": {
+        "cast": "津田健次郎",
+        "portraitNote": "MyAnimeList 岸邊動畫版角色圖，集數待核對"
+      },
+      "yoshida": {
+        "portraitNote": "Bangumi 漫畫第 17 卷封面，設定沿用第一部"
+      },
+      "asa": {
+        "portraitNote": "MyAnimeList 漫畫角色圖"
+      }
     },
-    "homeStyle": "japanese", "dialogues": true,
+    "homeStyle": "japanese",
+    "dialogues": true,
     "images": "https://chainsawman.dog/tvseries/episodes/img/{ep}_{number}.jpg",
-    "imageCredit": "電視版與劇場版劇照採動畫官網。岸邊採 MyAnimeList 動畫版角色圖，集數待核對。吉田寬文及三鷹朝尚缺動畫截圖",
-    "sources": {"film": "https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg", "mal488553": "https://cdn.myanimelist.net/images/characters/3/488553.jpg"},
-    "labels": {"film": "劇場版〈蕾塞篇〉本預告劇照 2", "mal488553": "MyAnimeList 岸邊動畫版角色圖，集數待核對"},
-    "pending": {
-      "yoshida": "已查刺客篇預告頁，未核實吉田寬文的單人劇照",
-      "asa": "本卡依漫畫第二部撰寫，尚未找到可核實的三鷹朝動畫截圖"
+    "imageCredit": "電視版與劇場版劇照採動畫官網。岸邊採 MyAnimeList 動畫版角色圖，集數待核對。吉田寬文及三鷹朝採漫畫圖",
+    "sources": {
+      "film": "https://chainsawman.dog/newsimages/2025/07/2-1200x501.jpg",
+      "mal488553": "https://cdn.myanimelist.net/images/characters/3/488553.jpg",
+      "yoshida": "https://lain.bgm.tv/pic/crt/l/f4/86/77947_crt_68oWQ.jpg",
+      "asa": "https://cdn.myanimelist.net/images/characters/15/589374.jpg"
     },
-    "students": ["denji", "yoshida", "asa", "reze"],
-    "origins": {"yoshida": "manga", "asa": "manga"}
+    "labels": {
+      "film": "劇場版〈蕾塞篇〉本預告劇照 2",
+      "mal488553": "MyAnimeList 岸邊動畫版角色圖，集數待核對",
+      "yoshida": "Bangumi 漫畫第 17 卷封面，設定沿用第一部",
+      "asa": "MyAnimeList 漫畫角色圖"
+    },
+    "students": [
+      "denji",
+      "yoshida",
+      "asa",
+      "reze"
+    ],
+    "origins": {
+      "yoshida": "manga",
+      "asa": "manga"
+    }
   },
   "kami": {
     "ageNotes": {
@@ -470,8 +513,11 @@
       }
     }
   },
+
   "svsss": {
-    "imageFormats": {"mobei":"png"},
+    "imageFormats": {
+      "mobei": "png"
+    },
     "title": "人渣反派自救系統",
     "en": "The Scum Villain’s Self-Saving System",
     "author": "墨香銅臭",
@@ -481,7 +527,7 @@
     "students": [
       "binghe"
     ],
-    "imageCredit": "沈清秋、洛冰河、柳清歌採 WeTV《穿書自救指南》的分集與精彩片段劇照。尚清華、漠北君保留小說時間線。漠北君採 MyAnimeList 動畫版角色圖，集數待核對。尚清華的動畫截圖待補",
+    "imageCredit": "沈清秋、洛冰河、柳清歌採 WeTV《穿書自救指南》的分集與精彩片段劇照。尚清華、漠北君保留小說時間線。漠北君採 MyAnimeList 動畫版角色圖，集數待核對。尚清華採人物插畫",
     "portraitSide": {},
     "portraitFocus": {
       "qingqiu": 40,
@@ -491,13 +537,15 @@
       "09_1": "第 9 集",
       "08_5": "第 8 集精彩片段 4",
       "06_4": "第 6 集精彩片段 3",
-      "mal449254": "MyAnimeList 漠北君動畫版角色圖，集數待核對"
+      "mal449254": "MyAnimeList 漠北君動畫版角色圖，集數待核對",
+      "shangqinghua": "MyAnimeList 尚清華人物插畫，設定沿用小說"
     },
     "sources": {
       "09_1": "https://newpic.wetvinfo.com/vpic_cover/z00348ifdti/z00348ifdti_hz.jpg/1280",
       "08_5": "https://newpic.wetvinfo.com/vpic_cover/i00348r1ndf/i00348r1ndf_hz.jpg/1280",
       "06_4": "https://newpic.wetvinfo.com/vpic_cover/b0034zqfdsh/b0034zqfdsh_hz.jpg/1280",
-      "mal449254": "https://cdn.myanimelist.net/images/characters/8/449254.jpg"
+      "mal449254": "https://cdn.myanimelist.net/images/characters/8/449254.jpg",
+      "shangqinghua": "https://cdn.myanimelist.net/images/characters/15/527750.jpg"
     },
     "profiles": {
       "qingqiu": {
@@ -511,14 +559,14 @@
       },
       "mobei": {
         "portraitNote": "MyAnimeList 漠北君動畫版角色圖，集數待核對"
+      },
+      "shangqinghua": {
+        "portraitNote": "MyAnimeList 尚清華人物插畫，設定沿用小說"
       }
     },
     "origins": {
       "shangqinghua": "novel",
       "mobei": "novel"
-    },
-    "pending": {
-      "shangqinghua": "採原著小說相認後的尚清華，未在已核對的動畫分集與精彩片段圖片中確認其形貌"
     }
   },
   "aotu": {
@@ -3457,6 +3505,7 @@
     },
     "imageCredit": "採 2018 年電視動畫。基爾伯特停在第 8、9 集回憶的戰時，其餘四人至第 13 集航空祭。原圖取自官網分集劇照，人物資料所列年齡不一律等同畫面當期實齡"
   },
+
   "madoka": {
     "title": "魔法少女小圓",
     "en": "Puella Magi Madoka Magica",
@@ -3477,22 +3526,28 @@
     ],
     "profiles": {
       "madoka": {
-        "cast": "悠木碧"
+        "cast": "悠木碧",
+        "portraitNote": "Bangumi 動畫人物條目圖"
       },
       "homura": {
-        "cast": "齋藤千和"
+        "cast": "齋藤千和",
+        "portraitNote": "Bangumi 動畫人物條目圖"
       },
       "mami": {
-        "cast": "水橋香織"
+        "cast": "水橋香織",
+        "portraitNote": "Bangumi 動畫人物條目圖"
       },
       "sayaka": {
-        "cast": "喜多村英梨"
+        "cast": "喜多村英梨",
+        "portraitNote": "Bangumi 動畫人物條目圖"
       },
       "kyoko": {
-        "cast": "野中藍"
+        "cast": "野中藍",
+        "portraitNote": "Bangumi 動畫人物條目圖"
       },
       "kyubey": {
-        "cast": "加藤英美里"
+        "cast": "加藤英美里",
+        "portraitNote": "Bangumi 動畫人物條目圖"
       }
     },
     "ageNotes": {
@@ -3502,14 +3557,6 @@
       "sayaka": "與小圓同班，約 13 至 14 歲（依學年推算）",
       "kyoko": "從鄰鎮來的少女，當期歲數與就學狀況未明",
       "kyubey": "非人類，無可對照的人類歲數"
-    },
-    "pending": {
-      "madoka": "官方畫面見 TV Edition 第 1 集劇照 5，待核對轉載授權",
-      "homura": "官方畫面見 TV Edition 第 1 集劇照 2，待核對轉載授權",
-      "mami": "官方畫面見 TV Edition 第 2 集劇照 5，待核對轉載授權",
-      "sayaka": "官方畫面見 TV Edition 第 4 集劇照 3，待核對轉載授權",
-      "kyoko": "官方畫面見 TV Edition 第 8 集劇照 2，待核對轉載授權",
-      "kyubey": "官方畫面見 TV Edition 第 5 集劇照 3，待核對轉載授權"
     },
     "stills": {
       "madoka": {
@@ -3543,7 +3590,26 @@
         "url": "https://www.madoka-magica.com/tv/story/SYS/CONTENTS/story_4301_photo_1762394637255377763"
       }
     },
-    "imageCredit": "採《始まりの物語／永遠の物語》TV Edition 的 11 集編號。麻美至第 2 集，沙耶香至第 7 集，杏子至第 8 集，其餘三人至第 10 集。可在角色資料開啟官網分集劇照，國中生的約數依學年推算"
+    "imageCredit": "採《始まりの物語／永遠の物語》TV Edition 的 11 集編號。麻美至第 2 集，沙耶香至第 7 集，杏子至第 8 集，其餘三人至第 10 集。可在角色資料開啟官網分集劇照，國中生的約數依學年推算。頭像採 Bangumi 人物條目圖",
+    "sources": {
+      "madoka": "https://lain.bgm.tv/pic/crt/l/2f/95/10439_crt_gwR7m.jpg",
+      "homura": "https://lain.bgm.tv/pic/crt/l/b6/ba/10440_crt_2J4ir.jpg",
+      "mami": "https://lain.bgm.tv/pic/crt/l/52/4b/10441_crt_OrxM5.jpg",
+      "sayaka": "https://lain.bgm.tv/pic/crt/l/90/a0/10445_crt_54DYk.jpg",
+      "kyoko": "https://lain.bgm.tv/pic/crt/l/09/88/10672_crt_6m0ib.jpg",
+      "kyubey": "https://lain.bgm.tv/pic/crt/l/f9/83/10446_crt_GU53h.jpg?r=1789208450"
+    },
+    "labels": {
+      "madoka": "Bangumi 動畫人物條目圖",
+      "homura": "Bangumi 動畫人物條目圖",
+      "mami": "Bangumi 動畫人物條目圖",
+      "sayaka": "Bangumi 動畫人物條目圖",
+      "kyoko": "Bangumi 動畫人物條目圖",
+      "kyubey": "Bangumi 動畫人物條目圖"
+    },
+    "portraitFocus": {
+      "kyubey": 20
+    }
   },
   "haikyu": {
     "title": "排球少年",

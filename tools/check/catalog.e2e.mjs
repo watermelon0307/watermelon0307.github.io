@@ -304,7 +304,7 @@ try {
     await search.fill('三鷹朝');
     await page.locator('.card').click();
     await view('三鷹朝');
-    assert.equal(await page.locator('#bio img').count(),0);
+    assert.equal(await page.locator('#bio img').count(),1);
     const samples = new Map([['kny','official_tanjiro'],['blackbutler','official_ciel'],['lingqi','official_lingqi_jinghua']]);
     samples.set('dr','official_dr_chiaki');
     samples.set('persona','official_persona_ren');
@@ -715,14 +715,8 @@ try {
       assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
       const excerpt = await page.locator('#story').innerText();
       const sheet = edition ? '遊戲人物資料' : book === 'vocal' ? '歌手資料' : '動畫人物資料';
-      const withoutSheet = book === 'csm' && ['三鷹朝','吉田寬文'].includes(name);
-      if (withoutSheet) {
-        const placeholder = page.locator('#bio > small');
-        assert.equal(await placeholder.innerText(),'待補頭像');
-        const box = await placeholder.boundingBox();
-        assert(box.width >= 60 && Math.abs(box.width - box.height) < 1);
-      }
-      assert.deepEqual(await page.locator('#story strong').allTextContents(),withoutSheet ? [] : [sheet]);
+      assert.equal(await page.locator('#bio img').count(),1,name);
+      assert.deepEqual(await page.locator('#story strong').allTextContents(),[sheet]);
       assert.equal(await page.locator('#bio .age').textContent(),'年齡　'+ageText);
       assert.equal(await page.locator('#story blockquote, #story a').count(),0);
       const text = readFileSync(new URL('docs/characters-'+book+'.md',base),'utf8');
@@ -817,7 +811,7 @@ try {
       if (book === 'madoka') {
         const entry = list.find(c=>c.book===book && c.name===name);
         const ref = page.locator('#bio .still-ref');
-        assert.equal(await page.locator('#bio .initial').textContent(),name[0]);
+        assert.equal(await page.locator('#bio img').getAttribute('src'),entry.avatar);
         assert.equal(await ref.getAttribute('href'),entry.stillRef.url);
         assert.equal(await ref.getAttribute('rel'),'noopener noreferrer');
         assert.equal(await ref.innerText(),'官網劇照 · 第 '+entry.stillRef.episode+' 集 ↗');
