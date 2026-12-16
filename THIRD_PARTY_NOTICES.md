@@ -1541,3 +1541,29 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 妮可 | /avatars/zzz-nicole.png | [遊戲頭像（Enka）](https://enka.network/ui/zzz/IconRoleCircle12.png) |
 | 朱鳶 | /avatars/zzz-zhu.png | [遊戲頭像（Enka）](https://enka.network/ui/zzz/IconRoleCircle23.png) |
 | 青衣 | /avatars/zzz-qingyi.png | [遊戲頭像（Enka）](https://enka.network/ui/zzz/IconRoleCircle29.png) |
+
+## 迪士尼扭曲仙境｜Disney Twisted-Wonderland
+
+[Disney Twisted-Wonderland 遊戲英文角色頁](https://disneytwistedwonderland.com/characters/)。採遊戲主線，年齡、身高、生日與聲優取自英文官網，未列實歲者明示狀態。頭像取自日版遊戲官網選單。
+[日版角色索引](https://twisted-wonderland.aniplex.co.jp/character/)與[角色選單資料](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/data/character_data.js)。英文官網的角色名字頁面依下方單名查詢。照片保留彩色原圖，以 CSS 取景。© Disney，未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 圖片來源 |
+|---|---|---|
+| Riddle | /avatars/twst-riddle.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/heartslabyul_chara_riddle_on@2x1.png) |
+| Ace | /avatars/twst-ace.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/heartslabyul_chara_ace_on@2x1.png) |
+| Deuce | /avatars/twst-deuce.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/heartslabyul_chara_deuce_on@2x1.png) |
+| Leona | /avatars/twst-leona.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/savanaclaw_chara_leona_on@2x.png) |
+| Azul | /avatars/twst-azul.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/octavinelle_chara_azul_on@2x1.png) |
+| Jade | /avatars/twst-jade.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/octavinelle_chara_jade_on@2x1.png) |
+| Floyd | /avatars/twst-floyd.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/octavinelle_chara_floyd_on@2x1.png) |
+| Kalim | /avatars/twst-kalim.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/scarabia_chara_kalim_on@2x1.png) |
+| Jamil | /avatars/twst-jamil.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/scarabia_chara_jamil_on@2x1.png) |
+| Vil | /avatars/twst-vil.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/pomfiore_chara_vil_on@2x1.png) |
+| Rook | /avatars/twst-rook.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/pomfiore_chara_rook_on@2x1.png) |
+| Epel | /avatars/twst-epel.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/pomfiore_chara_epel_on@2x1.png) |
+| Idia | /avatars/twst-idia.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/ignihyde_chara_idia_on@2x1.png) |
+| Ortho | /avatars/twst-ortho.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/ignihyde_chara_ortho_on@2x1.png) |
+| Malleus | /avatars/twst-malleus.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/diasomnia_chara_malleus_on@2x.png) |
+| Lilia | /avatars/twst-lilia.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/diasomnia_chara_lilia_on@2x.png) |
+| Silver | /avatars/twst-silver.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/diasomnia_chara_silver_on@2x.png) |
+| Sebek | /avatars/twst-sebek.png | [日版遊戲官網人物選單](https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/diasomnia_chara_sebek_on@2x.png) |

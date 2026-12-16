@@ -4830,5 +4830,256 @@
       "qingyi": "game"
     },
     "count": 8
+  },
+  "twst": {
+    "title": "迪士尼扭曲仙境",
+    "en": "Disney Twisted-Wonderland",
+    "credit": "Disney 與 Aniplex 推出的遊戲",
+    "author": "Disney、Aniplex",
+    "dialogues": true,
+    "world": "campus",
+    "category": "campus",
+    "nation": "",
+    "students": [
+      "riddle",
+      "ace",
+      "deuce",
+      "leona",
+      "azul",
+      "jade",
+      "floyd",
+      "kalim",
+      "jamil",
+      "vil",
+      "rook",
+      "epel",
+      "idia",
+      "ortho",
+      "malleus",
+      "lilia",
+      "silver",
+      "sebek"
+    ],
+    "profiles": {
+      "riddle": {
+        "cast": "Natsuki Hanae",
+        "birthday": "08-24",
+        "height": "160 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "ace": {
+        "cast": "Seiichiro Yamashita",
+        "birthday": "09-23",
+        "height": "172 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "deuce": {
+        "cast": "Chiaki Kobayashi",
+        "birthday": "06-03",
+        "height": "173 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "leona": {
+        "cast": "Yuuichirou Umehara",
+        "birthday": "07-27",
+        "height": "185 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "azul": {
+        "cast": "Atsushi Tamaru",
+        "birthday": "02-24",
+        "height": "176 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "jade": {
+        "cast": "Wataru Komada",
+        "birthday": "11-05",
+        "height": "190 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "floyd": {
+        "cast": "Nobuhiko Okamoto",
+        "birthday": "11-05",
+        "height": "191 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "kalim": {
+        "cast": "Kazuki Furuta",
+        "birthday": "06-25",
+        "height": "168 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "jamil": {
+        "cast": "Kaname Futaba",
+        "birthday": "09-12",
+        "height": "175 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "vil": {
+        "cast": "Hiroki Aiba",
+        "birthday": "04-09",
+        "height": "183 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "rook": {
+        "cast": "Yojiro Itokawa",
+        "birthday": "12-02",
+        "height": "177 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "epel": {
+        "cast": "Shimba Tsuchiya",
+        "birthday": "05-06",
+        "height": "156 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "idia": {
+        "cast": "Koki Uchiyama",
+        "birthday": "12-18",
+        "height": "183 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "ortho": {
+        "cast": "Shouta Aoi",
+        "birthday": "08-14",
+        "height": "148 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "malleus": {
+        "cast": "Kazuki Kato",
+        "birthday": "01-18",
+        "height": "202 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "lilia": {
+        "cast": "Hikaru Midorikawa",
+        "birthday": "01-01",
+        "height": "158 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "silver": {
+        "cast": "Nobunaga Shimazaki",
+        "birthday": "05-15",
+        "height": "176 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      },
+      "sebek": {
+        "cast": "Haruki Ishiya",
+        "birthday": "03-17",
+        "height": "188 cm",
+        "portraitNote": "日版遊戲官網人物選單"
+      }
+    },
+    "ageNotes": {
+      "ortho": "機械身體，官網年齡未公開",
+      "malleus": "妖精，三年級，官網未公布實歲",
+      "lilia": "妖精，三年級，官網未公布實歲"
+    },
+    "portraitFocus": {
+      "riddle": 50,
+      "ace": 50,
+      "deuce": 50,
+      "leona": 50,
+      "azul": 50,
+      "jade": 50,
+      "floyd": 50,
+      "kalim": 50,
+      "jamil": 50,
+      "vil": 50,
+      "rook": 50,
+      "epel": 50,
+      "idia": 50,
+      "ortho": 50,
+      "malleus": 50,
+      "lilia": 50,
+      "silver": 50,
+      "sebek": 50
+    },
+    "sources": {
+      "riddle": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/heartslabyul_chara_riddle_on@2x1.png",
+      "ace": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/heartslabyul_chara_ace_on@2x1.png",
+      "deuce": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/heartslabyul_chara_deuce_on@2x1.png",
+      "leona": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/savanaclaw_chara_leona_on@2x.png",
+      "azul": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/octavinelle_chara_azul_on@2x1.png",
+      "jade": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/octavinelle_chara_jade_on@2x1.png",
+      "floyd": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/octavinelle_chara_floyd_on@2x1.png",
+      "kalim": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/scarabia_chara_kalim_on@2x1.png",
+      "jamil": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/scarabia_chara_jamil_on@2x1.png",
+      "vil": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/pomfiore_chara_vil_on@2x1.png",
+      "rook": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/pomfiore_chara_rook_on@2x1.png",
+      "epel": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/pomfiore_chara_epel_on@2x1.png",
+      "idia": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/ignihyde_chara_idia_on@2x1.png",
+      "ortho": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/ignihyde_chara_ortho_on@2x1.png",
+      "malleus": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/diasomnia_chara_malleus_on@2x.png",
+      "lilia": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/diasomnia_chara_lilia_on@2x.png",
+      "silver": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/diasomnia_chara_silver_on@2x.png",
+      "sebek": "https://twisted-wonderland.aniplex.co.jp/wp-content/themes/violet/assets/images/characters/diasomnia_chara_sebek_on@2x.png"
+    },
+    "labels": {
+      "riddle": "日版遊戲官網人物選單",
+      "ace": "日版遊戲官網人物選單",
+      "deuce": "日版遊戲官網人物選單",
+      "leona": "日版遊戲官網人物選單",
+      "azul": "日版遊戲官網人物選單",
+      "jade": "日版遊戲官網人物選單",
+      "floyd": "日版遊戲官網人物選單",
+      "kalim": "日版遊戲官網人物選單",
+      "jamil": "日版遊戲官網人物選單",
+      "vil": "日版遊戲官網人物選單",
+      "rook": "日版遊戲官網人物選單",
+      "epel": "日版遊戲官網人物選單",
+      "idia": "日版遊戲官網人物選單",
+      "ortho": "日版遊戲官網人物選單",
+      "malleus": "日版遊戲官網人物選單",
+      "lilia": "日版遊戲官網人物選單",
+      "silver": "日版遊戲官網人物選單",
+      "sebek": "日版遊戲官網人物選單"
+    },
+    "imageFormats": {
+      "riddle": "png",
+      "ace": "png",
+      "deuce": "png",
+      "leona": "png",
+      "azul": "png",
+      "jade": "png",
+      "floyd": "png",
+      "kalim": "png",
+      "jamil": "png",
+      "vil": "png",
+      "rook": "png",
+      "epel": "png",
+      "idia": "png",
+      "ortho": "png",
+      "malleus": "png",
+      "lilia": "png",
+      "silver": "png",
+      "sebek": "png"
+    },
+    "pending": {},
+    "imageCredit": "採遊戲主線，年齡、身高、生日與聲優取自英文官網，未列實歲者明示狀態。頭像取自日版遊戲官網選單",
+    "editions": [
+      "TWST"
+    ],
+    "origins": {
+      "riddle": "game",
+      "ace": "game",
+      "deuce": "game",
+      "leona": "game",
+      "azul": "game",
+      "jade": "game",
+      "floyd": "game",
+      "kalim": "game",
+      "jamil": "game",
+      "vil": "game",
+      "rook": "game",
+      "epel": "game",
+      "idia": "game",
+      "ortho": "game",
+      "malleus": "game",
+      "lilia": "game",
+      "silver": "game",
+      "sebek": "game"
+    },
+    "count": 18
   }
 }

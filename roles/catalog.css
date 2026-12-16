@@ -155,3 +155,7 @@ img[src$="/avatars/persona-makoto.webp"] { object-position: center top !importan
 img[src*="/avatars/vocal-"][src$=".png"],
 img[src*="/avatars/fm-ming."] { object-position: 50% top !important }
 @media(max-width:360px) { #media button { padding: 4px 2px; font-size: 14px } }
+
+/* 日版遊戲官網的選單圖是直幅，方形封面需保留臉部。 */
+img[src*="/avatars/twst-"] { object-position: 50% 8% !important }
+img[src*="/avatars/twst-ortho."], img[src*="/avatars/twst-malleus."], img[src*="/avatars/twst-idia."], img[src*="/avatars/twst-riddle."] { object-position: 50% 16% !important }

@@ -1,10 +1,17 @@
 # 餘溫角色圖鑑｜依作品核對年齡
 
-圖鑑共 465 人。66 張卡列單一歲數，317 張有約數、時期、學年或外貌說明，82 張待核對。
+圖鑑共 483 人。81 張卡列單一歲數，320 張有約數、時期、學年或外貌說明，82 張待核對。
 
 以下沿用二創角色卡選定的故事時間點。單一歲數也可能來自舊卡，不能一概視為原作官方資料。待核對表示本卡尚缺依據。點作品名稱看同作角色，點人名看該卡。本文含劇透。
 
 [圖鑑](https://watermelon0307.github.io/roles/) · [製作進度](character-progress.md) · [資料來源及限制](../THIRD_PARTY_NOTICES.md)
+
+## [迪士尼扭曲仙境](https://watermelon0307.github.io/roles/?work=twst) · 18 位
+
+- **卡片歲數**　[Riddle](https://watermelon0307.github.io/roles/?work=twst#official_twst_riddle) 17 歲、[Ace](https://watermelon0307.github.io/roles/?work=twst#official_twst_ace) 16 歲、[Deuce](https://watermelon0307.github.io/roles/?work=twst#official_twst_deuce) 16 歲、[Leona](https://watermelon0307.github.io/roles/?work=twst#official_twst_leona) 20 歲、[Azul](https://watermelon0307.github.io/roles/?work=twst#official_twst_azul) 17 歲、[Jade](https://watermelon0307.github.io/roles/?work=twst#official_twst_jade) 17 歲、[Floyd](https://watermelon0307.github.io/roles/?work=twst#official_twst_floyd) 17 歲、[Kalim](https://watermelon0307.github.io/roles/?work=twst#official_twst_kalim) 17 歲、[Jamil](https://watermelon0307.github.io/roles/?work=twst#official_twst_jamil) 17 歲、[Vil](https://watermelon0307.github.io/roles/?work=twst#official_twst_vil) 18 歲、[Rook](https://watermelon0307.github.io/roles/?work=twst#official_twst_rook) 18 歲、[Epel](https://watermelon0307.github.io/roles/?work=twst#official_twst_epel) 16 歲、[Idia](https://watermelon0307.github.io/roles/?work=twst#official_twst_idia) 18 歲、[Silver](https://watermelon0307.github.io/roles/?work=twst#official_twst_silver) 17 歲、[Sebek](https://watermelon0307.github.io/roles/?work=twst#official_twst_sebek) 16 歲
+- **補充說明**　[Ortho](https://watermelon0307.github.io/roles/?work=twst#official_twst_ortho)　機械身體，官網年齡未公開
+- **補充說明**　[Malleus](https://watermelon0307.github.io/roles/?work=twst#official_twst_malleus)　妖精，三年級，官網未公布實歲
+- **補充說明**　[Lilia](https://watermelon0307.github.io/roles/?work=twst#official_twst_lilia)　妖精，三年級，官網未公布實歲
 
 ## [絕區零](https://watermelon0307.github.io/roles/?work=zzz) · 8 位
 
