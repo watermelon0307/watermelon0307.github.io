@@ -606,7 +606,7 @@ try {
       }
       assert.equal(await page.locator('#world a').getAttribute('href'),entry.source);
       assert.equal(await page.locator('.card').count(),group.length);
-      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka','haikyu'].includes(book)) {
+      if (['mygo','jjk','lc','kny','linglong','btr','hgsn','keion','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka','haikyu','fm'].includes(book)) {
         await page.locator('#world').evaluate(box=>box.scrollIntoView({block:'start'}));
         await shot('world-'+book);
       }
@@ -698,7 +698,7 @@ try {
       assert.deepEqual(await page.locator('#story h3').allTextContents(),['故事背景']);
       const excerpt = await page.locator('#story').innerText();
       const sheet = edition ? '遊戲人物資料' : '動畫人物資料';
-      const withoutSheet = book === 'csm' && ['三鷹朝','吉田寬文'].includes(name);
+      const withoutSheet = (book === 'fm' && name === '石嚴') || book === 'csm' && ['三鷹朝','吉田寬文'].includes(name);
       if (withoutSheet) {
         const placeholder = page.locator('#bio > small');
         assert.equal(await placeholder.innerText(),'待補頭像');
@@ -756,6 +756,18 @@ try {
         if (name==='荻野千尋') assert.match(background,/花束[\s\S]*契約[\s\S]*河神[\s\S]*印章[\s\S]*電車/);
         if (name==='白龍') assert.match(background,/記得|想起/);
         if (name==='無臉男') assert.match(background,/藥浴牌[\s\S]*青蛙[\s\S]*丸子[\s\S]*失去了借來的聲音/);
+      }
+      if (book === 'fm') {
+        if (name === '關潮') {
+          assert.match(ageText,/24 歲/);
+          assert.match(background,/何明爍[\s\S]+灼石[\s\S]+07 號/);
+        }
+        if (name === '學生時期的關潮') {
+          assert.doesNotMatch(ageText,/24/);
+          assert.doesNotMatch(background,/07 號|燃燈/);
+        }
+        if (name === '石嚴') assert.match(excerpt,/2020 年[\s\S]+55 號/);
+        if (name === '主角光環') assert.match(excerpt,/真實劇院/);
       }
       if (book === 'haikyu') {
         assert.match(excerpt,/第 4 季第 25 集/);
@@ -949,7 +961,7 @@ try {
         if (name==='蘇菲') assert.match(background,/帽子店[\s\S]*老婆婆[\s\S]*早餐[\s\S]*王宮[\s\S]*花/);
         if (name==='卡西法') assert.match(background,/契約[\s\S]*蘇菲[\s\S]*煎早餐[\s\S]*搬家/);
       }
-      if (['jjk','aot','csm','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka','haikyu'].includes(book)) {
+      if (['jjk','aot','csm','knw','tnk','szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka','haikyu','fm'].includes(book)) {
         assert.equal(profile.split('### 人格與內心')[1].split('偏好｜')[0].trim().split('\n\n').length, 4);
         assert.equal(profile.match(/\*\*你\*\*/g)?.length,3);
         if (name === '夏油傑') assert.doesNotMatch(excerpt,/離校|百鬼夜行|教主|羂索|護送失敗/);
@@ -1026,13 +1038,13 @@ try {
     }
     console.log(width+'px 咒術迴戰十一人直連、經歷、時期和年齡通過');
     const later = new Map([['里維','庫謝爾'],['艾爾文','動過人們的記憶'],['萊納','雷貝里歐'],['亞妮','女巨人'],['瑪奇瑪','支配惡魔'],['蕾塞','蘇聯'],['霍爾','流星'],['卡西法','流星'],['宮園薰','幼年就曾聽過']]);
-    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6],['kusuri',8],['violet',5],['madoka',6],['haikyu',15]]) {
+    for (const [book,count] of [['aot',8],['csm',10],['knw',2],['tnk',2],['szm',3],['spirited',3],['howl',3],['koe',3],['kimiuso',4],['boku',2],['kaguya',6],['komi',3],['takagi',2],['hyouka',4],['horimiya',6],['aobuta',5],['gotoubun',6],['oshi',6],['kusuri',8],['violet',5],['madoka',6],['haikyu',15],['fm',27]]) {
       const entries = list.filter(c=>c.book===book);
       assert.equal(entries.length,count);
       for (const c of entries) {
         await page.goto(origin+'/roles/?work='+book+'&type=anime&read=story#'+c.id);
         await checkExcerpt(c.name,c.title);
-        if (['szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka','haikyu'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
+        if (['szm','spirited','howl','koe','kimiuso','boku','kaguya','komi','takagi','hyouka','horimiya','aobuta','gotoubun','oshi','kusuri','violet','madoka','haikyu','fm'].includes(book) || ['萊納','亞妮','電次','三鷹朝','立花瀧','宮水三葉','森嶋帆高','天野陽菜'].includes(c.name)) await shot('read-'+c.id.split('_').pop());
         await everything.click();
         await view(c.name);
         const section = page.locator('#story h3').filter({hasText:'本人已知的往事'});

@@ -3719,5 +3719,230 @@
       "tendou": "第 3 季第 3 集・分集劇照 1"
     },
     "imageCredit": "涵蓋四季電視動畫及東京代表決定賽 OVA，至第 4 季第 25 集烏野與音駒開打前。年齡按春高一月時的學年與生日推算。身高分別標記資料所屬的季別。頭像來自動畫官網分集劇照"
+  },
+  "fm": {
+    "title": "記憶管理局",
+    "en": "False Memory",
+    "credit": "李書宇、斷片黑線執導的動畫",
+    "author": "李書宇、斷片黑線",
+    "dialogues": true,
+    "world": "detective",
+    "category": "fantasy",
+    "nation": "中國",
+    "students": [
+      "xiaoyi",
+      "ming",
+      "paopao",
+      "aheng",
+      "student"
+    ],
+    "profiles": {
+      "guanchao": {
+        "zhCast": "默伶",
+        "height": "175 cm",
+        "portraitNote": "B站分集或角色宣傳片封面"
+      },
+      "fangtang": {
+        "zhCast": "大猴",
+        "portraitNote": "B站分集或角色宣傳片封面"
+      },
+      "baizhong": {
+        "zhCast": "染兔",
+        "portraitNote": "B站分集或角色宣傳片封面"
+      },
+      "qianjun": {
+        "zhCast": "柳知蕭",
+        "portraitNote": "B站分集或角色宣傳片封面"
+      },
+      "bufu": {
+        "zhCast": "晨宇溪",
+        "portraitNote": "B站分集或角色宣傳片封面"
+      },
+      "xiaoyi": {
+        "zhCast": "虛元",
+        "portraitNote": "B站分集或角色宣傳片封面"
+      },
+      "absurd": {
+        "zhCast": "橙橙",
+        "portraitNote": "B站分集或角色宣傳片封面"
+      },
+      "cross": {
+        "zhCast": "關帥（另有音匣老鬼一說，待核片尾）",
+        "portraitNote": "B站分集或角色宣傳片封面"
+      },
+      "ash": {
+        "zhCast": "依若薰",
+        "portraitNote": "B站分集或角色宣傳片封面"
+      },
+      "lamp": {
+        "zhCast": "鄧宥希",
+        "portraitNote": "B站分集或角色宣傳片封面"
+      },
+      "granny": {
+        "zhCast": "劉曉倩"
+      },
+      "halo": {
+        "zhCast": "星潮",
+        "portraitNote": "B站分集或角色宣傳片封面"
+      },
+      "ming": {
+        "zhCast": "史澤鯤",
+        "portraitNote": "Bangumi 人物條目圖"
+      },
+      "kseven": {
+        "zhCast": "小野敗仔",
+        "portraitNote": "Bangumi 人物條目圖"
+      },
+      "ma": {
+        "zhCast": "齊璇"
+      },
+      "paopao": {
+        "zhCast": "萬純",
+        "portraitNote": "Bangumi 人物條目圖"
+      },
+      "aheng": {
+        "zhCast": "趙爽",
+        "portraitNote": "Bangumi 人物條目圖"
+      },
+      "qin": {
+        "zhCast": "寒澈",
+        "portraitNote": "Bangumi 人物條目圖"
+      },
+      "father": {
+        "zhCast": "森中人"
+      },
+      "membera": {
+        "zhCast": "森中人"
+      },
+      "memberb": {
+        "zhCast": "貔貅肛"
+      },
+      "bug74": {
+        "zhCast": "王世旸、默伶"
+      },
+      "bug07": {
+        "zhCast": "糖小溏"
+      },
+      "rider": {
+        "zhCast": "李昊甲"
+      },
+      "vip": {
+        "zhCast": "齊杰"
+      },
+      "student": {
+        "zhCast": "糖小溏"
+      }
+    },
+    "ageNotes": {
+      "guanchao": "本篇 24 歲（依人物資料整理）",
+      "fangtang": "回收站負責人時期，歲數未明",
+      "baizhong": "回收站在職時期，歲數未明",
+      "qianjun": "管理局有記憶以來，實歲不詳",
+      "bufu": "辛酸之海管理時期，歲數未明",
+      "xiaoyi": "與關潮隔樓相望的少女，實歲未明",
+      "absurd": "空洞調查期間，歲數未明",
+      "cross": "熔煉室任職期，歲數未明",
+      "ash": "第 4 集沙漠記憶層，歲數未明",
+      "lamp": "第 4 集往事，歲數未明",
+      "shiyan": "2020 年短片，BUG 人實歲未明",
+      "granny": "第 5 集往事，實歲未明",
+      "halo": "真實劇院創立後，歲數未明",
+      "ming": "與關潮相識的高中時期，歲數未明",
+      "kseven": "失蹤前的科學家，歲數未明",
+      "ma": "第 6 集出場，歲數待核",
+      "paopao": "第 1 集出場，實歲未明",
+      "aheng": "第 1 集出場，實歲未明",
+      "qin": "第 1 集出場，歲數未明",
+      "father": "關潮往事中的父親，年齡未明",
+      "membera": "首集組織成員，歲數未明",
+      "memberb": "首集組織成員，歲數未明",
+      "bug74": "第 4 集，無對應人類年齡",
+      "bug07": "第 7 集揭露，無對應人類年齡",
+      "rider": "第 5 集出場，歲數未明",
+      "vip": "第 1 集出場，歲數未明",
+      "student": "學生時期，約中學階段，未確認實歲"
+    },
+    "portraitFocus": {
+      "guanchao": 85,
+      "fangtang": 61,
+      "baizhong": 79,
+      "qianjun": 70,
+      "bufu": 53,
+      "xiaoyi": 65,
+      "absurd": 62,
+      "cross": 49,
+      "ash": 74,
+      "lamp": 70,
+      "halo": 52,
+      "ming": 50,
+      "kseven": 50,
+      "paopao": 50,
+      "aheng": 50,
+      "qin": 50
+    },
+    "sources": {
+      "guanchao": "https://i0.hdslb.com/bfs/archive/066a0c96c59b2fa7739146d75b6df7dbdf838dcb.png",
+      "fangtang": "https://i0.hdslb.com/bfs/archive/193f1824d0c12b1fda9f72341bc0869e50652ad9.png",
+      "baizhong": "https://i0.hdslb.com/bfs/archive/3764bbe3e6b341fac1ef9ef506f1e4c6760085a4.png",
+      "qianjun": "https://i0.hdslb.com/bfs/archive/b0c39b34a500ff35016c03c7376117d22abd6474.png",
+      "bufu": "https://i0.hdslb.com/bfs/archive/9c4c5826998a6d07aaf1e0f7cb20491040c737f6.png",
+      "xiaoyi": "https://i0.hdslb.com/bfs/archive/2c50906543029ebf54eac6a06b62badb15f30244.png",
+      "absurd": "https://i0.hdslb.com/bfs/archive/c65dda99ea39e39593ddea437b67659d06ceecf6.png",
+      "cross": "https://i0.hdslb.com/bfs/archive/accbddea23bd33bae4f3f517450d592cbbcc3225.png",
+      "ash": "https://i0.hdslb.com/bfs/archive/679fac2087df164b416bce4b3a2569e018ed4f0d.png",
+      "lamp": "https://i0.hdslb.com/bfs/archive/a62dbbfe4717281897bb92b6d0c60de9c0613da5.png",
+      "halo": "https://i0.hdslb.com/bfs/archive/18d4c0a60e46adbd585a4a4db5577c1575f43d5b.png",
+      "ming": "https://lain.bgm.tv/pic/crt/l/43/b9/218152_crt_1O4TH.jpg?r=1785329591",
+      "kseven": "https://lain.bgm.tv/pic/crt/l/02/45/218477_crt_KE4EK.jpg",
+      "paopao": "https://lain.bgm.tv/pic/crt/l/92/7d/218478_crt_h0N5M.jpg",
+      "aheng": "https://lain.bgm.tv/pic/crt/l/26/69/218479_crt_2a83T.jpg",
+      "qin": "https://lain.bgm.tv/pic/crt/l/87/53/218480_crt_3Cr39.jpg"
+    },
+    "labels": {
+      "guanchao": "B站分集或角色宣傳片封面",
+      "fangtang": "B站分集或角色宣傳片封面",
+      "baizhong": "B站分集或角色宣傳片封面",
+      "qianjun": "B站分集或角色宣傳片封面",
+      "bufu": "B站分集或角色宣傳片封面",
+      "xiaoyi": "B站分集或角色宣傳片封面",
+      "absurd": "B站分集或角色宣傳片封面",
+      "cross": "B站分集或角色宣傳片封面",
+      "ash": "B站分集或角色宣傳片封面",
+      "lamp": "B站分集或角色宣傳片封面",
+      "halo": "B站分集或角色宣傳片封面",
+      "ming": "Bangumi 人物條目圖",
+      "kseven": "Bangumi 人物條目圖",
+      "paopao": "Bangumi 人物條目圖",
+      "aheng": "Bangumi 人物條目圖",
+      "qin": "Bangumi 人物條目圖"
+    },
+    "imageFormats": {
+      "guanchao": "png",
+      "fangtang": "png",
+      "baizhong": "png",
+      "qianjun": "png",
+      "bufu": "png",
+      "xiaoyi": "png",
+      "absurd": "png",
+      "cross": "png",
+      "ash": "png",
+      "lamp": "png",
+      "halo": "png"
+    },
+    "pending": {
+      "shiyan": "尚未核實石嚴的單人畫面，暫用名字標誌",
+      "granny": "尚未核實熊婆婆的單人畫面，暫用名字標誌",
+      "ma": "尚未核實馬力強的單人畫面，暫用名字標誌",
+      "father": "尚未核實關潮父親的單人畫面，暫用名字標誌",
+      "membera": "尚未核實大荒謬A的單人畫面，暫用名字標誌",
+      "memberb": "尚未核實大荒謬B的單人畫面，暫用名字標誌",
+      "bug74": "尚未核實74號BUG人的單人畫面，暫用名字標誌",
+      "bug07": "尚未核實07號BUG人的單人畫面，暫用名字標誌",
+      "rider": "尚未核實機車男的單人畫面，暫用名字標誌",
+      "vip": "尚未核實大人物的單人畫面，暫用名字標誌",
+      "student": "尚未核實學生時期的關潮的單人畫面，暫用名字標誌"
+    },
+    "imageCredit": "依七集篇和獨立短片分列，含結局資訊。配角僅收錄可核實的出場線索，個性及回答為演繹。劇照與角色宣傳片封面來自嗶哩嗶哩，另有 Bangumi 條目圖",
+    "count": 27
   }
 }

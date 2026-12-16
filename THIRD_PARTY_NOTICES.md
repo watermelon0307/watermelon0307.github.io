@@ -1393,3 +1393,27 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | 北信介 | /avatars/haikyu-kita.jpg | [第 4 季第 20 集・分集劇照 3](https://haikyu.jp/c/themes/h/assets/img/season4/story/story20-3.jpg) |
 | 牛島若利 | /avatars/haikyu-ushijima.jpg | [第 3 季第 9 集・分集劇照 2](https://haikyu.jp/c/themes/h/assets/img/season3/story/story9-2.jpg) |
 | 天童覺 | /avatars/haikyu-tendou.jpg | [第 3 季第 3 集・分集劇照 1](https://haikyu.jp/c/themes/h/assets/img/season3/story/story3-1.jpg) |
+
+## 記憶管理局｜記憶管理局
+
+[嗶哩嗶哩《記憶管理局》正片、短片與角色 PV](https://www.bilibili.com/bangumi/media/md23774118)。依七集篇和獨立短片分列，含結局資訊。配角僅收錄可核實的出場線索，個性及回答為演繹。劇照與角色宣傳片封面來自嗶哩嗶哩，另有 Bangumi 條目圖。
+核對[播出頁分集與 PV 索引](https://api.bilibili.com/pgc/view/web/season?season_id=73957)、[長篇人物](https://api.bgm.tv/v0/subjects/358568/characters)、[短片](https://bgm.tv/subject/316037)及[角色設定與分集配音整理](https://zh.moegirl.org.cn/记忆管理局)，另參考[關潮個人條目](https://zh.moegirl.org.cn/关潮)和委託提供的角色設定。關潮 24 歲、學生配音、不腐與十字星的署名來自後者的社群整理，十字星另有不同署名，仍待片尾確認。未把學生和成人的記憶混用。只列出場集數的配角不推定其親屬、來歷或結局。同集與同類索引不代表相識。B 站宣傳圖片與 Bangumi 角色條目圖權利歸相關權利人，未另行確認公開轉載授權。
+
+| 人物 | 檔案 | 圖片來源 |
+|---|---|---|
+| 關潮 | /avatars/fm-guanchao.png | [B站分集或角色宣傳片封面](https://i0.hdslb.com/bfs/archive/066a0c96c59b2fa7739146d75b6df7dbdf838dcb.png) |
+| 方糖 | /avatars/fm-fangtang.png | [B站分集或角色宣傳片封面](https://i0.hdslb.com/bfs/archive/193f1824d0c12b1fda9f72341bc0869e50652ad9.png) |
+| 百重 | /avatars/fm-baizhong.png | [B站分集或角色宣傳片封面](https://i0.hdslb.com/bfs/archive/3764bbe3e6b341fac1ef9ef506f1e4c6760085a4.png) |
+| 千鈞 | /avatars/fm-qianjun.png | [B站分集或角色宣傳片封面](https://i0.hdslb.com/bfs/archive/b0c39b34a500ff35016c03c7376117d22abd6474.png) |
+| 不腐 | /avatars/fm-bufu.png | [B站分集或角色宣傳片封面](https://i0.hdslb.com/bfs/archive/9c4c5826998a6d07aaf1e0f7cb20491040c737f6.png) |
+| 小一 | /avatars/fm-xiaoyi.png | [B站分集或角色宣傳片封面](https://i0.hdslb.com/bfs/archive/2c50906543029ebf54eac6a06b62badb15f30244.png) |
+| 大荒謬頭目 | /avatars/fm-absurd.png | [B站分集或角色宣傳片封面](https://i0.hdslb.com/bfs/archive/c65dda99ea39e39593ddea437b67659d06ceecf6.png) |
+| 十字星 | /avatars/fm-cross.png | [B站分集或角色宣傳片封面](https://i0.hdslb.com/bfs/archive/accbddea23bd33bae4f3f517450d592cbbcc3225.png) |
+| 灰火 | /avatars/fm-ash.png | [B站分集或角色宣傳片封面](https://i0.hdslb.com/bfs/archive/679fac2087df164b416bce4b3a2569e018ed4f0d.png) |
+| 燃燈 | /avatars/fm-lamp.png | [B站分集或角色宣傳片封面](https://i0.hdslb.com/bfs/archive/a62dbbfe4717281897bb92b6d0c60de9c0613da5.png) |
+| 主角光環 | /avatars/fm-halo.png | [B站分集或角色宣傳片封面](https://i0.hdslb.com/bfs/archive/18d4c0a60e46adbd585a4a4db5577c1575f43d5b.png) |
+| 何明爍 | /avatars/fm-ming.jpg | [Bangumi 人物條目圖](https://lain.bgm.tv/pic/crt/l/43/b9/218152_crt_1O4TH.jpg?r=1785329591) |
+| K7 | /avatars/fm-kseven.jpg | [Bangumi 人物條目圖](https://lain.bgm.tv/pic/crt/l/02/45/218477_crt_KE4EK.jpg) |
+| 跑跑 | /avatars/fm-paopao.jpg | [Bangumi 人物條目圖](https://lain.bgm.tv/pic/crt/l/92/7d/218478_crt_h0N5M.jpg) |
+| 阿衡 | /avatars/fm-aheng.jpg | [Bangumi 人物條目圖](https://lain.bgm.tv/pic/crt/l/26/69/218479_crt_2a83T.jpg) |
+| 秦王 | /avatars/fm-qin.jpg | [Bangumi 人物條目圖](https://lain.bgm.tv/pic/crt/l/87/53/218480_crt_3Cr39.jpg) |
