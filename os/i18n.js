@@ -528,9 +528,11 @@
 
   function setLang(code) {
     var n = normalize(code);
-    if (!n || n === current) return current;
-    current = n;
+    if (!n) return current;
+    // A user can explicitly save a language that was only auto-detected.
     try { localStorage.setItem(KEY, n); } catch (e) { /* 存不了就只這次有效 */ }
+    if (n === current) return current;
+    current = n;
     try { document.dispatchEvent(new CustomEvent('warmth:lang', { detail: { lang: n } })); } catch (e) { /* 略過 */ }
     return current;
   }

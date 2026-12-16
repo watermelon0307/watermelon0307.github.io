@@ -686,13 +686,25 @@ class Component extends DCLogic {
     this.setState(o);
     // 通知、勿擾、流暢優先別的畫面也會讀寫（短信第一次打開會把舊的安靜時段帶過來）：別的畫面存了、或回到設定時，重新讀一次，免得用舊的值蓋回去
     this._onStore = (event) => {
-      if (event && event.type === 'storage' && event.key && !event.key.endsWith('warmth.settings') && !event.key.endsWith('warmth.lowpower')) return;
+      if (event && event.type === 'storage' && event.key && !event.key.endsWith('warmth.settings') && !event.key.endsWith('warmth.lowpower') && !event.key.endsWith('warmth.theme')) return;
       const sv = window.YWPreferences.read(), p = {};
-      ['notify', 'dnd', 'dndFrom', 'dndTo', 'preview', 'ring', 'priv'].forEach((k) => {
+      const reopen = event?.type === 'wos:shown';
+      const keys = reopen ? Object.keys(this.DEF).filter(k => k !== 'low') : ['notify', 'dnd', 'dndFrom', 'dndTo', 'preview', 'ring', 'priv'];
+      keys.forEach((k) => {
         const v = Object.hasOwn(sv,k) ? sv[k] : this.DEF[k];
         if (v !== this.state[k]) p[k] = v;
       });
       const low = window.YWPreferences.low(); if (low !== this.state.low) p.low = low;
+      const theme = this.ls('warmth.theme');
+      const themeId = theme && this.TPL[theme] ? theme : 'midnight-dream';
+      if (themeId !== this.state.themeId) p.themeId = themeId;
+      if (reopen) {
+        const busy = (this.state.sheet === 'backup' && !this.state.bk.done) ||
+          (this.state.sheet === 'restore' && this.state.rs.step === 2);
+        if (!busy) Object.assign(p,{page:null,pdx:0,pdrag:false,sheet:'',menu:false,hold:false});
+        p.budAmt = sv.bud?.amt > 0 ? String(sv.bud.amt) : '';
+        p.budCur = this.RATE[sv.bud?.cur] ? sv.bud.cur : 'USD';
+      }
       if (Object.keys(p).length) this.setState(p);
     };
     window.addEventListener('storage', this._onStore);

@@ -1728,7 +1728,11 @@
       var card = document.createElement('div');
       card.setAttribute('style', 'width:100%;max-width:420px;margin:0 10px calc(10px + env(safe-area-inset-bottom,0px));background:var(--wk-surface-solid);color:var(--wk-ink);border-radius:24px;overflow:hidden;box-shadow:var(--wk-edge),var(--wk-float-shadow)');
       var prefs = window.WarmthLanguages;
-      var close = function () { ov.remove(); };
+      var close = function () {
+        document.removeEventListener('wos:hidden', close);
+        ov.remove();
+      };
+      document.addEventListener('wos:hidden', close);
       card.style.maxHeight = '85dvh';
       card.style.overflowY = 'auto';
       card.style.padding = '18px';
@@ -1764,7 +1768,7 @@
         Object.keys(selects).forEach(function (role) { values[role] = selects[role].value; });
         if (!prefs.save(values)) { error.textContent = T('lang.error', '無法儲存語言設定'); return; }
         var changed = values.interface !== I18.lang();
-        if (changed) I18.setLang(values.interface);
+        I18.setLang(values.interface);
         close();
         if (changed) window.location.reload();
       });
@@ -1816,7 +1820,15 @@
     paintIdn();
     try { var Yw = idnApi(); if (Yw && Yw.on) W.bindHost(()=>Yw.on(paintIdn)); } catch (er) { /* 略過 */ }
     window.addEventListener('storage', function (e) { if (e.key === 'yw.idn') paintIdn(); });
-    document.addEventListener('wos:shown', paintIdn);
+    function refreshSettingsRows() {
+      paintIdn();
+      for (const [name, sub] of [['vautoplay', vautoSub], ['trans', transSub], ['sticky', stickySub]]) {
+        const el = box.querySelector('[data-wos="'+name+'"] .rs');
+        if (el) el.textContent = sub();
+      }
+    }
+    document.addEventListener('wos:shown', refreshSettingsRows);
+    document.addEventListener('wos:uncovered', refreshSettingsRows);
     // 自稱未成年 → 戀愛線與 18+ 暫停；已滿 18 的人可以在這裡自己重新確認（不用證明、不問原因）
     function ageChk() {
       if (!W.live) return;
@@ -1928,8 +1940,11 @@
         if (aiRow) { v.prov = Object.assign({}, v.prov, { row: aiRow.row }); v.ai = Object.assign({}, v.ai, { voiceTxt: aiRow.voice }); }
         return v;
       };
+      var aiVersion = 0;
       var refreshAi = function () {
+        var version = ++aiVersion;
         Promise.all([W.api('/api/providers'), W.api('/api/settings/voice').catch(function () { return null; })]).then(function (r) {
+          if (version !== aiVersion) return;
           var list = (r[0] && r[0].providers) || [], d = null;
           list.forEach(function (p) { if (p.id === r[0].defaultId) d = p; });
           var vo = r[1], cloned = vo && ((vo.elevenlabsKey && vo.elevenlabsKey !== '') || (vo.fishKey && vo.fishKey !== '') || (vo.env && (vo.env.elevenlabs || vo.env.fish)));
@@ -1939,6 +1954,7 @@
       };
       refreshAi();
       window.addEventListener('pageshow', refreshAi);
+      document.addEventListener('wos:shown', refreshAi);
       window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') refreshAi(); });
       document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshAi(); });
     }

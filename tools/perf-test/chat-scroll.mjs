@@ -10,8 +10,21 @@ export async function verifyScroll(page, frame, baseline) {
     await frame.evaluate(()=>WOS.chatScroll.force());
     await frame.waitForFunction(()=>WOS.chatScroll.atLatest() && Math.abs(WOS.chatScroll.state().gap)<2);
   };
-  const rect=await list.boundingBox();
-  const x=rect.x+rect.width*.48, y=rect.y+rect.height*.38;
+  // A cached chat can be mounted while the desktop transition still covers
+  // its iframe. Wait for an actionable list and a real hit in both documents.
+  await list.click({trial:true,timeout:25000});
+  const point=await frame.waitForFunction(()=>{
+    const el=document.getElementById('msglist'),host=window.frameElement;
+    if (!el || !host || el.scrollHeight<=el.clientHeight) return false;
+    const box=el.getBoundingClientRect(), view=host.getBoundingClientRect();
+    const a=box.left+box.width*.48, b=box.top+box.height*.38;
+    const x=view.left+a*view.width/window.innerWidth;
+    const y=view.top+b*view.height/window.innerHeight;
+    if (!el.contains(document.elementFromPoint(a,b)) || top.document.elementFromPoint(x,y)!==host) return false;
+    return {x,y};
+  },null,{timeout:25000});
+  const {x,y}=await point.jsonValue();
+  await point.dispose();
   const finger=(type,dy=0)=>cdp.send('Input.dispatchTouchEvent',{
     type,touchPoints:type==='touchEnd'?[]:[{id:1,x,y:y+dy}]
   });

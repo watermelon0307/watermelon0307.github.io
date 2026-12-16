@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be scroll, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be settings, scroll, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['scroll','rooms','tab','local'].includes(mode));
+  assert.ok(['settings','scroll','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -27,6 +27,13 @@ if (!baseline) for(const c of report.crashes)assert.ok(c.latest && c.groupLatest
 async function verify(mode) {
   const {browser,context,page,base,srv}=await localBrowser();
   try {
+    if(mode==='settings') {
+      await page.setViewportSize({width:1180,height:700});
+      await page.addInitScript(()=>{
+        Object.defineProperty(navigator,'languages',{value:['zh-CN']});
+        Object.defineProperty(navigator,'language',{value:'zh-CN'});
+      });
+    }
     page.on('pageerror',e=>report.errors.push(e.message));
     await page.addInitScript(()=>{
       if(window!==top)return;
@@ -244,7 +251,10 @@ async function verify(mode) {
       return values;
     }
     const frame=await openMain();
-    if(mode==='scroll') {
+    if(mode==='settings') {
+      await select(frame,1);
+      report.settings=await (await import('./settings-return.mjs')).verifySettings(page,frame,baseline);
+    } else if(mode==='scroll') {
       await select(frame,1);
       await frame.waitForFunction(()=>WOS.chatScroll?.atLatest() && Math.abs(WOS.chatScroll.state().gap)<3);
       report.scroll=await (await import('./chat-scroll.mjs')).verifyScroll(page,frame,baseline);

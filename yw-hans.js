@@ -88,7 +88,20 @@
     return w === s ? s : w;
   }
   function lang() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-  var on = lang() === 'zh-Hans';
+  // The shell runs before the iframe dictionaries. Follow the same locale
+  // precedence as os/i18n.js even before the first explicit preference.
+  function simplified() {
+    if (window.WarmthI18n?.lang) return window.WarmthI18n.lang() === 'zh-Hans';
+    const saved = lang();
+    const list = window.navigator?.languages || [window.navigator?.language];
+    for (const value of [saved, ...list]) {
+      const code = String(value || '').trim();
+      if (/^zh(?:[-_]?(?:hans|cn|sg)|$)/i.test(code)) return true;
+      if (/^(?:zh[-_]?(?:hant|tw|hk|mo)|ja|ko|en)/i.test(code)) return false;
+    }
+    return false;
+  }
+  var on = simplified();
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, TEMPLATE: 1 };
   var ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
   function skip(el) { for (var p = el; p && p.nodeType === 1; p = p.parentNode) { if (SKIP[p.tagName] || p.isContentEditable || (p.hasAttribute && p.hasAttribute('data-no-hans'))) return true; } return false; }
@@ -108,8 +121,38 @@
     try { console.warn('[yw-hans] 有別的程式一直把這段字改回去，這一塊不再轉換：' + String(out).slice(0, 24)); } catch (e) { /* 沒有 console 就算了 */ }
     return true;
   }
-  function text(n) { var v = n.nodeValue, c = conv(v); if (c === v) return; var p = n.parentNode; if (skip(p) || fighting(p, c)) return; n.nodeValue = c; }
-  function attrs(el) { for (var i = 0; i < ATTRS.length; i++) { var k = ATTRS[i], v = el.getAttribute && el.getAttribute(k); if (v) { var c = conv(v); if (c !== v && !fighting(el, k + '=' + c)) el.setAttribute(k, c); } } }
+  // Keep a reversible view, never a copy of the message store. Detached
+  // virtual rows are collectible, and later edits win over an old translation.
+  var originals = new WeakMap(), labels = new WeakMap(), observer, fontObserver, title;
+  function text(n) {
+    var v = n.nodeValue, p = n.parentNode, prev = originals.get(n);
+    if (!on) {
+      if (prev && v === prev.shown && !skip(p)) n.nodeValue = prev.raw;
+      return;
+    }
+    if (prev && v === prev.shown) return;
+    var c = conv(v);
+    if (c === v || skip(p) || fighting(p, c)) return;
+    originals.set(n, {raw:v, shown:c});
+    n.nodeValue = c;
+  }
+  function attrs(el) {
+    var record = labels.get(el);
+    if (!on && !record) return;
+    for (var i = 0; i < ATTRS.length; i++) {
+      var k = ATTRS[i], v = el.getAttribute(k), prev = record?.[k];
+      if (!on) {
+        if (prev && v === prev.shown) el.setAttribute(k,prev.raw);
+        continue;
+      }
+      if (!v || v === prev?.shown) continue;
+      var c = conv(v);
+      if (v === c || fighting(el,k+'='+c)) continue;
+      if (!record) { record = Object.create(null); labels.set(el,record); }
+      record[k] = {raw:v,shown:c};
+      el.setAttribute(k,c);
+    }
+  }
   function walk(root) {
     if (!root) return;
     if (root.nodeType === 3) { text(root); return; }
@@ -120,16 +163,19 @@
     if (root.querySelectorAll) { var els = root.querySelectorAll('[placeholder],[title],[aria-label],[alt]'); for (var i = 0; i < els.length; i++) attrs(els[i]); }
   }
   function start() {
+    if (!on || observer || !document.body) return;
     walk(document.body);
-    if (document.title) document.title = conv(document.title);
-    new MutationObserver(function (list) {
+    title = {raw:document.title, shown:conv(document.title)};
+    if (title.raw !== title.shown) document.title = title.shown;
+    observer = new MutationObserver(function (list) {
       for (var i = 0; i < list.length; i++) {
         var r = list[i];
         if (r.type === 'childList') for (var j = 0; j < r.addedNodes.length; j++) walk(r.addedNodes[j]);
         else if (r.type === 'characterData') text(r.target);
         else if (r.type === 'attributes') attrs(r.target);
       }
-    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   }
   function setLang(code) {
     try { localStorage.setItem(KEY, code); } catch (e) { /* 存不了就算了 */ }
@@ -155,8 +201,6 @@
   }
   if (window === window.top) {
     var lt = 0; new MutationObserver(function () { if (!lt) lt = requestAnimationFrame(function () { lt = 0; loginToggle(); }); }).observe(document.documentElement, { childList: true, subtree: true });
-    // 在設定裡換了語言（別的視窗改了 warmth.lang）：簡繁有變就重新整理
-    window.addEventListener('storage', function (e) { if (e.key === KEY && ((e.newValue === 'zh-Hans') !== on)) setTimeout(function () { location.reload(); }, 300); });
   }
   // 簡體時字型也換成簡體字形。各頁的字體寫的是「Noto Sans TC／Noto Serif TC」，這兩套沒有「乐、这、门」這類簡體字，
   // 缺的字會掉到後面的字型，結果同一行出現兩種字體（「音乐」的音是明體、乐是黑體）。
@@ -173,27 +217,55 @@
     if (!link || link.tagName !== 'LINK' || link.__ywSc) return;
     var href = link.href || '';
     if (!/stylesheet/i.test(link.rel || '') || !F_URL.test(href) || !F_TC.test(href)) return;
-    link.__ywSc = 1;
+    var ticket = link.__ywSc = {disabled:link.disabled};
     scCss(href).then(function (css) {
+      if (!on || link.__ywSc !== ticket || !link.isConnected) return;
       var st = document.createElement('style'); st.setAttribute('data-yw-sc-font', ''); st.textContent = css;
       if (link.parentNode) link.parentNode.insertBefore(st, link.nextSibling); else (document.head || document.documentElement).appendChild(st);
       link.disabled = true;   // 原本的 TC 樣式表停用（元素留著：有的頁面用 id 判斷載過沒）
-    }).catch(function () { delete fCss[href]; link.__ywSc = 0; });
+    }).catch(function () { delete fCss[href]; if (link.__ywSc === ticket) link.__ywSc = null; });
   }
   function scFonts() {
     if (typeof fetch !== 'function') return;
     var ls = document.querySelectorAll('link[href*="fonts.googleapis.com"]');
     for (var i = 0; i < ls.length; i++) scFont(ls[i]);
-    new MutationObserver(function (list) {
+    fontObserver = new MutationObserver(function (list) {
       for (var i = 0; i < list.length; i++) for (var j = 0; j < list[i].addedNodes.length; j++) {
         var n = list[i].addedNodes[j];
         if (n.nodeType !== 1) continue;
         if (n.tagName === 'LINK') scFont(n);
         else if (n.firstElementChild && n.querySelectorAll) { var k = n.querySelectorAll('link[href*="fonts.googleapis.com"]'); for (var m = 0; m < k.length; m++) scFont(k[m]); }
       }
-    }).observe(document.documentElement, { childList: true, subtree: true });
+    });
+    fontObserver.observe(document.documentElement, { childList: true, subtree: true });
   }
-  if (on) { try { scFonts(); } catch (e) { /* 字型換不成就算了 */ } }
-  if (on) { if (document.body) start(); else document.addEventListener('DOMContentLoaded', start); }
+  function enable() {
+    try { scFonts(); } catch (e) { /* 字型換不成就算了 */ }
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, {once:true});
+  }
+  function sync() {
+    var next = simplified();
+    if (next === on) return;
+    on = window.YWHans.on = next;
+    if (on) { enable(); return; }
+    observer?.disconnect(); fontObserver?.disconnect();
+    observer = fontObserver = null;
+    walk(document.body);
+    if (title && title.shown === document.title) document.title = title.raw;
+    originals = new WeakMap(); labels = new WeakMap(); lost = new WeakSet();
+    document.querySelectorAll('style[data-yw-sc-font]').forEach(function (el) { el.remove(); });
+    document.querySelectorAll('link[href*="fonts.googleapis.com"]').forEach(function (link) {
+      if (link.__ywSc) { link.disabled = link.__ywSc.disabled; link.__ywSc = null; }
+    });
+  }
   window.YWHans = { on: on, conv: conv, setLang: setLang };
+  if (on) enable();
+  document.addEventListener('warmth:lang', sync);
+  window.addEventListener?.('storage', function (e) {
+    if (e.key !== KEY || simplified() === on) return;
+    // Preserve the login screen's existing language-switch flow. Switching
+    // in Settings must not restart the whole OS or cancel an active chat.
+    if (window === window.top && !window.WarmthOS?.visible) location.reload();
+    else sync();
+  });
 })();

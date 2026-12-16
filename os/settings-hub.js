@@ -486,10 +486,22 @@
       setMode('cat', v); return true;
     }
     function takeIntent() { var v = ''; try { v = localStorage.getItem('warmth.settings.open') || ''; if (v) localStorage.removeItem('warmth.settings.open'); } catch (e) { v = ''; } return v; }
-    function onIntent() { openLink(takeIntent()); cloudRow(); }
+    function onIntent() { openLink(takeIntent()); paintTone(); cloudRow(); }
     window.addEventListener('hashchange', function () { openLink(location.hash); });
-    window.addEventListener('storage', onIntent);
-    document.addEventListener('wos:shown', onIntent);
+    window.addEventListener('storage', function (e) {
+      if (e.key === 'warmth.settings.open' && !document.documentElement.classList.contains('wos-parked')) onIntent();
+    });
+    document.addEventListener('wos:shown', function () {
+      // A new launch reuses the parked iframe. Clear only navigation state.
+      // A direct shortcut still wins. The original src distinguishes a
+      // shortcut from a hash left over from an earlier in-place navigation.
+      var entry = '';
+      try { entry = new URL(window.frameElement?.src || location.href).hash; } catch (e) {}
+      hub.querySelector('input').blur();
+      paintTone();
+      if (!openLink(takeIntent()) && !openLink(entry)) setMode('hub');
+    });
+    // Coming back from a child, e.g. Theme Studio, is not a fresh launch.
     document.addEventListener('wos:uncovered', onIntent);
     apply();
     if (!openLink(takeIntent())) openLink(location.hash);
