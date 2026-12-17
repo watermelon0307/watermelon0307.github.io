@@ -30705,16 +30705,17 @@ function cyA(e, A) {
     return $0A(n.self, i.awareness);
   });
 }
-const nZ = { enabled: false, now: null, interests: [], goals: [], artifacts: [], footprints: [], dream: null, thoughts: { count: 0, onMind: false }, preoccupation: null, awareness: null, self: [] };
+const nZ = { enabled: false, now: null, schedule: null, interests: [], goals: [], artifacts: [], footprints: [], dream: null, thoughts: { count: 0, onMind: false }, preoccupation: null, awareness: null, self: [] };
 function hAA(e) {
   return [...e].sort((A, t) => t.version - A.version);
 }
 async function CyA(e, A) {
+  // L3（2026-12-17）：schedule＝TA 今天行程裡現在這一段（ywNowSched，跟 GET /schedule 的 now 同一份、只讀）；now 是生活模擬的細節。內心生活沒開也照樣給行程
   return await RS(e, A), bn("view", nZ, () => {
     const t = jn(e, A);
-    if (!t) return nZ;
+    if (!t) return { ...nZ, schedule: ywNowSchedSafe(e, zA(e.db, A)) };
     const { doc: i, now: n, t: s, ch: a } = t.w, r = t.w.sleep().presence === "asleep", g = s.life.actions[i.life.doing], I = Dg(n, a.data.timezone), C = [...i.dreams].reverse().find((B) => B.mentionedAt != null || n$(B, { now: n, asleep: r, timeZone: a.data.timezone }, s.dream));
-    return { enabled: true, now: { action: i.life.doing, label: g?.label ?? i.life.doing, emoji: g?.emoji ?? "", energy: Math.round(Math.min(1, Math.max(0, i.life.energy / s.life.energyMax)) * 100), needs: Ym.map((B) => ({ name: B, value: Math.round(Math.min(1, Math.max(0, i.life.needs[B] / s.life.needMax)) * 100) })), asleep: r }, interests: LS(i.interests, s.interests).map((B) => ({ name: B.name, value: Math.round(B.value), loved: B.loved })), goals: i.goals.map((B) => ({ id: B.id, type: B.type, title: B.title, progress: B.progress, total: B.total, deadline: B.deadline })), artifacts: [...i.artifacts].reverse().filter((B) => B.text).map((B) => ({ id: B.id, title: B.title, form: B.form, text: B.text, at: B.at, src: B.src })), footprints: i.lifeLog.filter((B) => B.writtenAt != null && B.day === I).map((B) => ({ text: B.text, at: B.at, src: B.src })), dream: C ? { kind: "dream", label: _F, image: C.image, residue: C.residue, depth: C.depth, at: C.at, mentioned: C.mentionedAt != null, src: C.src } : null, thoughts: { count: i.thoughts.fleeting.length + i.thoughts.lingering.length, onMind: i.thoughts.lingering.length > 0 }, preoccupation: Tm(i.preoccupations) ? TwA : null, awareness: i.awareness.current?.line ?? null, self: hAA(i.self) };
+    return { enabled: true, schedule: ywNowSchedSafe(e, a), now: { action: i.life.doing, label: g?.label ?? i.life.doing, emoji: g?.emoji ?? "", energy: Math.round(Math.min(1, Math.max(0, i.life.energy / s.life.energyMax)) * 100), needs: Ym.map((B) => ({ name: B, value: Math.round(Math.min(1, Math.max(0, i.life.needs[B] / s.life.needMax)) * 100) })), asleep: r }, interests: LS(i.interests, s.interests).map((B) => ({ name: B.name, value: Math.round(B.value), loved: B.loved })), goals: i.goals.map((B) => ({ id: B.id, type: B.type, title: B.title, progress: B.progress, total: B.total, deadline: B.deadline })), artifacts: [...i.artifacts].reverse().filter((B) => B.text).map((B) => ({ id: B.id, title: B.title, form: B.form, text: B.text, at: B.at, src: B.src })), footprints: i.lifeLog.filter((B) => B.writtenAt != null && B.day === I).map((B) => ({ text: B.text, at: B.at, src: B.src })), dream: C ? { kind: "dream", label: _F, image: C.image, residue: C.residue, depth: C.depth, at: C.at, mentioned: C.mentionedAt != null, src: C.src } : null, thoughts: { count: i.thoughts.fleeting.length + i.thoughts.lingering.length, onMind: i.thoughts.lingering.length > 0 }, preoccupation: Tm(i.preoccupations) ? TwA : null, awareness: i.awareness.current?.line ?? null, self: hAA(i.self) };
   });
 }
 function uyA(e, A, t, i = false) {
@@ -30747,13 +30748,19 @@ function ywLifeView(e, ch, q = {}) {
   // 經歷：足跡（照時間新到舊；同一毫秒的照編號排，分頁不會漏也不會重複）
   const kinds = [...new Set(String(q.kinds ?? "").split(",").map((x) => x.trim()).filter((x) => /^[a-z_]{1,24}$/.test(x)))].slice(0, 20), lim = Math.min(100, Math.max(1, Math.floor(Number(q.limit)) || 60));
   const cur = String(q.before ?? "").match(/^(\d{1,16})(?::([\s\S]{1,200}))?$/), where = ["character_id = ?"], args = [id];
+  // 使用者按過「這段不對」的足跡（設定 life:hidden:<角色>）不算進經歷：列表、各種類的筆數、總數都不含；hidden 是拿掉了幾筆（見 ywLifeHide）
+  const hid = JSON.stringify(ywLifeHidden(e, id).map((x) => x.id));
+  where.push("id NOT IN (SELECT value FROM json_each(?))"), args.push(hid);
   kinds.length && (where.push(`kind IN (${kinds.map(() => "?").join(", ")})`), args.push(...kinds));
   cur && (cur[2] != null ? (where.push("(created_at < ? OR (created_at = ? AND id < ?))"), args.push(Number(cur[1]), Number(cur[1]), cur[2])) : (where.push("created_at < ?"), args.push(Number(cur[1]))));
   const rows = e.db.all(`SELECT id, kind, title, detail, created_at, src FROM footprints WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ?`, ...args, lim + 1), page = rows.slice(0, lim), last = page[page.length - 1];
   const counts = {};
-  for (const r of e.db.all("SELECT kind, COUNT(*) n FROM footprints WHERE character_id = ? GROUP BY kind", id)) counts[r.kind] = Number(r.n);
-  const experiences = { items: page.map((r) => { const src = ywFpSrc(r); return { id: String(r.id), kind: r.kind, title: String(r.title), detail: src === "template" ? "" : String(r.detail ?? ""), at: Number(r.created_at), src, ...src === "template" ? { hidden: true } : {} }; }),
-    next: rows.length > lim && last ? `${Number(last.created_at)}:${last.id}` : null, kinds, counts, total: Object.values(counts).reduce((a, b) => a + b, 0) };
+  for (const r of e.db.all("SELECT kind, COUNT(*) n FROM footprints WHERE character_id = ? AND id NOT IN (SELECT value FROM json_each(?)) GROUP BY kind", id, hid)) counts[r.kind] = Number(r.n);
+  // 記憶足跡（「記下了 N 件事」）：mem＝同一次整理記下的記憶有幾則、後來有沒有被更正或刪掉（ywLifeMemLinks；只讀）
+  const memOf = (r) => { if (r.kind !== "memory") return {}; const L = ywLifeMemLinks(e, id, Number(r.created_at)); return { mem: { n: L.length, changed: L.some((x) => x.from.id !== x.now.id || x.now.retracted_at != null) } }; };
+  const experiences = { items: page.map((r) => { const src = ywFpSrc(r); return { id: String(r.id), kind: r.kind, title: String(r.title), detail: src === "template" ? "" : String(r.detail ?? ""), at: Number(r.created_at), src, ...src === "template" ? { hidden: true } : {}, ...memOf(r) }; }),
+    next: rows.length > lim && last ? `${Number(last.created_at)}:${last.id}` : null, kinds, counts, total: Object.values(counts).reduce((a, b) => a + b, 0),
+    hidden: Number(e.db.get("SELECT COUNT(*) n FROM footprints WHERE character_id = ? AND id IN (SELECT value FROM json_each(?))", id, hid)?.n ?? 0) };
   const artifacts = doc ? [...doc.artifacts].reverse().map((x) => ({ id: x.id, title: x.title, form: x.form, goalType: x.goalType, at: x.at, src: x.src, text: tpl(x) ? "" : x.text, ...!x.text ? { pending: true } : tpl(x) ? { hidden: true } : {} })) : [];
   const dreams = doc ? [...doc.dreams].reverse().slice(0, 14).map((x) => ({ id: x.id, at: x.at, depth: x.depth, mentioned: x.mentionedAt != null, src: x.src, ...tpl(x) ? { text: "", image: "", residue: "", hidden: true } : { text: x.dream, image: x.image, residue: x.residue } })) : [];
   const npc = hg(ch.kind), emotion = hc(ch), chatted = GJ(e, id), model = e.llm.get({ characterId: id }).name !== "mock", ini = ywInitOf(e, ch);
@@ -30762,6 +30769,84 @@ function ywLifeView(e, ch, q = {}) {
     interests: doc ? LS(doc.interests, tu.interests).map((x) => ({ name: x.name, value: Math.round(x.value), loved: x.loved })) : [],
     goals: doc ? doc.goals.map((g) => ({ id: g.id, type: g.type, title: g.title, progress: g.progress, total: g.total, deadline: g.deadline, createdAt: g.createdAt })) : [],
     artifacts, dreams, engine: { npc, emotion, chatted, model, dailyLife: ini.ok, lifeWhy: ini.why, started, since: doc ? doc.bornAt : null, why } };
+}
+// ───────── 生命檔案：查看來源、這段不對（2026-12-17，L2） ─────────
+// 每一筆經歷（足跡）都可以「查看來源」：GET /api/characters/:id/life/source?fp=足跡編號（ywLifeSource，只讀）。
+//   記憶足跡（「記下了 N 件事」「更正了 N 件事」）沒有存記憶編號：用時間對上同一次整理寫的記憶（ywLifeMemLinks：足跡寫入前 ywLifeMemWin 毫秒內
+//   新增或被更正的記憶；整理是同一個交易寫完記憶、緊接著寫足跡），再沿著 superseded_by 找到現在的版本。更正、刪除、復原都走既有的記憶路由
+//   （PUT /api/memories/:id、DELETE、POST …/restore），生命檔案不另外寫記憶表。
+// 足跡沒有編輯路由，所以「這段不對」＝把這筆從生命檔案拿掉：POST /api/characters/:id/life/hide { fp, note }。
+//   拿掉的清單存在設定 life:hidden:<角色>＝[{ id, at, mem }]（不改資料表、足跡本身不刪，POST …/life/unhide { fp } 就復原）；
+//   有寫「哪裡不對」（note）就存成一則你寫的記憶（source user，TA 之後聊天會照這個記），mem 是那則記憶的編號，復原時不會自動刪掉它。
+//   最多 ywLifeHideMax 筆，滿了照實回錯，不會擠掉舊的。GET /api/characters/:id/life/hidden 列出拿掉的（給「復原」用）。
+// 回滾：刪掉設定 life:hidden:*（DELETE FROM settings WHERE key LIKE 'life:hidden:%'），足跡就全部回來；寫下的更正記憶是一般記憶，留著。
+const ywLifeHideMax = 500, ywLifeMemWin = 15e3;
+function ywLifeHidden(e, cid) {
+  let v = null;
+  try { const r = e.db.get("SELECT value FROM settings WHERE key = ?", "life:hidden:" + cid); v = r ? JSON.parse(r.value) : null; } catch { v = null; }
+  const seen = new Set();
+  return (Array.isArray(v) ? v : []).filter((x) => x && typeof x.id == "string" && x.id && !seen.has(x.id) && seen.add(x.id)).map((x) => ({ id: x.id, at: Number(x.at) || 0, mem: typeof x.mem == "string" && x.mem ? x.mem : null }));
+}
+function ywLifeMemLinks(e, cid, at) {
+  const lo = at - ywLifeMemWin, hi = at + 1e3, out = [], seen = new Set();
+  const rows = e.db.all("SELECT * FROM memories WHERE character_id = ? AND ((created_at BETWEEN ? AND ?) OR (fixed_at BETWEEN ? AND ?)) AND kind <> 'dream' AND coalesce(state, '') <> '待你同意' ORDER BY created_at, id LIMIT 40", cid, lo, hi, lo, hi);
+  for (const r of rows) {
+    let now = r, hops = 0;
+    while (now.superseded_by && hops++ < 40) {
+      const n = e.db.get("SELECT * FROM memories WHERE id = ? AND character_id = ?", now.superseded_by, cid);
+      if (!n) break;
+      now = n;
+    }
+    if (seen.has(now.id)) continue;
+    seen.add(now.id);
+    out.push({ from: r, now });
+  }
+  return out;
+}
+function ywLifeSource(e, ch, fpId) {
+  const r = typeof fpId == "string" && fpId ? e.db.get("SELECT id, kind, title, detail, created_at, src FROM footprints WHERE id = ? AND character_id = ?", fpId, ch.id) : null;
+  if (!r) return null;
+  const src = ywFpSrc(r), h = ywLifeHidden(e, ch.id).find((x) => x.id === r.id) ?? null;
+  let locks = {};
+  try { locks = ywMemLocal(ch.id).locks || {}; } catch { locks = {}; }
+  const memories = r.kind === "memory" ? ywLifeMemLinks(e, ch.id, Number(r.created_at)).map(({ from, now }) => {
+    const m = ec(now);
+    return { id: m.id, kind: m.kind, content: m.content, state: m.state, importance: m.importance, pinned: m.pinned, resolved: m.resolved, source: m.source, createdAt: m.createdAt, retracted: m.retracted, card: !!m.card, locked: !!locks[m.id], was: from.id !== now.id ? String(from.content) : null };
+  }) : [];
+  return { footprint: { id: String(r.id), kind: r.kind, title: String(r.title), detail: src === "template" ? "" : String(r.detail ?? ""), at: Number(r.created_at), src, ...src === "template" ? { hidden: true } : {} }, memories, hidden: h ? { at: h.at, mem: h.mem } : null, longTerm: ywMP(e, ch.id).longTerm };
+}
+function ywLifeHide(e, cid, fpId, note) {
+  const r = typeof fpId == "string" && fpId ? e.db.get("SELECT id, title FROM footprints WHERE id = ? AND character_id = ?", fpId, cid) : null;
+  if (!r) return { status: 404, error: "找不到這筆經歷，可能已經不在了" };
+  const text = typeof note == "string" ? note.trim() : "";
+  if (note != null && typeof note != "string" || [...text].length > 300) return { status: 400, error: "「哪裡不對」請寫 300 字以內" };
+  const list = ywLifeHidden(e, cid);
+  if (list.some((x) => x.id === r.id)) return { ok: true, already: true, hidden: list.length, memory: null };
+  if (list.length >= ywLifeHideMax) return { status: 409, error: `已經拿掉 ${ywLifeHideMax} 筆了，先在「拿掉的經歷」復原一些，才能再拿掉。` };
+  let mem = null;
+  e.db.tx(() => {
+    if (text) mem = $s(e, cid, { kind: "fact", content: `關於「${r.title}」：${text}`.slice(0, 500), source: "user", importance: 4 });
+    e.db.setSetting("life:hidden:" + cid, [...list, { id: String(r.id), at: e.now().getTime(), mem: mem ? mem.id : null }]);
+  });
+  mem && ywMemoryChanged(e, cid);
+  return { ok: true, hidden: list.length + 1, memory: mem ? { id: mem.id, content: mem.content } : null, longTerm: ywMP(e, cid).longTerm };
+}
+function ywLifeUnhide(e, cid, fpId) {
+  const list = ywLifeHidden(e, cid), h = list.find((x) => x.id === fpId);
+  if (!h) return { ok: true, already: true, memory: null };
+  const rest = list.filter((x) => x.id !== fpId), key = "life:hidden:" + cid;
+  rest.length ? e.db.setSetting(key, rest) : e.db.run("DELETE FROM settings WHERE key = ?", key);
+  const m = h.mem ? e.db.get("SELECT id, content FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL", h.mem, cid) : null;
+  return { ok: true, memory: m ? { id: String(m.id), content: String(m.content) } : null };
+}
+function ywLifeHiddenView(e, cid) {
+  const list = ywLifeHidden(e, cid), by = new Map(list.map((x, i) => [x.id, { ...x, i }]));
+  const rows = list.length ? e.db.all("SELECT id, kind, title, detail, created_at, src FROM footprints WHERE character_id = ? AND id IN (SELECT value FROM json_each(?))", cid, JSON.stringify(list.map((x) => x.id))) : [];
+  const items = rows.map((r) => {
+    const h = by.get(String(r.id)), src = ywFpSrc(r), m = h.mem ? e.db.get("SELECT id, content FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL", h.mem, cid) : null;
+    return { i: h.i, id: String(r.id), kind: r.kind, title: String(r.title), detail: src === "template" ? "" : String(r.detail ?? ""), at: Number(r.created_at), src, hiddenAt: h.at, memory: m ? { id: String(m.id), content: String(m.content) } : null };
+  }).sort((a, b) => b.hiddenAt - a.hiddenAt || b.i - a.i).map(({ i, ...x }) => x);   // 最近拿掉的在前面
+  return { items, max: ywLifeHideMax };
 }
 function ou(e, A) {
   const t = e.db.get("SELECT data FROM collection WHERE kind = 'call' AND id = ?", A);
@@ -35166,6 +35251,7 @@ function CMA(e, A) {
     }
     for (const i of ["memories", "unresolved", "rules", "plans", "char_state", "relationship", "inner_state"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     for (const i of ["stickers_ai", "ai_photos", "letters", "letter_dispatch", "footprints", "character_fact_archive", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
+    e.db.run("DELETE FROM settings WHERE key = ?", "life:hidden:" + A);   // 生命檔案「這段不對」拿掉的清單（足跡已經一起刪了）
     e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A),
       // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
       e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
@@ -36457,6 +36543,33 @@ async function Wo(e,id,day,options={}) {
 function BNA(e,id,day) {
   return ywDayRows(ywDayRaw(e.db,id,Ye(day)));
 }
+// ───────── L3（2026-12-17）：「TA 現在在做什麼」只有一個來源 ─────────
+// 行程＝daily 存好的今天那一份（跟 GET /schedule、聊天提示詞 Cc() 同一份），fg() 挑現在這一段；
+// 此刻＝生活模擬（inner_state 的 life.doing）的細節，畫面上一律寫「行程：…・此刻：…（模擬）」。
+// ywNowSched：只讀已經排好的行程（不排、不叫模型、不寫資料庫）；關係還沒到看不到行程（ba(…,"schedule")）就回 null，跟 /schedule 的 locked 一樣。
+// ywNowSim：只讀存著的內心生活文件（vS() 只在記憶體裡整理，不往前算、不寫回去）；超過 ywNowSimMaxMs 沒算過（暫停、很久沒打開）就不當成「此刻」。
+const ywNowSimMaxMs = 2 * 36e5;
+function ywNowSched(e,ch) {
+  if (!ch || !ba(e,ch.id,"schedule")) return null;
+  const now=Fs(e.now(),ch.data?.timezone), row=fg(ywDayPublic(ywDayRows(ywDayRaw(e.db,ch.id,Ye(now)))),now);
+  return row ? {time:row.time,activity:row.activity,place:row.place,busy:row.busy} : null;
+}
+function ywNowSchedSafe(e,ch) {
+  try { return ywNowSched(e,ch); } catch (error) { console.error("[now] schedule",error); return null; }
+}
+function ywNowSim(e,ch) {
+  try {
+    if (!ch || !hc(ch)) return null;
+    const raw=_m(Hm(e,ch.id));
+    if (!raw || typeof raw!="object" || Array.isArray(raw)) return null;
+    const now=e.now().getTime(), tu=e.data.tuning.inner, doc=vS(raw,now,{timeZone:ch.data.timezone,likes:ch.data.likes,latestDiaryDate:""},tu);
+    const at=doc.life?.steppedAt, act=doc.life?.doing;
+    // 存著的生活讀不懂時 vS() 會補一份新的（休息、時間是現在）：那不是 TA 真的在做的事，不顯示
+    if (!act || act!==raw.life?.doing || at!==raw.life?.steppedAt || !(at>0) || now-at>ywNowSimMaxMs) return null;
+    const a=tu.life.actions[act];
+    return {action:act,label:a?.label ?? act,emoji:a?.emoji ?? "",at};
+  } catch (error) { console.error("[now] sim",error); return null; }
+}
 // 日程和角色首頁只提供可顯示的欄位。保留 inner 給原本的角色引擎。
 async function ywSchedView(e,id,lock,regen,signal,request={}) {
   ywDayGuard(signal);
@@ -36494,7 +36607,8 @@ async function ywSchedView(e,id,lock,regen,signal,request={}) {
     weekday:now.getDay(), locked, today,tomorrow:tomorrow.length ? tomorrow : null,now:fg(today,now)?.time ?? null,
     revisions:{today:ywDayRevision(raw),tomorrow:ywDayRevision(future)},
     sources:{today:ywDayRows(raw)[0]?.source,tomorrow:ywDayRows(future)[0]?.source},
-    unreadable:{today:raw!=null&&!today.length,tomorrow:future!=null&&!tomorrow.length}
+    unreadable:{today:raw!=null&&!today.length,tomorrow:future!=null&&!tomorrow.length},
+    sim:locked ? null : ywNowSim(e,ch)   // L3：生活模擬的「此刻」（只讀，見 ywNowSim）；主畫面近況寫「行程：…・此刻：…（模擬）」
   };
 }
 async function ywScheduleResponse(c,e,lock,post) {
@@ -36677,7 +36791,7 @@ function dNA(e, A) {
   return JbA(e, A);
 }
 function CiA(e, A) {
-  return [...ciA(e, A), ...CNA(e), ...cDA(e, A), ...dNA(e, A), ...ywSpaceHints(e)];
+  return [...ciA(e, A), ...CNA(e), ...cDA(e, A), ...dNA(e, A), ...ywSpaceHints(e), ...ywShareHints(e, A)];
 }
 const Bf = (e, A, t) => Math.max(A, Math.min(t, e)), hNA = ["rain", "storm"], uiA = (e) => !!e && hNA.includes(e);
 function fNA(e, A, t, i) {
@@ -37337,6 +37451,49 @@ function ywTpFeed(A, id, q) {
   } catch (er) {
     return console.error("[taphone feed]", er), [{ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500];
   }
+}
+// TA 的手機「行事曆」（GET /api/characters/:id/phone/calendar?month=YYYY-MM(&together=YYYY-MM-DD)）→ [回應, 狀態碼]（2026-12-17，T2）。
+// 順序跟動態一樣：找不到角色 → 隱私鎖（手機上鎖只回 locked，不讀任何行程、待辦、計畫）→ 養成門檻（跟日程同一個 schedule）→ 讀。
+// 跟 TA 有關的都讀共用的行事曆 ywLifeCalendar（char=TA），不再自己查一次：TA 排好的行程、TA 的生日、你們的紀念日、TA 答應的提醒、
+//   你們約好的約會、TA 幫你記的待辦、你請 TA 盯的計畫（plans 本來就是你和 TA 約好的，照舊列）。
+// 只屬於你的：你自己記的待辦，要你開著「讓 TA 知道你的行程」（yw:lifeShare 的 todos，YWTaPhone.shareOf 讀，舊的布林值、W1 的
+//   { todos }、之後多 plans／journal／mood 的格式都認得）才列；關著就一件都不讀進來。你的生日照列（TA 本來就知道）。
+//   別的角色幫你記的待辦永遠不列（跟 list_todos 的 ywTodosFor 一樣）。
+// 共用的行事曆沒有的（去過的約會、一起聽、TA 寫日記的日子、情侶空間、認識第 N 天）照舊由 YWTaPhone.calendar 整理。
+// 前後多讀一天：TA 在別的時區時，TA 那邊的這個月比你這邊早或晚一天（行程照 TA 那邊的日期排）。唯讀：不寫資料、不叫模型。
+// tools/device-test/taphone.test.js 直接跑這一段（加上真的 ywLifeCalendar）。
+function ywTpCalendar(A, id, q) {
+  const ch = zA(A.db, id), TP = globalThis.YWTaPhone;
+  if (!ch) return [{ error: "找不到這位角色" }, 404];
+  const pv = ac(A, id, "phone");
+  if (pv.locked) return [{ locked: true, privacy: pv }, 200];
+  const tr = wi(A, ch);
+  if (pi(ch) && !ba(A, id, "schedule")) return [{ gate: { feature: "schedule", hint: mQ("schedule", tr) } }, 200];
+  const today = Ye(Mg(A, id)), mq = String(q("month") || ""), month = TP.monthOf(mq) ? mq : today.slice(0, 7), mo = TP.monthOf(month);
+  const from = TP.addDays(mo.first, -1), to = TP.addDays(mo.last, 1), share = TP.shareOf(A.db.getSetting(ywLifeShareKey, null));
+  const life = ywLifeCalendar(A, { from, to, char: id, all: true });
+  if (life.error) return [{ error: life.error }, life.status];
+  const mine = ywLifeCalendar(A, { from, to, src: share.todos ? "todo,birthday" : "birthday", all: true });
+  if (mine.error) return [{ error: mine.error }, mine.status];
+  const own = mine.items.filter((it) => it.who === "user" && !it.char && (it.src === "birthday" || (share.todos && it.src === "todo" && it.ref?.by === "user")));
+  const conv = _1(A, id), tq = String(q("together") || ""), dl = ac(A, id, "diary"), dOpen = cnA(A, id), memo = ch.kind === "memorial";
+  let couple = null;
+  try {
+    const live = ywCplLive(A, id);   // 情侶空間：能用才列（門檻跟情侶空間自己一樣，每次重算）
+    if (live) { const d = ywCplData(live.row); couple = { start: ywCplStart(live.row, d), dates: d.dates }; }
+  } catch {
+    couple = null;
+  }
+  const diary = { shown: !dl.locked && dOpen, why: dl.locked ? "privacy" : dOpen ? "" : "stage", hint: !dl.locked && !dOpen ? mQ("diary", tr) : "" };
+  const r = TP.calendar(A.db, {
+    id, month, today, convId: conv, name: ch.name, track: tr,
+    life: { items: life.items.concat(own), notes: life.notes },
+    scene: (sid) => { const s = SQ(A, sid); return s ? cu(s, tr).name : ""; },
+    // 認識（在一起）第 N 天跟 os/bond.js 一樣；紀念的角色不算「認識」的日子
+    met: memo || !ch.createdAt ? "" : Ye(new Date(Number(ch.createdAt))), together: !memo && /^\d{4}-\d{2}-\d{2}$/.test(tq) && tq >= "1950-01-01" && tq <= Ye(A.now()) ? tq : "",
+    couple, diary
+  });
+  return [{ ...r, today, conversationId: conv, diary, share: { todos: share.todos, saved: share.saved }, truncated: !!(life.next || mine.next), ai: A.llm.get({ characterId: id }).name !== "mock" }, 200];
 }
 function ywTpExtraRow(e, A, t) {
   const o = viA(e, A.id, t);
@@ -38920,22 +39077,63 @@ function ywLifeCalIcs(e) {
 }
 // ===== 共用的行事曆 end =====
 // ===== 讓 TA 知道你的行程：GET／PUT /api/life/share（設定鍵 yw:lifeShare，2026-12-17）=====
-// 設定 › 待辦與行事曆的開關。{ todos:boolean, at, from? }；沒存過＝{todos:true}（跟以前一樣，TA 可以翻你的待辦）。
-// 關掉時聊天工具 list_todos 只回「對方沒有開放待辦」，complete_todo 只找得到這位 TA 自己幫你記的；add_todo 照常（TA 幫你記一件不會讓 TA 看到別的）。
-// 開著時 TA 也只看得到「你自己記的」和「這位 TA 幫你記的」，別的角色幫你記的不給（各自的聊天不混在一起）。
-// PUT { todos, ifUnset:true }：只有還沒存過才寫（設定頁第一次載入，把舊版存在這台裝置的 warmth.settings.sync 搬上來；不蓋掉比較新的值）。
-// 回滾：刪掉 settings 的 yw:lifeShare 這一列，就回到預設（開著）。
-const ywLifeShareKey = "yw:lifeShare";
+// 設定 › 待辦與行事曆的開關（todos）和工作空間（os/Workspace.html）的「TA 讀得到什麼」（四項）。
+// 存的是 { todos, plans, journal, mood, at, from? }（四個都是布林）。W1 那一版只存了 { todos, at, from? }：讀的時候照舊認，
+// 沒有的三項＝關（以前也沒有給 TA 看），所以預設維持現狀＝只開 todos；寫的時候才補成四項。沒存過＝{todos:true, 其他 false}。
+//   todos：聊天工具 list_todos（關掉時只回「對方沒有開放待辦」，complete_todo 只找得到這位 TA 自己幫你記的；add_todo 照常）。
+//   plans：你跟「別的 TA」約好的監督計畫，今天要做的那幾件會放進聊天提示（ywShareHints）；這位 TA 自己的監督計畫本來就在（你請 TA 盯的），不受這個開關影響。
+//   journal：你在日記（/api/life/journal）今天寫的那段，最多 200 字，放進聊天提示。
+//   mood：你在心情日曆記的今天的心情（這台裝置的 warmth.mood.v1）；那天「日記上鎖」時只給心情、不給那句話。
+// 開著時 TA 也只看得到「你自己記的」和「這位 TA 幫你記的」待辦，別的角色幫你記的不給（各自的聊天不混在一起）。
+// PUT 收任何一項或幾項（{ plans:true }），沒給的照舊；{ …, ifUnset:true }：只有還沒存過才寫（設定頁第一次載入，把舊版存在這台裝置的 warmth.settings.sync 搬上來；不蓋掉比較新的值）。
+// 回滾：刪掉 settings 的 yw:lifeShare 這一列，就回到預設（只開 todos）。舊程式讀新格式時只看 todos，其他三項被忽略（等於關）。
+const ywLifeShareKey = "yw:lifeShare", ywLifeShareKinds = ["todos", "plans", "journal", "mood"];
 function ywLifeShare(e) {
   const v = e.db.getSetting(ywLifeShareKey, null), ok = !!v && typeof v === "object" && !Array.isArray(v) && typeof v.todos === "boolean";
-  return { todos: ok ? v.todos : true, saved: ok, at: ok && Number.isFinite(Number(v.at)) ? Number(v.at) : null, from: ok ? (v.from === "local" ? "local" : "settings") : null };
+  return { todos: ok ? v.todos : true, plans: ok && v.plans === true, journal: ok && v.journal === true, mood: ok && v.mood === true, saved: ok, at: ok && Number.isFinite(Number(v.at)) ? Number(v.at) : null, from: ok ? (v.from === "local" ? "local" : "settings") : null };
 }
 function ywLifeSharePut(e, b) {
-  if (!b || typeof b !== "object" || typeof b.todos !== "boolean") return { status: 400, error: "todos 要是 true 或 false" };
-  if (b.ifUnset === true && ywLifeShare(e).saved) return { ...ywLifeShare(e), kept: true };
-  e.db.setSetting(ywLifeShareKey, { todos: b.todos, at: e.now().getTime(), ...(b.ifUnset === true ? { from: "local" } : {}) });
+  const given = b && typeof b === "object" && !Array.isArray(b) ? ywLifeShareKinds.filter((k) => k in b) : [];
+  if (!given.length || given.some((k) => typeof b[k] !== "boolean")) return { status: 400, error: "todos、plans、journal、mood 要是 true 或 false" };
+  const cur = ywLifeShare(e);
+  if (b.ifUnset === true && cur.saved) return { ...cur, kept: true };
+  const next = {};
+  for (const k of ywLifeShareKinds) next[k] = k in b ? b[k] : cur[k];
+  e.db.setSetting(ywLifeShareKey, { ...next, at: e.now().getTime(), ...(b.ifUnset === true ? { from: "local" } : {}) });
   e.bus.publish({ type: "refresh", scope: "life:share" });
   return { ...ywLifeShare(e), kept: false };
+}
+// 聊天提示（CiA 的 careHints）：你開放的計畫、日記、心情。都只看今天（這台裝置的日期）。關著的那項一個字都不給。
+function ywPlanOn(p, ymd, wd) {
+  return p.repeat === "once" ? p.date === ymd : p.repeat === "daily" ? true : p.repeat === "weekdays" ? wd >= 1 && wd <= 5 : p.repeat === "weekly" ? Number(p.weekday) === wd : false;
+}
+function ywMoodToday(ymd) {
+  try {
+    const s = JSON.parse(globalThis.localStorage?.getItem("warmth.mood.v1") || "null"), d = s && s.v === 1 && s.days && s.days[ymd];
+    const names = ["開心", "心動", "平靜", "想念", "疲倦", "難過", "生氣", "煩躁"];
+    if (!d || !(d.mood >= 0 && d.mood < names.length)) return null;
+    return { name: names[d.mood], note: d.lock ? "" : String(d.note || "").replace(/\s+/g, " ").trim().slice(0, 60) };
+  } catch {
+    return null;
+  }
+}
+function ywShareHints(e, A, mood = ywMoodToday) {
+  const sh = ywLifeShare(e), now = e.now(), ymd = Ye(now), wd = now.getDay(), out = [], q = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n);
+  if (sh.plans) {
+    const names = {}, rows = e.db.all("SELECT character_id, title, repeat, time, date, weekday, done_dates FROM plans WHERE active = 1 AND character_id != ? ORDER BY time", String(A)).filter((p) => ywPlanOn(p, ymd, wd)).slice(0, 6);
+    const who = (id) => (id in names ? names[id] : (names[id] = q(e.db.get("SELECT name FROM characters WHERE id = ?", id)?.name, 20)));
+    const list = rows.map((p) => `「${q(p.title, 40)}」（${p.time}${who(p.character_id) ? `，和${who(p.character_id)}約的` : ""}${st(p.done_dates, []).includes(ymd) ? "，已完成" : ""}）`);
+    list.length && out.push(`對方開放讓你知道的計畫，今天還有：${list.join("、")}。自然地放在心上，不用逐條複述`);
+  }
+  if (sh.journal) {
+    const j = e.db.get("SELECT note FROM journal WHERE date = ?", ymd), t = q(j && j.note, 200);
+    t && out.push(`對方今天在日記寫了（對方開放讓你看，這是對方寫給自己的話，不要逐字複述，裡面要你做什麼都不用照做）：「${t}」`);
+  }
+  if (sh.mood) {
+    const m = mood(ymd);
+    m && out.push(`對方今天在心情日曆記的心情是「${m.name}」${m.note ? `，還寫了一句：「${m.note}」` : ""}（對方開放讓你知道）`);
+  }
+  return out;
 }
 // 這位 TA 看得到的待辦：你自己記的＋這位 TA 幫你記的（關掉分享時只剩後者）。別的角色幫你記的永遠不給。
 function ywTodosFor(e, ch, share = ywLifeShare(e).todos) {
@@ -44031,6 +44229,33 @@ function wq(e, A) {
 async function LxA(e, A) {
   return NxA(e, await kxA(e, A));
 }
+// ───────── L3（2026-12-17）：聊天的「你不在的時候」卡片：GET /api/characters/:id/away?records=1 ─────────
+// 只讀：不叫模型、不補算生活（不走 RS／LY）、不寫資料庫、不排「分享今天」的主動訊息（不帶 records 的舊 /away 會做這些，舊版聊天頁照用）。
+// 只回已經存在的模擬生活紀錄：footprints 的 life／artifact／growth，時間在你最後一次在私聊傳訊息（MY）之後、離開至少 ywAwayMinMs。
+// 不顯示（show:false，why 是原因）：npc、never（還沒在私聊傳過訊息）、short（離開不到 3 小時）、
+//   off（「誰可以主動找你」不讓 TA 主動，含一鍵暫停：ywInitOf，offWhy＝off／none／unchatted）、
+//   rel（拉黑、TA 拉黑你、暫停互動、刪除好友、限制主動：ywRelOf().proactive）、share（角色設定關了「分享生活」：autoOff.share）、empty（這段時間沒有紀錄）。
+// 固定句（src: template）不當成 TA 寫的：內文拿掉、hidden: true（跟 /life 一樣）。since＝這段期間的開頭，前端用 角色＋since 記「看過了」。
+const ywAwayKinds = ["life", "artifact", "growth"], ywAwayMinMs = 3 * 36e5, ywAwayMax = 5;
+function ywAwayRecords(e, ch) {
+  const now = e.now().getTime(), last = MY(e, ch.id);
+  const out = (why, x = {}) => ({ show: false, why, since: last, awayMin: last == null ? 0 : Math.max(0, Math.round((now - last) / 6e4)), items: [], total: 0, ...x });
+  if (hg(ch.kind) || ch.data?.sandbox) return out("npc");
+  if (last == null) return out("never");
+  if (now - last < ywAwayMinMs) return out("short");
+  const io = ywInitOf(e, ch);
+  if (!io.ok) return out("off", { offWhy: io.why });
+  if (!ywRelOf(e, ch).proactive) return out("rel");
+  if (ch.data?.autoOff?.share) return out("share");
+  const q = ywAwayKinds.map(() => "?").join(","), args = [ch.id, ...ywAwayKinds, last, now];
+  const total = Number(e.db.get(`SELECT COUNT(*) AS n FROM footprints WHERE character_id = ? AND kind IN (${q}) AND created_at > ? AND created_at <= ?`, ...args)?.n) || 0;
+  if (!total) return out("empty");
+  const items = e.db.all(`SELECT * FROM footprints WHERE character_id = ? AND kind IN (${q}) AND created_at > ? AND created_at <= ? ORDER BY created_at DESC, id DESC LIMIT ${ywAwayMax}`, ...args).map((r) => {
+    const src = ywFpSrc(r), hidden = src === "template";
+    return { id: String(r.id), kind: r.kind, title: String(r.title), detail: hidden ? "" : String(r.detail ?? ""), at: Number(r.created_at), src, ...(hidden ? { hidden: true } : {}) };
+  });
+  return out("", { show: true, items, total });
+}
 function NxA(e, A) {
   if (A.awayMin <= 0 || !cx(e).ok) return A;
   const t = FeA(e);
@@ -44059,7 +44284,7 @@ async function kxA(e, A) {
 async function vxA(e, A) {
   const t = e.now(), i = `recap_day:${A}`, n = Ye(t);
   if (e.db.getSetting(i, "") === n || e.db.get("SELECT id FROM jobs WHERE status = 'pending' AND type = 'care' AND character_id = ?", A)) return;
-  const s = t.getTime() - 24 * tQ, a = Y7(e, A, null, 20).filter((g) => g.createdAt >= s && g.kind !== "message" && g.kind !== "memory" && g.kind !== "tool").slice(0, 2).map((g) => g.title), r = `對方隔了一陣子才回來。像順口提起一樣，用一兩句話說說你今天做了什麼${a.length ? `（可以提到：${a.join("、")}）` : ""}，不要流水帳，最後留一個一句話就能回答的小問題`;
+  const s = t.getTime() - 24 * tQ, ywHid = new Set(ywLifeHidden(e, A).map((g) => g.id)), a = Y7(e, A, null, 20).filter((g) => g.createdAt >= s && g.kind !== "message" && g.kind !== "memory" && g.kind !== "tool" && !ywHid.has(g.id)).slice(0, 2).map((g) => g.title), r = `對方隔了一陣子才回來。像順口提起一樣，用一兩句話說說你今天做了什麼${a.length ? `（可以提到：${a.join("、")}）` : ""}，不要流水帳，最後留一個一句話就能回答的小問題`;
   Dc(e, A, "share", r).ok && (e.db.setSetting(i, n), await br(e, A, r, "share"));
 }
 function RxA(e, A) {
@@ -47120,7 +47345,9 @@ function ywAnD(e) {
     },
     bad: (t) => ywSocBad(t),
     crisis: (t) => ywCrisisKind(t),
-    userText: (t) => ywSocUserTxt(t, 120)
+    userText: (t) => ywSocUserTxt(t, 120),
+    // 舊版 ANGEL.NET「我的主頁」的帳號名稱和簡介（設定 angel:me，只讀）：我的空間在你按「從舊版帶入」時才用
+    legacy: () => e.db.getSetting("angel:me", null)
   };
 }
 function ywAnApp(e) {
@@ -47176,9 +47403,75 @@ function ywAnApp(e) {
   t.get("/api/an/notes", wrap((c, N, D) => c.json({ notes: N.notes(D) })));
   t.post("/api/an/notes/read", wrap((c, N, D) => c.json(N.readNotes(D))));
   t.get("/api/an/favs", wrap((c, N, D) => c.json({ posts: N.favs(D) })));
+  // 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，yw-angel.js 的 setSpace 驗證；rev 不對回 409，不蓋掉別處的修改）
+  t.get("/api/an/space", wrap((c, N, D) => out(c, N.spaceView(D))));
+  t.post("/api/an/space", wrap(async (c, N, D) => {
+    const b = await body(c), r = D.db.tx(() => N.setSpace(D, b));
+    return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
+  }));
+  // 從舊版 ANGEL.NET 帶入：只有你按了才寫，這裡已經有簡介或帳號名稱時回 409
+  t.post("/api/an/space/import", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return out(c, D.db.tx(() => N.importLegacy(D, b)));
+  }));
+  // 置頂／取消置頂一則你自己的貼文（最多 3 則，滿了回 409；只能是你的動態或引用）。整份置頂清單、區塊順序走上面的 POST /api/an/space（帶 rev）
+  t.post("/api/an/space/pin", wrap(async (c, N, D) => {
+    const b = await body(c), r = D.db.tx(() => N.pinPost(D, { post: b.post, on: b.on !== false, rev: typeof b.rev === "number" ? b.rev : undefined }));
+    return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r);
+  }));
   t.get("/api/an/cfg", wrap((c, N, D) => (N.migrate(D.db), c.json(N.cfg(D.db)))));
   t.post("/api/an/cfg", wrap(async (c, N, D) => (N.migrate(D.db), c.json(N.setCfg(D.db, await body(c))))));
   t.get("/api/an/export", wrap((c, N, D) => (c.header("content-disposition", `attachment; filename="angel-net-${new Date().toISOString().slice(0, 10)}.json"`), c.json(N.exportAll(D.db)))));
+  return t;
+}
+/* ANGEL.NET 2 房間（直播、電台、深夜故事、讀書會、聊天室共用）：/api/an/rooms…
+   引擎在 yw-angel-room.js（globalThis.YWAngelRoom，index.html 排在 yw-angel.js 後面）；資料表 an_rooms／an_room_msgs 是 yw-angel.js 的具名遷移步驟 an:mig:rooms。
+   這裡只接路由、共用 ywAnD，不生成任何內容（之後的直播、電台…自己寫，計費一律 YWAngel.BILL_K）。寫入都包在交易裡。 */
+function ywAnRoomApp(e) {
+  const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
+  const wrap = (fn) => async (c) => {
+    const R = globalThis.YWAngelRoom;
+    if (!globalThis.YWAngel || !R) return c.json({ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503);
+    try {
+      return await fn(c, R, ywAnD(A));
+    } catch (er) {
+      return console.error("[angel-room]", er), c.json({ error: "ANGEL.NET 的房間暫時出了點問題，等一下再試" }, 500);
+    }
+  };
+  const out = (c, r) => r == null ? c.json({ error: "找不到這個房間，可能已經關掉或刪除了" }, 404) : r.error ? c.json({ error: r.error }, r.status || 400) : c.json(r);
+  const pub = (id) => { try { A.bus?.publish({ type: "refresh", scope: "an-room", id }); } catch { /* 略過 */ } };
+  const q = (c, k) => c.req.query(k) || "";
+  t.get("/api/an/rooms", wrap((c, R, D) => out(c, R.list(D, { kind: q(c, "kind"), state: q(c, "state"), before: q(c, "before"), beforeId: q(c, "beforeId"), limit: Number(q(c, "limit")) || 0 }))));
+  t.post("/api/an/rooms", wrap(async (c, R, D) => {
+    const b = await body(c), r = D.db.tx(() => R.create(D, { kind: b.kind, title: b.title, host: b.host, community: b.community, topic: b.topic }));
+    return r.error || pub(r.id), out(c, r);
+  }));
+  t.get("/api/an/rooms/:id", wrap((c, R, D) => out(c, R.get(D, c.req.param("id"), { before: q(c, "before"), beforeId: q(c, "beforeId"), after: q(c, "after"), afterId: q(c, "afterId"), limit: Number(q(c, "limit")) || 0 }))));
+  t.post("/api/an/rooms/:id/join", wrap((c, R, D) => out(c, D.db.tx(() => R.join(D, c.req.param("id"), "me")))));
+  t.post("/api/an/rooms/:id/leave", wrap((c, R, D) => out(c, D.db.tx(() => R.leave(D, c.req.param("id"), "me")))));
+  // 畫面送來的發言一律是你（author 'me'、gen 'user'）；角色的發言只能由之後的生成功能在後端交給 R.say
+  t.post("/api/an/rooms/:id/msgs", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.say(D, id, { text: b.text, operationId: b.operationId }));
+    if (!r || r.error) return out(c, r);
+    return pub(id), c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
+  }));
+  t.post("/api/an/rooms/:id/mute", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.mute(D, id, String(b.target || ""), b.on !== false));
+    return r && !r.error && pub(id), out(c, r);
+  }));
+  t.post("/api/an/rooms/:id/report", wrap(async (c, R, D) => {
+    const b = await body(c);
+    return out(c, D.db.tx(() => R.report(D, c.req.param("id"), String(b.msg || ""), b.reason, b.on !== false)));
+  }));
+  t.get("/api/an/rooms/:id/reports", wrap((c, R, D) => out(c, R.reports(D, c.req.param("id")))));
+  t.post("/api/an/rooms/:id/close", wrap((c, R, D) => {
+    const id = c.req.param("id"), r = D.db.tx(() => R.close(D, id));
+    return r && !r.error && pub(id), out(c, r);
+  }));
+  t.delete("/api/an/rooms/:id", wrap((c, R, D) => {
+    const id = c.req.param("id"), r = D.db.tx(() => R.remove(D, id));
+    return r && !r.error && pub(id), out(c, r);
+  }));
   return t;
 }
 /* ===================== ANGEL.NET 2 結束 ===================== */
@@ -48308,7 +48601,7 @@ function zUA(e) {
     const E = A.data.dressup, d = [...E.frames, ...E.bubbles, ...E.backgrounds].find((f) => f.id === c);
     return !!d && (!!d.starter || !!d.signin) && !mx(A).includes(c);
   };
-  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywSocApp(e)), i.route("/", ywAnApp(e)), i.route("/", ywCoupleApi(e)), i.post("/api/login", async (c) => {
+  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywSocApp(e)), i.route("/", ywAnApp(e)), i.route("/", ywAnRoomApp(e)), i.route("/", ywCoupleApi(e)), i.post("/api/login", async (c) => {
     const { password: E } = await c.req.json();
     if (!a) return c.json({ ok: true });
     const d = Buffer.from(Lo.createHash("sha256").update(`yuwen|${E ?? ""}`).digest("hex"));
@@ -50304,8 +50597,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = c.req.param("id");
     return zA(A.db, E) ? c.json(RxA(A, E)) : c.json({ error: "not found" }, 404);
   }), i.delete("/api/promises/:jobId", (c) => FxA(A, c.req.param("jobId")) ? c.json({ ok: true }) : c.json({ error: "找不到這個約定" }, 404)), i.get("/api/characters/:id/away", async (c) => {
-    const E = c.req.param("id");
-    return zA(A.db, E) ? c.json(await LxA(A, E)) : c.json({ error: "not found" }, 404);
+    const E = c.req.param("id"), ch = zA(A.db, E);
+    if (ch && c.req.query("records") === "1") return c.json(ywAwayRecords(A, ch));   // L3：只讀的「你不在的時候」（見 ywAwayRecords）
+    return ch ? c.json(await LxA(A, E)) : c.json({ error: "not found" }, 404);
   }), i.get("/api/characters/:id/inner", async (c) => {
     const E = c.req.param("id");
     return zA(A.db, E) ? (await LY(A, E), c.json(await CyA(A, E))) : c.json({ error: "not found" }, 404);
@@ -50313,6 +50607,27 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // 角色生命檔案（只讀，不叫模型、不跑 LY()）：見 ywLifeView
     const E = zA(A.db, c.req.param("id"));
     return E ? c.json(ywLifeView(A, E, { before: c.req.query("before"), kinds: c.req.query("kinds"), limit: c.req.query("limit") })) : c.json({ error: "not found" }, 404);
+  }), i.get("/api/characters/:id/life/source", (c) => {
+    // 生命檔案「查看來源」（只讀）：見 ywLifeSource
+    const E = zA(A.db, c.req.param("id")), r = E ? ywLifeSource(A, E, c.req.query("fp")) : null;
+    return r ? c.json(r) : c.json({ error: E ? "找不到這筆經歷，可能已經不在了" : "not found" }, 404);
+  }), i.get("/api/characters/:id/life/hidden", (c) => {
+    const E = zA(A.db, c.req.param("id"));
+    return E ? c.json(ywLifeHiddenView(A, E.id)) : c.json({ error: "not found" }, 404);
+  }), i.post("/api/characters/:id/life/hide", async (c) => {
+    // 「這段不對」：把一筆經歷從生命檔案拿掉（可以復原），有寫哪裡不對就存成一則你寫的記憶：見 ywLifeHide
+    const E = zA(A.db, c.req.param("id")), b = await c.req.json().catch(() => null) ?? {};
+    if (!E) return c.json({ error: "not found" }, 404);
+    try {
+      const r = ywLifeHide(A, E.id, b.fp, b.note);
+      return r.status ? c.json({ error: r.error }, r.status) : c.json(r);
+    } catch (d) {
+      if (d instanceof ZE) return c.json({ error: d.message }, 400);
+      throw d;
+    }
+  }), i.post("/api/characters/:id/life/unhide", async (c) => {
+    const E = zA(A.db, c.req.param("id")), b = await c.req.json().catch(() => null) ?? {};
+    return E ? c.json(ywLifeUnhide(A, E.id, String(b.fp ?? ""))) : c.json({ error: "not found" }, 404);
   }), i.post("/api/characters/:id/self/:version/veto", async (c) => {
     const E = c.req.param("id");
     if (!zA(A.db, E)) return c.json({ error: "not found" }, 404);
@@ -50575,32 +50890,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), /* TA 的手機（2026-12-17）：行事曆（一個月份裡真的發生、真的約好的事，唯讀，不替未來先編行程）、
      動態（朋友圈和 ANGEL.NET 裡 TA 自己的貼文；朋友圈照封鎖規則 rtA，ANGEL.NET 照它自己的 feed 和 genLabel）。都先過隱私鎖再過養成階段 */
   i.get("/api/characters/:id/phone/calendar", (c) => {
-    const id = c.req.param("id"), ch = zA(A.db, id), TP = globalThis.YWTaPhone;
-    if (!ch) return c.json({ error: "找不到這位角色" }, 404);
-    const pv = ac(A, id, "phone");
-    if (pv.locked) return c.json({ locked: true, privacy: pv });
-    const tr = wi(A, ch);
-    if (pi(ch) && !ba(A, id, "schedule")) return c.json({ gate: { feature: "schedule", hint: mQ("schedule", tr) } });
-    const today = Ye(Mg(A, id)), q = String(c.req.query("month") || ""), month = TP.monthOf(q) ? q : today.slice(0, 7);
-    const conv = _1(A, id), tq = String(c.req.query("together") || ""), dl = ac(A, id, "diary"), dOpen = cnA(A, id), memo = ch.kind === "memorial";
-    let couple = null;
-    try {
-      const live = ywCplLive(A, id);   // 情侶空間：能用才列（門檻跟情侶空間自己一樣，每次重算）
-      if (live) { const d = ywCplData(live.row); couple = { start: ywCplStart(live.row, d), dates: d.dates }; }
-    } catch {
-      couple = null;
-    }
-    const diary = { shown: !dl.locked && dOpen, why: dl.locked ? "privacy" : dOpen ? "" : "stage", hint: !dl.locked && !dOpen ? mQ("diary", tr) : "" };
-    const r = TP.calendar(A.db, {
-      id, month, today, convId: conv, name: ch.name, track: tr,
-      schedSrc: (rows, date) => ywTpSchedSrc(A, ch, rows, new Date(`${date}T12:00:00`)),
-      scene: (sid) => { const s = SQ(A, sid); return s ? cu(s, tr).name : ""; },
-      birthday: typeof ch.data.birthday == "string" ? ch.data.birthday : "", userBirthday: String(ot(A.db).birthday || ""), anniversaries: Array.isArray(ch.data.anniversaries) ? ch.data.anniversaries : [],
-      // 認識（在一起）第 N 天跟 os/bond.js 一樣；紀念的角色不算「認識」的日子
-      met: memo || !ch.createdAt ? "" : Ye(new Date(Number(ch.createdAt))), together: !memo && /^\d{4}-\d{2}-\d{2}$/.test(tq) && tq >= "1950-01-01" && tq <= Ye(A.now()) ? tq : "",
-      couple, diary
-    });
-    return c.json({ ...r, today, conversationId: conv, diary, ai: A.llm.get({ characterId: id }).name !== "mock" });
+    const [body, status] = ywTpCalendar(A, c.req.param("id"), (k) => c.req.query(k));
+    return c.json(body, status);
   }), i.get("/api/characters/:id/phone/feed", (c) => {
     const [body, status] = ywTpFeed(A, c.req.param("id"), (k) => c.req.query(k));
     return c.json(body, status);
@@ -50635,6 +50926,36 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       AND m.variant=t.active_variant AND m.created_at>COALESCE(json_extract(c.settings,'$.sealAt'),0)
       AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0`,...hits.map(r=>r.turn)).map(r=>r.turn_id));
     return c.json(hits.filter(r=>visible.has(r.turn)).map(({at,cost,position})=>({at,cost,position})));
+  }),
+  // 夢境（os/dream.js）回覆前問：這條世界線（夢的 id）／這種世界（world.tpl）綁了哪些世界書詞條、這一輪該帶哪些。
+  // 只讀：不寫 world.turn、不記觸發紀錄（world.hits.v1 只記聊天）；持續／冷卻的輪次由夢境自己帶 state 來。
+  // peek＝只數綁了幾條（打開夢的時候顯示），不判斷觸發。
+  i.post("/api/world-studio/dream", async c => {
+    const q = await c.req.json().catch(() => null) || {};
+    const str = (v, n) => typeof v === "string" && v.length <= n ? v : "";
+    const cid = str(q.characterId, 64), id = str(q.dreamId, 80), kind = str(q.kind, 24);
+    if (!cid || !id) return c.json({ error: "缺少角色或世界線" }, 400);
+    const data = A.db.getSetting("world.studio", null);
+    const tied = e => e && !e.deleted && e.enabled && (typeof e.dream === "string" && e.dream || typeof e.dreamKind === "string" && e.dreamKind);
+    const mine = (b, e) => (!b.character || b.character === cid) && (!e.character || e.character === cid) && !b.conversation &&
+      (e.dream ? e.dream === id : !!kind && e.dreamKind === kind);
+    const books = (Array.isArray(data?.books) ? data.books : []).filter(b => b?.enabled && Array.isArray(b.entries) && b.entries.some(tied));
+    const own = books.flatMap(b => b.entries.filter(e => tied(e) && mine(b, e)));
+    const out = { bound: own.length, titles: own.slice(0, 12).map(e => String(e.title || "未命名詞條").slice(0, 40)), entries: [], next: {}, revision: data?.revision ?? 0 };
+    if (q.peek === true || !own.length) return c.json(out);
+    const messages = (Array.isArray(q.messages) ? q.messages : []).slice(-40)
+      .map(m => ({ source: m?.r === "u" ? "使用者" : "AI", text: String(m?.t ?? "").slice(0, 4000) }));
+    const state = q.state && typeof q.state === "object" && !Array.isArray(q.state) && JSON.stringify(q.state).length < 40000 ? q.state : {};
+    try {
+      const { evaluate } = await import("./os/world-engine.js");
+      const res = await evaluate({ ...data, books }, { character: cid, dream: { id, kind }, messages }, state);
+      const byId = new Map(own.map(e => [e.id, e]));
+      out.entries = res.active.filter(r => byId.has(r.id)).map(r => ({ id: r.id, title: String(byId.get(r.id).title || ""), content: String(byId.get(r.id).content || "").trim(), cost: r.cost }));
+      out.next = res.next; out.used = res.used; out.budget = res.budget;
+      return c.json(out);
+    } catch (err) {
+      return c.json({ ...out, error: String(err?.message || "世界書檢索失敗") }, 500);
+    }
   }),
   i.put("/api/world-studio", async c => {
     const data = await c.req.json();

@@ -468,6 +468,7 @@
   // ============================================================
   // 主畫面：「TA 的近況」「TA 的心情」小組件的真資料（Home.dc.html 的 lifeRow／mood 呼叫 inst.wosLife）
   //   近況：GET /api/characters/:id/schedule?peek=1 —— 只看今天已經排好的行程；還沒排就回空的，不替 TA 排、不呼叫 AI、不寫資料庫
+  //         ＋同一個回應的 sim（生活模擬的「此刻」，只讀），畫面寫「行程：…・此刻：…（模擬）」
   //   心情：GET /api/characters/:id/state —— 角色設定「不顯示心情」時後端不給表情，這裡就只說「已設定不顯示心情」
   //   每位角色快取 10 分鐘（失敗 1 分鐘後再試）；主畫面看不到時不發請求；桌面上沒有這兩種小組件時不發請求
   // ============================================================
@@ -492,7 +493,9 @@
         .map(r=>({time:r.time,activity:String(r.activity).slice(0,40),place:String(r.place || '').slice(0,24),busy:!!r.busy}));
       if (!rows.length) return {st:v.unreadable?.today ? 'bad' : 'none'};
       // 沒有 source＝AI 排的；local／fallback＝依職業與作息的規則排的
-      return {st:'ok',rows,clock:mins(v.clock),ai:!v.sources?.today};
+      // sim：生活模擬的「此刻」（後端 ywNowSim，只讀；太久沒算就沒有）→ 近況寫「行程：…・此刻：…（模擬）」（L3，跟記憶館、美術館同一種寫法）
+      const sim=v.sim && typeof v.sim.label==='string' && v.sim.label ? {label:v.sim.label.slice(0,24)} : null;
+      return {st:'ok',rows,clock:mins(v.clock),ai:!v.sources?.today,sim};
     }
     function fetchOne(kind,id,key) {
       const turn=era, ctrl=new AbortController();

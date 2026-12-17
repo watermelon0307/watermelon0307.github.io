@@ -38,7 +38,80 @@ const templates = [
   ]]
 ]
 let data,chars=[],conversations=[],b,e,folder='',q='',tab=0,pane='list',view='edit',test='今天想去新霓市的星港看演唱會。',speaker='',serial=0
-let simulation={},future=null,round=1,latestHits=null,selectedCase=null
+let simulation={},future=null,round=1,latestHits=null,selectedCase=null,simDream=''
+// 夢境的世界線（2026-12-17）：詞條可以綁到某一條夢（dream＝夢的 id）或某一種世界（dreamKind＝夢的 world.tpl）。
+// 夢的存檔在這台裝置（外殼的 YWDream，localStorage），詞條在資料庫：這裡只讀夢的清單，夢刪掉了照實寫「這條線已刪除」，詞條和綁定都留著。
+const NOKIND=['custom','ai']
+function dreamStore(){try{const Y=window.top?.YWDream;return Y&&typeof Y.load==='function'?Y:null}catch{return null}}
+function dreamLines(){
+  const Y=dreamStore()
+  if(!Y)return null
+  const pick=(d,arc)=>({id:String(d.id),cid:String(d.cid),cname:String(d.cname||''),name:String(d.world?.name||'平行世界').slice(0,24),tpl:String(d.world?.tpl||''),arc})
+  try{
+    const live=Y.load().dreams.map(d=>pick(d,false))
+    let arc=[]
+    try{arc=Y.loadArchive().dreams.map(d=>pick(d,true))}catch{}
+    return live.concat(arc)
+  }catch{return null}
+}
+const kindName=k=>{try{return window.top?.YWDream?.KINDS?.[k]||k}catch{return k}}
+const kinds=()=>{try{const K=window.top?.YWDream?.KINDS||{};return Object.keys(K).filter(k=>!NOKIND.includes(k)).map(k=>[k,K[k]])}catch{return []}}
+const charName=id=>chars.find(c=>c.id===id)?.name||''
+// 這個詞條綁的是哪一條／哪一種：{text, state:'line'|'arc'|'kind'|'gone'|'unknown'}；沒綁＝null
+function dreamBind(x,lines=dreamLines()){
+  if(typeof x.dream==='string'&&x.dream){
+    const nm=x.dreamName?'「'+x.dreamName+'」':'一條世界線'
+    if(!lines)return {text:'夢境'+nm+'（讀不到夢境的存檔）',state:'unknown'}
+    const l=lines.find(y=>y.id===x.dream)
+    if(!l)return {text:'這條線已刪除・原本是'+nm,state:'gone'}
+    return {text:'夢境「'+l.name+'」'+(l.arc?'（已封存）':''),state:l.arc?'arc':'line'}
+  }
+  if(typeof x.dreamKind==='string'&&x.dreamKind)return {text:'每一條「'+kindName(x.dreamKind)+'」夢境',state:'kind'}
+  return null
+}
+function dreamField(){
+  const lines=dreamLines(),who=e.character||b.character||''
+  const mine=lines?lines.filter(l=>!who||l.cid===who):[]
+  const cur=typeof e.dream==='string'&&e.dream?'id:'+e.dream:typeof e.dreamKind==='string'&&e.dreamKind?'kind:'+e.dreamKind:''
+  const bind=dreamBind(e,lines)
+  const groups=new Map()
+  for(const l of mine){
+    const k=l.cid
+    if(!groups.has(k))groups.set(k,[])
+    groups.get(k).push(l)
+  }
+  let html=opt('','不綁（照舊用在聊天、群聊；夢境不帶）',cur)
+  if(cur.startsWith('id:')&&bind&&bind.state!=='line'&&bind.state!=='arc')html+=opt(cur,bind.text+' · 保留綁定，不會套用到任何夢',cur)
+  for(const [cid,list] of groups)html+=`<optgroup label="${esc((charName(cid)||list[0].cname||'角色')+' 的世界線')}">${list.map(l=>opt('id:'+l.id,l.name+(kindName(l.tpl)&&l.tpl?'（'+kindName(l.tpl)+'）':'')+(l.arc?' · 已封存':''),cur)).join('')}</optgroup>`
+  const ks=kinds()
+  if(ks.length)html+=`<optgroup label="這一種世界的每一條夢">${ks.map(([k,n])=>opt('kind:'+k,'每一條「'+n+'」夢境',cur)).join('')}</optgroup>`
+  if(cur.startsWith('kind:')&&!ks.some(([k])=>'kind:'+k===cur))html+=opt(cur,'「'+kindName(e.dreamKind)+'」夢境',cur)
+  const note=!lines?'<p class="fine" role="status">讀不到夢境的存檔：請從餘溫主畫面打開世界書，才列得出你的世界線。</p>'
+    :bind?.state==='gone'?'<p class="fine" role="status">這條線已刪除（或不在這台裝置上）。詞條和綁定都還在，只是不會套用到任何夢；可以改綁別條或選「不綁」。</p>'
+    :!mine.length?'<p class="fine">'+(who?esc(charName(who)||'這位角色')+'還沒有夢境的世界線。':'還沒有夢境的世界線。')+'可以先綁「這一種世界」，之後開的那種夢都會帶。</p>':''
+  return `<label>只用在夢境的世界線<select id="dreambind" style="min-height:44px">${html}</select></label>${note}<p class="fine">綁了之後，這個詞條只在那條世界線（或那一種世界的每一條夢）裡、符合觸發條件時帶給 TA；主線聊天、群聊和別條世界線都不會帶。不綁＝照舊只用在聊天和群聊，夢境不帶。分支是另一條線，不會跟著帶。</p>`
+}
+function setDreamBind(value){
+  for(const k of ['dream','dreamKind','dreamName','dreamCid'])delete e[k]
+  if(value.startsWith('id:')){
+    const id=value.slice(3),l=(dreamLines()||[]).find(y=>y.id===id)
+    e.dream=id
+    if(l){e.dreamName=l.name;e.dreamCid=l.cid}
+  }else if(value.startsWith('kind:'))e.dreamKind=value.slice(5)
+}
+function dreamSimField(){
+  const lines=dreamLines()
+  if(!lines)return ''
+  const who=speaker||b.character||''
+  const mine=lines.filter(l=>!l.arc&&(!who||l.cid===who))
+  return `<label>模擬夢境的世界線<select id="dreamsim" style="min-height:44px">${opt('','不是夢境（主線聊天）',simDream)}${mine.map(l=>opt('id:'+l.id+'|'+l.tpl,(charName(l.cid)||l.cname)+' · '+l.name,simDream)).join('')}${kinds().map(([k,n])=>opt('kind:'+k,'任一條「'+n+'」夢境',simDream)).join('')}</select></label>`
+}
+function simCtx(v=simDream){
+  if(!v||typeof v!=='string')return null
+  if(v.startsWith('kind:'))return {id:'',kind:v.slice(5)}
+  const [id,tpl]=v.slice(3).split('|')
+  return {id,kind:tpl||''}
+}
 function resetSimulation(){simulation={};future=null;round=1;selectedCase=null;latestHits=null}
 const status=(text,bad=false)=>{$('#status').textContent=text;$('#status').classList.toggle('fail',bad)}
 let dirty=false,pending,timer
@@ -91,21 +164,23 @@ function library(){
   <p class="fine">新建與匯入的書預設停用。請先檢查內容、設定角色，再到世界設定啟用。未綁定的書會套用到所有角色。</p></div>`
 }
 function list(){
+  const lines=b.entries.some(x=>x.dream)?dreamLines():null
   return b.entries.map((x,i)=>{
     if(!match(x.title,x.content,x.tags,x.keys)||(folder==='回收站'?!x.deleted:x.deleted||folder&&folder!==x.category))return ''
-    return btn('edit',`<b style="--tint:${colors[categories.indexOf(x.category)%5]}">${esc(x.title)}</b><small>${!x.enabled?'停用':x.constant?'常駐':x.regex?'正則':'動態'} · ${tokens(x.content)} T</small>`,'item '+(x===e?'selected':''),i)
+    const bind=dreamBind(x,lines)
+    return btn('edit',`<b style="--tint:${colors[categories.indexOf(x.category)%5]}">${esc(x.title)}</b><small>${!x.enabled?'停用':x.constant?'常駐':x.regex?'正則':'動態'} · ${tokens(x.content)} T${bind?' · '+esc(bind.text):''}</small>`,'item '+(x===e?'selected':''),i)
   }).join('')||'<p class="fine">這裡還沒有詞條。</p>'
 }
 function editor(){
   if(view==='settings')return `<small>WORLD OVERVIEW</small><h2>世界設定</h2>${field('title','書名','text',b)}${field('type','分類',types,b)}${field('description','簡介（不注入）','text',b)}${field('character','綁定角色','char',b)}${field('conversation','限定對話或分支','conversation',b)}${field('enabled','啟用這本書','check',b)}<p class="fine">角色和對話限制同時生效。兩者留空時，所有對話都能使用本書。遞迴觸發只在本書內進行。</p><h3>目前情境</h3><p class="fine">以下狀態只影響本書的檢索，不會修改遊戲存檔。</p>${city.has('place')?btn('scene','帶入新霓市當前場景'):''}<div class="fields">${field('line','世界線','text',b)}${field('chapter','章節',9999,b)}${field('weather','天氣','text',b)}${field('time','遊戲時間','time',b)}${field('place','所在地','text',b)}</div>${field('budget','所有工作室世界書共用預算 · T',[1024,2048,4096,8192],data)}${btn('drop','刪除整本書')}`
-  if(tab===4)return `<small>TRIGGER PLAYGROUND</small><h2>觸發測試</h2><label>模擬發言角色<select id="speaker">${opt('','未指定',speaker)}${chars.map(c=>opt(c.id,c.name,speaker)).join('')}</select></label><label>測試對話（每行一則，角色訊息以 AI: 開頭）<textarea id="sample">${esc(test)}</textarea></label>${field('budget','工作室共用預算 · T',[1024,2048,4096,8192],data)}<div class="bar">${btn('advance','模擬下一輪')}${btn('reset','重置輪數')}</div><div id="results" aria-live="polite"></div><h3>回歸案例</h3><div class="bar">${btn('save-case','儲存本輪案例')}${(data.testCases||[]).some(c=>c.book===b.id)?btn('batch-cases','測試本書所有案例'):''}${(data.testCases||[]).filter(c=>c.book===b.id).map(c=>btn('run-case',esc(c.name),'',esc(c.id))).join('')}${selectedCase?btn('delete-case','刪除所選案例'):''}</div><div id="batch-results" aria-live="polite"></div>`
+  if(tab===4)return `<small>TRIGGER PLAYGROUND</small><h2>觸發測試</h2><label>模擬發言角色<select id="speaker">${opt('','未指定',speaker)}${chars.map(c=>opt(c.id,c.name,speaker)).join('')}</select></label>${dreamSimField()}<label>測試對話（每行一則，角色訊息以 AI: 開頭）<textarea id="sample">${esc(test)}</textarea></label>${field('budget','工作室共用預算 · T',[1024,2048,4096,8192],data)}<div class="bar">${btn('advance','模擬下一輪')}${btn('reset','重置輪數')}</div><div id="results" aria-live="polite"></div><h3>回歸案例</h3><div class="bar">${btn('save-case','儲存本輪案例')}${(data.testCases||[]).some(c=>c.book===b.id)?btn('batch-cases','測試本書所有案例'):''}${(data.testCases||[]).filter(c=>c.book===b.id).map(c=>btn('run-case',esc(c.name),'',esc(c.id))).join('')}${selectedCase?btn('delete-case','刪除所選案例'):''}</div><div id="batch-results" aria-live="polite"></div>`
   if(!e)return '<p>選擇或新增詞條開始編輯。</p>'
   if(e.deleted)return esc(e.title)+'　'+btn('restore','復原詞條')
   const fields=[
     field('title','詞條名稱')+field('category','分類',categories)+field('keys',e.regex?'正則表達式':'主要觸發詞（逗號分隔）')+field('content','注入內容','area')+field('constant','常駐載入','check')+field('tags','標籤')+field('note','管理備註（不注入）'),
     field('keys','主要觸發詞或單一正則')+field('regex','使用正則表達式','check')+field('sensitive','區分大小寫','check')+field('whole','英文與數字須完整匹配（含全形）','check')+field('semantic','本機語義觸發','check')+field('threshold','相似度門檻 %（35–100）',100)+'<p class="fine">只比對主要觸發詞的近義概念。開啟完整匹配後，Ann 不會命中 Anna。正則、完整匹配和區分大小寫會停用語義觸發。預設門檻為 65%。</p>'+field('secondary','次級詞')+field('logic','次級邏輯',['AND ANY','AND ALL','NOT ANY','NOT ALL'])+field('exclude','排除詞')+field('source','掃描來源',['全部','使用者','AI'])+field('scan','最近訊息數',40)+field('prob','觸發機率 %',100),
     `<label>插入位置<select data-field="position">${positions.map((x,i)=>opt(i,x,e.position)).join('')}</select></label>`+field('depth','指定深度（往前幾則）',40)+field('priority','優先級',999)+field('order','同位置排序',999)+field('limit','詞條上限 · T',8192)+'<p class="fine">按優先級分配預算，超限整條略過。只作為對話背景資料。</p>',
-    field('character','限定角色','char')+field('line','限定世界線')+field('chapter','最低章節',9999)+field('weather','限定天氣')+field('after','時間不早於','time')+field('place','限定所在地')+field('conditional','符合狀態即可觸發（免主詞）','check')+field('sticky','持續輪數（含首輪）',100)+field('cooldown','冷卻輪數',100)+field('group','互斥組')+field('recursive','內容可再觸發其他詞條','check')+field('noIncoming','拒絕遞迴觸發','check')+`<small>ID · ${esc(e.id)}</small>`
+    field('character','限定角色','char')+field('line','限定世界線')+dreamField()+field('chapter','最低章節',9999)+field('weather','限定天氣')+field('after','時間不早於','time')+field('place','限定所在地')+field('conditional','符合狀態即可觸發（免主詞）','check')+field('sticky','持續輪數（含首輪）',100)+field('cooldown','冷卻輪數',100)+field('group','互斥組')+field('recursive','內容可再觸發其他詞條','check')+field('noIncoming','拒絕遞迴觸發','check')+`<small>ID · ${esc(e.id)}</small>`
   ]
   return `<div class="bar"><small>ENTRY EDITOR ${e.imported?'· 匯入資料，命中時暫停模型工具':''}</small>${field('enabled','啟用詞條','check')}</div>${fields[tab]}<div class="bar">${btn('save','儲存','primary')}${btn('trash','移至回收站')}<small id="count">${tokens(e.content)} T 預估</small></div>`
 }
@@ -124,8 +199,9 @@ function render(){
 function sampleMessages(sample){
   return sample.split('\n').map(text=>({text:text.replace(/^AI[:：]/,''),source:/^AI[:：]/.test(text)?'AI':'使用者'}))
 }
-function evaluateSample(messages,character,state,seed){
-  return evaluate({budget:data.budget,books:[{...b,enabled:true}]},{character,conversation:b.conversation,messages,debug:true},state,seed)
+function evaluateSample(messages,character,state,seed,dream=simCtx()){
+  // 模擬夢境：跟夢境真的問的一樣，沒有對話範圍（限定了對話的書在夢裡不帶）
+  return evaluate({budget:data.budget,books:[{...b,enabled:true}]},dream?{character,dream,messages,debug:true}:{character,conversation:b.conversation,messages,debug:true},state,seed)
 }
 function compareHits(expected,actual){
   if(expected.length===actual.length && expected.every((id,i)=>actual[i]===id))return '命中結果相符'
@@ -148,7 +224,7 @@ async function runCases(button){
       panel.appendChild(row)
       row.textContent=item.name+' · 測試中'
       try{
-        const result=await evaluateSample(sampleMessages(item.test),item.speaker,item.state,item.round)
+        const result=await evaluateSample(sampleMessages(item.test),item.speaker,item.state,item.round,simCtx(item.dream))
         const hits=result.active.map(r=>r.id)
         row.textContent=item.name+' · '+compareHits(item.hits,hits)
       }catch(err){row.textContent=item.name+' · '+err.message}
@@ -204,6 +280,7 @@ function draft(src,name){
     const item=entry(String(r.title||r.comment||r.name||r.content.slice(0,16)),String(r.keys||r.key||r.keywords||''),r.content)
     if(native){
       for(const key of ['secondary','exclude','logic','source','group','note','tags','character','line','weather','after','place'])item[key]=String(r[key]??'')
+      for(const key of ['dream','dreamKind','dreamName','dreamCid'])if(typeof r[key]==='string'&&r[key])item[key]=r[key].slice(0,80)
       for(const key of ['chapter','priority','order','position','depth','limit','scan','prob','sticky','cooldown','threshold'])if(Number.isFinite(r[key]))item[key]=r[key]
       for(const key of ['conditional','sensitive','whole','recursive','noIncoming','deleted','regex','semantic'])item[key]=r[key]===true
       if(categories.includes(r.category))item.category=r.category
@@ -244,6 +321,7 @@ main.onclick=async ev=>{
         const name=prompt('案例名稱')?.trim()
         if(!name)return
         selectedCase={id:uid(),book:b.id,name,test,speaker,round,state:simulation,hits:latestHits}
+        if(simDream)selectedCase.dream=simDream
         ;(data.testCases??=[]).push(selectedCase)
         change()
         break
@@ -253,7 +331,7 @@ main.onclick=async ev=>{
         const saved=(data.testCases||[]).find(c=>c.id===i&&c.book===b.id)
         if(!saved)return
         selectedCase=saved
-        test=saved.test;speaker=saved.speaker;round=saved.round;simulation=saved.state
+        test=saved.test;speaker=saved.speaker;round=saved.round;simulation=saved.state;simDream=saved.dream||''
         break
       }
       case 'delete-case':
@@ -309,6 +387,15 @@ main.oninput=ev=>{
   if(el.id==='query'){q=el.value;if(b)$('#items').innerHTML=list();else $('.cards').innerHTML=cards();return}
   if(el.id==='sample'){test=el.value;selectedCase=null}
   if(el.id==='speaker'){speaker=el.value;resetSimulation()}
+  if(el.id==='dreamsim'){simDream=el.value;resetSimulation()}
+  if(el.id==='dreambind'&&e){
+    resetSimulation()
+    setDreamBind(el.value)
+    if($('#items'))$('#items').innerHTML=list()
+    change()
+    render()
+    return
+  }
   if(k){
     resetSimulation()
     const obj=owner==='book'?b:owner==='data'?data:e

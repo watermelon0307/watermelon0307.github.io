@@ -8,8 +8,10 @@
      GET  /api/characters/:id/phone/album    相冊：生圖服務畫的照片、TA 在聊天傳的照片、最近 30 天手機裡 AI 寫的文字照片（分頁）
      GET  /api/characters/:id/phone/music    音樂：今天的歌單、最近常聽、分享過、一起聽過
      GET  /api/characters/:id/phone/calendar?month=YYYY-MM(&together=YYYY-MM-DD)
-                                             行事曆：這個月真的約好、真的發生的事（約會、TA 答應的提醒、你的計畫、生日、紀念日、
-                                             情侶空間的日子、認識第 N 天、一起聽、日記沒鎖時 TA 寫日記的日子）＋已經生成過的行程。
+                                             行事曆：這個月真的約好、真的發生的事（約會、TA 答應的提醒、TA 幫你記的待辦、你的計畫、
+                                             生日、紀念日、情侶空間的日子、認識第 N 天、一起聽、日記沒鎖時 TA 寫日記的日子）＋已經生成過的行程。
+                                             跟 TA 有關的讀共用的行事曆（/api/life/calendar 的 char=TA）；你自己記的待辦要你開著
+                                             「讓 TA 知道你的行程」才列（share.todos）。closed.schedule＝TA 的行程還看不到（寫「TA 沒有公開」）。
                                              唯讀；不替還沒到的日子先編行程。together＝你在「綁定」選的在一起那天（只存在這台裝置）
      GET  /api/characters/:id/phone/feed?src=moments|angel(&before=&beforeId=)
                                              動態：TA 在朋友圈（照封鎖規則）和 ANGEL.NET 發的公開貼文；看不到時給原因（不是錯誤）。
@@ -197,7 +199,8 @@
 
   // ---------- 來源標示、沒有接上 AI ----------
   // AI 寫的標「AI 生成」；照你們真的聊過、真的發生的紀錄整理的標「依資料整理」（跟 ANGEL.NET 同一套字，yw-angel.js genLabel）
-  function chip(k) { return k === 'ai' ? '<i class="tp-chip ai">AI 生成</i>' : '<i class="tp-chip sys">依資料整理</i>'; }
+  // 角色設定裡寫的（TA 的生日、你們的紀念日）標「作者設定」
+  function chip(k) { return k === 'ai' ? '<i class="tp-chip ai">AI 生成</i>' : k === 'author' ? '<i class="tp-chip au">作者設定</i>' : '<i class="tp-chip sys">依資料整理</i>'; }
   function srcLine(k, t) { return '<p class="tp-src">' + chip(k) + '<span>' + esc(t) + '</span></p>'; }
   // 這一塊沒有 TA 的內容：沒接上 AI 時寫的範本不當成 TA 的，照實說原因，給「重試」「去設定 AI」兩個真的按鈕
   function noAI(what, block, why, date) {
@@ -504,9 +507,10 @@
   }
 
   // ---------- 行事曆：一個月裡真的約好、真的發生的事（唯讀） ----------
-  // 每一筆都標來源（依資料整理／AI 生成）。約會、提醒、一起聽點了回到聊天；TA 寫日記的日子點了翻開那一頁日記；
-  // 你的計畫、生日、紀念日只是列出來（不是按鈕）。TA 的行程只看已經生成過的那幾天：還沒到的日子不先編。
-  var WDS = '日一二三四五六', CK = { date: 'date', remind: 'remind', plan: 'plan', listen: 'listen', diary: 'diary' };   // 其他（生日、紀念日、情侶空間、第 N 天）都算「日子」
+  // 每一筆都標來源（依資料整理／AI 生成／作者設定）。約會、提醒、一起聽點了回到聊天；TA 寫日記的日子點了翻開那一頁日記；
+  // 待辦、你的計畫、生日、紀念日只是列出來（不是按鈕）。TA 的行程只看已經生成過的那幾天：還沒到的日子不先編。
+  // 看不到的照實說：TA 的行程、日記還看不到時寫「TA 沒有公開」；你關掉「讓 TA 知道你的行程」時，你自己記的待辦不列，底下說明並給「打開設定」。
+  var WDS = '日一二三四五六', CK = { date: 'date', remind: 'remind', todo: 'todo', plan: 'plan', listen: 'listen', diary: 'diary' };   // 其他（生日、紀念日、情侶空間、第 N 天）都算「日子」
   function ymdNow() { var n = new Date(); return n.getFullYear() + '-' + p2(n.getMonth() + 1) + '-' + p2(n.getDate()); }
   function wdOf(d) { return new Date(d + 'T12:00:00').getDay(); }
   function wkStart(d) { return dayShift(d, -wdOf(d)); }
@@ -517,7 +521,7 @@
   function together() { var v = ''; try { v = localStorage.getItem('warmth.together.' + cid) || ''; } catch (e) { v = ''; } return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }
   function openCalendar() {
     var t = /^\d{4}-\d{2}-\d{2}$/.test(String(P && P.date)) ? P.date : ymdNow();
-    CAL = { m: {}, busy: {}, err: {}, view: 'week', sel: t, mon: t.slice(0, 7), today: t, conv: null, diary: null, gate: null };
+    CAL = { m: {}, busy: {}, err: {}, view: 'week', sel: t, mon: t.slice(0, 7), today: t, conv: null, diary: null, gate: null, share: null, closed: {}, more: false };
     calNeed();
   }
   function calKeys() {
@@ -542,6 +546,7 @@
         c.m[k] = { items: Array.isArray(r.items) ? r.items : [], days: r.days || {} };
         if (/^\d{4}-\d{2}-\d{2}$/.test(String(r.today))) c.today = r.today;
         c.conv = r.conversationId || c.conv; c.diary = r.diary || c.diary;
+        c.share = r.share || c.share; c.closed = r.closed || {}; c.more = c.more || !!r.truncated;
         paint();
       }, function (e) { if (CAL !== c) return; delete c.busy[k]; c.err[k] = (e && e.message) || '讀不到行事曆'; paint(); });
     });
@@ -608,15 +613,16 @@
   function calRow(it) {
     var k = kcls(it.kind), conv = it.ref && it.ref.conv, tap = '', st = '';
     if (it.kind === 'remind' && it.state === 'failed') st = '<i class="tag no">沒有送出</i>';
-    else if (it.kind === 'plan' && it.state === 'done') st = '<i class="tag ok">完成了</i>';
+    else if ((it.kind === 'plan' || it.kind === 'todo') && it.state === 'done') st = '<i class="tag ok">完成了</i>';
     if ((it.kind === 'date' || it.kind === 'remind' || it.kind === 'listen') && conv) tap = 'data-a="tochat" data-c="' + esc(conv) + '"';
     else if (it.kind === 'diary' && it.ref && it.ref.date) tap = 'data-a="cdiary" data-d="' + esc(it.ref.date) + '"';
     var inner = '<span class="t">' + esc(it.time || '整天') + '</span><span class="w"><b>' + esc(it.title) + '</b>' + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') +
-      '<span class="cs">' + chip(it.src === 'ai' ? 'ai' : 'sys') + st + (tap ? '<i class="to">' + (it.kind === 'diary' ? '翻開日記' : '回到聊天') + '</i>' : '') + '</span></span>';
+      '<span class="cs">' + chip(it.gen || it.src) + st + (tap ? '<i class="to">' + (it.kind === 'diary' ? '翻開日記' : '回到聊天') + '</i>' : '') + '</span></span>';
     return '<li class="k-' + k + '">' + (tap ? '<button type="button" ' + tap + '>' + inner + svg('back', 'go') + '</button>' : '<div class="row">' + inner + '</div>') + '</li>';
   }
   function calSched(d, s) {
     var h = '<h3 class="tp-sech">' + esc(name()) + ' 這天的行程</h3>';
+    if (CAL.closed && CAL.closed.schedule) return h + '<p class="tp-cnote tp-cpriv"><b>TA 沒有公開</b>' + esc(CAL.closed.schedule) + '</p>';
     if (s && s.sched === 'ai' && s.rows && s.rows.length) return h + srcLine('ai', '依 TA 的作息和個性排的') + '<ol class="tp-tl tp-csch">' + s.rows.map(function (x) {
       return '<li><span class="t">' + esc(x.time) + '</span><div><b>' + esc(x.activity) + (x.place ? '<em>＠' + esc(x.place) + '</em>' : '') + '</b></div></li>';
     }).join('') + '</ol>';
@@ -625,10 +631,15 @@
     return h + '<p class="tp-cnote">這天沒有留下 TA 的行程。</p>';
   }
   function calFoot() {
-    var dy = CAL.diary, n = [];
-    if (dy && !dy.shown) n.push(dy.why === 'privacy' ? esc(name()) + ' 的日記上鎖了，所以這裡不列 TA 寫日記的日子。' : '日記還沒解鎖' + (dy.hint ? '（' + esc(dy.hint) + '）' : '') + '；解鎖之後，這裡也會列出 TA 寫日記的日子。');
-    n.push('這裡只整理真的紀錄：你們約好和去過的地方、TA 答應的提醒、你的計畫、生日和紀念日、一起聽的歌、TA 寫的日記。');
-    return '<div class="tp-cfoot">' + n.map(function (t) { return '<p>' + t + '</p>'; }).join('') + '</div>';
+    var dy = CAL.diary, sh = CAL.share, n = [], box = '';
+    // 你關掉了「讓 TA 知道你的行程」：TA 的手機上不會有你自己記的待辦（TA 幫你記的照列）。照實說，給真的按鈕去設定
+    if (sh && sh.todos === false) box = '<div class="tp-cshare" role="note"><p><b>你自己記的待辦不在這裡</b>你在設定裡關掉了「讓 TA 知道你的行程」，所以 TA 的行事曆只有 TA 幫你記的待辦。</p>' +
+      '<button type="button" class="tp-pbtn" data-a="cshare">打開設定</button></div>';
+    if (dy && !dy.shown) n.push(dy.why === 'privacy' ? '<b>TA 沒有公開日記</b>：' + esc(name()) + ' 的日記上鎖了，所以這裡不列 TA 寫日記的日子。' : '日記還沒解鎖' + (dy.hint ? '（' + esc(dy.hint) + '）' : '') + '；解鎖之後，這裡也會列出 TA 寫日記的日子。');
+    if (CAL.more) n.push('這段時間的事太多，只列出前面的一部分。');
+    n.push('這裡只整理真的紀錄：你們約好和去過的地方、TA 答應的提醒、待辦、你的計畫、生日和紀念日、一起聽的歌、TA 寫的日記。' +
+      (sh && sh.todos !== false ? '你自己記的待辦也在，因為你開著「讓 TA 知道你的行程」。' : ''));
+    return box + '<div class="tp-cfoot">' + n.map(function (t) { return '<p>' + t + '</p>'; }).join('') + '</div>';
   }
   function calMove(n) {
     if (!CAL || !n) return;
@@ -842,7 +853,7 @@
     var notes = [];
     if (P.privacy.enabled) notes.push(esc(name()) + ' 把手機設成要先問過才能看。');
     if (locked && growOn()) notes.push('有些 App 要你們更親近才打得開（點一下看還差什麼）。在聊天室的資料卡關掉「養成模式」，這些 App 就不用等關係解鎖；不過 TA 設了「要先問過」的話，還是要先問 TA。');
-    notes.push('這是 ' + esc(name()) + ' 在餘溫裡的手機，不是任何人真實的手機：標「AI 生成」的是 AI 依 TA 的設定和今天的行程寫的；標「依資料整理」的是你們真的聊過、真的發生的紀錄。');
+    notes.push('這是 ' + esc(name()) + ' 在餘溫裡的手機，不是任何人真實的手機：標「AI 生成」的是 AI 依 TA 的設定和今天的行程寫的；標「依資料整理」的是你們真的聊過、真的發生的紀錄' + (app === 'calendar' ? '；標「作者設定」的是角色設定裡寫的（像 TA 的生日）' : '') + '。');
     return '<div class="tp-below">' + out + notes.map(function (t) { return '<p>' + t + '</p>'; }).join('') + '</div>';
   }
 
@@ -972,6 +983,7 @@
     else if (a === 'cday') calPick(b.getAttribute('data-d') || '');
     else if (a === 'creload') { if (CAL) { CAL.err = {}; calNeed(); paint(); } }
     else if (a === 'cdiary') calDiary(b.getAttribute('data-d') || '');
+    else if (a === 'cshare') goPage('Settings.dc.html', '到「設定 → 待辦與行事曆」打開「讓 TA 知道你的行程」');
     else if (a === 'ftab') { if (FD) { FD.tab = b.getAttribute('data-t') === 'angel' ? 'angel' : 'moments'; if (!FD.d[FD.tab]) feedLoad(FD.tab, false); paint(); } }
     else if (a === 'fmore') { if (FD) feedLoad(FD.tab, true); }
     else if (a === 'freload') { if (FD) { feedLoad(FD.tab, false); paint(); } }

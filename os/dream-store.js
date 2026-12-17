@@ -8,7 +8,10 @@
  *               msgs:[{ id, r:'u'|'a', t, at, demo（示範模式的內建句）, alt（上一個版本）, alts:[其他版本，新→舊] }],
  *               from:{ id, n }（從哪個夢的第幾句分出來的分支）, seen（上次換到這條世界線的時間；只給清單標「上次在這裡」，不算活動）,
  *               woke:{ at, title, text, ta, keep, demo }（醒來後的小記；keep＝讓 TA 隱約記得）,
- *               wakes:[{ at, title, text, ta, demo, n, back }]（「回到夢裡」之前的小記：n＝寫的時候有幾句，back＝什麼時候回到夢裡） }],
+ *               wakes:[{ at, title, text, ta, demo, n, back }]（「回到夢裡」之前的小記：n＝寫的時候有幾句，back＝什麼時候回到夢裡）,
+ *               saga:{ text, upto, at, by:'ai'|'user' }（這條世界線到第 upto 句為止的經歷，SAGA_MAX 字內）, rel:{ text, upto, at, by }（你們在這條線的關係，REL_MAX 字內）,
+ *               mhist:[{ saga, rel, at }]（換掉之前的經歷與關係，新→舊，最多 MEMO_HIST 份）,
+ *               persona:{ ver, verName, mix, mixName, at }（這條線的 TA 用哪個性格版本／人格調配：'chat'＝跟著聊天、'none'＝不用人格調配、其他＝那個版本或槽的 id） }],
  *     other:[讀不懂的舊項目，原樣留著],
  *     mem:{ 角色id:[{ id, at, name, me, ta, gist, turns }] }（TA 隱約記得的夢，最多 3 個、14 天內） }
  * 封存：localStorage「warmth.dream.archive.v1」＝{ v:1, dreams:[同上，多一個 arc＝封存的時間] }（同一個身分、也跟雲端存檔走）
@@ -18,6 +21,8 @@
  * save() 一律回結果物件 { ok, over:'dreams'|'lines'|null, count, long:{id,n}|null, quota, error, db }，
  *   ok=false 時 error＝quota（空間滿了）／write（不讓寫）／read（讀不到原本的存檔，為了不蓋掉它所以沒寫）／newer（新版 App 寫的存檔）。
  * 世界線：每個夢就是那位角色的一條世界線。lines(cid)／cast() 只讀整理（給夢境清單、聊天資料卡、生命檔案），mark(id) 只寫 seen。
+ * 每條世界線自己的經歷、關係、人格（2026-12-17）：只存在這條線（這個夢）上，不寫進主線的記憶、關係，也不會出現在別條線；
+ *   沒有這些欄位的舊夢照舊（不帶經歷、不帶人格調配）。setMemo／undoMemo／setPersona 寫，memoOf 只讀。
  * 這支檔案在外殼（index.html，給聊天的 Vi.actionNote 用）和 os/Dream.html 都會載入。 */
 (function (root) {
   'use strict';
@@ -64,8 +69,10 @@
     if (p.v && typeof p.v === 'object' && typeof p.v.v === 'number' && p.v.v > 1) return 'newer';
     return '';
   }
-  function save(db) {
+  // 新建、另存分支、切換世界線時，把選取記錄和夢境放在同一次寫入。
+  function save(db, selected) {
     db = clean(db);
+    if (selected && db.dreams.indexOf(selected) >= 0) markSeen(db, selected);
     db.dreams.sort(function (a, b) { return (b.upd || b.at) - (a.upd || a.at); });
     var o = overOf(db), g = guard(KEY);
     if (g) return { ok: false, over: o.over, count: o.count, long: o.long, quota: g === 'quota', error: g, db: db };
@@ -152,7 +159,8 @@
     var w = d.world || {}, last = d.msgs[d.msgs.length - 1];
     return { id: d.id, cid: d.cid, cname: String(d.cname || ''), name: clip(w.name || '平行世界', 24), tpl: String(w.tpl || ''), kind: KINDS[w.tpl] || '', n: d.msgs.length,
       at: +d.at || 0, upd: act(d), seen: +d.seen || 0, from: d.from && d.from.id ? { id: d.from.id, n: +d.from.n || 0 } : null, depth: depth || 0,
-      woke: !!d.woke, demo: !!d.demo, wall: d.wall || '', hue: d.hue || '', last: last ? clip(last.t, 60) : '' };
+      woke: !!d.woke, demo: !!d.demo, wall: d.wall || '', hue: d.hue || '', last: last ? clip(last.t, 60) : '',
+      rel: d.rel && d.rel.text ? clip(d.rel.text, 40) : '', saga: d.saga && d.saga.text ? +d.saga.upto || 0 : 0 };
   }
   // 一位角色的世界線：依最近的活動排；分支接在原本那條下面（原本那條刪掉或封存了，就自己算一條）
   // 回傳 { cid, count, lines:[{ id, name, tpl, kind, n, upd, seen, from, depth, … }], cur（上次在哪一條）, archived（封存了幾條） }
@@ -185,7 +193,93 @@
   function mark(id) {
     var db = load(), d = db.dreams.filter(function (x) { return x.id === id; })[0];
     if (!d) return { ok: false, quota: false, error: 'gone' };
-    d.seen = Date.now();
+    return save(db, d);
+  }
+  function markSeen(db, d) {
+    // seen 只用來決定「上次在哪裡」。同一毫秒內換線或裝置時鐘往回走時，
+    // 新選擇仍要排在同一角色的舊活動之後，不能由分支／清單順序決定。
+    var stamp = Date.now();
+    db.dreams.forEach(function (other) {
+      if (other.cid !== d.cid || other === d) return;
+      var last = Math.max(act(other), +other.seen || 0);
+      if (Number.isSafeInteger(last) && last >= stamp && last < Number.MAX_SAFE_INTEGER) stamp = last + 1;
+    });
+    d.seen = stamp;
+  }
+
+  // ---------- 每條世界線自己的經歷、關係、人格 ----------
+  // 這些只寫在這條線（這個夢）上：主線的記憶、主線的關係、別條世界線都看不到。
+  // 上限照實擋：太長就不存（回 error:'long'），不默默截掉；換掉的舊版本留在 mhist（最多 MEMO_HIST 份，畫面會先說最舊的那份會被拿掉）。
+  var SAGA_MAX = 600, REL_MAX = 120, MEMO_HIST = 3;
+  function memoPart(x, max) {
+    if (!x || typeof x !== 'object' || typeof x.text !== 'string' || !x.text.trim()) return null;
+    return { text: x.text.slice(0, max * 2), upto: Math.max(0, +x.upto || 0), at: +x.at || 0, by: x.by === 'user' ? 'user' : 'ai' };
+  }
+  // 只讀：{ saga, rel, hist, persona }（舊夢沒有這些＝null／空陣列／跟以前一樣：性格跟著聊天、不帶人格調配）
+  function memoOf(d) {
+    d = d || {};
+    var h = Array.isArray(d.mhist) ? d.mhist.filter(function (x) { return x && (memoPart(x.saga, SAGA_MAX) || memoPart(x.rel, REL_MAX)); }) : [];
+    var p = d.persona && typeof d.persona === 'object' ? d.persona : null;
+    return { saga: memoPart(d.saga, SAGA_MAX), rel: memoPart(d.rel, REL_MAX), hist: h,
+      persona: { ver: p && typeof p.ver === 'string' && p.ver ? p.ver : 'chat', verName: p ? String(p.verName || '') : '', mix: p && typeof p.mix === 'string' && p.mix ? p.mix : 'none', mixName: p ? String(p.mixName || '') : '', set: !!p } };
+  }
+  function findIn(db, id) { return db.dreams.filter(function (x) { return x.id === id; })[0] || null; }
+  function sameMemo(a, b) { return (a ? a.text : '') === (b ? b.text : ''); }
+  // patch：{ saga?:{ text, upto, by }|null, rel?:{ text, upto, by }|null }（null＝清掉；沒給的欄位不動）
+  // 回 save() 的結果，加上 dropped（因為超過 MEMO_HIST 份而拿掉的舊版本數）；太長回 { ok:false, error:'long', field, max, n }
+  function setMemo(id, patch) {
+    patch = patch || {};
+    var lim = { saga: SAGA_MAX, rel: REL_MAX }, keys = ['saga', 'rel'].filter(function (k) { return k in patch; });
+    for (var i = 0; i < keys.length; i++) {
+      var v = patch[keys[i]];
+      if (v && String(v.text || '').length > lim[keys[i]]) return { ok: false, quota: false, error: 'long', field: keys[i], max: lim[keys[i]], n: String(v.text).length };
+    }
+    var db = load(), d = findIn(db, id);
+    if (!d) return { ok: false, quota: false, error: health || 'gone' };
+    var now = Date.now(), old = { saga: memoPart(d.saga, SAGA_MAX), rel: memoPart(d.rel, REL_MAX) }, changed = false, moved = false;
+    keys.forEach(function (k) {
+      var v = patch[k], nv = v && String(v.text || '').trim() ? { text: String(v.text).trim(), upto: Math.max(0, Math.min(d.msgs.length, +v.upto || 0)), at: now, by: v.by === 'user' ? 'user' : 'ai' } : null;
+      if (sameMemo(old[k], nv)) {   // 字一樣：只更新整理到第幾句（不多存一份一樣的舊版本）
+        if (nv && old[k] && old[k].upto !== nv.upto) { d[k].upto = nv.upto; d[k].at = now; changed = true; }
+        return;
+      }
+      changed = true; if (old[k]) moved = true;
+      if (nv) d[k] = nv; else delete d[k];
+    });
+    if (!changed) return { ok: true, over: null, quota: false, error: '', dropped: 0, same: true };
+    var dropped = 0;
+    if (moved) {
+      var h = (Array.isArray(d.mhist) ? d.mhist : []).slice();
+      h.unshift({ saga: old.saga, rel: old.rel, at: now });
+      dropped = Math.max(0, h.length - MEMO_HIST);
+      d.mhist = h.slice(0, MEMO_HIST);
+    }
+    d.upd = now;
+    var r = save(db); r.dropped = r.ok ? dropped : 0;
+    return r;
+  }
+  // 換回第 k 份舊版本：現在這份放回舊版本裡（不丟）
+  function undoMemo(id, k) {
+    var db = load(), d = findIn(db, id);
+    if (!d) return { ok: false, quota: false, error: health || 'gone' };
+    var h = Array.isArray(d.mhist) ? d.mhist.slice() : [], pick = h[k];
+    if (!pick) return { ok: false, quota: false, error: 'gone' };
+    h.splice(k, 1);
+    var cur = { saga: memoPart(d.saga, SAGA_MAX), rel: memoPart(d.rel, REL_MAX) };
+    if (cur.saga || cur.rel) h.unshift({ saga: cur.saga, rel: cur.rel, at: Date.now() });
+    if (pick.saga) d.saga = pick.saga; else delete d.saga;
+    if (pick.rel) d.rel = pick.rel; else delete d.rel;
+    if (h.length) d.mhist = h; else delete d.mhist;
+    d.upd = Date.now();
+    return save(db);
+  }
+  // 這條線的 TA 用哪個人格：p＝{ ver, verName, mix, mixName }（ver：'chat' 或性格版本 id；mix：'chat'／'none' 或人格調配槽 id）
+  function setPersona(id, p) {
+    var db = load(), d = findIn(db, id);
+    if (!d) return { ok: false, quota: false, error: health || 'gone' };
+    var s = function (v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n); };
+    d.persona = { ver: s(p && p.ver, 40) || 'chat', verName: s(p && p.verName, 24), mix: s(p && p.mix, 40) || 'none', mixName: s(p && p.mixName, 24), at: Date.now() };
+    d.upd = Date.now();
     return save(db);
   }
 
@@ -262,5 +356,6 @@
   root.YWDream = { v: 1, KEY: KEY, AKEY: AKEY, BKEY: BKEY, MAXD: MAXD, MAXM: MAXM, load: load, save: save, status: status, health: function () { return health; }, newId: newId, clip: clip,
     loadArchive: loadArchive, archive: archive, oldest: oldest, restore: restore, dropArchived: dropArchived, exportData: exportData,
     fit: fit, ask: ask, remember: remember, forget: forget, remembered: remembered, note: note,
-    KINDS: KINDS, lines: lines, cast: cast, mark: mark };
+    KINDS: KINDS, lines: lines, cast: cast, mark: mark,
+    SAGA_MAX: SAGA_MAX, REL_MAX: REL_MAX, MEMO_HIST: MEMO_HIST, memoOf: memoOf, setMemo: setMemo, undoMemo: undoMemo, setPersona: setPersona };
 })(window);

@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","Dream","Eats","EternalNight","Favorites","Feedback","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","IconStudio","Identity","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Monitor","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Store","TaPhone","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Voice","Wander","Watch","Weather","Werewolf","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","Dream","Eats","EternalNight","Favorites","Feedback","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","IconStudio","Identity","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Monitor","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Store","TaPhone","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Voice","Wander","Watch","Weather","Werewolf","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -58,6 +58,7 @@
   NAMES.Identity = "身分中心";   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
   NAMES.Creator = "創作者收益";   // 創作者收益（os/Creator.html）：創作者商城的分潤明細、結算、提現；規則見 os/market-settle.js
   NAMES.Help = "使用指南與幫助";   // 使用指南與幫助（os/Help.html）：新手教學（yw-tutorial.js）的章節、清單、搜尋、小幫手、獎勵紀錄
+  NAMES.Workspace = "工作空間";   // 個人工作空間（os/Workspace.html）：今天、待辦、TA 的提醒、日記、心情、釘選、檔案索引、布局，都讀既有資料
   NAMES.Guide = "新手引導";   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
   NAMES.Beta = "內測說明";   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
   NAMES.World = "世界頻道";   // 世界頻道（os/World.html）：角色們聊天、組隊探索、交朋友；後端 /api/social/*
@@ -2207,6 +2208,32 @@
     const skipped = phoneSkipped.splice(0);
     return { ok: true, text: skipped.length ? "已打開「" + name + "」；" + skipped.join("、") + " 這次沒放進背景（手機一次能保留的 App 有限），需要時從主畫面打開" : "已打開「" + name + "」，其他 App 在多工切換器裡" };
   }
+  // 工作空間（os/Workspace.html）的「布局」：同一份工作區清單（loadDesktops），寬螢幕照布局對話框（◫）的規則打開，手機走 openDesktopPhone。
+  // 只讀、只打開，不新增也不改範本；回傳的文字照實寫為什麼沒打開。
+  function workspaceList() {
+    const wide = layer.clientWidth >= 640;
+    if (!wide) return phoneDesktops().map((d) => ({ ...d, wide: false, missing: [] }));
+    loadDesktops(desktopOwner());
+    return [...desktops].map(([name, state]) => {
+      const missing = state.items.filter((i) => !i.win && !desktopApps.has(i.page)).map((i) => nameOf(i.page));
+      return { name, saved: !!state.persistent, apps: state.items.map((i) => nameOf(i.page || i.win?.page)), ready: !missing.length, missing, wide: true,
+        mode: state.mode || "", tall: ["grid", "rows"].includes(state.mode) };
+    });
+  }
+  async function openWorkspace(name) {
+    name = String(name || "");
+    if (!visible || busy) return { ok: false, text: "外殼正在忙，請稍後再試一次" };
+    if (layer.clientWidth < 640) return openDesktopPhone(name);
+    const owner = desktopOwner();
+    loadDesktops(owner);
+    const state = desktops.get(name);
+    if (!state || state.owner !== owner) return { ok: false, text: "找不到這個工作區，可能已經被移除" };
+    const missing = state.items.filter((i) => !i.win && !desktopApps.has(i.page)).map((i) => nameOf(i.page));
+    if (missing.length) return { ok: false, text: "請先打開 " + missing.join("、") + "，再套用這個工作區" };
+    if (["grid", "rows"].includes(state.mode) && layer.clientHeight < 680) return { ok: false, text: "視窗高度不足，這個工作區要上下排列，請把視窗拉高再試" };
+    const ok = await restoreDesktop(state);
+    return ok ? { ok: true, text: "已打開「" + name + "」" } : { ok: false, text: "工作區沒有完整打開，請確認目前開啟的 App 後再試一次" };
+  }
   // 工作區在手機上：只打開主視窗，其他 App 盡量放進背景保留（不擠掉你原本留著的 App），從多工切換器回去
   async function restorePhone(state) {
     const pageOf = (i) => i.page || i.win?.page;
@@ -3892,6 +3919,10 @@
     home,
     /** 手機寬度（<640）打開多工切換器（和長按 Home 條相同）；寬螢幕回傳 false */
     switcher: () => openSwitcher("api"),
+    /** 工作區清單（和布局對話框、手機多工切換器同一份）：[{ name, saved, apps, ready, missing, wide }] */
+    workspaces: () => { try { return workspaceList(); } catch { return []; } },
+    /** 打開一個工作區（寬螢幕照布局排好，手機只開主視窗、其他放背景）：Promise<{ ok, text }> */
+    openWorkspace: (name) => openWorkspace(name).catch(() => ({ ok: false, text: "工作區沒有打開，請再試一次" })),
     openApp,
     show,
     hide,

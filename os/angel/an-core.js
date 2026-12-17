@@ -235,15 +235,24 @@
   // ---------- 頁面骨架 AN.page：封面、頭像、名字、簡介、數字、動作（追蹤／加入／發文）、分頁的內容 ----------
   // 「我的空間」先用；角色個人頁、社團之後改用同一個（N3）。回傳 HTML，放進 AN.panel 回傳的元素即可。
   // o = { key, who: 帳號（頭像、封面的顏色）, title, badge, sub: [字], bio, chips: [字], stats: [[數字, 名稱, 屬性]],
-  //       actions: 按鈕 HTML（每一顆都要真的能用）, note: 說明, tabs: [{ id, label, count, html }], tab: 先開哪一個 }
+  //       actions: 按鈕 HTML（每一顆都要真的能用）, note: 說明, after: 說明下面、分頁上面的 HTML, tabs: [{ id, label, count, html }], tab: 先開哪一個,
+  //       cover: { kind: 'auto'|'color'|'image', a, b: 純色的深淺兩色, url: 上傳的照片 /uploads/… }, accent: 主題色（#rrggbb） }
   // 每個分頁是一個 <section role="tabpanel">：貼文分頁裡放 AN.listHTML(...) + AN.pageBtn(...)，「載入更早的」照 N2 的游標接在同一個 section 後面。
-  // 封面只是用帳號的顏色畫的底色（沒有圖片資料，不假裝是誰上傳的封面）。
-  var pageSeq = 0;
+  // 封面預設是用帳號的顏色畫的底色；「我的空間」可以換成純色或你自己上傳的照片（AN.coverHTML，編輯抽屜的預覽也用它）。
+  var pageSeq = 0, HEX = /^#[0-9a-f]{6}$/i, UP = /^\/uploads\/(?!\.)[\w.-]{1,180}$/;
+  AN.coverHTML = function (who, c, cls) {
+    c = c || {};
+    var k = ' class="an-cover' + (cls ? ' ' + cls : '');
+    if (c.kind === 'image' && UP.test(c.url || '')) return '<div' + k + ' img" aria-hidden="true"><img alt="" decoding="async" src="' + AN.esc(c.url) + '"></div>';
+    if (c.kind === 'color' && HEX.test(c.a || '') && HEX.test(c.b || '')) return '<div' + k + ' solid" style="--cv-a:' + c.a + ';--cv-b:' + c.b + '" aria-hidden="true"></div>';
+    return '<div' + k + '" style="--h:' + hue(who && who.id) + '" aria-hidden="true"></div>';
+  };
   AN.page = function (o) {
     var n = ++pageSeq, who = o.who || {}, tabs = (o.tabs || []).filter(function (t) { return t && t.id; });
     var cur = tabs.some(function (t) { return t.id === o.tab; }) ? o.tab : tabs.length ? tabs[0].id : '';
-    var h = '<div class="an-page" data-key="' + AN.esc(o.key || '') + '">' +
-      '<div class="an-cover" style="--h:' + hue(who.id) + '" aria-hidden="true"></div>' +
+    var acc = HEX.test(o.accent || '') ? o.accent : '';
+    var h = '<div class="an-page' + (acc ? ' has-acc' : '') + '" data-key="' + AN.esc(o.key || '') + '"' + (acc ? ' style="--pa:' + acc + '"' : '') + '>' +
+      AN.coverHTML(who, o.cover) +
       '<div class="an-page-h">' + AN.av(who, 84) + (o.actions ? '<div class="an-btns an-page-acts">' + o.actions + '</div>' : '') + '</div>' +
       '<div class="an-page-t"><h3>' + AN.esc(o.title || who.name || '') + (o.badge || '') + '</h3>' +
       (o.sub && o.sub.length ? '<div class="an-sub">' + o.sub.map(AN.esc).join('<span aria-hidden="true">·</span>') + '</div>' : '') + '</div>';
@@ -251,6 +260,7 @@
     if (o.chips && o.chips.length) h += '<div class="an-chips">' + o.chips.map(function (x) { return '<span class="an-chip">' + AN.esc(x) + '</span>'; }).join('') + '</div>';
     if (o.stats && o.stats.length) h += '<div class="an-stats">' + o.stats.map(function (x) { return '<div><b' + (x[2] ? ' ' + x[2] : '') + '>' + AN.esc(x[0]) + '</b><small>' + AN.esc(x[1]) + '</small></div>'; }).join('') + '</div>';
     if (o.note) h += '<p class="an-hint">' + o.note + '</p>';
+    if (o.after) h += o.after;
     if (tabs.length) {
       h += '<div class="an-ptabs" role="tablist" aria-label="' + AN.esc(o.title || '頁面') + ' 的內容">' + tabs.map(function (t) {
         var on = t.id === cur;

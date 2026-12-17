@@ -24,7 +24,9 @@
  *   an_accounts 帳號｜an_ties 關係（a 怎麼看 b：熟悉 fam、信任 trust、合作 coop、分歧 friction，0～1）｜an_posts 貼文
  *   （kind：post 動態、quote 引用、story 限時動態、news 城市新聞）｜an_reacts 讚與收藏｜an_comments 留言｜an_events 公共事件
  *   an_communities／an_members 主題社群｜an_blocks 封鎖與靜音｜an_log 活動紀錄｜an_notes 通知
- * 遷移：SCHEMA 版本記在設定 an:schema；回滾：rollback(db) 只刪 an_* 資料表與 an:* 設定，其他資料都不碰。
+ *   an_rooms／an_room_msgs 房間（直播、電台、深夜故事、讀書會、聊天室共用；生命週期在 yw-angel-room.js）
+ * 遷移：具名步驟，各記在設定 an:mig:<name>（見「遷移與回滾」）；an:schema 照舊寫 1。回滾：rollbackStep(db, name) 只刪那一步的表，
+ *   rollback(db) 只刪 an_* 資料表與 an:* 設定，其他資料都不碰。
  *
  * D（由 index.app.js 準備）
  *   db：all／get／run／raw.exec／getSetting／setSetting｜now()：毫秒｜id(prefix)｜cast()：[{id,name,avatar,mine,kind,tag,job,persona,cp,family,sleep,likes}]
@@ -37,9 +39,11 @@
 
   var SCHEMA = 1;
   var BILL_K = 'angel';   // 計費類別：每個 ANGEL 的模型呼叫都帶這個 ywK（index.app.js 轉成 warmth.k，官方歸「其他背景工作」）
-  var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema', prune: 'an:prune' };   // an:prune：清理舊貼文看到哪裡
+  var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema', prune: 'an:prune', space: 'an:space' };   // an:prune：清理舊貼文看到哪裡｜an:space：我的空間（簡介、帳號名稱、興趣、封面、主題色）
   var ME = 'me', NEWS = 'news';
-  var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes'];
+  // 前 11 張是 base 步驟建的；後面是其他檔登記的步驟建的（an_rooms、an_room_msgs：yw-angel-room.js 的 rooms 步驟）。
+  // 全部列在這裡：rollback 一定清得掉、exportAll 一定帶得到（還沒建的表略過）。
+  var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes', 'an_rooms', 'an_room_msgs'];
   var DDL = [
     'CREATE TABLE IF NOT EXISTS an_accounts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, tag TEXT NOT NULL DEFAULT \'\', name TEXT NOT NULL, handle TEXT NOT NULL, avatar TEXT, bio TEXT NOT NULL DEFAULT \'\', interests TEXT NOT NULL DEFAULT \'[]\', style TEXT NOT NULL DEFAULT \'\', habit TEXT NOT NULL DEFAULT \'{}\', ai INTEGER NOT NULL DEFAULT 1, mine INTEGER NOT NULL DEFAULT 0, family INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);',
     'CREATE TABLE IF NOT EXISTS an_ties (a TEXT NOT NULL, b TEXT NOT NULL, follow INTEGER NOT NULL DEFAULT 0, fam REAL NOT NULL DEFAULT 0, trust REAL NOT NULL DEFAULT 0, coop REAL NOT NULL DEFAULT 0, friction REAL NOT NULL DEFAULT 0, src TEXT NOT NULL DEFAULT \'\', note TEXT NOT NULL DEFAULT \'\', updated_at INTEGER NOT NULL, PRIMARY KEY (a, b));',
@@ -123,21 +127,79 @@
     try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
   }
 
-  // ---------- 遷移與回滾 ----------
-  var ready = typeof WeakSet === 'function' ? new WeakSet() : null;
+  // ---------- 遷移與回滾：具名步驟（an:mig:<name>） ----------
+  // 以前只有一個 SCHEMA 數字：兩個功能都升到 2 的話，後到的那個看到版本已是 2 就不建自己的表；回滾刪掉 an:% 設定卻可能留下表。
+  // 現在每個需要資料表的功能登記一個具名步驟 { name, tables, up(db, h), down?(db, h) }：
+  //   - migrate(db)：依登記順序，設定裡還沒有 an:mig:<name>（或它的表不見了）的步驟才跑 up，跑完記下 { at, tables }；
+  //     up 只能 CREATE TABLE/INDEX IF NOT EXISTS 和 h.addColumn（先看 PRAGMA table_info 再 ALTER），不改舊資料、可以重跑。
+  //   - rollbackStep(db, name)：只 DROP 這一步建的表（或它自己的 down），再刪 an:mig:<name>；其他步驟和資料不碰。
+  //   - rollback(db)：整個 ANGEL.NET 回滾，倒著呼叫每一步的回滾，再 DROP 殘留的 TABLES、刪掉所有 an:* 設定（和以前一樣）。
+  // 第一步 base 就是原本的 11 張表；舊的 SCHEMA 1 資料庫第一次跑新程式時只補記 an:mig:base（CREATE IF NOT EXISTS 不動資料）。
+  // 別的檔（例如 yw-angel-room.js）在載入時用 YWAngel.addStep 登記自己的步驟；它們的表也要列進上面的 TABLES，
+  // 這樣就算那個檔沒載入，rollback 一樣清得掉、exportAll 也會帶（表不存在就略過）。an:schema 照舊寫 1，給舊程式看。
+  var MIG = 'an:mig:';
+  var STEPS = [{ name: 'base', tables: TABLES.slice(0, 11), up: function (db) { db.raw.exec(DDL); } }];
+  var ready = typeof WeakMap === 'function' ? new WeakMap() : null;   // db → 這個資料庫已經對過幾個步驟（登記了新步驟就再對一次）
+  var IDENT = /^[a-z_][a-z0-9_]{0,63}$/;
+  function hasTable(db, t) { return !!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", t); }
+  function columns(db, t) {
+    if (!IDENT.test(t)) throw new Error('資料表名稱不對：' + t);
+    return db.all('PRAGMA table_info(' + t + ')').map(function (r) { return r.name; });
+  }
+  function addColumn(db, t, col, decl) {   // 先看 PRAGMA table_info：已經有這一欄就不 ALTER（可以重跑）
+    if (!IDENT.test(t) || !IDENT.test(col)) throw new Error('欄位名稱不對：' + t + '.' + col);
+    if (columns(db, t).indexOf(col) >= 0) return false;
+    db.raw.exec('ALTER TABLE ' + t + ' ADD COLUMN ' + col + ' ' + decl);
+    return true;
+  }
+  var HELP = { hasTable: hasTable, columns: columns, addColumn: addColumn };
+  function stepOf(name) { for (var i = 0; i < STEPS.length; i++) if (STEPS[i].name === name) return STEPS[i]; return null; }
+  function addStep(step) {
+    if (!step || !/^[a-z][a-z0-9_-]{0,31}$/.test(step.name || '') || typeof step.up !== 'function') throw new Error('ANGEL 遷移步驟格式不對');
+    var tables = (step.tables || []).slice();
+    tables.forEach(function (t) { if (!/^an_[a-z0-9_]+$/.test(t)) throw new Error('ANGEL 的資料表要用 an_ 開頭：' + t); });
+    var old = stepOf(step.name);
+    if (old) { if (old.up !== step.up && old.src !== step.src) throw new Error('ANGEL 遷移步驟重複登記：' + step.name); return old; }   // 同一個檔重載：當作同一步
+    var s = { name: step.name, tables: tables, up: step.up, down: typeof step.down === 'function' ? step.down : null, src: step.src || '' };
+    STEPS.push(s);
+    return s;
+  }
   function migrate(db) {
-    if (ready && ready.has(db)) return db;
-    db.raw.exec(DDL);
-    var v = +db.getSetting(K.schema, 0) || 0;
-    if (v < SCHEMA) db.setSetting(K.schema, SCHEMA);   // 之後的版本在這裡一步一步往上加欄位（ALTER TABLE ADD COLUMN），不改舊資料
-    if (ready) ready.add(db);
+    if (ready && ready.get(db) === STEPS.length) return db;
+    STEPS.forEach(function (s) {
+      var rec = db.getSetting(MIG + s.name, null);
+      if (rec && s.tables.every(function (t) { return hasTable(db, t); })) return;
+      s.up(db, HELP);   // 記過但表不見了（例如被手動刪掉）：補建，紀錄不改寫
+      if (!rec) db.setSetting(MIG + s.name, { at: Date.now(), tables: s.tables });
+    });
+    if ((+db.getSetting(K.schema, 0) || 0) < SCHEMA) db.setSetting(K.schema, SCHEMA);   // 舊程式只看這個數字
+    if (ready) ready.set(db, STEPS.length);
     return db;
   }
-  function rollback(db) {
+  function dropStep(db, s) {
+    if (s.down) s.down(db, HELP);
+    s.tables.slice().reverse().forEach(function (t) { db.raw.exec('DROP TABLE IF EXISTS ' + t); });
+    db.run('DELETE FROM settings WHERE key = ?', MIG + s.name);
+  }
+  function rollbackStep(db, name) {   // 只回滾一步：只刪這一步建的表和它的 an:mig:<name>
+    var s = stepOf(name);
+    if (!s) return { error: '沒有這個遷移步驟：' + name, status: 404 };
+    dropStep(db, s);
+    if (ready) ready.delete(db);
+    return { step: s.name, dropped: s.tables.slice() };
+  }
+  function migrations(db) {   // 每一步現在的狀態（給測試和除錯看）
+    return STEPS.map(function (s) {
+      var rec = db.getSetting(MIG + s.name, null);
+      return { name: s.name, tables: s.tables.slice(), done: !!rec, at: rec && rec.at || null, present: s.tables.filter(function (t) { return hasTable(db, t); }) };
+    });
+  }
+  function rollback(db) {   // 整個 ANGEL.NET：倒著回滾每一步，再清掉殘留的表（沒載入的功能的表也在 TABLES 裡）和所有 an:* 設定
+    STEPS.slice().reverse().forEach(function (s) { dropStep(db, s); });
     TABLES.forEach(function (t) { db.raw.exec('DROP TABLE IF EXISTS ' + t); });
     db.run("DELETE FROM settings WHERE key LIKE 'an:%'");
     if (ready) ready.delete(db);
-    return { dropped: TABLES.slice() };
+    return { dropped: TABLES.slice(), steps: STEPS.map(function (s) { return s.name; }).reverse() };
   }
 
   // ---------- 設定與狀態 ----------
@@ -266,6 +328,9 @@
       var interests = topicsOf(text);
       (a.likes || []).slice(0, 4).forEach(function (l) { var c = clip(l, 8); if (c && interests.indexOf(c) < 0) interests.push(c); });
       var bio = clip([a.job, a.persona].filter(Boolean).join('｜'), 80);
+      // 你自己：簡介、興趣、帳號名稱只來自「我的空間」（an:space）。以前這裡每次都把 me 的簡介覆蓋成空字串。
+      var sp = a.id === ME ? space(db) : null;
+      if (sp) { bio = sp.bio; interests = sp.interests.slice(); }
       var style = a.cp && a.cp.length ? '口頭禪：' + a.cp.slice(0, 2).join('、') : '';
       var habit = J(cur && cur.habit, {});
       habit.perDay = a.kind === 'me' ? 0 : a.mine ? 2 : 1;
@@ -275,9 +340,10 @@
           a.kind, a.tag || '', a.name, a.avatar || null, bio, JSON.stringify(interests), style, JSON.stringify(habit), a.kind === 'me' ? 0 : 1, a.mine ? 1 : 0, a.family ? 1 : 0, now, a.id);
       } else {
         db.run('INSERT INTO an_accounts(id, kind, tag, name, handle, avatar, bio, interests, style, habit, ai, mine, family, active, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
-          a.id, a.kind, a.tag || '', a.name, handleOf(a.id), a.avatar || null, bio, JSON.stringify(interests), style, JSON.stringify(habit), a.kind === 'me' ? 0 : 1, a.mine ? 1 : 0, a.family ? 1 : 0, now, now);
+          a.id, a.kind, a.tag || '', a.name, sp && sp.handle || handleOf(a.id), a.avatar || null, bio, JSON.stringify(interests), style, JSON.stringify(habit), a.kind === 'me' ? 0 : 1, a.mine ? 1 : 0, a.family ? 1 : 0, now, now);
         if (a.kind !== 'me' && a.kind !== 'news') log(D, a.id, 'join', null, '加入 ANGEL.NET');
       }
+      if (sp && cur) db.run('UPDATE an_accounts SET handle = ? WHERE id = ?', sp.handle || handleOf(ME), ME);
     };
     up({ id: ME, kind: 'me', tag: '你', name: me.name || '我', avatar: me.avatar || null });
     up({ id: NEWS, kind: 'news', tag: '系統帳號', name: '新霓市城市新聞', job: '把世界頻道、活動和大家的動態整理成新聞', persona: '只報導真的發生過的事' });
@@ -297,7 +363,7 @@
   function view(a, extra) {
     if (!a) return { id: '', name: '已停用的帳號', handle: '', ai: true, tag: '', gone: true };
     var v = { id: a.id, name: a.name, handle: '@' + a.handle, avatar: a.avatar || null, tag: a.tag, kind: a.kind, ai: !!a.ai, mine: !!a.mine, sys: a.kind === 'news', gone: !a.active };
-    if (extra) { v.bio = a.bio; v.interests = J(a.interests, []).map(topicName); v.style = a.style; }
+    if (extra) { v.bio = a.bio; v.interests = a.id === ME ? J(a.interests, []) : J(a.interests, []).map(topicName); v.style = a.style; }   // 你的興趣是你自己寫的字，不換成主題名
     return v;
   }
 
@@ -446,6 +512,7 @@
       vis: p.vis, community: p.community || null, event: p.event || null, expires: p.expires_at ? Number(p.expires_at) : null,
       likes: c.like || 0, favs: c.fav || 0, comments: c.comments || 0, liked: !!c.my_like, faved: !!c.my_fav, mine: p.author === ME
     };
+    if (v.mine) v.pinned = (related && related.pins ? related.pins : pinSet(db)).has(p.id);   // 貼文的「⋯」用：置頂到我的空間／取消置頂
     if (p.ref && p.kind === 'quote') {
       var q = related ? related.quotes.get(p.ref) : db.get('SELECT * FROM an_posts WHERE id = ?', p.ref);
       v.quote = q && q.kind !== 'story' && canSee(q, related ? related.blocks : blocks(db),db,now,related?.friends) && restrict(p.vis,q.vis) === p.vis ? { id: q.id, vis:q.vis, text: clip(q.text, 120), author: view(acc.get(q.author)), genLabel: genLabel(q.gen), at: Number(q.created_at) } : { gone: true };
@@ -503,6 +570,7 @@
       groups:keyed(db,'an_communities',rows.map(p => p.community)),
       blocks:blocks(db)
     };
+    if (rows.some(p => p.author === ME)) related.pins = pinSet(db);   // 只有你的貼文才看置頂（讀一次設定）
     var authors = rows.map(p => p.author);
     related.quotes.forEach(p => authors.push(p.author));
     const friendIds = Array.from(new Set(Array.from(related.quotes.values()).filter(q=>q.vis==='friends' && q.author!==ME).map(q=>q.author)));
@@ -565,6 +633,265 @@
     v.feed = f.posts; v.more = f.more; v.moreId = f.moreId;
     return v;
   }
+  // ---------- 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，不加資料表） ----------
+  // 讀取時補預設值（space），存檔時驗證（setSpace），同一個交易裡寫回 an_accounts 的 me 那一列（簡介、帳號名稱、興趣），
+  // 所以個人頁、貼文的 @帳號 馬上跟著換；sync() 之後只從這裡讀，不會再把簡介清空。
+  // 舊版 ANGEL.NET（設定 angel:me，D.legacy()）有帳號名稱或簡介、而這裡還沒寫過時，畫面給「從舊版 ANGEL.NET 帶入」：
+  // 只有你按了（importLegacy）才寫入，任何讀取、整理都不會自動帶、也不會蓋掉你已經寫的。
+  // 簡介只給你看：promptFor 不收你的帳號，ctxFor 不讀 an_accounts，模型永遠拿不到。
+  var SPACE_LIM = { bio: 80, handle: [3, 16], interests: 6, interest: 10 };   // 和舊版 angel.json 的 limits 一樣
+  // 封面純色和主題色：沿用舊版 ANGEL.NET 的四組配色（angel.json 的 paletteNames），[深, 淺]
+  var PALETTES = [
+    { id: 'blue', name: '幻光藍', colors: ['#7ab8cd', '#d7f2fa'] },
+    { id: 'pink', name: '甜心粉', colors: ['#db91b7', '#f7dbea'] },
+    { id: 'mint', name: '薄荷綠', colors: ['#638f78', '#d7ebdf'] },
+    { id: 'violet', name: '電子紫', colors: ['#a9a1e1', '#dce0fa'] }
+  ];
+  var HANDLE = /^[a-z0-9_.]{3,16}$/, UPLOAD = /^\/uploads\/(?!\.)[\w.-]{1,180}$/;
+  // 置頂（N5）：最多 PIN_MAX 則你自己的動態或引用（id 照存，刪掉的在畫面上拿掉並說明，不默默清）。
+  // 區塊：BLOCKS 這幾個可以排序、開關（存成 [{id, on}]），讀取時補上沒寫過的（預設開著，排在最後）。
+  var PIN_MAX = 3, PIN_ID = /^[A-Za-z0-9_.:-]{1,80}$/, BLOCKS = ['favs', 'comms', 'events', 'recent'];
+  function pinsOf(v) {
+    var out = [];
+    (Array.isArray(v) ? v : []).forEach(function (x) { if (typeof x === 'string' && PIN_ID.test(x) && out.indexOf(x) < 0) out.push(x); });
+    return out.slice(0, PIN_MAX);
+  }
+  function pinSet(db) { var s = spaceRaw(db); return new Set(s ? pinsOf(s.pins) : []); }
+  function blocksOf(v) {
+    var out = [], seen = {};
+    (Array.isArray(v) ? v : []).forEach(function (b) {
+      if (b && typeof b === 'object' && BLOCKS.indexOf(b.id) >= 0 && !seen[b.id]) { seen[b.id] = 1; out.push({ id: b.id, on: b.on !== false }); }
+    });
+    BLOCKS.forEach(function (id) { if (!seen[id]) out.push({ id: id, on: true }); });
+    return out;
+  }
+  // 這則貼文能不能置頂：只收你自己、還在的動態或引用（限時動態、新聞、別人的都不行）
+  function pinProblem(row) {
+    if (!row || row.deleted) return { error: '找不到這則貼文，可能已經刪除了', status: 404, field: 'pins' };
+    if (row.author !== ME) return { error: '只能置頂你自己的貼文', status: 403, field: 'pins' };
+    if (row.kind !== 'post' && row.kind !== 'quote') return { error: '只能置頂動態和引用，限時動態不行', status: 400, field: 'pins' };
+    return null;
+  }
+  function palIdx(i) { return typeof i === 'number' && i % 1 === 0 && i >= 0 && i < PALETTES.length; }
+  function oneLine(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function len(s) { return Array.from(s).length; }
+  function handleOk(h) { return HANDLE.test(h) && /[a-z0-9]/.test(h); }
+  function splitTags(v) {
+    var a = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,，、;；\s]+/) : [];
+    var out = [];
+    a.forEach(function (x) { x = oneLine(typeof x === 'string' ? x : ''); if (x && out.indexOf(x) < 0) out.push(x); });
+    return out;
+  }
+  function coverOf(c) {
+    c = c && typeof c === 'object' ? c : {};
+    if (c.kind === 'color' && palIdx(c.i)) return { kind: 'color', i: c.i };
+    if (c.kind === 'image' && typeof c.url === 'string' && UPLOAD.test(c.url)) return { kind: 'image', url: c.url };
+    return { kind: 'auto' };
+  }
+  function spaceRaw(db) { var s = db.getSetting(K.space, null); return s && typeof s === 'object' && !Array.isArray(s) ? s : null; }
+  function space(db) {   // 讀取時補預設值；舊程式沒寫過、或格式壞掉的欄位都回預設
+    var s = spaceRaw(db) || {}, bio = typeof s.bio === 'string' ? oneLine(s.bio) : '';
+    return {
+      v: 1,
+      bio: len(bio) > SPACE_LIM.bio ? Array.from(bio).slice(0, SPACE_LIM.bio).join('') : bio,
+      handle: typeof s.handle === 'string' && handleOk(s.handle) ? s.handle : '',
+      interests: splitTags(s.interests).filter(function (x) { return len(x) <= SPACE_LIM.interest; }).slice(0, SPACE_LIM.interests),
+      cover: coverOf(s.cover),
+      photo: typeof s.photo === 'string' && UPLOAD.test(s.photo) ? s.photo : '',   // 上次用過的照片：換成純色後還能點回來
+      accent: palIdx(s.accent) ? s.accent : -1,
+      legacy: s.legacy === 'done' || s.legacy === 'skip' ? s.legacy : '',
+      pins: pinsOf(s.pins), blocks: blocksOf(s.blocks),
+      rev: Number(s.rev) > 0 ? Math.floor(Number(s.rev)) : 0,
+      at: Number(s.at) || 0
+    };
+  }
+  function handleTaken(db, h) { return !!db.get('SELECT id FROM an_accounts WHERE handle = ? AND id <> ?', h, ME); }
+  function applyMe(db, sp, now) {   // 寫回 an_accounts 的 me（還沒整理過帳號時沒有這一列：下次 sync 會照 an:space 建）
+    db.run('UPDATE an_accounts SET bio = ?, handle = ?, interests = ?, updated_at = ? WHERE id = ?', sp.bio, sp.handle || handleOf(ME), JSON.stringify(sp.interests), now, ME);
+  }
+  function putSpace(D, sp) {
+    var db = D.db, now = D.now();
+    sp.rev = sp.rev + 1; sp.at = now;
+    if (sp.cover.kind === 'image') sp.photo = sp.cover.url;
+    db.setSetting(K.space, { v: 1, bio: sp.bio, handle: sp.handle, interests: sp.interests, cover: sp.cover, photo: sp.photo || '', accent: sp.accent, legacy: sp.legacy, pins: sp.pins || [], blocks: sp.blocks || blocksOf(null), rev: sp.rev, at: sp.at });
+    applyMe(db, sp, now);
+    return sp;
+  }
+  // 舊版 ANGEL.NET 的帳號名稱、簡介（只讀，不改舊版的資料）。沒有可以帶的就回 null。
+  function legacyOf(D) {
+    var o = null;
+    try { o = D.legacy ? D.legacy() : null; } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') return null;
+    var h = typeof o.handle === 'string' ? o.handle.trim().replace(/^@/, '').toLowerCase() : '', bio = typeof o.bio === 'string' ? oneLine(o.bio) : '';
+    if (!handleOk(h)) h = '';
+    if (len(bio) > SPACE_LIM.bio) bio = Array.from(bio).slice(0, SPACE_LIM.bio).join('');
+    return h || bio ? { handle: h, bio: bio } : null;
+  }
+  // 「從舊版帶入」只在這裡還沒寫過簡介和帳號名稱、也沒按過「不用了」時出現
+  function legacyOffer(D, sp) {
+    if (sp.legacy || sp.bio || sp.handle) return null;
+    var l = legacyOf(D);
+    if (!l) return null;
+    return { handle: l.handle, bio: l.bio, handleTaken: !!(l.handle && handleTaken(D.db, l.handle)) };
+  }
+  function spaceView(D) {
+    var db = migrate(D.db), a = account(D, ME);
+    if (!a) return null;
+    var sp = space(db), c = cfg(db), fv = favs(D), pin = pinned(D, sp);
+    return {
+      space: sp, account: a, legacy: legacyOffer(D, sp), palettes: PALETTES, limits: Object.assign({ pins: PIN_MAX }, SPACE_LIM), defaultHandle: handleOf(ME),
+      pinned: pin.posts, pinsGone: pin.gone,
+      // 區塊的內容（一次回齊，手機不用來回）：收藏只有你看得到；最近互動只列 AI 帳號真的按的讚和寫的留言
+      favs: { total: fv.length, items: fv.slice(0, 3), cap: FAV_CAP },
+      comms: communities(D).filter(function (x) { return x.joined; }).map(function (x) { return { id: x.id, name: x.name, topic: x.topic, members: x.members, posts: x.posts, last: x.last }; }),
+      events: myEvents(D),
+      recent: { items: recent(D, RECENT_MAX), max: RECENT_MAX, paused: c.freq === 'off', ai: !!c.ai }
+    };
+  }
+  // 置頂的貼文：照存的順序；已經刪除（或不再是你的動態）的不顯示，只回數量讓畫面說明
+  function pinned(D, sp) {
+    var db = D.db, out = [], gone = 0;
+    if (!sp.pins.length) return { posts: out, gone: 0 };
+    var rows = keyed(db, 'an_posts', sp.pins), acc = accounts(db, true), cnt = counts(db, sp.pins), pins = new Set(sp.pins);
+    sp.pins.forEach(function (id) {
+      var r = rows.get(id);
+      if (pinProblem(r)) { gone++; return; }
+      out.push(postView(db, r, acc, cnt, false, { pins: pins, quotes: keyed(db, 'an_posts', [r.kind === 'quote' && r.ref]), groups: keyed(db, 'an_communities', [r.community]), blocks: blocks(db) }, D.now()));
+    });
+    return { posts: out, gone: gone };
+  }
+  // 我的活動：你發起的（還在的）和你在名單裡的公共事件
+  function myEvents(D) {
+    var db = D.db;
+    return db.all("SELECT * FROM an_events WHERE spread <> 2 AND (src = 'user' OR instr(actors, '\"me\"') > 0) ORDER BY created_at DESC LIMIT 30").map(function (e) {
+      var own = e.src === 'user' && e.ref ? db.get("SELECT id FROM an_posts WHERE id = ? AND author = 'me' AND deleted = 0", e.ref) : null;
+      var np = db.get("SELECT id FROM an_posts WHERE kind = 'news' AND deleted = 0 AND event = ? LIMIT 1", e.id);
+      return { id: e.id, title: e.title, body: clip(e.body, 80), at: Number(e.created_at), src: e.src, srcLabel: e.src === 'user' ? '你發起的活動' : e.src === 'world' ? '世界頻道' : '社群', post: own ? own.id : null, news: np ? np.id : null };
+    });
+  }
+  // 最近互動：AI 帳號對你最近 200 則動態真的按的讚、寫的留言（an_reacts／an_comments），新的在前。
+  // 不是瀏覽紀錄，也不補任何假的；封鎖的帳號不列。沒有紀錄就是空的。
+  var RECENT_MAX = 12, RECENT_POSTS = 200, FAV_CAP = 60;
+  function recent(D, lim) {
+    var db = D.db, b = blocks(db), mine = "SELECT id FROM an_posts INDEXED BY idx_an_posts_author WHERE author = 'me' AND deleted = 0 AND kind IN ('post','quote') ORDER BY created_at DESC LIMIT " + RECENT_POSTS;
+    var likes = db.all("SELECT r.post, r.actor AS who, r.why, r.created_at FROM an_reacts r JOIN an_accounts a ON a.id = r.actor WHERE r.kind = 'like' AND r.actor <> 'me' AND a.ai = 1 AND r.post IN (" + mine + ') ORDER BY r.created_at DESC LIMIT ?', lim * 2);
+    var cms = db.all("SELECT c.id, c.post, c.author AS who, c.text, c.gen, c.created_at FROM an_comments c JOIN an_accounts a ON a.id = c.author WHERE c.deleted = 0 AND c.author <> 'me' AND a.ai = 1 AND c.post IN (" + mine + ') ORDER BY c.created_at DESC LIMIT ?', lim * 2);
+    var rows = likes.map(function (r) { r.kind = 'like'; return r; }).concat(cms.map(function (r) { r.kind = 'comment'; return r; }))
+      .filter(function (r) { return b[r.who] !== 'block'; })
+      .sort(function (x, y) { return Number(y.created_at) - Number(x.created_at); }).slice(0, lim);
+    var acc = keyed(db, 'an_accounts', rows.map(function (r) { return r.who; })), posts = keyed(db, 'an_posts', rows.map(function (r) { return r.post; }));
+    return rows.map(function (r) {
+      var p = posts.get(r.post), o = { kind: r.kind, at: Number(r.created_at), who: view(acc.get(r.who)), post: { id: r.post, text: clip(p ? p.text : '', 40) }, genLabel: genLabel('ai') };
+      if (r.kind === 'like') o.why = r.why || '';
+      else { o.id = r.id; o.text = clip(r.text, 80); o.genLabel = genLabel(r.gen) || genLabel('ai'); }
+      return o;
+    });
+  }
+  var REV_CLASH = '我的空間在別的地方改過了：重新打開再改，免得蓋掉那邊的修改。';
+  function setSpace(D, p) {
+    var db = migrate(D.db), sp = space(db), next = JSON.parse(JSON.stringify(sp)), hurt = '';
+    p = p && typeof p === 'object' ? p : {};
+    if (typeof p.rev !== 'number' || p.rev !== sp.rev) return { error: REV_CLASH, status: 409 };
+    if (p.bio !== undefined) {
+      if (p.bio !== null && typeof p.bio !== 'string') return { error: '簡介要是文字', status: 400 };
+      var bio = oneLine(p.bio), n = len(bio);
+      if (n > SPACE_LIM.bio) return { error: '簡介最多 ' + SPACE_LIM.bio + ' 個字（現在 ' + n + ' 個字）', status: 400 };
+      next.bio = bio;
+      hurt = bio && D.crisis ? D.crisis(bio) || '' : '';
+    }
+    if (p.handle !== undefined) {
+      var h = typeof p.handle === 'string' ? p.handle.trim().replace(/^@/, '').toLowerCase() : '';
+      if (p.handle !== null && typeof p.handle !== 'string') return { error: '帳號名稱要是文字', status: 400 };
+      if (h && !handleOk(h)) return { error: '帳號名稱要 3～16 個字，只能用英文字母、數字、底線（_）和點（.）', status: 400, field: 'handle' };
+      if (h && h !== sp.handle && handleTaken(db, h)) return { error: '@' + h + ' 已經有帳號在用了，換一個', status: 409, field: 'handle' };
+      next.handle = h;
+    }
+    if (p.interests !== undefined) {
+      var tags = splitTags(p.interests), long = tags.filter(function (x) { return len(x) > SPACE_LIM.interest; });
+      if (long.length) return { error: '每個興趣最多 ' + SPACE_LIM.interest + ' 個字：「' + long[0] + '」太長了', status: 400, field: 'interests' };
+      if (tags.length > SPACE_LIM.interests) return { error: '興趣最多 ' + SPACE_LIM.interests + ' 個（現在 ' + tags.length + ' 個）', status: 400, field: 'interests' };
+      next.interests = tags;
+    }
+    if (p.cover !== undefined) {
+      var cv = coverOf(p.cover);
+      if (!p.cover || cv.kind !== p.cover.kind) return { error: '封面只能用預設、四種純色，或你上傳的照片', status: 400, field: 'cover' };
+      next.cover = cv;
+    }
+    if (p.accent !== undefined) {
+      if (p.accent !== -1 && !palIdx(p.accent)) return { error: '主題色只能用跟著主題或四種配色', status: 400, field: 'accent' };
+      next.accent = p.accent;
+    }
+    if (p.legacy !== undefined) {
+      if (p.legacy !== 'skip') return { error: '格式不對', status: 400 };
+      next.legacy = 'skip';
+    }
+    if (p.pins !== undefined) {
+      if (!Array.isArray(p.pins) || p.pins.some(function (x) { return typeof x !== 'string' || !PIN_ID.test(x); })) return { error: '置頂的格式不對', status: 400, field: 'pins' };
+      var ids = p.pins.filter(function (x, i) { return p.pins.indexOf(x) === i; });
+      if (ids.length > PIN_MAX) return { error: '最多置頂 ' + PIN_MAX + ' 則（現在選了 ' + ids.length + ' 則）：先取消一則再置頂', status: 400, field: 'pins' };
+      var got = keyed(db, 'an_posts', ids);
+      for (var k = 0; k < ids.length; k++) { var why = pinProblem(got.get(ids[k])); if (why) return why; }
+      next.pins = ids;
+    }
+    if (p.blocks !== undefined) {
+      var bl = Array.isArray(p.blocks) ? p.blocks : null, seen = {};
+      if (!bl || bl.length !== BLOCKS.length || bl.some(function (b) {
+        var bad = !b || typeof b !== 'object' || BLOCKS.indexOf(b.id) < 0 || seen[b.id] || typeof b.on !== 'boolean';
+        if (!bad) seen[b.id] = 1;
+        return bad;
+      })) return { error: '區塊的格式不對：要列出全部 ' + BLOCKS.length + ' 個區塊，各一次', status: 400, field: 'blocks' };
+      next.blocks = bl.map(function (b) { return { id: b.id, on: b.on }; });
+    }
+    putSpace(D, next);
+    return { space: next, crisis: hurt };
+  }
+  // 按了「從舊版 ANGEL.NET 帶入」：只在這裡還空著時寫入；帳號名稱已經有人用就只帶簡介，並說是哪個沒帶
+  function importLegacy(D, p) {
+    var db = migrate(D.db), sp = space(db);
+    p = p && typeof p === 'object' ? p : {};
+    if (typeof p.rev !== 'number' || p.rev !== sp.rev) return { error: REV_CLASH, status: 409 };
+    if (sp.bio || sp.handle) return { error: '你已經寫了自己的簡介或帳號名稱，舊版的不會蓋過去', status: 409 };
+    var l = legacyOf(D);
+    if (!l) return { error: '舊版 ANGEL.NET 沒有可以帶入的帳號名稱或簡介', status: 404 };
+    var skipped = null;
+    if (l.handle && handleTaken(db, l.handle)) { skipped = { handle: l.handle, why: '@' + l.handle + ' 已經有帳號在用了，帳號名稱沒有帶入' }; l.handle = ''; }
+    sp.bio = l.bio; sp.handle = l.handle; sp.legacy = 'done';
+    putSpace(D, sp);
+    return { space: sp, imported: { bio: !!l.bio, handle: !!l.handle }, skipped: skipped };
+  }
+  // 貼文「⋯」的置頂／取消置頂：只動這一則（不會蓋掉別處改的簡介等），所以 rev 可以不帶；帶了就要對。
+  // 已經刪除的置頂在這次一起拿掉（回 dropped，畫面照實說）；滿 3 則時回 409，不擠掉舊的。
+  function pinPost(D, p) {
+    var db = migrate(D.db), sp = space(db);
+    p = p && typeof p === 'object' ? p : {};
+    if (p.rev !== undefined && p.rev !== sp.rev) return { error: REV_CLASH, status: 409 };
+    var id = typeof p.post === 'string' && PIN_ID.test(p.post) ? p.post : '', on = p.on !== false;
+    if (!id) return { error: '要置頂哪一則？', status: 400 };
+    var got = keyed(db, 'an_posts', sp.pins.concat([id]));
+    var live = sp.pins.filter(function (x) { return !pinProblem(got.get(x)); }), dropped = sp.pins.length - live.length;
+    if (on) {
+      if (live.indexOf(id) >= 0 && !dropped) return { pinned: true, pins: live, dropped: 0, duplicate: true, rev: sp.rev };
+      var why = pinProblem(got.get(id));
+      if (why) return why;
+      if (live.indexOf(id) < 0) {
+        if (live.length >= PIN_MAX) return { error: '最多置頂 ' + PIN_MAX + ' 則：先到我的空間取消一則再置頂', status: 409, field: 'pins' };
+        live.unshift(id);   // 新置頂的排最前面
+      }
+    } else {
+      if (live.indexOf(id) < 0 && !dropped) return { pinned: false, pins: live, dropped: 0, duplicate: true, rev: sp.rev };
+      live = live.filter(function (x) { return x !== id; });
+    }
+    sp.pins = live;
+    putSpace(D, sp);
+    return { pinned: on, pins: live, dropped: dropped, rev: sp.rev };
+  }
+  // 只回滾我的空間：刪掉 an:space，me 的帳號名稱還原成 handleOf('me')、簡介和興趣清空（整個 ANGEL.NET 的 rollback 會刪 an:% 和表）
+  function rollbackSpace(db) {
+    db.run('DELETE FROM settings WHERE key = ?', K.space);
+    if (hasTable(db, 'an_accounts')) db.run("UPDATE an_accounts SET handle = ?, bio = '', interests = '[]' WHERE id = ?", handleOf(ME), ME);
+    return { ok: true, handle: handleOf(ME) };
+  }
+
   function notes(D) {
     var db = migrate(D.db), acc = accounts(db, true);
     return db.all('SELECT * FROM an_notes ORDER BY created_at DESC LIMIT 60').map(function (n) { return { id: n.id, kind: n.kind, text: n.text, post: n.post, read: !!n.read, at: Number(n.created_at), who: n.actor ? view(acc.get(n.actor)) : null }; });
@@ -668,7 +995,7 @@
   }
   function favs(D) {
     var db = migrate(D.db), acc = accounts(db, true), b = blocks(db);
-    var rows = db.all("SELECT p.* FROM an_reacts r JOIN an_posts p ON p.id = r.post WHERE r.actor = 'me' AND r.kind = 'fav' AND p.deleted = 0 ORDER BY r.created_at DESC LIMIT 60").filter(function (p) { return canSee(p,b,db,D.now()); });
+    var rows = db.all("SELECT p.* FROM an_reacts r JOIN an_posts p ON p.id = r.post WHERE r.actor = 'me' AND r.kind = 'fav' AND p.deleted = 0 ORDER BY r.created_at DESC LIMIT " + FAV_CAP).filter(function (p) { return canSee(p,b,db,D.now()); });
     var cnt = counts(db, rows.map(function (p) { return p.id; }));
     return rows.map(function (p) { return postView(db, p, acc, cnt); });
   }
@@ -852,7 +1179,7 @@
   }
   function promptFor(acc, slots, me) {
     var ids = []; slots.forEach(function (s) { s.who.forEach(function (w) { if (ids.indexOf(w) < 0) ids.push(w); }); });
-    var who = ids.map(function (id) {
+    var who = ids.filter(function (id) { return id !== ME; }).map(function (id) {   // 你的簡介（我的空間）永遠不進提示詞
       var a = acc.get(id);
       return '- ' + a.name + '（' + (a.tag || 'AI 角色') + '）：' + (a.bio || '個性溫和') + (a.style ? '；' + a.style : '') + (a.family ? '；是使用者的家人，對使用者只有親情' : '');
     }).join('\n');
@@ -1069,16 +1396,20 @@
   }
   function exportAll(db) {
     migrate(db);
-    var o = { app: 'ANGEL.NET 2', schema: SCHEMA, cfg: cfg(db) };
-    TABLES.forEach(function (t) { o[t] = db.all('SELECT * FROM ' + t); });
+    var o = { app: 'ANGEL.NET 2', schema: SCHEMA, migrations: migrations(db).filter(function (m) { return m.done; }).map(function (m) { return m.name; }), cfg: cfg(db), space: spaceRaw(db) };
+    TABLES.forEach(function (t) { if (hasTable(db, t)) o[t] = db.all('SELECT * FROM ' + t); });   // 沒載入的功能還沒建表：略過
     return o;
   }
 
   var API = {
-    SCHEMA: SCHEMA, BILL_K: BILL_K, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
+    SCHEMA: SCHEMA, BILL_K: BILL_K, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, addStep: addStep, rollbackStep: rollbackStep, migrations: migrations, addColumn: addColumn, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
     sync: sync, tick: tick, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write, remove: remove, react: react, comment: comment, favs: favs,
     follow: follow, block: block, exportAll: exportAll, ctxFor: ctxFor,
+    space: space, spaceView: spaceView, setSpace: setSpace, importLegacy: importLegacy, rollbackSpace: rollbackSpace, PALETTES: PALETTES,
+    pinPost: pinPost, PIN_MAX: PIN_MAX, BLOCKS: BLOCKS,
+    // 給 yw-angel-room.js 等同一套引擎的檔用（帳號的畫面資料、AI 標示、游標驗證），不要各寫一份
+    lib: { ME: ME, json: J, clip: clip, view: view, accounts: accounts, blocks: blocks, genLabel: genLabel, basisText: basisText, cursorOf: cursorOf, BAD_CURSOR: BAD_CURSOR, hasTable: hasTable },
     _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf, prune: prune, failOf: failOf, modelInfo: modelInfo }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

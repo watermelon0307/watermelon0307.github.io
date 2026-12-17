@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {localBrowser} from './browser-fixture.mjs';
 import {checkMemoryBatches} from './memory-batches.mjs';
+import {lifeFile} from './memory-lifefile.mjs';
 
 const {browser,page,base,srv}=await localBrowser();
 const errors=[], results={};
@@ -275,6 +276,9 @@ try {
   });
   for(const [name,ok] of Object.entries(history))check('history.'+name,ok);
   for(const [name,ok] of Object.entries(await checkMemoryBatches(page)))check('batches.'+name,ok);
+  // 生命檔案（os/LifeFile.html）的「查看來源」（2026-12-17，L2）：從經歷打開一則記憶的來源、更正它，之後聊天召回的是新的說法；
+  // 「這段不對」拿掉的足跡不再出現在生命檔案、也不當話題，而且可以復原。手機 390×844 與 iPad 820×1180 各看一次版面。
+  for(const [name,ok] of Object.entries(await lifeFile(page,base)))check('life.'+name,ok);
   assert.deepEqual(errors,[]);
   const failed=Object.keys(results).filter(k=>!results[k]);
   console.log('Memory correction', {engine:browser.version(), checks:Object.keys(results).length, seed,failed});

@@ -172,6 +172,7 @@ export async function verifyAngel({p,api,page,errs,shot}) {
   console.log('✓ 限時動態跳過過期項目，隱藏後恢復會重新檢查時間');
   await verifyPaging({p,api,f,shot});
   const f2=await verifyNav({p,api,f,shot});
+  await (await import('./angel-space.mjs')).verifySpace({p,api,f:f2,shot});   // 我的空間：自訂資料、封面、主題色、從舊版帶入（N4）
   await verifyBanner({p,api,f:f2,shot});
   await shot(p,'angel');
   assert.deepEqual(errs,[]);
@@ -509,7 +510,7 @@ async function verifyNav({p,api,f,shot}) {
   assert.deepEqual(space.tabs.map(x=>x.t),['貼文','關係','最近']);
   assert.ok(space.tabs.every(x=>x.h>=44),'分頁 44px');
   assert.ok(space.posts===20 && space.more,'貼文第一頁 20 則，可以載入更早的');
-  assert.deepEqual(space.acts.map(x=>[x.t,x.a]),[['發一則動態','compose']],'唯一的動作是真的發文');
+  assert.deepEqual(space.acts.map(x=>[x.t,x.a]),[['編輯','edit'],['發一則動態','compose']],'兩個動作都是真的：編輯我的空間（N4）、發文');
   assert.ok(space.acts.every(x=>x.h>=44) && !space.over && !space.page,'按鈕 44px、沒有橫向捲動 '+JSON.stringify(space));
   await snap('angel-space-phone');
   await f.click('#ansheet .an-ptabs [data-tab=log]');

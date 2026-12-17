@@ -220,6 +220,87 @@ html.wk-night .an-cover { background: radial-gradient(120% 140% at 12% 0%, hsl(v
 .an-ppanel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .an-ppanel > .an-state { padding: 24px 4px 8px; }
 .an-ptip { padding: 0 4px; }
+/* 封面：純色（四組配色的深淺兩色調成一個色）、你上傳的照片；深色模式把純色壓暗，不刺眼 */
+.an-cover.solid { background: var(--cv-b); background: color-mix(in srgb, var(--cv-a) 30%, var(--cv-b)); }
+html.wk-night .an-cover.solid { background: color-mix(in srgb, var(--cv-a) 40%, var(--solid)); }
+.an-cover.img { overflow: hidden; background: var(--s2); }
+.an-cover.img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* 主題色（--pa）：只用在興趣標籤的底色、分頁底線、頭像外圈；文字照主題的 --ink，深色模式也讀得清楚 */
+.an-page.has-acc .an-chip, .an-sp-prev.has-acc .an-chip { color: var(--ink); background: color-mix(in srgb, var(--pa) 22%, var(--solid)); }
+html.wk-night .an-page.has-acc .an-chip, html.wk-night .an-sp-prev.has-acc .an-chip { background: color-mix(in srgb, var(--pa) 34%, var(--solid)); }
+.an-page.has-acc .an-ptabs button::after { background: var(--pa); }
+.an-page.has-acc .an-page-h .an-av, .an-sp-prev.has-acc .an-av { box-shadow: 0 0 0 3px var(--solid), 0 0 0 5.5px var(--pa), var(--shadow); }
+.an-aside .an-page.has-acc .an-page-h .an-av { box-shadow: 0 0 0 3px var(--card), 0 0 0 5.5px var(--pa), var(--shadow); }
+/* 從舊版 ANGEL.NET 帶入 */
+.an-sp-legacy { display: flex; flex-direction: column; gap: 8px; }
+.an-sp-legacy b { font: 600 15px/1.4 var(--serif); }
+.an-sp-legacy p:not(.an-hint) { font-size: 14px; color: var(--ink2); overflow-wrap: anywhere; }
+.an-sp-legacy .an-btns { margin-top: 4px; }
+/* 編輯我的空間（抽屜） */
+.an-sp-prev { position: relative; flex: none; border-radius: var(--rs); overflow: hidden; background: var(--s2); padding-bottom: 14px; }
+.an-sp-prev .an-cover { height: 84px; margin: 0; border-radius: 0; }
+.an-sp-prow { position: relative; display: flex; align-items: flex-end; gap: 12px; margin-top: -26px; padding: 0 14px; min-width: 0; }
+.an-sp-prow .an-av { --sz: 52px; box-shadow: 0 0 0 3px var(--solid); }
+.an-sp-prow .an-chips { flex-wrap: nowrap; overflow: hidden; min-width: 0; padding-bottom: 2px; }
+.an-sp-prow .an-chip { flex: none; }
+.an-sp-sws { display: flex; flex-wrap: wrap; gap: 10px; padding: 2px; }
+.an-sw-o { width: 44px; height: 44px; border-radius: 50%; padding: 4px; display: grid; place-items: center; overflow: hidden; color: var(--ink2); background: var(--solid); box-shadow: inset 0 0 0 1px var(--line2); transition: box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.an-sw-o:active { transform: scale(.94); }
+.an-sw-o[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+.an-sw-o > i, .an-sw-o > img { display: block; width: 100%; height: 100%; margin: 0; border-radius: 50%; object-fit: cover; }
+.an-sw-o > svg { width: 22px; height: 22px; }
+.an-sw-dot { background: var(--pa); }
+.an-sw-auto { background: conic-gradient(from 210deg, var(--acc), color-mix(in srgb, var(--acc) 30%, var(--solid)), var(--acc)); }
+.an-sp-handle { display: flex; align-items: center; border: 1px solid var(--line2); border-radius: var(--rs); background: var(--solid); padding-left: 14px; }
+.an-sp-handle:focus-within { outline: 2px solid var(--acc); outline-offset: 2px; }
+.an-sp-handle > span { color: var(--ink3); font-weight: 500; }
+.an-field .an-sp-handle input { border: 0; padding-left: 2px; background: transparent; min-height: 46px; }
+.an-field .an-sp-handle input:focus-visible { outline: none; }
+.an-field [aria-invalid="true"] { border-color: var(--bad); }
+.an-sp-handle:has([aria-invalid="true"]) { border-color: var(--bad); }   /* 單獨一條：不認得 :has 的舊瀏覽器只略過這一條 */
+.an-field .an-sp-handle [aria-invalid="true"] { border: 0; }
+.an-hint.bad { color: var(--bad); }
+.an-sp-b.an-btn, .an-sh-b .an-sp-b.an-btn.sm { height: 44px; padding: 0 18px; font-size: 14px; }
+.an-sp-who { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ink2); }
+.an-sp-who .an-btn { flex: none; }
+.an-sp-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 4px 6px 4px 14px; border-radius: var(--rs); font-size: 13px; color: var(--ink2); background: var(--s2); }
+.an-sp-note .an-link { min-height: 44px; padding: 0 8px; }
+.an-sp-err { font-size: 13px; color: var(--bad); }
+.an-field #an-sp-bio { min-height: 92px; }
+/* 我的空間：置頂（最多 3 則）和可以排序、開關的區塊（我的收藏、我加入的社群、我的活動、最近互動） */
+.an-sp-blk { display: flex; flex-direction: column; min-width: 0; }
+.an-sp-blk .an-sec { align-items: center; margin: 4px 0 8px; min-height: 28px; }
+.an-sp-blk .an-sec h2 { display: inline-flex; align-items: center; gap: 6px; }
+.an-sp-blk .an-sec h2 svg { width: 17px; height: 17px; color: var(--ink3); }
+.an-sp-blk .an-sec .an-link { min-height: 44px; margin: -8px -8px -8px auto; padding: 0 8px; border-radius: var(--rx); display: inline-flex; align-items: center; white-space: nowrap; }
+.an-sp-pins .an-sp-note { margin-bottom: 8px; }
+.an-sp-pins .an-sp-note > span { padding: 10px 0; }
+.an-sp-pinlist { padding: 0 18px; }
+.an-sp-pinhint { display: flex; align-items: center; gap: 8px; }
+.an-sp-pinhint svg { width: 16px; height: 16px; }
+.an-sp-row { padding: 10px 16px; gap: 12px; }
+.an-sp-row .an-av { --sz: 32px; }
+.an-sp-row .an-rm small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.45; margin-top: 1px; overflow-wrap: anywhere; }   /* 兩行：理由、是哪一則都看得到 */
+.an-sp-row .an-rm small .an-gen { color: var(--ink2); font-weight: 600; }
+.an-sp-t { flex: none; align-self: flex-start; margin-top: 2px; font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.an-sp-ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--ink2); background: var(--s2); }
+.an-sp-ic svg { width: 17px; height: 17px; }
+.an-page.has-acc .an-sp-ic { color: var(--ink); background: color-mix(in srgb, var(--pa) 22%, var(--solid)); }
+html.wk-night .an-page.has-acc .an-sp-ic { background: color-mix(in srgb, var(--pa) 34%, var(--solid)); }
+.an-sp-empty { padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; }
+.an-sp-empty b { font: 600 15px/1.4 var(--serif); }
+.an-sp-empty p { font-size: 13px; color: var(--ink2); }
+.an-sp-empty .an-btns { margin-top: 6px; }
+.an-sp-lay { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.an-sp-lay .an-btn svg { width: 16px; height: 16px; }
+/* 調整區塊（抽屜）：上移、下移、開關都是 44px */
+.an-sp-lrow { padding: 6px 6px 6px 18px; gap: 2px; }
+.an-sp-lrow .an-rm small { white-space: normal; line-height: 1.45; margin-top: 2px; }
+.an-sp-lrow .an-ic:disabled { opacity: .3; }
+.an-sp-tg { width: 64px; height: 44px; display: grid; place-items: center; flex: none; border-radius: var(--rx); }
+.an-sp-tg .an-sw { display: block; }
+.an-sp-tg[aria-checked="true"] .an-sw { background: var(--acc); }
+.an-sp-tg[aria-checked="true"] .an-sw::after { transform: translateX(20px); }
 /* 帳號分頁第一列：我的空間 */
 .an-mine { margin-top: 6px; }
 .an-mine .an-row .an-tag { margin-right: 2px; }

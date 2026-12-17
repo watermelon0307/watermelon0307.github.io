@@ -100,7 +100,8 @@ const SERVER = [
   line('const ywFpSrcs = '), 'ywFpSrc', 'Wi',
   'ji', 'no', 'au', 'Om', 'YC', 'ywSrcN', line('const ywIntHistMax = '), 'ywIntHistN', 'ywIntSnap', 'y0A', 'LS',
   'ywGoalFp', 'sAA', 'gAA', 'NS', 'Dl', 'RJ', 'z0A', 'pwA', 'dwA', 'QwA', line('const EwA = '), line('const U$ = 36e5'),
-  'st', '_m', 'Hm', 'P$', 'ywRelStripInner', 'ywRelReset', 'hAA', 'GJ', 'ywLifeView'
+  'st', '_m', 'Hm', 'P$', 'ywRelStripInner', 'ywRelReset', 'hAA', 'GJ', 'ywLifeView',
+  line('const ywLifeHideMax = '), 'ywLifeHidden', 'ywLifeMemLinks', 'ywLifeSource', 'ywLifeHide', 'ywLifeUnhide', 'ywLifeHiddenView', 'ec'
 ].map((x) => x.startsWith('const ') ? x : fn(x)).join('\n');
 const STUBS = `
 let zeN = 0;
@@ -115,9 +116,21 @@ function hg(k) { return k === "npc"; }
 function hc(ch) { return ch.kind !== "npc" && !ch.data.emotion?.off; }
 function ywInitOf(e, ch) { return e.init ?? { ok: true, why: "" }; }
 function ywLifeRel(e, ch) { return { stub: true }; }
+// 查看來源／這段不對（L2）用到的：記憶館的本機鎖、長期記憶開關、新增記憶（$s 的替身：照真的欄位寫一列 source user 的記憶）
+let memLocks = {};
+function ywMemLocal(cid) { return { locks: memLocks }; }
+function ywMP(e, cid) { return { longTerm: e.longTerm !== false }; }
+function ywMemoryChanged(e, cid) { calls.push(["memChanged", cid]); }
+class ZE extends Error {}
+function $s(e, cid, t) {
+  if (/密碼/.test(t.content)) throw new ZE("這段內容看起來有密碼");
+  const id = Ze("mem_");
+  e.db.run("INSERT INTO memories(id, character_id, kind, content, state, importance, source, created_at) VALUES(?,?,?,?,?,?,?,?)", id, cid, t.kind, t.content, "", t.importance ?? 3, t.source, e.now().getTime());
+  return { id, content: t.content };
+}
 `;
 const S = vm.createContext({ console });
-vm.runInContext(STUBS + SERVER + '\nthis.F = { ywTLHead, ywClipCP, ywTLN, ywTLText, ywTLSplit, ywTLStrip, ywTLView, ywFpSrc, Wi, ywSrcN, ywIntHistN, ywIntSnap, ywGoalFp, sAA, gAA, z0A, pwA, dwA, QwA, ywRelStripInner, ywRelReset, ywLifeView, calls, ywIntHistMax, ywIntHistGap };', S);
+vm.runInContext(STUBS + SERVER + '\nthis.F = { ywTLHead, ywClipCP, ywTLN, ywTLText, ywTLSplit, ywTLStrip, ywTLView, ywFpSrc, Wi, ywSrcN, ywIntHistN, ywIntSnap, ywGoalFp, sAA, gAA, z0A, pwA, dwA, QwA, ywRelStripInner, ywRelReset, ywLifeView, calls, ywIntHistMax, ywIntHistGap, ywLifeHideMax, ywLifeHidden, ywLifeMemLinks, ywLifeSource, ywLifeHide, ywLifeUnhide, ywLifeHiddenView, setLocks: (x) => { memLocks = x; } };', S);
 const F = S.F;
 
 /* ---------- 前端：os/create.js 的時間軸、os/create-edit.js 讀回表單那幾行 ---------- */
@@ -456,6 +469,106 @@ try {
     const life = fn('ywLifeView') + fn('ywLifeRel');
     ok(!/\.run\(|\.tx\(|P\$\(|qwA\(|QAA\(|\bjn\(|\bLY\(|\bRS\(|\bGZ\(|_C\(|\.stream\(|\.complete\(/.test(life), '程式裡沒有寫資料庫、跑生活循環、補建關係或叫模型的呼叫');
     ok(/i\.get\("\/api\/characters\/:id\/life", \(c\) => \{[\s\S]{0,300}ywLifeView\(A, E, \{ before: c\.req\.query\("before"\), kinds: c\.req\.query\("kinds"\), limit: c\.req\.query\("limit"\) \}\)/.test(src), '路由 GET /api/characters/:id/life 接到 ywLifeView（before、kinds、limit）');
+  }
+
+  section('生命檔案：查看來源、這段不對（L2）');
+  {
+    const db = mkDb(), now = T0 + 40 * DAY, at = T0 + 10 * DAY;
+    db.setSetting = (k, v) => db.run('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, J(v));
+    db.getSetting = (k, d) => { const r = db.get('SELECT value FROM settings WHERE key = ?', k); return r ? JSON.parse(r.value) : d; };
+    let streamed = 0;
+    const E = (o = {}) => ({ db, now: () => new Date(now), data: { tuning: TU }, llm: { get: () => ({ name: 'openai', stream: () => { streamed++; throw new Error('不能叫模型'); } }) }, longTerm: o.longTerm });
+    const ch = { id: 'c1', name: '阿澈', kind: 'custom', data: {} };
+    const mem = (id, content, t, extra = {}) => seed(db, 'memories', { id, character_id: extra.cid || 'c1', kind: extra.kind || 'event', content, state: extra.state || '', source: 'chat', created_at: t, superseded_by: extra.sup || null, retracted_at: extra.ret || null, fixed_at: extra.fixed || null });
+    // 一次整理：記下 m1（後來更正成 m1b，再更正成 m1c）、m2（後來刪掉）；同一刻另一則「待你同意」的不算；夢不算；別的角色、太早的不算
+    mem('m1', '週三練琴', at - 4, { sup: 'm1b', ret: at + DAY, fixed: at + DAY });
+    mem('m1b', '週四練琴', at + DAY, { sup: 'm1c', ret: at + 2 * DAY, fixed: at + 2 * DAY });
+    mem('m1c', '週五練琴', at + 2 * DAY);
+    mem('m2', '喜歡烏龍茶', at - 2, { ret: at + 3 * DAY });
+    mem('m3', '還沒同意的', at - 1, { state: '待你同意', ret: at - 1 });
+    mem('m4', '夢到海', at - 1, { kind: 'dream' });
+    mem('m5', '別人的', at - 1, { cid: 'c2' });
+    mem('m6', '很早以前', at - 60e3);
+    // 另一次整理（隔天）：更正了 m1（fixed_at 在這一刻）＝「更正了 1 件事」那筆足跡對到的是現在的版本 m1c
+    const fps = [['fp_mem', 'memory', '記下了 2 件事', '週三練琴；喜歡烏龍茶', at, null], ['fp_fix', 'memory', '更正了 1 件事', '舊的版本留在記憶館裡，標成已更正', at + DAY + 2, null],
+      ['fp_sea', 'life', '和你一起去了海邊', '🗺️', at + 5 * DAY, null], ['fp_call', 'call', '和你通了電話', '', at + 6 * DAY, null], ['fp_tpl', 'life', '散步', '固定句', at + 7 * DAY, 'template'], ['fp_x', 'life', '別人的足跡', '', at, null]];
+    for (const [id, kind, title, detail, t, s] of fps) seed(db, 'footprints', { id, character_id: id === 'fp_x' ? 'c2' : 'c1', kind, title, detail, created_at: t, src: s });
+    seed(db, 'footprints', { id: 'fp_life_c1_1', character_id: 'c1', kind: 'life', title: '拍了晚霞', detail: '天空很紅', created_at: at + 8 * DAY, src: 'template' });
+
+    const L = F.ywLifeMemLinks(E(), 'c1', at);
+    eq(L.map((x) => [x.from.id, x.now.id]), [['m1', 'm1c'], ['m2', 'm2']], '記憶足跡對到同一次整理寫的記憶（沿著更正找到現在的版本）；待你同意、夢、別的角色、時間對不上的不算');
+    eq(F.ywLifeMemLinks(E(), 'c1', at + DAY + 2).map((x) => x.now.id), ['m1c'], '「更正了 N 件事」對到那時被更正的記憶，顯示現在的版本');
+
+    const before = dump(db); db.writes.length = 0;
+    const v = F.ywLifeView(E(), ch, {});
+    const mItem = v.experiences.items.find((x) => x.id === 'fp_mem');
+    eq([mItem.mem, v.experiences.items.find((x) => x.id === 'fp_sea').mem, v.experiences.hidden], [{ n: 2, changed: true }, undefined, 0], '經歷：記憶足跡帶「幾則、後來有沒有改過」，其他足跡不帶；還沒有拿掉的');
+    const so = F.ywLifeSource(E(), ch, 'fp_mem');
+    eq(so.memories.map((m) => [m.id, m.content, m.was, m.retracted, m.locked]), [['m1c', '週五練琴', '週三練琴', false, false], ['m2', '喜歡烏龍茶', null, true, false]], '查看來源：記憶的現在版本、原本記成什麼、刪掉了沒');
+    eq([so.footprint.id, so.footprint.kind, so.footprint.src, so.hidden, so.longTerm], ['fp_mem', 'memory', 'record', null, true], '查看來源：這筆足跡本身、誰寫的、還沒拿掉、長期記憶開著');
+    eq([F.ywLifeSource(E(), ch, 'fp_x'), F.ywLifeSource(E(), ch, ''), F.ywLifeSource(E(), ch, null)], [null, null, null], '別的角色的足跡、空的編號：找不到（路由回 404）');
+    eq(F.ywLifeSource(E(), ch, 'fp_life_c1_1').footprint, { id: 'fp_life_c1_1', kind: 'life', title: '拍了晚霞', detail: '', at: at + 8 * DAY, src: 'template', hidden: true }, '固定句的足跡：來源裡也不給內文');
+    eq(F.ywLifeSource(E(), ch, 'fp_sea').memories, [], '不是記憶的足跡：沒有記憶');
+    F.setLocks({ m2: true });
+    ok(F.ywLifeSource(E(), ch, 'fp_mem').memories.find((m) => m.id === 'm2').locked === true, '記憶館鎖住的那則標出來（畫面上不能改）');
+    F.setLocks({});
+    ok(streamed === 0 && db.writes.length === 0 && dump(db) === before, '看經歷、查看來源：沒有寫資料庫、沒有叫模型', db.writes);
+
+    // 這段不對：拿掉（可以寫哪裡不對）
+    eq(F.ywLifeHide(E(), 'c1', 'fp_x', ''), { status: 404, error: '找不到這筆經歷，可能已經不在了' }, '別的角色的足跡不能拿掉');
+    eq(F.ywLifeHide(E(), 'c1', 'fp_sea', 'x'.repeat(301)).status, 400, '哪裡不對最多 300 字');
+    eq(F.ywLifeHide(E(), 'c1', 'fp_sea', { a: 1 }).status, 400, '哪裡不對只收文字');
+    let threw = false;
+    try { F.ywLifeHide(E(), 'c1', 'fp_sea', '這是我的密碼 1234'); } catch (e) { threw = e.constructor.name === 'ZE' && /密碼/.test(e.message); }
+    ok(threw && db.getSetting('life:hidden:c1', null) === null, '寫不進記憶的內容（密碼）：整個不拿掉（同一個交易）');
+    const h1 = F.ywLifeHide(E(), 'c1', 'fp_sea', '  那天是去山上  ');
+    const noteRow = db.get("SELECT * FROM memories WHERE source = 'user' AND character_id = 'c1'");
+    eq([h1.ok, h1.hidden, h1.memory && h1.memory.content, noteRow.kind, noteRow.importance], [true, 1, '關於「和你一起去了海邊」：那天是去山上', 'fact', 4], '拿掉＋寫哪裡不對：存成一則你寫的記憶（事實、重要度 4）');
+    const set1 = db.getSetting('life:hidden:c1', null);
+    eq([set1.length, set1[0].id, set1[0].mem, set1[0].at], [1, 'fp_sea', noteRow.id, now], '拿掉的清單存在設定 life:hidden:c1（足跡編號、時間、記憶編號）');
+    ok(!!db.get("SELECT 1 FROM footprints WHERE id = 'fp_sea'"), '足跡本身沒有刪');
+    eq(F.ywLifeHide(E(), 'c1', 'fp_sea', '再一次').already, true, '同一筆再拿掉一次：不重複、不多寫記憶');
+    eq(db.get("SELECT COUNT(*) n FROM memories WHERE source = 'user'").n, 1, '（只有一則你寫的記憶）');
+    const h2 = F.ywLifeHide(E({ longTerm: false }), 'c1', 'fp_call', '');
+    eq([h2.hidden, h2.memory, h2.longTerm], [2, null, false], '沒寫哪裡不對：只拿掉，不寫記憶；長期記憶關著照實回');
+    const v2 = F.ywLifeView(E(), ch, {});
+    eq([v2.experiences.items.map((x) => x.id), v2.experiences.total, v2.experiences.counts, v2.experiences.hidden],
+      [['fp_life_c1_1', 'fp_tpl', 'fp_fix', 'fp_mem'], 4, { life: 2, memory: 2 }, 2], '生命檔案的經歷：拿掉的不在列表、各種類筆數、總數裡，另外回拿掉了幾筆');
+    eq(F.ywLifeView(E(), ch, { kinds: 'call' }).experiences.items, [], '只看某一種也不含拿掉的');
+    let pg = F.ywLifeView(E(), ch, { limit: '1' }).experiences, seen = [];
+    while (pg) { seen.push(...pg.items.map((x) => x.id)); pg = pg.next ? F.ywLifeView(E(), ch, { limit: '1', before: pg.next }).experiences : null; }
+    eq(seen, ['fp_life_c1_1', 'fp_tpl', 'fp_fix', 'fp_mem'], '翻頁也跳過拿掉的、不漏不重複');
+    eq(F.ywLifeSource(E(), ch, 'fp_sea').hidden, { at: now, mem: noteRow.id }, '查看來源：拿掉的那筆標「已經拿掉」');
+    const hv = F.ywLifeHiddenView(E(), 'c1');
+    eq([hv.max, hv.items.map((x) => [x.id, x.memory && x.memory.content])], [500, [['fp_call', null], ['fp_sea', '關於「和你一起去了海邊」：那天是去山上']]], '拿掉的經歷清單：最近拿掉的在前面（同一刻照拿掉的順序），每筆和你寫的那則記憶');
+
+    // 復原
+    const u1 = F.ywLifeUnhide(E(), 'c1', 'fp_sea');
+    eq([u1.ok, u1.memory && u1.memory.id], [true, noteRow.id], '復原：回報你寫的記憶還在');
+    ok(!!db.get('SELECT 1 FROM memories WHERE id = ? AND retracted_at IS NULL', noteRow.id), '復原不會刪掉你寫的記憶');
+    eq(F.ywLifeView(E(), ch, {}).experiences.hidden, 1, '復原之後少一筆拿掉的');
+    eq(F.ywLifeUnhide(E(), 'c1', 'fp_sea').already, true, '再復原一次：沒事');
+    F.ywLifeUnhide(E(), 'c1', 'fp_call');
+    eq(db.get("SELECT COUNT(*) n FROM settings WHERE key = 'life:hidden:c1'").n, 0, '全部復原：設定拿掉');
+    eq(F.ywLifeView(E(), ch, {}).experiences.total, 6, '全部回到經歷');
+
+    // 讀不懂的設定不會讓頁面壞掉；上限滿了照實說，不擠掉舊的
+    db.setSetting('life:hidden:c1', [{ id: 'fp_sea', at: 1 }, { id: 'fp_sea', at: 2 }, null, { id: 3 }, 'x']);
+    eq(F.ywLifeHidden(E(), 'c1'), [{ id: 'fp_sea', at: 1, mem: null }], '設定裡的怪資料、重複的會被略過');
+    db.run("UPDATE settings SET value = '{壞掉' WHERE key = 'life:hidden:c1'");
+    eq([F.ywLifeHidden(E(), 'c1'), F.ywLifeView(E(), ch, {}).experiences.total], [[], 6], '設定讀不懂：當成沒有拿掉的（頁面照樣能看）');
+    db.setSetting('life:hidden:c1', Array.from({ length: F.ywLifeHideMax }, (_, i) => ({ id: 'old' + i, at: i })));
+    const full = F.ywLifeHide(E(), 'c1', 'fp_sea', '');
+    eq([full.status, db.getSetting('life:hidden:c1').length], [409, F.ywLifeHideMax], '拿掉的滿 500 筆：照實回錯，不擠掉舊的');
+    db.run("DELETE FROM settings WHERE key = 'life:hidden:c1'");
+    ok(streamed === 0, '整段沒有叫模型');
+
+    // 程式：路由、只讀的部分、回來時的話題、刪角色
+    const life = fn('ywLifeSource') + fn('ywLifeHidden') + fn('ywLifeMemLinks') + fn('ywLifeHiddenView');
+    ok(!/\.run\(|\.tx\(|setSetting\(|\.stream\(|\.complete\(|\bLY\(|\bjn\(/.test(life), '查看來源、拿掉的清單：程式裡沒有寫資料庫或叫模型');
+    ok(['i.get("/api/characters/:id/life/source"', 'i.get("/api/characters/:id/life/hidden"', 'i.post("/api/characters/:id/life/hide"', 'i.post("/api/characters/:id/life/unhide"'].every((x) => src.includes(x)), '四條路由都在');
+    ok(/ywHid = new Set\(ywLifeHidden\(e, A\)\.map\(\(g\) => g\.id\)\)[\s\S]{0,260}!ywHid\.has\(g\.id\)/.test(src.slice(src.indexOf('\nasync function vxA('), src.indexOf('\n}', src.indexOf('\nasync function vxA(') + 1))), '回來時的話題（vxA 從最近的足跡挑）跳過拿掉的');
+    ok(/DELETE FROM settings WHERE key = \?", "life:hidden:" \+ A/.test(fn('CMA')), '刪掉角色時連拿掉的清單一起刪');
   }
 } catch (e) {
   fail++; failed.push('測試中斷：' + (e && e.message));

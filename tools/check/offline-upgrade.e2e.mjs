@@ -13,8 +13,10 @@ const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
 const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
+const chatApps=['1','topics'].includes(process.env.OFFLINE_CHAT)?await import('./offline-chat.mjs'):null;
 let release=old,offline=false,drop='',loaded=0;
 const versions=new Map();
+let chatRequests=null;
 const complete=['index.html','index.app.js','yw-sqlite.wasm','warmth-os.js','os/Main.dc.html','os/Home.dc.html','os/bridge.js','os/adapters.js'];
 const message='週日去圖書館，記得帶書。';
 const draft='我會帶上讀書筆記。';
@@ -33,10 +35,14 @@ async function serve(req,res,path,type){
   if (path==='index.html' && release===old) body=Buffer.from(body.toString().replace(/(<meta name="yw-build" content=")[^"]+/, '$1'+old));
   // Even a CI run with a single checkout needs two distinguishable bundles.
   if (path==='index.app.js') body=Buffer.concat([body,Buffer.from('\nwindow.offlineBundle='+JSON.stringify(release)+';\n')]);
+  if(chatApps && path==='os/chat-tidy.js' && release===old)
+    body=Buffer.concat([body,Buffer.from(chatApps.marker)]);
   let tag=versions.get(release+path);
   if (!tag){tag='"'+createHash('sha256').update(body).digest('hex')+'"';versions.set(release+path,tag);}
   const headers={'content-type':type,'cache-control':'no-cache','etag':tag};
-  if (req.headers['if-none-match']===tag) res.writeHead(304,headers).end();
+  const unchanged=req.headers['if-none-match']===tag;
+  if(chatRequests && req.method==='GET')chatRequests.push({name:path,status:unchanged?304:200,bytes:unchanged?0:body.length});
+  if (unchanged) res.writeHead(304,headers).end();
   else {
     res.writeHead(200,{...headers,'content-length':body.length}).end(body);
     if (req.method==='GET') loaded+=body.length;
@@ -127,6 +133,7 @@ async function sendWhileOffline(chat){
   await page.evaluate(()=>__yuwenLocal.flush());
   await boot(build);
   const next=await openOfflineChat();
+  if(chatApps)assert.deepEqual(await chatApps.inspect(next,false),report.chatActive);
   await next.locator('.xl-burst.on .xl-bgo').waitFor({state:'visible'});
   assert.equal(await next.locator('.xl-burst.on .xl-bgo').innerText(),'說完了');
   assert.equal(await next.evaluate(()=>navigator.onLine),false);
@@ -238,6 +245,15 @@ async function checkChat(expected) {
       pass('更新後立即斷網，對話浮窗和擴充工具模組、樣式均可用');
     }
     const chat=await openOfflineChat();
+    if(chatApps){
+      const loadedApps=await chatApps.inspect(chat,expected===old);
+      if(expected===old)report.chatPrevious=loadedApps;
+      else {
+        report.chatActive=loadedApps;
+        report.chatFiles=await chatApps.verifyFiles(page,build);
+        pass('換版立即斷網，八個聊天擴充都掛載，封檔腳本已換新，題庫依使用狀態保留');
+      }
+    }
     const input=chat.locator('#draft');
     assert.equal(await input.count(),1);
     if (release===old) {
@@ -293,11 +309,12 @@ async function warmCache(name,files,request=true){
   },{name,request,files:[...files,'os/market-settle.js','os/Creator.html','os/badge.js']});
 }
 async function checkPreloadAfterReconnection(){
-  // A minimal, immediately usable chat and a complete optional feature load
-  // are different contracts. Verify the latter after connectivity returns.
+  // Same-checkout upgrades start with these scripts in the old cache.
+  // Reconnection must not be required to get them back.
   const extensions=['call','voice','more','forms','real','topics','whisper','tidy'].map(s=>'os/chat-'+s+'.js');
   const select=async()=>extensions.length-(await shell(build,extensions)).missing.length;
   const before=await select();
+  if(chatApps||previous===root)assert.equal(before,extensions.length,'the old chat extensions are available before warming');
   // Observe the initial load's own recovery. Only the browser emits
   // online here. The harness does not request a reload or preload.
   await page.waitForFunction(()=>navigator.onLine && window.warmEvents.length>0,null,{timeout:35000});
@@ -425,7 +442,8 @@ try {
     });
     await __yuwenLocal.flush();
   },message);
-  await warmCache(old,complete);
+  await warmCache(old,chatApps?[...complete,...chatApps.ensure]:complete);
+  if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
   if (applications) await applications.prepareApps(page,old);
@@ -454,6 +472,22 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(chatApps){
+    report.chatInterrupted={};
+    for(const file of chatApps.interrupted){
+      drop=file;
+      const state=await update();
+      const previous=await shell(old);
+      report.chatInterrupted[file]={state,previous};
+      log('chat-interrupted-'+file);
+      assert.equal(state,'redundant',file+' missing should preserve the old build');
+      assert.deepEqual(previous,report.original);
+      assert.equal((await shell(build)).files,0,'discard partial cache');
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('已選取的聊天擴充逐一中斷，清除半成品後仍能斷網開舊版聊天室');
+  }
   if(process.env.OFFLINE_CLOUD==='1'){
     drop='yw-cloud-save.js';
     const state=await update();
@@ -525,6 +559,7 @@ try {
     await page.goto(base+'/check.html');
   }
   drop='';
+  if(chatApps)chatRequests=[];
   // Exercise missed updatefound deterministically, independent of machine load.
   const race=process.env.OFFLINE_RACE;
   if(race) {
@@ -546,6 +581,10 @@ try {
   report.upgraded={state:active,cache:await shell(build)};
   log('upgrade');
   assert.equal(active,'activated');
+  if(chatApps){
+    report.chatRequests=await chatApps.checkRequests(chatRequests,previous);
+    chatRequests=null;
+  }
   assert.deepEqual(report.upgraded.cache.missing,[]);
   assert.equal((await shell(old)).files,0);
   assert.equal((await shell('abandoned')).files,0);

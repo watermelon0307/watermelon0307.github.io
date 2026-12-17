@@ -101,6 +101,28 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
 
+## V1.5.11 離線聊天工具、話題資料和夢境世界線
+
+使用 Node.js 22.13 以上、Playwright 和 Chromium，從專案根目錄執行。工具只使用本機測試伺服器與隔離的瀏覽器資料。若要驗證兩次真實提交間的升級，可將 `OFFLINE_BASE` 設為上一版的獨立完整目錄。兩版均需包含這八個聊天工具。
+
+```sh
+node tools/check/offline-install.test.mjs
+node tools/check/offline-resume.test.mjs
+node tools/check/offline-delay.test.mjs
+node tools/check/offline-reconnect.test.mjs
+node tools/check/dream-store.test.mjs
+OFFLINE_CHAT=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_CHAT=topics OFFLINE_SEND=1 OFFLINE_WARM=1 OFFLINE_CLOUD=1 OFFLINE_GUESTS=1 OFFLINE_ROLES=1 OFFLINE_APPS=1 OFFLINE_NOTES=1 node tools/check/offline-upgrade.e2e.mjs
+```
+
+- `dream-store` 使用可控制的時鐘重現同一毫秒切換、另存分支與裝置時間倒退。確認重開讀到最後選擇，原線對話內容和更新時間不變，寫入失敗不會覆蓋原存檔。
+- `OFFLINE_CHAT=1` 檢查已預載聊天工具、未使用過話題資料的裝置。換版前後都不會自動下載 `os/topics-data.js`。`OFFLINE_CHAT=topics` 會先透過舊版下載題庫，換版成功後立即離線開啟並檢查題目。
+- 舊版測試腳本會在封檔工具內加上識別記號。要確認換版後這個記號消失、八組工具實際掛載、所有相依檔的 SHA-256 皆與新版一致。離線送出、重開和重連後只保留一筆等待使用者手動確認的訊息。
+- 模擬封檔程式、語音樣式及已下載的題庫分別中斷。每回均需維持舊版、清除半成品。另測首次安裝、只使用單一工具、舊版一般頁面快取、私有回應、錯誤網址和互相矛盾的 HTTP 304。
+- 可設定 `OFFLINE_OUT` 存放 JSON 結果。`chatRequests` 按檔案記錄成功換版的回應與內容位元組。`chatInterrupted` 記錄中斷時的舊版快取。`missingFiles` 是瀏覽器在斷網期間觀測到的請求失敗路徑，含其他選用功能，不等同於必要檔缺漏。
+
+[限制與測試結果](../../docs/warmth-v1.5.11-release.md)
+
 ## V1.5.10 雲端附件、確認與離線復原
 
 使用 Node.js 22.13 以上、Playwright 和 Chromium，在專案根目錄執行。跨裝置案例需安裝 `pg` 及 PostgreSQL，以一般使用者啟動。`PG_BIN` 指向含 `initdb` 和 `postgres` 的目錄，測試會建立臨時資料庫並只監聽本機 Unix socket。

@@ -11,7 +11,8 @@
      2. 上鎖的手機「向 TA 申請查看」：沒有接上 AI 時只有一行系統通知，不替 TA 編一句話；聊天裡也只記那一行。
      3. 接上假的模型（只在測試瀏覽器裡）：AI 第一次沒有回應 → 說實話；按「重試」→ 這次寫好了，標「AI 生成」，次數少一次；
         AI 寫好的那一塊再重試不會被蓋掉、不扣次數；重試還是失敗會照實說；一天 3 次用完就停。
-     3b. 行事曆、動態：/phone/open 收得下、上鎖和養成門檻擋得住；行事曆只排真的紀錄（生日、你的計畫、TA 的提醒、AI 寫的日記和行程），
+     3b. 行事曆、動態：/phone/open 收得下、上鎖和養成門檻擋得住；行事曆只排真的紀錄（生日、你的計畫、TA 的提醒、待辦、AI 寫的日記和行程），
+        每一筆的來源跟 GET /api/life/calendar?char=TA 一樣；關掉「讓 TA 知道你的行程」後你自己記的待辦不在 TA 的行事曆，照實說並給「打開設定」；
         週／月切換、點了去真的地方（翻開日記、回到聊天）；動態兩個分頁、每一則標來源；沒接上 AI 時的範本不列出（只說有幾則）、
         ANGEL.NET 只列公開的；「看這則」直接在 ANGEL.NET 打開那一則、「在朋友圈打開」「在 ANGEL.NET 打開」（TA 的個人頁）、
         朋友圈看不到 TA 時照實說原因。
@@ -489,6 +490,9 @@ async function seedCalFeed(p, c) {
     // TA 的生日就是今天；TA 今天早上已經傳訊息提醒你帶傘（送出了）
     db.run("UPDATE characters SET data = json_set(data, '$.birthday', ?) WHERE id = ?", today.slice(5), c.id);
     db.run("INSERT INTO jobs (id, type, character_id, run_at, payload, status, created_at) VALUES (?, 'reminder', ?, ?, ?, 'done', ?)", 'tpe_rm_' + c.id, c.id, at(8), JSON.stringify({ kind: 'message', label: '帶傘', reason: '下午會下雨' }), now - D);
+    // 待辦（今天）：你自己記的、TA 幫你記的
+    db.run("INSERT OR REPLACE INTO todos (id, title, note, due_at, created_by, created_at) VALUES (?, '交水電費', '', ?, 'user', ?)", 'tpe_tdu_' + c.id, at(20), now - D);
+    db.run("INSERT OR REPLACE INTO todos (id, title, note, due_at, created_by, created_at) VALUES (?, '把借的書還給圖書館', '', ?, ?, ?)", 'tpe_tdc_' + c.id, at(21), c.id, now - D);
     // AI 寫的日記和行程（今天）；行事曆只讀已經有的，不先編
     db.run("INSERT OR REPLACE INTO daily (date, kind, ref, data) VALUES (?, 'diary', ?, ?)", today, c.id, JSON.stringify({ date: today, mood: '安靜', text: '今天把畫稿交出去了，晚上在陽台吹了一會兒風。', src: 'ai' }));
     db.run("INSERT OR REPLACE INTO daily (date, kind, ref, data) VALUES (?, 'schedule', ?, ?)", today, c.id, JSON.stringify([
@@ -537,8 +541,16 @@ async function calFeed() {
   // ---- 後端：行事曆、動態的內容 ----
   const cal = (await api(p, '/api/characters/' + c.id + '/phone/calendar?month=' + today.slice(0, 7))).body;
   const td = cal.items.filter((x) => x.date === today);
-  ok(['bday', 'plan', 'remind', 'diary'].every((k) => td.some((x) => x.kind === k)), '後端：今天有生日、你的計畫、TA 送出的提醒、TA 寫的日記', td.map((x) => [x.kind, x.title]));
-  ok(td.filter((x) => x.kind === 'plan').every((x) => x.sub === '你的計畫（TA 幫你記著）' && x.src === 'data'), '後端：你的計畫標「你的計畫（TA 幫你記著）」，來源是真的紀錄');
+  ok(['bday', 'plan', 'remind', 'diary', 'todo'].every((k) => td.some((x) => x.kind === k)), '後端：今天有生日、你的計畫、TA 送出的提醒、TA 寫的日記、待辦', td.map((x) => [x.kind, x.title]));
+  ok(td.filter((x) => x.kind === 'plan').every((x) => x.sub === '你的計畫（江予禾 幫你記著）' && x.gen === 'data'), '後端：你的計畫標「你的計畫（TA 幫你記著）」，來源是真的紀錄');
+  eq(td.filter((x) => x.kind === 'todo').map((x) => [x.title, x.sub, x.label]), [['交水電費', '你自己記的待辦', '依資料整理'], ['把借的書還給圖書館', '江予禾 幫你記的待辦', '依資料整理']], '後端：待辦（你自己記的、TA 幫你記的），標「依資料整理」');
+  eq(cal.share, { todos: true, saved: false }, '後端：「讓 TA 知道你的行程」沒存過＝開著');
+  ok(td.filter((x) => x.kind === 'bday').every((x) => x.label === '作者設定'), '後端：TA 的生日（角色設定裡寫的）標「作者設定」', td.filter((x) => x.kind === 'bday'));
+  // 每一筆共用的行事曆有的，出處跟 GET /api/life/calendar?char=TA 那一筆一樣（你自己記的待辦另外列，不在 char=TA 裡）
+  const lc = (await api(p, '/api/life/calendar?char=' + encodeURIComponent(c.id) + '&from=' + today + '&to=' + today)).body, lmap = {};
+  (lc.items || []).forEach((x) => { lmap[x.id] = x; });
+  const fl = td.filter((x) => x.from && x.id !== 'todo:tpe_tdu_' + c.id);
+  ok(fl.length >= 4 && fl.every((x) => lmap[x.id] && lmap[x.id].label === x.label && lmap[x.id].gen === x.gen), '後端：每一筆的標示跟共用的行事曆（char=TA）一樣', fl.map((x) => [x.id, x.label]));
   ok(cal.days[today] && cal.days[today].sched === 'ai' && cal.days[today].rows.length === 2, '後端：今天 AI 排的行程照實給', cal.days[today]);
   ok(!Object.keys(cal.days).some((k) => k > today), '後端：還沒到的日子沒有行程（不先編）', Object.keys(cal.days));
   eq(cal.items.filter((x) => x.kind === 'plan' && x.date < today).length, 0, '後端：計畫從建立那天才開始算');
@@ -555,7 +567,9 @@ async function calFeed() {
   ok(!!(await fr.$('.tp-cweek .tp-cday.td.on[aria-current="date"]')), '行事曆：一打開就選在今天');
   let rows = await fr.$$eval('.tp-cag li', (ls) => ls.map((l) => ({ t: l.innerText.replace(/\s+/g, ' '), chip: !!l.querySelector('.tp-chip'), h: l.firstElementChild.offsetHeight })));
   ok(rows.length >= 4 && rows.every((r) => r.chip && r.h >= 44), '行事曆・今天：每一筆都標了來源、每一列至少 44px 高', rows);
-  ok(rows.some((r) => /江予禾 的生日/.test(r.t)) && rows.some((r) => /睡前喝一杯水/.test(r.t) && /TA 幫你記著/.test(r.t)) && rows.some((r) => /TA 傳訊息提醒了你/.test(r.t) && /帶傘/.test(r.t)) && rows.some((r) => /寫了日記/.test(r.t) && /AI 生成/.test(r.t)), '行事曆・今天：生日、你的計畫、TA 的提醒、TA 寫的日記都在', rows.map((r) => r.t));
+  ok(rows.some((r) => /江予禾 的生日/.test(r.t) && /作者設定/.test(r.t)) && rows.some((r) => /睡前喝一杯水/.test(r.t) && /江予禾 幫你記著/.test(r.t)) && rows.some((r) => /江予禾傳訊息提醒了你/.test(r.t) && /帶傘/.test(r.t)) && rows.some((r) => /寫了日記/.test(r.t) && /AI 生成/.test(r.t)), '行事曆・今天：生日（作者設定）、你的計畫、TA 的提醒、TA 寫的日記都在', rows.map((r) => r.t));
+  ok(rows.some((r) => /交水電費/.test(r.t) && /你自己記的待辦/.test(r.t) && /依資料整理/.test(r.t)) && rows.some((r) => /把借的書還給圖書館/.test(r.t) && /江予禾 幫你記的待辦/.test(r.t)), '行事曆・今天：待辦（你允許分享時，你自己記的也在）', rows.map((r) => r.t));
+  ok(/你自己記的待辦也在，因為你開著「讓 TA 知道你的行程」/.test(await bodyText(fr)) && !(await fr.$('.tp-cshare')), '行事曆：開著分享時照實說你的待辦為什麼在這裡');
   let t = await bodyText(fr);
   ok(/在工作室畫分鏡/.test(t) && /去河堤散步/.test(t), '行事曆・今天：AI 排的行程照實列出', t.slice(-300));
   ok(tplHits(t).length === 0, '行事曆：看不到範本');
@@ -592,7 +606,27 @@ async function calFeed() {
   const mf = await topFrame(p, 'Main.dc.html').catch(() => null);
   ok(!!mf, '點 TA 的提醒：回到和 TA 的聊天', await topPage(p));
   await p.evaluate(() => WarmthOS.back()); await sleep(1200);
-  const fr2 = await topFrame(p, 'TaPhone.html'); await settle(fr2);
+  let fr2 = await topFrame(p, 'TaPhone.html'); await settle(fr2);
+
+  // ---- 關掉「讓 TA 知道你的行程」：你自己記的待辦不在 TA 的行事曆；TA 幫你記的照列；照實說，給「打開設定」 ----
+  eq((await api(p, '/api/life/share', { method: 'PUT', body: { todos: false } })).body.todos, false, '（準備）關掉「讓 TA 知道你的行程」');
+  const off0 = (await api(p, '/api/characters/' + c.id + '/phone/calendar?month=' + today.slice(0, 7))).body;
+  ok(!JSON.stringify(off0).includes('交水電費') && off0.items.some((x) => x.title === '把借的書還給圖書館') && off0.share.todos === false, '後端・關掉分享：回傳裡沒有你自己記的待辦，TA 幫你記的照列', off0.items.filter((x) => x.kind === 'todo'));
+  await app(fr2, 'calendar');
+  rows = await fr2.$$eval('.tp-cag li', (ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ')));
+  ok(!rows.some((x) => /交水電費/.test(x)) && rows.some((x) => /把借的書還給圖書館/.test(x)), '行事曆・關掉分享：你自己記的待辦不見了，TA 幫你記的還在', rows);
+  t = await bodyText(fr2);
+  ok(/你自己記的待辦不在這裡/.test(t) && /關掉了「讓 TA 知道你的行程」/.test(t) && !!(await fr2.$('.tp-cshare [data-a="cshare"]')), '行事曆・關掉分享：照實說為什麼，給「打開設定」', t.slice(-300));
+  ok(!/他|她/.test(t), '行事曆：沒有「他／她」');
+  await fr2.evaluate(() => { const b = document.querySelector('#tpbody'); if (b) b.scrollTop = b.scrollHeight; });
+  await check(p, fr2, '行事曆・關掉分享', 'calendar-share-off');
+  await fr2.click('.tp-cshare [data-a="cshare"]');
+  ok(!!(await topFrame(p, 'Settings.dc.html').catch(() => null)), '按「打開設定」：打開設定');
+  await api(p, '/api/life/share', { method: 'PUT', body: { todos: true } });
+  for (let i = 0; i < 4 && !/TaPhone/.test(await topPage(p)); i++) { await p.evaluate(() => WarmthOS.back()); await sleep(1200); }
+  fr2 = await topFrame(p, 'TaPhone.html'); await settle(fr2);
+  await fr2.waitForFunction(() => /交水電費/.test((document.querySelector('#tpbody') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => {});
+  ok(/交水電費/.test(await bodyText(fr2)), '從設定打開分享再回來：行事曆重新讀，你的待辦又出現了');
 
   // ---- 動態：朋友圈 ----
   await app(fr2, 'feed');
