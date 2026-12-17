@@ -964,8 +964,13 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden && song.audio) { stopSong(); paint(); } });
   document.addEventListener('wos:covered', function () { if (song.audio) { stopSong(); paint(); } });
   // 從聊天室再點一次（換了一位角色）：重新讀
-  // 關掉後很快又打開（外殼把這一頁留著）：換了角色就重新讀；同一位就把資料更新一次（隱私、時間、今天的內容可能變了）
-  document.addEventListener('wos:shown', function () {
+  // 關掉後很快又打開（外殼把這一頁留著），或從蓋在上面的畫面（聊天、朋友圈、ANGEL.NET、黑名單、AI 設定）返回：
+  // 換了角色就重新讀；同一位就把資料更新一次（隱私、時間、今天的內容、封鎖可能變了）。兩個事件一起來時只讀一次
+  var backT = 0;
+  function onBack() { clearTimeout(backT); backT = setTimeout(refresh, 40); }
+  document.addEventListener('wos:shown', onBack);
+  document.addEventListener('wos:uncovered', onBack);
+  function refresh() {
     var q = ''; try { q = sessionStorage.getItem('warmth.taphone.char') || ''; } catch (e) { q = ''; }
     if (q && q !== cid) { cid = q; ch = null; load(); return; }
     if (!cid || !P) return;
@@ -985,7 +990,7 @@
         if (app === 'feed' && FD) openFeed(FD.tab);
       }
     }, function () { /* 留著原本的 */ });
-  });
+  }
   window.addEventListener('wos:park', function () { if (song.audio) { stopSong(); paint(); } });
 
   cid = readId();

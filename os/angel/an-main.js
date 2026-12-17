@@ -190,6 +190,7 @@
     if (id && typeof AN.openProfile === 'function') AN.openProfile(id);
   }
   document.addEventListener('wos:shown', openPending);
+  document.addEventListener('wos:uncovered', openPending);   // ANGEL.NET 本來就開在下面一層，蓋在上面的畫面關掉時
 
   // ---------- 啟動 ----------
   paintNav();

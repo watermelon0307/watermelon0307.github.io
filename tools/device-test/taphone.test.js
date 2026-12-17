@@ -513,4 +513,36 @@ module.exports = async function (t) {
     t.ok(src.includes('QCA.push(["posts", "gen", "TEXT"]);'), 'posts.gen 用既有的追加遷移（舊資料是 NULL）');
     t.ok(/INSERT INTO posts\(id, author_type, author_id, content, created_at, gen\) VALUES\(\?, 'character', \?, \?, \?, \?\)/.test(src), '角色發朋友圈時記下 gen');
   }
+
+  t.section('遷移 posts.gen：照 index.app.js 的建表語句和追加遷移清單（QCA）真的跑一次：新資料庫、舊資料庫、跑兩次、回滾後舊程式照樣寫得進去');
+  {
+    // 建表語句（index.app.js 原本的 posts）和 QCA 裡 posts 的那幾欄，都從原始碼讀，不另外抄
+    const ddl = /CREATE TABLE IF NOT EXISTS posts \([\s\S]*?\n\);/.exec(src), qca = [];
+    const re = /\["posts", ?"(\w+)", ?"([^"]*)"\]/g;
+    for (let m; (m = re.exec(src));) qca.push([m[1], m[2]]);
+    t.ok(!!ddl && qca.some((x) => x[0] === 'gen'), '讀到 posts 的建表語句和追加遷移', qca);
+    // 跟 index.app.js 的 dCA.migrate 一樣：沒有這一欄才 ALTER TABLE ADD COLUMN
+    const migrate = (raw) => {
+      const known = new Set(raw.prepare('PRAGMA table_info(posts)').all().map((r) => r.name));
+      for (const [col, decl] of qca) if (!known.has(col)) { raw.exec('ALTER TABLE posts ADD COLUMN ' + col + ' ' + decl); known.add(col); }
+    };
+    const raw = new Sqlite.DatabaseSync(':memory:');
+    raw.exec(ddl[0]);
+    // 舊資料庫：還沒有 gen 的時候寫進去的角色貼文
+    raw.prepare("INSERT INTO posts (id, author_type, author_id, content, created_at) VALUES ('old1', 'character', 'ch1', '舊的貼文', 1)").run();
+    migrate(raw); migrate(raw);
+    const cols = raw.prepare('PRAGMA table_info(posts)').all().map((r) => r.name);
+    t.eq(cols.filter((c) => c === 'gen').length, 1, '舊資料庫：加上 gen 一欄（跑兩次也只加一次）');
+    const old = raw.prepare("SELECT gen FROM posts WHERE id = 'old1'").get();
+    t.eq([old.gen, TP.postGen(old.gen), TP.postGenLabel(old.gen)], [null, 'ai', 'AI 生成'], '舊的角色貼文：gen 是 NULL，標「AI 生成」，內容沒動');
+    raw.prepare("INSERT INTO posts(id, author_type, author_id, content, created_at, gen) VALUES('new1', 'character', 'ch1', '範本', 2, 'mock')").run();
+    t.eq(TP.postGenLabel(raw.prepare("SELECT gen FROM posts WHERE id = 'new1'").get().gen), '沒接上 AI 時的範本', '新程式寫的 mock 貼文標「沒接上 AI 時的範本」');
+    // 回滾：舊程式的寫法（沒有 gen）在遷移過的資料庫照樣寫得進去，SELECT * 多一欄沒關係
+    raw.prepare("INSERT INTO posts(id, author_type, author_id, content, created_at) VALUES('back1', 'character', 'ch1', '回滾後寫的', 3)").run();
+    t.eq(raw.prepare('SELECT COUNT(*) n FROM posts').get().n, 3, '回滾後舊程式照樣能寫、能讀（gen 是 NULL）');
+    const fresh = new Sqlite.DatabaseSync(':memory:');
+    fresh.exec(ddl[0]); migrate(fresh);
+    t.ok(fresh.prepare('PRAGMA table_info(posts)').all().some((r) => r.name === 'gen'), '新資料庫：建表後同樣加上 gen');
+    raw.close(); fresh.close();
+  }
 };

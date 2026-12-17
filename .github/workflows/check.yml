@@ -181,7 +181,7 @@ jobs:
           node tools/chat-time-test/time.e2e.mjs
       - name: 朋友圈可見性與發布草稿
         run: node tools/moments-test/moments.e2e.mjs
-      - name: TA 的手機：不顯示範本、標示來源、重試、相冊與音樂收藏
+      - name: TA 的手機：不顯示範本、標示來源、重試、相冊、行事曆、動態、音樂收藏
         run: node tools/char-test/ta-phone.e2e.mjs
       - name: 角色庫全名、別名、作品與手機搜尋
         run: |

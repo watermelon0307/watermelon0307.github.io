@@ -11,7 +11,10 @@
      2. 上鎖的手機「向 TA 申請查看」：沒有接上 AI 時只有一行系統通知，不替 TA 編一句話；聊天裡也只記那一行。
      3. 接上假的模型（只在測試瀏覽器裡）：AI 第一次沒有回應 → 說實話；按「重試」→ 這次寫好了，標「AI 生成」，次數少一次；
         AI 寫好的那一塊再重試不會被蓋掉、不扣次數；重試還是失敗會照實說；一天 3 次用完就停。
-     4. 平板 820×1180：同樣的畫面。
+     3b. 行事曆、動態：/phone/open 收得下、上鎖和養成門檻擋得住；行事曆只排真的紀錄（生日、你的計畫、TA 的提醒、AI 寫的日記和行程），
+        週／月切換、點了去真的地方（翻開日記、回到聊天）；動態兩個分頁、每一則標來源（範本照實標）、「在朋友圈打開」
+        「在 ANGEL.NET 打開」（直接打開 TA 的個人頁）、朋友圈看不到 TA 時照實說原因。
+     4. 平板 820×1180：同樣的畫面（含行事曆、動態）。
      每一個畫面都檢查：手機和平板都不能左右捲動，看得到的按鈕都至少 44×44。
    需要 Playwright（Chromium）：本機沒有的話 npm i --no-save playwright && npx playwright install chromium。 */
 import { createServer } from 'node:http';
@@ -166,7 +169,9 @@ async function layout(p, fr) {
     const bodyOver = body ? body.scrollWidth > body.clientWidth + 1 : false;
     document.querySelectorAll('#tproot button, #tproot input, #tproot [role="tab"], #tproot a[href]').forEach((el) => {
       if (!el.offsetParent || getComputedStyle(el).visibility === 'hidden') return;
-      if (el.offsetHeight < 44 || el.offsetWidth < 44) small.push(((el.getAttribute('aria-label') || el.innerText || el.className || el.tagName) + '').replace(/\s+/g, ' ').slice(0, 14) + ' ' + el.offsetWidth + 'x' + el.offsetHeight);
+      // 行事曆的日期格：手機螢幕 300px 只放得下七格 40px 寬（高照樣至少 44px）
+      const minW = el.classList.contains('tp-cday') ? 40 : 44;
+      if (el.offsetHeight < 44 || el.offsetWidth < minW) small.push(((el.getAttribute('aria-label') || el.innerText || el.className || el.tagName) + '').replace(/\s+/g, ' ').slice(0, 14) + ' ' + el.offsetWidth + 'x' + el.offsetHeight);
     });
     return { over, bodyOver, small: small.slice(0, 8) };
   });
@@ -246,7 +251,7 @@ async function offline() {
   // ---- 打開手機 ----
   const fr = await openPhone(p, c);
   const apps = await fr.$$eval('.tp-appic', (bs) => bs.map((b) => b.getAttribute('data-id') + (b.classList.contains('locked') ? ':locked' : '')));
-  eq(apps, ['schedule', 'memo', 'search', 'music', 'diary', 'chatlog', 'photos', 'track', 'wallet'], '桌面：九個 App 都在（養成模式關掉＝都不用等關係解鎖）');
+  eq(apps, ['schedule', 'calendar', 'memo', 'search', 'music', 'feed', 'diary', 'chatlog', 'photos', 'track', 'wallet'], '桌面：十一個 App 都在（多了行事曆、動態；養成模式關掉＝都不用等關係解鎖）');
   ok(!(await fr.$('.tp-now')), '桌面：行程是範本，就不顯示「現在在做什麼」');
   const below = await fr.$eval('.tp-below', (b) => b.innerText);
   ok(/標「AI 生成」的是 AI/.test(below) && /標「依資料整理」的是你們真的聊過/.test(below), '手機下面說清楚兩種標籤的意思', below);
@@ -470,6 +475,167 @@ async function withModel() {
   await ctx.close();
 }
 
+/* ---------- 行事曆、動態要用的真紀錄（今天的生日、你的計畫、TA 送出的提醒、AI 寫的日記和行程；朋友圈、ANGEL.NET 的貼文） ---------- */
+async function seedCalFeed(p, c) {
+  const plan = await api(p, '/api/life/plans', { body: { characterId: c.id, title: '睡前喝一杯水', repeat: 'daily', time: '22:30' } });
+  ok(plan.status === 200, '（準備）你的計畫：每天 22:30 睡前喝一杯水', plan.status);
+  await api(p, '/api/an/tick', { body: { sync: true, syncOnly: true } });   // 把角色整理成 ANGEL.NET 帳號（不呼叫模型）
+  return p.evaluate((c) => {
+    const db = YWVecMemApp.db, now = Date.now(), H = 3600e3, D = 864e5, d = new Date(now);
+    const ymd = (t) => { const x = new Date(t); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    const today = ymd(now), at = (h, m) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m || 0).getTime();
+    // TA 的生日就是今天；TA 今天早上已經傳訊息提醒你帶傘（送出了）
+    db.run("UPDATE characters SET data = json_set(data, '$.birthday', ?) WHERE id = ?", today.slice(5), c.id);
+    db.run("INSERT INTO jobs (id, type, character_id, run_at, payload, status, created_at) VALUES (?, 'reminder', ?, ?, ?, 'done', ?)", 'tpe_rm_' + c.id, c.id, at(8), JSON.stringify({ kind: 'message', label: '帶傘', reason: '下午會下雨' }), now - D);
+    // AI 寫的日記和行程（今天）；行事曆只讀已經有的，不先編
+    db.run("INSERT OR REPLACE INTO daily (date, kind, ref, data) VALUES (?, 'diary', ?, ?)", today, c.id, JSON.stringify({ date: today, mood: '安靜', text: '今天把畫稿交出去了，晚上在陽台吹了一會兒風。', src: 'ai' }));
+    db.run("INSERT OR REPLACE INTO daily (date, kind, ref, data) VALUES (?, 'schedule', ?, ?)", today, c.id, JSON.stringify([
+      { time: '09:00', activity: '在工作室畫分鏡', place: '工作室', mood: '專心', inner: '', source: 'ai' },
+      { time: '19:30', activity: '去河堤散步', place: '河堤', mood: '放鬆', inner: '', source: 'ai' }]));
+    // 朋友圈：AI 寫的、沒接上 AI 時的範本、舊的（沒有記來源）；別人的貼文不算
+    const post = (id, author, t, gen, text) => db.run("INSERT INTO posts (id, author_type, author_id, content, created_at, gen) VALUES (?, 'character', ?, ?, ?, ?)", id, author, text, t, gen);
+    post('tpe_pa_' + c.id, c.id, now - H, 'ai', '今天的雲很低，像是伸手就摸得到。');
+    post('tpe_pm_' + c.id, c.id, now - 2 * H, 'mock', '（範本）今天也是普通的一天。');
+    post('tpe_po_' + c.id, c.id, now - 3 * D, null, '三天前的舊貼文：新買的鋼筆很好寫。');
+    // ANGEL.NET：TA 的帳號發的兩則（AI 寫的、依資料整理的）
+    const acc = db.get('SELECT id, handle FROM an_accounts WHERE id = ?', c.id);
+    if (acc) {
+      db.run("INSERT INTO an_posts (id, author, kind, text, gen, basis, created_at) VALUES (?, ?, 'post', ?, 'ai', '{}', ?)", 'tpe_an1_' + c.id, c.id, '在 ANGEL.NET 也想說：今天的雲很低。', now - 2 * H);
+      db.run("INSERT INTO an_posts (id, author, kind, text, gen, basis, created_at) VALUES (?, ?, 'post', ?, 'sys', ?, ?)", 'tpe_an2_' + c.id, c.id, '連續畫圖第 30 天。', JSON.stringify({ facts: ['連續 30 天在聊天裡提到畫圖'] }), now - 5 * H);
+    }
+    return { today, account: acc ? acc.handle : '' };
+  }, c);
+}
+
+/* ================= 3b. 行事曆、動態（手機 390×844，沒有接上 AI） ================= */
+async function calFeed() {
+  console.log('\n行事曆與動態：只排真的紀錄、每一筆標來源、點了去真的地方；上鎖和養成門檻跟其他 App 一樣');
+  const { ctx, p, errs } = await open(390, 844);
+  const c = await mkChar(p, '江予禾');
+  const sd = await seedCalFeed(p, c);
+  ok(!!sd.account, '（準備）ANGEL.NET 有 TA 的帳號', sd);
+  const today = sd.today;
+
+  // ---- 後端：/phone/open 收得下新的 App；上鎖、養成門檻 ----
+  for (const a of ['calendar', 'feed']) eq((await api(p, '/api/characters/' + c.id + '/phone/open', { body: { app: a } })).status, 200, '/phone/open {app:"' + a + '"} 回 200');
+  eq((await api(p, '/api/characters/' + c.id + '/phone/open', { body: { app: 'nope' } })).status, 400, '/phone/open 不認得的 App 還是回 400');
+  const lockC = await mkChar(p, '上鎖的人', { privacyLock: { phone: true, diary: false } });
+  const lk1 = (await api(p, '/api/characters/' + lockC.id + '/phone/calendar')).body, lk2 = (await api(p, '/api/characters/' + lockC.id + '/phone/feed?src=angel')).body;
+  ok(lk1.locked === true && !lk1.items && lk2.locked === true && !lk2.posts, '手機上鎖：行事曆和動態都只回 locked，不給內容', [lk1, lk2]);
+  const gateC = await mkChar(p, '剛認識的人', { relation: '陌生人', growth: { enabled: true, startRelation: 'stranger' } });
+  const g1 = (await api(p, '/api/characters/' + gateC.id + '/phone/calendar')).body, g2 = (await api(p, '/api/characters/' + gateC.id + '/phone/feed')).body;
+  ok(g1.gate && g1.gate.feature === 'schedule' && !g1.items && g2.gate && g2.gate.feature === 'feed' && !g2.posts, '養成模式：行事曆跟日程同一個門檻、動態照「動態」門檻，還沒到就不給內容', [g1, g2]);
+  const ph = (await api(p, '/api/characters/' + gateC.id + '/phone')).body;
+  eq(ph.apps.filter((x) => x.id === 'calendar' || x.id === 'feed').map((x) => [x.id, x.state]), [['calendar', 'locked'], ['feed', 'locked']], '養成模式剛開始：桌面上的行事曆、動態是鎖著的');
+
+  // ---- 後端：行事曆、動態的內容 ----
+  const cal = (await api(p, '/api/characters/' + c.id + '/phone/calendar?month=' + today.slice(0, 7))).body;
+  const td = cal.items.filter((x) => x.date === today);
+  ok(['bday', 'plan', 'remind', 'diary'].every((k) => td.some((x) => x.kind === k)), '後端：今天有生日、你的計畫、TA 送出的提醒、TA 寫的日記', td.map((x) => [x.kind, x.title]));
+  ok(td.filter((x) => x.kind === 'plan').every((x) => x.sub === '你的計畫（TA 幫你記著）' && x.src === 'data'), '後端：你的計畫標「你的計畫（TA 幫你記著）」，來源是真的紀錄');
+  ok(cal.days[today] && cal.days[today].sched === 'ai' && cal.days[today].rows.length === 2, '後端：今天 AI 排的行程照實給', cal.days[today]);
+  ok(!Object.keys(cal.days).some((k) => k > today), '後端：還沒到的日子沒有行程（不先編）', Object.keys(cal.days));
+  eq(cal.items.filter((x) => x.kind === 'plan' && x.date < today).length, 0, '後端：計畫從建立那天才開始算');
+  const fm = (await api(p, '/api/characters/' + c.id + '/phone/feed?src=moments')).body;
+  eq(fm.posts.map((x) => [x.gen, x.genLabel]), [['ai', 'AI 生成'], ['mock', '沒接上 AI 時的範本'], ['ai', 'AI 生成']], '後端・朋友圈：只有 TA 的貼文，新的照 posts.gen 標，舊的（沒有記）當 AI 生成');
+  const fa = (await api(p, '/api/characters/' + c.id + '/phone/feed?src=angel')).body;
+  eq(fa.posts.map((x) => x.genLabel), ['AI 生成', '依資料整理'], '後端・ANGEL.NET：每一則都帶 genLabel');
+
+  // ---- 打開手機：行事曆 ----
+  const fr = await openPhone(p, c);
+  await app(fr, 'calendar');
+  eq(await fr.$$eval('.tp-cweek .tp-cday', (bs) => bs.length), 7, '行事曆：週條七天');
+  ok(!!(await fr.$('.tp-cweek .tp-cday.td.on[aria-current="date"]')), '行事曆：一打開就選在今天');
+  let rows = await fr.$$eval('.tp-cag li', (ls) => ls.map((l) => ({ t: l.innerText.replace(/\s+/g, ' '), chip: !!l.querySelector('.tp-chip'), h: l.firstElementChild.offsetHeight })));
+  ok(rows.length >= 4 && rows.every((r) => r.chip && r.h >= 44), '行事曆・今天：每一筆都標了來源、每一列至少 44px 高', rows);
+  ok(rows.some((r) => /江予禾 的生日/.test(r.t)) && rows.some((r) => /睡前喝一杯水/.test(r.t) && /TA 幫你記著/.test(r.t)) && rows.some((r) => /TA 傳訊息提醒了你/.test(r.t) && /帶傘/.test(r.t)) && rows.some((r) => /寫了日記/.test(r.t) && /AI 生成/.test(r.t)), '行事曆・今天：生日、你的計畫、TA 的提醒、TA 寫的日記都在', rows.map((r) => r.t));
+  let t = await bodyText(fr);
+  ok(/在工作室畫分鏡/.test(t) && /去河堤散步/.test(t), '行事曆・今天：AI 排的行程照實列出', t.slice(-300));
+  ok(tplHits(t).length === 0, '行事曆：看不到範本');
+  await check(p, fr, '行事曆・週', 'calendar-week');
+  await fr.evaluate(() => { const h = document.querySelector('.tp-cdh'), b = document.querySelector('#tpbody'); if (h && b) b.scrollTop = h.offsetTop - 8; });
+  await shot(p, 'calendar-agenda');
+  await fr.evaluate(() => { const b = document.querySelector('#tpbody'); if (b) b.scrollTop = b.scrollHeight; });
+  await shot(p, 'calendar-agenda-end');
+  await fr.evaluate(() => { const b = document.querySelector('#tpbody'); if (b) b.scrollTop = 0; });
+  // 月曆：格子、切換月份、回到今天
+  await fr.click('[data-a="cview"][data-v="month"]'); await settle(fr);
+  const dim = new Date(+today.slice(0, 4), +today.slice(5, 7), 0).getDate();
+  eq(await fr.$$eval('.tp-cmon .tp-cday', (bs) => bs.length), dim, '行事曆・月：這個月的每一天一格');
+  ok((await fr.$$eval('.tp-cmon .tp-cday', (bs) => bs.every((b) => b.offsetWidth >= 40 && b.offsetHeight >= 44))), '行事曆・月：每一格至少 40×44');
+  ok(await fr.$eval('.tp-cday.td .dots', (d) => d.children.length >= 1), '行事曆・月：今天有事，格子下面有小圓點');
+  await check(p, fr, '行事曆・月', 'calendar-month');
+  const t0 = await fr.$eval('.tp-cnav .tt', (x) => x.innerText);
+  await fr.click('[data-a="cmove"][data-n="1"]'); await settle(fr);
+  const t1 = await fr.$eval('.tp-cnav .tt', (x) => x.innerText);
+  ok(t1 !== t0 && /年 \d+ 月/.test(t1), '行事曆・月：可以切到下個月', [t0, t1]);
+  ok(/TA 的行程到了那天才會排/.test(await bodyText(fr)) || /這天沒有/.test(await bodyText(fr)), '下個月：不替還沒到的日子編行程，照實說');
+  await shot(p, 'calendar-next-month');
+  await fr.click('[data-a="ctoday"]'); await settle(fr);
+  eq(await fr.$eval('.tp-cnav .tt', (x) => x.innerText), t0, '按「今天」回到這個月');
+  await fr.click('[data-a="cview"][data-v="week"]'); await settle(fr);
+  // 點 TA 寫日記的那天 → 翻開那一頁；「返回」回到行事曆
+  await fr.click('.tp-cag [data-a="cdiary"]'); await settle(fr);
+  t = await bodyText(fr);
+  ok(/今天把畫稿交出去了/.test(t), '點「江予禾 寫了日記」：翻開那一頁日記', t.slice(0, 160));
+  await fr.click('.tp-aback[data-a="up"]'); await settle(fr);
+  ok(!!(await fr.$('.tp-cweek')), '日記按返回：回到行事曆');
+  // 點 TA 的提醒 → 回到聊天
+  await fr.click('.tp-cag [data-a="tochat"]');
+  const mf = await topFrame(p, 'Main.dc.html').catch(() => null);
+  ok(!!mf, '點 TA 的提醒：回到和 TA 的聊天', await topPage(p));
+  await p.evaluate(() => WarmthOS.back()); await sleep(1200);
+  const fr2 = await topFrame(p, 'TaPhone.html'); await settle(fr2);
+
+  // ---- 動態：朋友圈 ----
+  await app(fr2, 'feed');
+  const tabs = await fr2.$$eval('[data-a="ftab"]', (bs) => bs.map((b) => b.textContent + ':' + b.getAttribute('aria-selected')));
+  eq(tabs, ['朋友圈:true', 'ANGEL.NET:false'], '動態：兩個分頁，先看朋友圈');
+  let cards = await fr2.$$eval('.tp-post', (ls) => ls.map((l) => ({ chip: (l.querySelector('.tp-chip') || {}).textContent || '', tpl: l.classList.contains('tpl'), note: !!l.querySelector('.tp-tplnote'), t: l.querySelector('.tx').textContent })));
+  ok(cards.length === 3 && cards.every((x) => x.chip), '朋友圈：TA 的三則貼文，每一則都有來源標示', cards);
+  ok(cards.filter((x) => x.tpl).length === 1 && cards.find((x) => x.tpl).chip === '沒接上 AI 時的範本' && cards.find((x) => x.tpl).note, '沒接上 AI 時的範本：標「沒接上 AI 時的範本」，寫明不是 TA 寫的', cards);
+  await check(p, fr2, '動態・朋友圈', 'feed-moments');
+  await fr2.click('[data-a="fmoments"]');
+  ok(!!(await topFrame(p, 'Moments.dc.html').catch(() => null)), '按「在朋友圈打開」：打開朋友圈');
+  await p.evaluate(() => WarmthOS.back()); await sleep(1200);
+  const fr3 = await topFrame(p, 'TaPhone.html'); await settle(fr3);
+  // ---- 動態：ANGEL.NET ----
+  if (!(await fr3.$('[data-a="ftab"]'))) await app(fr3, 'feed');
+  await fr3.click('[data-a="ftab"][data-t="angel"]'); await settle(fr3);
+  cards = await fr3.$$eval('.tp-post', (ls) => ls.map((l) => ({ chip: (l.querySelector('.tp-chip') || {}).textContent || '', bs: (l.querySelector('.bs') || {}).textContent || '' })));
+  eq(cards.map((x) => x.chip), ['AI 生成', '依資料整理'], 'ANGEL.NET：每一則都直接標 genLabel');
+  ok(/根據：連續 30 天/.test(cards[1] && cards[1].bs), '依資料整理的那則寫出根據', cards);
+  ok((await bodyText(fr3)).indexOf(sd.account) >= 0, 'ANGEL.NET：寫出 TA 的帳號');
+  await check(p, fr3, '動態・ANGEL.NET', 'feed-angel');
+  await fr3.click('[data-a="fangel"][data-id]');
+  const af = await topFrame(p, 'Angel.html').catch(() => null);
+  ok(!!af, '按「在 ANGEL.NET 打開」：打開 ANGEL.NET');
+  if (af) {
+    const prof = await af.waitForFunction((n) => { const x = document.querySelector('.an-prof h3'); return x && x.textContent.indexOf(n) >= 0; }, c.name, { timeout: 30000 }).then(() => true).catch(() => false);
+    ok(prof, 'ANGEL.NET 直接打開 TA 的個人頁（an:open → AN.openProfile）');
+    ok(await af.evaluate(() => sessionStorage.getItem('an:open') === null), 'an:open 用過就清掉（下次打開 ANGEL.NET 不會又跳到 TA 的個人頁）');
+    await shot(p, 'feed-angel-profile');
+  }
+  // ---- 朋友圈看不到 TA（你在別的地方隱藏了 TA 的動態，再回到手機）：照實說原因，不是錯誤 ----
+  await p.evaluate((id) => YWVecMemApp.db.run("UPDATE characters SET data = json_set(data, '$.rel.hidden', json('true')) WHERE id = ?", id), c.id);
+  // 返回：先關掉個人頁，再回到 TA 的手機
+  for (let i = 0; i < 4 && !/TaPhone/.test(await topPage(p)); i++) { await p.evaluate(() => WarmthOS.back()); await sleep(1200); }
+  const off = (await api(p, '/api/characters/' + c.id + '/phone/feed?src=moments')).body;
+  ok(off.off && off.off.why === 'hidden' && off.posts.length === 0, '後端：隱藏了 TA 的動態，朋友圈分頁回原因、不回貼文', off);
+  // 回到手機：動態會重新讀（封鎖、隱藏隨時會變），切回朋友圈分頁
+  const fr4 = await topFrame(p, 'TaPhone.html'); await settle(fr4);
+  if (!(await fr4.$('[data-a="ftab"]'))) await app(fr4, 'feed');
+  await fr4.click('[data-a="ftab"][data-t="moments"]'); await settle(fr4);
+  await fr4.waitForSelector('[data-a="fblock"]', { timeout: 15000 }).catch(() => {});   // 回到前景時重新讀的那一次回來了
+  t = await bodyText(fr4);
+  ok(/你隱藏了 江予禾 的動態/.test(t) && !/今天的雲很低/.test(t) && !!(await fr4.$('[data-a="fblock"]')), '朋友圈看不到 TA：說清楚原因，給「打開黑名單」', t.slice(0, 200));
+  await check(p, fr4, '動態・看不到 TA', 'feed-hidden');
+  await fr4.click('[data-a="fblock"]');
+  ok(!!(await topFrame(p, 'Blocklist.html').catch(() => null)), '按「打開黑名單」：打開黑名單');
+  eq(errs, [], '行事曆與動態：沒有程式錯誤');
+  await ctx.close();
+}
+
 /* ================= 4. 平板 820×1180 ================= */
 async function tablet() {
   console.log('\n平板 820×1180：手機畫面、相冊、音樂、鎖定畫面都不溢出');
@@ -489,6 +655,15 @@ async function tablet() {
   await app(fr, 'memo');
   ok((await labels(fr)).noai === 1, '平板・備忘錄：沒接上 AI 照實說');
   await check(p, fr, '平板・備忘錄', 'tablet-memo');
+  await seedCalFeed(p, c);
+  await app(fr, 'calendar');
+  ok(await fr.$$eval('.tp-cag li', (ls) => ls.length >= 4 && ls.every((l) => !!l.querySelector('.tp-chip'))), '平板・行事曆：每一筆都標來源');
+  await check(p, fr, '平板・行事曆・週', 'tablet-calendar-week');
+  await fr.click('[data-a="cview"][data-v="month"]'); await settle(fr);
+  await check(p, fr, '平板・行事曆・月', 'tablet-calendar-month');
+  await app(fr, 'feed');
+  ok((await fr.$$eval('.tp-post', (ls) => ls.length)) === 3, '平板・動態：朋友圈三則');
+  await check(p, fr, '平板・動態', 'tablet-feed');
   const c2 = await mkChar(p, '何星河', { privacyLock: { phone: true, diary: false } });
   const fr2 = await openPhone(p, c2);
   await check(p, fr2, '平板・鎖定畫面', 'tablet-lock');
@@ -500,7 +675,7 @@ const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
 BR = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const ONLY = process.env.TAPHONE_ONLY || '';
-for (const [n, f] of [['offline', offline], ['privacy', privacy], ['model', withModel], ['tablet', tablet]]) {
+for (const [n, f] of [['offline', offline], ['privacy', privacy], ['model', withModel], ['calfeed', calFeed], ['tablet', tablet]]) {
   if (ONLY && ONLY.split(',').indexOf(n) < 0) continue;
   try { await f(); } catch (e) { fail++; failed.push(n + ' 中斷：' + (e && e.message)); console.log('  ✗ ' + n + ' 中斷：' + (e && e.stack || e)); }
 }
