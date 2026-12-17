@@ -486,20 +486,24 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
   .wos-homebar { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }   /* 長按 Home 條不要跳出 iOS 的選字／放大鏡 */
   .wos-win.top:not(.wos-tiled) > .wos-recents:not([hidden]) { display: flex; }
 }
+/* 小鍵只佔 Home 條自己那一條（橫線右邊、Home 條範圍內的空位），絕不多蓋到 App 的畫面：
+   按得到的範圍＝那塊空位（390 寬時 27×24），看得到的小膠囊稍微超出一點也不接觸控（pointer-events: none），超出的地方照樣點到 App。 */
 .wos-recents {
-  position: absolute; z-index: 4; bottom: 0; left: calc(50% + var(--ds, 1) * 90px);
-  width: 44px; height: 44px; margin: 0; border: 0; background: none; cursor: pointer;
-  padding: 0 0 calc(var(--ds, 1) * 9.5px - 9px + env(safe-area-inset-bottom, 0px) * .4);   /* 小鍵的中線對齊 Home 條橫線的中線 */
-  align-items: flex-end; justify-content: center; touch-action: none;
+  position: absolute; z-index: 4; bottom: 0; left: calc(50% + var(--ds, 1) * 63px);
+  width: calc(var(--ds, 1) * 27px); height: calc(var(--ds, 1) * 24px + env(safe-area-inset-bottom, 0px) * .4);
+  margin: 0; border: 0; background: none; cursor: pointer; box-sizing: border-box; overflow: visible;
+  padding: 0 0 calc(var(--ds, 1) * 9.5px - 8px + env(safe-area-inset-bottom, 0px) * .4);   /* 小鍵的中線對齊 Home 條橫線的中線 */
+  align-items: flex-end; justify-content: flex-start; touch-action: none;
   -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; outline: none;
 }
 .wos-recents > span {
-  display: flex; align-items: center; gap: 3px; height: 18px; padding: 0 7px 0 6px; box-sizing: border-box; border-radius: 99px;
-  background: rgba(255, 255, 255, .66); color: #1C2330; font: 700 11px/1 var(--wk-sans); font-variant-numeric: tabular-nums;
+  pointer-events: none; flex: none; margin-left: calc(var(--ds, 1) * 3px);
+  display: flex; align-items: center; gap: 2px; height: 16px; padding: 0 5px 0 4px; box-sizing: border-box; border-radius: 99px;
+  background: rgba(255, 255, 255, .66); color: #1C2330; font: 700 10.5px/1 var(--wk-sans); font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 .5px rgba(0, 0, 0, .3), 0 1px 8px rgba(0, 0, 0, .32);
   transition: scale .2s cubic-bezier(.2, .8, .2, 1), background .2s;
 }
-.wos-recents svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wos-recents svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .wos-recents:active > span { scale: .9; background: #fff; transition-duration: .08s; }
 .wos-recents:focus-visible > span { outline: 2px solid var(--wk-acc); outline-offset: 2px; background: #fff; }
 @media (hover: hover) { .wos-recents:hover > span { background: rgba(255, 255, 255, .9); } }
