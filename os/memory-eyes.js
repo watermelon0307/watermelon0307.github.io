@@ -346,7 +346,9 @@
     var h = MM.tabs() + MM.head('05', 'Observation Notes', '觀察手記', esc(S.ch.name) + ' 一邊相處一邊寫下的筆記：為什麼記得、還掛在心上的事、你提醒過的話。');
     if (stateSnap?.cid===S.cid && window.WarmthState) {
       var WS = window.WarmthState, vals = stateSnap.values, idx = vals.map(function (v, i) { return i; }).filter(function (i) { return WS.DEFS[i].g !== 'axis'; }).sort(function (a, b) { return vals[b] - vals[a]; }).slice(0, 3);
-      h += '<section class="mm-paper"><div class="k">此刻的 TA（模擬）</div><h3>' + esc(stateSnap.moodEmoji || '') + ' ' + esc(stateSnap.mood || '平靜') + (stateSnap.doing ? ' · 正在' + esc(stateSnap.doing.label || '') : '') + '</h3><ul>' +
+      // 在做什麼：行程（跟 TA 的一天同一份）＋生活模擬的細節，WarmthState.doingText 統一寫法「行程：…・此刻：…（模擬）」（L3）
+      var doing = stateSnap.doing ? (WS.doingText ? WS.doingText(stateSnap.doing) : stateSnap.doing.label ? '此刻：' + stateSnap.doing.label + '（模擬）' : '') : '';
+      h += '<section class="mm-paper"><div class="k">此刻的 TA（模擬）</div><h3>' + esc(stateSnap.moodEmoji || '') + ' ' + esc(stateSnap.mood || '平靜') + '</h3>' + (doing ? '<p class="mm-doing" style="margin:2px 0 8px;font-size:13.5px;line-height:1.6;color:var(--sub)">' + esc(doing) + '</p>' : '') + '<ul>' +
         idx.map(function (i) { var d = WS.DEFS[i]; return '<li><span style="color:' + d.c + '">●</span><span>' + esc(d.zh) + '　<span class="mm-mono" style="font-size:12px;color:var(--sub)">' + (vals[i] / 100).toFixed(2) + '</span>　<small style="color:var(--dim)">' + esc(WS.band(vals[i])) + '</small></span></li>'; }).join('') +
         '</ul><p class="mm-note" style="margin:8px 0 0">' + esc(WS.NOTICE) + '</p><div style="margin-top:10px"><button class="mm-btn sm" data-m="gallery">走進心象美術館 ›</button></div></section>';
     }

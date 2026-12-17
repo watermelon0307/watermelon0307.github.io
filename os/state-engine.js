@@ -160,9 +160,25 @@
       values: DEFS.map(function (d) { return out[d.key].v; }),
       sources: DEFS.map(function (d) { return out[d.key].sources; }),
       mood: st.label || '', moodEmoji: st.emoji || '', lines: st.lines || [],
-      doing: inner.now ? { label: inner.now.label, emoji: inner.now.emoji, asleep: asleep } : null,
+      doing: doingOf(inner, asleep),
       enabled: !!(st.enabled || inner.enabled)
     };
+  }
+
+  // ---------- TA 現在在做什麼（L3）：行程（/inner 的 schedule，跟 TA 的一天同一份）＋生活模擬的細節（/inner 的 now） ----------
+  // 畫面一律寫「行程：上班・此刻：休息一下（模擬）」：只有行程就只寫行程，只有模擬就只寫「此刻：…（模擬）」。
+  function doingOf(inner, asleep) {
+    var n = inner && inner.now, sc = inner && inner.schedule;
+    var sched = sc && typeof sc.activity === 'string' && sc.activity ? { time: String(sc.time || ''), activity: sc.activity, place: String(sc.place || ''), busy: !!sc.busy } : null;
+    if (!n && !sched) return null;
+    var d = { label: n ? n.label : '', emoji: n ? n.emoji : '', asleep: !!asleep, sched: sched };
+    d.text = doingText(d);
+    return d;
+  }
+  function doingText(d) {
+    if (!d) return '';
+    var a = d.sched && d.sched.activity ? '行程：' + d.sched.activity : '', b = d.label ? '此刻：' + d.label + '（模擬）' : '';
+    return a && b ? a + '・' + b : a || b;
   }
 
   // ---------- 角色人格與事件（PART 13：每位角色獨立的基準值、敏感度、事件權重、變化上限、回歸速度） ----------
@@ -573,7 +589,7 @@
 
   window.WarmthState = {
     DEFS: DEFS, GROUPS: GROUPS, BY: BY, NOTICE: NOTICE,
-    compute: compute, capture: capture, derive: derive, history: history, readHistory: readHistory, clearHistory: clearHistory, latest: latest, watch: watch,
+    compute: compute, capture: capture, derive: derive, doingText: doingText, history: history, readHistory: readHistory, clearHistory: clearHistory, latest: latest, watch: watch,
     event: event, events: events, EVENTS: EVENTS, profile: profile, explain: explain, mode: mode, setMode: setMode, hash: hash,
     band: function (v) { return v < 20 ? '很低' : v < 40 ? '偏低' : v < 60 ? '中等' : v < 80 ? '偏高' : '很高'; }
   };

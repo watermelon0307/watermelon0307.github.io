@@ -104,3 +104,96 @@ assert.deepEqual(Object.keys(gate.q),[]);
 assert.equal(api.isPriority({purpose:'task'}),false);
 assert.equal(api.isPriority({purpose:'chat'}),true);
 console.log('✓ day requests share a single reservation, retain cancellation, stay isolated and release their queue');
+
+// ── L3（2026-12-17）：「TA 現在在做什麼」只有一個來源 ──
+// /inner（CyA）的 schedule、/schedule 的 now、主畫面 peek 的 sim 都從同一份存好的行程和生活模擬來，切出真的函式在 vm 裡跑。
+{
+  function fnSrc(name){
+    const m=new RegExp('\\n(async )?function '+name.replace(/\$/g,'\\$')+'\\(').exec(src);
+    assert.ok(m,'找不到 function '+name);
+    const from=m.index+1, to=src.indexOf('\n}',from);
+    return src.slice(from,to+2);
+  }
+  function constLine(head){
+    const from=src.indexOf(head);
+    assert.ok(from>=0,'找不到 '+head);
+    return src.slice(from,src.indexOf('\n',from));
+  }
+  const names=['Fs','Ye','Bg','p7','fg','gJ','ywDayRaw','ywDayRows','ywDayPublic','ywDayError','ywDayRevision','ywDayGuard',
+    'ywSchedView','ywNowSched','ywNowSchedSafe','ywNowSim','hAA','bn','CyA'];
+  const NOW=new Date(2026,11,17,10,30), TODAY='2026-12-17', T=NOW.getTime();
+  const daily=new Map(), inner=new Map();
+  let allowed=true, engine=true, woCalls=0;
+  const box=vm.createContext({
+    console,Intl,Date,Number,String,JSON,Math,Array,Object,Set,Map,
+    Lo:{createHash:()=>({update:(s)=>({digest:()=>'h'+String(s).length})})},
+    st:(s,d)=>{try{return JSON.parse(s);}catch{return d;}},
+    zA:(_,id)=>id==='gone' ? null : {id,name:'測試',kind:'custom',data:{}},
+    ba:()=>allowed,
+    hc:(ch)=>ch.kind!=='npc',
+    Hm:(_,id)=>inner.get(id) ?? null,
+    _m:(s)=>s ? JSON.parse(s) : null,
+    // vS：存著的 life 讀不懂時補一份新的（休息、時間是現在）——跟真的一樣，用來確認不會把它當成「此刻」
+    vS:(raw,now)=>({life:raw.life && typeof raw.life.doing==='string' && Number.isFinite(raw.life.steppedAt) ? raw.life : {doing:'rest',steppedAt:now}}),
+    Wo:async()=>{woCalls++;return [];},
+    RS:async()=>null,
+    jn:()=>engine ? {w:{doc:{life:{doing:'walk',energy:5,needs:{}},dreams:[],interests:[],goals:[],artifacts:[],lifeLog:[],thoughts:{fleeting:[],lingering:[]},preoccupations:[],awareness:{current:null},self:[]},
+      now:T,t:{life:{actions:{walk:{label:'散步',emoji:''}},energyMax:10,needMax:1},interests:{},dream:{}},ch:{id:'a',data:{}},sleep:()=>({presence:'free'})}} : null,
+    Dg:()=>TODAY, LS:()=>[], Ym:[], Tm:()=>false, n$:()=>false, _F:'夢', TwA:'',
+  });
+  vm.runInContext(names.map(fnSrc).join('\n')+'\n'+constLine('const ywNowSimMaxMs')+'\n'+constLine('const nZ = ')+
+    '\nglobalThis.out={ywSchedView,ywNowSched,ywNowSim,CyA};',box);
+  const {ywSchedView,ywNowSched,ywNowSim,CyA}=box.out;
+  const tuning={inner:{life:{actions:{walk:{label:'散步',emoji:'🚶'},rest:{label:'休息',emoji:''}}}}};
+  const app={
+    now:()=>new Date(NOW),
+    db:{get:(sql,date,id)=>daily.has(id+'|'+date) ? {data:daily.get(id+'|'+date)} : undefined},
+    llm:{get:()=>({name:'mock'})},
+    data:{tuning}
+  };
+  const ch=(id)=>({id,name:'測試',kind:'custom',data:{}});
+  const lock=()=>allowed ? null : '到「朋友」就能看 TA 的行程';
+  daily.set('a|'+TODAY,JSON.stringify([
+    {time:'07:00',activity:'起床',place:'家'},
+    {time:'09:00',activity:'上班',place:'工作室',busy:true},
+    {time:'12:00',activity:'午餐',place:''}
+  ]));
+  // 1. /schedule 的 now 那一段＝ywNowSched＝CyA 的 schedule
+  const view=await ywSchedView(app,'a',lock,'',null,{peek:true});
+  const row=view.today.find(r=>r.time===view.now);
+  assert.equal(view.now,'09:00');
+  const want={time:row.time,activity:row.activity,place:row.place,busy:row.busy};
+  assert.deepEqual({...ywNowSched(app,ch('a'))},want);
+  assert.deepEqual({...(await CyA(app,'a')).schedule},want);
+  assert.equal((await CyA(app,'a')).now.label,'散步');
+  engine=false;
+  assert.deepEqual({...(await CyA(app,'a')).schedule},want,'內心生活沒開也照樣給行程');
+  assert.equal((await CyA(app,'a')).now,null);
+  engine=true;
+  assert.equal(woCalls,0,'peek 不替 TA 排行程');
+  // 2. 關係還沒到（/schedule locked）：三個地方都沒有
+  allowed=false;
+  const locked=await ywSchedView(app,'a',lock,'',null,{peek:true});
+  assert.ok(locked.locked); assert.equal(locked.now,null); assert.equal(locked.sim,null);
+  assert.equal(ywNowSched(app,ch('a')),null);
+  assert.equal((await CyA(app,'a')).schedule,null);
+  allowed=true;
+  // 3. 今天沒有行程：null（不排）
+  assert.equal(ywNowSched(app,ch('b')),null);
+  assert.equal((await ywSchedView(app,'b',lock,'',null,{peek:true})).now,null);
+  assert.equal(woCalls,0);
+  // 4. 生活模擬的「此刻」（只讀）：10 分鐘前算的 → 散步；超過 2 小時沒算 → 沒有；存的讀不懂（被補成新的）→ 沒有；情緒引擎關了 → 沒有
+  const life=(at,doing='walk')=>JSON.stringify({life:{doing,steppedAt:at,energy:5,needs:{}}});
+  inner.set('a',life(T-10*60000));
+  assert.deepEqual({...ywNowSim(app,ch('a'))},{action:'walk',label:'散步',emoji:'🚶',at:T-10*60000});
+  assert.deepEqual({...(await ywSchedView(app,'a',lock,'',null,{peek:true})).sim},{action:'walk',label:'散步',emoji:'🚶',at:T-10*60000});
+  inner.set('a',life(T-3*3600000));
+  assert.equal(ywNowSim(app,ch('a')),null);
+  inner.set('a',JSON.stringify({life:{broken:true}}));
+  assert.equal(ywNowSim(app,ch('a')),null);
+  inner.set('a',life(T-60000));
+  assert.equal(ywNowSim(app,{...ch('a'),kind:'npc'}),null);
+  inner.delete('a');
+  assert.equal(ywNowSim(app,ch('a')),null);
+  console.log('✓ L3: /inner schedule, /schedule now and the home peek sim read one stored source and stay hidden when locked or stale');
+}

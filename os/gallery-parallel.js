@@ -267,7 +267,9 @@
   function moodOf(snap, long) {
     if (!snap) return '讀取狀態中…';
     var m = (snap.moodEmoji ? snap.moodEmoji + ' ' : '') + (snap.mood || '心情暫無資料');
-    if (long && snap.doing && snap.doing.label) m += ' · 正在' + snap.doing.label;
+    // 在做什麼：「行程：…・此刻：…（模擬）」，跟記憶館、主畫面同一種寫法（WarmthState.doingText，L3）
+    var WS = window.WarmthState, d = long && snap.doing ? (WS && WS.doingText ? WS.doingText(snap.doing) : snap.doing.label ? '此刻：' + snap.doing.label + '（模擬）' : '') : '';
+    if (d) m += ' · ' + d;
     return m;
   }
   function topsHtml(snap, mini) {
