@@ -343,17 +343,34 @@ module.exports = async function (t) {
       registration: { scope: 'https://watermelon0307.github.io/', showNotification: (title, opt) => { shown.push({ title, opt }); return Promise.resolve(); }, navigationPreload: { enable: () => Promise.resolve() }, pushManager: { subscribe: (o) => { posted.push({ resub: !!o.applicationServerKey }); return Promise.resolve({}); } } },
       clients: { matchAll: () => Promise.resolve(clientList), openWindow: (u) => { opened.push(u); return Promise.resolve(null); }, claim: () => Promise.resolve() },
     };
-    // 快取的假物件（sw.js 現在用 open／add／match／put／keys／delete 與 caches.match）
+    // 首次安裝需經 fetch 檢查同源回應、類型和快取權限，再用 put 儲存。
     const OFF = 'https://watermelon0307.github.io/offline.html';
-    const cacheObj = { add: (u) => { cacheStore.set(String(u), 'OFFLINE'); return Promise.resolve(); }, match: () => Promise.resolve(undefined), put: () => Promise.resolve(), keys: () => Promise.resolve([]), delete: () => Promise.resolve(true) };
-    const caches = { open: () => Promise.resolve(cacheObj), keys: () => Promise.resolve(['yw-offline-v0', 'yw-offline-v1', 'other']), delete: (k) => { cacheStore.set('deleted:' + k, 1); return Promise.resolve(true); }, match: (u) => Promise.resolve(cacheStore.has(String(u)) ? new Response('<h1>現在連不上餘溫</h1>', { status: 200 }) : undefined) };
+    const cacheObj = {
+      match: async (u) => cacheStore.get(String(u))?.clone(),
+      put: async (u, res) => { cacheStore.set(String(u), res.clone()); },
+      keys: async () => [],
+      delete: async (u) => cacheStore.delete(String(u)),
+    };
+    const caches = {
+      open: async () => cacheObj,
+      keys: async () => ['yw-offline-v0', 'yw-offline-v1', 'other'],
+      delete: async (k) => { cacheStore.set('deleted:' + k, 1); return true; },
+      match: cacheObj.match,
+    };
     let netOK = true;
-    const ctx = vm.createContext({ self, caches, URL, Response, Headers, Promise, String, Number, JSON, Date, console, encodeURIComponent, fetch: () => (netOK ? Promise.resolve(new Response('ONLINE')) : Promise.reject(new TypeError('offline'))) });
+    const fetch = async (req, options) => {
+      if (!netOK) throw new TypeError('offline');
+      if (req !== OFF) return new Response('ONLINE');
+      t.ok(options?.signal instanceof AbortSignal && !options.signal.aborted, '離線頁下載可以中止');
+      const file = new Response('<h1>現在連不上餘溫</h1>', {headers:{'Content-Type':'text/html'}});
+      return Object.defineProperties(file, { type: {value:'basic'}, url: {value:OFF} });
+    };
+    const ctx = vm.createContext({ self, caches, URL, Response, Headers, AbortController, setTimeout, clearTimeout, Promise, String, Number, JSON, Date, console, encodeURIComponent, fetch });
     vm.runInContext(code, ctx, { filename: 'sw.js' });
     const ev = (o) => { const w = []; return Object.assign({ waitUntil: (p) => w.push(p), respondWith: (p) => { ev.resp = p; }, __w: w }, o); };
     const done = async (e) => { await Promise.all(e.__w); };
     let e = ev({}); H.install(e); await done(e);
-    t.ok(cacheStore.get(OFF) === 'OFFLINE', '安裝時先存好離線頁');
+    t.eq(await (await cacheObj.match(OFF))?.text(), '<h1>現在連不上餘溫</h1>', '安裝時先存好離線頁');
     e = ev({}); H.activate(e); await done(e);
     t.ok(cacheStore.has('deleted:yw-offline-v0') && !cacheStore.has('deleted:other'), '舊的離線頁快取清掉，別人的不動');
     e = ev({ data: { json: () => ({ v: 1, id: 'p_j1', kind: 'message', title: '餘溫', body: '沈硯傳了一則訊息', url: '/chat/c1', tag: 'msg-a', at: 1 }) } });
@@ -379,7 +396,8 @@ module.exports = async function (t) {
     t.eq(await (await ev.resp).text(), 'ONLINE', '打開頁面：網路優先');
     netOK = false;
     e = ev({ request: { mode: 'navigate', method: 'GET', url: 'https://watermelon0307.github.io/index.html', headers: new Headers() }, preloadResponse: Promise.resolve(undefined) }); H.fetch(e);
-    t.ok(/現在連不上餘溫/.test(await (await ev.resp).text()), '沒網路：給離線頁');
+    const back = await ev.resp;
+    t.eq([back.status, await back.text()], [200, '<h1>現在連不上餘溫</h1>'], '沒網路：給剛才存的離線頁');
     clientList = [{ url: 'https://watermelon0307.github.io/index.html', postMessage: (m) => posted.push(m) }];
     e = ev({ oldSubscription: { options: { applicationServerKey: new Uint8Array(65).buffer } } }); H.pushsubscriptionchange(e); await done(e);
     t.ok(posted.some((m) => m.resub) && posted.some((m) => m.type === 'yw-push-resubscribe'), '推播服務換訂閱：先在本機重新訂閱，再請開著的頁面存到伺服器');

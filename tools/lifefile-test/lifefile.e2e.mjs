@@ -504,7 +504,7 @@ async function run(w, h, full) {
 
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-BR = await chromium.launch();
+BR = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
   await run(390, 844, true);
   await run(820, 1180, false);
