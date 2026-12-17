@@ -151,10 +151,14 @@ try {
     await a.p.waitForFunction(()=>YWCloud.status().cloud?.rev===3 && YWCloud.status().state==='idle');
     assert.equal(db.meta.rev,3);
   });
-  for(const phase of ['before confirmation','during download','auto download']){
+  for(const phase of ['before confirmation','while fetching manifest','during download','auto download']){
     await run('local edit '+phase,async()=>{
       const db=cloud(),a=await fixture(db),b=await fixture(db);
       await sync(a.p);await sync(b.p);
+      let downloads=0;
+      a.p.on('request',req=>{
+        if(req.method()==='GET' && new URL(req.url()).pathname.startsWith('/storage/v1/object/'))downloads++;
+      });
       if(phase!=='auto download')await setData(a.p,'A');
       await setData(b.p,'B');await sync(b.p);
       if(phase==='auto download'){
@@ -166,7 +170,8 @@ try {
       }else{
         assert.equal((await sync(a.p)).state,'wait');
         if(phase==='before confirmation')await setData(a.p,'A2');
-        const h=phase==='during download'?a.pause('download'):null;
+        const h=phase==='during download'?a.pause('download'):
+          phase==='while fetching manifest'?a.pause('warmth_save_get'):null;
         await confirm(a.p,'use-cloud');
         if(h){await h.entered();await setData(a.p,'A2');h.resume();}
       }
@@ -174,6 +179,7 @@ try {
         (window.YWCloud?.status().state==='wait'&&document.querySelector('#ywcl.in [data-a="use-cloud"]')));
       assert.equal(await a.p.evaluate(()=>sessionStorage.getItem('restored')),null,'restore superseded a newer local edit');
       assert.equal(await peek(a.p),'A2');
+      if(phase==='while fetching manifest')assert.equal(downloads,0,'local edit already requires confirmation');
       assert.equal(db.meta.rev,2);
       assert.ok(await control(a.p,'use-cloud').isVisible());
     });

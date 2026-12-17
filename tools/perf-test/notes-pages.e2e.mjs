@@ -224,12 +224,36 @@ async function samplesCase(viewport,full) {
 
     // 5) 手帳：四本範例標「範例」；翻開看不算改；改過的、自己做的留著
     let diary=await open('Diary');
+    // A resumed OS window can already be in the book. Wait for the requested
+    // openBook callback, which also closes the previous import sheet.
+    async function openMine(){
+      const id=await diary.evaluate(()=>{
+        const i=WOS.instance(),id=i.state.data.books.find(b=>b.title==='我的手帳').id;
+        i.openBook(id);
+        return id;
+      });
+      await diary.waitForFunction(id=>{
+        const s=WOS.instance().state;
+        return s.view==='book' && s.bid===id && !s.opening && !s.sheet;
+      },id);
+    }
+    async function addMusicPage(){
+      const {old,next}=await diary.evaluate(()=>{
+        const i=WOS.instance(),old=i.page().id,next=i.state.pg+1;
+        i.addPage('music');
+        return {old,next};
+      });
+      await diary.waitForFunction(({old,next})=>{
+        const i=WOS.instance();
+        return i.state.pg===next && !i.state.flip && i.page().id!==old;
+      },{old,next});
+    }
     assert.equal(await diary.locator('.meta .smp').count(),4);
     assert.match(await diary.getByRole('group',{name:'範例手帳'}).innerText(),/有 4 本是 App 附的範例/);
     await shot('diary-shelf');
     await diary.getByRole('button',{name:'打開《草莓日常 ♡》（範例）'}).click();
     await diary.waitForFunction(()=>WOS.instance().state.view==='book');
-    await diary.waitForTimeout(400);
+    await diary.locator('.top .tt .smp').waitFor();
     assert.equal(await diary.locator('.top .tt .smp').count(),1,'範例 in the open notebook');
     await shot('diary-book');
     await diary.getByRole('button',{name:'回到書架'}).click();
@@ -249,15 +273,13 @@ async function samplesCase(viewport,full) {
     assert.deepEqual(out.diary,['我的兔兔','我的手帳']);
 
     // 6) 音樂：沒有播放紀錄時，手帳和短信都說沒有（不放編的歌）
-    await diary.evaluate(()=>{ const i=WOS.instance(); i.openBook(i.state.data.books.find(b=>b.title==='我的手帳').id); });
-    await diary.waitForFunction(()=>WOS.instance().state.view==='book');
+    await openMine();
     await diary.evaluate(()=>WOS.instance().setState({sheet:'imp',imp:'music'}));
     await diary.waitForFunction(()=>document.body.innerText.includes('還沒有播放紀錄'));
     assert.equal(await diary.getByRole('link',{name:'打開音樂'}).count(),1);
     assert.ok(!(await diary.evaluate(()=>document.body.innerText)).includes('虛構曲目'));
     await shot('diary-music-empty');
-    await diary.evaluate(()=>WOS.instance().addPage('music'));
-    await diary.waitForTimeout(700);
+    await addMusicPage();
     assert.equal(await diary.evaluate(()=>WOS.instance().page().items.filter(x=>x.k==='ticket').length),0,'no invented song on the music page');
     await home();
     let msg=await open('Messages',()=>{ const i=window.WOS?.instance(); return !!(i && Object.keys(i.CT).some(k=>i.CT[k][0]==='日光') && i.state.data.convs); });
@@ -280,8 +302,7 @@ async function samplesCase(viewport,full) {
     await music.waitForFunction(()=>JSON.parse(localStorage.getItem('warmth.np')||'null')?.playing===false);
     await home();
     diary=await open('Diary');
-    await diary.evaluate(()=>{ const i=WOS.instance(); i.openBook(i.state.data.books.find(b=>b.title==='我的手帳').id); });
-    await diary.waitForFunction(()=>WOS.instance().state.view==='book');
+    await openMine();
     await diary.evaluate(()=>WOS.instance().setState({sheet:'imp',imp:'music'}));
     const song=diary.locator('button.imp').filter({hasText:'雨停之前的那首歌'});
     await song.waitFor();
@@ -289,7 +310,7 @@ async function samplesCase(viewport,full) {
     await shot('diary-music');
     await song.click();
     await diary.waitForFunction(()=>WOS.instance().page().items.some(x=>x.k==='ticket' && x.title==='雨停之前的那首歌'));
-    await diary.evaluate(()=>WOS.instance().addPage('music'));
+    await addMusicPage();
     await diary.waitForFunction(()=>WOS.instance().page().items.some(x=>x.k==='ticket' && x.title==='雨停之前的那首歌' && x.sub==='測試歌手'));
     await home();
     msg=await open('Messages');

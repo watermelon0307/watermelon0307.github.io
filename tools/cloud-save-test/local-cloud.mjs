@@ -77,7 +77,7 @@ export async function mockCloud(c,base,db,options={}){
     if(path.startsWith('/storage/v1/object/')){
       if(method==='GET')return db.blobs.has(name)?respond(r,'download',db.blobs.get(name)):send({},404);
       if(method==='POST'){
-        db.blobs.set(name,req.postDataBuffer());
+        db.blobs.set(name,req.postDataBuffer()||Buffer.alloc(0));
         db.uploads++;
       }
       return send({ok:true});
