@@ -30,6 +30,7 @@
   background:var(--wk-surface-solid);box-shadow:var(--wk-shadow);border-radius:17px;
   margin:0;text-align:start;padding:11px 14px;font-weight:400;color:var(--wk-ink);
 }
+#yw-toolbox .tx-grid button:last-child:nth-child(odd){grid-column:1/-1}
 #yw-toolbox .tx-grid svg{color:var(--wk-acc);margin:0 0 4px}
 #yw-toolbox .tx-grid small,#yw-toolbox .tx-hint{font-size:12px;color:var(--wk-ink-2);line-height:1.6}
 #yw-toolbox label{display:block;margin:12px 0 5px;font-size:13px;color:var(--wk-ink-2)}

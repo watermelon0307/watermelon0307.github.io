@@ -31,7 +31,7 @@
     remember:'記下重要的事',add_todo:'建立待辦',list_todos:'查看待辦',complete_todo:'完成待辦',
     add_memory:'記下重要的事',set_alarm:'設定鬧鐘',create_todo:'建立待辦',search_web:'搜尋網頁'};
   const label = name => Object.prototype.hasOwnProperty.call(names,name) ? names[name] : (/^[\w.:-]{1,48}$/.test(name) ? String(name).replaceAll('_',' ') : '工具');
-  const allowed = () => !suspended && window.YWIdn?.isCurrent?.() !== false && !device?.privacy?.paused;
+  const allowed = () => !window.YWPhoneAgent?.locked && !suspended && window.YWIdn?.isCurrent?.() !== false && !device?.privacy?.paused;
   const android = () => device?.platform === 'android-native';
   const rooms = new Map(), running = new Map();
   let focus = '', visible = false, dismissed = false, version = 0, hideTimer, repaint, unsubscribe;
@@ -266,6 +266,10 @@
   device?.on?.('overlay',e=>{if(e?.action==='hud-close') hide();});
   function suspend() { suspended=true; reset(); window.WarmthChatHUDView?.close(); }
   function checkOwner() { if (window.YWIdn?.isCurrent?.() === false) suspend(); }
+  window.addEventListener('yw-phone-change',()=>{
+    if (window.YWPhoneAgent?.locked) { reset(); window.WarmthChatHUDView?.close(); }
+    else subscribe();
+  });
   document.addEventListener('yowen:logout',suspend);
   document.addEventListener('yowen:authenticated',checkOwner);
   window.addEventListener('storage',checkOwner);

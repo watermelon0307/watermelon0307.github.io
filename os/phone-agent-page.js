@@ -86,9 +86,9 @@
     if (window.YWRemotePage) window.YWRemotePage.unmount();
     if (!ag) { m.innerHTML = tabs() +  '<div class="gc empty" style="margin-top:90px">請從 WARMTH OS 的設定打開這一頁。</div>'; return; }
     var S = ag.settings, h = '';
-    var allowed = state.chars.filter(function (c) { var p = S.chars[c.id]; return p && (p.operate || p.lock); }).length;
+    var allowed = state.chars.filter(function (c) { var p = S.chars[c.id]; return ag.breakInfo?.(c.id).enabled || p && (p.operate || p.lock); }).length;
     var today = S.lockCount && S.lockCount.day === new Date().getFullYear() + '-' + p2(new Date().getMonth() + 1) + '-' + p2(new Date().getDate()) ? S.lockCount.n : 0;
-    var names = state.chars.filter(function (c) { var p = S.chars[c.id]; return p && (p.operate || p.lock); }).map(function (c) { return c.name; });
+    var names = state.chars.filter(function (c) { var p = S.chars[c.id]; return ag.breakInfo?.(c.id).enabled || p && (p.operate || p.lock); }).map(function (c) { return c.name; });
     h += tabs();
     h += '<section class="phero">' +
       '<h2>讓 TA 幫你照顧手機</h2>' +
@@ -103,10 +103,10 @@
     h += '<p class="note" style="margin:-2px 6px 10px">「操作」是開 App、寫備忘、設鬧鐘與計時、放歌、換主題、跳提醒；「鎖機」一次最多 ' + S.lockMax + ' 分鐘、一天 ' + S.lockPerDay + ' 次。</p>';
     if (!state.chars.length) h += '<div class="gc empty">還沒有角色。建立角色之後就能在這裡授權。</div>';
     else h += '<div class="gc list">' + state.chars.map(function (c) {
-      var p = Object.assign({ operate: false, lock: false }, S.chars[c.id] || {}), on = p.operate || p.lock;
-      return '<div class="pchar">' + avatar(c) + '<span class="pn"><b>' + esc(c.name) + '</b><small class="' + (on ? 'on' : '') + '">' + (p.operate && p.lock ? '可以操作、可以鎖' : p.operate ? '可以操作手機' : p.lock ? '可以鎖手機' : '未授權') + '</small></span>' +
+      var p = Object.assign({ operate: false, lock: false }, S.chars[c.id] || {}), rest = ag.breakInfo?.(c.id).enabled, on = rest || p.operate || p.lock;
+      return '<div class="pchar">' + avatar(c) + '<span class="pn"><b>' + esc(c.name) + '</b><small class="' + (on ? 'on' : '') + '">' + (rest ? '餘溫內自動休息' : p.operate && p.lock ? '可以操作、可以鎖' : p.operate ? '可以操作手機' : p.lock ? '可以鎖手機' : '未授權') + '</small></span>' +
         '<label class="ptog"><em>操作</em><input type="checkbox" class="sw" data-pp="operate" data-id="' + esc(c.id) + '" aria-label="允許 ' + esc(c.name) + ' 操作手機"' + (p.operate ? ' checked' : '') + '></label>' +
-        '<label class="ptog"><em>鎖機</em><input type="checkbox" class="sw" data-pp="lock" data-id="' + esc(c.id) + '" aria-label="允許 ' + esc(c.name) + ' 鎖手機"' + (p.lock ? ' checked' : '') + '></label></div>';
+        '<label class="ptog"><em>鎖機</em><input type="checkbox" class="sw" data-pp="lock" data-id="' + esc(c.id) + '" aria-label="允許 ' + esc(c.name) + ' 鎖手機"' + (rest || p.lock ? ' checked' : '') + '></label></div>';
     }).join('') + '</div>';
     h += '<p class="note">打開之後，TA 才會知道自己可以做這些事；關掉的角色，回覆裡就算寫了動作也不會執行。</p>';
 

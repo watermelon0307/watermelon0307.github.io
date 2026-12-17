@@ -6,6 +6,7 @@
   if (!E || window!==top || window.WarmthToolbox) return;
   const tools=[
     ['hud','對話浮窗','查看 AI 回覆與工具進度','M3 5h18v14H3zM10 10h8v6h-8z'],
+    ['lock','系統鎖定','AI 休息與解鎖申請','M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3'],
     ['history','角色對話','同一角色的對話紀錄','M3 5h18v12H9l-6 4zM7 9h10m-10 4h6'],
     ['life','AI 自主喚醒','自訂下次問候','M12 3a9 9 0 1 0 9 9M12 7v5l4 2M17 5h5M19.5 2.5v5'],
     ['pulse','想念脈衝','輕鬆的日常問候','M3 12h4l3-8 4 16 3-8h4'],
@@ -146,12 +147,38 @@
       hint('角色工具只使用所選 AI 角色的對話。');
       return;
     }
-    if (['life','pulse','history','meme','vision'].includes(id) && !role) return hint('請先建立 AI 角色，再從聊天「＋」開啟工具。');
+    if (['lock','life','pulse','history','meme','vision'].includes(id) && !role) return hint('請先建立 AI 角色，再從聊天「＋」開啟工具。');
     try {
-      await ({life:wake,pulse:wake,history,meme,vision,eye:landscape,world:landscape,guard,web,bili,focus})[id](role,id,request.signal);
+      await ({lock,life:wake,pulse:wake,history,meme,vision,eye:landscape,world:landscape,guard,web,bili,focus})[id](role,id,request.signal);
     } catch (err) {if (n===turn && err.name!=='AbortError') info(err.message);}
   }
   const date=ms=>ms?new Date(ms).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'未安排';
+  function lock(role,id,signal) {
+    const A=window.YWPhoneAgent;
+    if (!A?.breakInfo) throw Error('請重新載入餘溫後再試。');
+    const s=A.breakInfo(role), area=card();
+    const name=selected.selectedOptions[0].textContent.replace(/^AI\s*·\s*/,'');
+    bold(s.enabled?'已授權 '+name:'由 '+name+' 發起休息',area);
+    hint('在一對一聊天時，這個 AI 角色可以主動暫停餘溫。時間到了自動解鎖，你也能隨時退出。',area);
+    const minutes=field('每次最長時間（分鐘）','number',s.minutes,area);
+    minutes.min=1;minutes.max=s.max;
+    hint('可設 1 至 '+s.max+' 分鐘。今天還能使用 '+s.remaining+' 次，與角色鎖機共用每日 '+s.perDay+' 次的上限。',area);
+    const review=card();
+    bold('提前解鎖',review);
+    hint('申請交給發起休息的角色回應。送出時只傳送所選原因、角色名稱和簡介給角色模型，可能消耗 AI 額度。',review);
+    hint('只在本機的餘溫內生效，不會鎖住裝置或變更系統密碼和家長管控。',review);
+    if (s.legacy) hint('切換後將關閉這個角色原有的「鎖手機」權限，保留其他設定。');
+    async function save(limit) {
+      await A.setBreak(role,limit,signal);
+      if (!signal.aborted) {await show(id);info(limit?'已儲存，從下一次私聊生效。':'已撤銷這個角色的休息授權。');}
+    }
+    action(s.enabled?'儲存時間上限':s.legacy?'改為只鎖定餘溫':'授權此角色自動鎖定',()=>{
+      if (!minutes.value || !minutes.checkValidity()) throw Error('請填寫 1 至 '+s.max+' 的整數。');
+      return save(Number(minutes.value));
+    });
+    if (s.enabled) action('撤銷授權',()=>save(0),body,true);
+  }
+
   async function wake(role,id,signal) {
     const path=E.rolePath(role)+'/wake', s=await E.local(path);
     if (signal.aborted) return;

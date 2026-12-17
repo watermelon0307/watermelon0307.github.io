@@ -537,7 +537,7 @@
 
   // ---------- 提示 ----------
   function pushAlert(n) {
-    if (!enabled()) return;
+    if (!enabled() || n.kind === "msg" && window.YWPhoneAgent?.locked) return;
     n.id = n.id || n.kind + ":" + Date.now() + ":" + Math.random().toString(36).slice(2, 6);
     n.born = Date.now();
     if (n.key) {
@@ -704,7 +704,7 @@
   // 只說原文的角色：字幕還沒補好（模型沒照格式、正在補翻譯）的訊息，通知先等一下字幕，最多 8 秒
   const subWait = new Map();
   function onMessage(m, upd, late) {
-    if (!m || !current() || !enabled() || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
+    if (window.YWPhoneAgent?.locked || !m || !current() || !enabled() || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
     if (meta.visit) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段
@@ -1017,6 +1017,15 @@
     started = true;
     build();
     const unsubscribe=O.subscribe(onEvent);
+    // A reply may have started a break just after its preview was queued.
+    // Keep calls and timers available without showing private messages.
+    window.addEventListener("yw-phone-change", () => {
+      if (retired || !window.YWPhoneAgent?.locked) return;
+      if (cur?.kind === "msg" && live) live.textContent = "";
+      hush();
+      for (const timer of subWait.values()) clearTimeout(timer);
+      subWait.clear();
+    });
     document.addEventListener("yw:owner-leaving",()=>{
       retired=true;
       if (typeof unsubscribe==="function") unsubscribe();
