@@ -219,7 +219,11 @@ async function checkChat(expected) {
     if (applications) {
       const result=await applications.checkApps(page,expected,expected===build);
       (report.applications??=[]).push({expected,...result});
-      if(expected===build)pass('換版即刻斷網，從主畫面開啟設定、世界書與相簿，私密照片保持上鎖，24 個程式檔內容相符');
+      if(expected===build){
+        pass('換版即刻斷網，從主畫面開啟設定、世界書與相簿，私密照片保持上鎖，'+result.filesVerified+' 個程式檔內容相符');
+        report.privacy=await applications.revokeOffline(page,()=>boot(build));
+        pass('從設定離線停用主動聯絡與感知、全部暫停裝置權限，斷網重開後仍生效');
+      }
       await openOfflineChat();
     }
     if (expected===build && process.env.OFFLINE_WARM==='1') {
@@ -294,21 +298,60 @@ async function checkPreloadAfterReconnection(){
   console.log('Optional extensions',JSON.stringify(report.more));
   pass('重連後自動預載一次，再斷網讀取八個聊天擴充檔並比對 SHA-256');
 }
+// Chromium may start a soft update during the previous navigation. An identical
+// second update() can resolve without a new updatefound event. Observe a worker
+// already in flight, and require actual controller + versioned cache evidence
+// before accepting an update which finished before we could subscribe.
 async function update() {
-  return page.evaluate(async()=>{
+  return page.evaluate(async({build,old})=>{
     const registration=await navigator.serviceWorker.getRegistration();
+    if(!registration)throw Error('Missing service worker registration');
+    const workers=new Set(), container=navigator.serviceWorker;
     return new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>reject(Error('worker update took too long: '+[registration.installing?.state,registration.waiting?.state,registration.active?.state].join('/'))),45000);
-      function finish(state){clearTimeout(timer);resolve(state);}
-      registration.addEventListener('updatefound',()=>{
-        const sw=registration.installing;
-        function state(){if(['activated','redundant'].includes(sw.state))finish(sw.state);}
-        sw.addEventListener('statechange',state);
-        state();
-      },{once:true});
-      registration.update().catch(reject);
+      let done=false;
+      const timer=setTimeout(()=>finish(null,Error('worker update took too long: '+
+        [registration.installing?.state,registration.waiting?.state,registration.active?.state].join('/')+
+        ' watched='+workers.size)),45000);
+      function finish(state,error) {
+        if(done)return;
+        done=true;
+        clearTimeout(timer);
+        registration.removeEventListener('updatefound',observe);
+        container.removeEventListener('controllerchange',inspect);
+        for(const sw of workers)sw.removeEventListener('statechange',changed);
+        if(error)reject(error);
+        else resolve(state);
+      }
+      function changed({target}) {
+        if(target.state==='activated'||target.state==='redundant')finish(target.state);
+      }
+      function observe(){
+        const sw=registration.installing || registration.waiting ||
+          (registration.active?.state==='activating' && registration.active);
+        if(sw&&!workers.has(sw)){
+          workers.add(sw);
+          sw.addEventListener('statechange',changed);
+          changed({target:sw});
+        }
+        return !!sw;
+      }
+      async function inspect(){
+        if(done || observe())return;
+        const active=registration.active;
+        if(!active||active.state!=='activated'||container.controller!==active)return;
+        try {
+          const current='yw-shell-'+build,names=await caches.keys();
+          if(names.includes('yw-shell-'+old)||!names.includes(current))return;
+          const response=await caches.match('/index.html',{cacheName:current});
+          if(response?.ok && (await response.text()).includes('name="yw-build" content="'+build+'"') &&
+              container.controller===active && registration.active===active && !observe()) finish('activated');
+        } catch(error){finish(null,error);}
+      }
+      registration.addEventListener('updatefound',observe);
+      container.addEventListener('controllerchange',inspect);
+      if(!observe())registration.update().then(inspect,error=>finish(null,error));
     });
-  });
+  },{build,old});
 }
 try {
   await page.addInitScript(()=>{
@@ -375,6 +418,13 @@ try {
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
   if(applications){
+    drop='os/proactive.js';
+    const blocked=await update();
+    report.controlInterrupted={state:blocked,previous:await shell(old)};
+    assert.equal(blocked,'redundant','主動聯絡管理程式無法下載時應保留舊版');
+    assert.deepEqual(report.controlInterrupted.previous.missing,[]);
+    assert.equal((await shell(build)).files,0);
+    pass('權限程式 503 時，保留原版並清除未完成的下載');
     drop='os/album-studio.js';
     const interrupted=await update();
     report.appInterrupted={state:interrupted,previous:await shell(old)};
@@ -387,6 +437,22 @@ try {
     await page.goto(base+'/check.html');
   }
   drop='';
+  // Exercise missed updatefound deterministically, independent of machine load.
+  const race=process.env.OFFLINE_RACE;
+  if(race) {
+    assert.ok(['installing','activated'].includes(race));
+    await page.evaluate(async phase=>{
+      const r=await navigator.serviceWorker.getRegistration();
+      await r.update();
+      if(phase==='installing' && r.installing)window.earlyWorker=r.installing;
+    },race);
+    if(race==='activated')await page.waitForFunction(async old=>{
+      const r=await navigator.serviceWorker.getRegistration();
+      return r?.active?.state==='activated' && navigator.serviceWorker.controller===r.active &&
+        !(await caches.has('yw-shell-'+old));
+    },old,{timeout:45000});
+    if(race==='installing')assert.equal(await page.evaluate(()=>!!window.earlyWorker),true);
+  }
   const active=await update();
   console.log('worker:',active);
   report.upgraded={state:active,cache:await shell(build)};

@@ -48,14 +48,15 @@
     return Promise.resolve(storedToken());
   }
   function loggedIn() { return !!storedToken(); }
-  function req(method, path, body) {
+  function req(method, path, body, ctx) {
     var url = fnURL(path);
     if (!url) return Promise.resolve(fail("need-setup", "收件匣還沒設定（找不到 Supabase 網址）", { needs: ["login"] }));
     return token().then(function (t) {
+      if (ctx && ctx.current && !ctx.current()) return fail("off","收件匣權限已變更");
       if (!t) return fail("need-setup", "要先登入餘溫帳號，收件匣才知道是妳的", { needs: ["login"] });
       var h = { "Content-Type": "application/json", Authorization: "Bearer " + t };
       if (apikey()) h.apikey = apikey();
-      return W.fetch(url, { method: method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" }).then(function (r) {
+      return W.fetch(url, { method: method, headers: h, signal:ctx && ctx.signal, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" }).then(function (r) {
         return r.text().then(function (txt) {
           var j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = null; }
           if (r.ok) { if (j && typeof j === "object" && j.ok === undefined) j.ok = true; return j || { ok: true }; }
@@ -143,8 +144,8 @@
     });
   };
   M["inbox.devices"] = function () { return req("GET", "/devices"); };
-  M["inbox.createDevice"] = function (args) {
-    return req("POST", "/devices", { label: String((args && args.label) || "iPhone").slice(0, 40) }).then(function (r) {
+  M["inbox.createDevice"] = function (args,ctx) {
+    return req("POST", "/devices", { label: String((args && args.label) || "iPhone").slice(0, 40) },ctx).then(function (r) {
       if (r && r.ok) r.url = fnURL("");
       return r;
     });
@@ -155,7 +156,8 @@
     return req("DELETE", "/devices/" + id);
   };
   M["inbox.pull"] = function (args, ctx) {
-    return req("GET", "/items").then(function (r) {
+    return req("GET", "/items", undefined,ctx).then(function (r) {
+      if (ctx.current && !ctx.current()) return fail("off","收件匣權限已變更");
       if (!r || r.ok === false) return r;
       var h = handed(), d = done(), t = now(), again = [];
       var items = (Array.isArray(r.items) ? r.items : []).filter(function (x) {
@@ -163,7 +165,7 @@
         if (d[x.id]) { again.push(x.id); return false; }            // 交給 TA 了、只是伺服器還沒刪
         return !(h[x.id] && t - h[x.id] < 10 * 60000);               // 剛交出去還沒交完的，十分鐘內不再交一次
       });
-      if (again.length) req("POST", "/items/ack", { ids: again });
+      if (again.length) req("POST", "/items/ack", { ids: again },ctx);
       markHanded(items.map(function (x) { return x.id; }));
       if (items.length) ctx.emit("inbox", { items: items, more: !!r.more });
       return { ok: true, items: items, more: !!r.more, logWhat: "收下了收件匣的 " + items.length + " 件東西", logPreview: summary(items) };
@@ -267,12 +269,25 @@
   }
   function convs() { return api("/api/conversations").then(function (r) { var l = (r && (r.conversations || r)) || []; return Array.isArray(l) ? l : []; }).catch(function () { return []; }); }
   function direct(list, cid) { return list.filter(function (c) { return c.type === "direct" && (c.members || [])[0] === cid; })[0] || null; }
-  /** 交給誰：捷徑帶的 to → 她選的 → 最近聊過的 → 第一位 */
-  function target(item) {
+  /** 指定時只交給那一位。沒有指定才從最近對話或角色清單選擇。 */
+  function target(item,current) {
     return Promise.all([chars(), convs()]).then(function (r) {
       var cs = r[0], list = r[1], want = String((item && item.to) || "").trim(), c = null;
-      if (want) c = cs.filter(function (x) { return x.id === want || x.name === want; })[0] || null;
-      if (!c) { var pick = lsGet(LS_TO, ""); if (pick) c = cs.filter(function (x) { return x.id === pick; })[0] || null; }
+      if (current && !current()) return null;
+      if (want) {
+        c=cs.find(function (x) { return x.id===want; });
+        if (!c) {
+          var matches=cs.filter(function (x) { return x.name===want; });
+          if (matches.length!==1) return null;
+          c=matches[0];
+        }
+      } else {
+        var pick=lsGet(LS_TO,"");
+        if (pick) {
+          c=cs.find(function (x) { return x.id===pick; });
+          if (!c) return null;
+        }
+      }
       if (!c) {
         var recent = list.filter(function (x) { return x.type === "direct" && Number(x.last_message_at || x.lastMessageAt) > 0; })
           .sort(function (a, b) { return Number(b.last_message_at || b.lastMessageAt) - Number(a.last_message_at || a.lastMessageAt); })[0];
@@ -318,6 +333,8 @@
   }
   /** 用聊天交給 TA；回傳交成功的 id（交成功的那件會記下 conv、ch：之後打開那段聊天、等 TA 回話用） */
   function handoff(items, opts) {
+    var current=opts && opts.current || function () { return !paused() && (!W.YWIdn || !W.YWIdn.isCurrent || W.YWIdn.isCurrent()); };
+    if (!current()) return Promise.resolve([]);
     var label = opts && opts.share ? "" : "收件匣：";
     var ok = [], evs = items.filter(function (x) { return x.kind === "event"; }), rest = items.filter(function (x) { return x.kind !== "event"; });
     logEvents(evs);
@@ -326,21 +343,27 @@
     var chain = Promise.resolve();
     rest.forEach(function (it) {
       chain = chain.then(function () {
-        return target(it).then(function (tg) {
+        if (!current()) return;
+        return target(it,current).then(function (tg) {
+          if (!current()) return;
           if (!tg) throw new Error("還沒有角色");
           who = tg.ch.name;
           var m = asMessage(it);
           return (it.kind === "image" && it.image ? upload(it.image) : Promise.resolve("")).then(function (url) {
+            if (!current()) return;
             var body = { text: m.text, fast: true };
+            if (opts && opts.inbox && typeof it.id==="string" && /^[a-f0-9-]{36}$/i.test(it.id)) body.operationId="inbox_"+it.id;
             if (url) body.image = url;
-            return api("/api/conversations/" + encodeURIComponent(tg.conv.id) + "/messages", body);
-          }).then(function () { ok.push(it.id); it.conv = tg.conv.id; it.ch = { id: tg.ch.id, name: tg.ch.name }; });
+            return api("/api/conversations/" + encodeURIComponent(tg.conv.id) + "/messages", body).then(function () {
+              ok.push(it.id); it.conv=tg.conv.id; it.ch={id:tg.ch.id,name:tg.ch.name};
+            });
+          });
         }).catch(function (e) { try { console.warn("[inbox] 沒有交給 TA：", e && e.message); } catch (e2) { /* 略過 */ } });
       });
     });
     return chain.then(function () {
       var n = rest.filter(function (x) { return ok.indexOf(x.id) >= 0; }).length;
-      if (n && !(opts && opts.quiet)) tell(label + "交給 " + who + " 了（" + summary(rest.filter(function (x) { return ok.indexOf(x.id) >= 0; })).replace(/：.*$/, "") + "）");
+      if (n && current() && !(opts && opts.quiet)) tell(label + "交給 " + who + " 了（" + summary(rest.filter(function (x) { return ok.indexOf(x.id) >= 0; })).replace(/：.*$/, "") + "）");
       return ok;
     });
   }
@@ -348,21 +371,25 @@
     var D = dev();
     if (!D || S.pulling) return S.pulling || Promise.resolve(null);
     if (!D.privacy.enabled("inbox") || !loggedIn() || !fnURL()) return Promise.resolve(null);
+    var allowed=D.privacy.guard("inbox"), destination=lsGet(LS_TO,"");
+    function current() { return allowed() && destination===lsGet(LS_TO,""); }
     S.lastPull = now();
     S.pulling = server(false).then(function (s) {
-      if (!s.ready) return null;
+      if (!s.ready || !current()) return null;
       return D.call("inbox.pull", { silent: true }).then(function (r) {
+        if (!current()) return null;
         if (!r || !r.ok || !r.items.length) return r;
         D.privacy.log({ feature: "inbox", what: "收下了收件匣的 " + r.items.length + " 件東西", preview: summary(r.items) });
         var imgs = r.items.filter(isImg), items = r.items.filter(function (x) { return !isImg(x); }), claimed = [];
         // 圖片：給她看過預覽才傳；面板打開了就從伺服器收件匣刪掉（之後由她決定傳不傳）
-        imgs.forEach(function (it) { review(it, function (shown) { if (shown) D.call("inbox.ack", { ids: [it.id] }); }); });
+        imgs.forEach(function (it) { if (current()) review(it, function (shown) { if (shown && current()) D.call("inbox.ack", { ids: [it.id] }); }); });
         var fn = S.claim;   // 一起看頁接手；那一頁已經不在了（丟錯）就不再交給它
-        var first = fn ? Promise.resolve().then(function () { return fn(items.slice()); }).catch(function () { if (S.claim === fn) S.claim = null; return []; }) : Promise.resolve([]);
+        var first = fn ? Promise.resolve().then(function () { return current() ? fn(items.slice()) : []; }).catch(function () { if (S.claim === fn) S.claim = null; return []; }) : Promise.resolve([]);
         return first.then(function (ids) {
           claimed = Array.isArray(ids) ? ids : [];
-          return handoff(items.filter(function (x) { return claimed.indexOf(x.id) < 0; }));
+          return handoff(items.filter(function (x) { return claimed.indexOf(x.id) < 0; }),{current:current,inbox:true});
         }).then(function (ok) {
+          if (!current()) return null;
           var all = claimed.concat(ok);
           return (all.length ? D.call("inbox.ack", { ids: all }) : Promise.resolve(null)).then(function () {
             if (r.more) later(function () { pullNow("more"); }, 1500);

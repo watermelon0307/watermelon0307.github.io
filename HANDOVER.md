@@ -381,6 +381,15 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **之後又加了 7 位反派**（使用者給的人設）：無慘、猗窩座、黑死牟、童磨、妓夫太郎、墮姬、獪岳，細節在 `os/README.md`「第 62–68 位」。墮姬和獪岳上鎖走友情線；童磨和妓夫太郎照使用者的設定「非戀愛向」；所有反派的提示詞都有「反派的界線」那段，之後改資料不要拿掉。頭像見上一條。
 - 使用者的人設裡每人也附了專屬聊天介面（靜水之境、焰日之庭、蝶夢藤庭、華音盛宴、櫻色春信、墨蛇夜語、疾風白庭、岩心梵音…）：這次沒做，只用了既有的封面、頭像框、主頁風格。
 
+## 7p. ANGEL.NET 2 止血：不刪你的互動、計費歸類、看得到失敗原因（2026-12-17）
+
+- **清理舊貼文不再刪你的東西**（`yw-angel.js` 的 `prune`）：以前只留最新 800 則非你的貼文，接著把「貼文已經不在」的留言（包括你自己的留言）和讚、收藏一起刪掉。現在只刪「沒有人互動過的舊 NPC 貼文」：你寫的、你按讚／收藏／留言／引用過的、社群串（`community`）和活動（`event`）的貼文都不刪；`an_comments`、`an_reacts` 只跟著真的被刪的貼文一起刪（同一個交易）。超過最新 800 則的部分從最舊往新看，一次最多 400 則，看到哪裡記在設定 `an:prune`（`{at,id}`），下次接著看、看到頭再從最舊重來，留著的貼文再多也不會卡住；每一句都走索引（測試用 `EXPLAIN QUERY PLAN` 檢查，ANALYZE 前後都是）。過期超過 7 天的限時動態一樣只刪沒人互動過的 NPC 限時動態，你自己的不刪（舊版連你的也刪）。
+- **舊版已經刪掉的留言、讚、收藏找不回來**（資料庫裡已經沒有了，備份檔若是更早匯出的才有）。
+- **計費**：ANGEL 的模型呼叫一律帶 `ywK: YWAngel.BILL_K`（值 `'angel'`，定義一次在 `yw-angel.js`）。`index.app.js` 把它轉成 `warmth.k`，官方服務 `supabase/functions/llm/index.ts` 的 `catOf` 歸到 `other`「其他背景工作」（免費每天 max(40, 聊天×2)），不再吃「記憶整理」（免費每天 2 次）。部署中的版本（a16751c9）和 main 都核對過，後端不用改、不用部署。之後的直播、電台、社團也用同一個常數。拿掉了 `mock:{kind:'extract'}`（ANGEL 拿不到離線假模型，用不到）。用量頁的標籤 `SyA` 多了 `angel: "ANGEL.NET"`。
+- **失敗原因看得到**（`os/angel/an-main.js` 的橫幅，原因由 `yw-angel.js` 的 `failOf`／`modelInfo` 整理成 `home().model.notice`，tick 的回應也帶）：分類用聊天室錯誤卡同一套 `YWErr.classify`；官方額度用完時照登後端寫的類別（例如「今天的「其他背景工作」額度（100 次）用完了…」），按鈕「查看額度」「去設定 AI」「再試一次」；沒有模型 →「去設定 AI」（`W.go('AI.html')`）；連不上／送出後斷線、金鑰、太頻繁、逾時、格式不對都各有說法。要你處理的原因（額度、金鑰、登入、送出後不確定有沒有送到…）記在 `an:st.fail`，自動更新先不再呼叫模型，等你按「再試一次」、換了模型或隔天；不會自己連續重試。按鈕都至少 44px。
+- 測試：`node tools/device-test/run.js angel`（清理、計費常數、各種錯誤的橫幅文字與按鈕）、`PERF_ONLY=angel node tools/perf-test/perf.mjs`（真的瀏覽器：沒有模型、402 額度用完、送出後斷線三種橫幅，手機 390×844 和平板 820×1180 截圖）。兩個都加進 `.github/workflows/check.yml`。
+- 遷移：沒有改資料表；新增一個設定鍵 `an:prune`（`rollback()` 本來就會刪 `an:%`）。回滾：還原程式即可（舊程式不讀 `an:prune`、`an:st.fail`，會忽略）。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）

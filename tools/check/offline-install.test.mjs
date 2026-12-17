@@ -11,16 +11,25 @@ const version=document.match(/name="yw-build" content="([^"]+)"/)[1];
 const current='yw-shell-'+version;
 const ordinary='yw-pages-older';
 const notes='os/Notes.dc.html',world='os/WorldBook.html',album='os/Album.html',settings='os/Settings.dc.html';
+const connect='os/Connect.html', identity='os/Identity.html';
 const retained={
+  connect:[connect],identity:[identity],'connect-outage':[connect],'identity-outage':[identity],
   notes:[notes],'notes-shell':[notes],'notes-outage':[notes],
-  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings],
+  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity],
   abandoned:[notes,album],
-  'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes]
+  'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
+  'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[],
+  'vault-outage':[], 'mcp-outage':[], 'ocr-outage':[]
 };
-const outage={'notes-outage':'os/notes-merge.js','album-outage':'os/album-store.js',
-  'world-outage':'os/context-menu.js','settings-outage':'os/skin/Settings.css'};
-const successful=['new','ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const outage={'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outage':'os/identity.js?v=20261208a',
+  'notes-outage':'os/notes-merge.js','album-outage':'os/album-store.js',
+  'world-outage':'os/context-menu.js','settings-outage':'os/skin/Settings.css',
+  'privacy-outage':'os/proactive.js?v=20261217b','device-outage':'os/device-page.js',
+  'collector-outage':'yw-percept-collect.js',
+  'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
+const successful=['connect','identity','new','ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
+  path=path.split('?')[0];
   const type=path.endsWith('.wasm')?'application/wasm':path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':'text/javascript';
   const res=new Response(content,{headers:{'content-type':type,etag:'"fixture"',...headers}});
   return Object.defineProperty(res,'type',{value:'basic'});
@@ -75,6 +84,7 @@ function fixture(mode){
     const path=url.slice(scope.length);
     network.push(path);
     if(path==='index.html')return resource(path,mode==='mismatch'?'old build':document);
+    if(mode==='versioned-type'&&path.startsWith('os/proactive.js?'))return resource(path,'error page',{'content-type':'text/html'});
     if(outage[mode]===path)return new Response('busy',{status:503});
     if(path==='index.app.js'){
       if(mode==='outage')return new Response('unavailable',{status:503});
@@ -126,7 +136,7 @@ function fixture(mode){
   }};
 }
 
-for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save-data','outage','wrong-type','private','full','cut','mismatch']){
+for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save-data','outage','wrong-type','versioned-type','private','full','cut','mismatch']){
   const t=fixture(mode);
   if(mode==='new'){
     const {REOPEN,SHELL_LIST}=t.required;
@@ -134,14 +144,23 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,settings].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity].sort());
+    const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html'];
+    for(const asset of [...controls,'os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
+      'yw-device-iphone.js','yw-device-web.js','os/island.js','os/call-pill.js']){
+      assert.ok(REOPEN.includes(scope+asset),asset);
+      assert.ok(WARM_LIST.includes(scope+asset),asset);
+    }
     for(const rel of ALBUM_BUNDLE)assert.ok(!WARM_LIST.includes(scope+rel),'album stays on demand');
+    for(const bundle of APP_REOPEN.filter(b=>[connect,identity].includes(b[0]))){
+      for(const path of bundle)assert.ok(!WARM_LIST.includes(scope+path),'no background preload for '+path);
+    }
     assert.ok(REOPEN.includes(scope+'os/home-library.js'));
     for (const asset of ['chat-hud.js','chat-hud-ui.js','chat-hud.css','chat-tools.js','chat-tools-ui.js','chat-tools.css'])
       assert.ok(REOPEN.includes(scope+'os/'+asset),asset);
     // A cached app must keep its own scripts and styles plus dependencies
     // shared with the boot path. A different optional app cannot supply them.
-    for(const bundle of APP_REOPEN){
+    for(const bundle of [...APP_REOPEN,...controls.map(entry=>[entry])]){
       const doc=readFileSync(new URL('../../'+bundle[0],import.meta.url),'utf8');
       const dependencies=new Set([...REOPEN,...bundle.map(p=>scope+p)]);
       for(const match of doc.matchAll(/<(?:link|script)\b[^>]*?\b(?:src|href)="([^"]+)"/g)){

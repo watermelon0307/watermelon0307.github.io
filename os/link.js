@@ -7,8 +7,10 @@
  *   - 即時通知與輪詢補抓共用 WarmthLink.watchRoom。
  *   - 紅包、轉帳用的是「遊戲錢包」（/api/pay 的模擬資產，存在這台裝置）：發的人先在自己這台扣款，領的人在自己那台入帳；伺服器只記誰發了多少、誰領了多少。和虹幣無關。
  *   - 舊版語音條用 speechSynthesis；新錄音用 MediaRecorder 和按需下載的附件。
- *   - 帶角色進來：角色的人設留在這台裝置，由你自己的模型產生回話（POST /api/link/reply），這一頁再用角色的名義發出去；所以只有你開著這個聊天室時 TA 才會回。
- *     被叫到名字才回（或開「每句都回」）；兩次回話至少隔 8 秒；一批新訊息最多回一次；不回其他角色說的話。
+ *   - 帶角色進來：角色的人設留在這台裝置，由你自己的模型產生回話（POST /api/link/reply），再用角色的名義發出去。
+ *     這件事在外殼裡做（os/link-guests.js＝window.WarmthGuests）：只要這台裝置開著 WARMTH，離開聊天室 TA 也照樣回；這一頁只叫它 sync／nudge、顯示「… 正在輸入…」。
+ *     被叫到名字才回（或開「每句都回」），別人帶來的角色叫到 TA 也會接；角色之間連著最多說 4 句就等真人；好幾個角色照順序說，不搶話；
+ *     回話照真人打字的速度送出（一個字 0.75～1.2 秒）。細節在 link-guests.js 上面。
  *   - 每個聊天室的背景圖、帶了哪個角色，只存在這台裝置（localStorage warmth.link.*）。
  */
 (function () {
@@ -480,13 +482,13 @@
   function stopChat() {
     var C = S.chat; if (!C) return;
     if (C.watcher) C.watcher.stop();
-    clearTimeout(C.botT); clearTimeout(C.resetTyping); clearInterval(C.statusTimer); stopSpeak();
+    clearTimeout(C.resetTyping); clearInterval(C.statusTimer); stopSpeak();
     S.chat = null;
   }
   function openRoom(id) {
     stopChat(); closeSheet();
     while (S.nav.length > 1) S.nav.pop();
-    var C = S.chat = { id: id, info: null, msgs: [], pend: [], more: false, loading: true, atBottom: true, fresh: 0, seen: 0, readUp: 0, watcher: null, panel: '', nodes: {}, nameVer: 0, dom: null, draft: '', botAt: 0, botBusy: false, botDone: 0, botT: 0, voiceOpen: {} };
+    var C = S.chat = { id: id, info: null, msgs: [], pend: [], more: false, loading: true, atBottom: true, fresh: 0, seen: 0, readUp: 0, watcher: null, panel: '', nodes: {}, nameVer: 0, dom: null, draft: '', voiceOpen: {} };
     try { C.draft=sessionStorage.getItem(draftKey(C)) || ''; } catch {}
     S.nav.push({ v: 'chat', id: id }); render(true);
     Promise.all([L.room(id), L.messages(id, { limit: 40 })]).then(function (r) {
@@ -494,7 +496,6 @@
       C.loading = false; setInfo(r[0]); C.msgs = r[1].messages || []; C.more = !!r[1].more; C.seen = r[1].seen || 0; C.delivered=r[1].delivered||0;
       if (r[0].kind === 'direct') C.msgs.forEach(function (m) { if (m.kind === 'system' && m.meta && m.meta.packet) pkDone(m.meta.packet, true); });
       var last = C.msgs.length ? C.msgs[C.msgs.length - 1].id : 0;
-      C.botDone = last;
       scope(C).catch(()=>{});
       status(C); C.statusTimer=setInterval(()=>status(C),30000);
       if (top().v === 'chat') { render(); }
@@ -550,7 +551,7 @@
     var C = S.chat; if (!C || !C.dom || !C.dom.head.isConnected) return;
     var i = C.info, h = clear(C.dom.head);
     const kind = i?.guests?.length ? '真人與 AI · 混合群聊' : i?.kind === 'group' ? '真人群聊 · '+i.members.length+' 人' : i?.peer?.friend===false?'真人 · 非好友':'真人好友';
-    add(h, topbar(chatTitle(), iconBtn('more', 'info', '聊天資訊'), [kind,C.presence].filter(Boolean).join(' · ')));
+    add(h, topbar(chatTitle(), iconBtn('more', 'info', '聊天資訊'), [kind, C.presence, guestTyping(C)].filter(Boolean).join(' · ')));
     if (C.scope?.pin) add(h,el('button.lk-notice',{'data-a':'jump','data-id':C.scope.pin,text:'置頂訊息 · 點此查看'}));
     if (i && i.guests && i.guests.length) {
       add(h, el('button.lk-notice',{'data-a':'scope',text:C.scope?.enabled?'AI 已授權 · 最近 20 則新文字 · 管理':'AI 暫停 · 查看存取範圍與授權'}));
@@ -629,7 +630,6 @@
     var visible = top().v === 'chat' && C.dom && C.dom.list.isConnected;
     if (visible && C.atBottom) { paintList(true); markRead(); }
     else { C.fresh += other; if (visible) paintList(); }
-    if (polled) botConsider(added);
   }
 
   // 一則訊息的畫面（同一則沒變就用上次做好的，不重建圖片）
@@ -755,11 +755,11 @@
     var C = S.chat; if (!C || C.id !== p.room) return;
     p.state = 'sending'; p.err = ''; paintList();
     L.send(p.room, p.kind, p.body, p.meta, p.cid).then(function (m) {
-      if (S.chat !== C) return;
+      if (S.chat !== C) { guestNudge(C, m); return; }        // 送出前就離開了這個聊天室：角色照樣接話
       C.pend = C.pend.filter(function (x) { return x !== p; });
       onIncoming([m], false); C.atBottom = true; paintList(true); markRead();
       if (C.watcher) C.watcher.now();
-      botConsider([m]);
+      guestNudge(C, m);
     }, function (e) {
       if (S.chat !== C) { if (p.paid && /^LINK_/.test(e.code || '')) payTx('in', p.paid, '聯機紅包沒送出，退回'); return; }
       if (e.code==='NET' && !p.paid && (p.tries||0)<2 && C.pend.includes(p)) {
@@ -906,27 +906,73 @@
   }
 
   // ---------- 帶角色進來 ----------
+  /* 角色回話是外殼那邊的 WarmthGuests（os/link-guests.js）在做：離開這個聊天室、關掉這一頁，TA 都照樣回。
+     這一頁只負責：帶進來、請離開之後叫它 sync()；自己送出一句叫 nudge()；標題下面顯示 typing()；收到它送出的那一則馬上畫出來。 */
+  var TOPW = (function () { try { var T = window.top; return T !== window && T.location.origin === location.origin && T.WarmthOS ? T : null; } catch (e) { return null; } })();
+  function guests() {
+    if (!TOPW) return null;                                   // 不在 WARMTH 外殼裡（單獨打開這一頁）：角色沒辦法回話
+    if (TOPW.WarmthGuests) return TOPW.WarmthGuests;
+    if (!TOPW.__lkGuestsLoad) {                               // 舊版外殼沒有載入：照順序補載（新版 index.html 已經直接載入）
+      TOPW.__lkGuestsLoad = 1;
+      ['link-api.js', 'link-guests.js'].forEach(function (f) {
+        if (f === 'link-api.js' && TOPW.WarmthLink) return;
+        var s = TOPW.document.createElement('script'); s.src = new URL(f, location.href).href; s.async = false; TOPW.document.head.appendChild(s);
+      });
+    }
+    return null;
+  }
+  function guestSync() { var G = guests(); if (G) G.sync(); }
+  /** 自己剛送出一句：叫外殼決定要不要接（自己帶來的角色，或主人不在、要請官方模型代說的別人的角色）。引用的是角色說的話：附上是哪個角色 */
+  function guestNudge(C, m) {
+    var G = guests(); if (!G || !m) return;
+    var q = m.reply ? C.msgs.filter(function (x) { return x.id === m.reply && x.kind === 'bot' && x.meta && x.meta.key; })[0] : null;
+    G.nudge(C.id, m, q ? { replyKey: q.meta.key } : null);
+  }
+  function guestTyping(C) { var G = guests(), n = G && C ? G.typing(C.id) : ''; return n ? n + ' 正在輸入…' : ''; }
+  if (TOPW) (function () {
+    var on = {
+      'warmth:guest-typing': function (d) { if (d.room === S.chat.id) paintHead(); },
+      'warmth:guest-sent': function (d) { var C = S.chat; if (d.room !== C.id || !d.msg) return; onIncoming([JSON.parse(JSON.stringify(d.msg))], false); if (C.atBottom) paintList(true); },
+      'warmth:guest-note': function (d) { if (d.room === S.chat.id && d.text) toast(String(d.text)); }
+    }, fns = {};
+    Object.keys(on).forEach(function (k) { fns[k] = function (e) { try { if (S.chat && e.detail) on[k](e.detail); } catch (x) { /* 這一頁正在關 */ } }; TOPW.addEventListener(k, fns[k]); });
+    window.addEventListener('pagehide', function () { Object.keys(fns).forEach(function (k) { try { TOPW.removeEventListener(k, fns[k]); } catch (e) { /* 略過 */ } }); });
+    guests();
+  })();
+  /** 「我不在時也能聊」的說明：開著、關著各一段（mine＝角色已經在聊天室裡） */
+  function awayFine(on, mine) {
+    return on
+      ? '「我不在時也能聊」開著：TA 的角色卡（人設）會存到伺服器，只有伺服器讀得到，不會給聊天室裡的任何人看；你沒開 WARMTH（關掉、放到背景）或這台還沒設定 AI 時，別人叫到 TA，由餘溫官方模型照角色卡代 TA 說話，費用算叫 TA 的那個人的（扣對方的對話額度）。關掉就會清除伺服器上的角色卡。'
+      : '「我不在時也能聊」關著：' + (mine ? '伺服器上沒有 TA 的角色卡，' : '') + '會傳到伺服器的只有 TA 的名字、頭像和說出來的話；你沒開 WARMTH 時 TA 就安靜。打開的話，角色卡（人設）會存到伺服器（只有伺服器讀得到），你不在時由餘溫官方模型代 TA 說話，費用算叫 TA 的那個人的。';
+  }
   function guestNew() {
     var C = S.chat; if (!C || !C.info) return;
-    var box = el('div.lk-list.pick', { role: 'radiogroup', 'aria-label': '選一個角色' }, el('p.lk-loading', { role: 'status', text: '讀取角色…' })), pick = null, every = C.info.kind === 'direct';
+    var box = el('div.lk-list.pick', { role: 'radiogroup', 'aria-label': '選一個角色' }, el('p.lk-loading', { role: 'status', text: '讀取角色…' })), pick = null, every = C.info.kind === 'direct', awayOn = true;
     var swb = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'every', role: 'switch', 'aria-checked': every ? 'true' : 'false', 'aria-label': '每句都回' });
+    var swa = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'away', role: 'switch', 'aria-checked': 'true', 'aria-label': '我不在時也能聊' });
     var okb = el('button.wk-btn', { 'data-a': 'sheet-fn', 'data-f': 'ok', 'aria-disabled': 'true', text: '帶 TA 進來' });
+    var fineA = el('p.lk-fine', { text: awayFine(true) });
     sheetFns.every = function () { every = !every; swb.setAttribute('aria-checked', every ? 'true' : 'false'); };
+    sheetFns.away = function () { awayOn = !awayOn; swa.setAttribute('aria-checked', awayOn ? 'true' : 'false'); fineA.textContent = awayFine(awayOn); };
     sheetFns.tog = function (b) { pick = b.getAttribute('data-id'); Array.prototype.forEach.call(box.querySelectorAll('[aria-checked]'), function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); okb.removeAttribute('aria-disabled'); };
     var list = [];
     sheetFns.ok = function (b) {
       var c = list.filter(function (x) { return String(x.id) === pick; })[0]; if (!c) return;
       var key = 'g' + Math.random().toString(36).slice(2, 12);
       run(b, L.avatarFrom(c.avatar, 90 * 1024).catch(function () { return ''; }).then(function (a) { return L.guestSet(C.id, String(c.name).slice(0, 24), a || null, key); })).then(function () {
-        var st = guestStore(); st[C.id] = { key: key, charId: c.id, name: c.name, every: every }; guestStore(st);
-        closeSheet(); setPanel(''); toast(c.name + ' 進來了'); C.botDone = C.msgs.length ? C.msgs[C.msgs.length - 1].id : 0;
+        var st = guestStore(); st[C.id] = { key: key, charId: c.id, name: c.name, every: every, away: awayOn }; guestStore(st);
+        closeSheet(); setPanel(''); toast(c.name + ' 進來了'); guestSync();
         return refreshInfo();
       }, function (e) { if (!e || !e.quiet) fail(e); });
     };
     openSheet('帶角色進來', [
       el('p.lk-p', { text: '邀請 AI 角色。全員同意後，模型才會讀取最近 20 則新文字、聯機暱稱和群世界書。' }), box,
-      el('div.lk-list', null, el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人叫 TA 的名字才回' })]), swb])),
-      el('p.lk-fine', { text: 'TA 用的是你這台裝置上設定的 AI，所以只有你開著這個聊天室時才會回話；你離開，TA 就安靜。會傳到伺服器的只有 TA 的名字、頭像和說出來的話，模型會收到角色設定，不會讀取你的私人聊天記憶。在這裡 TA 說的內容一律是全年齡的。' }),
+      el('div.lk-list', null, [
+        el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人（或其他角色）叫 TA 的名字才回' })]), swb]),
+        el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '我不在時也能聊' }), el('small', { text: '你沒開 WARMTH 時，別人叫 TA，由餘溫官方模型代 TA 說話' })]), swa])
+      ]),
+      el('p.lk-fine', { text: 'TA 用的是你這台裝置上設定的 AI：只要這台裝置開著 WARMTH，離開聊天室、去別的 App，TA 都照樣回話。打字速度跟真人差不多（一個字約 1 秒）。不會讀取你的私人聊天記憶；在這裡 TA 說的內容一律是全年齡的。' }),
+      fineA,
       el('div.lk-acts.one', null, okb)
     ], { cls: 'tall' });
     api('/api/characters').then(function (arr) {
@@ -943,51 +989,40 @@
       var cfg = C.guestCfg;
       if (cfg) {
         var swb = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'every', role: 'switch', 'aria-checked': cfg.every ? 'true' : 'false', 'aria-label': '每句都回' });
-        sheetFns.every = function () { cfg.every = !cfg.every; swb.setAttribute('aria-checked', cfg.every ? 'true' : 'false'); var st = guestStore(); st[C.id] = cfg; guestStore(st); paintHead(); };
-        kids.push(el('div.lk-list', null, el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人叫「' + g.name + '」才回' })]), swb])));
-        kids.push(el('p.lk-fine', { text: 'TA 只在你開著這個聊天室時回話，兩次回話至少隔 8 秒，不會接其他角色的話。模型只會收到角色設定與本聊天授權範圍內的內容。' }));
+        var swa = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'away', role: 'switch', 'aria-checked': cfg.away === true ? 'true' : 'false', 'aria-label': '我不在時也能聊' });
+        var fineA = el('p.lk-fine', { text: awayFine(cfg.away === true, true) });
+        sheetFns.every = function () { cfg.every = !cfg.every; swb.setAttribute('aria-checked', cfg.every ? 'true' : 'false'); var st = guestStore(); st[C.id] = cfg; guestStore(st); paintHead(); guestSync(); };
+        sheetFns.away = function () {
+          cfg.away = cfg.away !== true; swa.setAttribute('aria-checked', cfg.away ? 'true' : 'false'); fineA.textContent = awayFine(cfg.away, true);
+          var st = guestStore(); st[C.id] = cfg; guestStore(st);
+          if (cfg.away) { guestSync(); toast('打開了：你不在時，別人叫「' + g.name + '」由官方模型代 TA 說話'); return; }
+          // 關掉：這一頁直接清掉伺服器上的角色卡（外殼不在也一樣），再叫外殼對齊
+          var cs = ls('warmth.link.card.' + uid()) || {}; cs[C.id] = '?'; ls('warmth.link.card.' + uid(), cs);   // 「待清除」：這裡沒清成（例如離線），外殼會再清
+          L.rpc('guest_card', { p_room: C.id, p_key: g.key, p_persona: null, p_every: !!cfg.every }).then(function () { toast('關掉了：伺服器上 ' + g.name + ' 的角色卡已經清除'); }, function (e) { if (e && e.code !== 'MISSING' && e.code !== 'LINK_GONE') fail(e); }).then(guestSync);
+        };
+        kids.push(el('div.lk-list', null, [
+          el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人（或其他角色）叫「' + g.name + '」才回' })]), swb]),
+          el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '我不在時也能聊' }), el('small', { text: '你沒開 WARMTH 時，別人叫「' + g.name + '」由餘溫官方模型代 TA 說話' })]), swa])
+        ]));
+        kids.push(el('p.lk-fine', { text: '只要這台裝置開著 WARMTH，離開聊天室 TA 也照樣回話。打字速度跟真人差不多（一個字約 1 秒）。別人帶來的角色叫到 TA 也會接話，角色之間連著聊幾句就會停下來等大家說話。模型只會收到角色設定與本聊天授權範圍內的內容。' }));
+        kids.push(fineA);
       } else kids.push(el('p.lk-fine', { text: '這個角色是在別的裝置（或清過資料之前）帶進來的，這台裝置不知道 TA 是誰，所以不會回話。要 TA 說話，先請 TA 離開，再重新帶一次。' }));
-    } else kids.push(el('p.lk-fine', { text: memName(g.owner) + ' 開著這個聊天室時，叫「' + g.name + '」的名字 TA 才會回；對方不在線上，TA 就不會說話。' }));
+    } else {
+      // 別人帶來的角色：主人開了「我不在時也能聊」的話，主人不在時由官方模型代說，費用扣叫 TA 的人（不透露主人現在在不在）
+      var plain = memName(g.owner) + ' 開著 WARMTH 時，叫「' + g.name + '」的名字 TA 才會回；對方沒開 App，TA 就不會說話。', tip = el('p.lk-fine', { text: plain });
+      kids.push(tip);
+      L.rpc('guest_cards', { p_room: C.id }).then(function (cs) {
+        var c = (Array.isArray(cs) ? cs : []).filter(function (x) { return x && x.owner === g.owner && x.key === g.key; })[0];
+        tip.textContent = !c ? plain : '叫「' + g.name + '」的名字（或引用 TA 說的話）TA 就會回' + (c.every && C.info.kind === 'direct' ? '；這裡是一對一聊天，你說的每句 TA 都會回' : '') + '。' +
+          memName(g.owner) + ' 開著 WARMTH 時由對方的裝置回；對方不在時，由餘溫官方模型照 TA 的角色設定代 TA 說話，費用扣你自己的對話額度（只有你說的話、或你帶來的角色說的話叫到 TA 才算你的）。內容一律全年齡。';
+      }, function () { /* 舊版伺服器：照原本的說明 */ });
+    }
     if (g.mine || isOwner) {
-      sheetFns.out = function (b) { run(b, L.guestRemove(C.id, g.mine ? null : g.owner)).then(function () { if (g.mine) { var st = guestStore(); delete st[C.id]; guestStore(st); } closeSheet(); toast(g.name + ' 離開了'); return refreshInfo(); }, function (e) { if (!e || !e.quiet) fail(e); }); };
+      sheetFns.out = function (b) { run(b, L.guestRemove(C.id, g.mine ? null : g.owner)).then(function () { if (g.mine) { var st = guestStore(); delete st[C.id]; guestStore(st); guestSync(); } closeSheet(); toast(g.name + ' 離開了'); return refreshInfo(); }, function (e) { if (!e || !e.quiet) fail(e); }); };
       kids.push(el('div.lk-acts.one', null, el('button.wk-btn-ghost', { 'data-a': 'sheet-fn', 'data-f': 'out', text: '請 TA 離開' })));
     }
     openSheet('聊天室裡的角色', kids);
   }
-  /** 有新的真人訊息：我帶來的角色要不要接話 */
-  function botConsider(added) {
-    var C = S.chat; if (!C || !C.guestMine || !C.guestCfg) return;
-    var g = C.guestMine, cfg = C.guestCfg, hit = null;
-    added.forEach(function (m) {
-      if (m.kind!=='text' || m.recalled || m.id <= C.botDone) return;          // 角色（bot）和系統訊息永遠不觸發
-      var t = String(m.body || '');
-      if (cfg.every || (m.kind !== 'image' && m.kind !== 'sticker' && t.toLowerCase().indexOf(String(g.name).toLowerCase()) >= 0)) hit = m;
-    });
-    if (!hit) return;
-    C.botWant = hit.id;
-    botSoon();
-  }
-  function botSoon() {
-    var C = S.chat; if (!C || C.botBusy || !C.botWant) return;
-    var wait = Math.max(600, C.botAt + 8000 - Date.now());
-    clearTimeout(C.botT); C.botT = setTimeout(function () { botSpeak(C); }, wait);
-  }
-  function botSpeak(C) {
-    if (S.chat !== C || L.hidden() || !C.scope?.enabled || C.botBusy || !C.botWant || !C.guestMine || !C.guestCfg) return;
-    if (C.botWant <= C.botDone) { C.botWant = 0; return; }
-    var cfg = C.guestCfg, want = C.botWant;
-    C.botBusy = true; C.botWant = 0; C.botDone = Math.max(C.botDone, want, C.msgs.length ? C.msgs[C.msgs.length - 1].id : 0);   // 一批最多回一次：這之前的都算回過了
-    api('/api/link/reply', { body: { characterId: cfg.charId, roomId:C.id, messageId:want, owner:S.me.nickname, epoch:C.scope.epoch } }).then(function (r) {
-      if (S.chat !== C || !C.guestMine || !C.guestCfg) return;
-      if (!r || !r.text) { if (r && r.mock && !C.botTold) { C.botTold = true; toast('還沒設定 AI，' + C.guestMine.name + ' 沒辦法回話'); } return; }
-      C.botAt = Date.now();
-      return L.send(C.id, 'bot', String(r.text).slice(0, 2000), {epoch:r.epoch}, L.clientId()).then(function (m) { if (S.chat !== C) return; onIncoming([m], false); if (C.atBottom) paintList(true); });
-    }).catch(function (e) {
-      if (S.chat !== C) return;
-      if (e && /找不到這個角色|拉黑/.test(e.message || '') && !C.botTold) { C.botTold = true; toast(C.guestMine.name + ' 沒辦法回話：' + e.message); }
-    }).then(function () { C.botBusy = false; if (S.chat === C && C.botWant) botSoon(); });
-  }
-
   // ---------- 訊息的選單、看圖 ----------
   function messageActions(node) {
     const C=S.chat, row=node.closest('.lk-msg');
