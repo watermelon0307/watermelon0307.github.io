@@ -11,6 +11,21 @@ import {owner,other,withSaveDatabase} from './postgres-fixture.mjs';
 
 const metrics={commits:[],uploads:0,downloads:0,conflicts:0,errors:[],checks:[]};
 const blobs=new Map();
+const workKey='warmth.workspace.v1';
+const sharedPins=[{type:'todo',ref:'ws-demo',at:3}];
+async function initWorkspace(profile,label){
+  await profile.page.evaluate(({key,pins,label})=>{
+    const memo='device-only-'+label;
+    const value={v:1,pins:label==='A'?pins:[],scratch:memo,layout:{hidden:[label==='A'?'files':'journal']},updatedAt:2,extra:memo};
+    localStorage.setItem(key,JSON.stringify(value));
+    localStorage.setItem(key+'.bak',memo);
+  },{key:workKey,pins:sharedPins,label});
+}
+async function checkWorkspace(profile,label){
+  const actual=await profile.page.evaluate(key=>[JSON.parse(localStorage.getItem(key)),localStorage.getItem(key+'.bak')],workKey);
+  const memo='device-only-'+label;
+  assert.deepEqual(actual,[{v:1,pins:sharedPins,scratch:memo,layout:{hidden:[label==='A'?'files':'journal']},updatedAt:2,extra:memo},memo]);
+}
 const attachments=process.env.PROFILE_CONTENT==='1';
 const paths=['/data/uploads/fixture-a.bin','/data/uploads/fixture-b.bin'];
 const fixtureHashes=[41,42].map(n=>createHash('sha256').update(Buffer.alloc(65536,n)).digest('hex'));
@@ -93,8 +108,11 @@ async function serve(route,client,admin,uid,actor){
         assert.ok(data,'uncommitted blob');
         const unpacked=f.z?gunzipSync(data):data;
         assert.equal(unpacked.length,f.n);
+        assert.equal(unpacked.includes(Buffer.from('device-only-')),false,'local workspace data in upload');
         if(f===m.ls){
           const settings=JSON.parse(unpacked);
+          assert.deepEqual(JSON.parse(settings[workKey]),{v:1,pins:sharedPins});
+          assert.equal(Object.hasOwn(settings,workKey+'.bak'),false);
           for(const k of ['dc.tpl.same','warmth.bottle.wx','warmth.chargone.forum'])
             assert.equal(Object.hasOwn(settings,k),false,'local entry was uploaded: '+k);
         }
@@ -320,16 +338,21 @@ await withSaveDatabase(async({admin,login,migration})=>{
       await putAttachment(a,1,41);
       await readAttachments(a,41);
     }
+    await initWorkspace(a,'A');
     const first=await a.sync();
     await a.pause();
     assert.equal(first.rev,1);
     pass('phone viewport created and saved a character memory');
     const b=await device(app,admin,login,'B',owner);
+    await initWorkspace(b,'B');
     const sync=await b.sync();
     assert.equal(sync.state,'wait');
     assert.equal(sync.rev,1);
     await b.accept(1);
     await b.pause();
+    await checkWorkspace(a,'A');
+    await checkWorkspace(b,'B');
+    pass('both profiles share only workspace pins, each keeps its own memo, layout and backup');
     const coldReads=metrics.media?.downloads[0];
     if(attachments){
       await readAttachments(b,41);
@@ -421,8 +444,10 @@ await withSaveDatabase(async({admin,login,migration})=>{
     assert.deepEqual(data,[]);
     pass('undo restored the unsent edit without replacing the server version or exposing it to a second account');
     for(const [profile,label] of [[a,'A'],[b,'B']]){
+      await checkWorkspace(profile,label);
       assert.deepEqual(await profile.page.evaluate(()=>YWCharGone.pending()),['fixture-'+label]);
     }
+    pass('workspace settings stay private across a concurrent save, restore and undo');
     pass('local cleanup queues stayed on the original device across sync, restore and undo');
     if(attachments){
       await readAttachments(a,42);

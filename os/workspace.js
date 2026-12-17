@@ -13,7 +13,7 @@
      布局            外殼的 WarmthOS.workspaces()／openWorkspace(name)（和 ◫ 布局對話框、手機多工切換器同一份工作區）
      TA 讀得到什麼   GET／PUT /api/life/share {todos, plans, journal, mood}（設定 › 待辦與行事曆的開關＝這裡的「待辦」）
    這一頁自己的資料：localStorage「warmth.workspace.v1」＝{ v:1, pins:[{type:'note'|'todo', ref, at}], scratch, layout:{ hidden:[區塊] }, updatedAt }。
-     yw-idn.js 依身分分開（小號是 idn:<id>:warmth.workspace.v1），照常雲端同步。釘選最多 24 項、隨手記最多 2000 字，滿了照實說。
+     yw-idn.js 依身分分開（小號是 idn:<id>:warmth.workspace.v1），只有釘選跟著雲端存檔。隨手記、排版和故障備份只在這台裝置。釘選最多 24 項、隨手記最多 2000 字，滿了照實說。
      讀不懂的存檔先整份另存 warmth.workspace.v1.bak 再重來；不認得的欄位原樣留著。每次寫都先重讀一次再改（別的分頁改過的不會被蓋掉）。
      舊的 warmth.local.workspace.*（外殼的布局範本）完全不動。 */
 (function () {
@@ -28,7 +28,8 @@
   const enc = encodeURIComponent;
   const TC = window.YWTodoCore, MS = window.YWMoodStore;
   const KEY = 'warmth.workspace.v1', PIN_MAX = 24, SCRATCH_MAX = 2000, WEEK_SRC = 'todo,plan,reminder,date,birthday,anniversary,event';
-  const valid = () => !retired && (!W || !W.isCurrentProfile || W.isCurrentProfile() !== false);
+  const initialOwner = W?.draftOwner?.();
+  const valid = () => !retired && W?.isCurrentProfile?.() !== false && W?.draftOwner?.() === initialOwner;
   let retired = false;
 
   /* ───────── 圖示（1.6 細線） ───────── */
@@ -60,41 +61,80 @@
   /* ───────── 這一頁自己的存檔 ───────── */
   const blank = () => ({ v: 1, pins: [], scratch: '', layout: { hidden: [] }, updatedAt: 0 });
   let docIssue = '';
-  function readDoc() {
-    let raw = null;
-    try { raw = localStorage.getItem(KEY); } catch (e) { docIssue = 'read'; return blank(); }
-    if (raw == null) return blank();
-    try {
-      const d = JSON.parse(raw);
-      if (!d || typeof d !== 'object' || Array.isArray(d) || d.v !== 1) throw new Error('format');
-      const out = Object.assign({}, d);
-      out.pins = (Array.isArray(d.pins) ? d.pins : []).filter((p) => p && (p.type === 'note' || p.type === 'todo') && typeof p.ref === 'string' && p.ref);
-      out.scratch = typeof d.scratch === 'string' ? d.scratch : '';
-      out.layout = Object.assign({}, d.layout && typeof d.layout === 'object' ? d.layout : {});
-      out.layout.hidden = Array.isArray(out.layout.hidden) ? out.layout.hidden.filter((x) => typeof x === 'string') : [];
-      return out;
-    } catch (e) {
-      // 讀不懂：整份另存 .bak（只存一次，不蓋掉更早的那份），之後從空的開始
-      try { if (localStorage.getItem(KEY + '.bak') == null) localStorage.setItem(KEY + '.bak', raw); } catch (x) { /* 略過 */ }
-      docIssue = 'format';
-      return blank();
+  const messages = {
+    read: '這台裝置的儲存讀不到，釘選與隨手記這次存不起來。',
+    format: '工作空間的存檔讀不懂，已另存一份（warmth.workspace.v1.bak），這裡從空的開始。',
+    protected: '無法保留完整備份，原存檔保持不動。本次變更沒有存起來。',
+    version: '工作空間的存檔格式不相容，已保留原檔。本次變更沒有存起來。',
+    changed: '工作空間剛在別處更新，本次變更沒有存起來。'
+  };
+  function compatible(d) {
+    if (d?.v !== 1 || (d.scratch !== undefined && typeof d.scratch !== 'string')) return false;
+    if (d.pins !== undefined) {
+      const pin = p => ['note','todo'].includes(p?.type) && typeof p.ref === 'string' && p.ref;
+      if (!Array.isArray(d.pins) || !d.pins.every(pin)) return false;
     }
+    if (d.layout === undefined) return true;
+    if (!d.layout || typeof d.layout !== 'object' || Array.isArray(d.layout)) return false;
+    const {hidden} = d.layout;
+    return hidden === undefined || (Array.isArray(hidden) && hidden.every(x => typeof x === 'string'));
   }
-  // 先重讀再改：別的分頁（或另一個工作空間視窗）剛改過的不會被蓋掉
+  function readDoc() {
+    let raw;
+    docIssue = '';
+    try { raw = localStorage.getItem(KEY); }
+    catch (_) { docIssue = 'read'; return {doc:blank()}; }
+    if (raw == null) return {doc:blank(),raw};
+    let d;
+    try { d = JSON.parse(raw); }
+    catch (_) {
+      // 已有別份備份，或寫入後無法逐字讀回時，不可把原檔當成空白。
+      docIssue = 'protected';
+      try {
+        const bak = KEY + '.bak';
+        if (valid() && localStorage.getItem(bak) == null) localStorage.setItem(bak,raw);
+        if (localStorage.getItem(bak) === raw) docIssue = 'format';
+      } catch (_) {}
+      return {doc:blank(),raw};
+    }
+    // 舊版不理解的欄位原樣保留。不支援的版本或資料型別不可降級寫回。
+    if (!compatible(d)) {
+      docIssue = 'version';
+      return {doc:blank(),raw};
+    }
+    d.pins ??= [];
+    d.scratch ??= '';
+    d.layout ??= {};
+    d.layout.hidden ??= [];
+    return {doc:d,raw};
+  }
+  const blocked = () => !!docIssue && docIssue !== 'format';
   function mutate(fn) {
-    if (!valid()) return { ok: false, text: '帳號已切換' };
-    const d = readDoc(), r = fn(d);
-    if (r && r.ok === false) { S.doc = readDoc(); return r; }   // 沒改：畫面換成剛讀到的那份（別處改過的也看得到）
-    d.updatedAt = Date.now();
-    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { return { ok: false, text: '這台裝置的儲存空間不夠，沒有存起來' }; }
-    S.doc = d; docIssue = '';
-    return { ok: true };
+    if (!valid()) return {ok:false,text:'帳號已切換'};
+    const {doc:d,raw} = readDoc();
+    if (blocked()) return {ok:false,text:messages[docIssue]};
+    const r = fn(d);
+    if (r?.ok === false) { S.doc = d; return r; }
+    if (!r?.unchanged) {
+      d.updatedAt = Date.now();
+      try {
+        if (!valid()) return {ok:false,text:'帳號已切換'};
+        if (localStorage.getItem(KEY) !== raw) return {ok:false,text:messages.changed};
+        const next = JSON.stringify(d);
+        localStorage.setItem(KEY,next);
+        if (localStorage.getItem(KEY) !== next) return {ok:false,text:messages.changed};
+      } catch (_) { return {ok:false,text:'這台裝置無法寫入或核對存檔，請檢查儲存空間。'}; }
+    }
+    S.doc = d;
+    docIssue = '';
+    updateNotice();
+    return {ok:true};
   }
 
   /* ───────── 狀態 ───────── */
   const S = {
-    doc: readDoc(), today: null, todos: null, names: {}, week: null, weekDay: 0, remind: null, journal: null, share: null, layouts: null,
-    files: null, album: null, todoBusy: {}, addOpen: false, jText: null, jSaved: 0, jBusy: false, shareBusy: '', chars: null
+    doc: readDoc().doc, today: null, todos: null, names: {}, week: null, weekDay: 0, remind: null, journal: null, share: null, layouts: null,
+    files: null, album: null, todoBusy: {}, todoInput: '', addOpen: false, jText: null, jSaved: 0, jBusy: false, shareBusy: '', chars: null
   };
   const BLOCKS = [
     ['todos', '待辦', 'check'], ['pins', '釘選', 'pin'], ['week', '接下來 7 天', 'cal'], ['remind', 'TA 的提醒', 'bell'],
@@ -199,6 +239,8 @@
       if (open.length > TODO_SHOW) html += '<p class="ws-more">還有 ' + (open.length - TODO_SHOW) + ' 件，' + go('Settings.dc.html#todo', '到全部待辦看') + '</p>';
     }
     set('todos', html);
+    const input = $('ws-td-in');
+    if (input && !S.addBusy) input.value = S.todoInput;
   }
   async function loadTodos() {
     if (!live()) { renderTodos(); renderPins(); return; }
@@ -223,8 +265,8 @@
     const title = String(input.value || '').trim();
     if (!title || S.addBusy) return;
     S.addBusy = true; renderTodos();
-    try { await TC.add(W, { title }); if (!valid()) return; S.addBusy = false; toast('加進待辦了'); await loadTodos(); loadWeek(); const el = $('ws-td-in'); if (el) el.focus({ preventScroll: true }); }
-    catch (e) { S.addBusy = false; renderTodos(); const el = $('ws-td-in'); if (el) el.value = title; toast('沒有加進去：' + msg(e)); }
+    try { await TC.add(W, { title }); if (!valid()) return; S.addBusy = false; S.todoInput = ''; toast('加進待辦了'); await loadTodos(); loadWeek(); const el = $('ws-td-in'); if (el) el.focus({ preventScroll: true }); }
+    catch (e) { S.addBusy = false; S.todoInput = title; renderTodos(); toast('沒有加進去：' + msg(e)); }
   }
 
   /* ───────── 釘選 ───────── */
@@ -274,8 +316,13 @@
   function togglePin(type, ref) {
     const r = mutate((d) => {
       const i = d.pins.findIndex((p) => p.type === type && p.ref === ref);
-      if (i >= 0) { d.pins.splice(i, 1); return { ok: true }; }
+      if (i >= 0) {
+        d.pins.splice(i,1);
+        if (!d.pins.length) d.pinsCleared = true;
+        return {ok:true};
+      }
       if (d.pins.length >= PIN_MAX) return { ok: false, text: '最多釘選 ' + PIN_MAX + ' 項，先取消一項再釘' };
+      delete d.pinsCleared;
       d.pins.push({ type, ref, at: Date.now() });
       return { ok: true };
     });
@@ -420,24 +467,113 @@
   }
 
   /* ───────── 隨手記 ───────── */
-  let scratchT = 0;
+  let scratchT = 0, scratchBase = '', draft = null;
+  // 只有未能寫入的文字才在本分頁暫存。分身前綴由 yw-idn 管理。
+  // 不備份已存原文，不讓另一個視窗的草稿被本頁刪除或改寫。
+  const heldKey = KEY + '.draft';
+  let heldRaw = null;
+  function discardHeld() {
+    if (!heldRaw) return;
+    try {
+      if (sessionStorage.getItem(heldKey) === heldRaw) sessionStorage.removeItem(heldKey);
+    } catch (_) {}
+    heldRaw = null;
+  }
+  function holdDraft(value) {
+    try {
+      if (!valid() || !W?.draftChecksum || sessionStorage.getItem(heldKey) !== heldRaw) return false;
+      const time = Date.now(), owner = initialOwner;
+      const check = W.draftChecksum(heldKey,time,[owner,value]);
+      const next = JSON.stringify({v:1,time,owner,value,check});
+      sessionStorage.setItem(heldKey,next);
+      if (sessionStorage.getItem(heldKey) !== next) return false;
+      heldRaw = next;
+      return true;
+    } catch (_) { return false; }
+  }
+  function recoverDraft() {
+    if (!valid() || !W?.draftChecksum) return;
+    try {
+      const raw = sessionStorage.getItem(heldKey);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d?.v !== 1 || d.owner !== initialOwner || typeof d.value !== 'string' ||
+          d.value.length > SCRATCH_MAX || !Number.isSafeInteger(d.time) ||
+          W.draftChecksum(heldKey,d.time,[d.owner,d.value]) !== d.check) return;
+      heldRaw = raw;
+      if (!docIssue && d.value === S.doc.scratch) { discardHeld(); return; }
+      // 不知道重開期間是否改過原文。讓使用者取回文字，禁止背景回放。
+      draft = {value:d.value,base:null,error:'本分頁有未存草稿，請先複製。清空輸入框可讀取目前存檔。'};
+    } catch (_) {}
+  }
   function renderScratch() {
     if (!body('scratch')) return;
-    const v = S.doc.scratch || '';
-    set('scratch', '<label class="ws-vh" for="ws-s">隨手記</label><textarea id="ws-s" class="ws-ta" maxlength="' + SCRATCH_MAX + '" rows="4" placeholder="電話號碼、一句靈感、等一下要買的東西……只存在這台裝置。">' + esc(v) + '</textarea><p class="ws-muted ws-right" id="ws-s-n"><span class="wk-num">' + Array.from(v).length + '</span> / ' + SCRATCH_MAX + '</p>');
+    const v = draft ? draft.value : S.doc.scratch;
+    if (!draft) scratchBase = v;
+    set('scratch', '<label class="ws-vh" for="ws-s">隨手記</label><textarea id="ws-s" class="ws-ta" maxlength="' + SCRATCH_MAX + '" rows="4" placeholder="電話號碼、一句靈感、等一下要買的東西……只存在這台裝置。"></textarea><p class="ws-muted ws-right" id="ws-s-n"><span class="wk-num">' + Array.from(v).length + '</span> / ' + SCRATCH_MAX + '</p>');
+    $('ws-s').value = v;
+    if (draft?.error) $('ws-s-n').textContent = draft.error;
   }
+  // 記住開始編輯時的原文。沒有輸入就不寫；失焦和切換頁面只會補存未完成的修改。
   function scratchSave(now) {
     clearTimeout(scratchT);
-    const el = $('ws-s');
-    if (!el) return;
-    const run = () => {
-      const v = el.value.slice(0, SCRATCH_MAX);
-      if (v === (readDoc().scratch || '')) return;
-      const r = mutate((d) => { d.scratch = v; });
-      const n = $('ws-s-n');
-      if (n) n.innerHTML = r.ok ? '<span class="wk-num">' + Array.from(v).length + '</span> / ' + SCRATCH_MAX + (Array.from(v).length >= SCRATCH_MAX ? ' · 寫滿了，多的字存不進去' : ' · 已存') : esc(r.text);
-    };
-    if (now) run(); else scratchT = setTimeout(run, 600);
+    if (!valid()) return;
+    if (!now) {
+      const el = $('ws-s');
+      if (!el) return;
+      const value = el.value.slice(0,SCRATCH_MAX);
+      if (draft?.base === null && value === '') {
+        const {doc} = readDoc();
+        if (!docIssue) {
+          discardHeld();
+          draft = null;
+          S.doc = doc;
+          renderScratch();
+          updateNotice();
+          return;
+        }
+      }
+      draft = {value,base:draft ? draft.base : scratchBase};
+      scratchT = setTimeout(() => scratchSave(true),600);
+      return;
+    }
+    if (!draft) return;
+    const {value:v,base} = draft;
+    const r = mutate(d => {
+      if (d.scratch === v || v === base) return {unchanged:true};
+      if (base === null) return {ok:false,text:'請先複製草稿，清空輸入框可讀取目前存檔。'};
+      if (d.scratch !== base) return {ok:false,conflict:true,text:'另一個視窗已更新隨手記。請先複製草稿，再清空欄位讀取存檔。'};
+      d.scratch = v;
+    });
+    const n = $('ws-s-n');
+    if (!r.ok) {
+      if (valid()) {
+        if (r.conflict) draft.base = null;
+        draft.error = r.text + (holdDraft(v) ? ' · 草稿只留在本分頁' : ' · 未能暫存，請勿關閉');
+        if (n) n.textContent = draft.error;
+        updateNotice();
+      }
+      return;
+    }
+    discardHeld();
+    draft = null;
+    scratchBase = S.doc.scratch;
+    if (scratchBase !== v) { renderScratch(); return; }
+    if (n) n.innerHTML = '<span class="wk-num">' + Array.from(v).length + '</span> / ' + SCRATCH_MAX + (Array.from(v).length >= SCRATCH_MAX ? ' · 寫滿了，多的字存不進去' : ' · 已存');
+  }
+  // 別的分頁只改了釘選時，保留目前輸入框、游標與輸入法的組字。
+  function syncDoc() {
+    const {doc} = readDoc();
+    updateNotice();
+    if (blocked()) return;
+    const layout = JSON.stringify(S.doc.layout.hidden) !== JSON.stringify(doc.layout.hidden);
+    const pins = JSON.stringify(S.doc.pins) !== JSON.stringify(doc.pins);
+    S.doc = doc;
+    if (layout) { renderAll(); loadAll(); return; }
+    renderPins();
+    if (pins) renderTodos();
+    if (!draft && scratchBase !== doc.scratch) renderScratch();
+    if (sheetMode === 'notes') sheetNotes();
   }
 
   /* ───────── 時光研究所（唯讀） ───────── */
@@ -624,7 +760,10 @@
   function renderAll() {
     frame(); hero();
     renderTodos(); renderPins(); renderWeek(); renderRemind(); renderJournal(); renderMood(); renderScratch(); renderTimelab(); renderFiles(); renderLayouts(); renderShare();
-    const note = docIssue === 'format' ? '工作空間的存檔讀不懂，已另存一份（warmth.workspace.v1.bak），這裡從空的開始。' : docIssue === 'read' ? '這台裝置的儲存讀不到，釘選與隨手記這次存不起來。' :
+    updateNotice();
+  }
+  function updateNotice() {
+    const note = docIssue ? messages[docIssue] :
       signedOut() ? '還沒登入：釘選、隨手記先存在這台裝置；登入後換成你帳號自己的那一份（雲端同步也是登入後才有）。' : '';
     $('ws-note').textContent = note; $('ws-note').hidden = !note;
   }
@@ -679,10 +818,11 @@
     if (inp && !e.isComposing) todoAdd(inp);
   });
   root.addEventListener('input', (e) => {
-    if (e.target.id === 'ws-s') scratchSave(false);
+    if (e.target.id === 'ws-s' && e.target === $('ws-s')) scratchSave(false);
+    else if (e.target.id === 'ws-td-in') S.todoInput = e.target.value;
     else if (e.target.id === 'ws-j') { S.jText = e.target.value; S.jSaved = 0; const st = $('ws-j-st'); if (st) st.textContent = '還沒存'; }
   });
-  root.addEventListener('focusout', (e) => { if (e.target.id === 'ws-s') scratchSave(true); });
+  root.addEventListener('focusout', (e) => { if (e.target.id === 'ws-s' && e.target === $('ws-s')) scratchSave(true); });
   $('ws-back').addEventListener('click', () => { if (closeSheet()) return; if (W && W.back) W.back(); else history.back(); });
   $('ws-arrange').addEventListener('click', () => { sheetArrange(); sheetShow('arrange', '編排區塊'); });
   $('ws-scrim').addEventListener('click', closeSheet);
@@ -694,7 +834,7 @@
   window.addEventListener('storage', (e) => {
     if (!valid()) return;
     const k = e.key == null ? '' : e.key.replace(/^idn:[^:]+:/, '');
-    if (!e.key || k === KEY) { S.doc = readDoc(); renderAll(); return; }
+    if (!e.key || k === KEY) { syncDoc(); return; }
     if (k === 'warmth.notes') { renderPins(); renderFiles(); if (sheetMode === 'notes') sheetNotes(); }
     else if (k === 'warmth.timelab.v1') renderTimelab();
     else if (k === 'warmth.diary') renderFiles();
@@ -702,28 +842,39 @@
   if (MS && MS.on) MS.on(() => { if (valid()) renderMood(); });
   // 回到這一頁：本機的幾塊直接重畫；後端的超過 30 秒才重讀
   function resume() {
-    if (!valid() || document.hidden) return;
-    S.doc = readDoc();
-    renderMood(); renderPins(); renderTimelab(); renderFiles(); renderLayouts(); hero();
+    if (!valid()) { retirePage(); return; }
+    if (document.hidden) return;
+    syncDoc();
+    renderMood(); renderTimelab(); renderFiles(); renderLayouts(); hero();
     if (Date.now() - lastLoad > 30000) loadAll();
   }
   document.addEventListener('wos:shown', resume);
   document.addEventListener('wos:uncovered', resume);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); else scratchSave(true); });
-  window.addEventListener('pagehide', () => scratchSave(true));
+  window.addEventListener('pagehide', () => { if (valid()) scratchSave(true); else retirePage(); });
   if (W && W.on) W.on((ev) => {
     if (!ev || ev.type !== 'refresh' || !valid()) return;
     if (ev.scope === 'todos') { loadTodos(); loadWeek(); }
     else if (ev.scope === 'life:share') loadShare();
     else if (ev.scope === 'all' || ev.scope === 'characters') { S.chars = null; loadAll(); }
   });
-  if (W && W.onOwnerChange) W.onOwnerChange(() => {
-    retired = true; closeSheet();
-    $('ws-grid').innerHTML = ''; $('ws-hero').innerHTML = '';
+  function retirePage() {
+    if (retired) return;
+    retired = true;
+    clearTimeout(scratchT);
+    discardHeld();
+    draft = null; scratchBase = ''; S.todoInput = ''; S.doc = blank(); S.jText = null;
+    closeSheet();
+    $('ws-grid').replaceChildren(); $('ws-hero').replaceChildren(); $('ws-sheet-b').replaceChildren();
     $('ws-note').textContent = '帳號已切換，請重新開啟工作空間。'; $('ws-note').hidden = false;
+  }
+  if (W && W.onOwnerChange) W.onOwnerChange(retirePage);
+  // 父頁監聽會在 pagehide 解除。返回時先核對原帳號，不能重播舊分頁的存檔。
+  window.addEventListener('pageshow',e => {
+    if (!valid()) retirePage();
+    else if (e.persisted) resume();
   });
   addEventListener('resize', () => { if (valid()) renderLayouts(); });
 
-  renderAll();
-  loadAll();
+  if (valid()) { recoverDraft(); renderAll(); loadAll(); } else retirePage();
 })();

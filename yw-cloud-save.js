@@ -33,7 +33,8 @@
   // 編譯比對、即時天氣是裝置快取。待補刪的論壇操作不能在別台或還原後重播。
   // 裝置權限、感知開關、位置圍欄、歷史和紙條由這台裝置管理。讀舊存檔也不能自動授權。
   // 通知排程綁定裝置代號。手機操作權與兩種本機鎖的驗證值不能從別台移入或被其他存檔清除。
-  const EXCL = /^(yw\.percept\.|yw\.device\.(id|v1)$|yw\.push\.|yw\.screen\.|yw\.android\.notifApps$|yw\.visit\.lock$|yw_phone_v1$|warmth\.(gallery\.pin|archive\.lock\.v1)$|yw\.inbox\.|warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  // 讀不到身分模組時，不匯出或還原其他帳號和分身的實體儲存鍵。
+  const EXCL = /^(yw\.percept\.|yw\.device\.(id|v1)$|yw\.push\.|yw\.screen\.|yw\.android\.notifApps$|yw\.visit\.lock$|yw_phone_v1$|warmth\.(gallery\.pin|archive\.lock\.v1)$|yw\.inbox\.|warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.workspace\.(?!v1$)|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|acct:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
     'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'connectionId', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
@@ -517,6 +518,46 @@
     }
     return {text:JSON.stringify(data),keys};
   }
+  // 工作空間只有釘選能跨裝置。不要帶出隨手記、排版、備份、附加欄位
+  // 或這些操作的時間。舊版上傳的整份文件也只取釘選。
+  const WORKSPACE = 'warmth.workspace.v1';
+  function workspaceData(value) {
+    if (typeof value !== 'string') return null;
+    try {
+      const d = JSON.parse(value);
+      if (d?.v !== 1 || !Array.isArray(d.pins) || d.pins.length > 24) return null;
+      const ids = new Set(), pins = [];
+      for (const p of d.pins) {
+        if (!['note','todo'].includes(p?.type) || typeof p.ref !== 'string' || !p.ref ||
+            ids.has(p.type + ':' + p.ref)) return null;
+        ids.add(p.type + ':' + p.ref);
+        const pin = {type:p.type,ref:p.ref};
+        if (Number.isSafeInteger(p.at) && p.at >= 0) pin.at = p.at;
+        pins.push(pin);
+      }
+      // 第一次在新裝置寫隨手記不等於撤銷另一台的釘選。只有清空標記
+      // 或新版只含 v、pins 的空清單才表示刻意移除了最後一項。
+      const explicit = pins.length || d.pinsCleared === true || Object.keys(d).length === 2;
+      return {doc:d,portable:explicit ? JSON.stringify({v:1,pins}) : null,pins};
+    } catch (_) { return null; }
+  }
+  function applyPins(value, previous) {
+    const data = workspaceData(value);
+    if (!data?.portable) return previous;
+    const mine = workspaceData(previous);
+    if ((previous != null && !mine) || mine?.portable === data.portable) return previous;
+    const d = mine?.doc || {v:1,scratch:'',layout:{hidden:[]},updatedAt:0};
+    if (data.pins.length) delete d.pinsCleared;
+    else d.pinsCleared = true;
+    d.pins = data.pins.map(pin => {
+      const prev = mine?.doc.pins.find(x => x.type === pin.type && x.ref === pin.ref);
+      if (!prev) return pin;
+      const local = {...prev,...pin};
+      if (!Object.hasOwn(pin,'at')) delete local.at;
+      return local;
+    });
+    return JSON.stringify(d);
+  }
   function lsExport() {
     const o = {};
     const log=privateCycle() ? null : readSetting('warmth.cycle');
@@ -529,7 +570,8 @@
         return;
       }
       const value = readSetting(physicalKey(k),true);
-      const v = k === 'warmth.char.src' ? characterSources(value) : secretFix(k,value,null);
+      const v = k === WORKSPACE ? workspaceData(value)?.portable :
+        k === 'warmth.char.src' ? characterSources(value) : secretFix(k,value,null);
       if (v != null) o[k] = v;
     });
     return o;
@@ -540,7 +582,8 @@
     const cycle=typeof log==='string' && cycleSnapshot(log,readSetting('warmth.cycle'),k=>o[k]);
     const localKeys = new Set(lsKeys());
     for (const key of localKeys) {
-      if (cycleKey(key) && !cycle) continue;
+      // 舊存檔可能早於工作空間。只有明確的空陣列才代表取消全部釘選。
+      if (key === WORKSPACE || (cycleKey(key) && !cycle)) continue;
       if (!Object.hasOwn(o, key)) {
         const previous = readSetting(physicalKey(key),true);
         if (key==='warmth.ocr' && secretMine(key,previous)?.w3===1) continue;
@@ -552,7 +595,8 @@
       if (isShared(key) || EXCL.test(key) || typeof value !== 'string') continue;
       const previous = readSetting(physicalKey(key),localKeys.has(key));
       if (cycleKey(key) && (!cycle || (key!=='warmth.cycle' && !cycle.keys.has(key)))) continue;
-      const next = key==='warmth.cycle' ? cycle.text :
+      const next = key === WORKSPACE ? applyPins(value,previous) :
+        key==='warmth.cycle' ? cycle.text :
         key === 'warmth.char.src' ? characterSources(value, previous) : secretFix(key, value, secretMine(key,previous),true);
       if (next !== null && next !== previous) changes.push([physicalKey(key), previous, next]);
     }
@@ -563,11 +607,25 @@
     }
     const write = (key, value) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
     let applied = 0;
+    function revert([key,previous,staged]) {
+      if (key !== WORKSPACE) return write(key,previous);
+      // 還原檔案要等 IndexedDB。期間若寫了隨手記，只撤回本次套用的釘選。
+      const now = readSetting(key);
+      if (now === staged) return write(key,previous);
+      const current = workspaceData(now);
+      if (!current || current.portable !== workspaceData(staged)?.portable) return;
+      const prior = workspaceData(previous)?.doc;
+      current.doc.pins = prior?.pins || [];
+      if (prior?.pinsCleared === true) current.doc.pinsCleared = true;
+      else delete current.doc.pinsCleared;
+      write(key,JSON.stringify(current.doc));
+    }
     const rollback = () => {
+      let failure;
       while (applied > 0) {
-        const [key, previous] = changes[--applied];
-        write(key, previous);
+        try { revert(changes[--applied]); } catch (e) { failure ||= e; }
       }
+      if (failure) throw failure;
     };
     try {
       for (const [key, , next] of changes) { write(key, next); applied++; }
@@ -744,6 +802,8 @@
   W.addEventListener('storage', function (event) {
     if (event.storageArea && event.storageArea !== W.localStorage) return;
     const k = event.key;
+    if (k === WORKSPACE && event.oldValue !== undefined && event.newValue !== undefined &&
+        (workspaceData(event.oldValue)?.portable ?? null) === (workspaceData(event.newValue)?.portable ?? null)) return;
     if (isOn() && (!k || (!isShared(k) && !EXCL.test(k)))) changed(4000);
   });
   function settingsSignature(obj) { return JSON.stringify(obj, Object.keys(obj).sort()); }

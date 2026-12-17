@@ -123,6 +123,8 @@ const run=async()=>{
     await fr.waitForFunction(()=>[...document.querySelectorAll('[data-block="todos"] .ws-td-t')].some(e=>e.textContent==='繳電話費'));
     const row=await page.evaluate(()=>YWVecMemApp.db.get("SELECT id,created_by FROM todos WHERE title='繳電話費'"));
     ok(row && row.created_by==='user','畫面上新增的待辦寫進資料庫（和設定 › 待辦同一張表）',row);
+    ok(await fr.inputValue('#ws-td-in')==='','成功新增待辦後清除已送出的標題');
+    await fr.fill('#ws-td-in','未送出的下一件待辦');
     await page.evaluate(()=>{
       const {db,now}=YWVecMemApp, at=now().getTime();
       db.run("INSERT INTO todos(id,title,note,due_at,created_by,created_at) VALUES('td_ws_2','回覆房東的訊息','',?,'user',?)",at+2*36e5,at);
@@ -130,8 +132,11 @@ const run=async()=>{
     });
     await fr.waitForFunction(()=>document.querySelectorAll('[data-block="todos"] .ws-td').length===2);
     ok(true,'後端發 refresh todos：開著的工作空間馬上出現');
+    ok(await fr.inputValue('#ws-td-in')==='未送出的下一件待辦','新待辦到達時保留正在輸入的內容');
     await fr.click('[data-a="pin-todo"][data-id="'+row.id+'"]');
     ok(await fr.evaluate(id=>document.querySelector('[data-a="pin-todo"][data-id="'+id+'"]').getAttribute('aria-pressed'),row.id)==='true','按圖釘：待辦釘上了（aria-pressed）');
+    ok(await fr.inputValue('#ws-td-in')==='未送出的下一件待辦','釘選不清空尚未送出的待辦');
+    await fr.fill('#ws-td-in','');
     // 備忘錄（外殼和工作空間同一個網域、同一個身分：直接寫 warmth.notes，跟備忘錄存的格式一樣）
     await fr.evaluate(n=>localStorage.setItem('warmth.notes',JSON.stringify(n)),NOTES);
     await fr.click('[data-a="pick-note"]');
