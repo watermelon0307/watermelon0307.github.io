@@ -23057,9 +23057,10 @@ class LdA {
     } };
     return ywOut;
   }
-  quirks = { noStreamUsage: (A) => Object.hasOwn(this.db.getSetting(sv, {}), A), setNoStreamUsage: (A) => {
+  // 「這個端點不送用量參數」只記七天：一次暫時的 500 剛好在重試後成功也會被記下來，過期後自己恢復；真的不支援的端點到時再記一次。
+  quirks = { noStreamUsage: (A) => Date.now() - (+this.db.getSetting(sv, {})[A] || 0) < 6048e5, setNoStreamUsage: (A) => {
     const t = this.db.getSetting(sv, {});
-    if (Object.hasOwn(t, A)) return;
+    if (Date.now() - (+t[A] || 0) < 6048e5) return;
     const i = Object.entries({ ...t, [A]: Date.now() }).sort((n, s) => n[1] - s[1]).slice(-50);
     this.db.setSetting(sv, Object.fromEntries(i));
   } };

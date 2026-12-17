@@ -49,6 +49,23 @@ try {
     assert.equal(got[kind].status, 200);
   }
   console.log('✓ 一般斷線照舊隔一下再試一次並成功');
+
+  // 「這個端點不送用量參數」的記號只留七天：暫時的 500 被誤記之後會自己恢復。
+  const quirk = await page.evaluate(() => {
+    const llm = YWVecMemApp.llm, key = 'llm:no-stream-usage', id = 'https://relay-resend.test/v1|m-quirk', day = 864e5, out = {};
+    out.none = llm.quirks.noStreamUsage(id);
+    llm.quirks.setNoStreamUsage(id);
+    out.fresh = llm.quirks.noStreamUsage(id);
+    out.model = llm.create({kind: 'openai', apiKey: 'k', baseUrl: 'https://relay-resend.test/v1'}, 'm-quirk').streamUsage;
+    llm.db.setSetting(key, {...llm.db.getSetting(key, {}), [id]: Date.now() - 8 * day});
+    out.old = llm.quirks.noStreamUsage(id);
+    out.healed = llm.create({kind: 'openai', apiKey: 'k', baseUrl: 'https://relay-resend.test/v1'}, 'm-quirk').streamUsage;
+    llm.quirks.setNoStreamUsage(id);
+    out.again = llm.quirks.noStreamUsage(id);
+    return out;
+  });
+  assert.deepEqual(quirk, {none: false, fresh: true, model: false, old: false, healed: true, again: true});
+  console.log('✓ 不送用量參數的記號七天後過期，過期後可以重新記');
 } finally {
   await made.browser.close();
   made.srv.close();
