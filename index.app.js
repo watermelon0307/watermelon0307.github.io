@@ -46596,6 +46596,13 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     for (const pre of [d.name + "：", d.name + ":"]) out.startsWith(pre) && (out = out.slice(pre.length).trim());
     // seen：模型這次看過的最後一則；頁面把這之前的都算回過了，不會為同一批話再回第二次
     return c.json({ epoch: scope.epoch, seen: lines.length ? lines[lines.length - 1].id : 0, text: out.slice(0, 200) || null, ...ck ? { crisis: ck } : {} });
+  }), i.post("/api/link/card", async (c) => {
+    // 聯機好友「我不在時也能聊」：外殼的 os/link-guests.js 要存到伺服器的角色卡（人設，和上面回話用的同一段，1200 字內），
+    // 以及這台裝置會不會自己回話（設定了 AI 才會；不會就不報「我在」，別人的 App 會請官方模型代說）。拉黑了 TA：角色卡是空的（伺服器上的會清掉）。
+    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
+    if (!d || d.kind === "npc" || d.data?.sandbox) return c.json({ error: "找不到這個角色" }, 404);
+    if (d.data.blocked) return c.json({ persona: "", ready: false });
+    return c.json({ persona: String(d.data?.persona || "").slice(0, 1200), ready: A.llm.get({ characterId: d.id }).name !== "mock" });
   }), i.post("/api/listen/now", async (c) => {
     // 正在一起聽的歌（換歌、開始、結束時頁面會送）：聊天室的模型因此知道「你們正在一起聽什麼」
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));

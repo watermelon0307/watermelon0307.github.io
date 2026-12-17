@@ -11,6 +11,7 @@
 - 「圖片」可多選，預設壓縮。從「檔案」選取一般相片時可確認送出原檔，可能含位置資料。語音使用 MediaRecorder，錄音最長 60 秒，確認後才上傳。舊語音條繼續文字朗讀。影片、音檔、GIF 及文件按需載入。
 - 雙人活動由私聊加號選單建立。從邀請卡加入、準備、轉讓房主、由房主開局。重新開啟邀請卡可取回棋盤、畫布和共享時鐘。遊玩中選「退出」會結束雙人活動，收起面板可稍後再進入。通話則在關閉面板或切到背景時停止。
 - 群主可設定本群世界書。每位真人最多帶入一個 AI。全部成員同意後，角色邀請者的模型才能取得此後本群最近 20 則文字，每則最多 300 字，包含真人與 AI 的發言、聯機暱稱及本群世界書。模型另用被邀請角色的名稱和人設。每個角色只由持有設定的邀請端觸發：那台裝置開著 WARMTH 就會回（不必停在聊天室裡），由外殼的 `os/link-guests.js`（`window.WarmthGuests`）負責；同一帳號開了多個分頁時只有一個在回（`navigator.locks`）。可選被叫到名字或每句回覆；別人帶來的角色叫到名字也算。角色之間可以互相接話，沒有真人插話時最多連續 4 句（頁面與 `/api/link/reply` 都會擋）。多個角色接同一句時照順序：先被叫到名字的先說，後面的等前一個說完（最多 30 秒）再開始，提示詞裡看得到前一個角色剛說的話；沒被叫名字時照角色代號錯開 2 秒。回覆照真人打字速度送出：模型寫好後依字數等一個字 0.75～1.2 秒（每則隨機挑速度，模型寫的時間算在內）。同一角色兩次發言至少隔 6 秒（伺服器限制，很短的句子也會等到 6 秒；被擋時等一下再送，不丟回覆）。模型寫好時如果別的角色已搶先接話，或有人又叫了它的名字，會照新的對話改寫一次再送；送出前再看一眼最新訊息。App 放到背景時先記著，5 分鐘內回來就補回，超過 5 分鐘只回之後的新訊息。更換角色、成員或世界書後重設授權。撤銷後停止取得新內容，已送出的外部請求無法收回。
+- **主人不在時也能聊**（[20270113_warmth_link_away.sql](../supabase/migrations/20270113_warmth_link_away.sql)、`supabase/functions/llm` 的 `POST /llm/link/away`）。帶角色進來時「我不在時也能聊」預設開，主人可在角色小卡隨時關掉；這個開關出現之前帶進來的角色當成關著（當時說好只傳名字、頭像和說出來的話），主人打開才存。開著時，主人裝置把角色卡（人設 1200 字內和「每句都回」）存到 `warmth_friend_cards`；只有 service role 的 `warmth_link__away_*` 讀得到，沒有任何 RPC 把人設回給成員，主人自己也拿不回。關掉立即清空；換角色、角色離開時刪除。主人裝置開著 WARMTH、設定了 AI 時照舊自己回，並每 25 秒報一次「我在」（`guest_alive`），放到背景或關頁時立刻報「不在」。超過 60 秒沒報到時，叫到這個角色的成員的 App 請官方模型代說：只能為自己說的話或自己帶來的角色說的話請代說，費用走該成員自己的對話額度（一般聊天，每句 1 點；同一句重試不重複扣，沒貼出去會退回）。代說受同樣的限制：全員同意 AI 讀取、同一角色 6 秒一句、角色之間連著最多 4 句、內容檢查、一律全年齡；兩個都由官方代說的角色之間不會自己一直聊下去。代說的話記在角色名下，`client_id` 為 `away:觸發:看到哪一則`；主人裝置看到後把那之前的話算回過，不會再回一次。成員只看得到哪些角色開了這個功能（`guest_cards`），看不到主人在不在。
 
 ## 上線與遷移
 
@@ -19,7 +20,8 @@
 3. 確認 Realtime 已啟用。若有可編輯的 `supabase_realtime` publication，遷移會自動加入 `public.warmth_friend_pulse`。若自架環境缺少 publication，先依 Supabase 設定邏輯複寫、publication、驗證和 WebSocket 轉送，再重跑遷移。自架 Caddy 已有 `/sb/rest/v1/*` 與 `/sb/realtime/v1/*` 路由。不需另建 Gateway。僅發布喚醒表，請勿把原始訊息、附件、檢舉、通話訊號或帳號表加入。
 4. 同步發布客戶端檔案並確認服務工作者更新。舊版客戶端沒有新 AI 授權檢查，發布前需替換舊資源，避免在已開啟的舊分頁中邀請角色。正式環境用 HTTPS/WSS，驗證現有 `YOWEN_AUTH_CONFIG` 和 Supabase session。前端只可使用公開金鑰。需要跨網路通話時供應 `friendIceServers`，格式遵循 RTCIceServer 陣列。使用短效 TURN 憑證，勿把長效密鑰寫入前端。
 5. 確認全新與舊名片都能進入，檢查未讀、已讀、斷線回補、權限、封鎖與 AI 同意。WebSocket 不通時會退回定期 RPC，同步速度降低。正式環境仍需驗證網關對 Base64 請求及回應的大小限制。
-6. 若有異常，停止受影響的寫入及 AI 回覆，保留新增資料，優先部署修正或相容上一版的讀取介面。完整回復需用事前備份在隔離環境演練並對帳遷移後的新訊息。直接刪表、還原舊 kind 限制或重跑舊版函式都可能破壞新資料或取消授權保護。
+6. 主人不在時代說：依序套用 [20270113_warmth_link_away.sql](../supabase/migrations/20270113_warmth_link_away.sql)，再部署 `supabase/functions/llm`（新版才有 `/link/away`）。兩者可以分開上：還沒套用遷移時，App 呼叫 `guest_card` 會得到「函式不存在」，就不存角色卡也不報「我在」；後端還沒部署時 `/link/away` 回 404，App 也就不再請代說。兩邊都上線後才會開始代說。
+7. 若有異常，停止受影響的寫入及 AI 回覆，保留新增資料，優先部署修正或相容上一版的讀取介面。完整回復需用事前備份在隔離環境演練並對帳遷移後的新訊息。直接刪表、還原舊 kind 限制或重跑舊版函式都可能破壞新資料或取消授權保護。
 
 ```sql
 select pubname, schemaname, tablename from pg_publication_tables
@@ -55,6 +57,9 @@ where pubname='supabase_realtime' and tablename='warmth_friend_pulse';
 | asset | p_id | 驗證原訊息可見性後傳回 name、mime、size、Base64 data。傳送使用 send，種類 asset，p_meta 傳 name、mime、data |
 | history | p_room、p_before?、p_query?、p_filter?、p_since?、p_until? | 不含檔案內容的可見紀錄，倒序每頁 100 筆。類型 all、images 或 files，時間範圍含起不含迄 |
 | guest_set / guest_remove | p_room、p_name、p_key、p_avatar? / p_room、p_owner? | 加入、替換或移除群內 AI |
+| guest_card | p_room、p_key、p_persona?、p_every? | 主人存角色卡（4000 字內，App 送 1200 字內；每小時 120 次）。p_persona 空白或 null＝關掉並清空。回 away |
+| guest_alive | p_rooms、p_off? | 主人裝置報「我在」（最多 50 個聊天室）；p_off＝App 放到背景，立刻讓別人代說 |
+| guest_cards | p_room | 成員查哪些角色開了「我不在時也能聊」：owner、key、every、mine。不含人設與主人在不在 |
 | ai | p_room、p_consent?、p_expected?、p_book?、p_context? | 回 consent、enabled、epoch、guests、book、pin。授權時帶畫面上的 epoch 作 p_expected。只有已獲同意的角色邀請人可用 p_context 讀取 lines |
 | create_activity | p_room、p_type、p_client_id、p_track? | 僅雙方權限允許的私聊。grid、draw、study、music、video、voicecall、videocall。影音需同房附件 ID。回卡片訊息，meta.activity 是活動 ID |
 | activity | p_id、p_action?、p_rev?、p_arg? | get、join、ready、unready、transfer、start、leave、finish、move、stroke、pause、resume。使用最新 rev，落子傳 cell 1 至 9，畫畫傳座標對陣列 |
@@ -85,6 +90,8 @@ if (!response.ok) throw new Error(message.message)
 - 訊息權限依登入身分、房間成員、個人清除位置、好友關係及封鎖檢查。常見錯誤為 LINK_AUTH、LINK_NO_PROFILE、LINK_FORBIDDEN、LINK_BLOCKED、LINK_NOT_FRIEND、LINK_GONE、LINK_BAD、LINK_TOO_BIG、LINK_TOO_LATE、LINK_RATE 和 LINK_SAFETY。遇到 LINK_GONE 重新讀取最新範圍或活動版本，請勿自動同意。
 - 伺服器鎖定房間排序，依寄件人和 client ID 去重。一般訊息限每分鐘 30 則，附件每天 30 件、單件 5 MiB，查找每 10 分鐘 40 次，申請每天 20 次，檢舉每天 10 次，新活動每分鐘 6 次。既有圖片限制 400 KiB，貼圖 100 KiB。額外附件存放在受保護的 PostgreSQL bytea，適合小檔案。公開上線前應規劃容量、保存期限與掃描機制。
 - WebSocket 透過 Supabase Realtime 訂閱本人 `warmth_friend_pulse` 的 UPDATE。通知只有公開名片 ID、rev、topic。客戶端據此以使用者 JWT 補抓訊息、已讀、邀請與狀態。重新訂閱後以最後伺服器 ID 補抓。無通知時仍定期核對。傳送遇網路錯誤時，同一房間內重試最多兩次，再提供手動重試。離線接收會回補，關閉頁面後不保留待送佇列。
+- 官方後端 `POST <supabaseUrl>/functions/v1/llm/link/away` 接受 room、owner、trigger（JSON，使用者 JWT）。後端以 service role 呼叫 `warmth_link__away_claim`：觸發的那句要是呼叫者自己說的（或呼叫者帶來的角色說的），叫到角色名字、引用角色說的話，或一對一聊天室開了每句都回；主人 60 秒內報過「我在」回 `{skip:true, again:20000}`，另一句正在代說回 `again:8000`；先被叫到的角色還沒說話時最多等 30 秒。接著照一般官方聊天扣呼叫者的額度（402 等錯誤原樣回給 App），照字數等打字時間，再以 `warmth_link__away_post` 貼出並回 `{msg}`。資料庫還沒套用遷移時回 501，App 就不再嘗試。
+- 本機 `POST /api/link/card` 接受 characterId，回角色卡（人設 1200 字內）和 ready（這台設定了 AI）；拉黑的角色回空白。
 - 本機 `POST /api/link/reply` 接受 characterId、roomId、messageId、owner 和 epoch。呼叫模型前向資料庫重新驗證授權，只使用伺服器返回的本房間範圍，不使用呼叫端拼裝的對話。回覆寫入時以 `send` 的 bot 種類和 p_meta.epoch 再檢查。重設範圍會使舊的回覆失效。
 - 通話會請求裝置權限，透過 WebRTC 交換媒體，可能讓對方得知網路位址。掛斷時清除 SDP，逾時後 RPC 不再傳回 SDP。下一次通話寫入會清理逾時列。正式環境建議排程清除過期列，不要記錄 JWT、SDP 或附件內容。
 - 雲端 `warmth_caps.caps.minor` 啟用時會限制被搜尋、狀態曝光、申請驗證中的連結與長數字及直接通話。本機已有 `warmth.acct.minor` 的裝置也會要求隱身、關閉公開搜尋並停用直接通話。未配置伺服器標記時，本機保護不能代替跨裝置年齡驗證。檢舉入庫後須由授權管理員審查。
@@ -100,6 +107,9 @@ if (!response.ok) throw new Error(message.message)
 | `os/Link.html`、`os/link.js`、`os/link.css` | 名片、搜尋、隱私、訊息操作、授權、聊天樣式及匯出 |
 | `os/link-media.js`、`os/link-call.js`、`os/link-together.js` | 附件、錄音、WebRTC 與雙人活動 |
 | `index.app.js`、`sw.js` | 聯機模型入口權限、應用程式快取版本與資源 |
+| `os/link-guests.js` | 外殼裡讓帶來的角色在背景回話；角色卡、報「我在」、請官方模型代說主人不在的角色 |
+| `supabase/migrations/20270113_warmth_link_away.sql`、`supabase/functions/llm/index.ts` | 主人不在時代說的角色卡、在不在、搶先與貼出；官方後端 `/link/away` |
+| `tools/link-test/away.sql.test.mjs`、`tools/link-test/away.e2e.mjs` | 代說的權限、角色卡不外流、叫名字與連聊上限；三個分頁的代說流程 |
 | `tools/link-test/friends.e2e.mjs`、`tools/link-test/friends-upgrade.test.mjs`、`tools/link-test/link.sql.test.mjs` | 雙端瀏覽器、真實引擎 RPC、升級、保護及原功能回歸 |
 | `docs/architecture-inventory.md`、`docs/warmth-friends.md` | 自動產生的架構盤點及本文件 |
 
@@ -114,6 +124,8 @@ node tools/check/architecture.mjs --check
 ```
 
 混合群的角色輪流、互相接話、打字速度和離開聊天室照樣回話：`node tools/link-test/guests.e2e.mjs`。同樣用 psql 建臨時資料庫（套用兩份遷移），三個 Chromium 分頁的聯機請求直接轉給它，模型是假的，不需要本機 Supabase。
+
+主人不在時代說：`node tools/link-test/away.sql.test.mjs`（資料庫函式：權限、角色卡不外流、叫名字、連聊上限、搶先、主人在不在）、`node supabase/functions/llm/handler_test.ts`（後端 `/link/away`：扣點、退點、打字時間、提示詞）、`node tools/link-test/away.e2e.mjs`（三個 Chromium 分頁，套用三份遷移；`/functions/v1/llm` 交給同一份後端程式，資料庫函式用 service role 跑，模型是假的）。
 
 瀏覽器測試需安裝 Node、Playwright 與 Chromium，啟動本機 Supabase，啟用測試 email 自動確認及 Realtime，套用兩份遷移。在專案根目錄以 `python3 -m http.server 53555 --bind 127.0.0.1` 提供網頁。另開終端設定本機專案公開金鑰 `LOCAL_ANON_KEY`。
 
