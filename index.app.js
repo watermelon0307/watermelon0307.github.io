@@ -56493,21 +56493,25 @@ function ywSnapTx(db, stores, mode, fn) {
     tx.oncomplete = () => ok(r && "result" in r ? r.result : r), tx.onerror = () => no(tx.error), tx.onabort = () => no(tx.error || new Error("abort"));
   });
 }
+// 數角色、對話和訊息。傳進來的是已經開著的 sql.js 資料庫：只讀，不經過 dirty，不會觸發存檔。
+function ywCountOf(d) {
+  const q = (sql) => {
+    try {
+      const r = d.exec(sql);
+      return r[0] ? r[0].values : [];
+    } catch {
+      return [];
+    }
+  };
+  const n = (sql) => Number((q(sql)[0] || [0])[0]) || 0;
+  return { chars: n("SELECT COUNT(*) FROM characters WHERE kind != 'npc'"), convs: n("SELECT COUNT(*) FROM conversations"), msgs: n("SELECT COUNT(*) FROM messages"), names: q("SELECT name FROM characters WHERE kind != 'npc' ORDER BY rowid LIMIT 6").map((r) => String(r[0]).slice(0, 20)) };
+}
 function ywSnapCount(bytes) {
   if (!_y || !bytes) return null;
   let d = null;
   try {
     d = new _y.Database(bytes);
-    const q = (sql) => {
-      try {
-        const r = d.exec(sql);
-        return r[0] ? r[0].values : [];
-      } catch {
-        return [];
-      }
-    };
-    const n = (sql) => Number((q(sql)[0] || [0])[0]) || 0;
-    return { chars: n("SELECT COUNT(*) FROM characters WHERE kind != 'npc'"), convs: n("SELECT COUNT(*) FROM conversations"), msgs: n("SELECT COUNT(*) FROM messages"), names: q("SELECT name FROM characters WHERE kind != 'npc' ORDER BY rowid LIMIT 6").map((r) => String(r[0]).slice(0, 20)) };
+    return ywCountOf(d);
   } catch {
     return null;
   } finally {
@@ -56524,6 +56528,16 @@ function ywDay(t) {
 async function ywBackupNow(reason) {
   if (!ywLoadOk) throw new Error("尚未完整讀取存檔，無法製作本機備份");
   if (reason !== "daily") await bD();
+  else {
+    // 每次啟動和每小時都會走到這裡，多半今天已經備份過：先查，查到就結束。
+    // 以前先整理要備份的檔案才查，存檔正在寫入時會為了一份不會寫的備份把整個資料庫多載入、複製兩次。
+    const db = await ywSnapDb();
+    try {
+      if (await ywSnapTx(db, "meta", "readonly", (t) => t.objectStore("meta").count("daily|" + ywDay(Date.now())))) return null;
+    } finally {
+      db.close();
+    }
+  }
   const files = [...ywPortableFiles(zs)].filter(([k]) => !/^\/(uploads|tts)\//.test(k)), main = files.find(([k]) => k.startsWith("sqlite:"));
   if (!main) {
     if (reason === "daily") return null;
@@ -56579,7 +56593,10 @@ async function ywBackupBoot() {
     if (ywBootChecked) return;
     ywBootChecked = true;
     // 這台現在的資料是空的，但備份裡有角色：多半是以前被蓋掉了，主動告訴玩家
-    const cur = m || ywSnapCount([...zs].find(([k]) => k.startsWith("sqlite:"))?.[1]);
+    // 今天已經備份過時（m 是 null）只是要知道現在有沒有角色。資料庫本來就開著，直接數；
+    // 以前為了這幾個數字把整份存檔再載入一份，存檔越大，開機後這一下佔的記憶體和時間越多。
+    const key = [...zs.keys()].find((k) => k.startsWith("sqlite:")), live = [...DD].find((d) => d.key === key);
+    const cur = m || (live ? ywCountOf(live.db) : ywSnapCount(zs.get(key)));
     if (!cur || (cur.chars || 0) > 0 || (cur.convs || 0) > 0) return;
     const full = (await ywBackupList()).find((x) => (x.chars || 0) > 0 || (x.convs || 0) > 0);
     // 有登入：雲端保留的舊版本也是一條路（這台的自動備份可能也已經是空的）
