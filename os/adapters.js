@@ -4549,7 +4549,8 @@
       var out = [], i;
       try { (inst && inst.state && inst.state.alarms || []).forEach(function (al) {
         if (!al || !al.on) return;
-        var who = inst.WHO && inst.WHO[al.who] || null;
+        // TA 設的寫 TA 的名字；只用鈴聲（sys）的不寫「鈴聲 會在這時候叫你」，只放標籤
+        var who = al.ta ? { n: al.name || 'TA', line: '' } : (al.who !== 'sys' && inst.WHO && inst.WHO[al.who]) || null;
         out.push({ type: 'alarm', tod: al.h * 60 + al.m, label: al.label || '', who: who ? who.n : '', line: who ? who.line : '', id: 'a' + al.id });
       }); } catch (e) { /* 略過 */ }
       try { var fav = JSON.parse(localStorage.getItem('warmth.favorites.v1') || '[]'); if (Array.isArray(fav)) for (i = 0; i < fav.length && i < 60; i++) {

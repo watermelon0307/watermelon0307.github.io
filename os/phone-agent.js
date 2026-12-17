@@ -946,14 +946,14 @@
     const fired = {};
     if (ok && o.fired && typeof o.fired === "object") for (const a of list) { const f = Number(o.fired[a.id]); if (f > 0) fired[a.id] = f; }
     const seq = Math.max(1, Math.floor(Number(ok && o.seq)) || 1, ...list.map((a) => a.id + 1));
-    return { seq, list, fired, bad: !!raw && !ok ? raw : "" };
+    // 讀不懂（或有幾個讀不懂）的舊資料：下次寫入前先另存一份 .bak，不默默丟掉
+    return { seq, list, fired, bad: raw && (!ok || list.length < o.list.length) ? raw : "" };
   }
   function ckWrite(st) {
     const out = { v: 1, seq: st.seq, list: st.list, fired: {} };
     for (const a of st.list) if (st.fired[a.id]) out.fired[a.id] = st.fired[a.id];
     try {
-      // 讀不懂的舊資料先另存一份再蓋掉，不直接丟掉
-      if (st.bad && !ckBak) { localStorage.setItem(CK + ".bak", st.bad.slice(0, 100000)); ckBak = true; }
+      if (st.bad && !ckBak) { localStorage.setItem(CK + ".bak", st.bad.slice(0, 20000)); ckBak = true; }
       localStorage.setItem(CK, JSON.stringify(out));
     } catch {
       return { ok: false, code: "storage", text: "鬧鐘沒有存起來：裝置空間不足" };
@@ -1481,7 +1481,8 @@ label.ywp-row{cursor:pointer}
       remove: (id) => ckRemove(id),
       snooze: (hit, mins) => snooze(hit, Math.max(1, Math.min(60, Number(mins) || 9))),
       /** → { hit, missed, text }：hit.kind 是 'user'（你設的）或 'ta'（TA 設的）；拿走就算響過。text：錯過的鬧鐘要跟你說的話 */
-      claim: (now) => claimDue(now),
+      // 外殼的鬧鐘小卡還開著（或正要開）就先不給：一次只響一個，關掉之後下一秒再拿
+      claim: (now) => (alarmEl || alarmBusy ? { hit: null, missed: [], text: "" } : claimDue(now)),
       /** 時鐘 App 在畫面最上面嗎（鎖機、舊 App 畫面蓋著時不算） */
       front: () => clockFront(),
       /** 時鐘 App 開在畫面上時每秒呼叫：外殼就不搶著響 */

@@ -249,10 +249,10 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
     </div>
   </div>
 
-  <div role="alertdialog" aria-label="{{rg.title}}" style="position: absolute; inset: 0; overflow: hidden; background: radial-gradient(110% 60% at 50% 30%, {{rg.tint}}, rgba(8,12,30,0) 70%), linear-gradient(180deg, #0E1638, #050916); opacity: {{rg.op}}; visibility: {{rg.vis}}; transform: {{rg.t}}; transition: opacity .45s, visibility .45s, transform .55s cubic-bezier(.2,1,.3,1)">
+  <div role="alertdialog" aria-label="{{rg.title}}" style="position: absolute; inset: 0; overflow: hidden; background: radial-gradient(110% 60% at 50% 30%, {{rg.tint}}, rgba(8,12,30,0) 70%), linear-gradient(180deg, #0E1638, #050916); color: #F2F6FF; opacity: {{rg.op}}; visibility: {{rg.vis}}; transform: {{rg.t}}; transition: opacity .45s, visibility .45s, transform .55s cubic-bezier(.2,1,.3,1)">
     <div style="position: absolute; left: 0; right: 0; top: 70px; text-align: center">
-      <div style="font-size: 15px; font-weight: 700; letter-spacing: .2em; color: var(--wk-ink-2, #C9D3F0)">{{rg.title}}</div>
-      <div class="num" style="margin-top: 6px; font-size: 80px; line-height: 88px; font-weight: 200">{{rg.time}}</div>
+      <div style="font-size: 15px; font-weight: 700; letter-spacing: .2em; color: #C9D3F0">{{rg.title}}</div>
+      <div style="margin-top: 6px; font-size: 80px; line-height: 88px; font-weight: 200; font-variant-numeric: tabular-nums; color: #F2F6FF">{{rg.time}}</div>
     </div>
     <div style="position: absolute; left: 50%; top: 290px; width: 128px; height: 128px; margin-left: -64px">
       <span class="rip" style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid {{rg.ripC}}"></span><span class="rip" style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid {{rg.ripC}}; animation-delay: .8s"></span><span class="rip" style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid {{rg.ripC}}; animation-delay: 1.6s"></span>
@@ -260,17 +260,17 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
       <span style="position: absolute; right: -6px; top: -4px; width: 40px; height: 40px; border-radius: 20px; background: #FFC98A; color: #3A2410; display: flex; align-items: center; justify-content: center; animation: shake .9s ease-in-out infinite; box-shadow: 0 6px 14px rgba(0,0,0,.4)"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0"></path></svg></span>
     </div>
     <div style="position: absolute; left: 28px; right: 28px; top: 452px; text-align: center">
-      <div style="font-size: 14px; font-weight: 800; color: var(--wk-ink-2, #C9D3F0)">{{rg.name}}</div>
-      <div class="hw gls" style="display: inline-block; margin-top: 10px; padding: 12px 16px; border-radius: 20px; font-size: 17px; line-height: 25px; color: var(--wk-ink, #F2F6FF)">{{rg.line}}</div>
+      <div style="font-size: 14px; font-weight: 800; color: #C9D3F0">{{rg.name}}</div>
+      <div class="hw gls" style="display: inline-block; margin-top: 10px; padding: 12px 16px; border-radius: 20px; font-size: 17px; line-height: 25px; color: #F2F6FF">{{rg.line}}</div>
     </div>
     <div style="position: absolute; left: 32px; right: 32px; bottom: 150px; display: flex; justify-content: center">
-      <sc-if value="{{rg.canSnz}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{rgSnz}}" class="gls" style="height: 52px; padding: 0 26px; border-radius: 26px; font-size: 15px; font-weight: 800; color: #FFD9A8">{{rg.snzTxt}}</button></sc-if>
+      <sc-if value="{{rg.canSnz}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{rgSnz}}" style="height: 52px; padding: 0 26px; border-radius: 26px; font-size: 15px; font-weight: 800; white-space: nowrap; color: #FFD9A8; background: linear-gradient(rgba(255,255,255,.07), rgba(255,255,255,0) 60px), rgba(20,32,68,.62); box-shadow: 0 18px 40px -14px rgba(0,0,0,.75), inset 0 0 0 1px rgba(190,215,255,.16)">{{rg.snzTxt}}</button></sc-if>
     </div>
-    <div id="cktrack" sc-camel-on-pointer-down="{{sd}}" sc-camel-on-pointer-move="{{sm}}" sc-camel-on-pointer-up="{{su}}" sc-camel-on-pointer-cancel="{{su}}" style="position: absolute; left: 36px; right: 36px; bottom: 64px; height: 68px; border-radius: 34px; background: var(--wk-surface-2, rgba(255,255,255,.08)); box-shadow: inset 0 0 0 1px var(--wk-line, rgba(255,255,255,.14)); touch-action: none; user-select: none; -webkit-user-select: none">
-      <span style="position: absolute; left: 76px; right: 20px; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 700; color: var(--wk-ink, rgba(234,241,255,.75)); opacity: {{rg.hintOp}}">滑動停止<span style="animation: hintx 1.4s ease-in-out infinite">›››</span></span>
+    <div id="cktrack" sc-camel-on-pointer-down="{{sd}}" sc-camel-on-pointer-move="{{sm}}" sc-camel-on-pointer-up="{{su}}" sc-camel-on-pointer-cancel="{{su}}" style="position: absolute; left: 36px; right: 36px; bottom: 64px; height: 68px; border-radius: 34px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); touch-action: none; user-select: none; -webkit-user-select: none">
+      <span style="position: absolute; left: 76px; right: 20px; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 700; color: rgba(234,241,255,.75); opacity: {{rg.hintOp}}">滑動停止<span style="animation: hintx 1.4s ease-in-out infinite">›››</span></span>
       <span style="position: absolute; left: 4px; top: 4px; width: 60px; height: 60px; border-radius: 30px; background: linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,0) 55%), linear-gradient(135deg, #FFFFFF, #CFE0FF); color: #0A1330; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 18px rgba(0,0,0,.4); transform: translateX({{rg.kx}}px); transition: {{rg.ktr}}"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span>
     </div>
-    <button sc-camel-on-click="{{rgStop}}" style="position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); height: 34px; padding: 0 14px; font-size: 12.5px; color: var(--wk-ink-3, #7889B0)">或點這裡停止</button>
+    <button sc-camel-on-click="{{rgStop}}" style="position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); min-height: 44px; padding: 0 14px; font-size: 12.5px; color: #9AA9CF">或點這裡停止</button>
   </div>
 
   <div class="gls" style="position: absolute; left: 50%; top: 14px; z-index: 9; max-width: 340px; padding: 10px 18px; box-sizing: border-box; border-radius: 20px; font-size: 13.5px; font-weight: 700; white-space: nowrap; transform: translateX(-50%) {{toast.t}}; opacity: {{toast.op}}; transition: transform .45s cubic-bezier(.2,1.2,.3,1), opacity .3s; pointer-events: none">{{toast.text}}</div>
@@ -283,7 +283,7 @@ class Component extends DCLogic {
     yan: { n: '沈硯', mark: '硯', bg: '#6E6A8A', ink: 'var(--wk-ink, #F4F1FA)', tint: 'rgba(130,120,190,.5)', line: '起來了。傘在門把上，記得帶。', tline: '時間到了。休息一下，別一直盯著螢幕。' },
     bai: { n: '江逾白', mark: '白', bg: '#F0A868', ink: '#3A2410', tint: 'rgba(240,168,104,.45)', line: '早安～今天的第一球冰淇淋等你來吃！', tline: '叮！時間到～該起來動一動囉！' },
     zhou: { n: '顧聞舟', mark: '舟', bg: '#7FA59B', ink: '#0E2420', tint: 'rgba(127,165,155,.45)', line: '該起床了。早餐一定要吃，我會問。', tline: '時間到了，記得喝水。' },
-    sys: { n: '鈴聲', mark: '♪', bg: '#3A4A80', ink: 'var(--wk-ink, #EAF1FF)', tint: 'rgba(111,180,255,.4)', line: '早安，新的一天開始了。', tline: '計時結束。' }
+    sys: { n: '鈴聲', mark: '♪', bg: '#3A4A80', ink: '#EAF1FF', tint: 'rgba(111,180,255,.4)', line: '早安，新的一天開始了。', tline: '計時結束。' }
   };
   // 鈴聲＝外殼 yw-ring.js 真的會響的那幾首（代號一樣），試響、時間到都放得出來
   SNDS = [{ k: 'marimba', n: '雨夜木琴' }, { k: 'nocturne', n: '夜曲鋼琴' }, { k: 'harp', n: '晨光豎琴' }, { k: 'heartbeat', n: '溫柔心跳' }];
@@ -317,7 +317,7 @@ class Component extends DCLogic {
     // 鬧鐘清單跟著存檔走：外殼響過、稍後提醒、別的分頁改過，這裡馬上更新
     const C = this.ckApi();
     if (C) { try { this.offCk = C.on(() => this.syncAlarms()); } catch (e) { this.offCk = null; } }
-    this.onStore = (e) => { if (!e || !e.key || e.key === 'warmth.clock.alarms.v1') this.syncAlarms(); };
+    this.onStore = (e) => { if (!e || !e.key || /(^|:)warmth\.clock\.alarms\.v1$/.test(e.key)) this.syncAlarms(); };   // 小號的鍵有 idn:… 前綴
     this.onShown = () => this.syncAlarms();
     this.onPark = () => this.quietRing();
     this.onHide = () => { this.quietRing(); if (this.offCk) { try { this.offCk(); } catch (e) { /* 略過 */ } this.offCk = null; } };
@@ -337,14 +337,16 @@ class Component extends DCLogic {
   setWheel(id, i) { const el = document.getElementById(id); if (el) el.scrollTop = i * 40; }
   // ── 鬧鐘存檔：外殼的 YWPhoneAgent.clock（os/phone-agent.js）。沒有外殼（單獨打開這一頁的預覽）就只放在畫面上、不存 ──
   ckApi() { try { const A = window.top && window.top.YWPhoneAgent; return (A && A.clock) || null; } catch (e) { return null; } }
-  loadAlarms() { const C = this.ckApi(); if (!C) return []; try { return C.list().map((a) => Object.assign({}, a, { rep: a.rep.slice() })); } catch (e) { return []; } }
+  /** 照響的時間排（跟系統時鐘一樣），同一時間先設的在前 */
+  ckSort(list) { return list.slice().sort((x, y) => (x.h * 60 + x.m) - (y.h * 60 + y.m) || String(x.id).localeCompare(String(y.id), 'en', { numeric: true })); }
+  loadAlarms() { const C = this.ckApi(); if (!C) return []; try { return this.ckSort(C.list().map((a) => Object.assign({}, a, { rep: a.rep.slice() }))); } catch (e) { return []; } }
   syncAlarms() {
     const C = this.ckApi(); if (!C) return;
     let list = null;
     try { list = C.list(); } catch (e) { list = null; }
     if (!Array.isArray(list)) return;
     const s = this.state, user = list.map((a) => Object.assign({}, a, { rep: a.rep.slice() }));
-    const patch = { alarms: s.alarms.filter((a) => a.ta).concat(user) };
+    const patch = { alarms: s.alarms.filter((a) => a.ta).concat(this.ckSort(user)) };
     if (s.swipe !== null && !patch.alarms.some((a) => a.id === s.swipe)) Object.assign(patch, { swipe: null, sx: 0 });
     this.setState(patch);
   }
@@ -358,7 +360,9 @@ class Component extends DCLogic {
   }
   protoNote() { if (this.noted) return; this.noted = true; this.later(2400, () => this.flash('預覽模式：鬧鐘不會存起來')); }
   defWho() { return Object.keys(this.WHO).find((k) => k !== 'sys') || 'sys'; }
-  lastChar(s) { const a = Array.from(String(s || 'TA')); return a[a.length - 1] || 'T'; }
+  lastChar(s) { const a = Array.from(String(s || '').trim()); return a.length ? a[a.length - 1] : 'TA'; }
+  /** TA 設的鬧鐘是哪一天：今天、明天，或週幾 */
+  dayOf(at, now) { const a0 = new Date(at), d = new Date(now), dd = Math.round((new Date(a0.getFullYear(), a0.getMonth(), a0.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000); return dd <= 0 ? '今天' : (dd === 1 ? '明天' : '週' + this.WD[a0.getDay()]); }
   /** 時鐘就在畫面最上面（不是收在背景、沒被蓋住）：鬧鐘由這裡響，外殼不搶 */
   inFront(C) {
     const h = document.documentElement.classList;
@@ -394,7 +398,8 @@ class Component extends DCLogic {
     const C = this.ckApi();
     if (C) {
       if (s.ring && s.ring.kind === 'alarm' && s.ring.t0 && now - s.ring.t0 > 90000) { this.quietRing(); this.flash('鬧鐘響了一分半，先停了'); }   // 跟外殼的小卡一樣
-      else if (this.inFront(C)) {
+      // 計時器的「時間到」畫面沒有聲音、也不會自己收：那時不打心跳，鬧鐘交給外殼的小卡，不會被它擋住
+      else if (this.inFront(C) && !(s.ring && s.ring.kind !== 'alarm')) {
         try { C.beat(); } catch (e) { /* 略過 */ }
         if (!s.ring) {
           let r = null;
@@ -493,7 +498,8 @@ class Component extends DCLogic {
     const night = (o) => { const h = new Date(utc + o * 3600000).getHours(); return h < 6 || h >= 18; };
     const sun = 'M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4', moon = 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z';
     const tab = s.tab, pos = (i) => ((i - tab) * 100).toFixed(0), op = (i) => (i === tab ? 1 : 0), pe = (i) => (i === tab ? 'auto' : 'none');
-    const nexts = s.alarms.filter((a) => a.on).map((a) => ({ a, t: this.nextOf(a, now) })).filter((x) => x.t).sort((x, y) => x.t - y.t);
+    // TA 設的鬧鐘是某一天的某一刻（at），不是每天的幾點幾分
+    const nexts = s.alarms.filter((a) => a.on).map((a) => ({ a, t: a.ta ? (a.at > now ? a.at : null) : this.nextOf(a, now) })).filter((x) => x.t).sort((x, y) => x.t - y.t);
     const nx = nexts[0];
     const t = s.tm, tleft = t.run || t.paused ? t.left : 0, tsec = Math.ceil(tleft / 1000);
     const tfmt = (sec) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60; return (h ? h + ':' + this.p2(m) : this.p2(m)) + ':' + this.p2(x); };
@@ -516,14 +522,14 @@ class Component extends DCLogic {
       cities: [{ n: '新霓市', sub: '遊戲時間 · 小雨 18°', t: this.p2(H) + ':' + this.p2(M), icon: 'M7 15.5h10a3.5 3.5 0 0 0 .4-7A5.5 5.5 0 0 0 7 9.6a3 3 0 0 0 0 5.9zM9 18.5l-.7 1.5M13 18.5l-.7 1.5M17 18.5l-.7 1.5', icBg: 'rgba(157,140,255,.2)', icC: '#C7BCFF', canDel: false, del: () => {} }].concat(s.cities.map((k) => { const c = this.CITY.find((x) => x.k === k), n = night(c.o); return { n: c.n, sub: rel(c.o), t: fmtOff(c.o), icon: n ? moon : sun, icBg: n ? 'rgba(111,140,255,.16)' : 'color-mix(in srgb, var(--wk-warn, rgb(255,201,138)) 16%, transparent)', icC: n ? '#AFC4FF' : '#FFC98A', canDel: true, del: () => this.setState({ cities: this.state.cities.filter((x) => x !== k) }) }; })),
       cs: { scrim: s.citySheet ? 1 : 0, vis: s.citySheet ? 'visible' : 'hidden', t: s.citySheet ? 'none' : 'translateY(105%)', list: this.CITY.map((c) => { const has = s.cities.indexOf(c.k) >= 0; return { n: c.n, sub: has ? '已加入' : rel(c.o), t: fmtOff(c.o), op: has ? 0.45 : 1, add: () => { if (has) return; this.setState({ cities: this.state.cities.concat([c.k]), citySheet: false }); this.flash('已加入 ' + c.n); } }; }) },
       cityClose: () => this.setState({ citySheet: false }),
-      nx: { t: nx ? this.p2(nx.a.h) + ':' + this.p2(nx.a.m) : '--:--', sub: nx ? (() => { const a0 = new Date(nx.t), dd = Math.round((new Date(a0.getFullYear(), a0.getMonth(), a0.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000); return dd === 0 ? '今天' : (dd === 1 ? '明天' : '週' + this.WD[a0.getDay()]); })() + ' · ' + (nx.a.label || '鬧鐘') + ' · ' + this.inTxt(nx.t - now) + ' · ' + (nx.a.ta ? (nx.a.name || 'TA') + ' 設的' : (this.WHO[nx.a.who] || this.WHO.sys).n + '叫你') : '目前沒有開啟的鬧鐘' },
+      nx: { t: nx ? this.p2(nx.a.h) + ':' + this.p2(nx.a.m) : '--:--', sub: nx ? (() => { const a0 = new Date(nx.t), dd = Math.round((new Date(a0.getFullYear(), a0.getMonth(), a0.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000); return dd === 0 ? '今天' : (dd === 1 ? '明天' : '週' + this.WD[a0.getDay()]); })() + ' · ' + (nx.a.label || '鬧鐘') + ' · ' + this.inTxt(nx.t - now) + ' · ' + (nx.a.ta ? (nx.a.name || 'TA') + ' 設的' : (nx.a.who !== 'sys' && this.WHO[nx.a.who] ? this.WHO[nx.a.who].n + '叫你' : (nx.a.tmp ? '稍後提醒' : this.repTxt(nx.a.rep)))) : '目前沒有開啟的鬧鐘' },
       quick1: () => this.addOneShot(1, '一分鐘後'), quickNap: () => this.addOneShot(20, '小睡'),
       noAlarm: s.alarms.length === 0, hasAlarm: s.alarms.length > 0,
-      emptyTxt: '設好之後，關掉時鐘、回到主畫面也會照時間響。',
+      emptyTxt: '設好之後，回到主畫面也會照時間響。',
       bgNote: this.ckApi() ? '鬧鐘要餘溫開在畫面上才響得出來；手機鎖屏、切到別的 App 或關掉餘溫時不會響。' : '預覽模式：鬧鐘只放在這個畫面，不會存起來。從餘溫主畫面打開時鐘才會存。',
       addFirst: () => this.openEd(null),
       alarms: s.alarms.map((a) => { const w = a.ta ? { mark: this.lastChar(a.name), bg: 'rgba(255,201,138,.2)', ink: 'var(--wk-warn, #FFC98A)' } : this.WHO[a.who] || this.WHO.sys, sw2 = s.swipe === a.id, who = (a.name || 'TA') + ' '; return {
-        t: this.p2(a.h) + ':' + this.p2(a.m), desc: a.ta ? who + '幫你設的 · ' + (a.label || '鬧鐘') : (a.tmp ? '稍後提醒 · ' + (a.label || '鬧鐘') : (a.label || '鬧鐘') + ' · ' + this.repTxt(a.rep)), mark: w.mark, whoBg: w.bg, whoInk: w.ink,
+        t: this.p2(a.h) + ':' + this.p2(a.m), desc: a.ta ? who + '幫你設的 · ' + this.dayOf(a.at, now) + ' · ' + (a.label || '鬧鐘') : (a.tmp ? '稍後提醒 · ' + (a.label || '鬧鐘') : (a.label || '鬧鐘') + ' · ' + this.repTxt(a.rep)), mark: w.mark, whoBg: w.bg, whoInk: w.ink,
         ink: a.on ? 'var(--wk-ink, #FFFFFF)' : 'var(--wk-ink-3, #5E6F99)', sub: a.on ? 'var(--wk-ink-2, #AEBCDC)' : 'var(--wk-ink-3, #5E6F99)', bg: a.on ? '' : 'var(--wk-surface-solid-2, rgba(16,24,52,.6))',
         on: a.on ? 'true' : 'false', swBg: a.on ? 'var(--wk-acc, #6FB4FF)' : 'var(--wk-line-2, rgba(255,255,255,.1))', kx: a.on ? 22 : 0,
         x: sw2 ? s.sx.toFixed(1) : '0', tr: sw2 && s.sdrag ? 'none' : 'transform .4s cubic-bezier(.2,.9,.2,1)',
