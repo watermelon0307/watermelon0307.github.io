@@ -13241,6 +13241,9 @@ class dCA {
     // The open chat asks which turns were regenerated after every message.
     // Few turns ever are, so index only those instead of scanning every chat.
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_turns_variants ON turns(conversation_id) WHERE variant_count > 1");
+    // Opening the app looks for a visit that was cut off mid-way. Normally there
+    // is none, so index only the open ones instead of scanning every message.
+    this.raw.exec("CREATE INDEX IF NOT EXISTS idx_messages_visit_run ON messages(created_at) WHERE kind = 'system' AND json_valid(meta) AND json_extract(meta, '$.visit.st') = 'run'");
   }
   all(A, ...t) {
     const measure = window.ywMeasureSQL;
@@ -38568,7 +38571,7 @@ function ywVisitBoot(e) {
     if (cur && Date.now() - (Number(cur.at) || 0) < 18e4) return;
   } catch {
   }
-  const rows = e.db.all("SELECT * FROM messages WHERE kind = 'system' AND deleted_at IS NULL AND json_extract(meta, '$.visit.st') = 'run' ORDER BY created_at DESC LIMIT 20");
+  const rows = e.db.all("SELECT * FROM messages WHERE kind = 'system' AND json_valid(meta) AND json_extract(meta, '$.visit.st') = 'run' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20");
   for (const r of rows) {
     const x = ea(r), v = x.meta.visit || {};
     if (ywVisitCur && ywVisitCur.id === v.id) continue;
