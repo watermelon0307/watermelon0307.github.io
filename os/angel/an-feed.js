@@ -124,6 +124,8 @@
     if (a.id) rows.push(['profile', '看 ' + a.name + ' 的個人頁', IC.people]);
     if (p.basis || p.genLabel) rows.push(['why', '這則內容怎麼來的', IC.info]);
     if (p.text) rows.push(['copy', '複製文字', IC.quote]);
+    var pin = p.mine && AN.pinRow ? AN.pinRow(p) : null;   // 我的空間（an-space.js）：置頂到我的空間／取消置頂
+    if (pin) rows.push(pin);
     if (p.mine) rows.push(['del', '刪除這則貼文', IC.trash, 1]);
     else if (a.id && !a.sys) { rows.push(['mute', '靜音 ' + a.name + '（不再出現在動態）', IC.moon]); rows.push(['block', '封鎖 ' + a.name, IC.lock, 1]); }
     else if (a.sys) rows.push(['mute', '靜音城市新聞', IC.moon]);
@@ -143,10 +145,12 @@
         POSTS.delete(p.id);
         AN.root.querySelectorAll('[data-post="' + CSS.escape(p.id) + '"]').forEach(function (x) { x.remove(); });
         if (AN.aside.__key === 'post:' + p.id) AN.closeAside();
+        if (p.pinned && AN.pinGone) AN.pinGone(p);   // 刪掉的是置頂的：我的空間開著就重畫（會說有一則置頂已經刪除）
         AN.toast('已刪除');
       }).catch(function (er) { AN.toast('刪除沒有成功：' + AN.why(er)); });
     });
     else if (op === 'mute' || op === 'block') AN.setBlock(a, op);
+    else if (op === 'pin' && AN.pinPost) AN.pinPost(p);
   }
   AN.on('pmore', function (el) {
     var p = POSTS.get(el.getAttribute('data-id'));
