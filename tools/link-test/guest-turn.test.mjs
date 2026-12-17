@@ -65,6 +65,7 @@ for(const key of ['changedAgain','fourth','sameRole','duringCheck','whileRetry',
   }
   await x.advance(50000);
   rows[key]=record(x);
+  if(key==='duringCheck')assert.deepEqual(x.notes.map(r=>[r.body.origin,r.body.messageId]),[[11,11],[11,12]]);
 }
 console.log(JSON.stringify(rows));
 for(const key of ['second','duplicate']){

@@ -42149,10 +42149,14 @@ async function ywGuestReply(A,c,E,d,L) {
     if (!current() || scope?.consent !== true || scope.enabled !== true) return skip();
     // 觸發這次回話的那一句：真人的文字，或別人帶來的角色說的話（自己帶來的角色說的不接）
     const lines = Array.isArray(scope.lines) ? scope.lines : [], trig = lines.find(x => x.id === E.messageId);
-    if (scope.epoch !== E.epoch || !trig || (trig.bot && trig.me)) return c.json({ text: null });
+    const origin = E.origin ?? E.messageId;
+    // A rewrite still belongs to the original invitation. It may have
+    // been recalled, or another device may have answered before this read.
+    if (scope.epoch !== E.epoch || !trig || !Number.isSafeInteger(origin) || origin < 1 || origin > trig.id ||
+        !lines.some(x => x.id === origin) || lines.some(x => x.id >= origin && x.bot && x.me)) return skip();
     // 角色之間互相接話有上限：最後一句真人的話之後已經連著 4 句是角色說的，就等真人（外殼 os/link-guests.js 的 BOT_RUN 也是 4）
     let run = 0; for (let i = lines.length - 1; i >= 0 && lines[i].bot; i--) run++;
-    if (trig.bot && run >= 4) return c.json({ text: null });
+    if (run >= 4) return skip();
     // 要回的是誰：觸發之後真人又說了話就回真人最新的那句，不然回觸發的那句（可能是別的角色）
     const humans = lines.filter(x => !x.bot), lastHuman = humans.at(-1), last = lastHuman && lastHuman.id > trig.id ? lastHuman : trig;
     const self = String(d.name).slice(0, 24), others = [...new Set((Array.isArray(scope.guests) ? scope.guests : []).map(g => String(g?.name || "").slice(0, 24)).filter(n => n && n !== self))];

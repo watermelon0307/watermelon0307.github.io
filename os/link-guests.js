@@ -239,7 +239,7 @@
     R.jobEpoch = R.scope.epoch;
     R.jobTarget = target;
     setTyping(R, g.name);                                  // 聊天室標題下面顯示「… 正在輸入…」
-    api('/api/link/reply', { characterId: cfg.charId, roomId: R.id, messageId: target, owner: String((me && me.nickname) || ''), epoch: R.jobEpoch }, R.reader.signal).then(function (r) {
+    api('/api/link/reply', { characterId: cfg.charId, roomId: R.id, origin: R.origin, messageId: target, owner: String((me && me.nickname) || ''), epoch: R.jobEpoch }, R.reader.signal).then(function (r) {
       if (R.job !== job) return;
       if (!authorized(R, job) || (r?.text && r.epoch !== R.jobEpoch)) return finish(R, job);
       if (!r || !r.text) { if (r && r.mock) note(R, 'mock', '還沒設定 AI，你在的時候 ' + g.name + ' 沒辦法用這台回話'); return finish(R, job); }
