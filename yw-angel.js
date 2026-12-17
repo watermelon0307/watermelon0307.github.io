@@ -13,6 +13,12 @@
  * - 使用者可以：關掉主動通知、調生成頻率（暫停／少／一般／多）、設安靜時段、預設貼文可見範圍、關掉模型、
  *   不讓聊天裡的角色知道這裡的動態、封鎖或靜音帳號。
  * - 世界只在打開 ANGEL.NET 時往前走（POST /api/an/tick），一次 tick 最多一次模型呼叫，每天有上限。
+ * - 計費：模型呼叫一律帶 ywK = BILL_K（'angel'，對外是 YWAngel.BILL_K；之後的直播、電台、社團也用它）。官方服務把它算進
+ *   「其他背景工作」，不再吃掉聊天的「記憶整理」額度；用量頁靠 tag 'angel' 顯示「ANGEL.NET」。
+ * - 模型沒寫成時，把原因記在 an:st 的 fail，畫面的橫幅照實說（哪一類額度用完、沒有模型、連不上…）。額度、金鑰、登入這類
+ *   要你處理的原因，自動更新先不再呼叫模型，等你按「再試一次」、換了模型或隔天；不會自己連續重試。
+ * - 清理舊貼文（prune）只刪沒有人互動過的舊 NPC 貼文：你寫的、你按讚／收藏／留言／引用過的、社群串和活動的貼文，
+ *   連同底下的留言和讚都留著。
  *
  * 資料表（全部 an_ 開頭，第一次用到時 CREATE IF NOT EXISTS；舊版 ANGEL.NET 的 angel_* 不動）
  *   an_accounts 帳號｜an_ties 關係（a 怎麼看 b：熟悉 fam、信任 trust、合作 coop、分歧 friction，0～1）｜an_posts 貼文
@@ -30,6 +36,7 @@
   'use strict';
 
   var SCHEMA = 1;
+  var BILL_K = 'angel';   // 計費類別：每個 ANGEL 的模型呼叫都帶這個 ywK（index.app.js 轉成 warmth.k，官方歸「其他背景工作」）
   var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema' };
   var ME = 'me', NEWS = 'news';
   var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes'];
@@ -109,6 +116,7 @@
   function topicName(k) { var t = TOPICS.find(function (x) { return x[0] === k; }); return t ? t[1] : k; }
   function qa(db, sql, args) { return db.all.apply(db, [sql].concat(args || [])); }   // 資料庫包裝的參數要一個一個傳
   function qg(db, sql, args) { return db.get.apply(db, [sql].concat(args || [])); }
+  function qr(db, sql, args) { return db.run.apply(db, [sql].concat(args || [])); }
   function pickJson(raw) {
     var s = String(raw || ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
     if (a < 0 || b <= a) return null;
@@ -163,10 +171,82 @@
   function quietNow(c, t) { return !!(c.quiet && c.quiet.on && inWindow(t, c.quiet.from, c.quiet.to)); }
   function st(db, t) {
     var s = db.getSetting(K.st, {}) || {}, d = dayKey(t);
-    if (s.day !== d) { s.day = d; s.calls = 0; }
+    if (s.day !== d) { s.day = d; s.calls = 0; s.fail = null; }   // 隔天：次數歸零，昨天沒寫成的原因也不再擋
     return s;
   }
   function putSt(db, s) { db.setSetting(K.st, s); }
+
+  // ---------- 模型的狀態：沒有模型、上次為什麼沒寫成（畫面的橫幅用） ----------
+  // 原因交給餘溫共用的錯誤分類 YWErr.classify（index.app.js，和聊天室的錯誤卡同一套）；Node 測試或它還沒載入時用 ROUGH。
+  // acts 是橫幅上的按鈕：quota 查看額度、ledger 核對明細、topup 去充值、ai 去設定 AI、login 重新登入、retry 再試一次。
+  // hold：要你處理的原因，自動更新先不再呼叫模型（不自動重試），等你按「再試一次」、換了模型或隔天。
+  var ACT_OF = { quota: 'quota', ledger: 'ledger', topup: 'topup', settings: 'ai', chat: 'ai', login: 'login', retry: 'retry' };
+  var HOLD = /^(quota|coins|balance|auth|login|relogin|official_off|official_cfg|model|url|cors|region|request|context|billing_pending|charge_conflict|adult)$/;
+  var ROUGH = {
+    quota: ['今天的額度用完了', '到「用量」看是哪一項額度用完。', ['quota', 'settings']],
+    balance: ['這家服務商的額度用完了', '到服務商網站儲值，或在 AI 設定換一家。', ['settings', 'retry']],
+    auth: ['API 金鑰不對或過期了', '到 AI 設定重新貼上金鑰，前後不要有空白。', ['settings', 'retry']],
+    rate: ['請求太頻繁，等一下再試', '服務商限制了次數，過一會兒再按「再試一次」。', ['retry', 'settings']],
+    timeout: ['等太久沒有回應', '網路比較慢，或服務商現在很忙，再試一次。', ['retry', 'settings']],
+    server: ['服務商那邊暫時出問題', '通常過一會兒就好，也可以先在 AI 設定換一家。', ['retry', 'settings']],
+    network: ['連不上這家服務商', '檢查網路；一直這樣的話，到 AI 設定確認服務網址。', ['retry', 'settings']],
+    empty: ['模型沒有寫出內容', '再試一次；一直這樣就換一個模型。', ['retry', 'settings']],
+    unknown: ['模型沒有回應', '再試一次；一直這樣的話，到 AI 設定檢查服務商。', ['retry', 'settings']]
+  };
+  function statusOf(e) {
+    var lead = /^API 錯誤 (\d{3})/.exec(String(e && e.message || ''));
+    return +(e && typeof e === 'object' && (e.status || e.statusCode)) || (lead ? +lead[1] : 0);
+  }
+  function roughKind(e) {
+    var s = statusOf(e), m = String(e && e.message || e || ''), why = e && e.ywWhy;
+    if (why === 'timeout' || s === 408 || /timed? ?out|timeout|逾時/i.test(m)) return 'timeout';
+    if (why === 'empty') return 'empty';
+    if (String(e && e.ywCode || '') === 'quota' || s === 402) return 'quota';
+    if (s === 429) return /insufficient_quota|exceeded your current quota|餘額不足|余额不足/i.test(m) ? 'balance' : 'rate';
+    if (s === 401 || s === 403) return 'auth';
+    if (s >= 500) return 'server';
+    if (!s && (e && e.name === 'TypeError' || /failed to fetch|load failed|network|connection error/i.test(m))) return 'network';
+    return 'unknown';
+  }
+  function fpOf(llm) {   // 現在用的是哪個模型（服務商＋名稱＋模型）：換了就不再沿用舊的失敗原因
+    if (!llm) return '';
+    var s = [llm.ywSrc && llm.ywSrc.providerId || '', llm.name || '', llm.model || ''].join('|'), x = 5381;
+    for (var i = 0; i < s.length; i++) x = (x * 33 + s.charCodeAt(i)) >>> 0;
+    return x.toString(36);
+  }
+  function failOf(e, llm, now) {
+    var off = !!(llm && llm.ywSrc && llm.ywSrc.official), x = null;
+    try { x = G && G.YWErr && typeof G.YWErr.classify === 'function' ? G.YWErr.classify(e, { official: off }) : null; } catch (er) { x = null; }
+    if (!x || !x.kind) { var rk = roughKind(e), r = ROUGH[rk] || ROUGH.unknown; x = { kind: rk, title: r[0], hint: r[1], acts: r[2], detail: '' }; }
+    var f = { kind: String(x.kind), title: clip(x.title, 60), hint: clip(String(x.hint || '').replace(/再按重試/g, '再按「再試一次」'), 90), acts: [], at: now, by: fpOf(llm), hold: HOLD.test(x.kind) };
+    var acts = x.acts || [];
+    // 官方額度用完：後端的話會寫是哪一類（例如「今天的「其他背景工作」額度（100 次）用完了，明天 0 點（台北時間）重置。」），照登
+    var msg = String(e && e.message || e || '').replace(/^API 錯誤 \d{3}:\s*/, '').replace(/（[a-z_]+）\s*$/, '').trim(), named = /「([^」]{1,12})」額度/.exec(msg), st = statusOf(e);
+    if (named && (f.kind === 'quota' || st === 402 || st === 429)) {
+      f.kind = 'quota'; f.cat = named[1]; f.title = clip(msg, 90); f.hint = ''; f.hold = true; acts = ['quota', 'settings'];
+    }
+    if (f.kind === 'unknown' && x.detail) f.hint = clip(f.hint + '（' + clip(x.detail, 60) + '）', 120);   // 分不出來：附上服務商的原話（已遮掉金鑰）
+    acts.forEach(function (a) { var m = ACT_OF[a]; if (m && f.acts.indexOf(m) < 0) f.acts.push(m); });
+    if (f.acts.indexOf('retry') < 0) f.acts.push('retry');
+    return f;
+  }
+  function formatFail(llm, now) {
+    return { kind: 'format', title: '模型的回覆不是要的格式', hint: '這次沒有寫成；再試一次，一直這樣就換一個模型。', acts: ['retry', 'ai'], at: now, by: fpOf(llm), hold: false };
+  }
+  function sentence(s) { s = String(s || '').trim(); return !s ? '' : /[。！？!?」）]$/.test(s) ? s : s + '。'; }
+  // 給畫面：{ ready, used, cap, fail, notice }；notice 是橫幅要說的話 { kind, title, text, acts, at, cat }，沒事就是 null
+  function modelInfo(c, s, llm) {
+    var F = FREQ[c.freq] || FREQ[DEF_CFG.freq], used = s.calls || 0, f = llm && s.fail && s.fail.by === fpOf(llm) ? s.fail : null, n = null;
+    if (c.ai && c.freq !== 'off') {   // 關掉模型、暫停生成：畫面有自己的說明
+      if (!llm) n = { kind: 'no-model', title: '還沒有可用的模型', text: '城市新聞和限時動態照常整理，角色要等設定好模型才會寫貼文和留言。', acts: ['ai'] };
+      else if (f) {
+        n = { kind: f.kind, title: '角色沒有寫成新內容', text: sentence(f.title) + sentence(f.hint), acts: (f.acts || []).slice(), at: f.at || 0, cat: f.cat || '' };
+        if (used >= F.calls) { n.acts = n.acts.filter(function (a) { return a !== 'retry'; }); n.text += '今天的 ' + F.calls + ' 次生成都用過了，明天打開時會再試。'; }
+        n.acts = n.acts.slice(0, 3);
+      }
+    }
+    return { ready: !!llm, used: used, cap: F.calls, fail: f, notice: n };
+  }
 
   // ---------- 帳號 ----------
   function log(D, actor, act, target, note) {
@@ -805,14 +885,35 @@
     }
     return made;
   }
+  // ---------- 清理舊貼文：只刪沒有人互動過的舊 NPC 貼文 ----------
+  // 留最新的 KEEP_POSTS 則非你的貼文；更舊的，一次最多看緊接在後的 PRUNE_SCAN 則（每一步都走索引，不掃整張表）。
+  // 不刪（UNTOUCHED 以外）：你寫的；你按讚、收藏、留言、引用過的；社群串（community）和活動（event）的貼文。
+  // 留言和讚只跟著真的被刪掉的貼文一起刪，所以留著的貼文底下的留言和讚都還在。
+  var KEEP_POSTS = 800, PRUNE_SCAN = 400, PRUNE_STORY = 200;
+  var UNTOUCHED = " AND x.community IS NULL AND x.event IS NULL" +
+    " AND NOT EXISTS (SELECT 1 FROM an_reacts r WHERE r.post = x.id AND r.actor = 'me')" +
+    " AND NOT EXISTS (SELECT 1 FROM an_comments c WHERE c.post = x.id AND c.author = 'me')" +
+    " AND x.id NOT IN (SELECT q.ref FROM an_posts q WHERE q.author = 'me' AND q.ref IS NOT NULL)";
   function prune(D) {
-    var db = D.db, now = D.now();
-    db.run("DELETE FROM an_posts WHERE kind = 'story' AND expires_at < ?", now - 7 * DAY);
-    db.run("DELETE FROM an_posts WHERE author <> 'me' AND id NOT IN (SELECT id FROM an_posts WHERE author <> 'me' ORDER BY created_at DESC LIMIT 800)");
-    db.run('DELETE FROM an_comments WHERE post NOT IN (SELECT id FROM an_posts)');
-    db.run('DELETE FROM an_reacts WHERE post NOT IN (SELECT id FROM an_posts)');
-    db.run('DELETE FROM an_log WHERE id NOT IN (SELECT id FROM an_log ORDER BY created_at DESC LIMIT 2000)');
-    db.run('DELETE FROM an_notes WHERE id NOT IN (SELECT id FROM an_notes ORDER BY created_at DESC LIMIT 200)');
+    var db = D.db, now = D.now(), ids = [], seen = {};
+    var add = function (r) { if (!seen[r.id]) { seen[r.id] = 1; ids.push(r.id); } };
+    var cut = db.get("SELECT created_at, id FROM an_posts WHERE author <> 'me' ORDER BY created_at DESC, id DESC LIMIT 1 OFFSET " + (KEEP_POSTS - 1));
+    if (cut) db.all("SELECT x.id FROM (SELECT id, community, event FROM an_posts WHERE author <> 'me' AND (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT " + PRUNE_SCAN + ') x WHERE 1 = 1' + UNTOUCHED, cut.created_at, cut.id).forEach(add);
+    // 還在最新那批裡、過期超過 7 天的限時動態（建立時間一定比到期早，所以用建立時間的索引框範圍）
+    db.all("SELECT x.id FROM (SELECT id, community, event FROM an_posts WHERE created_at >= ? AND created_at < ? AND kind = 'story' AND author <> 'me' AND expires_at < ? ORDER BY created_at LIMIT " + PRUNE_STORY + ') x WHERE 1 = 1' + UNTOUCHED,
+      cut ? cut.created_at : 0, now - 7 * DAY, now - 7 * DAY).forEach(add);
+    var drop = function () {
+      for (var i = 0; i < ids.length; i += 100) {
+        var part = ids.slice(i, i + 100), q = part.map(function () { return '?'; }).join(',');
+        qr(db, 'DELETE FROM an_reacts WHERE post IN (' + q + ')', part);
+        qr(db, 'DELETE FROM an_comments WHERE post IN (' + q + ')', part);
+        qr(db, 'DELETE FROM an_posts WHERE id IN (' + q + ')', part);
+      }
+      db.run('DELETE FROM an_log WHERE id NOT IN (SELECT id FROM an_log ORDER BY created_at DESC LIMIT 2000)');
+      db.run('DELETE FROM an_notes WHERE id NOT IN (SELECT id FROM an_notes ORDER BY created_at DESC LIMIT 200)');
+    };
+    if (typeof db.tx === 'function') db.tx(drop); else drop();   // 一起成功或一起不做：不會只刪了留言、貼文還在
+    return ids.length;
   }
   var busy = typeof WeakSet === 'function' ? new WeakSet() : null;
   async function tick(D, o) {
@@ -834,9 +935,10 @@
       var sched = await scheduleFacts(D, acc, now, c);
       res.stories = (Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE kind = 'story'") || {}).n) || 0) - nStory0;
       var made = spread.map(function (x) { return x.news; });
-      // 模型：設定允許、今天還有次數、離上次夠久，才呼叫一次
+      // 模型：設定允許、今天還有次數、離上次夠久，才呼叫一次；上次沒寫成的原因要你處理（額度、金鑰…）就先不自動再試
       var F = FREQ[c.freq], llm = c.ai && D.llm ? D.llm() : null;
-      res.why = !c.ai ? 'ai-off' : !llm ? 'no-model' : s.calls >= F.calls ? 'cap' : (s.lastCall && now - s.lastCall < F.gap && !o.force) ? 'gap' : '';
+      if (s.fail && (!llm || s.fail.by !== fpOf(llm))) s.fail = null;   // 換了模型（或拿掉了）：舊的原因不算數
+      res.why = !c.ai ? 'ai-off' : !llm ? 'no-model' : s.calls >= F.calls ? 'cap' : (s.lastCall && now - s.lastCall < F.gap && !o.force) ? 'gap' : (s.fail && s.fail.hold && !o.force) ? 'held' : '';
       const beforeAI=cfg(db);
       if (o.signal?.aborted) res.why='cancelled';
       else if (beforeAI.freq==='off') res.why='disabled';
@@ -845,20 +947,28 @@
         var slots = planSlots(D, { acc: acc, b: b, cfg: c, spread: spread, sched: sched });
         if (slots.length) {
           s.calls = (s.calls || 0) + 1; s.lastCall = now; putSt(db, s);
-          var raw = '';
+          var raw = '', err = null, late = false;
           const ctl = new AbortController();
           let end, timer;
           const stopped=new Promise(resolve=>{end=resolve;});
           const cancel=()=>{ctl.abort();end('');};
           o.signal?.addEventListener('abort',cancel,{once:true});
           try {
-            timer=setTimeout(cancel,o.timeout || 30000);
+            timer=setTimeout(()=>{late=true;cancel();},o.timeout || 30000);
             raw = await Promise.race([
-              llm.stream({ purpose:'task',tag:'angel',signal:ctl.signal,maxTokens:1400,system:promptFor(acc,slots,D.me()),messages:[{role:'user',content:'照上面的格式寫。'}],mock:{kind:'extract'} }),
+              // ywK：計費類別（BILL_K）；tag：用量頁的標籤。沒有模型時不會走到這裡（D.llm() 不給離線假模型），所以不帶 mock
+              llm.stream({ purpose:'task',tag:'angel',ywK:BILL_K,signal:ctl.signal,maxTokens:1400,system:promptFor(acc,slots,D.me()),messages:[{role:'user',content:'照上面的格式寫。'}] }),
               stopped
             ]);
-          } catch (e) { raw=''; if (!ctl.signal.aborted) res.err=String(e && e.message || e).slice(0,80); }
+          } catch (e) { raw=''; if (!ctl.signal.aborted || late) { err=e; res.err=String(e && e.message || e).slice(0,80); } }
           finally { clearTimeout(timer); o.signal?.removeEventListener('abort',cancel); }
+          // 為什麼沒寫成：記下來給畫面（你自己離開、取消的不算）；寫成了就清掉
+          if (!ctl.signal.aborted || late) {
+            if (late) { err = Object.assign(new Error('等了 ' + Math.round((o.timeout || 30000) / 1000) + ' 秒，模型都沒有回應'), { name: 'TimeoutError', ywWhy: 'timeout' }); res.err = err.message; }
+            else if (!err && !String(raw || '').trim()) err = Object.assign(new Error('模型回了空的內容'), { ywWhy: 'empty' });
+            s.fail = err ? failOf(err, llm, now) : pickJson(raw) ? null : formatFail(llm, now);
+            if (s.fail) res.fail = s.fail;
+          }
           const latest=cfg(db);
           const got = ctl.signal.aborted || !latest.ai || latest.freq==='off' ? [] : accept(D,slots,raw,acc);
           res.ai = got.length;
@@ -870,8 +980,10 @@
       var fresh = db.all("SELECT id FROM an_posts WHERE deleted = 0 AND kind IN ('post','quote','news') AND created_at >= ? AND created_at <= ?", now - DAY, now).map(function (r) { return r.id; });
       if (!o.signal?.aborted) res.likes = await reactionsFor(D,Array.from(new Set(fresh.concat(made))),o.signal);
       res.made = made.length;
-      putSt(db, Object.assign(st(db, now), { calls: s.calls, lastCall: s.lastCall, worldAt: s.worldAt, syncAt: s.syncAt || now, tickAt: now }));
-      prune(D);
+      putSt(db, Object.assign(st(db, now), { calls: s.calls, lastCall: s.lastCall, worldAt: s.worldAt, syncAt: s.syncAt || now, tickAt: now, fail: s.fail || null }));
+      res.pruned = prune(D);
+      var c2 = cfg(db);
+      res.model = modelInfo(c2, st(db, now), c2.ai ? llm : null);   // 畫面用：今天用了幾次、上次為什麼沒寫成
       return res;
     } finally { if (busy) busy.delete(db); }
   }
@@ -900,11 +1012,11 @@
   }
 
   function home(D, q) {
-    var db = migrate(D.db), c = cfg(db), s = st(db, D.now()), F = FREQ[c.freq], llm = c.ai && D.llm ? D.llm() : null, me = db.get("SELECT * FROM an_accounts WHERE id = 'me'");
+    var db = migrate(D.db), c = cfg(db), s = st(db, D.now()), llm = c.ai && D.llm ? D.llm() : null, me = db.get("SELECT * FROM an_accounts WHERE id = 'me'");
     var f = feed(D, { tab: q && q.tab, before: q && q.before, beforeId:q && q.beforeId, limit: 20 });
     return {
       cfg: c, me: view(me), feed: f.posts, more: f.more, moreId:f.moreId, stories: q && q.before ? [] : stories(D), unread: unread(db), quiet: quietNow(c, D.now()),
-      model: { ready: !!llm, used: s.calls || 0, cap: F.calls }, seeded: !!s.syncAt, accounts: Number((db.get("SELECT COUNT(*) n FROM an_accounts WHERE active = 1 AND kind NOT IN ('me','news')") || {}).n) || 0
+      model: modelInfo(c, s, llm), seeded: !!s.syncAt, accounts: Number((db.get("SELECT COUNT(*) n FROM an_accounts WHERE active = 1 AND kind NOT IN ('me','news')") || {}).n) || 0
     };
   }
   function people(D) {
@@ -920,11 +1032,11 @@
   }
 
   var API = {
-    SCHEMA: SCHEMA, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
+    SCHEMA: SCHEMA, BILL_K: BILL_K, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
     sync: sync, tick: tick, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write, remove: remove, react: react, comment: comment, favs: favs,
     follow: follow, block: block, exportAll: exportAll, ctxFor: ctxFor,
-    _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf }
+    _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf, prune: prune, failOf: failOf, modelInfo: modelInfo }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (G) G.YWAngel = API;

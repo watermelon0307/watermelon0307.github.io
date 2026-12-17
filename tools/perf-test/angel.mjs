@@ -170,6 +170,96 @@ export async function verifyAngel({p,api,page,errs,shot}) {
   });
   assert.deepEqual(story,['有效',true]);
   console.log('✓ 限時動態跳過過期項目，隱藏後恢復會重新檢查時間');
+  await verifyBanner({p,api,f,shot});
   await shot(p,'angel');
   assert.deepEqual(errs,[]);
+}
+
+// 橫幅：角色為什麼沒寫成（沒有模型、額度用完、連不上）。模型的回應由這個瀏覽器自己攔下來回（不連外），按鈕都真的能用、至少 44px。
+async function verifyBanner({p,api,f,shot}) {
+  const host='llm.chatops.invalid', wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const state=()=>f.evaluate(()=>{
+    const b=document.getElementById('anbanner');
+    return {hidden:b.hidden,text:b.innerText.replace(/\s+/g,' ').trim(),over:b.scrollWidth>b.clientWidth+1,
+      page:document.documentElement.scrollWidth>document.documentElement.clientWidth+1,
+      buttons:[...b.querySelectorAll('button')].map(x=>({t:x.textContent.trim(),w:x.offsetWidth,h:x.offsetHeight}))};
+  });
+  // 按下去會去哪一頁（攔下換頁，留在 ANGEL.NET 繼續測）
+  const target=sel=>f.evaluate(sel=>{
+    const W=window.WOS, go=W.go; let to=null;
+    W.go=x=>{to=x;};
+    try { document.querySelector(sel).click(); } finally { W.go=go; }
+    return to;
+  },sel);
+  const fit=(b,label)=>{
+    assert.ok(!b.hidden && !b.over && !b.page,label+' 版面沒有溢出：'+JSON.stringify(b));
+    assert.ok(b.buttons.every(x=>x.w>=44 && x.h>=44),label+' 按鈕至少 44px：'+JSON.stringify(b.buttons));
+  };
+  assert.equal((await api(p,'/api/an/cfg',{body:{freq:'normal',ai:true}})).status,200);
+  await f.evaluate(()=>AN.reload(true));
+  await f.waitForFunction(()=>/還沒有可用的模型/.test(document.getElementById('anbanner').textContent));
+  let b=await state();
+  assert.deepEqual(b.buttons.map(x=>x.t),['去設定 AI']);
+  fit(b,'沒有模型');
+  assert.equal(await target('#anbanner [data-a="fix-ai"]'),'AI.html');
+  await shot(p,'angel-no-model');
+  console.log('✓ 沒有模型：橫幅說明原因，「去設定 AI」開 AI 設定');
+
+  const prov=await api(p,'/api/providers',{body:{kind:'openai',name:'測試用模型',baseUrl:'https://'+host+'/v1',apiKey:'perf-dummy',model:'perf-model',makeDefault:true}});
+  assert.equal(prov.status,200,JSON.stringify(prov.body));
+  let mode='quota', calls=0;
+  const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'};
+  const route=r=>{
+    const req=r.request();
+    if(req.method()==='OPTIONS') return r.fulfill({status:204,headers:cors});
+    if(!/\/chat\/completions/.test(req.url())) return r.fallback();
+    calls++;
+    if(mode==='network') return r.abort('failed');
+    return r.fulfill({status:402,headers:{'content-type':'application/json',...cors},
+      body:JSON.stringify({error:{message:'今天的「其他背景工作」額度（100 次）用完了，明天 0 點（台北時間）重置。',type:'quota',code:'quota'}})});
+  };
+  await p.route('**/'+host+'/**',route);
+  // 一位自己的角色（有追蹤你），你最近的貼文就有人要回：這次 tick 一定會呼叫模型
+  await p.evaluate(()=>{
+    const db=YWVecMemApp.db, now=Date.now();
+    db.tx(()=>{
+      db.run("INSERT OR REPLACE INTO an_accounts(id,kind,tag,name,handle,avatar,bio,interests,style,habit,ai,mine,family,active,created_at,updated_at) VALUES('e2e_char','char','你的角色','測試角色','e2echar',NULL,'','[]','','{}',1,1,0,1,?,?)",now,now);
+      db.run("INSERT OR REPLACE INTO an_ties(a,b,follow,fam,trust,coop,friction,src,note,updated_at) VALUES('e2e_char','me',1,0.8,0.6,0,0,'bond','',?)",now);
+      const s=db.getSetting('an:st',{})||{}; s.syncAt=now; db.setSetting('an:st',s);
+    });
+  });
+  await f.evaluate(()=>AN.reload(true));
+  await f.waitForFunction(()=>!/還沒有可用的模型/.test(document.getElementById('anbanner').textContent));
+  await f.evaluate(()=>AN.tick({force:true}));
+  await f.waitForFunction(()=>/其他背景工作/.test(document.getElementById('anbanner').textContent),null,{timeout:45000});
+  b=await state();
+  assert.match(b.text,/角色沒有寫成新內容/);
+  assert.match(b.text,/今天的「其他背景工作」額度（100 次）用完了，明天 0 點（台北時間）重置。/);
+  assert.deepEqual(b.buttons.map(x=>x.t),['查看額度','去設定 AI','再試一次']);
+  fit(b,'額度用完');
+  assert.equal(await target('#anbanner [data-a="fix-quota"]'),'Store.html#usage');
+  assert.equal(await target('#anbanner [data-a="fix-ai"]'),'AI.html');
+  assert.ok(calls>=1);
+  const sent=await p.evaluate(()=>YWVecMemApp.db.get("SELECT value FROM settings WHERE key='an:st'"));
+  assert.equal(JSON.parse(sent.value).fail.cat,'其他背景工作');
+  await shot(p,'angel-quota');
+  console.log('✓ 額度用完：照登後端寫的類別，「查看額度」「去設定 AI」「再試一次」都能按');
+
+  mode='network';
+  const before=calls;
+  await f.click('#anbanner [data-a="tick"]');
+  await f.waitForFunction(()=>/連不上這家服務商/.test(document.getElementById('anbanner').textContent),null,{timeout:60000});
+  b=await state();
+  assert.deepEqual(b.buttons.map(x=>x.t),['再試一次','去設定 AI']);
+  fit(b,'連不上');
+  assert.ok(calls>before,'按「再試一次」才又呼叫模型');
+  await shot(p,'angel-network');
+  await p.setViewportSize({width:820,height:1180});
+  await wait(900);
+  fit(await state(),'平板');
+  await shot(p,'angel-network-tablet');
+  await p.setViewportSize({width:390,height:844});
+  await wait(600);
+  await p.unroute('**/'+host+'/**',route);
+  console.log('✓ 連不上：說明網路問題，「再試一次」由你按；手機和平板版面都沒有溢出');
 }
