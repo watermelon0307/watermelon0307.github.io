@@ -564,8 +564,16 @@
     return !reduced() || introSettings().reduce === false;
   }
   function liveForced() { try { return localStorage.getItem(LIVE_KEY) === "on"; } catch { return false; } }
+  // 自己上傳的桌布整張圖存在同一個值裡（約 1 MB）。每次換畫面會問好幾次：字串沒變就不重新解析。
+  let wallRaw, wallId = "";
   function wallIsDream() {   // 主畫面的桌布還是開場主題的那張（自己選了別的桌布就不用動態的）
-    try { const w = JSON.parse(localStorage.getItem("warmth.wallpaper") || "null"); return !!(w && w.id === "dream:" + dreamTheme()); } catch { return false; }
+    let raw = null;
+    try { raw = localStorage.getItem("warmth.wallpaper"); } catch { return false; }
+    if (raw !== wallRaw) {
+      wallRaw = raw; wallId = "";
+      try { const w = JSON.parse(raw || "null"); if (w && typeof w.id === "string") wallId = w.id; } catch { /* 壞掉的值當作沒設 */ }
+    }
+    return wallId === "dream:" + dreamTheme();
   }
   const liveWall = () => !!layer && !geom().tablet && liveOn() && wallIsDream();
   const INTRO_AUTO = "warmth.intro.auto";   // 這台裝置播不動開場時自動記下 "off"（watchOpening）；自己在設定裡再選一次開場長度（setIntro）就清掉
