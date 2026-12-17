@@ -648,7 +648,7 @@ module.exports = async function (t) {
     for (const r of ['t.get("/api/an/live/cfg"', 't.post("/api/an/live/cfg"', 't.get("/api/an/rooms/:id/live"', 't.post("/api/an/rooms/:id/live"']) t.ok(blk.includes(r), '路由 ' + r);
     t.ok(blk.includes('visible: b.visible === true') && blk.includes('signal: c.req.raw.signal'), 'visible 只認 true；你離開時請求取消會傳下去');
     t.ok(/angel_live: "ANGEL Live 直播"/.test(app), '用量頁有「ANGEL Live 直播」的名稱');
-    const live = roomSrc.slice(roomSrc.indexOf('直播的內容（RL1）：主持人的段落'));
+    const live = roomSrc.slice(roomSrc.indexOf('直播的內容（RL1）：主持人的段落'), roomSrc.indexOf('角色依作息自己開播（RL3）：預設關閉') > 0 ? roomSrc.indexOf('角色依作息自己開播（RL3）：預設關閉') : undefined);   // RL3 的開場白另外測
     t.ok(!/templates|clubChat|dmReplies|Math\.random/.test(live), '直播內容沒有範本句庫、沒有亂數');
     t.ok((live.match(/say\(D, /g) || []).length === 1 && /say\(D, r\.id, \{ author: g1\.who, gen: 'ai', text: g1\.text, basis: \{ facts: g1\.facts \}/.test(live), '只有一個寫入點：gen=ai＋basis.facts');
     t.ok(!/[他她]/.test((live.match(/'[^'\n]*'/g) || []).join('')), '直播的文字沒有他／她');
@@ -671,5 +671,241 @@ module.exports = async function (t) {
     for (const k of ['angel', 'live', 'pause', 'ai', 'retry', 'quota', 'ledger', 'topup', 'login']) t.ok(new RegExp('\\b' + k + ": \\['").test(ui), 'notice 的按鈕代號 ' + k + ' 有對應的動作');
     t.ok(!/templates|Math\.random\(\) - 0\.5|範例句/.test(ui), '畫面沒有範本句、不亂挑帳號');
     t.ok(!/[他她]/.test((ui.match(/'[^'\n]*'/g) || []).join('').replace(/其他/g, '')), '畫面上的字沒有他／她');
+  }
+
+  // ---------- 角色依作息自己開播（RL3）：tick 的格子 live_open（N8）、預設關、上限、暫停、停用時結束、重開不補 ----------
+  // 用真的 YWAngel.tick（和 index.html 一樣兩個檔都載入），假的只有 D 的資料來源和模型（照提示裡的格子回 JSON）。
+  let autoDay = 4;
+  const SAY = ['大家好，剛把底片放進顯影液', '今天的鼓點有點亂，邊練邊聊', '燈光調暗了，先聽一段貝斯', '水溫剛好二十度，慢慢等', '剛換了新的弦，音色亮很多', '這卷拍的是雨後的老街', '再來一遍副歌，這次慢一點', '定影完先晾著，聊聊構圖'];
+  function mkAuto(o = {}) {
+    let now = new Date(2027, 0, autoDay++, 15, 0, 0).getTime(), n = 0, k = 0;
+    const db = wrap(mkRaw()), calls = [];
+    const cast = [
+      { id: 'c_a', name: '江嶼', mine: true, kind: 'char', tag: '你的角色', job: '攝影師', persona: '嘴硬心軟', cp: [], sleep: ['01:00', '08:00'], likes: [] },
+      { id: 'c_b', name: '沈霖', mine: true, kind: 'char', tag: '你的角色', job: '樂團主唱', persona: '安靜', cp: [], sleep: ['02:00', '09:00'], likes: [] },
+      { id: 'npc:lin', name: '林叔', mine: false, kind: 'npc', tag: '新霓市居民', job: '咖啡店老闆', persona: '話少', cp: [], sleep: ['00:30', '06:30'] }
+    ];
+    const S = { sched: Object.assign({ c_a: '在暗房沖洗底片（工作室）', c_b: '練團（地下室）' }, o.sched || {}), life: {}, during: null };
+    const L = { name: 'test', model: 'm1', stream: async (req) => {
+      calls.push(req);
+      if (S.during) S.during(req);
+      const out = {};
+      [...req.system.matchAll(/^(s\d+)｜(.+?)（共 (\d+) 句，依序由 (.+?) 說/mg)].forEach((m) => { out[m[1]] = m[4].split('→').map((w) => ({ who: w, text: SAY[(k++) % SAY.length] + '（' + k + '）', stance: 'neutral' })); });
+      return JSON.stringify(out);
+    } };
+    const D = {
+      db, now: () => now, set: (t) => { now = t; }, id: (p) => p + (++n).toString(36).padStart(4, '0'),
+      cast: () => cast, me: () => ({ name: '小雨', call: '小雨', avatar: null }),
+      awake: (a, t) => { const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(), f = (x) => { const [h, mm] = x.split(':').map(Number); return h * 60 + mm; }, s = f(a.sleep[0]), w = f(a.sleep[1]); return s < w ? !(m >= s && m < w) : !(m >= s || m < w); },
+      schedule: async (id) => S.sched[id] || null, rels: () => [], bond: () => 0.5, worldFriends: () => [], worldTeams: () => [],
+      llm: () => L, bad: (s) => /不雅/.test(s), crisis: (s) => (/不想活/.test(s) ? 'self' : ''), userText: (s) => String(s),
+      life: (id) => S.life[id] || { ok: true, items: [], mood: null }
+    };
+    return { D, db, calls, S, L, go: (min) => { now += min * 6e4; } };
+  }
+  const lives = (db) => db.all("SELECT * FROM an_rooms WHERE kind = 'live' ORDER BY created_at, id").map((r) => Object.assign(r, { c: JSON.parse(r.cfg) }));
+  const autoLives = (db) => lives(db).filter((r) => r.c.auto);
+
+  t.section('RL3 依作息開播：預設關閉，tick 不排直播格子、不開房、不通知');
+  {
+    const X = mkAuto();
+    t.ok(A.slotKind('live_open') && A.slotKind('live_open').dailyCap === R.AUTO.capMax && A.slotKind('live_open').perTick === 1, '登記成 N8 的格子種類 live_open（一天最多 ' + R.AUTO.capMax + ' 格、一次 tick 一格）');
+    const v = R.liveCfg(X.D);
+    t.ok(v.auto.on === false && v.auto.cap === 1 && v.stage.voice === false && v.stage.avatar === false, '預設：依作息開播關、每天 1 場；舞台的聲音、形象都關');
+    t.eq(v.dayCap, R.LIVE.dayCap, '直播每天的上限照舊（沒有改預設）');
+    for (let i = 0; i < 3; i++) { const r = await A.tick(X.D, { force: true }); t.ok(!(r.kinds && r.kinds.live_open), '第 ' + (i + 1) + ' 次 tick：沒有直播格子'); X.go(40); }
+    t.eq(lives(X.db).length, 0, '一場直播都沒開');
+    t.ok(X.calls.length > 0 && X.calls.every((c) => !c.system.includes('開了一場 ANGEL.NET 直播')), '模型照常寫別的格子，提示裡沒有開播');
+    t.eq(cnt(X.db, "SELECT COUNT(*) n FROM an_notes WHERE kind = 'live'"), 0, '沒有開播通知');
+  }
+
+  t.section('RL3 依作息開播：打開後照作息開一場，開場白 AI 生成附根據，不另外多叫模型');
+  {
+    const X = mkAuto();
+    await A.tick(X.D, { syncOnly: true });
+    const on = R.setLiveCfg(X.D, { auto: { on: true } });
+    t.ok(on.auto.on && on.auto.cap === 1 && on.dayCap === R.LIVE.dayCap, '打開：只改開關，每天上限照舊');
+    t.eq(X.db.getSetting('an:live.cfg', {}).auto.since, X.D.now(), '記下從什麼時候開始（關著時錯過的不補）');
+    const c0 = X.calls.length, r = await A.tick(X.D, {});
+    t.ok(r.kinds && r.kinds.live_open === 1 && X.calls.length - c0 === 1, '這次 tick 開了一場，而且只呼叫一次模型（開場白和其他格子同一次寫）');
+    const al = autoLives(X.db);
+    t.eq(al.length, 1, '一場依作息開的直播');
+    const room = al[0], first = X.db.all('SELECT * FROM an_room_msgs WHERE room = ?', room.id);
+    t.ok(room.state === 'open' && room.c.auto.by === 'schedule' && /暗房|練團/.test(room.title) && room.c.auto.topic, '房間：開著、標題是作息、記下 auto（作息、主題）');
+    t.ok(first.length === 1 && first[0].author === room.host && first[0].gen === 'ai' && JSON.parse(first[0].basis).facts.some((f) => f.includes('的作息：')), '開場白：主持人說的、gen=ai、根據寫作息');
+    t.ok(X.calls[X.calls.length - 1].system.includes('開了一場 ANGEL.NET 直播') && X.calls[X.calls.length - 1].system.includes('不要說有多少人在看'), '提示詞：只寫作息裡的事，不灌觀眾人數');
+    const nt = X.db.get("SELECT * FROM an_notes WHERE kind = 'live'");
+    t.ok(nt && nt.post === room.id && nt.text.includes('依作息開了直播'), '通知你：「某某 依作息開了直播：…」，點了進那個直播間');
+    const v = R.list(X.D, { kind: 'live', state: 'open' }).rooms[0];
+    t.ok(v.auto && v.auto.act && v.auto.seen === false && v.auto.end === '', '清單上看得出是依作息開的、你還沒進來過');
+    t.eq(X.db.get("SELECT kind FROM an_posts WHERE author = ? AND created_at = ? AND kind = 'post' AND gen = 'ai'", room.host, X.D.now()), undefined, '開播的那位這次不另外發依作息的動態（格子先給直播）');
+  }
+
+  t.section('RL3 依作息開播：每天上限、最短間隔、同時只開一場、沒人進來 2 小時後結束、隔天歸零');
+  {
+    const X = mkAuto();
+    await A.tick(X.D, { syncOnly: true });
+    R.setLiveCfg(X.D, { auto: { on: true } });
+    await A.tick(X.D, {}); X.go(40);
+    t.eq(autoLives(X.db).length, 1, '第一場');
+    await A.tick(X.D, {}); X.go(40);
+    t.ok(autoLives(X.db).length === 1 && R.liveCfg(X.D).auto.why === 'cap', '上限 1 場：不開第二場（why cap）');
+    R.setLiveCfg(X.D, { auto: { cap: 2 } });
+    t.eq(R.liveCfg(X.D).auto.why, 'open', '調成 2 場：第一場還開著（沒人進來），先不開第二場');
+    X.go(60);   // 開播後 2 小時多
+    const s = R.list(X.D, { kind: 'live' }).rooms.find((x) => x.auto);
+    t.ok(s && s.state === 'closed' && s.auto.end === 'idle', '沒人進來：開播 2 小時後自動結束（auto.end idle）');
+    t.eq(cnt(X.db, "SELECT COUNT(*) n FROM an_room_msgs WHERE room = ? AND gen <> 'ai'", s.id), 0, '自動結束不寫任何假訊息');
+    t.eq(R.liveCfg(X.D).auto.why, 'gap', '離上一場不到 3 小時：不開（why gap）');
+    X.go(70);
+    await A.tick(X.D, {}); X.go(40);
+    const al = autoLives(X.db);
+    t.ok(al.length === 2 && al[0].host !== al[1].host, '隔 3 小時：第二場，換另一位（同一位一天只依作息開一場）');
+    R.join(X.D, al[1].id, 'me');
+    X.go(200);
+    t.ok(R.get(X.D, al[1].id).room.state === 'open' && R.get(X.D, al[1].id).room.auto.seen, '你進來過的那場：不會被自動結束');
+    R.setLiveCfg(X.D, { auto: { cap: 3 } });
+    await A.tick(X.D, {}); X.go(40);
+    t.eq(autoLives(X.db).length, 2, '上限 3：兩位今天都開過、第二場還開著 → 不開第三場');
+    let max = 0;
+    for (let i = 0; i < 6; i++) { await A.tick(X.D, { force: true }); X.go(200); max = Math.max(max, autoLives(X.db).filter((r) => r.created_at >= new Date(X.D.now()).setHours(0, 0, 0, 0)).length); }
+    t.ok(max <= 3, '一直 tick：同一天依作息開的場數不超過上限（最多 ' + max + ' 場）');
+    const all = autoLives(X.db), byDay = {};
+    all.forEach((r) => { const d = new Date(+r.created_at).toDateString(); byDay[d] = (byDay[d] || 0) + 1; });
+    t.ok(Object.values(byDay).every((n) => n <= 3), '每一天都不超過上限');
+    t.ok(Object.keys(byDay).length >= 2, '隔天歸零，又可以開');
+  }
+
+  t.section('RL3 依作息開播：一鍵暫停（G1）期間 0 場，還沒人進來的那場結束；暫停時 ANGEL 頻率被調回來也不開');
+  {
+    const X = mkAuto();
+    await A.tick(X.D, { syncOnly: true });
+    R.setLiveCfg(X.D, { auto: { on: true, cap: 3 } });
+    await A.tick(X.D, {}); X.go(40);
+    const first = autoLives(X.db)[0];
+    // 照 G1 的做法：yw:pauseAll ＋ an:cfg.freq off（ywAnLife 這時也回 paused）
+    X.db.setSetting('yw:pauseAll', { at: X.D.now(), prev: { angel: { had: false } } });
+    A.setCfg(X.db, { freq: 'off' });
+    X.S.life.c_a = X.S.life.c_b = { ok: false, why: 'paused' };
+    t.ok(R.list(X.D, { kind: 'live' }).rooms.find((x) => x.id === first.id).auto.end === 'paused', '按下暫停：還沒人進來的依作息直播結束（auto.end paused）');
+    const c0 = X.calls.length;
+    for (let i = 0; i < 4; i++) { const r = await A.tick(X.D, { force: true }); t.ok(r.paused, '暫停中 tick 不往下（paused）'); X.go(200); }
+    t.ok(autoLives(X.db).length === 1 && X.calls.length === c0, '暫停期間 0 場、0 次模型');
+    A.setCfg(X.db, { freq: 'normal' });   // 暫停中你自己在 ANGEL.NET 把頻率調回來（G1：照你改的）
+    await A.tick(X.D, { force: true }); X.go(200);
+    t.ok(autoLives(X.db).length === 1 && R.liveCfg(X.D).auto.why === 'paused-all', '還在「暫停所有自主活動」：一樣不開（why paused-all）');
+    X.db.run("DELETE FROM settings WHERE key = 'yw:pauseAll'"); X.S.life = {};
+    await A.tick(X.D, { force: true });
+    t.eq(autoLives(X.db).length, 2, '恢復之後才又開（只開一場，不補暫停期間的）');
+  }
+
+  t.section('RL3 依作息開播：「誰可以主動找你」、安靜時段、作息對不上、直播上限 0、睡著都不開');
+  {
+    const X = mkAuto();
+    await A.tick(X.D, { syncOnly: true });
+    R.setLiveCfg(X.D, { auto: { on: true, cap: 3 } });
+    X.S.life.c_a = { ok: false, why: 'off' }; X.S.life.c_b = { ok: false, why: 'rel' };
+    await A.tick(X.D, {}); X.go(40);
+    t.eq(autoLives(X.db).length, 0, '不讓 TA 主動、限制主動：不開');
+    X.S.life = {};
+    A.setCfg(X.db, { quiet: { on: true, from: '00:00', to: '23:59' } });
+    const q = await A.tick(X.D, { force: true }); X.go(40);
+    t.ok(q.quiet && autoLives(X.db).length === 0 && R.liveCfg(X.D).auto.why === 'quiet', '安靜時段：不開');
+    A.setCfg(X.db, { quiet: { on: false } });
+    X.S.sched = { c_a: '在家睡午覺', c_b: '整理房間' };
+    await A.tick(X.D, { force: true }); X.go(40);
+    t.eq(autoLives(X.db).length, 0, '作息不是可以直播的事（睡午覺、整理房間）：不開');
+    X.S.sched = { c_a: '在暗房沖洗底片（工作室）', c_b: '練團（地下室）' };
+    R.setLiveCfg(X.D, { dayCap: 0 });
+    await A.tick(X.D, { force: true }); X.go(40);
+    t.ok(autoLives(X.db).length === 0 && R.liveCfg(X.D).auto.why === 'live-off', '直播每天的上限是 0：開了也沒人說話，所以不開');
+    R.setLiveCfg(X.D, { dayCap: 20 });
+    const Y = mkAuto();
+    await A.tick(Y.D, { syncOnly: true });
+    R.setLiveCfg(Y.D, { auto: { on: true } });
+    Y.D.set(new Date(Y.D.now()).setHours(3, 0, 0, 0) + 864e5);   // 凌晨 3 點：兩位都在睡
+    await A.tick(Y.D, { force: true });
+    t.eq(autoLives(Y.db).length, 0, '照作息在睡覺：不開');
+    const Z = mkAuto();
+    await A.tick(Z.D, { syncOnly: true });
+    R.setLiveCfg(Z.D, { auto: { on: true } });
+    Z.db.run("INSERT INTO an_blocks(target, kind, created_at) VALUES('c_a','mute',1),('c_b','block',1)");
+    await A.tick(Z.D, { force: true });
+    t.eq(autoLives(Z.db).length, 0, '靜音、封鎖的帳號：不開');
+    const W2 = mkAuto();
+    await A.tick(W2.D, { syncOnly: true });
+    R.setLiveCfg(W2.D, { auto: { on: true } });
+    delete W2.D.life;
+    await A.tick(W2.D, { force: true });
+    t.eq(autoLives(W2.db).length, 0, '問不到「誰可以主動找你」（舊的 D 沒有 life）：寧可不開');
+  }
+
+  t.section('RL3 依作息開播：停用時結束還沒人進來的那場、生成到一半關掉不開、重開後不補發');
+  {
+    const X = mkAuto();
+    await A.tick(X.D, { syncOnly: true });
+    R.setLiveCfg(X.D, { auto: { on: true, cap: 3 } });
+    await A.tick(X.D, {}); X.go(40);
+    const a1 = autoLives(X.db)[0];
+    const off = R.setLiveCfg(X.D, { auto: { on: false } });
+    t.ok(!off.auto.on && R.get(X.D, a1.id).room.state === 'closed' && R.get(X.D, a1.id).room.auto.end === 'off', '關掉開關：還沒人進來的那場馬上結束（auto.end off）');
+    t.eq(off.dayCap, R.LIVE.dayCap, '只改開關，直播每天上限不動');
+    const c0 = X.calls.length;
+    for (let i = 0; i < 3; i++) { await A.tick(X.D, { force: true }); X.go(200); }
+    t.ok(autoLives(X.db).length === 1 && X.calls.slice(c0).every((c) => !c.system.includes('開了一場 ANGEL.NET 直播')), '關著時：不排開播的格子、不開');
+    R.setLiveCfg(X.D, { auto: { on: true } });
+    const r = await A.tick(X.D, { force: true });
+    t.ok(r.kinds.live_open === 1 && autoLives(X.db).length === 2, '重新打開：只看現在的作息開一場，關著時錯過的不補');
+    // 生成期間你關掉了：寫好的開場白不用、不開房
+    const Y = mkAuto();
+    await A.tick(Y.D, { syncOnly: true });
+    R.setLiveCfg(Y.D, { auto: { on: true } });
+    Y.S.during = (req) => { if (req.system.includes('開了一場 ANGEL.NET 直播')) R.setLiveCfg(Y.D, { auto: { on: false } }); };
+    const ry = await A.tick(Y.D, {});
+    t.ok(autoLives(Y.db).length === 0 && !(ry.kinds && ry.kinds.live_open), '模型寫到一半你關掉了：不開房、不算這一格');
+    // 你進來過的不會因為關掉開關而被結束
+    const Z = mkAuto();
+    await A.tick(Z.D, { syncOnly: true });
+    R.setLiveCfg(Z.D, { auto: { on: true } });
+    await A.tick(Z.D, {});
+    const z1 = autoLives(Z.db)[0];
+    R.join(Z.D, z1.id, 'me');
+    R.setLiveCfg(Z.D, { auto: { on: false } });
+    t.eq(R.get(Z.D, z1.id).room.state, 'open', '你正在看的那場：關掉開關不會把你踢出去');
+  }
+
+  t.section('RL3 設定：驗證、只改給的欄位、舞台的聲音和形象');
+  {
+    const X = mkAuto();
+    t.eq(R.setLiveCfg(X.D, { auto: { on: 'yes' } }).status, 400, '開關不是 true／false → 400');
+    t.eq(R.setLiveCfg(X.D, { auto: { cap: 9 } }).status, 400, '每天場數超過 ' + R.AUTO.capMax + ' → 400');
+    t.eq(R.setLiveCfg(X.D, { stage: { voice: 1 } }).status, 400, '舞台開關不是 true／false → 400');
+    t.eq(R.setLiveCfg(X.D, {}).status, 400, '什麼都沒給 → 400');
+    R.setLiveCfg(X.D, { dayCap: 7 });
+    const s = R.setLiveCfg(X.D, { stage: { voice: true } });
+    t.ok(s.stage.voice && !s.stage.avatar && s.dayCap === 7 && !s.auto.on, '打開舞台的聲音：其他設定不動');
+    t.ok(R.setLiveCfg(X.D, { stage: { avatar: true } }).stage.voice === true, '分開存（改形象不影響聲音）');
+    t.eq(R.setLiveCfg(X.D, { dayCap: 9 }).stage.avatar, true, '改每天上限：舞台設定還在（以前只存 dayCap 會蓋掉）');
+  }
+
+  t.section('RL3 原始碼：路由、設定頁、直播間的舞台、退出即停、文案');
+  {
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    t.ok(/R\.setLiveCfg\(D, \{ dayCap: b\.dayCap, auto: b\.auto, stage: b\.stage \}\)/.test(app), 'POST /api/an/live/cfg 把 auto、stage 交給 setLiveCfg');
+    const blk = roomSrc.slice(roomSrc.indexOf('角色依作息自己開播（RL3）：預設關閉'), roomSrc.indexOf('  var API = {'));
+    t.ok(blk.length > 2000 && /n\.slotKind\('live_open'/.test(blk) && /typeof D\.life !== 'function'/.test(blk) && /by: 'sys'/.test(blk), '登記 N8 格子、問 D.life、用 by:sys 開房');
+    t.ok(!/Math\.random|templates/.test(blk), '沒有亂數、範本句');
+    t.ok(!/[他她]/.test((blk.match(/'[^'\n]*'/g) || []).join('')), '文字沒有他／她');
+    const set = fs.readFileSync(path.join(t.root, 'os/angel/an-settings.js'), 'utf8');
+    t.ok(set.includes('角色依作息自己開播') && set.includes("auto: { on: on }") && set.includes('/api/an/live/cfg'), '設定頁有「角色依作息自己開播」開關，存到 /api/an/live/cfg');
+    t.ok(/250 虹幣/.test(set) && set.includes('不另外多叫一次模型'), '設定頁照實寫費用');
+    t.ok(!/[他她]/.test((set.match(/'[^'\n]*'/g) || []).join('').replace(/其他/g, '')), '設定頁沒有他／她');
+    const ui = fs.readFileSync(path.join(t.root, 'os/angel/an-room.js'), 'utf8');
+    const stage = ui.slice(ui.indexOf('舞台的聲音與形象（RL3）'));
+    t.ok(stage.length > 1000 && /hook\('stop'/.test(stage) && /\.stop\(\)/.test(stage) && /destroy\(\)/.test(stage), '直播間的聲音、形象跟著 stopAll 停（離開時拿掉形象）');
+    t.ok(/fire\('stop', c, why\)/.test(ui.slice(ui.indexOf('function stopAll('), ui.indexOf('function resume('))), 'stopAll 會通知舞台');
+    t.ok(/250 虹幣/.test(stage) && /data-a="lv-voice-go"/.test(stage), '念出來之前先顯示語音費用，按了才念');
+    t.ok(!/setInterval|Math\.random/.test(stage), '舞台不輪詢、不亂數');
+    t.ok(!/[他她]/.test((stage.match(/'[^'\n]*'/g) || []).join('').replace(/其他/g, '')), '舞台的字沒有他／她');
   }
 };
