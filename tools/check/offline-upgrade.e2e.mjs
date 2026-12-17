@@ -144,6 +144,7 @@ async function sendWhileOffline(chat){
   pass('斷網按送出，完成本機寫入後再斷網重開，草稿已清空，保留一個氣泡與一則手動等待');
 }
 const checkNotes=process.env.OFFLINE_NOTES==='1';
+const workspace=process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
 const imports=['os/Notes.dc.html','os/notes-merge.js','os/skin/Notes.css','os/demo-chars.js'];
@@ -216,6 +217,10 @@ async function checkChat(expected) {
       return db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content;
     });
     assert.equal(restored,message);
+    if (workspace && expected===build) {
+      report.workspace=await workspace.verify(page,build,()=>boot(build));
+      pass('工作空間離線更新後重開，釘選待辦和隨手記可讀寫、停用分享仍生效');
+    }
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
       pass('斷網重開角色生命檔案、角色手機、夢境和時鐘，鬧鐘設定保持且程式檔案逐一符合新版');
@@ -444,6 +449,7 @@ try {
   },message);
   await warmCache(old,chatApps?[...complete,...chatApps.ensure]:complete);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
+  if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
   if (applications) await applications.prepareApps(page,old);
@@ -472,6 +478,25 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(workspace){
+    drop='os/workspace.js';
+    const state=await update();
+    report.workspaceInterrupted={state,previous:await shell(old)};
+    assert.equal(state,'redundant','工作空間的腳本中斷時不可啟用不完整的版本');
+    assert.deepEqual(report.workspaceInterrupted.previous,report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {
+      await boot(old);
+      report.workspaceRollback=await workspace.rollback(page);
+    } finally {
+      offline=false;
+      await context.setOffline(false);
+    }
+    await page.goto(base+'/check.html');
+    pass('工作空間腳本中斷，斷網後舊版仍保留待辦、釘選與分享設定');
+  }
   if(chatApps){
     report.chatInterrupted={};
     for(const file of chatApps.interrupted){

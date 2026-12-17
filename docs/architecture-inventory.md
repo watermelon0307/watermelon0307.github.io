@@ -249,7 +249,7 @@
 | [Watch](../os/Watch.html) | 7 | 3 | 45 | 7 | 3 | 0 | 0 | 1 | 0 |
 | [Weather](../os/Weather.html) | 3 | 8 | 33 | 2 | 3 | 2 | 0 | 1 | 0 |
 | [Werewolf](../os/Werewolf.html) | 3 | 7 | 57 | 8 | 3 | 3 | 0 | 1 | 0 |
-| [Workspace](../os/Workspace.html) | 1 | 5 | 30 | 4 | 3 | 15 | 0 | 1 | 0 |
+| [Workspace](../os/Workspace.html) | 2 | 5 | 30 | 4 | 3 | 15 | 0 | 1 | 0 |
 | [World](../os/World.html) | 3 | 5 | 61 | 4 | 5 | 10 | 0 | 1 | 0 |
 | [WorldBook](../os/WorldBook.html) | 5 | 5 | 6 | 14 | 10 | 0 | 0 | 1 | 0 |
 | [XiangqiClub](../os/XiangqiClub.html) | 1 | 10 | 84 | 4 | 1 | 2 | 1 | 1 | 0 |

@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v1511-desk1";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v1512-warm1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -49,12 +49,15 @@ const CONNECT_BUNDLE = [
   "os/connect-mobile.js?v=20261216-mobile1", "os/connect.js?v=20261216-mobile1"
 ];
 const IDENTITY_BUNDLE = ["os/Identity.html", "os/identity.css?v=20261207b", "os/identity.js?v=20261208a"];
+// 工作空間的專用檔只保留給用過的人。待辦由設定共用，心情、相簿統計各有自己的相依檔。
+const WORKSPACE_BUNDLE = ["os/Workspace.html", "os/workspace.js", "os/workspace.css", "os/skin/Workspace.css"];
 const LIFE_BUNDLE = ["os/LifeFile.html", "os/lifefile.css?v=20261217b", "os/lifefile.js?v=20261217b", "os/skin/LifeFile.css"];
 const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js", "os/skin/TaPhone.css"];
 const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261217c", "os/dream.js?v=20261217d", "os/skin/Dream.css"];
 const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/clock3d.js", "os/slash.js", "os/skin/Clock.css"];
 const APP_REOPEN = [
   NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
+  [...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
   LIFE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js"]
 ];
 // 聊天擴充由 adapters.js 動態載入。換版若只保留 Main，斷網時會少了封檔、
@@ -118,7 +121,7 @@ const SHELL_LIST = [
   "os/chat-scroll.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
   // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
-  ...LIFE_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
+  ...WORKSPACE_BUNDLE, ...LIFE_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn.js", "os/vn.css", "os/state-engine.js", "os/mood-store.js",
@@ -135,7 +138,7 @@ const IN_SHELL = new Set(SHELL_LIST);
 // 莊園的佈景、樓層與 3D 引擎在實際使用時才下載，保留離線快取資格（包括 .bin）。
 const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
-  if (path === "os/topics-data.js") return false;
+  if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path)) return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
       TA_PHONE_BUNDLE.includes(path) || CLOCK_BUNDLE.includes(path) || DREAM_BUNDLE.includes(path)) return false;
   if (path.startsWith("theme-studio/")) return path === "theme-studio/bootstrap.mjs";
@@ -272,14 +275,17 @@ async function installShell() {
   const selected = new Set(REOPEN);
   for (const bundle of APP_REOPEN) {
     const entry = new URL(bundle[0], SCOPE).href;
-    if (await prior.match(entry, {ignoreVary:true}) || await priorPages?.match(entry, {ignoreVary:true})) {
+    if (await previousFile(entry,true)) {
       for (const path of bundle) selected.add(new URL(path, SCOPE).href);
     }
   }
   // 僅核對這一版明列的公開檔案。一般頁面快取可能留有先前按需
   // 下載的題庫。不可列舉或搬移私人、帶憑證或已失效的頁面。
-  async function previousFile(url) {
-    const checked = file => file?.type === "basic" && file.url === url && sharedFile(url, file);
+  // page() 將含角色參數的導覽存到不含參數的鍵。只用這種回應判斷
+  // 是否開過應用，不得沿用它的正文、網址或驗證標記來更新公開檔案。
+  async function previousFile(url, entryOnly = false) {
+    const checked = file => file?.type === "basic" &&
+      (file.url === url || entryOnly && file.url?.startsWith(url+"?")) && sharedFile(url, file);
     return checked(await prior.match(url, {ignoreVary:true})) ||
       checked(await priorPages?.match(url, {ignoreVary:true})) || null;
   }
@@ -298,6 +304,7 @@ async function installShell() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 60000);
   const retry=await retryCore(names,cache);
+  const checked=[];
   let index = 0, saveCore = false;
   async function download(url) {
     const resume=url===CORE_APP && retry;
@@ -317,6 +324,7 @@ async function installShell() {
     if (!validBody(url,file)) throw Error("Unexpected offline resource type");
     if (url === ROOT_DOC && !(await file.clone().text()).includes('name="yw-build" content="' + VERSION + '"')) throw Error("Offline build mismatch");
     await cache.put(url, file);
+    if (res.status===304 && !fresh(file,WARM_AGE)) await noteChecked(checked,WARM_LIST.indexOf(url),url,hit,res);
     if (url===CORE_APP) saveCore=res.status===200 || (resume && !resume.fromSlot);
   }
   async function stage() {
@@ -337,6 +345,7 @@ async function installShell() {
     await caches.delete(SHELL).catch(() => {});
     throw e;
   } finally { clearTimeout(timer); }
+  if (checked.length) await storeChecks(checked);
 }
 
 self.addEventListener("install", (event) => {
@@ -393,6 +402,64 @@ self.addEventListener("message", (event) => {
   if (!warming) warming = warm().finally(() => { warming = null; });
   event.waitUntil(warming);
 });
+// A 304 keeps the body, URL and server Date of the original Response.
+// Keep successful checks separately so a worker restart doesn't queue the
+// same background requests. Never consult this hint on a foreground fetch,
+// on a missing file, or instead of checking a new release during install.
+const WARM_AGE=60*60*1000;
+const WARM_META="yw-checked-v1:"+new URL(SCOPE).pathname;
+const WARM_KEY=new URL(".update/checked-v1",SCOPE).href;
+function validCheck(entry) {
+  return Array.isArray(entry) && entry.length===2 && Number.isSafeInteger(entry[0]) &&
+    typeof entry[1]==="string" && /^[0-9a-f]{64}$/.test(entry[1]);
+}
+async function readChecks() {
+  try {
+    const stored=await caches.match(WARM_KEY,{cacheName:WARM_META});
+    if (stored) {
+      const data=await stored.json();
+      if (data?.version===VERSION && Array.isArray(data.items) && data.items.length<=WARM_LIST.length) {
+        return data.items.map(entry=>validCheck(entry) ? entry : null);
+      }
+    }
+  } catch { /* No readable metadata: just validate normally. */ }
+  return [];
+}
+async function storeChecks(items) {
+  try {
+    const cache=await caches.open(WARM_META);
+    await cache.put(WARM_KEY,new Response(JSON.stringify({version:VERSION,items}),{
+      headers:{"Content-Type":"application/json"}
+    }));
+  } catch { /* Optional state cannot block a successful update. */ }
+}
+const variesByEncoding = res => !res.headers.get("Vary") || res.headers.get("Vary").trim().toLowerCase()==="accept-encoding";
+async function warmKey(url,file) {
+  if (!file || file.url!==url || file.type!=="basic" || !variesByEncoding(file)) return "";
+  const headers=cond(file);
+  const validator=headers["If-None-Match"] || headers["If-Modified-Since"];
+  if (!validator || validator.length>256) return "";
+  try {
+    // No user identifiers, raw entity tags, URLs or response bodies are
+    // written to the hint. Its array position is in this build's public list.
+    const key=JSON.stringify([url,validator,file.headers.get("Last-Modified"),
+      file.headers.get("Date"),file.headers.get("Content-Length")]);
+    const bytes=await self.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+    return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("");
+  } catch { return ""; }
+}
+async function noteChecked(items,index,url,hit,res) {
+  if (index<0 || !hit || res.type!=="basic" || res.url!==url || !mayStore(res) || !variesByEncoding(res) ||
+      !revalidated(cond(hit),res,false)) return false;
+  const key=await warmKey(url,hit);
+  if (!key) return false;
+  items[index]=[Date.now(),key];
+  return true;
+}
+async function checkedRecently(entry,url,hit) {
+  const age=Date.now()-entry[0];
+  return age>=0 && age<WARM_AGE && entry[1]===await warmKey(url,hit);
+}
 async function warm() {
   try {
     const nav = self.navigator, c = nav && nav.connection;
@@ -400,14 +467,17 @@ async function warm() {
     if (await lowSpace()) return;   // 空間快滿了：不預先存（聊天資料在 IndexedDB，共用同一份空間，優先留給它）
   } catch { /* 略過 */ }
   const cache = await shellCache();
-  let i = 0, stopped = false;
+  const checked=await readChecks();
+  let i = 0, stopped = false, changed = false;
   const one = async () => {
     while (!stopped && i < WARM_LIST.length) {
       if (self.navigator?.onLine === false || self.navigator?.connection?.saveData) return;
-      const url = WARM_LIST[i++];
+      const index=i++, url=WARM_LIST[index];
       try {
         const hit = sharedFile(url,await cache.match(url,{ignoreVary:true}));
-        if (hit && fresh(hit, 60 * 60 * 1000)) continue;   // 一小時內確認過的不再問
+        if (hit && (fresh(hit,WARM_AGE) || (checked[index] && await checkedRecently(checked[index],url,hit)))) continue;
+        if (checked[index]) { checked[index]=null;changed=true; }
+        if (stopped || self.navigator?.onLine===false || self.navigator?.connection?.saveData) return;
         if (!hit && url === ROOT_DOC) {   // 這一頁剛從「/」打開（還沒經過這裡）：瀏覽器手上那份就是 index.html，不再下載一次
           const r = await fetch(SCOPE, { cache: "only-if-cached", mode: "same-origin" }).catch(() => null);
           if (r?.type==="basic" && sharedFile(url,r) && fresh(r,FRESH_MS)) { await cache.put(url, r); continue; }
@@ -421,6 +491,10 @@ async function warm() {
         const job=(async()=>{
           const res=await fetch(url,{...options,signal:control.signal});
           clearTimeout(timer);
+          if (res.status===304) {
+            if (await noteChecked(checked,index,url,hit,res)) changed=true;
+            return;
+          }
           if (res.status!==200 || res.type!=="basic" || res.redirected || !mayStore(res) || !validBody(url,res)) return;
           timer=setTimeout(expire,120000);
           await cache.put(url,res);
@@ -431,6 +505,7 @@ async function warm() {
     }
   };
   await Promise.all([one(), one(), one(), one()]);   // 同時最多 4 個，不把網路塞滿
+  if (changed) await storeChecks(checked);
 }
 
 // ---- 取資料 ----

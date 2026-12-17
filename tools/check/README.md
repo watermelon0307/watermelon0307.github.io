@@ -54,6 +54,7 @@ ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs # 另測全部 4,096 種�
 node tools/check/review-2027.e2e.mjs # 以斷網設定檔核對兩代 HTML 副本、JSON、舊版 Markdown、跨分頁衝突與列印
 node tools/check/offline-install.test.mjs # 換版核對必要檔、前次未完成的快取、低容量、省流量與寫入失敗
 node tools/check/offline-delay.test.mjs # 預載逾時與排程釋放
+node tools/check/offline-warm.test.mjs # 預載核對的有效期限、版本、斷網和異常回應
 node tools/check/offline-delay.e2e.mjs # 連線仍在但沒有回應時的前景讀取
 node tools/check/offline-resume.test.mjs # 換版暫存、當前版本隔離、空間限制、網路錯誤與無效回應
 node tools/check/offline-resume.e2e.mjs # 最後一個檔案連續兩次中斷，重新核對主程式
@@ -99,6 +100,26 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
+
+## V1.5.12 工作空間換版與背景預載
+
+使用 Node.js 22.13 以上、Playwright 和 Chromium。從專案根目錄執行，全部請求使用本機測試伺服器。
+
+```sh
+node tools/check/offline-warm.test.mjs
+node tools/check/offline-warm.e2e.mjs
+OFFLINE_WORKSPACE=1 node tools/check/offline-upgrade.e2e.mjs
+node tools/perf-test/workspace.e2e.mjs
+node tools/check/offline-delay.test.mjs
+node tools/check/offline-delay.e2e.mjs
+```
+
+- `OFFLINE_WORKSPACE=1` 用真實的本機 SQLite 檢查工作空間。確認沒有使用時不預載、開過的工作空間能離線換版、下載失敗仍可開啟原版本，並核對釘選、待辦、隨手記與分享狀態。可以加上 `OFFLINE_BASE` 指向含工作空間的前版目錄，同時設 `OFFLINE_OUT` 保存結果。
+- 第一組用可控制的時鐘測試一小時邊界。每次預載都建立新的執行環境，兩次之間保留快取。須涵蓋版本變動、私有與無效回應、時鐘倒退、空間不足和紀錄損壞。
+- 瀏覽器測試使用完整預載清單及合成資源。先確認每個過期檔案都真正收到 304，再停止服務、重啟、替換檔案、移除快取、安裝下一版以及斷線驗證。比較的是背景請求數，檔案內容傳輸量另外記錄。
+- 可設 `WARM_OUT` 指定 JSON 報告路徑。可用 `WARM_REFERENCE=/本機/V1.5.11/sw.js` 重跑前版對照。請使用可信任的本機檔案，測試瀏覽器會執行該程式。
+
+[測試結果與範圍](../../docs/warmth-v1.5.12-release.md)
 
 ## V1.5.11 離線聊天工具、話題資料和夢境世界線
 

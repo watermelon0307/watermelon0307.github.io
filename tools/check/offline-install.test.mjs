@@ -12,6 +12,8 @@ const current='yw-shell-'+version;
 const ordinary='yw-pages-older';
 const notes='os/Notes.dc.html',world='os/WorldBook.html',album='os/Album.html',settings='os/Settings.dc.html';
 const connect='os/Connect.html', identity='os/Identity.html';
+const workspace='os/Workspace.html';
+const dedicated=[workspace,'os/workspace.js','os/workspace.css','os/skin/Workspace.css'];
 const life='os/LifeFile.html',phone='os/TaPhone.html',clock='os/Clock.dc.html',dream='os/Dream.html';
 const chatFiles=[
   ['os/chat-tidy.js','os/chat-tidy.css'],
@@ -25,10 +27,12 @@ const chatFiles=[
 ];
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const retained={
+  workspace:[workspace],'workspace-shell':[workspace],'workspace-outage':[workspace],
+  'workspace-style-outage':[workspace],'workspace-mood-outage':[workspace],'workspace-album-outage':[workspace],
   dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
   connect:[connect],identity:[identity],'connect-outage':[connect],'identity-outage':[identity],
   notes:[notes],'notes-shell':[notes],'notes-outage':[notes],
-  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream],
+  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace],
   abandoned:[notes,album],
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
   'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[],
@@ -37,6 +41,8 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
+  'workspace-outage':'os/workspace.js','workspace-style-outage':'os/skin/Workspace.css',
+  'workspace-mood-outage':'os/mood-store.js','workspace-album-outage':'os/album-store.js',
   'tidy-outage':'os/chat-tidy.js','voice-outage':'os/chat-voice.css','topic-outage':'os/topics-data.js',
   'dream-outage':'os/dream.js?v=20261217d','dream-shell-outage':'os/dream-store.js',
   'life-outage':'os/lifefile.js?v=20261217b','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
@@ -49,7 +55,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -64,7 +70,7 @@ function fixture(mode){
     stores.set(previous,new Map(['index.html','index.app.js','yw-sqlite.wasm'].map(path=>[scope+path,resource(path,path)])));
     stores.set('yw-pages-older',new Map());
     for(const entry of retained[mode]||[]){
-      const fromShell=mode==='notes-shell'||(mode==='combined'&&[world,settings].includes(entry));
+      const fromShell=mode==='notes-shell'||mode==='workspace-shell'||(mode==='combined'&&[world,settings].includes(entry));
       stores.get(fromShell?previous:ordinary).set(scope+entry,resource(entry));
     }
   }
@@ -186,7 +192,15 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace].sort());
+    const bundle=APP_REOPEN.find(b=>b[0]===workspace);
+    for(const path of dedicated){
+      assert.ok(bundle.includes(path));
+      assert.ok(!WARM_LIST.includes(scope+path),'workspace is on demand '+path);
+      assert.ok(!REOPEN.includes(scope+path));
+    }
+    assert.ok(bundle.includes('os/album-store.js') && bundle.includes('os/mood-store.js'));
+    assert.ok(REOPEN.includes(scope+'os/todo-core.js'));
     const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html'];
     for(const asset of [...controls,'yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
       'os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
@@ -229,6 +243,54 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
   }else await assert.rejects(t.dispatch('install'));
   t.verify();
   console.log('✓',mode);
+}
+// A leftover style, invalid alias or private response does not mean the
+// application was usable. None of these should opt the user in to a bundle.
+for(const [kind,make] of [
+  ['style only',()=>resource('os/workspace.css','style')],
+  ['private',()=>resource(workspace,'page',{'Cache-Control':'private'})],
+  ['no-store',()=>resource(workspace,'page',{'Cache-Control':'no-store'})],
+  ['cookie',()=>resource(workspace,'page',{'Vary':'Cookie'})],
+  ['not a document',()=>resource(workspace,'error',{'Content-Type':'application/json'})],
+  ['query',()=>resource(workspace+'?token=ignored','foreign')],
+  ['role with credential',()=>resource(workspace+'?c=example&access_token=ignored','foreign')],
+  ['private alias',()=>resource(workspace+'?c=example','page',{'Cache-Control':'private'})],
+  ['other query URL',()=>resource('os/Other.html?c=example','other')],
+  ['other URL',()=>resource('os/Other.html','other')],
+  ['redirect',()=>Object.defineProperty(resource(workspace,'moved'),'redirected',{value:true})]
+]){
+  const t=fixture('ok');
+  t.stores.get(ordinary).set(scope+(kind==='style only'?'os/workspace.css':workspace),make());
+  await t.dispatch('install');
+  await t.dispatch('activate');
+  t.verify();
+  assert.ok(!t.network.some(name=>dedicated.includes(name)));
+  console.log('✓ ignore workspace entry',kind);
+}
+// The navigation cache key drops the role query. Keep the app, but do
+// not re-use the query-specific entity or send the role in any request.
+for(const [entry,area] of [[phone,'pages'],[life,'shell'],[workspace,'pages']]){
+  const t=fixture('ok');
+  const cache=t.stores.get(area==='pages'?ordinary:t.previous);
+  cache.set(scope+entry,resource(entry+'?c=offline_char','old entity'));
+  await t.dispatch('install');
+  assert.ok(t.network.every(p=>!p.includes('offline_char')));
+  assert.ok(!t.validators.has(entry));
+  const installed=t.stores.get(current);
+  for(const path of t.required.APP_REOPEN.find(b=>b[0]===entry))assert.ok(installed.has(scope+path),path);
+  const page=installed.get(scope+entry);
+  assert.equal(page.url,scope+entry);
+  assert.equal(await page.text(),entry);
+  await t.dispatch('activate');
+  console.log('✓ reinstall clean page for a previously visited route',entry);
+}
+{
+  const t=fixture('phone-outage');
+  t.stores.get(ordinary).set(scope+phone,resource(phone+'?c=offline_char','old entity'));
+  await assert.rejects(t.dispatch('install'));
+  assert.ok(!t.network.some(p=>p.includes('offline_char')));
+  t.verify();
+  console.log('✓ phone route keeps previous version during an outage');
 }
 // Verify only previously usable groups are staged. The topic data is a
 // lazy asset stored in the ordinary pages cache on older installations.
