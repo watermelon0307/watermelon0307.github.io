@@ -96,6 +96,13 @@ export function select(data,ctx,state={},random=Math.random){
       if(!b.enabled||!e.enabled){deny('未啟用');continue}
       if((b.character&&b.character!==ctx.character)||(e.character&&e.character!==ctx.character)){deny('角色權限不足');continue}
       if(b.conversation&&b.conversation!==ctx.conversation){deny('對話範圍不符');continue}
+      // 夢境的世界線（2026-12-17）：綁了某一條夢（dream＝夢的 id）或某一種世界（dreamKind＝夢的 world.tpl）的詞條，
+      // 只在那條／那種夢裡帶。主線聊天、群聊的 ctx 沒有 dream，一律不帶；沒綁的詞條在夢裡也不帶（夢只帶這條線的設定）。
+      const tied=(typeof e.dream==='string'&&e.dream)||(typeof e.dreamKind==='string'&&e.dreamKind)
+      if(ctx.dream){
+        if(!tied){deny('沒有綁這條世界線');continue}
+        if(e.dream?e.dream!==ctx.dream.id:e.dreamKind!==ctx.dream.kind){deny('綁的是別條世界線');continue}
+      }else if(tied){deny('只用在夢境的世界線');continue}
       if(e.line&&e.line!==b.line){deny('世界線不同');continue}
       const chapter=Number(b.chapter??0),required=Number(e.chapter??0)
       if(!Number.isInteger(chapter)||!Number.isInteger(required)||chapter<0||required<0||required>chapter){

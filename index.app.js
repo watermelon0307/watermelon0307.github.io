@@ -50811,6 +50811,36 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0`,...hits.map(r=>r.turn)).map(r=>r.turn_id));
     return c.json(hits.filter(r=>visible.has(r.turn)).map(({at,cost,position})=>({at,cost,position})));
   }),
+  // 夢境（os/dream.js）回覆前問：這條世界線（夢的 id）／這種世界（world.tpl）綁了哪些世界書詞條、這一輪該帶哪些。
+  // 只讀：不寫 world.turn、不記觸發紀錄（world.hits.v1 只記聊天）；持續／冷卻的輪次由夢境自己帶 state 來。
+  // peek＝只數綁了幾條（打開夢的時候顯示），不判斷觸發。
+  i.post("/api/world-studio/dream", async c => {
+    const q = await c.req.json().catch(() => null) || {};
+    const str = (v, n) => typeof v === "string" && v.length <= n ? v : "";
+    const cid = str(q.characterId, 64), id = str(q.dreamId, 80), kind = str(q.kind, 24);
+    if (!cid || !id) return c.json({ error: "缺少角色或世界線" }, 400);
+    const data = A.db.getSetting("world.studio", null);
+    const tied = e => e && !e.deleted && e.enabled && (typeof e.dream === "string" && e.dream || typeof e.dreamKind === "string" && e.dreamKind);
+    const mine = (b, e) => (!b.character || b.character === cid) && (!e.character || e.character === cid) && !b.conversation &&
+      (e.dream ? e.dream === id : !!kind && e.dreamKind === kind);
+    const books = (Array.isArray(data?.books) ? data.books : []).filter(b => b?.enabled && Array.isArray(b.entries) && b.entries.some(tied));
+    const own = books.flatMap(b => b.entries.filter(e => tied(e) && mine(b, e)));
+    const out = { bound: own.length, titles: own.slice(0, 12).map(e => String(e.title || "未命名詞條").slice(0, 40)), entries: [], next: {}, revision: data?.revision ?? 0 };
+    if (q.peek === true || !own.length) return c.json(out);
+    const messages = (Array.isArray(q.messages) ? q.messages : []).slice(-40)
+      .map(m => ({ source: m?.r === "u" ? "使用者" : "AI", text: String(m?.t ?? "").slice(0, 4000) }));
+    const state = q.state && typeof q.state === "object" && !Array.isArray(q.state) && JSON.stringify(q.state).length < 40000 ? q.state : {};
+    try {
+      const { evaluate } = await import("./os/world-engine.js");
+      const res = await evaluate({ ...data, books }, { character: cid, dream: { id, kind }, messages }, state);
+      const byId = new Map(own.map(e => [e.id, e]));
+      out.entries = res.active.filter(r => byId.has(r.id)).map(r => ({ id: r.id, title: String(byId.get(r.id).title || ""), content: String(byId.get(r.id).content || "").trim(), cost: r.cost }));
+      out.next = res.next; out.used = res.used; out.budget = res.budget;
+      return c.json(out);
+    } catch (err) {
+      return c.json({ ...out, error: String(err?.message || "世界書檢索失敗") }, 500);
+    }
+  }),
   i.put("/api/world-studio", async c => {
     const data = await c.req.json();
     if (!Array.isArray(data?.books) || data.books.some(b => !Array.isArray(b?.entries)) || JSON.stringify(data).length > 8000000)

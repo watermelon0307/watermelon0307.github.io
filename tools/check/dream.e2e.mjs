@@ -11,7 +11,10 @@
    - 每條世界線自己記得的事（2026-12-17）：很長的校園線照實說前面幾句 TA 看不到；「讓 AI 整理」先說費用、存成 AI 生成；
      選這條線的性格版本（真的 /versions 建的）和人格調配槽（外殼真的 YWPersona）；校園線送出的帶自己的經歷、版本、槽，【分級】第一段；
      換到奇幻線送出的沒有校園線的經歷；自己寫的標「作者設定」；新的世界線可以選人格。
-   DREAM_ONLY=safety、lines 或 memo 只跑其中一段 */
+   - 世界書（2026-12-17）：在世界書（真的 WorldBook.html）把詞條綁到校園線，存進真的資料庫；夢裡回覆前問真的 /api/world-studio/dream：
+     校園線送出的帶綁了這條線和「校園」的詞條，奇幻線的沒有，沒綁的主線設定兩條都不帶；刪掉的線在世界書寫「這條線已刪除」、綁定留著；
+     觸發測試裡主線聊天看到「只用在夢境的世界線」；從世界書改了綁定回到夢裡會重數。
+   DREAM_ONLY=safety、lines、memo 或 world 只跑其中一段 */
 import { createServer } from 'node:http';
 import { createReadStream, mkdirSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -561,6 +564,139 @@ async function lineMemo(w, h) {
   await ctx.close();
 }
 
+// ---------- 世界書：只帶綁了這條線的詞條（2026-12-17） ----------
+const studioLayout = (fr) => fr.evaluate(() => {
+  const vw = innerWidth, over = document.documentElement.scrollWidth > vw + 1 || document.body.scrollWidth > vw + 1;
+  const small = [...document.querySelectorAll('#dreambind, #dreamsim')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && r.height < 43.5; }).map((b) => b.id + ' ' + Math.round(b.getBoundingClientRect().height));
+  const tiny = [...document.querySelectorAll('.fine, .item small')].filter((e) => e.getBoundingClientRect().width && parseFloat(getComputedStyle(e).fontSize) < 11).map((e) => e.className + ' ' + getComputedStyle(e).fontSize).slice(0, 5);
+  const heShe = /[他她]/.test(document.body.innerText.replace(/其他/g, ''));
+  return { over, small, tiny, heShe };
+});
+async function checkStudio(fr, label) {
+  const L = await studioLayout(fr);
+  ok(!L.over, label + '：沒有左右捲動', L);
+  ok(!L.small.length, label + '：選單至少 44px', L.small);
+  ok(!L.tiny.length, label + '：字至少 11px', L.tiny);
+  ok(!L.heShe, label + '：沒有「他／她」');
+}
+async function worldBook(w, h) {
+  const tag = w + 'x' + h;
+  console.log('\n世界書・這條線 ' + (w < 600 ? '手機' : 'iPad') + ' ' + w + '×' + h);
+  const { ctx, p, errs } = await open(w, h);
+  await p.evaluate(() => { window.__dr.auto = () => '（TA 推開門）「到了。」'; });
+  const r0 = await api(p, '/api/characters', { body: { name: '沈硯', kind: 'custom', data: { age: '28', persona: '安靜、記得每個細節' } } });
+  const A = r0.body.character || r0.body;
+  const T0 = Date.now() - 864e5;
+  const ds = [{ id: 'wa', cid: A.id, cname: A.name, at: T0, upd: T0 + 9e5, len: 'daily', wall: 'valentine-live', hue: '200,170,255', world: { tpl: 'campus', name: '社團博覽會', desc: '一所大學的校園', me: '同系的同學', ta: '社團的學長', open: '開學第一週', style: 'daily' }, msgs: [{ id: 'a1', r: 'u', t: '校園線的第一句', at: 1 }, { id: 'a2', r: 'a', t: '（校園線）「你來了。」', at: 2 }] },
+    { id: 'wf', cid: A.id, cname: A.name, at: T0, upd: T0, len: 'daily', wall: 'gothic-live', hue: '230,190,140', world: { tpl: 'fantasy', name: '公會委託', desc: '劍與魔法的大陸', me: '冒險者', ta: '騎士', open: '公會的布告欄前', style: 'adventure' }, msgs: [{ id: 'f1', r: 'u', t: '奇幻線的第一句', at: 1 }, { id: 'f2', r: 'a', t: '（奇幻線）「出發吧。」', at: 2 }] }];
+  await p.evaluate(([ds]) => localStorage.setItem('warmth.dream.v1', JSON.stringify({ v: 1, dreams: ds, mem: {} })), [ds]);
+  const E = (id, title, content, extra) => Object.assign({ id, title, keys: '', content, category: '世界觀', enabled: true, constant: true, whole: false, semantic: false, threshold: 65, scan: 4, prob: 100, priority: 50, order: 0, position: 1, depth: 3, limit: 2048, sticky: 0, cooldown: 0 }, extra || {});
+  const put = await api(p, '/api/world-studio', { method: 'PUT', body: { revision: 0, budget: 2048, books: [{ id: 'bk1', title: '校園的世界書', type: '平行世界', enabled: true, entries: [
+    E('e1', '社團教室', '社團教室在舊大樓三樓，窗戶關不緊。', { category: '地理' }),
+    E('e2', '宿舍門禁', '宿舍晚上十二點鎖門，要刷學生證。', { constant: false, keys: '宿舍', dreamKind: 'campus' }),
+    E('e3', '主線的城市', '主線的城市叫新霓市。'),
+    E('e4', '舊線的設定', '這條不應該出現在任何一個夢裡。', { dream: 'gone1', dreamName: '被刪掉的線', dreamCid: A.id })] }] } });
+  ok(put.status === 200, '世界書存進資料庫', put);
+
+  // 1. 世界書：清單照實寫綁定；刪掉的線寫「這條線已刪除」
+  await p.evaluate(() => WarmthOS.nav('WorldBook.html', {}));
+  const ws = await waitFrame(p, 'WorldBook.html');
+  await until(() => ws.evaluate(() => !!document.querySelector('.card')), '世界書書庫', 20000);
+  await ws.locator('.card').first().click();
+  await until(() => ws.evaluate(() => document.querySelectorAll('[data-action=edit]').length === 4), '詞條清單');
+  const items = await ws.evaluate(() => [...document.querySelectorAll('[data-action=edit]')].map((b) => b.innerText.replace(/\s+/g, ' ')));
+  ok(items.some((t) => /舊線的設定.*這條線已刪除・原本是「被刪掉的線」/.test(t)) && items.some((t) => /宿舍門禁.*每一條「校園」夢境/.test(t)) && !items.some((t) => /主線的城市.*夢境/.test(t)), '詞條清單：綁定照實寫，刪掉的線寫「這條線已刪除」', items);
+  // 2. 把「社團教室」綁到校園線（從畫面選）
+  await ws.locator('[data-action=edit]').filter({ hasText: '社團教室' }).first().click();
+  await ws.locator('[data-action=tab][data-i="3"]').first().click();
+  await ws.locator('#dreambind').scrollIntoViewIfNeeded();
+  const opts = await ws.evaluate(() => [...document.querySelectorAll('#dreambind option')].map((o) => o.value + '=' + o.textContent));
+  ok(opts.some((o) => /^id:wa=社團博覽會（校園）/.test(o)) && opts.some((o) => /^id:wf=公會委託（西幻）/.test(o)) && opts.some((o) => /^kind:campus=每一條「校園」夢境/.test(o)) && /不綁/.test(opts[0]), '「只用在夢境的世界線」列出 TA 的每一條和每一種世界', opts);
+  await ws.locator('#dreambind').selectOption('id:wa');
+  await until(() => ws.evaluate(() => /已儲存/.test(document.getElementById('status').textContent)), '綁定存好了', 8000);
+  await checkStudio(ws, '世界書：綁定');
+  await shot(p, tag + '-world-bind');
+  let data = (await api(p, '/api/world-studio')).body;
+  const e1 = data.books[0].entries.find((x) => x.id === 'e1');
+  ok(e1.dream === 'wa' && e1.dreamName === '社團博覽會' && e1.dreamCid === A.id && !e1.dreamKind, '存進資料庫：綁到校園線（詞條自己的 JSON）', e1);
+  // 刪掉的線那條：編輯畫面照實說、綁定留著
+  await ws.locator('.mobile [data-action=list]').first().click().catch(() => {});
+  await ws.locator('[data-action=edit]').filter({ hasText: '舊線的設定' }).first().click();
+  await ws.locator('[data-action=tab][data-i="3"]').first().click();
+  const goneTxt = await ws.evaluate(() => document.querySelector('article').innerText);
+  ok(/這條線已刪除（或不在這台裝置上）/.test(goneTxt) && /這條線已刪除・原本是「被刪掉的線」 · 保留綁定/.test(goneTxt), '刪掉的線：編輯畫面照實說、選單保留原本的綁定', goneTxt.slice(0, 300));
+  await checkStudio(ws, '世界書：刪掉的線');
+  await shot(p, tag + '-world-gone');
+  // 3. 觸發測試：主線聊天看不到綁了線的；模擬校園線看得到
+  await ws.locator(w < 841 ? '.mobile [data-action=test]' : 'aside [data-action=test]').first().click();
+  await until(() => ws.evaluate(() => /命中/.test((document.getElementById('results') || {}).textContent || '')), '觸發測試');
+  const main = await ws.evaluate(() => document.getElementById('results').innerText);
+  ok(/社團教室[\s\S]*只用在夢境的世界線/.test(main) && /主線的城市[\s\S]*常駐/.test(main), '觸發測試（主線聊天）：綁了線的寫「只用在夢境的世界線」，沒綁的照常', main.slice(0, 300));
+  await ws.locator('#dreamsim').selectOption('id:wa|campus');
+  await until(() => ws.evaluate(() => /社團教室[\s\S]*常駐/.test(document.getElementById('results').innerText) && /主線的城市[\s\S]*沒有綁這條世界線/.test(document.getElementById('results').innerText)), '模擬校園線');
+  await ws.locator('#dreamsim').selectOption('id:wf|fantasy');
+  await until(() => ws.evaluate(() => /社團教室[\s\S]*綁的是別條世界線/.test(document.getElementById('results').innerText)), '模擬奇幻線');
+  ok(true, '觸發測試：模擬校園線帶、模擬奇幻線不帶');
+  await checkStudio(ws, '世界書：觸發測試');
+  await shot(p, tag + '-world-test');
+  data = (await api(p, '/api/world-studio')).body;
+  ok(!data.testCases && !(await p.evaluate(() => fetch('/api/world-studio/hits?entry=e1').then((r) => r.json()))).length, '觸發測試沒有寫任何紀錄');
+
+  // 4. 夢境：校園線
+  await p.evaluate((cid) => { sessionStorage.setItem('warmth.dream.open', JSON.stringify({ id: 'wa', cid })); WarmthOS.nav('Dream.html', {}); }, A.id);
+  const fr = await waitFrame(p, 'Dream.html');
+  await until(() => fr.evaluate(() => /綁了 2 條/.test((document.querySelector('.dr-wbc') || {}).innerText || '')), '夢的開頭：世界書綁了 2 條', 20000);
+  ok(/作者設定/.test(await fr.evaluate(() => document.querySelector('.dr-wbc').innerText)), '夢的開頭：世界書標「作者設定」');
+  await fr.evaluate(() => { document.getElementById('drview').scrollTop = 0; });
+  await checkMemo(fr, '夢的開頭（世界書）');
+  await shot(p, tag + '-world-dream');
+  const n0 = (await reqs(p)).length;
+  await fr.locator('#drmsg').fill('我們去宿舍看看');
+  await tap(fr, '.dr-send');
+  await until(async () => (await reqs(p)).length > n0, '校園線送出');
+  const cq = (await reqs(p))[n0];
+  ok(cq.system.startsWith('【分級】') && cq.system.length <= 7900, '校園線：【分級】第一段、≤7900');
+  ok(/社團教室在舊大樓三樓/.test(cq.system) && /宿舍晚上十二點鎖門/.test(cq.system) && !/新霓市/.test(cq.system) && !/不應該出現/.test(cq.system), '校園線送出的：綁了這條線和「校園」的都帶；沒綁的、綁到刪掉的線的都不帶');
+  await until(async () => (await stored(fr)).dreams.find((x) => x.id === 'wa').msgs.length === 4, '校園線 TA 回了');
+  await sleep(2600);
+  await fr.evaluate(() => { document.getElementById('drview').scrollTop = 0; });
+  await until(() => fr.evaluate(() => /上一句帶了 2 條/.test((document.querySelector('.dr-wbc') || {}).innerText || '')), '上一句帶了 2 條');
+  await tap(fr, '.dr-wbc');
+  const sh = await sheetText(fr);
+  ok(/綁了這條線的（2 條）/.test(sh) && /上一句帶了（2 條）/.test(sh) && /主線聊天、群聊和沈硯的別條世界線都不會帶/.test(sh), '世界書抽屜：綁了幾條、上一句帶了哪些、照實說只在這條線', sh.slice(0, 240));
+  await checkMemo(fr, '世界書抽屜');
+  await shot(p, tag + '-world-sheet');
+  await tap(fr, '#drsheet .dr-ghost[data-s=x]');
+  ok(!/社團教室在舊大樓|宿舍晚上/.test(JSON.stringify(await stored(fr))), '世界書的內容沒有寫進夢的存檔');
+  // 5. 換到奇幻線：一條都不帶
+  await fr.evaluate(() => { document.getElementById('drview').scrollTop = 0; });
+  await tap(fr, '[data-t=switch]');
+  await tap(fr, '#drsheet [data-s=go][data-id=wf]');
+  await sleep(600);
+  ok(!(await fr.evaluate(() => !!document.querySelector('.dr-wbc'))), '奇幻線沒有綁：夢的開頭沒有世界書那張卡');
+  const n1 = (await reqs(p)).length;
+  await fr.locator('#drmsg').fill('宿舍和社團教室在哪裡');
+  await tap(fr, '.dr-send');
+  await until(async () => (await reqs(p)).length > n1, '奇幻線送出');
+  const fq = (await reqs(p))[n1];
+  ok(fq.system.startsWith('【分級】') && !/【世界書/.test(fq.system) && !/社團教室在舊大樓|宿舍晚上十二點|新霓市|不應該出現/.test(fq.system), '奇幻線送出的：沒有校園線的世界書（就算說到「宿舍」也不帶）');
+  await until(async () => (await stored(fr)).dreams.find((x) => x.id === 'wf').msgs.length === 4, '奇幻線 TA 回了');
+  await sleep(2600);
+  // 6. 到世界書把「主線的城市」綁到奇幻線，回到夢裡會重數
+  await p.evaluate(() => WarmthOS.nav('WorldBook.html', {}));
+  await sleep(800);
+  await ws.locator('.mobile [data-action=list]').first().click().catch(() => {});
+  await ws.locator('[data-action=edit]').filter({ hasText: '主線的城市' }).first().click();
+  await ws.locator('[data-action=tab][data-i="3"]').first().click();
+  await ws.locator('#dreambind').selectOption('id:wf');
+  await until(() => ws.evaluate(() => /已儲存/.test(document.getElementById('status').textContent)), '改綁存好了', 8000);
+  await p.evaluate(() => WarmthOS.nav('Dream.html', {}));
+  await until(() => fr.evaluate(() => /綁了 1 條/.test((document.querySelector('.dr-wbc') || {}).innerText || '')), '回到夢裡：奇幻線綁了 1 條', 12000);
+  ok(true, '從世界書改了綁定，回到夢裡重數');
+  ok(errs.length === 0, '世界書・這條線：沒有頁面錯誤', errs);
+  await ctx.close();
+}
+
 const chromium = await loadPlaywright();
 const srv = await serve();
 BASE = 'http://127.0.0.1:' + srv.address().port;
@@ -569,6 +705,7 @@ try {
   if (!process.env.DREAM_ONLY || /safety/.test(process.env.DREAM_ONLY)) { await run(390, 844); await run(820, 1180); }
   if (!process.env.DREAM_ONLY || /lines/.test(process.env.DREAM_ONLY)) { await worldLines(390, 844); await worldLines(820, 1180); }
   if (!process.env.DREAM_ONLY || /memo/.test(process.env.DREAM_ONLY)) { await lineMemo(390, 844); await lineMemo(820, 1180); }
+  if (!process.env.DREAM_ONLY || /world/.test(process.env.DREAM_ONLY)) { await worldBook(390, 844); await worldBook(820, 1180); }
 } catch (e) { fail++; failed.push(String(e && e.message || e)); console.log('  ✗ ' + (e && e.stack || e)); }
 await BR.close(); srv.close();
 console.log('\n截圖：' + SHOTS);

@@ -11,6 +11,8 @@
 //   上限照實擋、舊版本最多 3 份會先說；經歷＋關係＋人格調配＋9 千字設定擠在預算上限時【分級】照樣第一段、整段；
 //   人格：性格版本、人格調配槽只讀，選了第二個槽送出去的就是那個；槽刪掉了照實說；校園鎖的角色不換版本；舊夢照舊不帶人格調配；
 //   讓 AI 整理：先說費用、送的提示【分級】第一段、存成 AI 生成；示範模式不送；分支／重來不把後面的經歷帶過去
+// - 世界書（2026-12-17）：校園線綁的詞條只出現在校園線送出的系統提示，奇幻線、主線聊天的都沒有；持續輪數接著算、換一個回覆同一輪；
+//   擠在預算上限時世界書最先讓出空間、【分級】照樣第一段；世界書讀不到照樣回覆並照實說；示範模式不判斷
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -174,7 +176,7 @@ function fakeEl(id) {
   };
   return e;
 }
-function boot({ chars, gate, provider, ls, gateHold, ss, top }) {
+function boot({ chars, gate, provider, ls, gateHold, ss, top, wb }) {
   ls = ls || makeLS();
   const els = {}; const get = (id) => (els[id] = els[id] || fakeEl(id));
   const calls = [], waits = [];
@@ -188,6 +190,8 @@ function boot({ chars, gate, provider, ls, gateHold, ss, top }) {
       if (path === '/api/characters') return Promise.resolve({ characters: chars });
       if (path === '/api/providers') return Promise.resolve(provider);
       if (path.startsWith('/api/theater/gate')) return gateHold ? gateHold.p : Promise.resolve(gate);
+      // 世界書（只讀）：預設沒有綁任何一條線
+      if (path === '/api/world-studio/dream') return wb ? Promise.resolve().then(() => wb(o.body)) : Promise.resolve({ bound: 0, titles: [], entries: [], next: {} });
       if (path === '/api/ai/design') return new Promise((res, rej) => {
         const w = { body: o.body, signal: o.signal, res, rej };
         waits.push(w);
@@ -646,7 +650,7 @@ const sendIn = async (T, id, text) => {
   const after = JSON.parse(ls.getItem('warmth.dream.v1')), m = byId(after);
   ok(!m.d3.saga && !m.d3.rel && m.d1.saga.text.indexOf('圖書館') > 0, '存檔：奇幻線沒有被寫進經歷，校園線的還在');
   ok(JSON.stringify(after.mem) === '{}' && T.D.note('c1') === '', '主線聊天的提示（隱約記得）沒有經歷，記憶沒動');
-  ok(T.calls.every((c) => /^\/api\/(characters|providers|theater\/gate|ai\/design)/.test(c.path)), '沒有叫主線的記憶、關係或其他寫入的路由', T.calls.map((c) => c.path));
+  ok(T.calls.every((c) => /^\/api\/(characters|providers|theater\/gate|ai\/design|world-studio\/dream$)/.test(c.path)), '沒有叫主線的記憶、關係或其他寫入的路由（世界書那支只讀）', T.calls.map((c) => c.path));
 }
 {
   // 預算上限：9 千字設定＋600 字經歷＋120 字關係＋很長的人格調配，【分級】照樣第一段、整段，總長 ≤ 7900
@@ -784,6 +788,131 @@ const sendIn = async (T, id, text) => {
   const d = byId(JSON.parse(ls.getItem('warmth.dream.v1'))).d1;
   ok(d.saga.by === 'user' && d.saga.upto === 2 && d.rel.text === '室友' && /作者設定/.test(T.view.innerHTML), '自己寫的：存成作者設定、畫面標「作者設定」', d.saga);
   ok(T.waits.length === 0, '示範模式：沒有送任何請求');
+}
+
+// ---------- 9. 世界書：只帶綁了這條線的詞條（2026-12-17） ----------
+// 假的後端：照 index.app.js 的 /api/world-studio/dream，用真的 os/world-engine.js 判斷
+const { select: wbSelect } = await import('../../os/world-engine.js');
+function wbRoute(books, log) {
+  return (q) => {
+    log.push(JSON.parse(JSON.stringify(q)));
+    const tied = (e) => e.enabled && !e.deleted && (e.dream || e.dreamKind);
+    const own = books.flatMap((b) => b.entries.filter((e) => tied(e) && (e.dream ? e.dream === q.dreamId : e.dreamKind === q.kind)));
+    const out = { bound: own.length, titles: own.map((e) => e.title), entries: [], next: {} };
+    if (q.peek) return out;
+    const r = wbSelect({ books }, { character: q.characterId, dream: { id: q.dreamId, kind: q.kind }, messages: q.messages.map((m) => ({ source: m.r === 'u' ? '使用者' : 'AI', text: m.t })) }, q.state || {});
+    out.entries = r.active.map((x) => { const e = own.find((y) => y.id === x.id); return { id: x.id, title: e.title, content: e.content }; });
+    out.next = r.next;
+    return out;
+  };
+}
+const wbE = (id, extra) => Object.assign({ id, title: id, keys: '', content: id + ' 的內容', enabled: true, constant: true }, extra || {});
+{
+  // 校園線（d1）綁了一條、每一條校園夢一條；奇幻線（d3）一條都沒綁：送給模型的只有自己那條線的
+  const ls = makeLS(), log = [];
+  const ds = three(); ds[2] = dream(3, { world: W3('fantasy', '公會委託'), upd: 1000, msgs: [{ id: 'f1', r: 'u', t: '奇幻線的第一句', at: 1 }] });
+  seed(ls, ds);
+  const books = [{ enabled: true, entries: [wbE('校園線的社團教室', { dream: 'd1', content: '社團教室在舊大樓三樓，窗戶關不緊' }), wbE('校園夢的宿舍門禁', { dreamKind: 'campus', content: '宿舍晚上十二點鎖門' }),
+    wbE('奇幻線沒綁的主線設定', { content: '主線的城市叫新霓市' }), wbE('黏著的設定', { dream: 'd1', constant: false, keys: '圖書館', sticky: 2, content: '圖書館的鑰匙在 TA 那裡' })] }];
+  const T = boot({ chars: cast2, gate: gate2, provider: real, ls, wb: wbRoute(books, log) });
+  await flush();
+  T.click('open', { 'data-id': 'd1' });
+  await flush();
+  ok(log.length === 1 && log[0].peek === true && log[0].dreamId === 'd1' && log[0].kind === 'campus', '打開校園線：先數一下綁了幾條（peek，不判斷觸發）', log[0]);
+  T.click('reply'); await flush();
+  const q1 = log[log.length - 1];
+  ok(!q1.peek && q1.dreamId === 'd1' && q1.characterId === 'c1' && q1.messages.length === 1 && q1.messages[0].t === '校園線的第一句', '回覆前問世界書：帶這條線的 id、種類、對話', q1);
+  const sys1 = T.waits[0].body.system;
+  ok(sys1.startsWith('【分級】\n') && sys1.indexOf('社團教室在舊大樓三樓') > 0 && sys1.indexOf('宿舍晚上十二點鎖門') > 0, '校園線送出去的：【分級】第一段、帶綁了這條線和校園的詞條', sys1.slice(0, 60));
+  ok(sys1.indexOf('新霓市') < 0 && sys1.indexOf('圖書館的鑰匙') < 0, '沒綁的詞條不帶；沒觸發的不帶');
+  ok(sys1.indexOf('【這場夢的世界】') < sys1.indexOf('【世界書：這條世界線的背景設定'), '世界書接在世界設定後面');
+  T.waits[0].res({ text: '校園線 TA 的回覆' }); await flush(); await new Promise((r) => setTimeout(r, 20));
+  ok(/世界書・這條線/.test(T.view.innerHTML) && /綁了 3 條/.test(T.view.innerHTML) && /上一句帶了 2 條/.test(T.view.innerHTML) && /作者設定/.test(T.view.innerHTML), '夢的開頭照實寫：綁了幾條、上一句帶了幾條、標作者設定');
+  // 觸發「圖書館」：黏著的設定這輪帶、下一輪還在（持續輪數照 next）；換一個回覆用同一輪的 state
+  await sendIn(T, 'd1', '我們去圖書館吧');
+  const q2 = log[log.length - 1];
+  ok(JSON.stringify(q2.state) === '{}' && T.waits[1].body.system.indexOf('圖書館的鑰匙在 TA 那裡') > 0, '說到「圖書館」：這輪帶上', q2.state);
+  T.waits[1].res({ text: '好' }); await flush(); await new Promise((r) => setTimeout(r, 20));
+  T.click('regen'); await flush();
+  const q3 = log[log.length - 1];
+  ok(JSON.stringify(q3.state) === JSON.stringify(q2.state) && q3.messages.length === q2.messages.length, '換一個回覆：同一輪，用同一份持續／冷卻狀態', q3.state);
+  T.waits[2].res({ text: '好呀' }); await flush(); await new Promise((r) => setTimeout(r, 20));
+  await sendIn(T, 'd1', '然後呢');
+  const q4 = log[log.length - 1];
+  ok(q4.state['黏著的設定'] && q4.state['黏著的設定'].left === 1 && T.waits[3].body.system.indexOf('圖書館的鑰匙在 TA 那裡') > 0, '下一輪：持續輪數接著算（沒提到也還在）', q4.state);
+  T.waits[3].res({ text: '嗯' }); await flush(); await new Promise((r) => setTimeout(r, 20));
+  // 換到奇幻線：一條都不帶
+  T.click('back');
+  await sendIn(T, 'd3', '奇幻線新的一句');
+  const fq = T.waits[4].body.system;
+  ok(fq.startsWith('【分級】') && fq.indexOf('【世界書') < 0 && !/社團教室|宿舍|新霓市|圖書館的鑰匙/.test(fq + T.waits[4].body.prompt), '奇幻線送出去的：沒有校園線的世界書、也沒有沒綁的主線設定');
+  ok(!/世界書・這條線/.test(T.view.innerHTML), '奇幻線沒有綁：夢的開頭不放世界書那張卡');
+  T.waits[4].res({ text: '出發' }); await flush();
+  ok(JSON.stringify(JSON.parse(ls.getItem('warmth.dream.v1')).mem) === '{}' && T.D.note('c1') === '', '主線聊天的提示沒有世界書（記憶沒動）');
+  ok(!/社團教室|宿舍晚上/.test(ls.getItem('warmth.dream.v1')), '世界書的內容沒有寫進夢的存檔');
+}
+{
+  // 預算：9 千字設定＋經歷＋關係＋很長的人格調配＋世界書，【分級】照樣第一段、整段；世界書比人格調配先讓出空間，畫面照實寫
+  const ls = makeLS(), log = [];
+  seed(ls, [dream(1, { world: { tpl: 'campus', name: '長長的夢', desc: '設'.repeat(2000), me: '我', ta: 'T', open: '開'.repeat(300), style: 'warm' }, persona: { ver: 'chat', mix: 'big' },
+    saga: { text: '經'.repeat(600), upto: 1, at: 1, by: 'ai' }, rel: { text: '關'.repeat(120), upto: 1, at: 1, by: 'user' }, msgs: [{ id: 'u1', r: 'u', t: '你好', at: 1 }] })]);
+  const books = [{ enabled: true, budget: 8192, entries: [wbE('長設定', { dream: 'd1', content: '書'.repeat(600), limit: 8192 }), wbE('第二條', { dream: 'd1', content: '冊'.repeat(600), limit: 8192 })] }];
+  const full = { id: 'c1', name: '沈硯', data: { age: '28' } };
+  ['gender', 'occupation', 'tagline', 'personality', 'tags', 'persona', 'speech', 'likes', 'dislikes', 'relation', 'meetStory', 'background', 'story', 'about', 'secrets', 'neverDo'].forEach((k) => { full.data[k] = longText(400); });
+  const T = boot({ chars: [full], gate, provider: real, ls, wb: wbRoute(books, log), top: fakeTop([{ id: 'big', name: '超長調配', recipe: { say: '很長', big: 3000 } }], 'big') });
+  await flush();
+  T.click('open', { 'data-id': 'd1' });
+  T.click('reply'); await flush();
+  const sys = T.waits[0].body.system;
+  ok(sys.startsWith('【分級】\n') && sys.indexOf('界線不變：只有成年人之間才寫戀愛或親密內容') > 0 && sys.indexOf('使用者如果要的內容超出上面的分級') > 0 && sys.length <= 7900, '擠在預算上限：【分級】第一段、整段、≤7900', sys.length);
+  ok(sys.indexOf('冊'.repeat(600)) < 0 && sys.indexOf('書'.repeat(600)) < 0, '世界書最先讓出空間：只放得下開頭一小段', sys.length);
+  ok(sys.indexOf('【這條世界線的你：人格調配「超長調配」】') > 0 && sys.indexOf('調'.repeat(1000)) > 0 && sys.indexOf('經'.repeat(600)) > 0 && sys.indexOf('關'.repeat(120)) > 0, '人格調配、經歷、關係都比世界書先放進去');
+  T.waits[0].res({ text: '回覆' }); await flush(); await new Promise((r) => setTimeout(r, 20));
+  ok(/部分設定因長度未送出/.test(T.view.innerHTML) && /世界書/.test(T.view.innerHTML.slice(T.view.innerHTML.indexOf('部分設定因長度未送出'))), '畫面照實寫「部分設定因長度未送出」（含世界書）');
+  // 比較短的設定：人格調配整段放得下，世界書放得下的那條也送出
+  const ls2 = makeLS();
+  seed(ls2, [dream(1, { world: W3('campus', '短的夢'), persona: { ver: 'chat', mix: 's2' }, msgs: [{ id: 'u1', r: 'u', t: '你好', at: 1 }] })]);
+  const T2 = boot({ chars: [{ id: 'c1', name: '沈硯', data: { age: '28' } }], gate, provider: real, ls: ls2, wb: wbRoute(books, []), top: fakeTop(twoSlots, 's1') });
+  await flush();
+  T2.click('open', { 'data-id': 'd1' }); T2.click('reply'); await flush();
+  const s2 = T2.waits[0].body.system;
+  ok(s2.indexOf('書'.repeat(600)) > 0 && s2.indexOf('冊'.repeat(600)) > 0 && s2.indexOf('說話很輕') > 0, '放得下時：世界書兩條、人格調配都送出');
+}
+{
+  // 世界書讀不到：這句照樣回、不帶世界書，照實說
+  const ls = makeLS();
+  seed(ls, [dream(1, { msgs: [{ id: 'u1', r: 'u', t: '你好', at: 1 }] })]);
+  const T = boot({ chars: [{ id: 'c1', name: '沈硯', data: { age: '28' } }], gate, provider: real, ls, wb: (q) => { if (q.peek) return { bound: 1, titles: ['壞掉的'] }; throw new Error('正則運算逾時，請簡化規則'); } });
+  await flush();
+  T.click('open', { 'data-id': 'd1' }); await flush();
+  T.click('reply'); await flush();
+  ok(T.waits.length === 1 && T.waits[0].body.system.indexOf('【世界書') < 0, '世界書讀不到：照樣送出回覆，不帶世界書');
+  ok(/這句沒有帶世界書：正則運算逾時/.test(T.toast.textContent), '照實提示這句沒帶世界書', T.toast.textContent);
+  T.waits[0].res({ text: '回覆' }); await flush(); await new Promise((r) => setTimeout(r, 20));
+  ok(/讀不到世界書：正則運算逾時/.test(T.view.innerHTML), '夢的開頭也寫著讀不到');
+  T.click('wb');
+  ok(/世界書・「/.test(T.sheet.innerHTML) && /主線聊天、群聊和沈硯的別條世界線都不會帶/.test(T.sheet.innerHTML) && /data-s="wbgo"/.test(T.sheet.innerHTML), '世界書抽屜：照實說只在這條線、可以打開世界書');
+}
+{
+  // 示範模式：不問世界書（回覆是內建句，不送給模型）
+  const ls = makeLS(), log = [];
+  seed(ls, [dream(1, { msgs: [{ id: 'u1', r: 'u', t: '你好', at: 1 }] })]);
+  const T = boot({ chars: [{ id: 'c1', name: '沈硯', data: { age: '28' } }], gate, provider: { providers: [], defaultId: '' }, ls, wb: wbRoute([{ enabled: true, entries: [wbE('x', { dream: 'd1' })] }], log) });
+  await flush();
+  T.click('open', { 'data-id': 'd1' }); T.click('reply'); await flush(); await new Promise((r) => setTimeout(r, 30));
+  ok(T.waits.length === 0 && log.every((q) => q.peek), '示範模式：只數綁了幾條，不判斷觸發、不送模型', log.map((q) => !!q.peek));
+}
+// 世界書的抽屜：沒有綁的時候照實教怎麼綁（選單也找得到）
+{
+  const ls = makeLS();
+  seed(ls, [dream(1, { world: W3('campus', '校園'), msgs: [{ id: 'u1', r: 'u', t: '你好', at: 1 }] })]);
+  const T = boot({ chars: [{ id: 'c1', name: '沈硯', data: { age: '28' } }], gate, provider: real, ls });
+  await flush();
+  T.click('open', { 'data-id': 'd1' }); await flush();
+  T.click('menu');
+  ok(/世界書（這條線）/.test(T.sheet.innerHTML), '夢的選單有「世界書（這條線）」');
+  T.sheetClick('wb');
+  ok(/還沒有。到世界書打開一個詞條 ›「進階設定」›「只用在夢境的世界線」，選這一條或「校園」/.test(T.sheet.innerHTML), '沒有綁：照實教怎麼綁', T.sheet.innerHTML.slice(0, 400));
 }
 
 console.log('dream-store：' + pass + ' 項通過');
