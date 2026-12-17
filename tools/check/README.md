@@ -101,6 +101,33 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
 
+## V1.5.16 啟動檔與角色資料卡
+
+**更新清單**　修改網站版本或清單中任何檔案時，先確認 `index.html` 的 `yw-build` 與 `sw.js` 的 `VERSION` 一致。完成程式修改後，在倉庫根目錄執行以下指令並檢閱差異。
+
+```sh
+node tools/check/offline-carry.mjs --write
+git diff -- sw.js
+node tools/check/offline-carry.mjs
+node tools/check/offline-carry.test.mjs
+node tools/check/offline-install.test.mjs
+```
+
+`--write` 只更新 `sw.js` 裡的公開檔案清單與啟動檔清單版本。一般檢查不寫入。若啟動檔清單版本落後，瀏覽器會停用這批檔案的沿用，繼續一般線上預載。安裝測試會驗證這條回退路徑並提醒維護者。獨立的清單檢查仍會指出過期。三份角色資料卡程式也受啟動檔清單版本限制。
+
+**實際升級測試**　使用 Node 22 以上和 Playwright Chromium。可指定 `OFFLINE_BASE` 為前一版的絕對路徑，讓本機伺服器切換兩個真實版本。下列指令從各自獨立的瀏覽器設定檔開始。設 `OFFLINE_OUT` 可匯出 JSON。
+
+```sh
+OFFLINE_STARTUP=1 OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_STARTUP=visited OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_STARTUP=stale OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+```
+
+- `1` 驗證舊版已有的一般預載檔和舊版可能未下載的角色資料卡程式。對照組需使用支援本次清單中一般預載檔的版本，例如 V1.5.15。
+- `visited` 在舊版仍連線時先開啟聊天室，等待角色資料卡三個模組掛載。升級不得重新下載相同的三份程式。
+- `stale` 讓舊版的 `os/fx.css` 和 `os/mcp-chat.js` 內容不同，後者補抓時回傳 503。驗證離線時跳過兩份檔案，重連後內容全部相符。
+- 可與 `OFFLINE_CHAT=topics`、`OFFLINE_AUDIO=1`、`OFFLINE_DEVICE=bottle`、`OFFLINE_WORKSPACE=1` 等選項併用。曾開啟題庫時，`yw-hans.js` 仍由題庫的必要更新流程核對，選用檔案不得覆寫。
+
 ## V1.5.15 配樂開關與離線更新
 
 在倉庫根目錄使用 Node 22 或更新版本。前兩項只讀本機檔案，後兩項使用隔離的 Chromium 設定檔和本機測試伺服器。

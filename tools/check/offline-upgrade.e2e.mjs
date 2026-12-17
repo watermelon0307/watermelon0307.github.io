@@ -14,6 +14,8 @@ const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
 const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
 const chatApps=['1','topics'].includes(process.env.OFFLINE_CHAT)?await import('./offline-chat.mjs'):null;
+const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):null;
+const startupFiles=startup?.setup(current);
 let release=old,offline=false,drop='',loaded=0;
 const versions=new Map();
 let chatRequests=null;
@@ -28,9 +30,15 @@ async function serve(req,res,path,type){
     res.writeHead(200,{'content-type':'text/html','cache-control':'no-store'}).end('<!doctype html><title>本機更新測試</title>');
     return true;
   }
+  if (release===build && chatRequests && path===startup?.unavailable) {
+    chatRequests.push({name:path,status:503,bytes:0});
+    res.writeHead(503).end('offline profile script');
+    return true;
+  }
   if (path===drop) {res.writeHead(503).end('unavailable');return true;}
   const source=release===old?previous:root;
   let body=await readFile(resolve(source,path));
+  if (startup && release===old) body=startup.oldVersion(path,body);
   if (path==='sw.js' && release===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
   if (path==='index.html' && release===old) body=Buffer.from(body.toString().replace(/(<meta name="yw-build" content=")[^"]+/, '$1'+old));
   // Even a CI run with a single checkout needs two distinguishable bundles.
@@ -262,6 +270,10 @@ async function checkChat(expected) {
       pass('更新後立即斷網，對話浮窗和擴充工具模組、樣式均可用');
     }
     const chat=await openOfflineChat();
+    if(startup && expected===build){
+      report.startup=await startup.verify(chat,startupFiles,auditCache);
+      pass('離線開啟角色資料卡程式，逐檔核對啟動資源，未沿用已變更的檔案');
+    }
     if(chatApps){
       const loadedApps=await chatApps.inspect(chat,expected===old);
       if(expected===old)report.chatPrevious=loadedApps;
@@ -333,7 +345,7 @@ async function warmCache(name,files,request=true){
 // this build's own caches and compare public static bodies with the checkout.
 // Keep navigation parameters and user data out of the report.
 async function auditCache(paths){
-  const files=paths.filter(p=>/^\/[a-zA-Z0-9_.\/-]+\.(?:m?js|html|css|woff2?|png|webp|svg)$/.test(p) &&
+  const files=paths.filter(p=>p==='/os/tutorial.json' || /^\/[a-zA-Z0-9_.\/-]+\.(?:m?js|html|css|woff2?|png|webp|svg)$/.test(p) &&
     !p.includes('..') && !p.includes('//') && p!=='/sw.js');
   const hashes=await page.evaluate(async({build,files})=>{
     const names=(await caches.keys()).filter(k=>k==='yw-shell-'+build||k==='yw-pages-'+build);
@@ -366,7 +378,8 @@ async function checkPreloadAfterReconnection(){
   // Observe the initial load's own recovery. Only the browser emits
   // online here. The harness does not request a reload or preload.
   await page.waitForFunction(()=>navigator.onLine && window.warmEvents.length>0,null,{timeout:35000});
-  await warmCache(build,extensions,false);
+  await warmCache(build,[...extensions,...(startupFiles?.paths||[])],false);
+  if(startup)report.startupReconnected=await startup.reconnected(startupFiles,auditCache);
   report.warmEvents=await page.evaluate(()=>window.warmEvents);
   assert.deepEqual(report.warmEvents,[{online:true}]);
   const after=await select();
@@ -500,7 +513,8 @@ try {
     });
     await __yuwenLocal.flush();
   },message);
-  await warmCache(old,chatApps?[...complete,...chatApps.ensure]:complete);
+  await warmCache(old,[...complete,...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
+  if(startup)report.startupBefore=await startup.prepare(page,openOfflineChat,old,startupFiles);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (audio) report.audioBefore=await audio.prepare(page,old);
   if (deviceApps) report.deviceBefore=await deviceApps.prepare(page,old);
@@ -656,7 +670,7 @@ try {
     await page.goto(base+'/check.html');
   }
   drop='';
-  if(chatApps||audio)chatRequests=[];
+  if(chatApps||audio||startup)chatRequests=[];
   // Exercise missed updatefound deterministically, independent of machine load.
   const race=process.env.OFFLINE_RACE;
   if(race) {
@@ -679,6 +693,7 @@ try {
   log('upgrade');
   assert.equal(active,'activated');
   if(audio)audio.checkDownloads(chatRequests);
+  if(startup)report.startupRequests=startup.requests(chatRequests,startupFiles,report.startupBefore);
   if(chatApps)report.chatRequests=await chatApps.checkRequests(chatRequests,previous);
   chatRequests=null;
   assert.deepEqual(report.upgraded.cache.missing,[]);
