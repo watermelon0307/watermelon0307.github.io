@@ -2939,6 +2939,8 @@
         var floor = list.length ? Number(list[0].ts) : NaN, head = [];
         live.forEach(function (m) {
           if ((m.sid && ids.has(m.sid)) || (m.operationId && restored.has(m.id))) return;
+          // 那一則已經確認送達（伺服器那份回來了）：它的「未確認送達」提示不用再留。
+          if (m.from === 'sys' && m.failed && m.failFor != null && list.some(function (x) { return x.id === m.failFor && x.srv; })) return;
           if (!prior.has(m.id) || unsaved(m)) {
             // 重讀期間往上翻、跳到引用補進來的更早一頁：比這次讀到的每一則都早，留在最上面，不能接在最新訊息後面。
             if (m.srv && m.sid && !m.failed && Number.isFinite(m.ts) && m.ts <= floor) head.push(m);
@@ -3230,7 +3232,7 @@
         if (msg.meta && msg.meta.rejected && inst.__blkRecheck) inst.__blkRecheck(who);
       }).catch(function (e) {
         if (owner !== W.draftOwner()) return;
-        inst.push(who, [{ from: 'sys', text: '未確認送達，請先核對對話。' + (e && e.message ? e.message : '連線失敗') + '（長按訊息可用原編號重送）', failed: true }]);
+        inst.push(who, [{ from: 'sys', text: '未確認送達，請先核對對話。' + (e && e.message ? e.message : '連線失敗') + '（長按訊息可用原編號重送）', failed: true, failFor: local ? local.id : undefined }]);
         if (local) patchMsg(who, function (m) { return m.id === local.id; }, { failed: true, failBody: body, failOwner:owner });
       });
     };
@@ -3245,7 +3247,7 @@
         W.confirmMessage(m.failBody.operationId, m.failOwner);
         refreshAff(who,msg.id);
         seen(msg.id);
-        patchMsg(who, function (x) { return x.id === localId; }, { sid: msg.id, srv: true, failed: false, failBody: null });
+        delivered(who, localId, { sid: msg.id, srv: true });
       });
     };
     // 表情包：畫面照樣顯示圖片，同時把「傳了什麼表情」告訴後端，TA 會用自己的方式回應
@@ -3307,6 +3309,13 @@
       A.openCharSheet(ch.id);
     };
 
+    // 送出失敗之後確認送達了（重送成功，或事件證實其實已經送到）：那一則的「未確認送達」提示一起拿掉。
+    function delivered(key, localId, fields) {
+      var th = Object.assign({}, inst.state.threads);
+      th[key] = (th[key] || []).filter(function (x) { return !(x.from === 'sys' && x.failed && x.failFor === localId); })
+        .map(function (x) { return x.id === localId ? Object.assign({}, x, fields, { failed: false, failBody: null }) : x; });
+      inst.setState({ threads: th });
+    }
     function patchMsg(key, test, fields, backgroundStream) {
       var th = Object.assign({}, inst.state.threads), list = th[key] || [];
       var changed = false;
@@ -3351,7 +3360,8 @@
             if (kind === 'sticker') { patch.stkId = dup.stkId || dup.sid; if (patch.stkId) localMapPut('stk', m.id, patch.stkId); }
             if (mm.type === 'rp' || mm.type === 'tf') { if (dup.skin) localMapPut('skin', m.id, { skin: dup.skin, mimg: dup.mimg || '' }); patch.st = mm.st === 'got' || mm.st === 'back' ? mm.st : dup.st; }
             if (kind === 'image') patch.picSrv = mm.pic;
-            patchMsg(key, function (y) { return y.id === dup.id; }, patch);
+            if (dup.failed) delivered(key, dup.id, patch);
+            else patchMsg(key, function (y) { return y.id === dup.id; }, patch);
             return;
           }
         }
