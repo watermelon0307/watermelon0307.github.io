@@ -45,7 +45,9 @@ jobs:
   check:
     name: 每一頁打開一次
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # 2026-12-17：整份跑完已經超過 45 分鐘（44 分鐘時還在倒數第四步，後面還有約 16 分鐘的全頁截圖），
+    # 每次都被自動取消、拿不到結果。先放寬；要縮短得把這個工作拆成幾個平行跑。
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
