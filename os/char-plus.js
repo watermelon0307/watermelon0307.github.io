@@ -30,6 +30,18 @@
       return l.length ? l.map(function (a) { return '「' + a.nick + '」'; }).join('、') + (l.some(function (a) { return a.caught; }) ? '（有被你認出來的）' : '') : '分身帳號：在朋友圈、論壇用另一個名字說話';
     }
 
+    // 進入夢境的副標：TA 有幾條世界線、上次在哪一條（外殼的 YWDream.lines，只讀；資料卡開著時才讀，3 秒內同一位不重讀）
+    var dreamMemo = { k: '', t: 0, v: '' };
+    function dreamSub(ch) {
+      var def = '和 TA 進入平行世界，一句一句演一場夢';
+      if (!ch || !inst.state.prof) return def;
+      if (dreamMemo.k === ch.id && Date.now() - dreamMemo.t < 3000) return dreamMemo.v;
+      var v = def;
+      try { var Y = window.top.YWDream, L = Y && typeof Y.lines === 'function' ? Y.lines(ch.id) : null; if (L && L.count) v = L.count + ' 條世界線' + (L.cur ? '・上次在「' + L.cur.name + '」' : '') + '・點一下換線或開新的'; } catch (e) { v = def; }
+      dreamMemo = { k: ch.id, t: Date.now(), v: v };
+      return v;
+    }
+
     // 形象：這位角色現在用哪個（綁定在 localStorage「warmth.avatar.bind」，os/avatar-store.js 寫）
     function avatarSub(ch) {
       var b = null; try { b = ch ? (JSON.parse(localStorage.getItem('warmth.avatar.bind') || '{}') || {})[ch.id] : null; } catch (e) { b = null; }
@@ -92,7 +104,7 @@
           personaSub: (function () { try { var P = (window.top && window.top.YWPersona) || window.YWPersona, a = ch && P && P.store.active(ch.id); return a ? '使用中：「' + a.name + '」' : '混合傲嬌、腹黑、貓系…不用重新創角色'; } catch (er) { return '混合性格包，存好幾個人格版本'; } })(),
           // 進入夢境（os/Dream.html）：帶這位角色過去開一場 IF 線／AU（os/dream.js 讀 sessionStorage「warmth.dream.char」）
           dream: function () { if (!ch) return; try { sessionStorage.setItem('warmth.dream.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Dream.html'); },
-          dreamSub: '和 TA 進入平行世界，一句一句演一場夢',
+          dreamSub: dreamSub(ch),
           chatSub: inst.__chatSub ? inst.__chatSub(who) : 'TA 用哪個模型、回覆風格、記得多少對話',
           charSet: function () { if (!ch) return; inst.setState({ prof: false }); openCharSet(ch.id); },
           charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '改名字、頭像、人設、說話方式' : '看設定、複製成自己的角色'

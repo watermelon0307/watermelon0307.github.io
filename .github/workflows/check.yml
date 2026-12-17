@@ -212,7 +212,7 @@ jobs:
         run: node tools/lifefile-test/lifefile.e2e.mjs
       - name: TA 的手機：不顯示範本、標示來源、重試、相冊、行事曆、動態、音樂收藏
         run: node tools/char-test/ta-phone.e2e.mjs
-      - name: 夢境：超過上限不刪、匯出與封存、分級先組裝、「■ 停」真的中止、回到夢裡留著小記（手機與 iPad）
+      - name: 夢境：超過上限不刪、匯出與封存、分級先組裝、「■ 停」真的中止、回到夢裡留著小記、世界線清單與切換、「現代」模板、生命檔案的其他世界線（手機與 iPad）
         run: node tools/check/dream.e2e.mjs
       - name: 夢境和小劇場用 TA 綁定的模型：落在綁定的服務、計價照聊天、沒用上照實寫、角色刪了照常（手機與 iPad）
         run: node tools/check/design-char.e2e.mjs
