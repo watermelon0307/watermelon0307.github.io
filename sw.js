@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v1510-tacal1";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v1511-space1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -32,7 +32,7 @@ const ALBUM_BUNDLE = [
 ];
 const WORLD_BUNDLE = ["os/WorldBook.html", "os/vecmem.js", "os/world-engine.js", "os/world-studio.js", "os/context-menu.js", "os/world-studio.css"];
 const SETTINGS_BUNDLE = [
-  "os/Settings.dc.html", "os/preferences.js", "os/settings-hub.js", "os/tasks.js", "os/fluid.js",
+  "os/Settings.dc.html", "os/preferences.js", "os/todo-core.js", "os/settings-hub.js", "os/tasks.js", "os/fluid.js",
   "os/fluid-panel.js", "os/fluid-panel.css", "os/recovery.js", "os/recovery.css",
   "os/skin/Settings.css", "os/sing-settings.js"
 ];
@@ -51,13 +51,28 @@ const CONNECT_BUNDLE = [
 const IDENTITY_BUNDLE = ["os/Identity.html", "os/identity.css?v=20261207b", "os/identity.js?v=20261208a"];
 const LIFE_BUNDLE = ["os/LifeFile.html", "os/lifefile.css?v=20261217b", "os/lifefile.js?v=20261217b", "os/skin/LifeFile.css"];
 const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js", "os/skin/TaPhone.css"];
-const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261217b", "os/dream.js?v=20261217c", "os/skin/Dream.css"];
+const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261217c", "os/dream.js?v=20261217d", "os/skin/Dream.css"];
 const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/clock3d.js", "os/slash.js", "os/skin/Clock.css"];
 const APP_REOPEN = [
   NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
   LIFE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js"]
 ];
+// 聊天擴充由 adapters.js 動態載入。換版若只保留 Main，斷網時會少了封檔、
+// 回覆版本等功能。第一個檔案是各組的入口，舊版已存過才保留這組。
+// 題庫另算，避免只打開聊天室就下載整份資料。
+const CHAT_REOPEN = [
+  ["os/chat-tidy.js", "os/chat-tidy.css"],
+  ["os/chat-more.js", "os/chat-more.css"],
+  ["os/chat-forms.js", "os/chat-forms.css"],
+  ["os/chat-real.js", "os/mood-store.js", "os/state-engine.js"],
+  ["os/chat-call.js", "os/chat-call.css"],
+  ["os/chat-voice.js", "os/chat-voice.css", "os/voice-skin.js", "os/voice-skin.css"],
+  ["os/chat-whisper.js"],
+  ["os/chat-topics.js"],
+  ["os/topics-data.js", "os/chat-topics.js", "yw-hans.js"]
+];
 const SHELL_LIST = [
+  "os/topics-data.js",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html", "manifest.webmanifest",
   ...NOTES_BUNDLE, ...ALBUM_BUNDLE,
   "os/chat-err.js", "os/home-chat.js", "yw-chat-sync.js", "yw-gift.js", "yw-call-avatar.js", "os/char-alts.js", "os/char-gone.js",
@@ -120,6 +135,7 @@ const IN_SHELL = new Set(SHELL_LIST);
 // 莊園的佈景、樓層與 3D 引擎在實際使用時才下載，保留離線快取資格（包括 .bin）。
 const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
+  if (path === "os/topics-data.js") return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
       TA_PHONE_BUNDLE.includes(path) || CLOCK_BUNDLE.includes(path) || DREAM_BUNDLE.includes(path)) return false;
   if (path.startsWith("theme-studio/")) return path === "theme-studio/bootstrap.mjs";
@@ -260,6 +276,21 @@ async function installShell() {
       for (const path of bundle) selected.add(new URL(path, SCOPE).href);
     }
   }
+  // 僅核對這一版明列的公開檔案。一般頁面快取可能留有先前按需
+  // 下載的題庫。不可列舉或搬移私人、帶憑證或已失效的頁面。
+  async function previousFile(url) {
+    const checked = file => file?.type === "basic" && file.url === url && sharedFile(url, file);
+    return checked(await prior.match(url, {ignoreVary:true})) ||
+      checked(await priorPages?.match(url, {ignoreVary:true})) || null;
+  }
+  const entries = new Map(await Promise.all(CHAT_REOPEN.map(async ([path]) => {
+    const url = new URL(path, SCOPE).href;
+    return [url, await previousFile(url)];
+  })));
+  for (const bundle of CHAT_REOPEN) {
+    if (!entries.get(new URL(bundle[0], SCOPE).href)) continue;
+    for (const path of bundle) selected.add(new URL(path, SCOPE).href);
+  }
   // 最後才寫入經過驗證的入口。程序突然中止時，下一次安裝仍可
   // 辨認完整的舊版，不會把下載到一半的這一版當作換版來源。
   const required = [...selected].filter(url => url !== ROOT_DOC);
@@ -270,16 +301,18 @@ async function installShell() {
   let index = 0, saveCore = false;
   async function download(url) {
     const resume=url===CORE_APP && retry;
-    const previousFile=resume?.file || await prior.match(url,{ignoreVary:true}) || await priorPages?.match(url,{ignoreVary:true});
-    const hit=sharedFile(url,previousFile);
-    const res = await fetch(url, {headers:hit ? cond(hit) : {}, cache:"no-cache", credentials:"same-origin", signal:controller.signal});
-    if (res.status===304 && !mayStore(res)) throw Error("Non-public revalidation");
-    if (resume && res.status===304 && (res.redirected ||
-        res.headers.has("ETag") && res.headers.get("ETag")!==hit.headers.get("ETag"))) {
-      await clearRetry();
-      throw Error("Unexpected offline validator");
+    const hit=resume?.file || (entries.has(url) ? entries.get(url) : await previousFile(url));
+    const headers = hit ? cond(hit) : {};
+    const res = await fetch(url, {headers, cache:"no-cache", credentials:"same-origin", signal:controller.signal});
+    if (res.status===304) {
+      if (!mayStore(res)) throw Error("Non-public revalidation");
+      // 伺服器回覆「未修改」時，只能沿用本次實際核對的公開檔案。
+      if (!revalidated(headers, res, !!resume)) {
+        if (resume) await clearRetry();
+        throw Error("Unexpected offline validator");
+      }
     }
-    const file = res.status === 304 && hit ? hit : res;
+    const file = res.status === 304 ? hit : res;
     if (file.status !== 200 || file.type !== "basic" || file.redirected || !mayStore(file)) throw Error("Offline update incomplete");
     if (!validBody(url,file)) throw Error("Unexpected offline resource type");
     if (url === ROOT_DOC && !(await file.clone().text()).includes('name="yw-build" content="' + VERSION + '"')) throw Error("Offline build mismatch");
@@ -408,8 +441,22 @@ const updating = () => Date.now() - newAt < 120000;
 const fresh = (res, ms) => { const d = Date.parse(res.headers.get("Date") || ""), age = Date.now() - d; return d > 0 && age > -120000 && age < ms; };
 function cond(hit) {
   const h = {}, et = hit.headers.get("ETag"), lm = hit.headers.get("Last-Modified");
-  if (et) h["If-None-Match"] = et; else if (lm) h["If-Modified-Since"] = lm;
+  // Only one actual entity tag can identify this copy. A wildcard or a
+  // list would allow a 304 for content we have never received.
+  if (et && /^(?:W\/)?"[!#-~\x80-\xff]*"$/.test(et)) h["If-None-Match"] = et;
+  else if (lm && Number.isFinite(Date.parse(lm))) h["If-Modified-Since"] = lm;
   return h;
+}
+function revalidated(sent, res, retry) {
+  if (res.redirected) return false;
+  const tag = sent["If-None-Match"];
+  if (tag) {
+    const returned = res.headers.get("ETag");
+    return returned === null || returned === tag ||
+      (!retry && returned.replace(/^W\//, "") === tag.replace(/^W\//, ""));
+  }
+  const date = sent["If-Modified-Since"], modified = res.headers.get("Last-Modified");
+  return !!date && (modified === null || Date.parse(date) === Date.parse(modified));
 }
 let shellC = null, pagesC = null;
 const shellCache = () => shellC || (shellC = caches.open(SHELL).catch((e) => { shellC = null; throw e; }));

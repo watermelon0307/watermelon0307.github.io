@@ -13,6 +13,17 @@ const ordinary='yw-pages-older';
 const notes='os/Notes.dc.html',world='os/WorldBook.html',album='os/Album.html',settings='os/Settings.dc.html';
 const connect='os/Connect.html', identity='os/Identity.html';
 const life='os/LifeFile.html',phone='os/TaPhone.html',clock='os/Clock.dc.html',dream='os/Dream.html';
+const chatFiles=[
+  ['os/chat-tidy.js','os/chat-tidy.css'],
+  ['os/chat-more.js','os/chat-more.css'],
+  ['os/chat-forms.js','os/chat-forms.css'],
+  ['os/chat-real.js','os/mood-store.js','os/state-engine.js'],
+  ['os/chat-call.js','os/chat-call.css'],
+  ['os/chat-voice.js','os/chat-voice.css','os/voice-skin.js','os/voice-skin.css'],
+  ['os/chat-whisper.js'],
+  ['os/chat-topics.js']
+];
+const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const retained={
   dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
   connect:[connect],identity:[identity],'connect-outage':[connect],'identity-outage':[identity],
@@ -22,10 +33,12 @@ const retained={
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
   'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[],
   'guest-outage':[], 'link-outage':[], 'agent-outage':[], 'ring-outage':[], 'taphone-outage':[],
-  'vault-outage':[], 'mcp-outage':[], 'ocr-outage':[]
+  'vault-outage':[], 'mcp-outage':[], 'ocr-outage':[],
+  'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
-  'dream-outage':'os/dream.js?v=20261217c','dream-shell-outage':'os/dream-store.js',
+  'tidy-outage':'os/chat-tidy.js','voice-outage':'os/chat-voice.css','topic-outage':'os/topics-data.js',
+  'dream-outage':'os/dream.js?v=20261217d','dream-shell-outage':'os/dream-store.js',
   'life-outage':'os/lifefile.js?v=20261217b','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
   'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js',
   'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outage':'os/identity.js?v=20261208a',
@@ -38,10 +51,11 @@ const outage={
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
 const successful=['life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
+  const url=scope+path;
   path=path.split('?')[0];
   const type=path.endsWith('.wasm')?'application/wasm':path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':'text/javascript';
   const res=new Response(content,{headers:{'content-type':type,etag:'"fixture"',...headers}});
-  return Object.defineProperty(res,'type',{value:'basic'});
+  return Object.defineProperties(res,{type:{value:'basic'},url:{value:url}});
 }
 function fixture(mode){
   const previous='yw-shell-older';
@@ -62,6 +76,7 @@ function fixture(mode){
   const intact=new Map();
   stores.set(unrelated,intact);
   let skips=0,claimed=0,conditional=0;
+  const validators=new Map();
   const network=[],listeners={};
   const caches={
     async keys(){
@@ -92,6 +107,7 @@ function fixture(mode){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(init?.headers?.['If-None-Match'])validators.set(path,init.headers['If-None-Match']);
     if(firstUse.includes(mode)){
       if(mode==='new-offline')throw new TypeError('offline');
       if(mode==='new-private')return resource(path,'account',{'Cache-Control':'private'});
@@ -101,6 +117,17 @@ function fixture(mode){
     if(path==='index.html')return resource(path,mode==='mismatch'?'old build':document);
     if(mode==='versioned-type'&&path.startsWith('os/proactive.js?'))return resource(path,'error page',{'content-type':'text/html'});
     if(outage[mode]===path)return new Response('busy',{status:503});
+    if(path==='os/chat-tidy.js'&&mode.startsWith('revalidate-')){
+      const headers={
+        'revalidate-mismatched':{etag:'"another"'},
+        'revalidate-private':{'Cache-Control':'private'},
+        'revalidate-vary':{vary:'Cookie'},
+        'revalidate-weak':{etag:'W/"fixture"'},
+        'revalidate-newer':{'last-modified':'Fri, 18 Dec 2026 10:00:00 GMT'}
+      }[mode];
+      const reply=new Response(null,{status:304,headers});
+      return mode==='revalidate-redirect'?Object.defineProperty(reply,'redirected',{value:true}):reply;
+    }
     if(path==='index.app.js'){
       if(mode==='outage')return new Response('unavailable',{status:503});
       if(mode==='private')return resource(path,'private',{'cache-control':'private, no-store'});
@@ -116,7 +143,7 @@ function fixture(mode){
     listeners[name]({data,waitUntil(job){jobs.push(job);}});
     await Promise.all(jobs);
   }
-  return {required,network,stores,dispatch,previous,verify(){
+  return {required,network,validators,stores,dispatch,previous,verify(){
     assert.equal(stores.get(unrelated),intact);
     if(firstUse.includes(mode)){
       assert.deepEqual([...(stores.get(current)?.keys()||[])],mode==='new'?[scope+'offline.html']:[]);
@@ -167,6 +194,12 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
       assert.ok(REOPEN.includes(scope+asset),asset);
       assert.ok(WARM_LIST.includes(scope+asset),asset);
     }
+    for(const path of new Set([...chatFiles.flat(),...topics])){
+      assert.ok(!REOPEN.includes(scope+path),'do not force '+path);
+      assert.ok(listed.has(scope+path),'missing asset '+path);
+      assert.ok(statSync(new URL('../../'+path,import.meta.url)).isFile(),path);
+      assert.equal(WARM_LIST.includes(scope+path),path!==topics[0],path);
+    }
     for(const rel of ALBUM_BUNDLE)assert.ok(!WARM_LIST.includes(scope+rel),'album stays on demand');
     for(const bundle of APP_REOPEN.filter(b=>[connect,identity].includes(b[0]))){
       for(const path of bundle)assert.ok(!WARM_LIST.includes(scope+path),'no background preload for '+path);
@@ -196,6 +229,81 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
   }else await assert.rejects(t.dispatch('install'));
   t.verify();
   console.log('✓',mode);
+}
+// Verify only previously usable groups are staged. The topic data is a
+// lazy asset stored in the ordinary pages cache on older installations.
+const keepChat=async(t,groups)=>{
+  const expected=new Set([...t.required.REOPEN,...groups.flat().map(p=>scope+p)]);
+  await t.dispatch('install');
+  const bucket=t.stores.get(current);
+  assert.deepEqual([...bucket.keys()].sort(),[...expected].sort());
+  assert.equal(t.network.length,expected.size,'one request per asset');
+  assert.equal(t.network.at(-1),'index.html');
+  await t.dispatch('activate');
+  assert.ok(!t.stores.has(t.previous)&&!t.stores.has(ordinary));
+};
+for(const [i,group] of [...chatFiles,topics].entries()){
+  const t=fixture('ok'), path=group[0];
+  t.stores.get(i%2 || group===topics?ordinary:t.previous).set(scope+path,resource(path,'old'));
+  await keepChat(t,[group]);
+  assert.equal(t.validators.get(path),'"fixture"');
+  assert.equal(t.network.includes(topics[0]),group===topics);
+  console.log('✓ retain chat group',path);
+}
+{
+  const t=fixture('ok');
+  for(const [path] of chatFiles)t.stores.get(t.previous).set(scope+path,resource(path,'old'));
+  t.stores.get(ordinary).set(scope+topics[0],resource(topics[0],'data'));
+  await keepChat(t,[...chatFiles,topics]);
+  assert.equal(t.network.filter(p=>p===topics[1]).length,1);
+  console.log('✓ shared topic script and data use one copy');
+}
+const path='os/chat-tidy.js';
+for(const [kind,make] of [
+  ['style only',()=>resource('os/chat-tidy.css','style')],
+  ['private',()=>resource(path,'abc',{'Cache-Control':'private'})],
+  ['no-store',()=>resource(path,'abc',{'Cache-Control':'no-store'})],
+  ['cookie',()=>resource(path,'abc',{'Vary':'Cookie'})],
+  ['auth',()=>resource(path,'abc',{'Vary':'Authorization'})],
+  ['HTML',()=>resource(path,'error',{'Content-Type':'text/html'})],
+  ['query',()=>resource(path+'?v=old','other')],
+  ['other URL',()=>resource('os/other.js','other')],
+  ['other type',()=>new Response('abc',{headers:{'content-type':'text/javascript'}})],
+  ['redirect',()=>Object.defineProperty(resource(path,'abc'),'redirected',{value:true})]
+]){
+  const t=fixture('ok');
+  t.stores.get(t.previous).set(scope+(kind==='style only'?'os/chat-tidy.css':path),make());
+  await keepChat(t,[]);
+  assert.ok(!t.validators.has(path));
+  console.log('✓ ignore cached chat entry',kind);
+}
+{
+  const t=fixture('ok');
+  t.stores.get(t.previous).set(scope+path,resource('os/other.js','other',{etag:'"other"'}));
+  t.stores.get(ordinary).set(scope+path,resource(path,'valid'));
+  await keepChat(t,[chatFiles[0]]);
+  assert.equal(t.validators.get(path),'"fixture"','use only a validator for this exact URL');
+  console.log('✓ valid ordinary copy behind an unrelated shell entry');
+}
+for(const kind of ['mismatched','private','vary','redirect','unconditional','weak','modified','newer','wildcard','list','bad-date']){
+  const t=fixture('revalidate-'+kind);
+  const file=resource(path,'old');
+  if(['unconditional','modified','newer','bad-date'].includes(kind))file.headers.delete('etag');
+  if(['modified','newer'].includes(kind))file.headers.set('last-modified','Thu, 17 Dec 2026 10:00:00 GMT');
+  if(kind==='bad-date')file.headers.set('last-modified','not a timestamp');
+  if(kind==='wildcard')file.headers.set('etag','*');
+  if(kind==='list')file.headers.set('etag','"a", "b"');
+  t.stores.get(t.previous).set(scope+path,file);
+  if(kind==='weak'||kind==='modified'){
+    await keepChat(t,[chatFiles[0]]);
+    assert.equal(t.stores.get(current).get(scope+path),file);
+  }else {
+    await assert.rejects(t.dispatch('install'),/validator|revalidation/);
+    assert.ok(!t.stores.has(current));
+    assert.equal(t.stores.get(t.previous).get(scope+path),file);
+  }
+  assert.ok(t.network.includes(path));
+  console.log('✓ chat revalidation',kind);
 }
 for(const mode of ['disconnected','low','save-data']){
   const t=fixture(mode);

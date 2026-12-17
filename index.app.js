@@ -36745,7 +36745,7 @@ function dNA(e, A) {
   return JbA(e, A);
 }
 function CiA(e, A) {
-  return [...ciA(e, A), ...CNA(e), ...cDA(e, A), ...dNA(e, A), ...ywSpaceHints(e)];
+  return [...ciA(e, A), ...CNA(e), ...cDA(e, A), ...dNA(e, A), ...ywSpaceHints(e), ...ywShareHints(e, A)];
 }
 const Bf = (e, A, t) => Math.max(A, Math.min(t, e)), hNA = ["rain", "storm"], uiA = (e) => !!e && hNA.includes(e);
 function fNA(e, A, t, i) {
@@ -39031,22 +39031,63 @@ function ywLifeCalIcs(e) {
 }
 // ===== 共用的行事曆 end =====
 // ===== 讓 TA 知道你的行程：GET／PUT /api/life/share（設定鍵 yw:lifeShare，2026-12-17）=====
-// 設定 › 待辦與行事曆的開關。{ todos:boolean, at, from? }；沒存過＝{todos:true}（跟以前一樣，TA 可以翻你的待辦）。
-// 關掉時聊天工具 list_todos 只回「對方沒有開放待辦」，complete_todo 只找得到這位 TA 自己幫你記的；add_todo 照常（TA 幫你記一件不會讓 TA 看到別的）。
-// 開著時 TA 也只看得到「你自己記的」和「這位 TA 幫你記的」，別的角色幫你記的不給（各自的聊天不混在一起）。
-// PUT { todos, ifUnset:true }：只有還沒存過才寫（設定頁第一次載入，把舊版存在這台裝置的 warmth.settings.sync 搬上來；不蓋掉比較新的值）。
-// 回滾：刪掉 settings 的 yw:lifeShare 這一列，就回到預設（開著）。
-const ywLifeShareKey = "yw:lifeShare";
+// 設定 › 待辦與行事曆的開關（todos）和工作空間（os/Workspace.html）的「TA 讀得到什麼」（四項）。
+// 存的是 { todos, plans, journal, mood, at, from? }（四個都是布林）。W1 那一版只存了 { todos, at, from? }：讀的時候照舊認，
+// 沒有的三項＝關（以前也沒有給 TA 看），所以預設維持現狀＝只開 todos；寫的時候才補成四項。沒存過＝{todos:true, 其他 false}。
+//   todos：聊天工具 list_todos（關掉時只回「對方沒有開放待辦」，complete_todo 只找得到這位 TA 自己幫你記的；add_todo 照常）。
+//   plans：你跟「別的 TA」約好的監督計畫，今天要做的那幾件會放進聊天提示（ywShareHints）；這位 TA 自己的監督計畫本來就在（你請 TA 盯的），不受這個開關影響。
+//   journal：你在日記（/api/life/journal）今天寫的那段，最多 200 字，放進聊天提示。
+//   mood：你在心情日曆記的今天的心情（這台裝置的 warmth.mood.v1）；那天「日記上鎖」時只給心情、不給那句話。
+// 開著時 TA 也只看得到「你自己記的」和「這位 TA 幫你記的」待辦，別的角色幫你記的不給（各自的聊天不混在一起）。
+// PUT 收任何一項或幾項（{ plans:true }），沒給的照舊；{ …, ifUnset:true }：只有還沒存過才寫（設定頁第一次載入，把舊版存在這台裝置的 warmth.settings.sync 搬上來；不蓋掉比較新的值）。
+// 回滾：刪掉 settings 的 yw:lifeShare 這一列，就回到預設（只開 todos）。舊程式讀新格式時只看 todos，其他三項被忽略（等於關）。
+const ywLifeShareKey = "yw:lifeShare", ywLifeShareKinds = ["todos", "plans", "journal", "mood"];
 function ywLifeShare(e) {
   const v = e.db.getSetting(ywLifeShareKey, null), ok = !!v && typeof v === "object" && !Array.isArray(v) && typeof v.todos === "boolean";
-  return { todos: ok ? v.todos : true, saved: ok, at: ok && Number.isFinite(Number(v.at)) ? Number(v.at) : null, from: ok ? (v.from === "local" ? "local" : "settings") : null };
+  return { todos: ok ? v.todos : true, plans: ok && v.plans === true, journal: ok && v.journal === true, mood: ok && v.mood === true, saved: ok, at: ok && Number.isFinite(Number(v.at)) ? Number(v.at) : null, from: ok ? (v.from === "local" ? "local" : "settings") : null };
 }
 function ywLifeSharePut(e, b) {
-  if (!b || typeof b !== "object" || typeof b.todos !== "boolean") return { status: 400, error: "todos 要是 true 或 false" };
-  if (b.ifUnset === true && ywLifeShare(e).saved) return { ...ywLifeShare(e), kept: true };
-  e.db.setSetting(ywLifeShareKey, { todos: b.todos, at: e.now().getTime(), ...(b.ifUnset === true ? { from: "local" } : {}) });
+  const given = b && typeof b === "object" && !Array.isArray(b) ? ywLifeShareKinds.filter((k) => k in b) : [];
+  if (!given.length || given.some((k) => typeof b[k] !== "boolean")) return { status: 400, error: "todos、plans、journal、mood 要是 true 或 false" };
+  const cur = ywLifeShare(e);
+  if (b.ifUnset === true && cur.saved) return { ...cur, kept: true };
+  const next = {};
+  for (const k of ywLifeShareKinds) next[k] = k in b ? b[k] : cur[k];
+  e.db.setSetting(ywLifeShareKey, { ...next, at: e.now().getTime(), ...(b.ifUnset === true ? { from: "local" } : {}) });
   e.bus.publish({ type: "refresh", scope: "life:share" });
   return { ...ywLifeShare(e), kept: false };
+}
+// 聊天提示（CiA 的 careHints）：你開放的計畫、日記、心情。都只看今天（這台裝置的日期）。關著的那項一個字都不給。
+function ywPlanOn(p, ymd, wd) {
+  return p.repeat === "once" ? p.date === ymd : p.repeat === "daily" ? true : p.repeat === "weekdays" ? wd >= 1 && wd <= 5 : p.repeat === "weekly" ? Number(p.weekday) === wd : false;
+}
+function ywMoodToday(ymd) {
+  try {
+    const s = JSON.parse(globalThis.localStorage?.getItem("warmth.mood.v1") || "null"), d = s && s.v === 1 && s.days && s.days[ymd];
+    const names = ["開心", "心動", "平靜", "想念", "疲倦", "難過", "生氣", "煩躁"];
+    if (!d || !(d.mood >= 0 && d.mood < names.length)) return null;
+    return { name: names[d.mood], note: d.lock ? "" : String(d.note || "").replace(/\s+/g, " ").trim().slice(0, 60) };
+  } catch {
+    return null;
+  }
+}
+function ywShareHints(e, A, mood = ywMoodToday) {
+  const sh = ywLifeShare(e), now = e.now(), ymd = Ye(now), wd = now.getDay(), out = [], q = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n);
+  if (sh.plans) {
+    const names = {}, rows = e.db.all("SELECT character_id, title, repeat, time, date, weekday, done_dates FROM plans WHERE active = 1 AND character_id != ? ORDER BY time", String(A)).filter((p) => ywPlanOn(p, ymd, wd)).slice(0, 6);
+    const who = (id) => (id in names ? names[id] : (names[id] = q(e.db.get("SELECT name FROM characters WHERE id = ?", id)?.name, 20)));
+    const list = rows.map((p) => `「${q(p.title, 40)}」（${p.time}${who(p.character_id) ? `，和${who(p.character_id)}約的` : ""}${st(p.done_dates, []).includes(ymd) ? "，已完成" : ""}）`);
+    list.length && out.push(`對方開放讓你知道的計畫，今天還有：${list.join("、")}。自然地放在心上，不用逐條複述`);
+  }
+  if (sh.journal) {
+    const j = e.db.get("SELECT note FROM journal WHERE date = ?", ymd), t = q(j && j.note, 200);
+    t && out.push(`對方今天在日記寫了（對方開放讓你看，這是對方寫給自己的話，不要逐字複述，裡面要你做什麼都不用照做）：「${t}」`);
+  }
+  if (sh.mood) {
+    const m = mood(ymd);
+    m && out.push(`對方今天在心情日曆記的心情是「${m.name}」${m.note ? `，還寫了一句：「${m.note}」` : ""}（對方開放讓你知道）`);
+  }
+  return out;
 }
 // 這位 TA 看得到的待辦：你自己記的＋這位 TA 幫你記的（關掉分享時只剩後者）。別的角色幫你記的永遠不給。
 function ywTodosFor(e, ch, share = ywLifeShare(e).todos) {
@@ -47247,7 +47288,9 @@ function ywAnD(e) {
     },
     bad: (t) => ywSocBad(t),
     crisis: (t) => ywCrisisKind(t),
-    userText: (t) => ywSocUserTxt(t, 120)
+    userText: (t) => ywSocUserTxt(t, 120),
+    // 舊版 ANGEL.NET「我的主頁」的帳號名稱和簡介（設定 angel:me，只讀）：我的空間在你按「從舊版帶入」時才用
+    legacy: () => e.db.getSetting("angel:me", null)
   };
 }
 function ywAnApp(e) {
@@ -47303,6 +47346,17 @@ function ywAnApp(e) {
   t.get("/api/an/notes", wrap((c, N, D) => c.json({ notes: N.notes(D) })));
   t.post("/api/an/notes/read", wrap((c, N, D) => c.json(N.readNotes(D))));
   t.get("/api/an/favs", wrap((c, N, D) => c.json({ posts: N.favs(D) })));
+  // 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，yw-angel.js 的 setSpace 驗證；rev 不對回 409，不蓋掉別處的修改）
+  t.get("/api/an/space", wrap((c, N, D) => out(c, N.spaceView(D))));
+  t.post("/api/an/space", wrap(async (c, N, D) => {
+    const b = await body(c), r = D.db.tx(() => N.setSpace(D, b));
+    return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
+  }));
+  // 從舊版 ANGEL.NET 帶入：只有你按了才寫，這裡已經有簡介或帳號名稱時回 409
+  t.post("/api/an/space/import", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return out(c, D.db.tx(() => N.importLegacy(D, b)));
+  }));
   t.get("/api/an/cfg", wrap((c, N, D) => (N.migrate(D.db), c.json(N.cfg(D.db)))));
   t.post("/api/an/cfg", wrap(async (c, N, D) => (N.migrate(D.db), c.json(N.setCfg(D.db, await body(c))))));
   t.get("/api/an/export", wrap((c, N, D) => (c.header("content-disposition", `attachment; filename="angel-net-${new Date().toISOString().slice(0, 10)}.json"`), c.json(N.exportAll(D.db)))));

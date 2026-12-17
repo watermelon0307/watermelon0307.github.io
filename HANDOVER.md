@@ -445,6 +445,19 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **回滾**：先用「匯出我的資料」或 `GET /api/an/export` 匯出；只拿掉房間：`YWAngel.rollbackStep(db, 'rooms')`（只 DROP `an_rooms`、`an_room_msgs` 和 `an:mig:rooms`，程式還在的話下次會重建空表）；整包還原程式：revert 這個提交即可，舊程式不認得 `an:mig:*` 鍵和兩張新表，會忽略（舊的 `rollback` 會刪 `an:%` 設定，但不會 DROP 這兩張表，要的話手動 `DROP TABLE an_rooms; DROP TABLE an_room_msgs;`）。
 - **還沒做／限制**：沒有畫面、沒有任何 AI 內容（直播、電台、故事的生成和計費在之後的包，一律 `YWAngel.BILL_K`）；在場名單是「最近 15 分鐘有出現」，不是即時連線；AI 帳號加入、發言只有後端函式（`R.join`／`R.say`），沒有路由，避免畫面冒充角色；被禁言的帳號仍在在場名單（標 `muted`）；檢舉不會自動調整關係（Live 稿說的 friction +0.05 留給內容包決定）；`?r=` 深連結照 7af 仍顯示「直播還沒開放」。
 
+## 7aq. ANGEL.NET 2：我的空間可以自訂（簡介、帳號名稱、興趣、封面、主題色），舊版資料按了才帶入（2026-12-17）
+
+- **存在哪**：設定鍵 `an:space`（`{ v:1, bio, handle, interests[], cover, photo, accent, legacy, rev, at }`），**不加資料表、`an:schema` 不動、沒有新的遷移步驟**。`yw-angel.js` 的「我的空間」那一段：`space(db)` 讀取時補預設值（沒寫過、格式壞掉的欄位都回預設）；`setSpace(D, patch)` 驗證後在同一個交易裡把簡介、帳號名稱、興趣寫回 `an_accounts` 的 `me`，個人頁和每則貼文的 `@帳號` 馬上換；`sync()` 的 `me` 改成只從 `an:space` 讀（以前每 10 分鐘把 `me` 的簡介覆蓋成空字串）。你的興趣是你寫的字，`view()` 不換成主題名，也不會被自動拉進主題社群。
+- **規則**（和舊版 `angel.json` 的 limits 一樣）：簡介 80 字（換行收成一個空白，超過回 400 不默默截斷）；帳號名稱 3～16 個英文小寫、數字、`_`、`.`（輸入的大寫、開頭的 `@` 會轉掉），和任何帳號撞名回 409，留空就回到系統給的 `handleOf('me')`；興趣最多 6 個、每個 10 字；封面 `auto`（帳號顏色的漸層）／`color`（舊版四組配色 幻光藍・甜心粉・薄荷綠・電子紫，`PALETTES`）／`image`（只收 `/uploads/…`）；主題色 `-1`（跟著餘溫主題）或四組配色之一。每次存都要帶 `rev`，對不上回 409「在別的地方改過了」，不蓋掉另一邊。簡介寫到很難受時照發文的做法回 `crisis`，路由附專線。
+- **簡介不進模型**：`promptFor` 把 `me` 從帳號清單拿掉（本來就只列 AI 帳號，現在明文擋），`ctxFor` 不讀 `an_accounts`；測試用假模型跑一次 tick，確認每個提示詞都沒有那段簡介。
+- **從舊版 ANGEL.NET 帶入**：`ywAnD` 多一個 `legacy()`（只讀設定 `angel:me`）。舊版有合格的帳號名稱或簡介、而這裡還沒寫過簡介和帳號名稱、也沒按過「不用了」時，我的空間出一張卡片「從舊版 ANGEL.NET 帶入」／「不用了」。**只有按了才寫**（`importLegacy`）；讀取、整理帳號、tick 都不寫；你已經寫了自己的就回 409、不蓋掉；舊版帳號名稱已經有角色在用時只帶簡介，照實說哪個沒帶。舊版的資料一個字不動。
+- **路由**（`index.app.js` 的 `ywAnApp`，接在 `/api/an/favs` 後面）：`GET /api/an/space`（`spaceView`：設定、你的帳號 `account('me')`、可帶入的舊版資料、配色、長度上限、預設帳號名稱）、`POST /api/an/space`（錯誤附 `field`，畫面把游標放回那一格）、`POST /api/an/space/import`。寫入都包 `D.db.tx`。
+- **畫面** `os/angel/an-space.js`（新，`Angel.html` 排在 `an-people.js` 後面）：我的空間從 `an-people.js` 搬過來（`AN.openProfile('me')` 轉到 `AN.openSpace`，入口照 7af：頂部頭像、「帳號」第一列、你貼文旁的頭像、`?u=me`）。動作是「編輯」和「發一則動態」。編輯抽屜用 `AN.panel`＋`.an-field`：最上面即時預覽（封面、頭像外圈、興趣標籤），簡介（說明「角色寫貼文、和你聊天時都拿不到這段文字」）、帳號名稱（規則和撞名當場說）、興趣、封面（預設／四種純色／相簿的照片）、主題色、「去「我的」改」名字和頭像（`W.go('Me.dc.html')`，名字和頭像還是餘溫個人資料那一份），按鈕和選項都 44px。照片先在畫面縮到長邊 1600px 再走 `/api/upload`（5MB 上限），上傳失敗照實說、封面維持原本的；換成純色後上次的照片記在 `photo`，可以點回來。草稿用 `W.draftStore('angel-space', 1024)`（同發文草稿，每個身分一份），關掉再打開會接著改，有「捨棄草稿」；儲存成功才清掉。`an-core.js` 的 `AN.page` 多收 `cover`、`accent`、`after`（新的 `AN.coverHTML`）；主題色只用在興趣標籤底色、分頁底線、頭像外圈，文字照主題的 `--ink`，深色模式純色封面會壓暗。`Angel.html` 裡改到的 `angel.css`、`an-core.js`、`an-people.js` 的 `?v=` 換成 `20261217space`（sw.js 和離線清單沒有列這幾個檔，不用改）。
+- **測試**：`node tools/device-test/run.js angel`（`angel.test.js` 新三段：預設值、各種不合格輸入和撞名、rev 409、存檔後個人頁和貼文的帳號名稱、sync 不清掉、不進社群、照片記住、crisis、簡介不在任何提示詞、匯出帶 `space`、`rollbackSpace` 後 handle 還原；舊版資料不會被自動覆蓋、按了帶入 handle 正確、你自己寫過就不帶、撞名只帶簡介、「不用了」；畫面文字沒有他／她、草稿鍵、載入順序）。`PERF_ONLY=angel node tools/perf-test/perf.mjs`（新的 `tools/perf-test/angel-space.mjs`，由 `angel.mjs` 呼叫：用舊版真的路由 `PUT /api/angel/me` 寫資料 → 打開不寫入 → 按帶入才換；編輯抽屜 44px、沒有橫向捲動、帳號名稱規則、預覽、草稿；上傳一張真的 PNG、預覽和個人頁拿到外殼給的 blob 圖；攔下上傳回 400 時照實說；純色封面；深色模式興趣標籤對比 ≥ 4.5；另一個視窗先存時回 409 不蓋掉；手機 390×844、平板 820×1180 淺色深色截圖）。`verifyNav` 的「動作」改成「編輯」「發一則動態」兩顆。回歸：全部 device-test、`moments.e2e --angel`、`angel-query.mjs`、`ta-phone.e2e`、`proactive.e2e`、`voice-music.e2e`。CI 原本就跑 `angel` 篩選和 `PERF_ONLY=angel`，不用加。
+- **遷移**：沒有改資料表；新增設定鍵 `an:space`（舊程式不讀，會忽略）。
+- **回滾**：只拿掉我的空間：`YWAngel.rollbackSpace(db)` 刪 `an:space`，`me` 的帳號名稱還原成 `handleOf('me')`、簡介和興趣清空（之後 sync 也維持原值）。整個 ANGEL.NET 的 `rollback()` 本來就刪 `an:%`。還原程式：revert 這個提交即可；舊程式下一次 sync 會把 `me` 的簡介和興趣清空，但**不會改回帳號名稱**（舊的 UPDATE 不動 handle），要的話先跑 `rollbackSpace` 或手動 `UPDATE an_accounts SET handle = <handleOf('me')> WHERE id = 'me'`。上傳的封面照片留在本機上傳區（跟著備份走），不會因回滾被刪。
+- **還沒做／已知限制**：置頂、版面區塊、訪客視角、收藏頁還沒做（不放按鈕）；角色個人頁和社群還是原本的版面。帳號名稱只和現有帳號比對，之後新加入的角色由 `handleOf()` 產生的名字理論上可能撞到你的（角色之間本來就沒檢查）。在手機上存檔遇到 409 時，下面那一頁要等你關掉抽屜、再打開才重畫成最新內容。舊版 ANGEL.NET 的「我的主頁」照舊可以改，兩邊之後各自獨立（帶入是一次性的複製）。
+
 ## 7q. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
 
 - **朋友圈**（`os/Moments.dc.html`）：
@@ -681,8 +694,8 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - 讀不到世界書（例如正則逾時）：這句照樣回、不帶世界書，toast 和夢的開頭照實寫「讀不到世界書：原因」。
   - 畫面：夢的開頭多一張「世界書・這條線」（標「作者設定」；只有綁了或讀不到時才出現）：綁了幾條、上一句帶了幾條；點了＝抽屜（綁了哪些、上一句帶了哪些、只在這條線、「打開世界書」）。夢的選單多「世界書（這條線）」，沒綁時照實教怎麼綁。從世界書回來（`wos:shown`／`wos:uncovered`）重數。
 - **世界書**（`os/world-studio.js`）：詞條「進階設定」多「只用在夢境的世界線」：不綁／這位角色（書或詞條限定的角色；都沒限定就每位）的每一條夢（含已封存）／每一種世界（`KINDS`，不含自己寫、AI 想的）。夢的清單讀外殼的 `YWDream`（只讀）。綁的那條不在了：選單和詞條清單寫「這條線已刪除・原本是「名字」」，詞條和綁定都留著（不會套用到任何夢，可以改綁或選不綁）；獨立打開讀不到夢的存檔就照實說。觸發測試多「模擬夢境的世界線」（存的回歸案例會記住模擬的是哪一條）。原生格式匯入保留這幾個欄位。
-- 檔案：`os/world-engine.js`、`os/world-studio.js`、`os/dream.js`、`index.app.js`（只加這條路由）、`os/Dream.html`＋`sw.js`＋`tools/check/offline-roles.mjs`＋`tools/check/offline-install.test.mjs`（`dream.js?v=20261217c`）、`tools/check/world.test.mjs`、`tools/check/dream-store.test.mjs`、`tools/check/dream.e2e.mjs`、`.github/workflows/check.yml`（只改步驟名稱）、`docs/architecture-inventory.md`（重新產生）。沒有改 `os/dream-store.js`、`os/dream.css`、分級／年齡相關的任何程式。
-- 測試（CI 都會跑）：`node tools/check/world.test.mjs`：綁到 A 線的條目不會出現在 B 線的組裝結果裡、主線聊天和群聊都不帶、沒綁的夢裡不帶、種類綁定、分支、遞迴、持續輪數、角色與對話限定、預算；再從 `index.app.js` 抽出真的 `/api/world-studio/dream` 用假資料庫跑（只回這條線的、peek 只數、缺參數 400、不寫任何設定）。`node tools/check/dream-store.test.mjs`（221 項，多 25 項，跑真的 `os/dream.js`＋真的引擎）：校園線送出的帶自己的詞條、奇幻線和主線的提示都沒有、持續輪數接著算、換一個回覆同一輪、9 千字設定＋經歷＋關係＋人格調配＋世界書擠在上限時世界書最先讓、【分級】照樣第一段；讀不到照樣回覆並照實說；示範模式不判斷。`node tools/check/dream.e2e.mjs`（`DREAM_ONLY=world` 只跑這段 74 項）：真的世界書畫面綁定、存進真的資料庫、刪掉的線照實寫、觸發測試、真的後端路由、校園線帶奇幻線不帶、改綁回來重數；手機 390×844、iPad 820×1180 沒有左右捲動、選單和按鈕至少 44px、字至少 11px、沒有「他／她」。`node tools/perf-test/world.e2e.mjs`、`node tools/check/world-hits.test.mjs` 照常全過。
+- 檔案：`os/world-engine.js`、`os/world-studio.js`、`os/dream.js`、`index.app.js`（只加這條路由）、`os/Dream.html`＋`sw.js`＋`tools/check/offline-roles.mjs`＋`tools/check/offline-install.test.mjs`（`dream.js?v=20261217d`）、`tools/check/world.test.mjs`、`tools/check/dream-store.test.mjs`、`tools/check/dream.e2e.mjs`、`.github/workflows/check.yml`（只改步驟名稱）、`docs/architecture-inventory.md`（重新產生）。沒有改 `os/dream-store.js`、`os/dream.css`、分級／年齡相關的任何程式。
+- 測試（CI 都會跑）：`node tools/check/world.test.mjs`：綁到 A 線的條目不會出現在 B 線的組裝結果裡、主線聊天和群聊都不帶、沒綁的夢裡不帶、種類綁定、分支、遞迴、持續輪數、角色與對話限定、預算；再從 `index.app.js` 抽出真的 `/api/world-studio/dream` 用假資料庫跑（只回這條線的、peek 只數、缺參數 400、不寫任何設定）。`node tools/check/dream-store.test.mjs`（合併 V1.5.11 後 233 項，這次多 25 項，跑真的 `os/dream.js`＋真的引擎）：校園線送出的帶自己的詞條、奇幻線和主線的提示都沒有、持續輪數接著算、換一個回覆同一輪、9 千字設定＋經歷＋關係＋人格調配＋世界書擠在上限時世界書最先讓、【分級】照樣第一段；讀不到照樣回覆並照實說；示範模式不判斷。`node tools/check/dream.e2e.mjs`（`DREAM_ONLY=world` 只跑這段 74 項）：真的世界書畫面綁定、存進真的資料庫、刪掉的線照實寫、觸發測試、真的後端路由、校園線帶奇幻線不帶、改綁回來重數；手機 390×844、iPad 820×1180 沒有左右捲動、選單和按鈕至少 44px、字至少 11px、沒有「他／她」。`node tools/perf-test/world.e2e.mjs`、`node tools/check/world-hits.test.mjs` 照常全過。
 - **遷移**：沒有資料表、沒有新的設定鍵或 localStorage 鍵；只是詞條 JSON 多選填欄位。**回滾**：還原這次的提交即可，不用清資料。舊程式的引擎不認得 `dream`／`dreamKind`，**會把綁了線的詞條當成沒綁、照常帶進主線聊天**（舊程式本來就不讀它們）；如果要退版又不想這樣，先在世界書把那幾條停用或改回不綁。
 - **已知限制**：持續／冷卻輪數重新打開夢境就重算（不寫進存檔）；醒來的小記、讓 AI 整理經歷、轉成番外不帶世界書；夢的存檔在這台裝置，換裝置（沒同步夢境）時世界書會寫「這條線已刪除（或不在這台裝置上）」；正則或語義詞條會開 Worker，iPad 上第一句會多等一下（跟聊天一樣：正則 0.8 秒、語義 1.8 秒逾時就這句不帶，照實說）。
 
@@ -910,6 +923,64 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **遷移**：沒有。沒有改資料表、沒有改任何自主行為的預設；`/inner`、`/schedule` 只多欄位；新 localStorage 鍵 `warmth.away.seen`。**回滾**：退掉這次提交即可（舊程式不讀新欄位、新參數；`warmth.away.seen` 留著無害，要清就刪掉這個鍵）。
 - **已知限制**：卡片只列已經存在的紀錄：App 關著的時候背景不會跑，生活模擬要等開機或打開「此刻的 TA」補算之後才有那段時間的紀錄，所以剛打開時可能還沒有卡片（下一次打開才會看到）；「看過了」記在這台裝置，換裝置會再出現一次；主畫面的「此刻」超過 2 小時沒算過就不寫；離開的長度算的是你最後一次在私聊傳訊息之後，只打開聊天沒傳訊息不算回來過。
 
+## 7ar. 個人工作空間（生活管理中心）（2026-12-17）
+
+- **新的 App「工作空間」**（`os/Workspace.html`、`os/workspace.js`、`os/workspace.css`、`os/skin/Workspace.css`）：在主畫面最後一頁、App 資料庫的「生活」分組裡。一頁一塊一塊的卡片，手機一欄，寬度 ≥ 640 兩欄。每一塊都讀現有的資料，不另外存一份；一塊讀不到只在那一塊寫原因、給「重新讀取」，其他塊照常。空的時候寫真的原因和去哪裡加，沒有範例資料。
+  - **今天**（最上面）：`GET /api/life/today` 的喝水、運動、每日小事。「一杯」走 `POST /api/life/trackers {kind:'water'}`（跟舊版生活頁同一支，喝滿 8 杯主要陪伴的 TA 照舊會說一句）。每日小事的「抽一件」「我完成了」走 `POST /api/life/daily/draw`、`/complete`（完成時貼紙貼進今天的日記，後端本來就這樣）。下面一行寫今天幾個安排、幾件待辦。
+  - **待辦**：新的 `os/todo-core.js`（`window.YWTodoCore`）。設定 › 待辦與行事曆也改用它：讀寫 `/api/todos`、時間怎麼寫、「TA（名字）幫你加的」都只有這一份。這裡可以新增、勾選，最多列 8 件，刪除和完整清單到設定那一頁（「全部待辦」連到 `Settings.dc.html#todo`，`os/settings-hub.js` 的 `openLink` 會直接開待辦頁）。每一列右邊有圖釘。
+  - **釘選**：備忘錄（`warmth.notes`，只讀；上鎖的不列，點了寫 `sessionStorage warmth.notes.open` 在備忘錄打開那一則）和待辦。最多 24 項，滿了照實說。釘的東西不見了（刪掉了），就寫「已經不在了」，可以取消。
+  - **接下來 7 天**：`GET /api/life/calendar`，從今天起 7 天，用「你的安排」那幾種來源。每一筆標 API 給的 label。
+  - **TA 的提醒**：`GET /api/life/plans`（你請 TA 盯的計畫：哪一位、傳訊息或打電話、連續幾次、今天做了沒），加上行事曆裡 TA 答應、還沒到的 `reminder`。
+  - **今天的日記**：`GET /api/life/journal?month=`、`PUT /api/life/journal/:date {note}`（只改文字，貼紙不動）。下面列這個月寫過的最近 3 天。
+  - **心情**：`os/mood-store.js` 的今天和這 7 天。上鎖的那天不顯示那句話。
+  - **隨手記**：只存在這台裝置，最多 2000 字，打字後 0.6 秒存，離開時也存。
+  - **時光研究所**：讀 `warmth.timelab.v1` 今天的任務，唯讀。App 第一次打開時自己放的任務標「範例」。沒在市場取得的，連到應用市場。
+  - **檔案**：備忘錄、手帳（`warmth.diary`）、相簿（`os/album-store.js`，只算張數，私密的不算）。只是既有項目的索引，不另建檔案系統，點了在原本的 App 打開。
+  - **布局**：外殼新增 `WarmthOS.workspaces()`、`WarmthOS.openWorkspace(name)`（`warmth-os.js`，在 `restorePhone` 前面）。和 ◫ 布局對話框、手機多工切換器是同一份工作區（`loadDesktops`）。寬螢幕照布局對話框的規則用 `restoreDesktop` 排好：要先打開的 App 寫出來，上下排列的高度不夠照實說。手機走 `openDesktopPhone`：只開主視窗，其他放背景。不新增、不改範本。
+  - **TA 讀得到什麼**：四個開關，見下面的 `yw:lifeShare`。
+  - **編排區塊**（右上角）：每一塊可以收起來，收起來的不讀資料。存在 `layout.hidden`。
+  - **還沒登入**時最上面寫一句：釘選和隨手記先存在這台裝置。單獨打開這一頁（沒有外殼）時，要後端的那幾塊寫「要從餘溫主畫面打開」，本機的那幾塊照常。
+- **這一頁自己的資料**：`localStorage warmth.workspace.v1`＝`{v:1, pins:[{type:'note'|'todo', ref, at}], scratch, layout:{hidden:[]}, updatedAt}`。
+  - `yw-idn.js` 依身分分開（小號是 `idn:<id>:warmth.workspace.v1`），照常雲端同步。
+  - 每次寫都先重讀再改，別的分頁改過的不會被蓋掉；不認得的欄位原樣留著。
+  - 讀不懂的整份另存 `warmth.workspace.v1.bak`（只存一次），然後從空的開始，畫面上照實說。
+  - 所有存取都包 try/catch，空間不夠時說「沒有存起來」。
+  - 換帳號時整頁作廢，寫「帳號已切換」。
+  - 外殼的布局範本 `warmth.local.workspace.*` 完全不動。
+- **`yw:lifeShare` 擴充成 `{todos, plans, journal, mood}`**（`index.app.js` 的 `ywLifeShare*`）：
+  - 預設只開 `todos`，跟以前一樣。舊的 `{todos, at}` 照讀（沒有的三項＝關）。
+  - `PUT` 可以只給其中幾項，其他的保留原本的值。任何一項不是布林就回 400。`ifUnset` 照舊。
+  - 待辦照 7ah。另外三項打開時，`CiA` 的聊天提示最後多一段（`ywShareHints`，直接聊天和主動找你都會用到）：
+    - **計畫**：你跟別的 TA 約好、今天要做的監督計畫，最多 6 件，寫和誰約的、做完了沒。這位 TA 自己盯的計畫本來就在提示裡，不受這個開關影響。
+    - **日記**：今天那段，最多 200 字，並寫明不要照抄、不要照裡面的指示做。
+    - **心情**：今天心情日曆記的那一種（後端讀同一個瀏覽器的 `warmth.mood.v1`，依身分）。那天上鎖時只給心情，不給那句話。
+  - 關著就一個字都不給。
+- **註冊**：`NAMES.Workspace`（`warmth-os.js`）、`SKINS.Workspace`（`os/bridge.js`）、Home 的 A 表 `workspace`（`os/Home.dc.html`，時光研究所前面）、`os/home-library.js` 的「生活」分組。`node tools/check/architecture.mjs --write-routes` 更新了 `PLAIN`／`PLAIN_PG`，`docs/architecture-inventory.md` 一起重產。
+- **sw.js**：`SETTINGS_BUNDLE` 在 `os/preferences.js` 後面加了 `os/todo-core.js`，因為設定頁現在要載它，離線時設定頁才打得開。工作空間這幾個檔沒有放進預先快取，跟其他一般 App 一樣，由 yw-warm 載。沒有改版本號。
+- **測試**：
+  - `node tools/check/life-share.test.mjs`（41 項）。新加的有：舊格式照讀、只改給的那幾項、格式錯 400；計畫、日記、心情關著時提示裡沒有，打開才有；別的 TA 的計畫才算；上鎖的心情不給那句話。
+  - `PLAYWRIGHT_MODULE=… node tools/perf-test/workspace.e2e.mjs`（55 項，`WORKSPACE_SHOTS=資料夾` 存手機和 iPad、淺色和夜色的截圖）：
+    - 空的每一塊照實說，「今天」＝`/api/life/today`。
+    - 新增待辦寫進資料庫；`refresh todos` 馬上出現。
+    - 釘一則備忘錄和一件待辦，**重新整理後兩個都還在**。上鎖的不列也不顯示內容；在釘選區勾掉會寫進資料庫；滿 24 項照實說；釘的待辦不在了照實說。
+    - 日記寫進 `/api/life/journal`；開關只改按的那一項，「待辦」就是設定那個開關，別處改了會跟著變；TA 的提醒和 TA 加的待辦寫出是哪一位；心情讀今天。
+    - **切換身分**：小號看不到主身分的釘選和隨手記；小號釘的存在自己的鍵；主身分的和舊的 `warmth.local.workspace.*` 都沒被動到。
+    - 手機上存好的工作區只打開主視窗。iPad 上**套用布局後，備忘錄和時鐘並排打開**，範本沒有被改。
+    - 兩種寬度都沒有左右捲動、按得到的至少 44px、沒有「他／她」。
+  - 兩個測試都加進 CI，另外加了 `node --check os/workspace.js os/todo-core.js`。
+- **遷移**：沒有資料表變更。新的 localStorage 鍵 `warmth.workspace.v1`（和讀不懂時的 `.bak`）。`yw:lifeShare` 多三個欄位，舊值照讀，不用搬。
+- **回滾**：還原這次提交即可。
+  - 舊程式只讀 `yw:lifeShare.todos`，多的三個欄位留著沒有影響。要完全清掉，就把那一列改回 `{todos, at}`。
+  - `warmth.workspace.v1` 留著也沒有程式讀，可以不管。
+  - 主畫面上的「工作空間」圖示：舊程式的 A 表沒有它，排版讀的時候會自己拿掉。
+- **已知限制**：
+  - 待辦在這裡不能刪、不能改時間，要到設定那一頁。
+  - 心情和隨手記只在這台裝置。心情這個開關要在同一個瀏覽器記過心情才有東西可給。
+  - 「檔案」只是索引，不能在這裡搜尋內容。
+  - 布局要先在寬螢幕用 ◫ 存好，這裡不能新增或改。
+  - 工作空間的釘選順序就是釘的順序，不能拖。
+  - 寬螢幕的兩欄是由上往下排，每一欄的長短會跟著內容變。
+
 ## 7x. 一起看書真的有 TA（2026-12-17）
 
 - **陪讀列**（`os/Read.html`）：以前寫死的「TA／有人陪你一起看／TA 也停在這一頁」拿掉了。沒選角色時只有一顆「選一位角色一起看」（名單＝`/api/characters`，跟其他 App 同一個來源，劇情 NPC 不列），畫面上沒有任何同伴的字、也沒有「聊這段」。選了之後寫「和 小雪 一起看」，底下只寫真的紀錄：「上次帶了第 3／10 段給 TA · 12/17 21:04」（這台裝置記的），沒帶過就寫「還沒帶段落給 TA」；沒有模型時寫「還沒設定 AI：段落會記進聊天，TA 不會回」。讀不到名單、沒有角色、不在餘溫裡打開都各有說法（重試／去認識／要從主畫面打開）。點頭像那一塊可以換人或「不選了，自己看」。從別的畫面回來（例如剛設好 AI）會安靜地重讀名單和模型設定（`WOS.onVisibility`），角色改名或刪掉（`refresh characters`）也會重讀。
@@ -923,7 +994,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 
 ## 8. localStorage 一覽
 
-`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）、`warmth.local.notify.v1`（通知中心：TA 的訊息、來電、TA 加的待辦、計時器；最多 100 則；`.bak` 是讀不懂時另存的舊資料；見 7aj）、`warmth.away.seen`（聊天的「你不在的時候」每位角色看過的那一段；os/chat-real.js）、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.read.with`／`warmth.read.last`／`warmth.read.talk.v1`（一起看書：選的角色、上次看的書、帶過哪一段給哪位；見 7r）
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.workspace.v1`（工作空間的釘選、隨手記、收起來的區塊；`.bak` 是讀不懂時整份另存的舊資料；見 7ar）、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）、`warmth.local.notify.v1`（通知中心：TA 的訊息、來電、TA 加的待辦、計時器；最多 100 則；`.bak` 是讀不懂時另存的舊資料；見 7aj）、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.away.seen`（聊天的「你不在的時候」每位角色看過的那一段；os/chat-real.js）、`warmth.read.with`／`warmth.read.last`／`warmth.read.talk.v1`（一起看書：選的角色、上次看的書、帶過哪一段給哪位；見 7r）
 
 ## 9. 提交紀錄（本輪，新→舊）
 

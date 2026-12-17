@@ -40,7 +40,7 @@ function makeLS() {
   };
   return ls;
 }
-function storeIn(ls) { const window = { localStorage: ls }; vm.runInNewContext(STORE, { window, Date, JSON, Math, Promise, Error }); return window.YWDream; }
+function storeIn(ls, clock = Date) { const window = { localStorage: ls }; vm.runInNewContext(STORE, { window, Date: clock, JSON, Math, Promise, Error }); return window.YWDream; }
 const dream = (i, extra) => Object.assign({ id: 'd' + i, cid: 'c1', cname: '沈硯', at: 1000 + i, upd: 1000 + i, len: 'daily', world: { name: '夢 ' + i, desc: '', me: '', ta: '', open: '開場', style: 'warm' }, msgs: [{ id: 'm' + i, r: 'u', t: '第 ' + i + ' 個夢', at: 1 }] }, extra || {});
 
 // ---------- 1. 第 41 個夢、第 401 句：不刪 ----------
@@ -176,7 +176,7 @@ function fakeEl(id) {
   };
   return e;
 }
-function boot({ chars, gate, provider, ls, gateHold, ss, top, wb }) {
+function boot({ chars, gate, provider, ls, gateHold, ss, top, wb, clock = Date }) {
   ls = ls || makeLS();
   const els = {}; const get = (id) => (els[id] = els[id] || fakeEl(id));
   const calls = [], waits = [];
@@ -204,7 +204,7 @@ function boot({ chars, gate, provider, ls, gateHold, ss, top, wb }) {
   };
   const window = { WOS: W, localStorage: ls, top: top || null };
   const ctx = { window, document, localStorage: ls, sessionStorage: ss || { getItem: () => null, setItem() {}, removeItem() {} }, location: { hash: '' },
-    matchMedia: () => ({ matches: true }), setTimeout, clearTimeout, setInterval, clearInterval, AbortController, Promise, JSON, Math, Date, Error, Blob, URL, console, navigator: {} };
+    matchMedia: () => ({ matches: true }), setTimeout, clearTimeout, setInterval, clearInterval, AbortController, Promise, JSON, Math, Date: clock, Error, Blob, URL, console, navigator: {} };
   ctx.window.document = document;
   vm.createContext(ctx);
   vm.runInContext(RATING, ctx); window.WarmthRating = ctx.window.WarmthRating || ctx.WarmthRating;
@@ -463,6 +463,33 @@ const byId = (dbObj) => { const m = {}; dbObj.dreams.forEach((d) => { m[d.id] = 
   ok(tpls.some(([id, n]) => id === 'modern' && n === '現代'), '有「現代」模板');
 }
 
+{
+  let now = 1800000000000;
+  class TestClock extends Date { static now() { return now; } }
+  const ls = makeLS(), D = storeIn(ls, TestClock), data = three();
+  data[3].seen = now + 86400000;
+  assert.ok(D.save({ v: 1, dreams: data, mem: {} }).ok);
+  const before = byId(D.load());
+  for (const id of ['d1', 'd2', 'd5', 'd3', 'd1', 'd1']) {
+    assert.ok(D.mark(id).ok);
+    const current = storeIn(ls, TestClock).lines('c1').cur;
+    ok(current.id === id, '同一毫秒內切換後重開，回到剛選取的線 ' + id, current);
+    assert.ok(current.seen < before.d4.seen, '別人的時間不影響這位角色');
+  }
+  now -= 30000;
+  ok(D.mark('d2').ok && D.lines('c1').cur.id === 'd2', '裝置時間往回走後，仍保留最後選擇');
+  const ended = byId(D.load());
+  ok(JSON.stringify(ended.d4) === JSON.stringify(before.d4), '另一位角色的時間和資料完全不變');
+  for (const id of ['d1', 'd2', 'd3', 'd5']) {
+    const item = { ...ended[id] };
+    delete item.seen;
+    assert.deepEqual(item, before[id], '只寫入 seen，不動原訊息和更新時間');
+  }
+  const stored = ls.getItem(D.KEY);
+  ls.quota = 0;
+  ok(D.mark('d5').quota && ls.getItem(D.KEY) === stored && D.lines('c1').cur.id === 'd2', '沒有空間時保持上次成功的選擇');
+}
+
 // ---------- 7. 世界線：跑真的 os/dream.js ----------
 const sess = (init) => { const m = new Map(Object.entries(init || {})); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 const cast2 = [{ id: 'c1', name: '沈硯', data: { age: '28' } }, { id: 'c2', name: '林見', data: { age: '25' } }, { id: 'c3', name: '還沒做夢的阿澄', data: { age: '24' } }];
@@ -470,7 +497,9 @@ const gate2 = { minor: false, adult: false, user: { name: '小雨' }, chars: [{ 
 {
   // 從聊天資料卡進來（warmth.dream.char）：TA 已經有世界線＝打開 TA 的清單
   const ls = makeLS(); seed(ls, three());
-  const T = boot({ chars: cast2, gate: gate2, provider: real, ls, ss: sess({ 'warmth.dream.char': 'c1' }) });
+  // 快速連續換線時，系統時鐘可能只跳動一次。固定時間來覆蓋同一毫秒的寫入。
+  class SameTick extends Date { static now() { return 1800000000000; } }
+  const T = boot({ chars: cast2, gate: gate2, provider: real, ls, ss: sess({ 'warmth.dream.char': 'c1' }), clock: SameTick });
   await flush();
   const h = T.view.innerHTML;
   ok(T.get('drtitle').textContent === '沈硯的世界線' && /4 條世界線/.test(T.get('drsub').textContent), '資料卡進來：打開「沈硯的世界線」', T.get('drtitle').textContent);
@@ -514,8 +543,26 @@ const gate2 = { minor: false, adult: false, user: { name: '小雨' }, chars: [{ 
   ok(T.get('drtitle').textContent === '林見的世界線' && T.view.innerHTML.indexOf('data-id="d4"') >= 0 && T.view.innerHTML.indexOf('data-id="d1"') < 0, '角色列點林見：只看林見的世界線');
 }
 {
-  // 開一條新的「現代」世界線：模板文字標「範例」，不當成 TA 的話；開好之後返回回到 TA 的世界線
+  // 從同一毫秒內開啟的母線另存分支。分支沿用原訊息，另存時要更新位置。
   const ls = makeLS(); seed(ls, three());
+  class BranchClock extends Date { static now() { return 1800000000000; } }
+  const T = boot({ chars: cast2, gate: gate2, provider: real, ls, ss: sess({ 'warmth.dream.char': 'c1' }), clock: BranchClock });
+  await flush();
+  T.click('open', { 'data-id': 'd2' });
+  const before = byId(T.D.load()).d2, writes = ls.writes;
+  T.click('msg', { 'data-i': '1' });
+  T.sheetClick('branch');
+  const all = storeIn(ls).load(), fork = all.dreams.find(d => d.from?.id === 'd2' && d.id !== 'd5');
+  ok(fork && storeIn(ls).lines('c1').cur.id === fork.id, '新分支和母線同一時刻，重開選取新分支');
+  assert.deepEqual(byId(all).d2, before);
+  assert.deepEqual(fork.msgs, before.msgs);
+  ok(ls.writes === writes + 1, '新分支和位置一次寫入');
+}
+{
+  // 開一條新的「現代」世界線：模板文字標「範例」，不當成 TA 的話；開好之後返回回到 TA 的世界線
+  const ls = makeLS(), existing = three();
+  existing[0].seen = Date.now() + 30000;
+  seed(ls, existing);
   const T = boot({ chars: cast2, gate: gate2, provider: { providers: [], defaultId: '' }, ls, ss: sess({ 'warmth.dream.char': 'c1' }) });
   await flush();
   T.click('newfor', { 'data-id': 'c1' }); await flush();
@@ -528,6 +575,7 @@ const gate2 = { minor: false, adult: false, user: { name: '小雨' }, chars: [{ 
   const all = JSON.parse(ls.getItem('warmth.dream.v1')).dreams, nd = all.find((d) => d.world.tpl === 'modern' && !/分支/.test(d.world.name) && d.id !== 'd2');
   ok(nd && nd.cid === 'c1' && nd.world.name === '現代' && nd.wall === 'christmas-live' && /末班捷運/.test(nd.world.open), '建立「現代」世界線：tpl=modern、桌布、開場', nd && nd.world);
   ok(all.length === 6, '新的一條加進去，舊的 5 個都在');
+  ok(storeIn(ls).lines('c1').cur.id === nd.id, '裝置時間往回走時，新建的線仍是最後選擇');
   ok(T.view.innerHTML.indexOf('dr-tag smp">範例</span><span>世界設定是 App 內建的範例，不是沈硯說的話') >= 0, '夢的開頭：世界設定標「範例」，不是 TA 說的話');
   ok(nd.msgs[0] && nd.msgs[0].demo === true && T.view.innerHTML.indexOf('dr-tag demo">示範') >= 0, '示範模式的開場照舊標「示範」');
   T.click('back');
