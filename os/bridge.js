@@ -1720,6 +1720,8 @@
     attach: function (i) { if (!inst) inst = i; return true; },
     /** 轉接器還要載入其他檔案時：外殼等這個 promise 完成才顯示畫面（最多 1.5 秒） */
     hold: function (p) { if (p && typeof p.then === 'function') holds.push(p); },
+    /** 這個畫面是外殼閒置時預載、還沒被打開過的：先只把畫面建好，資料等 window 收到 wos:live 再讀（不在背景寫入） */
+    preloading: function () { try { return !!(host && typeof host.preloading === 'function' && host.preloading(window)); } catch (e) { return false; } },
     /** 登記轉接器：WOS.adapt('Home', function (inst, WOS) {...}) */
     adapt: function (page, fn) { if (page === PAGE && typeof fn === 'function') { adapters.push(fn); if (ranAdapters && inst) try { fn(inst, window.WOS); } catch (e) { console.warn(e); } } },
     instance: function () { return inst; },

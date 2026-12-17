@@ -3097,6 +3097,9 @@
       },180);
     }
     document.addEventListener('wos:shown',refreshGroups);
+    // 外殼閒置時預載的聊天視窗（warmth-os.js 的「閒置預載」）只先把畫面建好，名單等真的被打開（wos:live）才讀：
+    // 讀名單會連帶寫資料庫（角色狀態、關係列、預設表情）和 warmth.listen.cids，在背景做會讓雲端存檔誤判這台有新變更。
+    var asleep = !!(W.preloading && W.preloading());
     function load() {
       var round = ++loadRound;
       return Promise.all([W.api('/api/characters'), W.api('/api/conversations?latest=1')]).then(function (r) {
@@ -3433,8 +3436,9 @@
         if (key4) refreshAff(key4);
         if (key4) loadThread(key4).catch(function () {});
       } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations' || (ev.scope === 'characters' && ev.createdId))) {
-        // 新角色建好時，聊天視窗可能早就開著（收在背景，或閒置時預載好的）：補讀名單，不然要重開 App 才看得到新角色
-        load();
+        // 新角色建好時，聊天視窗可能早就開著（收在背景）：補讀名單，不然要重開 App 才看得到新角色。
+        // 預載、還沒打開過的不用補：打開時本來就會讀最新的名單。
+        if (!asleep) load();
       }
     });
 
@@ -3672,8 +3676,8 @@
         listenMap(); openPending(); listenSync(); listenGo();
       }).catch(loadErr);
     }
-    const initialLoad = startLoad();
-    if (W.hold) W.hold(initialLoad);
+    if (asleep) window.addEventListener('wos:live', function () { asleep = false; startLoad(); }, { once: true });
+    else { const initialLoad = startLoad(); if (W.hold) W.hold(initialLoad); }
   });
 
   // ============================================================

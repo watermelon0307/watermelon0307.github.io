@@ -1291,6 +1291,7 @@
     sizeWin(w);   // 收著的這段時間視窗大小可能變了（轉向、縮放），layout() 只會更新開著的
     w.spare = false;
     if (w.page === "Main") w.el.inert = false;
+    goLive(w);
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
     return revisited(w);
   }
@@ -1299,15 +1300,26 @@
   // 第一次點開聊天就不用等新文件載入。量測見 docs/warmth-monitor-2026-12-17.md 與 tools/perf-test/prewarm.mjs。
   // 只在性能設定允許預載時做（省電、省流量、降級都不做）、裝置記憶體至少 4 GB、warm 還有空位（不擠掉使用者剛關的 App）。
   // 載入排進背景任務佇列的最低優先（os/tasks.js）：分頁在背景、有前景操作時都不會開始；使用者剛點過就重新等。
+  // 預載只建畫面、不讀資料（w.dry）：聊天讀名單會連帶寫資料庫（角色狀態、關係列、預設表情），在背景做會讓雲端存檔
+  // 以為這台有新變更——換裝置時本來會自動取回的存檔變成要使用者選。真的被打開時才由 goLive 通知畫面去讀。
   const PREWARM_PAGE = "Main", PREWARM_QUIET = 2500;
   let prewarm = null, prewarmT = 0, prewarmCount = 0;
+  // 這台開了雲端存檔、但還沒安定（還沒登入好、第一次同步前、正在同步、有變更還沒傳、等使用者選用哪一份）時不預載。
+  // 預載的畫面不讀寫資料，但它第一次載入仍會寫幾個初始設定；在這些時候寫，會被存檔當成這台的新變更。
+  function cloudQuiet() {
+    let wanted = false, s = null;
+    try { wanted = !!localStorage.getItem("warmth.cloud.on"); } catch { wanted = false; }
+    if (!wanted) return true;
+    try { s = window.YWCloud?.status?.(); } catch { s = null; }
+    return !!s && s.on === true && s.state === "idle" && s.at != null;
+  }
   function prewarmOk() {
     let memory = 0;
     try { memory = Number(navigator.deviceMemory) || 0; } catch { memory = 0; }
     const fluid = window.WarmthFluid;
     return booted && visible && !document.hidden && busy === 0 && !dreamFront && wins.length === 1 && wins[0].ready && !prewarm &&
       memory >= 4 && fluid?.policy.preload === true && fluid.config.mode !== "eco" && !warm.has(PREWARM_PAGE) && warm.size < WARM_MAX &&
-      !document.documentElement.classList.contains("wos-legacy") && ![...closing.keys()].some(w => w.page === PREWARM_PAGE);
+      !document.documentElement.classList.contains("wos-legacy") && ![...closing.keys()].some(w => w.page === PREWARM_PAGE) && cloudQuiet();
   }
   function armPrewarm() {
     clearTimeout(prewarmT); prewarmT = 0;
@@ -1325,6 +1337,7 @@
   function startPrewarm() {
     const w = makeWin(PREWARM_PAGE, urlOf(PREWARM_PAGE));
     prewarm = w;
+    w.dry = true;
     w.el.classList.add("hid", "pre");   // 有版面、不畫、不能點：畫面照常排版，才會回報就緒
     w.el.inert = true;
     layer.appendChild(w.el);
@@ -1339,6 +1352,12 @@
       park(w);
     });
   }
+  // 預載的畫面真的被打開了：告訴它可以讀資料了（os/adapters.js 的聊天轉接器聽 wos:live）。
+  function goLive(w) {
+    if (!w.dry) return;
+    w.dry = false;
+    try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:live")); } catch { /* 略過 */ }
+  }
   // 預載還沒好就被點開：同一份文件直接變成這次要開的視窗（不用再建一份）；網址不同就收掉。
   function takePrewarm(page, url) {
     const w = prewarm;
@@ -1347,11 +1366,13 @@
     if (w.unloaded || (url && w.url !== url)) { removeWin(w); return null; }
     w.el.inert = false;
     w.el.classList.remove("hid");
+    goLive(w);
     return w;
   }
   document.addEventListener("wos:home-ready", armPrewarm);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) armPrewarm(); });
   window.addEventListener("warmth:fluid", armPrewarm);
+  window.addEventListener("yw-cloud-change", armPrewarm);   // 雲端存檔同步完了：可以預載了
   function labelWindow(w){
     if(!w.layoutButton)return;
     const classes=w.el.classList;
@@ -3640,6 +3661,11 @@
     get depth() { return Math.max(0, wins.length - 1); },
     /** 這次開啟以來，閒置時預先建好並收進背景的畫面數（效能監控與測試用） */
     get prewarmed() { return prewarmCount; },
+    /** 這個畫面是閒置時預載、還沒被打開過的嗎（bridge 的 WOS.preloading() 用；win＝畫面自己的 window）。是的話先別讀寫資料，等 wos:live */
+    preloading(win) {
+      const dry = w => { try { return !!w && w.dry === true && !w.unloaded && w.frame.contentWindow === win; } catch { return false; } };
+      return !!win && (dry(prewarm) || [...warm.values()].some(dry));
+    },
     mode: readMode,
     /** 畫面畫好了（bridge 呼叫；win＝畫面自己的 window） */
     screenReady(page, title, win) {

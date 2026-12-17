@@ -1,5 +1,6 @@
 // 聊天視窗已經存在（先開過再回主畫面、或閒置時預載好）之後才建立的角色，要馬上出現在聊天列表。
 // 以前聊天視窗不理會「新角色建好了」的通知：預載上線後，連第一次打開聊天都看不到剛建立的角色。
+// 開過再收到背景的：收到通知就補讀。閒置預載、還沒打開過的：預載時不讀資料（見 prewarm.e2e.mjs 第 6 項），打開時讀到的就是最新名單。
 import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
@@ -40,8 +41,8 @@ for (const mode of ['開過聊天再回主畫面', '閒置時預載']) {
       const res = await fetch('/api/characters', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({name: '晨雨', data: {age: 26, relation: '朋友'}})});
       if (!res.ok) throw Error('角色建立失敗');
     });
-    // 還沒打開聊天，名單就已經補上。
-    await page.waitForFunction(hasRole, '晨雨', {timeout: 8000});
+    // 開過的聊天視窗：還沒切回去，名單就已經補上。
+    if (mode !== '閒置時預載') await page.waitForFunction(hasRole, '晨雨', {timeout: 8000});
     await page.evaluate(() => WarmthOS.nav('Main.dc.html', {}));
     await page.waitForFunction(hasRole, '晨雨', {timeout: 8000});
     assert.equal(await mainFrames(page), 1, mode + '：打開的是原本那個視窗，沒有另外建一份');
