@@ -78,7 +78,7 @@ jobs:
           node tools/relay-test/stream-reader.test.mjs
           node tools/relay-test/response-body.test.mjs
           node tools/relay-test/websearch.test.mjs
-          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools websearch
+          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools websearch taphone
           node tools/check/offline.test.mjs
           node tools/check/offline-install.test.mjs
           node tools/check/diagnostics.test.mjs
@@ -181,6 +181,8 @@ jobs:
           node tools/chat-time-test/time.e2e.mjs
       - name: 朋友圈可見性與發布草稿
         run: node tools/moments-test/moments.e2e.mjs
+      - name: TA 的手機：不顯示範本、標示來源、重試、相冊與音樂收藏
+        run: node tools/char-test/ta-phone.e2e.mjs
       - name: 角色庫全名、別名、作品與手機搜尋
         run: |
           node tools/hub-test/engine.test.mjs

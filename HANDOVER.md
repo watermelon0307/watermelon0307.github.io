@@ -381,6 +381,23 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **之後又加了 7 位反派**（使用者給的人設）：無慘、猗窩座、黑死牟、童磨、妓夫太郎、墮姬、獪岳，細節在 `os/README.md`「第 62–68 位」。墮姬和獪岳上鎖走友情線；童磨和妓夫太郎照使用者的設定「非戀愛向」；所有反派的提示詞都有「反派的界線」那段，之後改資料不要拿掉。頭像見上一條。
 - 使用者的人設裡每人也附了專屬聊天介面（靜水之境、焰日之庭、蝶夢藤庭、華音盛宴、櫻色春信、墨蛇夜語、疾風白庭、岩心梵音…）：這次沒做，只用了既有的封面、頭像框、主頁風格。
 
+## 7p. TA 的手機：誠實標示、相冊、音樂收藏（2026-12-17）
+
+- **範本不當成 TA 的內容**：每天生成的手機內容（歌單、備忘錄、搜尋紀錄、行程、軌跡、相冊的文字照片、花費、和身邊的人的聊天、角色之間的私聊、日記）都記 `src:'ai'|'template'`＋`why`（`no-model` 沒設定模型／`failed` 這次 AI 沒回應／`template` 以前留下的範本）。範本那一塊後端直接清空不給畫面（`YWTaPhone.publicDay` 等），手機照實說「這次沒有接上 AI」，給兩顆真的按鈕「重試」「去設定 AI」。
+  舊快取沒有 src：用同一個種子重算範本比對，對不上再看範本句子（`yw-taphone.js` 的 daySrc／extraSrc／scheduleSrc／aiChatSrc／diarySrc）。
+- **重試** `POST /api/characters/:id/phone/retry {block:'day'|'extra'|'schedule'|'diary', date?}`：只重寫還是範本的那一塊；每位角色每天 3 次（設定 `taphone:retry:<角色 id>`＝{date,n}，失敗也算一次，免得一直打 AI）；已經是 AI 寫的不重寫、不扣次數；同時按好幾次只跑一次（`YWTaPhone.once`）。沒有模型回 409（不扣）、用完 429、還是失敗 502。上鎖、親密度、日記的鎖都照原本的規則檢查。
+- **標籤**：AI 寫的標「AI 生成」，照真的紀錄整理的標「依資料整理」（跟 ANGEL.NET 同一套字）。
+- **向 TA 申請查看**：沒接上 AI 時不替 TA 編台詞，只回 `notice`（「TA 同意讓你看手機」／「TA 這次沒有答應讓你看手機」），聊天裡也只記系統訊息；答不答應的規則沒改。
+- **日記**：沒接上 AI 不寫示範日記。日記清單會列出「該寫的那天」（21 點以後是今天，不然是昨天），點開才請 AI 寫。
+- **相冊** `GET /phone/album`（分頁 `?before=時間:id`）：ai_photos、TA 在聊天傳的照片（刪掉的、被換掉的版本、虛構模式、寵物提醒的範本都不算；同一則只出現一次）、最近 30 天 AI 寫的文字照片（親情線不收戀愛線時期的「偷拍你」）。`/uploads/…` 的圖用外殼抓成 blob、捲到才抓；讀不到寫「這張圖讀不到了」；文字照片寫「文字描述・沒有實際影像」。大圖有「回到聊天看這張」（打開那段聊天，不會捲到那一則）。有生圖服務才有「請 TA 拍一張」（跟相簿同一條：`/api/ai/design` → `/photos/take`）；沒有就說明＋「去設定生圖服務」（開 `AI.html#photos`，`os/ai.js` 會捲到「TA 傳的照片」那一段）。
+- **音樂** `GET /phone/music`：今天（帶 src）、最近常聽（30 天內 AI 歌單合併天數，範本不算）、分享過（聊天裡雙方分享的歌，方向＋日期，刪掉的不算）、一起聽過（聊天室 `settings.listenHist`）。iPhone 試聽：Audio 在點的當下建立；有 previewUrl 直接播，沒有就先放一段無聲解鎖再搜尋換網址；被擋寫「再點一下播放」、找不到寫「找不到試聽」。
+  **沒有做「和 TA 一起聽」按鈕**：`os/Music.dc.html` 的邀請只認得三位示範角色，接過來會是假的按鈕；一起聽照舊從聊天室開。
+- 文案：親情線「拍了你」的範本說明改成「你低頭看手機的樣子，順手拍下來了」（以前那句跟標籤對不上）；手機下面、`os/char-plus.js`、`os/create.js`、角色設定頁（`index.app.js`）的養成模式說明改成「關掉不用等關係解鎖，但 TA 設了要先問過，還是要先問」（只改字，年齡／戀愛線的檢查沒動）。手機底部回桌面的橫條、「桌面／返回」都改成 44px 高。
+- 檔案：`yw-taphone.js`（新，index.html 載入、sw.js 預存）、`index.app.js`（`ywTp*`、DGA／yGA／WkA／ZkA／skA／sm／BRA、三條新路由）、`os/ta-phone.js`、`os/ta-phone.css`、`os/TaPhone.html`、`os/ai.js`＋`os/ai.css`。
+- 測試：`node tools/device-test/run.js taphone`（82 項，node:sqlite 真的資料庫）、`node tools/char-test/ta-phone.e2e.mjs`（138 項：390×844、820×1180、上鎖申請、假模型重試；`TAPHONE_SHOTS=資料夾` 存截圖），都加進 check.yml。
+- 資料：沒有改資料表，只在 `daily.data` 的 JSON 多 src／why（ai_chats 每一則多 src），多一個設定鍵 `taphone:retry:<角色 id>`。回滾：revert 這個提交即可；舊程式不認得這些欄位，會照舊把範本內容當成 TA 的顯示。
+- 還沒做（同一包的第二部分）：行事曆、公開動態。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）

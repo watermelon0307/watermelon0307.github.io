@@ -297,7 +297,7 @@
     h += '<p class="note">可以設定好幾家，每家各自測試；預設那一家負責所有角色的回覆。金鑰只存在' + (LOCAL ? '這個瀏覽器' : '你的 WARMTH 伺服器') + '。' + (data.policy ? '<br>' + esc(data.policy) : '') + '</p>';
     // 照片
     var im = data.image;
-    h += sec('TA 傳的照片（選填）');
+    h += sec('TA 傳的照片（選填）', 'photos');
     if (im) {
       h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">不填的話，TA 傳的照片是一張有顏色和一句話的拍立得卡片。填了 OpenAI Images 相容的服務，才會真的生成照片（每天最多 ' + esc(im.dailyCap) + ' 張，今天用了 ' + esc(im.usedToday || 0) + ' 張）。不會生成人像。</p>' +
         field('im-base', '服務網址', im.baseUrl, 'https://api.openai.com/v1', 'url') + field('im-key', 'API Key', im.apiKey, '', 'text', true) + field('im-model', '模型', im.model, 'gpt-image-1') +
@@ -359,7 +359,10 @@
       else put('bad', '還沒架好或暫時連不到：先用這台裝置的金鑰或離線辨識');
     }, function () { put('bad', '暫時連不到後端'); });
   }
-  function sec(t) { return '<h2 class="sec">' + esc(t) + '</h2>'; }
+  function sec(t, id) { return '<h2 class="sec"' + (id ? ' id="' + id + '"' : '') + '>' + esc(t) + '</h2>'; }
+  // 從別的畫面指到某一區（TA 的手機「去設定生圖服務」→ AI.html#photos）：第一次畫好之後捲過去
+  function jump() { var id = String(location.hash || '').slice(1), el = /^[a-z]+$/.test(id) ? document.getElementById(id) : null; if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }
+  window.addEventListener('hashchange', jump);
   // 「餘溫官方」這個服務（有好幾個時優先拿預設的那個）
   function officialSaved() {
     if (!OFFICIAL || !OFFICIAL.v1) return null;
@@ -787,5 +790,5 @@
   if (!W || !W.live) { renderMain(); return; }
   // 後端開了哪些智能核心讀到之後重畫一次（還沒開的核心標「尚未開放」）
   try { var YC0 = window.top.YWCores; if (YC0 && YC0.refreshReady) YC0.refreshReady().then(function () { if (data.list.length || data.defaultId) renderMain(); }); } catch (e) { /* 略過 */ }
-  load().catch(function (er) { $('#main').innerHTML = '<p class="note" style="margin-top:110px;text-align:center">讀不到 AI 設定：' + esc(er && er.message || '') + '</p>'; });
+  load().then(jump, function (er) { $('#main').innerHTML = '<p class="note" style="margin-top:110px;text-align:center">讀不到 AI 設定：' + esc(er && er.message || '') + '</p>'; });
 })();

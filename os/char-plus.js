@@ -1,5 +1,5 @@
 /* 角色加強（WARMTH OS · 聊天）
-   - 資料卡（點聊天室上面的頭像）多一個「養成模式」開關：關掉＝通話、視訊、紅包、看手機都直接全開，不計親密度
+   - 資料卡（點聊天室上面的頭像）多一個「養成模式」開關：關掉＝通話、視訊、紅包、看手機都不用等親密度解鎖（TA 把手機設成要先問過的話，還是要先問）
    - 「新角色」按鈕打開角色創建（Create.html）
    - 角色創建完成後：自動打開跟 TA 的聊天室（共用 WOS.conversationIntent）
    需要 adapters.js 的真資料（inst.__live）。 */
@@ -70,7 +70,7 @@
         var who = inst.state.who, ch = charOf(who), on = growOn(ch);
         v.grow = {
           has: !!ch, on: String(on),
-          sub: on ? '開著：關係慢慢累積，功能一階一階解鎖（打電話不受限制）' : '關了：視訊、紅包、看手機都直接全開',
+          sub: on ? '開著：關係慢慢累積，功能一階一階解鎖（打電話不受限制）' : '關了：視訊、紅包、看手機都不用等關係解鎖（手機設成要先問過的話，還是要先問 TA）',
           bg: on ? '#34C759' : 'rgba(255,255,255,.18)', kx: on ? 'translateX(20px)' : 'none',
           toggle: function () { setGrow(who); },
           chatSet: function () { if (inst.__chatSettings) inst.__chatSettings(who); },
