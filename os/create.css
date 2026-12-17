@@ -114,6 +114,16 @@ select.cr-in option { background: #141832; color: #EEF2FF; }
 .cr-2:first-child > .cr-f { margin-top: 0; }
 .cr-hint { margin: 7px 8px 0; font-size: 11.5px; line-height: 17px; color: var(--dim); }
 .cr-warn { margin: 8px 6px 0; font-size: 12px; line-height: 18px; color: #FFB3C1; }
+/* 多維人格、平常的情緒：照這組數字，引擎會怎麼做（create.js 的 dimPreview／emoPreview，2026-12-17） */
+.cr-eng { margin: 16px 0 0; padding: 10px 12px 8px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+.cr-eng .t { margin: 0 0 2px; font-size: 11.5px; font-weight: 800; letter-spacing: .04em; color: var(--dim); }
+.cr-eng .r { display: flex; gap: 12px; align-items: baseline; padding: 7px 0; font-size: 13px; line-height: 19px; }
+.cr-eng .r + .r { border-top: 1px solid var(--line); }
+.cr-eng .r > span { flex: none; width: 6.5em; color: var(--sub); font-weight: 700; }
+.cr-eng .r > b { flex: 1; min-width: 0; color: var(--ink); font-weight: 800; }
+.cr-eng .cap { margin: 4px 0 2px; font-size: 11.5px; line-height: 17px; color: var(--sub); }
+.cr-eng .old { margin: 2px 0 0; font-size: 12px; line-height: 18px; color: var(--sub); }
+.cr-eng .cr-btn { display: flex; width: 100%; height: 44px; margin: 10px 0 12px; }
 
 /* 標籤選擇 */
 .cr-chips { display: flex; flex-wrap: wrap; gap: 7px; }

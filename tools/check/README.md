@@ -101,6 +101,28 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
 
+## V1.5.10 雲端附件、確認與離線復原
+
+使用 Node.js 22.13 以上、Playwright 和 Chromium，在專案根目錄執行。跨裝置案例需安裝 `pg` 及 PostgreSQL，以一般使用者啟動。`PG_BIN` 指向含 `initdb` 和 `postgres` 的目錄，測試會建立臨時資料庫並只監聽本機 Unix socket。
+
+```sh
+node --test tools/cloud-save-test/content.test.mjs
+node tools/cloud-save-test/transfer.test.mjs
+node tools/cloud-save-test/content.e2e.mjs
+node tools/cloud-save-test/session.e2e.mjs
+PROFILE_CONTENT=1 PG_BIN="$(pg_config --bindir)" node tools/cloud-save-test/profiles.e2e.mjs
+CALL_SYNC=1 node tools/call-test/call.e2e.mjs
+OFFLINE_CLOUD=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+node tools/perf-test/notes-pages.e2e.mjs
+```
+
+- `content.e2e` 使用虛構檔案和本機服務核對 37 個路徑、重複上傳與新舊裝置還原次數。長度不一致的清單不發出任何檔案請求，內容損毀或中途登出不套用資料。
+- `PROFILE_CONTENT=1` 讓兩個瀏覽器使用同一個測試帳號。預期每次確認取回時，同一附件只讀一次。改角色記憶不用重抓附件，兩份相同檔案只改一份時，另一份在重新載入、同步衝突和復原後仍維持原內容。
+- `OFFLINE_CLOUD=1` 讓 `yw-cloud-save.js` 下載失敗，確認舊版仍能離線打開。更新前後都會比對 SHA-256。可用 `OFFLINE_BASE` 指向上一版的獨立目錄。
+- `notes-pages` 遇到保留中的手帳視窗時，等指定的書實際開啟再匯入曲目，並驗證新增頁面的內容。
+
+[存檔格式與測量範圍](../../docs/warmth-v1.5.10-release.md)
+
 ## V1.5.9 聯機角色輪流發言與帳號切換
 
 前七支只需要 Node.js。它們以模擬時鐘重現登入變更、延遲回執、撤回、訂閱釋放、限速重送及多角色順序。後兩支需要 Playwright 及 Chromium，服務商由本機模擬。

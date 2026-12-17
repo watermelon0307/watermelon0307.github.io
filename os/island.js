@@ -7,7 +7,7 @@
    - 麥克風／相機：這個網站經由 getUserMedia 正在使用時亮橘燈／綠燈
    - 充電：瀏覽器有提供 Battery API 才顯示（iPhone Safari 沒有）
    AirDrop、地圖導航、外送、航班、比分：網頁拿不到這些資料，所以不做假的。
-   手勢：點一下＝打開對應的 App；點旁邊的小圓＝切換活動；長按＝展開細節與控制；往上滑＝收合。最多同時 3 個活動。 */
+   手勢：點一下＝打開對應的 App；點旁邊的小圓＝切換活動；長按＝展開細節與控制；往上滑＝收合；往下滑＝通知中心（os/notify-center.js）。最多同時 3 個活動。 */
 (() => {
   "use strict";
   if (window.WarmthIsland) return;
@@ -449,6 +449,7 @@
       const dx = e.clientX - press.x, dy = e.clientY - press.y;
       if (!press.moved && Math.hypot(dx, dy) > 9) { press.moved = true; clearTimeout(press.t); main.classList.remove("press"); }
       if (!press.swiped && dy < -18 && Math.abs(dy) > Math.abs(dx)) { press.swiped = true; onSwipeUp(); }
+      else if (!press.swiped && dy > 22 && Math.abs(dy) > Math.abs(dx) * 1.2) { press.swiped = true; onSwipeDown(); }
     });
     const end = (e) => {
       if (!press || e.pointerId !== press.id) return;
@@ -500,7 +501,24 @@
     if (v.type === "exp") { collapse(); return; }
     if (v.type === "big") { v.act.folded = true; render(); }
   }
+  // 往下滑＝打開通知中心（響鈴中的來電不算：那時只能接、拒或往上收）
+  function onSwipeDown() {
+    const v = view();
+    if (!v || v.type === "big") return;
+    const N = window.WarmthNotify;
+    if (!N) return;
+    if (v.type === "alert") dismiss();
+    collapse();
+    haptic(6);
+    N.open("n");
+  }
   function collapse() { if (!expandedId) return; expandedId = null; render(); }
+  // 通知中心打開時：訊息橫幅收掉（那些訊息已經在清單裡），計時器響鈴、來電照舊
+  function hush() {
+    for (let i = queue.length - 1; i >= 0; i--) if (queue[i].kind === "msg") queue.splice(i, 1);
+    if (cur && cur.kind === "msg") dismiss();
+    collapse();
+  }
   function act(name) {
     const v = view(), a = v && v.act;
     if (name === "answer" && a) answer(a);
@@ -519,7 +537,7 @@
 
   // ---------- 提示 ----------
   function pushAlert(n) {
-    if (!enabled()) return;
+    if (!enabled() || n.kind === "msg" && window.YWPhoneAgent?.locked) return;
     n.id = n.id || n.kind + ":" + Date.now() + ":" + Math.random().toString(36).slice(2, 6);
     n.born = Date.now();
     if (n.key) {
@@ -670,11 +688,23 @@
     }
     try { sessionStorage.setItem("wos.openConv", convId); } catch { /* 略過 */ }
     O.nav(PAGE_URL("Main"));
+    // 聊天頁還留著（收在背景或疊在底下）時不會重新載入、不會去讀上面那筆：換到前面後直接打開，最多等 4 秒
+    let n = 0;
+    const t = setInterval(() => {
+      let id = null;
+      try { id = sessionStorage.getItem("wos.openConv"); } catch { id = null; }
+      if (id !== convId || ++n > 40) { clearInterval(t); return; }   // 已經被聊天頁自己打開了
+      if (O.current !== "Main") return;
+      try {
+        const w = topFrameWin(), inst = w && w.WOS && w.WOS.instance();
+        if (inst && inst.__openConv && inst.__openConv(convId)) { sessionStorage.removeItem("wos.openConv"); clearInterval(t); }
+      } catch { /* 下一次再試 */ }
+    }, 100);
   }
   // 只說原文的角色：字幕還沒補好（模型沒照格式、正在補翻譯）的訊息，通知先等一下字幕，最多 8 秒
   const subWait = new Map();
   function onMessage(m, upd, late) {
-    if (!m || !current() || !enabled() || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
+    if (window.YWPhoneAgent?.locked || !m || !current() || !enabled() || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
     if (meta.visit) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段
@@ -700,6 +730,7 @@
     // 名字與頭像到了才跳出來：剛加入的角色不會先顯示「？／新訊息」
     const push = () => {
       if (!current() || document.hidden || viewingConv()===m.conversationId || !srcOn("msg")) return;
+      if (window.WarmthNotify?.isOpen?.()) return;   // 通知中心開著：新訊息直接出現在清單裡，不再從上面跳一次
       pushAlert({kind:"msg", key:"msg:"+m.conversationId, sender:m.sender, text, ttl:4800, tap:()=>openConv(m.conversationId)});
     };
     ensureChar(m.sender).then(push);
@@ -749,6 +780,7 @@
     startChime();
     if (pageOnTop) { chimeFor = "page"; render(); return; }     // 時鐘就在畫面上：它畫響鈴畫面，這裡只負責聲音
     chimeFor = "alert";
+    try { window.WarmthNotify?.timer(); } catch { /* 通知中心沒載入就不記 */ }
     if (a.hooks && a.hooks.silence) { try { a.hooks.silence(); } catch { /* 頁面已關 */ } }
     pushAlert({ kind: "timerdone", ttl: 60000, tap: () => { stopChime(); openClock(); } });
     render();
@@ -922,7 +954,7 @@
       `<h3>要顯示的內容</h3><div class="fxp-group">${rows}</div>` +
       `<h3>介面效果</h3><div class="fxp-group">` + FX_TOGGLES.map(([k, t, d]) => `<label class="fxp-row"><span><b>${t}</b><small>${d}</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="${k}"${fxOn(k) ? " checked" : ""} aria-label="${t}"></label>`).join("") + `</div>` +
       homeRows() +
-      `<p class="fxp-note"><b>點一下</b>打開對應的 App；有好幾個活動時，<b>點旁邊的小圓</b>切換；<b>長按</b>展開細節與控制；<b>往上滑</b>收合。最多同時顯示 3 個活動。</p>` +
+      `<p class="fxp-note"><b>點一下</b>打開對應的 App；有好幾個活動時，<b>點旁邊的小圓</b>切換；<b>長按</b>展開細節與控制；<b>往上滑</b>收合；<b>往下滑</b>打開通知中心。最多同時顯示 3 個活動。</p>` +
       `<p class="fxp-note">AirDrop、地圖導航、外送進度、航班與比分需要手機系統或原生 App 提供資料，網頁版拿不到，所以不會出現。</p>` +
       `<button type="button" class="fxp-test" data-x="test"${on ? "" : " disabled"}>顯示測試提示</button></div></div>`;
   }
@@ -985,6 +1017,15 @@
     started = true;
     build();
     const unsubscribe=O.subscribe(onEvent);
+    // A reply may have started a break just after its preview was queued.
+    // Keep calls and timers available without showing private messages.
+    window.addEventListener("yw-phone-change", () => {
+      if (retired || !window.YWPhoneAgent?.locked) return;
+      if (cur?.kind === "msg" && live) live.textContent = "";
+      hush();
+      for (const timer of subWait.values()) clearTimeout(timer);
+      subWait.clear();
+    });
     document.addEventListener("yw:owner-leaving",()=>{
       retired=true;
       if (typeof unsubscribe==="function") unsubscribe();
@@ -1041,6 +1082,12 @@
       detach() { const a = acts.get("timer"); if (a) a.hooks = null; },
     },
     settings,
+    /** 現在畫面上看著哪段聊天（通知中心不記正在看的那段） */
+    viewing: viewingConv,
+    /** 打開某段聊天（通知中心點通知） */
+    openConv,
+    /** 通知中心打開了：收起訊息橫幅 */
+    hush,
     note: (text) => pushAlert({ kind: "note", text: String(text || ""), ttl: 2600 }),
     refresh: render,
   });

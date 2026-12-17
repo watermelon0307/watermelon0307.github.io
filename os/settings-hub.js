@@ -433,7 +433,7 @@
         toolsRow.removeAttribute('aria-pressed');
         toolsRow.setAttribute('aria-haspopup','dialog');
         toolsRow.dataset.wos = 'chattools';
-        toolsRow.dataset.shKeys = '擴充工具 扩充工具 表情包 貼圖 主動喚醒 想念 世界窗 鷹眼 禁詞 搜尋 視覺 bilibili';
+        toolsRow.dataset.shKeys = '擴充工具 扩充工具 系統鎖定 系统锁定 自動鎖定 休息 解鎖申請 表情包 貼圖 主動喚醒 想念 世界窗 鷹眼 禁詞 搜尋 視覺 bilibili';
         toolsRow.querySelector('.tile').innerHTML = icon('M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM17 14v7m-3.5-3.5h7');
         toolsRow.querySelector('.rt').textContent = '擴充工具';
         toolsRow.querySelector('.rs').textContent = '角色問候、表情包、世界窗與搜尋';

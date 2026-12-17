@@ -2676,6 +2676,8 @@
     const d = e.state && typeof e.state.wos === "number" ? e.state.wos : 0;
     // 多工切換器開著時，返回（iOS 左緣滑回、Android 返回鍵）只收起切換器，不退出 App
     if (switcherOpen()) { switcherUI.close(true); if (d === wins.length - 2) { pushHistory(); return; } }
+    // 通知中心／控制中心（os/notify-center.js）開著時也一樣：返回只收起它
+    if (window.WarmthNotify?.isOpen()) { window.WarmthNotify.close(true); if (d === wins.length - 2) { pushHistory(); return; } }
     // 手機／瀏覽器的返回鍵只退一格時，跟外殼的返回一樣先問畫面：有疊開的一層（聊天的表情面板…）就先收起來，補回剛被退掉的那格歷史
     if (d === wins.length - 2 && !busy) { try { const tw = topWin(); if (tw && tw.WOS && tw.WOS.handleBack && tw.WOS.handleBack()) { pushHistory(); return; } } catch { /* 略過 */ } }
     // iOS 的左滑返回自己會播一段動畫，這裡就直接切；其他平台（Android 返回鍵）播正常的返回動畫

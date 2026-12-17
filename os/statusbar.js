@@ -5,7 +5,12 @@
  *   size 0.85～1.25、weight 400|600|800、radius 0～20、time 24|12|off、seconds、date off|md|week|full、
  *   battery bar|num|heart|pill|off、signal bars|dots|off、wifi、text（16 字）、emoji（4 字）
  * 畫面上的字一律用 textContent／跳脫過的字串，顏色一律檢查過是 #RRGGBB，不會把設定當成 HTML 或 CSS 塞進去。
- * 用法：主畫面載入這支檔案（<script src="statusbar.js" data-mount>）就會自己掛上去；應用市場用 YWStatusBar.html(style) 畫預覽。 */
+ * 用法：主畫面載入這支檔案（<script src="statusbar.js" data-mount>）就會自己掛上去；應用市場用 YWStatusBar.html(style) 畫預覽。
+ * 通知中心入口（2026-12-17，os/notify-center.js 的 top.WarmthNotify）：掛在外殼裡的主畫面時，
+ *   最上面正中間一顆小膠囊（左半＝通知中心，有新通知時寫則數；右半＝控制中心），觸控範圍 44px；
+ *   從主畫面頂端（狀態欄那一條）往下拉也能打開：左邊 60%＝通知、右邊＝控制中心，面板跟著手指下來。
+ *   只在主畫面本身露在最上面時才有：打開資料夾、搜尋、App 資料庫、編輯主畫面時膠囊收起、往下拉不接（用位置判斷，不讀主畫面的狀態）。
+ *   自訂狀態欄開著時：中間空著就放中間，中間有字就放左邊，兩邊都有字就不放膠囊（照樣能往下拉）。 */
 (function () {
   'use strict';
   if (window.YWStatusBar) return;
@@ -86,8 +91,9 @@
   function sync() {
     clearInterval(timer);
     timer = 0;
-    if (document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) return;
+    if (document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) { pill(); return; }
     cur = read();
+    pill();
     if (!cur) { if (box) box.hidden = true; return; }
     if (!box) {
       box = document.createElement('div'); box.id = 'ysb-home'; box.setAttribute('aria-hidden', 'true');
@@ -97,8 +103,196 @@
     box.hidden = false; redraw();
     if (cur.time !== 'off' || cur.date !== 'off') timer = setInterval(redraw, cur.seconds ? 1000 : 15000);
   }
+  // ---------- 通知中心入口（外殼裡的主畫面才有） ----------
+  var PCSS = '.ync{position:fixed;z-index:2147483001;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;display:flex;align-items:center;height:28px;transform:translateX(-50%);' +
+    'border-radius:14px;background:rgba(255,255,255,.62);color:#1C2330;box-shadow:0 0 0 .5px rgba(28,35,48,.22),0 4px 14px -6px rgba(28,35,48,.45);' +
+    '-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);font:700 12px/1 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;' +
+    'font-variant-numeric:tabular-nums;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:opacity .25s,transform .25s}' +
+    '.ync.left{left:14px;transform:none}.ync[hidden]{display:none}' +
+    '.ync-b{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;height:28px;min-width:44px;margin:0;padding:0 12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:14px;touch-action:none}' +
+    '.ync-b::before{content:"";position:absolute;left:0;right:0;top:-8px;bottom:-8px}' +
+    '.ync-b+.ync-b::after{content:"";position:absolute;left:0;top:8px;bottom:8px;width:1px;background:rgba(28,35,48,.18)}' +
+    '.ync-b svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}' +
+    '.ync-b b{display:none;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#C2453E;color:#fff;font-size:10.5px;line-height:16px;text-align:center}' +
+    '.ync.has .ync-n b{display:inline-block}' +
+    '.ync-b:active{background:rgba(255,255,255,.55)}.ync-b:focus-visible{outline:2px solid #557DA6;outline-offset:2px}' +
+    '@media (prefers-reduced-motion:reduce){.ync{transition:none}}';
+  var BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.6 1.8H4.4z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/></svg>';
+  var SLIDERS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h8M17 7.5h2M5 16.5h2M11 16.5h8"/><circle cx="15" cy="7.5" r="2"/><circle cx="9" cy="16.5" r="2"/></svg>';
+  var pl = null, plOff = null, plTry = 0, plRaf = 0, plObs = null, plSeen = null;
+  function notifyApi() { try { return window.top !== window && window.top.WarmthNotify || null; } catch (e) { return null; } }
+  function hroot() { var hm = document.getElementById('hmroot'); return hm && hm.parentElement; }
+  // 主畫面本身露在最上面嗎：點的位置底下是主畫面的底（不是按鈕、資料夾、搜尋…這些疊上來的東西），也不是編輯主畫面的橫條
+  function homeFree(x, y, target) {
+    var hm = document.getElementById('hmroot');
+    if (!hm) return false;
+    var t = target;
+    if (!t) {
+      var list = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
+      for (var i = 0; i < list.length; i++) { if (!(pl && pl.contains(list[i])) && !(box && box.contains(list[i]))) { t = list[i]; break; } }
+    }
+    if (!t) return false;
+    if (t === document.body || t === document.documentElement) return true;
+    // iPad 上主畫面置中，兩側空白是包住它的外層容器：點到的是空白背景，一樣可以往下拉
+    if (t !== hm && t.contains && t.contains(hm)) return true;
+    if (!hm.contains(t)) return false;
+    // 只看主畫面這一層裡面（外面的容器有自己的 role／tabindex，不算）
+    for (var n = t; n && n !== hm; n = n.parentElement) {
+      if (n.matches && n.matches('button,a,input,textarea,select,[role],[contenteditable],[data-nog],[data-app],[data-wg],[tabindex]')) return false;
+    }
+    return true;
+  }
+  function slots() {
+    if (!cur) return 'c';
+    var M = cur.layout === 'center' ? true : cur.layout === 'split' ? !!(cur.text || cur.emoji) : false;
+    if (!M) return 'c';
+    var L = cur.layout === 'center' ? !!(cur.text || cur.emoji) : cur.time !== 'off' || cur.date !== 'off';
+    return L ? '' : 'l';
+  }
+  // 左邊空著嗎（預設狀態欄、或自訂狀態欄左邊沒有放東西）
+  function leftFree() {
+    if (!cur) return true;
+    return cur.layout === 'center' ? !(cur.text || cur.emoji) : cur.time === 'off' && cur.date === 'off';
+  }
+  // 外殼的靈動島（計時器、音樂、通話時出現在最上面正中間）：換算成這個畫面裡的位置
+  function islandBox() {
+    try {
+      var r0 = window.top.document.getElementById('wos-island'), m = r0 && r0.querySelector('.isl');
+      if (!m || r0.hidden || m.classList.contains('gone') || !window.frameElement) return null;
+      var r = m.getBoundingClientRect(), f = window.frameElement.getBoundingClientRect();
+      return r.width ? { l: r.left - f.left, r: r.right - f.left, b: r.bottom - f.top } : null;
+    } catch (e) { return null; }
+  }
+  function pill() {
+    var N = notifyApi();
+    if (!N) {
+      if (pl) pl.hidden = true;
+      if (window.top !== window && plTry < 8) { plTry++; setTimeout(pill, 1200); }   // 外殼的通知中心晚一點才載好
+      return;
+    }
+    if (!pl) {
+      pl = document.createElement('div');
+      pl.id = 'ync'; pl.className = 'ync'; pl.setAttribute('role', 'group'); pl.setAttribute('aria-label', '通知中心與控制中心');
+      pl.innerHTML = '<button type="button" class="ync-b ync-n" data-v="n">' + BELL + '<b></b></button><button type="button" class="ync-b ync-c" data-v="c" aria-label="控制中心">' + SLIDERS + '</button>';
+      pl.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('button');
+        if (!b || pulled) { pulled = false; return; }
+        var A = notifyApi(); if (A) A.open(b.getAttribute('data-v'));
+      });
+      (document.body || document.documentElement).appendChild(pl);
+      plOff = N.on(count);
+      setTimeout(queueFree, 1200); setTimeout(queueFree, 4000);   // 主畫面第一次排好版之後再看一次
+      window.addEventListener('pagehide', function () { if (plOff) { try { plOff(); } catch (e) { /* 外殼已關 */ } plOff = null; } });
+      watch();
+    }
+    count(N.count());
+    queueFree();
+  }
+  function count(n) {
+    if (!pl) return;
+    n = Number(n) || 0;
+    pl.classList.toggle('has', n > 0);
+    pl.querySelector('b').textContent = n > 99 ? '99+' : String(n);
+    pl.querySelector('.ync-n').setAttribute('aria-label', '通知中心' + (n > 0 ? '，' + n + ' 則新通知' : ''));
+  }
+  // 疊上來的東西（資料夾、搜尋、App 資料庫、編輯橫條）是用 style 打開的：只看主畫面最外層那幾層的 style 變化
+  function watch() {
+    var root = hroot(), hm = document.getElementById('hmroot');
+    if (!root || !window.MutationObserver) { setTimeout(watch, 1500); return; }
+    if (plObs) plObs.disconnect();
+    plObs = new MutationObserver(queueFree);
+    plObs.observe(root, { childList: true, attributes: true, attributeFilter: ['style', 'class'] });
+    for (var i = 0; i < root.children.length; i++) plObs.observe(root.children[i], { attributes: true, attributeFilter: ['style', 'class'] });
+    for (var j = 0; j < hm.children.length; j++) plObs.observe(hm.children[j], { attributes: true, attributeFilter: ['style'] });
+    plIsl = null; watchIsland();
+    plSeen = root;
+    queueFree();
+  }
+  // 靈動島出現、收起：膠囊讓位（外殼的靈動島可能比主畫面晚建好，所以每次檢查時補掛）
+  var plIsl = null;
+  function watchIsland() {
+    if (plIsl || !plObs) return;
+    try {
+      var ir = window.top !== window && window.top.document.getElementById('wos-island'), im = ir && ir.querySelector('.isl');
+      if (!im) return;
+      plObs.observe(ir, { attributes: true, attributeFilter: ['hidden'] });
+      plObs.observe(im, { attributes: true, attributeFilter: ['class'] });
+      plIsl = im;
+    } catch (e) { /* 外殼不同來源就不管 */ }
+  }
+  function queueFree() {
+    if (plRaf || !pl) return;
+    plRaf = requestAnimationFrame(function () {
+      plRaf = 0;
+      if (!pl) return;
+      if (hroot() && hroot() !== plSeen) watch(); else watchIsland();
+      var slot = slots();
+      pl.classList.toggle('left', slot === 'l');
+      var off = document.hidden || document.documentElement.matches('.wos-parked,.wos-covered') || !notifyApi() || !slot;
+      if (off) { pl.hidden = true; return; }
+      pl.hidden = false;
+      var r = pl.getBoundingClientRect(), ib = islandBox();
+      // 靈動島出現時蓋住膠囊：左邊空著就移到左邊，不然先收起來（從靈動島往下滑一樣打開通知中心）
+      if (ib && ib.b > r.top && ib.l < r.right && ib.r > r.left) {
+        if (slot !== 'c' || !leftFree()) { pl.hidden = true; return; }
+        pl.classList.add('left');
+        r = pl.getBoundingClientRect();
+        if (ib.l < r.right + 6) { pl.hidden = true; return; }
+      }
+      pl.hidden = !homeFree(r.left + r.width / 2, r.top + r.height / 2);
+    });
+  }
+  // 從主畫面頂端往下拉
+  var pulling = null, pulled = false;
+  function zoneH() { var p = document.createElement('div'), v; p.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px);visibility:hidden'; document.body.appendChild(p); v = p.getBoundingClientRect().height || 0; p.remove(); return v + 52; }
+  function pullDown(e) {
+    if (pulling || (e.pointerType === 'mouse' && e.button !== 0) || !notifyApi() || document.documentElement.matches('.wos-parked,.wos-covered')) return;
+    var onPill = pl && !pl.hidden && pl.contains(e.target);
+    if (!onPill && (e.clientY > zoneH() || !homeFree(e.clientX, e.clientY, e.target))) return;
+    var vb = onPill && e.target.closest ? e.target.closest('[data-v]') : null;
+    pulling = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, v: vb ? vb.getAttribute('data-v') : (e.clientX > window.innerWidth * 0.6 ? 'c' : 'n'), t: 0, ly: e.clientY, vy: 0 };
+    pulled = false;
+  }
+  function pullMove(e) {
+    var P = pulling;
+    if (!P || e.pointerId !== P.id) return;
+    var dx = e.clientX - P.x, dy = e.clientY - P.y, now = Date.now();
+    if (!P.on) {
+      if (dy > 10 && dy > Math.abs(dx) * 1.2) {
+        var N = notifyApi();
+        if (!N || !N.drag('start', 0, P.v)) { pulling = null; return; }
+        P.on = true; pulled = true;
+      } else if (Math.abs(dx) > 12 || dy < -10) { pulling = null; return; }
+      else return;
+    }
+    if (e.cancelable) e.preventDefault();
+    if (P.t) P.vy = P.vy * 0.3 + 0.7 * ((e.clientY - P.ly) / Math.max(1, now - P.t));
+    P.t = now; P.ly = e.clientY;
+    notifyApi() && notifyApi().drag('move', dy, P.v);
+  }
+  function pullEnd(e) {
+    var P = pulling;
+    if (!P || e.pointerId !== P.id) return;
+    pulling = null;
+    if (!P.on) return;
+    var N = notifyApi();
+    if (N) N.drag(e.type === 'pointercancel' ? 'cancel' : 'end', e.clientY - P.y, P.v, Date.now() - P.t < 120 ? P.vy : 0);
+    setTimeout(function () { pulled = false; }, 0);
+  }
   function mount() {
     style(document);
+    try { if (window.top !== window && !document.getElementById('ync-css')) { var pc = document.createElement('style'); pc.id = 'ync-css'; pc.textContent = PCSS; (document.head || document.documentElement).appendChild(pc); } } catch (e) { /* 略過 */ }
+    if (window.top !== window) {
+      document.addEventListener('pointerdown', pullDown, true);
+      document.addEventListener('pointermove', pullMove, { capture: true, passive: false });
+      document.addEventListener('pointerup', pullEnd, true);
+      document.addEventListener('pointercancel', pullEnd, true);
+      // 主畫面外層（iPad 兩側的空白）沒有 touch-action:none：從頂端往下拉時別讓瀏覽器拿去捲動，不然手指會被 pointercancel 中斷
+      document.addEventListener('touchmove', function (e) { if (pulling && e.cancelable) e.preventDefault(); }, { capture: true, passive: false });
+      document.addEventListener('click', queueFree, true);
+      document.addEventListener('keyup', queueFree, true);
+      window.addEventListener('resize', queueFree);
+    }
     if (document.body) sync(); else document.addEventListener('DOMContentLoaded', sync);
     window.addEventListener('storage', function (e) { if (!e.key || /(^|:)warmth\.home\.statusbar$/.test(e.key)) sync(); });
     ['wos:shown','wos:hidden','wos:covered','wos:uncovered','visibilitychange'].forEach(function (event) {

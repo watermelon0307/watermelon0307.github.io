@@ -59,6 +59,8 @@ jobs:
         run: node tools/check/life-calendar.test.mjs
       - name: 讓 TA 知道你的行程：yw:lifeShare 預設開著、不蓋掉比較新的值；list_todos 只給你的和這位 TA 記的、有上限，關掉只回「對方沒有開放待辦」
         run: node tools/check/life-share.test.mjs
+      - name: 建角的平常的情緒、多維人格接進引擎：底色不同 24 小時後停在不同地方、挑活動跟著人格、舊角色每一步都跟以前一樣
+        run: node tools/check/emotion-base.test.mjs
       - name: 感知（她的生活有動靜才叫醒 TA）：判斷層與叫醒工作
         run: |
           node tools/percept-test/percept.test.mjs
@@ -143,6 +145,7 @@ jobs:
           node tools/check/review-2027.e2e.mjs
           for test in shared-ui preferences character-theme recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
           node --check os/app-switcher.js
+          node --check os/notify-center.js
           # 視窗測試也涵蓋手機寬度（390×844 觸控）的多工切換器與工作區；寬螢幕的長按 Home 條照舊
           node tools/perf-test/windows.e2e.mjs
           node tools/perf-test/window-ready.e2e.mjs
@@ -153,6 +156,8 @@ jobs:
           node tools/perf-test/prewarm.e2e.mjs
           node tools/perf-test/monitor.e2e.mjs
           node tools/perf-test/home-widgets.e2e.mjs
+          # 通知中心與控制中心：主畫面頂端往下拉／小膠囊／靈動島往下滑，真的訊息與待辦、暫停與勿擾開關、身分隔離（390×844、820×1180）
+          node tools/perf-test/notify-center.e2e.mjs
           node tools/check/life-calendar.e2e.mjs
           # 設定 › 待辦與行事曆：真的待辦、本週＝行事曆 API、TA 加的寫是誰加的、關掉「讓 TA 知道你的行程」後送給模型的內容沒有待辦（手機與 iPad）
           node tools/perf-test/todos.e2e.mjs
@@ -225,7 +230,7 @@ jobs:
         run: node tools/voice-music-test/voice-music.e2e.mjs
       - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）、建角的自主行為開關真的接到後端
         run: node tools/proactive-test/proactive.e2e.mjs
-      - name: 角色設定：三個入口、改了真的生效、還原、刪除、建角與角色設定的「TA 自己會做的事」與免打擾（手機與 iPad）
+      - name: 角色設定：三個入口、改了真的生效、還原、刪除、建角與角色設定的「TA 自己會做的事」與免打擾、多維人格與平常的情緒存成數字（手機與 iPad）
         run: node tools/char-test/settings.e2e.mjs
       - name: 角色生命檔案：建立與設定的人生時間軸、只讀的生命檔案、重置關係（手機與 iPad）
         run: node tools/lifefile-test/life.e2e.mjs

@@ -56,8 +56,12 @@ const SKIP_ANY_EXT = new Set(['.py', '.sh', '.pyc', '.blend', '.blend1', '.psd',
 const MUST_HAVE = [
   'index.html', 'index.app.js', 'index.app.css', 'yw-sqlite.wasm', 'manifest.webmanifest', 'warmth-os.js', 'warmth-os.css',
   'yw-native-runtime.js', 'yw-native.css', 'yw-screen.js', 'yw-screen.css',
+  // 帳號隔離、同步和離線還原要一起進入手機副本。
+  'sw.js', 'yw-idn.js', 'yw-lock.js', 'yw-cloud-save.js',
   'yowen-supabase.js', 'yowen-auth-config.js', 'vendor/supabase-js.2.119.2.js',
   'os/bridge.js', 'os/adapters.js', 'os/Main.dc.html', 'os/screen-chat.js', 'icons/icon-512.png',
+  // 角色休息與解鎖申請由擴充工具授權，手機版和網頁版共用同一套介面。
+  'os/chat-tools.js', 'os/chat-tools-ui.js', 'os/chat-tools.css', 'os/settings-hub.js',
   // Mobile MCP discovery, account-specific credentials, forms and tool validation.
   'os/Connect.html', 'os/connect.js', 'os/connect-mobile.js', 'os/connect.css', 'os/didi.js',
   'os/mcp.js', 'os/mcp-vault.js', 'os/mcp-cards.js', 'os/mcp-agent.js', 'os/flow/schema.mjs', 'os/flow/graph.mjs',

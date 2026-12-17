@@ -159,12 +159,34 @@
     let i = 0, failure;
     const run = async function () {
       while (!failure && i < items.length) {
-        try { await fn(items[i++]); } catch (error) { failure = error; }
+        try { await fn(items[i++]); } catch (error) { failure = failure || error || mkErr('SAVE_HTTP'); }
       }
     };
     const ws = []; for (let k = 0; k < Math.min(n, items.length); k++) ws.push(run());
     await Promise.all(ws);
     if (failure) throw failure;
+  }
+
+  // 清單仍逐路徑保存。相同內容只傳一次，讀舊存檔時分開驗證原檔和 gzip。
+  function validHash(h) { return typeof h === 'string' && /^[a-f0-9]{64}$/.test(h); }
+  function transferPlan(items, download) {
+    const lengths = new Map(), groups = new Map();
+    let total = 0;
+    for (const f of items) {
+      if (!validHash(f.h) || !Number.isSafeInteger(f.n) || f.n < 0 ||
+          (f.z != null && ![0, 1, false, true].includes(f.z)) ||
+          (lengths.has(f.h) && lengths.get(f.h) !== f.n)) throw mkErr('SAVE_CORRUPT');
+      lengths.set(f.h, f.n);
+      total += f.n;
+      if (!Number.isSafeInteger(total)) throw mkErr('SAVE_CORRUPT');
+      const key = f.h + (download && f.z ? '.gz' : '');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(f);
+    }
+    return { batches: Array.from(groups.values()), total };
+  }
+  function reusableFile(f) {
+    return f.p !== '#ls' && !f.p.startsWith('sqlite:') && !/(^|\/)secret\.key$/i.test(f.p) && !f.p.includes('/tts/');
   }
 
   // ---------------------------------------------------------------- 雲端（Supabase REST／Storage）
@@ -233,14 +255,16 @@
   }
   function rpc(name, args) { return http('POST', '/rest/v1/rpc/' + name, JSON.stringify(args || {}), { 'content-type': 'application/json' }, 'json'); }
   const objPath = function (p) { return p.split('/').map(encodeURIComponent).join('/'); };
-  async function stList(prefix) {
-    const out = new Set();
-    for (let off = 0; ; off += 1000) {
-      const L = await http('POST', '/storage/v1/object/list/' + BUCKET, JSON.stringify({ prefix: prefix, limit: 1000, offset: off, sortBy: { column: 'name', order: 'asc' } }), { 'content-type': 'application/json' }, 'json');
-      if (!Array.isArray(L)) throw mkErr('SAVE_HTTP', '雲端檔案清單格式不正確');
-      L.forEach(function (o) { if (o && o.name && o.id !== null) out.add(o.name); });
-      if (L.length < 1000) break;
-    }
+  function oldBlob(o, cutoff) {
+    const at = Date.parse(o.updated_at || o.created_at || '');
+    return o.id != null && at > 0 && at < cutoff;
+  }
+  async function stList(prefix, older) {
+    const out = new Set(), cutoff = Date.now() - 864e5;
+    await stListRaw(prefix, function (o) {
+      if (o.id !== null) out.add(o.name);
+      if (older && oldBlob(o, cutoff)) older.push(o.name);
+    });
     return out;
   }
   function stPut(path, bytes) { return http('POST', '/storage/v1/object/' + BUCKET + '/' + objPath(path), bytes, { 'content-type': 'application/octet-stream', 'x-upsert': 'true', 'cache-control': '3600' }); }
@@ -255,22 +279,33 @@
   }
   // 小號刪掉、或換了身分範圍之後，雲端還留著沒有存檔指著的資料夾：只刪放超過一天的檔案（別台可能正在第一次上傳）
   const K_GC = 'warmth.cloud.gc';
-  async function stListRaw(prefix) {
-    const out = [];
+  async function stListRaw(prefix, visit) {
+    const epoch = sessionEpoch, out = [];
     for (let off = 0; ; off += 1000) {
       const L = await http('POST', '/storage/v1/object/list/' + BUCKET, JSON.stringify({ prefix: prefix, limit: 1000, offset: off, sortBy: { column: 'name', order: 'asc' } }), { 'content-type': 'application/json' }, 'json');
       if (!Array.isArray(L)) throw mkErr('SAVE_HTTP', '雲端檔案清單格式不正確');
-      L.forEach(function (o) { if (o && o.name) out.push(o); });
+      assertSession(epoch);
+      for (const o of L) {
+        if (!o || typeof o.name !== 'string' || !o.name) continue;
+        if (visit) visit(o); else out.push(o);
+      }
       if (L.length < 1000) break;
     }
     return out;
   }
   // 清 Storage 時「不能刪」的名單：現在這份＋伺服器上每個保留的舊版本用到的檔案（只認 sha256，不管有沒有 .gz）。
   // 讀不到名單（伺服器還沒更新、連線失敗）→ 一個都不刪：留著多佔一點空間，總比刪掉以後找不回來好。
-  function pickDrop(names, keepHashes) {
-    if (!Array.isArray(keepHashes)) return [];
+  function validScope(sc) {
+    return typeof sc === 'string' && /^(?:origin|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(sc);
+  }
+  function pickDrop(names, keepHashes, current) {
+    if (!Array.isArray(keepHashes) || !keepHashes.every(validHash)) return [];
     const keep = new Set(keepHashes), out = [];
-    names.forEach(function (n) { if (!keep.has(String(n).replace(/\.gz$/, ''))) out.push(n); });
+    // 剛寫入的存檔也應在伺服器的保留清單裡。清單落後或缺漏時，整批延後清理。
+    if (current && !current.every(f => keep.has(f.h))) return [];
+    for (const n of names) {
+      if (typeof n === 'string' && /^[a-f0-9]{64}(?:\.gz)?$/.test(n) && !keep.has(n.slice(0, 64))) out.push(n);
+    }
     return out;
   }
   async function keptHashes(sc) {
@@ -283,19 +318,21 @@
     if (!force && Date.now() - last < 7 * 864e5) return 0;
     lsSet(K_GC + ':' + S.uid, String(Date.now()));
     const u = await rpc('warmth_save_usage', {});
-    const keep = new Set((u && Array.isArray(u.scopes) ? u.scopes : []).concat([scope()]));
+    if (!Array.isArray(u?.scopes) || !u.scopes.every(validScope)) return 0;
+    const keep = new Set(u.scopes.concat([scope()]));
     const old = Date.now() - 864e5, drop = [];
     assertSession(epoch);
-    const dirs = (await stListRaw(S.uid + '/')).filter(function (o) { return o.id === null && !keep.has(o.name); });
+    const dirs = (await stListRaw(S.uid + '/')).filter(function (o) { return o.id === null && validScope(o.name) && !keep.has(o.name); });
     for (const d of dirs) {
       assertSession(epoch);
-      const base = S.uid + '/' + d.name + '/b', kept = await keptHashes(d.name), cand = [];   // 存檔刪了，舊版本可能還在：那些檔案要留著
-      if (!kept) continue;
+      const base = S.uid + '/' + d.name + '/b', cand = [];
       (await stListRaw(base)).forEach(function (o) {
-        const at = Date.parse(o.updated_at || o.created_at || '') || 0;
-        if (o.id !== null && at && at < old) cand.push(o.name);
+        if (oldBlob(o, old)) cand.push(o.name);
       });
-      pickDrop(cand, kept).forEach(function (n) { drop.push(base + '/' + n); });
+      if (!cand.length) continue;
+      assertSession(epoch);
+      // 存檔刪了，舊版本可能還在。列完檔案再取得最新的保留清單。
+      pickDrop(cand, await keptHashes(d.name)).forEach(function (n) { drop.push(base + '/' + n); });
     }
     assertSession(epoch);
     if (drop.length) await stDel(drop);
@@ -319,6 +356,32 @@
     hcache.set(bytes, h); return h;
   }
   function pipe(bytes, Stream) { return new Response(new Blob([bytes]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
+  // 在讀取途中檢查解壓縮長度，損毀的備份不能無限制地展開。
+  async function unpackFile(bytes, expected, check) {
+    const reader = new Blob([bytes]).stream().pipeThrough(new W.DecompressionStream('gzip')).getReader();
+    const chunks = [];
+    let n = 0;
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        check();
+        if (done) break;
+        n += value.byteLength;
+        if (n > expected) throw mkErr('SAVE_CORRUPT');
+        chunks.push(value);
+      }
+      if (n !== expected) throw mkErr('SAVE_CORRUPT');
+    } catch (e) {
+      try { await reader.cancel(); } catch (_) { /* 保留原本的錯誤 */ }
+      check();
+      throw mkErr('SAVE_CORRUPT');
+    } finally { reader.releaseLock(); }
+    if (chunks.length === 1) return chunks[0];
+    const out = new Uint8Array(n);
+    let offset = 0;
+    for (const part of chunks) { out.set(part, offset); offset += part.byteLength; }
+    return out;
+  }
   function isShared(k) { const I = W.YWIdn; return I && typeof I.shared === 'function' ? !!I.shared(k) : SHARED_FALLBACK.test(k); }
   function requireVault(k) {
     // 缺少帳號對應或遮蔽規則時，無法判斷是否應使用帶帳號前綴的記錄。
@@ -853,14 +916,16 @@
     snap = snap || await snapshot();
     assertOwner(snap);
     const base = S.uid + '/' + scope() + '/b';
-    const have = await stList(base);
+    const older = [], have = await stList(base, older);
     const items = snap.files.concat([snap.ls]);
-    const total = items.reduce(function (n, f) { return n + f.n; }, 0) || 1; let done = 0, freed = null;
-    await pool(items, 3, async function (f) {
+    const { batches, total } = transferPlan(items, false);
+    let done = 0, freed = null;
+    await pool(batches, 3, async function (batch) {
       assertOwner(snap);
-      if (have.has(f.h + '.gz')) f.z = 1; else if (have.has(f.h)) f.z = 0;
+      const f = batch[0];
+      if (CAN_GZ && have.has(f.h + '.gz')) f.z = 1; else if (have.has(f.h)) f.z = 0;
       else {
-        const gz = CAN_GZ && f.n > 256 && !NO_GZ.test(f.p);
+        const gz = CAN_GZ && f.n > 256 && batch.every(item => !NO_GZ.test(item.p));
         const body = gz ? await pipe(f.bytes, W.CompressionStream) : f.bytes, key = base + '/' + f.h + (gz ? '.gz' : '');
         assertOwner(snap);
         try { await stPut(key, body); }
@@ -875,7 +940,8 @@
         f.z = gz ? 1 : 0;
       }
       assertOwner(snap);
-      done += f.n; set('syncing', Math.min(0.98, done / total));
+      for (const item of batch) item.z = f.z;
+      done += f.n * batch.length; set('syncing', Math.min(0.98, done / (total || 1)));
     });
     const manifest = { v: 1, sig: snap.sig, files: snap.files.map(function (f) { return { p: f.p, h: f.h, n: f.n, z: f.z }; }), ls: { h: snap.ls.h, n: snap.ls.n, z: snap.ls.z } };
     assertOwner(snap);
@@ -905,9 +971,11 @@
     S.cloud = res; S.pending = null;
     acknowledge(snap, res.rev);
     // 換下來的檔案：舊版本可能還用得到（找回以前的存檔），只刪「現在和所有保留版本都沒用到」的
-    keptHashes(scope()).then(function (kept) {
+    // 保留其他裝置可能還沒提交的新檔，沒有待清項目時也省下一次歷史查詢。
+    const candidates = pickDrop(older, items.map(f => f.h));
+    if (candidates.length) keptHashes(scope()).then(function (kept) {
       assertOwner(snap);
-      const drop = pickDrop(Array.from(have), kept && kept.concat(items.map(function (f) { return f.h; }))).map(function (n) { return base + '/' + n; });
+      const drop = pickDrop(candidates, kept, items).map(function (n) { return base + '/' + n; });
       if (drop.length) return stDel(drop);
     }).catch(function () { /* 下次再清 */ });
     gcOrphans(false).catch(function () { /* 一週後再清 */ });
@@ -941,22 +1009,59 @@
       curRev = current?.rev || 0;
     }
     const m = full.manifest, paths = new Set();
+    if (m.v != null && m.v !== 1) throw mkErr('SAVE_OLD');
+    if (m.ls != null && (typeof m.ls !== 'object' || Array.isArray(m.ls))) throw mkErr('SAVE_CORRUPT');
     for (const f of m.files) {
       if (!f || typeof f.p !== 'string' || !f.p || f.p === '#ls' || paths.has(f.p)) throw mkErr('SAVE_CORRUPT');
       paths.add(f.p);
     }
     const items = m.files.concat(m.ls ? [Object.assign({}, m.ls, { p: '#ls' })] : []);
-    if (!items.every(f => /^[a-f0-9]{64}$/.test(f.h) && Number.isSafeInteger(f.n) && f.n >= 0)) throw mkErr('SAVE_CORRUPT');
+    const { batches, total } = transferPlan(items, true);
+    if (full.size != null && full.size !== total) throw mkErr('SAVE_CORRUPT');
     if (m.sig && m.ls && await manifestSignature(m.files, m.ls.h) !== m.sig) throw mkErr('SAVE_CORRUPT');
-    const total = items.reduce(function (n, f) { return n + (Number(f.n) || 0); }, 0) || 1, out = new Map(); let done = 0;
-    // 全部下載、驗證完才動這台的資料：中途失敗＝這台原封不動
-    await pool(items, 4, async function (f) {
+    const out = new Map(), available = new Map();
+    let done = 0;
+    // 只取本次確認過、同帳號同身分的可攜快照。資料庫與設定一律從雲端讀取。
+    const checkActive = () => {
       assertSession(epoch);
-      let b = await stGet(base + '/' + f.h + (f.z ? '.gz' : ''));
-      if (f.z) { if (!CAN_GZ) throw mkErr('SAVE_OLD'); b = await pipe(b, W.DecompressionStream); }
-      if (b.byteLength !== f.n || await sha(b) !== f.h) throw mkErr('SAVE_CORRUPT');
-      assertSession(epoch);
-      out.set(f.p, b); done += Number(f.n) || 0; overlay(true, Math.min(0.98, done / total));
+      if (pullCtl?.signal.aborted) throw mkErr('SAVE_SKIP');
+    };
+    const checkTransfer = () => {
+      checkActive();
+      if (guard) assertOwner(guard.snap);
+    };
+    checkTransfer();
+    // 清單在途時也可能有編輯。已經需要重選版本，就在下載第一份檔案前停下。
+    if (guard && (edits !== guard.snap.generation ||
+        settingsSignature(lsExport()) !== settingsSignature(guard.snap.lsObj))) {
+      endPull();
+      if (hid) return histView(true);
+      return choose('conflict', full, await snapshot(), guard.reason);
+    }
+    if (guard) for (const f of guard.snap.files) {
+      if (reusableFile(f) && f.bytes instanceof Uint8Array) available.set(f.h, f.bytes);
+    }
+    // 全部驗證完才動這台的資料。先複製再計算雜湊，不能沿用可變陣列的快取。
+    await pool(batches, 4, async function (batch) {
+      checkTransfer();
+      const f = batch[0], cached = available.get(f.h);
+      const reuse = cached && batch.every(reusableFile);
+      let b;
+      if (reuse) b = new Uint8Array(cached);
+      else {
+        if (f.z && !CAN_GZ) throw mkErr('SAVE_OLD');
+        b = await stGet(base + '/' + f.h + (f.z ? '.gz' : ''));
+        checkTransfer();
+        if (f.z) b = await unpackFile(b, f.n, checkActive);
+      }
+      if (b.byteLength !== f.n) throw mkErr('SAVE_CORRUPT');
+      if (await sha(b) !== f.h) {
+        if (reuse) { hcache.delete(cached); throw mkErr('SAVE_STALE'); }
+        throw mkErr('SAVE_CORRUPT');
+      }
+      checkTransfer();
+      for (const item of batch) out.set(item.p, item === f ? b : b.slice());
+      done += f.n * batch.length; overlay(true, Math.min(0.98, done / (total || 1)));
     });
     let lsObj = null;
     if (m.ls) { try { lsObj = JSON.parse(dec(out.get('#ls'))); } catch (e) { throw mkErr('SAVE_CORRUPT'); } }
@@ -1045,7 +1150,17 @@
     assertSession(epoch);
     if (receipt?.deleted !== 1) throw mkErr('SAVE_CONFLICT');
     // 刪掉的這一份會留在歷史版本裡（還能找回），所以只刪沒有任何版本用到的檔案
-    try { const all = pickDrop(Array.from(await stList(base)), await keptHashes(sc)).map(function (n) { return base + '/' + n; }); if (all.length) await stDel(all); } catch (e) { /* 剩下的檔案下次再清 */ }
+    try {
+      const names = [];
+      await stList(base, names);
+      assertSession(epoch);
+      const kept = names.length ? await keptHashes(sc) : null;
+      assertSession(epoch);
+      if (kept?.length) {
+        const all = pickDrop(names, kept).map(function (n) { return base + '/' + n; });
+        if (all.length) await stDel(all);
+      }
+    } catch (e) { /* 剩下的檔案下次再清 */ }
     assertSession(epoch);
     if (S.uid) lsSet(K_OPT, S.uid); lsDel(K_ON); lsDel(K_REC); S.cloud = null; set('off');
   }

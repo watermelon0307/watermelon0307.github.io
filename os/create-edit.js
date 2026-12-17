@@ -111,7 +111,7 @@
       if (b.indexOf('外文名：') === 0) d.roman = rest;
       else if (/^(國籍|種族|代表物)：/.test(b)) b.split('；').forEach(function (p) { var v = p.slice(p.indexOf('：') + 1); if (p.indexOf('國籍：') === 0) d.nationality = v; else if (p.indexOf('種族：') === 0) d.species = v; else if (p.indexOf('代表物：') === 0) d.emblem = v; });
       else if (b.indexOf('MBTI：') === 0) d.mbti = rest;
-      else if (b.indexOf('多維人格（') === 0) C.DIMS.forEach(function (x) { var q = b.match(new RegExp(reEsc(x[1]) + ' (\\d+)（')); if (q) d.dims[x[0]] = +q[1]; });
+      else if (b.indexOf('多維人格（') === 0) Object.assign(d.dims, C.dimsFromText(b) || {});
       else if (/^(優點|缺點|恐懼|願望)：/.test(b)) [['優點', 'strengths'], ['缺點', 'flaws'], ['恐懼', 'fears'], ['願望', 'wishes']].forEach(function (x) { var q = b.match(new RegExp('(?:^|；)' + x[0] + '：([\\s\\S]*?)(?=；(?:缺點|恐懼|願望)：|$)')); if (q) d[x[1]] = q[1]; });
       else if (b.indexOf('說話方式：') === 0) rest.split('；').forEach(function (p) {
         if (p.indexOf('說話風格：') === 0) d.style = p.slice(5);
@@ -134,7 +134,7 @@
         var w = null; C.WORLDS.forEach(function (x) { if (!w && (rest === x[1] || rest.indexOf(x[1] + '。') === 0)) w = x; });
         if (w) { d.world = w[0]; d.worldNote = rest.slice(w[1].length + 1); } else left.push(b);
       }
-      else if (b.indexOf('平常的情緒（') === 0) C.MOODS.forEach(function (x) { var q = b.match(new RegExp(reEsc(x[1]) + ' (\\d+)')); if (q) d.mood[x[0]] = +q[1]; });
+      else if (b.indexOf('平常的情緒（') === 0) Object.assign(d.mood, C.moodFromText(b) || {});
       else if (b.indexOf('自己會做的事：') === 0) {
         // 這段只是提示詞；真正的開關讀角色資料（rebuild 最後的 C.autoFromData）。舊版的免打擾那句是固定的「22:00 到 08:00」，兩種都認得
         hasAuto = true;
@@ -154,6 +154,15 @@
     });
     if (!hasAuto) { C.AUTO.forEach(function (x) { d.auto[x[0]] = false; }); }
     return left;
+  }
+  /** 多維人格、平常的情緒：角色資料裡存了數字（data.dims／data.emotionBase，引擎在用的）就照數字；
+      沒有的（改版前建的角色）表單照文字或人格參數讀回來的值顯示，但 dimsReal／moodReal＝0：只改別的不會多寫欄位，TA 照舊 */
+  function numFirst(d, dt) {
+    var dn = C.pick100(dt.dims, C.DIM_KEYS), mn = C.pick100(dt.emotionBase, C.MOOD_KEYS);
+    if (dn) Object.assign(d.dims, dn);
+    if (mn) Object.assign(d.mood, mn);
+    d.dimsReal = dn ? 1 : 0; d.moodReal = mn ? 1 : 0;
+    return d;
   }
   function rebuild(ch) {
     var dt = ch.data || {}, d = C.blank(), x;
@@ -201,15 +210,16 @@
     // 整段讀得回來（xMode ''）：之後存檔時那一行照真的開關重寫；讀不回來（delta）：先換成真的開關再記 xBase，沒改到就不會多接一行
     if (ex.indexOf(C.EXTRA_HEAD + '\n') === 0) {
       var left = parseExtra(ex.slice(C.EXTRA_HEAD.length + 1), d);
+      numFirst(d, dt);   // 數字和文字不一樣（例如在別處改過補充設定）：照數字，補充設定那段原文留著（下面會判斷成讀不回來）
       var again = withD(d, function () { return C.EXTRA_HEAD + '\n' + C.extraList(d).join('\n'); });
       var same = again === ex || (d.dndOld && again.split(C.DND_TXT).join(C.DND_OLD) === ex);
       delete d.dndOld;
       if (!left.length && same) { d.xMode = ''; d.xKeep = ''; C.autoFromData(d, dt); }
       else { C.autoFromData(d, dt); d.xMode = 'delta'; d.xKeep = ex; d.xBase = withD(d, function () { return C.extraList(d); }); }
     } else if (ex) {
-      C.autoFromData(d, dt); d.xMode = 'delta'; d.xKeep = ex; d.xBase = withD(d, function () { return C.extraList(d); });
+      numFirst(d, dt); C.autoFromData(d, dt); d.xMode = 'delta'; d.xKeep = ex; d.xBase = withD(d, function () { return C.extraList(d); });
     } else {
-      C.autoFromData(d, dt); d.xMode = 'delta'; d.xKeep = ''; d.xBase = withD(d, function () { return C.extraList(d); });
+      numFirst(d, dt); C.autoFromData(d, dt); d.xMode = 'delta'; d.xKeep = ''; d.xBase = withD(d, function () { return C.extraList(d); });
     }
     return d;
   }
@@ -222,6 +232,7 @@
     if (was !== now) { d.proactive = pr.proactive; if (pr.cap) d.cap = pr.cap; }
     if (dt.speech && typeof dt.speech.callUser === 'string') d.callUser = dt.speech.callUser;
     C.autoFromData(d, dt);   // 「允許來電」也能在「誰可以主動找你」改；建立時的草稿（改版前預設不打電話）不算數，照角色資料
+    numFirst(d, dt);   // 多維人格、平常的情緒：引擎在用的數字為準；改版前建的角色（沒有數字）不會因為打開設定就多寫欄位
     return d;
   }
 
@@ -303,6 +314,9 @@
       var w = C.normalize(clone(rec.wip));
       // 改版前留下的未儲存修改：那時這幾個開關沒有作用，照角色資料，免得一存就悄悄改掉 TA 的行為
       if (rec.wip.autoReal !== 1) { w.auto = clone(d.auto); w.dnd = d.dnd; }
+      // 多維人格、平常的情緒（2026-12-17）：改版前的未儲存修改沒有這兩個旗標，照角色資料（不會一存就讓引擎開始照數字走）
+      if (rec.wip.dimsReal === undefined) w.dimsReal = d.dimsReal;
+      if (rec.wip.moodReal === undefined) w.moodReal = d.moodReal;
       if (snap(w) !== E.baseSnap) { E.d = w; E.resumed = true; }
     }
     E.dirty = snap(E.d) !== E.baseSnap;
@@ -398,7 +412,8 @@
       case 'speech': L = d.examples.filter(function (x) { return (x.q || '').trim() && (x.a || '').trim(); }).length; return [d.style, d.callUser && '叫你「' + d.callUser + '」', d.catchphrases.length && '口頭禪 ' + d.catchphrases.length + ' 個', L && '對話範例 ' + L + ' 組'].filter(Boolean).join('・');
       case 'rel': return [r.k === 'custom' ? one(d.relText, 16) || '自訂關係' : r.family ? '家人' + (d.relText ? '：' + one(d.relText, 12) : '') : r.n, '養成模式' + (d.growth ? '開' : '關'), d.circle.length && '身邊的人 ' + d.circle.length + ' 位'].filter(Boolean).join('・');
       case 'habit': return d.interests.slice(0, 3).join('、') || '作息、喜歡與不喜歡、雷點';
-      case 'emo': return d.showMood ? '聊天室會顯示 TA 的心情' : '聊天室不顯示 TA 的心情';
+      case 'emo': L = C.emoShift(d.mood); return [d.showMood ? '聊天室會顯示 TA 的心情' : '聊天室不顯示 TA 的心情',
+        d.moodReal !== 1 ? '心情底色照一般' : '心情底色' + (L.v > 0.02 ? '偏開朗' : L.v < -0.02 ? '偏低沉' : '跟一般差不多')].join('・');
       case 'auto':
         L = C.AUTO.filter(function (x) { return x[0] !== 'shopping' && d.auto[x[0]] === false; }).map(function (x) { return x[1].replace(/^主動/, ''); });
         return ['主動傳訊息：' + (d.proactive === 'off' ? '關閉' : d.proactive === 'low' ? '偶爾' : d.proactive === 'high' ? '高頻率（會員）' : d.proactive === 'custom' ? '每天最多 ' + d.cap + ' 次' : '一般'),

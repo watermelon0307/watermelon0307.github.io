@@ -12,8 +12,9 @@
      3. 接上假的模型（只在測試瀏覽器裡）：AI 第一次沒有回應 → 說實話；按「重試」→ 這次寫好了，標「AI 生成」，次數少一次；
         AI 寫好的那一塊再重試不會被蓋掉、不扣次數；重試還是失敗會照實說；一天 3 次用完就停。
      3b. 行事曆、動態：/phone/open 收得下、上鎖和養成門檻擋得住；行事曆只排真的紀錄（生日、你的計畫、TA 的提醒、AI 寫的日記和行程），
-        週／月切換、點了去真的地方（翻開日記、回到聊天）；動態兩個分頁、每一則標來源（範本照實標）、「在朋友圈打開」
-        「在 ANGEL.NET 打開」（直接打開 TA 的個人頁）、朋友圈看不到 TA 時照實說原因。
+        週／月切換、點了去真的地方（翻開日記、回到聊天）；動態兩個分頁、每一則標來源；沒接上 AI 時的範本不列出（只說有幾則）、
+        ANGEL.NET 只列公開的；「看這則」直接在 ANGEL.NET 打開那一則、「在朋友圈打開」「在 ANGEL.NET 打開」（TA 的個人頁）、
+        朋友圈看不到 TA 時照實說原因。
      4. 平板 820×1180：同樣的畫面（含行事曆、動態）。
      每一個畫面都檢查：手機和平板都不能左右捲動，看得到的按鈕都至少 44×44。
    需要 Playwright（Chromium）：本機沒有的話 npm i --no-save playwright && npx playwright install chromium。 */
@@ -493,16 +494,20 @@ async function seedCalFeed(p, c) {
     db.run("INSERT OR REPLACE INTO daily (date, kind, ref, data) VALUES (?, 'schedule', ?, ?)", today, c.id, JSON.stringify([
       { time: '09:00', activity: '在工作室畫分鏡', place: '工作室', mood: '專心', inner: '', source: 'ai' },
       { time: '19:30', activity: '去河堤散步', place: '河堤', mood: '放鬆', inner: '', source: 'ai' }]));
-    // 朋友圈：AI 寫的、沒接上 AI 時的範本、舊的（沒有記來源）；別人的貼文不算
+    // 朋友圈：AI 寫的、沒接上 AI 時的範本、舊的（沒有記來源：模型寫的一則、跟離線示範模型範本句一字不差的一則）；別人的貼文不算
     const post = (id, author, t, gen, text) => db.run("INSERT INTO posts (id, author_type, author_id, content, created_at, gen) VALUES (?, 'character', ?, ?, ?, ?)", id, author, text, t, gen);
     post('tpe_pa_' + c.id, c.id, now - H, 'ai', '今天的雲很低，像是伸手就摸得到。');
     post('tpe_pm_' + c.id, c.id, now - 2 * H, 'mock', '（範本）今天也是普通的一天。');
     post('tpe_po_' + c.id, c.id, now - 3 * D, null, '三天前的舊貼文：新買的鋼筆很好寫。');
+    post('tpe_pt_' + c.id, c.id, now - 4 * D, null, '下雨了，記得帶傘。');
     // ANGEL.NET：TA 的帳號發的兩則（AI 寫的、依資料整理的）
     const acc = db.get('SELECT id, handle FROM an_accounts WHERE id = ?', c.id);
     if (acc) {
       db.run("INSERT INTO an_posts (id, author, kind, text, gen, basis, created_at) VALUES (?, ?, 'post', ?, 'ai', '{}', ?)", 'tpe_an1_' + c.id, c.id, '在 ANGEL.NET 也想說：今天的雲很低。', now - 2 * H);
       db.run("INSERT INTO an_posts (id, author, kind, text, gen, basis, created_at) VALUES (?, ?, 'post', ?, 'sys', ?, ?)", 'tpe_an2_' + c.id, c.id, '連續畫圖第 30 天。', JSON.stringify({ facts: ['連續 30 天在聊天裡提到畫圖'] }), now - 5 * H);
+      // 不是公開的（熟人、私人）：TA 的手機不列
+      db.run("INSERT INTO an_posts (id, author, kind, text, gen, basis, vis, created_at) VALUES (?, ?, 'post', ?, 'ai', '{}', 'friends', ?)", 'tpe_an3_' + c.id, c.id, '只給熟人看的一句。', now - 3 * H);
+      db.run("INSERT INTO an_posts (id, author, kind, text, gen, basis, vis, created_at) VALUES (?, ?, 'post', ?, 'ai', '{}', 'private', ?)", 'tpe_an4_' + c.id, c.id, '只有自己看得到的一句。', now - 4 * H);
     }
     return { today, account: acc ? acc.handle : '' };
   }, c);
@@ -538,9 +543,10 @@ async function calFeed() {
   ok(!Object.keys(cal.days).some((k) => k > today), '後端：還沒到的日子沒有行程（不先編）', Object.keys(cal.days));
   eq(cal.items.filter((x) => x.kind === 'plan' && x.date < today).length, 0, '後端：計畫從建立那天才開始算');
   const fm = (await api(p, '/api/characters/' + c.id + '/phone/feed?src=moments')).body;
-  eq(fm.posts.map((x) => [x.gen, x.genLabel]), [['ai', 'AI 生成'], ['mock', '沒接上 AI 時的範本'], ['ai', 'AI 生成']], '後端・朋友圈：只有 TA 的貼文，新的照 posts.gen 標，舊的（沒有記）當 AI 生成');
+  eq(fm.posts.map((x) => [x.id.split('_')[1], x.gen, x.genLabel]), [['pa', 'ai', 'AI 生成'], ['po', 'ai', 'AI 生成']], '後端・朋友圈：只有 TA 自己寫的（AI 寫的、舊的不是範本句的），都標「AI 生成」');
+  eq(fm.hidden, 2, '後端・朋友圈：沒接上 AI 時的範本（mock 一則、舊的範本句一則）不給，只說有 2 則');
   const fa = (await api(p, '/api/characters/' + c.id + '/phone/feed?src=angel')).body;
-  eq(fa.posts.map((x) => x.genLabel), ['AI 生成', '依資料整理'], '後端・ANGEL.NET：每一則都帶 genLabel');
+  eq(fa.posts.map((x) => x.genLabel), ['AI 生成', '依資料整理'], '後端・ANGEL.NET：只有公開的兩則（熟人、私人的不給），每一則都帶 genLabel');
 
   // ---- 打開手機：行事曆 ----
   const fr = await openPhone(p, c);
@@ -592,9 +598,12 @@ async function calFeed() {
   await app(fr2, 'feed');
   const tabs = await fr2.$$eval('[data-a="ftab"]', (bs) => bs.map((b) => b.textContent + ':' + b.getAttribute('aria-selected')));
   eq(tabs, ['朋友圈:true', 'ANGEL.NET:false'], '動態：兩個分頁，先看朋友圈');
-  let cards = await fr2.$$eval('.tp-post', (ls) => ls.map((l) => ({ chip: (l.querySelector('.tp-chip') || {}).textContent || '', tpl: l.classList.contains('tpl'), note: !!l.querySelector('.tp-tplnote'), t: l.querySelector('.tx').textContent })));
-  ok(cards.length === 3 && cards.every((x) => x.chip), '朋友圈：TA 的三則貼文，每一則都有來源標示', cards);
-  ok(cards.filter((x) => x.tpl).length === 1 && cards.find((x) => x.tpl).chip === '沒接上 AI 時的範本' && cards.find((x) => x.tpl).note, '沒接上 AI 時的範本：標「沒接上 AI 時的範本」，寫明不是 TA 寫的', cards);
+  let cards = await fr2.$$eval('.tp-post', (ls) => ls.map((l) => ({ chip: (l.querySelector('.tp-chip') || {}).textContent || '', t: l.querySelector('.tx').textContent })));
+  eq(cards.map((x) => x.chip), ['AI 生成', 'AI 生成'], '朋友圈：TA 自己寫的兩則，每一則都標「AI 生成」');
+  t = await bodyText(fr2);
+  ok(!/（範本）今天也是普通的一天|下雨了，記得帶傘/.test(t), '沒接上 AI 時的範本：一句都不列出', t.slice(0, 300));
+  ok(/另外有 2 則是沒接上 AI 時自動留下的範本句，不是 TA 寫的/.test(t) && !!(await fr2.$('.tp-tplnote')), '照實說有 2 則範本沒有列出、為什麼', t.slice(0, 300));
+  ok(!!(await fr2.$('.tp-tplnote [data-a="setai"]')), '沒有設定 AI：範本說明旁邊有「去設定 AI」');
   await check(p, fr2, '動態・朋友圈', 'feed-moments');
   await fr2.click('[data-a="fmoments"]');
   ok(!!(await topFrame(p, 'Moments.dc.html').catch(() => null)), '按「在朋友圈打開」：打開朋友圈');
@@ -603,12 +612,29 @@ async function calFeed() {
   // ---- 動態：ANGEL.NET ----
   if (!(await fr3.$('[data-a="ftab"]'))) await app(fr3, 'feed');
   await fr3.click('[data-a="ftab"][data-t="angel"]'); await settle(fr3);
-  cards = await fr3.$$eval('.tp-post', (ls) => ls.map((l) => ({ chip: (l.querySelector('.tp-chip') || {}).textContent || '', bs: (l.querySelector('.bs') || {}).textContent || '' })));
-  eq(cards.map((x) => x.chip), ['AI 生成', '依資料整理'], 'ANGEL.NET：每一則都直接標 genLabel');
+  cards = await fr3.$$eval('.tp-post', (ls) => ls.map((l) => ({ chip: (l.querySelector('.tp-chip') || {}).textContent || '', bs: (l.querySelector('.bs') || {}).textContent || '', go: !!l.querySelector('[data-a="fpost"][data-p]') })));
+  eq(cards.map((x) => x.chip), ['AI 生成', '依資料整理'], 'ANGEL.NET：只列公開的兩則，每一則都直接標 genLabel');
   ok(/根據：連續 30 天/.test(cards[1] && cards[1].bs), '依資料整理的那則寫出根據', cards);
-  ok((await bodyText(fr3)).indexOf(sd.account) >= 0, 'ANGEL.NET：寫出 TA 的帳號');
+  ok(cards.every((x) => x.go), 'ANGEL.NET：每一則都有「看這則」', cards);
+  t = await bodyText(fr3);
+  ok(!/只給熟人看的一句|只有自己看得到的一句/.test(t), 'ANGEL.NET：熟人、私人的貼文不出現在 TA 的手機');
+  ok(t.indexOf(sd.account) >= 0, 'ANGEL.NET：寫出 TA 的帳號');
   await check(p, fr3, '動態・ANGEL.NET', 'feed-angel');
-  await fr3.click('[data-a="fangel"][data-id]');
+  // 「看這則」：用 N3 的深連結（an:open 帶 post）直接在 ANGEL.NET 打開那一則
+  await fr3.click('.tp-post [data-a="fpost"]');
+  const pf = await topFrame(p, 'Angel.html').catch(() => null);
+  ok(!!pf, '按「看這則」：打開 ANGEL.NET');
+  if (pf) {
+    const opened = await pf.waitForFunction((id) => !!document.querySelector('#anaside .an-post[data-post="' + id + '"], #ansheet .an-post[data-post="' + id + '"]'), 'tpe_an1_' + c.id, { timeout: 30000 }).then(() => true).catch(() => false);
+    ok(opened, 'ANGEL.NET 直接打開那一則貼文（an:open { post } → AN.openPost）');
+    ok(await pf.evaluate(() => sessionStorage.getItem('an:open') === null), 'an:open 用過就清掉');
+    await shot(p, 'feed-angel-post');
+  }
+  for (let i = 0; i < 4 && !/TaPhone/.test(await topPage(p)); i++) { await p.evaluate(() => WarmthOS.back()); await sleep(1200); }
+  const fr5 = await topFrame(p, 'TaPhone.html'); await settle(fr5);
+  if (!(await fr5.$('[data-a="ftab"]'))) await app(fr5, 'feed');
+  if (!(await fr5.$('[data-a="ftab"][data-t="angel"][aria-selected="true"]'))) { await fr5.click('[data-a="ftab"][data-t="angel"]'); await settle(fr5); }
+  await fr5.click('[data-a="fangel"][data-id]');
   const af = await topFrame(p, 'Angel.html').catch(() => null);
   ok(!!af, '按「在 ANGEL.NET 打開」：打開 ANGEL.NET');
   if (af) {
@@ -663,7 +689,7 @@ async function tablet() {
   await fr.click('[data-a="cview"][data-v="month"]'); await settle(fr);
   await check(p, fr, '平板・行事曆・月', 'tablet-calendar-month');
   await app(fr, 'feed');
-  ok((await fr.$$eval('.tp-post', (ls) => ls.length)) === 3, '平板・動態：朋友圈三則');
+  ok((await fr.$$eval('.tp-post', (ls) => ls.length)) === 2 && !!(await fr.$('.tp-tplnote')), '平板・動態：朋友圈兩則，範本只說有幾則');
   await check(p, fr, '平板・動態', 'tablet-feed');
   const c2 = await mkChar(p, '何星河', { privacyLock: { phone: true, diary: false } });
   const fr2 = await openPhone(p, c2);

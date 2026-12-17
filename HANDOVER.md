@@ -519,6 +519,24 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 資料：除了 `posts.gen` 沒有改資料表，只在 `daily.data` 的 JSON 多 src／why（ai_chats 每一則多 src），多一個設定鍵 `taphone:retry:<角色 id>`。回滾：revert 即可；舊程式不認得這些欄位，會照舊把範本內容當成 TA 的顯示。
 - 沒做：「和 TA 一起聽」按鈕（見上）；月曆不顯示農曆和節日（沒有真的資料來源）。
 
+## 7ao. TA 的手機「動態」：只放 TA 真的寫的公開貼文，點了直接打開那一則（2026-12-17）
+
+接在 7t 後面補完規格 T1。7t 已經做好「動態」App、兩個分頁、門檻和 `posts.gen`；這次改的是**放什麼**和**點了去哪裡**。
+- **朋友圈的範本不再列出**：以前 `gen='mock'` 的貼文照樣列，標「沒接上 AI 時的範本」；舊的（`gen` 是 NULL）一律標「AI 生成」——可是加欄位以前，沒接上 AI 時角色也會發朋友圈，寫的就是離線示範模型那幾句固定的話。現在只列模型寫的：`gen='ai'`，或 NULL 而且內容不是範本句。範本句從原始碼來：`index.app.js` 離線示範模型 `wdA`／`ywKinGen` 的 `"post"`，加上 `yw-nl.js` 各語言的示範朋友圈（`ywNL.LANGS[*].post`，原文＋括號中文）；`yw-taphone.js` 的 `TPL_POSTS`／`tplPosts()`／`isTplPost()`。新手教學的角色（`data.sandbox`）寫的都是教學劇本，一則都不列。
+  篩選放在 SQL 條件裡（`YWTaPhone.postShownSql`，範本句用 `json_each` 綁定），在分頁的 LIMIT 之前就篩掉，所以每一頁都滿、翻頁不漏不重複；條件先 `COALESCE(gen,'')`，永遠是真或假，`NOT` 同一句就是「範本」。第一頁另外回 `hidden`（有幾則範本），畫面照實說「另外有 N 則是沒接上 AI 時自動留下的範本句，不是 TA 寫的，所以不列在這裡」，沒設定 AI 時旁邊有「去設定 AI」；全部都是範本時寫「（TA 的名字） 在朋友圈還沒有 AI 寫的動態。之前的 N 則…」。畫面上的標籤只剩「AI 生成」「依資料整理」（`posts.gen` 本身沒動，朋友圈 App 自己怎麼顯示也沒動）。
+- **ANGEL.NET 只列公開的**：ANGEL.NET 的作者頁會讓互相追蹤的人看到「熟人」（`vis='friends'`）貼文；TA 的手機給你看的是公開動態，只列 `vis='public'`，而且來源要是認得的（`gen` 是 `ai`→「AI 生成」、`sys`→「依資料整理」），限時動態不列（`YWTaPhone.angelShown`）。這是在 `yw-angel.js` 的 `feed()` 之後篩（沒有改 `yw-angel.js`），翻頁照它的游標，所以一頁裡剛好都不是公開的時會是空的一頁，畫面寫「這一段沒有公開的貼文。」，「載入更早的貼文」照樣在。游標不合格現在照 ANGEL.NET 的規則回 400（以前吞掉回空的）。
+- **「看這則」**：ANGEL.NET 的每一張卡片右下角（44px 高），寫 sessionStorage `an:open`＝`{ post, account, t, owner }` 再打開 ANGEL.NET，直接開那一則貼文（`AN.openPost`；看不到、刪掉的由貼文頁說「找不到」）。「在 ANGEL.NET 打開」也改帶 `t`、`owner`（N3 的格式：超過 10 分鐘、換了登入帳號都不開）。
+  **在規格檔案清單外動到的**：`os/angel/an-main.js` 的深連結多一種 `post`（`LINK_Q` 加 `['p','post']`、`openLink` 一個分支；網址 `Angel.html?p=貼文 id` 也行）。貼文優先，所以同時帶 `account` 時，還不認得 `post` 的舊版會改開 TA 的個人頁，不會什麼都沒開。
+- **路由整理**：`GET /api/characters/:id/phone/feed` 的內容搬到 `index.app.js` 的 `ywTpFeed(A, id, q)`（回 `[內容, 狀態碼]`），路由只呼叫它；順序照舊：找不到角色 → 隱私鎖（上鎖只回 `locked`，連貼文表都不讀）→ 養成門檻 → 讀貼文。
+- 檔案：`index.app.js`（`ywTpFeed`、`/phone/feed` 路由）、`yw-taphone.js`、`os/ta-phone.js`、`os/ta-phone.css`、`os/angel/an-main.js`、`tools/device-test/taphone.test.js`、`tools/char-test/ta-phone.e2e.mjs`。`os/snoop-chat.js` 不用改（7t 已經寫了「動態」）。
+- 測試（兩支本來就在 `.github/workflows/check.yml`，沒有新的指令）：
+  - `node tools/device-test/run.js taphone`：範本句跟原始碼的離線示範模型、`yw-nl.js` 各語言一字不差；直接跑 `ywTpFeed` 本人（隱私鎖 `ac`／`ZNA`、`ywFeedCursor`＋`ywVisiblePosts`、`yw-angel.js` 的 `feed` 都是原本的程式）：上鎖時兩個分頁、帶游標都只回 `locked` 而且沒有讀任何貼文和帳號、TA 答應的期限內讀得到、過期又鎖上、只鎖日記不影響；先過鎖再過門檻；隱藏了 TA 回原因；範本（mock、舊的中文和英文範本句、教學角色）不列、`hidden` 數對；25 則 AI 夾 30 則範本翻頁：每頁 20、不漏不重複、`hidden` 只在第一頁；ANGEL.NET 熟人、私人、認不得來源、限時動態不列（對照：ANGEL.NET 自己的作者頁看得到熟人貼文），整頁都是熟人貼文時有 `next` 可以翻過去，游標不合格 400，封鎖回 `block`；`openAngel` 寫的 `an:open` 交給 `linkFrom` 開那一則、換帳號和超過 10 分鐘不開、`?p=`、舊格式 `{ account }` 照收。
+  - `node tools/char-test/ta-phone.e2e.mjs`（390×844、820×1180）：朋友圈只有兩則「AI 生成」、範本一句都不出現、照實說有 2 則和「去設定 AI」；ANGEL.NET 熟人和私人的不出現、每一則有「看這則」，按了 ANGEL.NET 直接打開那一則、`an:open` 用過就清掉，回來再按「在 ANGEL.NET 打開」開 TA 的個人頁；按鈕 44px、沒有橫向捲動。
+  - 也跑過：`PERF_ONLY=angel node tools/perf-test/perf.mjs`、`node tools/moments-test/moments.e2e.mjs --angel`（深連結）、完整的 `node tools/device-test/run.js`。
+- **遷移：沒有**。規格說「需要的話加 `posts.src`」：7t 已經加了 `posts.gen`，同一件事不再加第二欄。不改資料表、不加設定鍵，只多 sessionStorage `an:open` 的選填 `post`。
+  **回滾**：revert 這個提交即可。回到 7t 的樣子：範本貼文會再列出來（標「沒接上 AI 時的範本」）、舊的範本句會再被標成「AI 生成」、熟人貼文會再出現在 TA 的手機。舊版 ANGEL.NET 讀到 `{ post, account }` 會開 TA 的個人頁。
+- **已知限制**：舊的（NULL）貼文只認得出一字不差的範本句；如果以前離線示範模型的句子改過，更早的舊範本句會被當成模型寫的。朋友圈沒有單則的深連結，朋友圈的卡片沒有「看這則」，只有「在朋友圈打開」。ANGEL.NET 的公開篩選在 `feed()` 之後，極少數情況會有空的一頁（照實說，可以往前翻）。`Angel.html` 載 `an-main.js` 的 `?v=` 沒有改（換版時跟著 `sw.js` 一起更新）。
+
 ## 7u. 夢境資料安全：不靜默刪除、可以匯出、分級規則先組裝（2026-12-17）
 
 - **不再靜默刪除**（`os/dream-store.js`）：以前 `save()` 只留最近 40 個夢、每個夢最後 400 句，照樣回 `true`。現在 40／400 只是「建議」，超過了一個字都不刪；`save()` 一律回 `{ ok, over:'dreams'|'lines'|null, count, long, quota, error, db }`。`ok:false` 時 `error`：`quota`（QuotaExceededError）、`write`（瀏覽器不讓寫）、`read`（讀不到原本的存檔：為了不用空白蓋掉它，所以不寫）、`newer`（新版 App 寫的存檔，不蓋）。存檔 JSON 壞掉時，覆寫前先原樣搬到 `warmth.dream.broken.v1`；讀不懂的舊項目放進 `other` 原樣留著。清單是空的時候照實說原因（`YWDream.health()`）。
@@ -711,9 +729,67 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **已知限制**：關掉「分享生活」的新角色，主動找你時多半是時段問候（沒有回憶、還沒結束的事可聊時），次數不變；「免打擾」只管主動訊息與主動來電，早安晚安、節日等各自原本的時間規則照舊；免打擾的時段用的是這台裝置的時間（跟主動訊息一樣），角色的時區不影響你的睡覺時間。
 - **留給你決定**：新角色「主動打電話」要不要預設關？（這次照「不偷偷改行為」讓表單顯示後端本來的預設＝開；另一個做法是新角色預設寫 `proactiveCallOff:true`，表單顯示關，但這是改了新角色的行為。）
 
+## 7aj. 通知中心與控制中心（2026-12-17）
+
+- **打開方式**（三個入口，都不搶 W3 切換器、靈動島、iOS 左緣返回的手勢）：①主畫面最上面正中間的小膠囊（左半鈴鐺＝通知、右半＝控制中心；有新通知時鈴鐺旁邊出現紅色數字；看得到的部分 28px 高，觸控範圍上下補到 44px）。自訂狀態欄中間有東西時膠囊移到左邊，左邊也有東西就不出現；靈動島（計時器、音樂、通話）出現時膠囊讓到左邊，左邊不空就先收起來。②主畫面頂端（安全區＋52px 內）往下拉：手指在左 60% 是通知、右邊是控制中心，面板跟著手指下來，放手時拉超過 16%（最多 140px）或往下甩就打開，不然收回去；只在主畫面的空白處起手才算（按鈕、小組件、圖示、編輯模式的工具列上不算），iPad 上主畫面兩側的空白也算。③靈動島往下滑（來電的大島不算）：先收起展開的島、關掉正在顯示的橫幅，再打開通知。程式裡是 `WarmthNotify.open('n'|'c')`。
+- **收起**：×、底部橫條點一下或往上滑、在時鐘／標題／空白處往上滑、Esc、返回（iOS 左緣滑回、Android 返回鍵：`warmth-os.js` 的 popstate 跟切換器一樣先收起它，底下的 App 不動）。開著時底下的 `.wos-win` 暫時 `inert`（往下拉時放手後才鎖，免得拉到一半的手指被中斷），收起時還原焦點；開著時切換器會先收起，進入舊版／開機畫面時自動收起。系統或 App 的「減少動態」開著時沒有動畫，直接出現、直接收起。
+- **通知只記真的事件**（`os/notify-center.js`，`window.WarmthNotify`）：TA 傳來的訊息（同一段聊天疊成一則，寫「共 N 則新訊息」；你自己、系統訊息、角色之間的串門不記；你正看著那段聊天時不記；「訊息通知」關著時不記）、來電（正在響／未接；點下去還在響就接、已經結束就打開那位的聊天）、TA 在聊天裡幫你加的待辦（後端 `PiA` 的 `refresh todos` 事件之後讀 `/api/todos`，只算 `createdBy` 不是你、而且比第一次啟用通知中心晚建立的；點下去打開那位 TA 的聊天，找不到聊天就說「找不到和…的聊天，可能已經刪掉了」）、靈動島計時器時間到（時鐘不在畫面上時）。沒有任何範例通知；沒有通知時寫「沒有通知」和真的原因（「訊息通知」關著時直接說，旁邊一顆「打開通知設定」）。打開時對一次帳：`/api/conversations` 裡已經讀過（`unread` 0、最後一則不比通知新）的拿掉，來電用 `/api/calls/:id` 更新狀態。點通知＝打開對的地方並拿掉那則；×、往左滑、選取後按 Delete 清一則；「全部清除」要按兩下（第二下寫「確定清除 N 則」，4 秒內有效）。
+- **控制中心只放真的有作用的開關**，顯示的都是現在的設定：「暫停所有自主活動」＝ G1（7aa）的 `GET/PUT /api/autonomy/pause`，同一條後端路徑，之後一樣叫 `YWPhoneAgent.readPause()`、`YWPushSched.run()`；別處（誰可以主動找你）暫停了，這裡跟著 `autonomy` 事件改。「深夜勿擾」＝`YWPreferences.save({dnd})`（設定裡同一個開關），寫出時段和「現在生效中」。「主題」＝ `WarmthOS.setTheme`，七個主題縮圖（`os/dream-wall/*.webp`），平板排成一列七格。底下「誰可以主動找你」「通知與聲音」「動效、靈動島與開場」都打開真的頁面。
+- **順手修的**：`WarmthIsland.openConv`（靈動島橫幅、通知中心點訊息都用它）以前在聊天頁還留著（背景保留或疊在底下）時只寫 `sessionStorage wos.openConv` 再切過去，聊天頁不會重新載入、不會去讀，結果停在上一段聊天；現在換到前面後直接 `__openConv`，最多等 4 秒。靈動島新增 `viewing()`、`openConv()`、`hush()`（通知中心打開時收掉訊息橫幅，計時器響鈴和來電不動）；通知中心開著時不再跳訊息橫幅。
+- **樣式**：`warmth-os.css`「通知中心與控制中心」一段。z-index 9100（W3 切換器 9000 之上，TA 的鬧鐘卡 10036、靈動島 10040 之下），整片深色毛玻璃從上面滑下來（`cubic-bezier(.32,.72,0,1)` .42s），通知卡片淺色玻璃、深色字；平板、電腦內容欄最寬 560px 置中。按鈕都至少 44px，390／820 都沒有左右捲動，沒有「他／她」。膠囊和往下拉在 `os/statusbar.js`（主畫面本來就載它）。
+- **儲存**：`warmth.local.notify.v1`（`{v, list, dropped, todoAt}`；經過 `yw-idn.js`，每個身分各自一份；`warmth.local.*` 不進雲端存檔）。最多 100 則，超過拿掉最舊的並在畫面上寫「通知中心只留最近 100 則，更早的 N 則已經拿掉（訊息本身還在聊天裡）」；每則內容最多 90 字；寫不進去（空間不夠）時寫「這台裝置的儲存空間不夠，新的通知沒有存起來，重新整理後會看不到」；讀不懂時整份另存 `warmth.local.notify.v1.bak` 再重新開始。「通知預覽」是「只顯示名字」時不存訊息內容（只存「傳了一則訊息／語音／圖片／貼圖」），切過去時已經存的也一起換掉。換身分（`yw:owner-leaving`）後不再寫。
+- **測試**：`PLAYWRIGHT_MODULE=… node tools/perf-test/notify-center.e2e.mjs`（CI 也跑；`NOTIFY_SHOTS=資料夾` 存截圖）：390×844 觸控——膠囊觸控 44px、點開空狀態、左拉通知右拉控制中心、往上滑收起、拉太短不開、主畫面中間往下滑不開；真的訊息＋TA 的待辦（同一段疊成一則、你自己的待辦不算、紅色數字、打開就算看過）；點待辦打開沈硯的聊天、正在看的聊天不記；聊天裡讀過的自己拿掉、聊天頁還開著時點另一則也換到對的聊天；返回只收起面板；靈動島往下滑打開、計時器出現時膠囊讓到左邊不重疊、時間到記一則；只顯示名字不存內容；× 清一則、往左滑清一則、全部清除兩步；暫停所有自主活動（API 讀回 true／false、別處暫停這裡跟著變）、深夜勿擾、主題、打開「誰可以主動找你」；訊息通知關著不記；減少動態；100 則上限與畫面說明；讀不懂的資料另存 `.bak`；換帳號看不到、換回來還在。820×1180：膠囊、空狀態、從右邊往下拉、內容欄 560px、44px、沒有左右捲動。`check.yml` 也加了 `node --check os/notify-center.js`。
+- **遷移**：沒有資料表、沒有後端改動；新的只有這台裝置的 `warmth.local.notify.v1`（和 `.bak`），第一次打開時從「現在」開始記（以前 TA 加的待辦不補）。`sw.js` 預先快取（`SHELL_LIST`、`REOPEN`）、`index.html` 各加一行 `os/notify-center.js`，版本號沒動。**回滾**：退掉這次提交（`os/notify-center.js`、`os/statusbar.js`、`os/island.js`、`warmth-os.js` 的兩行、`warmth-os.css` 那一段、`index.html`／`sw.js` 那幾行、測試與 `check.yml` 兩行）；留下的 `warmth.local.notify.v1` 舊程式不讀，留著無害，可以刪。
+- **還沒做**：其他 App 裡面不能往下拉（只有主畫面和靈動島往下滑）；TA 的鬧鐘、叫醒電話卡（`YWPhoneAgent`）沒有另外記；W1 的「設定 › 待辦」合進來後，待辦通知可以改成打開那一頁。和其他工作包合併時要注意：這次動了 `warmth-os.js`（popstate 一行）、`os/island.js`、`os/statusbar.js`、`sw.js`、`index.html`。
+
+## 7ak. 建角的「平常的情緒」和多維人格：存成數字，接進情緒引擎與生活模擬（2026-12-17）
+
+- **以前的問題**：建角頁（`os/create.js`）「多維人格」八個拉桿、「平常的情緒」七個拉桿只寫成提示詞裡的一行字（`systemExtra`），後端的情緒引擎（`EmA`）每位角色都從同一個起點開始、回到同一個底色，生活模擬（`l0A`）空閒時做什麼也跟人格無關。
+- **存成數字**（角色資料 JSON，沒有資料表變更）：
+  - `data.dims = { ext, emo, rat, stab, soc, hum, ord, cur }`：八個維度，0–100 的整數。
+  - `data.emotionBase = { joy, calm, curious, tired, stress, sad, angry }`：七種平常的情緒，0–100 的整數。
+  - 後端 `BS` 用 `ywDimsN`／`ywEmoBaseN` 整理：只留認得的鍵，數字字串也收，超出就夾到 0–100、四捨五入，沒有一個有效值就整個拿掉。提示詞那一行照舊寫，文字不變。
+- **引擎怎麼用**（`index.app.js`，`EmA` 前面 `ywEmo*`／`ywDim*` 一段；只動了 `EmA`／`l0A` 和它們的幫手 `QmA`、`G3`、`Z7`、`TF`、`pJ`、`mc`、`I0A`、`UJ`）：
+  - **心情底色**：`ywEmoBaseOf` 把七個值換成 valence／arousal 的回歸點＝調校檔的底色（0.55／0.3）＋相對預設值的加權偏移；valence 最多 −0.15／+0.15、arousal −0.1／+0.15。新角色從這個底色開始（`EmA` 第四個參數），聊天或生活裡的事把心情帶走之後，慢慢回到這裡（`QmA`、`G3`）。下限的意思是：TA 平常不會一直停在「低落」或「煩躁」的標籤裡（休息時的標籤不會是負面的，測試有驗）。
+  - **起伏大小**：`ywVolOf` 看「情緒穩定」（`stab`）。越不穩定，互動的衝擊越大（`Z7` 乘上 `k`，最多 ×1.3），回到底色也越慢（半衰期乘上 `h`，最多 ×1.4）；越穩定反過來（最少 ×0.7／×0.6）。
+  - **空閒時做什麼**：`ywDimBias` 把八個維度換成每種空閒活動（出門、散步、發呆想事情、滑手機、讀書、創作、做家事、看劇、休息）的加分，最多 ±12（`needJitter` 是 24，所以人格是傾向，不是規定）。睡覺、吃飯、工作不受影響。
+  - **以預設值為中心**：所有效果都是「相對表單預設值」算的（情緒 `{joy:65,calm:70,curious:55,tired:30,stress:20,sad:12,angry:5}`、維度 `{ext:50,emo:50,rat:50,stab:55,soc:50,hum:50,ord:50,cur:60}`）。新角色什麼都不動直接存＝跟改版前一模一樣。
+  - 人格版本（`ywVerKeys`）多了 `dims`、`emotionBase`：換回某一版人設時，數字跟著那一版的文字一起換，不會人設是舊的、數字是新的。
+- **舊角色不變**：沒有 `dims`／`emotionBase` 的角色，引擎一律照舊（不從文字猜）。角色設定（`os/create-edit.js`）打開時：有數字就先讀數字（`numFirst`）；沒有就從提示詞那一行讀一次（`C.dimsFromText`／`C.moodFromText`），文字原樣保留。草稿多兩個旗標 `dimsReal`／`moodReal`：新角色一律是 1（寫數字）；舊角色是 0，**只有你動了拉桿或按「照這組數字」**才變 1、才寫進角色資料。只改別的欄位時，一個新欄位都不寫、提示詞那一行也不重寫。改版前留下的未儲存修改（沒有這兩個旗標）照角色資料補。
+- **畫面**：兩張卡底下各多一塊「會怎麼影響 TA」（`.cr-eng`，在 `os/create.css`）：
+  - 多維人格：「空閒時比較常／比較少…」（用活動名稱，跟生命檔案同一套）、「心情起伏 大一點，也平復得比較慢／小一點，平復得比較快／跟一般差不多」。
+  - 平常的情緒：心情／精神偏哪邊；夾到下限時寫「心情的底色最低就到這裡：TA 平常不會一直停在低落或煩躁。」；底下一行「心情被聊天或生活裡的事帶走之後，會慢慢回到這個底色。」
+  - 預覽用的數學和後端同一套（前端 `EMO_W`、`DIM_ACT`、`EMO_DEF`、`DIM_DEF`、活動名稱跟後端逐項比對，測試有驗）。
+  - 舊角色：寫明「這位角色是改版前建的：這些數字現在只寫在人設裡…還沒照它」＋「照這組數字」（44px）。這位角色的情緒引擎關著：寫明「數字會先存著，打開之後就照這裡」＋「到生命檔案打開情緒引擎」。
+  - 總覽那一列：「心情底色偏開朗／偏低沉／跟一般差不多」，舊角色是「心情底色照一般」。
+- **在規格檔案清單外動到的**：`os/create.css`（`.cr-eng` 樣式，只用主題變數，淺色、深色都照主題）、`index.app.js` 的 `BS` 白名單那一行、`ywVerKeys` 那一行。`os/create.js` 的 `relWarn`、`RT.blockReason`、`os/rating.js`、`os/bond.js` 沒動。
+- **測試**：
+  - `node tools/check/emotion-base.test.mjs`（新，加進 CI，81 項）。它從 `index.app.js` 取出引擎那幾段，用 vm 跑兩份：新的，和用反向字串替換重建的改版前版本（另外確認過這份重建跟改版前的檔案逐字相同）。驗的內容：
+    - 底色換算與上下限；休息時不會是負面標籤。
+    - 開朗與低沉的角色 24 小時後各自回到自己的底色。
+    - 穩定度決定起伏的大小。
+    - 外向的角色出門、散步、滑手機變多，發呆想事情變少。
+    - 舊角色（以及照預設值存的新角色）初始狀態、30 小時 15 次互動、3000 次挑活動、一整天的生活模擬、env 都跟改版前**逐步相同**。
+    - 整理函式、前後端表格一致、從文字讀回、`numFirst`。
+  - `node tools/char-test/settings.e2e.mjs`（`C2_ONLY=1` 只跑這段）：手機 390×844 與 iPad 820×1180。流程如下：
+    - 預覽的預設文字；拉拉桿，預覽跟著變。
+    - 建角，`data.dims`／`data.emotionBase` 真的存進去，引擎 `char_state` 的 valence 是低沉角色的 0.40。
+    - 角色設定讀回數字；改了存得進去。
+    - 數字先於文字（直接 PUT 改數字，表單照數字）；亂填的值被整理。
+    - 舊角色：引擎是 0.55／0.3；看得到說明，按鈕 44px。只改職業時不寫新欄位、提示詞一字不差；按「照這組數字」寫進 `dims`、文字不變；動情緒拉桿寫進 `emotionBase`。
+    - 情緒系統關閉時的說明，以及打開生命檔案。
+    - 沒有「他／她」，沒有左右捲動。
+- **遷移**：沒有資料表變更；新欄位在角色資料 JSON 裡，沒有＝跟以前一樣。**回滾**：退掉這次提交。舊程式的 `BS` 不認得 `dims`／`emotionBase`，讀的時候忽略、下次存角色時丟掉；引擎回到大家同一個底色；提示詞那一行一直都在，什麼都不會遺失。
+- **已知限制**：
+  - 引擎不讀舊角色的文字，舊角色要在角色設定裡按一次才會用上自己的數字。
+  - 快速建角也會寫預設的數字（行為跟沒寫一樣）。
+  - 「幽默」只影響看劇的傾向。
+  - 換到沒有數字的舊人設版本時，數字也會跟著拿掉（回到一般的方式）。
+- **順便發現、沒有修**（不在這次範圍）：手機寬度時 7ac 的「最近」小鍵（`.wos-recents`，44×44，`left: calc(50% + 90px)`，開著 2 個以上 App 才出現）蓋在建角、角色設定右下角的按鈕上，點不到。`settings.e2e` 的 phone 段、autonomy 390 段因此逾時；改版前的程式一樣會失敗（51 過 1 失敗）。 **之後已修好**：小鍵移進 Home 條那一條（7ac），`settings.e2e` 全過。
+
 ## 8. localStorage 一覽
 
-`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）、`warmth.local.notify.v1`（通知中心：TA 的訊息、來電、TA 加的待辦、計時器；最多 100 則；`.bak` 是讀不懂時另存的舊資料；見 7aj）
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）
 

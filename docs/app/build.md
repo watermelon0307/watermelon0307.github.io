@@ -30,9 +30,11 @@
 
 Android Gradle Plugin 在合併 assets 時會移除最後一個 `.gz` 副檔名並解壓一次。這會改變 Live2D 模型和本機文字辨識語言檔的路徑。`capacitor:copy:after` 在 Android 建置副本多包一層 gzip，合併後就保有原本的檔名與位元組。網站、`native/www` 與 iOS 副本都沿用原內容。更新 Android 工具鏈後請用實際產物重新確認。
 
+手機副本建立前，先檢查身分、鎖定、雲端存檔和離線程式是否在複製清單內。檢查成品時，`verify_assets.py` 讀取 `index.html` 的本機腳本和連結，比對首頁與 `sw.js` 的版本，確認帳號初始化、憑證庫和同步腳本的順序。接著對照本次提交的網站來源，防止手機副本與安裝包一起漏掉同一個檔案，或一起使用舊版。這項檢查只讀取本機檔案，不會請求外部網址。
+
 預先發行版在上傳 APK 和 IPA 之前，逐一比對 `native/www` 內的檔名、大小和 SHA-256，並讀取完整壓縮檔檢查校驗碼。缺檔、重名、外層未移除或混入桌面專用的執行檔時會停止。手機包仍保留桌面部署說明、下載用 ZIP 和授權聲明，桌面端需要的個別程式由部署包從網站取得。
 
-在儲存庫根目錄執行 `node --test native/scripts/android-assets.test.mjs` 與 `python3 native/scripts/test_verify_assets.py` 可重跑模擬測試。使用同一次編譯的 `native/www`，執行 `python3 native/scripts/verify_assets.py <安裝包路徑>` 可檢查 APK、AAB 或 IPA。這項檢查只比對內含的網頁資源，裝置相容性、系統簽章與啟動仍須分別驗證。
+在儲存庫根目錄執行 `node --test native/scripts/android-assets.test.mjs` 與 `python3 native/scripts/test_verify_assets.py` 可重跑模擬測試。使用同一次編譯的網站原始碼與 `native/www`，執行 `python3 native/scripts/verify_assets.py <安裝包路徑>` 可檢查 APK、AAB 或 IPA。這項檢查只比對內含的網頁資源，裝置相容性、系統簽章與啟動仍須分別驗證。
 
 ### 發布中斷時
 
