@@ -149,7 +149,12 @@
     if(S.mini && S.current) return miniHtml();
     return "";
   }
-  function render(){const root=$("#ywAudioRoot");if(root)root.innerHTML=rootHtml();wire();renderMini();}
+  function render(){const root=$("#ywAudioRoot");
+    // 「邊聽邊聊」開著時整個面板被它蓋住：不整塊重畫，只換上方的歌名。
+    // 不然每次播放、暫停、播完換下一首都會把輸入框換成新的，打到一半的字不見、手機鍵盤也收起來。關掉聊天時會照常重畫
+    const form=root&&S.open&&S.chatOpen?$("#ywaChatForm",root):null;
+    if(form){const note=$(".ywm-head .ywm-note",form.parentElement);if(note)note.textContent=currentTrack()?.name||"";return;}
+    if(root)root.innerHTML=rootHtml();wire();renderMini();}
 
   function nowHtml(){const t=currentTrack();if(!t)return `<div class="ywm-page ywm-now"><div class="ywm-empty">還沒有音樂。<br>先去「歌單」匯入手機裡的音檔，或貼上網易雲／QQ 音樂分享。</div><div class="ywm-actions"><button class="ywm-btn red" data-tab="list">＋ 匯入音樂</button><button class="ywm-btn" data-voice-settings="">替 TA 挑聲音</button></div><p class="ywm-note">角色點歌、歌曲／歌詞討論、安靜模式與一起聽紀錄從第一次開啟就能使用。</p></div>`;
     return `<div class="ywm-page ywm-now"><div class="ywm-disc-wrap"><div class="ywm-disc ${S.playing?"playing":""}">${t.cover?`<img src="${esc(t.cover)}" alt="">`:""}</div></div>
