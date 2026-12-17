@@ -57,6 +57,8 @@ jobs:
         run: |
           node tools/percept-test/percept.test.mjs
           node tools/percept-test/percept-wake.test.mjs
+          node tools/percept-test/percept-collect.test.mjs
+          node tools/voice-music-test/listen-log-writer.test.mjs
       - name: 一起刷抖音：從 MCP 工具結果挑影片、給 TA 的清單、卡片
         run: node tools/douyin-test/douyin.test.mjs
       - name: 聊天錯誤提示、同步與記憶隱私
@@ -107,6 +109,8 @@ jobs:
           node tools/relay-test/login-retry.e2e.mjs
           node tools/relay-test/login-tabs.e2e.mjs
           node tools/relay-test/relay-resend.e2e.mjs
+          node tools/percept-test/percept-collect.e2e.mjs
+          node tools/voice-music-test/listen-panel.e2e.mjs
           node tools/check/feedback.e2e.mjs
           node tools/check/experiments.e2e.mjs
           node tools/check/draft-storage.e2e.mjs
