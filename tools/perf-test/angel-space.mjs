@@ -1,4 +1,5 @@
 // 我的空間（N4）：真的瀏覽器裡改簡介、帳號名稱、興趣、封面（純色、相簿的照片）、主題色；草稿；從舊版 ANGEL.NET 帶入（按了才寫）。
+// 置頂與區塊（N5，verifyPins）：從貼文「⋯」置頂、滿 3 則被拒、刪掉的照實說並能拿掉、調整區塊（上移／開關）、最近互動只列真的紀錄。
 // 由 tools/perf-test/angel.mjs 的 verifyAngel 呼叫（PERF_ONLY=angel node tools/perf-test/perf.mjs）。
 // 手機 390×844、平板 820×1180，淺色和深色都截圖；按鈕至少 44px、沒有橫向捲動、文字沒有他／她。
 import assert from 'node:assert/strict';
@@ -167,4 +168,135 @@ export async function verifySpace({p,api,f,shot}) {
   await p.setViewportSize({width:390,height:844});
   await wait(600);
   console.log('✓ 平板：我的空間、編輯抽屜（淺色、深色）截圖');
+  await verifyPins({p,api,f,shot,snap,close,night,fit,ok});
+}
+
+// ---------- 置頂、區塊、最近互動（N5） ----------
+async function verifyPins({p,api,f,snap,close,night,fit,ok}) {
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const toast=()=>f.evaluate(()=>document.getElementById('antoast').textContent);
+  const pinsNow=async()=>(await api(p,'/api/an/space')).body.space.pins;
+  const openSpace=async()=>{ await close(); await f.click('#anme'); await f.waitForSelector('#ansheet .an-page[data-key=me] .an-sp-lay'); };
+  const menuPin=async id=>{   // 貼文的「⋯」→ 置頂那一列
+    await f.click('#ansheet .an-ppanel[data-tab=posts] .an-post[data-post="'+id+'"] [data-a=pmore]');
+    await f.waitForSelector('#ansheet [data-op=pin]');
+    const label=await f.evaluate(()=>document.querySelector('#ansheet [data-op=pin]').textContent);
+    await f.click('#ansheet [data-op=pin]');
+    return label;
+  };
+  assert.deepEqual(await pinsNow(),[],'一開始沒有置頂');
+  await openSpace();
+  assert.match(await f.evaluate(()=>document.querySelector('#ansheet .an-sp-pinhint')?.textContent||''),/置頂到我的空間/,'沒有置頂時說怎麼置頂（不是假按鈕，只是說明）');
+  const ids=await f.evaluate(()=>[...document.querySelectorAll('#ansheet .an-ppanel[data-tab=posts] .an-list > .an-post')].map(x=>x.dataset.post).slice(0,5));
+  assert.equal(ids.length,5);
+  assert.equal(await menuPin(ids[1]),'置頂到我的空間');
+  await f.waitForSelector('#ansheet .an-sp-pins .an-post[data-post="'+ids[1]+'"]');
+  assert.match(await toast(),/已置頂到我的空間/);
+  assert.deepEqual(await pinsNow(),[ids[1]]);
+  // 再置頂兩則（後端），滿 3 則後從畫面再置頂一則：被拒、照實說，舊的不被擠掉
+  for(const id of [ids[2],ids[3]]) assert.equal((await api(p,'/api/an/space/pin',{body:{post:id}})).status,200);
+  await openSpace();
+  assert.equal(await f.evaluate(()=>document.querySelector('#ansheet .an-sp-pins .an-sec small').textContent),'3 / 3');
+  assert.equal(await menuPin(ids[4]),'置頂到我的空間');
+  await f.waitForFunction(()=>/最多置頂 3 則/.test(document.getElementById('antoast').textContent));
+  assert.deepEqual(await pinsNow(),[ids[3],ids[2],ids[1]],'第 4 則被拒，原本的 3 則都還在');
+  assert.equal(await f.evaluate(()=>document.querySelectorAll('#ansheet .an-sp-pins .an-post').length),3);
+  // 置頂的那一則：「⋯」顯示「取消置頂」
+  await f.click('#ansheet .an-sp-pins .an-post[data-post="'+ids[3]+'"] [data-a=pmore]');
+  await f.waitForSelector('#ansheet [data-op=pin]');
+  assert.equal(await f.evaluate(()=>document.querySelector('#ansheet [data-op=pin]').textContent),'取消置頂');
+  await f.evaluate(()=>AN.closeSheet(true));
+  await f.waitForSelector('#ansheet .an-page[data-key=me]');
+  console.log('✓ 從貼文「⋯」置頂到我的空間；滿 3 則時再置頂被拒、照實說，舊的不被擠掉；置頂的顯示「取消置頂」');
+
+  // 最近互動：只列 AI 帳號真的按的讚和留言（直接寫進資料庫的兩筆，代表 tick 寫的紀錄）
+  const ai=(await api(p,'/api/an/people')).body.people.find(x=>x.ai && !x.sys && x.block!=='block');
+  assert.ok(ai,'有 AI 角色帳號');
+  await p.evaluate(([who,a,b])=>{ const db=YWVecMemApp.db, t=Date.now();
+    db.run("INSERT OR IGNORE INTO an_reacts(post, actor, kind, why, created_at) VALUES(?,?,'like','熟悉度 72',?)",a,who,t-60000);
+    db.run("INSERT INTO an_comments(id, post, author, text, gen, created_at) VALUES('e2e_ai_cm',?,?,'這張的光線很溫柔','ai',?)",b,who,t-30000); },[ai.id,ids[2],ids[3]]);
+  const truth=await p.evaluate(()=>{ const db=YWVecMemApp.db;
+    return db.get("SELECT COUNT(*) n FROM an_reacts r JOIN an_posts p ON p.id=r.post JOIN an_accounts a ON a.id=r.actor WHERE p.author='me' AND p.deleted=0 AND r.kind='like' AND r.actor<>'me' AND a.ai=1 AND r.actor NOT IN (SELECT target FROM an_blocks WHERE kind='block')").n +
+      db.get("SELECT COUNT(*) n FROM an_comments c JOIN an_posts p ON p.id=c.post JOIN an_accounts a ON a.id=c.author WHERE p.author='me' AND p.deleted=0 AND c.deleted=0 AND c.author<>'me' AND a.ai=1 AND c.author NOT IN (SELECT target FROM an_blocks WHERE kind='block')").n; });
+  await openSpace();
+  let r=await f.evaluate(()=>{ const b=document.querySelector('#ansheet [data-blk=recent]');
+    return {sub:b.querySelector('.an-sec small').textContent,rows:[...b.querySelectorAll('.an-row')].map(x=>({t:x.innerText,ai:!!x.querySelector('.an-ai'),gen:x.querySelector('.an-gen')?.textContent,h:x.offsetHeight,id:x.dataset.id})),
+      all:b.querySelector('[data-op=all]')?.textContent||''}; });
+  assert.match(r.sub,/不是瀏覽紀錄/);
+  assert.equal(r.rows.length,Math.min(3,truth),'區塊顯示最新 3 筆（資料庫裡 '+truth+' 筆）');
+  assert.ok(r.rows.every(x=>x.ai && x.gen==='AI 生成' && x.h>=44),'每一列標 AI 帳號和「AI 生成」、至少 44px '+JSON.stringify(r.rows));
+  assert.match(r.rows[0].t,/這張的光線很溫柔/,'最新的是那則留言');
+  assert.match(r.rows[1].t,/理由：熟悉度 72/,'按讚附真的理由');
+  if(truth>3) assert.match(r.all,new RegExp('看全部（'+Math.min(truth,12)+'）'));
+  await f.click('#ansheet [data-blk=recent] .an-row');
+  await f.waitForFunction(id=>document.querySelector('#ansheet .an-post[data-post="'+id+'"] .an-reply, #ansheet .an-reply'),ids[3]);
+  await f.evaluate(()=>AN.closeSheet(true));
+  await f.waitForSelector('#ansheet .an-page[data-key=me]');
+  console.log('✓ 最近互動：只列 AI 帳號真的按讚和留言，每列標「AI 生成」、附理由，點了打開那則貼文');
+
+  // 截圖：置頂＋區塊（手機淺色、深色）
+  await f.evaluate(()=>{document.querySelector('#ansheet .an-sh-b').scrollTop=0;});
+  ok(await fit(),'我的空間（置頂、區塊）');
+  await snap('angel-space-pins-phone');
+  await f.evaluate(()=>{const b=document.querySelector('#ansheet .an-sh-b');b.scrollTop=document.querySelector('#ansheet [data-blk=favs]').offsetTop-60;});
+  await snap('angel-space-blocks-phone');
+  await night(true); await wait(300);
+  await f.evaluate(()=>{document.querySelector('#ansheet .an-sh-b').scrollTop=0;});
+  await snap('angel-space-pins-phone-dark');
+  await f.evaluate(()=>{const b=document.querySelector('#ansheet .an-sh-b');b.scrollTop=document.querySelector('#ansheet [data-blk=favs]').offsetTop-60;});
+  await snap('angel-space-blocks-phone-dark');
+  await night(false); await wait(300);
+
+  // 在我的空間裡刪掉一則置頂的貼文：馬上重畫，不顯示、說有幾則，按了才從清單拿掉
+  await openSpace();
+  await f.click('#ansheet .an-sp-pins .an-post[data-post="'+ids[2]+'"] [data-a=pmore]');
+  await f.waitForSelector('#ansheet [data-op=del]');
+  await f.click('#ansheet [data-op=del]');
+  await f.waitForSelector('#ansheet [data-ok]');
+  await f.click('#ansheet [data-ok]');
+  await f.waitForSelector('#ansheet .an-page[data-key=me] [data-pingone]');
+  r=await f.evaluate(()=>({note:document.querySelector('#ansheet [data-pingone]')?.innerText||'',n:document.querySelectorAll('#ansheet .an-sp-pins .an-post').length}));
+  assert.match(r.note,/有 1 則已經刪除/); assert.equal(r.n,2);
+  assert.equal((await pinsNow()).length,3,'打開時不默默改清單');
+  await snap('angel-space-pins-gone-phone');
+  await f.click('#ansheet [data-op=pinclean]');
+  await f.waitForFunction(()=>!document.querySelector('#ansheet [data-pingone]') && document.querySelectorAll('#ansheet .an-sp-pins .an-post').length===2);
+  assert.deepEqual(await pinsNow(),[ids[3],ids[1]]);
+  console.log('✓ 置頂的貼文刪掉了：照實說有幾則，按「從置頂拿掉」才改清單');
+
+  // 調整區塊：最近互動移到最上面、關掉我的收藏
+  await f.click('#ansheet [data-op=layout]');
+  await f.waitForSelector('#ansheet .an-sp-lays .an-sp-lrow');
+  ok(await fit(),'調整區塊');
+  await snap('angel-space-layout-phone');
+  for(let i=0;i<3;i++) await f.click('#ansheet .an-sp-lrow:nth-child('+(4-i)+') [data-mv="-1"]');
+  r=await f.evaluate(()=>({order:[...document.querySelectorAll('#ansheet .an-sp-lrow b')].map(x=>x.textContent),focus:document.activeElement?.getAttribute('aria-label')||''}));
+  assert.deepEqual(r.order,['最近互動','我的收藏','我加入的社群','我的活動']);
+  assert.match(r.focus,/最近互動/,'焦點跟著移動的那一個');
+  await f.click('#ansheet .an-sp-lrow:nth-child(2) [role=switch]');
+  assert.equal(await f.evaluate(()=>document.querySelector('#ansheet .an-sp-lrow:nth-child(2) [role=switch]').getAttribute('aria-checked')),'false');
+  await f.click('#ansheet [data-save]');
+  await f.waitForFunction(()=>document.querySelector('#ansheet .an-sh-h h2')?.textContent==='我的空間' && document.querySelector('#ansheet .an-sp-blk[data-blk]:not([data-blk=pins])')?.dataset.blk==='recent');
+  r=await f.evaluate(()=>[...document.querySelectorAll('#ansheet .an-sp-blk[data-blk]')].map(x=>x.dataset.blk));
+  assert.deepEqual(r.filter(x=>x!=='pins'),['recent','comms','events'],'順序照存的、收藏區塊不見了');
+  assert.deepEqual((await api(p,'/api/an/space')).body.space.blocks,[{id:'recent',on:true},{id:'favs',on:false},{id:'comms',on:true},{id:'events',on:true}]);
+  await snap('angel-space-layout-saved-phone');
+  console.log('✓ 調整區塊：上移、開關（44px、焦點跟著走），存了之後順序照改、關掉的不顯示');
+
+  // 平板：淺色、深色
+  await close();
+  await p.setViewportSize({width:820,height:1180}); await wait(600);
+  await openSpace();
+  ok(await fit(),'平板我的空間（置頂、區塊）');
+  await snap('angel-space-pins-tablet');
+  await night(true); await wait(300);
+  await snap('angel-space-pins-tablet-dark');
+  await f.click('#ansheet [data-op=layout]');
+  await f.waitForSelector('#ansheet .an-sp-lays .an-sp-lrow');
+  ok(await fit(),'平板調整區塊');
+  await snap('angel-space-layout-tablet-dark');
+  await night(false);
+  await close();
+  await p.setViewportSize({width:390,height:844}); await wait(600);
+  console.log('✓ 平板：置頂、區塊、調整區塊（淺色、深色）截圖');
 }

@@ -512,6 +512,7 @@
       vis: p.vis, community: p.community || null, event: p.event || null, expires: p.expires_at ? Number(p.expires_at) : null,
       likes: c.like || 0, favs: c.fav || 0, comments: c.comments || 0, liked: !!c.my_like, faved: !!c.my_fav, mine: p.author === ME
     };
+    if (v.mine) v.pinned = (related && related.pins ? related.pins : pinSet(db)).has(p.id);   // 貼文的「⋯」用：置頂到我的空間／取消置頂
     if (p.ref && p.kind === 'quote') {
       var q = related ? related.quotes.get(p.ref) : db.get('SELECT * FROM an_posts WHERE id = ?', p.ref);
       v.quote = q && q.kind !== 'story' && canSee(q, related ? related.blocks : blocks(db),db,now,related?.friends) && restrict(p.vis,q.vis) === p.vis ? { id: q.id, vis:q.vis, text: clip(q.text, 120), author: view(acc.get(q.author)), genLabel: genLabel(q.gen), at: Number(q.created_at) } : { gone: true };
@@ -569,6 +570,7 @@
       groups:keyed(db,'an_communities',rows.map(p => p.community)),
       blocks:blocks(db)
     };
+    if (rows.some(p => p.author === ME)) related.pins = pinSet(db);   // 只有你的貼文才看置頂（讀一次設定）
     var authors = rows.map(p => p.author);
     related.quotes.forEach(p => authors.push(p.author));
     const friendIds = Array.from(new Set(Array.from(related.quotes.values()).filter(q=>q.vis==='friends' && q.author!==ME).map(q=>q.author)));
@@ -646,6 +648,30 @@
     { id: 'violet', name: '電子紫', colors: ['#a9a1e1', '#dce0fa'] }
   ];
   var HANDLE = /^[a-z0-9_.]{3,16}$/, UPLOAD = /^\/uploads\/(?!\.)[\w.-]{1,180}$/;
+  // 置頂（N5）：最多 PIN_MAX 則你自己的動態或引用（id 照存，刪掉的在畫面上拿掉並說明，不默默清）。
+  // 區塊：BLOCKS 這幾個可以排序、開關（存成 [{id, on}]），讀取時補上沒寫過的（預設開著，排在最後）。
+  var PIN_MAX = 3, PIN_ID = /^[A-Za-z0-9_.:-]{1,80}$/, BLOCKS = ['favs', 'comms', 'events', 'recent'];
+  function pinsOf(v) {
+    var out = [];
+    (Array.isArray(v) ? v : []).forEach(function (x) { if (typeof x === 'string' && PIN_ID.test(x) && out.indexOf(x) < 0) out.push(x); });
+    return out.slice(0, PIN_MAX);
+  }
+  function pinSet(db) { var s = spaceRaw(db); return new Set(s ? pinsOf(s.pins) : []); }
+  function blocksOf(v) {
+    var out = [], seen = {};
+    (Array.isArray(v) ? v : []).forEach(function (b) {
+      if (b && typeof b === 'object' && BLOCKS.indexOf(b.id) >= 0 && !seen[b.id]) { seen[b.id] = 1; out.push({ id: b.id, on: b.on !== false }); }
+    });
+    BLOCKS.forEach(function (id) { if (!seen[id]) out.push({ id: id, on: true }); });
+    return out;
+  }
+  // 這則貼文能不能置頂：只收你自己、還在的動態或引用（限時動態、新聞、別人的都不行）
+  function pinProblem(row) {
+    if (!row || row.deleted) return { error: '找不到這則貼文，可能已經刪除了', status: 404, field: 'pins' };
+    if (row.author !== ME) return { error: '只能置頂你自己的貼文', status: 403, field: 'pins' };
+    if (row.kind !== 'post' && row.kind !== 'quote') return { error: '只能置頂動態和引用，限時動態不行', status: 400, field: 'pins' };
+    return null;
+  }
   function palIdx(i) { return typeof i === 'number' && i % 1 === 0 && i >= 0 && i < PALETTES.length; }
   function oneLine(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim(); }
   function len(s) { return Array.from(s).length; }
@@ -674,6 +700,7 @@
       photo: typeof s.photo === 'string' && UPLOAD.test(s.photo) ? s.photo : '',   // 上次用過的照片：換成純色後還能點回來
       accent: palIdx(s.accent) ? s.accent : -1,
       legacy: s.legacy === 'done' || s.legacy === 'skip' ? s.legacy : '',
+      pins: pinsOf(s.pins), blocks: blocksOf(s.blocks),
       rev: Number(s.rev) > 0 ? Math.floor(Number(s.rev)) : 0,
       at: Number(s.at) || 0
     };
@@ -686,7 +713,7 @@
     var db = D.db, now = D.now();
     sp.rev = sp.rev + 1; sp.at = now;
     if (sp.cover.kind === 'image') sp.photo = sp.cover.url;
-    db.setSetting(K.space, { v: 1, bio: sp.bio, handle: sp.handle, interests: sp.interests, cover: sp.cover, photo: sp.photo || '', accent: sp.accent, legacy: sp.legacy, rev: sp.rev, at: sp.at });
+    db.setSetting(K.space, { v: 1, bio: sp.bio, handle: sp.handle, interests: sp.interests, cover: sp.cover, photo: sp.photo || '', accent: sp.accent, legacy: sp.legacy, pins: sp.pins || [], blocks: sp.blocks || blocksOf(null), rev: sp.rev, at: sp.at });
     applyMe(db, sp, now);
     return sp;
   }
@@ -710,8 +737,55 @@
   function spaceView(D) {
     var db = migrate(D.db), a = account(D, ME);
     if (!a) return null;
-    var sp = space(db);
-    return { space: sp, account: a, legacy: legacyOffer(D, sp), palettes: PALETTES, limits: SPACE_LIM, defaultHandle: handleOf(ME) };
+    var sp = space(db), c = cfg(db), fv = favs(D), pin = pinned(D, sp);
+    return {
+      space: sp, account: a, legacy: legacyOffer(D, sp), palettes: PALETTES, limits: Object.assign({ pins: PIN_MAX }, SPACE_LIM), defaultHandle: handleOf(ME),
+      pinned: pin.posts, pinsGone: pin.gone,
+      // 區塊的內容（一次回齊，手機不用來回）：收藏只有你看得到；最近互動只列 AI 帳號真的按的讚和寫的留言
+      favs: { total: fv.length, items: fv.slice(0, 3), cap: FAV_CAP },
+      comms: communities(D).filter(function (x) { return x.joined; }).map(function (x) { return { id: x.id, name: x.name, topic: x.topic, members: x.members, posts: x.posts, last: x.last }; }),
+      events: myEvents(D),
+      recent: { items: recent(D, RECENT_MAX), max: RECENT_MAX, paused: c.freq === 'off', ai: !!c.ai }
+    };
+  }
+  // 置頂的貼文：照存的順序；已經刪除（或不再是你的動態）的不顯示，只回數量讓畫面說明
+  function pinned(D, sp) {
+    var db = D.db, out = [], gone = 0;
+    if (!sp.pins.length) return { posts: out, gone: 0 };
+    var rows = keyed(db, 'an_posts', sp.pins), acc = accounts(db, true), cnt = counts(db, sp.pins), pins = new Set(sp.pins);
+    sp.pins.forEach(function (id) {
+      var r = rows.get(id);
+      if (pinProblem(r)) { gone++; return; }
+      out.push(postView(db, r, acc, cnt, false, { pins: pins, quotes: keyed(db, 'an_posts', [r.kind === 'quote' && r.ref]), groups: keyed(db, 'an_communities', [r.community]), blocks: blocks(db) }, D.now()));
+    });
+    return { posts: out, gone: gone };
+  }
+  // 我的活動：你發起的（還在的）和你在名單裡的公共事件
+  function myEvents(D) {
+    var db = D.db;
+    return db.all("SELECT * FROM an_events WHERE spread <> 2 AND (src = 'user' OR instr(actors, '\"me\"') > 0) ORDER BY created_at DESC LIMIT 30").map(function (e) {
+      var own = e.src === 'user' && e.ref ? db.get("SELECT id FROM an_posts WHERE id = ? AND author = 'me' AND deleted = 0", e.ref) : null;
+      var np = db.get("SELECT id FROM an_posts WHERE kind = 'news' AND deleted = 0 AND event = ? LIMIT 1", e.id);
+      return { id: e.id, title: e.title, body: clip(e.body, 80), at: Number(e.created_at), src: e.src, srcLabel: e.src === 'user' ? '你發起的活動' : e.src === 'world' ? '世界頻道' : '社群', post: own ? own.id : null, news: np ? np.id : null };
+    });
+  }
+  // 最近互動：AI 帳號對你最近 200 則動態真的按的讚、寫的留言（an_reacts／an_comments），新的在前。
+  // 不是瀏覽紀錄，也不補任何假的；封鎖的帳號不列。沒有紀錄就是空的。
+  var RECENT_MAX = 12, RECENT_POSTS = 200, FAV_CAP = 60;
+  function recent(D, lim) {
+    var db = D.db, b = blocks(db), mine = "SELECT id FROM an_posts INDEXED BY idx_an_posts_author WHERE author = 'me' AND deleted = 0 AND kind IN ('post','quote') ORDER BY created_at DESC LIMIT " + RECENT_POSTS;
+    var likes = db.all("SELECT r.post, r.actor AS who, r.why, r.created_at FROM an_reacts r JOIN an_accounts a ON a.id = r.actor WHERE r.kind = 'like' AND r.actor <> 'me' AND a.ai = 1 AND r.post IN (" + mine + ') ORDER BY r.created_at DESC LIMIT ?', lim * 2);
+    var cms = db.all("SELECT c.id, c.post, c.author AS who, c.text, c.gen, c.created_at FROM an_comments c JOIN an_accounts a ON a.id = c.author WHERE c.deleted = 0 AND c.author <> 'me' AND a.ai = 1 AND c.post IN (" + mine + ') ORDER BY c.created_at DESC LIMIT ?', lim * 2);
+    var rows = likes.map(function (r) { r.kind = 'like'; return r; }).concat(cms.map(function (r) { r.kind = 'comment'; return r; }))
+      .filter(function (r) { return b[r.who] !== 'block'; })
+      .sort(function (x, y) { return Number(y.created_at) - Number(x.created_at); }).slice(0, lim);
+    var acc = keyed(db, 'an_accounts', rows.map(function (r) { return r.who; })), posts = keyed(db, 'an_posts', rows.map(function (r) { return r.post; }));
+    return rows.map(function (r) {
+      var p = posts.get(r.post), o = { kind: r.kind, at: Number(r.created_at), who: view(acc.get(r.who)), post: { id: r.post, text: clip(p ? p.text : '', 40) }, genLabel: genLabel('ai') };
+      if (r.kind === 'like') o.why = r.why || '';
+      else { o.id = r.id; o.text = clip(r.text, 80); o.genLabel = genLabel(r.gen) || genLabel('ai'); }
+      return o;
+    });
   }
   var REV_CLASH = '我的空間在別的地方改過了：重新打開再改，免得蓋掉那邊的修改。';
   function setSpace(D, p) {
@@ -751,6 +825,23 @@
       if (p.legacy !== 'skip') return { error: '格式不對', status: 400 };
       next.legacy = 'skip';
     }
+    if (p.pins !== undefined) {
+      if (!Array.isArray(p.pins) || p.pins.some(function (x) { return typeof x !== 'string' || !PIN_ID.test(x); })) return { error: '置頂的格式不對', status: 400, field: 'pins' };
+      var ids = p.pins.filter(function (x, i) { return p.pins.indexOf(x) === i; });
+      if (ids.length > PIN_MAX) return { error: '最多置頂 ' + PIN_MAX + ' 則（現在選了 ' + ids.length + ' 則）：先取消一則再置頂', status: 400, field: 'pins' };
+      var got = keyed(db, 'an_posts', ids);
+      for (var k = 0; k < ids.length; k++) { var why = pinProblem(got.get(ids[k])); if (why) return why; }
+      next.pins = ids;
+    }
+    if (p.blocks !== undefined) {
+      var bl = Array.isArray(p.blocks) ? p.blocks : null, seen = {};
+      if (!bl || bl.length !== BLOCKS.length || bl.some(function (b) {
+        var bad = !b || typeof b !== 'object' || BLOCKS.indexOf(b.id) < 0 || seen[b.id] || typeof b.on !== 'boolean';
+        if (!bad) seen[b.id] = 1;
+        return bad;
+      })) return { error: '區塊的格式不對：要列出全部 ' + BLOCKS.length + ' 個區塊，各一次', status: 400, field: 'blocks' };
+      next.blocks = bl.map(function (b) { return { id: b.id, on: b.on }; });
+    }
     putSpace(D, next);
     return { space: next, crisis: hurt };
   }
@@ -767,6 +858,32 @@
     sp.bio = l.bio; sp.handle = l.handle; sp.legacy = 'done';
     putSpace(D, sp);
     return { space: sp, imported: { bio: !!l.bio, handle: !!l.handle }, skipped: skipped };
+  }
+  // 貼文「⋯」的置頂／取消置頂：只動這一則（不會蓋掉別處改的簡介等），所以 rev 可以不帶；帶了就要對。
+  // 已經刪除的置頂在這次一起拿掉（回 dropped，畫面照實說）；滿 3 則時回 409，不擠掉舊的。
+  function pinPost(D, p) {
+    var db = migrate(D.db), sp = space(db);
+    p = p && typeof p === 'object' ? p : {};
+    if (p.rev !== undefined && p.rev !== sp.rev) return { error: REV_CLASH, status: 409 };
+    var id = typeof p.post === 'string' && PIN_ID.test(p.post) ? p.post : '', on = p.on !== false;
+    if (!id) return { error: '要置頂哪一則？', status: 400 };
+    var got = keyed(db, 'an_posts', sp.pins.concat([id]));
+    var live = sp.pins.filter(function (x) { return !pinProblem(got.get(x)); }), dropped = sp.pins.length - live.length;
+    if (on) {
+      if (live.indexOf(id) >= 0 && !dropped) return { pinned: true, pins: live, dropped: 0, duplicate: true, rev: sp.rev };
+      var why = pinProblem(got.get(id));
+      if (why) return why;
+      if (live.indexOf(id) < 0) {
+        if (live.length >= PIN_MAX) return { error: '最多置頂 ' + PIN_MAX + ' 則：先到我的空間取消一則再置頂', status: 409, field: 'pins' };
+        live.unshift(id);   // 新置頂的排最前面
+      }
+    } else {
+      if (live.indexOf(id) < 0 && !dropped) return { pinned: false, pins: live, dropped: 0, duplicate: true, rev: sp.rev };
+      live = live.filter(function (x) { return x !== id; });
+    }
+    sp.pins = live;
+    putSpace(D, sp);
+    return { pinned: on, pins: live, dropped: dropped, rev: sp.rev };
   }
   // 只回滾我的空間：刪掉 an:space，me 的帳號名稱還原成 handleOf('me')、簡介和興趣清空（整個 ANGEL.NET 的 rollback 會刪 an:% 和表）
   function rollbackSpace(db) {
@@ -878,7 +995,7 @@
   }
   function favs(D) {
     var db = migrate(D.db), acc = accounts(db, true), b = blocks(db);
-    var rows = db.all("SELECT p.* FROM an_reacts r JOIN an_posts p ON p.id = r.post WHERE r.actor = 'me' AND r.kind = 'fav' AND p.deleted = 0 ORDER BY r.created_at DESC LIMIT 60").filter(function (p) { return canSee(p,b,db,D.now()); });
+    var rows = db.all("SELECT p.* FROM an_reacts r JOIN an_posts p ON p.id = r.post WHERE r.actor = 'me' AND r.kind = 'fav' AND p.deleted = 0 ORDER BY r.created_at DESC LIMIT " + FAV_CAP).filter(function (p) { return canSee(p,b,db,D.now()); });
     var cnt = counts(db, rows.map(function (p) { return p.id; }));
     return rows.map(function (p) { return postView(db, p, acc, cnt); });
   }
@@ -1290,6 +1407,7 @@
     events: events, communities: communities, community: community, join: join, write: write, remove: remove, react: react, comment: comment, favs: favs,
     follow: follow, block: block, exportAll: exportAll, ctxFor: ctxFor,
     space: space, spaceView: spaceView, setSpace: setSpace, importLegacy: importLegacy, rollbackSpace: rollbackSpace, PALETTES: PALETTES,
+    pinPost: pinPost, PIN_MAX: PIN_MAX, BLOCKS: BLOCKS,
     // 給 yw-angel-room.js 等同一套引擎的檔用（帳號的畫面資料、AI 標示、游標驗證），不要各寫一份
     lib: { ME: ME, json: J, clip: clip, view: view, accounts: accounts, blocks: blocks, genLabel: genLabel, basisText: basisText, cursorOf: cursorOf, BAD_CURSOR: BAD_CURSOR, hasTable: hasTable },
     _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf, prune: prune, failOf: failOf, modelInfo: modelInfo }

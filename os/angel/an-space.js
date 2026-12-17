@@ -3,7 +3,10 @@
  * 資料：GET /api/an/space（yw-angel.js 的 spaceView：我的空間設定 an:space、你的帳號、配色、舊版可以帶入的資料），
  *       POST /api/an/space（帶 rev：別處改過回 409，不蓋掉）、POST /api/an/space/import（從舊版 ANGEL.NET 帶入，只有按了才寫）。
  * 可以改：簡介（80 字）、帳號名稱、興趣（6 個）、封面（預設／四種純色／相簿的照片）、主題色。名字和頭像跟餘溫的個人資料同一份（去「我的」改）。
- * 簡介只顯示在這裡：角色寫貼文、和你聊天時都拿不到。編輯中的內容存成草稿（W.draftStore('angel-space', 1024)，跟發文草稿同一套，每個身分各一份）。 */
+ * 簡介只顯示在這裡：角色寫貼文、和你聊天時都拿不到。編輯中的內容存成草稿（W.draftStore('angel-space', 1024)，跟發文草稿同一套，每個身分各一份）。
+ * 置頂與區塊（N5）：你的貼文「⋯」→「置頂到我的空間」（POST /api/an/space/pin，最多 3 則，滿了照實說、不擠掉舊的；an-feed.js 的選單用 AN.pinRow／AN.pinPost）。
+ *   置頂的貼文刪掉了：不顯示，並說有幾則、可以「從置頂拿掉」。下面的區塊（我的收藏、我加入的社群、我的活動、最近互動）可以排序、開關（「調整區塊」，存在 an:space.blocks，帶 rev）。
+ *   最近互動只列 AI 角色帳號真的按的讚和留言（an_reacts／an_comments），每列標「AI 生成」；沒有紀錄就照實說為什麼，不補假的。 */
 (function () {
   'use strict';
   var AN = window.AN, W = AN.W, esc = AN.esc, svg = AN.svg;
@@ -12,7 +15,17 @@
   var UP = /^\/uploads\/(?!\.)[\w.-]{1,180}$/, HANDLE = /^[a-z0-9_.]{3,16}$/;
   var IMG = '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 3.5 3 3-2.5L20 17"/>';
   var EDIT = '<path d="M5 19h4L19 9l-4-4L5 15z"/><path d="M13.5 6.5l4 4"/>';
-  var data = null, seq = 0;
+  var PIN = '<path d="M9 4.5h6M10 4.5v5.2L7 13.5h10l-3-3.8V4.5M12 13.5V20"/>';
+  var LAY = '<rect x="4" y="4.5" width="16" height="4.5" rx="1.5"/><rect x="4" y="11" width="16" height="4.5" rx="1.5"/><path d="M4 19.5h9"/>';
+  var UPI = '<path d="M12 18.5v-13M6.5 11L12 5.5l5.5 5.5"/>', DOWNI = '<path d="M12 5.5v13M6.5 13l5.5 5.5 5.5-5.5"/>';
+  // 區塊：名字、副標（區塊上方）、說明（調整區塊的抽屜）
+  var BLK = {
+    favs: { t: '我的收藏', s: '只有你看得到', d: '你收藏的貼文，只有你看得到' },
+    comms: { t: '我加入的社群', s: '', d: '你加入的主題社群' },
+    events: { t: '我的活動', s: '你發起和參加的', d: '你發起的活動、和有你一起的公共事件' },
+    recent: { t: '最近互動', s: '依互動紀錄整理，不是瀏覽紀錄', d: 'AI 角色對你貼文真的按的讚和寫的留言' }
+  };
+  var data = null, seq = 0, cur = null, uid = 0;
 
   function chars(s) { return Array.from(String(s || '')).length; }
   function tags(v) { var out = []; String(v || '').split(/[,，、;；\s]+/).forEach(function (x) { x = x.trim(); if (x && out.indexOf(x) < 0) out.push(x); }); return out; }
@@ -37,6 +50,78 @@
       '<div class="an-btns">' + (can ? '<button type="button" class="an-btn sm" data-op="import">從舊版 ANGEL.NET 帶入</button>' : '') +
       '<button type="button" class="an-btn ghost sm" data-op="skip">不用了</button></div></div>';
   }
+  // ---------- 置頂 ----------
+  function pinsHTML(r) {
+    var list = r.pinned || [], gone = r.pinsGone || 0, max = (r.limits && r.limits.pins) || 3;
+    if (!list.length && !gone) return r.account.posts ? '<p class="an-hint an-sp-pinhint">' + svg(PIN) + '<span>在你的貼文按「⋯」，選「置頂到我的空間」，最多 ' + max + ' 則會固定在這裡。</span></p>' : '';
+    var h = '<div class="an-sp-blk an-sp-pins" data-blk="pins"><div class="an-sec"><h2>' + svg(PIN) + '置頂</h2><small>' + list.length + ' / ' + max + '</small></div>';
+    if (gone) h += '<div class="an-sp-note" data-pingone><span>你置頂的貼文裡有 ' + gone + ' 則已經刪除，所以不再顯示。</span><button type="button" class="an-link" data-op="pinclean">從置頂拿掉</button></div>';
+    if (list.length) h += '<div class="an-card an-sp-pinlist"><div class="an-list">' + list.map(function (p) { return AN.postHTML(p); }).join('') + '</div></div>';
+    return h + '</div>';
+  }
+
+  // ---------- 區塊：我的收藏、我加入的社群、我的活動、最近互動 ----------
+  function tm(t) { return '<time class="an-sp-t" datetime="' + new Date(t).toISOString() + '">' + AN.when(t) + '</time>'; }
+  function favRow(p) {
+    var a = p.author || {};
+    return '<button type="button" class="an-row an-sp-row" data-a="open" data-id="' + esc(p.id) + '">' + AN.av(a, 32) + '<span class="an-rm"><b>' + esc(a.id === 'me' ? '你' : a.name) + AN.badge(a) + '</b><small>' +
+      (p.genLabel ? '<span class="an-gen">' + esc(p.genLabel) + '</span> · ' : '') + esc(p.text) + '</small></span>' + tm(p.at) + '</button>';
+  }
+  function commRow(c) {
+    return '<button type="button" class="an-row an-sp-row" data-a="comm" data-id="' + esc(c.id) + '"><span class="an-rm"><b>' + esc(c.name) + '</b><small>' + c.members + ' 位成員 · ' + c.posts + ' 則貼文' + (c.last ? ' · ' + AN.when(c.last) : '') + '</small></span>' + svg(AN.IC.chev) + '</button>';
+  }
+  function eventRow(e) {
+    var go = e.post || e.news, sub = esc(e.srcLabel) + (e.body ? ' · ' + esc(e.body) : '');
+    var inner = '<span class="an-sp-ic" aria-hidden="true">' + svg(AN.IC.event) + '</span><span class="an-rm"><b>' + esc(e.title) + '</b><small>' + sub + '</small></span>' + tm(e.at);
+    return go ? '<button type="button" class="an-row an-sp-row" data-a="open" data-id="' + esc(go) + '">' + inner + '</button>' : '<div class="an-row an-sp-row">' + inner + '</div>';
+  }
+  function recentRow(x) {
+    var what = x.kind === 'like' ? '按讚了你的「' + x.post.text + '」' + (x.why ? ' · 理由：' + x.why : '') : '留言「' + x.text + '」 · 在你的「' + x.post.text + '」';
+    return '<button type="button" class="an-row an-sp-row" data-a="open" data-id="' + esc(x.post.id) + '">' + AN.av(x.who, 32) + '<span class="an-rm"><b>' + esc(x.who.name) + AN.badge(x.who) + '</b><small><span class="an-gen">' + esc(x.genLabel || 'AI 生成') + '</span> · ' + esc(what) + '</small></span>' + tm(x.at) + '</button>';
+  }
+  function blockEmpty(title, desc, act) {
+    return '<div class="an-card an-sp-empty"><b>' + esc(title) + '</b><p>' + esc(desc) + '</p>' + (act ? '<div class="an-btns">' + act + '</div>' : '') + '</div>';
+  }
+  function blockList(id, r) {   // 每個區塊的全部項目（區塊上顯示前 3 個，「看全部」顯示這些）
+    if (id === 'favs') return r.favs.items;
+    if (id === 'comms') return r.comms;
+    if (id === 'events') return r.events;
+    return r.recent.items;
+  }
+  var ROW = { favs: favRow, comms: commRow, events: eventRow, recent: recentRow };
+  function blockHTML(id, r) {
+    var b = BLK[id], all = blockList(id, r), total = id === 'favs' ? r.favs.total : all.length, n = ++uid, body;
+    if (all.length) body = '<div class="an-rows">' + all.slice(0, 3).map(ROW[id]).join('') + '</div>';
+    else if (id === 'favs') body = blockEmpty('還沒有收藏', '在貼文按星號收藏，會出現在這裡；只有你看得到。');
+    else if (id === 'comms') body = blockEmpty('還沒加入社群', '主題社群是大家依興趣自己成立的；加入後會出現在這裡。', '<button type="button" class="an-btn ghost sm an-sp-b" data-op="gotab" data-tab="comm">去「社群」看看</button>');
+    else if (id === 'events') body = blockEmpty('還沒有活動', '你發起的活動，和世界頻道裡有你一起的事件，會出現在這裡。', '<button type="button" class="an-btn ghost sm an-sp-b" data-op="newevent">發起活動</button>');
+    else if (r.recent.paused) body = blockEmpty('生成暫停中', 'ANGEL.NET 的生成現在是「暫停」，角色不會來按讚或留言，所以這裡是空的。', '<button type="button" class="an-btn ghost sm an-sp-b" data-op="settings">打開設定</button>');
+    else body = blockEmpty('還沒有角色來互動', '發一則公開或熟人可見的動態，和你熟的角色可能會來按讚' + (r.recent.ai ? '或留言' : '；關掉了 AI 寫內容，所以不會有留言') + '。');
+    return '<section class="an-sp-blk" data-blk="' + id + '" aria-labelledby="an-sp-bh-' + n + '"><div class="an-sec"><h2 id="an-sp-bh-' + n + '">' + esc(b.t) + '</h2>' + (b.s ? '<small>' + esc(b.s) + '</small>' : '') +
+      (total > 3 ? '<button type="button" class="an-link" data-op="all" data-blk="' + id + '">看全部（' + total + '）</button>' : '') + '</div>' + body + '</section>';
+  }
+  function blocksHTML(r) {
+    var on = r.space.blocks.filter(function (b) { return b.on && BLK[b.id]; });
+    return on.map(function (b) { return blockHTML(b.id, r); }).join('') +
+      '<div class="an-sp-lay">' + (on.length ? '' : '<span class="an-hint">區塊都關掉了，這裡只留下面的貼文、關係和最近。</span>') +
+      '<button type="button" class="an-btn ghost sm an-sp-b" data-op="layout">' + svg(LAY) + '調整區塊</button></div>';
+  }
+  function openAll(id) {
+    var r = data, b = BLK[id];
+    if (id === 'favs') {
+      var box = AN.panel({ title: b.t, key: 'space-all-favs', body: AN.skel(2) });
+      AN.api('/api/an/favs').then(function (res) {
+        if (!box.isConnected) return;
+        var list = res.posts || [];
+        box.innerHTML = list.length ? '<p class="an-hint">只有你看得到。' + (list.length >= r.favs.cap ? '顯示最近收藏的 ' + r.favs.cap + ' 則。' : '') + '</p>' + AN.listHTML(list) : AN.empty('還沒有收藏', '在貼文按星號收藏，會出現在這裡。');
+      }).catch(function (e) { if (box.isConnected) box.innerHTML = AN.fail(e); });
+      return;
+    }
+    var list = blockList(id, r);
+    var note = id === 'recent' ? '<p class="an-hint">AI 角色帳號對你最近的貼文真的按的讚和寫的留言，最多列最近 ' + r.recent.max + ' 筆；不是瀏覽紀錄。</p>' : id === 'events' ? '<p class="an-hint">最多列最近 30 個。</p>' : '';
+    AN.panel({ title: b.t, key: 'space-all-' + id, body: note + '<div class="an-rows">' + list.map(ROW[id]).join('') + '</div>' });
+  }
+
   function pageHTML(r) {
     var a = r.account, sp = r.space, pals = r.palettes || [];
     var posts = a.feed.length ? AN.listHTML(a.feed) + AN.pageBtn('author', a.id, a, '載入更早的貼文')
@@ -49,7 +134,7 @@
       cover: coverSpec(sp.cover, pals), accent: accentOf(sp.accent, pals),
       bio: sp.bio, chips: sp.interests,
       note: (empty ? '還沒寫簡介和興趣，按「編輯」就能加上。' : '') + '名字和頭像跟你在餘溫的個人資料同一份。',
-      after: legacyCard(r.legacy),
+      after: legacyCard(r.legacy) + pinsHTML(r) + blocksHTML(r),
       stats: [[a.posts, '貼文'], [a.followers, '追蹤者', 'data-followers'], [a.following, '追蹤中']],
       actions: acts,
       tabs: [
@@ -62,6 +147,7 @@
 
   AN.openSpace = function () {
     var box = AN.panel({ title: '我的空間', aside: true, key: 'acc:me', body: AN.skel(2) });
+    cur = box;
     load(box);
   };
   function load(box) {
@@ -70,6 +156,7 @@
       if (!box.isConnected || my !== seq) return;
       data = r;
       AN.remember(r.account.feed);
+      AN.remember(r.pinned || []);
       box.innerHTML = pageHTML(r);
       wire(box);
     }).catch(function (e) {
@@ -88,8 +175,103 @@
         if (op === 'compose') AN.compose({ done: again });   // 發完回到這一頁時重讀，新貼文和數字馬上看得到
         else if (op === 'edit') openEditor(again);
         else if (op === 'import' || op === 'skip') legacy(b, op, again);
+        else if (op === 'layout') openLayout(again);
+        else if (op === 'all') openAll(b.getAttribute('data-blk'));
+        else if (op === 'pinclean') cleanPins(b, again);
+        else if (op === 'newevent') AN.compose({ event: true, done: again });
+        else if (op === 'settings') AN.openSettings();
+        else if (op === 'gotab') {
+          AN.closeSheet(true, true); AN.closeAside();
+          var t = AN.root.querySelector('#annav [data-tab="' + b.getAttribute('data-tab') + '"]');
+          if (t) t.click();
+        }
       });
     });
+  }
+  // 置頂裡已經刪除的：你按了才從清單拿掉（帶 rev；別處改過回 409，不蓋掉）
+  function cleanPins(btn, again) {
+    btn.disabled = true;
+    AN.api('/api/an/space', { rev: data.space.rev, pins: (data.pinned || []).map(function (p) { return p.id; }) }).then(function () {
+      AN.toast('已從置頂拿掉刪除的貼文');
+      again();
+    }).catch(function (e) { btn.disabled = false; AN.toast('沒有成功：' + AN.why(e)); if (e && e.status === 409) again(); });
+  }
+
+  // ---------- 貼文「⋯」：置頂到我的空間／取消置頂（an-feed.js 的選單呼叫） ----------
+  AN.pinRow = function (p) {
+    if (!p || !p.mine || (p.kind !== 'post' && p.kind !== 'quote')) return null;
+    return ['pin', p.pinned ? '取消置頂' : '置頂到我的空間', PIN];
+  };
+  AN.pinPost = function (p) {
+    var on = !p.pinned;
+    return AN.api('/api/an/space/pin', { post: p.id, on: on }).then(function (r) {
+      var row = AN.POSTS && AN.POSTS.get(p.id);
+      if (row) row.pinned = !!r.pinned;
+      p.pinned = !!r.pinned;
+      AN.toast((r.pinned ? '已置頂到我的空間' : '已取消置頂') + (r.dropped ? '；另外拿掉了 ' + r.dropped + ' 則已經刪除的置頂' : ''));
+      if (cur && cur.isConnected) load(cur);   // 我的空間開著：重畫，置頂馬上看得到
+      return true;
+    }).catch(function (e) {
+      AN.toast((on ? '沒有置頂：' : '沒有取消置頂：') + AN.why(e));
+      return false;
+    });
+  };
+
+  AN.pinGone = function () { if (cur && cur.isConnected) load(cur); };
+
+  // ---------- 調整區塊：上移／下移、開關（比拖曳在 iPad 上可靠，也有無障礙標籤） ----------
+  function openLayout(again) {
+    var list = data.space.blocks.filter(function (b) { return BLK[b.id]; }).map(function (b) { return { id: b.id, on: b.on }; }), sending = false;
+    var body = AN.panel({ title: '調整區塊', key: 'space-layout', body:
+      '<p class="an-hint">決定我的空間放哪些區塊、誰排前面。置頂永遠在最上面；貼文、關係、最近在區塊下面的分頁裡。</p>' +
+      '<ol class="an-rows an-sp-lays" data-list></ol>' +
+      '<p class="an-sp-err" data-err role="alert" hidden></p>' +
+      '<div class="an-btns"><button type="button" class="an-btn wide an-sp-b" data-save>儲存</button></div>' });
+    var ol = body.querySelector('[data-list]'), save = body.querySelector('[data-save]'), err = body.querySelector('[data-err]');
+    function paint(focus) {
+      ol.innerHTML = list.map(function (b, i) {
+        var t = BLK[b.id].t;
+        return '<li class="an-row an-sp-lrow"><span class="an-rm"><b>' + esc(t) + '</b><small>' + esc(BLK[b.id].d) + '</small></span>' +
+          '<button type="button" class="an-ic" data-mv="-1" data-i="' + i + '" aria-label="把「' + esc(t) + '」往上移"' + (i ? '' : ' disabled') + '>' + svg(UPI) + '</button>' +
+          '<button type="button" class="an-ic" data-mv="1" data-i="' + i + '" aria-label="把「' + esc(t) + '」往下移"' + (i < list.length - 1 ? '' : ' disabled') + '>' + svg(DOWNI) + '</button>' +
+          '<button type="button" role="switch" class="an-sp-tg" data-tg="' + i + '" aria-checked="' + b.on + '" aria-label="顯示「' + esc(t) + '」"><i class="an-sw" aria-hidden="true"></i></button></li>';
+      }).join('');
+      save.disabled = sending; save.textContent = sending ? '儲存中…' : '儲存';
+      if (focus) { var f = ol.querySelector(focus); if (f && f.disabled) f = ol.querySelector(focus.replace(/data-mv="-?1"/, 'data-mv="' + (focus.indexOf('"-1"') >= 0 ? '1' : '-1') + '"')); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }
+    }
+    ol.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || b.disabled || sending) return;
+      err.hidden = true;
+      if (b.hasAttribute('data-tg')) { var k = +b.getAttribute('data-tg'); list[k].on = !list[k].on; paint('[data-tg="' + k + '"]'); return; }
+      var i = +b.getAttribute('data-i'), d = +b.getAttribute('data-mv'), j = i + d;
+      if (j < 0 || j >= list.length) return;
+      var x = list[i]; list[i] = list[j]; list[j] = x;
+      paint('[data-mv="' + d + '"][data-i="' + j + '"]');   // 焦點跟著移動的那一個
+    });
+    save.addEventListener('click', function () {
+      if (sending) return;
+      sending = true; paint();
+      AN.api('/api/an/space', { rev: data.space.rev, blocks: list }).then(function () {
+        sending = false;
+        if (body.isConnected) AN.closeSheet();
+        AN.toast('區塊已更新');
+        again();
+      }).catch(function (e) {
+        sending = false;
+        if (!body.isConnected) { AN.toast('沒有儲存：' + AN.why(e)); return; }
+        paint();
+        err.textContent = '沒有儲存：' + AN.why(e); err.hidden = false;
+        // 別處改過：換成最新的順序和開關再給你看，不拿這邊的舊畫面蓋過去
+        if (e && e.status === 409) AN.api('/api/an/space').then(function (fresh) {
+          data = fresh;
+          if (!body.isConnected) return;
+          list = fresh.space.blocks.filter(function (b) { return BLK[b.id]; }).map(function (b) { return { id: b.id, on: b.on }; });
+          paint();
+          err.textContent = '別的地方改過區塊了：上面已經換成最新的，看過再按「儲存」。'; err.hidden = false;
+        }).catch(function () { /* 下次打開時再讀 */ });
+      });
+    });
+    paint();
   }
   // 舊版 ANGEL.NET：帶入（只寫還空著的簡介和帳號名稱）或「不用了」（之後不再問）
   function legacy(btn, op, again) {

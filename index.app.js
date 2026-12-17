@@ -47357,6 +47357,11 @@ function ywAnApp(e) {
     const b = await body(c);
     return out(c, D.db.tx(() => N.importLegacy(D, b)));
   }));
+  // 置頂／取消置頂一則你自己的貼文（最多 3 則，滿了回 409；只能是你的動態或引用）。整份置頂清單、區塊順序走上面的 POST /api/an/space（帶 rev）
+  t.post("/api/an/space/pin", wrap(async (c, N, D) => {
+    const b = await body(c), r = D.db.tx(() => N.pinPost(D, { post: b.post, on: b.on !== false, rev: typeof b.rev === "number" ? b.rev : undefined }));
+    return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r);
+  }));
   t.get("/api/an/cfg", wrap((c, N, D) => (N.migrate(D.db), c.json(N.cfg(D.db)))));
   t.post("/api/an/cfg", wrap(async (c, N, D) => (N.migrate(D.db), c.json(N.setCfg(D.db, await body(c))))));
   t.get("/api/an/export", wrap((c, N, D) => (c.header("content-disposition", `attachment; filename="angel-net-${new Date().toISOString().slice(0, 10)}.json"`), c.json(N.exportAll(D.db)))));

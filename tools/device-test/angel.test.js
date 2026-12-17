@@ -801,6 +801,135 @@ module.exports = async function (t) {
     t.eq(A.space(D.db).bio, '', '「不用了」不寫任何資料');
   }
 
+  t.section('我的空間：置頂最多 3 則（超過被拒，不擠掉舊的）；刪掉的照實說；區塊順序和開關存在 an:space');
+  {
+    const D = mkD();
+    A.sync(D);
+    const p = [1, 2, 3, 4, 5].map((i) => A.write(D, { text: '我的第 ' + i + ' 則', vis: i === 5 ? 'private' : 'public' }).id);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('px','c_a','post','別人的','ai','{}','public',?)", T0);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, expires_at, created_at) VALUES('pst','me','story','我的限時動態','user','{}','public',?,?)", T0 + 864e5, T0);
+    let sp = A.space(D.db);
+    t.eq([sp.pins, sp.blocks.map((b) => b.id + ':' + b.on)], [[], ['favs:true', 'comms:true', 'events:true', 'recent:true']], '沒寫過：沒有置頂，四個區塊照預設順序都開著');
+    t.eq(A.spaceView(D).pinned, [], '沒有置頂');
+    let r = A.pinPost(D, { post: p[0] });
+    t.ok(r.pinned && !r.error, '置頂第 1 則');
+    A.pinPost(D, { post: p[1] }); A.pinPost(D, { post: p[2] });
+    t.eq(A.space(D.db).pins, [p[2], p[1], p[0]], '置頂 3 則：新置頂的排前面');
+    const rev = A.space(D.db).rev;
+    r = A.pinPost(D, { post: p[3] });
+    t.ok(r.status === 409 && /最多置頂 3 則/.test(r.error), '第 4 則被拒（409），說明要先取消一則：' + r.error);
+    t.eq([A.space(D.db).pins, A.space(D.db).rev], [[p[2], p[1], p[0]], rev], '被拒時清單和 rev 都沒動（不擠掉舊的）');
+    r = A.setSpace(D, { rev, pins: [p[0], p[1], p[2], p[3]] });
+    t.ok(r.status === 400 && r.field === 'pins' && /最多置頂 3 則（現在選了 4 則）/.test(r.error), '整份清單超過 3 則也被拒（400），不默默截掉：' + r.error);
+    t.eq(A.space(D.db).rev, rev, '沒有寫入');
+    t.eq(A.setSpace(D, { rev, pins: ['px'] }).status, 403, '別人的貼文不能置頂');
+    t.eq(A.pinPost(D, { post: 'px' }).status, 403, '從「⋯」置頂別人的貼文也不行');
+    t.eq(A.setSpace(D, { rev, pins: ['pst'] }).status, 400, '限時動態不能置頂');
+    t.eq(A.setSpace(D, { rev, pins: ['nope'] }).status, 404, '不存在的貼文不能置頂');
+    t.eq(A.setSpace(D, { rev, pins: 'abc' }).status, 400, '格式不對');
+    t.eq(A.pinPost(D, { post: p[0], rev: rev + 9 }).status, 409, '帶了 rev 就要對');
+    t.ok(A.pinPost(D, { post: p[0] }).duplicate && A.space(D.db).rev === rev, '已經置頂的再按一次：不重寫');
+    const mine = A.feed(D, { author: 'me' }).posts;
+    t.eq(mine.filter((x) => x.pinned).map((x) => x.id).sort(), [p[0], p[1], p[2]].sort(), '貼文帶 pinned（「⋯」顯示「取消置頂」）');
+    t.ok(mine.every((x) => x.mine && typeof x.pinned === 'boolean') && A.post(D, 'px').pinned === undefined, '只有你的貼文才有 pinned');
+    // 刪掉一則置頂的貼文：畫面不顯示、說有幾則，清單本身不默默改
+    A.remove(D, p[1]);
+    let v = A.spaceView(D);
+    t.eq([v.pinned.map((x) => x.id), v.pinsGone], [[p[2], p[0]], 1], '刪掉的不顯示，回 pinsGone 讓畫面說明');
+    t.eq(A.space(D.db).pins.length, 3, '讀取不改清單（不默默清）');
+    t.ok(v.pinned.every((x) => x.pinned && x.author.id === 'me'), '置頂的貼文用同一套貼文資料');
+    r = A.pinPost(D, { post: p[4] });
+    t.ok(r.pinned && r.dropped === 1, '再置頂一則：已刪除的那則一起拿掉，回 dropped 照實說');
+    t.eq(A.space(D.db).pins, [p[4], p[2], p[0]], '只有自己看得到的貼文也能置頂（在你自己的空間）');
+    A.pinPost(D, { post: p[4], on: false });
+    t.eq(A.space(D.db).pins, [p[2], p[0]], '取消置頂');
+    A.remove(D, p[0]);
+    v = A.spaceView(D);
+    r = A.setSpace(D, { rev: v.space.rev, pins: v.pinned.map((x) => x.id) });
+    t.ok(!r.error && A.space(D.db).pins.length === 1 && A.spaceView(D).pinsGone === 0, '「從置頂拿掉」：照畫面上看得到的存回去');
+    // 區塊
+    sp = A.space(D.db);
+    const want = [{ id: 'recent', on: true }, { id: 'favs', on: false }, { id: 'events', on: true }, { id: 'comms', on: true }];
+    t.ok(!A.setSpace(D, { rev: sp.rev, blocks: want }).error, '存區塊順序和開關');
+    t.eq(A.space(D.db).blocks, want, '讀回來一樣');
+    sp = A.space(D.db);
+    const badB = (blocks, why) => t.eq(A.setSpace(D, { rev: sp.rev, blocks }).status, 400, why);
+    badB(want.slice(0, 3), '少一個區塊被拒');
+    badB(want.concat([{ id: 'favs', on: true }]), '重複的區塊被拒');
+    badB([{ id: 'posts', on: true }].concat(want.slice(1)), '不認得的區塊被拒');
+    badB(want.map((b) => ({ id: b.id, on: 1 })), 'on 不是 true／false 被拒');
+    t.eq(A.space(D.db).blocks, want, '被拒時沒有改');
+    A.setSpace(D, { rev: sp.rev, bio: '只改簡介' });
+    t.eq([A.space(D.db).blocks, A.space(D.db).pins.length], [want, 1], '改簡介不會動到置頂和區塊');
+    A.sync(D);
+    t.eq(A.space(D.db).pins.length, 1, '整理帳號（sync）不動置頂');
+    t.ok(Array.isArray(A.exportAll(D.db).space.pins) && A.exportAll(D.db).space.blocks.length === 4, '匯出帶置頂和區塊');
+    // 讀取補預設：舊版存的（沒有 pins／blocks）、壞掉的
+    const raw = D.db.getSetting('an:space', {});
+    D.db.setSetting('an:space', Object.assign({}, raw, { pins: ['ok_1', 5, 'ok_1', '<x>', 'a', 'b', 'c'], blocks: [{ id: 'comms', on: false }, { id: 'zzz' }] }));
+    sp = A.space(D.db);
+    t.eq([sp.pins, sp.blocks], [['ok_1', 'a', 'b'], [{ id: 'comms', on: false }, { id: 'favs', on: true }, { id: 'events', on: true }, { id: 'recent', on: true }]], '壞掉的欄位讀取時整理（沒寫過的區塊補在最後、開著）');
+    A.rollbackSpace(D.db);
+    t.eq([D.db.getSetting('an:space', null), A.space(D.db).pins], [null, []], '回滾我的空間：置頂、區塊一起拿掉（貼文本身都還在）');
+    t.ok(cnt(D.db, "SELECT COUNT(*) n FROM an_posts WHERE author = 'me'") >= 5, '貼文沒有被回滾刪掉');
+  }
+
+  t.section('我的空間：最近互動只列 AI 帳號真的按讚和留言；沒有紀錄就是空的；收藏、社群、活動區塊');
+  {
+    const D = mkD();
+    A.sync(D);
+    let v = A.spaceView(D);
+    t.eq([v.recent.items, v.recent.paused, v.favs.total, v.comms, v.events], [[], false, 0, [], []], '新的：每個區塊都是空的，不補任何東西');
+    const a = A.write(D, { text: '傍晚的河堤' }).id, b = A.write(D, { text: '新買的底片' }).id, gone = A.write(D, { text: '會刪掉的' }).id;
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('px','c_b','post','別人的','ai','{}','public',?)", T0);
+    const R = (post, actor, kind, why, at) => D.db.run('INSERT INTO an_reacts(post, actor, kind, why, created_at) VALUES(?,?,?,?,?)', post, actor, kind, why, at);
+    const C = (id, post, author, text, gen, at, del) => D.db.run('INSERT INTO an_comments(id, post, author, text, gen, deleted, created_at) VALUES(?,?,?,?,?,?,?)', id, post, author, text, gen, del ? 1 : 0, at);
+    R(a, 'c_a', 'like', '熟悉度 80', T0 + 10);
+    C('cm1', b, 'c_b', '這卷底片顏色很好', 'ai', T0 + 20);
+    R(a, 'me', 'like', '', T0 + 30);            // 你自己按的：不算
+    R(a, 'c_b', 'fav', '', T0 + 31);            // 收藏不是「按讚」：不列
+    R('px', 'official_xiatang', 'like', '熟悉度 50', T0 + 40);   // 別人的貼文：不列
+    C('cm2', a, 'me', '我自己的留言', 'user', T0 + 50);           // 你自己的留言：不列
+    C('cm3', a, 'npc:lin', '刪掉的留言', 'ai', T0 + 60, true);    // 刪掉的：不列
+    R(gone, 'npc:lin', 'like', '熟悉度 40', T0 + 70);
+    A.remove(D, gone);                           // 貼文刪了：不列
+    v = A.spaceView(D);
+    t.eq(v.recent.items.map((x) => [x.kind, x.who.id, x.post.id]), [['comment', 'c_b', b], ['like', 'c_a', a]], '只列 AI 帳號對你貼文真的按的讚、寫的留言（新的在前）');
+    t.ok(v.recent.items.every((x) => x.genLabel === 'AI 生成' && x.who.ai), '每一列都標「AI 生成」、帳號標 AI');
+    t.eq([v.recent.items[1].why, v.recent.items[0].text, v.recent.items[0].post.text], ['熟悉度 80', '這卷底片顏色很好', '新買的底片'], '按讚附真的理由；留言附原文和是哪一則');
+    A.block(D, 'c_b', 'block');
+    t.eq(A.spaceView(D).recent.items.map((x) => x.who.id), ['c_a'], '封鎖的帳號不列');
+    A.block(D, 'c_b', 'none');
+    // 真的跑一次 tick：列出來的每一筆都對得上資料庫裡真的那一列
+    const llm = mkLlm();
+    const D2 = mkD({ db: D.db, llm, now: T0 + 3 * 3600e3 });
+    D2.id = (pfx) => pfx + Math.random().toString(36).slice(2, 8);
+    A.setCfg(D.db, { freq: 'high' });
+    A.follow(D, 'c_a', true); A.follow(D, 'c_b', true);
+    A.write(D2, { text: '今天拍到很好的晚霞' });
+    await A.tick(D2, { sync: true, force: true });
+    v = A.spaceView(D2);
+    const truth = cnt(D.db, "SELECT COUNT(*) n FROM an_reacts r JOIN an_posts p ON p.id = r.post WHERE p.author = 'me' AND p.deleted = 0 AND r.kind = 'like' AND r.actor <> 'me'") +
+      cnt(D.db, "SELECT COUNT(*) n FROM an_comments c JOIN an_posts p ON p.id = c.post WHERE p.author = 'me' AND p.deleted = 0 AND c.deleted = 0 AND c.author <> 'me'");
+    t.eq(v.recent.items.length, Math.min(truth, v.recent.max), '筆數和資料庫一致（最多 ' + v.recent.max + ' 筆）：' + truth);
+    t.ok(truth > 2, 'tick 真的有角色來按讚或留言（不是只有測試自己寫的兩筆）：' + truth);
+    t.ok(v.recent.items.every((x) => x.kind === 'like'
+      ? D.db.get("SELECT 1 x FROM an_reacts WHERE post = ? AND actor = ? AND kind = 'like'", x.post.id, x.who.id)
+      : D.db.get("SELECT 1 x FROM an_comments WHERE id = ? AND author = ? AND post = ? AND gen = 'ai'", x.id, x.who.id, x.post.id)), '每一筆都是資料庫裡真的那一列');
+    A.setCfg(D.db, { freq: 'off' });
+    t.eq(A.spaceView(D).recent.paused, true, '生成暫停：畫面照實說為什麼沒有新的');
+    // 收藏、社群、活動
+    A.react(D, 'px', 'fav', true);
+    const ev = A.write(D, { text: '週六一起去河堤拍照', event: true, title: '河堤拍照', vis: 'public' });
+    A.join(D, 'cm_photo', true);
+    v = A.spaceView(D);
+    t.eq([v.favs.total, v.favs.items[0].id], [1, 'px'], '我的收藏：你收藏的貼文');
+    t.ok(v.comms.length === 1 && v.comms[0].id === 'cm_photo', '我加入的社群');
+    t.ok(v.events[0] && v.events[0].title === '河堤拍照' && v.events[0].post === ev.id && v.events[0].srcLabel === '你發起的活動', '我的活動：你發起的，連到那則貼文');
+    A.remove(D, ev.id);
+    t.eq(A.spaceView(D).events.length, 0, '活動那則刪了：不再列');
+  }
+
   t.section('我的空間：畫面文字（an-space.js）');
   {
     const fs = require('fs');
@@ -811,6 +940,10 @@ module.exports = async function (t) {
     t.ok(/W\.draftStore\('angel-space', 1024\)/.test(src), '草稿用 W.draftStore(\'angel-space\', 1024)');
     t.ok(/從舊版 ANGEL\.NET 帶入/.test(src) && /data-op="import"/.test(src), '「從舊版 ANGEL.NET 帶入」是真的按鈕（POST /api/an/space/import）');
     t.ok(/角色寫貼文、和你聊天時都拿不到/.test(src), '編輯抽屜說明簡介不會給角色');
+    const feedSrc = fs.readFileSync(path.join(t.root, 'os/angel/an-feed.js'), 'utf8');
+    t.ok(/AN\.pinRow \? AN\.pinRow\(p\)/.test(feedSrc) && /op === 'pin' && AN\.pinPost/.test(feedSrc), '貼文「⋯」和長按選單有「置頂到我的空間／取消置頂」（an-space.js 的 AN.pinRow／AN.pinPost）');
+    t.ok(/\/api\/an\/space\/pin/.test(src) && /data-op="layout"/.test(src) && /data-op="pinclean"/.test(src), '置頂、調整區塊、從置頂拿掉都是真的按鈕（打後端）');
+    t.ok(/不是瀏覽紀錄/.test(src) && /'AI 生成'/.test(src), '最近互動說明不是瀏覽紀錄、每列標「AI 生成」');
     t.ok(html.indexOf('angel/an-people.js') < html.indexOf('angel/an-space.js') && html.indexOf('angel/an-space.js') < html.indexOf('angel/an-main.js'), 'Angel.html 依序載入 an-people.js → an-space.js → an-main.js');
   }
 
