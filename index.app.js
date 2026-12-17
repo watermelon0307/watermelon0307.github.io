@@ -13215,6 +13215,9 @@ class dCA {
     }
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_memories_versions ON memories(character_id,superseded_by) WHERE superseded_by IS NOT NULL");
     this.raw.exec(`CREATE INDEX IF NOT EXISTS idx_memories_inactive_source ON memories(character_id,source_message_id) WHERE ${this.inactiveMemorySource}`);
+    // Sleep rhythm, goodnight and last-activity lookups span every conversation,
+    // so the per-conversation indexes cannot serve them. Rhythm runs on each send.
+    this.raw.exec("CREATE INDEX IF NOT EXISTS idx_messages_user_at ON messages(created_at) WHERE sender = 'user'");
   }
   all(A, ...t) {
     const measure = window.ywMeasureSQL;
