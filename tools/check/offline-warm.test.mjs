@@ -1,0 +1,265 @@
+// A real service worker can terminate between two launches. Simulate a new
+// global for each run and retain only Cache Storage. No production requests.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {webcrypto} from 'node:crypto';
+import vm from 'node:vm';
+const src=await readFile(new URL('../../sw.js',import.meta.url),'utf8');
+const scope='https://fixtures.invalid/warmth/';
+const js=scope+'os/chat-real.js', css=scope+'os/chat-forms.css';
+const modified='Thu, 01 Jan 2026 12:00:00 GMT';
+const hour=3600000;
+function setup(){
+  const stores=new Map(),calls=[];
+  let now=Date.parse('2026-12-16T14:00:00Z');
+  const options={blocked:false,full:false,offline:false,saveData:false,low:false};
+  const time=class extends Date {static now(){return now;}};
+  const cache=name=>{
+    if(!stores.has(name))stores.set(name,new Map());
+    return stores.get(name);
+  };
+  const caches={
+    async keys(){return [...stores.keys()];},
+    async match(k,o){
+      if(options.blocked)throw Error('read unavailable');
+      return cache(o.cacheName).get(k)?.clone();
+    },
+    async delete(k){return stores.delete(k);},
+    async open(name){
+      if(options.blocked && !name.startsWith('yw-shell-'))throw Error('storage temporarily unavailable');
+      const data=cache(name);
+      return {
+        async match(url){
+          const entry=data.get(url);
+          return entry?.type==='basic'?entry:entry?.clone();
+        },
+        async put(url,res){
+          if(options.full && !name.startsWith('yw-shell-'))throw Error('quota');
+          data.set(url,res);
+        },
+        async delete(url){return data.delete(url);}
+      };
+    }
+  };
+  function tagged(url,body,status,headers={}){
+    const res=new Response(body,{status,headers});
+    return Object.defineProperties(res,{url:{value:url},type:{value:'basic'}});
+  }
+  function file(url,headers={}){
+    const path=new URL(url).pathname;
+    const type=path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':path.endsWith('.wasm')?'application/wasm':'application/javascript';
+    return tagged(url,'old body',200,{'Content-Type':type,Date:new Date(now-hour*4).toUTCString(),
+      ETag:'"public-v1"', 'Last-Modified':modified,...headers});
+  }
+  async function fetch(input,init){
+    const url=typeof input==='string'?input:input.url;
+    const headers=new Headers(init?.headers);
+    calls.push({url,tag:headers.get('If-None-Match'),date:headers.get('If-Modified-Since')});
+    if(options.response)return options.response(url,headers);
+    if(headers.has('If-None-Match'))return tagged(url,null,304,{ETag:headers.get('If-None-Match')});
+    if(headers.has('If-Modified-Since'))return tagged(url,null,304,{'Last-Modified':modified});
+    return file(url,{Date:new Date(now).toUTCString()});
+  }
+  const boot=(list=[js,css],source=src)=>{
+    const events={};
+    const self={location:new URL(scope),registration:{scope},crypto:options.noCrypto ? null : webcrypto,clients:{async claim(){}},
+      navigator:{onLine:!options.offline,connection:{saveData:options.saveData},storage:{async estimate(){return {usage:options.low?95:15,quota:100};}}},
+      addEventListener(key,fn){events[key]=fn;}};
+    const api=vm.runInNewContext(source+'\n;({WARM_LIST,SHELL,asset,inflight})',
+      {self,caches,fetch,URL,Response,Request,Headers,AbortController,setTimeout,clearTimeout,Date:time,TextEncoder,crypto:webcrypto});
+    if(list)api.WARM_LIST.splice(0,api.WARM_LIST.length,...list);
+    function trigger(key){
+      let job;
+      events[key]({data:{type:'yw-warm'},waitUntil(result){job=result;}});
+      return job;
+    }
+    return {shell:cache(api.SHELL),entries:[...api.WARM_LIST],name:api.SHELL,activate:()=>trigger('activate'),warm:()=>trigger('message'),
+      foreground:url=>api.asset({waitUntil(){}},new Request(url),new URL(url))};
+  };
+  function seed(mode,urls){
+    const {shell,entries}=boot(urls);
+    for(const url of entries){
+      const r=file(url);
+      if(mode==='date')r.headers.delete('ETag');
+      shell.set(url,r);
+    }
+    return entries;
+  }
+  async function run(list,source){
+    calls.length=0;
+    await boot(list,source).warm();
+    return calls.length;
+  }
+  return {boot,run,options,caches,cache,stores,calls,file,tagged,seed,tick:n=>now+=n};
+}
+{
+  const t=setup(),all=t.seed('tag',null);
+  const first=await t.run(null),second=await t.run(null);
+  t.tick(hour);
+  const expired=await t.run(null);
+  console.log('Warm launches',JSON.stringify({assets:all.length,first,second,expired}));
+  assert.equal(first,all.length);
+  assert.equal(expired,all.length);
+  assert.equal(second,0,'restart within one hour should not repeat successful checks');
+}
+// Every case starts with a new worker. Checks must apply only to the exact
+// public representation and time window that earned them.
+for(const mode of ['tag','date']){
+  const t=setup();
+  t.seed(mode);
+  assert.equal(await t.run(),2);
+  if(mode==='date')assert.deepEqual(t.calls.map(c=>c.date),[modified,modified]);
+  t.tick(hour-1);
+  assert.equal(await t.run(),0);
+  t.tick(1);
+  assert.equal(await t.run(),2);
+  assert.equal(await t.run(),0);
+  t.tick(-1);
+  assert.equal(await t.run(),2);
+  const worker=t.boot();
+  assert.equal(await t.run(),0);
+  const direct=await worker.foreground(js);
+  assert.equal(t.calls.length,1,'foreground validation remains independent');
+  assert.equal(await direct.text(),'old body');
+  console.log('✓ exact expiry, clock rollback and foreground checks',mode);
+}
+{
+  const t=setup();
+  t.seed('tag');
+  await t.run();
+  const worker=t.boot(),shell=worker.shell;
+  const amended=t.file(js,{ETag:'"different"'});
+  shell.set(js,amended);
+  assert.equal(await t.run(),1);
+  assert.equal(t.calls[0].tag,'"different"');
+  assert.equal(await t.run(),0);
+  shell.delete(js);
+  assert.equal(await t.run(),1);
+  assert.equal(t.calls[0].tag,null);
+  assert.equal(t.calls[0].url,js);
+  assert.ok(shell.has(js));
+  assert.equal(await t.run([css,js]),1,'never apply a different file’s record');
+  const version=src.replace(/const VERSION = "[^"]+"/,'const VERSION = "next"');
+  const next=t.boot([js,css],version);
+  next.shell.set(js,amended);
+  next.shell.set(css,shell.get(css));
+  assert.equal(await t.run([js,css],version),2,'new release must recheck');
+  console.log('✓ replacement, eviction, moved entries and new version');
+}
+for(const [kind,headers] of [
+  ['private',{'Cache-Control':'private'}],['no-store',{'Cache-Control':'no-store'}],['cookie',{Vary:'Cookie'}],
+  ['unknown vary',{Vary:'X-Profile'}],['mismatch',{ETag:'"other"'}],['invalid tag',{ETag:'*'}]
+]){
+  const t=setup();
+  t.seed('tag');
+  t.options.response=url=>t.tagged(url,null,304,headers);
+  assert.equal(await t.run(),2);
+  assert.equal(await t.run(),2);
+  console.log('✓ rejected 304',kind);
+}
+for(const kind of ['wrong url','bad status','server error','wrong date','missing validator','weak tag','redirect','no connection','vary','public']){
+  const t=setup();
+  t.seed(kind==='wrong date'?'date':'tag');
+  const ok=kind==='weak tag'||kind==='public';
+  t.options.response=(url,headers)=>{
+    const r=t.tagged(kind==='wrong url'?url+'?unknown':url,null,kind==='server error'?503:kind==='bad status'?204:304,
+      kind==='wrong date'?{'Last-Modified':'Wed, 31 Dec 2025 12:00:00 GMT'}:{ETag:kind==='weak tag'?'W/"public-v1"':'"public-v1"',Vary:'Accept-Encoding'});
+    if(kind==='redirect')Object.defineProperty(r,'redirected',{value:true});
+    if(kind==='no connection')throw Error('no network');
+    return r;
+  };
+  const w=t.boot();
+  for(const file of w.shell.values()){
+    if(kind==='vary')file.headers.set('Vary','X-Profile');
+    if(kind==='missing validator'){
+      file.headers.delete('Last-Modified');
+      file.headers.delete('ETag');
+    }
+  }
+  assert.equal(await t.run(),2);
+  assert.equal(await t.run(),ok?0:2,kind);
+  console.log('✓ varying response',kind);
+}
+for(const failure of ['blocked','full','malformed','old','too many','future','none','oversize','corrupt','extra fields']){
+  const t=setup();
+  t.seed('tag');
+  const w=t.boot();
+  const first=await t.run();
+  assert.equal(first,2);
+  const key=[...t.stores].find(([name,files])=>name!==w.name && files.size);
+  assert.ok(key);
+  const bucket=key[1], [name,response]=[...bucket][0];
+  const raw=await response.clone().text();
+  assert.ok(!raw.includes('public-v1') && !raw.includes(scope) && !raw.includes('old body'));
+  const data=JSON.parse(raw);
+  if(failure==='blocked'||failure==='full'){
+    if(failure==='full')bucket.clear();
+    t.options[failure]=true;
+  } else if(failure==='none')bucket.clear();
+  else if(failure==='malformed')bucket.set(name,new Response('{'));
+  else {
+    if(failure==='old')data.version='prior';
+    if(failure==='too many')data.items.push(data.items[0]);
+    if(failure==='future')data.items.forEach(x=>x[0]+=hour);
+    if(failure==='corrupt')data.items[0][1]='f'.repeat(64);
+    if(failure==='oversize')data.items[0][1]='g'.repeat(257);
+    if(failure==='extra fields')data.items[0].push('ignored');
+    bucket.set(name,new Response(JSON.stringify(data)));
+  }
+  assert.equal(await t.run(),['extra fields','corrupt','oversize'].includes(failure)?1:2,failure);
+  assert.equal(w.shell.size,2,'no replacement of valid bytes');
+  if(failure==='full')assert.equal(await t.run(),2);
+  console.log('✓ fallback for metadata',failure);
+}
+{
+  const t=setup();
+  t.seed('tag');
+  t.options.noCrypto=true;
+  assert.equal(await t.run(),2);
+  assert.equal(await t.run(),2);
+  t.options.noCrypto=false;
+  assert.equal(await t.run(),2);
+  assert.equal(await t.run(),0);
+  t.options.noCrypto=true;
+  assert.equal(await t.run(),2);
+  console.log('✓ no digest implementation is a safe miss');
+}
+{
+  const t=setup();
+  t.seed('tag');
+  const w=t.boot();
+  await t.run();
+  const other=t.file(js,{ETag:'"public-v1"','Last-Modified':'Fri, 02 Jan 2026 12:00:00 GMT'});
+  w.shell.set(js,other);
+  assert.equal(await t.run(),1);
+  const wrong=t.file(js+'?token=untrusted');
+  w.shell.set(js,wrong);
+  assert.equal(await t.run(),1);
+  assert.equal(t.calls[0].tag,null);
+  assert.equal(t.calls[0].date,null);
+  console.log('✓ changed headers and credentialed aliases do not inherit receipts');
+}
+for(const kind of ['offline','low','saveData']){
+  const t=setup();
+  t.seed('tag');
+  t.options[kind]=true;
+  assert.equal(await t.run(),0);
+  assert.equal(t.stores.size,1);
+  t.options[kind]=false;
+  assert.equal(await t.run(),2);
+  console.log('✓ preload policy',kind);
+}
+{
+  const t=setup();
+  t.seed('tag');
+  const w=t.boot();
+  let gate=Promise.withResolvers();
+  t.options.response=async url=>{await gate.promise;return t.tagged(url,null,304,{ETag:'"public-v1"'});};
+  const job=w.warm();
+  assert.equal(w.warm(),job);
+  gate.resolve();
+  await job;
+  assert.equal(t.calls.length,2);
+  assert.equal(await t.run(),0);
+  console.log('✓ simultaneous background messages share one batch');
+}
