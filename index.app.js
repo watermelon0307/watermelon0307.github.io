@@ -41638,7 +41638,11 @@ class GxA {
   onStale;
   constructor(A, t, i = () => {
   }) {
-    this.ctx = A, this.handlers = t, this.onStale = i, A.db.run("UPDATE jobs SET status = 'pending' WHERE status = 'running'"), h7(A);
+    this.ctx = A, this.handlers = t, this.onStale = i, A.db.run("UPDATE jobs SET status = 'pending' WHERE status = 'running'");
+    // 結束的工作（做完、取消、失敗）除了診斷畫面列最近幾筆失敗，不會再被讀到，卻跟著每次存檔整份複製。
+    // 留 14 天。主動訊息紀錄（proactive_log）有自己的保留天數，不在這裡刪。
+    A.db.run("DELETE FROM jobs WHERE status IN ('done','cancelled','failed') AND type <> ? AND run_at < ?", ib, A.now().getTime() - 14 * 864e5);
+    h7(A);
   }
   start(A = 5e3) {
     this.timer || (this.timer = setInterval(() => {
