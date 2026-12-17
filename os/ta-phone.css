@@ -146,6 +146,7 @@
 .tp-chip { display: inline-block; flex: none; margin-left: 6px; padding: 0 8px; border-radius: 9px; font-size: 11px; font-style: normal; font-weight: 700; line-height: 18px; letter-spacing: .02em; white-space: nowrap; vertical-align: 1px; }
 .tp-chip.ai { color: #5B47B8; background: #ECE8FF; }
 .tp-chip.sys { color: #2D6B5E; background: #DCF0EA; }
+.tp-chip.au { color: #7A4E0E; background: #F8EBD3; }   /* 作者設定：角色設定裡寫的 */
 .tp-src { display: flex; align-items: center; gap: 8px; margin: 12px 14px 0; font-size: 12px; line-height: 1.5; color: #6A7186; }
 .tp-src .tp-chip { margin-left: 0; }
 .tp-wid .tp-chip.ai { color: #F3F0FF; background: rgba(91, 71, 184, .62); }
@@ -313,7 +314,7 @@
 
 /* 行事曆：週／月切換、一天一格（寬 40px：手機螢幕只放得下七格 40px；高至少 44px）、這天的事（每一筆都有來源標示） */
 .tp-tabs.two { grid-template-columns: repeat(2, 1fr); }
-.k-date { --k: #E2477F; } .k-remind { --k: #4A7BE8; } .k-plan { --k: #2DB55E; } .k-day { --k: #E5A21F; } .k-listen { --k: #9D7BFF; } .k-diary { --k: #9C7A4E; }
+.k-date { --k: #E2477F; } .k-remind { --k: #4A7BE8; } .k-todo { --k: #1E9BAE; } .k-plan { --k: #2DB55E; } .k-day { --k: #E5A21F; } .k-listen { --k: #9D7BFF; } .k-diary { --k: #9C7A4E; }
 .tp-chead { display: flex; align-items: center; gap: 8px; margin: 10px 12px 0; }
 .tp-chead .tp-tabs { flex: 1; margin: 0; }
 .tp-ctoday { flex: none; min-width: 72px; min-height: 50px; padding: 0 12px; border-radius: 14px; font-size: 13.5px; font-weight: 800; text-align: center; color: #3B62C4; background: #E6E8EF; }
@@ -360,6 +361,12 @@
 .tp-cnext svg { width: 16px; height: 16px; transform: scaleX(-1); }
 .tp-cnote { margin: 8px 12px 0; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.6; color: #6A7186; background: #ECEEF4; }
 .tp-csch { padding-top: 4px; padding-bottom: 0; }
+.tp-cpriv b { display: block; margin-bottom: 2px; font-size: 13px; color: #1F2433; }   /* 「TA 沒有公開」 */
+.tp-cshare { margin: 16px 12px 0; padding: 12px; border-radius: 14px; background: #E6F4F6; }
+.tp-cshare p { font-size: 12.5px; line-height: 1.6; color: #35505A; }
+.tp-cshare p b { display: block; margin-bottom: 2px; font-size: 13.5px; color: #1F2433; }
+.tp-app .tp-cshare .tp-pbtn { margin: 10px 0 0; background: #FFF; }
+.tp-cfoot p b { color: #4A4F60; }
 .tp-cfoot { margin: 16px 16px 0; padding-bottom: 18px; }   /* 最後一塊用 padding：margin 會穿出 .tp-app，底下露出一條桌布 */
 .tp-cfoot p + p { margin-top: 6px; }
 .tp-cfoot p { font-size: 11.5px; line-height: 1.6; color: #8A90A2; }

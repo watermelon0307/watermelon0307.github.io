@@ -583,6 +583,25 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   **回滾**：revert 這個提交即可。回到 7t 的樣子：範本貼文會再列出來（標「沒接上 AI 時的範本」）、舊的範本句會再被標成「AI 生成」、熟人貼文會再出現在 TA 的手機。舊版 ANGEL.NET 讀到 `{ post, account }` 會開 TA 的個人頁。
 - **已知限制**：舊的（NULL）貼文只認得出一字不差的範本句；如果以前離線示範模型的句子改過，更早的舊範本句會被當成模型寫的。朋友圈沒有單則的深連結，朋友圈的卡片沒有「看這則」，只有「在朋友圈打開」。ANGEL.NET 的公開篩選在 `feed()` 之後，極少數情況會有空的一頁（照實說，可以往前翻）。`Angel.html` 載 `an-main.js` 的 `?v=` 沒有改（換版時跟著 `sw.js` 一起更新）。
 
+## 7as. TA 的手機「行事曆」改讀共用的行事曆：只列 TA 的和你允許分享的，每一筆標出處（2026-12-17）
+
+接在 7t、7ao 後面補完規格 T2。7t 的行事曆 App（週條＋議程、月曆、點了回聊天／翻開日記）畫面不變；這次換的是**資料從哪裡來**和**誰的事可以出現**。
+- **讀共用的行事曆**：`GET /api/characters/:id/phone/calendar` 的內容搬到 `index.app.js` 的 `ywTpCalendar(A, id, q)`（回 `[內容, 狀態碼]`，路由只呼叫它，寫法跟 `ywTpFeed` 一樣）。順序：找不到角色 → 隱私鎖（上鎖只回 `locked`，待辦、計畫、提醒、行程、聊天一張表都不讀）→ 養成門檻（跟日程同一個 `schedule`）→ 讀。
+  跟 TA 有關的都讀 7y 的 `ywLifeCalendar`（`char=TA`，這個月前後各多一天，TA 在別的時區時行程照 TA 那邊的日期排）：TA 排好的行程、TA 的生日、你們的紀念日、TA 答應的提醒、約好的約會、TA 幫你記的待辦、你請 TA 盯的計畫。`yw-taphone.js` 的 `calendar()` 不再自己查 jobs／plans／daily 行程，改收 `o.life`（`lifeRow` 換成手機的格式）；共用的行事曆沒有的（去過的約會、一起聽、TA 寫日記的日子、情侶空間、認識第 N 天）照舊在 `calendar()` 整理。
+- **你的事要你允許**：你自己記的待辦，只有開著「讓 TA 知道你的行程」（7ah 的 `yw:lifeShare`）才列；關著時第二次查詢只要 `src=birthday`，你的待辦一件都不讀進來，回傳裡也沒有標題。TA 幫你記的待辦照列（跟 `list_todos` 關著時一樣），別的角色幫你記的永遠不列。你的生日照列（TA 本來就知道）。
+  設定用 `YWTaPhone.shareOf(v)` 讀，一個小函式認得三種格式：更舊的布林值（＝待辦）、W1 的 `{ todos, at, from? }`、之後個人工作空間可能加的 `{ todos, plans, journal, mood }`（沒寫的那幾類是 `null`）；讀不懂＝沒存過＝開著。現在只用 `todos`：手機行事曆裡的計畫都是你和這位 TA 約好、TA 幫你盯的（`plans.character_id` 一定有值），照 7ah 的決定照列；共用的行事曆沒有日記、心情，所以 `journal`／`mood` 這裡用不到。
+- **每一筆標出處**：每一筆多 `gen`（`ai`／`data`／`author`）、`label`（「AI 生成」「依資料整理」「作者設定」）、`from`（共用的行事曆的來源：todo／plan／reminder／date／birthday／anniversary）、`id`（跟 `/api/life/calendar` 那一筆一樣）。TA 的生日、你們的紀念日（角色設定裡寫的）以前標「依資料整理」，現在照共用的行事曆標「作者設定」（新的 `.tp-chip.au`）。待辦是新的一類（`kind:'todo'`，青色小圓點），寫「你自己記的待辦」或「（名字） 幫你記的待辦」，做完的標「完成了」，只列出來、不是按鈕。手機底下的說明在行事曆裡多一句「作者設定」是什麼。
+- **看不到的照實說**：共用的行事曆說還看不到 TA 的行程（養成門檻）時回 `closed.schedule`，那一塊寫「**TA 沒有公開**」＋原因；日記上鎖時說明寫「**TA 沒有公開日記**」。你關掉分享時，議程下面有一塊「你自己記的待辦不在這裡」照實說原因，給「打開設定」（開 `Settings.dc.html`；設定頁沒有深連結，按不動時的提示寫「到「設定 → 待辦與行事曆」打開「讓 TA 知道你的行程」」）。從設定回來手機會重新讀（7t 的 `wos:uncovered`），打開分享後待辦馬上出現。開著時說明寫「你自己記的待辦也在，因為你開著…」。
+- **跟以前不一樣的地方**：提醒的標題用 TA 的名字（「江予禾傳訊息提醒了你」，以前是「TA 傳訊息提醒了你」），內容照舊在第二行；計畫寫「你的計畫（江予禾 幫你記著）」；紀念日寫「你和江予禾的紀念日・N 週年」；親情線約好的約會用親情線的地點名字。打電話的計畫不再帶 `call`（畫面本來就沒用）。
+- **檔案**：`index.app.js`（`ywTpCalendar`、`/phone/calendar` 路由）、`yw-taphone.js`（`shareOf`、`lifeRow`、`calendar` 改收 `o.life`，拿掉自己查 jobs／plans／行程那幾段和 `schedRows`）、`os/ta-phone.js`、`os/ta-phone.css`、`tools/device-test/taphone.test.js`、`tools/char-test/ta-phone.e2e.mjs`。沒有動 `ywLifeCalendar`、`ywLifeShare`、設定頁、`sw.js`、`index.html`。
+- **測試**（都已經在 `.github/workflows/check.yml`，沒有新的指令）：
+  - `node tools/device-test/run.js taphone`（251 項；換成 index.app.js 的資料表結構＋真的 `ywTpCalendar`＋真的 `ywLifeCalendar`，換不同時區跑也過）：上鎖只回 `locked` 而且沒讀待辦／計畫／提醒／行程／聊天、期限內讀得到、過期又鎖、門檻擋住也不讀、養成模式關掉時鎖照樣先擋；**關掉分享後你自己記的待辦不在 TA 的行事曆**（三種舊新格式都試，整份回傳裡沒有標題），TA 幫你記的照列，換一位 TA 只看得到你的和那位記的；**每一筆的 id、gen、label、日期跟 `/api/life/calendar?char=TA` 那一筆一樣**，出處對照表（待辦／計畫／提醒／約會／你的生日＝依資料整理，TA 的生日、紀念日＝作者設定，日記＝AI 生成）；內心話、別的角色的行程／計畫／提醒不在回傳裡；行程照 TA 那邊的日期、月份邊界那天在；範本行程只說是範本；門檻時 `closed.schedule`；7t 原本的計畫展開、閏年、生日跨年、約會／提醒／一起聽、日記、情侶空間、排序都改走真的路由重跑；只讀（一列都沒寫）。`shareOf` 新舊格式。
+  - `node tools/char-test/ta-phone.e2e.mjs`（224 項，390×844、820×1180）：後端每一筆跟 `/api/life/calendar?char=TA` 一樣、TA 的生日標「作者設定」、待辦兩種；畫面每一列有來源、至少 44px；從後端關掉分享 → 回傳沒有你的待辦 → 畫面沒有、有說明和「打開設定」、按了打開設定頁 → 打開分享回到手機，待辦又出現；沒有「他／她」；沒有左右捲動。
+  - 也跑過：`node tools/check/life-calendar.test.mjs`（117）、`node tools/check/life-share.test.mjs`（22）、`PLAYWRIGHT_MODULE=… node tools/check/life-calendar.e2e.mjs`、完整的 `node tools/device-test/run.js`（4282 項）、`split.mjs --check`、`architecture.mjs`、`offline.test.mjs`、`offline-install.test.mjs`。
+- **遷移：沒有**。不改資料表、不加設定鍵；`yw:lifeShare` 只讀不寫。
+  **回滾**：revert 這個提交即可，回到 7t 自己查資料的行事曆（不管分享開關，也沒有待辦；TA 的生日、紀念日回到「依資料整理」）。沒有資料要搬。
+- **已知限制**：設定頁沒有深連結，「打開設定」開的是設定首頁，要自己點「待辦與行事曆」。共用的行事曆不給計畫是打電話還是傳訊息，手機上分不出來（標題沒寫，以前也沒顯示）。一個月超過 3000 筆時只列前面的（`truncated`，畫面照實說）。W2 如果之後讓 `plans:false` 也要擋 TA 盯的計畫，要改 `ywTpCalendar` 那一行（現在照 7ah 的決定照列）。
+
 ## 7u. 夢境資料安全：不靜默刪除、可以匯出、分級規則先組裝（2026-12-17）
 
 - **不再靜默刪除**（`os/dream-store.js`）：以前 `save()` 只留最近 40 個夢、每個夢最後 400 句，照樣回 `true`。現在 40／400 只是「建議」，超過了一個字都不刪；`save()` 一律回 `{ ok, over:'dreams'|'lines'|null, count, long, quota, error, db }`。`ok:false` 時 `error`：`quota`（QuotaExceededError）、`write`（瀏覽器不讓寫）、`read`（讀不到原本的存檔：為了不用空白蓋掉它，所以不寫）、`newer`（新版 App 寫的存檔，不蓋）。存檔 JSON 壞掉時，覆寫前先原樣搬到 `warmth.dream.broken.v1`；讀不懂的舊項目放進 `other` 原樣留著。清單是空的時候照實說原因（`YWDream.health()`）。
