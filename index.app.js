@@ -22549,7 +22549,8 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       try {
         return await i();
       } catch (e) {
-        if (requireImage || ywSig?.aborted || ywT || e?.ywWhy === "timeout") throw e;
+        // 轉送那一層已經講明原因的錯（限流、逾時、伺服器錯誤：請求可能已經送到模型；登入過期、沒部署、讀不到設定：再送也一樣）不自動重送，免得同一則被算兩次。
+        if (requireImage || ywSig?.aborted || ywT || e?.ywWhy === "timeout" || /^(rate|timeout|server|auth|missing|noconf)$/.test(e?.ywRelay || "")) throw e;
         return ywT = 1, await ywNap(450, ywSig), i();
       }
     };

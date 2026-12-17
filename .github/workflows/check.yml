@@ -103,6 +103,7 @@ jobs:
           node tools/relay-test/official-auth.e2e.mjs
           node tools/relay-test/login-retry.e2e.mjs
           node tools/relay-test/login-tabs.e2e.mjs
+          node tools/relay-test/relay-resend.e2e.mjs
           node tools/check/feedback.e2e.mjs
           node tools/check/experiments.e2e.mjs
           node tools/check/draft-storage.e2e.mjs
