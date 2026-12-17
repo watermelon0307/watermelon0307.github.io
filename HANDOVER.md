@@ -112,6 +112,15 @@ Claude-Session: https://claude.ai/code/session_01QUyfci2jqEksn3sxPyjBcp
 
 **`WarmthClock3D` API：** `mount(wrapEl)`、`theme(id)`、`time(date, minutesFloat, quiet)`、`tilt(xDeg, yDeg)`、`show(bool)`、`themes`。
 
+**鬧鐘存檔與背景響鈴（2026-12-17）：**
+
+- 鬧鐘清單一開始是空的（拿掉三個示範鬧鐘 07:30 起床／12:10 午餐／23:00 晚安），空狀態「還沒有鬧鐘」＋「新增鬧鐘」按鈕；清單下方照實說：餘溫要開在畫面上才響得出來（鎖屏、切到別的 App、關掉時不會響）。
+- 新增、編輯、刪除、開關、「1 分鐘後響」「小睡 20 分」、稍後提醒都存在 `localStorage warmth.clock.alarms.v1`（`{v:1, seq, list:[{id,h,m,label,rep,who,snd,snz,on,at,tmp?,src?}], fired:{id:那一次的時間}}`）。依身分隔離（`yw-idn.js` 自動加前綴），會進雲端存檔。最多 50 個，滿了照實說；讀不懂的舊資料先另存 `warmth.clock.alarms.v1.bak` 再寫。存取都在外殼 `os/phone-agent.js` 的 `YWPhoneAgent.clock`（`list/add/update/remove/snooze/claim/front/beat/on/taSet/taCancel`）；`os/Clock.dc.html` 只呼叫它，單獨打開時鐘頁（預覽）時不存、畫面上會說。
+- 響鈴：外殼的 `alarmTick`（每 15 秒＋每分鐘開頭）和時鐘 App（每秒）都用 `claimDue()` 拿「現在該響的那一個」，拿走就記進 `fired`，所以同一次只響一次（重新整理、兩邊同時在跑也一樣）。時鐘 App 開在畫面最上面時由它響（每秒 `beat`，外殼 4 秒內看到心跳就不搶；計時器「時間到」畫面開著時不打心跳，鬧鐘改由外殼響）；其他時候外殼跳「你設的鬧鐘」小卡（重複日、標籤、鈴聲照你在時鐘選的，`YWRing` 的 marimba／nocturne／harp／heartbeat）。`at`＝開啟或改時間的那一刻，之前那一分不補響。晚 5 分鐘內還會響；更晚的就說「HH:MM 的鬧鐘沒響：那時餘溫不在畫面上」，只響一次的順便關掉（留在清單）。鬧鐘照舊不管勿擾時段（跟 TA 設的一樣 `bypassDnd`）。
+- TA 設的鬧鐘（`yw_phone_v1` 的 `S.alarms`，裝置本機）照舊列在時鐘裡，標「某某 幫你設的 · 今天」、TA 名字的頭像字，不寫進 `warmth.clock.alarms.v1`；在時鐘裡關掉／刪掉是真的關掉（`off`）／取消。不能改時間。
+- 測試：`node tools/perf-test/home-clock.e2e.mjs`（後半段用假時鐘：空狀態、用編輯器新增、重新整理後還在、時鐘關著時外殼響、同一分鐘與重新整理後不再響、只在週日響的週一不響、時鐘在前面時由時鐘響、稍後提醒、刪掉之後不響、TA 的鬧鐘不進你的存檔；`CLOCK_SHOTS=<資料夾>` 存 390×844、820×1180 截圖）。已加進 `.github/workflows/check.yml`。
+- 遷移：沒有資料庫變更，只多一個 localStorage 鍵。回滾：還原程式即可（舊版不讀這個鍵；TA 鬧鐘多出來的 `off` 欄位舊版會忽略，關掉的會照響）。
+
 **已知待修（小）：**
 
 - 薔薇款左下的薔薇會壓到日期那一行；霓虹款的投影座也貼著日期。舞台是 390×300，日期在 y≈284，把物件整體上移或縮 8% 即可。
@@ -490,6 +499,8 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）
+
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）
 
 ## 9. 提交紀錄（本輪，新→舊）
 

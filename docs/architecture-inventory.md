@@ -8,7 +8,7 @@
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 565 | 167 |
+| warmth.* 鍵名或前綴 | 566 | 167 |
 | API 路徑或前綴 | 298 | 195 |
 | 建表語句中的表名 | 184 | 1 |
 | 常見介面函式名稱 | 10 | 10 |
@@ -161,7 +161,7 @@
 | [CardClub](../os/CardClub.html) | 2 | 9 | 63 | 8 | 5 | 2 | 0 | 1 | 0 |
 | [CatPanic](../os/CatPanic.html) | 2 | 9 | 78 | 10 | 3 | 5 | 0 | 1 | 0 |
 | [ChessClub](../os/ChessClub.html) | 2 | 10 | 69 | 3 | 1 | 2 | 1 | 1 | 0 |
-| [Clock](../os/Clock.dc.html) | 4 | 10 | 68 | 6 | 6 | 15 | 1 | 7 | 0 |
+| [Clock](../os/Clock.dc.html) | 4 | 10 | 69 | 6 | 6 | 15 | 1 | 7 | 0 |
 | [Closet](../os/Closet.dc.html) | 8 | 7 | 207 | 23 | 7 | 97 | 3 | 7 | 0 |
 | [Components](../os/Components.dc.html) | 1 | 7 | 240 | 35 | 6 | 204 | 1 | 7 | 0 |
 | [Connect](../os/Connect.html) | 17 | 9 | 137 | 40 | 3 | 6 | 1 | 1 | 0 |

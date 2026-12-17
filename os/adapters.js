@@ -4615,7 +4615,8 @@
       var out = [], i;
       try { (inst && inst.state && inst.state.alarms || []).forEach(function (al) {
         if (!al || !al.on) return;
-        var who = inst.WHO && inst.WHO[al.who] || null;
+        // TA 設的寫 TA 的名字；只用鈴聲（sys）的不寫「鈴聲 會在這時候叫你」，只放標籤
+        var who = al.ta ? { n: al.name || 'TA', line: '' } : (al.who !== 'sys' && inst.WHO && inst.WHO[al.who]) || null;
         out.push({ type: 'alarm', tod: al.h * 60 + al.m, label: al.label || '', who: who ? who.n : '', line: who ? who.line : '', id: 'a' + al.id });
       }); } catch (e) { /* 略過 */ }
       try { var fav = JSON.parse(localStorage.getItem('warmth.favorites.v1') || '[]'); if (Array.isArray(fav)) for (i = 0; i < fav.length && i < 60; i++) {
@@ -4923,18 +4924,32 @@
     var orig = inst.setData, edits = 0, t = 0, given = false;
     inst.setData = function () { var r = orig.apply(inst, arguments); if (!given && ++edits >= 3) { clearTimeout(t); t = setTimeout(function () { given = true; pet.earn('diary', '寫手帳'); }, 2500); } return r; };
   });
-  // TA 幫你設的鬧鐘（phone-agent.js）：也列在時鐘的鬧鐘清單裡，時鐘開著時由時鐘自己響
+  // TA 幫你設的鬧鐘（phone-agent.js 的 S.alarms）：也列在時鐘的鬧鐘清單裡，標明是誰設的（ta:true）。
+  // 不寫進你自己的鬧鐘（warmth.clock.alarms.v1）；在這裡關掉／刪掉，是真的關掉／取消（YWPhoneAgent.clock.taSet／taCancel）。
+  // 時間到：時鐘開在畫面上由時鐘響（clock.claim），不然外殼響。清單跟著 TA 那邊的變動更新。
   W.adapt('Clock', function (inst) {
     var A = null;
     try { A = window.top.YWPhoneAgent; } catch (e) { A = null; }
-    if (!A || !inst || !inst.state || !Array.isArray(inst.state.alarms)) return;
-    var list = A.alarms().filter(function (a) { return a.at > Date.now(); });
-    if (!list.length) return;
-    var add = list.map(function (a, i) {
-      var d = new Date(a.at);
-      return { id: 9000 + i, h: d.getHours(), m: d.getMinutes(), label: String(a.label || '鬧鐘') + (a.name ? '（' + a.name + ' 設的）' : ''), rep: [], who: 'sys', snd: 'piano', snz: true, on: true, ta: true };
-    });
-    inst.setState({ alarms: add.concat(inst.state.alarms.filter(function (x) { return !x.ta; })) });
+    if (!A || !A.clock || typeof A.alarms !== 'function' || !inst || !inst.state || !Array.isArray(inst.state.alarms)) return;
+    var last = '';
+    function sync() {
+      var now = Date.now(), add = [];
+      try {
+        A.alarms().forEach(function (a) {
+          if (!a || !(a.at > now)) return;
+          var d = new Date(a.at);
+          add.push({ id: 'ta-' + a.id, taId: a.id, ta: true, at: a.at, h: d.getHours(), m: d.getMinutes(), label: String(a.label || '鬧鐘'), name: String(a.name || ''), by: String(a.by || ''), rep: [], who: 'sys', snd: '', snz: true, on: !a.off });
+        });
+      } catch (e) { return; }
+      add.sort(function (x, y) { return x.at - y.at; });
+      var sig = JSON.stringify(add);
+      if (sig === last && inst.state.alarms.filter(function (x) { return x.ta; }).length === add.length) return;
+      last = sig;
+      inst.setState({ alarms: add.concat(inst.state.alarms.filter(function (x) { return !x.ta; })) });
+    }
+    sync();
+    var off = A.on(sync), iv = setInterval(sync, 30000);   // 過了時間的從清單拿掉
+    window.addEventListener('pagehide', function () { clearInterval(iv); try { off(); } catch (e) { /* 略過 */ } });
   });
   W.adapt('Clock', function (inst) {
     var isl = null;
