@@ -1,6 +1,8 @@
 /* 小劇場（os/Theater.html）：照角色的人設和你們的聊天寫「番外」短篇。
  * - 角色：GET /api/characters（一位到四位）；素材：最近聊天（/api/conversations/:id/messages）、角色記憶（/api/characters/:id/memories）、你自己寫的點子
  * - 生成：POST /api/ai/design（使用者目前的 AI 設定：餘溫官方或自己接的模型；沒接就是示範模式，給一篇內建範例）
+ *   只有一位角色時帶 characterId：用 TA 在聊天用的同一個模型（角色設定裡綁定的模型）；綁定了模型的話先 GET /api/ai/design?characterId= 問實際會用哪個，
+ *   價格和示範模式照那個顯示，綁定的沒用上就照實寫出來。兩位以上一起寫時用預設的 AI（各自綁定的模型不套用，畫面上也這樣寫）
  *   帶 len（詳細／劇情／長篇）：用餘溫官方時照聊天長度的價格收虹幣，價格從外殼的 YWLen（yw-len.js）讀，不在這裡寫死
  * - 分級：GET /api/theater/gate（後端既有的 ywToneOk／ywMinorOn）＋ os/rating.js（年齡段）＋ 外殼的 ywTone（18+ 模式的用詞與露骨描寫）
  *   戀愛向只給「你確認滿 18」而且「角色本來就能談戀愛」的組合；18+ 的用詞只在單一角色時套用（跟群聊一樣，多人不套用）；牽涉未成年一律不寫親密內容
@@ -39,6 +41,9 @@
 
   var S = {
     chars: [], convs: null, ai: { mode: 'demo', name: '' }, coins: null, gate: {}, gateUser: null, items: [],
+    route: {},   // 角色 id → 後端回的 route（這位角色實際用哪個模型、綁定的有沒有用上）；AI 設定可能改過時清空
+    told: {},         // 這次打開已經提醒過的（角色＋那句提醒）：同一件事只跳一次，情況變了（例如角色後來刪掉）再跳
+    asked: {},        // 這次打開已經問過後端（GET /api/ai/design）的角色：每位只問一次，問不到就照預設的 AI
     view: 'new', back: [], cur: null, showAll: false,
     f: { sel: [], chat: true, mem: false, n: 50, idea: '', type: 'daily', fest: '', custom: '', pov: '', len: 'short', dream: null, dreamOn: false }
   };
@@ -94,8 +99,60 @@
       var mock = !p || !cur || (p.active && p.active.provider === 'mock'), O = OF();
       var off = !!cur && (cur.preset === 'warmth' || !!(O && O.is && O.is(cur.baseUrl)));
       S.ai = { mode: mock ? 'demo' : off ? 'official' : 'own', name: cur ? String(cur.name || '') : '' };
-      if (S.ai.mode === 'official' && O && O.wallet) O.wallet(1).then(function (w) { if (w && w.coins != null) { S.coins = Number(w.coins); if (S.view === 'new') render(); } }, function () { /* 沒登入：不顯示餘額 */ });
-    }, function () { S.ai = { mode: 'demo', name: '' }; });
+      S.route = {}; S.asked = {};
+      if (S.ai.mode === 'official') wallet(true);
+    }, function () { S.ai = { mode: 'demo', name: '' }; S.route = {}; S.asked = {}; });
+  }
+  function wallet(again) {
+    var O = OF();
+    if ((again || S.coins == null) && O && O.wallet) O.wallet(1).then(function (w) { if (w && w.coins != null) { S.coins = Number(w.coins); if (S.view === 'new') render(); } }, function () { /* 沒登入：不顯示餘額 */ });
+  }
+  // ---------- 這篇用哪個模型 ----------
+  // 一位角色：跟 TA 的聊天走同一條路（角色綁定了模型或是新手教學的角色才問後端）；兩位以上：預設的 AI
+  function soloOf(cids) { return cids && cids.length === 1 ? String(cids[0]) : ''; }
+  function needRoute(c) { var x = c && c.data; return !!(x && (x.sandbox === true || (x.model && typeof x.model === 'object' && (x.model.providerId || x.model.model)))); }
+  function keepRoute(cid, r) {
+    if (!cid || !r || typeof r !== 'object' || !/^(demo|official|own)$/.test(String(r.mode))) return;
+    S.route[cid] = r;
+    if (r.mode === 'official') wallet();
+  }
+  function loadRoute(cid) {
+    var c = charOf(cid);
+    if (!cid || S.route[cid] || S.asked[cid] || !needRoute(c)) return Promise.resolve();
+    S.asked[cid] = 1;
+    return api('/api/ai/design?characterId=' + encodeURIComponent(cid)).then(function (r) { keepRoute(cid, r && r.route); }, function () { /* 問不到：照預設的 AI 顯示 */ });
+  }
+  function aiFor(cids) {
+    var r = S.route[soloOf(cids)];
+    return r ? { mode: r.mode, name: r.provider ? r.provider + (r.model ? '・' + r.model : '') : '', route: r } : S.ai;
+  }
+  function prep(ids) { return Promise.all([loadGate(ids)].concat(ids.map(loadRoute))); }
+  function routeWhy(cids) {
+    var cid = soloOf(cids), r = cid && S.route[cid];
+    if (!cid) {
+      var bound = (cids || []).map(charOf).filter(function (c) { return needRoute(c) && !(c.data && c.data.sandbox === true); });
+      return bound.length ? { title: '幾位角色一起寫：用預設的 AI', text: bound.map(function (c) { return c.name; }).join('、') + '綁定的模型只在單獨寫' + (bound.length > 1 ? '各自' : '') + '的番外時使用；這篇用你預設的 AI' + (S.ai.name ? '（' + S.ai.name + '）' : '') + '。' } : null;
+    }
+    if (!r) return null;
+    var nm = (charOf(cid) || {}).name || 'TA', used = r.mode === 'demo' ? '示範模式' : (r.provider || '預設的 AI') + (r.model ? '・' + r.model : '');
+    if (r.char === 'gone') return { title: '找不到這位角色', text: '角色列表裡已經沒有這位角色（可能刪掉了），所以這篇用你預設的 AI（' + used + '）。' };
+    var f = r.fallback; if (!f) return null;
+    var want = f.provider ? f.provider + (f.model ? '・' + f.model : '') : f.model || '綁定的模型';
+    var t = {
+      gone: nm + '綁定的 AI 服務已經刪掉了，這篇改用' + used + '。想換一個，到和' + nm + '的聊天設定「TA 用的模型」重新選。',
+      locked: '你的方案只能用餘溫官方，' + nm + '綁定的「' + want + '」這次沒用上，改用' + used + '。',
+      official: '用餘溫官方時由官方安排模型，' + nm + '綁定的「' + (f.model || want) + '」不會用到。',
+      nokey: nm + '綁定的「' + want + '」還沒填金鑰，所以這篇是示範模式。到「AI 服務」補上金鑰就好。',
+      model: nm + '綁定的「' + want + '」沒用上，改用' + used + '。'
+    }[f.why] || nm + '綁定的「' + want + '」沒用上，改用' + used + '。';
+    return { title: nm + '綁定的模型沒用上', text: t, key: f.why };
+  }
+  // 後端回的 route：記下來；綁定的模型沒用上時，這次打開第一次遇到就提醒一次
+  function seen(cid, r) {
+    if (!cid || !r) return;
+    keepRoute(cid, r);
+    var w = routeWhy([cid]);
+    if (w && !S.told[cid + '|' + w.text]) { S.told[cid + '|' + w.text] = 1; setTimeout(function () { toast(w.text, 5200); }, 3400); }
   }
   try { W.listenHost('yw-len-paid', function (e) { var c = e && e.detail && e.detail.coins; if (c != null && c !== '') S.coins = Number(c); }); } catch (e) { /* 略過 */ }
 
@@ -266,12 +323,17 @@
   }
 
   // ---------- 呼叫 AI ----------
-  function callAI(system, prompt, l) {
-    return api('/api/ai/design', { body: { system: system, prompt: prompt, maxTokens: l.tok, long: true, timeoutMs: 240000, len: l.len } }).then(function (r) {
+  // cid：只有一位角色時是那位的 id（後端照 TA 在聊天用的模型寫；找不到這位角色就用預設的 AI）
+  function callAI(system, prompt, l, cid) {
+    var body = { system: system, prompt: prompt, maxTokens: l.tok, long: true, timeoutMs: 240000, len: l.len };
+    if (cid) body.characterId = cid;
+    return api('/api/ai/design', { body: body }).then(function (r) {
+      seen(cid, r && r.route);
       var t = String((r && r.text) || '');
       if (!t.trim()) throw new Error('模型沒有寫出東西，請再試一次');
       return { text: t, cut: !!(r && r.truncated) };
     }, function (e) {
+      seen(cid, e && e.data && e.data.route);
       var part = e && e.data && e.data.partial;
       if (part && words(part) > 200) return { text: String(part), cut: true };
       throw e;
@@ -288,30 +350,30 @@
   }
   // 寫一篇（新的、或重新生成）：回傳 { title, text, cut, demo, level }
   function compose(p) {
-    var cast = castOf(p);
-    return loadGate(p.cids).then(function () {
+    var cast = castOf(p), cid = soloOf(p.cids);
+    return prep(p.cids).then(function () {
       var rt = rateFor(cast);
-      if (S.ai.mode === 'demo') { var d = demoStory(p, cast); return { title: d.title, text: d.text, demo: true, level: rt.level }; }
+      if (aiFor(p.cids).mode === 'demo') { var d = demoStory(p, cast); return { title: d.title, text: d.text, demo: true, level: rt.level }; }
       return gather(p, cast).then(function (mat) {
         var system = buildSystem(p, cast, rt);
         var prompt = (mat ? mat + '\n\n' : '（這次沒有附聊天或記憶，照人設寫。）\n\n') +
           (String(p.idea || '').trim() ? '【使用者的點子】' + String(p.idea).trim().slice(0, 500) + '\n\n' : '') +
           '照上面的設定寫這篇番外。';
-        return callAI(system, prompt, lenOf(p.len)).then(function (r) { var x = parse(r.text); return { title: x.title, text: x.text, cut: r.cut, level: rt.level }; });
+        return callAI(system, prompt, lenOf(p.len), cid).then(function (r) { var x = parse(r.text); return { title: x.title, text: x.text, cut: r.cut, level: rt.level }; });
       });
     });
   }
   // 續寫：接在最後面
   function extend(it, hint, lid) {
-    var cast = castOf(it), l = lenOf(lid);
-    return loadGate(it.cids).then(function () {
+    var cast = castOf(it), l = lenOf(lid), cid = soloOf(it.cids);
+    return prep(it.cids).then(function () {
       var rt = rateFor(cast);
-      if (S.ai.mode === 'demo') return { text: '後來的事，你們都記得。\n\n' + (hint ? '（' + hint + '）\n\n' : '') + '「還要繼續嗎？」' + cast[0].name + '問。你點了點頭。', demo: true, level: rt.level };
+      if (aiFor(it.cids).mode === 'demo') return { text: '後來的事，你們都記得。\n\n' + (hint ? '（' + hint + '）\n\n' : '') + '「還要繼續嗎？」' + cast[0].name + '問。你點了點頭。', demo: true, level: rt.level };
       var p = Object.assign({}, it, { len: lid });
       var system = buildSystem(p, cast, rt).replace(/【輸出】[^]*$/, '【輸出】直接接著寫正文，不要標題、不要重複前面的內容、不要前言後記，不要 Markdown 符號。');
       var tail = it.text.length > 2600 ? '…' + it.text.slice(-2600) : it.text;
       var prompt = '這篇番外目前寫到這裡（標題：' + (it.title || '未命名') + '）：\n\n' + tail + '\n\n' + (hint ? '【接下來想看】' + hint.slice(0, 300) + '\n\n' : '') + '自然地接著往下寫約 ' + l.range + ' 字，延續前面的語氣和人物。';
-      return callAI(system, prompt, l).then(function (r) { return { text: clean(r.text), cut: r.cut, level: rt.level }; });
+      return callAI(system, prompt, l, cid).then(function (r) { return { text: clean(r.text), cut: r.cut, level: rt.level }; });
     });
   }
 
@@ -372,16 +434,20 @@
     // 篇幅
     h += '<section class="th-sec"><div class="th-h"><b>篇幅</b></div><div class="th-lens">' +
       LENS.map(function (l) { return '<button type="button" class="th-len" data-t="len" data-id="' + l.id + '" aria-pressed="' + (f.len === l.id) + '"><b>' + l.n + '</b><small>約 ' + num(l.words) + ' 字</small></button>'; }).join('') + '</div></section>';
-    h += costBox(lenOf(f.len)) + rateBox();
+    h += costBox(lenOf(f.len), '', f.sel) + rateBox();
     h += '<div class="th-info"><h3>' + svg('M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z') + '想跟 TA 一起演？</h3><p>番外是 TA 寫好給你讀的。想自己走進平行世界、一句一句和 TA 演出來，到「夢境」；夢醒了也能帶回這裡寫成番外。</p><button type="button" class="th-link" data-t="dream">打開夢境</button></div>';
     return h;
   }
-  function costBox(l, what) {
+  // cids：這篇的角色（一位時照 TA 實際用的模型顯示：綁定了自己的服務商就不扣虹幣、綁定了官方就照聊天計價）
+  function costBox(l, what, cids) {
     var ic = svg('M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM9.5 9.5h4a1.8 1.8 0 0 1 0 3.6h-3a1.8 1.8 0 0 0 0 3.6h4M12 7.8v1.7M12 16.7v1.5');
-    if (S.ai.mode === 'demo') return '<div class="th-info"><h3>' + ic + '示範模式</h3><p>還沒有接上 AI，這次會給你一篇內建的小範例。到「AI 服務」接上餘溫官方或自己的模型，就會照你們的聊天寫。</p><button type="button" class="th-link" data-t="ai">打開 AI 服務</button></div>';
-    if (S.ai.mode === 'own') return '<div class="th-info"><h3>' + ic + '用你自己的 AI' + (S.ai.name ? '（' + esc(S.ai.name) + '）' : '') + '</h3><p>不扣虹幣，費用由你的服務商計算。' + (what || '') + '</p></div>';
+    var ai = aiFor(cids || []), r = ai.route, why = routeWhy(cids || []), solo = charOf(soloOf(cids || []));
+    var note = why ? '<div class="th-info th-route"><h3>' + svg('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 7.6h.01') + esc(why.title) + '</h3><p>' + esc(why.text) + '</p>' + (why.key === 'nokey' ? '<button type="button" class="th-link" data-t="ai">打開 AI 服務</button>' : '') + '</div>' : '';
+    var mine = r && r.bound && r.honoured && solo ? '跟聊天一樣，用' + esc(solo.name) + '綁定的模型。' : '';
+    if (ai.mode === 'demo') return note + '<div class="th-info"><h3>' + ic + '示範模式</h3><p>' + (solo && solo.data && solo.data.sandbox === true && !why ? esc(solo.name) + '是新手教學的角色，這裡也只給內建的小範例，不連網、不計費。' : '還沒有接上 AI，這次會給你一篇內建的小範例。到「AI 服務」接上餘溫官方或自己的模型，就會照你們的聊天寫。') + '</p>' + (why ? '' : '<button type="button" class="th-link" data-t="ai">打開 AI 服務</button>') + '</div>';
+    if (ai.mode === 'own') return note + '<div class="th-info"><h3>' + ic + '用你自己的 AI' + (ai.name ? '（' + esc(ai.name) + '）' : '') + '</h3><p>' + mine + '不扣虹幣，費用由你的服務商計算。' + (what || '') + '</p></div>';
     var pr = price(l);
-    return '<div class="th-info"><h3>' + ic + '用餘溫官方寫' + (pr ? '：大約 ' + num(pr.rc) + ' 虹幣' : '') + '</h3><p>' +
+    return note + '<div class="th-info"><h3>' + ic + '用餘溫官方寫' + (pr ? '：大約 ' + num(pr.rc) + ' 虹幣' : '') + '</h3><p>' + mine +
       (pr ? '照聊天長度「<b>' + esc(pr.name) + '</b>」的價格計算，寫完照實際字數結算，多的退回；失敗全退。' : '照聊天長度的價格計算。') +
       (S.coins != null ? '你現在有 <b>' + num(S.coins) + '</b> 虹幣。' : '') + (what || '') + '</p></div>';
   }
@@ -399,7 +465,7 @@
     return '<div class="th-info"><h3>' + ic + '內容分級</h3><p>' + t + '</p></div>';
   }
   function goBar() {
-    var l = lenOf(S.f.len), pr = S.ai.mode === 'official' ? price(l) : null;
+    var l = lenOf(S.f.len), pr = aiFor(S.f.sel).mode === 'official' ? price(l) : null;
     return '<div class="th-go"><button type="button" class="th-btn" data-t="write"' + (S.f.sel.length ? '' : ' disabled') + '>' + svg('M4 20l4.2-1 10.3-10.3a2 2 0 0 0-3-3L5.2 16 4 20zM13.8 6.8l3 3') + '開始寫' + (pr ? '<small>（約 ' + num(pr.rc) + ' 虹幣）</small>' : '') + '</button></div>';
   }
 
@@ -468,24 +534,27 @@
     if (!p.cids.length) { toast('先選一位角色'); return; }
     if (p.type === 'custom' && !p.custom) { toast('寫一下自訂的題目'); var ci = document.getElementById('thcustom'); if (ci) ci.focus(); return; }
     if (!p.chat && !p.mem && !p.idea && !p.dream && p.type !== 'prequel') { toast('選一種素材，或寫一句點子'); return; }
-    setBusy(true, S.ai.mode === 'demo' ? '準備範例…' : '正在寫「' + typeOf(p.type).n + '」…');
+    setBusy(true, aiFor(p.cids).mode === 'demo' ? '準備範例…' : '正在寫「' + typeOf(p.type).n + '」…');
     compose(p).then(function (r) {
-      var now = Date.now(), it = Object.assign({ id: 'th_' + now.toString(36) + Math.random().toString(36).slice(2, 6), at: now, upd: now }, p, { title: r.title || typeOf(p.type).n + '・' + p.names.join('、'), text: r.text, level: r.level, demo: !!r.demo, ai: S.ai.mode });
+      var now = Date.now(), it = Object.assign({ id: 'th_' + now.toString(36) + Math.random().toString(36).slice(2, 6), at: now, upd: now }, p, { title: r.title || typeOf(p.type).n + '・' + p.names.join('、'), text: r.text, level: r.level, demo: !!r.demo, ai: aiFor(p.cids).mode });
       S.items.unshift(it); save();
       S.cur = it.id; S.back = ['new']; S.view = 'read'; render(true); view.scrollTop = 0;
       toast(r.cut ? '寫到字數上限停了，可以按「續寫」接下去' : r.demo ? '示範模式：這是內建的範例' : '寫好了，已經存進「我的作品」', 3200);
     }, function (e) { toast(errMsg(e), 4200); }).then(function () { setBusy(false); });
   }
+  // 打開抽屜之前先問到這篇用哪個模型（價格照那個顯示）；每位角色只問一次，問不到就照預設的 AI
+  function unasked(cids) { var cid = soloOf(cids); return !!cid && !S.route[cid] && !S.asked[cid] && needRoute(charOf(cid)); }
   function regen() {
     var it = itemOf(S.cur); if (!it || busy) return;
+    if (unasked(it.cids)) { loadRoute(soloOf(it.cids)).then(regen); return; }
     var l = lenOf(it.len);
-    sheet('<h2>重新生成這一篇？</h2><p>用同樣的角色、素材和類型再寫一次（素材會重新讀最新的聊天）。舊的這一版會先留著，可以換回來。</p>' + costBox(l) +
-      '<button type="button" class="th-btn" data-s="ok">重新生成' + (S.ai.mode === 'official' && price(l) ? '<small>（約 ' + num(price(l).rc) + ' 虹幣）</small>' : '') + '</button><button type="button" class="th-ghost" data-s="x">取消</button>', function (a) {
+    sheet('<h2>重新生成這一篇？</h2><p>用同樣的角色、素材和類型再寫一次（素材會重新讀最新的聊天）。舊的這一版會先留著，可以換回來。</p>' + costBox(l, '', it.cids) +
+      '<button type="button" class="th-btn" data-s="ok">重新生成' + (aiFor(it.cids).mode === 'official' && price(l) ? '<small>（約 ' + num(price(l).rc) + ' 虹幣）</small>' : '') + '</button><button type="button" class="th-ghost" data-s="x">取消</button>', function (a) {
       if (a !== 'ok') return;
       closeSheet(); setBusy(true, '重新寫一次…');
       compose(it).then(function (r) {
         it.old = { title: it.title, text: it.text };
-        it.title = r.title || it.title; it.text = r.text; it.level = r.level; it.demo = !!r.demo; it.ai = S.ai.mode; it.upd = Date.now();
+        it.title = r.title || it.title; it.text = r.text; it.level = r.level; it.demo = !!r.demo; it.ai = aiFor(it.cids).mode; it.upd = Date.now();
         save(); render(true); view.scrollTop = 0;
         toast(r.cut ? '寫到字數上限停了，可以按「續寫」接下去' : '重新寫好了；不喜歡可以換回上一版', 3200);
       }, function (e) { toast(errMsg(e), 4200); }).then(function () { setBusy(false); });
@@ -493,11 +562,12 @@
   }
   function more() {
     var it = itemOf(S.cur); if (!it || busy) return;
+    if (unasked(it.cids)) { loadRoute(soloOf(it.cids)).then(more); return; }
     var lid = 'short';
     function body() {
       return '<h2>續寫</h2><p>接在最後面往下寫。想看什麼可以先說（選填）。</p><textarea class="th-ta" id="thhint" maxlength="300" placeholder="例如「隔天早上 TA 先醒來」"></textarea>' +
         '<div class="th-row"><span>寫多長</span><div class="th-chips">' + LENS.map(function (l) { return '<button type="button" class="th-chip" data-s="len" data-id="' + l.id + '" aria-pressed="' + (lid === l.id) + '">' + l.n + '・約 ' + num(l.words) + ' 字</button>'; }).join('') + '</div></div>' +
-        costBox(lenOf(lid)) + '<button type="button" class="th-btn" data-s="ok">接著寫' + (S.ai.mode === 'official' && price(lenOf(lid)) ? '<small>（約 ' + num(price(lenOf(lid)).rc) + ' 虹幣）</small>' : '') + '</button><button type="button" class="th-ghost" data-s="x">取消</button>';
+        costBox(lenOf(lid), '', it.cids) + '<button type="button" class="th-btn" data-s="ok">接著寫' + (aiFor(it.cids).mode === 'official' && price(lenOf(lid)) ? '<small>（約 ' + num(price(lenOf(lid)).rc) + ' 虹幣）</small>' : '') + '</button><button type="button" class="th-ghost" data-s="x">取消</button>';
     }
     var onClick = function (a, b) {
       if (a === 'len') { var hint = (document.getElementById('thhint') || {}).value || ''; lid = b.getAttribute('data-id'); sheet(body(), onClick); var ta = document.getElementById('thhint'); if (ta) ta.value = hint; return; }
@@ -610,7 +680,7 @@
       var id = b.getAttribute('data-id'), i = f.sel.indexOf(id);
       if (i >= 0) f.sel.splice(i, 1); else if (f.sel.length >= MAXCAST) { toast('一篇最多 ' + MAXCAST + ' 位角色'); return; } else f.sel.push(id);
       if (f.sel.indexOf(f.pov) < 0) f.pov = '';
-      render(); loadGate(f.sel).then(function () { if (S.view === 'new') render(); });
+      render(); prep(f.sel).then(function () { if (S.view === 'new') render(); });
     }
     else if (a === 'src') { var k = b.getAttribute('data-k'); f[k] = !f[k]; render(); }
     else if (a === 'n') { f.n = +b.getAttribute('data-n'); render(); }
@@ -648,7 +718,7 @@
   function useChar(id) {
     if (!id || !charOf(id)) return false;
     S.f.sel = [id]; S.f.pov = ''; S.back = []; S.view = 'new'; S.cur = null;
-    loadGate(S.f.sel).then(function () { if (S.view === 'new') render(); });
+    prep(S.f.sel).then(function () { if (S.view === 'new') render(); });
     return true;
   }
   // 夢境的「轉成番外」：帶那場夢的世界和對話過來，預設用它當素材、題目寫成夢境番外
@@ -681,7 +751,7 @@
       if (busy) return;
       if ((dr && useDream(dr)) || (id && useChar(id))) { closeSheet(); render(true); return; }
       S.f.sel = S.f.sel.filter(function (x) { return !!charOf(x); });
-      if (S.f.sel.length) loadGate(S.f.sel).then(function () { if (S.view === 'new') render(); });
+      if (S.f.sel.length) prep(S.f.sel).then(function () { if (S.view === 'new') render(); });
       if (!sheetWrap.firstChild) render();
     });
   });
