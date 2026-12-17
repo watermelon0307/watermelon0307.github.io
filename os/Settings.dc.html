@@ -12,6 +12,7 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="preferences.js"></script>
+<script src="todo-core.js"></script><!-- 待辦的共用邏輯（和工作空間同一份） -->
 <script src="bridge.js" data-page="Settings"></script>
 <script src="i18n.js"></script>
 <script src="language-prefs.js"></script>
@@ -1190,13 +1191,13 @@ class Component extends DCLogic {
   todoVals(s, L, live, openTd, doneTd) {
     const now = Date.now(), DONE_MAX = 50;
     const row = (t) => {
-      const done = t.doneAt != null, by = t.createdBy && t.createdBy !== 'user' ? t.createdBy : '', nm = by ? (s.names[by] || '') : '';
+      const done = t.doneAt != null, by = t.createdBy && t.createdBy !== 'user' ? t.createdBy : '';
       const due = t.dueAt ? this.whenText(t.dueAt) : '', late = !!t.dueAt && !done && t.dueAt < now;
       return {
         id: t.id, n: t.title, on: done ? 'true' : 'false', bg: done ? 'var(--wk-acc)' : 'transparent', ring: done ? 'rgba(0,0,0,0)' : 'var(--wk-ink-3)', ck: done ? 1 : 0,
         ink: done ? 'var(--wk-ink-2)' : 'var(--wk-ink)', strike: done ? 'line-through' : 'none', busy: !!s.busy[t.id], ask: s.delAsk === t.id, row: s.delAsk !== t.id,
         meta: !!(due || by), hasDue: !!due, due: late ? due + ' · 過期了' : due, dueInk: late ? 'var(--wk-bad)' : 'var(--wk-ink-2)',
-        byTa: !!by, by: nm ? 'TA（' + nm + '）幫你加的' : 'TA 幫你加的',
+        byTa: !!by, by: window.YWTodoCore.byText(t, s.names),
         tog: () => this.togTodo(t), del: () => this.setState({ delAsk: t.id }), no: () => this.setState({ delAsk: '' }), yes: () => this.delTodo(t)
       };
     };
@@ -1238,14 +1239,8 @@ class Component extends DCLogic {
     for (let i = 0; i < 7; i++) days.push(new Date(today.getFullYear(), today.getMonth(), today.getDate() - dow + off * 7 + i));
     return { days, dow, today };
   }
-  whenText(ms) {
-    const d = new Date(ms), n = new Date(), p2 = (x) => String(x).padStart(2, '0'), hm = p2(d.getHours()) + ':' + p2(d.getMinutes());
-    const day = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
-    if (day === 0) return '今天 ' + hm;
-    if (day === 1) return '明天 ' + hm;
-    if (day === -1) return '昨天 ' + hm;
-    return (d.getFullYear() !== n.getFullYear() ? d.getFullYear() + '/' : '') + (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'[d.getDay()] + '）' + hm;
-  }
+  whenText(ms) { return window.YWTodoCore.whenText(ms); }   // os/todo-core.js：和工作空間同一種寫法
+
   lifeLoad() { clearTimeout(this.lifeT); this.lifeT = setTimeout(() => { if (this.dead || !this.lifeApi()) return; this.todosLoad(); this.shareLoad(); this.calLoad(); }, 40); }
   lv = { todo: 0, cal: 0, share: 0, sum: 0 };
   async todosLoad() {
@@ -1253,17 +1248,11 @@ class Component extends DCLogic {
     const v = ++this.lv.todo;
     if (this.state.todoSt !== 'ok') this.setState({ todoSt: 'loading' });
     try {
-      const r = await W.api('/api/todos');
+      const list = await window.YWTodoCore.list(W);   // os/todo-core.js：和工作空間同一份
       if (v !== this.lv.todo || this.dead) return;
-      const list = Array.isArray(r && r.todos) ? r.todos : [];
-      let names = this.state.names;
       // TA 幫你加的（createdBy 是角色 id）：寫出是哪一位。角色刪掉了就只寫「TA」
-      if (list.some((t) => t.createdBy && t.createdBy !== 'user' && !Object.hasOwn(names, t.createdBy))) {
-        names = Object.assign({}, names);
-        try { const cs = await W.api('/api/characters'); (Array.isArray(cs) ? cs : []).forEach((c) => { if (c && c.id) names[c.id] = String(c.name || ''); }); } catch (x) { /* 名字讀不到就寫 TA */ }
-        list.forEach((t) => { if (t.createdBy && t.createdBy !== 'user' && !Object.hasOwn(names, t.createdBy)) names[t.createdBy] = ''; });
-        if (v !== this.lv.todo || this.dead) return;
-      }
+      const names = await window.YWTodoCore.names(W, list, this.state.names);
+      if (v !== this.lv.todo || this.dead) return;
       this.setState({ todoList: list, names, todoSt: 'ok', todoErr: '' });
     } catch (e) { if (v === this.lv.todo && !this.dead) this.setState({ todoSt: 'err', todoErr: this.lifeErr(e) }); }
   }
@@ -1341,7 +1330,7 @@ class Component extends DCLogic {
     if (s.todoDue) { const d = new Date(s.todoDue); if (!isNaN(d.getTime())) due = d.toISOString(); }   // datetime-local 是這台裝置的時間
     this.setState({ adding: true });
     try {
-      await W.api('/api/todos', { method: 'POST', body: { title, due } });
+      await window.YWTodoCore.add(W, { title, due });
       if (this.dead) return;
       this.setState({ todoDraft: '', todoDue: '', adding: false });
       this.todosLoad(); this.calLoad();
@@ -1351,7 +1340,7 @@ class Component extends DCLogic {
     const W = this.lifeApi(); if (!W || this.state.busy[t.id]) return;
     const done = t.doneAt == null;
     this.setState({ busy: Object.assign({}, this.state.busy, { [t.id]: true }), todoList: this.state.todoList.map((x) => (x.id === t.id ? Object.assign({}, x, { doneAt: done ? Date.now() : null }) : x)) });
-    try { await W.api('/api/todos/' + encodeURIComponent(t.id), { method: 'PUT', body: { done } }); }
+    try { await window.YWTodoCore.setDone(W, t.id, done); }
     catch (e) { if (!this.dead) this.flash('沒有改成功：' + this.lifeErr(e)); }
     if (this.dead) return;
     const b = Object.assign({}, this.state.busy); delete b[t.id];
@@ -1362,7 +1351,7 @@ class Component extends DCLogic {
   async delTodo(t) {
     const W = this.lifeApi(); if (!W || this.state.delAsk !== t.id) return;
     this.setState({ delAsk: '', busy: Object.assign({}, this.state.busy, { [t.id]: true }) });
-    try { await W.api('/api/todos/' + encodeURIComponent(t.id), { method: 'DELETE' }); }
+    try { await window.YWTodoCore.remove(W, t.id); }
     catch (e) { if (!this.dead) this.flash('沒有刪掉：' + this.lifeErr(e)); }
     if (this.dead) return;
     const b = Object.assign({}, this.state.busy); delete b[t.id];
