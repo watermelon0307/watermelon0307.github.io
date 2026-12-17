@@ -46542,7 +46542,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     out = rf(out).replace(/^["「『]|["」』]$/g, "").split(/\n+/).map((x) => x.trim()).filter(Boolean).slice(0, 2).join("\n").slice(0, 120);
     return c.json({ text: out || null });
   }), i.post("/api/link/reply", async (c) => {
-    // 聯機好友（os/Link.html）：你帶進聯機聊天室的角色，用你自己的模型、看著最近的對話回一兩句（頁面再把這幾句以角色的名義發到聊天室）。
+    // 聯機好友（os/Link.html）：你帶進聯機聊天室的角色，用你自己的模型、看著最近的對話回一兩句（外殼的 os/link-guests.js 再把這幾句以角色的名義發到聊天室）。
     // 人設只在這台裝置上組成提示詞、送給你自己設定的模型；聯機伺服器只收到角色說出來的話。沒設定 AI 時回 { text: null, mock: true }，角色就不接話。
     // 聊天室裡有別的真人，所以一律全年齡（不套 18+ 模式、不寫戀愛親密內容），不提你私下跟 TA 說過的事；有人說到想傷害自己或被傷害時照 App 原本的求助提示回。
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
@@ -46563,7 +46563,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // 觸發這次回話的那一句：真人的文字，或別人帶來的角色說的話（自己帶來的角色說的不接）
     const lines = Array.isArray(scope.lines) ? scope.lines : [], trig = lines.find(x => x.id === E.messageId);
     if (!scope.enabled || scope.epoch !== E.epoch || !trig || (trig.bot && trig.me)) return c.json({ text: null });
-    // 角色之間互相接話有上限：最後一句真人的話之後已經連著 4 句是角色說的，就等真人（頁面 os/link.js 的 BOT_RUN 也是 4）
+    // 角色之間互相接話有上限：最後一句真人的話之後已經連著 4 句是角色說的，就等真人（外殼 os/link-guests.js 的 BOT_RUN 也是 4）
     let run = 0; for (let i = lines.length - 1; i >= 0 && lines[i].bot; i--) run++;
     if (trig.bot && run >= 4) return c.json({ text: null });
     // 要回的是誰：觸發之後真人又說了話就回真人最新的那句，不然回觸發的那句（可能是別的角色）
