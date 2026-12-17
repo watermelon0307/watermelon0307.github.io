@@ -1,5 +1,6 @@
 """Run with python3 native/scripts/test_verify_assets.py. Only synthetic archives."""
 import gzip
+import shutil
 import tempfile
 import unittest
 import warnings
@@ -16,6 +17,20 @@ class VerifyAssets(unittest.TestCase):
         self.folder = Path(temp.name)
         self.web = self.folder / 'www'
         self.contents = {p: gzip.compress(b'language') if p.endswith('.gz') else b'html' for p in REQUIRED}
+        for path in ['yw-idn.js', 'yw-lock.js', 'yowen-supabase.js', 'os/mcp-vault.js',
+                     'yw-cloud-save.js', 'yowen-id.js', 'yw-chat-sync.js', 'yw-sqlite.wasm', 'os/notes.css', 'yw-native-runtime.js']:
+            self.contents[path] = b'fixture'
+        self.contents['sw.js'] = b'const VERSION = "test1";'
+        self.contents['index.html'] = b"""<meta name="yw-build" content="test1">
+        <script src="./yw-idn.js" data-account-root></script><script src="./yw-lock.js"></script>
+        <link rel="modulepreload" href="./index.app.js">
+        <link rel="stylesheet" href="/os/notes.css?v=123#page">
+        <link rel="icon" href="data:image/svg+xml,test">
+        <script type="module" src="index.app.js"></script>
+        <script defer src="./yowen-supabase.js"></script><script defer src="./yowen-id.js"></script>
+        <script defer src="./os/mcp-vault.js"></script><script defer src="./yw-cloud-save.js"></script>
+        <script defer src="./yw-chat-sync.js?v=2"></script>
+        <script defer src="./yw-native-runtime.js"></script>"""
         self.model = 'assets/live2d/example/model.moc3.gz'
         self.contents[self.model] = gzip.compress(b'model')
         self.contents['assets/live2d/example/profile.json'] = b'{"moc":{"gz":"model.moc3.gz"}}'
@@ -41,6 +56,107 @@ class VerifyAssets(unittest.TestCase):
             with self.subTest(suffix=suffix):
                 self.assertEqual(verify(self.bundle(suffix), self.web), (len(self.contents), 3))
 
+    def replace_entry(self, before, after):
+        original = self.contents['index.html']
+        self.assertIn(before, original)
+        self.contents['index.html'] = original.replace(before, after)
+        (self.web / 'index.html').write_bytes(self.contents['index.html'])
+
+    def test_missing_from_both_copy_and_app(self):
+        for name in ['yw-cloud-save.js', 'yw-sqlite.wasm', 'os/notes.css', 'os/mcp-vault.js']:
+            with self.subTest(name=name):
+                (self.web / name).unlink()
+                body = self.contents.pop(name)
+                with self.assertRaisesRegex(ValueError, '網站副本缺少必要檔案'):
+                    verify(self.bundle(), self.web)
+                self.contents[name] = body
+                (self.web / name).write_bytes(body)
+
+    def test_entry_cannot_omit_sync_load(self):
+        self.replace_entry(b'<script defer src="./yw-cloud-save.js"></script>', b'')
+        with self.assertRaisesRegex(ValueError, '腳本缺漏'):
+            verify(self.bundle(), self.web)
+
+    def test_entry_cannot_load_vault_late(self):
+        self.replace_entry(b'os/mcp-vault.js', b'tmp.js')
+        self.replace_entry(b'yw-cloud-save.js', b'os/mcp-vault.js')
+        self.replace_entry(b'tmp.js', b'yw-cloud-save.js')
+        with self.assertRaisesRegex(ValueError, '載入順序'):
+            verify(self.bundle(), self.web)
+
+    def test_account_must_be_first(self):
+        self.replace_entry(b'<script src="./yw-idn.js"', b'<script src="./os/boot.js"></script><script src="./yw-idn.js"')
+        with self.assertRaisesRegex(ValueError, '載入順序'):
+            verify(self.bundle(), self.web)
+
+    def test_cloud_controller_cannot_be_async(self):
+        self.replace_entry(b'defer src="./yw-cloud-save.js"', b'async src="./yw-cloud-save.js"')
+        with self.assertRaisesRegex(ValueError, '載入順序'):
+            verify(self.bundle(), self.web)
+
+    def test_disabled_sync_script_is_not_a_dependency_load(self):
+        self.replace_entry(b'defer src="./yw-cloud-save.js"', b'type="text/plain" defer src="./yw-cloud-save.js"')
+        with self.assertRaisesRegex(ValueError, '腳本缺漏'):
+            verify(self.bundle(), self.web)
+
+    def test_duplicate_version(self):
+        version = b'<meta name="yw-build" content="test1">'
+        self.replace_entry(version, version + version)
+        with self.assertRaisesRegex(ValueError, '離線版本不一致'):
+            verify(self.bundle(), self.web)
+
+    def test_duplicate_cloud_load(self):
+        script = b'<script defer src="./yw-cloud-save.js"></script>'
+        self.replace_entry(script, script + script)
+        with self.assertRaisesRegex(ValueError, '重複'):
+            verify(self.bundle(), self.web)
+
+    def test_preloading_is_not_execution(self):
+        self.replace_entry(b'<script type="module" src="index.app.js"></script>', b'')
+        with self.assertRaisesRegex(ValueError, '入口沒有載入主程式'):
+            verify(self.bundle(), self.web)
+
+    def test_mixed_builds(self):
+        self.replace_entry(b'content="test1"', b'content="test2"')
+        with self.assertRaisesRegex(ValueError, '離線版本不一致'):
+            verify(self.bundle(), self.web)
+
+    def test_missing_version(self):
+        self.replace_entry(b'name="yw-build"', b'name="other"')
+        with self.assertRaisesRegex(ValueError, '離線版本不一致'):
+            verify(self.bundle(), self.web)
+
+    def test_outside_entry_paths(self):
+        self.replace_entry(b'os/notes.css', b'os/%2e%2e/other.css')
+        with self.assertRaisesRegex(ValueError, '入口檔案路徑'):
+            verify(self.bundle(), self.web)
+
+    def test_old_web_copy_fails_even_when_package_matches_it(self):
+        source = self.folder / 'source'
+        shutil.copytree(self.web, source)
+        for name in ['index.app.js', 'yw-cloud-save.js', 'sw.js']:
+            with self.subTest(name=name):
+                (source / name).write_bytes(self.contents[name] + b' updated')
+                with self.assertRaisesRegex(ValueError, '網站來源不同'):
+                    verify(self.bundle(), self.web, source)
+                (source / name).write_bytes(self.contents[name])
+        (source / 'yw-sqlite.wasm').unlink()
+        with self.assertRaisesRegex(ValueError, '網站來源缺少'):
+            verify(self.bundle(), self.web, source)
+
+    def test_runtime_matches_both_packaging_variants(self):
+        source = self.folder / 'source'
+        shutil.copytree(self.web, source)
+        name = 'yw-native-runtime.js'
+        verify(self.bundle(), self.web, source)
+        self.contents[name] = b'window.__YW_STORE_BUILD__ = true;\n' + self.contents[name]
+        (self.web / name).write_bytes(self.contents[name])
+        verify(self.bundle('.aab'), self.web, source)
+        self.contents[name] += b' changed'
+        (self.web / name).write_bytes(self.contents[name])
+        with self.assertRaisesRegex(ValueError, '網站來源不同'):
+            verify(self.bundle('.ipa'), self.web, source)
+
     def test_android_unpacked_gzip(self):
         for name in list(self.contents):
             if name.endswith('.gz'):
@@ -54,7 +170,7 @@ class VerifyAssets(unittest.TestCase):
             verify(self.bundle(), self.web)
 
     def test_same_size_wrong_bytes(self):
-        self.contents['sw.js'] = b'edit'
+        self.contents['sw.js'] = self.contents['sw.js'].replace(b'test1', b'test2')
         with self.assertRaisesRegex(ValueError, 'SHA-256'):
             verify(self.bundle(), self.web)
 
