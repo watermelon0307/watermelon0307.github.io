@@ -300,3 +300,38 @@
 #drroot .dr-sheet .dr-row.dr-line.on { background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }   /* 比統一介面（os/skin/Dream.css 的 :is(… .dr-world.plain) 算 1,3,1）的 .dr-row 底色優先 */
 .dr-line small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dr-sheet .dr-row { min-height: 56px; }
+
+/* 每條世界線自己記得的事（2026-12-17）：夢的開頭「這條線記得的事」、TA 的世界線卡片上的關係、經歷／關係／人格的抽屜 */
+.dr-open .dr-memo { display: block; width: 100%; min-height: 44px; margin-top: 12px; padding: 11px 13px 10px; border-radius: 16px; text-align: left; color: #F1F0FF; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+.dr-memo-h { display: flex; align-items: center; gap: 7px; }
+.dr-memo-h svg { width: 16px; height: 16px; color: #D8CFFF; }
+.dr-memo-h b { flex: 1; min-width: 0; margin: 0; font: 600 13.5px/1.4 var(--serif); letter-spacing: .02em; }
+.dr-memo-r { display: block; margin-top: 5px; font-size: 13px; line-height: 1.6; color: rgba(236, 235, 250, .92); }
+.dr-open .dr-memo small { margin-top: 4px; font-size: 11.5px; line-height: 1.5; color: rgba(236, 235, 250, .62); }
+.dr-memo-need { display: flex; gap: 6px; align-items: flex-start; margin-top: 8px; padding-top: 8px; font-size: 12px; line-height: 1.55; color: #E9DFFF; border-top: 1px solid rgba(255, 255, 255, .1); }
+.dr-memo-need svg { width: 15px; height: 15px; margin-top: 2px; color: #D8CFFF; }
+.dr-card-rel { display: flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 12px; line-height: 1.5; color: #E4DCFF; }
+.dr-card-rel svg { width: 13px; height: 13px; opacity: .8; }
+.dr-card-rel > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.dr-mbox { margin-top: 12px; padding: 12px 14px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.dr-mbox-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dr-mbox-h b { font: 600 14px/1.4 var(--serif); }
+.dr-mbox p { margin-top: 6px; font-size: 13px; line-height: 1.75; color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+.dr-mbox p.dim { color: var(--sub); font-size: 12.5px; }
+.dr-mbox small { display: block; margin-top: 6px; font-size: 11.5px; color: var(--dim); }
+.dr-sheet .dr-h { margin-top: 18px; }
+.dr-sheet .dr-h + .dr-row { margin-top: 0; }
+.dr-sheet .dr-note { margin-top: 0; }
+.dr-sheet .dr-cut { margin: 12px 0 0; }
+.dr-sheet .dr-info { margin-top: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+.dr-cnt { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.dr-cnt.full { color: var(--acc); }
+.dr-cnt.over { color: var(--bad); font-weight: 600; }
+.dr-ta-l { min-height: 168px; }
+.dr-ta-s { min-height: 64px; }
+.dr-sub { margin: 4px 2px 8px; font-size: 12px; color: var(--dim); }
+.dr-chips + .dr-sub { margin-top: 14px; }
+.dr-chips.pz { gap: 8px; }
+.dr-chips.pz .dr-chip { min-height: 44px; padding: 8px 14px; font-size: 13.5px; }
+.dr-pick b { font-size: 14px; }
