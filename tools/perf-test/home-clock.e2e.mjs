@@ -2,7 +2,9 @@
 // No provider, network, existing profile or production data is required.
 // The second part runs the Clock app's alarms on a fake clock: saved alarms survive a reload, ring from the shell while
 // the Clock app is closed, ring once per minute, respect repeat days, stop when deleted, and TA's alarms never enter
-// the user's store. CLOCK_SHOTS=<dir> also saves screenshots at 390x844 and 820x1180.
+// the user's store. The ringing screen shows only the label, the time and who set it: a design demo character's written
+// line is marked 範例, a user-created character gets none, and the header stays under it.
+// CLOCK_SHOTS=<dir> also saves screenshots at 390x844 and 820x1180.
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
@@ -168,6 +170,54 @@ async function alarmCase(browser,base,viewport,shots,full) {
     assert.match(await card().innerText(),/週日/);
     await card().getByRole('button',{name:'關掉'}).click();
   }
+
+  // 8) The ringing screen shows the label, the time and who set it. 沈硯 (one of the design's demo characters) keeps
+  //    the design's written line, marked 範例; 日光 (a user-created character) gets no line made up for TA. The ringing
+  //    screen covers the Clock header: no header button shows through or takes the tap.
+  await page.evaluate(()=>{
+    const {db}=YWVecMemApp,t=Date.now();
+    db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES('cyan','沈硯','custom','{}',?,?)",t,t);
+    db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES('csun','日光','custom','{}',?,?)",t,t);
+  });
+  frame=await openClock();
+  await frame.evaluate(()=>location.reload());   // a Clock frame kept from earlier still holds the old character list
+  await frame.waitForFunction(()=>{ const i=window.WOS?.instance(); if(!i?.WHO || !i.state) return false; const n=Object.values(i.WHO).map(w=>w.n); return n.includes('沈硯') && n.includes('日光'); });
+  await frame.locator('[data-wk-capsule="clock-tabs"] button',{hasText:'鬧鐘'}).click();
+  await frame.waitForFunction(()=>WOS.instance().state.tab===1);
+  await page.waitForTimeout(600);
+  out.who={};
+  for(const name of ['沈硯','日光']) {
+    await frame.locator('button.gls[aria-label="新增鬧鐘"]').click();
+    const dialog=frame.getByRole('dialog',{name:'新增鬧鐘'});
+    await frame.waitForFunction(()=>!!WOS.instance().state.ed);
+    await dialog.getByRole('button',{name}).click();
+    await frame.waitForFunction(n=>WOS.instance().WHO[WOS.instance().state.ed.who]?.n===n,name);
+    await dialog.getByLabel('標籤').fill('出門');
+    await dialog.getByLabel('標籤').dispatchEvent('change');
+    const ed=await frame.evaluate(()=>{ const e=WOS.instance().renderVals().ed; return {line:e.hasLine,note:e.note}; });
+    await dialog.getByRole('button',{name:'試響一次'}).click();
+    const ring=frame.getByRole('alertdialog',{name:'出門 · 試響'});
+    await ring.waitFor();
+    await page.waitForTimeout(700);
+    const r=await frame.evaluate(()=>{
+      const box=document.querySelector('[role=alertdialog]'), v=WOS.instance().renderVals().rg;
+      const cover=[...document.querySelectorAll('a[aria-label="回主畫面"],button[aria-label="新增鬧鐘"]')].map(el=>{ const b=el.getBoundingClientRect(),hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2); return !!hit && box.contains(hit); });
+      return {name:v.name,line:v.hasLine,smp:box.querySelectorAll('.smp').length,text:box.innerText,cover};
+    });
+    out.who[name]={editorLine:ed.line,editorNote:!!ed.note,name:r.name,line:r.line,smp:r.smp};
+    assert.ok(r.cover.length===2 && r.cover.every(Boolean),'the ringing screen covers the header buttons');
+    assert.match(r.text,/出門 · 試響/);
+    await snap('ring-'+(name==='沈硯'?'demo':'own'));
+    await ring.getByRole('button',{name:'或點這裡停止'}).click();
+    await frame.waitForFunction(()=>!WOS.instance().state.ring);
+    await dialog.getByRole('button',{name:'取消'}).click();
+    await frame.waitForFunction(()=>!WOS.instance().state.ed);
+  }
+  assert.deepEqual(out.who,{
+    '沈硯':{editorLine:true,editorNote:false,name:'你設的鬧鐘 · 沈硯',line:true,smp:1},
+    '日光':{editorLine:false,editorNote:true,name:'你設的鬧鐘 · 日光',line:false,smp:0}
+  });
+  await closeClock();
   out.errors=errors;
   await context.close();
   return out;

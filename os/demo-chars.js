@@ -4,7 +4,7 @@
  * 他們還是會出現在電話、短信、好友名單、鬧鐘、相簿、備忘錄、心情日曆、衣櫥……；自己建立的角色反而不在。
  * 這支檔案在每一頁載入後：
  *   - 名單換成 App 裡的角色（官方＋自己建立的，不含路人 NPC）；名字對上設計稿內建的三位就沿用設計稿的樣子與台詞，
- *     其他角色借設計稿的外觀樣板、換上自己的名字與顏色，台詞用不帶人設的句子（有 AI 的地方用你的 AI 照人設寫）。
+ *     其他角色借設計稿的外觀樣板、換上自己的名字與顏色，台詞用不帶人設的句子（有 AI 的地方用你的 AI 照人設寫；時鐘、備忘錄批註不替 TA 編台詞）。
  *   - 指向已經不在的角色的舊資料（示範的通話紀錄、短信、範例筆記、相簿分類……）拿掉或改成「只有你」。
  *   - 一位角色都沒有：名單就是空的，不放示範角色。
  * 代號（key）跟 os/adapters.js 的 slotKey 一樣：沈硯 yan、江逾白 bai、顧聞舟 zhou，其他 c＋角色編號末 12 碼。
@@ -245,6 +245,7 @@
 
   // ============================================================
   // 時鐘：叫你起床的人＝App 裡的角色；指向已經不在的角色的鬧鐘改成一般鈴聲
+  // 設計稿三位的固定台詞照舊（響鈴畫面標「範例」）；其他角色不放台詞，不替 TA 編句子
   // ============================================================
   W.adapt('Clock', function (inst) {
     if (!W.live || !inst || !inst.WHO || !inst.state || inst.__demoChars) return;
@@ -257,7 +258,7 @@
         var keys = { sys: 1 };
         list.forEach(function (ch) {
           var k = keyOf(ch), c = colorsOf(ch); keys[k] = 1;
-          base[k] = T[k] ? Object.assign({}, T[k], { n: ch.name }) : { n: ch.name, mark: lastChar(ch.name), bg: c.bg, ink: c.ink, tint: c.tint, line: '時間到了，該起床了。', tline: '時間到了，休息一下。' };
+          base[k] = T[k] ? Object.assign({}, T[k], { n: ch.name }) : { n: ch.name, mark: lastChar(ch.name), bg: c.bg, ink: c.ink, tint: c.tint, line: '', tline: '' };
         });
         Object.keys(base).forEach(function (k) { if (!keys[k]) delete base[k]; });
         var fix = function (a) { return a && a.who && !keys[a.who] ? Object.assign({}, a, { who: 'sys' }) : a; };
@@ -318,11 +319,9 @@
         Object.keys(base).forEach(function (k) { if (!keys[k]) delete base[k]; });
         var db = inst.state.db;
         if (!db || !Array.isArray(db.notes)) return;
-        // 設計稿的範例筆記：內容跟原本一模一樣（沒改過）而且提到已經不在的示範角色 → 拿掉
-        var seed = null; try { seed = inst.seed(); } catch (e) { seed = null; }
-        var orig = {}; ((seed && seed.notes) || []).forEach(function (n) { orig[n.id] = JSON.stringify([n.title, n.blocks.map(function (b) { return [b.t, typeof b.v === 'string' ? b.v : '', b.body || '']; })]); });
+        // 設計稿的範例筆記：仍是 App 寫的範例（備忘錄記的範例記號和指紋對得上，你沒改過）而且提到已經不在的示範角色 → 拿掉
         var gone = function (n) {
-          if (!orig[n.id] || orig[n.id] !== JSON.stringify([n.title, n.blocks.map(function (b) { return [b.t, typeof b.v === 'string' ? b.v : '', b.body || '']; })])) return false;
+          if (typeof inst.isSample !== 'function' || !inst.isSample(n, '', true)) return false;
           var txt = n.title + ' ' + n.blocks.map(function (b) { return (typeof b.v === 'string' ? b.v : '') + ' ' + (b.body || ''); }).join(' ');
           var who = Object.keys(n.share || {}).concat((n.cmts || []).map(function (c) { return c.who; }), (n.sugs || []).map(function (x) { return x.who; }));
           return NAMES.some(function (x) { return txt.indexOf(x) >= 0 && !names[x]; }) || who.some(function (k) { return k && !keys[k]; });
