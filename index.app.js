@@ -47291,8 +47291,40 @@ function ywAnD(e) {
     crisis: (t) => ywCrisisKind(t),
     userText: (t) => ywSocUserTxt(t, 120),
     // 舊版 ANGEL.NET「我的主頁」的帳號名稱和簡介（設定 angel:me，只讀）：我的空間在你按「從舊版帶入」時才用
-    legacy: () => e.db.getSetting("angel:me", null)
+    legacy: () => e.db.getSetting("angel:me", null),
+    // 生活動態（N9）：這位角色今天（since 之後）生活模擬寫的足跡標題＋心情，只讀（ywAnLife）
+    life: (id, since) => ywAnLife(e, id, since)
   };
+}
+/* N9（2026-12-17）：ANGEL.NET 的「依資料整理」生活動態（yw-angel.js 的 lifePosts）要的資料。只讀：不叫模型、不補算生活、不寫資料庫。
+   - 足跡只給這位角色的生活模擬自己寫的：生活（fp_life_<角色>_）和作品（fp_art_<角色>_），而且 src 是 ai（模型真的寫成的那幾筆）。
+     固定句（template）、改版前分不出來的（unknown）、依資料整理的紀錄（record：和你一起出門、偶遇、訊息、通話、記憶…）都不給；
+     你在生命檔案按過「這段不對」的（life:hidden:<角色>）不給。
+   - 只給標題（生活的動作名稱、「寫了一篇…：題目」），不給內文：內文是模型寫的 TA 的話，可能帶到 TA 記得的事。聊天紀錄、記憶一個字都不讀。
+   - 心情只給情緒引擎此刻的 label（ywAnLifeMoods 八個字之一）；情緒引擎關著、讀不到就是 null。
+   - 不給（ok:false，why）：npc／沙盒、paused（一鍵暫停所有自主活動）、off（「誰可以主動找你」不讓 TA 主動：ywInitOf）、
+     rel（拉黑、暫停互動、限制主動：ywRelOf().proactive）、share（角色設定關了「分享生活」）。和聊天的「你不在的時候」（ywAwayRecords）同一套閘門。 */
+const ywAnLifeMoods = ["雀躍", "安心", "煩躁", "低落", "鬆弛", "緊繃", "倦", "平靜"], ywAnLifeMax = 6;
+function ywAnLife(e, id, since) {
+  const ch = zA(e.db, id);
+  if (!ch || hg(ch.kind) || ch.data?.sandbox) return { ok: false, why: "npc" };
+  if (ywPaused(e)) return { ok: false, why: "paused" };
+  if (!ywInitOf(e, ch).ok) return { ok: false, why: "off" };
+  if (!ywRelOf(e, ch).proactive) return { ok: false, why: "rel" };
+  if (ch.data?.autoOff?.share) return { ok: false, why: "share" };
+  const now = e.now().getTime(), from = Number.isFinite(since) ? since : now, hid = new Set(ywLifeHidden(e, id).map((x) => x.id));
+  const pre = { life: `fp_life_${id}_`, artifact: `fp_art_${id}_` };
+  const items = e.db.all("SELECT id, kind, title, created_at FROM footprints WHERE created_at >= ? AND created_at <= ? AND character_id = ? AND kind IN ('life', 'artifact') AND src = 'ai' ORDER BY created_at, id LIMIT 40", from, now, id)
+    .filter((r) => String(r.id).startsWith(pre[r.kind]) && !hid.has(String(r.id)) && typeof r.title == "string" && r.title.trim())
+    .slice(0, ywAnLifeMax).map((r) => ({ id: String(r.id), kind: r.kind, title: String(r.title), at: Number(r.created_at) }));
+  let mood = null;
+  try {
+    const m = mc(e, id), l = m && m.state && m.state.label;
+    mood = ywAnLifeMoods.includes(l) ? l : null;
+  } catch {
+    mood = null;
+  }
+  return { ok: true, items, mood };
 }
 function ywAnApp(e) {
   const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));

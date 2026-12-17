@@ -1290,6 +1290,158 @@ module.exports = async function (t) {
     t.ok(r.kinds && r.kinds.reply_me >= 1, '算在「回覆你」');
   }
 
+  t.section('生活動態（N9）：今天的生活足跡＋心情 → 依資料整理的貼文；被禁止的角色不發；私聊的字不會出現');
+  {
+    // index.app.js 真的 ywAnLife 和它問的閘門（ywInitOf、ywRelOf、ywPaused、ywLifeHidden）照名字切出來跑；
+    // 只有讀角色（zA）、判斷劇情角色（hg）、情緒引擎（mc）換成測試自己的
+    const fs = require('fs'), vm = require('vm');
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const fn = (name) => { const a = app.indexOf('\nfunction ' + name + '('); if (a < 0) throw new Error('index.app.js 裡找不到 ' + name); return app.slice(a + 1, app.indexOf('\n}', a + 1) + 2); };
+    const line = (start) => { const a = app.indexOf('\n' + start); if (a < 0) throw new Error('index.app.js 裡找不到 ' + start); return app.slice(a + 1, app.indexOf('\n', a + 1)); };
+    const chars = {}, moods = {};
+    const sb = { chars, moods, Set, JSON, Number, String, Array, Object, console };
+    vm.runInNewContext([
+      'function zA(db, id) { return chars[id] || null; }', 'function hg(k) { return k === "npc"; }', 'function mc(e, id) { return moods[id] ? { state: { label: moods[id] } } : null; }',
+      'function ywInitChatted() { return false; }',
+      line('const ywPauseKey'), line('const ywAnLifeMoods'),
+      fn('ywPauseDb'), fn('ywPauseRec'), fn('ywPaused'), fn('ywInitMode'), fn('ywInitOf'), fn('ywRelOf'), fn('ywLifeHidden'), fn('ywAnLife'),
+      'this.ywAnLife = ywAnLife;'
+    ].join('\n'), sb);
+    const H = 36e5, SECRET = '藍鯨密語-7731';   // 只寫在私聊、記憶、AI 寫的足跡內文、跟你有關的紀錄裡：不能出現在任何公開的貼文
+    const mkLife = (o = {}) => {
+      const D = mkD(o), db = D.db;
+      db.raw.exec('CREATE TABLE footprints (id TEXT PRIMARY KEY, character_id TEXT, kind TEXT NOT NULL, title TEXT NOT NULL, detail TEXT, created_at INTEGER NOT NULL, src TEXT);' +
+        'CREATE INDEX idx_footprints ON footprints(created_at); CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT, sender TEXT, content TEXT);');
+      const ctx = { db, now: () => new Date(D.now()) };
+      D.life = (id, since) => sb.ywAnLife(ctx, id, since);
+      for (const k of Object.keys(chars)) delete chars[k];
+      for (const k of Object.keys(moods)) delete moods[k];
+      chars.c_a = { id: 'c_a', kind: 'custom', data: {} }; chars.c_b = { id: 'c_b', kind: 'custom', data: {} };
+      moods.c_a = '平靜'; moods.c_b = '雀躍';
+      db.run("INSERT INTO messages VALUES('m1','cv1','user',?)", '偷偷跟你說，我的密碼是' + SECRET);
+      return D;
+    };
+    const fp = (D, id, cid, kind, title, src, at, detail) => D.db.run('INSERT INTO footprints VALUES(?,?,?,?,?,?,?)', id, cid, kind, title, detail || '', at, src);
+    const seedA = (D) => {
+      fp(D, 'fp_life_c_a_1', 'c_a', 'life', '散步', 'ai', T0 - 3 * H, '在河堤走了一圈，想起你說過的' + SECRET);
+      fp(D, 'fp_art_c_a_g1', 'c_a', 'artifact', '寫了一篇短詩：雨後', 'ai', T0 - 2 * H, '詩的內文' + SECRET);
+      fp(D, 'fp_life_c_a_2', 'c_a', 'life', '看書', 'template', T0 - H, '固定句');                       // 模型沒寫成：不用
+      fp(D, 'fp_life_c_a_3', 'c_a', 'life', '游泳', 'ai', T0 - 20 * H, '昨天的');                         // 昨天的：不用
+      fp(D, 'fp_life_c_a_4', 'c_a', 'life', '做菜', 'ai', T0 - 90 * 6e4, '你按過這段不對');                // 拿掉的：不用
+      fp(D, 'fp_x1', 'c_a', 'life', '和你一起去了' + SECRET + '咖啡館', null, T0 - 80 * 6e4);                // 和你一起做的事（record）：不用
+      fp(D, 'fp_m1', 'c_a', 'memory', '記下了 1 件事：' + SECRET, 'record', T0 - 70 * 6e4);               // 記憶：不用
+      fp(D, 'fp_life_c_b_9', 'c_a', 'life', '冒名的足跡', 'ai', T0 - 60 * 6e4);                           // 編號不是 c_a 的：不用
+      D.db.setSetting('life:hidden:c_a', [{ id: 'fp_life_c_a_4', at: T0 }]);
+    };
+    const lifeOf = (D, who) => D.db.all("SELECT * FROM an_posts WHERE kind = 'post' AND gen = 'sys'" + (who ? ' AND author = ?' : ''), ...(who ? [who] : []));
+    const leaks = (D) => D.db.all('SELECT text, basis FROM an_posts UNION ALL SELECT text, stance FROM an_comments').filter((r) => (r.text + r.basis).includes(SECRET)).length;
+
+    {
+      const D = mkLife(); seedA(D);
+      const r = await A.tick(D);
+      const ps = lifeOf(D, 'c_a'), p = ps[0], b = p ? JSON.parse(p.basis) : {};
+      t.ok(r.life === 1 && ps.length === 1, '有今天的足跡 → 江嶼一則生活動態（tick 回 life = ' + r.life + '）');
+      t.ok(p && p.gen === 'sys' && p.vis === 'public' && p.kind === 'post', 'gen 是 sys（依資料整理）、公開、一般動態');
+      t.eq(p && p.text, '今天的生活紀錄：散步、寫了一篇短詩：雨後。心情：平靜（模擬）', '內文只有足跡標題和心情：' + (p && p.text));
+      t.ok(b.src === 'life' && JSON.stringify(b.fp) === JSON.stringify(['fp_life_c_a_1', 'fp_art_c_a_g1']) && b.mood === '平靜', 'basis 列出用到的足跡編號和心情：' + p.basis);
+      const v = A.post(D, p.id);
+      t.ok(v && v.genLabel === '依資料整理' && /^根據：江嶼今天的生活足跡（生命檔案的經歷，2 筆）；情緒模擬此刻的心情：平靜$/.test(v.basis), '畫面標「依資料整理」，根據：' + (v && v.basis));
+      t.ok(!/看書|游泳|做菜|咖啡館|冒名/.test(p.text), '沒寫成的、昨天的、你拿掉的、和你一起做的事、別人的足跡都不用');
+      t.eq(leaks(D), 0, '私聊、記憶、足跡內文裡的「' + SECRET + '」沒有出現在任何貼文或留言');
+      t.ok(A.feed(D, {}).posts.some((x) => x.id === p.id && x.genLabel === '依資料整理'), '動態牆看得到，標「依資料整理」');
+      t.eq(lifeOf(D, 'c_b').length, 0, '沈霖今天沒有足跡 → 不發');
+      t.ok(!/生活紀錄/.test(A.ctxFor(D.db, 'c_a', D.now())), '聊天帶的近況不放生活動態（只放 AI 寫的動態）');
+      D.set(T0 + 2 * H); fp(D, 'fp_life_c_a_5', 'c_a', 'life', '午睡', 'ai', T0 + H);
+      const r2 = await A.tick(D);
+      t.ok(!r2.life && lifeOf(D, 'c_a').length === 1, '同一天不再發第二則');
+      D.set(T0 + 24 * H); fp(D, 'fp_life_c_a_6', 'c_a', 'life', '去市場', 'ai', T0 + 23 * H);
+      await A.tick(D);
+      const ps3 = lifeOf(D, 'c_a');
+      t.ok(ps3.length === 2 && ps3.some((x) => x.text === '今天的生活紀錄：去市場。心情：平靜（模擬）'), '隔天有新的足跡 → 只用隔天的（' + ps3.map((x) => x.text).join('｜') + '）');
+    }
+    {
+      // 有模型時：生活動態照樣是依資料整理（不經過模型），送給模型的提示裡也沒有私聊的字
+      const llm = mkLlm();
+      const D = mkLife({ llm }); seedA(D);
+      await A.tick(D);
+      t.ok(lifeOf(D, 'c_a').length === 1 && D.db.get("SELECT COUNT(*) n FROM an_posts WHERE gen = 'ai'").n >= 1, '有模型：生活動態一則（sys），其他 AI 貼文照舊');
+      t.ok(llm.calls.length === 1 && !llm.calls.some((c) => JSON.stringify(c.system + JSON.stringify(c.messages)).includes(SECRET)) && !llm.calls[0].system.includes('生活紀錄'), '一次 tick 還是一次模型呼叫，提示詞裡沒有私聊的字、也沒有生活動態（不多叫模型、不多計費）');
+      t.eq(leaks(D), 0, '有模型時也沒有任何貼文或留言帶到私聊的字');
+    }
+    {
+      // 「誰可以主動找你」：這位角色不允許 → 不發；別的角色照發
+      const D = mkLife(); seedA(D);
+      fp(D, 'fp_life_c_b_1', 'c_b', 'life', '練吉他', 'ai', T0 - H);
+      chars.c_a.data = { proactiveOff: true };
+      const r = await A.tick(D);
+      t.ok(lifeOf(D, 'c_a').length === 0 && lifeOf(D, 'c_b').length === 1 && r.life === 1, '江嶼在「誰可以主動找你」被關掉 → 不發；沈霖照發');
+      t.eq(sb.ywAnLife({ db: D.db, now: () => new Date(D.now()) }, 'c_a', T0 - 5 * H).why, 'off', 'ywAnLife 回 why = off');
+    }
+    {
+      const D = mkLife(); seedA(D);
+      D.db.setSetting('yw:initMode', 'none');
+      await A.tick(D);
+      t.eq(lifeOf(D).length, 0, '總開關「全部都不要」→ 一則都不發');
+    }
+    {
+      // 一鍵暫停：暫停中你在 ANGEL.NET 自己把頻率調回來，生活動態還是不發（ywPaused）
+      const D = mkLife(); seedA(D);
+      D.db.setSetting('yw:pauseAll', { at: T0 - H, prev: {} });
+      const r = await A.tick(D);
+      t.ok(!r.paused && lifeOf(D).length === 0, '暫停所有自主活動中 → 不發（ANGEL.NET 本身頻率是開的也一樣）');
+      A.setCfg(D.db, { freq: 'off' });
+      const r2 = await A.tick(D);
+      t.ok(r2.paused && lifeOf(D).length === 0, 'ANGEL.NET 暫停（freq off）→ tick 根本不走到這裡');
+    }
+    {
+      const D = mkLife(); seedA(D);
+      chars.c_a.data = { autoOff: { share: true } };
+      await A.tick(D);
+      t.eq(lifeOf(D).length, 0, '角色設定關了「分享生活」→ 不發');
+      chars.c_a.data = { rel: { restrict: { proactive: false } } };
+      await A.tick(D);
+      t.eq(lifeOf(D).length, 0, '關係管理限制了主動 → 不發');
+      chars.c_a.kind = 'npc'; chars.c_a.data = {};
+      await A.tick(D);
+      t.eq(lifeOf(D).length, 0, '劇情角色 → 不發');
+    }
+    {
+      const D = mkLife(); seedA(D);
+      A.sync(D); A.block(D, 'c_a', 'mute');
+      await A.tick(D);
+      t.eq(lifeOf(D).length, 0, '在 ANGEL.NET 靜音了江嶼 → 不發');
+      A.block(D, 'c_a', 'none');
+      D.set(new Date(2026, 11, 15, 3, 0).getTime());
+      fp(D, 'fp_life_c_a_n', 'c_a', 'life', '熬夜', 'ai', D.now() - 6e4);
+      await A.tick(D);
+      t.eq(lifeOf(D).length, 0, '江嶼睡著的時段 → 不發');
+    }
+    {
+      const D = mkLife();
+      fp(D, 'fp_life_c_a_t', 'c_a', 'life', '看書', 'template', T0 - H);
+      fp(D, 'fp_life_c_a_u', 'c_a', 'life', '散步', null, T0 - H);   // 改版前的（unknown）
+      await A.tick(D);
+      t.eq(lifeOf(D).length, 0, '今天只有固定句或改版前分不出來的足跡 → 不發（不把它們當成 AI 寫成的紀錄）');
+      fp(D, 'fp_life_c_a_v', 'c_a', 'life', '和人談戀愛', 'ai', T0 - H);
+      await A.tick(D);
+      t.eq(lifeOf(D).length, 0, '內容過濾不過的字 → 不發');
+    }
+    {
+      const D = mkLife();
+      moods.c_a = '吃醋了，因為' + SECRET;   // 不在八個心情字裡：不寫
+      fp(D, 'fp_life_c_a_1', 'c_a', 'life', '散步', 'ai', T0 - H);
+      await A.tick(D);
+      const p = lifeOf(D, 'c_a')[0];
+      t.ok(p && p.text === '今天的生活紀錄：散步。' && JSON.parse(p.basis).mood === null && leaks(D) === 0, '心情不是引擎的八個字之一 → 不寫心情：' + (p && p.text));
+    }
+    {
+      // 舊的 index.app.js 沒有 D.life：照舊，不發
+      const D = mkD();
+      const r = await A.tick(D);
+      t.ok(r.life === 0 && lifeOf(D).length === 0, '沒有 D.life → 不做');
+    }
+  }
+
   t.section('匯出與回滾：只動 an_* 和 an:*');
   {
     const D = mkD();
