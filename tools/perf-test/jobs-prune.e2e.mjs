@@ -1,9 +1,10 @@
 // 排程工作表的清理（index.app.js 的 GxA 建構式）：
-// 做完、取消、失敗的工作以前永遠留在資料庫裡——每送一則訊息就多一筆「已取消的主動訊息」，
-// 跟著每次存檔整份複製、上傳，掃工作表的查詢也跟著變慢。現在開機時把 14 天以前的清掉。
+// 取消的工作以前永遠留在資料庫裡——每送一則訊息就多一筆「已取消的主動訊息」，
+// 跟著每次存檔整份複製、上傳，掃工作表的查詢也跟著變慢。現在開機時把 14 天以前取消的清掉。
 // 在瀏覽器裡開 App、塞各種狀態的工作、存檔後重開，核對：
-//   清掉的：14 天以前做完、取消、失敗的；
-//   留下的：等著跑的和跑到一半的（不管多舊）、14 天內做完／取消／失敗的、主動訊息紀錄（它有自己的保留天數）。
+//   清掉的：14 天以前取消的；
+//   留下的：做完和失敗的（不管多舊：診斷畫面要列失敗的，舊存檔的搬移也要找得到做完的那幾列）、
+//           等著跑的和跑到一半的、14 天內取消的、主動訊息紀錄。
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
@@ -20,13 +21,14 @@ const open = async () => {
 const DAY = 864e5;
 // [編號, 類型, 角色, 幾天前該跑（負的＝還沒到）, 狀態, 錯誤]
 const JOBS = [
-  // 14 天以前、已經結束：清掉
+  // 14 天以前取消的：清掉
   ['old_cancelled', 'proactive', 'ch_a', 15, 'cancelled', null],
   ['old_stale', 'proactive', 'ch_b', 100, 'cancelled', 'stale'],
+  // 14 天以前做完、失敗的：留著
   ['old_done', 'memory_extract', 'ch_a', 30, 'done', null],
   ['old_done_daily', 'daily', null, 400, 'done', null],
   ['old_failed', 'memory_extract', 'ch_a', 20, 'failed', 'HTTP 500'],
-  // 14 天內結束的：留著（診斷畫面要看最近的失敗）
+  // 14 天內的：留著
   ['new_cancelled', 'proactive', 'ch_a', 13, 'cancelled', null],
   ['new_done', 'memory_extract', 'ch_a', 1, 'done', null],
   ['new_failed', 'memory_extract', 'ch_b', 13, 'failed', 'HTTP 401'],
@@ -73,10 +75,12 @@ try {
   await open();
   const first = await read();
   const kept = Object.keys(first.rows).sort();
-  assert.deepEqual(kept.filter(id => id.startsWith('old_')), [], '14 天以前做完、取消、失敗的工作要清掉');
-  console.log('✓ 14 天以前做完、取消、失敗的工作開機時清掉了');
+  assert.deepEqual(kept.filter(id => id.startsWith('old_')), ['old_done', 'old_done_daily', 'old_failed'], '14 天以前取消的清掉；做完、失敗的留著');
+  console.log('✓ 14 天以前取消的工作開機時清掉了；做完和失敗的沒動');
 
-  assert.deepEqual(kept, ['log_new', 'log_old', 'new_cancelled', 'new_done', 'new_failed', 'new_failed_today', 'run_future', 'run_overdue', 'wait_future', 'wait_overdue']);
+  assert.deepEqual(kept, ['log_new', 'log_old', 'new_cancelled', 'new_done', 'new_failed', 'new_failed_today', 'old_done', 'old_done_daily', 'old_failed', 'run_future', 'run_overdue', 'wait_future', 'wait_overdue']);
+  assert.equal(first.rows.old_done, 'done');
+  assert.equal(first.rows.old_failed, 'failed');
   assert.equal(first.rows.new_cancelled, 'cancelled');
   assert.equal(first.rows.new_done, 'done');
   assert.equal(first.rows.new_failed, 'failed');
@@ -85,24 +89,23 @@ try {
   assert.equal(first.rows.run_future, 'pending', '跑到一半的工作照舊排回去等');
   assert.equal(first.log, 2, '主動訊息紀錄不在這裡刪');
   assert.deepEqual(first.own, ['daily', 'outreach_tick'], 'App 自己排的每日工作還在');
-  // 診斷畫面讀到的：最近失敗的還看得到，舊的那筆不在了；等著跑的照樣列出來。
-  assert.ok(first.failed.includes('HTTP 401') && first.failed.includes('HTTP 429'), '14 天內失敗的工作還看得到：' + first.failed);
-  assert.ok(!first.failed.includes('HTTP 500'));
+  // 診斷畫面讀到的：失敗的工作不管新舊都還看得到；等著跑的照樣列出來。
+  for (const error of ['HTTP 401', 'HTTP 429', 'HTTP 500']) assert.ok(first.failed.includes(error), '失敗的工作還看得到：' + error + '／' + first.failed);
   for (const type of ['daily', 'outreach_tick', 'proactive', 'reminder']) assert.ok(first.upcoming.includes(type), '等著跑的工作還列得出來：' + type);
-  console.log('✓ 等著跑的、跑到一半的、14 天內結束的、主動訊息紀錄都留著；診斷畫面照樣看得到最近的失敗');
+  console.log('✓ 等著跑的、跑到一半的、14 天內取消的、主動訊息紀錄都留著；診斷畫面照樣看得到失敗的工作');
 
   // 再開一次：已經清過，留下來的那些不會再少。
   await page.evaluate(() => window.__yuwenLocal.flush());
   await open();
   const second = await read();
-  for (const id of ['log_new', 'log_old', 'new_cancelled', 'new_done', 'new_failed', 'new_failed_today', 'run_future', 'wait_future'])
+  for (const id of ['log_new', 'log_old', 'new_cancelled', 'new_done', 'new_failed', 'new_failed_today', 'old_done', 'old_done_daily', 'old_failed', 'run_future', 'wait_future'])
     assert.equal(second.rows[id], first.rows[id], '再開一次也還在：' + id);
   assert.deepEqual(second.own, ['daily', 'outreach_tick']);
   // 清理用的那句 SQL 走現有的索引，不是把工作表掃一遍。
   const bundle = readFileSync(new URL('../../index.app.js', import.meta.url), 'utf8');
-  const PRUNE = "DELETE FROM jobs WHERE status IN ('done','cancelled','failed') AND type <> ? AND run_at < ?";
+  const PRUNE = "DELETE FROM jobs WHERE status = 'cancelled' AND run_at < ?";
   assert.ok(bundle.includes(PRUNE), 'index.app.js 裡找不到清理的那句 SQL（原文改了？）');
-  const plan = await page.evaluate(sql => globalThis.YWVecMemApp.db.all('EXPLAIN QUERY PLAN ' + sql, 'proactive_log', Date.now()).map(row => row.detail).join(' | '), PRUNE);
+  const plan = await page.evaluate(sql => globalThis.YWVecMemApp.db.all('EXPLAIN QUERY PLAN ' + sql, Date.now()).map(row => row.detail).join(' | '), PRUNE);
   assert.match(plan, /SEARCH jobs USING INDEX idx_jobs_due \(status=\? AND run_at<\?\)/, plan);
   console.log('✓ 再開一次不會多刪；清理走 idx_jobs_due，不必掃整張工作表');
 
