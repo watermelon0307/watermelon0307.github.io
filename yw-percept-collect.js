@@ -23,8 +23,10 @@
   function P() { return W.YWPercept || null; }
   function on(id) { var p = P(); return !!(p && p.enabled(id)); }
   /* 「這台手機」全部暫停時一筆都不交給核心：電量、音樂、原生端推來的這些是事件觸發的，不經過 kick() */
-  function rep(source, value, at, origin) { var p = P(); if (!p || paused()) return null; try { return p.report({ source: source, value: value, at: at, origin: origin || "web" }); } catch (e) { return null; } }
+  function rep(source, value, at, origin) { var p = P(); if (!p || paused() || !writer()) return null; try { return p.report({ source: source, value: value, at: at, origin: origin || "web" }); } catch (e) { return null; } }
   function paused() { try { return !!(W.YWDevice && W.YWDevice.privacy && W.YWDevice.privacy.paused); } catch (e) { return false; } }
+  /* 餘溫同時只在一個分頁寫資料（yw-lock.js）。這支每個分頁都會載入：停在「已經在另一個分頁開著」那張卡的分頁不回報，免得兩邊互相蓋 */
+  function writer() { try { return !(W.ywLock && W.ywLock.writable && W.ywLock.writable() === false); } catch (e) { return true; } }
   function native() { try { var C = W.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.WarmthPercept ? C.Plugins.WarmthPercept : null; } catch (e) { return null; } }
 
   /* ---------- 原生：把排隊的事拿回來 ---------- */
@@ -103,6 +105,7 @@
     if (geoWatch != null) return;
     var got = function (p) {
       if (paused()) return;                           // 取消監看前已經在路上的那一筆：不算位置、不拿座標去問天氣
+      if (!writer()) return;                          // 不是正在使用的分頁：位置交給那個分頁算
       var pos = { lat: p.coords.latitude, lon: p.coords.longitude };
       if (!NAT && (on("place") || on("city"))) { try { P().position(pos); } catch (e) { /* 略過 */ } }
       weather(pos);

@@ -1,5 +1,7 @@
 // 感知核心（yw-percept.js）的單元測試：node tools/percept-test/percept.test.mjs
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import assert from "node:assert/strict";
 const require = createRequire(import.meta.url);
 const P = require("../../yw-percept.js");
@@ -198,6 +200,32 @@ t("兩座城市來回跑：隔幾天再去同一座照樣提醒；同一天同�
   assert.equal(again.event.was, "上海");
   adv(30); go("上海"); adv(30);
   assert.equal(go("北京").code, "quiet", "同一天又跳回北京（定位在邊界來回跳）：不重複提醒");
+});
+
+t("兩個分頁共用一份資料：另一個分頁關掉的項目，不會被這個分頁記著的舊副本存回來", () => {
+  // 照瀏覽器的樣子各載一次 yw-percept.js（各有各的 window.YWPercept）；一邊寫入，另一邊收到 storage 事件
+  const code = readFileSync(new URL("../../yw-percept.js", import.meta.url), "utf8");
+  const disk = {}, tabs = [];
+  const tab = () => {
+    const me = { heard: [] };
+    const win = { addEventListener: (type, f) => { if (type === "storage") me.heard.push(f); } };
+    win.localStorage = me.ls = { getItem: (k) => disk[k] ?? null, setItem: (k, v) => { disk[k] = String(v); tabs.forEach((o) => { if (o !== me) o.heard.forEach((f) => f({ key: k, newValue: String(v), storageArea: o.ls })); }); } };
+    win.window = win;
+    vm.runInNewContext(code, win);
+    tabs.push(me);
+    return win.YWPercept;
+  };
+  const A = tab(), B = tab();
+  A.configure({ on: true, src: { place: { on: true }, battery: { on: true } } });
+  A.report({ source: "place", value: { label: "家", state: "arrive" } });
+  assert.equal(B.enabled("place"), true);                    // B 這時把整份資料讀進記憶體
+  A.configure({ src: { place: { on: false } } });             // 她在 A 關掉「到了常去的地方」
+  B.report({ source: "battery", value: { level: 40 } });      // B 的電量事件進來
+  const saved = JSON.parse(disk["yw.percept.v1"]);
+  assert.equal(saved.set.src.place.on, false, "她關掉的項目不能被另一個分頁打開回來");
+  assert.ok(!saved.cur.place && !saved.hist.place, "關掉時刪掉的資料不能跟著回來");
+  assert.equal(saved.cur.battery.v.level, 40, "B 這一筆本身照樣記下來");
+  assert.match(A.look("battery").text, /40%/, "A 也看得到 B 記的那一筆");
 });
 
 console.log(`\n${n} 項全部通過`);

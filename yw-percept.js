@@ -21,7 +21,13 @@
   "use strict";
   var lib = factory();
   if (typeof module === "object" && module && module.exports) { module.exports = lib; return; }
-  if (!root.YWPercept) root.YWPercept = lib.create({ storage: safeLS(root), now: function () { return Date.now(); } });
+  if (!root.YWPercept) {
+    var ls = safeLS(root);
+    root.YWPercept = lib.create({ storage: ls, now: function () { return Date.now(); } });
+    // 別的分頁寫過同一份資料（storage 事件只會在「不是自己寫的」那些分頁觸發）：丟掉這裡記在記憶體的舊副本，下次用到重新讀。
+    // 不然這個分頁之後隨便存一次，就把整份舊資料蓋回去——她剛在另一個分頁關掉的項目又被打開
+    try { if (ls && root.addEventListener) root.addEventListener("storage", function (e) { if (e && e.storageArea === ls && (e.key === "yw.percept.v1" || e.key === null)) root.YWPercept.reload(); }); } catch (e) { /* 略過 */ }
+  }
   function safeLS(r) { try { return r.localStorage || null; } catch (e) { return null; } }
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
@@ -283,6 +289,7 @@
       return mem;
     }
     function save() { try { if (store) store.setItem(LS_KEY, JSON.stringify(mem)); } catch (e) { /* 存不下就算了：下次重開從頭 */ } }
+    function reload() { if (store) mem = null; }   // 儲存區被別人改過：下次 load() 重新讀（沒有儲存區時記憶體這份就是唯一的一份，不能丟）
     function emit(type, data) { listeners.slice().forEach(function (f) { try { f(type, data); } catch (e) { /* 聽的人自己出錯不影響這裡 */ } }); }
 
     function srcOn(d, id) { var s = d.set.src[id]; return !!(d.set.on && s && s.on); }
@@ -555,7 +562,7 @@
       VERSION: 2, SOURCES: SOURCES.map(function (s) { return { id: s.id, name: s.name, eg: s.eg, group: s.group, wake: s.wake }; }),
       report: report, position: position, setPlace: setPlace, removePlace: removePlace, places: places,
       take: take, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, note: now1,
-      settings: settings, configure: configure, enabled: enabled, status: status, wipe: wipe, on: on,
+      settings: settings, configure: configure, enabled: enabled, status: status, wipe: wipe, on: on, reload: reload,
     };
   }
 

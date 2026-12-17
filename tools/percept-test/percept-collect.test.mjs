@@ -47,6 +47,7 @@ function world(opt = {}) {
       },
     };
   }
+  if (opt.lock) W.ywLock = { writable: () => opt.lock.ok };   // 單一分頁寫入鎖（yw-lock.js）：這個分頁現在能不能寫
   if (opt.setup) opt.setup(P, W);
   vm.createContext(W);
   vm.runInContext(code, W, { filename: "yw-percept-collect.js" });
@@ -151,6 +152,24 @@ await t("全部暫停中改了月汐的紀錄：暫停時不回報，恢復後�
   assert.deepEqual(w.cur("cycle"), null, "暫停中不回報");
   w.pause(false);
   assert.deepEqual(w.cur("cycle"), { phase: "period", day: 1 });
+});
+
+/* ---------- 沒拿到寫入鎖的分頁（另一個分頁正在用餘溫） ---------- */
+await t("不是正在使用的那個分頁：電量、位置都不回報，也不拿座標去問天氣", async () => {
+  const lock = { ok: true };
+  const w = world({ lock, setup: (P) => { P.configure({ on: true, src: src("battery", "place", "weather") }); P.setPlace("家", HOME); } });
+  await flush();
+  assert.deepEqual(w.cur("battery"), { level: 50, charging: false }, "拿著鎖的分頁照常回報");
+  lock.ok = false;                                            // 餘溫換到另一個分頁了：這一頁只剩說明卡
+  const before = w.stored();
+  w.battery.level = 0.08; w.bat.fire("levelchange");
+  [...w.watches.values()][0](fix(HOME));
+  await flush();
+  assert.equal(w.stored(), before, "這個分頁不能再寫感知的資料");
+  assert.equal(w.fetched.length, 0, "回報不了就不必問天氣");
+  lock.ok = true;
+  w.battery.level = 0.07; w.bat.fire("levelchange");
+  assert.equal(w.cur("battery").level, 7, "拿回鎖之後照常");
 });
 
 /* ---------- 月汐的生理期：要跟月汐自己畫面上的算法（os/cycle.js 的 perOf）一樣 ---------- */
