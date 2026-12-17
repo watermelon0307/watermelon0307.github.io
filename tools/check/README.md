@@ -68,6 +68,11 @@ node tools/relay-test/chat-burst.test.mjs # 重送「說完了」、不同資料
 ROOM_CASE=burst node tools/perf-test/chat-recovery.e2e.mjs # 手動連發、舊回執、封檔、刪除及兩次重開，核對等待數和操作按鈕
 PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs # 在聊天室驗證斷線、逾時保留部分回覆、手動接續與過時寫入
 node tools/check/memory-correction.e2e.mjs # 更正讀書會時間、重建索引與重啟，核對模型收到的情境及撤權後的延遲結果
+node tools/vec-test/memo-scope.e2e.mjs    # 多選記憶的 24 種來源限制、延遲回覆、撤權和過期草稿
+node tools/vec-test/memo-boundary.e2e.mjs # 名稱和多媒體內容、原始模型回傳、個資模組故障與 60 則上限
+node tools/vec-test/memo-commit.e2e.mjs   # 同時確認、SQLite 回滾、IndexedDB 中斷、再次存檔與出處繼承
+node tools/vec-test/memo-rollback.test.mjs # 使用 Node 22 以上的 node:sqlite，檢查回溯 2,400 則、整批清空與取消排程
+node tools/cloud-save-test/memo.e2e.mjs   # 三個隔離設定檔同步出處，驗證離線排除、跨裝置禁止重送草稿和永久刪除
 node tools/cloud-save-test/memory.e2e.mjs # 雙裝置 SQLite 實測，涵蓋離線修改、遺失回執與舊版本延遲送達
 STUDY_LEDGER=1 PG_BIN="$(pg_config --bindir)" node tools/cloud-save-test/memory.e2e.mjs # 衝突解決後送出訊息、主線 503、備援回覆、PostgreSQL 結算與重開驗證
 node tools/cloud-save-test/manual-transfer.e2e.mjs # 完整 App 分頁交接兩次、關閉寫入頁後接手、重送與撤回、只回覆一次
