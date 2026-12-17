@@ -1380,7 +1380,7 @@
     const depth=innerWidth<640?2:five?freeLimit:4;
     for (let i = 1; i < wins.length - depth; i++) {
       const w = wins[i];
-      if (w.unloaded) continue;
+      if (w.unloaded || keepsAlive(w)) continue;   // 畫面說自己還有事（正在放歌、草稿還沒存好）：跟 warm 一樣先不收
       discardFrame(w);
       resetCrumb(w);
       w.ready = false; w.el.classList.remove("ready");
