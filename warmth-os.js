@@ -625,7 +625,7 @@
     if (dreamHold || dreamArmT || dream || document.hidden) return;
     dreamArmT = setTimeout(checkDream, 500);
   }
-  function dreamQuiet() { return booted && wins.length === 1 && busy === 0 && !dreamFront && Date.now() - lastPoke >= DREAM_QUIET && !document.getElementById("ywn"); }   // 公告開著時也不載（正要按「我知道了」）
+  function dreamQuiet() { return booted && visible && wins.length === 1 && busy === 0 && !dreamFront && Date.now() - lastPoke >= DREAM_QUIET && !document.getElementById("ywn"); }   // 公告開著時也不載（正要按「我知道了」）
   function checkDream() {
     dreamArmT = 0;
     if (dream || !layer || (geom().tablet ? tabletStill() : !liveWall())) return;
@@ -756,12 +756,12 @@
     if (dream && ((!tab && !wall) || tabStill)) { dropDream(); return; }
     // 平板：場景還在載入（還沒畫出第一格）時使用者就開了 App：先收掉，別讓後面的載入卡住剛開的 App；回到主畫面、停手後再載
     if (dream && tab && !dreamLive && wins.length > 1) { dropDream(); return; }
-    const want = (tab && !tabStill) || (wall && !homeHidden);
+    const want = visible && ((tab && !tabStill) || (wall && !homeHidden));   // 桌面收起來（通話等舊畫面在前面）時不載場景
     if (!dream && booted && wins.length && want && dreamGo) makeDream(false);
     if (!dream && want) armDream();
     if (!dream) { paintLive(); return; }
     dream.classList.toggle("wall", wall);
-    const cov = (wall ? homeHidden : wins.length > 1) || (busy > 0 && wins.length > 1);   // 開關 App 的動畫期間，動態桌布先停在這一格
+    const cov = !visible || (wall ? homeHidden : wins.length > 1) || (busy > 0 && wins.length > 1);   // 開關 App 的動畫期間，動態桌布先停在這一格
     dream.classList.toggle("covered", cov);
     if (wall && cov) { if (!idleT) idleT = setTimeout(() => { idleT = 0; if (dream && dream.classList.contains("wall") && dream.classList.contains("covered")) dropDream(); }, 90000); }
     else { clearTimeout(idleT); idleT = 0; }
@@ -2603,6 +2603,7 @@
     layer.hidden = false;
     pill.hidden = true;
     visible = true;
+    if (!was && booted) syncDream();   // 從舊畫面回來：動態桌布接著畫
     if (!was) window.dispatchEvent(new Event("wos:shell-visible"));
     html.classList.add("wos-on");
     html.classList.remove("wos-legacy");
@@ -2626,6 +2627,7 @@
     build();
     const tok = ++layerTok, wasVisible = visible;
     visible = false;
+    syncDream();   // 整層桌面收起來：動態桌布跟著停，不在通話畫面後面空轉
     if (wasVisible) window.dispatchEvent(new Event("wos:shell-visible"));
     html.classList.remove("wos-on");
     const done = () => { if (tok !== layerTok) return; layer.hidden = true; layer.style.opacity = ""; layer.style.transform = ""; };
