@@ -5,16 +5,17 @@
   const E=window.WarmthExtras, OS=window.WarmthOS;
   if (!E || window!==top || window.WarmthToolbox) return;
   const tools=[
+    ['hud','對話浮窗','查看 AI 回覆與工具進度','M3 5h18v14H3zM10 10h8v6h-8z'],
+    ['history','角色對話','同一角色的對話紀錄','M3 5h18v12H9l-6 4zM7 9h10m-10 4h6'],
     ['life','AI 自主喚醒','自訂下次問候','M12 3a9 9 0 1 0 9 9M12 7v5l4 2M17 5h5M19.5 2.5v5'],
     ['pulse','想念脈衝','輕鬆的日常問候','M3 12h4l3-8 4 16 3-8h4'],
     ['meme','表情包站','批次匯入與分類','M4 4h16v16H4zM8 10h.5m7 0h.5M8 14q4 5 8 0'],
     ['vision','視覺助手','選圖、描述與讀字','M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M15 8h1'],
-    ['history','角色對話','同一角色的對話紀錄','M3 5h18v12H9l-6 4zM7 9h10m-10 4h6'],
-    ['guard','用詞檢查','禁詞、改寫與語氣','M4 5h16M4 10h10M4 15h6m3 2 3 3 6-8'],
     ['eye','鷹眼','公開景點與日出日落','M2 12q10-15 20 0-10 15-20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
     ['world','世界窗','城市天氣與野生動物','M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m0 0h18M12 3q-8 9 0 18 8-9 0-18'],
     ['web','網頁搜尋','搜尋與閱讀網頁','M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6'],
     ['bili','嗶哩嗶哩','影片、字幕與彈幕','M3 7h18v13H3zM8 3l3 4m5-4-3 4M8 12v3m8-3v3'],
+    ['guard','用詞檢查','禁詞、改寫與語氣','M4 5h16M4 10h10M4 15h6m3 2 3 3 6-8'],
     ['focus','專注計時','可隨時退出','M12 4a9 9 0 1 0 9 9h-9zM16 3v6h6q-1-5-6-6']
   ];
   let box,body,notice,back,title,selected,context,request,turn=0,session=0,roles=[];
@@ -109,14 +110,22 @@
       if (chat) {
         const c=conversations.find(c=>c.id===chat.id && E.sameRole(c,chat.role));
         if (!c) throw Error('請從 AI 角色的私人對話開啟');
-        context=chat;
-        if (!roles.some(x=>x.members[0]===chat.role)) roles.unshift(c);
+        context={...chat,title:c.title||chat.title};
+        roles=[c];
       }
       for (const c of roles) make('option',selected,'AI　·　'+c.title).value=c.members[0];
       if (chat) selected.value=chat.role;
       selected.hidden=roles.length===0; selected.disabled=!!chat;
       show();
     } catch (err) { if(n===session) { if (!chat) show(); info(err.message); } }
+  }
+  function openHud() {
+    const hud=window.WarmthChatHUD;
+    if (!hud?.settings || !window.WarmthChatHUDView?.open) throw Error('對話浮窗尚未載入，請重新整理後再試。');
+    // A chat can be a branch. Keep its exact ID instead of rebinding to the primary thread.
+    const chat=context || roles.find(c=>E.sameRole(c,selected.value));
+    close();
+    hud.settings(chat ? {id:chat.id,title:chat.title} : null);
   }
   async function show(id='') {
     stop(); const n=turn;
@@ -127,13 +136,14 @@
     if (!data) {
       const grid=make('div',body,null,'grid');
       for (const [k,name,desc,d] of tools) {
-        const b=action('',()=>show(k),grid,true);
+        const b=action('',k==='hud'?openHud:()=>show(k),grid,true);
+        if (k==='hud') b.setAttribute('aria-haspopup','dialog');
         // Paths are compile-time constants. All imported and remote text uses textContent.
         b.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+d+'"/></svg>';
         bold(name,b);make('small',b,desc);
         b.setAttribute('aria-label',name);
       }
-      hint('角色工具限所選 AI 對話。專注計時可隨時結束，不會鎖定手機或更改家機鎖。');
+      hint('角色工具只使用所選 AI 角色的對話。');
       return;
     }
     if (['life','pulse','history','meme','vision'].includes(id) && !role) return hint('請先建立 AI 角色，再從聊天「＋」開啟工具。');
