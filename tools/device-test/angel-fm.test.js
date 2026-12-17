@@ -394,7 +394,7 @@ module.exports = async function (t) {
     const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
     const blk = app.slice(app.indexOf('function ywAnRoomApp('), app.indexOf('/* ===================== ANGEL.NET 2 結束'));
     t.ok(blk.includes('t.post("/api/an/rooms/:id/fm/story"') && /R\.fmStory\(fm\(D\), id, \{ theme: /.test(blk) && /fmStory[\s\S]{0,400}signal: c\.req\.raw\.signal/.test(blk), '路由 POST /api/an/rooms/:id/fm/story：同電台的模型路、請求取消傳下去');
-    const story = roomSrc.slice(roomSrc.indexOf('// 深夜故事（F2）'));
+    const story = roomSrc.slice(roomSrc.indexOf('// 深夜故事（F2）'), roomSrc.indexOf('讀書會（K3）：書目') > 0 ? roomSrc.indexOf('讀書會（K3）：書目') : undefined);   // 讀書會（K3）接在後面，切到它為止
     t.ok(story.length > 2000 && !/Math\.random|templates|say\(D, /.test(story) && !/[他她]/.test((story.match(/'[^'\n]*'/g) || []).join('')), '故事這一段：沒有範本、沒有亂數、文字沒有他／她');
     t.ok(!/\.age\b|年齡|未成年/.test(story.replace(/年齡為條件的門檻/g, '')), '沒有新增任何以角色年齡為條件的門檻');
     const vo = fs.readFileSync(path.join(t.root, 'yw-voice-out.js'), 'utf8');
