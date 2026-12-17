@@ -170,6 +170,7 @@ export async function verifyAngel({p,api,page,errs,shot}) {
   });
   assert.deepEqual(story,['有效',true]);
   console.log('✓ 限時動態跳過過期項目，隱藏後恢復會重新檢查時間');
+  await verifyPaging({p,api,f,shot});
   await verifyBanner({p,api,f,shot});
   await shot(p,'angel');
   assert.deepEqual(errs,[]);
@@ -267,4 +268,156 @@ async function verifyBanner({p,api,f,shot}) {
   await wait(600);
   await p.unroute('**/'+host+'/**',route);
   console.log('✓ 連線中斷：照實說不確定有沒有送到，不自動重送，「再試一次」由你按；手機和平板版面都沒有溢出');
+}
+
+// 個人頁、社群討論的「載入更早的」：共用 more／moreId 游標，分頁途中有新貼文也不重複、不漏；「最近」寫社群名字；
+// 設定頁說明。手機 390×844、平板 820×1180 截圖，按鈕至少 44px，沒有橫向捲動。
+async function verifyPaging({p,api,f,shot}) {
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  // 截圖前收掉前一段留下的提示
+  const snap=async name=>{ await f.evaluate(()=>document.getElementById('antoast').classList.remove('on')); await wait(250); await shot(p,name); };
+  const box='#ansheet .an-sh-b, #anaside .an-sh-b';
+  const posts=box.split(', ').map(x=>x+' .an-list > .an-post').join(', ');
+  const btn=box.split(', ').map(x=>x+' [data-a="page"]').join(', ');
+  const seeded=await p.evaluate(()=>{
+    const db=YWVecMemApp.db, now=Date.now();
+    db.tx(()=>{
+      db.run("INSERT OR REPLACE INTO an_accounts(id,kind,tag,name,handle,avatar,bio,interests,style,habit,ai,mine,family,active,created_at,updated_at) VALUES('e2e_pg','char','你的角色','白楊','e2epg',NULL,'','[]','','{}',1,1,0,1,?,?)",now,now);
+      db.run("INSERT OR REPLACE INTO an_communities(id,name,topic,about,last_thread,created_at) VALUES('cm_e2e','攝影同好','photo','依帳號的職業、介紹和喜好整理出來的「攝影」主題社群',?,?)",now,now);
+      db.run("INSERT OR IGNORE INTO an_members(community,account,how,created_at) VALUES('cm_e2e','e2e_pg','auto',?)",now);
+      db.run("INSERT OR IGNORE INTO an_members(community,account,how,created_at) VALUES('cm_e2e','me','user',?)",now);
+      // 45 則討論：前 20 則擠在同一毫秒
+      for(let i=0;i<45;i++) db.run("INSERT OR REPLACE INTO an_posts(id,author,kind,text,community,gen,basis,vis,created_at) VALUES(?,?,'post',?,'cm_e2e','ai','{}','public',?)",
+        'cmp_'+String(i).padStart(2,'0'),'e2e_pg','底片第 '+(i+1)+' 卷：今天的光線剛好。',now-600000-(i<20?0:(i-19)*60000));
+      const L=(id,act,target,at)=>db.run("INSERT OR REPLACE INTO an_log(id,actor,act,target,note,created_at) VALUES(?,'me',?,?,'',?)",id,act,target,at);
+      L('e2e_l1','join','cm_e2e',now-50000); L('e2e_l2','leave','cm_e2e',now-40000); L('e2e_l3','join','cm_e2e',now-30000); L('e2e_l4','follow','e2e_pg',now-20000); L('e2e_l5','unfollow','e2e_pg',now-10000);
+    });
+    return db.get("SELECT COUNT(*) n FROM an_posts WHERE author='me' AND deleted=0 AND kind<>'story'").n;
+  });
+  assert.ok(seeded>60,'你有 '+seeded+' 則貼文可以翻');
+  const layout=()=>f.evaluate(sel=>{
+    const b=[...document.querySelectorAll(sel)].map(x=>({w:x.offsetWidth,h:x.offsetHeight}));
+    const d=document.documentElement;
+    return {btn:b,page:d.scrollWidth>d.clientWidth+1,sheet:[...document.querySelectorAll('#ansheet .an-sh-b,#anaside .an-sh-b')].some(x=>x.scrollWidth>x.clientWidth+1)};
+  },btn);
+  async function readAll(open,label) {
+    await f.evaluate(open);
+    await f.waitForFunction(({posts,btn})=>document.querySelectorAll(posts).length===20 && document.querySelector(btn),{posts,btn});
+    const l=await layout();
+    assert.ok(l.btn.every(x=>x.h>=44) && !l.page && !l.sheet,label+' 按鈕至少 44px、沒有橫向捲動：'+JSON.stringify(l));
+    return l;
+  }
+  async function more(expect) {
+    // 不直接 click：Playwright 會等按鈕在畫面裡；這裡模擬使用者捲到底按下去
+    await f.evaluate(btn=>{const b=document.querySelector(btn); b.scrollIntoView({block:'center'}); b.click();},btn);
+    await f.waitForFunction(({posts,n})=>document.querySelectorAll(posts).length===n,{posts,n:expect});
+  }
+  const ids=()=>f.evaluate(posts=>[...document.querySelectorAll(posts)].map(x=>x.dataset.post),posts);
+
+  // 個人頁（你的 74 則以上，同一毫秒的有 74 則）
+  await readAll(()=>AN.openProfile('me'),'個人頁');
+  await f.evaluate(btn=>document.querySelector(btn).scrollIntoView({block:'end'}),btn);
+  await snap('angel-profile-paging');
+  // 讀第二頁之前，你又發了一則新貼文
+  const fresh=await api(p,'/api/an/post',{body:{text:'翻頁途中的新貼文',vis:'public'}});
+  assert.equal(fresh.status,200,JSON.stringify(fresh.body));
+  let n=20;
+  while(n<seeded) { n=Math.min(seeded,n+20); await more(n); }
+  await f.waitForSelector(box.split(', ').map(x=>x+' .an-end').join(', '));
+  let got=await ids();
+  assert.equal(got.length,seeded,'個人頁全部讀完');
+  assert.equal(new Set(got).size,seeded,'沒有重複');
+  assert.ok(!got.includes(fresh.body.id),'翻頁途中的新貼文不會插進更早的頁');
+  assert.equal(await f.locator(btn).count(),0,'讀完了就沒有按鈕');
+  // 「最近」：加入／退出寫社群名字、取消追蹤是中文
+  const recent=await f.evaluate(()=>[...document.querySelectorAll('.an-log li span')].map(x=>x.textContent));
+  for(const t of ['加入社群「攝影同好」','退出社群「攝影同好」','取消追蹤 白楊','追蹤了 白楊']) assert.ok(recent.includes(t),t+' 在「最近」裡：'+recent.join('／'));
+  assert.ok(recent.every(x=>!/unfollow|join|leave/.test(x)),'沒有英文代號');
+  await f.evaluate(()=>document.querySelector('.an-log').scrollIntoView({block:'center'}));
+  await snap('angel-profile-recent');
+  await f.evaluate(()=>{AN.closeSheet(true,true);AN.closeAside();});
+  console.log('✓ 個人頁 '+seeded+' 則分頁讀完，途中的新貼文不重複不插隊；「最近」寫出社群名字和「取消追蹤」');
+
+  // 社群討論 45 則：20＋20＋5
+  await readAll(()=>AN.openComm('cm_e2e'),'社群');
+  await more(40);
+  await p.evaluate(()=>YWVecMemApp.db.run("INSERT INTO an_posts(id,author,kind,text,community,gen,basis,vis,created_at) VALUES('cmp_new','e2e_pg','post','新的一串','cm_e2e','ai','{}','public',?)",Date.now()));
+  await more(45);
+  got=await ids();
+  assert.ok(got.length===45 && new Set(got).size===45 && !got.includes('cmp_new'),'社群 45 則讀完，不重複，新的一串不插進舊的頁');
+  await f.waitForSelector(box.split(', ').map(x=>x+' .an-end').join(', '));
+  await f.evaluate(()=>document.querySelector('.an-sh-b .an-end').scrollIntoView({block:'end'}));
+  await snap('angel-comm-paging');
+  // 被竄改的游標：後端回 400，畫面說原因，不會重頭再讀一次
+  await f.evaluate(()=>{AN.closeSheet(true,true);AN.closeAside();AN.openComm('cm_e2e');});
+  await f.waitForFunction(btn=>document.querySelector(btn),btn);
+  const bad=await f.evaluate(async btn=>{
+    const b=document.querySelector(btn), list=b.closest('section').querySelector('.an-list'), n=list.children.length;
+    b.setAttribute('data-cursor',"x' OR 1=1");
+    b.click();
+    const t0=performance.now(); while(b.getAttribute('aria-busy')==='true' && performance.now()-t0<5000) await new Promise(r=>setTimeout(r,50));
+    return {n:list.children.length-n,toast:document.getElementById('antoast').textContent};
+  },btn);
+  assert.equal(bad.n,0,'游標不對時不加任何貼文');
+  assert.match(bad.toast,/位置資料不對/);
+  const raw=await api(p,'/api/an/feed?community=cm_e2e&before=abc&beforeId=cmp_01');
+  assert.equal(raw.status,400,'後端拒絕不合格的游標');
+  await f.evaluate(()=>{AN.closeSheet(true,true);AN.closeAside();});
+  console.log('✓ 社群 45 則分三頁讀完不重複；不合格的游標後端回 400、畫面照實說');
+
+  // 等待中疊上別的抽屜（打開一則貼文）：晚到的回應不塞進看不到的頁，回來後按鈕恢復，再按一次照常
+  await readAll(()=>AN.openProfile('me'),'個人頁（疊抽屜）');
+  const stacked=await f.evaluate(async btn=>{
+    const original=AN.api, frame=()=>new Promise(r=>requestAnimationFrame(r));
+    let release;
+    AN.api=(path,...args)=>{
+      if(!path.startsWith('/api/an/feed?author='))return original(path,...args);
+      AN.api=original;
+      const r=original(path,...args);
+      return new Promise(ok=>{release=()=>ok(r);});
+    };
+    const b=document.querySelector(btn);
+    b.click();
+    const busy=b.getAttribute('aria-busy')==='true' && b.textContent==='載入中…';
+    AN.openPost('stress_3');
+    await frame();
+    release(); await new Promise(r=>setTimeout(r,300));
+    AN.closeSheet();
+    await frame();
+    const back=document.querySelector(btn);
+    return {busy,same:back===b,text:back.textContent,busyAfter:back.getAttribute('aria-busy'),n:back.closest('section').querySelectorAll('.an-list > .an-post').length};
+  },btn);
+  assert.deepEqual(stacked,{busy:true,same:true,text:'載入更早的貼文',busyAfter:null,n:20});
+  await more(40);
+  await f.evaluate(()=>{AN.closeSheet(true,true);AN.closeAside();});
+  console.log('✓ 載入中疊上別的抽屜：回來後按鈕恢復、沒有塞進看不到的頁，再按一次照常載入');
+
+  // 設定頁的說明
+  await f.evaluate(()=>AN.openSettings());
+  await f.waitForSelector('[data-k="ctx"]');
+  const ctx=await f.evaluate(()=>document.getElementById('an-s-ctx').textContent);
+  assert.match(ctx,/TA 自己最近發的貼文/);
+  assert.ok(!/你的公開貼文|他參加/.test(ctx),'不再說會帶你的公開貼文');
+  await f.evaluate(()=>document.querySelector('[data-k="ctx"]').scrollIntoView({block:'center'}));
+  await snap('angel-settings-ctx');
+  await f.evaluate(()=>AN.closeSheet(true,true));
+
+  // 平板
+  await p.setViewportSize({width:820,height:1180});
+  await wait(900);
+  await readAll(()=>AN.openProfile('me'),'平板個人頁');
+  await more(40);
+  await snap('angel-profile-paging-tablet');
+  await f.evaluate(()=>{AN.closeSheet(true,true);AN.closeAside();AN.openComm('cm_e2e');});
+  await f.waitForFunction(btn=>document.querySelector(btn),btn);
+  await f.evaluate(btn=>document.querySelector(btn).scrollIntoView({block:'center'}),btn);
+  await snap('angel-comm-tablet');
+  await f.evaluate(()=>{AN.closeSheet(true,true);AN.closeAside();AN.openSettings();});
+  await f.waitForSelector('[data-k="ctx"]');
+  await f.evaluate(()=>document.querySelector('[data-k="ctx"]').scrollIntoView({block:'center'}));
+  await snap('angel-settings-tablet');
+  await f.evaluate(()=>AN.closeSheet(true,true));
+  await p.setViewportSize({width:390,height:844});
+  await wait(600);
+  console.log('✓ 平板：個人頁、社群、設定都截圖，按鈕至少 44px');
 }

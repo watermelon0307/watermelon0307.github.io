@@ -562,7 +562,13 @@ async function run() {
   ok(ai.prov === 200 && ai.id, '（準備）小禾這台接上假模型、有一個自己的角色「阿澈」', ai);
   await panel(fa, 'plus'); await act(fa, 'guest-new'); await sheetOpen(fa);
   await fa.waitForSelector('#lksheet .lk-list.pick [role="radio"]', { timeout: 6000 });
-  ok(/只有你開著這個聊天室時才會回話/.test(await text(fa, '#lksheet')) && /只有 TA 的名字、頭像和說出來的話/.test(await text(fa, '#lksheet')), '面板寫明：只有你開著聊天室時 TA 才回話；傳出去的只有名字、頭像和說的話');
+  // away.e2e.mjs 另驗證明確開放代說時，角色卡和雲端權限的完整生命週期。
+  const away = '#lksheet [data-f="away"]';
+  eq(await fa.getAttribute(away,'aria-checked'), 'true', '邀請新角色前能看到目前的代說設定');
+  ok(/角色卡（人設）會存到伺服器/.test(await text(fa,'#lksheet')), '開著代說時先說明會上傳角色卡');
+  await sfn(fa,'away');
+  eq(await fa.getAttribute(away,'aria-checked'),'false','帶入角色之前先關閉雲端代說');
+  ok(/你沒開 WARMTH 時 TA 就安靜/.test(await text(fa, '#lksheet')) && /只有 TA 的名字、頭像和說出來的話/.test(await text(fa, '#lksheet')), '關閉代說後說明裝置須開著 App，僅傳送名字、頭像與發言');
   eq(await fa.getAttribute('#lksheet [data-f="every"]', 'aria-checked'), 'false', '群裡「每句都回」預設關著');
   await fa.evaluate(() => { const r = [...document.querySelectorAll('#lksheet .lk-list.pick [role="radio"]')].find((x) => /阿澈/.test(x.innerText)); r.click(); });
   await lay(fa, '帶角色進來'); await shot2(A, 'guest-new');
@@ -571,7 +577,7 @@ async function run() {
   ok(await until(async () => /阿澈/.test(await text(fb, '#lk-chead .lk-guests')) && /由 .* 帶來/.test(await text(fb, '#lk-chead .lk-guests')), 9000), '別人那邊看到「阿澈 · 由 … 帶來」', await text(fb, '#lk-chead'));
   ok(/帶了角色「阿澈」進來/.test((await sysLines(fb)).join()), '聊天裡有一行「… 帶了角色「阿澈」進來」');
   await fb.click('#lk-chead .lk-guest'); await sheetOpen(fb);
-  ok(/開著這個聊天室時，叫「阿澈」的名字 TA 才會回/.test(await text(fb, '#lksheet')) && /對方不在線上，TA 就不會說話/.test(await text(fb, '#lksheet')), '別人點角色：說明要帶 TA 來的人在線上才會回', await text(fb, '#lksheet'));
+  ok(/開著 WARMTH 時，叫「阿澈」的名字 TA 才會回/.test(await text(fb, '#lksheet')) && /對方沒開 App，TA 就不會說話/.test(await text(fb, '#lksheet')), '別人點角色：說明要帶 TA 來的人在線上才會回', await text(fb, '#lksheet'));
   await closeSheet(fb);
   const botN = () => G.msgs.filter((m) => m.kind === 'bot').length;
   const aiScope=(user,opts={})=>srv(user,'ai',{p_room:G.id,...opts});
@@ -600,7 +606,8 @@ async function run() {
   ok(call && !call.all.includes('這句尚未全員授權'),'提示詞不含授權前的對話');
   ok(call && /聯機聊天室/.test(call.sys) && /全年齡/.test(call.sys) && /不要說出/.test(call.sys) && call.sys.indexOf(SECRET) >= 0, '回話是這台裝置用自己的模型產生的：提示詞裡有人設、多人場合與全年齡的規則');
   ok(call && /阿澈 你覺得這個週末去海邊好嗎/.test(call.all) && /阿原/.test(call.all), '提示詞裡有最近的對話和說話的人');
-  ok(!WIRE.some((w) => w.raw.indexOf(SECRET) >= 0), '人設沒有離開這台裝置：送到聯機伺服器的內容裡找不到');
+  ok(!WIRE.some((w) => w.raw.includes(SECRET)), '關閉代說後，聯機伺服器沒有收到角色的私密設定');
+  ok(!WIRE.some(w => w.name === 'guest_card' && JSON.parse(w.raw).p_persona != null), '即使在全員同意後，關閉代說的角色也不會上傳角色卡');
   const gs = WIRE.filter((w) => w.name === 'guest_set').map((w) => Object.keys(JSON.parse(w.raw)).sort().join(','));
   eq(gs, ['p_avatar,p_key,p_name,p_room'], '帶角色進來時只送了名字、頭像、一個隨機代號');
   ok(!WIRE.some((w) => w.raw.indexOf(String(ai.id)) >= 0), '連角色在這台裝置上的編號也沒送出去');
@@ -643,6 +650,7 @@ async function run() {
   await openRoomRow(fa, G.id);
   await fa.click('#lk-chead .lk-guest.mine'); await sheetOpen(fa); await sfn(fa, 'out'); await sheetGone(fa);
   ok(await until(() => G.guests.size === 1, 5000) && await until(async () => /角色「阿澈」離開了/.test((await sysLines(fa)).join()), 8000), '請 TA 離開：聊天裡有一行「角色「阿澈」離開了」', (await sysLines(fa)).slice(-3));
+  ok(!WIRE.some(w => w.raw.includes(SECRET)), '兩位角色輪流回話、再請 TA 離開，都沒有上傳已關閉代說的角色設定');
   srv(B, 'guest_remove', { p_room: G.id, p_owner: null });
   // 私聊裡帶角色：「每句都回」預設開著
   await openRoomRow(fa, dAB.id);

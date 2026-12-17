@@ -21,6 +21,7 @@ sql.exec(`CREATE TABLE messages(id TEXT PRIMARY KEY, conversation_id TEXT, creat
   CREATE TABLE memories(id TEXT PRIMARY KEY,character_id TEXT,source TEXT,source_message_id TEXT,content TEXT,kind TEXT,
     pinned INT,state TEXT,created_at INT,flash_at INT,importance INT,retracted_at INT,superseded_by TEXT);
   INSERT INTO turns VALUES('t',1);`);
+sql.exec(section(app,'CREATE TABLE IF NOT EXISTS memory_inputs (','`);'));
 const db={
   all:(q,...args)=>sql.prepare(q).all(...args),
   memorySourceFilter:vm.runInNewContext('(new class {'+section(app,'get memorySourceFilter()', '  constructor(A)')+'}).memorySourceFilter')

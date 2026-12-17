@@ -399,6 +399,17 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`node tools/device-test/run.js angel`（清理、計費常數、各種錯誤的橫幅文字與按鈕）、`PERF_ONLY=angel node tools/perf-test/perf.mjs`（真的瀏覽器：沒有模型、402 額度用完、送出後斷線三種橫幅，手機 390×844 和平板 820×1180 截圖）。兩個都加進 `.github/workflows/check.yml`。
 - 遷移：沒有改資料表；新增一個設定鍵 `an:prune`（`rollback()` 本來就會刪 `an:%`）。回滾：還原程式即可（舊程式不讀 `an:prune`、`an:st.fail`，會忽略）。
 
+## 7z. ANGEL.NET 2：個人頁、社群討論可以載入更早的；「最近」寫出社群名字（2026-12-17）
+
+- **共用分頁游標**：`yw-angel.js` 的 `feed()` 每頁回 `more`（最後一則的時間）和 `moreId`（最後一則的 id），依 `(created_at, id)` 由新到舊排，下一頁只取比游標舊的：翻頁途中有新貼文不會重複、同一毫秒的也不會漏（新貼文要重新打開才在最上面）。`account()` 和 `community()` 以前只回最新 20 則就沒了，現在一起回 `more`／`moreId`。之後的空間、角色主頁、社團（N3 以後）直接用同一個游標。
+- **游標在後端驗證**（`cursorOf`）：時間要是正整數、id 只能是 `[A-Za-z0-9_.:-]`、最長 80 字、只有 id 沒有時間都算不合格 → 回 400「載入更早的內容時，位置資料不對…」，不會默默從第一頁重來。只有時間的舊游標照舊接受。以前「時間比現在晚就丟掉 id」的規則拿掉了（手機時間被調回去時會漏同毫秒的貼文）。
+- **路由**（`index.app.js` 的 `ywAnApp`）：`GET /api/an/feed` 多收 `community`，before／beforeId 原樣交給引擎，改用 `out()`（不合格回 400）；`GET /api/an/community/:id` 多轉 `beforeId`。
+- **畫面**：`os/angel/an-core.js` 的 `AN.pageBtn`＋動作 `page`（個人頁「載入更早的貼文」、社群「載入更早的討論」，呼叫 `/api/an/feed?author=`／`?community=`）。游標原樣帶回不解析；已經在畫面上的不再加；頁面重畫、或載入中疊上別的抽屜時，晚到的回應丟掉，回來後按鈕恢復可以再按；讀完顯示「沒有更早的了」。`.an-more` 加了 `min-height: 44px`（動態分頁的按鈕也一起變 44px）。
+- **「最近」**（`an-people.js` 的 `logText`）：加入／退出顯示「加入社群「攝影同好」」「退出社群「攝影同好」」（`account()` 對 join／leave／post 的 target 另查 `an_communities`，回 `{kind:'community', id, name}`）；在社群發文寫社群名字；社群已經不在時照實說（`gone`）；`unfollow` →「取消追蹤」；不認得的動作不再顯示英文代號。角色建立帳號那列「加入 ANGEL.NET」照舊。
+- **設定頁**：「讓角色在聊天時知道這裡的事」的說明改成和 `ctxFor` 一致（你發起的活動名稱、TA 或 TA 熟人參加的活動、TA 自己最近發的貼文；你其他的貼文和留言不會帶進去；生成暫停時也不帶）。以前寫「你的公開貼文、他參加的活動」，和實作不符又用了「他」。
+- 測試：`node tools/device-test/run.js angel`（社群 45 則、個人頁 45 則各三頁讀完不重複不漏，翻頁途中進新貼文；靜音／封鎖；7 種不合格游標回 400；「最近」的社群名字、取消追蹤、沒有英文和他／她；設定文案）、`PERF_ONLY=angel node tools/perf-test/perf.mjs`（真的瀏覽器：你 75 則同毫秒貼文的個人頁、社群 45 則、途中發新貼文、竄改游標、載入中疊抽屜，手機和平板截圖、按鈕 44px、沒有橫向捲動）。兩支本來就在 `.github/workflows/check.yml`。
+- 遷移：沒有（不改資料表、不加設定鍵）。回滾：還原這個提交即可；舊畫面不讀 `more`／`moreId`；換版途中新畫面配到舊後端時，舊的 `account()`／`community()` 不回 `more`，「載入更早的」按鈕不會出現，不會拿到錯的貼文。
+
 ## 7q. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
 
 - **朋友圈**（`os/Moments.dc.html`）：
@@ -555,6 +566,35 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`node tools/check/life-calendar.test.mjs`（117 項，node:sqlite＋從 `index.app.js` 照名字切出來：每種來源和標示、範圍含兩端、跨時區的行程、整天、空的範圍、錯的參數、讀了不寫任何一列也不叫模型、`char=` 不混別人、`open=1`、分頁一年 3285 筆不漏不重複、ANGEL 掛勾、.ics 每一筆＝API 那一段且舊匯出的 UID 都還在）；`PLAYWRIGHT_MODULE=… node tools/check/life-calendar.e2e.mjs`（真的 App：路由、`/api/todos` 不再 500、.ics＝它寫的那一段、不寫行程）。都加進 `.github/workflows/check.yml`。
 - 遷移：沒有改資料表、沒有新的設定鍵。回滾：還原這次提交即可（.ics 回到舊的匯出；`Cq` 退回後 App 裡 `/api/todos` 又會 500）。
 - 已知限制：還沒有畫面讀它；已經去過的約會、一起聽、日記、情侶空間的日子只在 TA 的手機行事曆；本機後端在瀏覽器裡，手機的行事曆 App 連不到 `.ics` 網址（伺服器版才連得到）。
+
+## 7aa. 一鍵暫停所有自主活動（2026-12-17）
+
+- **在哪裡**：設定 → 陪伴與聊天 →「誰可以主動找你」（`os/Proactive.html`）最上面一張卡「暫停所有自主活動」。按下去 TA 們不再自己傳訊息、打電話、發動態、寫生活紀錄，ANGEL.NET、世界頻道也停；你傳訊息、打電話，TA 照常回。暫停中卡片列出每一項「現在／恢復後」，下面一顆「恢復」。卡片下方新增「今天的背景 AI 用量」（標「依資料整理」）：讀 `usage` 表今天 00:00 起的紀錄、照用量頁同一份名稱（`SyA`，N1 加了 ANGEL.NET；另補「世界頻道」「串門」，不認得的寫「其他（tag）」），你自己開始的聊天、通話、遊戲（`chat`、`call`、`neon_*`…）另外寫一個總數，不混在背景裡。
+- **後端**（`index.app.js`，`ywInitView` 後面的 `ywPause*` 一段）：`GET /api/autonomy/pause[?usage=1]` → `{ paused, at, sources:[{k, now, held, prev}], usage? }`；`PUT /api/autonomy/pause { paused:boolean }` 在同一個交易裡做完，發 `autonomy`、`refresh characters` 事件。暫停一次改四項：主動聯絡總開關 `yw:initMode`→`none`（所有問 `ywInitOff` 的事一起停：主動訊息、早安晚安、關心、追問約定、節日、送禮、主動來電、自己發動態和留言、熟人留言、留紙條、感知叫醒、自己去串門、角色之間私下聊天、寫信、情侶空間邀請、每天的生活紀錄）、ANGEL.NET `an:cfg.freq`→`off`、世界頻道 `social:cfg.paused`→`true`、舊版動態廣場世界回合 `angel:auto.on`→`false`；接著 `ywInitSweep` 取消排好的主動工作（排程器本來就在送出 AI 請求前擋 `ywInitJobs`），正在進行的「自己去串門」叫停。**不動任何一位角色自己的設定**（允許、每天次數、來電、主動度），暫停中也照常可以改。
+- **恢復＝回到暫停前存的樣子**：設定鍵 `yw:pauseAll`＝`{ at, prev:{ mode|angel|world|legacy: {had:true, v} | {had:false} } }`，記的是資料庫裡「存著的原值」（沒存過＝`had:false`，恢復時把那一欄拿掉、回到預設，不會多存一筆設定）。每一項只有「現在還是暫停設的值」才還原；暫停期間你在 ANGEL.NET、世界頻道自己改過的照你改的（回傳 `kept`，畫面寫「你暫停時自己改了，照你改的在跑」）。總開關三選一在暫停中鎖住：`PUT /api/proactive` 帶非 `none` 的 `mode` 回 409（「我的」頁的在線切換也走這支，會 toast 原因）；再按一次「暫停」不會蓋掉 `prev`。
+- **不補發**：取消的工作不復活（恢復後 `ywInitSweep` 從現在往後重排）；世界頻道 `social:state.at`、舊版 `angel:tick.last` 設成恢復時間；TA 的生活停在按下暫停那一刻（`KwA` 的目標時間被夾在 `pause.at`，`LY`／`RS` 暫停中直接跳過，不寫足跡、作品、夢、自我描述），恢復時 `ywPauseThaw` 把 `inner_state` 的 `life.steppedAt`、`dreamTriedAt` 推到恢復時間。開機的補跑（`settle`）本來就看 `ywInitMode==="none"`。
+- **外殼**（`os/phone-agent.js`）：開機、收到 `autonomy` 事件、TA 設的鬧鐘兩分鐘內要響時讀 `GET /api/autonomy/pause`（到點了狀態卻還沒讀到就先讀完再決定）。暫停中 **TA 幫你設的鬧鐘**到點不響、之後也不補響（拿掉並 toast「所有自主活動暫停中：某某 幫你設的 07:30 鬧鐘沒有響」），TA 回覆裡的手機動作就算設成「直接執行」也一律先問你。`YWPhoneAgent.paused`、`readPause()`。音樂陪伴（`yw-music-companion.js`）每 30 分鐘的「主動點歌」暫停中不送。推播：按下後頁面呼叫 `YWPushSched.run()` 整批重排，取消的主動訊息不再排進通知。
+- **照常在跑（刻意不停）**：你自己在時鐘設的鬧鐘、夜間門禁；你設的提醒、叫醒電話與重打（`reminder`、`call_retry`）；約會開始（`date_start`）、監督計畫；你寫的信照常寄到（`letter_delivery`），TA 回你的信照常；TA 晚點回你的那則（`busy_reply`）；記憶整理（`memory_extract`，跟著你的聊天）；網友在你的動態下留言、TA 回你的留言；你按的串門、舊版動態廣場你按的「下一輪」；聊天時、打開「此刻的 TA」時的每天行程（`schedule`，回覆要用）；新霓市裡的遊戲事件（只在你打開新霓市時）；TA 回覆裡的真手機工具（各自有開關、只在回你時用）。暫停中 ANGEL.NET 不給聊天加社群背景（`freq:off` 時 `ctxFor` 本來就回空字串）。
+- 檔案：`index.app.js`（`ywPause*`、`/api/autonomy/pause`、`PUT /api/proactive` 的 409、`LY`／`RS`／`KwA`）、`os/proactive.js`、`os/proactive.css`、`os/phone-agent.js`、`yw-music-companion.js`、`tools/proactive-test/proactive.e2e.mjs`、`.github/workflows/check.yml`。`os/Proactive.html` 的 `?v=20261217b` 沒動（避免動 `sw.js`）：已經快取舊 CSS 的裝置要等下一次版本號才會拿到新樣式，按鈕仍可用。
+- 測試：`PLAYWRIGHT_MODULE=… node tools/proactive-test/proactive.e2e.mjs`（加進 CI；`… proactive.e2e.mjs pause` 只跑第四段，`PROACTIVE_SHOTS=資料夾` 存截圖）。第四段：非預設的設定（只有聊過的、ANGEL「多」、舊版世界回合開、角色各自的開關和次數）→ 從畫面按暫停 → 四項都改、角色設定不變、排好的工作全取消、外殼知道 → 插進到期的背景工作 0 個 AI 請求、全部 `init` 取消；ANGEL.NET（含 force）和世界頻道 tick 不動 → 時間往後撥 8 小時聊天、看「此刻的 TA」：TA 照常回，但沒有生活足跡、`usage` 沒有任何背景標籤 → TA 設的鬧鐘不響、不補響 → 用量面板＝塞進去的今天紀錄（昨天的、前景的不算）→ 重新整理、雲端存檔還原後還在暫停、`prev` 跟著走 → 從畫面按恢復：設定原樣回來（世界頻道沒存過的不留設定）、暫停中改的角色次數留著、沒有到期的主動工作、TA 沒多傳訊息、0 個 AI 請求、取消的不復活；對照：恢復後聊過的 A 又會主動、原本禁止的 B 照樣不會。截圖：手機 390×844、iPad 820×1180 的暫停控制和暫停中，沒有左右捲動、按鈕至少 44px。
+- **遷移**：沒有資料表變更、沒有改任何預設值；新設定鍵 `yw:pauseAll`（資料庫設定，跟身分、跟雲端存檔走）。**回滾**：還原程式前先在「誰可以主動找你」按「恢復」；已經退版的話，照 `yw:pauseAll.prev` 把 `yw:initMode`、`an:cfg.freq`、`social:cfg.paused`、`angel:auto.on` 寫回去（`had:false` 的就刪掉那一欄），再刪掉 `yw:pauseAll`。舊程式不認得這個鍵，退版後只剩「全部都不要」＋ANGEL 暫停＋世界頻道暫停這幾個普通設定，使用者可以自己一項一項打開。
+- **已知限制**：別的裝置上已經排到伺服器的推播，要等那台裝置打開或切到背景重排才會拿掉（最多可能收到一則通知，打開後工作已取消、不會有訊息）；暫停是每個身分各自的；時鐘清單不會把暫停中的 TA 鬧鐘標成「不會響」（卡片上有寫幾個）；暫停前一刻已經送出的 AI 請求會照常寫完。
+- **留給你決定**：自主活動要不要預設關掉（新使用者第一次進來就是暫停，或總開關預設「只有我主動聊過的角色」）？這次照規則沒有改預設。
+
+## 7ab. 範例內容標「範例」、備忘錄批註錯誤、手帳和短信的音樂改用真紀錄、鬧鐘響鈴畫面（2026-12-17）
+
+- **備忘錄範例**（`os/Notes.dc.html`）：第一次開啟寫入的範例筆記、資料夾、標籤多一個欄位 `sample`＝內容指紋（`sampleFp`：筆記算 id、標題、區塊、裝飾、標籤、資料夾、鎖、紙、提醒、封面、智慧清單、你回覆的則數；資料夾算名字／圖示／封面／上層；標籤算名字／顏色），`warmth.notes` 多 `sampleV:1`。`isSample`＝有記號而且指紋還對得上；改過任何一處就算你的，永遠不會被清掉（置頂、開過、分享不算改）。只用記號和 id 判斷，不比對你寫的字。
+  畫面：書庫上方「有 N 則是 App 附的範例」＋「清除範例」（最近刪除、私密裡的另外算），清單卡片、列表、編輯頁、批註／建議旁都有「範例」小標。「清除範例」先確認，只拿掉指紋對得上的筆記、它們的版本紀錄；範例資料夾／標籤只有清完後沒人在用才拿掉；可以「復原」。
+  舊資料沒有 `sampleV`：`markLegacySamples` 只把「id 是 n1–n11、`at−made` 跟種子一樣（沒編輯過）、沒有你的回覆」的筆記，以及名字／圖示／顏色都跟種子一樣的 f1–f3、t1–t4 補上記號；動過的一律當你的。`os/demo-chars.js` 拿掉「提到不在的示範角色」的範例時也改用 `isSample`（以前比對文字）。
+- **備忘錄批註錯誤**：自己建立的角色打開分享／批註時 `charComment` 讀 `this.CMT[who]` 報 TypeError。現在只有設計稿三位示範角色（`DEMO_TA`：yan／bai／zhou）會留預先寫好的批註和建議、自動回覆，而且標「範例」；自己建立的角色分享時只有「不分享／可閱讀」兩個選項並寫明原因，舊資料裡設成可批註／可編輯的也只當可閱讀；「正在看」也只顯示示範角色（沒有真的在看的訊號）。
+- **手帳範例**（`os/Diary.dc.html`）：四本範例手帳一樣記 `sample`（封面設定＋頁面內容＋版本數的指紋）＋`warmth.diary.sampleV`；書架上方「有 N 本是 App 附的範例」＋「清除範例」（確認後只拿掉還沒改過的範例；翻開看不算改），封面下、打開後的頁首有「範例」，私密範例的密碼畫面寫「密碼是 0000」。舊資料：id b1–b4、封面設定跟種子一樣、沒有版本、`opened−created` 還是種子的 19 天（沒打開過）才補記號。複製、匯入的手帳不帶記號。
+- **音樂改用真紀錄**：手帳「貼進生活紀錄 → 音樂」、音樂頁模板和短信「分享音樂」不再放「虛構曲目」，只讀 `warmth.np`（「音樂」最近放的那首歌：歌名、歌手、正在聽／最近聽的）；沒有紀錄是空狀態＋「打開音樂」。
+- **`warmth.np` 以前根本沒寫**：`os/Music.dc.html` 的 `componentDidUpdate(pp, ps)` 一開頭 `if (!ps) return`，但 dc-runtime 呼叫它時不給前一個 state，整段（含 `warmth.np` 寫入、歌詞自動捲動、聽歌房聊天捲動）從來沒跑過。這次只在 `lsSet` 旁邊加了 `setState` 覆寫＋`npWrite()`：每次 state 套用後比對「歌 id、播放／暫停、一起聽」，有變才寫（換歌、暫停、繼續都會記）。舊的 `componentDidUpdate` 原封不動留給 M1（聽歌房那包會改它）；之後修 `componentDidUpdate` 時別再在那裡寫 `warmth.np`，不然會寫兩次（內容一樣，無害）。主畫面的「正在播放」、組件也因此第一次真的有資料。
+- **短信順手修正**（`os/Messages.dc.html`）：連上 App、沒有沈硯這位角色時，打開任何面板 `sheetVals` 讀 `this.CT['yan'][0]` 會 TypeError（整頁白掉）。現在用目前的對話，沒有就用第一個還在的對話。
+- **鬧鐘響鈴畫面**（`os/Clock.dc.html`、`os/demo-chars.js`）：只顯示標籤、時間和誰設的（「你設的鬧鐘 · 沈硯」「日光 幫你設的鬧鐘」「計時器」）。設計稿三位示範角色的固定台詞照舊但標「範例」；自己建立的角色、TA 設的鬧鐘、一般鈴聲、計時器都不放台詞（`demoLine`），編輯畫面對自己建立的角色寫「響的時候顯示 X 的名字、你設的標籤和時間；不放預先寫好的台詞」。以前計時器借顧聞舟的頭像和台詞，現在是鈴聲。響鈴畫面 `z-index: 8`，頁首的返回／新增按鈕（z-index 3）不再透出來、也點不到。
+- 測試（都在 check.yml）：`PLAYWRIGHT_MODULE=… node tools/perf-test/notes-pages.e2e.mjs`（新的 samples 段：390×844，`NOTE_SHOTS=資料夾` 時另跑 820×1180 並存截圖。範例都標「範例」、橫幅數字、自己的和改過的留著、自己建立的角色只有閱讀、強制設成可批註也不產生批註、清除後只剩你的、復原、手帳翻開不算改、清除只剩你的兩本、沒有播放紀錄時手帳和短信是空狀態、在真的「音樂」頁 `play()` 一首歌和暫停後 `warmth.np` 有寫、手帳和短信列出那首歌並能貼上／傳出）。`PLAYWRIGHT_MODULE=… node tools/perf-test/home-clock.e2e.mjs`（第 8 段：沈硯有台詞＋「範例」、日光沒有台詞、名字是「你設的鬧鐘 · …」、頁首按鈕在響鈴畫面底下；`CLOCK_SHOTS=資料夾` 存 ring-demo／ring-own 截圖）。
+- **遷移**：沒有資料表變更；`warmth.notes` 的筆記／資料夾／標籤、`warmth.diary` 的手帳多選填欄位 `sample`，兩個 key 多 `sampleV`；舊資料第一次讀取時補記號（只補沒動過的）。`warmth.np` 格式不變，只是現在真的會寫。**回滾**：還原程式即可；舊程式忽略 `sample`／`sampleV`（範例就不再標示、不能一鍵清除），`warmth.np` 回到不會更新。
+- 沒做／已知：其他頁在 `os/demo-chars.js` 裡替自己建立的角色準備的固定句子（相簿回覆「看到了，拍得很好。」、衣櫥、工作室的填充句）還在，沒標「範例」；備忘錄示範角色的「正在看」仍是模擬的；舊資料裡被打開過或改過的範例不會補記號，只能自己刪。
 
 ## 8. localStorage 一覽
 

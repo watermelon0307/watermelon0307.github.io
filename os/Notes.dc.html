@@ -37,6 +37,11 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 .gt{color:var(--wk-ink);font-family:var(--wk-serif);font-weight:700;letter-spacing:.02em}
 .chip{height:32px;padding:0 12px;border-radius:16px;font-size:12.5px;font-weight:800;white-space:nowrap;flex:none}
 .tag{display:inline-flex;align-items:center;flex:none;height:19px;padding:0 7px;border-radius:10px;font-size:10.5px;font-weight:800;line-height:19px;white-space:nowrap}
+/* 「範例」：App 第一次開啟時寫入的範例筆記、示範角色預先寫好的批註。跟著文字顏色的細框，不搶標題 */
+.tag.smp{background:none;color:inherit;box-shadow:inset 0 0 0 1px currentColor;font-weight:700;opacity:.72}
+.nt-smp{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 12px 12px 16px;border-radius:18px;font-size:12.5px;line-height:18px;color:var(--wk-ink-2)}
+.nt-smp b{display:block;font-size:13.5px;color:var(--wk-ink)}
+.nt-smp button{flex:none;min-height:44px}
 .clamp2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .clamp3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .ta{display:block;width:100%;box-sizing:border-box;border:0;outline:0;background:transparent;resize:none;padding:0;margin:0;overflow:hidden;border-radius:4px;transition:background .3s}
@@ -109,6 +114,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       </div>
       <h1 class="gt" style="margin: 16px 0 0; font-size: 28px; line-height: 34px">備忘錄</h1>
       <div style="margin-top: 4px; font-size: 13px; color: var(--wk-ink-2)">{{lb.total}}</div>
+      <sc-if value="{{lb.smp.on}}" hint-placeholder-val="{{false}}"><div class="gc nt-smp in" role="group" aria-label="範例筆記"><span style="flex: 1; min-width: 0"><b>{{lb.smp.t}}</b>{{lb.smp.d}}</span><button sc-camel-on-click="{{lb.smp.go}}" class="chip gbtn">清除範例</button></div></sc-if>
       <sc-if value="{{lb.search.on}}" hint-placeholder-val="{{false}}"><div class="in" style="margin-top: 14px">
         <input value="{{lb.search.q}}" sc-camel-on-input="{{lb.search.onQ}}" placeholder="搜尋標題和內容" aria-label="搜尋筆記" style="display: block; width: 100%; height: 46px; box-sizing: border-box; padding: 0 16px; border: 0; outline: 0; border-radius: 23px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line-2); font-size: 15px">
         <sc-if value="{{lb.search.has}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px"><sc-for list="{{lb.search.res}}" as="c" hint-placeholder-count="2"><button sc-camel-on-click="{{c.go}}" class="gc in" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; text-align: left"><span style="width: 34px; height: 44px; flex: none; border-radius: 8px; background: {{c.bg}}; box-shadow: inset 0 0 0 1px var(--wk-line-2)"></span><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.t}}</b><span style="display: block; margin-top: 2px; font-size: 12px; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.prev}}</span></span><span style="font-size: 11px; color: var(--wk-ink-2)">{{c.date}}</span></button></sc-for></div></sc-if>
@@ -185,7 +191,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
           <sc-if value="{{c.hasImg}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="display: block; height: 62px; flex: none; background: {{c.img}}"></span></sc-if>
           <sc-if value="{{c.hasTape}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position: absolute; left: 50%; top: -4px; width: 58px; margin-left: -29px; transform: rotate({{c.tapeR}}deg); mix-blend-mode: multiply; z-index: 1"><span class="washi" style="width: 58px; height: 17px; background: {{c.tape}}"><i></i></span></span></sc-if>
           <span style="flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 12px 12px 10px">
-            <span style="display: flex; align-items: flex-start; gap: 4px"><b class="clamp2" style="flex: 1; min-width: 0; font-size: 14.5px; line-height: 20px">{{c.t}}</b><sc-if value="{{c.pin}}" hint-placeholder-val="{{false}}"><span aria-label="已置頂" style="display: flex; color: #FFC98A"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"></path></svg></span></sc-if><sc-if value="{{c.lock}}" hint-placeholder-val="{{false}}"><span aria-label="私密" style="display: flex; color: #C9B8FF"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6.5 10.5h11v9h-11zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"></path></svg></span></sc-if></span>
+            <span style="display: flex; align-items: flex-start; gap: 4px"><b class="clamp2" style="flex: 1; min-width: 0; font-size: 14.5px; line-height: 20px">{{c.t}}</b><sc-if value="{{c.smp}}" hint-placeholder-val="{{false}}"><span class="tag smp" style="margin-top: 1px">範例</span></sc-if><sc-if value="{{c.pin}}" hint-placeholder-val="{{false}}"><span aria-label="已置頂" style="display: flex; color: #FFC98A"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"></path></svg></span></sc-if><sc-if value="{{c.lock}}" hint-placeholder-val="{{false}}"><span aria-label="私密" style="display: flex; color: #C9B8FF"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6.5 10.5h11v9h-11zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"></path></svg></span></sc-if></span>
             <span class="clamp3" style="font-size: 12px; line-height: 17px; color: {{c.sub}}">{{c.prev}}</span>
             <sc-if value="{{c.hasTodo}}" hint-placeholder-val="{{false}}"><span style="display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 800; color: {{c.sub}}"><span style="flex: 1; height: 4px; border-radius: 2px; background: rgba(127,140,180,.25); overflow: hidden"><i style="display: block; height: 100%; width: {{c.todoP}}%; background: #7FE3BD"></i></span>{{c.todoT}}</span></sc-if>
             <span style="flex: 1"></span>
@@ -205,7 +211,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
             </div>
             <button sc-camel-on-pointer-down="{{r.down}}" sc-camel-on-click="{{r.kgo}}" aria-label="{{r.lbl}}" style="position: absolute; inset: 0; display: flex; align-items: center; gap: 12px; padding: 0 14px; text-align: left; touch-action: pan-y; background: linear-gradient(rgba(255,255,255,.05), rgba(255,255,255,0) 70px), #111B3E; box-shadow: inset 0 0 0 1px var(--wk-line), {{r.dsh}}; border-radius: 18px; transform: translateX({{r.x}}px); transition: {{r.tr}}">
               <span aria-hidden="true" style="width: 34px; height: 46px; flex: none; border-radius: 8px; background: {{r.bg}}; box-shadow: inset 0 0 0 1px var(--wk-line-2)"></span>
-              <span style="flex: 1; min-width: 0"><span style="display: flex; align-items: center; gap: 5px"><b style="font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.t}}</b><sc-if value="{{r.pin}}" hint-placeholder-val="{{false}}"><span style="display: flex; color: #FFC98A"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"></path></svg></span></sc-if></span><span style="display: block; margin-top: 2px; font-size: 12px; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.date}} · {{r.prev}}</span></span>
+              <span style="flex: 1; min-width: 0"><span style="display: flex; align-items: center; gap: 5px"><b style="font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.t}}</b><sc-if value="{{r.smp}}" hint-placeholder-val="{{false}}"><span class="tag smp">範例</span></sc-if><sc-if value="{{r.pin}}" hint-placeholder-val="{{false}}"><span style="display: flex; color: #FFC98A"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"></path></svg></span></sc-if></span><span style="display: block; margin-top: 2px; font-size: 12px; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.date}} · {{r.prev}}</span></span>
               <sc-if value="{{r.man}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="display: flex; color: var(--wk-ink-2)"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 9h14M5 15h14"></path></svg></span></sc-if>
             </button>
           </div></sc-if>
@@ -231,6 +237,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     <div id="npg" class="ns" sc-camel-on-click="{{ed.pageTap}}" style="position: absolute; inset: 0; z-index: 1; overflow-y: auto; padding: 74px {{ed.padR}}px 150px 40px; box-sizing: border-box; background: {{ed.bg}}; background-attachment: local">
       <input id="ntitle" value="{{ed.title}}" sc-camel-on-input="{{ed.onTitle}}" placeholder="標題" aria-label="筆記標題" style="display: block; width: 100%; box-sizing: border-box; border: 0; outline: 0; background: none; padding: 0; font-family: 'Noto Serif TC', serif; font-size: 26px; line-height: 34px; font-weight: 700; color: {{ed.ink}}">
       <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: {{ed.sub}}">
+        <sc-if value="{{ed.smp}}" hint-placeholder-val="{{false}}"><span class="tag smp" title="App 附的範例筆記，改過就算你的">範例</span></sc-if>
         <span>{{ed.meta}}</span>
         <sc-if value="{{ed.hasTags}}" hint-placeholder-val="{{false}}"><sc-for list="{{ed.tags}}" as="g" hint-placeholder-count="1"><span class="tag" style="background: {{ed.chipBg}}; color: {{g.c}}">{{g.n}}</span></sc-for></sc-if>
         <sc-if value="{{ed.hasRem}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{ed.remGo}}" class="tag" style="gap: 3px; background: rgba(255,210,122,.18); color: #E0A93A"><svg aria-hidden="true" width="11" height="11" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 15.5V11a6 6 0 0 1 12 0v4.5l1.5 2h-15zM10 19.5a2 2 0 0 0 4 0"></path></svg>{{ed.remT}}</button></sc-if>
@@ -320,8 +327,8 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
             <div style="display: flex; align-items: center; gap: 10px"><span class="mdday" style="background: {{b.md.dayBg}}; color: {{b.md.dayC}}"><span>{{b.md.mon}}</span><b>{{b.md.dd}}</b></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-family: 'Iansui', 'Noto Serif TC', serif; font-size: 16px; color: {{ed.ink}}">{{b.md.wk}}</span><span style="font-size: 9.5px; font-weight: 800; letter-spacing: .26em; color: {{ed.sub}}">{{b.md.yr}} · DIARY</span></span><span style="display: flex"><sc-for list="{{b.md.hearts}}" as="o" hint-placeholder-count="5"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" aria-label="{{o.lbl}}" style="width: 24px; height: 28px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="{{o.fill}}" stroke="#FF8FAE" stroke-width="2" stroke-linejoin="round"><path d="M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z"></path></svg></button></sc-for></span></div>
             <div style="display: flex; gap: 4px; margin-top: 6px"><sc-for list="{{b.md.wx}}" as="o" hint-placeholder-count="5"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" aria-label="{{o.lbl}}" style="flex: 1; height: 34px; border-radius: 11px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11.5px; font-weight: 800; background: {{o.bg}}; color: {{o.c}}"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{o.ic}}"></path></svg>{{o.lbl}}</button></sc-for></div>
           </div></sc-if>
-          <sc-if value="{{b.hasSg}}" hint-placeholder-val="{{false}}"><div style="margin: 6px 0 2px"><sc-for list="{{b.sg}}" as="g" hint-placeholder-count="1"><div class="in" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255,201,138,.14); box-shadow: inset 0 0 0 1px rgba(255,201,138,.35)"><span style="width: 24px; height: 24px; flex: none; border-radius: 12px; background: {{g.bg}}; color: {{g.ink}}; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{g.mark}}</span><span style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 17px">{{g.name}} 建議改成：<b>{{g.txt}}</b></span><button sc-camel-on-click="{{g.ok}}" class="tag" style="height: 26px; background: rgba(127,227,189,.22); color: #2FB98A">採用</button><button sc-camel-on-click="{{g.no}}" class="tag" style="height: 26px; background: {{ed.chipBg}}; color: {{ed.sub}}">略過</button></div></sc-for></div></sc-if>
-          <sc-if value="{{b.hasCm}}" hint-placeholder-val="{{false}}"><div style="margin: 4px 0 2px"><sc-for list="{{b.cm}}" as="g" hint-placeholder-count="1"><button sc-camel-on-click="{{g.go}}" style="display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 12px; text-align: left; background: rgba(159,227,255,.1); box-shadow: inset 0 0 0 1px rgba(159,227,255,.25)"><span style="width: 22px; height: 22px; flex: none; border-radius: 11px; background: {{g.bg}}; color: {{g.ink}}; font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{g.mark}}</span><span style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 17px; color: {{ed.ink}}"><b>{{g.name}}</b> {{g.txt}}<span style="display: block; font-size: 10.5px; color: {{ed.sub}}">{{g.time}} {{g.rep}}</span></span></button></sc-for></div></sc-if>
+          <sc-if value="{{b.hasSg}}" hint-placeholder-val="{{false}}"><div style="margin: 6px 0 2px"><sc-for list="{{b.sg}}" as="g" hint-placeholder-count="1"><div class="in" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255,201,138,.14); box-shadow: inset 0 0 0 1px rgba(255,201,138,.35)"><span style="width: 24px; height: 24px; flex: none; border-radius: 12px; background: {{g.bg}}; color: {{g.ink}}; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{g.mark}}</span><span style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 17px">{{g.name}} 建議改成：<b>{{g.txt}}</b><sc-if value="{{g.smp}}" hint-placeholder-val="{{false}}"> <span class="tag smp" style="height: 17px; line-height: 17px">範例</span></sc-if></span><button sc-camel-on-click="{{g.ok}}" class="tag" style="height: 26px; background: rgba(127,227,189,.22); color: #2FB98A">採用</button><button sc-camel-on-click="{{g.no}}" class="tag" style="height: 26px; background: {{ed.chipBg}}; color: {{ed.sub}}">略過</button></div></sc-for></div></sc-if>
+          <sc-if value="{{b.hasCm}}" hint-placeholder-val="{{false}}"><div style="margin: 4px 0 2px"><sc-for list="{{b.cm}}" as="g" hint-placeholder-count="1"><button sc-camel-on-click="{{g.go}}" style="display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 12px; text-align: left; background: rgba(159,227,255,.1); box-shadow: inset 0 0 0 1px rgba(159,227,255,.25)"><span style="width: 22px; height: 22px; flex: none; border-radius: 11px; background: {{g.bg}}; color: {{g.ink}}; font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{g.mark}}</span><span style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 17px; color: {{ed.ink}}"><b>{{g.name}}</b> {{g.txt}}<span style="display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: {{ed.sub}}"><sc-if value="{{g.smp}}" hint-placeholder-val="{{false}}"><span class="tag smp" style="height: 17px; line-height: 17px">範例</span></sc-if>{{g.time}} {{g.rep}}</span></span></button></sc-for></div></sc-if>
         </div></sc-for>
         <button sc-camel-on-click="{{ed.addEnd}}" style="display: flex; align-items: center; gap: 6px; height: 40px; margin-top: 6px; font-size: 13px; font-weight: 700; color: {{ed.sub}}"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 5v14M5 12h14"></path></svg>輕點新增，或輸入「/」選擇區塊</button>
       </div>
@@ -537,19 +544,20 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
         <sc-if value="{{sh.sr.hasWhy}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(255,159,175,.12); box-shadow: inset 0 0 0 1px rgba(255,159,175,.3); font-size: 13px; font-weight: 800; color: #FFB3C0"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9h-13z"></path></svg>{{sh.sr.why}}</div></sc-if>
         <div style="display: flex; flex-direction: column; gap: 10px"><sc-for list="{{sh.sr.list}}" as="w" hint-placeholder-count="3"><div class="gc" style="padding: 12px; border-radius: 20px">
           <div style="display: flex; align-items: center; gap: 10px"><span style="width: 38px; height: 38px; flex: none; border-radius: 19px; background: {{w.bg}}; color: {{w.ink}}; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{w.mark}}</span><b style="flex: 1; min-width: 0; font-size: 14.5px">{{w.n}}</b><span style="font-size: 11.5px; color: var(--wk-ink-2)">{{w.st}}</span></div>
-          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px"><sc-for list="{{w.perms}}" as="p" hint-placeholder-count="4"><button sc-camel-on-click="{{p.go}}" aria-pressed="{{p.on}}" disabled="{{p.dis}}" class="chip" style="padding: 0 2px; font-size: 11.5px; background: {{p.bg}}; color: {{p.c}}; box-shadow: inset 0 0 0 1px {{p.ring}}">{{p.n}}</button></sc-for></div>
+          <div style="display: grid; grid-template-columns: repeat({{w.cols}}, minmax(0, 1fr)); gap: 6px; margin-top: 10px"><sc-for list="{{w.perms}}" as="p" hint-placeholder-count="4"><button sc-camel-on-click="{{p.go}}" aria-pressed="{{p.on}}" disabled="{{p.dis}}" class="chip" style="padding: 0 2px; font-size: 11.5px; background: {{p.bg}}; color: {{p.c}}; box-shadow: inset 0 0 0 1px {{p.ring}}">{{p.n}}</button></sc-for></div>
+          <sc-if value="{{w.hasNote}}" hint-placeholder-val="{{false}}"><div style="margin-top: 8px; font-size: 11.5px; line-height: 17px; color: var(--wk-ink-2)">{{w.note}}</div></sc-if>
         </div></sc-for></div>
-        <div style="display: flex; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); font-size: 11.5px; line-height: 18px; color: var(--wk-ink-2)"><span style="display: flex; color: #9FE3FF"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3.5l7 3v5c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9v-5z"></path></svg></span><span>可閱讀只能看；可批註能在區塊旁留言；可提建議會附上修改，由你決定採用或略過。私人日記及未授權的內容不會進入角色的記憶系統。</span></div>
+        <div style="display: flex; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); font-size: 11.5px; line-height: 18px; color: var(--wk-ink-2)"><span style="display: flex; color: #9FE3FF"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3.5l7 3v5c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9v-5z"></path></svg></span><span>可閱讀只能看；可批註能在區塊旁留言；可提建議會附上修改，由你決定採用或略過。示範角色的批註和建議是預先寫好的句子，標「範例」。私人日記及未授權的內容不會進入角色的記憶系統。</span></div>
       </div></sc-if>
 
       <sc-if value="{{sh.is_cmts}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; min-height: 100%">
         <sc-if value="{{sh.cm.hasSug}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255,201,138,.12); box-shadow: inset 0 0 0 1px rgba(255,201,138,.3); font-size: 12.5px; line-height: 18px; color: #FFD9A8"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"></path></svg>有 {{sh.cm.sugN}} 則編輯建議，在內文中可以逐條採用或略過</div></sc-if>
-        <sc-if value="{{sh.cm.empty}}" hint-placeholder-val="{{false}}"><div style="padding: 40px 10px; text-align: center; font-size: 13px; line-height: 21px; color: var(--wk-ink-2)">還沒有批註<br>把筆記分享給角色並開放「可批註」，他們會在區塊旁留言</div></sc-if>
+        <sc-if value="{{sh.cm.empty}}" hint-placeholder-val="{{false}}"><div style="padding: 40px 10px; text-align: center; font-size: 13px; line-height: 21px; color: var(--wk-ink-2)">還沒有批註<br>分享給示範角色並開放「可批註」，會在區塊旁出現預先寫好的範例批註</div></sc-if>
         <div style="display: flex; flex-direction: column; gap: 10px"><sc-for list="{{sh.cm.list}}" as="c" hint-placeholder-count="2"><div class="in" style="padding: 12px; border-radius: 18px; background: var(--wk-surface-2); box-shadow: {{c.ring}}; opacity: {{c.op}}; transition: opacity .3s, box-shadow .3s">
-          <div style="display: flex; align-items: center; gap: 8px"><span style="width: 28px; height: 28px; flex: none; border-radius: 14px; background: {{c.bg}}; color: {{c.ink}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{c.mark}}</span><b style="font-size: 13.5px">{{c.name}}</b><span style="font-size: 11px; color: var(--wk-ink-2)">{{c.time}}</span><span style="flex: 1"></span><button sc-camel-on-click="{{c.doneGo}}" class="tag" style="height: 24px; background: rgba(127,227,189,.16); color: #7FE3BD">{{c.doneT}}</button></div>
+          <div style="display: flex; align-items: center; gap: 8px"><span style="width: 28px; height: 28px; flex: none; border-radius: 14px; background: {{c.bg}}; color: {{c.ink}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{c.mark}}</span><b style="font-size: 13.5px">{{c.name}}</b><sc-if value="{{c.smp}}" hint-placeholder-val="{{false}}"><span class="tag smp" style="color: var(--wk-ink-2)">範例</span></sc-if><span style="font-size: 11px; color: var(--wk-ink-2)">{{c.time}}</span><span style="flex: 1"></span><button sc-camel-on-click="{{c.doneGo}}" class="tag" style="height: 24px; background: rgba(127,227,189,.16); color: #7FE3BD">{{c.doneT}}</button></div>
           <div style="margin-top: 8px; padding-left: 10px; box-shadow: inset 2px 0 0 rgba(159,202,255,.45); font-size: 12px; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.ref}}</div>
           <div style="margin-top: 6px; font-size: 14px; line-height: 21px">{{c.txt}}</div>
-          <sc-if value="{{c.hasRep}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px"><sc-for list="{{c.rep}}" as="r" hint-placeholder-count="2"><div style="display: flex; justify-content: {{r.al}}"><span class="in" style="max-width: 82%; padding: 6px 11px 7px; border-radius: 14px; font-size: 13px; line-height: 19px; background: {{r.bg}}"><b style="display: block; font-size: 10.5px; color: var(--wk-ink-2)">{{r.who}}</b>{{r.txt}}</span></div></sc-for></div></sc-if>
+          <sc-if value="{{c.hasRep}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px"><sc-for list="{{c.rep}}" as="r" hint-placeholder-count="2"><div style="display: flex; justify-content: {{r.al}}"><span class="in" style="max-width: 82%; padding: 6px 11px 7px; border-radius: 14px; font-size: 13px; line-height: 19px; background: {{r.bg}}"><b style="display: block; font-size: 10.5px; color: var(--wk-ink-2)">{{r.who}}<sc-if value="{{r.smp}}" hint-placeholder-val="{{false}}"> · 範例</sc-if></b>{{r.txt}}</span></div></sc-for></div></sc-if>
           <button sc-camel-on-click="{{c.reply}}" style="display: flex; align-items: center; gap: 4px; height: 28px; margin-top: 6px; font-size: 12px; font-weight: 800; color: #9FCAFF"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 6 6v4"></path></svg>{{c.repT}}</button>
         </div></sc-for></div>
         <span style="flex: 1"></span>
@@ -801,7 +809,112 @@ class Component extends DCLogic {
       { id: 'n11', title: '舊的購物清單', folder: '', smart: 'todo', pin: false, arch: false, lock: false, del: n - 2 * D, tags: [], at: n - 8 * D, made: n - 12 * D, order: 11, paper: 'dot', remind: 0,
         blocks: [B('todo', '電池', { d: true })], decos: [], share: {}, cmts: [], sugs: [] }
     ];
-    return { v: 2, folders, tags, notes, tpls: [], sort: {}, view: 'grid', pass: '', budget: 6000 };
+    // App 自己寫的範例：記下寫入當下內容的指紋。之後內容一改就對不上，算你的，「清除範例」不會動它
+    notes.forEach((x) => { x.sample = this.sampleFp(x); });
+    folders.forEach((x) => { x.sample = this.sampleFp(x, 'folder'); });
+    tags.forEach((x) => { x.sample = this.sampleFp(x, 'tag'); });
+    return { v: 2, folders, tags, notes, tpls: [], sort: {}, view: 'grid', pass: '', budget: 6000, sampleV: 1 };
+  }
+  // ================= 範例（App 第一次開啟時寫入的範例筆記、資料夾、標籤） =================
+  // 只認 App 自己存的記號，不看標題或內文是什麼：
+  //   - 這一版之後寫入的範例帶 sample＝寫入當下的內容指紋。內容（標題、區塊、裝飾、標籤、資料夾、紙張、提醒、上鎖）
+  //     或你寫的回覆一有變動，指紋就對不上，從此算你的：不標「範例」，「清除範例」也不會刪。
+  //   - 更早版本寫入的範例沒有記號：只認固定的範例編號 n1–n11，而且從寫入後沒被改過（改內容會更新 at，
+  //     at 和 made 的間隔要跟寫入時一模一樣），也沒有你寫的回覆；資料夾、標籤要每個欄位都還是 App 寫的樣子。
+  //     認得出來的補上指紋（sampleV 記一次就好）；認不出來的一律當你的資料。
+  sampleHash(str) {
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 's' + (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
+  }
+  sampleFp(x, kind) {
+    if (kind === 'folder') return this.sampleHash(JSON.stringify(['folder', x.id, x.name, x.icon, x.cover, x.parent || '']));
+    if (kind === 'tag') return this.sampleHash(JSON.stringify(['tag', x.id, x.name, x.c]));
+    const mine = (x.cmts || []).reduce((a, c) => a + (c.rep || []).filter((r) => r && r.me).length, 0);
+    return this.sampleHash(JSON.stringify(['note', x.id, x.title, x.blocks, x.decos || [], x.tags || [], x.folder || '', !!x.lock, x.paper || '', x.remind || 0, x.cover || null, x.smart || '', mine]));
+  }
+  // fresh：真的要刪之前不用快取，重算一次
+  isSample(x, kind, fresh) {
+    if (!x || typeof x.sample !== 'string') return false;
+    if (fresh) return x.sample === this.sampleFp(x, kind);
+    const memo = this._smp || (this._smp = new WeakMap());
+    let v = memo.get(x);
+    if (v === undefined) { v = x.sample === this.sampleFp(x, kind); memo.set(x, v); }
+    return v;
+  }
+  // 舊版寫入、還沒有記號的範例：照上面說的條件補記號。只在讀進來的那一份上做，下次存檔才寫回
+  markLegacySamples(db) {
+    if (db.sampleV != null) return db;
+    let ref = this._seedRef;
+    if (!ref) {
+      const sd = this.seed(), notes = {}, folders = {}, tags = {};
+      sd.notes.forEach((n) => { notes[n.id] = n.at - n.made; });
+      sd.folders.forEach((f) => { folders[f.id] = JSON.stringify([f.name, f.icon, f.cover, f.parent || '']); });
+      sd.tags.forEach((t) => { tags[t.id] = JSON.stringify([t.name, t.c]); });
+      ref = this._seedRef = { notes, folders, tags };
+    }
+    const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    db.notes = db.notes.map((n) => {
+      if (n.sample != null || !own(ref.notes, n.id) || !Number.isFinite(n.at) || !Number.isFinite(n.made) || n.at - n.made !== ref.notes[n.id]) return n;
+      if ((n.cmts || []).some((c) => (c.rep || []).some((r) => r && r.me))) return n;
+      return Object.assign({}, n, { sample: this.sampleFp(n) });
+    });
+    db.folders = (db.folders || []).map((f) => (f && f.sample == null && own(ref.folders, f.id) && ref.folders[f.id] === JSON.stringify([f.name, f.icon, f.cover, f.parent || '']) ? Object.assign({}, f, { sample: this.sampleFp(f, 'folder') }) : f));
+    db.tags = (db.tags || []).map((t) => (t && t.sample == null && own(ref.tags, t.id) && ref.tags[t.id] === JSON.stringify([t.name, t.c]) ? Object.assign({}, t, { sample: this.sampleFp(t, 'tag') }) : t));
+    db.sampleV = 1;
+    return db;
+  }
+  sampleInfo(fresh) {
+    const db = this.state.db, notes = db.notes.filter((n) => this.isSample(n, '', fresh));
+    return { notes, n: notes.length, shown: notes.filter((n) => !n.del && !(n.lock && !this.state.unlocked)).length };
+  }
+  // 「清除範例」：只拿掉仍是範例（指紋對得上）的筆記；資料夾、標籤也是範例而且清完後沒有任何筆記在用才拿掉。可以復原
+  clearSamples() {
+    const s = this.state;
+    if (!this.sameOwner() || s.noteIssue || this._visible === false) return;
+    const info = this.sampleInfo(true);
+    if (!info.n) { this.toastMsg('沒有可以清除的範例'); return; }
+    const hidden = info.n - info.shown;
+    if (!window.confirm('清除 App 附的 ' + info.n + ' 則範例筆記' + (hidden ? '（含最近刪除、私密裡的 ' + hidden + ' 則）' : '') + '？\n你自己建立的筆記、改過的範例都會留著。')) return;
+    const db = s.db, gone = new Set(info.notes.map((n) => n.id)), left = db.notes.filter((n) => !gone.has(n.id));
+    const usedF = new Set(left.map((n) => n.folder).filter(Boolean)), usedT = new Set();
+    left.forEach((n) => (n.tags || []).forEach((t) => usedT.add(t)));
+    let folders = db.folders.slice(), drop = [];
+    for (let changed = true; changed;) {
+      changed = false;
+      folders = folders.filter((f) => {
+        if (!this.isSample(f, 'folder', true) || usedF.has(f.id) || folders.some((k) => k !== f && k.parent === f.id)) return true;
+        drop.push(f); changed = true; return false;
+      });
+    }
+    const tagsOut = db.tags.filter((t) => this.isSample(t, 'tag', true) && !usedT.has(t.id));
+    const vers = {};
+    if (db.vers) gone.forEach((id) => { if (db.vers[id]) vers[id] = db.vers[id]; });
+    this.setDb((d) => {
+      d.notes = d.notes.filter((n) => !gone.has(n.id));
+      d.folders = d.folders.filter((f) => drop.indexOf(f) < 0);
+      d.tags = d.tags.filter((t) => tagsOut.indexOf(t) < 0);
+      if (d.vers) { d.vers = Object.assign({}, d.vers); gone.forEach((id) => { delete d.vers[id]; }); }
+    });
+    if (this._hist) gone.forEach((id) => { delete this._hist[id]; });
+    const patch = {};
+    const fol = s.fol || '';
+    if ((/^f:/.test(fol) && drop.some((f) => 'f:' + f.id === fol)) || (/^t:/.test(fol) && tagsOut.some((t) => 't:' + t.id === fol))) Object.assign(patch, { fol: 'all', listPage: 0 });
+    if (s.nid && gone.has(s.nid)) Object.assign(patch, { scr: 'lib', nid: null, sheet: '' });
+    if (Object.keys(patch).length) this.setState(patch);
+    this.toastMsg('已清除 ' + info.n + ' 則範例', { k: 'samples', notes: info.notes, folders: drop, tags: tagsOut, vers });
+  }
+  undoSamples(u) {
+    this.setDb((d) => {
+      const has = (list, x) => list.some((y) => y.id === x.id);
+      d.notes = d.notes.concat(u.notes.filter((x) => !has(d.notes, x)));
+      d.folders = d.folders.concat(u.folders.filter((x) => !has(d.folders, x)));
+      d.tags = d.tags.concat(u.tags.filter((x) => !has(d.tags, x)));
+      if (Object.keys(u.vers).length) d.vers = Object.assign({}, d.vers || {}, u.vers);
+    });
+    this.toastMsg('已放回範例');
   }
   migrate(v1) {
     const db = this.seed();
@@ -819,6 +932,7 @@ class Component extends DCLogic {
     let db = raw === null ? null : JSON.parse(raw);
     if (raw === null || ((db?.v === 1 || db?.v == null) && Array.isArray(db?.notes))) db = this.migrate(db);
     if (!window.WarmthNoteMerge?.valid(db)) throw Error('format');
+    this.markLegacySamples(db);
     const cut = Date.now() - 30 * 86400000;
     ['folders', 'tags', 'tpls'].forEach((k) => { if (!db[k]) db[k] = []; });
     db.sort = db.sort || {};
@@ -1202,6 +1316,7 @@ class Component extends DCLogic {
     if (u.k === 'blocks') this.updNote(u.id, (n) => { n.blocks = u.blocks; });
     if (u.k === 'deco') this.updNote(u.id, (n) => { n.decos = u.decos; });
     if (u.k === 'strokes') this.updBlock(u.id, u.bid, { strokes: u.strokes });
+    if (u.k === 'samples') { this.setState({ undo: null }); this.undoSamples(u); return; }
     this.setState({ undo: null, toast: null });
   }
   togPin(id) { const n = this.note(id); this.updNote(id, (x) => { x.pin = !x.pin; }, false); this.toastMsg(n && n.pin ? '取消置頂' : '已置頂'); this.setState({ swipe: null }); }
@@ -1637,19 +1752,24 @@ class Component extends DCLogic {
     const n = this.note(), why = this.canShare(n);
     if (why) { this.toastMsg(why); return; }
     const was = (n.share || {})[who] || '';
+    if (perm && perm !== 'read' && !this.demoTA(who)) perm = 'read';
     this.updNote(n.id, (x) => { x.share = Object.assign({}, x.share, { [who]: perm }); if (!perm) delete x.share[who]; }, false);
     if (perm && !was) { this.later(() => this.presenceIn(n.id, who), 700); if (perm !== 'read') this.later(() => this.charComment(n.id, who), 2600); if (perm === 'edit') this.later(() => this.charSuggest(n.id, who), 4800); }
   }
   presenceIn(nid, only) {
     const n = this.note(nid); if (!n) return;
-    const ws = only ? [only] : Object.keys(n.share || {}).filter((k) => n.share[k]);
+    // 「正在看」只是示範角色的設計稿效果；自己建立的角色不會真的來看，不顯示
+    const ws = (only ? [only] : Object.keys(n.share || {}).filter((k) => n.share[k])).filter((k) => this.demoTA(k));
     if (!ws.length) return;
     this.setState((st) => { const p = Object.assign({}, st.presence); ws.forEach((w) => { p[w] = Date.now(); }); return { presence: p }; });
     this.later(() => this.setState((st) => { const p = Object.assign({}, st.presence); ws.forEach((w) => { if (Date.now() - (p[w] || 0) > 5000) delete p[w]; }); return { presence: p }; }), 6200);
   }
   firstOpen(n) { return n.blocks.find((b) => b.t === 'todo' && !b.d && (b.v || '').trim()); }
+  // 示範角色（設計稿的沈硯、江逾白、顧聞舟）才有預先寫好的批註句子，畫面上標「範例」。自己建立的角色沒有，不替 TA 編句子
+  demoTA(who) { return Object.prototype.hasOwnProperty.call(this.DEMO_TA, who) && !!this.TAS[who]; }
+  DEMO_TA = { yan: 1, bai: 1, zhou: 1 };
   charComment(nid, who) {
-    const n = this.note(nid); if (!n || !(n.share || {})[who] || n.share[who] === 'read') return;
+    const n = this.note(nid); if (!n || !this.demoTA(who) || !(n.share || {})[who] || n.share[who] === 'read') return;
     const T = this.TAS[who], place = n.blocks.find((b) => b.t === 'link' && b.kind === 'place'), todo = this.firstOpen(n), led = n.blocks.find((b) => b.t === 'ledger' && (b.items || []).length);
     const flavor = { yan: ['……寫得很清楚。', '記得帶傘。', '嗯，看到了。'], bai: ['我也想參加！', '要不要順便來冰室？', '我幫你記著～'], zhou: ['安排得很好，別太晚。', '記得先吃點東西。', '看到了，辛苦了。'] }[who];
     let bid = n.blocks[0] ? n.blocks[0].id : '', txt = flavor[(n.cmts || []).length % flavor.length];
@@ -1660,7 +1780,7 @@ class Component extends DCLogic {
     if (this.state.nid === nid) this.toastMsg(T.n + ' 留下了一則批註');
   }
   charSuggest(nid, who) {
-    const n = this.note(nid); if (!n || (n.share || {})[who] !== 'edit') return;
+    const n = this.note(nid); if (!n || !this.demoTA(who) || (n.share || {})[who] !== 'edit') return;
     const T = this.TAS[who], last = n.blocks.slice().reverse().find((b) => b.t === 'todo') || n.blocks[n.blocks.length - 1];
     const txt = { yan: '帶一把傘', bai: '去轉角冰室吃新口味', zhou: '出門前先吃點東西' }[who];
     if ((n.sugs || []).some((s) => s.txt === txt) || n.blocks.some((b) => b.v === txt)) return;
@@ -1680,6 +1800,7 @@ class Component extends DCLogic {
     this.updNote(n.id, (x) => { x.cmts = x.cmts.map((y) => (y.id === cid ? Object.assign({}, y, { rep: (y.rep || []).concat([{ me: true, txt: txt.slice(0, 80), at: Date.now() }]) }) : y)); }, false);
     this.setState({ cdraft: '' });
     const back = { yan: '嗯。', bai: '好喔～', zhou: '好，知道了。' }[c.who];
+    if (!back || !this.demoTA(c.who)) return;
     this.later(() => { const n2 = this.note(n.id); if (!n2) return; this.updNote(n.id, (x) => { x.cmts = x.cmts.map((y) => (y.id === cid ? Object.assign({}, y, { rep: (y.rep || []).concat([{ me: false, who: c.who, txt: back, at: Date.now() }]) }) : y)); }, false); }, 1600);
   }
   cmtDone(cid) { const n = this.note(); this.updNote(n.id, (x) => { x.cmts = (x.cmts || []).map((y) => (y.id === cid ? Object.assign({}, y, { done: !y.done }) : y)); }, false); }
@@ -1882,7 +2003,7 @@ class Component extends DCLogic {
     const P = this.paperOf(n.paper), sh = Object.keys(n.share || {}).filter((k) => n.share[k]), img = n.blocks.find((b) => b.t === 'img'), db = this.state.db;
     const todos = n.blocks.filter((b) => b.t === 'todo'), dn = todos.filter((b) => b.d).length;
     const hsh = String(n.id).split('').reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 997, 7), TP = this.TAPE.concat(this.TAPE2);
-    return { id: n.id, t: n.title || '未命名', prev: this.textOf(n) || '空白筆記', date: this.fmtAgo(n.at), bg: P.bg, ink: P.ink, sub: P.sub, hasTape: !P.dark, tape: TP[hsh % TP.length][2], tapeR: (hsh % 9) - 4, pin: !!n.pin, lock: !!n.lock, hasShare: sh.length > 0, av: sh.map((k) => ({ mark: this.TAS[k].mark, bg: this.TAS[k].c, ink: this.TAS[k].ink })), hasRem: !!n.remind, rem: n.remind ? this.fmtDT(n.remind) : '', tags: n.tags.map((id) => db.tags.find((t) => t.id === id)).filter(Boolean).map((t) => ({ n: '#' + t.name, c: P.dark ? t.c : this.deep(t.c) })), hasTags: n.tags.length > 0, hasImg: !!img, img: img ? this.imgBg(img) : '', hasTodo: todos.length > 0, todoT: dn + '/' + todos.length, todoP: todos.length ? (dn / todos.length * 100).toFixed(0) : '0', go: () => this.openNote(n.id), lbl: (n.title || '未命名') + (n.lock ? '，私密' : '') };
+    return { id: n.id, t: n.title || '未命名', prev: this.textOf(n) || '空白筆記', date: this.fmtAgo(n.at), bg: P.bg, ink: P.ink, sub: P.sub, hasTape: !P.dark, tape: TP[hsh % TP.length][2], tapeR: (hsh % 9) - 4, pin: !!n.pin, lock: !!n.lock, hasShare: sh.length > 0, av: sh.map((k) => ({ mark: this.TAS[k].mark, bg: this.TAS[k].c, ink: this.TAS[k].ink })), hasRem: !!n.remind, rem: n.remind ? this.fmtDT(n.remind) : '', tags: n.tags.map((id) => db.tags.find((t) => t.id === id)).filter(Boolean).map((t) => ({ n: '#' + t.name, c: P.dark ? t.c : this.deep(t.c) })), hasTags: n.tags.length > 0, hasImg: !!img, img: img ? this.imgBg(img) : '', hasTodo: todos.length > 0, todoT: dn + '/' + todos.length, todoP: todos.length ? (dn / todos.length * 100).toFixed(0) : '0', go: () => this.openNote(n.id), smp: this.isSample(n), lbl: (n.title || '未命名') + (n.lock ? '，私密' : '') + (this.isSample(n) ? '，範例' : '') };
   }
   renderVals() {
     const s = this.state;
@@ -1914,7 +2035,13 @@ class Component extends DCLogic {
     const q = (s.q || '').trim(), res = q ? N.filter((n) => !n.del && !(n.lock && !s.unlocked) && ((n.title || '').indexOf(q) >= 0 || n.blocks.some((b) => (b.v || '').indexOf(q) >= 0 || (b.body || '').indexOf(q) >= 0))).slice(0, 12).map((n) => this.cardOf(n)) : [];
     return { smart, folders: flat, hasFolders: flat.length > 0, tags, hasTags: tags.length > 0, total: N.filter((n) => !n.del && !n.lock).length + ' 則筆記', newGo: () => this.newNote('blank'), tplGo: () => this.setState({ sheet: 'tpl', sarg: 'feat' }), addFolder: () => this.folderSheet(''), addTag: () => this.setState({ sheet: 'tagsLib' }),
       search: { on: s.searchOn, q: s.q, onQ: (e) => this.setState({ q: (e && e.target ? e.target.value : '').slice(0, 30) }), tog: () => this.setState((st) => ({ searchOn: !st.searchOn, q: '' })), has: !!q, res, none: !!q && !res.length, w: s.searchOn ? 1 : 0 },
-      workshop: () => this.newNote('daily', { decoOpen: true }) };
+      workshop: () => this.newNote('daily', { decoOpen: true }), smp: this.sampleBanner() };
+  }
+  sampleBanner() {
+    const info = this.sampleInfo();
+    if (!info.n) return { on: false, t: '', d: '', go: () => {} };
+    const hid = info.n - info.shown;
+    return { on: true, t: info.shown ? '有 ' + info.shown + ' 則是 App 附的範例' : '最近刪除、私密裡有 ' + hid + ' 則範例', d: '標著「範例」。改過的算你的，不會被清掉。' + (info.shown && hid ? '最近刪除、私密裡另有 ' + hid + ' 則。' : ''), go: () => this.clearSamples() };
   }
   goFolder(f) {
     const s = this.state;
@@ -2059,9 +2186,9 @@ class Component extends DCLogic {
         Object.assign(o, { isMus: true, mu: { t: M[1], a: M[2], bg: 'linear-gradient(135deg, ' + M[3] + ', ' + M[4] + ')', on: String(on), pp: on ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5.5v13l11-6.5z', sx: (el / M[5]).toFixed(4), an: on ? 'musProg ' + M[5] + 's linear -' + el.toFixed(2) + 's forwards' : 'none', cur: this.fmtSec(el), dur: this.fmtSec(M[5]), eq: on ? 1 : 0, go: () => this.musTog(b.id), next: () => this.musNext(b.id) } }); }
       if (b.t === 'mood') { const d = new Date(n.made); Object.assign(o, { isMood: true, col: P.ink, md: { dd: String(d.getDate()), mon: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getMonth()], wk: '星期' + '日一二三四五六'[d.getDay()], yr: String(d.getFullYear()), dayBg: dark ? 'linear-gradient(180deg, #C9566F 0 17px, rgba(255,255,255,.1) 17px)' : 'linear-gradient(180deg, #E2738C 0 17px, #FFFFFF 17px)', dayC: dark ? '#FFFFFF' : '#3A3140', stitch: dark ? 'rgba(201,214,255,.3)' : 'rgba(120,90,70,.3)', date: d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0'), wx: this.WXI.map((w) => ({ ic: w[2], on: String(b.wx === w[0]), go: () => this.moodSet(b.id, 'wx', w[0]), lbl: w[1], c: b.wx === w[0] ? (dark ? '#FFE38A' : '#C9792E') : P.sub, bg: b.wx === w[0] ? (dark ? 'rgba(255,227,138,.16)' : 'rgba(201,121,46,.12)') : 'transparent' })), hearts: [1, 2, 3, 4, 5].map((k) => ({ on: String((b.mood || 0) >= k), fill: (b.mood || 0) >= k ? '#FF8FAE' : 'none', go: () => this.moodSet(b.id, 'mood', b.mood === k ? k - 1 : k), lbl: '心情 ' + k + ' 顆心' })) } }); }
       const cms = (n.cmts || []).filter((c) => c.bid === b.id && !c.done);
-      o.cm = cms.map((c) => { const T = this.TAS[c.who]; return { mark: T.mark, bg: T.c, ink: T.ink, name: T.n, txt: c.txt, time: this.fmtAgo(c.at), rep: (c.rep || []).length ? (c.rep || []).length + ' 則回覆' : '', go: () => this.setState({ sheet: 'cmts' }) }; }); o.hasCm = o.cm.length > 0;
+      o.cm = cms.map((c) => { const T = this.TAS[c.who]; return { smp: !c.src, mark: T.mark, bg: T.c, ink: T.ink, name: T.n, txt: c.txt, time: this.fmtAgo(c.at), rep: (c.rep || []).length ? (c.rep || []).length + ' 則回覆' : '', go: () => this.setState({ sheet: 'cmts' }) }; }); o.hasCm = o.cm.length > 0;
       const sgs = (n.sugs || []).filter((x) => x.bid === b.id);
-      o.sg = sgs.map((x) => { const T = this.TAS[x.who]; return { mark: T.mark, bg: T.c, ink: T.ink, name: T.n, txt: x.txt, ok: () => this.sugOk(x.id), no: () => this.sugNo(x.id) }; }); o.hasSg = o.sg.length > 0;
+      o.sg = sgs.map((x) => { const T = this.TAS[x.who]; return { smp: !x.src, mark: T.mark, bg: T.c, ink: T.ink, name: T.n, txt: x.txt, ok: () => this.sugOk(x.id), no: () => this.sugNo(x.id) }; }); o.hasSg = o.sg.length > 0;
       return o;
     });
     const decos = n.decos.map((d) => {
@@ -2079,7 +2206,7 @@ class Component extends DCLogic {
     const PG = this.PAPER.map((p) => { const Q = this.paperOf(p[0]); return { n: p[1], bg: Q.bg, on: String(n.paper === p[0]), go: () => this.setPaper(p[0]), ring: n.paper === p[0] ? '0 0 0 2px #FFFFFF, 0 0 0 4px var(--wk-acc)' : 'inset 0 0 0 1px rgba(255,255,255,.2)', lbl: '紙張：' + p[1] }; });
     return {
       on: true, title: n.title, onTitle: (e) => this.onTitle(e), back: () => this.closeNote(), bg: P.bg, ink: P.ink, sub: P.sub, dark, hbg: dark ? 'rgba(12,18,44,.8)' : 'rgba(255,255,255,.74)', card: dark ? 'var(--wk-surface-2)' : 'rgba(255,255,255,.66)', cardSh: dark ? 'inset 0 0 0 1px rgba(190,215,255,.12)' : '0 8px 20px -14px rgba(40,50,90,.4), inset 0 0 0 1px rgba(40,50,90,.1)', fieldBg: dark ? 'var(--wk-surface-2)' : 'rgba(40,50,90,.06)', chipBg: dark ? 'var(--wk-surface-2)' : 'rgba(40,50,90,.07)', chipC: dark ? '#C3CDEA' : '#5A6178', line: dark ? 'rgba(190,215,255,.12)' : 'rgba(40,50,90,.12)',
-      meta: (F ? F.name : S ? S[1] : '備忘錄') + ' · ' + this.fmtAgo(n.at), tags: n.tags.map((id) => db.tags.find((t) => t.id === id)).filter(Boolean).map((t) => ({ n: '#' + t.name, c: dark ? t.c : this.deep(t.c) })), hasTags: n.tags.length > 0, hasRem: !!n.remind, remT: n.remind ? this.fmtDT(n.remind) : '', remGo: () => this.remindSheet(),
+      meta: (F ? F.name : S ? S[1] : '備忘錄') + ' · ' + this.fmtAgo(n.at), smp: this.isSample(n), tags: n.tags.map((id) => db.tags.find((t) => t.id === id)).filter(Boolean).map((t) => ({ n: '#' + t.name, c: dark ? t.c : this.deep(t.c) })), hasTags: n.tags.length > 0, hasRem: !!n.remind, remT: n.remind ? this.fmtDT(n.remind) : '', remGo: () => this.remindSheet(),
       av: sh.map((k) => ({ mark: this.TAS[k].mark, bg: this.TAS[k].c, ink: this.TAS[k].ink, live: s.presence[k] ? 1 : 0, lbl: this.TAS[k].n })), hasShare: sh.length > 0, live: Object.keys(s.presence).filter((k) => sh.indexOf(k) >= 0).map((k) => this.TAS[k].n).join('、'), hasLive: Object.keys(s.presence).some((k) => sh.indexOf(k) >= 0),
       cmtN: String((n.cmts || []).filter((c) => !c.done).length), hasCmt: (n.cmts || []).some((c) => !c.done), cmtGo: () => this.setState({ sheet: 'cmts' }), shareGo: () => this.setState({ sheet: 'share' }), moreGo: () => this.setState({ sheet: 'more' }), aiGo: () => this.aiOpen(), decoGo: () => this.decoTog(), decoOn: String(s.deco), decoC: s.deco ? '#FFFFFF' : P.ink, decoBg: s.deco ? 'linear-gradient(135deg, #FF9FBA, #B9A2FF)' : dark ? 'var(--wk-surface-2)' : 'rgba(40,50,90,.07)',
       planner: !dark, padR: dark ? 18 : 26, rings: [126, 222, 318, 414, 510, 606, 702, 798].map((y) => ({ y })), ribbon: 'linear-gradient(90deg, rgba(0,0,0,.22), rgba(255,255,255,.3) 42%, rgba(0,0,0,.16)), ' + RIB[rh % RIB.length],
@@ -2225,9 +2352,9 @@ class Component extends DCLogic {
     const wkd = new Date().getDay(), toSat = (6 - wkd + 7) % 7 || 7, toMon = (8 - wkd) % 7 || 7;
     o.rm = { quick: [['今晚 21:00', mk(0, 21, 0)], ['明天 09:00', mk(1, 9, 0)], ['週末 10:00', mk(toSat, 10, 0)], ['下週一 09:00', mk(toMon, 9, 0)]].filter((q) => q[1] > Date.now()).map((q) => ({ n: q[0], go: () => this.setRemind(q[1]) })), d: rd.d, t: rd.t, onD: (e) => this.setState((st2) => ({ rdraft: Object.assign({}, st2.rdraft, { d: e && e.target ? e.target.value : '' }) })), onT: (e) => this.setState((st2) => ({ rdraft: Object.assign({}, st2.rdraft, { t: e && e.target ? e.target.value : '' }) })), set: () => { const ts = new Date((rd.d || '') + 'T' + (rd.t || '09:00')).getTime(); if (!ts || isNaN(ts)) { this.toastMsg('選一個日期'); return; } this.setRemind(ts); }, clear: () => this.setRemind(0), has: !!(n && n.remind), cur: n && n.remind ? '目前：' + this.fmtDT(n.remind) : '還沒有設定提醒' };
     const why = this.canShare(n);
-    o.sr = { why, hasWhy: !!why, can: !why, list: Object.keys(this.TAS).map((w) => { const T = this.TAS[w], cur = (n && n.share && n.share[w]) || ''; return { n: T.n, mark: T.mark, bg: T.c, ink: T.ink, perms: this.chips(this.PERM, cur, (p) => this.shareSet(w, p), '#9FE3FF').map((c) => Object.assign(c, { dis: !!why })), st: cur ? (this.PERM.find((p) => p[0] === cur) || ['', ''])[1] : '沒有分享' }; }) };
+    o.sr = { why, hasWhy: !!why, can: !why, list: Object.keys(this.TAS).map((w) => { const T = this.TAS[w], cur = (n && n.share && n.share[w]) || '', demo = this.demoTA(w), P = demo ? this.PERM : this.PERM.slice(0, 2); return { n: T.n, mark: T.mark, bg: T.c, ink: T.ink, cols: P.length, hasNote: !demo, note: '自己建立的角色目前只開放閱讀，不會留下預先寫好的批註或建議。', perms: this.chips(P, demo ? cur : (cur ? 'read' : ''), (p) => this.shareSet(w, p), '#9FE3FF').map((c) => Object.assign(c, { dis: !!why })), st: cur ? (this.PERM.find((p) => p[0] === (demo ? cur : 'read')) || ['', ''])[1] : '沒有分享' }; }) };
     const cl = n ? (n.cmts || []) : [], tgt = cl.find((c) => c.id === s.creply) || cl.filter((c) => !c.done).slice(-1)[0] || cl.slice(-1)[0];
-    o.cm = { list: cl.slice().reverse().map((c) => { const T = this.TAS[c.who], b = n.blocks.find((x) => x.id === c.bid); return { id: c.id, mark: T.mark, bg: T.c, ink: T.ink, name: T.n, txt: c.txt, time: this.fmtAgo(c.at), ref: b ? (b.v || (this.BTYPES.find((t) => t[0] === b.t) || ['', '區塊'])[1]) : '（區塊已刪除）', done: c.done, doneT: c.done ? '重新打開' : '標為已處理', doneGo: () => this.cmtDone(c.id), op: c.done ? 0.55 : 1, rep: (c.rep || []).map((r) => ({ me: !!r.me, txt: r.txt, who: r.me ? '你' : T.n, al: r.me ? 'flex-end' : 'flex-start', bg: r.me ? 'var(--wk-acc-soft)' : 'var(--wk-surface-2)' })), hasRep: (c.rep || []).length > 0, reply: () => { this.setState({ creply: c.id }); this.later(() => { const el = document.getElementById('ncmtin'); if (el && el.focus) el.focus(); }, 40); }, isTo: !!tgt && tgt.id === c.id, ring: tgt && tgt.id === c.id ? 'inset 0 0 0 1.5px rgba(143,194,255,.65)' : 'inset 0 0 0 1px rgba(190,215,255,.12)', repT: tgt && tgt.id === c.id ? '回覆中' : '回覆' }; }), empty: !cl.length, hasTo: !!tgt, toT: tgt ? '回覆 ' + this.TAS[tgt.who].n : '', send: () => { if (tgt) this.cmtReply(tgt.id); }, canSend: !!(tgt && (s.cdraft || '').trim()), noSend: !(tgt && (s.cdraft || '').trim()), onKey: (e) => { if (e && e.key === 'Enter' && !(e.isComposing || e.keyCode === 229) && tgt) this.cmtReply(tgt.id); }, draft: s.cdraft || '', onDraft: (e) => this.setState({ cdraft: (e && e.target ? e.target.value : '').slice(0, 80) }), sugN: n ? (n.sugs || []).length : 0, hasSug: !!(n && (n.sugs || []).length) };
+    o.cm = { list: cl.slice().reverse().map((c) => { const T = this.TAS[c.who], b = n.blocks.find((x) => x.id === c.bid); return { id: c.id, smp: !c.src, mark: T.mark, bg: T.c, ink: T.ink, name: T.n, txt: c.txt, time: this.fmtAgo(c.at), ref: b ? (b.v || (this.BTYPES.find((t) => t[0] === b.t) || ['', '區塊'])[1]) : '（區塊已刪除）', done: c.done, doneT: c.done ? '重新打開' : '標為已處理', doneGo: () => this.cmtDone(c.id), op: c.done ? 0.55 : 1, rep: (c.rep || []).map((r) => ({ me: !!r.me, smp: !r.me && !r.src, txt: r.txt, who: r.me ? '你' : T.n, al: r.me ? 'flex-end' : 'flex-start', bg: r.me ? 'var(--wk-acc-soft)' : 'var(--wk-surface-2)' })), hasRep: (c.rep || []).length > 0, reply: () => { this.setState({ creply: c.id }); this.later(() => { const el = document.getElementById('ncmtin'); if (el && el.focus) el.focus(); }, 40); }, isTo: !!tgt && tgt.id === c.id, ring: tgt && tgt.id === c.id ? 'inset 0 0 0 1.5px rgba(143,194,255,.65)' : 'inset 0 0 0 1px rgba(190,215,255,.12)', repT: tgt && tgt.id === c.id ? '回覆中' : '回覆' }; }), empty: !cl.length, hasTo: !!tgt, toT: tgt ? '回覆 ' + this.TAS[tgt.who].n : '', send: () => { if (tgt) this.cmtReply(tgt.id); }, canSend: !!(tgt && (s.cdraft || '').trim()), noSend: !(tgt && (s.cdraft || '').trim()), onKey: (e) => { if (e && e.key === 'Enter' && !(e.isComposing || e.keyCode === 229) && tgt) this.cmtReply(tgt.id); }, draft: s.cdraft || '', onDraft: (e) => this.setState({ cdraft: (e && e.target ? e.target.value : '').slice(0, 80) }), sugN: n ? (n.sugs || []).length : 0, hasSug: !!(n && (n.sugs || []).length) };
     const A = s.ai || { ph: 'menu', act: '', custom: '', out: null }, out = A.out;
     let mind = { on: false, nodes: [], path: 'M0 0' };
     if (out && out.mind) {

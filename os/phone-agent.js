@@ -577,7 +577,7 @@
       }
       const a = call.action, line = describe(a, g.params);
       const doIt = () => run(a.id, g.params, { by }).then((res) => { log(a.cat === "lock" ? "lock" : "act", by, line + (res.ok ? "" : "（" + res.text + "）"), res.ok); return res; });
-      if (S.confirm === "auto" && !opts.ask && a.id !== "openRealApp") {
+      if (S.confirm === "auto" && !opts.ask && !autoPaused && a.id !== "openRealApp") {   // 一鍵暫停中一律先問你
         doIt().then((res) => showCard({ by, result: res }));
       } else {
         showCard({ by, ask: true, line, title: who(by).name + (a.cat === "lock" ? " 想先幫你把手機收起來" : a.id === "openRealApp" ? " 想幫妳" : " 想幫你"),
@@ -1029,14 +1029,32 @@
     const w = ckWrite(st);
     return w.ok ? { ok: true, alarm: ckCopy(n), text: "稍後提醒：" + p2(n.h) + ":" + p2(n.m) + " 再響" } : w;
   }
+  /* ---------- 一鍵暫停所有自主活動（os/Proactive.html；後端 GET /api/autonomy/pause，存在這個身分的資料庫）----------
+     暫停中：TA 設的鬧鐘到點不響、之後也不補響（只跟你說一聲沒響）；TA 回覆裡的手機動作一律先問你（不照「直接執行」）。
+     你自己在時鐘設的鬧鐘、夜間門禁照常。狀態在開機、後端發 autonomy 事件、TA 的鬧鐘快到的時候重讀。 */
+  let autoPaused = false, pauseAsk = null, pauseReadAt = 0;
+  function readPause() {
+    if (pauseAsk) return pauseAsk;
+    try {
+      pauseAsk = window.fetch("/api/autonomy/pause").then((r) => (r.ok ? r.json() : null))
+        .then((j) => { if (j && typeof j.paused === "boolean") autoPaused = j.paused; return autoPaused; }, () => autoPaused)
+        .finally(() => { pauseAsk = null; pauseReadAt = Date.now(); });
+    } catch { pauseReadAt = Date.now(); return Promise.resolve(autoPaused); }
+    return pauseAsk;
+  }
   /** 現在該響的那一個（TA 設的先）＋錯過的；拿走就記成響過 */
   function claimDue(now) {
     now = Number(now) || Date.now();
     let hit = null, changed = false;
-    const missed = [];
+    const missed = [], held = [];
     // TA 設的
     const keep = [];
     for (const a of S.alarms) {
+      if (autoPaused && a.at <= now) {   // 暫停中到點的：不響、不補響，拿掉並說一聲（關掉的就安靜拿掉）
+        changed = true;
+        if (!a.off) held.push((a.name || "TA") + " 幫你設的 " + hm(a.at));
+        continue;
+      }
       if (a.at > now - CK_GRACE) {
         if (a.at <= now && !a.off && !hit) { hit = { kind: "ta", id: a.id, at: a.at, label: a.label || "鬧鐘", by: a.by || "", name: a.name || "" }; changed = true; continue; }
         keep.push(a);
@@ -1067,7 +1085,8 @@
       const w = ckWrite(st);
       if (!w.ok && !ckWarned) { ckWarned = true; toast(w.text); }   // 存不進去也不會一直重響：ckMem 記著
     }
-    return { hit, missed, text: missed.length ? missTxt(missed) : "" };
+    const text = [held.length ? "所有自主活動暫停中：" + held.join("、") + " 鬧鐘沒有響" : "", missed.length ? missTxt(missed) : ""].filter(Boolean).join("。");
+    return { hit, missed, held, text };
   }
   function missTxt(list) {
     return list.length === 1 ? list[0] + " 的鬧鐘沒響：那時餘溫不在畫面上" : "有 " + list.length + " 個鬧鐘沒響：那時餘溫不在畫面上";
@@ -1093,6 +1112,11 @@
   let alarmEl = null, alarmRing = null, alarmBusy = false;
   function alarmTick() {
     if (alarmEl || alarmBusy) return;
+    // TA 設的鬧鐘兩分鐘內要響：先重讀一次暫停狀態（換了身分、雲端還原、別的分頁改了都跟得上）。
+    // 已經到點、暫停狀態卻還沒讀到（剛開機）或超過一分鐘沒讀：讀完再決定響不響
+    const soon = S.alarms.filter((a) => !a.off && a.at - Date.now() < 120000);
+    if (soon.length && (pauseAsk || Date.now() - pauseReadAt > 60000) && soon.some((a) => a.at <= Date.now())) { readPause().then(() => alarmTick()); return; }
+    if (soon.length && !pauseAsk) readPause();
     if (clockFront() && Date.now() - ckBeat < 4000) return;   // 時鐘就在畫面上：它自己響（一樣用 claimDue 拿，不會兩邊都響）
     const r = claimDue(Date.now());
     if (r.text) toast(r.text);
@@ -1288,7 +1312,9 @@
     if (!O || !document.body) { setTimeout(start, 400); return; }
     started = true;
     build();
+    readPause();
     O.subscribe((ev) => {
+      if (ev && (ev.type === "autonomy" || (ev.type === "refresh" && (!ev.scope || ev.scope === "all")))) { readPause(); return; }
       if (!ev || ev.type !== "message" || !ev.message) return;
       const m = ev.message;
       if (m.createdAt && Date.now() - Number(m.createdAt) > 120000) return;   // 舊訊息不重跑
@@ -1469,6 +1495,9 @@ label.ywp-row{cursor:pointer}
     testLock(by) { return lockStart({ by: by || S.curfew.by || firstChar(), minutes: 1, kind: "test" }); },
     unlock: (how) => unlock(how || "emergency"),
     get locked() { return !!S.lock; },
+    /** 一鍵暫停所有自主活動中嗎（暫停中 TA 設的鬧鐘不響）；refresh：重讀一次 */
+    get paused() { return autoPaused; },
+    readPause: () => readPause(),
     clearLog() { S.log = []; persist(); },
     alarms: () => S.alarms.map((a) => Object.assign({}, a)),
     /** 你在時鐘 App 設的鬧鐘（warmth.clock.alarms.v1）＋給時鐘用的「現在該響哪一個」。寫入失敗、滿了都回 { ok:false, code, text } */
