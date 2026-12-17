@@ -519,6 +519,24 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 資料：除了 `posts.gen` 沒有改資料表，只在 `daily.data` 的 JSON 多 src／why（ai_chats 每一則多 src），多一個設定鍵 `taphone:retry:<角色 id>`。回滾：revert 即可；舊程式不認得這些欄位，會照舊把範本內容當成 TA 的顯示。
 - 沒做：「和 TA 一起聽」按鈕（見上）；月曆不顯示農曆和節日（沒有真的資料來源）。
 
+## 7ao. TA 的手機「動態」：只放 TA 真的寫的公開貼文，點了直接打開那一則（2026-12-17）
+
+接在 7t 後面補完規格 T1。7t 已經做好「動態」App、兩個分頁、門檻和 `posts.gen`；這次改的是**放什麼**和**點了去哪裡**。
+- **朋友圈的範本不再列出**：以前 `gen='mock'` 的貼文照樣列，標「沒接上 AI 時的範本」；舊的（`gen` 是 NULL）一律標「AI 生成」——可是加欄位以前，沒接上 AI 時角色也會發朋友圈，寫的就是離線示範模型那幾句固定的話。現在只列模型寫的：`gen='ai'`，或 NULL 而且內容不是範本句。範本句從原始碼來：`index.app.js` 離線示範模型 `wdA`／`ywKinGen` 的 `"post"`，加上 `yw-nl.js` 各語言的示範朋友圈（`ywNL.LANGS[*].post`，原文＋括號中文）；`yw-taphone.js` 的 `TPL_POSTS`／`tplPosts()`／`isTplPost()`。新手教學的角色（`data.sandbox`）寫的都是教學劇本，一則都不列。
+  篩選放在 SQL 條件裡（`YWTaPhone.postShownSql`，範本句用 `json_each` 綁定），在分頁的 LIMIT 之前就篩掉，所以每一頁都滿、翻頁不漏不重複；條件先 `COALESCE(gen,'')`，永遠是真或假，`NOT` 同一句就是「範本」。第一頁另外回 `hidden`（有幾則範本），畫面照實說「另外有 N 則是沒接上 AI 時自動留下的範本句，不是 TA 寫的，所以不列在這裡」，沒設定 AI 時旁邊有「去設定 AI」；全部都是範本時寫「（TA 的名字） 在朋友圈還沒有 AI 寫的動態。之前的 N 則…」。畫面上的標籤只剩「AI 生成」「依資料整理」（`posts.gen` 本身沒動，朋友圈 App 自己怎麼顯示也沒動）。
+- **ANGEL.NET 只列公開的**：ANGEL.NET 的作者頁會讓互相追蹤的人看到「熟人」（`vis='friends'`）貼文；TA 的手機給你看的是公開動態，只列 `vis='public'`，而且來源要是認得的（`gen` 是 `ai`→「AI 生成」、`sys`→「依資料整理」），限時動態不列（`YWTaPhone.angelShown`）。這是在 `yw-angel.js` 的 `feed()` 之後篩（沒有改 `yw-angel.js`），翻頁照它的游標，所以一頁裡剛好都不是公開的時會是空的一頁，畫面寫「這一段沒有公開的貼文。」，「載入更早的貼文」照樣在。游標不合格現在照 ANGEL.NET 的規則回 400（以前吞掉回空的）。
+- **「看這則」**：ANGEL.NET 的每一張卡片右下角（44px 高），寫 sessionStorage `an:open`＝`{ post, account, t, owner }` 再打開 ANGEL.NET，直接開那一則貼文（`AN.openPost`；看不到、刪掉的由貼文頁說「找不到」）。「在 ANGEL.NET 打開」也改帶 `t`、`owner`（N3 的格式：超過 10 分鐘、換了登入帳號都不開）。
+  **在規格檔案清單外動到的**：`os/angel/an-main.js` 的深連結多一種 `post`（`LINK_Q` 加 `['p','post']`、`openLink` 一個分支；網址 `Angel.html?p=貼文 id` 也行）。貼文優先，所以同時帶 `account` 時，還不認得 `post` 的舊版會改開 TA 的個人頁，不會什麼都沒開。
+- **路由整理**：`GET /api/characters/:id/phone/feed` 的內容搬到 `index.app.js` 的 `ywTpFeed(A, id, q)`（回 `[內容, 狀態碼]`），路由只呼叫它；順序照舊：找不到角色 → 隱私鎖（上鎖只回 `locked`，連貼文表都不讀）→ 養成門檻 → 讀貼文。
+- 檔案：`index.app.js`（`ywTpFeed`、`/phone/feed` 路由）、`yw-taphone.js`、`os/ta-phone.js`、`os/ta-phone.css`、`os/angel/an-main.js`、`tools/device-test/taphone.test.js`、`tools/char-test/ta-phone.e2e.mjs`。`os/snoop-chat.js` 不用改（7t 已經寫了「動態」）。
+- 測試（兩支本來就在 `.github/workflows/check.yml`，沒有新的指令）：
+  - `node tools/device-test/run.js taphone`：範本句跟原始碼的離線示範模型、`yw-nl.js` 各語言一字不差；直接跑 `ywTpFeed` 本人（隱私鎖 `ac`／`ZNA`、`ywFeedCursor`＋`ywVisiblePosts`、`yw-angel.js` 的 `feed` 都是原本的程式）：上鎖時兩個分頁、帶游標都只回 `locked` 而且沒有讀任何貼文和帳號、TA 答應的期限內讀得到、過期又鎖上、只鎖日記不影響；先過鎖再過門檻；隱藏了 TA 回原因；範本（mock、舊的中文和英文範本句、教學角色）不列、`hidden` 數對；25 則 AI 夾 30 則範本翻頁：每頁 20、不漏不重複、`hidden` 只在第一頁；ANGEL.NET 熟人、私人、認不得來源、限時動態不列（對照：ANGEL.NET 自己的作者頁看得到熟人貼文），整頁都是熟人貼文時有 `next` 可以翻過去，游標不合格 400，封鎖回 `block`；`openAngel` 寫的 `an:open` 交給 `linkFrom` 開那一則、換帳號和超過 10 分鐘不開、`?p=`、舊格式 `{ account }` 照收。
+  - `node tools/char-test/ta-phone.e2e.mjs`（390×844、820×1180）：朋友圈只有兩則「AI 生成」、範本一句都不出現、照實說有 2 則和「去設定 AI」；ANGEL.NET 熟人和私人的不出現、每一則有「看這則」，按了 ANGEL.NET 直接打開那一則、`an:open` 用過就清掉，回來再按「在 ANGEL.NET 打開」開 TA 的個人頁；按鈕 44px、沒有橫向捲動。
+  - 也跑過：`PERF_ONLY=angel node tools/perf-test/perf.mjs`、`node tools/moments-test/moments.e2e.mjs --angel`（深連結）、完整的 `node tools/device-test/run.js`。
+- **遷移：沒有**。規格說「需要的話加 `posts.src`」：7t 已經加了 `posts.gen`，同一件事不再加第二欄。不改資料表、不加設定鍵，只多 sessionStorage `an:open` 的選填 `post`。
+  **回滾**：revert 這個提交即可。回到 7t 的樣子：範本貼文會再列出來（標「沒接上 AI 時的範本」）、舊的範本句會再被標成「AI 生成」、熟人貼文會再出現在 TA 的手機。舊版 ANGEL.NET 讀到 `{ post, account }` 會開 TA 的個人頁。
+- **已知限制**：舊的（NULL）貼文只認得出一字不差的範本句；如果以前離線示範模型的句子改過，更早的舊範本句會被當成模型寫的。朋友圈沒有單則的深連結，朋友圈的卡片沒有「看這則」，只有「在朋友圈打開」。ANGEL.NET 的公開篩選在 `feed()` 之後，極少數情況會有空的一頁（照實說，可以往前翻）。`Angel.html` 載 `an-main.js` 的 `?v=` 沒有改（換版時跟著 `sw.js` 一起更新）。
+
 ## 7u. 夢境資料安全：不靜默刪除、可以匯出、分級規則先組裝（2026-12-17）
 
 - **不再靜默刪除**（`os/dream-store.js`）：以前 `save()` 只留最近 40 個夢、每個夢最後 400 句，照樣回 `true`。現在 40／400 只是「建議」，超過了一個字都不刪；`save()` 一律回 `{ ok, over:'dreams'|'lines'|null, count, long, quota, error, db }`。`ok:false` 時 `error`：`quota`（QuotaExceededError）、`write`（瀏覽器不讓寫）、`read`（讀不到原本的存檔：為了不用空白蓋掉它，所以不寫）、`newer`（新版 App 寫的存檔，不蓋）。存檔 JSON 壞掉時，覆寫前先原樣搬到 `warmth.dream.broken.v1`；讀不懂的舊項目放進 `other` 原樣留著。清單是空的時候照實說原因（`YWDream.health()`）。

@@ -517,9 +517,34 @@
   }
 
   // ---------- 動態（GET /phone/feed） ----------
-  // 朋友圈貼文的來源（posts.gen，2026-12-17 起）：'ai'＝模型寫的、'mock'＝沒接上 AI 時的範本；舊的沒有記（NULL），那時角色的朋友圈都是模型寫的
-  function postGen(g) { return g === 'mock' ? 'mock' : 'ai'; }
-  function postGenLabel(g) { return g === 'mock' ? '沒接上 AI 時的範本' : 'AI 生成'; }
+  // 朋友圈貼文的來源（posts.gen，2026-12-17 起）：'ai'＝模型寫的、'mock'＝沒接上 AI 時的範本（或新手教學的劇本）。
+  // 加欄位以前的角色貼文是 NULL：那時沒接上 AI 也會寫進朋友圈，寫的是離線示範模型固定的幾句（index.app.js 的 wdA、ywKinGen 的 "post"，
+  // 和 yw-nl.js 每種語言的 post）。內容跟這些一字不差的就是範本；其他的才是模型寫的。
+  // 範本不是 TA 寫的：手機上不列出（只說有幾則），也不給標籤（畫面上的標籤只有「AI 生成」「依資料整理」）。
+  var TPL_POSTS = ['今天的天空很好看。', '加班到現在，想喝熱可可。', '路過一間很香的麵包店，下次帶某人來。', '下雨了，記得帶傘。', '今天被誇了，開心一下。',
+    '今天學到一件新的事，開心。', '路過一間很香的麵包店。'];
+  function tplPosts() {
+    var out = TPL_POSTS.slice(), L = G && G.ywNL && G.ywNL.LANGS;
+    if (L && typeof L === 'object') Object.keys(L).forEach(function (k) {
+      var p = L[k] && L[k].post;
+      if (Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string') out.push(p[0] + '\n（' + p[1] + '）');   // 跟 ywNL.demo 的 post 一樣的寫法
+    });
+    return out;
+  }
+  function isTplPost(text) { return tplPosts().indexOf(str(text).trim()) >= 0; }
+  // 'tpl'＝範本（不列出）、'ai'＝模型寫的
+  function postGen(g, text) { return g === 'mock' || (g == null && isTplPost(text)) ? 'tpl' : g == null || g === 'ai' ? 'ai' : 'tpl'; }
+  function postGenLabel(g, text) { return postGen(g, text) === 'ai' ? 'AI 生成' : ''; }
+  // 朋友圈分頁只讀模型寫的貼文：放進 SQL 的條件（在分頁的 LIMIT 之前篩，翻頁不會出現空的一頁）。
+  // 新手教學的角色（data.sandbox）寫的都是教學劇本，一則都不算。args 照順序綁定（範本句用 json_each，不拼字串）。
+  // 條件永遠是真或假、不會是 NULL（gen 先 COALESCE），所以 NOT 這個條件就是「範本」，數範本也用同一句
+  function postShownSql(sandbox) {
+    if (sandbox) return { sql: "(COALESCE(gen, '') = 'ai')", args: [] };
+    return { sql: "(COALESCE(gen, '') = 'ai' OR (gen IS NULL AND content NOT IN (SELECT value FROM json_each(?))))", args: [JSON.stringify(tplPosts())] };
+  }
+  // ANGEL.NET：TA 的手機只列公開（vis='public'）的貼文，而且來源要是畫面認得的（ai→「AI 生成」、sys→「依資料整理」）。
+  // ANGEL.NET 自己的動態會讓雙方互相追蹤的人看到「熟人」貼文；這裡是 TA 的手機給你看的公開動態，不放。
+  function angelShown(p) { return !!(p && p.vis === 'public' && p.kind !== 'story' && (p.gen === 'ai' || p.gen === 'sys')); }
   // 朋友圈看不到 TA 的原因（條件跟 index.app.js 的 ywRelFeedOff 一樣；那邊說看不到才問這裡為什麼）：回 null＝看得到
   function feedWhy(data, now) {
     var d = data && typeof data === 'object' ? data : {}, r = d.rel && typeof d.rel === 'object' ? d.rel : {}, bm = d.blockedMe;
@@ -539,7 +564,7 @@
     album: album, music: music, kindLabel: kindLabel, addDays: addDays, cursorOf: cursorOf,
     calendar: calendar, monthOf: monthOf, monthAdd: monthAdd, yearDay: yearDay, planDays: planDays, weekdayOf: weekdayOf, MILES: MILES,
     ymdOk: ymdOk, remindTitle: remindTitle, remindSub: remindSub,   // GET /api/life/calendar（index.app.js 的 ywLifeCal*）也用
-    postGen: postGen, postGenLabel: postGenLabel, feedWhy: feedWhy
+    postGen: postGen, postGenLabel: postGenLabel, feedWhy: feedWhy, TPL_POSTS: TPL_POSTS, tplPosts: tplPosts, isTplPost: isTplPost, postShownSql: postShownSql, angelShown: angelShown
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (G) G.YWTaPhone = API;

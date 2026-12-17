@@ -12,8 +12,10 @@
                                              情侶空間的日子、認識第 N 天、一起聽、日記沒鎖時 TA 寫日記的日子）＋已經生成過的行程。
                                              唯讀；不替還沒到的日子先編行程。together＝你在「綁定」選的在一起那天（只存在這台裝置）
      GET  /api/characters/:id/phone/feed?src=moments|angel(&before=&beforeId=)
-                                             動態：TA 在朋友圈（照封鎖規則）和 ANGEL.NET 發的貼文；看不到時給原因（不是錯誤）。
-                                             「在 ANGEL.NET 打開」用 sessionStorage「an:open」＝{ account } 交給 os/angel/an-main.js 打開 TA 的個人頁
+                                             動態：TA 在朋友圈（照封鎖規則）和 ANGEL.NET 發的公開貼文；看不到時給原因（不是錯誤）。
+                                             沒接上 AI 時的範本不列出（hidden＝有幾則）；ANGEL.NET 只列公開（vis='public'）的。
+                                             「看這則」「在 ANGEL.NET 打開」用 sessionStorage「an:open」＝{ post?, account, t, owner }
+                                             交給 os/angel/an-main.js（N3 的深連結）打開那則貼文或 TA 的個人頁
      POST /api/characters/:id/phone/retry    「重試」：只重寫還是範本的那一塊；每位角色每天 3 次，AI 寫好的不會被蓋掉
      POST /api/characters/:id/phone/open     打開某個 App（後端記一筆「你看了」）
      POST /api/characters/:id/phone/mutual   互相開放手機（關係到了才能開）
@@ -658,8 +660,8 @@
   }
 
   // ---------- 動態：TA 在朋友圈和 ANGEL.NET 發的貼文 ----------
-  // 朋友圈照朋友圈自己的封鎖規則（看不到就照實說原因、帶到黑名單）；ANGEL.NET 照它自己的動態（封鎖的看不到，每則標 genLabel）。
-  // 朋友圈貼文的來源：posts.gen（'ai' 模型寫的、'mock' 沒接上 AI 時的範本；舊的沒有記，當 AI 生成）。範本照實標，不當成 TA 寫的。
+  // 朋友圈照朋友圈自己的封鎖規則（看不到就照實說原因、帶到黑名單）；ANGEL.NET 照它自己的動態（封鎖的看不到，每則標 genLabel），只列公開的。
+  // 朋友圈貼文的來源：posts.gen。沒接上 AI 時的範本（'mock'，或舊的、跟範本句一字不差的）不是 TA 寫的：後端不給，這裡只說有幾則（r.hidden）。
   var FTABS = [['moments', '朋友圈'], ['angel', 'ANGEL.NET']];
   function openFeed(tab) {
     FD = { tab: tab === 'angel' ? 'angel' : 'moments', d: {}, busy: {}, err: {}, bad: FD ? FD.bad : {} };
@@ -703,16 +705,25 @@
     var up = /^\/uploads\//.test(u);
     return '<span class="pic">' + (up && !IMG[u] ? '<i class="ld" data-up="' + esc(u) + '" data-id="' + esc(id) + '" data-alt=""></i>' : '<img alt="" src="' + esc(up ? IMG[u] : u) + '" loading="lazy" decoding="async" data-id="' + esc(id) + '">') + '</span>';
   }
-  function postCard(p, ang) {
-    var mock = !ang && p.gen === 'mock', ck = mock ? 'tpl' : ang && p.gen === 'sys' ? 'sys' : 'ai', likes = Number(p.likes) || 0, cmts = Number(p.comments) || 0;
-    var lab = p.genLabel || (mock ? '沒接上 AI 時的範本' : ck === 'sys' ? '依資料整理' : 'AI 生成');
+  // 標籤只有兩種：ANGEL.NET 依資料整理的（gen 'sys'）標「依資料整理」，其他都是模型寫的「AI 生成」（範本後端不給）。
+  // ANGEL.NET 的每一則有「看這則」：在 ANGEL.NET 打開這則貼文（留言、按讚在那裡）
+  function postCard(p, ang, acc) {
+    var ck = ang && p.gen === 'sys' ? 'sys' : 'ai', likes = Number(p.likes) || 0, cmts = Number(p.comments) || 0;
     var th = (Array.isArray(p.images) ? p.images : []).slice(0, 3).map(function (u, i) { return thumb(String(u), p.id + ':' + i); }).join('');
-    return '<li class="tp-post' + (mock ? ' tpl' : '') + '"><header><time>' + esc(when(p.at)) + '</time><i class="tp-chip ' + ck + '">' + esc(lab) + '</i></header>' +
-      (mock ? '<p class="tp-tplnote">' + svg('info') + '<span>沒接上 AI 時留下的範本，不是 ' + esc(name()) + ' 寫的。</span></p>' : '') +
+    return '<li class="tp-post"><header><time>' + esc(when(p.at)) + '</time>' + chip(ck) + '</header>' +
       '<p class="tx">' + nl(p.text) + '</p>' + (p.basis ? '<p class="bs">' + esc(p.basis) + '</p>' : '') +
       (p.quote ? '<div class="qt">' + (p.quote.gone ? '<span class="gone">引用的貼文已經看不到了</span>' : (p.quote.name ? '<b>' + esc(p.quote.name) + '</b>' : '') + esc(p.quote.text)) + '</div>' : '') +
       (th ? '<div class="th">' + th + '</div>' : '') +
-      '<footer><span>' + svg('heart') + likes + '<span class="sr"> 個讚</span></span><span>' + svg('cmt') + cmts + '<span class="sr"> 則留言</span></span></footer></li>';
+      '<footer><span>' + svg('heart') + likes + '<span class="sr"> 個讚</span></span><span>' + svg('cmt') + cmts + '<span class="sr"> 則留言</span></span>' +
+      (ang && acc ? '<button type="button" class="tp-fpost" data-a="fpost" data-id="' + esc(acc) + '" data-p="' + esc(p.id) + '">看這則<span class="sr">（在 ANGEL.NET 打開）</span></button>' : '') + '</footer></li>';
+  }
+  // 沒接上 AI 時的範本：不列出，只說有幾則、為什麼（沒有設定 AI 時給「去設定 AI」）
+  function tplNote(n, none) {
+    n = Number(n) || 0;
+    if (!n) return '';
+    var t = none ? name() + ' 在朋友圈還沒有 AI 寫的動態。之前的 ' + n + ' 則是沒接上 AI 時自動留下的範本句，不是 TA 寫的，所以不列出。'
+      : '另外有 ' + n + ' 則是沒接上 AI 時自動留下的範本句，不是 TA 寫的，所以不列在這裡。';
+    return '<div class="tp-tplnote" role="note">' + svg('info') + '<p>' + esc(t) + (AIOK === false ? '</p><button type="button" class="tp-pbtn" data-a="setai">去設定 AI</button>' : '</p>') + '</div>';
   }
   function feedMore(src, r) {
     if (!r.next) return '';
@@ -733,8 +744,8 @@
   function momentsBody(r) {
     var go = '<div class="tp-fact"><button type="button" class="tp-pbtn pri wide" data-a="fmoments">在朋友圈打開</button></div>';
     if (r.off) return feedOff(r.off);
-    if (!r.posts.length) return empty(name() + ' 還沒在朋友圈發過動態。') + go;
-    return '<p class="tp-fnote">' + esc(name()) + ' 自己發的朋友圈。看留言、按讚要到朋友圈。</p><ul class="tp-feed">' + r.posts.map(function (p) { return postCard(p, false); }).join('') + '</ul>' + feedMore('moments', r) + go;
+    if (!r.posts.length && !r.next) return (r.hidden ? tplNote(r.hidden, true) : empty(name() + ' 還沒在朋友圈發過動態。')) + go;
+    return '<p class="tp-fnote">' + esc(name()) + ' 自己發的朋友圈。看留言、按讚要到朋友圈。</p>' + tplNote(r.hidden, false) + '<ul class="tp-feed">' + r.posts.map(function (p) { return postCard(p, false); }).join('') + '</ul>' + feedMore('moments', r) + go;
   }
   function angelBody(r) {
     if (r.none === 'memorial') return empty('紀念的角色不會有 ANGEL.NET 帳號。');
@@ -744,13 +755,20 @@
     if (r.block === 'block') return h + '<div class="tp-noai tp-off" role="status"><b>你在 ANGEL.NET 封鎖了 TA</b><p class="why">封鎖的帳號看不到貼文。到 TA 的個人頁可以解除封鎖。</p><div class="acts"><button type="button" class="tp-pbtn pri" data-a="fangel" data-id="' + esc(acc.id) + '">到 TA 的個人頁</button></div></div>';
     if (r.block === 'mute') h += '<p class="tp-fnote">你把 TA 靜音了：ANGEL.NET 的首頁不會出現 TA 的貼文，這裡照樣列出。</p>';
     if (!acc.active) h += '<p class="tp-fnote">TA 的帳號現在停用中，這裡是以前發的貼文。</p>';
-    if (!r.posts.length) return h + empty(name() + ' 還沒在 ANGEL.NET 發過貼文。') + open;
-    return h + '<ul class="tp-feed">' + r.posts.map(function (p) { return postCard(p, true); }).join('') + '</ul>' + feedMore('angel', r) + open;
+    if (!r.posts.length && !r.next) return h + empty(name() + ' 還沒在 ANGEL.NET 發過公開的貼文。') + open;
+    // 只列公開的貼文：翻到的這一頁剛好都不是公開的（很少見）時，照實說，還是可以往前翻
+    return h + (r.posts.length ? '<ul class="tp-feed">' + r.posts.map(function (p) { return postCard(p, true, acc.id); }).join('') + '</ul>' : empty('這一段沒有公開的貼文。')) + feedMore('angel', r) + open;
   }
   function goPage(p, where) { stopSong(); try { W.go(p); } catch (er) { toast(where); } }
-  // 「在 ANGEL.NET 打開」：把 TA 的帳號交給 ANGEL.NET（sessionStorage「an:open」，用過就清掉），它打開時直接開 TA 的個人頁
-  function openAngel(id) {
-    if (id) { try { sessionStorage.setItem('an:open', JSON.stringify({ account: id })); } catch (e) { /* 存不了就只打開首頁 */ } }
+  // 「在 ANGEL.NET 打開」「看這則」：用 N3 的深連結（sessionStorage「an:open」，用過就清掉）。ANGEL.NET 打開時直接開那則貼文（post），
+  // 沒有 post 就開 TA 的個人頁（account）。t：超過 10 分鐘不開；owner：換了登入帳號不開（os/angel/an-main.js 的 linkFrom）
+  function openAngel(id, post) {
+    if (id) {
+      var o = { account: id, t: Date.now() };
+      if (post) o.post = post;
+      try { if (W && typeof W.draftOwner === 'function') o.owner = W.draftOwner(); } catch (e) { /* 沒有 owner 就不帶 */ }
+      try { sessionStorage.setItem('an:open', JSON.stringify(o)); } catch (e) { /* 存不了就只打開首頁 */ }
+    }
     goPage('Angel.html', '從主畫面打開 ANGEL.NET');
   }
 
@@ -959,6 +977,7 @@
     else if (a === 'freload') { if (FD) { feedLoad(FD.tab, false); paint(); } }
     else if (a === 'fmoments') goPage('Moments.dc.html', '從主畫面打開朋友圈');
     else if (a === 'fangel') openAngel(b.getAttribute('data-id') || '');
+    else if (a === 'fpost') openAngel(b.getAttribute('data-id') || '', b.getAttribute('data-p') || '');
     else if (a === 'fblock') goPage('Blocklist.html', '到「設定 → 隱私與安全 → 黑名單」');
   });
   document.addEventListener('submit', function (e) {

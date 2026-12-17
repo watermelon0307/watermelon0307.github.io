@@ -364,7 +364,6 @@
 .tp-cfoot p + p { margin-top: 6px; }
 .tp-cfoot p { font-size: 11.5px; line-height: 1.6; color: #8A90A2; }
 /* 動態：朋友圈／ANGEL.NET 兩個分頁、精簡的貼文卡（文字、最多三張縮圖、時間、讚和留言數、來源標示） */
-.tp-chip.tpl { color: #7A5200; background: #FFEDC2; }
 .tp-fnote { margin: 12px 16px 0; font-size: 12px; line-height: 1.6; color: #6A7186; }
 .tp-fhead { margin: 12px 16px 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
 .tp-fhead b { font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
@@ -378,10 +377,12 @@
 .tp-post .qt { margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.55; color: #4A4F60; background: #F1F2F6; overflow-wrap: anywhere; }
 .tp-post .qt b { display: block; font-size: 12px; color: #1F2433; }
 .tp-post .qt .gone { color: #8A90A2; }
-.tp-post.tpl { background: #FBFBFD; box-shadow: inset 0 0 0 1px rgba(30, 40, 70, .08); }
-.tp-post.tpl .tx { color: #8A90A2; }
-.tp-tplnote { margin-top: 8px; padding: 6px 10px; border-radius: 10px; display: flex; gap: 6px; align-items: flex-start; font-size: 12px; line-height: 1.55; color: #7A5200; background: #FFF6E0; }
-#tproot .tp-tplnote svg { width: 14px; height: 14px; margin-top: 2px; }
+/* 沒接上 AI 時的範本：不列出，只說有幾則（沒設定 AI 時多一顆「去設定 AI」） */
+.tp-tplnote { margin: 10px 12px 0; padding: 10px 12px; border-radius: 12px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.6; color: #6A4A00; background: #FFF4DA; }
+.tp-tplnote p { flex: 1 1 calc(100% - 30px); min-width: 0; }
+#tproot .tp-tplnote svg { width: 15px; height: 15px; margin-top: 3px; flex: none; }
+.tp-tplnote .tp-pbtn { margin: 2px 0 0 23px; }
+.tp-app .tp-tplnote .tp-pbtn { color: #6A4A00; background: rgba(255, 255, 255, .9); box-shadow: inset 0 0 0 1px rgba(122, 82, 0, .14); }
 .tp-post .th { margin-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .tp-post .pic { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: #E6E8EF; }
 .tp-post .pic img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
@@ -391,6 +392,10 @@
 .tp-post footer { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: #6A7186; font-variant-numeric: tabular-nums; }
 .tp-post footer > span { display: inline-flex; align-items: center; gap: 4px; }
 #tproot .tp-post footer svg { width: 15px; height: 15px; }
+/* 「看這則」：在 ANGEL.NET 打開這一則（字小，但點的範圍 44px 高） */
+.tp-post footer { align-items: center; }
+.tp-fpost { margin: -10px -6px -4px auto; min-width: 64px; min-height: 44px; padding: 0 10px; border-radius: 12px; font-size: 12.5px; font-weight: 700; color: #3B62C4; }
+.tp-fpost:active { background: #EEF1F8; }
 .tp-app .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tp-fact { padding: 4px 12px 18px; }
 .tp-fact .tp-pbtn { margin-top: 8px; }

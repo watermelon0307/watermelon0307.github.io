@@ -286,11 +286,13 @@
   // 1. 第一次打開：網址 Angel.html?u=帳號 id（u=me＝我的空間）、?c=社群 id、?r=直播間 id（保留給直播）。讀完就從網址拿掉，重新整理不會又開一次。
   // 2. ANGEL.NET 已經開著（外殼留著，網址不會換）：先寫 sessionStorage「an:open」＝{ account | community | room: id }，再打開 ANGEL.NET；
   //    回到前景（wos:shown）或蓋在上面的畫面關掉（wos:uncovered）時讀一次就清掉。TA 的手機「動態」→「在 ANGEL.NET 打開」就是這樣用的。
+  //    某一則貼文：?p=貼文 id／{ post: id }（2026-12-17，TA 的手機「動態」→「看這則」）。可以同時帶 account：
+  //    貼文優先；還不認得 post 的舊版 ANGEL.NET 會改開 account（TA 的個人頁），不會什麼都沒開。
   //    可以多帶 t（寫入時間，超過 10 分鐘不開）和 owner（WOS.draftOwner()，換了登入帳號就不開）；sessionStorage 本來就是每個身分各一份。
   // 代號先驗證（AN.cleanId）；格式不對、或後端說找不到，都開一個照實說的頁面，不會改開別的。
   // linkFrom(網址的 search, an:open 的原文, 現在的 owner, 現在時間) → null｜{ kind, id }｜{ kind, bad: true }（device-test angel-nav 直接測這一段）
   // <an-link>
-  var LINK_Q = [['u', 'account'], ['c', 'community'], ['r', 'room']];
+  var LINK_Q = [['p', 'post'], ['u', 'account'], ['c', 'community'], ['r', 'room']];
   function linkFrom(search, raw, owner, now) {
     var clean = function (v) {
       if (typeof v !== 'string') return '';
@@ -336,7 +338,8 @@
     if (!l) return;
     // 先收起疊著的抽屜、側欄：返回一次就回到分頁，不會退到之前看到一半的東西（發文草稿另外存著，不會丟）
     AN.closeSheet(true, true); AN.closeAside();
-    if (l.kind === 'account') { if (l.bad) AN.panel({ title: '個人頁', aside: true, key: 'acc:bad', body: AN.gone('bad') }); else AN.openProfile(l.id); }
+    if (l.kind === 'post') { if (l.bad) AN.panel({ title: '貼文', aside: true, key: 'post:bad', body: AN.gone('bad') }); else AN.openPost(l.id); }   // 看不到、刪掉的：貼文頁自己說「找不到」
+    else if (l.kind === 'account') { if (l.bad) AN.panel({ title: '個人頁', aside: true, key: 'acc:bad', body: AN.gone('bad') }); else AN.openProfile(l.id); }
     else if (l.kind === 'community') { if (l.bad) AN.panel({ title: '社群', aside: true, key: 'comm:bad', body: AN.gone('bad') }); else AN.openComm(l.id); }
     else if (l.kind === 'room') {
       // 直播上線時由直播那一包提供 AN.openRoom；在那之前照實說還沒開放（不放假的直播間、不放按鈕）

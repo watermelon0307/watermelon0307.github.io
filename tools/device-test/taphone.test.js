@@ -430,8 +430,9 @@ module.exports = async function (t) {
 
   t.section('動態：朋友圈貼文的來源標示（posts.gen）；看不到 TA 的原因跟 index.app.js 的 ywRelFeedOff 一致');
   {
-    t.eq([TP.postGen(null), TP.postGen('ai'), TP.postGen('mock'), TP.postGen('???')], ['ai', 'ai', 'mock', 'ai'], '舊的（NULL）當 AI 生成；mock 是範本');
-    t.eq([TP.postGenLabel(null), TP.postGenLabel('ai'), TP.postGenLabel('mock')], ['AI 生成', 'AI 生成', '沒接上 AI 時的範本'], '標籤文字');
+    t.eq([TP.postGen(null, '新買的鋼筆很好寫'), TP.postGen('ai'), TP.postGen('mock'), TP.postGen('???')], ['ai', 'ai', 'tpl', 'tpl'], '舊的（NULL）不是範本句＝模型寫的；mock、認不得的來源＝範本');
+    t.eq([TP.postGen(null, '下雨了，記得帶傘。'), TP.postGen(null, ' 今天的天空很好看。 '), TP.postGen('ai', '下雨了，記得帶傘。')], ['tpl', 'tpl', 'ai'], '舊的（NULL）跟範本句一字不差＝範本；記了 ai 的照記的');
+    t.eq([TP.postGenLabel(null, 'x'), TP.postGenLabel('ai'), TP.postGenLabel('mock'), TP.postGenLabel(null, '下雨了，記得帶傘。')], ['AI 生成', 'AI 生成', '', ''], '標籤只有「AI 生成」；範本沒有標籤（不列出）');
     const NOW = at('2026-12-17', 12), E = { now: () => new Date(NOW) };
     const cases = [
       [{}, null], [{ blocked: { at: 1 } }, 'blocked'], [{ blocked: { at: 1, hideFeed: false } }, null], [{ blocked: { hideFeed: true } }, 'blocked'],
@@ -460,7 +461,7 @@ module.exports = async function (t) {
     t.eq(ids(F.rtA(E, 10, undefined, 'ch1')), ['p6', 'p2', 'p1', 'p3'], '只有 TA 的（別的角色、你的貼文都不算），新的在前；同一個時間照 id 排');
     const pg = F.rtA(E, 2, undefined, 'ch1'), last = pg[pg.length - 1];
     t.eq(ids(pg).concat(ids(F.rtA(E, 2, last.createdAt, 'ch1', last.id))), ['p6', 'p2', 'p1', 'p3'], '往前翻頁（時間＋id 的游標）不漏不重複');
-    t.eq(F.rtA(E, 10, undefined, 'ch1').map((p) => TP.postGenLabel(p.gen)), ['AI 生成', '沒接上 AI 時的範本', 'AI 生成', 'AI 生成'], '來源：範本照實標，舊的（NULL）當 AI 生成');
+    t.eq(F.rtA(E, 10, undefined, 'ch1').map((p) => TP.postGen(p.gen, '貼文 ' + p.id)), ['ai', 'tpl', 'ai', 'ai'], '來源：mock 是範本，舊的（NULL、不是範本句）是模型寫的（手機上只列 ai 的，見下一段 ywTpFeed）');
     chr('ch1', { blocked: { at: 1 } });
     t.eq([F.rtA(E, 10, undefined, 'ch1').length, F.ywRelFeedOff(E, { data: { blocked: { at: 1 } } })], [0, true], '你把 TA 拉黑了（同時隱藏動態）：一則都沒有，路由先照 ywRelFeedOff 說原因');
     chr('ch1', { blocked: { at: 1, hideFeed: false } });
@@ -501,6 +502,173 @@ module.exports = async function (t) {
     t.eq(AN.feed(D, { author: 'ch2' }).posts.map((p) => p.id), ['a3'], '別的帳號不受影響');
   }
 
+  // ---------------------------------------------------------------
+  // T1（2026-12-17）：路由 GET /phone/feed 就是 index.app.js 的 ywTpFeed。這裡用真的資料庫跑它本人（隱私鎖 ac／ZNA、朋友圈的
+  // ywFeedCursor＋ywVisiblePosts、ANGEL.NET 的 yw-angel.js feed 都是原本的程式）；只有讀角色（zA）、養成門檻（ba）、ywAnD 換成測試的。
+  require(path.join(t.root, 'yw-nl.js'));   // 各語言的示範朋友圈（ywNL.LANGS[*].post）也是範本句
+  t.section('動態的範本句：跟 index.app.js 離線示範模型的 "post"、yw-nl.js 各語言的示範朋友圈一字不差（從原始碼讀，不另外抄）');
+  {
+    const lists = [];
+    const re = /case "post":\s*return (?:this|e)\.pick\((\[[^\]]*\])\);/g;
+    for (let m; (m = re.exec(src));) lists.push(JSON.parse(m[1]));
+    t.ok(lists.length >= 2, '讀到離線示範模型（wdA、ywKinGen）的 "post" 範本句', lists.length);
+    const all = [].concat(...lists);
+    t.ok(all.length >= 8 && all.every((x) => TP.isTplPost(x)), '每一句都認得出是範本', all.filter((x) => !TP.isTplPost(x)));
+    const NL = globalThis.ywNL, codes = Object.keys(NL.LANGS).filter((k) => NL.LANGS[k] && NL.LANGS[k].post);
+    t.ok(codes.length >= 5 && codes.every((k) => TP.isTplPost(NL.demo({ rand: () => 0 }, { kind: 'post', nl: k }))), '各語言示範模型寫的朋友圈（原文＋括號中文）也認得', codes);
+    t.ok(!TP.isTplPost('今天的天空很好看。順便去買了咖啡') && !TP.isTplPost(''), '只多一點字、空字串都不算範本');
+  }
+
+  const tf = ['ywTpFeed', 'ywRelFeedOff', 'ywHidAuth', 'ywFeedCursor', 'ywFeedAuthorVisible', 'ywLikedBy', 'ywVisiblePosts', 'st', 'ac', 'ZNA', 'pi', 'Ib'];
+  const fxLine = /^const Fx = .*$/m.exec(src);
+  t.ok(!!fxLine, '找到隱私鎖的設定鍵 Fx');
+  const AN = require(path.join(t.root, 'yw-angel.js'));
+  // 一個角色、一個資料庫：q＝查詢參數；db.all/get 記下讀了哪幾張表（上鎖時一張貼文表都不能讀）
+  function feedEnv(chars) {
+    const db = mkDb(), NOW = at('2026-12-17', 12), reads = [];
+    const wrap = (k) => { const f = db[k]; db[k] = (s, ...a) => { reads.push(s); return f(s, ...a); }; };
+    let n = 0;
+    const D = {
+      db, now: () => NOW, id: (p) => p + (++n).toString(36).padStart(4, '0'),
+      cast: () => chars.map((c) => ({ id: c.id, name: c.name, mine: true, kind: 'char', tag: '你的角色', job: '攝影師', persona: '嘴硬心軟' })),
+      me: () => ({ name: '小雨' }), rels: () => [], bond: () => 0.5, worldFriends: () => []
+    };
+    AN.sync(D);
+    wrap('all'); wrap('get');
+    chars.forEach((c) => db.run('INSERT OR REPLACE INTO characters (id, data) VALUES (?, ?)', c.id, JSON.stringify(c.data || {})));
+    const cx = {
+      console, YWTaPhone: TP, YWAngel: AN, gateOpen: true,
+      zA: (d, id) => { const r = d.get('SELECT * FROM characters WHERE id = ?', id); if (!r) return null; const data = JSON.parse(r.data); return { id: r.id, kind: data.kind || 'custom', name: data.name || r.id, data }; },
+      ba: () => cx.gateOpen, mQ: (f) => '還沒解鎖：' + f, wi: () => 'romance', ywAnD: () => D,
+      F1: (e, A) => ({ id: String(A.id), content: String(A.content), createdAt: Number(A.created_at), likes: ywLikedBy(A), comments: [], images: st(A.images, []), gen: A.gen ?? null })
+    };
+    const ywLikedBy = (p) => { try { const x = JSON.parse(p.likes || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+    const st = (v, d) => { if (!v) return d; try { return JSON.parse(v); } catch (e) { return d; } };
+    vm.createContext(cx);
+    vm.runInContext(fxLine[0] + '\n' + tf.map(fn).join('\n') + '\nthis.ywTpFeed = ywTpFeed;', cx);
+    const A = { db, now: () => new Date(NOW), data: { tuning: { privacy: { cooldownSec: 60 } } } };
+    const call = (id, q) => { reads.length = 0; const r = cx.ywTpFeed(A, id, (k) => (q || {})[k]); return { body: JSON.parse(JSON.stringify(r[0])), status: r[1], reads: reads.slice() }; };
+    return { db, D, NOW, cx, call, reads };
+  }
+
+  t.section('動態（ywTpFeed）・手機上鎖：只回 locked，連貼文表都不讀；TA 答應了（期限內）才讀；過期又鎖上');
+  {
+    const E = feedEnv([{ id: 'ch1', name: '江嶼', data: { privacyLock: { phone: true } } }]);
+    E.db.run("INSERT INTO posts (id, author_type, author_id, content, created_at, gen) VALUES ('p1', 'character', 'ch1', '今天的雲很低', ?, 'ai')", E.NOW - 3600e3);
+    E.db.run("INSERT INTO an_posts (id, author, kind, text, gen, basis, vis, created_at) VALUES ('a1', 'ch1', 'post', '在 ANGEL.NET 說的', 'ai', '{}', 'public', ?)", E.NOW - 3600e3);
+    for (const q of [{ src: 'moments' }, { src: 'angel' }, { src: 'angel', before: String(E.NOW), beforeId: 'a1' }]) {
+      const r = E.call('ch1', q);
+      t.ok(r.status === 200 && r.body.locked === true && r.body.privacy && r.body.privacy.locked === true && !('posts' in r.body), '上鎖（' + q.src + (q.before ? '，帶游標' : '') + '）：只回 locked，沒有 posts', r.body);
+      t.ok(!r.reads.some((s) => /\b(posts|an_posts|an_accounts)\b/.test(s)), '上鎖：沒有讀任何貼文、帳號', r.reads);
+    }
+    E.db.setSetting('privacy:ch1:phone', { until: E.NOW + 3600e3 });
+    const ok1 = E.call('ch1', { src: 'moments' }), ok2 = E.call('ch1', { src: 'angel' });
+    t.eq([ok1.body.posts.map((p) => p.id), ok2.body.posts.map((p) => p.id)], [['p1'], ['a1']], 'TA 答應讓你看（期限內）：兩個分頁都讀得到');
+    E.db.setSetting('privacy:ch1:phone', { until: E.NOW - 1 });
+    t.eq(E.call('ch1', { src: 'angel' }).body.locked, true, '答應的期限過了：又鎖上');
+    E.db.run("UPDATE characters SET data = ? WHERE id = 'ch1'", JSON.stringify({ privacyLock: { phone: false, diary: true } }));
+    t.ok(Array.isArray(E.call('ch1', { src: 'moments' }).body.posts), '只鎖日記：動態照常（各管各的）');
+    t.eq(E.call('nobody', {}).status, 404, '找不到角色：404');
+  }
+
+  t.section('動態（ywTpFeed）・養成門檻、看不到 TA：先過鎖再過門檻，都不給貼文');
+  {
+    const E = feedEnv([{ id: 'ch1', name: '江嶼', data: { growth: { enabled: true }, privacyLock: { phone: true } } }]);
+    E.cx.gateOpen = false;
+    t.eq(E.call('ch1', { src: 'moments' }).body.locked, true, '上鎖又沒到門檻：先說上鎖');
+    E.db.run("UPDATE characters SET data = ? WHERE id = 'ch1'", JSON.stringify({ growth: { enabled: true } }));
+    const g = E.call('ch1', { src: 'angel' });
+    t.ok(g.body.gate && g.body.gate.feature === 'feed' && !('posts' in g.body) && !g.reads.some((s) => /\ban_posts\b/.test(s)), '沒到「動態」門檻：回 gate，不讀貼文', g.body);
+    E.db.run("UPDATE characters SET data = ? WHERE id = 'ch1'", JSON.stringify({ growth: { enabled: false } }));
+    t.ok(!E.call('ch1', { src: 'angel' }).body.gate, '養成模式關掉：不用等門檻');
+    E.cx.gateOpen = true;
+    E.db.run("UPDATE characters SET data = ? WHERE id = 'ch1'", JSON.stringify({ rel: { hidden: true } }));
+    const off = E.call('ch1', { src: 'moments' }).body;
+    t.eq([off.off && off.off.why, off.posts.length], ['hidden', 0], '朋友圈隱藏了 TA：回原因，不給貼文');
+  }
+
+  t.section('動態（ywTpFeed）・朋友圈：範本不列出、只說有幾則；在 LIMIT 之前篩，翻頁每一頁都滿、不漏不重複');
+  {
+    const E = feedEnv([{ id: 'ch1', name: '江嶼' }, { id: 'ch2', name: '沈霖', data: { sandbox: true } }]);
+    const P = (id, author, mins, gen, text) => E.db.run('INSERT INTO posts (id, author_type, author_id, content, created_at, gen) VALUES (?, ?, ?, ?, ?, ?)', id, 'character', author, text, E.NOW - mins * 60e3, gen);
+    const en = globalThis.ywNL.LANGS.en.post;
+    P('ai1', 'ch1', 10, 'ai', '暗房的燈今天壞了一顆。');
+    P('mk1', 'ch1', 20, 'mock', '今天的天空很好看。');
+    P('old1', 'ch1', 30, null, '下雨了，記得帶傘。');                           // 加欄位以前的範本
+    P('old2', 'ch1', 40, null, en[0] + '\n（' + en[1] + '）');                  // 加欄位以前、說英文的角色的範本
+    P('old3', 'ch1', 50, null, '新買的鋼筆很好寫。');                            // 加欄位以前、模型寫的
+    P('sb1', 'ch2', 10, null, '教學劇本的一句');
+    P('sb2', 'ch2', 20, 'mock', '教學劇本的另一句');
+    const r = E.call('ch1', { src: 'moments' }).body;
+    t.eq(r.posts.map((p) => p.id), ['ai1', 'old3'], '只列模型寫的（新的 ai、舊的不是範本句）');
+    t.eq(r.hidden, 3, '範本另外數：mock、舊的中文範本句、舊的外文範本句，共 3 則');
+    t.ok(r.posts.every((p) => p.gen === 'ai' && p.genLabel === 'AI 生成'), '每一則都標「AI 生成」');
+    t.ok(!/天空很好看|記得帶傘|Rainy day/.test(JSON.stringify(r)), '回應裡沒有任何範本句');
+    const sb = E.call('ch2', { src: 'moments' }).body;
+    t.eq([sb.posts.length, sb.hidden], [0, 2], '新手教學的角色：寫的都是教學劇本，一則都不列，說有 2 則');
+    // 翻頁：25 則 AI 寫的，中間夾 30 則範本
+    for (let i = 0; i < 55; i++) P('pg' + String(i).padStart(2, '0'), 'ch1', 100 + i, i % 11 < 5 ? 'ai' : 'mock', i % 11 < 5 ? 'AI 寫的第 ' + i + ' 則' : '今天被誇了，開心一下。');
+    const want = E.db.all("SELECT id FROM posts WHERE author_id = 'ch1' AND (gen = 'ai' OR (gen IS NULL AND id = 'old3')) ORDER BY created_at DESC, id DESC").map((x) => x.id);
+    const got = [];
+    let q = { src: 'moments' }, pages = 0, sizes = [], hid = [];
+    for (; pages < 10; pages++) {
+      const b = E.call('ch1', q).body;
+      sizes.push(b.posts.length); hid.push(b.hidden); got.push(...b.posts.map((p) => p.id));
+      if (!b.next) break;
+      q = { src: 'moments', before: String(b.next.before), beforeId: b.next.beforeId };
+    }
+    t.eq(got, want, '翻完：每一則 AI 寫的都在、順序對、沒有重複，範本一則都沒有');
+    t.eq(sizes, [20, want.length - 20], '每一頁都是滿的（範本在 LIMIT 之前就篩掉了），最後一頁是剩下的');
+    t.eq(hid, [33, null], '範本的數量只在第一頁給');
+  }
+
+  t.section('動態（ywTpFeed）・ANGEL.NET：只列公開（vis=public）、來源認得的；熟人、私人的不列（ANGEL.NET 自己的動態照樣看得到熟人的）');
+  {
+    const E = feedEnv([{ id: 'ch1', name: '江嶼' }]);
+    const ap = (id, vis, gen, mins, kind) => E.db.run("INSERT INTO an_posts (id, author, kind, text, gen, basis, vis, expires_at, created_at) VALUES (?, 'ch1', ?, ?, ?, '{}', ?, ?, ?)",
+      id, kind || 'post', '貼文 ' + id, gen, vis, kind === 'story' ? E.NOW + 3600e3 : null, E.NOW - mins * 60e3);
+    ap('pub', 'public', 'ai', 10); ap('fr', 'friends', 'ai', 20); ap('pri', 'private', 'ai', 30); ap('sys', 'public', 'sys', 40); ap('odd', 'public', 'tpl', 50); ap('sto', 'public', 'sys', 5, 'story');
+    t.ok(AN.feed(E.D, { author: 'ch1' }).posts.some((p) => p.id === 'fr'), '（對照）你和 TA 互相追蹤：ANGEL.NET 自己的個人頁看得到熟人貼文');
+    const r = E.call('ch1', { src: 'angel' }).body;
+    t.eq(r.posts.map((p) => [p.id, p.genLabel]), [['pub', 'AI 生成'], ['sys', '依資料整理']], 'TA 的手機只列公開的；標籤只有「AI 生成」「依資料整理」（認不得來源的、限時動態不列）');
+    t.ok(r.account && r.account.id === 'ch1' && /^@/.test(r.account.handle), '帶 TA 的帳號（「看這則」「在 ANGEL.NET 打開」用）');
+    // 一頁裡全是非公開的：照樣回 next，可以往前翻（不會卡住、不會漏）
+    for (let i = 0; i < 25; i++) ap('fx' + String(i).padStart(2, '0'), 'friends', 'ai', 1 + i / 100);
+    const p1 = E.call('ch1', { src: 'angel' }).body;
+    t.ok(p1.posts.length === 0 && p1.next && p1.next.beforeId, '這一頁 20 則都是熟人貼文：一則都不列，但有 next', p1);
+    const p2 = E.call('ch1', { src: 'angel', before: String(p1.next.before), beforeId: p1.next.beforeId }).body;
+    t.eq(p2.posts.map((p) => p.id), ['pub', 'sys'], '往前翻：公開的照樣翻得到');
+    const bad = E.call('ch1', { src: 'angel', before: 'x1', beforeId: 'a b' });
+    t.ok(bad.status === 400 && /位置資料不對/.test(bad.body.error), '游標不合格：照 ANGEL.NET 的規則回 400，不默默從第一頁重來', bad);
+    E.db.run("INSERT INTO an_blocks (target, kind, created_at) VALUES ('ch1', 'block', 1)");
+    const blk = E.call('ch1', { src: 'angel' }).body;
+    t.eq([blk.block, blk.posts.length], ['block', 0], '封鎖了 TA：一則都沒有，回 block 讓畫面說原因');
+  }
+
+  t.section('「看這則」：TA 的手機寫的 an:open（N3 深連結，帶 t、owner、post），ANGEL.NET 的 linkFrom 打開那一則；舊格式照收');
+  {
+    const ui = fs.readFileSync(path.join(t.root, 'os/ta-phone.js'), 'utf8'), main = fs.readFileSync(path.join(t.root, 'os/angel/an-main.js'), 'utf8');
+    const oa = /  function openAngel\(id, post\) \{[\s\S]*?\n  \}\n/.exec(ui), lf = /  \/\/ <an-link>\n([\s\S]*?)  \/\/ <\/an-link>\n/.exec(main);
+    t.ok(oa && lf, '找到 openAngel（os/ta-phone.js）和 linkFrom（os/angel/an-main.js）');
+    const store = {}, went = [];
+    const cx = { URLSearchParams, Date, JSON, sessionStorage: { setItem: (k, v) => { store[k] = v; } }, W: { draftOwner: () => 'acct_1' }, goPage: (p) => went.push(p) };
+    vm.runInNewContext(oa[0] + lf[1] + 'this.openAngel = openAngel; this.linkFrom = linkFrom;', cx);
+    cx.openAngel('ch1', 'ap_9');
+    const o = JSON.parse(store['an:open']);
+    t.ok(o.account === 'ch1' && o.post === 'ap_9' && o.owner === 'acct_1' && typeof o.t === 'number', 'an:open 帶 post、account、owner、t', o);
+    t.eq(went, ['Angel.html'], '然後打開 ANGEL.NET');
+    const L = (s, raw, owner, now) => JSON.parse(JSON.stringify(cx.linkFrom(s, raw, owner, now)));
+    t.eq(L('', store['an:open'], 'acct_1', o.t + 1000), { kind: 'post', id: 'ap_9' }, 'ANGEL.NET 讀到：開那一則貼文（貼文優先）');
+    t.eq(cx.linkFrom('', store['an:open'], 'acct_2', o.t + 1000), null, '換了登入帳號：不開');
+    t.eq(cx.linkFrom('', store['an:open'], 'acct_1', o.t + 11 * 60e3), null, '超過 10 分鐘：不開');
+    cx.openAngel('ch1');
+    t.eq(L('', store['an:open'], 'acct_1', Date.now()), { kind: 'account', id: 'ch1' }, '「在 ANGEL.NET 打開」（沒有 post）：開 TA 的個人頁');
+    t.eq(L('?p=ap_1'), { kind: 'post', id: 'ap_1' }, '網址 ?p= 也開那一則');
+    t.eq(L('?p=a%20b').bad, true, '貼文代號不合格 → bad（開「這個連結打不開」）');
+    t.eq(L('', JSON.stringify({ account: 'c_b' })), { kind: 'account', id: 'c_b' }, '舊格式 { account } 照收');
+    t.ok(/if \(l\.kind === 'post'\) \{ if \(l\.bad\) AN\.panel\(\{ title: '貼文'[^\n]*AN\.gone\('bad'\) \}\); else AN\.openPost\(l\.id\); \}/.test(main), 'openLink：post → AN.openPost（看不到、刪掉的由貼文頁說「找不到」）');
+  }
+
   t.section('App 清單、養成門檻、遷移：行事曆跟日程同一個門檻，動態照「動態」門檻（熟人）；/phone/open 收得下；posts.gen 用追加遷移');
   {
     t.ok(src.includes('{ id: "calendar", label: "行事曆", feature: "schedule", built: true }'), '行事曆：門檻跟日程一樣（schedule）');
@@ -508,8 +676,8 @@ module.exports = async function (t) {
     t.ok(/WE = \{ feed: 1,/.test(src), '動態在「熟人」解鎖（WE.feed = 1），關係清單的「動態」解鎖現在是真的');
     const ok = /const OkA = (\[[^\]]*\])/.exec(src), list = ok ? JSON.parse(ok[1]) : [];
     t.ok(list.includes('calendar') && list.includes('feed'), '/phone/open 的白名單有行事曆和動態');
-    t.ok(src.includes('if (pi(ch) && !ba(A, id, "schedule")) return c.json({ gate: { feature: "schedule"') && src.includes('if (pi(ch) && !ba(A, id, "feed")) return c.json({ gate: { feature: "feed"'), '兩個路由都先過養成門檻');
-    t.ok(src.indexOf('if (pv.locked) return c.json({ locked: true, privacy: pv });\n    if (pi(ch) && !ba(A, id, "feed"))') > 0, '動態先過隱私鎖再過門檻');
+    t.ok(src.includes('if (pi(ch) && !ba(A, id, "schedule")) return c.json({ gate: { feature: "schedule"') && src.includes('if (pi(ch) && !ba(A, id, "feed")) return [{ gate: { feature: "feed"'), '兩個路由都先過養成門檻（動態的順序在上面 ywTpFeed 那一段實際跑過）');
+    t.ok(/i\.get\("\/api\/characters\/:id\/phone\/feed", \(c\) => \{\n    const \[body, status\] = ywTpFeed\(A, c\.req\.param\("id"\), \(k\) => c\.req\.query\(k\)\);/.test(src), '路由 GET /phone/feed 就是 ywTpFeed（測的就是上線跑的那一段）');
     t.ok(src.includes('QCA.push(["posts", "gen", "TEXT"]);'), 'posts.gen 用既有的追加遷移（舊資料是 NULL）');
     t.ok(/INSERT INTO posts\(id, author_type, author_id, content, created_at, gen\) VALUES\(\?, 'character', \?, \?, \?, \?\)/.test(src), '角色發朋友圈時記下 gen');
   }
@@ -534,9 +702,9 @@ module.exports = async function (t) {
     const cols = raw.prepare('PRAGMA table_info(posts)').all().map((r) => r.name);
     t.eq(cols.filter((c) => c === 'gen').length, 1, '舊資料庫：加上 gen 一欄（跑兩次也只加一次）');
     const old = raw.prepare("SELECT gen FROM posts WHERE id = 'old1'").get();
-    t.eq([old.gen, TP.postGen(old.gen), TP.postGenLabel(old.gen)], [null, 'ai', 'AI 生成'], '舊的角色貼文：gen 是 NULL，標「AI 生成」，內容沒動');
+    t.eq([old.gen, TP.postGen(old.gen, '舊的貼文'), TP.postGenLabel(old.gen, '舊的貼文')], [null, 'ai', 'AI 生成'], '舊的角色貼文：gen 是 NULL，不是範本句就標「AI 生成」，內容沒動');
     raw.prepare("INSERT INTO posts(id, author_type, author_id, content, created_at, gen) VALUES('new1', 'character', 'ch1', '範本', 2, 'mock')").run();
-    t.eq(TP.postGenLabel(raw.prepare("SELECT gen FROM posts WHERE id = 'new1'").get().gen), '沒接上 AI 時的範本', '新程式寫的 mock 貼文標「沒接上 AI 時的範本」');
+    t.eq(TP.postGen(raw.prepare("SELECT gen FROM posts WHERE id = 'new1'").get().gen), 'tpl', '新程式寫的 mock 貼文是範本（手機上不列出）');
     // 回滾：舊程式的寫法（沒有 gen）在遷移過的資料庫照樣寫得進去，SELECT * 多一欄沒關係
     raw.prepare("INSERT INTO posts(id, author_type, author_id, content, created_at) VALUES('back1', 'character', 'ch1', '回滾後寫的', 3)").run();
     t.eq(raw.prepare('SELECT COUNT(*) n FROM posts').get().n, 3, '回滾後舊程式照樣能寫、能讀（gen 是 NULL）');
