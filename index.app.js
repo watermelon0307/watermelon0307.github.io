@@ -46984,6 +46984,56 @@ function ywAnApp(e) {
   t.get("/api/an/export", wrap((c, N, D) => (c.header("content-disposition", `attachment; filename="angel-net-${new Date().toISOString().slice(0, 10)}.json"`), c.json(N.exportAll(D.db)))));
   return t;
 }
+/* ANGEL.NET 2 房間（直播、電台、深夜故事、讀書會、聊天室共用）：/api/an/rooms…
+   引擎在 yw-angel-room.js（globalThis.YWAngelRoom，index.html 排在 yw-angel.js 後面）；資料表 an_rooms／an_room_msgs 是 yw-angel.js 的具名遷移步驟 an:mig:rooms。
+   這裡只接路由、共用 ywAnD，不生成任何內容（之後的直播、電台…自己寫，計費一律 YWAngel.BILL_K）。寫入都包在交易裡。 */
+function ywAnRoomApp(e) {
+  const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
+  const wrap = (fn) => async (c) => {
+    const R = globalThis.YWAngelRoom;
+    if (!globalThis.YWAngel || !R) return c.json({ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503);
+    try {
+      return await fn(c, R, ywAnD(A));
+    } catch (er) {
+      return console.error("[angel-room]", er), c.json({ error: "ANGEL.NET 的房間暫時出了點問題，等一下再試" }, 500);
+    }
+  };
+  const out = (c, r) => r == null ? c.json({ error: "找不到這個房間，可能已經關掉或刪除了" }, 404) : r.error ? c.json({ error: r.error }, r.status || 400) : c.json(r);
+  const pub = (id) => { try { A.bus?.publish({ type: "refresh", scope: "an-room", id }); } catch { /* 略過 */ } };
+  const q = (c, k) => c.req.query(k) || "";
+  t.get("/api/an/rooms", wrap((c, R, D) => out(c, R.list(D, { kind: q(c, "kind"), state: q(c, "state"), before: q(c, "before"), beforeId: q(c, "beforeId"), limit: Number(q(c, "limit")) || 0 }))));
+  t.post("/api/an/rooms", wrap(async (c, R, D) => {
+    const b = await body(c), r = D.db.tx(() => R.create(D, { kind: b.kind, title: b.title, host: b.host, community: b.community, topic: b.topic }));
+    return r.error || pub(r.id), out(c, r);
+  }));
+  t.get("/api/an/rooms/:id", wrap((c, R, D) => out(c, R.get(D, c.req.param("id"), { before: q(c, "before"), beforeId: q(c, "beforeId"), after: q(c, "after"), afterId: q(c, "afterId"), limit: Number(q(c, "limit")) || 0 }))));
+  t.post("/api/an/rooms/:id/join", wrap((c, R, D) => out(c, D.db.tx(() => R.join(D, c.req.param("id"), "me")))));
+  t.post("/api/an/rooms/:id/leave", wrap((c, R, D) => out(c, D.db.tx(() => R.leave(D, c.req.param("id"), "me")))));
+  // 畫面送來的發言一律是你（author 'me'、gen 'user'）；角色的發言只能由之後的生成功能在後端交給 R.say
+  t.post("/api/an/rooms/:id/msgs", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.say(D, id, { text: b.text, operationId: b.operationId }));
+    if (!r || r.error) return out(c, r);
+    return pub(id), c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
+  }));
+  t.post("/api/an/rooms/:id/mute", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.mute(D, id, String(b.target || ""), b.on !== false));
+    return r && !r.error && pub(id), out(c, r);
+  }));
+  t.post("/api/an/rooms/:id/report", wrap(async (c, R, D) => {
+    const b = await body(c);
+    return out(c, D.db.tx(() => R.report(D, c.req.param("id"), String(b.msg || ""), b.reason, b.on !== false)));
+  }));
+  t.get("/api/an/rooms/:id/reports", wrap((c, R, D) => out(c, R.reports(D, c.req.param("id")))));
+  t.post("/api/an/rooms/:id/close", wrap((c, R, D) => {
+    const id = c.req.param("id"), r = D.db.tx(() => R.close(D, id));
+    return r && !r.error && pub(id), out(c, r);
+  }));
+  t.delete("/api/an/rooms/:id", wrap((c, R, D) => {
+    const id = c.req.param("id"), r = D.db.tx(() => R.remove(D, id));
+    return r && !r.error && pub(id), out(c, r);
+  }));
+  return t;
+}
 /* ===================== ANGEL.NET 2 結束 ===================== */
 // ===== 情侶空間（Couple Space）：/api/couple… =====
 // 由 TA 發邀請、你在 os/Couple.html 接受。三件事：一起存回憶（相簿）、用抽到的貼紙布置你們的房間、換上一對情頭（空間頭像、論壇情頭分開設）。
@@ -48111,7 +48161,7 @@ function zUA(e) {
     const E = A.data.dressup, d = [...E.frames, ...E.bubbles, ...E.backgrounds].find((f) => f.id === c);
     return !!d && (!!d.starter || !!d.signin) && !mx(A).includes(c);
   };
-  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywSocApp(e)), i.route("/", ywAnApp(e)), i.route("/", ywCoupleApi(e)), i.post("/api/login", async (c) => {
+  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywSocApp(e)), i.route("/", ywAnApp(e)), i.route("/", ywAnRoomApp(e)), i.route("/", ywCoupleApi(e)), i.post("/api/login", async (c) => {
     const { password: E } = await c.req.json();
     if (!a) return c.json({ ok: true });
     const d = Buffer.from(Lo.createHash("sha256").update(`yuwen|${E ?? ""}`).digest("hex"));

@@ -422,6 +422,29 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`node tools/device-test/run.js angel`（新的 `angel-nav.test.js`：分頁結構、`linkFrom` 各種網址和 an:open、owner／過期、`AN.cleanId` 和 `linkFrom` 一致、入口、沒有他／她；CI 的 `angel` 篩選已經包含）；`PERF_ONLY=angel node tools/perf-test/perf.mjs`（新的 `verifyNav`：390×844 五個分頁不切字、44px、沒有「直播」；測試用登記兩個子頁 → 六個分頁可以滑、選最後一個自己捲進來、只放登記的子頁、拿掉後消失；頂部頭像和「帳號」第一列開我的空間、三個分頁、從這裡發文後馬上看得到；an:open＋wos:shown／wos:uncovered 開帳號和社群，別的 owner、太舊的不開；`?u=`、`?c=`、找不到、格式不對、`?r=` 還沒開放；返回先收起個人頁；820×1180 左側欄、深連結、我的空間截圖）。`moments.e2e`（含 `--angel`）、`ta-phone.e2e` 的 an:open 照過。
 - 遷移：沒有（不改資料表、不加設定鍵；只多 sessionStorage `an:open` 的選填欄位）。回滾：還原這個提交即可；別的 App 寫的 `an:open { community | room }` 舊程式會忽略，`{ account }` 照開。
 
+## 7al. ANGEL.NET 2：房間引擎資料層（直播、電台、深夜故事、讀書會、聊天室共用）與具名遷移（2026-12-17）
+
+- **這一包只有資料層和 API，沒有畫面、沒有內容生成**：使用者現在看不到任何改變（「直播」分頁照 7af 的規則，還沒有子頁登記就不出現）。之後的直播（RL2）、電台（F1）、深夜故事、讀書會（K3）只寫自己的生成和畫面，房間本身一律用這裡，不要各做一套表。
+- **具名遷移**（`yw-angel.js` 的「遷移與回滾」）：以前只比一個 `an:schema` 數字，兩包都升到 2 時後合併的那包不會建表；回滾刪掉 `an:%` 設定卻可能留下表。現在每個需要表的功能登記一個步驟 `{ name, tables, up(db, h), down? }`，記在設定 `an:mig:<name>`（`{ at, tables }`）：
+  - `migrate(db)` 依登記順序跑還沒記過的步驟；記過但表不見了就補建（紀錄不改寫）；跑過的不再跑任何 DDL。`up` 只能 `CREATE … IF NOT EXISTS` 和 `h.addColumn(db, 表, 欄, 宣告)`（先看 `PRAGMA table_info` 再 ALTER；表名、欄名不合格直接丟錯，不拼進 SQL）。
+  - 第一步 `base` 就是原本的 11 張表。舊的 SCHEMA 1 資料庫第一次跑新程式只補記 `an:mig:base`，資料一筆不動；`an:schema` 照舊寫 1（舊程式只看它）。
+  - 別的檔用 `YWAngel.addStep(step)` 登記（名字小寫、表一定 `an_` 開頭、和別的檔撞名會丟錯）；它的表也要列進 `TABLES`，這樣那個檔沒載入時 `rollback` 一樣清得掉、`exportAll` 一樣帶得到（還沒建的表略過）。晚登記的步驟下一次 `migrate` 就會補跑。
+  - `YWAngel.rollbackStep(db, name)` 只 DROP 那一步的表（或它自己的 `down`）和 `an:mig:<name>`；`YWAngel.rollback(db)` 倒著跑每一步的回滾，再 DROP 殘留的 `TABLES`、刪所有 `an:*` 設定（和以前一樣）。`YWAngel.migrations(db)` 回每一步的狀態；`exportAll` 多一個 `migrations`（跑過哪些步驟）。
+  - 之後的電台、社團等：寫自己的步驟（`an:mig:fm`、`an:mig:clubs`…）登記進來，**不要再改框架、不要再用 `an:schema`**。`an_members` 已經存在，社團不必再建。
+- **房間引擎** `yw-angel-room.js`（新，`globalThis.YWAngelRoom`；index.html 排在 `yw-angel.js` 後面、sw.js 兩個預存清單都加在它旁邊，照 7t 加 `yw-taphone.js` 的方式）：不碰網路、DOM、模型。登記步驟 `rooms`：
+  - `an_rooms`（id、kind：live 直播｜radio 電台｜story 深夜故事｜book 讀書會｜chat 聊天室、host、title、state open｜closed、community、cfg JSON：topic、muted 禁言名單、here 在場名單、created_at、closed_at、deleted_at）
+  - `an_room_msgs`（id、room、author、text、gen：user｜ai｜sys、basis JSON、kind：msg｜sys｜report、ref、created_at）
+  - 規則：只有你（host `me`）或你的角色（`mine=1`）當主持人的房間，你才能禁言、關房、刪除（`canManage`）；主持人和你自己不能被禁言。畫面送來的開房只能用你或你的角色當主持人；之後的自主功能用 `create(D, body, { by: 'sys' })`。在場名單 15 分鐘沒出現就不算（AI 主持人在開著的房間一直算），不灌人數，每人附在場理由。
+  - 發言 `say`：你寫的一律 `gen='user'`；別的帳號要在場、沒被禁言，而且只能是 `ai`（一定要附 `basis.facts`，畫面顯示「AI 生成」＋「根據：…」）或 `sys`（「依資料整理」）。關掉的房間拒絕加入、發言、禁言（409）；**檢舉照樣可以**（事後才看到也要能檢舉）。
+  - 檢舉 `report`：存成一則 `kind='report'`（id 固定 `rr_<訊息 id>`，誰、哪一則、理由、被檢舉內容摘要），那則從房間的訊息裡拿掉、`hidden` 計數，可以取消（`on:false`）；不能檢舉自己。`reports` 列出這個房間你檢舉過的。
+  - 刪除是軟刪除（`deleted_at`，讀不到、清單沒有，資料留著匯出帶得走）。封鎖的帳號的房間和訊息不出現。上限照實說不默默刪：同時開著最多 12 間（409「先關掉一個」）、每間最多 2000 則（409「舊訊息都還在，開一個新房間」）。
+  - 清單和訊息都用動態同一套游標（`cursorOf`，`before`／`beforeId` 往前、訊息另有 `after`／`afterId` 拿新的）；你的發言帶 `operationId` 重送不重複寫（內容不同回 409）；很難受的話回 `crisis`，路由附 `help`（和留言一樣）。
+- **路由**（`index.app.js` 新的 `ywAnRoomApp`，緊接在 `ywAnApp` 後面、共用 `ywAnD`，掛在 `ywAnApp` 旁邊；寫入都包 `D.db.tx`，寫完發 `refresh`／`scope:'an-room'`）：`GET/POST /api/an/rooms`、`GET /api/an/rooms/:id`（`?before&beforeId&after&afterId&limit`）、`POST /:id/join`、`/leave`、`/msgs`（只收 `text`、`operationId`，不能指定 author／gen）、`/mute {target,on}`、`/report {msg,reason,on}`、`GET /:id/reports`、`POST /:id/close`、`DELETE /:id`。找不到 404、權限 403、關了 409、格式 400。`/api/export` 依 `an_` 前綴自動帶這兩張表；`/api/an/export` 也帶。
+- **測試**：`node tools/device-test/run.js angel-room`（新，node:sqlite 真的資料庫，132 項：跑兩次不跑 DDL、記過但表被刪會補建、SCHEMA 1 舊資料庫升級後 an_posts／留言／設定一筆不少、`rollbackStep('rooms')` 只刪兩張表和它的鍵、整個回滾只動 an_*／an:*、沒載入房間檔時回滾和匯出、晚登記的步驟、addColumn、開房權限、在場過期、禁言者被拒、AI 沒附根據被拒、檢舉存下來／隱藏／取消、關房後寫入被拒但檢舉可以、軟刪除、上限、分頁、重送、封鎖、路由掛載與載入順序、沒有他／她）。`angel.test.js` 改成和 index.html 一樣一起載入 `yw-angel-room.js`（`TABLES` 現在 13 張）。CI 的 device-test 那一行加了 `angel-room`（`angel` 篩選本來就含，不會跑兩次）。回歸：全部 device-test、`PERF_ONLY=angel node tools/perf-test/perf.mjs`、`moments.e2e`（含 `--angel`）、`ta-phone.e2e`、`proactive.e2e`、`voice-music.e2e`、`life-calendar.test.mjs`、`perf-test/angel-query.mjs` 都通過；真的瀏覽器裡打過一輪 `/api/an/rooms…`（開房、發言、危機、禁言自己 400、關房 409、刪除 404、兩種匯出都帶）。
+- **遷移**：具名步驟 `an:mig:base`（舊表，只補記）和 `an:mig:rooms`（`CREATE TABLE IF NOT EXISTS an_rooms, an_room_msgs` 和四個索引），不動任何既有的表。
+- **回滾**：先用「匯出我的資料」或 `GET /api/an/export` 匯出；只拿掉房間：`YWAngel.rollbackStep(db, 'rooms')`（只 DROP `an_rooms`、`an_room_msgs` 和 `an:mig:rooms`，程式還在的話下次會重建空表）；整包還原程式：revert 這個提交即可，舊程式不認得 `an:mig:*` 鍵和兩張新表，會忽略（舊的 `rollback` 會刪 `an:%` 設定，但不會 DROP 這兩張表，要的話手動 `DROP TABLE an_rooms; DROP TABLE an_room_msgs;`）。
+- **還沒做／限制**：沒有畫面、沒有任何 AI 內容（直播、電台、故事的生成和計費在之後的包，一律 `YWAngel.BILL_K`）；在場名單是「最近 15 分鐘有出現」，不是即時連線；AI 帳號加入、發言只有後端函式（`R.join`／`R.say`），沒有路由，避免畫面冒充角色；被禁言的帳號仍在在場名單（標 `muted`）；檢舉不會自動調整關係（Live 稿說的 friction +0.05 留給內容包決定）；`?r=` 深連結照 7af 仍顯示「直播還沒開放」。
+
 ## 7q. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
 
 - **朋友圈**（`os/Moments.dc.html`）：

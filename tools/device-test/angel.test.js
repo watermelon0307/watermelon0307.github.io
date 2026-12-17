@@ -8,6 +8,7 @@ module.exports = async function (t) {
   try { Sqlite = require('node:sqlite'); } catch (e) { Sqlite = null; }
   if (!Sqlite || !Sqlite.DatabaseSync) { t.section('ANGEL.NET 2（這版 Node 沒有 node:sqlite，略過）'); t.ok(true, '略過'); return; }
   const A = require(path.join(t.root, 'yw-angel.js'));
+  require(path.join(t.root, 'yw-angel-room.js'));   // 和 index.html 一樣一起載入：它登記具名遷移步驟 rooms（an_rooms、an_room_msgs，TABLES 裡也有）
 
   function mkDb() {
     const raw = new Sqlite.DatabaseSync(':memory:');
