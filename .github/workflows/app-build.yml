@@ -257,6 +257,16 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: native/scripts
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: 檢查預先發行版的中斷復原
+        run: node --test native/scripts/publish-preview.test.mjs
       - uses: actions/download-artifact@v7
         with:
           name: warmth-android-${{ github.run_number }}
@@ -277,11 +287,16 @@ jobs:
           NOTES="餘溫 Android App（第 ${{ github.run_number }} 次建置，${GITHUB_SHA::7}）。${SIGN} 用手機瀏覽器下載後點開安裝，步驟：https://watermelon0307.github.io/android/"
           # 倉庫開了「不可變發行版」（immutable releases）：發出去的版本不能再換檔，所以不再覆蓋 android-latest，
           # 每次建置發一個新的 android-b<編號>；/android/ 頁用 GitHub API 找最新的那一個
-          TAG="android-b${{ github.run_number }}"
-          gh release create "$TAG" warmth-android.apk --draft --prerelease --target "$GITHUB_SHA" --title "餘溫 Android（第 ${{ github.run_number }} 版）" --notes "$NOTES"
-          gh release edit "$TAG" --draft=false
-          # 只留最近 5 版（舊的刪不掉也不影響這次）
-          gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.tag_name | test("^android-b[0-9]+$"))] | sort_by(.created_at) | reverse | .[5:] | .[].tag_name' \
+          node native/scripts/publish-preview.mjs android warmth-android.apk "$NOTES"
+          # 只清理已公布的自動預先發行版，保留最近 5 版及本次建置，不碰草稿
+          gh api "repos/$GH_REPO/releases?per_page=100" \
+            | jq -r --argjson build "$GITHUB_RUN_NUMBER" '
+                [group_by(.tag_name)[] | select(length==1) | .[0]
+                 | select(.draft==false and .prerelease==true and .author.login=="github-actions[bot]")
+                 | select((.assets | length)==1 and .assets[0].name=="warmth-android.apk" and .assets[0].state=="uploaded")
+                 | select(.tag_name | test("^android-b[1-9][0-9]*$"))
+                 | {tag:.tag_name, n:(.tag_name | split("-b")[1] | tonumber)}]
+                | sort_by(.n) | reverse | .[5:][] | select(.n < $build) | .tag' \
             | while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
 
   publish-ios:
@@ -293,6 +308,16 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: native/scripts
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: 檢查預先發行版的中斷復原
+        run: node --test native/scripts/publish-preview.test.mjs
       - uses: actions/download-artifact@v7
         with:
           name: warmth-ios-${{ github.run_number }}
@@ -304,10 +329,15 @@ jobs:
         run: |
           NOTES="餘溫 iPhone／iPad App（第 ${{ github.run_number }} 次建置，${GITHUB_SHA::7}）。這個檔不能直接點開安裝：用 SideStore 或 AltStore 以妳的 Apple ID 簽名後安裝（免費帳號 7 天要重簽）。步驟：https://watermelon0307.github.io/ios/"
           # 跟 Android 一樣：不可變發行版不能換檔，每次發一個新的 ios-b<編號>；/ios/ 頁用 GitHub API 找最新的那一個
-          TAG="ios-b${{ github.run_number }}"
-          gh release create "$TAG" out/warmth-ios-unsigned.ipa --draft --prerelease --target "$GITHUB_SHA" --title "餘溫 iPhone（第 ${{ github.run_number }} 版）" --notes "$NOTES"
-          gh release edit "$TAG" --draft=false
-          gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.tag_name | test("^ios-b[0-9]+$"))] | sort_by(.created_at) | reverse | .[5:] | .[].tag_name' \
+          node native/scripts/publish-preview.mjs ios out/warmth-ios-unsigned.ipa "$NOTES"
+          gh api "repos/$GH_REPO/releases?per_page=100" \
+            | jq -r --argjson build "$GITHUB_RUN_NUMBER" '
+                [group_by(.tag_name)[] | select(length==1) | .[0]
+                 | select(.draft==false and .prerelease==true and .author.login=="github-actions[bot]")
+                 | select((.assets | length)==1 and .assets[0].name=="warmth-ios-unsigned.ipa" and .assets[0].state=="uploaded")
+                 | select(.tag_name | test("^ios-b[1-9][0-9]*$"))
+                 | {tag:.tag_name, n:(.tag_name | split("-b")[1] | tonumber)}]
+                | sort_by(.n) | reverse | .[5:][] | select(.n < $build) | .tag' \
             | while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
 
 # ──────────────────────────────────────────────────────────────
