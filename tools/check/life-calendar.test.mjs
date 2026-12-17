@@ -1,0 +1,404 @@
+#!/usr/bin/env node
+/* 共用的行事曆 GET /api/life/calendar 與訂閱的行事曆 /api/calendar.ics（2026-12-17）：Node 測試——不開瀏覽器、不連網路、不叫模型
+   用法：node tools/check/life-calendar.test.mjs
+   直接跑 index.app.js 裡的程式（照名字切出來）和 yw-taphone.js，資料庫用 Node 內建的 SQLite（資料表結構是 index.app.js 的 ECA＋QCA 遷移）。
+   這台「裝置」的時區固定成 Asia/Shanghai；其中一位 TA 住在 Asia/Tokyo（差一小時），另一段用 America/New_York 測夏令時間。
+   - 每一種來源都出現、src／gen／label 對（待辦、計畫、提醒、約會、行程、生日、紀念日；ANGEL 事件等 an_events 有 starts_at 才出現）
+   - 日期範圍：含兩端、跨時區的行程換算成你的日期再篩、整天的事、空的範圍、格式錯、太長
+   - 只讀：讀行程不排行程（跟主畫面 ?peek=1 一樣）——不寫 daily、不寫任何一列、不叫模型
+   - 身分：char= 只給跟這位角色有關的（你的待辦、別的角色的提醒和行程都不給）；還沒到能看行程的關係只說原因；範本行程、內心話不給
+   - 分頁：limit／next 一頁一頁拿，不漏不重複
+   - .ics：內容正好是 API 那一段（ywLifeCalIcsQuery）的每一筆，UID 沿用舊的寫法；舊匯出有的（14 天內）新的都有 */
+process.env.TZ = 'Asia/Shanghai';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { DatabaseSync } from 'node:sqlite';
+
+const ROOT = new URL('../../', import.meta.url);
+const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
+const src = read('index.app.js'), tpSrc = read('yw-taphone.js'), angelSrc = read('yw-angel.js');
+
+/* ---------- 結果 ---------- */
+let pass = 0, fail = 0, where = '';
+const failed = [];
+const section = (n) => { where = n; console.log('\n' + n); };
+const ok = (c, label, detail) => {
+  if (c) { pass++; console.log('  ✓ ' + label); return; }
+  fail++; failed.push('〔' + where + '〕' + label);
+  console.log('  ✗ ' + label + (detail === undefined ? '' : '\n      實際：' + (typeof detail === 'string' ? detail : JSON.stringify(detail))));
+};
+const J = (x) => JSON.stringify(x);
+const eq = (a, b, label) => ok(J(a) === J(b), label, J(a) + '\n      應該：' + J(b));
+
+/* ---------- 從原始碼切出來 ---------- */
+function fn(name, text = src) {
+  const a = text.indexOf('\nfunction ' + name + '(');
+  if (a < 0) throw new Error('找不到 function ' + name);
+  return text.slice(a + 1, text.indexOf('\n}', a + 1) + 2);
+}
+function line(start, text = src) {
+  const a = text.indexOf(start);
+  if (a < 0) throw new Error('找不到 ' + start);
+  return text.slice(a, text.indexOf('\n', a));
+}
+
+/* ---------- 真的資料表結構＋遷移 ---------- */
+const ECA = (() => { const a = src.indexOf('ECA = `'), b = src.indexOf('`, QCA = [', a); if (a < 0 || b < 0) throw new Error('找不到資料表結構'); return src.slice(a + 7, b); })();
+const QCA = (() => {
+  const a = src.indexOf('QCA = [', src.indexOf('ECA = `')), b = src.indexOf('];', a), ctx = {};
+  vm.runInNewContext('var QCA = ' + src.slice(a + 6, b + 1) + ';\n' + [...src.matchAll(/^QCA\.push\((\[[^\n]*?\])\);/gm)].map((m) => 'QCA.push(' + m[1] + ');').join('\n') + '\nthis.Q = QCA;', ctx);
+  return ctx.Q;
+})();
+function migrate(raw) {
+  const seen = new Map();
+  for (const [t, c, d] of QCA) {
+    if (!seen.has(t)) seen.set(t, new Set(raw.prepare(`PRAGMA table_info(${t})`).all().map((r) => r.name)));
+    if (!seen.get(t).has(c)) { raw.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${d}`); seen.get(t).add(c); }
+  }
+}
+function mkDb() {
+  const raw = new DatabaseSync(':memory:');
+  raw.exec(ECA); migrate(raw);
+  const db = {
+    raw, writes: [],
+    all: (s, ...a) => raw.prepare(s).all(...a).map((r) => ({ ...r })),
+    get: (s, ...a) => { const r = raw.prepare(s).get(...a); return r ? { ...r } : r; },
+    run: (s, ...a) => { db.writes.push(s); raw.prepare(s).run(...a); },
+    getSetting: (k, d) => { const r = raw.prepare('SELECT value FROM settings WHERE key = ?').get(k); if (!r) return d; try { return JSON.parse(r.value); } catch { return d; } },
+    setSetting: (k, v) => { db.writes.push('setSetting ' + k); raw.prepare('INSERT OR REPLACE INTO settings(key, value) VALUES(?, ?)').run(k, JSON.stringify(v)); }
+  };
+  return db;
+}
+function seed(db, table, vals) {
+  const cols = db.raw.prepare(`PRAGMA table_info(${table})`).all(), row = { ...vals };
+  for (const c of cols) if (row[c.name] === undefined && c.notnull && c.dflt_value == null && !c.pk) row[c.name] = /INT|REAL/i.test(c.type) ? 0 : 'x';
+  const ks = Object.keys(row);
+  db.raw.prepare(`INSERT INTO ${table}(${ks.join(',')}) VALUES(${ks.map(() => '?').join(',')})`).run(...ks.map((k) => row[k]));
+}
+const tableRows = (db) => db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((t) => t.name + ':' + db.raw.prepare(`SELECT COUNT(*) n FROM "${t.name}"`).get().n).join(',');
+
+/* ---------- 後端：照名字切出來的函式＋最少的替身 ---------- */
+const SERVER = [
+  line('const ywLifeCalSrcs = '), line('const ywLifeCalLabels = '), line('const ywLifeCalMaxDays = '), line('const ywLifeCalIcsQuery = '),
+  'ywLifeCalYmd', 'ywLifeCalHm', 'ywLifeCalWall', 'ywLifeCalAngel', 'ywLifeCalendar', 'ywLifeCalRoute', 'ywLifeCalIcs', 'ZvA',
+  'Ye', 'Fs', 'st', 'im', 'ub', 'ywDayRows', 'ywDayPublic', 'gJ', 'ywTpSchedSrc', 'pi', 'QS', 'cu', 'Xw', 'Sv', '_vA', 'htA', 'ViA', 'sp', 'ab'
+].map((x) => x.startsWith('const ') ? x : fn(x)).join('\n');
+const STUBS = `
+const WE = { schedule: 2 };
+const probe = { llm: 0, generate: 0, bg: [] };
+function zA(db, id) { const r = db.get("SELECT * FROM characters WHERE id = ?", id); return r ? { ...r, data: JSON.parse(r.data), createdAt: r.created_at } : null; }
+function En(db) { return db.all("SELECT * FROM characters WHERE kind <> 'npc' ORDER BY pinned DESC, created_at").map((r) => ({ ...r, data: JSON.parse(r.data), createdAt: r.created_at })); }
+function ot(db) { return { ...db.getSetting("user", {}) }; }
+// 關係階段：只讀 relationship 那一列（真的 bg 第四個參數是 persist；這裡記下呼叫時有沒有要存）
+function bg(e, ch, t, persist = true) { probe.bg.push(persist); return { stage: e.db.get("SELECT stage FROM relationship WHERE character_id = ?", ch.id)?.stage ?? 0 }; }
+function mQ(f, tr) { return "到「朋友」就能看 TA 的行程"; }
+function wi(e, ch) { return ch.data.track === "bond" ? "bond" : "romance"; }
+function SQ(e, id) { return { beach: { id: "beach", name: "海邊", bondName: "海邊散步" } }[id] ?? null; }
+function IJ() { return []; }
+// 會排行程、會叫模型的地方：行事曆一次都不能碰
+function Wo() { probe.generate++; throw new Error("Wo should not run"); }
+function QNA() { probe.generate++; throw new Error("QNA should not run"); }
+`;
+const S = vm.createContext({ console, Buffer, Intl });
+vm.runInContext(tpSrc, S);
+vm.runInContext(STUBS + SERVER + '\nthis.F = { ywLifeCalendar, ywLifeCalRoute, ywLifeCalIcs, ywLifeCalWall, ywLifeCalAngel, ywLifeCalIcsQuery, ywLifeCalSrcs, ZvA, ViA, htA, ab, ub, Ye, probe };', S);
+const F = S.F, probe = F.probe;
+
+/* 舊的匯出（2026-12-17 以前的 ZvA，原樣）：用來確認舊的有的，新的都還在 */
+const legacyZvA = vm.runInContext(`(function (e) {
+  const A = e.now(), t = [];
+  for (const n of ub(e, false)) n.dueAt && t.push({ uid: n.id, title: n.title, start: new Date(n.dueAt), description: n.note, alarmMin: 30 });
+  const i = e.db.all("SELECT id, run_at, payload, character_id FROM jobs WHERE type = 'reminder' AND status = 'pending'");
+  for (const n of i) {
+    const s = JSON.parse(n.payload), a = zA(e.db, n.character_id)?.name ?? "TA";
+    t.push({ uid: n.id, title: a + (s.kind === "call" ? "打電話叫你" : "提醒你") + "：" + (s.label ?? ""), start: new Date(n.run_at), description: s.reason, alarmMin: 0 });
+  }
+  for (const n of ab(e).filter((s) => s.active)) {
+    let s = new Date(A);
+    for (let a = 0; a < 14; a++) {
+      const r = htA(n, s);
+      if (!r || r.getTime() - A.getTime() > 14 * 864e5 || (t.push({ uid: n.id + "-" + r.getTime(), title: "監督：" + n.title, start: r, alarmMin: 0 }), s = new Date(r.getTime() + 6e4), n.repeat === "once")) break;
+    }
+  }
+  return ViA(t, "餘溫", A);
+})`, S);
+
+/* ---------- 測試資料 ---------- */
+const L = (mo, d, h = 0, mi = 0, y = 2026) => new Date(y, mo - 1, d, h, mi).getTime();
+const NOW = L(12, 17, 12, 0);   // 2026-12-17（週四）12:00，上海
+function build() {
+  const db = mkDb();
+  seed(db, 'characters', { id: 'c1', kind: 'custom', name: '沈硯', data: J({ timezone: 'Asia/Tokyo', birthday: '1998-12-20', anniversaries: [{ date: '2024-12-19', label: '第一次見面' }, { date: 'bad' }] }), created_at: L(11, 1), updated_at: L(11, 1) });
+  seed(db, 'characters', { id: 'c2', kind: 'custom', name: '江逾白', data: J({ birthday: '12-18' }), created_at: L(11, 2), updated_at: L(11, 2) });
+  seed(db, 'characters', { id: 'n1', kind: 'npc', name: '林叔', data: J({ birthday: '12-18' }), created_at: L(11, 3), updated_at: L(11, 3) });
+  seed(db, 'relationship', { character_id: 'c1', stage: 3, stage_since: L(11, 1) });
+  db.raw.prepare('INSERT INTO settings(key, value) VALUES(?, ?)').run('user', J({ nickname: '你', birthday: '2000-02-29' }));
+  // 待辦
+  seed(db, 'todos', { id: 'td_a', title: '繳電費', note: '用手機繳', due_at: L(12, 18, 10), created_by: 'user', created_at: L(12, 1) });
+  seed(db, 'todos', { id: 'td_b', title: '買一把傘', due_at: L(12, 19, 9), created_by: 'c1', created_at: L(12, 1) });
+  seed(db, 'todos', { id: 'td_c', title: '沒有日期的待辦', created_by: 'user', created_at: L(12, 1) });
+  seed(db, 'todos', { id: 'td_d', title: '已經做完', due_at: L(12, 18, 8), done_at: L(12, 17, 9), created_by: 'user', created_at: L(12, 1) });
+  seed(db, 'todos', { id: 'td_e', title: '月底的事', due_at: L(12, 30, 9), created_by: 'user', created_at: L(12, 1) });
+  seed(db, 'todos', { id: 'td_f', title: '過期沒做', due_at: L(12, 10, 9), created_by: 'user', created_at: L(12, 1) });
+  // 計畫
+  seed(db, 'plans', { id: 'pl_daily', character_id: 'c1', title: '早起喝水', repeat: 'daily', time: '07:30', done_dates: J(['2026-12-18']), active: 1, created_at: L(12, 10, 12) });
+  seed(db, 'plans', { id: 'pl_week', character_id: 'c2', title: '寫週記', repeat: 'weekly', time: '21:00', weekday: 1, active: 1, created_at: L(12, 1) });
+  seed(db, 'plans', { id: 'pl_once', character_id: 'c1', title: '去看展', repeat: 'once', time: '09:00', date: '2026-12-20', active: 1, created_at: L(12, 1) });
+  seed(db, 'plans', { id: 'pl_off', character_id: 'c1', title: '關掉的', repeat: 'daily', time: '22:00', active: 0, created_at: L(12, 1) });
+  seed(db, 'plans', { id: 'pl_allday', character_id: 'c1', title: '整天的計畫', repeat: 'once', time: '', date: '2026-12-21', active: 1, created_at: L(12, 1) });
+  // TA 答應的提醒、約會
+  const job = (id, type, cid, at, payload, status = 'pending') => seed(db, 'jobs', { id, type, character_id: cid, run_at: at, payload: J(payload), status, created_at: L(12, 1) });
+  job('j_r1', 'reminder', 'c1', L(12, 18, 8), { kind: 'message', label: '喝水', reason: '對方請你這個時間提醒他：喝水' });
+  job('j_r2', 'reminder', 'c2', L(12, 19, 22), { kind: 'message', label: '提醒', reason: '對方請你這個時間提醒他：交報告' });
+  job('j_r3', 'reminder', 'c1', L(12, 16, 8), { kind: 'call', label: '起床' }, 'done');
+  job('j_r4', 'reminder', 'c1', L(12, 18, 9), { kind: 'message', label: '取消的' }, 'cancelled');
+  job('j_r5', 'reminder', 'c1', L(12, 20, 18, 30), { kind: 'message', label: '約會：海邊', reason: '和對方約好去「海邊」，快到了' });
+  job('j_d1', 'date_start', 'c1', L(12, 20, 19), { sceneId: 'beach' });
+  job('j_d2', 'date_start', 'c1', L(12, 21, 19), { sceneId: 'nowhere' });
+  // 已經排好的行程（c1 在東京）：12-18 AI 寫的（有內心話）、12-19 東京 00:30（上海 12-18 23:30）、12-20 是範本
+  const sched = (date, ref, rows) => seed(db, 'daily', { date, kind: 'schedule', ref, data: J(rows) });
+  sched('2026-12-18', 'c1', [{ time: '12:00', activity: '午餐', place: '公司樓下', mood: '餓', inner: '祕密內心話XYZ', busy: false }, { time: '07:30', activity: '起床', place: '家', mood: '睏', inner: '不想起床的內心話', busy: false }]);
+  sched('2026-12-19', 'c1', [{ time: '00:30', activity: '深夜還在畫圖', place: '家', mood: '專心', inner: '另一句內心話' }]);
+  sched('2026-12-20', 'c1', [{ time: '08:00', activity: '範本的起床', place: '家', source: 'local' }]);
+  sched('2026-12-18', 'c2', [{ time: '09:00', activity: '江逾白的行程', place: '學校', inner: '江的內心話' }]);
+  sched('2026-12-18', 'n1', [{ time: '09:00', activity: 'NPC 的行程', place: '店裡' }]);
+  return db;
+}
+const env = (db) => ({ db, now: () => new Date(NOW), llm: { get() { probe.llm++; return { name: 'mock' }; } }, bus: { publish() {} } });
+const cal = (e, q = {}) => F.ywLifeCalendar(e, q);
+const all = (e, q = {}) => {   // 一頁一頁拿完
+  const out = [];
+  let after = '', n = 0, r;
+  do { r = cal(e, { ...q, after, limit: q.limit ?? 500 }); if (r.error) return r; out.push(...r.items); after = r.next; n++; } while (after && n < 1000);
+  return { ...r, items: out, pages: n };
+};
+const ids = (r) => r.items.map((x) => x.id);
+const bySrc = (r, s) => r.items.filter((x) => x.src === s);
+
+try {
+  section('每一種來源都出現，src／gen／label 照實');
+  {
+    const db = build(), e = env(db), r = cal(e);
+    eq([r.from, r.to, r.tz], ['2026-12-17', '2026-12-23', 'Asia/Shanghai'], '預設今天起 7 天、這台裝置的時區');
+    eq(r.counts, { todo: 3, plan: 10, reminder: 2, date: 1, schedule: 3, birthday: 2, anniversary: 1, event: 0 }, '各來源的筆數');
+    eq(r.total, 22, '一共 22 筆');
+    eq(bySrc(r, 'todo').map((x) => [x.id, x.gen, x.label, x.who, x.char, x.editable, x.done]),
+      [['todo:td_d', 'data', '依資料整理', 'user', null, true, true], ['todo:td_a', 'data', '依資料整理', 'user', null, true, false], ['todo:td_b', 'data', '依資料整理', 'user', 'c1', true, false]],
+      '待辦：依資料整理、可以改、TA 幫你加的 char 是那位 TA');
+    eq(bySrc(r, 'todo').map((x) => x.id), ['todo:td_d', 'todo:td_a', 'todo:td_b'], '待辦照時間排；沒日期、範圍外的不列；做完的照列（done）');
+    eq(bySrc(r, 'todo').find((x) => x.id === 'todo:td_b').ref, { todo: 'td_b', by: 'c1' }, '待辦的 ref 指回 /api/todos/:id，by 是誰加的');
+    const plans = bySrc(r, 'plan');
+    eq(plans.filter((x) => x.ref.plan === 'pl_daily').map((x) => x.date), ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23'], '每天的計畫展開成 7 天');
+    eq(plans.find((x) => x.id === 'plan:pl_daily:2026-12-18').done, true, '那天打過卡的：done');
+    eq(plans.filter((x) => x.ref.plan === 'pl_week').map((x) => x.date), ['2026-12-21'], '每週一的計畫只在週一');
+    eq(plans.filter((x) => x.ref.plan === 'pl_off').length, 0, '停掉的每天計畫不列');
+    const ad = plans.find((x) => x.ref.plan === 'pl_allday');
+    eq([ad.allDay, ad.time, ad.date, ad.end - ad.at], [true, '', '2026-12-21', 864e5], '沒有時間的計畫是整天的（00:00 到隔天 00:00）');
+    eq([plans[0].note, plans[0].gen, plans[0].who, plans[0].editable], ['你的計畫（沈硯 幫你記著）', 'data', 'user', true], '計畫：你的事、依資料整理、可以改、寫著哪位 TA 幫你記著');
+    const rem = bySrc(r, 'reminder');
+    eq(rem.map((x) => [x.id, x.title, x.note, x.state, x.who, x.whoName]), [
+      ['reminder:j_r1', '沈硯會傳訊息提醒你：喝水', '', 'planned', 'c1', '沈硯'],
+      ['reminder:j_r2', '江逾白會傳訊息提醒你', '你說：「交報告」', 'planned', 'c2', '江逾白']
+    ], '提醒：用 TA 的手機同一套說法（remindTitle／remindSub），不給寫給模型看的 reason');
+    ok(!J(r).includes('對方請你'), '寫給模型看的提示句一個字都不給');
+    eq(bySrc(r, 'date').map((x) => [x.id, x.title, x.who, x.whoName, x.time]), [['date:j_d1', '約會：海邊', 'both', '你和沈硯', '19:00']], '約好的約會：地點找不到的不列');
+    ok(!ids(r).includes('reminder:j_r5'), '約會前那一則提醒：那天已經列了約會就不重複');
+    const sc = bySrc(r, 'schedule');
+    eq(sc.map((x) => [x.title, x.date, x.time, x.local, x.gen, x.label, x.who]), [
+      ['起床', '2026-12-18', '06:30', { date: '2026-12-18', time: '07:30', tz: 'Asia/Tokyo' }, 'ai', 'AI 生成', 'c1'],
+      ['午餐', '2026-12-18', '11:00', { date: '2026-12-18', time: '12:00', tz: 'Asia/Tokyo' }, 'ai', 'AI 生成', 'c1'],
+      ['深夜還在畫圖', '2026-12-18', '23:30', { date: '2026-12-19', time: '00:30', tz: 'Asia/Tokyo' }, 'ai', 'AI 生成', 'c1']
+    ], '行程：AI 生成；東京時間換成你的時間（東京 12-19 00:30＝上海 12-18 23:30），local 留 TA 那邊的時間');
+    eq([sc[0].end, sc[1].end, sc[2].end], [sc[1].at, null, null], '行程的 end 是同一天下一段開始的時間');
+    eq(sc[0].note, '家', '行程的地點放在 note');
+    const bd = bySrc(r, 'birthday');
+    eq(bd.map((x) => [x.title, x.date, x.gen, x.label, x.allDay, x.time]), [['江逾白 的生日', '2026-12-18', 'author', '作者設定', true, ''], ['沈硯 的生日', '2026-12-20', 'author', '作者設定', true, '']], 'TA 的生日：作者設定、整天；NPC 的不列');
+    eq(bySrc(r, 'anniversary').map((x) => [x.title, x.note, x.date, x.gen, x.who]), [['第一次見面', '你和沈硯的紀念日・2 週年', '2026-12-19', 'author', 'both']], '紀念日：作者設定、幾週年；寫壞的日期不列');
+    eq(r.items.every((x) => x.label === { ai: 'AI 生成', data: '依資料整理', author: '作者設定' }[x.gen]), true, '每一筆都有 label，只有三種字');
+    eq(r.labels, { ai: 'AI 生成', data: '依資料整理', author: '作者設定' }, '回傳附上三種標示');
+    ok(r.items.every((x) => ['todo', 'plan', 'reminder', 'date', 'schedule', 'birthday', 'anniversary', 'event'].includes(x.src)), '每一筆的 src 都是真的出處');
+    eq(r.notes.map((x) => [x.char, x.why, x.date ?? null]), [['c1', 'template', '2026-12-20'], ['c2', 'gate', null]], 'notes：沈硯 12-20 的行程是範本、江逾白還沒到能看行程的關係');
+    ok(r.notes[0].text.includes('範本') && r.notes[1].text === '到「朋友」就能看 TA 的行程', 'notes 寫著原因');
+    ok(!J(r).includes('範本的起床'), '範本行程的內容不給');
+    ok(!/內心話/.test(J(r)), 'TA 的內心話（inner）一句都不給');
+    ok(!J(r).includes('江逾白的行程') && !J(r).includes('NPC 的行程'), '還沒到階段的 TA、NPC 的行程不給');
+    const keys = ['id', 'src', 'gen', 'label', 'title', 'note', 'at', 'end', 'allDay', 'date', 'time', 'who', 'whoName', 'char', 'charName', 'editable', 'done', 'state', 'ref'];
+    ok(r.items.every((x) => keys.every((k) => k in x)), '每一筆都有 {id, src, title, at, end, who, editable} 和其他欄位');
+    eq(new Set(ids(r)).size, r.items.length, 'id 不重複');
+    ok(r.items.every((x, i, a) => !i || a[i - 1].at < x.at || (a[i - 1].at === x.at && a[i - 1].id < x.id)), '照時間排（同一刻照 id）');
+  }
+
+  section('只讀：不排行程、不寫資料庫、不叫模型（跟主畫面 ?peek=1 一樣）');
+  {
+    const db = build(), e = env(db), before = tableRows(db), daily = db.raw.prepare("SELECT COUNT(*) n FROM daily WHERE kind = 'schedule'").get().n;
+    probe.llm = 0; probe.generate = 0; probe.bg.length = 0;
+    for (const q of [{}, { char: 'c1' }, { char: 'c2' }, { from: '2026-12-01', to: '2026-12-31' }, { open: true }]) cal(e, q);
+    F.ywLifeCalIcs(e);
+    eq(db.writes, [], '沒有任何一句寫入（run／setSetting）');
+    eq(tableRows(db), before, '每張表的列數都沒變');
+    eq(db.raw.prepare("SELECT COUNT(*) n FROM daily WHERE kind = 'schedule'").get().n, daily, '沒有多出行程（今天 12-17 沒排的照樣沒排）');
+    eq(db.raw.prepare("SELECT COUNT(*) n FROM daily WHERE kind = 'schedule' AND date = '2026-12-17'").get().n, 0, '今天沒有替 TA 排行程');
+    eq([probe.llm, probe.generate], [0, 0], '沒叫模型、沒走排行程的 Wo／QNA');
+    ok(probe.bg.length > 0 && probe.bg.every((p) => p === false), '關係門檻用 bg(…, false) 只算不存（不補建關係那一列）');
+    const body = fn('ywLifeCalendar') + fn('ywLifeCalAngel') + fn('ywLifeCalIcs') + fn('ywLifeCalRoute');
+    ok(!/\.run\(|setSetting|\bWo\(|\bQNA\(|\bba\(|\bGZ\(|_C\(|_o\(|llm\.|\.tx\(/.test(body), '程式裡沒有寫資料庫、排行程、會存關係的 ba／_o／GZ、叫模型的呼叫');
+  }
+
+  section('日期範圍：含兩端、篩得對、空的範圍、錯的參數');
+  {
+    const db = build(), e = env(db);
+    const one = cal(e, { from: '2026-12-18', to: '2026-12-18' });
+    ok(one.items.length > 0 && one.items.every((x) => x.date === '2026-12-18'), '只查 12-18：每一筆都是 12-18', one.items.map((x) => x.date));
+    eq(one.items.map((x) => x.id).filter((x) => x.startsWith('schedule:')), ['schedule:c1:2026-12-18:0', 'schedule:c1:2026-12-18:1', 'schedule:c1:2026-12-19:0'], '東京 12-19 凌晨那段算在你的 12-18');
+    const n19 = cal(e, { from: '2026-12-19', to: '2026-12-19' });
+    ok(!ids(n19).some((x) => x.startsWith('schedule:')), '12-19 那天：東京 12-19 00:30 那段不重複出現');
+    const full = all(e, { from: '2026-12-01', to: '2026-12-31' }), weeks = [];
+    for (const [a, b] of [['2026-12-01', '2026-12-07'], ['2026-12-08', '2026-12-14'], ['2026-12-15', '2026-12-21'], ['2026-12-22', '2026-12-28'], ['2026-12-29', '2026-12-31']]) weeks.push(...ids(all(e, { from: a, to: b })));
+    eq(weeks, ids(full), '一個月一次查＝分成五週查再接起來（不漏、不重複）');
+    ok(ids(full).includes('todo:td_f') && ids(full).includes('todo:td_e') && ids(full).includes('reminder:j_r3'), '整個月：過期的待辦、月底的待辦、送出了的提醒都在');
+    eq(full.items.find((x) => x.id === 'reminder:j_r3').title, '沈硯打了電話叫你起床', '送出了的提醒：說法是「打了」');
+    ok(!ids(full).includes('reminder:j_r4'), '取消的提醒不列');
+    eq(full.items.filter((x) => x.ref?.plan === 'pl_daily')[0].date, '2026-12-10', '計畫建立以前的日子不算');
+    const empty = cal(e, { from: '2020-01-01', to: '2020-01-07' });
+    eq([empty.items, empty.total, empty.next, empty.error], [[], 0, null, undefined], '空的範圍：items 是空的，不是錯誤');
+    eq(Object.values(empty.counts).every((n) => n === 0), true, '空的範圍：每種都是 0');
+    const lp = cal(e, { from: '2027-02-20', to: '2027-03-05', src: 'birthday' });
+    eq(lp.items.map((x) => [x.title, x.date, x.gen]), [['你的生日', '2027-02-28', 'data']], '你的生日 2/29：平年算 2/28，依資料整理');
+    eq(cal(e, { from: '1990-12-18', to: '1990-12-31', src: 'birthday', char: 'c1' }).items, [], '寫了年份的生日：出生以前不列');
+    eq(cal(e, { from: '2026-12-31', to: '2027-01-02', src: 'birthday,anniversary' }).items, [], '跨年的範圍沒有生日時是空的');
+    eq(cal(e, { from: '2026-12-18', to: '2027-12-18', src: 'birthday', char: 'c2' }).items.map((x) => x.date), ['2026-12-18', '2027-12-18'], '跨年的範圍：每年都算到');
+    for (const [q, code] of [[{ from: '2026-13-01' }, 400], [{ from: '2026-02-30' }, 400], [{ from: '2026/12/01' }, 400], [{ to: 'x' }, 400],
+      [{ from: '2026-12-10', to: '2026-12-09' }, 400], [{ from: '2026-01-01', to: '2027-01-02' }, 400], [{ src: 'nope' }, 400], [{ after: 'zzz' }, 400], [{ char: 'ghost' }, 404]]) {
+      const x = cal(e, q);
+      eq([x.status, typeof x.error], [code, 'string'], `錯的參數 ${J(q)} → ${code}`);
+    }
+    eq(cal(e, { from: '2026-01-01', to: '2026-12-31' }).error, undefined, '366 天以內可以');
+    eq(cal(e, { src: 'todo, plan ,x' }).src, ['todo', 'plan'], 'src 去掉空白，不認得的忽略');
+  }
+
+  section('時區：TA 在別的時區、夏令時間');
+  {
+    process.env.TZ = 'America/New_York';
+    const a = F.ywLifeCalWall('2026-03-08', '03:30', 'Asia/Tokyo'), b = F.ywLifeCalWall('2026-11-01', '15:00', 'Asia/Tokyo');
+    eq([new Date(a).toISOString(), new Date(b).toISOString()], ['2026-03-07T18:30:00.000Z', '2026-11-01T06:00:00.000Z'], '裝置在紐約（夏令時間交界那天）：東京的時間換成真的時間點都對');
+    process.env.TZ = 'Asia/Shanghai';
+    eq(new Date(F.ywLifeCalWall('2026-12-18', '07:30', 'Asia/Tokyo')).toISOString(), '2026-12-17T22:30:00.000Z', '上海裝置：東京 07:30＝UTC 前一天 22:30');
+    eq(F.ywLifeCalWall('2026-12-18', '07:30', 'Not/AZone'), L(12, 18, 7, 30), '時區寫錯：當成你這邊的時間');
+    eq([F.ywLifeCalWall('2026-12-18', '25:00', null), F.ywLifeCalWall('2026-12-18', 'x', null), F.ywLifeCalWall('2026-12-32', '07:00', null)], [null, null, null], '時間、日期寫壞的不列');
+  }
+
+  section('身分：char= 只給跟這位角色有關的');
+  {
+    const db = build(), e = env(db);
+    const c1 = all(e, { char: 'c1', from: '2026-12-01', to: '2026-12-31' }), c2 = all(e, { char: 'c2', from: '2026-12-01', to: '2026-12-31' });
+    ok(c1.items.length > 0 && c1.items.every((x) => x.char === 'c1'), 'char=c1：每一筆都跟沈硯有關');
+    ok(c2.items.length > 0 && c2.items.every((x) => x.char === 'c2'), 'char=c2：每一筆都跟江逾白有關');
+    ok(!ids(c1).some((x) => ['todo:td_a', 'todo:td_e', 'todo:td_f'].includes(x)) && !c1.items.some((x) => x.id === 'birthday:user:2027-02-28'), 'char=c1：你自己的待辦、你的生日不給');
+    ok(!ids(c1).includes('reminder:j_r2') && !ids(c1).includes('plan:pl_week:2026-12-21'), 'char=c1：別的角色的提醒、計畫不給');
+    ok(!ids(c2).some((x) => x.includes('c1') || ['todo:td_b', 'reminder:j_r1', 'date:j_d1'].includes(x)), 'char=c2：沈硯的行程、提醒、約會、TA 幫你加的待辦都不給');
+    eq(c2.notes.map((x) => [x.char, x.why]), [['c2', 'gate']], 'char=c2：只有江逾白自己的原因');
+    ok(!J(c2).includes('沈硯'), 'char=c2：整份回傳裡沒有沈硯的名字');
+    const npc = cal(e, { char: 'n1', from: '2026-12-18', to: '2026-12-18', src: 'birthday,schedule' });
+    eq([npc.items.map((x) => x.title), npc.notes.map((x) => [x.char, x.why])], [['林叔 的生日'], [['n1', 'gate']]], '直接問 NPC 才給 NPC 的生日；行程照樣過關係門檻');
+  }
+
+  section('open=1：還沒做完、還沒過去的');
+  {
+    const db = build(), e = env(db), r = all(e, { open: true, from: '2026-12-01', to: '2026-12-31' });
+    ok(ids(r).includes('todo:td_f'), '過期沒做的待辦還在（還是要做）');
+    ok(!ids(r).includes('todo:td_d') && !ids(r).includes('reminder:j_r3') && !ids(r).includes('plan:pl_daily:2026-12-18'), '做完的待辦、送出了的提醒、打過卡的計畫不在');
+    ok(!r.items.some((x) => x.src !== 'todo' && x.at <= NOW && !x.allDay), '已經過去的（待辦以外）不在');
+    ok(!ids(r).includes('plan:pl_daily:2026-12-17') && ids(r).includes('plan:pl_daily:2026-12-19'), '今天 07:30 已經過了不在，之後的在');
+    ok(r.items.every((x) => !x.done), '沒有 done 的');
+  }
+
+  section('分頁：limit／next 一頁一頁拿');
+  {
+    const db = build(), e = env(db), full = cal(e, { from: '2026-12-01', to: '2026-12-31', limit: 500 });
+    const paged = all(e, { from: '2026-12-01', to: '2026-12-31', limit: 3 });
+    eq(ids(paged), ids(full), '每頁 3 筆，接起來跟一次拿完一樣');
+    eq(paged.pages, Math.ceil(full.total / 3), '頁數對');
+    const p1 = cal(e, { from: '2026-12-01', to: '2026-12-31', limit: 3 });
+    eq([p1.items.length, p1.total, typeof p1.next], [3, full.total, 'string'], '第一頁：3 筆、total 是全部、有 next');
+    eq(cal(e, { limit: 9999 }).items.length, cal(e, { limit: 500 }).items.length, 'limit 最多 500');
+    eq(cal(e, { limit: 'abc' }).items.length, Math.min(200, cal(e, {}).total), 'limit 不是數字就用預設');
+    eq(cal(e, { after: '99999999999999:zzz' }).items, [], 'next 在最後面：空的');
+    const big = mkDb();
+    for (let i = 0; i < 9; i++) seed(big, 'plans', { id: 'p' + i, character_id: 'cx', title: '計畫' + i, repeat: 'daily', time: '08:00', active: 1, created_at: L(1, 1) });
+    const eb = env(big), r = all(eb, { from: '2026-01-01', to: '2026-12-31', src: 'plan', limit: 500 });
+    eq([r.total, r.items.length, new Set(ids(r)).size, r.pages], [9 * 365, 9 * 365, 9 * 365, 7], '9 個每天的計畫×一年：3285 筆，分 7 頁不漏不重複（同一刻的照 id 排）');
+  }
+
+  section('ANGEL 公共事件的掛勾：an_events 有 starts_at 才出現');
+  {
+    const db = build(), e = env(db);
+    eq(F.ywLifeCalAngel(e, 0, 9e15), [], '沒有 an_events 表：空的');
+    const da = angelSrc.indexOf('CREATE TABLE IF NOT EXISTS an_events ('), ddl = da < 0 ? '' : angelSrc.slice(da, angelSrc.indexOf(");'", da) + 2).replace(/\\'/g, "'");
+    ok(ddl.endsWith(');') && ddl.includes('spread'), '從 yw-angel.js 取到 an_events 的建表句');
+    db.raw.exec(ddl);
+    db.raw.prepare("INSERT INTO an_events(id, title, body, src, created_at) VALUES('ev1', '市集', '週末市集', 'world', ?)").run(L(12, 1));
+    eq(cal(e, { src: 'event' }).items, [], '現在的表沒有 starts_at：不列');
+    db.raw.exec('ALTER TABLE an_events ADD COLUMN starts_at INTEGER');
+    db.raw.prepare('UPDATE an_events SET starts_at = ?').run(L(12, 19, 15));
+    db.raw.prepare("INSERT INTO an_events(id, title, body, src, created_at, starts_at) VALUES('ev2', '你發起的', '', 'user', ?, ?)").run(L(12, 1), L(12, 20, 10));
+    db.raw.prepare("INSERT INTO an_events(id, title, body, src, created_at, starts_at, spread) VALUES('ev3', '撤掉的', '', 'user', ?, ?, 2)").run(L(12, 1), L(12, 20, 11));
+    const ev = cal(e, { src: 'event' }).items;
+    eq(ev.map((x) => [x.id, x.title, x.gen, x.label, x.who]), [['event:ev1', '市集', 'ai', 'AI 生成', 'world'], ['event:ev2', '你發起的', 'data', '依資料整理', 'user']], '加上 starts_at 之後：自動排進來、撤掉的不列、有來源標示');
+    eq(cal(e, { src: 'event', char: 'c1' }).items, [], 'char= 時 ANGEL 事件不算在角色身上');
+  }
+
+  section('訂閱的行事曆 .ics：正好是 API 那一段');
+  {
+    const db = build(), e = env(db), ics = F.ywLifeCalIcs(e), Q = F.ywLifeCalIcsQuery;
+    const unfold = ics.replace(/\r\n /g, ''), ev = unfold.split('BEGIN:VEVENT').slice(1).map((b) => Object.fromEntries(b.split('BEGIN:VALARM')[0].split('\r\n').filter((l) => /^[A-Z-]+[;:]/.test(l)).map((l) => { const k = l.match(/^[A-Z-]+(;[^:]*)?/)[0]; return [k, l.slice(k.length + 1)]; })));
+    const a = new Date(NOW), b = new Date(NOW);
+    a.setDate(a.getDate() - Q.back); b.setDate(b.getDate() + Q.ahead);
+    const api = all(e, { from: F.Ye(a), to: F.Ye(b), src: Q.src.join(','), open: true });
+    eq([api.from, api.to, api.src], ['2026-12-03', '2027-02-15', ['todo', 'plan', 'reminder']], 'API 那一段：今天前 14 天到後 60 天，待辦、計畫、提醒，open=1');
+    ok(unfold.includes('X-YUWEN-SOURCE:/api/life/calendar?from=2026-12-03&to=2027-02-15&src=todo\\,plan\\,reminder&open=1'), '.ics 裡寫著它是哪一段');
+    const uid = (x) => (x.src === 'todo' ? x.ref.todo : x.src === 'reminder' ? x.ref.job : `${x.ref.plan}-${x.at}`) + '@yuwen';
+    eq(ev.map((x) => x.UID), api.items.map(uid), '.ics 的每一筆＝API 的每一筆（同樣順序、UID 沿用舊寫法）');
+    eq(ev.map((x) => x.SUMMARY), api.items.map((x) => x.title.replace(/,/g, '\\,').replace(/;/g, '\\;')), '標題一樣');
+    eq(ev.length, api.total, `一共 ${api.total} 筆`);
+    ok(ev.some((x) => x.UID === 'td_f@yuwen') && ev.some((x) => x.UID === 'td_e@yuwen') && ev.some((x) => x.UID === 'j_r5@yuwen'), '過期沒做的待辦、月底的待辦、約會前的提醒都在（.ics 沒有約會那一筆，所以提醒照列）');
+    ok(!ev.some((x) => ['td_d@yuwen', 'td_c@yuwen', 'j_r3@yuwen', 'j_r4@yuwen'].includes(x.UID)), '做完的、沒日期的、送出了的、取消的都不在');
+    ok(!/行程|內心話|生日|紀念日|午餐|深夜還在畫圖|對方請你/.test(unfold), 'TA 的行程、內心話、生日紀念日、寫給模型的提示句都不會進你的手機行事曆');
+    const td = ev.find((x) => x.UID === 'td_a@yuwen');
+    eq([td['DTSTART'], td['DTEND'], td.DESCRIPTION], ['20261218T020000Z', '20261218T023000Z', '用手機繳'], '待辦：UTC 時間、預設 30 分鐘、備註');
+    ok(/td_a@yuwen[\s\S]*?TRIGGER:-PT30M[\s\S]*?END:VEVENT/.test(unfold.slice(unfold.indexOf('UID:td_a@yuwen') - 4)), '待辦提前 30 分鐘提醒');
+    const allDay = ev.find((x) => x.UID.startsWith('pl_allday-'));
+    eq([allDay['DTSTART;VALUE=DATE'], allDay['DTEND;VALUE=DATE'], allDay.DTSTART], ['20261221', '20261222', undefined], '整天的計畫寫成 VALUE=DATE（不會變成 UTC 前一天 16:00）');
+    ok(!/UID:pl_allday[^\r]*\r\n(?:(?!END:VEVENT)[\s\S])*VALARM/.test(unfold), '整天的不加提醒');
+    ok(ics.split('\r\n').every((l) => Buffer.byteLength(l) <= 75), '每行不超過 75 位元組（照 iCalendar 折行）');
+    ok(ics.startsWith('BEGIN:VCALENDAR\r\n') && ics.endsWith('END:VCALENDAR\r\n'), '開頭結尾對');
+    eq(F.ZvA(e), ics, '舊的 ZvA 也是同一份');
+    // 舊的匯出有的（計畫只算 14 天內）新的都有
+    const old = legacyZvA(e).replace(/\r\n /g, ''), oldU = [...old.matchAll(/^UID:(.+)$/gm)].map((m) => m[1].trim()), newU = new Set(ev.map((x) => x.UID));
+    const doneUid = `pl_daily-${L(12, 18, 7, 30)}@yuwen`;
+    ok(oldU.length > 10 && oldU.filter((u) => u !== doneUid).every((u) => newU.has(u)), `舊匯出的 ${oldU.length} 筆 UID 新的都有（已經訂閱的手機不會整批重建）`, oldU.filter((u) => !newU.has(u)));
+    ok(oldU.includes(doneUid) && !newU.has(doneUid), '唯一的差別：那天已經打過卡的計畫，新的不再跳提醒');
+    // 沒有 YWTaPhone（腳本沒載入）：API 回 503、.ics 回 null（路由回 503），不會回一份少東西的行事曆
+    const keep = S.YWTaPhone;
+    S.YWTaPhone = undefined;
+    eq([cal(e).status, F.ywLifeCalIcs(e)], [503, null], 'yw-taphone.js 沒載入：503，不給少東西的行事曆');
+    S.YWTaPhone = keep;
+  }
+
+  section('路由接好了');
+  {
+    const db = build(), e = env(db), res = (q) => F.ywLifeCalRoute(e, { req: { query: () => q }, json: (body, status = 200) => ({ body, status }) });
+    const r = res({ from: '2026-12-18', to: '2026-12-18', open: '1', src: 'todo,plan' });
+    eq([r.status, r.body.open, r.body.src, r.body.items.map((x) => x.id)], [200, true, ['todo', 'plan'], ['todo:td_a']], 'GET ?from&to&open=1&src=todo,plan：只有還沒做的待辦（那天的計畫打過卡了）');
+    eq([res({ char: 'ghost' }).status, res({ from: 'x' }).status], [404, 400], '找不到角色 404、參數錯 400，帶 error');
+    ok(/i\.get\("\/api\/life\/plans", \(c\) => c\.json\(ab\(A\)\)\), i\.get\("\/api\/life\/calendar", \(c\) => ywLifeCalRoute\(A, c\)\)/.test(src), 'GET /api/life/calendar 註冊在 /api/life/plans 旁邊');
+    ok(/i\.get\("\/api\/calendar\.ics", \(c\) => \{[\s\S]{0,400}const ics = ywLifeCalIcs\(A\);[\s\S]{0,200}c\.body\(ics, 200, \{ "content-type": "text\/calendar; charset=utf-8" \}\)/.test(src), 'GET /api/calendar.ics 讀 ywLifeCalIcs（就是 API 那一段），讀不到回 503');
+    ok(!fn('Cq').includes('toString("base64url")') && /replace\(\/=\+\$\/, ""\)/.test(fn('Cq')), '訂閱網址的鑰匙不用瀏覽器 Buffer 不認得的 base64url（以前 App 裡 GET /api/todos、.ics 都是 500）');
+    ok(/c\.req\.path === "\/api\/calendar\.ics" \? E\(\)/.test(src) && /timingSafeEqual\(Buffer\.from\(E\), Buffer\.from\(d\)\)\) return c\.body\("forbidden", 403\)/.test(src), '.ics 照舊用 ?k= 驗證，不對回 403');
+  }
+} catch (e) {
+  fail++; failed.push('測試中斷：' + (e && e.message));
+  console.log('  ✗ 測試中斷：' + (e && e.stack || e));
+}
+
+console.log('\n結果：' + pass + ' 項通過，' + fail + ' 項失敗' + (fail ? '\n沒過的：\n  ' + failed.join('\n  ') : ''));
+process.exit(fail ? 1 : 0);

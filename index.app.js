@@ -37749,7 +37749,8 @@ function WvA(e, A) {
 }
 function Cq(e) {
   let A = e.db.getSetting("calendar_token", null);
-  return A || (A = Lo.randomBytes(18).toString("base64url"), e.db.setSetting("calendar_token", A)), A;
+  // 瀏覽器裡的 Buffer 不認得 base64url（以前 GET /api/todos、/api/calendar.ics 在 App 裡都是 500）：自己換成同樣的字元
+  return A || (A = Lo.randomBytes(18).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), e.db.setSetting("calendar_token", A)), A;
 }
 function KvA(e, A) {
   const t = e.db.get("SELECT * FROM todos WHERE id = ?", A);
@@ -37757,23 +37758,256 @@ function KvA(e, A) {
   const i = im(t), n = new Date(i.dueAt ?? e.now().getTime() + 36e5);
   return ViA([{ uid: i.id, title: i.title, start: n, description: i.note, alarmMin: 30 }], "餘溫", e.now());
 }
+// 訂閱的行事曆（GET /api/calendar.ics?k=）：2026-12-17 起就是 GET /api/life/calendar 的一段（ywLifeCalIcs），兩邊永遠一致
 function ZvA(e) {
-  const A = e.now(), t = [];
-  for (const n of ub(e, false)) n.dueAt && t.push({ uid: n.id, title: n.title, start: new Date(n.dueAt), description: n.note, alarmMin: 30 });
-  const i = e.db.all("SELECT id, run_at, payload, character_id FROM jobs WHERE type = 'reminder' AND status = 'pending'");
-  for (const n of i) {
-    const s = JSON.parse(n.payload), a = zA(e.db, n.character_id)?.name ?? "TA";
-    t.push({ uid: n.id, title: `${a}${s.kind === "call" ? "打電話叫你" : "提醒你"}：${s.label ?? ""}`, start: new Date(n.run_at), description: s.reason, alarmMin: 0 });
+  return ywLifeCalIcs(e);
+}
+// ===== 共用的行事曆：GET /api/life/calendar?from&to&char（2026-12-17）=====
+// 回答「某天有哪些事」：TA 的手機、設定›待辦與行程、工作空間、社團活動、生命檔案的計畫都可以讀這一支。唯讀：不寫資料庫、
+// 不叫模型、不替 TA 排行程（行程跟主畫面 ?peek=1 一樣，只讀已經排好的那幾天）。不新增資料表。
+// 參數（都可省略）：from、to＝'YYYY-MM-DD'（這台裝置的日期，含兩端；預設今天起 7 天；最多 366 天）、char＝只看跟這位角色有關的、
+//   src＝逗號分隔的來源（見 ywLifeCalSrcs）、open=1＝只要還沒做完、還沒到的、limit（預設 200，最多 500）、after＝上一頁的 next。
+// 每一筆：{ id, src, gen, label, title, note, at, end, allDay, date, time, who, whoName, char, charName, editable, done, state, ref, local? }
+//   src：真的出處——todo 待辦（/api/todos）｜plan 你的計畫（/api/life/plans，照重複規則展開）｜reminder TA 答應的提醒（jobs）｜
+//        date 約好的約會（jobs date_start）｜schedule TA 已經排好的行程（daily）｜birthday 生日｜anniversary 你們的紀念日（角色資料）｜
+//        event ANGEL 公共事件（an_events 有 starts_at 之後才會有，見 ywLifeCalAngel）
+//   gen／label：ai「AI 生成」｜data「依資料整理」｜author「作者設定」（畫面照 label 標）
+//   at／end：毫秒；allDay 的 at 是那天 00:00、end 是隔天 00:00；date／time 是這台裝置的日期時間（整天的 time 是 ''）。
+//   行程用 TA 自己的時區排，換算成真的時間點；local＝TA 那邊的日期時間和時區。
+//   who：'user' 你的事｜角色 id TA 的事｜'both' 你們一起的；char／charName：有關的角色。editable：可以到 ref 指的地方改（待辦、計畫）。
+//   done／state：done 做完了｜planned 還沒到｜failed 提醒沒有送出｜''。
+// 不收：沒接上 AI 時的範本行程（只在 notes 說那天是範本）、TA 沒說出口的內心話（inner）、日記、經期之類的健康紀錄、沒有到期日的待辦。
+// notes：為什麼少了東西（還沒到能看行程的關係、那天的行程是範本），畫面照實說。
+const ywLifeCalSrcs = ["todo", "plan", "reminder", "date", "schedule", "birthday", "anniversary", "event"];
+const ywLifeCalLabels = { ai: "AI 生成", data: "依資料整理", author: "作者設定" };
+const ywLifeCalMaxDays = 366, ywLifeCalMaxItems = 3000;
+// 訂閱的行事曆＝GET /api/life/calendar?from=今天-14天&to=今天+60天&src=todo,reminder,plan&open=1（TA 的行程、生日不進你的手機行事曆）
+const ywLifeCalIcsQuery = { back: 14, ahead: 60, src: ["todo", "reminder", "plan"], open: true };
+function ywLifeCalYmd(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s ?? ""));
+  if (!m || +m[1] < 1900 || +m[1] > 2999) return null;
+  const t = new Date(+m[1], +m[2] - 1, +m[3]);
+  return t.getFullYear() === +m[1] && t.getMonth() === +m[2] - 1 && t.getDate() === +m[3] ? t : null;
+}
+function ywLifeCalHm(s) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(s ?? "").trim());
+  return m && +m[1] < 24 && +m[2] < 60 ? [+m[1], +m[2]] : null;
+}
+// TA 那邊（時區 tz）某天幾點幾分 → 真的時間點（毫秒）。Fs 的反向：先猜、再用那個時間點的時差修正一次（夏令時間交界也對）
+function ywLifeCalWall(date, time, tz) {
+  const d = ywLifeCalYmd(date), hm = ywLifeCalHm(time);
+  if (!d || !hm) return null;
+  const wall = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hm[0], hm[1]).getTime();
+  if (!tz) return wall;
+  let t = wall;
+  for (let i = 0; i < 2; i++) t = wall - (Fs(new Date(t), tz).getTime() - t);
+  return t;
+}
+// ANGEL 公共事件（an_events）的掛勾：這張表現在沒有 starts_at（開始時間），所以永遠回 []。
+// 之後用追加遷移加上 starts_at（可以再加 ends_at、gen），這裡就會把有開始時間、沒撤掉（spread<>2）的事件排進來，不用改別的地方。
+function ywLifeCalAngel(e, t0, t1) {
+  try {
+    if (!e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_events'")) return [];
+    const cols = e.db.all("PRAGMA table_info(an_events)").map((r) => r.name);
+    if (!cols.includes("starts_at")) return [];
+    const ends = cols.includes("ends_at"), gen = cols.includes("gen");
+    return e.db.all(`SELECT id, title, body, src, starts_at${ends ? ", ends_at" : ""}${gen ? ", gen" : ""} FROM an_events WHERE spread <> 2 AND starts_at >= ? AND starts_at < ? ORDER BY starts_at, id LIMIT 500`, t0, t1).map((r) => ({
+      id: `event:${r.id}`, src: "event", gen: gen && r.gen ? (r.gen === "ai" ? "ai" : "data") : r.src === "user" ? "data" : "ai",
+      title: String(r.title ?? "").slice(0, 80), note: String(r.body ?? "").slice(0, 200), at: Number(r.starts_at), end: ends && r.ends_at != null ? Number(r.ends_at) : null,
+      who: r.src === "user" ? "user" : "world", char: null, state: "planned", ref: { event: String(r.id) }
+    }));
+  } catch {
+    return [];
   }
-  for (const n of ab(e).filter((s) => s.active)) {
-    let s = new Date(A);
-    for (let a = 0; a < 14; a++) {
-      const r = htA(n, s);
-      if (!r || r.getTime() - A.getTime() > 14 * 864e5 || (t.push({ uid: `${n.id}-${r.getTime()}`, title: `監督：${n.title}`, start: r, alarmMin: 0 }), s = new Date(r.getTime() + 6e4), n.repeat === "once")) break;
+}
+// q：{ from, to, char, src（陣列或逗號字串）, open, limit, after, all（.ics 用：不分頁，最多 ywLifeCalMaxItems 筆）}
+// 回結果，或 { status, error }
+function ywLifeCalendar(e, q = {}) {
+  const TP = globalThis.YWTaPhone;
+  if (!TP || typeof TP.planDays !== "function" || typeof TP.remindTitle !== "function") return { status: 503, error: "行事曆還沒載入完成，重新整理一次再試" };
+  const now = e.now(), nowMs = now.getTime(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const f = q.from == null || q.from === "" ? today : ywLifeCalYmd(q.from);
+  if (!f) return { status: 400, error: "from 要寫成 YYYY-MM-DD" };
+  let t = null;
+  if (q.to == null || q.to === "") { t = new Date(f); t.setDate(t.getDate() + 6); } else t = ywLifeCalYmd(q.to);
+  if (!t) return { status: 400, error: "to 要寫成 YYYY-MM-DD" };
+  if (t < f) return { status: 400, error: "to 不能比 from 早" };
+  const span = Math.round((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) - Date.UTC(f.getFullYear(), f.getMonth(), f.getDate())) / 864e5) + 1;
+  if (span > ywLifeCalMaxDays) return { status: 400, error: `一次最多查 ${ywLifeCalMaxDays} 天` };
+  let srcs = ywLifeCalSrcs;
+  if (q.src != null && q.src !== "") {
+    const asked = (Array.isArray(q.src) ? q.src : String(q.src).split(",")).map((x) => String(x).trim());
+    srcs = ywLifeCalSrcs.filter((x) => asked.includes(x));
+    if (!srcs.length) return { status: 400, error: `src 只能是 ${ywLifeCalSrcs.join("、")}` };
+  }
+  let cur = null;
+  if (q.after != null && q.after !== "") {
+    const m = /^(-?\d{1,16}):([\s\S]{1,300})$/.exec(String(q.after));
+    if (!m) return { status: 400, error: "after 要用上一頁回來的 next" };
+    cur = { at: Number(m[1]), id: m[2] };
+  }
+  const charId = q.char == null || q.char === "" ? "" : String(q.char), only = charId ? zA(e.db, charId) : null;
+  if (charId && !only) return { status: 404, error: "找不到這位角色" };
+  const from = Ye(f), to = Ye(t), end = new Date(t);
+  end.setDate(end.getDate() + 1);
+  const t0 = f.getTime(), t1 = end.getTime(), open = !!q.open, want = (s) => srcs.includes(s), chars = only ? [only] : En(e.db);
+  const items = [], notes = [], names = new Map(), p2 = (n) => String(n).padStart(2, "0");
+  const nameOf = (id) => {
+    if (!id) return null;
+    if (!names.has(id)) names.set(id, zA(e.db, id)?.name ?? null);
+    return names.get(id);
+  };
+  const dayAt = (d) => ywLifeCalYmd(d)?.getTime() ?? null, nextDay = (d) => { const x = ywLifeCalYmd(d); return x ? (x.setDate(x.getDate() + 1), x.getTime()) : null; };
+  const put = (it) => {
+    if (it.at == null || !Number.isFinite(it.at) || it.at < t0 || it.at >= t1) return;
+    if (charId && it.char !== charId) return;   // 只看一位角色：別的角色、只屬於你的事都不給
+    // open：做完的不要；除了待辦（過期沒做還是要做），已經過去的也不要
+    if (open && (it.done || (it.src !== "todo" && (it.allDay ? it.end ?? it.at + 864e5 : it.at) <= nowMs))) return;
+    const d = new Date(it.at), cn = it.char ? nameOf(it.char) ?? "TA" : null;
+    items.push({
+      id: it.id, src: it.src, gen: it.gen, label: ywLifeCalLabels[it.gen], title: it.title, note: it.note || "",
+      at: it.at, end: it.end ?? null, allDay: !!it.allDay, date: Ye(d), time: it.allDay ? "" : p2(d.getHours()) + ":" + p2(d.getMinutes()),
+      who: it.who, whoName: it.who === "user" ? "你" : it.who === "both" ? `你和${cn ?? "TA"}` : it.who === "world" ? "ANGEL.NET" : cn ?? "TA",
+      char: it.char ?? null, charName: cn, editable: !!it.editable, done: !!it.done, state: it.state || "", ref: it.ref || null,
+      ...(it.local ? { local: it.local } : {})
+    });
+  };
+  // 待辦（/api/todos）：有到期日的才排得進日子；TA 幫你加的（created_by 是角色）who 還是你，char 是那位 TA
+  if (want("todo")) for (const td of ub(e, !open)) {
+    if (!td.dueAt) continue;
+    const by = td.createdBy && td.createdBy !== "user" ? td.createdBy : null;
+    put({ id: `todo:${td.id}`, src: "todo", gen: "data", title: td.title, note: td.note, at: td.dueAt, who: "user", char: by, editable: true,
+      done: td.doneAt != null, state: td.doneAt != null ? "done" : "", ref: { todo: td.id, by: by || "user" } });
+  }
+  // 你的計畫（/api/life/plans）：照重複規則展開（TA 的手機同一套 planDays；建立前的日子不算）。
+  // 停掉的重複計畫不列；停掉的一次性計畫只在那天已經過了才列（跟 TA 的手機一樣）。open：只要還在進行、還沒到、還沒打卡的
+  if (want("plan")) {
+    const todayS = Ye(now);
+    for (const r of e.db.all("SELECT id, character_id, title, repeat, time, date, weekday, done_dates, active, created_at FROM plans ORDER BY time, id")) {
+      const rep = String(r.repeat ?? ""), active = Number(r.active) === 1, doneD = st(r.done_dates, []), hm = ywLifeCalHm(r.time);
+      if (open ? !active : !active && (rep !== "once" || String(r.date ?? "") > todayS)) continue;
+      const cid = r.character_id ? String(r.character_id) : null, since = r.created_at ? Ye(new Date(Number(r.created_at))) : "";
+      for (const d of TP.planDays({ repeat: rep, date: String(r.date ?? ""), weekday: r.weekday }, from, to, since)) {
+        const day = ywLifeCalYmd(d);
+        if (!day) continue;
+        const at = hm ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), hm[0], hm[1]).getTime() : day.getTime(), done = Array.isArray(doneD) && doneD.includes(d);
+        if (open && (done || at <= nowMs)) continue;
+        put({ id: `plan:${r.id}:${d}`, src: "plan", gen: "data", title: String(r.title ?? "").trim() || "你的計畫", note: `你的計畫（${nameOf(cid) ?? "TA"} 幫你記著）`,
+          at, end: hm ? null : nextDay(d), allDay: !hm, who: "user", char: cid, editable: true, done, state: done ? "done" : "", ref: { plan: String(r.id) } });
+      }
     }
   }
-  return ViA(t, "餘溫", A);
+  // 約好的約會（jobs date_start，還沒開始的）：地點找不到就不列（跟 ORA、TA 的手機一樣）
+  const dated = new Set();
+  if (want("date")) for (const j of e.db.all("SELECT id, run_at, payload, character_id FROM jobs WHERE type = 'date_start' AND status IN ('pending', 'running') AND run_at >= ? AND run_at < ? ORDER BY run_at, id", t0, t1)) {
+    const cid = String(j.character_id ?? ""), ch = cid ? zA(e.db, cid) : null, p = st(j.payload, null) || {}, sc = ch ? SQ(e, p.sceneId) : null;
+    if (!sc) continue;
+    const tr = wi(e, ch), at = Number(j.run_at);
+    dated.add(cid + "|" + Ye(new Date(at)));
+    put({ id: `date:${j.id}`, src: "date", gen: "data", title: `${tr === "bond" ? "出門" : "約會"}：${cu(sc, tr).name}`, note: `你和${ch.name}約好了`, at,
+      who: "both", char: cid, state: "planned", ref: { job: String(j.id) } });
+  }
+  // TA 答應的提醒（jobs reminder）：還沒到／送出了／沒送出（取消的不算）；約會前那一則，那天已經列了約會就不重複
+  if (want("reminder")) for (const j of e.db.all(`SELECT id, run_at, payload, status, character_id FROM jobs WHERE type = 'reminder' AND status ${open ? "= 'pending'" : "<> 'cancelled'"} AND run_at >= ? AND run_at < ? ORDER BY run_at, id`, t0, t1)) {
+    const p = st(j.payload, null) || {}, cid = j.character_id ? String(j.character_id) : null, at = Number(j.run_at);
+    if (/^約會：/.test(String(p.label ?? "").trim()) && dated.has(cid + "|" + Ye(new Date(at)))) continue;
+    const state = j.status === "done" ? "done" : j.status === "failed" ? "failed" : "planned", sub = TP.remindSub(p), said = sub.startsWith("你說：");
+    put({ id: `reminder:${j.id}`, src: "reminder", gen: "data", title: TP.remindTitle(p, state, nameOf(cid) || "") + (sub && !said ? "：" + sub : ""), note: said ? sub : "",
+      at, who: cid || "user", char: cid, done: state === "done", state, ref: { job: String(j.id) } });
+  }
+  // TA 已經排好的行程（daily 'schedule'）：只讀，不替 TA 排（跟主畫面 ?peek=1 一樣，不走 Wo、不叫模型、不寫 daily）。
+  // 關係還沒到能看行程的階段（跟 /schedule 同一個門檻；這裡用 bg(…, false) 只算不存）就只在 notes 說原因。
+  // 沒接上 AI 時的範本行程不列（TA 的手機同一套 ywTpSchedSrc 判斷），notes 說那天是範本。TA 的內心話（inner）不給。
+  if (want("schedule")) {
+    const a = new Date(f), b = new Date(t);
+    a.setDate(a.getDate() - 1);
+    b.setDate(b.getDate() + 1);   // TA 跟你時區不同：前後多讀一天，換算成你的日期再篩
+    for (const ch of chars) {
+      if (pi(ch) && !QS("schedule", bg(e, ch, true, false).stage, true)) {
+        notes.push({ src: "schedule", char: ch.id, charName: ch.name, why: "gate", text: mQ("schedule", wi(e, ch)) });
+        continue;
+      }
+      const tz = ch.data.timezone || null;
+      for (const r of e.db.all("SELECT date, data FROM daily WHERE kind = 'schedule' AND ref = ? AND date >= ? AND date <= ? ORDER BY date", ch.id, Ye(a), Ye(b))) {
+        const rows = ywDayRows(r.data), day = ywLifeCalYmd(r.date);
+        if (!rows.length || !day) continue;
+        if (ywTpSchedSrc(e, ch, rows, day) !== "ai") {
+          if (r.date >= from && r.date <= to) notes.push({ src: "schedule", char: ch.id, charName: ch.name, date: r.date, why: "template", text: "這天的行程是沒接上 AI 時的範本，不列出" });
+          continue;
+        }
+        const list = ywDayPublic(rows).map((x) => ({ ...x, at: ywLifeCalWall(r.date, x.time, tz) })).filter((x) => x.at != null).sort((x, y) => x.at - y.at);
+        list.forEach((x, i) => put({ id: `schedule:${ch.id}:${r.date}:${i}`, src: "schedule", gen: "ai", title: String(x.activity).slice(0, 80), note: x.place,
+          at: x.at, end: list[i + 1]?.at ?? null, who: ch.id, char: ch.id, ref: { schedule: ch.id, date: r.date },
+          local: tz ? { date: r.date, time: x.time, tz } : null }));
+      }
+    }
+  }
+  // 生日（你的：個人資料；TA 的：角色設定）、你們的紀念日（角色設定）。2/29 平年算 2/28（TA 的手機同一套 yearDay）；寫了年份的，那年以前不列
+  if (want("birthday") || want("anniversary")) {
+    const each = (md, fn) => {
+      const v = String(md ?? "");
+      if (!/\d{2}-\d{2}$/.test(v)) return;
+      for (let y = f.getFullYear(); y <= t.getFullYear(); y++) {
+        const d = TP.yearDay(y, v);
+        if (d && d >= from && d <= to && (!/^\d{4}-/.test(v) || d >= v)) fn(d, /^\d{4}-/.test(v) ? y - Number(v.slice(0, 4)) : 0);
+      }
+    };
+    if (want("birthday")) {
+      each(ot(e.db).birthday, (d) => put({ id: `birthday:user:${d}`, src: "birthday", gen: "data", title: "你的生日", at: dayAt(d), end: nextDay(d), allDay: true, who: "user", char: null }));
+      for (const ch of chars) if (typeof ch.data.birthday === "string")
+        each(ch.data.birthday, (d) => put({ id: `birthday:${ch.id}:${d}`, src: "birthday", gen: "author", title: `${ch.name} 的生日`, at: dayAt(d), end: nextDay(d), allDay: true, who: ch.id, char: ch.id }));
+    }
+    if (want("anniversary")) for (const ch of chars) (Array.isArray(ch.data.anniversaries) ? ch.data.anniversaries : []).forEach((x, i) => {
+      if (x && typeof x === "object") each(x.date, (d, k) => put({ id: `anniversary:${ch.id}:${i}:${d}`, src: "anniversary", gen: "author", title: String(x.label ?? "").trim().slice(0, 40) || "紀念日",
+        note: `你和${ch.name}的紀念日${k > 0 ? `・${k} 週年` : ""}`, at: dayAt(d), end: nextDay(d), allDay: true, who: "both", char: ch.id }));
+    });
+  }
+  if (want("event")) for (const ev of ywLifeCalAngel(e, t0, t1)) put(ev);
+  items.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  const counts = {};
+  for (const s of srcs) counts[s] = 0;
+  for (const it of items) counts[it.src]++;
+  const start = cur ? (() => { const k = items.findIndex((it) => it.at > cur.at || (it.at === cur.at && it.id > cur.id)); return k < 0 ? items.length : k; })() : 0;
+  const lim = q.all ? ywLifeCalMaxItems : Math.min(500, Math.max(1, Math.floor(Number(q.limit)) || 200)), page = items.slice(start, start + lim), last = page[page.length - 1];
+  let tz = null;
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { tz = null; }
+  return {
+    from, to, tz, now: nowMs, char: charId || null, src: srcs, open, items: page, total: items.length, counts,
+    next: start + lim < items.length && last ? `${last.at}:${last.id}` : null, notes, labels: ywLifeCalLabels,
+    ics: { src: ywLifeCalIcsQuery.src, open: true, back: ywLifeCalIcsQuery.back, ahead: ywLifeCalIcsQuery.ahead }
+  };
 }
+function ywLifeCalRoute(e, c) {
+  const q = c.req.query(), r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", limit: q.limit, after: q.after });
+  return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
+}
+// 訂閱的行事曆：ywLifeCalendar 那一段（ywLifeCalIcsQuery）原樣寫成 iCalendar。UID 沿用舊的寫法（待辦 id、提醒的 job id、計畫 id-時間），
+// 已經訂閱的手機不會整批重建。待辦提前 30 分鐘、提醒和計畫準時跳通知；整天的寫成 VALUE=DATE。回 null＝讀不到（路由回 503）
+function ywLifeCalIcs(e) {
+  const now = e.now(), a = new Date(now), b = new Date(now);
+  a.setDate(a.getDate() - ywLifeCalIcsQuery.back);
+  b.setDate(b.getDate() + ywLifeCalIcsQuery.ahead);
+  const r = ywLifeCalendar(e, { from: Ye(a), to: Ye(b), src: ywLifeCalIcsQuery.src, open: ywLifeCalIcsQuery.open, all: true });
+  if (r.error) return null;
+  const day = (ms) => Ye(new Date(ms)).replace(/-/g, "");
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Yuwen//Companion//ZH", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${Xw("餘溫")}`,
+    `X-YUWEN-SOURCE:${Xw(`/api/life/calendar?from=${r.from}&to=${r.to}&src=${r.src.join(",")}&open=1`)}`];
+  if (r.next) L.push(`X-YUWEN-TRUNCATED:${r.items.length}/${r.total}`);   // 超過 ywLifeCalMaxItems 筆：照實寫只放了前面幾筆
+  for (const it of r.items) {
+    const uid = it.src === "todo" ? it.ref.todo : it.src === "reminder" ? it.ref.job : it.src === "plan" ? `${it.ref.plan}-${it.at}` : it.id;
+    L.push("BEGIN:VEVENT", `UID:${uid}@yuwen`, `DTSTAMP:${Sv(now)}`);
+    if (it.allDay) L.push(`DTSTART;VALUE=DATE:${day(it.at)}`, `DTEND;VALUE=DATE:${day(it.end ?? it.at + 864e5)}`);
+    else L.push(`DTSTART:${Sv(new Date(it.at))}`, `DTEND:${Sv(new Date(it.end ?? it.at + 18e5))}`);
+    L.push(`SUMMARY:${Xw(it.title)}`);
+    if (it.note) L.push(`DESCRIPTION:${Xw(it.note)}`);
+    if (!it.allDay) L.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${Xw(it.title)}`, `TRIGGER:-PT${it.src === "todo" ? 30 : 0}M`, "END:VALARM");
+    L.push("END:VEVENT");
+  }
+  return L.push("END:VCALENDAR"), L.map(_vA).join(`\r
+`) + `\r
+`;
+}
+// ===== 共用的行事曆 end =====
 function qvA(e) {
   const A = [];
   for (const t of e.replace(/\r\n/g, `
@@ -46639,7 +46873,9 @@ function zUA(e) {
     return Lo.timingSafeEqual(d, Buffer.from(a)) ? (fGA(c, "yw_auth", a, { httpOnly: true, sameSite: "Lax", path: "/", maxAge: 3600 * 24 * 180, secure: c.req.url.startsWith("https") }), c.json({ ok: true })) : c.json({ error: "密碼不對" }, 401);
   }), i.get("/api/health", (c) => c.json({ ok: true, llm: A.llm.get().name })), i.get("/api/calendar.ics", (c) => {
     const E = c.req.query("k") ?? "", d = Cq(A);
-    return E.length !== d.length || !Lo.timingSafeEqual(Buffer.from(E), Buffer.from(d)) ? c.body("forbidden", 403) : c.body(ZvA(A), 200, { "content-type": "text/calendar; charset=utf-8" });
+    if (E.length !== d.length || !Lo.timingSafeEqual(Buffer.from(E), Buffer.from(d))) return c.body("forbidden", 403);
+    const ics = ywLifeCalIcs(A);   // 就是 GET /api/life/calendar 的那一段（ywLifeCalIcsQuery）
+    return ics == null ? c.body("calendar unavailable", 503) : c.body(ics, 200, { "content-type": "text/calendar; charset=utf-8" });
   }), i.get("/api/home/badges", c=>c.json(ywHomeBadges(A.db))),
     i.get("/api/home/summary", c=>ywHomeSummary(A,c)),
     i.get("/api/home/pair", c=>c.json(ywHomePair(A.db,c.req.query("who")))),
@@ -47907,7 +48143,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/life/daily/complete", async (c) => c.json(await NSA(A))), i.get("/api/life/journal", (c) => c.json(vSA(A, c.req.query("month") ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 7)))), i.put("/api/life/journal/:date", async (c) => {
     const E = await c.req.json();
     return RSA(A, c.req.param("date"), E.note ?? "", E.stickers), c.json({ ok: true });
-  }), i.get("/api/life/plans", (c) => c.json(ab(A))), i.post("/api/life/plans", async (c) => c.json(FSA(A, await c.req.json()))), i.delete("/api/life/plans/:id", (c) => (xSA(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/life/plans/:id/done", async (c) => c.json(await GSA(A, c.req.param("id")))), i.get("/api/life/period", (c) => c.json(Vw(A))), i.get("/api/life/cycle-preview", (c) => c.json(ywCyclePreview(A, c.req.query("c") ?? ""))), i.post("/api/life/period", async (c) => (jSA(A, await c.req.json()), c.json(Vw(A)))), i.delete("/api/life/period/:id", (c) => (JSA(A, c.req.param("id")), c.json(Vw(A)))), i.post("/api/life/trackers", async (c) => {
+  }), i.get("/api/life/plans", (c) => c.json(ab(A))), i.get("/api/life/calendar", (c) => ywLifeCalRoute(A, c)), i.post("/api/life/plans", async (c) => c.json(FSA(A, await c.req.json()))), i.delete("/api/life/plans/:id", (c) => (xSA(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/life/plans/:id/done", async (c) => c.json(await GSA(A, c.req.param("id")))), i.get("/api/life/period", (c) => c.json(Vw(A))), i.get("/api/life/cycle-preview", (c) => c.json(ywCyclePreview(A, c.req.query("c") ?? ""))), i.post("/api/life/period", async (c) => (jSA(A, await c.req.json()), c.json(Vw(A)))), i.delete("/api/life/period/:id", (c) => (JSA(A, c.req.param("id")), c.json(Vw(A)))), i.post("/api/life/trackers", async (c) => {
     const E = await c.req.json();
     return c.json(YSA(A, E.kind === "workout" ? "workout" : "water", Number(E.value) || 1, E.note));
   }), i.get("/api/life/wallet", (c) => c.json(Pw(A))), i.get("/api/wallet/paid", (c) => c.json(Zf(A))), i.get("/api/wallet/paid/check", (c) => {

@@ -374,10 +374,11 @@
     return { date: t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()), time: p2(t.getHours()) + ':' + p2(t.getMinutes()) };
   }
   // TA 答應的提醒：標題寫誰、怎麼提醒（還沒到／已經送出／沒有送出，說法不一樣）；副標是提醒什麼（通用的字就改用你當時說的話）
-  function remindTitle(p, status) {
-    var lb = norm(p.label), how = p.kind !== 'call' ? ['傳訊息提醒你', '傳訊息提醒了你'] : p.callKind === 'ask' ? ['打電話給你', '打了電話給你'] :
+  // who：誰會提醒（沒給就是「TA 」；GET /api/life/calendar 列好幾位角色時給名字）
+  function remindTitle(p, status, who) {
+    var w = norm(who) || 'TA ', lb = norm(p.label), how = p.kind !== 'call' ? ['傳訊息提醒你', '傳訊息提醒了你'] : p.callKind === 'ask' ? ['打電話給你', '打了電話給你'] :
       lb === '起床' ? ['打電話叫你起床', '打了電話叫你起床'] : ['打電話提醒你', '打了電話提醒你'];
-    return status === 'done' ? 'TA ' + how[1] : status === 'failed' ? 'TA 原本要' + how[0] : 'TA 會' + how[0];
+    return status === 'done' ? w + how[1] : status === 'failed' ? w + '原本要' + how[0] : w + '會' + how[0];
   }
   function remindSub(p) {
     var lb = norm(p.label), m = /提醒他：([\s\S]{1,60})$/.exec(norm(p.reason));
@@ -537,6 +538,7 @@
     publicDay: publicDay, mergeExtra: mergeExtra, retryState: retryState, retryUse: retryUse, once: once, running: running,
     album: album, music: music, kindLabel: kindLabel, addDays: addDays, cursorOf: cursorOf,
     calendar: calendar, monthOf: monthOf, monthAdd: monthAdd, yearDay: yearDay, planDays: planDays, weekdayOf: weekdayOf, MILES: MILES,
+    ymdOk: ymdOk, remindTitle: remindTitle, remindSub: remindSub,   // GET /api/life/calendar（index.app.js 的 ywLifeCal*）也用
     postGen: postGen, postGenLabel: postGenLabel, feedWhy: feedWhy
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
