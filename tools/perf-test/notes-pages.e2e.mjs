@@ -249,8 +249,13 @@ async function samplesCase(viewport,full) {
     assert.deepEqual(out.diary,['我的兔兔','我的手帳']);
 
     // 6) 音樂：沒有播放紀錄時，手帳和短信都說沒有（不放編的歌）
-    await diary.evaluate(()=>{ const i=WOS.instance(); i.openBook(i.state.data.books.find(b=>b.title==='我的手帳').id); });
-    await diary.waitForFunction(()=>WOS.instance().state.view==='book');
+    // 翻開《我的手帳》並等這一次翻完。視窗已經停在書頁時 view 本來就是 'book'，只看它等於沒等：
+    // 翻開的動作 650ms 後才收尾，收尾時會把面板關掉，剛打開的匯入面板就跟著不見。
+    const openMine=async()=>{
+      const was=await diary.evaluate(()=>{ const i=WOS.instance(), b=i.state.data.books.find(x=>x.title==='我的手帳'); i.openBook(b.id); return b.opened||0; });
+      await diary.waitForFunction((was)=>{ const s=WOS.instance().state, b=s.data.books.find(x=>x.title==='我的手帳'); return s.view==='book' && !s.opening && (b.opened||0)!==was; },was);
+    };
+    await openMine();
     await diary.evaluate(()=>WOS.instance().setState({sheet:'imp',imp:'music'}));
     await diary.waitForFunction(()=>document.body.innerText.includes('還沒有播放紀錄'));
     assert.equal(await diary.getByRole('link',{name:'打開音樂'}).count(),1);
@@ -280,8 +285,7 @@ async function samplesCase(viewport,full) {
     await music.waitForFunction(()=>JSON.parse(localStorage.getItem('warmth.np')||'null')?.playing===false);
     await home();
     diary=await open('Diary');
-    await diary.evaluate(()=>{ const i=WOS.instance(); i.openBook(i.state.data.books.find(b=>b.title==='我的手帳').id); });
-    await diary.waitForFunction(()=>WOS.instance().state.view==='book');
+    await openMine();
     await diary.evaluate(()=>WOS.instance().setState({sheet:'imp',imp:'music'}));
     const song=diary.locator('button.imp').filter({hasText:'雨停之前的那首歌'});
     await song.waitFor();
