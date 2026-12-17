@@ -46858,16 +46858,22 @@ function zUA(e) {
     const f = sc(A, d.id, { data: { blocked: ywBlkN(b) } });
     return A.bus.publish({ type: "refresh", scope: "characters" }), c.json({ blocked: f.data.blocked ?? null });
   }), i.post("/api/listen/say", async (c) => {
-    // 一起聽的房間：對方說話（mode=reply）或換歌時（mode=comment），用角色自己的模型、看著正在放的歌回一兩句。沒設定 AI 時回 { text: null }，頁面改用內建台詞。
+    // 一起聽的房間：對方說話（mode=reply）、換歌時（mode=comment）、點歌（mode=pick：對方點了一首 pickSong，或從候選 cands 裡由 TA 挑一首），
+    // 用角色自己的模型、看著正在放的歌回一兩句。mode=check 只回有沒有設定 AI（不呼叫模型）。
+    // 沒設定 AI 時回 { text: null, mock: true }：頁面不替 TA 說話，改顯示「還沒有設定 AI」（os/Music.dc.html，2026-12-17）。
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
     if (!d) return c.json({ error: "not found" }, 404);
     if (d.data.blocked) return c.json({ error: "你拉黑了 TA，房間裡 TA 不會說話" }, 403);
     const L = A.llm.get({ characterId: d.id });
+    if (E.mode === "check") return c.json({ ready: L.name !== "mock", mock: L.name === "mock" });
     if (L.name === "mock") return c.json({ text: null, mock: true });
     const so = E.song && typeof E.song == "object" ? E.song : {}, cut = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
     const title = cut(so.title, 80), artist = cut(so.artist, 60), lyric = cut(so.lyric, 80), pos = Math.max(0, Math.round(Number(so.pos) || 0)), dur = Math.max(0, Math.round(Number(so.dur) || 0));
-    const mode = E.mode === "comment" ? "comment" : "reply", text = cut(E.text, 300);
+    const mode = E.mode === "comment" ? "comment" : E.mode === "pick" ? "pick" : "reply", text = cut(E.text, 300);
     if (mode === "reply" && !text) return c.json({ error: "沒有內容" }, 400);
+    const ps = E.pickSong && typeof E.pickSong == "object" ? E.pickSong : {}, pTitle = cut(ps.title, 80), pArtist = cut(ps.artist, 60);
+    const cands = mode === "pick" && Array.isArray(E.cands) ? E.cands.slice(0, 8).map((x) => ({ id: cut(x && x.id, 40), title: cut(x && x.title, 80), artist: cut(x && x.artist, 60) })).filter((x) => x.id && x.title) : [];
+    if (mode === "pick" && !cands.length && !pTitle) return c.json({ error: "沒有歌" }, 400);
     const hist = (Array.isArray(E.history) ? E.history : []).slice(-10).map((x) => `${x && x.k === "me" ? "對方" : x && x.k === "sys" ? "（系統）" : "你"}：${cut(x && x.t, 80)}`).join("\n");
     const cv = Rt(A, d.id), recent = ta(A.db, cv.id, null, 8).filter((m) => m.kind === "text" && (m.sender === "user" || m.sender === d.id)).slice(-6).map((m) => `${m.sender === "user" ? "對方" : "你"}：${cut(m.content, 60)}`).join("\n");
     const mm = (x) => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
@@ -46879,15 +46885,24 @@ function zUA(e) {
     // 一起聽寫進記憶的那幾筆（source=listen；被她在記憶頁刪掉、改掉的不算）
     const mem = (() => { try { return A.db.all("SELECT content FROM memories WHERE character_id = ? AND source = 'listen' AND retracted_at IS NULL AND superseded_by IS NULL ORDER BY created_at DESC LIMIT 3", d.id).map((x) => `- ${cut(x.content, 160)}`).join("\n"); } catch { return ""; } })();
     const pr = `（導演提示）${now}${again ? "（這首你們以前一起聽過）" : ""}
-${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 600)}\n` : ""}${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房間裡剛剛的對話：\n${hist}\n` : ""}${mode === "reply" ? `對方剛在房間裡說：「${text}」。回對方。` : "剛換到這首歌。很自然地說一句你對這首歌或此刻的感覺（可以不講話的話，就說一句很短的）。"}`;
+${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 600)}\n` : ""}${recent ? `你們稍早在聊天室聊過：\n${recent}\n` : ""}${hist ? `房間裡剛剛的對話：\n${hist}\n` : ""}${mode === "reply" ? `對方剛在房間裡說：「${text}」。回對方。` : mode === "pick" && cands.length ? `輪到你點一首歌。候選：\n${cands.map((x, i) => `${i + 1}. 《${x.title}》${x.artist ? `－${x.artist}` : ""}`).join("\n")}\n${text ? `對方剛說：「${text}」\n` : ""}照你自己的喜好挑一首。第一行只寫你選的編號（一個數字），第二行用一句話（30 字以內）跟對方說為什麼想聽這首。` : mode === "pick" ? `對方剛點了《${pTitle}》${pArtist ? `－${pArtist}` : ""}，排進了你們一起聽的佇列。用一句話回應對方點的這首歌。` : "剛換到這首歌。很自然地說一句你對這首歌或此刻的感覺（可以不講話的話，就說一句很短的）。"}`;
     let out = "";
     try {
       out = String(await L.stream({ purpose: "chat", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, void 0, { onFinish: () => {} }) ?? "");
     } catch (x) {
       return c.json({ text: null, error: String(x && x.message || "").slice(0, 120) });
     }
-    out = rf(out).replace(/^["「『]|["」』]$/g, "").split(/\n+/).map((x) => x.trim()).filter(Boolean).slice(0, 2).join("\n").slice(0, 120);
-    return c.json({ text: out || null });
+    let lines = rf(out).split(/\n+/).map((x) => x.trim()).filter(Boolean), pick = null;
+    if (cands.length) {
+      // 第一行是編號（「2」「2.」「選 2」）；沒寫編號就看有沒有提到候選的歌名。兩個都沒有就當沒挑出來，不替 TA 決定
+      const m = lines.length ? /^[^\d\n]{0,6}(\d{1,2})[\s.、:：)）]*(.*)$/.exec(lines[0]) : null;
+      const n = m ? Number(m[1]) : 0;
+      if (n >= 1 && n <= cands.length) { pick = cands[n - 1].id; lines = (m[2] ? [m[2]] : []).concat(lines.slice(1)); }
+      else { const hit = cands.find((x) => lines.join(" ").indexOf(x.title) >= 0); if (hit) pick = hit.id; }
+      if (!pick) return c.json({ text: null, error: "TA 這次沒有挑出歌" });
+    }
+    out = lines.map((x) => x.replace(/^["「『]|["」』]$/g, "").trim()).filter(Boolean).slice(0, 2).join("\n").slice(0, 120);
+    return c.json(pick ? { text: out || null, pick } : { text: out || null });
   }), i.post("/api/link/reply", async (c) => {
     // 聯機好友（os/Link.html）：你帶進聯機聊天室的角色，用你自己的模型、看著最近的對話回一兩句（外殼的 os/link-guests.js 再把這幾句以角色的名義發到聊天室）。
     // 人設只在這台裝置上組成提示詞、送給你自己設定的模型；聯機伺服器只收到角色說出來的話。沒設定 AI 時回 { text: null, mock: true }，角色就不接話。

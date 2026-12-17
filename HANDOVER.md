@@ -399,7 +399,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`node tools/device-test/run.js angel`（清理、計費常數、各種錯誤的橫幅文字與按鈕）、`PERF_ONLY=angel node tools/perf-test/perf.mjs`（真的瀏覽器：沒有模型、402 額度用完、送出後斷線三種橫幅，手機 390×844 和平板 820×1180 截圖）。兩個都加進 `.github/workflows/check.yml`。
 - 遷移：沒有改資料表；新增一個設定鍵 `an:prune`（`rollback()` 本來就會刪 `an:%`）。回滾：還原程式即可（舊程式不讀 `an:prune`、`an:st.fail`，會忽略）。
 
-## 7p. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
+## 7q. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
 
 - **朋友圈**（`os/Moments.dc.html`）：
   - 「ANGEL.NET 動態廣場」改成打開新版 `os/Angel.html`（`WOS.go`，跟其他 App 一樣從按鈕放大）。
@@ -424,7 +424,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - 社團群聊照舊用 `purpose: "task"`（mock kind `group`），另加 `tag: "angel"`：用量紀錄記成 `angel`（跟 `yw-angel.js` 一樣），不再混進群聊。N1 的 `'angel'` 計費常數合併後，換成那個常數。
   - 舊版社團搬進新版是 K4b。
 
-## 7p. 角色生命檔案：後端、資料與頁面（2026-12-17）
+## 7r. 角色生命檔案：後端、資料與頁面（2026-12-17）
 
 分兩部分做完：第一部分是後端與資料（規格第 1–6 點，下面前八項），第二部分是頁面與入口（第 7–9 點，最後的「生命檔案頁面」）。
 
@@ -462,7 +462,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - 資料庫：第二部分**沒有遷移**。回滾：退掉這次提交就好（拿掉 `os/LifeFile.html`、`os/lifefile.*`、`os/skin/LifeFile.css`、`tools/lifefile-test/lifefile.e2e.mjs`，還原 `os/Main.dc.html`、`os/char-plus.js`、`os/hub-views.js`、`os/memory-eyes.js`、`os/bridge.js`、`warmth-os.js`、`sw.js`、`.github/workflows/check.yml`，再跑一次 `node tools/check/architecture.mjs --write-routes`）。使用者按「存成我的版本」存進去的時間軸是一般角色資料，退版後角色設定照樣讀得到。
   - 測試：`node tools/lifefile-test/lifefile.e2e.mjs`（CI 會跑，181 項），真的瀏覽器，手機 390×844 與 iPad 820×1180：從資料卡進來、五個分頁的內容與出處章、**打開頁面看遍五個分頁不叫模型**（外殼記下所有 `/api` 請求：沒有 `/api/ai/*`、`/inner`；模型的任何方法都沒被呼叫）、固定句不顯示、經歷 60 筆＋捲到底載入全部不重複＋種類篩選、夢不混進經歷、「這不像 TA」重新整理後還在再復原、沒聊過的角色照實說並能去聊天、情緒引擎關著照實說且「打開情緒引擎」真的打開、AI 草稿沒按不叫模型／先問一次／「再想想」不存／「確定存」連按兩下只存一次且背景故事不變、三個入口與 `?c=`（含 `&tab=`）、上次看的角色不在了；每個分頁檢查沒有左右捲動、按鈕至少 44px、字至少 11px、沒有「他／她」。`LIFEFILE_SHOTS=資料夾` 存截圖（手機另有夜間主題一張）。
 
-## 7q. 主畫面和「我的」不放假資料（2026-12-17）
+## 7s. 主畫面和「我的」不放假資料（2026-12-17）
 
 - **天氣小組件**（`os/Home.dc.html` 的 `wxRead`／`wxView`／`wxSync`）：只讀天氣瓶存在這台裝置的 `warmth.bottle.v1`（城市、來源）和 `warmth.bottle.wx`（天氣），新霓市來源讀 `warmth.neon.save` 並標「新霓市（虛構）」。寫死的小雨／晴朗／多雲三筆、按同步就輪播下一筆的假同步、另一份死碼都刪了。右上角的按鈕走天氣瓶同一套 `WeatherBottle.weather().refresh(city,{force})`，剛更新過或失敗都照實說。沒有資料時是空狀態（虛線雲＋原因：還沒有天氣資料／連不上天氣服務／還沒選城市，怎麼拿到）。主畫面有放天氣才載 `weather-bottle/wb-core.js`。
 - **TA 的近況**：`os/adapters.js` 新的 Home 轉接器 `inst.wosLife(k,'sched')` 讀 `GET /api/characters/:id/schedule?peek=1`。`index.app.js` 的 `ywSchedView` 多了 `request.peek`（`ywScheduleResponse` 的 GET 帶 `?peek=1` 時才有）：當天還沒排行程就回空的 `today:[]`，不呼叫 `Wo`（不替 TA 排、不呼叫模型、不寫 `daily`）；POST regen 不受影響。畫面標「AI 生成」（行程沒有 `source`）或「依資料整理」（`local`／`fallback`）；沒有行程寫「今天還沒有行程」，關係還沒到寫後端的原因（例如「到「朋友」就能…」）。設計稿的 `SCHED` 作息表、日期亂數的 `moodOf`、`NMOOD` 拿掉了。點小組件打開 TA 的一天（`sessionStorage warmth.schedule.char` 帶角色）。
@@ -473,7 +473,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`PLAYWRIGHT_MODULE=… node tools/perf-test/home-widgets.e2e.mjs`（真的 SQLite：天氣等於天氣瓶的資料、按同步不輪播、近況等於排好的行程和標籤、`peek=1` 不寫 `daily` 也不呼叫模型〔對照組不帶 peek 會排〕、showMood=false／情緒引擎關掉不顯示心情、徽章失敗沒有數字／回 3 和 2 就顯示 3 和 2、「我的」切隱身後後端 mode 跟著變、回到在線還原、空狀態；`HOME_WIDGETS_SHOTS=<資料夾>` 另存 390×844 與 820×1180 空狀態／有資料的截圖）。已加進 `.github/workflows/check.yml`。
 - 遷移：沒有改資料表，沒有新的設定鍵；`warmth.settings` 多一個欄位 `onlinePrev`。回滾：還原程式即可（舊程式不讀 `peek`、`onlinePrev`，會忽略）。
 
-## 7p. TA 的手機：誠實標示、相冊、行事曆、公開動態、音樂收藏（2026-12-17）
+## 7t. TA 的手機：誠實標示、相冊、行事曆、公開動態、音樂收藏（2026-12-17）
 
 - **範本不當成 TA 的內容**：每天生成的手機內容（歌單、備忘錄、搜尋紀錄、行程、軌跡、相冊的文字照片、花費、和身邊的人的聊天、角色之間的私聊、日記）都記 `src:'ai'|'template'`＋`why`（`no-model` 沒設定模型／`failed` 這次 AI 沒回應／`template` 以前留下的範本）。範本那一塊後端直接清空不給畫面（`YWTaPhone.publicDay` 等），手機照實說「這次沒有接上 AI」，給兩顆真的按鈕「重試」「去設定 AI」。
   舊快取沒有 src：用同一個種子重算範本比對，對不上再看範本句子（`yw-taphone.js` 的 daySrc／extraSrc／scheduleSrc／aiChatSrc／diarySrc）。
@@ -496,7 +496,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 資料：除了 `posts.gen` 沒有改資料表，只在 `daily.data` 的 JSON 多 src／why（ai_chats 每一則多 src），多一個設定鍵 `taphone:retry:<角色 id>`。回滾：revert 即可；舊程式不認得這些欄位，會照舊把範本內容當成 TA 的顯示。
 - 沒做：「和 TA 一起聽」按鈕（見上）；月曆不顯示農曆和節日（沒有真的資料來源）。
 
-## 7p. 夢境資料安全：不靜默刪除、可以匯出、分級規則先組裝（2026-12-17）
+## 7u. 夢境資料安全：不靜默刪除、可以匯出、分級規則先組裝（2026-12-17）
 
 - **不再靜默刪除**（`os/dream-store.js`）：以前 `save()` 只留最近 40 個夢、每個夢最後 400 句，照樣回 `true`。現在 40／400 只是「建議」，超過了一個字都不刪；`save()` 一律回 `{ ok, over:'dreams'|'lines'|null, count, long, quota, error, db }`。`ok:false` 時 `error`：`quota`（QuotaExceededError）、`write`（瀏覽器不讓寫）、`read`（讀不到原本的存檔：為了不用空白蓋掉它，所以不寫）、`newer`（新版 App 寫的存檔，不蓋）。存檔 JSON 壞掉時，覆寫前先原樣搬到 `warmth.dream.broken.v1`；讀不懂的舊項目放進 `other` 原樣留著。清單是空的時候照實說原因（`YWDream.health()`）。
 - **超過建議上限**（`os/dream.js` 的 `saved`／`flushOver`／`overSheet`／`overBox`）：手上的回覆寫完後跳出「夢存得有點多了」，照實說幾個夢／幾句、沒刪任何東西，兩個真的動作：「匯出 JSON」（`exportFile`：下載 `warmth-dreams-日期.json`，內容 `{ app:'warmth.dream', v:1, dreams, archive, mem, other }`）和「封存舊的夢」（夢太多＝移到剩 35 個；句子太多＝最舊的 5 個；不含正在看的這個）。按「之後再說」這次打開不再跳，但「我的夢」上方一直有提示框和同樣兩個按鈕。
@@ -512,7 +512,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試（CI 都會跑）：`node tools/check/dream-store.test.mjs`（77 項，node vm 跑真的 `os/dream-store.js`＋`os/dream.js`＋假 DOM）：第 41 個夢／第 401 句不刪、QuotaExceededError、讀不到不寫、壞 JSON 先備份、封存來回（兩邊有同一個 id 時兩份都留）、9 千字設定【分級】第一段、停真的中止（假 fetch 的 signal）、換一個回覆等待中舊的還在、連按兩下、示範不進記憶、刪除確認寫雲端。`node tools/check/dream.e2e.mjs`（136 項，真的瀏覽器，手機 390×844 和 iPad 820×1180，`DREAM_SHOTS=資料夾` 存截圖）：從畫面做第 41 個夢、提示、真的下載 JSON、封存與拿回、「■ 停」讓外殼收到的 signal 中止、刪除與回到夢裡的確認、上次醒來的小記、截掉設定的提示、每個畫面沒有左右捲動、按鈕至少 44px、字至少 11px。
 - **遷移**：沒有資料表變更；`warmth.dream.v1` 格式不變（只多了選填欄位 `alts`、`demo`、`wakes`、`other`），新 key `warmth.dream.archive.v1`、`warmth.dream.broken.v1`。**回滾**：還原程式即可，封存資料留著（舊程式不讀它，要拿回來只能用新版或手動搬）。**注意**：舊版 `save()` 會把超過 40 個夢、400 句的部分刪掉——已經存了超過 40 個夢的使用者，整個退版後第一次存檔就會丟資料；比較安全的退法是只退 `os/dream.js`／`os/dream.css`／`os/Dream.html`，保留新的 `os/dream-store.js`（舊畫面跟新的 store 一起也能用，只是存檔失敗時舊畫面不會提示）。
 
-## 7r. 心情日曆存檔，聊天的心情月曆改讀真實快照（2026-12-17）
+## 7v. 心情日曆存檔，聊天的心情月曆改讀真實快照（2026-12-17）
 
 - **你的心情會存起來**：新的 `os/mood-store.js`（`window.YWMoodStore`）存在 `localStorage warmth.mood.v1`＝`{v:1, days:{'YYYY-MM-DD':{mood:0–7, note, lock, at}}}`。依身分隔離（`yw-idn.js` 自動加前綴，小號是 `idn:<id>:warmth.mood.v1`），不在雲端存檔的排除清單裡，照常同步。最多 1500 天：滿了不再新增、照實說（統計頁也會寫），已經有的那天照樣能改、能刪（某一天的面板「刪除這天的紀錄」要按兩次）。整份讀不懂的舊資料先整份另存 `warmth.mood.v1.bak`；讀不懂的某幾天、不認得的欄位原樣留在存檔裡（在那天重新記時舊的收進 `replaced`）；空間不足時說原因、原本的不動。所有存取都包 try/catch。
 - **心情日曆**（`os/Mood.dc.html`）：拿掉 `rnd()` 亂數歷史（過去的日子以前 84% 會被畫上假的心情）、寫死的 TA 回話 `CMT`、`HIS`（TA 的心情跟著你選的變）和「某某 的批註」卡。沒有紀錄的日子是空的，空的月份寫原因（「十一月沒有你的紀錄。點哪一天都可以補記。」）。記完泡泡只說「今天的心情記下來了」，不是 TA 的話。「只有我看得到」改成「日記上鎖」：打開那一天時先遮住，點了才顯示（以前這個開關沒有作用）。
@@ -521,6 +521,21 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **舊使用者會看到**：心情日曆過去的格子變空白（原本是亂數畫的，從來沒有存過），TA 的方塊變少（只剩真的快照）。更新說明要講清楚。
 - 測試：`PLAYWRIGHT_MODULE=… node tools/perf-test/mood.e2e.mjs`（真的 SQLite、三位角色：記今天的心情、重新整理後還在；上個月沒有資料的格子全空；有快照的那天是當天最後一筆、沒有快照的日子沒有方塊；不顯示心情／沒開情緒引擎沒有方塊並說原因、連到角色設定；畫面和原始碼都沒有舊的寫死回話；切到小號看不到主身分的紀錄、回主身分看不到小號的；1500 天滿了不丟舊的、照實說、刪一天就能記；讀不懂的資料另存 `.bak`；`MOOD_SHOTS=<資料夾>` 存 390×844、820×1180 截圖）。`node tools/perf-test/state-history.e2e.mjs` 後半段：聊天月曆只把有快照的那天上色（喜悅的顏色、當天最後一筆）、其他天空白、標「模擬心情」，不顯示心情的角色有快照也不上色，記了心情後「我的今日心情」跟著變。`node tools/device-test/run.js mood-store`（存檔的上限、`.bak`、保留讀不懂的資料、空間不足、快照取最後一筆）。兩支 e2e 都加進 `.github/workflows/check.yml`。
 - 遷移：沒有改資料表；新增 localStorage 鍵 `warmth.mood.v1`（和讀不懂時的 `.bak`）。`sw.js` 的預先快取加了 `os/mood-store.js`。回滾：還原程式即可，使用者的紀錄留在 `warmth.mood.v1`（舊版不讀，畫面會回到亂數，但存檔不會被刪）。
+
+## 7w. 一起聽不再放冒名台詞（2026-12-17）
+
+- **以前**：音樂 App 的一起聽房間會把寫死的句子當成 TA 說的話：開房固定推 `W.say[2]`、每 22 秒輪播、你點歌固定回「這首我也很想聽。／好，排上了。」、沒接 AI 或呼叫失敗時改用固定句；`os/adapters.js` 給 App 裡的角色塞通用句（「副歌那句，再放一次。」…），名字剛好是沈硯／江逾白／顧聞舟的角色還沿用設計稿的台詞、最愛的歌和「在線」狀態。
+- **現在**（`os/Music.dc.html` 的 `isDemo`／`taAsk`／`taPush`／`aiNote`／`aiProbe`／`liveComment`／`roomReset`；`os/adapters.js` 音樂一起聽轉接器的 `inst.aiSay`／`aiCheck`／`aiStop`／`liveWho`）：
+  - App 裡的角色（轉接器標 `live`）：房間裡 TA 說的每一句都來自 TA 自己的模型（`POST /api/listen/say`），泡泡旁標「AI 生成」（房間聊天、房間畫面的泡泡、播放器上方的泡泡、樣式「格子」頭像上方都有）。開房只有一行系統訊息「某某 加入了一起聽」；你按邀請開的房，TA 先對正在放的歌說一句（comment）；之後每首歌放超過 20 秒最多說一次。
+  - 你說話（reply）、你點了一首歌（新的 `mode:'pick'`＋`pickSong`）、請 TA 推薦／TA 自己點歌（約 25 秒，一個房間一次）／打開投票分頁時 TA 投票（`mode:'pick'`＋`cands` 候選，模型回編號＋一句理由，後端回 `pick`）。沒挑出來就不點、不投，不替 TA 決定。切歌、暫停這些指令照做，但用系統訊息說（「已切到下一首」「要讓某某切歌，先開放切歌權限」＋按鈕），不冒用 TA 的口吻。
+  - 沒設定 AI（後端回 mock）：不替 TA 說話，房間聊天的最下面一張卡「還沒有設定 AI，TA 沒辦法說話」＋「去設定 AI」（`WOS.go('AI.html')`）；開房時先用 `mode:'check'` 問（不呼叫模型），聊天分頁亮紅點、跳一次提示。呼叫失敗：「TA 暫時無法回應」＋模型回的原因＋「再試一次」（重送剛才那一句）；失敗後 TA 自己開口的（換歌、點歌、投票）先停，等你按再試一次。拉黑：照後端的話說「你拉黑了 TA，房間裡 TA 不會說話」。
+  - 設計稿的三位示範角色（只在單獨打開 `os/Music.dc.html`、不是 App 裡時）：照舊說設計稿的台詞，每一句標「範例」，邀請的提示也寫「（範例）」。
+  - 邀請名單裡 App 角色的狀態改成「聊天室裡的角色」（不再寫「在線」），邀請中寫「正在開房間⋯」、開好寫「已和某某開始一起聽」（App 裡的角色不會回覆邀請）。沒有新增任何「和 TA 一起聽」按鈕；App 角色的一起聽照舊也可以從聊天室開。
+  - 離開：結束一起聽、關掉這頁時，房間的計時（`rlater` 記在 `rtimers`）、說話泡泡的計時、還在路上的請求（`AbortController`）一起清掉；晚到的回覆看 `rsid` 丟掉，不會跑進下一個房間。
+  - 聊天分頁出現新訊息、提示卡時自己捲到最下面（`chatEnd`）。**順便發現**：dc-runtime 呼叫 `componentDidUpdate` 時只給 prevProps、不給 prevState，`Music.dc.html` 的 `componentDidUpdate(pp, ps)` 一開頭 `if (!ps) return` 所以整段都沒在跑（房間自動捲動、歌詞捲動、寫 `warmth.np`）。這包只補了房間聊天的捲動，其餘沒動，另開一包處理。
+- **後端**（`index.app.js` 的 `/api/listen/say`，只改這支）：多 `mode:'check'`（回 `{ ready, mock }`，不呼叫模型）和 `mode:'pick'`（`pickSong` 或 `cands`；候選時解析第一行的編號，沒編號就找回覆裡的歌名，都沒有回 `{ text:null, error }`）。計費照舊：`purpose:"chat"`、mock kind `chat`。注意：有模型時多了「TA 自己點歌」（一個房間一次）、「投票」（打開投票分頁才問）、「你點歌的回應」三種呼叫，算在原本這支的同一個類別。
+- **測試**：`PLAYWRIGHT_MODULE=… node tools/voice-music-test/voice-music.e2e.mjs`（整支 103 項，加進 `.github/workflows/check.yml`；只跑一起聽：`VM_ONLY=listen`）。新加三段：沒有模型（房間說話、點歌、放歌、投票、TA 點歌都沒有任何 TA 的話、畫面上沒有任何以前的固定句、「去設定 AI」真的打開 AI 設定、你點歌送的是 `mode:'pick'`、沒有任何模型呼叫）；假模型（開房、回覆、點歌、推薦、投票、換歌後每一句都標「AI 生成」，推薦附「加入佇列」，失敗顯示「TA 暫時無法回應」＋「再試一次」且按了會重送，結束後計時與提示清空）；設計稿模式（示範台詞都標「範例」）。截圖（390×844、820×1180：沒有模型、有模型、失敗，另有格子樣式、房間泡泡、播放器泡泡、示範）存到 `VM_SHOTS=資料夾`。
+- **遷移**：沒有（沒有資料表、沒有新的 localStorage 鍵）。**回滾**：還原這個提交即可；舊程式不送 `check`／`pick`，後端多的兩種 mode 不會被用到。
 
 ## 8. localStorage 一覽
 
