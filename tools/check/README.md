@@ -84,6 +84,10 @@ ANGEL_DESKTOP=1 node tools/check/angel-events.e2e.mjs # 桌面重跑同一流程
 node tools/check/angel-sharing.test.mjs # ANGEL.NET 生活分享、輪替、安靜時段與遲到的模型回覆
 node tools/check/angel-sharing.e2e.mjs # 開啟與撤回授權、活動類別與心情隱藏
 node tools/check/angel-revoke.e2e.mjs # 生成期間停用再恢復，原請求不得發布
+node tools/check/phone-permission.e2e.mjs # 手機、日記授權、延遲回覆、到期及共用重試
+node tools/check/phone-pair.e2e.mjs # 兩部角色手機並行讀取、角色封鎖和共同對話
+node tools/check/phone-lease.e2e.mjs # 行動版到期、手動上鎖、跨視窗撤回及切換角色
+PHONE_DESKTOP=1 node tools/check/phone-lease.e2e.mjs # 桌面版重跑
 node tools/check/angel-music-privacy.e2e.mjs # 電台歌單、手機隱私鎖、深夜故事與中斷
 node tools/check/living-soul.test.mjs # 活動選擇、心情與時間邊界
 node tools/check/living-soul.e2e.mjs # 不開聊天室補算 72 小時，取最近 24 小時，暫停後不補發
