@@ -129,6 +129,7 @@ jobs:
           node tools/perf-test/window-roots.e2e.mjs
           node tools/perf-test/window-cache.e2e.mjs
           node tools/perf-test/window-cost.e2e.mjs
+          node tools/perf-test/prewarm.e2e.mjs
           node tools/perf-test/monitor.e2e.mjs
           node tools/perf-test/library-input.e2e.mjs
           node tools/perf-test/tab-swap.e2e.mjs

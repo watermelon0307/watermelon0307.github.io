@@ -186,7 +186,7 @@
     'fluid.ultra': {'zh-Hant': '極致', 'zh-Hans': '极致', 'ja': '高品質', 'ko': '최고 품질', 'en': 'Quality'},
     'fluid.motion': {'zh-Hant': '介面動畫', 'zh-Hans': '界面动画', 'ja': '画面アニメーション', 'ko': '화면 애니메이션', 'en': 'Interface motion'},
     'fluid.glass': {'zh-Hant': '玻璃模糊', 'zh-Hans': '玻璃模糊', 'ja': '背景ぼかし', 'ko': '배경 흐림', 'en': 'Glass blur'},
-    'fluid.preload': {'zh-Hant': '閒置時預載朋友圈', 'zh-Hans': '空闲时预载朋友圈', 'ja': '待機時に投稿を先読み', 'ko': '유휴 시 피드 미리 로드', 'en': 'Preload Moments when idle'},
+    'fluid.preload': {'zh-Hant': '閒置時預載聊天與朋友圈', 'zh-Hans': '空闲时预载聊天与朋友圈', 'ja': '待機時にチャットと投稿を先読み', 'ko': '유휴 시 채팅과 피드 미리 로드', 'en': 'Preload Chat and Moments when idle'},
     'fluid.hz': {'zh-Hant': '3D 目標幀率', 'zh-Hans': '3D 目标帧率', 'ja': '3D 目標フレームレート', 'ko': '3D 목표 프레임 속도', 'en': '3D frame target'},
     'fluid.auto': {'zh-Hant': '自動', 'zh-Hans': '自动', 'ja': '自動', 'ko': '자동', 'en': 'Auto'},
     'fluid.limit': {'zh-Hant': '裝置或系統偏好限制了部分效果', 'zh-Hans': '设备或系统偏好限制了部分效果', 'ja': '端末の設定により一部の効果が制限されています', 'ko': '기기 설정에 따라 일부 효과가 제한됩니다', 'en': 'Device or system settings limit some effects'},

@@ -983,6 +983,7 @@
       try { return !w.unloaded && w.frame.contentWindow === win; } catch { return false; }
     };
     if (pendingTab && !pendingTab.controller.signal.aborted && matches(pendingTab.target)) return pendingTab.target;
+    if (prewarm && matches(prewarm)) return prewarm;
     return wins.find(matches);
   }
   function interrupt(next) {
@@ -1010,7 +1011,7 @@
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
   function moving(on) { layer && layer.classList.toggle("wos-moving", on); }
   function begin() { leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
-  function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); syncDream(); const f = queued; queued = null; if (f) f(); } }
+  function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); syncDream(); const f = queued; queued = null; if (f) f(); if (wins.length === 1) armPrewarm(); } }
 
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
   const LAUNCH = {
@@ -1202,6 +1203,8 @@
   }
   function evictionKey(cap, newest) {
     let victim = null, least = Infinity;
+    // 閒置預載、還沒被打開過的那份先讓位：它不能擠掉使用者自己關掉的 App。
+    for (const [key, candidate] of warm) if (candidate.spare && candidate !== newest && !keepsAlive(candidate)) return key;
     const weigh = cap > 2 && !window.WarmthFluid?.policy?.limited;
     for (const [key, candidate] of warm) {
       if (keepsAlive(candidate)) continue;
@@ -1277,10 +1280,69 @@
     clearTimeout(w.warmT);
     if (w.unloaded || (url && w.url !== url)) { removeWin(w); return null; }
     w.el.classList.remove("warm");
+    w.spare = false;
     if (w.page === "Main") w.el.inert = false;
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
     return revisited(w);
   }
+  // ---------- 閒置預載 ----------
+  // 停在主畫面、沒有操作時，先在背景把「聊天」的文件建好，放進 warm（跟剛關掉的 App 同一條路）。
+  // 第一次點開聊天就不用等新文件載入。量測見 docs/warmth-monitor-2026-12-17.md 與 tools/perf-test/prewarm.mjs。
+  // 只在性能設定允許預載時做（省電、省流量、降級都不做）、裝置記憶體至少 4 GB、warm 還有空位（不擠掉使用者剛關的 App）。
+  // 載入排進背景任務佇列的最低優先（os/tasks.js）：分頁在背景、有前景操作時都不會開始；使用者剛點過就重新等。
+  const PREWARM_PAGE = "Main", PREWARM_QUIET = 2500;
+  let prewarm = null, prewarmT = 0, prewarmCount = 0;
+  function prewarmOk() {
+    let memory = 0;
+    try { memory = Number(navigator.deviceMemory) || 0; } catch { memory = 0; }
+    const fluid = window.WarmthFluid;
+    return booted && visible && !document.hidden && busy === 0 && !dreamFront && wins.length === 1 && wins[0].ready && !prewarm &&
+      memory >= 4 && fluid?.policy.preload === true && fluid.config.mode !== "eco" && !warm.has(PREWARM_PAGE) && warm.size < WARM_MAX &&
+      !document.documentElement.classList.contains("wos-legacy") && ![...closing.keys()].some(w => w.page === PREWARM_PAGE);
+  }
+  function armPrewarm() {
+    clearTimeout(prewarmT); prewarmT = 0;
+    if (!prewarmOk()) return;
+    prewarmT = setTimeout(() => {
+      prewarmT = 0;
+      if (!prewarmOk()) return;
+      if (Date.now() - lastPoke < PREWARM_QUIET) { armPrewarm(); return; }
+      const work = () => { if (prewarmOk() && Date.now() - lastPoke >= PREWARM_QUIET) return startPrewarm(); };
+      const tasks = window.WarmthTasks;
+      if (tasks) tasks.run(work, { owner: document, key: "prewarm", tag: "preload", priority: 5, disposable: true, timeout: 20000 }).catch(() => {});
+      else work();
+    }, PREWARM_QUIET);
+  }
+  function startPrewarm() {
+    const w = makeWin(PREWARM_PAGE, urlOf(PREWARM_PAGE));
+    prewarm = w;
+    w.el.classList.add("hid", "pre");   // 有版面、不畫、不能點：畫面照常排版，才會回報就緒
+    w.el.inert = true;
+    layer.appendChild(w.el);
+    return waitReady(w, 15000).then(ok => {
+      if (prewarm !== w) return;   // 使用者已經點開，由 push 接手
+      prewarm = null;
+      // 沒載好、同一頁已經另外開著、或這段時間 warm 滿了：收掉，不擠掉使用者的畫面。
+      if (!ok || w.unloaded || wins.some(x => x.page === w.page) || warm.has(w.page) || warm.size >= WARM_MAX) { removeWin(w); return; }
+      w.el.classList.remove("pre");
+      w.spare = true;
+      prewarmCount++;
+      park(w);
+    });
+  }
+  // 預載還沒好就被點開：同一份文件直接變成這次要開的視窗（不用再建一份）；網址不同就收掉。
+  function takePrewarm(page, url) {
+    const w = prewarm;
+    if (!w || w.page !== page) return null;
+    prewarm = null;
+    if (w.unloaded || (url && w.url !== url)) { removeWin(w); return null; }
+    w.el.inert = false;
+    w.el.classList.remove("hid");
+    return w;
+  }
+  document.addEventListener("wos:home-ready", armPrewarm);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) armPrewarm(); });
+  window.addEventListener("warmth:fluid", armPrewarm);
   function labelWindow(w){
     if(!w.layoutButton)return;
     const classes=w.el.classList;
@@ -2168,6 +2230,21 @@
     const want = wins.length - 1;
     if (d > want) { ignorePop++; history.go(want - d); }
   }
+  // 效能監控中心（os/monitor-core.js）的「頁面切換」：從開始開窗，到這個視窗回報就緒、而且已經超過半透明為止。
+  // 跟 tools/perf-test/compare-reopens.mjs 的「可操作」同一個定義（不做點擊測試）。中途換到別的視窗、切到背景或超過 8 秒就不記。
+  function noteOpen(w, start, reused) {
+    const monitor = window.WarmthMonitor;
+    if (!monitor?.enabled) return;
+    const check = now => {
+      if (topW() !== w || document.hidden || now - start > 8000) return;
+      if (Number(getComputedStyle(w.el).opacity) <= .5) { requestAnimationFrame(check); return; }
+      const ms = Math.max(0, now - start);
+      monitor.observe("open", ms);
+      monitor.observe(reused ? "open-warm" : "open-new", ms);
+      monitor.trace("window.open", ms, { page: /^[A-Za-z]{1,20}$/.test(w.page) ? w.page : "App", reused });
+    };
+    waitReady(w, 8000).then(ok => { if (ok) requestAnimationFrame(check); });
+  }
   async function push(page, url, rect) {
     const start = performance.now();
     window.WarmthFluid?.sample();
@@ -2176,8 +2253,9 @@
     let w = unpark(page, url);
     const reused = !!w;
     if (w) { setCover(w, false); w.el.classList.remove("hid"); w.el.classList.add("pre"); }
-    else { w = makeWin(page, url); w.el.classList.add("pre"); layer.appendChild(w.el); }
+    else if (!(w = takePrewarm(page, url))) { w = makeWin(page, url); w.el.classList.add("pre"); layer.appendChild(w.el); }
     wins.push(w);
+    noteOpen(w, start, reused);
     w.el.classList.add("wos-entering");
     markTop(); relabel(); pushHistory();
     try {
@@ -2230,21 +2308,6 @@
     w.el.classList.add("pre");
     const controller = new AbortController();
     pendingTab = { target: w, controller };
-  // 效能監控中心（os/monitor-core.js）的「頁面切換」：從開始開窗，到這個視窗回報就緒、而且已經超過半透明為止。
-  // 跟 tools/perf-test/compare-reopens.mjs 的「可操作」同一個定義（不做點擊測試）。中途換到別的視窗、切到背景或超過 8 秒就不記。
-  function noteOpen(w, start, reused) {
-    const monitor = window.WarmthMonitor;
-    if (!monitor?.enabled) return;
-    const check = now => {
-      if (topW() !== w || document.hidden || now - start > 8000) return;
-      if (Number(getComputedStyle(w.el).opacity) <= .5) { requestAnimationFrame(check); return; }
-      const ms = Math.max(0, now - start);
-      monitor.observe("open", ms);
-      monitor.observe(reused ? "open-warm" : "open-new", ms);
-      monitor.trace("window.open", ms, { page: /^[A-Za-z]{1,20}$/.test(w.page) ? w.page : "App", reused });
-    };
-    waitReady(w, 8000).then(ok => { if (ok) requestAnimationFrame(check); });
-  }
     let accent, committed = false;
     try {
       if (!cached) layer.appendChild(w.el);
@@ -2255,7 +2318,6 @@
       const duration = cached || automatic ? fadeDuration : 220;
       accent = slashOn() && !reduced() && !lightMotion() && !cached ? slashFx("",1,duration,true) : null;
       showWin(w);
-    noteOpen(w, start, reused);
       // 快取的分頁可能排在原頁前面。交接期間也只讓一個視窗在最上層。
       old.el.classList.remove("top");
       old.el.style.zIndex = String(wins.length - 1);
@@ -3559,6 +3621,8 @@
       else if (dreamFront) html.classList.add("wos-dreaming");
     },
     get depth() { return Math.max(0, wins.length - 1); },
+    /** 這次開啟以來，閒置時預先建好並收進背景的畫面數（效能監控與測試用） */
+    get prewarmed() { return prewarmCount; },
     mode: readMode,
     /** 畫面畫好了（bridge 呼叫；win＝畫面自己的 window） */
     screenReady(page, title, win) {
