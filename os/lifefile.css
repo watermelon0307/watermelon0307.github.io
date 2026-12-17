@@ -294,3 +294,15 @@
   .lf-cv-n h2 { font-size: 28px; }
   .lf-notice { margin-inline: 28px; }
 }
+
+/* v. 夢境最後面的「TA 的其他世界線」（2026-12-17）：你們在夢境 App 一起演的平行世界，一列一條，點了在夢境打開 */
+.lf-wls { margin: 4px 0 0; }
+.lf-wls li + li { border-top: 1px solid var(--wk-line); }
+#lf .lf-wl { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; text-align: left; }
+#lf .lf-wl.sub { padding-left: 18px; }
+#lf .lf-wl > svg:first-child { color: var(--wk-acc); }
+.lf-wl > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.lf-wl b { font: 650 15px/1.4 var(--wk-serif, serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-wl small { font: 400 12.5px/1.5 var(--wk-sans); color: var(--wk-ink-2); }
+#lf .lf-wl-go { width: 16px; height: 16px; color: var(--wk-ink-3); }
+.lf-lines .lf-acts { margin-top: 8px; }

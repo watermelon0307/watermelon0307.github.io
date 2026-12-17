@@ -250,3 +250,53 @@
 .dr-toast { position: absolute; z-index: 30; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 66px); max-width: 320px; transform: translate(-50%, -8px); padding: 9px 14px; border-radius: 14px; font-size: 13px; line-height: 1.5; text-align: center; background: #262A46; color: #ECEBFA; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
 .dr-toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { .dr-in, .dr-sheet, .dr-scrim, .dr-busy, .dr-dots b { animation: none; } .dr-spin { animation-duration: 3s; } .dr-bg { transition: none; } }
+
+/* 世界線（2026-12-17）：「我的夢」上方的角色列、TA 的世界線、夢裡換一條、世界設定的出處 */
+.dr-castrow { display: flex; gap: 8px; margin: 16px -18px 0; padding: 2px 18px 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.dr-castrow::-webkit-scrollbar { display: none; }
+.dr-pc { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; max-width: 190px; padding: 0 12px 0 8px; border-radius: 22px; font-size: 13.5px; color: var(--sub); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.dr-pc.all { padding: 0 16px; }
+.dr-pc .dr-av.sm { width: 28px; height: 28px; color: var(--sub); background: var(--card2); }
+.dr-pc-n { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr-pc em { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; font: 600 11.5px/20px var(--sans); font-style: normal; text-align: center; color: var(--dim); background: var(--card2); }
+.dr-pc[aria-pressed="true"] { color: var(--sel); font-weight: 600; background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.dr-pc[aria-pressed="true"] em { color: var(--btn-ink); background: var(--btn); }
+.dr-castrow + .dr-h { margin-top: 14px; }
+
+.dr-gl { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; font: 600 15px/1 var(--serif); color: var(--acc); background: var(--acc-soft); }
+.dr-gl svg { width: 17px; height: 17px; }
+.dr-gl.card { width: 26px; height: 26px; border-radius: 9px; font-size: 13px; color: #fff; background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+.dr-gl.card svg { width: 14px; height: 14px; }
+
+.dr-lh { position: relative; margin-top: 12px; border-radius: 24px; overflow: hidden; color: #F1F0FF; box-shadow: var(--edge), var(--shadow); --hue: 160, 150, 230; }
+.dr-lh .dr-card-bg::after { background: linear-gradient(180deg, rgba(10, 12, 26, .55) 0%, rgba(10, 12, 26, .88) 70%), linear-gradient(0deg, rgba(var(--hue), .22), rgba(var(--hue), .22)); }
+.dr-lh-tx { position: relative; padding: 16px 16px 16px; }
+.dr-lh-who { display: flex; align-items: center; gap: 12px; }
+.dr-lh-who .dr-av { width: 52px; height: 52px; color: #fff; background: rgba(255, 255, 255, .16); box-shadow: 0 0 0 2px rgba(255, 255, 255, .25); }
+.dr-lh-who > span:last-child { min-width: 0; }
+.dr-lh-who b { display: block; font: 600 20px/1.3 var(--serif); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr-lh-who small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: rgba(236, 235, 250, .74); }
+.dr-lh-tx > p { margin-top: 12px; font-size: 12.5px; line-height: 1.7; color: rgba(236, 235, 250, .82); }
+.dr-lh .dr-btn { margin-top: 14px; color: #1E1A3E; background: #D6D0FF; }
+.dr-lh .dr-btn svg { width: 18px; height: 18px; }
+.dr-lh-gone { padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .08); }
+.dr-lh + .dr-h { margin-top: 20px; }
+.dr-list + .dr-row { margin-top: 14px; }
+
+.dr-card.sub { width: calc(100% - var(--dep, 1) * 18px); margin-left: calc(var(--dep, 1) * 18px); min-height: 92px; }
+.dr-card.sub::before { content: ""; position: absolute; z-index: 1; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 2px 2px 0; background: rgba(var(--hue), .9); }
+.dr-card.cur { box-shadow: 0 0 0 2px var(--acc), var(--shadow); }
+.dr-tag.cur { color: #1E1A3E; background: #FFFFFF; }
+.dr-tag.smp { color: #1F3D2B; background: #CDE8D5; }
+.dr-tag.own { color: #2A2350; background: #E4DEFA; }
+
+.dr-wsrc { display: flex; align-items: flex-start; justify-content: center; gap: 6px; margin-top: 8px; font-size: 12px; line-height: 1.6; color: rgba(236, 235, 250, .78); }
+.dr-wsrc .dr-tag { margin-top: 1px; }
+.dr-open p.dr-wsrc { margin-top: 8px; font-size: 12px; }
+.dr-wsrc.form { justify-content: flex-start; margin: 0 2px 10px; color: var(--sub); }
+.dr-open .dr-sw { display: inline-flex; min-height: 44px; margin-top: 4px; padding: 0 10px; font-size: 13px; }
+
+.dr-line { padding-left: calc(14px + var(--dep, 0) * 16px); }
+#drroot .dr-sheet .dr-row.dr-line.on { background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }   /* 比統一介面（os/skin/Dream.css 的 :is(… .dr-world.plain) 算 1,3,1）的 .dr-row 底色優先 */
+.dr-line small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr-sheet .dr-row { min-height: 56px; }

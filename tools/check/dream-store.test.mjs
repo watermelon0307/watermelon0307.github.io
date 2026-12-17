@@ -5,6 +5,8 @@
 // - 9 千字的角色設定：送出的系統提示第一段就是【分級】、而且整段都在；畫面出現「部分設定因長度未送出」
 // - 「■ 停」：AbortController 真的中止（假 fetch 看得到 signal.aborted），舊的回覆留著；「換一個回覆」新的回來才換
 // - 「回到夢裡」先問、小記留著；示範句標「示範」、不寫進主線記憶；刪除的確認寫明會同步到雲端存檔
+// - 世界線（2026-12-17）：同一位角色 3 條世界線各自的對話分開；換線只記 seen、不改任何一句；舊存檔照樣列得出來；
+//   空間滿了換線也不丟資料；不同身分的存檔互不出現；從資料卡／生命檔案進來打開 TA 的清單或那一條；「現代」模板與分級照舊
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -168,7 +170,7 @@ function fakeEl(id) {
   };
   return e;
 }
-function boot({ chars, gate, provider, ls, gateHold }) {
+function boot({ chars, gate, provider, ls, gateHold, ss }) {
   ls = ls || makeLS();
   const els = {}; const get = (id) => (els[id] = els[id] || fakeEl(id));
   const calls = [], waits = [];
@@ -193,7 +195,7 @@ function boot({ chars, gate, provider, ls, gateHold }) {
     listenHost() {}, back() {}, go() {}
   };
   const window = { WOS: W, localStorage: ls, top: null };
-  const ctx = { window, document, localStorage: ls, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, location: { hash: '' },
+  const ctx = { window, document, localStorage: ls, sessionStorage: ss || { getItem: () => null, setItem() {}, removeItem() {} }, location: { hash: '' },
     matchMedia: () => ({ matches: true }), setTimeout, clearTimeout, setInterval, clearInterval, AbortController, Promise, JSON, Math, Date, Error, Blob, URL, console, navigator: {} };
   ctx.window.document = document;
   vm.createContext(ctx);
@@ -380,6 +382,188 @@ const seed = (ls, dreams) => ls.setItem('warmth.dream.v1', JSON.stringify({ v: 1
   const T = boot({ chars: [], gate, provider: real, ls });
   await flush();
   ok(T.view.innerHTML.indexOf('讀不到這台裝置的夢境存檔') >= 0 && T.view.innerHTML.indexOf('你的夢沒有被刪') >= 0, '讀不到存檔：清單照實說原因');
+}
+
+// ---------- 6. 世界線（2026-12-17）：存檔這一層 ----------
+const W3 = (tpl, name, extra) => Object.assign({ tpl, name, desc: '世界 ' + name, me: '你', ta: 'TA', open: name + '的開場', style: 'warm' }, extra || {});
+const three = () => [
+  dream(1, { world: W3('campus', '校園'), upd: 3000, msgs: [{ id: 'a1', r: 'u', t: '校園線的第一句', at: 1 }] }),
+  dream(2, { world: W3('modern', '現代'), upd: 2000, msgs: [{ id: 'b1', r: 'u', t: '現代線的第一句', at: 1 }, { id: 'b2', r: 'a', t: '現代線 TA 的回覆', at: 2 }] }),
+  dream(3, { world: W3('ancient', '古風'), upd: 1000, msgs: [{ id: 'c1m', r: 'u', t: '古風線的第一句', at: 1 }] }),
+  dream(4, { cid: 'c2', cname: '林見', world: W3('campus', '別人的校園'), upd: 2500 }),
+  dream(5, { world: W3('modern', '現代（分支 1）'), from: { id: 'd2', n: 1 }, upd: 500, msgs: [{ id: 'b1x', r: 'u', t: '現代線的第一句', at: 1 }] })
+];
+const byId = (dbObj) => { const m = {}; dbObj.dreams.forEach((d) => { m[d.id] = d; }); return m; };
+{
+  const ls = makeLS(), D = storeIn(ls);
+  assert.ok(D.save({ v: 1, dreams: three(), mem: {} }).ok);
+  const raw0 = ls.m.get(D.KEY), w0 = ls.writes;
+  const L = D.lines('c1');
+  ok(L.count === 4 && L.lines.map((l) => l.id).join() === 'd1,d2,d5,d3', '一位角色的世界線：依最近的活動排，分支接在原本那條下面', L.lines.map((l) => l.id));
+  ok(L.lines.find((l) => l.id === 'd5').depth === 1 && L.lines.find((l) => l.id === 'd2').depth === 0, '分支是第二層');
+  ok(!L.lines.some((l) => l.cid !== 'c1'), '別的角色的夢不會出現在這位的世界線');
+  ok(L.cur && L.cur.id === 'd1', '上次在哪一條：最近有動的那條', L.cur);
+  ok(L.lines[1].kind === '現代' && L.lines[0].kind === '校園' && L.lines[3].kind === '古風', '世界的種類名稱（現代、校園、古風）');
+  ok(ls.m.get(D.KEY) === raw0 && ls.writes === w0, 'lines()／cast() 只讀：存檔一個字都沒動');
+  const C = D.cast();
+  ok(C.length === 2 && C[0].cid === 'c1' && C[0].count === 4 && C[1].cid === 'c2' && C[1].count === 1, '有世界線的角色列：每位幾條、最近有動的在前', C);
+  // 換線：只寫 seen，不改 upd、不動任何一句
+  const before = byId(JSON.parse(ls.m.get(D.KEY)));
+  const r = D.mark('d3');
+  const after = byId(JSON.parse(ls.m.get(D.KEY)));
+  ok(r.ok && after.d3.seen > 0 && after.d3.upd === before.d3.upd, '換到古風線：只記 seen，upd 不變', after.d3);
+  ok(Object.keys(before).every((k) => { const a = Object.assign({}, after[k]); delete a.seen; return JSON.stringify(a) === JSON.stringify(before[k]); }), '換線前後：除了 seen，每個夢的每一句都一模一樣');
+  ok(D.lines('c1').cur.id === 'd3', '換過去之後：清單標「上次在」古風線');
+  ok(D.mark('nope').ok === false && D.mark('nope').error === 'gone', '換到不存在的線：照實回報 gone，不寫');
+  // 空間滿了也照樣打開：存檔原封不動
+  const full = ls.m.get(D.KEY);
+  ls.failKey = (k) => k === D.KEY;
+  const rq = D.mark('d1');
+  ls.failKey = null;
+  ok(rq.ok === false && rq.quota === true && ls.m.get(D.KEY) === full, '空間滿了換線：沒寫成，但存檔原封不動（什麼都沒少）', rq);
+  // 分支互相指（雲端合併等）：一條都不漏
+  const ls2 = makeLS(), D2 = storeIn(ls2);
+  D2.save({ v: 1, dreams: [dream(7, { from: { id: 'd8', n: 1 } }), dream(8, { from: { id: 'd7', n: 1 } }), dream(9, { from: { id: 'gone', n: 2 } })], mem: {} });
+  const L2 = D2.lines('c1');
+  ok(L2.count === 3 && ['d7', 'd8', 'd9'].every((id) => L2.lines.some((l) => l.id === id)), '分支互相指來指去、原本那條不在了：三條都列出來', L2.lines.map((l) => l.id));
+  // 封存的也算進去（另外寫幾條）
+  D.archive(['d3']);
+  ok(D.lines('c1').count === 3 && D.lines('c1').archived === 1, '封存了一條：清單少一條、archived=1（沒刪）');
+}
+{
+  // 舊存檔：沒有 tpl、seen、from 的夢照樣列得出來；讀不會改存檔（不用遷移）
+  const ls = makeLS(), D = storeIn(ls);
+  const old = JSON.stringify({ v: 1, dreams: [{ id: 'o1', cid: 'c1', cname: '沈硯', at: 50, upd: 60, world: { name: '很久以前的夢' }, msgs: [{ id: 'm', r: 'u', t: '舊的一句', at: 1 }] }, { id: 'o2', cid: 'c1', at: 40, world: { name: '' }, msgs: [] }], mem: {} });
+  ls.m.set(D.KEY, old);
+  const L = D.lines('c1');
+  ok(L.count === 2 && L.lines[0].name === '很久以前的夢' && L.lines[0].kind === '' && L.lines[1].name === '平行世界', '舊存檔（沒有 tpl／seen）：兩條都列出來，沒有名字的叫「平行世界」', L.lines);
+  ok(ls.m.get(D.KEY) === old, '舊存檔：只是讀，不搬資料、不改格式');
+  // 身分分開：yw-idn 讓每個身分的鍵加前綴；換身分後看不到另一個身分的世界線，也不會寫到那邊
+  const pre = { v: '' }, base = makeLS();
+  const idn = { getItem: (k) => base.getItem(pre.v + k), setItem: (k, v) => base.setItem(pre.v + k, v), removeItem: (k) => base.removeItem(pre.v + k) };
+  const DI = storeIn(idn);
+  DI.save({ v: 1, dreams: three(), mem: {} });
+  pre.v = 'idn:alt:';
+  ok(DI.lines('c1').count === 0 && DI.cast().length === 0, '換到另一個身分：看不到原本身分的世界線');
+  DI.save({ v: 1, dreams: [dream(30, { world: W3('modern', '小號的現代') })], mem: {} });
+  ok(DI.lines('c1').count === 1 && DI.lines('c1').lines[0].name === '小號的現代', '另一個身分有自己的世界線');
+  pre.v = '';
+  ok(DI.lines('c1').count === 4 && !DI.lines('c1').lines.some((l) => l.name === '小號的現代'), '回到原本的身分：4 條都在，小號的那條沒混進來');
+  // KINDS 跟 os/dream.js 的模板一致（外殼、生命檔案、資料卡用這份名字）
+  const tpls = [...APP.matchAll(/\{ id: '(\w+)', n: '([^']+)', g: '/g)].map((m) => [m[1], m[2]]);
+  ok(tpls.length >= 14 && tpls.every(([id, n]) => D.KINDS[id] === n), 'YWDream.KINDS 跟夢境的模板名稱一致', tpls.filter(([id, n]) => D.KINDS[id] !== n));
+  ok(tpls.some(([id, n]) => id === 'modern' && n === '現代'), '有「現代」模板');
+}
+
+// ---------- 7. 世界線：跑真的 os/dream.js ----------
+const sess = (init) => { const m = new Map(Object.entries(init || {})); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+const cast2 = [{ id: 'c1', name: '沈硯', data: { age: '28' } }, { id: 'c2', name: '林見', data: { age: '25' } }, { id: 'c3', name: '還沒做夢的阿澄', data: { age: '24' } }];
+const gate2 = { minor: false, adult: false, user: { name: '小雨' }, chars: [{ id: 'c1', romance: false, kin: false }, { id: 'c2', romance: false, kin: false }, { id: 'c3', romance: false, kin: false }] };
+{
+  // 從聊天資料卡進來（warmth.dream.char）：TA 已經有世界線＝打開 TA 的清單
+  const ls = makeLS(); seed(ls, three());
+  const T = boot({ chars: cast2, gate: gate2, provider: real, ls, ss: sess({ 'warmth.dream.char': 'c1' }) });
+  await flush();
+  const h = T.view.innerHTML;
+  ok(T.get('drtitle').textContent === '沈硯的世界線' && /4 條世界線/.test(T.get('drsub').textContent), '資料卡進來：打開「沈硯的世界線」', T.get('drtitle').textContent);
+  ok(['d1', 'd2', 'd3', 'd5'].every((id) => h.indexOf('data-t="open" data-id="' + id + '"') >= 0) && h.indexOf('data-id="d4"') < 0, '清單只有沈硯的 4 條（林見的不在）');
+  ok(h.indexOf('上次在這裡') >= 0 && h.indexOf('data-t="newfor" data-id="c1"') >= 0, '標「上次在這裡」、有「開一條新的世界線」');
+  ok(h.indexOf('dr-card sub') >= 0 && h.indexOf('從第 1 句分出來') >= 0, '分支縮排在原本那條下面');
+  ok(h.indexOf('data-t="lines" data-id="c2"') >= 0 && h.indexOf('data-t="alllines"') >= 0, '上方的角色列：全部／每一位');
+  // 打開校園線，說一句、TA 回
+  T.click('open', { 'data-id': 'd1' });
+  T.get('drmsg').value = '校園線新的一句';
+  T.get('drroot').ls.submit.forEach((f) => f({ target: { id: 'drform' }, preventDefault() {} }));
+  await flush();
+  T.waits[0].res({ text: '校園線 TA 新的回覆' }); await flush();
+  ok(T.view.innerHTML.indexOf('沈硯的世界線：4 條・換一條') >= 0, '夢裡的開頭：「沈硯的世界線：4 條・換一條」');
+  // 換到現代線
+  T.click('switch');
+  ok(T.sheet.innerHTML.indexOf('現在這條') >= 0 && ['d2', 'd3', 'd5'].every((id) => T.sheet.innerHTML.indexOf('data-s="go" data-id="' + id + '"') >= 0), '換一條世界線：列出另外 3 條，現在這條標出來');
+  const upd1 = byId(JSON.parse(ls.getItem('warmth.dream.v1'))).d1.upd;
+  T.sheetClick('go', { 'data-id': 'd2' });
+  ok(T.view.innerHTML.indexOf('現代線 TA 的回覆') >= 0 && T.view.innerHTML.indexOf('校園線新的一句') < 0, '換到現代線：畫面是現代線自己的對話');
+  T.get('drmsg').value = '現代線新的一句';
+  T.get('drroot').ls.submit.forEach((f) => f({ target: { id: 'drform' }, preventDefault() {} }));
+  await flush();
+  const p2 = T.waits[1].body;
+  ok(p2.prompt.indexOf('現代線新的一句') >= 0 && p2.prompt.indexOf('現代線 TA 的回覆') >= 0 && p2.prompt.indexOf('校園線') < 0, '現代線送給模型的只有現代線的對話（校園線一句都沒有）');
+  ok(p2.system.indexOf('【這場夢的世界】現代') >= 0 && p2.system.startsWith('【分級】'), '現代線的系統提示：世界是現代、【分級】照樣第一段');
+  T.waits[1].res({ text: '現代線 TA 新的回覆' }); await flush();
+  const s = byId(JSON.parse(ls.getItem('warmth.dream.v1')));
+  ok(s.d1.msgs.map((m) => m.t).join('|') === '校園線的第一句|校園線新的一句|校園線 TA 新的回覆', '校園線：自己的 3 句，沒有混進現代線', s.d1.msgs.map((m) => m.t));
+  ok(s.d2.msgs.map((m) => m.t).join('|') === '現代線的第一句|現代線 TA 的回覆|現代線新的一句|現代線 TA 新的回覆', '現代線：自己的 4 句', s.d2.msgs.map((m) => m.t));
+  ok(s.d3.msgs.length === 1 && s.d5.msgs.length === 1 && s.d4.msgs.length === 1, '古風線、分支、別人的夢都沒動');
+  ok(s.d1.upd === upd1 && s.d2.seen > 0, '換線本身不改校園線的 upd；現代線記了 seen');
+  ok(Object.keys(s).length === 5, '換來換去：5 個夢一個都沒少');
+  // 回到清單：上次在現代線
+  T.click('back');
+  ok(T.get('drtitle').textContent === '沈硯的世界線' && /上次在「現代」/.test(T.view.innerHTML), '返回：回到沈硯的世界線，標上次在「現代」');
+  T.click('back');
+  ok(T.get('drtitle').textContent === '夢境' && T.view.innerHTML.indexOf('data-id="d4"') >= 0, '再返回：「我的夢」（全部的角色）');
+  // 從角色列換一位
+  T.click('lines', { 'data-id': 'c2' });
+  ok(T.get('drtitle').textContent === '林見的世界線' && T.view.innerHTML.indexOf('data-id="d4"') >= 0 && T.view.innerHTML.indexOf('data-id="d1"') < 0, '角色列點林見：只看林見的世界線');
+}
+{
+  // 開一條新的「現代」世界線：模板文字標「範例」，不當成 TA 的話；開好之後返回回到 TA 的世界線
+  const ls = makeLS(); seed(ls, three());
+  const T = boot({ chars: cast2, gate: gate2, provider: { providers: [], defaultId: '' }, ls, ss: sess({ 'warmth.dream.char': 'c1' }) });
+  await flush();
+  T.click('newfor', { 'data-id': 'c1' }); await flush();
+  const w = T.view.innerHTML;
+  ok(T.get('drsub').textContent === '沈硯的第 5 條世界線' && w.indexOf('data-id="modern"') >= 0 && w.indexOf('data-id="campus"') >= 0, '開新的：選世界（第 5 條），有「現代」', T.get('drsub').textContent);
+  ok(w.indexOf('data-id="contract"') < 0 && w.indexOf('data-id="reunion"') < 0, '一般向：戀愛向模板照舊不出現（分級沒動）');
+  T.click('tpl', { 'data-id': 'modern' });
+  ok(T.view.innerHTML.indexOf('dr-tag smp">範例') >= 0 && T.view.innerHTML.indexOf('App 內建的「現代」範例（不是沈硯寫的）') >= 0, '設定頁：先填好的欄位標「範例」、寫明不是 TA 寫的');
+  T.click('start'); await flush(); await new Promise((r) => setTimeout(r, 20)); await flush();
+  const all = JSON.parse(ls.getItem('warmth.dream.v1')).dreams, nd = all.find((d) => d.world.tpl === 'modern' && !/分支/.test(d.world.name) && d.id !== 'd2');
+  ok(nd && nd.cid === 'c1' && nd.world.name === '現代' && nd.wall === 'christmas-live' && /末班捷運/.test(nd.world.open), '建立「現代」世界線：tpl=modern、桌布、開場', nd && nd.world);
+  ok(all.length === 6, '新的一條加進去，舊的 5 個都在');
+  ok(T.view.innerHTML.indexOf('dr-tag smp">範例</span><span>世界設定是 App 內建的範例，不是沈硯說的話') >= 0, '夢的開頭：世界設定標「範例」，不是 TA 說的話');
+  ok(nd.msgs[0] && nd.msgs[0].demo === true && T.view.innerHTML.indexOf('dr-tag demo">示範') >= 0, '示範模式的開場照舊標「示範」');
+  T.click('back');
+  ok(T.get('drtitle').textContent === '沈硯的世界線' && /5 條世界線/.test(T.get('drsub').textContent), '返回：回到沈硯的世界線（5 條）');
+}
+{
+  // 「現代」模板的欄位跟其他模板一樣；開場是旁白，沒有替 TA 寫台詞；分級：未成年角色只有一般向
+  const m = /\{ id: 'modern',[\s\S]*?style: '(\w+)' \}/.exec(APP), c = /\{ id: 'campus',[\s\S]*?style: '(\w+)' \}/.exec(APP);
+  const keys = (t) => (t.match(/\b(id|n|g|wall|hue|d|desc|me|ta|open|style|rom):/g) || []).join();
+  ok(m && c && keys(m[0]) === keys(c[0]) && m[0].indexOf('rom:') < 0, '「現代」的欄位跟校園一樣、沒有 rom（不是戀愛限定）', m && keys(m[0]));
+  const open = /open: '([^']+)'/.exec(m[0])[1];
+  ok(open.indexOf('「') < 0 && !/[他她]/.test(m[0]), '「現代」的開場只是旁白（沒有 TA 的台詞）、沒有「他／她」', open);
+  const ls = makeLS();
+  const T = boot({ chars: [{ id: 'k1', name: '小葵', data: { age: '16' } }], gate: { minor: false, adult: true, user: {}, chars: [{ id: 'k1', romance: true, kin: false }] }, provider: real, ls, ss: sess({ 'warmth.dream.char': 'k1' }) });
+  await flush();
+  const h = T.view.innerHTML;
+  ok(T.get('drtitle').textContent === '選一個世界' && h.indexOf('data-id="modern"') >= 0, '還沒有世界線的角色：直接選世界，有「現代」');
+  ok(h.indexOf('data-id="contract"') < 0 && /未滿 18 歲/.test(h), '未滿 18 的角色：戀愛向模板照舊不出現');
+}
+{
+  // 生命檔案點一條（warmth.dream.open）：直接打開那一條；那條不在了：打開 TA 的清單並照實說
+  const ls = makeLS(); seed(ls, three());
+  const ss = sess({ 'warmth.dream.open': JSON.stringify({ id: 'd3', cid: 'c1' }) });
+  const T = boot({ chars: cast2, gate: gate2, provider: real, ls, ss });
+  await flush();
+  ok(T.get('drtitle').textContent === '古風' && T.view.innerHTML.indexOf('古風線的第一句') >= 0 && !ss.m.has('warmth.dream.open'), '生命檔案點古風線：直接打開古風線（用過就拿掉）');
+  ok(byId(JSON.parse(ls.getItem('warmth.dream.v1'))).d3.seen > 0, '打開的那條記成「上次在這裡」');
+  T.click('back');
+  ok(T.get('drtitle').textContent === '沈硯的世界線', '返回：沈硯的世界線');
+  const T2 = boot({ chars: cast2, gate: gate2, provider: real, ls, ss: sess({ 'warmth.dream.open': JSON.stringify({ id: 'gone', cid: 'c1' }) }) });
+  await flush(); await new Promise((r) => setTimeout(r, 450));
+  ok(T2.get('drtitle').textContent === '沈硯的世界線' && /已經不在/.test(T2.toast.textContent), '那條不在了：打開 TA 的清單，照實說', T2.toast.textContent);
+}
+{
+  // 刪掉現在這條：TA 還有別條就回到 TA 的世界線
+  const ls = makeLS(); seed(ls, three());
+  const T = boot({ chars: cast2, gate: gate2, provider: real, ls, ss: sess({ 'warmth.dream.char': 'c1' }) });
+  await flush();
+  T.click('open', { 'data-id': 'd3' });
+  T.click('menu');
+  ok(T.sheet.innerHTML.indexOf('換一條世界線') >= 0 && T.sheet.innerHTML.indexOf('一共有 4 條') >= 0, '夢的選單：「換一條世界線」');
+  T.sheetClick('del'); T.sheetClick('ok');
+  ok(T.get('drtitle').textContent === '沈硯的世界線' && /3 條世界線/.test(T.get('drsub').textContent), '刪掉古風線：回到沈硯的世界線（3 條）');
+  ok(JSON.parse(ls.getItem('warmth.dream.v1')).dreams.length === 4, '只刪了那一條');
 }
 
 console.log('dream-store：' + pass + ' 項通過');
