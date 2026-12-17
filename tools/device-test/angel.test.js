@@ -1720,6 +1720,272 @@ module.exports = async function (t) {
     t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
     t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", wrap/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
     t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
-    t.ok(/angel\/an-people\.js\?v=20261217prof/.test(html) && /angel\/an-core\.js\?v=20261217prof/.test(html) && /angel\/angel\.css\?v=20261217(?:prof|lp)/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
+    t.ok(/angel\/an-people\.js\?v=20261217prof/.test(html) && /angel\/an-core\.js\?v=20261217prof/.test(html) && /angel\/angel\.css\?v=20261217(?:prof|lp|lpe)/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
+  }
+
+  // ---------- K2：社團活動（開始時間、真的表態、改期只通知一次、退社後不提醒） ----------
+  // 假模型：照格子回 JSON；活動表態的格子照名字給 stance（江嶼 agree、沈霖 disagree），每句都不一樣（避開「太像」）
+  function mkRsvpLlm(stanceOf) {
+    const calls = [], pool = Array.from('山海雲霧燈橋巷貓狗茶書紙筆窗門鐘月星花草樹葉河岸船帆沙石鹽糖鍋碗盤刀線針布鞋帽傘雨雪冰火煙光影聲琴鼓弦歌舞畫框牆磚瓦屋頂樓梯車站票路口市場');
+    let seed = 11, u = 0;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    return {
+      calls,
+      stream: async (req) => {
+        calls.push(req);
+        const ids = [...req.system.matchAll(/^(s\d+)｜(.+?)（共 (\d+) 句，依序由 (.+?) 說/mg)].map((m) => ({ id: m[1], desc: m[2], who: m[4].split('→') }));
+        const out = {};
+        ids.forEach((s) => { out[s.id] = s.who.map((w) => ({ who: w, text: w + '：' + Array.from({ length: 12 }, () => pool[Math.floor(rnd() * pool.length)]).join('') + (++u), stance: /要不要來/.test(s.desc) ? (stanceOf ? stanceOf(w) : 'neutral') : 'neutral' })); });
+        return JSON.stringify(out);
+      }
+    };
+  }
+  // 一個你建立的社團（江嶼、沈霖），和一個在明天 19:30 開始的活動
+  function mkClub(o = {}) {
+    const D = mkD({ llm: o.llm });
+    A.sync(D);
+    A.setCfg(D.db, { freq: 'high' });
+    const club = A.createClub(D, { name: '河堤散步社', topic: '散步', members: ['c_a', 'c_b'] });
+    const at = new Date(2026, 11, 15, 19, 30).getTime();
+    const w = A.write(D, { event: true, community: club.id, title: '河堤夜走', text: '帶一件外套，七點半在橋下集合', startsAt: at, vis: 'public' });
+    return { D, club: club.id, at, ev: w.event, post: w.id };
+  }
+  const notices = (D, ev, acc) => D.db.all("SELECT note FROM an_log WHERE act = 'event_notice' AND target = ? AND actor = ? ORDER BY created_at", ev, acc).map((r) => r.note);
+
+  t.section('K2 遷移 an:mig:events：先看 PRAGMA 再 ALTER an_events（community、starts_at、ver）、建 an_rsvp；舊資料不動；回滾只刪 an_rsvp');
+  {
+    const cols = (db) => db.all('PRAGMA table_info(an_events)').map((r) => r.name);
+    const db = mkDb();
+    db.raw.exec("CREATE TABLE an_events (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', src TEXT NOT NULL, ref TEXT, actors TEXT NOT NULL DEFAULT '[]', spread INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);");
+    db.run("INSERT INTO an_events VALUES('ev_old','舊的活動','週末市集','user','ap_x','[\"me\"]',1,5)");
+    t.ok(!cols(db).includes('starts_at'), '前提：舊表沒有 starts_at');
+    A.migrate(db);
+    t.ok(['community', 'starts_at', 'ver'].every((c) => cols(db).includes(c)), 'migrate 後多了 community、starts_at、ver');
+    t.ok(db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_rsvp'") && db.getSetting('an:mig:events', null), '建了 an_rsvp，記下 an:mig:events');
+    t.eq(db.get("SELECT title, body, spread, community, starts_at, ver FROM an_events WHERE id = 'ev_old'"), { title: '舊的活動', body: '週末市集', spread: 1, community: null, starts_at: null, ver: 1 }, '舊的活動一個字不動；ver 預設 1，其他新欄位是 NULL');
+    const spy = [], raw = db.raw, wrapped = Object.assign({}, db, { raw: { exec: (s) => { spy.push(s); return raw.exec(s); } } });
+    A.migrate(wrapped);
+    t.ok(!spy.some((s) => /ALTER/i.test(s)), '再跑一次：欄位已經有了，不會再 ALTER');
+    db.run("INSERT INTO an_rsvp(event, account, state, gen, updated_at) VALUES('ev_old','me','yes','user',1)");
+    const r = A.rollbackStep(db, 'events');
+    t.eq(r.dropped, ['an_rsvp'], 'rollbackStep(events) 只刪 an_rsvp');
+    t.ok(db.getSetting('an:mig:events', null) === null && cols(db).includes('starts_at') && db.get("SELECT id FROM an_events WHERE id = 'ev_old'"), '只刪鍵和 an_rsvp；新欄位和活動都留著（舊程式會忽略）');
+    A.migrate(db);
+    t.ok(db.getSetting('an:mig:events', null) && db.get("SELECT name FROM sqlite_master WHERE name = 'an_rsvp'"), '之後再 migrate：重新建 an_rsvp、記下，不重複加欄位');
+  }
+
+  t.section('K2 發起社團活動：要是成員、要有開始時間；寫進 an_events 的 community／starts_at／ver；發起人預設「會到」；重送不重複');
+  {
+    const { D, club, at, ev, post } = mkClub();
+    const e = D.db.get('SELECT * FROM an_events WHERE id = ?', ev);
+    t.eq([e.community, e.starts_at, e.ver, e.src], [club, at, 1, 'user'], 'an_events 記下社團、開始時間、第 1 版');
+    t.eq(D.db.get('SELECT community, event, vis FROM an_posts WHERE id = ?', post), { community: club, event: ev, vis: 'public' }, '活動貼文發在社團討論裡、一律公開');
+    t.eq(D.db.get("SELECT state, gen, ver FROM an_rsvp WHERE event = ? AND account = 'me'", ev), { state: 'yes', gen: 'user', ver: 1 }, '發起人：你自己的「會到」（gen user）');
+    const bad = (p) => { const r = A.write(D, Object.assign({ event: true, community: club, title: '再一場', text: '再一場', vis: 'public' }, p)); return [r.status || 0, r.field || '']; };
+    t.eq(bad({}), [400, 'startsAt'], '社團活動沒寫開始時間 → 400');
+    t.eq(bad({ startsAt: T0 - 6e4 }), [400, 'startsAt'], '開始時間在過去 → 400');
+    t.eq(bad({ startsAt: T0 + 400 * 864e5 }), [400, 'startsAt'], '超過一年 → 400');
+    t.eq(bad({ startsAt: at, quote: post }), [400, ''], '活動不能引用貼文（原本的規則照舊）');
+    const other = A.createClub(D, { name: '別人的', members: ['c_a'] });
+    t.eq(A.write(D, { event: true, community: 'cm_none', title: 'x', text: 'x', startsAt: at }).error, '找不到這個社群', '找不到社群照實說');
+    A.archiveClub(D, other.id, true);
+    t.eq(A.write(D, { event: true, community: other.id, title: 'x', text: 'x', startsAt: at }).status, 409, '封存的社團不能發起活動');
+    const op = 'k2op_' + 'b'.repeat(20), p1 = A.write(D, { event: true, community: club, title: '週三早餐', text: '週三早餐', startsAt: at + 864e5, vis: 'public', operationId: op });
+    const p2 = A.write(D, { event: true, community: club, title: '週三早餐', text: '週三早餐', startsAt: at + 864e5, vis: 'public', operationId: op });
+    t.ok(p2.duplicate && p2.event === p1.event && cnt(D.db, "SELECT COUNT(*) n FROM an_events WHERE title = '週三早餐'") === 1, '同一個 operationId 重送：不重複建立');
+    t.eq(A.write(D, { event: true, community: club, title: '週三早餐', text: '週三早餐', startsAt: at + 2 * 864e5, vis: 'public', operationId: op }).status, 409, '同一個 operationId 但時間不一樣：409，不蓋掉');
+    const c = A.community(D, club);
+    t.ok(c.canEvent && c.events.length === 2 && c.events[0].id === ev && c.events[0].when === '12/15（週二）19:30', '社團頁回活動（照開始時間）、可以發起：' + JSON.stringify(c.events.map((x) => x.when)));
+    const lst = A.events(D).find((x) => x.id === ev);
+    t.ok(lst && lst.startsAt === at && /社團「河堤散步社」/.test(lst.srcLabel) && /19:30 開始/.test(lst.srcLabel), '「事件」分頁的來源寫出社團和時間：' + (lst && lst.srcLabel));
+    const mv = c.events[0];
+    t.eq([mv.counts.yes, mv.counts.waiting, mv.rsvps.length], [1, 2, 3], '表態彙總只算成員：你會到，兩位角色還沒回覆');
+    t.ok(mv.rsvps.filter((r) => r.who.id !== 'me').every((r) => r.state === '' && r.label === '還沒回覆' && !r.genLabel), '還沒回覆的角色不會被當成「會到」，也沒有 AI 標示');
+  }
+
+  t.section('K2 角色的表態只來自 TA 在活動貼文下真的寫成的留言（AI 生成），只有成員；你的表態是你自己按的');
+  {
+    const llm = mkRsvpLlm((w) => (w === '江嶼' ? 'agree' : 'disagree'));
+    const { D, club, ev, post } = mkClub({ llm });
+    D.set(T0 + 6e4);
+    const r = await A.tick(D);
+    t.ok(r.kinds && r.kinds.reply_me >= 2, 'tick 排了兩格活動表態（reply_me）：' + JSON.stringify(r.kinds));
+    const sys = llm.calls[0].system;
+    t.ok(/河堤夜走/.test(sys) && /12\/15（週二）19:30/.test(sys) && /agree＝會來/.test(sys) && /"stance":"agree\|disagree\|neutral"/.test(sys), '提示詞有活動名稱、時間和 stance 的意思');
+    const rows = D.db.all("SELECT account, state, gen, ver, ref, text FROM an_rsvp WHERE event = ? AND account <> 'me' ORDER BY account", ev);
+    t.eq(rows.map((x) => [x.account, x.state, x.gen, x.ver]), [['c_a', 'yes', 'ai', 1], ['c_b', 'no', 'ai', 1]], '江嶼 agree → 會到、沈霖 disagree → 不能來（gen ai、第 1 版）');
+    t.ok(rows.every((x) => D.db.get("SELECT 1 AS x FROM an_comments WHERE id = ? AND post = ? AND gen = 'ai' AND author = ? AND text = ?", x.ref, post, x.account, x.text)), '每一筆表態都指到那位角色在活動貼文下真的寫的留言');
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_comments WHERE post = ? AND author NOT IN ('c_a','c_b')", post), 0, '不是成員的角色（夏棠、林叔）沒有來表態');
+    const v = A.event(D, ev);
+    t.ok(v.rsvps.filter((x) => x.gen === 'ai').every((x) => x.genLabel === 'AI 生成' && x.text) && v.counts.yes === 2 && v.counts.no === 1, '畫面資料：角色的表態標「AI 生成」並附那句話；會到 2（含你）、不能來 1');
+    D.set(T0 + 20 * 6e4);
+    await A.tick(D);
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_comments WHERE post = ? AND gen = 'ai'", post), 2, '同一版回過就不再排（沒有多的留言）');
+    t.eq(A.rsvp(D, ev, { state: 'maybe', ver: 1 }).state, 'maybe', '你改成「還不確定」');
+    t.eq(D.db.get("SELECT state, gen FROM an_rsvp WHERE event = ? AND account = 'me'", ev), { state: 'maybe', gen: 'user' }, '你的表態是 gen user');
+    t.eq(A.rsvp(D, ev, { state: 'going' }).status, 400, '不認得的表態 → 400');
+    const noModel = mkClub();   // 沒有模型：角色一筆表態都沒有（不會用範本假裝）
+    await A.tick(noModel.D);
+    t.eq(cnt(noModel.D.db, "SELECT COUNT(*) n FROM an_rsvp WHERE account <> 'me' AND gen <> ''"), 0, '沒有模型時沒有任何角色表態');
+    t.eq(A.event(noModel.D, noModel.ev).counts.waiting, 2, '畫面照實寫「還沒回覆」');
+    // 模型沒給 stance：記「留言了，沒說來不來」，不猜
+    const llm2 = mkRsvpLlm(() => 'maybe-not-valid'), m2 = mkClub({ llm: llm2 });
+    m2.D.set(T0 + 6e4); await A.tick(m2.D);
+    const said = A.event(m2.D, m2.ev).rsvps.filter((x) => x.gen === 'ai');
+    t.ok(said.length === 2 && said.every((x) => x.state === 'said' && x.label === '留言了，沒說來不來'), '沒有 stance 的留言不被猜成會到或不來');
+  }
+
+  t.section('K2 改期：改兩次，每位成員只收到一則最新版本的通知；落後、重複的版本一律不收');
+  {
+    const llm = mkRsvpLlm((w) => (w === '江嶼' ? 'agree' : 'disagree'));
+    const { D, ev, at } = mkClub({ llm });
+    D.set(T0 + 6e4); await A.tick(D);   // 第 1 版：兩位角色都表態了
+    t.eq(A.reschedule(D, ev, { startsAt: at + 3600e3 }).status, 400, '沒帶版本 → 400');
+    const r2 = A.reschedule(D, ev, { startsAt: at + 3600e3, ver: 1 });
+    t.eq([r2.ver, r2.startsAt], [2, at + 3600e3], '第一次改：第 2 版');
+    const r3 = A.reschedule(D, ev, { startsAt: at + 2 * 3600e3, ver: 2 });
+    t.eq(r3.ver, 3, '第二次改：第 3 版');
+    t.eq(A.reschedule(D, ev, { startsAt: at + 2 * 3600e3, ver: 2 }).duplicate, true, '同一個改動重送（帶舊版本、時間一樣）：duplicate，不再升版');
+    const stale = A.reschedule(D, ev, { startsAt: at + 5 * 3600e3, ver: 1 });
+    t.ok(stale.status === 409 && stale.ver === 3, '帶落後的版本改成別的時間：409，不蓋掉（' + stale.error + '）');
+    t.eq(D.db.get('SELECT ver, starts_at FROM an_events WHERE id = ?', ev), { ver: 3, starts_at: at + 2 * 3600e3 }, '活動停在第 3 版、最新的時間');
+    t.eq(A.rsvp(D, ev, { state: 'no', ver: 2 }).status, 409, '你的表態帶落後的版本：409');
+    t.eq(A.tellEvent(D, ev, 'c_a', 2), false, '送入落後的版本（第 2 版）：不收');
+    D.set(T0 + 20 * 6e4);
+    const tk = await A.tick(D);
+    t.eq(tk.told, 2, 'tick：兩位角色各收到一則');
+    t.eq(notices(D, ev, 'c_a').length, 1, '江嶼只有一則通知');
+    t.eq(notices(D, ev, 'c_b').length, 1, '沈霖只有一則通知');
+    t.ok(/第 3 版/.test(notices(D, ev, 'c_a')[0]) && /21:30/.test(notices(D, ev, 'c_a')[0]), '那一則是最新的第 3 版（21:30）：' + notices(D, ev, 'c_a')[0]);
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_log WHERE act = 'event_notice' AND note LIKE '%第 2 版%'"), 0, '第 2 版的通知一則都沒送');
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_notes WHERE kind = 'event'"), 0, '改時間的是你：你自己不會收到改期通知');
+    t.eq(A.tellEvent(D, ev, 'c_a', 3), false, '同一版再送一次（重複）：不收');
+    D.set(T0 + 40 * 6e4); await A.tick(D);
+    t.eq(notices(D, ev, 'c_a').length + notices(D, ev, 'c_b').length, 2, '之後的 tick 不再送');
+    const v = A.event(D, ev);
+    t.ok(v.ver === 3 && v.notice && v.notice.told === 2 && v.notice.of === 2, '畫面：第 3 版、通知送到 2／2 位');
+    // 第 1 版的表態現在是「改期前」：不算進人數；角色照新的時間重新回（提示帶改期前說過的話）
+    t.ok(v.rsvps.filter((x) => x.gen === 'ai').every((x) => x.ver === 3 || x.stale), '改期前的表態標 stale：' + JSON.stringify(v.rsvps.map((x) => [x.who.id, x.ver, x.stale])));
+    const reSys = llm.calls.map((c) => c.system).filter((x) => /改期前說過/.test(x));
+    t.ok(reSys.length >= 1 && reSys.every((x) => /21:30/.test(x)), '重新表態的提示寫「改期前說過」和新的時間');
+    t.ok(D.db.all("SELECT ver FROM an_rsvp WHERE event = ? AND account IN ('c_a','c_b')", ev).every((x) => x.ver === 3), '兩位角色都照第 3 版重新表態了');
+    // 生成期間改了時間：照舊版本排的那一格寫回來時整格不收
+    const m = mkClub({ llm: mkRsvpLlm(() => 'agree') });
+    const acc = A.lib.accounts(m.D.db), b = A.lib.blocks(m.D.db);
+    m.D.set(T0 + 6e4);
+    const slots = A._.planSlots(m.D, { acc, b, cfg: A.cfg(m.D.db), spread: [], sched: [], day: {} }).filter((s) => s.event === m.ev);
+    t.ok(slots.length === 2 && slots.every((s) => s.ver === 1 && s.stance), '排出兩格第 1 版的表態');
+    A.reschedule(m.D, m.ev, { startsAt: m.at + 3600e3, ver: 1 });
+    const got = A._.accept(m.D, slots, JSON.stringify(Object.fromEntries(slots.map((s, i) => [s.id, [{ who: acc.get(s.who[0]).name, text: '我會準時到橋下' + i, stance: 'agree' }]]))), acc);
+    got.forEach((x) => A._.put(m.D, x));
+    t.eq(cnt(m.D.db, "SELECT COUNT(*) n FROM an_comments WHERE gen = 'ai'"), 0, '落後的版本（第 1 版）寫回來：留言、表態都不收');
+    t.eq(cnt(m.D.db, "SELECT COUNT(*) n FROM an_rsvp WHERE gen = 'ai'"), 0, 'an_rsvp 沒有多任何一筆角色表態');
+    t.eq(A.reschedule(m.D, m.ev, { startsAt: m.at + 3600e3, ver: 2 }).same, true, '改成一樣的時間：same，不升版');
+  }
+
+  t.section('K2 提醒：開始前兩小時內、打開 ANGEL.NET 時提醒一次；改期後照新時間；退社後到了時間也不會提醒');
+  {
+    const { D, club, ev, at } = mkClub();
+    const evNotes = () => D.db.all("SELECT text FROM an_notes WHERE kind = 'event'").map((r) => r.text);
+    D.set(at - 3 * 3600e3); await A.tick(D);
+    t.eq(evNotes().length, 0, '開始前三小時：還不提醒');
+    D.set(at - 3600e3); const r1 = await A.tick(D);
+    t.ok(r1.reminded === 1 && /提醒：「河堤夜走」19:30 開始（社團「河堤散步社」）/.test(evNotes()[0] || ''), '開始前一小時：提醒一則：' + evNotes()[0]);
+    D.set(at - 1800e3); await A.tick(D);
+    t.eq(evNotes().length, 1, '同一版不再提醒');
+    A.reschedule(D, ev, { startsAt: at + 3 * 3600e3, ver: 1 });
+    D.set(at - 600e3); await A.tick(D);
+    t.eq(evNotes().length, 1, '改到三小時後（22:30）：新的時間還沒到提醒範圍');
+    D.set(at + 5400e3); await A.tick(D);
+    t.ok(evNotes().length === 2 && evNotes().some((x) => /22:30 開始/.test(x)), '照新的時間（22:30）再提醒一次');
+    // 生成暫停（一鍵暫停會把 freq 設成 off）：你自己的活動照樣提醒；改期通知、角色表態都停
+    const P = mkClub();
+    A.setCfg(P.D.db, { freq: 'off' });
+    P.D.set(P.at - 3600e3);
+    const rp = await A.tick(P.D);
+    t.ok(rp.paused && rp.reminded === 1, '暫停中：你的活動提醒照送（跟你設的提醒一樣），其他都停');
+    // 關了通知或安靜時段：先不送，開始前還會再看
+    const Q = mkClub();
+    A.setCfg(Q.D.db, { notify: false });
+    Q.D.set(Q.at - 3600e3); await A.tick(Q.D);
+    t.eq(cnt(Q.D.db, "SELECT COUNT(*) n FROM an_notes WHERE kind = 'event'"), 0, '關了主動通知：不寫提醒');
+    // 說不能來：不提醒
+    const N = mkClub();
+    A.rsvp(N.D, N.ev, { state: 'no' });
+    N.D.set(N.at - 3600e3); await A.tick(N.D);
+    t.eq(cnt(N.D.db, "SELECT COUNT(*) n FROM an_notes WHERE kind = 'event'"), 0, '你說不能來：不提醒');
+    // 退社：在依資料整理的小組裡發起活動，然後退出 → 到了時間不提醒，還沒看的活動通知也拿掉
+    const L = mkD();
+    A.sync(L);
+    const grp = A.communities(L).find((x) => !x.mine && x.members >= 2);
+    t.ok(!!grp, '有一個依資料整理的興趣小組：' + (grp && grp.name));
+    A.join(L, grp.id, true);
+    const lat = new Date(2026, 11, 15, 19, 30).getTime();
+    const lw = A.write(L, { event: true, community: grp.id, title: '小組聚會', text: '小組聚會', startsAt: lat, vis: 'public' });
+    L.db.run("INSERT INTO an_notes(id, kind, actor, post, text, read, created_at) VALUES('n_old','event',NULL,?,'舊的活動通知',0,1)", lw.id);
+    A.join(L, grp.id, false);
+    t.eq(L.db.get("SELECT remind FROM an_rsvp WHERE event = ? AND account = 'me'", lw.event).remind, -1, '退社：那個社團的活動提醒取消（remind = -1）');
+    t.eq(cnt(L.db, "SELECT COUNT(*) n FROM an_notes WHERE id = 'n_old'"), 0, '還沒看的活動通知拿掉');
+    t.eq(L.db.get("SELECT state, gen FROM an_rsvp WHERE event = ? AND account = 'me'", lw.event), { state: 'yes', gen: 'user' }, '你自己的表態留著（不刪你的資料）');
+    L.set(lat - 3600e3); await A.tick(L);
+    L.set(lat - 600e3); await A.tick(L);
+    t.eq(cnt(L.db, "SELECT COUNT(*) n FROM an_notes WHERE kind = 'event'"), 0, '退社後到了時間也不會提醒');
+    t.eq(A.rsvp(L, lw.event, { state: 'yes' }).status, 403, '退社後不能再表態');
+    t.ok(!A.community(L, grp.id).canEvent, '退社後不能在那裡發起活動');
+    // 就算只把 an_members 那一列刪掉（不走 join），到了時間也只看「現在還是不是成員」
+    const M = mkClub();
+    M.D.db.run("DELETE FROM an_members WHERE community = ? AND account = 'me'", M.club);
+    M.D.set(M.at - 3600e3); await A.tick(M.D);
+    t.eq(cnt(M.D.db, "SELECT COUNT(*) n FROM an_notes WHERE kind = 'event'"), 0, '成員那一列不在了：不提醒');
+    // 被移出社團的角色：不再收改期通知
+    const E = mkClub();
+    A.editClub(E.D, E.club, { members: ['c_a'] });
+    A.reschedule(E.D, E.ev, { startsAt: E.at + 3600e3, ver: 1 });
+    E.D.set(T0 + 6e4); await A.tick(E.D);
+    t.ok(notices(E.D, E.ev, 'c_a').length === 1 && notices(E.D, E.ev, 'c_b').length === 0, '被移出的沈霖不收改期通知，江嶼收一則');
+    t.ok(!A.event(E.D, E.ev).rsvps.some((r) => r.who.id === 'c_b'), '表態列表只列現在的成員');
+  }
+
+  t.section('K2 行事曆：ywLifeCalAngel 列有開始時間的活動；退社的不列；群聊的群活動（有時間的）也列');
+  {
+    const fs = require('fs');
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const i0 = app.indexOf('function ywLifeCalAngel('), i1 = app.indexOf('\n}\n', i0);
+    const cal = new Function('return ' + app.slice(i0, i1 + 2))();
+    const { D, club, ev, at } = mkClub();
+    const e = { db: D.db };
+    const day0 = new Date(2026, 11, 15).getTime(), day1 = day0 + 864e5;
+    let rows = cal(e, day0, day1);
+    t.eq(rows.map((r) => [r.id, r.src, r.gen, r.who, r.at]), [['event:' + ev, 'event', 'data', 'user', at]], '社團活動排在開始時間那天（依資料整理、你的事）');
+    t.ok(/社團「河堤散步社」/.test(rows[0].note) && /你說會到/.test(rows[0].note) && rows[0].ref.community === club, 'note 寫社團和你的表態：' + rows[0].note);
+    A.reschedule(D, ev, { startsAt: at + 864e5, ver: 1 });
+    t.eq(cal(e, day0, day1).length, 0, '改期到隔天：原本那天不再列');
+    t.eq(cal(e, day1, day1 + 864e5).length, 1, '新的那天列出來');
+    D.db.run("DELETE FROM an_members WHERE community = ? AND account = 'me'", club);
+    t.eq(cal(e, day1, day1 + 864e5).length, 0, '你不在那個社團了：不列');
+    D.db.raw.exec("CREATE TABLE conversations (id TEXT PRIMARY KEY, type TEXT NOT NULL, title TEXT, members TEXT NOT NULL, settings TEXT NOT NULL DEFAULT '{}', last_message_at INTEGER NOT NULL DEFAULT 0, last_read_at INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)");
+    D.db.run("INSERT INTO conversations(id, type, title, members, settings, created_at) VALUES('g1','group','夜貓群','[]',?,1)", JSON.stringify({ activities: [{ id: 'ac1', title: '一起看電影', desc: '片單投票', at: 1, startsAt: day1 + 20 * 3600e3, ver: 2, told: 2 }, { id: 'ac2', title: '沒有時間的', at: 1 }] }));
+    rows = cal(e, day1, day1 + 864e5);
+    t.eq(rows.map((r) => [r.id, r.title, r.gen, r.who]), [['event:group:g1:ac1', '一起看電影', 'data', 'user']], '群活動有開始時間才列；沒時間的不列');
+    t.ok(/群聊「夜貓群」的群活動/.test(rows[0].note) && rows[0].ref.conv === 'g1', 'note 寫是哪個群聊');
+  }
+
+  t.section('K2 畫面與路由：活動分頁、44px、沒有他／她、表態標 AI 生成、三條路由包在交易裡');
+  {
+    const fs = require('fs');
+    const src = fs.readFileSync(path.join(t.root, 'os/angel/an-club.js'), 'utf8');
+    const gi = fs.readFileSync(path.join(t.root, 'os/group-info.js'), 'utf8');
+    const css = fs.readFileSync(path.join(t.root, 'os/angel/angel.css'), 'utf8');
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const html = fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8');
+    const strs = (x) => (x.match(/'[^'\n]*'/g) || []).join('');
+    t.ok(!/[他她]/.test(strs(src).replace(/其他/g, '')) && !/[他她]/.test(strs(gi.slice(gi.indexOf('群活動（K2）'), gi.indexOf('// 公告'))).replace(/其他/g, '')), '社團活動、群活動的文字沒有「他／她」');
+    t.ok(/label: '活動'/.test(src) && /\/api\/an\/event\/' \+ encodeURIComponent\(e\.id\) \+ '\/rsvp'/.test(src) && /'\/time'/.test(src) && /startsAt: at/.test(src), '社團頁有「活動」分頁，表態、改時間、發起都打真的路由');
+    t.ok(/genLabel/.test(src) && /AI 生成/.test(src) && /改期前/.test(src), '角色的表態標 AI 生成；改期前的另外標');
+    t.ok(/\.an-ev-seg button \{[^}]*height: 44px/.test(css) && /\.an-field \.an-ev-at \{[^}]*min-height: 46px/.test(css), '表態按鈕 44px、時間欄 46px');
+    t.ok(/t\.post\("\/api\/an\/event\/:id\/time", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
+    t.ok(/an-club\.js\?v=20261217evt/.test(html) && /angel\.css\?v=20261217(?:evt|lpe)/.test(html), 'Angel.html 的版本標籤換成 20261217evt');
+    t.ok(/type="datetime-local"/.test(gi) && /G\.newActivity = function/.test(gi) && /opOf\(a\)/.test(gi), '群活動：開始時間欄、改期通知帶每一版的 operationId');
+    t.ok(/\(window\.GR\.newActivity \|\| startActivity\)\(\)/.test(fs.readFileSync(path.join(t.root, 'os/group.js'), 'utf8')), '群聊工具列的「群活動」也走有時間的版本');
   }
 };

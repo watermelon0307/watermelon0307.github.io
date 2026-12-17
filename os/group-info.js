@@ -92,11 +92,104 @@
       });
     });
   }
+  // ---------- 群活動（K2）：開始時間（選填）、改時間；改期通知每一版只送一次 ----------
+  // 活動存在群聊設定 activities：{ id, title, desc, at（建立時間）, startsAt?（開始時間，毫秒）, ver（第幾版，改一次時間 +1）, told（通知送到第幾版） }。
+  // 有開始時間的會出現在共用行事曆（GET /api/life/calendar 的 event，index.app.js 的 ywLifeCalAngel），設定 › 待辦與行事曆看得到。
+  // 發起、改時間都用群事件（POST /api/conversations/:id/event）告訴成員，TA 們真的用模型回覆要不要來；改期的事件帶 operationId
+  // act-<活動>-v<版>：同一版重送，後端只記一次（ywPriorOperation），所以每一次改期只有一則通知；通知沒送出時列表照實寫、可以重送。
+  // 存之前先重讀這個群：活動在別處改過（版本比你打開時新）就不蓋掉。成員的表態只在群聊裡（TA 們的回覆），這裡不替 TA 們整理成「會來／不來」。
+  var ACT_KINDS = ['一起看電影', '讀書會', '深夜聊天', '桌遊之夜', '散步拍照', '自訂'], WD = '日一二三四五六';
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function whenOf(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + '（週' + WD.charAt(d.getDay()) + '）' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function localVal(t) { var d = new Date(t); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function parseLocal(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(v || ''));
+    if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    return isNaN(d.getTime()) ? null : d.getTime();
+  }
+  function timeErr(t) { return t == null ? '' : t <= Date.now() ? '開始時間要在現在之後' : t > Date.now() + 366 * 864e5 ? '開始時間最多排到一年後' : ''; }
+  function fresh() {   // 重讀這個群（別的裝置、別的分頁可能剛改過活動）
+    var c = g();
+    return G.api('/api/conversations/' + encodeURIComponent(c.id)).then(function (x) { return x && x.id === c.id ? x : c; }, function () { return c; });
+  }
+  function opOf(a) { return ('act-' + String(a.id).replace(/[^a-zA-Z0-9_-]/g, '') + '-v' + (a.ver || 1)).slice(0, 80); }
+  function tell(a, was) {   // 改期通知：同一版只送一次（operationId），送成了記 told
+    var note = '群主把群活動「' + a.title + '」的時間改成 ' + whenOf(a.startsAt) + (was ? '（原本是 ' + whenOf(was) + '）' : '') + '。成員們看到後各自簡短回應新的時間能不能來，以新的時間為準。';
+    return G.groupEvent(note, '你把「' + a.title + '」改到 ' + whenOf(a.startsAt), null, opOf(a)).then(function () {
+      var list = (st(g()).activities || []).map(function (x) { return x.id === a.id && (x.ver || 1) === (a.ver || 1) ? Object.assign({}, x, { told: a.ver || 1 }) : x; });
+      return G.saveSettings({ activities: list });
+    });
+  }
   function acts() {
-    var list = st(g()).activities || [];
-    G.sheet(G.sheetHead('群活動', '發起後 TA 們會一起討論、表態') + '<div class="g-sbody"><button type="button" class="g-btn p g-wide" data-sx="new">' + ico(I.plus) + ' 發起新活動</button><div class="g-acts-list">' +
-      (list.length ? list.map(function (a) { return '<div class="g-actc"><b>' + esc(a.title) + '</b><small>' + esc(G.dayLabel(a.at)) + (a.desc ? ' · ' + esc(a.desc) : '') + '</small></div>'; }).join('') : '<p class="g-hint">還沒有活動</p>') + '</div></div>', '群活動', function (k) {
-      if (k === 'new') { G.closeSheet(true); var b = document.querySelector('[data-g="t-act"]'); if (b) b.click(); else { G.S.view = 'room'; G.render(); setTimeout(function () { var bb = document.querySelector('[data-g="t-act"]'); if (bb) bb.click(); }, 50); } }
+    var list = st(g()).activities || [], now = Date.now();
+    G.sheet(G.sheetHead('群活動', '發起後 TA 們會在群裡討論、表態') + '<div class="g-sbody"><button type="button" class="g-btn p g-wide" data-sx="new">' + ico(I.plus) + ' 發起新活動</button>' +
+      '<p class="g-hint">有開始時間的活動會出現在「設定 › 待辦與行事曆」。TA 們要不要來，看群聊裡的回覆。</p><div class="g-acts-list">' +
+      (list.length ? list.map(function (a) {
+        var has = a.startsAt != null && isFinite(a.startsAt), past = has && a.startsAt <= now, owe = has && (a.ver || 1) > 1 && (a.told || 1) < (a.ver || 1);
+        var blk = 'display:block;margin-top:2px';   // 每一行各自換行（.g-actc small 預設是行內）
+        return '<div class="g-actc"><b>' + esc(a.title) + '</b><small style="' + blk + '">' + (has ? esc(whenOf(a.startsAt) + (past ? ' · 已經開始' : ' 開始') + ((a.ver || 1) > 1 ? ' · 改過時間' : '')) : '沒有寫開始時間') + '</small>' +
+          '<small style="' + blk + '">' + esc('發起於 ' + G.dayLabel(a.at)) + (a.desc ? ' · ' + esc(a.desc) : '') + '</small>' +
+          (owe ? '<small style="' + blk + ';color:#FFC9D4">改期通知還沒送進群聊</small>' : '') +
+          (!past ? '<div class="g-row2" style="margin-top:10px">' + '<button type="button" class="g-btn" data-sx="time" data-id="' + esc(a.id) + '">' + (has ? '改時間' : '加上時間') + '</button>' +
+            (owe ? '<button type="button" class="g-btn p" data-sx="tell" data-id="' + esc(a.id) + '">重送改期通知</button>' : '') + '</div>' : '') + '</div>';
+      }).join('') : '<p class="g-hint">還沒有活動</p>') + '</div></div>', '群活動', function (k, b) {
+      if (k === 'new') { G.newActivity(); return; }
+      var id = b.getAttribute('data-id'), a = (st(g()).activities || []).filter(function (x) { return x.id === id; })[0];
+      if (!a) return;
+      if (k === 'time') retime(a);
+      if (k === 'tell') { b.disabled = true; tell(a).then(function () { G.toast('已把改期通知送進群聊'); acts(); }, function (e) { b.disabled = false; G.toast('沒有送出：' + e.message); }); }
+    });
+  }
+  function timeField(v) {
+    return '<label class="g-fld"><span>開始時間<em>選填，有寫才會進行事曆</em></span><input class="g-inp" type="datetime-local" data-in="ac-at" value="' + (v ? esc(localVal(v)) : '') + '" min="' + esc(localVal(Date.now())) + '" style="min-height:46px"></label><p class="g-hint" data-in="ac-err" role="alert" hidden></p>';
+  }
+  function showErr(m) { var e = $('[data-in="ac-err"]'); if (e) { e.textContent = m || ''; e.hidden = !m; e.style.color = m ? '#FFC9D4' : ''; } }
+  // 發起群活動（群聊工具列「群活動」和這裡的「發起新活動」都走這個）
+  G.newActivity = function () {
+    G.sheet(G.sheetHead('發起群活動', '大家會一起討論怎麼安排') + '<div class="g-sbody"><div class="g-chips">' + ACT_KINDS.map(function (k, i) { return '<button type="button" class="g-chip" style="min-height:44px" data-sx="kind" data-v="' + k + '" aria-pressed="' + (i === 0) + '">' + k + '</button>'; }).join('') + '</div>' +
+      '<label class="g-fld"><span>活動名稱</span><input type="text" data-in="ac-t" maxlength="30" value="一起看電影"></label>' + timeField(null) +
+      '<label class="g-fld"><span>說明（選填）</span><input type="text" data-in="ac-d" maxlength="80" placeholder="例如：片單大家投票"></label><button type="button" class="g-btn p g-wide" data-sx="go">發起</button></div>', '群活動', function (k, b) {
+      if (k === 'kind') { G.$$('[data-sx="kind"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); var v = b.getAttribute('data-v'); $('[data-in="ac-t"]').value = v === '自訂' ? '' : v; return; }
+      if (k !== 'go') return;
+      var t = (($('[data-in="ac-t"]') || {}).value || '').trim(), dsc = (($('[data-in="ac-d"]') || {}).value || '').trim(), raw = ($('[data-in="ac-at"]') || {}).value || '';
+      var at = raw ? parseLocal(raw) : null;
+      if (!t) { G.toast('寫一下活動名稱'); return; }
+      if (raw && at == null) { showErr('開始時間的格式不對'); return; }
+      if (timeErr(at)) { showErr(timeErr(at)); return; }
+      var a = { id: 'ac' + Date.now().toString(36), title: t, desc: dsc, at: Date.now(), ver: 1, told: 1 };
+      if (at != null) a.startsAt = at;
+      b.disabled = true;
+      fresh().then(function (c) {
+        G.closeSheet();
+        return G.saveSettings({ activities: [a].concat(st(c).activities || []).slice(0, 50) });
+      }).then(function () {
+        return G.groupEvent('群主發起了群活動「' + t + '」' + (at != null ? '，時間是 ' + whenOf(at) : '') + (dsc ? '：' + dsc : '') + '。成員們各自表態要不要參加、提出想法，像真的在約一樣。', '你發起了群活動「' + t + '」' + (at != null ? '（' + whenOf(at) + '）' : ''));
+      }).then(function () { G.toast(at != null ? '活動已發起，也排進了行事曆' : '活動已發起'); }, function (e) { b.disabled = false; G.toast(e.message); });
+    });
+  };
+  function retime(a) {
+    var was = a.startsAt != null && isFinite(a.startsAt) ? a.startsAt : null;
+    G.sheet(G.sheetHead(was ? '改時間' : '加上時間', a.title) + '<div class="g-sbody">' + timeField(was) +
+      '<p class="g-hint">' + (was ? '改了之後會在群裡通知一次，TA 們照新的時間回覆。' : '加上時間後會出現在行事曆，也會在群裡說一聲。') + '</p>' +
+      '<div class="g-row2"><button type="button" class="g-btn" data-sx="close">取消</button><button type="button" class="g-btn p" data-sx="ok">儲存</button></div></div>', '改時間', function (k, b) {
+      if (k !== 'ok') return;
+      var raw = ($('[data-in="ac-at"]') || {}).value || '', at = parseLocal(raw);
+      if (at == null) { showErr('選一個開始時間'); return; }
+      if (timeErr(at)) { showErr(timeErr(at)); return; }
+      b.disabled = true;
+      fresh().then(function (c) {
+        var list = (st(c).activities || []).slice(), i = list.findIndex(function (x) { return x.id === a.id; });
+        if (i < 0) throw new Error('這個活動已經不在了');
+        var cur = list[i];
+        if ((cur.ver || 1) !== (a.ver || 1)) throw new Error('這個活動剛剛在別的地方改過了：看過最新的時間再改');   // 落後的版本不蓋掉
+        if (cur.startsAt === at) return null;   // 一樣的時間：不算改期，不再通知
+        var next = Object.assign({}, cur, { startsAt: at, ver: (cur.ver || 1) + 1, told: cur.told || 1 });
+        list[i] = next;
+        G.closeSheet();
+        return G.saveSettings({ activities: list }).then(function () { return tell(next, was); }).then(function () { return next; });
+      }).then(function (n) { G.toast(n ? '已改成 ' + whenOf(n.startsAt) + '，群裡通知了一次' : '時間沒有變'); if (n) acts(); },
+        function (e) { b.disabled = false; G.toast(e.message); if (S.view === 'info') keepRender(); });
     });
   }
   // 公告：多篇、置頂、請大家確認（成員之後的回覆有「收到／好／確認…」就算確認）

@@ -38826,22 +38826,48 @@ function ywLifeCalWall(date, time, tz) {
   for (let i = 0; i < 2; i++) t = wall - (Fs(new Date(t), tz).getTime() - t);
   return t;
 }
-// ANGEL 公共事件（an_events）的掛勾：這張表現在沒有 starts_at（開始時間），所以永遠回 []。
-// 之後用追加遷移加上 starts_at（可以再加 ends_at、gen），這裡就會把有開始時間、沒撤掉（spread<>2）的事件排進來，不用改別的地方。
+// 活動（src 'event'）的掛勾：ANGEL 的公共事件和社團活動（an_events 有 starts_at 的；K2 的 an:mig:events 加上這欄），以及群聊的群活動（有開始時間的）。
+// 沒有 starts_at 的舊資料庫回 []。社團活動只列你現在還是成員的社團（退社了就不在你的行事曆），note 寫社團名稱和你的表態。
+// 群活動存在群聊設定（conversations.settings.activities，os/group-info.js 寫 startsAt）；兩邊分開讀，一邊讀不到不影響另一邊。
 function ywLifeCalAngel(e, t0, t1) {
+  const out = [];
   try {
-    if (!e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_events'")) return [];
-    const cols = e.db.all("PRAGMA table_info(an_events)").map((r) => r.name);
-    if (!cols.includes("starts_at")) return [];
-    const ends = cols.includes("ends_at"), gen = cols.includes("gen");
-    return e.db.all(`SELECT id, title, body, src, starts_at${ends ? ", ends_at" : ""}${gen ? ", gen" : ""} FROM an_events WHERE spread <> 2 AND starts_at >= ? AND starts_at < ? ORDER BY starts_at, id LIMIT 500`, t0, t1).map((r) => ({
-      id: `event:${r.id}`, src: "event", gen: gen && r.gen ? (r.gen === "ai" ? "ai" : "data") : r.src === "user" ? "data" : "ai",
-      title: String(r.title ?? "").slice(0, 80), note: String(r.body ?? "").slice(0, 200), at: Number(r.starts_at), end: ends && r.ends_at != null ? Number(r.ends_at) : null,
-      who: r.src === "user" ? "user" : "world", char: null, state: "planned", ref: { event: String(r.id) }
-    }));
+    if (e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_events'")) {
+      const cols = e.db.all("PRAGMA table_info(an_events)").map((r) => r.name);
+      if (cols.includes("starts_at")) {
+        const ends = cols.includes("ends_at"), gen = cols.includes("gen"), cm = cols.includes("community");
+        const clubs = cm && e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_members'") && e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_communities'");
+        const rsvp = cm && e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_rsvp'"), RS = { yes: "你說會到", maybe: "你還不確定", no: "你說不能來" };
+        const rows = e.db.all(`SELECT e.id, e.title, e.body, e.src, e.starts_at${ends ? ", e.ends_at" : ""}${gen ? ", e.gen" : ""}${cm ? ", e.community" : ""}${clubs ? ", c.name AS cm_name" : ""}${rsvp ? ", r.state AS my_state" : ""}
+          FROM an_events e${clubs ? " LEFT JOIN an_communities c ON c.id = e.community" : ""}${rsvp ? " LEFT JOIN an_rsvp r ON r.event = e.id AND r.account = 'me' AND r.gen = 'user'" : ""}
+          WHERE e.spread <> 2 AND e.starts_at >= ? AND e.starts_at < ?${cm ? (clubs ? " AND (e.community IS NULL OR EXISTS (SELECT 1 FROM an_members m WHERE m.community = e.community AND m.account = 'me'))" : " AND e.community IS NULL") : ""} ORDER BY e.starts_at, e.id LIMIT 500`, t0, t1);
+        for (const r of rows) out.push({
+          id: `event:${r.id}`, src: "event", gen: gen && r.gen ? (r.gen === "ai" ? "ai" : "data") : r.src === "user" ? "data" : "ai",
+          title: String(r.title ?? "").slice(0, 80), note: [r.cm_name ? `ANGEL.NET 社團「${String(r.cm_name).slice(0, 20)}」的活動` : "", RS[r.my_state] || "", r.cm_name ? "" : String(r.body ?? "")].filter(Boolean).join(" · ").slice(0, 200),
+          at: Number(r.starts_at), end: ends && r.ends_at != null ? Number(r.ends_at) : null,
+          who: r.src === "user" ? "user" : "world", char: null, state: "planned", ref: { event: String(r.id), ...(r.community ? { community: String(r.community) } : {}) }
+        });
+      }
+    }
   } catch {
-    return [];
+    /* 讀不到 ANGEL 的活動：只少這一段 */
   }
+  try {
+    for (const g of e.db.all("SELECT id, title, settings FROM conversations WHERE type = 'group'")) {
+      let s = null;
+      try { s = JSON.parse(g.settings || "{}"); } catch { s = null; }
+      for (const a of Array.isArray(s?.activities) ? s.activities : []) {
+        const at = Number(a?.startsAt);
+        if (!a || typeof a.title !== "string" || !Number.isFinite(at) || at < t0 || at >= t1) continue;
+        out.push({ id: `event:group:${g.id}:${String(a.id ?? "")}`, src: "event", gen: "data", title: a.title.slice(0, 80),
+          note: [`群聊「${String(g.title ?? "群組").slice(0, 20)}」的群活動`, typeof a.desc == "string" ? a.desc.slice(0, 120) : ""].filter(Boolean).join(" · "),
+          at, end: null, who: "user", char: null, state: "planned", ref: { conv: String(g.id), activity: String(a.id ?? "") } });
+      }
+    }
+  } catch {
+    /* 沒有群聊表（測試、舊資料庫）：略過 */
+  }
+  return out.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).slice(0, 500);
 }
 // q：{ from, to, char, src（陣列或逗號字串）, open, limit, after, all（.ics 用：不分頁，最多 ywLifeCalMaxItems 筆）}
 // 回結果，或 { status, error }
@@ -47401,6 +47427,18 @@ function ywAnApp(e) {
   t.post("/api/an/community/:id/archive", wrap(async (c, N, D) => {
     const b = await body(c);
     return clubOut(c, D.db.tx(() => N.archiveClub(D, c.req.param("id"), b.on !== false)));
+  }));
+  // 社團活動（K2，yw-angel.js 的 event／reschedule／rsvp）：讀一個活動（表態、改期版本）、改時間（帶你看到的 ver：落後的 409、同一個時間重送回 duplicate）、
+  // 你的表態（yes／maybe／no）。發起活動走 POST /api/an/post（event＋community＋startsAt）。錯誤附 field 和現在的 ver，寫入都包在交易裡。
+  const evOut = (c, r) => r == null ? c.json({ error: "找不到這個活動，可能已經取消了" }, 404) : r.error ? c.json({ error: r.error, field: r.field || "", ver: r.ver ?? null }, r.status || 400) : c.json(r);
+  t.get("/api/an/event/:id", wrap((c, N, D) => evOut(c, N.event(D, c.req.param("id")))));
+  t.post("/api/an/event/:id/time", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return evOut(c, D.db.tx(() => N.reschedule(D, c.req.param("id"), b)));
+  }));
+  t.post("/api/an/event/:id/rsvp", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return evOut(c, D.db.tx(() => N.rsvp(D, c.req.param("id"), b)));
   }));
   t.get("/api/an/notes", wrap((c, N, D) => c.json({ notes: N.notes(D) })));
   t.post("/api/an/notes/read", wrap((c, N, D) => c.json(N.readNotes(D))));
