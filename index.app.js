@@ -30607,16 +30607,17 @@ function cyA(e, A) {
     return $0A(n.self, i.awareness);
   });
 }
-const nZ = { enabled: false, now: null, interests: [], goals: [], artifacts: [], footprints: [], dream: null, thoughts: { count: 0, onMind: false }, preoccupation: null, awareness: null, self: [] };
+const nZ = { enabled: false, now: null, schedule: null, interests: [], goals: [], artifacts: [], footprints: [], dream: null, thoughts: { count: 0, onMind: false }, preoccupation: null, awareness: null, self: [] };
 function hAA(e) {
   return [...e].sort((A, t) => t.version - A.version);
 }
 async function CyA(e, A) {
+  // L3（2026-12-17）：schedule＝TA 今天行程裡現在這一段（ywNowSched，跟 GET /schedule 的 now 同一份、只讀）；now 是生活模擬的細節。內心生活沒開也照樣給行程
   return await RS(e, A), bn("view", nZ, () => {
     const t = jn(e, A);
-    if (!t) return nZ;
+    if (!t) return { ...nZ, schedule: ywNowSchedSafe(e, zA(e.db, A)) };
     const { doc: i, now: n, t: s, ch: a } = t.w, r = t.w.sleep().presence === "asleep", g = s.life.actions[i.life.doing], I = Dg(n, a.data.timezone), C = [...i.dreams].reverse().find((B) => B.mentionedAt != null || n$(B, { now: n, asleep: r, timeZone: a.data.timezone }, s.dream));
-    return { enabled: true, now: { action: i.life.doing, label: g?.label ?? i.life.doing, emoji: g?.emoji ?? "", energy: Math.round(Math.min(1, Math.max(0, i.life.energy / s.life.energyMax)) * 100), needs: Ym.map((B) => ({ name: B, value: Math.round(Math.min(1, Math.max(0, i.life.needs[B] / s.life.needMax)) * 100) })), asleep: r }, interests: LS(i.interests, s.interests).map((B) => ({ name: B.name, value: Math.round(B.value), loved: B.loved })), goals: i.goals.map((B) => ({ id: B.id, type: B.type, title: B.title, progress: B.progress, total: B.total, deadline: B.deadline })), artifacts: [...i.artifacts].reverse().filter((B) => B.text).map((B) => ({ id: B.id, title: B.title, form: B.form, text: B.text, at: B.at, src: B.src })), footprints: i.lifeLog.filter((B) => B.writtenAt != null && B.day === I).map((B) => ({ text: B.text, at: B.at, src: B.src })), dream: C ? { kind: "dream", label: _F, image: C.image, residue: C.residue, depth: C.depth, at: C.at, mentioned: C.mentionedAt != null, src: C.src } : null, thoughts: { count: i.thoughts.fleeting.length + i.thoughts.lingering.length, onMind: i.thoughts.lingering.length > 0 }, preoccupation: Tm(i.preoccupations) ? TwA : null, awareness: i.awareness.current?.line ?? null, self: hAA(i.self) };
+    return { enabled: true, schedule: ywNowSchedSafe(e, a), now: { action: i.life.doing, label: g?.label ?? i.life.doing, emoji: g?.emoji ?? "", energy: Math.round(Math.min(1, Math.max(0, i.life.energy / s.life.energyMax)) * 100), needs: Ym.map((B) => ({ name: B, value: Math.round(Math.min(1, Math.max(0, i.life.needs[B] / s.life.needMax)) * 100) })), asleep: r }, interests: LS(i.interests, s.interests).map((B) => ({ name: B.name, value: Math.round(B.value), loved: B.loved })), goals: i.goals.map((B) => ({ id: B.id, type: B.type, title: B.title, progress: B.progress, total: B.total, deadline: B.deadline })), artifacts: [...i.artifacts].reverse().filter((B) => B.text).map((B) => ({ id: B.id, title: B.title, form: B.form, text: B.text, at: B.at, src: B.src })), footprints: i.lifeLog.filter((B) => B.writtenAt != null && B.day === I).map((B) => ({ text: B.text, at: B.at, src: B.src })), dream: C ? { kind: "dream", label: _F, image: C.image, residue: C.residue, depth: C.depth, at: C.at, mentioned: C.mentionedAt != null, src: C.src } : null, thoughts: { count: i.thoughts.fleeting.length + i.thoughts.lingering.length, onMind: i.thoughts.lingering.length > 0 }, preoccupation: Tm(i.preoccupations) ? TwA : null, awareness: i.awareness.current?.line ?? null, self: hAA(i.self) };
   });
 }
 function uyA(e, A, t, i = false) {
@@ -36321,6 +36322,33 @@ async function Wo(e,id,day,options={}) {
 function BNA(e,id,day) {
   return ywDayRows(ywDayRaw(e.db,id,Ye(day)));
 }
+// ───────── L3（2026-12-17）：「TA 現在在做什麼」只有一個來源 ─────────
+// 行程＝daily 存好的今天那一份（跟 GET /schedule、聊天提示詞 Cc() 同一份），fg() 挑現在這一段；
+// 此刻＝生活模擬（inner_state 的 life.doing）的細節，畫面上一律寫「行程：…・此刻：…（模擬）」。
+// ywNowSched：只讀已經排好的行程（不排、不叫模型、不寫資料庫）；關係還沒到看不到行程（ba(…,"schedule")）就回 null，跟 /schedule 的 locked 一樣。
+// ywNowSim：只讀存著的內心生活文件（vS() 只在記憶體裡整理，不往前算、不寫回去）；超過 ywNowSimMaxMs 沒算過（暫停、很久沒打開）就不當成「此刻」。
+const ywNowSimMaxMs = 2 * 36e5;
+function ywNowSched(e,ch) {
+  if (!ch || !ba(e,ch.id,"schedule")) return null;
+  const now=Fs(e.now(),ch.data?.timezone), row=fg(ywDayPublic(ywDayRows(ywDayRaw(e.db,ch.id,Ye(now)))),now);
+  return row ? {time:row.time,activity:row.activity,place:row.place,busy:row.busy} : null;
+}
+function ywNowSchedSafe(e,ch) {
+  try { return ywNowSched(e,ch); } catch (error) { console.error("[now] schedule",error); return null; }
+}
+function ywNowSim(e,ch) {
+  try {
+    if (!ch || !hc(ch)) return null;
+    const raw=_m(Hm(e,ch.id));
+    if (!raw || typeof raw!="object" || Array.isArray(raw)) return null;
+    const now=e.now().getTime(), tu=e.data.tuning.inner, doc=vS(raw,now,{timeZone:ch.data.timezone,likes:ch.data.likes,latestDiaryDate:""},tu);
+    const at=doc.life?.steppedAt, act=doc.life?.doing;
+    // 存著的生活讀不懂時 vS() 會補一份新的（休息、時間是現在）：那不是 TA 真的在做的事，不顯示
+    if (!act || act!==raw.life?.doing || at!==raw.life?.steppedAt || !(at>0) || now-at>ywNowSimMaxMs) return null;
+    const a=tu.life.actions[act];
+    return {action:act,label:a?.label ?? act,emoji:a?.emoji ?? "",at};
+  } catch (error) { console.error("[now] sim",error); return null; }
+}
 // 日程和角色首頁只提供可顯示的欄位。保留 inner 給原本的角色引擎。
 async function ywSchedView(e,id,lock,regen,signal,request={}) {
   ywDayGuard(signal);
@@ -36358,7 +36386,8 @@ async function ywSchedView(e,id,lock,regen,signal,request={}) {
     weekday:now.getDay(), locked, today,tomorrow:tomorrow.length ? tomorrow : null,now:fg(today,now)?.time ?? null,
     revisions:{today:ywDayRevision(raw),tomorrow:ywDayRevision(future)},
     sources:{today:ywDayRows(raw)[0]?.source,tomorrow:ywDayRows(future)[0]?.source},
-    unreadable:{today:raw!=null&&!today.length,tomorrow:future!=null&&!tomorrow.length}
+    unreadable:{today:raw!=null&&!today.length,tomorrow:future!=null&&!tomorrow.length},
+    sim:locked ? null : ywNowSim(e,ch)   // L3：生活模擬的「此刻」（只讀，見 ywNowSim）；主畫面近況寫「行程：…・此刻：…（模擬）」
   };
 }
 async function ywScheduleResponse(c,e,lock,post) {
@@ -43845,6 +43874,33 @@ function wq(e, A) {
 async function LxA(e, A) {
   return NxA(e, await kxA(e, A));
 }
+// ───────── L3（2026-12-17）：聊天的「你不在的時候」卡片：GET /api/characters/:id/away?records=1 ─────────
+// 只讀：不叫模型、不補算生活（不走 RS／LY）、不寫資料庫、不排「分享今天」的主動訊息（不帶 records 的舊 /away 會做這些，舊版聊天頁照用）。
+// 只回已經存在的模擬生活紀錄：footprints 的 life／artifact／growth，時間在你最後一次在私聊傳訊息（MY）之後、離開至少 ywAwayMinMs。
+// 不顯示（show:false，why 是原因）：npc、never（還沒在私聊傳過訊息）、short（離開不到 3 小時）、
+//   off（「誰可以主動找你」不讓 TA 主動，含一鍵暫停：ywInitOf，offWhy＝off／none／unchatted）、
+//   rel（拉黑、TA 拉黑你、暫停互動、刪除好友、限制主動：ywRelOf().proactive）、share（角色設定關了「分享生活」：autoOff.share）、empty（這段時間沒有紀錄）。
+// 固定句（src: template）不當成 TA 寫的：內文拿掉、hidden: true（跟 /life 一樣）。since＝這段期間的開頭，前端用 角色＋since 記「看過了」。
+const ywAwayKinds = ["life", "artifact", "growth"], ywAwayMinMs = 3 * 36e5, ywAwayMax = 5;
+function ywAwayRecords(e, ch) {
+  const now = e.now().getTime(), last = MY(e, ch.id);
+  const out = (why, x = {}) => ({ show: false, why, since: last, awayMin: last == null ? 0 : Math.max(0, Math.round((now - last) / 6e4)), items: [], total: 0, ...x });
+  if (hg(ch.kind) || ch.data?.sandbox) return out("npc");
+  if (last == null) return out("never");
+  if (now - last < ywAwayMinMs) return out("short");
+  const io = ywInitOf(e, ch);
+  if (!io.ok) return out("off", { offWhy: io.why });
+  if (!ywRelOf(e, ch).proactive) return out("rel");
+  if (ch.data?.autoOff?.share) return out("share");
+  const q = ywAwayKinds.map(() => "?").join(","), args = [ch.id, ...ywAwayKinds, last, now];
+  const total = Number(e.db.get(`SELECT COUNT(*) AS n FROM footprints WHERE character_id = ? AND kind IN (${q}) AND created_at > ? AND created_at <= ?`, ...args)?.n) || 0;
+  if (!total) return out("empty");
+  const items = e.db.all(`SELECT * FROM footprints WHERE character_id = ? AND kind IN (${q}) AND created_at > ? AND created_at <= ? ORDER BY created_at DESC, id DESC LIMIT ${ywAwayMax}`, ...args).map((r) => {
+    const src = ywFpSrc(r), hidden = src === "template";
+    return { id: String(r.id), kind: r.kind, title: String(r.title), detail: hidden ? "" : String(r.detail ?? ""), at: Number(r.created_at), src, ...(hidden ? { hidden: true } : {}) };
+  });
+  return out("", { show: true, items, total });
+}
 function NxA(e, A) {
   if (A.awayMin <= 0 || !cx(e).ok) return A;
   const t = FeA(e);
@@ -50106,8 +50162,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = c.req.param("id");
     return zA(A.db, E) ? c.json(RxA(A, E)) : c.json({ error: "not found" }, 404);
   }), i.delete("/api/promises/:jobId", (c) => FxA(A, c.req.param("jobId")) ? c.json({ ok: true }) : c.json({ error: "找不到這個約定" }, 404)), i.get("/api/characters/:id/away", async (c) => {
-    const E = c.req.param("id");
-    return zA(A.db, E) ? c.json(await LxA(A, E)) : c.json({ error: "not found" }, 404);
+    const E = c.req.param("id"), ch = zA(A.db, E);
+    if (ch && c.req.query("records") === "1") return c.json(ywAwayRecords(A, ch));   // L3：只讀的「你不在的時候」（見 ywAwayRecords）
+    return ch ? c.json(await LxA(A, E)) : c.json({ error: "not found" }, 404);
   }), i.get("/api/characters/:id/inner", async (c) => {
     const E = c.req.param("id");
     return zA(A.db, E) ? (await LY(A, E), c.json(await CyA(A, E))) : c.json({ error: "not found" }, 404);

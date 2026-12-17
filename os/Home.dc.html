@@ -261,7 +261,7 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 .sta i{position:absolute;right:1px;bottom:1px;width:10px;height:10px;border-radius:5px;box-shadow:0 0 0 2px var(--wk-surface-solid)}
 .sta.sm2{width:32px;height:32px;font-size:13px}.sta.sm2 i{width:8px;height:8px}
 .wst .stn{margin-top:auto;font-size:15px}.wst>.wsub{font-size:12px}.str b{font-size:13px;width:52px;flex:none}.str .wsub{font-size:12px}
-.wst>.wsub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.str b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.str .wsub{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wst>.wsub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.str b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.str .wsub{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
 .sta.due{box-sizing:border-box;border:1.5px dashed var(--ws);background:transparent;color:var(--ws);font-weight:300;font-size:24px}
 /* wallet / neon / mood / listen / quote */
 .wln{font-size:30px;font-weight:700;margin-top:auto;font-variant-numeric:tabular-nums}.wll{font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2115,7 +2115,8 @@ class Component extends DCLogic {
     const W = this.WHO[k], ch = this.wosPhone && this.wosPhone.rows && this.wosPhone.rows.get(k), r = this.wosLife(k, 'sched') || { st: 'loading' };
     const row = { id: ch ? ch.id : '', who: W.who, mark: W.mark, color: W.color, ink: W.ink, act: '', dot: 'var(--wk-line-2)', tag: '', hasTag: false };
     const q = r.st === 'ok' ? this.lifeSlot(r.rows, r.clock == null ? null : r.clock + Math.floor((now - r.at) / 60000)) : null;
-    if (q) Object.assign(row, { act: q.activity + (q.place ? ' · ' + q.place : ''), dot: /睡/.test(q.activity) ? '#7889B0' : q.busy ? '#F2B84B' : '#5FE0B0', tag: r.ai ? 'AI 生成' : '依資料整理', hasTag: true });
+    // L3：「行程：…・此刻：…（模擬）」——行程是這一段，此刻是生活模擬（adapters.js 的 r.sim），跟記憶館、美術館同一種寫法
+    if (q) Object.assign(row, { act: '行程：' + q.activity + (q.place ? ' · ' + q.place : '') + (r.sim && r.sim.label ? '・此刻：' + r.sim.label + '（模擬）' : ''), dot: /睡/.test(q.activity) ? '#7889B0' : q.busy ? '#F2B84B' : '#5FE0B0', tag: r.ai ? 'AI 生成' : '依資料整理', hasTag: true });
     else row.act = r.st === 'locked' && r.msg ? r.msg : ({ loading: '讀取中…', none: '今天還沒有行程', locked: '還看不到 TA 的行程', bad: '今天的行程讀不到' })[r.st] || '近況暫時讀不到';
     return row;
   }

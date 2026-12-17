@@ -55,6 +55,8 @@ jobs:
         run: node tools/char-test/romance-age.test.mjs
       - name: 角色生命檔案：人生時間軸來回不重複、只讀的生命檔案、誰寫的標記、成長紀錄、重置關係
         run: node tools/lifefile-test/life-api.test.mjs
+      - name: 行程讀取共用一份；「TA 現在在做什麼」只有一個來源（/inner 的 schedule＝/schedule 現在那一段，主畫面的此刻只讀）
+        run: node tools/check/schedule-gate.test.mjs
       - name: 共用的行事曆：GET /api/life/calendar 的來源標示、日期範圍、只讀、身分與分頁，.ics 就是它的那一段
         run: node tools/check/life-calendar.test.mjs
       - name: 讓 TA 知道你的行程：yw:lifeShare 預設開著、不蓋掉比較新的值；list_todos 只給你的和這位 TA 記的、有上限，關掉只回「對方沒有開放待辦」
@@ -210,6 +212,8 @@ jobs:
         run: node tools/lifefile-test/life.e2e.mjs
       - name: 角色生命檔案頁：五個分頁、出處標記、經歷往下載入、這不像 TA、沒聊過的空狀態、AI 整理時間軸草稿、三個入口（手機與 iPad）
         run: node tools/lifefile-test/lifefile.e2e.mjs
+      - name: 聊天的「你不在的時候」（只讀、標模擬生活紀錄、同一段期間只出現一次、不讓主動就不顯示）與統一的「行程：…・此刻：…（模擬）」（手機與 iPad）
+        run: node tools/lifefile-test/now-away.e2e.mjs
       - name: TA 的手機：不顯示範本、標示來源、重試、相冊、行事曆、動態、音樂收藏
         run: node tools/char-test/ta-phone.e2e.mjs
       - name: 夢境：超過上限不刪、匯出與封存、分級先組裝、「■ 停」真的中止、回到夢裡留著小記、世界線清單與切換、「現代」模板、生命檔案的其他世界線（手機與 iPad）
