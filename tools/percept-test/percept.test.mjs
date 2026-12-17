@@ -161,4 +161,43 @@ t("聊天時的一行近況", () => {
   assert.match(k.note(), /在公司、外面下雨/);
 });
 
+const MORNING = new Date(2026, 11, 11, 10, 0).getTime();   // 當地早上十點：「同一天／隔天」不會因為跑測試的時區不同而變
+
+t("網頁版沒有城市名：離開原本的城市 40 公里以上就算換了城市", () => {
+  const { k, adv } = kit(MORNING);
+  k.configure({ on: true, src: { city: { on: true } } });
+  const taipei = { lat: 25.033, lon: 121.565 }, kaohsiung = { lat: 22.627, lon: 120.301 };
+  assert.ok(!k.position(taipei).city, "第一次知道在哪：只記錨點，不算「換了」");
+  adv(10);
+  assert.ok(!k.position({ lat: 25.06, lon: 121.52 }).city, "同一座城市裡移動不算");
+  adv(120);
+  const a = k.position(kaohsiung);
+  assert.ok(a.city && a.city.event, "到了 300 公里外要成一件事");
+  assert.equal(a.city.event.text, "人已經在另一座城市了");
+  assert.ok(a.city.wake, "換城市是要緊的：叫醒");
+  assert.doesNotMatch(a.city.wake.note, /之前是/, "沒有名字就不寫「之前是」");
+  adv(10);
+  assert.ok(!k.position({ lat: 22.64, lon: 120.32 }).city, "到了以後在當地移動不再提");
+  adv(24 * 60);
+  const b = k.position(taipei);
+  assert.ok(b.city && b.city.event, "隔天回來也是一件事");
+});
+
+t("兩座城市來回跑：隔幾天再去同一座照樣提醒；同一天同一個方向只說一次", () => {
+  const { k, adv } = kit(MORNING);
+  k.configure({ on: true, src: { city: { on: true } } });
+  const go = (city) => k.report({ source: "city", value: { city } });
+  go("上海");
+  adv(60);
+  assert.equal(go("北京").event.text, "人已經在北京了");
+  adv(3 * 24 * 60);
+  assert.equal(go("上海").event.was, "北京");
+  adv(4 * 24 * 60);
+  const again = go("北京");
+  assert.ok(again.event, "一個星期後再到北京，要再提醒一次");
+  assert.equal(again.event.was, "上海");
+  adv(30); go("上海"); adv(30);
+  assert.equal(go("北京").code, "quiet", "同一天又跳回北京（定位在邊界來回跳）：不重複提醒");
+});
+
 console.log(`\n${n} 項全部通過`);

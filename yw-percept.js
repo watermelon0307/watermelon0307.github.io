@@ -163,7 +163,14 @@
       if (c.state === "leave") return { text: "離開" + c.label + "了", strength: 1, key: "place:" + c.label + ":leave:" + Math.floor(at / (10 * MIN)) };
       return { text: (c.label === "家" ? "到家了" : "到" + c.label + "了"), strength: 2, key: "place:" + c.label + ":" + Math.floor(at / (10 * MIN)) };
     },
-    city: function (p, c) { if (!p || p.city === c.city) return null; return { text: "人已經在" + c.city + "了", was: p.city, strength: 3, key: "city:" + c.city + ":" + p.city }; },
+    city: function (p, c, h, at) {
+      // 網頁版沒有城市名：position() 只在離開上一個城市錨點 40 公里以上才送「另一座城市」，所以每一筆都是真的換了地方（名字永遠一樣，不能拿名字比）
+      var moved = c.city === "另一座城市";
+      if (!moved && (!p || p.city === c.city)) return null;
+      var was = p && p.city !== c.city ? p.city : "";
+      // 身分帶日期：兩座城市來回跑，改天再去同一座是新的一件事（不帶日期會被 14 天的「同一件事只提醒一次」吃掉）
+      return { text: "人已經在" + c.city + "了", was: was, strength: 3, key: "city:" + c.city + ":" + was + ":" + dayKey(at) };
+    },
     transit: function (p, c, h, at) {
       if (c.mode === "still") return null;
       if (p && p.mode === c.mode) return null;
