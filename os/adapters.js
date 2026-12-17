@@ -3368,6 +3368,8 @@
         beginText(m, ev.generation);
         if (mm.from === 'npc') stopTyping(m.conversationId,ev.generation);
         inst.push(key, [mm]);
+        // 訊息免打擾：即時收到的也不算未讀數（跟重新載入列表時同一條規則）。
+        if (charOf[key]?.data?.rel?.mute && inst.state.unread?.[key]) inst.setState({ unread: Object.assign({}, inst.state.unread, { [key]: 0 }) });
         if (mm.from === 'npc' && inst.state.typing === key && !inst.__isTyping(key)) inst.setState({ typing: null });
         orderKeys(); W.refresh();
         if (inst.state.view === 'chat' && inst.state.who === key) W.api('/api/conversations/' + encodeURIComponent(m.conversationId) + '/read', { body: {} }).catch(function () {});
