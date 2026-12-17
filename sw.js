@@ -10,7 +10,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v151-monitor2";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v154-perf1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -36,7 +36,20 @@ const SETTINGS_BUNDLE = [
   "os/fluid-panel.js", "os/fluid-panel.css", "os/recovery.js", "os/recovery.css",
   "os/skin/Settings.css", "os/sing-settings.js"
 ];
-const APP_REOPEN = [NOTES_BUNDLE, SETTINGS_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"]];
+// 更新完成後即使馬上斷線，也必須能從設定撤回權限，不依賴曾經開過這些頁面。
+const PRIVACY_BUNDLE = [
+  "os/Proactive.html", "os/proactive.css?v=20261217b", "os/proactive.js?v=20261217b",
+  "os/Percept.html", "os/liquid-glass.css", "os/liquid-glass.js",
+  "os/Device.html", "os/ai.css", "os/device.css", "os/device-page.js"
+];
+// 這兩頁使用帶版本參數的實際網址。只在舊版已快取該入口時保留完整相依檔。
+const CONNECT_BUNDLE = [
+  "os/Connect.html", "os/connect.css?v=20261216-mobile1", "os/mcp.js?v=20261216-mobile1",
+  "os/mcp-cards.js?v=20261215-flow3", "os/didi.js?v=20261216-mobile1",
+  "os/connect-mobile.js?v=20261216-mobile1", "os/connect.js?v=20261216-mobile1"
+];
+const IDENTITY_BUNDLE = ["os/Identity.html", "os/identity.css?v=20261207b", "os/identity.js?v=20261208a"];
+const APP_REOPEN = [NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE];
 const SHELL_LIST = [
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html", "manifest.webmanifest",
   ...NOTES_BUNDLE, ...ALBUM_BUNDLE,
@@ -72,14 +85,14 @@ const SHELL_LIST = [
   "os/w3d-gpu.js", "os/Manor.html", "os/manor/map.css", "os/manor/map.js", "os/manor/explore.js", "os/manor/furniture.js", "os/manor/surfaces.js", "vendor/three/three.min.js", "os/manor/study.webp", "os/manor/garden.webp", "os/manor/hall.webp",
   "os/manor/atmosphere.js", "os/manor/interior.js", "os/manor/suites.js", "os/manor/reef.js", "os/manor/frost.webp", "os/manor/tide.webp",
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
-  ...SETTINGS_BUNDLE,
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.webp", "avatars/guwenzhou.webp", "avatars/jiangyubai.webp",
   // 聊天
   "os/Main.dc.html", "os/character-theme.js", "os/character-theme.css", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
-  "os/chat-menu.css", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", "vendor/qrcode-generator/qrcode.js", "os/link-api.js", "os/friends.js", "os/Link.html", "os/link.css", "os/link.js", "os/link-media.js", "os/link-call.js", "os/link-together.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
+  "os/chat-menu.css", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", "vendor/qrcode-generator/qrcode.js", "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/Link.html", "os/link.css", "os/link.js", "os/link-media.js", "os/link-call.js", "os/link-together.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
   "os/chat-scroll.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
@@ -87,9 +100,9 @@ const SHELL_LIST = [
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn.js", "os/vn.css", "os/state-engine.js",
   "os/Moments.dc.html", "os/skin/Moments.css",
   // 內建輸入法的程式（很小）；詞庫與筆畫資料不在這裡——第一次選到那個輸入法才下載，由 os/ime/ime.js 自己存在 yw-ime-data
-  "os/ja-reading.js", "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js",
+  "os/ja-reading.js", "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js", "os/ime/hw-worker.js",
   "os/Flow.html", "os/mcp-vault.js", "os/flow/graph.mjs", "os/flow/cloud.mjs", "os/flow/cloud-panel.mjs", "os/flow/agent.mjs", "os/flow/costs.mjs", "os/flow/cost-panel.mjs", "os/flow/agent-panel.mjs", "os/flow/applications.mjs", "os/flow/calendar-file.mjs", "os/flow/events.mjs", "os/flow/personal.mjs", "os/flow/changes.mjs", "os/flow/diagnostics.mjs", "os/flow/memory.mjs", "os/flow/transforms.mjs", "os/flow/library.mjs", "os/flow/fields.mjs", "os/flow/legacy-sse.mjs", "os/flow/link.mjs", "os/flow/planner.mjs", "os/flow/runtime.mjs", "os/flow/schedule.mjs", "os/flow/cron.mjs", "os/flow/store.mjs", "os/flow/browser.mjs", "os/flow/registry.mjs", "os/flow/schema.mjs", "os/flow/structured.mjs", "os/flow/resources.mjs", "os/flow/skills.mjs", "vendor/fflate/fflate.umd.js", "os/flow/ui.mjs", "os/flow/canvas.mjs", "os/flow/bootstrap.mjs", "os/flow/studio.mjs", "os/flow/studio.css", "os/flow/validate-worker.mjs", "os/flow/remote.mjs",
-  "os/Connect.html", "os/didi.js", "os/connect-mobile.js", "os/connect.css", "os/connect.js", "os/mcp.js", "os/mcp-cards.js", "os/mcp-agent.js", "os/cline.example.json", "os/music-src.js", "os/music-spotify.js", "os/douyin-together.js", "os/MCP.html",   // 萬物互聯（MCP 工作台；MCP.html 只剩轉址）
+  ...IDENTITY_BUNDLE, ...CONNECT_BUNDLE, "os/didi.js", "os/connect-mobile.js", "os/connect.css", "os/connect.js", "os/mcp.js", "os/mcp-cards.js", "os/mcp-agent.js", "os/cline.example.json", "os/music-src.js", "os/music-spotify.js", "os/douyin-together.js", "os/MCP.html",   // 萬物互聯（MCP 工作台；MCP.html 只剩轉址）
   "os/Creator.html", "os/creator.css", "os/creator.js", "os/market-settle.js",   // 創作者收益（創作者商城分潤）
   // 個人頁的徽章（新人見面禮送的紀念徽章）
   "os/badge.js",
@@ -98,7 +111,7 @@ const IN_SHELL = new Set(SHELL_LIST);
 // 莊園的佈景、樓層與 3D 引擎在實際使用時才下載，保留離線快取資格（包括 .bin）。
 const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
-  if (ALBUM_BUNDLE.includes(path)) return false; // 相簿按需下載，不隨背景預載讀取。
+  if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path)) return false;
   if (path.startsWith("theme-studio/")) return path === "theme-studio/bootstrap.mjs";
   return !path.startsWith("os/manor/") && !path.startsWith("vendor/three/") &&
     path !== "os/w3d-gpu.js" && path !== "os/Manor.html" && path !== "os/Atlas.html";
@@ -111,8 +124,12 @@ const CORE_APP = new URL("index.app.js", SCOPE).href;
 // 已經能離線讀取對話的使用者，換版前先確認啟動、身分與聊天的必要資源。
 // 其餘頁面仍交給 yw-warm。首次安裝只取小型離線頁，不和開機競爭。
 const REOPEN = [
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css",
+  "yw-percept-collect.js", "yw-device-android.js", "yw-device-ios.js", "yw-device-iphone.js",
+  "os/island.css", "os/island.js", "os/call-pill.js",
   "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html",
+  "os/mcp-vault.js", "os/mcp.js", "os/ocr.js",
   "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-chat-sync.js", "yw-relay.js",
   "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-angel.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
   "yw-device.js", "yw-device-web.js", "yw-native-runtime.js", "os/moments-stories.js", "os/moments-feed.js",
@@ -124,8 +141,8 @@ const REOPEN = [
   "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/skin/kit.css", "os/skin/Home.css", "os/skin/Main.css", "os/icons.js", "os/adapters.js", "os/i18n.js",
   "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/home-sticky.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-err.js",
-  "os/preferences.js", "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
-  "os/character-theme.js", "os/character-theme.css", "os/fluid.js", "os/monitor-core.js", "os/wall-lib.js", "os/chat-err.css",
+  "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
+  "os/character-theme.js", "os/character-theme.css", "os/monitor-core.js", "os/wall-lib.js", "os/chat-err.css",
   "os/chat-live.css", "os/chat-live.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
   "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js"
 ].map(p => new URL(p, SCOPE).href);
@@ -170,11 +187,11 @@ async function installShell() {
     const res = await fetch(url, {headers:hit ? cond(hit) : {}, cache:"no-cache", credentials:"same-origin", signal:controller.signal});
     const file = res.status === 304 && hit ? hit : res;
     if (file.status !== 200 || file.type !== "basic" || file.redirected || !mayStore(file)) throw Error("Offline update incomplete");
-    const mime = file.headers.get("Content-Type") || "";
-    if ((/\.m?js$/.test(url) && !/(java|ecma)script/i.test(mime)) ||
-        (url.endsWith(".html") && !/text\/html/i.test(mime)) ||
-        (url.endsWith(".css") && !/text\/css/i.test(mime)) ||
-        (url.endsWith(".wasm") && !/application\/wasm/i.test(mime))) throw Error("Unexpected offline resource type");
+    const mime = file.headers.get("Content-Type") || "", path = new URL(url).pathname;
+    if ((/\.m?js$/.test(path) && !/(java|ecma)script/i.test(mime)) ||
+        (path.endsWith(".html") && !/text\/html/i.test(mime)) ||
+        (path.endsWith(".css") && !/text\/css/i.test(mime)) ||
+        (path.endsWith(".wasm") && !/application\/wasm/i.test(mime))) throw Error("Unexpected offline resource type");
     if (url === ROOT_DOC && !(await file.clone().text()).includes('name="yw-build" content="' + VERSION + '"')) throw Error("Offline build mismatch");
     await cache.put(url, file);
     checked.set(url, Date.now());   // 剛下載或剛確認過：換版後第一次打開不用整批再問一次

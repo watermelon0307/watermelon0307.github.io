@@ -161,6 +161,79 @@ t("聊天時的一行近況", () => {
   k.report({ source: "weather", value: { cond: "rain" } });
   k.report({ source: "place", value: { label: "公司", state: "arrive" } });
   assert.match(k.note(), /在公司、外面下雨/);
+  k.configure({ who: ["c1"] });
+  assert.match(k.note("c1"), /在公司、外面下雨/);
+  assert.equal(k.note("c2"), "");
+  assert.equal(k.note(), "");
+});
+
+t("細節和近況檢查同一個角色編號，切換接收人不轉寄舊紙條", () => {
+  const {k,adv}=kit();
+  k.configure({on:true,src:ALL,who:["c1"]});
+  k.report({source:"weather",value:{cond:"cloudy"}});
+  adv(60);
+  k.report({source:"weather",value:{cond:"rain"}});
+  const held=k.take();
+  assert.ok(held?.note);
+  assert.equal(k.look(["weather"],"同名","c2").ok,false);
+  assert.equal(k.look(["weather"],"同名").ok,false);
+  assert.equal(k.status().reads.length,0);
+  assert.equal(k.look(["weather"],"同名","c1").ok,true);
+  k.configure({who:["c1","c1"]});
+  assert.ok(k.leased(held.id));
+  k.configure({who:["c2"]});
+  assert.equal(k.leased(held.id),null);
+  assert.equal(k.take(),null);
+  assert.equal(k.note("c1"),"");
+  assert.equal(k.look(["weather"],"同名","c1").ok,false);
+  for(const bad of [[],[""],"c1",{},null,[false],["a".repeat(181)]]){
+    k.configure({on:true,who:bad});
+    assert.equal(k.settings().on,false);
+    assert.deepEqual(k.settings().who,["c2"]);
+  }
+  k.configure({on:"false",src:{battery:{on:"false"}}});
+  assert.equal(k.enabled("battery"),false);
+});
+
+t("紙條逾時重領後換編號，舊工作無法關閉重領的紙條", () => {
+  const {k,adv}=kit();
+  k.configure({ on:true, src:ALL });
+  k.report({source:"weather", value:{cond:"cloudy"}});
+  adv(60);
+  k.report({source:"weather", value:{cond:"rain"}});
+  const w=k.take();
+  assert.equal(k.leased(w.id).id,w.id);
+  adv(15);
+  assert.equal(k.leased(w.id),null);
+  const next=k.take();
+  assert.notEqual(w.id,next.id);
+  assert.equal(k.done(w.id,"spoke"),false);
+  assert.equal(k.defer(w.id),false);
+  assert.match(k.leased(next.id).note,/雨/);
+  assert.equal(k.done(next.id,"spoke"),true);
+  assert.equal(k.done(next.id,"slept"),false);
+});
+
+t("同身分其他頁的撤銷立即生效，其他鍵和值更新不觸發權限變更", () => {
+  const mem={},storage={getItem:k=>mem[k],setItem:(k,v)=>{mem[k]=v;}};
+  const a=P.create({storage});
+  let notify;
+  const b=P.create({storage,events:{addEventListener(type,fn){ if(type==="storage") notify=fn; }}});
+  const events=[];
+  a.configure({on:true,src:ALL});
+  assert.equal(b.enabled("weather"),true);
+  b.on(type=>events.push(type));
+  a.report({source:"weather",value:{cond:"rain"}});
+  notify({key:"yw.percept.v1",storageArea:storage});
+  assert.match(b.note(),/下雨/);
+  a.configure({on:false});
+  notify({key:"not-ours",storageArea:storage});
+  notify({key:"yw.percept.v1",storageArea:{}});
+  assert.equal(b.enabled("weather"),true);
+  notify({key:"yw.percept.v1",storageArea:storage});
+  assert.equal(b.enabled("weather"),false);
+  assert.equal(b.note(),"");
+  assert.deepEqual(events,["sync","settings"]);
 });
 
 const MORNING = new Date(2026, 11, 11, 10, 0).getTime();   // 當地早上十點：「同一天／隔天」不會因為跑測試的時區不同而變

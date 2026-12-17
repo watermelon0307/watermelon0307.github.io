@@ -118,7 +118,20 @@ const storage=new Map();
 win.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
 assert(!M.gate('constructor').ok && !M.gate('invalid').ok);
 const read={name:'library.find',need:'search'}, action={name:'edit_note',need:'post'};
-const s=M.putServer({...server('direct'),id:'desk',on:true,tools:[read,action]});
+// 獨立腳本沒有裝置憑證庫，必須拒絕明文寫入。下面的權限切換使用免密碼測試服務。
+const privateDesk={...server('direct'),id:'desk',on:true,tools:[read,action]};
+assert.throws(()=>M.putServer(privateDesk),/先加密/);
+await assert.rejects(M.saveSecure(privateDesk),/憑證庫未載入/);
+assert.equal(M.server('desk'),null);
+const noVault={...privateDesk,vaultRef:'fixture-ref'};
+assert.throws(()=>M.putServer(noVault),/憑證庫/);
+storage.set('warmth.connect.servers',JSON.stringify([noVault]));
+assert.equal(M.server('desk').locked,true);
+assert.equal(M.server('desk').tools.length,0);
+assert.ok(!M.server('desk').auth);
+assert.throws(()=>M.exportPublicServers(),/憑證庫/);
+storage.delete('warmth.connect.servers');
+const s=M.putServer({via:'direct',url:'https://example.org/mcp',id:'desk',on:true,tools:[read,action]});
 let sent=0;
 win.fetch=async (url,init)=>{
   sent++;

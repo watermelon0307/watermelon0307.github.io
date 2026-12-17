@@ -426,7 +426,11 @@
         st.engines.ja = mod.create(dict, { user: IME.store('ja'), learn: learn, mode: st.jaMode });
       } else if (id === 'ko') st.engines.ko = mod.create();
       else if (id === 'hand') {
-        st.engines.hand = IME._hw || (IME._hw = mod.open(parsed.hw));
+        if (!IME._hw) {
+          IME._hw = mod.background ? mod.background(parsed.hw, IME.base + 'hw-worker.js') : mod.open(parsed.hw);
+          if (IME._hw.dispose) doc.addEventListener('yw:owner-leaving', IME._hw.dispose, {once:true});
+        }
+        st.engines.hand = IME._hw;
         /* 聯想詞要中文詞庫：另外載，載不到也不影響手寫 */
         IME.loadScript('Zh', 'zh').then(function (Z) { return IME.fetchData('zh').then(function (d) { var lex2 = IME._lex || (IME._lex = Z.open(d)); st.hwConv = new Z.Conv(lex2, { script: cfgOf(comp).script }); loadBigram(lex2); }); }).catch(function () { /* 沒有聯想詞而已 */ });
       }
@@ -685,15 +689,32 @@
     };
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
   };
-  var hwRecognize = function (comp) {
+  var hwCancel = function (hw) {
+    hw.stamp = (hw.stamp || 0) + 1;
+    if (hw.pending) { hw.pending.cancel(); hw.pending = null; }
+  };
+  var hwRecognize = function (comp, immediate) {
     var st = comp.__ime, hw = st.hw, rec = st.engines.hand;
+    hwCancel(hw);
     if (!rec || !hw.strokes.length) { hw.cands = []; later(comp); bump(comp); return; }
     var c = hwCtx(comp), t0 = root.performance ? root.performance.now() : 0;
-    var res = rec.recognize(hw.strokes, { limit: 12, script: cfgOf(comp).script, size: c ? Math.max(c.w, c.h) : 200 });
-    hw.ms = root.performance ? root.performance.now() - t0 : 0;
-    hw.cands = res.map(function (x) { return x.c; });
-    hwSystem(comp);
-    bump(comp); paint(comp);
+    var options = { limit: 12, script: cfgOf(comp).script, size: c ? Math.max(c.w, c.h) : 200 };
+    function apply(res) {
+      hw.ms = root.performance ? root.performance.now() - t0 : 0;
+      hw.cands = res.map(function (x) { return x.c; });
+      hwSystem(comp);
+      bump(comp); paint(comp);
+    }
+    if (immediate || !rec.submit) { apply(rec.recognize(hw.strokes, options)); return; }
+    hw.cands = [];
+    var task = hw.pending = rec.submit(hw.strokes, options);
+    task.result.then(function (res) {
+      if (hw.pending !== task || comp.__ime !== st) return;
+      hw.pending = null;
+      if (!res || !hw.strokes.length || root.YWIdn?.isCurrent?.() === false) return;
+      apply(res);
+      if (task.commit && !hw.cur) hwAuto(comp);
+    });
   };
   /* 瀏覽器有 Handwriting Recognition API 時（目前主要是 ChromeOS）：把它的結果排到前面；沒有就只用離線比對。筆跡不會離開這台裝置。 */
   var hwSystem = function (comp) {
@@ -721,12 +742,19 @@
     st.o.kbIns.call(comp, t);
     hw.ctx = ((hw.ctx || '') + t).slice(-4);
     hw.last = { t: t, alts: hw.cands.filter(function (x, j) { return j !== i; }).slice(0, 8) }; hw.pred = hwPredict(comp, hw.ctx);
-    hw.strokes = []; hw.cur = null; hw.cands = []; hw.stamp = (hw.stamp || 0) + 1;
+    hwCancel(hw); hw.strokes = []; hw.cur = null; hw.cands = [];
     hwRedraw(comp); bump(comp); paint(comp);
   };
-  var hwAuto = function (comp) { var hw = comp.__ime.hw; if (hw.cur || !hw.strokes.length) return; if (hw.cands.length) hwCommit(comp, 0); else hwClear(comp, true); };
+  var hwAuto = function (comp) {
+    var hw = comp.__ime.hw;
+    if (hw.cur || !hw.strokes.length) return;
+    // 第一次啟動或較慢的裝置可能還在辨識。等這一版筆跡完成，不能直接清掉。
+    if (hw.pending) { hw.pending.commit = true; return; }
+    if (hw.cands.length) hwCommit(comp, 0); else hwClear(comp, true);
+  };
   var hwPick = function (comp, i) {
     var st = comp.__ime, hw = st.hw;
+    if (hw.pending) hwRecognize(comp, true);
     if (hw.cands.length) { hwCommit(comp, i); return; }
     if (!hw.last) return;
     var list = candList(comp), it = list[i]; if (!it || it.sep) return;
@@ -743,11 +771,13 @@
     bump(comp); paint(comp);
   };
   var hwUndo = function (comp) { var hw = comp.__ime.hw; clearTimeout(hw.timer); if (!hw.strokes.length) return; hw.strokes.pop(); hwRedraw(comp); hwRecognize(comp); if (hw.strokes.length) hw.timer = setTimeout(function () { hwAuto(comp); }, cfgOf(comp).pause); };
-  var hwClear = function (comp, repaint) { var hw = comp.__ime.hw; clearTimeout(hw.timer); hw.strokes = []; hw.cur = null; hw.cands = []; hw.stamp = (hw.stamp || 0) + 1; if (repaint) { hwRedraw(comp); bump(comp); paint(comp); } };
+  var hwClear = function (comp, repaint) { var hw = comp.__ime.hw; clearTimeout(hw.timer); hwCancel(hw); hw.strokes = []; hw.cur = null; hw.cands = []; if (repaint) { hwRedraw(comp); bump(comp); paint(comp); } };
   var hwKey = function (comp, key) {
     var st = comp.__ime, hw = st.hw;
     if (hw.strokes.length) {
       if (key === 'BS') { hwClear(comp, true); return; }
+      // 使用者已明確選字或按下空白、換行時，必須先按最新筆跡定字，以免後面的字先送出。
+      if (hw.pending) hwRecognize(comp, true);
       if (hw.cands.length) hwCommit(comp, 0); else hwClear(comp, true);
       if (key === 'SPACE' || key === 'ENTER') return;   // 有筆跡時：空白／換行＝選第一個候選
     }

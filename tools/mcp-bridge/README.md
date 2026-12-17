@@ -39,6 +39,10 @@ node tools/mcp-bridge/services.mjs --list
 | `panxingfeng/mcp_server_wechat`（MIT） | pywechat127 操作電腦版微信：讀某天聊天記錄、傳訊息、群發；4 個工具 | stdio（另有 SSE／HTTP 版：聽 0.0.0.0、沒有驗證，不要用） | **只限 Windows** | `services.mjs wechat-pyw`（埠 8795），`WARMTH_WECHAT_HISTORY` |
 | `mouse114514/Xadeus-QQ-MCP`（MIT） | 經 NapCat（OneBot v11）操作你自己的 QQ：讀訊息、傳文字／圖片／語音／檔案、群管理、喚醒規則、定時器；33 個工具 | stdio（FastMCP） | NapCat ＋ Python 3.11 | `services.mjs qq`（埠 8796）。**一定要 `WARMTH_QQ`**（以 `QQ_OVERRIDE` 傳入；它的 `--qq` 沒作用，沒設會用作者寫死的號碼） |
 | `shuakami/mcp-qq` | 空的倉庫，沒有程式碼 | — | — | 沒有列進工具市集 |
+| `joinwell52-AI/weixin-bridge`（npm `weixin-bridge-mcp` 0.2.9，MIT；2026-12-15 讀過，沒有執行） | 微信 iLink（ClawBot）：多帳號、群聊線路、附件、送達回執；預設 8 個工具 | stdio（直接 `node` 跑 `core/server.mjs`，要 Node.js 22.13） | Windows／macOS／Linux | `services.mjs weixin-bridge`（埠 8809），`WARMTH_WXBRIDGE_DIR`＝你 `npm install weixin-bridge-mcp@0.2.9` 的資料夾。工作台預設關掉（`WX_BRIDGE_AUTO_WORKSPACE=0`，不然會開 trycloudflare 公開網址）；`weixin_connect`、`weixin_initialize` 與工作台連結只有你自己能用 |
+| `zktww/weixin-codex-bridge`（npm，MIT） | 在微信裡指揮你電腦上的 Codex（`codex app-server`，`codex exec` 備用） | 不是 MCP | — | 餘溫接不到，工具市集只放連結 |
+| `getinslow/codex-weixin-gateway`（MIT） | 微信頻道閘道，後端是常駐的 Codex App Server（只讀到倉庫簡介） | 不是 MCP | — | 餘溫接不到，工具市集只放連結 |
+| `AIhubmix/wechat-agent-sdk`（PyPI，MIT） | Python SDK，經 ACP 把 Claude Code、Codex、Kimi CLI 接到微信 | 不是 MCP | — | 餘溫接不到，工具市集只放連結 |
 
 ## 抖音、小紅書、God's Eye View
 
@@ -56,6 +60,7 @@ node tools/mcp-bridge/services.mjs --list
 權限：讀訊息算「讀取帳號資料」；傳出去（文字、圖片、語音、檔案、群公告、收回）與群組管理（禁言、踢人、改群名片）
 算「發文與傳訊息」，**每一次都要你確認，確認卡寫出傳給誰／對誰做**；登入、登出、掃碼、QQ 的喚醒規則與定時器只有你自己能用（角色一律 L0）。
 QQ `send_message` 固定 `wait_reply=false`、`wait_for_reply` 最多等 20 秒、微信 iLink `get_messages` 固定 `wait=false`：不然轉送會一直等。
+微信桥的工具名字前面都有 `weixin_`，一般規則認不出來，`os/mcp.js` 照原始碼一個一個寫進 `knownNeed`，簡中、英文說明分到的類別一樣；標成已處理（`weixin_ack_events`）跟 QQ Bot 丟棄事件一樣算「領券與帳號操作」，每次確認。
 分類照 `fixtures/` 裡抄下來的工具名與說明測過：`node tools/mcp-bridge/classify.test.mjs`。
 
 ## 抖音兩台、美團那台

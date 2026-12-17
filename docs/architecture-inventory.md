@@ -4,18 +4,18 @@
 
 ## 範圍
 
-掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 992 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 137 份 HTML、119 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 997 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 137 份 HTML、119 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 562 | 162 |
-| API 路徑或前綴 | 297 | 195 |
-| 建表語句中的表名 | 181 | 1 |
+| warmth.* 鍵名或前綴 | 565 | 165 |
+| API 路徑或前綴 | 298 | 196 |
+| 建表語句中的表名 | 184 | 1 |
 | 常見介面函式名稱 | 10 | 10 |
 
 ## 路由、資料結構與狀態
 
-找到 52 種前端路徑、441 種 HTTP 方法與路徑組合、181 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
+找到 52 種前端路徑、443 種 HTTP 方法與路徑組合、184 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
 
 | 重複候選 | 名稱 | 宣告或寫入位置 |
 |---|---|---|
@@ -54,10 +54,10 @@
 
 共用動作註冊及程式呼叫涉及 19 份檔案。原生事件也可能僅用於阻止系統選單或處理繪圖手勢。
 
-- `contextmenu` [index.app.js#L10869](../index.app.js#L10869)、[index.app.js#L10957](../index.app.js#L10957)、[index.app.js#L4522](../index.app.js#L4522)、[index.app.js#L4736](../index.app.js#L4736)、[index.app.js#L73987](../index.app.js#L73987)、[index.app.js#L73990](../index.app.js#L73990)、[index.app.js#L8957](../index.app.js#L8957)、[index.app.js#L9079](../index.app.js#L9079)、[index.app.js#L9174](../index.app.js#L9174)、[os/Gashapon.html#L4107](../os/Gashapon.html#L4107)、[os/adapters.js#L2561](../os/adapters.js#L2561)、[os/chat-menu.js#L228](../os/chat-menu.js#L228)、[os/chat-plus.js#L1232](../os/chat-plus.js#L1232)、[os/chat-taisho.js#L363](../os/chat-taisho.js#L363)、[os/context-menu.js#L176](../os/context-menu.js#L176)、[os/context-menu.js#L185](../os/context-menu.js#L185)、[os/debate.js#L602](../os/debate.js#L602)、[os/island.js#L466](../os/island.js#L466)、[os/l2d.js#L1726](../os/l2d.js#L1726)、[os/lumina/lumina.js#L11251](../os/lumina/lumina.js#L11251)、[os/lumina/lumina.js#L11449](../os/lumina/lumina.js#L11449)、[os/lumina/lumina.js#L1906](../os/lumina/lumina.js#L1906)、[os/lumina/lumina.js#L2757](../os/lumina/lumina.js#L2757)、[os/lumina/lumina.js#L3527](../os/lumina/lumina.js#L3527)、[os/lumina/lumina.js#L3704](../os/lumina/lumina.js#L3704)、[os/lumina/lumina.js#L6150](../os/lumina/lumina.js#L6150)、[os/lumina/lumina.js#L6553](../os/lumina/lumina.js#L6553)、[os/lumina/lumina.js#L7575](../os/lumina/lumina.js#L7575)、[os/lumina/lumina.js#L938](../os/lumina/lumina.js#L938)、[os/neon/mini-toast.js#L175](../os/neon/mini-toast.js#L175)、[os/phone-agent.js#L891](../os/phone-agent.js#L891)、[os/tycoon-app.js#L100](../os/tycoon-app.js#L100)、[os/w3d.js#L1529](../os/w3d.js#L1529)、[os/w3d.js#L1535](../os/w3d.js#L1535)、[os/weather-bottle/wb.js#L367](../os/weather-bottle/wb.js#L367)
-- `oncontextmenu` [index.app.js#L50210](../index.app.js#L50210)
-- `registerMenu` [os/Forum.dc.html#L725](../os/Forum.dc.html#L725)、[os/Moments.dc.html#L1635](../os/Moments.dc.html#L1635)、[os/NeonEntry.html#L20951](../os/NeonEntry.html#L20951)、[os/album.js#L1948](../os/album.js#L1948)、[os/angel/an-feed.js#L165](../os/angel/an-feed.js#L165)、[os/chat-fav-lite.js#L28](../os/chat-fav-lite.js#L28)、[os/chat-menu.js#L150](../os/chat-menu.js#L150)、[os/chat-menu.js#L158](../os/chat-menu.js#L158)、[os/context-menu.js#L4](../os/context-menu.js#L4)、[os/emoji.js#L265](../os/emoji.js#L265)、[os/group.js#L694](../os/group.js#L694)、[os/home-library.js#L59](../os/home-library.js#L59)、[os/home-library.js#L99](../os/home-library.js#L99)、[os/hub-ui.js#L892](../os/hub-ui.js#L892)、[os/ledger.js#L261](../os/ledger.js#L261)、[os/link.js#L1524](../os/link.js#L1524)、[os/lumina/lumina.js#L9805](../os/lumina/lumina.js#L9805)、[os/lumina/lumina.js#L9806](../os/lumina/lumina.js#L9806)、[os/memory.js#L529](../os/memory.js#L529)、[os/vn.js#L2584](../os/vn.js#L2584)、[os/world-studio.js#L359](../os/world-studio.js#L359)、[os/wx-manage.js#L200](../os/wx-manage.js#L200)
-- `openMenuFor` [os/context-menu.js#L15](../os/context-menu.js#L15)、[os/link.js#L1528](../os/link.js#L1528)、[os/lumina/lumina.js#L9813](../os/lumina/lumina.js#L9813)、[os/wx-manage.js#L208](../os/wx-manage.js#L208)
+- `contextmenu` [index.app.js#L10879](../index.app.js#L10879)、[index.app.js#L10967](../index.app.js#L10967)、[index.app.js#L4532](../index.app.js#L4532)、[index.app.js#L4746](../index.app.js#L4746)、[index.app.js#L74629](../index.app.js#L74629)、[index.app.js#L74632](../index.app.js#L74632)、[index.app.js#L8967](../index.app.js#L8967)、[index.app.js#L9089](../index.app.js#L9089)、[index.app.js#L9184](../index.app.js#L9184)、[os/Gashapon.html#L4107](../os/Gashapon.html#L4107)、[os/adapters.js#L2561](../os/adapters.js#L2561)、[os/chat-menu.js#L228](../os/chat-menu.js#L228)、[os/chat-plus.js#L1232](../os/chat-plus.js#L1232)、[os/chat-taisho.js#L363](../os/chat-taisho.js#L363)、[os/context-menu.js#L176](../os/context-menu.js#L176)、[os/context-menu.js#L185](../os/context-menu.js#L185)、[os/debate.js#L602](../os/debate.js#L602)、[os/island.js#L466](../os/island.js#L466)、[os/l2d.js#L1726](../os/l2d.js#L1726)、[os/lumina/lumina.js#L11251](../os/lumina/lumina.js#L11251)、[os/lumina/lumina.js#L11449](../os/lumina/lumina.js#L11449)、[os/lumina/lumina.js#L1906](../os/lumina/lumina.js#L1906)、[os/lumina/lumina.js#L2757](../os/lumina/lumina.js#L2757)、[os/lumina/lumina.js#L3527](../os/lumina/lumina.js#L3527)、[os/lumina/lumina.js#L3704](../os/lumina/lumina.js#L3704)、[os/lumina/lumina.js#L6150](../os/lumina/lumina.js#L6150)、[os/lumina/lumina.js#L6553](../os/lumina/lumina.js#L6553)、[os/lumina/lumina.js#L7575](../os/lumina/lumina.js#L7575)、[os/lumina/lumina.js#L938](../os/lumina/lumina.js#L938)、[os/neon/mini-toast.js#L175](../os/neon/mini-toast.js#L175)、[os/phone-agent.js#L891](../os/phone-agent.js#L891)、[os/tycoon-app.js#L100](../os/tycoon-app.js#L100)、[os/w3d.js#L1529](../os/w3d.js#L1529)、[os/w3d.js#L1535](../os/w3d.js#L1535)、[os/weather-bottle/wb.js#L367](../os/weather-bottle/wb.js#L367)
+- `oncontextmenu` [index.app.js#L50837](../index.app.js#L50837)
+- `registerMenu` [os/Forum.dc.html#L725](../os/Forum.dc.html#L725)、[os/Moments.dc.html#L1635](../os/Moments.dc.html#L1635)、[os/NeonEntry.html#L20951](../os/NeonEntry.html#L20951)、[os/album.js#L1948](../os/album.js#L1948)、[os/angel/an-feed.js#L165](../os/angel/an-feed.js#L165)、[os/chat-fav-lite.js#L28](../os/chat-fav-lite.js#L28)、[os/chat-menu.js#L150](../os/chat-menu.js#L150)、[os/chat-menu.js#L158](../os/chat-menu.js#L158)、[os/context-menu.js#L4](../os/context-menu.js#L4)、[os/emoji.js#L265](../os/emoji.js#L265)、[os/group.js#L694](../os/group.js#L694)、[os/home-library.js#L59](../os/home-library.js#L59)、[os/home-library.js#L99](../os/home-library.js#L99)、[os/hub-ui.js#L892](../os/hub-ui.js#L892)、[os/ledger.js#L261](../os/ledger.js#L261)、[os/link.js#L1559](../os/link.js#L1559)、[os/lumina/lumina.js#L9805](../os/lumina/lumina.js#L9805)、[os/lumina/lumina.js#L9806](../os/lumina/lumina.js#L9806)、[os/memory.js#L529](../os/memory.js#L529)、[os/vn.js#L2584](../os/vn.js#L2584)、[os/world-studio.js#L359](../os/world-studio.js#L359)、[os/wx-manage.js#L200](../os/wx-manage.js#L200)
+- `openMenuFor` [os/context-menu.js#L15](../os/context-menu.js#L15)、[os/link.js#L1563](../os/link.js#L1563)、[os/lumina/lumina.js#L9813](../os/lumina/lumina.js#L9813)、[os/wx-manage.js#L208](../os/wx-manage.js#L208)
 
 ## 外殼轉址
 
@@ -99,7 +99,7 @@
 
 | 種類 | 名稱 | 檔案數 | 前三處引用 |
 |---|---|---:|---|
-| 設定 | `warmth.lang` | 25 | index.html、os/Abyss.html、os/Account.dc.html |
+| 設定 | `warmth.lang` | 26 | index.html、os/Abyss.html、os/Account.dc.html |
 | 設定 | `warmth.lowpower` | 25 | os/Forum.dc.html、os/Moments.dc.html、os/Settings.dc.html |
 | 設定 | `warmth.intro.settings` | 16 | index.html、intro/index.html、os/Abyss.html |
 | 設定 | `warmth.ui.tone` | 15 | os/Home.dc.html、os/IconStudio.html、os/Studio.dc.html |
@@ -168,7 +168,7 @@
 | [Creator](../os/Creator.html) | 2 | 6 | 10 | 6 | 1 | 0 | 1 | 1 | 0 |
 | [Cycle](../os/Cycle.dc.html) | 8 | 5 | 106 | 21 | 6 | 6 | 0 | 1 | 0 |
 | [Debate](../os/Debate.html) | 2 | 9 | 151 | 22 | 3 | 26 | 0 | 1 | 0 |
-| [Device](../os/Device.html) | 8 | 3 | 38 | 8 | 3 | 9 | 1 | 1 | 0 |
+| [Device](../os/Device.html) | 9 | 3 | 38 | 8 | 3 | 9 | 1 | 1 | 0 |
 | [Diary](../os/Diary.dc.html) | 6 | 7 | 191 | 20 | 25 | 65 | 2 | 7 | 0 |
 | [Dream](../os/Dream.html) | 4 | 5 | 47 | 8 | 3 | 0 | 2 | 1 | 0 |
 | [Eats](../os/Eats.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -187,7 +187,7 @@
 | [Help](../os/Help.html) | 2 | 4 | 25 | 3 | 4 | 6 | 0 | 1 | 0 |
 | [Home](../os/Home.dc.html) | 30 | 15 | 169 | 22 | 15 | 72 | 1 | 7 | 0 |
 | [IconStudio](../os/IconStudio.html) | 4 | 3 | 36 | 6 | 3 | 0 | 0 | 1 | 0 |
-| [Identity](../os/Identity.html) | 5 | 3 | 47 | 13 | 3 | 2 | 7 | 1 | 0 |
+| [Identity](../os/Identity.html) | 6 | 3 | 47 | 13 | 3 | 2 | 7 | 1 | 0 |
 | [Keyboard](../os/Keyboard.dc.html) | 1 | 7 | 170 | 23 | 13 | 50 | 2 | 7 | 0 |
 | [Ledger](../os/Ledger.html) | 5 | 11 | 135 | 22 | 3 | 1 | 0 | 1 | 0 |
 | [Letters](../os/Letters.dc.html) | 9 | 6 | 69 | 7 | 4 | 8 | 1 | 7 | 0 |
@@ -213,13 +213,13 @@
 | [OST](../os/OST.html) | 2 | 3 | 16 | 4 | 3 | 0 | 1 | 1 | 0 |
 | [Paint](../os/Paint.html) | 7 | 6 | 214 | 161 | 35 | 2 | 0 | 1 | 0 |
 | [Pay](../os/Pay.html) | 4 | 3 | 79 | 28 | 10 | 0 | 0 | 1 | 0 |
-| [Percept](../os/Percept.html) | 3 | 3 | 14 | 3 | 3 | 0 | 0 | 1 | 0 |
+| [Percept](../os/Percept.html) | 4 | 3 | 18 | 4 | 3 | 0 | 0 | 1 | 0 |
 | [Persona](../os/Persona.html) | 2 | 5 | 93 | 25 | 11 | 2 | 0 | 1 | 0 |
 | [Pet](../os/Pet.html) | 9 | 8 | 73 | 13 | 3 | 4 | 0 | 1 | 0 |
 | [PetMaker](../os/PetMaker.html) | 1 | 8 | 41 | 9 | 4 | 0 | 0 | 1 | 0 |
 | [PhoneAgent](../os/PhoneAgent.html) | 7 | 4 | 28 | 14 | 3 | 7 | 2 | 1 | 0 |
 | [Photos](../os/Photos.dc.html) | 4 | 7 | 59 | 5 | 5 | 8 | 1 | 7 | 0 |
-| [Proactive](../os/Proactive.html) | 3 | 4 | 9 | 3 | 1 | 0 | 0 | 1 | 0 |
+| [Proactive](../os/Proactive.html) | 4 | 4 | 13 | 5 | 1 | 0 | 0 | 1 | 0 |
 | [Read](../os/Read.html) | 4 | 3 | 9 | 3 | 1 | 0 | 0 | 1 | 0 |
 | [RoundTable](../os/RoundTable.html) | 2 | 8 | 85 | 7 | 3 | 12 | 1 | 1 | 0 |
 | [Schedule](../os/Schedule.html) | 2 | 3 | 19 | 3 | 4 | 1 | 0 | 1 | 0 |

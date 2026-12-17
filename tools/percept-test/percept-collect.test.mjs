@@ -1,5 +1,5 @@
 // 感知採集端（yw-percept-collect.js）的單元測試：node tools/percept-test/percept-collect.test.mjs
-// 視窗、定位、電量、fetch、原生外掛都是假的（不連網）；感知核心與「這台手機」的全部暫停用真的檔案。
+// 視窗、定位、電量、fetch、原生外掛都是假的（不連網）；感知核心與「這台手機」用真的檔案。
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
@@ -65,121 +65,7 @@ const t = async (name, f) => {   // 一項沒過不擋後面的：全部跑完�
 };
 const src = (...ids) => Object.fromEntries(ids.map((id) => [id, { on: true }]));
 
-/* ---------- 「這台手機」的全部暫停 ---------- */
-await t("全部暫停：定位監看馬上取消；恢復後馬上接回來", async () => {
-  const w = world({ setup: (P) => P.configure({ on: true, src: src("place", "city", "weather") }) });
-  await flush();
-  assert.equal(w.watches.size, 1, "開著位置相關的項目時有一個定位監看");
-  w.pause(true);
-  assert.equal(w.watches.size, 0, "暫停的那一刻就要取消，不是等下一輪 5 分鐘");
-  w.pause(false);
-  assert.equal(w.watches.size, 1, "恢復後接回來");
-});
-
-await t("全部暫停：取消前已經在路上的那一筆定位，不算位置、不問天氣", async () => {
-  const w = world({ setup: (P) => { P.configure({ on: true, src: src("place", "city", "weather") }); P.setPlace("家", HOME); } });
-  await flush();
-  const got = [...w.watches.values()][0];
-  got(fix(HOME));
-  await flush();
-  assert.equal(w.last("place").text, "到家了");
-  assert.equal(w.fetched.length, 1, "沒暫停時會問一次天氣");
-  w.pause(true);
-  const before = w.stored();
-  got(fix(FAR));
-  await flush();
-  assert.equal(w.fetched.length, 1, "暫停後不能再把座標送去問天氣");
-  assert.equal(w.stored(), before, "暫停後不能再算「離開家了」「換了城市」");
-});
-
-await t("全部暫停：電量、音樂、螢幕共享、回來了這些事件都不回報", async () => {
-  const w = world({ setup: (P) => P.configure({ on: true, src: src("battery", "music", "screenshare", "return") }) });
-  await flush();
-  assert.deepEqual(w.cur("battery"), { level: 50, charging: false }, "沒暫停時開機會報一次電量");
-  w.pause(true);
-  const before = w.stored();
-  w.battery.level = 0.05; w.bat.fire("levelchange");
-  w.doc.fire("yw-music-play", { detail: { name: "晴天", artist: "某某" } });
-  w.win.fire("yw:screen", { detail: { type: "state", mode: "live" } });
-  w.ls["yw.percept.seen"] = String(w.clock.t - 30 * 36e5); w.doc.fire("visibilitychange");
-  await flush();
-  assert.equal(w.stored(), before, "暫停中什麼都不能寫進感知");
-  assert.equal(w.P.status().pending.length, 0);
-});
-
-await t("共享螢幕途中按全部暫停：「共享停了」照樣記下來，不會一直被當成還在共享", async () => {
-  const w = world({ setup: (P) => P.configure({ on: true, src: src("screenshare") }) });
-  await flush();
-  w.win.fire("yw:screen", { detail: { type: "state", mode: "live" } });
-  assert.deepEqual(w.cur("screenshare"), { on: true }, "沒暫停時開始共享會記下來");
-  w.pause(true);
-  w.win.fire("yw:screen", { detail: { type: "stopped" } });   // 全部暫停會把螢幕共享一起停掉
-  assert.deepEqual(w.cur("screenshare"), { on: false }, "共享停了要記下來");
-  w.win.fire("yw:screen", { detail: { type: "state", mode: "live" } });
-  assert.deepEqual(w.cur("screenshare"), { on: false }, "暫停中「開始共享」照樣不記");
-});
-
-await t("全部暫停中戴上耳機：暫停時不回報，恢復後報得出去", async () => {
-  const list = [{ kind: "audiooutput", label: "內建喇叭" }], dev = [];
-  const w = world({ setup: (P, W) => { P.configure({ on: true, src: src("headphones") }); W.navigator.mediaDevices = { enumerateDevices: () => Promise.resolve(list.slice()), addEventListener: (type, f) => dev.push(f) }; } });
-  await flush();
-  w.pause(true);
-  const before = w.stored();
-  list.push({ kind: "audiooutput", label: "AirPods Pro (Bluetooth)" });
-  dev.forEach((f) => f());
-  await flush();
-  assert.equal(w.stored(), before, "暫停中不回報");
-  w.pause(false);
-  await flush();
-  assert.deepEqual(w.cur("headphones"), { on: true, name: "AirPods Pro" }, "恢復後戴著的耳機要報得出去");
-});
-
-await t("全部暫停：手動「把這裡設成家」只記地點，不回報「到家了」", async () => {
-  const w = world({ setup: (P) => P.configure({ on: true, src: src("place") }) });
-  await flush();
-  w.pause(true);
-  const r = await w.W.YWPerceptCollect.markPlace("家");
-  assert.equal(r.ok, true, "她自己按的：地點照樣記下來");
-  assert.deepEqual(w.P.places().map((p) => p.label), ["家"]);
-  assert.equal(w.last("place"), null, "暫停中不回報到了哪裡");
-  assert.equal(w.P.status().pending.length, 0);
-});
-
-await t("全部暫停（原生 App）：告訴原生端一項都不收；恢復後把清單送回去", async () => {
-  const w = world({ native: true, setup: (P) => P.configure({ on: true, src: src("heart", "steps") }) });
-  await flush();
-  assert.deepEqual(w.configs.at(-1).sources.slice().sort(), ["heart", "steps"]);
-  w.pause(true);
-  assert.deepEqual(w.configs.at(-1).sources, [], "暫停的那一刻就要送空清單，原生端才會停掉背景收集");
-  w.pause(false);
-  assert.deepEqual(w.configs.at(-1).sources.slice().sort(), ["heart", "steps"]);
-});
-
-await t("全部暫停（原生 App）：原生端推過來的、排隊等著拿的，都不回報", async () => {
-  const w = world({ native: true, setup: (P) => P.configure({ on: true, src: src("heart", "steps", "place") }) });
-  await flush();
-  w.pause(true);
-  await flush();
-  const before = w.stored();
-  w.nat.fire("percept", { source: "heart", value: { bpm: 150 } });
-  w.queue.push({ source: "steps", value: { today: 20100, day: "d1" } }, { source: "geo", value: { place: "公司", state: "arrive" } });
-  w.app.fire("resume");
-  await flush();
-  assert.equal(w.queue.length, 0, "排隊的照樣拿走（丟掉），不留到恢復之後才補報");
-  assert.equal(w.stored(), before, "暫停中什麼都不能寫進感知");
-});
-
-await t("全部暫停中改了月汐的紀錄：暫停時不回報，恢復後當天的狀態照樣報得出去", async () => {
-  const w = world({ setup: (P) => P.configure({ on: true, src: src("cycle") }) });
-  await flush();
-  assert.deepEqual(w.cur("cycle"), null, "還沒有月汐紀錄");
-  w.pause(true);
-  w.ls["warmth.cycle"] = JSON.stringify({ v: 2, periods: [{ s: "2026-12-17", e: null }], days: {}, cfg: { periodLen: 0 } });
-  w.win.fire("storage", { key: "warmth.cycle" });
-  assert.deepEqual(w.cur("cycle"), null, "暫停中不回報");
-  w.pause(false);
-  assert.deepEqual(w.cur("cycle"), { phase: "period", day: 1 });
-});
+// 「這台手機」全部暫停、撤銷與重新開啟的行為由 collect.test.mjs 核對；這裡只看多分頁與月汐。
 
 /* ---------- 沒拿到寫入鎖的分頁（另一個分頁正在用餘溫） ---------- */
 await t("不是正在使用的那個分頁：電量、位置都不回報，也不拿座標去問天氣", async () => {

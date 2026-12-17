@@ -5,7 +5,9 @@
  *   1. 餘溫官方搜尋（Supabase 函式 llm 的 POST /llm/search）：要登入；營運方在 Secrets 設了 TAVILY_API_KEY 或 BRAVE_SEARCH_KEY 才有。
  *      沒設定（回 501 code: nokey）、沒登入、函式還沒部署：這次開著的期間記住，不再每次去撞，直接用下一個。
  *   2. 維基百科（中文，不行再英文）：開放的 API、允許跨網域、不用金鑰。只查得到百科條目，查不到新聞。
- * 回傳 { engine, items: [{ t: 標題, u: 網址, s: 摘要, src: 來源網域, d: 日期 }] }；全部失敗就丟錯。
+ * 回傳 { engine, items: [{ t: 標題, u: 網址, s: 摘要, src: 來源網域, d: 日期 }] }；全部失敗就丟錯，訊息是「official:原因;wiki:原因」
+ *（index.app.js 的 ywWebSearch、os/chat-live.js 的卡片照原因寫：今天次數用完、太頻繁、沒登入，其他才是「連不上」）。
+ * 12/17：國內連不到 wikipedia.org，第 2 步在國內一定失敗；官方搜尋沒金鑰時，後端也會改由伺服器查維基百科（要部署 llm）。
  * 不記錄你查了什麼；查的字只送到上面這兩個地方。
  */
 (function () {
@@ -24,6 +26,8 @@
   function timeout(p, ms) { return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('timeout')); }, ms); })]); }
   function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
   function plain(h) { var d = document.createElement('div'); d.innerHTML = String(h || ''); return (d.textContent || '').replace(/\s+/g, ' ').trim(); }
+  // 介面是簡體就請維基百科回簡體（後端也照這個）
+  function variant() { try { return localStorage.getItem('warmth.lang') === 'zh-Hans' ? 'zh-cn' : 'zh-tw'; } catch (e) { return 'zh-tw'; } }
 
   function official(q, n) {
     var c = cfg();
@@ -32,7 +36,7 @@
       if (!t) throw new Error('login');
       var h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t };
       if (c.key) h.apikey = c.key;
-      return timeout(fetch(c.url, { method: 'POST', headers: h, body: JSON.stringify({ q: q, n: n }) }), 9000);
+      return timeout(fetch(c.url, { method: 'POST', headers: h, body: JSON.stringify({ q: q, n: n, v: variant() }) }), 16000);
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.ok && j && Array.isArray(j.items)) return { engine: j.engine || '餘溫搜尋', items: j.items };
@@ -43,7 +47,7 @@
   }
   function wiki(q, n, lang) {
     var base = 'https://' + lang + '.wikipedia.org/w/api.php?origin=*&format=json&utf8=1';
-    var u = base + '&action=query&list=search&srlimit=' + n + '&srprop=snippet|timestamp&srsearch=' + encodeURIComponent(q) + (lang === 'zh' ? '&variant=zh-tw' : '');
+    var u = base + '&action=query&list=search&srlimit=' + n + '&srprop=snippet|timestamp&srsearch=' + encodeURIComponent(q) + (lang === 'zh' ? '&variant=' + variant() : '');
     return timeout(fetch(u), 8000).then(function (r) { if (!r.ok) throw new Error('wiki ' + r.status); return r.json(); }).then(function (j) {
       var L = (j && j.query && j.query.search) || [];
       return {
@@ -63,8 +67,9 @@
     if (!q) return Promise.resolve({ engine: '', items: [] });
     var k = n + '|' + q;
     if (cache[k] && Date.now() - cache[k].at < 6e5) return Promise.resolve(cache[k].r);
-    var latin = !/[㐀-鿿]/.test(q);
-    var p = official(q, n).catch(function () {
+    var latin = !/[㐀-鿿]/.test(q), oErr = '';
+    var p = official(q, n).catch(function (e) {
+      oErr = String((e && e.message) || 'x').slice(0, 24);
       // 維基百科是關鍵字搜尋：整句問句找不到時，拿掉「什麼時候、是誰、多少錢…」這些問法再找一次
       return wiki(q, n, 'zh').then(function (r) {
         var kq = kw(q);
@@ -76,6 +81,8 @@
       });
       cache[k] = { at: Date.now(), r: r };
       return r;
+    }, function (e) {
+      throw new Error('official:' + (oErr || '?') + ';wiki:' + String((e && e.message) || 'x').slice(0, 40));
     });
     return p;
   }

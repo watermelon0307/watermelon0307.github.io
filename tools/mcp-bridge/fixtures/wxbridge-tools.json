@@ -1,0 +1,643 @@
+{
+ "_source": "照 npm 上 weixin-bridge-mcp 0.2.9 的原始碼抄下來的工具名字、說明、參數名（inputSchema 只留參數名與型別）（2026-12-15 讀過，tarball 的 sha512 與 npm 登記的相同；只當分類測試的資料，不含程式碼）。MIT。它預設用簡體中文說明（%LOCALAPPDATA% 或家目錄的 Weixin-Bridge/language.json 可以改成英文），所以兩種都抄。when：default＝沒設 WX_MCP_PORT／WX_MCP_TOKEN（用預設設定檔）才有；base＝一定有；workspace＝工作台開著才有（餘溫的 services.mjs 預設設 WX_BRIDGE_AUTO_WORKSPACE=0 關掉）；window＝設了 WX_CONVERSATION_WINDOW_ID＋WX_CONVERSATION_CONFIG 才有。weixin_send_message 的說明是 tools.mjs 那段加上 server.mjs 補的那一句。",
+ "servers": [
+  {
+   "repo": "https://github.com/joinwell52-AI/weixin-bridge",
+   "package": "weixin-bridge-mcp@0.2.9",
+   "file": "core/server.mjs、core/tools.mjs、adapters/conversation/forms.mjs",
+   "lang": "zh-CN",
+   "tools": [
+    {
+     "name": "weixin_connect",
+     "when": "default",
+     "description": "新对话先二选一，个人线路或群聊线路。选定线路后再选账号。复用微信授权传 account_id 和 reuse: true，新增微信传 account_id: new。每个新对话独立登记。Windows Codex 个人和群聊线路均自动走 Queue。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "repair": {
+        "type": "boolean"
+       },
+       "reuse": {
+        "type": "boolean"
+       },
+       "route_type": {
+        "type": "string"
+       },
+       "window_id": {
+        "type": "string"
+       },
+       "group_name": {
+        "type": "string"
+       },
+       "mode": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_initialize",
+     "when": "default",
+     "description": "按用户要求初始化一套独立、未绑定的本机微信桥配置，用于从零开始或测试。生成可导入的 MCP 配置，保留旧配置和数据。普通扫码与修复绑定使用 weixin_connect。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "weixin_channel_status",
+     "when": "base",
+     "description": "列出已授权的微信账号和通道能力。选择账号时展示称呼（preferred_name）、账号编号和状态，未设置称呼时标明未设置。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "weixin_read_events",
+     "when": "base",
+     "description": "按游标读取消息和已授权的附件引用。省略 cursor 可从上次确认的位置继续。设置 wait_ms 可静默等待。个人聊天传 window_title。群聊请使用独立聊天窗口，并传该群聊的 room:<ID> 作为 window_id。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "cursor": {
+        "type": "integer"
+       },
+       "limit": {
+        "type": "integer"
+       },
+       "wait_ms": {
+        "type": "integer"
+       },
+       "window_id": {
+        "type": "string"
+       },
+       "window_title": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_ack_events",
+     "when": "base",
+     "description": "确认已处理到指定游标的全部消息。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "cursor": {
+        "type": "integer"
+       },
+       "window_id": {
+        "type": "string"
+       },
+       "window_title": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_send_message",
+     "when": "base",
+     "description": "向已授权的会话投递文字、已授权的 HTTPS 链接、图片或文件。重试沿用相同 request_id。 带 reply_to 的文字回复默认加上【宿主·小桥】。正文只写回答。确知对话名或模型时可用 current_chat 补充。仅在要求原样回包时传 verbatim: true。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "conversation_id": {
+        "type": "string"
+       },
+       "request_id": {
+        "type": "string"
+       },
+       "reply_to": {
+        "type": "string"
+       },
+       "room_assistant": {
+        "type": "string"
+       },
+       "content": {
+        "type": "object"
+       },
+       "verbatim": {
+        "type": "boolean"
+       },
+       "current_chat": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_delivery_status",
+     "when": "base",
+     "description": "按投递 ID 查询状态。accepted 表示微信平台已受理。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "delivery_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_download_attachment",
+     "when": "base",
+     "description": "按事件和附件 ID 下载已授权的入站附件。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "event_id": {
+        "type": "string"
+       },
+       "attachment_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_create_form",
+     "when": "workspace",
+     "description": "调用即页创建手机表单并发回原微信。自动计算金额时，用 table 字段，在数字列设置 compute（例如 mul：单价 × 数量），并用 summary: sum 做汇总。新建登记册时省略 initial_values。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "title": {
+        "type": "string"
+       },
+       "initial_record": {
+        "type": "object"
+       },
+       "initial_values": {
+        "type": "object"
+       },
+       "fields": {
+        "type": "array"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_get_form_result",
+     "when": "workspace",
+     "description": "读取即页核对表最终保存的值。事件必须来自原微信账号。后续消息还需传入 weixin_create_form 返回的 page_id。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "page_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_share_file_link",
+     "when": "workspace",
+     "description": "将已放入此账号发件目录的图片、PDF、Markdown 或 Word 文件以限时 HTTPS 链接发回原微信会话。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_open_my_files",
+     "when": "workspace",
+     "description": "向原微信会话发送「我的文件」入口。用户可打开、上传、预览和下载本机个人文件。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "account_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_save_my_file",
+     "when": "workspace",
+     "description": "把原微信消息的附件保存到该用户的「我的文件」。同一附件重复调用只保存一份。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "account_id": {
+        "type": "string"
+       },
+       "attachment_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_open_workbench",
+     "when": "workspace",
+     "description": "在原微信会话发送专属工作台入口。打开后可直接查看该用户的对话列表和个人文件。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "account_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_window_receive",
+     "when": "window",
+     "description": "在已登记的当前窗口里等待路由到这里的微信消息。拿到消息后在本窗口回答，再用 weixin_window_reply 回传。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "wait_ms": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_window_reply",
+     "when": "window",
+     "description": "把当前窗口答复交给微信桥，由微信桥加线路署名并回复原微信会话。",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event_id": {
+        "type": "string"
+       },
+       "claim": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "model": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "repo": "https://github.com/joinwell52-AI/weixin-bridge",
+   "package": "weixin-bridge-mcp@0.2.9",
+   "file": "core/server.mjs、core/tools.mjs、adapters/conversation/forms.mjs",
+   "lang": "en",
+   "tools": [
+    {
+     "name": "weixin_connect",
+     "when": "default",
+     "description": "First select personal or group chat. Then select an existing WeChat account with account_id and reuse: true, or pair a new one with account_id: new. Each chat gets a distinct route.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "repair": {
+        "type": "boolean"
+       },
+       "reuse": {
+        "type": "boolean"
+       },
+       "route_type": {
+        "type": "string"
+       },
+       "window_id": {
+        "type": "string"
+       },
+       "group_name": {
+        "type": "string"
+       },
+       "mode": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_initialize",
+     "when": "default",
+     "description": "When the user requests a fresh setup or test, create an independent, unpaired Weixin Bridge profile and importable MCP config. Keep existing profiles and data. Use weixin_connect for ordinary pairing or repair.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "weixin_channel_status",
+     "when": "base",
+     "description": "List your granted accounts and channel capabilities. Show preferred_name, account_id and state when choosing accounts.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {}
+     }
+    },
+    {
+     "name": "weixin_read_events",
+     "when": "base",
+     "description": "Read events in cursor order. Omit cursor to resume from your acknowledged position. Set wait_ms to wait for a message when the queue is empty. Pass window_title to bind the personal chat. For a group chat, use a separate chat and its exact room:<ID> as window_id.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "cursor": {
+        "type": "integer"
+       },
+       "limit": {
+        "type": "integer"
+       },
+       "wait_ms": {
+        "type": "integer"
+       },
+       "window_id": {
+        "type": "string"
+       },
+       "window_title": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_ack_events",
+     "when": "base",
+     "description": "Acknowledge that all events through this returned cursor were processed.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "cursor": {
+        "type": "integer"
+       },
+       "window_id": {
+        "type": "string"
+       },
+       "window_title": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_send_message",
+     "when": "base",
+     "description": "Queue text, an approved HTTPS link, an image or a file to an authorized conversation. Reuse request_id to retry. Text replies with reply_to get a host signature by default. Send only the answer in the body. Use current_chat to include a known title or model. Set verbatim: true only for an exact reply.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "conversation_id": {
+        "type": "string"
+       },
+       "request_id": {
+        "type": "string"
+       },
+       "reply_to": {
+        "type": "string"
+       },
+       "room_assistant": {
+        "type": "string"
+       },
+       "content": {
+        "type": "object"
+       },
+       "verbatim": {
+        "type": "boolean"
+       },
+       "current_chat": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_delivery_status",
+     "when": "base",
+     "description": "Read the delivery state by delivery ID. Accepted means upstream accepted the send.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "delivery_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_download_attachment",
+     "when": "base",
+     "description": "Download an authorized inbound attachment by its event and attachment IDs.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "account_id": {
+        "type": "string"
+       },
+       "event_id": {
+        "type": "string"
+       },
+       "attachment_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_create_form",
+     "when": "workspace",
+     "description": "Create an Instant Page form and send it to the original WeChat chat. For calculated totals, use a table field with a numeric compute column (for example, mul for price × quantity) and summary: sum. Omit initial_values for a new record list.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "title": {
+        "type": "string"
+       },
+       "initial_record": {
+        "type": "object"
+       },
+       "initial_values": {
+        "type": "object"
+       },
+       "fields": {
+        "type": "array"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_get_form_result",
+     "when": "workspace",
+     "description": "Read the final values saved in an editable Instant Page form. Use an event from the original WeChat account. For a follow-up, also pass page_id from weixin_create_form.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "page_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_share_file_link",
+     "when": "workspace",
+     "description": "Send an expiring HTTPS link for a staged image, PDF, Markdown or Word file to the original WeChat conversation. Stage it in the original account’s outgoing folder under the forms data directory.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_open_my_files",
+     "when": "workspace",
+     "description": "Send a My files link to the original WeChat chat. The user can upload, preview and download their personal files.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "account_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_save_my_file",
+     "when": "workspace",
+     "description": "Save an attachment from the original WeChat message to its sender’s My files folder. Saving the same attachment again keeps one copy.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "account_id": {
+        "type": "string"
+       },
+       "attachment_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_open_workbench",
+     "when": "workspace",
+     "description": "Send a private workspace sign-in link to the original WeChat chat to open that user’s conversations and files.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event": {
+        "type": "string"
+       },
+       "account_id": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_window_receive",
+     "when": "window",
+     "description": "Wait for a WeChat message routed to this registered window. Answer in this chat, then return the result with weixin_window_reply.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "wait_ms": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    {
+     "name": "weixin_window_reply",
+     "when": "window",
+     "description": "Return this window’s answer to Weixin Bridge, which adds the route signature and replies to the originating WeChat conversation.",
+     "inputSchema": {
+      "type": "object",
+      "properties": {
+       "event_id": {
+        "type": "string"
+       },
+       "claim": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "model": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

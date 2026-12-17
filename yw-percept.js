@@ -21,13 +21,7 @@
   "use strict";
   var lib = factory();
   if (typeof module === "object" && module && module.exports) { module.exports = lib; return; }
-  if (!root.YWPercept) {
-    var ls = safeLS(root);
-    root.YWPercept = lib.create({ storage: ls, now: function () { return Date.now(); } });
-    // 別的分頁寫過同一份資料（storage 事件只會在「不是自己寫的」那些分頁觸發）：丟掉這裡記在記憶體的舊副本，下次用到重新讀。
-    // 不然這個分頁之後隨便存一次，就把整份舊資料蓋回去——她剛在另一個分頁關掉的項目又被打開
-    try { if (ls && root.addEventListener) root.addEventListener("storage", function (e) { if (e && e.storageArea === ls && (e.key === "yw.percept.v1" || e.key === null)) root.YWPercept.reload(); }); } catch (e) { /* 略過 */ }
-  }
+  if (!root.YWPercept) root.YWPercept = lib.create({ storage: safeLS(root), events: root, now: function () { return Date.now(); } });
   function safeLS(r) { try { return r.localStorage || null; } catch (e) { return null; } }
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
@@ -278,6 +272,15 @@
     var mem = null;
 
     function blank() { return { v: 2, set: copy(DEFAULTS), cur: {}, hist: {}, keys: {}, out: [], wakes: [], lastWake: 0, lastBy: {}, reads: [], places: [] }; }
+    function recipients(value) {
+      if (value==="auto") return value;
+      if (!Array.isArray(value) || !value.length || value.length>6 ||
+          value.some(function (id) { return typeof id!=="string" || !id.trim() || id.length>180; })) return null;
+      return Array.from(new Set(value));
+    }
+    function mayRead(d,id) {
+      return d.set.who==="auto" || Array.isArray(d.set.who) && d.set.who.includes(id);
+    }
     function load() {
       if (mem) return mem;
       var d = null;
@@ -286,13 +289,31 @@
       var b = blank();
       for (var k in b) if (!(k in mem)) mem[k] = b[k];
       mem.set = Object.assign(copy(DEFAULTS), mem.set || {});
+      var who=recipients(mem.set.who);
+      if (!who || mem.set.on!==true) {
+        mem.set.on=false;
+        if (!who) closePending(mem);
+      }
+      mem.set.who=who || "auto";
       return mem;
     }
     function save() { try { if (store) store.setItem(LS_KEY, JSON.stringify(mem)); } catch (e) { /* 存不下就算了：下次重開從頭 */ } }
-    function reload() { if (store) mem = null; }   // 儲存區被別人改過：下次 load() 重新讀（沒有儲存區時記憶體這份就是唯一的一份，不能丟）
     function emit(type, data) { listeners.slice().forEach(function (f) { try { f(type, data); } catch (e) { /* 聽的人自己出錯不影響這裡 */ } }); }
 
-    function srcOn(d, id) { var s = d.set.src[id]; return !!(d.set.on && s && s.on); }
+    // 同一個身分在另一頁撤銷時，丟掉這頁的暫存。不要把收到的更新寫回去。
+    if (store && opt.events && opt.events.addEventListener) opt.events.addEventListener("storage", function (ev) {
+      if (ev.storageArea && ev.storageArea !== store || ev.key != null && ev.key !== LS_KEY) return;
+      var before = mem && JSON.stringify(mem.set);
+      mem = null;
+      var current = settings();
+      emit(before !== JSON.stringify(current) ? "settings" : "sync", current);
+    });
+
+    function paused() {
+      var device = opt.events && opt.events.YWDevice;
+      return !!(device && device.privacy && device.privacy.paused);
+    }
+    function srcOn(d, id) { var s = d.set.src[id]; return !!(d.set.on && !paused() && s && s.on===true); }
     function wakeAllowed(d, id) { var s = d.set.src[id]; return s && typeof s.wake === "boolean" ? s.wake : BY_ID[id].wake >= 2; }
     function wakeLevel(d, id) { return wakeAllowed(d, id) ? Math.max(2, BY_ID[id].wake) : 1; }
 
@@ -357,11 +378,11 @@
     /* 要不要叫醒：有夠份量的新事件、過了合併間隔、這一項沒在冷卻 → 把所有沒說過的事件包成一次叫醒 */
     function tryWake(force) {
       var d = load(), now = nowFn();
-      if (!d.set.on) return null;
+      if (!d.set.on || paused()) return null;
       var fresh = d.out.filter(function (e) { return e.state === "new"; });
       if (!fresh.length) return null;
       var waking = fresh.filter(function (e) {
-        if (e.strength < 2) return false;
+        if (e.strength < 2 || !srcOn(d,e.source) || !wakeAllowed(d,e.source)) return false;
         var last = d.lastBy[e.source] || 0;
         return now - last >= BY_ID[e.source].cool;
       });
@@ -400,17 +421,38 @@
        defer(id)          現在不方便（她在睡、在聊天、額度滿了）：事件放回去，併進下一張紙條 */
     function take() {
       var d = load(), now = nowFn();
-      // 被領走 15 分鐘沒回報（例如頁面關了）→ 重新開放
-      d.wakes.forEach(function (w) { if (w.state === "leased" && now - w.leasedAt > 15 * MIN) w.state = "open"; });
+      if (!d.set.on || paused()) return null;
+      // 逾時後改用新編號。舊分頁即使醒來，也無法交付或關閉重領的紙條。
+      d.wakes.forEach(function (w) {
+        if (w.state !== "leased" || validLease(w,now)) return;
+        var old = w.id;
+        w.id = "w" + now.toString(36) + hash(old);
+        w.state = "open";
+        d.out.forEach(function (event) { if (event.wake === old) event.wake = w.id; });
+      });
       var w = d.wakes.filter(function (x) { return x.state === "open"; })[0];
       if (!w) { var nw = tryWake(); if (!nw) { save(); return null; } w = d.wakes[d.wakes.length - 1]; }
       w.state = "leased"; w.leasedAt = now;
       save();
       return wakeView(d, w, now);
     }
+    // 只接受由此裝置領取、仍有權限而且未完成的叫醒。背景排程只需儲存 id。
+    function validLease(w,now) {
+      return Number.isFinite(w.leasedAt) && now >= w.leasedAt && now - w.leasedAt < 15 * MIN;
+    }
+    function leased(id) {
+      var d = load(), now = nowFn();
+      if (!d.set.on || paused() || !id) return null;
+      var w = d.wakes.find(function (item) { return item.id === id && item.state === "leased"; });
+      if (!w || !validLease(w,now)) return null;
+      var events = d.out.filter(function (e) { return e.wake === id; });
+      if (!events.length || events.some(function (e) { return !BY_ID[e.source] || !srcOn(d,e.source); })) return null;
+      if (!events.some(function (e) { return e.strength >= 2 && wakeAllowed(d,e.source); })) return null;
+      return wakeView(d,w,now);
+    }
     function done(id, outcome, info) {
       var d = load(), w = d.wakes.filter(function (x) { return x.id === id; })[0];
-      if (!w) return false;
+      if (!w || w.state === "done") return false;
       w.state = "done"; w.outcome = str(outcome, 12) || "slept"; w.doneAt = nowFn();
       if (info && info.said) w.said = str(info.said, 120);
       if (info && info.who) w.who = str(info.who, 40);
@@ -420,7 +462,7 @@
     }
     function defer(id) {
       var d = load(), w = d.wakes.filter(function (x) { return x.id === id; })[0];
-      if (!w) return false;
+      if (!w || w.state === "done") return false;
       d.out.forEach(function (e) { if (e.wake === id) { e.state = "new"; delete e.wake; } });
       d.wakes = d.wakes.filter(function (x) { return x.id !== id; });
       d.lastWake = w.since || 0;
@@ -441,9 +483,9 @@
     }
 
     /* 翻一翻：TA 自己去查細節。who＝哪個角色在看（記進「TA 讀過什麼」） */
-    function look(ids, who) {
+    function look(ids, who, characterId) {
       var d = load(), now = nowFn();
-      if (!d.set.on) return { ok: false, code: "off", text: "她把感知整個關掉了" };
+      if (!d.set.on || paused() || !mayRead(d,characterId)) return { ok: false, code: "off", text: "她把感知整個關掉了" };
       if (!ids || ids === "all") ids = SOURCES.map(function (s) { return s.id; });
       if (typeof ids === "string") ids = [ids];
       var lines = [], seen = [];
@@ -462,9 +504,9 @@
     }
 
     /* 聊天時給 TA 的一行近況（不叫醒、不計入讀取紀錄的細節；只說現在的狀態） */
-    function now1() {
+    function now1(characterId) {
       var d = load(), now = nowFn(), out = [];
-      if (!d.set.on) return "";
+      if (!d.set.on || paused() || !mayRead(d,characterId)) return "";
       var pick = function (id, maxAge, f) { if (!srcOn(d, id)) return; var c = d.cur[id]; if (c && now - c.at <= maxAge) { var t = f(c.v); if (t) out.push(t); } };
       pick("place", 6 * HOUR, function (v) { return v.state === "arrive" ? "在" + v.label : ""; });
       pick("city", 3 * DAY, function (v) { return "人在" + v.city; });
@@ -494,7 +536,7 @@
     /* 採集端給一個座標：在手機上算出「到了哪個常去的地方」「換沒換城市」，座標本身不存 */
     function position(pos, cityName) {
       var d = load();
-      if (!pos || !isFinite(pos.lat) || !isFinite(pos.lon)) return null;
+      if (!srcOn(d,"place") && !srcOn(d,"city") || !pos || !isFinite(pos.lat) || !isFinite(pos.lon)) return null;
       var hit = null;
       d.places.forEach(function (p) { var m = meters(pos, p); if (m <= p.r && (!hit || m < hit.m)) hit = { label: p.label, m: m }; });
       var res = {};
@@ -505,6 +547,7 @@
         if (!was || meters(pos, was) > was.r * 1.5) res.place = report({ source: "place", value: { label: curPlace.label, state: "leave" }, origin: "geo" });
       }
       // 城市：有名字就用名字（iOS 在手機上反查）；沒有就只看離上次的「城市錨點」是否超過 40 公里
+      if (!srcOn(d,"city")) return res;
       var anchor = d.cityAnchor;
       if (cityName) res.city = report({ source: "city", value: { city: cityName }, origin: "geo" });
       if (!anchor || meters(pos, anchor) > 40000) {
@@ -517,20 +560,42 @@
 
     /* ---------- 設定 ---------- */
     function settings() { return copy(load().set); }
+    function closePending(d) {
+      // 重新開啟也不補送先前尚未交付的感知內容。
+      d.wakes = d.wakes.filter(function (w) { return w.state === "done"; });
+      var kept = new Set(d.wakes.map(function (w) { return w.id; }));
+      d.out.forEach(function (e) {
+        if (!kept.has(e.wake)) { e.state = "closed"; delete e.wake; }
+      });
+    }
+    function deviceChanged() {
+      if (paused()) { closePending(load()); save(); }
+      emit("settings", settings());
+    }
     function configure(patch) {
       var d = load();
       if (!patch || typeof patch !== "object") return settings();
-      if ("on" in patch) d.set.on = !!patch.on;
+      if ("on" in patch) {
+        d.set.on = patch.on===true;
+        if (!d.set.on) closePending(d);
+      }
       if ("gapMin" in patch) d.set.gapMin = clamp(Math.round(num(patch.gapMin, 30)), 5, 360);
       if ("quiet" in patch) d.set.quiet = !!patch.quiet;
-      if ("who" in patch) d.set.who = Array.isArray(patch.who) ? patch.who.map(function (x) { return str(x, 64); }).filter(Boolean).slice(0, 6) : "auto";
+      if ("who" in patch) {
+        var chosen=recipients(patch.who);
+        // 換對象不能讓等待中的紙條改寄別人。無效的選擇先暫停，絕不自行改成自動分享。
+        if (!chosen || JSON.stringify(chosen)!==JSON.stringify(d.set.who)) closePending(d);
+        if (chosen) d.set.who=chosen;
+        else d.set.on=false;
+      }
       if (patch.src && typeof patch.src === "object") {
         for (var id in patch.src) {
           if (!BY_ID[id]) continue;
           var p = patch.src[id] || {}, cur = d.set.src[id] || { on: false };
-          if ("on" in p) cur.on = !!p.on;
-          if ("wake" in p) cur.wake = !!p.wake;
+          if ("on" in p) cur.on = p.on===true;
+          if ("wake" in p) cur.wake = p.wake===true;
           d.set.src[id] = cur;
+          if (!cur.on && id === "city") delete d.cityAnchor;
           if (!cur.on) { delete d.cur[id]; delete d.hist[id]; d.out = d.out.filter(function (e) { return e.source !== id; }); }   // 關掉＝把這一項的資料也刪掉
         }
       }
@@ -544,7 +609,7 @@
     function status() {
       var d = load(), now = nowFn();
       return {
-        on: d.set.on,
+        on: d.set.on, paused: paused(),
         sources: SOURCES.map(function (s) {
           var c = d.cur[s.id], last = d.out.filter(function (e) { return e.source === s.id; }).slice(-1)[0];
           var set = d.set.src[s.id] || { on: false };
@@ -563,8 +628,8 @@
     return {
       VERSION: 2, SOURCES: SOURCES.map(function (s) { return { id: s.id, name: s.name, eg: s.eg, group: s.group, wake: s.wake }; }),
       report: report, position: position, setPlace: setPlace, removePlace: removePlace, places: places,
-      take: take, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, note: now1,
-      settings: settings, configure: configure, enabled: enabled, status: status, wipe: wipe, on: on, reload: reload,
+      take: take, leased: leased, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, note: now1,
+      settings: settings, configure: configure, deviceChanged: deviceChanged, enabled: enabled, status: status, wipe: wipe, on: on,
     };
   }
 

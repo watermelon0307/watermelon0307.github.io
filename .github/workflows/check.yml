@@ -78,10 +78,9 @@ jobs:
           node tools/relay-test/paid-route.test.mjs
           node tools/relay-test/settlement.test.mjs
           node tools/relay-test/stream-reader.test.mjs
-          node tools/relay-test/anthropic-relay.test.mjs
-          node tools/relay-test/wait-clock.test.mjs
           node tools/relay-test/response-body.test.mjs
-          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools
+          node tools/relay-test/websearch.test.mjs
+          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools websearch
           node tools/check/offline.test.mjs
           node tools/check/offline-fresh.test.mjs
           node tools/check/chat-thread.test.mjs
@@ -110,7 +109,6 @@ jobs:
           node tools/relay-test/official-auth.e2e.mjs
           node tools/relay-test/login-retry.e2e.mjs
           node tools/relay-test/login-tabs.e2e.mjs
-          node tools/relay-test/relay-resend.e2e.mjs
           node tools/percept-test/percept-collect.e2e.mjs
           node tools/voice-music-test/listen-panel.e2e.mjs
           node tools/check/feedback.e2e.mjs

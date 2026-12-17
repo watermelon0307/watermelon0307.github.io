@@ -12,15 +12,17 @@
 //   OCR_PER_MIN / OCR_PER_DAY  選填：每個帳號每分鐘／每天最多讀幾張（預設 30／800）
 //
 // 部署：supabase functions deploy ocr --no-verify-jwt（登入在函式裡自己檢查），或在 Supabase 後台的編輯器貼上這個檔案。
-// 請求：POST { image: base64 或 data:URL, mime?: "image/jpeg", kind?: "sticker"|"photo"|"doc"|"hand"|"menu" }
+// 請求：POST { dispatch?: UUIDv4, image: base64 或 data:URL, mime?: "image/jpeg", kind?: "sticker"|"photo"|"doc"|"hand"|"menu" }
 //       標頭 Authorization: Bearer <使用者的登入 token>、apikey: <publishable key>
 //       kind：sticker 用 Vision 的 TEXT_DETECTION；其他用 DOCUMENT_TEXT_DETECTION（段落、密集的字、手寫）；Gemini 的問法也照 kind 分開
 // 回應：{ text, engine: "vision"|"gemini", ms }；GET 回 { ok, ready, engine }（看後端有沒有設定好）
 // 用途：只讀圖上的字（v3 只升級讀字品質，用途沒有變）。v3 之後要重新部署一次才會生效。
 
+import { makeUserOf } from "../_shared/user.ts";
 import { originOk, siteList } from "../_shared/origins.ts";
 
-const VERSION = 3;
+const VERSION = 4;
+const UUID4 = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 // 先用會跟著新版走的別名，再退到明確的 3.x 型號；2.0、2.5 已停用不再列。遇到 404，或 400 且訊息提到 model，就換下一個
 const GEMINI_MODELS = ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
 const KINDS = ["sticker", "photo", "doc", "hand", "menu"] as const;
@@ -50,12 +52,10 @@ const MAX_B64 = 6_000_000;   // 約 4.5MB 的圖
 const KEY_RESTRICTED = "這把 Google 金鑰設了「只限某些網站」，後端用不了：到 Google Cloud 主控台把它改成只限制 API（Cloud Vision、Generative Language），或另外建一把給後端用的金鑰";
 
 type Env = { get(k: string): string | undefined };
-type Use = { min: number[]; day: number; dayKey: string };
+type Send = (url: string, init: RequestInit) => Promise<Response>;
 
 export function makeHandler(env: Env, fx: typeof fetch = fetch) {
   const get = (k: string) => String(env.get(k) ?? "").trim();
-  const tokens = new Map<string, { uid: string; exp: number }>();   // 登入 token → 使用者：五分鐘內不用再問 Supabase Auth
-  const usage = new Map<string, Use>();                              // 使用者 → 這分鐘、今天讀了幾張
   const state = { visionOff: 0, model: "", billing: false, think: {} as Record<string, string>, media: {} as Record<string, boolean> };   // Vision 不能用（沒開、沒帳單）就先跳過十分鐘
 
   const allowed = (o: string) => originOk(o, siteList(get("OCR_ORIGINS"), get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
@@ -65,53 +65,44 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (allowed(o)) h["Access-Control-Allow-Origin"] = o;
     return h;
   }
-  const json = (req: Request, status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors(req), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-  const fail = (req: Request, status: number, code: string, error: string, extra: Record<string, unknown> = {}) => json(req, status, { error, code, ...extra });
+  function json(req: Request, status: number, body: unknown, stop = false) {
+    const headers = new Headers(cors(req));
+    headers.set("Content-Type", "application/json; charset=utf-8");
+    headers.set("Cache-Control", "no-store");
+    headers.set("Access-Control-Expose-Headers", "x-should-retry");
+    if (stop) headers.set("x-should-retry", "false");
+    return new Response(JSON.stringify(body), { status, headers });
+  }
+  const fail = (req: Request, status: number, code: string, error: string) =>
+    json(req, status, { error, code }, !["no_key", "bad_key", "key_restricted", "vision_off"].includes(code));
 
-  // 新版金鑰：SUPABASE_PUBLISHABLE_KEYS 是 {"default":"sb_publishable_…"}；舊專案只有 SUPABASE_ANON_KEY
-  function publishable(): string {
+  // 由後端決定限制。每日和滾動分鐘的名額由同一筆資料庫交易保護，跨執行個體生效。
+  function limit(key: string, fallback: number) {
+    const v = Number(get(key));
+    return Number.isInteger(v) && v > 0 && v <= 2147483647 ? v : fallback;
+  }
+  async function claim(send: Send, uid: string, id: string) {
+    const base = get("SUPABASE_URL").replace(/\/+$/, ""), service = get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!base || !service) return "unknown";
     try {
-      const m = JSON.parse(get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
-      const k = m && (m.default || Object.values(m)[0]);
-      return typeof k === "string" ? k : "";
-    } catch { return ""; }
-  }
-  async function userOf(req: Request): Promise<string | null> {
-    const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") || "");
-    if (!m) return null;
-    const token = m[1].trim();
-    const hit = tokens.get(token);
-    if (hit && hit.exp > Date.now()) return hit.uid;
-    const base = get("SUPABASE_URL").replace(/\/+$/, "");
-    const apikey = publishable() || get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
-    if (!base || !apikey) return null;
-    let r: Response;
-    try { r = await fx(base + "/auth/v1/user", { headers: { Authorization: "Bearer " + token, apikey } }); } catch { return null; }
-    if (!r.ok) return null;
-    const u = await r.json().catch(() => null);
-    if (!u || !u.id) return null;
-    if (tokens.size > 500) tokens.clear();
-    tokens.set(token, { uid: String(u.id), exp: Date.now() + 5 * 60_000 });
-    return String(u.id);
-  }
-
-  function limited(uid: string) {
-    const perMin = Number(get("OCR_PER_MIN")) || 30, perDay = Number(get("OCR_PER_DAY")) || 800;
-    const now = Date.now(), dayKey = new Date(now + 8 * 3600_000).toISOString().slice(0, 10);
-    const u = usage.get(uid) || { min: [], day: 0, dayKey };
-    if (u.dayKey !== dayKey) { u.day = 0; u.dayKey = dayKey; }
-    u.min = u.min.filter((t: number) => now - t < 60_000);
-    if (u.min.length >= perMin) return "這一分鐘讀太多張了，等一下再試";
-    if (u.day >= perDay) return "今天讀字的次數用完了，明天再試";
-    u.min.push(now); u.day++;
-    usage.set(uid, u);
-    return "";
+      const r = await send(base + "/rest/v1/rpc/warmth_ocr_claim", {
+        method: "POST", signal: AbortSignal.timeout(8000),
+        headers: { apikey: service, Authorization: "Bearer " + service, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_user: uid, p_dispatch: id,
+          p_per_min: limit("OCR_PER_MIN", 30), p_per_day: limit("OCR_PER_DAY", 800) }),
+      });
+      if (!r.ok) { await r.body?.cancel(); return "unknown"; }
+      const state = (await r.json())?.state;
+      return ["accepted", "daily", "minute", "duplicate"].includes(state) ? state : "unknown";
+    } catch { return "unknown"; }
   }
 
   function upstreamErr(who: string, r: Response, j: any) {
     const e = (j && (j.error || (j.responses && j.responses[0] && j.responses[0].error))) || {};
     const msg = String(e.message || ("HTTP " + r.status));
-    const err: any = new Error(who + "：" + msg.slice(0, 200));
+    // 供應商的錯誤文字可能包含請求片段。只在記憶體內分類，不傳回，也不寫入日誌。
+    const err: any = new Error(who + " HTTP " + r.status);
+    if (r.headers.get("x-should-retry") === "false" || ![200,400,403].includes(r.status)) return err;
     err.http = r.status;
     err.off = r.status === 403 || /has not been used|is disabled|SERVICE_DISABLED|API_KEY_SERVICE_BLOCKED|are blocked|not enabled|billing/i.test(msg) || /SERVICE_DISABLED|BILLING_DISABLED/.test(JSON.stringify(e.details || ""));
     err.billing = /billing/i.test(msg) || /BILLING_DISABLED/.test(JSON.stringify(e.details || ""));
@@ -120,34 +111,35 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     return err;
   }
 
-  async function vision(key: string, b64: string, kind: Kind) {
-    const r = await fx("https://vision.googleapis.com/v1/images:annotate?key=" + encodeURIComponent(key), {
-      method: "POST", headers: { "Content-Type": "application/json" },
+  async function vision(send: Send, key: string, b64: string, kind: Kind) {
+    const r = await send("https://vision.googleapis.com/v1/images:annotate", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
       body: JSON.stringify(visionRequest(b64, kind)),
     });
     const j = await r.json().catch(() => null);
-    if (!r.ok || !j || j.error || (j.responses && j.responses[0] && j.responses[0].error)) throw upstreamErr("Google Vision", r, j);
+    if (!r.ok || !j || j.error || !Array.isArray(j.responses) || !j.responses[0] || j.responses[0].error) throw upstreamErr("Google Vision", r, j);
     const res = (j.responses && j.responses[0]) || {};
     return String((res.fullTextAnnotation && res.fullTextAnnotation.text) || (res.textAnnotations && res.textAnnotations[0] && res.textAnnotations[0].description) || "");
   }
 
-  async function gemini(key: string, b64: string, mime: string, kind: Kind) {
+  async function gemini(send: Send, key: string, b64: string, mime: string, kind: Kind) {
     const list = state.model ? [state.model, ...GEMINI_MODELS.filter((m: string) => m !== state.model)] : GEMINI_MODELS.slice();
     let last: Error | null = null;
     for (const m of list) {
       let think = state.think[m] ?? "MINIMAL", media = state.media[m] ?? true;
       for (let tries = 0; tries < 4; tries++) {
-        const r = await fx("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(key), {
-          method: "POST", headers: { "Content-Type": "application/json" },
+        const r = await send("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
           body: JSON.stringify(geminiRequest(b64, mime, kind, think, media)),
         });
         const j = await r.json().catch(() => null);
+        if (!r.ok && r.headers.get("x-should-retry") === "false") throw upstreamErr("Gemini", r, j);
         const raw = JSON.stringify(j || "");
         // 這個型號不吃這個思考等級／解析度：降一級再試，記住（同一個執行個體下次直接用）
         if (r.status === 400 && think && /think/i.test(raw)) { think = think === "MINIMAL" ? "LOW" : ""; state.think[m] = think; continue; }
         if (r.status === 400 && media && /media_?resolution/i.test(raw)) { media = false; state.media[m] = false; continue; }
         if (r.status === 404 || (r.status === 400 && /model|not found|is not supported|unknown name/i.test(raw))) { last = upstreamErr("Gemini", r, j); break; }
-        if (!r.ok || !j) throw upstreamErr("Gemini", r, j);
+        if (!r.ok || !j?.candidates?.[0]?.content?.parts) throw upstreamErr("Gemini", r, j);
         state.model = m;
         const c = j.candidates && j.candidates[0], parts = (c && c.content && c.content.parts) || [];
         const t = parts.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("").trim();
@@ -174,7 +166,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (req.method === "GET") return json(req, 200, { ok: true, v: VERSION, ready, engine: K.engine });
     if (req.method !== "POST") return fail(req, 405, "method", "只接受 POST");
 
-    const uid = await userOf(req);
+    // 登入、收據和辨識共用一個期限。不要把帳號授權、金鑰或圖檔轉交重新導向的服務。
+    const deadline = AbortSignal.any([req.signal, AbortSignal.timeout(25000)]);
+    const send: typeof fetch = (url, init = {}) => {
+      const signal = init.signal ? AbortSignal.any([deadline, init.signal]) : deadline;
+      signal.throwIfAborted();
+      return fx(url, { ...init, redirect: "error", signal });
+    };
+    // 每次讀字都向 Auth 核對，請求結束後不保留登入憑證。
+    let uid: string | undefined;
+    try { uid = (await makeUserOf(get, send)(req))?.uid; }
+    catch { return fail(req, 503, "auth_unavailable", "暫時無法核對登入狀態"); }
     if (!uid) return fail(req, 401, "auth", "請先登入餘溫再用後端讀字");
     if (!ready) return fail(req, 503, "no_key", "後端還沒設定 Google 金鑰：到 Supabase → Edge Functions → Secrets 加上 GOOGLE_API_KEY");
 
@@ -191,18 +193,24 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
     if (!/^image\/(jpeg|png|webp|gif|bmp)$/.test(mime)) mime = "image/jpeg";
     const kind = kindOf(body && body.kind);
 
-    const why = limited(uid);
-    if (why) return fail(req, 429, "rate", why);
+    // 舊客戶端沒有識別碼時仍執行額度檢查，但無法辨認重送的副本。
+    const dispatch = body.dispatch === undefined ? crypto.randomUUID() : body.dispatch;
+    if (typeof dispatch !== "string" || !UUID4.test(dispatch)) return fail(req, 400, "bad_dispatch", "讀字請求編號格式錯誤");
+    const receipt = await claim(send, uid, dispatch);
+    if (receipt === "duplicate") return fail(req, 409, "duplicate", "已受理同一筆讀字請求，不會重複送出");
+    if (receipt === "minute") return fail(req, 429, "rate", "這一分鐘讀太多張了，等一下再試");
+    if (receipt === "daily") return fail(req, 429, "rate", "今天讀字的次數用完了，明天再試");
+    if (receipt !== "accepted" || deadline.aborted) return fail(req, 503, "unconfirmed", "未能確認讀字額度，請先檢查用量");
 
     const t0 = Date.now();
     const useVision = K.vision && K.engine !== "gemini" && !(K.engine === "auto" && state.visionOff > Date.now());
     try {
       if (useVision) {
         try {
-          const t = await vision(K.vision, b64, kind);
+          const t = await vision(send, K.vision, b64, kind);
           return json(req, 200, { text: tidy(t), engine: "vision", ms: Date.now() - t0, v: VERSION });
         } catch (e: any) {
-          console.error("[ocr] vision failed:", e && e.message, "http=" + (e && e.http), "off=" + (e && e.off), "billing=" + (e && e.billing), "badKey=" + (e && e.badKey), "referrer=" + (e && e.referrer));
+          console.error("[ocr] vision", Number(e?.http) || 0, e?.off ? "disabled" : "failed");
           if (e.badKey) return fail(req, 502, "bad_key", "後端的 Google 金鑰不對，請到 Supabase Secrets 重新設定 GOOGLE_API_KEY");
           if (e.referrer) return fail(req, 502, "key_restricted", KEY_RESTRICTED);
           if (!(e.off && K.engine === "auto" && K.gemini)) throw e;
@@ -211,13 +219,13 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch) {
         }
       }
       if (!K.gemini || K.engine === "vision") return fail(req, 502, "vision_off", state.billing ? "Cloud Vision 要先在 Google Cloud 幫專案綁定帳單（每月前 1000 張免費）" : "這把金鑰還不能用 Cloud Vision：到 Google Cloud 主控台啟用 Cloud Vision API");
-      const t = await gemini(K.gemini, b64, mime, kind);
+      const t = await gemini(send, K.gemini, b64, mime, kind);
       return json(req, 200, { text: tidy(t), engine: "gemini", ms: Date.now() - t0, v: VERSION });
     } catch (e: any) {
-      console.error("[ocr] failed:", e && e.message, "http=" + (e && e.http), "engine=" + K.engine, "visionKey=" + !!K.vision, "geminiKey=" + !!K.gemini);
+      console.error("[ocr] failed", Number(e?.http) || 0, deadline.aborted ? "aborted" : "failed");
       if (e && e.referrer) return fail(req, 502, "key_restricted", KEY_RESTRICTED);
-      const msg = e && e.message ? String(e.message) : "讀字失敗";
-      return fail(req, 502, e && e.badKey ? "bad_key" : "upstream", msg.slice(0, 300));
+      if (e?.badKey) return fail(req, 502, "bad_key", "後端的 Google 金鑰無法使用");
+      return fail(req, 502, "upstream", "無法確認讀字結果，請先檢查用量");
     }
   };
 }

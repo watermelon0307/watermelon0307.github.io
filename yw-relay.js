@@ -1,32 +1,20 @@
-/* 餘溫 WARMTH · 自訂中轉站的保險絲（window.ywFx）
+/* 餘溫 WARMTH · 自訂中轉站（window.ywFx）
  *
- * 「設定 → 中轉站」填自己的網址時，瀏覽器是直接打過去的。
- * 但大部分中轉站不開跨網域（CORS）——有的只允許它自家的網站——瀏覽器會在真的送出前就擋下來，
- * Safari 丟一句「Load failed」，看起來像網址或金鑰填錯了，其實兩個都沒錯。
- *
- * ywFx 先照舊直接打。只有在那一下是「網路／CORS 層的失敗」（fetch 丟 TypeError，連狀態碼都沒有）時，
- * 才改走自己的 Supabase 函式 relay 轉一手——伺服器對伺服器沒有 CORS 這回事。
- * 某個網域一旦確定要走轉送就記住 15 分鐘，之後直接走，不用每次都先失敗一次；時間到了再直接試一次。
- * （以前是整段使用期間都記住。但網路連續晃兩下也會被當成 CORS：記住之後再也不會直接打，
- *  經過 relay 多出來的登入、次數與時間限制就一直跟著。）
- * 餘溫自己的後端（官方模型）不走 relay：它本來就允許這個網站直接呼叫，轉一手反而帶不到登入憑證，只會一直回「要先登入」。
- *
- * 不改變行為的地方：狀態碼、內容、串流（SSE）都原樣回來，打字機效果照舊；
- * 中途取消（AbortController）照樣取消；金鑰只是換一個標頭帶過去，函式不會記錄它。
- * relay 函式沒部署的話，會回一句看得懂的話，而不是「Load failed」。
- * 偶爾斷一下（12/10）：iPad 切到背景、螢幕鎖起來、網路晃一下，fetch 也會丟同一種 TypeError。
- * 以前這一下就直接改走 relay，而且整段使用期間都記住「這個網域要轉送」；relay 也晃到的話，畫面就說「連不上這家服務商」。
- * 現在：先等畫面回到前面，再直接重打一次；第二次也失敗才當作 CORS 改走 relay，relay 本身也多給一次機會。
- * 等重打的這一段會在請求的 signal 上發 yw-hold、重新送出時發 yw-go：index.app.js 的 ywWait（等服務商開始回應的 120 秒上限）
- * 聽到就暫停／重新計時。不然人還沒回來就先逾時，這裡的重打永遠等不到。
- * relay 只給登入的帳號用（2026-12-09 審計 H2）：沒登入或登入過期時，relay 回 401 並帶 X-Warmth-Relay-Error: login，
- * 這裡把它講清楚（要重新登入），不讓人以為是中轉站的金鑰錯了。
+ * 瀏覽器的 TypeError 無法區分跨網域阻擋、送出前斷線和上游已收件但回程中斷。
+ * 讀取模型清單（GET）才自動重試及改走 relay。讀取成功後在此分頁記住轉送路線。
+ * 生成、向量化、圖片等付費操作只有一次傳送機會。走直連或已確認的 relay，
+ * 收不到回應就保留未確認狀態，不在另一條路線重送。官方模型另有身分及收據核對。
  */
 (function () {
   'use strict';
   var KEY = 'warmth.relay.need';
-  var need = {};
-  try { need = JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch (e) { need = {}; }
+  var need = Object.create(null);
+  try {
+    var routes = JSON.parse(sessionStorage.getItem(KEY) || '{}');
+    if (routes && typeof routes === 'object') Object.keys(routes).forEach(function (host) {
+      if (routes[host] === 1) need[host] = 1;
+    });
+  } catch (e) { /* 無法讀取時先用直連 */ }
   var save = function () { try { sessionStorage.setItem(KEY, JSON.stringify(need)); } catch (e) { /* 略過 */ } };
 
   function conf() {
@@ -39,27 +27,83 @@
   // 登入憑證：先跟外殼的 YowenID 要（快過期時 Supabase 會自己換新的）；拿不到才讀存著的那份，而且過期的不用。
   // 以前直接讀存著的那份：登入憑證一小時就過期，App 還沒換新的時候 Supabase 會回「Invalid JWT」，
   // 畫面就變成「relay 還沒部署／連不上」，看起來像中轉站的金鑰壞了，其實金鑰沒問題。
+  function session() {
+    try {
+      var raw = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null');
+      var auth = raw?.currentSession || raw;
+      return { uid: auth?.user?.id || '', token: auth?.access_token || '' };
+    } catch (e) { return { uid: '', token: '' }; }
+  }
+  // 一個頁面只屬於一個帳號與身分。收到切換通知時，連已回傳標頭、仍在讀取的串流也要停止。
+  var leaving = null;
+  if (typeof document !== 'undefined' && document.addEventListener && typeof AbortController !== 'undefined') {
+    var lifetime = new AbortController();
+    leaving = lifetime.signal;
+    document.addEventListener('yw:owner-leaving', function () { lifetime.abort(); }, { once: true });
+  }
+  function owned(init) {
+    if (!leaving || init?.signal === leaving) return init;
+    if (!init?.signal) return Object.assign({}, init, { signal: leaving });
+    // 舊版引擎保留原有的取消功能及送出前後身分檢查，避免在每個請求留下常駐監聽。
+    if (typeof AbortSignal === 'undefined' || typeof AbortSignal.any !== 'function') return init;
+    return Object.assign({}, init, { signal: AbortSignal.any([init.signal, leaving]) });
+  }
+  function current(owner, live = session()) {
+    if (leaving?.aborted || window.YWIdn?.isCurrent?.() === false) return false;
+    return owner.uid || live.uid ? owner.uid === live.uid : owner.token === live.token;
+  }
+  function changed() {
+    var e = new Error('登入帳號已變更，這次操作已停止。');
+    e.ywRelay = 'account';
+    return e;
+  }
+  // 換證或等待網路期間，原本的請求不得借用另一個帳號。晚到的回應也不交給新帳號。
+  function dispatch(url, init, owner, token) {
+    var live = session();
+    if (!current(owner, live) || (token && live.token && live.token !== token)) return Promise.reject(changed());
+    if (init?.signal?.aborted) return Promise.reject(new DOMException('Aborted','AbortError'));
+    return fetch(url,init).then(function (response) {
+      var active = current(owner);
+      // 已知的拒絕保留 HTTP 狀態給上層判斷。停止後不交付成功內容。
+      if (active && (!response.ok || !init?.signal?.aborted)) return response;
+      response.body?.cancel().catch(function () {});
+      if (!active) throw changed();
+      throw new DOMException('Aborted','AbortError');
+    }, function (e) {
+      if (!current(owner)) throw changed();
+      throw e;
+    });
+  }
   function stored() {
     try {
-      var j = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null');
-      var t = (j && (j.access_token || (j.currentSession && j.currentSession.access_token))) || '';
+      var t = session().token;
       if (!t) return '';
       var exp = 0;
       try { exp = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp || 0; } catch (e) { exp = 0; }
       return exp && exp * 1000 < Date.now() + 30000 ? '' : t;
     } catch (e) { return ''; }
   }
-  function token() {
+  function token(sig) {
+    if (sig?.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
     var Y = null;
     try { Y = (window.top !== window && window.top.YowenID) || window.YowenID; } catch (e) { Y = window.YowenID; }
     if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve(stored());
-    return Promise.race([
-      Promise.resolve().then(function () { return Y.accessToken(); }).then(function (t) { return t || stored(); }, stored),
-      new Promise(function (r) { setTimeout(function () { r(stored()); }, 4000); })
-    ]);
+    var timer, abort;
+    var bounded = new Promise(function (resolve, reject) {
+      timer = setTimeout(function () { resolve(stored()); }, 4000);
+      abort = function () { reject(new DOMException('Aborted', 'AbortError')); };
+      sig?.addEventListener('abort', abort, { once: true });
+    });
+    var refresh = Promise.resolve().then(function () { return sig?.aborted ? '' : Y.accessToken(); })
+      .then(function (t) { return t || stored(); }, stored);
+    return Promise.race([refresh, bounded]).finally(function () {
+      clearTimeout(timer);
+      sig?.removeEventListener('abort', abort);
+    });
   }
   // 畫面在背景時（iPad 切走、鎖螢幕）先等回到前面再重試；最多等 10 分鐘，使用者按停止就不等
   function visible(sig) {
+    if (sig?.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
     if (typeof document === 'undefined' || !document.hidden) return Promise.resolve();   // 沒有畫面的地方（測試、Worker）：不用等
     return new Promise(function (res, rej) {
       var done = function (ok) { document.removeEventListener('visibilitychange', on); clearTimeout(t); if (sig) sig.removeEventListener('abort', ab); ok ? res() : rej(new DOMException('Aborted', 'AbortError')); };
@@ -77,15 +121,34 @@
       if (sig) { if (sig.aborted) { ab(); return; } sig.addEventListener('abort', ab, { once: true }); }
     });
   }
-  // 告訴等回應的那一方（index.app.js 的 ywWait）：現在手上沒有送出去的請求（等畫面回來、隔一下再試），先別算逾時；重新送出時再開始算
-  function tell(sig, type) { try { if (sig && typeof Event === 'function') sig.dispatchEvent(new Event(type)); } catch (e) { /* 沒有 Event 的環境：照舊 */ } }
   function hostOf(u) { try { return new URL(u, location.href).host; } catch (e) { return ''; } }
 
-  var SKIP = { authorization: 1, 'content-type': 1, accept: 1, 'content-length': 1 };
-  function viaRelay(url, init) {
+  // 每次傳送只產生一次。若瀏覽器在連線重置後重送相同 HTTP 請求，
+  // 伺服器看到的仍是同一個識別碼。這裡不使用帳號、對話編號或提示內容。
+  function dispatchId() {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    if (!window.crypto?.getRandomValues) throw new Error('無法建立傳送識別碼，請先檢查瀏覽器是否支援安全亂數。');
+    var bytes = window.crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    return Array.from(bytes, function (v,i) {
+      return ([4,6,8,10].includes(i) ? '-' : '') + v.toString(16).padStart(2,'0');
+    }).join('');
+  }
+  function unconfirmed() {
+    var e = new Error('無法確認服務商是否已收到這次請求，已停止自動重送。請先查看服務商用量。');
+    e.ywRelay = 'unconfirmed';
+    return e;
+  }
+  // 與 relay 的 SAFE 保持一致。SDK 診斷欄位、Cookie 等不送進轉送封裝。
+  var EXTRA = new Set(['anthropic-version','anthropic-beta','x-api-key','x-goog-api-key',
+    'openai-organization','openai-beta','accept-language']);
+  function viaRelay(url, init, owner) {
+    owner = owner || session();
+    if (!current(owner)) return Promise.reject(changed());
     var f = conf();
     if (!f) return null;
-    init = init || {};
+    init = owned(init) || {};
     var m = String(init.method || 'GET').toUpperCase();
     var src = new Headers(init.headers || {});
     var h = new Headers();
@@ -95,34 +158,42 @@
     var ct = src.get('content-type'); if (ct) h.set('Content-Type', ct);
     h.set('Accept', src.get('accept') || 'application/json');
     var extra = {}, any = false;
-    src.forEach(function (v, k) { if (!SKIP[String(k).toLowerCase()]) { extra[k] = v; any = true; } });
+    src.forEach(function (v, k) { if (EXTRA.has(k)) { extra[k] = v; any = true; } });
+    // 沿用現有封裝，舊版 relay 會忽略不在允許清單的欄位。
+    if (m === 'POST') { extra['x-warmth-dispatch'] = dispatchId(); any = true; }
     if (any) h.set('X-Relay-H', JSON.stringify(extra));
     if (f.key) h.set('apikey', f.key);
     var send = function (tok) {
       if (f.key || tok) h.set('Authorization', 'Bearer ' + (tok || f.key));
-      return fetch(f.url, {
+      return dispatch(f.url, {
         method: m === 'GET' ? 'GET' : 'POST',
         headers: h,
         body: m === 'GET' ? undefined : init.body,
+        redirect: 'error',
         signal: init.signal
-      });
+      }, owner, tok);
     };
     var sendRetry = function (tok) {
       return send(tok).catch(function (e) {
-        if (init.signal && init.signal.aborted) throw e;
-        tell(init.signal, 'yw-hold');
-        return pause(1200, init.signal).then(function () { return visible(init.signal); }).then(function () { tell(init.signal, 'yw-go'); return send(tok); });
+        if (e?.ywRelay === 'account' || e?.name === 'AbortError' || init.signal && init.signal.aborted) throw e;
+        return pause(1200, init.signal).then(function () { return visible(init.signal); }).then(function () { return send(tok); });
       });
     };
-    return token().then(function (tok) {
-      return sendRetry(tok).then(function (r) {
+    return token(init.signal).then(function (tok) {
+      if (init.signal && init.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      return (m === 'GET' ? sendRetry(tok) : send(tok)).then(function (r) {
         // Supabase 擋下的是登入憑證（沒有 x-warmth-relay，代表沒進到 relay）：改用網站的公開金鑰再試一次
-        if (tok && f.key && (r.status === 401 || r.status === 403) && !r.headers.get('x-warmth-relay')) return send('');
+        if (m === 'GET' && tok && f.key && (r.status === 401 || r.status === 403) && !r.headers.get('x-warmth-relay')) {
+          r.body?.cancel().catch(function () {});
+          return send('');
+        }
         return r;
       });
     }).catch(function (e) {
       // relay 本身也連不上（多半是還沒部署：Supabase 回的 404 沒有跨網域標頭，Safari 一樣只說「Load failed」）
-      if (init.signal && init.signal.aborted) throw e;
+      if (!current(owner)) throw changed();
+      if (e?.ywRelay === 'account' || (init.signal && init.signal.aborted) || e?.name === 'AbortError') throw e;
+      if (m !== 'GET') throw unconfirmed();
       var e2 = new Error('這個中轉站只允許它自己的網站直接呼叫（CORS），要靠餘溫的「relay」小函式轉一手，但現在連不上 relay。檢查網路後再試一次；一直這樣的話，確認 supabase/functions/relay 有部署。');
       e2.ywRelay = 'unreachable';
       throw e2;
@@ -150,7 +221,9 @@
         throw e;
       }
       // relay 自己擋下的（不是中轉站回的）：沒登入要講清楚
-      if (r.headers.get('x-warmth-relay-error') === 'login') {
+      var issue = r.headers.get('x-warmth-relay-error');
+      if (m === 'POST' && ['upstream','dispatch_unknown','duplicate'].includes(issue)) throw unconfirmed();
+      if (issue === 'login') {
         var e5 = new Error('這個中轉站要經過餘溫的 relay 轉一手，relay 只給登入的帳號用。請先登入（或重新登入）餘溫帳號再試一次；中轉站的金鑰不用改。');
         e5.ywRelay = 'auth';
         throw e5;
@@ -159,41 +232,50 @@
     });
   }
 
-  var TTL = 15 * 60 * 1000;
-  // 記的是「什麼時候確定要走轉送」。舊版存的 1 當作已經過期：之前被記住的網域會自己恢復。
-  function needs(host) { var t = +need[host] || 0; return t > 1 && Date.now() - t < TTL; }
-  function own(url) {
-    var f = conf();
-    try { return !!f && new URL(url, location.href).host === new URL(f.url).host; } catch (e) { return false; }
-  }
   window.ywFx = function ywFx(url, init) {
-    var host = hostOf(url), self = own(url);
-    if (host && !self && needs(host)) {
-      var pre = viaRelay(url, init);
+    // 官方服務和自訂服務有時共用網域。官方憑證和聊天資料不經過自訂 relay。
+    if (window.YWOfficial && window.YWOfficial.is && window.YWOfficial.is(String(url))) return fetch(url, init);
+    var host = hostOf(url), owner = session();
+    if (init?.signal?.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
+    if (host && need[host]) {
+      var pre = viaRelay(url, init, owner);
       if (pre) return pre;
     }
+    init = owned(init);
     var sig = init && init.signal;
-    return fetch(url, init).catch(function (e) {
+    if (String(init && init.method || url && url.method || 'GET').toUpperCase() !== 'GET') {
+      var options = Object.assign({}, init, { redirect: 'error' });
+      // 同源可直接帶去重標頭。第三方的 CORS 不一定允許額外標頭，保留呼叫方明確提供的值。
+      var endpoint = new URL(url?.url || url, location.href);
+      if (endpoint.origin === location.origin) {
+        options.headers = new Headers(options.headers || url?.headers);
+        if (!options.headers.has('Idempotency-Key')) options.headers.set('Idempotency-Key', dispatchId());
+      }
+      return dispatch(url, options, owner).catch(function (e) {
+        if (e?.ywRelay === 'account' || (sig && sig.aborted) || e?.name === 'AbortError') throw e;
+        throw unconfirmed();
+      });
+    }
+    return dispatch(url, init, owner).catch(function (e) {
       if (sig && sig.aborted) throw e;
       if (!(e instanceof TypeError)) throw e;          // 有狀態碼的錯誤是真的 API 錯誤，不要蓋掉
       // 可能只是斷一下（切到背景、網路晃）：等畫面回來、隔一秒，直接再打一次；成功就不用改走 relay
-      tell(sig, 'yw-hold');
-      return pause(800, sig).then(function () { return visible(sig); }).then(function () { tell(sig, 'yw-go'); return fetch(url, init); }).catch(function (e2) {
+      return pause(800, sig).then(function () { return visible(sig); }).then(function () { return dispatch(url, init, owner); }).catch(function (e2) {
         if (sig && sig.aborted) throw e2;
-        if (!(e2 instanceof TypeError) || self) throw e2;   // 自己的後端：照實回報連不上，不改走 relay
+        if (!(e2 instanceof TypeError)) throw e2;
         return null;
       });
     }).then(function (r) {
       if (r) return r;
-      var p = viaRelay(url, init);
+      var p = viaRelay(url, init, owner);
       if (!p) {
         var e3 = new Error('這個中轉站不讓瀏覽器直接呼叫（CORS），要經過餘溫的 relay 轉一手，但這一頁讀不到登入設定。重新整理、確認已登入後再試一次。');
         e3.ywRelay = 'noconf';
         throw e3;
       }
       return p.then(function (r) {
-        // relay 自己擋下的（網址不允許、次數用完）不代表這個網域要走轉送：不記
-        if (host && !r.headers.get('x-warmth-relay-error')) { need[host] = Date.now(); save(); }
+        // 有的供應商不提供 /models，仍可在確認轉送到上游後使用已填的模型。
+        if (host && !r.headers.get('x-warmth-relay-error')) { need[host] = 1; save(); }
         return r;
       });
     });
