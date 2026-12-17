@@ -146,3 +146,101 @@ console.log('跨書遞迴隔離、對話範圍、異常章節、語義門檻與�
   assert.deepEqual(ids(run([{...exact,chapter:2}],'Ann',{chapter:1})),[])
   console.log('✓ 世界書完整匹配、舊版相容、別名、全形、排除詞與章節限制')
 }
+
+// 夢境的世界線（2026-12-17）：綁到 A 線的詞條只在 A 線；主線聊天、群聊、B 線都不帶；沒綁的詞條夢裡也不帶
+{
+  const lineA=entry('lineA','',{constant:true,dream:'dreamA',content:'只屬於 A 線的設定'})
+  const lineB=entry('lineB','',{constant:true,dream:'dreamB',content:'只屬於 B 線的設定'})
+  const campus=entry('campus','',{constant:true,dreamKind:'campus',content:'每一條校園夢'})
+  const plain=entry('plain','',{constant:true,content:'主線的設定'})
+  const all=[lineA,lineB,campus,plain]
+  const dreamRun=(dream,entries=all,opts={},state={},ctx={})=>select({books:[{enabled:true,entries,...opts}]},{character:'speaker',dream,messages:[{source:'使用者',text:'星港'}],debug:true,...ctx},state)
+  const reasonOf=(r,id)=>r.rows.find(x=>x.id===id).reason
+  // A 線（校園）：A 的、校園的；沒有 B 的、沒有主線的
+  let r=dreamRun({id:'dreamA',kind:'campus'})
+  assert.deepEqual(ids(r).sort(),['campus','lineA'])
+  assert.equal(reasonOf(r,'lineB'),'綁的是別條世界線')
+  assert.equal(reasonOf(r,'plain'),'沒有綁這條世界線')
+  // B 線（奇幻）：只有 B 的；A 線的條目不在 B 線的組裝結果裡
+  r=dreamRun({id:'dreamB',kind:'fantasy'})
+  assert.deepEqual(ids(r),['lineB'])
+  assert.ok(!r.active.some(x=>/A 線/.test(x.text)))
+  assert.equal(reasonOf(r,'lineA'),'綁的是別條世界線')
+  assert.equal(reasonOf(r,'campus'),'綁的是別條世界線')
+  // A 線的分支（另一個 id、同一種世界）：只帶「每一條校園夢」，不帶綁 A 的
+  assert.deepEqual(ids(dreamRun({id:'branchOfA',kind:'campus'})),['campus'])
+  // 主線聊天、群聊（沒有 dream）：綁了世界線的都不帶，沒綁的照舊
+  const chat=select({books:[{enabled:true,entries:all}]},{character:'speaker',messages:[{source:'使用者',text:'星港'}],debug:true})
+  assert.deepEqual(ids(chat),['plain'])
+  assert.equal(reasonOf(chat,'lineA'),'只用在夢境的世界線')
+  assert.equal(reasonOf(chat,'campus'),'只用在夢境的世界線')
+  const group=select({books:[{enabled:true,conversation:'room',entries:all}]},{character:'',conversation:'room',messages:[{source:'使用者',text:'星港'}]})
+  assert.deepEqual(ids(group),['plain'])
+  // 遞迴：A 線的詞條引出綁 B 線的詞條，也不會跑進 A 線
+  const linkA=entry('linkA','星港',{dream:'dreamA',recursive:true,content:'燈塔'})
+  const hopB=entry('hopB','燈塔',{dream:'dreamB',content:'B 線的燈塔'})
+  const hopA=entry('hopA','燈塔',{dream:'dreamA',content:'A 線的燈塔'})
+  assert.deepEqual(ids(dreamRun({id:'dreamA',kind:'campus'},[linkA,hopB,hopA])),['linkA','hopA'])
+  // 別條線留下的持續輪數不能繞過綁定
+  assert.deepEqual(ids(dreamRun({id:'dreamB',kind:'fantasy'},[{...linkA,constant:false,sticky:3}],{},{linkA:{left:2}})),[])
+  // 角色限定照舊：書限定了別的角色、夢裡也不帶；限定了對話的書在夢裡不帶
+  assert.deepEqual(ids(dreamRun({id:'dreamA',kind:'campus'},all,{character:'other'})),[])
+  assert.deepEqual(ids(dreamRun({id:'dreamA',kind:'campus'},all,{conversation:'room'})),[])
+  // 夢的 id 綁定優先：同時有 dream 和 dreamKind 時只看 id
+  assert.deepEqual(ids(dreamRun({id:'other',kind:'campus'},[{...lineA,dreamKind:'campus'}])),[])
+  // 字數照樣算預算：超出預算的不帶
+  assert.deepEqual(ids(dreamRun({id:'dreamA',kind:'campus'},[lineA],{},{},{})).length,1)
+  assert.deepEqual(ids(select({budget:1,books:[{enabled:true,entries:[lineA]}]},{character:'speaker',dream:{id:'dreamA',kind:''},messages:[]})),[])
+  // 不是字串的綁定欄位（舊資料、亂填）不算綁定
+  assert.deepEqual(ids(select({books:[{enabled:true,entries:[{...plain,dream:7,dreamKind:null}]}]},{character:'speaker',messages:[]})),['plain'])
+  console.log('✓ 夢境的世界線：綁到 A 線的條目不會出現在 B 線、主線聊天、群聊；種類綁定、分支、遞迴、持續輪數、角色與預算')
+}
+
+// 夢境問世界書的後端路由（index.app.js 的 POST /api/world-studio/dream）：抽出真的程式，用假的資料庫跑
+{
+  const {readFileSync}=await import('node:fs')
+  const src=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8')
+  const head='i.post("/api/world-studio/dream", '
+  const at=src.indexOf(head)
+  assert.ok(at>0,'找不到 /api/world-studio/dream 路由')
+  const end=src.indexOf('\n  }),',at)
+  const body=src.slice(at+head.length,end+4).replace('import("./os/world-engine.js")','import('+JSON.stringify(new URL('../../os/world-engine.js',import.meta.url).href)+')')
+  const studio={revision:7,budget:2048,books:[
+    {id:'b1',enabled:true,entries:[
+      entry('lineA','',{constant:true,dream:'dreamA',content:'只屬於 A 線'}),
+      entry('lineB','',{constant:true,dream:'dreamB',content:'只屬於 B 線'}),
+      entry('campus','校園',{dreamKind:'campus',content:'校園夢的設定'}),
+      entry('plain','',{constant:true,content:'主線的設定'}),
+      entry('offA','',{constant:true,dream:'dreamA',enabled:false}),
+      entry('gone','',{constant:true,dream:'dreamA',deleted:true})]},
+    {id:'b2',enabled:true,character:'other',entries:[entry('otherA','',{constant:true,dream:'dreamA'})]},
+    {id:'b3',enabled:true,conversation:'room',entries:[entry('roomA','',{constant:true,dream:'dreamA'})]},
+    {id:'b4',enabled:false,entries:[entry('draftA','',{constant:true,dream:'dreamA'})]}]}
+  const writes=[]
+  const A={db:{getSetting:(k,d)=>k==='world.studio'?JSON.parse(JSON.stringify(studio)):d,setSetting:(k)=>writes.push(k)}}
+  const handler=new Function('A','return ('+body+')')(A)
+  const call=async q=>{let out;await handler({req:{json:async()=>q},json:(o,s)=>(out={o,s:s||200})});return out}
+  const msgs=[{r:'u',t:'我們在校園'},{r:'a',t:'嗯'}]
+  let r=await call({characterId:'speaker',dreamId:'dreamA',kind:'campus',messages:msgs,state:{}})
+  assert.equal(r.s,200)
+  assert.deepEqual(r.o.entries.map(x=>x.id).sort(),['campus','lineA'])
+  assert.equal(r.o.bound,2)
+  assert.ok(r.o.entries.every(x=>x.title&&x.content))
+  r=await call({characterId:'speaker',dreamId:'dreamB',kind:'fantasy',messages:msgs,state:{}})
+  assert.deepEqual(r.o.entries.map(x=>x.id),['lineB'])
+  assert.ok(!JSON.stringify(r.o).includes('只屬於 A 線'))
+  r=await call({characterId:'speaker',dreamId:'dreamA',kind:'campus',peek:true})
+  assert.equal(r.o.bound,2)
+  assert.deepEqual(r.o.entries,[])
+  assert.deepEqual(r.o.titles.sort(),['campus','lineA'])
+  r=await call({characterId:'other',dreamId:'dreamA',kind:'',messages:msgs})
+  assert.deepEqual(r.o.entries.map(x=>x.id).sort(),['lineA','otherA'])
+  assert.equal((await call({characterId:'speaker'})).s,400)
+  assert.equal((await call({dreamId:'dreamA'})).s,400)
+  assert.equal((await call({characterId:'speaker',dreamId:'x'.repeat(81)})).s,400)
+  r=await call({characterId:'speaker',dreamId:'none',kind:'',messages:msgs})
+  assert.equal(r.o.bound,0)
+  assert.deepEqual(r.o.entries,[])
+  assert.deepEqual(writes,[])
+  console.log('✓ 夢境問世界書的路由：只回這條線／這種世界的、角色與對話限定照舊、peek 只數、不寫任何設定')
+}
