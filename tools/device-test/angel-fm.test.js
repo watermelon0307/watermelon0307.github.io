@@ -1,0 +1,319 @@
+/* ANGEL FM 電台（F1：yw-angel-room.js 檔尾的「電台」一段＋index.app.js 的 /api/an/rooms/:id/fm…＋os/angel/an-fm.js）：用 Node 內建的 SQLite 跑真的資料庫。
+   - 遷移：具名步驟 an:mig:fm 只建 an_shows；rollbackStep('fm') 只刪 an_shows，房間和別的表一筆不少；整個回滾也清得掉
+   - 節目：每一段都有 gen 和 basis；歌只能是候選清單裡的（編號不對、提到清單外的《歌名》那段不收）；沒有模型／假模型一段都不寫
+   - 軟刪除後可以復原；上限（每天、兩集間隔、歌單、同時一個）照實說；暫停、關掉模型、安靜時段、主持人睡覺或被靜音都不呼叫模型
+   - 原始碼：路由、計費參數、畫面登記「電台」子頁、退出即停、朗讀帶 prev、沒有他／她 */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+module.exports = async function (t) {
+  let Sqlite = null;
+  try { Sqlite = require('node:sqlite'); } catch (e) { Sqlite = null; }
+  if (!Sqlite || !Sqlite.DatabaseSync) { t.section('ANGEL FM（這版 Node 沒有 node:sqlite，略過）'); t.ok(true, '略過'); return; }
+  const angelSrc = fs.readFileSync(path.join(t.root, 'yw-angel.js'), 'utf8');
+  const roomSrc = fs.readFileSync(path.join(t.root, 'yw-angel-room.js'), 'utf8');
+  const A = require(path.join(t.root, 'yw-angel.js'));
+  const R = require(path.join(t.root, 'yw-angel-room.js'));
+
+  function isolated(withRoom = true) {
+    const ctx = vm.createContext({ console, setTimeout, clearTimeout, AbortController, Promise });
+    vm.runInContext(angelSrc, ctx, { filename: 'yw-angel.js' });
+    if (withRoom) vm.runInContext(roomSrc, ctx, { filename: 'yw-angel-room.js' });
+    return { A: ctx.YWAngel, R: ctx.YWAngelRoom };
+  }
+  function wrap(raw) {
+    return {
+      raw,
+      all: (s, ...a) => raw.prepare(s).all(...a),
+      get: (s, ...a) => raw.prepare(s).get(...a),
+      run: (s, ...a) => { raw.prepare(s).run(...a); },
+      tx: (f) => f(),
+      getSetting(k, d) { const r = raw.prepare('SELECT value FROM settings WHERE key = ?').get(k); return r ? JSON.parse(r.value) : d; },
+      setSetting(k, v) { raw.prepare('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, JSON.stringify(v)); }
+    };
+  }
+  function mkRaw() {
+    const raw = new Sqlite.DatabaseSync(':memory:');
+    raw.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);');
+    return raw;
+  }
+  const tables = (db) => db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'an_%' ORDER BY name").map((r) => r.name);
+  const cnt = (db, sql, ...a) => Number(db.get(sql, ...a).n);
+
+  t.section('遷移：具名步驟 an:mig:fm 只建 an_shows；只回滾這一步時房間和其他表都不動');
+  {
+    const { A: X, R: Y } = isolated();
+    const db = wrap(mkRaw());
+    X.migrate(db);
+    t.ok(tables(db).includes('an_shows') && db.getSetting('an:mig:fm', null), 'an_shows 建好、記下 an:mig:fm');
+    t.ok(X.TABLES.includes('an_shows'), 'an_shows 列在 YWAngel.TABLES（沒載入電台時回滾、匯出也找得到）');
+    t.eq(X.migrations(db).map((m) => m.name), ['base', 'clubs', 'rooms', 'fm'], '步驟順序：base、clubs、rooms、fm');
+    t.eq(Y.FM_STEP.tables, ['an_shows'], '這一步只有一張表');
+    db.run("INSERT INTO an_rooms(id, kind, host, title, created_at) VALUES('rm1','radio','me','留著',1)");
+    db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('p1','me','post','我的貼文','user','{}','public',1)");
+    db.run("INSERT INTO an_shows(id, room, host, title, created_at) VALUES('sh1','rm1','c_a','第一集',1)");
+    db.setSetting('an:cfg', { freq: 'high' });
+    const ex = X.exportAll(db);
+    t.ok(Array.isArray(ex.an_shows) && ex.an_shows.length === 1 && ex.migrations.includes('fm'), '回滾前先匯出：exportAll 帶 an_shows 和步驟紀錄');
+    const r = X.rollbackStep(db, 'fm');
+    t.eq(r.dropped, ['an_shows'], 'rollbackStep(fm) 只 DROP an_shows');
+    t.ok(!tables(db).includes('an_shows') && tables(db).includes('an_rooms') && tables(db).includes('an_room_msgs'), '房間的兩張表還在');
+    t.eq([cnt(db, 'SELECT COUNT(*) n FROM an_rooms'), cnt(db, 'SELECT COUNT(*) n FROM an_posts')], [1, 1], '房間、貼文一筆不少');
+    t.eq(db.getSetting('an:mig:fm', null), null, 'an:mig:fm 刪了');
+    t.ok(db.getSetting('an:mig:rooms', null) && db.getSetting('an:cfg', {}).freq === 'high', '其他步驟紀錄和設定都還在');
+    X.migrate(wrap(db.raw));
+    t.ok(tables(db).includes('an_shows'), '程式還在的話，下次用到會重新建立（空的）');
+    X.rollback(db);
+    t.eq(tables(db), [], '整個回滾：an_* 都刪了（含 an_shows）');
+    const { A: Z } = isolated(false), db2 = wrap(mkRaw());
+    isolated().A.migrate(db2); Z.rollback(db2);
+    t.ok(!tables(db2).includes('an_shows'), '沒載入電台的程式回滾，也會刪掉 an_shows（TABLES 裡有）');
+  }
+
+  // ---------- 電台 ----------
+  let T = new Date(2026, 11, 17, 21, 0, 0).getTime(), day = 17;
+  function mkFm(o = {}) {
+    T = new Date(2026, 11, day++, 21, 0, 0).getTime();
+    let n = 0;
+    const db = wrap(mkRaw()), calls = [], asked = [];
+    A.migrate(db);
+    const acc = (id, name, mine, ai, kind) => db.run('INSERT INTO an_accounts(id, kind, name, handle, ai, mine, created_at, updated_at) VALUES(?,?,?,?,?,?,1,1)', id, kind || 'char', name, id.replace(/\W/g, ''), ai, mine);
+    acc('me', '小雨', 0, 0, 'me'); acc('c_a', '江嶼', 1, 1); acc('npc:lin', '林叔', 0, 1, 'npc');
+    db.run("UPDATE an_accounts SET bio = '攝影師｜安靜', tag = '你的角色' WHERE id = 'c_a'");
+    const L = {
+      reply: o.reply || (() => '{}'),
+      llm: o.llm === undefined ? { name: 'test', model: 'm1', stream: async (a) => { calls.push(a); if (L.during) await L.during(a); return typeof L.reply === 'function' ? L.reply(a) : L.reply; } } : o.llm,
+      songs: [{ title: '晴天', artist: '周杰倫', from: 'listen' }, { title: '夜曲', artist: '', from: 'phone' }]
+    };
+    const D = {
+      db, now: () => T, id: (p) => p + (++n).toString(36).padStart(4, '0'), crisis: (s) => (/不想活/.test(s) ? 'self' : ''),
+      llmFor: (id) => { asked.push(id); return L.llm ? { llm: L.llm, route: { mode: 'own', provider: 'P', model: 'm1', bound: false } } : { llm: null, route: null, why: L.why || 'no-model' }; },
+      songsFor: (id) => (id === 'c_a' ? L.songs : []),
+      schedule: async (id) => (id === 'c_a' ? '在暗房沖洗底片（工作室）' : null),
+      awake: (a) => !(a && a.sleep === 'always'),
+      bad: (s) => /不雅/.test(s), userText: (s) => String(s).replace(/https?:\/\/\S+/g, '（連結）'), me: () => ({ name: '小雨', call: '小雨' })
+    };
+    const st = R.create(D, { kind: 'radio', title: '深夜暗房電台', host: 'c_a', topic: '底片和老歌' });
+    return { D, db, calls, asked, L, id: st.id };
+  }
+  const show = (title, ...segs) => JSON.stringify({ title, segs: segs.map(([text, song]) => ({ text, song: song || 0 })) });
+  const shows = (db, id) => db.all('SELECT * FROM an_shows WHERE room = ?', id);
+  const later = () => { T += R.FM.gap + 1000; };
+
+  t.section('沒有模型（沒設定、示範用的假模型、新手教學角色）：一段都不寫，照實說原因，不算次數');
+  {
+    const { D, db, calls, id } = mkFm({ llm: null });
+    const s0 = R.fmStatus(D, id);
+    t.ok(s0.ready === false && s0.why === 'no-model' && s0.notice.title === '還沒有可用的模型' && s0.notice.acts.includes('ai'), '狀態：ready false、no-model、按鈕去 AI 設定');
+    const r = await R.fmAir(D, id, {});
+    t.ok(r.why === 'no-model' && r.made === 0 && shows(db, id).length === 0 && calls.length === 0, '按「播一集」：0 集、0 次呼叫（沒有範本稿）');
+    t.eq([r.calls, r.day.used], [0, 0], '沒有呼叫就不算次數');
+    const mk = mkFm({ llm: { name: 'mock', model: 'mock', stream: async () => show('範本', ['範本稿']) } });
+    t.ok((await R.fmAir(mk.D, mk.id, {})).why === 'no-model' && shows(mk.db, mk.id).length === 0, 'mock 模型：一樣算沒有模型');
+    const sb = mkFm({ llm: null }); sb.L.why = 'sandbox';
+    t.eq((await R.fmAir(sb.D, sb.id, {})).why, 'sandbox', '新手教學角色：照實說只用示範內容');
+  }
+
+  t.section('播一集：每一段都有 gen 和 basis；歌只能是候選清單裡的；計費用 ANGEL 的常數、主持人自己的模型');
+  {
+    const { D, db, calls, asked, L, id } = mkFm();
+    t.ok(R.fmPick(D, id, { song: { ncm: 186016, title: '晴天', artist: '周杰倫' } }).ok, '（準備）歌單加一首網易雲的歌');
+    R.fmPick(D, id, { song: { ncm: 33894312, title: '情非得已', artist: '庾澄慶' } });
+    const st = R.fmStatus(D, id);
+    t.eq([st.cands.total, st.cands.by.pick, st.cands.by.listen, st.cands.by.phone], [3, 2, 0, 1], '候選歌：歌單 2 首；一起聽過的《晴天》同名只留歌單那首；TA 手機 1 首');
+    L.reply = show('暗房裡的老歌',
+      ['晚安，這裡是深夜暗房電台，我剛從暗房出來。'],
+      ['先放一首你加進來的《情非得已》。', 1],
+      ['這一首放不出來的', 9],
+      ['接著是《不存在的歌》，很好聽。', 0],
+      ['再來是 TA 手機裡今天在聽的《夜曲》。', 3],
+      ['同一首再放一次', 1],
+      ['今晚就到這裡，晚安。']);
+    const r = await R.fmAir(D, id, { ask: '想聽暗房的事 https://x.y/z' });
+    t.eq(r.made, 1, '寫成一集');
+    const row = shows(db, id)[0], segs = JSON.parse(row.segs);
+    t.eq(segs.length, 4, '收 4 段：編號 9 不在清單、提到清單外的《不存在的歌》、重複的 1 號都不收');
+    t.ok(segs.every((g) => g.gen === 'ai' && g.basis && Array.isArray(g.basis.facts) && g.basis.facts.length > 0 && g.who === 'c_a'), '每一段 gen=ai、basis.facts 不是空的、who 是主持人');
+    t.ok(segs.every((g) => typeof g.text === 'string' && 'song' in g), '段落格式 { who, text, song, gen, basis }');
+    const sg = segs.filter((g) => g.song);
+    t.eq(sg.map((g) => [g.song.title, g.song.ncm, g.song.from]), [['情非得已', 33894312, 'pick'], ['夜曲', null, 'phone']], '歌只來自候選清單：歌單的帶網易雲 id、TA 手機的只有歌名（放之前才找）');
+    t.ok(sg[0].basis.facts[0] === '這首歌：你加進這個電台的歌' && sg[1].basis.facts[0] === '這首歌：TA 手機裡今天的歌單（AI 挑的）', '放歌那段的根據寫出歌從哪裡來');
+    t.ok(segs[0].basis.facts.includes('電台：深夜暗房電台') && segs[0].basis.facts.includes('作息：在暗房沖洗底片（工作室）') && segs[0].basis.facts.includes('你的聽眾留言'), '主持段落的根據：電台、作息、你的留言');
+    t.ok(row.gen === 'ai' && JSON.parse(row.basis).facts.length > 0 && JSON.parse(row.basis).songs.length === 2 && row.title === '暗房裡的老歌', '整集也是 gen=ai、有 basis（用了哪些歌）');
+    t.ok(r.show.segs.every((g) => g.genLabel === 'AI 生成' && /^根據：/.test(g.basis)) && r.show.segs[1].song.fromLabel === '你加進這個電台的歌', '回傳給畫面的每一段標「AI 生成」＋「根據：…」，歌附來源');
+    const a = calls[0];
+    t.ok(a.purpose === 'task' && a.ywK === A.BILL_K && a.ywK === 'angel' && a.tag === 'angel_fm' && !a.mock, '計費：purpose task、ywK = YWAngel.BILL_K（angel）、tag angel_fm、不帶 mock');
+    t.eq(asked.slice(-1), ['c_a'], '用主持人自己的模型（llmFor 帶主持人 id）');
+    t.ok(a.system.includes('1. 《情非得已》— 庾澄慶（你加進這個電台的歌）') && a.system.includes('2. 《晴天》— 周杰倫') && a.system.includes('3. 《夜曲》（TA 手機裡今天的歌單（AI 挑的））') && a.system.includes('清單外的歌不要提'), '提示詞：列出候選歌和來源，清單外的歌不要提');
+    t.ok(a.system.includes('適合所有年齡') && a.system.includes('不談戀愛、親密、性') && a.system.includes('不要自稱真人') && a.system.includes('不要編創作背景'), '提示詞：全年齡、不談戀愛、不自稱真人、不編歌的背景');
+    t.ok(a.system.includes('（連結）') && !a.system.includes('https://x.y'), '你的留言先過 userText（網址不進提示詞）');
+    t.eq([r.calls, r.day.used, r.day.cap], [1, 1, R.FM.dayCap], '這一台 1 次、今天 1/' + R.FM.dayCap);
+    t.ok(r.route && r.route.mode === 'own' && JSON.parse(row.route).model === 'm1', '記下用的是哪個模型（route）');
+    const st2 = R.fmStatus(D, id);
+    t.ok(st2.shows.length === 1 && st2.count === 1 && st2.shows[0].id === row.id, '節目單有這一集');
+    t.ok(R.fmPlayed(D, row.id).ok && db.get('SELECT played_at FROM an_shows WHERE id = ?', row.id).played_at === T, '開始聽時記下 played_at');
+  }
+
+  t.section('軟刪除後可以復原（資料留在資料庫，匯出帶得走）');
+  {
+    const { D, db, L, id } = mkFm();
+    L.reply = show('第一集', ['開場白，晚上好。'], ['結尾，晚安。']);
+    const r = await R.fmAir(D, id, {});
+    const sid = r.show.id;
+    t.ok(R.fmDelete(D, sid, true).deleted === true, '刪除');
+    t.ok(db.get('SELECT deleted_at FROM an_shows WHERE id = ?', sid).deleted_at === T, '軟刪除：資料還在、記下 deleted_at');
+    let st = R.fmStatus(D, id);
+    t.ok(st.shows.length === 0 && st.trash === 1 && st.count === 0, '節目單沒有它、「最近刪除」1 集');
+    t.eq(R.fmStatus(D, id, { deleted: '1' }).shows.map((x) => [x.id, x.deleted]), [[sid, true]], '最近刪除列得出來');
+    t.ok(A.exportAll(db).an_shows.some((x) => x.id === sid), '刪掉的也在匯出裡');
+    t.eq(R.fmPlayed(D, sid).status, 409, '刪掉的不能再記播放');
+    t.ok(R.fmDelete(D, sid, false).deleted === false, '復原');
+    st = R.fmStatus(D, id);
+    t.ok(st.shows.length === 1 && st.shows[0].id === sid && st.trash === 0 && JSON.parse(db.get('SELECT segs FROM an_shows WHERE id = ?', sid).segs).length === 2, '復原後回到節目單，內容一段不少');
+    t.eq(R.fmDelete(D, 'sh_nope', true), null, '找不到的那一集：null（路由回 404）');
+    const npc = R.create(D, { kind: 'radio', title: '林叔的電台', host: 'npc:lin' }, { by: 'sys' });
+    db.run("INSERT INTO an_shows(id, room, host, title, created_at) VALUES('sh_npc', ?, 'npc:lin', '別人的', 1)", npc.id);
+    t.eq(R.fmDelete(D, 'sh_npc', true).status, 403, '不是你或你的角色主持的電台：不能刪');
+  }
+
+  t.section('上限：每天幾次、兩集間隔、同時一個、每天 0＝關掉、隔天歸零');
+  {
+    const { D, db, calls, L, id } = mkFm();
+    L.reply = show('一集', ['開場白，晚上好。'], ['結尾，晚安。']);
+    t.eq(R.setFmCfg(D, { dayCap: 2 }).dayCap, 2, '每天上限設成 2');
+    t.eq(R.setFmCfg(D, { dayCap: 21 }).status, 400, '超過 ' + R.FM.dayMax + '：400');
+    t.eq(R.setFmCfg(D, { dayCap: 1.5 }).status, 400, '不是整數：400');
+    t.eq((await R.fmAir(D, id, {})).made, 1, '第 1 次');
+    const g = await R.fmAir(D, id, {});
+    t.ok(g.why === 'gap' && g.wait > 0 && g.wait <= R.FM.gap && g.next === T + g.wait && calls.length === 1, '兩集之間至少隔 ' + (R.FM.gap / 1000) + ' 秒：回 gap＋wait，不呼叫模型');
+    later();
+    t.eq((await R.fmAir(D, id, {})).made, 1, '第 2 次');
+    later();
+    const c = await R.fmAir(D, id, {});
+    t.ok(c.why === 'day-cap' && c.notice.title === '今天電台的生成用完了' && c.notice.acts.includes('fm') && calls.length === 2, '今天用完：停止、照實說、按鈕調整每天上限');
+    R.setFmCfg(D, { dayCap: 0 });
+    t.eq((await R.fmAir(D, id, {})).why, 'fm-off', '每天 0＝不做新節目');
+    R.setFmCfg(D, { dayCap: 2 });
+    T += 864e5;
+    t.eq((await R.fmAir(D, id, {})).made, 1, '隔天歸零');
+    later();
+    let release;
+    L.during = () => new Promise((ok) => { release = ok; });
+    const p1 = R.fmAir(D, id, {});
+    await new Promise((ok) => setTimeout(ok, 5));
+    const p2 = await R.fmAir(D, id, {});
+    t.eq(p2.why, 'busy', '同一台同時只寫一集（busy）');
+    release(); L.during = null;
+    t.eq((await p1).made, 1, '前一集照樣寫完');
+    t.eq(db.getSetting('an:fm.st', {}).calls, 2, '次數記在 an:fm.st（今天 2 次）');
+  }
+
+  t.section('暫停、關掉模型、安靜時段、主持人睡覺或被靜音、停播、你當主持人：都不呼叫模型，照實說');
+  {
+    const cases = [
+      ['paused', (D) => A.setCfg(D.db, { freq: 'off' })],
+      ['paused-all', (D) => { A.setCfg(D.db, { freq: 'off' }); D.db.setSetting('yw:pauseAll', { at: 1 }); }],
+      ['ai-off', (D) => A.setCfg(D.db, { ai: false })],
+      ['quiet', (D) => A.setCfg(D.db, { quiet: { on: true, from: '20:00', to: '23:00' } })],
+      ['host-asleep', (D) => D.db.run("UPDATE an_accounts SET habit = ? WHERE id = 'c_a'", JSON.stringify({ sleep: 'always' }))],
+      ['host-muted', (D) => D.db.run("INSERT INTO an_blocks(target, kind, created_at) VALUES('c_a','mute',1)")],
+      ['closed', (D, id) => R.close(D, id)]
+    ];
+    for (const [why, set] of cases) {
+      const { D, calls, id } = mkFm();
+      try { set(D, id); } catch (e) { t.ok(false, why + ' 準備失敗：' + e.message); continue; }
+      const r = await R.fmAir(D, id, {});
+      t.ok(r.why === why && r.made === 0 && calls.length === 0, why + '：不呼叫模型', r.why);
+      if (why !== 'closed') t.ok(r.notice && r.notice.kind === why && r.notice.text.length > 4, why + '：有照實說的說明');
+    }
+    const { D, calls } = mkFm();
+    const mine = R.create(D, { kind: 'radio', title: '我的電台' });
+    const r = await R.fmAir(D, mine.id, {});
+    t.ok(r.why === 'no-host' && calls.length === 0 && /你的角色主持/.test(r.notice.title), '你自己當主持人：沒有人可以寫，照實說');
+    const live = R.create(D, { kind: 'live', title: '直播' });
+    t.eq(R.fmStatus(D, live.id).error, '這不是電台', '別種房間：這不是電台');
+  }
+
+  t.section('模型出錯、格式不對、全被擋、你離開了：一段都不存，照實說');
+  {
+    const { D, db, L, id } = mkFm();
+    L.reply = () => { throw Object.assign(new Error('quota'), { status: 402, ywWhy: 'quota' }); };
+    const r = await R.fmAir(D, id, {});
+    t.ok(r.why === 'held' && r.notice && r.notice.title === '電台的節目沒有做成' && shows(db, id).length === 0, '模型出錯：held、照實說、0 集');
+    later();
+    L.reply = '這不是 JSON';
+    const f = await R.fmAir(D, id, { force: true });
+    t.ok(f.why === 'held' && f.fail.kind === 'format' && shows(db, id).length === 0, '格式不對：照實說、0 集');
+    later();
+    L.reply = show('全被擋', ['不雅的話'], ['也是不雅'], ['《亂編的歌》真好聽']);
+    const b = await R.fmAir(D, id, { force: true });
+    t.ok(b.why === 'rejected' && b.notice.acts.includes('retry') && shows(db, id).length === 0, '全部被擋（不適合、清單外的歌）：rejected、0 集');
+    later();
+    const ctl = new AbortController();
+    L.reply = async () => { ctl.abort(); return show('寫到一半', ['開場', 0], ['結尾', 0]); };
+    const c = await R.fmAir(D, id, { signal: ctl.signal });
+    t.ok(c.why === 'cancelled' && shows(db, id).length === 0 && !JSON.parse(db.get('SELECT cfg FROM an_rooms WHERE id = ?', id).cfg).fm.fail, '你離開了（請求取消）：不存、不記成失敗');
+    later();
+    L.reply = show('暫停後', ['開場白，晚上好。'], ['結尾，晚安。']);
+    L.during = async () => { A.setCfg(db, { freq: 'off' }); };
+    const p = await R.fmAir(D, id, { force: true });
+    t.ok(p.made === 0 && p.why === 'paused' && shows(db, id).length === 0, '寫的期間你按了暫停：一段都不存');
+    L.during = null;
+    const cr = mkFm();
+    const x = await R.fmAir(cr.D, cr.id, { ask: '我不想活了' });
+    t.ok(x.why === 'crisis' && x.crisis === 'self' && cr.calls.length === 0, '很難受的留言：不交給模型（路由附專線）');
+  }
+
+  t.section('歌單：只收網易雲的歌（有 id）、上限照實說、可以拿掉；只有你或你的角色主持的電台能改');
+  {
+    const { D, id } = mkFm();
+    t.eq(R.fmPick(D, id, { song: { title: '沒有 id 的歌' } }).status, 400, '沒有網易雲 id：不收');
+    t.eq(R.fmPick(D, id, { song: { ncm: 5, title: '' } }).status, 400, '沒有歌名：不收');
+    for (let i = 1; i <= R.FM.picks; i++) R.fmPick(D, id, { song: { ncm: i, title: '歌 ' + i } });
+    const full = R.fmPick(D, id, { song: { ncm: 999, title: '第 31 首' } });
+    t.ok(full.status === 409 && /最多 30 首/.test(full.error), '滿 30 首：409，照實說先拿掉一首');
+    t.eq(R.fmPick(D, id, { song: { ncm: 3 }, on: false }).picks.length, R.FM.picks - 1, '拿掉一首');
+    t.eq(R.fmPick(D, id, { song: { ncm: 2, title: '歌 2' } }).picks.filter((p) => p.ncm === 2).length, 1, '同一首不會加兩次');
+    R.join(D, id, 'me');
+    t.ok(R.fmStatus(D, id).picks.length === R.FM.picks - 1, '加入、離開房間時歌單不會被洗掉（cfgOf 保留 fm）');
+    const npc = R.create(D, { kind: 'radio', title: '林叔的電台', host: 'npc:lin' }, { by: 'sys' });
+    t.eq(R.fmPick(D, npc.id, { song: { ncm: 1, title: 'x' } }).status, 403, '別人的電台：403');
+  }
+
+  t.section('路由、模型的路、用量標籤、畫面（an-fm.js）：退出即停、朗讀帶 prev、沒有假歌、沒有他／她');
+  {
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const b = app.indexOf('function ywAnRoomApp('), end = app.indexOf('/* ===================== ANGEL.NET 2 結束');
+    const blk = app.slice(b, end);
+    for (const r of ['t.get("/api/an/fm/cfg"', 't.post("/api/an/fm/cfg"', 't.get("/api/an/rooms/:id/fm"', 't.post("/api/an/rooms/:id/fm"', 't.post("/api/an/rooms/:id/fm/picks"', 't.delete("/api/an/fm/shows/:sid"', 't.post("/api/an/fm/shows/:sid/restore"', 't.post("/api/an/fm/shows/:sid/played"']) t.ok(blk.includes(r), '路由 ' + r);
+    t.ok(/const fm = \(D\) => \(live\(D\), D\.songsFor = \(id\) => ywAnFmSongs\(A, id\), D\)/.test(blk), '電台用和直播同一條模型的路（ywAnLiveLlm），候選歌由 ywAnFmSongs 給');
+    t.ok(blk.includes('signal: c.req.raw.signal') && /R\.fmAir\(fm\(D\), id, \{ ask: /.test(blk), '你離開時請求取消會傳下去');
+    const fs0 = app.slice(app.indexOf('function ywAnFmSongs('), b);
+    t.ok(fs0.length > 200 && /d\.src === "ai"/.test(fs0) && /listenHist/.test(fs0) && !/\.llm\b|Rt\(|INSERT|UPDATE/.test(fs0), 'ywAnFmSongs 只讀：一起聽聽過的、TA 手機裡模型真的寫成的歌單；不叫模型、不建聊天室、不寫資料');
+    t.ok(/SyA\.angel_fm = "ANGEL FM 電台"/.test(app), '用量頁有「ANGEL FM 電台」的名稱');
+    const fm = roomSrc.slice(roomSrc.indexOf('// 電台（F1）：ANGEL FM'));
+    t.ok(fm.length > 2000 && !/Math\.random|templates|say\(D, /.test(fm), '電台這一段沒有範本句、沒有亂數、不寫進聊天訊息');
+    t.ok(!/[他她]/.test((fm.match(/'[^'\n]*'/g) || []).join('')), '電台的文字沒有他／她');
+    const ui = fs.readFileSync(path.join(t.root, 'os/angel/an-fm.js'), 'utf8'), html = fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8');
+    t.ok(/AN\.addSub\('live', 'fm', SUB\)/.test(ui), '登記「直播」分頁的「電台」子頁');
+    const at = (s) => html.indexOf(s);
+    t.ok(at('angel/an-fm.js?v=20261217fm') > at('angel/an-room.js') && at('angel/an-fm.js') < at('angel/an-main.js') && at('ncm-client.js') < at('angel/an-fm.js'), 'Angel.html：ncm-client.js、an-room.js 之後、an-main.js 之前載入 an-fm.js');
+    const halt = ui.slice(ui.indexOf('function halt('), ui.indexOf('function stopAll('));
+    t.ok(/clearTimeout\(c\.timer\)/.test(halt) && /c\.ctl\.abort\(\)/.test(halt) && /\.pause\(\)/.test(halt) && /speechSynthesis/.test(halt), '停：清計時、取消請求、停聲音和系統朗讀');
+    const stop = ui.slice(ui.indexOf('function stopAll('), ui.indexOf('function check('));
+    t.ok(/airCtl\.abort\(\)/.test(stop) && /removeAttribute\('src'\)/.test(stop) && /revokeObjectURL/.test(stop), '離開：寫到一半的節目也取消、放掉音檔');
+    for (const ev of ['visibilitychange', 'wos:shown', 'wos:hidden', 'wos:covered', 'wos:uncovered']) t.ok(ui.includes("'" + ev + "'"), '跟著 ' + ev + ' 停或接著播');
+    t.ok(/window\.addEventListener\('pagehide', function \(\) \{ stopAll\('leave'\); \}\)/.test(ui) && /AN\.room\.stopAll = function \(why\) \{ liveStop\(why\); stopAll\(why\); \}/.test(ui), 'pagehide、換分頁（包住 AN.room.stopAll）都停');
+    t.ok(!/setInterval/.test(ui), '沒有 setInterval');
+    const chk = ui.slice(ui.indexOf('function check('), ui.indexOf('function liveOn('));
+    t.ok(/if \(!liveOn\(\)\) AN\.sheetEl\.classList\.toggle\('an-lv-full'/.test(chk) && /if \(liveOn\(\)\) AN\.room\.stopAll\('leave'\)/.test(ui), '全高抽屜的樣式：直播間開著時電台不碰（兩邊互改會一直觸發），開電台先離開直播間');
+    t.ok(/'\/api\/tts'/.test(ui) && /prev: prev/.test(ui) && /characterId: hid/.test(ui), '朗讀走 /api/tts、帶主持人和上一段 prev');
+    t.ok(/YWNcmClient/.test(ui) && /C\.songUrl\(id\)/.test(ui) && /不換別首/.test(ui) && !/\.mp3['"]/.test(ui), '歌用網易雲用戶端；放不了只給歌名＋「在網易雲打開」，不換別首、沒有替代音檔');
+    for (const k of ['angel', 'fm', 'pause', 'ai', 'retry', 'quota', 'ledger', 'topup', 'login']) t.ok(new RegExp('\\b' + k + ": \\['").test(ui), 'notice 的按鈕代號 ' + k + ' 有對應的動作');
+    t.ok(!/[他她]/.test((ui.match(/'[^'\n]*'/g) || []).join('').replace(/其他/g, '')), '畫面上的字沒有他／她');
+    const room = fs.readFileSync(path.join(t.root, 'os/angel/an-room.js'), 'utf8');
+    t.ok(/r\.room\.kind === 'radio' && AN\.fm && AN\.fm\.open\) \{ cur = null; AN\.fm\.open\(id, true\); return; \}/.test(room), '深連結 ?r= 指到電台：交給電台打開');
+  }
+};

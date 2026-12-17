@@ -455,10 +455,10 @@ async function verifyNav({p,api,f,shot}) {
   };
   await close();
   await f.click('[data-tab=feed]');
-  // 直播（RL2，an-room.js）已經登記「直播」子頁：先暫時拿掉，看沒有子頁時的樣子，最後再登記回去
+  // 直播（RL2，an-room.js）、電台（F1，an-fm.js）已經登記「直播」「電台」子頁：先暫時拿掉，看沒有子頁時的樣子，最後再登記回去
   let n=await navState();
   assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','直播','事件','帳號'],'直播子頁登記了：「直播」分頁出現');
-  await f.evaluate(()=>AN.addSub('live','live',null));
+  await f.evaluate(()=>{ AN.addSub('live','live',null); AN.addSub('live','fm',null); });
   n=await navState();
   assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','事件','帳號'],'沒有子頁時「直播」分頁不出現');
   fit(n,'手機五個分頁');
@@ -498,13 +498,18 @@ async function verifyNav({p,api,f,shot}) {
   n=await navState();
   assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','事件','帳號'],'子頁拿掉後「直播」分頁不見');
   await f.click('[data-tab=feed]');
-  // 登記回真的「直播」子頁（只有一個子頁：沒有子頁按鈕，直接是直播列表）
+  // 登記回真的「直播」子頁（只有一個子頁：沒有子頁按鈕，直接是直播列表），再登記回真的「電台」子頁（兩個：有子頁按鈕）
   await f.evaluate(()=>AN.addSub('live','live',AN.room.sub));
   n=await navState();
   assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','直播','事件','帳號']);
   await f.click('#annav [data-tab=live]');
   await f.waitForSelector('#anmain .an-lv-head');
   assert.equal(await f.evaluate(()=>document.querySelectorAll('#anmain .an-subs').length),0,'只有一個子頁時沒有子頁按鈕');
+  await f.evaluate(()=>AN.addSub('live','fm',AN.fm.sub));
+  await f.waitForSelector('#anmain .an-subs [data-sub=fm]');
+  const real=await f.evaluate(()=>[...document.querySelectorAll('#anmain .an-subs button')].map(b=>({t:b.textContent,h:b.offsetHeight})));
+  assert.deepEqual(real.map(x=>x.t),['直播','電台'],'真的子頁：直播、電台');
+  assert.ok(real.every(x=>x.h>=44));
   await f.click('[data-tab=feed]');
   console.log('✓ 六個分頁時手機可以左右滑，選中的捲進來；「直播」只放登記了的子頁；拿掉後分頁消失');
 
