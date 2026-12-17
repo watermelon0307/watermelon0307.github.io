@@ -49,7 +49,7 @@ try {
   const toolboxEntry=page.frameLocator('iframe[src*="Settings.dc"]').locator('[data-wos=chattools]');
   await toolboxEntry.click();
   await btn('角色對話').waitFor();
-  assert.equal(await box.locator('.tx-grid button').count(),12);
+  assert.equal(await box.locator('.tx-grid button').count(),13);
   assert.equal(await box.locator('.tx-grid button').first().getAttribute('aria-label'),'對話浮窗');
   await box.locator(':scope > select').selectOption(a.id);
   await shot('tools-home');
@@ -169,7 +169,7 @@ try {
   await btn('前往傳送前預覽').click();
   await main.locator('.xp-pv img').waitFor();
   assert.deepEqual(errors,[]);
-  console.log('✓ 12 tools, HUD from settings and chat, branch binding, two-role isolation, wake schedules, opt-in pulse, stickers, voice rules, cameras, weather fixtures, capability errors, focus, image preview');
+  console.log('✓ 13 tools, HUD from settings and chat, branch binding, two-role isolation, wake schedules, opt-in pulse, stickers, voice rules, cameras, weather fixtures, capability errors, focus, image preview');
 } catch(e) {
   console.error((await box.innerText().catch(()=>''))?.slice(-350),errors.slice(0,3));
   await shot('tools-error');

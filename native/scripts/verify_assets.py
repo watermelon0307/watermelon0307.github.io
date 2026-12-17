@@ -3,7 +3,10 @@ import argparse
 import gzip
 import hashlib
 import json
-from pathlib import Path
+import re
+from html.parser import HTMLParser
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
 WEB = Path(__file__).resolve().parent.parent / 'www'
@@ -22,9 +25,90 @@ def digest(stream):
     return sha.hexdigest()
 
 
-def web_files(web):
+# Synchronous account and lock initialization precede deferred authentication
+# and the credential vault. They must all run before the cloud controller.
+SYNC_SCRIPTS = (
+    ('yw-idn.js', False), ('yw-lock.js', False),
+    ('yowen-supabase.js', True), ('yowen-id.js', True),
+    ('os/mcp-vault.js', True), ('yw-cloud-save.js', True),
+)
+STORE_HEADER = b'window.__YW_STORE_BUILD__ = true;\n'
+
+
+class Entry(HTMLParser):
+    """Resolve startup files from index.html without opening any URLs."""
+    def __init__(self):
+        super().__init__()
+        self.versions = []
+        self.scripts = []
+        self.assets = set()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'meta' and attrs.get('name') == 'yw-build':
+            self.versions.append(attrs.get('content'))
+        if tag == 'script':
+            url = attrs.get('src')
+        elif tag == 'link':
+            url = attrs.get('href')
+        else:
+            return
+        if not url:
+            return
+        src = urlsplit(url)
+        if src.scheme or src.netloc:
+            return
+        path = unquote(src.path).lstrip('/')
+        if not path or '..' in path.split('/') or '\\' in path or '\x00' in path:
+            raise ValueError('入口檔案路徑不正確')
+        name = PurePosixPath(path).as_posix()
+        self.assets.add(name)
+        if tag == 'script':
+            kind = (attrs.get('type') or '').strip().lower()
+            if 'nomodule' in attrs or kind not in ('', 'text/javascript', 'application/javascript', 'module'):
+                return
+            delayed = 'defer' in attrs or kind == 'module'
+            self.scripts.append((name, delayed, 'async' in attrs))
+
+
+def entry_assets(web):
+    entry = Entry()
+    entry.feed((web / 'index.html').read_text(encoding='utf-8'))
+    entry.close()
+    sw = (web / 'sw.js').read_text(encoding='utf-8')
+    builds = re.findall(r'^\s*const VERSION\s*=\s*"([^"]+)"\s*;', sw, re.M)
+    if len(builds) != 1 or builds != entry.versions:
+        raise ValueError('入口網頁與離線版本不一致')
+    critical = dict(SYNC_SCRIPTS)
+    scripts = [item for item in entry.scripts if item[0] in critical]
+    expected = [(name, delayed, False) for name, delayed in SYNC_SCRIPTS]
+    if scripts != expected or entry.scripts[0][0] != 'yw-idn.js':
+        raise ValueError('身分、權限或雲端存檔腳本缺漏、重複或載入順序不同')
+    if 'index.app.js' not in [s[0] for s in entry.scripts]:
+        raise ValueError('入口沒有載入主程式')
+    return entry.assets | {'index.html', 'sw.js', 'yw-sqlite.wasm'}
+
+
+def check_sources(files, startup, source):
+    for name in sorted(startup):
+        original = source / name
+        if not original.is_file() or not original.stat().st_size:
+            raise ValueError('網站來源缺少或為空 ' + name)
+        with original.open('rb') as expected, files[name].open('rb') as actual:
+            # Only the store variant prepends this flag. Verify every other byte.
+            if name == 'yw-native-runtime.js' and actual.read(len(STORE_HEADER)) != STORE_HEADER:
+                actual.seek(0)
+            if digest(expected) != digest(actual):
+                raise ValueError('手機副本與網站來源不同 ' + name)
+
+
+def web_files(web, source=None):
     files = {p.relative_to(web).as_posix(): p for p in web.rglob('*') if p.is_file()}
-    needed = set(REQUIRED)
+    for name in ('index.html', 'sw.js'):
+        if name not in files:
+            raise ValueError('網站副本缺少必要檔案 ' + name)
+    startup = entry_assets(web)
+    needed = REQUIRED | startup
     for profile in (web / 'assets/live2d').glob('*/profile.json'):
         moc = json.loads(profile.read_text(encoding='utf-8')).get('moc') or {}
         if moc.get('gz'):
@@ -32,12 +116,14 @@ def web_files(web):
     missing = sorted(needed - files.keys())
     if missing:
         raise ValueError('網站副本缺少必要檔案 ' + ', '.join(missing[:10]))
+    if source is not None:
+        check_sources(files, startup, source)
     return files
 
 
-def verify(path, web=WEB):
+def verify(path, web=WEB, source=None):
     prefix = PREFIX[path.suffix.lower()]
-    files = web_files(web)
+    files = web_files(web, source)
     seen = set()
     errors = []
     compressed = 0
@@ -56,16 +142,16 @@ def verify(path, web=WEB):
             if name not in files:
                 # Capacitor can add its own bridge and plugin files.
                 continue
-            source = files[name]
-            if source.stat().st_size != entry.file_size:
+            copied = files[name]
+            if copied.stat().st_size != entry.file_size:
                 errors.append('大小不符 ' + name)
                 continue
-            with source.open('rb') as expected, package.open(entry) as actual:
+            with copied.open('rb') as expected, package.open(entry) as actual:
                 if digest(expected) != digest(actual):
                     errors.append('SHA-256 不符 ' + name)
                     continue
             if name.endswith('.gz'):
-                with gzip.open(source, 'rb') as data:
+                with gzip.open(copied, 'rb') as data:
                     # Read through EOF to verify the gzip trailer and checksum.
                     if not data.read(1):
                         errors.append('空壓縮檔 ' + name)
@@ -83,5 +169,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('packages', nargs='+', type=Path)
     for bundle in parser.parse_args().packages:
-        count, gz = verify(bundle)
+        count, gz = verify(bundle, source=WEB.parent.parent)
         print(f'{bundle.name} 已比對 {count} 個網站檔案，包含 {gz} 個 gzip 檔案')

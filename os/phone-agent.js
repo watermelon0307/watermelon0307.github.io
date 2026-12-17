@@ -78,7 +78,7 @@
   let S = load();
   const listeners = new Set();
   function persist() {
-    try { localStorage.setItem(LS, JSON.stringify(S)); } catch { /* 空間不夠就只影響這次 */ }
+    try { localStorage.setItem(LS, JSON.stringify(S.lock?.auto ? { ...S, lock: null } : S)); } catch { /* 空間不夠就只影響這次 */ }
     for (const fn of listeners) { try { fn(); } catch { /* 略過 */ } }
     try { window.dispatchEvent(new CustomEvent("yw-phone-change")); } catch { /* 略過 */ }
   }
@@ -102,6 +102,81 @@
       return initialAccount && initialAccount === account() && Array.isArray(list) ? list : [];
     } catch { return []; }
   }
+  // This opt-in belongs only to the current account on this device. It never
+  // enables automatic execution of other actions, or the Android screen lock.
+  const breakKey = "warmth.local.ai-lock.v1." + encodeURIComponent(initialAccount) + ".";
+  const grantFor = id => breakKey + "role." + encodeURIComponent(id);
+  const ownerHere = () => !!initialAccount && initialAccount !== "local:guest" &&
+    account() === initialAccount && window.WarmthExtras?.current() === true;
+  function breakGrant(id) {
+    if (!id || !ownerHere()) return null;
+    try {
+      const g = JSON.parse(localStorage.getItem(grantFor(id)));
+      if (g?.token && Number.isInteger(g.minutes) && g.minutes >= 1 && g.minutes <= 30) return g;
+    } catch { /* no access */ }
+    return null;
+  }
+  const nonce = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
+  function breakInfo(id) {
+    const g = breakGrant(id);
+    const used = S.lockCount.day === dayKey() ? S.lockCount.n : 0;
+    return { enabled: !!g, minutes: Math.min(g?.minutes || 5, S.lockMax), max: Math.min(30, S.lockMax),
+      remaining: Math.max(0, S.lockPerDay - used), perDay: S.lockPerDay, legacy: !!S.chars[id]?.lock };
+  }
+  async function setBreak(id, minutes, signal) {
+    if (!ownerHere() || !id) throw Error("請登入後重新開啟餘溫。");
+    if (minutes !== 0) {
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > Math.min(30,S.lockMax)) throw Error("請檢查休息時間。");
+      const roles = await window.WarmthExtras.local("/api/characters?view=duo");
+      if (signal?.aborted) return;
+      if (!ownerHere() || !roles.some(c => c.id === id && c.kind !== "npc" && !c.data?.sandbox && !c.data?.blocked))
+        throw Error("無法授權這個角色。");
+      localStorage.setItem(grantFor(id), JSON.stringify({ token: nonce(), minutes }));
+      if (S.chars[id]?.lock) S.chars[id].lock = false;
+    } else localStorage.removeItem(grantFor(id));
+    if (S.lock?.auto && S.lock.by === id) unlock("cancel", "已變更休息授權");
+    log("perm", id, minutes ? "允許在餘溫內發起休息，最多 " + minutes + " 分鐘" : "已撤銷自動休息授權", true);
+  }
+  let lockEpoch = 0;
+  const mayRest = () => !S.lock && !document.hidden && !inCall() && !dev()?.privacy?.paused &&
+    !window.WarmthNotify?.isOpen?.() && !window.WarmthSwitcher?.isOpen?.() &&
+    !html.classList.contains("wos-legacy") && !document.querySelector("dialog[open]") &&
+    (S.lockCount.day !== dayKey() || S.lockCount.n < S.lockPerDay);
+  // Capture consent before generation. Only the final, successful, private chat
+  // generation can consume it. OS notifications and imported messages cannot.
+  function prepareBreak(chat, by) {
+    const g = breakGrant(by);
+    if (!g || !window.WarmthExtras.sameRole(chat, by) || !mayRest()) return null;
+    const max = Math.min(S.lockMax, g.minutes), epoch = lockEpoch;
+    let used = false;
+    return {
+      prompt: "\n【餘溫休息】你可以在對方想休息或已約好休息時，主動在回覆末尾附上 [[手機 休息=" + Math.min(5,max) +
+        "]]，分鐘填 1 到 " + max + " 的整數。只暫停餘溫，對方隨時可以退出或申請提早結束。不設條件、不施壓、不索取資料。對方拒絕、需要幫助或有緊急情況時禁止發起。",
+      finish(text) {
+        if (used || epoch !== lockEpoch) return;
+        used = true;
+        const marks = parseMarks(text);
+        const match = marks.length === 1 && marks[0].raw.match(/^\[\[\s*手機\s+休息\s*=\s*([1-9]\d{0,2})\s*\]\]$/);
+        if (!match || !String(text).trimEnd().endsWith(marks[0].raw) || !mayRest() || breakGrant(by)?.token !== g.token) return;
+        const minutes = Math.min(max, Number(match[1]));
+        const result = lockStart({ by, minutes, kind: "ta", auto: g.token, chat: chat.id });
+        if (result.ok) log("lock", by, "餘溫休息 " + minutes + " 分鐘", true);
+      }
+    };
+  }
+  const validBreak = L => L?.auto && L.auto === breakGrant(L.by)?.token &&
+    Number.isFinite(L.at) && Number.isFinite(L.until) && L.until > Date.now() &&
+    L.kind === "ta" && !L.real && L.at <= Date.now() && L.until <= L.at + 30 * 60000;
+  // Keep only the timer in this tab on reload. Never sync an active break,
+  // a pending request or an answer with the general phone preferences.
+  function restoreBreak() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(breakKey + "active"));
+      if (!S.lock && validBreak(saved)) S.lock = saved;
+      else sessionStorage.removeItem(breakKey + "active");
+    } catch { /* session storage disabled */ }
+  }
+
   const perm = (id) => Object.assign({ operate: false, lock: false }, S.chars[id] || {}, { device: grants().includes(id) });
   /* 她真的這台裝置（WARMTH Remote）：工具登記表、權限閘門、一步一步的執行迴圈都在 yw-phone-tools.js；這裡只負責標記、小卡與每位角色的授權 */
   const tools = () => window.YWPhoneTools || null;
@@ -326,11 +401,13 @@
           return { ok: true, text: "已跳出提醒" };
         }
         case "lockPhone": {
+          if (!perm(by).lock || breakGrant(by)) return { ok: false, text: "鎖手機授權已變更" };
           const r = lockStart({ by, minutes: p.minutes, cond: p.cond, note: p.note, kind: "ta" });
           return r.ok ? { ok: true, text: "手機鎖到 " + hm(S.lock.until) } : r;
         }
         case "unlockPhone": {
           if (!S.lock) return { ok: true, text: "手機本來就沒鎖" };
+          if (S.lock.auto || S.lock.by !== by || S.lock.kind !== "ta") return { ok: false, text: "不能解開這次鎖定" };
           unlock("ta", nm + " 解開了");
           return { ok: true, text: "已解鎖" };
         }
@@ -561,7 +638,9 @@
     const by = m.sender;
     // 這位角色說話了、沒有帶真裝置的動作：進行中的那件事算做完
     try { if (tools() && !opts.sim) tools().spoke(by, calls.some((c) => c.tool)); } catch { /* 略過 */ }
-    if (!calls.length) return false;
+    if (!calls.length || calls[0].key === "休息") return false;
+    // Automatic breaks are handled by the completed generation, never this generic event bus.
+    if (calls[0].action?.cat === "lock" && (breakGrant(by) || S.lock?.auto)) return false;
     if (calls.some((c) => c.paired)) {
       if (calls.length !== 1 || opts.sim) return false;
       loadChars(true).then(() => pairedTool(calls[0], by, m)).catch(() => toast("跨裝置結果未能回報，請查看操作紀錄"));
@@ -628,7 +707,7 @@
         if (S.cats.theme) L.push("換手機主題：[[手機 主題=薔薇夜宴]]（深藍夢境、蒸汽夢境、冬日奇蹟之樹、巧克力情書、薔薇夜宴、紫晶之心）");
         if (S.cats.notify) L.push("跳一則提醒：[[手機 通知=該喝水了]]");
       }
-      if (pm.lock) L.push("把手機鎖起來（分鐘，最多 " + S.lockMax + "）：[[手機 鎖機=15 條件=跟我說晚安 留言=去睡覺，明天見]]——只在對方說好要休息卻還在滑、或真的需要停下來時用；語氣要溫柔，不能威脅、不能羞辱，也不能因為對方沒回訊息或不在線就鎖" +
+      if (pm.lock && !breakGrant(id)) L.push("把手機鎖起來（分鐘，最多 " + S.lockMax + "）：[[手機 鎖機=15 條件=跟我說晚安 留言=去睡覺，明天見]]——只在對方說好要休息卻還在滑、或真的需要停下來時用；語氣要溫柔，不能威脅、不能羞辱，也不能因為對方沒回訊息或不在線就鎖" +
         (realActive() ? "（對方在 App 裡另外打開了「也鎖住真的手機螢幕」：鎖機時他真的手機螢幕也會關掉，他用自己的密碼隨時解得開，不要說成能把他關在手機外面）" : ""));
       if (L.length) t = " 【手機】對方允許你操作他在餘溫裡的手機（WARMTH OS 虛擬手機，不是他真實的手機）。需要時可以在回覆最後加一個手機標記，一則回覆最多一個，系統會照設定先問過他再做：" + L.join("；") + "。只在真的有幫助、符合情境時才用，不要每次都用，也不要解釋標記本身。";
     }
@@ -774,6 +853,7 @@
   function lockStart(o) {
     const now = Date.now();
     if (S.lock && S.lock.until > now) return { ok: false, text: "手機已經鎖著了" };
+    if (S.lock) unlock("time");
     let mins = Math.max(1, Math.round(Number(o.minutes) || 1));
     if (o.kind === "ta") {
       mins = Math.min(mins, S.lockMax);
@@ -781,10 +861,16 @@
       if (S.lockCount.n >= S.lockPerDay) return { ok: false, text: "今天的鎖機次數已經用完" };
       S.lockCount.n++;
     }
+    lockEpoch++;
     const until = o.until || now + mins * 60000;
     S.lock = { until, by: o.by || "", note: String(o.note || "").slice(0, 80), cond: String(o.cond || "").slice(0, 30), kind: o.kind || "ta", at: now,
       // 真的手機螢幕：鎖屏出現之後才關（realLockMaybe）；pending → doing → done／failed
-      real: realOn && REAL_KINDS[o.kind || "ta"] && realPlugin() ? "pending" : "" };
+      real: !o.auto && realOn && REAL_KINDS[o.kind || "ta"] && realPlugin() ? "pending" : "" };
+    if (o.auto) {
+      S.lock.auto = o.auto;
+      S.lock.chat = o.chat;
+      try { sessionStorage.setItem(breakKey + "active", JSON.stringify(S.lock)); } catch { /* no reload */ }
+    }
     persist();
     if (o.kind !== "ta") log(o.kind === "test" ? "test" : "curfew", o.by, o.kind === "test" ? "60 秒測試鎖機" : "門禁鎖機到 " + hm(until), true);
     paintLock();
@@ -793,6 +879,10 @@
   function unlock(how, text) {
     if (!S.lock) return;
     const L = S.lock;
+    if (L.auto) {
+      cancelBreakRequest();
+      try { sessionStorage.removeItem(breakKey + "active"); } catch { /* storage disabled */ }
+    }
     S.lock = null;
     if (L.kind === "curfew" && how === "emergency") { S.curfew.state = "unlocked"; log("violation", L.by, "門禁時段緊急解鎖（" + hm(Date.now()) + "）", false); }
     else log("unlock", L.by, text || (how === "emergency" ? "緊急解鎖" : how === "cond" ? "達成條件，解鎖" : "時間到，自動解鎖"), true);
@@ -824,37 +914,129 @@
     const m = c.match(/(?:跟我說|對我說|說)(.{1,10})$/);
     return m ? m[1].replace(/[。！!～~]+$/, "") : "";
   }
+  const reasons = ["我已經休息好了。", "有事需要處理。", "想回覆一則訊息。"];
+  let pendingBreak = null;
+  function cancelBreakRequest() {
+    if (!pendingBreak) return;
+    clearTimeout(pendingBreak.timer);
+    pendingBreak.controller.abort();
+    pendingBreak = null;
+  }
+  // Local API can claim a single ticket only once, for the role on this screen.
+  function takeBreakRequest(id, ticket) {
+    const p = pendingBreak;
+    if (!p || p.claimed || p.ticket !== ticket || p.lock !== S.lock || p.lock.by !== id ||
+        !validBreak(p.lock) || dev()?.privacy?.paused || p.controller.signal.aborted) return null;
+    p.claimed = true;
+    return { chat: p.lock.chat, reason: p.reason, signal: p.controller.signal };
+  }
+  function paintBreak(el, L, c) {
+    el.classList.add("ywp-break");
+    el.setAttribute("aria-label", "餘溫休息中");
+    el.innerHTML = `
+      <div class="ywp-lbg" aria-hidden="true"></div>
+      <div class="ywp-ltop"><span class="ywp-lic">${IC.lock}</span>餘溫休息中</div>
+      <div class="ywp-break-clock">
+        <b data-l="left" role="timer" aria-label="剩餘時間"></b>
+        <span>${hm(L.until)} 自動解鎖</span>
+        <i class="ywp-lbar" aria-hidden="true"><b data-l="bar"></b></i>
+      </div>
+      <div class="ywp-break-card">
+        <div>${av(c,"ywp-lav")}<strong>${esc(c.name)}</strong><small>AI 角色</small></div>
+        <p role="status" data-l="answer">想提早結束休息，可以向發起的角色申請解鎖，也可以直接退出。</p>
+        <form hidden>
+          <label>申請原因<select>${reasons.map(v => `<option>${esc(v)}</option>`).join("")}</select></label>
+          <p>只傳送所選原因、角色名稱及簡介給這個角色的模型。可能消耗 AI 額度。</p>
+        </form>
+        <button type="button" class="ywp-b p" data-k="ask">申請解鎖</button>
+      </div>
+      <div class="ywp-break-exit">
+        <button type="button" class="ywp-b ghost" data-k="exit">立即退出</button>
+        <button type="button" class="ywp-b" data-k="revoke">退出並撤銷此角色授權</button>
+      </div>`;
+    const ask = el.querySelector('[data-k="ask"]'), form = el.querySelector("form");
+    const select = form.querySelector("select"), answer = el.querySelector('[data-l="answer"]');
+    el.querySelector('[data-k="exit"]').onclick = () => {
+      if (L === S.lock) unlock("exit", "自行結束餘溫休息");
+    };
+    el.querySelector('[data-k="revoke"]').onclick = async () => {
+      if (L !== S.lock) return;
+      try { await setBreak(L.by, 0); toast("已退出並撤銷休息授權"); }
+      catch { if (L === S.lock) unlock("exit", "自行結束餘溫休息"); toast("已退出，請到擴充工具確認授權"); }
+    };
+    ask.onclick = async () => {
+      if (L !== S.lock || !validBreak(L) || pendingBreak) return;
+      if (form.hidden) {
+        form.hidden = false;
+        ask.textContent = "送出申請";
+        select.focus({ preventScroll: true });
+        ask.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      if (dev()?.privacy?.paused) { answer.textContent = "隱私暫停中，未送出申請。"; return; }
+      const p = pendingBreak = { ticket: nonce(), controller: new AbortController(), lock: L, reason: reasons[select.selectedIndex] };
+      ask.disabled = select.disabled = true;
+      ask.textContent = "等待回應中…";
+      answer.textContent = "申請已送出。等待時也能直接退出。";
+      const reset = text => {
+        if (L !== S.lock || p !== pendingBreak) return;
+        cancelBreakRequest();
+        answer.textContent = text;
+        ask.disabled = select.disabled = false;
+        ask.textContent = "重新申請";
+      };
+      p.timer = setTimeout(() => reset("等待逾時。你可以重試或直接退出。"), 25000);
+      try {
+        const E = window.WarmthExtras;
+        const result = await E.local(E.rolePath(L.by) + "/lock-review", { ticket: p.ticket });
+        if (pendingBreak !== p || L !== S.lock || !validBreak(L)) return;
+        if (!p.claimed || typeof result.approved !== "boolean" || !result.reply) throw Error("未收到有效回應。");
+        if (!result.approved) { reset(result.reply); return; }
+        unlock("review", "角色同意提前結束餘溫休息");
+        toast(c.name + "（AI）「" + result.reply + "」已解鎖");
+      } catch (err) {
+        reset((err.message || "暫時無法取得回應。") + " 你可以直接退出。");
+      }
+    };
+  }
+
+  function paintPhoneLock(el, L, c, phrase) {
+    const msg = L.note || (L.kind === "test" ? "60 秒的小測試。時間一到手機就會自己打開，想提早出來，長按下面的鎖就可以。" : L.kind === "curfew" ? "到休息時間了。手機我先收著，你好好睡。" : "先休息一下，好嗎？我在這裡等你。");
+    const day = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][new Date().getDay()];
+    el.innerHTML =
+      `<div class="ywp-lbg" aria-hidden="true"></div>` +
+      `<div class="ywp-ltop"><span class="ywp-lic">${IC.lock}</span><span>${L.kind === "test" ? "測試鎖機" : L.kind === "curfew" ? "夜間門禁" : esc(c.name) + " 鎖住了手機"}</span></div>` +
+      `<div class="ywp-lclock" aria-hidden="true"><b data-l="now">${hm(Date.now())}</b><span>${day}</span></div>` +
+      `<figure class="ywp-letter"><blockquote>${esc(msg)}</blockquote><figcaption>${av(c, "ywp-lav")}<span>${esc(c.name)}</span></figcaption></figure>` +
+      `<div class="ywp-lrule"><p><span data-l="left">—</span><em>後自動解鎖（${hm(L.until)}）</em></p><i class="ywp-lbar" aria-hidden="true"><b data-l="bar"></b></i>` +
+      (L.cond ? `<p class="cond"><em>也可以</em>${esc(L.cond)}</p>` : "") + `</div>` +
+      (phrase ? `<button type="button" class="ywp-b p ywp-lcond" data-k="cond">跟 ${esc(c.name)} 說「${esc(phrase)}」</button>` : "") +
+      `<div class="ywp-lsafe"><button type="button" class="ywp-hold" data-k="hold" aria-label="緊急解鎖：長按 3 秒"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" class="bg"/><circle cx="30" cy="30" r="27" class="fg" pathLength="100"/></svg><span>${IC.lock}</span></button>` +
+      `<div class="ywp-lsafe-t"><b>緊急解鎖</b><small>長按左邊的鎖 3 秒</small></div><button type="button" class="ywp-lnk" data-k="type">輸入文字解鎖</button></div>` +
+      `<form class="ywp-ltype" hidden><label><span>輸入「我要解鎖」</span><input type="text" autocomplete="off" maxlength="8" placeholder="我要解鎖"></label><button type="submit" class="ywp-b" disabled>解鎖</button></form>` +
+      `<p class="ywp-lfoot" data-l="foot">${esc(lockFoot(L))}</p>`;
+    wireLock(el, L, c, phrase);
+  }
   function paintLock() {
     const L = S.lock;
     if (!L) { closeLock(); return; }
     loadChars().then(() => {
-      if (!S.lock) return;
+      if (S.lock !== L) return;
+      if (L.auto && !validBreak(L)) { unlock("cancel", "休息已結束"); return; }
       const c = who(L.by), phrase = condPhrase(L.cond);
       if (!lockEl) { lockEl = layer("ywp-lock"); lockEl.setAttribute("role", "dialog"); lockEl.setAttribute("aria-modal", "true"); lockEl.setAttribute("aria-label", "手機已鎖定"); }
       const el = lockEl;
-      const msg = L.note || (L.kind === "test" ? "60 秒的小測試。時間一到手機就會自己打開，想提早出來，長按下面的鎖就可以。" : L.kind === "curfew" ? "到休息時間了。手機我先收著，你好好睡。" : "先休息一下，好嗎？我在這裡等你。");
-      const day = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][new Date().getDay()];
-      el.innerHTML =
-        `<div class="ywp-lbg" aria-hidden="true"></div>` +
-        `<div class="ywp-ltop"><span class="ywp-lic">${IC.lock}</span><span>${L.kind === "test" ? "測試鎖機" : L.kind === "curfew" ? "夜間門禁" : esc(c.name) + " 鎖住了手機"}</span></div>` +
-        `<div class="ywp-lclock" aria-hidden="true"><b data-l="now">${hm(Date.now())}</b><span>${day}</span></div>` +
-        `<figure class="ywp-letter"><blockquote>${esc(msg)}</blockquote><figcaption>${av(c, "ywp-lav")}<span>${esc(c.name)}</span></figcaption></figure>` +
-        `<div class="ywp-lrule"><p><span data-l="left">—</span><em>後自動解鎖（${hm(L.until)}）</em></p><i class="ywp-lbar" aria-hidden="true"><b data-l="bar"></b></i>` +
-        (L.cond ? `<p class="cond"><em>也可以</em>${esc(L.cond)}</p>` : "") + `</div>` +
-        (phrase ? `<button type="button" class="ywp-b p ywp-lcond" data-k="cond">跟 ${esc(c.name)} 說「${esc(phrase)}」</button>` : "") +
-        `<div class="ywp-lsafe"><button type="button" class="ywp-hold" data-k="hold" aria-label="緊急解鎖：長按 3 秒"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" class="bg"/><circle cx="30" cy="30" r="27" class="fg" pathLength="100"/></svg><span>${IC.lock}</span></button>` +
-        `<div class="ywp-lsafe-t"><b>緊急解鎖</b><small>長按左邊的鎖 3 秒</small></div><button type="button" class="ywp-lnk" data-k="type">輸入文字解鎖</button></div>` +
-        `<form class="ywp-ltype" hidden><label><span>輸入「我要解鎖」</span><input type="text" autocomplete="off" maxlength="8" placeholder="我要解鎖"></label><button type="submit" class="ywp-b" disabled>解鎖</button></form>` +
-        `<p class="ywp-lfoot" data-l="foot">${esc(lockFoot(L))}</p>`;
-      wireLock(el, L, c, phrase);
-      requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add("on"); lockShownAt = Date.now(); }));
-      setTimeout(() => { const f = el.querySelector(".ywp-lcond") || el.querySelector(".ywp-hold"); if (f && !el.classList.contains("away")) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 120);
+      if (L.auto) paintBreak(el, L, c);
+      else paintPhoneLock(el, L, c, phrase);
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (S.lock === L) { el.classList.add("on"); lockShownAt = Date.now(); } }));
+      setTimeout(() => { if (S.lock !== L) return; const f = el.querySelector('[data-k="exit"], .ywp-lcond, .ywp-hold'); if (f && !el.classList.contains("away")) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 120);
       trapOutside(true);
       clearInterval(lockTick);
       const tick = () => {
         if (!S.lock || S.lock !== L) return;
         const left = L.until - Date.now();
-        if (left <= 0) { unlock("time"); toast("時間到了，手機已經打開"); return; }
+        if (left <= 0) { unlock("time"); toast(L.auto ? "休息結束，餘溫已解鎖" : "時間到了，手機已經打開"); return; }
+        if (L.auto && !validBreak(L)) { unlock("cancel", "休息授權已失效"); return; }
         const n = el.querySelector('[data-l="now"]'); if (n) n.textContent = hm(Date.now());
         const lf = el.querySelector('[data-l="left"]');
         if (lf) { const s = Math.ceil(left / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; lf.textContent = h ? h + " 小時 " + m + " 分" : m + ":" + p2(ss); }
@@ -864,12 +1046,13 @@
         el.classList.toggle("away", away);
         trapOutside(!away);
         // 真的手機螢幕：鎖屏真的出現在畫面上之後才關（她不在餘溫、通話中就等）；頁尾照實寫現在的狀態
+        if (L.auto) return;
         realLockMaybe(L, el);
         const ft = el.querySelector('[data-l="foot"]'), fw = lockFoot(L);
         if (ft && ft.textContent !== fw) ft.textContent = fw;
       };
       tick();
-      lockTick = setInterval(tick, 1000);
+      if (S.lock === L) lockTick = setInterval(tick, 1000);
     });
   }
   function wireLock(el, L, c, phrase) {
@@ -1242,7 +1425,7 @@
           `<h4>TA 與裝置</h4><div class="ywp-grp">` +
           `<label class="ywp-row"><span><b>允許 TA 操作這台${tools()?.device.os === "desktop" ? "電腦" : "行動裝置"}</b><small>可在裝置設定逐項關閉。配對另一台裝置需另外授權。</small></span><input type="checkbox" class="ywp-sw" data-p="device"${pm.device ? " checked" : ""}></label>` +
           `<label class="ywp-row"><span><b>允許 TA 操作虛擬手機</b><small>開 App、寫備忘、設鬧鐘、放歌…${S.confirm === "ask" ? "每次都會先問你" : "會直接執行"}</small></span><input type="checkbox" class="ywp-sw" data-p="operate"${pm.operate ? " checked" : ""}></label>` +
-          `<label class="ywp-row"><span><b>允許 TA 鎖手機</b><small>一次最多 ${S.lockMax} 分鐘、一天最多 ${S.lockPerDay} 次，永遠可以緊急解鎖</small></span><input type="checkbox" class="ywp-sw" data-p="lock"${pm.lock ? " checked" : ""}></label></div>` +
+          `<label class="ywp-row"><span><b>允許 TA 鎖手機</b><small>${breakGrant(id) ? "僅在餘溫內自動休息。可在擴充工具調整。" : "一次最多 " + S.lockMax + " 分鐘、一天最多 " + S.lockPerDay + " 次，永遠可以緊急解鎖"}</small></span><input type="checkbox" class="ywp-sw" data-p="lock"${pm.lock || breakGrant(id) ? " checked" : ""}></label></div>` +
           `<p class="ywp-note">虛擬手機有兩項操作涉及真實裝置，都要你自己打開：「打開手機上的 App」（在「設定 › 這台手機」，每次都要你按「打開」），和 Android App 版的「鎖機時也鎖住真的手機螢幕」（在「TA 與裝置設定」${realActive() ? "，現在是開著的" : ""}）。</p>` +
           `<div class="ywp-two"><button type="button" class="ywp-b ghost" data-k="ring">全部鈴聲</button><button type="button" class="ywp-b ghost" data-k="more">配對與裝置設定</button></div></div>`;
       };
@@ -1274,6 +1457,11 @@
   }
   function setPerm(id, k, on) {
     if (!id || (k !== "operate" && k !== "lock" && k !== "device")) return;
+    if (k === "lock" && breakGrant(id)) {
+      if (on) return false;
+      try { localStorage.removeItem(grantFor(id)); } catch { return false; }
+      if (S.lock?.auto && S.lock.by === id) unlock("cancel", "休息授權已撤銷");
+    }
     if (k === "device") {
       if (!initialAccount || initialAccount !== account()) return false;
       const ids = grants().filter((v) => v !== id);
@@ -1324,6 +1512,20 @@
     // 她從別的 App 回到餘溫：鎖屏重新算「出現了多久」，先讓她看到是誰鎖的，才關真的螢幕
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && lockEl) lockShownAt = Date.now(); });
     try { if (tools()) tools().on((type) => { if (type === "stop") dropAskCards(); }); } catch { /* 略過 */ }
+    restoreBreak();
+    if (S.lock?.auto) persist();
+    const checkBreak = () => {
+      if (S.lock?.auto && !validBreak(S.lock)) unlock("cancel", "休息已結束");
+    };
+    function leaveBreak() {
+      lockEpoch++;
+      if (S.lock?.auto) unlock("cancel", "已登出");
+    }
+    document.addEventListener("yw:owner-leaving", leaveBreak);
+    document.addEventListener("yowen:logout", leaveBreak);
+    document.addEventListener("yowen:authenticated", checkBreak);
+    document.addEventListener("visibilitychange", checkBreak);
+    window.addEventListener("storage", checkBreak);
     if (S.lock) { if (S.lock.until > Date.now()) paintLock(); else { S.lock = null; persist(); } }
     setInterval(() => { try { alarmTick(); curfewTick(); } catch (e) { console.warn("[phone]", e); } }, 15000);
     setTimeout(() => { try { alarmTick(); curfewTick(); } catch { /* 略過 */ } }, 3000);
@@ -1377,6 +1579,24 @@
 /* 鎖屏：像一封收進信封前的短信，底色跟著目前的主題 */
 .ywp-lock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:stretch;padding:calc(env(safe-area-inset-top,0px) + 58px) 28px calc(env(safe-area-inset-bottom,0px) + 22px);
   background:var(--bg2);opacity:0;transition:opacity .4s ease,visibility .4s;overflow-y:auto;overscroll-behavior:contain}
+.ywp-lock.ywp-break{padding:calc(env(safe-area-inset-top,0px) + 56px) 24px 0;scrollbar-width:thin;scroll-padding-bottom:122px;isolation:isolate}
+.ywp-break .ywp-lbg{background:radial-gradient(90% 54% at 50% 0%,var(--panel),transparent),linear-gradient(var(--bg),var(--bg2))}
+.ywp-break-clock{margin:clamp(18px,6vh,58px) 18px 32px;text-align:center;color:var(--sub);letter-spacing:.08em;font-size:13px}
+.ywp-break-clock>b{display:block;font:400 clamp(54px,10vh,86px)/1.12 var(--serif);font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--ink);margin-bottom:10px}
+.ywp-break-clock .ywp-lbar{margin:22px auto 0;max-width:222px;height:3px}
+.ywp-break-card{padding:20px;border-radius:24px;background:var(--soft);border:1px solid var(--line);overflow-wrap:anywhere}
+.ywp-break-card>div{display:flex;align-items:center;gap:10px}
+.ywp-break-card strong{font-size:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ywp-break-card small{flex:none;color:var(--acc);padding:3px 9px;background:var(--soft);border-radius:12px}
+.ywp-break-card p{margin:14px 0 18px;line-height:1.75}
+.ywp-break-card form{font-size:13px;color:var(--sub)}
+.ywp-break-card select{display:block;box-sizing:border-box;margin:6px 0;width:100%;font-size:16px;padding:11px 12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+.ywp-break .ywp-b{width:100%;min-height:46px}
+.ywp-break .ywp-b:disabled{opacity:.72}
+.ywp-break.ywp-lock>.ywp-break-exit{position:sticky;bottom:0;margin-top:auto;padding:18px 0 calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg2) 16px)}
+.ywp-break-exit button:last-child{font-size:12px;box-shadow:none;color:var(--sub)}
+@media(max-height:630px){.ywp-lock.ywp-break{padding-top:calc(36px + env(safe-area-inset-top,0px))}.ywp-break-clock{margin:12px auto}.ywp-break-clock .ywp-lbar{margin-top:8px}.ywp-break-card{padding:14px 18px}}
+
 .ywp-lock.on{opacity:1}
 .ywp-lock.away{opacity:0;visibility:hidden;pointer-events:none}
 .ywp-lbg{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 70% at 50% 0%,var(--bg),transparent 75%),radial-gradient(90% 60% at 50% 120%,rgba(0,0,0,.55),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.07'/%3E%3C/svg%3E")}
@@ -1477,6 +1697,7 @@ label.ywp-row{cursor:pointer}
   });
   window.YWPhoneAgent = Object.freeze({
     note, handleMessage, simulate, openCharSheet, closeSheet, setPerm, perm, link,
+    breakInfo, setBreak, prepareBreak, takeBreakRequest,
     get settings() {
       const copy = JSON.parse(JSON.stringify(S));
       for (const p of Object.values(copy.chars)) p.device = false;
