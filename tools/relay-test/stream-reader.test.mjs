@@ -35,6 +35,7 @@ function run({onRun,control=new AbortController(),idle=null,official=false,tools
         entry.write=s=>c.enqueue(enc.encode(s));
         entry.split=s=>{for(const b of enc.encode(s))c.enqueue(Uint8Array.of(b));};
         entry.end=()=>{entry.closed=true;c.close();};
+        entry.fail=e=>{entry.closed=true;c.error(e);};
       },
       // An adapter that does not propagate AbortSignal after receiving headers.
       cancel(){entry.cancelled=true;}
@@ -184,3 +185,45 @@ for(const stop of [false,true]){
   assert.equal(s.timers.size,0);
 }
 console.log('✓ 工具呼叫分段、完整批次驗證、截斷與途中停止，不執行殘缺或已取消的工作');
+
+// 官方服務的串流在 [DONE] 之後還要等結算、再補一行用量；這一小段時間連線斷了，回覆其實已經收完。
+{
+  const s=run({official:true});
+  await tick();
+  s.first.write(event({content:'潮聲'})+event({},'stop')+'data: [DONE]\n\n');
+  await tick();
+  s.first.fail(new TypeError('network error'));
+  assert.deepEqual(await s.result,{value:'潮聲'},'回覆已經收完（[DONE] 之後才斷線）：照常交回，不顯示成「連線中斷」');
+  assert.equal(s.timers.size,0);
+}
+{
+  const s=run({official:true});
+  await tick();
+  s.first.write(event({content:'潮'}));
+  await tick();
+  s.first.fail(new TypeError('network error'));
+  assert.ok((await s.result).error instanceof TypeError,'還沒收完就斷線：照舊回報錯誤');
+  assert.deepEqual(s.text,['潮']);
+}
+{
+  const s=run({official:true});
+  await tick();
+  s.first.write(event({tool_calls:[chunk('{"a":1}')]})+event({},'tool_calls')+'data: [DONE]\n\n');
+  await tick();
+  s.first.fail(new TypeError('network error'));
+  await tick();await tick();
+  assert.deepEqual(s.actions,['{"a":1}'],'工具呼叫已經收完：照常執行');
+  assert.equal(s.readers.length,2,'並且接著問下一輪');
+  s.readers[1].write(event({content:'好'})+event({},'stop')+'data: [DONE]\n\n: warmth-pts 1 4 day\n\n');
+  s.readers[1].end();
+  assert.deepEqual(await s.result,{value:'好'});
+}
+{
+  const s=run({official:true});
+  await tick();
+  s.first.write(event({content:'潮聲'})+'data: [DONE]\n\n');
+  await tick();
+  s.control.abort();
+  assert.deepEqual(await s.result,{value:'潮聲'},'收完後使用者按停止：跟以前一樣交回已收到的回覆');
+}
+console.log('✓ 官方串流收完（[DONE]）之後才斷線：回覆與工具照常交回；還沒收完就斷線照舊回報錯誤');

@@ -22456,8 +22456,9 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
         }
         if (ywAC.signal.aborted && (!ywIdle || ywSg?.aborted)) ywStop = true;
       } catch (ywE) {
-        if (!ywAC.signal.aborted) throw ywE;
-        ywIdle && !ywSg?.aborted ? 0 : ywStop = true;
+        // 已經收到 [DONE]（官方服務在這之後還要等結算再補一行用量）才斷線：回覆是完整的，照常交回
+        if (!ywAC.signal.aborted) { if (!ywDn) throw ywE; }
+        else ywIdle && !ywSg?.aborted ? 0 : ywStop = true;
       } finally {
         clearTimeout(ywIt), ywSg?.removeEventListener("abort", ywAb);
       }
