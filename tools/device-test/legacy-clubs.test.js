@@ -41,7 +41,7 @@ module.exports = async function (t) {
   const TPL = ANGEL.templates.clubChat;
   const schema = (src.match(/CREATE TABLE IF NOT EXISTS (angel_people|angel_clubs|angel_club_msgs|angel_notes) \([^;]*?\);/g) || []).join('\n');
 
-  const names = ['st', 'v1', 'Bs', 'np', 'Ro', 'R1', 'NE', 'AsA', 'mg', 'Nq', 'kq', 'ywClubNote', 'ywClubHold', 'esA', 'mUA', 'nsA', 'ssA',
+  const names = ['st', 'v1', 'Bs', 'np', 'Ro', 'R1', 'NE', 'AsA', 'Vh', 'mg', 'Nq', 'kq', 'ywClubNote', 'ywClubHold', 'esA', 'mUA', 'nsA', 'ssA',
     'zGA', 'VnA', 'XGA', 'PnA', 'Im', 'cm', 'isA', 'DUA', 'bUA'];
   const ctx = { console };
   vm.runInNewContext([
@@ -53,10 +53,13 @@ module.exports = async function (t) {
     'function hb() { return []; }',
     'function lm() { return { name: "小雨" }; }',
     'function oi() { return ""; }',
+    // 世界事件的貼文：記下來就好（測的是挑哪個事件，不是貼文本身）
+    'const __posts = [];',
+    'async function vq(e, A, t) { __posts.push(t); return "p_" + __posts.length; }',
     // 測試丟出的錯誤自己帶 kind；標題、建議、按鈕照 index.app.js 的 ywErrK
     'function ywErrOf(x) { const k = x && ywErrK[x.kind] ? x.kind : "unknown", d = ywErrK[k]; return { kind: k, title: d[0], hint: d[1], acts: d[2].slice() }; }',
     names.map(fn).join('\n'),
-    'this.F = { ywErrK, ' + names.join(', ') + ' };'
+    'this.F = { ywErrK, __posts, ' + names.join(', ') + ' };'
   ].join('\n'), ctx, { filename: 'index.app.js（社團函式）' });
   const F = ctx.F;
 
@@ -151,6 +154,7 @@ module.exports = async function (t) {
     t.eq(model.calls.length, 1, '呼叫一次模型');
     const sys = model.calls[0];
     t.ok(sys.mock && sys.mock.kind === 'group' && sys.purpose === 'task', '照舊用背景工作的用途送出（不算聊天額度）');
+    t.eq(sys.tag, 'angel', '用量紀錄記在 ANGEL（跟新版 ANGEL.NET 同一類），不混進群聊');
     t.ok(sys.messages[0].content.includes('有人剛說：「今天做了什麼？」'), '模型看得到你剛說的話');
     const said = netizenLines(e, 'g_angel');
     t.ok(said.length >= 1 && said.length <= 3, '寫進 1～3 位成員的話（實際 ' + said.length + '）');
@@ -254,10 +258,35 @@ module.exports = async function (t) {
     t.ok(noTemplates(real), '沒有範本句');
   }
 
+  t.section('世界事件：不用範本句冒充「社團辦了活動」');
+  {
+    const clubEv = ANGEL.events.filter((x) => JSON.stringify(x).includes('{club}'));
+    t.ok(clubEv.length >= 1, '內建事件裡有寫到社團的（' + clubEv.map((x) => x.id).join('、') + '）');
+    const e = mkApp();
+    F.kq(e, 'g_angel', true);
+    const seen = new Set();
+    for (let k = 0; k < 120; k++) { const r = await F.nsA(e, 'event', true); if (r) seen.add(r.text); }
+    t.ok(seen.size > 1, '其他世界事件照常推出（' + seen.size + ' 種）');
+    t.ok(!clubEv.some((x) => [...seen].some((txt) => txt === F.Vh(x.title, { club: '電子天使創作部' }) || txt.includes('社團'))), '不會推出「社團線上聚會」這類用範本寫成的社團活動');
+    t.ok(!F.__posts.some((p) => clubEv.some((x) => x.lines.includes(p.text))), '也沒有替社團活動寫範本貼文');
+    t.ok(!e.db.all("SELECT title FROM angel_notes").some((n) => clubEv.some((x) => n.title === F.Vh(x.title, { club: '電子天使創作部' }))), '通知裡也沒有社團活動');
+  }
+
   t.section('社團清單的人數照實標示');
   {
-    t.ok(src.includes('r.members.length, " 位虛構居民"'), '「N 位虛構居民」');
-    t.ok(!src.includes('r.members.length, " 位 AI"'), '不再把成員數寫成「N 位 AI」');
+    t.ok(src.includes('(r.residents ?? r.members).length, " 位虛構居民"'), '「N 位虛構居民」，只數還在的居民');
+    t.ok(!/members\.length, " 位 AI"/.test(src), '不再把成員數寫成「N 位 AI」');
+    const e = mkApp();
+    e.db.run('INSERT INTO angel_clubs(id, data, joined, builtin, created_at) VALUES(?,?,1,0,?)', 'club_mix', JSON.stringify({ name: '混合', desc: '', emoji: '✨', color: '#B9A6FF', members: ['n_artist', 'np_deleted'] }), 2);
+    const mix = F.mg(e).find((c) => c.id === 'club_mix');
+    t.eq(mix.residents, ['n_artist'], '刪掉的居民不算進人數');
+    t.eq(mix.members, ['n_artist', 'np_deleted'], '社團原本的成員資料不動');
+    t.eq(mix.lastSample, false, '還沒有訊息：預覽不標「範例」');
+    e.db.run('INSERT INTO angel_club_msgs(id, club_id, author_type, author_id, content, created_at) VALUES(?,?,?,?,?,?)', 'm1', 'club_mix', 'netizen', 'n_artist', TPL[0], 5);
+    t.eq(F.mg(e).find((c) => c.id === 'club_mix').lastSample, true, '最後一句是以前的範本句：訊息中心的預覽標「範例」');
+    e.db.run('INSERT INTO angel_club_msgs(id, club_id, author_type, author_id, content, created_at) VALUES(?,?,?,?,?,?)', 'm2', 'club_mix', 'user', 'user', TPL[0], 6);
+    t.eq(F.mg(e).find((c) => c.id === 'club_mix').lastSample, false, '你自己說的同一句不標「範例」');
+    t.ok(src.includes('a.lastSample && o.jsx("span", { className: "an-tag"'), '訊息中心的群聊預覽會顯示「範例」標籤');
     t.ok(!/function yUA\(/.test(src), '只寫範本句的補發函式已移除');
     t.eq(memberNames('g_angel').length, 3, '內建社團的成員都找得到（虛構居民）');
   }

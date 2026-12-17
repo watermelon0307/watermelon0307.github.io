@@ -43516,8 +43516,9 @@ function AsA(e) {
 }
 function mg(e) {
   return AsA(e), e.db.all("SELECT * FROM angel_clubs ORDER BY joined DESC, created_at").map((A) => {
-    const t = st(A.data, { name: "", desc: "", emoji: "✨", color: "#B9A6FF", members: [] }), i = e.db.get("SELECT content FROM angel_club_msgs WHERE club_id = ? ORDER BY created_at DESC LIMIT 1", A.id)?.content ?? null;
-    return { id: A.id, ...t, tags: t.tags ?? [], joined: !!A.joined, builtin: !!A.builtin, memberCount: t.members.length + (A.joined ? 1 : 0), posts: e.db.get("SELECT COUNT(*) n FROM posts WHERE club_id = ?", A.id)?.n ?? 0, last: i };
+    const t = st(A.data, { name: "", desc: "", emoji: "✨", color: "#B9A6FF", members: [] }), l = e.db.get("SELECT author_type, content FROM angel_club_msgs WHERE club_id = ? ORDER BY created_at DESC LIMIT 1", A.id), i = l?.content ?? null;
+    // residents：還在的虛構居民（刪掉的居民不算進人數）；lastSample：最後一句是以前沒有模型時補上的範本句（清單預覽標「範例」）
+    return { id: A.id, ...t, tags: t.tags ?? [], joined: !!A.joined, builtin: !!A.builtin, memberCount: t.members.length + (A.joined ? 1 : 0), posts: e.db.get("SELECT COUNT(*) n FROM posts WHERE club_id = ?", A.id)?.n ?? 0, last: i, lastSample: !!l && l.author_type === "netizen" && e.data.angel.templates.clubChat.includes(l.content), residents: t.members.filter((n) => Bs(e, n)) };
   });
 }
 function Nq(e, A) {
@@ -43567,7 +43568,7 @@ async function esA(e, A, t) {
 `);
   let out = "";
   try {
-    out = String(await r.stream({ purpose: "task", maxTokens: 400, system: `你在寫社群平台 ANGEL.NET 的社團「${s?.name}」（${s?.desc}）群聊。每位成員照自己的個性說一句口語短句（最多 30 字）。${oi(e, "使用者")}格式：每行「【名字】內容」，不要其他文字。`, messages: [{ role: "user", content: `成員：
+    out = String(await r.stream({ purpose: "task", tag: "angel", maxTokens: 400, system: `你在寫社群平台 ANGEL.NET 的社團「${s?.name}」（${s?.desc}）群聊。每位成員照自己的個性說一句口語短句（最多 30 字）。${oi(e, "使用者")}格式：每行「【名字】內容」，不要其他文字。`, messages: [{ role: "user", content: `成員：
 ${C}
 
 最近的聊天：
@@ -43674,7 +43675,10 @@ async function nsA(e, A, t) {
     return Lq(e, "netizen", g, xn(e, i.templates.stories)) ? { kind: A, text: `${Bs(e, g)?.name} 更新了限時動態` } : null;
   }
   if (A === "event") {
-    const r = xn(e, i.events), g = mg(e), I = { club: g.length ? xn(e, g).name : "社團" }, C = Ro(e).sort(() => e.rand() - 0.5), B = r.lines.slice(0, 1 + Math.floor(e.rand() * r.lines.length));
+    // 世界事件只用範本句，所以不挑會寫「某個社團辦了活動」的事件（例如 meetup）：社團成員沒有真的做那件事，不能用範本冒充（2026-12-17）
+    const ev = i.events.filter((x) => !/\{club\}/.test(JSON.stringify(x)));
+    if (!ev.length) return null;
+    const r = xn(e, ev), g = mg(e), I = { club: g.length ? xn(e, g).name : "社團" }, C = Ro(e).sort(() => e.rand() - 0.5), B = r.lines.slice(0, 1 + Math.floor(e.rand() * r.lines.length));
     for (let c = 0; c < B.length; c++) await vq(e, true, { id: C[c % C.length], text: Vh(B[c], I), category: r.cat });
     return NE(e, "world", Vh(r.title, I), Vh(r.body, I), `#${r.tag}`), { kind: A, text: Vh(r.title, I) };
   }
@@ -54136,7 +54140,7 @@ function XOA() {
   const { home: e, who: A, reload: t, modal: i, toast: n } = Mn(), s = Ct(), a = (r) => {
     oA.post(`/api/angel/clubs/${r.id}/${r.joined ? "leave" : "join"}`).then(() => (n(r.joined ? "已退出社團" : "已加入社團"), t()));
   };
-  return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "groups", title: "興趣社團", sub: "建立與管理自己的虛擬興趣社群。" }), o.jsxs("div", { className: "an-between", style: { marginBottom: 14 }, children: [o.jsxs("span", { className: "an-muted", children: [e.clubs.length, " 個虛構社團"] }), o.jsx("button", { className: "an-primary", onClick: () => i({ title: "建立興趣社團", body: o.jsx($OA, {}) }), children: "＋ 建立社團" })] }), e.clubs.map((r) => o.jsxs("section", { className: "an-glass an-group", children: [o.jsxs("div", { className: "an-flex", children: [o.jsx("span", { className: "an-groupicon", style: { background: `linear-gradient(135deg, ${r.color}, #b7ecfc)` }, children: r.emoji }), o.jsxs("div", { className: "an-grow", children: [o.jsx("h3", { children: r.name }), o.jsx("p", { className: "an-muted", children: r.desc })] }), o.jsx("button", { className: "an-soft", onClick: () => a(r), children: r.joined ? "已加入" : "加入" })] }), o.jsxs("div", { className: "an-between", style: { marginTop: 12 }, children: [o.jsxs("div", { className: "an-members", children: [r.members.slice(0, 6).map((g) => o.jsx(Oo, { who: A("netizen", g), size: "sm" }, g)), o.jsxs("span", { className: "an-muted", children: [r.members.length, " 位虛構居民"] })] }), o.jsx("button", { className: "an-soft", disabled: !r.joined, onClick: () => s(`/feed/messages/${r.id}`), children: "開啟群聊" })] })] }, r.id))] });
+  return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "groups", title: "興趣社團", sub: "建立與管理自己的虛擬興趣社群。" }), o.jsxs("div", { className: "an-between", style: { marginBottom: 14 }, children: [o.jsxs("span", { className: "an-muted", children: [e.clubs.length, " 個虛構社團"] }), o.jsx("button", { className: "an-primary", onClick: () => i({ title: "建立興趣社團", body: o.jsx($OA, {}) }), children: "＋ 建立社團" })] }), e.clubs.map((r) => o.jsxs("section", { className: "an-glass an-group", children: [o.jsxs("div", { className: "an-flex", children: [o.jsx("span", { className: "an-groupicon", style: { background: `linear-gradient(135deg, ${r.color}, #b7ecfc)` }, children: r.emoji }), o.jsxs("div", { className: "an-grow", children: [o.jsx("h3", { children: r.name }), o.jsx("p", { className: "an-muted", children: r.desc })] }), o.jsx("button", { className: "an-soft", onClick: () => a(r), children: r.joined ? "已加入" : "加入" })] }), o.jsxs("div", { className: "an-between", style: { marginTop: 12 }, children: [o.jsxs("div", { className: "an-members", children: [(r.residents ?? r.members).slice(0, 6).map((g) => o.jsx(Oo, { who: A("netizen", g), size: "sm" }, g)), o.jsxs("span", { className: "an-muted", children: [(r.residents ?? r.members).length, " 位虛構居民"] })] }), o.jsx("button", { className: "an-soft", disabled: !r.joined, onClick: () => s(`/feed/messages/${r.id}`), children: "開啟群聊" })] })] }, r.id))] });
 }
 function $OA() {
   const { home: e, modal: A, toast: t, reload: i } = Mn(), [n, s] = M.useState([]), a = e.people.filter((r) => r.kind !== "character");
@@ -54153,7 +54157,7 @@ function AHA() {
     oA.get("/api/angel/dm").then(i);
   }, []);
   const n = e.clubs.filter((a) => a.joined), s = e.people.filter((a) => a.kind !== "character");
-  return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "messages", title: "訊息中心", sub: "私人訊息與已加入的群組" }), o.jsxs("div", { className: "an-glass an-widget", children: [o.jsx("h3", { children: "群聊" }), n.length === 0 && o.jsx("p", { className: "an-muted", children: "還沒有加入社團。到「興趣社團」加入後就能群聊。" }), n.map((a) => o.jsxs(fa, { to: `/feed/messages/${a.id}`, className: "an-trend an-flex", style: { textDecoration: "none" }, children: [o.jsx("span", { className: "an-groupicon", children: a.emoji }), o.jsxs("div", { className: "an-grow", children: [o.jsx("b", { children: a.name }), o.jsx("span", { className: "an-muted", children: a.last ?? "開始討論" })] }), o.jsx(Ft, { size: 18, strokeWidth: 1.7 })] }, a.id)), o.jsx("div", { className: "an-divider" }), o.jsx("h3", { children: "AI 居民" }), s.map((a) => {
+  return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "messages", title: "訊息中心", sub: "私人訊息與已加入的群組" }), o.jsxs("div", { className: "an-glass an-widget", children: [o.jsx("h3", { children: "群聊" }), n.length === 0 && o.jsx("p", { className: "an-muted", children: "還沒有加入社團。到「興趣社團」加入後就能群聊。" }), n.map((a) => o.jsxs(fa, { to: `/feed/messages/${a.id}`, className: "an-trend an-flex", style: { textDecoration: "none" }, children: [o.jsx("span", { className: "an-groupicon", children: a.emoji }), o.jsxs("div", { className: "an-grow", children: [o.jsx("b", { children: a.name }), o.jsxs("span", { className: "an-muted", children: [a.lastSample && o.jsx("span", { className: "an-tag", style: { marginRight: 6, fontSize: 11 }, children: "範例" }), a.last ?? "開始討論"] })] }), o.jsx(Ft, { size: 18, strokeWidth: 1.7 })] }, a.id)), o.jsx("div", { className: "an-divider" }), o.jsx("h3", { children: "AI 居民" }), s.map((a) => {
     const r = t.find((g) => g.peer === a.id);
     return o.jsxs(fa, { to: `/feed/messages/${a.id}`, className: "an-trend an-flex", style: { textDecoration: "none" }, children: [o.jsx(Oo, { who: A("netizen", a.id) }), o.jsxs("div", { className: "an-grow", children: [o.jsxs("b", { children: [a.name, " ", r && r.unread > 0 && o.jsxs("span", { className: "an-unread", children: ["· ", r.unread] })] }), o.jsx("span", { className: "an-muted", children: r?.last ?? a.bio })] }), o.jsx(Ft, { size: 18, strokeWidth: 1.7 })] }, a.id);
   })] })] });
@@ -54181,7 +54185,7 @@ function eHA({ id: e }) {
       C(""), c(true), setMiss(null), g((S) => [...S ?? [], { id: `tmp${Date.now()}`, who: "user", type: "user", text: y }]);
       try {
         const S = await oA.post(s ? `/api/angel/clubs/${e}/chat` : `/api/angel/dm/${e}`, { text: y });
-        s && setMiss(S?.notice ?? null), await d();
+        s && setMiss(S?.notice ?? null), await d(), s && i();
       } catch (S) {
         n(S.message);
       } finally {

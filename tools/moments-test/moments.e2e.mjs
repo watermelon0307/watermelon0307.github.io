@@ -518,6 +518,14 @@ async function checkAngelEntry(page) {
   ok(x && y && y.w * y.h < x.w * x.h, '「舊版社團」比 ANGEL.NET 小一號', geo);
   ok(geo.sw <= geo.w && geo.feed <= geo.w, '手機寬度沒有橫向捲動', geo);
   await shot(page, 'angel-entry');
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await sleep(700);
+  const pad = await fr.evaluate(() => { const [a, b] = [...document.querySelectorAll('.ango button')].map((el) => el.getBoundingClientRect());
+    return { row: !!a && !!b && Math.abs((a.top + a.bottom) - (b.top + b.bottom)) < 4, sw: document.documentElement.scrollWidth, w: innerWidth }; });
+  ok(pad.row && pad.sw <= pad.w, 'iPad 寬度：兩個入口在同一排、沒有橫向捲動', pad);
+  await shot(page, 'angel-entry-ipad');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sleep(500);
 
   await angel.click();
   let an = null;
@@ -566,6 +574,30 @@ async function checkAngelEntry(page) {
   ok(res.status === 200 && res.body.notice && res.body.notice.why === 'model' && res.body.notice.act === 'ai' && !res.body.chat.some((m) => m.authorType === 'netizen' && m.at > Date.now() - 60000), '後端回傳 notice（沒有模型），沒有寫成員的話', res.body && res.body.notice);
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '群聊頁在手機上沒有橫向捲動');
   await shot(page, 'legacy-club-chat');
+
+  // 以前沒有模型時寫進去的範本句：不刪，群聊裡標「範例」，訊息中心的預覽也標「範例」
+  const sample = await page.evaluate(async (id) => { const tpl = '我先來報到！', who = (await (await fetch('/api/angel/clubs/' + encodeURIComponent(id))).json()).club.members[0];
+    YWVecMemApp.db.run('INSERT INTO angel_club_msgs(id, club_id, author_type, author_id, content, created_at) VALUES(?,?,?,?,?,?)', 'cmsg_e2e_sample', id, 'netizen', who, tpl, Date.now() + 1000); return tpl; }, clubId);
+  ok((await api(page, '/api/angel/clubs/' + encodeURIComponent(clubId))).body.chat.some((m) => m.content === sample && m.src === 'sample'), '後端把以前的範本句標成 sample');
+  await page.getByRole('link', { name: /返回訊息/ }).click();
+  const row = page.locator('a.an-trend').filter({ hasText: name });
+  await row.waitFor({ timeout: 10000 });
+  ok((await row.innerText()).includes(said), '送出後訊息中心的群聊預覽換成你剛說的話', await row.innerText());
+  // 重新從朋友圈進舊版社團（重新讀取社團清單），再到訊息中心看預覽
+  await page.getByRole('button', { name: '回到 WARMTH OS 桌面' }).click();
+  await home(page);
+  await (await moments(page)).getByRole('button', { name: '舊版社團' }).click();
+  await page.waitForFunction(() => location.hash === '#/feed/clubs');
+  await page.locator('nav').getByRole('link', { name: '訊息', exact: true }).first().click();
+  await row.waitFor({ timeout: 10000 });
+  ok(/範例\s*我先來報到！/.test(await row.innerText()), '訊息中心的群聊預覽標「範例」', await row.innerText());
+  await shot(page, 'legacy-messages');
+  await row.click();
+  const old = page.locator('.an-chatline').filter({ hasText: sample });
+  await old.waitFor({ timeout: 10000 });
+  ok((await old.locator('.an-tag').innerText().catch(() => '')) === '範例', '群聊裡以前的範本句標「範例」，不當成成員的話');
+  await note.waitFor({ timeout: 10000 });
+  await shot(page, 'legacy-club-sample');
 
   await page.setViewportSize({ width: 820, height: 1180 });
   await sleep(900);

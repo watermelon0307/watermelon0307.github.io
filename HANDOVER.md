@@ -392,15 +392,18 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - `note` 由 `ywClubNote` 產生。why：model（沒有模型）、sim（關了居民自動回覆）、members（沒有成員）、error、empty、format。act：ai＝附「設定 AI 模型」，settings＝附「打開設定」。
   - API：`mUA` 回 `{ ok, note }`；`POST /api/angel/clubs/:id/chat` 多回 `notice`；`GET /api/angel/clubs/:id`（`Nq`）多回 `reply`（`ywClubHold`：現在說不了話的原因），每句成員訊息多一個 `src`（`sample`＝以前寫進去的範本句，`ai`＝模型寫的）。
   - 畫面（`eHA`）：說不了話時，輸入框上方顯示「成員暫時無法回應」和真正原因；沒有模型時附「設定 AI 模型」（`#/me/ai`，外殼轉到 `os/AI.html`）。以前的範本句不刪不改，名字旁標「範例」、最上面一行說明；模型寫的標「AI 生成」（沿用 `.an-tag`）。
+  - 世界事件（`nsA` 的 event，一律用範本句）不再挑寫到 `{club}` 的事件（內建只有 meetup「社團線上聚會」）：社團成員沒真的辦活動，不用範本冒充。事件資料沒刪，其他世界事件照舊。
+  - 送出後順便重讀社團清單（`eHA` 呼叫 reload），訊息中心的預覽會換成你剛說的話。
   - 補發（離開後回來：`bUA` → `nsA(…, true)`）不再補社團群聊；只寫範本句的 `yUA` 已移除。`ssA(e, cheap)` 在補發或沒有模型時不把社團群聊排進回合。有模型的一般回合照舊用模型。
-  - 社團清單（`XOA`）的「N 位 AI」改成「N 位虛構居民」；舊版設定頁「社群模擬」的說明跟著改。
+  - 社團清單（`XOA`）的「N 位 AI」改成「N 位虛構居民」，只數還在的居民（`mg` 多回 `residents`；刪掉的自建居民不算，社團原本的 `members` 資料不動）；舊版設定頁「社群模擬」的說明跟著改。
+  - 訊息中心（`AHA`）的群聊預覽：最後一句是以前的範本句時，前面標「範例」（`mg` 多回 `lastSample`）。
 - **測試**：
-  - `node tools/device-test/run.js legacy-clubs`（65 項，CI 也跑）：用 Node 內建 SQLite 跑 `index.app.js` 的社團函式。沒有模型時送出只多你的話並回原因；補發不寫範本句；舊範本句標「範例」。
-  - `node tools/moments-test/moments.e2e.mjs --angel`（18 項，也在整支裡跑）：ANGEL.NET 按鈕打開 `os/Angel.html`；「舊版社團」打開 `#/feed/clubs`；沒有模型時群聊的提示和「設定 AI 模型」；手機和 iPad 截圖。同一支的 `checkStories` 改成直接打開舊版廣場看限動副本。
+  - `node tools/device-test/run.js legacy-clubs`（77 項，CI 也跑）：用 Node 內建 SQLite 跑 `index.app.js` 的社團函式。沒有模型時送出只多你的話並回原因；補發不寫範本句；舊範本句標「範例」。
+  - `node tools/moments-test/moments.e2e.mjs --angel`（23 項，也在整支裡跑）：ANGEL.NET 按鈕打開 `os/Angel.html`；「舊版社團」打開 `#/feed/clubs`；沒有模型時群聊的提示和「設定 AI 模型」；手機和 iPad 截圖。同一支的 `checkStories` 改成直接打開舊版廣場看限動副本。
 - **資料庫**：沒有遷移。`angel_clubs`、`angel_club_msgs` 沒動；以前寫進去的範本句照樣留著，只在讀取時比對 `templates.clubChat` 標「範例」。**回滾**：還原這個提交即可，資料不用動。
 - **注意**：
   - 模型的回覆剛好和範本句一字不差時，也會被標成「範例」。
-  - 社團群聊的計費類別沒改（`purpose: "task"`、mock kind `group`）。N1 的 `'angel'` 計費常數合併後，記得換上。
+  - 社團群聊照舊用 `purpose: "task"`（mock kind `group`），另加 `tag: "angel"`：用量紀錄記成 `angel`（跟 `yw-angel.js` 一樣），不再混進群聊。N1 的 `'angel'` 計費常數合併後，換成那個常數。
   - 舊版社團搬進新版是 K4b。
 
 ## 8. localStorage 一覽
