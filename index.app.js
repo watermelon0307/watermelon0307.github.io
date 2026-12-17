@@ -13396,12 +13396,16 @@ class dCA {
       END;`);
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_memories_versions ON memories(character_id,superseded_by) WHERE superseded_by IS NOT NULL");
     this.raw.exec(`CREATE INDEX IF NOT EXISTS idx_memories_inactive_source ON memories(character_id,source_message_id) WHERE ${this.inactiveMemorySource}`);
+    // These two only make reads faster. If a table does not look as expected
+    // (a very old save, a cut-down table in a test), skip the index instead of
+    // failing the whole migration: the app still works, just slower there.
+    const speedup = (sql) => { try { this.raw.exec(sql); } catch { /* no index, slower reads */ } };
     // The open chat asks which turns were regenerated after every message.
     // Few turns ever are, so index only those instead of scanning every chat.
-    this.raw.exec("CREATE INDEX IF NOT EXISTS idx_turns_variants ON turns(conversation_id) WHERE variant_count > 1");
+    speedup("CREATE INDEX IF NOT EXISTS idx_turns_variants ON turns(conversation_id) WHERE variant_count > 1");
     // Opening the app looks for a visit that was cut off mid-way. Normally there
     // is none, so index only the open ones instead of scanning every message.
-    this.raw.exec("CREATE INDEX IF NOT EXISTS idx_messages_visit_run ON messages(created_at) WHERE kind = 'system' AND json_valid(meta) AND json_extract(meta, '$.visit.st') = 'run'");
+    speedup("CREATE INDEX IF NOT EXISTS idx_messages_visit_run ON messages(created_at) WHERE kind = 'system' AND json_valid(meta) AND json_extract(meta, '$.visit.st') = 'run'");
     // Add after migrating unresolved.source_message_id for old saves. A
     // flag affects one source across roles, while schedules need only the
     // latest few still-open reminders in a single role.
