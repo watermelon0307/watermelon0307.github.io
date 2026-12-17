@@ -62,6 +62,12 @@ for (const reason of [Symbol(secret), undefined, secret, { get stack() { throw n
 assert.equal(rejection.diag.errors.length, 7);
 assert.deepEqual((({ m, s, l, n }) => ({ m, s, l, n }))(rejection.diag.errors.at(-1)), { m: 'Promise', s: '', l: 0, n: 5 });
 assert.ok(!value.includes(secret) && !value.includes('example.test') && !value.includes('capacitor'));
+// 訊息裡只用 \r 或 U+2028 換行的長文字（^ 和 $ 也把它們當成行尾）不能讓找堆疊格的動作卡住畫面。
+for (const end of ['\r', '\u2028']) {
+  const started = performance.now();
+  rejection.listeners.unhandledrejection({ reason: { stack: 'Error: ' + ('a row of text that is not a stack frame' + end).repeat(20000) } });
+  assert.ok(performance.now() - started < 1000, '很長的訊息不該讓記錄錯誤卡住：' + Math.round(performance.now() - started) + ' ms');
+}
 
 // 同一個錯誤一直重複、或幾個錯誤輪流出現，都只佔一筆並累加次數；不能佔滿 20 筆，把最早那個真正的原因擠掉。
 let now = 1_700_000_000_000;
