@@ -98,7 +98,7 @@ try {
   assert.equal(await page.evaluate(() => YWVecMemApp.db.get("SELECT status FROM jobs WHERE id='j_monitor_test'").status), 'done');
   // 存進 localStorage 的只有數字與固定分類。
   await page.evaluate(() => WarmthMonitor.flush());
-  const stored = await page.evaluate(() => Object.keys(localStorage).filter(k => k.endsWith('warmth.monitor.v1')).map(k => localStorage.getItem(k)).join(''));
+  const stored = await page.evaluate(() => Object.keys(localStorage).filter(k => k.endsWith('warmth.diag.monitor.v1')).map(k => localStorage.getItem(k)).join(''));
   assert.ok(stored.includes('"open"') && stored.includes('"TypeError"'));
   assert.ok(!/私人|嗨|upstream|invalid api key|Failed to fetch|j_monitor_test|Notes/.test(stored), 'no text, ids or page names in the daily roll-up');
   const today = await snap('today');
@@ -151,7 +151,7 @@ try {
   assert.ok((await snap()).hist.open, 'the first press clears nothing');
   await frame.locator('[data-act=clear]').click();
   await page.waitForFunction(() => !WarmthMonitor.snapshot('month').hist.open);
-  assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.endsWith('warmth.monitor.v1'))), false);
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.endsWith('warmth.diag.monitor.v1'))), false);
   await frame.locator('[data-goal=open][data-state=nodata]').waitFor();
   // 報告：複製成功，或給出可手動選取的文字。
   await frame.locator('[data-act=copy]').click();

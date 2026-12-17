@@ -7,7 +7,9 @@
 (() => {
   'use strict';
   if (window.WarmthMonitor) return;
-  const KEY = 'warmth.monitor.v1', OFF = 'warmth.monitor.off', KEEP_DAYS = 30;
+  // 兩個鍵都放在 warmth.diag. 底下：雲端存檔（yw-cloud-save.js 的 EXCL）與匯出檔（yw-idn.js 的 OMIT_EXPORT）
+  // 都把這個開頭當成「只留在這台裝置」。換名字之前先確認兩邊都排除，不然每日統計會跟著存檔上傳、還原到別台。
+  const KEY = 'warmth.diag.monitor.v1', OFF = 'warmth.diag.monitor.off', KEEP_DAYS = 30;
   // Upper bucket bounds in ms. One fixed scale lets days and tabs be merged.
   const BOUNDS = Object.freeze([4, 8, 12, 17, 25, 34, 50, 75, 100, 150, 200, 300, 500, 750,
     1000, 1500, 2500, 4000, 6000, 10000, 15000, 30000, 60000]);

@@ -93,7 +93,7 @@ const TODAY = localDay(Date.UTC(2026, 11, 17, 4));
   for (let i = 0; i < 50; i++) a.monitor.observe('api', 3);
   assert.equal(a.timers.size, 1);
   a.advance(20000);
-  assert.equal(JSON.parse(shared.get('warmth.monitor.v1')).days[TODAY].h.api.n, 50);
+  assert.equal(JSON.parse(shared.get('warmth.diag.monitor.v1')).days[TODAY].h.api.n, 50);
   console.log('✓ 兩個分頁的當日統計相加，未存檔的樣本仍計入，20 秒合併寫入一次');
 }
 
@@ -106,7 +106,7 @@ const TODAY = localDay(Date.UTC(2026, 11, 17, 4));
   days[day(3)].h.secret = {n: 1, s: 1, m: 1, b: {0: 1}};
   days[day(4)].h.open = {n: 'x', b: []};
   days[day(5)].e = {'<script>': 9, TypeError: 2};
-  shared.set('warmth.monitor.v1', JSON.stringify({v: 1, days}));
+  shared.set('warmth.diag.monitor.v1', JSON.stringify({v: 1, days}));
   const t = tab({store: storage(shared)});
   const month = t.monitor.snapshot('month');
   assert.equal(month.days.length, 30);
@@ -116,14 +116,14 @@ const TODAY = localDay(Date.UTC(2026, 11, 17, 4));
   assert.equal(month.hist.secret, undefined);
   t.monitor.observe('open', 10);
   t.monitor.flush();
-  const kept = Object.keys(JSON.parse(shared.get('warmth.monitor.v1')).days);
+  const kept = Object.keys(JSON.parse(shared.get('warmth.diag.monitor.v1')).days);
   assert.equal(kept.length, 30);
   assert.ok(!kept.includes('not-a-day') && !kept.includes(day(30)));
-  shared.set('warmth.monitor.v1', '{broken');
+  shared.set('warmth.diag.monitor.v1', '{broken');
   assert.equal(t.monitor.snapshot('month').hist.open, undefined);
   t.monitor.observe('open', 10);
   assert.equal(t.monitor.flush(), true);
-  assert.equal(JSON.parse(shared.get('warmth.monitor.v1')).v, 1);
+  assert.equal(JSON.parse(shared.get('warmth.diag.monitor.v1')).v, 1);
   console.log('✓ 只保留最近 30 天，損壞或未登記的欄位不讀入，壞掉的存檔可重新開始');
 }
 
@@ -250,29 +250,51 @@ const TODAY = localDay(Date.UTC(2026, 11, 17, 4));
   store.fail = false;
   assert.equal(monitor.flush(), true);
   assert.equal(monitor.snapshot('today').storeFailed, false);
-  assert.equal(JSON.parse(shared.get('warmth.monitor.v1')).days[TODAY].h.open.n, 1);
+  assert.equal(JSON.parse(shared.get('warmth.diag.monitor.v1')).days[TODAY].h.open.n, 1);
   // Hidden documents save at once and do not arm the timer.
   monitor.observe('open', 70);
   t.document.hidden = true;
   t.fire('visibilitychange');
-  assert.equal(JSON.parse(shared.get('warmth.monitor.v1')).days[TODAY].h.open.n, 2);
+  assert.equal(JSON.parse(shared.get('warmth.diag.monitor.v1')).days[TODAY].h.open.n, 2);
   monitor.observe('open', 70);
   assert.equal(t.timers.size, 0);
   t.document.hidden = false;
   // Pausing stops every collector and survives a reload of the module.
   assert.equal(monitor.setEnabled(false), true);
-  assert.equal(shared.get('warmth.monitor.off'), '1');
+  assert.equal(shared.get('warmth.diag.monitor.off'), '1');
   monitor.observe('open', 70); monitor.model({purpose: 'chat', ok: true, ms: 5}); monitor.error('TypeError'); monitor.trace('db.save', 1, {});
   monitor.job('proactive', 5, true); monitor.fallback();
   const paused = monitor.snapshot('today');
   assert.deepEqual([paused.enabled, paused.hist.open.n, paused.model.ok, paused.jobs.ok], [false, 3, 0, 0]);
   assert.equal(tab({store}).monitor.enabled, false);
   assert.equal(monitor.setEnabled(true), true);
-  assert.equal(shared.has('warmth.monitor.off'), false);
+  assert.equal(shared.has('warmth.diag.monitor.off'), false);
   // Clearing removes the stored days and this session's samples.
   assert.equal(monitor.clear(), true);
-  assert.equal(shared.has('warmth.monitor.v1'), false);
+  assert.equal(shared.has('warmth.diag.monitor.v1'), false);
   const empty = monitor.snapshot('month');
   assert.deepEqual([Object.keys(empty.hist).length, empty.model.valid, empty.spans.length, empty.heap.length <= 1], [0, 0, 0, true]);
   console.log('✓ 空間不足時保留記憶體內統計並可重試，切到背景立即存檔，暫停與清除確實生效');
+}
+
+{
+  // 監控資料只留在這台裝置：雲端存檔與匯出檔各有一份「不帶走」的規則，兩份都要蓋到監控用的鍵。
+  // 以前鍵名不在規則裡：每日統計跟著存檔上傳，還原到另一台後數字一變又再上傳一次。
+  const keys = [.../const KEY = '([^']+)', OFF = '([^']+)'/.exec(source).slice(1)];
+  assert.equal(keys.length, 2);
+  const rule = (file, name) => {
+    const text = readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
+    const line = text.split('\n').find(row => row.includes(name + ' = /'));
+    assert.ok(line, file + ' 裡找不到 ' + name);
+    const body = line.slice(line.indexOf('= /') + 3, line.lastIndexOf('/;'));
+    return new RegExp(body);
+  };
+  const cloud = rule('yw-cloud-save.js', 'const EXCL'), exported = rule('yw-idn.js', 'var OMIT_EXPORT');
+  for (const key of keys) {
+    assert.equal(cloud.test(key), true, '雲端存檔不能帶走 ' + key);
+    assert.equal(exported.test(key), true, '匯出檔不能帶走 ' + key);
+  }
+  // 對照：一般設定不在排除規則裡（規則沒有被寫成什麼都排除）。
+  assert.equal(cloud.test('warmth.monitor.v1') || exported.test('warmth.monitor.v1'), false);
+  console.log('✓ 監控資料的兩個鍵都被雲端存檔與匯出檔排除');
 }
