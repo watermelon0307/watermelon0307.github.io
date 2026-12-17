@@ -5,8 +5,10 @@
  * - 角色：GET /api/characters（一位）；分級：GET /api/theater/gate（後端既有的 ywToneOk／ywMinorOn）＋ os/rating.js ＋ 外殼的 ywTone
  *   戀愛／親密 AU（契約戀人、久別重逢、「心動」基調）只在「你確認滿 18」而且「角色本來就能談戀愛、也是成年人」時出現；未成年一律不寫
  * - 世界：內建 AU 模板（校園、古風、末日、賽博、西幻、職場、如果當初沒相遇、立場互換、童話、偵探、星際）＋自己寫＋讓 AI 想三個
- * - 每一句回覆：POST /api/ai/design（使用者目前的 AI）。帶 len＝聊天長度：用餘溫官方時跟一般一對一聊天一樣算（每日聊天額度／虹幣），
- *   價格從外殼的 YWLen 讀，不在這裡寫死；沒接 AI 就是示範模式（內建的幾句）
+ * - 每一句回覆：POST /api/ai/design，帶 characterId＝這場夢的角色：用 TA 在聊天用的同一個模型（角色設定裡綁定的模型；沒綁定就是預設的 AI）。
+ *   帶 len＝聊天長度：用餘溫官方時跟一般一對一聊天一樣算（每日聊天額度／虹幣），價格從外殼的 YWLen 讀，不在這裡寫死；沒接 AI 就是示範模式（內建的幾句）
+ *   角色綁定了模型時，先 GET /api/ai/design?characterId= 問這位角色實際會用哪個（官方／自己的／示範），價格和示範模式照那個顯示；
+ *   綁定的模型沒用上（服務刪了、方案只能用官方、沒填金鑰…）就照實寫在畫面上，不默默換掉
  * - 存檔：os/dream-store.js（localStorage「warmth.dream.v1」），跟主線聊天記錄分開；可以存很多個夢、分支、繼續、醒來
  *   超過建議的 40 個夢／400 句不刪任何東西：跳出「匯出 JSON」「封存舊的夢」（封存在 warmth.dream.archive.v1，可以拿回來）；
  *   空間滿了（QuotaExceededError）照實說、給匯出（匯出的是「剛剛沒存成功的那份」，沒存進去的內容也在檔案裡）
@@ -102,6 +104,9 @@
 
   var S = {
     chars: [], ai: { mode: 'demo', name: '' }, coins: null, gate: {}, gateUser: null,
+    route: {},        // 角色 id → 後端回的 route（這位角色實際用哪個模型、綁定的有沒有用上）；AI 設定可能改過時清空
+    told: {},         // 這次打開已經提醒過的（角色＋那句提醒）：同一件事只跳一次，情況變了（例如角色後來刪掉）再跳
+    asked: {},        // 這次打開已經問過後端（GET /api/ai/design）的角色：每位只問一次，問不到就照預設的 AI
     view: 'list', back: [], cur: null, showAll: false,
     f: blankForm(),
     regen: null,      // 正在「換一個回覆」的那句的 id（舊的照樣顯示，等新的回來）
@@ -174,8 +179,53 @@
       var mock = !p || !cur || (p.active && p.active.provider === 'mock'), O = OF();
       var off = !!cur && (cur.preset === 'warmth' || !!(O && O.is && O.is(cur.baseUrl)));
       S.ai = { mode: mock ? 'demo' : off ? 'official' : 'own', name: cur ? String(cur.name || '') : '' };
-      if (S.ai.mode === 'official' && O && O.wallet) O.wallet(1).then(function (w) { if (w && w.coins != null) { S.coins = Number(w.coins); if (S.view === 'new') render(); } }, function () { /* 沒登入：不顯示餘額 */ });
-    }, function () { S.ai = { mode: 'demo', name: '' }; });
+      S.route = {}; S.asked = {};
+      if (S.ai.mode === 'official') wallet(true);
+    }, function () { S.ai = { mode: 'demo', name: '' }; S.route = {}; S.asked = {}; });
+  }
+  function wallet(again) {
+    var O = OF();
+    if ((again || S.coins == null) && O && O.wallet) O.wallet(1).then(function (w) { if (w && w.coins != null) { S.coins = Number(w.coins); if (S.view === 'new') render(); } }, function () { /* 沒登入：不顯示餘額 */ });
+  }
+  // ---------- 這位角色用哪個模型 ----------
+  // 跟聊天走同一條路：角色綁定了模型（data.model）或是新手教學的角色（data.sandbox），才問後端；沒綁定就是預設的 AI（S.ai）
+  function needRoute(c) { var x = c && c.data; return !!(x && (x.sandbox === true || (x.model && typeof x.model === 'object' && (x.model.providerId || x.model.model)))); }
+  function keepRoute(cid, r) {
+    if (!cid || !r || typeof r !== 'object' || !/^(demo|official|own)$/.test(String(r.mode))) return;
+    S.route[cid] = r;
+    if (r.mode === 'official') wallet();
+  }
+  function loadRoute(cid) {
+    var c = charOf(cid);
+    if (!cid || S.route[cid] || S.asked[cid] || !needRoute(c)) return Promise.resolve();
+    S.asked[cid] = 1;
+    return api('/api/ai/design?characterId=' + encodeURIComponent(cid)).then(function (r) { keepRoute(cid, r && r.route); }, function () { /* 問不到：照預設的 AI 顯示 */ });
+  }
+  // 這位角色實際用的：{ mode, name, route }（沒問到就是預設的 AI）
+  function aiFor(cid) {
+    var r = cid && S.route[cid];
+    return r ? { mode: r.mode, name: r.provider ? r.provider + (r.model ? '・' + r.model : '') : '', route: r } : S.ai;
+  }
+  function prep(cid) { return Promise.all([loadGate(cid), loadRoute(cid)]); }
+  // 綁定的模型沒用上、或找不到這位角色：照實說（{ title, text }；沒事回 null）
+  function routeWhy(cid, name) {
+    var r = cid && S.route[cid]; if (!r) return null;
+    var nm = name || '這位角色', used = r.mode === 'demo' ? '示範模式' : (r.provider || '預設的 AI') + (r.model ? '・' + r.model : '');
+    if (r.char === 'gone') return { title: '找不到這位角色', text: '角色列表裡已經沒有' + nm + '（可能刪掉了），所以這場夢改用你預設的 AI（' + used + '）。' };
+    var f = r.fallback; if (!f) return null;
+    var want = f.provider ? f.provider + (f.model ? '・' + f.model : '') : f.model || '綁定的模型';
+    var t = {
+      gone: nm + '綁定的 AI 服務已經刪掉了，這場夢改用' + used + '。想換一個，到和' + nm + '的聊天設定「TA 用的模型」重新選。',
+      locked: '你的方案只能用餘溫官方，' + nm + '綁定的「' + want + '」這次沒用上，改用' + used + '。',
+      official: '用餘溫官方時由官方安排模型，' + nm + '綁定的「' + (f.model || want) + '」不會用到。',
+      nokey: nm + '綁定的「' + want + '」還沒填金鑰，所以這場夢是示範模式。到「AI 服務」補上金鑰就好。',
+      model: nm + '綁定的「' + want + '」沒用上，改用' + used + '。'
+    }[f.why] || nm + '綁定的「' + want + '」沒用上，改用' + used + '。';
+    return { title: nm + '綁定的模型沒用上', text: t };
+  }
+  function routeNote(cid, name) {
+    var w = routeWhy(cid, name);
+    return w ? '<p class="dr-cut dr-route">' + svg(IC.info) + '<span><b>' + esc(w.title) + '</b>' + esc(w.text) + '</span></p>' : '';
   }
   try { W.listenHost('yw-len-paid', function (e) { var c = e && e.detail && e.detail.coins; if (c != null && c !== '') S.coins = Number(c); }); } catch (e) { /* 略過 */ }
 
@@ -274,7 +324,7 @@
   }
   // 這場夢送出去時會被截掉哪些設定（畫面提示用；示範模式什麼都不送，不提示）
   function cutOf(d, c) {
-    if (S.ai.mode === 'demo' || !d || !c) return [];
+    if (!d || !c || aiFor(c.id).mode === 'demo') return [];
     try { return buildSystem(d, c, rateFor(c)).cut; } catch (e) { return []; }
   }
   function cutNote(cut) {
@@ -301,19 +351,30 @@
   // ---------- 呼叫 AI ----------
   // signal：按「停」時中止（傳給外殼的 fetch，後端收到就停掉模型的請求）
   // long：後端沒有 long 時只收提示的前 4000 字；夢的逐字稿比這長時要帶 long，不然 TA 看不到你最新的那句
-  function callAI(system, prompt, lid, tok, signal) {
-    var l = lenOf(lid), max = tok || l.tok;
+  // cid：這場夢的角色（後端照 TA 在聊天用的模型寫；找不到這位角色就用預設的 AI）
+  function callAI(system, prompt, lid, tok, signal, cid) {
+    var l = lenOf(lid), max = tok || l.tok, body = { system: system, prompt: prompt, maxTokens: max, long: max > 2000 || prompt.length > 3900, timeoutMs: 180000, len: l.id };
+    if (cid) body.characterId = String(cid);
     return D.ask(function (sig) {
-      return api('/api/ai/design', { signal: sig || undefined, body: { system: system, prompt: prompt, maxTokens: max, long: max > 2000 || prompt.length > 3900, timeoutMs: 180000, len: l.id } });
+      return api('/api/ai/design', { signal: sig || undefined, body: body });
     }, signal).then(function (r) {
+      seen(cid, r && r.route);
       var t = String((r && r.text) || '');
       if (!t.trim()) throw new Error('模型沒有寫出東西，請再試一次');
       return { text: t, cut: !!(r && r.truncated) };
     }, function (e) {
+      seen(cid, e && e.data && e.data.route);
       var part = e && e.name !== 'AbortError' && e.data && e.data.partial;
       if (part && words(part) > 40) return { text: String(part), cut: true };
       throw e;
     });
+  }
+  // 後端回的 route：記下來；綁定的模型沒用上時，這次打開第一次遇到就提醒一次（畫面上夢的開頭也一直寫著）
+  function seen(cid, r) {
+    if (!cid || !r) return;
+    keepRoute(cid, r);
+    var d = dreamOf(S.cur), w = routeWhy(cid, (charOf(cid) || {}).name || (d && d.cid === cid ? d.cname : ''));
+    if (w && !S.told[cid + '|' + w.text]) { S.told[cid + '|' + w.text] = 1; setTimeout(function () { toast(w.text, 5200); }, 2700); }
   }
   // 示範模式（還沒接 AI）：內建的幾句，讓你先走一遍流程
   var DEMO = [
@@ -329,12 +390,12 @@
   // 讓 TA 回一句（開場也是這裡）：回傳 { text, cut, demo, drop（因長度沒送出的設定） }
   function reply(d, signal) {
     var c = charFor(d);
-    return loadGate(c.id).then(function () {
+    return prep(c.id).then(function () {
       var rt = rateFor(c);
       if (signal && signal.aborted) { var e = new Error('aborted'); e.name = 'AbortError'; throw e; }
-      if (S.ai.mode === 'demo') return { text: demoReply(d, c), demo: true, level: rt.level };
+      if (aiFor(c.id).mode === 'demo') return { text: demoReply(d, c), demo: true, level: rt.level };
       var sys = buildSystem(d, c, rt);
-      return callAI(sys.text, turnPrompt(d, c), d.len, 0, signal).then(function (r) { return { text: cleanReply(r.text), cut: r.cut, level: rt.level, drop: sys.cut }; });
+      return callAI(sys.text, turnPrompt(d, c), d.len, 0, signal, c.id).then(function (r) { return { text: cleanReply(r.text), cut: r.cut, level: rt.level, drop: sys.cut }; });
     });
   }
 
@@ -478,16 +539,19 @@
       STYLES.filter(function (s) { return !s.rom || rom; }).map(function (s) { return '<button type="button" class="dr-chip" data-t="style" data-id="' + s.id + '" aria-pressed="' + (f.style === s.id) + '">' + s.n + '</button>'; }).join('') + '</div></section>';
     h += '<section class="dr-sec"><div class="dr-h"><b>TA 每次回多長</b><span>之後在夢裡也能改</span></div><div class="dr-lens">' +
       LENS.map(function (l) { return '<button type="button" class="dr-len" data-t="len" data-id="' + l.id + '" aria-pressed="' + (f.len === l.id) + '"><b>' + l.n + '</b><small>' + l.d + '</small></button>'; }).join('') + '</div></section>';
-    h += costBox(lenOf(f.len)) + rateBox(c);
+    h += costBox(lenOf(f.len), '', c) + rateBox(c);
     h += cutNote(cutOf({ len: f.len, world: { name: f.name, desc: f.desc, me: f.me, ta: f.ta, open: f.open, style: f.style }, msgs: [] }, c));
     return h;
   }
-  function costBox(l, what) {
-    var ic = svg(IC.coin);
-    if (S.ai.mode === 'demo') return '<div class="dr-info"><h3>' + ic + '示範模式</h3><p>還沒有接上 AI：TA 會用內建的幾句陪你走一遍流程。到「AI 服務」接上餘溫官方或自己的模型，TA 就會真的照你們的夢接戲。</p><button type="button" class="dr-link" data-t="ai">打開 AI 服務</button></div>';
-    if (S.ai.mode === 'own') return '<div class="dr-info"><h3>' + ic + '用你自己的 AI' + (S.ai.name ? '（' + esc(S.ai.name) + '）' : '') + '</h3><p>不扣虹幣，費用由你的服務商計算。' + (what || '') + '</p></div>';
+  // c：這場夢的角色（照 TA 實際用的模型顯示：綁定了自己的服務商就不扣虹幣、綁定了官方就照聊天計價）
+  function costBox(l, what, c) {
+    var ic = svg(IC.coin), ai = aiFor(c && c.id), r = ai.route, why = c ? routeWhy(c.id, c.name) : null;
+    var note = why ? '<div class="dr-info dr-route"><h3>' + svg(IC.info) + esc(why.title) + '</h3><p>' + esc(why.text) + '</p>' + (r && r.fallback && r.fallback.why === 'nokey' ? '<button type="button" class="dr-link" data-t="ai">打開 AI 服務</button>' : '') + '</div>' : '';
+    var mine = r && r.bound && r.honoured ? '跟聊天一樣，用' + esc(c.name) + '綁定的模型。' : '';
+    if (ai.mode === 'demo') return note + '<div class="dr-info"><h3>' + ic + '示範模式</h3><p>' + (c && c.data && c.data.sandbox === true && !why ? esc(c.name) + '是新手教學的角色，夢裡也只用內建的幾句，不連網、不計費。' : '還沒有接上 AI：TA 會用內建的幾句陪你走一遍流程。到「AI 服務」接上餘溫官方或自己的模型，TA 就會真的照你們的夢接戲。') + '</p>' + (why ? '' : '<button type="button" class="dr-link" data-t="ai">打開 AI 服務</button>') + '</div>';
+    if (ai.mode === 'own') return note + '<div class="dr-info"><h3>' + ic + '用你自己的 AI' + (ai.name ? '（' + esc(ai.name) + '）' : '') + '</h3><p>' + mine + '不扣虹幣，費用由你的服務商計算。' + (what || '') + '</p></div>';
     var pr = price(l);
-    return '<div class="dr-info"><h3>' + ic + '用餘溫官方' + (pr ? '：每句最多 ' + num(pr.rc) + ' 虹幣' : '') + '</h3><p>夢裡 TA 的每一句，和一般聊天一樣算' + (pr ? '（聊天長度「<b>' + esc(pr.name) + '</b>」）' : '') + '：先用每日的聊天額度，用完了照聊天的規則問你要不要用虹幣，寫完照實際字數結算。' +
+    return note + '<div class="dr-info"><h3>' + ic + '用餘溫官方' + (pr ? '：每句最多 ' + num(pr.rc) + ' 虹幣' : '') + '</h3><p>' + mine + '夢裡 TA 的每一句，和一般聊天一樣算' + (pr ? '（聊天長度「<b>' + esc(pr.name) + '</b>」）' : '') + '：先用每日的聊天額度，用完了照聊天的規則問你要不要用虹幣，寫完照實際字數結算。' +
       (S.coins != null ? '你現在有 <b>' + num(S.coins) + '</b> 虹幣。' : '') + (what || '') + '</p></div>';
   }
   function rateBox(c) {
@@ -504,7 +568,7 @@
     var f = S.f;
     if (f.step === 1) return '<div class="dr-go"><button type="button" class="dr-btn" data-t="next"' + (f.cid ? '' : ' disabled') + '>下一步：選世界</button></div>';
     if (f.step === 2) return '';
-    var pr = S.ai.mode === 'official' ? price(lenOf(f.len)) : null;
+    var pr = aiFor(f.cid).mode === 'official' ? price(lenOf(f.len)) : null;
     return '<div class="dr-go"><button type="button" class="dr-btn" data-t="start">' + svg(IC.moon) + '入夢' + (pr ? '<small>（每句最多 ' + num(pr.rc) + ' 虹幣）</small>' : '') + '</button></div>';
   }
 
@@ -522,7 +586,7 @@
       (w.desc ? '<p>' + esc(w.desc) + '</p>' : '') +
       '<p class="who">你：' + esc(w.me || '你自己') + '<br>' + esc(c.name) + '：' + esc(w.ta || '照個性自己決定') + '</p>' +
       (d.from ? '<p class="from">從另一個夢的第 ' + d.from.n + ' 句分出來的分支</p>' : '') +
-      '<small>這是一場夢，不會寫進你們的聊天記錄</small>' + cutNote(cutOf(d, c)) + '</div>';
+      '<small>這是一場夢，不會寫進你們的聊天記錄</small>' + cutNote(cutOf(d, c)) + routeNote(d.cid, c.name) + '</div>';
     // 「回到夢裡」之前的小記：放在當時寫到的那一句後面（句子後來變少了就放在最後）
     var past = Array.isArray(d.wakes) ? d.wakes : [], n = d.msgs.length;
     var pastAt = function (i) { return past.filter(function (w) { var k = Math.min(Math.max(1, w.n || n), n); return k === i + 1; }).map(function (w) { return wakeCard(w, c, true); }).join(''); };
@@ -588,7 +652,7 @@
   function pickChar(id) {
     var f = S.f;
     if (f.cid !== id) { f.cid = id; f.ideas = []; if (f.tpl && tplOf(f.tpl) && tplOf(f.tpl).rom) f.tpl = ''; }
-    render(); loadGate(id).then(function () { if (S.view === 'new') render(); });
+    render(); prep(id).then(function () { if (S.view === 'new') render(); });
   }
   function useTpl(id) {
     var f = S.f, c = charOf(f.cid), t = tplOf(id);
@@ -615,19 +679,19 @@
     if (busy) return;
     var c = charOf(S.f.cid); if (!c) return;
     setBusy(true, '正在替你們想三個世界…', '大約要等十幾秒。');
-    loadGate(c.id).then(function () {
+    prep(c.id).then(function () {
       var rt = rateFor(c), rom = rt.rom;
-      if (S.ai.mode === 'demo') return DEMO_IDEAS.slice();
+      if (aiFor(c.id).mode === 'demo') return DEMO_IDEAS.slice();
       var sys = ['【分級】\n' + rateLines(rt, c),
         '你是「餘溫」App 夢境功能的企劃，替使用者和角色想 IF 線／AU（平行世界）的點子：要能讓兩個人一句一句演下去的開場。',
         '【角色】\n' + profile(c, 2200),
         '【輸出】只輸出 JSON 陣列，剛好三個物件，不要其他文字：[{"name":"世界名稱（12 字內）","desc":"世界設定（70 字內）","me":"使用者在這個世界的身分（20 字內）","ta":"' + c.name + '在這個世界的身分（24 字內）","open":"開場情境（60 字內）","style":"warm|daily|adventure|mystery|bitter|funny' + (rom ? '|sweet' : '') + ' 選一個"}]。',
         '三個要彼此很不一樣，貼合' + c.name + '的個性、職業和背景；不要直接用校園、古風、末日、賽博、西幻、職場這些老套的設定。繁體中文。'].join('\n\n');
-      return callAI(sys, '替我和' + c.name + '想三個夢境世界。', 'daily', 1400).then(function (r) { return parseIdeas(r.text); });
+      return callAI(sys, '替我和' + c.name + '想三個夢境世界。', 'daily', 1400, null, c.id).then(function (r) { return parseIdeas(r.text); });
     }).then(function (list) {
       if (!list.length) throw new Error('AI 想的格式不對，請再試一次');
       S.f.ideas = list.slice(0, 3); render(); setTimeout(function () { var el = document.getElementById('drideas'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 40);
-      if (S.ai.mode === 'demo') toast('示範模式：這是內建的三個點子');
+      if (aiFor(c.id).mode === 'demo') toast('示範模式：這是內建的三個點子');
     }, function (e) { toast(errMsg(e), 4200); }).then(function () { setBusy(false); });
   }
   function parseIdeas(t) {
@@ -658,7 +722,7 @@
     if (!f.desc && !f.open) { toast('寫一點世界設定或開場情境'); var o = document.getElementById('drdesc'); if (o) o.focus(); return; }
     if (styleOf(f.style).rom && !romOK(c)) f.style = 'warm';
     var t = tplOf(f.tpl), now = Date.now();
-    var d = { id: D.newId(), cid: c.id, cname: c.name, at: now, upd: now, len: f.len, demo: S.ai.mode === 'demo', level: rateFor(c).level,
+    var d = { id: D.newId(), cid: c.id, cname: c.name, at: now, upd: now, len: f.len, demo: aiFor(c.id).mode === 'demo', level: rateFor(c).level,
       wall: t ? t.wall : ['abyss', 'vapor', 'gothic-live'][Math.floor(Math.random() * 3)], hue: t ? t.hue : '170,160,240',
       world: { tpl: f.tpl || 'custom', name: f.name.slice(0, 24), desc: f.desc.slice(0, 300), me: f.me.slice(0, 60), ta: f.ta.slice(0, 80), open: f.open.slice(0, 300), style: f.style },
       msgs: [] };
@@ -889,13 +953,14 @@
   // 醒來：寫「醒來後的小記」，可選讓 TA 隱約記得
   function wake() {
     var d = dreamOf(S.cur); if (!d || busy) return;
-    var c = charFor(d), demo = S.ai.mode === 'demo', keep = !demo;
+    if (!S.route[d.cid] && !S.asked[d.cid] && needRoute(charOf(d.cid))) { loadRoute(d.cid).then(wake); return; }   // 先問到 TA 用哪個模型（價格、示範照那個顯示）
+    var c = charFor(d), demo = aiFor(d.cid).mode === 'demo', keep = !demo;
     if (d.msgs.length < 2) { closeSheet(); toast('再多演幾句再醒來吧'); return; }
     function body() {
       return '<h2>從夢裡醒來</h2><p>結束「' + esc(d.world.name) + '」：會寫一段醒來後的小記，之後還可以「回到夢裡」接著演（小記會留著）。</p>' +
         (demo ? '<div class="dr-info"><h3>' + svg(IC.info) + '示範模式</h3><p>小記是內建的示範文字，標「示範」，不會讓' + esc(c.name) + '在聊天裡記得。</p></div>'
           : '<button type="button" class="dr-row" data-s="keep" aria-pressed="' + keep + '"><span class="dr-check">' + (keep ? '✓' : '') + '</span><span><b>讓' + esc(c.name) + '隱約記得這個夢</b><small>之後在聊天裡，TA 可能會說「我好像夢到你了…」——只記得片段，不會當成真的發生過；隨時可以取消</small></span></button>' +
-            costBox(lenOf('daily'), '寫小記算一句「' + lenOf('daily').n + '」的回覆。')) +
+            costBox(lenOf('daily'), '寫小記算一句「' + lenOf('daily').n + '」的回覆。', c)) +
         '<button type="button" class="dr-btn" data-s="ok">' + svg(IC.sun) + '醒來</button><button type="button" class="dr-ghost" data-s="x">再睡一下</button>';
     }
     var onClick = function (a) {
@@ -917,14 +982,14 @@
     sheet(body(), onClick);
   }
   function wakeNote(d, c) {
-    return loadGate(c.id).then(function () {
+    return prep(c.id).then(function () {
       var rt = rateFor(c), w = d.world;
-      if (S.ai.mode === 'demo') return { title: '醒來的時候', text: '你醒來的時候，窗外的天剛亮。夢裡的「' + w.name + '」還清楚得像真的：你是' + (w.me || '你自己') + '，' + c.name + '是' + (w.ta || '另一個樣子的 TA') + '。\n\n細節一點一點淡掉了，只剩下那句話還在耳邊。你想，等一下要不要跟 TA 說，你夢到 TA 了。', ta: '好像夢到一個很遠的地方，你也在。', demo: true };
+      if (aiFor(c.id).mode === 'demo') return { title: '醒來的時候', text: '你醒來的時候，窗外的天剛亮。夢裡的「' + w.name + '」還清楚得像真的：你是' + (w.me || '你自己') + '，' + c.name + '是' + (w.ta || '另一個樣子的 TA') + '。\n\n細節一點一點淡掉了，只剩下那句話還在耳邊。你想，等一下要不要跟 TA 說，你夢到 TA 了。', ta: '好像夢到一個很遠的地方，你也在。', demo: true };
       var sys = ['【分級】\n' + rateLines(rt, c),
         '你是「餘溫」App 夢境功能的記錄者：使用者剛從一場和' + c.name + '一起做的夢裡醒來，替使用者寫一段「醒來後的小記」。這場夢是 IF 線／平行世界，不是真的發生過的事。',
         '【夢的世界】' + w.name + '：' + (w.desc || '') + '\n使用者在夢裡是：' + (w.me || '自己') + '；' + c.name + '在夢裡是：' + (w.ta || '另一個身分的自己'),
         '【輸出格式】\n第一行：小記的標題（12 字以內，不加符號）\n空一行\n正文：120～220 字，用「你」寫使用者醒來後還記得的夢——夢裡發生了什麼、你們之間的某個瞬間、醒來後留下的感覺。像剛睡醒寫在床邊的筆記，有一點恍惚。\n空一行\n最後一行用「TA：」開頭：用' + c.name + '的第一人稱寫一句 TA 醒來後隱約記得的片段（30 字以內，模糊、不完整，照 TA 的說話方式）。\n不要 Markdown 符號。'].join('\n\n');
-      return callAI(sys, '【這場夢的內容（由舊到新）】\n' + transcript(d, c) + '\n\n照格式寫醒來後的小記。', 'daily', 900).then(function (r) { return parseWake(r.text); });
+      return callAI(sys, '【這場夢的內容（由舊到新）】\n' + transcript(d, c) + '\n\n照格式寫醒來後的小記。', 'daily', 900, null, c.id).then(function (r) { return parseWake(r.text); });
     });
   }
   function parseWake(t) {
@@ -1084,7 +1149,7 @@
     else if (a === 'ai') W.go('AI.html');
     else if (a === 'theater') W.go('Theater.html');
     else if (a === 'start') start();
-    else if (a === 'open') { S.cur = b.getAttribute('data-id'); go('chat'); toBottom(); }
+    else if (a === 'open') { var oid = S.cur = b.getAttribute('data-id'), od = dreamOf(oid); go('chat'); toBottom(); if (od) loadRoute(od.cid).then(function () { if (S.view === 'chat' && S.cur === oid && !busy) render(false); }); }
     else if (a === 'msg') { if (!busy) msgMenu(+b.getAttribute('data-i')); }
     else if (a === 'reply') turn(S.cur);
     else if (a === 'regen') regen();
@@ -1119,7 +1184,7 @@
   function useChar(id) {
     if (!id || !charOf(id)) return false;
     S.f = blankForm(); S.f.len = defLen(); S.f.cid = id; S.f.step = 2; S.back = ['list']; S.view = 'new'; S.cur = null;
-    loadGate(id).then(function () { if (S.view === 'new') render(); });
+    prep(id).then(function () { if (S.view === 'new') render(); });
     return true;
   }
   var ready = false, want0 = pending();
@@ -1137,7 +1202,7 @@
     Promise.all([loadChars(), loadAI()]).then(function () {
       if (busy) return;
       if (id && useChar(id)) { closeSheet(); render(true); return; }
-      if (S.view === 'new' && S.f.cid) loadGate(S.f.cid).then(function () { if (S.view === 'new') render(); });
+      if (S.view === 'new' && S.f.cid) prep(S.f.cid).then(function () { if (S.view === 'new') render(); });
       if (!sheetWrap.firstChild && S.view !== 'chat') render();
     });
   });

@@ -23894,6 +23894,38 @@ function ywRoutingRole(db, id) {
   const row = db.get("SELECT name, data FROM characters WHERE id = ?", id);
   return row ? { name: row.name, data: st(row.data, {}) || {} } : null;
 }
+// /api/ai/design 帶 characterId（夢境、小劇場；之後直播主持、電台旁白、筆記的 AI 批註也用）：照那位角色在聊天用的同一條路選模型。
+// 回報這次實際用哪個服務、模型，以及 TA 綁定的模型有沒有用上（沒用上就寫原因，畫面照實告訴使用者，不默默換掉）。
+// mode：demo（示範／教學腳本，不連網、不計費）、official（餘溫官方，照聊天計價）、own（使用者自己的服務商，不扣虹幣）。
+// fallback.why：gone＝綁定的服務已經刪掉；locked＝方案只能用餘溫官方；official＝用官方時由官方決定模型；nokey＝綁定的服務沒有金鑰；model＝綁定的模型沒用上。
+function ywDesignCid(v) {
+  return typeof v === "string" && v.length > 0 && v.length <= 64 ? v : "";
+}
+function ywDesignRoute(e, cid, client, role) {
+  try {
+    return ywDesignRoute0(e, cid, client, role);
+  } catch (err) {
+    console.warn("[design-route]", err?.message);
+    return null;
+  }
+}
+function ywDesignRoute0(e, cid, client, role) {
+  const L = e.llm.configs(), src = client && client.ywSrc, at = src && src.providerId ? L.find((p) => p.id === src.providerId) : null;
+  const demo = !client || client.name === "mock" || client.name === "sandbox", b = role && role.data && role.data.model;
+  const bound = !!(b && typeof b === "object" && (b.providerId || b.model));
+  const r = { mode: demo ? "demo" : src && src.official ? "official" : "own", provider: demo ? "" : String(at ? at.name || "" : client.name || "").slice(0, 40), model: demo ? "" : String(client.model || "").slice(0, 80), bound };
+  if (cid) r.char = role ? "ok" : "gone";
+  if (!bound || e.llm.forceMock || role.data.sandbox === true) return r;
+  const want = b.providerId ? L.find((p) => p.id === b.providerId) : null;
+  let why = "";
+  if (b.providerId && !want) why = "gone";
+  else if (demo) why = want && !want.apiKey ? "nokey" : "locked";
+  else if (b.providerId && src && src.providerId !== b.providerId) why = "locked";
+  else if (b.model && client.model !== b.model) why = src && src.official ? "official" : "model";
+  r.honoured = !why;
+  if (why) r.fallback = { why, provider: want ? String(want.name || "").slice(0, 40) : "", model: String(b.model || (want && want.model) || "").slice(0, 80) };
+  return r;
+}
 function ywKinName(role, id) {
   return role && (ywKinIds.has(String(id)) || role.data.familyLock === true) ? String(role.name) : "";
 }
@@ -49536,19 +49568,24 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
       console.warn("[asr-hints]", e10?.message);
     }
     return c.json({ hints: o10.slice(0, ywKt.n), max: ywKt.n });
+  }), /* 帶 characterId 時先問：這位角色現在會用哪個服務、模型（不叫模型、不計費），夢境／小劇場用來照實顯示價格和「TA 綁定的模型有沒有用上」 */
+  i.get("/api/ai/design", (c) => {
+    const ywCid = ywDesignCid(c.req.query("characterId")), ywRole = ywCid ? ywRoutingRole(A.db, ywCid) : null;
+    return c.json({ route: ywDesignRoute(A, ywCid, A.llm.get(ywRole ? { characterId: ywCid } : {}), ywRole) });
   }), i.post("/api/ai/design", async (c) => {
-    const E = await c.req.json().catch(() => null) ?? {}, ywIm = E.image && typeof E.image.data === "string" && /^image\/(png|jpeg|webp|gif)$/.test(String(E.image.mime)) && E.image.data.length < 3e6 && A.llm.get()?.vision !== false ? { type: "image", mime: String(E.image.mime), data: E.image.data } : null, ywMs = Number(E.timeoutMs) > 0 ? Math.min(3e5, Math.max(1e4, Number(E.timeoutMs))) : 0, ywAc = ywMs ? new AbortController() : null, ywTm = ywAc ? (c.req.raw?.signal?.addEventListener?.("abort", () => ywAc.abort(), { once: true }), setTimeout(() => ywAc.abort(), ywMs)) : 0, ywLate = (ywP) => c.json({ error: `等了 ${Math.round(ywMs / 1e3)} 秒，模型還沒寫完。`, why: "timeout", ...ywP && String(ywP).trim() ? { partial: String(ywP) } : {} }, 504);
+    // characterId（選填）：照那位角色聊天用的同一條路選模型（A.llm.get，綁定的模型、親情鎖、國服規範都一樣）；找不到這位角色就跟沒帶一樣用預設。計價（ywK）不變。
+    const E = await c.req.json().catch(() => null) ?? {}, ywCid = ywDesignCid(E.characterId), ywRole = ywCid ? ywRoutingRole(A.db, ywCid) : null, ywLl = (() => { try { return A.llm.get(ywRole ? { characterId: ywCid } : {}); } catch { return null; } })(), ywRt = ywLl ? ywDesignRoute(A, ywCid, ywLl, ywRole) : null, ywIm = E.image && typeof E.image.data === "string" && /^image\/(png|jpeg|webp|gif)$/.test(String(E.image.mime)) && E.image.data.length < 3e6 && ywLl?.vision !== false ? { type: "image", mime: String(E.image.mime), data: E.image.data } : null, ywMs = Number(E.timeoutMs) > 0 ? Math.min(3e5, Math.max(1e4, Number(E.timeoutMs))) : 0, ywAc = ywMs ? new AbortController() : null, ywTm = ywAc ? (c.req.raw?.signal?.addEventListener?.("abort", () => ywAc.abort(), { once: true }), setTimeout(() => ywAc.abort(), ywMs)) : 0, ywLate = (ywP) => c.json({ error: `等了 ${Math.round(ywMs / 1e3)} 秒，模型還沒寫完。`, why: "timeout", ...ywP && String(ywP).trim() ? { partial: String(ywP) } : {}, route: ywRt }, 504);
     let ywFin = null;
     try {
-      const ywLn = /^(minimal|daily|detailed|immersive|story|novel)$/.test(String(E.len || "")) ? String(E.len) : "", r10 = await A.llm.get().stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: ywIm ? [ywIm, { type: "text", text: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }] : String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
+      const ywLn = /^(minimal|daily|detailed|immersive|story|novel)$/.test(String(E.len || "")) ? String(E.len) : "", r10 = await (ywLl || A.llm.get(ywRole ? { characterId: ywCid } : {})).stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: ywIm ? [ywIm, { type: "text", text: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }] : String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
         ywFin = f;
       } }), ywTx = String(r10 ?? "");
       if (ywAc?.signal.aborted && !ywFin?.reason) return ywLate(ywTx);
-      if (!ywTx.trim()) return ywAc?.signal.aborted ? ywLate() : c.json({ error: "模型沒有輸出任何內容。請再試一次；一直這樣的話請換一個模型。", why: "empty" }, 502);
-      return c.json({ text: ywTx, ...ywFin?.truncated ? { truncated: true } : {}, ...E.image && !ywIm ? { noImage: true } : {} });
+      if (!ywTx.trim()) return ywAc?.signal.aborted ? ywLate() : c.json({ error: "模型沒有輸出任何內容。請再試一次；一直這樣的話請換一個模型。", why: "empty", route: ywRt }, 502);
+      return c.json({ text: ywTx, ...ywFin?.truncated ? { truncated: true } : {}, ...E.image && !ywIm ? { noImage: true } : {}, route: ywRt });
     } catch (d) {
       const ywNet = d instanceof TypeError && /fetch|network|load failed/i.test(String(d.message || ""));
-      return ywAc?.signal.aborted ? ywLate() : c.json({ error: ywNet ? "連不上模型供應商。請檢查網路；一直這樣的話，到「AI 設定」確認服務網址。" : String(d && d.message || "").slice(0, 200) || "生成失敗", why: d && d.ywWhy || (d instanceof AJ ? "refusal" : d instanceof TypeError ? "net" : d && d.status ? "http" : ""), status: d && d.status || 0 }, 502);
+      return ywAc?.signal.aborted ? ywLate() : c.json({ error: ywNet ? "連不上模型供應商。請檢查網路；一直這樣的話，到「AI 設定」確認服務網址。" : String(d && d.message || "").slice(0, 200) || "生成失敗", why: d && d.ywWhy || (d instanceof AJ ? "refusal" : d instanceof TypeError ? "net" : d && d.status ? "http" : ""), status: d && d.status || 0, route: ywRt }, 502);
     } finally {
       ywTm && clearTimeout(ywTm);
     }
