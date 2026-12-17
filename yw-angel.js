@@ -1168,6 +1168,50 @@
     }
     return out;
   }
+  // ---------- 生活動態（N9）：今天的生活足跡＋心情 → 一則「依資料整理」的動態（gen 'sys'，不叫模型、不計費） ----------
+  // 資料只來自 D.life(id, since)（index.app.js 的 ywAnLife）：生活模擬今天寫成的生活／作品足跡「標題」（src ai）和情緒引擎的心情 label。
+  // 那邊已經擋掉：一鍵暫停、「誰可以主動找你」不讓 TA 主動、拉黑／限制主動、關了「分享生活」、你按過「這段不對」的足跡；
+  // 內文、聊天、記憶一個字都不讀，所以私聊說過的話不會出現在公開動態。這裡再擋：ANGEL.NET 的封鎖／靜音、睡著、停用的帳號、
+  // 過濾不過的字（D.bad）、很難受的字（D.crisis）。每位角色一天最多 LIFE_DAY 則、一次 tick 最多 LIFE_TICK 則。
+  // 不是模型寫的，所以不登記成 slot 種類（slot 一定經過模型）；basis：{ src:'life', facts, fp:[足跡編號], mood }。
+  var LIFE_DAY = 1, LIFE_TICK = 2, LIFE_ITEMS = 4, LIFE_LIKE = '{"src":"life",%';   // basis 一定是 JSON.stringify 寫的、src 在最前面（不用 json_extract：壞掉的 basis 會讓整句出錯）
+  function lifeCount(db, id, d0) {
+    return Number((db.get("SELECT COUNT(*) n FROM an_posts INDEXED BY idx_an_posts_author WHERE author = ? AND created_at >= ? AND gen = 'sys' AND kind = 'post' AND basis LIKE ?", id, d0, LIFE_LIKE) || {}).n) || 0;
+  }
+  function lifeText(items, mood) {
+    var seen = [], t = [];
+    items.forEach(function (x) {
+      var s = clip(String(x.title).replace(/https?:\/\/\S+/g, '').replace(/[\u0000-\u001f\u007f]/g, ' '), 24);
+      if (s && seen.indexOf(s) < 0) { seen.push(s); t.push(s); }
+    });
+    return t.length ? clip('今天的生活紀錄：' + t.join('、') + '。' + (mood ? '心情：' + mood + '（模擬）' : ''), 160) : '';
+  }
+  function lifePosts(D, acc, b, now) {
+    var out = [];
+    if (typeof D.life !== 'function') return out;   // 舊的 index.app.js 沒有給：不做
+    var db = D.db, d = new Date(now); d.setHours(0, 0, 0, 0);
+    var d0 = d.getTime();
+    acc.forEach(function (a) {
+      if (out.length >= LIFE_TICK || !a.mine || !a.active || !a.ai || a.kind === 'news' || b[a.id]) return;
+      var h = J(a.habit, {});
+      if (h.sleep && D.awake && !D.awake({ sleep: h.sleep }, now)) return;
+      if (lifeCount(db, a.id, d0) >= LIFE_DAY) return;
+      var r = null;
+      try { r = D.life(a.id, d0); } catch (e) { r = null; }
+      if (!r || !r.ok || !Array.isArray(r.items)) return;
+      var items = r.items.filter(function (x) { return x && typeof x.id === 'string' && typeof x.title === 'string' && x.title.trim(); }).slice(0, LIFE_ITEMS);
+      var mood = typeof r.mood === 'string' ? clip(r.mood, 4) : '';
+      var text = items.length ? lifeText(items, mood) : '';
+      if (!text || (D.bad && D.bad(text)) || (D.crisis && D.crisis(text))) return;
+      var id = D.id('ap_'), facts = [a.name + '今天的生活足跡（生命檔案的經歷，' + items.length + ' 筆）'];
+      if (mood) facts.push('情緒模擬此刻的心情：' + mood);
+      db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES(?,?,'post',?,'sys',?,'public',?)", id, a.id, text,
+        JSON.stringify({ src: 'life', facts: facts, fp: items.map(function (x) { return x.id; }), mood: mood || null }), now);
+      log(D, a.id, 'post', null, clip(text, 40));
+      out.push(id);
+    });
+    return out;
+  }
   function likesFor(D, p, ctx) {
     if (!p || p.deleted || p.vis === 'private' || J(p.basis, {}).crisis) return 0;
     const postId=p.id, db=D.db, now=D.now();
@@ -1521,6 +1565,8 @@
       var sched = await scheduleFacts(D, acc, now, c);
       res.stories = (Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE kind = 'story'") || {}).n) || 0) - nStory0;
       var made = spread.map(function (x) { return x.news; });
+      var life = lifePosts(D, acc, b, now);   // 生活動態（N9）：依資料整理，不叫模型
+      res.life = life.length; made = made.concat(life);
       // 模型：設定允許、今天還有次數、離上次夠久，才呼叫一次；上次沒寫成的原因要你處理（額度、金鑰…）就先不自動再試
       var F = FREQ[c.freq], llm = c.ai && D.llm ? D.llm() : null;
       if (s.fail && (!llm || s.fail.by !== fpOf(llm))) s.fail = null;   // 換了模型（或拿掉了）：舊的原因不算數
