@@ -29,7 +29,8 @@ const outage={'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outa
   'collector-outage':'yw-percept-collect.js',
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
-const successful=['connect','identity','new','ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
+const successful=['connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   path=path.split('?')[0];
   const type=path.endsWith('.wasm')?'application/wasm':path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':'text/javascript';
@@ -39,7 +40,7 @@ function resource(path,content='',headers={}){
 function fixture(mode){
   const previous='yw-shell-older';
   const stores=new Map();
-  if(mode!=='new'){
+  if(!firstUse.includes(mode)){
     stores.set(previous,new Map(['index.html','index.app.js','yw-sqlite.wasm'].map(path=>[scope+path,resource(path,path)])));
     stores.set('yw-pages-older',new Map());
     for(const entry of retained[mode]||[]){
@@ -67,7 +68,7 @@ function fixture(mode){
       const items=stores.get(name);
       return {
         async match(url){return items.get(url);},
-        async add(url){items.set(url,resource(url,'offline'));},
+        async add(){assert.fail('the offline page must be checked before writing');},
         async put(url,file){
           if(mode==='full'&&url.endsWith('/os/Main.dc.html'))throw new DOMException('full','QuotaExceededError');
           items.set(url,file);
@@ -85,6 +86,12 @@ function fixture(mode){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(firstUse.includes(mode)){
+      if(mode==='new-offline')throw new TypeError('offline');
+      if(mode==='new-private')return resource(path,'account',{'Cache-Control':'private'});
+      if(mode==='new-vary')return resource(path,'account',{Vary:'Cookie'});
+      if(mode==='new-wrong-mime')return resource(path,'unavailable',{'Content-Type':'text/plain'});
+    }
     if(path==='index.html')return resource(path,mode==='mismatch'?'old build':document);
     if(mode==='versioned-type'&&path.startsWith('os/proactive.js?'))return resource(path,'error page',{'content-type':'text/html'});
     if(outage[mode]===path)return new Response('busy',{status:503});
@@ -105,9 +112,9 @@ function fixture(mode){
   }
   return {required,network,stores,dispatch,previous,verify(){
     assert.equal(stores.get(unrelated),intact);
-    if(mode==='new'){
-      assert.deepEqual([...stores.get(current).keys()],[scope+'offline.html']);
-      assert.equal(network.length,0);
+    if(firstUse.includes(mode)){
+      assert.deepEqual([...(stores.get(current)?.keys()||[])],mode==='new'?[scope+'offline.html']:[]);
+      assert.deepEqual(network,['offline.html']);
     }else if(successful.includes(mode)){
       const apps=retained[mode]||[];
       assert.equal(conditional,2+apps.length);

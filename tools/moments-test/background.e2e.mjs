@@ -119,9 +119,14 @@ try {
   const success=await release('正常的校刊動態');
   console.log('role permission withdrawn');
   await toggle(false);
+  // A post notification can refresh the feed just after re-enabling it.
+  // Prepare the missed post first. Otherwise that read sees a completed
+  // day and consumes the new controller's 30-second sweep window.
+  await page.evaluate(()=>arm());
   await toggle(true);
-  await trigger(1);
+  await page.evaluate(()=>catchUp());
   await pending();
+  await page.evaluate(()=>catchUp());
   await page.evaluate(()=>YWVecMemApp.db.setSetting('yw:initMode','none'));
   const revoked=await release('撤回權限後的回覆');
   await toggle(false);
