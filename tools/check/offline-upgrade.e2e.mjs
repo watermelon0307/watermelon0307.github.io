@@ -144,6 +144,7 @@ async function sendWhileOffline(chat){
   pass('斷網按送出，完成本機寫入後再斷網重開，草稿已清空，保留一個氣泡與一則手動等待');
 }
 const checkNotes=process.env.OFFLINE_NOTES==='1';
+const audio=process.env.OFFLINE_AUDIO==='1'?await import('./offline-audio.mjs'):null;
 const deviceApps=['1','bottle'].includes(process.env.OFFLINE_DEVICE)?await import('./offline-device.mjs'):null;
 const workspace=process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
@@ -218,6 +219,12 @@ async function checkChat(expected) {
       return db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content;
     });
     assert.equal(restored,message);
+    if (audio && expected===build) {
+      report.audio=await audio.verify(page,auditCache,report.audioBefore);
+      assert.deepEqual(report.audio.imported,report.audioBefore.imported);
+      pass('本機匯入的測試音檔在離線換版後仍指派給聊天，音檔雜湊一致，快取網址無該音檔');
+      pass('離線重開配樂設定仍維持關閉，可修改播放模式，已下載且未變更的公開資源沒有重新下載');
+    }
     if (deviceApps && expected===build) {
       report.device=await deviceApps.verify(page,build,auditCache);
       pass('換版後立即斷網，裝置設定可進入捷徑，主畫面能讀取先前的天氣，程式逐一符合新版');
@@ -495,6 +502,7 @@ try {
   },message);
   await warmCache(old,chatApps?[...complete,...chatApps.ensure]:complete);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
+  if (audio) report.audioBefore=await audio.prepare(page,old);
   if (deviceApps) report.deviceBefore=await deviceApps.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
@@ -544,18 +552,22 @@ try {
     await page.goto(base+'/check.html');
     pass('工作空間腳本中斷，斷網後舊版仍保留待辦、釘選與分享設定');
   }
-  if(deviceApps){
-    report.deviceInterrupted={};
-    for(const file of deviceApps.interrupted){
+  for(const [app,key,label] of [
+    [audio,'audioInterrupted','配樂程式或設定下載中斷時保留完整舊版'],
+    [deviceApps,'deviceInterrupted','捷徑或已使用的天氣模組下載中斷時保留完整舊版']
+  ]){
+    if(!app)continue;
+    report[key]={};
+    for(const file of app.interrupted){
       drop=file;
       const state=await update();
       const previous=await shell(old);
-      report.deviceInterrupted[file]={state,previous};
+      report[key][file]={state,previous};
       assert.equal(state,'redundant',file);
       assert.deepEqual(previous,report.original);
       assert.equal((await shell(build)).files,0);
     }
-    pass('捷徑或已使用的天氣模組下載中斷時保留完整舊版');
+    pass(label);
   }
   if(chatApps){
     report.chatInterrupted={};
@@ -644,7 +656,7 @@ try {
     await page.goto(base+'/check.html');
   }
   drop='';
-  if(chatApps)chatRequests=[];
+  if(chatApps||audio)chatRequests=[];
   // Exercise missed updatefound deterministically, independent of machine load.
   const race=process.env.OFFLINE_RACE;
   if(race) {
@@ -666,10 +678,9 @@ try {
   report.upgraded={state:active,cache:await shell(build)};
   log('upgrade');
   assert.equal(active,'activated');
-  if(chatApps){
-    report.chatRequests=await chatApps.checkRequests(chatRequests,previous);
-    chatRequests=null;
-  }
+  if(audio)audio.checkDownloads(chatRequests);
+  if(chatApps)report.chatRequests=await chatApps.checkRequests(chatRequests,previous);
+  chatRequests=null;
   assert.deepEqual(report.upgraded.cache.missing,[]);
   assert.equal((await shell(old)).files,0);
   assert.equal((await shell('abandoned')).files,0);

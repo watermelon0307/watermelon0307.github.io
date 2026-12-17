@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v1514-auto1";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v1515-audio1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -42,6 +42,8 @@ const PRIVACY_BUNDLE = [
   "os/Percept.html", "os/liquid-glass.css", "os/liquid-glass.js",
   "os/Device.html", "os/ai.css", "os/device.css", "os/device-page.js", "os/skin/Device.css"
 ];
+// 配樂引擎每次換版保留。設定頁只在用過時下載，不預載音檔。
+const OST_BUNDLE = ["os/OST.html", "os/ost-page.js", "os/ost-page.css", "os/skin/OST.css"];
 // 裝置頁只探測捷徑是否存在。只在實際開過時保留捷徑頁的相依檔，不快取收件匣的 API。
 const SHORTCUTS_BUNDLE = ["os/Shortcuts.html", "os/shortcuts-page.js", "os/shortcuts.css", "os/skin/Shortcuts.css"];
 const SHORTCUTS_FILES = [...SHORTCUTS_BUNDLE, "yw-idn.js", "os/bridge.js", "os/bridge.css", "os/ai.css", "os/phone-theme.css"];
@@ -62,7 +64,7 @@ const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js",
 const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261217d", "os/dream.js?v=20261217e", "os/skin/Dream.css"];
 const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/clock3d.js", "os/slash.js", "os/skin/Clock.css"];
 const APP_REOPEN = [
-  SHORTCUTS_BUNDLE, NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
+  OST_BUNDLE, SHORTCUTS_BUNDLE, NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
   [...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
   LIFE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js"]
 ];
@@ -117,7 +119,7 @@ const SHELL_LIST = [
   "os/w3d-gpu.js", "os/Manor.html", "os/manor/map.css", "os/manor/map.js", "os/manor/explore.js", "os/manor/furniture.js", "os/manor/surfaces.js", "vendor/three/three.min.js", "os/manor/study.webp", "os/manor/garden.webp", "os/manor/hall.webp",
   "os/manor/atmosphere.js", "os/manor/interior.js", "os/manor/suites.js", "os/manor/reef.js", "os/manor/frost.webp", "os/manor/tide.webp",
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
-  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...OST_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
@@ -145,7 +147,7 @@ const IN_SHELL = new Set(SHELL_LIST);
 // 莊園的佈景、樓層與 3D 引擎在實際使用時才下載，保留離線快取資格（包括 .bin）。
 const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
-  if (SHORTCUTS_BUNDLE.includes(path) || WEATHER_CODE.includes(path)) return false;
+  if (OST_BUNDLE.includes(path) || SHORTCUTS_BUNDLE.includes(path) || WEATHER_CODE.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path)) return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
       TA_PHONE_BUNDLE.includes(path) || CLOCK_BUNDLE.includes(path) || DREAM_BUNDLE.includes(path)) return false;
@@ -155,13 +157,44 @@ const WARM_LIST = SHELL_LIST.filter(url => {
 });
 // 預先計算的環境光只在軟體繪圖用到時下載，沿用一般頁面快取的容量限制。
 const LIGHTS = new Set(["os/w3d-warm-room.bin", "os/w3d-perfume.bin"].map(path => new URL(path, SCOPE).href));
+// 換版時可從舊版沿用的固定公開檔。只有本機已有且逐位元組核對相符的檔案才可沿用。
+// 路徑、解碼後位元組數、SHA-256、相依群組。用 node tools/check/offline-carry.mjs --write 更新。
+const PUBLIC_COPIES = [
+  ["icons/apple-touch-icon.png",24392,"5262f31f17fbbbe5ab134d6cb762ba7b38188d55f8c0f352d11d58719ff2f3d5"],
+  ["icons/icon-96.png",9477,"4777efe1c068a16b69b0f48afd3e5df15c4acfaeee23b9bed370af603ce36778"],
+  ["os/dream-wall/abyss.webp",47474,"ab11ac832f129c30bfea13be6b3670e7e6e03dd3869a0ef8bd8d800f6ef30e7c"],
+  ["os/dream-wall/abyss-tab.webp",32132,"38a7e13051b22cdff1fb075962a392be9a13094bbd0af8f6cf0dc53336854946"],
+  ["os/dream-wall/abyss-tab-l.webp",33784,"538e4d127635537eeb4273aa945a766e14da356380357e419ecb89b9606e6412"],
+  ["os/dream-wall/amethyst.webp",32022,"c90483a6396ec9230dcd8ee4b4274cc28e9de147a77988514396567cf144193f"],
+  ["os/dream-wall/amethyst-tab.webp",49786,"b88a67e316f6f17d423a923ecc3ee1f567cbe631483ce91993252b682a1c93e7"],
+  ["os/dream-wall/amethyst-tab-l.webp",49172,"c05ce551f0af8124768534c101de4434c76e79cd13457f16f1f5503cdc14b553"],
+  ["os/dream-wall/christmas.webp",123916,"1125877e74545251106a94f6008f24310ae8d7e5a20954772776e2fff3edd3bd"],
+  ["os/dream-wall/christmas-tab.webp",92542,"1c0d32e7259110ad5e4d3fd080a1c78d3951f9e4f27f690ae6b74f11481b9a09"],
+  ["os/dream-wall/christmas-tab-l.webp",77468,"f6474460e865ad7cce941dcf551e5bf8a59c5bc971cc937b1f820b026eb001f5"],
+  ["os/dream-wall/gothic.webp",21936,"0b8bf403895c7dc15850719e2a4ef09359b99cca9bb64c480e56d367598ce51a"],
+  ["os/dream-wall/gothic-tab.webp",22816,"c3e265bf7d258b72f22a2a07773215e88f5ff894b2d04df6631a702a1a49bd90"],
+  ["os/dream-wall/gothic-tab-l.webp",22406,"fda56081a41cbd07646311117afa871a1dd3da2e30b0bd8159e12784a1b12383"],
+  ["os/dream-wall/valentine.webp",13594,"a8dfd975cc223212c39a62e0db273e7968fe131f29211101d05cfc0451fb791d"],
+  ["os/dream-wall/valentine-tab.webp",14442,"d78a6fd9d795ee3020a06cf442000cbf9999eb7d9f90427c77693d89f89e8504"],
+  ["os/dream-wall/valentine-tab-l.webp",10966,"350d520660ca576e647919470b8156528d00add05489a745f57cf070e3866f9d"],
+  ["os/dream-wall/vapor.webp",38596,"a014b5a4a11239470fbccb183307fe3b221630e1e100a780578248c6124f7869"],
+  ["os/dream-wall/vapor-tab.webp",39500,"adde4b7aaa5365ad8825e124e6ed6f4caf7b94d8c0aa78fbe3034e4d94bc9a67"],
+  ["os/dream-wall/vapor-tab-l.webp",45540,"d854d9478e68973f3632accb5c5d71dcbc4fa57dc35142c69019bd5cd50f92db"],
+  ["os/dream-wall/christmas-live.webp",84508,"2a91312d248da030fb971e7c863865f24c2384af3290f8cd097d6dddf351edb2"],
+  ["os/dream-wall/gothic-live.webp",23064,"a7ac82c0d6deaac5c9933fccb1215cf61ce45e9ad32def60af9257b64029e8b2"],
+  ["os/dream-wall/valentine-live.webp",8650,"3e5a348a96ccdc3d43fe791af981c4497890d03540058ea59e5d194a5097ff91"],
+  ["vendor/three/three.min.js",760677,"ae1b0ea208fcc43cfd26264765b8f723c33064fcda3ad8bd51c2720af3d8450e","weather"],
+  ["os/weather-bottle/wb-3d-glsl.js",25513,"928b55f6114792424b94b8791411191771c340934efa950370f8bd0c2cdf8398","weather"],
+  ["os/weather-bottle/wb-3d-parts.js",30119,"c61bb86408c4f7c18fa7cbdca530da741f3fa178940ef8fc6a510d9f0dd45fb7","weather"],
+  ["os/weather-bottle/wb-3d.js",35163,"571bcd207fb2d86719afba620ad08812c05aaea9395d04aac9e46d1997d9c6f3","weather"]
+]; // public copies
 const cacheableAsset = (url) => KEEP.test(url.pathname) || IN_SHELL.has(url.href) || LIGHTS.has(url.href);
 const ROOT_DOC = new URL("index.html", SCOPE).href;
 const CORE_APP = new URL("index.app.js", SCOPE).href;
 // 已經能離線讀取對話的使用者，換版前先確認啟動、身分與聊天的必要資源。
 // 其餘頁面仍交給 yw-warm。首次安裝只取小型離線頁，不和開機競爭。
 const REOPEN = [
-  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/weather-bottle/home-widget.js",
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/weather-bottle/home-widget.js", "os/ost.js",
   "yw-percept-collect.js", "yw-device-android.js", "yw-device-ios.js", "yw-device-iphone.js",
   "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js",
   "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
@@ -354,6 +387,83 @@ async function installShell() {
     throw e;
   } finally { clearTimeout(timer); }
   if (checked.length) await storeChecks(checked);
+  // 入口與必要程式都已提交。選用檔案不向網路要資料，讀寫失敗也不會讓離線聊天回退。
+  await carryPublic(previousFile).catch(()=>{});
+}
+
+// Only exact, public resources listed by this release can be copied. Read
+// decoded bytes (compressed Content-Length may differ) with a per-file cap.
+async function pinnedFile([path,size,digest], read, signal) {
+  const url=new URL(path,SCOPE).href;
+  const file=await read(url);
+  if (signal.aborted || !file || !variesByEncoding(file) || file.headers.has("Content-Range")) return;
+  const mime=(file.headers.get("Content-Type")||"").split(";",1)[0].trim().toLowerCase();
+  if ((path.endsWith(".webp") && mime!=="image/webp") || (path.endsWith(".png") && mime!=="image/png")) return;
+  if (!file.headers.has("Content-Encoding") && file.headers.has("Content-Length") &&
+      Number(file.headers.get("Content-Length"))!==size) return;
+  const body=file.clone().body;
+  if (!body) return;
+  const stream=body.getReader(), data=new Uint8Array(size);
+  const cancel=()=>stream.cancel().catch(()=>{});
+  signal.addEventListener("abort",cancel,{once:true});
+  let offset=0;
+  try {
+    for (;;) {
+      const {value,done}=await stream.read();
+      if (done) break;
+      if (offset+value.byteLength>size) { cancel();return; }
+      data.set(value,offset);
+      offset+=value.byteLength;
+    }
+  } finally { signal.removeEventListener("abort",cancel); }
+  if (signal.aborted || offset!==size) return;
+  const hash=await self.crypto.subtle.digest("SHA-256",data);
+  if (Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")===digest) return [url,file];
+}
+async function copyIfPresent(read,signal) {
+  if (await lowSpace() || signal.aborted) return;
+  const images=PUBLIC_COPIES.filter(row=>!row[3]);
+  const group=PUBLIC_COPIES.filter(row=>row[3]==="weather");
+  const pick=row=>pinnedFile(row,read,signal).catch(()=>null);
+  // Check the weather entry before loading the shared 3D library. Publish
+  // the entry last so a missing dependency still uses the existing 2D path.
+  const entry=await pick(group.pop());
+  if (entry && !signal.aborted) {
+    const deps=await Promise.all(group.map(pick));
+    if (!signal.aborted && deps.every(Boolean)) {
+      try {
+        const cache=await pagesCache();
+        for (const pair of [...deps,entry]) {
+          if (signal.aborted) return;
+          await cache.put(...pair);
+        }
+      } catch { /* 2D 仍然可用 */ }
+    }
+  }
+  let i=0;
+  async function copy() {
+    while (!signal.aborted && i<images.length) {
+      const pair=await pick(images[i++]);
+      if (pair && !signal.aborted) {
+        try {
+          const cache=await pagesCache();
+          if (!signal.aborted) await cache.put(...pair);
+        } catch { /* 下次有需要時再載入 */ }
+      }
+    }
+  }
+  await Promise.all([copy(),copy()]);
+}
+async function carryPublic(read) {
+  if (!self.crypto?.subtle) return;
+  // Do not keep the user on an outdated release for an optional local read.
+  const control=new AbortController();
+  let timer;
+  const expire=new Promise(resolve=>{
+    timer=setTimeout(()=>{control.abort();resolve();},1500);
+  });
+  try { await Promise.race([copyIfPresent(read,control.signal),expire]); }
+  finally { clearTimeout(timer); }
 }
 
 self.addEventListener("install", (event) => {

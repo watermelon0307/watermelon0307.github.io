@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {statSync,readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {webcrypto} from 'node:crypto';
 
 const src=readFileSync(new URL('../../sw.js',import.meta.url),'utf8');
 const document=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
@@ -13,6 +14,8 @@ const ordinary='yw-pages-older';
 const notes='os/Notes.dc.html',world='os/WorldBook.html',album='os/Album.html',settings='os/Settings.dc.html';
 const connect='os/Connect.html', identity='os/Identity.html';
 const workspace='os/Workspace.html';
+const music='os/OST.html';
+const audioFiles=[music,'os/ost-page.js','os/ost-page.css','os/skin/OST.css'];
 const shortcuts='os/Shortcuts.html';
 const shortcutFiles=[shortcuts,'os/shortcuts-page.js','os/shortcuts.css','os/skin/Shortcuts.css'];
 const weather='os/weather-bottle/wb-core.js';
@@ -31,6 +34,7 @@ const chatFiles=[
 ];
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const retained={
+  music:[music],'music-outage':[music],'music-style-outage':[music],
   shortcuts:[shortcuts],'shortcuts-shell':[shortcuts],'shortcuts-outage':[shortcuts],
   'shortcuts-style-outage':[shortcuts],'device-style-outage':[],'weather-outage':[weather],
   'weather-bottle-outage':[bottle[0]],'weather-home-outage':[],
@@ -39,7 +43,7 @@ const retained={
   dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
   connect:[connect],identity:[identity],'connect-outage':[connect],'identity-outage':[identity],
   notes:[notes],'notes-shell':[notes],'notes-outage':[notes],
-  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace,shortcuts],
+  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace,shortcuts,music],
   abandoned:[notes,album],
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
   'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[],
@@ -48,6 +52,7 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
+  'music-outage':'os/ost-page.js','music-style-outage':'os/skin/OST.css',
   'shortcuts-outage':'os/shortcuts-page.js','shortcuts-style-outage':'os/skin/Shortcuts.css',
   'device-style-outage':'os/skin/Device.css','weather-outage':weather,
   'weather-bottle-outage':bottle[3],'weather-home-outage':'os/weather-bottle/home-widget.js',
@@ -65,7 +70,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -73,7 +78,7 @@ function resource(path,content='',headers={}){
   const res=new Response(content,{headers:{'content-type':type,etag:'"fixture"',...headers}});
   return Object.defineProperties(res,{type:{value:'basic'},url:{value:url}});
 }
-function fixture(mode){
+function fixture(mode,crypto){
   const previous='yw-shell-older';
   const stores=new Map();
   if(!firstUse.includes(mode)){
@@ -107,6 +112,7 @@ function fixture(mode){
         async match(url){return items.get(url);},
         async add(){assert.fail('the offline page must be checked before writing');},
         async put(url,file){
+          if(mode==='optional-write'&&url.endsWith('/wb-3d-parts.js'))throw new DOMException('full','QuotaExceededError');
           if(mode==='full'&&url.endsWith('/os/Main.dc.html'))throw new DOMException('full','QuotaExceededError');
           items.set(url,file);
         }
@@ -114,7 +120,7 @@ function fixture(mode){
     }
   };
   const self={
-    registration:{scope},location:new URL(scope),
+    crypto,registration:{scope},location:new URL(scope),
     navigator:{onLine:mode!=='disconnected',storage:{async estimate(){return {quota:100,usage:mode==='low'?81:12};}},connection:{saveData:mode==='save-data'}},
     skipWaiting(){skips++;}, clients:{async claim(){claimed++;}},
     addEventListener(name,fn){listeners[name]=fn;}
@@ -153,7 +159,7 @@ function fixture(mode){
     if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
     return resource(path,path);
   }
-  const required=vm.runInNewContext(src+'\n;({REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
+  const required=vm.runInNewContext(src+'\n;({PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
   async function dispatch(name,data,ports=[]){
     const jobs=[];
     listeners[name]({data,ports,waitUntil(job){jobs.push(job);}});
@@ -202,14 +208,16 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
     for(const path of Object.values(dynamic).flat()) {
       assert.ok(available.has(scope+path),'the site also needs the mobile resource '+path);
       assert.ok(listed.has(scope+path)&&statSync(new URL('../../'+path,import.meta.url)).isFile(),path);
     }
-    for(const path of [...shortcutFiles,...bottle]) {
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===music)),audioFiles);
+    assert.ok(REOPEN.includes(scope+'os/ost.js'));
+    for(const path of [...audioFiles,...shortcutFiles,...bottle]) {
       assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'optional '+path);
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===shortcuts)),shortcutFiles);
@@ -324,6 +332,79 @@ const keepGroups=async(t,groups)=>{
   await t.dispatch('activate');
   assert.ok(!t.stores.has(t.previous)&&!t.stores.has(ordinary));
 };
+// When a public image or 3D resource already matches this release byte for byte,
+// preserve it locally. No arbitrary URLs are copied or sent to the network.
+const imagePath='icons/icon-96.png', w3='os/weather-bottle/wb-3d.js', pages='yw-pages-'+version;
+const bytesOf=path=>readFileSync(new URL('../../'+path,import.meta.url));
+const imageBody=bytesOf(imagePath);
+const imageHeaders={'content-type':'image/png'};
+const validImage=()=>resource(imagePath,imageBody,imageHeaders);
+for(const [label,file] of [
+  ['exact',validImage()], ['truncated',resource(imagePath,imageBody.subarray(1),imageHeaders)],
+  ['same size',resource(imagePath,Buffer.alloc(imageBody.length),imageHeaders)],
+  ['oversized',resource(imagePath,Buffer.concat([imageBody,Buffer.from('x')]),imageHeaders)],
+  ['bad length',resource(imagePath,imageBody,{...imageHeaders,'Content-Length':'9'})],
+  ['compressed',resource(imagePath,imageBody,{...imageHeaders,'Content-Length':'9','Content-Encoding':'gzip'})],
+  ['wrong mime',resource(imagePath,imageBody,{'content-type':'text/plain'})],
+  ['private',resource(imagePath,imageBody,{...imageHeaders,'cache-control':'private'})],
+  ['no store',resource(imagePath,imageBody,{...imageHeaders,'cache-control':'no-store'})],
+  ['partial',resource(imagePath,imageBody,{...imageHeaders,'Content-Range':'bytes 0-8/9'})],
+  ['varies',resource(imagePath,imageBody,{...imageHeaders,vary:'Accept-Language'})],
+  ['account',resource(imagePath,imageBody,{...imageHeaders,vary:'Authorization'})],
+  ['query',resource(imagePath+'?token=test',imageBody,imageHeaders)],
+  ['other key',resource('icons/unknown.png',imageBody,imageHeaders)],
+  ['redirected',Object.defineProperty(validImage(),'redirected',{value:true})]
+]){
+  const t=fixture('ok',webcrypto);
+  t.stores.get(ordinary).set(scope+imagePath,file);
+  t.stores.get(ordinary).set(scope+'photos/photo.png',resource('photos/photo.png',imageBody,imageHeaders));
+  await keepGroups(t,[]);
+  const actual=t.stores.get(pages)||new Map();
+  const expected=['exact','compressed'].includes(label);
+  assert.deepEqual([...actual.keys()],expected?[scope+imagePath]:[]);
+  if(expected)assert.deepEqual(Buffer.from(await actual.get(scope+imagePath).arrayBuffer()),imageBody);
+  console.log('✓ carry public image',label);
+}
+for(const scenario of ['full group','entry missing','dependency missing','stale dependency','wrong format','crypto unavailable','storage full']){
+  const t=fixture(scenario==='storage full'?'optional-write':'ok',scenario==='crypto unavailable'?undefined:webcrypto);
+  const rows=Array.from(t.required.PUBLIC_COPIES);
+  const names=rows.filter(r=>r[3]==='weather').map(r=>r[0]);
+  assert.equal(names.length,4);
+  assert.equal(names.at(-1),w3);
+  assert.equal(rows.length,27);
+  assert.ok(rows.reduce((sum,r)=>sum+r[1],0)<2097152);
+  for(const [i,path] of names.entries()){
+    if(path===w3&&scenario==='entry missing'||i===1&&scenario==='dependency missing')continue;
+    const data=bytesOf(path);
+    if(i===2&&scenario==='stale dependency')data[1]^=1;
+    const headers=i===1&&scenario==='wrong format'?{'content-type':'text/html'}:{};
+    t.stores.get(i%2?t.previous:ordinary).set(scope+path,resource(path,data,headers));
+  }
+  await keepGroups(t,[]);
+  const actual=t.stores.get(pages)||new Map();
+  assert.ok(!t.network.some(p=>names.includes(p)));
+  assert.equal(actual.has(scope+w3),scenario==='full group');
+  if(scenario==='full group')for(const path of names)
+    assert.deepEqual(Buffer.from(await actual.get(scope+path).arrayBuffer()),bytesOf(path));
+  else if(scenario!=='storage full')assert.equal(actual.size,0);
+  console.log('✓ carry 3D dependencies',scenario);
+}
+// A wedged optional digest must not hold up installation or write anything
+// after activation. Unblock it after installation to simulate a late result.
+{
+  let resolveDigest,entered=false;
+  const gate=new Promise(resolve=>{resolveDigest=resolve;});
+  const crypto={subtle:{async digest(...args){entered=true;await gate;return webcrypto.subtle.digest(...args);}}};
+  const t=fixture('ok',crypto);
+  t.stores.get(ordinary).set(scope+imagePath,validImage());
+  await keepGroups(t,[]);
+  assert.equal(entered,true);
+  assert.ok(t.stores.get(current).has(scope+'index.html'));
+  resolveDigest();
+  await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(t.stores.get(pages)?.size||0,0);
+  console.log('✓ optional verification deadline, no late writes');
+}
 // Text weather must not pull the larger animation code. An old partial
 // response or a storage key that belongs to a different URL is not a hit.
 for(const [kind,paths,wanted] of [

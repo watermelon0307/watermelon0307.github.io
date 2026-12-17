@@ -101,6 +101,22 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
 
+## V1.5.15 配樂開關與離線更新
+
+在倉庫根目錄使用 Node 22 或更新版本。前兩項只讀本機檔案，後兩項使用隔離的 Chromium 設定檔和本機測試伺服器。
+
+```sh
+node tools/check/offline-carry.mjs
+node tools/check/offline-install.test.mjs
+node tools/check/ost-activation.e2e.mjs
+OFFLINE_AUDIO=1 OFFLINE_DEVICE=bottle OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+```
+
+- 修改清單中 27 個公開資源的內容後，執行 `node tools/check/offline-carry.mjs --write` 更新 `sw.js` 中的長度與 SHA-256，檢閱變更並照常更新網站版本號。一般檢查不會改寫檔案。單檔上限 1 MiB，整份清單小於 2 MiB。
+- 驗證換版只取用固定的公開檔案。私密回應、來源或格式不符、截斷、同長異內容、相依檔不全、寫入失敗及雜湊逾時，都不得使必要檔案的安裝失效。
+- 配樂測試涵蓋滑鼠、鍵盤、觸控、主動試聽、重新啟用、重設、切回分頁及另一分頁更改設定。麥克風避讓與舊版 iOS 播放路徑採模擬，不要求裝置權限。
+- 設定 `OFFLINE_BASE` 為上一版原始碼的絕對路徑，可從實際舊版升級。設定 `OFFLINE_OUT` 可保留 JSON。先用合成靜音檔測試本機匯入並指定給聊天，再各中斷一次配樂引擎及設定頁程式的下載。成功換版後立即斷網，核對曲目指派與內容，實際開啟設定並更改播放模式。另比對 5 個配樂檔與 8 份已下載的公開檔，後者在升級過程不得再次請求。測試不讀取個人音檔或真實帳戶。
+
 ## V1.5.14 裝置設定、捷徑與天氣的離線更新
 
 在倉庫根目錄執行。安裝策略與連線判定的單元測試不需瀏覽器。手機測試以暫存目錄產生 APK、AAB、IPA 的合成封裝。詳見[手機包檢查](../../docs/app/build.md)。

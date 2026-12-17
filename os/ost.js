@@ -476,6 +476,8 @@
     if (p && p.then) p.then(() => done(true), () => done(false)); else done(false);
   }
   function poke(e) {
+    // 已關閉配樂時，聊天、打字等操作不用建立 AudioContext 或播放靜音檔。明確試聽例外。
+    if (!C.on && !override) return;
     if (e && e.isTrusted === false) return;   // 程式自己發的點擊不算（也解不了瀏覽器的自動播放限制）
     const strong = !e || !e.type || !!STRONG[e.type];
     const need = !unlocked || (USE_WA && (!ctx || ctx.state !== 'running')) || decks.some((d) => !d.ok && !d.priming) || (cur && cur.to > 0 && cur.el.paused) || external;
@@ -669,15 +671,20 @@
   new MutationObserver(() => sync()).observe(html, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) decks.forEach((d) => { remember(d); if (d.lv > 0 || !d.el.paused) { d.lv = 0; d.to = 0; apply(d); try { d.el.pause(); } catch { /* 略過 */ } } });
-    else if (ctx && ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* 略過 */ } }
+    else if ((C.on || override) && ctx && ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* 略過 */ } }
     sync();
   });
   window.addEventListener('pagehide', () => { decks.forEach(remember); try { sessionStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch { /* 略過 */ } });
   window.addEventListener('storage', (e) => { if (e.key === KEY) { C = readCfg(); decks.forEach((d) => { d.el.loop = C.mode === 'loop'; apply(d); }); lastSig = ''; sync(); } });
   setTimeout(() => { hookAll(); sync(); }, 0);
 
+  // 切到「開」的當次點擊會先經過捕獲階段，此時仍是關閉狀態。設定寫完再於同次操作啟動。
+  function enableOnGesture(wasOff) {
+    if (wasOff && C.on && (!navigator.userActivation || navigator.userActivation.isActive)) poke();
+  }
   function setConfig(patch) {
     if (!patch || typeof patch !== 'object') return;
+    const wasOff = !C.on;
     if ('on' in patch) { C.on = !!patch.on; audioSess(C.on); }
     if ('vol' in patch && Number.isFinite(+patch.vol)) C.vol = clamp(+patch.vol, 0, 1);
     if ('mode' in patch) { C.mode = patch.mode === 'once' ? 'once' : 'loop'; finished = null; decks.forEach((d) => { d.el.loop = C.mode === 'loop'; }); }
@@ -685,6 +692,7 @@
     writeCfg();
     decks.forEach(apply);
     lastSig = '';
+    enableOnGesture(wasOff);
     sync();
   }
 
@@ -711,7 +719,17 @@
       else if (id === 'none' || TR[id]) C.map[page] = id;
       writeCfg(); lastSig = ''; sync();
     },
-    resetAll() { C = Object.assign({}, DEF, { map: {} }); writeCfg(); audioSess(true); decks.forEach((d) => { d.el.loop = true; apply(d); }); finished = null; lastSig = ''; sync(); },
+    resetAll() {
+      const wasOff = !C.on;
+      C = Object.assign({}, DEF, { map: {} });
+      writeCfg();
+      audioSess(true);
+      decks.forEach((d) => { d.el.loop = true; apply(d); });
+      finished = null;
+      lastSig = '';
+      enableOnGesture(wasOff);
+      sync();
+    },
     setConfig,
     /** 試聽（只在配樂設定頁有效，離開就停） */
     preview(id) { if (!TR[id]) return; override = override === id ? null : id; finished = null; hold = false; poke(); lastSig = ''; sync(); },

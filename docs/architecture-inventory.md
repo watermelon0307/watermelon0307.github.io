@@ -214,7 +214,7 @@
 | [NeonCity](../os/NeonCity.dc.html) | 8 | 17 | 213 | 13 | 9 | 128 | 1 | 7 | 0 |
 | [NeonEntry](../os/NeonEntry.html) | 1 | 39 | 162 | 21 | 22 | 9 | 0 | 0 | 0 |
 | [Notes](../os/Notes.dc.html) | 5 | 8 | 232 | 29 | 10 | 76 | 1 | 7 | 0 |
-| [OST](../os/OST.html) | 2 | 3 | 16 | 4 | 3 | 0 | 1 | 1 | 0 |
+| [OST](../os/OST.html) | 3 | 3 | 16 | 4 | 3 | 0 | 1 | 1 | 0 |
 | [Paint](../os/Paint.html) | 7 | 6 | 214 | 161 | 35 | 2 | 0 | 1 | 0 |
 | [Pay](../os/Pay.html) | 4 | 3 | 79 | 28 | 10 | 0 | 0 | 1 | 0 |
 | [Percept](../os/Percept.html) | 4 | 3 | 18 | 4 | 3 | 0 | 0 | 1 | 0 |
