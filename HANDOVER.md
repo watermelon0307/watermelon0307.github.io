@@ -548,7 +548,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **測試**：`PLAYWRIGHT_MODULE=… node tools/voice-music-test/voice-music.e2e.mjs`（整支 103 項，加進 `.github/workflows/check.yml`；只跑一起聽：`VM_ONLY=listen`）。新加三段：沒有模型（房間說話、點歌、放歌、投票、TA 點歌都沒有任何 TA 的話、畫面上沒有任何以前的固定句、「去設定 AI」真的打開 AI 設定、你點歌送的是 `mode:'pick'`、沒有任何模型呼叫）；假模型（開房、回覆、點歌、推薦、投票、換歌後每一句都標「AI 生成」，推薦附「加入佇列」，失敗顯示「TA 暫時無法回應」＋「再試一次」且按了會重送，結束後計時與提示清空）；設計稿模式（示範台詞都標「範例」）。截圖（390×844、820×1180：沒有模型、有模型、失敗，另有格子樣式、房間泡泡、播放器泡泡、示範）存到 `VM_SHOTS=資料夾`。
 - **遷移**：沒有（沒有資料表、沒有新的 localStorage 鍵）。**回滾**：還原這個提交即可；舊程式不送 `check`／`pick`，後端多的兩種 mode 不會被用到。
 
-## 7w2. 共用的網易雲用戶端：連不上照實說、放不了只給歌名（2026-12-17）
+## 7ad. 共用的網易雲用戶端：連不上照實說、放不了只給歌名（2026-12-17）
 
 - **新檔 `os/ncm-client.js`**（`window.YWNcmClient`；頁面裡還沒有 `YWNcm` 時也叫 `window.YWNcm`）：`call(路徑, 查詢, { timeout, signal })`、`search`、`playurl`、`lyric`、`health`、`getAuth`／`setAuth`、`onAuthInvalid`、`songUrl`（「在網易雲打開」的連結）、`abortAll`。以前這些只寫在 `os/adapters.js` 音樂 adapter 的 `call()` 裡；現在 adapter 的 `call()` 只是轉給它（`inst._ncm.call` 照舊給 music-3d.js、music-lyrics.js 用），請求一模一樣（e2e 用同一支測試在改之前的版本上跑過：開頁只問 `/api/chart?limit=100`、搜尋 `/api/search?q=…&limit=20`、點歌 `/api/playurl?id=…` 和 `/api/lyric?id=…`）。**注意**：外殼那一層的 `window.YWNcm` 是 `yw-ncm.js` 的「WARMTH 一起聽」浮動面板，是另一個東西；os/ 裡的頁面請用 `YWNcmClient`，不會互相蓋掉。
 - **位址**照舊讀 `ncm_web/public-config.js`（相對這支檔案載入）：github.io 連擁有者家裡那台；自架伺服器（`deploy/server`）回自己的 public-config.js、改走同網域 `/music` 轉送（中國大陸走的就是這條），兩條都有測試。設定可以多一個 `timeoutMs`（預設 15 秒，1–120 秒）。設定檔載不到不會打到 App 自己的 `/api`，直接說連不上，過 10 秒的下一次呼叫再載。
