@@ -83,10 +83,12 @@
     var posts = c.posts.length ? AN.listHTML(c.posts) + AN.pageBtn('community', c.id, c, '載入更早的討論')
       : AN.empty('還沒有討論', c.archived ? '封存前沒有人在這裡發過文。' : c.joined ? '可以先開一串。' + (ais >= 2 ? '' : '邀請兩位以上的角色，TA 們也會在這裡開話題。') : '加入後就能在這裡發文。');
     return AN.page({
-      key: 'comm:' + c.id, who: { id: c.id, name: c.name }, title: c.name, badge: tagsOf(c), tab: tab || '',
+      key: 'comm:' + c.id, who: { id: c.id, name: c.book ? c.book.title : c.name }, title: c.name,   // 讀書會的頭像用書名的第一個字（名稱常以「《」開頭）
+      badge: tagsOf(c), tab: tab || '',
       sub: [c.topic ? '主題 · ' + c.topic : '', c.members.length + ' 位成員'].filter(Boolean),
       bio: c.about, note: note, after: after, actions: acts,
       tabs: [
+        c.book ? { id: 'book', label: '讀書會', count: c.book.chapters.length, html: bookHTML(c) } : null,   // K3：讀書會的書、章節、排程、你的進度
         { id: 'posts', label: '討論', html: posts },
         { id: 'events', label: '活動', count: (c.events || []).filter(function (e) { return !e.started; }).length, html: eventsHTML(c) },
         { id: 'members', label: '成員', count: c.members.length, html: '<p class="an-hint an-ptip">除了你，成員都是 AI 角色帳號。</p><div class="an-rows">' + c.members.map(member).join('') + '</div>' }
@@ -99,7 +101,8 @@
     var box = AN.panel({ title: '社群', aside: true, key: 'comm:' + id, body: AN.skel(2) }), seq = 0;
     function load() {
       var my = ++seq;
-      return AN.api('/api/an/community/' + encodeURIComponent(id)).then(function (c) {
+      return Promise.all([AN.api('/api/an/community/' + encodeURIComponent(id)), clubBook(id)]).then(function (res) {
+        var c = res[0]; c.book = res[1];   // K3：這個社團是讀書會的話，連著那本書（章節、排程、你的進度）
         if (!box.isConnected || my !== seq) return;
         var h = box.parentNode && box.parentNode.querySelector('.an-sh-h h2');
         if (h) h.textContent = c.mine ? '社團' : '社群';
@@ -107,6 +110,7 @@
         box.innerHTML = pageHTML(c, on ? on.getAttribute('data-tab') : '');
         if (on) box.scrollTop = st;
         bindEvents(box, c, function () { changed(); return box.isConnected ? load() : null; });
+        if (c.book) bindBook(box, c, function () { changed(); return box.isConnected ? load() : null; });
         box.querySelectorAll('[data-op]').forEach(function (b) {
           b.addEventListener('click', function () {
             var op = b.getAttribute('data-op');
@@ -359,4 +363,301 @@
     paint();
   }
   AN.openClubEditor = openEditor;
+
+  // ---------- 讀書會（K3） ----------
+  // 書只來自你在「一起看書」（os/Read.html）書架上按「帶到讀書會」帶過來的那一本；沒有書就不能建立（表單只說怎麼帶，不放建立鍵；後端也擋）。
+  // 讀書會＝你建立的社團＋一本書＋章節排程（第一章的時間、每幾天一章，排進行事曆）。社團頁多一個「讀書會」分頁：你的進度（一起看書回報的位置、
+  // 你按的「我讀完這章」）、每一章的狀態（未開始／討論中／已討論）和 AI 心得則數、「去讀這章」（打開一起看書到那一章）、「討論室」。
+  // 討論室（kind 'book' 的房間）：只有你按「請成員聊聊這章」或說了話才請成員寫（每一則標「AI 生成」並寫出根據：哪一章的哪段摘錄）；
+  // 沒有計時器、不自己往下；關掉、疊上別的抽屜、切到背景時馬上取消進行中的請求（寫到一半的一句都不寫）。
+  // 路由：GET/POST /api/an/books、GET /api/an/books/:id、POST /api/an/bookclub、/api/an/books/:id/plan|progress|room、GET/POST /api/an/rooms/:id/book
+  var BOOKI = '<path d="M4.5 5.5c2.6-.9 5-.6 7.5 1v13c-2.5-1.6-4.9-1.9-7.5-1z"/><path d="M19.5 5.5c-2.6-.9-5-.6-7.5 1v13c2.5-1.6 4.9-1.9 7.5-1z"/>';
+  var WG = AN.W || window.WOS || {}, EVERY = [1, 2, 3, 5, 7, 14], BK_ACT = {
+    angel: ['settings', 'ANGEL.NET 設定'], pause: ['lv-pause', '到「誰可以主動找你」恢復', 1], ai: ['fix-ai', '去設定 AI', 1], retry: ['bk-retry', '再試一次'],
+    quota: ['fix-quota', '查看額度', 1], ledger: ['fix-ledger', '核對明細', 1], topup: ['fix-topup', '去充值', 1], login: ['fix-login', '重新登入']
+  };
+  function clubBook(id) { return AN.api('/api/an/books?community=' + encodeURIComponent(id)).then(function (r) { return (r.books || [])[0] || null; }).catch(function () { return null; }); }
+  function dueText(t) { if (!t) return '還沒排時間'; var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + '（週' + WD.charAt(d.getDay()) + '）' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function canGo() { return !!(WG && typeof WG.go === 'function'); }
+  function goRead(b, ch) {   // 打開一起看書到那一章（Read.html 讀 sessionStorage 的 warmth.read.goto）
+    try { sessionStorage.setItem('warmth.read.goto', JSON.stringify({ book: b.id, ref: b.ref || '', from: ch ? ch.from : 0, no: ch ? ch.no : 0, t: Date.now() })); } catch (e) { /* 寫不進去就只打開 */ }
+    if (canGo()) WG.go('Read.html'); else AN.toast('到餘溫主畫面打開「一起看書」');
+  }
+  function progLine(b) {
+    var p = b.progress || {}, n = b.chapters ? b.chapters.length : b.chapterCount;
+    if (!p.at) return '還沒有進度：在「一起看書」打開這本書，讀到哪裡會自動記下來；也可以在每一章按「我讀完了」。';
+    return '你的進度：讀到第 ' + Math.max(1, p.ch || 1) + '／' + n + ' 章（' + (p.pct || 0) + '%）' + (p.done && p.done.length ? ' · 標了讀完 ' + p.done.length + ' 章' : '') + ' · ' + AN.when(p.at) + ' 更新';
+  }
+  function bookHTML(c) {
+    var b = c.book, pl = b.plan, own = AN.LIVE && c.mine && !c.archived, n = b.chapters.length, auto = b.chapters.length && b.chapters[0].auto;
+    var h = '<article class="an-card an-bk">' +
+      '<div class="an-ev-h"><span class="an-ev-day an-bk-ic" aria-hidden="true">' + svg(BOOKI) + '</span><span class="an-ev-t"><b>《' + esc(b.title) + '》</b>' +
+      '<small>' + esc([b.author, b.chars + ' 字', n + (auto ? ' 段（沒有章節標題，照段落自動分段）' : ' 章')].filter(Boolean).join(' · ')) + '</small></span></div>' +
+      '<p class="an-hint">書的文字是你在「一起看書」帶過來的那一份。成員在討論室只讀到那一章的一段摘錄（最多 ' + b.limits.excerpt + ' 字），心得都是 AI 生成，會寫出根據。</p>' +
+      '<p class="an-ev-sum">' + esc(progLine(b)) + '</p>' +
+      '<p class="an-ev-sum">' + esc(pl ? '排程：第一章 ' + dueText(pl.start) + '，之後每 ' + pl.every + ' 天一章（也排進「設定 › 待辦與行事曆」）' : '還沒排時間') + '</p>' +
+      '<div class="an-btns an-ev-acts"><button type="button" class="an-btn sm an-cl-b" data-bk="read" data-no="' + (b.progress && b.progress.ch || 1) + '">' + svg(BOOKI) + '接著讀</button>' +
+      (own ? '<button type="button" class="an-btn ghost sm an-cl-b" data-bk="plan">' + svg(CAL) + '改排程</button>' : '') + '</div></article>';
+    if (c.archived) h += '<p class="an-hint">讀書會已經封存：以前的討論都還在，可以閱讀；不會再開新的討論室。</p>';
+    h += '<ol class="an-bk-chs" aria-label="章節">' + b.chapters.map(function (ch) {
+      var st = ch.status === 'open' ? ' yes' : '', meta = [ch.due ? dueText(ch.due) : '', ch.chars + ' 字'].filter(Boolean).join(' · ');
+      var talk = ch.lines ? 'AI 心得 ' + ch.lines + ' 則' : ch.rooms ? '討論室裡還沒有 AI 心得' : '還沒開討論室';
+      return '<li class="an-card an-bk-ch' + (ch.status === 'done' ? ' past' : '') + '" data-no="' + ch.no + '"><div class="an-bk-ct"><b>' + esc(ch.title) + '<span class="an-ev-st' + st + '">' + esc(ch.statusLabel) + '</span></b>' +
+        '<small>' + esc(meta) + '</small><small>' + esc(talk + (ch.read ? ' · 一起看書讀過了' : '')) + '</small></div>' +
+        '<div class="an-btns"><button type="button" class="an-btn ghost sm an-cl-b" data-bk="read" data-no="' + ch.no + '">去讀這章</button>' +
+        (ch.room || (own && AN.LIVE) ? '<button type="button" class="an-btn ghost sm an-cl-b" data-bk="room" data-no="' + ch.no + '">' + svg(IC.chat) + (ch.room ? '討論室' : '開討論室') + '</button>' : '') +
+        (AN.LIVE ? '<button type="button" class="an-btn ghost sm an-cl-b an-bk-done" data-bk="done" data-no="' + ch.no + '" aria-pressed="' + !!ch.done + '">' + svg(CHECK) + (ch.done ? '讀完了' : '我讀完了') + '</button>' : '') + '</div></li>';
+    }).join('') + '</ol>';
+    return h;
+  }
+  function bindBook(box, c, reload) {
+    box.querySelectorAll('[data-bk]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var op = btn.getAttribute('data-bk'), no = +btn.getAttribute('data-no') || 0, b = c.book, ch = b.chapters.filter(function (x) { return x.no === no; })[0];
+        if (op === 'read') { goRead(b, ch); return; }
+        if (op === 'plan') { openPlan(b, reload); return; }
+        if (!ch) return;
+        btn.disabled = true;
+        if (op === 'done') {
+          var on = btn.getAttribute('aria-pressed') !== 'true';
+          AN.api('/api/an/books/' + encodeURIComponent(b.id) + '/progress', { done: no, on: on }).then(function () { AN.toast(on ? '記下了：' + ch.title + ' 讀完了' : '拿掉了「讀完了」'); reload(); })
+            .catch(function (e) { btn.disabled = false; AN.toast('沒有成功：' + AN.why(e)); });
+          return;
+        }
+        if (op === 'room') {
+          var go = ch.room && c.archived ? Promise.resolve({ id: ch.room }) : AN.api('/api/an/books/' + encodeURIComponent(b.id) + '/room', { no: no });
+          go.then(function (r) { btn.disabled = false; openBookRoom(r.id, b, ch, reload); }).catch(function (e) { btn.disabled = false; AN.toast('打不開討論室：' + AN.why(e)); });
+        }
+      });
+    });
+  }
+  function seg(cur) { return EVERY.map(function (n) { return '<button type="button" data-every="' + n + '" aria-pressed="' + (n === cur) + '">' + n + ' 天</button>'; }).join(''); }
+  function planFields(start, every) {
+    return '<div class="an-field"><label for="an-bk-at">第一章的討論時間</label><input id="an-bk-at" type="datetime-local" class="an-ev-at" min="' + localVal(Date.now() + 6e4) + '" value="' + esc(localVal(start)) + '"></div>' +
+      '<div class="an-field"><span id="an-bk-evl">每幾天一章</span><div class="an-seg an-ev-seg an-bk-every" role="group" aria-labelledby="an-bk-evl">' + seg(every) + '</div></div>';
+  }
+  function nextEvening() { var d = new Date(Date.now() + 864e5); d.setHours(20, 0, 0, 0); return d.getTime(); }
+  function bindPlan(box, st) {
+    box.querySelectorAll('[data-every]').forEach(function (x) {
+      x.addEventListener('click', function () { st.every = +x.getAttribute('data-every'); box.querySelectorAll('[data-every]').forEach(function (y) { y.setAttribute('aria-pressed', String(y === x)); }); });
+    });
+  }
+  function openPlan(b, done) {
+    var pl = b.plan || { start: nextEvening(), every: 7 }, st = { every: pl.every }, box = AN.panel({ title: '改排程', key: 'bk-plan', body: '' });
+    box.innerHTML = '<p class="an-bio">《' + esc(b.title) + '》' + b.chapters.length + ' 章；第 i 章在第一章之後 i × 天數討論。</p>' + planFields(pl.start > Date.now() ? pl.start : nextEvening(), pl.every) +
+      '<p class="an-hint">改了之後，行事曆跟著換；已經寫好的討論都還在。</p><p class="an-sp-err" data-err role="alert" hidden></p><div class="an-btns"><button type="button" class="an-btn wide an-cl-b" data-save>儲存排程</button></div>';
+    bindPlan(box, st);
+    var save = box.querySelector('[data-save]'), err = box.querySelector('[data-err]'), at = box.querySelector('#an-bk-at');
+    save.addEventListener('click', function () {
+      var t = parseLocal(at.value);
+      if (t == null || t <= Date.now()) { err.textContent = '第一章的討論時間要在現在之後'; err.hidden = false; try { at.focus(); } catch (e) { /* 略過 */ } return; }
+      save.disabled = true; save.textContent = '儲存中…';
+      AN.api('/api/an/books/' + encodeURIComponent(b.id) + '/plan', { start: t, every: st.every }).then(function () { if (box.isConnected) AN.closeSheet(); AN.toast('排程改好了'); if (done) done(); })
+        .catch(function (e) { save.disabled = false; save.textContent = '儲存排程'; err.textContent = '沒有儲存：' + AN.why(e); err.hidden = false; });
+    });
+  }
+  // 建立讀書會：選一本帶過來的書、名稱、介紹、排程、邀請角色
+  function openBookEditor(pre) {
+    var box = AN.panel({ title: '建立讀書會', key: 'bk-new', body: AN.skel(2) }), op = opId();
+    Promise.all([AN.api('/api/an/books'), AN.api('/api/an/people')]).then(function (r) {
+      if (!box.isConnected) return;
+      var all = r[0].books || [], free = all.filter(function (b) { return !b.club || b.club.archived; }), ppl = (r[1].people || []).filter(function (a) { return a && a.id && !a.sys; });
+      var readBtn = canGo() ? '<button type="button" class="an-btn sm an-cl-b" data-goread>' + svg(BOOKI) + '打開一起看書</button>' : '';
+      if (!free.length) {
+        box.innerHTML = AN.empty(all.length ? '帶過來的書都已經有讀書會了' : '還沒有可以讀的書',
+          (all.length ? '每本書一次只開一個讀書會。' : '讀書會只讀你自己的書：') + '在「一起看書」貼上或匯入一本書，打開書架按「帶到讀書會」，再回來這裡建立。', readBtn);
+        var g0 = box.querySelector('[data-goread]'); if (g0) g0.addEventListener('click', function () { WG.go('Read.html'); });
+        return;
+      }
+      var sel = free.filter(function (b) { return b.id === pre; })[0] || free[0], picked = new Set(), st = { every: 7 }, sending = false, named = false;
+      box.innerHTML =
+        '<div class="an-field"><span id="an-bk-bl">書</span><div class="an-rows an-cl-pick" role="radiogroup" aria-labelledby="an-bk-bl">' + free.map(function (b) {
+          return '<button type="button" class="an-row an-cl-o" role="radio" aria-checked="' + (b === sel) + '" data-book="' + esc(b.id) + '"><span class="an-rm"><b>《' + esc(b.title) + '》</b><small>' + esc(b.chars + ' 字 · ' + b.chapterCount + ' 章') + '</small></span><span class="an-cl-ck" aria-hidden="true">' + svg(CHECK) + '</span></button>';
+        }).join('') + '</div><p class="an-hint">清單上是你從「一起看書」帶過來的書。要讀別本：到一起看書的書架按「帶到讀書會」。</p></div>' +
+        '<div class="an-field"><label for="an-bk-n">名稱</label><input id="an-bk-n" maxlength="' + LIM.name + '" autocomplete="off"><span class="an-count" data-nc aria-live="polite"></span></div>' +
+        '<div class="an-field"><label for="an-bk-a">介紹（選填）</label><textarea id="an-bk-a" class="an-cl-about" maxlength="' + LIM.about + '" rows="2" placeholder="例如：每週一章，慢慢讀"></textarea></div>' +
+        planFields(nextEvening(), 7) +
+        '<div class="an-field"><span id="an-bk-ml">邀請角色</span><p class="an-hint" data-mh aria-live="polite"></p>' +
+        (ppl.length ? '<div class="an-rows an-cl-pick" role="group" aria-labelledby="an-bk-ml">' + ppl.map(function (a) {
+          var blk = a.block === 'block';
+          return '<button type="button" class="an-row an-cl-o" role="checkbox" aria-checked="false" data-acc="' + esc(a.id) + '"' + (blk ? ' disabled' : '') + '>' + AN.av(a, 36) +
+            '<span class="an-rm"><b>' + esc(a.name) + AN.badge(a) + '</b><small>' + esc([a.tag, blk ? '已封鎖' : a.block === 'mute' ? '已靜音' : ''].filter(Boolean).join(' · ')) + '</small></span><span class="an-cl-ck" aria-hidden="true">' + svg(CHECK) + '</span></button>';
+        }).join('') + '</div>' : '<p class="an-hint">ANGEL.NET 上還沒有角色帳號：沒有成員時討論室裡只有你說的話。</p>') + '</div>' +
+        '<p class="an-hint">名稱和介紹會交給模型，讓成員在社團裡開話題；成員在討論室只讀到那一章的一段摘錄（AI 生成，附根據）。章節排程會排進「設定 › 待辦與行事曆」。</p>' +
+        '<p class="an-sp-err" data-err role="alert" hidden></p><div class="an-btns"><button type="button" class="an-btn wide an-cl-b" data-save>建立讀書會</button></div>';
+      var nIn = box.querySelector('#an-bk-n'), aIn = box.querySelector('#an-bk-a'), at = box.querySelector('#an-bk-at'), save = box.querySelector('[data-save]'), err = box.querySelector('[data-err]'), mh = box.querySelector('[data-mh]');
+      function defName() { return Array.from('《' + sel.title + '》讀書會').slice(0, LIM.name).join(''); }
+      nIn.value = defName();
+      function paint() {
+        box.querySelector('[data-nc]').textContent = chars(nIn.value.trim()) + ' / ' + LIM.name;
+        if (mh) mh.textContent = '最多 ' + LIM.members + ' 位，現在選了 ' + picked.size + ' 位。' + (picked.size ? '討論室裡，最多 3 位醒著的成員一起說話。' : '沒有成員時，討論室裡只有你說的話。');
+        save.disabled = sending || !nIn.value.trim();
+        save.textContent = sending ? '建立中…' : '建立讀書會';
+      }
+      function showErr(m, field) {
+        err.textContent = m || ''; err.hidden = !m;
+        var el = field === 'name' ? nIn : field === 'about' ? aIn : field === 'start' ? at : field === 'book' ? box.querySelector('[data-book]') : field === 'members' ? box.querySelector('[data-acc]:not([disabled])') : null;
+        if (el) try { el.focus(); } catch (e) { /* 略過 */ }
+      }
+      box.querySelectorAll('[data-book]').forEach(function (x) {
+        x.addEventListener('click', function () {
+          sel = free.filter(function (b) { return b.id === x.getAttribute('data-book'); })[0] || sel;
+          box.querySelectorAll('[data-book]').forEach(function (y) { y.setAttribute('aria-checked', String(y === x)); });
+          if (!named) nIn.value = defName();
+          showErr(''); paint();
+        });
+      });
+      nIn.addEventListener('input', function () { named = true; showErr(''); paint(); });
+      box.querySelectorAll('[data-acc]').forEach(function (x) {
+        x.addEventListener('click', function () {
+          var id = x.getAttribute('data-acc');
+          if (picked.has(id)) picked.delete(id); else if (picked.size < LIM.members) picked.add(id); else { AN.toast('最多邀請 ' + LIM.members + ' 位'); return; }
+          x.setAttribute('aria-checked', String(picked.has(id))); paint();
+        });
+      });
+      bindPlan(box, st);
+      save.addEventListener('click', function () {
+        if (save.disabled) return;
+        var t = parseLocal(at.value);
+        if (t == null || t <= Date.now()) { showErr('第一章的討論時間要在現在之後', 'start'); return; }
+        sending = true; paint();
+        AN.api('/api/an/bookclub', { book: sel.id, name: nIn.value, about: aIn.value, members: Array.from(picked), start: t, every: st.every, operationId: op }).then(function (res) {
+          sending = false;
+          if (box.isConnected) AN.closeSheet();
+          changed();
+          AN.toast('已建立「' + res.name + '」：章節排程也排進行事曆了');
+          AN.openComm(res.id);
+        }).catch(function (e) { sending = false; if (!box.isConnected) return; paint(); showErr('沒有建立：' + AN.why(e), e && e.data && e.data.field); });
+      });
+      paint();
+    }).catch(function (e) { if (box.isConnected) box.innerHTML = AN.fail(e); });
+  }
+  AN.on('newbookclub', function () { openBookEditor(''); });
+  AN.on('goread', function () { if (canGo()) WG.go('Read.html'); });
+  AN.openBookClub = openBookEditor;
+  // 「社群」分頁：最上面多一段「讀書會」（讀書會的社團從「你建立的」移到這裡），沒有書時照實說怎麼帶
+  var baseRender = AN.renderComms;
+  AN.renderComms = function (el) {
+    return Promise.all([baseRender(el), AN.api('/api/an/books').catch(function () { return null; })]).then(function (r) {
+      var list = r[1] && r[1].books, head = el.querySelector('.an-cl-head');
+      if (!list || !head) return;
+      var clubs = list.filter(function (b) { return b.club && !b.club.archived; }), sec = document.createElement('div');
+      clubs.forEach(function (b) {   // 不在「你建立的」重複列
+        var row = el.querySelector('.an-cl-row[data-id="' + (window.CSS && CSS.escape ? CSS.escape(b.club.id) : b.club.id) + '"]'), rows = row && row.parentNode;
+        if (!row) return;
+        row.remove();
+        if (rows && !rows.children.length) { var hd = rows.previousElementSibling; if (hd && hd.classList.contains('an-sec')) hd.remove(); rows.remove(); }
+      });
+      var add = AN.LIVE ? '<button type="button" class="an-link an-cl-new" data-a="newbookclub">' + svg(PLUS) + '建立讀書會</button>' : '';
+      sec.className = 'an-bk-sec';
+      sec.innerHTML = '<div class="an-sec"><h2>讀書會</h2>' + add + '</div>' + (clubs.length ? '<div class="an-rows">' + clubs.map(function (b) {
+        var nx = b.next ? b.next.title + ' · ' + b.next.statusLabel + (b.next.due ? '（' + dueText(b.next.due) + '）' : '') : '章節都討論過了';
+        return '<button type="button" class="an-row an-cl-row" data-a="comm" data-id="' + esc(b.club.id) + '"><span class="an-ev-day an-bk-ic" aria-hidden="true">' + svg(BOOKI) + '</span><span class="an-rm"><b><span class="an-cl-nm">' + esc(b.club.name) + '</span></b>' +
+          '<small>《' + esc(b.title) + '》' + esc(' · ' + b.chapterCount + ' 章 · 你讀到 ' + (b.progress.pct || 0) + '%') + '</small><small class="an-cl-why">' + esc(nx) + '</small></span>' + svg(IC.chev) + '</button>';
+      }).join('') + '</div>' : '<div class="an-card an-cl-intro"><b>和角色一起讀你自己的書</b><p>' + esc(list.length ? '你帶過來的 ' + list.length + ' 本書還沒有讀書會：選一本、排好每一章的時間、邀請角色。' : '先在「一起看書」貼上或匯入一本書，打開書架按「帶到讀書會」；再回來這裡選書、排好每一章的時間、邀請角色。') + '</p>' +
+        '<p class="an-hint">成員只讀到每一章的一段摘錄，心得標「AI 生成」並寫出根據；章節排程會排進行事曆。</p>' +
+        (list.length && AN.LIVE ? '<button type="button" class="an-btn sm an-cl-b" data-a="newbookclub">' + svg(PLUS) + '建立讀書會</button>' : !list.length && canGo() ? '<button type="button" class="an-btn sm an-cl-b" data-a="goread">' + svg(BOOKI) + '打開一起看書</button>' : '') + '</div>');
+      head.parentNode.insertBefore(sec, head.nextSibling);
+    });
+  };
+  // 一起看書按了「帶到讀書會」→「去建立讀書會」：sessionStorage 的 an:book = { book, t }（10 分鐘內有效），打開時讀一次就清掉
+  function takeBook() {
+    var raw = null, o = null;
+    try { raw = sessionStorage.getItem('an:book'); if (raw != null) sessionStorage.removeItem('an:book'); } catch (e) { raw = null; }
+    try { o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
+    if (!o || typeof o.book !== 'string' || !(Date.now() - (+o.t || 0) < 6e5) || !AN.LIVE) return;
+    AN.closeSheet(true, true);
+    openBookEditor(o.book);
+  }
+  document.addEventListener('wos:shown', takeBook);
+  document.addEventListener('wos:uncovered', takeBook);
+  setTimeout(takeBook, 400);
+
+  // 討論室：成員只讀到那一章的一段摘錄；你按「請成員聊聊這章」或說了話才請成員寫；離開就停
+  function opMsg() { return 'bk' + opId().slice(4); }
+  function bkMsg(m) {
+    var a = m.author || {}, me = a.id === 'me';
+    return '<div class="an-lv-m' + (me ? ' mine' : '') + '" data-mid="' + esc(m.id) + '">' + AN.av(a, 32) + '<span class="an-lv-mb"><span class="an-lv-who"><b>' + esc(me ? '你' : a.name) + '</b>' + (me ? '' : AN.badge(a)) + '<time>' + esc(AN.when(m.at)) + '</time></span>' +
+      (m.replyTo ? '<span class="an-lv-re">回覆 你</span>' : '') + '<span class="an-txt">' + esc(m.text) + '</span>' +
+      (m.genLabel ? '<span class="an-lv-meta"><span class="an-gen">' + esc(m.genLabel) + '</span><span>' + esc(m.basis || '') + '</span></span>' : '') + '</span></div>';
+  }
+  function bkNote(n) {
+    var acts = (n.acts || []).filter(function (a) { return BK_ACT[a] && (!BK_ACT[a][2] || canGo()); }).map(function (a) { return '<button type="button" data-a="' + BK_ACT[a][0] + '">' + esc(BK_ACT[a][1]) + '</button>'; });
+    return svg(IC.info) + '<span class="an-bt"><b>' + esc(n.title) + '</b><br>' + esc(n.text) + (acts.length ? '<span class="an-bacts">' + acts.join('') + '</span>' : '') + '</span>';
+  }
+  function openBookRoom(rid, b, ch, after) {
+    var box = AN.panel({ title: '讀書會討論室', key: 'bk-room:' + rid, body: AN.skel(2) });
+    var st = { msgs: [], status: null, ctl: null, timer: 0, busy: false, left: false, room: null };
+    var mo = typeof MutationObserver === 'function' ? new MutationObserver(function () { if (!box.isConnected) stop(true); }) : null;
+    function stop(leave) {   // 離開：取消進行中的請求和等待；關掉時也離開在場名單
+      if (st.ctl) { try { st.ctl.abort(); } catch (e) { /* 略過 */ } st.ctl = null; }
+      clearTimeout(st.timer); st.timer = 0; st.busy = false;
+      if (leave && !st.left) {
+        st.left = true;
+        if (mo) mo.disconnect();
+        document.removeEventListener('visibilitychange', vis); document.removeEventListener('wos:hidden', hide); document.removeEventListener('wos:covered', hide);
+        if (st.room && st.room.open) AN.api('/api/an/rooms/' + encodeURIComponent(rid) + '/leave', {}).catch(function () { /* 略過 */ });
+        if (after) after();
+      }
+    }
+    function hide() { stop(false); paint(); }
+    function vis() { if (document.hidden) hide(); }
+    document.addEventListener('visibilitychange', vis); document.addEventListener('wos:hidden', hide); document.addEventListener('wos:covered', hide);
+    function paint() {
+      if (!box.isConnected || !st.room) return;
+      var s = st.status, n = s && s.notice, chat = box.querySelector('[data-chat]'), note = box.querySelector('[data-note]'), cost = box.querySelector('[data-cost]'), ask = box.querySelector('[data-bkr="ask"]'), wait = box.querySelector('[data-wait]');
+      chat.innerHTML = st.msgs.length ? st.msgs.map(bkMsg).join('') : '<p class="an-hint an-lv-none">還沒有人說話。可以先寫下你的讀後感或問題，或按「請成員聊聊這章」。</p>';
+      note.hidden = !n; note.innerHTML = n ? bkNote(n) : '';
+      if (cost && s) cost.textContent = '這一章 ' + s.calls + '/' + s.cap + ' 次 · 今天 ' + s.day.used + '/' + s.day.cap + ' 次';
+      if (ask) { ask.disabled = st.busy || !st.room.open; }
+      if (wait) wait.hidden = !st.busy;
+    }
+    function step(body) {
+      if (st.busy || !box.isConnected) return Promise.resolve();
+      st.busy = true; st.ctl = typeof AbortController === 'function' ? new AbortController() : null; paint();
+      return AN.api('/api/an/rooms/' + encodeURIComponent(rid) + '/book', body, 'POST', st.ctl ? st.ctl.signal : undefined).then(function (r) {
+        st.busy = false; st.ctl = null;
+        if (!box.isConnected) return;
+        st.status = r;
+        (r.msgs || []).forEach(function (m) { if (!st.msgs.some(function (x) { return x.id === m.id; })) st.msgs.push(m); });
+        if ((r.why === 'gap' || r.why === 'busy') && r.wait && body.by === 'reply') st.timer = setTimeout(function () { step(body); }, Math.min(30e3, r.wait + 300));   // 上一次還在間隔裡：等到了再回你那一句（關掉就取消）
+        paint(); toBottom();
+      }).catch(function (e) { st.busy = false; st.ctl = null; if (!box.isConnected || (e && e.name === 'AbortError')) return; st.status = Object.assign({}, st.status, { notice: { title: '沒有連上', text: AN.why(e), acts: ['retry'] } }); paint(); });
+    }
+    function toBottom() { var ch0 = box.querySelector('[data-chat]'); if (ch0 && ch0.lastElementChild) try { ch0.lastElementChild.scrollIntoView({ block: 'nearest' }); } catch (e) { /* 略過 */ } }
+    Promise.all([AN.api('/api/an/rooms/' + encodeURIComponent(rid) + '?limit=100'), AN.api('/api/an/rooms/' + encodeURIComponent(rid) + '/book')]).then(function (r) {
+      if (!box.isConnected) return;
+      st.room = r[0].room; st.msgs = r[0].msgs || []; st.status = r[1];
+      var ex = r[1].book && r[1].book.excerpt;
+      box.innerHTML = '<div class="an-lv an-bk-room">' +
+        '<div class="an-card an-bk-ex"><b>《' + esc(b.title) + '》' + esc(ch.title) + '</b><p class="an-hint">' + esc(ex ? '成員這次只讀到：' + ex.label + '（在「一起看書」讀得越後面，摘錄就跟著往後）。不會劇透，也不會編書裡沒寫的事。' : '') + '</p>' +
+        '<div class="an-btns"><button type="button" class="an-btn ghost sm an-cl-b" data-bkr="read">' + svg(BOOKI) + '去讀這章</button></div></div>' +
+        '<div class="an-lv-note" data-note role="status" hidden></div>' +
+        (st.room.open ? '<div class="an-lv-bar"><button type="button" class="an-lv-chipb" data-bkr="ask">' + svg(IC.chat) + '請成員聊聊這章</button><span class="an-lv-chipb an-bk-cost" data-cost></span></div>' : '<p class="an-lv-over">這間討論室關了。紀錄都留著。</p>') +
+        '<div class="an-lv-chat" data-chat aria-live="polite"></div><p class="an-lv-wait" data-wait hidden><span class="an-lv-dots" aria-hidden="true"><i></i><i></i><i></i></span>成員正在讀這段、寫心得…</p>' +
+        (st.room.open ? '<div class="an-reply an-lv-say"><textarea id="an-bk-say" rows="1" maxlength="300" placeholder="寫下你的讀後感或問題" aria-label="寫下你的讀後感或問題"></textarea><button type="button" class="an-ic an-lv-send" data-bkr="say" aria-label="送出">' + svg(IC.send) + '</button></div>' : '') + '</div>';
+      box.querySelectorAll('[data-bkr]').forEach(function (x) {
+        x.addEventListener('click', function () {
+          var op = x.getAttribute('data-bkr');
+          if (op === 'read') { goRead(b, ch); return; }
+          if (op === 'ask') { step({ by: 'ask' }); return; }
+          if (op === 'say') {
+            var ta = box.querySelector('#an-bk-say'), text = ta.value.trim();
+            if (!text || x.disabled) return;
+            x.disabled = true;
+            AN.api('/api/an/rooms/' + encodeURIComponent(rid) + '/msgs', { text: text, operationId: opMsg() }).then(function (r) {
+              x.disabled = false; ta.value = '';
+              if (r.msg) st.msgs.push(r.msg);
+              paint(); toBottom();
+              if (r.help) { AN.help(r.help); return; }   // 很難受的話：給專線，不交給 AI
+              return step({ by: 'reply', msg: r.id });
+            }).catch(function (e) { x.disabled = false; AN.toast('沒有送出：' + AN.why(e)); });
+          }
+        });
+      });
+      paint(); toBottom();
+      if (mo) { var host = box.closest('.an-sheet, .an-aside') || document.body; mo.observe(host.parentNode || document.body, { childList: true, subtree: true }); }
+    }).catch(function (e) { if (box.isConnected) box.innerHTML = AN.fail(e); });
+    AN.on('bk-retry', function () { if (box.isConnected) step({ by: 'ask', force: true }); });
+  }
 })();

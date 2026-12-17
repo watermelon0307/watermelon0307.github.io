@@ -617,6 +617,21 @@
   }
   addStep({ name: 'events', tables: ['an_rsvp'], src: 'yw-angel.js', up: function (db) { evtCols(db); db.raw.exec(RSVP_DDL); } });
   function edb(D) { return evtCols(clubCols(migrate(D.db))); }
+  // K3 讀書會：具名步驟 an:mig:books 建 an_books（書目、作者、你在「一起看書」匯入的文字、章節 JSON、排程 JSON、你的進度 JSON、連到哪個社團）。
+  // 書的文字只來自你自己匯入的書，不內建、不生成。引擎（匯入、切章、排程、討論室）在 yw-angel-room.js 的「讀書會（K3）」一段。
+  // 先看 PRAGMA table_info：表在但少欄位就補（可以重跑）。回滾：先匯出（GET /api/an/export 或 YWAngelRoom.exportBooks），再 rollbackStep(db, 'books') 只 DROP an_books。
+  var BOOK_COLS = [['title', "TEXT NOT NULL DEFAULT ''"], ['author', "TEXT NOT NULL DEFAULT ''"], ['src', "TEXT NOT NULL DEFAULT 'read'"], ['ref', 'TEXT'], ['text', "TEXT NOT NULL DEFAULT ''"],
+    ['chars', 'INTEGER NOT NULL DEFAULT 0'], ['hash', "TEXT NOT NULL DEFAULT ''"], ['chapters', "TEXT NOT NULL DEFAULT '[]'"], ['community', 'TEXT'], ['plan', "TEXT NOT NULL DEFAULT '{}'"],
+    ['progress', "TEXT NOT NULL DEFAULT '{}'"], ['created_at', 'INTEGER NOT NULL DEFAULT 0'], ['updated_at', 'INTEGER NOT NULL DEFAULT 0']];
+  function bookCols(db) {
+    db.raw.exec('CREATE TABLE IF NOT EXISTS an_books (id TEXT PRIMARY KEY);');
+    var have = columns(db, 'an_books');
+    BOOK_COLS.forEach(function (c) { if (have.indexOf(c[0]) < 0) addColumn(db, 'an_books', c[0], c[1]); });
+    db.raw.exec('CREATE INDEX IF NOT EXISTS idx_an_books_cm ON an_books(community);');
+    return db;
+  }
+  TABLES.push('an_books');
+  addStep({ name: 'books', tables: ['an_books'], src: 'yw-angel.js', up: function (db) { bookCols(db); } });
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function whenText(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + '（週' + '日一二三四五六'.charAt(d.getDay()) + '）' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   function isMember(db, cm, acc) { return !!db.get('SELECT 1 AS x FROM an_members WHERE community = ? AND account = ?', cm, acc); }

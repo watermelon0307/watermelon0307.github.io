@@ -31376,7 +31376,7 @@ function RAA(e, A) {
   const n = [...String(t.currency ?? "").trim()].slice(0, 8).join("") || A, s = Number(t.rate);
   return { amount: i, currency: n, rate: Number.isFinite(s) && s > 0 && n !== A ? s : 1 };
 }
-const FAA = 864e5, nx = "usage_budget", IZ = "usage_pruned", SyA = { chat: "聊天回覆", proactive: "主動找你", percept: "感知叫醒（看紙條、決定要不要開口）", group: "群聊", call: "通話", poke: "戳一戳的反應", extract: "整理記憶", summary: "摘要與評分", diary: "日記", letter: "寫信", schedule: "排行程", note: "便條", homenote: "小家留言", post: "發動態", comment: "動態留言", netizen: "網友留言", persona: "生成人設", distill: "蒸餾人設", outfit: "挑穿搭", vocab: "背單詞", phone: "手機內容", privacy: "隱私回覆", dream: "做夢", life: "生活足跡", artifact: "TA 的作品", self: "自我描述", task: "背景整理", angel: "ANGEL.NET", angel_live: "ANGEL Live 直播", pet: "寵物說話", pet_diary: "育兒日記", neon_npc: "新霓市居民的場景與回話", neon_outing: "新霓市出門感想", neon_news: "新霓市新聞潤飾", neon_ta_line: "新霓市 TA 的一句話", neon_move: "新霓市搬家的舊物故事", neon_forum: "新霓市論壇", neon_group: "新霓市群聊", neon_social: "新霓圈留言", neon_family: "新霓市家人來電", neon_trip: "新霓市旅行遊記", neon_therapy: "新霓市心理師", neon_flavor: "新霓市職場、店鋪、股市潤飾", neon_ent: "新霓市評委與彈幕", neon_grey: "新霓市灰線台詞", neon_once: "新霓市一次性事件", neon_guard_block: "新霓市內容檢查擋下" };
+const FAA = 864e5, nx = "usage_budget", IZ = "usage_pruned", SyA = { chat: "聊天回覆", proactive: "主動找你", percept: "感知叫醒（看紙條、決定要不要開口）", group: "群聊", call: "通話", poke: "戳一戳的反應", extract: "整理記憶", summary: "摘要與評分", diary: "日記", letter: "寫信", schedule: "排行程", note: "便條", homenote: "小家留言", post: "發動態", comment: "動態留言", netizen: "網友留言", persona: "生成人設", distill: "蒸餾人設", outfit: "挑穿搭", vocab: "背單詞", phone: "手機內容", privacy: "隱私回覆", dream: "做夢", life: "生活足跡", artifact: "TA 的作品", self: "自我描述", task: "背景整理", angel: "ANGEL.NET", angel_live: "ANGEL Live 直播", angel_book: "ANGEL.NET 讀書會", pet: "寵物說話", pet_diary: "育兒日記", neon_npc: "新霓市居民的場景與回話", neon_outing: "新霓市出門感想", neon_news: "新霓市新聞潤飾", neon_ta_line: "新霓市 TA 的一句話", neon_move: "新霓市搬家的舊物故事", neon_forum: "新霓市論壇", neon_group: "新霓市群聊", neon_social: "新霓圈留言", neon_family: "新霓市家人來電", neon_trip: "新霓市旅行遊記", neon_therapy: "新霓市心理師", neon_flavor: "新霓市職場、店鋪、股市潤飾", neon_ent: "新霓市評委與彈幕", neon_grey: "新霓市灰線台詞", neon_once: "新霓市一次性事件", neon_guard_block: "新霓市內容檢查擋下" };
 SyA.angel_fm = "ANGEL FM 電台";   // F1：ANGEL FM 電台的節目（yw-angel-room.js 的 fmAir，tag angel_fm）
 function MyA(e) {
   return SyA[e] ?? e;
@@ -38867,6 +38867,28 @@ function ywLifeCalAngel(e, t0, t1) {
     }
   } catch {
     /* 沒有群聊表（測試、舊資料庫）：略過 */
+  }
+  try {
+    // 讀書會（K3）的章節排程：an_books.plan = { start, every }，第 i 章在 start + i × every 天討論。只列你還是成員、沒封存的讀書會（沒有 an_books 的舊資料庫略過）
+    if (e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_books'") && e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_communities'")) {
+      const ccols = e.db.all("PRAGMA table_info(an_communities)").map((r) => r.name), arch = ccols.includes("archived_at");
+      for (const b of e.db.all(`SELECT b.id, b.title, b.chapters, b.plan, b.progress, b.community, c.name AS cm_name FROM an_books b JOIN an_communities c ON c.id = b.community
+        WHERE EXISTS (SELECT 1 FROM an_members m WHERE m.community = b.community AND m.account = 'me')${arch ? " AND c.archived_at IS NULL" : ""} LIMIT 40`)) {
+        let pl = null, ch = [], pr = {};
+        try { pl = JSON.parse(b.plan || "{}"); ch = JSON.parse(b.chapters || "[]"); pr = JSON.parse(b.progress || "{}"); } catch { continue; }
+        if (!pl || !Number.isFinite(pl.start) || !(pl.every > 0) || !Array.isArray(ch)) continue;
+        const done = Array.isArray(pr?.done) ? pr.done : [];
+        ch.forEach((c, i) => {
+          const at = pl.start + i * pl.every * 864e5;
+          if (!c || at < t0 || at >= t1) return;
+          out.push({ id: `book:${b.id}:${c.no}`, src: "event", gen: "data", title: `讀書會：《${String(b.title ?? "").slice(0, 30)}》${String(c.title ?? "").slice(0, 30)}`.slice(0, 80),
+            note: [`ANGEL.NET 讀書會「${String(b.cm_name ?? "").slice(0, 20)}」的章節排程（每 ${pl.every} 天一章）`, done.includes(c.no) ? "你讀完這章了" : ""].filter(Boolean).join(" · "),
+            at, end: null, who: "user", char: null, state: "planned", ref: { book: String(b.id), chapter: Number(c.no), community: String(b.community) } });
+        });
+      }
+    }
+  } catch {
+    /* 讀不到讀書會：只少這一段 */
   }
   return out.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).slice(0, 500);
 }
@@ -47591,6 +47613,41 @@ function ywAnRoomApp(e) {
   t.delete("/api/an/fm/shows/:sid", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmDelete(D, c.req.param("sid"), true)))));
   t.post("/api/an/fm/shows/:sid/restore", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmDelete(D, c.req.param("sid"), false)))));
   t.post("/api/an/fm/shows/:sid/played", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmPlayed(D, c.req.param("sid"))))));
+  // 讀書會（K3，yw-angel-room.js 的「讀書會」一段）：書只來自你在一起看書（os/Read.html）按「帶到讀書會」帶過來的那一本；沒有匯入的書不能建立讀書會。
+  //   GET  /api/an/books?community=：你的書（不含全文）｜POST /api/an/books { title, author?, text, ref }：從一起看書帶過來（同一份文字回 duplicate）
+  //   GET  /api/an/books/:id?text=1：書、章節（未開始／討論中／已討論、討論則數）、排程、你的進度；text=1 才帶全文（一起看書打開伺服器那一份時用）
+  //   POST /api/an/bookclub { book, name, about?, members, start, every, operationId? }：建立讀書會（K1 的社團＋排程）
+  //   POST /api/an/books/:id/plan { start, every }｜/progress { pos } 或 { done, on }｜/room { no }：打開那一章的討論室（kind 'book'）
+  //   GET／POST /api/an/rooms/:id/book { by:'ask'|'reply', msg?, force? }：成員的心得（只有你按了或說了話才呼叫模型；計費 YWAngel.BILL_K，用量標籤 angel_book）
+  const bookOut = (c, r) => r == null ? c.json({ error: "找不到這本書，可能已經不在了" }, 404) : r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r);
+  t.get("/api/an/books", wrap((c, R, D) => c.json(R.books(D, { community: q(c, "community") }))));
+  t.post("/api/an/books", wrap(async (c, R, D) => {
+    const b = await body(c);
+    return bookOut(c, D.db.tx(() => R.importBook(D, { title: b.title, author: b.author, text: b.text, ref: b.ref })));
+  }));
+  t.get("/api/an/books/:id", wrap((c, R, D) => bookOut(c, R.book(D, c.req.param("id"), q(c, "text") === "1"))));
+  t.post("/api/an/bookclub", wrap(async (c, R, D) => {
+    const b = await body(c);
+    return bookOut(c, D.db.tx(() => R.createBookClub(D, { book: b.book, name: b.name, about: b.about, members: b.members, start: b.start, every: b.every, operationId: b.operationId })));
+  }));
+  t.post("/api/an/books/:id/plan", wrap(async (c, R, D) => {
+    const b = await body(c);
+    return bookOut(c, D.db.tx(() => R.setPlan(D, c.req.param("id"), { start: b.start, every: b.every })));
+  }));
+  t.post("/api/an/books/:id/progress", wrap(async (c, R, D) => {
+    const b = await body(c);
+    return bookOut(c, D.db.tx(() => R.setProgress(D, c.req.param("id"), { pos: b.pos, done: b.done, on: b.on })));
+  }));
+  t.post("/api/an/books/:id/room", wrap(async (c, R, D) => {
+    const b = await body(c), r = D.db.tx(() => R.openChapter(D, c.req.param("id"), Number(b.no)));
+    return r && !r.error && pub(r.id), bookOut(c, r);
+  }));
+  t.get("/api/an/rooms/:id/book", wrap((c, R, D) => out(c, R.bookStatus(live(D), c.req.param("id")))));
+  t.post("/api/an/rooms/:id/book", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id");
+    const r = await R.bookStep(live(D), id, { by: b.by === "reply" ? "reply" : "ask", msg: typeof b.msg === "string" ? b.msg : "", force: b.force === true, signal: c.req.raw.signal });
+    return r && !r.error && r.made && pub(id), out(c, r);
+  }));
   return t;
 }
 /* ===================== ANGEL.NET 2 結束 ===================== */

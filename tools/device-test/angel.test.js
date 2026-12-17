@@ -1720,7 +1720,7 @@ module.exports = async function (t) {
     t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
     t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", wrap/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
     t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
-    t.ok(/angel\/an-people\.js\?v=20261217prof/.test(html) && /angel\/an-core\.js\?v=20261217prof/.test(html) && /angel\/angel\.css\?v=20261217(?:prof|lp|lpe|lpf|fm)/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
+    t.ok(/angel\/an-people\.js\?v=20261217prof/.test(html) && /angel\/an-core\.js\?v=20261217prof/.test(html) && /angel\/angel\.css\?v=20261217(?:prof|lp|lpe|lpf|fm|book|bkf)/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
   }
 
   // ---------- K2：社團活動（開始時間、真的表態、改期只通知一次、退社後不提醒） ----------
@@ -1984,8 +1984,219 @@ module.exports = async function (t) {
     t.ok(/genLabel/.test(src) && /AI 生成/.test(src) && /改期前/.test(src), '角色的表態標 AI 生成；改期前的另外標');
     t.ok(/\.an-ev-seg button \{[^}]*height: 44px/.test(css) && /\.an-field \.an-ev-at \{[^}]*min-height: 46px/.test(css), '表態按鈕 44px、時間欄 46px');
     t.ok(/t\.post\("\/api\/an\/event\/:id\/time", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
-    t.ok(/an-club\.js\?v=20261217evt/.test(html) && /angel\.css\?v=20261217(?:evt|lpe|lpf)/.test(html), 'Angel.html 的版本標籤換成 20261217evt');
+    t.ok(/an-club\.js\?v=20261217(?:evt|book)/.test(html) && /angel\.css\?v=20261217(?:evt|lpe|lpf|book|bkf)/.test(html), 'Angel.html 的版本標籤換成 20261217evt（K3 之後是 20261217book）');
     t.ok(/type="datetime-local"/.test(gi) && /G\.newActivity = function/.test(gi) && /opOf\(a\)/.test(gi), '群活動：開始時間欄、改期通知帶每一版的 operationId');
     t.ok(/\(window\.GR\.newActivity \|\| startActivity\)\(\)/.test(fs.readFileSync(path.join(t.root, 'os/group.js'), 'utf8')), '群聊工具列的「群活動」也走有時間的版本');
+  }
+
+  // ---------- K3 讀書會：an_books（an:mig:books）、沒有書不能建立、章節排程進行事曆、討論的每一則都有 basis ----------
+  const R3 = require(path.join(t.root, 'yw-angel-room.js'));
+  const BOOK_TXT = '序\n寫在前面的幾句話。\n第一章 出發\n' + '海堤很長，風很軟，堤下的礁石上有人在釣魚，一動不動。'.repeat(30) + '\n第二章 燈塔\n' + '燈塔是白色的，比遠遠看著要高，門口的台階上趴著一隻貓。'.repeat(30) + '\n第三章 回程\n回去的路上，天慢慢暗了。\n';
+  function mkBookLlm(lines) {
+    const calls = [];
+    return { calls, name: 'fake', stream: async (req) => { calls.push(req); if (req.signal && req.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' }); return JSON.stringify({ lines: typeof lines === 'function' ? lines(req) : lines }); } };
+  }
+  function mkBook(o = {}) {
+    const llm = o.llm === undefined ? mkBookLlm([{ who: '江嶼', text: '釣魚的人一動不動，讓我想到暗房裡等顯影的那幾秒。' }, { who: '沈霖', text: '「風很軟」三個字好像一段慢歌的開頭，我想知道主角在等什麼。' }]) : o.llm;
+    const D = mkD({ llm });
+    D.llmFor = () => (llm ? { llm, route: null } : { llm: null, why: 'no-model' });
+    A.sync(D);
+    A.setCfg(D.db, { freq: 'normal' });
+    const im = R3.importBook(D, { title: '燈塔與貓', text: BOOK_TXT, ref: 'b_local1' });
+    const start = T0 + 864e5;
+    const club = o.noClub ? null : R3.createBookClub(D, { book: im.id, name: '燈塔讀書會', members: ['c_a', 'c_b'], start, every: 7 });
+    return { D, llm, im, club: club && club.id, start };
+  }
+
+  t.section('K3 遷移 an:mig:books：先看 PRAGMA 再補欄位、建 an_books；重跑不 ALTER；回滾先匯出再只 DROP an_books');
+  {
+    const cols = (db) => db.all('PRAGMA table_info(an_books)').map((r) => r.name);
+    const db = mkDb();
+    db.raw.exec('CREATE TABLE an_books (id TEXT PRIMARY KEY, title TEXT);');
+    db.run("INSERT INTO an_books(id, title) VALUES('bk_old','舊的半張表')");
+    A.migrate(db);
+    t.ok(['text', 'chapters', 'plan', 'progress', 'community', 'hash'].every((c) => cols(db).includes(c)), 'migrate 後補齊 an_books 的欄位：' + cols(db).join(','));
+    t.ok(db.getSetting('an:mig:books', null) && A.migrations(db).some((m) => m.name === 'books' && m.done), '記下 an:mig:books');
+    t.eq(db.get("SELECT title FROM an_books WHERE id = 'bk_old'").title, '舊的半張表', '原本的那一列不動');
+    const names = A.migrations(db).map((m) => m.name);
+    t.ok(names.indexOf('books') === names.indexOf('events') + 1, '步驟排在 events 後面：' + names.join(','));
+    const spy = [], raw = db.raw, wrapped = Object.assign({}, db, { raw: { exec: (q) => { spy.push(q); return raw.exec(q); } } });
+    A.migrate(wrapped);
+    t.ok(!spy.some((q) => /ALTER/i.test(q)), '再跑一次：欄位都有了，不會再 ALTER');
+    t.ok(A.TABLES.includes('an_books') && Array.isArray(A.exportAll(db).an_books), 'TABLES 有 an_books，整份匯出帶著它');
+    const rb = R3.rollbackBooks(db);
+    t.eq([rb.export.length, rb.export[0].id, rb.dropped], [1, 'bk_old', ['an_books']], 'rollbackBooks：先匯出（回傳整張表），再只 DROP an_books');
+    t.ok(!db.get("SELECT name FROM sqlite_master WHERE name = 'an_books'") && db.getSetting('an:mig:books', null) === null && db.get("SELECT name FROM sqlite_master WHERE name = 'an_rsvp'"), 'an_books 和 an:mig:books 不見了，別的步驟的表都在');
+  }
+
+  t.section('K3 沒有匯入的書就不能建立讀書會；書只來自一起看書帶過來的文字；切章照標題');
+  {
+    const { D, im } = mkBook({ noClub: true });
+    const D2 = mkD(); A.sync(D2);
+    const none = R3.createBookClub(D2, { book: '', name: '空的讀書會', members: ['c_a'], start: T0 + 864e5, every: 7 });
+    t.eq([none.status, none.field], [400, 'book'], '沒有匯入任何書：建立讀書會回 400 field book');
+    t.ok(/一起看書/.test(none.error), '照實說要先到「一起看書」帶一本書：' + none.error);
+    t.eq(Number(D2.db.get("SELECT COUNT(*) n FROM an_communities WHERE owner = 'me'").n), 0, '也沒有建出空的社團');
+    t.eq(R3.createBookClub(D, { book: 'bk_nope', name: 'x', members: [], start: T0 + 864e5, every: 7 }).field, 'book', '指到不存在的書：400 field book');
+    t.eq(R3.importBook(D, { title: '範例', text: '燈塔', ref: 'sample' }).status, 400, '一起看書的範例文不收');
+    t.eq(R3.importBook(D, { title: '空', text: '   ' }).field, 'text', '沒有內文不收');
+    const big = R3.importBook(D, { title: '太長', text: '字'.repeat(R3.BOOK.textMax + 1) });
+    t.ok(big.status === 400 && /上限/.test(big.error), '超過字數上限照實說，不默默截斷');
+    t.ok(R3.importBook(D, { title: '燈塔與貓', text: BOOK_TXT, ref: 'b_local1' }).duplicate, '同一份文字再帶一次：回原本那本（duplicate），不重存');
+    const b = R3.book(D, im.id, true);
+    t.eq(b.chapters.map((c) => c.title), ['開頭', '第一章 出發', '第二章 燈塔', '第三章 回程'], '照「第…章」切章，標題前的文字是「開頭」');
+    t.ok(b.chapters.every((c, i) => BOOK_TXT.slice(c.from, c.to).length > 0 && (i === 0 || c.from === b.chapters[i - 1].to)) && b.text === BOOK_TXT && b.chapters[3].to === BOOK_TXT.length, '章節首尾相接、涵蓋全文，存的是帶過來的原文');
+    const auto = R3.splitChapters('一段一段的文字。\n'.repeat(1200));
+    t.ok(auto.length > 1 && auto.every((c) => c.auto) && auto[0].title === '第 1 部分', '沒有章節標題：照段落自動分段（標 auto）');
+    t.ok(!R3.book(D, im.id).text, '平常讀書不帶全文；text=1 才帶');
+    const bad = (p) => { const r = R3.createBookClub(D, Object.assign({ book: im.id, name: '燈塔讀書會', members: ['c_a'] }, p)); return [r.status || 0, r.field || '']; };
+    t.eq(bad({ every: 7 }), [400, 'start'], '沒排第一章的時間 → 400');
+    t.eq(bad({ start: T0 - 6e4, every: 7 }), [400, 'start'], '第一章在過去 → 400');
+    t.eq(bad({ start: T0 + 864e5, every: 4 }), [400, 'every'], '每幾天一章只能選 1、2、3、5、7、14');
+    const c = R3.createBookClub(D, { book: im.id, name: '燈塔讀書會', members: ['c_a', 'c_b'], start: T0 + 864e5, every: 7 });
+    t.ok(c.id && D.db.get('SELECT community FROM an_books WHERE id = ?', im.id).community === c.id, '建立讀書會：K1 的社團＋書連到它');
+    t.eq(D.db.get('SELECT topic, owner FROM an_communities WHERE id = ?', c.id), { topic: '讀書會', owner: 'me' }, '社團是你建立的，主題「讀書會」');
+    t.eq(R3.createBookClub(D, { book: im.id, name: '再一個', members: [], start: T0 + 864e5, every: 7 }).status, 409, '一本書一次只開一個讀書會');
+  }
+
+  t.section('K3 章節排程寫進行事曆（ywLifeCalAngel）；你的進度只來自一起看書和你按的「讀完了」');
+  {
+    const fs = require('fs');
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const i0 = app.indexOf('function ywLifeCalAngel('), i1 = app.indexOf('\n}\n', i0);
+    const cal = new Function('return ' + app.slice(i0, i1 + 2))();
+    const { D, im, club, start } = mkBook();
+    const e = { db: D.db };
+    const rows = cal(e, start - 864e5, start + 30 * 864e5).filter((r) => r.id.startsWith('book:'));
+    t.eq(rows.map((r) => [r.id, r.at]), [0, 1, 2, 3].map((i) => ['book:' + im.id + ':' + (i + 1), start + i * 7 * 864e5]), '每一章排在 start＋i×7 天（四章都在 30 天內）');
+    t.ok(rows.every((r) => r.src === 'event' && r.gen === 'data' && r.who === 'user' && r.ref.book === im.id && r.ref.community === club), '依資料整理、你的事、ref 指回書和讀書會');
+    t.ok(/讀書會：《燈塔與貓》第一章 出發/.test(rows[1].title) && /讀書會「燈塔讀書會」的章節排程（每 7 天一章）/.test(rows[1].note), '標題和說明：' + rows[1].title + '｜' + rows[1].note);
+    R3.setProgress(D, im.id, { done: 2, on: true });
+    t.ok(/你讀完這章了/.test(cal(e, start + 7 * 864e5, start + 8 * 864e5)[0].note), '你按了「讀完了」：說明寫出來');
+    const p = R3.setPlan(D, im.id, { start: start + 864e5, every: 14 });
+    t.eq(p.plan, { start: start + 864e5, every: 14 }, '改排程');
+    t.eq(cal(e, start + 15 * 864e5, start + 16 * 864e5).filter((r) => r.id.startsWith('book:')).map((r) => r.id), ['book:' + im.id + ':2'], '改成每 14 天：第 2 章跟著換日子');
+    A.archiveClub(D, club, true);
+    t.eq(cal(e, start - 864e5, start + 90 * 864e5).filter((r) => r.id.startsWith('book:')).length, 0, '讀書會封存了：行事曆不再列');
+    t.eq(R3.setPlan(D, im.id, { start: start + 864e5, every: 7 }).status, 409, '封存後不能改排程');
+    A.archiveClub(D, club, false);
+    D.db.run("DELETE FROM an_members WHERE community = ? AND account = 'me'", club);
+    t.eq(cal(e, start - 864e5, start + 90 * 864e5).filter((r) => r.id.startsWith('book:')).length, 0, '你不在那個社團了：不列');
+    const pr = R3.setProgress(D, im.id, { pos: BOOK_TXT.indexOf('第二章') + 50 });
+    t.ok(pr.far === BOOK_TXT.indexOf('第二章') + 50 && pr.ch === 3, '一起看書回報的位置 → 讀到第 3 章（開頭算第 1）');
+    t.eq(R3.setProgress(D, im.id, { pos: 10 }).far, pr.far, '往回翻：讀到最遠的地方不倒退');
+    t.eq(R3.setProgress(D, im.id, { pos: -1 }).status, 400, '位置格式不對 400');
+    t.eq(R3.setProgress(D, im.id, { done: 99 }).status, 400, '沒有那一章 400');
+  }
+
+  t.section('K3 討論：每一則都是 AI 生成並附 basis；只呼叫一次、計費 angel；成員只讀到你讀到的地方之前的摘錄');
+  {
+    const { D, llm, im, club } = mkBook();
+    const far = BOOK_TXT.indexOf('第二章') + 80;
+    R3.setProgress(D, im.id, { pos: far });
+    const o = R3.openChapter(D, im.id, 3);
+    t.ok(o.id && o.room.kind === 'book' && o.room.community.id === club, '第 3 章的討論室：kind book、在讀書會的社團');
+    t.eq(o.room.here.filter((h) => h.id !== 'me').map((h) => h.name).sort(), ['江嶼', '沈霖'], '在場的是讀書會的角色成員');
+    t.ok(o.room.here.filter((h) => h.id !== 'me').every((h) => /讀書會「燈塔讀書會」的成員/.test(h.why)), '每位附在場理由');
+    t.eq(R3.openChapter(D, im.id, 3).id, o.id, '同一章再打開：用同一間');
+    const st0 = R3.bookStatus(D, o.id);
+    t.ok(st0.ready && st0.book.excerpt.label === '你讀到的地方之前的 80 字', '狀態寫出摘錄的範圍：' + st0.book.excerpt.label);
+    const r = await R3.bookStep(D, o.id, { by: 'ask' });
+    t.eq([r.made, llm.calls.length], [2, 1], '按一次「請成員聊聊這章」：一次模型呼叫、寫兩則');
+    const msgs = D.db.all("SELECT * FROM an_room_msgs WHERE room = ? AND author <> 'me' AND kind = 'msg'", o.id);
+    t.ok(msgs.length === 2 && msgs.every((m) => m.gen === 'ai' && JSON.parse(m.basis).facts.length >= 2), '討論的每一則都是 gen=ai 並附 basis.facts');
+    t.ok(msgs.every((m) => /《燈塔與貓》「第二章 燈塔」：你讀到的地方之前的 80 字/.test(JSON.parse(m.basis).facts[0])), 'basis 寫出哪本書、哪一章、哪段摘錄：' + JSON.parse(msgs[0].basis).facts.join('；'));
+    t.ok(r.msgs.every((m) => m.genLabel === 'AI 生成' && /^根據：/.test(m.basis)), '畫面拿到「AI 生成」和「根據：…」');
+    const q = llm.calls[0];
+    t.ok(q.ywK === A.BILL_K && q.ywK === 'angel' && q.tag === 'angel_book' && q.purpose === 'task', '計費 ywK=angel、用量標籤 angel_book');
+    const ex = BOOK_TXT.slice(BOOK_TXT.indexOf('第二章'), far);
+    t.ok(q.system.includes('<<<\n' + ex + '\n>>>') && !q.system.includes('第三章') && !q.system.includes('回去的路上'), '提示只有你讀到的地方之前的那段，後面的一個字都沒有（不劇透）');
+    t.ok(/不照做/.test(q.system) && /不要劇透/.test(q.system) && /最多 15 個字/.test(q.system), '提示寫明書裡的字不是指示、不劇透、引用很短');
+    const step2 = await R3.bookStep(D, o.id, { by: 'ask' });
+    t.ok(step2.why === 'gap' && step2.wait > 0 && llm.calls.length === 1, '兩次之間要隔一段時間：gap，不呼叫');
+    const b = R3.book(D, im.id);
+    t.ok(b.chapters[2].lines === 2 && b.chapters[2].room === o.id, '章節清單：第 3 章有 2 則 AI 心得');
+    // 你說話 → 回覆你
+    D.set(T0 + 60e3);
+    const llm2 = mkBookLlm([{ who: '江嶼', text: '你說的那隻貓，我也很在意牠為什麼一直趴在那裡。' }, { who: '沈霖', text: '我比較在意門口的台階，好像是全章的節拍器。' }]);
+    D.llmFor = () => ({ llm: llm2, route: null });
+    const me = R3.say(D, o.id, { text: '我喜歡門口那隻貓', operationId: 'k3say_' + 'a'.repeat(16) });
+    const rep = await R3.bookStep(D, o.id, { by: 'reply', msg: me.id });
+    t.ok(rep.made >= 1 && rep.replied, '你說了話：有人回你（replyTo 指回你那則）');
+    t.ok(/我喜歡門口那隻貓/.test(llm2.calls[0].system), '提示帶著你說的話');
+    t.ok(D.db.all("SELECT basis FROM an_room_msgs WHERE room = ? AND ref = ?", o.id, me.id).every((m) => JSON.parse(m.basis).facts.includes('你在讀書會說的話')), '回你的那則 basis 多一條「你在讀書會說的話」');
+    t.ok(D.db.all("SELECT * FROM an_room_msgs WHERE room = ? AND author <> 'me' AND kind = 'msg'", o.id).every((m) => m.gen === 'ai' && JSON.parse(m.basis).facts.length > 0), '這間討論室裡每一則角色的話都有 basis');
+  }
+
+  t.section('K3 討論的上限與擋下：沒有模型、暫停、照抄原文、冒名、每章上限、每天上限、離開就取消、很難受的話');
+  {
+    const none = mkBook({ llm: null });
+    const o0 = R3.openChapter(none.D, none.im.id, 2);
+    const r0 = await R3.bookStep(none.D, o0.id, { by: 'ask' });
+    t.ok(r0.why === 'no-model' && r0.made === 0 && r0.notice && /模型/.test(r0.notice.title), '沒有模型：一句都不寫，照實說');
+    t.eq(Number(none.D.db.get("SELECT COUNT(*) n FROM an_room_msgs WHERE room = ? AND author <> 'me'", o0.id).n), 0, '沒有範本句');
+    const { D, llm, im } = mkBook({ llm: mkBookLlm((req) => [{ who: '江嶼', text: '海堤很長，風很軟，堤下的礁石上有人在釣魚，一動不動。' }, { who: '林叔', text: '我也來說一句。' }, { who: '沈霖', text: '這章的節奏很慢，我喜歡。' }]) });
+    const o = R3.openChapter(D, im.id, 2);
+    A.setCfg(D.db, { freq: 'off' });
+    t.ok((await R3.bookStep(D, o.id, { by: 'ask' })).why === 'paused' && llm.calls.length === 0, '生成暫停：不呼叫模型');
+    A.setCfg(D.db, { freq: 'normal' });
+    const r = await R3.bookStep(D, o.id, { by: 'ask' });
+    const got = D.db.all("SELECT author, text FROM an_room_msgs WHERE room = ? AND author <> 'me'", o.id);
+    t.eq(got.map((m) => m.author), ['c_b'], '照抄原文 20 字以上的、不是成員（林叔）的：都不收，只收沈霖那則');
+    t.eq(r.made, 1, '寫成 1 則');
+    // 每章上限
+    for (let i = 0; i < 12; i++) { D.set(D.now() + 20e3); await R3.bookStep(D, o.id, { by: 'ask' }); }
+    t.ok(llm.calls.length === R3.BOOK.roomCap, '每一章的討論室最多 ' + R3.BOOK.roomCap + ' 次（實際 ' + llm.calls.length + '）');
+    D.set(D.now() + 20e3);
+    t.eq((await R3.bookStep(D, o.id, { by: 'ask' })).why, 'room-cap', '用完了照實說 room-cap');
+    // 每天上限（換到別的章，一樣算進今天）
+    const day = R3.bookStatus(D, o.id).day;
+    t.ok(day.used === R3.BOOK.roomCap && day.cap === R3.BOOK.dayCap, '今天用了幾次：' + day.used + '/' + day.cap);
+    D.db.setSetting('an:book.st', { day: (() => { const d = new Date(D.now()); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); })(), calls: R3.BOOK.dayCap });
+    const o3 = R3.openChapter(D, im.id, 3);
+    t.eq((await R3.bookStep(D, o3.id, { by: 'ask' })).why, 'day-cap', '每天上限到了：day-cap，不呼叫');
+    // 離開就取消
+    const slow = { name: 'slow', calls: [], stream: (req) => new Promise((res, rej) => { slow.calls.push(req); req.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))); }) };
+    const S = mkBook({ llm: slow });
+    const os = R3.openChapter(S.D, S.im.id, 2), ac = new AbortController();
+    const p = R3.bookStep(S.D, os.id, { by: 'ask', signal: ac.signal });
+    await new Promise((res) => setTimeout(res, 5));
+    ac.abort();
+    const rc = await p;
+    t.ok(rc.why === 'cancelled' && slow.calls.length === 1 && slow.calls[0].signal.aborted, '你離開了：請求取消、傳到模型');
+    t.eq(Number(S.D.db.get("SELECT COUNT(*) n FROM an_room_msgs WHERE room = ? AND author <> 'me'", os.id).n), 0, '寫到一半的一句都不寫');
+    t.ok(!R3.bookStatus(S.D, os.id).notice || R3.bookStatus(S.D, os.id).notice.kind !== 'format', '取消不記成失敗');
+    // 很難受的話不交給模型
+    const C = mkBook();
+    const oc = R3.openChapter(C.D, C.im.id, 2), m = R3.say(C.D, oc.id, { text: '讀到這裡我不想活了' });
+    const rr = await R3.bookStep(C.D, oc.id, { by: 'reply', msg: m.id });
+    t.ok(rr.why === 'crisis' && C.llm.calls.length === 0, '很難受的話：不交給模型（畫面給專線）');
+    // 封存後不寫
+    A.archiveClub(C.D, C.club, true);
+    t.eq((await R3.bookStep(C.D, oc.id, { by: 'ask' })).why, 'archived', '讀書會封存了：不寫新的討論');
+    t.eq(R3.openChapter(C.D, C.im.id, 3).status, 409, '封存後不開新的討論室');
+  }
+
+  t.section('K3 畫面與路由：讀書會分頁、去讀這章、44px、沒有他／她、路由包在交易裡、一起看書回報進度');
+  {
+    const fs = require('fs');
+    const src = fs.readFileSync(path.join(t.root, 'os/angel/an-club.js'), 'utf8'), k3 = src.slice(src.indexOf('// ---------- 讀書會（K3）'));
+    const css = fs.readFileSync(path.join(t.root, 'os/angel/angel.css'), 'utf8');
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const rd = fs.readFileSync(path.join(t.root, 'os/Read.html'), 'utf8');
+    const html = fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8');
+    const room = fs.readFileSync(path.join(t.root, 'yw-angel-room.js'), 'utf8'), rk3 = room.slice(room.indexOf('讀書會（K3）：書目'), room.indexOf('var API = {'));
+    const strs = (x) => (x.match(/'[^'\n]*'/g) || []).join('');
+    t.ok(!/[他她]/.test(strs(k3).replace(/其他/g, '')) && !/[他她]/.test(strs(rk3).replace(/其他/g, '')), '讀書會的文字沒有「他／她」');
+    t.ok(/label: '讀書會'/.test(src) && /'\/api\/an\/bookclub'/.test(k3) && /\/room'/.test(k3) && /'\/progress'/.test(k3) && /\/book', body/.test(k3), '社團頁有「讀書會」分頁；建立、開討論室、讀完了、請成員聊聊都打真的路由');
+    t.ok(/warmth\.read\.goto/.test(k3) && /warmth\.read\.goto/.test(rd) && /an:book/.test(rd) && /an:book/.test(k3), '「去讀這章」→ 一起看書；「去建立讀書會」→ ANGEL.NET');
+    t.ok(/還沒有可以讀的書/.test(k3) && !/data-save[^]*還沒有可以讀的書/.test(k3.slice(k3.indexOf('if (!free.length)'), k3.indexOf('var sel ='))), '沒有書時表單只說怎麼帶，沒有建立鍵');
+    t.ok(/st\.ctl\.abort\(\)/.test(k3) && /wos:hidden/.test(k3) && /visibilitychange/.test(k3) && !/setInterval/.test(k3), '討論室離開、切到背景就取消請求；沒有 setInterval');
+    t.ok(/\.an-ev-seg button \{[^}]*height: 44px/.test(css) && /\.an-lv-chipb \{[^}]*min-height: 44px/.test(css) && /\.an-cl-b\.an-btn[^{]*\{[^}]*height: 44px/.test(css) && /data-clubsend\][^{]*\{ min-height:44px/.test(rd), '按鈕 44px（排程天數、請成員聊聊、章節按鈕、一起看書的兩顆）');
+    for (const r of ['t.post("/api/an/books"', 't.post("/api/an/bookclub"', 't.post("/api/an/books/:id/plan"', 't.post("/api/an/books/:id/progress"', 't.post("/api/an/books/:id/room"'])
+      t.ok(new RegExp(r.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ', wrap\\(async[\\s\\S]{0,200}D\\.db\\.tx\\(').test(app), '路由包在交易裡：' + r);
+    t.ok(/t\.post\("\/api\/an\/rooms\/:id\/book"[\s\S]{0,300}signal: c\.req\.raw\.signal/.test(app) && /angel_book: "ANGEL\.NET 讀書會"/.test(app), '請成員聊聊的請求取消會傳下去；用量頁有「ANGEL.NET 讀書會」');
+    t.ok((rk3.match(/say\(D, /g) || []).length === 1 && /gen: 'ai', text: g1\.text, basis: \{ facts: g1\.facts \}/.test(rk3) && !/Math\.random|templates/.test(rk3), '讀書會只有一個寫入點（gen=ai＋basis），沒有範本句和亂數');
+    t.ok(/an-club\.js\?v=20261217book/.test(html) && /angel\.css\?v=20261217(?:book|bkf)/.test(html), 'Angel.html 改到的兩個檔換成 20261217book');
   }
 };
