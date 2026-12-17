@@ -473,6 +473,29 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **回滾**：同 7aq。只拿掉我的空間：`YWAngel.rollbackSpace(db)`（置頂、區塊一起刪；貼文本身都在）。還原程式：revert 這個提交；N4 的程式讀到多的欄位會忽略，但**它下一次存我的空間時會把 `pins`、`blocks` 寫掉**（只是版面偏好，貼文、收藏、留言都不受影響）。
 - **還沒做／已知限制**：訪客視角、改單則可見範圍、角色主頁加強還沒做。置頂不能手動排序（新置頂的在最前面，要換順序就取消再置頂）。最近互動只看你最近 200 則動態、最多 12 筆，不分頁；靜音的帳號照樣列（只有封鎖的不列）。「我的收藏」「看全部」最多最近 60 則（沿用 `/api/an/favs`）。「調整區塊」存檔遇到 409 時，抽屜換成最新的順序和開關、請你看過再存（你剛剛的調整要重做）。
 
+## 7aw. ANGEL.NET 2：用訪客、熟人或指定角色的角度預覽我的空間；每則貼文可以改誰看得到（2026-12-17）
+
+接在 7au 後面補完規格 07 的 N6。
+
+- **一條規則**（`yw-angel.js`）：誰看得到一則貼文只問 `allows(db, vis, as, author, known)`。`as` 是 `'me'`、`'public'`（沒有和作者互相追蹤的人）、`'friends'`（互相追蹤的人）或一個帳號 id。作者自己永遠看得到；封鎖只在你和對方之間算；`public` 誰都看得到；`friends` 要互相追蹤；`private` 只有作者。包裝：`seenBy(db, p, as, now)`（已刪除、過期的限時動態一律看不到）、`visFor(db, as, author)`（給 SQL 的 `vis IN (...)`，在 `LIMIT` 之前篩）。`canSee` 改成 `seenBy(…, 'me')`；首頁用的 SQL 常數 `visible` 留著，`angel.test.js` 逐位作者比對它和 `seenBy('me')` 結果相同。
+  - **用到它的地方**：角色按讚、留言（`likesFor`／`reactionsFor`／`planSlots`／`put`，都改成用「那位角色」的角度問，以前是用你的角度）、聊天帶的近況（`ctxLines`）、`feed()` 的新參數 `as`（要配 `author`，不合格 400、帳號不在 404）、訪客預覽、TA 的手機（`ywTpFeed` 改成 `feed({ author, as:'public' })`，`YWTaPhone.angelShown` 也問 `seenBy(…, 'public')`）。所以畫面、角色、TA 的手機看到的是同一份。
+  - 順手修掉 7ao 的「空的一頁」：TA 的手機的公開篩選現在在 SQL 的 `LIMIT` 之前，每一頁都滿。
+- **聊天帶的近況**（`ctxLines`，`ctxFor` 只是把它排成提示）：多一行「你最近兩天、這位角色看得到的一則貼文」（照那則的可見範圍；「只有自己」的、很難受的不帶；網址換成「（連結）」）。最多還是三行，開關、暫停照舊。設定 › ANGEL.NET 的說明照實改寫。
+- **改可見範圍**：`POST /api/an/post/:id/vis {vis}`（`setVis`）。只收你自己、還在的 `post`／`quote`：別人的 403、不存在或已刪除 404、範圍不認得 400、活動 400（「活動一律公開…可以刪除這則活動」）、引用不能比原文更公開 400（回 `max`）。回 `{ id, vis, was, likes, comments, quotedBy }`，同一個值回 `same`。
+  - 入口：貼文「⋯」（和長按選單同一份）多一列「誰看得到：X」；訪客預覽裡每則自己的貼文下面也有。打開是三個選項的面板（`role=radio`）。**改窄**時先確認：「之前已經看到的 AI 帳號可能已經回應了，已經有的讚和留言會留著（不想留，可以刪除這則貼文）」。改完 toast 照實寫，改寬時說「可能會來按讚或留言」，有人引用時也說。
+- **訪客預覽**（唯讀）：我的空間「以訪客身分查看」。`GET /api/an/space/preview?as=public|friends|帳號 id`（`spacePreview`，`as=me` 400）。上面固定一條「預覽：X 看到的樣子」＋那個角度的規則一句＋「結束預覽」；分段切「公開訪客／熟人／指定角色」。指定角色從 `/api/an/people` 挑（系統新聞帳號不列），每列寫互相追蹤、你追蹤 TA、TA 追蹤你、已封鎖／已靜音。
+  - 內容：簡介、興趣、封面；「你的 N 則貼文裡，看得到 n 則」（公開／熟人／只有自己各幾則、看得到或看不到）；置頂（看不到的只寫有幾則被藏起來）；貼文（同一套 `seenBy`，「載入更早的」帶 `as`）。指定角色時多一塊「和 TA 聊天時會帶上的」＝`ctxLines` 原樣，標「依資料整理 · TA 不一定會提」，關著或暫停時照實說並給「打開設定」。
+  - 不放收藏、社群、活動、最近互動、關係，畫面上寫明。卡片不能按讚、留言、打開。預覽不寫任何資料（測試比對前後的 `settings` 和 `an_posts`）。
+- **檔案**：`yw-angel.js`、`index.app.js`（只有 `ywAnApp` 兩條新路由、`/api/an/feed` 傳 `as`，和 `ywTpFeed`）、`yw-taphone.js`、`os/angel/an-feed.js`、`an-space.js`、`an-core.js`（`AN.pageBtn` 多帶 `as`，預覽翻頁用唯讀卡片）、`an-settings.js`（說明文字）、`angel.css`、`os/Angel.html`（改到的五個檔 `?v=20261217vis`）。`docs/architecture-inventory.md` 由 `architecture.mjs` 重產。沒有改 `sw.js`、`index.html` 的版本號。
+- **測試**：
+  - `node tools/device-test/run.js angel`（550 過）：規則表（每位作者 `visible` SQL＝`seenBy('me')`、`visFor` 各種角度、刪除／過期）；預覽公開／熟人／指定角色／封鎖、錯誤 400／404、置頂藏起來的數量、45 則翻頁、預覽不寫資料；**改成「只有自己」後，訪客預覽、熟人預覽、`ctxFor` 都讀不到，之後 `tick` 不會有新的讚和留言**；取消互相追蹤後那位角色也不按讚留言；403／404／400、活動、引用上限、別人引用的變「原貼文已經不在了」；原始碼檢查（新文案沒有「他／她」、確認文字、路由）。
+  - `node tools/device-test/run.js taphone`（253 過）：第一頁就是滿的、和 `seenBy('public')` 一致。全部 `node tools/device-test/run.js` 4457 過。
+  - `PERF_ONLY=angel node tools/perf-test/perf.mjs`（`angel-space.mjs` 的 `verifyPreview`）：真的瀏覽器裡公開／熟人預覽逐則和 `seenBy`、`/api/an/feed?as=public` 一致，分段按鈕 44px，預覽翻頁，挑角色後近況＝`ctxLines`，從預覽改成「只有自己」寫進資料庫且 `ctxFor` 不帶，「⋯」改回公開，403／404；手機與 iPad、淺色與夜色截圖。
+  - `moments.e2e.mjs --angel`、`angel-query.mjs`、`char-test/ta-phone.e2e.mjs`、`offline*.test.mjs`、`split.mjs --check`、`architecture.mjs --check` 照舊通過。
+- **遷移**：沒有。`an_posts.vis` 本來就有；沒有新設定鍵。
+- **回滾**：revert 這個提交。使用者已經改過的 `vis` 會留著（都是舊程式認得的值）；聊天近況回到不帶你的貼文；TA 的手機回到 `feed()` 之後篩。
+- **已知限制**：選項叫「熟人」不叫規格寫的「追蹤者」，因為規則一直是互相追蹤，單向追蹤看不到。預覽是照規則模擬的，角色生成時並不會「讀」你的簡介。改窄之前的讚和留言會留著。活動貼文固定公開。別人引用你、你改成更窄後，那則引用顯示「原貼文已經不在了」。近況裡的活動行沿用舊規則（封鎖的角色照樣帶「你發起的活動」名稱），這次沒改。挑角色不列系統新聞帳號。
+
 ## 7q. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
 
 - **朋友圈**（`os/Moments.dc.html`）：

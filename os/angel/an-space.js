@@ -6,7 +6,10 @@
  * 簡介只顯示在這裡：角色寫貼文、和你聊天時都拿不到。編輯中的內容存成草稿（W.draftStore('angel-space', 1024)，跟發文草稿同一套，每個身分各一份）。
  * 置頂與區塊（N5）：你的貼文「⋯」→「置頂到我的空間」（POST /api/an/space/pin，最多 3 則，滿了照實說、不擠掉舊的；an-feed.js 的選單用 AN.pinRow／AN.pinPost）。
  *   置頂的貼文刪掉了：不顯示，並說有幾則、可以「從置頂拿掉」。下面的區塊（我的收藏、我加入的社群、我的活動、最近互動）可以排序、開關（「調整區塊」，存在 an:space.blocks，帶 rev）。
- *   最近互動只列 AI 角色帳號真的按的讚和留言（an_reacts／an_comments），每列標「AI 生成」；沒有紀錄就照實說為什麼，不補假的。 */
+ *   最近互動只列 AI 角色帳號真的按的讚和留言（an_reacts／an_comments），每列標「AI 生成」；沒有紀錄就照實說為什麼，不補假的。
+ * 訪客預覽（N6）：「以訪客身分查看」→ 唯讀的預覽（GET /api/an/space/preview?as=public｜friends｜帳號 id）。誰看得到哪一則，用的是後端
+ *   yw-angel.js 的 allows()：和角色按讚、留言、聊天時帶的近況、TA 的手機同一套，所以預覽看到的就是角色實際看得到的。
+ *   指定角色時另外列出「和 TA 聊天時會帶上的」（ctxLines，依資料整理）。預覽裡每則你的貼文有「誰看得到」，改的是你自己的貼文（an-feed.js 的 AN.openVis）。 */
 (function () {
   'use strict';
   var AN = window.AN, W = AN.W, esc = AN.esc, svg = AN.svg;
@@ -18,6 +21,7 @@
   var PIN = '<path d="M9 4.5h6M10 4.5v5.2L7 13.5h10l-3-3.8V4.5M12 13.5V20"/>';
   var LAY = '<rect x="4" y="4.5" width="16" height="4.5" rx="1.5"/><rect x="4" y="11" width="16" height="4.5" rx="1.5"/><path d="M4 19.5h9"/>';
   var UPI = '<path d="M12 18.5v-13M6.5 11L12 5.5l5.5 5.5"/>', DOWNI = '<path d="M12 5.5v13M6.5 13l5.5 5.5 5.5-5.5"/>';
+  var EYE = '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>';
   // 區塊：名字、副標（區塊上方）、說明（調整區塊的抽屜）
   var BLK = {
     favs: { t: '我的收藏', s: '只有你看得到', d: '你收藏的貼文，只有你看得到' },
@@ -26,6 +30,7 @@
     recent: { t: '最近互動', s: '依互動紀錄整理，不是瀏覽紀錄', d: 'AI 角色對你貼文真的按的讚和寫的留言' }
   };
   var data = null, seq = 0, cur = null, uid = 0;
+  var pv = null;   // 訪客預覽：null＝你自己看到的；{ as: 'public'|'friends'|帳號 id, name }
 
   function chars(s) { return Array.from(String(s || '')).length; }
   function tags(v) { var out = []; String(v || '').split(/[,，、;；\s]+/).forEach(function (x) { x = x.trim(); if (x && out.indexOf(x) < 0) out.push(x); }); return out; }
@@ -134,7 +139,9 @@
       cover: coverSpec(sp.cover, pals), accent: accentOf(sp.accent, pals),
       bio: sp.bio, chips: sp.interests,
       note: (empty ? '還沒寫簡介和興趣，按「編輯」就能加上。' : '') + '名字和頭像跟你在餘溫的個人資料同一份。',
-      after: legacyCard(r.legacy) + pinsHTML(r) + blocksHTML(r),
+      after: (AN.LIVE ? '<div class="an-sp-pvin"><button type="button" class="an-btn ghost sm an-sp-b" data-op="preview">' + svg(EYE) + '以訪客身分查看</button>' +
+        '<span class="an-hint">看看沒有互相追蹤的帳號、熟人、某位角色各看得到哪幾則</span></div>' : '') +
+        legacyCard(r.legacy) + pinsHTML(r) + blocksHTML(r),
       stats: [[a.posts, '貼文'], [a.followers, '追蹤者', 'data-followers'], [a.following, '追蹤中']],
       actions: acts,
       tabs: [
@@ -147,11 +154,12 @@
 
   AN.openSpace = function () {
     var box = AN.panel({ title: '我的空間', aside: true, key: 'acc:me', body: AN.skel(2) });
-    cur = box;
+    cur = box; pv = null;
     load(box);
   };
   function load(box) {
     var my = ++seq;
+    if (pv) return loadPreview(box, my);
     return AN.api('/api/an/space').then(function (r) {
       if (!box.isConnected || my !== seq) return;
       data = r;
@@ -180,6 +188,10 @@
         else if (op === 'pinclean') cleanPins(b, again);
         else if (op === 'newevent') AN.compose({ event: true, done: again });
         else if (op === 'settings') AN.openSettings();
+        else if (op === 'preview') setPreview(box, { as: 'public' });
+        else if (op === 'endpv') setPreview(box, null);
+        else if (op === 'pv') setPreview(box, { as: b.getAttribute('data-as') });
+        else if (op === 'pick') pickAccount(box);
         else if (op === 'gotab') {
           AN.closeSheet(true, true); AN.closeAside();
           var t = AN.root.querySelector('#annav [data-tab="' + b.getAttribute('data-tab') + '"]');
@@ -218,6 +230,118 @@
   };
 
   AN.pinGone = function () { if (cur && cur.isConnected) load(cur); };
+  AN.visChanged = function () { if (cur && cur.isConnected) load(cur); };   // 改了一則的可見範圍（an-feed.js 的 AN.openVis）：我的空間、預覽重讀
+
+  // ---------- 訪客預覽（唯讀） ----------
+  var PV_WHO = { public: '公開訪客', friends: '熟人' };
+  var PV_RULE = {
+    public: '沒有和你互相追蹤的帳號：只看得到「公開」的貼文。',
+    friends: '和你互相追蹤的帳號：看得到「公開」和「熟人」的貼文。'
+  };
+  function setPreview(box, next) {
+    pv = next;
+    box.innerHTML = AN.skel(2);
+    try { box.scrollTop = 0; } catch (e) { /* 略過 */ }
+    load(box);
+  }
+  function loadPreview(box, my) {
+    return AN.api('/api/an/space/preview?as=' + encodeURIComponent(pv.as)).then(function (r) {
+      if (!box.isConnected || my !== seq) return;
+      AN.remember(r.feed); AN.remember(r.pinned || []);
+      box.innerHTML = previewHTML(r);
+      wire(box);
+    }).catch(function (e) {
+      if (!box.isConnected || my !== seq) return;
+      box.innerHTML = pvHead(null) + AN.fail(e, 'retry-space');
+      wire(box);
+      var b = box.querySelector('[data-a="retry-space"]');
+      if (b) b.addEventListener('click', function (ev) { ev.stopPropagation(); box.innerHTML = AN.skel(2); load(box); });
+    });
+  }
+  function relText(w) {
+    if (w.block === 'block') return '你封鎖了 TA：TA 看不到你的任何貼文，也不會回應。';
+    var how = w.mutual ? '你們互相追蹤：TA 看得到「公開」和「熟人」的貼文。'
+      : (w.followed ? '你追蹤 TA，但 TA 沒有追蹤你' : w.followsMe ? 'TA 追蹤你，但你沒有追蹤 TA' : '你們沒有互相追蹤') + '：TA 只看得到「公開」的貼文。';
+    return how + (w.block === 'mute' ? '你靜音了 TA：TA 的貼文不出現在你的動態，但 TA 照樣看得到你的貼文。' : '');
+  }
+  // 頂端：預覽中（看的是誰、規則）＋結束預覽；下面換角度
+  function pvHead(r) {
+    var w = r && r.who, name = w ? w.name : PV_WHO[pv.as] || (pv.name || '這位角色');
+    var rule = w ? relText(w) : PV_RULE[pv.as] || '';
+    return '<div class="an-pvtop"><div class="an-pvb" role="status"><span class="an-pvb-ic" aria-hidden="true">' + svg(EYE) + '</span>' +
+      '<span class="an-pvb-t"><b>預覽：' + esc(name) + ' 看到的樣子</b><small>' + esc(rule) + '</small></span>' +
+      '<button type="button" class="an-btn ghost sm an-sp-b" data-op="endpv">結束預覽</button></div>' +
+      '<div class="an-seg an-pvseg" role="group" aria-label="用誰的角度看">' +
+      '<button type="button" data-op="pv" data-as="public" aria-pressed="' + (pv.as === 'public') + '">公開訪客</button>' +
+      '<button type="button" data-op="pv" data-as="friends" aria-pressed="' + (pv.as === 'friends') + '">熟人</button>' +
+      '<button type="button" data-op="pick" aria-pressed="' + !PV_WHO[pv.as] + '"><span>' + esc(!PV_WHO[pv.as] && name ? name : '指定角色') + '</span>' + svg(AN.IC.chev) + '</button></div></div>';
+  }
+  var CHAT_TXT = { 'event-mine': '你發起的活動「{}」', 'event-in': 'TA 參加的：{}', 'event-friend': 'TA 熟人的消息：{}', 'my-post': '你的貼文「{}」', 'own-post': 'TA 自己發的「{}」' };
+  function chatHTML(r) {
+    var c = r.chat;
+    if (!c) return '';
+    var body;
+    if (c.off === 'ctx') body = '<p>你關掉了「讓角色在聊天時知道這裡的事」，和 TA 聊天時什麼都不帶。</p><div class="an-btns"><button type="button" class="an-btn ghost sm an-sp-b" data-op="settings">打開設定</button></div>';
+    else if (c.off === 'paused') body = '<p>ANGEL.NET 的生成現在是「暫停」，和 TA 聊天時什麼都不帶。</p><div class="an-btns"><button type="button" class="an-btn ghost sm an-sp-b" data-op="settings">打開設定</button></div>';
+    else if (c.off) body = '<p>TA 的帳號現在沒有在用，聊天時不會帶 ANGEL.NET 的事。</p>';
+    else if (!c.items.length) body = '<p>最近兩天沒有 TA 看得到、可以帶進去的事，所以聊天時什麼都不帶。</p>';
+    else body = '<ul class="an-pvchat">' + c.items.map(function (x) {
+      return '<li' + (x.kind === 'my-post' ? ' class="mine"' : '') + '>' + esc((CHAT_TXT[x.kind] || '{}').replace('{}', x.text)) + (x.kind === 'my-post' && x.vis ? '<small>' + esc(AN.VIS[x.vis] || '') + '</small>' : '') + '</li>';
+    }).join('') + '</ul>';
+    return '<section class="an-sp-blk an-pvchat-b"><div class="an-sec"><h2>和 TA 聊天時會帶上的</h2><small>依資料整理 · TA 不一定會提</small></div><div class="an-card an-sp-empty">' + body +
+      '<p class="an-hint">最多三行。你的貼文只帶 TA 看得到的最新一則；很難受的貼文不帶。</p></div></section>';
+  }
+  function countHTML(r) {
+    var c = r.counts, can = r.vis || [];
+    var row = function (k) {
+      var ok = can.indexOf(k) >= 0;
+      return '<li class="' + (ok ? 'ok' : 'no') + '"><span>' + esc(AN.VIS[k]) + '</span><b>' + c[k] + ' 則</b><em>' + (ok ? '看得到' : '看不到') + '</em></li>';
+    };
+    var total = c.public + c.friends + c.private;
+    return '<div class="an-sp-blk"><div class="an-card an-pvcount"><p class="an-pvc-h">你的 ' + total + ' 則貼文裡，看得到 <b>' + r.shown + '</b> 則</p><ul>' + ['public', 'friends', 'private'].map(row).join('') + '</ul>' +
+      '<p class="an-hint">「只有自己」的永遠只有你看得到。</p></div></div>';
+  }
+  function previewHTML(r) {
+    var w = r.who, pals = r.palettes || [], sp = r.space, name = w ? w.name : PV_WHO[pv.as];
+    if (w) pv.name = w.name;
+    var list = r.feed || [], posts;
+    if (list.length) posts = '<div class="an-list">' + list.map(function (p) { return AN.postHTML(p, { preview: true }); }).join('') + '</div>' + AN.pageBtn('author', 'me', r, '載入更早的貼文', pv.as);
+    else if (w && w.block === 'block') posts = AN.empty('TA 一則都看不到', '你封鎖了 TA：TA 看不到你的任何貼文，也不會回應。要解除，到設定的封鎖名單。', '<button type="button" class="an-btn ghost sm an-sp-b" data-op="settings">打開設定</button>');
+    else if (!r.counts.public && !r.counts.friends && !r.counts.private) posts = AN.empty('你還沒有發過動態', '發了之後，這裡會照可見範圍列出' + name + '看得到的那幾則。');
+    else posts = AN.empty(name + ' 一則都看不到', '你的貼文都是「熟人」或「只有自己」' + (r.vis && r.vis.indexOf('friends') >= 0 ? '' : '，而' + name + '只看得到「公開」的') + '。要讓更多人看到，在自己的空間按貼文的「⋯」→「誰看得到」。');
+    var pins = (r.pinned || []).length ? '<div class="an-sp-blk an-sp-pins"><div class="an-sec"><h2>' + svg(PIN) + '置頂</h2></div><div class="an-card an-sp-pinlist"><div class="an-list">' +
+      r.pinned.map(function (p) { return AN.postHTML(p, { preview: true }); }).join('') + '</div></div></div>' : '';
+    if (r.pinsHidden) pins += '<p class="an-hint">另外 ' + r.pinsHidden + ' 則置頂' + esc(name) + '看不到，所以不顯示。</p>';
+    return pvHead(r) + AN.page({
+      key: 'me-preview', who: r.me, title: r.me.name || '你', sub: [r.me.handle, '預覽'],
+      cover: coverSpec(sp.cover, pals), accent: accentOf(sp.accent, pals), bio: sp.bio, chips: sp.interests,
+      stats: [[r.shown, '貼文'], [r.followers, '追蹤者'], [r.following, '追蹤中']],
+      note: '預覽是唯讀的。收藏、社群、活動、最近互動、關係和動作紀錄只在你自己的空間顯示，這裡不放。',
+      after: countHTML(r) + chatHTML(r) + pins +
+        '<section class="an-sp-blk an-pv-posts"><div class="an-sec"><h2>貼文</h2><small>' + esc(name) + ' 看得到的</small></div>' + posts + '</section>'
+    });
+  }
+  // 指定角色：列出 ANGEL.NET 的角色帳號（城市新聞這種系統帳號不列），標出互相追蹤、封鎖、靜音
+  function pickAccount(box) {
+    var list = AN.panel({ title: '用哪位角色的角度看', key: 'space-pv-pick', body: AN.skel(2) });
+    AN.api('/api/an/people').then(function (r) {
+      if (!list.isConnected) return;
+      var ppl = (r.people || []).filter(function (a) { return a && a.id && !a.sys; });
+      if (!ppl.length) { list.innerHTML = AN.empty('還沒有角色帳號', '在餘溫建立或加入角色後，TA 們會出現在 ANGEL.NET。'); return; }
+      list.innerHTML = '<p class="an-hint">預覽 TA 看得到你哪幾則貼文，和聊天時會帶上的事。</p><div class="an-rows">' + ppl.map(function (a) {
+        var st = a.followed && a.followsMe ? '互相追蹤' : a.followed ? '你追蹤 TA' : a.followsMe ? 'TA 追蹤你' : '沒有互相追蹤';
+        if (a.block === 'block') st += ' · 已封鎖'; else if (a.block === 'mute') st += ' · 已靜音';
+        return '<button type="button" class="an-row an-sp-row" data-pick="' + esc(a.id) + '" data-name="' + esc(a.name) + '"' + (pv && pv.as === a.id ? ' aria-current="true"' : '') + '>' + AN.av(a, 32) +
+          '<span class="an-rm"><b>' + esc(a.name) + AN.badge(a) + '</b><small>' + esc(st) + '</small></span>' + svg(AN.IC.chev) + '</button>';
+      }).join('') + '</div>';
+      list.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-pick]');
+        if (!b) return;
+        AN.closeSheet();
+        if (box.isConnected) setPreview(box, { as: b.getAttribute('data-pick'), name: b.getAttribute('data-name') });
+      });
+    }).catch(function (e) { if (list.isConnected) list.innerHTML = AN.fail(e); });
+  }
 
   // ---------- 調整區塊：上移／下移、開關（比拖曳在 iPad 上可靠，也有無障礙標籤） ----------
   function openLayout(again) {

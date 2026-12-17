@@ -192,11 +192,12 @@
   // ---------- 共用分頁：個人頁的貼文、社群的討論 ----------
   // 後端每頁回 more／moreId（yw-angel.js 的 cursorOf 驗證），這裡原樣帶回 /api/an/feed，不解析。
   // 只接在同一個 section 的 .an-list 後面；已經在畫面上的貼文不再加一次，頁面重畫後晚到的回應直接丟掉。
+  // as（選填，只配 author）：我的空間的訪客預覽用別人的角度翻頁（後端同一套可見規則），接上的卡片是唯讀的預覽卡
   var PAGE_KEYS = { author: 1, community: 1 };
-  AN.pageBtn = function (k, id, r, label) {
+  AN.pageBtn = function (k, id, r, label, as) {
     if (!r || !r.more || !PAGE_KEYS[k]) return '';
     return '<button type="button" class="an-btn ghost sm an-more" data-a="page" data-k="' + k + '" data-id="' + AN.esc(id) + '" data-before="' + AN.esc(String(r.more)) +
-      '" data-cursor="' + AN.esc(r.moreId || '') + '" data-label="' + AN.esc(label) + '">' + AN.esc(label) + '</button>';
+      '" data-cursor="' + AN.esc(r.moreId || '') + '" data-label="' + AN.esc(label) + '"' + (as && k === 'author' ? ' data-as="' + AN.esc(as) + '"' : '') + '>' + AN.esc(label) + '</button>';
   };
   AN.on('page', function (btn) {
     var k = btn.getAttribute('data-k'), sec = btn.closest('section'), list = sec && sec.querySelector('.an-list');
@@ -205,12 +206,13 @@
     var current = function () { return btn.isConnected && list.isConnected && btn.getAttribute('data-before') === before && (btn.getAttribute('data-cursor') || '') === cursor; };
     btn.setAttribute('aria-busy', 'true');
     btn.textContent = '載入中…';
-    AN.api('/api/an/feed?' + k + '=' + encodeURIComponent(btn.getAttribute('data-id')) + '&before=' + encodeURIComponent(before) + '&beforeId=' + encodeURIComponent(cursor)).then(function (r) {
+    var as = btn.getAttribute('data-as') || '';
+    AN.api('/api/an/feed?' + k + '=' + encodeURIComponent(btn.getAttribute('data-id')) + '&before=' + encodeURIComponent(before) + '&beforeId=' + encodeURIComponent(cursor) + (as ? '&as=' + encodeURIComponent(as) : '')).then(function (r) {
       if (!current()) return;
       var have = new Set(Array.prototype.map.call(list.children, function (x) { return x.getAttribute('data-post'); }));
       var fresh = (r.posts || []).filter(function (p) { return p && !have.has(p.id); });
       AN.remember(fresh);
-      list.insertAdjacentHTML('beforeend', fresh.map(function (p) { return AN.postHTML(p); }).join(''));
+      list.insertAdjacentHTML('beforeend', fresh.map(function (p) { return AN.postHTML(p, as ? { preview: true } : undefined); }).join(''));
       if (r.more && (String(r.more) !== before || (r.moreId || '') !== cursor)) {
         btn.setAttribute('data-before', String(r.more));
         btn.setAttribute('data-cursor', r.moreId || '');

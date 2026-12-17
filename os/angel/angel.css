@@ -301,6 +301,57 @@ html.wk-night .an-page.has-acc .an-sp-ic { background: color-mix(in srgb, var(--
 .an-sp-tg .an-sw { display: block; }
 .an-sp-tg[aria-checked="true"] .an-sw { background: var(--acc); }
 .an-sp-tg[aria-checked="true"] .an-sw::after { transform: translateX(20px); }
+/* 我的空間：訪客預覽（N6）。入口一顆按鈕；預覽時頂端黏著「預覽中」和換角度的分段（都是 44px），內容唯讀 */
+.an-sp-pvin { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.an-sp-pvin .an-btn svg { width: 17px; height: 17px; }
+.an-sp-pvin .an-hint { flex: 1 1 12em; min-width: 0; }
+.an-pvtop { position: sticky; top: -6px; z-index: 3; display: flex; flex-direction: column; gap: 8px; margin: -6px -20px 0; padding: 8px 20px 10px; background: var(--solid); border-bottom: 1px solid var(--line); }
+.an-aside .an-pvtop { background: var(--card); }
+.an-pvb { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.an-pvb-ic { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--acc); background: var(--acc-soft); }
+.an-pvb-ic svg { width: 19px; height: 19px; }
+.an-pvb-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }
+.an-pvb-t b { font: 600 15px/1.35 var(--serif); overflow-wrap: anywhere; }
+.an-pvb-t small { font-size: 12.5px; color: var(--ink2); }
+.an-pvb .an-btn { flex: none; padding: 0 14px; }
+.an-seg.an-pvseg button { height: 44px; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 2px; padding: 0 6px; font-size: 13.5px; }
+.an-seg.an-pvseg { padding: 2px; }
+.an-pvseg button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an-pvseg button svg { width: 14px; height: 14px; opacity: .7; }
+.an-pvcount { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; }
+.an-pvc-h { font-size: 14px; color: var(--ink2); }
+.an-pvc-h b { font: 600 17px/1.2 var(--serif); color: var(--ink); font-variant-numeric: tabular-nums; }
+.an-pvcount ul { display: flex; flex-direction: column; gap: 4px; }
+.an-pvcount li { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; color: var(--ink2); }
+.an-pvcount li span { min-width: 4.5em; }
+.an-pvcount li b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.an-pvcount li em { margin-left: auto; font-style: normal; font-size: 12px; padding: 1px 8px; border-radius: 999px; }
+.an-pvcount li.ok em { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.an-pvcount li.no em { color: var(--ink3); background: var(--s2); }
+.an-pvchat { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 4px; }
+.an-pvchat li { position: relative; padding-left: 14px; font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
+.an-pvchat li::before { content: ""; position: absolute; left: 2px; top: .7em; width: 5px; height: 5px; border-radius: 50%; background: var(--ink3); }
+.an-pvchat li.mine::before { background: var(--acc); }
+.an-pvchat li small { margin-left: 6px; font-size: 12px; color: var(--ink3); }
+.an-pvchat-b .an-sp-empty p:not(.an-hint) { color: var(--ink); font-size: 14px; }
+.an-pvchat-b .an-sp-empty .an-hint { margin-top: 4px; }
+.an-pv-posts .an-list { border-radius: var(--r); background: var(--card); box-shadow: var(--edge), var(--shadow); padding: 0 18px; }
+.an-pv-posts > .an-more, .an-pv-posts > .an-end { margin-top: 10px; align-self: center; }
+.an-pv-av { flex: none; display: inline-flex; }
+.an-pv-acts { align-items: center; margin-left: 0; gap: 8px; }
+.an-pv-n { font-size: 12.5px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.an-pv-vis { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 22px; font-size: 13px; font-weight: 500; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line2); }
+.an-pv-vis svg { width: 15px; height: 15px; }
+.an-pv-vis:active { background: var(--s2); }
+/* 誰看得到這則貼文（抽屜）：三個選項，一列至少 56px */
+.an-vis-q { overflow-wrap: anywhere; }
+.an-vis-o { text-align: left; }
+.an-vis-o .an-rm small { white-space: normal; line-height: 1.5; margin-top: 2px; }
+.an-vis-o .an-rm b .an-tag { font-weight: 500; color: var(--acc); }
+.an-vis-dot { width: 22px; height: 22px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line2); transition: box-shadow var(--fast) var(--ease); }
+.an-vis-o[aria-checked="true"] .an-vis-dot { box-shadow: inset 0 0 0 6.5px var(--acc); }
+.an-vis-o[aria-busy="true"] .an-vis-dot { box-shadow: inset 0 0 0 1.5px var(--acc); animation: an-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .an-vis-o[aria-busy="true"] .an-vis-dot { animation: none; } }
 /* 帳號分頁第一列：我的空間 */
 .an-mine { margin-top: 6px; }
 .an-mine .an-row .an-tag { margin-right: 2px; }
