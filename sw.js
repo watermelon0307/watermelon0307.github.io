@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v1516-book1";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v1516-story1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -191,7 +191,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-17-v1516-book1";
+const STARTUP_VERSION = "2026-12-17-v1516-story1";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -220,7 +220,7 @@ const STARTUP_COPIES = [
   ["yw-stt.js",65216,"d978520e2aa1f827e2b58b4fdbd456f8e32958cbf6fc2ed1a35e19e52da62920"],
   ["yw-voice-api.js",24797,"560efd84755ef16daa26fe454224fca80be7aaefb603ac3ff45b6936f899d22d"],
   ["yw-voice-form.js",8133,"705c0e344bd6ccae03cc14fb2476f9f1b3652bdc5cfb8dcd63168a46238f5ca3"],
-  ["yw-voice-out.js",54028,"d7f53b914bdf42dd131be80e3008c67549acbb738d7b6c5709133630b9ed0131"],
+  ["yw-voice-out.js",57514,"ab3fa11530f19aa0844d930e3b2c54df9b4ad9d24aee550ba25eb0935974156b"],
   ["os/fonts/cormorant-garamond-300.woff2",21908,"8973d65ce70fb03cee5788acbcc36bc9e74bda2227bbef99f26c826514cc79f7"],
   ["os/fonts/cormorant-garamond-400.woff2",22876,"8048ac209bec741e1c29cd0cfac5aac1c0c2ba8c3ddbd4a58fa9bd92ef5c63c2"],
   ["os/fonts/jost-300.woff2",9876,"4755701d1a52180592b7619acd5f7f7852beb54adb7ee282ea8ad1d1bcfb2ae6"],
