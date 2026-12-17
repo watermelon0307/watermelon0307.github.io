@@ -26,6 +26,14 @@
 
 > 注意：倉庫是公開的，Artifacts 任何登入 GitHub 的人都下載得到。APK 裡沒有任何金鑰（網站本來就公開），這點跟網站一致。
 
+### 手機安裝包的離線資源
+
+Android Gradle Plugin 在合併 assets 時會移除最後一個 `.gz` 副檔名並解壓一次。這會改變 Live2D 模型和本機文字辨識語言檔的路徑。`capacitor:copy:after` 在 Android 建置副本多包一層 gzip，合併後就保有原本的檔名與位元組。網站、`native/www` 與 iOS 副本都沿用原內容。更新 Android 工具鏈後請用實際產物重新確認。
+
+預先發行版在上傳 APK 和 IPA 之前，逐一比對 `native/www` 內的檔名、大小和 SHA-256，並讀取完整壓縮檔檢查校驗碼。缺檔、重名、外層未移除或混入桌面專用的執行檔時會停止。手機包仍保留桌面部署說明、下載用 ZIP 和授權聲明，桌面端需要的個別程式由部署包從網站取得。
+
+在儲存庫根目錄執行 `node --test native/scripts/android-assets.test.mjs` 與 `python3 native/scripts/test_verify_assets.py` 可重跑模擬測試。使用同一次編譯的 `native/www`，執行 `python3 native/scripts/verify_assets.py <安裝包路徑>` 可檢查 APK、AAB 或 IPA。這項檢查只比對內含的網頁資源，裝置相容性、系統簽章與啟動仍須分別驗證。
+
 ### 發布中斷時
 
 兩個平台都在 `main` 的發布工作執行 `native/scripts/publish-preview.mjs`。建立草稿、上傳、公開後會重新讀取 GitHub 狀態。如果 GitHub 已寫入卻回傳 500 或斷線，確認結果後就能接續。讀取失敗只做有限次重試，同一次發布遇到不確定的寫入結果，會停下並保留草稿。

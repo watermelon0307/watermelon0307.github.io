@@ -81,6 +81,11 @@ jobs:
       - name: 「這台手機」轉接檔的測試（Node，不用手機）
         run: node tools/device-test/run.js
 
+      - name: 檢查 Android 壓縮檔與封裝驗證
+        run: |
+          node --test native/scripts/android-assets.test.mjs
+          python3 native/scripts/test_verify_assets.py
+
       - name: 把網站複製進 App，並同步 Android 專案
         working-directory: native
         run: |
@@ -120,6 +125,7 @@ jobs:
       - name: 確認 APK（target 37、不可偵錯、簽章指紋）
         run: |
           APK=native/android/app/build/outputs/apk/release/app-release.apk
+          python3 native/scripts/verify_assets.py "$APK"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/aapt2" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
           grep -E "^(package|sdkVersion|targetSdkVersion)" "$RUNNER_TEMP/badging.txt"
@@ -227,6 +233,7 @@ jobs:
           codesign -f -s - --entitlements "$SRC/App/App.entitlements" "$APP"
           codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "group.io.github.watermelon0307.warmth" || { echo "主程式沒有簽上 App Group"; exit 1; }
           zip -qry warmth-ios-unsigned.ipa Payload
+          python3 "$GITHUB_WORKSPACE/native/scripts/verify_assets.py" warmth-ios-unsigned.ipa
           ls -l warmth-ios-unsigned.ipa
 
       - uses: actions/upload-artifact@v7

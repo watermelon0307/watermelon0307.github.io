@@ -13,6 +13,7 @@
  *   tools/          Blender 建模腳本、測試腳本、本機伺服器原始碼——只在開發時用
  *   supabase/       雲端函式的原始碼，部署在 Supabase，不在手機上跑
  *   music-server/   網易雲雲端播放器的伺服器（Docker），不在手機上跑
+ *   connect-local/xhs/ 下的桌面平台執行檔由桌面部署包直接從網站下載，手機只保留說明、部署包及授權。
  *   ops/            營運後台（管理員用的網頁），App 用不到；放進 App 只會多一個不必要的管理介面
  *   deploy/         自架伺服器的部署腳本與設定（Docker Compose、Caddy、信件範本），不在手機上跑
  *   .github/ .git/ .claude/ .preview/ node_modules/   版本控制、CI、開發工具的資料
@@ -48,7 +49,7 @@ const SKIP_TOP_DIRS = new Set([
 const SKIP_TOP_FILES = new Set([
   'HANDOVER.md', 'ROADMAP.md', 'README.md', 'CLAUDE.md', 'render.yaml', '.gitignore', '.nojekyll',
 ]);
-const SKIP_ANY_NAME = new Set(['Dockerfile', 'Caddyfile', 'README.md', 'report.json', '.gitignore', '.DS_Store', 'Thumbs.db']);
+const SKIP_ANY_NAME = new Set(['Dockerfile', 'Caddyfile', 'README.md', 'report.json', '.gitignore', '.dockerignore', '.DS_Store', 'Thumbs.db']);
 const SKIP_ANY_EXT = new Set(['.py', '.sh', '.pyc', '.blend', '.blend1', '.psd', '.map']);
 
 // 網站一定要有的檔案：少了就是排除清單寫錯，直接失敗，不要做出一個打不開的 App
@@ -72,6 +73,7 @@ function keep(rel) {
   const parts = rel.split('/');
   if (parts.length > 1 && SKIP_TOP_DIRS.has(parts[0])) return false;
   if (parts.length === 1 && (SKIP_TOP_FILES.has(parts[0]) || SKIP_TOP_DIRS.has(parts[0]))) return false;
+  if (rel.startsWith('connect-local/xhs/') && rel.endsWith('.gz')) return false;
   const name = parts[parts.length - 1];
   if (SKIP_ANY_NAME.has(name)) return false;
   if (SKIP_ANY_EXT.has(path.extname(name).toLowerCase())) return false;
