@@ -47,6 +47,51 @@
   .rd-strip .t small{ color:var(--paper-mut); }
   body.night .rd-strip .t small{ color:var(--night-mut); }
   .rd-ask{ border:0; cursor:pointer; background:var(--ac); color:#231a0c; font-weight:800; font-size:13px; padding:9px 14px; border-radius:15px; flex:none; }
+  /* 陪讀列裡的「選角色」：整塊都按得到（至少 44 高） */
+  .rd-who{ flex:1; min-width:0; min-height:44px; display:flex; align-items:center; gap:10px; padding:0; border:0; background:none; color:inherit;
+    font:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .rd-who .t b, .rd-who .t small{ overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+  .rd-who .t b{ -webkit-line-clamp:1; }
+  .rd-av{ overflow:hidden; }
+  .rd-av img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .rd-av.add{ background:transparent; color:inherit; border:1.5px dashed currentColor; opacity:.55; }
+  .rd-av svg, .rd-chev{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .rd-chev{ flex:none; opacity:.45; }
+  .rd-strip .t.solo{ flex:1; }
+  .rd-ask[disabled]{ opacity:.55; cursor:default; }
+  /* 「聊這段」抽屜 */
+  .rd-card .rd-sub{ margin:-4px 18px 10px; font-size:13px; line-height:1.5; opacity:.72; }
+  .rd-seg{ margin:0 14px 8px; border-radius:14px; background:rgba(255,255,255,.06); overflow:hidden; }
+  .rd-seg-hd{ display:flex; align-items:center; gap:4px; padding:4px; font-size:13px; }
+  .rd-seg-hd span{ flex:1; min-width:0; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.8; }
+  .rd-nb{ width:44px; height:44px; flex:none; display:flex; align-items:center; justify-content:center; border:0; border-radius:12px; background:none; color:inherit; cursor:pointer; }
+  .rd-nb svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .rd-nb[disabled]{ opacity:.3; cursor:default; }
+  .rd-q{ margin:0; padding:2px 18px 14px; max-height:30vh; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+    font:16px/1.75 "Noto Serif TC","Songti TC",Georgia,serif; white-space:pre-wrap; word-break:break-word; }
+  .rd-cut{ display:block; padding:0 18px 12px; font-size:12.5px; opacity:.7; }
+  .rd-card textarea#rd-say{ min-height:76px; }
+  .rd-mock{ display:flex; align-items:center; gap:10px; margin:4px 14px 8px; padding:10px 10px 10px 14px; border-radius:14px; background:rgba(199,168,107,.16); font-size:13.5px; line-height:1.5; }
+  .rd-mock span{ flex:1; min-width:0; }
+  .rd-mock button{ flex:none; min-height:44px; padding:0 14px; border:0; border-radius:12px; background:rgba(255,255,255,.12); color:inherit; font-weight:700; font-size:13.5px; cursor:pointer; }
+  .rd-err{ margin:2px 18px 6px; font-size:13.5px; line-height:1.5; color:#FFB4A8; }
+  .rd-err[hidden]{ display:none; }
+  .rd-card .row button.ghost{ background:rgba(255,255,255,.08); color:inherit; }
+  .rd-card .row button[disabled]{ opacity:.6; cursor:default; }
+  .rd-card .bk .who{ display:flex; align-items:center; gap:12px; min-width:0; }
+  .rd-card .bk .rd-av{ width:36px; height:36px; border-radius:18px; }
+  .rd-card .bk.solo{ opacity:.8; }
+  /* 統一介面（os/skin/Read.css 的霧 Mist）：新加的這幾樣用同一套顏色 */
+  html.wk .rd-av.add{ background:transparent; color:var(--wk-ink-2); }
+  html.wk #rd-sheet .rd-seg{ background:var(--wk-well); box-shadow:var(--wk-inset); }
+  html.wk #rd-sheet .rd-q{ color:var(--wk-ink); }
+  html.wk #rd-sheet .rd-sub, html.wk #rd-sheet .rd-cut, html.wk #rd-sheet .rd-seg-hd span{ color:var(--wk-ink-2); opacity:1; }
+  html.wk #rd-sheet .rd-nb:focus-visible, html.wk .rd-who:focus-visible{ outline:2px solid var(--wk-acc); outline-offset:2px; }
+  html.wk #rd-sheet .rd-mock{ background:var(--wk-surface-2); color:var(--wk-ink); box-shadow:var(--wk-edge); }
+  html.wk #rd-sheet .rd-mock button{ background:var(--wk-btn); color:var(--wk-btn-ink); border-radius:var(--wk-btn-r, 12px); }
+  html.wk #rd-sheet .rd-err{ color:var(--wk-warn); }
+  html.wk #rd-sheet .rd-card .row button.ghost{ background:var(--wk-surface-2); color:var(--wk-ink); box-shadow:var(--wk-edge); }
+  html.wk #rd-sheet .rd-card .bk .rd-av{ background:var(--wk-surface-2); color:var(--wk-ink-2); }
   .rd-sheet{ position:fixed; inset:0; z-index:40; display:none; align-items:flex-end; justify-content:center; background:rgba(10,12,20,.46); }
   .rd-sheet.on{ display:flex; }
   .rd-card{ width:100%; max-width:440px; margin:0 10px calc(10px + env(safe-area-inset-bottom,0px)); background:#141B2E; color:#E8EDF6;
@@ -54,7 +99,7 @@
   .rd-card h4{ margin:0; padding:15px 18px 8px; font-size:15px; }
   .rd-card .bk{ width:100%; text-align:left; padding:13px 18px; background:none; border:0; color:inherit; font-size:15px; cursor:pointer; display:flex; justify-content:space-between; }
   .rd-card .bk.on{ color:#8FC0FF; }
-  .rd-card textarea{ width:calc(100% - 28px); margin:6px 14px; min-height:120px; border-radius:12px; border:0; padding:10px; font:15px/1.5 inherit;
+  .rd-card textarea{ width:calc(100% - 28px); margin:6px 14px; min-height:120px; border-radius:12px; border:0; padding:10px; font:inherit; font-size:15px; line-height:1.5;
     background:rgba(255,255,255,.08); color:#E8EDF6; resize:vertical; }
   .rd-card .row{ display:flex; gap:8px; padding:4px 14px 16px; }
   .rd-card .row input{ flex:1; min-width:0; border:0; border-radius:12px; padding:10px; background:rgba(255,255,255,.08); color:#E8EDF6; font-size:15px; }
@@ -75,11 +120,9 @@
     <div class="rd-by" id="rd-byline"></div>
     <div class="rd-text" id="rd-text"></div>
   </main>
-  <div class="rd-strip">
-    <span class="rd-av" id="rd-av">TA</span>
-    <span class="t"><b id="rd-co">有人陪你一起看</b><small id="rd-conote">TA 也停在這一頁</small></span>
-    <button type="button" class="rd-ask" id="rd-ask">聊這段</button>
-  </div>
+  <!-- 陪讀列：選一位角色一起看（名單是 /api/characters）。沒選就只有「選一位角色一起看」，不放任何「TA 在陪你」的字；
+       選了之後只寫真的紀錄（你上次帶了哪一段給 TA），「聊這段」把那一段帶進你們的聊天（後端 read_* 動作，index.app.js 的 ZSA） -->
+  <div class="rd-strip" id="rd-strip" aria-live="polite"></div>
 </div>
 <div class="rd-sheet" id="rd-sheet"><div class="rd-card" id="rd-cardbody"></div></div>
 <script>
@@ -89,7 +132,10 @@
   function T(k, zh) { return I && I.t ? I.t(k, zh) : zh; }
   function $(s) { return document.querySelector(s); }
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var LS = 'warmth.books.v1', POS = 'warmth.books.pos.v1';
+  function toast(m) { if (W && W.toast) W.toast(m); }
+  // 這幾個鍵都經過 yw-idn.js：每個身分各存各的
+  var LS = 'warmth.books.v1', POS = 'warmth.books.pos.v1', LAST = 'warmth.read.last', WITH = 'warmth.read.with', TALK = 'warmth.read.talk.v1';
+  var SEG_MAX = 360, TALK_MAX = 60;
 
   // 自備的原創範例文（公有/自寫，不涉他人著作）
   var SAMPLE = {
@@ -97,20 +143,23 @@
     text: '週末天晴，海面藍得發亮。\n他做了一籃三明治，雞蛋、黃瓜、火腿，每樣各四個，用蠟紙包好，又在籃子裡塞了兩個蘋果和一小瓶熱茶。\n去燈塔的路要走四十分鐘，沿著海堤一直往東。風很軟，堤下的礁石上有人在釣魚，一動不動，像也是石頭的一部分。\n燈塔是白色的，比遠遠看著要高。門口的台階上，那只尾巴尖有白毛的貓正趴著曬太陽，聽見腳步聲，懶洋洋地抬了一下頭。\n「我只帶了水，」他有點不好意思，「沒想到你會帶這麼多。」\n「出門在外，總不能空著手。」\n他們坐在台階上，一人一個三明治，看海鷗在浪尖上起起落落。遠處有一條漁船慢慢開回港口，船尾拖著一道白色的水線。\n「下次換我請你，」他說，「我會煮咖啡，雖然只會一種。」\n「一種就夠了，」她說，「我每天也只會先烤牛角。」\n貓不知什麼時候挪了過來，在兩人中間躺下，把半塊三明治的影子蓋在身上，睡著了。'
   };
 
-  function books() { try { var a = JSON.parse(localStorage.getItem(LS) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-  function saveBooks(a) { try { localStorage.setItem(LS, JSON.stringify(a.slice(0, 50))); } catch (e) {} }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function books() { try { var a = JSON.parse(lsGet(LS) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function saveBooks(a) { return lsSet(LS, JSON.stringify(a.slice(0, 50))); }
   function all() { var a = books(); return a.some(function (b) { return b.id === 'sample'; }) ? a : [SAMPLE].concat(a); }
-  function posMap() { try { return JSON.parse(localStorage.getItem(POS) || '{}') || {}; } catch (e) { return {}; } }
-  function savePos(id, r) { var m = posMap(); m[id] = r; try { localStorage.setItem(POS, JSON.stringify(m)); } catch (e) {} }
+  function posMap() { try { return JSON.parse(lsGet(POS) || '{}') || {}; } catch (e) { return {}; } }
+  function savePos(id, r) { var m = posMap(); m[id] = r; lsSet(POS, JSON.stringify(m)); }
 
-  var curId = null;
+  var curId = null, curBook = null;
   function paras(t) { return String(t || '').split(/\n+/).map(function (p) { return p.trim(); }).filter(Boolean); }
   function openBook(id, restore) {
     flushPos();
     var list = all(), b = null;
     for (var i = 0; i < list.length; i++) if (list[i].id === id) b = list[i];
     if (!b) b = list[0];
-    curId = b.id;
+    curId = b.id; curBook = b;
+    lsSet(LAST, b.id);   // 下次打開接著看這本
     $('#rd-title').textContent = b.title || '';
     $('#rd-byline').textContent = b.by || '';
     $('#rd-head').textContent = b.title || T('read.title', '一起看書');
@@ -121,11 +170,14 @@
       if (r && r > 0) setTimeout(function () { var h = sc.scrollHeight - sc.clientHeight; sc.scrollTop = Math.max(0, r * h); }, 30);
     }
     updateBar();
+    strip();
   }
 
+  var readR = 0;
   function updateBar() {
     var sc = $('.rd-body'), h = sc.scrollHeight - sc.clientHeight;
     var r = h > 0 ? Math.min(1, Math.max(0, sc.scrollTop / h)) : 0;
+    readR = h > 0 ? r : 1;
     $('#rd-bar').style.transform = 'scaleX(' + r.toFixed(4) + ')';
     if (curId) { pend = [curId, r]; if (!saveT) saveT = setTimeout(flushPos, 300); }
   }
@@ -138,27 +190,175 @@
   $('.rd-body').addEventListener('scroll', function () { if (tick) return; tick = requestAnimationFrame(function () { tick = null; updateBar(); }); }, { passive: true });
 
   // 日夜主題
-  function applyTheme() { var night = false; try { night = localStorage.getItem('warmth.read.night') === '1'; } catch (e) {} document.body.classList.toggle('night', night); }
-  $('#rd-theme').addEventListener('click', function () { try { localStorage.setItem('warmth.read.night', document.body.classList.contains('night') ? '0' : '1'); } catch (e) {} applyTheme(); });
+  function applyTheme() { var night = lsGet('warmth.read.night') === '1'; document.body.classList.toggle('night', night); }
+  $('#rd-theme').addEventListener('click', function () { lsSet('warmth.read.night', document.body.classList.contains('night') ? '0' : '1'); applyTheme(); });
 
   $('#rd-back').addEventListener('click', function () { if (W && W.back) W.back(); else if (W && W.go) W.go('Home'); else history.back(); });
 
-  // 「找 TA 聊這段」：帶著目前段落回聊天（聊天層接 warmth.read.share 後可引用）
-  $('#rd-ask').addEventListener('click', function () {
-    var seg = '';
-    try {
-      var ps = Array.prototype.slice.call(document.querySelectorAll('.rd-text p'));
-      for (var i = 0; i < ps.length; i++) { var r = ps[i].getBoundingClientRect(); if (r.top > 60 && r.top < window.innerHeight * 0.6) { seg = ps[i].textContent; break; } }
-      if (!seg && ps.length) seg = ps[0].textContent;
-      sessionStorage.setItem('warmth.read.share', JSON.stringify({ title: $('#rd-title').textContent, seg: seg.slice(0, 200) }));
-    } catch (e) {}
-    if (W && W.go) W.go('Main'); else W && W.toast && W.toast(T('read.share.toast', '已記下這段，去聊天找 TA 說'));
+  // ---------- 和誰一起看 ----------
+  // 名單＝/api/characters（跟其他 App 同一個來源）。沒選角色時陪讀列只有「選一位角色一起看」，不寫任何「TA 在陪你」的字。
+  // 選了之後只寫真的紀錄：你上次帶了哪一段給 TA（這台裝置記的，warmth.read.talk.v1）
+  var C = { st: W && W.live ? 'loading' : 'offline', list: [], err: '', mock: false, prov: null, conv: {} };
+  function av(c) { var a = (c && c.avatar) || ''; return a.charAt(0) === '/' ? '..' + a : a; }
+  function initial(name) { var a = Array.from(String(name || '？')); return a[a.length - 1] || '？'; }
+  function avHtml(c) { var u = av(c); return u ? '<img src="' + esc(u) + '" alt="">' : esc(initial(c && c.name)); }
+  function chosen() { var id = lsGet(WITH); if (!id) return null; for (var i = 0; i < C.list.length; i++) if (C.list[i].id === id) return C.list[i]; return null; }
+  // 這位角色用的模型是不是離線示範（跟一起看影片 os/watch.js 同一個判斷）：是的話，段落照樣記進聊天，但先講清楚 TA 不會回
+  function mockFor(c) {
+    if (!C.prov) return false;
+    var list = C.prov.providers || [], bind = c && c.data && c.data.model && c.data.model.providerId;
+    if (bind && list.some(function (p) { return p.id === bind; })) return false;
+    return C.mock;
+  }
+  function talks() { try { var o = JSON.parse(lsGet(TALK) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+  function talkOf(c, bookId) { var o = talks()[(c && c.id) + '|' + bookId]; return o && typeof o === 'object' ? o : null; }
+  function saveTalk(c, bookId, rec) {
+    var o = talks(); o[c.id + '|' + bookId] = rec;
+    // 最多記 60 組（角色×書），超過就忘掉最久沒聊的那組：只是「上次帶到哪一段」的小抄，聊過的內容都還在聊天室裡
+    var ks = Object.keys(o);
+    if (ks.length > TALK_MAX) ks.sort(function (a, b) { return (+o[a].t || 0) - (+o[b].t || 0); }).slice(0, ks.length - TALK_MAX).forEach(function (k) { delete o[k]; });
+    return lsSet(TALK, JSON.stringify(o));
+  }
+  function when(t) { var d = new Date(+t || 0), p = function (n) { return (n < 10 ? '0' : '') + n; }; return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  var SVG_ADD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 20c.8-3.6 3.5-5.5 7-5.5 1.3 0 2.5.3 3.5.8M18 14v6M15 17h6"/></svg>';
+  var SVG_CHEV = '<svg class="rd-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+
+  var lastStrip = null;
+  function strip() {
+    var el = $('#rd-strip'), c = chosen(), h = '';
+    if (C.st === 'offline') h = '<span class="t solo"><small>' + esc(T('read.offline', '要從餘溫主畫面打開，才能選角色一起看')) + '</small></span>';
+    else if (C.st === 'loading') h = '<span class="t solo"><small>' + esc(T('read.loading', '正在讀角色名單…')) + '</small></span>';
+    else if (C.st === 'error') h = '<span class="t"><b>' + esc(T('read.loadfail', '讀不到角色名單')) + '</b><small>' + esc(C.err) + '</small></span><button type="button" class="rd-ask" data-r="retry">' + esc(T('read.retry', '重試')) + '</button>';
+    else if (!C.list.length) h = '<span class="t"><b>' + esc(T('read.nochars', '還沒有角色')) + '</b><small>' + esc(T('read.nochars.sub', '先到「角色搜尋」認識一位，再回來一起看')) + '</small></span><button type="button" class="rd-ask" data-r="lib">' + esc(T('read.nochars.go', '去認識')) + '</button>';
+    else if (!c) h = '<button type="button" class="rd-who" data-r="who"><span class="rd-av add">' + SVG_ADD + '</span><span class="t"><b>' + esc(T('read.pick', '選一位角色一起看')) + '</b><small>' + esc(T('read.pick.sub', '讀到想聊的段落，可以帶進你們的聊天')) + '</small></span>' + SVG_CHEV + '</button>';
+    else {
+      var rec = curId ? talkOf(c, curId) : null;
+      var sub = rec ? T('read.last', '上次帶了第 {a}／{b} 段給 TA').replace('{a}', function () { return rec.a; }).replace('{b}', function () { return rec.of; }) + ' · ' + when(rec.t) : (mockFor(c) ? T('read.mock.short', '還沒設定 AI：段落會記進聊天，TA 不會回') : T('read.none', '還沒帶段落給 TA'));
+      h = '<button type="button" class="rd-who" data-r="who" aria-label="' + esc(T('read.change', '換一位角色')) + '"><span class="rd-av">' + avHtml(c) + '</span><span class="t"><b>' + esc(T('read.with', '和 {n} 一起看').replace('{n}', function () { return c.name; })) + '</b><small>' + esc(sub) + '</small></span></button>' +
+        '<button type="button" class="rd-ask" data-r="ask">' + esc(T('read.ask', '聊這段')) + '</button>';
+    }
+    if (h !== lastStrip) { el.innerHTML = h; lastStrip = h; }   // 背景重讀名單時內容沒變就不重畫（不會讓讀螢幕軟體重念一次）
+    el.setAttribute('data-ai', c ? (mockFor(c) ? 'off' : 'on') : '');   // 給測試與皮膚用：選的這位有沒有真的模型
+  }
+  function loadChars(quiet) {
+    if (!(W && W.live && W.api)) { C.st = 'offline'; strip(); return; }
+    if (!(quiet && C.st === 'ok')) { C.st = 'loading'; strip(); }
+    Promise.all([W.api('/api/characters'), W.api('/api/providers').catch(function () { return null; })]).then(function (r) {
+      C.list = ((r[0] && (r[0].characters || r[0])) || []).filter(function (c) { return c && c.id && c.kind !== 'npc'; });
+      C.prov = r[1] || null;
+      C.mock = !!(r[1] && r[1].active && r[1].active.provider === 'mock');
+      C.st = 'ok';
+      if (lsGet(WITH) && !chosen()) { try { localStorage.removeItem(WITH); } catch (e) { /* 略過 */ } }   // 選過的那位已經不在了
+      strip();
+    }, function (e) {
+      if (quiet && C.st === 'ok') return;   // 背景重讀失敗：留著上一次讀到的名單
+      C.st = 'error'; C.err = !navigator.onLine ? T('read.err.net', '這台裝置現在沒有網路') : (e && e.message ? String(e.message).slice(0, 80) : T('read.err.unknown', '不明原因'));
+      strip();
+    });
+  }
+  function findConv(cid) {
+    if (C.conv[cid]) return Promise.resolve(C.conv[cid]);
+    var pick = function (r) { var l = (r && (r.conversations || r)) || []; return (Array.isArray(l) ? l : []).filter(function (x) { return x.type === 'direct' && (x.members || []).indexOf(cid) >= 0; })[0] || null; };
+    return W.api('/api/conversations').then(function (r) {
+      var c = pick(r); if (c) return c;
+      // 還沒有聊天室：讀一次記憶會順便建立（跟一起看影片同一個做法）
+      return W.api('/api/characters/' + encodeURIComponent(cid) + '/memories').then(function () { return W.api('/api/conversations'); }).then(pick);
+    }).then(function (c) { if (c) C.conv[cid] = c; return c; });
+  }
+
+  // ---------- 抽屜 ----------
+  function sheet(html) { $('#rd-cardbody').innerHTML = html; $('#rd-sheet').classList.add('on'); }
+  function closeSheet() { $('#rd-sheet').classList.remove('on'); A = null; }
+  $('#rd-sheet').addEventListener('click', function (e) { if (e.target === $('#rd-sheet')) closeSheet(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('#rd-sheet').classList.contains('on')) closeSheet(); });
+  function whoSheet() {
+    var c = chosen();
+    var h = '<h4>' + esc(T('read.who', '和誰一起看？')) + '</h4>';
+    h += C.list.map(function (x) { var on = c && x.id === c.id; return '<button type="button" class="bk' + (on ? ' on' : '') + '" data-pick="' + esc(x.id) + '"><span class="who"><span class="rd-av">' + avHtml(x) + '</span><span>' + esc(x.name) + '</span></span><span>' + (on ? '✓' : '') + '</span></button>'; }).join('');
+    if (c) h += '<button type="button" class="bk solo" data-solo="1"><span>' + esc(T('read.solo', '不選了，自己看')) + '</span><span></span></button>';
+    sheet(h);
+  }
+
+  // 「聊這段」：讀到的這一段（畫面三分之一高那一行所在的段落），可以用 ‹ › 換成上一段、下一段
+  var A = null;
+  function ps() { return Array.prototype.slice.call(document.querySelectorAll('.rd-text p')); }
+  function nowPara() {
+    var list = ps(); if (!list.length) return -1;
+    var top = $('.rd-top').getBoundingClientRect().bottom, line = top + (window.innerHeight - top) * 0.3;
+    for (var i = 0; i < list.length; i++) { var r = list[i].getBoundingClientRect(); if (r.bottom >= line) return r.top <= line || i === 0 ? i : (r.top - line < line - top ? i : i - 1); }
+    return list.length - 1;
+  }
+  function segOf(i) { var p = ps()[i]; var t = p ? String(p.textContent || '').replace(/\s+/g, ' ').trim() : ''; var a = Array.from(t); return { text: a.slice(0, SEG_MAX).join(''), cut: a.length > SEG_MAX }; }
+  function segHtml() {
+    var n = ps().length, s = segOf(A.i);
+    return '<div class="rd-seg-hd"><button type="button" class="rd-nb" data-r="prev" aria-label="' + esc(T('read.prev', '上一段')) + '"' + (A.i <= 0 ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>' +
+      '<span>' + esc('《' + (curBook && curBook.title || '') + '》 · ' + T('read.pos', '第 {a}／{b} 段').replace('{a}', function () { return A.i + 1; }).replace('{b}', function () { return n; })) + '</span>' +
+      '<button type="button" class="rd-nb" data-r="next" aria-label="' + esc(T('read.next', '下一段')) + '"' + (A.i >= n - 1 ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>' +
+      '<blockquote class="rd-q" id="rd-q">' + esc(s.text) + '</blockquote>' + (s.cut ? '<small class="rd-cut">' + esc(T('read.cut', '這一段比較長，只帶前 360 字')) + '</small>' : '');
+  }
+  function askSheet() {
+    var c = chosen(); if (!c) { whoSheet(); return; }
+    var i = nowPara(); if (i < 0) { toast(T('read.empty', '還沒有內文')); return; }
+    var mock = mockFor(c), rec = talkOf(c, curId);
+    A = { c: c, i: i, mock: mock, busy: false, end: !mock && !!rec && !rec.end && readR >= 0.9 };
+    var h = '<h4>' + esc(T('read.sheet', '帶這段去和 {n} 聊').replace('{n}', function () { return c.name; })) + '</h4>';
+    h += '<p class="rd-sub">' + esc(mock ? T('read.sheet.mock', '這一段會記進你們的聊天。') : T('read.sheet.sub', '這一段會記進你們的聊天，TA 讀了會接著跟你聊。')) + '</p>';
+    h += '<div class="rd-seg" id="rd-seg">' + segHtml() + '</div>';
+    if (mock) h += '<div class="rd-mock"><span>' + esc(T('read.mock', '還沒設定 AI：這一段會記進聊天，但 TA 不會回覆。')) + '</span><button type="button" data-r="ai">' + esc(T('read.mock.go', '去設定 AI')) + '</button></div>';
+    else h += '<textarea id="rd-say" maxlength="300" placeholder="' + esc(T('read.say', '想跟 TA 說什麼？不寫也可以，TA 會先開口')) + '"></textarea>';
+    h += '<div class="rd-err" id="rd-err" role="alert" hidden></div>';
+    h += '<div class="row"><button type="button" data-r="go">' + esc(mock ? T('read.go.mark', '記進聊天') : T('read.go', '帶去聊天')) + '</button></div>';
+    if (A.end) h += '<div class="row"><button type="button" class="ghost" data-r="end">' + esc(T('read.end', '看完了，跟 TA 聊聊整本')) + '</button></div>';
+    sheet(h);
+  }
+  function fail(m) { var e = $('#rd-err'); if (e) { e.textContent = m; e.hidden = false; } }
+  function send(end) {
+    if (!A || A.busy) return;
+    var c = A.c, book = curBook, n = ps().length, s = segOf(A.i), rec = talkOf(c, book.id), say = (($('#rd-say') || {}).value || '').trim().slice(0, 300);
+    if (!end && !s.text) { fail(T('read.empty', '還沒有內文')); return; }
+    // 這本書第一次跟 TA 聊（離線示範時只記過段落的不算）＝read_start，之後＝read_tick；沒有模型＝read_mark（只記進聊天）
+    var type = end ? 'read_end' : A.mock ? 'read_mark' : rec && rec.st ? 'read_tick' : 'read_start';
+    var body = { type: type, title: book.title || T('read.untitled', '沒有書名') };
+    if (end) body.note = ((rec && rec.segs) || []).join('、');
+    else { body.seg = s.text; body.at = A.i + 1; body.of = n; if (say && !A.mock) body.text = say; }
+    var me = A, btns = Array.prototype.slice.call(document.querySelectorAll('#rd-cardbody .row button')), lbl = btns.map(function (b) { return b.textContent; });
+    me.busy = true; btns.forEach(function (b) { b.disabled = true; });
+    var hit = end ? $('[data-r="end"]') : $('[data-r="go"]'); if (hit) hit.textContent = T('read.sending', '送出中…');
+    var e0 = $('#rd-err'); if (e0) e0.hidden = true;
+    findConv(c.id).then(function (conv) {
+      if (!conv) throw new Error(T('read.err.conv', '找不到你和 TA 的聊天室'));
+      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/action', { body: body }).then(function () { return conv; });
+    }).then(function (conv) {
+      var segs = ((rec && rec.segs) || []).slice();
+      if (!end) { segs.push(Array.from(s.text).slice(0, 16).join('')); segs = segs.slice(-6); }
+      var ok = saveTalk(c, book.id, { a: end ? (rec ? rec.a : n) : me.i + 1, of: n, t: Date.now(), segs: segs, st: !!(rec && rec.st) || type !== 'read_mark', end: !!end });
+      var still = A === me;
+      if (still) closeSheet();
+      strip();
+      if (!ok) toast(T('read.talk.full', '這台裝置的空間不夠，沒記下這次帶到哪一段；段落已經在聊天裡了'));
+      // 送出途中你已經把抽屜關了：不把你拉走，只告訴你送到了
+      if (!still) { toast(T('read.sent', '這一段已經帶進你們的聊天了')); return; }
+      // 打開那位角色的聊天室：聊天已經開著（停在別人那裡）也會換過去（os/bridge.js 的 conversationIntent，聊天那邊由 os/char-plus.js 接）
+      if (W.conversationIntent) W.conversationIntent.send(conv.id);
+      W.go('Main.dc.html');
+    }).catch(function (e) {
+      me.busy = false;
+      if (A !== me) { toast(T('read.err.send', '沒有送出去') + '：' + (e && e.message || '')); return; }
+      btns.forEach(function (b, k) { b.disabled = false; b.textContent = lbl[k]; });
+      fail(T('read.err.send', '沒有送出去') + '：' + (e && e.message ? e.message : T('read.err.unknown', '不明原因')));
+    });
+  }
+
+  $('#rd-strip').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-r]'); if (!b) return;
+    var r = b.getAttribute('data-r');
+    if (r === 'who') whoSheet();
+    else if (r === 'ask') askSheet();
+    else if (r === 'retry') loadChars();
+    else if (r === 'lib' && W && W.go) W.go('Library.html');
   });
 
   // 書架 / 加書
-  function sheet(html) { $('#rd-cardbody').innerHTML = html; $('#rd-sheet').classList.add('on'); }
-  function closeSheet() { $('#rd-sheet').classList.remove('on'); }
-  $('#rd-sheet').addEventListener('click', function (e) { if (e.target === $('#rd-sheet')) closeSheet(); });
   $('#rd-books').addEventListener('click', function () {
     var list = all();
     var h = '<h4>' + esc(T('read.shelf', '書架')) + '</h4>';
@@ -167,9 +367,21 @@
     sheet(h);
   });
   $('#rd-cardbody').addEventListener('click', function (e) {
-    var o = e.target.closest && e.target.closest('[data-open]');
+    var t = e.target.closest ? e.target : null; if (!t) return;
+    var pk = t.closest('[data-pick]');
+    if (pk) { lsSet(WITH, pk.getAttribute('data-pick')); closeSheet(); strip(); return; }
+    if (t.closest('[data-solo]')) { try { localStorage.removeItem(WITH); } catch (er) { /* 略過 */ } closeSheet(); strip(); return; }
+    var rb = t.closest('[data-r]');
+    if (rb && A) {
+      var r = rb.getAttribute('data-r');
+      if (r === 'prev' || r === 'next') { if (A.busy) return; var n = ps().length; A.i = Math.max(0, Math.min(n - 1, A.i + (r === 'prev' ? -1 : 1))); $('#rd-seg').innerHTML = segHtml(); var nb = $('[data-r="' + r + '"]'); if (nb && !nb.disabled) nb.focus(); return; }
+      if (r === 'go') { send(false); return; }
+      if (r === 'end') { send(true); return; }
+      if (r === 'ai') { closeSheet(); if (W && W.go) W.go('AI.html'); return; }
+    }
+    var o = t.closest('[data-open]');
     if (o) { openBook(o.getAttribute('data-open')); closeSheet(); return; }
-    var a = e.target.closest && e.target.closest('[data-add]');
+    var a = t.closest('[data-add]');
     if (a) {
       sheet('<h4>' + esc(T('read.add', '貼上一本新的書')) + '</h4>' +
         '<div class="row"><input id="rd-nt" placeholder="' + esc(T('read.booktitle', '書名')) + '"></div>' +
@@ -177,29 +389,34 @@
         '<div class="row"><button id="rd-save">' + esc(T('common.save', '儲存')) + '</button></div>');
       return;
     }
-    if (e.target && e.target.id === 'rd-save') {
+    if (t.id === 'rd-save') {
       var tt = ($('#rd-nt') || {}).value || '', tx = ($('#rd-nx') || {}).value || '';
-      if (!String(tx).trim()) { W && W.toast && W.toast(T('read.empty', '還沒有內文')); return; }
+      if (!String(tx).trim()) { toast(T('read.empty', '還沒有內文')); return; }
       var b = { id: 'b' + Date.now().toString(36), title: String(tt).trim() || T('read.untitled', '沒有書名'), by: T('read.mine', '我貼的'), text: String(tx) };
-      var arr = books(); arr.unshift(b); saveBooks(arr);
+      var arr = books(); arr.unshift(b);
+      // 存不進去（這台裝置的空間不夠）：照實說，抽屜留著、貼的字也還在，不要假裝存好了
+      if (!saveBooks(arr)) { toast(T('read.full', '這台裝置的空間不夠，這本書沒有存起來')); return; }
       closeSheet(); openBook(b.id, false);
     }
   });
 
   applyTheme();
-  var startPos = null; try { startPos = sessionStorage.getItem('warmth.read.open'); } catch (e) {}
-  openBook(startPos || 'sample');
+  // 打開時接著看上一次看的那本（以前讀的 warmth.read.open 沒有任何地方寫，拿掉了）
+  openBook(lsGet(LAST) || 'sample');
   function applyLang() {
-    $('#rd-co').textContent = T('read.co', '有人陪你一起看');
-    $('#rd-conote').textContent = T('read.conote', 'TA 也停在這一頁');
-    $('#rd-ask').textContent = T('read.ask', '聊這段');
     $('#rd-back').setAttribute('aria-label', T('common.back', '返回'));
     $('#rd-books').setAttribute('aria-label', T('read.shelf', '書架'));
     $('#rd-theme').setAttribute('aria-label', T('read.theme', '日夜'));
     document.title = T('read.title', '一起看書');
+    strip();
   }
   applyLang();
+  loadChars();
   document.addEventListener('warmth:lang', function () { applyLang(); $('#rd-head').textContent = $('#rd-title').textContent || T('read.title', '一起看書'); });
+  // 角色改了名字、換了頭像、刪掉了（外殼的 refresh characters 事件）：重讀名單
+  if (W && W.on) W.on(function (ev) { if (ev && ev.type === 'refresh' && ev.scope === 'characters') loadChars(true); });
+  // 從別的畫面回來（例如剛去設好 AI）：安靜地重讀名單和模型設定，陪讀列和抽屜的說法跟著變
+  if (W && W.onVisibility) W.onVisibility(function (shown) { if (shown && C.st === 'ok') loadChars(true); });
 })();
 </script>
 </body>

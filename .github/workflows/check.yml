@@ -200,6 +200,8 @@ jobs:
         run: node tools/char-test/ta-phone.e2e.mjs
       - name: 夢境：超過上限不刪、匯出與封存、分級先組裝、「■ 停」真的中止、回到夢裡留著小記（手機與 iPad）
         run: node tools/check/dream.e2e.mjs
+      - name: 一起看書：選一位角色一起看、「聊這段」把段落帶進那位的聊天（read_*）、沒有模型不編回覆、watch_* 照舊（手機與 iPad）
+        run: node tools/perf-test/read-together.e2e.mjs
       - name: 角色庫全名、別名、作品與手機搜尋
         run: |
           node tools/hub-test/engine.test.mjs
