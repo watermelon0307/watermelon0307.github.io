@@ -1051,13 +1051,35 @@
         if (k === 'wipe') { closeSheet(); wipeSheet(who); return; }
       });
     };
+    // 重置關係（後端 index.app.js 的 ywRelReset）：「會清掉／會留著」照實列出來，跟著兩個開關即時改。
+    // TA 自己的生活紀錄（2026-12-17，角色生命檔案）預設留著；要另外打開最後那個開關才一起清（送 clearLife: true）。
     function resetSheet(who) {
-      var ch = chOf(who); if (!ch) return; var keep = true;
-      function paint() { return '<div class="xm-peek"><b>重置和 ' + esc(ch.name) + ' 的關係？</b><p>好感、關係進度、約定和情緒狀態回到剛認識。聊天紀錄會一起清掉。</p></div>' + tg('mem', '保留 TA 記得的事', keep ? 'TA 還記得你們說過的事，只是關係重來' : 'TA 的記憶也一起清掉，像第一次見面', keep) + '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>取消</button><button type="button" class="xm-btn bad" data-xm="ok">重置</button></div>'; }
-      openSheet(paint(), '重置關係', function (k) {
-        if (k === 'tg') { keep = !keep; sheet.querySelector('.xm-card').innerHTML = paint(); return; }
+      var ch = chOf(who); if (!ch) return; var keep = true, life = false;
+      var LIFE = 'TA 自己的生活紀錄：興趣、目標、作品、TA 眼中的自己、夢、生活足跡';
+      function li(t) { return '<li>' + esc(t) + '</li>'; }
+      function paint() {
+        var lose = ['好感和關係進度', '你們的約定', 'TA 現在的情緒', 'TA 心裡和你有關的心事、念頭，還有想問你後來怎麼樣的事', '聊天紀錄'], kept = [];
+        (keep ? kept : lose).push('TA 記得的事');
+        (life ? lose : kept).push(LIFE);
+        kept.push('角色設定（人設、背景故事、人生時間軸）');
+        return '<div class="xm-peek"><b>重置和 ' + esc(ch.name) + ' 的關係？</b><p>你們的關係回到剛認識。清掉的不能復原，下面寫著會清掉和會留著的內容。</p></div>' +
+          tg('mem', '保留 TA 記得的事', keep ? 'TA 還記得你們說過的事，只是關係重來' : 'TA 的記憶也一起清掉，像第一次見面', keep) +
+          tg('life', 'TA 自己的生活紀錄（興趣、作品、TA 眼中的自己、夢）也一起清掉', life ? '連 TA 的目標和生活足跡一起清掉' : '預設不清：TA 的生活照常過下去', life) +
+          '<div class="xm-sec">會清掉</div><ul class="xm-rl lose">' + lose.map(li).join('') + '</ul>' +
+          '<div class="xm-sec">會留著</div><ul class="xm-rl">' + kept.map(li).join('') + '</ul>' +
+          '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>取消</button><button type="button" class="xm-btn bad" data-xm="ok">重置</button></div>';
+      }
+      openSheet(paint(), '重置關係', function (k, b) {
+        if (k === 'tg') {
+          var which = b && b.getAttribute('data-k');
+          if (which === 'life') life = !life; else keep = !keep;
+          sheet.querySelector('.xm-card').innerHTML = paint();
+          var again = sheet.querySelector('.xm-tg[data-k="' + (which === 'life' ? 'life' : 'mem') + '"]'); if (again) try { again.focus({ preventScroll: true }); } catch (er) { /* 略過 */ }
+          return;
+        }
         if (k !== 'ok') return; closeSheet();
-        api('/api/characters/' + encodeURIComponent(ch.id) + '/reset', { body: { keepMemory: keep } }).then(function () { flash('關係重新來過了'); var L = live(); if (L && L.reload) L.reload(); }, function (e) { flash('沒有成功：' + e.message); });
+        var cleared = life;
+        api('/api/characters/' + encodeURIComponent(ch.id) + '/reset', { body: { keepMemory: keep, clearLife: cleared } }).then(function () { flash(cleared ? '關係重新來過了，TA 的生活紀錄也清掉了' : '關係重新來過了'); var L = live(); if (L && L.reload) L.reload(); }, function (e) { flash('沒有成功：' + e.message); });
       });
     }
     function wipeSheet(who) {

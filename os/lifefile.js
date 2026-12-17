@@ -1,0 +1,787 @@
+/* 生命檔案（os/LifeFile.html 的邏輯）
+   資料：GET /api/characters/:id/life（index.app.js 的 ywLifeView；只讀，不叫模型、不跑每天的生活循環）
+     → { id, name, kind, story, growth:{ self, relationship, interestHistory }, experiences:{ items, next, kinds, counts, total },
+         interests, goals, artifacts, dreams, engine:{ npc, emotion, chatted, model, dailyLife, lifeWhy, started, since, why } }
+   經歷翻頁：同一個網址帶 before＝上一頁的 next、kinds＝種類、limit＝60（只取 experiences）；「達成的目標」帶 kinds=growth&limit=20。
+   出處（每一塊都標）：人生故事＝作者設定；src ai／unknown（改版前的）＝AI 生成（模擬，用詞跟 yw-angel.js 的 genLabel 一樣）；template＝AI 沒有寫成，只有紀錄（後端不給內文）；
+     record 與興趣、目標、關係＝依資料整理。
+   會寫資料的只有使用者按下去的：這不像 TA（POST …/self/:version/veto）、打開情緒引擎（PUT data.emotion）、
+     存成我的版本（先問一次，確定了才 PUT data.timeline；背景故事不改，之後在角色設定存檔時 os/create.js 才會照它的規則接一段在背景故事後面）。
+   請 AI 依背景整理成時間軸：按了才呼叫 POST /api/ai/design，只能重新排背景故事裡已經寫的事；結果標「AI 生成的草稿」；按「存成我的版本」先問一次，確定了才只存 data.timeline（背景故事一個字都不改），不按就不存。
+   進來的角色：sessionStorage「warmth.life.char」（聊天室資料卡、角色搜尋、記憶館；「warmth.life.tab」指定先開哪一頁，記憶館給 growth）、
+     網址 ?c=角色編號（&tab=）、上次看的（localStorage「warmth.life.last」）。 */
+(function () {
+  'use strict';
+  const W = window.WOS || null;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const toast = (m) => { try { if (W && W.toast) W.toast(m); } catch (e) { /* 略過 */ } };
+  const api = (p, o) => (W && W.live ? W.api(p, o) : Promise.reject(new Error('要從餘溫主畫面打開才看得到')));
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 略過 */ } };
+  const safeImg = (u) => (typeof u === 'string' && /^(https?:|data:image\/|blob:|\/|\.\/)/i.test(u.trim()) ? u.trim() : '');
+  const chars = (s) => Array.from(String(s == null ? '' : s));
+  const enc = encodeURIComponent;
+  const msg = (e, f) => String((e && e.message) || f).slice(0, 180);
+  const KEY = 'warmth.life.char', TAB_KEY = 'warmth.life.tab', LAST = 'warmth.life.last', PAGE = 60, TL_HEAD = '人生時間軸：';
+  const EDITABLE = { custom: 1, memorial: 1, official: 1 };
+
+  /* ───────── 圖示（1.6 細線） ───────── */
+  const P = {
+    leaf: 'M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7', pen: 'M4 20l4-1 10.5-10.5a2.1 2.1 0 0 0-3-3L5 16l-1 4zM13.5 6.5l3 3',
+    flag: 'M6.5 21V4M6.5 4.5h10.5l-2.2 3.8 2.2 3.7H6.5', heart: 'M12 19.5s-7-4.4-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.2-7 9.6-7 9.6z',
+    home: 'M4.5 11 12 4.5l7.5 6.5M6.5 9.5v10h11v-10M10 19.5v-5h4v5', phone: 'M7.2 4.5h2.6l1.3 3.6-1.8 1.2a11 11 0 0 0 5.4 5.4l1.2-1.8 3.6 1.3v2.6a1.7 1.7 0 0 1-1.8 1.7A15.5 15.5 0 0 1 5.5 6.3a1.7 1.7 0 0 1 1.7-1.8z',
+    tool: 'M15 5.5a4 4 0 0 0-5 5L4.5 16a2 2 0 0 0 2.8 2.8l5.5-5.5a4 4 0 0 0 5-5l-2.4 2.4-2.4-.6-.6-2.4z', gift: 'M4.5 10h15v3.5h-15zM6 13.5v6h12v-6M12 10v9.5M12 10c-1.6-3.6-5-3.6-5-1.4 0 1.4 2.4 1.4 5 1.4zM12 10c1.6-3.6 5-3.6 5-1.4 0 1.4-2.4 1.4-5 1.4z',
+    mark: 'M7 4.5h10v15l-5-3.5-5 3.5z', book: 'M5 5.5A2 2 0 0 1 7 4h12v14H7a2 2 0 0 0-2 2zM5 20V5.5M9 8h6',
+    globe: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM3.5 12h17M12 3.5c2.2 2.3 3.3 5.2 3.3 8.5s-1.1 6.2-3.3 8.5c-2.2-2.3-3.3-5.2-3.3-8.5s1.1-6.2 3.3-8.5z',
+    post: 'M5 4.5h14v15H5zM8 9h8M8 12.5h8M8 16h5', clock: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 7.5V12l3 2', chat: 'M5 6h14v10H10l-4 3.5V16H5z',
+    packet: 'M6 3.5h12v17H6zM6 8c3.5 2.6 8.5 2.6 12 0M12 10.6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z', pin: 'M12 20.5s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10zM12 12.2a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z',
+    shield: 'M12 3.5 5 6.5v5c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9v-5z', dot: 'M12 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+    spark: 'M12 4.5l1.6 4.4 4.4 1.6-4.4 1.6L12 16.5l-1.6-4.4-4.4-1.6 4.4-1.6zM18.2 15.6l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z',
+    list: 'M9 7h10M9 12h10M9 17h10M5 7h.01M5 12h.01M5 17h.01', gap: 'M5 12h2.5M10.75 12h2.5M16.5 12H19',
+    moon: 'M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z', check: 'M5.5 12.5l4 4 9-9', right: 'M9.5 6l6 6-6 6'
+  };
+  const svg = (k, cls) => '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '><path d="' + (P[k] || P.dot) + '"/></svg>';
+
+  /* 出處標籤：一律有字＋圖示（不只靠顏色） */
+  const SRC = { author: ['作者設定', 'pen'], ai: ['AI 生成（模擬）', 'spark'], record: ['依資料整理', 'list'], tpl: ['AI 沒有寫成，只有紀錄', 'gap'], draft: ['AI 生成的草稿', 'spark'] };
+  const tag = (k) => { const m = SRC[k] || SRC.record; return '<span class="lf-src" data-src="' + k + '">' + svg(m[1]) + '<span>' + m[0] + '</span></span>'; };
+  const srcOf = (s) => (s === 'template' ? 'tpl' : s === 'record' ? 'record' : 'ai');   // unknown（改版前的資料，多半是模型寫的）當 AI 生成標
+
+  /* 足跡種類 */
+  const KINDS = {
+    life: ['生活', 'leaf'], artifact: ['作品', 'pen'], growth: ['目標', 'flag'], couple: ['情侶空間', 'heart'], home: ['小家', 'home'], call: ['通話', 'phone'],
+    tool: ['幫你做事', 'tool'], order: ['禮物', 'gift'], memory: ['記憶', 'mark'], diary: ['日記與信', 'book'], world: ['世界', 'globe'], post: ['動態', 'post'],
+    plan: ['計畫', 'clock'], message: ['主動訊息', 'chat'], gift: ['紅包', 'packet'], outing: ['出門', 'pin'], system: ['系統', 'shield']
+  };
+  const kindOf = (k) => KINDS[k] || ['其他', 'dot'];
+
+  /* ───────── 日期 ───────── */
+  const p2 = (n) => (n < 10 ? '0' : '') + n;
+  const dt = (t) => new Date(+t || 0);
+  const md = (t) => { const d = dt(t); return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; };
+  const ymd = (t) => { const d = dt(t); return d.getFullYear() === new Date().getFullYear() ? md(t) : d.getFullYear() + ' 年 ' + md(t); };
+  const hm = (t) => { const d = dt(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  const dots = (t) => { const d = dt(t); return d.getFullYear() + '.' + p2(d.getMonth() + 1) + '.' + p2(d.getDate()); };
+  const monthOf = (t) => { const d = dt(t); return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月'; };
+  const iso = (t) => { try { return dt(t).toISOString(); } catch (e) { return ''; } };
+
+  /* ───────── 狀態 ───────── */
+  const S = { id: '', d: null, tab: 'story', ex: null, gfp: null, open: {}, draft: null, list: null, avatar: {}, stale: false };
+  let job = null, seq = 0, retired = false, parked = false, covered = false, sheetOn = false, sheetFocus = null, sheetTimer = 0, io = null;
+  const valid = () => !retired && (!W || !W.isCurrentProfile || W.isCurrentProfile() !== false);
+  const ed = () => !!(S.d && EDITABLE[S.d.kind]);
+  const nameOf = () => (S.d && S.d.name) || 'TA';
+
+  function notice(text) {
+    $('lf-error').textContent = text || '';
+    $('lf-notice').hidden = !text;
+  }
+
+  /* ───────── 讀資料 ───────── */
+  function lifeUrl(id, q) { return '/api/characters/' + enc(id) + '/life' + (q ? '?' + q : ''); }
+  // tab：要先打開哪一頁（story／growth／exp／aims／dreams）；換了角色、沒指定就從「人生故事」開始
+  async function load(id, quiet, tab) {
+    if (!id || !valid()) return;
+    if (job) job.abort();
+    const ctrl = job = new AbortController(), my = ++seq, keep = quiet && S.d && S.d.id === id;
+    if (!keep) { S.d = null; S.ex = null; S.gfp = null; S.open = {}; S.draft = null; renderLoading(); }
+    notice('');
+    try {
+      const d = await api(lifeUrl(id, 'limit=' + PAGE), { signal: ctrl.signal });
+      if (my !== seq || !valid()) return;
+      if (!d || d.id !== id) throw new Error('角色資料不符，請重新讀取');
+      job = null;
+      S.id = id; S.d = d; lsSet(LAST, id);
+      S.ex = { kind: '', items: d.experiences.items.slice(), next: d.experiences.next, loading: false, err: '' };
+      S.gfp = null;
+      if (S.draft && (S.draft.id !== id || (d.story.timeline || []).length)) S.draft = null;
+      if (!keep) { S.tab = TAB_HTML[tab] ? tab : 'story'; $('lf-scroll').scrollTop = 0; }
+      render();
+      avatarOf(id);
+    } catch (e) {
+      if (my !== seq || (e && e.name === 'AbortError')) return;
+      job = null;
+      if (keep) { notice('暫時無法更新，仍顯示上次讀到的內容。'); return; }
+      renderError(e && e.status === 404 ? '找不到這位角色，可能已經刪除了。' : msg(e, '讀不到生命檔案'));
+    }
+  }
+  async function loadList() {
+    if (S.list || !valid()) return S.list;
+    try {
+      const rows = await api('/api/characters?view=schedule');
+      S.list = (Array.isArray(rows) ? rows : []).filter((c) => c && c.id && c.kind !== 'npc');
+    } catch (e) { S.list = null; }
+    $('lf-who').disabled = !(S.list && S.list.length > 1);
+    return S.list;
+  }
+  async function avatarOf(id) {
+    if (S.avatar[id] !== undefined) { paintAvatar(); return; }
+    const list = await loadList(), row = list && list.find((c) => c.id === id);
+    if (!row) { S.avatar[id] = ''; return; }
+    if (row.avatar) { S.avatar[id] = safeImg(row.avatar); paintAvatar(); return; }
+    if (!row.deferred) { S.avatar[id] = ''; return; }
+    try {
+      const r = await api('/api/characters?view=schedule&avatar=' + enc(id));
+      S.avatar[id] = safeImg(Array.isArray(r) && r[0] && r[0].avatar);
+    } catch (e) { S.avatar[id] = ''; }
+    paintAvatar();
+  }
+  function paintAvatar() {
+    const box = document.querySelector('#lf-cover .lf-av'), u = S.avatar[S.id];
+    if (!box || !u || box.querySelector('img')) return;
+    const img = document.createElement('img');
+    img.alt = ''; img.decoding = 'async'; img.src = u;
+    img.addEventListener('error', () => img.remove());
+    box.appendChild(img);
+  }
+
+  /* ───────── 畫面：封面 ───────── */
+  function initial(n) { const a = chars(n || 'T'); return a[a.length - 1] || 'T'; }
+  const KIND_LABEL = { custom: '自訂角色', memorial: '紀念角色', official: '內建角色', npc: '劇情角色' };
+  function bday(b) { const m = /^(\d{1,2})-(\d{1,2})$/.exec(String(b || '')); return m ? (+m[1]) + ' 月 ' + (+m[2]) + ' 日' : String(b || ''); }
+  function statusLine() {
+    const e = S.d.engine || {}, rel = (S.d.growth && S.d.growth.relationship) || {}, met = rel.days > 0 ? '認識第 ' + rel.days + ' 天。' : '';
+    if (e.npc) return '劇情角色只在劇情裡出現，沒有自己的生活紀錄。';
+    if (!e.emotion) return met + '情緒引擎關著，TA 自己的生活不會往前走。';
+    if (e.started && e.since) return met + '從 ' + ymd(e.since) + '開始記錄 TA 自己的生活' + (e.model ? '。' : '；現在沒接上真的模型，新的紀錄只會留下固定句。');
+    if (!e.chatted) return 'TA 自己的生活還沒開始記錄：你們還沒在私聊說過話。';
+    return met + 'TA 自己的生活還沒開始記錄。';
+  }
+  function coverHtml() {
+    const d = S.d, st = d.story || {}, e = d.engine || {};
+    const age = st.age == null ? '' : String(st.age).trim();
+    const facts = [['生日', st.birthday ? bday(st.birthday) : ''], ['年紀', age ? (/^\d+$/.test(age) ? age + ' 歲' : age) : ''], ['職業', st.occupation || ''], ['住在', st.district || '']]
+      .filter((f) => String(f[1]).trim());
+    return '<div class="lf-cv-k"><span class="wk-kicker">人物檔案</span>' + (e.since ? '<span class="lf-cv-date wk-num">' + dots(e.since) + ' 起</span>' : '') + '</div>' +
+      '<div class="lf-cv-m"><span class="lf-av" aria-hidden="true"><span>' + esc(initial(d.name)) + '</span></span>' +
+      '<div class="lf-cv-n"><h2>' + esc(d.name) + '</h2><span>' + esc(KIND_LABEL[d.kind] || '角色') + '</span></div></div>' +
+      (facts.length ? '<div class="lf-cv-fw">' + tag('author') + '<dl class="lf-cv-f">' + facts.map((f) => '<div><dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd></div>').join('') + '</dl></div>' : '') +
+      '<p class="lf-cv-s">' + esc(statusLine()) + '</p>';
+  }
+
+  /* ───────── 共用的小零件 ───────── */
+  const HEADS = {
+    story: ['i.', '人生故事', '作者為 TA 寫下的過去：背景故事、人生時間軸、身邊的人。'],
+    growth: ['ii.', '成長', '你們的關係走到哪裡、TA 怎麼看自己、在意的事怎麼變。'],
+    exp: ['iii.', '經歷', 'TA 做過的事、你們一起經歷的事，照時間排好；夢不算經歷，另外放在「夢境」。'],
+    aims: ['iv.', '興趣與目標', 'TA 自己的生活裡在意什麼、正在練什麼、寫下了什麼。'],
+    dreams: ['v.', '夢境', 'TA 睡著時自己做的夢，最多留最近 14 個。']
+  };
+  function head(k, extra) {
+    const h = HEADS[k];
+    return '<header class="lf-sh"><i class="lf-num" aria-hidden="true">' + h[0] + '</i><h2>' + h[1] + '</h2><p>' + h[2] + '</p>' + (extra || '') + '</header>';
+  }
+  function card(title, src, body, cls) {
+    return '<section class="lf-card' + (cls ? ' ' + cls : '') + '"><header class="lf-ch"><h3>' + esc(title) + '</h3>' + (src ? tag(src) : '') + '</header>' + body + '</section>';
+  }
+  function empty(r) {
+    if (!r) return '';
+    const acts = (r.a ? [r.a] : []).concat(r.b ? [r.b] : []);
+    return '<div class="lf-empty"><b>' + esc(r.t) + '</b><p>' + esc(r.p) + '</p>' + (acts.length ? '<div class="lf-acts">' + acts.map((a, i) =>
+      '<button type="button" class="' + (i ? 'lf-link' : 'wk-btn-ghost lf-act') + '" data-a="' + a[0] + '">' + esc(a[1]) + '</button>').join('') + '</div>' : '') + '</div>';
+  }
+  function prose(text, k, limit) {
+    const t = String(text || ''), long = chars(t).length > (limit || 180) || t.split('\n').length > 6, open = !!S.open[k];
+    return '<div class="lf-prose' + (long && !open ? ' clamp' : '') + '" id="lf-p-' + esc(k) + '">' + esc(t) + '</div>' +
+      (long ? '<button type="button" class="lf-link lf-more-t" data-a="expand" data-k="' + esc(k) + '" aria-expanded="' + open + '" aria-controls="lf-p-' + esc(k) + '">' + (open ? '收起' : '展開全文') + '</button>' : '');
+  }
+
+  /* 資料可能是空的原因（照實說）＋一個真的動作 */
+  const A_CHAT = ['chat', '去跟 TA 聊天'];
+  function reason(scope, what) {
+    const e = S.d.engine || {}, w = e.why || [], has = (k) => w.indexOf(k) >= 0;
+    if (has('npc')) return { t: '這是劇情角色', p: '劇情角色只在劇情裡出現，沒有自己的生活，所以這裡不會有紀錄。' };
+    if (has('emotionOff')) return { t: '情緒引擎關著', p: 'TA 的情緒引擎被關掉了，自己的生活不會往前走，這裡也不會多出新的紀錄。', a: ['emotion-on', '打開情緒引擎'] };
+    if (scope === 'exp') {
+      if (has('unchatted')) return { t: '你們還沒在私聊說過話', p: '經歷會照時間記下 TA 做過的事、你們一起做過的事。你還沒在私聊跟 TA 說過話，所以這裡還是空的。', a: A_CHAT };
+      if (has('lifeOff')) return lifeOff();
+      if (has('noModel')) return noModel('TA 每天的生活紀錄');
+      return null;
+    }
+    if (scope === 'ai') {
+      if (has('unchatted')) return { t: '你們還沒在私聊說過話', p: what + '要等你們在私聊聊過，才會請 AI 寫。', a: A_CHAT };
+      if (has('noModel')) return noModel(what);
+    }
+    if (has('notStarted')) return { t: 'TA 自己的生活還沒開始', p: 'TA 自己的生活還沒開始記錄，所以這裡還是空的。跟 TA 聊聊，生活就會慢慢往前走。', a: A_CHAT };
+    return null;
+  }
+  function lifeOff() {
+    const why = (S.d.engine || {}).lifeWhy;
+    const p = why === 'none' ? '「誰可以主動找你」選了「全部都不要」，背景不會替任何角色記每天的生活。'
+      : why === 'unchatted' ? '「誰可以主動找你」只開給你主動聊過的角色；你還沒跟 TA 聊過，背景不會替 TA 記每天的生活。'
+        : '這位角色的「主動找你」關著，背景不會替 TA 記每天的生活。';
+    return { t: '沒有替 TA 記每天的生活', p: p, a: ['proactive', '打開「誰可以主動找你」'] };
+  }
+  function noModel(what) {
+    return { t: '還沒接上真的模型', p: what + '要請 AI 寫。現在沒接上真的模型，只會留下固定句，不會寫出內容。', a: ['ai', '去 AI 設定'] };
+  }
+
+  /* ───────── i. 人生故事 ───────── */
+  function tlList(nodes, draft) {
+    return '<ol class="lf-tl' + (draft ? ' draft' : '') + '">' + nodes.map((n) => '<li><span class="lf-tl-p">' + esc(n.p || '（沒寫時期）') + '</span><p>' + esc(n.t) + '</p>' +
+      (n.warn ? '<span class="lf-warn">這段有些字在背景故事裡找不到，存之前看一下</span>' : '') + '</li>').join('') + '</ol>';
+  }
+  function draftHtml() {
+    const dr = S.draft, off = S.d.kind === 'official';
+    if (dr.st === 'run') return '<div class="lf-wait" role="status"><i aria-hidden="true"></i><span>AI 正在照時間整理背景故事…</span><button type="button" class="lf-link" data-a="draft-stop">停止</button></div>';
+    if (dr.st === 'err') return empty({ t: '這次沒有整理出來', p: dr.err, a: ['draft', '再試一次'], b: ['draft-drop', '不要了'] });
+    const busy = dr.st === 'saving', ask = dr.st === 'confirm' || busy;
+    const acts = ask
+      ? '<div class="lf-ask" role="group" aria-labelledby="lf-ask-t"><p id="lf-ask-t"><b>把這 ' + dr.nodes.length + ' 段存成「' + esc(nameOf()) + '」的人生時間軸？</b>只會加上人生時間軸，背景故事一個字都不改；' + (off ? '存的是只屬於你的這一份，內建的原始設定不會變。' : '之後可以在角色設定再改。') + '</p>' +
+        '<div class="lf-acts lf-draft-acts"><button type="button" class="wk-btn" data-a="draft-yes"' + (busy ? ' disabled' : '') + '>' + (busy ? '正在存…' : '確定存') + '</button>' +
+        '<button type="button" class="wk-btn-ghost" data-a="draft-no"' + (busy ? ' disabled' : '') + '>再想想</button></div></div>'
+      : '<div class="lf-acts lf-draft-acts"><button type="button" class="wk-btn" data-a="draft-save">存成我的版本</button>' +
+        '<button type="button" class="wk-btn-ghost" data-a="draft-drop">不要這份草稿</button></div>';
+    return '<p class="lf-note">這是 AI 只用背景故事裡已經寫的事、照時間重新排的草稿，<b>還沒有存</b>。</p>' +
+      tlList(dr.nodes, true) + acts;
+  }
+  function timelineCard() {
+    const st = S.d.story || {}, tl = st.timeline || [];
+    if (tl.length) return card('人生時間軸', 'author', tlList(tl));
+    if (S.draft && S.draft.id === S.d.id) return card('人生時間軸', 'draft', draftHtml(), 'lf-draft');
+    const bg = String(st.background || '').trim(), can = ed();
+    return card('人生時間軸', 'author', empty(!can ? { t: '沒有人生時間軸', p: '作者沒有替 TA 寫人生時間軸。' }
+      : bg ? { t: '還沒有人生時間軸', p: '作者還沒把 TA 的經歷照時間排好。可以到角色設定自己寫，或請 AI 只用背景故事裡已經寫的事排一份草稿；按了才會請 AI，整理好先給你看，按「存成我的版本」才會存。', a: ['draft', '請 AI 依背景整理成時間軸'], b: ['set', '到角色設定寫'] }
+        : { t: '還沒有人生時間軸', p: '作者還沒寫 TA 的人生時間軸。', a: ['set', '到角色設定寫'] }));
+  }
+  function storyHtml() {
+    const st = S.d.story || {}, bg = String(st.background || '').trim();
+    let h = head('story');
+    h += card('背景故事', 'author', bg ? prose(bg, 'bg', 220) : empty(ed() ? { t: '還沒有背景故事', p: '作者還沒寫 TA 的背景故事。', a: ['set', '到角色設定補上'] } : { t: '沒有背景故事', p: '作者沒有替 TA 寫背景故事。' }));
+    h += timelineCard();
+    const circle = (st.circle || []).filter((c) => c && c.name);
+    if (circle.length) h += card('身邊的人', 'author', '<ul class="lf-people">' + circle.map((c) => '<li><span class="lf-pav" aria-hidden="true">' + esc(initial(c.name)) + '</span><div><b>' + esc(c.name) + '</b>' + (c.role ? '<span>' + esc(c.role) + '</span>' : '') + (c.line ? '<p>' + esc(c.line) + '</p>' : '') + '</div></li>').join('') + '</ul>');
+    const likes = (st.likes || []).filter(Boolean), dis = (st.dislikes || []).filter(Boolean);
+    if (likes.length || dis.length) h += card('喜歡與不喜歡', 'author', (likes.length ? '<div class="lf-pref"><span class="lf-pref-k">喜歡</span><ul class="lf-chips">' + likes.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '') +
+      (dis.length ? '<div class="lf-pref"><span class="lf-pref-k">不喜歡</span><ul class="lf-chips">' + dis.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : ''));
+    const sec = (st.secrets || []).filter((x) => x && x.text), kept = +st.secretsKept || 0;
+    if (sec.length || kept) h += card('說出口的秘密', 'author', (sec.length ? '<ul class="lf-secrets">' + sec.map((x) => '<li>' + esc(x.text) + '</li>').join('') + '</ul>' : '') +
+      '<p class="lf-foot">' + (sec.length ? '作者寫下的秘密，TA 在聊天裡跟你說過的才會出現在這裡。' : '') + (kept ? '還有 ' + kept + ' 個秘密 TA 還沒跟你說。' : '') + '</p>');
+    return h;
+  }
+
+  /* ───────── ii. 成長 ───────── */
+  function relCard() {
+    const r = S.d.growth && S.d.growth.relationship;
+    if (!r || (S.d.engine || {}).npc) return '';
+    if (!r.enabled) return card('和你的關係', 'record', empty({ t: '關係成長關著', p: '這位角色的「關係成長」關著：你們的關係不會一階一階往前走。要打開，到聊天室點 TA 的頭像，在資料卡裡打開「關係成長」。', a: ['chat', '回到和 TA 的聊天'] }));
+    if (!r.started) return card('和你的關係', 'record', empty({ t: '你們還沒開始累積', p: '在私聊說過話之後，這裡會記下你們的關係走到哪一步。', a: A_CHAT }));
+    const names = r.stageNames || [], cur = Math.max(0, Math.min(names.length - 1, +r.stage || 0));
+    let h = '<ol class="lf-steps" aria-label="關係的階段">' + names.map((n, i) => '<li class="' + (i < cur ? 'done' : i === cur ? 'on' : '') + '"' + (i === cur ? ' aria-current="step"' : '') + '><i aria-hidden="true"></i><span>' + esc(n) + '</span></li>').join('') + '</ol>';
+    h += '<div class="lf-rel"><b>現在是「' + esc(r.stageName || names[cur] || '') + '」</b><span>' + (r.stageSince ? '從 ' + ymd(r.stageSince) + '開始' : '') + '</span>' + (r.days > 0 ? '<span>認識第 ' + r.days + ' 天</span>' : '') + '<span>好感 ' + Math.round(+r.points || 0) + '</span></div>';
+    const log = (r.log || []).slice(0, 6);
+    if (log.length) h += '<h4 class="lf-sub">最近的變化</h4><ul class="lf-log">' + log.map((x) => { const v = Math.round(+x.delta || 0); return '<li><time class="wk-num">' + esc(md(x.at)) + '</time><span>' + esc(x.reason || '') + '</span><em class="wk-num' + (v < 0 ? ' neg' : '') + '">' + (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '</em></li>'; }).join('') + '</ul>';
+    return card('和你的關係', 'record', h);
+  }
+  const SELF_PARTS = [['base', '底色'], ['current', '當下'], ['unsure', '不確定']];
+  function selfHide(v) { return v && v.src === 'template' ? Object.assign({}, v, { base: '', current: '', unsure: '', hidden: true }) : v; }
+  function selfCard() {
+    const list = ((S.d.growth && S.d.growth.self) || []).map(selfHide), act = (list.find((v) => !v.vetoed) || {}).version;
+    if (!list.length) return card('TA 眼中的自己', 'ai', empty(reason('ai', '「TA 眼中的自己」') || { t: '還沒有寫過', p: '大約每個月 TA 會自己寫一次「TA 眼中的自己」，寫好會放在這裡。' }));
+    const all = !!S.open.selfAll, show = all ? list : list.slice(0, 3);
+    let h = '<p class="lf-note">TA 自己寫的「我是什麼樣的人」，聊天時會照最新、你沒說不像的那一版。</p>';
+    h += show.map((v) => {
+      const parts = SELF_PARTS.filter((p) => String(v[p[0]] || '').trim());
+      const state = v.vetoed ? '<span class="lf-ver-st off">你說這不像 TA</span>' : v.version === act ? '<span class="lf-ver-st on">' + svg('check') + 'TA 現在用這一版</span>' : '';
+      const body = v.hidden ? tag('tpl') + '<p class="lf-muted">只留下固定句，這裡不顯示內容。</p>'
+        : parts.length ? '<dl class="lf-parts">' + parts.map((p) => '<div><dt>' + p[1] + '</dt><dd>' + esc(v[p[0]]) + '</dd></div>').join('') + '</dl>' : '<p class="lf-muted">這一版沒有內容。</p>';
+      const btn = v.vetoed ? (v.hidden ? '恢復使用' : '復原') : (v.hidden ? '不要用這一版' : '這不像 TA');
+      const hint = v.vetoed ? 'TA 不再用這一版；復原後會重新採用。' : '';
+      return '<article class="lf-ver' + (v.vetoed ? ' vetoed' : '') + '" data-ver="' + v.version + '"><header><b>第 ' + v.version + ' 版</b><time class="wk-num">' + esc(ymd(v.at)) + '</time>' + state + '</header>' + body +
+        '<div class="lf-ver-a"><button type="button" class="wk-btn-ghost lf-sm" data-a="veto" data-v="' + v.version + '" data-undo="' + (v.vetoed ? 1 : 0) + '">' + btn + '</button>' + (hint ? '<span>' + hint + '</span>' : '') + '</div></article>';
+    }).join('');
+    if (list.length > 3) h += '<button type="button" class="lf-link lf-more-t" data-a="self-all" aria-expanded="' + all + '">' + (all ? '只看最近三版' : '看更早的 ' + (list.length - 3) + ' 版') + '</button>';
+    return card('TA 眼中的自己', 'ai', h);
+  }
+  /* 興趣的變化：每個興趣一列小折線（同一條 0–100 的軸、同一個顏色，名字標在列首），下面可以展開看每週的數字 */
+  function histCard() {
+    const hist = ((S.d.growth && S.d.growth.interestHistory) || []).filter((x) => x && Array.isArray(x.interests)).sort((a, b) => a.at - b.at);
+    if (!hist.length) return card('興趣的變化', 'record', empty(reason('inner') || { t: '還沒有紀錄', p: '每滿 7 天記一次 TA 當時的興趣和熱度，最多留半年。第一筆記下來之後就會出現在這裡。' }));
+    const last = hist[hist.length - 1], names = last.interests.slice().sort((a, b) => b.value - a.value).slice(0, 5).map((x) => x.name);
+    const at = (s, n) => { const x = s.interests.find((i) => i.name === n); return x ? x : null; };
+    let h = '';
+    if (hist.length < 2) {
+      h += '<p class="lf-note">' + esc(ymd(last.at)) + '記下第一筆；滿兩筆之後，這裡會畫出每個興趣怎麼變。</p><ul class="lf-meters">' + last.interests.slice(0, 6).map(meter).join('') + '</ul>';
+      return card('興趣的變化', 'record', h);
+    }
+    const t0 = hist[0].at, t1 = last.at, span = Math.max(1, t1 - t0), Wd = 240, Ht = 36;
+    const X = (t) => 5 + (t - t0) / span * (Wd - 10), Y = (v) => Ht - 5 - Math.max(0, Math.min(100, v)) / 100 * (Ht - 10);
+    h += '<ul class="lf-spark">' + names.map((n) => {
+      let path = '', prev = false, end = null;
+      hist.forEach((s) => { const x = at(s, n); if (x) { path += (prev ? 'L' : 'M') + X(s.at).toFixed(1) + ' ' + Y(x.value).toFixed(1); prev = true; end = { s: s, x: x }; } else prev = false; });
+      const loved = !!(at(last, n) || {}).loved, lastV = at(last, n) ? Math.round(at(last, n).value) : null;
+      return '<li><span class="lf-sp-n">' + esc(n) + (loved ? svg('heart', 'lf-love') + '<span class="lf-vh">最愛</span>' : '') + '</span>' +
+        // 線用 preserveAspectRatio="none" 撐滿整欄（高度固定 36px，平板上不會被拉高）；線寬不跟著縮放，最後一點是 HTML 圓點（才不會被壓扁）
+        '<span class="lf-sp-w" role="img" aria-label="' + esc(n + '：' + hist.map((s) => { const x = at(s, n); return md(s.at) + (x ? ' ' + Math.round(x.value) : ' 沒有'); }).join('，')) + '">' +
+        '<svg class="lf-sp" viewBox="0 0 ' + Wd + ' ' + Ht + '" preserveAspectRatio="none" aria-hidden="true">' +
+        '<path class="base" vector-effect="non-scaling-stroke" d="M5 ' + (Ht - 5) + 'H' + (Wd - 5) + '"/>' + (path ? '<path class="ln" vector-effect="non-scaling-stroke" d="' + path + '"/>' : '') + '</svg>' +
+        (end ? '<i class="lf-sp-dot" style="left:' + (X(end.s.at) / Wd * 100).toFixed(2) + '%;top:' + (Y(end.x.value) / Ht * 100).toFixed(2) + '%" title="' + esc(n + ' ' + md(end.s.at) + '：' + Math.round(end.x.value)) + '"></i>' : '') + '</span>' +
+        '<b class="wk-num">' + (lastV == null ? '—' : lastV) + '</b></li>';
+    }).join('') + '</ul>';
+    h += '<p class="lf-foot">' + esc(ymd(t0)) + '到 ' + esc(ymd(t1)) + '，每週記一次，共 ' + hist.length + ' 次。線越高，那段時間 TA 越常想做這件事（熱度 0–100）。</p>';
+    h += '<details class="lf-tbl"><summary>看每週的數字</summary><div class="lf-tbl-w"><table><thead><tr><th scope="col">日期</th>' + names.map((n) => '<th scope="col">' + esc(n) + '</th>').join('') + '</tr></thead><tbody>' +
+      hist.slice().reverse().map((s) => '<tr><th scope="row">' + esc(md(s.at)) + '</th>' + names.map((n) => { const x = at(s, n); return '<td class="wk-num">' + (x ? Math.round(x.value) : '—') + '</td>'; }).join('') + '</tr>').join('') + '</tbody></table></div></details>';
+    return card('興趣的變化', 'record', h);
+  }
+  function msCard() {
+    const g = S.gfp;
+    if (!g || g.loading) return card('達成與放下的目標', 'record', '<div class="lf-wait" role="status"><i aria-hidden="true"></i><span>正在讀…</span></div>');
+    if (g.err) return card('達成與放下的目標', 'record', '<p class="lf-muted">讀不到：' + esc(g.err) + '</p><button type="button" class="lf-link" data-a="gfp-retry">再試一次</button>');
+    if (!g.items.length) return card('達成與放下的目標', 'record', empty(reason('inner') || { t: '還沒有', p: 'TA 完成一個目標、或是目標到期先放下時，會記在這裡。' }));
+    return card('達成與放下的目標', 'record', '<ul class="lf-ms">' + g.items.map((x) => {
+      const done = /^完成/.test(x.title || '');
+      return '<li class="' + (done ? 'done' : '') + '"><span class="lf-ms-ic" aria-hidden="true">' + svg(done ? 'check' : 'flag') + '</span><div><b>' + esc(x.title) + '</b>' + (x.detail ? '<span>' + esc(x.detail) + '</span>' : '') + '</div><time class="wk-num">' + esc(ymd(x.at)) + '</time></li>';
+    }).join('') + '</ul>');
+  }
+  async function loadGfp() {
+    const id = S.id, my = seq;
+    S.gfp = { loading: true, items: [] };
+    try {
+      const d = await api(lifeUrl(id, 'kinds=growth&limit=20'));
+      if (my !== seq || S.id !== id) return;
+      S.gfp = { loading: false, items: (d && d.experiences && d.experiences.items) || [] };
+    } catch (e) {
+      if (my !== seq || S.id !== id) return;
+      S.gfp = { loading: false, items: [], err: msg(e, '讀不到') };
+    }
+    if (S.tab === 'growth') renderPanel(true);
+  }
+  function growthHtml() {
+    if (!S.gfp) loadGfp();
+    return head('growth') + relCard() + selfCard() + histCard() + msCard();
+  }
+
+  /* ───────── iii. 經歷 ───────── */
+  function exItem(x) {
+    const k = kindOf(x.kind), src = srcOf(x.src);
+    return '<li class="lf-ex" data-kind="' + esc(x.kind) + '" data-id="' + esc(x.id) + '"><span class="lf-ex-ic" aria-hidden="true">' + svg(k[1]) + '</span><div class="lf-ex-b">' +
+      '<div class="lf-ex-t"><b>' + esc(x.title) + '</b><time class="wk-num" datetime="' + esc(iso(x.at)) + '">' + dt(x.at).getDate() + ' 日 ' + hm(x.at) + '</time></div>' +
+      (x.detail && !x.hidden ? '<p>' + esc(x.detail) + '</p>' : '') + '<span class="lf-ex-k">' + k[0] + '</span>' + (src !== 'record' ? tag(src) : '') + '</div></li>';
+  }
+  function exList() {
+    const items = S.ex.items;
+    if (!items.length) return S.ex.loading ? '' : '<p class="lf-muted lf-pad">這一類還沒有紀錄。</p>';
+    let h = '', cur = '';
+    items.forEach((x) => {
+      const m = monthOf(x.at);
+      if (m !== cur) { h += (cur ? '</ol></section>' : '') + '<section class="lf-mo"><h3 class="lf-mo-h">' + esc(m) + '</h3><ol class="lf-exs">'; cur = m; }
+      h += exItem(x);
+    });
+    return h + '</ol></section>';
+  }
+  function moreHtml() {
+    const ex = S.ex, total = S.ex.kind ? ((S.d.experiences.counts || {})[S.ex.kind] || 0) : S.d.experiences.total, n = ex.items.length;
+    let h = '<p class="lf-count wk-num">' + (n ? '已顯示 ' + n + '／' + total + ' 筆' : '') + '</p>';
+    if (ex.loading) h += '<div class="lf-wait" role="status"><i aria-hidden="true"></i><span>正在讀' + (n ? '更早的經歷' : '') + '…</span></div>';
+    else if (ex.err) h += '<p class="lf-muted">讀不到' + (n ? '更早的經歷' : '') + '：' + esc(ex.err) + '</p><button type="button" class="wk-btn-ghost lf-act" data-a="more">再試一次</button>';
+    else if (ex.next) h += '<button type="button" class="wk-btn-ghost lf-act" data-a="more">載入更早的經歷</button>';
+    else if (n) h += '<p class="lf-end">最早的一筆在 ' + esc(ymd(ex.items[n - 1].at)) + '。</p>';
+    return h;
+  }
+  function kindsBar() {
+    const c = S.d.experiences.counts || {}, ks = Object.keys(c).filter((k) => c[k] > 0).sort((a, b) => c[b] - c[a] || a.localeCompare(b));
+    if (ks.length < 2) return '';
+    const b = (k, label, ic, n) => '<button type="button" role="radio" aria-checked="' + (S.ex.kind === k) + '" data-a="kind" data-k="' + esc(k) + '">' + (ic ? svg(ic) : '') + '<span>' + esc(label) + '</span><em class="wk-num">' + n + '</em></button>';
+    return '<div class="lf-kinds wk-cap-soft" role="radiogroup" aria-label="只看某一種經歷" data-wk-capsule="lf-kind">' + b('', '全部', '', S.d.experiences.total) + ks.map((k) => b(k, kindOf(k)[0], kindOf(k)[1], c[k])).join('') + '</div>';
+  }
+  function expHtml() {
+    const total = S.d.experiences.total;
+    let h = head('exp', '<div class="lf-sh-src">' + tag('record') + '<span>AI 生成的那幾筆會另外標出來。</span></div>');
+    if (!total) return h + '<section class="lf-card">' + empty(reason('exp') || { t: '還沒有經歷', p: 'TA 做了什麼、你們一起做了什麼，都會照時間記在這裡。', a: A_CHAT }) + '</section>';
+    return h + kindsBar() + '<div class="lf-exlist" id="lf-exlist">' + exList() + '</div><div class="lf-more" id="lf-more">' + moreHtml() + '</div>';
+  }
+  function paintEx() {
+    const list = $('lf-exlist'), more = $('lf-more');
+    if (!list || !more || S.tab !== 'exp') return;
+    list.innerHTML = exList();
+    more.innerHTML = moreHtml();
+    watchMore();
+  }
+  async function loadMore() {
+    const ex = S.ex, id = S.id, my = seq;
+    if (!ex || ex.loading || (!ex.next && ex.items.length) || !valid()) return;
+    ex.loading = true; ex.err = '';
+    paintEx();
+    try {
+      const q = 'limit=' + PAGE + (ex.next ? '&before=' + enc(ex.next) : '') + (ex.kind ? '&kinds=' + enc(ex.kind) : '');
+      const d = await api(lifeUrl(id, q));
+      if (my !== seq || S.ex !== ex || S.id !== id) return;
+      const page = (d && d.experiences) || { items: [], next: null }, seen = new Set(ex.items.map((x) => x.id));
+      page.items.forEach((x) => { if (!seen.has(x.id)) ex.items.push(x); });
+      ex.next = page.next; ex.loading = false;
+    } catch (e) {
+      if (my !== seq || S.ex !== ex) return;
+      ex.loading = false; ex.err = msg(e, '讀不到');
+    }
+    paintEx();
+  }
+  function setKind(k) {
+    if (!S.d || S.ex.kind === k) return;
+    S.ex = { kind: k, items: [], next: null, loading: false, err: '' };
+    const bar = document.querySelector('.lf-kinds');
+    if (bar) bar.querySelectorAll('[data-a="kind"]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.k === k)));
+    loadMore();
+  }
+  function watchMore() {
+    if (!('IntersectionObserver' in window)) return;
+    if (!io) io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && S.tab === 'exp' && S.ex && S.ex.next && !S.ex.loading && !S.ex.err) loadMore(); }, { root: $('lf-scroll'), rootMargin: '0px 0px 480px 0px' });
+    io.disconnect();
+    const m = $('lf-more');
+    if (m && S.tab === 'exp') io.observe(m);
+  }
+
+  /* ───────── iv. 興趣與目標 ───────── */
+  function meter(x) {
+    const v = Math.max(0, Math.min(100, Math.round(+x.value || 0)));
+    return '<li><div class="lf-mt-h"><span>' + esc(x.name) + (x.loved ? svg('heart', 'lf-love') + '<span class="lf-love-t">最愛</span>' : '') + '</span><b class="wk-num">' + v + '</b></div>' +
+      '<span class="lf-bar" role="img" aria-label="' + esc(x.name + '的熱度 ' + v + '／100') + '"><i style="width:' + v + '%"></i></span></li>';
+  }
+  function aimsHtml() {
+    const d = S.d, ints = d.interests || [], goals = d.goals || [], arts = d.artifacts || [], now = d.now || Date.now();
+    let h = head('aims');
+    h += card('興趣', 'record', ints.length ? '<ul class="lf-meters">' + ints.slice(0, 12).map(meter).join('') + '</ul><p class="lf-foot">熱度是模擬 TA 的生活時算出來的（0–100），會跟著 TA 做的事慢慢變；最一開始的興趣來自作者寫的「喜歡」。</p>'
+      : empty(reason('inner') || { t: '還沒有興趣紀錄', p: 'TA 的興趣會從作者寫的「喜歡」開始，隨著 TA 自己的生活慢慢變。' }));
+    h += card('正在做的目標', 'record', goals.length ? '<ul class="lf-goals">' + goals.map((g) => {
+      const tot = Math.max(1, Math.round(+g.total || 1)), pr = Math.max(0, Math.min(tot, Math.round(+g.progress || 0))), late = g.deadline && g.deadline < now;
+      return '<li><div class="lf-goal-h"><b>' + esc(g.title) + '</b>' + (g.type ? '<span>' + esc(g.type) + '</span>' : '') + '</div>' +
+        '<span class="lf-bar" role="progressbar" aria-label="「' + esc(g.title) + '」的進度" aria-valuemin="0" aria-valuemax="' + tot + '" aria-valuenow="' + pr + '"><i style="width:' + Math.round(pr / tot * 100) + '%"></i></span>' +
+        '<div class="lf-goal-m"><span class="wk-num">做了 ' + pr + '／' + tot + ' 次</span>' + (g.deadline ? '<span>' + (late ? '期限過了（' + esc(ymd(g.deadline)) + '）' : '到 ' + esc(ymd(g.deadline))) + '</span>' : '') + '</div></li>';
+    }).join('') + '</ul>' : empty(reason('inner') || { t: '現在沒有在做的目標', p: 'TA 會從自己的興趣裡挑一件事慢慢練，挑好了會出現在這裡。' }));
+    h += card('作品', 'ai', arts.length ? arts.map((a) => '<article class="lf-art"><header><h4>' + esc(a.title) + '</h4><span>' + esc([a.form, ymd(a.at)].filter(Boolean).join('，')) + '</span></header>' +
+      (a.hidden ? tag('tpl') + '<p class="lf-muted">只留下標題和日期，這裡不顯示內容。</p>' : a.pending || !a.text ? '<p class="lf-muted">這一篇還沒寫好。</p>' : prose(a.text, 'art-' + a.id, 160)) + '</article>').join('')
+      : empty(reason('ai', '作品') || { t: '還沒有作品', p: '完成一個目標之後，TA 會寫一篇短文或筆記放在這裡。' }));
+    return h;
+  }
+
+  /* ───────── v. 夢 ───────── */
+  function dreamsHtml() {
+    const list = S.d.dreams || [];
+    let h = head('dreams') + '<div class="lf-dnote">' + svg('moon') + '<p>這只是夢，不是真的發生過的事。</p></div>';
+    if (!list.length) return h + card('夢境', 'ai', empty(reason('ai', '夢') || { t: '還沒有夢', p: 'TA 睡著的時候偶爾會做夢，做了會記在這裡。' }));
+    return h + list.map((x) => '<article class="lf-card lf-dream"><header class="lf-ch"><h3>' + esc(ymd(x.at)) + '夜裡</h3>' + tag(x.hidden ? 'tpl' : 'ai') + '</header>' +
+      '<p class="lf-dr-depth">' + (x.depth === 'light' ? '很淺、很碎的一個夢' : '睡得很沉時做的夢') + '</p>' +
+      (x.hidden ? '<p class="lf-muted">只留下日期，這裡不顯示內容。</p>'
+        : (x.image ? '<p class="lf-dr-img">「' + esc(x.image) + '」</p>' : '') + (x.text ? '<p class="lf-dr-text">' + esc(x.text) + '</p>' : '') + (x.residue ? '<p class="lf-dr-res"><span>醒來還留著</span>' + esc(x.residue) + '</p>' : '')) +
+      '<p class="lf-dr-said">' + (x.mentioned ? 'TA 跟你提過這個夢。' : 'TA 還沒跟你提起。') + '</p></article>').join('');
+  }
+
+  /* ───────── 畫面 ───────── */
+  const TAB_HTML = { story: storyHtml, growth: growthHtml, exp: expHtml, aims: aimsHtml, dreams: dreamsHtml };
+  function renderLoading() {
+    document.title = '生命檔案';
+    $('lf-cover').innerHTML = '<div class="lf-wait" role="status"><i aria-hidden="true"></i><span>正在翻開檔案…</span></div>';
+    $('lf-tabbar').hidden = true;
+    $('lf-panel').innerHTML = '';
+  }
+  function renderError(text) {
+    document.title = '生命檔案';
+    $('lf-cover').innerHTML = '<div class="lf-empty"><b>現在看不到生命檔案</b><p>' + esc(text) + '</p><div class="lf-acts"><button type="button" class="wk-btn-ghost lf-act" data-a="retry">重新讀取</button>' + (S.list && S.list.length > 1 ? '<button type="button" class="lf-link" data-a="who">換一位角色</button>' : '') + '</div></div>';
+    $('lf-tabbar').hidden = true;
+    $('lf-panel').innerHTML = '';
+  }
+  function render() {
+    if (!S.d) return;
+    document.title = nameOf() + ' 的生命檔案';
+    $('lf-cover').innerHTML = coverHtml();
+    paintAvatar();
+    $('lf-tabbar').hidden = false;
+    renderPanel();
+  }
+  function renderPanel(keepScroll) {
+    if (!S.d) return;
+    const sc = $('lf-scroll'), top = sc.scrollTop;
+    document.querySelectorAll('#lf-tabs [data-tab]').forEach((b) => {
+      const on = b.dataset.tab === S.tab;
+      b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on);
+    });
+    const panel = $('lf-panel');
+    panel.setAttribute('aria-labelledby', 'lf-t-' + S.tab);
+    panel.dataset.tab = S.tab;
+    panel.innerHTML = TAB_HTML[S.tab]();
+    if (keepScroll) sc.scrollTop = top;
+    watchMore();
+  }
+  function setTab(t, focus) {
+    if (!TAB_HTML[t] || !S.d) return;
+    const sc = $('lf-scroll'), pin = $('lf-pin');
+    if (S.tab === t) return;
+    S.tab = t;
+    renderPanel();
+    // 換分頁：已經捲過封面（分頁列停在頂端）就捲回分頁列原本的位置，新分頁從標題開始看；還沒捲過封面就不動
+    // （分頁列是 sticky，停住時 offsetTop 會跟著變，所以用它前面那個不佔高度的 #lf-pin 量原本的位置）
+    const stick = pin ? pin.offsetTop : 0;
+    if (sc.scrollTop > stick) sc.scrollTop = stick;
+    if (focus) { const b = $('lf-t-' + t); if (b) b.focus({ preventScroll: true }); }
+  }
+
+  /* ───────── 動作 ───────── */
+  async function veto(b) {
+    const v = +b.dataset.v, undo = b.dataset.undo === '1', id = S.id;
+    if (!Number.isFinite(v)) return;
+    b.disabled = true;
+    try {
+      const list = await api('/api/characters/' + enc(id) + '/self/' + v + '/veto', { body: undo ? { undo: true } : {} });
+      if (S.id !== id || !S.d) return;
+      if (Array.isArray(list)) S.d.growth.self = list.map((x) => selfHide(Object.assign({ src: 'unknown' }, x)));
+      toast(undo ? '恢復了，TA 會重新採用這一版' : '記下了，TA 不會再用這一版');
+      if (S.tab === 'growth') renderPanel(true);
+    } catch (e) {
+      toast(msg(e, undo ? '沒有恢復' : '沒有記下來'));
+      b.disabled = false;
+    }
+  }
+  async function emotionOn(b) {
+    const id = S.id;
+    b.disabled = true;
+    try {
+      const ch = await api('/api/characters/' + enc(id));
+      const emo = Object.assign({}, (ch && ch.data && ch.data.emotion) || {}, { off: false });
+      await api('/api/characters/' + enc(id), { method: 'PUT', body: { data: { emotion: emo } } });
+      toast('情緒引擎打開了');
+      if (S.id === id) load(id, true);
+    } catch (e) { toast(msg(e, '沒有打開')); b.disabled = false; }
+  }
+  async function goChat(b) {
+    const id = S.id;
+    if (b) b.disabled = true;
+    try {
+      const x = await api('/api/characters/' + enc(id) + '/home?view=conversation');
+      if (x && x.conversationId && W && W.conversationIntent && W.conversationIntent.send(x.conversationId)) { S.stale = true; W.go('Main.dc.html'); }
+      else toast('找不到和 TA 的聊天室');
+    } catch (e) { toast(msg(e, '找不到和 TA 的聊天室')); }
+    if (b) b.disabled = false;
+  }
+  function openSet() {
+    try { sessionStorage.setItem('warmth.charset.open', JSON.stringify({ id: S.id, t: Date.now() })); } catch (e) { /* 略過 */ }
+    S.stale = true; W.go('Create.html');
+  }
+
+  /* AI 依背景整理時間軸（決定 9）：只在按了之後呼叫；只能重新排背景故事裡已經寫的事 */
+  const DRAFT_SYS = '你是整理角色資料的助手。使用者會給你一段角色的背景故事。請只用背景故事裡已經寫到的事，照時間先後整理成人生時間軸。\n' +
+    '規則：\n1. 不可以新增背景故事裡沒有的事件、人名、地點、年份或細節，不可以猜，也不可以補寫。\n2. 可以把原文縮短成簡短的句子，但意思不能變。\n' +
+    '3. 每一行一個時期，格式是「時期：內容」，例如「童年：在漁港長大」。時期用原文的說法（例如童年、高中、大學、現在）；原文沒說的話，用「早年」「後來」「現在」這類說法。\n' +
+    '4. 最多 10 行。只輸出這幾行，不要標題、不要編號、不要其他說明。\n5. 背景故事裡沒有可以照時間排的內容時，只輸出「沒有可以整理的內容」。';
+  const strip = (s) => chars(s).filter((c) => /[0-9A-Za-z\u3400-\u9fff]/.test(c));
+  function parseDraft(text, bg) {
+    const have = new Set(strip(bg)), out = [];
+    String(text || '').replace(/\r/g, '').split('\n').forEach((ln) => {
+      if (out.length >= 10) return;
+      const s = ln.replace(/^[\s\-*•・·>#]+/, '').replace(/^\d{1,2}[.、)）]\s*/, '').trim(), i = s.search(/[：:]/);
+      if (i < 1) return;
+      const p = s.slice(0, i).trim(), t = s.slice(i + 1).trim();
+      if (!t || chars(p).length > 40) return;
+      const cs = strip(t), hit = cs.filter((c) => have.has(c)).length;
+      out.push({ p: p, t: chars(t).slice(0, 1000).join(''), warn: cs.length > 3 && hit / cs.length < 0.6 });
+    });
+    return out;
+  }
+  let draftJob = null;
+  async function draft() {
+    if (!S.d || !ed()) return;
+    const id = S.id, bg = String(S.d.story.background || '').trim();
+    if (!bg || (S.d.story.timeline || []).length) return;
+    if (draftJob || (S.draft && S.draft.id === id && /^(run|saving|confirm)$/.test(S.draft.st))) return;   // 連按兩下只叫一次模型
+    const ctrl = draftJob = new AbortController();
+    S.draft = { id: id, st: 'run', nodes: [], err: '', bg: bg };
+    renderPanel(true);
+    try {
+      const long = chars(bg).length > 3500;
+      const r = await api('/api/ai/design', { signal: ctrl.signal, body: { system: DRAFT_SYS, prompt: '角色：' + nameOf() + '\n背景故事：\n' + bg, maxTokens: long ? 2400 : 1200, long: long, timeoutMs: 120000 } });
+      if (draftJob !== ctrl || S.id !== id || !S.draft) return;
+      const nodes = parseDraft(r && r.text, bg);
+      S.draft = nodes.length ? { id: id, st: 'ok', nodes: nodes, bg: bg } : { id: id, st: 'err', nodes: [], bg: bg, err: 'AI 這次沒有排出時間軸（可能背景故事裡沒有可以照時間排的事）。可以再試一次，或到角色設定自己寫。' };
+    } catch (e) {
+      if (draftJob !== ctrl || S.id !== id) return;
+      if (e && e.name === 'AbortError') { S.draft = null; renderPanel(true); return; }
+      S.draft = { id: id, st: 'err', nodes: [], bg: bg, err: msg(e, '整理失敗') };
+    } finally { if (draftJob === ctrl) draftJob = null; }
+    if (S.tab === 'story') renderPanel(true);
+  }
+  /* 讀背景故事最後那段「人生時間軸：」：跟 os/create.js 的 tlSplit 一樣（後端 ywTLSplit 也是同一種讀法）；存草稿前用來確認角色設定裡還沒有時間軸 */
+  function tlSplit(text) {
+    const s = String(text == null ? '' : text), h = TL_HEAD + '\n';
+    let at = s.lastIndexOf(h);
+    while (at > 0 && s.charAt(at - 1) !== '\n') at = s.lastIndexOf(h, at - 1);
+    if (at < 0) return { at: -1, body: s, nodes: [], clean: false };
+    const nodes = []; let ok = true;
+    s.slice(at + h.length).split('\n').forEach((ln) => {
+      const i = ln.indexOf('：');
+      if (i >= 0 && chars(ln.slice(0, i)).length <= 40) nodes.push({ p: ln.slice(0, i), t: ln.slice(i + 1) });
+      else if (nodes.length) nodes[nodes.length - 1].t += '\n' + ln;
+      else ok = false;
+    });
+    const clean = ok && nodes.length > 0 && nodes.length <= 10 && nodes.every((x) => x.t.trim() && chars(x.t.trim()).length <= 1000);
+    return { at: at, body: s.slice(0, at).replace(/\n$/, ''), nodes: clean ? nodes.map((x) => ({ p: x.p.trim(), t: x.t.trim() })) : [], clean: clean };
+  }
+  // 「存成我的版本」先問一次（決定 9：使用者確定了才寫）；「確定存」才真的存
+  function draftAsk(on) {
+    const dr = S.draft;
+    if (!dr || dr.id !== S.id || (on ? dr.st !== 'ok' : dr.st !== 'confirm')) return;
+    dr.st = on ? 'confirm' : 'ok';
+    renderPanel(true);
+    const f = document.querySelector(on ? '[data-a="draft-yes"]' : '[data-a="draft-save"]');
+    if (f) f.focus({ preventScroll: true });
+  }
+  async function draftSave() {
+    const dr = S.draft, id = S.id;
+    if (!dr || dr.st !== 'confirm' || dr.id !== id) return;   // 同步改成 saving：連按兩下只會存一次
+    dr.st = 'saving'; renderPanel(true);
+    try {
+      // 存之前再讀一次角色：這段時間背景故事被改過、或已經有時間軸，就不蓋過去
+      const ch = await api('/api/characters/' + enc(id)), d = (ch && ch.data) || {};
+      const has = (Array.isArray(d.timeline) && d.timeline.some((x) => x && String(x.t || '').trim())) || tlSplit(d.background).clean;
+      if (has) throw new Error('這段時間角色設定裡已經有人生時間軸了，草稿沒有存。重新讀取看看最新的內容。');
+      if (String(d.background || '').trim() !== dr.bg) throw new Error('背景故事在整理之後被改過了，草稿沒有存。請重新整理一次。');
+      // 只存 data.timeline，背景故事不動（生命檔案和角色設定都先讀 data.timeline）
+      const nodes = dr.nodes.map((x) => ({ p: chars(x.p).slice(0, 40).join(''), t: chars(x.t.replace(/\n+/g, ' ')).slice(0, 1000).join('') }));
+      await api('/api/characters/' + enc(id), { method: 'PUT', body: { data: { timeline: nodes } } });
+      if (S.id !== id) return;
+      S.draft = null;
+      toast('存好了：這是你的版本，之後可以在角色設定改');
+      load(id, true);
+    } catch (e) {
+      if (S.draft !== dr) return;
+      dr.st = 'confirm';
+      renderPanel(true);
+      toast(msg(e, '沒有存成功'));
+    }
+  }
+
+  /* ───────── 換角色（抽屜） ───────── */
+  function sheetList() {
+    const q = ($('lf-find').value || '').trim().toLowerCase(), list = (S.list || []).filter((c) => !q || String(c.name || '').toLowerCase().indexOf(q) >= 0);
+    $('lf-sheet-b').innerHTML = list.length ? '<ul class="lf-picks" role="listbox" aria-label="角色">' + list.map((c) => {
+      const on = c.id === S.id, u = safeImg(c.avatar);
+      return '<li><button type="button" role="option" aria-selected="' + on + '" data-a="pick" data-id="' + esc(c.id) + '"><span class="lf-pav">' + esc(initial(c.name)) + (u ? '<img alt="" loading="lazy" src="' + esc(u) + '" onerror="this.remove()">' : '') + '</span><b>' + esc(c.name) + '</b>' + (on ? svg('check') : '') + '</button></li>';
+    }).join('') + '</ul>' : '<p class="lf-muted lf-pad">找不到符合的角色。</p>';
+  }
+  async function openSheet() {
+    if (sheetOn) return;
+    await loadList();
+    if (!S.list || !S.list.length) { toast('還沒有其他角色'); return; }
+    sheetOn = true; sheetFocus = document.activeElement;
+    clearTimeout(sheetTimer);
+    $('lf-find-box').hidden = S.list.length < 12; $('lf-find').value = '';
+    sheetList();
+    $('lf-sheet').hidden = $('lf-scrim').hidden = false;
+    $('lf-scroll').inert = true; document.querySelector('.lf-top').inert = true;
+    requestAnimationFrame(() => { $('lf-sheet').classList.add('on'); $('lf-scrim').classList.add('on'); const f = $('lf-sheet').querySelector('[aria-selected="true"]') || $('lf-sheet-x'); f.focus({ preventScroll: true }); if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest' }); });
+  }
+  function closeSheet() {
+    if (!sheetOn) return false;
+    sheetOn = false;
+    $('lf-sheet').classList.remove('on'); $('lf-scrim').classList.remove('on');
+    $('lf-scroll').inert = false; document.querySelector('.lf-top').inert = false;
+    if (sheetFocus && sheetFocus.isConnected) sheetFocus.focus({ preventScroll: true });
+    sheetTimer = setTimeout(() => { $('lf-sheet').hidden = $('lf-scrim').hidden = true; }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380);
+    return true;
+  }
+  function pick(id) {
+    closeSheet();
+    if (!id || id === S.id) return;
+    if (draftJob) { draftJob.abort(); draftJob = null; }
+    S.draft = null;
+    load(id, false, S.tab);   // 從抽屜換角色：留在原本那一頁，方便對照
+  }
+
+  /* ───────── 事件 ───────── */
+  $('lf-back').addEventListener('click', () => { if (closeSheet()) return; if (W && W.back) W.back(); else history.back(); });
+  $('lf-who').addEventListener('click', openSheet);
+  $('lf-scrim').addEventListener('click', closeSheet);
+  $('lf-sheet-x').addEventListener('click', closeSheet);
+  $('lf-retry').addEventListener('click', () => { if (S.id) load(S.id, !!S.d); else start(); });
+  $('lf-find').addEventListener('input', (e) => { if (!e.isComposing) sheetList(); });
+  $('lf-find').addEventListener('compositionend', sheetList);
+  $('lf-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+  $('lf-tabs').addEventListener('keydown', (e) => {
+    const order = ['story', 'growth', 'exp', 'aims', 'dreams'], i = order.indexOf(S.tab);
+    const n = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: order.length - 1 }[e.key];
+    if (n === undefined) return;
+    e.preventDefault();
+    setTab(order[(n + order.length) % order.length], true);
+  });
+  document.getElementById('lf').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]');
+    if (!b || b.disabled || !valid()) return;
+    const a = b.dataset.a;
+    if (a === 'expand') { S.open[b.dataset.k] = !S.open[b.dataset.k]; const p = $('lf-p-' + b.dataset.k); if (p) p.classList.toggle('clamp', !S.open[b.dataset.k]); b.setAttribute('aria-expanded', String(!!S.open[b.dataset.k])); b.textContent = S.open[b.dataset.k] ? '收起' : '展開全文'; }
+    else if (a === 'self-all') { S.open.selfAll = !S.open.selfAll; renderPanel(true); }
+    else if (a === 'veto') veto(b);
+    else if (a === 'kind') setKind(b.dataset.k || '');
+    else if (a === 'more') { if (S.ex) { S.ex.err = ''; loadMore(); } }
+    else if (a === 'gfp-retry') { S.gfp = null; renderPanel(true); }
+    else if (a === 'chat') goChat(b);
+    else if (a === 'proactive') { S.stale = true; W.go('Proactive.html#c=' + enc(S.id)); }
+    else if (a === 'ai') { S.stale = true; W.go('AI.html'); }
+    else if (a === 'set') openSet();
+    else if (a === 'emotion-on') emotionOn(b);
+    else if (a === 'draft') draft();
+    else if (a === 'draft-stop') { if (draftJob) draftJob.abort(); }
+    else if (a === 'draft-drop') { if (draftJob) { draftJob.abort(); draftJob = null; } S.draft = null; renderPanel(true); }
+    else if (a === 'draft-save') draftAsk(true);
+    else if (a === 'draft-no') draftAsk(false);
+    else if (a === 'draft-yes') draftSave();
+    else if (a === 'retry') { if (S.id) load(S.id, false, S.tab); else start(); }
+    else if (a === 'who') openSheet();
+    else if (a === 'pick') pick(b.dataset.id);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && closeSheet()) e.preventDefault(); });
+  if (W) { const prev = W.handleBack; W.handleBack = () => closeSheet() || (prev ? prev.call(W) : false); }
+
+  /* ───────── 進來、回來 ───────── */
+  // 要看哪一位：別的頁面放在 sessionStorage 的（用過就拿掉；「warmth.life.tab」是要先打開的那一頁）→ 網址 ?c=角色編號（&tab=）→ 上次看的那位
+  function takeTarget() {
+    try {
+      const v = sessionStorage.getItem(KEY) || '', t = sessionStorage.getItem(TAB_KEY) || '';
+      sessionStorage.removeItem(KEY); sessionStorage.removeItem(TAB_KEY);
+      return v ? { id: v, tab: t } : null;
+    } catch (e) { return null; }
+  }
+  function target() {
+    let q = null;
+    try { const u = new URLSearchParams(location.search), c = u.get('c'); if (c) q = { id: c, tab: u.get('tab') || '' }; } catch (e) { q = null; }
+    const last = lsGet(LAST);
+    return takeTarget() || q || (last ? { id: last, tab: '', last: true } : null);
+  }
+  async function start() {
+    if (!valid()) return;
+    renderLoading();
+    let t = target();
+    if (!t || t.last) {
+      const list = await loadList();
+      if (!valid()) return;
+      // 上次看的那位已經不在角色清單裡（刪掉了）：不顯示「找不到」，改看清單上的第一位
+      if (t && list && !list.some((c) => c.id === t.id)) t = null;
+      if (!t) {
+        if (!list || !list.length) { renderError(list ? '還沒有角色。先到「聊天」認識一位角色吧。' : '讀不到角色清單。'); return; }
+        t = { id: list[0].id, tab: '' };
+      }
+    } else loadList();
+    load(t.id, false, t.tab);
+  }
+  function resume() {
+    if (retired || parked || covered || document.hidden) return;
+    const t = takeTarget();
+    if (t && t.id !== S.id) { closeSheet(); if (draftJob) { draftJob.abort(); draftJob = null; } S.draft = null; load(t.id, false, t.tab); return; }
+    if (t && TAB_HTML[t.tab] && S.d) { closeSheet(); setTab(t.tab); }
+    if (S.stale && S.id) { S.stale = false; load(S.id, true); }
+  }
+  document.addEventListener('wos:hidden', () => { parked = true; });
+  document.addEventListener('wos:covered', () => { covered = true; });
+  document.addEventListener('wos:shown', () => { parked = false; resume(); });
+  document.addEventListener('wos:uncovered', () => { covered = false; resume(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
+  window.addEventListener('wos:discard', () => { retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); if (io) io.disconnect(); });
+  window.addEventListener('pagehide', (e) => { if (!e.persisted) { retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); } });
+  if (W && W.on) W.on((ev) => {
+    if (!ev || !S.id) return;
+    if ((ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'characters' || ev.scope === 'relationship:' + S.id))) S.stale = true;
+  });
+  if (W && W.onOwnerChange) W.onOwnerChange(() => {
+    retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); closeSheet();
+    S.d = null; S.list = null; S.id = '';
+    renderError('帳號已切換，請重新開啟。');
+  });
+  start();
+})();

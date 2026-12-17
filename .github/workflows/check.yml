@@ -53,6 +53,8 @@ jobs:
           node-version: 22
       - name: 角色戀愛路線不設年齡限制（防止改回）
         run: node tools/char-test/romance-age.test.mjs
+      - name: 角色生命檔案：人生時間軸來回不重複、只讀的生命檔案、誰寫的標記、成長紀錄、重置關係
+        run: node tools/lifefile-test/life-api.test.mjs
       - name: 感知（她的生活有動靜才叫醒 TA）：判斷層與叫醒工作
         run: |
           node tools/percept-test/percept.test.mjs
@@ -183,6 +185,10 @@ jobs:
           node tools/chat-time-test/time.e2e.mjs
       - name: 朋友圈可見性與發布草稿
         run: node tools/moments-test/moments.e2e.mjs
+      - name: 角色生命檔案：建立與設定的人生時間軸、只讀的生命檔案、重置關係（手機與 iPad）
+        run: node tools/lifefile-test/life.e2e.mjs
+      - name: 角色生命檔案頁：五個分頁、出處標記、經歷往下載入、這不像 TA、沒聊過的空狀態、AI 整理時間軸草稿、三個入口（手機與 iPad）
+        run: node tools/lifefile-test/lifefile.e2e.mjs
       - name: 角色庫全名、別名、作品與手機搜尋
         run: |
           node tools/hub-test/engine.test.mjs

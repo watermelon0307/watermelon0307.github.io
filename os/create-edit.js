@@ -159,6 +159,11 @@
     try { x = C.fromGen({ name: ch.name, data: dt }); } finally { S.d = null; }
     Object.keys(x).forEach(function (k) { d[k] = x[k]; });
     d = C.normalize(d);
+    // 人生時間軸（2026-12-17）：有存 data.timeline 就用它（背景故事最後那段剛好是同一份才拿掉，不然照原文留著）；
+    // 沒有的話，背景故事最後那段「人生時間軸：」整段讀得懂才拆回節點，讀不懂就整段留在背景故事裡、一個字都不動
+    var tlOwn = C.tlNodes(dt.timeline), tlCut;
+    if (tlOwn.length) { d.timeline = tlOwn; var tlBody = C.tlStrip(d.background, tlOwn); if (tlBody != null) d.background = tlBody; }
+    else if ((tlCut = C.tlSplit(d.background)).clean) { d.timeline = tlCut.nodes; d.background = tlCut.body; }
     d.mode = 'adv'; d.sec = 'basic';
     d.name = ch.name || ''; d.avatar = ch.avatar || '';
     d.gender = C.GENDERS.indexOf(dt.gender) > 0 ? dt.gender : /女/.test(dt.gender || '') ? '女' : /男/.test(dt.gender || '') ? '男' : dt.gender ? '其他' : '未設定';

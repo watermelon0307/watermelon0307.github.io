@@ -356,9 +356,11 @@
     h += '<section class="mm-paper"><div class="k">為什麼記得</div><h3>那些我特別留下來的</h3>' + (whys.length ? '<ul>' + whys.map(function (m) { return '<li><span class="hand" style="font-size:14px;line-height:1.9">「' + esc(m.why) + '」</span><button class="x" data-m="mem" data-id="' + esc(m.id) + '">原文 ›</button></li>'; }).join('') + '</ul>' : '<p class="mm-note" style="margin:0">重要的事（重要程度 4 以上）TA 會寫下為什麼記得，目前還沒有。</p>') + '</section>';
     h += '<section class="mm-paper"><div class="k">還沒結束的事</div><h3>還掛在心上</h3><ul>' + (S.unresolved.map(function (u) { return '<li><span>' + esc(u.content) + (u.when ? '<small class="mm-when">' + esc(u.when) + '</small>' : '') + '</span><button class="x" data-m="un-close" data-id="' + esc(u.id) + '" aria-label="這件事結束了">結束了 ✓</button></li>'; }).join('') || '<li style="color:var(--dim)">目前沒有。</li>') + '</ul><div class="add"><input id="un-new" maxlength="120" placeholder="例如：等面試結果、下週要一起看電影"><button class="mm-btn sm" data-m="un-add">記下</button></div></section>';
     var selfs = innerSelf?.cid===S.cid ? innerSelf.slice(0,3) : [];
+    // 固定句（src: template，模型沒寫成時留下的）不當成 TA 的話顯示；「看完整成長」到生命檔案（os/LifeFile.html）的「成長」
     if (selfs.length) h += '<section class="mm-paper"><div class="k">TA 眼中的自己</div><h3>' + esc(S.ch.name) + ' 怎麼看自己</h3><ul>' + selfs.map(function (s) {
-      var t = [s.base, s.current].filter(Boolean).join(' '); return '<li><span' + (s.vetoed ? ' style="text-decoration:line-through;color:var(--dim)"' : '') + '>' + esc(t || s.unsure || '') + (s.unsure && t ? '<br><small style="color:var(--dim)">還不確定：' + esc(s.unsure) + '</small>' : '') + '</span><button class="x" data-m="self-veto" data-v="' + s.version + '" data-undo="' + (s.vetoed ? 1 : 0) + '">' + (s.vetoed ? '恢復' : '不像 TA') + '</button></li>';
-    }).join('') + '</ul></section>';
+      var tpl = s.src === 'template', t = tpl ? '' : [s.base, s.current].filter(Boolean).join(' ');
+      return '<li><span' + (s.vetoed ? ' style="text-decoration:line-through;color:var(--dim)"' : '') + '>' + (tpl ? '<span style="color:var(--dim)">這一版 AI 沒有寫成，只有固定句，這裡不顯示。</span>' : esc(t || s.unsure || '') + (s.unsure && t ? '<br><small style="color:var(--dim)">還不確定：' + esc(s.unsure) + '</small>' : '')) + '</span><button class="x" data-m="self-veto" data-v="' + s.version + '" data-undo="' + (s.vetoed ? 1 : 0) + '">' + (s.vetoed ? '恢復' : '不像 TA') + '</button></li>';
+    }).join('') + '</ul><div style="margin-top:12px"><button class="mm-btn" data-m="life" style="height:44px">看完整成長 ›</button></div></section>';
     h += '<section class="mm-paper"><div class="k">你給 TA 的提醒</div><h3>TA 會一直記得遵守</h3><ul>' + (S.rules.map(function (r) { return '<li><span>' + esc(r.content) + (r.global ? '<small style="color:var(--dim)">（所有角色）</small>' : '') + (r.source === 'ooc' ? '<small style="color:var(--dim)">（你糾正過的語氣）</small>' : '') + '</span><button class="x" data-m="rule-del" data-id="' + esc(r.id) + '" aria-label="刪除這條提醒">刪除</button></li>'; }).join('') || '<li style="color:var(--dim)">還沒有。</li>') + '</ul><div class="add"><input id="rule-new" maxlength="200" placeholder="例如：叫我小名「阿遠」、不要催我睡覺"><button class="mm-btn sm" data-m="rule-add">加上</button></div></section>';
     return h;
   };
@@ -374,6 +376,7 @@
       var v = b.getAttribute('data-v'), id = b.getAttribute('data-id'), c;
       switch (a) {
         case 'gallery': try { sessionStorage.setItem('warmth.gallery.char', S.cid); } catch (e) { /* 略過 */ } window.WOS.go('Gallery.html'); return true;
+        case 'life': try { sessionStorage.setItem('warmth.life.char', S.cid); sessionStorage.setItem('warmth.life.tab', 'growth'); } catch (e) { /* 略過 */ } window.WOS.go('LifeFile.html'); return true;   // 直接打開「成長」那一頁
         case 'eyes-stop': MM.cancelObservations(); MM.render(); return true;
         case 'eyes-gen': generate(true); return true;
         case 'eyes-ver': c = cache(); c.sel = +v; saveCache(c); MM.render(); return true;

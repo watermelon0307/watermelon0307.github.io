@@ -415,9 +415,47 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - 社團群聊照舊用 `purpose: "task"`（mock kind `group`），另加 `tag: "angel"`：用量紀錄記成 `angel`（跟 `yw-angel.js` 一樣），不再混進群聊。N1 的 `'angel'` 計費常數合併後，換成那個常數。
   - 舊版社團搬進新版是 K4b。
 
+## 7p. 角色生命檔案：後端、資料與頁面（2026-12-17）
+
+分兩部分做完：第一部分是後端與資料（規格第 1–6 點，下面前八項），第二部分是頁面與入口（第 7–9 點，最後的「生命檔案頁面」）。
+
+- **只讀的 `GET /api/characters/:id/life`**（`index.app.js` 的 `ywLifeView`、`ywLifeRel`）：不叫模型、不跑每天的生活循環（不走 `LY()`／`jn()`）、不寫資料庫，連關係那一列都不補建（`GZ()` 會補建，這裡不用它）。找不到角色回 404。
+  - 參數：`before`（上一頁回來的 `next`，格式「時間:編號」）、`kinds`（逗號分隔的足跡種類，例如 `life,artifact,growth,outing`）、`limit`（預設 60、最多 100）。照時間新到舊，同一毫秒照編號排，翻頁不漏不重複。
+  - 回傳：`story`（背景故事本文、`timeline` 節點、`timelineFrom`＝data／background／null、生日、年齡、職業、地區、身邊的人、喜好、已揭曉的秘密＋還沒揭曉的數量）、`growth`（`self`＝TA 眼中的自己各版本、`relationship`＝關係進度、`interestHistory`＝每週興趣快照）、`experiences`（`items`／`next`／`counts`／`total`）、`interests`、`goals`、`artifacts`、`dreams`（最多 14 個）、`engine`。
+  - `engine.why` 是資料可能是空的原因，頁面要照實說：`npc`、`emotionOff`（情緒引擎關著）、`unchatted`（你還沒在私聊說過話）、`noModel`（沒接上真的模型）、`lifeOff`（「主動找你」擋下了，`lifeWhy` 是原因）、`notStarted`（內心生活還沒開始）。
+- **誰寫的（`src`）**：作品、TA 眼中的自己、夢、生活足跡都記來源。`ai`＝模型寫的（只有接上真的模型、真的寫出字才算）；`template`＝模型沒寫成、只有固定句；`record`＝照資料整理的紀錄（例如成長足跡）；改版前的舊資料是 `unknown`（`vS()` 整理時補上；足跡看編號，`fp_life_`／`fp_art_` 開頭的舊列是 `unknown`）。
+  - **固定句不能當成 TA 說的話**：`/life` 對 `template` 的項目把內文拿掉、加 `hidden: true`，只留標題、日期、種類；頁面要寫「AI 沒有寫成，只有紀錄」。`unknown` 頁面標「AI 生成（模擬）」（舊資料大多是模型寫的，但分不出來：**已知限制**，改版前模型沒寫成的固定句也會被標成 AI 生成、照樣顯示內文）。
+  - `/inner`（內心生活）只多帶了 `src` 欄位；記憶館的「TA 眼中的自己」（`os/memory-eyes.js`）第二部分改成：`template` 那一版不顯示固定句，只寫「這一版 AI 沒有寫成，只有固定句，這裡不顯示。」（「不像 TA」按鈕照舊）。
+- **人生時間軸存成結構**：角色資料 `data.timeline = [{ p, t }]`（`BS()` 白名單；最多 10 個節點，`p` 最多 40 字、`t` 最多 1000 字）。
+  - 建立角色（`os/create.js` 的「人生時間軸」那段：`tlNodes`／`tlSplit`／`tlStrip`／`tlBackground`）：寫 `data.timeline`，背景故事後面照舊附「人生時間軸：」那段文字（給還在讀背景故事的地方），**附之前先把背景故事裡已經有的那段拿掉**，再怎麼存都只有一段。
+  - 角色設定（`os/create-edit.js` 的 `rebuild()`）：先讀 `data.timeline`；舊角色沒有就把背景故事最後那段拆回節點，**只有讀得懂（每行都是「階段：內容」）才拆**，讀不懂的背景故事一個字都不動。後端的 `ywTLSplit`／`ywTLStrip`／`ywTLView` 是同一套規則。
+  - 年齡、戀愛那些程式（`relWarn`、`RT.blockReason`）沒有動。
+- **成長紀錄**：目標完成或到期會寫一筆 `growth` 足跡（編號 `fp_goal_<角色>_<目標>`，`INSERT OR IGNORE`，不會重複，不算進每天 5 筆的上限）；興趣每 7 天在內心生活文件裡存一份快照（`interestHistory`，最多 26 份）。都不多叫模型。
+- **重置關係**（`os/chat-menu.js` 的 `resetSheet`，後端 `ywRelReset`／`ywRelStripInner`）：
+  - 預設**保留 TA 自己的生活**（興趣、目標、作品、TA 眼中的自己、夢、生活足跡）；只清內心生活裡和你有關的：心事、想追問你的念頭、察覺、想分享的、情緒偏移。
+  - 新開關「TA 自己的生活紀錄（興趣、作品、TA 眼中的自己、夢）也一起清掉」預設關；打開才把整份內心生活清掉，加上引擎寫的生活／作品／成長足跡（`fp_life_`／`fp_art_`／`fp_goal_` 開頭），其他足跡（一起出門、通話…）留著。確認畫面逐項列出「會清掉」「會留著」，跟著開關變。
+  - 好感、約定、情緒、聊天紀錄、記憶（看「保留 TA 記得的事」）照舊。API：`POST /api/characters/:id/reset` 多收 `clearLife: true`，回 `{ ok, life: "kept" | "cleared" }`。
+  - 關係管理的開關列（`.xm-tg`）以前被 `.xm-sheet button { padding: 0 }` 蓋掉，只有 36px 高：補了 `min-height: 44px`（所有關係管理的開關都變高一點）；淺色主題裡關著的開關底色看得見了（`os/chat-styles.css`）。
+- **匯出**：`/api/export` 多帶 `footprints`（含 `src`）。App 裡沒有讀這份 JSON 的匯入；整份資料庫還原本來就含足跡表，舊備份還原後 `migrate()` 會補 `src` 欄（舊列是空的，讀的時候當 `unknown`／`record`）。
+- **資料庫遷移**：`QCA.push(["footprints", "src", "TEXT"])`（可以是空的）。
+  - 回滾：舊程式不讀這一欄，直接退版就好；要拿掉欄位就 `ALTER TABLE footprints DROP COLUMN src`。
+  - 內心生活文件（JSON）多了各項的 `src` 和 `interestHistory`，舊程式整理時會丟掉（變回沒有來源、沒有快照，不影響其他資料）；角色資料的 `data.timeline` 舊的 `BS()` 下次存檔會丟掉，背景故事裡那段文字還在。
+- **測試**（CI 都會跑）：
+  - `node tools/lifefile-test/life-api.test.mjs`：127 項，不用瀏覽器（`node:sqlite`＋從 `index.app.js`／`os/create.js` 取出真的函式）：時間軸前後端同一套規則、來回存很多次都只有一段、讀不懂的不動；`/life` 只讀、翻頁、篩選、固定句不給內文、空的原因；來源標記；成長足跡；興趣快照；重置的兩種範圍；遷移。
+  - `node tools/lifefile-test/life.e2e.mjs`：64 項，真的瀏覽器（手機 390×844、iPad 820×1180）：建立→角色設定讀回時間軸；`/life` 不寫資料庫、不叫模型（攔 `db.run`／`exec` 和 `llm.get`，並用會寫入的路由對照）；匯出；重置畫面的文字、版面、按鈕大小，兩種重置的結果。`LIFE_SHOTS=資料夾` 存截圖。
+- **生命檔案頁面**（第二部分）：`os/LifeFile.html`＋`os/lifefile.js`＋`os/lifefile.css`，夜間主題的補色在 `os/skin/LifeFile.css`；視窗名稱「生命檔案」（`warmth-os.js` 的 `NAMES.LifeFile`）、皮膚（`os/bridge.js` 的 `SKINS.LifeFile`）、`sw.js` 預先快取（`lifefile.css?v=20261217a`、`lifefile.js?v=20261217a`，改了這兩個檔要一起改 `?v=`）；`architecture.mjs --write-routes` 已把它加進兩邊的 PLAIN 清單。
+  - 版面像一份人物檔案：封面（頭像、名字、生日、年紀、職業、住在哪；底下一句照實說 TA 自己的生活記錄到哪、為什麼是空的）＋停在頂端的五個分頁 i.–v.：**人生故事**（背景故事、人生時間軸、身邊的人、喜歡與不喜歡、揭曉的秘密）／**成長**（和你的關係：六階段、最近的變化；TA 眼中的自己各版本；興趣的變化：每個興趣一條細線＋「看每週的數字」表格；達成與放下的目標）／**經歷**（足跡照月份分段、每種一個圖示、上面一排按種類篩選；先載 60 筆，捲到底自動載入更早的，也有「載入更早的經歷」按鈕）／**興趣與目標**（熱度、正在做的目標、作品）／**夢境**（TA 睡著時做的夢，自己一頁，不混進經歷；最上面寫「這只是夢，不是真的發生過的事。」）。
+  - **每一塊都蓋出處章**：「作者設定」（人生故事、封面資料）、「AI 生成（模擬）」（用詞跟 `yw-angel.js` 的 `genLabel` 一樣是「AI 生成」，後面註明是模擬 TA 的生活；`src` 是 `ai`，**`unknown`（改版前的）也標這個**）、「依資料整理」（關係、興趣、目標、`record` 足跡）、`template` 標「AI 沒有寫成，只有紀錄」且不顯示內文、「AI 生成的草稿」（見下）。經歷那一段整段標「依資料整理」，AI 寫的那幾筆在該筆下面另外標。
+  - 空狀態照 `engine.why` 照實說原因並給真的動作：沒在私聊說過話 →「去跟 TA 聊天」（打開那位角色的聊天室）；情緒引擎關著 →「打開情緒引擎」（`PUT data.emotion` 的 `off: false`）；「主動找你」擋下了（照 `lifeWhy` 說是哪一種）→ 打開 `os/Proactive.html`；沒接上真的模型 →「去 AI 設定」（`os/AI.html`）；劇情角色（NPC）說明沒有自己的生活。
+  - 會寫資料的只有使用者按下去的：「這不像 TA」／「復原」（`POST …/self/:version/veto`，重新整理後還在）、打開情緒引擎、「存成我的版本」。
+  - **請 AI 依背景整理成時間軸**（第 9 點）：沒有人生時間軸、有背景故事、你能改的角色（自訂、紀念、內建）才出現這顆按鈕；**按了才叫** `POST /api/ai/design`（系統提示只准把背景故事裡已經寫的事照時間排，不准加新的事；連按兩下只叫一次），結果標「AI 生成的草稿」，跟背景故事對不太上的那段標「這段有些字在背景故事裡找不到，存之前看一下」，有「存成我的版本」「不要這份草稿」。按「存成我的版本」**先問一次**（「把這 N 段存成「名字」的人生時間軸？只會加上人生時間軸，背景故事一個字都不改」），按「確定存」才存（連按兩下只存一次），「再想想」回到草稿。存之前先重新讀角色，時間軸已經有了或背景故事被改過就不存（請使用者重新整理）。**只寫 `data.timeline`**（`PUT /api/characters/:id`，官方角色也是這支，存的是你這台的版本），**背景故事不改**；之後在角色設定存檔時 `os/create.js` 才會照它的規則在背景故事後面接一段「人生時間軸：」（給聊天提示詞讀）。
+  - **入口**：聊天室的角色資料卡在「記憶館」下面一列「生命檔案」（`os/Main.dc.html`，值在 `os/char-plus.js` 的 `v.grow.life`）；角色搜尋的角色頁（`os/hub-views.js`：自己的角色和已經加過的角色，社群角色沒有）；記憶館「TA 眼中的自己」下面「看完整成長 ›」（`os/memory-eyes.js`，直接開「成長」）；網址 `os/LifeFile.html?c=角色編號`（可加 `&tab=growth` 等）。進來時看 `sessionStorage` 的 `warmth.life.char`（＋`warmth.life.tab`）→ 網址 `?c=` → 上次看的（`localStorage warmth.life.last`；那位已經不在角色清單裡就看第一位）。右上角「換一位角色」換人時留在同一個分頁。
+  - 資料庫：第二部分**沒有遷移**。回滾：退掉這次提交就好（拿掉 `os/LifeFile.html`、`os/lifefile.*`、`os/skin/LifeFile.css`、`tools/lifefile-test/lifefile.e2e.mjs`，還原 `os/Main.dc.html`、`os/char-plus.js`、`os/hub-views.js`、`os/memory-eyes.js`、`os/bridge.js`、`warmth-os.js`、`sw.js`、`.github/workflows/check.yml`，再跑一次 `node tools/check/architecture.mjs --write-routes`）。使用者按「存成我的版本」存進去的時間軸是一般角色資料，退版後角色設定照樣讀得到。
+  - 測試：`node tools/lifefile-test/lifefile.e2e.mjs`（CI 會跑，181 項），真的瀏覽器，手機 390×844 與 iPad 820×1180：從資料卡進來、五個分頁的內容與出處章、**打開頁面看遍五個分頁不叫模型**（外殼記下所有 `/api` 請求：沒有 `/api/ai/*`、`/inner`；模型的任何方法都沒被呼叫）、固定句不顯示、經歷 60 筆＋捲到底載入全部不重複＋種類篩選、夢不混進經歷、「這不像 TA」重新整理後還在再復原、沒聊過的角色照實說並能去聊天、情緒引擎關著照實說且「打開情緒引擎」真的打開、AI 草稿沒按不叫模型／先問一次／「再想想」不存／「確定存」連按兩下只存一次且背景故事不變、三個入口與 `?c=`（含 `&tab=`）、上次看的角色不在了；每個分頁檢查沒有左右捲動、按鈕至少 44px、字至少 11px、沒有「他／她」。`LIFEFILE_SHOTS=資料夾` 存截圖（手機另有夜間主題一張）。
+
 ## 8. localStorage 一覽
 
-`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）
 
 ## 9. 提交紀錄（本輪，新→舊）
 

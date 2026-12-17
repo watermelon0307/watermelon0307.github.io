@@ -127,6 +127,10 @@
 .xm-peek p:lang(ja) { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
 .xm-peek .xm-sub { margin-top: 5px; padding-top: 5px; font-size: 12.5px; color: #AEBBD9; box-shadow: inset 0 1px 0 rgba(190, 215, 255, .12); }
 .xm-nlnote { margin: 8px 4px 0; font-size: 12px; line-height: 1.55; color: #8C9BC2; }
+/* 重置關係（2026-12-17）：會清掉／會留著的清單 */
+.xm-rl { margin: 0 4px; padding: 0 0 0 18px; font-size: 12.5px; line-height: 1.55; color: #C9D4EE; overflow-wrap: anywhere; }
+.xm-rl li + li { margin-top: 3px; }
+.xm-rl.lose li::marker { color: #FFB3C1; }
 @media (prefers-reduced-motion: reduce) { .xs-sub.xs-wait::after { animation: none; opacity: .7; } }
 
 /* 拉黑（2026-12）：你拉黑 TA → 輸入框位置換成橫條；TA 拉黑你 → 上方紅色提示 */
@@ -145,6 +149,8 @@
 
 /* 關係管理（__relSheet）：開關列、解除拉黑的選項 */
 .xm-tg { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 6px; text-align: left; }
+/* 2026-12-17：.xm-sheet button 的 padding:0 會蓋掉上面的 padding，開關列實際只有 36px 高；補最小高度，手指好按（至少 44px） */
+.xm-tg { min-height: 44px; }
 .xm-tg + .xm-tg { border-top: 1px solid rgba(190, 215, 255, .1); }
 .xm-tg b { display: block; font-size: 14px; font-weight: 700; }
 .xm-tg small { display: block; font-size: 11.5px; font-weight: 500; color: #8E9CC0; line-height: 1.45; }
