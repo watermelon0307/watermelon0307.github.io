@@ -196,6 +196,24 @@ async function checkChat(expected) {
     });
     assert.equal(restored,message);
     if (expected===build) {
+      // Both defer scripts are part of the index now. Check actual execution
+      // as well as bytes before the reconnect / idle preloader can help.
+      const guestScripts=['os/link-api.js','os/link-guests.js'];
+      const expectedGuests=await Promise.all(guestScripts.map(async path=>
+        createHash('sha256').update(await readFile(resolve(root,path))).digest('hex')));
+      const cached=await page.evaluate(async({build,files})=>{
+        const cache=await caches.open('yw-shell-'+build);
+        if (!window.WarmthLink?.bindInbox || !window.WarmthGuests?.sync) return [];
+        return Promise.all(files.map(async path=>{
+          const response=await cache.match('/'+path);
+          if (!response?.ok) return '';
+          const digest=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());
+          return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
+        }));
+      },{build,files:guestScripts});
+      assert.deepEqual(cached,expectedGuests);
+      report.guestScripts=Object.fromEntries(guestScripts.map((path,i)=>[path,cached[i]]));
+      pass('離線啟動已載入聯機與群聊角色程式，兩個快取檔案內容均符合新版');
       assert.equal(await page.evaluate(()=>!!(window.WarmthChatHUD?.status && window.WarmthExtras?.prefs &&
         window.WarmthToolbox?.open && ['chat-hud','chat-tools'].every(name=>
           document.querySelector('link[href$="/'+name+'.css"]')?.sheet))),true);
@@ -425,6 +443,18 @@ try {
     assert.deepEqual(report.controlInterrupted.previous.missing,[]);
     assert.equal((await shell(build)).files,0);
     pass('權限程式 503 時，保留原版並清除未完成的下載');
+    if (process.env.OFFLINE_GUESTS==='1') {
+      report.guestInterrupted={};
+      for (const file of ['os/link-api.js','os/link-guests.js']) {
+        drop=file;
+        const state=await update();
+        report.guestInterrupted[file]={state,previous:await shell(old)};
+        assert.equal(state,'redundant',file);
+        assert.deepEqual(report.guestInterrupted[file].previous.missing,[]);
+        assert.equal((await shell(build)).files,0);
+      }
+      pass('聯機和群聊角色腳本依序中斷，各次安裝均保留舊版，沒有啟用未完成的下載');
+    }
     drop='os/album-studio.js';
     const interrupted=await update();
     report.appInterrupted={state:interrupted,previous:await shell(old)};
