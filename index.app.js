@@ -31377,6 +31377,7 @@ function RAA(e, A) {
   return { amount: i, currency: n, rate: Number.isFinite(s) && s > 0 && n !== A ? s : 1 };
 }
 const FAA = 864e5, nx = "usage_budget", IZ = "usage_pruned", SyA = { chat: "聊天回覆", proactive: "主動找你", percept: "感知叫醒（看紙條、決定要不要開口）", group: "群聊", call: "通話", poke: "戳一戳的反應", extract: "整理記憶", summary: "摘要與評分", diary: "日記", letter: "寫信", schedule: "排行程", note: "便條", homenote: "小家留言", post: "發動態", comment: "動態留言", netizen: "網友留言", persona: "生成人設", distill: "蒸餾人設", outfit: "挑穿搭", vocab: "背單詞", phone: "手機內容", privacy: "隱私回覆", dream: "做夢", life: "生活足跡", artifact: "TA 的作品", self: "自我描述", task: "背景整理", angel: "ANGEL.NET", angel_live: "ANGEL Live 直播", pet: "寵物說話", pet_diary: "育兒日記", neon_npc: "新霓市居民的場景與回話", neon_outing: "新霓市出門感想", neon_news: "新霓市新聞潤飾", neon_ta_line: "新霓市 TA 的一句話", neon_move: "新霓市搬家的舊物故事", neon_forum: "新霓市論壇", neon_group: "新霓市群聊", neon_social: "新霓圈留言", neon_family: "新霓市家人來電", neon_trip: "新霓市旅行遊記", neon_therapy: "新霓市心理師", neon_flavor: "新霓市職場、店鋪、股市潤飾", neon_ent: "新霓市評委與彈幕", neon_grey: "新霓市灰線台詞", neon_once: "新霓市一次性事件", neon_guard_block: "新霓市內容檢查擋下" };
+SyA.angel_fm = "ANGEL FM 電台";   // F1：ANGEL FM 電台的節目（yw-angel-room.js 的 fmAir，tag angel_fm）
 function MyA(e) {
   return SyA[e] ?? e;
 }
@@ -47484,6 +47485,26 @@ function ywAnLiveLlm(A, id) {
   if (l.name === "sandbox") return { llm: null, route, why: "sandbox" };
   return { llm: l, route };
 }
+/* F1（2026-12-17）：電台（yw-angel-room.js 的 fmAir）可以放的歌。只讀：不叫模型、不建聊天室、不補做 TA 手機的歌單。
+   - listen：你和 TA 在「一起聽」聽過的歌（聊天室設定 listenHist，最近的先；只有歌名）
+   - phone：TA 手機今天的歌單，只收模型真的寫成的（src 'ai'；沒接上 AI 時的範本不算）
+   真的放之前，畫面會用網易雲找這首歌；找不到就照實說，不換別首。 */
+function ywAnFmSongs(A, id) {
+  const out = [];
+  try {
+    const cv = A.db.get("SELECT settings FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([id])), cs = cv ? st(cv.settings, {}) || {} : {};
+    (Array.isArray(cs.listenHist) ? cs.listenHist : []).slice().reverse().forEach((x) => (Array.isArray(x?.songs) ? x.songs : []).forEach((t) => typeof t == "string" && t.trim() && out.push({ title: t.trim().slice(0, 60), artist: "", from: "listen" })));
+  } catch {
+    /* 略過 */
+  }
+  try {
+    const d = ywTpDay(A, id, Ye(A.now()));
+    if (d && d.src === "ai") (Array.isArray(d.playlist) ? d.playlist : []).forEach((s) => s && typeof s.title == "string" && s.title.trim() && out.push({ title: s.title.trim().slice(0, 60), artist: typeof s.artist == "string" ? s.artist.slice(0, 40) : "", from: "phone" }));
+  } catch {
+    /* 略過 */
+  }
+  return out.slice(0, 40);
+}
 function ywAnRoomApp(e) {
   const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
   const wrap = (fn) => async (c) => {
@@ -47545,6 +47566,31 @@ function ywAnRoomApp(e) {
     const r = await R.liveStep(live(D), id, { by: b.by === "reply" ? "reply" : "auto", msg: typeof b.msg === "string" ? b.msg : "", visible: b.visible === true, typing: b.typing === true, force: b.force === true, signal: c.req.raw.signal });
     return r && !r.error && r.made && pub(id), out(c, r);
   }));
+  // 電台（F1，yw-angel-room.js 的 fm*）：節目只在你按「播一集」時寫（一次一個模型呼叫，主持人自己的模型，計費 YWAngel.BILL_K）；後端不會自己開播。
+  //   GET  /api/an/rooms/:id/fm ?before&beforeId&deleted=1：節目單、歌單、今天用了幾次、現在能不能播一集（不呼叫模型）
+  //   POST /api/an/rooms/:id/fm { ask?, force? }：播一集；POST /api/an/rooms/:id/fm/picks { song:{ ncm, title, artist }, on }：電台的歌單（只收網易雲的歌）
+  //   DELETE /api/an/fm/shows/:sid（軟刪除）、POST /api/an/fm/shows/:sid/restore（復原）、POST /api/an/fm/shows/:sid/played；GET／POST /api/an/fm/cfg { dayCap }
+  const fm = (D) => (live(D), D.songsFor = (id) => ywAnFmSongs(A, id), D);
+  const outShow = (c, r) => r == null ? c.json({ error: "找不到這一集，可能電台已經刪除了" }, 404) : out(c, r);
+  t.get("/api/an/fm/cfg", wrap((c, R, D) => c.json(R.fmCfg(D))));
+  t.post("/api/an/fm/cfg", wrap(async (c, R, D) => {
+    const b = await body(c);
+    return out(c, D.db.tx(() => R.setFmCfg(D, { dayCap: b.dayCap })));
+  }));
+  t.get("/api/an/rooms/:id/fm", wrap((c, R, D) => out(c, R.fmStatus(fm(D), c.req.param("id"), { before: q(c, "before"), beforeId: q(c, "beforeId"), deleted: q(c, "deleted"), limit: Number(q(c, "limit")) || 0 }))));
+  t.post("/api/an/rooms/:id/fm", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id");
+    const r = await R.fmAir(fm(D), id, { ask: typeof b.ask === "string" ? b.ask.slice(0, 200) : "", force: b.force === true, signal: c.req.raw.signal });
+    if (r && !r.error && r.crisis) r.help = ywCrisisRes(r.crisis);
+    return r && !r.error && r.made && pub(id), out(c, r);
+  }));
+  t.post("/api/an/rooms/:id/fm/picks", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.fmPick(D, id, { song: b.song, on: b.on !== false }));
+    return r && !r.error && pub(id), out(c, r);
+  }));
+  t.delete("/api/an/fm/shows/:sid", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmDelete(D, c.req.param("sid"), true)))));
+  t.post("/api/an/fm/shows/:sid/restore", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmDelete(D, c.req.param("sid"), false)))));
+  t.post("/api/an/fm/shows/:sid/played", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmPlayed(D, c.req.param("sid"))))));
   return t;
 }
 /* ===================== ANGEL.NET 2 結束 ===================== */

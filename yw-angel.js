@@ -46,8 +46,8 @@
   var ME = 'me', NEWS = 'news';
   // 前 11 張是 base 步驟建的；後面是其他檔登記的步驟建的（an_rooms、an_room_msgs：yw-angel-room.js 的 rooms 步驟）。
   // 全部列在這裡：rollback 一定清得掉、exportAll 一定帶得到（還沒建的表略過）。
-  // an_rsvp：K2 的 events 步驟建的（社團活動的表態和通知進度）
-  var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes', 'an_rooms', 'an_room_msgs', 'an_rsvp'];
+  // an_rsvp：K2 的 events 步驟建的（社團活動的表態和通知進度）；an_shows：F1 的 fm 步驟建的（電台節目）
+  var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes', 'an_rooms', 'an_room_msgs', 'an_rsvp', 'an_shows'];
   var DDL = [
     'CREATE TABLE IF NOT EXISTS an_accounts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, tag TEXT NOT NULL DEFAULT \'\', name TEXT NOT NULL, handle TEXT NOT NULL, avatar TEXT, bio TEXT NOT NULL DEFAULT \'\', interests TEXT NOT NULL DEFAULT \'[]\', style TEXT NOT NULL DEFAULT \'\', habit TEXT NOT NULL DEFAULT \'{}\', ai INTEGER NOT NULL DEFAULT 1, mine INTEGER NOT NULL DEFAULT 0, family INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);',
     'CREATE TABLE IF NOT EXISTS an_ties (a TEXT NOT NULL, b TEXT NOT NULL, follow INTEGER NOT NULL DEFAULT 0, fam REAL NOT NULL DEFAULT 0, trust REAL NOT NULL DEFAULT 0, coop REAL NOT NULL DEFAULT 0, friction REAL NOT NULL DEFAULT 0, src TEXT NOT NULL DEFAULT \'\', note TEXT NOT NULL DEFAULT \'\', updated_at INTEGER NOT NULL, PRIMARY KEY (a, b));',

@@ -261,6 +261,7 @@
     AN.sheetEl.classList.toggle('an-lv-full', AN.sheetEl.contains(box));
     AN.api('/api/an/rooms/' + encodeURIComponent(id)).then(function (r) {
       if (c !== cur) return;
+      if (r.room.kind === 'radio' && AN.fm && AN.fm.open) { cur = null; AN.fm.open(id, true); return; }   // 電台（F1，an-fm.js）：深連結 ?r= 指到電台時交給電台打開
       if (r.room.kind !== 'live') { box.innerHTML = goneHTML('這不是直播間', '這個連結指到 ANGEL.NET 的另一種房間，直播這裡打不開。'); cur = null; return; }
       c.room = r.room; c.msgs = r.msgs || []; c.more = r.more; c.moreId = r.moreId; c.hidden = r.hidden || 0; c.open = !!r.room.open;
       paint(c);

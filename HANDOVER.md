@@ -610,6 +610,31 @@ RL3。接在 7bb（RL1 直播內容）和 7be（RL2 直播畫面）上面。改�
 - **回滾**：revert 這個提交即可。依作息開過的房間和訊息留著（gen='ai'、有根據）；還開著的那場不會再有人叫 `/live`，要關掉可以 `POST /api/an/rooms/:id/close`；設定可以留著或在設定頁關掉。
 - **還沒做／限制**：依作息開播只在你打開 ANGEL.NET、tick 有跑的時候發生（和 ANGEL 其他自主內容一樣，不在背景排程）；沒人進來的那場是在讀列表／改設定／下一次 tick 時才標結束（不是準時 2 小時整）。形象只支援你導入的 Live2D／VRM（內建的通話 Live2D 沒有接）；雲端語音的費用寫的是官方預設價，實際以錢包明細為準；念出來不會跨直播間續念。作息分類用關鍵字，沒對上的事（例如「整理房間」）不會開播。
 
+## 7bg. ANGEL FM：「直播」分頁的「電台」子頁、AI 寫的節目、主持人朗讀、網易雲真的歌，離開就停（2026-12-17）
+
+F1。接在 7al（房間引擎 R0）、7bb／7be（直播）和 7ad（共用的網易雲用戶端 `YWNcmClient`）上面。電台＝R0 房間裡 `kind:'radio'` 的那一種，主持人一定是你的角色；一集節目＝新表 `an_shows` 的一筆（AI 依角色資料寫的主持稿＋要放的歌）。**後端不會自己開播**：只有你在電台頁按「播一集」時寫一集、一次一個模型呼叫。
+
+- **改了哪些檔**：`yw-angel-room.js`（`cfgOf` 多保留 `cfg.fm` 一行；檔尾新的「電台（F1）」一段：遷移步驟、`fmStatus`／`fmAir`／`fmPick`／`fmDelete`／`fmPlayed`／`fmCfg`／`setFmCfg`）、`yw-angel.js`（只有 `TABLES` 多 `an_shows`）、`index.app.js`（用量名稱 `SyA.angel_fm`＝「ANGEL FM 電台」、`ywAnRoomApp` 前面的唯讀函式 `ywAnFmSongs`、`ywAnRoomApp` 檔尾八條路由）、新檔 `os/angel/an-fm.js`、`os/angel/an-room.js`（只加一行：深連結 `?r=` 指到電台時交給 `AN.fm.open`）、`os/angel/angel.css`（檔尾一段 `.an-fm-*`）、`os/Angel.html`（載入 an-fm.js，排在 an-room.js 後、an-main.js 前；改到的三個檔 `?v=20261217fm`）。沒有改 `sw.js`、`index.html`、版本號、自主活動的預設值、年齡／戀愛門檻。
+- **路由**（都在 `ywAnRoomApp`）：
+  - `GET /api/an/rooms/:id/fm?before&beforeId&limit&deleted=1`：電台、節目單（分頁；`deleted=1` 列「最近刪除」）、歌單 `picks`、可放的歌數 `cands {total, by:{pick,listen,phone}}`、今天用量 `day`、這時候能不能做新的一集 `ready／why／notice`、這個電台用的模型 `route`。不呼叫模型。
+  - `POST /api/an/rooms/:id/fm { ask?, force? }`：寫一集。回 `{ made, show?, why, notice, day }`；很難受的話（`ywCrisisRes`）不交給模型、附 `help`。請求取消（`c.req.raw.signal`）會傳到模型，寫到一半就離開的那一集不存。
+  - `POST /api/an/rooms/:id/fm/picks { song:{ncm,title,artist}, on }`：歌單加／拿掉（只收網易雲的 id，最多 30 首；不是你或你的角色主持的 403，停播的 409）。
+  - `DELETE /api/an/fm/shows/:sid`、`POST /api/an/fm/shows/:sid/restore`：**軟刪除**（`deleted_at`）與復原；`POST …/played` 記下聽過。
+  - `GET／POST /api/an/fm/cfg { dayCap }`：電台每天最多做幾集（0～20 的整數，0＝不做新節目；預設 6；不合格 400）。
+- **一集怎麼寫**（`fmAir`）：主持人自己的模型（`ywAnLiveLlm` 同一條 `characterId` 的路，示範用的假模型和教學角色算沒有模型）；計費 `ywK: YWAngel.BILL_K`、`tag:'angel_fm'`（官方算「其他背景工作」）。提示只放真資料：電台名稱和主題、主持人的作息和最近的事（RL1 的 `hostFacts`）、你的留言（過 `D.userText`）、**可以放的歌清單**（依序：你加進歌單的網易雲歌、你和 TA 在「一起聽」聽過的、TA 手機今天的歌單 `ywTpDay`（AI 挑的），同名去重、最多 20 首）。驗收：2～8 段、每段 ≤200 字、一段最多一首、一集最多 3 首不重複；歌的編號不在清單裡、段落裡提到清單外的《歌名》、`D.bad`、跟別段太像的段落一律不收；收下的少於 2 段整集不存（`rejected`）。每一段存 `{ who, text, gen:'ai', basis:{facts}, song }`，畫面標「AI 生成」、可以展開看根據。**沒有範本稿、沒有亂數、沒有假歌**。
+- **一律不寫的時候**（照實回原因＋按鈕）：停播（`closed`）、暫停／暫停所有自主活動、關掉模型、安靜時段、主持人停用／被你封鎖／在睡覺、每天上限 0（`fm-off`＋「調整每天上限」）、今天用完（`day-cap`）、一個電台滿 200 集（`shows-cap`）、兩集之間不到 60 秒（`gap`）、同一台正在寫（`busy`）、沒有模型（`no-model`＋「去設定 AI」）、教學角色（`sandbox`）。模型出錯用 ANGEL 的 `failOf`，要你處理的（額度、金鑰）先停著，按「再試一次」（`force`）才再叫。
+- **畫面**（an-fm.js）：`AN.addSub('live','fm',…)`，所以「直播」分頁有「直播」「電台」兩個子頁按鈕。電台列表（說明卡＋今天用量＋「調整每天上限」、播出中、停播）；開電台（只能請你自己的角色）；電台頁＝舞台（播放器：目前這一段的主持稿＋「AI 生成」＋根據、歌卡、播放／下一段／停止、這一集的節目單）、朗讀方式（**TA 的聲音**／系統朗讀／只看文字，記在 `localStorage warmth.an.fm.voice`，每個身分各自一份）、工具列（歌單、今天 x/cap、最近刪除、停播）、說明列（後端的 notice 原樣照實說）、「聽眾留言」＋「播一集」（寫明每集 1 次模型、還能做幾集、朗讀怎麼計費）、節目單（播放、刪除→「復原」）。
+  - **朗讀**：「TA 的聲音」每段走 `/api/tts { text, characterId, prev }`（prev＝上一段，語氣接得上）；TA 沒有設定雲端聲音（204／404）時照實說「改用系統朗讀（免費）」，其他錯誤也照實說再改用系統朗讀。
+  - **放歌**：有網易雲 id 就 `YWNcmClient.playurl`；只有歌名的（一起聽、TA 手機）先 `search`，歌名（和歌手）對得上才放。找不到、放不了、連不上（「音樂來源暫時連不上…」）都照實寫在歌卡上，給「在網易雲打開」，停一下跳到下一段，**不換別首、沒有替代音檔**。只有試聽片段時寫「只有試聽片段（需要 VIP）」。
+  - **退出即停**（`AN.fm.stopAll`）：關掉電台＝離開（清計時、取消朗讀／網易雲／寫到一半的節目、停聲音和系統朗讀、放掉音檔和朗讀的 blob）；換分頁（包住 an-room.js 的 `AN.room.stopAll`）、`pagehide` 也是離開；疊上別的抽屜、`wos:hidden`／`wos:covered`／`visibilitychange`／`W.onVisibility(false)` 先停，回到畫面時剛才在播的接著播。不輪詢、沒有 setInterval。全高抽屜的 `an-lv-full` 只在沒有直播間開著時由電台改（兩邊互改會一直觸發），開電台時開著的直播間先離開。
+- **遷移**：具名步驟 **`an:mig:fm`**（`YWAngelRoom.FM_STEP`，載入時 `YWAngel.addStep`）只建 `an_shows(id, room, host, title, segs, basis, gen, route, ask, created_at, played_at, deleted_at)` 和索引 `idx_an_shows_room`。新設定鍵 `an:fm.cfg`（每天上限）、`an:fm.st`（今天用了幾次），都在 `an:%` 底下；電台自己的歌單、次數、失敗原因在 `an_rooms.cfg.fm`（JSON 欄位，舊程式讀 cfg 時會忽略）。
+- **回滾**：**先匯出**（`YWAngel.exportAll` 照 `TABLES` 匯出，帶 `an_shows`，軟刪除的也在）→ `YWAngel.rollbackStep(db, 'fm')`（只 DROP `an_shows`，房間和其他表一筆不少）→ revert 這個提交（「電台」子頁消失，「直播」分頁回到只有直播；電台房間留在 `an_rooms`，可以 `POST /api/an/rooms/:id/close` 關掉）。兩個設定鍵可以留著或 `DELETE FROM settings WHERE key LIKE 'an:fm.%'`。
+- **測試**：
+  - 新的 `tools/device-test/angel-fm.test.js`（`node tools/device-test/run.js angel-fm`，127 項；CI 的 device-test 那一行多 `angel-fm`）：遷移／`rollbackStep('fm')`／整個回滾／TABLES；沒有模型、mock、教學角色 0 集；每段 gen＋basis、歌只能是清單裡的；計費參數；提示內容；留言過 `userText`；軟刪除與復原；每天上限、間隔、busy、隔天歸零；各種不寫的原因；額度、格式、全被擋、取消、寫到一半暫停、很難受的話；歌單；原始碼檢查（路由、`ywAnFmSongs` 唯讀、用量名稱、退出即停、prev、YWNcmClient、深連結、全高抽屜不互改、沒有他／她）。
+  - 新的 `tools/perf-test/angel-fm.e2e.mjs`（加進 check.yml，在 angel-live 那一行後面；107 項）：真的頁內後端，只把服務商換成假的、網易雲換成同網域的假伺服器（可以整個連不上），`/api/tts` 有聲音的那一段在最上層的 `fetch` 換成測試音檔。手機：兩個子頁按鈕、空的列表、開電台；沒有模型時照實說、0 集、假模型 0 次；歌單搜尋網易雲、加一首；播一集（1 次模型、提示裡有歌單和留言、每段 AI 生成＋根據、真的 `/api/tts` 回 204 時照實說改用系統朗讀、接著放 id 186016 的歌）；有聲音時每段帶 prev；**放歌時關掉電台：狀態清空、音檔停了放掉、之後 3 秒沒有任何網易雲、朗讀、電台請求**；`wos:park` 先停、`wos:unpark` 接著放；**寫到一半離開：請求取消、那一集沒存**；軟刪除→復原、從「最近刪除」復原；網易雲連不上：照實說、沒有放別首、給連結、跳到下一段；每天上限 0：`fm-off`＋「調整每天上限」，改回 6 後說明列收起來；停播。iPad 820×1180：列表、電台、歌單、換分頁就停、夜色、深連結。兩種尺寸都檢查沒有左右捲動、按鈕 44px、沒有他／她、沒有程式錯誤。
+  - 跟著改的：`angel-room.test.js`（遷移清單多 `fm`）、`angel.test.js`（css 的 `?v=` 多 `fm`）、`perf-test/angel-live.e2e.mjs`（「直播」分頁現在有兩個子頁按鈕）、`perf-test/angel.mjs`（N3 導覽測試先把直播、電台兩個子頁都拿掉，最後登記回去看到「直播」「電台」）。
+- **還沒做／限制**：網易雲沒有電台（DJ）節目可以接，放的是單曲；主持人朗讀只有雲端語音和系統朗讀，沒有背景音樂墊底和淡入淡出；一集是一次寫好的，不會邊播邊接你的留言；聊天裡不會帶「最近的電台」；設定頁沒有「電台」段（每天上限在電台列表和說明列調）；「TA 手機的歌單」只是 AI 挑的歌名，放之前才去網易雲找，找不到就跳過；收起畫面再回來時歌從停的地方接著放、主持的段落從那一段開頭再唸；關掉電台就是離開，再打開要重新按播放。
+
 ## 7ba. ANGEL.NET 2：自己建立社團、邀請角色、編輯、封存（不刪）；興趣小組不再只限 13 類，每組寫出依據（2026-12-17）
 
 K1。檔案：`yw-angel.js`（引擎）、`index.app.js`（只在 `ywAnApp` 的 `/api/an/community/:id/join` 後面加三條路由）、`os/angel/an-club.js`（新）、`os/angel/angel.css`、`os/Angel.html`（`an-club.js` 排在 `an-people.js` 後面；`angel.css`、`an-club.js` 的 `?v=20261217club`）、`tools/device-test/angel.test.js`。另外為了測試改到：`tools/device-test/angel-room.test.js`（步驟清單多了 `clubs`，三行）、`tools/perf-test/angel.mjs`（社群頁的標題改在 `.an-page-t h3`，兩行，再呼叫新的 `tools/perf-test/angel-club.mjs`）。沒有改 `an-people.js`、`an-main.js`、`sw.js`、`index.html`、版本號；分頁名稱照舊叫「社群」（`angel-nav.test.js` 和 7af 的規則不動）。
