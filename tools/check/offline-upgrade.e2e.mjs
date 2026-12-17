@@ -124,6 +124,7 @@ async function sendWhileOffline(chat){
   pass('斷網按送出，完成本機寫入後再斷網重開，草稿已清空，保留一個氣泡與一則手動等待');
 }
 const checkNotes=process.env.OFFLINE_NOTES==='1';
+const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
 const imports=['os/Notes.dc.html','os/notes-merge.js','os/skin/Notes.css','os/demo-chars.js'];
 const openNotes=async()=>{
@@ -195,6 +196,10 @@ async function checkChat(expected) {
       return db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content;
     });
     assert.equal(restored,message);
+    if (roleApps && expected===build) {
+      report.roleApps=await roleApps.visit(page,build);
+      pass('斷網重開角色生命檔案、角色手機、夢境和時鐘，鬧鐘設定保持且程式檔案逐一符合新版');
+    }
     if (expected===build) {
       // Both defer scripts are part of the index now. Check actual execution
       // as well as bytes before the reconnect / idle preloader can help.
@@ -408,6 +413,7 @@ try {
     await __yuwenLocal.flush();
   },message);
   await warmCache(old,complete);
+  if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
   if (applications) await applications.prepareApps(page,old);
   report.original=await shell(old);
@@ -454,6 +460,34 @@ try {
         assert.equal((await shell(build)).files,0);
       }
       pass('聯機和群聊角色腳本依序中斷，各次安裝均保留舊版，沒有啟用未完成的下載');
+    }
+    if (roleApps) {
+      report.roleInterrupted={};
+      for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js']) {
+        drop=file;
+        const state=await update();
+        report.roleInterrupted[file]={state,previous:await shell(old)};
+        assert.equal(state,'redundant',file);
+        assert.deepEqual(report.roleInterrupted[file].previous.missing,[]);
+        assert.equal((await shell(build)).files,0);
+      }
+      offline=true;
+      await context.setOffline(true);
+      try {
+        await boot(old);
+        const apps=await page.evaluate(async()=>{
+          const files=['os/TaPhone.html','os/LifeFile.html','os/Clock.dc.html','os/Dream.html'];
+          return Promise.all(files.map(async path=>(await caches.match('/'+path))?.ok || false));
+        });
+        assert.deepEqual(apps,[true,true,true,true]);
+        report.previousAlarm=await page.evaluate(()=>window.YWPhoneAgent?.clock?.list()?.length);
+        assert.equal(report.previousAlarm,1);
+        pass('五項角色與鬧鐘資源分別中斷後，舊版和原鬧鐘記錄均保留');
+      } finally {
+        offline=false;
+        await context.setOffline(false);
+      }
+      await page.goto(base+'/check.html');
     }
     drop='os/album-studio.js';
     const interrupted=await update();

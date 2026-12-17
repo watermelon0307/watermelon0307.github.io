@@ -95,6 +95,26 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
 
+## V1.5.7 記憶來源與舊檔換版
+
+使用 Node.js 22.13 以上、Playwright 與 Chromium，在專案根目錄執行。測試會建立獨立的本機網站，使用測試角色，無須設定模型金鑰。
+
+```sh
+node tools/device-test/run.js memory-fiction
+node tools/check/recall-scope.test.mjs
+node tools/vec-test/source-plan.test.mjs
+node tools/vec-test/revoke.e2e.mjs
+node tools/vec-test/forget.e2e.mjs
+node tools/vec-test/sources.e2e.mjs
+node tools/check/offline-install.test.mjs
+OFFLINE_ROLES=1 OFFLINE_GUESTS=1 OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+```
+
+- `source-plan` 從一份舊表重複執行升級，使用兩萬筆記憶和兩萬條待辦核對索引、讀取上限和角色隔離。
+- `revoke` 檢查模型輸入、撤權時的取消訊號、晚到回覆、題目版本與整理建議套用。`forget` 驗證大型更正歷史、交易回滾、原始對話、摘要、足跡與向量索引。`sources` 會故意中斷寫入，再獨立開啟保存檔，確認回報、重試和重新載入。
+- `OFFLINE_ROLES=1` 搭配 `OFFLINE_APPS=1` 測試已使用的生命檔案、角色手機、夢境和時鐘。可以另設 `OFFLINE_BASE` 指向已含這四項功能的舊專案目錄，例如 `fd6f2236`。測試使用一筆關閉中的鬧鐘。若舊版沒有這些應用，省略 `OFFLINE_ROLES` 即可執行原本的相容性檢查。
+- `PLAYWRIGHT_MODULE` 可指定 Playwright 的模組檔案，`CHROMIUM_PATH` 可指定本機 Chromium。離線測試可用 `OFFLINE_OUT` 指定 JSON 記錄檔。
+
 ## V1.5.3 模型清單與轉送收據
 
 使用支援直接執行 TypeScript 的 Node 22.18 以上版本。瀏覽器測試沿用本目錄的 Playwright 設定。資料庫測試需要 `pg`、`initdb` 和 `postgres`，請以非 root 的本機帳號執行。若 PostgreSQL 沒有放在 PATH，請設定 `PG_BIN` 指向含有這兩支程式的目錄。測試自行建立暫存叢集並使用本機 Unix socket，不讀取正式資料庫連線字串。
