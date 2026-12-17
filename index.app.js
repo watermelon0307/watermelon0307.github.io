@@ -13269,6 +13269,10 @@ class dCA {
   }
 }
 QCA.push(["stickers_ai", "cat_id", "TEXT"]);   // 表情包分類：舊的表情包沒有這欄＝落在「未分類」
+// 角色生命檔案（2026-12-17）：足跡是誰寫的。ai＝模型寫的；template＝模型沒寫成、只留固定句（內文不能當成 TA 說的話）；
+// record＝依資料整理的紀錄（例如目標完成）。改版前的足跡這欄是 NULL，讀的時候由 ywFpSrc() 判斷（生活／作品足跡當成 unknown）。
+// 回滾：舊版程式不讀也不寫這一欄（INSERT 有列欄位名），留著沒有影響；真的要拿掉：ALTER TABLE footprints DROP COLUMN src。
+QCA.push(["footprints", "src", "TEXT"]);
 function Ze(e = "") {
   return e + Date.now().toString(36) + Lo.randomBytes(5).toString("hex");
 }
@@ -24607,11 +24611,60 @@ ${g.match(/「(.+?)」/)?.[1] ?? g.replace(/^.*?：/, "").slice(0, 20)}後來怎
       return;
   }
 }
+// 人生時間軸（2026-12-17，角色生命檔案）：角色設定把節點存成 data.timeline（最多 10 段；時期最多 40 字、內容最多 1000 字，照字元算）。
+// 聊天的提示詞只讀 background，所以 os/create.js 仍會把同一份接在背景故事最後面（「人生時間軸：」開頭的一段，每段一行「時期：內容」）。
+// 舊角色只有那段文字：ywTLSplit() 整段讀得懂才拆回節點（讀法和 os/create.js 的 tlSplit 一樣），讀不懂就照原文不動。
+const ywTLHead = "人生時間軸：";
+function ywClipCP(s, n) {
+  const c = [...String(s ?? "")];
+  return c.length > n ? c.slice(0, n).join("") : c.join("");
+}
+function ywTLN(t) {
+  if (!Array.isArray(t)) return void 0;
+  const o = t.filter((x) => x && typeof x == "object" && typeof x.t == "string" && x.t.trim()).slice(0, 10).map((x) => ({ p: ywClipCP(String(x.p ?? "").trim(), 40), t: ywClipCP(x.t.trim(), 1e3) }));
+  return o.length ? o : void 0;
+}
+function ywTLText(nodes) {
+  return nodes.map((x) => `${x.p}：${x.t}`).join("\n");
+}
+function ywTLSplit(text) {
+  const s = String(text ?? ""), h = ywTLHead + "\n";
+  let at = s.lastIndexOf(h);
+  while (at > 0 && s[at - 1] !== "\n") at = s.lastIndexOf(h, at - 1);
+  if (at < 0) return { at: -1, body: s, nodes: [], clean: false };
+  const nodes = [];
+  let ok = true;
+  for (const ln of s.slice(at + h.length).split("\n")) {
+    const i = ln.indexOf("：");
+    if (i >= 0 && [...ln.slice(0, i)].length <= 40) nodes.push({ p: ln.slice(0, i), t: ln.slice(i + 1) });
+    else if (nodes.length) nodes[nodes.length - 1].t += "\n" + ln;
+    else ok = false;
+  }
+  const clean = ok && nodes.length > 0 && nodes.length <= 10 && nodes.every((x) => x.t.trim() && [...x.t.trim()].length <= 1e3);
+  return { at, body: s.slice(0, at).replace(/\n$/, ""), nodes: clean ? nodes.map((x) => ({ p: x.p.trim(), t: x.t.trim() })) : [], clean };
+}
+/** 背景故事最後那段剛好就是這份節點（整段字一樣，或整段讀得懂、讀出來一樣）→ 回傳拿掉那段之後的本文；不是就回 null（和 os/create.js 的 tlStrip 一樣） */
+function ywTLStrip(bg, nodes) {
+  if (!nodes || !nodes.length) return null;
+  const s = String(bg ?? ""), t = ywTLHead + "\n" + ywTLText(nodes);
+  if (s === t) return "";
+  if (s.endsWith("\n" + t)) return s.slice(0, s.length - t.length - 1);
+  const cut = ywTLSplit(s);
+  return cut.clean && ywTLText(cut.nodes) === ywTLText(nodes) ? cut.body : null;
+}
+/** 生命檔案「人生故事」用：data.timeline 優先；沒有就從背景故事最後那段讀（讀得懂才算）。background 是拿掉時間軸那段之後的本文 */
+function ywTLView(d) {
+  const bg = String(d?.background ?? ""), own = ywTLN(d?.timeline);
+  if (own) return { timeline: own, from: "data", background: ywTLStrip(bg, own) ?? bg };
+  const cut = ywTLSplit(bg);
+  if (cut.clean) return { timeline: cut.nodes, from: "background", background: cut.body };
+  return { timeline: [], from: null, background: bg };
+}
 function Q7(e) {
   return { id: String(e.id), kind: e.kind, name: String(e.name), avatar: e.avatar ?? null, data: BS(ywKinFix(e.id, st(e.data, {}))), wallet: Number(e.wallet), pinned: !!e.pinned, createdAt: Number(e.created_at) };
 }
 function BS(e) {
-  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 3e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true && e.gradVer !== true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 10, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 10).map((A) => ({ text: A.text.trim().slice(0, 600), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, gradVer: e.gradVer === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel), visit: ywVisitN(e.visit), saveProfile: ywSaveProfN(e.saveProfile), sandbox: e.sandbox === true || void 0, ...ywVerBS(e) };   // sandbox：新手教學的練習角色（照劇本回覆，見 ywSandboxFor）
+  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", timeline: ywTLN(e.timeline), personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 3e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true && e.gradVer !== true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 10, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 10).map((A) => ({ text: A.text.trim().slice(0, 600), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, gradVer: e.gradVer === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel), visit: ywVisitN(e.visit), saveProfile: ywSaveProfN(e.saveProfile), sandbox: e.sandbox === true || void 0, ...ywVerBS(e) };   // sandbox：新手教學的練習角色（照劇本回覆，見 ywSandboxFor）
 }
 // 拉黑（2026-12）：blocked＝你把 TA 拉黑（TA 的訊息、主動來找你都收不到，你也傳不出去）；blockedMe＝TA 把你拉黑（block_user 工具，到 until 自動解除；
 // 這段時間你傳的訊息會被拒收）。兩個都只能從專用的路由或工具改，PUT /api/characters/:id 會把它們拿掉。
@@ -24761,16 +24814,39 @@ function ywSys(e, ch, text, meta = {}) {
   return Et(e, { conversationId: cv.id, sender: "system", kind: "system", content: text, meta: { blockedNote: true, ...meta } });
 }
 // 重置關係：好感、關係進度、約定、情緒狀態回到剛認識；keepMemory 保留 TA 記得的事，不保留就連事件簿一起清。聊天紀錄是否保留由 keepChat 決定。
+// TA 自己的生活（2026-12-17，角色生命檔案）：預設留著。內心生活那份文件只清和你有關的部分（ywRelStripInner），
+// 興趣、目標、作品、TA 眼中的自己、夢、生活足跡都還在。clearLife: true（重置確認裡另外勾的那一項）才整份清掉，
+// 連 TA 的生活／作品／成長足跡（引擎寫的 fp_life_／fp_art_／fp_goal_）一起刪；你們一起做過的事的足跡（訊息、約會、禮物…）不動。
 function ywRelReset(e, ch, o) {
-  const keepMemory = o.keepMemory === true, keepChat = o.keepChat === true, id = ch.id;
+  const keepMemory = o.keepMemory === true, keepChat = o.keepChat === true, clearLife = o.clearLife === true, id = ch.id;
   e.db.tx(() => {
-    for (const t of ["relationship", "char_state", "inner_state", "plans", "unresolved"]) e.db.run(`DELETE FROM ${t} WHERE character_id = ?`, id);
+    for (const t of ["relationship", "char_state", "plans", "unresolved"]) e.db.run(`DELETE FROM ${t} WHERE character_id = ?`, id);
+    if (clearLife) {
+      e.db.run("DELETE FROM inner_state WHERE character_id = ?", id);
+      e.db.run("DELETE FROM footprints WHERE character_id = ? AND ((kind = 'life' AND id LIKE 'fp!_life!_%' ESCAPE '!') OR (kind = 'artifact' AND id LIKE 'fp!_art!_%' ESCAPE '!') OR (kind = 'growth' AND id LIKE 'fp!_goal!_%' ESCAPE '!'))", id);
+    } else {
+      const doc = _m(Hm(e, id));
+      doc && typeof doc == "object" && !Array.isArray(doc) && P$(e, id, JSON.stringify(ywRelStripInner(doc)), e.now().getTime());
+    }
     keepMemory || e.db.run("UPDATE memories SET retracted_at = COALESCE(retracted_at, ?) WHERE character_id = ? AND retracted_at IS NULL", e.now().getTime(), id);
   });
   const cv = Rt(e, id);
   keepChat || ywWipeConv(e, cv.id, { forget: !keepMemory });
-  ywSys(e, ch, keepMemory ? `你和${ch.name}把關係重新來過了，TA 還記得你們說過的事。` : `你和${ch.name}把關係重新來過了，像剛認識一樣。`, { reset: true });
-  return { ok: true };
+  ywSys(e, ch, (keepMemory ? `你和${ch.name}把關係重新來過了，TA 還記得你們說過的事。` : `你和${ch.name}把關係重新來過了，像剛認識一樣。`) + (clearLife ? "TA 自己的生活紀錄也一起清掉了。" : ""), { reset: true });
+  return { ok: true, life: clearLife ? "cleared" : "kept" };
+}
+// 內心生活文件（inner_state，見 vS()）裡和你、和這段關係有關的部分；其餘是 TA 自己的生活，重置關係時留著：
+//   preoccupations／valenceShift：從你們的對話與互動來的心事，以及它壓低的心情底色
+//   awareness：和你互動之後的情緒紀錄，與「這週發現自己…」那一句
+//   share／shareTimes：做完事想跟你分享、還沒說出口的那件（和分享的次數）
+//   thoughts 裡 source 是 hook（你說過、TA 還想追問的事）和 memory（想起和你有關的記憶）的念頭
+//   seen.hooks／hookAt（看過你說的哪些事）、seen.bondDay（今天「關係」目標推進過了沒）
+// 留著的：興趣與每週紀錄、目標、作品、TA 眼中的自己、夢、生活循環與足跡、自己的動態與日記帶出的念頭。
+function ywRelStripInner(d) {
+  const mine = (x) => !(x && typeof x == "object" && (x.source === "hook" || x.source === "memory")), obj = (x) => x && typeof x == "object" && !Array.isArray(x);
+  return { ...d, preoccupations: [], valenceShift: 0, awareness: { events: [], lastAt: null, current: null }, share: null, shareTimes: [],
+    thoughts: obj(d.thoughts) ? { ...d.thoughts, fleeting: au(d.thoughts.fleeting).filter(mine), lingering: au(d.thoughts.lingering).filter(mine) } : d.thoughts,
+    seen: obj(d.seen) ? { ...d.seen, hooks: [], hookAt: 0, bondDay: "" } : d.seen };
 }
 function ywVfLine(ch) {
   const g = String(ch?.data?.gender ?? ""), p = /^(男|male|m)$/i.test(g) ? "他" : /^(女|female|f)$/i.test(g) ? "她" : "他（她）";
@@ -26022,11 +26098,20 @@ function ywEditFact(e, slot, value, characterId, scope) {
 function QJ(e, characterId) {
   return tmA(of(e, characterId), e.now().getTime(), e.data.tuning.facts);
 }
+// s.src：誰寫的（ai／template／record，見 QCA 的 footprints.src）；沒給就是 NULL，讀的時候由 ywFpSrc() 判斷
 function Wi(e, A, t, i, n = "", s = {}) {
-  e.db.run("INSERT OR IGNORE INTO footprints(id, character_id, kind, title, detail, created_at) VALUES(?,?,?,?,?,?)", s.id || Ze("fp_"), A, t, i.slice(0, 80), n.slice(0, 300), typeof s.at == "number" && Number.isFinite(s.at) ? s.at : e.now().getTime());
+  e.db.run("INSERT OR IGNORE INTO footprints(id, character_id, kind, title, detail, created_at, src) VALUES(?,?,?,?,?,?,?)", s.id || Ze("fp_"), A, t, i.slice(0, 80), n.slice(0, 300), typeof s.at == "number" && Number.isFinite(s.at) ? s.at : e.now().getTime(), ywFpSrcs.includes(s.src) ? s.src : null);
 }
 function Y7(e, A, t, i = 50) {
-  return (A ? e.db.all("SELECT * FROM footprints WHERE character_id = ? AND created_at < ? ORDER BY created_at DESC LIMIT ?", A, t ?? Number.MAX_SAFE_INTEGER, i) : e.db.all("SELECT * FROM footprints WHERE created_at < ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, i)).map((s) => ({ id: String(s.id), characterId: s.character_id ?? null, kind: s.kind, title: String(s.title), detail: String(s.detail ?? ""), createdAt: Number(s.created_at) }));
+  return (A ? e.db.all("SELECT * FROM footprints WHERE character_id = ? AND created_at < ? ORDER BY created_at DESC LIMIT ?", A, t ?? Number.MAX_SAFE_INTEGER, i) : e.db.all("SELECT * FROM footprints WHERE created_at < ? ORDER BY created_at DESC LIMIT ?", t ?? Number.MAX_SAFE_INTEGER, i)).map((s) => ({ id: String(s.id), characterId: s.character_id ?? null, kind: s.kind, title: String(s.title), detail: String(s.detail ?? ""), createdAt: Number(s.created_at), src: ywFpSrc(s) }));
+}
+// 足跡是誰寫的（2026-12-17）：有記下來就照記下的；改版前的：引擎替 TA 寫的生活（fp_life_）和作品（fp_art_）足跡不確定是模型還是固定句寫的 → unknown，
+// 其他種類（訊息、通話、約會、禮物、目標…）是依資料整理的紀錄 → record。
+const ywFpSrcs = ["ai", "template", "record"];
+function ywFpSrc(r) {
+  if (ywFpSrcs.includes(r?.src)) return r.src;
+  const id = String(r?.id ?? "");
+  return r?.kind === "life" && id.startsWith("fp_life_") || r?.kind === "artifact" && id.startsWith("fp_art_") ? "unknown" : "record";
 }
 const Br = ["miss", "worry", "share", "curious"], dJ = ["hurt", "anger", "jealousy"], hS = ["miss", "worry", "share", "curious", "hurt", "anger", "jealousy"], ImA = ["companionship", "affection", "sharing", "conflict", "loss", "slighted", "reconciliation", "daily", "farewell", "praise", "tease", "distress", "question", "fiction"], Er = 6e4, wa = 36e5, cmA = 864e5, vl = (e, A, t) => Math.min(t, Math.max(A, e)), gc = (e) => vl(e, 0, 1), Xy = (e) => Math.round(e * 1e3) / 1e3, T7 = (e, A) => typeof e == "number" && Number.isFinite(e) ? e : A, Rm = (e) => Br.includes(e), CmA = (e) => dJ.includes(e);
 function x3(e, A, t) {
@@ -28940,10 +29025,10 @@ function P0A(e, A, t) {
   const i = NS(e).reduce((n, s) => Number.isFinite(s.at) && s.at > n ? s.at : n, -1 / 0);
   return i === -1 / 0 || A - i >= t.self.everyDays * ME;
 }
-function z0A(e, A, t, i) {
+function z0A(e, A, t, i, c) {
   const n = NS(e), s = RJ(A, i);
   if (!s) return n;
-  const r = { version: n.reduce((g, I) => Math.max(g, I.version), 0) + 1, base: s.base, current: s.current, unsure: s.unsure, at: t, vetoed: false };
+  const r = { version: n.reduce((g, I) => Math.max(g, I.version), 0) + 1, base: s.base, current: s.current, unsure: s.unsure, at: t, vetoed: false, src: c === "ai" ? "ai" : "template" };
   return [...n, r].slice(-Math.max(1, i.self.keepVersions));
 }
 function q$(e) {
@@ -29087,6 +29172,35 @@ function au(e) {
 function YC(e) {
   return ji(e) ? e : null;
 }
+// 誰寫的（2026-12-17，角色生命檔案）：ai＝模型寫的；template＝模型沒寫成、用固定句補的（內文不能當成 TA 的話）；
+// 改版前沒有記下來的一律 unknown（舊資料幾乎都是模型寫的，生命檔案標「AI 寫的（模擬）」）
+function ywSrcN(e) {
+  return e === "ai" || e === "template" ? e : "unknown";
+}
+// 興趣的每週紀錄（2026-12-17，角色生命檔案「成長」）：每滿 7 天記一次當時的興趣與熱度（最多 12 個），最多留 26 筆（約半年）；不叫模型。
+const ywIntHistMax = 26, ywIntHistGap = 7 * 864e5;
+function ywIntHistN(e) {
+  const o = [];
+  for (const s of au(e)) {
+    const r = no(s);
+    if (!r || !ji(r.at) || !Array.isArray(r.interests)) continue;
+    o.push({ at: r.at, interests: r.interests.filter((g) => g && typeof g.name == "string" && g.name && ji(g.value)).slice(0, 12).map((g) => ({ name: g.name, value: Math.round(g.value), loved: g.loved === true })) });
+  }
+  return Om(o.sort((a, r) => a.at - r.at), ywIntHistMax);
+}
+function ywIntSnap(e, A, t) {
+  const h = e.interestHistory, last = h[h.length - 1];
+  if (!Object.keys(e.interests).length || last && A - last.at < ywIntHistGap) return false;
+  e.interestHistory = Om([...h, { at: A, interests: LS(e.interests, t).slice(0, 12).map((g) => ({ name: g.name, value: Math.round(g.value), loved: g.loved })) }], ywIntHistMax);
+  return true;
+}
+// 成長足跡（2026-12-17，角色生命檔案）：目標做完、或到期沒做完先放下時，記一筆 kind = growth 的足跡（依資料整理，src = record）。
+// id 固定（fp_goal_角色_目標）＋INSERT OR IGNORE：同一個目標只會有一筆；不算在每天的生活足跡上限裡（那個上限只數 lifeLog），也不叫模型。
+function ywGoalFp(e, A, t, done) {
+  if (!A || typeof A.id != "string" || !A.id || !ji(t)) return;
+  const n = Math.min(A.total, Math.max(0, Math.floor(A.progress) || 0));
+  Wi(e.ctx, e.ch.id, "growth", done ? `完成了目標：${A.title}` : `目標到期，先放下了：${A.title}`, done ? `${A.type}・${A.total}/${A.total}` : `${A.type}・做到 ${n}/${A.total}`, { at: t, id: `fp_goal_${e.ch.id}_${A.id}`, src: "record" });
+}
 function Om(e, A) {
   const t = Math.max(0, Math.floor(A));
   return e.length > t ? e.slice(e.length - t) : e;
@@ -29100,7 +29214,7 @@ function uwA(e, A) {
     if (n.has(g)) continue;
     n.add(g);
     const I = no(r.mood);
-    s.push({ kind: pS, depth: r.depth, dream: r.dream, residue: typeof r.residue == "string" ? r.residue : "", image: r.image, mood: { v: i(I?.v), a: i(I?.a) }, at: r.at, mentionedAt: YC(r.mentionedAt), id: g, wokeAt: YC(r.wokeAt) });
+    s.push({ kind: pS, depth: r.depth, dream: r.dream, residue: typeof r.residue == "string" ? r.residue : "", image: r.image, mood: { v: i(I?.v), a: i(I?.a) }, at: r.at, mentionedAt: YC(r.mentionedAt), id: g, wokeAt: YC(r.wokeAt), src: ywSrcN(r.src) });
   }
   return s.sort((a, r) => a.at - r.at), Om(s, A.state.keepDreams);
 }
@@ -29116,7 +29230,7 @@ function QwA(e, A) {
     const s = no(n);
     if (!s || !ji(s.at) || typeof s.day != "string" || typeof s.action != "string" || typeof s.text != "string" || !s.text) continue;
     const a = typeof s.id == "string" && s.id ? s.id : `lf${Math.floor(s.at)}`;
-    t.has(a) || (t.add(a), i.push({ at: s.at, day: s.day, action: s.action, reason: EwA.includes(s.reason) ? s.reason : "need", steps: ji(s.steps) ? Math.max(1, Math.floor(s.steps)) : 1, label: typeof s.label == "string" ? s.label : "", emoji: typeof s.emoji == "string" ? s.emoji : "", text: s.text, copy: s.copy === true, id: a, writtenAt: YC(s.writtenAt), ...typeof s.interest == "string" && s.interest ? { interest: s.interest } : {} }));
+    t.has(a) || (t.add(a), i.push({ at: s.at, day: s.day, action: s.action, reason: EwA.includes(s.reason) ? s.reason : "need", steps: ji(s.steps) ? Math.max(1, Math.floor(s.steps)) : 1, label: typeof s.label == "string" ? s.label : "", emoji: typeof s.emoji == "string" ? s.emoji : "", text: s.text, copy: s.copy === true, id: a, writtenAt: YC(s.writtenAt), src: ywSrcN(s.src), ...typeof s.interest == "string" && s.interest ? { interest: s.interest } : {} }));
   }
   return i.sort((n, s) => n.at - s.at), Om(i, A.state.keepFootprints);
 }
@@ -29124,7 +29238,7 @@ function dwA(e, A) {
   const t = /* @__PURE__ */ new Set(), i = [];
   for (const n of au(e)) {
     const s = no(n);
-    !s || typeof s.id != "string" || !s.id || t.has(s.id) || typeof s.title != "string" || !ji(s.at) || J$.includes(s.goalType) && (t.add(s.id), i.push({ id: s.id, title: s.title, form: typeof s.form == "string" ? s.form : "", text: typeof s.text == "string" ? s.text : "", at: s.at, goalId: typeof s.goalId == "string" ? s.goalId : "", goalType: s.goalType, ...ji(s.goalTotal) && s.goalTotal >= 1 ? { goalTotal: Math.round(s.goalTotal) } : {} }));
+    !s || typeof s.id != "string" || !s.id || t.has(s.id) || typeof s.title != "string" || !ji(s.at) || J$.includes(s.goalType) && (t.add(s.id), i.push({ id: s.id, title: s.title, form: typeof s.form == "string" ? s.form : "", text: typeof s.text == "string" ? s.text : "", at: s.at, goalId: typeof s.goalId == "string" ? s.goalId : "", goalType: s.goalType, src: ywSrcN(s.src), ...ji(s.goalTotal) && s.goalTotal >= 1 ? { goalTotal: Math.round(s.goalTotal) } : {} }));
   }
   return i.sort((n, s) => n.at - s.at), Om(i, A.state.keepArtifacts);
 }
@@ -29152,7 +29266,7 @@ function pwA(e) {
     if (!n || !ji(n.version) || A.has(n.version) || !ji(n.at)) continue;
     A.add(n.version);
     const s = (a) => typeof a == "string" ? a : "";
-    t.push({ version: n.version, base: s(n.base), current: s(n.current), unsure: s(n.unsure), at: n.at, vetoed: n.vetoed === true });
+    t.push({ version: n.version, base: s(n.base), current: s(n.current), unsure: s(n.unsure), at: n.at, vetoed: n.vetoed === true, src: ywSrcN(n.src) });
   }
   return t.sort((i, n) => i.version - n.version);
 }
@@ -29162,7 +29276,7 @@ function wwA(e, A, t, i) {
 }
 function vS(e, A, t, i) {
   const n = no(e) ?? {}, s = iwA(n.preoccupations, A, i.preoccupation);
-  return ywA({ version: 1, bornAt: ji(n.bornAt) ? n.bornAt : A, cursor: ji(n.cursor) ? n.cursor : A, dreams: uwA(n.dreams, i), dreamTriedAt: YC(n.dreamTriedAt), thoughts: qpA(n.thoughts, A, i.thoughts), life: BwA(g0A(n.life) ? n.life : r0A(A, t.timeZone, i.life)), lifeLog: QwA(n.lifeLog, i), run: hwA(n.run), interests: no(n.interests) ? p0A(n.interests, i.interests) : T$(t.likes ?? [], i.interests), interestsAt: ji(n.interestsAt) ? n.interestsAt : A, goals: M0A(n.goals, i.interests), artifacts: dwA(n.artifacts, i), shareTimes: Om(au(n.shareTimes).filter(ji).sort((a, r) => a - r), i.state.keepSeen), share: fwA(n.share), awareness: mwA(n.awareness), self: pwA(n.self), selfTriedAt: YC(n.selfTriedAt), preoccupations: s, valenceShift: IwA(s, i.preoccupation), seen: wwA(n.seen, A, t, i) }, A);
+  return ywA({ version: 1, bornAt: ji(n.bornAt) ? n.bornAt : A, cursor: ji(n.cursor) ? n.cursor : A, dreams: uwA(n.dreams, i), dreamTriedAt: YC(n.dreamTriedAt), thoughts: qpA(n.thoughts, A, i.thoughts), life: BwA(g0A(n.life) ? n.life : r0A(A, t.timeZone, i.life)), lifeLog: QwA(n.lifeLog, i), run: hwA(n.run), interests: no(n.interests) ? p0A(n.interests, i.interests) : T$(t.likes ?? [], i.interests), interestsAt: ji(n.interestsAt) ? n.interestsAt : A, interestHistory: ywIntHistN(n.interestHistory), goals: M0A(n.goals, i.interests), artifacts: dwA(n.artifacts, i), shareTimes: Om(au(n.shareTimes).filter(ji).sort((a, r) => a - r), i.state.keepSeen), share: fwA(n.share), awareness: mwA(n.awareness), self: pwA(n.self), selfTriedAt: YC(n.selfTriedAt), preoccupations: s, valenceShift: IwA(s, i.preoccupation), seen: wwA(n.seen, A, t, i) }, A);
 }
 function ywA(e, A) {
   if (!ji(A) || !(e.cursor > A || e.life.steppedAt > A || e.thoughts.steppedAt > A)) return e;
@@ -29170,7 +29284,7 @@ function ywA(e, A) {
     const I = n(g);
     return I.promotedAt > A ? { ...I, promotedAt: A } : I;
   }), steppedAt: t(s.steppedAt) }, r = e.awareness;
-  return { ...e, bornAt: t(e.bornAt), cursor: t(e.cursor), dreams: e.dreams.filter((g) => g.at <= A), dreamTriedAt: i(e.dreamTriedAt), thoughts: a, life: e.life.steppedAt > A ? { ...e.life, steppedAt: A, hold: null } : e.life, lifeLog: e.lifeLog.filter((g) => g.at <= A), interestsAt: t(e.interestsAt), artifacts: e.artifacts.map((g) => g.at > A ? { ...g, at: A } : g), shareTimes: e.shareTimes.filter((g) => g <= A), share: e.share && e.share.at > A ? null : e.share, awareness: { ...r, events: r.events.filter((g) => g.at <= A), lastAt: i(r.lastAt), current: r.current && r.current.at > A ? { ...r.current, at: A } : r.current }, self: e.self.map((g) => g.at > A ? { ...g, at: A } : g), selfTriedAt: i(e.selfTriedAt), seen: { ...e.seen, postAt: t(e.seen.postAt) } };
+  return { ...e, bornAt: t(e.bornAt), cursor: t(e.cursor), dreams: e.dreams.filter((g) => g.at <= A), dreamTriedAt: i(e.dreamTriedAt), thoughts: a, life: e.life.steppedAt > A ? { ...e.life, steppedAt: A, hold: null } : e.life, lifeLog: e.lifeLog.filter((g) => g.at <= A), interestsAt: t(e.interestsAt), interestHistory: e.interestHistory.filter((g) => g.at <= A), artifacts: e.artifacts.map((g) => g.at > A ? { ...g, at: A } : g), shareTimes: e.shareTimes.filter((g) => g <= A), share: e.share && e.share.at > A ? null : e.share, awareness: { ...r, events: r.events.filter((g) => g.at <= A), lastAt: i(r.lastAt), current: r.current && r.current.at > A ? { ...r.current, at: A } : r.current }, self: e.self.map((g) => g.at > A ? { ...g, at: A } : g), selfTriedAt: i(e.selfTriedAt), seen: { ...e.seen, postAt: t(e.seen.postAt) } };
 }
 function Hm(e, A) {
   return e.db.get("SELECT data FROM inner_state WHERE character_id = ?", A)?.data ?? null;
@@ -29268,12 +29382,13 @@ function NwA(e, A) {
 function nAA(e, A, t) {
   return A.copy && NwA(e, A.day) < t.life.copyPerDay;
 }
-function sAA(e, A, t) {
+// c：這段文字是誰寫的（"ai"＝模型；其他＝固定句 template）。生命檔案不把 template 的內文當成 TA 的話
+function sAA(e, A, t, c) {
   const { ctx: i, ch: n, doc: s, now: a, t: r } = e;
   if (A.writtenAt != null) return false;
   if (s.lifeLog.filter((I) => I.day === A.day && I.writtenAt != null).length >= r.life.footprintsPerDay) return s.lifeLog = s.lifeLog.filter((I) => I !== A), false;
-  const g = t.trim() || A.text;
-  return Wi(i, n.id, "life", A.label || r.life.actions[A.action]?.label || A.action, g, { at: A.at, id: `fp_life_${n.id}_${A.id}` }), A.text = g, A.writtenAt = a, true;
+  const g = t.trim() || A.text, B = c === "ai" && t.trim() ? "ai" : "template";
+  return Wi(i, n.id, "life", A.label || r.life.actions[A.action]?.label || A.action, g, { at: A.at, id: `fp_life_${n.id}_${A.id}`, src: B }), A.text = g, A.writtenAt = a, A.src = B, true;
 }
 function aAA(e, A, t) {
   const i = ot(e.db), n = A.data, s = [n.persona, n.background, n.distilled, ...(n.circle ?? []).map((a) => `${a.name} ${a.role ?? ""} ${a.personaLine ?? ""}`), i.about, i.meetStory, ...of(e).map((a) => a.value), ...Kl(e, A.id).map((a) => a.content)];
@@ -29294,6 +29409,7 @@ function kwA(e, A, t, i = 30 * 6e4) {
   return { done: n, ongoing: s };
 }
 function oAA(e, A, t) {
+  ywGoalFp(e, A, t, true);
   const i = `ar-${A.id}`;
   if (e.doc.artifacts.some((s) => s.id === i)) return;
   const n = k0A(A, t, e.t.interests);
@@ -29343,9 +29459,9 @@ function rAA(e, A) {
   const t = e.goalTotal ?? A.goals.defaultTotal[e.goalType];
   return { id: e.goalId, type: e.goalType, title: e.title, progress: t, total: t, deadline: e.at, createdAt: e.at };
 }
-function gAA(e, A, t) {
+function gAA(e, A, t, c) {
   const i = t.trim();
-  return A.text || !i ? false : (A.text = i, Wi(e.ctx, e.ch.id, "artifact", `寫了一篇${A.form || "筆記"}：${A.title}`, i, { at: A.at, id: `fp_art_${e.ch.id}_${A.goalId}` }), true);
+  return A.text || !i ? false : (A.text = i, A.src = c === "ai" ? "ai" : "template", Wi(e.ctx, e.ch.id, "artifact", `寫了一篇${A.form || "筆記"}：${A.title}`, i, { at: A.at, id: `fp_art_${e.ch.id}_${A.goalId}`, src: A.src }), true);
 }
 function GwA(e) {
   const { ch: A, doc: t, now: i, t: n } = e, s = t.share;
@@ -29367,17 +29483,17 @@ function ex(e) {
   const { ctx: A, ch: t, doc: i, now: n, t: s } = e;
   return !P0A(i.self, n, s.awareness) || !i.self.length && n - i.bornAt < s.state.selfFirstDays * X$ ? false : GJ(A, t.id);
 }
-function lAA(e, A) {
-  e.doc.self = z0A(e.doc.self, A, e.now, e.t.awareness), e.doc.selfTriedAt = e.now;
+function lAA(e, A, c) {
+  e.doc.self = z0A(e.doc.self, A, e.now, e.t.awareness, c), e.doc.selfTriedAt = e.now;
 }
 function IAA(e) {
   return V0A({ persona: e.ch.data.persona, moodLabel: su(e.ctx, e.ch.id)?.label ?? "" }, e.t.awareness);
 }
 function JwA(e, A) {
   const { doc: t, now: i, t: n } = e;
-  for (const s of [...t.lifeLog]) s.writtenAt != null || s.at > i || nAA(t, s, n) && A() || sAA(e, s, s.text);
-  for (const s of t.artifacts) s.text || s.at > i || A() || gAA(e, s, K$(rAA(s, n.interests), n.interests));
-  ex(e) && !A() && lAA(e, IAA(e));
+  for (const s of [...t.lifeLog]) s.writtenAt != null || s.at > i || nAA(t, s, n) && A() || sAA(e, s, s.text, "template");
+  for (const s of t.artifacts) s.text || s.at > i || A() || gAA(e, s, K$(rAA(s, n.interests), n.interests), "template");
+  ex(e) && !A() && lAA(e, IAA(e), "template");
 }
 function YwA(e, A, t, i) {
   const n = [], s = cwA(e.preoccupations.filter((I) => I.createdAt < A.to));
@@ -29448,7 +29564,10 @@ function WwA(e) {
   for (const C of a.bumps) e.drives[C.drive] = (e.drives[C.drive] ?? 0) + C.amount;
   i.preoccupations = rwA(i.preoccupations, n, s.preoccupation, A.rand).list;
   const r = s.thoughts.stepMin * jJ;
-  n - i.interestsAt >= r && (i.interests = w0A(i.interests, n - i.interestsAt, s.interests), i.interestsAt = n), i.goals = N0A(i.goals, n).goals;
+  n - i.interestsAt >= r && (i.interests = w0A(i.interests, n - i.interestsAt, s.interests), i.interestsAt = n), ywIntSnap(i, n, s.interests);
+  const ywGx = N0A(i.goals, n);
+  i.goals = ywGx.goals;
+  for (const C of ywGx.expired) ywGoalFp(e, C, C.deadline, false);
   const g = i.life, I = I0A(g, KwA(e), e.sched(), s.life, A.rand);
   i.life = I.state, e.lifeSteps = I.steps.length, I.moodImpulse !== 0 && e.impulses.push(I.moodImpulse), iAA(e, I.footprints, e.sched()), vwA(e, g, I.steps, e.sched()), RwA(e), I.steps.length && xwA(e), UwA(e), (e.fresh || a.steps > 0) && _wA(e), n - i.cursor >= r && (i.cursor = n);
 }
@@ -29531,20 +29650,20 @@ async function PwA(e, A) {
   })?.out;
   if (!i) return null;
   const { plan: n, images: s } = i, a = e.data.tuning.inner, r = Go(e);
-  let g = null;
+  let g = null, ywSrc = "template";
   const I = e.llm.get({ characterId: A });
   if (I.name !== "mock") try {
     const E = npA(Kl(e, A), n.at, n.depth, a.dream, e.rand), d = await I.stream({ purpose: "task", tag: "dream", maxTokens: a.state.dreamMaxTokens, system: `${opA(n.depth, a.dream)}
 ${oi(e, "使用者")}`, messages: [{ role: "user", content: rpA({ characterName: i.name, persona: i.persona, material: E, recentImages: s }, a.dream) }], mock: { kind: "summary" } });
-    g = lpA(ms(d), n.depth, n.at, s, a.dream);
+    g = lpA(ms(d), n.depth, n.at, s, a.dream), g && (ywSrc = "ai");
   } catch (E) {
     console.error("[inner] dream generation failed, using a canned dream", E);
   }
   if (Go(e) !== r) return null;
-  g || (g = IpA(n.depth, n.at, s, a.dream, e.rand));
+  g || (g = IpA(n.depth, n.at, s, a.dream, e.rand), ywSrc = "template");
   const C = g, B = jn(e, A, (E) => {
     if (E.doc.dreamTriedAt = Math.max(E.doc.dreamTriedAt ?? n.at, n.at), !C || !yJ(C.kind)) return null;
-    const d = { ...C, id: `dr${Math.floor(C.at)}`, wokeAt: null };
+    const d = { ...C, id: `dr${Math.floor(C.at)}`, wokeAt: null, src: ywSrc };
     return E.doc.dreams.some((f) => f.id === d.id) ? null : (E.doc.dreams.push(d), d.id);
   }), c = B?.out;
   return c ? B.w.doc.dreams.find((E) => E.id === c) ?? null : null;
@@ -29735,11 +29854,54 @@ async function CyA(e, A) {
     const t = jn(e, A);
     if (!t) return nZ;
     const { doc: i, now: n, t: s, ch: a } = t.w, r = t.w.sleep().presence === "asleep", g = s.life.actions[i.life.doing], I = Dg(n, a.data.timezone), C = [...i.dreams].reverse().find((B) => B.mentionedAt != null || n$(B, { now: n, asleep: r, timeZone: a.data.timezone }, s.dream));
-    return { enabled: true, now: { action: i.life.doing, label: g?.label ?? i.life.doing, emoji: g?.emoji ?? "", energy: Math.round(Math.min(1, Math.max(0, i.life.energy / s.life.energyMax)) * 100), needs: Ym.map((B) => ({ name: B, value: Math.round(Math.min(1, Math.max(0, i.life.needs[B] / s.life.needMax)) * 100) })), asleep: r }, interests: LS(i.interests, s.interests).map((B) => ({ name: B.name, value: Math.round(B.value), loved: B.loved })), goals: i.goals.map((B) => ({ id: B.id, type: B.type, title: B.title, progress: B.progress, total: B.total, deadline: B.deadline })), artifacts: [...i.artifacts].reverse().filter((B) => B.text).map((B) => ({ id: B.id, title: B.title, form: B.form, text: B.text, at: B.at })), footprints: i.lifeLog.filter((B) => B.writtenAt != null && B.day === I).map((B) => ({ text: B.text, at: B.at })), dream: C ? { kind: "dream", label: _F, image: C.image, residue: C.residue, depth: C.depth, at: C.at, mentioned: C.mentionedAt != null } : null, thoughts: { count: i.thoughts.fleeting.length + i.thoughts.lingering.length, onMind: i.thoughts.lingering.length > 0 }, preoccupation: Tm(i.preoccupations) ? TwA : null, awareness: i.awareness.current?.line ?? null, self: hAA(i.self) };
+    return { enabled: true, now: { action: i.life.doing, label: g?.label ?? i.life.doing, emoji: g?.emoji ?? "", energy: Math.round(Math.min(1, Math.max(0, i.life.energy / s.life.energyMax)) * 100), needs: Ym.map((B) => ({ name: B, value: Math.round(Math.min(1, Math.max(0, i.life.needs[B] / s.life.needMax)) * 100) })), asleep: r }, interests: LS(i.interests, s.interests).map((B) => ({ name: B.name, value: Math.round(B.value), loved: B.loved })), goals: i.goals.map((B) => ({ id: B.id, type: B.type, title: B.title, progress: B.progress, total: B.total, deadline: B.deadline })), artifacts: [...i.artifacts].reverse().filter((B) => B.text).map((B) => ({ id: B.id, title: B.title, form: B.form, text: B.text, at: B.at, src: B.src })), footprints: i.lifeLog.filter((B) => B.writtenAt != null && B.day === I).map((B) => ({ text: B.text, at: B.at, src: B.src })), dream: C ? { kind: "dream", label: _F, image: C.image, residue: C.residue, depth: C.depth, at: C.at, mentioned: C.mentionedAt != null, src: C.src } : null, thoughts: { count: i.thoughts.fleeting.length + i.thoughts.lingering.length, onMind: i.thoughts.lingering.length > 0 }, preoccupation: Tm(i.preoccupations) ? TwA : null, awareness: i.awareness.current?.line ?? null, self: hAA(i.self) };
   });
 }
 function uyA(e, A, t, i = false) {
   return Number.isFinite(t) ? QAA(e, A, (n) => n.self.some((s) => s.version === t) ? (n.self = X0A(n.self, t, i), hAA(n.self)) : null) : null;
+}
+// ───────── 角色生命檔案（2026-12-17）：GET /api/characters/:id/life ─────────
+// 只讀：不呼叫模型（只看 llm.get().name 判斷有沒有接上真的模型）、不跑每天的生活循環（LY()／jn()）、不寫資料庫。
+// 內心生活文件只在記憶體裡用 vS() 整理（舊資料的來源補成 unknown）；關係照存著的那一列算（GZ() 會補建一列，這裡不會）。
+// 來源 src：ai＝模型寫的；template＝模型沒寫成、只有固定句——內文拿掉（hidden: true），只留標題、日期、種類；
+//   unknown＝改版前的資料（多半是模型寫的）；record＝依資料整理的紀錄。人生故事那幾欄是作者設定（角色資料）。
+// engine.why：資料可能是空的原因（給頁面照實說）——npc、emotionOff（情緒引擎關著，內心生活不會動）、unchatted（你還沒在私聊傳過訊息：
+//   TA 的生活不會請 AI 寫、也不會寫「TA 眼中的自己」）、noModel（沒接上真的模型：只有固定句）、
+//   lifeOff（「主動找你」擋下了，背景不會替 TA 記每天的生活；lifeWhy 是 ywInitOf 的原因 off／none／unchatted）、notStarted（內心生活還沒開始）。
+// 經歷分頁：before＝上一頁的 next（「時間:編號」，也接受只有時間），kinds＝逗號分隔的足跡種類，limit 預設 60、最多 100。
+function ywLifeRel(e, ch) {
+  const t = e.data.tuning.relationship, enabled = pi(ch), track = wi(e, ch), names = [...(GF[track] ?? GF.romance)], row = e.db.get("SELECT * FROM relationship WHERE character_id = ?", ch.id), days = bMA(e, ch.id);
+  if (!row) return { enabled, started: false, track, points: 0, stage: 0, stageName: io(0, track), stageNames: names, stageSince: null, days, log: [] };
+  let n = yMA(row);
+  enabled && (n = ufA(n, e.now().getTime(), Ye(e.now()), t).state);
+  return { enabled, started: true, track, points: n.points, stage: n.stage, stageName: io(n.stage, track), stageNames: names, stageSince: n.stageSince, days, log: enabled ? CfA(n, n.log.length) : [] };
+}
+function ywLifeView(e, ch, q = {}) {
+  const now = e.now().getTime(), d = ch.data ?? {}, tu = e.data.tuning.inner, id = ch.id, raw = _m(Hm(e, id)), started = !!raw && typeof raw == "object" && !Array.isArray(raw);
+  const doc = started ? vS(raw, now, { timeZone: d.timezone, likes: d.likes, latestDiaryDate: "" }, tu) : null, tl = ywTLView(d), sec = Array.isArray(d.secrets) ? d.secrets : [];
+  const story = { background: tl.background, timeline: tl.timeline, timelineFrom: tl.from, birthday: d.birthday ?? null, age: d.age ?? null, occupation: d.occupation ?? null, district: d.district ?? null,
+    circle: (Array.isArray(d.circle) ? d.circle : []).map((c) => ({ name: c.name, role: c.role ?? "", line: c.personaLine ?? "" })), likes: Array.isArray(d.likes) ? d.likes : [], dislikes: Array.isArray(d.dislikes) ? d.dislikes : [],
+    secrets: sec.filter((x) => x && x.revealed).map((x) => ({ text: x.text })), secretsKept: sec.filter((x) => x && !x.revealed).length };
+  const tpl = (x) => x.src === "template";
+  const self = doc ? hAA(doc.self).map((v) => tpl(v) ? { version: v.version, base: "", current: "", unsure: "", at: v.at, vetoed: v.vetoed, src: v.src, hidden: true } : { version: v.version, base: v.base, current: v.current, unsure: v.unsure, at: v.at, vetoed: v.vetoed, src: v.src }) : [];
+  // 經歷：足跡（照時間新到舊；同一毫秒的照編號排，分頁不會漏也不會重複）
+  const kinds = [...new Set(String(q.kinds ?? "").split(",").map((x) => x.trim()).filter((x) => /^[a-z_]{1,24}$/.test(x)))].slice(0, 20), lim = Math.min(100, Math.max(1, Math.floor(Number(q.limit)) || 60));
+  const cur = String(q.before ?? "").match(/^(\d{1,16})(?::([\s\S]{1,200}))?$/), where = ["character_id = ?"], args = [id];
+  kinds.length && (where.push(`kind IN (${kinds.map(() => "?").join(", ")})`), args.push(...kinds));
+  cur && (cur[2] != null ? (where.push("(created_at < ? OR (created_at = ? AND id < ?))"), args.push(Number(cur[1]), Number(cur[1]), cur[2])) : (where.push("created_at < ?"), args.push(Number(cur[1]))));
+  const rows = e.db.all(`SELECT id, kind, title, detail, created_at, src FROM footprints WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ?`, ...args, lim + 1), page = rows.slice(0, lim), last = page[page.length - 1];
+  const counts = {};
+  for (const r of e.db.all("SELECT kind, COUNT(*) n FROM footprints WHERE character_id = ? GROUP BY kind", id)) counts[r.kind] = Number(r.n);
+  const experiences = { items: page.map((r) => { const src = ywFpSrc(r); return { id: String(r.id), kind: r.kind, title: String(r.title), detail: src === "template" ? "" : String(r.detail ?? ""), at: Number(r.created_at), src, ...src === "template" ? { hidden: true } : {} }; }),
+    next: rows.length > lim && last ? `${Number(last.created_at)}:${last.id}` : null, kinds, counts, total: Object.values(counts).reduce((a, b) => a + b, 0) };
+  const artifacts = doc ? [...doc.artifacts].reverse().map((x) => ({ id: x.id, title: x.title, form: x.form, goalType: x.goalType, at: x.at, src: x.src, text: tpl(x) ? "" : x.text, ...!x.text ? { pending: true } : tpl(x) ? { hidden: true } : {} })) : [];
+  const dreams = doc ? [...doc.dreams].reverse().slice(0, 14).map((x) => ({ id: x.id, at: x.at, depth: x.depth, mentioned: x.mentionedAt != null, src: x.src, ...tpl(x) ? { text: "", image: "", residue: "", hidden: true } : { text: x.dream, image: x.image, residue: x.residue } })) : [];
+  const npc = hg(ch.kind), emotion = hc(ch), chatted = GJ(e, id), model = e.llm.get({ characterId: id }).name !== "mock", ini = ywInitOf(e, ch);
+  const why = [npc && "npc", !npc && !emotion && "emotionOff", !chatted && "unchatted", !model && "noModel", !npc && !ini.ok && "lifeOff", !started && "notStarted"].filter(Boolean);
+  return { id, name: ch.name, kind: ch.kind, now, story, growth: { self, relationship: ywLifeRel(e, ch), interestHistory: doc ? doc.interestHistory : [] }, experiences,
+    interests: doc ? LS(doc.interests, tu.interests).map((x) => ({ name: x.name, value: Math.round(x.value), loved: x.loved })) : [],
+    goals: doc ? doc.goals.map((g) => ({ id: g.id, type: g.type, title: g.title, progress: g.progress, total: g.total, deadline: g.deadline, createdAt: g.createdAt })) : [],
+    artifacts, dreams, engine: { npc, emotion, chatted, model, dailyLife: ini.ok, lifeWhy: ini.why, started, since: doc ? doc.bornAt : null, why } };
 }
 function ou(e, A) {
   const t = e.db.get("SELECT data FROM collection WHERE kind = 'call' AND id = ?", A);
@@ -41898,20 +42060,20 @@ async function JxA(e, A, t) {
   for (const I of s) {
     const C = JJ(e, A.id), B = C?.lifeLog.find((f) => f.id === I.id);
     if (!C || !B || B.writtenAt != null) continue;
-    let c = B.text;
+    let c = B.text, ywAi = false;
     const E = Go(e);
     if (nAA(C, B, i)) try {
       const f = [RnA(e, A), u0A({ characterName: A.name, footprint: B, scheduleActivity: r.activityAt(B.at), knownRelatives: g }, i.life), B.interest ? `這件事和 TA 喜歡的「${B.interest}」有關，可以寫進去。` : ""].filter(Boolean).join(`
 `), m = await a.stream({ purpose: "task", tag: "life", maxTokens: i.state.copyMaxTokens, system: `${C0A(i.life)}
 ${oi(e, "使用者")}`, messages: [{ role: "user", content: f }], mock: { kind: "summary" } });
-      c = B0A(m, B.text, g, i.life);
+      c = B0A(m, B.text, g, i.life), ywAi = a.name !== "mock" && c !== B.text;
     } catch (f) {
       console.error("[inner] footprint copy failed, using the plain line", f);
     }
-    const d = c;
+    const d = c, ywSrc = ywAi ? "ai" : "template";
     db(e, A, (f) => {
       const m = f.doc.lifeLog.find((p) => p.id === I.id);
-      return m ? sAA(f, m, d) : false;
+      return m ? sAA(f, m, d, ywSrc) : false;
     }, E);
   }
 }
@@ -41930,10 +42092,10 @@ ${oi(e, "使用者")}`, messages: [{ role: "user", content: E }], mock: { kind: 
     } catch (E) {
       console.error("[inner] artifact failed, using the plain text", E);
     }
-    const c = B || K$(I, i.interests);
+    const c = B || K$(I, i.interests), ywSrc = B && a.name !== "mock" ? "ai" : "template";
     db(e, A, (E) => {
       const d = E.doc.artifacts.find((f) => f.id === g.id);
-      return d ? gAA(E, d, c) : false;
+      return d ? gAA(E, d, c, ywSrc) : false;
     }, C);
   }
 }
@@ -41941,17 +42103,19 @@ async function TxA(e, A) {
   const t = e.data.tuning.inner, i = db(e, A, (r) => ex(r) ? { previous: q$(r.doc.self), awareness: r.doc.awareness.current?.line ?? "" } : null);
   if (!i) return;
   const n = Go(e);
-  let s = null;
+  let s = null, ywReal = false;
   try {
-    const r = Kl(e, A.id).slice(0, Math.max(0, t.state.selfMemories)).map((I) => I.content), g = await e.llm.get({ characterId: A.id }).stream({ purpose: "task", tag: "self", maxTokens: t.state.selfMaxTokens, system: `${Z0A(t.awareness)}
+    const ywL = e.llm.get({ characterId: A.id });
+    ywReal = ywL.name !== "mock";
+    const r = Kl(e, A.id).slice(0, Math.max(0, t.state.selfMemories)).map((I) => I.content), g = await ywL.stream({ purpose: "task", tag: "self", maxTokens: t.state.selfMaxTokens, system: `${Z0A(t.awareness)}
 ${oi(e, "使用者")}`, messages: [{ role: "user", content: q0A({ characterName: A.name, persona: A.data.persona, previous: i.previous, moodLabel: su(e, A.id)?.label ?? "", awareness: i.awareness ? [i.awareness] : [], memories: r }) }], mock: { kind: "summary" } });
     s = RJ(ms(g), t.awareness);
   } catch (r) {
     console.error("[inner] self-description failed, using the plain text", r);
   }
-  const a = s;
+  const a = s, ywSrc = a && ywReal ? "ai" : "template";
   db(e, A, (r) => {
-    ex(r) && lAA(r, a ?? IAA(r));
+    ex(r) && lAA(r, a ?? IAA(r), ywSrc);
   }, n);
 }
 const OxA = {}, HxA = {}, _xA = {};
@@ -47633,6 +47797,10 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.get("/api/characters/:id/inner", async (c) => {
     const E = c.req.param("id");
     return zA(A.db, E) ? (await LY(A, E), c.json(await CyA(A, E))) : c.json({ error: "not found" }, 404);
+  }), i.get("/api/characters/:id/life", (c) => {
+    // 角色生命檔案（只讀，不叫模型、不跑 LY()）：見 ywLifeView
+    const E = zA(A.db, c.req.param("id"));
+    return E ? c.json(ywLifeView(A, E, { before: c.req.query("before"), kinds: c.req.query("kinds"), limit: c.req.query("limit") })) : c.json({ error: "not found" }, 404);
   }), i.post("/api/characters/:id/self/:version/veto", async (c) => {
     const E = c.req.param("id");
     if (!zA(A.db, E)) return c.json({ error: "not found" }, 404);
@@ -47928,7 +48096,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     return c.json({ serverTime: E, timezone: A.cfg.timezone, ...A.llm.providerStatus(), mcp: $w(A), push: { subscriptions: A.push?.count ?? 0 }, sse: { clients: A.bus.connected }, scheduler: { upcoming: d, failed: f }, rhythm: { ...m, text: m.rhythm ? rZ(m.rhythm) : null } });
   }), i.get("/api/export", (c) => {
     const E = {};
-    for (const d of ["characters", "relations", "conversations", "messages", "turns", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);
+    for (const d of ["characters", "relations", "conversations", "messages", "turns", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "footprints", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);   // footprints：TA 的足跡（生命檔案的「經歷」，2026-12-17 起一起匯出）
     for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_")) && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
     E.sticker_cats = A.db.all("SELECT * FROM sticker_cats");
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
