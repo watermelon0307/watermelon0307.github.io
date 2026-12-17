@@ -749,6 +749,30 @@ K4b。檔案：`yw-angel.js`（檔尾一段「舊版社團搬到新版（K4b）�
   - 回歸：全部 `node tools/device-test/run.js`（含 `legacy-clubs`、`angel-room`）、`moments.e2e.mjs`（含 `--angel`）、`perf-test/angel-live.e2e.mjs`、`perf-test/angel-query.mjs`、`char-test/ta-phone.e2e.mjs`、`split.mjs --check`、`architecture.mjs --check`、`offline*.test.mjs`。CI 本來就跑 `angel` 篩選、`legacy-clubs` 和 `PERF_ONLY=angel`，不用加。
 - **已知限制**：舊版廣場上掛在社團的動態（`posts.club_id`）不搬，清單照實寫幾則留在舊版。居民在新版只是名字，不會說話；舊版群聊之後說的話要回舊版按「補上新訊息」才帶過來（不會自動同步）。搬來的社團沒有舊版的圖示和顏色（新版社團沒有這兩欄）。模型的回覆剛好和範本句一字不差時也標「範例」（和 7q 一樣）。「移除帶入的紀錄」用的是共用的 `AN.confirm`（`an-core.js`），它的兩顆按鈕是 40px 高，不是這個工作包的檔案，這次沒改。
 
+## 7bl. ANGEL FM 音樂房：在電台裡和 2～4 位你的角色一起聽，角色輪流說一句，聽完各寫一筆「一起聽」（2026-12-17）
+
+F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api/listen/log`）上面。電台頁的工具列多一顆「和角色一起聽」：選 2～4 位**你自己的**角色，依序放這個電台歌單裡的網易雲歌（只有 `YWNcmClient.playurl` 拿得到的真歌）。**你在這個畫面上、歌真的在放的時候**，角色輪流對正在放的那首說一句；每一句用**說話那位角色自己綁的模型**、標「AI 生成」、附根據。結束（按「結束一起聽」、關掉、換分頁、離開 App）時，每位角色的聊天室各寫一筆「一起聽」的紀錄（同一條 `/api/listen/log` 的寫法），只寫真的放過的歌。
+
+- **改了哪些檔**：`yw-angel-room.js`（`cfgOf` 多保留 `cfg.band` 一行；檔尾新的「音樂房（F3）」一段：`BAND`、`bandStatus`／`bandStart`／`bandStep`／`bandEnd`／`bandCfg`／`setBandCfg`）、`index.app.js`（`/api/listen/log` 的內容搬成頂層函式 `ywListenLogDo(A, d, E)`，路由改成呼叫它，行為不變，多兩個選填欄位 `where`、`with`；用量名稱 `SyA.angel_band`＝「ANGEL FM 音樂房」；`ywAnRoomApp` 檔尾六條路由）、`os/angel/an-fm.js`（電台工具列多一顆按鈕、`AN.fm.pause`；檔尾一個獨立的 IIFE＝音樂房畫面 `AN.band`）、`os/Angel.html`（an-fm.js 改 `?v=20261217band`）。沒有新表、沒有改 `angel.css`、`sw.js`、`index.html`、版本號、自主活動預設值、年齡／戀愛門檻。
+- **路由**（都在 `ywAnRoomApp`，`band(D)`＝電台的 `fm(D)` 再加 `D.listenLog`）：
+  - `GET /api/an/rooms/:id/band`：你的角色清單（能不能一起聽、為什麼不能：停用／封鎖／禁言／在睡覺／沒有模型）、要放的歌（電台歌單 `picks`）、上限、今天用量、這一段 `session`。不寫資料、不呼叫模型。
+  - `POST /api/an/rooms/:id/band { cast }`：開始（2～4 位你的角色、不重複；不合格 400，別人的電台 403，停播 409）。上一段沒結束的先照常收尾（寫紀錄）。
+  - `POST /api/an/rooms/:id/band/step { song:{ncm}, pos, dur, visible, only?, force? }`：前端在歌放到 12 秒以後、畫面看得到時才送。`song.ncm` 一定要在歌單裡；`pos ≥ 10` 秒才把這首記成「真的放過」。`only:'heard'` 只記放過、不叫模型（每天上限用完或暫停時也照樣記，紀錄才對）。回 `{ made, msg?, why, notice, day, song }`。
+  - `POST /api/an/rooms/:id/band/end { song, pos }`：結束；回 `{ logged:[{id,name}], skipped:[{id,name,why}], songs, minutes }`。重複送回 `duplicate`。
+  - `GET／POST /api/an/band/cfg { dayCap }`：音樂房每天最多幾句（0～120 的整數，0＝角色不說話、歌照樣放；預設 30）。
+- **一句怎麼寫**（`bandStep`）：先過閘門——暫停／暫停所有自主活動、關掉模型、安靜時段、每天上限 0 或用完、這首已經滿 3 句（`song-done`）、兩句之間不到 20 秒（`gap`，回 `nextAt`）、同一台正在寫（`busy`）、你剛說了很難受的話（`crisis`，10 分鐘內不叫模型、附 `help`）。再挑這首還沒說過、最久沒說話、**有自己模型**的那位（被你封鎖／禁言、在睡覺、示範用的假模型或教學角色的不算；全部不能說時照實回 `no-model`／`asleep`／`silent`）。計費 `ywK: YWAngel.BILL_K`（`'angel'`）、`tag:'angel_band'`、`purpose:'task'`、`maxTokens:200`；請求取消（`c.req.raw.signal`）會傳到模型，**寫到一半就離開的那句不存**；模型回來時再檢查一次暫停、AI 關閉、這一段還是同一段，不是就 409 不存。驗收：JSON `{"text"}` 或短的純文字、≤60 字、過 `D.bad`、只准提正在放的這首《歌名》、跟最近的話太像（≥0.6）不收（`rejected`）；模型出錯用 ANGEL 的 `failOf`，要你處理的（額度、金鑰）先停著，按「再試一次」（`force`）才再叫。存成 `an_room_msgs` 的 `gen:'ai'`，`basis.facts`＝「正在放：《歌名》— 歌手（網易雲）」「一起聽的：你、A、B…」（TA 和你在一起聽聽過這首時多一行）。上限：每首最多 3 句、每位每首最多 1 句、每天 30 句（可調）。
+- **畫面**（an-fm.js 檔尾，`AN.band`）：選角色（說明卡、可勾選的角色列 `role=checkbox`、主持人先勾好、不能選的寫原因、要放的歌、成本說明＋「調整每天上限」、「開始一起聽」只在 2～4 位且歌單有歌時可按）；一起聽（舞台：誰在聽、正在放的歌、播放／下一首、這首說了幾句、今天 x/cap、歌單、「結束一起聽」；說明列照實寫後端的 notice；角色的話列表，每則標「AI 生成」，點開看全文和根據＋「這是 AI 依角色資料、用 TA 自己的模型寫的，不是 TA 本人說的」；歌單（真的放過幾首）；你說的話走 `/api/an/rooms/:id/msgs`，很難受的話給求助資源）；結束（照實寫在誰的聊天室留了紀錄，沒有歌真的放過就說沒寫）。放不了的歌照實寫、停一下跳下一首，**不換別首、沒有替代音檔**；瀏覽器擋自動播放時照實說「按播放」。
+  - **退出即停**：沒有 setInterval、不輪詢；只靠 audio 的 `timeupdate` 決定要不要問下一句。疊上別的抽屜（例如「這句話」）、`wos:park`／`visibilitychange`／`W.onVisibility(false)` 先停（取消請求、清計時、停聲音），回來接著放；關掉、換分頁（包住 `AN.room.stopAll`）、`pagehide`＝離開：停聲音、放掉音檔、取消請求、送 `/band/end` 寫紀錄。打開音樂房時電台本身在放的會先停（`AN.fm.pause`）。
+- **聽完的紀錄**：`bandFinish` 對每位角色呼叫 `D.listenLog`（＝`ywListenLogDo`）：`songs`＝這一段真的放到 10 秒以上的歌、`minutes`、`chat`＝你說的（很難受的那句不帶）和 TA 自己說的最後 8 句、`where`＝「ANGEL.NET 電台「名稱」的音樂房」、`with`＝其他一起聽的。聊天室多一行「🎧 你和 A、B、C在ANGEL.NET 電台「…」的音樂房一起聽了…」、`listenHist` 多一筆、記憶多一筆 `source:'listen'`。沒有歌真的放過就不寫（`none`）；角色被刪了（`gone`）或寫失敗（`failed`）照實列在 `skipped`。
+- **設定與資料**：`an:band.cfg`（每天上限）、`an:band.st`（今天用了幾次），都在 `an:%` 底下（`YWAngel.rollback` 會一起清）；這一段的狀態在 `an_rooms.cfg.band`（JSON 欄位，舊程式讀 cfg 時會忽略）。
+- **遷移**：沒有。不建表、不改表。
+- **回滾**：revert 這個提交（電台工具列的「和角色一起聽」消失；`/api/listen/log` 回到原本的寫法，行為一樣）。已經存的角色的話留在 `an_room_msgs`（`gen:'ai'`＋根據，照常顯示在電台的房間紀錄裡）；寫進聊天室的「一起聽」紀錄和記憶是一般的資料，留著。要乾淨可以 `DELETE FROM settings WHERE key LIKE 'an:band.%'`；`an_rooms.cfg.band` 留著無害。
+- **測試**：
+  - `node tools/device-test/run.js angel-fm`（`angel-fm.test.js` 檔尾 F3 六段，225 項）：開始的驗證（人數、別人的角色、重複、停播、別人的電台）；3 位角色時每首最多 3 句、每位 1 句、每句用自己的模型、計費參數、根據；各種閘門（暫停、AI 關閉、安靜時段、上限 0／用完、gap、busy、睡覺、封鎖、沒有模型、看不到畫面、歌不在歌單）；驗收／失敗／取消／寫到一半暫停／寫到一半結束／很難受的話／你的話過 `userText`；結束時每位一筆、只寫真的放過的歌、沒放過不寫、上一段自動收尾、被封鎖的照實跳過；原始碼（路由在交易裡、`signal`、`ywListenLogDo`、用量名稱、畫面 44px／沒有他她）。
+  - `tools/voice-music-test/voice-music.e2e.mjs` 檔尾 `bandRoom()`（`VM_ONLY=band` 只跑這段；CI 本來就跑整支）：真的頁內後端，假模型（每位角色綁不同的模型名）、同網域的假網易雲。手機：選角色（主持人先勾、1 位按不了）→ 3 位開始 → 第一首真的放（playurl 186016）→ 兩首各 3 句、每位 1 句、每句的模型是那位角色的 → 每則「AI 生成」、今天 6/30 → 點一句看根據（疊上時歌停、沒有請求）→ `wos:park` 停、1.5 秒內沒有請求、`wos:unpark` 接著放 → 結束：**每位角色的聊天室各一筆「一起聽」、各一筆記憶、各一筆 listenHist**，寫在哪裡、放過的兩首 → 再一次、模型故意慢時關掉：請求取消、那句沒存、聲音停、之後只送一次 `/band/end`、沒有網易雲請求。iPad 820×1180：選角色、一起聽、換分頁就離開而且寫了三筆。兩種尺寸都檢查沒有左右捲動、按鈕 44px、沒有他／她、沒有程式錯誤。
+  - 回歸：全部 `node tools/device-test/run.js`、`perf-test/angel-fm.e2e.mjs`、`perf-test/angel-live.e2e.mjs`、`PERF_ONLY=angel perf.mjs`、`char-test/ta-phone.e2e.mjs`（一起聽過的紀錄）、`split.mjs --check`、`architecture.mjs --check`、`offline*.test.mjs`、`offline-carry.mjs`（選用資源沒變）。
+- **還沒做／限制**：角色只對「正在放的這首」說話，不會互相接話成長對話；不會換歌、點歌（歌單只有你能加）；沒有用 `/api/listen/now/swap`（會在每位角色的聊天室各丟一張「換歌」卡），所以聊天裡的「正在一起聽」不會亮，聽完才寫紀錄；只有你自己的角色能來（別人的帳號、NPC 不行）；一段沒有單獨的句數上限（靠每首 3 句和每天上限）；畫面沒有新的樣式（沿用直播／電台的 class，`angel.css` 沒改）。
+
 ## 7q. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
 
 - **朋友圈**（`os/Moments.dc.html`）：

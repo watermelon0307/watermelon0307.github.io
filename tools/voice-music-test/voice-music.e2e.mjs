@@ -979,6 +979,265 @@ async function quickVoice(ctx0) {
   const t = await waitThread(mf, (t) => t.some((m) => m.voice && /陪你/.test(m.voice.tx)), '語音訊息出現');
   return { mf, cid, ch, v1: t.find((m) => m.voice && /陪你/.test(m.voice.tx)) };
 }
+/* ================= ANGEL FM 音樂房（F3）：在電台裡和 3 位角色一起聽 =================
+   真的頁內後端（yw-angel-room.js 的 band*、/api/an/rooms/:id/band…、/api/listen/log 同一個 ywListenLogDo）；模型換成假的（每位角色綁一個不同的模型名），
+   網易雲換成同網域的假伺服器（/bandncm）。為了不等，把「播到第幾秒才問」「兩句之間」調短。
+   1. 電台頁「和角色一起聽」：選 3 位、開始；歌真的在放時角色輪流說一句（AI 生成＋根據），每首歌不超過上限、每位最多 1 句，各用自己的模型
+   2. 疊上「這句話」、外殼收起來：停聲音、取消請求；回來接著放
+   3. 結束：每位角色的聊天室各一筆一起聽的紀錄、各一筆記憶（source listen），只寫真的放過的歌
+   4. 寫到一半就離開：請求取消、那句沒存、聲音停、之後沒有任何請求
+   5. iPad 820×1180：選角色、一起聽的畫面 */
+const BAND_HOST = 'llm.band.invalid';
+const BM = { calls: [], delay: 0, n: 0, aborted: 0 };
+const BAND_LINES = ['前奏一下來整個房間都安靜了', '這段鼓點好像在走夜路', '副歌的和聲讓人想把窗戶打開', '貝斯在後面慢慢推著走', '尾奏收得很乾淨，捨不得換下一首', '人聲貼得好近，像在耳邊說話', '吉他刷得很輕，適合發呆', '這個轉調我每次都會起雞皮疙瘩', '節奏慢下來的地方最好聽', '混音很乾淨，連呼吸聲都聽得到', '想像在海邊的堤防上聽', '鋼琴一出來心就軟了'];
+function bandWav(sec, hz) {
+  const rate = 8000, n = Math.floor(rate * sec), buf = Buffer.alloc(44 + n * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVE', 8); buf.write('fmt ', 12); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(Math.sin(i / rate * hz * 2 * Math.PI) * 1500), 44 + i * 2);
+  return buf;
+}
+const BAND_SONG = bandWav(8, 330);
+const BNCM = { reqs: [] };
+async function bandOpen(w, h) {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  const ctx = await BR.newContext({ viewport: { width: w, height: h }, locale: 'zh-TW', colorScheme: 'light', serviceWorkers: 'block', hasTouch: w <= 820, isMobile: w < 500 });
+  await ctx.route('**/*', (route) => { const u = route.request().url(); return u.startsWith(BASE + '/') || u.startsWith('data:') || u.startsWith('blob:') || u.indexOf(BAND_HOST) >= 0 ? route.fallback() : route.abort(); });
+  await ctx.route('**/' + BAND_HOST + '/**', async (route) => {
+    const req = route.request();
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (/\/models/.test(req.url())) return route.fulfill({ status: 200, headers: { 'content-type': 'application/json', ...cors }, body: JSON.stringify({ object: 'list', data: [{ id: 'band-a', object: 'model' }] }) });
+    let body = {}; try { body = JSON.parse(req.postData() || '{}'); } catch (e) { body = {}; }
+    const sys = (body.messages || []).filter((m) => m.role === 'system').map((m) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n');
+    let text = '{}';
+    const who = (sys.match(/你只替「([^」]+)」說話/) || [])[1];
+    if (who) {
+      const song = (sys.match(/正在放：《([^》]+)》/) || [])[1];
+      BM.calls.push({ at: Date.now(), who, model: body.model, song, sys });
+      text = JSON.stringify({ text: BAND_LINES[BM.n++ % BAND_LINES.length] });
+      if (BM.delay) await sleep(BM.delay);
+    }
+    const out = 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: text }, finish_reason: null }] }) + '\n\n' +
+      'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) + '\n\ndata: [DONE]\n\n';
+    try {
+      if (body.stream) return await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8', ...cors }, body: out });
+      return await route.fulfill({ status: 200, headers: { 'content-type': 'application/json; charset=utf-8', ...cors }, body: JSON.stringify({ id: 'x', object: 'chat.completion', model: body.model, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) });
+    } catch (e) { BM.aborted++; }
+  });
+  await ctx.route(/\/ncm_web\/public-config\.js$/, (route) => route.fulfill({ status: 200, headers: { 'content-type': 'text/javascript' }, body: 'window.WARMTH_NCM_PUBLIC_CONFIG = Object.freeze({ apiBase: location.origin + "/bandncm", timeoutMs: 2500 });' }));
+  await ctx.route(/\/bandncm\//, async (route) => {
+    const u = new URL(route.request().url());
+    BNCM.reqs.push({ at: Date.now(), path: u.pathname, q: u.searchParams.get('id') || '' });
+    const j = (o) => route.fulfill({ status: 200, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify(o) });
+    if (u.pathname.endsWith('/api/playurl')) return j({ id: +u.searchParams.get('id'), url: u.origin + '/bandncm/audio/' + u.searchParams.get('id') + '.wav', br: 128000, freeTrial: false });
+    if (u.pathname.endsWith('/api/health')) return j({ ok: true });
+    if (/\/audio\//.test(u.pathname)) return route.fulfill({ status: 200, headers: { 'content-type': 'audio/wav', 'accept-ranges': 'none' }, body: BAND_SONG });
+    return route.fulfill({ status: 404, body: '{}' });
+  });
+  const p = await ctx.newPage(), errs = [];
+  p.setDefaultTimeout(15000);
+  p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
+  const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.beta.welcome.v1': '1', 'warmth.guide.offer.v1': '1', 'warmth.create.auto': 'off', 'warmth.tutorial': JSON.stringify({ steps: {}, hints: false }), yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
+  await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
+  await p.goto(BASE + '/index.html?from=intro');
+  await p.waitForFunction(() => window.__yuwenLocal && window.WarmthOS && document.getElementById('root') && document.getElementById('root').children.length, null, { timeout: 60000 });
+  await sleep(1500);
+  return { ctx, p, errs };
+}
+async function bandUntil(fn, label, ms = 15000) {
+  const t = Date.now(); let last;
+  while (Date.now() - t < ms) { try { last = await fn(); if (last) return last; } catch (e) { last = e && e.message; } await sleep(200); }
+  ok(false, label + '（等太久）', last); return null;
+}
+async function bandLayout(f, label, scope) {
+  const g = await f.evaluate((scope) => {
+    const de = document.documentElement, small = [], root = document.querySelector(scope) || document.body;
+    for (const b of root.querySelectorAll('button')) {
+      const r = b.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(b).visibility === 'hidden' || b.closest('[hidden]')) continue;
+      const af = getComputedStyle(b, '::after'), big = af && af.content !== 'none' && af.position === 'absolute', ex = (k) => big ? Math.max(0, -parseFloat(af[k]) || 0) : 0;
+      if (r.height + ex('top') + ex('bottom') < 43.5 || r.width + ex('left') + ex('right') < 43.5) small.push((b.textContent || b.getAttribute('aria-label') || b.className).trim().slice(0, 16) + ' ' + Math.round(r.width) + '×' + Math.round(r.height));
+    }
+    const scrollers = [...root.querySelectorAll('*')].filter((e) => { const s = getComputedStyle(e); return /auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1 && !e.matches('.an-nav, .an-subs, .an-stories'); }).map((e) => e.className);
+    const ui = (root.innerText || '').replace(/其他/g, '');
+    return { sw: de.scrollWidth, cw: de.clientWidth, small, scrollers, gender: /[他她]/.test(ui) ? ui.match(/.{0,8}[他她].{0,8}/)[0] : '' };
+  }, scope);
+  ok(g.sw <= g.cw + 1 && !g.scrollers.length, label + '：沒有左右捲動', g);
+  ok(!g.small.length, label + '：按鈕至少 44px', g.small);
+  ok(!g.gender, label + '：介面上沒有「他／她」', g.gender);
+}
+const bandShot = async (p, f, name) => { shotN++; await f.evaluate(() => document.getElementById('antoast')?.classList.remove('on')).catch(() => {}); await sleep(500); await p.screenshot({ path: join(SHOTS, String(shotN).padStart(2, '0') + '-' + name + '.png') }); };
+const bandDb = (p, sql, ...args) => p.evaluate(([sql, args]) => YWVecMemApp.db.all(sql, ...args), [sql, args]);
+async function bandSetup(p) {
+  const prov = await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + BAND_HOST + '/v1', apiKey: 'band-test-dummy', model: 'band-default', makeDefault: true } });
+  ok(prov.status === 200 && prov.body && prov.body.id, '（準備）接上測試用的假模型', prov.status);
+  const chars = [];
+  for (const [name, model] of [['江嶼', 'band-m1'], ['夏棠', 'band-m2'], ['林深', 'band-m3']]) {
+    const r = await api(p, '/api/characters', { body: { name, kind: 'custom', data: { age: '27', relation: '朋友', persona: '喜歡聽歌，說話慢慢的。' } } });
+    const ch = r.body.character || r.body;
+    await api(p, '/api/characters/' + ch.id, { method: 'PUT', body: { data: { model: { providerId: prov.body.id, model } } } });   // 每位角色綁自己的模型
+    chars.push({ id: ch.id, name, model });
+  }
+  await api(p, '/api/an/tick', { body: { sync: true, syncOnly: true } });
+  const acc = await bandDb(p, 'SELECT id, name, habit FROM an_accounts WHERE mine = 1 AND active = 1');
+  for (const a of acc) { const h = JSON.parse(a.habit || '{}'); h.sleep = null; await p.evaluate(([h, id]) => YWVecMemApp.db.run('UPDATE an_accounts SET habit = ? WHERE id = ?', h, id), [JSON.stringify(h), a.id]); }
+  ok(chars.every((c) => acc.some((a) => a.id === c.id)), '（準備）3 位角色整理成 ANGEL.NET 帳號', acc.map((a) => a.name));
+  const rid = (await api(p, '/api/an/rooms', { body: { kind: 'radio', title: '雨夜電車', host: chars[0].id, topic: '城市夜景' } })).body.id;
+  await api(p, '/api/an/rooms/' + rid + '/fm/picks', { body: { song: { ncm: 33894312, title: '情非得已', artist: '庾澄慶' }, on: true } });
+  await api(p, '/api/an/rooms/' + rid + '/fm/picks', { body: { song: { ncm: 186016, title: '晴天', artist: '周杰倫' }, on: true } });
+  ok(!!rid, '（準備）江嶼的電台、歌單 2 首網易雲的歌', rid);
+  await p.evaluate(() => { Object.assign(YWAngelRoom.BAND, { gap: 400, heard: 1 }); });
+  return { chars, rid };
+}
+async function bandAngel(p) {
+  await p.evaluate(() => WarmthOS.nav('Angel.html', {}));
+  const f = await waitFrame(p, 'Angel.html');
+  await f.waitForFunction(() => window.AN && AN.band && AN.fm && document.querySelector('#anmain') && !document.querySelector('#anmain .an-skel'), null, { timeout: 30000 });
+  await f.evaluate(() => {
+    Object.assign(AN.band.T, { first: 1, skip: 600, gap: 400 });
+    if (window.__spy) return;
+    window.__spy = [];
+    const o = WOS.api;
+    WOS.api = function (path, opt) { const e = { path, at: Date.now(), body: opt && opt.body, aborted: false }; window.__spy.push(e); if (opt && opt.signal) opt.signal.addEventListener('abort', () => { e.aborted = true; }); return o.call(this, path, opt); };
+  });
+  return f;
+}
+async function bandStation(f, rid) {
+  await f.evaluate((rid) => AN.fm.open(rid), rid);
+  await f.waitForSelector('.an-fm .an-fm-stage');
+  await sleep(300);
+  await f.click('.an-fm [data-a=band-open]');
+  await f.waitForSelector('#ansheet .an-band-pick');
+  await sleep(500);
+}
+const bandSt = (f) => f.evaluate(() => AN.band.state());
+const bandSpy = (f, since, re) => f.evaluate(([since, re]) => (window.__spy || []).filter((e) => e.at >= since && new RegExp(re).test(e.path)).map((e) => ({ path: e.path, aborted: e.aborted, body: e.body })), [since, re]);
+
+async function bandRoom() {
+  console.log('\nANGEL FM 音樂房（F3）：3 位角色一起聽（手機 390×844）');
+  const { ctx, p, errs } = await bandOpen(390, 844);
+  const { chars, rid } = await bandSetup(p);
+  const f = await bandAngel(p);
+  await bandStation(f, rid);
+  // ---- 1 選誰一起聽 ----
+  const rows = await f.$$eval('#ansheet [data-cast]', (b) => b.map((x) => ({ id: x.getAttribute('data-cast'), on: x.getAttribute('aria-checked'), t: x.textContent })));
+  ok(rows.length === 3 && rows.find((r) => r.id === chars[0].id).on === 'true' && rows.filter((r) => r.on === 'true').length === 1, '選角色：列出你的 3 位角色，主持人（江嶼）先勾好', rows);
+  ok(await f.evaluate(() => document.querySelector('#ansheet [data-a=band-start]').disabled), '只選 1 位：「開始一起聽」按不了（要 2～4 位）');
+  const intro = await f.textContent('#ansheet .an-band-pick');
+  ok(/AI 生成/.test(intro) && /《晴天》、《情非得已》/.test(intro) && /一起聽」的紀錄/.test(intro) && /最多 3 句、每位最多 1 句/.test(intro), '說明：每句 AI 生成、放的是歌單裡的網易雲歌、每首上限、聽完寫紀錄', intro.slice(0, 300));
+  await bandLayout(f, '音樂房：選角色', '#ansheet');
+  await bandShot(p, f, 'band-phone-pick');
+  for (const c of chars.slice(1)) await f.click('#ansheet [data-cast="' + c.id + '"]');
+  ok(!(await f.evaluate(() => document.querySelector('#ansheet [data-a=band-start]').disabled)), '選了 3 位：可以開始');
+  const tStart = Date.now();
+  await f.click('#ansheet [data-a=band-start]');
+  // ---- 2 歌真的在放時，角色輪流說一句 ----
+  await bandUntil(async () => { const s = await bandSt(f); return s && s.on && s.phase === 'play' && !s.paused; }, '開始一起聽：第一首真的在放', 15000);
+  ok(BNCM.reqs.some((r) => /\/api\/playurl$/.test(r.path) && r.q === '186016'), '放的是歌單第一首（網易雲 id 186016，YWNcmClient.playurl）', BNCM.reqs.map((r) => r.path + '?' + r.q));
+  await bandUntil(async () => (await bandSt(f)).msgs >= 3, '第一首：3 位都說了一句', 20000);
+  await bandUntil(async () => { const s = await bandSt(f); return s.i === 1 && s.phase === 'play'; }, '第一首放完：接著放第二首（情非得已）', 20000);
+  await bandUntil(async () => (await bandSt(f)).msgs >= 6, '第二首：3 位又各說了一句', 20000);
+  await bandShot(p, f, 'band-phone-room');
+  await f.evaluate(() => { const b = document.querySelector('#ansheet .an-sh-b'); if (b) b.scrollTop = 0; });
+  await bandShot(p, f, 'band-phone-stage');
+  await bandLayout(f, '音樂房：一起聽', '#ansheet');
+  await sleep(1500);
+  const rows2 = await bandDb(p, "SELECT author, text, basis, gen FROM an_room_msgs WHERE room = ? AND kind = 'msg' AND author <> 'me' ORDER BY created_at, id", rid);
+  const by = {};
+  rows2.forEach((m) => { const s = (JSON.parse(m.basis).facts[0].match(/《([^》]+)》/) || [])[1]; (by[s] = by[s] || []).push(m.author); });
+  ok(Object.keys(by).length === 2 && Object.values(by).every((a) => a.length <= 3 && new Set(a).size === a.length), '每首歌的回覆不超過上限（每首最多 3 句、每位最多 1 句）', by);
+  ok(rows2.every((m) => m.gen === 'ai' && /正在放：《(晴天|情非得已)》/.test(m.basis) && /一起聽的：你、江嶼、夏棠、林深/.test(m.basis)), '每一句 gen=ai，根據寫正在放的歌和一起聽的有誰', rows2.slice(0, 2));
+  const mdl = Object.fromEntries(chars.map((c) => [c.name, c.model]));
+  ok(BM.calls.length === rows2.length && BM.calls.every((c) => mdl[c.who] === c.model), '每一句用說話那位角色自己綁的模型（江嶼 band-m1、夏棠 band-m2、林深 band-m3）', BM.calls.map((c) => c.who + ':' + c.model));
+  ok(BM.calls.every((c) => c.song === '晴天' || c.song === '情非得已'), '模型只在歌真的在放時被叫，提示裡是正在放的那首');
+  const dom = await f.$$eval('#ansheet [data-chat] [data-a=band-msg]', (b) => b.map((x) => x.textContent));
+  ok(dom.length === rows2.length && dom.every((t) => /AI 生成/.test(t) && /AI/.test(t)), '畫面上每一則角色的話都標「AI 生成」', dom.slice(0, 2));
+  const usage = await f.evaluate(() => document.querySelector('#ansheet [data-a=band-cap]').textContent);
+  ok(new RegExp('今天 ' + rows2.length + '/30 次').test(usage), '寫出今天音樂房用了幾次（' + rows2.length + '/30）', usage);
+  // ---- 3 點一句看根據（疊上抽屜：先停）、外殼收起來（先停），回來接著放 ----
+  await bandUntil(async () => { const s = await bandSt(f); return s.phase === 'play' || s.phase === 'end'; }, '還在放或放完了');
+  await f.evaluate(() => { const a = document.querySelector('#ansheet audio[data-k=band]'); if (a && a.paused) document.querySelector('#ansheet [data-a=band-song][data-i="0"]').click(); });
+  await bandUntil(async () => { const s = await bandSt(f); return s.phase === 'play' && !s.paused; }, '從第一首重新放');
+  await f.click('#ansheet [data-chat] [data-a=band-msg]');
+  await f.waitForSelector('#ansheet .an-lv-why');
+  const why = await f.textContent('#ansheet .an-lv-why');
+  ok(/AI 生成/.test(why) && /根據：正在放：《/.test(why) && /不是 TA 本人說的/.test(why), '點一句：全文、「AI 生成」、根據、「不是 TA 本人說的」', why);
+  await sleep(300);
+  const cov = await f.evaluate(() => ({ st: AN.band.state(), a: document.querySelectorAll('audio') ? [...document.querySelectorAll('audio')].every((x) => x.paused) : true }));
+  ok(cov.st && !cov.st.playing && !cov.st.req && cov.a, '疊上「這句話」：歌停了、沒有進行中的請求', cov);
+  await bandShot(p, f, 'band-phone-why');
+  await f.evaluate(() => document.querySelector('#ansheet .an-sh-h [data-a=close]').click());
+  await bandUntil(async () => { const s = await bandSt(f); return s && s.playing && !s.paused; }, '關掉「這句話」：接著放');
+  await f.evaluate(() => window.dispatchEvent(new CustomEvent('wos:park')));
+  await sleep(400);
+  const parked = await bandSt(f);
+  ok(parked && !parked.playing && !parked.req && !parked.timer && parked.paused, '外殼收起畫面：歌停、計時和請求都清掉', parked);
+  const tPark = Date.now();
+  await sleep(1500);
+  ok((await bandSpy(f, tPark, '/band')).length === 0 && !BM.calls.some((c) => c.at >= tPark), '收起來的時候：沒有任何音樂房請求、沒有呼叫模型');
+  await f.evaluate(() => window.dispatchEvent(new CustomEvent('wos:unpark')));
+  await bandUntil(async () => { const s = await bandSt(f); return s.playing && !s.paused; }, '回到畫面：接著放');
+  // ---- 4 結束：每位角色各一筆一起聽的紀錄 ----
+  await f.click('#ansheet [data-a=band-end]');
+  await f.waitForSelector('#ansheet .an-band-sum');
+  const sum = await f.textContent('#ansheet .an-band-sum');
+  ok(/江嶼、夏棠、林深 的聊天室留下「一起聽」的紀錄/.test(sum), '結束：照實說已經在三位的聊天室留下紀錄', sum);
+  ok(await f.evaluate(() => [...document.querySelectorAll('audio')].every((a) => a.paused)), '結束後沒有在出聲的音檔');
+  const logs = await bandDb(p, "SELECT m.conversation_id cid, m.content FROM messages m WHERE m.kind = 'system' AND m.content LIKE '🎧%' ORDER BY m.created_at");
+  const conv = await bandDb(p, "SELECT id, members, settings FROM conversations WHERE type = 'direct'");
+  const cidOf = (id) => (conv.find((c) => c.members === JSON.stringify([id])) || {}).id;
+  ok(chars.every((c) => logs.filter((l) => l.cid === cidOf(c.id)).length === 1), '聽完後每位角色各寫一筆 log（聊天室各一行）', logs.map((l) => l.content));
+  ok(logs.length === 3 && logs.every((l) => /在ANGEL\.NET 電台「雨夜電車」的音樂房一起聽了/.test(l.content) && /《晴天》/.test(l.content) && /《情非得已》/.test(l.content)), '紀錄寫在哪裡一起聽、真的放過的兩首歌', logs.map((l) => l.content));
+  const mem = await bandDb(p, "SELECT character_id, content FROM memories WHERE source = 'listen'");
+  ok(chars.every((c) => mem.filter((m) => m.character_id === c.id).length === 1) && mem.every((m) => /音樂房/.test(m.content)), '每位角色各一筆記憶（source listen），TA 之後會記得', mem.map((m) => m.content.slice(0, 60)));
+  ok(chars.every((c) => { const s = JSON.parse((conv.find((x) => x.id === cidOf(c.id)) || {}).settings || '{}'); return Array.isArray(s.listenHist) && s.listenHist.length === 1 && s.listenHist[0].songs.includes('晴天'); }), '每位的 listenHist 也多一筆（之後電台候選歌和聊天都看得到）');
+  await bandShot(p, f, 'band-phone-end');
+  // ---- 5 寫到一半就離開：請求取消、那句沒存、聲音停、之後沒有任何請求 ----
+  await f.click('#ansheet [data-a=band-again]');
+  await f.waitForSelector('#ansheet .an-band-pick');
+  for (const c of chars.slice(1)) await f.click('#ansheet [data-cast="' + c.id + '"]');
+  BM.delay = 5000;
+  const n0 = (await bandDb(p, "SELECT COUNT(*) n FROM an_room_msgs WHERE room = ? AND kind = 'msg' AND author <> 'me'", rid))[0].n;
+  await f.click('#ansheet [data-a=band-start]');
+  await bandUntil(async () => (await bandSt(f) || {}).req, '開始後角色正在想第一句（模型故意慢）', 15000);
+  const tLeave = Date.now();
+  await f.evaluate(() => document.querySelector('#ansheet .an-sh-h [data-a=close]').click());
+  await sleep(600);
+  ok(await f.evaluate(() => AN.band.state() === null), '關掉音樂房：狀態清空');
+  const ab = await bandSpy(f, tLeave - 8000, '/band/step');
+  ok(ab.some((e) => e.aborted), '寫到一半的那句：請求取消了', ab);
+  ok(await f.evaluate(() => [...document.querySelectorAll('audio')].every((a) => a.paused && !a.getAttribute('src'))), '聲音停了、音檔放掉');
+  await sleep(5500);
+  const n1 = (await bandDb(p, "SELECT COUNT(*) n FROM an_room_msgs WHERE room = ? AND kind = 'msg' AND author <> 'me'", rid))[0].n;
+  ok(n1 === n0, '模型晚到的那句：沒有存進房間', [n0, n1]);
+  const after = await bandSpy(f, tLeave, '/band');
+  ok(after.every((e) => /\/band\/end$/.test(e.path)) && after.length === 1, '離開之後只送了一次「結束」，沒有再問角色', after.map((e) => e.path));
+  ok(BNCM.reqs.filter((r) => r.at > tLeave + 50).length === 0, '離開之後沒有網易雲的請求');
+  BM.delay = 0;
+  ok(errs.filter((e) => !/AbortError|aborted/i.test(e)).length === 0, '音樂房（手機）：沒有程式錯誤', errs);
+  await ctx.close();
+
+  console.log('\nANGEL FM 音樂房（F3）：iPad 820×1180');
+  BM.calls.length = 0;
+  const c2 = await bandOpen(820, 1180);
+  const s2 = await bandSetup(c2.p);
+  const f2 = await bandAngel(c2.p);
+  await bandStation(f2, s2.rid);
+  await bandLayout(f2, 'iPad 音樂房：選角色', '#ansheet');
+  await bandShot(c2.p, f2, 'band-ipad-pick');
+  for (const c of s2.chars.slice(1)) await f2.click('#ansheet [data-cast="' + c.id + '"]');
+  await f2.click('#ansheet [data-a=band-start]');
+  await bandUntil(async () => (await bandSt(f2) || {}).msgs >= 2, 'iPad：角色開始說話', 20000);
+  await bandLayout(f2, 'iPad 音樂房：一起聽', '#ansheet');
+  await bandShot(c2.p, f2, 'band-ipad-room');
+  await f2.evaluate(() => document.querySelector('#annav [data-tab=live]').click());
+  await sleep(800);
+  ok(await f2.evaluate(() => AN.band.state() === null && [...document.querySelectorAll('audio')].every((a) => a.paused)), 'iPad：換分頁就離開，聲音停');
+  const lg2 = await bandDb(c2.p, "SELECT COUNT(*) n FROM messages WHERE kind = 'system' AND content LIKE '🎧%'");
+  ok(lg2[0].n === 3, 'iPad：換分頁離開也寫了三筆一起聽的紀錄', lg2);
+  ok(c2.errs.filter((e) => !/AbortError|aborted/i.test(e)).length === 0, '音樂房（iPad）：沒有程式錯誤', c2.errs);
+  await c2.ctx.close();
+}
+
 async function run() {
   unit();
   await ncmUnit();
@@ -986,6 +1245,10 @@ async function run() {
   if (process.env.VM_ONLY === 'ncm') {   // 開發用：只跑網易雲用戶端
     await ncmShared();
     await ncmTimeout();
+    return;
+  }
+  if (process.env.VM_ONLY === 'band') {   // 開發用：只跑 ANGEL FM 音樂房（F3）
+    await bandRoom();
     return;
   }
   if (process.env.VM_ONLY === 'listen') {   // 開發用：只跑一起聽
@@ -1008,6 +1271,7 @@ async function run() {
   await listenDemo();
   await ncmShared();
   await ncmTimeout();
+  await bandRoom();
 }
 
 const chromium = await loadPlaywright();
