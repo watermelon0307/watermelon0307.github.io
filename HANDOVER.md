@@ -596,6 +596,22 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 遷移：沒有改資料表、沒有新的設定鍵。回滾：還原這次提交即可（.ics 回到舊的匯出；`Cq` 退回後 App 裡 `/api/todos` 又會 500）。
 - 已知限制：還沒有畫面讀它；已經去過的約會、一起聽、日記、情侶空間的日子只在 TA 的手機行事曆；本機後端在瀏覽器裡，手機的行事曆 App 連不到 `.ics` 網址（伺服器版才連得到）。
 
+## 7af. 設定 › 待辦與行事曆接上真資料，「讓 TA 知道你的行程」真的有作用（2026-12-17）
+
+- **以前**：整頁是寫死的示範資料（「和沈硯一起聽〈餘溫〉」那幾個行程、三筆待辦），新增的待辦只在記憶體裡；開關存在 `warmth.settings.sync`，沒有任何程式讀它；TA 用 `add_todo` 加的真待辦在 OS 裡哪裡都看不到。
+- **待辦**（`os/Settings.dc.html` 的待辦頁）：讀寫 `/api/todos`（GET／POST／PUT／DELETE）。新增時可以選到期時間（`datetime-local`，這台裝置的時間）；勾選＝`PUT {done}`（TA 加的那件做完時，後端本來就會讓那位 TA 回一句）；刪除一定先問（那一列換成「刪掉「…」？刪掉就找不回來」＋「留著」「刪除」）。TA 加的寫「TA（名字）幫你加的」（角色刪掉了只寫「TA 幫你加的」）。做完的收在「看做完的 N 件」，最多列最近 50 件（其他的照實寫還在）。設定首頁那一列寫真的「N 件待辦，本週 M 個安排」。
+- **本週**：就是 `GET /api/life/calendar`（7y）那一週，不另外整理：「你的安排」＝`src=todo,plan,reminder,date,birthday,anniversary,event`，「加上 TA 的一天」＝全部來源（含 AI 排的行程）。每一筆標 API 給的 `label`（AI 生成／依資料整理／作者設定），寫是誰的（TA 加的待辦、某某的一天、TA 在別的時區時「某某那邊 08:00」），整天的寫「整天」。上一週／下一週／回本週。行程看不到的原因照 API 的 `notes` 寫（還沒到能看行程的關係、那天是範本）；一頁 500 筆、最多讀 4 頁，再多照實寫「還有 N 筆沒有載入」。週的日期用年月日建，不加毫秒（夏令時間不會錯一天）。
+- **即時**：轉接器（`os/adapters.js` 的 Settings 那段最後）訂閱後端事件：`refresh` 的 `todos`（`PiA` 新增時發，TA 在聊天裡加的）、`life:share`、`characters`、`all`，設定頁看得到時馬上重讀，看不到時等回來（`WOS.onVisibility`）再讀；換身分先作廢還沒回來的請求、清掉畫面再讀。
+- **「讓 TA 知道你的行程」**：`GET／PUT /api/life/share`（`index.app.js` 的 `ywLifeShare*`，在共用行事曆那段後面；路由在 `/api/life/calendar` 旁邊），設定鍵 `yw:lifeShare`＝`{todos, at, from?}`，沒存過＝開著（跟以前的行為一樣）。`PUT {todos:boolean}`，格式錯 400；`PUT {todos, ifUnset:true}` 只在還沒存過時寫（回 `kept:true` 表示沒寫）。寫了發 `refresh life:share`。
+  - **開著**：聊天工具 `list_todos` 只給「你自己記的」和「這位 TA 幫你記的」（`ywTodosFor`），**別的角色幫你記的不給**（以前全部都給，會把 B 的聊天裡記的事漏給 A）；最多 30 件、1500 字，多的寫「還有 N 件沒有列出」；時間寫成「12/18（週五）15:00」，過期的標「已過期」，這位 TA 記的標「（你幫對方記的）」。`complete_todo` 也只在這幾件裡找（順手修：標題空白時以前會勾掉第一件）。
+  - **關著**：`list_todos` 只回「對方沒有開放待辦（…）」，一個標題都沒有；`complete_todo` 只找得到這位 TA 自己幫你記的；`add_todo` 照常（TA 幫你記一件不會讓 TA 看到別的）。工具描述也照實寫。這個開關只管待辦：你和這位 TA 約好的監督計畫（`plans`，本來就是你請 TA 盯的）、TA 答應的提醒、生日照舊在聊天提示裡。
+  - **舊值搬家**：設定頁第一次在 App 裡載入時，`warmth.settings` 裡有舊版的 `sync`（布林）而且還沒搬過，就 `PUT {todos: sync, ifUnset:true}` 一次；後端已經有值（比較新）就不蓋。搬過在 `warmth.settings` 記 `lifeShareMoved`（舊的 `sync` 留著不刪）。單獨打開設定頁（沒有 `WOS.live`）什麼都不讀、不寫，照實說「要從餘溫主畫面打開」。
+  - **暫停所有自主活動（7aa）**：這個開關管的是「TA 回覆時看得到什麼」，不是自主行為，暫停不會改它、它也不會改暫停。暫停中 TA 不會自己傳訊息，所以只剩你開始的聊天（TA 回你的那一輪）會用到 `list_todos`；不管有沒有暫停，看得到什麼都照這個開關。
+- **檔案**：`os/Settings.dc.html`（待辦頁、`EVENTS`／`DEF.todos`／`DEF.sync` 拿掉）、`os/adapters.js`（Settings 轉接器最後一段）、`index.app.js`（`ywLifeShare*`、`ywTodosFor`、`ywListTodos`、`/api/life/share`、`list_todos`／`complete_todo` 兩個工具）、`tools/check/life-share.test.mjs`、`tools/perf-test/todos.e2e.mjs`、`.github/workflows/check.yml`。
+- **測試**：`node tools/check/life-share.test.mjs`（22 項：預設開著、ifUnset 不蓋掉、開著只給你的和這位 TA 的、各看各的、過期與時間格式、30 件／1500 字上限、關著一個標題都沒有、complete_todo 找得到的範圍）；`PLAYWRIGHT_MODULE=… node tools/perf-test/todos.e2e.mjs`（46 項，`TODOS_SHOTS=資料夾` 存截圖）：舊的「關」搬上後端、後端有值不蓋；空的照實說、沒有示範資料；畫面上新增（含到期時間）→ 重新整理還在；聊天時模型叫 `add_todo` → 設定頁寫「TA（林知夏）幫你加的」；後端插一筆角色的待辦＋`refresh todos` → 開著的設定頁馬上出現；本週兩種模式每一天＝`GET /api/life/calendar` 那一天；**抓送給模型的請求**：開著時工具結果有你的和這位 TA 的、沒有別的 TA 的，從畫面關掉後那一輪請求裡沒有任何待辦標題、只有「對方沒有開放待辦」；刪除先問；勾選；手機 390×844、iPad 820×1180 沒有左右捲動、按得到的至少 44px（開關外觀 52×32，`::after` 把可以點的範圍補到 44px）、沒有「他／她」。都加進 CI。
+- **遷移**：沒有改資料表；新設定鍵 `yw:lifeShare`（資料庫設定，跟身分、跟雲端存檔走），沒存過＝開著＝以前的行為。這台裝置多一個 `warmth.settings.lifeShareMoved`。**回滾**：還原這次提交；要讓舊程式完全回到以前，再刪掉 settings 的 `yw:lifeShare` 那一列（舊程式不讀它，留著也沒影響）。注意：還原後 `list_todos` 又會把別的角色幫你記的待辦給每一位 TA 看。
+- **已知限制**：iPhone 的 `datetime-local` 是系統的選擇器，沒有「整天」；待辦還不能改標題、改時間（只能勾、刪、新增）；「訂閱到手機行事曆」沒有放：本機後端在瀏覽器裡，手機的行事曆 App 連不到那個網址（7y）。
+
 ## 7aa. 一鍵暫停所有自主活動（2026-12-17）
 
 - **在哪裡**：設定 → 陪伴與聊天 →「誰可以主動找你」（`os/Proactive.html`）最上面一張卡「暫停所有自主活動」。按下去 TA 們不再自己傳訊息、打電話、發動態、寫生活紀錄，ANGEL.NET、世界頻道也停；你傳訊息、打電話，TA 照常回。暫停中卡片列出每一項「現在／恢復後」，下面一顆「恢復」。卡片下方新增「今天的背景 AI 用量」（標「依資料整理」）：讀 `usage` 表今天 00:00 起的紀錄、照用量頁同一份名稱（`SyA`，N1 加了 ANGEL.NET；另補「世界頻道」「串門」，不認得的寫「其他（tag）」），你自己開始的聊天、通話、遊戲（`chat`、`call`、`neon_*`…）另外寫一個總數，不混在背景裡。

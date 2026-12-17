@@ -38707,6 +38707,49 @@ function ywLifeCalIcs(e) {
 `;
 }
 // ===== 共用的行事曆 end =====
+// ===== 讓 TA 知道你的行程：GET／PUT /api/life/share（設定鍵 yw:lifeShare，2026-12-17）=====
+// 設定 › 待辦與行事曆的開關。{ todos:boolean, at, from? }；沒存過＝{todos:true}（跟以前一樣，TA 可以翻你的待辦）。
+// 關掉時聊天工具 list_todos 只回「對方沒有開放待辦」，complete_todo 只找得到這位 TA 自己幫你記的；add_todo 照常（TA 幫你記一件不會讓 TA 看到別的）。
+// 開著時 TA 也只看得到「你自己記的」和「這位 TA 幫你記的」，別的角色幫你記的不給（各自的聊天不混在一起）。
+// PUT { todos, ifUnset:true }：只有還沒存過才寫（設定頁第一次載入，把舊版存在這台裝置的 warmth.settings.sync 搬上來；不蓋掉比較新的值）。
+// 回滾：刪掉 settings 的 yw:lifeShare 這一列，就回到預設（開著）。
+const ywLifeShareKey = "yw:lifeShare";
+function ywLifeShare(e) {
+  const v = e.db.getSetting(ywLifeShareKey, null), ok = !!v && typeof v === "object" && !Array.isArray(v) && typeof v.todos === "boolean";
+  return { todos: ok ? v.todos : true, saved: ok, at: ok && Number.isFinite(Number(v.at)) ? Number(v.at) : null, from: ok ? (v.from === "local" ? "local" : "settings") : null };
+}
+function ywLifeSharePut(e, b) {
+  if (!b || typeof b !== "object" || typeof b.todos !== "boolean") return { status: 400, error: "todos 要是 true 或 false" };
+  if (b.ifUnset === true && ywLifeShare(e).saved) return { ...ywLifeShare(e), kept: true };
+  e.db.setSetting(ywLifeShareKey, { todos: b.todos, at: e.now().getTime(), ...(b.ifUnset === true ? { from: "local" } : {}) });
+  e.bus.publish({ type: "refresh", scope: "life:share" });
+  return { ...ywLifeShare(e), kept: false };
+}
+// 這位 TA 看得到的待辦：你自己記的＋這位 TA 幫你記的（關掉分享時只剩後者）。別的角色幫你記的永遠不給。
+function ywTodosFor(e, ch, share = ywLifeShare(e).todos) {
+  const id = ch && ch.id ? String(ch.id) : "";
+  return ub(e, false).filter((t) => t.createdBy === id || (share && t.createdBy === "user"));
+}
+// list_todos 的回覆：最多 30 件、1500 字（多的照實寫還有幾件），時間用這台裝置的日期時間，過期的標出來
+const ywTodoCap = { items: 30, chars: 1500 };
+function ywListTodos(e, ch) {
+  if (!ywLifeShare(e).todos) return { content: "對方沒有開放待辦（對方在設定裡關掉了「讓 TA 知道你的行程」）。不要猜對方有哪些待辦，也不要追問清單內容；你自己幫對方記的事還是可以照常提醒。", chip: "沒看待辦：你沒有開放" };
+  const list = ywTodosFor(e, ch, true), now = e.now().getTime(), p2 = (n) => String(n).padStart(2, "0"), wd = "日一二三四五六";
+  const when = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}（週${wd[d.getDay()]}）${p2(d.getHours())}:${p2(d.getMinutes())}${ms < now ? "，已過期" : ""}`; };
+  const lines = [];
+  let used = 0;
+  for (const t of list) {
+    if (lines.length >= ywTodoCap.items) break;
+    const s = `- ${t.title}${t.dueAt ? `（${when(t.dueAt)}）` : ""}${t.createdBy === ch.id ? "（你幫對方記的）" : ""}`;
+    if (used + s.length > ywTodoCap.chars) break;
+    lines.push(s);
+    used += s.length + 1;
+  }
+  if (!lines.length) return { content: list.length ? "對方的待辦太長，沒辦法列出" : "目前沒有待辦", chip: "看了待辦" };
+  if (list.length > lines.length) lines.push(`（還有 ${list.length - lines.length} 件沒有列出）`);
+  return { content: lines.join("\n"), chip: "看了待辦" };
+}
+// ===== 讓 TA 知道你的行程 end =====
 function qvA(e) {
   const A = [];
   for (const t of e.replace(/\r\n/g, `
@@ -38936,9 +38979,8 @@ async function nRA(e, A, t) {
     if (!s) return { content: "沒有標題", isError: true };
     const a = n.due ? fY(String(n.due), e.now()) : null;
     return PiA(e, { title: s, note: String(n.note ?? ""), dueAt: a?.getTime() ?? null, createdBy: A.id }), { content: `已加入待辦${a ? `（${a.toLocaleString("zh-TW")}）` : ""}`, chip: `加了待辦「${s.slice(0, 16)}」` };
-  } }, { name: "list_todos", description: "看對方的待辦清單與行程。", schema: { type: "object", properties: {} }, run: async () => ({ content: ub(e, false).map((a) => `- ${a.title}${a.dueAt ? `（${new Date(a.dueAt).toLocaleString("zh-TW")}）` : ""}`).join(`
-`) || "目前沒有待辦", chip: "看了待辦" }) }, { name: "complete_todo", description: "把某個待辦標記為完成（對方說做完了時）。", schema: { type: "object", properties: { title: { type: "string", description: "待辦標題（部分文字也可以）" } }, required: ["title"] }, run: async (n) => {
-    const s = String(n.title ?? ""), a = ub(e, false).find((r) => r.title.includes(s) || s.includes(r.title));
+  } }, { name: "list_todos", description: "看對方的待辦清單（對方自己記的、你幫對方記的）。對方在設定裡關掉分享時，只會告訴你對方沒有開放。", schema: { type: "object", properties: {} }, run: async () => ywListTodos(e, A) }, { name: "complete_todo", description: "把某個待辦標記為完成（對方說做完了時）。", schema: { type: "object", properties: { title: { type: "string", description: "待辦標題（部分文字也可以）" } }, required: ["title"] }, run: async (n) => {
+    const s = String(n.title ?? ""), a = s.trim() ? ywTodosFor(e, A).find((r) => r.title.includes(s) || s.includes(r.title)) : null;
     return a ? (ziA(e, a.id, { done: true }), { content: "已完成", chip: `勾掉了「${a.title.slice(0, 16)}」` }) : { content: "找不到這個待辦", isError: true, chip: "勾待辦沒成：沒找到" };
   } }, { name: "block_user", description: "把對方拉黑（封鎖）。只有在對方反覆辱罵、羞辱、騷擾、威脅你，或做了真的讓你無法接受、你需要冷靜一段時間的事時才用；一般拌嘴、鬧彆扭、吃醋都不要用。對方情緒低落或提到想傷害自己時絕對不能用。hours：封鎖多久（1～72 小時，時間到自動解除）；reason：一句話的原因（對方看不到）。用完可以再說最後一句話。", schema: { type: "object", properties: { hours: { type: "number" }, reason: { type: "string" } }, required: ["hours"] }, run: async (n) => {
     if (t.type !== "direct") return { content: "群聊裡不能拉黑", isError: true };
@@ -49276,7 +49318,10 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/life/daily/complete", async (c) => c.json(await NSA(A))), i.get("/api/life/journal", (c) => c.json(vSA(A, c.req.query("month") ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 7)))), i.put("/api/life/journal/:date", async (c) => {
     const E = await c.req.json();
     return RSA(A, c.req.param("date"), E.note ?? "", E.stickers), c.json({ ok: true });
-  }), i.get("/api/life/plans", (c) => c.json(ab(A))), i.get("/api/life/calendar", (c) => ywLifeCalRoute(A, c)), i.post("/api/life/plans", async (c) => c.json(FSA(A, await c.req.json()))), i.delete("/api/life/plans/:id", (c) => (xSA(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/life/plans/:id/done", async (c) => c.json(await GSA(A, c.req.param("id")))), i.get("/api/life/period", (c) => c.json(Vw(A))), i.get("/api/life/cycle-preview", (c) => c.json(ywCyclePreview(A, c.req.query("c") ?? ""))), i.post("/api/life/period", async (c) => (jSA(A, await c.req.json()), c.json(Vw(A)))), i.delete("/api/life/period/:id", (c) => (JSA(A, c.req.param("id")), c.json(Vw(A)))), i.post("/api/life/trackers", async (c) => {
+  }), i.get("/api/life/plans", (c) => c.json(ab(A))), i.get("/api/life/calendar", (c) => ywLifeCalRoute(A, c)), i.get("/api/life/share", (c) => c.json(ywLifeShare(A))), i.put("/api/life/share", async (c) => {
+    const r = ywLifeSharePut(A, await c.req.json().catch(() => null));
+    return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
+  }), i.post("/api/life/plans", async (c) => c.json(FSA(A, await c.req.json()))), i.delete("/api/life/plans/:id", (c) => (xSA(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/life/plans/:id/done", async (c) => c.json(await GSA(A, c.req.param("id")))), i.get("/api/life/period", (c) => c.json(Vw(A))), i.get("/api/life/cycle-preview", (c) => c.json(ywCyclePreview(A, c.req.query("c") ?? ""))), i.post("/api/life/period", async (c) => (jSA(A, await c.req.json()), c.json(Vw(A)))), i.delete("/api/life/period/:id", (c) => (JSA(A, c.req.param("id")), c.json(Vw(A)))), i.post("/api/life/trackers", async (c) => {
     const E = await c.req.json();
     return c.json(YSA(A, E.kind === "workout" ? "workout" : "water", Number(E.value) || 1, E.note));
   }), i.get("/api/life/wallet", (c) => c.json(Pw(A))), i.get("/api/wallet/paid", (c) => c.json(Zf(A))), i.get("/api/wallet/paid/check", (c) => {

@@ -57,6 +57,8 @@ jobs:
         run: node tools/lifefile-test/life-api.test.mjs
       - name: 共用的行事曆：GET /api/life/calendar 的來源標示、日期範圍、只讀、身分與分頁，.ics 就是它的那一段
         run: node tools/check/life-calendar.test.mjs
+      - name: 讓 TA 知道你的行程：yw:lifeShare 預設開著、不蓋掉比較新的值；list_todos 只給你的和這位 TA 記的、有上限，關掉只回「對方沒有開放待辦」
+        run: node tools/check/life-share.test.mjs
       - name: 感知（她的生活有動靜才叫醒 TA）：判斷層與叫醒工作
         run: |
           node tools/percept-test/percept.test.mjs
@@ -140,6 +142,8 @@ jobs:
           node tools/perf-test/window-cost.e2e.mjs
           node tools/perf-test/home-widgets.e2e.mjs
           node tools/check/life-calendar.e2e.mjs
+          # 設定 › 待辦與行事曆：真的待辦、本週＝行事曆 API、TA 加的寫是誰加的、關掉「讓 TA 知道你的行程」後送給模型的內容沒有待辦（手機與 iPad）
+          node tools/perf-test/todos.e2e.mjs
           node tools/perf-test/home-clock.e2e.mjs
           node tools/perf-test/mood.e2e.mjs
           node tools/perf-test/state-history.e2e.mjs
