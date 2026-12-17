@@ -39969,7 +39969,10 @@ async function ywWebSearch(q) {
   try {
     r = await S.search(q, { limit: 5 });
   } catch (ywE) {
-    return { content: "搜尋服務暫時連不上，跟對方說你現在查不到", isError: true, chip: `查「${q.slice(0, 16)}」沒成功`, search: { q, items: [], err: String(ywE && ywE.message || "net").slice(0, 80) } };
+    // 失敗的原因（yw-websearch.js 丟的「official:…;wiki:…」）：次數用完、太頻繁、沒登入要照實說，其他才是連不上
+    const em = String(ywE && ywE.message || "net").slice(0, 80);
+    const say = /official:daily/.test(em) ? "今天的搜尋次數用完了，跟對方說明天再幫忙查" : /official:too_fast/.test(em) ? "剛剛查得太頻繁被擋下了，跟對方說等一下再查" : /official:login/.test(em) ? "沒登入餘溫，現在查不了，跟對方說你現在查不到" : "搜尋服務暫時連不上，跟對方說你現在查不到";
+    return { content: say, isError: true, chip: `查「${q.slice(0, 16)}」沒成功`, search: { q, items: [], err: em } };
   }
   const items = (r && r.items || []).slice(0, 5).map((x) => ({ t: String(x.t || "").slice(0, 120), u: String(x.u || "").slice(0, 400), s: String(x.s || "").slice(0, 300), src: String(x.src || "").slice(0, 40), d: String(x.d || "").slice(0, 20) }));
   const search = { q, engine: String(r && r.engine || ""), items, at: Date.now() };
@@ -40026,6 +40029,7 @@ function ywChoicesAll(rA, mA) {
 // 要不要上網查（12/11 自動偵測）："ask"＝你明說要查；"auto"＝這句在問要查證的事；問 TA 自己、你們之間、天氣都不查
 function ywNeedSearch(t) {
   t = String(t || "").replace(/\s+/g, " ").trim();
+  if (ywShareText(t)) return null;
   if (ywWantSearch(t)) return "ask";
   if (t.length < 5 || t.length > 160) return null;
   if (/天氣|天气|氣溫|气温|下雨|會不會冷|会不会冷/.test(t)) return null;
@@ -40040,12 +40044,63 @@ function ywAutoQuery(t) {
   return x.slice(0, 80) || String(t).slice(0, 80);
 }
 // 沒有工具的服務商：你明說要查才查
-function ywWantSearch(t) {
+// 12/17：以前句子裡有「搜索」就當你要 TA 查，貼上的分享文字（「复制这段内容，打开微信搜索…」）會被整段拿去搜，卡片只寫「搜尋服務暫時連不上」。
+// 現在只認「對 TA 說」的請求：一句話開頭就是「搜一下、查查…」，或前面是「幫我、你、去、可以、麻煩…」；
+// 「我查了」「我再查查」是你自己查；「打開微信搜索」「在抖音搜尋」「搜尋引擎」「檢查一下」都不算。
+function ywShareText(t) {
   t = String(t || "");
-  return t.length >= 4 && /(幫我|你|去|可以)?(搜一下|搜搜|搜尋|搜索|查一下|查查|查查看|上網查|網上查|google|百度一下)|最新(消息|新聞)|今天(的)?新聞/i.test(t);
+  return /口令|小程序:\/\/|#小程序|#小程式|(複製|复制|拷貝|拷贝|長按|长按)[^。！？!?\n]{0,40}(打開|打开|前往|識別|识别|搜索|搜尋|搜寻|粘貼|粘贴|貼上)|(打開|打开|前往)\s*(微信|WeChat|抖音|淘寶|淘宝|天貓|天猫|支付寶|支付宝|小紅書|小红书|拼多多|京東|京东|快手|美團|美团|餓了麼|饿了么|閒魚|闲鱼|QQ|微博|B站|b站|嗶哩嗶哩|哔哩哔哩|bilibili)[^。！？!?\n]{0,12}(搜索|搜尋|搜寻|查看|觀看|观看|領取|领取|打開|打开|進入|进入)|【[^】\n]{1,60}】[^\n]{0,200}(https?:\/\/|複製|复制|打開|打开|點擊|点击|鏈接|链接)/i.test(t);
+}
+// 「幫我查／你搜」這種動作本身就是對 TA 說的；「搜一下、查查」要看前面是誰在說
+const ywSearchVerb = /(?:幫|帮|替)(?:我們|我们|我)(?:去|上網|上网)?(?:查|搜)(?![一查搜看過过了到詢询證证索尋寻])|(?:你|妳|您|去)(?:去|上網|上网)?(?:查|搜)(?![一查搜看過过了到詢询證证索尋寻])|(?:(?:上網|上网|網上|网上|網路上|网络上|網絡上)\s*)?(?:搜一下|搜一搜|搜搜看|搜搜|搜下|搜尋一下|搜寻一下|搜索一下|(?:搜尋|搜寻|搜索)(?!引擎|框|欄|栏|紀錄|記錄|记录|歷史|历史|結果|结果|功能|按鈕|按钮|頁|页|排名|量|熱度|热度|詞|词|關鍵|关键|過|过|了|到)|查一下|查一查|查查看|查查|查下(?![午週周個个次面雨班課课載载禮礼])|(?:上網|上网|網上|网上)查|(?:google|谷歌|百度|bing|必應|必应)\s*(?:一下|看看|下))/gi;
+function ywClauseStart(t, at) {
+  let s = t.lastIndexOf("\n", at - 1);
+  for (const c of "。！？!?；;，,") s = Math.max(s, t.lastIndexOf(c, at - 1));
+  return s + 1;
+}
+// 第一個「對 TA 說的」搜尋動作在哪裡：{ at, end }；都不是就 null
+function ywSearchAt(t) {
+  t = String(t || "");
+  if (ywShareText(t)) return null;
+  const re = new RegExp(ywSearchVerb.source, "gi");
+  for (let m; m = re.exec(t); ) {
+    const w = m[0], prev = t[m.index - 1] || "", hit = { at: m.index, end: m.index + w.length };
+    if (/^(幫|帮|替|你|妳|您)/.test(w)) return hit;
+    if (/^去/.test(w)) {
+      if (prev === "我") continue;
+      return hit;
+    }
+    if (/^查/.test(w) && /[檢检調调審审排核偵侦抽普盤盘考巡清追]/.test(prev)) continue;
+    const pre = t.slice(ywClauseStart(t, m.index), m.index).replace(/\s+/g, ""), tail = pre.slice(-12);
+    if (!pre) return hit;
+    if (/(^|[^幫帮替給给讓让叫跟])(我|我們|我们)(已經|已经|剛剛|刚刚|剛|刚|昨天|今天|之前|早就|自己|也|都|有|也有|去|會|会|來|来|再|先|等等|等一下|晚點|晚点|就)*$/.test(tail)) continue;
+    if (/(在|用)[^你妳您]{0,6}(微信|抖音|淘寶|淘宝|小紅書|小红书|微博|知乎|B站|b站|QQ|App|APP|裡|里)$/i.test(tail)) continue;
+    if (/(幫|帮|替|給|给|讓|让|叫)(我|我們|我们)|你|妳|您|麻煩|麻烦|拜託|拜托|請|请|(想|要|想要)$|^(去|可以|可不可以|能不能|能否|能|快點|快点|趕快|赶快|趕緊|赶紧|順便|顺便|有空|再|先|一起|那|就|來|来)/.test(tail)) return hit;
+  }
+  return null;
+}
+// 要查的東西：動作後面那段；後面沒寫就拿前面那句（「周杰倫的新歌，你幫我查一下」）。沒有東西可查回 ""
+function ywSearchTarget(t) {
+  t = String(t || "").replace(/\s+/g, " ").trim();
+  const at = ywSearchAt(t);
+  if (!at) return "";
+  const tidy = (x) => String(x || "").replace(/^[\s:：,，、"“「『]+/, "").replace(/^(一下子|一下|看看|看|下(?![午週周個个次面雨班課课載载禮礼]))(?=\S)/, "").replace(/^[\s:：,，、"“「『]+/, "").replace(/[」』"”]+/g, " ").replace(/[?？!！。~～…，,、\s]+$/g, "").replace(/(好不好|好嗎|好吗|可以嗎|可以吗|行不行|行嗎|行吗|看看|一下|嗎|吗|吧|呢|啊|呀|哦|喔|欸|耶)+$/, "").replace(/[?？!！。~～…，,、\s]+$/g, "").trim();
+  let after = t.slice(at.end);
+  const cut = after.search(/[。！？!?\n；;]/);
+  cut >= 0 && (after = after.slice(0, cut));
+  after = tidy(after);
+  if (after.length >= 2) return after.slice(0, 80);
+  const before = t.slice(0, at.at).replace(/(你|妳|您|可以|可不可以|能不能|能否|能|會不會|会不会|會|会|知道|怎麼|怎么|如何|麻煩|麻烦|拜託|拜托|請|请|幫我們|帮我们|幫我|帮我|替我|給我|给我|去|先|再|順便|顺便|快點|快点|趕快|赶快|也|就|想|要|那|上網|上网|網上|网上|\s)+$/, "").split(/[。！？!?\n；;，,]/).map(tidy).filter((x) => x.length >= 2);
+  return before.length ? before[before.length - 1].slice(0, 80) : "";
+}
+function ywWantSearch(t) {
+  t = String(t || "").replace(/\s+/g, " ").trim();
+  if (t.length < 4 || ywShareText(t)) return false;
+  return !!ywSearchTarget(t) || t.length <= 120 && /最新(消息|新聞|新闻)|今天(的)?(新聞|新闻)/.test(t);
 }
 function ywSearchQuery(t) {
-  return String(t || "").replace(/^(你|妳)?(可以|能不能|能)?(幫我|帮我)?(去)?(上網|網上)?(搜一下|搜搜|搜尋|搜索|查一下|查查看|查查|查|google|百度一下)(一下)?/i, "").replace(/[?？!！。~～]+$/g, "").replace(/(好不好|可以嗎|嗎|吧|呢)$/, "").trim().slice(0, 80) || String(t).slice(0, 80);
+  t = String(t || "").replace(/\s+/g, " ").trim();
+  return ywSearchTarget(t) || t.replace(/^(你|妳)?(可以|能不能|能)?(幫我|帮我)?(去)?(上網|網上|上网|网上)?(搜一下|搜搜|搜尋|搜寻|搜索|查一下|查查看|查查|查|google|百度一下)(一下)?/i, "").replace(/[?？!！。~～]+$/g, "").replace(/(好不好|可以嗎|可以吗|嗎|吗|吧|呢)$/, "").trim().slice(0, 80) || t.slice(0, 80);
 }
 // 回覆寫完：標出 TA 引用了哪幾條（[[ref n=…]]；沒寫就看回覆和哪條結果重疊最多）
 async function ywSearchCite(e, mA, rA) {

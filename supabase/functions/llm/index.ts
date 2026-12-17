@@ -68,8 +68,9 @@
 //   POST /llm/v1/chat/completions     OpenAI 相容（要登入）；請求裡可以帶 warmth: { p: purpose, k: kind, id: 請求編號, len: 聊天長度, pay: once|auto（額度用完時用虹幣）}
 //   POST /llm/order                   { kind: member|item|coins|bundle, sku } → 建立待付款訂單；有 Stripe 就回付款網址（要登入）。日卡已停售
 //   POST /llm/order/cancel            { code } 取消自己還沒付款的訂單
-//   POST /llm/search                  { q, n } 聯網搜索（聊天時角色的 web_search 工具；要登入）→ { engine, items: [{ t, u, s, src, d }] }
-//                                     要設 TAVILY_API_KEY 或 BRAVE_SEARCH_KEY；都沒設回 501 code: nokey（App 改查維基百科）。每人每天 WARMTH_SEARCH_DAILY 次（預設 80）
+//   POST /llm/search                  { q, n, v } 聯網搜索（聊天時角色的 web_search 工具；要登入）→ { engine, items: [{ t, u, s, src, d }] }
+//                                     有 TAVILY_API_KEY 或 BRAVE_SEARCH_KEY 就用（查得到新聞）；沒設、上游失敗或沒結果時由這台後端查維基百科
+//                                     （12/17：國內連不到 wikipedia.org，App 直接查一定失敗）。v＝zh-tw｜zh-cn（介面簡體）。每人每天 WARMTH_SEARCH_DAILY 次（預設 80）
 //   POST /llm/spend                   { kind: member|item|space, sku } 用虹幣買（要登入；space＝相簿雲端空間 space-20／100／500）
 //   GET  /llm/wallet                  虹幣餘額（充值／贈送分開）、最近的進出、充值檔位與還能首充雙倍的檔位（要登入）
 //   GET  /llm/limits、POST /llm/limits  消費上限與未成年保護（調低馬上生效，調高或關掉 24 小時後生效）
@@ -400,6 +401,46 @@ export function marketCheck(kind: string, raw: unknown): { ok: true; content: an
     const code = (e as any).mk; if (!code) throw e;
     return { ok: false, code, error: (e as Error).message };
   }
+}
+
+// 聯網搜索（12/17）：有 Tavily／Brave 金鑰就先用；沒金鑰、上游失敗或沒結果時，由後端查維基百科（中文；整句找不到就拿掉問法再找；英文字再查英文）。
+// 國內使用者的裝置連不到 wikipedia.org，所以這一步要在後端做。回傳 upstream＝上游失敗的狀態碼（只記錄用，不回給 App）。
+export type SearchItem = { t: string; u: string; s: string; src: string; d: string };
+const searchClean = (x: unknown, k: number) => String(x ?? "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim().slice(0, k);
+const searchHost = (x: string) => { try { return new URL(x).hostname.replace(/^www\./, ""); } catch { return ""; } };
+export function searchKeywords(q: string) {
+  return String(q || "").replace(/什麼時候|什么时候|是什麼|是什么|是誰|是谁|誰是|谁是|多少錢|多少钱|哪一年|哪年|幾號|几号|幾點|几点|有沒有|有没有|是不是|怎麼樣|怎么样|怎麼|怎么|為什麼|为什么|什麼|什么|哪裡|哪里|最近|現在|现在|請問|请问|嗎|吗|呢|啊|吧|[?？!！。，,、]/g, " ").replace(/\s+/g, " ").trim();
+}
+export async function searchWeb(keys: { tav?: string; brave?: string }, q: string, n: number, v: string, fx: typeof fetch = fetch): Promise<{ engine: string; items: SearchItem[]; upstream?: string }> {
+  const ok = (items: SearchItem[]) => items.filter((x) => x.t && /^https:\/\//.test(x.u)).slice(0, n);
+  let upstream = "";
+  try {
+    if (keys.tav) {
+      const r = await fx("https://api.tavily.com/search", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + keys.tav }, body: JSON.stringify({ query: q, max_results: n, search_depth: "basic" }), signal: AbortSignal.timeout(7000) });
+      if (!r.ok) throw new Error("tavily " + r.status);
+      const j = await r.json() as { results?: { title?: string; url?: string; content?: string; published_date?: string }[] };
+      const items = ok((j.results || []).map((x) => ({ t: searchClean(x.title, 120), u: String(x.url || ""), s: searchClean(x.content, 300), src: searchHost(String(x.url || "")), d: searchClean(x.published_date, 20) })));
+      if (items.length) return { engine: "Tavily", items };
+    } else if (keys.brave) {
+      const r = await fx("https://api.search.brave.com/res/v1/web/search?count=" + n + "&q=" + encodeURIComponent(q), { headers: { Accept: "application/json", "X-Subscription-Token": keys.brave }, signal: AbortSignal.timeout(7000) });
+      if (!r.ok) throw new Error("brave " + r.status);
+      const j = await r.json() as { web?: { results?: { title?: string; url?: string; description?: string; age?: string }[] } };
+      const items = ok(((j.web && j.web.results) || []).map((x) => ({ t: searchClean(x.title, 120), u: String(x.url || ""), s: searchClean(x.description, 300), src: searchHost(String(x.url || "")), d: searchClean(x.age, 20) })));
+      if (items.length) return { engine: "Brave", items };
+    }
+  } catch (e) { upstream = String((e as Error)?.message || "error").slice(0, 40); }
+  const variant = /^zh-(tw|cn|hk|sg|mo|hans|hant)$/.test(v) ? v : "zh-tw";
+  const wiki = async (text: string, lang: "zh" | "en") => {
+    const u = "https://" + lang + ".wikipedia.org/w/api.php?action=query&list=search&format=json&utf8=1&srlimit=" + n + "&srprop=snippet%7Ctimestamp&srsearch=" + encodeURIComponent(text) + (lang === "zh" ? "&variant=" + variant : "");
+    const r = await fx(u, { headers: { Accept: "application/json", "User-Agent": "WarmthOS-search/1.0 (https://watermelon0307.github.io/)" }, signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw new Error("wiki " + r.status);
+    const j = await r.json() as { query?: { search?: { title?: string; snippet?: string; timestamp?: string }[] } };
+    return ok(((j.query && j.query.search) || []).map((x) => ({ t: searchClean(x.title, 120), u: "https://" + lang + ".wikipedia.org/wiki/" + encodeURIComponent(String(x.title || "").replace(/ /g, "_")), s: searchClean(x.snippet, 300) + "…", src: lang + ".wikipedia.org", d: searchClean(x.timestamp, 10) })));
+  };
+  const latin = !/[\u3400-\u9fff]/.test(q), kq = searchKeywords(q);
+  let items = await wiki(q, latin ? "en" : "zh");
+  if (!items.length && kq && kq !== q) items = await wiki(kq, latin ? "en" : "zh");
+  return { engine: latin ? "Wikipedia" : "維基百科", items, ...(upstream ? { upstream } : {}) };
 }
 
 export function makeHandler(env: Env, fx: typeof fetch = fetch) {
@@ -3006,36 +3047,23 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   }
 
   // 聯網搜索（12/11）：Tavily 或 Brave，金鑰只在 Secrets；每人每天的次數記在這台後端機器的記憶體裡（重啟會歸零，只是防止被拿去狂查）
+  // 12/17：沒有金鑰也不再回 501，改由後端查維基百科（searchWeb）；國內使用者的裝置連不到維基百科
   const searchDay = new Map<string, { d: string; n: number }>();
   async function webSearch(req: Request, who: { uid: string }): Promise<Response> {
-    const tav = get("TAVILY_API_KEY"), brave = get("BRAVE_SEARCH_KEY");
-    if (!tav && !brave) return json(req, 501, { error: "還沒有設定搜尋服務", code: "nokey" });
     if (tooFast("s:" + who.uid)) return json(req, 429, { error: "查得太頻繁了，等一下再試", code: "too_fast" });
-    const b = await req.json().catch(() => ({})) as { q?: unknown; n?: unknown };
+    const b = await req.json().catch(() => ({})) as { q?: unknown; n?: unknown; v?: unknown };
     const q = String(b.q ?? "").replace(/\s+/g, " ").trim().slice(0, 120), n = Math.max(1, Math.min(8, Number(b.n) || 5));
     if (!q) return json(req, 400, { error: "沒有關鍵字", code: "empty" });
     const day = new Date().toISOString().slice(0, 10), cap = Math.max(0, Number(get("WARMTH_SEARCH_DAILY") || 80) || 0), u = searchDay.get(who.uid);
     const used = u && u.d === day ? u.n : 0;
     if (cap && used >= cap) return json(req, 429, { error: "今天查太多次了，明天再查", code: "daily" });
     searchDay.set(who.uid, { d: day, n: used + 1 });
-    const host = (x: string) => { try { return new URL(x).hostname.replace(/^www\./, ""); } catch { return ""; } };
-    const clean = (x: unknown, k: number) => String(x ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, k);
     try {
-      let items: { t: string; u: string; s: string; src: string; d: string }[] = [], engine = "";
-      if (tav) {
-        const r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tav }, body: JSON.stringify({ query: q, max_results: n, search_depth: "basic" }), signal: AbortSignal.timeout(9000) });
-        if (!r.ok) throw new Error("tavily " + r.status);
-        const j = await r.json() as { results?: { title?: string; url?: string; content?: string; published_date?: string }[] };
-        engine = "Tavily", items = (j.results || []).map((x) => ({ t: clean(x.title, 120), u: String(x.url || ""), s: clean(x.content, 300), src: host(String(x.url || "")), d: clean(x.published_date, 20) }));
-      } else {
-        const r = await fetch("https://api.search.brave.com/res/v1/web/search?count=" + n + "&q=" + encodeURIComponent(q), { headers: { Accept: "application/json", "X-Subscription-Token": brave }, signal: AbortSignal.timeout(9000) });
-        if (!r.ok) throw new Error("brave " + r.status);
-        const j = await r.json() as { web?: { results?: { title?: string; url?: string; description?: string; age?: string }[] } };
-        engine = "Brave", items = ((j.web && j.web.results) || []).map((x) => ({ t: clean(x.title, 120), u: String(x.url || ""), s: clean(x.description, 300), src: host(String(x.url || "")), d: clean(x.age, 20) }));
-      }
-      return json(req, 200, { engine, items: items.filter((x) => x.t && /^https:\/\//.test(x.u)).slice(0, n) });
+      const r = await searchWeb({ tav: get("TAVILY_API_KEY"), brave: get("BRAVE_SEARCH_KEY") }, q, n, String(b.v ?? ""), fx);
+      if (r.upstream) console.error("[search] upstream failed, used wikipedia:", r.upstream);
+      return json(req, 200, { engine: r.engine, items: r.items });
     } catch (e: any) {
-      console.error("[search] failed:", Number(e?.http) || 0);
+      console.error("[search] failed:", String(e?.message || "").slice(0, 40));
       return json(req, 502, { error: "搜尋服務暫時連不上", code: "upstream" });
     }
   }

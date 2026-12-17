@@ -60,7 +60,7 @@
       vm.xid = String(m.id);
       var S = m.search || {}, k = keyOf(m), items = Array.isArray(S.items) ? S.items : [], cited = (Array.isArray(S.cited) ? S.cited : []).filter(function (n) { return n >= 1 && n <= items.length; });
       var op = !!openW[k], c0 = cited.length ? items[cited[0] - 1] : null, note = '';
-      if (!items.length) note = S.err === 'off' ? '這台裝置現在不能上網查資料' : S.err ? '搜尋服務暫時連不上' : '沒有找到結果';
+      if (!items.length) note = S.err === 'off' ? '這台裝置現在不能上網查資料' : /official:daily/.test(S.err || '') ? '今天的搜尋次數用完了，明天再查' : /official:too_fast/.test(S.err || '') ? '查得太頻繁了，等一下再試' : /official:login/.test(S.err || '') ? '登入餘溫後才能搜尋' : S.err ? '搜尋服務暫時連不上' : '沒有找到結果';
       else if (!S.done) note = '正在看結果…';
       else if (!c0) note = '看了 ' + items.length + ' 條結果，沒有直接引用哪一條';
       Object.assign(vm, {
