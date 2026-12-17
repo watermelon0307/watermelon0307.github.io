@@ -6,6 +6,8 @@
 // 5. warm 滿了：還沒打開過的預載先讓位，使用者自己關掉的 App 留著。
 // 6. 預載只建畫面：不讀名單、不寫資料庫也不寫設定（不然雲端存檔會以為這台有新變更）；打開之後才讀。
 // 7. 這台開了雲端存檔但還沒安定（還沒登入好、等使用者選用哪一份、有變更沒傳）：不預載；同步完才載。
+// 8. 手機的多工切換器：預載、還沒打開過的聊天不是「最近用過的 App」（不列、不算數目）；工作區裡有聊天才算進去，
+//    工作區要把 App 放進背景而位置不夠時，預載的那份先讓位。
 // 量測（快多少、花多少記憶體）在 tools/perf-test/prewarm.mjs。
 import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
@@ -268,4 +270,77 @@ async function openClose(page, file, name) {
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
   console.log('✓ 雲端存檔還沒安定（沒登入好、等選擇、有變更沒傳、同步中、同步失敗、還沒同步過）不預載；同步完才載');
+}
+
+// 8. 手機的多工切換器（寬度 <640）：預載、還沒打開過的聊天不是「最近用過的 App」
+const switcher = page => page.locator('dialog.wos-sw');
+const cards = page => page.locator('dialog.wos-sw .wos-sw-card').evaluateAll(els => els.map(c => c.dataset.page + ':' + c.dataset.state).sort());
+const openSwitcher = async page => { assert.equal(await page.evaluate(() => WarmthOS.switcher()), true); await switcher(page).waitFor(); };
+const closeSwitcher = async page => { await page.keyboard.press('Escape'); await switcher(page).waitFor({state: 'detached'}); };
+// 最上面那個視窗的「最近」小鍵寫的數目；沒顯示就是空字串。
+const chip = page => page.evaluate(() => { const c = document.querySelector('.wos-win.top .wos-recents'); return !c || c.hidden ? '' : c.querySelector('b').textContent; });
+const workspace = (page, name, pages) => page.evaluate(([name, pages]) => localStorage.setItem('warmth.local.workspace.u_test.' + name,
+  JSON.stringify({items: pages.map(page => ({page})), mode: 'cols', active: pages[0]})), [name, pages]);
+async function openWorkspace(page, name, front) {
+  await openSwitcher(page);
+  await page.locator(`dialog.wos-sw [data-workspace="${name}"]`).click();
+  await switcher(page).waitFor({state: 'detached'});
+  await page.waitForFunction(front => document.querySelector(`.wos-win.top.ready[data-page="${front}"]`), front, {timeout: 20000});
+  await settle(page);
+}
+{
+  const t = await boot();
+  try {
+    const {page} = t;
+    await seedRoles(page, ['切換甲', '切換乙']);
+    await page.waitForFunction(() => WarmthOS.prewarmed === 1, null, {timeout: 30000});
+    await page.evaluate(() => WarmthOS.nav('Notes.dc.html'));
+    await page.waitForFunction(() => document.querySelector('.wos-win.top.ready[data-page="Notes"]'), null, {timeout: 20000});
+    await settle(page);
+    assert.deepEqual((await state(page)).warm, ['Main'], '預載的聊天還在背景');
+    await page.waitForTimeout(200);   // 小鍵的數目排在下一個微任務才更新
+    assert.equal(await chip(page), '', '只開過備忘錄：預載的聊天不算，「最近」小鍵不出現');
+    await openSwitcher(page);
+    assert.deepEqual(await cards(page), ['Notes:current'], '切換器不列還沒打開過的預載聊天');
+    await closeSwitcher(page);
+    // 工作區裡剛好有聊天：預載的那份從這裡起算背景保留的 App，切換器看得到；切過去才讀名單。
+    await workspace(page, '寫作', ['Notes', 'Main']);
+    await openWorkspace(page, '寫作', 'Notes');
+    await page.waitForFunction(() => { const c = document.querySelector('.wos-win.top .wos-recents'); return c && !c.hidden && c.querySelector('b').textContent === '2'; }, null, {timeout: 10000});
+    assert.deepEqual(await roster(page), [], '還在背景：名單還沒讀');
+    assert.deepEqual(await touched(page), {state: 0, relationship: 0, stickers: 0, listen: null}, '還在背景：沒有寫資料');
+    assert.equal((await state(page)).chats, 1, '用的是預載那份，沒有另外再建');
+    await openSwitcher(page);
+    assert.deepEqual(await cards(page), ['Main:warm', 'Notes:current']);
+    await page.locator('dialog.wos-sw [data-page="Main"] .wos-sw-open').click();
+    await switcher(page).waitFor({state: 'detached'});
+    await page.waitForFunction(() => document.querySelector('.wos-win.top.ready[data-page="Main"]'), null, {timeout: 20000});
+    await page.waitForFunction(() => [...document.querySelectorAll('iframe')].some(f => f.src.includes('Main.dc.html') &&
+      Object.keys(f.contentWindow?.WOS?.instance()?.__live?.charOf || {}).length >= 2), null, {timeout: 10000});
+    assert.deepEqual(await roster(page), ['切換甲', '切換乙'].sort(), '從切換器切過去：這時才讀名單');
+    assert.equal((await state(page)).chats, 1);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+  console.log('✓ 手機多工切換器：預載、沒打開過的聊天不列也不算數目；工作區裡有聊天才算，切過去才讀名單');
+}
+{
+  const t = await boot({memory: 4});   // 4 GB：warm 最多 3 個
+  try {
+    const {page} = t;
+    await openClose(page, 'Notes.dc.html', 'Notes');
+    await openClose(page, 'Clock.dc.html', 'Clock');
+    await page.waitForFunction(() => WarmthOS.prewarmed === 1, null, {timeout: 30000});
+    assert.deepEqual((await state(page)).warm, ['Clock', 'Main', 'Notes'], '背景保留已經滿了，其中一個是預載的聊天');
+    await workspace(page, '看圖', ['Album', 'WorldBook']);
+    await openWorkspace(page, '看圖', 'Album');
+    // 世界書要放進背景，位置滿了：收掉沒打開過的預載聊天，使用者自己關掉的備忘錄和時鐘留著。
+    await page.waitForFunction(() => document.querySelector('.wos-win.warm[data-page="WorldBook"]'), null, {timeout: 20000});
+    assert.deepEqual((await state(page)).warm, ['Clock', 'Notes', 'WorldBook']);
+    assert.equal((await state(page)).chats, 0);
+    await openSwitcher(page);
+    assert.deepEqual(await cards(page), ['Album:current', 'Clock:warm', 'Notes:warm', 'WorldBook:warm']);
+    await closeSwitcher(page);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+  console.log('✓ 手機工作區要把 App 放進背景而位置滿了：預載的聊天先讓位');
 }

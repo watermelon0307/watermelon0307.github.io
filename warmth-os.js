@@ -1231,6 +1231,16 @@
     }
     return victim;
   }
+  // 閒置預載、還沒被打開過的那份（spare）不是使用者開過的 App：手機的多工切換器不列它、不算進「最近」的數目，
+  // 工作區要把 App 放進背景而位置不夠時，先收掉它。
+  function dropSpare() {
+    for (const [key, w] of warm) {
+      if (!w.spare || keepsAlive(w)) continue;
+      warm.delete(key); clearTimeout(w.warmT); removeWin(w); recentsChanged();
+      return true;
+    }
+    return false;
+  }
   const NO_WARM = new Set(["NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss", "Amethyst"]);   // 遊戲、3D、有自己背景音的不留
   function park(w) {
     if (!w || w === wins[0]) return;
@@ -2079,7 +2089,7 @@
   }
   // 「最近」小鍵：手機寬度、有 2 個以上 App（開著＋背景保留）時才出現在最上面那個視窗的 Home 條右邊
   function syncRecents() {
-    const n = wins.length - 1 + warm.size, phone = phoneWide(), on = phone && n >= 2;
+    const n = recentWindows().length, phone = phoneWide(), on = phone && n >= 2;
     for (const w of wins) {
       if (!w.recents) continue;
       w.recents.hidden = !on;
@@ -2093,7 +2103,7 @@
   const swId = (w) => { let id = swIds.get(w); if (!id) { id = "w" + (++swSeq); swIds.set(w, id); } return id; };
   function recentWindows() {
     const front = topW(), list = wins.slice(1);
-    for (const w of warm.values()) if (!list.includes(w)) list.push(w);
+    for (const w of warm.values()) if (!w.spare && !list.includes(w)) list.push(w);   // 閒置預載、還沒打開過的那份不是「最近用過的」
     return list.sort((a, b) => (b === front) - (a === front) || (b.usedAt || 0) - (a.usedAt || 0));
   }
   const byId = (id) => recentWindows().find((w) => swIds.get(w) === id) || null;
@@ -2215,6 +2225,8 @@
     if (topW()?.page !== page) return false;
     for (const item of state.items) {
       const p = pageOf(item);
+      // 閒置預載的那份剛好是這個工作區裡的 App：從這裡起算背景保留的 App，切換器才看得到
+      if (p && p !== page && warm.get(p)?.spare) { warm.get(p).spare = false; recentsChanged(); }
       if (!p || p === page || wins.some((w) => w.page === p) || warm.has(p)) continue;
       if (!desktopApps.has(p) || !(await preloadWarm(p))) phoneSkipped.push(nameOf(p));
     }
@@ -2222,6 +2234,7 @@
   }
   async function preloadWarm(page) {
     const cap = () => (window.WarmthFluid?.config.mode === "eco" ? 1 : WARM_MAX);
+    if (warm.size >= cap()) dropSpare();   // 閒置預載、還沒打開過的那份先讓位給工作區的 App
     if (warm.size >= cap() || NO_WARM.has(page) || !visible) return false;
     const w = makeWin(page, urlOf(page));
     w.usedAt = 0;
