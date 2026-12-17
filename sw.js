@@ -32,7 +32,7 @@ const ALBUM_BUNDLE = [
 ];
 const WORLD_BUNDLE = ["os/WorldBook.html", "os/vecmem.js", "os/world-engine.js", "os/world-studio.js", "os/context-menu.js", "os/world-studio.css"];
 const SETTINGS_BUNDLE = [
-  "os/Settings.dc.html", "os/preferences.js", "os/settings-hub.js", "os/tasks.js", "os/fluid.js",
+  "os/Settings.dc.html", "os/preferences.js", "os/todo-core.js", "os/settings-hub.js", "os/tasks.js", "os/fluid.js",
   "os/fluid-panel.js", "os/fluid-panel.css", "os/recovery.js", "os/recovery.css",
   "os/skin/Settings.css", "os/sing-settings.js"
 ];

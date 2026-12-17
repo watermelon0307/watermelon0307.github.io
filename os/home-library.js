@@ -9,7 +9,7 @@
   // 2026-12-13：角色搜尋（library）＝聊天的「角色」分頁、身分中心（identity）併進「我的」，兩個都不再單獨列出
   var GROUPS = [
     ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'world', 'couple', 'buddy']],
-    ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet', 'weather', 'academy', 'timelab']],
+    ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet', 'weather', 'academy', 'timelab', 'workspace']],
     ['world', '世界與遊戲', ['worldbook', 'atlas', 'manor', 'neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'cardclub', 'tycoon', 'gamecreator', 'scripts', 'mystery']],
     ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'theater', 'anima', 'dream']],
     ['system', '系統', ['settings', 'connect']]

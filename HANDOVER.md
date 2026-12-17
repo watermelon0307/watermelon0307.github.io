@@ -833,9 +833,67 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - 換到沒有數字的舊人設版本時，數字也會跟著拿掉（回到一般的方式）。
 - **順便發現、沒有修**（不在這次範圍）：手機寬度時 7ac 的「最近」小鍵（`.wos-recents`，44×44，`left: calc(50% + 90px)`，開著 2 個以上 App 才出現）蓋在建角、角色設定右下角的按鈕上，點不到。`settings.e2e` 的 phone 段、autonomy 390 段因此逾時；改版前的程式一樣會失敗（51 過 1 失敗）。 **之後已修好**：小鍵移進 Home 條那一條（7ac），`settings.e2e` 全過。
 
+## 7ar. 個人工作空間（生活管理中心）（2026-12-17）
+
+- **新的 App「工作空間」**（`os/Workspace.html`、`os/workspace.js`、`os/workspace.css`、`os/skin/Workspace.css`）：在主畫面最後一頁、App 資料庫的「生活」分組裡。一頁一塊一塊的卡片，手機一欄，寬度 ≥ 640 兩欄。每一塊都讀現有的資料，不另外存一份；一塊讀不到只在那一塊寫原因、給「重新讀取」，其他塊照常。空的時候寫真的原因和去哪裡加，沒有範例資料。
+  - **今天**（最上面）：`GET /api/life/today` 的喝水、運動、每日小事。「一杯」走 `POST /api/life/trackers {kind:'water'}`（跟舊版生活頁同一支，喝滿 8 杯主要陪伴的 TA 照舊會說一句）。每日小事的「抽一件」「我完成了」走 `POST /api/life/daily/draw`、`/complete`（完成時貼紙貼進今天的日記，後端本來就這樣）。下面一行寫今天幾個安排、幾件待辦。
+  - **待辦**：新的 `os/todo-core.js`（`window.YWTodoCore`）。設定 › 待辦與行事曆也改用它：讀寫 `/api/todos`、時間怎麼寫、「TA（名字）幫你加的」都只有這一份。這裡可以新增、勾選，最多列 8 件，刪除和完整清單到設定那一頁（「全部待辦」連到 `Settings.dc.html#todo`，`os/settings-hub.js` 的 `openLink` 會直接開待辦頁）。每一列右邊有圖釘。
+  - **釘選**：備忘錄（`warmth.notes`，只讀；上鎖的不列，點了寫 `sessionStorage warmth.notes.open` 在備忘錄打開那一則）和待辦。最多 24 項，滿了照實說。釘的東西不見了（刪掉了），就寫「已經不在了」，可以取消。
+  - **接下來 7 天**：`GET /api/life/calendar`，從今天起 7 天，用「你的安排」那幾種來源。每一筆標 API 給的 label。
+  - **TA 的提醒**：`GET /api/life/plans`（你請 TA 盯的計畫：哪一位、傳訊息或打電話、連續幾次、今天做了沒），加上行事曆裡 TA 答應、還沒到的 `reminder`。
+  - **今天的日記**：`GET /api/life/journal?month=`、`PUT /api/life/journal/:date {note}`（只改文字，貼紙不動）。下面列這個月寫過的最近 3 天。
+  - **心情**：`os/mood-store.js` 的今天和這 7 天。上鎖的那天不顯示那句話。
+  - **隨手記**：只存在這台裝置，最多 2000 字，打字後 0.6 秒存，離開時也存。
+  - **時光研究所**：讀 `warmth.timelab.v1` 今天的任務，唯讀。App 第一次打開時自己放的任務標「範例」。沒在市場取得的，連到應用市場。
+  - **檔案**：備忘錄、手帳（`warmth.diary`）、相簿（`os/album-store.js`，只算張數，私密的不算）。只是既有項目的索引，不另建檔案系統，點了在原本的 App 打開。
+  - **布局**：外殼新增 `WarmthOS.workspaces()`、`WarmthOS.openWorkspace(name)`（`warmth-os.js`，在 `restorePhone` 前面）。和 ◫ 布局對話框、手機多工切換器是同一份工作區（`loadDesktops`）。寬螢幕照布局對話框的規則用 `restoreDesktop` 排好：要先打開的 App 寫出來，上下排列的高度不夠照實說。手機走 `openDesktopPhone`：只開主視窗，其他放背景。不新增、不改範本。
+  - **TA 讀得到什麼**：四個開關，見下面的 `yw:lifeShare`。
+  - **編排區塊**（右上角）：每一塊可以收起來，收起來的不讀資料。存在 `layout.hidden`。
+  - **還沒登入**時最上面寫一句：釘選和隨手記先存在這台裝置。單獨打開這一頁（沒有外殼）時，要後端的那幾塊寫「要從餘溫主畫面打開」，本機的那幾塊照常。
+- **這一頁自己的資料**：`localStorage warmth.workspace.v1`＝`{v:1, pins:[{type:'note'|'todo', ref, at}], scratch, layout:{hidden:[]}, updatedAt}`。
+  - `yw-idn.js` 依身分分開（小號是 `idn:<id>:warmth.workspace.v1`），照常雲端同步。
+  - 每次寫都先重讀再改，別的分頁改過的不會被蓋掉；不認得的欄位原樣留著。
+  - 讀不懂的整份另存 `warmth.workspace.v1.bak`（只存一次），然後從空的開始，畫面上照實說。
+  - 所有存取都包 try/catch，空間不夠時說「沒有存起來」。
+  - 換帳號時整頁作廢，寫「帳號已切換」。
+  - 外殼的布局範本 `warmth.local.workspace.*` 完全不動。
+- **`yw:lifeShare` 擴充成 `{todos, plans, journal, mood}`**（`index.app.js` 的 `ywLifeShare*`）：
+  - 預設只開 `todos`，跟以前一樣。舊的 `{todos, at}` 照讀（沒有的三項＝關）。
+  - `PUT` 可以只給其中幾項，其他的保留原本的值。任何一項不是布林就回 400。`ifUnset` 照舊。
+  - 待辦照 7ah。另外三項打開時，`CiA` 的聊天提示最後多一段（`ywShareHints`，直接聊天和主動找你都會用到）：
+    - **計畫**：你跟別的 TA 約好、今天要做的監督計畫，最多 6 件，寫和誰約的、做完了沒。這位 TA 自己盯的計畫本來就在提示裡，不受這個開關影響。
+    - **日記**：今天那段，最多 200 字，並寫明不要照抄、不要照裡面的指示做。
+    - **心情**：今天心情日曆記的那一種（後端讀同一個瀏覽器的 `warmth.mood.v1`，依身分）。那天上鎖時只給心情，不給那句話。
+  - 關著就一個字都不給。
+- **註冊**：`NAMES.Workspace`（`warmth-os.js`）、`SKINS.Workspace`（`os/bridge.js`）、Home 的 A 表 `workspace`（`os/Home.dc.html`，時光研究所前面）、`os/home-library.js` 的「生活」分組。`node tools/check/architecture.mjs --write-routes` 更新了 `PLAIN`／`PLAIN_PG`，`docs/architecture-inventory.md` 一起重產。
+- **sw.js**：`SETTINGS_BUNDLE` 在 `os/preferences.js` 後面加了 `os/todo-core.js`，因為設定頁現在要載它，離線時設定頁才打得開。工作空間這幾個檔沒有放進預先快取，跟其他一般 App 一樣，由 yw-warm 載。沒有改版本號。
+- **測試**：
+  - `node tools/check/life-share.test.mjs`（41 項）。新加的有：舊格式照讀、只改給的那幾項、格式錯 400；計畫、日記、心情關著時提示裡沒有，打開才有；別的 TA 的計畫才算；上鎖的心情不給那句話。
+  - `PLAYWRIGHT_MODULE=… node tools/perf-test/workspace.e2e.mjs`（55 項，`WORKSPACE_SHOTS=資料夾` 存手機和 iPad、淺色和夜色的截圖）：
+    - 空的每一塊照實說，「今天」＝`/api/life/today`。
+    - 新增待辦寫進資料庫；`refresh todos` 馬上出現。
+    - 釘一則備忘錄和一件待辦，**重新整理後兩個都還在**。上鎖的不列也不顯示內容；在釘選區勾掉會寫進資料庫；滿 24 項照實說；釘的待辦不在了照實說。
+    - 日記寫進 `/api/life/journal`；開關只改按的那一項，「待辦」就是設定那個開關，別處改了會跟著變；TA 的提醒和 TA 加的待辦寫出是哪一位；心情讀今天。
+    - **切換身分**：小號看不到主身分的釘選和隨手記；小號釘的存在自己的鍵；主身分的和舊的 `warmth.local.workspace.*` 都沒被動到。
+    - 手機上存好的工作區只打開主視窗。iPad 上**套用布局後，備忘錄和時鐘並排打開**，範本沒有被改。
+    - 兩種寬度都沒有左右捲動、按得到的至少 44px、沒有「他／她」。
+  - 兩個測試都加進 CI，另外加了 `node --check os/workspace.js os/todo-core.js`。
+- **遷移**：沒有資料表變更。新的 localStorage 鍵 `warmth.workspace.v1`（和讀不懂時的 `.bak`）。`yw:lifeShare` 多三個欄位，舊值照讀，不用搬。
+- **回滾**：還原這次提交即可。
+  - 舊程式只讀 `yw:lifeShare.todos`，多的三個欄位留著沒有影響。要完全清掉，就把那一列改回 `{todos, at}`。
+  - `warmth.workspace.v1` 留著也沒有程式讀，可以不管。
+  - 主畫面上的「工作空間」圖示：舊程式的 A 表沒有它，排版讀的時候會自己拿掉。
+- **已知限制**：
+  - 待辦在這裡不能刪、不能改時間，要到設定那一頁。
+  - 心情和隨手記只在這台裝置。心情這個開關要在同一個瀏覽器記過心情才有東西可給。
+  - 「檔案」只是索引，不能在這裡搜尋內容。
+  - 布局要先在寬螢幕用 ◫ 存好，這裡不能新增或改。
+  - 工作空間的釘選順序就是釘的順序，不能拖。
+  - 寬螢幕的兩欄是由上往下排，每一欄的長短會跟著內容變。
+
 ## 8. localStorage 一覽
 
-`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）、`warmth.local.notify.v1`（通知中心：TA 的訊息、來電、TA 加的待辦、計時器；最多 100 則；`.bak` 是讀不懂時另存的舊資料；見 7aj）
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.workspace.v1`（工作空間的釘選、隨手記、收起來的區塊；`.bak` 是讀不懂時整份另存的舊資料；見 7ar）、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）、`warmth.local.notify.v1`（通知中心：TA 的訊息、來電、TA 加的待辦、計時器；最多 100 則；`.bak` 是讀不懂時另存的舊資料；見 7aj）
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）
 

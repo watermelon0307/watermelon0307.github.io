@@ -593,6 +593,8 @@
     function openLink(v) {
       v = String(v || '').replace(/^#/, '').trim().toLowerCase(); if (!v) return false;
       v = ALIAS[v] || v;
+      // Settings.dc.html#todo：直接打開「待辦與行事曆」那一頁（工作空間的「全部待辦」用；2026-12-17）
+      if (v === 'todo') { setMode('cat', 'companion'); try { var I = W.instance(); if (I && I.push) I.push('todo'); } catch (e) { /* 留在陪伴與聊天 */ } return true; }
       if (!CATS.some(function (x) { return x.k === v; })) return false;
       setMode('cat', v); return true;
     }

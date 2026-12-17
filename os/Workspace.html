@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>工作空間</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Workspace" data-fit="flex"></script>
+<script src="todo-core.js"></script>
+<script src="mood-store.js"></script>
+<link rel="stylesheet" href="workspace.css">
+</head>
+<body>
+<!-- 個人工作空間（os/Workspace.html，2026-12-17）：生活管理中心。每一塊都讀既有的資料，不另建一套：
+     今天（GET /api/life/today）、待辦（/api/todos，和設定 › 待辦與行事曆共用 os/todo-core.js）、接下來 7 天（GET /api/life/calendar）、
+     TA 的提醒（GET /api/life/plans＋行事曆的 reminder）、日記（GET／PUT /api/life/journal）、心情（os/mood-store.js 的 warmth.mood.v1）、
+     釘選的備忘錄（warmth.notes，點了在備忘錄打開那一則）、時光研究所（warmth.timelab.v1，唯讀）、檔案（備忘錄、手帳、相簿既有項目的索引）、
+     布局（外殼的工作區：WarmthOS.workspaces()／openWorkspace()）、TA 讀得到什麼（GET／PUT /api/life/share）。
+     這一頁自己的資料只有 localStorage「warmth.workspace.v1」（釘選、隨手記、哪幾塊收起來），yw-idn.js 依身分分開。 -->
+<div id="ws" data-wos-root>
+  <header class="ws-top">
+    <button type="button" class="wk-round" id="ws-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div class="ws-head"><h1>工作空間</h1></div>
+    <button type="button" class="wk-round" id="ws-arrange" aria-label="編排區塊" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1M16 5v4M10 10v4M18 15v4"/></svg></button>
+  </header>
+  <main class="ws-scroll" id="ws-scroll">
+    <section class="ws-hero" id="ws-hero" aria-label="今天"></section>
+    <div class="ws-note" id="ws-note" role="status" hidden></div>
+    <div class="ws-grid" id="ws-grid"></div>
+  </main>
+  <div class="ws-scrim" id="ws-scrim" hidden></div>
+  <section class="ws-sheet" id="ws-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="ws-sheet-t">
+    <div class="ws-sheet-h"><h2 id="ws-sheet-t"></h2><button type="button" class="wk-round" id="ws-sheet-x" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+    <div class="ws-sheet-b" id="ws-sheet-b"></div>
+  </section>
+</div>
+<script src="workspace.js"></script>
+</body>
+</html>
