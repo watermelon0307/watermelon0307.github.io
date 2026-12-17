@@ -464,6 +464,21 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`PLAYWRIGHT_MODULE=… node tools/perf-test/home-widgets.e2e.mjs`（真的 SQLite：天氣等於天氣瓶的資料、按同步不輪播、近況等於排好的行程和標籤、`peek=1` 不寫 `daily` 也不呼叫模型〔對照組不帶 peek 會排〕、showMood=false／情緒引擎關掉不顯示心情、徽章失敗沒有數字／回 3 和 2 就顯示 3 和 2、「我的」切隱身後後端 mode 跟著變、回到在線還原、空狀態；`HOME_WIDGETS_SHOTS=<資料夾>` 另存 390×844 與 820×1180 空狀態／有資料的截圖）。已加進 `.github/workflows/check.yml`。
 - 遷移：沒有改資料表，沒有新的設定鍵；`warmth.settings` 多一個欄位 `onlinePrev`。回滾：還原程式即可（舊程式不讀 `peek`、`onlinePrev`，會忽略）。
 
+## 7r. 一起聽不再放冒名台詞（2026-12-17）
+
+- **以前**：音樂 App 的一起聽房間會把寫死的句子當成 TA 說的話：開房固定推 `W.say[2]`、每 22 秒輪播、你點歌固定回「這首我也很想聽。／好，排上了。」、沒接 AI 或呼叫失敗時改用固定句；`os/adapters.js` 給 App 裡的角色塞通用句（「副歌那句，再放一次。」…），名字剛好是沈硯／江逾白／顧聞舟的角色還沿用設計稿的台詞、最愛的歌和「在線」狀態。
+- **現在**（`os/Music.dc.html` 的 `isDemo`／`taAsk`／`taPush`／`aiNote`／`aiProbe`／`liveComment`／`roomReset`；`os/adapters.js` 音樂一起聽轉接器的 `inst.aiSay`／`aiCheck`／`aiStop`／`liveWho`）：
+  - App 裡的角色（轉接器標 `live`）：房間裡 TA 說的每一句都來自 TA 自己的模型（`POST /api/listen/say`），泡泡旁標「AI 生成」（房間聊天、房間畫面的泡泡、播放器上方的泡泡、樣式「格子」頭像上方都有）。開房只有一行系統訊息「某某 加入了一起聽」；你按邀請開的房，TA 先對正在放的歌說一句（comment）；之後每首歌放超過 20 秒最多說一次。
+  - 你說話（reply）、你點了一首歌（新的 `mode:'pick'`＋`pickSong`）、請 TA 推薦／TA 自己點歌（約 25 秒，一個房間一次）／打開投票分頁時 TA 投票（`mode:'pick'`＋`cands` 候選，模型回編號＋一句理由，後端回 `pick`）。沒挑出來就不點、不投，不替 TA 決定。切歌、暫停這些指令照做，但用系統訊息說（「已切到下一首」「要讓某某切歌，先開放切歌權限」＋按鈕），不冒用 TA 的口吻。
+  - 沒設定 AI（後端回 mock）：不替 TA 說話，房間聊天的最下面一張卡「還沒有設定 AI，TA 沒辦法說話」＋「去設定 AI」（`WOS.go('AI.html')`）；開房時先用 `mode:'check'` 問（不呼叫模型），聊天分頁亮紅點、跳一次提示。呼叫失敗：「TA 暫時無法回應」＋模型回的原因＋「再試一次」（重送剛才那一句）；失敗後 TA 自己開口的（換歌、點歌、投票）先停，等你按再試一次。拉黑：照後端的話說「你拉黑了 TA，房間裡 TA 不會說話」。
+  - 設計稿的三位示範角色（只在單獨打開 `os/Music.dc.html`、不是 App 裡時）：照舊說設計稿的台詞，每一句標「範例」，邀請的提示也寫「（範例）」。
+  - 邀請名單裡 App 角色的狀態改成「聊天室裡的角色」（不再寫「在線」），邀請中寫「正在開房間⋯」、開好寫「已和某某開始一起聽」（App 裡的角色不會回覆邀請）。沒有新增任何「和 TA 一起聽」按鈕；App 角色的一起聽照舊也可以從聊天室開。
+  - 離開：結束一起聽、關掉這頁時，房間的計時（`rlater` 記在 `rtimers`）、說話泡泡的計時、還在路上的請求（`AbortController`）一起清掉；晚到的回覆看 `rsid` 丟掉，不會跑進下一個房間。
+  - 聊天分頁出現新訊息、提示卡時自己捲到最下面（`chatEnd`）。**順便發現**：dc-runtime 呼叫 `componentDidUpdate` 時只給 prevProps、不給 prevState，`Music.dc.html` 的 `componentDidUpdate(pp, ps)` 一開頭 `if (!ps) return` 所以整段都沒在跑（房間自動捲動、歌詞捲動、寫 `warmth.np`）。這包只補了房間聊天的捲動，其餘沒動，另開一包處理。
+- **後端**（`index.app.js` 的 `/api/listen/say`，只改這支）：多 `mode:'check'`（回 `{ ready, mock }`，不呼叫模型）和 `mode:'pick'`（`pickSong` 或 `cands`；候選時解析第一行的編號，沒編號就找回覆裡的歌名，都沒有回 `{ text:null, error }`）。計費照舊：`purpose:"chat"`、mock kind `chat`。注意：有模型時多了「TA 自己點歌」（一個房間一次）、「投票」（打開投票分頁才問）、「你點歌的回應」三種呼叫，算在原本這支的同一個類別。
+- **測試**：`PLAYWRIGHT_MODULE=… node tools/voice-music-test/voice-music.e2e.mjs`（整支 103 項，加進 `.github/workflows/check.yml`；只跑一起聽：`VM_ONLY=listen`）。新加三段：沒有模型（房間說話、點歌、放歌、投票、TA 點歌都沒有任何 TA 的話、畫面上沒有任何以前的固定句、「去設定 AI」真的打開 AI 設定、你點歌送的是 `mode:'pick'`、沒有任何模型呼叫）；假模型（開房、回覆、點歌、推薦、投票、換歌後每一句都標「AI 生成」，推薦附「加入佇列」，失敗顯示「TA 暫時無法回應」＋「再試一次」且按了會重送，結束後計時與提示清空）；設計稿模式（示範台詞都標「範例」）。截圖（390×844、820×1180：沒有模型、有模型、失敗，另有格子樣式、房間泡泡、播放器泡泡、示範）存到 `VM_SHOTS=資料夾`。
+- **遷移**：沒有（沒有資料表、沒有新的 localStorage 鍵）。**回滾**：還原這個提交即可；舊程式不送 `check`／`pick`，後端多的兩種 mode 不會被用到。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）

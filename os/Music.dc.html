@@ -704,7 +704,7 @@ html.wk-lite .rsig .rsig-run{animation:none!important}
       <sc-for list="{{fp.tools}}" as="b" hint-placeholder-count="5"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 700; color: {{b.c}}"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{b.icon}}"></path></svg>{{b.n}}</button></sc-for>
     </div>
     <sc-if value="{{fx.specOn}}" hint-placeholder-val="{{true}}"><div aria-hidden="true" style="position: absolute; left: 24px; right: 24px; bottom: 16px; height: 44px; display: flex; align-items: flex-end; justify-content: center; gap: 3px; opacity: .85"><sc-for list="{{fp.spec}}" as="b" hint-placeholder-count="20"><i style="display: block; flex: 1; max-width: 6px; height: {{b.h}}px; border-radius: 3px; background: linear-gradient(180deg, {{fp.s}}, {{fp.p}}); transform-origin: 50% 100%; animation: eq {{b.d}}s ease-in-out {{b.dl}}s infinite; animation-play-state: {{fp.ps}}"></i></sc-for></div></sc-if>
-    <sc-if value="{{sayOn}}" hint-placeholder-val="{{false}}"><div class="bub" style="position: absolute; left: 22px; right: 22px; top: 106px; display: flex; justify-content: center; pointer-events: none"><span class="gls" style="max-width: 300px; display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 20px; font-size: 13.5px"><span style="width: 26px; height: 26px; flex: none; border-radius: 13px; background: {{tg.color}}; color: {{tg.ink}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 12px; font-weight: 700">{{tg.mark}}</span>{{sayText}}</span></div></sc-if>
+    <sc-if value="{{sayOn}}" hint-placeholder-val="{{false}}"><div class="bub" style="position: absolute; left: 22px; right: 22px; top: 106px; display: flex; justify-content: center; pointer-events: none"><span class="gls" style="max-width: 300px; display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 20px; font-size: 13.5px"><span style="width: 26px; height: 26px; flex: none; border-radius: 13px; background: {{tg.color}}; color: {{tg.ink}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 12px; font-weight: 700">{{tg.mark}}</span><span style="min-width: 0">{{sayText}}</span><span class="tag" style="background: rgba(255,255,255,.14); color: rgba(244,241,250,.78)">{{sayTag}}</span></span></div></sc-if>
   </div>
   <div id="mrm" aria-hidden="{{rm.hid}}" class="rmx" style="position: absolute; inset: 0; z-index: 40; overflow: hidden; --rk: {{rs.ink}}; --rs: {{rs.subC}}; --rm: {{rs.mute}}; --ra: {{rs.acc}}; --rai: {{rs.accInk}}; --rc: {{rs.card}}; --rcb: {{rs.cardBd}}; --rq: {{rs.quiet}}; --rg: {{rs.glass}}; --rgb: {{rs.glassBd}}; --rbar: {{rs.bar}}; --rti: {{rs.ti}}; --rme: {{rs.me}}; --rmei: {{rs.meInk}}; --rth: {{rs.them}}; --rsep: {{rs.sep}}; --rtr: {{rs.tr}}; --rpaper: {{rs.paper}}; color: var(--rk); font-family: {{rs.fam}}; background: {{rs.bg}}; transform: {{rm.t}}; visibility: {{rm.vis}}; transition: transform .55s cubic-bezier(.2,.9,.2,1), visibility .55s, background .6s">
     <sc-if value="{{rs.wallOn}}" hint-placeholder-val="{{false}}"><div aria-hidden="true" style="position: absolute; inset: -40px; background: {{rs.wallBg}}; filter: blur({{rs.blur}}px); transition: filter .4s"></div><div aria-hidden="true" style="position: absolute; inset: 0; background: {{rs.dimBg}}; transition: background .4s"></div></sc-if>
@@ -736,7 +736,7 @@ html.wk-lite .rsig .rsig-run{animation:none!important}
           <span aria-hidden="true" class="rsg-nm" style="left: 0">{{rs.sig.meName}}</span>
           <span aria-hidden="true" class="rsg-nm" style="right: 0">{{rs.sig.thName}}</span>
           <sc-if value="{{rs.sig.statOn}}" hint-placeholder-val="{{true}}"><span class="rsg-stat" role="button" tabindex="0" title="點一下改距離" sc-camel-on-click="{{rs.editDist}}" style="cursor: pointer; pointer-events: auto">{{rs.sig.stat}}</span></sc-if>
-          <sc-if value="{{rs.sig.sayOn}}" hint-placeholder-val="{{false}}"><span class="rsg-say bub" role="status"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">{{rs.sig.thName}}說：</span>{{rs.sig.say}}</span></sc-if>
+          <sc-if value="{{rs.sig.sayOn}}" hint-placeholder-val="{{false}}"><span class="rsg-say bub" role="status"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">{{rs.sig.thName}}說：</span>{{rs.sig.say}}<span class="tag" style="margin-left: 6px; vertical-align: 1px; background: var(--rq); color: var(--rs)">{{rs.sig.sayTag}}</span></span></sc-if>
         </div>
         <div style="position: absolute; left: 50%; top: 198px; width: 244px; height: 244px; margin-left: -122px">
           <div aria-hidden="true" style="position: absolute; inset: -18px; border-radius: 50%; background: radial-gradient(circle, rgba(0,0,0,0) 58%, {{rs.glow}} 66%, rgba(0,0,0,0) 72%); filter: blur(10px)"></div>
@@ -939,7 +939,8 @@ html.wk-lite .rsig .rsig-run{animation:none!important}
       </div></sc-if>
 
       <sc-if value="{{rs.L.grid}}" hint-placeholder-val="{{false}}"><div>
-        <div style="position: absolute; left: 0; right: 0; top: 70px; display: flex; justify-content: center"><span style="position: relative; max-width: 300px; padding: 11px 18px; border-radius: 22px; background: #FFFFFF; color: #3A3A3A; font-size: 14px; line-height: 20px; box-shadow: 0 10px 22px -14px rgba(0,0,0,.35); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{rs.say}}<i aria-hidden="true" style="position: absolute; left: 34px; bottom: -7px; width: 14px; height: 14px; background: #FFFFFF; transform: rotate(45deg)"></i></span></div>
+        <sc-if value="{{rs.sayOn}}" hint-placeholder-val="{{false}}"><div style="position: absolute; left: 0; right: 0; top: 70px; display: flex; justify-content: center"><span style="position: relative; max-width: 300px; display: flex; align-items: center; gap: 8px; padding: 11px 14px 11px 18px; border-radius: 22px; background: #FFFFFF; color: #3A3A3A; font-size: 14px; line-height: 20px; box-shadow: 0 10px 22px -14px rgba(0,0,0,.35)"><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{rs.say}}</span><span class="tag" style="background: #F1EEF6; color: #6B6577">{{rs.sayTag}}</span><i aria-hidden="true" style="position: absolute; right: 34px; bottom: -7px; width: 14px; height: 14px; background: #FFFFFF; transform: rotate(45deg)"></i></span></div></sc-if>
+        <sc-if value="{{rs.noteOn}}" hint-placeholder-val="{{true}}"><div style="position: absolute; left: 0; right: 0; top: 76px; display: flex; justify-content: center"><span style="max-width: 300px; padding: 6px 14px; border-radius: 16px; background: rgba(255,255,255,.62); box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); color: #6B6577; font-size: 12.5px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{rs.sayNote}}</span></div></sc-if>
         <div style="position: absolute; left: 50%; top: 134px; width: 176px; height: 84px; margin-left: -88px; display: flex; justify-content: space-between">
           <span style="width: 84px; height: 84px; flex: none; border-radius: 50%; background: {{rs.meBg}}; color: {{rs.meInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 30px; font-weight: 700; box-sizing: border-box; box-shadow: 0 0 0 4px #FFFFFF, 0 12px 24px -12px rgba(0,0,0,.4)">{{rs.meTxt}}</span>
           <span style="width: 84px; height: 84px; flex: none; border-radius: 50%; background: {{rs.thBg}}; color: {{rs.thInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 30px; font-weight: 700; box-sizing: border-box; box-shadow: 0 0 0 4px #FFFFFF, 0 12px 24px -12px rgba(0,0,0,.4)">{{rs.thTxt}}</span>
@@ -1017,11 +1018,15 @@ html.wk-lite .rsig .rsig-run{animation:none!important}
       <sc-if value="{{rm.tc}}" hint-placeholder-val="{{false}}"><div class="in" style="display: flex; flex-direction: column; gap: 10px">
         <sc-if value="{{rm.chatEmpty}}" hint-placeholder-val="{{false}}"><div style="padding: 30px 20px 10px; text-align: center"><svg aria-hidden="true" width="28" height="28" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17H6.5A2.5 2.5 0 0 1 4 14.5z"></path></svg><b style="display: block; margin-top: 8px; font-size: 15px">這首歌還很安靜</b><span style="display: block; margin-top: 4px; font-size: 12px; color: var(--rs)">留一張歌箋，或聽聽{{tg.name}}想說什麼。</span></div></sc-if>
         <sc-for list="{{rm.msgs}}" as="m" hint-placeholder-count="4"><div>
-          <sc-if value="{{m.sys}}" hint-placeholder-val="{{false}}"><div style="display: flex; justify-content: center"><span style="padding: 4px 10px; border-radius: 10px; background: var(--rq); font-size: 11.5px; color: var(--rs)">{{m.t}}</span></div></sc-if>
-          <sc-if value="{{m.them}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: flex-end; gap: 8px"><span style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: {{rs.thBg}}; color: {{rs.thInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 12px; font-weight: 700; box-sizing: border-box; ">{{rs.thTxt}}</span><span style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 76%"><span style="padding: 9px 13px; border-radius: 18px 18px 18px 6px; background: var(--rth); box-shadow: inset 0 0 0 1px var(--rcb); font-size: 14px; line-height: 20px">{{m.t}}</span><sc-if value="{{m.act}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{m.go}}" class="pearl" style="height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12px; font-weight: 800">{{m.an}}</button></sc-if></span></div></sc-if>
+          <sc-if value="{{m.sys}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="padding: 4px 10px; border-radius: 10px; background: var(--rq); font-size: 11.5px; color: var(--rs)">{{m.t}}</span><sc-if value="{{m.act}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{m.go}}" class="pearl" style="min-height: 44px; padding: 0 16px; border-radius: 22px; font-size: 12.5px; font-weight: 800">{{m.an}}</button></sc-if></div></sc-if>
+          <sc-if value="{{m.them}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: flex-end; gap: 8px"><span style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: {{rs.thBg}}; color: {{rs.thInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 12px; font-weight: 700; box-sizing: border-box; ">{{rs.thTxt}}</span><span style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 80%; min-width: 0"><span style="display: flex; align-items: flex-end; gap: 6px; max-width: 100%"><span style="min-width: 0; padding: 9px 13px; border-radius: 18px 18px 18px 6px; background: var(--rth); box-shadow: inset 0 0 0 1px var(--rcb); font-size: 14px; line-height: 20px">{{m.t}}</span><span class="tag" data-say-tag="1" style="margin-bottom: 1px; background: {{m.tagBg}}; color: {{m.tagC}}">{{m.tag}}</span></span><sc-if value="{{m.act}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{m.go}}" class="pearl" style="min-height: 44px; padding: 0 16px; border-radius: 22px; font-size: 12.5px; font-weight: 800">{{m.an}}</button></sc-if></span></div></sc-if>
           <sc-if value="{{m.me}}" hint-placeholder-val="{{false}}"><div style="display: flex; justify-content: flex-end"><span style="max-width: 76%; padding: 9px 13px; border-radius: 18px 18px 6px 18px; background: var(--rme); color: var(--rmei); font-size: 14px; line-height: 20px; font-weight: 600">{{m.t}}</span></div></sc-if>
         </div></sc-for>
         <sc-if value="{{rm.typing}}" hint-placeholder-val="{{false}}"><div class="in" style="display: flex; align-items: flex-end; gap: 8px"><span style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: {{rs.thBg}}; color: {{rs.thInk2}}; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', serif; font-size: 12px; font-weight: 700; box-sizing: border-box; ">{{rs.thTxt}}</span><span style="display: flex; gap: 4px; padding: 13px 14px; border-radius: 18px 18px 18px 6px; background: var(--rth)"><i class="d1" style="width: 6px; height: 6px; border-radius: 3px; background: var(--rs)"></i><i class="d2" style="width: 6px; height: 6px; border-radius: 3px; background: var(--rs)"></i><i class="d3" style="width: 6px; height: 6px; border-radius: 3px; background: var(--rs)"></i></span></div></sc-if>
+        <sc-if value="{{rm.aiOn}}" hint-placeholder-val="{{false}}"><div id="mrai" class="in gc" role="status" data-k="{{rm.aiK}}" style="display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: 22px">
+          <span aria-hidden="true" style="width: 38px; height: 38px; flex: none; border-radius: 19px; background: var(--rq); box-shadow: inset 0 0 0 1px var(--rcb); color: var(--rs); display: flex; align-items: center; justify-content: center"><svg width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17H6.5A2.5 2.5 0 0 1 4 14.5zM9 10.5h.01M12 10.5h.01M15 10.5h.01"></path></svg></span>
+          <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14.5px; line-height: 20px">{{rm.aiT}}</b><sc-if value="{{rm.aiDOn}}" hint-placeholder-val="{{true}}"><span style="display: block; margin-top: 3px; font-size: 12px; line-height: 18px; color: var(--rs)">{{rm.aiD}}</span></sc-if><sc-if value="{{rm.aiBtnOn}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{rm.aiGo}}" class="pearl" style="min-height: 44px; margin-top: 10px; padding: 0 18px; border-radius: 22px; font-size: 13px; font-weight: 800">{{rm.aiBtn}}</button></sc-if></span>
+        </div></sc-if>
       </div></sc-if>
 
       <sc-if value="{{rm.ta}}" hint-placeholder-val="{{false}}"><div class="in">
@@ -1590,12 +1595,13 @@ class Component extends DCLogic {
   STARS = this.buildStars();
   IDX = this.buildIndex();
   timers = [];
+  said = {};
   state = {
     q: '', qf: false, searches: [],
     cur: null, playing: false, pos: 0, seeking: false, open: false, lyOn: false,
     liked: { 5: true }, repeat: 0, shuffle: false,
     queue: [1, 2, 13, 5, 7, 14, 11, 16, 3, 15, 6, 8, 10, 12], req: {}, recent: [11, 5, 2],
-    sheet: '', sheetLast: 'invite', together: null, inviting: null, say: null,
+    sheet: '', sheetLast: 'invite', together: null, inviting: null, say: null, sayTag: '',
     room: this.freshRoom(), pk: '', pkTab: 'rec', log: [], playlists: [], plName: '', plSrc: 'queue',
     pl: { skin: 'auto', mode: 'a3d', disc: 'marble', bg: 'album', glow: 'soft', anim: 'spin', btn: 'circle', v3d: 1 },
     fx: { spec: true, ripple: true, part: true, glow: true, reduce: false, clear: false },
@@ -1604,7 +1610,7 @@ class Component extends DCLogic {
     rs: this.rsDefault(), rwall: '', rph: { l: '', r: '', who: {} }, rv: 'music', rsBack: false,
     fontQ: '', fontLang: 'all', fontCat: '全部風格', fontShow: 24, fontFav: [], fontImp: [], fontFail: {}, fontBusy: false
   };
-  freshRoom() { return { open: false, min: false, t0: 0, tab: 'queue', perm: { skip: false, pause: false }, chat: [], typing: false, unread: false, vote: null, assist: null, aBusy: false, played: [], draft: '', expand: -1, asked: false }; }
+  freshRoom() { return { open: false, min: false, t0: 0, tab: 'queue', perm: { skip: false, pause: false }, chat: [], typing: false, unread: false, vote: null, assist: null, aBusy: false, played: [], draft: '', expand: -1, asked: false, ai: null }; }
   buildStars() {
     let sd = 77;
     const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
@@ -1775,7 +1781,7 @@ class Component extends DCLogic {
         if (box && el && box.scrollTo) box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2, behavior: s.fx.reduce ? 'auto' : 'smooth' });
       }
     }
-    if (s.room.tab === 'chat' && s.room.open && s.rv === 'talk' && (s.room.chat.length !== ps.room.chat.length || s.rv !== ps.rv || s.room.typing !== ps.room.typing || ps.room.tab !== 'chat')) {
+    if (s.room.tab === 'chat' && s.room.open && s.rv === 'talk' && (s.room.chat.length !== ps.room.chat.length || s.rv !== ps.rv || s.room.typing !== ps.room.typing || s.room.ai !== ps.room.ai || ps.room.tab !== 'chat')) {
       this.later(30, () => { const el = document.getElementById('mrc'); if (el && el.scrollTo) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); });
     }
     if (s.cur !== ps.cur || s.playing !== ps.playing || s.together !== ps.together) {
@@ -1783,7 +1789,7 @@ class Component extends DCLogic {
       this.lsSet('warmth.np', so ? JSON.stringify({ id: so.id, t: so.t, a: so.a.join(' / '), playing: s.playing, with: s.together, pos: Math.round(s.pos), at: Date.now() }) : null);
     }
   }
-  componentWillUnmount() { clearInterval(this.tick); clearInterval(this.tabTick); this.timers.forEach(clearTimeout); if (this.onHide) { this.onHide(); window.removeEventListener('pagehide', this.onHide); document.removeEventListener('visibilitychange', this.onVis); } }
+  componentWillUnmount() { clearInterval(this.tick); clearInterval(this.tabTick); this.timers.forEach(clearTimeout); this.rsid = (this.rsid || 0) + 1; if (this.aiStop) this.aiStop(); if (this.onHide) { this.onHide(); window.removeEventListener('pagehide', this.onHide); document.removeEventListener('visibilitychange', this.onVis); } }
   // ---------- playback ----------
   lyIdx() {
     const s = this.state, so = this.song(s.cur);
@@ -1808,14 +1814,12 @@ class Component extends DCLogic {
     if (s.together) {
       this.ltCount(s.together, s.cur, pos, now);
       this.acc += 0.25; this.acc2 += 0.25;
-      if (this.acc >= 22 && this.sayHook && this.sayHook()) this.acc = 0;   // 有接上角色自己的 AI（os/adapters.js）：由它決定什麼時候說話，不放固定台詞
       if (this.acc >= 22) {
         this.acc = 0;
-        const W = this.WHO[s.together], line = W.say[Math.floor(pos) % W.say.length];
-        this.setState({ say: null });
-        this.later(30, () => { this.setState({ say: line }); this.addMsg({ k: 'them', t: line }); });
-        clearTimeout(this.sayT);
-        this.sayT = this.later(3500, () => this.setState({ say: null }));
+        // App 裡的角色：每首歌放超過 20 秒、TA 還沒說過話，就請 TA 自己的模型說一句（liveComment）。
+        // 設計稿的示範角色：輪播寫好的台詞，一律標「範例」。
+        if (!this.isDemo(s.together)) this.liveComment(false);
+        else { const W = this.WHO[s.together], L = W.say || []; if (L.length) { this.setState({ say: null }); const line = L[Math.floor(pos) % L.length]; this.rlater(30, () => this.sample(line)); } }
       }
       if (!s.room.asked && this.acc2 >= 25) this.charRequest();
     }
@@ -1950,13 +1954,20 @@ class Component extends DCLogic {
   }
   // ---------- listen together ----------
   startSession(k, open) {
-    const s = this.state, W = this.WHO[k];
-    const room = Object.assign(this.freshRoom(), { open: !!open, min: !open, t0: Date.now(), chat: [{ k: 'sys', t: W.name + ' 加入了一起聽' }, { k: 'them', t: W.say[2] }] });
+    const s = this.state, W = this.WHO[k], demo = this.isDemo(k);
+    this.roomReset();
+    // 開場只有一行系統訊息。示範角色才放設計稿寫好的開場台詞（標「範例」）；App 裡的角色不替 TA 說話
+    const chat = [{ k: 'sys', t: W.name + ' 加入了一起聽' }];
+    if (demo && W.say && W.say[2]) chat.push({ k: 'them', t: W.say[2], src: 'sample' });
+    const room = Object.assign(this.freshRoom(), { open: !!open, min: !open, t0: Date.now(), chat });
     room.vote = this.newVote(room, s.cur);
     this.acc2 = 0;
-    this.setState({ together: k, inviting: null, room, now: Date.now() });
+    this.setState({ together: k, inviting: null, room, now: Date.now(), say: null, sayTag: '' });
     this.lsSet('warmth.listen', JSON.stringify({ who: k, song: s.cur || 1, at: Date.now() }));
-    this.later(1300, () => this.charVote());
+    if (demo) this.rlater(1300, () => this.charVote());
+    // App 裡的角色：你按邀請開的房間，TA 先對正在放的歌說一句（AI）；從聊天室或上次留下的房間接回來時，只問一下有沒有設定 AI（不呼叫模型）
+    else if (open) this.rlater(900, () => this.liveComment(true));
+    else this.rlater(700, () => this.aiProbe());
   }
   endSession() {
     const s = this.state, k = s.together;
@@ -1964,7 +1975,8 @@ class Component extends DCLogic {
     const R = s.room, dur = Math.max(1, Math.round((Date.now() - R.t0) / 1000));
     const tracks = Array.from(new Set(R.played.length ? R.played : (s.cur ? [s.cur] : [])));
     const log = [{ at: R.t0, who: k, tracks, dur }].concat(s.log).slice(0, 20);
-    this.setState({ together: null, room: this.freshRoom(), log, say: null });
+    this.roomReset();
+    this.setState({ together: null, room: this.freshRoom(), log, say: null, sayTag: '' });
     this._lt = null; this.ltSave();
     this.lsSet('warmth.listenlog', JSON.stringify(log));
     this.lsSet('warmth.listen', null);
@@ -1982,7 +1994,7 @@ class Component extends DCLogic {
       else this.setState({ playing: true });
       this.startSession(k, true);
       this.setState({ sheet: '' });
-      this.flash(this.WHO[k].name + ' 接受了邀請');
+      this.flash(this.isDemo(k) ? this.WHO[k].name + ' 接受了邀請（範例）' : '已和 ' + this.WHO[k].name + ' 開始一起聽');   // App 裡的角色不會「回覆邀請」：照實說是你開的房間
       this.acc = 16;
     });
   }
@@ -2049,6 +2061,102 @@ class Component extends DCLogic {
     if (!this.state.together) return;
     const unread = m.k === 'them' && !(R.open && R.tab === 'chat');
     this.setState({ room: Object.assign({}, R, { chat: R.chat.concat([m]).slice(-60), unread: R.unread || unread }) });
+    this.chatEnd();
+  }
+  // 聊天分頁捲到最新一則。dc-runtime 呼叫 componentDidUpdate 時不給 prevState（那裡的自動捲動不會跑），所以新訊息、提示卡出現時在這裡捲
+  chatEnd() { this.later(40, () => { const s = this.state; if (!(s.room.open && s.room.tab === 'chat' && s.rv === 'talk')) return; const el = document.getElementById('mrc'); if (el && el.scrollTo) el.scrollTo({ top: el.scrollHeight, behavior: s.fx.reduce ? 'auto' : 'smooth' }); }); }
+  // ---------- 一起聽：TA 說的話（2026-12-17） ----------
+  // 設計稿的三位示範角色（沈硯／江逾白／顧聞舟，WHO 的 say、like）只在單獨打開設計稿時出現，說的話一律標「範例」。
+  // App 裡的角色（os/adapters.js 標 live）：每一句都由 TA 自己的模型產生（/api/listen/say），標「AI 生成」。
+  // 沒設定 AI、或這次沒回上來：不替 TA 說話，房間裡說真正的原因（去設定 AI／再試一次）。
+  isDemo(k) { const W = k && this.WHO[k]; return !!W && !W.live && !(window.WOS && window.WOS.live); }
+  rlater(ms, fn) { const t = this.later(ms, fn); (this.rtimers || (this.rtimers = [])).push(t); return t; }   // 房間裡的計時：結束一起聽時一起清掉
+  roomReset() {
+    this.rsid = (this.rsid || 0) + 1;   // 還在路上的回覆、排著的台詞都作廢
+    (this.rtimers || []).forEach(clearTimeout); this.rtimers = [];
+    clearTimeout(this.sayT);
+    if (this.aiStop) this.aiStop();
+    this.said = {}; this.aiBusy = 0; this._aiRetry = null;
+  }
+  taPush(text, src, act) {
+    const R = this.state.room;
+    if (!this.state.together || !text) return;
+    const unread = !(R.open && R.tab === 'chat');
+    this.setState({ room: Object.assign({}, R, { typing: false, chat: R.chat.concat([{ k: 'them', t: text, src, act: act || null }]).slice(-60), unread: R.unread || unread }), say: text, sayTag: src === 'ai' ? 'AI 生成' : '範例' });
+    this.chatEnd();
+    clearTimeout(this.sayT); this.sayT = this.rlater(3500, () => this.setState({ say: null }));
+  }
+  sample(line, act) { if (line && this.isDemo(this.state.together)) this.taPush(line, 'sample', act); }   // 示範角色的台詞（標「範例」）
+  sysMsg(t, act) { const R = this.state.room; if (!this.state.together) return; this.setState({ room: Object.assign({}, R, { typing: false, chat: R.chat.concat([{ k: 'sys', t, act: act || null }]).slice(-60) }) }); this.chatEnd(); }
+  aiNote(n) {
+    const R = this.state.room;
+    if (!this.state.together) return;
+    const was = R.ai && R.ai.kind, unread = !!n && !(R.open && R.tab === 'chat');
+    this.setState({ room: Object.assign({}, R, { ai: n, typing: false, unread: R.unread || unread }) });
+    this.chatEnd();
+    if (n && n.kind !== was && !(R.open && R.tab === 'chat')) this.flash(n.kind === 'nokey' ? '還沒有設定 AI，TA 沒辦法說話 · 房間的聊天裡可以去設定' : n.kind === 'blocked' ? n.t : 'TA 暫時無法回應 · 房間的聊天裡可以再試一次');
+  }
+  // 請 TA 自己的模型說話。mode：comment（對正在放的歌說一句）、reply（回你）、pick（你點了一首 song；或從 cands 裡挑一首）。
+  // opt.auto：TA 自己開口的（換歌、點歌、投票）——房間已經在顯示原因時就不再叫；opt.then(r)：拿到回覆後先做的事（排進佇列、投票）
+  taAsk(mode, opt) {
+    opt = opt || {};
+    const k = this.state.together, sid = this.rsid, R = this.state.room;
+    if (!k || this.isDemo(k)) return Promise.resolve(null);
+    if (opt.auto && R.ai) return Promise.resolve(null);
+    if (typeof this.aiSay !== 'function') { this._aiRetry = { mode, opt }; this.aiNote({ kind: 'fail', t: 'TA 暫時無法回應', d: '一起聽還沒接上 App，等一下再試一次。' }); return Promise.resolve(null); }
+    if (opt.typing) { this.setRoom({ typing: true }); this.chatEnd(); }
+    return this.aiSay(mode, opt).then((r) => {
+      if (this.rsid !== sid || this.state.together !== k) return null;
+      r = r || {};
+      if (r.aborted) { if (opt.typing) this.setRoom({ typing: false }); return null; }
+      if (r.text || r.pick != null) {
+        this._aiRetry = null;
+        if (this.state.room.ai) this.setRoom({ ai: null });
+        if (opt.then) opt.then(r);
+        const act = opt.actOf ? opt.actOf(r) : null;
+        const L = String(r.text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
+        if (!L.length) { if (opt.typing) this.setRoom({ typing: false }); return r; }
+        L.forEach((line, i) => (i ? this.rlater(i * 900, () => this.taPush(line, 'ai', i === L.length - 1 ? act : null)) : this.taPush(line, 'ai', L.length === 1 ? act : null)));
+        return r;
+      }
+      if (r.mock) this.aiNote({ kind: 'nokey', t: '還沒有設定 AI，TA 沒辦法說話', d: '歌照常一起放、時間照常記。到「AI 設定」選好模型，TA 就會看著正在放的歌和你聊。' });
+      else if (r.blocked) this.aiNote({ kind: 'blocked', t: r.error || '你拉黑了 TA，房間裡 TA 不會說話', d: '' });
+      else { this._aiRetry = { mode, opt }; this.aiNote({ kind: 'fail', t: 'TA 暫時無法回應', d: r.error ? '原因：' + String(r.error).slice(0, 80) : '模型這次沒有回覆。' }); }
+      return null;
+    });
+  }
+  // 開房時只問一下有沒有設定 AI（mode=check，不呼叫模型）：沒有就馬上說，不用等到 TA 該開口才發現
+  aiProbe() {
+    const k = this.state.together, sid = this.rsid;
+    if (!k || this.isDemo(k) || typeof this.aiCheck !== 'function') return;
+    this.aiCheck().then((r) => {
+      if (this.rsid !== sid || this.state.together !== k || !r) return;
+      if (r.mock) this.aiNote({ kind: 'nokey', t: '還沒有設定 AI，TA 沒辦法說話', d: '歌照常一起放、時間照常記。到「AI 設定」選好模型，TA 就會看著正在放的歌和你聊。' });
+      else if (r.blocked) this.aiNote({ kind: 'blocked', t: r.error || '你拉黑了 TA，房間裡 TA 不會說話', d: '' });
+    });
+  }
+  // 每首歌最多說一次：放超過 20 秒（force：剛開房，不用等）
+  liveComment(force) {
+    const st = this.state, k = st.together;
+    if (!k || this.isDemo(k) || !st.cur) { if (force) this.aiProbe(); return; }
+    const key = k + ':' + st.cur;
+    if (this.said[key] || (this.aiBusy && Date.now() - this.aiBusy < 60000) || (!force && (st.pos || 0) <= 20)) return;
+    this.said[key] = 1; this.aiBusy = Date.now();
+    this.taAsk('comment', { auto: !force }).then(() => { this.aiBusy = 0; });
+  }
+  aiRetry() {
+    const r = this._aiRetry;
+    this.setRoom({ ai: null });
+    this._aiRetry = null;
+    if (r) this.taAsk(r.mode, Object.assign({}, r.opt, { auto: false }));
+    else this.liveComment(true);
+  }
+  aiFix() { try { window.WOS.go('AI.html'); } catch (e) { this.flash('到「設定 → AI 設定」選一個模型'); } }
+  // 給 TA 挑的候選：曲庫裡真的有、放得出來、不是正在放的
+  liveCands(ids, n) {
+    const s = this.state, out = [];
+    (ids || []).forEach((x) => { const so = this.song(x); if (so && !so.nc && x !== s.cur && out.indexOf(x) < 0) out.push(x); });
+    return out.slice(0, n || 5);
   }
   newVote(room, cur) {
     const ids = this.state.queue.filter((id) => id !== cur && this.song(id) && !this.song(id).nc);
@@ -2058,9 +2166,16 @@ class Component extends DCLogic {
     for (let i = 0; c.length < 3 && i < pickFrom.length * 2; i++) { const id = pickFrom[(seed * 3 + i * 5) % pickFrom.length]; if (c.indexOf(id) < 0) c.push(id); }
     return { cands: c, mine: null, theirs: null, n: (room && room.vote ? room.vote.n + 1 : 1) };
   }
-  charVote() {
+  charVote(fromTab) {
     const s = this.state, v = s.room.vote, k = s.together;
     if (!k || !v || v.theirs) return;
+    if (!this.isDemo(k)) {
+      // App 裡的角色：打開投票分頁時才請 TA 自己的模型挑一首（不替 TA 投）；沒設定 AI 或沒回上來就只有你的票
+      if (!fromTab || v.asked) return;
+      this.setRoom({ vote: Object.assign({}, v, { asked: true }) });
+      this.taAsk('pick', { cands: v.cands.slice(), auto: true, then: (r) => { const V = this.state.room.vote; if (V && V.n === v.n && !V.theirs && V.cands.indexOf(r.pick) >= 0) this.setRoom({ vote: Object.assign({}, V, { theirs: r.pick }) }); } });
+      return;
+    }
     const fav = this.WHO[k].fav.find((id) => v.cands.indexOf(id) >= 0);
     const pick = fav || v.cands[(v.n + 1) % v.cands.length];
     this.setRoom({ vote: Object.assign({}, v, { theirs: pick }) });
@@ -2081,7 +2196,7 @@ class Component extends DCLogic {
     const nv = this.newVote(Object.assign({}, R, { vote: v }), win);
     this.setState({ queue: q, req, room: Object.assign({}, R, { vote: nv, chat: R.chat.concat([{ k: 'sys', t: '投票結果：〈' + this.song(win).t + '〉排在下一首' }]) }) });
     if (!silent) this.flash('〈' + this.song(win).t + '〉排在下一首');
-    this.later(1300, () => this.charVote());
+    this.rlater(1300, () => this.charVote(this.state.room.tab === 'vote'));
   }
   charRequest() {
     const s = this.state, k = s.together;
@@ -2091,6 +2206,18 @@ class Component extends DCLogic {
     // 進度跟著亂跳、聲音一直被拉回開頭。找不到就從相似的歌、封面牆裡挑一首；真的沒有就這次不點
     const ok = (x) => { const so = this.song(x); return !!so && !so.nc && x !== s.cur && s.req[x] !== k; };
     const pool = (this.ncmSimi || []).concat(this.deckList().map((x) => x.id)).filter(ok);
+    if (!this.isDemo(k)) {
+      // App 裡的角色：由 TA 自己的模型從候選裡挑（mode=pick）；沒設定 AI、沒回上來就這次不點，不替 TA 決定
+      const base = W.fav.filter(ok), cands = this.liveCands(base.length ? base : pool, 5);   // fav：網易雲模式下 adapters.js 先確認過放得出來的那幾首
+      this.setRoom({ asked: true });
+      if (!cands.length) return;
+      this.taAsk('pick', { cands, auto: true, then: (r) => {
+        const st = this.state, id = r.pick, so = this.song(id);
+        if (!so || so.nc || st.queue.indexOf(id) >= 0) return;
+        this.setState({ queue: st.queue.filter((x) => x !== id).concat([id]), req: Object.assign({}, st.req, { [id]: k }), room: Object.assign({}, st.room, { chat: st.room.chat.concat([{ k: 'sys', t: W.name + ' 點了〈' + so.t + '〉' }]).slice(-60) }) });
+      } });
+      return;
+    }
     const id = W.fav.find(ok) || pool[(k.length + (s.queue.length || 0)) % (pool.length || 1)];
     if (!id) { this.setRoom({ asked: true }); return; }
     const q = s.queue.filter((x) => x !== id);
@@ -2109,7 +2236,8 @@ class Component extends DCLogic {
     if (s.together) {
       const W = this.WHO[s.together];
       this.addMsg({ k: 'sys', t: (by === 'me' ? '你' : this.WHO[by] ? this.WHO[by].name : '') + '點了〈' + so.t + '〉' });
-      if (by === 'me') this.later(1200, () => this.addMsg({ k: 'them', t: W.fav.indexOf(id) >= 0 ? '這首我也很想聽。' : '好，排上了。' }));
+      // 你點的歌：示範角色回設計稿的台詞（標「範例」）；App 裡的角色由 TA 自己的模型回一句（mode=pick）
+      if (by === 'me') { if (this.isDemo(s.together)) this.rlater(1200, () => this.sample(W.fav.indexOf(id) >= 0 ? '這首我也很想聽。' : '好，排上了。')); else this.rlater(700, () => this.taAsk('pick', { song: id, typing: true })); }
     } else this.flash('已加入播放清單');
   }
   send(text) {
@@ -2117,43 +2245,55 @@ class Component extends DCLogic {
     const s = this.state;
     if (!t || !s.together) return;
     const R = s.room;
-    this.setState({ room: Object.assign({}, R, { chat: R.chat.concat([{ k: 'me', t }]).slice(-60), draft: '', typing: true }) });
-    this.later(1000 + (t.length % 5) * 120, () => this.reply(t));
+    const demo = this.isDemo(s.together);
+    this.setState({ room: Object.assign({}, R, { chat: R.chat.concat([{ k: 'me', t }]).slice(-60), draft: '', typing: demo }) });
+    this.chatEnd();
+    this.rlater(demo ? 1000 + (t.length % 5) * 120 : 250, () => this.reply(t));
   }
   reply(t) {
     const s = this.state, k = s.together;
     if (!k) return;
-    const W = this.WHO[k], R = s.room;
-    const say = (txt, act) => this.setState({ room: Object.assign({}, this.state.room, { typing: false, chat: this.state.room.chat.concat([{ k: 'them', t: txt, act: act || null }]).slice(-60) }) });
+    const W = this.WHO[k], R = s.room, demo = this.isDemo(k);
+    // 示範角色：設計稿寫好的台詞，標「範例」。App 裡的角色：指令照做，但用系統訊息說，不冒用 TA 的口吻；其他的話交給 TA 自己的模型
+    const say = (txt, act) => { this.setRoom({ typing: false }); this.sample(txt, act); };
     if (/下一首|換一首|切歌|換歌|跳過|你來選/.test(t)) {
-      if (R.perm.skip) { say('好，換這首。'); this.later(500, () => { this.next(false); this.addMsg({ k: 'sys', t: W.name + ' 切到了下一首' }); }); }
-      else say('我還不能切歌，要開權限給我嗎？', { n: '開放切歌', kind: 'skip' });
+      if (R.perm.skip) { if (demo) say('好，換這首。'); else this.setRoom({ typing: false }); this.rlater(500, () => { this.next(false); this.addMsg({ k: 'sys', t: demo ? W.name + ' 切到了下一首' : '已切到下一首' }); }); }
+      else if (demo) say('我還不能切歌，要開權限給我嗎？', { n: '開放切歌', kind: 'skip' });
+      else this.sysMsg('要讓 ' + W.name + ' 切歌，先開放切歌權限', { n: '開放切歌', kind: 'skip' });
       return;
     }
     if (/暫停|停一下|等一下|先停/.test(t)) {
-      if (R.perm.pause) { say('好，先停一下。'); this.later(400, () => this.setState({ playing: false })); }
-      else say('要我暫停的話，先把暫停權限開給我。', { n: '開放暫停', kind: 'pause' });
+      if (R.perm.pause) { if (demo) say('好，先停一下。'); else this.sysMsg('已暫停'); this.rlater(400, () => this.setState({ playing: false })); }
+      else if (demo) say('要我暫停的話，先把暫停權限開給我。', { n: '開放暫停', kind: 'pause' });
+      else this.sysMsg('要讓 ' + W.name + ' 暫停，先開放暫停權限', { n: '開放暫停', kind: 'pause' });
       return;
     }
     if (/推薦|想聽|點一首|你點|你來點/.test(t)) {
       const has = (x) => { const so = this.song(x); return !!so && !so.nc && x !== s.cur; };   // 只推曲庫裡真的有的歌（網易雲模式下「最愛」是示意歌）
       const pool = W.fav.concat(this.ncmSimi || [], this.deckList().map((x) => x.id)).filter(has);
+      if (!demo) {
+        const fresh = pool.filter((x) => s.queue.indexOf(x) < 0), cands = this.liveCands(fresh.length ? fresh : pool, 5);
+        if (!cands.length) { this.sysMsg('歌還在載入，等一下再請 ' + W.name + ' 推薦'); return; }
+        this.taAsk('pick', { cands, text: t, typing: true, actOf: (r) => (r.pick != null && this.song(r.pick) ? { n: '加入佇列', kind: 'add', id: r.pick } : null) });
+        return;
+      }
       const id = pool.find((x) => s.queue.indexOf(x) < 0) || pool[0];
       if (!id) { say('等歌載入了，我再推一首給你。'); return; }
       say('這首你應該會喜歡：〈' + this.song(id).t + '〉', { n: '加入佇列', kind: 'add', id });
       return;
     }
-    if (/好聽|喜歡|讚|好棒|愛/.test(t)) { say(W.like[t.length % W.like.length]); return; }
-    say(W.say[t.length % W.say.length]);
+    if (!demo) { this.taAsk('reply', { text: t, typing: true }); return; }
+    const L = (/好聽|喜歡|讚|好棒|愛/.test(t) ? W.like : W.say) || [];
+    if (L.length) say(L[t.length % L.length]); else this.setRoom({ typing: false });
   }
   doAct(i) {
     const R = this.state.room, m = R.chat[i];
     if (!m || !m.act || m.done) return;
     const chat = R.chat.map((x, j) => (j === i ? Object.assign({}, x, { done: true }) : x));
-    const W = this.WHO[this.state.together] || { name: 'TA' };
-    if (m.act.kind === 'skip') { this.setState({ room: Object.assign({}, R, { chat, perm: Object.assign({}, R.perm, { skip: true }) }) }); this.later(400, () => { this.next(false); this.addMsg({ k: 'sys', t: '你開放了切歌 · ' + W.name + ' 切到了下一首' }); }); }
-    else if (m.act.kind === 'pause') { this.setState({ playing: false, room: Object.assign({}, R, { chat, perm: Object.assign({}, R.perm, { pause: true }) }) }); this.later(100, () => this.addMsg({ k: 'sys', t: '你開放了暫停 · ' + W.name + ' 暫停了播放' })); }
-    else if (m.act.kind === 'add') { this.setState({ room: Object.assign({}, R, { chat }) }); this.later(50, () => this.addReq(m.act.id, this.state.together)); }
+    const W = this.WHO[this.state.together] || { name: 'TA' }, who = this.isDemo(this.state.together) ? W.name + ' ' : '';   // App 裡的角色：是你開的權限、系統照做，不寫成 TA 做的
+    if (m.act.kind === 'skip') { this.setState({ room: Object.assign({}, R, { chat, perm: Object.assign({}, R.perm, { skip: true }) }) }); this.rlater(400, () => { this.next(false); this.addMsg({ k: 'sys', t: '你開放了切歌 · ' + (who ? who + '切到了下一首' : '已切到下一首') }); }); }
+    else if (m.act.kind === 'pause') { this.setState({ playing: false, room: Object.assign({}, R, { chat, perm: Object.assign({}, R.perm, { pause: true }) }) }); this.rlater(100, () => this.addMsg({ k: 'sys', t: '你開放了暫停 · ' + (who ? who + '暫停了播放' : '已暫停') })); }
+    else if (m.act.kind === 'add') { this.setState({ room: Object.assign({}, R, { chat }) }); this.rlater(50, () => this.addReq(m.act.id, this.state.together)); }
   }
   ask(kind) {
     if (this.state.room.aBusy) return;
@@ -2409,7 +2549,7 @@ class Component extends DCLogic {
         run: (sk === 'sync' || sk === 'buf') && !reduce ? 'running' : 'paused', calm: reduce ? '1' : '0', live: sk === 'sync' ? '1' : '0',
         op: { sync: 1, buf: 0.6, pause: 0.42, idle: 0.3 }[sk], bufOn: sk === 'buf', sr: tw && sk === 'buf' ? '緩衝中' : '',
         meName: '你', thName: name, stat: parts.join(' · '), statOn: parts.length > 0,
-        sayOn: !!(s.say && tw), say: s.say || '',
+        sayOn: !!(s.say && tw), say: s.say || '', sayTag: s.sayTag || '',
         a11y: '你和' + name + '，' + { idle: '等你點歌', buf: '緩衝中', sync: '同步中', pause: '已暫停' }[sk] + (parts.length ? '，' + parts.join('，') : '')
       },
       editDist: () => this.editDist(), lyTr, lyTrOn: !!lyTr, cap: RS.cap || B.cap, l: RS.l || '左聲道 · 你', r: RS.r || '右聲道 · ' + name,
@@ -2420,11 +2560,11 @@ class Component extends DCLogic {
       shC: s.shuffle ? 'var(--ra)' : 'var(--rs)', arm: !so ? 2 : playing ? Math.round(22 + frac * 9) : 4,
       bal: s.eq.bal, balP: ((s.eq.bal + 100) / 2).toFixed(1), onBal: (e) => this.saveEq({ bal: Math.max(-100, Math.min(100, Math.round(+e.target.value))) }),
       no: p2(d.getMonth() + 1) + p2(d.getDate()), day: p2(d.getDate()), mon: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getMonth()], md: (d.getMonth() + 1) + '/' + d.getDate(),
-      tape: this.rgba(acc, 0.55), say: lastThem ? lastThem.t : tw ? tw.say[0] : '一起聽歌吧。', gridPill: sk === 'buf' ? '緩衝中…' : durTxt, okC: dark ? '#7FE3BD' : '#2E9B73',
+      tape: this.rgba(acc, 0.55), say: lastThem ? lastThem.t : '', sayOn: !!lastThem, noteOn: !lastThem, sayTag: lastThem ? (lastThem.src === 'ai' ? 'AI 生成' : '範例') : '', sayNote: R.ai ? R.ai.t : tw ? '和' + name + '一起聽中' : '點一首歌，一起開始',   // 還沒有 TA 說的話：不放一句假的，改寫房間的狀態 gridPill: sk === 'buf' ? '緩衝中…' : durTxt, okC: dark ? '#7FE3BD' : '#2E9B73',
       nightLbl: RS.night ? '切到日間' : '切到夜間', nightBtn: k === 'ticket',
       open: () => this.setState({ sheet: 'rstyle', sheetLast: 'rstyle' }),
-      chat: () => { this.setRoom({ tab: 'chat', unread: false }); this.setState({ rv: 'talk' }); },
-      vote: () => { this.setRoom({ tab: 'vote' }); this.setState({ rv: 'talk' }); },
+      chat: () => { this.setRoom({ tab: 'chat', unread: false }); this.setState({ rv: 'talk' }); this.chatEnd(); },
+      vote: () => { this.setRoom({ tab: 'vote' }); this.setState({ rv: 'talk' }); this.charVote(true); },
       list: () => this.setState({ sheet: 'queue', sheetLast: 'queue' }),
       night: () => this.setRs({ night: !this.state.rs.night })
     };
@@ -2598,7 +2738,7 @@ class Component extends DCLogic {
     const rm = {
       hid: String(!R.open), t: R.open ? 'none' : 'translateY(102%)', vis: R.open ? 'visible' : 'hidden', members: tw ? 2 : 1, dur,
       cover: this.cover(so), tt: so ? so.t : '還沒播放', by: so ? reqBy(so.id)[0] : '點一首開始',
-      tx: ti * 100, tabs: TABS.map((t) => ({ go: () => this.setRoom({ tab: t[0], unread: t[0] === 'chat' ? false : this.state.room.unread }), on: String(R.tab === t[0]), n: t[1], c: R.tab === t[0] ? 'var(--rk)' : 'var(--rs)', dot: t[0] === 'chat' && R.unread && R.tab !== 'chat' })),
+      tx: ti * 100, tabs: TABS.map((t) => ({ go: () => { this.setRoom({ tab: t[0], unread: t[0] === 'chat' ? false : this.state.room.unread }); if (t[0] === 'vote') this.charVote(true); if (t[0] === 'chat') this.chatEnd(); }, on: String(R.tab === t[0]), n: t[1], c: R.tab === t[0] ? 'var(--rk)' : 'var(--rs)', dot: t[0] === 'chat' && R.unread && R.tab !== 'chat' })),
       cb: R.tab === 'chat' ? 192 : 92, tq: R.tab === 'queue', tv: R.tab === 'vote', tc: R.tab === 'chat', ta: R.tab === 'assist', tr: R.tab === 'log', logNone: !logs.length,
       perms: [['skip', '允許 ' + (tw ? tw.name : 'TA') + ' 切歌', '可以跳到下一首'], ['pause', '允許 ' + (tw ? tw.name : 'TA') + ' 暫停', '可以暫停和繼續播放']].map((p) => Object.assign({ n: p[1], d: p[2] }, this.sw(R.perm[p[0]], () => { const on = !this.state.room.perm[p[0]]; this.setRoom({ perm: Object.assign({}, this.state.room.perm, { [p[0]]: on }) }); this.addMsg({ k: 'sys', t: (on ? '你開放了' : '你收回了') + (p[0] === 'skip' ? '切歌' : '暫停') + '權限' }); }))),
       qn: s.queue.length,
@@ -2608,15 +2748,19 @@ class Component extends DCLogic {
       voteSub: totalV + ' 票 · 這首播完揭曉',
       cands: v ? v.cands.map((id) => { const x = this.song(id), n = votes(id), on = v.mine === id; const voters = []; if (v.mine === id) voters.push(meF ? { m: '', bg: meF.bg, ink: meF.ink } : { m: '你', bg: 'linear-gradient(135deg, #8FD3FF, #A68FFF)', ink: '#06102A' }); if (v.theirs === id && tw) voters.push({ m: twF.txt, bg: twF.bg, ink: twF.ink }); return { go: () => this.setRoom({ vote: Object.assign({}, this.state.room.vote, { mine: this.state.room.vote.mine === id ? null : id }) }), on: String(on), ring: on ? 'inset 0 0 0 1.5px var(--ra)' : 'inset 0 0 0 1px var(--rsep)', pct: totalV ? Math.round((n / totalV) * 100) : 0, cover: this.cover(x), t: x.t, a: x.a.join(' / '), voters, n }; }) : [],
       voteEnd: () => this.resolveVote(false),
-      msgs: R.chat.map((m, i) => ({ sys: m.k === 'sys', them: m.k === 'them', me: m.k === 'me', t: m.t, act: !!(m.act && !m.done), an: m.act ? m.act.n : '', go: () => this.doAct(i) })),
-      typing: R.typing, chatEmpty: !R.chat.some((m) => m.k !== 'sys'),
+      // TA 的每一句都有標示：AI 生成（TA 自己的模型）／範例（設計稿的示範台詞）
+      msgs: R.chat.map((m, i) => ({ sys: m.k === 'sys', them: m.k === 'them', me: m.k === 'me', t: m.t, act: !!(m.act && !m.done), an: m.act ? m.act.n : '', go: () => this.doAct(i), tag: m.src === 'ai' ? 'AI 生成' : '範例', tagBg: m.src === 'ai' ? 'var(--rq)' : 'rgba(255,190,90,.16)', tagC: m.src === 'ai' ? 'var(--rs)' : (RSV.dark ? '#FFD08A' : '#9A5B00') })),
+      typing: R.typing, chatEmpty: !R.chat.some((m) => m.k !== 'sys') && !R.ai,
+      // 沒設定 AI／沒回上來／拉黑：房間不替 TA 說話，說真正的原因
+      aiOn: !!R.ai, aiT: R.ai ? R.ai.t : '', aiD: R.ai ? R.ai.d : '', aiDOn: !!(R.ai && R.ai.d), aiK: R.ai ? R.ai.kind : '',
+      aiBtnOn: !!R.ai && R.ai.kind !== 'blocked', aiBtn: R.ai && R.ai.kind === 'nokey' ? '去設定 AI' : '再試一次', aiGo: () => (this.state.room.ai && this.state.room.ai.kind === 'nokey' ? this.aiFix() : this.aiRetry()),
       asks: [['rec', '推薦相似', 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'], ['artist', '介紹歌手', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0'], ['story', '歌的故事', 'M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM9 9h6M9 13h4']].map((k) => ({ go: () => this.ask(k[0]), on: String(!!A && A.k === k[0]), ring: A && A.k === k[0] ? 'inset 0 0 0 1.5px var(--ra)' : 'inset 0 0 0 1px var(--rcb)', icon: k[2], n: k[1] })),
       aBusy: R.aBusy, aRec: !!A && A.k === 'rec', aText: !!A && A.k !== 'rec', aTitle: A && A.title ? A.title : '', aBody: A && A.body ? A.body : '',
       recs: A && A.k === 'rec' ? A.ids.map((id, i) => { const x = this.song(id), inQ = s.queue.indexOf(id) >= 0; return { cover: this.cover(x), t: x.t + ' · ' + x.a.join(' / '), why: A.why[i], btn: inQ ? '已在佇列' : '加入', op: inQ ? 0.55 : 1, add: () => this.addReq(id, 'me') }; }) : [],
       logs: logs.map((g, i) => { const w = W[g.who] || W.yan || { name: 'TA' }, open = R.expand === i, lf = this.face(W[g.who] ? g.who : 'yan'); return { tog: () => this.setRoom({ expand: this.state.room.expand === i ? -1 : i }), open: String(open), bg: lf.bg, ink: lf.ink, m: lf.txt, date: fmtD(g.at), live: !!g.live, who: w.name, n: g.tracks.length, dur: Math.max(1, Math.round(g.dur / 60)) + ' 分鐘', rot: open ? 180 : 0, rows: open ? '1fr' : '0fr', tracks: g.tracks.map((id) => ({ n: (this.song(id) || { t: '?' }).t })) }; }),
       quick: ['這首好聽', '換下一首', '你來點一首', '暫停一下'].map((t) => ({ t, go: () => this.send(t) })),
       draft: R.draft, onDraft: (e) => this.setRoom({ draft: String(e.target.value).slice(0, 80) }), onKey: enter(() => this.send(this.state.room.draft)), send: () => this.send(this.state.room.draft), sendOp: R.draft.trim() ? 1 : 0.5,
-      pick: () => { this.setState({ sheet: 'pick', sheetLast: 'pick', pk: '' }); if (this.ncmLoadSimi) this.ncmLoadSimi(); }, chat: () => { this.setRoom({ tab: 'chat', unread: false }); this.setState({ rv: 'talk' }); this.later(90, () => { const el = document.getElementById('mrin'); if (el && el.focus) el.focus(); }); },
+      pick: () => { this.setState({ sheet: 'pick', sheetLast: 'pick', pk: '' }); if (this.ncmLoadSimi) this.ncmLoadSimi(); }, chat: () => { this.setRoom({ tab: 'chat', unread: false }); this.setState({ rv: 'talk' }); this.chatEnd(); this.later(90, () => { const el = document.getElementById('mrin'); if (el && el.focus) el.focus(); }); },
       min: () => this.setRoom({ open: false, min: true }), end: () => this.endSession(), chatBg: R.tab === 'chat' ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,0)'
     };
 
@@ -2664,11 +2808,11 @@ class Component extends DCLogic {
       cycShuffle: () => { this.setState({ shuffle: !s.shuffle }); this.flash(s.shuffle ? '依序播放' : '隨機播放'); },
       onSeek: (e) => { if (!so) return; this.setState({ pos: (Number(e.target.value) / 1000) * so.d }); }, seekOn: () => this.setState({ seeking: true }), seekOff: () => this.setState({ seeking: false }),
       openSkin: () => this.setState({ sheet: 'skin', sheetLast: 'skin' }),
-      fp, fx, lyr, sayOn: !!s.say && !!tw, sayText: s.say || '', rm, rs: RSV.rs, rv: RSV.rv, rsv: RSV.rsv, fl: RSV.fl,
+      fp, fx, lyr, sayOn: !!s.say && !!tw, sayText: s.say || '', sayTag: s.sayTag || '', rm, rs: RSV.rs, rv: RSV.rv, rsv: RSV.rsv, fl: RSV.fl,
       closeSheet: () => this.setState({ sheet: '' }),
       sh: { hid: String(!sheetOn), scrim: sheetOn ? (shown === 'rstyle' && R.open ? 0.35 : 1) : 0, mh: shown === 'rstyle' && R.open ? 520 : 760, rstyle: shown === 'rstyle', fonts: shown === 'fonts', vis: sheetOn ? 'visible' : 'hidden', t: sheetOn ? 'none' : 'translateY(105%)', title: { rstyle: '一起聽風格', fonts: '字體庫（' + RSV.rsv.fontCount + '）', invite: '邀請一起聽', queue: '播放清單（' + s.queue.length + '）', skin: '播放器外觀', eq: '音效與音質', pick: '點歌', savepl: '存成歌單' }[shown] || '', en: { rstyle: 'ROOM STYLE', fonts: 'FONTS', invite: 'LISTEN TOGETHER', queue: 'UP NEXT', skin: 'PLAYER SKIN', eq: 'SOUND', pick: 'REQUEST', savepl: 'PLAYLIST' }[shown] || '', invite: shown === 'invite', queue: shown === 'queue', skin: shown === 'skin', eq: shown === 'eq', pick: shown === 'pick', savepl: shown === 'savepl' },
       onPhW: (e) => this.onPhotoFile('r', e, this._phWho || ''), invHint: Object.keys(W).length ? '點頭像可以從相簿替 TA 換一張，每個角色各自記住；只存在這台裝置。' : '還沒有可以邀請的角色。先到角色庫認識一位，或自己建立一位。',
-      invites: shown === 'invite' ? Object.keys(W).map((k) => { const w = W[k], on = s.together === k, wait = s.inviting === k, f = this.face(k); return { name: w.name, mark: f.txt, color: f.bg, ink: f.ink, dot: w.dot, avLbl: '從相簿選' + w.name + '的頭像', pick: () => this.pickFace(k), avN: f.own ? '換回預設頭像' : '換頭像', avAct: f.own ? () => this.applyPhoto('r', '', k) : () => this.pickFace(k), sub: on ? '正在和你一起聽' : wait ? '等待回覆⋯' : w.status, subC: on ? 'var(--mk-ok)' : 'var(--mk-ink2)', btn: on ? '結束' : wait ? '邀請中' : '邀請', cls: on ? 'gbtn' : 'pearl', op: s.inviting && !wait ? 0.5 : 1, run: () => this.invite(k) }; }) : [],   // 名單沒打開就不用算
+      invites: shown === 'invite' ? Object.keys(W).map((k) => { const w = W[k], on = s.together === k, wait = s.inviting === k, f = this.face(k); return { name: w.name, mark: f.txt, color: f.bg, ink: f.ink, dot: w.dot, avLbl: '從相簿選' + w.name + '的頭像', pick: () => this.pickFace(k), avN: f.own ? '換回預設頭像' : '換頭像', avAct: f.own ? () => this.applyPhoto('r', '', k) : () => this.pickFace(k), sub: on ? '正在和你一起聽' : wait ? (this.isDemo(k) ? '等待回覆⋯' : '正在開房間⋯') : w.status, subC: on ? 'var(--mk-ok)' : 'var(--mk-ink2)', btn: on ? '結束' : wait ? '邀請中' : '邀請', cls: on ? 'gbtn' : 'pearl', op: s.inviting && !wait ? 0.5 : 1, run: () => this.invite(k) }; }) : [],   // 名單沒打開就不用算
       queue: s.queue.map((id) => this.song(id)).filter(Boolean).map((x) => Object.assign(this.row(x, s.queue), { del: () => this.setState({ queue: this.state.queue.filter((y) => y !== x.id) }) })),
       qEmpty: !s.queue.some((id) => this.song(id)), qHas: s.queue.some((id) => this.song(id)), qPick: () => this.setState({ sheet: '', open: false }),
       openSavePl: () => this.setState({ sheet: 'savepl', sheetLast: 'savepl', plSrc: 'queue', plName: '我的歌單 ' + (s.playlists.length + 1) }),
