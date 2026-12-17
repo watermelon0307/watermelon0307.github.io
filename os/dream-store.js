@@ -23,6 +23,12 @@
  * 世界線：每個夢就是那位角色的一條世界線。lines(cid)／cast() 只讀整理（給夢境清單、聊天資料卡、生命檔案），mark(id) 只寫 seen。
  * 每條世界線自己的經歷、關係、人格（2026-12-17）：只存在這條線（這個夢）上，不寫進主線的記憶、關係，也不會出現在別條線；
  *   沒有這些欄位的舊夢照舊（不帶經歷、不帶人格調配）。setMemo／undoMemo／setPersona 寫，memoOf 只讀。
+ * 存在哪（2026-12-17，HANDOVER 7ax）：外殼的頁內後端開好之後（index.app.js 掛上 window.YWDreamDB），夢改存這個身分的資料庫（dl_lines、dl_msgs）。
+ *   第一次用到時自動搬：localStorage 的原檔原封不動留著，資料庫那份逐條核對一樣才改讀資料庫；搬不成功就照舊用 localStorage，where()／info() 照實說原因。
+ *   這裡的 load()／save() 和所有函式都沒改：只有 KEY、AKEY 兩個鍵的讀寫改由 YWDreamDB.storage 做（同步的），BKEY 等其他鍵照舊在 localStorage。
+ *   夢境的 iframe 用外殼同一個 YWDreamDB（同一份快取）；獨立打開、測試（沒有外殼）＝照舊 localStorage。
+ *   where()：'db'｜'ls'；info()：{ where, err, moved, stay, db:{lines,arch,msgs}, local:{lines,arch,msgs,bytes,ok}|null }；
+ *   move()（再試一次搬）、dropLocal()（使用者確認後移除 localStorage 裡搬家前的那一份）、rollback()（資料庫 → localStorage，再 DROP）、importData(檔案內容)、localRaw()（搬家前那一份的原文）。
  * 這支檔案在外殼（index.html，給聊天的 Vi.actionNote 用）和 os/Dream.html 都會載入。 */
 (function (root) {
   'use strict';
@@ -31,7 +37,17 @@
   var MAXD = 40, MAXM = 400, KEEP = 3, DAYS = 14;
   var DEMO_GIST = '好像夢到一個很遠的地方，你也在。';   // 舊版示範模式寫進「隱約記得」的固定句：不注入主線
 
-  function LS() { return root.localStorage; }
+  // 資料庫那一份（外殼的 index.app.js 掛的 YWDreamDB；夢境的 iframe 用外殼的）。沒有＝照舊 localStorage
+  function ADB() {
+    var a = null;
+    try { a = root.YWDreamDB || (root.top && root.top !== root ? root.top.YWDreamDB : null) || null; } catch (e) { a = null; }
+    return a && typeof a.where === 'function' && a.storage ? a : null;
+  }
+  function LS() {
+    var a = ADB();
+    if (a) { try { if (a.where() === 'db') return a.storage; } catch (e) { /* 資料庫讀不到：照舊 localStorage（where() 會記原因） */ } }
+    return root.localStorage;
+  }
   function okDream(d) { return !!(d && d.id && d.cid && d.world && Array.isArray(d.msgs)); }
   function clean(db) {
     db = db && typeof db === 'object' && db.v === 1 ? db : { v: 1 };
@@ -90,6 +106,8 @@
   function put(k, v) { try { if (v == null) LS().removeItem(k); else LS().setItem(k, v); return null; } catch (e) { return e; } }
   // 兩個 key 都要寫成功才算數：第二個失敗就把第一個還原，什麼都不會只剩一半
   function both(first, second) {
+    var s = LS();
+    if (s && typeof s.setPair === 'function') { try { s.setPair([first.k, first.v], [second.k, second.v]); return null; } catch (er) { return fail(er); } }   // 資料庫：兩邊同一個交易
     var e = put(first.k, first.v);
     if (e) return fail(e);
     e = put(second.k, second.v);
@@ -353,9 +371,27 @@
     return t;
   }
 
+  // ---------- 存在哪：資料庫或 localStorage（index.app.js 的 ywDreamStore） ----------
+  function where() { var a = ADB(); if (!a) return 'ls'; try { return a.where(); } catch (e) { return 'ls'; } }
+  function info() {
+    var a = ADB();
+    if (!a) return { where: 'ls', err: '', moved: null, stay: false, db: null, local: null, none: true };
+    try { return a.info(); } catch (e) { return { where: 'ls', err: '讀不到資料庫：' + String(e && e.message || e).slice(0, 80), moved: null, stay: false, db: null, local: null }; }
+  }
+  function call(name, arg) {
+    var a = ADB();
+    if (!a) return { ok: false, error: 'none' };
+    try { return a[name](arg); } catch (e) { return { ok: false, error: 'write', message: String(e && e.message || e).slice(0, 120) }; }
+  }
+  function move() { var a = ADB(); if (!a) return 'ls'; try { return a.move(); } catch (e) { return 'ls'; } }
+  // 搬家前那一份的原文（給「先存成檔案」）：{ main, archive }，讀不到＝null
+  function localRaw() { try { var L = root.localStorage; return { main: L.getItem(KEY), archive: L.getItem(AKEY) }; } catch (e) { return null; } }
+
   root.YWDream = { v: 1, KEY: KEY, AKEY: AKEY, BKEY: BKEY, MAXD: MAXD, MAXM: MAXM, load: load, save: save, status: status, health: function () { return health; }, newId: newId, clip: clip,
     loadArchive: loadArchive, archive: archive, oldest: oldest, restore: restore, dropArchived: dropArchived, exportData: exportData,
     fit: fit, ask: ask, remember: remember, forget: forget, remembered: remembered, note: note,
     KINDS: KINDS, lines: lines, cast: cast, mark: mark,
-    SAGA_MAX: SAGA_MAX, REL_MAX: REL_MAX, MEMO_HIST: MEMO_HIST, memoOf: memoOf, setMemo: setMemo, undoMemo: undoMemo, setPersona: setPersona };
+    SAGA_MAX: SAGA_MAX, REL_MAX: REL_MAX, MEMO_HIST: MEMO_HIST, memoOf: memoOf, setMemo: setMemo, undoMemo: undoMemo, setPersona: setPersona,
+    where: where, info: info, move: move, storage: LS, localRaw: localRaw,
+    dropLocal: function () { return call('dropLocal'); }, rollback: function () { return call('rollback'); }, importData: function (p) { return call('importData', p); } };
 })(window);

@@ -14,7 +14,7 @@
  *   帶 len＝聊天長度：用餘溫官方時跟一般一對一聊天一樣算（每日聊天額度／虹幣），價格從外殼的 YWLen 讀，不在這裡寫死；沒接 AI 就是示範模式（內建的幾句）
  *   角色綁定了模型時，先 GET /api/ai/design?characterId= 問這位角色實際會用哪個（官方／自己的／示範），價格和示範模式照那個顯示；
  *   綁定的模型沒用上（服務刪了、方案只能用官方、沒填金鑰…）就照實寫在畫面上，不默默換掉
- * - 存檔：os/dream-store.js（localStorage「warmth.dream.v1」），跟主線聊天記錄分開；可以存很多個夢、分支、繼續、醒來
+ * - 存檔：os/dream-store.js（這個身分的資料庫 dl_lines、dl_msgs；還沒搬進去時是 localStorage「warmth.dream.v1」，見 HANDOVER 7ax），跟主線聊天記錄分開；可以存很多個夢、分支、繼續、醒來
  *   超過建議的 40 個夢／400 句不刪任何東西：跳出「匯出 JSON」「封存舊的夢」（封存在 warmth.dream.archive.v1，可以拿回來）；
  *   空間滿了（QuotaExceededError）照實說、給匯出（匯出的是「剛剛沒存成功的那份」，沒存進去的內容也在檔案裡）
  * - 系統提示：【分級】一定第一段、整段送出；其他設定照優先順序放進 SYS_MAX 字，放不下的截掉並在畫面寫「部分設定因長度未送出」
@@ -156,6 +156,7 @@
     info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 7.6h.01',
     box: 'M4 7.5h16v12H4zM3 4.5h18v3H3zM10 11.5h4',
     down: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14',
+    up: 'M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14',
     mark: 'M6.8 3.5h10.4a1 1 0 0 1 1 1v15.6l-6.2-3.9-6.2 3.9V4.5a1 1 0 0 1 1-1zM9.2 8.2h5.6M9.2 11.2h3.6',
     mask: 'M12 3.5c-4.7 0-8.5 2.2-8.5 6.5s3.8 10.5 8.5 10.5 8.5-6.2 8.5-10.5S16.7 3.5 12 3.5zM8.6 10.5h.01M15.4 10.5h.01M9.4 14.8c1.6 1.1 3.6 1.1 5.2 0'
   };
@@ -628,8 +629,8 @@
     if (!all.length && hl) return intro + '<div class="dr-info dr-over"><h3>' + svg(IC.info) + (hl === 'read' ? '讀不到這台裝置的夢境存檔' : hl === 'newer' ? '這份夢境存檔是新版 App 寫的' : '這台裝置的夢境存檔讀不懂') + '</h3><p>' +
       (hl === 'read' ? '瀏覽器擋住了網站資料（例如無痕模式或關掉了網站資料），所以這裡看起來是空的；你的夢沒有被刪。這時做的新夢存不起來。'
         : hl === 'newer' ? '請更新餘溫（重新整理或重新打開 App）再看；為了不蓋掉它，這個版本不會寫進去。'
-        : '可能是存檔損壞，所以這裡看起來是空的。下次存檔前，原本的內容會先原樣備份到另一個位置，不會被蓋掉。') + '</p></div>' + (arch ? keepBox(arch) : '');
-    if (!all.length) return intro + '<p class="dr-note">想看 TA 寫好的一篇番外？到<button type="button" class="dr-inl" data-t="theater">小劇場</button>。夢境是你們一起演的互動版本。</p>' + (arch ? keepBox(arch) : '');
+        : '可能是存檔損壞，所以這裡看起來是空的。下次存檔前，原本的內容會先原樣備份到另一個位置，不會被蓋掉。') + '</p></div>' + (arch || storeBox() ? keepBox(arch) : '');
+    if (!all.length) return intro + '<p class="dr-note">想看 TA 寫好的一篇番外？到<button type="button" class="dr-inl" data-t="theater">小劇場</button>。夢境是你們一起演的互動版本。</p>' + (arch || storeBox() ? keepBox(arch) : '');
     return intro + overBox(all) + castRow('', all) + '<div class="dr-h"><b>我的夢</b><span>點一下繼續</span></div><div class="dr-list">' + all.map(function (d) { return card(d); }).join('') + '</div>' + keepBox(arch);
   }
   // 有世界線的角色：「全部」＋每一位（點一位看 TA 的世界線）；太多時橫向滑
@@ -686,11 +687,90 @@
     var n = st.count - (skipId() && dreamOf(skipId()) ? 1 : 0);
     return Math.max(0, Math.min(n, st.over === 'dreams' ? st.count - (D.MAXD - 5) : 5));
   }
-  // 清單最下面：匯出、封存的夢
+  // 清單最下面：存在哪、匯出、匯入、封存的夢
   function keepBox(arch) {
-    return '<div class="dr-h"><b>存檔</b><span>在這台裝置，也跟著雲端存檔</span></div>' +
+    var inDb = D.where && D.where() === 'db';
+    return '<div class="dr-h"><b>存檔</b><span>' + (inDb ? '在這台裝置的 App 資料庫' : '在這台裝置') + '，也跟著雲端存檔</span></div>' + storeBox() +
       '<button type="button" class="dr-row" data-t="export">' + svg(IC.down) + '<span><b>匯出 JSON</b><small>把所有的夢（含封存的）存成一個檔案，放在你自己的裝置上</small></span></button>' +
+      (inDb ? '<button type="button" class="dr-row" data-t="import">' + svg(IC.up) + '<span><b>匯入 JSON</b><small>把「匯出 JSON」或「匯出我的資料」的檔案加回來：已經有的夢不會重複</small></span></button>' : '') +
       (arch ? '<button type="button" class="dr-row" data-t="arch">' + svg(IC.box) + '<span><b>封存的夢（' + arch + '）</b><small>移到這裡的夢沒有刪掉，隨時可以拿回來</small></span></button>' : '');
+  }
+  // 夢存在哪（os/dream-store.js 的 where／info；HANDOVER 7ax）：搬進 App 的資料庫之後，localStorage 裡搬家前的那一份要你按了才移除；
+  // 還沒搬成（或搬回來了）照實說原因，給「再試一次／搬到 App 的資料庫」。舊外殼、獨立打開（沒有資料庫）＝什麼都不顯示，跟以前一樣
+  function kb(n) { return Math.max(1, Math.round((n || 0) * 2 / 1024)).toLocaleString('en-US') + ' KB'; }
+  function storeBox() {
+    var st = D.info ? D.info() : null;
+    if (!st || st.none) return '';
+    if (st.where === 'db') {
+      var lo = st.local, mv = st.moved || {};
+      if (!lo || lo.read === false) return '';
+      return '<div class="dr-info dr-store"><h3>' + svg(IC.info) + '搬家前的那一份還留著</h3><p>你的夢' + (mv.at ? '在 ' + fmt(mv.at) + ' ' : '') + '搬進了 App 的資料庫' +
+        (mv.lines != null ? '（核對過：' + mv.lines + ' 個夢' + (mv.arch ? '、封存 ' + mv.arch + ' 個' : '') + '、' + num(mv.msgs) + ' 句，一句不少）' : '') +
+        '，之後的變更都只存在資料庫。這台瀏覽器的 localStorage 裡還留著搬家前的那一份（' + lo.lines + ' 個夢' + (lo.arch ? '、封存 ' + lo.arch + ' 個' : '') + '，約 ' + kb(lo.bytes) + '），沒有刪。</p>' +
+        '<div class="dr-pair"><button type="button" class="dr-link" data-t="droplocal">' + svg(IC.trash) + '移除搬家前的那一份</button></div></div>';
+    }
+    if (!st.err && !st.stay) return '';
+    return '<div class="dr-info dr-store"><h3>' + svg(IC.info) + (st.stay ? '夢存在這台瀏覽器的 localStorage' : '夢還沒搬進 App 的資料庫') + '</h3><p>' +
+      (st.stay ? '之前從 App 的資料庫搬回來了。這裡的空間跟整個 App 共用（iPad 大約 5MB），夢多了容易存不下。'
+        : esc(st.err) + '。什麼都沒刪，夢照舊存在這台瀏覽器的 localStorage。') + '</p>' +
+      '<div class="dr-pair"><button type="button" class="dr-link" data-t="move">' + svg(IC.redo) + (st.stay ? '搬到 App 的資料庫' : '再試一次') + '</button></div></div>';
+  }
+  function moveNow() {
+    var w = D.move ? D.move() : 'ls';
+    render(false);
+    toast(w === 'db' ? '搬好了：你的夢都在 App 的資料庫（localStorage 裡的那一份留著）' : '還是沒搬成：' + (D.info().err || '原因不明') + '。什麼都沒刪', 4200);
+  }
+  // 移除 localStorage 裡搬家前的那一份：先照實說會移除什麼、資料庫那份有什麼，按了才做（移除前 dropLocal 會再核對一次）
+  function dropLocalSheet() {
+    var st = D.info(), lo = st.local, n = st.db || {};
+    if (st.where !== 'db' || !lo || lo.read === false) { render(false); return; }
+    sheet('<h2>移除搬家前的那一份？</h2><p>會移除這台瀏覽器 localStorage 裡搬家前的那一份（' + lo.lines + ' 個夢' + (lo.arch ? '、封存 ' + lo.arch + ' 個' : '') + '、' + num(lo.msgs) + ' 句，約 ' + kb(lo.bytes) + '）。' +
+      '你的夢已經在 App 的資料庫裡（現在 ' + n.lines + ' 個夢' + (n.arch ? '、封存 ' + n.arch + ' 個' : '') + '、' + num(n.msgs) + ' 句），移除前會再核對一次每一個夢都在資料庫，有不在的就不移除。</p>' +
+      '<p>搬家之後你刪掉或重來過的句子，舊的那一份裡還有；移除之後就只剩資料庫的版本，這裡沒辦法復原。想留著，可以先把舊的那一份存成檔案。</p>' +
+      '<button type="button" class="dr-btn danger" data-s="ok">移除（資料庫那份留著）</button>' +
+      '<button type="button" class="dr-row" data-s="save">' + svg(IC.down) + '<span><b>先把舊的那一份存成檔案</b><small>下載搬家前的原檔（JSON，之後可以用「匯入 JSON」加回來）</small></span></button>' +
+      '<button type="button" class="dr-ghost" data-s="x">先留著</button>', function (a) {
+      if (a === 'save') { exportLocal(); return; }
+      if (a !== 'ok') return;
+      var r = D.dropLocal(); closeSheet();
+      if (r.ok) { render(false); toast('移除了搬家前的那一份：你的夢都在 App 的資料庫', 3600); return; }
+      toast(r.error === 'missing' ? '沒有移除：舊的那一份裡有 ' + r.missing + ' 個夢還不在資料庫。重新打開餘溫會先把它們加進去'
+        : r.error === 'parse' ? '沒有移除：舊的那一份讀不懂，為了不弄丟，先留著'
+        : r.error === 'newer' ? '沒有移除：舊的那一份是新版 App 寫的，先留著'
+        : '沒有移除：' + (r.message || '瀏覽器不讓改 localStorage'), 4600);
+    });
+  }
+  // 搬家前那一份的原檔，存成跟「匯出 JSON」一樣格式的檔案（讀不懂就原文照存）
+  function exportLocal() {
+    if (Date.now() - exportAt < 1200) return; exportAt = Date.now();
+    var raw = D.localRaw ? D.localRaw() : null, text;
+    if (!raw || (raw.main == null && raw.archive == null)) { toast('這台瀏覽器裡已經沒有搬家前的那一份了'); return; }
+    try {
+      var m = raw.main ? JSON.parse(raw.main) : { dreams: [] }, ar = raw.archive ? JSON.parse(raw.archive) : { dreams: [] };
+      text = JSON.stringify({ app: 'warmth.dream', v: 1, exported: new Date().toISOString(), from: 'localStorage', dreams: m.dreams || [], archive: ar.dreams || [], mem: m.mem || {}, other: m.other || [] }, null, 1);
+    } catch (e) { text = JSON.stringify({ app: 'warmth.dream.raw', exported: new Date().toISOString(), main: raw.main, archive: raw.archive }); }
+    download('warmth-dreams-localstorage-' + stamp() + '.json', text);
+  }
+  // 匯入 JSON：只加資料庫裡沒有的夢（同一個 id 已經有了就不動）
+  function importFile() {
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'application/json,.json'; inp.style.display = 'none';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; inp.remove();
+      if (!f) return;
+      if (f.size > 40 * 1024 * 1024) { toast('檔案太大（超過 40MB），沒有匯入', 3600); return; }
+      var rd = new FileReader();
+      rd.onerror = function () { toast('讀不到這個檔案', 3000); };
+      rd.onload = function () {
+        var o; try { o = JSON.parse(String(rd.result)); } catch (e) { toast('讀不懂這個檔案（不是 JSON），沒有匯入', 3600); return; }
+        var r = D.importData(o);
+        if (!r.ok) { toast(r.error === 'format' ? '這個檔案不是夢境的匯出檔，沒有匯入' : r.error === 'ls' ? '夢還沒搬進 App 的資料庫，先不能匯入' : '沒有匯入：' + (r.message || r.error), 4200); return; }
+        render(false);
+        toast(r.added ? '加進了 ' + r.added + ' 個夢' + (r.skipped ? '（' + r.skipped + ' 個已經有了，沒有重複）' : '') : '檔案裡的夢都已經在了（' + r.skipped + ' 個），沒有重複加', 4200);
+      };
+      rd.readAsText(f);
+    };
+    document.body.appendChild(inp); inp.click();
   }
   // 封存的夢
   function vArch() {
@@ -1565,6 +1645,9 @@
     if (Date.now() - exportAt < 1200) return; exportAt = Date.now();
     var name = 'warmth-dreams-' + stamp() + '.json', text;   // 檔名用英文：有些瀏覽器遇到中文檔名會變成「download」
     try { text = JSON.stringify(D.exportData(pend), null, 1); } catch (e) { toast('匯出沒有成功：' + String(e && e.message || e).slice(0, 60), 3600); return; }
+    download(name, text);
+  }
+  function download(name, text) {
     try {
       var url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a');
       a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
@@ -1657,6 +1740,9 @@
     else if (a === 'keep') toggleKeep();
     else if (a === 'totheater') toTheater();
     else if (a === 'export') exportFile();
+    else if (a === 'import') importFile();
+    else if (a === 'droplocal') dropLocalSheet();
+    else if (a === 'move') moveNow();
     else if (a === 'tidy') tidy();
     else if (a === 'arch') go('arch');
     else if (a === 'arc') arcSheet(b.getAttribute('data-id'));

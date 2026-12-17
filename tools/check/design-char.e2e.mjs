@@ -202,7 +202,7 @@ async function run(w, h) {
   await fr.evaluate(() => { document.getElementById('drview').scrollTop = 0; });
   await checkDream(fr, '夢裡（綁定的服務刪了）');
   await shot(p, tag + '-dream-fallback-chat');
-  const dreamId = await fr.evaluate(() => JSON.parse(localStorage.getItem('warmth.dream.v1')).dreams.find((d) => d.world.name === '校園' && d.cname === '阿默').id);
+  const dreamId = await fr.evaluate(() => JSON.parse(YWDream.storage().getItem('warmth.dream.v1')).dreams.find((d) => d.world.name === '校園' && d.cname === '阿默').id);
 
   // ---------- 小劇場：一位（沈硯）→ 角色服務；兩位 → 預設 ----------
   await p.evaluate(() => WarmthOS.nav('Theater.html', {}));
