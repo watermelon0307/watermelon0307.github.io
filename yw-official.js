@@ -531,14 +531,25 @@
 
   // 每個人都用「餘溫模型」：登入後自動接上並設成預設（每台裝置只做一次；之後使用者自己改回別的就尊重）。
   // 還沒登入就每 20 秒看一次，登入了馬上接上；後端還沒架好就下次再試。
+  // 背景巡檢用的服務狀態（下面兩個每 20 秒跑一次的檢查）：畫面看不到時不問；確認可用後五分鐘內不重問，
+  // 剛失敗過先等一分鐘。使用者自己觸發的查詢照舊走 status()，不受這裡影響。
+  function patrol() {
+    if (document.hidden) return null;
+    var age = Date.now() - statusAt;
+    if (state.ready && age < 300000) return Promise.resolve(state.ready);
+    if (!state.ready && statusAt && age < 60000) return null;
+    return status();
+  }
   var PROV = { kind: 'openai', preset: 'warmth', name: '餘溫模型', baseUrl: BASE + '/v1', apiKey: 'warmth-official', model: 'warmth-binary', vision: true };   // 新帳號預設「餘溫・雙星」（看得懂圖）；舊的 warmth-basic 照樣能用
   var AUTO_KEY = 'warmth.official.auto2', autoBusy = false;
   function autoProvide() {
     if (!BASE || !window.WarmthOS || !window.WarmthOS.fetch || autoBusy) return;
     try { if (localStorage.getItem(AUTO_KEY) === 'done') return; } catch (e) { return; }
     if (!storedToken()) return;
+    var check = patrol();
+    if (!check) return;
     autoBusy = true;
-    status().then(function (s) {
+    check.then(function (s) {
       if (!s || !s.ready) return null;
       return addProvider(true).then(function () {
         try { localStorage.setItem(AUTO_KEY, 'done'); localStorage.setItem('warmth.official.auto', 'done'); } catch (e) { /* 略過 */ }
@@ -580,8 +591,10 @@
   var enforceBusy = false;
   function enforce() {
     if (!BASE || !window.WarmthOS || !window.WarmthOS.fetch || enforceBusy || !locked()) return;
+    var check = patrol();
+    if (!check) return;
     enforceBusy = true;
-    status().then(function (s) {
+    check.then(function (s) {
       if (!s || !s.ready) return null;
       return window.WarmthOS.fetch('/api/providers').then(function (r) { return r.json(); }).then(function (j) {
         var list = (j && j.providers) || [], hit = list.filter(function (p) { return p.baseUrl === PROV.baseUrl; })[0];
@@ -597,6 +610,9 @@
   setTimeout(autoProvide, 5000);
   setTimeout(function () { status(); }, 1500);
   setInterval(autoProvide, 20000);
+  // 回到畫面、網路恢復時馬上補一次，不用等下一輪。
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { enforce(); autoProvide(); } });
+  window.addEventListener('online', function () { if (!document.hidden && storedToken()) status(true).then(function () { enforce(); autoProvide(); }); });
   window.addEventListener('storage', function (e) { if (e && (e.key === null || e.key === 'yowen_supabase_auth_v1')) { checkAccount(); setTimeout(autoProvide, 500); setTimeout(refreshTier, 800); } });
 
   // 從 Stripe 付款頁回來（網址帶 ?paid=訂單代碼）：記下來，外殼開好之後打開商城等開通
