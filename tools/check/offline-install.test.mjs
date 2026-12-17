@@ -78,7 +78,7 @@ function resource(path,content='',headers={}){
   const res=new Response(content,{headers:{'content-type':type,etag:'"fixture"',...headers}});
   return Object.defineProperties(res,{type:{value:'basic'},url:{value:url}});
 }
-function fixture(mode,crypto){
+function fixture(mode,crypto,source=src){
   const previous='yw-shell-older';
   const stores=new Map();
   if(!firstUse.includes(mode)){
@@ -98,7 +98,7 @@ function fixture(mode,crypto){
   stores.set(unrelated,intact);
   let skips=0,claimed=0,conditional=0;
   const validators=new Map();
-  const network=[],listeners={};
+  const network=[],listeners={},requests=[];
   const caches={
     async keys(){
       if(mode==='unreadable')throw Error('cache directory unavailable');
@@ -112,6 +112,7 @@ function fixture(mode,crypto){
         async match(url){return items.get(url);},
         async add(){assert.fail('the offline page must be checked before writing');},
         async put(url,file){
+          if(mode==='startup-write'&&url.endsWith('/yw-voice-out.js'))throw new DOMException('full','QuotaExceededError');
           if(mode==='optional-write'&&url.endsWith('/wb-3d-parts.js'))throw new DOMException('full','QuotaExceededError');
           if(mode==='full'&&url.endsWith('/os/Main.dc.html'))throw new DOMException('full','QuotaExceededError');
           items.set(url,file);
@@ -129,6 +130,19 @@ function fixture(mode,crypto){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(mode.startsWith('profile-')&&['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'].includes(path)){
+      requests.push({path,redirect:init?.redirect,credentials:init?.credentials});
+      if(path==='os/mcp-chat.js'){
+        if(mode==='profile-private')return resource(path,bytesOf(path),{'Cache-Control':'private'});
+        if(mode==='profile-error')return new Response('busy',{status:503});
+        if(mode==='profile-late')await new Promise(resolve=>init.signal.addEventListener('abort',resolve,{once:true}));
+        if(mode==='profile-html')return resource(path,bytesOf(path),{'content-type':'text/html'});
+        if(mode==='profile-old')return resource(path,Buffer.alloc(bytesOf(path).length));
+        if(mode==='profile-redirected')return Object.defineProperty(startupFile(path),'redirected',{value:true});
+        if(mode==='profile-cut')throw new TypeError('disconnected');
+      }
+      return startupFile(path);
+    }
     if(init?.headers?.['If-None-Match'])validators.set(path,init.headers['If-None-Match']);
     if(firstUse.includes(mode)){
       if(mode==='new-offline')throw new TypeError('offline');
@@ -159,13 +173,13 @@ function fixture(mode,crypto){
     if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
     return resource(path,path);
   }
-  const required=vm.runInNewContext(src+'\n;({PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
+  const required=vm.runInNewContext(source+'\n;({STARTUP_VERSION,STARTUP_COPIES,PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
   async function dispatch(name,data,ports=[]){
     const jobs=[];
     listeners[name]({data,ports,waitUntil(job){jobs.push(job);}});
     await Promise.all(jobs);
   }
-  return {required,network,validators,stores,dispatch,previous,verify(){
+  return {required,network,requests,validators,stores,dispatch,previous,verify(){
     assert.equal(stores.get(unrelated),intact);
     if(firstUse.includes(mode)){
       assert.deepEqual([...(stores.get(current)?.keys()||[])],mode==='new'?[scope+'offline.html']:[]);
@@ -404,6 +418,109 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
   await new Promise(resolve=>setTimeout(resolve,50));
   assert.equal(t.stores.get(pages)?.size||0,0);
   console.log('✓ optional verification deadline, no late writes');
+}
+// The new worker may directly read a matching public file already in the
+// old shell or its page cache. It must not enumerate or download old URLs.
+const startupScript='yw-voice-out.js',startupCSS='yw-audio.css',font='os/fonts/jost-400.woff2';
+const startupFile=path=>resource(path,bytesOf(path),path.endsWith('.woff2')?{'content-type':'font/woff2'}:
+  path.endsWith('.webp')?{'content-type':'image/webp'}:path.endsWith('.json')?{'content-type':'application/json'}:{});
+async function checkStartup(t,paths,optional=[]){
+  const base=new Set(t.required.REOPEN);
+  await t.dispatch('install');
+  const bucket=t.stores.get(current);
+  assert.equal(t.network.length,base.size+optional.length);
+  assert.ok(t.network.slice(0,base.size).every(path=>base.has(scope+path)));
+  assert.equal(t.network[base.size-1],'index.html');
+  assert.deepEqual(t.network.slice(base.size).sort(),optional.slice().sort());
+  assert.deepEqual(t.requests.map(r=>r.path).sort(),optional.slice().sort());
+  for(const req of t.requests){
+    assert.equal(req.credentials,'omit');
+    assert.equal(req.redirect,'error');
+  }
+  assert.deepEqual([...bucket.keys()].sort(),[...base,...paths.map(path=>scope+path)].sort());
+  for(const path of paths){
+    const body=await bucket.get(scope+path).arrayBuffer();
+    assert.deepEqual(Buffer.from(body),bytesOf(path),path);
+  }
+  await t.dispatch('activate');
+  assert.ok(!t.stores.has(t.previous)&&!t.stores.has(ordinary));
+}
+// A subsequent version may intentionally omit a new snapshot. In that
+// case test the real fallback and tell the maintainer how to enable reuse.
+// The separate offline-carry check always rejects an out-of-date snapshot.
+const stamp=src.match(/^const STARTUP_VERSION = "([a-zA-Z0-9._-]+)"/m)?.[1];
+assert.ok(stamp);
+if(stamp!==version){
+  const t=fixture('ok',webcrypto);
+  for(const path of ['os/char-plus.js',startupScript])t.stores.get(t.previous).set(scope+path,startupFile(path));
+  await checkStartup(t,[]);
+  console.warn('Startup snapshot inactive for '+version+'. The normal online warm-up applies. To update it, run node tools/check/offline-carry.mjs --write.');
+  console.log('✓ old startup snapshot ignored');
+}else await testStartup();
+
+async function testStartup(){
+  {
+    const t=fixture('ok',webcrypto);
+    const {WARM_LIST,STARTUP_COPIES,STARTUP_VERSION,REOPEN,PUBLIC_COPIES,APP_REOPEN}=t.required;
+    assert.equal(STARTUP_VERSION,version,'Run offline-carry.mjs --write for the current release');
+    const keys=Array.from(STARTUP_COPIES,row=>row[0]);
+    const excluded=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...PUBLIC_COPIES.map(([p])=>scope+p)]);
+    assert.equal(new Set(keys).size,keys.length);
+    assert.ok(keys.length<=120&&keys.length>0);
+    assert.ok(STARTUP_COPIES.reduce((sum,[,size])=>sum+size,0)<=3*1024*1024);
+    for(const [i,[path,size]] of STARTUP_COPIES.entries()){
+      assert.ok(WARM_LIST.includes(scope+path)&&!excluded.has(scope+path),path);
+      assert.ok(size>0 && size<=256*1024,path);
+      t.stores.get(i%2?t.previous:ordinary).set(scope+path,startupFile(path));
+    }
+    await checkStartup(t,keys);
+    console.log('✓ exact startup files across old caches without new requests',keys.length);
+  }
+  for(const [reason,name,bad] of [
+    ['missing',startupScript,null],
+    ['private',startupScript,resource(startupScript,bytesOf(startupScript),{'Cache-Control':'private'})],
+    ['query',startupScript,resource(startupScript+'?v=old',bytesOf(startupScript))],
+    ['same length',startupScript,resource(startupScript,Buffer.alloc(bytesOf(startupScript).length))],
+    ['html body',startupScript,resource(startupScript,bytesOf(startupScript),{'content-type':'text/html'})],
+    ['bad type',font,resource(font,bytesOf(font),{'content-type':'text/plain'})],
+    ['stale font',font,resource(font,Buffer.alloc(bytesOf(font).length),{'content-type':'font/woff2'})],
+    ['truncated',startupScript,resource(startupScript,bytesOf(startupScript).subarray(2))],
+    ['redirect',startupScript,Object.defineProperty(startupFile(startupScript),'redirected',{value:true})],
+    ['vary',startupScript,resource(startupScript,bytesOf(startupScript),{Vary:'Cookie'})],
+    ['quota',startupScript,startupFile(startupScript)]
+  ]){
+    const t=fixture(reason==='quota'?'startup-write':'ok',webcrypto);
+    const cache=t.stores.get(t.previous);
+    cache.set(scope+startupCSS,startupFile(startupCSS));
+    if(bad)cache.set(scope+name,bad);
+    await checkStartup(t,[startupCSS]);
+    console.log('✓ skip only affected startup file',reason);
+  }
+  for(const reason of ['no crypto','other release']){
+    const code=reason==='other release'?src.replace('const STARTUP_VERSION = "'+version+'"','const STARTUP_VERSION = "older"'):src;
+    const t=fixture('ok',reason==='no crypto'?undefined:webcrypto,code);
+    t.stores.get(t.previous).set(scope+startupScript,startupFile(startupScript));
+    await checkStartup(t,[]);
+    console.log('✓ optional program reuse disabled',reason);
+  }
+  // The older worker never warmed these three scripts by itself. Reuse
+  // previously requested copies and fill gaps only after verifying the parent.
+  for(const scenario of ['partial','all','unseen','stale','private','error','html','old','redirected','cut','late']){
+    const t=fixture('profile-'+scenario,webcrypto);
+    const parent='os/char-plus.js',card=['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'];
+    const bucket=t.stores.get(t.previous);
+    if(scenario!=='unseen')bucket.set(scope+parent,scenario==='stale'?resource(parent,'old'):startupFile(parent));
+    const copy=scenario==='partial'?[card[2]]:scenario==='all'?card:[];
+    for(const path of copy)t.stores.get(ordinary).set(scope+path,startupFile(path));
+    const active=!['unseen','stale'].includes(scenario);
+    const expected=!active?[]:[parent,...(['partial','all'].includes(scenario)?card:card.slice(1))];
+    await checkStartup(t,expected,active?card.filter(path=>!copy.includes(path)):[]);
+    if(scenario==='late'){
+      await new Promise(resolve=>setTimeout(resolve,50));
+      assert.equal(t.stores.get(current).has(scope+card[0]),false);
+    }
+    console.log('✓ character card dependencies',scenario);
+  }
 }
 // Text weather must not pull the larger animation code. An old partial
 // response or a storage key that belongs to a different URL is not a hit.
