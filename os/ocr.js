@@ -25,10 +25,20 @@
   var WHENS = ['tap', 'need', 'all'], MODES = ['auto', 'server', 'key', 'local'];
   var DOC_KINDS = { doc: 1, hand: 1, menu: 1 };
 
-  function config() {
-    var o = null;
-    try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
-    o = o && typeof o === 'object' ? o : {};
+  var pendingConfig = null;
+  function config(strict) {
+    var o = pendingConfig;
+    if (!o) {
+      try {
+        var raw = localStorage.getItem(KEY);
+        o = raw === null ? {} : JSON.parse(raw);
+      } catch (e) { o = null; }
+    }
+    // 沒有設定可採用預設值。讀取失敗或資料毀損時無從確認使用者是否限定離線。
+    if (!o || typeof o !== 'object' || Array.isArray(o)) {
+      if (strict) return null;
+      o = {mode:'local',w3:1};
+    }
     // 舊版（沒有 when）：用哪一種辨識照舊（預設離線）；什麼時候讀看 main 的「warmth.ocr.auto」，沒有就用預設
     var mode = o.mode === 'need' ? 'auto' : MODES.indexOf(o.mode) >= 0 ? o.mode : 'auto';
     // 12/12 起每張都讀：舊設定是「只在按的時候讀」時留下的離線辨識（不會自動讀）換成「自動」，只換一次（w3）；之後她在進階自己選離線就照她的
@@ -61,7 +71,9 @@
       if ('server' in p) c.server = String(p.server || '').trim();
     }
     c.v = 2;
-    try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { /* 存不了就只在這次有效 */ }
+    try { localStorage.setItem(KEY, JSON.stringify(c)); pendingConfig = null; }
+    catch (e) { pendingConfig = Object.assign({},c); }
+    refresh();
     return c;
   }
   // 原生 App 的離線讀字（YWNative.ocr）：caps().ocr 明說有才用；網頁版一律沒有。
@@ -151,11 +163,20 @@
   // ---------- 後端（Supabase Edge Function「ocr」）----------
   var SRV = 'warmth.ocr.srv', srv = null;   // 後端最近一次的狀況：missing（還沒部署）｜nokey（沒設定金鑰）｜down（連不到）
   function authCfg() { var c = null; try { c = window.top.YOWEN_AUTH_CONFIG; } catch (e) { c = null; } return c || window.YOWEN_AUTH_CONFIG || null; }
+  // 登入授權只交給部署端指定的 OCR 服務。不得從還原的偏好設定指定接收者。
+  function trustedUrl(raw) {
+    if (!raw) return '';
+    try {
+      var u = new URL(raw);
+      if (u.protocol !== 'https:' && !(u.protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname))) return '';
+      if (u.username || u.password || u.search || u.hash) return '';
+      return u.origin + u.pathname.replace(/\/+$/, '');
+    } catch (e) { return ''; }
+  }
   function serverURL() {
-    var c = config();
-    if (c.server) return c.server;
-    var a = authCfg();
-    return a && a.supabaseUrl ? String(a.supabaseUrl).replace(/\/+$/, '') + '/functions/v1/ocr' : '';
+    var c = config(), a = authCfg() || {}, base = trustedUrl(a.supabaseUrl);
+    var service = a.ocrUrl ? trustedUrl(a.ocrUrl) : base ? base + '/functions/v1/ocr' : '';
+    return c.server && trustedUrl(c.server) !== service ? '' : service;
   }
   function apikey() { var a = authCfg(); return a ? String(a.supabasePublishableKey || a.supabaseAnonKey || '') : ''; }
   function storedToken() {
@@ -188,56 +209,164 @@
     return Date.now() - s.at < (s.state === 'down' ? 120000 : 600000);
   }
   function mkErr(code, msg, final) { var e = new Error(msg); e.code = code; e.final = !!final; return e; }
-  function server(img, kind) {
-    var url = serverURL();
-    if (!url) return Promise.reject(mkErr('off', '沒有設定後端'));
-    return token().then(function (t) {
-      if (!t) throw mkErr('auth', '要先登入餘溫才能用後端讀字');
-      var ctl = window.AbortController ? new AbortController() : null, to = ctl ? setTimeout(function () { ctl.abort(); }, 30000) : 0;
-      return fetch(url, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t, apikey: apikey() },
-        body: JSON.stringify({ image: img.data, mime: img.mime, kind: kind || 'photo' }), signal: ctl ? ctl.signal : undefined
-      }).then(function (r) {
-        clearTimeout(to);
-        return r.json().catch(function () { return null; }).then(function (j) {
-          if (r.ok && j && typeof j.text === 'string') { mark(null); return { text: j.text, via: j.engine || '' }; }
-          var code = (j && j.code) || '';
-          if (r.status === 404) { mark('missing'); throw mkErr('missing', '後端還沒部署讀字功能'); }
-          if (code === 'no_key') { mark('nokey'); throw mkErr('nokey', j.error || '後端還沒設定 Google 金鑰'); }
-          if (r.status === 401) throw mkErr('auth', (j && j.error) || '要先登入餘溫才能用後端讀字');
-          if (r.status === 429) throw mkErr('rate', (j && j.error) || '讀太多張了，等一下再試', true);
-          throw mkErr('upstream', (j && j.error) || ('後端回應錯誤（' + r.status + '）'));
-        });
-      }, function (e) {
-        clearTimeout(to);
-        mark('down');
-        throw mkErr('down', e && e.name === 'AbortError' ? '後端太久沒回應' : '連不到後端（可能還沒部署）');
+  // 同一台裝置更換帳號或修改服務設定後，舊工作不能繼續送圖、寫入快取或改用別的服務。
+  var session = null, leaving = false;
+  function currentSelection() {
+    var c = config(true), a = authCfg() || {};
+    if (!c) return null;
+    return [c.mode, c.local, c.key, c.server, a.supabaseUrl, a.ocrUrl];
+  }
+  function discard() {
+    var old = session;
+    session = null;
+    if (old) {
+      old.pending.clear();
+      old.cache.clear();
+      old.controllers.forEach(function (ctl) { ctl.abort(); });
+    }
+  }
+  function refresh() {
+    var selected = currentSelection();
+    if (session && (!selected || selected.some(function (v, i) { return v !== session.selected[i]; }))) discard();
+    return selected;
+  }
+  function leave() { leaving = true; pendingConfig = null; discard(); }
+  function permitted() {
+    if (leaving) return false;
+    try {
+      var owner = window.top.YWIdn || window.YWIdn;
+      return !owner || !owner.isCurrent || owner.isCurrent() !== false;
+    } catch (_) { return false; }
+  }
+  function current() {
+    if (!permitted()) { leave(); return null; }
+    var selected = refresh();
+    if (!selected) return null;
+    if (!session) session = {
+      selected:selected, controllers:new Set(), pending:new Map(),
+      cache:new Map(), chars:0, blobs:new WeakMap(), nextBlob:0
+    };
+    return session;
+  }
+  function expired() { return mkErr('cancelled', '讀字已取消，請確認目前的帳號和設定。', true); }
+  function check(job) { if (session !== job || current() !== job) throw expired(); }
+  window.addEventListener('storage', function (e) {
+    if (!e.key || e.key.endsWith(KEY)) {
+      if (pendingConfig && pendingConfig.mode !== 'local') pendingConfig=null;
+      // 先撤銷再恢復的跨分頁寫入也算新一輪授權。
+      if (!e.key || !e.newValue || !e.oldValue) discard();
+      else {
+        try {
+          var a = JSON.parse(e.oldValue), b = JSON.parse(e.newValue);
+          if (['mode','server','key','local'].some(function (k) { return a[k] !== b[k]; })) discard();
+        } catch (_) { discard(); }
+      }
+    }
+  });
+  document.addEventListener('yw:owner-leaving', leave, {once:true});
+  try {
+    if (window !== window.top) {
+      window.top.document.addEventListener('yw:owner-leaving', leave, {once:true});
+      window.addEventListener('pagehide', function (e) {
+        if (!e.persisted) window.top.document.removeEventListener('yw:owner-leaving', leave);
       });
-    });
+    }
+  } catch (_) { /* 跨來源不使用外殼授權 */ }
+
+  // 等到本文讀完才停止計時。拒絕重新導向，避免請求中的圖片或憑證換了接收者。
+  async function request(job, url, init) {
+    check(job);
+    var ctl = window.AbortController ? new AbortController() : null, timer;
+    if (ctl) {
+      job.controllers.add(ctl);
+      timer = setTimeout(function () { ctl.abort(); }, 30000);
+    }
+    try {
+      var r = await fetch(url, Object.assign({},init,{redirect:'error',signal:ctl ? ctl.signal : undefined}));
+      check(job);
+      var j = await r.json().catch(function () { return null; });
+      check(job);
+      if (ctl && ctl.signal.aborted) throw mkErr('timeout', '讀字回覆逾時，請先確認用量。', true);
+      return {r:r, j:j};
+    } catch (e) {
+      check(job);
+      if (init.method === 'POST') throw mkErr('unconfirmed','讀字回應中斷，請先確認用量。',true);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+      if (ctl) job.controllers.delete(ctl);
+    }
+  }
+  function dispatchId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    if (!window.crypto || !crypto.getRandomValues) throw mkErr('off','無法建立讀字收據',true);
+    var bytes=crypto.getRandomValues(new Uint8Array(16));
+    bytes[6]=(bytes[6]&15)|64;
+    bytes[8]=(bytes[8]&63)|128;
+    return Array.from(bytes,function (b,i) {
+      return ([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0');
+    }).join('');
+  }
+  async function server(img, kind, job) {
+    var url = serverURL();
+    if (!url) throw mkErr('off', '沒有設定可信任的讀字服務', true);
+    var t = await token();
+    check(job);
+    if (!t) throw mkErr('auth', '要先登入餘溫才能用後端讀字');
+    var result;
+    try {
+      result = await request(job, url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t, apikey: apikey() },
+        body: JSON.stringify({ dispatch: dispatchId(), image: img.data, mime: img.mime, kind: kind || 'photo' })
+      });
+    } catch (e) {
+      check(job);
+      mark('down');
+      throw mkErr('unconfirmed', '讀字回應中斷，請先確認用量。', true);
+    }
+    check(job);
+    var r = result.r, j = result.j;
+    if (r.ok && j && typeof j.text === 'string') { mark(null); return { text:j.text, via:j.engine || '' }; }
+    var code = (j && j.code) || '';
+    if (code === 'duplicate') throw mkErr('duplicate','已受理同一筆讀字請求，不會重複送出',true);
+    if (r.status === 429) throw mkErr('rate', '讀太多張了，等一下再試', true);
+    if (r.headers.get('x-should-retry') === 'false') throw mkErr('declined','讀字服務已停止這次請求',true);
+    if (r.status === 404) { mark('missing'); throw mkErr('missing', '後端還沒部署讀字功能'); }
+    if (code === 'no_key') { mark('nokey'); throw mkErr('nokey', '後端還沒設定 Google 金鑰'); }
+    if (r.status === 401) throw mkErr('auth', '要先登入餘溫才能用後端讀字', true);
+    // 只有明確的設定錯誤才能改用自己的金鑰，連線或結算不明時不可重複計費。
+    var refused = code === 'bad_key' || code === 'key_restricted' || code === 'vision_off';
+    throw mkErr('upstream', '後端回應錯誤（' + r.status + '）', !refused);
   }
   /** 後端現在能不能用（設定頁顯示）：ok｜nokey｜missing｜down｜auth｜off */
-  function serverStatus() {
-    var url = serverURL();
-    if (!url) return Promise.resolve({ state: 'off' });
-    return token().then(function (t) {
+  async function serverStatus() {
+    var job = current(), url = serverURL();
+    if (!job || !url) return { state:'off' };
+    try {
+      var t = await token();
+      check(job);
       var h = { apikey: apikey() };
       if (t) h.Authorization = 'Bearer ' + t;
-      return fetch(url, { headers: h }).then(function (r) {
-        return r.json().catch(function () { return null; }).then(function (j) {
-          if (r.status === 404) { mark('missing'); return { state: 'missing' }; }
-          if (r.ok && j && j.ok) { if (!j.ready) { mark('nokey'); return { state: 'nokey' }; } return { state: t ? 'ok' : 'auth', engine: j.engine || '' }; }
-          if (r.status === 401) return { state: 'auth' };
-          return { state: 'down' };
-        });
-      }, function () { return { state: 'down' }; });
-    });
+      var result = await request(job, url, {headers:h});
+      check(job);
+      var r = result.r, j = result.j;
+      if (r.status === 404) { mark('missing'); return { state:'missing' }; }
+      if (r.ok && j && j.ok) {
+        if (!j.ready) { mark('nokey'); return { state:'nokey' }; }
+        mark(null);
+        return { state:t ? 'ok' : 'auth', engine:j.engine || '' };
+      }
+      if (r.status === 401) return { state:'auth' };
+      return { state:'down' };
+    } catch (e) { return { state:e.code === 'cancelled' ? 'off' : 'down' }; }
   }
 
   // ---------- Google Cloud Vision ----------
   function errOf(r, j, who) {
     var e = (j && (j.error || (j.responses && j.responses[0] && j.responses[0].error))) || {};
     var msg = String(e.message || ('HTTP ' + r.status));
-    var x = new Error(who + '：' + msg.slice(0, 200));
+    if (r.headers.get('x-should-retry') === 'false') return mkErr('declined','讀字服務已停止這次請求',true);
+    var x = mkErr('upstream', who + '（HTTP ' + r.status + '）', true);
     x.status = String(e.status || '');
     x.http = r.status;
     x.disabled = /has not been used|is disabled|SERVICE_DISABLED|API_KEY_SERVICE_BLOCKED|are blocked|not enabled/i.test(msg) || /SERVICE_DISABLED/.test(JSON.stringify(e.details || ''));
@@ -250,16 +379,17 @@
     var sticker = kind === 'sticker';
     return { requests: [{ image: { content: img.data }, features: [{ type: sticker ? 'TEXT_DETECTION' : 'DOCUMENT_TEXT_DETECTION' }], imageContext: { languageHints: sticker ? ['zh-Hant', 'zh', 'en', 'ja', 'ko'] : ['zh-Hant', 'en'] } }] };
   }
-  function vision(key, img, kind) {
-    return fetch('https://vision.googleapis.com/v1/images:annotate?key=' + encodeURIComponent(key), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+  function vision(key, img, kind, job) {
+    return request(job, 'https://vision.googleapis.com/v1/images:annotate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key':key },
       body: JSON.stringify(visionReq(img, kind))
-    }).then(function (r) {
-      return r.json().catch(function () { return null; }).then(function (j) {
-        if (!r.ok || !j || j.error || (j.responses && j.responses[0] && j.responses[0].error)) throw errOf(r, j, 'Google Vision');
-        var res = (j.responses && j.responses[0]) || {};
-        return String((res.fullTextAnnotation && res.fullTextAnnotation.text) || (res.textAnnotations && res.textAnnotations[0] && res.textAnnotations[0].description) || '');
-      });
+    }).then(function (result) {
+      check(job);
+      var r = result.r, j = result.j;
+      if (!r.ok && r.headers.get('x-should-retry') === 'false') throw mkErr('declined','讀字服務已停止這次請求',true);
+      if (!r.ok || !j || j.error || !Array.isArray(j.responses) || !j.responses[0] || j.responses[0].error) throw errOf(r, j, 'Google Vision');
+      var res = (j.responses && j.responses[0]) || {};
+      return String((res.fullTextAnnotation && res.fullTextAnnotation.text) || (res.textAnnotations && res.textAnnotations[0] && res.textAnnotations[0].description) || '');
     });
   }
   // ---------- Gemini（同一把 Google 金鑰沒開 Vision 時） ----------
@@ -279,28 +409,29 @@
     if (media) g.mediaResolution = 'MEDIA_RESOLUTION_HIGH';
     return { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: img.mime, data: img.data } }, { text: ASK[kind] || ASK.photo }] }], generationConfig: g };
   }
-  function gemini(key, img, prefer, kind) {
+  function gemini(key, img, prefer, kind, job) {
     var list = prefer && GEMINI.indexOf(prefer) >= 0 ? [prefer].concat(GEMINI.filter(function (m) { return m !== prefer; })) : GEMINI.slice();
     var lastErr = null;
     function next(i, think, media) {
       if (i >= list.length) return Promise.reject(lastErr || new Error('Gemini：找不到能用的模型'));
       var m = list[i];
-      return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent?key=' + encodeURIComponent(key), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      return request(job, 'https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key':key },
         body: JSON.stringify(geminiBody(img, kind, think, media))
-      }).then(function (r) {
-        return r.json().catch(function () { return null; }).then(function (j) {
-          var raw = JSON.stringify(j || '');
-          if (r.status === 400 && think && /think/i.test(raw)) return next(i, think === 'MINIMAL' ? 'LOW' : '', media);   // 這個型號不吃 MINIMAL
-          if (r.status === 400 && media && /media_?resolution/i.test(raw)) return next(i, think, false);
-          if (r.status === 404 || (r.status === 400 && /model|not found|is not supported|unknown name/i.test(raw))) { lastErr = errOf(r, j, 'Gemini'); return next(i + 1, 'MINIMAL', true); }
-          if (!r.ok || !j) throw errOf(r, j, 'Gemini');
-          var c = j.candidates && j.candidates[0], parts = (c && c.content && c.content.parts) || [];
-          var t = parts.filter(function (p) { return !p.thought; }).map(function (p) { return p.text || ''; }).join('').trim();
-          if (/^[（(]?沒有文字[）)]?$/.test(t)) t = '';
-          if (m !== config().model) setConfig({ model: m });
-          return t;
-        });
+      }).then(function (result) {
+        check(job);
+        var r = result.r, j = result.j;
+        if (!r.ok && r.headers.get('x-should-retry') === 'false') throw mkErr('declined','讀字服務已停止這次請求',true);
+        var raw = JSON.stringify(j || '');
+        if (r.status === 400 && think && /think/i.test(raw)) return next(i, think === 'MINIMAL' ? 'LOW' : '', media);   // 這個型號不吃 MINIMAL
+        if (r.status === 400 && media && /media_?resolution/i.test(raw)) return next(i, think, false);
+        if (r.status === 404 || (r.status === 400 && /model|not found|is not supported|unknown name/i.test(raw))) { lastErr = errOf(r, j, 'Gemini'); return next(i + 1, 'MINIMAL', true); }
+        if (!r.ok || !Array.isArray(j?.candidates?.[0]?.content?.parts)) throw errOf(r, j, 'Gemini');
+        var c = j.candidates && j.candidates[0], parts = (c && c.content && c.content.parts) || [];
+        var t = parts.filter(function (p) { return !p.thought; }).map(function (p) { return p.text || ''; }).join('').trim();
+        if (/^[（(]?沒有文字[）)]?$/.test(t)) t = '';
+        if (m !== config().model) setConfig({ model: m });
+        return t;
       });
     }
     return next(0, 'MINIMAL', true);
@@ -345,22 +476,55 @@
     }).join('\n').slice(0, 4000);
   }
 
-  var cache = {}, inflight = {};
+  // 同一份字串或 Blob 的並行讀取共用一次請求。限制快取筆數及字串大小，不持有大型圖檔。
+  function imageKey(job,src,kind) {
+    if (typeof src === 'string') return kind + ':' + src;
+    if (!src || typeof src !== 'object' || typeof src.slice !== 'function' ||
+        typeof src.size !== 'number' || typeof src.type !== 'string') return '';
+    if (!job.blobs.has(src)) job.blobs.set(src,++job.nextBlob);
+    return kind + '/blob/' + job.blobs.get(src);
+  }
+  function remember(job,key,result) {
+    var size = key.length + (result ? result.text.length : 0);
+    if (job.cache.has(key)) {
+      job.chars -= job.cache.get(key).size;
+      job.cache.delete(key);
+    }
+    if (size > 512 * 1024) return;
+    job.cache.set(key,{result:result,size:size,until:result?0:Date.now()+120000});
+    job.chars += size;
+    while (job.cache.size > 64 || job.chars > 2 * 1024 * 1024) {
+      var oldest = job.cache.keys().next().value;
+      job.chars -= job.cache.get(oldest).size;
+      job.cache.delete(oldest);
+    }
+  }
   function read(src, opt) {
     opt = opt || {};
     var kind = kindOf(opt);
-    var ck = typeof src === 'string' ? src + '#' + kind : '';
-    if (ck && cache[ck] && !opt.fresh) return Promise.resolve(cache[ck]);
-    if (ck && inflight[ck]) return inflight[ck];
+    var job = current();
+    if (!job) return Promise.reject(expired());
+    var ck = imageKey(job,src,kind);
+    if (ck && job.pending.has(ck)) return job.pending.get(ck);
+    if (ck && !opt.fresh && job.cache.has(ck)) {
+      var hit = job.cache.get(ck);
+      job.cache.delete(ck);
+      job.cache.set(ck,hit);
+      if (hit.result) return Promise.resolve(hit.result);
+      if (Date.now()<hit.until) return Promise.reject(mkErr('stopped','剛才的辨識未完成，請先確認用量。',true));
+    }
     var c = config();
     var mode = c.mode, N = opt.noNative ? null : nativeOcr();
-    var trySrv = (mode === 'auto' || mode === 'server') && !!serverURL() && (mode === 'server' || !blocked());
+    var trySrv = (mode === 'auto' || mode === 'server') && !!serverURL() && (mode === 'server' || opt.fresh || !blocked());
+    var serverOnly = mode === 'server' && !trySrv;
+    if (serverOnly && !N) return Promise.reject(mkErr('off', '沒有設定可信任的讀字服務', true));
     var localOK = !opt.noLocal && c.local !== false;
     var wantLocal = mode === 'local' || (!trySrv && !c.key);   // 這次本來要用瀏覽器內建辨識
     var useLocal = wantLocal && localOK;                        // 但自動辨識（noLocal）不硬跑 Tesseract，交給上層軟性略過
     if (wantLocal && !useLocal && !N) return Promise.reject(new Error('還沒有設定文字辨識'));
     var blob0 = null;
     var p = toBlob(src).then(function (blob) {
+      check(job);
       blob0 = blob;
       // 原生 App 的離線讀字排第一：免費、不出手機；失敗就照原本的順序
       if (N) return Promise.resolve(N.ocr(blob, { kind: kind })).then(function (r) {
@@ -373,17 +537,21 @@
       });
       return {};
     }).then(function (x) {
+      check(job);
       if (x.done) return x;
+      if (serverOnly) throw mkErr('off', '沒有設定可信任的讀字服務', true);
       // 文件、手寫、菜單送大一點（長邊 2400：Vision 按張計價，圖大不變貴）；離線辨識 1800；其他 1600
       return canvasOf(blob0, useLocal ? 1800 : DOC_KINDS[kind] ? 2400 : 1600, kind === 'sticker' ? 360 : 0);
     }).then(function (cv) {
+      check(job);
       if (cv && cv.done) return cv.done;
       var viaLocal = function () { return local(cv, opt.onProgress).then(function (t) { return { text: tidy(t), engine: 'local' }; }); };
       if (useLocal) return viaLocal();
       var img = base64Of(cv);
       if (trySrv) {
-        return server(img, kind).then(function (r) { return { text: tidy(r.text), engine: 'server', via: r.via }; }, function (e) {
+        return server(img, kind, job).then(function (r) { return { text: tidy(r.text), engine: 'server', via: r.via }; }, function (e) {
           // 後端不能用：照設定改用這台裝置的金鑰或瀏覽器內建辨識；「只用後端」就直接告訴你為什麼
+          check(job);
           if (mode === 'server' || e.final) throw e;
           if (c.key) return viaKey();
           if (localOK) return viaLocal();
@@ -392,15 +560,18 @@
       }
       return viaKey();
       function viaKey() {
-        var viaGemini = function () { return gemini(c.key, img, c.model, kind).then(function (t) { if (c.engine !== 'gemini') setConfig({ engine: 'gemini' }); return { text: tidy(t), engine: 'gemini' }; }); };
+        var viaGemini = function () { return gemini(c.key, img, c.model, kind, job).then(function (t) { check(job); if (c.engine !== 'gemini') setConfig({ engine: 'gemini' }); return { text: tidy(t), engine: 'gemini' }; }); };
         if (c.engine === 'gemini') return viaGemini();
-        return vision(c.key, img, kind).then(function (t) {
+        return vision(c.key, img, kind, job).then(function (t) {
+          check(job);
           if (c.engine !== 'vision') setConfig({ engine: 'vision' });
           return { text: tidy(t), engine: 'vision' };
         }, function (e) {
+          check(job);
           if (e.badKey) throw new Error('Google API Key 不對：請到「AI 服務 → 圖片文字辨識」重新貼一次');
-          if (e.disabled || e.http === 403 || e.status === 'PERMISSION_DENIED') {
+          if ([200,400,403].includes(e.http) && (e.disabled || e.http === 403 || e.status === 'PERMISSION_DENIED')) {
             return viaGemini().catch(function (e2) {
+              if (e2.final) throw e2;
               throw new Error(e.billing
                 ? '這把 Google 金鑰的專案還沒綁定帳單，Cloud Vision 不能用（每月前 1000 張免費，但要先綁定帳單），也不能用 Gemini。到 Google Cloud 主控台為這個專案綁定帳單就可以了。（' + String(e2.message || '').slice(0, 120) + '）'
                 : '這把 Google 金鑰還不能用 Cloud Vision，也不能用 Gemini。到 Google Cloud 主控台為這個專案啟用「Cloud Vision API」就可以了。（' + String(e2.message || '').slice(0, 120) + '）');
@@ -410,10 +581,20 @@
         });
       }
     }).then(function (r) {
-      if (ck) cache[ck] = r;
+      check(job);
+      if (ck) remember(job,ck,r);
       return r;
+    }, function (error) {
+      check(job);
+      // 同一張圖可能還有其他背景讀取。結果不明時短暫抑制重送，明確手動重讀不受影響。
+      if (ck && error?.final) remember(job,ck,null);
+      throw error;
     });
-    if (ck) { inflight[ck] = p; p.then(function () { delete inflight[ck]; }, function () { delete inflight[ck]; }); }
+    if (ck) {
+      job.pending.set(ck,p);
+      var finish = function () { if (job.pending.get(ck) === p) job.pending.delete(ck); };
+      p.then(finish,finish);
+    }
     return p;
   }
 
@@ -432,7 +613,9 @@
 
   /** 有沒有不用下載、馬上能用的辨識（原生 App、後端、這台裝置的金鑰）；離線辨識不算（要下載資料、比較慢） */
   function engineReady() {
-    var c = config();
+    if (!permitted()) return false;
+    var c = config(true);
+    if (!c) return false;
     if (nativeOcr()) return true;
     if (c.mode === 'local') return false;
     if (c.key && c.mode !== 'server') return true;

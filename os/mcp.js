@@ -93,6 +93,7 @@
     try {
       if (!set(k,JSON.stringify(v))) return false;
       if ([SK,PK,RK,CHK,MEMK].includes(k)) authorityRevision++;
+      if (k===SK) serverChange(v);
       return true;
     } catch (_) { return false; }
   }
@@ -130,21 +131,65 @@
     }
     catch { return null; }
   }
-  var initialOwner=owner(), stopKey='warmth.local.mcp-stopped.'+initialOwner, requests=new Set();
-  function stopped() { return !initialOwner || initialOwner!==owner() || get(stopKey,'0')==='1'; }
+  var initialOwner=owner(), stopKey='warmth.local.mcp-stopped.'+initialOwner;
+  // 同一帳號與身分的外殼和工具視窗共用停止訊號。已經發出的工作不能因為立即重開而復活。
+  const stopRef=grantId(stopKey);
+  const groups=TOP.__warmthPendingTools || (TOP.__warmthPendingTools=new Map());
+  if(!groups.has(stopRef))groups.set(stopRef,new Set());
+  const requests=groups.get(stopRef);
+  function stopped() {
+    if(!initialOwner || initialOwner!==owner() || blocked.has(stopRef))return true;
+    try {
+      if(TOP.YWIdn?.isCurrent?.()===false)return true;
+      const store=TOP.localStorage || window.localStorage;
+      const value=store?.getItem(stopKey);
+      return value!=null && value!=='0';
+    } catch (_) { return true; }
+  }
   var sseModule;
   function abortPending() { if(sseModule)sseModule.disconnectAll();requests.forEach(function(c){c.abort();}); requests.clear(); }
   function stop(on) {
     if(initialOwner!==owner())throw Error('帳號已切換');
-    ls().setItem(stopKey,on?'1':'0');
     authorityRevision++;
-    if(on)abortPending();
+    if(on){blocked.add(stopRef);abortPending();}
+    try {ls().setItem(stopKey,on?'1':'0');} catch (_) {return false;}
+    blocked.delete(stopRef);
     log({kind:'perm',note:on?'已緊急停用裝置 MCP':'已解除裝置 MCP 停用'});
+    return true;
   }
   if (window.addEventListener) window.addEventListener('storage',function(e){
     if(!e.key||[SK,PK,RK,CHK,MEMK,stopKey,'yowen_supabase_auth_v1','yowen_session'].some(k=>e.key.endsWith(k)))authorityRevision++;
-    if(!e.key||e.key.endsWith(stopKey)||e.key.endsWith('yowen_supabase_auth_v1')||e.key.endsWith('yowen_session'))if(stopped())abortPending();
+    if(!e.key || (e.key.endsWith(stopKey) && (e.newValue==='1' || stopped())) ||
+        ((e.key.endsWith('yowen_supabase_auth_v1') || e.key.endsWith('yowen_session')) && stopped()))abortPending();
+    if(e.key?.endsWith(SK)){
+      let rows;
+      try {rows=JSON.parse(e.newValue);} catch (_) {rows=null;}
+      serverChange(rows);
+    }
   });
+  function serverChange(rows) {
+    requests.forEach(function(work){if(work.changed)work.changed(rows);});
+  }
+  function watchServer(s) {
+    if(stopped() || !s?.id || !s.on || s.locked || !window.AbortController)return null;
+    let before;
+    try {before=serversForWrite().find(row=>row.id===s.id);} catch (_) {return null;}
+    if(!before?.on || before.vaultRef!==s.vaultRef || before.connectionId!==s.connectionId)return null;
+    const snapshot=JSON.stringify(before), controller=new AbortController();
+    const watch={
+      abort(){controller.abort();},
+      changed(rows){
+        const current=Array.isArray(rows)&&rows.find(row=>row?.id===s.id);
+        if(!current || JSON.stringify(current)!==snapshot)controller.abort();
+      }
+    };
+    requests.add(watch);
+    return {signal:controller.signal,valid(){
+      if(stopped() || controller.signal.aborted)return false;
+      try {watch.changed(serversForWrite());} catch (_) {return false;}
+      return !controller.signal.aborted;
+    },close(){requests.delete(watch);}};
+  }
   function requestScope(opt,ms) {
     var ctl=window.AbortController?new AbortController():null;
     if(ctl)requests.add(ctl);
@@ -237,7 +282,9 @@
   }
   // 驗證資料不跟著雲端存檔走。換裝置後先請使用者補填，不要送出空白或範例金鑰。
   function credentialError(srv) {
+    if (srv.vaultRef && !window.WMCPVault) return '憑證庫未載入';
     if (srv.locked) return '憑證已鎖定，請重新驗證';
+    if (String(srv.url || '').includes('~device-key~')) return '請補上這台裝置的服務金鑰';
     const profile = queryProfile(srv);
     if (profile) {
       if (srv.authType !== profile.authType || (srv.marketId && srv.marketId !== profile.authType) || srv.transport !== 'http' || srv.via !== 'relay' ||
@@ -250,6 +297,7 @@
     if (srv.authType === 'warmth' && !readerId(srv)) return '雲端工具網址不符，請從萬物互聯重新啟用';
     if (srv.marketId === 'horoscope') return '星座運勢已暫停接入';
     var url = srv.url || '';
+    if (!window.WMCPVault && typeof url === 'string' && /\/mcp[-/][a-z0-9_-]{16,}/i.test(url)) return '憑證庫未載入';
     if (/^https:\/\/mcp\.didichuxing\.com\/mcp-servers\b/i.test(url) &&
         !/[?&]key=(?!YOUR_API_KEY(?:[&#]|$))[^&#\s]+/i.test(url)) return '請在「網址裡的金鑰」填入滴滴 MCP Key';
     var mcd = /^https:\/\/mcp\.mcd\.cn\/mcp-servers\/mcd-mcp\b/i.test(url);
@@ -263,14 +311,22 @@
   }
 
   // 服務可能在錯誤中回顯網址或憑證。先遮掉再截短，避免片段寫進紀錄或雲端存檔。
+  function privateValues(srv) {
+    var values=[String(srv.auth || '').trim().replace(/^(Bearer|Basic|Token)\s+/i,''),srv.session];
+    var address=window.WMCPVault?.inspectUrl?.(srv.url);
+    if(address) return values.concat(address.secrets);
+    // 獨立測試、未載入憑證庫的舊頁面也要遮蔽參數。
+    try {
+      var url=new URL(srv.url);
+      url.searchParams.forEach(function(v,k){
+        if(/key|token|auth|secret|password|session|^ak$|^sig/i.test(k))values.push(v);
+      });
+    } catch (_) { /* 沒有網址 */ }
+    return values;
+  }
   function maskError(srv, message) {
     var text = String(message || '');
-    var values = [String(srv.auth || '').trim().replace(/^(Bearer|Basic|Token)\s+/i, ''), srv.session];
-    try {
-      new URL(srv.url).searchParams.forEach(function (v, k) {
-        if (/^(?:key|ak|(?:api|app|access)[_-]?key|(?:access[_-]?)?token|auth(?:orization)?|(?:client[_-]?)?secret|password|session(?:[_-]?id)?)$/i.test(k)) values.push(v);
-      });
-    } catch (e) { /* 沒有網址 */ }
+    var values = privateValues(srv);
     values.forEach(function (v) {
       if (v) text = text.split(v).join('••••••').split(encodeURIComponent(v)).join('••••••');
     });
@@ -278,11 +334,8 @@
   }
   // Don't let an upstream echo a credential through a successful tool result or its metadata.
   function cleanResult(srv,value) {
-    if(!value||typeof value!=='object')return value;
-    var sensitive=[String(srv.auth||'').trim().replace(/^(Bearer|Basic|Token)\s+/i,''),srv.session];
-    try{new URL(srv.url).searchParams.forEach(function(v,k){
-      if(/key|token|auth|secret|password|session|^ak$/i.test(k))sensitive.push(v);
-    });}catch(ignore){}
+    if(!value)return value;
+    var sensitive=privateValues(srv);
     var keys=sensitive.filter(Boolean).flatMap(function(v){return [v,encodeURIComponent(v)];});
     if(!keys.length)return value;
     function scrub(data,depth) {
@@ -328,7 +381,7 @@
     const request={abort:stop};
     requests.add(request);
     const work = Promise.resolve().then(() => {
-      if (parent?.aborted) throw cancelled();
+      if (parent?.aborted || ctl?.signal.aborted) throw cancelled();
       if (stopped()) throw cancelled();
       return fetch(url, {...init, signal:ctl?.signal});
     }).then(r => read(r,ctl?.signal));
@@ -617,7 +670,9 @@
   // 只有你自己能按的：登入、登出、掃碼，與 QQ 那台的「喚醒規則」「定時器」（會在你電腦上自己動起來）。
   // 角色一律不能用（再怎麼設都是 L0）；你自己在萬物互聯裡用，也每一次都要你確認。
   // xhs_login 這種「服務名_login」也算：小紅書那台的 xhs_login 還能從你電腦上真的瀏覽器（Chrome／Edge）讀出登入 Cookie
-  var USERN = /^(login|logout|log_out|sign_?in|sign_?out)([_\-]|$)|[_\-](login|logout)$|qr_?code|(^|[_\-])(wake|timers?)([_\-]|$)/i;
+  // 微信桥（weixin-bridge-mcp）的 weixin_connect／weixin_initialize 會在你電腦上開掃碼頁、起背景服務、建新的設定檔；
+  // weixin_share_file_link／weixin_open_my_files／weixin_open_workbench 會把你電腦上的檔案、工作台用公開的臨時網址傳給微信那一頭。都只有你自己能按
+  var USERN = /^(login|logout|log_out|sign_?in|sign_?out)([_\-]|$)|[_\-](login|logout)$|qr_?code|(^|[_\-])(wake|timers?)([_\-]|$)|^weixin_(connect|initiali[sz]e|share_file_link|open_my_files|open_workbench)$/i;
   // 會在你電腦上存檔、或把影片送去語音轉文字（用你自己的 ASR 帳號、會計費、跑很久）：抖音那台的 download_video、
   // download_aweme_images、ocr_aweme_images、transcribe_video、batch_transcribe。不花平台的錢，但每一次都要你點頭
   var LOCALN = /^(download|ocr)[_\-]|(^|[_\-])transcribe([_\-]|$)/i;
@@ -642,6 +697,10 @@
     if (t.name === 'delete_cookies') return '這一步會清除本機的小紅書登入狀態。';
     if (t.name === 'qqbot_discard_event') return '這一步會丟棄指定的待處理事件。';
     if (t.name === 'browser_install') return '這一步會在執行 Fetcher 的電腦下載並安裝瀏覽器。';
+    if (t.name === 'weixin_connect') return '將在執行橋接器的電腦開啟微信桥的掃碼頁。請用手機微信掃碼，掃完在微信對小桥傳一句「你好」。';
+    if (t.name === 'weixin_initialize') return '這一步會在執行橋接器的電腦另建一套新的微信桥設定檔（舊的會保留）。';
+    if (/^weixin_(share_file_link|open_my_files|open_workbench)$/.test(t.name)) return '這一步會把你電腦上的檔案或工作台，用公開的臨時網址傳到微信。';
+    if (t.name === 'weixin_ack_events') return '這一步會把微信桥裡到這個位置為止的訊息標成已處理。';
     if (userOnly(t)) return '帳號與本機設定僅限你本人操作，請核對服務和參數。';
     if (DEL.test(t.name || '')) return '這一步可能會刪除資料。';
     return ({
@@ -662,6 +721,12 @@
     if (/^Spotify(Playback|Playlist|Queue)$/.test(nm)) return 'music';
     if (/^(wyc_new_order|taxi_create_order|taxi_cancel_order|taxi_generate_ride_app_link)$/.test(nm)) return 'order';
     if (nm === 'browser_install') return 'local';
+    // 微信桥（joinwell52-AI/weixin-bridge，npm weixin-bridge-mcp 0.2.9；2026-12-15 讀過原始碼）：名字都以 weixin_ 開頭，
+    // 一般規則會分錯（讀訊息被說明裡的 events、cursor order 帶去行程／訂單，存附件變讀取，英文說明下回覆到微信的 weixin_window_reply 變讀取）
+    if (/^weixin_(channel_status|read_events|delivery_status|get_form_result|window_receive|connect)$/.test(nm)) return 'read';
+    if (/^weixin_(ack_events|initialize)$/.test(nm)) return 'account';     // 標成已處理（游標往前推）、另建設定檔
+    if (/^weixin_(send_message|window_reply|create_form|share_file_link|open_my_files|open_workbench)$/.test(nm)) return 'post';
+    if (/^weixin_(download_attachment|save_my_file)$/.test(nm)) return 'order';   // 把附件存到你電腦上
     return '';
   }
   function needOf(t) {
@@ -771,7 +836,7 @@
     return out;
   }
   // 確認時要寫清楚「傳給誰／對誰做」：收件人、群號、QQ 號、好友名字
-  var TOK = ['to', 'to_user', 'to_users', 'contact_name', 'target', 'targets', 'recipient', 'recipients', 'user_id', 'group_id', 'chat_id', 'friend', 'friends', 'event_id', 'feed_id', 'comment_id', 'notification_id'];
+  var TOK = ['to', 'to_user', 'to_users', 'contact_name', 'target', 'targets', 'recipient', 'recipients', 'user_id', 'group_id', 'chat_id', 'friend', 'friends', 'event_id', 'feed_id', 'comment_id', 'notification_id', 'conversation_id'];
   function targets(args) {
     var a = args && typeof args === 'object' ? args : {}, out = [];
     TOK.forEach(function (k) {
@@ -797,6 +862,7 @@
       delete s.builtin;
       s.tools = Array.isArray(s.tools) ? s.tools.filter(t=>t && typeof t.name === 'string') : [];
       if(window.WMCPVault) window.WMCPVault.restore(s);
+      else if(s.vaultRef){s.locked=true;s.auth='';s.session='';}
       if (!Array.isArray(s.tools)) s.tools=[];
       const profile = queryProfile(s);
       if (profile) {
@@ -809,15 +875,58 @@
     });
     return all;
   }
+  function needsVault(s) {
+    if (window.WMCPVault?.needsSeal) return window.WMCPVault.needsSeal(s);
+    return !!(s.auth || s.session || /[?#@%]|\/mcp[-/][a-z0-9_-]{16,}/i.test(s.url || ''));
+  }
+  // 寫入前嚴格讀取最新清單。讀不到與尚未新增任何服務是兩種不同狀態。
+  function serversForWrite() {
+    if(!initialOwner || owner()!==initialOwner)throw Error('帳號已切換');
+    try {
+      const raw=ls().getItem(SK);
+      if(raw==null)return [];
+      const all=JSON.parse(raw);
+      if(Array.isArray(all) && all.every(row=>row && typeof row==='object' && !Array.isArray(row) && row.id))return all;
+    } catch (_) { /* 不可用空陣列覆蓋舊清單 */ }
+    throw Error('無法讀取目前的服務清單');
+  }
+  function importPublicServers(rows) {
+    const all=serversForWrite();
+    if(!Array.isArray(rows)||!rows.length||all.length+rows.length>40)return false;
+    const used=new Set(all.map(s=>s.id));
+    for (const s of rows) {
+      if(!s || !s.id || s.id===MEMID || used.has(s.id) || s.builtin || s.vaultRef || s.on!==false ||
+         !s.url || needsVault(s) || s.memSrc || s.memWrite || !Array.isArray(s.tools) || s.tools.length)return false;
+      used.add(s.id);
+    }
+    return save(SK,all.concat(rows.map(s=>({...s,at:Date.now()}))));
+  }
+  function exportPublicServers() {
+    if(!window.WMCPVault?.inspectUrl)throw Error('憑證庫未載入');
+    return serversForWrite().filter(s=>s.id!==MEMID && s.transport!=='stdio' && s.url).map(s=>{
+      window.WMCPVault.restore(s);
+      const address=window.WMCPVault.inspectUrl(s.url);
+      if(!address)throw Error('服務網址無法驗證');
+      const url=new URL(address.publicUrl);
+      return {name:maskError(s,s.name||url.hostname),url:url.origin+url.pathname,via:s.via,transport:s.transport,
+        ms:s.ms,protocol:s.protocol||'legacy',authType:s.authType};
+    });
+  }
   function putServer(s) {
     if (!s || s.id === MEMID || s.builtin) return null;
     if(owner()!==initialOwner)throw Error('帳號已切換');
-    var all = load(SK,[]), i = -1;
+    if(s.vaultRef&&!window.WMCPVault)throw Error('憑證庫未載入');
+    var all;
+    try {all=serversForWrite();} catch (_) {
+      if(s.id && !s.on){blocked.add(grantId(SK,s.id));authorityRevision++;}
+      return null;
+    }
+    var i = -1;
     all.forEach(function (x, n) { if (x.id === s.id) i = n; });
     if(i<0 && all.length>=40)throw Error('服務數量已達上限');
     if(!s.id)s.id=uid();
     if(!s.at)s.at=Date.now();
-    if(window.WMCPVault&&!s.vaultRef&&(s.auth||s.session||/[?#]/.test(s.url||''))){
+    if(!s.vaultRef&&needsVault(s)){
       if(i<0||all[i].auth!==s.auth||all[i].session!==s.session||all[i].url!==s.url)throw Error('包含憑證的服務請先加密');
     }
     var row=window.WMCPVault?window.WMCPVault.strip(s):s;
@@ -832,16 +941,16 @@
     if (!s.id) s.id=uid();
     if (!s.at) s.at=Date.now();
     if(owner()!==initialOwner||!initialOwner)throw Error('帳號已切換');
-    var before=load(SK,[]).find(function(x){return x.id===s.id;});
+    var before=serversForWrite().find(function(x){return x.id===s.id;});
     if(before&&before.vaultRef!==old)throw Error('憑證已變更，請重新載入');
     var previous=server(s.id);
     if(previous&&previous.locked)throw Error('請回到原帳號解鎖，或建立新連線');
     var same=previous&&JSON.stringify(previous.tools||[])===JSON.stringify(s.tools||[])&&['url','auth','authType','transport','via','protocol'].every(function(key){return (previous[key]||'')===(s[key]||'');});
     s.connectionId=same&&previous.connectionId||uid();
     if (vault) await vault.seal(s);
-    else if (s.auth || s.session || /[?#]/.test(s.url)) throw Error('憑證庫未載入');
-    var latest=load(SK,[]).find(function(x){return x.id===s.id;});
+    else if (needsVault(s)) throw Error('憑證庫未載入');
     try {
+      var latest=serversForWrite().find(function(x){return x.id===s.id;});
       if(JSON.stringify(before)!==JSON.stringify(latest))throw Error('服務設定已變更，請重新載入');
       if (!putServer(s)) throw Error('儲存失敗，請檢查本機空間');
     }catch(error){
@@ -854,7 +963,12 @@
   }
   function delServer(id) {
     if(owner()!==initialOwner||server(id)?.locked)throw Error('請使用原帳號及裝置刪除服務');
-    var all=load(SK,[]),removed=all.find(function(s){return s.id===id;});
+    var all;
+    try {all=serversForWrite();} catch (_) {
+      blocked.add(grantId(SK,id));authorityRevision++;
+      return false;
+    }
+    var removed=all.find(function(s){return s.id===id;});
     if (!grantSave(SK,all.filter(function(s){return s.id!==id;}),id,true)) return false;
     if(removed&&window.WMCPVault)window.WMCPVault.remove(removed.vaultRef).catch(function(){});
     return true;
@@ -1341,6 +1455,7 @@
     PERMS: PERMS, ALWAYS: ALWAYS, STATES: ST, PROTO: PROTO,
     ready: ready, relay: fn, credentialError: credentialError, readerURL: readerURL, readerId: readerId,
     connect: connect, list: list, pages: pages, call: call, run: run, rpc: rpc, callVia: callVia, direct: directRpc,
+    exportPublicServers, importPublicServers, needsVault, watchServer,
     servers: servers, server: server, putServer: putServer, saveSecure:saveSecure, delServer: delServer, tools: tools,
     checkAccess: checkAccess, perms: perms, setPerm: setPerm, gate: gate, needOf: needOf,
     privateQQ: privateQQ, userOnly: userOnly, moderate: moderate, actionWarning: actionWarning, fixedArgs: fixedArgs, argsFor: argsFor, targets: targets,

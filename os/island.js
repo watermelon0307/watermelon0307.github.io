@@ -967,6 +967,10 @@
   function onEvent(ev) {
     if (!ev || !ev.type) return;
     if (ev.type === "call") { if (srcOn("call") && enabled()) ringIn(ev); }
+    else if (ev.type==="call_cancelled") {
+      const act=acts.get("call:"+ev.callId);
+      if (act && act.status==="ringing") endCall(act);
+    }
     else if (ev.type === "message") onMessage(ev.message);
     else if (ev.type === "message_update") onMessage(ev.message, true);
     else if (ev.type==="refresh" && current()) {
