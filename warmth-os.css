@@ -456,10 +456,14 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-win.wos-tiled.top {outline:2px solid #7566ce}
 .wos-win.wos-tiled:not(.top) .wos-frame {pointer-events:auto}
 .wos-win.wos-tiled :is(.wos-edge,.wos-homebar,.wos-crumb) {display:none}
-.wos-tile-dialog {max-height:86dvh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;width:min(320px,80vw);padding:20px;border:none;border-radius:20px;background:#fffcfa;color:#302b40}
-.wos-tile-dialog::backdrop {background:#17142b66}
-.wos-tile-dialog button {display:block;width:100%;min-height:44px;margin-top:10px;background:#ece8f6;border:0;border-radius:12px;color:inherit;font:inherit;cursor:pointer}
-.wos-tile-dialog button:disabled {opacity:.5;cursor:default}
+/* 布局對話框跟著系統配色（--wk-*，夜色、各色調都有），原本的淺色當後備 */
+.wos-tile-dialog {max-height:86dvh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;width:min(340px,82vw);padding:20px;border:none;border-radius:20px;
+  background:var(--wk-surface-solid,#fffcfa);color:var(--wk-ink,#302b40);box-shadow:var(--wk-float-shadow,0 14px 36px -18px #0006),var(--wk-edge,none);font-family:var(--wk-sans,system-ui)}
+.wos-tile-dialog::backdrop {background:var(--wk-scrim,#17142b66)}
+.wos-tile-dialog p {margin:6px 0 0;color:var(--wk-ink-2,#5b5275);font-size:13px;line-height:1.5}
+.wos-tile-dialog button {display:block;width:100%;min-height:44px;margin-top:10px;background:var(--wk-surface-solid-2,#ece8f6);border:0;border-radius:12px;color:inherit;font:inherit;cursor:pointer}
+.wos-tile-dialog button:disabled,.wos-tile-dialog button[aria-disabled=true] {opacity:.5;cursor:default}
+.wos-tile-dialog button:focus-visible,.wos-tile-dialog input:focus-visible {outline:2px solid var(--wk-acc,#7566ce);outline-offset:2px}
 .wos-grip,.wos-drag {display:none}
 .wos-free>.wos-body {top:44px;bottom:32px}
 .wos-win.wos-free>.wos-tile-button {top:2px;right:4px}
@@ -471,13 +475,38 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-win.wos-free.wos-max {left:0;top:0;width:100%;height:100%;border-radius:0}
 .wos-max>.wos-body {bottom:0}
 .wos-max>.wos-grip,.wos-max>.wos-drag {display:none}
-.wos-tile-dialog summary {padding:14px 0;cursor:pointer}
-.wos-tile-dialog input:not([type=checkbox]) {width:100%;box-sizing:border-box;padding:10px;font:inherit}
+.wos-tile-dialog summary {min-height:44px;display:flex;align-items:center;padding:4px 0;cursor:pointer;font-weight:600}
+.wos-tile-dialog input:not([type=checkbox]) {width:100%;min-height:44px;box-sizing:border-box;padding:10px;font:inherit;color:inherit;background:var(--wk-well,#fff);border:1px solid var(--wk-line-2,#0002);border-radius:10px}
+.wos-tile-dialog label {display:flex;align-items:center;gap:8px;min-height:44px}
+.wos-tile-dialog input[type=checkbox] {width:20px;height:20px;margin:0;accent-color:var(--wk-acc,#557da6)}
 .wos-tile-dialog details>div {display:grid;grid-template-columns:1fr 64px;gap:6px;overflow-wrap:anywhere}
-.wos-tile-dialog details>.wos-desktop-switch {grid-template-columns:1fr 1fr}
-.wos-tile-dialog .wos-desk-rename {min-height:36px;margin-top:6px;background:transparent;color:#5b5275;font-size:14px}
-.wos-tile-dialog .wos-desk-rename-form {display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin-top:6px}
+.wos-tile-dialog .wos-ws-head {margin-top:16px;color:var(--wk-ink-3,#798797);font-size:12px;letter-spacing:.06em}
+/* 虛擬桌面：2–4 個桌面按鈕兩欄排，最後一格是「＋ 新增桌面」 */
+.wos-tile-dialog .wos-desks {padding:12px;margin:2px 0 4px;border-radius:16px;background:var(--wk-surface-2,#0000000a)}
+.wos-tile-dialog .wos-desk-head {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.wos-tile-dialog .wos-desk-head span {color:var(--wk-ink-3,#798797);font-size:12px}
+.wos-tile-dialog .wos-desktop-switch {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.wos-tile-dialog .wos-desktop-switch button {margin:0;min-height:56px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px;background:var(--wk-surface-solid,#fff);box-shadow:inset 0 0 0 1px var(--wk-line-2,#0002)}
+.wos-tile-dialog .wos-desktop-switch button span {font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.wos-tile-dialog .wos-desktop-switch button small {color:var(--wk-ink-2,#5d6b7b);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.wos-tile-dialog .wos-desktop-switch button[aria-pressed=true] {opacity:1;background:var(--wk-acc-soft,#557da61f);box-shadow:inset 0 0 0 2px var(--wk-acc,#557da6);cursor:default}
+.wos-tile-dialog .wos-desktop-switch .wos-desk-add {background:transparent;box-shadow:inset 0 0 0 1px var(--wk-line-2,#0002);border:0;color:var(--wk-acc,#557da6)}
+.wos-tile-dialog .wos-desktop-switch .wos-desk-add.full,.wos-tile-dialog .wos-desk-rename.full {color:var(--wk-ink-3,#798797)}
+.wos-tile-dialog .wos-desk-tools {display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.wos-tile-dialog .wos-desk-tools>button {flex:1 1 auto;width:auto}
+.wos-tile-dialog .wos-desk-tools>.wos-desk-open {flex-basis:100%;background:var(--wk-btn,#AFC6DD);color:var(--wk-btn-ink,#1F3650)}
+.wos-tile-dialog .wos-desk-rename {min-height:44px;margin-top:0;padding:0 12px;background:transparent;color:var(--wk-ink-2,#5b5275);font-size:14px}
+.wos-tile-dialog .wos-desk-rename-form {display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;width:100%}
 .wos-tile-dialog .wos-desk-rename-form button {width:auto;margin-top:0;padding:0 12px}
+.wos-tile-dialog .wos-desk-ask {display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;margin-top:8px;padding:10px;border-radius:12px;background:var(--wk-bad-soft,#b147421a)}
+.wos-tile-dialog .wos-desk-ask p {grid-column:1/-1;margin:0;color:var(--wk-ink,#27313d)}
+.wos-tile-dialog .wos-desk-ask button {margin:0}
+.wos-tile-dialog button.bad {background:var(--wk-bad,#B14742);color:#fff}
+.wos-tile-dialog .wos-desk-note:empty {display:none}
+.wos-tile-dialog .wos-desk-note.bad {color:var(--wk-bad,#B14742)}
+.wos-tile-dialog .wos-add-apps {margin-top:14px}
+.wos-tile-dialog .wos-app-find {margin-top:10px}
+.wos-tile-dialog .wos-app-results button {text-align:left;padding:0 12px}
 
 /* ---------- 手機（寬度 <640）的多工切換器：Home 條右邊的「最近」小鍵＋切換器本體（os/app-switcher.js） ----------
    寬度 ≥640 這一段完全不顯示：平板、電腦照舊用 ◫ 布局與工作區。 */

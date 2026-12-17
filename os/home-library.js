@@ -21,6 +21,18 @@
     var root = W.root();
     if (!root || !inst || !inst.A || root.__hl) return;
     root.__hl = true;
+    // 平板、電腦的虛擬桌面可以放哪些 App：就是這份 A 表裡有自己頁面的那些（不帶 #、? 的入口），交給外殼；
+    // 外殼再扣掉遊戲、3D 這類不留在背景的頁面。舊外殼沒有 setAppCatalog 時，桌面照舊只放常用的五個。
+    try {
+      var catalog = [];
+      Object.keys(inst.A).forEach(function (id) {
+        var a = inst.A[id], href = a && a.href;
+        if (typeof href !== 'string' || !/^[A-Za-z0-9_-]+(\.dc)?\.html$/.test(href)) return;
+        catalog.push({ page: href.replace(/(\.dc)?\.html$/, ''), file: href, name: String(a.n || ''), keys: String(a.k || '') });
+      });
+      var shell = window.parent !== window && window.parent.WarmthOS;
+      if (shell && typeof shell.setAppCatalog === 'function') shell.setAppCatalog(catalog);
+    } catch (e) { /* 外殼不在或不同源：略過 */ }
     import('./context-menu.js').then(({registerMenu})=>{
       const key='warmth.home.labels.v1';
       const read=()=>{

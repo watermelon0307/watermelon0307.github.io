@@ -996,6 +996,33 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - 工作空間的釘選順序就是釘的順序，不能拖。
   - 寬螢幕的兩欄是由上往下排，每一欄的長短會跟著內容變。
 
+## 7av. 虛擬桌面：存起來、2–4 個、可以放主畫面上的 App（2026-12-17）
+
+- **存起來**（`warmth-os.js`「虛擬桌面（寬度 ≥640）」一段：`readDesks`／`writeDesks`／`switchDesk`／`addDesk`／`renameDesk`／`removeDesk`／`virtualDesktopControls`）：
+  - 新鍵 `localStorage warmth.vdesk.v1.<帳號>`＝`{v:1, active:<桌面 id>, desks:[{id, name, layout:{items:[{page, box?, pinned?, minimized?, maximized?}], mode, active}|null}], updatedAt}`。`layout` 的格式和工作區範本、啟動還原一樣（`readDesktop` 驗證）。
+  - 不是 `warmth.local.*`，也不在 `yw-cloud-save.js` 的 `EXCL` 裡：`yw-idn.js` 依身分分開（小號是 `idn:<id>:…`），開了雲端存檔就照常同步。鍵上再帶帳號 id，和 `warmth.os.resume.v1.<帳號>` 同一種分法。
+  - 每次寫都先重讀再改（別的分頁、雲端同步改過的不會被蓋掉），不認得的欄位原樣留著；讀不懂的整份另存 `.bak`（只存一次），先用兩個空的桌面，打開 ◫ 時照實說。
+  - 什麼時候存：切走時存目前這個桌面；換排列（`tileWindows` 現在也呼叫 `rememberDesktop`）、換前景、移動或縮放視窗後 0.45 秒、離開頁面時都更新目前這個桌面。只有主畫面、或畫面上有不能放的 App 時不存（保留上次的）。
+  - **重新整理之後**：目前這個桌面存的布局要等你打開（切過去，或 ◫ 裡的「打開存的布局：…」）才會再被更新，免得順手開的 App 把它蓋掉；桌面按鈕上寫「存的布局還沒打開」。開了啟動還原、還原的正好就是這個桌面的布局時，當作已經打開。
+  - 同一次開機裡切回去，優先用留著的那些視窗本身（同一份文件、草稿不重載）；視窗關掉了才照存的布局重新打開 App。
+- **2–4 個**：◫ → 桌面與工作區 → 虛擬桌面。桌面兩欄排，每個寫名字和裡面有哪些 App（或「空的」「目前」）。「＋ 新增桌面」最多 4 個；滿了按鈕不關掉，寫「已滿 4 個」，按下去在對話框裡寫原因（「最多 4 個桌面，已經有 4 個了。要再加，請先移除一個不用的桌面…」），不跳瀏覽器的框。「移除這個桌面」只移除目前這個，至少留 2 個；站內確認寫清楚只刪布局、App 不關、會切到哪一個。
+  - 名稱最多 32 字、不能重複；第一次沒有存檔時用舊的 `YWPreferences.desktopNames`（`warmth.local.desktops.<帳號>`）當起點。改名或移除後，前兩個名稱也寫回那個舊鍵（只在這台），退回舊版時名稱還在。
+- **可以放哪些 App**：`os/home-library.js` 把主畫面 A 表裡有自己頁面的 App（`href` 不帶 `#`、`?` 的）用新的 `WarmthOS.setAppCatalog([{page, file, name, keys}])` 交給外殼；外殼只收檔名和自己算出來一樣的頁，扣掉 `NO_WARM`（新霓市、扭蛋機、開場這類遊戲、3D、有自己背景音的頁）。判斷集中在 `deskable(page)`，對外是 `WarmthOS.canPlaceOnDesktop(page)`。
+  - 虛擬桌面、工作區範本（◫、手機多工切換器、工作空間的「布局」）、啟動還原、`trimDeep` 原本只認聊天、備忘錄、世界書、相簿、時鐘五個，現在都用 `deskable`。主畫面還沒交清單時（舊的離線快取）照舊只有那五個；啟動還原遇到五個以外的 App 會等清單最多 4 秒。
+  - 「加入應用」：常用五個照舊列出，下面多一個「搜尋其他 App」（名字、主畫面的關鍵字），最多列 8 個；遊戲、3D 頁照樣找得到但寫「不能放進桌面」，已經開著的寫「從最近使用切過去」。主畫面清單還沒載入時寫原因。
+- **順便**：布局對話框改用 `--wk-*` 系統配色（夜色、各色調都跟著，原本的淺色當後備），輸入框、勾選、按鈕至少 44px；工作區範本的「移除」改成站內確認（原本是瀏覽器的 `confirm`）；`<summary>` 改叫「桌面與工作區」。
+- **手機（<640）不變**：虛擬桌面照舊不顯示；多工切換器（7ac）、通知中心（7aj）沒動，切換器裡的工作區一樣可以放五個以外的 App。
+- **測試**：`PLAYWRIGHT_MODULE=… node tools/perf-test/windows.e2e.mjs`（34 項，新的 4 項在 820×1180 觸控）：新增第 3、第 4 個桌面；第 5 個被拒絕、原因寫在對話框、存檔還是 4 個；搜尋加入歲序簿、左右分割；改名；移除目前的桌面（站內確認）切到旁邊；**重新整理後 3 個桌面、名稱、各自的布局都在**，順手開時鐘不會蓋掉，按「打開存的布局」排回原樣，切到桌面 2 打開備忘錄；舊的 `warmth.local.workspace.*` 原樣；換帳號從兩個空的桌面開始；按鈕至少 44px、沒有左右捲動、沒有「他／她」；整段沒有瀏覽器原生的框。`W4_SHOTS=資料夾` 存 iPad 截圖。原本工作區範本刪除的兩段改按站內確認。
+  - 另外跑過：`desktop-themes.e2e`、`workspace.e2e`（55）、`home-phone.e2e`、`notify-center.e2e`、`motion.e2e`、`tools/char-test/settings.e2e.mjs`（208）、`node tools/device-test/run.js`（4343 過 0 失敗）、拆包、架構、兩個離線測試。`desktop-themes` 和 `settings` 第一次各有一個等待逾時，重跑都過。
+- **遷移**：沒有資料表變更。新的 localStorage 鍵 `warmth.vdesk.v1.<帳號>`（和讀不懂時的 `.bak`）。舊鍵照讀不搬：`warmth.local.desktops.<帳號>` 只當第一次的名稱來源，改名時寫回前兩個；`warmth.local.workspace.*`、`warmth.os.desktop.v1.*`、`warmth.os.resume.v1.*` 都不動。
+- **回滾**：還原這次提交即可。舊程式不讀 `warmth.vdesk.v1.*`，留著沒影響（要清就刪那個鍵）；兩個桌面的名稱舊鍵裡有。工作區範本、啟動還原如果存了五個以外的 App，舊程式會照舊要你先手動打開（範本）或不還原（啟動還原），不會壞。
+- **已知限制**：
+  - 每個桌面只記「布局裡的視窗」（單一視窗＝最上面那一個），不記其他疊在下面的 App；視窗本身在所有桌面共用。
+  - 放寬可放的 App 後，同時開 5 個 3D 頁（3D 房間、宅邸、平行漫遊）很吃記憶體，`trimDeep` 會卸載中間的，回來時重新載入；沒有在真的 iPad 上量過。
+  - 雲端同步是整份鍵覆蓋：兩台同時改桌面，後同步的那台的版本會留下（雲端存檔本身會先問）。
+  - 主畫面長按「重新命名」還是瀏覽器的 `prompt`（`os/home-library.js`），這次沒改。
+  - 沒有鍵盤快速鍵直接切桌面（Alt+Shift+方向鍵仍是切視窗）。
+
 ## 7x. 一起看書真的有 TA（2026-12-17）
 
 - **陪讀列**（`os/Read.html`）：以前寫死的「TA／有人陪你一起看／TA 也停在這一頁」拿掉了。沒選角色時只有一顆「選一位角色一起看」（名單＝`/api/characters`，跟其他 App 同一個來源，劇情 NPC 不列），畫面上沒有任何同伴的字、也沒有「聊這段」。選了之後寫「和 小雪 一起看」，底下只寫真的紀錄：「上次帶了第 3／10 段給 TA · 12/17 21:04」（這台裝置記的），沒帶過就寫「還沒帶段落給 TA」；沒有模型時寫「還沒設定 AI：段落會記進聊天，TA 不會回」。讀不到名單、沒有角色、不在餘溫裡打開都各有說法（重試／去認識／要從主畫面打開）。點頭像那一塊可以換人或「不選了，自己看」。從別的畫面回來（例如剛設好 AI）會安靜地重讀名單和模型設定（`WOS.onVisibility`），角色改名或刪掉（`refresh characters`）也會重讀。
@@ -1009,7 +1036,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 
 ## 8. localStorage 一覽
 
-`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.workspace.v1`（工作空間的釘選、隨手記、收起來的區塊；`.bak` 是讀不懂時整份另存的舊資料；見 7ar）、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）、`warmth.local.notify.v1`（通知中心：TA 的訊息、來電、TA 加的待辦、計時器；最多 100 則；`.bak` 是讀不懂時另存的舊資料；見 7aj）、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.away.seen`（聊天的「你不在的時候」每位角色看過的那一段；os/chat-real.js）、`warmth.read.with`／`warmth.read.last`／`warmth.read.talk.v1`（一起看書：選的角色、上次看的書、帶過哪一段給哪位；見 7r）
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.workspace.v1`（工作空間的釘選、隨手記、收起來的區塊；`.bak` 是讀不懂時整份另存的舊資料；見 7ar）、`warmth.vdesk.v1.<帳號>`（平板、電腦的虛擬桌面 2–4 個：名稱和各自的布局；照常雲端同步；`.bak` 是讀不懂時另存的；見 7av）、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）、`warmth.local.notify.v1`（通知中心：TA 的訊息、來電、TA 加的待辦、計時器；最多 100 則；`.bak` 是讀不懂時另存的舊資料；見 7aj）、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.away.seen`（聊天的「你不在的時候」每位角色看過的那一段；os/chat-real.js）、`warmth.read.with`／`warmth.read.last`／`warmth.read.talk.v1`（一起看書：選的角色、上次看的書、帶過哪一段給哪位；見 7r）
 
 ## 9. 提交紀錄（本輪，新→舊）
 
