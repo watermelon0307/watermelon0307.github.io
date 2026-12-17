@@ -45,19 +45,22 @@ try {
     CREATE TABLE unresolved(id TEXT PRIMARY KEY,character_id TEXT,content TEXT,created_at INT,due_at INT,closed_at INT);
     WITH RECURSIVE n(k) AS (VALUES(1) UNION ALL SELECT k+1 FROM n WHERE k<20000)
       INSERT INTO messages SELECT 's'||k,'room','{}',NULL,0,NULL,k FROM n;
+    ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text';
+    ALTER TABLE messages ADD COLUMN sender TEXT NOT NULL DEFAULT 'user';
     INSERT INTO memories SELECT 'm'||created_at,'A',id,created_at,'event','',0,NULL,NULL FROM messages;
     INSERT INTO unresolved SELECT 'u'||created_at,'A','讀書會',created_at,NULL,NULL FROM messages;
   `);
   store.migrate();
   store.migrate();
   db.exec("UPDATE unresolved SET source_message_id='s'||created_at");
+  db.exec("INSERT INTO memory_inputs SELECT 'm'||created_at,id,conversation_id,created_at,0 FROM messages");
   const result={};
   function measure(label,fn) {
     probe.sql.length=0;
     probe.rows.length=0;
     const value=fn();
     const plan=probe.sql.flatMap(([query,args])=>db.prepare('EXPLAIN QUERY PLAN '+query).all(...args)
-      .map(x=>x.detail).filter(s=>/\b(?:SCAN|SEARCH) (?:memories|unresolved)\b/.test(s)));
+      .map(x=>x.detail).filter(s=>/\b(?:SCAN|SEARCH) (?:memories|unresolved|mi)\b/.test(s)));
     result[label]={rows:probe.rows.slice(),plan};
     return value;
   }
@@ -75,6 +78,9 @@ try {
   assert.equal(open.at(-1).createdAt,30);
   assert.ok(result.flag.plan.some(s=>/SEARCH memories .*source_message_id=\?/.test(s)));
   assert.ok(result.flag.plan.some(s=>/SEARCH unresolved .*source_message_id=\?/.test(s)));
+  assert.ok(result.flag.plan.some(s=>/SEARCH mi .*idx_memory_inputs_message/.test(s)));
+  assert.ok(result.fact.plan.some(s=>/SEARCH mi .*PRIMARY KEY/.test(s)));
+  assert.ok(Object.values(result).every(r=>!r.plan.some(s=>/SCAN mi\b/.test(s))));
   assert.ok(result.fact.plan.some(s=>/SEARCH memories .* \(id=\?\)/.test(s)));
   assert.ok(result.hook.plan.some(s=>/SEARCH unresolved .* \(id=\?\)/.test(s)));
   for(const item of [result.schedule,result.tidy])
