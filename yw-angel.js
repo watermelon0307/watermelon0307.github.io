@@ -24,7 +24,9 @@
  *   an_accounts 帳號｜an_ties 關係（a 怎麼看 b：熟悉 fam、信任 trust、合作 coop、分歧 friction，0～1）｜an_posts 貼文
  *   （kind：post 動態、quote 引用、story 限時動態、news 城市新聞）｜an_reacts 讚與收藏｜an_comments 留言｜an_events 公共事件
  *   an_communities／an_members 主題社群｜an_blocks 封鎖與靜音｜an_log 活動紀錄｜an_notes 通知
- * 遷移：SCHEMA 版本記在設定 an:schema；回滾：rollback(db) 只刪 an_* 資料表與 an:* 設定，其他資料都不碰。
+ *   an_rooms／an_room_msgs 房間（直播、電台、深夜故事、讀書會、聊天室共用；生命週期在 yw-angel-room.js）
+ * 遷移：具名步驟，各記在設定 an:mig:<name>（見「遷移與回滾」）；an:schema 照舊寫 1。回滾：rollbackStep(db, name) 只刪那一步的表，
+ *   rollback(db) 只刪 an_* 資料表與 an:* 設定，其他資料都不碰。
  *
  * D（由 index.app.js 準備）
  *   db：all／get／run／raw.exec／getSetting／setSetting｜now()：毫秒｜id(prefix)｜cast()：[{id,name,avatar,mine,kind,tag,job,persona,cp,family,sleep,likes}]
@@ -39,7 +41,9 @@
   var BILL_K = 'angel';   // 計費類別：每個 ANGEL 的模型呼叫都帶這個 ywK（index.app.js 轉成 warmth.k，官方歸「其他背景工作」）
   var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema', prune: 'an:prune' };   // an:prune：清理舊貼文看到哪裡
   var ME = 'me', NEWS = 'news';
-  var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes'];
+  // 前 11 張是 base 步驟建的；後面是其他檔登記的步驟建的（an_rooms、an_room_msgs：yw-angel-room.js 的 rooms 步驟）。
+  // 全部列在這裡：rollback 一定清得掉、exportAll 一定帶得到（還沒建的表略過）。
+  var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes', 'an_rooms', 'an_room_msgs'];
   var DDL = [
     'CREATE TABLE IF NOT EXISTS an_accounts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, tag TEXT NOT NULL DEFAULT \'\', name TEXT NOT NULL, handle TEXT NOT NULL, avatar TEXT, bio TEXT NOT NULL DEFAULT \'\', interests TEXT NOT NULL DEFAULT \'[]\', style TEXT NOT NULL DEFAULT \'\', habit TEXT NOT NULL DEFAULT \'{}\', ai INTEGER NOT NULL DEFAULT 1, mine INTEGER NOT NULL DEFAULT 0, family INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);',
     'CREATE TABLE IF NOT EXISTS an_ties (a TEXT NOT NULL, b TEXT NOT NULL, follow INTEGER NOT NULL DEFAULT 0, fam REAL NOT NULL DEFAULT 0, trust REAL NOT NULL DEFAULT 0, coop REAL NOT NULL DEFAULT 0, friction REAL NOT NULL DEFAULT 0, src TEXT NOT NULL DEFAULT \'\', note TEXT NOT NULL DEFAULT \'\', updated_at INTEGER NOT NULL, PRIMARY KEY (a, b));',
@@ -123,21 +127,79 @@
     try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
   }
 
-  // ---------- 遷移與回滾 ----------
-  var ready = typeof WeakSet === 'function' ? new WeakSet() : null;
+  // ---------- 遷移與回滾：具名步驟（an:mig:<name>） ----------
+  // 以前只有一個 SCHEMA 數字：兩個功能都升到 2 的話，後到的那個看到版本已是 2 就不建自己的表；回滾刪掉 an:% 設定卻可能留下表。
+  // 現在每個需要資料表的功能登記一個具名步驟 { name, tables, up(db, h), down?(db, h) }：
+  //   - migrate(db)：依登記順序，設定裡還沒有 an:mig:<name>（或它的表不見了）的步驟才跑 up，跑完記下 { at, tables }；
+  //     up 只能 CREATE TABLE/INDEX IF NOT EXISTS 和 h.addColumn（先看 PRAGMA table_info 再 ALTER），不改舊資料、可以重跑。
+  //   - rollbackStep(db, name)：只 DROP 這一步建的表（或它自己的 down），再刪 an:mig:<name>；其他步驟和資料不碰。
+  //   - rollback(db)：整個 ANGEL.NET 回滾，倒著呼叫每一步的回滾，再 DROP 殘留的 TABLES、刪掉所有 an:* 設定（和以前一樣）。
+  // 第一步 base 就是原本的 11 張表；舊的 SCHEMA 1 資料庫第一次跑新程式時只補記 an:mig:base（CREATE IF NOT EXISTS 不動資料）。
+  // 別的檔（例如 yw-angel-room.js）在載入時用 YWAngel.addStep 登記自己的步驟；它們的表也要列進上面的 TABLES，
+  // 這樣就算那個檔沒載入，rollback 一樣清得掉、exportAll 也會帶（表不存在就略過）。an:schema 照舊寫 1，給舊程式看。
+  var MIG = 'an:mig:';
+  var STEPS = [{ name: 'base', tables: TABLES.slice(0, 11), up: function (db) { db.raw.exec(DDL); } }];
+  var ready = typeof WeakMap === 'function' ? new WeakMap() : null;   // db → 這個資料庫已經對過幾個步驟（登記了新步驟就再對一次）
+  var IDENT = /^[a-z_][a-z0-9_]{0,63}$/;
+  function hasTable(db, t) { return !!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", t); }
+  function columns(db, t) {
+    if (!IDENT.test(t)) throw new Error('資料表名稱不對：' + t);
+    return db.all('PRAGMA table_info(' + t + ')').map(function (r) { return r.name; });
+  }
+  function addColumn(db, t, col, decl) {   // 先看 PRAGMA table_info：已經有這一欄就不 ALTER（可以重跑）
+    if (!IDENT.test(t) || !IDENT.test(col)) throw new Error('欄位名稱不對：' + t + '.' + col);
+    if (columns(db, t).indexOf(col) >= 0) return false;
+    db.raw.exec('ALTER TABLE ' + t + ' ADD COLUMN ' + col + ' ' + decl);
+    return true;
+  }
+  var HELP = { hasTable: hasTable, columns: columns, addColumn: addColumn };
+  function stepOf(name) { for (var i = 0; i < STEPS.length; i++) if (STEPS[i].name === name) return STEPS[i]; return null; }
+  function addStep(step) {
+    if (!step || !/^[a-z][a-z0-9_-]{0,31}$/.test(step.name || '') || typeof step.up !== 'function') throw new Error('ANGEL 遷移步驟格式不對');
+    var tables = (step.tables || []).slice();
+    tables.forEach(function (t) { if (!/^an_[a-z0-9_]+$/.test(t)) throw new Error('ANGEL 的資料表要用 an_ 開頭：' + t); });
+    var old = stepOf(step.name);
+    if (old) { if (old.up !== step.up && old.src !== step.src) throw new Error('ANGEL 遷移步驟重複登記：' + step.name); return old; }   // 同一個檔重載：當作同一步
+    var s = { name: step.name, tables: tables, up: step.up, down: typeof step.down === 'function' ? step.down : null, src: step.src || '' };
+    STEPS.push(s);
+    return s;
+  }
   function migrate(db) {
-    if (ready && ready.has(db)) return db;
-    db.raw.exec(DDL);
-    var v = +db.getSetting(K.schema, 0) || 0;
-    if (v < SCHEMA) db.setSetting(K.schema, SCHEMA);   // 之後的版本在這裡一步一步往上加欄位（ALTER TABLE ADD COLUMN），不改舊資料
-    if (ready) ready.add(db);
+    if (ready && ready.get(db) === STEPS.length) return db;
+    STEPS.forEach(function (s) {
+      var rec = db.getSetting(MIG + s.name, null);
+      if (rec && s.tables.every(function (t) { return hasTable(db, t); })) return;
+      s.up(db, HELP);   // 記過但表不見了（例如被手動刪掉）：補建，紀錄不改寫
+      if (!rec) db.setSetting(MIG + s.name, { at: Date.now(), tables: s.tables });
+    });
+    if ((+db.getSetting(K.schema, 0) || 0) < SCHEMA) db.setSetting(K.schema, SCHEMA);   // 舊程式只看這個數字
+    if (ready) ready.set(db, STEPS.length);
     return db;
   }
-  function rollback(db) {
+  function dropStep(db, s) {
+    if (s.down) s.down(db, HELP);
+    s.tables.slice().reverse().forEach(function (t) { db.raw.exec('DROP TABLE IF EXISTS ' + t); });
+    db.run('DELETE FROM settings WHERE key = ?', MIG + s.name);
+  }
+  function rollbackStep(db, name) {   // 只回滾一步：只刪這一步建的表和它的 an:mig:<name>
+    var s = stepOf(name);
+    if (!s) return { error: '沒有這個遷移步驟：' + name, status: 404 };
+    dropStep(db, s);
+    if (ready) ready.delete(db);
+    return { step: s.name, dropped: s.tables.slice() };
+  }
+  function migrations(db) {   // 每一步現在的狀態（給測試和除錯看）
+    return STEPS.map(function (s) {
+      var rec = db.getSetting(MIG + s.name, null);
+      return { name: s.name, tables: s.tables.slice(), done: !!rec, at: rec && rec.at || null, present: s.tables.filter(function (t) { return hasTable(db, t); }) };
+    });
+  }
+  function rollback(db) {   // 整個 ANGEL.NET：倒著回滾每一步，再清掉殘留的表（沒載入的功能的表也在 TABLES 裡）和所有 an:* 設定
+    STEPS.slice().reverse().forEach(function (s) { dropStep(db, s); });
     TABLES.forEach(function (t) { db.raw.exec('DROP TABLE IF EXISTS ' + t); });
     db.run("DELETE FROM settings WHERE key LIKE 'an:%'");
     if (ready) ready.delete(db);
-    return { dropped: TABLES.slice() };
+    return { dropped: TABLES.slice(), steps: STEPS.map(function (s) { return s.name; }).reverse() };
   }
 
   // ---------- 設定與狀態 ----------
@@ -1069,16 +1131,18 @@
   }
   function exportAll(db) {
     migrate(db);
-    var o = { app: 'ANGEL.NET 2', schema: SCHEMA, cfg: cfg(db) };
-    TABLES.forEach(function (t) { o[t] = db.all('SELECT * FROM ' + t); });
+    var o = { app: 'ANGEL.NET 2', schema: SCHEMA, migrations: migrations(db).filter(function (m) { return m.done; }).map(function (m) { return m.name; }), cfg: cfg(db) };
+    TABLES.forEach(function (t) { if (hasTable(db, t)) o[t] = db.all('SELECT * FROM ' + t); });   // 沒載入的功能還沒建表：略過
     return o;
   }
 
   var API = {
-    SCHEMA: SCHEMA, BILL_K: BILL_K, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
+    SCHEMA: SCHEMA, BILL_K: BILL_K, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, addStep: addStep, rollbackStep: rollbackStep, migrations: migrations, addColumn: addColumn, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
     sync: sync, tick: tick, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write, remove: remove, react: react, comment: comment, favs: favs,
     follow: follow, block: block, exportAll: exportAll, ctxFor: ctxFor,
+    // 給 yw-angel-room.js 等同一套引擎的檔用（帳號的畫面資料、AI 標示、游標驗證），不要各寫一份
+    lib: { ME: ME, json: J, clip: clip, view: view, accounts: accounts, blocks: blocks, genLabel: genLabel, basisText: basisText, cursorOf: cursorOf, BAD_CURSOR: BAD_CURSOR, hasTable: hasTable },
     _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf, prune: prune, failOf: failOf, modelInfo: modelInfo }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
