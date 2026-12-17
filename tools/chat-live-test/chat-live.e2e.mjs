@@ -360,8 +360,14 @@ async function run() {
   ok(['連發', '思路', '選項卡', '聯網搜索'].every((k) => secs.indexOf(k) >= 0), '聊天設定有：連發、思路、選項卡、聯網搜索', secs);
   await shot(p, 'settings');
   await mf.click('.xm-sheet .xm-chip[data-k="think"][data-v="off"]'); await sleep(200);
-  await mf.click('.xm-sheet [data-xm="save"]'); await sleep(900);
-  const conv = (await api(p, '/api/conversations')).body.find((c) => c.id === cid);
+  await mf.click('.xm-sheet [data-xm="save"]');
+  // 等真的存進去（機器忙的時候超過 0.9 秒，固定等會偶發失敗）
+  let conv = null;
+  for (let i = 0; i < 40; i++) {
+    await sleep(250);
+    conv = (await api(p, '/api/conversations')).body.find((c) => c.id === cid);
+    if (conv && conv.settings && conv.settings.think === false) break;
+  }
   ok(conv && conv.settings.think === false && conv.settings.burst === 'auto' && conv.settings.web === true, '存進對話設定：think=false，其他照舊', conv && conv.settings);
   ok((await mf.$$('.xt-wrap')).length === 0, '關掉思路：思路卡片不顯示');
   t0 = Date.now();
