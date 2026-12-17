@@ -141,7 +141,7 @@
   // TA 自己會做的事（2026-12-17 接到真的後端；說明寫的就是後端真的會做／不做的事）。
   // 名字（第二格）會寫進提示詞「自己會做的事：…」，角色設定（create-edit.js）也照名字讀舊資料，不要改名字。
   // 存的欄位（toPayload）：calls → data.proactiveCallOff（跟「誰可以主動找你」的「允許來電」同一個）；share／music／moments／diary／world → data.autoOff.<k>＝true（只存關掉的）；
-  //   shopping 後端沒有對應的行為，只寫進提示詞（畫面上獨立一張卡、照實說只影響聊天）。預設值＝新角色不動時後端本來就會做的事（全部開，shopping 關）。
+  //   shopping 後端沒有對應的行為，只寫進提示詞（畫面上獨立一張卡、照實說只影響聊天）。預設值＝新角色不動時後端本來就會做的事（全部開，shopping 關）；只有「主動打電話」新角色預設關（擁有者 2026-12-17 決定：建角時寫 data.proactiveCallOff = true，要打電話就自己打開；舊角色、角色設定讀回都照資料，不變）。
   var AUTO = [['share', '主動分享生活', '主動找你時，會聊今天的小事、正在做什麼、昨晚的夢'], ['music', '推薦音樂', '聊天時會直接傳歌給你'], ['moments', '發布朋友圈', '自己發動態'], ['diary', '寫日記', '每晚寫一篇，在 TA 的手機裡看得到'], ['calls', '主動打電話', '偶爾直接打給你'], ['world', '參與世界事件', '主動找你時，會聊新霓市的新聞'], ['shopping', '模擬購物與外出', '逛街、吃東西、旅行']];
   var AUTO_REAL = ['share', 'music', 'moments', 'diary', 'world'];   // 存在 data.autoOff 的那幾項
   // 提示詞裡「免打擾」那一句；舊版寫的是固定的 22:00 到 08:00（實際一直是跟著你的作息），角色設定兩種都讀得懂
@@ -204,7 +204,7 @@
       routine: { wake: '07:30', work: '09:00', lunch: '12:30', off: '18:00', sleep: '23:30' }, income: '', spending: '', homeStyle: '',
       mood: { joy: 65, calm: 70, curious: 55, tired: 30, stress: 20, sad: 12, angry: 5 }, showMood: true, dimsReal: 1, moodReal: 1,
       memories: [''],
-      proactive: 'normal', cap: 4, auto: { share: true, music: true, moments: true, diary: true, calls: true, world: true, shopping: false }, dnd: true, autoReal: 1,
+      proactive: 'normal', cap: 4, auto: { share: true, music: true, moments: true, diary: true, calls: false, world: true, shopping: false }, dnd: true, autoReal: 1,   // calls：新角色預設不主動打電話（2026-12-17 擁有者決定）
       social: { nick: '', id: '', sig: '', theme: 'night', alpha: 75, private: true, accounts: [] },
       neverDo: [], rules: [], opening: ''
     };

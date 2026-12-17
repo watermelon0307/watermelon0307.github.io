@@ -8,7 +8,7 @@
      改名字、人設、背景、說話風格、關係、開場白 → 回聊天傳一句話，確認送給 AI 的人設已經是新的（假的模型，只在測試瀏覽器裡）→ 重新整理後還在 → 還原 → 刪除要先確認。
      另外：匯入角色卡之後能改、沒有留到建立內容的舊角色能讀回欄位、內建角色說明為什麼不能改＋複製成自己的、
      角色年齡限制生效、手機與桌機都不溢出、新加的按鈕都至少 44px 高。
-     「自主行為」（2026-12-17）：建角的「TA 自己會做的事」、免打擾預設照後端真的會做的顯示（主動打電話是開的）；關掉的真的寫進角色資料
+     「自主行為」（2026-12-17）：建角的「TA 自己會做的事」、免打擾預設照後端真的會做的顯示（主動打電話新角色預設關、建角就寫 proactiveCallOff）；關掉的真的寫進角色資料
      （proactiveCallOff／autoOff／quietOff），「誰可以主動找你」看得到同一份；角色設定讀得回來、改得回去；舊角色沒有這些欄位＝全部開著、只改別的不會多寫欄位。
      390×844 與 820×1180 都截圖。只跑這段：AUTO_ONLY=1 node tools/char-test/settings.e2e.mjs
      「多維人格、平常的情緒」（2026-12-17）：拉滑桿時預覽照實寫空閒時比較常做什麼、心情底色；建好之後存成 data.dims／data.emotionBase，
@@ -568,7 +568,7 @@ async function autonomy(w, h, full) {
   for (let i = 0; i < 30; i++) { if (/目前 \d\d:\d\d–/.test(await text(fr, '[data-f="dnd"] small'))) break; await sleep(150); }
   const s0 = await swState(fr);
   eq([s0['auto.share'], s0['auto.music'], s0['auto.moments'], s0['auto.diary'], s0['auto.calls'], s0['auto.world'], s0.dnd, s0['auto.shopping']],
-    [true, true, true, true, true, true, true, false], tag + ' 建角：預設就是後端本來會做的（主動打電話是開的、聊到購物預設關）');
+    [true, true, true, true, false, true, true, false], tag + ' 建角：預設就是後端本來會做的，只有主動打電話新角色預設關（聊到購物也預設關）');
   const dndTxt = await text(fr, '[data-f="dnd"] small');
   ok(/跟著你的作息（目前 \d\d:\d\d–(隔天 )?\d\d:\d\d/.test(dndTxt) && !/22:00 到隔天 08:00/.test(dndTxt), tag + ' 免打擾寫的是你現在真的作息時間，不是固定的 22:00–08:00', dndTxt);
   ok(/只寫進 TA 的人設/.test(await text(fr, '[data-f="auto.shopping"]')), tag + ' 「聊到購物與外出」照實說只影響聊天');
@@ -576,7 +576,7 @@ async function autonomy(w, h, full) {
   eq(lay.over, [], tag + ' 建角・自主行為：沒有左右溢出'); eq(lay.small, [], tag + ' 建角・自主行為：每個開關至少 44px');
   await shot(p, tag + '-create-auto');
   await autoShots(fr, p, tag + '-create');
-  for (const f of ['auto.calls', 'auto.moments', 'auto.diary', 'dnd']) { await fr.click('.cr-sw[data-f="' + f + '"]'); await sleep(120); }
+  for (const f of ['auto.moments', 'auto.diary', 'dnd']) { await fr.click('.cr-sw[data-f="' + f + '"]'); await sleep(120); }
   await fr.click('#bar [data-act="create"]'); await fr.waitForSelector('.cr-done', { timeout: 15000 }); await sleep(400);
   const me = await byName(p, nm);
   ok(!!me, tag + ' 角色建好了');
