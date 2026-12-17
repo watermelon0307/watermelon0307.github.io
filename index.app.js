@@ -37215,6 +37215,45 @@ function _kA(e, A, t) {
 // 每一塊記 src（'ai'／'template'）、why（no-model／failed）；track 記寫的時候是戀愛線還是親情線（相冊用來分開「偷拍你」）。
 // 範本只留在快取裡，不給畫面（zkA、qkA、PkA、相冊都會濾掉）。opt.regen（「重試」）：只重寫還是範本的那幾塊，'ai' 的不動；
 // 同一位角色同一天同時只跑一次。舊快取沒有 src 的，ywTpExtraSrc 用同樣的種子重算範本比對。
+// TA 的手機「動態」（GET /api/characters/:id/phone/feed?src=moments|angel(&before=&beforeId=)）→ [回應, 狀態碼]。
+// 順序：找不到角色 → 隱私鎖（手機上鎖就只回 locked，不讀任何貼文）→ 養成門檻（WE.feed）→ 讀貼文。tools/device-test/taphone.test.js 直接跑這一段。
+// 朋友圈：跟 rtA 同一套（ywFeedCursor＋ywVisiblePosts，封鎖規則照舊），多一個條件只讀模型寫的。沒接上 AI 時的範本（posts.gen='mock'，
+//   或加欄位以前寫進去、跟範本句一字不差的；新手教學的角色全部）不是 TA 寫的：不列出，第一頁另外數有幾則（hidden），畫面照實說。
+// ANGEL.NET：yw-angel.js 的作者篩選（封鎖的不回、靜音的照列），只列公開（vis='public'）、來源認得的（YWTaPhone.angelShown）。
+function ywTpFeed(A, id, q) {
+  const ch = zA(A.db, id), TP = globalThis.YWTaPhone;
+  if (!ch) return [{ error: "找不到這位角色" }, 404];
+  const pv = ac(A, id, "phone");
+  if (pv.locked) return [{ locked: true, privacy: pv }, 200];
+  if (pi(ch) && !ba(A, id, "feed")) return [{ gate: { feature: "feed", hint: mQ("feed", wi(A, ch)) } }, 200];
+  const src = q("src") === "angel" ? "angel" : "moments", lim = 20, before = Math.max(0, Number(q("before")) || 0), beforeId = String(q("beforeId") || "").slice(0, 120);
+  if (src === "moments") {
+    // 你把 TA 拉黑了、TA 封鎖了你、取消關注、隱藏、刪除好友：朋友圈本來就看不到 TA，照實說原因（不是錯誤）
+    if (ywRelFeedOff(A, ch)) return [{ src, off: TP.feedWhy(ch.data, A.now().getTime()) || { why: "off" }, posts: [], next: null }, 200];
+    const shown = TP.postShownSql(!!ch.data.sandbox), [cond, vals] = ywFeedCursor(before || void 0, before && beforeId ? beforeId : void 0);
+    cond.push("author_type = 'character' AND author_id = ?", shown.sql); vals.push(id, ...shown.args);
+    const rows = ywVisiblePosts(A, cond, vals, lim + 1), more = rows.length > lim, page = rows.slice(0, lim), last = page[page.length - 1];
+    const hidden = before ? null : Number(A.db.get(`SELECT COUNT(*) n FROM posts WHERE author_type = 'character' AND author_id = ? AND NOT ${shown.sql}`, id, ...shown.args)?.n) || 0;
+    return [{ src, hidden, posts: page.map((p) => ({
+      id: p.id, text: p.content, at: p.createdAt, likes: p.likes.length, comments: p.comments.length, gen: "ai", genLabel: "AI 生成",
+      images: (Array.isArray(p.images) ? p.images : []).filter((u) => typeof u == "string" && /^(https:\/\/|data:image\/|\/uploads\/[\w.-]+$)/.test(u)).slice(0, 3)
+    })), next: more && last ? { before: last.createdAt, beforeId: last.id } : null }, 200];
+  }
+  const N = globalThis.YWAngel;
+  if (!N) return [{ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503];
+  if (!Ib(ch)) return [{ src, none: "memorial", account: null, posts: [], next: null }, 200];   // 紀念的角色不會有 ANGEL.NET 帳號
+  try {
+    const D = ywAnD(A), r = N.feed(D, { author: id, limit: lim, before, beforeId }), acc = D.db.get("SELECT id, handle, active FROM an_accounts WHERE id = ?", id), blk = D.db.get("SELECT kind FROM an_blocks WHERE target = ?", id);
+    if (r.error) return [{ error: r.error }, r.status || 400];
+    // 翻頁照 ANGEL.NET 自己的游標（next 跟著原本那一頁的最後一則，篩掉非公開的也不會漏）
+    return [{ src, account: acc ? { id: acc.id, handle: "@" + acc.handle, active: !!acc.active } : null, block: blk ? blk.kind : null, posts: r.posts.filter(TP.angelShown).map((p) => ({
+      id: p.id, kind: p.kind, text: p.text, at: p.at, likes: p.likes, comments: p.comments, gen: p.gen, genLabel: p.genLabel, basis: p.basis || "",
+      quote: p.quote ? p.quote.gone ? { gone: true } : { text: p.quote.text, name: p.quote.author ? p.quote.author.name : "" } : null
+    })), next: r.more ? { before: r.more, beforeId: r.moreId } : null }, 200];
+  } catch (er) {
+    return console.error("[taphone feed]", er), [{ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500];
+  }
+}
 function ywTpExtraRow(e, A, t) {
   const o = viA(e, A.id, t);
   return o && typeof o == "object" ? { ...o, src: ywTpExtraSrc(e, A, o) } : null;
@@ -50456,33 +50495,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     });
     return c.json({ ...r, today, conversationId: conv, diary, ai: A.llm.get({ characterId: id }).name !== "mock" });
   }), i.get("/api/characters/:id/phone/feed", (c) => {
-    const id = c.req.param("id"), ch = zA(A.db, id), TP = globalThis.YWTaPhone;
-    if (!ch) return c.json({ error: "找不到這位角色" }, 404);
-    const pv = ac(A, id, "phone");
-    if (pv.locked) return c.json({ locked: true, privacy: pv });
-    if (pi(ch) && !ba(A, id, "feed")) return c.json({ gate: { feature: "feed", hint: mQ("feed", wi(A, ch)) } });
-    const src = c.req.query("src") === "angel" ? "angel" : "moments", lim = 20, before = Math.max(0, Number(c.req.query("before")) || 0), beforeId = String(c.req.query("beforeId") || "").slice(0, 120);
-    if (src === "moments") {
-      // 你把 TA 拉黑了、TA 封鎖了你、取消關注、隱藏、刪除好友：朋友圈本來就看不到 TA，照實說原因（不是錯誤）
-      if (ywRelFeedOff(A, ch)) return c.json({ src, off: TP.feedWhy(ch.data, A.now().getTime()) || { why: "off" }, posts: [], next: null });
-      const rows = rtA(A, lim + 1, before || void 0, id, before && beforeId ? beforeId : void 0), more = rows.length > lim, page = rows.slice(0, lim), last = page[page.length - 1];
-      return c.json({ src, posts: page.map((p) => ({
-        id: p.id, text: p.content, at: p.createdAt, likes: p.likes.length, comments: p.comments.length, gen: TP.postGen(p.gen), genLabel: TP.postGenLabel(p.gen),
-        images: (Array.isArray(p.images) ? p.images : []).filter((u) => typeof u == "string" && /^(https:\/\/|data:image\/|\/uploads\/[\w.-]+$)/.test(u)).slice(0, 3)
-      })), next: more && last ? { before: last.createdAt, beforeId: last.id } : null });
-    }
-    const N = globalThis.YWAngel;
-    if (!N) return c.json({ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503);
-    if (!Ib(ch)) return c.json({ src, none: "memorial", account: null, posts: [], next: null });   // 紀念的角色不會有 ANGEL.NET 帳號
-    try {
-      const D = ywAnD(A), r = N.feed(D, { author: id, limit: lim, before, beforeId }), acc = D.db.get("SELECT id, handle, active FROM an_accounts WHERE id = ?", id), blk = D.db.get("SELECT kind FROM an_blocks WHERE target = ?", id);
-      return c.json({ src, account: acc ? { id: acc.id, handle: "@" + acc.handle, active: !!acc.active } : null, block: blk ? blk.kind : null, posts: r.posts.map((p) => ({
-        id: p.id, kind: p.kind, text: p.text, at: p.at, likes: p.likes, comments: p.comments, gen: p.gen, genLabel: p.genLabel, basis: p.basis || "",
-        quote: p.quote ? p.quote.gone ? { gone: true } : { text: p.quote.text, name: p.quote.author ? p.quote.author.name : "" } : null
-      })), next: r.more ? { before: r.more, beforeId: r.moreId } : null });
-    } catch (er) {
-      return console.error("[taphone feed]", er), c.json({ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500);
-    }
+    const [body, status] = ywTpFeed(A, c.req.param("id"), (k) => c.req.query(k));
+    return c.json(body, status);
   }), i.get("/api/facts", (c) => c.json(ywFactEditorRows(A, c.req.query("characterId")))), i.put("/api/facts/:slot", async (c) => {
     const slot = c.req.param("slot"), input = await c.req.json().catch(() => null);
     if (!_D(slot)) return c.json({ error: "沒有這個欄位" }, 400);
