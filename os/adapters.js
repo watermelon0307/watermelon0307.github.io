@@ -3414,7 +3414,11 @@
         if (ev.on) {
           // The multi-bubble renderer can repeat the typing signal without
           // a token. Keep the generation that must be cleared on cancellation.
-          waiting.set(ev.conversationId,ev.generation || waiting.get(ev.conversationId));
+          // After the first bubble cleared the entry, an untagged signal
+          // belongs to the generation still running for this conversation.
+          let gen = ev.generation || waiting.get(ev.conversationId);
+          if (!gen) for (const [g, id] of generating) if (id === ev.conversationId) gen = g;
+          waiting.set(ev.conversationId,gen);
         } else stopTyping(ev.conversationId,ev.generation);
         const current = inst.state;
         if (current.view === 'chat' && current.who !== key3) return;
