@@ -171,7 +171,8 @@ export async function verifyAngel({p,api,page,errs,shot}) {
   assert.deepEqual(story,['有效',true]);
   console.log('✓ 限時動態跳過過期項目，隱藏後恢復會重新檢查時間');
   await verifyPaging({p,api,f,shot});
-  await verifyBanner({p,api,f,shot});
+  const f2=await verifyNav({p,api,f,shot});
+  await verifyBanner({p,api,f:f2,shot});
   await shot(p,'angel');
   assert.deepEqual(errs,[]);
 }
@@ -420,4 +421,212 @@ async function verifyPaging({p,api,f,shot}) {
   await p.setViewportSize({width:390,height:844});
   await wait(600);
   console.log('✓ 平板：個人頁、社群、設定都截圖，按鈕至少 44px');
+}
+
+// 導覽（N3）：分頁列在手機上可以左右滑、字不被切、按鈕 44px、選中的捲進來；「直播」分頁沒有子頁時不出現；
+// 頂部頭像和「帳號」第一列打開我的空間（AN.page 骨架）；深連結 ?u=／?c=／?r=（新開）和 an:open＋wos:shown（已經開著）；
+// 找不到、格式不對、直播還沒開放都照實說；返回先收抽屜再離開。手機 390×844、平板 820×1180 截圖。回傳最後用的 ANGEL.NET 畫面。
+async function verifyNav({p,api,f,shot}) {
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const snap=async name=>{ await f.evaluate(()=>document.getElementById('antoast').classList.remove('on')); await wait(300); await shot(p,name); };
+  const close=()=>f.evaluate(()=>{AN.closeSheet(true,true);AN.closeAside();});
+  const box='#ansheet:not([hidden]) .an-sh-b, #anaside:not([hidden]) .an-sh-b';
+  // 分頁列量測：每顆字有沒有被切、高寬、有沒有超出、有沒有橫向捲動
+  const navState=()=>f.evaluate(()=>{
+    const nav=document.getElementById('annav'), d=document.documentElement, r=nav.getBoundingClientRect();
+    const tabs=[...nav.querySelectorAll('[role=tab]')].map(b=>{
+      const s=b.querySelector('span'), q=b.getBoundingClientRect();
+      return {id:b.dataset.tab,t:s.textContent,w:Math.round(q.width),h:Math.round(q.height),clip:s.scrollWidth>s.clientWidth+1 || b.scrollWidth>b.clientWidth+1,
+        inView:q.left>=r.left-1 && q.right<=r.right+1,on:b.getAttribute('aria-selected')==='true'};
+    });
+    const me=document.getElementById('anme').getBoundingClientRect();
+    return {tabs,scrolls:nav.scrollWidth>nav.clientWidth+1,left:nav.scrollLeft,page:d.scrollWidth>d.clientWidth+1,
+      me:[Math.round(me.width),Math.round(me.height)],ic:[...document.querySelectorAll('.an-top .an-ic')].every(x=>x.offsetWidth>=44 && x.offsetHeight>=44)};
+  });
+  const fit=(n,label)=>{
+    assert.ok(!n.page,label+'：沒有橫向捲動');
+    assert.ok(n.tabs.every(x=>!x.clip),label+'：分頁的字沒有被切掉 '+JSON.stringify(n.tabs));
+    assert.ok(n.tabs.every(x=>x.h>=44 && x.w>=44),label+'：分頁按鈕至少 44px '+JSON.stringify(n.tabs));
+    assert.ok(n.ic && n.me[0]>=44 && n.me[1]>=44,label+'：頂部按鈕和頭像至少 44px '+JSON.stringify(n.me));
+    assert.ok(n.tabs.find(x=>x.on)?.inView,label+'：選中的分頁看得到 '+JSON.stringify(n.tabs));
+  };
+  await close();
+  await f.click('[data-tab=feed]');
+  let n=await navState();
+  assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','事件','帳號'],'沒有子頁時「直播」分頁不出現');
+  fit(n,'手機五個分頁');
+  await snap('angel-nav-phone');
+  console.log('✓ 手機：五個分頁不切字、44px、沒有「直播」（還沒有子頁）');
+
+  // 「直播」登記兩個子頁（測試用，結束就拿掉）：六個分頁在手機放不下 → 可以滑；只放登記了的子頁按鈕
+  await f.evaluate(()=>{
+    AN.addSub('live','fm',{render:el=>{el.innerHTML='<p class="an-hint" data-test-sub="fm">測試用電台子頁</p>';}});
+    AN.addSub('live','night',{render:el=>{el.innerHTML='<p class="an-hint" data-test-sub="night">測試用深夜故事子頁</p>';}});
+  });
+  n=await navState();
+  assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','直播','事件','帳號']);
+  assert.ok(n.scrolls,'六個分頁在 390 寬放不下時可以左右滑：'+JSON.stringify(n));
+  fit(n,'手機六個分頁');
+  assert.equal(n.left,0);
+  await f.evaluate(()=>document.querySelector('#annav [data-tab=people]').click());
+  await f.waitForFunction(()=>document.getElementById('annav').scrollLeft>0);
+  await wait(500);
+  n=await navState();
+  fit(n,'選最後一個分頁');
+  assert.ok(n.tabs.find(x=>x.id==='people').inView && n.left>0,'選中的「帳號」自己捲進來');
+  await snap('angel-nav-phone-scrolled');
+  await f.evaluate(()=>document.querySelector('#annav [data-tab=live]').click());
+  await f.waitForSelector('#anmain [data-test-sub=fm]');
+  const subs=await f.evaluate(()=>[...document.querySelectorAll('#anmain .an-subs button')].map(b=>({t:b.textContent,h:b.offsetHeight})));
+  assert.deepEqual(subs.map(x=>x.t),['電台','深夜故事'],'只放登記了的子頁（「直播」子頁還沒登記就沒有按鈕）');
+  assert.ok(subs.every(x=>x.h>=44));
+  await f.click('#anmain [data-sub=night]');
+  await f.waitForSelector('#anmain [data-test-sub=night]');
+  // 鍵盤：左右鍵只在看得到的分頁之間走
+  await f.focus('#annav [data-tab=live]');
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await f.evaluate(()=>AN.S.tab),'events');
+  await f.evaluate(()=>{ AN.addSub('live','fm',null); AN.addSub('live','night',null); });
+  await f.click('#annav [data-tab=live]').catch(()=>{});
+  n=await navState();
+  assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','事件','帳號'],'子頁拿掉後「直播」分頁不見');
+  await f.click('[data-tab=feed]');
+  console.log('✓ 六個分頁時手機可以左右滑，選中的捲進來；「直播」只放登記了的子頁；拿掉後分頁消失');
+
+  // 頂部頭像 → 我的空間
+  await f.click('#anme');
+  await f.waitForSelector('#ansheet .an-page .an-ppanel .an-list > .an-post');
+  const space=await f.evaluate(sel=>{
+    const b=document.querySelector(sel), d=document.documentElement;
+    return {title:document.querySelector('#ansheet .an-sh-h h2').textContent,cover:!!b.querySelector('.an-cover'),
+      tabs:[...b.querySelectorAll('.an-ptabs [role=tab]')].map(x=>({t:x.firstChild.textContent,h:x.offsetHeight,on:x.getAttribute('aria-selected')})),
+      posts:b.querySelectorAll('.an-ppanel:not([hidden]) .an-list > .an-post').length,more:!!b.querySelector('.an-ppanel:not([hidden]) [data-a=page]'),
+      acts:[...b.querySelectorAll('.an-page-acts button')].map(x=>({t:x.textContent,h:x.offsetHeight,a:x.dataset.op})),
+      over:b.scrollWidth>b.clientWidth+1,page:d.scrollWidth>d.clientWidth+1,ai:!!b.querySelector('.an-page-h .an-ai'),n:b.querySelector('.an-stats b').textContent};
+  },box);
+  assert.equal(space.title,'我的空間');
+  assert.ok(space.cover && !space.ai,'有封面、你自己不標 AI');
+  assert.deepEqual(space.tabs.map(x=>x.t),['貼文','關係','最近']);
+  assert.ok(space.tabs.every(x=>x.h>=44),'分頁 44px');
+  assert.ok(space.posts===20 && space.more,'貼文第一頁 20 則，可以載入更早的');
+  assert.deepEqual(space.acts.map(x=>[x.t,x.a]),[['發一則動態','compose']],'唯一的動作是真的發文');
+  assert.ok(space.acts.every(x=>x.h>=44) && !space.over && !space.page,'按鈕 44px、沒有橫向捲動 '+JSON.stringify(space));
+  await snap('angel-space-phone');
+  await f.click('#ansheet .an-ptabs [data-tab=log]');
+  assert.ok(await f.evaluate(()=>!document.querySelector('#ansheet .an-ppanel[data-tab=log]').hidden && document.querySelector('#ansheet .an-ppanel[data-tab=posts]').hidden));
+  assert.ok((await f.evaluate(()=>[...document.querySelectorAll('#ansheet .an-ppanel[data-tab=log] .an-log li span')].map(x=>x.textContent))).includes('加入社群「攝影同好」'));
+  await snap('angel-space-phone-recent');
+  // 發一則動態：疊上發文抽屜，返回回到我的空間
+  await f.click('#ansheet .an-page-acts [data-op=compose]');
+  await f.waitForSelector('#an-c-t');
+  await f.fill('#an-c-t','從我的空間發的');
+  await f.click('[data-send]');
+  await f.waitForFunction(()=>document.querySelector('#ansheet .an-sh-h h2')?.textContent==='我的空間' && document.querySelector('#ansheet .an-ppanel[data-tab=posts] .an-post .an-txt')?.textContent==='從我的空間發的');
+  assert.equal(await f.evaluate(()=>document.querySelector('#ansheet .an-stats b').textContent),String(Number(space.n)+1),'發完回到我的空間，新貼文和數字馬上更新');
+  await f.click('#ansheet .an-page-acts [data-op=compose]');
+  await f.waitForSelector('#an-c-t');
+  await p.evaluate(()=>WarmthOS.back()); await wait(500);   // 手機的返回：先收發文抽屜，回到我的空間
+  await f.waitForFunction(()=>document.querySelector('#ansheet .an-sh-h h2')?.textContent==='我的空間');
+  await close();
+  console.log('✓ 頂部頭像打開我的空間：封面、頭像、數字、貼文／關係／最近分頁、載入更早的、發一則動態');
+
+  // 「帳號」第一列 → 我的空間
+  await f.click('[data-tab=people]');
+  await f.waitForSelector('#anmain .an-mine .an-row');
+  assert.equal(await f.evaluate(()=>document.querySelector('#anmain .an-row').dataset.id),'me','帳號分頁第一列是我的空間');
+  await snap('angel-people-mine');
+  await f.click('#anmain .an-mine .an-row');
+  await f.waitForSelector('#ansheet .an-page[data-key=me]');
+  await close();
+  await f.click('[data-tab=feed]');
+  console.log('✓「帳號」第一列打開我的空間');
+
+  // 已經開著：an:open ＋ wos:shown（回到主畫面再打開 ANGEL.NET，外殼留著同一頁）
+  await f.evaluate(()=>{ window.__sameDoc=1; });
+  const reopen=async raw=>{
+    await f.evaluate(raw=>sessionStorage.setItem('an:open',raw),raw);
+    await p.evaluate(()=>WarmthOS.home()); await wait(900);
+    await p.evaluate(()=>WarmthOS.nav('Angel.html',{})); await wait(900);
+  };
+  await reopen(JSON.stringify({account:'e2e_pg',t:Date.now()}));
+  await f.waitForFunction(()=>/白楊/.test(document.querySelector('#ansheet .an-prof h3')?.textContent||''));
+  assert.equal(await f.evaluate(()=>window.__sameDoc && sessionStorage.getItem('an:open')),null,'同一頁（沒有重新載入），an:open 用過就清掉');
+  assert.equal(await f.evaluate(()=>window.__sameDoc),1);
+  await close();
+  await reopen(JSON.stringify({community:'cm_e2e'}));
+  await f.waitForFunction(()=>/攝影同好/.test(document.querySelector('#ansheet .an-prof h3')?.textContent||''));
+  await close();
+  // 別的登入帳號寫的、太舊的：不開
+  await reopen(JSON.stringify({account:'e2e_pg',owner:'someone-else'}));
+  await reopen(JSON.stringify({account:'e2e_pg',t:Date.now()-3600000}));
+  assert.ok(await f.evaluate(()=>!AN.sheetOpen() && sessionStorage.getItem('an:open')===null),'換了帳號、太舊的 an:open 不開，也清掉');
+  // 蓋在上面的畫面關掉時（wos:uncovered）也接
+  await f.evaluate(()=>{ sessionStorage.setItem('an:open',JSON.stringify({account:'me'})); document.dispatchEvent(new Event('wos:uncovered')); });
+  await f.waitForSelector('#ansheet .an-page[data-key=me]');
+  await close();
+  console.log('✓ ANGEL.NET 已經開著：an:open＋wos:shown／wos:uncovered 打開帳號、社群；別的帳號寫的、太舊的不開');
+
+  // 第一次打開：?u=／?c=／?r=（回到主畫面後用不同網址打開，外殼會換成新的一頁）
+  async function fresh(url,ready) {
+    await f.evaluate(()=>{ window.__old=1; }).catch(()=>{});
+    await p.evaluate(()=>WarmthOS.home()); await wait(900);
+    await p.evaluate(u=>WarmthOS.nav(u,{}),url);
+    let g=null;
+    for(let i=0;i<120 && !g;i++){
+      for(const fr of p.frames()){
+        if(fr.url().indexOf('/os/Angel.html')<0) continue;
+        try { if(await fr.evaluate(()=>!!window.AN && !window.__old)) g=fr; } catch(e) { /* 換頁中 */ }
+      }
+      if(!g) await wait(100);
+    }
+    if(!g) throw new Error('沒有打開 '+url);
+    f=g;
+    await f.waitForFunction(ready,null,{timeout:20000});
+    return f;
+  }
+  const sheetText=()=>f.evaluate(()=>{const b=document.querySelector('#ansheet:not([hidden]), #anaside:not([hidden])'); return b?b.innerText.replace(/\s+/g,' '):'';});
+  await fresh('Angel.html?u=e2e_pg',()=>/白楊/.test(document.querySelector('#ansheet .an-prof h3, #anaside .an-prof h3')?.textContent||''));
+  assert.ok(!/[?&]u=/.test(await f.evaluate(()=>location.search)),'讀完就從網址拿掉（重新整理不會又開）');
+  assert.ok(await f.evaluate(()=>document.querySelectorAll('#anmain .an-post').length>0),'下面照常是動態');
+  await snap('angel-deeplink-phone');
+  // 返回：先收起個人頁，ANGEL.NET 還在
+  await p.evaluate(()=>WarmthOS.back()); await wait(700);
+  assert.ok(await f.evaluate(()=>!AN.sheetOpen()),'返回先收起深連結打開的個人頁');
+  assert.equal(await p.evaluate(()=>document.querySelector('.wos-win.top')?.getAttribute('data-page')),'Angel','還在 ANGEL.NET');
+  console.log('✓ ?u= 直接打開帳號，網址清掉；返回先收起個人頁');
+
+  await fresh('Angel.html?u=nobody_here',()=>!!document.querySelector('#ansheet .an-gone[data-gone=account]'));
+  assert.match(await sheetText(),/找不到這個帳號/);
+  assert.equal(await f.evaluate(()=>document.querySelectorAll('#ansheet .an-sh-b button').length),0,'找不到的頁面沒有多餘的按鈕');
+  await snap('angel-deeplink-missing');
+  await fresh('Angel.html?u=%3Cimg%3E',()=>!!document.querySelector('#ansheet .an-gone[data-gone=bad]'));
+  assert.match(await sheetText(),/這個連結打不開/);
+  await fresh('Angel.html?c=cm_e2e',()=>/攝影同好/.test(document.querySelector('#ansheet .an-prof h3')?.textContent||''));
+  await fresh('Angel.html?c=cm_nope',()=>!!document.querySelector('#ansheet .an-gone[data-gone=community]'));
+  await fresh('Angel.html?r=room_1',()=>!!document.querySelector('#ansheet .an-gone[data-gone=room]'));
+  assert.match(await sheetText(),/直播還沒開放/);
+  assert.equal(await f.evaluate(()=>document.querySelectorAll('#ansheet .an-sh-b button').length),0,'直播還沒開放：沒有假的按鈕');
+  await snap('angel-deeplink-room');
+  console.log('✓ 找不到的帳號、社群，格式不對的代號，還沒開放的直播間：都照實說');
+
+  // 平板
+  await p.setViewportSize({width:820,height:1180});
+  await fresh('Angel.html?u=e2e_pg',()=>/白楊/.test(document.querySelector('#ansheet .an-prof h3, #anaside .an-prof h3')?.textContent||''));
+  await wait(500);
+  n=await navState();
+  assert.ok(!n.scrolls && !n.page,'平板是左側欄，不用滑');
+  assert.ok(n.tabs.every(x=>!x.clip && x.h>=44),'平板分頁 44px、不切字');
+  await snap('angel-deeplink-tablet');
+  await close();
+  await snap('angel-nav-tablet');
+  await f.click('#anme');
+  await f.waitForSelector('#ansheet .an-page .an-ppanel .an-list > .an-post');
+  const tab=await f.evaluate(()=>{const b=document.querySelector('#ansheet .an-sh-b'); return {over:b.scrollWidth>b.clientWidth+1,tabs:[...b.querySelectorAll('.an-ptabs [role=tab]')].every(x=>x.offsetHeight>=44)};});
+  assert.ok(!tab.over && tab.tabs);
+  await snap('angel-space-tablet');
+  await close();
+  await p.setViewportSize({width:390,height:844});
+  await wait(600);
+  console.log('✓ 平板：左側欄、深連結、我的空間截圖');
+  return f;
 }

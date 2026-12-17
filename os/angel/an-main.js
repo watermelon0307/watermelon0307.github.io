@@ -1,32 +1,93 @@
-/* ANGEL.NET 2 · 啟動與分頁（an-main.js）：分頁（動態／追蹤／社群／事件／帳號）、載入首頁、背景更新（POST /api/an/tick，
+/* ANGEL.NET 2 · 啟動與分頁（an-main.js）：分頁（動態／追蹤／社群／〔直播〕／事件／帳號）、我的空間入口（頂部頭像）、
+ * 深連結（?u=／?c=／?r=，和開著時的 sessionStorage「an:open」）、載入首頁、背景更新（POST /api/an/tick，
  * 看得到這一頁時每 5 分鐘一次；一次最多一個模型呼叫，由後端照頻率和安靜時段把關）、頂部狀態、橫幅（離線、暫停、安靜時段、
  * 沒有模型、角色為什麼沒寫成：哪一類額度用完、金鑰、網路…，原因由後端 yw-angel.js 整理成 S.model.notice）、未讀數、返回。
  * 失敗不會自動連續重試：橫幅上的「再試一次」要你自己按。
- * 別的 App 指定要打開的個人頁（sessionStorage「an:open」，TA 的手機「動態」用）。 */
+ * 別的 App 指定要打開的個人頁、社群（深連結，見下面「深連結」一段）。 */
 (function () {
   'use strict';
   var AN = window.AN, W = AN.W, esc = AN.esc, svg = AN.svg, IC = AN.IC, S = AN.S;
-  var TABS = [['feed', '動態', IC.feed], ['follow', '追蹤', IC.follow], ['comm', '社群', IC.comm], ['events', '事件', IC.event], ['people', '帳號', IC.people]];
+  // 分頁只由這裡決定（其他功能不自己加分頁）。「直播」分頁有三個子頁：直播・電台・深夜故事。
+  // 子頁要等功能真的做好，由那個功能呼叫 AN.addSub('live', 'fm', { render(el) → Promise }) 登記；一個都沒登記時整個「直播」分頁不出現，
+  // 登記了幾個就只放那幾個的按鈕（還沒做的不放）。
+  var TABS = [['feed', '動態', IC.feed], ['follow', '追蹤', IC.follow], ['comm', '社群', IC.comm],
+    ['live', '直播', IC.live, [['live', '直播'], ['fm', '電台'], ['night', '深夜故事']]],
+    ['events', '事件', IC.event], ['people', '帳號', IC.people]];
+  var SUBS = {}, sub = {};   // SUBS['live:fm'] = { render }；sub.live＝這個分頁現在看哪一個子頁
   var nav = document.getElementById('annav'), banner = document.getElementById('anbanner'), stat = document.getElementById('anstat'), dot = document.getElementById('andot');
-  var fab = AN.root.querySelector('.an-fab'), bell = AN.root.querySelector('[data-a="notes"]');
+  var fab = AN.root.querySelector('.an-fab'), bell = AN.root.querySelector('[data-a="notes"]'), meBtn = document.getElementById('anme');
   var noop = function () {};
-  try { var t0 = sessionStorage.getItem('an:tab'); if (TABS.some(function (t) { return t[0] === t0; })) S.tab = t0; } catch (e) { /* 略過 */ }
+  function subsOf(t) { return t[3] ? t[3].filter(function (x) { return SUBS[t[0] + ':' + x[0]]; }) : null; }
+  function shownTabs() { return TABS.filter(function (t) { var l = subsOf(t); return !l || l.length; }); }
+  function tabOf(id) { return shownTabs().find(function (t) { return t[0] === id; }) || null; }
 
   // ---------- 分頁 ----------
   function paintNav() {
-    nav.innerHTML = TABS.map(function (t) {
+    if (!tabOf(S.tab)) S.tab = 'feed';
+    nav.innerHTML = shownTabs().map(function (t) {
       var on = S.tab === t[0];
       return '<button type="button" role="tab" id="an-tab-' + t[0] + '" aria-controls="anmain" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-a="tab" data-tab="' + t[0] + '">' + svg(t[2]) + '<span>' + t[1] + '</span></button>';
     }).join('');
     AN.main.setAttribute('aria-labelledby', 'an-tab-' + S.tab);
+    navPainted = true;
+    navEdges(); reveal(true);
   }
+  // 手機寬度：分頁列放不下時可以左右滑，兩端淡出提示還有；目前的分頁一定捲進看得到的地方（平板、電腦是左側欄，不捲）
+  function navEdges() {
+    var max = nav.scrollWidth - nav.clientWidth, x = nav.scrollLeft;
+    nav.classList.toggle('an-nav-l', max > 1 && x > 1);
+    nav.classList.toggle('an-nav-r', max > 1 && x < max - 1);
+  }
+  function reveal(now) {
+    var b = nav.querySelector('[aria-selected="true"]');
+    if (!b || nav.scrollWidth <= nav.clientWidth + 1) return;
+    var pad = 28, l = b.offsetLeft - nav.offsetLeft, x = nav.scrollLeft, w = nav.clientWidth, to = x;
+    if (l - pad < x) to = l - pad;
+    else if (l + b.offsetWidth + pad > x + w) to = l + b.offsetWidth + pad - w;
+    to = Math.max(0, Math.min(to, nav.scrollWidth - w));
+    if (Math.abs(to - x) < 1) return;
+    try { nav.scrollTo({ left: to, behavior: now || AN.reduce() ? 'auto' : 'smooth' }); } catch (e) { nav.scrollLeft = to; }
+  }
+  nav.addEventListener('scroll', navEdges, { passive: true });
+  window.addEventListener('resize', function () { navEdges(); reveal(true); });
+  // 子頁登記（直播、電台、深夜故事做好時才呼叫）
+  var navPainted = false;
+  AN.addSub = function (tab, id, o) {
+    var t = TABS.find(function (x) { return x[0] === tab && x[3]; });
+    if (!t || !t[3].some(function (x) { return x[0] === id; })) return false;
+    if (o === null) delete SUBS[tab + ':' + id];   // 功能關掉時拿掉（最後一個拿掉，「直播」分頁就不見，正在看的回到動態）
+    else if (!o || typeof o.render !== 'function') return false;
+    else SUBS[tab + ':' + id] = o;
+    if (navPainted) { var was = S.tab; paintNav(); if (S.tab !== was) { saved.delete(was); render(S.tab); } else if (S.tab === tab) render(tab); }
+    return true;
+  };
+  // 比這支早載入的子頁（an-core.js 先排隊）在這裡補登記；之後才記得上次看的分頁
+  (AN.subQueue || []).splice(0).forEach(function (a) { AN.addSub(a[0], a[1], a[2]); });
+  try { var t0 = sessionStorage.getItem('an:tab'); if (tabOf(t0)) S.tab = t0; } catch (e) { /* 略過 */ }
+  function renderSubs(tab, el) {
+    var t = tabOf(tab), list = subsOf(t) || [];
+    if (!list.length) { el.innerHTML = AN.empty('這一頁還沒開放', '回到其他分頁看看。'); return Promise.resolve(); }
+    var cur = list.some(function (x) { return x[0] === sub[tab]; }) ? sub[tab] : list[0][0];
+    sub[tab] = cur;
+    var head = list.length > 1 ? '<div class="an-subs" role="group" aria-label="' + esc(t[1]) + ' 的子頁">' + list.map(function (x) {
+      return '<button type="button" data-a="sub" data-tab="' + tab + '" data-sub="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + esc(x[1]) + '</button>';
+    }).join('') + '</div>' : '';
+    var box = document.createElement('div');
+    return Promise.resolve().then(function () { return SUBS[tab + ':' + cur].render(box); }).then(function () { el.innerHTML = head; el.appendChild(box); });
+  }
+  AN.on('sub', function (el) {
+    var tab = el.getAttribute('data-tab'), id = el.getAttribute('data-sub');
+    if (!SUBS[tab + ':' + id] || sub[tab] === id) return;
+    sub[tab] = id;
+    if (S.tab === tab) render(tab);
+  });
   // Keep one fragment per timeline while the user visits another tab. No
   // subscriptions or animation run on a detached fragment.
   const saved=new Map();
   AN.invalidateTabs=()=>saved.clear();
   function timeline(tab){return tab==='feed' || tab==='follow';}
   function setTab(t) {
-    if (!TABS.some(function (x) { return x[0] === t; })) return;
+    if (!tabOf(t)) return;
     if(t===S.tab) { AN.main.scrollTo({top:0,behavior:AN.reduce()?'auto':'smooth'}); return; }
     ++seq;
     AN.stopFeed();
@@ -39,6 +100,7 @@
     try { sessionStorage.setItem('an:tab', t); } catch (e) { /* 略過 */ }
     nav.querySelectorAll('[role="tab"]').forEach(function (b) { var on = b.getAttribute('data-tab') === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
     AN.main.setAttribute('aria-labelledby', 'an-tab-' + t);
+    reveal();
     const prior=saved.get(t);
     saved.delete(t);
     if(prior && Date.now()-prior.stamp<300000){
@@ -52,11 +114,11 @@
   }
   AN.on('tab', function (el) { setTab(el.getAttribute('data-tab')); });
   nav.addEventListener('keydown', function (e) {
-    var k = e.key, i = TABS.findIndex(function (t) { return t[0] === S.tab; }), n = TABS.length;
+    var list = shownTabs(), k = e.key, i = list.findIndex(function (t) { return t[0] === S.tab; }), n = list.length;
     var j = k === 'ArrowRight' || k === 'ArrowDown' ? (i + 1) % n : k === 'ArrowLeft' || k === 'ArrowUp' ? (i + n - 1) % n : k === 'Home' ? 0 : k === 'End' ? n - 1 : -1;
     if (j < 0) return;
-    e.preventDefault(); setTab(TABS[j][0]);
-    var b = nav.querySelector('[data-tab="' + TABS[j][0] + '"]'); if (b) b.focus();
+    e.preventDefault(); setTab(list[j][0]);
+    var b = nav.querySelector('[data-tab="' + list[j][0] + '"]'); if (b) try { b.focus({ preventScroll: true }); } catch (x) { b.focus(); }
   });
 
   // ---------- 畫內容：先畫在畫面外，畫好才換上（不閃、切太快時只留最後一次） ----------
@@ -77,7 +139,8 @@
       : tab === 'follow' ? AN.api('/api/an/feed?tab=follow').then(function (r) { if(my===seq) AN.renderFeed(tmp, { feed: r.posts, more: r.more, moreId:r.moreId, accounts: S.accounts }, 'follow'); })
       : tab === 'comm' ? AN.renderComms(tmp)
       : tab === 'events' ? AN.renderEvents(tmp)
-      : AN.renderPeople(tmp);
+      : tab === 'people' ? AN.renderPeople(tmp)
+      : renderSubs(tab, tmp);
     return p.then(function () {
       if (my !== seq) return;
       el.replaceChildren.apply(el, Array.prototype.slice.call(tmp.childNodes));
@@ -134,6 +197,17 @@
     dot.hidden = !n; dot.textContent = n > 99 ? '99+' : n ? String(n) : '';
     bell.setAttribute('aria-label', n ? '通知（' + n + ' 則未讀）' : '通知');
     fab.hidden = !AN.LIVE;
+    paintMe();
+  }
+  // 頂部頭像＝我的空間的入口（名字和頭像來自首頁回的 me，跟餘溫的個人資料同一份）
+  var meKey = '';
+  function paintMe() {
+    var m = S.me && S.me.id === 'me' ? S.me : null, k = m ? (m.name || '') + '|' + (m.avatar || '') : '';
+    meBtn.disabled = !AN.LIVE;
+    if (k === meKey) return;
+    meKey = k;
+    meBtn.setAttribute('aria-label', m && m.name ? '我的空間（' + m.name + '）' : '我的空間');
+    if (m) meBtn.innerHTML = AN.av(m, 32);
   }
   AN.onUnread = chrome;
   AN.onCfg = function () { chrome(); planTick(); if(S.tab==='feed') render('feed',true); else refreshHome().catch(noop); };
@@ -208,22 +282,74 @@
     W.handleBack = function () { if (AN.closeSheet()) return true; if (AN.closeAside()) return true; return hb.apply(this, arguments); };
   }
 
-  // ---------- 從別的 App 直接打開某個帳號的個人頁 ----------
-  // TA 的手機「動態」→「在 ANGEL.NET 打開」：sessionStorage「an:open」＝{ account: 角色 id }。只用一次（讀到就清掉）；
-  // 第一次打開等帳號整理好、首頁畫出來之後才開；這一頁已經開著（外殼留著）就在回到前景時開。帳號不存在時個人頁自己會說找不到。
-  var booted = false;
-  function takeOpen() {
-    var raw = null, o = null;
-    try { raw = sessionStorage.getItem('an:open'); if (raw != null) sessionStorage.removeItem('an:open'); } catch (e) { raw = null; }
-    if (!raw) return '';
+  // ---------- 深連結：從別的 App 直接打開某個帳號、社群（只做這一套，其他功能都走這裡） ----------
+  // 1. 第一次打開：網址 Angel.html?u=帳號 id（u=me＝我的空間）、?c=社群 id、?r=直播間 id（保留給直播）。讀完就從網址拿掉，重新整理不會又開一次。
+  // 2. ANGEL.NET 已經開著（外殼留著，網址不會換）：先寫 sessionStorage「an:open」＝{ account | community | room: id }，再打開 ANGEL.NET；
+  //    回到前景（wos:shown）或蓋在上面的畫面關掉（wos:uncovered）時讀一次就清掉。TA 的手機「動態」→「在 ANGEL.NET 打開」就是這樣用的。
+  //    可以多帶 t（寫入時間，超過 10 分鐘不開）和 owner（WOS.draftOwner()，換了登入帳號就不開）；sessionStorage 本來就是每個身分各一份。
+  // 代號先驗證（AN.cleanId）；格式不對、或後端說找不到，都開一個照實說的頁面，不會改開別的。
+  // linkFrom(網址的 search, an:open 的原文, 現在的 owner, 現在時間) → null｜{ kind, id }｜{ kind, bad: true }（device-test angel-nav 直接測這一段）
+  // <an-link>
+  var LINK_Q = [['u', 'account'], ['c', 'community'], ['r', 'room']];
+  function linkFrom(search, raw, owner, now) {
+    var clean = function (v) {
+      if (typeof v !== 'string') return '';
+      v = v.trim();
+      return v && v.length <= 120 && !/[\s\u0000-\u001f\u007f<>"'`\\]/.test(v) ? v : '';
+    };
+    var hit = function (kind, v) { var id = clean(v); return id ? { kind: kind, id: id } : { kind: kind, bad: true }; };
+    if (search) {
+      var q = new URLSearchParams(search);
+      for (var i = 0; i < LINK_Q.length; i++) if (q.has(LINK_Q[i][0])) return hit(LINK_Q[i][1], q.get(LINK_Q[i][0]));
+    }
+    if (!raw) return null;
+    var o = null;
     try { o = JSON.parse(raw); } catch (e) { o = null; }
-    var id = o && typeof o.account === 'string' ? o.account.trim() : '';
-    return id && id.length <= 120 ? id : '';
+    if (!o || typeof o !== 'object') return null;
+    if (Object.prototype.hasOwnProperty.call(o, 'owner') && o.owner !== owner) return null;
+    if (Object.prototype.hasOwnProperty.call(o, 't') && !(typeof o.t === 'number' && now - o.t >= -60000 && now - o.t <= 600000)) return null;
+    for (var j = 0; j < LINK_Q.length; j++) if (Object.prototype.hasOwnProperty.call(o, LINK_Q[j][1])) return hit(LINK_Q[j][1], o[LINK_Q[j][1]]);
+    return null;
   }
+  // </an-link>
+  var booted = false, firstLink = null;
+  // 網址上的深連結：開機時讀一次，拿掉 u／c／r（其他參數、#分頁 照留）
+  (function () {
+    var search = '';
+    try { search = location.search; } catch (e) { search = ''; }
+    firstLink = linkFrom(search, '', '', Date.now());
+    if (!firstLink) return;
+    try {
+      var q = new URLSearchParams(search);
+      LINK_Q.forEach(function (x) { q.delete(x[0]); });
+      var rest = q.toString();
+      history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    } catch (e) { /* 拿不掉也沒關係：只在這次開機讀 */ }
+  })();
+  function takeOpen() {
+    var raw = null, owner = '';
+    try { raw = sessionStorage.getItem('an:open'); if (raw != null) sessionStorage.removeItem('an:open'); } catch (e) { raw = null; }
+    try { owner = typeof W.draftOwner === 'function' ? W.draftOwner() : ''; } catch (e) { owner = ''; }
+    return raw ? linkFrom('', raw, owner, Date.now()) : null;
+  }
+  function openLink(l) {
+    if (!l) return;
+    // 先收起疊著的抽屜、側欄：返回一次就回到分頁，不會退到之前看到一半的東西（發文草稿另外存著，不會丟）
+    AN.closeSheet(true, true); AN.closeAside();
+    if (l.kind === 'account') { if (l.bad) AN.panel({ title: '個人頁', aside: true, key: 'acc:bad', body: AN.gone('bad') }); else AN.openProfile(l.id); }
+    else if (l.kind === 'community') { if (l.bad) AN.panel({ title: '社群', aside: true, key: 'comm:bad', body: AN.gone('bad') }); else AN.openComm(l.id); }
+    else if (l.kind === 'room') {
+      // 直播上線時由直播那一包提供 AN.openRoom；在那之前照實說還沒開放（不放假的直播間、不放按鈕）
+      if (!l.bad && typeof AN.openRoom === 'function') AN.openRoom(l.id);
+      else AN.panel({ title: '直播', aside: true, key: 'room', body: l.bad ? AN.gone('bad') : '<div class="an-state an-gone" data-gone="room">' + svg(IC.live) + '<h3>直播還沒開放</h3><p>這個連結指到 ANGEL.NET 的直播間。直播還在做，上線之後同一個連結就打得開。</p></div>' });
+    }
+  }
+  AN.openLink = openLink;
   function openPending() {
     if (!booted) return;
-    var id = takeOpen();
-    if (id && typeof AN.openProfile === 'function') AN.openProfile(id);
+    var stored = takeOpen(), l = firstLink || stored;   // 網址上的優先；同時有 an:open 的也一併清掉，之後不會突然跳出來
+    firstLink = null;
+    openLink(l);
   }
   document.addEventListener('wos:shown', openPending);
   document.addEventListener('wos:uncovered', openPending);   // ANGEL.NET 本來就開在下面一層，蓋在上面的畫面關掉時
@@ -243,7 +369,7 @@
     if (h.seeded) { render(S.tab, true,h); planTick(); booted = true; openPending(); return; }
     // 第一次打開：先把角色整理成帳號（不呼叫模型，很快），畫出來，再在背景寫第一批內容
     S.syncing = true; chrome();
-    AN.main.innerHTML = '<div class="an-state"><h3>正在建立角色帳號</h3><p>第一次打開：把你的角色、他們之間的關係和興趣整理成帳號，幾秒就好。</p></div>' + AN.skel(2);
+    AN.main.innerHTML = '<div class="an-state"><h3>正在建立角色帳號</h3><p>第一次打開：把你的角色、角色之間的關係和興趣整理成帳號，幾秒就好。</p></div>' + AN.skel(2);
     return AN.api('/api/an/tick', { sync: true, syncOnly: true }).catch(noop).then(function () { S.syncing = false; return render(S.tab, true); }).then(function () { planTick(); booted = true; openPending(); });
   }).catch(function (e) {
     AN.main.innerHTML = AN.fail(e, 'reload');
