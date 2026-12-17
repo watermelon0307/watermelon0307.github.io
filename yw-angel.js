@@ -474,6 +474,7 @@
   function clubInfo(c, mem, acc) {
     var mine = c.owner === ME, v = { owner: c.owner || '', mine: mine, archived: !!c.archived_at, archivedAt: c.archived_at ? Number(c.archived_at) : null, gen: mine ? 'user' : 'sys', genLabel: mine ? '' : '依資料整理' };
     if (!mine) v.basis = autoBasis(c, mem, acc);
+    if (String(c.id).indexOf(V1.cm) === 0) v.v1 = true;   // K4b：從舊版社團帶入的
     return v;
   }
   function communities(D) {
@@ -501,7 +502,7 @@
         : '成員每天最多在這裡開一串討論：要醒著、沒被你封鎖或靜音；生成暫停或安靜時段時不會有。',
       // K2：這個社團的活動（開始時間、表態、改期版本）；成員、沒封存才能發起
       events: clubEvents(evtCols(db), id, D.now()), canEvent: !info.archived && ids.indexOf(ME) >= 0
-    }, info, info.mine ? { limits: CLUB_LIM, invited: mem.filter(function (r) { return r.how === 'invite'; }).map(function (r) { return r.account; }) } : {});
+    }, info, info.v1 ? { v1: v1Info(db, id) } : {}, info.mine ? { limits: CLUB_LIM, invited: mem.filter(function (r) { return r.how === 'invite'; }).map(function (r) { return r.account; }) } : {});
   }
   function join(D, id, on) {
     var db = cdb(D), c = db.get('SELECT id, owner, archived_at FROM an_communities WHERE id = ?', id);
@@ -857,7 +858,7 @@
     qa(db, "SELECT post, kind FROM an_reacts WHERE actor = 'me' AND post IN (" + q + ')', ids).forEach(function (r) { (out[r.post] = out[r.post] || {})['my_' + r.kind] = true; });
     return out;
   }
-  function genLabel(g) { return g === 'ai' ? 'AI 生成' : g === 'sys' ? '依資料整理' : ''; }
+  function genLabel(g) { return g === 'ai' ? 'AI 生成' : g === 'sys' ? '依資料整理' : g === 'sample' ? '範例' : ''; }   // sample：舊版社團以前沒有模型時補的範本句（K4b 帶入的）
   function basisText(p) {
     var b = J(p.basis, {}), f = (b.facts || []).filter(Boolean);
     return f.length ? '根據：' + f.join('；') : '';
@@ -1364,7 +1365,7 @@
     };
     if (can) out.palettes = PALETTES;
     // 生命檔案、TA 的手機、聊天只有你的角色才有（角色還在你的角色清單裡）；其他的照實說為什麼
-    out.links = a.kind === 'news' ? { ok: false, why: 'sys' } : !a.mine ? { ok: false, why: a.kind === 'npc' ? 'npc' : 'other' } : !a.active ? { ok: false, why: 'gone' } : { ok: true };
+    out.links = a.kind === 'news' ? { ok: false, why: 'sys' } : !a.mine ? { ok: false, why: a.kind === 'npc' ? 'npc' : a.kind === 'v1' ? 'sys' : 'other' } : !a.active ? { ok: false, why: 'gone' } : { ok: true };
     if (blocked) return out;
     if (can && mineSet.feat.length) {
       var rows = keyed(db, 'an_posts', mineSet.feat), ok = [];
@@ -2194,6 +2195,123 @@
     return o;
   }
 
+  // ---------- 舊版社團搬到新版（K4b）：舊版 ANGEL.NET 1 的社團（angel_clubs、angel_club_msgs）→ 你的社團＋一串「群聊紀錄」 ----------
+  // 只有你按了「搬到新版」才跑；舊表一個字都不改（index.app.js 的 ywV1Club 只讀、整理好交過來），舊版社團照樣能打開、聊天。
+  //  - 社團：an_communities 的 cm_v1_<鑰匙>（owner 'me'；名稱、第一個標籤當主題、介紹、建立時間照舊版），你是 how 'owner'。
+  //    舊版的成員是虛構居民（不是你的角色），不會變成新版的成員；要有討論串就照 K1 邀請你的角色。
+  //  - 群聊紀錄：an_posts 的 v1p_<鑰匙>（kind 'v1'、author 'me'、gen 'sys'、vis 'private'、basis = {"from":"v1",…}），舊版的每一句是一則
+  //    an_comments（v1c_<訊息鑰匙>，時間照原本）：你說的 gen 'user'；居民說的 gen 'ai'（模型寫的）或 'sample'（以前沒有模型時補的範本句，標「範例」）。
+  //    kind 'v1'＋只有自己看得到：角色看不到也不會回（reply_me 只看 post／quote、reply_comment 跳過你自己的貼文、seenBy 擋 private），
+  //    不進提示詞、不能置頂、不算「最近互動」；社團的貼文本來就不會被 prune 清掉。
+  //    居民要有名字：給 TA 一個停用的 v1:<鑰匙> 帳號（kind 'v1'、active 0、tag「舊版虛構居民」）；停用的帳號不排程、不在名單、不會發文。
+  //  - 再搬一次：每句的代號固定（v1c_ 由舊訊息的 id 算），只補舊版後來多的訊息，不會重複；紀錄串被你刪掉了就放回來。
+  // 不加資料表、不改 DDL。回滾：undoV1（一個社團）／rollbackV1（全部）只刪 basis.from = 'v1' 的紀錄串、它的留言和反應、沒人用的 v1: 帳號；
+  // 社團裡已經有後來的貼文或活動就留著社團（變成一般的你的社團），不然連社團和成員列一起拿掉。舊表從頭到尾沒有被動過。
+  var V1 = { cm: 'cm_v1_', post: 'v1p_', cmt: 'v1c_', acc: 'v1:', max: 3000, like: '{"from":"v1",%' };
+  function v1Key(s) {
+    s = String(s == null ? '' : s);
+    var x = 0; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0;
+    return s.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) + '_' + x.toString(36);
+  }
+  function v1Id(old) { return V1.cm + v1Key(old); }
+  function v1Day(t) { var d = new Date(t); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); }
+  function v1Account(db, id, name, now) {
+    if (db.get('SELECT id FROM an_accounts WHERE id = ?', id)) return;
+    db.run("INSERT INTO an_accounts(id, kind, tag, name, handle, avatar, bio, interests, style, habit, ai, mine, family, active, created_at, updated_at) VALUES(?,'v1','舊版虛構居民',?,?,NULL,?,'[]','','{}',1,0,0,0,?,?)",
+      id, clip(oneLine(name || ''), 20) || '舊版居民', ('v1_' + id.slice(V1.acc.length).replace(/[^a-z0-9_]/gi, '').toLowerCase()).slice(0, 16),
+      '舊版 ANGEL.NET 社團裡的虛構居民。這裡只放了 TA 在舊版社團群聊說過的話；TA 不會在新版發文或回覆。', now, now);
+  }
+  function v1Info(db, cm) {   // 社團頁：這個社團從哪個舊版社團帶來、紀錄串有幾則
+    var p = db.get("SELECT id, basis, deleted FROM an_posts WHERE community = ? AND kind = 'v1' AND basis LIKE ? LIMIT 1", cm, V1.like);
+    if (!p) return { gone: true };
+    var b = J(p.basis, {}), n = db.get("SELECT SUM(CASE WHEN id LIKE 'v1c\\_%' ESCAPE '\\' THEN 1 ELSE 0 END) v, SUM(CASE WHEN id LIKE 'v1c\\_%' ESCAPE '\\' THEN 0 ELSE 1 END) o FROM an_comments WHERE post = ?", p.id) || {};
+    return { club: b.club || '', name: b.name || '', at: Number(b.at) || 0, post: p.id, deleted: !!p.deleted, msgs: Number(n.v) || 0, later: Number(n.o) || 0 };
+  }
+  function importV1(D, src) {
+    var db = cdb(D), now = D.now(), c = src && src.club;
+    if (!c || typeof c.id !== 'string' || !c.id) return { error: '找不到這個舊版社團', status: 404 };
+    if (!c.can) return { error: c.why || '這個舊版社團不能搬', status: 409 };
+    var id = v1Id(c.id), pid = V1.post + v1Key(c.id), cur = db.get('SELECT * FROM an_communities WHERE id = ?', id), name = cur ? cur.name : '';
+    var t0 = Number(c.at) > 0 && Number(c.at) <= now ? Number(c.at) : now;
+    if (!cur) {
+      if ((Number((db.get("SELECT COUNT(*) n FROM an_communities WHERE owner = 'me' AND archived_at IS NULL") || {}).n) || 0) >= CLUB_LIM.open)
+        return { error: '你建立的社團最多同時開著 ' + CLUB_LIM.open + ' 個：先封存一個再搬（封存的都還在，可以恢復）', status: 409 };
+      var base = clip(oneLine(c.name || ''), CLUB_LIM.name) || '舊版社團', taken = function (n) { return !!db.get("SELECT id FROM an_communities WHERE owner = 'me' AND archived_at IS NULL AND name = ?", n); };
+      name = taken(base) ? clip(base, CLUB_LIM.name - 4) + '（舊版）' : base;
+      if (taken(name)) return { error: '你已經有開著的社團叫「' + base + '」和「' + name + '」：先把其中一個改名或封存再搬', field: 'name', status: 409 };
+      db.run("INSERT INTO an_communities(id, name, topic, about, last_thread, created_at, owner, archived_at) VALUES(?,?,?,?,0,?,'me',NULL)", id, name,
+        clip(oneLine(c.topic || ''), CLUB_LIM.topic), clip(oneLine(c.about || ''), CLUB_LIM.about), t0);
+      db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'owner',?)", id, ME, now);
+    }
+    var msgs = (Array.isArray(src.msgs) ? src.msgs : []).filter(function (m) {
+      return m && typeof m.id === 'string' && m.id && typeof m.text === 'string' && m.text.trim() && Number(m.at) > 0;
+    }).sort(function (x, y) { return x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0); });
+    var post = db.get('SELECT * FROM an_posts WHERE id = ?', pid), revived = false, first = msgs.length ? Math.min(Number(msgs[0].at), now) : t0, b0 = post ? J(post.basis, {}) : {};
+    if (!post) db.run("INSERT INTO an_posts(id, author, kind, text, ref, community, event, gen, basis, vis, expires_at, deleted, created_at) VALUES(?,?,'v1','',NULL,?,NULL,'sys','{}','private',NULL,0,?)", pid, ME, id, first);
+    else if (post.deleted || post.community !== id) { db.run('UPDATE an_posts SET deleted = 0, community = ? WHERE id = ?', id, pid); revived = !!post.deleted; }
+    var added = 0, left = 0;
+    msgs.forEach(function (m) {
+      var cid = V1.cmt + v1Key(m.id);
+      if (db.get('SELECT 1 AS x FROM an_comments WHERE id = ?', cid)) return;
+      if (added >= V1.max) { left++; return; }
+      var who = ME, gen = 'user';
+      if (m.type !== 'user') { who = V1.acc + v1Key(m.who); gen = m.sample ? 'sample' : 'ai'; v1Account(db, who, m.name, now); }
+      db.run("INSERT INTO an_comments(id, post, author, reply_to, text, gen, stance, deleted, created_at) VALUES(?,?,?,NULL,?,?,'',0,?)", cid, pid, who, clip(m.text, 500), gen, Math.min(Number(m.at), now));
+      added++;
+    });
+    var s = db.get("SELECT COUNT(*) n, MIN(created_at) a, MAX(created_at) z FROM an_comments WHERE post = ? AND id LIKE 'v1c\\_%' ESCAPE '\\'", pid) || {}, total = Number(s.n) || 0;
+    var label = c.name ? clip(oneLine(c.name), 20) : name;
+    var text = '舊版社團「' + label + '」的群聊紀錄：' + (total ? total + ' 則訊息（' + v1Day(s.a) + (v1Day(s.a) !== v1Day(s.z) ? '～' + v1Day(s.z) : '') + '），照原本的時間放在留言裡。' : '舊版還沒有任何訊息。') +
+      '從舊版 ANGEL.NET 帶入，只有你看得到，不會交給模型。';
+    var basis = { from: 'v1', club: c.id, name: label, msgs: total, at: Number(b0.at) || now, last: now, facts: ['舊版社團「' + label + '」的群聊紀錄（' + total + ' 則，時間照原本）'] };
+    db.run('UPDATE an_posts SET text = ?, basis = ? WHERE id = ?', text, JSON.stringify(basis), pid);
+    return { id: id, name: name, post: pid, created: !cur, revived: revived, added: added, total: total, left: left, duplicate: !!cur && !revived && !added };
+  }
+  function v1Map(db) {   // 舊版社團 id → 搬到哪個社團（舊版清單顯示「已搬到新版」）；ANGEL.NET 還沒建表就是空的
+    var out = {};
+    if (!hasTable(db, 'an_posts') || !hasTable(db, 'an_communities')) return out;
+    clubCols(db);
+    db.all("SELECT p.id, p.community, p.basis, c.name, c.archived_at FROM an_posts p JOIN an_communities c ON c.id = p.community WHERE p.kind = 'v1' AND p.deleted = 0 AND p.basis LIKE ?", V1.like).forEach(function (r) {
+      var b = J(r.basis, {});
+      if (typeof b.club === 'string' && b.club) out[b.club] = { id: r.community, name: r.name, post: r.id, msgs: Number(b.msgs) || 0, at: Number(b.at) || 0, archived: !!r.archived_at };
+    });
+    return out;
+  }
+  function v1Drop(db, cm) {   // 一個社團：刪紀錄串；沒有後來的貼文和活動就連社團一起拿掉
+    var ids = db.all("SELECT id FROM an_posts WHERE community = ? AND kind = 'v1' AND basis LIKE ?", cm, V1.like).map(function (r) { return r.id; }), cmts = 0, later = 0;
+    ids.forEach(function (p) {
+      var n = db.get("SELECT COUNT(*) n, SUM(CASE WHEN id LIKE 'v1c\\_%' ESCAPE '\\' THEN 0 ELSE 1 END) o FROM an_comments WHERE post = ?", p) || {};
+      cmts += Number(n.n) || 0; later += Number(n.o) || 0;
+      db.run('DELETE FROM an_reacts WHERE post = ?', p); db.run('DELETE FROM an_comments WHERE post = ?', p); db.run('DELETE FROM an_notes WHERE post = ?', p); db.run('DELETE FROM an_posts WHERE id = ?', p);
+    });
+    var keep = !!db.get('SELECT 1 AS x FROM an_posts WHERE community = ? LIMIT 1', cm) || (columns(db, 'an_events').indexOf('community') >= 0 && !!db.get('SELECT 1 AS x FROM an_events WHERE community = ? LIMIT 1', cm));
+    if (!keep) { db.run('DELETE FROM an_members WHERE community = ?', cm); db.run('DELETE FROM an_communities WHERE id = ?', cm); }
+    return { posts: ids.length, comments: cmts, later: later, kept: keep };
+  }
+  function v1Orphans(db) {   // 沒有任何留言了的 v1: 帳號（還有它的關係、封鎖紀錄）
+    var gone = db.all("SELECT a.id FROM an_accounts a WHERE a.kind = 'v1' AND NOT EXISTS (SELECT 1 FROM an_comments c WHERE c.author = a.id) AND NOT EXISTS (SELECT 1 FROM an_posts p WHERE p.author = a.id)").map(function (r) { return r.id; })
+      .filter(function (x) { return x.indexOf(V1.acc) === 0; });
+    gone.forEach(function (x) { db.run('DELETE FROM an_ties WHERE a = ? OR b = ?', x, x); db.run('DELETE FROM an_blocks WHERE target = ?', x); db.run('DELETE FROM an_accounts WHERE id = ?', x); });
+    return gone.length;
+  }
+  function undoV1(D, id) {   // 社團頁的「移除帶入的紀錄」：只動這一個社團
+    var db = cdb(D);
+    if (typeof id !== 'string' || id.indexOf(V1.cm) !== 0) return { error: '這個社團不是從舊版帶入的', status: 400 };
+    if (!db.get('SELECT id FROM an_communities WHERE id = ?', id)) return null;
+    var r = v1Drop(db, id);
+    r.accounts = v1Orphans(db); r.id = id;
+    return r;
+  }
+  function rollbackV1(db) {   // 整個搬家回滾：只刪 basis.from = 'v1' 的資料（和只因為它才有的社團、帳號）
+    if (!hasTable(db, 'an_posts')) return { communities: 0, posts: 0 };
+    clubCols(db);
+    var cms = {}, n = 0, posts = 0;
+    db.all("SELECT DISTINCT community FROM an_posts WHERE kind = 'v1' AND basis LIKE ?", V1.like).forEach(function (r) { if (r.community) cms[r.community] = 1; });
+    db.all("SELECT id FROM an_communities WHERE id LIKE 'cm\\_v1\\_%' ESCAPE '\\'").forEach(function (r) { cms[r.id] = 1; });
+    Object.keys(cms).forEach(function (cm) { var r = v1Drop(db, cm); posts += r.posts; if (!r.kept) n++; });
+    return { communities: n, posts: posts, accounts: v1Orphans(db) };
+  }
+
   var API = {
     SCHEMA: SCHEMA, BILL_K: BILL_K, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, addStep: addStep, rollbackStep: rollbackStep, migrations: migrations, addColumn: addColumn, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
     sync: sync, tick: tick, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
@@ -2215,6 +2333,8 @@
     lib: { ME: ME, json: J, clip: clip, view: view, accounts: accounts, blocks: blocks, genLabel: genLabel, basisText: basisText, cursorOf: cursorOf, BAD_CURSOR: BAD_CURSOR, hasTable: hasTable },
     _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, put: put, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf, prune: prune, failOf: failOf, modelInfo: modelInfo }
   };
+  // 舊版社團搬到新版（K4b）：按了才搬、再搬只補新的、回滾只刪 basis.from = 'v1' 的
+  API.importV1 = importV1; API.undoV1 = undoV1; API.rollbackV1 = rollbackV1; API.v1Map = v1Map; API.v1Id = v1Id; API.V1 = V1;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (G) G.YWAngel = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

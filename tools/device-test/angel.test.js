@@ -1984,7 +1984,7 @@ module.exports = async function (t) {
     t.ok(/genLabel/.test(src) && /AI 生成/.test(src) && /改期前/.test(src), '角色的表態標 AI 生成；改期前的另外標');
     t.ok(/\.an-ev-seg button \{[^}]*height: 44px/.test(css) && /\.an-field \.an-ev-at \{[^}]*min-height: 46px/.test(css), '表態按鈕 44px、時間欄 46px');
     t.ok(/t\.post\("\/api\/an\/event\/:id\/time", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
-    t.ok(/an-club\.js\?v=20261217(?:evt|book)/.test(html) && /angel\.css\?v=20261217(?:evt|lpe|lpf|book|bkf)/.test(html), 'Angel.html 的版本標籤換成 20261217evt（K3 之後是 20261217book）');
+    t.ok(/an-club\.js\?v=20261217(?:evt|book|merge|bkm)/.test(html) && /angel\.css\?v=20261217(?:evt|lpe|lpf|book|bkf)/.test(html), 'Angel.html 的版本標籤換成 20261217evt（K3 之後是 20261217book）');
     t.ok(/type="datetime-local"/.test(gi) && /G\.newActivity = function/.test(gi) && /opOf\(a\)/.test(gi), '群活動：開始時間欄、改期通知帶每一版的 operationId');
     t.ok(/\(window\.GR\.newActivity \|\| startActivity\)\(\)/.test(fs.readFileSync(path.join(t.root, 'os/group.js'), 'utf8')), '群聊工具列的「群活動」也走有時間的版本');
   }
@@ -2197,6 +2197,203 @@ module.exports = async function (t) {
       t.ok(new RegExp(r.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ', wrap\\(async[\\s\\S]{0,200}D\\.db\\.tx\\(').test(app), '路由包在交易裡：' + r);
     t.ok(/t\.post\("\/api\/an\/rooms\/:id\/book"[\s\S]{0,300}signal: c\.req\.raw\.signal/.test(app) && /angel_book: "ANGEL\.NET 讀書會"/.test(app), '請成員聊聊的請求取消會傳下去；用量頁有「ANGEL.NET 讀書會」');
     t.ok((rk3.match(/say\(D, /g) || []).length === 1 && /gen: 'ai', text: g1\.text, basis: \{ facts: g1\.facts \}/.test(rk3) && !/Math\.random|templates/.test(rk3), '讀書會只有一個寫入點（gen=ai＋basis），沒有範本句和亂數');
-    t.ok(/an-club\.js\?v=20261217book/.test(html) && /angel\.css\?v=20261217(?:book|bkf)/.test(html), 'Angel.html 改到的兩個檔換成 20261217book');
+    t.ok(/an-club\.js\?v=20261217(?:book|bkm)/.test(html) && /angel\.css\?v=20261217(?:book|bkf)/.test(html), 'Angel.html 改到的兩個檔換成 20261217book');
+  }
+
+  // ---------- K4b：舊版社團搬到新版（不刪舊功能） ----------
+  // 真的 SQLite 上同時有舊版的 angel_clubs／angel_club_msgs（index.app.js 的 schema 和社團函式，用 vm 跑）和新版的 an_*：
+  // 搬了以後訊息筆數一致、再搬不重複（只補新的）、舊表一個字沒變、舊路由（/api/angel/clubs 的 mg、/api/angel/clubs/:id 的 Nq）照樣讀得到；
+  // 回滾只刪 basis.from = 'v1' 的資料；搬來的紀錄角色看不到、不會被排去回、不會被清掉。
+  {
+    const fs = require('fs'), vm = require('vm');
+    const src = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const fn = (name) => {
+      let at = src.indexOf('\nasync function ' + name + '(');
+      if (at < 0) at = src.indexOf('\nfunction ' + name + '(');
+      const end = at < 0 ? -1 : src.indexOf('\n}', at + 1);
+      if (at < 0 || end < 0) throw new Error('找不到 ' + name);
+      return src.slice(at + 1, end + 2);
+    };
+    const data = (name) => {
+      const m = new RegExp('[ ,]' + name + ' = "data:application/json;base64,').exec(src);
+      const at = m.index + m[0].length;
+      return JSON.parse(Buffer.from(src.slice(at, src.indexOf('"', at)), 'base64').toString('utf8'));
+    };
+    const ANGEL = data('GdA'), NETIZENS = data('_dA'), TPL = ANGEL.templates.clubChat;
+    const schema = (src.match(/CREATE TABLE IF NOT EXISTS (angel_people|angel_clubs|angel_club_msgs|angel_notes) \([^;]*?\);/g) || []).join('\n');
+    const names = ['st', 'v1', 'Bs', 'np', 'R1', 'AsA', 'mg', 'Nq', 'kq', 'ywClubNote', 'ywClubHold', 'ywV1Club', 'ywV1List'];
+    const ctx = { console, YWAngel: A };   // mg 讀 globalThis.YWAngel.v1Map（和外殼一樣）
+    vm.runInNewContext(['function hb() { return []; }', names.map(fn).join('\n'), 'this.F = { ' + names.join(', ') + ' };'].join('\n'), ctx, { filename: 'index.app.js（舊版社團）' });
+    const F = ctx.F;
+    function mkBoth() {
+      const raw = new Sqlite.DatabaseSync(':memory:');
+      raw.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);\nCREATE TABLE posts (id TEXT PRIMARY KEY, author_type TEXT NOT NULL DEFAULT \'netizen\', author_id TEXT NOT NULL DEFAULT \'\', content TEXT NOT NULL DEFAULT \'\', club_id TEXT, text TEXT, created_at INTEGER NOT NULL DEFAULT 0);\n' + schema);
+      const db = {
+        raw,
+        all: (q, ...a) => raw.prepare(q).all(...a), get: (q, ...a) => raw.prepare(q).get(...a), run: (q, ...a) => { raw.prepare(q).run(...a); },
+        getSetting(k, d) { const r = raw.prepare('SELECT value FROM settings WHERE key = ?').get(k); return r ? JSON.parse(r.value) : d; },
+        setSetting(k, v) { raw.prepare('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, JSON.stringify(v)); }
+      };
+      const D = mkD({ db });
+      const e = { db, data: { angel: JSON.parse(JSON.stringify(ANGEL)), netizens: NETIZENS }, llm: { get: () => null }, now: () => new Date(D.now()) };
+      A.sync(D);
+      return { db, D, e };
+    }
+    const DAYMS = 864e5, T = T0 - 5 * DAYMS;
+    const n1 = NETIZENS[0], n2 = NETIZENS[1];
+    function seed(x) {
+      const { db, e } = x;
+      F.kq(e, 'g_angel', true);   // 加入一個內建社團（AsA 補上 4 個內建的）
+      db.run("INSERT INTO angel_clubs(id, data, joined, builtin, created_at) VALUES('club_mine', ?, 1, 0, ?)", JSON.stringify({ name: '週末拼豆部', desc: '一起拼豆、交換圖紙', emoji: '✧', color: '#B9A6FF', members: [n1.id, n2.id], tags: ['手作'] }), T - DAYMS);
+      const lines = [['user', 'user', '今天拼了一隻貓'], ['netizen', n1.id, '好可愛，圖紙可以分享嗎'], ['netizen', n2.id, TPL[0]], ['user', 'user', '明天再拼一隻狗'], ['netizen', 'n_gone_resident', '我先下線了']];
+      lines.forEach((l, i) => db.run('INSERT INTO angel_club_msgs(id, club_id, author_type, author_id, content, created_at) VALUES(?,?,?,?,?,?)', 'cmsg_m' + i, 'club_mine', l[0], l[1], l[2], T + i * 60000));
+      db.run('INSERT INTO angel_club_msgs(id, club_id, author_type, author_id, content, created_at) VALUES(?,?,?,?,?,?)', 'cmsg_a0', 'g_angel', 'user', 'user', '大家好', T + 9e5);
+      db.run('INSERT INTO angel_club_msgs(id, club_id, author_type, author_id, content, created_at) VALUES(?,?,?,?,?,?)', 'cmsg_v0', 'g_vocaloid', 'netizen', 'x', TPL[1], T + 9e5);
+      db.run("INSERT INTO posts(id, author_type, author_id, content, club_id, created_at) VALUES('p_old', 'netizen', ?, '舊版廣場的社團動態', 'club_mine', ?)", n1.id, T);
+    }
+    const oldSnap = (db) => JSON.stringify([db.all('SELECT * FROM angel_clubs ORDER BY id'), db.all('SELECT * FROM angel_club_msgs ORDER BY id'), db.all("SELECT * FROM posts WHERE id = 'p_old'")]);
+
+    t.section('K4b 舊版社團：清單只列你加入或建立的；按了才搬，筆數、時間、作者、標示都對');
+    {
+      const x = mkBoth(); seed(x);
+      const { db, D, e } = x, before = oldSnap(db);
+      t.eq(db.all("SELECT id FROM an_communities WHERE id LIKE 'cm_v1%'").length, 0, '沒按之前新版什麼都沒有（不自動搬）');
+      const list = F.ywV1List(e, A.v1Map(db));
+      t.eq(list.clubs.map((c) => c.id).sort(), ['club_mine', 'g_angel'], '清單只有你建立的和你加入的（內建又沒加入的不列）');
+      t.eq(list.hidden, 3, '內建又沒加入的 3 個不列');
+      const mine = list.clubs.find((c) => c.id === 'club_mine');
+      t.ok(mine.msgs === 5 && mine.posts === 1 && mine.moved === null, '寫出群聊幾則、舊版廣場幾則動態（不會搬）、還沒搬');
+      const no = A.importV1(D, F.ywV1Club(e, 'g_vocaloid'));
+      t.eq(no.status, 409, '沒加入的內建社團不能搬（409，照實說）');
+      t.ok(/沒有加入/.test(no.error), '原因：你沒有加入');
+      const r = A.importV1(D, F.ywV1Club(e, 'club_mine'));
+      t.ok(r.created && r.total === 5 && r.added === 5 && !r.duplicate && /^cm_v1_/.test(r.id), '搬了：新社團 ' + r.id + '，5 則');
+      const cm = db.get('SELECT * FROM an_communities WHERE id = ?', r.id);
+      t.ok(cm.owner === 'me' && cm.name === '週末拼豆部' && cm.topic === '手作' && cm.about === '一起拼豆、交換圖紙' && cm.created_at === T - DAYMS, '名稱、主題（第一個標籤）、介紹、建立時間照舊版');
+      t.eq(db.all('SELECT account, how FROM an_members WHERE community = ?', r.id), [{ account: 'me', how: 'owner' }], '成員只有你：舊版的虛構居民不會變成新版的成員');
+      const p = db.get('SELECT * FROM an_posts WHERE id = ?', r.post);
+      t.ok(p.kind === 'v1' && p.author === 'me' && p.vis === 'private' && p.gen === 'sys' && p.community === r.id, '紀錄串：kind v1、只有自己看得到、依資料整理、在這個社團裡');
+      t.ok(p.basis.indexOf('{"from":"v1",') === 0 && JSON.parse(p.basis).club === 'club_mine', 'basis.from = v1，記著是哪個舊版社團');
+      t.eq(p.created_at, T, '紀錄串的時間是第一句的時間');
+      const cs = db.all('SELECT * FROM an_comments WHERE post = ? ORDER BY created_at', r.post);
+      const om = db.all("SELECT * FROM angel_club_msgs WHERE club_id = 'club_mine' ORDER BY created_at");
+      t.eq(cs.length, om.length, '搬移後訊息筆數一致（' + cs.length + '）');
+      t.ok(cs.every((c, i) => c.text === om[i].content && c.created_at === om[i].created_at), '每一句的內容和原本的時間都一樣');
+      t.eq(cs.map((c) => c.gen), ['user', 'ai', 'sample', 'user', 'ai'], '你的話 user、模型寫的 ai、以前的範本句 sample');
+      t.ok(cs[0].author === 'me' && cs[3].author === 'me', '你說的話作者是你');
+      const res = db.get('SELECT * FROM an_accounts WHERE id = ?', cs[1].author);
+      t.ok(res && res.kind === 'v1' && res.active === 0 && res.ai === 1 && res.name === n1.name && res.tag === '舊版虛構居民', '居民：停用的 v1 帳號，名字照舊版（' + res.name + '）');
+      t.eq(db.get('SELECT name FROM an_accounts WHERE id = ?', cs[4].author).name, '已經不在的居民', '已經刪掉的居民照實寫');
+      const view = A.post(D, r.post);
+      t.eq(view.thread.map((c) => c.genLabel), ['', 'AI 生成', '範例', '', 'AI 生成'], '畫面上：範本句標「範例」、模型寫的標「AI 生成」');
+      t.ok(view.genLabel === '依資料整理' && /舊版社團「週末拼豆部」的群聊紀錄/.test(view.basis) && /5 則訊息/.test(view.text) && /只有你看得到/.test(view.text), '紀錄串標「依資料整理」，寫出幾則、從哪裡來、誰看得到');
+      const cv = A.community(D, r.id);
+      t.ok(cv.v1 && cv.v1.msgs === 5 && cv.v1.club === 'club_mine' && cv.v1.post === r.post && cv.mine, '社團頁：從哪個舊版社團、幾則');
+      t.ok(cv.posts.some((x) => x.id === r.post), '紀錄串在「討論」裡');
+      t.ok(A.communities(D).some((c) => c.id === r.id && c.v1 && c.mine), '社群列表標從舊版帶入');
+      t.eq(oldSnap(db), before, '舊表一個字都沒變（社團、群聊、舊版動態）');
+      const mg = F.mg(e).find((c) => c.id === 'club_mine');
+      t.ok(mg && mg.moved && mg.moved.id === r.id && mg.moved.msgs === 5 && mg.more === 0, '舊路由（/api/angel/clubs）照樣讀得到，還標「已搬到新版」');
+      const nq = F.Nq(e, 'club_mine');
+      t.ok(nq && nq.chat.length === 5 && nq.chat[2].src === 'sample' && nq.club.moved.id === r.id, '舊路由（/api/angel/clubs/:id）的群聊照樣 5 則、範本句照樣標');
+      t.eq(F.ywV1List(e, A.v1Map(db)).clubs.find((c) => c.id === 'club_mine').moved.id, r.id, '新版的舊版清單也寫已搬');
+
+      t.section('K4b 再搬一次不會重複；舊版後來多的訊息只補新的；刪掉的紀錄串放回來');
+      const r2 = A.importV1(D, F.ywV1Club(e, 'club_mine'));
+      t.ok(r2.duplicate && r2.added === 0 && !r2.created && r2.id === r.id, '再搬一次：duplicate、一則都沒加');
+      t.eq(db.get('SELECT COUNT(*) n FROM an_comments WHERE post = ?', r.post).n, 5, '筆數還是 5');
+      t.eq(db.get("SELECT COUNT(*) n FROM an_communities WHERE id LIKE 'cm_v1%'").n, 1, '社團還是一個');
+      t.eq(db.get("SELECT COUNT(*) n FROM an_accounts WHERE kind = 'v1'").n, 3, '居民帳號沒有重複建');
+      db.run("INSERT INTO angel_club_msgs(id, club_id, author_type, author_id, content, created_at) VALUES('cmsg_m9', 'club_mine', 'user', 'user', '搬家後又說一句', ?)", T + 9e6);
+      t.eq(F.mg(e).find((c) => c.id === 'club_mine').more, 1, '舊版清單寫「之後又多了 1 則」');
+      const before2 = oldSnap(db);
+      const r3 = A.importV1(D, F.ywV1Club(e, 'club_mine'));
+      t.ok(r3.added === 1 && r3.total === 6 && !r3.duplicate, '補上新的 1 則，總共 6 則');
+      t.eq(db.get('SELECT COUNT(*) n FROM an_comments WHERE post = ?', r.post).n, db.get("SELECT COUNT(*) n FROM angel_club_msgs WHERE club_id = 'club_mine'").n, '筆數又和舊版一致');
+      t.ok(/6 則訊息/.test(db.get('SELECT text FROM an_posts WHERE id = ?', r.post).text) && JSON.parse(db.get('SELECT basis FROM an_posts WHERE id = ?', r.post).basis).msgs === 6, '紀錄串的說明跟著更新');
+      t.eq(oldSnap(db), before2, '補搬也不動舊表');
+      A.remove(D, r.post);
+      const r4 = A.importV1(D, F.ywV1Club(e, 'club_mine'));
+      t.ok(r4.revived && r4.added === 0 && db.get('SELECT deleted FROM an_posts WHERE id = ?', r.post).deleted === 0, '你刪了紀錄串又按搬：放回來，不重複加');
+
+      t.section('K4b 搬來的紀錄：角色看不到、不會被排去回、不會被清掉、不能置頂');
+      A.editClub(D, r.id, { members: ['c_a', 'c_b'] });
+      t.ok(!A.seenBy(db, db.get('SELECT * FROM an_posts WHERE id = ?', r.post), 'c_a', D.now()), '成員角色看不到紀錄串（只有你）');
+      D.set(T + 10 * 60000);
+      const acc = A.lib.accounts(db), b = A.lib.blocks(db);
+      const slots = A._.planSlots(D, { acc, b, cfg: A.cfg(db), spread: [], sched: [], day: {} });
+      t.ok(!slots.some((s) => s.post === r.post), '在紀錄的時間點排格子：沒有任何一格指向紀錄串（回你的貼文、回你的留言都不排）');
+      t.ok(!acc.has(cs[1].author), '居民帳號不在排程用的帳號裡');
+      D.set(T0);
+      A._.prune(D);
+      t.ok(db.get('SELECT id FROM an_posts WHERE id = ?', r.post) && db.get('SELECT COUNT(*) n FROM an_comments WHERE post = ?', r.post).n === 6, '清理舊貼文不動紀錄串和留言');
+      t.eq(A.pinPost(D, { post: r.post }).status, 400, '紀錄串不能置頂到我的空間');
+      t.ok(!A.people(D).some((p) => p.id.indexOf('v1:') === 0), '居民不出現在人物名單');
+      const prof = A.account(D, cs[1].author);
+      t.ok(prof && prof.prof.links.why === 'sys' && /舊版/.test(prof.bio), '點居民的頭像：照實說是舊版的虛構居民，沒有生命檔案等出口');
+    }
+
+    t.section('K4b 同名社團、開著的上限：不蓋掉、不默默改');
+    {
+      const x = mkBoth(); seed(x);
+      const { db, D, e } = x, nm = F.mg(e).find((c) => c.id === 'g_angel').name;
+      A.createClub(D, { name: nm });
+      const r = A.importV1(D, F.ywV1Club(e, 'g_angel'));
+      t.ok(r.created && r.name === Array.from(nm).slice(0, 16).join('') + '（舊版）', '同名的開著：新版叫「' + r.name + '」');
+      const r2 = A.importV1(D, { club: { id: 'z_same', name: nm, can: true, at: T }, msgs: [] });
+      t.eq(r2.status, 409, '兩個名字都被用了：409，不建');
+      for (let i = 0; i < 20; i++) A.createClub(D, { name: '社團' + i });
+      t.eq(A.importV1(D, F.ywV1Club(e, 'club_mine')).status, 409, '開著的社團滿了：409，先封存一個');
+      t.eq(db.get("SELECT COUNT(*) n FROM an_comments WHERE id LIKE 'v1c%' AND post LIKE 'v1p_club_mine%'").n, 0, '滿了的時候一則都沒寫');
+    }
+
+    t.section('K4b 回滾：只刪 basis.from = v1 的資料；舊表從頭到尾沒動');
+    {
+      const x = mkBoth(); seed(x);
+      const { db, D, e } = x, before = oldSnap(db);
+      const a = A.importV1(D, F.ywV1Club(e, 'club_mine')), g = A.importV1(D, F.ywV1Club(e, 'g_angel'));
+      A.comment(D, a.post, { text: '我後來補一句' });
+      const u = A.undoV1(D, a.id);
+      t.ok(u.posts === 1 && u.comments === 6 && u.later === 1 && !u.kept, '移除一個：紀錄串、6 則留言（含你後來的 1 則）、社團一起拿掉');
+      t.ok(!db.get('SELECT id FROM an_communities WHERE id = ?', a.id) && !db.get('SELECT 1 x FROM an_members WHERE community = ?', a.id), '社團和成員列都拿掉了');
+      t.eq(db.get("SELECT COUNT(*) n FROM an_accounts WHERE kind = 'v1'").n, 0, '沒人用的居民帳號也拿掉（g_angel 只有你說的話）');
+      t.ok(db.get('SELECT id FROM an_communities WHERE id = ?', g.id), '另一個搬來的社團不動');
+      t.eq(F.mg(e).find((c) => c.id === 'club_mine').moved, null, '舊版清單回到「還沒搬」');
+      t.eq(oldSnap(db), before, '舊表沒動');
+      t.eq(A.undoV1(D, 'cmu_x').status, 400, '不是搬來的社團不能用這個移除');
+      const again = A.importV1(D, F.ywV1Club(e, 'club_mine'));
+      t.ok(again.created && again.total === 5, '移除後可以再搬一次');
+      A.write(D, { text: '搬過來之後的第一篇', community: again.id, vis: 'public' });
+      const k = A.undoV1(D, again.id);
+      t.ok(k.kept && db.get('SELECT id FROM an_communities WHERE id = ?', again.id), '社團裡有後來的貼文：只刪紀錄串，社團留著');
+      t.ok(A.community(D, again.id).v1.gone && !A.v1Map(db).club_mine, '社團頁照實說紀錄已移除；舊版清單回到還沒搬');
+      const back = A.importV1(D, F.ywV1Club(e, 'club_mine'));
+      t.ok(!back.created && back.id === again.id && back.total === 5, '再搬：沿用留著的社團，紀錄串回來');
+      const club = A.createClub(D, { name: '自己的社團' });
+      A.write(D, { text: '一般社團的貼文', community: club.id, vis: 'public' });
+      const rb = A.rollbackV1(db);
+      t.eq(db.get("SELECT COUNT(*) n FROM an_posts WHERE kind = 'v1'").n, 0, '全部回滾：沒有 kind v1 的紀錄串');
+      t.eq(db.get("SELECT COUNT(*) n FROM an_comments WHERE id LIKE 'v1c%'").n, 0, '搬來的留言都刪了');
+      t.ok(rb.communities === 1 && !db.get('SELECT id FROM an_communities WHERE id = ?', g.id) && db.get('SELECT id FROM an_communities WHERE id = ?', again.id), '只因為搬家才有的社團拿掉；有後來貼文的留著（' + JSON.stringify(rb) + '）');
+      t.ok(db.get('SELECT id FROM an_communities WHERE id = ?', club.id) && db.get("SELECT COUNT(*) n FROM an_posts WHERE text IN ('一般社團的貼文', '搬過來之後的第一篇')").n === 2, '你自己的社團和貼文一則不少');
+      t.eq(oldSnap(db), before, '舊表從頭到尾沒動');
+      t.ok(F.mg(e).length >= 5 && F.Nq(e, 'club_mine').chat.length === 5, '回滾後舊路由照樣讀得到');
+    }
+
+    t.section('K4b 路由和畫面（原始碼）');
+    {
+      const app = src, club = fs.readFileSync(path.join(t.root, 'os/angel/an-club.js'), 'utf8');
+      const strs = (s) => (s.match(/'[^'\n]*'/g) || []).join('') + (s.match(/"[^"\n]*"/g) || []).join('') + (s.match(/`[^`\n]*`/g) || []).join('');
+      t.ok(/t\.post\("\/api\/an\/v1clubs\/:id\/import"[\s\S]{0,200}D\.db\.tx\(\(\) => N\.importV1/.test(app) && /t\.post\("\/api\/an\/community\/:id\/v1undo", wrap\(\(c, N, D\) => clubOut\(c, D\.db\.tx\(\(\) => N\.undoV1/.test(app) && /t\.get\("\/api\/an\/v1clubs"/.test(app), '三條新路由，寫入包在交易裡');
+      t.ok(/i\.get\("\/api\/angel\/clubs", \(c\) => c\.json\(mg\(A\)\)\)/.test(app) && /i\.get\("\/api\/angel\/clubs\/:id"/.test(app) && /\/api\/angel\/clubs\/:id\/chat/.test(app), '舊路由都還在');
+      const v1c = fn('ywV1Club') + fn('ywV1List');
+      t.ok(!/INSERT|UPDATE|DELETE/.test(v1c), '交資料給新版的兩個函式只讀舊表');
+      t.ok(/搬到新版/.test(app) && /已搬到新版/.test(app) && /在新版打開/.test(app) && /補上新訊息/.test(app), '舊版畫面：搬到新版、已搬到新版、在新版打開、補上新訊息');
+      t.ok(/'\/api\/an\/v1clubs\/' \+ encodeURIComponent\(id\) \+ '\/import'/.test(club) && /'\/v1undo'/.test(club) && /data-a="v1import"/.test(club) && /移除帶入的紀錄/.test(club), '新版畫面打真的路由：搬、補、移除');
+      t.ok((club.slice(club.indexOf('舊版社團搬到新版（K4b）')).match(/class="an-btn [^"]*"/g) || []).every((c) => /an-cl-b/.test(c)), '新版的按鈕都是 44px（an-cl-b）');
+      const k4 = club.slice(club.indexOf('舊版社團搬到新版（K4b）')) + app.slice(app.indexOf('function ywV1Open'), app.indexOf('function XOA()'));
+      t.ok(!/[他她]/.test(strs(k4).replace(/其他/g, '')), '新的文字沒有「他／她」');
+      t.ok(/an-club\.js\?v=20261217(?:evt|merge|bkm)/.test(fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8')), 'Angel.html 的 an-club.js 換了版本標籤');
+    }
   }
 };
