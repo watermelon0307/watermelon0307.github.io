@@ -29267,7 +29267,7 @@ function YC(e) {
   return ji(e) ? e : null;
 }
 // 誰寫的（2026-12-17，角色生命檔案）：ai＝模型寫的；template＝模型沒寫成、用固定句補的（內文不能當成 TA 的話）；
-// 改版前沒有記下來的一律 unknown（舊資料幾乎都是模型寫的，生命檔案標「AI 寫的（模擬）」）
+// 改版前沒有記下來的一律 unknown（舊資料幾乎都是模型寫的，生命檔案標「AI 生成（模擬）」）
 function ywSrcN(e) {
   return e === "ai" || e === "template" ? e : "unknown";
 }

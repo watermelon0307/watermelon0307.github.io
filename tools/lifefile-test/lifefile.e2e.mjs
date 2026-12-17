@@ -6,12 +6,14 @@
    只連這個測試自己開的本機伺服器（開機會叫的字型、天氣外站擋掉並記下，其他外站算失敗）；沒有接模型，後端用內建的離線示範模型。
    手機 390×844、iPad 820×1180 各開一個乾淨的瀏覽器：
    1. 一位有完整內心生活（TA 眼中的自己三版、七週興趣、目標、作品、夢）、73 筆經歷的角色：從聊天室的角色資料卡按「生命檔案」進來
-   2. 五個分頁都有內容；每一塊都標出處（作者設定／AI 寫的（模擬）／依資料整理）；固定句不當成 TA 的話；夢寫明「這只是夢」
+   2. 五個分頁都有內容；每一塊都標出處（作者設定／AI 生成（模擬）／依資料整理）；固定句不當成 TA 的話；夢境自己一頁、寫明「這只是夢」，不混進經歷；
+      打開頁面、看遍五個分頁都不叫模型（不叫 /api/ai/*、/inner，模型的任何方法都沒被呼叫）
    3. 經歷：先 60 筆，捲到底自動載入更早的（全部，不重複），按種類篩選
    4. 「這不像 TA」：重新整理頁面之後還在（後端也記著），再復原
    5. 從沒聊過的角色（右上角「換一位角色」換過去）：照實說「你們還沒在私聊說過話」，按「去跟 TA 聊天」真的打開那位的聊天室
    6. 每個分頁：沒有左右捲動、按鈕至少 44px、字至少 11px、頁面上沒有「他／她」；截圖（手機另有夜間主題一張）
-   7.（手機）請 AI 依背景整理成時間軸：沒按不叫模型；按了叫一次、標「AI 整理的草稿」、還沒存；按「存成我的版本」才寫進角色
+   7.（手機）請 AI 依背景整理成時間軸：沒按不叫模型；按了叫一次、標「AI 生成的草稿」、還沒存；按「存成我的版本」先問一次，
+      「再想想」不存；「確定存」（連按兩下）才寫一次 data.timeline，背景故事一個字都不改
    8.（手機）角色搜尋的角色頁、記憶館「看完整成長」也進得來（記憶館直接開「成長」）、網址 ?c= 也行；
       上次看的角色已經不在了，就改看角色清單上的第一位 */
 import { createServer } from 'node:http';
@@ -227,6 +229,18 @@ async function run(w, h, full) {
   const order = await mf.evaluate(() => { const d = document.querySelector('[role="dialog"][aria-label$=" 的資料卡"]'); const bs = [...d.querySelectorAll('button[aria-label]')].map((b) => b.getAttribute('aria-label').split('：')[0]); return bs.indexOf('生命檔案') - bs.indexOf('記憶館'); });
   eq(order, 1, '「生命檔案」緊接在「記憶館」後面');
   if (full) await shot(p, tag + '-profile-card');
+  // 從這裡開始記：外殼收到的 /api 請求、模型的每一次呼叫（/life 只會讀 llm.get().name 判斷有沒有接上模型，那不算呼叫）
+  await p.evaluate(() => {
+    const app = YWVecMemApp;
+    window.__spy = { model: [], api: [] };
+    if (!window.__spyOn) {
+      window.__spyOn = 1;
+      const f = window.fetch;
+      window.fetch = function (input, init) { try { const u = typeof input === 'string' ? input : input && input.url; if (u && u.indexOf('/api/') >= 0) window.__spy.api.push(((init && init.method) || 'GET') + ' ' + String(u).replace(location.origin, '')); } catch (e) { /* 略過 */ } return f.apply(this, arguments); };
+      const get = app.llm.get.bind(app.llm);
+      app.llm.get = (o) => { const pv = get(o); return new Proxy(pv, { get(t, k) { const v = t[k]; if (typeof v !== 'function') return v; return (...a) => { window.__spy.model.push(String(k) + ' ' + String((a[0] && a[0].system) || '').slice(0, 40)); return v.apply(t, a); }; } }); };
+    }
+  });
   await btn.click();
   const fr = await waitFrame(p, 'LifeFile.html');
   await waitLife(fr, '林知夏');
@@ -235,7 +249,7 @@ async function run(w, h, full) {
   ok(total >= 73, '這位角色的經歷超過 60 筆（' + total + ' 筆）', total);
 
   const cover = await fr.evaluate(() => ({ tabs: [...document.querySelectorAll('#lf-tabs [role="tab"]')].map((b) => b.textContent), facts: [...document.querySelectorAll('.lf-cv-f div')].map((d) => d.querySelector('dt').textContent + '＝' + d.querySelector('dd').textContent), src: [...document.querySelectorAll('.lf-cover .lf-src')].map((s) => s.textContent.trim()), status: (document.querySelector('.lf-cv-s') || {}).textContent || '', title: document.getElementById('lf-title').textContent }));
-  eq(cover.tabs, ['人生故事', '成長', '經歷', '興趣與目標', '夢'], '五個分頁：人生故事／成長／經歷／興趣與目標／夢');
+  eq(cover.tabs, ['人生故事', '成長', '經歷', '興趣與目標', '夢境'], '五個分頁：人生故事／成長／經歷／興趣與目標／夢境');
   eq(cover.facts, ['生日＝7 月 18 日', '年紀＝24 歲', '職業＝咖啡店店員，也接攝影案', '住在＝台北大稻埕'], '封面：作者寫的生日、年紀、職業、住在');
   eq(cover.src, ['作者設定'], '封面的資料標「作者設定」');
   ok(/認識第 \d+ 天/.test(cover.status) && /開始記錄 TA 自己的生活/.test(cover.status), '封面一句話：認識第幾天、從哪天開始記錄 TA 自己的生活', cover.status);
@@ -266,7 +280,7 @@ async function run(w, h, full) {
   eq(await fr.evaluate(() => [document.querySelectorAll('.lf-spark li').length, document.querySelectorAll('.lf-tbl tbody tr').length, document.querySelectorAll('.lf-spark .lf-sp-w[role="img"][aria-label]').length]), [5, 7, 5], '興趣的變化：五個興趣各一條線（有文字說明）、每週的數字表 7 列');
   eq(await fr.evaluate(() => [...document.querySelectorAll('.lf-ms li b')].map((b) => b.textContent)), ['目標到期，先放下了：每週跟阿嬤通一次電話', '完成了目標：拍完一卷港口的底片'], '達成與放下的目標');
   src = await cardsSrc(fr);
-  eq(src.map((x) => x[1]), ['依資料整理', 'AI 寫的（模擬）', '依資料整理', '依資料整理'], '成長每一塊都標出處（關係、興趣、目標＝依資料整理；TA 眼中的自己＝AI 寫的（模擬））');
+  eq(src.map((x) => x[1]), ['依資料整理', 'AI 生成（模擬）', '依資料整理', '依資料整理'], '成長每一塊都標出處（關係、興趣、目標＝依資料整理；TA 眼中的自己＝AI 生成（模擬））');
   await checkLayout(fr, '成長');
   await shot(p, tag + '-2-growth');
   await fr.evaluate(() => document.querySelector('.lf-spark').scrollIntoView({ block: 'center' }));
@@ -307,7 +321,7 @@ async function run(w, h, full) {
     const s = (r) => r ? ((r.querySelector('.lf-src') || {}).textContent || '').trim() : 'MISSING';
     return { tpl: [s(tpl), !!(tpl && tpl.querySelector('p'))], ai: s(aiRow), old: s(old), rec: s(rec) };
   }, A.id);
-  eq(ai, { tpl: ['AI 沒有寫成，只有紀錄', false], ai: 'AI 寫的（模擬）', old: 'AI 寫的（模擬）', rec: '' }, '每筆經歷：AI 寫的標「AI 寫的（模擬）」（改版前的也是）、固定句只留標題日期、紀錄不另外標');
+  eq(ai, { tpl: ['AI 沒有寫成，只有紀錄', false], ai: 'AI 生成（模擬）', old: 'AI 生成（模擬）', rec: '' }, '每筆經歷：AI 寫的標「AI 生成（模擬）」（改版前的也是）、固定句只留標題日期、紀錄不另外標');
   await shot(p, tag + '-3-exp-all');
   await fr.click('.lf-kinds [data-k="life"]');
   await until(() => fr.evaluate(() => { const r = [...document.querySelectorAll('.lf-ex')]; return r.length > 0 && r.every((x) => x.dataset.kind === 'life') && document.querySelector('.lf-kinds [data-k="life"]').getAttribute('aria-checked') === 'true'; }), '只看生活');
@@ -323,18 +337,30 @@ async function run(w, h, full) {
   eq(await fr.evaluate(() => [document.querySelectorAll('.lf-meters li').length, (document.querySelector('.lf-goals [role="progressbar"]') || { getAttribute() { return null; } }).getAttribute('aria-valuenow'), document.querySelectorAll('.lf-art').length]), [5, '3', 2], '興趣五個、目標進度 3／8、作品兩篇');
   ok(t.indexOf('六點的港口還沒醒') >= 0 && t.indexOf('固定句的作品內文') < 0 && t.indexOf('一篇沒寫成的筆記') >= 0, '作品：AI 寫的照登；固定句的只留標題日期');
   src = await cardsSrc(fr);
-  eq(src.map((x) => x[1]), ['依資料整理', '依資料整理', 'AI 寫的（模擬）'], '興趣、目標＝依資料整理；作品＝AI 寫的（模擬）');
+  eq(src.map((x) => x[1]), ['依資料整理', '依資料整理', 'AI 生成（模擬）'], '興趣、目標＝依資料整理；作品＝AI 生成（模擬）');
   await checkLayout(fr, '興趣與目標');
   await shot(p, tag + '-4-aims');
 
-  // v. 夢
+  // v. 夢境（跟經歷分開）
+  await tab(fr, 'exp');
+  await scrollBottom(fr);
+  await until(() => fr.evaluate((n) => document.querySelectorAll('.lf-ex').length >= n, total), '經歷全部載入（看有沒有混進夢）', 12000);
+  t = await panelText(fr);
+  ok(['霧裡的船', '燈塔', '固定句的夢'].every((x) => t.indexOf(x) < 0) && !(await fr.$('.lf-dnote')), '夢不混進經歷');
   await tab(fr, 'dreams');
   t = await panelText(fr);
   eq(await fr.evaluate(() => document.querySelector('.lf-dnote p').textContent), '這只是夢，不是真的發生過的事。', '夢的最上面寫「這只是夢，不是真的發生過的事。」');
-  eq(await fr.evaluate(() => [...document.querySelectorAll('.lf-dream')].map((d) => ((d.querySelector('.lf-src') || {}).textContent || '').trim())), ['AI 寫的（模擬）', 'AI 沒有寫成，只有紀錄', 'AI 寫的（模擬）'], '三個夢都標出處');
+  eq(await fr.evaluate(() => [...document.querySelectorAll('.lf-dream')].map((d) => ((d.querySelector('.lf-src') || {}).textContent || '').trim())), ['AI 生成（模擬）', 'AI 沒有寫成，只有紀錄', 'AI 生成（模擬）'], '三個夢都標出處');
   ok(t.indexOf('燈塔') >= 0 && t.indexOf('固定句的夢') < 0 && t.indexOf('固定句的畫面') < 0 && t.indexOf('TA 跟你提過這個夢。') >= 0, '固定句的夢不顯示內容；提過的夢寫明');
-  await checkLayout(fr, '夢');
+  await checkLayout(fr, '夢境');
   await shot(p, tag + '-5-dreams');
+  {
+    const sp = await p.evaluate(() => window.__spy);
+    const bad = sp.api.filter((x) => /\/api\/ai\/|\/inner(\?|$)/.test(x));
+    ok(!bad.length, '打開生命檔案、看遍五個分頁：沒有叫 /api/ai/*、/inner', bad);
+    ok(sp.api.some((x) => x.indexOf('/api/characters/' + A.id + '/life') >= 0), '讀的是只讀的 /life', sp.api.slice(0, 8));
+    ok(!sp.model.length, '打開生命檔案、看遍五個分頁：模型一次都沒被呼叫', sp.model);
+  }
   if (full) {
     await fr.evaluate(() => document.documentElement.classList.add('wk-night'));
     await tab(fr, 'growth');
@@ -379,18 +405,33 @@ async function run(w, h, full) {
     await fr.waitForSelector('.lf-draft .lf-tl li', { timeout: 15000 });
     await sleep(300);
     const dr = await fr.evaluate(() => ({ tag: (document.querySelector('.lf-draft .lf-ch .lf-src') || {}).textContent || '', nodes: [...document.querySelectorAll('.lf-draft .lf-tl li .lf-tl-p')].map((x) => x.textContent), save: (document.querySelector('[data-a="draft-save"]') || {}).textContent || '', drop: (document.querySelector('[data-a="draft-drop"]') || {}).textContent || '' }));
-    eq([dr.tag.trim(), dr.nodes, dr.save, dr.drop], ['AI 整理的草稿', ['童年', '大學', '現在'], '存成我的版本', '不要這份草稿'], '按了才整理：結果標「AI 整理的草稿」，有「存成我的版本」「不要這份草稿」');
+    eq([dr.tag.trim(), dr.nodes, dr.save, dr.drop], ['AI 生成的草稿', ['童年', '大學', '現在'], '存成我的版本', '不要這份草稿'], '按了才整理：結果標「AI 生成的草稿」，有「存成我的版本」「不要這份草稿」');
     const d1 = await p.evaluate(() => ({ calls: window.__design.calls, prompt: window.__design.last }));
     ok(d1.calls === 1 && d1.prompt.indexOf('在山城長大') >= 0, '只叫了一次模型，帶的是這位角色的背景故事', d1);
     const notYet = (await api(p, '/api/characters/' + B.id)).body.data;
     ok(!(notYet.timeline && notYet.timeline.length) && notYet.background === B_BG, '還沒按「存成我的版本」：角色資料一個字都沒動');
-    await checkLayout(fr, 'AI 整理的草稿');
+    await checkLayout(fr, 'AI 生成的草稿');
     await fr.evaluate(() => document.querySelector('.lf-draft').scrollIntoView({ block: 'center' }));
     await shot(p, tag + '-8-timeline-draft');
+    // 「存成我的版本」先問一次；「再想想」回到草稿、不存
+    await p.evaluate(() => { window.__spy.api = []; });
     await fr.click('[data-a="draft-save"]');
+    await fr.waitForSelector('.lf-ask [data-a="draft-yes"]', { timeout: 5000 });
+    const ask = await fr.evaluate(() => document.querySelector('.lf-ask').innerText);
+    ok(/存成.*人生時間軸？/.test(ask) && ask.indexOf('背景故事一個字都不改') >= 0, '按「存成我的版本」先問一次，說清楚只加時間軸、背景故事不改', ask);
+    await checkLayout(fr, '存之前問一次');
+    if (full) { await fr.evaluate(() => document.querySelector('.lf-ask').scrollIntoView({ block: 'center' })); await shot(p, tag + '-8-timeline-confirm'); }
+    await fr.click('[data-a="draft-no"]');
+    await fr.waitForSelector('[data-a="draft-save"]', { timeout: 5000 });
+    ok(!(await p.evaluate(() => window.__spy.api.some((x) => /^PUT /.test(x)))) && !((await api(p, '/api/characters/' + B.id)).body.data.timeline || []).length, '按「再想想」：回到草稿，什麼都沒存');
+    await fr.click('[data-a="draft-save"]');
+    await fr.waitForSelector('.lf-ask [data-a="draft-yes"]', { timeout: 5000 });
+    await fr.evaluate(() => { const b = document.querySelector('[data-a="draft-yes"]'); b.click(); b.click(); });   // 連按兩下
     const saved = await until(async () => { const d = (await api(p, '/api/characters/' + B.id)).body.data; return d.timeline && d.timeline.length ? d : null; }, '存成我的版本', 10000);
     eq(saved.timeline, [{ p: '童年', t: '在山城長大' }, { p: '大學', t: '學設計' }, { p: '現在', t: '畢業後在台中開了一間花店' }], '按「存成我的版本」：時間軸存進角色（data.timeline）');
-    ok(saved.background.startsWith(B_BG) && saved.background.split('人生時間軸：').length === 2, '背景故事原文還在，最後接上一段人生時間軸（跟角色設定存的一樣）', saved.background);
+    eq(saved.background, B_BG, '背景故事一個字都沒改（只存 data.timeline）');
+    await sleep(500);
+    eq(await p.evaluate((id) => window.__spy.api.filter((x) => x === 'PUT /api/characters/' + id).length, B.id), 1, '「確定存」連按兩下也只存一次');
     await until(() => fr.evaluate(() => !document.querySelector('.lf-draft') && document.querySelectorAll('#lf-panel .lf-tl li').length === 3), '存好之後重新讀取');
     eq((await cardsSrc(fr)).find((x) => x[0] === '人生時間軸'), ['人生時間軸', '作者設定'], '存好之後是你的版本（作者設定），不再是草稿');
     eq(await p.evaluate(() => window.__design.calls), 1, '存檔不會再叫模型');
@@ -433,6 +474,19 @@ async function run(w, h, full) {
     await reload(fr, B.id);
     await waitLife(fr, '沒聊過的阿澄');
     ok(true, '網址 ?c=角色編號 打開那一位');
+
+    // 情緒引擎關著：照實說，「打開情緒引擎」真的打開（網址 &tab= 直接開「夢境」）
+    const emo = await api(p, '/api/characters/' + B.id, { method: 'PUT', body: { data: { emotion: { off: true } } } });
+    ok(emo.status === 200, '（準備）把阿澄的情緒引擎關掉', emo.status);
+    await fr.evaluate((id) => { history.replaceState(null, '', location.pathname + '?c=' + encodeURIComponent(id) + '&tab=dreams'); setTimeout(() => location.reload(), 30); }, B.id);
+    await sleep(900);
+    await waitLife(fr, '沒聊過的阿澄');
+    const off = await fr.evaluate(() => ({ tab: document.getElementById('lf-t-dreams').getAttribute('aria-selected'), cover: document.querySelector('.lf-cv-s').textContent, panel: document.getElementById('lf-panel').innerText, btn: (document.querySelector('#lf-panel [data-a="emotion-on"]') || {}).textContent || '' }));
+    ok(off.tab === 'true' && /情緒引擎關著/.test(off.cover) && /情緒引擎關著/.test(off.panel) && off.btn === '打開情緒引擎', '情緒引擎關著：照實說，有「打開情緒引擎」（網址 &tab=dreams 直接開夢境）', off);
+    await fr.click('#lf-panel [data-a="emotion-on"]');
+    await until(async () => { const d = (await api(p, '/api/characters/' + B.id)).body.data; return d.emotion && d.emotion.off === false; }, '情緒引擎打開了', 10000);
+    await until(() => fr.evaluate(() => !/情緒引擎關著/.test(document.querySelector('.lf-cv-s').textContent)), '封面不再說情緒引擎關著', 10000);
+    ok(true, '按「打開情緒引擎」：真的打開了，頁面重新讀過');
 
     // 上次看的那位已經刪掉了：直接看角色清單上的第一位，不停在「找不到這位角色」
     await fr.evaluate(() => { history.replaceState(null, '', location.pathname); localStorage.setItem('warmth.life.last', 'ch_gone_life_test'); setTimeout(() => location.reload(), 30); });

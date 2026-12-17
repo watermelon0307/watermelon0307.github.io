@@ -3,11 +3,11 @@
      → { id, name, kind, story, growth:{ self, relationship, interestHistory }, experiences:{ items, next, kinds, counts, total },
          interests, goals, artifacts, dreams, engine:{ npc, emotion, chatted, model, dailyLife, lifeWhy, started, since, why } }
    經歷翻頁：同一個網址帶 before＝上一頁的 next、kinds＝種類、limit＝60（只取 experiences）；「達成的目標」帶 kinds=growth&limit=20。
-   出處（每一塊都標）：人生故事＝作者設定；src ai／unknown（改版前的）＝AI 寫的（模擬）；template＝AI 沒有寫成，只有紀錄（後端不給內文）；
+   出處（每一塊都標）：人生故事＝作者設定；src ai／unknown（改版前的）＝AI 生成（模擬，用詞跟 yw-angel.js 的 genLabel 一樣）；template＝AI 沒有寫成，只有紀錄（後端不給內文）；
      record 與興趣、目標、關係＝依資料整理。
    會寫資料的只有使用者按下去的：這不像 TA（POST …/self/:version/veto）、打開情緒引擎（PUT data.emotion）、
-     存成我的版本（PUT data.timeline＋background，跟角色設定 os/create.js 的 tlBackground 一樣接在背景故事最後）。
-   請 AI 依背景整理成時間軸：按了才呼叫 POST /api/ai/design，只能重新排背景故事裡已經寫的事；結果標「AI 整理的草稿」，不按「存成我的版本」就不存。
+     存成我的版本（先問一次，確定了才 PUT data.timeline；背景故事不改，之後在角色設定存檔時 os/create.js 才會照它的規則接一段在背景故事後面）。
+   請 AI 依背景整理成時間軸：按了才呼叫 POST /api/ai/design，只能重新排背景故事裡已經寫的事；結果標「AI 生成的草稿」；按「存成我的版本」先問一次，確定了才只存 data.timeline（背景故事一個字都不改），不按就不存。
    進來的角色：sessionStorage「warmth.life.char」（聊天室資料卡、角色搜尋、記憶館；「warmth.life.tab」指定先開哪一頁，記憶館給 growth）、
      網址 ?c=角色編號（&tab=）、上次看的（localStorage「warmth.life.last」）。 */
 (function () {
@@ -44,9 +44,9 @@
   const svg = (k, cls) => '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '><path d="' + (P[k] || P.dot) + '"/></svg>';
 
   /* 出處標籤：一律有字＋圖示（不只靠顏色） */
-  const SRC = { author: ['作者設定', 'pen'], ai: ['AI 寫的（模擬）', 'spark'], record: ['依資料整理', 'list'], tpl: ['AI 沒有寫成，只有紀錄', 'gap'], draft: ['AI 整理的草稿', 'spark'] };
+  const SRC = { author: ['作者設定', 'pen'], ai: ['AI 生成（模擬）', 'spark'], record: ['依資料整理', 'list'], tpl: ['AI 沒有寫成，只有紀錄', 'gap'], draft: ['AI 生成的草稿', 'spark'] };
   const tag = (k) => { const m = SRC[k] || SRC.record; return '<span class="lf-src" data-src="' + k + '">' + svg(m[1]) + '<span>' + m[0] + '</span></span>'; };
-  const srcOf = (s) => (s === 'template' ? 'tpl' : s === 'record' ? 'record' : 'ai');   // unknown（改版前的資料，多半是模型寫的）當 AI 寫的標
+  const srcOf = (s) => (s === 'template' ? 'tpl' : s === 'record' ? 'record' : 'ai');   // unknown（改版前的資料，多半是模型寫的）當 AI 生成標
 
   /* 足跡種類 */
   const KINDS = {
@@ -164,9 +164,9 @@
   const HEADS = {
     story: ['i.', '人生故事', '作者為 TA 寫下的過去：背景故事、人生時間軸、身邊的人。'],
     growth: ['ii.', '成長', '你們的關係走到哪裡、TA 怎麼看自己、在意的事怎麼變。'],
-    exp: ['iii.', '經歷', 'TA 做過的事、你們一起經歷的事，照時間排好。'],
+    exp: ['iii.', '經歷', 'TA 做過的事、你們一起經歷的事，照時間排好；夢不算經歷，另外放在「夢境」。'],
     aims: ['iv.', '興趣與目標', 'TA 自己的生活裡在意什麼、正在練什麼、寫下了什麼。'],
-    dreams: ['v.', '夢', 'TA 睡著的時候做的夢，最多留最近 14 個。']
+    dreams: ['v.', '夢境', 'TA 睡著時自己做的夢，最多留最近 14 個。']
   };
   function head(k, extra) {
     const h = HEADS[k];
@@ -226,11 +226,15 @@
     const dr = S.draft, off = S.d.kind === 'official';
     if (dr.st === 'run') return '<div class="lf-wait" role="status"><i aria-hidden="true"></i><span>AI 正在照時間整理背景故事…</span><button type="button" class="lf-link" data-a="draft-stop">停止</button></div>';
     if (dr.st === 'err') return empty({ t: '這次沒有整理出來', p: dr.err, a: ['draft', '再試一次'], b: ['draft-drop', '不要了'] });
-    const busy = dr.st === 'saving';
-    return '<p class="lf-note">這是 AI 只用背景故事裡已經寫的事、照時間重新排的草稿，<b>還沒有存</b>。' + (off ? '存了之後是只屬於你的這一份，內建的原始設定不會變。' : '存了之後，角色設定的「人生時間軸」也會是這一份，之後可以再改。') + '</p>' +
-      tlList(dr.nodes, true) +
-      '<div class="lf-acts lf-draft-acts"><button type="button" class="wk-btn" data-a="draft-save"' + (busy ? ' disabled' : '') + '>' + (busy ? '正在存…' : '存成我的版本') + '</button>' +
-      '<button type="button" class="wk-btn-ghost" data-a="draft-drop"' + (busy ? ' disabled' : '') + '>不要這份草稿</button></div>';
+    const busy = dr.st === 'saving', ask = dr.st === 'confirm' || busy;
+    const acts = ask
+      ? '<div class="lf-ask" role="group" aria-labelledby="lf-ask-t"><p id="lf-ask-t"><b>把這 ' + dr.nodes.length + ' 段存成「' + esc(nameOf()) + '」的人生時間軸？</b>只會加上人生時間軸，背景故事一個字都不改；' + (off ? '存的是只屬於你的這一份，內建的原始設定不會變。' : '之後可以在角色設定再改。') + '</p>' +
+        '<div class="lf-acts lf-draft-acts"><button type="button" class="wk-btn" data-a="draft-yes"' + (busy ? ' disabled' : '') + '>' + (busy ? '正在存…' : '確定存') + '</button>' +
+        '<button type="button" class="wk-btn-ghost" data-a="draft-no"' + (busy ? ' disabled' : '') + '>再想想</button></div></div>'
+      : '<div class="lf-acts lf-draft-acts"><button type="button" class="wk-btn" data-a="draft-save">存成我的版本</button>' +
+        '<button type="button" class="wk-btn-ghost" data-a="draft-drop">不要這份草稿</button></div>';
+    return '<p class="lf-note">這是 AI 只用背景故事裡已經寫的事、照時間重新排的草稿，<b>還沒有存</b>。</p>' +
+      tlList(dr.nodes, true) + acts;
   }
   function timelineCard() {
     const st = S.d.story || {}, tl = st.timeline || [];
@@ -383,7 +387,7 @@
   }
   function expHtml() {
     const total = S.d.experiences.total;
-    let h = head('exp', '<div class="lf-sh-src">' + tag('record') + '<span>AI 寫的那幾筆會另外標出來。</span></div>');
+    let h = head('exp', '<div class="lf-sh-src">' + tag('record') + '<span>AI 生成的那幾筆會另外標出來。</span></div>');
     if (!total) return h + '<section class="lf-card">' + empty(reason('exp') || { t: '還沒有經歷', p: 'TA 做了什麼、你們一起做了什麼，都會照時間記在這裡。', a: A_CHAT }) + '</section>';
     return h + kindsBar() + '<div class="lf-exlist" id="lf-exlist">' + exList() + '</div><div class="lf-more" id="lf-more">' + moreHtml() + '</div>';
   }
@@ -454,7 +458,7 @@
   function dreamsHtml() {
     const list = S.d.dreams || [];
     let h = head('dreams') + '<div class="lf-dnote">' + svg('moon') + '<p>這只是夢，不是真的發生過的事。</p></div>';
-    if (!list.length) return h + card('夢', 'ai', empty(reason('ai', '夢') || { t: '還沒有夢', p: 'TA 睡著的時候偶爾會做夢，做了會記在這裡。' }));
+    if (!list.length) return h + card('夢境', 'ai', empty(reason('ai', '夢') || { t: '還沒有夢', p: 'TA 睡著的時候偶爾會做夢，做了會記在這裡。' }));
     return h + list.map((x) => '<article class="lf-card lf-dream"><header class="lf-ch"><h3>' + esc(ymd(x.at)) + '夜裡</h3>' + tag(x.hidden ? 'tpl' : 'ai') + '</header>' +
       '<p class="lf-dr-depth">' + (x.depth === 'light' ? '很淺、很碎的一個夢' : '睡得很沉時做的夢') + '</p>' +
       (x.hidden ? '<p class="lf-muted">只留下日期，這裡不顯示內容。</p>'
@@ -577,7 +581,7 @@
     if (!S.d || !ed()) return;
     const id = S.id, bg = String(S.d.story.background || '').trim();
     if (!bg || (S.d.story.timeline || []).length) return;
-    if (draftJob) draftJob.abort();
+    if (draftJob || (S.draft && S.draft.id === id && /^(run|saving|confirm)$/.test(S.draft.st))) return;   // 連按兩下只叫一次模型
     const ctrl = draftJob = new AbortController();
     S.draft = { id: id, st: 'run', nodes: [], err: '', bg: bg };
     renderPanel(true);
@@ -594,8 +598,7 @@
     } finally { if (draftJob === ctrl) draftJob = null; }
     if (S.tab === 'story') renderPanel(true);
   }
-  /* 跟 os/create.js 的 tlSplit／tlStrip／tlBackground 一樣（後端 ywTLSplit 也是同一種讀法） */
-  function tlText(nodes) { return nodes.map((x) => x.p + '：' + x.t).join('\n'); }
+  /* 讀背景故事最後那段「人生時間軸：」：跟 os/create.js 的 tlSplit 一樣（後端 ywTLSplit 也是同一種讀法）；存草稿前用來確認角色設定裡還沒有時間軸 */
   function tlSplit(text) {
     const s = String(text == null ? '' : text), h = TL_HEAD + '\n';
     let at = s.lastIndexOf(h);
@@ -611,15 +614,18 @@
     const clean = ok && nodes.length > 0 && nodes.length <= 10 && nodes.every((x) => x.t.trim() && chars(x.t.trim()).length <= 1000);
     return { at: at, body: s.slice(0, at).replace(/\n$/, ''), nodes: clean ? nodes.map((x) => ({ p: x.p.trim(), t: x.t.trim() })) : [], clean: clean };
   }
-  function tlBackground(background, nodes) {
-    let bg = String(background == null ? '' : background).trim();
-    const cut = tlSplit(bg);
-    if (cut.at >= 0) bg = (bg.slice(0, cut.at) + bg.slice(cut.at + TL_HEAD.length + 1)).trim();
-    return [bg, TL_HEAD + '\n' + tlText(nodes)].filter(Boolean).join('\n');
+  // 「存成我的版本」先問一次（決定 9：使用者確定了才寫）；「確定存」才真的存
+  function draftAsk(on) {
+    const dr = S.draft;
+    if (!dr || dr.id !== S.id || (on ? dr.st !== 'ok' : dr.st !== 'confirm')) return;
+    dr.st = on ? 'confirm' : 'ok';
+    renderPanel(true);
+    const f = document.querySelector(on ? '[data-a="draft-yes"]' : '[data-a="draft-save"]');
+    if (f) f.focus({ preventScroll: true });
   }
   async function draftSave() {
     const dr = S.draft, id = S.id;
-    if (!dr || dr.st !== 'ok' || dr.id !== id) return;
+    if (!dr || dr.st !== 'confirm' || dr.id !== id) return;   // 同步改成 saving：連按兩下只會存一次
     dr.st = 'saving'; renderPanel(true);
     try {
       // 存之前再讀一次角色：這段時間背景故事被改過、或已經有時間軸，就不蓋過去
@@ -627,15 +633,16 @@
       const has = (Array.isArray(d.timeline) && d.timeline.some((x) => x && String(x.t || '').trim())) || tlSplit(d.background).clean;
       if (has) throw new Error('這段時間角色設定裡已經有人生時間軸了，草稿沒有存。重新讀取看看最新的內容。');
       if (String(d.background || '').trim() !== dr.bg) throw new Error('背景故事在整理之後被改過了，草稿沒有存。請重新整理一次。');
-      const nodes = dr.nodes.map((x) => ({ p: x.p, t: x.t.replace(/\n+/g, ' ') }));
-      await api('/api/characters/' + enc(id), { method: 'PUT', body: { data: { timeline: nodes, background: tlBackground(d.background, nodes) } } });
+      // 只存 data.timeline，背景故事不動（生命檔案和角色設定都先讀 data.timeline）
+      const nodes = dr.nodes.map((x) => ({ p: chars(x.p).slice(0, 40).join(''), t: chars(x.t.replace(/\n+/g, ' ')).slice(0, 1000).join('') }));
+      await api('/api/characters/' + enc(id), { method: 'PUT', body: { data: { timeline: nodes } } });
       if (S.id !== id) return;
       S.draft = null;
       toast('存好了：這是你的版本，之後可以在角色設定改');
       load(id, true);
     } catch (e) {
       if (S.draft !== dr) return;
-      dr.st = 'ok';
+      dr.st = 'confirm';
       renderPanel(true);
       toast(msg(e, '沒有存成功'));
     }
@@ -712,7 +719,9 @@
     else if (a === 'draft') draft();
     else if (a === 'draft-stop') { if (draftJob) draftJob.abort(); }
     else if (a === 'draft-drop') { if (draftJob) { draftJob.abort(); draftJob = null; } S.draft = null; renderPanel(true); }
-    else if (a === 'draft-save') draftSave();
+    else if (a === 'draft-save') draftAsk(true);
+    else if (a === 'draft-no') draftAsk(false);
+    else if (a === 'draft-yes') draftSave();
     else if (a === 'retry') { if (S.id) load(S.id, false, S.tab); else start(); }
     else if (a === 'who') openSheet();
     else if (a === 'pick') pick(b.dataset.id);

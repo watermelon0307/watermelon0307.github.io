@@ -88,6 +88,11 @@
 #lf .lf-act { height: 44px; padding: 0 18px; font-size: 14px; }
 #lf .lf-draft-acts { gap: 10px; margin-top: 16px; }
 #lf .lf-draft-acts :is(.wk-btn, .wk-btn-ghost) { height: 48px; padding: 0 18px; font-size: 14.5px; }
+/* 「存成我的版本」之後先問一次：一塊淡底的確認區，說清楚只加時間軸、背景故事不改 */
+.lf-ask { margin-top: 16px; padding: 14px 16px 16px; border-radius: var(--wk-r-sm, 16px); background: var(--wk-surface-2); }
+.lf-ask p { font: 400 13.5px/1.7 var(--wk-sans); color: var(--wk-ink-2); }
+.lf-ask p b { display: block; margin-bottom: 2px; color: var(--wk-ink); font: 650 15px/1.5 var(--wk-serif, serif); }
+#lf .lf-ask .lf-draft-acts { margin-top: 12px; }
 .lf-wait { display: flex; align-items: center; gap: 12px; min-height: 56px; font: 400 13.5px/1.5 var(--wk-sans); color: var(--wk-ink-2); }
 .lf-wait i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--wk-line-2); border-top-color: var(--wk-acc); animation: lf-spin .9s linear infinite; }
 @keyframes lf-spin { to { transform: rotate(360deg); } }
@@ -199,7 +204,7 @@
 .lf-ex-t time { flex: none; font: 400 12px/1.5 var(--wk-sans); color: var(--wk-ink-3); }
 .lf-ex-b p { margin-top: 2px; font: 400 13.5px/1.65 var(--wk-sans); color: var(--wk-ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .lf-ex-k { display: inline-block; margin: 6px 8px 0 0; font: 500 12px/1.4 var(--wk-sans); color: var(--wk-ink-2); vertical-align: middle; }
-/* 清單裡每一筆的出處只留圖示和字，不加底色和框（一整排膠囊太吵）；字一樣是「AI 寫的（模擬）」 */
+/* 清單裡每一筆的出處只留圖示和字，不加底色和框（一整排膠囊太吵）；字一樣是「AI 生成（模擬）」 */
 .lf-ex-b .lf-src { height: auto; margin-top: 6px; padding: 0; background: none; border: 0; box-shadow: none; vertical-align: middle; }
 .lf-more { display: grid; justify-items: center; gap: 8px; padding: 8px 0 16px; text-align: center; }
 .lf-more .lf-wait { min-height: 44px; }
