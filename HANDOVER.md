@@ -523,7 +523,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試（CI 都會跑）：`node tools/check/dream-store.test.mjs`（77 項，node vm 跑真的 `os/dream-store.js`＋`os/dream.js`＋假 DOM）：第 41 個夢／第 401 句不刪、QuotaExceededError、讀不到不寫、壞 JSON 先備份、封存來回（兩邊有同一個 id 時兩份都留）、9 千字設定【分級】第一段、停真的中止（假 fetch 的 signal）、換一個回覆等待中舊的還在、連按兩下、示範不進記憶、刪除確認寫雲端。`node tools/check/dream.e2e.mjs`（136 項，真的瀏覽器，手機 390×844 和 iPad 820×1180，`DREAM_SHOTS=資料夾` 存截圖）：從畫面做第 41 個夢、提示、真的下載 JSON、封存與拿回、「■ 停」讓外殼收到的 signal 中止、刪除與回到夢裡的確認、上次醒來的小記、截掉設定的提示、每個畫面沒有左右捲動、按鈕至少 44px、字至少 11px。
 - **遷移**：沒有資料表變更；`warmth.dream.v1` 格式不變（只多了選填欄位 `alts`、`demo`、`wakes`、`other`），新 key `warmth.dream.archive.v1`、`warmth.dream.broken.v1`。**回滾**：還原程式即可，封存資料留著（舊程式不讀它，要拿回來只能用新版或手動搬）。**注意**：舊版 `save()` 會把超過 40 個夢、400 句的部分刪掉——已經存了超過 40 個夢的使用者，整個退版後第一次存檔就會丟資料；比較安全的退法是只退 `os/dream.js`／`os/dream.css`／`os/Dream.html`，保留新的 `os/dream-store.js`（舊畫面跟新的 store 一起也能用，只是存檔失敗時舊畫面不會提示）。
 
-## 7u2. 夢境和小劇場用 TA 綁定的模型（2026-12-17）
+## 7ae. 夢境和小劇場用 TA 綁定的模型（2026-12-17）
 
 - **以前**：夢境、小劇場呼叫 `/api/ai/design` 不帶角色，後端用 `A.llm.get()`（預設的 AI），角色設定裡「TA 用的模型」在夢裡、番外裡都沒用。
 - **後端 `POST /api/ai/design` 多一個選填欄位 `characterId`**（`index.app.js`，只動這條路由＋新函式 `ywDesignCid`／`ywDesignRoute`）：字串、1～64 字才收，`ywRoutingRole` 在這個身分的資料庫找得到才用 `A.llm.get({ characterId })`——跟聊天同一條路（綁定的服務和模型、會員只能用官方的 `ywOfficialPick`、新手教學角色、親情鎖的 `ywKinWrap`、國服的 `ywCnWrap`）。找不到（刪掉了、別的身分的、亂填的）就跟沒帶一樣用預設；沒帶時送給模型的選項一個字都沒變。計價不變：帶 `len` 才加 `ywK:'chat'`＋`ywLen`，所以綁定了餘溫官方就照聊天扣（每日額度／虹幣），綁定了自己的服務商就不扣，跟那位角色的聊天一樣；沒有另外的扣點。看圖（`image`）改看實際用的那個模型能不能看圖。
