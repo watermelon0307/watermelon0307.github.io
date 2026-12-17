@@ -10,7 +10,7 @@ try {
   assert.equal(source.split(start).length,2);
   await page.route('**/index.app.js*',r=>r.fulfill({contentType:'text/javascript',
     body:source.replace(start,'(window.rhythmLab=e)')+
-      '\nwindow.rhythmProbe={zE,EyA,ywRhythmSamples,ywInitSweep,M1,d$,ywQuietHours,ywQuietEnd,KeA,ur,EmA,fc,zA,vnA,MxA,ywScheduleRoster,ywContactMotivation,ywNextContact,ywPerceptWho};'}));
+      '\nwindow.rhythmProbe={ywCplTick,zE,EyA,ywRhythmSamples,ywInitSweep,M1,d$,ywQuietHours,ywQuietEnd,KeA,ur,EmA,fc,zA,vnA,MxA,ywScheduleRoster,ywContactMotivation,ywNextContact,ywPerceptWho};'}));
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
     if(window!==top)return;
@@ -113,11 +113,36 @@ try {
     db.setSetting('yw:initMode','none');
     const stop=measure(()=>p.ywInitSweep(e));
     const kept=db.all("SELECT id FROM jobs WHERE status='pending' AND character_id LIKE 'r%' ORDER BY id").map(r=>r.id);
-    return {fill,again,stop,choose,selected,none,valid:map.size,parity,times,shifted:manual===shifted.getTime(),count:scheduled.length,invalid:invalid.length,unique:new Set(scheduled.map(x=>x.character_id)).size,
+    async function checkDisabled(){
+      // 只比對這次工作前後的 SQLite 匯出。不能讓另一個分頁任務的非同步磁碟提交混入。
+      const before=db.raw.exportSnapshot(),saved=db.raw.dirty;
+      let writes=0,count,run,next;
+      db.raw.dirty=function(...args){writes++;return saved.apply(this,args);};
+      try{
+        const counters=measure(()=>{run=p.ywCplTick(e);});
+        count=counters.reads;
+        if(await run!==0)throw Error('unexpected automatic event');
+        next=db.raw.exportSnapshot();
+      }finally{db.raw.dirty=saved;}
+      return {reads:count,writes,unchanged:before.byteLength===next.byteLength &&
+        before.every((b,i)=>next[i]===b)};
+    }
+    const disabled=[await checkDisabled()];
+    db.setSetting('yw:initMode','all');
+    db.setSetting('yw:initQuiet',{enabled:true,start:'12:00',end:'14:00'});
+    disabled.push(await checkDisabled());
+    db.setSetting('yw:initQuiet',{enabled:false,start:'12:00',end:'14:00'});
+    db.run("UPDATE characters SET data=json_set(data,'$.proactiveOff',json('true'))");
+    disabled.push(await checkDisabled());
+    db.setSetting('yw:initMode','chatted');
+    disabled.push(await checkDisabled());
+    return {disabled,fill,again,stop,choose,selected,none,valid:map.size,parity,times,shifted:manual===shifted.getTime(),count:scheduled.length,invalid:invalid.length,unique:new Set(scheduled.map(x=>x.character_id)).size,
       correct:scheduled.every(x=>Number(x.character_id.slice(1))<312),kept,hadBoth:['running','existing'].every(id=>scheduled.some(r=>r.id===id)),
       full:a,indexed:b,samples};
   });
   console.log(JSON.stringify(result));
+  assert.equal(result.disabled.length,4);
+  for(const run of result.disabled)assert.ok(run.reads<=8 && run.writes===0 && run.unchanged);
   assert.equal(result.selected,'r5');
   assert.ok(result.none && result.choose.reads<8 && result.choose.writes===0);
   assert.equal(result.valid,16);

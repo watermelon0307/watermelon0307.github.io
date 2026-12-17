@@ -11,7 +11,7 @@ import {button,chooseCloud,device,sync} from './local-app.mjs';
 const dates={sat:'週六 15 時讀書會',sun:'週日 15 時讀書會',mon:'週一 15 時讀書會'};
 const {browser,base,srv}=await localBrowser();
 const report={browser:browser.version(),scenarios:[],errors:[]};
-const probe='\nwindow.study={Ul,Xn,zA,ywRecallRows,ywMindThread,ywPMEpisodes,KF,mdA};';
+const probe='\nwindow.study={Ul,Xn,zA,ywRecallRows,ywMindThread,ywPMEpisodes,KF,mdA,ywCplTick};';
 const open=(server,name)=>device({browser,base},report.errors,server,name,probe);
 
 async function seed(p){
@@ -73,6 +73,26 @@ async function reconnect(d){
   await d.attach();
   return 'restored';
 }
+// A scheduled eligibility check used to write to SQLite during the cloud
+// confirmation, invalidating the user's choice. Exercise it deterministically.
+async function guardedSnapshot(p){
+  const result=await p.evaluate(async()=>{
+    const a=YWVecMemApp;
+    async function state(){
+      await __yuwenLocal.flush();
+      const rows=a.db.get("SELECT count(*) n FROM relationship WHERE character_id IN ('reader','painter')").n;
+      const bytes=__yuwenLocal.files.get('sqlite:/data/yuwen.db');
+      const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));
+      return {rows,fingerprint};
+    }
+    const before=await state();
+    const result=await study.ywCplTick(a);
+    const after=await state();
+    return {result,rows:after.rows,unchanged:JSON.stringify(before)===JSON.stringify(after)};
+  });
+  assert.deepEqual(result,{result:0,rows:0,unchanged:true});
+  console.log('✓ 兩個角色禁止主動聯絡，背景檢查未建立關係列或改變待確認的本機存檔');
+}
 async function prompt(p){
   return p.evaluate(async dates=>{
     const a=YWVecMemApp,{db}=a, f=study, checks=[];
@@ -129,6 +149,7 @@ async function scenario(divergent){
       assert.equal(action,'wait');
       assert.deepEqual((await state(b.page)).active,[dates.mon]);
       await button(b.page,'use-cloud').waitFor();
+      await guardedSnapshot(b.page);
       if(process.env.STUDY_SHOT)await b.page.screenshot({path:process.env.STUDY_SHOT,animations:'disabled'});
       await chooseCloud(b);
     } else assert.equal(action,'restored');

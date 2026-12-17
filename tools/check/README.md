@@ -84,6 +84,32 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
 
+## V1.5.3 模型清單與轉送收據
+
+使用支援直接執行 TypeScript 的 Node 22.18 以上版本。瀏覽器測試沿用本目錄的 Playwright 設定。資料庫測試需要 `pg`、`initdb` 和 `postgres`，請以非 root 的本機帳號執行。若 PostgreSQL 沒有放在 PATH，請設定 `PG_BIN` 指向含有這兩支程式的目錄。測試自行建立暫存叢集並使用本機 Unix socket，不讀取正式資料庫連線字串。
+
+```sh
+node tools/relay-test/yw-relay.test.mjs
+node tools/relay-test/dispatch.test.mjs
+node supabase/functions/relay/relay_test.ts
+node tools/relay-test/relay-receipts.test.mjs
+node tools/relay-test/dispatch.e2e.mjs
+node tools/relay-test/discovery.e2e.mjs
+node tools/device-test/run.js ime-hw -v
+node tools/device-test/run.js ime-worker -v
+node tools/check/handwriting.e2e.mjs
+node tools/link-test/link.e2e.mjs
+```
+
+- `discovery` 分開檢查兩種協定的角色清單、指定模型的手動測試、取消、拒絕重試和閘道錯頁。角色清單的付費生成請求數必須為 0。
+- `dispatch` 在本機收到完整本文後主動斷線，核對瀏覽器呼叫次數、實際 HTTP 副本、重開後的訊息與錯誤狀態。另以內建 SDK 檢查轉送標頭及串流。瀏覽器可能在連線池重送，傳輸次數沒有固定值，每個副本必須使用相同的隨機識別碼。
+- `relay-receipts` 用 16 條連線測試重複請求和最後三個轉送名額。另測交易回滾、失去資料庫回覆、跨帳號、過期清理及權限。瀏覽器端的資料庫替身和這個實際 PostgreSQL 測試分開執行。
+
+- `handwriting` 使用真實 Worker 和本機 Service Worker，測試連續輸入、取消、立即定字、離線重開以及背景辨識不可用時的復原。單元測試涵蓋計時器、無效回覆、閒置釋放和範本快取上限。
+- `link` 模擬三人聯機的訊息送達與授權。伺服器收件後中斷回程不應造成第二筆訊息，連續未送達後手動重試仍沿用原編號。另依[聯機測試說明](../../docs/warmth-friends.md)在隔離的 PostgreSQL 執行 `guests.e2e.mjs`。
+
+[版本說明](../../docs/warmth-v1.5.3-release.md) 包含轉送服務啟用順序及第三方直連限制。
+
 ## V1.5.2 角色主動聯絡與中斷復原
 
 [升級說明](../../docs/warmth-v1.5.2-release.md)列出恢復聊天、主動聯絡、感知和裝置存檔的行為。以下命令從專案根目錄執行，使用 Node.js 22.18 以上及上述 Playwright 環境。測試使用本機產生的帳號、假裝置與本機模型回覆。

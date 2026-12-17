@@ -21454,7 +21454,13 @@ function ywEm(e) {
   }
   return String(e);
 }
-const ywSdk = (e) => e && typeof e.status == "number" && e.error && typeof e.error == "object" ? Object.assign(new GC(`API 錯誤 ${e.status}: ${ywEm(JSON.stringify(e.error)).slice(0, 300)}`, e.status), { cause: e, ywCode: ywEc(JSON.stringify(e.error)) }) : e;
+function ywSdk(e) {
+  if (e?.cause?.ywRelay) return e.cause;
+  if (typeof e?.status !== "number" || !e.error || typeof e.error !== "object") return e;
+  const body = JSON.stringify(e.error);
+  const ywNoRetry = e.headers?.get?.("x-should-retry")?.toLowerCase() === "false" || !ywMayRepeatGeneration(e.status,body,false);
+  return Object.assign(new GC(`API 錯誤 ${e.status}: ${ywEm(body).slice(0, 300)}`, e.status), { cause: e, ywCode: ywEc(body), ywNoRetry });
+}
 function EdA(e) {
   return typeof e == "string" ? e : e.map((A) => A.type === "text" ? A.text : "[圖片]").join(`
 `);
@@ -21480,7 +21486,15 @@ class QdA {
   apiKey;
   base;
   constructor(A, t, i, n, s) {
-    this.model = t, this.effortChat = i, this.effortTask = n, this.compat = !!s, this.apiKey = A, this.base = s ? C3(s) : "", this.client = new BdA({ apiKey: A, maxRetries: 2, dangerouslyAllowBrowser: true, ...s ? { baseURL: C3(s), defaultHeaders: { authorization: `Bearer ${A}` } } : {} });
+    this.model = t, this.effortChat = i, this.effortTask = n, this.compat = !!s, this.apiKey = A, this.base = s ? C3(s) : "";
+    // 相容服務的實際串流沿用 probeRelay 的憑證與轉送路線。SDK 預設只送 Bearer。
+    this.client = new BdA({
+      apiKey: A, maxRetries: 0, dangerouslyAllowBrowser: true,
+      ...this.compat ? {
+        baseURL: this.base, defaultHeaders: { authorization: `Bearer ${A}`, "x-api-key": A },
+        fetch: (url, init) => ywFx(url, init)
+      } : {}
+    });
   }
   blocks(A, t) {
     const n = (typeof A == "string" ? [{ type: "text", text: A }] : A).map((s) => s.type === "text" ? { type: "text", text: s.text || " " } : { type: "image", source: { type: "base64", media_type: s.mime, data: s.data } });
@@ -21515,7 +21529,8 @@ class QdA {
     const s = n.map((I, C) => ({ role: I.role, content: this.blocks(I.content, C === n.length - 1 && I.role === "user") }));
     A.context && !this.compat && s.push({ role: "system", content: A.context });
     const a = (A.tools ?? []).map((I) => ({ name: I.name, description: I.description, input_schema: I.schema })), ywNew = /fable|mythos|(opus|sonnet|haiku)-[5-9]|claude-[5-9]/.test(this.model), ywAd = ywNew || /(opus|sonnet)-4-[6-9]/.test(this.model);
-    let r = A.deepThinking ? "high" : A.fast ? "low" : A.purpose === "chat" ? this.effortChat : this.effortTask, ywAdd = A.deepThinking ? 8e3 : ywNew ? !this.compat && r === "low" ? 2048 : !this.compat && r === "medium" ? 4096 : 8192 : 0, ywRe = 0, ywTl = 0;
+    const r = A.deepThinking ? "high" : A.fast ? "low" : A.purpose === "chat" ? this.effortChat : this.effortTask, ywAdd = A.deepThinking ? 8e3 : ywNew ? !this.compat && r === "low" ? 2048 : !this.compat && r === "medium" ? 4096 : 8192 : 0;
+    let ywTl = 0;
     let g = "";
     for (let I = 0; I < 5; I++) {
       const C = Date.now(), ywG0 = g.length, ywTh = [], ywFl = () => {
@@ -21545,10 +21560,7 @@ class QdA {
       if (c.stop_reason !== "tool_use" || !d.length) {
         if (!g.slice(ywG0).trim() && (ywTl || !g.trim())) {
           const ywM = c.stop_reason === "max_tokens" || c.stop_reason === "model_context_window_exceeded";
-          if (!ywRe && I < 4) {
-            ywRe = 1, ywM && (ywAdd = Math.max(ywAdd * 2, 8192), A.deepThinking || (r = "low"));
-            continue;
-          }
+          // 空回覆也可能已消耗服務商額度。不要在 SDK 上一層再次送出。
           if (!g.trim()) throw ywFail(ywM ? "length" : "empty", { tl: c.content.some((m) => m.type === "thinking" || m.type === "redacted_thinking") ? 1 : 0 }, null, true);
         }
         ywFl();
@@ -21570,18 +21582,18 @@ class QdA {
     }
     return g;
   }
-  async probe() {
-    if (this.compat) return this.probeRelay();
+  async probe(signal) {
+    if (this.compat) return this.probeRelay(signal);
     const A = [];
-    for await (const n of this.client.models.list({ limit: 30 })) if (A.push(n.id), A.length >= 30) break;
+    for await (const n of this.client.models.list({ limit: 30 }, { maxRetries: 2, signal })) if (A.push(n.id), A.length >= 30) break;
     if (!this.model) return { models: A, reply: "" };
-    const i = (await this.client.messages.create({ model: this.model, max_tokens: 300, output_config: { effort: "low" }, messages: [{ role: "user", content: "用繁體中文回一句很短的「你好」。" }] })).content.filter((n) => n.type === "text").map((n) => n.text).join("");
+    const i = (await this.client.messages.create({ model: this.model, max_tokens: 300, output_config: { effort: "low" }, messages: [{ role: "user", content: "用繁體中文回一句很短的「你好」。" }] }, { signal })).content.filter((n) => n.type === "text").map((n) => n.text).join("");
     return { models: A, reply: i };
   }
-  async probeRelay() {
+  async probeRelay(signal) {
     const A = { "content-type": "application/json", "x-api-key": this.apiKey, authorization: `Bearer ${this.apiKey}`, "anthropic-version": "2023-06-01" };
     let t = [];
-    const i = await ywFx(`${this.base}/v1/models`, { headers: A }), n = await i.text();
+    const i = await ywFx(`${this.base}/v1/models`, { headers: A, signal }), n = await i.text();
     if (i.ok && !Yf(n)) try {
       t = (JSON.parse(n).data ?? []).map((g) => g.id).slice(0, 200);
     } catch {
@@ -21591,7 +21603,7 @@ class QdA {
       if (!t.length) throw new GC("API 錯誤 404: 連得上，但沒有拿到模型清單。請在「模型」填上名稱再測一次", 404);
       return { models: t, reply: "" };
     }
-    const s = await ywFx(`${this.base}/v1/messages`, { method: "POST", headers: A, body: JSON.stringify({ model: this.model, max_tokens: 300, messages: [{ role: "user", content: "用繁體中文回一句很短的「你好」。" }] }) }), a = await s.text();
+    const s = await ywFx(`${this.base}/v1/messages`, { method: "POST", headers: A, signal, body: JSON.stringify({ model: this.model, max_tokens: 300, messages: [{ role: "user", content: "用繁體中文回一句很短的「你好」。" }] }) }), a = await s.text();
     if (!s.ok || Yf(a)) throw cl(s.status, a);
     let r = "";
     try {
@@ -21688,7 +21700,17 @@ function E3(e) {
   const A = Math.max(0, Number(e.prompt_tokens) || 0), t = e.prompt_tokens_details, ywCt = t?.cached_tokens ?? e.prompt_cache_hit_tokens ?? e.cached_tokens, i = Math.min(A, Math.max(0, Number(ywCt) || 0));
   return { input: A - i, output: Math.max(0, Number(e.completion_tokens) || 0), cacheRead: i, ck: ywCt != null };
 }
-const fdA = /* @__PURE__ */ new Set([400, 422, 500, 501]);
+// 收到服務商的拒絕才可修正參數。網路錯誤與 5xx 都不足以確認上次沒有執行。
+function ywMayRepeatGeneration(status, body, official) {
+  let note;
+  try { note = JSON.parse(body)?.warmth?.err; } catch {}
+  if (note?.retry === false || note?.billing === "pending") return false;
+  if (status === 400 || status === 422) return true;
+  if (status === 429 && !note) return !/quota|billing|insufficient|balance|credit|額度|额度|用完|餘額|余额/i.test(body);
+  // 只有官方服務可確認這筆收據已退回或重複請求未新增扣款。
+  return official && note?.retry === true &&
+    (note.billing === "refunded" || note.billing === "reused" || (!note.billing && note.refunded === true));
+}
 function ywPx(e, p, P) {
   if (!e || typeof e != "object") return {};
   const o10 = {}, st2 = P?.ywSt?.(), fam = P ? ywFam(P.baseUrl, P.model) : null;
@@ -21875,7 +21897,7 @@ const ywNap = (ms2, sig) => new Promise((res, rej) => {
     try {
       return await P.ywRun(A, t22, i);
     } catch (e) {
-      if (!(e instanceof AJ || e instanceof GC && e.status === 400) || A.signal?.aborted) throw e;
+      if (!(e instanceof AJ || e instanceof GC && e.status === 400) || e.ywNoRetry || A.signal?.aborted) throw e;
       if (n) {
         e instanceof AJ && this.mark(this.imgs(A.messages));
         throw e;
@@ -22261,7 +22283,8 @@ async function ywGuard(P, A, cb2, call) {
     if (ok2) return D.th && cb2?.onThinking?.(D.th[0], D.th[1]), cb2?.onFinish?.({ reason: D.fr, truncated: D.fr === "length" || D.fr === "max_tokens" || D.fr === "dropped" }), out;
     if (D.html) throw Object.assign(cl(200, D.html), { ywWhy: "provider" });
     const w = D.err || !D.n && D.raw ? "provider" : D.rf ? "refusal" : D.fr === "content_filter" || D.pf || /safety|recitation|blocklist|prohibited|spii/i.test(D.fr) ? "filter" : cut ? "length" : saw ? "think" : "empty";
-    if (!A.requireImage && A.tag !== "flow-studio" && !again && !D.tc && (w === "length" || w === "think" || w === "empty")) {
+    // 自訂供應商沒有餘溫收據。即使 200 是空內容或只有推理，也可能計費。
+    if (A.ywWid && globalThis.YWOfficial?.is?.(P.baseUrl) && !A.requireImage && A.tag !== "flow-studio" && !again && !D.tc && (w === "length" || w === "think" || w === "empty")) {
       again = 1, boost = w === "empty" ? 0 : 1;
       continue;
     }
@@ -22311,7 +22334,7 @@ class mdA {
     try {
       out = await this.run(A, vis, t, i);
     } catch (n) {
-      if (!img || !(n instanceof GC) || n.status !== 400 || A.signal?.aborted) throw n;
+      if (!img || !(n instanceof GC) || n.status !== 400 || n.ywNoRetry || A.signal?.aborted) throw n;
       return ywNI.fail(A, n, k, (B) => this.run(B, false, t, i));
     }
     const D = A.ywP?.D;
@@ -22529,7 +22552,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       ywD.tc += Y.length;
       ywD.tl = f.length;
       if (!Y.length && ywTr && !d.trim() && A.ywP) {
-        if (!ywLr && B < 4) {
+        if (!ywLr && B < 4 && A.ywWid && globalThis.YWOfficial?.is?.(this.baseUrl) && A.tag !== "flow-studio") {
           ywLr = 1;
           ywPl = Object.assign(ywPlan(this, this.ywExtra?.thinking !== true, 1, A.maxTokens), { D: ywD });
           continue;
@@ -22557,16 +22580,10 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
     const st2 = this.ywSt(), ywL = ywO?.list ?? null;
     let ywC = ywO?.ctl ?? null, ywI = ywO?.ci ?? 0, ywN = ywO?.on ?? null, ywA2 = st2.nb ? 0 : ywO?.add ?? 0, ywT = 0, ywDc = 0, ywDa = 0, ywCap = 0, ywSh = 0, ywCx = 0;
     t = { ...t };
-    const i = () => {
+    const official = !!globalThis.YWOfficial?.is?.(this.baseUrl);
+    const ywGo = () => {
       const x = ywC ?? ywN;
       return ywWait((sg) => ywFx(`${this.baseUrl}/chat/completions`, { method: "POST", signal: sg, headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` }, body: JSON.stringify({ model: this.model, [this.tokenParam]: A + ywA2, ...t, ...x ?? {}, ...x?.chat_template_kwargs && t.chat_template_kwargs ? { chat_template_kwargs: { ...t.chat_template_kwargs, ...x.chat_template_kwargs } } : {}, ...t.stream && this.streamUsage ? { stream_options: { include_usage: true } } : {} }) }), ywSig, !!t.stream);
-    }, ywGo = async () => {
-      try {
-        return await i();
-      } catch (e) {
-        if (requireImage || ywSig?.aborted || ywT || e?.ywWhy === "timeout") throw e;
-        return ywT = 1, await ywNap(450, ywSig), i();
-      }
     };
     let n = await ywGo(), s = false, a = false, r = false;
     const g = () => {
@@ -22577,10 +22594,11 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       else this.streamUsage = true;
     };
     for (let I = 0; I < 8 && !n.ok; I++) {
-      const ywNoR = n.headers?.get?.("x-should-retry") === "false", ywQ = n.status === 400 || n.status === 422, C = !ywNoR && !!t.stream && this.streamUsage && fdA.has(n.status), ywR = !ywNoR && ywT < 2 && (n.status === 408 || n.status === 429 || n.status >= 502 && n.status <= 504 || n.status >= 520 && n.status <= 529 || n.status === 546);   /* 12/10：上游忙（502 overloaded）、餘溫後端資源不足（546）最多自動再試兩次，間隔拉長；失敗不扣點 */
-      if (requireImage && (ywNoR || !ywQ)) break;
-      if (!ywQ && !C && !ywR) break;
+      const ywQ = n.status === 400 || n.status === 422, C = ywQ && !!t.stream && this.streamUsage;
+      const ywR = ywT < 2 && (n.status === 429 || official && (n.status === 408 || n.status >= 502 && n.status <= 504 || n.status >= 520 && n.status <= 529 || n.status === 546));
+      if (n.headers?.get?.("x-should-retry")?.toLowerCase() === "false" || ywSig?.aborted || (!ywQ && (requireImage || !ywR))) break;
       const c = await n.text(), ywH = (k) => new RegExp(k + "(?![A-Za-z_])").test(c), ywX = ywCtxRe.test(c), ywU = ywX || ywKnownRe.test(c);
+      if (!ywMayRepeatGeneration(n.status, c, official)) throw g(), Object.assign(cl(n.status, c),{ywNoRetry:true});
       // 僅已知參數相容性問題可調參，無法辨識或拒絕圖片時不要重送。
       if (requireImage && (ywNI.why(c)!=="other" || !/max_(?:completion_)?tokens|reasoning|thinking|stream_options|include_usage|chat_template_kwargs/i.test(c))) throw cl(n.status,c);
       let ywK;
@@ -22598,21 +22616,21 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       else if (ywQ && ywA2 && ywSh < 3 && !ywX && ywOutRe.test(c)) {
         const T = A + ywA2, ns = (c.match(/\d{3,7}/g) || []).map(Number).filter((v) => v >= A && v < T), cap = ns.length ? Math.max(...ns) : ywSh < 2 ? Math.floor(T / 2) : 0;
         ywSh++, ywA2 = Math.max(0, cap - A), ywCap = ywA2 ? cap : -1;
-      } else if (C && (!ywQ || !ywU || /stream_options|include_usage/i.test(c))) {
+      } else if (C && (!ywU || /stream_options|include_usage/i.test(c))) {
         this.streamUsage = false, s = true, a = /stream_options|include_usage/i.test(c), n = await ywGo(), r = n.ok;
         continue;
       } else if (ywQ && ywC && !ywU) ywC = null, ywDc = 1, ywA2 && (ywA2 = Math.max(ywA2, ywO?.add0 ?? 0));
       else if (ywQ && ywA2 && !ywCx && !ywU) ywA2 = 0, ywDa = 1;
-      else if (ywR && !/quota|billing|insufficient|balance|credit/i.test(c)) ywT++, await ywNap(n.status === 429 ? 1500 * ywT : ywT === 1 ? 1500 : 5000, ywSig);
+      else if (ywR) ywT++, await ywNap(n.status === 429 ? 1500 * ywT : ywT === 1 ? 1500 : 5000, ywSig);
       else throw g(), cl(n.status, c);
       n = await ywGo();
     }
-    if (g(), !n.ok) throw cl(n.status, await n.text());
+    if (g(), !n.ok) throw Object.assign(cl(n.status, await n.text()),{ywNoRetry:n.headers?.get?.("x-should-retry")?.toLowerCase() === "false"});
     return (ywDc || ywDa || ywCap) && (ywDc && (st2.ci = -2), ywCap > 0 && (st2.cap = ywCap, delete st2.nb), (ywDa || ywCap < 0) && (st2.nb = 1, st2.cap = 0), ywMem.put(st2)), n;
   }
-  async probe() {
+  async probe(signal) {
     let A = [];
-    const t = await ywFx(`${this.baseUrl}/models`, { headers: { authorization: `Bearer ${this.apiKey}` } });
+    const t = await ywFx(`${this.baseUrl}/models`, { signal, headers: { authorization: `Bearer ${this.apiKey}` } });
     if (t.ok) {
       const a = await t.text();
       if (Yf(a)) {
@@ -22627,7 +22645,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       if (t.status === 401 || t.status === 403 || !this.model) throw cl(t.status, a);
     }
     if (!this.model) return { models: A, reply: "" };
-    const i = await this.complete(400, { messages: [{ role: "user", content: "用繁體中文回一句很短的「你好」。" }], ...ywPx(this.ywExtra, "chat", this) }, void 0, ywPlan(this, true, 0, 400)), n = await i.text();
+    const i = await this.complete(400, { messages: [{ role: "user", content: "用繁體中文回一句很短的「你好」。" }], ...ywPx(this.ywExtra, "chat", this) }, signal, ywPlan(this, true, 0, 400)), n = await i.text();
     if (Yf(n)) throw cl(i.status, n);
     const s = JSON.parse(n);
     return { models: A, reply: s.choices?.[0]?.message?.content ?? "" };
@@ -22881,6 +22899,12 @@ function ywErrOf(e, o = {}) {
   const lead = /^API 錯誤 (\d{3}):\s*/.exec(raw), st = +(e && typeof e == "object" ? e.status ?? e.statusCode : 0) || (lead ? +lead[1] : 0), body = lead ? raw.slice(lead[0].length) : raw, tail = /（([a-z_]{2,32})）\s*$/.exec(body), code = String(e && typeof e == "object" && e.ywCode || tail?.[1] || "").toLowerCase(), why = String(e && typeof e == "object" && e.ywWhy || ""), rel = String(e && typeof e == "object" && e.ywRelay || ""), nm = String(e && typeof e == "object" && e.name || ""), off = !!o.official || /餘溫官方|餘溫商城|虹幣/.test(body) || /^(auth|not_ready|no_tables|quota|coins|cap|too_fast|billing_unknown|charge_conflict|charge_reuse|flow_unsettled|upstream|upstream_[a-z_]+)$/.test(code) && /[一-鿿]/.test(body), bc = `${body} ${code}`, has = (re) => re.test(bc), down = () => globalThis.navigator?.onLine === false;
   let k = "unknown", title = "", hint = null;
   if (/未成年|未滿 ?18|滿 ?18 ?歲|18 ?歲以上/.test(body)) k = "adult", hint = body.replace(/（[a-z_]+）\s*$/, "").slice(0, 200);
+  else if (rel === "account") k = "relogin", title = "登入帳號已變更", hint = "請回到原本的帳號確認傳送紀錄。";
+  else if (rel === "unconfirmed") {
+    k = "network";
+    title = "這次傳送尚未確認";
+    hint = "已停止自動重送。請先核對服務商用量。若確認未送達，可先留空模型名稱測試連線，只查清單。";
+  }
   else if (rel === "auth") k = "relogin";
   else if (rel === "rate" || rel === "timeout" || rel === "server") {
     k = rel;
@@ -23080,10 +23104,11 @@ class LdA {
   reset() {
     this.cache.clear();
   }
-  async test(A) {
+  async test(A, signal) {
     const t = Date.now();
     try {
-      const n = await this.create(A, A.model).probe();
+      if (signal?.aborted) throw new DOMException("Aborted","AbortError");
+      const n = await this.create(A, A.model).probe(signal);
       return { ok: true, latencyMs: Date.now() - t, models: n.models, reply: n.reply };
     } catch (i) {
       return { ok: false, latencyMs: Date.now() - t, models: [], error: kdA(i, { modelGiven: !!A.model }) };
@@ -23092,6 +23117,10 @@ class LdA {
 }
 const NdA = { key: "金鑰不對、已失效，或沒有使用這個服務的權限。重新複製一次金鑰，注意前後不要多貼空白。", url: "網址不對：確認填的是 API 網址（通常以 /v1 結尾），不是網站首頁；中轉站請試試切換「OpenAI 格式／Claude 格式」。", model: "模型名稱不對，或這把金鑰不能用這個模型。名稱要和服務商清單上的一模一樣（大小寫、連字號都要對），可以先留空只查模型清單。" };
 function kdA(e, A = {}) {
+  if (e?.ywRelay === "unconfirmed" || e?.ywRelay === "account") {
+    const result = ywErrOf(e);
+    return { code: result.title, message: result.title, hint: result.hint };
+  }
   // 546（WORKER_RESOURCE_LIMIT）：是餘溫後端（Supabase Edge Function）這一次用完了運算資源，不是服務商、也不是金鑰
   if ((e?.status ?? 0) === 546 || /WORKER_RESOURCE_LIMIT|not having enough compute resources/i.test(String(e?.message ?? e))) return { code: "HTTP 546・伺服器資源", message: String(e?.message ?? e).slice(0, 300), hint: "問題在「餘溫的伺服器」，不是服務商、也不是你的金鑰：處理這次請求的後端一時用完了運算資源（常見於剛更新後端、或同時很多人用的時候）。等十幾秒再按一次；一直這樣請用「錯誤回報」告訴我們。", cause: "server", causeLabel: "餘溫的伺服器" };
   // 餘溫官方回「要先登入」：是登入過期或沒登入，不是金鑰的問題（官方不用填金鑰）
@@ -34483,22 +34512,22 @@ function SMA(e, A) {
   const t = _1(e, A);
   return t ? e.db.get("SELECT COUNT(*) n FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL", t)?.n ?? 0 : 0;
 }
-function bg(e, A, t) {
+function bg(e, A, t, persist = true) {
   const i = e.data.tuning.relationship, n = e.now(), s = e.db.get("SELECT * FROM relationship WHERE character_id = ?", A.id);
   if (!s) {
     const g = t ? lfA({ startRelation: A.data.growth?.startRelation, relation: A.data.relation, kind: A.kind, userMessages: SMA(e, A.id) }, i) : 0, I = rfA(g, n.getTime(), Ye(n));
-    return t && _C(e, A.id, I), I;
+    return t && persist && _C(e, A.id, I), I;
   }
   const a = yMA(s);
   if (!t) return a;
   const r = ufA(a, n.getTime(), Ye(n), i);
-  return (r.applied !== 0 || r.state !== a) && _C(e, A.id, r.state), r.state;
+  return persist && (r.applied !== 0 || r.state !== a) && _C(e, A.id, r.state), r.state;
 }
-function _o(e, A) {
+function _o(e, A, persist = true) {
   const t = zA(e.db, A);
   if (!t) return null;
   const i = pi(t);
-  return { ...bg(e, t, i), characterId: A, track: wi(e, t), enabled: i };
+  return { ...bg(e, t, i, persist), characterId: A, track: wi(e, t), enabled: i };
 }
 function GZ(e, A) {
   const t = e.data.tuning.relationship, i = e.data.relationshipEvents, n = _o(e, A), s = !!n?.enabled, a = n?.track ?? "romance", r = n?.stage ?? 0, g = {};
@@ -45308,7 +45337,8 @@ function ywCplGate(e, ch, level) {
   if (ywMinorOn(e)) return { ok: false, why: "minor" };
   if (!ywToneOk(e, ch)) return { ok: false, why: "romance" };
   if (pi(ch)) {
-    const r = _o(e, ch.id);
+    // 背景查詢只計算目前狀態，不為此建立關係紀錄或觸發雲端同步。
+    const r = _o(e, ch.id, false);
     if (!r || r.track !== "romance") return { ok: false, why: "romance" };
     if (r.stage < (level === "invite" ? 4 : 3)) return { ok: false, why: "stage", stage: r.stage, stageName: io(r.stage, "romance") };
     return { ok: true, stage: r.stage, stageName: io(r.stage, "romance") };
@@ -45403,8 +45433,10 @@ function ywCplUserMsgs(e, cid) {
   return conv ? e.db.get("SELECT COUNT(*) n FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL", conv)?.n ?? 0 : 0;
 }
 // 誰可以邀請、什麼時候：門檻（戀人以上）＋聊過至少 10 句或認識 3 天以上＋沒有進行中的邀請＋冷卻；全站一天最多一封新邀請
-function ywCplCanInvite(e, ch) {
-  if (!ywCplGate(e, ch, "invite").ok || ywRelOff(e, ch, "proactive") || ywInitOff(e, ch)) return false;   // 拉黑、暫停、限制主動：不再邀請你
+function ywCplCanInvite(e, ch, mode, chatted) {
+  if (!ch || !ywInitOf(e,ch,mode,chatted?.has(JSON.stringify([ch.id]))).ok ||
+      ywRelOff(e,ch,"proactive") || !ywCplGate(e,ch,"invite").ok) return false;
+  ywCplDb(e);
   const now = e.now().getTime(), sp = ywCplRow(e, ch.id);
   if (sp && sp.status === "active") return false;
   if (sp && sp.status === "closed" && now - Number(sp.updated_at) < 30 * ywCplDay) return false;
@@ -45418,18 +45450,29 @@ function ywCplCanInvite(e, ch) {
   return ywCplUserMsgs(e, ch.id) >= 10 || now - Number(ch.createdAt) >= 3 * ywCplDay;
 }
 async function ywCplTick(e) {
-  ywCplDb(e);
+  // 空資料庫略過建表。既有待處理紀錄仍照常到期。
   const now = e.now().getTime();
-  for (const r of e.db.all("SELECT * FROM couple_invites WHERE status = 'pending'")) {
+  const exists = ywCplReady.has(e.db) || e.db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='couple_invites'");
+  const pending = exists ? e.db.all("SELECT * FROM couple_invites WHERE status = 'pending'") : [];
+  if (pending.length) ywCplDb(e);
+  for (const r of pending) {
     const ch = zA(e.db, r.character_id);
     if (now - Number(r.created_at) > 7 * ywCplDay || !ywCplGate(e, ch, "invite").ok) ywCplAnswer(e, r, "expired");
   }
   const day = ywCplToday(e), log = e.db.getSetting("couple:invited", {});
-  if (log.day === day) return 0;
+  const mode = ywInitMode(e);
+  if (mode === "none" || log.day === day || ywQuietEnd(ywQuietHours(e),e.now()) !== null) return 0;
+  const chatted = mode === "chatted" ? ywChattedSet(e) : null;
   for (const ch of En(e.db)) {
-    if (!ywCplCanInvite(e, ch)) continue;
-    const useModel = log.llm !== day, line = await ywCplInviteLine(e, ch, useModel);
-    if (!ywCplCanInvite(e, ch)) continue;
+    if (!ywCplCanInvite(e,ch,mode,chatted)) continue;
+    const useModel = log.llm !== day;
+    const line = await ywBackgroundWrite(e,ch.id,["invite"],
+      role => !ywInitOff(e,role) && ywQuietEnd(ywQuietHours(e),e.now()) === null,
+      async (_,current) => {
+        const text = await ywCplInviteLine(e,ch,useModel);
+        return current() ? text : null;
+      });
+    if (!line || !ywCplCanInvite(e,zA(e.db,ch.id))) return 0;
     const id = Ze("cpi_");
     let mid = null;
     if (!ch.data.proactiveOff && !ywRelOff(e, ch, "proactive")) {
@@ -45915,6 +45958,7 @@ ${l.text}`).join("\n\n")}
 // 打開情侶空間（POST /api/couple/check）時在背景跑，不讓頁面等；寫好了用 refresh 通知頁面重讀。同一個空間同時只跑一輪
 const ywCplBusy = /* @__PURE__ */ new Set();
 function ywCplDailySoon(e) {
+  ywCplDb(e);
   for (const r of e.db.all("SELECT character_id FROM couple_spaces WHERE status = 'active'")) {
     const cid = r.character_id;
     if (ywCplBusy.has(cid)) continue;
@@ -47703,12 +47747,22 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     if (E.kind !== "anthropic" && E.kind !== "openai") return c.json({ error: "kind 錯誤" }, 400);
     const d = A.llm.save(E);
     return E.makeDefault && A.llm.setDefault(d.id), c.json({ id: d.id, ...A.llm.providerStatus() });
+  }), i.get("/api/providers/:id/models", async (c) => {
+    // 角色讀取可用模型不做測試生成，也不把儲存的模型名稱帶入 probe。
+    const config = A.llm.configs().find(p => p.id === c.req.param("id"));
+    if (!config?.apiKey) return c.json({models:[]});
+    const signal = c.req.raw.signal;
+    const result = await A.llm.test({...config, model:""}, signal);
+    const active = !signal.aborted && globalThis.YWIdn?.isCurrent?.() !== false;
+    return c.json({models: active && result.ok ? result.models : []});
   }), i.delete("/api/providers/:id", (c) => (A.llm.remove(c.req.param("id")), c.json(A.llm.providerStatus("list")))), i.post("/api/providers/:id/default", (c) => (A.llm.setDefault(c.req.param("id")), c.json(A.llm.providerStatus()))), i.post("/api/providers/test", async (c) => {
     const E = await c.req.json(), d = E.id ? A.llm.configs().find((y) => y.id === E.id) : void 0, f = E.apiKey && !E.apiKey.includes("…") ? E.apiKey.trim() : "", m = { id: d?.id ?? "probe", preset: E.preset ?? d?.preset ?? "custom", name: E.name ?? d?.name ?? "test", kind: E.kind ?? d?.kind ?? "openai", baseUrl: (E.baseUrl ?? d?.baseUrl ?? "").trim(), model: (E.model ?? d?.model ?? "").trim(), apiKey: f || d?.apiKey || "", extra: E.extra !== void 0 ? ywSx(E.extra) : d?.extra };
     if (!m.apiKey) return c.json({ ok: false, latencyMs: 0, models: [], error: { code: "NO_KEY", message: "還沒有金鑰", hint: "問題在「金鑰」。先貼上金鑰再測試。", cause: "key", causeLabel: "金鑰" } });
-    const p = await A.llm.test(m);
-    if (!p.ok && m.preset === "relay" && /^HTTP (400|404|405)|網頁/.test(p.error?.code ?? "")) {
-      const y = m.kind === "openai" ? "anthropic" : "openai", S = await A.llm.test({ ...m, kind: y });
+    const signal = c.req.raw.signal;
+    const p = await A.llm.test(m, signal);
+    // 只查清單時才可自動切換協定。已測試生成時，錯頁可能來自已收到本文的閘道。
+    if (!p.ok && !m.model && !signal.aborted && m.preset === "relay" && /^HTTP (400|404|405)|網頁/.test(p.error?.code ?? "")) {
+      const y = m.kind === "openai" ? "anthropic" : "openai", S = await A.llm.test({ ...m, kind: y }, signal);
       if (S.ok) return c.json({ ...S, kind: y });
     }
     return c.json({ ...p, kind: m.kind });
@@ -52029,13 +52083,20 @@ function dTA({ np: e, onClose: A }) {
 function hTA(e, A) {
   return e?.model ? e.model : A.llm.provider === "mock" ? "離線示範" : A.llm.model;
 }
+async function ywProviderModels(id, signal) {
+  const result = await fh("GET", "/api/providers/" + encodeURIComponent(id) + "/models", void 0, signal);
+  return result?.models ?? [];
+}
 function fTA({ open: e, onClose: A, characterId: t, current: i }) {
   const n = Ct(), [s, a] = M.useState(null), [r, g] = M.useState(i?.providerId ?? ""), [I, C] = M.useState(i?.model ?? ""), [B, c] = M.useState([]);
   M.useEffect(() => {
     e && oA.get("/api/providers").then(a);
   }, [e]), M.useEffect(() => {
     if (!e || !r) return c([]);
-    oA.post("/api/providers/test", { id: r }).then((d) => c(d.models ?? []));
+    const controller = new AbortController(), {signal} = controller;
+    ywProviderModels(r,signal).then(models => { if (!signal.aborted) c(models); },
+      () => { if (!signal.aborted) c([]); });
+    return () => controller.abort();
   }, [e, r]);
   const E = async (d, f) => {
     await oA.put(`/api/characters/${t}`, { data: { model: d || f ? { providerId: d || void 0, model: f || void 0 } : void 0 } }), await _A.refreshLists(), A();

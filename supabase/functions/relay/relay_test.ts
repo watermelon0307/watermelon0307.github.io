@@ -35,7 +35,7 @@ function setup(o: Opts = {}) {
       return Response.json(o.day === "over" ? { ok: false, n: b.p_max, max: b.p_max } : { ok: true, n: rpc.length, max: b.p_max });
     }
     up.push({ url: String(url), init });
-    return new Response('data: {"ok":1}\n\n', { status: 200, headers: { "content-type": "text/event-stream", "x-request-id": "r1", "set-cookie": "s=1" } });
+    return new Response('data: {"ok":1}\n\n', { status: 200, headers: { "content-type": "text/event-stream", "x-request-id": "r1", "set-cookie": "s=1", "x-should-retry": "false" } });
   }) as typeof fetch;
   const asked: string[] = [];
   const resolve = o.dns ? async (h: string) => { asked.push(h); return o.dns![h] || []; } : null;
@@ -61,7 +61,7 @@ const T = "https://relay.example.com/v1/chat/completions";
   const { h } = setup();
   const r = await h(req(null, { tok: null }));
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { ok: true, v: 2, login: true, dns: "off" });
+  assert.deepEqual(await r.json(), { ok: true, v: 3, login: true, dns: "off" });
   const { h: h2 } = setup({ dns: { "example.com": ["93.184.216.34"] } });
   assert.equal((await (await h2(req(null, { tok: null }))).json()).dns, "on", "查得到 DNS 會寫出來（部署後確認用）");
 }
@@ -96,10 +96,11 @@ for (const [name, tok] of [["沒帶登入", null], ["網站的公開金鑰", "sb
   const { h, up, log, rpc } = setup();
   const r = await h(req(T, { key: "Bearer sk-user", extra: { "anthropic-version": "2023-06-01", cookie: "x=1", "x-forwarded-for": "1.2.3.4" } }));
   assert.equal(r.status, 200);
-  assert.equal(r.headers.get("x-warmth-relay"), "2");
+  assert.equal(r.headers.get("x-warmth-relay"), "3");
   assert.equal(r.headers.get("x-warmth-relay-error"), null, "中轉站自己的回應不帶 relay 的錯誤標頭");
   assert.equal(r.headers.get("content-type"), "text/event-stream", "串流原樣回來");
   assert.equal(r.headers.get("set-cookie"), null, "上游的 cookie 不帶回來");
+  assert.equal(r.headers.get("x-should-retry"), "false", "禁止再次提交的標頭須傳給用戶端");
   assert.equal(await r.text(), 'data: {"ok":1}\n\n');
   assert.equal(up.length, 1);
   const sent = up[0].init.headers as Headers;
@@ -186,6 +187,7 @@ for (const to of ["https://127.0.0.1/v1/chat/completions", "https://localhost/v1
   for (const o of ["capacitor://localhost", "https://localhost", "http://localhost:5173", "https://watermelon0307.github.io"]) {
     const r = await h(req(T, { method: "OPTIONS", origin: o, tok: null }));
     assert.equal(r.status, 204); assert.equal(r.headers.get("access-control-allow-origin"), o, "允許 " + o);
+    assert.match(String(r.headers.get("access-control-expose-headers")), /x-should-retry/);
     assert.match(String(r.headers.get("access-control-expose-headers")), /x-warmth-relay-error/, "前端讀得到 relay 的錯誤標頭");
   }
   const bad = await h(req(T, { origin: "https://evil.example" }));
