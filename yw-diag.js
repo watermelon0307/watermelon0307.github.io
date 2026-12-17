@@ -49,7 +49,14 @@
   }
   function errors() { return list.map(function (item) { return Object.assign({}, item); }); }
   window.addEventListener('error', function (e) { push({ m: e.message || (e.error && e.error.message) || '資源載入失敗', s: e.filename || (e.target && (e.target.src || e.target.href)) || '', l: e.lineno, p: cur() }); }, true);
-  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; push({ m: 'Promise：' + (r && (r.message || r)) , s: r && r.stack ? String(r.stack).split('\n')[1] : '', p: cur() }); });
+  // 堆疊只用來找最上面那一格（出錯的地方）的檔案與行號，網址交給 record() 只留允許的檔名。
+  // 只認堆疊格的寫法——Chrome「at 函式 (網址:行:欄)」、Firefox／Safari「函式@網址:行:欄」——訊息那一行可能有私人內容，不拿來猜。
+  function where(stack) {
+    var m = /^(?:[ \t]*at (?:[^\n]*?\()?|[^@\n]*@)?([a-z][a-z0-9+.-]*:\/\/[^\s()]+?):(\d+):\d+\)?$/im.exec(typeof stack === 'string' ? stack : '');
+    return m ? { s: m[1], l: Number(m[2]) } : { s: '', l: 0 };
+  }
+  // 分類固定寫 'Promise'：原因可能是 Symbol 或讀了會丟錯的物件，拿來接字串會讓這個處理函式自己出錯。
+  window.addEventListener('unhandledrejection', function (e) { var w = { s: '', l: 0 }; try { w = where(e.reason && e.reason.stack); } catch (err) { /* 拿不到堆疊就只記分類 */ } push({ m: 'Promise', s: w.s, l: w.l, p: cur() }); });
   function cur() { try { return pageName(window.WarmthOS && window.WarmthOS.current); } catch (e) { return ''; } }
   // 最近開過的畫面（每 2 秒看一次）
   setInterval(function () { var c = cur(); if (c && pages[pages.length - 1] !== c) { pages.push(c); if (pages.length > 8) pages.shift(); } }, 2000);
