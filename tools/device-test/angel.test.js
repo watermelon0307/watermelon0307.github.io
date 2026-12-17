@@ -544,6 +544,107 @@ module.exports = async function (t) {
     t.ok(stopped && result.ai===0,'取消背景工作中止上游模型，沒有遲到的動態');
   }
 
+  t.section('個人頁、社群討論共用分頁游標：45 則分三頁讀完，不重複、不漏；游標在後端驗證');
+  {
+    const D = mkD();
+    A.sync(D);
+    const cm = A.communities(D).find((c) => c.name === '攝影同好');
+    t.ok(cm, '有攝影社群可以測');
+    A.join(D, cm.id, true);
+    // 一半的貼文擠在同一毫秒，另一半一分鐘一則：游標要靠 (時間, id) 才不會漏
+    const ins = (id, author, at, community) => D.db.run("INSERT INTO an_posts(id,author,kind,text,community,gen,basis,vis,created_at) VALUES(?,?,'post',?,?,'ai','{}','public',?)", id, author, id, community || null, at);
+    for (let i = 0; i < 45; i++) ins('cp' + String(i).padStart(2, '0'), i % 2 ? 'c_a' : 'official_xiatang', i < 22 ? T0 - 3600e3 : T0 - 3600e3 + (i - 21) * 6e4, cm.id);
+    for (let i = 0; i < 45; i++) ins('pp' + String(i).padStart(2, '0'), 'c_b', i < 25 ? T0 - 7200e3 : T0 - 7200e3 - (i - 24) * 6e4, null);
+    // 社群
+    const c1 = A.community(D, cm.id);
+    t.eq(c1.posts.length, 20, '社群第一頁 20 則');
+    t.ok(c1.more && c1.moreId, '社群有 more／moreId 游標');
+    const got = c1.posts.map((p) => p.id);
+    let page = c1, pages = 1;
+    // 讀第二頁之前，社群又來了兩則新討論（一則和第一頁最舊那則同一毫秒）
+    ins('cnew1', 'c_a', D.now(), cm.id); ins('zz_same_ms', 'c_a', c1.more, cm.id);
+    while (page.more && pages < 10) { page = A.feed(D, { community: cm.id, before: String(page.more), beforeId: page.moreId }); got.push(...page.posts.map((p) => p.id)); pages++; }
+    t.eq(pages, 3, '社群 45 則三頁讀完（20＋20＋5）');
+    const old = got.filter((id) => id.startsWith('cp'));
+    t.ok(old.length === 45 && new Set(old).size === 45, '社群 45 則每則剛好一次：不重複、不漏');
+    t.ok(!got.includes('cnew1'), '分頁途中進來的新討論不會插進更早的頁（重新打開才看得到）');
+    t.ok(page.more === null && page.moreId === null, '最後一頁沒有游標');
+    t.eq(A.community(D, cm.id).posts[0].id, 'cnew1', '重新打開社群：新的那則在最上面');
+    // 個人頁
+    const a1 = A.account(D, 'c_b');
+    t.eq(a1.feed.length, 20, '個人頁第一頁 20 則');
+    t.ok(a1.more && a1.moreId, '個人頁回傳 more／moreId（以前只給 20 則就沒了）');
+    const pg = a1.feed.map((p) => p.id);
+    let ap = a1, apn = 1;
+    A.write(D, { text: '分頁途中我發了一則' });
+    ins('pnew', 'c_b', D.now(), null);
+    while (ap.more && apn < 10) { ap = A.feed(D, { author: 'c_b', before: ap.more, beforeId: ap.moreId }); pg.push(...ap.posts.map((p) => p.id)); apn++; }
+    t.eq(apn, 3, '個人頁 45 則三頁讀完');
+    t.ok(pg.length === 45 && new Set(pg).size === 45 && pg.every((id) => id.startsWith('pp')), '個人頁 45 則每則剛好一次，新貼文不混進舊的頁');
+    A.block(D, 'c_b', 'mute');
+    const muted = A.account(D, 'c_b');
+    t.ok(muted.feed.length === 20 && muted.more, '靜音的帳號，個人頁照樣可以往下翻');
+    A.block(D, 'c_b', 'block');
+    const bl = A.account(D, 'c_b');
+    t.ok(bl.feed.length === 0 && bl.more === null, '封鎖的帳號：沒有貼文也沒有游標');
+    A.block(D, 'c_b', 'none');
+    // 游標驗證
+    const bad = (q, label) => { const r = A.feed(D, Object.assign({ author: 'c_b' }, q)); t.ok(r.status === 400 && r.error && r.posts.length === 0 && r.more === null, label); };
+    bad({ before: 'abc', beforeId: 'pp10' }, '時間不是數字 → 400');
+    bad({ before: '-5', beforeId: 'pp10' }, '負數時間 → 400');
+    bad({ before: '1.5' }, '小數時間 → 400');
+    bad({ before: '', beforeId: 'pp10' }, '只有 id 沒有時間 → 400');
+    bad({ before: String(T0), beforeId: "pp10' OR 1=1 --" }, 'id 夾帶 SQL 字元 → 400');
+    bad({ before: String(T0), beforeId: 'x'.repeat(81) }, 'id 太長 → 400');
+    bad({ before: String(T0), beforeId: { a: 1 } }, 'id 不是字串 → 400');
+    t.ok(!A.feed(D, { author: 'c_b', before: String(T0) }).error, '只有時間的舊游標照舊接受');
+    t.eq(A.feed(D, { author: 'c_b', before: '', beforeId: '' }).posts[0].id, 'pnew', '沒有游標 → 第一頁');
+    const cb = A.community(D, cm.id, { before: 'abc', beforeId: 'cp01' });
+    t.ok(cb.status === 400 && cb.error, '社群頁的游標也驗證');
+  }
+
+  t.section('個人頁「最近」：加入／退出寫社群名字，取消追蹤是中文');
+  {
+    const D = mkD();
+    A.sync(D);
+    const cm = A.communities(D).find((c) => c.name === '攝影同好');
+    A.join(D, cm.id, true); D.set(T0 + 1000);
+    A.join(D, cm.id, false); D.set(T0 + 2000);
+    A.follow(D, 'c_a', true); D.set(T0 + 3000);
+    A.follow(D, 'c_a', false); D.set(T0 + 4000);
+    A.write(D, { text: '社群裡的第一串', community: cm.id }); // 退出了，寫不進去
+    A.join(D, cm.id, true); D.set(T0 + 5000);
+    A.write(D, { text: '社群裡的第一串', community: cm.id }); D.set(T0 + 6000);
+    D.db.run("INSERT INTO an_log(id,actor,act,target,note,created_at) VALUES('lg_gone','me','leave','cm_gone','',?)", T0 + 7000);
+    D.db.run("INSERT INTO an_log(id,actor,act,target,note,created_at) VALUES('lg_odd','me','wave','c_a','',?)", T0 + 8000);
+    const log = A.account(D, 'me').log;
+    const by = (act) => log.filter((l) => l.act === act);
+    t.ok(by('join').length === 2 && by('join').every((l) => l.target && l.target.kind === 'community' && l.target.name === '攝影同好'), '加入帶社群名字');
+    t.ok(by('leave').some((l) => l.target && l.target.name === '攝影同好'), '退出帶社群名字');
+    t.ok(by('leave').some((l) => !l.target && l.gone), '已經不在的社群標 gone，不冒充「加入 ANGEL.NET」');
+    t.ok(by('post').some((l) => l.target && l.target.kind === 'community'), '在社群發文帶社群名字');
+    t.ok(by('unfollow').length === 1 && by('unfollow')[0].target.name === '江嶼', '取消追蹤帶對象');
+    const ch = A.account(D, 'c_a').log.find((l) => l.act === 'join');
+    t.ok(ch && !ch.target && ch.note === '加入 ANGEL.NET', '角色剛建立帳號的「加入 ANGEL.NET」照舊');
+    // 畫面上的文字（os/angel/an-people.js 的 ACT 和 logText）
+    const vm = require('vm'), fs = require('fs');
+    const src = fs.readFileSync(path.join(t.root, 'os/angel/an-people.js'), 'utf8');
+    const m = src.match(/  var ACT = \{[\s\S]*?\n  \}\n/);
+    t.ok(m, '找到 ACT 和 logText');
+    const ctx = {}; vm.runInNewContext(m[0] + 'this.ACT = ACT; this.logText = logText;', ctx);
+    t.eq(ctx.ACT.unfollow, '取消追蹤', 'unfollow 有中文標籤');
+    const lines = log.map(ctx.logText).concat([ctx.logText(ch)]);
+    t.ok(lines.includes('加入社群「攝影同好」') && lines.includes('退出社群「攝影同好」'), '加入／退出顯示「加入社群「攝影同好」」「退出社群「攝影同好」」');
+    t.ok(lines.includes('取消追蹤 江嶼'), '取消追蹤顯示「取消追蹤 江嶼」');
+    t.ok(lines.some((x) => /^在社群「攝影同好」發了動態：社群裡的第一串/.test(x)), '在社群發文顯示社群名字');
+    t.ok(lines.includes('退出了一個社群（這個社群已經不在了）'), '社群已經不在：照實說');
+    t.ok(lines.includes('加入 ANGEL.NET'), '角色建立帳號那一列照舊');
+    t.ok(lines.every((x) => !/[A-Za-z]/.test(x.replace(/ANGEL\.NET/g, ''))), '沒有英文代號（' + lines.join('／') + '）');
+    t.ok(lines.every((x) => !/[他她]/.test(x)), '沒有他／她');
+    const set = fs.readFileSync(path.join(t.root, 'os/angel/an-settings.js'), 'utf8').match(/sw\('ctx'[^\n]*/)[0];
+    t.ok(!/你的公開貼文|他參加/.test(set) && /TA 自己最近發的貼文/.test(set), '設定頁「讓角色在聊天時知道」的說明和 ctxFor 一致');
+  }
+
   t.section('封鎖與靜音');
   {
     const D = mkD();

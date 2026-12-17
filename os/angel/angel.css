@@ -209,7 +209,9 @@ button.an-row:active { background: var(--s2); }
 .an-skel i.c { width: 40px; height: 40px; border-radius: 50%; flex: none; }
 .an-skel span { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 @keyframes an-pulse { 50% { opacity: .5; } }
-.an-more { display: block; margin: 14px auto 0; }
+.an-more { display: block; margin: 14px auto 0; min-height: 44px; }   /* 載入更早的：手指按得到 */
+.an-more[aria-busy="true"] { opacity: .6; }
+.an-end { text-align: center; padding: 14px 0; }
 .an-new { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; width: max-content; height: 32px; margin: 0 auto -32px; padding: 0 16px; border-radius: 16px; font-size: 13px; font-weight: 600; color: var(--acc-ink); background: var(--acc); box-shadow: var(--float); animation: an-in var(--base) var(--ease) both; }
 
 /* ---------- 浮動按鈕、抽屜、提示 ---------- */

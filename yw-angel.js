@@ -370,10 +370,13 @@
     var db = migrate(D.db), c = db.get('SELECT * FROM an_communities WHERE id = ?', id);
     if (!c) return null;
     var acc = accounts(db), mem = db.all('SELECT account, how FROM an_members WHERE community = ?', id).filter(function (r) { return acc.has(r.account); });
+    // 討論和動態、個人頁用同一個游標（more＋moreId），畫面拿去 /api/an/feed?community= 載入更早的
+    var f = feed(D, { community: id, before: q && q.before, beforeId: q && q.beforeId, limit: 20 });
+    if (f.error) return f;
     return {
       id: c.id, name: c.name, topic: topicName(c.topic), about: c.about, joined: mem.some(function (r) { return r.account === ME; }),
       members: mem.map(function (r) { return view(acc.get(r.account)); }),
-      posts: feed(D, { community: id, before: q && q.before, beforeId:q && q.beforeId, limit: 20 }).posts
+      posts: f.posts, more: f.more, moreId: f.moreId
     };
   }
   function join(D, id, on) {
@@ -458,12 +461,28 @@
     var sql = 'SELECT * FROM ' + table + ' WHERE id IN (' + ids.map(function () { return '?'; }).join(',') + ')';
     return new Map(qa(db, sql, ids).map(function (row) { return [row.id, row]; }));
   }
+  // 共用分頁游標：每一頁回 more（最後一則的時間）和 moreId（最後一則的 id），畫面原樣帶回來，不解析也不拼湊。
+  // 依 (created_at, id) 由新到舊排，下一頁只取比游標舊的：分頁途中有新貼文進來不會重複，同一毫秒的也不會漏。
+  // 這裡先驗證再用：時間要是正整數、id 只能是帳號產生 id 的字元；不合格回 400，不默默從第一頁重來。
+  var CURSOR_ID = /^[A-Za-z0-9_.:-]{1,80}$/;
+  function cursorOf(q) {
+    var rb = q.before, rid = q.beforeId;
+    var hasB = rb != null && rb !== '' && rb !== 0 && rb !== '0', hasI = rid != null && rid !== '';
+    if (!hasB && !hasI) return { first: true };
+    var b = typeof rb === 'number' ? rb : /^[0-9]{1,16}$/.test(String(rb)) ? Number(rb) : NaN;
+    if (!hasB || !Number.isSafeInteger(b) || b <= 0) return { bad: true };
+    if (hasI && ((typeof rid !== 'string' && typeof rid !== 'number') || !CURSOR_ID.test(String(rid)))) return { bad: true };
+    return { before: b, id: hasI ? String(rid) : '' };
+  }
+  var BAD_CURSOR = '載入更早的內容時，位置資料不對。關掉這一頁再打開就好。';
   function feed(D, q) {
     var db = migrate(D.db), now = D.now();
     q = q || {};
     var lim = Math.max(1, Math.min(40, Math.floor(+q.limit || 20)));
-    var before = Number.isSafeInteger(+q.before) && +q.before > 0 ? +q.before : now + 1;
-    var cursor = q.beforeId && before <= now + 1 ? String(q.beforeId) : '';
+    var cur = cursorOf(q);
+    if (cur.bad) return { error: BAD_CURSOR, status: 400, posts: [], more: null, moreId: null };
+    // 只有時間、沒有 id 的舊游標照舊用「嚴格早於」
+    var before = cur.first ? now + 1 : cur.before, cursor = cur.first ? '' : cur.id;
     var args = cursor ? [before, cursor] : [before];
     var where = cursor ? '(p.created_at,p.id) < (?,?)' : 'p.created_at < ?';
     // Apply visibility and follow rules BEFORE the page limit. Muted accounts
@@ -511,6 +530,7 @@
     });
     return v;
   }
+  var COMM_ACT = { join: 1, leave: 1, post: 1 };
   function account(D, id) {
     var db = migrate(D.db), a = db.get('SELECT * FROM an_accounts WHERE id = ?', id);
     if (!a) return null;
@@ -524,18 +544,25 @@
     const ties = db.all('SELECT * FROM an_ties WHERE a = ? AND b <> ? ORDER BY fam DESC LIMIT 8', id, ME);
     const entries = db.all('SELECT act, target, note, created_at FROM an_log WHERE actor = ? ORDER BY created_at DESC LIMIT 12', id);
     const acc = keyed(db,'an_accounts',ties.map(t=>t.b).concat(entries.map(e=>e.target)));
+    // 加入、退出、在社群發文的 target 是社群 id，不在 an_accounts 裡：另外查社群名字
+    const grp = keyed(db,'an_communities',entries.filter(e=>COMM_ACT[e.act] && !acc.has(e.target)).map(e=>e.target));
     v.ties = ties.filter(function (t) { return acc.has(t.b); }).map(function (t) {
       return { who: view(acc.get(t.b)), fam: +t.fam.toFixed(2), trust: +t.trust.toFixed(2), coop: +t.coop.toFixed(2), friction: +t.friction.toFixed(2), note: t.note, follow: !!t.follow };
     });
     var toMe = tie(db, id, ME);
     v.toMe = toMe ? { fam: +toMe.fam.toFixed(2), trust: +toMe.trust.toFixed(2), follow: !!toMe.follow } : null;
     v.log = entries.map(function (r) {
-      var t = r.target && acc.get(r.target);
-      return { act: r.act, note: r.note, at: Number(r.created_at), target: t ? view(t) : null };
+      var t = r.target && acc.get(r.target), g = !t && r.target && COMM_ACT[r.act] && grp.get(r.target);
+      var o = { act: r.act, note: r.note, at: Number(r.created_at), target: t ? view(t) : g ? { kind: 'community', id: g.id, name: g.name } : null };
+      // 加入／退出的社群已經不在了（例如回滾後）：照實說，不要冒充「加入 ANGEL.NET」
+      if (!o.target && r.target && (r.act === 'join' || r.act === 'leave')) o.gone = true;
+      return o;
     });
     var h = J(a.habit, {});
     v.habit = { perDay: h.perDay || 0, sleep: h.sleep || null, lastAct: h.lastAct || '' };
-    v.feed = feed(D, { author: id, limit: 20 }).posts;
+    // 貼文第一頁；more／moreId 給畫面「載入更早的貼文」用（/api/an/feed?author=）
+    var f = feed(D, { author: id, limit: 20 });
+    v.feed = f.posts; v.more = f.more; v.moreId = f.moreId;
     return v;
   }
   function notes(D) {

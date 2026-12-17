@@ -46382,7 +46382,8 @@ function ywAnApp(e) {
     const b = await body(c);
     return c.json(await N.tick(D, { signal:c.req.raw.signal, force: b.force === true, sync: b.sync === true, syncOnly: b.syncOnly === true }));
   }));
-  t.get("/api/an/feed", wrap((c, N, D) => c.json(N.feed(D, { tab: c.req.query("tab") || "", beforeId:c.req.query("beforeId"), before: Number(c.req.query("before")) || 0, author: c.req.query("author") || "" }))));
+  // 動態、個人頁（author）、社群討論（community）共用游標：before＋beforeId 原樣交給 yw-angel.js 的 cursorOf 驗證，不合格回 400
+  t.get("/api/an/feed", wrap((c, N, D) => out(c, N.feed(D, { tab: c.req.query("tab") || "", beforeId: c.req.query("beforeId") || "", before: c.req.query("before") || "", author: c.req.query("author") || "", community: c.req.query("community") || "" }))));
   t.get("/api/an/post/:id", wrap((c, N, D) => out(c, N.post(D, c.req.param("id")))));
   t.post("/api/an/post", wrap(async (c, N, D) => {
     const input=await body(c), r=D.db.tx(() => N.write(D, input));
@@ -46409,7 +46410,7 @@ function ywAnApp(e) {
   }));
   t.get("/api/an/events", wrap((c, N, D) => c.json({ events: N.events(D) })));
   t.get("/api/an/communities", wrap((c, N, D) => c.json({ communities: N.communities(D) })));
-  t.get("/api/an/community/:id", wrap((c, N, D) => out(c, N.community(D, c.req.param("id"), { before: Number(c.req.query("before")) || 0 }))));
+  t.get("/api/an/community/:id", wrap((c, N, D) => out(c, N.community(D, c.req.param("id"), { before: c.req.query("before") || "", beforeId: c.req.query("beforeId") || "" }))));
   t.post("/api/an/community/:id/join", wrap(async (c, N, D) => {
     const b = await body(c);
     return out(c, N.join(D, c.req.param("id"), b.on !== false));
