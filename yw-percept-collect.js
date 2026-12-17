@@ -18,6 +18,7 @@
   W.__ywPerceptCollect = true;
 
   var LAST_SEEN = "yw.percept.seen";
+  var generation = 0;
   var MIN = 6e4, HOUR = 36e5;
 
   function P() { return W.YWPercept || null; }
@@ -45,9 +46,10 @@
     var st = p.settings(), want = [];
     if (st.on && !paused()) for (var id in st.src) if (st.src[id] && st.src[id].on) want.push(id);
     var places = [];
-    try { places = (JSON.parse(localStorage.getItem("yw.percept.v1") || "{}").places || []).map(function (x) { return { label: x.label, lat: x.lat, lon: x.lon, r: x.r }; }); } catch (e) { places = []; }
+    if (want.indexOf("place") !== -1) try { places = (JSON.parse(localStorage.getItem("yw.percept.v1") || "{}").places || []).map(function (x) { return { label: x.label, lat: x.lat, lon: x.lon, r: x.r }; }); } catch (e) { places = []; }
     NAT.configure({ sources: want, places: places }).catch(function () { /* 舊版 App 沒有這個方法 */ });
-    NAT.drain().then(function (r) { feed(r && r.items); }).catch(function () { /* 略過 */ });
+    var turn = generation;
+    NAT.drain().then(function (r) { if (turn === generation && !paused()) feed(r && r.items); }).catch(function () { /* 略過 */ });
   }
   if (NAT) {
     try { NAT.addListener("percept", function (r) { feed([r]); }); } catch (e) { /* 略過 */ }
@@ -55,7 +57,12 @@
   }
 
   /* ---------- 回來了 ---------- */
-  function seen() { try { localStorage.setItem(LAST_SEEN, String(Date.now())); } catch (e) { /* 略過 */ } }
+  function seen() {
+    try {
+      if (on("return")) localStorage.setItem(LAST_SEEN, String(Date.now()));
+      else localStorage.removeItem(LAST_SEEN);
+    } catch (e) { /* 略過 */ }
+  }
   function checkReturn() {
     var last = 0;
     try { last = Number(localStorage.getItem(LAST_SEEN)) || 0; } catch (e) { last = 0; }
@@ -69,17 +76,36 @@
   /* ---------- 電量 ---------- */
   var batt = null;
   function battery() {
-    if (NAT || batt || !on("battery") || !navigator.getBattery) return;
+    if (NAT || !on("battery") || paused() || !navigator.getBattery) {
+      var previous=batt;
+      batt=null;
+      if (previous && previous.device) {
+        previous.device.removeEventListener("levelchange", previous.send);
+        previous.device.removeEventListener("chargingchange", previous.send);
+      }
+      return;
+    }
+    if (batt) return;
+    var token=batt={};
     navigator.getBattery().then(function (b) {
-      batt = b;
-      var send = function () { if (on("battery")) rep("battery", { level: Math.round(b.level * 100), charging: b.charging }); };
+      if (batt!==token || !on("battery") || paused()) return;
+      token.device=b;
+      var send=token.send=function () {
+        if (batt===token && on("battery") && !paused()) rep("battery", {level: Math.round(b.level * 100), charging: b.charging});
+      };
       b.addEventListener("levelchange", send); b.addEventListener("chargingchange", send);
       send();
-    }).catch(function () { /* 略過 */ });
+    }).catch(function () { if (batt===token) batt=null; });
   }
 
   /* ---------- 位置、天氣（她允許定位才做；座標不出這台手機，問天氣只送約 10 公里精度） ---------- */
-  var geoWatch = null, wxAt = 0, wxKey = "";
+  var geoWatch = null, wxAt = 0, wxKey = "", wxRequest = null;
+  function stopWeather() {
+    if (wxRequest) wxRequest.abort();
+    wxRequest = null;
+    wxAt = 0;
+    wxKey = "";
+  }
   var WMO = function (c) {
     if (c === 0 || c === 1) return "clear"; if (c === 2) return "cloudy"; if (c === 3) return "overcast"; if (c === 45 || c === 48) return "fog";
     if (c >= 51 && c <= 57) return "drizzle"; if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return "rain"; if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "snow";
@@ -89,30 +115,45 @@
     if (!on("weather")) return;
     var lat = Math.round(pos.lat * 10) / 10, lon = Math.round(pos.lon * 10) / 10, k = lat + "," + lon;
     if (Date.now() - wxAt < 30 * MIN && k === wxKey) return;
+    stopWeather();
     wxAt = Date.now(); wxKey = k;
-    fetch("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,weather_code&timezone=auto", { signal: AbortSignal.timeout ? AbortSignal.timeout(8e3) : undefined })
+    var request = wxRequest = new AbortController();
+    var timer = setTimeout(function () { request.abort(); }, 8e3);
+    fetch("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,weather_code&timezone=auto", { signal: request.signal, referrerPolicy:"no-referrer" })
       .then(function (r) { return r.json(); })
-      .then(function (j) { var c = j && j.current; if (c && on("weather")) rep("weather", { cond: WMO(c.weather_code), temp: c.temperature_2m }); })
-      .catch(function () { wxAt = 0; });
+      .then(function (j) {
+        var c = j && j.current;
+        if (!request.signal.aborted && c && on("weather")) rep("weather", { cond: WMO(c.weather_code), temp: c.temperature_2m });
+      })
+      .catch(function () { if (wxRequest === request) wxAt = 0; })
+      .finally(function () { clearTimeout(timer); if (wxRequest === request) wxRequest = null; });
   }
   function geo() {
-    var want = on("place") || on("city") || on("weather");
-    if (!want || paused() || !navigator.geolocation) { if (geoWatch != null) { navigator.geolocation.clearWatch(geoWatch); geoWatch = null; } return; }
-    if (NAT && !on("weather")) return;               // 原生端自己管位置；網頁只在要天氣時問一次
+    var want = !paused() && (on("weather") || !NAT && (on("place") || on("city")));
+    if (!on("weather") || paused()) stopWeather();
+    if (!want || !navigator.geolocation) {
+      if (geoWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatch);
+      geoWatch = null;
+      return;
+    }
     if (geoWatch != null) return;
     var got = function (p) {
+      if (paused() || geoWatch !== watch) return;
       var pos = { lat: p.coords.latitude, lon: p.coords.longitude };
       if (!NAT && (on("place") || on("city"))) { try { P().position(pos); } catch (e) { /* 略過 */ } }
       weather(pos);
     };
-    geoWatch = navigator.geolocation.watchPosition(got, function () { /* 她拒絕或拿不到：不吵 */ }, { enableHighAccuracy: false, maximumAge: 10 * MIN, timeout: 30e3 });
+    var watch = geoWatch = navigator.geolocation.watchPosition(got, function () { /* 她拒絕或拿不到：不吵 */ }, { enableHighAccuracy: false, maximumAge: 10 * MIN, timeout: 30e3 });
   }
   /* 感知頁「把現在的位置設成家／公司」用：座標只交給核心（四捨五入到約 100 公尺存在這台手機） */
   W.YWPerceptCollect = {
     markPlace: function (label) {
       return new Promise(function (res) {
+        if (paused() || !on("place")) return res({ ok: false, text: "請先允許地點感知" });
+        var turn = generation;
         if (!navigator.geolocation) return res({ ok: false, text: "這台裝置拿不到位置" });
         navigator.geolocation.getCurrentPosition(function (p) {
+          if (paused() || !on("place") || turn !== generation) return res({ ok: false, text: "設定已變更，沒有儲存位置" });
           var ok = P() && P().setPlace(label, { lat: p.coords.latitude, lon: p.coords.longitude });
           if (ok) { try { P().position({ lat: p.coords.latitude, lon: p.coords.longitude }); } catch (e) { /* 略過 */ } nativeSync(); }
           res({ ok: !!ok, text: ok ? "記好了：這裡是「" + label + "」" : "沒記成功" });
@@ -123,14 +164,25 @@
     native: function () { return !!NAT; },
     // 原生 App 才做得到的項目（網頁版在感知頁標「要裝 App」）
     webCan: { battery: !!navigator.getBattery, weather: !!navigator.geolocation, place: !!navigator.geolocation, city: !!navigator.geolocation, return: true, headphones: !!(navigator.mediaDevices && navigator.mediaDevices.enumerateDevices), music: true, screenshare: true, cycle: true, mood: true, calendar: true },
-    request: function (ids) { return NAT && NAT.requestPermissions ? NAT.requestPermissions({ sources: ids || [] }).catch(function (e) { return { ok: false, text: String(e && e.message || e) }; }) : Promise.resolve({ ok: true }); },
+    request: async function (ids) {
+      if (paused() || !Array.isArray(ids) || !ids.length ||
+          !ids.every(function (id) { return typeof id === "string" && on(id); })) return {ok:false,code:"off"};
+      if (!NAT || !NAT.requestPermissions) return {ok:true};
+      try { return await NAT.requestPermissions({sources:Array.from(new Set(ids))}); }
+      catch (e) { return {ok:false,text:String(e && e.message || e)}; }
+    },
   };
 
   /* ---------- 耳機（網頁：裝置清單多了一個耳機類的輸出；標籤要先有過麥克風權限才看得到名字） ---------- */
-  var outs = null;
+  var outs = null, audioQuery=0;
   function headphones() {
-    if (NAT || !on("headphones") || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    var request=++audioQuery;
+    if (NAT || paused() || !on("headphones") || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+      outs=null;
+      return;
+    }
     navigator.mediaDevices.enumerateDevices().then(function (list) {
+      if (request!==audioQuery || paused() || !on("headphones")) return;
       var o = list.filter(function (d) { return d.kind === "audiooutput" || d.kind === "audioinput"; });
       var hp = o.filter(function (d) { return /airpods|headphone|headset|earbud|耳機|buds|bluetooth|藍牙/i.test(d.label || ""); });
       var key = hp.map(function (d) { return d.label; }).join("|");
@@ -193,8 +245,11 @@
   /* ---------- 迴圈 ---------- */
   function kick() {
     if (!P()) return;
+    geo();
+    nativeSync();
+    battery(); headphones();
     if (paused()) return;
-    battery(); geo(); headphones(); cycle(); calendar(); nativeSync();
+    cycle(); calendar();
   }
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") { checkReturn(); kick(); }
@@ -205,7 +260,15 @@
     if (!P()) return setTimeout(boot, 800);
     checkReturn();
     kick();
-    P().on(function (type) { if (type === "settings") kick(); });
+    P().on(function (type) {
+      if (type !== "settings") return;
+      generation++;
+      if (!on("return")) seen();
+      kick();
+    });
+    if (W.YWDevice && W.YWDevice.on) W.YWDevice.on("privacy",function (change) {
+      if (change && typeof change.paused === "boolean") P().deviceChanged();
+    });
     setInterval(function () { if (document.visibilityState === "visible") { kick(); seen(); } }, 5 * MIN);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();

@@ -55,7 +55,7 @@ node tools/check/review-2027.e2e.mjs # 以斷網設定檔核對兩代 HTML 副�
 node tools/check/offline-install.test.mjs # 換版核對必要檔、前次未完成的快取、低容量、省流量與寫入失敗
 node tools/check/offline-reconnect.test.mjs # 驗證離線暫停、重連去重、冷卻時間及服務程式延遲就緒
 node tools/check/offline-upgrade.e2e.mjs # 真實瀏覽器安裝、載入舊版、模擬更新 503、重啟與離線讀取草稿。可設 OFFLINE_BASE 指向本機的舊版資料夾
-OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs # 保留已快取的備忘錄、相簿、設定與世界書，斷網送出、重開、重連核對手動等待數。離線 16 秒後由瀏覽器通知恢復連線，程式自動預載，再斷網比對八個聊天擴充檔的 SHA-256
+OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs # 保留已快取的備忘錄、相簿與世界書。權限程式 503 時保留舊版。換版後離線從設定停用主動聯絡、感知與裝置權限，重開核對。斷網送出、重開、重連核對手動等待數。離線 16 秒後由瀏覽器通知恢復連線，程式自動預載，再斷網比對八個聊天擴充檔的 SHA-256
 node tools/relay-test/response-body.test.mjs # 內容與標頭分離、SSE 空心跳、有效字數、失敗及退回
 node tools/relay-test/quota-concurrency.test.mjs # 用獨立的本機 PostgreSQL 測試同收據競爭、跨日共用月額度及延遲退回
 node tools/relay-test/stream-reader.test.mjs # 首字等待、保活訊號、語意完整的工具指令、取消與結算尾段
@@ -83,6 +83,66 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
+
+## V1.5.3 模型清單與轉送收據
+
+使用支援直接執行 TypeScript 的 Node 22.18 以上版本。瀏覽器測試沿用本目錄的 Playwright 設定。資料庫測試需要 `pg`、`initdb` 和 `postgres`，請以非 root 的本機帳號執行。若 PostgreSQL 沒有放在 PATH，請設定 `PG_BIN` 指向含有這兩支程式的目錄。測試自行建立暫存叢集並使用本機 Unix socket，不讀取正式資料庫連線字串。
+
+```sh
+node tools/relay-test/yw-relay.test.mjs
+node tools/relay-test/dispatch.test.mjs
+node supabase/functions/relay/relay_test.ts
+node tools/relay-test/relay-receipts.test.mjs
+node tools/relay-test/dispatch.e2e.mjs
+node tools/relay-test/discovery.e2e.mjs
+node tools/device-test/run.js ime-hw -v
+node tools/device-test/run.js ime-worker -v
+node tools/check/handwriting.e2e.mjs
+node tools/link-test/link.e2e.mjs
+```
+
+- `discovery` 分開檢查兩種協定的角色清單、指定模型的手動測試、取消、拒絕重試和閘道錯頁。角色清單的付費生成請求數必須為 0。
+- `dispatch` 在本機收到完整本文後主動斷線，核對瀏覽器呼叫次數、實際 HTTP 副本、重開後的訊息與錯誤狀態。另以內建 SDK 檢查轉送標頭及串流。瀏覽器可能在連線池重送，傳輸次數沒有固定值，每個副本必須使用相同的隨機識別碼。
+- `relay-receipts` 用 16 條連線測試重複請求和最後三個轉送名額。另測交易回滾、失去資料庫回覆、跨帳號、過期清理及權限。瀏覽器端的資料庫替身和這個實際 PostgreSQL 測試分開執行。
+
+- `handwriting` 使用真實 Worker 和本機 Service Worker，測試連續輸入、取消、立即定字、離線重開以及背景辨識不可用時的復原。單元測試涵蓋計時器、無效回覆、閒置釋放和範本快取上限。
+- `link` 模擬三人聯機的訊息送達與授權。伺服器收件後中斷回程不應造成第二筆訊息，連續未送達後手動重試仍沿用原編號。另依[聯機測試說明](../../docs/warmth-friends.md)在隔離的 PostgreSQL 執行 `guests.e2e.mjs`。
+
+[版本說明](../../docs/warmth-v1.5.3-release.md) 包含轉送服務啟用順序及第三方直連限制。
+
+## V1.5.2 角色主動聯絡與中斷復原
+
+[升級說明](../../docs/warmth-v1.5.2-release.md)列出恢復聊天、主動聯絡、感知和裝置存檔的行為。以下命令從專案根目錄執行，使用 Node.js 22.18 以上及上述 Playwright 環境。測試使用本機產生的帳號、假裝置與本機模型回覆。
+
+```sh
+node tools/check/burst-recovery.test.mjs
+node tools/check/auto-burst.e2e.mjs
+node tools/relay-test/chat-burst.test.mjs
+node tools/proactive-test/rhythm.test.mjs
+node tools/proactive-test/batch.e2e.mjs
+node tools/proactive-test/interrupt.e2e.mjs
+node tools/proactive-test/settings.e2e.mjs
+node tools/proactive-test/proactive.e2e.mjs
+node tools/percept-test/collect.test.mjs
+node tools/percept-test/percept.test.mjs
+node tools/percept-test/percept-wake.test.mjs
+node tools/percept-test/consent.e2e.mjs
+node tools/device-test/run.js privacy-late
+node tools/cloud-save-test/cloud-save.test.mjs
+node tools/cloud-save-test/portable.e2e.mjs
+node tools/moments-test/background.e2e.mjs
+```
+
+- 在模型回覆前關掉分頁，重開後應保留待回覆數、沒有計時器。連按三次「說完了」應只有一次請求，操作編號和之前相同，工具不重播。
+- 大量角色測試的 `reads`、`writes` 是呼叫資料庫讀寫方法的次數。`ms` 是當次瀏覽器的觀測值，請以排程內容、重複數與查詢次數作回歸判斷。
+- 將 `OFFLINE_BASE` 設為待升級的舊版網站根目錄，分別以兩種時序檢查快取切換。未指定舊版時使用模擬的舊快取。中斷下載、重啟及再度離線都要通過。
+
+```sh
+for state in installing activated
+do
+  OFFLINE_RACE="$state" OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs || exit 1
+done
+```
 
 ## V1.5.1 主線驗收
 

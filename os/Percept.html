@@ -33,23 +33,105 @@
   .top.scrolled .ttl{ opacity:1; transform:none; }
   .mpill{ height:44px; padding:0 7px 0 15px; display:flex; align-items:center; gap:10px; font:600 13px var(--sans); color:var(--mut); }
 
-  .hero{ padding:6px 4px 18px; }
-  h1{ font:700 40px/1.05 var(--disp); letter-spacing:-.02em; margin:0; }
-  .sub{ margin:8px 0 0; font:500 16px/1.45 var(--sans); color:var(--mut); }
-  .hint{ margin:4px 0 0; font:400 13px/1.5 var(--sans); color:var(--faint); }
-
-  .grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:20px 2px; padding:22px 6px 20px; }
-  .t{ display:flex; flex-direction:column; align-items:center; text-align:center; border:0; background:transparent; padding:0; color:inherit; cursor:pointer; font:inherit; position:relative; }
-  .orb{ width:64px; height:64px; display:grid; place-items:center; }
-  .ic{ width:28px; height:28px; fill:none; stroke:var(--ink); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; opacity:.62; transition:opacity .3s, stroke .3s; }
-  .t.on .ic{ opacity:1; stroke:#fff; filter:drop-shadow(0 1px 1.5px rgba(150,50,0,.35)); }
-  .nm{ margin-top:8px; font:600 13px/1.25 var(--sans); letter-spacing:-.01em; }
-  .eg{ margin-top:2px; font:400 10.5px/1.35 var(--sans); color:var(--mut); min-height:28px; padding:0 2px; }
-  .t.on .eg.live{ color:var(--ac-ink); font-weight:500; }
-  .badge{ position:absolute; top:-6px; left:50%; transform:translateX(-50%); white-space:nowrap; font:600 9px var(--sans); padding:3px 6px; color:var(--mut); z-index:4; }
-  .t.on .dot{ position:absolute; z-index:4; top:2px; right:calc(50% - 34px); width:10px; height:10px; border-radius:50%; background:#fff; box-shadow:0 0 0 2px rgba(255,122,61,.9); }
-  .t.on.quiet .dot{ box-shadow:0 0 0 2px rgba(150,140,130,.8); }
-  .foot{ text-align:center; color:var(--mut); font:500 12px/1.5 var(--sans); margin:0 0 6px; padding:11px 16px; }
+  /* 共用紙色與墨色，玻璃濃度仍沿用本頁控制。 */
+  html.wk{
+    --ink:var(--wk-ink);--mut:var(--wk-ink-2);--faint:var(--wk-ink-2);
+    --ac:var(--wk-acc);--ac-ink:color-mix(in srgb,var(--ac),var(--ink) 36%);--sep:var(--wk-line);
+    --sans:var(--wk-sans);--disp:var(--wk-serif);--paper:var(--wk-surface-solid);
+  }
+  :root:not(.wk){ --paper:#fff; }
+  html.wk body{ background:var(--wk-bg); }
+  html.wk .lg-wall{ display:none; }
+  html.wk #pc .lg{
+    background:var(--wk-surface);
+    background:color-mix(in srgb,var(--paper) calc(62% + var(--lg-k) * 38%),transparent);
+    box-shadow:var(--wk-edge),var(--wk-shadow);
+  }
+  html.wk #pc .lg.lg-on{ background:var(--wk-btn); color:var(--wk-btn-ink); text-shadow:none; }
+  html.wk #pc .lg .lg:not(.lg-on){ background:var(--wk-well); }
+  html.wk #pc .lg-sw[aria-checked=true]{ background:var(--wk-acc-fill,var(--ac)); }
+  html.wk #pc .lg-sw > i{ width:26px; border-radius:50%; }
+  html.wk #pc .lg-sw[aria-checked=true] > i{ transform:translateX(22px); }
+  html.wk #pc .lg-sw::before{ content:"";position:absolute;inset:-7px 0; }
+  html.wk #pc .panel{ border-radius:22px; }
+  html.wk #pc .lg-range{ accent-color:var(--ac); min-width:0; }
+  html.wk #pc .gb{ color:var(--ink); }
+  html.wk #pc .btn.danger{ color:var(--wk-bad); }
+  html.wk #pc .lines{ border-color:var(--ac); }
+  html.wk #pc .card.pk :is(h3,.lead,p){ color:inherit;text-shadow:none; }
+  #pc :is(button,summary,select,input):focus-visible{ outline:2px solid var(--ac);outline-offset:2px; }
+  #pc :is(.btn,.chip,.sel){ min-height:40px;max-width:100%;overflow-wrap:anywhere; }
+  #pc .row,#pc .note{ overflow-wrap:anywhere; }
+  #pc .toast{ white-space:normal; width:max-content; pointer-events:none; }
+  .wrap{ max-width:720px; }
+  .ttl{ transform:translateX(29px); }
+  .top.scrolled .ttl{ transform:translateX(29px); }
+  #pc .hero{ padding:20px 18px 0; margin-top:8px; overflow:hidden; }
+  .hero .chime{ position:absolute; top:0; right:1%; width:min(43%,168px); color:var(--ac); pointer-events:none; }
+  h1{ font:700 32px/1.2 var(--disp); margin:0; }
+  .sub{ margin:9px 0 0; font:600 15px/1.4 var(--sans); color:var(--ac-ink); }
+  .hint{ margin:3px 0 16px; font:400 13px/1.5 var(--sans); color:var(--mut); max-width:62%; }
+  .pc-share{ display:flex; align-items:center; gap:7px; border-top:1px solid var(--sep);
+    min-height:52px; cursor:pointer; color:var(--ink); font:600 14px var(--sans); }
+  .pc-share > svg{ width:18px; height:18px; flex:none; stroke:var(--ac-ink); stroke-width:1.6;
+    fill:none;stroke-linejoin:round;stroke-linecap:round;pointer-events:none; }
+  .pc-share > svg:last-child{ width:15px; margin-left:-21px; }
+  #share{ flex:1; min-width:0; height:44px; border:0; color:var(--ac-ink); font:500 14px var(--sans); text-align:right;
+    background:none; padding:0 22px 0 0; border-radius:8px; text-overflow:ellipsis;
+    appearance:none; -webkit-appearance:none; cursor:pointer; }
+  #share option{ background:var(--paper);color:var(--ink); }
+  .pc-scope,.foot{ color:var(--mut); font:400 12.5px/1.55 var(--sans);margin:10px 6px; }
+  #filters{ display:flex; margin:14px 2px 9px; gap:3px; }
+  #filters button{ background:none;color:var(--mut);border:0; padding:0 clamp(7px,2.7vw,14px);
+    cursor:pointer;position:relative;font:500 14px var(--sans);min-height:42px;border-radius:12px; }
+  #filters span{ font-size:12px; font-variant-numeric:tabular-nums; margin-left:2px; }
+  #filters [aria-pressed=true]{ color:var(--ink);font-weight:700; }
+  #filters [aria-pressed=true]::after{ content:"";position:absolute;bottom:0;left:calc(50% - 11px);width:22px;
+    height:3px;border-radius:4px;background:var(--ac); }
+  .grid{ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 0;padding:17px 6px; }
+  .grid .empty{ grid-column:1/-1; } .grid .empty button{ margin-top:12px; }
+  .t{ display:flex;flex-direction:column;align-items:center;border:0;background:transparent;
+    border-radius:14px;padding:2px 0;color:inherit;cursor:pointer;font-family:var(--sans); }
+  .orb{ position:relative; width:46px;height:46px;display:grid;place-items:center;background:var(--wk-well);
+    color:var(--ac-ink);border-radius:50%;transition:transform .16s ease; }
+  .ic{ width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round; }
+  .t.limited:not(.on) .orb{ color:var(--mut);background:transparent;box-shadow:inset 0 0 0 1px var(--wk-line-2); }
+  .t.on .orb{ background:var(--wk-btn);color:var(--wk-btn-ink);box-shadow:var(--wk-btn-shadow); }
+  .t:active .orb{ transform:scale(.95); }
+  .orb i{ position:absolute; right:-4px;bottom:0;display:grid;place-items:center;border-radius:50%;
+    width:19px;height:19px;background:var(--ac-ink);color:var(--paper);border:2px solid var(--paper); }
+  .orb i svg{ stroke:currentColor;fill:none;width:14px;height:14px;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round; }
+  .nm{ margin-top:7px; font:600 13.5px/1.35 var(--sans); }
+  .eg{ margin-top:2px;color:var(--mut);font:400 11px/1.3 var(--sans); }
+  .eg:empty{ display:none; }
+  .t.on .eg{ color:var(--ac-ink); }
+  .pc-help{ margin-top:14px; }
+  .pc-help summary{ display:block; list-style:none; font:600 14px/1.4 var(--sans); padding:16px 18px; cursor:pointer; }
+  .pc-help summary::-webkit-details-marker{ display:none; }
+  .pc-help summary::after{ content:"";float:right;width:7px;height:7px; margin:3px 2px 0 8px;
+    border-bottom:1.6px solid var(--ac-ink);border-right:1.6px solid var(--ac-ink);transform:rotate(45deg); }
+  .pc-help[open] summary::after{ transform:translateY(3px) rotate(225deg); }
+  .pc-info{ padding:0 18px 12px;color:var(--mut);font:400 13px/1.65 var(--sans); }
+  .pc-info p{ margin:0 0 8px; }
+  .pc-when summary{ margin-top:22px;border-block:1px solid var(--sep); }
+  .pc-when .h2s{ margin-top:15px; }
+  @media(min-width:540px){
+    .grid{ grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 2px; padding:22px 14px; }
+    .hero .chime{ right:4%; }
+    .hero .hint{ margin-bottom:24px; }
+  }
+  @media(max-width:355px){
+    .wrap{ padding:0 12px; }
+    .hero .chime{ width:39%;top:5px; }
+    #pc .hero{ padding:15px 14px 0; }
+    .hint{ max-width:68%; }
+    .nm{ font-size:12.5px; }
+    .ttl{ visibility:hidden; }
+  }
+  @media(prefers-reduced-motion:reduce){
+    #pc *{ transition:none!important;animation:none!important; }
+  }
 
   h2{ font:700 26px/1.15 var(--disp); letter-spacing:-.015em; margin:34px 4px 4px; }
   .h2s{ margin:0 4px 14px; color:var(--mut); font:400 14px var(--sans); }
@@ -117,14 +199,75 @@
     <div class="mpill lg" data-lg="pill"><span id="mlab">全部暫停</span><button type="button" class="lg-sw" id="master" role="switch" aria-checked="false" aria-label="感知總開關"><i></i></button></div>
   </div>
   <main class="scroll" id="main"><div class="wrap">
-    <div class="hero">
-      <h1>感知</h1>
-      <p class="sub">TA 能感知到什麼——這些，會變成 TA 知道的事</p>
-      <p class="hint">點一下打開或關掉。每一項預設關著，只有妳打開的，TA 才會知道。</p>
+    <section class="hero lg" data-lg="panel" aria-labelledby="pcTitle">
+      <svg class="chime" viewBox="0 0 162 132" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+        <defs>
+          <linearGradient id="bell" x2=".25" y2="1"><stop stop-color="currentColor" stop-opacity=".28"/><stop offset=".42" stop-color="currentColor" stop-opacity=".06"/><stop offset="1" stop-color="currentColor" stop-opacity=".36"/></linearGradient>
+          <linearGradient id="twig" x2="1" y2=".8"><stop stop-color="currentColor" stop-opacity=".09"/><stop offset="1" stop-color="currentColor" stop-opacity=".8"/></linearGradient>
+        </defs>
+        <circle cx="99" cy="59" r="58" stroke="none" fill="url(#twig)" opacity=".16"/>
+        <circle cx="111" cy="48" r="19" fill="#e2ac66" stroke="none" opacity=".86"/>
+        <path d="M42 63h94m-19-11h22m-18-6h26m-88 27H38" stroke="var(--paper)" opacity=".9" stroke-width="2"/>
+        <path d="M159 9Q127 9 110 18Q89 26 78 17M121 14Q124 25 134 28M43 83Q27 70 31 53" opacity=".75"/>
+        <g stroke="none" fill="url(#twig)">
+          <path d="M121 14q-10-17-25-11 6 13 25 11M123 14q-11 4-13 17 16-4 13-17M132 27q7-7 21-1-9 8-21 1M135 12q3-11 17-11-5 11-17 11"/>
+          <path d="M33 67Q19 65 17 51q13 0 16 16M31 57q-5-9 3-20 6 12-3 20M36 75Q35 62 44 59q1 11-8 16"/>
+        </g>
+        <path d="M75 0v27" stroke-width="1.4"/>
+        <circle cx="75" cy="28" r="4" fill="var(--paper)"/>
+        <path d="M49 72C48 46 56 30 75 30S103 47 101 72Q75 62 49 72Z" fill="var(--paper)"/>
+        <path d="M49 72C48 46 56 30 75 30S103 47 101 72Q75 62 49 72Z" fill="url(#bell)" stroke-width="1.2"/>
+        <path d="M57 52q2-11 12-15" stroke="white" stroke-width="3"/>
+        <path d="M50 63q8-6 16 0t16-1q10-10 18-4m-50 9q7-5 15-1t17-1q11-9 18-2" opacity=".75"/>
+        <ellipse cx="75" cy="72" rx="26" ry="5.5" fill="var(--paper)"/>
+        <path d="M75 31v47" opacity=".54"/>
+        <g class="ribbon">
+          <circle cx="75" cy="77" r="4" fill="#ebb772" stroke="#bf8b4a"/>
+          <path d="M75 81v5"/>
+          <path d="M66 84q1 20-20 33l21 8q18-16 16-39Z" fill="var(--paper)"/>
+          <path d="M66 84q1 20-20 33l21 8q18-16 16-39Z" fill="url(#bell)"/>
+          <path d="M73 94Q71 106 61 112" opacity=".8"/>
+          <path d="M71 101l-4-5 1 8m0 1 8-2-10 6" fill="currentColor"/>
+        </g>
+        <path d="M100 90q11-6 36-2m-26 6h16q15 1 16-7c1-7-9-6-8-1M8 92h24q13 0 11 7c-2 6-9 3-7-1" opacity=".64"/>
+        <path d="M45 28l2-6 2 6 5 2-5 1-2 7-2-7-5-1ZM105 108l2-7 2 7 5 2-5 2-2 7-2-7-5-2Z" fill="#ca995b" stroke="none"/>
+      </svg>
+      <h1 id="pcTitle">感知</h1>
+      <p class="sub" id="picked" aria-live="polite">尚未選擇項目</p>
+      <p class="hint" id="explain">由你決定分享哪些近況。</p>
+      <label class="pc-share" for="share">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-2a6.5 5 0 0 1 13 0v2m1-14a3.5 3.5 0 0 1 0 6.5m1.5 1.3q4 1.3 3.7 6.2"/></svg>
+        <span>分享對象</span>
+        <select id="share" aria-label="選擇分享對象"></select>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </label>
+    </section>
+    <p class="pc-scope" id="scope"></p>
+    <div id="filters" role="group" aria-label="篩選感知項目">
+      <button type="button" data-filter="all" aria-pressed="true">全部</button>
+      <button type="button" data-filter="here" aria-pressed="false">此裝置</button>
+      <button type="button" data-filter="picked" aria-pressed="false">已選</button>
     </div>
-    <div class="grid" id="grid"></div>
-    <p class="foot lg" data-lg="pill" id="foot">App 用 Apple 的權限讀・位置座標在手機上算完，不出手機</p>
+    <div class="grid lg" data-lg="panel" id="grid"></div>
+    <p class="foot" id="foot"></p>
+    <details class="pc-help lg" data-lg="panel">
+      <summary>資料怎麼使用？</summary>
+      <div class="pc-info">
+        <p>感知啟用時，所選項目的近況摘要和角色查閱的細節會提供給你在餘溫選用的 AI 模型。下方可以查看紙條和查閱紀錄。</p>
+        <p>開啟天氣時，餘溫會將四捨五入至小數一位的約略經緯度傳給 Open-Meteo 查詢天氣。常去地點的判斷在本機進行。</p>
+        <p>新版雲端存檔會略過感知設定、感知紀錄和常去地點。舊備份和對話中提過的資訊仍可能保留。</p>
+        <p>暫停後會保留你的選擇和紀錄，恢復時不會補送舊紙條。要移除本機感知紀錄，請使用頁底的清除按鈕。</p>
+      </div>
+    </details>
 
+    <details class="pc-help lg" id="recentList" data-lg="panel" hidden><summary>已選項目的近況</summary><div id="recent"></div></details>
+    <section class="sec"><h4>主動聯絡設定</h4><div class="panel lg" data-lg="panel" id="opts"></div></section>
+    <section class="sec"><h4>最近的紙條 <small id="last"></small></h4><div class="panel lg" data-lg="panel" id="notes"></div></section>
+    <section class="sec"><h4>角色查閱紀錄</h4><div class="panel lg" data-lg="panel" id="reads"></div></section>
+    <section class="sec"><h4>常去的地方 <small>在裝置上判斷是否抵達</small></h4><div class="panel lg" data-lg="panel" id="places"></div></section>
+
+    <details class="pc-help pc-when">
+      <summary>角色何時會主動聯絡？</summary>
     <h2>TA 什麼時候會醒？</h2>
     <p class="h2s">平常的心跳，和感知</p>
     <div class="vs">
@@ -150,10 +293,7 @@
     </div>
     <div class="both"><b>兩個可以一起用</b><div>心跳是 TA 自己想醒；感知是妳的生活把 TA 叫醒</div><div class="m">紙條只說發生了什麼，不替 TA 想要說什麼</div></div>
 
-    <section class="sec"><h4>TA 的紙條 <small id="last"></small></h4><div class="panel lg" data-lg="panel" id="notes"></div></section>
-    <section class="sec"><h4>怎麼叫醒</h4><div class="panel lg" data-lg="panel" id="opts"></div></section>
-    <section class="sec"><h4>常去的地方 <small>到了才算「到家了」</small></h4><div class="panel lg" data-lg="panel" id="places"></div></section>
-    <section class="sec"><h4>TA 翻過什麼</h4><div class="panel lg" data-lg="panel" id="reads"></div></section>
+    </details>
 
     <section class="sec"><h4>外觀・Liquid Glass</h4>
       <div class="panel lg" data-lg="panel">
@@ -228,40 +368,88 @@
   function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
   function badgeOf(id) {
     if (isNative()) return isIOS() && IOS_NO[id] ? IOS_NO[id] : '';
+    if (C && C.webCan && !C.webCan[id]) return '要裝 App';
     if (NATIVE_ONLY[id]) return '要裝 App';
     if (id === 'battery' && !navigator.getBattery) return '要裝 App';
     return '';
   }
 
   var HEALTH = { sleep: 1, heart: 1, steps: 1, workout: 1, cycle: 1, mood: 1, place: 1, city: 1, transit: 1, photos: 1, music: 1, calendar: 1, reminders: 1, focus: 1 };
+  var filter = 'all';
+  function askFor(ids) {
+    if (!isNative() || !C.request || P.status().paused) return;
+    var need = ids.filter(function (id) { return HEALTH[id] && !badgeOf(id); });
+    if (need.length) C.request(need).then(function (r) {
+      if (r && r.ok === false) toast('請到系統設定檢查餘溫的權限');
+    });
+  }
   function toggle(id) {
     var st = P.settings(), cur = st.src[id] && st.src[id].on, patch = { src: {} };
+    var s = P.SOURCES.find(function (x) { return x.id === id; });
+    if (!s) return;
+    // 選項和總開關分開。暫停時選項只更改本機偏好，不會開始收集，也不要求裝置權限。
     patch.src[id] = { on: !cur };
-    if (!cur && !st.on) patch.on = true;   // 第一次打開某一項：順手把總開關打開
     P.configure(patch);
-    var s = P.SOURCES.filter(function (x) { return x.id === id; })[0];
-    if (!cur) {
-      if (isNative() && HEALTH[id] && C.request) C.request([id]).then(function (r) { if (r && r.ok === false) toast('系統權限沒給：到「設定 › 餘溫」打開'); });
-      if ((id === 'place') && !P.places().length) toast('再到下面「常去的地方」記一下家在哪');
-      else toast('打開了「' + s.name + '」');
-    } else toast('關掉了，「' + s.name + '」的資料也刪掉了');
-    if (C && C.sync) C.sync();
+    if (cur) toast('已關閉「' + s.name + '」並移除該項紀錄');
+    else if (P.status().paused) toast('已選擇，目前已在「這台手機」暫停');
+    else if (!st.on) toast('已選「' + s.name + '」，右上角可開啟感知');
+    else {
+      askFor([id]);
+      if (badgeOf(id)) toast(s.name + '需在支援的裝置上使用');
+      else if (id === 'place' && !P.places().length) toast('請在下方設定常去的地方');
+      else toast('已選「' + s.name + '」');
+    }
   }
 
-  function renderGrid() {
-    var st = P.status(), g = $('grid');
-    g.innerHTML = st.sources.map(function (s) {
-      var b = badgeOf(s.id), live = s.on && s.last && s.last.text;
-      return '<button type="button" class="t' + (s.on ? ' on' : '') + (s.on && !s.wake ? ' quiet' : '') + '" data-id="' + s.id + '" aria-pressed="' + s.on + '">' +
-        '<span class="orb lg lg-press' + (s.on ? ' lg-on' : '') + '" data-lg="circle"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC[s.id] + '</svg></span>' + (s.on ? '<i class="dot"></i>' : '') +
-        (b && !s.on ? '<span class="badge lg" data-lg="pill">' + b + '</span>' : '') +
-        '<span class="nm">' + esc(s.name) + '</span>' +
-        '<span class="eg' + (live ? ' live' : '') + '">' + esc(live ? s.last.text + '・' + s.last.ago : s.eg) + '</span></button>';
+  function renderGrid(st) {
+    var active=st.on && !st.paused;
+    var g = $('grid'), picked = st.sources.filter(function (s) { return s.on; });
+    var here = st.sources.filter(function (s) { return !badgeOf(s.id); });
+    var groups = { all: st.sources, here: here, picked: picked };
+    var labels = {all:'全部', here:'此裝置', picked:'已選'};
+    $('filters').querySelectorAll('button').forEach(function (b) {
+      var key=b.dataset.filter;
+      b.setAttribute('aria-pressed',String(filter===key));
+      b.innerHTML = labels[key] + ' <span>' + groups[key].length + '</span>';
+    });
+    var html = groups[filter].map(function (s) {
+      var b = badgeOf(s.id), live = active && s.on && s.last && s.last.text;
+      var hint = b || (s.on ? !active ? '已暫停' : s.wake ? '可叫醒' : '僅記錄' : '');
+      var detail = live ? s.last.text + '・' + s.last.ago : '例如' + s.eg;
+      return '<button type="button" class="t' + (s.on ? ' on' : '') + (b ? ' limited' : '') + '" data-id="' + s.id +
+        '" aria-pressed="' + s.on + '" title="' + esc(detail) + '">' +
+        '<span class="orb"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC[s.id] + '</svg>' +
+        (s.on ? '<i aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3 8 3.3 3.3 6.7-7"/></svg></i>' : '') + '</span>' +
+        '<span class="nm">' + esc(s.name) + '</span><span class="eg">' + esc(hint) + '</span></button>';
     }).join('');
-    var m = $('master'); m.setAttribute('aria-checked', st.on ? 'true' : 'false');
-    $('mlab').textContent = st.on ? '感知中' : '全部暫停';
-    $('foot').textContent = isNative() ? (isIOS() ? 'App 用 Apple 的權限讀・位置座標在手機上算完，不出手機' : 'App 用系統的權限讀・位置座標在手機上算完，不出手機')
-      : '網頁版能感知的比較少（標「要裝 App」的要在 App 裡才有）・位置座標在手機上算完';
+    g.innerHTML = html || '<div class="empty">尚未選擇感知項目。<br><button class="chip lg" data-lg="pill" type="button" data-filter="all">查看全部項目</button></div>';
+    $('master').setAttribute('aria-checked', String(st.on));
+    $('mlab').textContent = active ? '已開啟' : '已暫停';
+    $('master').setAttribute('aria-disabled',String(!!(st.paused && !st.on)));
+    $('picked').textContent = picked.length ? '已選 ' + picked.length + ' 個項目' : '尚未選擇項目';
+    $('explain').textContent = st.paused ? '已在「這台手機」暫停。' : !picked.length ? '由你決定分享哪些近況。' : st.on ? '只分享你選擇的項目。' : '暫停中，選擇已保留。';
+    $('foot').textContent = isNative() ? '實際可用項目依系統權限而定。' : '「要裝 App」的項目無法在網頁上自動收集。';
+    $('recent').innerHTML = picked.filter(function (s) { return s.last; }).map(function (s) {
+      return '<div class="row"><div class="lb">' + esc(s.name) + '<small>' + esc(s.last.text) + '・' + esc(s.last.ago) + '</small></div></div>';
+    }).join('');
+    $('recentList').hidden = !$('recent').childElementCount;
+  }
+
+  function renderShare(st) {
+    var who=Array.isArray(st.who) ? st.who : [], chars=[], pick=$('share');
+    try { var f=host('YWPerceptChars'); if (f) chars=f(); } catch (e) {}
+    var active = who.length===1 ? 'id:'+who[0] : who.length ? 'multiple' : 'auto';
+    var options = '<option value="auto">自動</option>';
+    if (who.length>1) options += '<option value="multiple" disabled>已指定 ' + who.length + ' 位角色</option>';
+    if (who.length===1 && !chars.some(function (c) { return c.id===who[0]; }))
+      options += '<option disabled value="' + esc(active) + '">指定角色暫不可用</option>';
+    options += chars.map(function (c) {
+      return '<option value="id:' + esc(c.id) + '">' + esc(c.name) + '</option>';
+    }).join('');
+    if (pick.optionsHTML!==options) { pick.innerHTML=options; pick.optionsHTML=options; }
+    pick.value=active;
+    $('scope').textContent = who.length ? '只有指定角色能取得近況。若無法聯絡，將略過這次提醒。' :
+      '自動模式會在聊天時分享近況。主動聯絡時會選最近聊天的角色。';
   }
 
   function renderNotes() {
@@ -280,14 +468,10 @@
 
   function renderOpts() {
     var st = P.settings(), stat = P.status(), on = stat.sources.filter(function (s) { return s.on; });
-    var chars = []; try { var f = host('YWPerceptChars'); chars = f ? f() : []; } catch (e) { chars = []; }
-    var who = Array.isArray(st.who) ? st.who : [];
-    var chip = function (attr, val, label, sel) { return '<button type="button" class="chip lg lg-press' + (sel ? ' lg-on' : '') + '" data-lg="pill" ' + attr + '="' + esc(val) + '">' + esc(label) + '</button>'; };
+    var chip = function (attr, val, label, sel) { return '<button type="button" class="chip lg lg-press' + (sel ? ' lg-on' : '') + '" aria-pressed="' + !!sel + '" data-lg="pill" ' + attr + '="' + esc(val) + '">' + esc(label) + '</button>'; };
     var h = '<div class="row"><div class="lb">兩次叫醒至少隔<small>這段時間裡的事會併成一張紙條；換城市、很久沒回來這種要緊的不等</small></div>' +
-      '<select class="sel lg" data-lg="pill" id="gap">' + [10, 20, 30, 60, 120, 240].map(function (m) { return '<option value="' + m + '"' + (st.gapMin === m ? ' selected' : '') + '>' + (m < 60 ? m + ' 分鐘' : m / 60 + ' 小時') + '</option>'; }).join('') + '</select></div>' +
-      '<div class="row"><div class="lb">妳睡覺的時段不叫醒<small>照「作息」裡的睡眠時段；紙條留到早上一起看</small></div><button type="button" class="lg-sw" id="quiet" role="switch" aria-checked="' + !!st.quiet + '"><i></i></button></div>' +
-      '<div class="row"><div class="lb">叫醒誰<small>預設是最近在聊的那一位</small><div class="chips" style="margin-top:10px">' + chip('data-who', 'auto', '最近在聊的', !who.length) +
-      chars.map(function (c) { return chip('data-who', c.id, c.name, who[0] === c.id); }).join('') + '</div></div></div>';
+      '<select class="sel lg" data-lg="pill" id="gap" aria-label="兩次叫醒至少間隔">' + [10, 20, 30, 60, 120, 240].map(function (m) { return '<option value="' + m + '"' + (st.gapMin === m ? ' selected' : '') + '>' + (m < 60 ? m + ' 分鐘' : m / 60 + ' 小時') + '</option>'; }).join('') + '</select></div>' +
+      '<div class="row"><div class="lb">睡眠時段不叫醒<small>依照你的作息，紙條會留到早上。</small></div><button type="button" class="lg-sw" id="quiet" role="switch" aria-label="睡眠時段不叫醒" aria-checked="' + !!st.quiet + '"><i></i></button></div>';
     if (on.length) h += '<div class="row"><div class="lb">哪些可以單獨敲門<small>沒選的只記在紙條上，等下次 TA 醒來一起看</small><div class="chips" style="margin-top:10px">' +
       on.map(function (s) { return chip('data-wake', s.id, s.name, s.wake); }).join('') + '</div></div></div>';
     $('opts').innerHTML = h;
@@ -339,15 +523,39 @@
     $('gnote').textContent = n + '（iOS 27：設定 › 外觀 › Liquid Glass；iOS 26.1：設定 › 螢幕顯示與亮度 › Liquid Glass，可以調整整台手機的玻璃）';
   }
 
-  function render() { if (!P) return; renderGrid(); renderNotes(); renderOpts(); renderPlaces(); renderReads(); renderTries(); renderGlass(); glass(); }
+  function render() {
+    if (!P) return;
+    var prev=document.activeElement, key=prev && ['id','wake','try'].find(function (k) { return prev.dataset[k]; });
+    var st=P.status();
+    renderGrid(st);
+    renderShare(P.settings());
+    renderNotes(); renderOpts(); renderPlaces(); renderReads(); renderTries(); renderGlass(); glass();
+    if (prev && !prev.isConnected) {
+      var next=key ? Array.from(document.querySelectorAll('[data-'+key+']')).find(function (t) {return t.dataset[key]===prev.dataset[key];}) : $(prev.id);
+      if (!next && key==='id') next=$('filters').querySelector('[aria-pressed="true"]');
+      if (next) next.focus({preventScroll:true});
+    }
+  }
 
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button'); if (!t || !P) return;
     if (t.dataset.act === 'back') { if (W.back) W.back(); else history.back(); return; }
-    if (t.id === 'master') { var on = !P.settings().on; P.configure({ on: on }); if (C && C.sync) C.sync(); toast(on ? '感知打開了' : '全部暫停：TA 什麼都感知不到'); return; }
+    if (t.id === 'master') {
+      if (P.status().paused && !P.settings().on) return toast('請先到「這台手機」解除暫停');
+      var on = !P.settings().on, selected = P.status().sources.filter(function (s) { return s.on; });
+      P.configure({ on: on });
+      if (on) askFor(selected.map(function (s) { return s.id; }));
+      toast(on ? selected.length ? '感知已開啟' : '請選擇想分享的項目' : '感知已暫停，選擇已保留');
+      return;
+    }
+    if (t.dataset.filter) {
+      filter=t.dataset.filter;
+      renderGrid(P.status());
+      if (!t.isConnected) $('filters').querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+      return;
+    }
     if (t.dataset.id) return toggle(t.dataset.id);
     if (t.id === 'quiet') { P.configure({ quiet: !P.settings().quiet }); return; }
-    if (t.dataset.who) { P.configure({ who: t.dataset.who === 'auto' ? 'auto' : [t.dataset.who] }); return; }
     if (t.dataset.wake) { var s = P.status().sources.filter(function (x) { return x.id === t.dataset.wake; })[0], p = { src: {} }; p.src[s.id] = { wake: !s.wake }; P.configure(p); return; }
     if (t.dataset.place) {
       var lb = t.dataset.place;
@@ -358,10 +566,20 @@
       return;
     }
     if (t.dataset.unplace) { P.removePlace(t.dataset.unplace); if (C && C.sync) C.sync(); renderPlaces(); glass(); return; }
-    if (t.dataset.try) return tryOne(t.dataset.try);
+    if (t.dataset.try) {
+      if (!P.settings().on || P.status().paused) return toast('目前已暫停感知');
+      return tryOne(t.dataset.try);
+    }
     if (t.id === 'wipe') { if (window.confirm('清除所有感知資料？\n包括紙條、TA 翻過的紀錄、常去的地方，所有項目都會關掉。')) { P.wipe(); if (C && C.sync) C.sync(); toast('清乾淨了'); } }
   });
-  document.addEventListener('change', function (e) { if (e.target.id === 'gap' && P) P.configure({ gapMin: +e.target.value }); });
+  document.addEventListener('change', function (e) {
+    if (!P) return;
+    if (e.target.id === 'gap') P.configure({ gapMin: +e.target.value });
+    if (e.target.id === 'share') {
+      var chosen = e.target.value;
+      if (chosen==='auto' || chosen.startsWith('id:')) P.configure({who:chosen==='auto' ? 'auto' : [chosen.slice(3)]});
+    }
+  });
   document.addEventListener('input', function (e) { if (e.target.id === 'glass' && G) G.level(+e.target.value / 100); });
   window.addEventListener('warmthglass:change', renderGlass);
   $('main').addEventListener('scroll', function () { $('top').classList.toggle('scrolled', this.scrollTop > 60); }, { passive: true });
