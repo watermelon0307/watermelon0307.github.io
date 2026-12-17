@@ -47,8 +47,12 @@ function wMemoDeps(e,as){const names=new Set,html=e.innerHTML,re=/\{\{([\s\S]+?)
 // Lists with no stable unique IDs retain positional semantics.
 function wMemoRows(wm,u,c,l,f,as,s){
   const chat=as==="m"&&l?.logic?.__watchChatRow,started=chat&&performance.now();
-  let st=wm.cache.get(l);
-  if(!st){st={outer:wNo,base:null,cur:c,rows:new Map};wm.cache.set(l,st)}
+  // 同一段樣板包在外層迴圈裡會被叫好幾次（主畫面的格子和 Dock）：每個外層列各記各的，不然彼此蓋掉、每次都全部重組。
+  let per=wm.cache.get(l);
+  if(!per){per=new Map;wm.cache.set(l,per)}
+  const slot=c.$index==null?-1:c.$index;
+  let st=per.get(slot);
+  if(!st){st={outer:wNo,base:null,cur:c,rows:new Map};per.set(slot,st)}
   st.cur=c;
   let same=st.outer!==wNo;
   if(same)for(const k of wm.names)if(!wSame(st.outer[k],c[k],1)){same=false;break}

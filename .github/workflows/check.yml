@@ -122,6 +122,7 @@ jobs:
           node tools/check/chat-quality.test.mjs
           node tools/check/sticker-names.test.mjs
           node tools/perf-test/runtime.test.mjs
+          node tools/perf-test/memo-nested.test.mjs
           node tools/perf-test/monitor.test.mjs
           node tools/check/cleanup.e2e.mjs
           OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
