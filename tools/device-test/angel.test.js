@@ -2185,7 +2185,7 @@ module.exports = async function (t) {
     const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
     const rd = fs.readFileSync(path.join(t.root, 'os/Read.html'), 'utf8');
     const html = fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8');
-    const room = fs.readFileSync(path.join(t.root, 'yw-angel-room.js'), 'utf8'), rk3 = room.slice(room.indexOf('讀書會（K3）：書目'), room.indexOf('var API = {'));
+    const room = fs.readFileSync(path.join(t.root, 'yw-angel-room.js'), 'utf8'), rk3 = room.slice(room.indexOf('讀書會（K3）：書目'), room.indexOf('Object.assign(API, { BOOK'));   // 讀書會這一段接在電台（F1）後面，到它自己的 Object.assign 為止
     const strs = (x) => (x.match(/'[^'\n]*'/g) || []).join('');
     t.ok(!/[他她]/.test(strs(k3).replace(/其他/g, '')) && !/[他她]/.test(strs(rk3).replace(/其他/g, '')), '讀書會的文字沒有「他／她」');
     t.ok(/label: '讀書會'/.test(src) && /'\/api\/an\/bookclub'/.test(k3) && /\/room'/.test(k3) && /'\/progress'/.test(k3) && /\/book', body/.test(k3), '社團頁有「讀書會」分頁；建立、開討論室、讀完了、請成員聊聊都打真的路由');
