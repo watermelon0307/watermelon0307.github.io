@@ -98,6 +98,8 @@ module.exports = function (t) {
         ('bad','a','新內容','other','old',1),('both','a','新內容','shared','old',1),
         ('foreign','b','別人的','other','new',1),('peer','b','同一來源','shared',NULL,NULL);
       CREATE TRIGGER hold BEFORE UPDATE OF meta ON messages WHEN OLD.id='shared' BEGIN SELECT RAISE(IGNORE); END;`);
+    const start=src.indexOf('CREATE TABLE IF NOT EXISTS memory_inputs (');
+    raw.exec(src.slice(start,src.indexOf('`);',start)));
     const purged = [], notifications = [];
     const probe = {
       ywPMForget: (e, owner, texts) => purged.push([owner, ...texts.sort()]),
