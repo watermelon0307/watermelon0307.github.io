@@ -633,3 +633,66 @@ button.an-lv-m:active { background: var(--s2); }
 .an-ev-p.stale .an-ev-st { color: var(--ink3); font-weight: 500; }
 .an-ev-acts .an-cl-b svg { width: 16px; height: 16px; }
 .an-field .an-ev-at { min-height: 46px; }
+/* ===== 電台（F1，an-fm.js）：沿用直播間的舞台、說明列、上限按鈕，只補電台自己的播放器、節目單、歌單 ===== */
+.an-lv-pill.fm { color: var(--acc); background: var(--acc-soft); }
+.an-lv-pill.fm::before { animation: none; }
+.an-fm > * { flex: none; }   /* 直播間的聊天會撐滿剩下的高度；電台每一塊照內容長，抽屜自己捲，不把舞台壓扁 */
+.an-fm-av { position: relative; flex: none; display: inline-flex; border-radius: 50%; }
+.an-fm-player { display: flex; flex-direction: column; gap: 10px; }
+.an-fm-ttl { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.an-fm-ttl b { font: 600 15px/1.4 var(--serif); overflow-wrap: anywhere; }
+.an-fm-ttl small { font-size: 12px; color: var(--ink3); }
+.an-fm-pos { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.an-fm-song { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--rs); background: color-mix(in srgb, var(--solid) 72%, transparent); }
+.an-fm-song > svg { width: 20px; height: 20px; flex: none; color: var(--acc); }
+.an-fm-song .an-rm { flex: 1 1 10em; min-width: 0; display: flex; flex-direction: column; }
+.an-fm-song .an-rm b { font-size: 14px; overflow-wrap: anywhere; }
+.an-fm-song .an-rm small { font-size: 12px; color: var(--ink2); overflow-wrap: anywhere; }
+.an-fm-song.bad > svg { color: var(--ink3); }
+.an-fm-out { text-decoration: none; display: inline-flex; align-items: center; }
+.an-fm-vnote { margin: -2px 2px 0; }
+.an-fm-ctl { display: flex; align-items: center; gap: 4px; }
+.an-fm-pp { width: 52px; height: 52px; border-radius: 26px; display: grid; place-items: center; flex: none; color: var(--acc-ink); background: var(--acc); box-shadow: 0 4px 14px color-mix(in srgb, var(--acc) 30%, transparent); transition: transform var(--fast) var(--ease); }
+.an-fm-pp svg { width: 22px; height: 22px; fill: currentColor; }
+.an-fm-pp:active, .an-fm-showb:active { transform: scale(.94); }
+.an-fm-ctl .an-ic:disabled { opacity: .35; }
+.an-fm-state { margin-left: auto; font-size: 12.5px; color: var(--ink2); }
+.an-fm-run { border-radius: var(--rs); background: color-mix(in srgb, var(--solid) 56%, transparent); }
+.an-fm-run > summary { min-height: 44px; display: flex; align-items: center; padding: 0 14px; font-size: 13px; font-weight: 600; color: var(--ink2); cursor: pointer; list-style: none; }
+.an-fm-run > summary::-webkit-details-marker { display: none; }
+.an-fm-run > summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border: solid var(--ink3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform var(--fast) var(--ease); }
+.an-fm-run[open] > summary::after { transform: rotate(-135deg); }
+.an-fm-run ol { list-style: none; margin: 0; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; }
+.an-fm-seg { border-radius: var(--rs); }
+.an-fm-seg.on { background: color-mix(in srgb, var(--acc) 9%, transparent); }
+.an-fm-segb { width: 100%; min-height: 44px; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px 4px; text-align: left; border-radius: var(--rs); }
+.an-fm-segb .an-txt { margin: 0; font-size: 14px; line-height: 1.6; }
+.an-fm-songl { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--acc); overflow-wrap: anywhere; }
+.an-fm-songl svg { width: 14px; height: 14px; flex: none; }
+.an-fm-why { padding: 0 8px 6px; font-size: 12px; color: var(--ink3); }
+.an-fm-why > summary { min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; list-style: none; }
+.an-fm-why > summary::-webkit-details-marker { display: none; }
+.an-fm-why .an-gen { color: var(--ink2); font-weight: 600; }
+.an-fm-why p { margin: 0 0 4px; line-height: 1.5; overflow-wrap: anywhere; }
+.an-fm-voice { align-self: stretch; }
+.an-fm-air { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.an-fm-air input { min-height: 44px; }
+.an-fm-air .an-hint { font-size: 12.5px; line-height: 1.55; }
+.an-fm-list .an-sec { margin-top: 4px; }
+.an-fm-show { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 12px; border-top: 1px solid var(--line); min-height: 64px; }
+.an-fm-show:first-child { border-top: 0; }
+.an-fm-show.on { background: color-mix(in srgb, var(--acc) 7%, transparent); }
+.an-fm-show .an-rm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.an-fm-show .an-rm b { font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.an-fm-show .an-rm small { font-size: 12px; color: var(--ink3); }
+.an-fm-showb { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; flex: none; color: var(--acc); background: var(--acc-soft); transition: transform var(--fast) var(--ease); }
+.an-fm-showb svg { width: 18px; height: 18px; fill: currentColor; }
+.an-fm-del { color: var(--ink3); }
+.an-fm-gone { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; padding: 6px 8px 6px 14px; border-radius: var(--rs); font-size: 13px; color: var(--ink2); background: var(--s2); }
+.an-fm-gone span { flex: 1 1 12em; }
+.an-fm-gone svg { width: 16px; height: 16px; }
+.an-fm-search { display: flex; gap: 8px; margin-bottom: 6px; }
+.an-fm-search input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line2); background: var(--solid); }
+.an-fm-search .an-btn svg { width: 16px; height: 16px; }
+.an-fm-list .an-rows .an-row, .an-sh-b .an-lv-hrow > svg { flex: none; }
+.an-sh-b .an-lv-hrow > svg { width: 18px; height: 18px; color: var(--ink3); }

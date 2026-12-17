@@ -6,7 +6,7 @@
    只連這個測試自己開的本機伺服器；「有模型」時用測試瀏覽器裡的假模型（服務商連線換成假的，後端、計費、驗收都是真的）。
    為了不等 75 秒，把頁內後端的 YWAngelRoom.LIVE.autoGap／gap 調短（節奏的規則不變）。
    手機 390×844：
-   1. 「直播」分頁出現（只有「直播」一個子頁，所以沒有子頁按鈕）；沒有直播時照實說；開直播（請角色開播）
+   1. 「直播」分頁出現（有「直播」「電台」兩個子頁按鈕，先看到直播）；沒有直播時照實說；開直播（請角色開播）
    2. 沒有模型：直播間照實說「還沒有可用的模型」＋「去設定 AI」，0 則 AI 的話、假模型 0 次呼叫，也不排自動段落
    3. 接上假模型：主持人和在場的 AI 觀眾說話，每一則都是 gen=ai、標「AI 生成」、附根據；點一下看根據
    4. 禁言一位 AI 帳號（假模型每次都替 TA 寫一句）：之後 TA 不再發言，在場名單標「已禁言」
@@ -198,7 +198,8 @@ async function phone() {
   const tabs = await f.evaluate(() => [...document.querySelectorAll('#annav [role=tab] span')].map((s) => s.textContent));
   ok(JSON.stringify(tabs) === JSON.stringify(['動態', '追蹤', '社群', '直播', '事件', '帳號']), '「直播」分頁出現在社群和事件中間', tabs);
   await liveTab(f);
-  ok(!(await f.$('#anmain .an-subs')), '只有「直播」一個子頁：沒有子頁按鈕');
+  const subs = await f.$$eval('#anmain .an-subs [data-sub]', (b) => b.map((x) => x.textContent + ':' + x.getAttribute('aria-pressed')));
+  ok(JSON.stringify(subs) === JSON.stringify(['直播:true', '電台:false']), '子頁按鈕：直播（選著）、電台', subs);
   ok(/還沒有直播/.test(await f.textContent('#anmain')) && /AI 生成/.test(await f.textContent('#anmain .an-lv-intro')), '沒有直播時照實說，並說明內容都是 AI 生成');
   await layout(f, '直播列表（空）', '#anroot');
   await shot(p, f, 'phone-live-empty');

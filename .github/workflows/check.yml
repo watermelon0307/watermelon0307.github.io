@@ -92,7 +92,7 @@ jobs:
           node tools/relay-test/stream-reader.test.mjs
           node tools/relay-test/response-body.test.mjs
           node tools/relay-test/websearch.test.mjs
-          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools websearch angel angel-room taphone
+          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools websearch angel angel-room angel-fm taphone
           node tools/device-test/run.js legacy-clubs
           node tools/check/offline.test.mjs
           node tools/check/chat-thread.test.mjs
@@ -202,6 +202,7 @@ jobs:
           PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs
           PERF_ONLY=angel node tools/perf-test/perf.mjs
           node tools/perf-test/angel-live.e2e.mjs
+          node tools/perf-test/angel-fm.e2e.mjs
           ROOM_CASE=scroll node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=panels node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=delivery node tools/perf-test/chat-recovery.e2e.mjs

@@ -1720,7 +1720,7 @@ module.exports = async function (t) {
     t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
     t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", wrap/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
     t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
-    t.ok(/angel\/an-people\.js\?v=20261217prof/.test(html) && /angel\/an-core\.js\?v=20261217prof/.test(html) && /angel\/angel\.css\?v=20261217(?:prof|lp|lpe)/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
+    t.ok(/angel\/an-people\.js\?v=20261217prof/.test(html) && /angel\/an-core\.js\?v=20261217prof/.test(html) && /angel\/angel\.css\?v=20261217(?:prof|lp|lpe|lpf|fm)/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
   }
 
   // ---------- K2：社團活動（開始時間、真的表態、改期只通知一次、退社後不提醒） ----------
@@ -1984,7 +1984,7 @@ module.exports = async function (t) {
     t.ok(/genLabel/.test(src) && /AI 生成/.test(src) && /改期前/.test(src), '角色的表態標 AI 生成；改期前的另外標');
     t.ok(/\.an-ev-seg button \{[^}]*height: 44px/.test(css) && /\.an-field \.an-ev-at \{[^}]*min-height: 46px/.test(css), '表態按鈕 44px、時間欄 46px');
     t.ok(/t\.post\("\/api\/an\/event\/:id\/time", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
-    t.ok(/an-club\.js\?v=20261217evt/.test(html) && /angel\.css\?v=20261217(?:evt|lpe)/.test(html), 'Angel.html 的版本標籤換成 20261217evt');
+    t.ok(/an-club\.js\?v=20261217evt/.test(html) && /angel\.css\?v=20261217(?:evt|lpe|lpf)/.test(html), 'Angel.html 的版本標籤換成 20261217evt');
     t.ok(/type="datetime-local"/.test(gi) && /G\.newActivity = function/.test(gi) && /opOf\(a\)/.test(gi), '群活動：開始時間欄、改期通知帶每一版的 operationId');
     t.ok(/\(window\.GR\.newActivity \|\| startActivity\)\(\)/.test(fs.readFileSync(path.join(t.root, 'os/group.js'), 'utf8')), '群聊工具列的「群活動」也走有時間的版本');
   }
