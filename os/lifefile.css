@@ -306,3 +306,39 @@
 .lf-wl small { font: 400 12.5px/1.5 var(--wk-sans); color: var(--wk-ink-2); }
 #lf .lf-wl-go { width: 16px; height: 16px; color: var(--wk-ink-3); }
 .lf-lines .lf-acts { margin-top: 8px; }
+
+/* 查看來源、更正記憶、這段不對（2026-12-17）：每一筆經歷右下角「查看來源 ›」，點了在抽屜裡看從哪裡來 */
+.lf-ex-m { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin-top: 6px; }
+.lf-ex-m .lf-ex-k, .lf-ex-b .lf-ex-m .lf-src { margin: 0; }
+/* 看得到的字小、摸得到的範圍 44px：上下用負邊距吃掉多出來的高度，清單不會變鬆 */
+#lf .lf-ex-go { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; min-width: 44px; margin: -12px -6px -12px auto; padding: 0 6px 0 10px;
+  color: var(--wk-ink-2); font: 500 12.5px/1 var(--wk-sans); white-space: nowrap; }
+#lf .lf-ex-go svg { width: 14px; height: 14px; color: var(--wk-ink-3); }
+#lf .lf-ms .lf-ex-go { grid-column: 2 / -1; justify-self: end; margin: -10px -6px -10px 0; }
+.lf-ex-fix { display: flex; align-items: center; gap: 4px; margin-top: 4px; font: 500 12px/1.5 var(--wk-sans); color: var(--wk-warn, #8A6127); }
+#lf .lf-ex-fix svg { width: 13px; height: 13px; }
+.lf-hidl { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 6px; font: 400 12.5px/1.6 var(--wk-sans); color: var(--wk-ink-2); }
+/* 抽屜：這一筆、從哪裡來、這次記下的記憶、這段不對 */
+.lf-so { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 14px 16px; border-radius: var(--wk-r-sm, 16px); background: var(--wk-surface-2); }
+.lf-so .lf-ex-ic { background: var(--wk-surface-solid, #fff); }
+.lf-so .lf-ex-k { margin-top: 6px; }
+.lf-sheet-b .lf-sub { margin-top: 20px; }
+.lf-so-p { font: 400 13.5px/1.7 var(--wk-sans); color: var(--wk-ink-2); }
+.lf-so-w { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.lf-so-w p { flex: 1 1 200px; font: 400 12.5px/1.6 var(--wk-sans); color: var(--wk-ink-2); }
+.lf-so-e { margin-top: 12px; }
+.lf-mems { margin-top: 8px; display: grid; gap: 10px; }
+.lf-mem { padding: 12px 14px; border-radius: var(--wk-r-sm, 16px); box-shadow: inset 0 0 0 1px var(--wk-line-2); }
+.lf-mem-c { font: 500 15px/1.65 var(--wk-sans); overflow-wrap: anywhere; white-space: pre-wrap; }
+.lf-mem.off .lf-mem-c { color: var(--wk-ink-2); text-decoration: line-through; text-decoration-color: var(--wk-line-2); }
+.lf-mem-n { margin-top: 4px; font: 400 12.5px/1.6 var(--wk-sans); color: var(--wk-ink-2); overflow-wrap: anywhere; }
+#lf .lf-mem-a { margin-top: 8px; gap: 8px 12px; }
+.lf-mem-ed { margin-top: 10px; }
+.lf-lbl { display: block; margin-bottom: 6px; font: 600 12.5px/1.4 var(--wk-sans); color: var(--wk-ink-2); }
+#lf .lf-ta { display: block; width: 100%; height: auto; min-height: 88px; padding: 12px 14px; line-height: 1.6; resize: vertical; }
+#lf .lf-ta:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+.lf-so-done p b { margin-bottom: 4px; }
+.lf-hids li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid var(--wk-line); }
+.lf-hids li:first-child { border-top: 0; }
+.lf-hids .lf-acts { margin-top: 6px; }
+.lf-sheet-b > .lf-wait { margin-top: 8px; }

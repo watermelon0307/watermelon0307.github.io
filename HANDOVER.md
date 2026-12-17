@@ -485,6 +485,29 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
   - 資料庫：第二部分**沒有遷移**。回滾：退掉這次提交就好（拿掉 `os/LifeFile.html`、`os/lifefile.*`、`os/skin/LifeFile.css`、`tools/lifefile-test/lifefile.e2e.mjs`，還原 `os/Main.dc.html`、`os/char-plus.js`、`os/hub-views.js`、`os/memory-eyes.js`、`os/bridge.js`、`warmth-os.js`、`sw.js`、`.github/workflows/check.yml`，再跑一次 `node tools/check/architecture.mjs --write-routes`）。使用者按「存成我的版本」存進去的時間軸是一般角色資料，退版後角色設定照樣讀得到。
   - 測試：`node tools/lifefile-test/lifefile.e2e.mjs`（CI 會跑，181 項），真的瀏覽器，手機 390×844 與 iPad 820×1180：從資料卡進來、五個分頁的內容與出處章、**打開頁面看遍五個分頁不叫模型**（外殼記下所有 `/api` 請求：沒有 `/api/ai/*`、`/inner`；模型的任何方法都沒被呼叫）、固定句不顯示、經歷 60 筆＋捲到底載入全部不重複＋種類篩選、夢不混進經歷、「這不像 TA」重新整理後還在再復原、沒聊過的角色照實說並能去聊天、情緒引擎關著照實說且「打開情緒引擎」真的打開、AI 草稿沒按不叫模型／先問一次／「再想想」不存／「確定存」連按兩下只存一次且背景故事不變、三個入口與 `?c=`（含 `&tab=`）、上次看的角色不在了；每個分頁檢查沒有左右捲動、按鈕至少 44px、字至少 11px、沒有「他／她」。`LIFEFILE_SHOTS=資料夾` 存截圖（手機另有夜間主題一張）。
 
+## 7am. 生命檔案：查看來源、從這裡更正記憶、「這段不對」（2026-12-17）
+
+接在 7r（生命檔案）後面做的規格 01：生命檔案裡的每一筆經歷都能回查來源，記錯的記憶在這裡就能更正，不對的經歷可以拿掉、也可以復原。
+
+- **每一筆都有「查看來源 ›」**（`os/lifefile.js` 的 `srcBtn`／`openSrc`，經歷分頁每一筆、成長分頁「達成與放下的目標」每一筆）：打開抽屜（跟「換一位角色」同一個抽屜，`sheetShow` 分 `who`／`src`／`hidden` 三種）列出：這一筆（標題、時間、內文；固定句照舊不給內文）、**從哪裡來**（照寫足跡的地方 `Wi(…)` 寫的一句：生活、作品、目標、記憶、通話、主動訊息、情侶空間、小家、禮物、紅包、動態、計畫、日記與信、世界、幫你做事；生活裡的 `record` 是新霓市一起出門／偶遇）、**誰寫的**（出處章＋一句：AI 生成／改版前的照 AI 生成標／AI 沒有寫成／依資料整理；記憶足跡另外寫明「記憶的內容是 AI 從聊天整理的」）。
+- **記憶足跡（「記下了 N 件事」「更正了 N 件事」）列出那一次記下的記憶**：`GET /api/characters/:id/life/source?fp=足跡編號`（`index.app.js` 的 `ywLifeSource`，只讀）。足跡沒有存記憶編號，所以用時間對：`ywLifeMemLinks` 找這位角色在足跡寫入前 15 秒內（`ywLifeMemWin`）新增或被更正的記憶（整理是同一個交易寫完記憶、緊接著寫足跡），排除「待你同意」和夢，再沿著 `superseded_by` 找到現在的版本（最多 40 層），同一則只列一次。每則顯示現在的內容、狀態、「原本記成「…」，後來更正了」、「已經刪掉」、記憶館鎖住的（不能改）。
+  - **更正**＝既有的 `PUT /api/memories/:id`（帶 `characterId`、`original:{content,state}`，別處改過就回 409，畫面留著你寫的字、重新讀最新的）：舊的說法留在記憶館標「已更正」，TA 之後聊天召回的是新的（聊天提示只在「原本記成…是錯的，正確的是…」那句出現舊的）。**刪除**＝`DELETE /api/memories/:id`（軟刪），抽屜裡馬上有**復原**＝`POST /api/memories/:id/restore`。「在記憶館看全部記憶」打開記憶館（`sessionStorage warmth.memory.char`）。
+  - `/life` 的記憶足跡多帶 `mem: { n, changed }`；`changed`（後來有更正或刪掉）時清單那一筆下面寫「這次記下的記憶後來更正或刪掉過」（足跡的內文是當時記下的字，不改）。
+- **「這段不對」**（每一種足跡都有；足跡沒有編輯路由）：可以寫「哪裡不對」（選填，最多 300 字），按「拿掉這筆」＝`POST /api/characters/:id/life/hide { fp, note }`（`ywLifeHide`）：
+  - 把足跡編號加進設定 **`life:hidden:<角色>`**＝`[{ id, at, mem }]`（**足跡本身不刪**）；有寫哪裡不對就在同一個交易裡存一則你寫的記憶（`$s`：`source: "user"`、`kind: "fact"`、重要度 4，內容「關於「足跡標題」：你寫的」），TA 之後聊天會照這個記；長期記憶關著時照實提示「聊天時不會用到」。寫不進記憶（例如像密碼）就整個不拿掉。
+  - 拿掉的不算進 `/life` 的經歷：列表、翻頁、種類篩選、各種類筆數、總數都不含；`experiences.hidden` 是拿掉了幾筆。回來時的話題（`vxA` 從最近的足跡挑兩件）也跳過拿掉的。
+  - 經歷最下面「你用「這段不對」拿掉了 N 筆經歷，沒有刪掉。看拿掉的經歷」→ 抽屜「拿掉的經歷」（`GET …/life/hidden`，`ywLifeHiddenView`，最近拿掉的在前面，附你寫的那則記憶）→「復原」＝`POST …/life/unhide { fp }`（`ywLifeUnhide`，回到經歷原本的位置）。**復原不刪你寫的那則記憶**（畫面寫明「你寫的更正還在記憶館」）。在來源抽屜裡也能直接「復原這筆」。
+  - 最多拿掉 500 筆（`ywLifeHideMax`），滿了照實回錯「先在「拿掉的經歷」復原一些」，不會擠掉舊的。設定讀不懂（壞掉的 JSON）就當作沒有拿掉的，頁面照樣能看。刪掉角色時（`CMA`）連這個設定一起刪。
+- **AI 整理時間軸草稿**（7r 第 9 點，官方／自訂／紀念角色都有）：行為不變（只在按下才叫 `POST /api/ai/design`、只准重排背景故事已經寫的事、先問一次才存、只寫 `data.timeline`、背景故事一個字都不改）；出處章的字從「AI 生成的草稿」改成規定的「AI 生成」，草稿還沒存寫在章下面那句。計費：這支不帶 `len`，官方服務歸「多角色回覆」（`k=persona`），跟其他設計類輔助一樣，不算聊天額度。
+- 都是使用者按了才寫；整段不叫模型（測試攔了模型的每一個方法）。
+- 檔案：`index.app.js`（`ywLifeView` 加隱藏過濾與 `mem`；新的 `ywLifeHidden`／`ywLifeMemLinks`／`ywLifeSource`／`ywLifeHide`／`ywLifeUnhide`／`ywLifeHiddenView`；四條路由接在 `GET /api/characters/:id/life` 後面；`vxA` 跳過拿掉的；`CMA` 刪設定）、`os/lifefile.js`、`os/lifefile.css`（檔尾一段）、`tools/check/memory-lifefile.mjs`（新）、`tools/check/memory-correction.e2e.mjs`（呼叫它）、`tools/lifefile-test/life-api.test.mjs`（多 39 項）、`tools/lifefile-test/lifefile.e2e.mjs`（只改草稿出處章的字）、`.github/workflows/check.yml`（步驟名稱與註解）。**`?v=` 沒改**：整合時請把 `os/LifeFile.html` 的 `lifefile.css`／`lifefile.js` 的 `?v=` 跟 `sw.js`、`tools/check/offline-roles.mjs` 一起換。
+- **測試**（CI 都會跑）：
+  - `node tools/lifefile-test/life-api.test.mjs`（166 項，多的 39 項在「查看來源、這段不對（L2）」）：時間對到同一次整理的記憶（更正兩次找到最新的、待你同意／夢／別的角色／時間對不上的不算）、「更正了 N 件事」、`/life` 的 `mem`、來源只讀、固定句不給內文、鎖住的標出來、拿掉＋寫記憶（同一個交易、寫不進記憶就不拿掉）、不重複、300 字上限、拿掉的不在列表／筆數／翻頁、清單排序、復原不刪記憶、全部復原設定拿掉、壞掉的設定、500 筆上限不擠掉、路由、`vxA`、刪角色。
+  - `node tools/check/memory-correction.e2e.mjs`（105 項，多的 24 項是 `life.*`，`MEMFIX_SHOTS=資料夾` 存截圖）：真的外殼與 SQLite，從生命檔案的經歷「查看來源」→ 更正記憶 → `ywRecallRows` 和送給模型的聊天 context 是新的說法、舊的只在更正那句；刪除後召回裡沒有、復原後又有；另一筆「這段不對」＋寫哪裡不對 → 畫面與 `/life` 都沒有、寫的那則記憶聊天召回得到、設定裡有；「拿掉的經歷」→ 復原 → 回到經歷、設定清空、記憶留著；整段沒叫模型；手機 390×844 與 iPad 820×1180 清單和抽屜沒有左右捲動、按鈕至少 44px、字至少 11px、沒有「他／她」。
+  - 也跑過：`node tools/lifefile-test/lifefile.e2e.mjs`（181）、`node tools/lifefile-test/life.e2e.mjs`（64）、`DREAM_ONLY=lines node tools/check/dream.e2e.mjs`（98）、`node tools/device-test/run.js`（4065 過）、架構與離線檢查。
+- **遷移**：沒有改資料表；新的設定鍵 `life:hidden:<角色>`（JSON 陣列，最多 500 筆）。**回滾**：退掉這次提交；要讓拿掉的經歷全部回來就 `DELETE FROM settings WHERE key LIKE 'life:hidden:%'`（舊程式本來就不讀這個鍵，留著也不影響）。使用者在這裡寫的更正、在這裡改過的記憶都是一般記憶（走既有的記憶路由），退版後照樣在記憶館。
+- **已知限制**：記憶足跡是用時間對到記憶的（足跡表沒有記憶編號），同一位角色 15 秒內另外新增或更正的記憶也會被列進來，改版前的資料一樣照時間對；記憶在記憶館永久刪掉之後，這裡只寫找不到。「這段不對」只把足跡從生命檔案（和回來時的話題）拿掉；TA 內心生活文件裡同一件事（生活紀錄、作品、夢）不會跟著改，「興趣與目標」的作品、「夢境」分頁沒有「這段不對」。
+
 ## 7s. 主畫面和「我的」不放假資料（2026-12-17）
 
 - **天氣小組件**（`os/Home.dc.html` 的 `wxRead`／`wxView`／`wxSync`）：只讀天氣瓶存在這台裝置的 `warmth.bottle.v1`（城市、來源）和 `warmth.bottle.wx`（天氣），新霓市來源讀 `warmth.neon.save` 並標「新霓市（虛構）」。寫死的小雨／晴朗／多雲三筆、按同步就輪播下一筆的假同步、另一份死碼都刪了。右上角的按鈕走天氣瓶同一套 `WeatherBottle.weather().refresh(city,{force})`，剛更新過或失敗都照實說。沒有資料時是空狀態（虛線雲＋原因：還沒有天氣資料／連不上天氣服務／還沒選城市，怎麼拿到）。主畫面有放天氣才載 `weather-bottle/wb-core.js`。

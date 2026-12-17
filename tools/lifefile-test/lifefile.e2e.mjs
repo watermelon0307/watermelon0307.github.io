@@ -12,7 +12,7 @@
    4. 「這不像 TA」：重新整理頁面之後還在（後端也記著），再復原
    5. 從沒聊過的角色（右上角「換一位角色」換過去）：照實說「你們還沒在私聊說過話」，按「去跟 TA 聊天」真的打開那位的聊天室
    6. 每個分頁：沒有左右捲動、按鈕至少 44px、字至少 11px、頁面上沒有「他／她」；截圖（手機另有夜間主題一張）
-   7.（手機）請 AI 依背景整理成時間軸：沒按不叫模型；按了叫一次、標「AI 生成的草稿」、還沒存；按「存成我的版本」先問一次，
+   7.（手機）請 AI 依背景整理成時間軸：沒按不叫模型；按了叫一次、標「AI 生成」、還沒存；按「存成我的版本」先問一次，
       「再想想」不存；「確定存」（連按兩下）才寫一次 data.timeline，背景故事一個字都不改
    8.（手機）角色搜尋的角色頁、記憶館「看完整成長」也進得來（記憶館直接開「成長」）、網址 ?c= 也行；
       上次看的角色已經不在了，就改看角色清單上的第一位 */
@@ -405,7 +405,7 @@ async function run(w, h, full) {
     await fr.waitForSelector('.lf-draft .lf-tl li', { timeout: 15000 });
     await sleep(300);
     const dr = await fr.evaluate(() => ({ tag: (document.querySelector('.lf-draft .lf-ch .lf-src') || {}).textContent || '', nodes: [...document.querySelectorAll('.lf-draft .lf-tl li .lf-tl-p')].map((x) => x.textContent), save: (document.querySelector('[data-a="draft-save"]') || {}).textContent || '', drop: (document.querySelector('[data-a="draft-drop"]') || {}).textContent || '' }));
-    eq([dr.tag.trim(), dr.nodes, dr.save, dr.drop], ['AI 生成的草稿', ['童年', '大學', '現在'], '存成我的版本', '不要這份草稿'], '按了才整理：結果標「AI 生成的草稿」，有「存成我的版本」「不要這份草稿」');
+    eq([dr.tag.trim(), dr.nodes, dr.save, dr.drop], ['AI 生成', ['童年', '大學', '現在'], '存成我的版本', '不要這份草稿'], '按了才整理：結果標「AI 生成」（草稿還沒存），有「存成我的版本」「不要這份草稿」');
     const d1 = await p.evaluate(() => ({ calls: window.__design.calls, prompt: window.__design.last }));
     ok(d1.calls === 1 && d1.prompt.indexOf('在山城長大') >= 0, '只叫了一次模型，帶的是這位角色的背景故事', d1);
     const notYet = (await api(p, '/api/characters/' + B.id)).body.data;

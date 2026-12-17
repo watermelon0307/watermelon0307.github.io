@@ -30701,13 +30701,19 @@ function ywLifeView(e, ch, q = {}) {
   // 經歷：足跡（照時間新到舊；同一毫秒的照編號排，分頁不會漏也不會重複）
   const kinds = [...new Set(String(q.kinds ?? "").split(",").map((x) => x.trim()).filter((x) => /^[a-z_]{1,24}$/.test(x)))].slice(0, 20), lim = Math.min(100, Math.max(1, Math.floor(Number(q.limit)) || 60));
   const cur = String(q.before ?? "").match(/^(\d{1,16})(?::([\s\S]{1,200}))?$/), where = ["character_id = ?"], args = [id];
+  // 使用者按過「這段不對」的足跡（設定 life:hidden:<角色>）不算進經歷：列表、各種類的筆數、總數都不含；hidden 是拿掉了幾筆（見 ywLifeHide）
+  const hid = JSON.stringify(ywLifeHidden(e, id).map((x) => x.id));
+  where.push("id NOT IN (SELECT value FROM json_each(?))"), args.push(hid);
   kinds.length && (where.push(`kind IN (${kinds.map(() => "?").join(", ")})`), args.push(...kinds));
   cur && (cur[2] != null ? (where.push("(created_at < ? OR (created_at = ? AND id < ?))"), args.push(Number(cur[1]), Number(cur[1]), cur[2])) : (where.push("created_at < ?"), args.push(Number(cur[1]))));
   const rows = e.db.all(`SELECT id, kind, title, detail, created_at, src FROM footprints WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ?`, ...args, lim + 1), page = rows.slice(0, lim), last = page[page.length - 1];
   const counts = {};
-  for (const r of e.db.all("SELECT kind, COUNT(*) n FROM footprints WHERE character_id = ? GROUP BY kind", id)) counts[r.kind] = Number(r.n);
-  const experiences = { items: page.map((r) => { const src = ywFpSrc(r); return { id: String(r.id), kind: r.kind, title: String(r.title), detail: src === "template" ? "" : String(r.detail ?? ""), at: Number(r.created_at), src, ...src === "template" ? { hidden: true } : {} }; }),
-    next: rows.length > lim && last ? `${Number(last.created_at)}:${last.id}` : null, kinds, counts, total: Object.values(counts).reduce((a, b) => a + b, 0) };
+  for (const r of e.db.all("SELECT kind, COUNT(*) n FROM footprints WHERE character_id = ? AND id NOT IN (SELECT value FROM json_each(?)) GROUP BY kind", id, hid)) counts[r.kind] = Number(r.n);
+  // 記憶足跡（「記下了 N 件事」）：mem＝同一次整理記下的記憶有幾則、後來有沒有被更正或刪掉（ywLifeMemLinks；只讀）
+  const memOf = (r) => { if (r.kind !== "memory") return {}; const L = ywLifeMemLinks(e, id, Number(r.created_at)); return { mem: { n: L.length, changed: L.some((x) => x.from.id !== x.now.id || x.now.retracted_at != null) } }; };
+  const experiences = { items: page.map((r) => { const src = ywFpSrc(r); return { id: String(r.id), kind: r.kind, title: String(r.title), detail: src === "template" ? "" : String(r.detail ?? ""), at: Number(r.created_at), src, ...src === "template" ? { hidden: true } : {}, ...memOf(r) }; }),
+    next: rows.length > lim && last ? `${Number(last.created_at)}:${last.id}` : null, kinds, counts, total: Object.values(counts).reduce((a, b) => a + b, 0),
+    hidden: Number(e.db.get("SELECT COUNT(*) n FROM footprints WHERE character_id = ? AND id IN (SELECT value FROM json_each(?))", id, hid)?.n ?? 0) };
   const artifacts = doc ? [...doc.artifacts].reverse().map((x) => ({ id: x.id, title: x.title, form: x.form, goalType: x.goalType, at: x.at, src: x.src, text: tpl(x) ? "" : x.text, ...!x.text ? { pending: true } : tpl(x) ? { hidden: true } : {} })) : [];
   const dreams = doc ? [...doc.dreams].reverse().slice(0, 14).map((x) => ({ id: x.id, at: x.at, depth: x.depth, mentioned: x.mentionedAt != null, src: x.src, ...tpl(x) ? { text: "", image: "", residue: "", hidden: true } : { text: x.dream, image: x.image, residue: x.residue } })) : [];
   const npc = hg(ch.kind), emotion = hc(ch), chatted = GJ(e, id), model = e.llm.get({ characterId: id }).name !== "mock", ini = ywInitOf(e, ch);
@@ -30716,6 +30722,84 @@ function ywLifeView(e, ch, q = {}) {
     interests: doc ? LS(doc.interests, tu.interests).map((x) => ({ name: x.name, value: Math.round(x.value), loved: x.loved })) : [],
     goals: doc ? doc.goals.map((g) => ({ id: g.id, type: g.type, title: g.title, progress: g.progress, total: g.total, deadline: g.deadline, createdAt: g.createdAt })) : [],
     artifacts, dreams, engine: { npc, emotion, chatted, model, dailyLife: ini.ok, lifeWhy: ini.why, started, since: doc ? doc.bornAt : null, why } };
+}
+// ───────── 生命檔案：查看來源、這段不對（2026-12-17，L2） ─────────
+// 每一筆經歷（足跡）都可以「查看來源」：GET /api/characters/:id/life/source?fp=足跡編號（ywLifeSource，只讀）。
+//   記憶足跡（「記下了 N 件事」「更正了 N 件事」）沒有存記憶編號：用時間對上同一次整理寫的記憶（ywLifeMemLinks：足跡寫入前 ywLifeMemWin 毫秒內
+//   新增或被更正的記憶；整理是同一個交易寫完記憶、緊接著寫足跡），再沿著 superseded_by 找到現在的版本。更正、刪除、復原都走既有的記憶路由
+//   （PUT /api/memories/:id、DELETE、POST …/restore），生命檔案不另外寫記憶表。
+// 足跡沒有編輯路由，所以「這段不對」＝把這筆從生命檔案拿掉：POST /api/characters/:id/life/hide { fp, note }。
+//   拿掉的清單存在設定 life:hidden:<角色>＝[{ id, at, mem }]（不改資料表、足跡本身不刪，POST …/life/unhide { fp } 就復原）；
+//   有寫「哪裡不對」（note）就存成一則你寫的記憶（source user，TA 之後聊天會照這個記），mem 是那則記憶的編號，復原時不會自動刪掉它。
+//   最多 ywLifeHideMax 筆，滿了照實回錯，不會擠掉舊的。GET /api/characters/:id/life/hidden 列出拿掉的（給「復原」用）。
+// 回滾：刪掉設定 life:hidden:*（DELETE FROM settings WHERE key LIKE 'life:hidden:%'），足跡就全部回來；寫下的更正記憶是一般記憶，留著。
+const ywLifeHideMax = 500, ywLifeMemWin = 15e3;
+function ywLifeHidden(e, cid) {
+  let v = null;
+  try { const r = e.db.get("SELECT value FROM settings WHERE key = ?", "life:hidden:" + cid); v = r ? JSON.parse(r.value) : null; } catch { v = null; }
+  const seen = new Set();
+  return (Array.isArray(v) ? v : []).filter((x) => x && typeof x.id == "string" && x.id && !seen.has(x.id) && seen.add(x.id)).map((x) => ({ id: x.id, at: Number(x.at) || 0, mem: typeof x.mem == "string" && x.mem ? x.mem : null }));
+}
+function ywLifeMemLinks(e, cid, at) {
+  const lo = at - ywLifeMemWin, hi = at + 1e3, out = [], seen = new Set();
+  const rows = e.db.all("SELECT * FROM memories WHERE character_id = ? AND ((created_at BETWEEN ? AND ?) OR (fixed_at BETWEEN ? AND ?)) AND kind <> 'dream' AND coalesce(state, '') <> '待你同意' ORDER BY created_at, id LIMIT 40", cid, lo, hi, lo, hi);
+  for (const r of rows) {
+    let now = r, hops = 0;
+    while (now.superseded_by && hops++ < 40) {
+      const n = e.db.get("SELECT * FROM memories WHERE id = ? AND character_id = ?", now.superseded_by, cid);
+      if (!n) break;
+      now = n;
+    }
+    if (seen.has(now.id)) continue;
+    seen.add(now.id);
+    out.push({ from: r, now });
+  }
+  return out;
+}
+function ywLifeSource(e, ch, fpId) {
+  const r = typeof fpId == "string" && fpId ? e.db.get("SELECT id, kind, title, detail, created_at, src FROM footprints WHERE id = ? AND character_id = ?", fpId, ch.id) : null;
+  if (!r) return null;
+  const src = ywFpSrc(r), h = ywLifeHidden(e, ch.id).find((x) => x.id === r.id) ?? null;
+  let locks = {};
+  try { locks = ywMemLocal(ch.id).locks || {}; } catch { locks = {}; }
+  const memories = r.kind === "memory" ? ywLifeMemLinks(e, ch.id, Number(r.created_at)).map(({ from, now }) => {
+    const m = ec(now);
+    return { id: m.id, kind: m.kind, content: m.content, state: m.state, importance: m.importance, pinned: m.pinned, resolved: m.resolved, source: m.source, createdAt: m.createdAt, retracted: m.retracted, card: !!m.card, locked: !!locks[m.id], was: from.id !== now.id ? String(from.content) : null };
+  }) : [];
+  return { footprint: { id: String(r.id), kind: r.kind, title: String(r.title), detail: src === "template" ? "" : String(r.detail ?? ""), at: Number(r.created_at), src, ...src === "template" ? { hidden: true } : {} }, memories, hidden: h ? { at: h.at, mem: h.mem } : null, longTerm: ywMP(e, ch.id).longTerm };
+}
+function ywLifeHide(e, cid, fpId, note) {
+  const r = typeof fpId == "string" && fpId ? e.db.get("SELECT id, title FROM footprints WHERE id = ? AND character_id = ?", fpId, cid) : null;
+  if (!r) return { status: 404, error: "找不到這筆經歷，可能已經不在了" };
+  const text = typeof note == "string" ? note.trim() : "";
+  if (note != null && typeof note != "string" || [...text].length > 300) return { status: 400, error: "「哪裡不對」請寫 300 字以內" };
+  const list = ywLifeHidden(e, cid);
+  if (list.some((x) => x.id === r.id)) return { ok: true, already: true, hidden: list.length, memory: null };
+  if (list.length >= ywLifeHideMax) return { status: 409, error: `已經拿掉 ${ywLifeHideMax} 筆了，先在「拿掉的經歷」復原一些，才能再拿掉。` };
+  let mem = null;
+  e.db.tx(() => {
+    if (text) mem = $s(e, cid, { kind: "fact", content: `關於「${r.title}」：${text}`.slice(0, 500), source: "user", importance: 4 });
+    e.db.setSetting("life:hidden:" + cid, [...list, { id: String(r.id), at: e.now().getTime(), mem: mem ? mem.id : null }]);
+  });
+  mem && ywMemoryChanged(e, cid);
+  return { ok: true, hidden: list.length + 1, memory: mem ? { id: mem.id, content: mem.content } : null, longTerm: ywMP(e, cid).longTerm };
+}
+function ywLifeUnhide(e, cid, fpId) {
+  const list = ywLifeHidden(e, cid), h = list.find((x) => x.id === fpId);
+  if (!h) return { ok: true, already: true, memory: null };
+  const rest = list.filter((x) => x.id !== fpId), key = "life:hidden:" + cid;
+  rest.length ? e.db.setSetting(key, rest) : e.db.run("DELETE FROM settings WHERE key = ?", key);
+  const m = h.mem ? e.db.get("SELECT id, content FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL", h.mem, cid) : null;
+  return { ok: true, memory: m ? { id: String(m.id), content: String(m.content) } : null };
+}
+function ywLifeHiddenView(e, cid) {
+  const list = ywLifeHidden(e, cid), by = new Map(list.map((x, i) => [x.id, { ...x, i }]));
+  const rows = list.length ? e.db.all("SELECT id, kind, title, detail, created_at, src FROM footprints WHERE character_id = ? AND id IN (SELECT value FROM json_each(?))", cid, JSON.stringify(list.map((x) => x.id))) : [];
+  const items = rows.map((r) => {
+    const h = by.get(String(r.id)), src = ywFpSrc(r), m = h.mem ? e.db.get("SELECT id, content FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL", h.mem, cid) : null;
+    return { i: h.i, id: String(r.id), kind: r.kind, title: String(r.title), detail: src === "template" ? "" : String(r.detail ?? ""), at: Number(r.created_at), src, hiddenAt: h.at, memory: m ? { id: String(m.id), content: String(m.content) } : null };
+  }).sort((a, b) => b.hiddenAt - a.hiddenAt || b.i - a.i).map(({ i, ...x }) => x);   // 最近拿掉的在前面
+  return { items, max: ywLifeHideMax };
 }
 function ou(e, A) {
   const t = e.db.get("SELECT data FROM collection WHERE kind = 'call' AND id = ?", A);
@@ -35082,6 +35166,7 @@ function CMA(e, A) {
     }
     for (const i of ["memories", "unresolved", "rules", "plans", "char_state", "relationship", "inner_state"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     for (const i of ["stickers_ai", "ai_photos", "letters", "letter_dispatch", "footprints", "character_fact_archive", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
+    e.db.run("DELETE FROM settings WHERE key = ?", "life:hidden:" + A);   // 生命檔案「這段不對」拿掉的清單（足跡已經一起刪了）
     e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A),
       // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
       e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
@@ -43964,7 +44049,7 @@ async function kxA(e, A) {
 async function vxA(e, A) {
   const t = e.now(), i = `recap_day:${A}`, n = Ye(t);
   if (e.db.getSetting(i, "") === n || e.db.get("SELECT id FROM jobs WHERE status = 'pending' AND type = 'care' AND character_id = ?", A)) return;
-  const s = t.getTime() - 24 * tQ, a = Y7(e, A, null, 20).filter((g) => g.createdAt >= s && g.kind !== "message" && g.kind !== "memory" && g.kind !== "tool").slice(0, 2).map((g) => g.title), r = `對方隔了一陣子才回來。像順口提起一樣，用一兩句話說說你今天做了什麼${a.length ? `（可以提到：${a.join("、")}）` : ""}，不要流水帳，最後留一個一句話就能回答的小問題`;
+  const s = t.getTime() - 24 * tQ, ywHid = new Set(ywLifeHidden(e, A).map((g) => g.id)), a = Y7(e, A, null, 20).filter((g) => g.createdAt >= s && g.kind !== "message" && g.kind !== "memory" && g.kind !== "tool" && !ywHid.has(g.id)).slice(0, 2).map((g) => g.title), r = `對方隔了一陣子才回來。像順口提起一樣，用一兩句話說說你今天做了什麼${a.length ? `（可以提到：${a.join("、")}）` : ""}，不要流水帳，最後留一個一句話就能回答的小問題`;
   Dc(e, A, "share", r).ok && (e.db.setSetting(i, n), await br(e, A, r, "share"));
 }
 function RxA(e, A) {
@@ -50206,6 +50291,27 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // 角色生命檔案（只讀，不叫模型、不跑 LY()）：見 ywLifeView
     const E = zA(A.db, c.req.param("id"));
     return E ? c.json(ywLifeView(A, E, { before: c.req.query("before"), kinds: c.req.query("kinds"), limit: c.req.query("limit") })) : c.json({ error: "not found" }, 404);
+  }), i.get("/api/characters/:id/life/source", (c) => {
+    // 生命檔案「查看來源」（只讀）：見 ywLifeSource
+    const E = zA(A.db, c.req.param("id")), r = E ? ywLifeSource(A, E, c.req.query("fp")) : null;
+    return r ? c.json(r) : c.json({ error: E ? "找不到這筆經歷，可能已經不在了" : "not found" }, 404);
+  }), i.get("/api/characters/:id/life/hidden", (c) => {
+    const E = zA(A.db, c.req.param("id"));
+    return E ? c.json(ywLifeHiddenView(A, E.id)) : c.json({ error: "not found" }, 404);
+  }), i.post("/api/characters/:id/life/hide", async (c) => {
+    // 「這段不對」：把一筆經歷從生命檔案拿掉（可以復原），有寫哪裡不對就存成一則你寫的記憶：見 ywLifeHide
+    const E = zA(A.db, c.req.param("id")), b = await c.req.json().catch(() => null) ?? {};
+    if (!E) return c.json({ error: "not found" }, 404);
+    try {
+      const r = ywLifeHide(A, E.id, b.fp, b.note);
+      return r.status ? c.json({ error: r.error }, r.status) : c.json(r);
+    } catch (d) {
+      if (d instanceof ZE) return c.json({ error: d.message }, 400);
+      throw d;
+    }
+  }), i.post("/api/characters/:id/life/unhide", async (c) => {
+    const E = zA(A.db, c.req.param("id")), b = await c.req.json().catch(() => null) ?? {};
+    return E ? c.json(ywLifeUnhide(A, E.id, String(b.fp ?? ""))) : c.json({ error: "not found" }, 404);
   }), i.post("/api/characters/:id/self/:version/veto", async (c) => {
     const E = c.req.param("id");
     if (!zA(A.db, E)) return c.json({ error: "not found" }, 404);

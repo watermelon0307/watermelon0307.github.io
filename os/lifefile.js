@@ -7,9 +7,14 @@
      record 與興趣、目標、關係＝依資料整理。
    會寫資料的只有使用者按下去的：這不像 TA（POST …/self/:version/veto）、打開情緒引擎（PUT data.emotion）、
      存成我的版本（先問一次，確定了才 PUT data.timeline；背景故事不改，之後在角色設定存檔時 os/create.js 才會照它的規則接一段在背景故事後面）。
-   請 AI 依背景整理成時間軸：按了才呼叫 POST /api/ai/design，只能重新排背景故事裡已經寫的事；結果標「AI 生成的草稿」；按「存成我的版本」先問一次，確定了才只存 data.timeline（背景故事一個字都不改），不按就不存。
+   請 AI 依背景整理成時間軸：按了才呼叫 POST /api/ai/design，只能重新排背景故事裡已經寫的事；結果標「AI 生成」（草稿，還沒存）；按「存成我的版本」先問一次，確定了才只存 data.timeline（背景故事一個字都不改），不按就不存。
    進來的角色：sessionStorage「warmth.life.char」（聊天室資料卡、角色搜尋、記憶館；「warmth.life.tab」指定先開哪一頁，記憶館給 growth）、
-     網址 ?c=角色編號（&tab=）、上次看的（localStorage「warmth.life.last」）。 */
+     網址 ?c=角色編號（&tab=）、上次看的（localStorage「warmth.life.last」）。
+   查看來源（2026-12-17，L2）：經歷、達成與放下的目標每一筆都有「查看來源」→ 抽屜：從哪裡來、誰寫的；
+     記憶足跡（「記下了 N 件事」）列出同一次整理記下的記憶（GET /api/characters/:id/life/source?fp=），可以「更正」（PUT /api/memories/:id，
+     舊的說法留在記憶館標成已更正）、「刪除」（DELETE，可以「復原」＝POST /api/memories/:id/restore）；
+     「這段不對」：把這筆從生命檔案拿掉（POST …/life/hide，設定 life:hidden:<角色>，足跡本身不刪），寫了哪裡不對就存成一則你寫的記憶；
+     「拿掉的經歷」（GET …/life/hidden）可以一筆一筆「復原」（POST …/life/unhide）。都是使用者按了才寫，不叫模型。 */
 (function () {
   'use strict';
   const W = window.WOS || null;
@@ -44,7 +49,7 @@
   const svg = (k, cls) => '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '><path d="' + (P[k] || P.dot) + '"/></svg>';
 
   /* 出處標籤：一律有字＋圖示（不只靠顏色） */
-  const SRC = { author: ['作者設定', 'pen'], ai: ['AI 生成（模擬）', 'spark'], record: ['依資料整理', 'list'], tpl: ['AI 沒有寫成，只有紀錄', 'gap'], draft: ['AI 生成的草稿', 'spark'] };
+  const SRC = { author: ['作者設定', 'pen'], ai: ['AI 生成（模擬）', 'spark'], record: ['依資料整理', 'list'], tpl: ['AI 沒有寫成，只有紀錄', 'gap'], draft: ['AI 生成', 'spark'] };
   const tag = (k) => { const m = SRC[k] || SRC.record; return '<span class="lf-src" data-src="' + k + '">' + svg(m[1]) + '<span>' + m[0] + '</span></span>'; };
   const srcOf = (s) => (s === 'template' ? 'tpl' : s === 'record' ? 'record' : 'ai');   // unknown（改版前的資料，多半是模型寫的）當 AI 生成標
 
@@ -67,8 +72,8 @@
   const iso = (t) => { try { return dt(t).toISOString(); } catch (e) { return ''; } };
 
   /* ───────── 狀態 ───────── */
-  const S = { id: '', d: null, tab: 'story', ex: null, gfp: null, open: {}, draft: null, list: null, avatar: {}, stale: false };
-  let job = null, seq = 0, retired = false, parked = false, covered = false, sheetOn = false, sheetFocus = null, sheetTimer = 0, io = null;
+  const S = { id: '', d: null, tab: 'story', ex: null, gfp: null, open: {}, draft: null, list: null, avatar: {}, stale: false, src: null, hid: null };
+  let job = null, seq = 0, retired = false, parked = false, covered = false, sheetOn = false, sheetMode = '', sheetFocus = null, sheetTimer = 0, io = null;
   const valid = () => !retired && (!W || !W.isCurrentProfile || W.isCurrentProfile() !== false);
   const ed = () => !!(S.d && EDITABLE[S.d.kind]);
   const nameOf = () => (S.d && S.d.name) || 'TA';
@@ -331,7 +336,7 @@
     if (!g.items.length) return card('達成與放下的目標', 'record', empty(reason('inner') || { t: '還沒有', p: 'TA 完成一個目標、或是目標到期先放下時，會記在這裡。' }));
     return card('達成與放下的目標', 'record', '<ul class="lf-ms">' + g.items.map((x) => {
       const done = /^完成/.test(x.title || '');
-      return '<li class="' + (done ? 'done' : '') + '"><span class="lf-ms-ic" aria-hidden="true">' + svg(done ? 'check' : 'flag') + '</span><div><b>' + esc(x.title) + '</b>' + (x.detail ? '<span>' + esc(x.detail) + '</span>' : '') + '</div><time class="wk-num">' + esc(ymd(x.at)) + '</time></li>';
+      return '<li class="' + (done ? 'done' : '') + '"><span class="lf-ms-ic" aria-hidden="true">' + svg(done ? 'check' : 'flag') + '</span><div><b>' + esc(x.title) + '</b>' + (x.detail ? '<span>' + esc(x.detail) + '</span>' : '') + '</div><time class="wk-num">' + esc(ymd(x.at)) + '</time>' + srcBtn(x) + '</li>';
     }).join('') + '</ul>');
   }
   async function loadGfp() {
@@ -353,11 +358,14 @@
   }
 
   /* ───────── iii. 經歷 ───────── */
+  // 每一筆都可以「查看來源」（抽屜：從哪裡來、誰寫的、記憶可以更正、這段不對）
+  const srcBtn = (x) => '<button type="button" class="lf-ex-go" data-a="src" data-id="' + esc(x.id) + '" aria-label="查看來源：' + esc(x.title) + '">查看來源' + svg('right') + '</button>';
   function exItem(x) {
     const k = kindOf(x.kind), src = srcOf(x.src);
     return '<li class="lf-ex" data-kind="' + esc(x.kind) + '" data-id="' + esc(x.id) + '"><span class="lf-ex-ic" aria-hidden="true">' + svg(k[1]) + '</span><div class="lf-ex-b">' +
       '<div class="lf-ex-t"><b>' + esc(x.title) + '</b><time class="wk-num" datetime="' + esc(iso(x.at)) + '">' + dt(x.at).getDate() + ' 日 ' + hm(x.at) + '</time></div>' +
-      (x.detail && !x.hidden ? '<p>' + esc(x.detail) + '</p>' : '') + '<span class="lf-ex-k">' + k[0] + '</span>' + (src !== 'record' ? tag(src) : '') + '</div></li>';
+      (x.detail && !x.hidden ? '<p>' + esc(x.detail) + '</p>' : '') + (x.mem && x.mem.changed ? '<span class="lf-ex-fix">' + svg('pen') + '這次記下的記憶後來更正或刪掉過</span>' : '') +
+      '<div class="lf-ex-m"><span class="lf-ex-k">' + k[0] + '</span>' + (src !== 'record' ? tag(src) : '') + srcBtn(x) + '</div></div></li>';
   }
   function exList() {
     const items = S.ex.items;
@@ -377,7 +385,12 @@
     else if (ex.err) h += '<p class="lf-muted">讀不到' + (n ? '更早的經歷' : '') + '：' + esc(ex.err) + '</p><button type="button" class="wk-btn-ghost lf-act" data-a="more">再試一次</button>';
     else if (ex.next) h += '<button type="button" class="wk-btn-ghost lf-act" data-a="more">載入更早的經歷</button>';
     else if (n) h += '<p class="lf-end">最早的一筆在 ' + esc(ymd(ex.items[n - 1].at)) + '。</p>';
-    return h;
+    return h + hidLine();
+  }
+  // 按過「這段不對」拿掉的經歷：照實說拿掉了幾筆，可以打開清單一筆一筆復原
+  function hidLine() {
+    const n = +S.d.experiences.hidden || 0;
+    return n ? '<p class="lf-hidl">你用「這段不對」拿掉了 ' + n + ' 筆經歷，沒有刪掉。<button type="button" class="lf-link" data-a="hidden">看拿掉的經歷</button></p>' : '';
   }
   function kindsBar() {
     const c = S.d.experiences.counts || {}, ks = Object.keys(c).filter((k) => c[k] > 0).sort((a, b) => c[b] - c[a] || a.localeCompare(b));
@@ -388,7 +401,7 @@
   function expHtml() {
     const total = S.d.experiences.total;
     let h = head('exp', '<div class="lf-sh-src">' + tag('record') + '<span>AI 生成的那幾筆會另外標出來。</span></div>');
-    if (!total) return h + '<section class="lf-card">' + empty(reason('exp') || { t: '還沒有經歷', p: 'TA 做了什麼、你們一起做了什麼，都會照時間記在這裡。', a: A_CHAT }) + '</section>';
+    if (!total) return h + '<section class="lf-card">' + empty(reason('exp') || { t: '還沒有經歷', p: 'TA 做了什麼、你們一起做了什麼，都會照時間記在這裡。', a: A_CHAT }) + '</section>' + hidLine();
     return h + kindsBar() + '<div class="lf-exlist" id="lf-exlist">' + exList() + '</div><div class="lf-more" id="lf-more">' + moreHtml() + '</div>';
   }
   function paintEx() {
@@ -690,6 +703,223 @@
     }
   }
 
+  /* ───────── 查看來源、更正記憶、這段不對（2026-12-17，L2） ───────── */
+  // 每一種足跡是在什麼時候、照什麼記下的（照 index.app.js 寫足跡的地方 Wi(…) 寫；不知道的種類照實說是系統記下的）
+  const WHY = {
+    life: 'TA 自己的生活（模擬）每天往前走時，記下 TA 做了什麼。', artifact: 'TA 完成一個目標之後寫了一篇作品，寫好時記下。',
+    growth: 'TA 的目標完成或到期時，照目標的進度記下。', memory: '你們聊完天、整理記憶的時候記下的。記憶可能記錯，可以在下面更正。',
+    call: '你們通電話（或 TA 打來你沒接）時，照通話紀錄記下。', message: 'TA 主動傳訊息找你時記下。', couple: '在情侶空間裡發生的事，發生時記下。',
+    home: '在你們的小家裡發生的事（擺東西、留紙條…），發生時記下。', order: '送出或收到禮物時，照訂單記下。', gift: 'TA 發紅包給你時記下。',
+    post: 'TA 發動態時記下。', plan: 'TA 照你設定的計畫提醒、監督你時記下。', diary: 'TA 寫日記或寫信給你時記下。', world: '在世界（新霓市）裡發生的事，發生時記下。',
+    tool: 'TA 在聊天裡幫你做事（查資料、設提醒…）時記下。', outing: '你們一起出門時記下。'
+  };
+  const WHO = {
+    ai: 'AI 生成：內容是 AI 模擬 TA 的生活寫的，不是真的發生過的事。', unknown: 'AI 生成：改版前記下的，分不出是 AI 寫的還是固定句，所以照 AI 生成標示。',
+    template: 'AI 那次沒有寫成，只留下標題和時間，這裡不顯示固定句。', record: '依資料整理：照 App 裡真的發生過的紀錄寫的，不是 AI 寫的。'
+  };
+  // 足跡種類一樣、寫的地方不同的：生活裡的紀錄（record）是新霓市一起出門、偶遇時寫的；記憶足跡的內容是 AI 從聊天整理的記憶
+  const whyOf = (x) => (x.kind === 'life' && x.src === 'record' ? '你們在新霓市一起出門、或是偶遇時，照當時的紀錄記下。' : WHY[x.kind] || '系統在這件事發生時自動記下的。');
+  const whoOf = (x, who) => (x.kind === 'memory' && who === 'record' ? '依資料整理：照那一次整理記憶的結果記下；記憶的內容是 AI 從你們的聊天整理的。' : WHO[who] || WHO.record);
+  const fpOf = (id) => ((S.ex && S.ex.items) || []).concat((S.gfp && S.gfp.items) || []).find((x) => x.id === id) || null;
+  function openSrc(id) {
+    const fp = fpOf(id);
+    if (!fp || !S.d) return;
+    S.hid = null;
+    S.src = { id: id, cid: S.id, fp: fp, st: 'load', d: null, err: '', edit: null, text: '', wrong: false, note: '', busy: '' };
+    $('lf-find-box').hidden = true;
+    paintSrc();
+    sheetShow('src', '這一筆的來源');
+    fetchSrc(S.src);
+  }
+  async function fetchSrc(s, focusSel) {
+    try {
+      const d = await api(lifeUrl(s.cid).replace(/\/life$/, '/life/source') + '?fp=' + enc(s.id));
+      if (S.src !== s) return;
+      s.d = d; s.st = 'ok'; s.err = '';
+      const it = fpOf(s.id), mems = d.memories || [];
+      if (it && it.kind === 'memory') {
+        const ch = mems.some((m) => m.was != null || m.retracted);
+        if (!it.mem || it.mem.changed !== ch) { it.mem = { n: mems.length, changed: ch }; renderPanel(true); }
+      }
+    } catch (e) {
+      if (S.src !== s) return;
+      s.st = 'err'; s.err = e && e.status === 404 ? '這筆經歷已經不在了。' : msg(e, '讀不到');
+    }
+    paintSrc(focusSel);
+  }
+  function paintSrc(focusSel) {
+    if (!S.src) return;
+    const b = $('lf-sheet-b'), top = b.scrollTop;
+    b.innerHTML = srcHtml();
+    b.scrollTop = top;
+    if (focusSel) { const f = b.querySelector(focusSel); if (f) { f.focus({ preventScroll: true }); if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest' }); } }
+  }
+  function memHtml(m, s) {
+    const busy = !!s.busy, lock = m.locked;
+    let h = '<li class="lf-mem' + (m.retracted ? ' off' : '') + '" data-mid="' + esc(m.id) + '"><p class="lf-mem-c">' + esc(m.content) + '</p>' + (m.state ? '<p class="lf-mem-n">現在：' + esc(m.state) + '</p>' : '');
+    if (m.was != null) h += '<p class="lf-mem-n">原本記成「' + esc(m.was) + '」，後來更正了。</p>';
+    if (m.retracted) h += '<p class="lf-mem-n">已經刪掉：TA 聊天時不會再想起。</p>';
+    if (lock) h += '<p class="lf-mem-n">這則在記憶館鎖住了，要先在記憶館解鎖才能改。</p>';
+    if (s.edit === m.id) {
+      return h + '<div class="lf-mem-ed"><label class="lf-lbl" for="lf-mem-in">改成</label><textarea id="lf-mem-in" class="wk-input lf-ta" data-in="edit" rows="3" maxlength="500">' + esc(s.text) + '</textarea>' +
+        '<p class="lf-foot">原本的說法會留在記憶館，標成「已更正」；TA 之後聊天會照新的記。</p>' +
+        '<div class="lf-acts"><button type="button" class="wk-btn lf-sm" data-a="mem-save"' + (busy ? ' disabled' : '') + '>' + (s.busy === 'save' ? '正在存…' : '存更正') + '</button><button type="button" class="wk-btn-ghost lf-sm" data-a="mem-cancel"' + (busy ? ' disabled' : '') + '>取消</button></div></div></li>';
+    }
+    const dis = busy || lock ? ' disabled' : '';
+    return h + '<div class="lf-acts lf-mem-a">' + (m.retracted
+      ? '<button type="button" class="wk-btn-ghost lf-sm" data-a="mem-restore" data-mid="' + esc(m.id) + '"' + dis + '>復原</button>'
+      : '<button type="button" class="wk-btn-ghost lf-sm" data-a="mem-edit" data-mid="' + esc(m.id) + '"' + dis + '>更正</button><button type="button" class="lf-link" data-a="mem-del" data-mid="' + esc(m.id) + '"' + dis + '>刪除</button>') + '</div></li>';
+  }
+  function srcHtml() {
+    const s = S.src, x = (s.d && s.d.footprint) || s.fp, k = kindOf(x.kind), who = x.hidden ? 'template' : (x.src || 'record');
+    let h = '<div class="lf-so"><span class="lf-ex-ic" aria-hidden="true">' + svg(k[1]) + '</span><div class="lf-ex-b"><div class="lf-ex-t"><b>' + esc(x.title) + '</b><time class="wk-num" datetime="' + esc(iso(x.at)) + '">' + esc(ymd(x.at)) + ' ' + hm(x.at) + '</time></div>' +
+      (x.detail && !x.hidden ? '<p>' + esc(x.detail) + '</p>' : '') + '<span class="lf-ex-k">' + k[0] + '</span></div></div>';
+    h += '<h3 class="lf-sub">從哪裡來</h3><p class="lf-so-p">' + esc(whyOf(x)) + '</p>' +
+      '<div class="lf-so-w">' + tag(srcOf(who === 'unknown' ? 'ai' : who)) + '<p>' + esc(whoOf(x, who)) + '</p></div>';
+    if (s.st === 'load') return h + '<div class="lf-wait" role="status"><i aria-hidden="true"></i><span>正在找來源…</span></div>';
+    if (s.st === 'err') return h + '<div class="lf-empty lf-so-e"><b>讀不到這筆的來源</b><p>' + esc(s.err) + '</p><div class="lf-acts"><button type="button" class="wk-btn-ghost lf-act" data-a="src-retry">再試一次</button></div></div>';
+    const d = s.d, mems = d.memories || [];
+    if (x.kind === 'memory') {
+      h += '<h3 class="lf-sub">這次記下的記憶</h3>';
+      h += mems.length ? '<p class="lf-so-p">照記下的時間找到的，顯示的是現在的版本。</p><ul class="lf-mems">' + mems.map((m) => memHtml(m, s)).join('') + '</ul>'
+        : '<p class="lf-muted">找不到這次記下的記憶：可能已經在記憶館永久刪掉，或是這筆是改版前記下的、時間對不上。</p>';
+      if (!d.longTerm) h += '<p class="lf-foot">TA 的「長期記憶」關著：這些記憶聊天時不會用到。</p>';
+      h += '<div class="lf-acts"><button type="button" class="lf-link" data-a="mem-hall">在記憶館看全部記憶</button></div>';
+    }
+    h += '<h3 class="lf-sub">這段不對？</h3>';
+    if (d.hidden) {
+      return h + '<div class="lf-ask lf-so-done" role="status"><p><b>這筆已經從生命檔案拿掉了</b>足跡本身沒有刪，按「復原」就放回經歷裡。' + (d.hidden.mem ? '你寫的「哪裡不對」存成了一則記憶，復原這筆也不會刪掉它，要刪請到記憶館。' : '') + '</p>' +
+        '<div class="lf-acts"><button type="button" class="wk-btn-ghost lf-sm" data-a="src-unhide"' + (s.busy ? ' disabled' : '') + '>' + (s.busy === 'unhide' ? '正在復原…' : '復原這筆') + '</button>' + (d.hidden.mem ? '<button type="button" class="lf-link" data-a="mem-hall">到記憶館</button>' : '') + '</div></div>';
+    }
+    if (!s.wrong) return h + '<p class="lf-so-p">內容不對、沒有發生過？可以把這筆從生命檔案拿掉，也可以寫下正確的是什麼。</p><div class="lf-acts"><button type="button" class="wk-btn-ghost lf-sm" data-a="src-wrong">這段不對</button></div>';
+    return h + '<div class="lf-ask"><label class="lf-lbl" for="lf-wrong-in">哪裡不對？（可以不寫）</label><textarea id="lf-wrong-in" class="wk-input lf-ta" data-in="note" rows="3" maxlength="300" placeholder="例如：那天是去山上，不是海邊">' + esc(s.note) + '</textarea>' +
+      '<p class="lf-foot">按「拿掉這筆」之後，這筆不會再出現在生命檔案裡；足跡本身不會刪，隨時可以在「拿掉的經歷」復原。寫了哪裡不對的話，會存成一則你寫的記憶，TA 之後聊天會照這個記。</p>' +
+      '<div class="lf-acts lf-draft-acts"><button type="button" class="wk-btn" data-a="src-hide"' + (s.busy ? ' disabled' : '') + '>' + (s.busy === 'hide' ? '正在拿掉…' : '拿掉這筆') + '</button><button type="button" class="wk-btn-ghost" data-a="src-wrong-no"' + (s.busy ? ' disabled' : '') + '>取消</button></div></div>';
+  }
+  const memOfSrc = (s, id) => ((s.d && s.d.memories) || []).find((m) => m.id === id) || null;
+  async function memAct(a, mid) {
+    const s = S.src, m = s && memOfSrc(s, mid || s.edit);
+    if (!s || !m || s.busy) return;
+    if (a === 'mem-edit') { s.edit = m.id; s.text = m.content; paintSrc('#lf-mem-in'); return; }
+    if (a === 'mem-cancel') { s.edit = null; s.text = ''; paintSrc('[data-a="mem-edit"][data-mid="' + m.id + '"]'); return; }
+    let text = '';
+    if (a === 'mem-save') {
+      text = String(s.text || '').trim();
+      if (!text) { toast('請寫下正確的內容'); return; }
+      if (text === m.content) { toast('內容沒有改'); return; }
+    }
+    s.busy = a === 'mem-save' ? 'save' : a; paintSrc();
+    const cid = s.cid, base = '/api/memories/' + enc(m.id);
+    try {
+      if (a === 'mem-save') await api(base, { method: 'PUT', body: { characterId: cid, content: text, original: { content: m.content, state: m.state } } });
+      else if (a === 'mem-del') await api(base + '?characterId=' + enc(cid), { method: 'DELETE' });
+      else if (a === 'mem-restore') await api(base + '/restore', { body: { characterId: cid } });
+      if (S.src !== s) return;
+      s.busy = ''; s.edit = null; s.text = '';
+      toast(a === 'mem-save' ? '更正了：TA 之後聊天會照新的記' : a === 'mem-del' ? '刪掉了；要的話可以按「復原」' : '復原了，TA 又會記得這件事');
+    } catch (e) {
+      if (S.src !== s) return;
+      s.busy = '';
+      toast(msg(e, a === 'mem-save' ? '沒有存成功' : a === 'mem-del' ? '沒有刪掉' : '沒有復原'));   // 409（記憶在別的地方改過）：留著你寫的字，下面重新讀最新的版本
+    }
+    fetchSrc(s, a === 'mem-save' && s.edit ? '#lf-mem-in' : '.lf-mem[data-mid] button:not(:disabled)');
+  }
+  function dropLocal(id, kind) {
+    const ex = S.d.experiences;
+    [S.ex && S.ex.items, S.gfp && S.gfp.items].forEach((arr) => { if (!arr) return; const i = arr.findIndex((x) => x.id === id); if (i >= 0) arr.splice(i, 1); });
+    if (ex.counts && ex.counts[kind] > 0) ex.counts[kind]--;
+    ex.total = Math.max(0, (+ex.total || 0) - 1);
+    ex.hidden = (+ex.hidden || 0) + 1;
+    renderPanel(true);
+  }
+  async function srcHide() {
+    const s = S.src;
+    if (!s || s.busy || !s.d) return;
+    s.busy = 'hide'; paintSrc();
+    try {
+      const r = await api('/api/characters/' + enc(s.cid) + '/life/hide', { body: { fp: s.id, note: String(s.note || '').trim() } });
+      if (S.src !== s) return;
+      s.busy = ''; s.wrong = false; s.note = '';
+      if (!r.already && S.id === s.cid) dropLocal(s.id, (s.d.footprint || s.fp).kind);
+      toast(r.memory ? (r.longTerm === false ? '拿掉了；你寫的存成了一則記憶，但 TA 的長期記憶關著，聊天時不會用到' : '拿掉了；你寫的存成了一則記憶，TA 之後聊天會照這個記') : '拿掉了，可以在「拿掉的經歷」復原');
+    } catch (e) {
+      if (S.src !== s) return;
+      s.busy = ''; paintSrc('#lf-wrong-in');
+      toast(msg(e, '沒有拿掉'));
+      return;
+    }
+    fetchSrc(s, '[data-a="src-unhide"]');
+  }
+  async function unhide(id, s) {
+    const cid = S.id;
+    const r = await api('/api/characters/' + enc(cid) + '/life/unhide', { body: { fp: id } });
+    if (S.id === cid) load(cid, true);   // 放回經歷：照時間排回原本的位置（重新讀第一頁）
+    toast('放回經歷裡了' + (r && r.memory ? '；你寫的更正還在記憶館' : ''));
+    return r;
+  }
+  async function srcUnhide() {
+    const s = S.src;
+    if (!s || s.busy) return;
+    s.busy = 'unhide'; paintSrc();
+    try { await unhide(s.id, s); } catch (e) { toast(msg(e, '沒有復原')); }
+    if (S.src !== s) return;
+    s.busy = '';
+    fetchSrc(s, '[data-a="src-wrong"]');
+  }
+
+  /* 拿掉的經歷：一筆一筆復原 */
+  function openHidden() {
+    if (!S.d) return;
+    S.src = null;
+    S.hid = { cid: S.id, st: 'load', items: [], err: '', busy: '' };
+    $('lf-find-box').hidden = true;
+    paintHid();
+    sheetShow('hidden', '拿掉的經歷');
+    fetchHid(S.hid);
+  }
+  async function fetchHid(h) {
+    try {
+      const d = await api('/api/characters/' + enc(h.cid) + '/life/hidden');
+      if (S.hid !== h) return;
+      h.items = (d && d.items) || []; h.max = d && d.max; h.st = 'ok';
+    } catch (e) {
+      if (S.hid !== h) return;
+      h.st = 'err'; h.err = msg(e, '讀不到');
+    }
+    paintHid();
+  }
+  function paintHid(focusSel) {
+    const h = S.hid;
+    if (!h) return;
+    let t;
+    if (h.st === 'load') t = '<div class="lf-wait" role="status"><i aria-hidden="true"></i><span>正在讀…</span></div>';
+    else if (h.st === 'err') t = '<div class="lf-empty"><b>讀不到拿掉的經歷</b><p>' + esc(h.err) + '</p><div class="lf-acts"><button type="button" class="wk-btn-ghost lf-act" data-a="hid-retry">再試一次</button></div></div>';
+    else if (!h.items.length) t = '<div class="lf-empty lf-pad"><b>沒有拿掉的經歷</b><p>你在「查看來源」按過「這段不對」的經歷會放在這裡，可以再放回去。</p></div>';
+    else {
+      t = '<p class="lf-note">這些是你按過「這段不對」的經歷，所以沒有放在生命檔案裡；足跡本身沒有刪。按「復原」就放回經歷。</p><ul class="lf-hids">' + h.items.map((x) => {
+        const k = kindOf(x.kind);
+        return '<li data-id="' + esc(x.id) + '"><span class="lf-ex-ic" aria-hidden="true">' + svg(k[1]) + '</span><div class="lf-ex-b"><div class="lf-ex-t"><b>' + esc(x.title) + '</b><time class="wk-num">' + esc(ymd(x.at)) + '</time></div>' +
+          (x.detail ? '<p>' + esc(x.detail) + '</p>' : '') + (x.memory ? '<p class="lf-mem-n">你寫的：「' + esc(x.memory.content) + '」（存在記憶館）</p>' : '') +
+          '<div class="lf-acts"><button type="button" class="wk-btn-ghost lf-sm" data-a="hid-restore" data-id="' + esc(x.id) + '"' + (h.busy ? ' disabled' : '') + '>' + (h.busy === x.id ? '正在復原…' : '復原') + '</button></div></div></li>';
+      }).join('') + '</ul>' + (h.max ? '<p class="lf-foot">最多可以拿掉 ' + h.max + ' 筆；滿了要先復原一些。</p>' : '');
+    }
+    $('lf-sheet-b').innerHTML = t;
+    if (focusSel) { const f = $('lf-sheet-b').querySelector(focusSel) || $('lf-sheet-x'); f.focus({ preventScroll: true }); }
+  }
+  async function hidRestore(id) {
+    const h = S.hid;
+    if (!h || h.busy) return;
+    h.busy = id; paintHid();
+    try {
+      await unhide(id, null);
+      if (S.hid !== h) return;
+      h.items = h.items.filter((x) => x.id !== id);
+    } catch (e) { toast(msg(e, '沒有復原')); }
+    if (S.hid !== h) return;
+    h.busy = '';
+    paintHid('[data-a="hid-restore"]');
+  }
+
   /* ───────── 換角色（抽屜） ───────── */
   function sheetList() {
     const q = ($('lf-find').value || '').trim().toLowerCase(), list = (S.list || []).filter((c) => !q || String(c.name || '').toLowerCase().indexOf(q) >= 0);
@@ -698,21 +928,29 @@
       return '<li><button type="button" role="option" aria-selected="' + on + '" data-a="pick" data-id="' + esc(c.id) + '"><span class="lf-pav">' + esc(initial(c.name)) + (u ? '<img alt="" loading="lazy" src="' + esc(u) + '" onerror="this.remove()">' : '') + '</span><b>' + esc(c.name) + '</b>' + (on ? svg('check') : '') + '</button></li>';
     }).join('') + '</ul>' : '<p class="lf-muted lf-pad">找不到符合的角色。</p>';
   }
-  async function openSheet() {
+  // 同一個抽屜三種用法：who＝換一位角色、src＝這一筆的來源、hidden＝拿掉的經歷
+  function sheetShow(mode, title) {
+    sheetMode = mode;
+    $('lf-sheet-t').textContent = title;
+    $('lf-sheet-b').scrollTop = 0;
     if (sheetOn) return;
-    await loadList();
-    if (!S.list || !S.list.length) { toast('還沒有其他角色'); return; }
     sheetOn = true; sheetFocus = document.activeElement;
     clearTimeout(sheetTimer);
-    $('lf-find-box').hidden = S.list.length < 12; $('lf-find').value = '';
-    sheetList();
     $('lf-sheet').hidden = $('lf-scrim').hidden = false;
     $('lf-scroll').inert = true; document.querySelector('.lf-top').inert = true;
     requestAnimationFrame(() => { $('lf-sheet').classList.add('on'); $('lf-scrim').classList.add('on'); const f = $('lf-sheet').querySelector('[aria-selected="true"]') || $('lf-sheet-x'); f.focus({ preventScroll: true }); if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest' }); });
   }
+  async function openSheet() {
+    if (sheetOn) return;
+    await loadList();
+    if (!S.list || !S.list.length) { toast('還沒有其他角色'); return; }
+    $('lf-find-box').hidden = S.list.length < 12; $('lf-find').value = '';
+    sheetList();
+    sheetShow('who', '換一位角色');
+  }
   function closeSheet() {
     if (!sheetOn) return false;
-    sheetOn = false;
+    sheetOn = false; sheetMode = ''; S.src = null; S.hid = null;
     $('lf-sheet').classList.remove('on'); $('lf-scrim').classList.remove('on');
     $('lf-scroll').inert = false; document.querySelector('.lf-top').inert = false;
     if (sheetFocus && sheetFocus.isConnected) sheetFocus.focus({ preventScroll: true });
@@ -770,6 +1008,23 @@
     else if (a === 'wl') openDream(b.dataset.id || '');
     else if (a === 'wl-all') openDream('');
     else if (a === 'wl-jump') { const el = document.querySelector('.lf-lines'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    else if (a === 'src') openSrc(b.dataset.id || '');
+    else if (a === 'src-retry') { if (S.src) { S.src.st = 'load'; paintSrc(); fetchSrc(S.src); } }
+    else if (/^mem-(edit|cancel|save|del|restore)$/.test(a)) memAct(a, b.dataset.mid || '');
+    else if (a === 'mem-hall') { const id = S.id; try { sessionStorage.setItem('warmth.memory.char', id); } catch (e) { /* 略過 */ } closeSheet(); S.stale = true; W.go('Memory.html'); }
+    else if (a === 'src-wrong') { if (S.src) { S.src.wrong = true; paintSrc('#lf-wrong-in'); } }
+    else if (a === 'src-wrong-no') { if (S.src) { S.src.wrong = false; S.src.note = ''; paintSrc('[data-a="src-wrong"]'); } }
+    else if (a === 'src-hide') srcHide();
+    else if (a === 'src-unhide') srcUnhide();
+    else if (a === 'hidden') openHidden();
+    else if (a === 'hid-retry') { if (S.hid) { S.hid.st = 'load'; paintHid(); fetchHid(S.hid); } }
+    else if (a === 'hid-restore') hidRestore(b.dataset.id || '');
+  });
+  // 抽屜裡的輸入框：字先記在狀態裡（重畫抽屜時不會不見）
+  document.getElementById('lf').addEventListener('input', (e) => {
+    const t = e.target, k = t && t.dataset && t.dataset.in;
+    if (!k || !S.src) return;
+    if (k === 'edit') S.src.text = t.value; else if (k === 'note') S.src.note = t.value;
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && closeSheet()) e.preventDefault(); });
   if (W) { const prev = W.handleBack; W.handleBack = () => closeSheet() || (prev ? prev.call(W) : false); }
